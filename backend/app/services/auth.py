@@ -186,6 +186,12 @@ def login(
         db.commit()
         raise ApiError(401, "invalid_credentials", INVALID_CREDENTIALS_MESSAGE)
 
+    # Khóa hàng người dùng cho đến khi commit hoặc rollback (QA-001). Các yêu cầu cùng email
+    # xếp hàng ở đây, nên mỗi yêu cầu đọc bộ đếm và locked_until mới nhất, không ghi đè nhau.
+    user = db.scalar(
+        select(User).where(User.id == user.id).with_for_update().execution_options(populate_existing=True)
+    )
+
     # Hết thời gian khóa thì reset bộ đếm trước khi xét tiếp.
     if user.locked_until is not None and user.locked_until <= now:
         user.locked_until = None
