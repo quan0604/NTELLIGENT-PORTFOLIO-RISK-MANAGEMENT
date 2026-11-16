@@ -4,7 +4,7 @@
 |---|---|
 | Mã task | T05 · TV2 · tuần 3–4 |
 | Người kiểm tra | TV1 (luồng tài khoản, hồ sơ, danh mục theo UC-01 và wireframe T01) |
-| Trạng thái | **Chờ kiểm tra lại (QA vòng 4)** |
+| Trạng thái | **Chờ TV1 xác nhận (QA kỹ thuật PASS vòng 4)** |
 | Nhánh | `tv2/t05-xac-thuc-danh-muc` |
 | Nhánh nền | `tv2/t02-kien-truc-api` (T02 chưa vào `main`, nên PR này xếp chồng lên T02) |
 | Pull request | <https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/pull/4> (PR #4, T05). Nhánh nền `tv2/t02-kien-truc-api` là PR #3 (T02). |
@@ -37,12 +37,12 @@ Thực hiện ngày 2026-11-16 trên Windows, Python 3.12.13, uv, PostgreSQL 17 
 
 | Lệnh (từ `backend/`) | Kết quả |
 |---|---|
-| `uv run --locked pytest` (không có `DATABASE_URL_TEST`) | `114 passed, 150 skipped in 47.02s`. Phần bị bỏ qua là các kiểm thử cần PostgreSQL, lý do ghi rõ trong báo skip. |
-| `DATABASE_URL_TEST=postgresql+psycopg://…@127.0.0.1:5433/iprm_test uv run --locked pytest -m postgres` | `150 passed, 114 deselected in 49.63s` |
-| `DATABASE_URL_TEST=postgresql+psycopg://…@127.0.0.1:5433/iprm_test uv run --locked pytest` | `264 passed in 107.55s (0:01:47)` |
+| `uv run --locked pytest` (không có `DATABASE_URL_TEST`) | `145 passed, 228 skipped in 44.06s`. Phần bị bỏ qua là các kiểm thử cần PostgreSQL, lý do ghi rõ trong báo skip. |
+| `DATABASE_URL_TEST=postgresql+psycopg://…@127.0.0.1:5433/iprm_test uv run --locked pytest -m postgres` | `228 passed, 145 deselected in 85.48s (0:01:25)` |
+| `DATABASE_URL_TEST=postgresql+psycopg://…@127.0.0.1:5433/iprm_test uv run --locked pytest` (toàn bộ, chạy hai lần) | `373 passed in 129.12s (0:02:09)` và `373 passed in 117.97s (0:01:57)` |
 | `uv run --locked python ../docs/hop-dong/kiem_tra_mau.py` | `24 thao tác, 109 ví dụ nhúng, 26 ví dụ trong mau/, 11 endpoint implemented. Hợp đồng và JSON mẫu khớp nhau.` (thoát 0) |
 
-Tổng cộng 264 kiểm thử: 114 chạy không cần DB, 150 chạy với PostgreSQL. Không có kiểm thử nào thất bại. Số liệu này là sau vòng sửa QA 3. Kiểm thử đồng thời `test_concurrency_pg.py` chạy ba lần liên tiếp, đều 6 passed (5.52s, 6.45s, 5.56s).
+Tổng cộng 373 kiểm thử: 145 chạy không cần DB, 228 chạy với PostgreSQL. Không có kiểm thử nào thất bại. Số liệu này là sau vòng sửa QA 4 (K1 đến K4). Kiểm thử đồng thời `test_concurrency_pg.py` chạy ba lần liên tiếp, đều 6 passed (6.62s, 6.11s, 5.89s).
 
 Kịch bản tay trong [thu-api-t05.md](./thu-api-t05.md) chưa được chạy từng bước trên màn hình PowerShell. Các ca tương đương đã được kiểm bằng kiểm thử tự động (xem mục 4).
 
@@ -166,3 +166,18 @@ Ghi chú thêm:
 - **Test log.** `tests/test_log_hygiene.py` gồm các ca: engine có `hide_parameters`, lỗi thật của SQLAlchemy không kèm tham số, lỗi không lường trước không bị ném lại, uvicorn thật (tiến trình con) không in `Traceback` khi lỗi DB, CLI không in traceback, và ca quét log tổng hợp với 401, 403, 404, 409, 422, 429, 500 cưỡng bức và DB không tới được.
 - **Hợp đồng đổi trong vòng này** (đối chiếu với mục 3, mục này chưa được cập nhật theo phạm vi vòng QA 3): thêm `invalid_characters` vào mã chi tiết lỗi; thêm `pattern` không ký tự điều khiển cho `name` và `description` của `PortfolioCreate` và `PortfolioUpdate`; thêm ví dụ 422 `invalid_characters` trong `mau/danh-muc.json`. Không đổi thao tác, mã lỗi hay hình dạng lỗi khác.
 - **Giới hạn đã biết.** Thông điệp lỗi kiểu dữ liệu của PostgreSQL có thể lặp lại giá trị sai. Ứng dụng không ghi hay trả thông điệp đó. Nếu phản hồi đã bắt đầu gửi thì middleware không thể đổi thành 500. Trường hợp này chỉ ghi log và không ném lại.
+
+## 12. Lỗi QA vòng 4 và cách xử lý
+
+QA vòng 4 PASS 6 tiêu chí kỹ thuật trên commit `2cd449f`, với 264 kiểm thử. Tiêu chí 7 chờ TV1 xác nhận, nên trạng thái ở đầu tài liệu là chờ TV1.
+
+| Mã | Mức | Tóm tắt | Cách xử lý |
+|---|---|---|---|
+| QA-205 | Low | Trường enum (ví dụ `goal`, `volatility_tolerance`) trả `invalid_choice`, không trả `invalid_characters`. | Đây là hành vi đúng và đã chốt. `invalid_characters` chỉ dành cho trường văn bản tự do. Hợp đồng ghi rõ điều này trong `ErrorDetail`. Không đổi mã lỗi. |
+
+Ghi chú thêm:
+
+- **Việc làm sau vòng 4.** K1 thêm năm ký tự cấm còn thiếu (`\x08`, `\x9f`, `\u202a`, `\u2069`, `\udfff`). K2 kiểm bốn trường enum của hồ sơ rủi ro: 422, đúng tên trường, mã thuộc `invalid_choice` hoặc `invalid_format` (surrogate), và không đổi bảng `risk_profiles`. K3 kiểm phản hồi 422 sống khớp schema `Error` và khớp ví dụ trong `mau/danh-muc.json`. K4 dọn tiến trình uvicorn của bộ test (xem dưới). Không sửa `backend/app/`.
+- **Tiến trình uvicorn của bộ test.** Cổng luôn là cổng trống do hệ điều hành cấp, không dùng 8000 hay 8765. Tiến trình con được dừng trong `finally`: đóng stdin, terminate, chờ 5 giây, rồi giết cả cây. Driver tự thoát khi tiến trình cha mất, hoặc sau 120 giây. Sau hai lần chạy toàn bộ bộ test, không còn tiến trình driver nào. Tiến trình uvicorn trên cổng 8000 không do bộ test tạo ra.
+- **Mutant và quét log.** Bỏ `hide_parameters` làm 2 test đỏ. Bỏ `UnhandledErrorMiddleware` làm 5 test đỏ. Quét log tổng hợp (`test_full_error_sweep_logs_and_output_hide_all_secrets`) xanh.
+- **Số liệu.** Mục 2 ghi số sau commit này: 373 kiểm thử, gồm 145 không cần DB và 228 với PostgreSQL.
