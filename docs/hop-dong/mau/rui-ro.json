@@ -1,0 +1,175 @@
+{
+  "mo_ta": "Phản hồi mẫu cho rủi ro (T14, planned). Ma trận tương quan là mảng hai chiều của đối tượng ô (value, status, reason). Ca một: đủ dữ liệu cho hai mã. Ca hai: chỉ một mã, chưa đủ quan sát nên ô là null kèm lý do.",
+  "examples": [
+    {
+      "name": "Ma trận tương quan hai mã",
+      "operationId": "getRisk",
+      "status": 200,
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "as_of": "2026-10-15",
+        "period": {
+          "type": "ALL",
+          "start": "2026-10-13",
+          "end": "2026-10-15"
+        },
+        "price_source": "fixture",
+        "data_status": "insufficient_data",
+        "parameters": {
+          "annualization_days": 252,
+          "risk_free_rate": "0.00"
+        },
+        "metrics": {
+          "volatility": {
+            "value": null,
+            "unit": "percent",
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 2
+          },
+          "sharpe": {
+            "value": null,
+            "unit": "ratio",
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 2
+          },
+          "max_drawdown": {
+            "value": "0.20",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 3
+          }
+        },
+        "concentration": {
+          "largest_position": {
+            "value": "32.82",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 1
+          },
+          "cash_weight": {
+            "value": "67.18",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 1
+          }
+        },
+        "correlation": {
+          "symbols": [
+            "DEMO",
+            "GLD"
+          ],
+          "status": "ok",
+          "reason": null,
+          "matrix": [
+            [
+              {
+                "value": "1.00",
+                "status": "ok",
+                "reason": null
+              },
+              {
+                "value": "0.42",
+                "status": "ok",
+                "reason": null
+              }
+            ],
+            [
+              {
+                "value": "0.42",
+                "status": "ok",
+                "reason": null
+              },
+              {
+                "value": "1.00",
+                "status": "ok",
+                "reason": null
+              }
+            ]
+          ]
+        },
+        "missing_prices": []
+      }
+    },
+    {
+      "name": "Chưa đủ quan sát cho một mã",
+      "operationId": "getRisk",
+      "status": 200,
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "as_of": "2026-10-15",
+        "period": {
+          "type": "ALL",
+          "start": "2026-10-13",
+          "end": "2026-10-15"
+        },
+        "price_source": "fixture",
+        "data_status": "insufficient_data",
+        "parameters": {
+          "annualization_days": 252,
+          "risk_free_rate": "0.00"
+        },
+        "metrics": {
+          "volatility": {
+            "value": null,
+            "unit": "percent",
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 2
+          },
+          "sharpe": {
+            "value": null,
+            "unit": "ratio",
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 2
+          },
+          "max_drawdown": {
+            "value": "0.20",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 3
+          }
+        },
+        "concentration": {
+          "largest_position": {
+            "value": "32.82",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 1
+          },
+          "cash_weight": {
+            "value": "67.18",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 1
+          }
+        },
+        "correlation": {
+          "symbols": [
+            "DEMO"
+          ],
+          "status": "insufficient_data",
+          "reason": "insufficient_observations",
+          "matrix": [
+            [
+              {
+                "value": null,
+                "status": "insufficient_data",
+                "reason": "insufficient_observations"
+              }
+            ]
+          ]
+        },
+        "missing_prices": []
+      }
+    }
+  ]
+}

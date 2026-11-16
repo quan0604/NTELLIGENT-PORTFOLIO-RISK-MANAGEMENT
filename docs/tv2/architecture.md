@@ -95,6 +95,17 @@ sequenceDiagram
 - `sequence` tăng theo từng danh mục, thứ tự tính toán là `(trade_date, sequence)`.
 - Chi phí phát lại chấp nhận được với quy mô đồ án. Tối ưu (chỉ phát lại từ ngày bị ảnh hưởng) để sau nếu cần.
 
+#### 3.1.1 Kiểm tra ngày giao dịch
+
+Ngày giao dịch được kiểm tra **trước** khi khóa danh mục, ở lớp nghiệp vụ, để yêu cầu chắc chắn sai không chiếm khóa hàng:
+
+1. Ngày không được sau ngày hiện tại theo giờ New York (`in_future`), không được trước `2015-01-01` (`out_of_range`). Lỗi trả 422 `validation_error` với chi tiết tương ứng.
+2. Ngày phải là phiên giao dịch của lịch XNYS (NYSE), dựng bằng thư viện `exchange_calendars` (quyết định D2). Cuối tuần và ngày nghỉ của sàn trả 422 `non_trading_session`.
+
+Thư viện `exchange_calendars` cung cấp lịch phiên, nên backend không tự giữ danh sách ngày nghỉ. Thư viện chưa có trong `backend/pyproject.toml`; T08 thêm khi triển khai. Tài liệu này chỉ ghi tên.
+
+Kiểm tra này không thay thế việc phát lại. Một ngày hợp lệ vẫn có thể làm số dư âm ở ngày sau đó, và khi đó trả 409 như trên.
+
 ### 3.2 Đọc hiệu suất và rủi ro (T11, T14)
 
 ```mermaid
