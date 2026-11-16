@@ -1,0 +1,83 @@
+{
+  "case": "fractional_average_cost_precision_before_rounding",
+  "currency": "USD",
+  "calendar": "XNYS",
+  "sessions": [
+    "2026-10-13",
+    "2026-10-14"
+  ],
+  "events": [
+    {
+      "sequence": 1,
+      "date": "2026-10-13",
+      "type": "deposit",
+      "amount": "100.00"
+    },
+    {
+      "sequence": 2,
+      "date": "2026-10-13",
+      "type": "buy",
+      "symbol": "DEMO",
+      "quantity": "3",
+      "price": "10.00",
+      "fee": "0.01"
+    },
+    {
+      "sequence": 3,
+      "date": "2026-10-14",
+      "type": "sell",
+      "symbol": "DEMO",
+      "quantity": "1",
+      "price": "12.005",
+      "fee": "0.02"
+    }
+  ],
+  "prices": [
+    {
+      "symbol": "DEMO",
+      "date": "2026-10-14",
+      "close": "12.005",
+      "source": "fixture"
+    }
+  ],
+  "expected": {
+    "after_buy": {
+      "cash": "69.99",
+      "quantity": "3",
+      "cost_basis": "30.01",
+      "average_cost_before_rounding": "10.00333333333333333333333333"
+    },
+    "after_partial_sell": {
+      "cash_before_api_rounding": "81.975",
+      "quantity": "2",
+      "cost_basis_before_rounding": "20.00666666666666666666666667",
+      "cost_basis_out_expression": "30.01/3",
+      "cost_basis_out_before_rounding": "10.00333333333333333333333333",
+      "net_proceeds_before_rounding": "11.985",
+      "realized_pnl_expression": "12.005−0.02−30.01/3",
+      "realized_pnl_before_rounding": "1.98166666666666666666666667",
+      "market_value_before_rounding": "24.010",
+      "unrealized_pnl_before_rounding": "4.00333333333333333333333333",
+      "nav_before_rounding": "105.985"
+    },
+    "api_once_rounded": {
+      "cash": "81.98",
+      "cost_basis_out": "10.00",
+      "realized_pnl": "1.98",
+      "market_value": "24.01",
+      "unrealized_pnl": "4.00",
+      "nav": "105.99"
+    },
+    "wrong_if_cost_out_rounded_early": {
+      "cost_basis_out": "10.00",
+      "realized_pnl_before_rounding": "1.985",
+      "realized_pnl_after_rounding": "1.99"
+    }
+  },
+  "calculation": [
+    "Sau mua, basis=3×10+0.01=30.01; average basis per unit=30.01/3=10.003333333…; cash=100−30.01=69.99.",
+    "Bán một đơn vị: net proceeds=12.005−0.02=11.985; exact cost out=30.01/3=10.003333333…; realized P&L=11.985−30.01/3=1.981666666… .",
+    "Giữ độ chính xác đến biên API rồi làm tròn một lần: cost out 10.00 và realized P&L 1.98. Nếu làm tròn cost out sớm thành 10.00 trước khi trừ, P&L=1.985 và ROUND_HALF_UP thành 1.99, sai 0.01.",
+    "Sau bán còn basis=20.006666…; cash=81.975; 2×close 12.005=24.010; UPL=4.003333…; NAV=105.985; API trình bày 81.98, 24.01, 4.00, 105.99."
+  ]
+}

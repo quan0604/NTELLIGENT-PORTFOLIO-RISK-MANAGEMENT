@@ -2,18 +2,18 @@
 
 | Mục | Chi tiết |
 |---|---|
-| Task và phiên bản | T03 · TV3 · v2 · 2026-11-16 |
-| Cơ sở triển khai | SHA đã được QA kiểm tra trước khi sửa: `fd420c1e1cafb68caae0a1369d115948ee3eb5ce`. |
-| Trạng thái | **Chờ kiểm tra**. Bản này đã bổ sung quyết định B1–B4 và fixture; TV2 thực hiện QA độc lập trên SHA của PR. |
+| Task và phiên bản | T03 · TV3 · v3 · 2026-11-16. |
+| Cơ sở triển khai | SHA đã được QA kiểm tra trước khi sửa: `13b3649406ba78f15d279033492b07e85af0f733`. |
+| Trạng thái | **Chờ kiểm tra**. PR #6 đã hợp nhất; nhánh T03 đã đồng bộ `main` tại `6d7d92d0e7796a25ff844e0e2fa97e758d8803de`. TV2 cần QA độc lập trên SHA mới sau khi push. |
 | Đặc tả | [Quy ước tính](quy-uoc-tinh.md) |
 | GitHub | Nhánh `tv3/t03-quy-uoc-tinh`, [PR #1](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/pull/1). |
 | Phạm vi | Chỉ tài liệu T03 và fixture JSON. Không đổi OpenAPI, engine hoặc Dashboard. |
 
 ## Cách tái hiện
 
-Từ thư mục `backend/`, mở từng fixture trong `tests/fixtures/`. Trước hết lấy các trường input (`events`, `sessions`, `prices`, `period` hoặc `twr_index`), tính lại bằng `Decimal` và quy tắc trong đặc tả; sau đó mới so với `expected` và `calculation`. Các ngày giá và phiên trong fixture là dữ liệu mô phỏng. Với các chuỗi đủ mẫu, dùng chỉ các giá ở hai phiên XNYS liền nhau và không bắc cầu qua ngày thiếu.
+Từ thư mục `backend/`, mở 13 fixture đã có và 12 fixture bổ sung trong `tests/fixtures/`. Lấy dữ liệu đầu vào trước, tính lại theo `Decimal` cùng quy tắc trong đặc tả, rồi mới so `expected` và `calculation`. Các phiên phải là XNYS; lợi suất dùng hai phiên XNYS liên tiếp. Với sai số chia lặp, đối chiếu biểu thức/chữ số trước làm tròn; giá trị API chỉ làm tròn một lần theo B5.
 
-Chạy kiểm thử nền riêng bằng `uv run --locked pytest` từ `backend/`. Lệnh này chỉ kiểm tra health endpoint hiện có; fixture số liệu T03 được tái tính độc lập, không được chạy bởi pytest.
+Chạy kiểm thử nền riêng bằng `uv run --locked pytest` từ `backend/`; pytest bao gồm bộ backend sau khi đồng bộ `main`, còn fixture T03 được tái tính độc lập và không chạy trong pytest.
 
 ## Năm ca gốc đã tính lại
 
@@ -47,18 +47,37 @@ Chạy kiểm thử nền riêng bằng `uv run --locked pytest` từ `backend/`
 | B3 | Pearson ghép theo ngày chung, đếm riêng từng cặp, không bắc cầu gap; kiểm tra ngưỡng 20 trước variance. | `pearson_missing_gap_19.json`; `pearson_missing_gap_20_stationary.json`; `pearson_missing_gap_20_positive_variance.json` | **PASS** — 19 trả insufficient; 20 đứng yên trả undefined/zero_variance; 20 cặp có phương sai dương trả Pearson +1.00. |
 | B4 | Dùng NAV phiên XNYS trước kỳ làm mốc nếu dương; ngày NAV về 0 tính được nếu NAV trước dương; lần nạp lại từ NAV 0 là null; toàn kỳ qua điểm ngắt TWR/MDD `{value:null,status:no_data,reason:no_nav_baseline}`; kỳ sau tính từ return hợp lệ đầu tiên. | `period_boundary_recapitalization.json`; `missing_close.json` | **PASS** — baseline biên kỳ cho +10%; recap null/no_nav_baseline; TWR/MDD toàn kỳ có status `no_data`; kỳ sau 0%; missing-price gap có `status=missing_prices`, `reason=missing_prices`. |
 
-## TV2 · Các điểm B5/B6 cần xác nhận
+## Sáu nhóm fixture bổ sung (12 ca)
 
-### B5 · Đơn vị và làm tròn tại ranh giới API
+| Nhóm | Fixture | Đầu vào, đáp án và phép tính tái hiện | Kết quả tính lại |
+|---|---|---|---|
+| **1 · Bán hết và mua lại** | [sell_all_and_rebuy.json](../../backend/tests/fixtures/sell_all_and_rebuy.json) | Mua 4×100+2 phí=402; bán hết 4×120−2 phí=478, trừ basis 402 nên realized P&L=76, quantity/basis về 0. Rút riêng 478 để cash cũng về 0. Nạp 304 rồi mua lô mới 2×150+4 phí=304; basis mới 304, average cost 152, realized P&L lũy kế vẫn 76. | **PASS** |
+| **2 · Bán quá số lượng và rút quá số dư** | [insufficient_quantity.json](../../backend/tests/fixtures/insufficient_quantity.json); [insufficient_cash_overwithdrawal.json](../../backend/tests/fixtures/insufficient_cash_overwithdrawal.json) | Bán 6 khi có 5: `insufficient_quantity`, thiếu 1; từ chối sequence 3, giữ cash 495, qty 5, basis 505, realized P&L 0. Rút 130 khi có 100: `insufficient_cash`, thiếu 30 USD; từ chối sequence 2, giữ cash 100 và sổ chỉ có giao dịch nạp. | **PASS** |
+| **3 · Nhập lùi ngày** | [backdated_insert_existing_trade_first_negative.json](../../backend/tests/fixtures/backdated_insert_existing_trade_first_negative.json) | Sổ đang có nạp 500 ngày 14/10 và lệnh mua đã lưu 4×100 ngày 16/10. Lệnh rút mới 250 ngày 15/10 tự nó còn 250; khi phát lại, lệnh mua đã lưu ngày 16/10 sequence 2 làm cash 250−400=−150. Trả lỗi tại `tx-buy-02`, shortfall 150; từ chối lần ghi và giữ 2 giao dịch, cash 100, qty 4, basis 400, revision không đổi. | **PASS** |
+| **4 · Phân bổ** | [allocation_three_asset_types_missing_sector.json](../../backend/tests/fixtures/allocation_three_asset_types_missing_sector.json); [allocation_zero_nav.json](../../backend/tests/fixtures/allocation_zero_nav.json); [allocation_cash_only.json](../../backend/tests/fixtures/allocation_cash_only.json) | NAV 1.060 USD: AAPL/stock/Information Technology 220 (20,75%); SPY/etf/`unclassified` 180 (16,98%); GLD/gold_etf/Gold 210 (19,81%); cash 450 (42,45%). SPY thiếu ngành được gộp vào `unclassified` nhưng vẫn nằm trong NAV. Fixture riêng xác nhận NAV 0 thì mọi tỷ trọng `null`, còn danh mục chỉ có cash 250 thì tỷ trọng cash 100%. | **PASS** |
+| **5 · Rủi ro khác 0 hoặc ±1** | [risk_sharpe_nonzero_mean_20.json](../../backend/tests/fixtures/risk_sharpe_nonzero_mean_20.json); [pearson_nonunit_correlation_20.json](../../backend/tests/fixtures/pearson_nonunit_correlation_20.json) | Sharpe: 20 return, mười lần +1% và mười lần −0,50%; mean ratio 0,0025, sample `s≈0.007694837640638655715925063052552316`, Sharpe năm hóa trước làm tròn `5.157518783291050700659686719132740135`, hiển thị `5.16`; Volatility năm hóa trước làm tròn `12.2151760656893306%`, hiển thị `12.22%`. Pearson: 20 cặp, centered sum products 32, sum squares 40/40, `ρ=0.8` trước làm tròn, hiển thị `0.80`. | **PASS** |
+| **6 · TWR, sổ trống và giá vốn lẻ** | [twr_price_change_same_session_external_flow.json](../../backend/tests/fixtures/twr_price_change_same_session_external_flow.json); [portfolio_no_transactions.json](../../backend/tests/fixtures/portfolio_no_transactions.json); [fractional_cost_basis_partial_sale.json](../../backend/tests/fixtures/fractional_cost_basis_partial_sale.json) | Giá đổi cùng phiên nạp/rút cuối phiên: return lần lượt 10%, `1/12=8.3333…%`, 0%; TWR=`23/120=19.1666…%`, hiển thị 19.17%. Danh mục chưa giao dịch trả `no_data/no_transactions`. Mua 3 đơn vị basis 30.01 rồi bán 1: cost out=`30.01/3=10.003333…`, net proceeds 11.985, realized P&L=`1.981666…`, API làm tròn một lần thành 1.98; làm tròn cost out trước sẽ sai thành P&L 1.99. | **PASS** |
 
-T03 giữ `Decimal` đầy đủ trong tính toán và chỉ làm tròn ở bước trình bày theo `ROUND_HALF_UP` đến hai chữ số. Đề nghị API dùng số thập phân dạng chuỗi; `usd` cho tiền, `percent` cho điểm phần trăm (`"25.00"` nghĩa 25%), `ratio` cho Sharpe/Pearson và `count` cho số quan sát. **TV2 xác nhận:** API có trả đủ độ chính xác thập phân và để UI làm tròn, hay serialize hai chữ số tại biên API? Tránh làm tròn ở cả API lẫn UI.
+## TV2 · B5/B6 và hợp đồng liên quan
 
-### B6 · Trường định danh trong lỗi 409
+### B5 · Độ chính xác và làm tròn API
 
-Khi phát lại sổ, giao dịch làm số dư âm đầu tiên được nhận diện bằng `date` và `sequence`; fixture `insufficient_cash_same_day.json` yêu cầu engine trả đúng cặp này. OpenAPI T02 hiện mô tả `ErrorDetail.field` là tên trường trong request và ví dụ lỗi 409 mới nêu `field`, `code`, `message`. **TV2 xác nhận** lỗi 409 khi phát hiện giao dịch trong lịch sử sẽ định danh giao dịch bằng `trade_date`/`date` và `sequence`, hay bằng `transaction_id`; nếu dùng `field`, cần giữ riêng trường body gây lỗi. Task này không thay OpenAPI.
+Quy tắc áp dụng cho nghiệm thu: engine giữ độ chính xác `Decimal`, không làm tròn trung gian và trả lợi suất dưới dạng tỷ lệ. API đổi sang điểm phần trăm theo đơn vị trường khi cần và làm tròn **đúng một lần** tại ranh giới API bằng `ROUND_HALF_UP`; chuỗi tiền tổng hợp, điểm phần trăm và tỷ số có đúng hai chữ số. Số lượng, đơn giá và giá đóng cửa giữ đủ độ chính xác. UI chỉ định dạng theo locale, không làm tròn lần hai. TV2 xác nhận hợp đồng và engine/API khớp quy tắc này; fixture [fractional_cost_basis_partial_sale.json](../../backend/tests/fixtures/fractional_cost_basis_partial_sale.json) bắt lỗi làm tròn sớm: đúng là realized P&L 1.98, làm tròn basis trước sẽ thành 1.99.
+
+### B6 · Hợp đồng lỗi 409 và dữ liệu kèm theo
+
+| Hạng mục | Quy tắc cần dùng khi triển khai/tích hợp | Người xác nhận |
+|---|---|---|
+| Lỗi `409` do phát lại sổ | `details[]` giữ `field` là tên trường trong body yêu cầu, cùng `sequence`, `trade_date`, `transaction_id`, `shortfall`. `transaction_id` có thể `null` nếu giao dịch gây âm chưa được lưu. `shortfall` dương và theo đơn vị của `field` (USD cho số tiền, đơn vị tài sản cho quantity). | TV2 |
+| T08 · Giao dịch ngoài phiên | Mã `non_trading_session`; chi tiết lỗi dùng cấu trúc `ErrorDetail` theo hợp đồng API. | TV2 |
+| T11/T12 · TWR thiếu giá | Trả `value: null`, `status: missing_prices`, `reason: missing_prices`; kèm mã/ngày thiếu liên quan. | TV2 |
+| T14 · Tương quan | Mỗi ô/cặp có metadata riêng: hai mã, `value`, `unit`, `status`, `reason`, `observations` và danh sách mã/ngày thiếu. | TV2 |
+| Hiển thị Volatility | Volatility hợp lệ bằng 0 hiển thị **0,00%**, khác với `null` hoặc trạng thái thiếu dữ liệu. | TV1 |
+
+Phạm vi PR #1 trong lượt này chỉ là tài liệu T03 và fixture. OpenAPI, engine, Dashboard cùng các kiểm tra tích hợp của T08/T11/T12/T14 thuộc nhóm sở hữu tương ứng.
 
 ## Tự kiểm tra và trạng thái QA
 
-Tính lại fixture bằng Python `Decimal` từ input rồi so `expected`. Kết quả tính lại: **5 ca gốc PASS và 8 fixture bổ sung PASS**. Cập nhật lần này chỉ thêm metadata `return_unit` cho B1 và làm rõ trạng thái/lý do B4; không đổi input hoặc các giá trị số kỳ vọng, nên bằng chứng **13/13 fixture** vẫn áp dụng. Kiểm tra lại JSON cho cả 13 fixture và xác nhận giá trị số trong `off_session_events.json` trùng với SHA nền sau khi bỏ trường metadata mới. Chạy `uv run --locked pytest` từ `backend/`: **1 passed** (`tests/test_health.py::test_health_endpoint`). Đây là kiểm thử nền của sườn API, không phải kiểm thử engine hay fixture T03.
+Kết quả độc lập: tính lại bằng `Decimal` đạt **13/13 fixture hiện có** và **12/12 fixture mới**; các khối `expected` của 13 fixture cũ không đổi. Kiểm thử nền riêng, chạy từ `backend/` sau khi đồng bộ `main`: `uv run --locked pytest` — **145 passed, 228 skipped, 373 collected**. Các ca phụ thuộc PostgreSQL bị skip do môi trường thiếu `DATABASE_URL_TEST`; một số ca còn lại tự skip khi môi trường Windows không hỗ trợ điều kiện mạng/tiến trình con. Lượt mặc định gặp `PermissionError` khi pytest dọn thư mục temp dùng chung của Windows; chạy lại cùng lệnh với `PYTEST_ADDOPTS=--basetemp=<thư-mục-tạm-riêng-trong-backend/>` đã hoàn tất với kết quả trên. Pytest không chạy hay xác nhận phép tính fixture T03.
 
-Đây là bàn giao của Agent Implement; chưa phải QA độc lập. Giữ T03 ở trạng thái **Chờ kiểm tra** để Decision Owner giao TV2 `QA TESTER` riêng trên SHA mới. T06 là task TV3 tiếp theo sau khi T02 và T03 được nghiệm thu.
+Đây là bàn giao của Agent Implement; chưa phải QA độc lập. Đã đồng bộ PR #6 vào nhánh T03 và giữ các cập nhật T02/T05 cùng dòng T03 **Chờ kiểm tra** trong bảng tiến độ. Sau khi commit và push SHA mới, Decision Owner giao TV2 `QA TESTER` riêng để xác nhận 12 ca mới và diff trên đúng SHA. T06 là task TV3 tiếp theo sau khi T02 và T03 được nghiệm thu.
