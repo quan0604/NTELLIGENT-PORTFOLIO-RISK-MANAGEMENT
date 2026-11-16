@@ -1,0 +1,88 @@
+{
+  "case": "backdated_withdrawal_makes_later_saved_buy_first_negative",
+  "currency": "USD",
+  "calendar": "XNYS",
+  "sessions": [
+    "2026-10-14",
+    "2026-10-15",
+    "2026-10-16"
+  ],
+  "opening_cash": "0.00",
+  "stored_events_before_attempt": [
+    {
+      "transaction_id": "tx-deposit-01",
+      "sequence": 1,
+      "date": "2026-10-14",
+      "type": "deposit",
+      "amount": "500.00"
+    },
+    {
+      "transaction_id": "tx-buy-02",
+      "sequence": 2,
+      "date": "2026-10-16",
+      "type": "buy",
+      "symbol": "DEMO",
+      "quantity": "4",
+      "price": "100.00",
+      "fee": "0.00"
+    }
+  ],
+  "attempted_event": {
+    "transaction_id": null,
+    "sequence": 3,
+    "date": "2026-10-15",
+    "type": "withdrawal",
+    "amount": "250.00"
+  },
+  "expected": {
+    "attempt_accepted": false,
+    "error": {
+      "code": "insufficient_cash",
+      "field": "amount",
+      "date": "2026-10-16",
+      "trade_date": "2026-10-16",
+      "sequence": 2,
+      "transaction_id": "tx-buy-02",
+      "cash_before": "250.00",
+      "required_cash": "400.00",
+      "shortfall": "150.00"
+    },
+    "replay_if_attempted": {
+      "ordered_transaction_ids": [
+        "tx-deposit-01",
+        null,
+        "tx-buy-02"
+      ],
+      "cash_after_attempted_withdrawal_on_2026_10_15": "250.00",
+      "first_negative_transaction": {
+        "transaction_id": "tx-buy-02",
+        "date": "2026-10-16",
+        "sequence": 2,
+        "type": "buy",
+        "cash_before": "250.00",
+        "cash_after": "-150.00"
+      }
+    },
+    "ledger_after_rejection": {
+      "stored_transaction_ids": [
+        "tx-deposit-01",
+        "tx-buy-02"
+      ],
+      "stored_transaction_count": 2,
+      "cash": "100.00",
+      "positions": {
+        "DEMO": {
+          "quantity": "4",
+          "cost_basis": "400.00"
+        }
+      },
+      "revision_unchanged": true
+    }
+  },
+  "calculation": [
+    "Sổ hiện tại hợp lệ: nạp 500 ngày 14/10, mua 4×100 ngày 16/10, số dư cuối 100 và vị thế 4/basis 400.",
+    "Lệnh mới rút 250 ngày 15/10 nếu được chèn sẽ để cash=250 tại ngày của chính nó, chưa âm.",
+    "Phát lại theo (date, sequence), lệnh mua đã lưu ngày 16/10 sequence 2 là bước đầu tiên làm cash âm: 250−400=−150; shortfall=150. Lỗi phải trỏ giao dịch đã lưu tx-buy-02, không trỏ lệnh rút mới.",
+    "Từ chối lần ghi mới và giữ nguyên hai giao dịch, cash=100, quantity=4, basis=400 và revision."
+  ]
+}

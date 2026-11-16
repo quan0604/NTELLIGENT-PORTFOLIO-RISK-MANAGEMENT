@@ -1,0 +1,122 @@
+{
+  "case": "twr_same_session_price_move_and_external_flow_at_end_of_session",
+  "currency": "USD",
+  "calendar": "XNYS",
+  "sessions": [
+    "2026-10-13",
+    "2026-10-14",
+    "2026-10-15",
+    "2026-10-19"
+  ],
+  "period": {
+    "start": "2026-10-14",
+    "end": "2026-10-19"
+  },
+  "flow_timing": "end_of_session",
+  "events": [
+    {
+      "sequence": 1,
+      "date": "2026-10-13",
+      "type": "deposit",
+      "amount": "1000.00"
+    },
+    {
+      "sequence": 2,
+      "date": "2026-10-13",
+      "type": "buy",
+      "symbol": "DEMO",
+      "quantity": "10",
+      "price": "100.00",
+      "fee": "0.00"
+    },
+    {
+      "sequence": 3,
+      "date": "2026-10-14",
+      "type": "deposit",
+      "amount": "100.00"
+    },
+    {
+      "sequence": 4,
+      "date": "2026-10-15",
+      "type": "withdrawal",
+      "amount": "100.00"
+    }
+  ],
+  "prices": [
+    {
+      "symbol": "DEMO",
+      "date": "2026-10-13",
+      "close": "100.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "DEMO",
+      "date": "2026-10-14",
+      "close": "110.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "DEMO",
+      "date": "2026-10-15",
+      "close": "120.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "DEMO",
+      "date": "2026-10-19",
+      "close": "120.00",
+      "source": "fixture"
+    }
+  ],
+  "expected": {
+    "series": [
+      {
+        "date": "2026-10-13",
+        "cash": "0.00",
+        "market_value": "1000.00",
+        "nav": "1000.00",
+        "external_flow": "1000.00",
+        "daily_return": null,
+        "reason": "no_nav_baseline"
+      },
+      {
+        "date": "2026-10-14",
+        "cash": "100.00",
+        "market_value": "1100.00",
+        "nav": "1200.00",
+        "external_flow": "100.00",
+        "daily_return_percent": "10.00"
+      },
+      {
+        "date": "2026-10-15",
+        "cash": "0.00",
+        "market_value": "1200.00",
+        "nav": "1200.00",
+        "external_flow": "-100.00",
+        "daily_return_percent_before_rounding": "8.333333333333333333333333333",
+        "daily_return_percent": "8.33"
+      },
+      {
+        "date": "2026-10-19",
+        "cash": "0.00",
+        "market_value": "1200.00",
+        "nav": "1200.00",
+        "external_flow": "0.00",
+        "daily_return_percent": "0.00"
+      }
+    ],
+    "twr_before_rounding_ratio": "0.1916666666666666666666666667",
+    "twr": {
+      "value": "19.17",
+      "unit": "percent",
+      "status": "ok",
+      "reason": null,
+      "observations": 3
+    }
+  },
+  "calculation": [
+    "2026-10-14: NAV=10×110+100=1200; deposit is an end-of-session external flow F=100; r=(1200−100)/1000−1=10%.",
+    "2026-10-15: NAV=10×120+0=1200; withdrawal F=−100; r=(1200−(−100))/1200−1=1/12=8.3333…%.",
+    "2026-10-19: NAV unchanged, flow=0, return=0%. TWR=(1+0.10)×(1+1/12)×1−1=23/120=19.1666…%, displayed 19.17%."
+  ]
+}
