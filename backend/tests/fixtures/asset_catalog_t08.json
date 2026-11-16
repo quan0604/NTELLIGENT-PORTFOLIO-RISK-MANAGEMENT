@@ -1,0 +1,55 @@
+{
+  "catalog_version": 1,
+  "currency": "USD",
+  "note": "Danh mục thử nghiệm cho T08. Không phải dữ liệu thị trường.",
+  "assets": [
+    {
+      "symbol": "AAA",
+      "name": "Cong ty thu nghiem AAA",
+      "asset_type": "stock",
+      "sector": "Information Technology",
+      "currency": "USD",
+      "exchange": "XNYS"
+    },
+    {
+      "symbol": "BBB",
+      "name": "Cong ty thu nghiem BBB",
+      "asset_type": "stock",
+      "sector": "Health Care",
+      "currency": "USD",
+      "exchange": "XNYS"
+    },
+    {
+      "symbol": "DEMO",
+      "name": "Ma demo cho lenh mau",
+      "asset_type": "stock",
+      "sector": "Information Technology",
+      "currency": "USD",
+      "exchange": "XNYS"
+    },
+    {
+      "symbol": "AAPL",
+      "name": "Apple Inc.",
+      "asset_type": "stock",
+      "sector": "Information Technology",
+      "currency": "USD",
+      "exchange": "XNAS"
+    },
+    {
+      "symbol": "SPY",
+      "name": "SPDR S&P 500 ETF Trust",
+      "asset_type": "etf",
+      "sector": null,
+      "currency": "USD",
+      "exchange": "ARCX"
+    },
+    {
+      "symbol": "GLD",
+      "name": "SPDR Gold Shares",
+      "asset_type": "gold_etf",
+      "sector": "Gold",
+      "currency": "USD",
+      "exchange": "ARCX"
+    }
+  ]
+}

@@ -24,6 +24,7 @@ AUDIT_ACTIONS = frozenset(
         "risk_profile.saved",
         "portfolio.created",
         "portfolio.updated",
+        "transaction.created",
     }
 )
 

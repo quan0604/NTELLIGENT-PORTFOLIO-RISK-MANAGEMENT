@@ -205,7 +205,7 @@ Sổ giao dịch, **chỉ thêm**, không sửa tại chỗ trong bản cốt l�
 | `idempotency_key` | **Thiết kế, nullable.** Khóa do header `Idempotency-Key` gửi lên, 8–64 ký tự `[A-Za-z0-9_-]`. `UNIQUE (portfolio_id, idempotency_key)` dạng chỉ mục từng phần với `WHERE idempotency_key IS NOT NULL`, nên giao dịch không gửi khóa không bị ràng buộc. |
 | `request_fingerprint` | **Thiết kế, nullable.** Băm của nội dung yêu cầu đã chuẩn hóa, lưu cùng `idempotency_key`. Cùng khóa, cùng băm: trả kết quả cũ (201, `Idempotent-Replayed: true`). Cùng khóa, khác băm: 409 `idempotency_key_reused`. |
 
-Hai cột `idempotency_key` và `request_fingerprint` và chỉ mục trên là **thiết kế**. Migration do T08 viết, chưa có trong `backend/migrations/`.
+Hai cột `idempotency_key` và `request_fingerprint` và chỉ mục trên đã có trong migration `0002` (T08), khớp mô hình `Transaction` trong `backend/app/db/models.py`.
 
 Ràng buộc `CHECK` theo loại, để cơ sở dữ liệu tự chặn dữ liệu sai dù API có lỗi:
 

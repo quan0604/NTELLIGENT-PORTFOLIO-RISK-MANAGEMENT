@@ -143,7 +143,7 @@ def test_create_list_get_patch_portfolio(new_client: Callable[..., TestClient]) 
     portfolio = created.json()
     assert portfolio["name"] == "Danh mục dài hạn"  # cắt khoảng trắng đầu cuối
     assert portfolio["base_currency"] == "USD"
-    assert portfolio["transaction_count"] == 0  # T08: thay bằng đếm thật
+    assert portfolio["transaction_count"] == 0  # chưa có giao dịch; T08 đếm thật, xem test_transactions_pg
     pid = portfolio["id"]
 
     listed = client.get("/api/v1/portfolios")

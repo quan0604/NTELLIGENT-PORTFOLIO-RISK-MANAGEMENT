@@ -1,13 +1,14 @@
-"""Mô hình SQLAlchemy cho 5 bảng của revision đầu tiên (D19), theo docs/tv2/erd.md.
+"""Mô hình SQLAlchemy theo docs/tv2/erd.md.
 
-Bảng assets, transactions, price_history và price_sync_runs thuộc T06, T08, T11, chưa có ở đây.
-Migration 0001 phải khớp với các mô hình này (test compare_metadata kiểm tra).
+Revision 0001: 5 bảng lõi (users, sessions, risk_profiles, portfolios, audit_logs).
+Revision 0002 (T08): assets và transactions. price_history và price_sync_runs thuộc T06, chưa có ở đây.
+Migration phải khớp với các mô hình này (test compare_metadata kiểm tra).
 """
 
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -16,6 +17,7 @@ from sqlalchemy import (
     Boolean,
     CHAR,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -24,6 +26,7 @@ from sqlalchemy import (
     SmallInteger,
     String,
     Text,
+    UniqueConstraint,
     text,
 )
 from sqlalchemy.dialects.postgresql import INET, JSONB, UUID
@@ -152,3 +155,84 @@ class AuditLog(Base):
     ip_address: Mapped[str | None] = mapped_column(INET, nullable=True)
     request_id: Mapped[str | None] = mapped_column(Text, nullable=True)
     details: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+
+
+class Asset(Base):
+    """Danh mục mã dùng chung (ERD assets). Không thuộc người dùng. Nạp bằng lệnh seed-assets."""
+
+    __tablename__ = "assets"
+    __table_args__ = (
+        UniqueConstraint("symbol", name="uq_assets_symbol"),
+        CheckConstraint("symbol = upper(symbol)", name="ck_assets_symbol_upper"),
+        CheckConstraint("asset_type IN ('stock', 'etf', 'gold_etf')", name="ck_assets_asset_type"),
+        CheckConstraint("currency = 'USD'", name="ck_assets_currency"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    symbol: Mapped[str] = mapped_column(Text, nullable=False)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    asset_type: Mapped[str] = mapped_column(Text, nullable=False)
+    sector: Mapped[str | None] = mapped_column(Text, nullable=True)
+    currency: Mapped[str] = mapped_column(CHAR(3), nullable=False, default="USD", server_default="USD")
+    exchange: Mapped[str] = mapped_column(Text, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
+
+
+class Transaction(Base):
+    """Sổ giao dịch, chỉ thêm (ERD transactions). Số dư không lưu ở đây: engine tính lại từ sổ."""
+
+    __tablename__ = "transactions"
+    __table_args__ = (
+        UniqueConstraint("portfolio_id", "sequence", name="uq_transactions_portfolio_sequence"),
+        Index(
+            "uq_transactions_portfolio_idempotency",
+            "portfolio_id",
+            "idempotency_key",
+            unique=True,
+            postgresql_where=text("idempotency_key IS NOT NULL"),
+        ),
+        Index("ix_transactions_portfolio_trade_date_sequence", "portfolio_id", "trade_date", "sequence"),
+        CheckConstraint("sequence >= 1", name="ck_transactions_sequence_positive"),
+        CheckConstraint(
+            "type IN ('deposit', 'withdrawal', 'buy', 'sell', 'fee', 'dividend')",
+            name="ck_transactions_type",
+        ),
+        CheckConstraint(
+            "idempotency_key IS NULL OR idempotency_key ~ '^[A-Za-z0-9_-]{8,64}$'",
+            name="ck_transactions_idempotency_key",
+        ),
+        CheckConstraint(
+            "request_fingerprint IS NULL OR request_fingerprint ~ '^[0-9a-f]{64}$'",
+            name="ck_transactions_request_fingerprint",
+        ),
+        CheckConstraint(
+            "(type IN ('deposit', 'withdrawal', 'fee') AND amount > 0 AND asset_id IS NULL "
+            "AND quantity IS NULL AND price IS NULL AND fee = 0) "
+            "OR (type IN ('buy', 'sell') AND asset_id IS NOT NULL AND quantity > 0 AND price > 0 "
+            "AND fee >= 0 AND amount IS NULL) "
+            "OR (type = 'dividend' AND amount > 0 AND quantity IS NULL AND price IS NULL AND fee = 0)",
+            name="ck_transactions_type_rules",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    portfolio_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("portfolios.id", ondelete="RESTRICT"), nullable=False
+    )
+    sequence: Mapped[int] = mapped_column(Integer, nullable=False)
+    trade_date: Mapped[date] = mapped_column(Date, nullable=False)
+    type: Mapped[str] = mapped_column(Text, nullable=False)
+    asset_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("assets.id", ondelete="RESTRICT"), nullable=True
+    )
+    quantity: Mapped[Decimal | None] = mapped_column(Numeric(24, 8), nullable=True)
+    price: Mapped[Decimal | None] = mapped_column(Numeric(24, 8), nullable=True)
+    amount: Mapped[Decimal | None] = mapped_column(Numeric(24, 8), nullable=True)
+    fee: Mapped[Decimal] = mapped_column(Numeric(24, 8), nullable=False, default=Decimal("0"), server_default="0")
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    idempotency_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    request_fingerprint: Mapped[str | None] = mapped_column(CHAR(64), nullable=True)
+    created_by: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))

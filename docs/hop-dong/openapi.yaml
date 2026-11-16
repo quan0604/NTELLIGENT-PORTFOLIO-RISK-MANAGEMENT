@@ -521,7 +521,7 @@ paths:
       operationId: listAssets
       summary: Tìm mã tài sản dùng chung
       description: Dùng cho ô chọn mã trong form giao dịch. Danh mục mã do TV3 chuẩn bị ở T06.
-      x-status: planned
+      x-status: implemented
       x-task: T08
       security:
         - cookieAuth: []
@@ -569,7 +569,7 @@ paths:
       operationId: listTransactions
       summary: Lịch sử giao dịch theo thứ tự tính toán
       description: Sắp xếp theo `trade_date` rồi `sequence`, tăng dần.
-      x-status: planned
+      x-status: implemented
       x-task: T08
       security:
         - cookieAuth: []
@@ -682,7 +682,7 @@ paths:
         `code: out_of_range`. Đây là kiểm tra của server: schema không kiểm được tích hai trường. Chỉ đầu vào
         (`quantity`, `price`) được lưu, và chúng nằm trong `NUMERIC(24,8)`. Tích, tiền mặt và giá vốn không được
         lưu; engine giữ bằng `Decimal`.
-      x-status: planned
+      x-status: implemented
       x-task: T08
       security:
         - cookieAuth: []
@@ -938,7 +938,7 @@ paths:
         chưa có giao dịch trả `cash: "0.00"`, `realized_pnl: "0.00"` và `positions` rỗng, không phải lỗi. `as_of`
         trong phản hồi luôn là ngày đã dùng. Khác với `/valuation`: ở đó `as_of` là phiên có giá, và tiền ghi
         ngày nghỉ được tính vào phiên XNYS kế tiếp.
-      x-status: planned
+      x-status: implemented
       x-task: T08
       security:
         - cookieAuth: []
