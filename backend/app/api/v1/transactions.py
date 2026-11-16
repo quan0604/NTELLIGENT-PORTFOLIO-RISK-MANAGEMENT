@@ -39,7 +39,7 @@ def list_transactions(
     portfolio: OwnedPortfolio,
     db: DbSession,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: Annotated[int, Query(ge=0, le=100000000)] = 0,
 ) -> TransactionListOut:
     total, items = transaction_service.list_transactions(db, portfolio_id=portfolio.id, limit=limit, offset=offset)
     return TransactionListOut(total=total, limit=limit, offset=offset, items=items)

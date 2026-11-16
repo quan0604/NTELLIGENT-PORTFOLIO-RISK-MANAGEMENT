@@ -559,6 +559,8 @@ paths:
                     exchange: ARCX
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "422":
+          $ref: "#/components/responses/ValidationError"
 
   # --------------------------------------------------------- transactions
   /api/v1/portfolios/{portfolio_id}/transactions:
@@ -586,6 +588,7 @@ paths:
           schema:
             type: integer
             minimum: 0
+            maximum: 100000000
             default: 0
       responses:
         "200":
@@ -625,6 +628,8 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "404":
           $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
     post:
       tags: [transactions]
       operationId: createTransaction
@@ -786,11 +791,11 @@ paths:
                       details:
                         - field: quantity
                           code: insufficient_cash
-                          message: Thiếu 600.00 USD tiền mặt vào ngày 2026-10-14.
+                          message: Thiếu 504.00 USD tiền mặt vào ngày 2026-10-14.
                           transaction_id: null
                           sequence: null
                           trade_date: "2026-10-14"
-                          shortfall: "600.00"
+                          shortfall: "504.00"
                       request_id: req_01JCAAAAA6
                 insufficient_cash:
                   summary: Rút tiền quá số dư (field là amount)
@@ -1808,7 +1813,7 @@ components:
             Số còn thiếu, luôn dương, chuỗi thập phân không có dấu trừ. Đơn vị theo `code` của lỗi, không theo
             `field` (`field` chỉ cho biết ô nhập nào hiện lỗi): `insufficient_cash` tính bằng USD,
             `insufficient_quantity` tính bằng đơn vị số lượng của mã trong `symbol`. Ví dụ lệnh mua thiếu
-            tiền có `field: quantity` và `shortfall: "600.00"` nghĩa là thiếu 600 USD, không phải 600 cổ phần.
+            tiền có `field: quantity` và `shortfall: "504.00"` nghĩa là thiếu 504 USD, không phải 504 cổ phần.
         symbol:
           type: string
           description: Mã chứng khoán liên quan, dùng cho `insufficient_quantity`.

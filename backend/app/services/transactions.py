@@ -30,15 +30,21 @@ from app.analytics.accounting import (
 )
 from app.core.errors import ApiError, field_detail
 from app.db.models import Asset, Portfolio, Transaction
-from app.schemas.transaction import HoldingsOut, PositionOut, TransactionCreate, TransactionOut
+from app.schemas.transaction import ISO_DAY, HoldingsOut, PositionOut, TransactionCreate, TransactionOut
 from app.services import audit
-from app.services.calendar import EARLIEST_TRADE_DATE, is_xnys_session, new_york_today, xnys_sessions_through
+from app.services.calendar import (
+    EARLIEST_TRADE_DATE,
+    CalendarRangeError,
+    is_xnys_session,
+    new_york_today,
+    xnys_sessions_through,
+)
 
 ZERO = Decimal("0")
 CENT = Decimal("0.01")
 MIN_NOTIONAL = Decimal("0.01")
 MAX_NOTIONAL = Decimal("1000000000000")
-IDEMPOTENCY_KEY_PATTERN = re.compile(r"[A-Za-z0-9_-]{8,64}")
+IDEMPOTENCY_KEY_PATTERN = re.compile(r"[A-Za-z0-9_-]{8,64}", re.ASCII)
 VALIDATION_MESSAGE = "Dữ liệu không hợp lệ."
 REUSED_MESSAGE = "Khóa này đã dùng cho một giao dịch khác trong danh mục."
 NOT_FOUND_MESSAGE = "Không tìm thấy tài nguyên."
@@ -104,6 +110,8 @@ def validate_as_of(raw: str | None, *, now: datetime) -> date:
     if raw is None:
         return today
     try:
+        if not ISO_DAY.fullmatch(raw):
+            raise ValueError(raw)
         value = date.fromisoformat(raw)
     except ValueError:
         raise ApiError(
@@ -196,10 +204,18 @@ def _validate_candidate(db: Session, body: TransactionCreate, *, now: datetime) 
             )
     # Phiên XNYS chỉ kiểm khi ngày đã hợp lệ (không tương lai, không trước 2015).
     date_ok = not any(item["field"] == "trade_date" for item in details)
-    if body.type in ("buy", "sell") and date_ok and not is_xnys_session(body.trade_date):
-        details.append(
-            field_detail("trade_date", "non_trading_session", "Lệnh mua hoặc bán chỉ nhận trong phiên XNYS.")
-        )
+    if body.type in ("buy", "sell") and date_ok:
+        try:
+            open_session = is_xnys_session(body.trade_date, now)
+        except CalendarRangeError:
+            details.append(
+                field_detail("trade_date", "out_of_range", "Ngày nằm ngoài phạm vi lịch phiên được hỗ trợ.")
+            )
+        else:
+            if not open_session:
+                details.append(
+                    field_detail("trade_date", "non_trading_session", "Lệnh mua hoặc bán chỉ nhận trong phiên XNYS.")
+                )
     return details, asset
 
 
@@ -353,7 +369,16 @@ def create_transaction(
         "symbol": body.symbol or None,
         **values,
     }
-    sessions = xnys_sessions_through(new_york_today(now))
+    try:
+        sessions = xnys_sessions_through(new_york_today(now), now)
+    except CalendarRangeError:
+        db.rollback()
+        raise ApiError(
+            422,
+            "validation_error",
+            VALIDATION_MESSAGE,
+            details=[field_detail("trade_date", "out_of_range", "Ngày nằm ngoài phạm vi lịch phiên được hỗ trợ.")],
+        ) from None
 
     try:
         validate_transaction_insert(ledger, candidate, xnys_sessions=sessions, opening_cash=ZERO)
@@ -458,7 +483,15 @@ def _fmt_positions(result_positions: dict[str, Any]) -> list[PositionOut]:
 def holdings(db: Session, *, portfolio_id: uuid.UUID, as_of: date, now: datetime) -> HoldingsOut:
     """Tiền mặt, số lượng, giá vốn và lãi đã thực hiện tại hết ngày as_of. Không dùng giá thị trường."""
     ledger = _ledger_rows(db, portfolio_id)
-    sessions = xnys_sessions_through(new_york_today(now))
+    try:
+        sessions = xnys_sessions_through(new_york_today(now), now)
+    except CalendarRangeError:
+        raise ApiError(
+            422,
+            "validation_error",
+            VALIDATION_MESSAGE,
+            details=[field_detail("as_of", "out_of_range", "Ngày chốt nằm ngoài phạm vi lịch phiên được hỗ trợ.")],
+        ) from None
     result = calculate_accounting(ledger, xnys_sessions=sessions, opening_cash=ZERO, valuation_date=as_of)
     realized = sum((position.realized_pnl for position in result.positions.values()), ZERO)
     return HoldingsOut(

@@ -18,8 +18,15 @@ from app import cli
 from app.core.errors import ApiError
 from app.schemas.transaction import TransactionCreate
 from app.services import assets as assets_service
+from app.services import calendar as calendar_module
 from app.services import transactions as txn
-from app.services.calendar import EARLIEST_TRADE_DATE, is_xnys_session, new_york_today, xnys_sessions_through
+from app.services.calendar import (
+    EARLIEST_TRADE_DATE,
+    CalendarRangeError,
+    is_xnys_session,
+    new_york_today,
+    xnys_sessions_through,
+)
 
 NOW = datetime(2026, 11, 16, 9, 0, tzinfo=UTC)
 
@@ -39,7 +46,7 @@ def _body(**fields: Any) -> TransactionCreate:
     ],
 )
 def test_xnys_session_calendar(day: date, expected: bool) -> None:
-    assert is_xnys_session(day) is expected
+    assert is_xnys_session(day, NOW) is expected
 
 
 def test_new_york_date_at_nine_am_gmt7_is_previous_day() -> None:
@@ -48,11 +55,11 @@ def test_new_york_date_at_nine_am_gmt7_is_previous_day() -> None:
 
 
 def test_sessions_list_starts_in_2015_and_stops_at_end() -> None:
-    sessions = xnys_sessions_through(date(2026, 10, 16))
+    sessions = xnys_sessions_through(date(2026, 10, 16), NOW)
     assert sessions[0] >= EARLIEST_TRADE_DATE
     assert sessions[-1] == date(2026, 10, 16)
     assert date(2026, 10, 17) not in sessions
-    assert xnys_sessions_through(date(2014, 12, 31)) == []
+    assert xnys_sessions_through(date(2014, 12, 31), NOW) == []
 
 
 def test_as_of_defaults_to_new_york_today_and_checks_range() -> None:
@@ -194,3 +201,61 @@ def test_seed_file_loader_rejects_duplicates_and_bad_type(tmp_path: Path) -> Non
 def test_seed_cli_reports_unreadable_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["seed-assets", "--file", str(tmp_path / "khong-co.json")]) == 1
     assert "JSON" in capsys.readouterr().err
+
+
+# ----------------------------------------------------------------- ASCII và định dạng ngày (QA-T02)
+@pytest.mark.parametrize("raw", ["20261014", "2026-W42-3", "2026-10-14T00:00", "\uff12\uff10\uff12\uff16-10-14", "2026-1O-14", " 2026-10-14", "2026-10-14\n", "", 20261014])
+def test_trade_date_rejects_non_iso_and_non_ascii(raw: Any) -> None:
+    with pytest.raises(ValidationError) as caught:
+        TransactionCreate.model_validate({"type": "deposit", "trade_date": raw, "amount": "1"})
+    assert "invalid_format" in {err["type"] for err in caught.value.errors()}
+
+
+@pytest.mark.parametrize("raw", ["20261014", "2026-W42-3", "2026-10-14T00:00", "\uff12\uff10\uff12\uff16-10-14", "2026-10-14\n"])
+def test_as_of_rejects_non_iso_and_non_ascii(raw: str) -> None:
+    with pytest.raises(ApiError) as caught:
+        txn.validate_as_of(raw, now=NOW)
+    assert caught.value.status_code == 422
+    assert caught.value.details[0]["code"] == "invalid_format"
+    assert caught.value.details[0]["field"] == "as_of"
+
+
+def test_as_of_accepts_plain_iso_day() -> None:
+    assert txn.validate_as_of("2026-10-14", now=NOW) == date(2026, 10, 14)
+
+
+@pytest.mark.parametrize(("field", "raw"), [("amount", "\u0661\u0662\u0663"), ("quantity", "\uff15"), ("price", "\u0661.\u0660\u0660")])
+def test_decimal_fields_reject_unicode_digits(field: str, raw: str) -> None:
+    fields: dict[str, Any] = {"type": "buy", "trade_date": "2026-10-13", "symbol": "DEMO", "quantity": "1", "price": "1"}
+    if field == "amount":
+        fields = {"type": "deposit", "trade_date": "2026-10-13", "amount": raw}
+    else:
+        fields[field] = raw
+    with pytest.raises(ValidationError) as caught:
+        TransactionCreate.model_validate(fields)
+    assert "invalid_format" in {err["type"] for err in caught.value.errors()}
+
+
+def test_idempotency_key_rejects_fullwidth_letters() -> None:
+    with pytest.raises(ApiError) as caught:
+        txn._check_idempotency_key("\uff41\uff42\uff43\uff44\uff45\uff46\uff47\uff48")
+    assert caught.value.details[0]["field"] == "Idempotency-Key"
+
+
+# ----------------------------------------------------------------- lịch dựng lại theo đồng hồ (QA-T04)
+def test_calendar_rebuilds_when_clock_moves_forward_and_refuses_out_of_range(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(calendar_module, "_cache", None)  # không phụ thuộc ca chạy trước
+    early = datetime(2026, 10, 20, 9, 0, tzinfo=UTC)  # lịch phủ đến khoảng 2027-10-20
+    assert is_xnys_session(date(2027, 3, 1), early) is True
+    with pytest.raises(CalendarRangeError):
+        is_xnys_session(date(2028, 2, 29), early)  # đồng hồ này chưa cho phép ngày đó
+    later = datetime(2028, 3, 1, 9, 0, tzinfo=UTC)  # trong cùng tiến trình: dựng lại một lần
+    assert is_xnys_session(date(2028, 2, 29), later) is True
+    assert is_xnys_session(date(2026, 10, 14), early) is True  # bản dựng lại vẫn phủ ngày cũ
+
+
+def test_calendar_never_leaks_date_out_of_bounds() -> None:
+    with pytest.raises(CalendarRangeError):
+        is_xnys_session(date(2014, 12, 31), NOW)
+    with pytest.raises(CalendarRangeError):
+        xnys_sessions_through(date(2030, 1, 1), NOW)

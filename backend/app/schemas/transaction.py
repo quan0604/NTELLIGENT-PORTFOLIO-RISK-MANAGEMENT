@@ -19,7 +19,9 @@ from app.schemas.common import Rfc3339, check_text_characters
 AssetType = Literal["stock", "etf", "gold_etf"]
 TransactionType = Literal["deposit", "withdrawal", "buy", "sell", "fee", "dividend"]
 
-_PLAIN_DECIMAL = re.compile(r"\d+(\.\d+)?")
+_PLAIN_DECIMAL = re.compile(r"[0-9]+(\.[0-9]+)?", re.ASCII)
+# Ngày YYYY-MM-DD bằng chữ số ASCII. Kiểm trước khi parse, vì date.fromisoformat cũng nhận 20261014 và 2026-W42-3.
+ISO_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", re.ASCII)
 
 # (chữ số thập phân tối đa, có cho phép 0 không). Phần nguyên tối đa 12 chữ số cho cả bốn.
 DECIMAL_LIMITS: dict[str, tuple[int, bool]] = {
@@ -45,6 +47,13 @@ def check_decimal_text(field: str, value: Any) -> Any:
         raise PydanticCustomError("out_of_range", "Phần nguyên tối đa 12 chữ số.")
     if not allow_zero and Decimal(value) == 0:
         raise PydanticCustomError("out_of_range", "Giá trị phải lớn hơn 0.")
+    return value
+
+
+def check_iso_day(value: Any) -> Any:
+    """Chỉ nhận chuỗi YYYY-MM-DD bằng chữ số ASCII. Sai dạng thì mã invalid_format của hợp đồng."""
+    if not isinstance(value, str) or not ISO_DAY.fullmatch(value):
+        raise PydanticCustomError("invalid_format", "Ngày phải theo dạng YYYY-MM-DD.")
     return value
 
 
@@ -97,7 +106,7 @@ class TransactionCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     type: TransactionType
-    trade_date: date
+    trade_date: Annotated[date, BeforeValidator(check_iso_day)]
     symbol: Annotated[str | None, BeforeValidator(_symbol)] = None
     quantity: Annotated[str | None, BeforeValidator(_quantity)] = None
     price: Annotated[str | None, BeforeValidator(_price)] = None

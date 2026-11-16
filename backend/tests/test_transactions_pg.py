@@ -20,6 +20,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import cli
+from app.services import calendar as calendar_module
 from app.services.assets import load_seed_file, upsert_assets
 from tests.conftest import FakeClock, PASSWORD_A, PASSWORD_B, TEST_ORIGIN
 from tests.contract import assert_matches_contract, contract
@@ -743,9 +744,6 @@ def test_seed_assets_rejects_lowercase_symbol_without_writing(
 
 MAU_GIAO_DICH = Path(__file__).resolve().parents[2] / "docs" / "hop-dong" / "mau" / "giao-dich.json"
 COMPARED_BODY_FIELDS = ("sequence", "trade_date", "type", "symbol", "quantity", "price", "amount", "fee", "note")
-# Mẫu ghi thiếu 600.00 cho lệnh mua 10 DEMO. Số đúng: 1.000 - 502 = 498 tiền mặt, lệnh cần 1.002, thiếu 504.00.
-# App tính 504.00. Mẫu giữ nguyên để chủ hợp đồng sửa; sai lệch được ghi trong ban-giao-t08.md.
-MAU_SHORTFALL_DA_SUA = {"Lệnh mua thiếu tiền (field là quantity)": "504.00"}
 
 
 def test_mau_giao_dich_scenario_matches_the_real_app(client_a: tuple[TestClient, str], portfolio: str) -> None:
@@ -788,10 +786,39 @@ def test_mau_giao_dich_scenario_matches_the_real_app(client_a: tuple[TestClient,
         for got_detail, want in zip(got["details"], expected["details"]):
             for field in ("sequence", "trade_date", "shortfall"):
                 if field in want:
-                    expected_value = MAU_SHORTFALL_DA_SUA.get(label, want[field]) if field == "shortfall" else want[field]
-                    assert got_detail[field] == expected_value, (label, field)
+                    assert got_detail[field] == want[field], (label, field)
             if "transaction_id" in want:
                 if want["transaction_id"] is None:
                     assert got_detail["transaction_id"] is None, label
                 else:
                     assert got_detail["transaction_id"] == real_buy_id, label
+
+
+def test_offset_upper_bound_is_100000000(client_a: tuple[TestClient, str], portfolio: str) -> None:
+    """QA-T03: offset tối đa 100000000. Vượt thì 422 validation_error, field offset, code out_of_range."""
+    client, _ = client_a
+    for offset, status in [(10**20, 422), (10**8 + 1, 422), (10**8, 200)]:
+        response = client.get(_path(portfolio, "/transactions"), params={"offset": offset})
+        assert response.status_code == status, (offset, response.text)
+        if status == 422:
+            assert _err(response)["code"] == "validation_error"
+            assert _detail(response)["field"] == "offset" and _detail(response)["code"] == "out_of_range"
+        else:
+            assert response.json()["items"] == [] and response.json()["offset"] == 10**8
+
+
+def test_buy_on_leap_day_after_clock_moves_forward(
+    client_a: tuple[TestClient, str], portfolio: str, clock: FakeClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """QA-T04: đồng hồ 2026-10-20 dựng lịch, rồi 2028-03-01 trong cùng tiến trình. Mua ngày 2028-02-29 phải 201."""
+    monkeypatch.setattr(calendar_module, "_cache", None)  # lịch phải được dựng theo đồng hồ 2026 trước
+    client, token = client_a
+    clock.now = datetime(2026, 10, 20, 9, 0, tzinfo=UTC)
+    _deposit(client, portfolio, token, "2026-10-13", "1000.00")
+    first = _post(client, portfolio, token, {"type": "buy", "trade_date": "2026-10-14", "symbol": "DEMO", "quantity": "1", "price": "100.00"})
+    assert first.status_code == 201, first.text
+    clock.now = datetime(2028, 3, 1, 9, 0, tzinfo=UTC)
+    token = _login_token(client, EMAIL_A, PASSWORD_A)  # phiên cũ đã hết hạn theo đồng hồ mới
+    leap = _post(client, portfolio, token, {"type": "buy", "trade_date": "2028-02-29", "symbol": "DEMO", "quantity": "1", "price": "100.00"})
+    assert leap.status_code == 201, leap.text
+    assert_matches_contract("createTransaction", 201, leap)
