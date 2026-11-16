@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tests.conftest import PASSWORD_A, PASSWORD_B, TEST_ORIGIN
+from tests.contract import assert_matches_contract
 from tests.helpers import csrf_headers, login, register, register_and_login
 
 pytestmark = pytest.mark.postgres
@@ -271,3 +272,109 @@ def test_login_from_other_origin_does_not_matter_for_portfolio_reads(new_client:
     assert client.get("/api/v1/portfolios", headers={"Origin": "https://khong-lien-quan.example"}).status_code == 200
     assert login(client, EMAIL_A, PASSWORD_A, origin=TEST_ORIGIN).status_code == 200
     assert register(client, "khac@example.com", PASSWORD_B, origin=TEST_ORIGIN).status_code == 201
+
+
+# ---------------------------------------------------------------- mô tả danh mục: null và khoảng trắng (QA-101)
+
+
+LONG_OK = "m" * 500
+LONG_TOO_MANY = "m" * 501
+
+
+def _create_portfolio(client: TestClient, token: str, **extra: object) -> object:
+    return client.post(
+        "/api/v1/portfolios", json={"name": "Danh mục mô tả", **extra}, headers=csrf_headers(token)
+    )
+
+
+@pytest.mark.parametrize("description", [None, "   "])
+def test_create_with_null_or_blank_description_is_201_and_null(
+    new_client: Callable[..., TestClient], description: str | None
+) -> None:
+    client = new_client()
+    token = register_and_login(client, EMAIL_A, PASSWORD_A)
+    response = _create_portfolio(client, token, description=description)
+    assert response.status_code == 201, response.text
+    assert response.json()["description"] is None
+    assert_matches_contract("createPortfolio", 201, response)
+
+
+def test_create_without_description_field_is_201_and_null(new_client: Callable[..., TestClient]) -> None:
+    client = new_client()
+    token = register_and_login(client, EMAIL_A, PASSWORD_A)
+    response = _create_portfolio(client, token)
+    assert response.status_code == 201, response.text
+    assert response.json()["description"] is None
+    assert_matches_contract("createPortfolio", 201, response)
+
+
+def test_create_with_500_chars_description_is_201(new_client: Callable[..., TestClient]) -> None:
+    client = new_client()
+    token = register_and_login(client, EMAIL_A, PASSWORD_A)
+    response = _create_portfolio(client, token, description=LONG_OK)
+    assert response.status_code == 201, response.text
+    assert response.json()["description"] == LONG_OK
+
+
+def test_create_with_501_chars_description_is_422_on_description(new_client: Callable[..., TestClient]) -> None:
+    client = new_client()
+    token = register_and_login(client, EMAIL_A, PASSWORD_A)
+    response = _create_portfolio(client, token, description=LONG_TOO_MANY)
+    assert response.status_code == 422, response.text
+    error = response.json()["error"]
+    assert error["code"] == "validation_error"
+    assert error["details"][0]["field"] == "description"
+    assert error["details"][0]["code"] == "too_long"
+
+
+def _create_with_description(client: TestClient, token: str, description: str) -> str:
+    created = _create_portfolio(client, token, description=description)
+    assert created.status_code == 201, created.text
+    return str(created.json()["id"])
+
+
+def test_patch_description_null_clears_description(new_client: Callable[..., TestClient]) -> None:
+    client = new_client()
+    token = register_and_login(client, EMAIL_A, PASSWORD_A)
+    portfolio_id = _create_with_description(client, token, "Mô tả cũ")
+    response = client.patch(
+        f"/api/v1/portfolios/{portfolio_id}", json={"description": None}, headers=csrf_headers(token)
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["description"] is None
+    assert_matches_contract("updatePortfolio", 200, response)
+
+
+def test_patch_blank_description_becomes_null(new_client: Callable[..., TestClient]) -> None:
+    client = new_client()
+    token = register_and_login(client, EMAIL_A, PASSWORD_A)
+    portfolio_id = _create_with_description(client, token, "Mô tả cũ")
+    response = client.patch(
+        f"/api/v1/portfolios/{portfolio_id}", json={"description": "   "}, headers=csrf_headers(token)
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["description"] is None
+
+
+def test_patch_without_description_keeps_it(new_client: Callable[..., TestClient]) -> None:
+    client = new_client()
+    token = register_and_login(client, EMAIL_A, PASSWORD_A)
+    portfolio_id = _create_with_description(client, token, "Mô tả giữ nguyên")
+    response = client.patch(
+        f"/api/v1/portfolios/{portfolio_id}", json={"name": "Đổi tên thôi"}, headers=csrf_headers(token)
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["description"] == "Mô tả giữ nguyên"
+    assert response.json()["name"] == "Đổi tên thôi"
+
+
+def test_patch_501_chars_description_is_422(new_client: Callable[..., TestClient]) -> None:
+    client = new_client()
+    token = register_and_login(client, EMAIL_A, PASSWORD_A)
+    portfolio_id = _create_with_description(client, token, "Mô tả cũ")
+    response = client.patch(
+        f"/api/v1/portfolios/{portfolio_id}", json={"description": LONG_TOO_MANY}, headers=csrf_headers(token)
+    )
+    assert response.status_code == 422, response.text
+    assert response.json()["error"]["details"][0]["field"] == "description"
+    assert response.json()["error"]["details"][0]["code"] == "too_long"

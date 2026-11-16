@@ -22,7 +22,11 @@ def _strip_or_none(value: Any) -> Any:
 
 
 PortfolioName = Annotated[str, BeforeValidator(_strip), Field(min_length=1, max_length=100)]
-PortfolioDescription = Annotated[str | None, BeforeValidator(_strip_or_none), Field(max_length=500)]
+# Giới hạn độ dài nằm trong nhánh str, không áp lên cả Optional, để None không bị len(None) (QA-101).
+PortfolioDescription = Annotated[
+    Annotated[str, Field(max_length=500)] | None,
+    BeforeValidator(_strip_or_none),
+]
 
 
 class PortfolioCreate(BaseModel):
