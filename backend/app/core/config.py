@@ -20,6 +20,21 @@ class ConfigurationError(RuntimeError):
     """Thiếu hoặc sai cấu hình cho chức năng đang được gọi."""
 
 
+def check_secret_key_strength(secret_key: str, *, cookie_secure: bool) -> None:
+    """Dùng chung cho lúc khởi động và require_secret_key (QA-004, QA-103).
+
+    Khi cookie Secure bật, từ chối khóa ngắn hơn MIN_SECRET_KEY_LENGTH hoặc có tiền tố dev-only.
+    Thông báo không in giá trị khóa.
+    """
+    if not cookie_secure:
+        return
+    if len(secret_key) < MIN_SECRET_KEY_LENGTH or secret_key.startswith(DEV_SECRET_PREFIX):
+        raise ConfigurationError(
+            f"SECRET_KEY không đủ mạnh khi COOKIE_SECURE=true: cần ít nhất {MIN_SECRET_KEY_LENGTH} ký tự "
+            "và không được bắt đầu bằng 'dev-only'. Tạo khóa mới hoặc đặt COOKIE_SECURE=false khi chạy cục bộ."
+        )
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
@@ -44,15 +59,7 @@ class Settings(BaseSettings):
                 "Thiếu SECRET_KEY. Đặt biến này trong backend/.env hoặc biến môi trường "
                 "(xem backend/.env.example)."
             )
-        # Khi cookie Secure bật (bản demo), không cho dùng khóa ngắn hoặc khóa mẫu dev-only (QA-004).
-        # Thông báo không in giá trị khóa.
-        if self.cookie_secure and (
-            len(self.secret_key) < MIN_SECRET_KEY_LENGTH or self.secret_key.startswith(DEV_SECRET_PREFIX)
-        ):
-            raise ConfigurationError(
-                f"SECRET_KEY không đủ mạnh khi COOKIE_SECURE=true: cần ít nhất {MIN_SECRET_KEY_LENGTH} ký tự "
-                "và không được bắt đầu bằng 'dev-only'. Tạo khóa mới hoặc đặt COOKIE_SECURE=false khi chạy cục bộ."
-            )
+        check_secret_key_strength(self.secret_key, cookie_secure=self.cookie_secure)
         return self.secret_key
 
     def require_database_url(self) -> str:
