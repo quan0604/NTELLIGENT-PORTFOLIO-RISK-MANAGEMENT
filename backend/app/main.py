@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 
 from app.api.v1.router import api_router
-from app.core.config import Settings, check_secret_key_strength, get_settings
+from app.core.config import Settings, check_startup_configuration, get_settings
 from app.core.errors import UnhandledErrorMiddleware, register_exception_handlers
 from app.core.request_id import RequestIdMiddleware
 
@@ -18,11 +18,10 @@ class HealthResponse(BaseModel):
 def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-        # Khóa yếu khi cookie Secure bật thì không khởi động (QA-103). Thiếu khóa thì vẫn khởi động,
-        # các endpoint cần khóa sẽ báo lỗi rõ khi được gọi (test_config_app.py).
+        # Khóa yếu khi cookie Secure bật (QA-103), hoặc có DATABASE_URL mà thiếu SECRET_KEY (QA-204),
+        # thì không khởi động. Thiếu cả hai thì vẫn chạy chế độ chỉ có /health (test_config_app.py).
         current = settings if settings is not None else get_settings()
-        if current.secret_key:
-            check_secret_key_strength(current.secret_key, cookie_secure=current.cookie_secure)
+        check_startup_configuration(current)
         yield
 
     app = FastAPI(title="Intelligent Portfolio & Risk Management", lifespan=lifespan)

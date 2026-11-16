@@ -71,6 +71,22 @@ class Settings(BaseSettings):
         return self.database_url
 
 
+def check_startup_configuration(settings: Settings) -> None:
+    """Kiểm tra cấu hình lúc khởi động (QA-103, QA-204). Thông báo không in giá trị nào.
+
+    - Có DATABASE_URL mà thiếu SECRET_KEY: từ chối, vì mọi đăng nhập sẽ lỗi muộn.
+    - Có SECRET_KEY: áp quy tắc độ mạnh khi cookie Secure bật.
+    - Thiếu cả hai: không lỗi, chỉ chạy /health (D20).
+    """
+    if settings.database_url and not settings.secret_key:
+        raise ConfigurationError(
+            "Thiếu SECRET_KEY trong khi đã đặt DATABASE_URL. Đặt SECRET_KEY trong backend/.env "
+            "hoặc biến môi trường rồi khởi động lại (xem backend/.env.example)."
+        )
+    if settings.secret_key:
+        check_secret_key_strength(settings.secret_key, cookie_secure=settings.cookie_secure)
+
+
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
