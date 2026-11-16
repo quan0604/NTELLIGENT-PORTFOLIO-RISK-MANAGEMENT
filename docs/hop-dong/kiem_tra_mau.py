@@ -12,6 +12,12 @@ Kiểm tra:
    thân yêu cầu thật sự không hợp lệ, các mã khác phải có thân yêu cầu hợp lệ.
 4. dashboard-mau.json không dùng trường nào ngoài schema Valuation.
 5. Endpoint đánh dấu x-status: implemented khớp đúng các route đang chạy trong FastAPI.
+
+Điểm mù đã biết (QA-005, không sửa): bước 5 đọc app.openapi(), nên route có include_in_schema=False
+không xuất hiện trong danh sách. Route ẩn đang chạy thật nhưng không được đối chiếu với hợp đồng.
+
+Đầu ra có tiếng Việt có dấu. Script tự chuyển stdout và stderr sang UTF-8 để chạy được trên console
+Windows cp1258, không cần đặt PYTHONUTF8 hay PYTHONIOENCODING.
 """
 
 from __future__ import annotations
@@ -80,6 +86,10 @@ def json_schema_pointer(doc: dict, content_owner: dict, owner_ptr: str) -> str |
 
 
 def main() -> int:
+    # QA-005: console Windows cp1258 không in được một số ký tự tiếng Việt. Ép UTF-8 cho đầu ra.
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
+
     doc = yaml.safe_load(OPENAPI_PATH.read_text(encoding="utf-8"))
 
     # 1. Hợp lệ theo chuẩn OpenAPI
