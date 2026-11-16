@@ -7,14 +7,17 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
-from app.schemas.common import Rfc3339
+from app.schemas.common import Rfc3339, check_text_characters
 
 
 def _strip(value: Any) -> Any:
+    # Kiểm tra ký tự trước khi cắt khoảng trắng, vì str.strip() cũng cắt U+001C..U+001F (QA-201).
+    value = check_text_characters(value)
     return value.strip() if isinstance(value, str) else value
 
 
 def _strip_or_none(value: Any) -> Any:
+    value = check_text_characters(value, allow_layout=True)
     if isinstance(value, str):
         stripped = value.strip()
         return stripped or None

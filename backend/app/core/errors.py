@@ -100,6 +100,7 @@ GENERIC_MESSAGES: dict[str, str] = {
     "out_of_range": "Giá trị ngoài khoảng cho phép.",
     "invalid_choice": "Lựa chọn không hợp lệ.",
     "unknown_field": "Trường này không được phép.",
+    "invalid_characters": "Giá trị chứa ký tự không hợp lệ.",
 }
 
 # Loại lỗi của Pydantic (hoặc PydanticCustomError) sang mã chi tiết của hợp đồng.
@@ -119,6 +120,7 @@ PYDANTIC_CODES: dict[str, str] = {
     "extra_forbidden": "unknown_field",
     "literal_error": "invalid_choice",
     "enum": "invalid_choice",
+    "invalid_characters": "invalid_characters",
 }
 
 

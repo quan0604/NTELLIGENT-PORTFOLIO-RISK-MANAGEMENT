@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic_core import PydanticCustomError
 
-from app.schemas.common import Rfc3339
+from app.schemas.common import Rfc3339, check_text_characters
 
 Goal = Literal["capital_preservation", "income", "balanced_growth", "growth"]
 Level = Literal["low", "medium", "high"]
@@ -25,6 +25,11 @@ class RiskProfileInput(BaseModel):
     loss_tolerance_pct: str = Field(pattern=r"^[0-9]+(\.[0-9]+)?$")
     liquidity_need: Level
     investment_style: Style
+
+    @field_validator("loss_tolerance_pct", mode="before")
+    @classmethod
+    def _no_invalid_characters(cls, value: Any) -> Any:
+        return check_text_characters(value)
 
     @field_validator("loss_tolerance_pct", mode="after")
     @classmethod

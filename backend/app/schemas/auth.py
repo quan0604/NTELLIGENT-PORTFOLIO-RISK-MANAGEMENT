@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, ValidationInfo, field_validator
 from pydantic_core import PydanticCustomError
 
-from app.schemas.common import Rfc3339
+from app.schemas.common import Rfc3339, check_text_characters
 
 _EMAIL_MAX = 254
 
@@ -25,6 +25,11 @@ class RegisterRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=10, max_length=128)
     display_name: str | None = Field(default=None, max_length=100)
+
+    @field_validator("email", "password", "display_name", mode="before")
+    @classmethod
+    def _no_invalid_characters(cls, value: Any) -> Any:
+        return check_text_characters(value)
 
     @field_validator("email", mode="after")
     @classmethod
@@ -55,6 +60,11 @@ class LoginRequest(BaseModel):
 
     email: EmailStr
     password: str
+
+    @field_validator("email", "password", mode="before")
+    @classmethod
+    def _no_invalid_characters(cls, value: Any) -> Any:
+        return check_text_characters(value)
 
     @field_validator("email", mode="after")
     @classmethod
