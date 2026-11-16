@@ -3,6 +3,7 @@ import { ApiError, fieldErrorsFrom, messageWithRequestId } from "../../api/clien
 import { createPortfolio, getPortfolio, getPortfolios, updatePortfolio } from "../../api/resources";
 import type { Portfolio, PortfolioInput } from "../../api/types";
 import { focusFirstInvalid } from "../shared/forms";
+import { PortfolioTransactions } from "../transactions/PortfolioTransactions";
 
 interface PortfoliosPageProps {
   portfolioId: string | null;
@@ -201,11 +202,11 @@ function PortfolioDetail({ portfolioId, csrfToken, navigate }: PortfoliosPagePro
             <div className="page-card meta-card"><span className="summary-label">Giao dịch</span><strong>{portfolio.transaction_count}</strong><span className="summary-caption">{portfolio.transaction_count === 0 ? "Danh mục chưa có giao dịch" : "Đã ghi nhận"}</span></div>
             <div className="page-card meta-card"><span className="summary-label">Ngày tạo</span><strong>{formatDate(portfolio.created_at)}</strong><span className="summary-caption">Thông tin từ API</span></div>
           </div>
-          <div className="page-card empty-state portfolio-empty">
-            <div className="empty-icon" aria-hidden="true">◌</div>
-            <h2>{portfolio.transaction_count === 0 ? "Danh mục chưa có giao dịch" : "Danh mục của bạn đã sẵn sàng"}</h2>
-            <p className="muted">Thông tin danh mục được lưu trong tài khoản của bạn. Bạn có thể sửa tên hoặc mô tả bất cứ lúc nào.</p>
-          </div>
+          <PortfolioTransactions
+            portfolioId={portfolioId}
+            csrfToken={csrfToken}
+            onTransactionSaved={() => setPortfolio((current) => current ? { ...current, transaction_count: current.transaction_count + 1 } : current)}
+          />
         </>
       )}
     </section>

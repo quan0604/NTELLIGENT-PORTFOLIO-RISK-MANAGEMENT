@@ -18,7 +18,7 @@ Dùng bảng này trong buổi rà tiến độ cuối tuần. Thay TV1, TV2 và
 | [T04](./01_TV1_Giao_dien.md#t04) | Màn hình tài khoản, hồ sơ rủi ro và danh mục kết nối API thật. | TV1 | TV3 | 4 | T01, T02, T05 | Chưa bắt đầu |  |
 | [T05](./02_TV2_Backend_Tich_hop.md#t05) | API tài khoản, hồ sơ và danh mục cùng migration và kiểm thử quyền truy cập. | TV2 | TV1 | 4 | T01, T02 | Chưa bắt đầu |  |
 | [T06](./03_TV3_Du_lieu_Phan_tich.md#t06) | Danh mục mã tài sản, bộ nhập CSV và bộ giá lịch sử dùng cho demo. | TV3 | TV2 | 4 | T02, T03 | Chưa bắt đầu |  |
-| [T07](./01_TV1_Giao_dien.md#t07) | Form và lịch sử giao dịch cùng bảng số dư, số lượng nắm giữ. | TV1 | TV3 | 6 | T04, T08 | Chưa bắt đầu |  |
+| [T07](./01_TV1_Giao_dien.md#t07) | Form và lịch sử giao dịch cùng bảng số dư, số lượng nắm giữ. | TV1 | TV3 | 6 | T04, T08 | Chờ kiểm tra | Frontend self-check PASS; chờ TV3 và API T08 thật. |
 | [T08](./02_TV2_Backend_Tich_hop.md#t08) | API giao dịch và nắm giữ nối Accounting Engine, kèm kiểm thử tích hợp. | TV2 | TV1 | 6 | T05, T06, T09 | Chưa bắt đầu |  |
 | [T09](./03_TV3_Du_lieu_Phan_tich.md#t09) | Accounting Engine độc lập với cơ sở dữ liệu, tài liệu đầu vào/đầu ra và kiểm thử từng loại giao dịch. | TV3 | TV2 | 6 | T02, T03 | Chưa bắt đầu |  |
 | [T10](./01_TV1_Giao_dien.md#t10) | Dashboard hiệu suất và phân bổ đọc API thật. | TV1 | TV3 | 8 | T07, T11 | Chưa bắt đầu |  |
