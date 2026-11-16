@@ -169,6 +169,42 @@
           "request_id": "req_01JCAAAAB3"
         }
       }
+    },
+    {
+      "name": "Đăng ký, Origin không thuộc ALLOWED_ORIGINS (không có phiên, không dùng CSRF)",
+      "operationId": "registerUser",
+      "status": 403,
+      "headers": {"Origin": "https://trang-la.example.com"},
+      "request": {
+        "email": "an.nguyen@example.com",
+        "password": "matkhau-dai-va-an-toan"
+      },
+      "response": {
+        "error": {
+          "code": "csrf_failed",
+          "message": "Yêu cầu bị từ chối vì nguồn không được phép.",
+          "details": [],
+          "request_id": "req_01JCAAAAD1"
+        }
+      }
+    },
+    {
+      "name": "Đăng nhập, Origin không thuộc ALLOWED_ORIGINS",
+      "operationId": "loginUser",
+      "status": 403,
+      "headers": {"Origin": "https://trang-la.example.com"},
+      "request": {
+        "email": "an.nguyen@example.com",
+        "password": "matkhau-dai-va-an-toan"
+      },
+      "response": {
+        "error": {
+          "code": "csrf_failed",
+          "message": "Yêu cầu bị từ chối vì nguồn không được phép.",
+          "details": [],
+          "request_id": "req_01JCAAAAD2"
+        }
+      }
     }
   ]
 }

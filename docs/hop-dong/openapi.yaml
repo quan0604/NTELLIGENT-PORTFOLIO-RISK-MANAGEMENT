@@ -138,6 +138,8 @@ paths:
                   message: Email này đã được đăng ký.
                   details: []
                   request_id: req_01JCAAAAA1
+        "403":
+          $ref: "#/components/responses/OriginForbidden"
         "422":
           $ref: "#/components/responses/ValidationError"
 
@@ -192,6 +194,8 @@ paths:
                   message: Email hoặc mật khẩu không đúng.
                   details: []
                   request_id: req_01JCAAAAA2
+        "403":
+          $ref: "#/components/responses/OriginForbidden"
         "422":
           $ref: "#/components/responses/ValidationError"
         "429":
@@ -1320,6 +1324,18 @@ components:
               message: Yêu cầu bị từ chối vì thiếu mã CSRF.
               details: []
               request_id: req_01JCAAAAB3
+    OriginForbidden:
+      description: Header Origin không thuộc ALLOWED_ORIGINS. Áp dụng cho đăng ký và đăng nhập (D8).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: csrf_failed
+              message: Yêu cầu bị từ chối vì nguồn không được phép.
+              details: []
+              request_id: req_01JCAAAAD1
     Forbidden:
       description: Đã đăng nhập nhưng không phải quản trị viên.
       content:
