@@ -4,7 +4,9 @@ import json
 from decimal import Decimal, getcontext, localcontext
 from pathlib import Path
 
-from app.analytics import calculate_allocation, calculate_performance, calculate_valuation
+import pytest
+
+from app.analytics import AccountingInputError, calculate_allocation, calculate_performance, calculate_valuation
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -167,7 +169,11 @@ def test_same_day_dividend_and_fee_change_nav_but_not_external_flow() -> None:
 def test_period_boundary_recapitalization_matches_t03_statuses() -> None:
     case = fixture("period_boundary_recapitalization.json")
     spans_period = next(period for period in case["periods"] if period["name"] == "spans_recapitalization")
+    spans_through_16_period = next(
+        period for period in case["periods"] if period["name"] == "spans_recapitalization_through_2026_10_16"
+    )
     after_period = next(period for period in case["periods"] if period["name"] == "after_recapitalization")
+    recap_day_period = next(period for period in case["periods"] if period["name"] == "recapitalization_day_only")
     spans = calculate_performance(
         case["events"],
         xnys_sessions=dates(case),
@@ -175,12 +181,26 @@ def test_period_boundary_recapitalization_matches_t03_statuses() -> None:
         period_start=spans_period["start"],
         period_end=spans_period["end"],
     )
+    spans_through_16 = calculate_performance(
+        case["events"],
+        xnys_sessions=dates(case),
+        prices=case["prices"],
+        period_start=spans_through_16_period["start"],
+        period_end=spans_through_16_period["end"],
+    )
     after = calculate_performance(
         case["events"],
         xnys_sessions=dates(case),
         prices=case["prices"],
         period_start=after_period["start"],
         period_end=after_period["end"],
+    )
+    recap_day = calculate_performance(
+        case["events"],
+        xnys_sessions=dates(case),
+        prices=case["prices"],
+        period_start=recap_day_period["start"],
+        period_end=recap_day_period["end"],
     )
 
     assert spans.series[0].daily_return == d("0.10")
@@ -191,16 +211,28 @@ def test_period_boundary_recapitalization_matches_t03_statuses() -> None:
         None,
         "no_data",
         "no_nav_baseline",
-        None,
+        3,
     )
-    assert (spans.max_drawdown.value, spans.max_drawdown.status, spans.max_drawdown.reason) == (
+    assert (spans.max_drawdown.value, spans.max_drawdown.status, spans.max_drawdown.reason, spans.max_drawdown.observations) == (
         None,
+        "no_data",
+        "no_nav_baseline",
+        4,
+    )
+    assert (spans_through_16.twr.value, spans_through_16.twr.observations) == (None, 2)
+    assert (spans_through_16.max_drawdown.value, spans_through_16.max_drawdown.observations) == (None, 3)
+    assert (spans_through_16.twr.status, spans_through_16.twr.reason) == ("no_data", "no_nav_baseline")
+    assert (spans_through_16.max_drawdown.status, spans_through_16.max_drawdown.reason) == (
         "no_data",
         "no_nav_baseline",
     )
     assert after.series[-1].daily_return == d("0")
     assert (after.twr.value, after.twr.observations) == (d("0"), 1)
     assert (after.max_drawdown.value, after.max_drawdown.observations) == (d("0"), 2)
+    assert (recap_day.twr.value, recap_day.twr.observations) == (None, 0)
+    assert (recap_day.max_drawdown.value, recap_day.max_drawdown.observations) == (None, 1)
+    assert (recap_day.twr.status, recap_day.twr.reason) == ("no_data", "no_nav_baseline")
+    assert (recap_day.max_drawdown.status, recap_day.max_drawdown.reason) == ("no_data", "no_nav_baseline")
 
 
 def test_missing_price_breaks_return_link_and_twr() -> None:
@@ -335,10 +367,48 @@ def test_zero_nav_allocation_follows_t03_with_null_weights() -> None:
     assert result.nav == d("0")
     assert result.cash == d("0")
     assert result.cash_weight is None
-    assert result.by_symbol["DEMO"].weight is None
-    assert result.by_asset_type["stock"].weight is None
-    assert result.by_sector["Information Technology"].weight is None
+    assert result.by_symbol == {}
+    assert result.by_asset_type == {}
+    assert result.by_sector == {}
     assert (result.data_status, result.data_reason) == ("ok", None)
+
+
+def test_sold_out_position_without_metadata_keeps_cash_allocation() -> None:
+    case = fixture("allocation_sold_out_missing_metadata.json")
+    result = calculate_allocation(
+        case["events"],
+        xnys_sessions=dates(case),
+        prices=case["prices"],
+        assets=case["assets"],
+        as_of=case["as_of"],
+    )
+
+    assert result.cash == d("100.00")
+    assert result.nav == d("100.00")
+    assert result.cash_weight == d("1")
+    assert result.by_symbol == {}
+    assert result.by_asset_type == {}
+    assert result.by_sector == {}
+    assert (result.data_status, result.data_reason) == ("ok", None)
+
+
+def test_held_position_without_metadata_still_returns_unknown() -> None:
+    events = [
+        {"sequence": 1, "date": "2026-10-13", "type": "deposit", "amount": "100.00"},
+        {"sequence": 2, "date": "2026-10-14", "type": "buy", "symbol": "DEMO", "quantity": "1", "price": "100.00", "fee": "0.00"},
+    ]
+    with pytest.raises(AccountingInputError) as error:
+        calculate_allocation(
+            events,
+            xnys_sessions=["2026-10-13", "2026-10-14"],
+            prices=[{"symbol": "DEMO", "date": "2026-10-14", "close": "100.00"}],
+            assets=[],
+            as_of="2026-10-14",
+        )
+
+    assert error.value.field == "symbol"
+    assert error.value.code == "unknown"
+    assert "DEMO" in error.value.message
 
 
 def test_missing_price_allocation_keeps_cash_and_known_book_values() -> None:

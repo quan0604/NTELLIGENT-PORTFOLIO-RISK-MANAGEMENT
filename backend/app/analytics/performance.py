@@ -134,6 +134,36 @@ def _fraction_decimal(value: Fraction) -> Decimal:
     return Decimal(value.numerator) / Decimal(value.denominator)
 
 
+def _drawdown_observations(
+    baseline: PortfolioValuation | None, points: tuple[PerformancePoint, ...]
+) -> tuple[int, Decimal | None]:
+    """Count index points and calculate depth for the continuous available chain."""
+
+    index_value = peak_value = ONE
+    drawdowns = [ZERO]
+    has_index_baseline = baseline is not None and baseline.nav is not None and baseline.nav > ZERO
+    observations = 1 if has_index_baseline else 0
+    for point in points:
+        if point.daily_return is None:
+            if (
+                not has_index_baseline
+                and point.nav is not None
+                and point.nav > ZERO
+                and point.reason == "no_nav_baseline"
+            ):
+                has_index_baseline = True
+                observations = 1
+            continue
+        if not has_index_baseline:
+            has_index_baseline = True
+            observations = 1
+        index_value *= ONE + point.daily_return
+        peak_value = max(peak_value, index_value)
+        drawdowns.append((peak_value - index_value) / peak_value)
+        observations += 1
+    return observations, max(drawdowns) if observations > 1 else None
+
+
 @decimal_context
 def calculate_performance(
     transactions: Iterable[Mapping[str, Any]],
@@ -232,6 +262,7 @@ def calculate_performance(
         )
     valid_returns = [point.daily_return for point in series if point.daily_return is not None]
     recapitalized = _spans_recapitalization(baseline_value, series)
+    drawdown_observations, drawdown_value = _drawdown_observations(baseline_value, series)
     total_flow = sum((point.net_cash_flow for point in series), ZERO)
 
     if missing_prices:
@@ -239,12 +270,12 @@ def calculate_performance(
         mdd = _metric(None, "missing_prices", "missing_prices", None)
         status, reason = "missing_prices", "missing_prices"
     elif recapitalized:
-        twr = _metric(None, "no_data", "no_nav_baseline", None)
-        mdd = _metric(None, "no_data", "no_nav_baseline", None)
+        twr = _metric(None, "no_data", "no_nav_baseline", len(valid_returns))
+        mdd = _metric(None, "no_data", "no_nav_baseline", drawdown_observations)
         status, reason = "no_data", "no_nav_baseline"
     elif not valid_returns:
         twr = _metric(None, "no_data", "no_nav_baseline", 0)
-        mdd = _metric(None, "no_data", "no_nav_baseline", 0)
+        mdd = _metric(None, "no_data", "no_nav_baseline", drawdown_observations)
         status, reason = "no_data", "no_nav_baseline"
     else:
         compounded_factor = Fraction(1)
@@ -253,33 +284,11 @@ def calculate_performance(
         twr_value = _fraction_decimal(compounded_factor - 1)
         twr = _metric(twr_value, "ok", None, len(valid_returns))
 
-        index_value = peak_value = ONE
-        drawdowns = [ZERO]
-        has_index_baseline = baseline_value is not None and baseline_value.nav is not None and baseline_value.nav > ZERO
-        index_observations = 1 if has_index_baseline else 0
-        for point in series:
-            if point.daily_return is None:
-                if (
-                    not has_index_baseline
-                    and point.nav is not None
-                    and point.nav > ZERO
-                    and point.reason == "no_nav_baseline"
-                ):
-                    has_index_baseline = True
-                    index_observations = 1
-                continue
-            if not has_index_baseline:
-                has_index_baseline = True
-                index_observations = 1
-            index_value *= ONE + point.daily_return
-            peak_value = max(peak_value, index_value)
-            drawdowns.append((peak_value - index_value) / peak_value)
-            index_observations += 1
-        if index_observations <= 1:
-            mdd = _metric(None, "no_data", "no_nav_baseline", 0)
+        if drawdown_observations <= 1:
+            mdd = _metric(None, "no_data", "no_nav_baseline", drawdown_observations)
             status, reason = "no_data", "no_nav_baseline"
         else:
-            mdd = _metric(max(drawdowns), "ok", None, index_observations)
+            mdd = _metric(drawdown_value, "ok", None, drawdown_observations)
             status, reason = "ok", None
 
     return PerformanceResult(

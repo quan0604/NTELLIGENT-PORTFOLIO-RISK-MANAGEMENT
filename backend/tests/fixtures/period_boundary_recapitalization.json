@@ -74,9 +74,19 @@
       "end": "2026-10-19"
     },
     {
+      "name": "spans_recapitalization_through_2026_10_16",
+      "start": "2026-10-14",
+      "end": "2026-10-16"
+    },
+    {
       "name": "after_recapitalization",
       "start": "2026-10-16",
       "end": "2026-10-19"
+    },
+    {
+      "name": "recapitalization_day_only",
+      "start": "2026-10-16",
+      "end": "2026-10-16"
     }
   ],
   "expected": {
@@ -130,14 +140,30 @@
         "unit": "percent",
         "status": "no_data",
         "reason": "no_nav_baseline",
-        "observations": null
+        "observations": 3
       },
       "max_drawdown": {
         "value": null,
         "unit": "percent",
         "status": "no_data",
         "reason": "no_nav_baseline",
-        "observations": null
+        "observations": 4
+      }
+    },
+    "spans_recapitalization_through_2026_10_16": {
+      "twr": {
+        "value": null,
+        "unit": "percent",
+        "status": "no_data",
+        "reason": "no_nav_baseline",
+        "observations": 2
+      },
+      "max_drawdown": {
+        "value": null,
+        "unit": "percent",
+        "status": "no_data",
+        "reason": "no_nav_baseline",
+        "observations": 3
       }
     },
     "after_recapitalization": {
@@ -158,6 +184,22 @@
         "reason": null,
         "observations": 2
       }
+    },
+    "recapitalization_day_only": {
+      "twr": {
+        "value": null,
+        "unit": "percent",
+        "status": "no_data",
+        "reason": "no_nav_baseline",
+        "observations": 0
+      },
+      "max_drawdown": {
+        "value": null,
+        "unit": "percent",
+        "status": "no_data",
+        "reason": "no_nav_baseline",
+        "observations": 1
+      }
     }
   },
   "calculation": [
@@ -165,6 +207,6 @@
     "2026-10-14 return=(1100-0)/1000-1=10.00%.",
     "2026-10-15 sell proceeds 1100 and withdrawal -1100 leave NAV=0; return=(0-(-1100))/1100-1=0.00% because prior NAV was positive.",
     "2026-10-16 deposit restores NAV to 500, but NAV_prev=0; daily_return=null/no_nav_baseline.",
-    "A period spanning this break cannot form a continuous TWR index, so TWR and MDD are null/no_nav_baseline. For the post-recapitalization range, the first valid return is 0% on 2026-10-19; TWR=0% and MDD=0% with base plus one return observation."
+    "A period spanning this break cannot form a continuous TWR index, so TWR and MDD are null/no_nav_baseline. TWR observations count non-null daily returns: 2 through 2026-10-16 and 3 through 2026-10-19. MDD observations count the index baseline plus each non-null return: 3 through 2026-10-16 and 4 through 2026-10-19. For the post-recapitalization range, the first valid return is 0% on 2026-10-19; TWR=0% and MDD=0% with base plus one return observation. On the recapitalization session alone, TWR has 0 observations and the index has its one base observation."
   ]
 }

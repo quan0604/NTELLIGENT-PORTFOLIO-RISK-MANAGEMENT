@@ -121,10 +121,12 @@ def calculate_allocation(
     type_groups: dict[str, list[Decimal | None]] = defaultdict(list)
     sector_groups: dict[str, list[Decimal | None]] = defaultdict(list)
     for symbol, position in sorted(valuation.positions.items()):
+        if position.quantity == ZERO:
+            continue
         metadata = asset_rows.get(symbol)
         if metadata is None:
             raise AccountingInputError("symbol", "unknown", f"Asset metadata is required for held symbol {symbol}.")
-        value = ZERO if position.quantity == ZERO else position.market_value
+        value = position.market_value
         by_symbol[symbol] = PositionAllocation(
             symbol=symbol,
             asset_type=metadata.asset_type,
