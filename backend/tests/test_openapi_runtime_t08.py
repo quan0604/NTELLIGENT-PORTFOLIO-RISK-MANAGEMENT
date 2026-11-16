@@ -194,6 +194,115 @@ def test_runtime_success_schemas_resolve_inside_the_document() -> None:
             _lookup_runtime(ref)
 
 
+def _shape(prop: dict[str, Any]) -> dict[str, Any]:
+    """Hình dạng so được giữa hợp đồng và runtime: tập kiểu (null là một kiểu), format và pattern."""
+    branches = prop.get("anyOf", [prop])
+    types: set[str] = set()
+    for branch in branches:
+        declared = branch.get("type")
+        types.update(declared if isinstance(declared, list) else [declared])
+    return {"types": frozenset(types), "format": prop.get("format"), "pattern": prop.get("pattern")}
+
+
+@pytest.mark.parametrize(
+    ("contract_name", "runtime_name"),
+    [("ErrorDetail", "ErrorDetail"), ("Error.error", "ErrorBody")],
+)
+def test_error_detail_and_body_fields_match_contract_shape(contract_name: str, runtime_name: str) -> None:
+    if contract_name == "ErrorDetail":
+        contract_schema = _deref_contract({"$ref": "#/components/schemas/ErrorDetail"})
+    else:
+        contract_schema = _deref_contract({"$ref": "#/components/schemas/Error"})["properties"]["error"]
+    runtime_schema = _lookup_runtime(f"#/components/schemas/{runtime_name}")
+    assert set(runtime_schema["required"]) == set(contract_schema["required"]), contract_name
+    assert set(runtime_schema["properties"]) == set(contract_schema["properties"]), contract_name
+    for field, contract_prop in contract_schema["properties"].items():
+        runtime_prop = runtime_schema["properties"][field]
+        assert _shape(runtime_prop) == _shape(contract_prop), f"{contract_name}.{field}"
+
+
+# Mỗi trường tùy chọn: giá trị hợp lệ, giá trị sai kiểu hoặc sai ràng buộc, và có nhận null hay không.
+# Trường cấp chi tiết nằm trong details[0]. retry_after_seconds nằm ở error.
+DETAIL_FIELD_SPECS: dict[str, dict[str, Any]] = {
+    "trade_date": {"valid": ["2026-10-14"], "invalid": ["2026-13-45", "14/10/2026", 20261014], "null_ok": False},
+    "shortfall": {"valid": ["504.00", "0.5", "2"], "invalid": ["0.00", "0", "-1.00", "1,00", "", 504], "null_ok": False},
+    "symbol": {"valid": ["DEMO"], "invalid": [5, ["DEMO"]], "null_ok": False},
+    "transaction_id": {"valid": ["7d1e0c11-0c9b-4c35-a9f0-1e1d4a6c0b02"], "invalid": [42], "null_ok": True},
+    "sequence": {"valid": [2], "invalid": ["2", 2.5], "null_ok": True},
+}
+BODY_FIELD_SPECS: dict[str, dict[str, Any]] = {
+    "retry_after_seconds": {"valid": [30], "invalid": ["30", 1.5], "null_ok": False},
+}
+
+
+def _error_with(detail: dict[str, Any] | None = None, body: dict[str, Any] | None = None) -> dict[str, Any]:
+    entry: dict[str, Any] = {"field": "amount", "code": "insufficient_cash", "message": "Thiếu tiền mặt."}
+    entry.update(detail or {})
+    payload: dict[str, Any] = {
+        "code": "insufficient_cash",
+        "message": "Tiền mặt không đủ cho giao dịch này.",
+        "details": [entry],
+        "request_id": "req_regression_01",
+    }
+    payload.update(body or {})
+    return {"error": payload}
+
+
+def _is_valid_error(payload: dict[str, Any]) -> bool:
+    return next(runtime_validator("#/components/schemas/Error").iter_errors(payload), None) is None
+
+
+def _with_field(name: str, value: Any) -> dict[str, Any]:
+    if name in BODY_FIELD_SPECS:
+        return _error_with(body={name: value})
+    return _error_with(detail={name: value})
+
+
+ALL_OPTIONAL = [*DETAIL_FIELD_SPECS, *BODY_FIELD_SPECS]
+
+
+@pytest.mark.parametrize("name", ALL_OPTIONAL)
+def test_optional_error_field_may_be_omitted(name: str) -> None:
+    # Ca bỏ qua: không có khóa vẫn hợp lệ. Thân tối thiểu chỉ có field, code, message ở chi tiết.
+    assert _is_valid_error(_error_with())
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [(name, value) for name, spec in {**DETAIL_FIELD_SPECS, **BODY_FIELD_SPECS}.items() for value in spec["valid"]],
+)
+def test_optional_error_field_accepts_valid_value(name: str, value: Any) -> None:
+    assert _is_valid_error(_with_field(name, value)), (name, value)
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [(name, value) for name, spec in {**DETAIL_FIELD_SPECS, **BODY_FIELD_SPECS}.items() for value in spec["invalid"]],
+)
+def test_optional_error_field_rejects_wrong_type_or_format(name: str, value: Any) -> None:
+    assert not _is_valid_error(_with_field(name, value)), (name, value)
+
+
+@pytest.mark.parametrize("name", ALL_OPTIONAL)
+def test_optional_error_field_null_follows_contract(name: str) -> None:
+    spec = DETAIL_FIELD_SPECS.get(name) or BODY_FIELD_SPECS[name]
+    # null được nhận đúng ở transaction_id và sequence. Các trường còn lại trả lỗi schema.
+    assert _is_valid_error(_with_field(name, None)) is spec["null_ok"], name
+
+
+def test_error_detail_keeps_the_contract_fields_that_may_be_null() -> None:
+    schema = _lookup_runtime("#/components/schemas/ErrorDetail")
+    nullable = {name for name, prop in schema["properties"].items() if any(b.get("type") == "null" for b in prop.get("anyOf", []))}
+    assert nullable == {"transaction_id", "sequence"}
+
+
+@pytest.mark.parametrize("op_id", sorted(T08_OPERATIONS))
+def test_runtime_tags_match_contract(op_id: str) -> None:
+    _, _, contract_op = operation(op_id)
+    _, _, runtime_op = runtime_operation(op_id)
+    assert runtime_op.get("tags") == contract_op.get("tags"), op_id
+
+
 # ----------------------------------------------------------------- phần 2: PostgreSQL, phản hồi thật
 @pytest.fixture
 def seeded(pg_schema: tuple[Engine, str], db_session: Session) -> Iterator[None]:
@@ -316,3 +425,55 @@ def test_insufficient_cash_and_key_reuse_match_runtime_409(client_a: tuple[TestC
     reused = _deposit(client, portfolio, token, "2026-10-13", "6.00", key="khoa-doi-chieu-02")
     assert reused.status_code == 409
     assert_matches_runtime("createTransaction", 409, reused)
+
+
+@pytest.mark.postgres
+def test_backdated_violation_detail_has_transaction_id_matches_runtime_409(
+    client_a: tuple[TestClient, str], portfolio: str
+) -> None:
+    # Rút 600 chèn lùi vào 2026-10-13 làm lệnh mua 2026-10-14 (502 USD) thiếu 102.00.
+    # Chi tiết có transaction_id và sequence khác null, trỏ tới giao dịch cũ.
+    client, token = client_a
+    _deposit(client, portfolio, token, "2026-10-13", "1000.00")
+    buy = client.post(
+        _path(portfolio, "/transactions"),
+        json={"type": "buy", "trade_date": "2026-10-14", "symbol": "DEMO", "quantity": "5", "price": "100.00", "fee": "2.00"},
+        headers=csrf_headers(token),
+    )
+    assert buy.status_code == 201, buy.text
+    rejected = client.post(
+        _path(portfolio, "/transactions"),
+        json={"type": "withdrawal", "trade_date": "2026-10-13", "amount": "600.00"},
+        headers=csrf_headers(token),
+    )
+    assert rejected.status_code == 409, rejected.text
+    detail = rejected.json()["error"]["details"][0]
+    assert detail["transaction_id"] == buy.json()["id"]
+    assert detail["sequence"] == buy.json()["sequence"]
+    assert detail["shortfall"] == "102.00"
+    assert_matches_runtime("createTransaction", 409, rejected)
+
+
+@pytest.mark.postgres
+def test_insufficient_quantity_detail_has_symbol_matches_runtime_409(
+    client_a: tuple[TestClient, str], portfolio: str
+) -> None:
+    client, token = client_a
+    _deposit(client, portfolio, token, "2026-10-13", "1000.00")
+    buy = client.post(
+        _path(portfolio, "/transactions"),
+        json={"type": "buy", "trade_date": "2026-10-14", "symbol": "DEMO", "quantity": "5", "price": "100.00"},
+        headers=csrf_headers(token),
+    )
+    assert buy.status_code == 201, buy.text
+    rejected = client.post(
+        _path(portfolio, "/transactions"),
+        json={"type": "sell", "trade_date": "2026-10-15", "symbol": "DEMO", "quantity": "6", "price": "100.00"},
+        headers=csrf_headers(token),
+    )
+    assert rejected.status_code == 409, rejected.text
+    detail = rejected.json()["error"]["details"][0]
+    assert detail["code"] == "insufficient_quantity"
+    assert detail["symbol"] == "DEMO"
+    assert detail["shortfall"] == "1"
+    assert_matches_runtime("createTransaction", 409, rejected)
