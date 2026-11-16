@@ -1,4 +1,12 @@
 import type { Transaction, TransactionCreate, TransactionType } from "../../api/types";
+import type { ApiErrorDetail } from "../../api/client";
+
+export const MIN_TRANSACTION_DATE = "2015-01-01";
+
+export interface TransactionSubmission {
+  idempotencyKey: string;
+  payload: TransactionCreate;
+}
 
 export interface TransactionDraft {
   type: TransactionType;
@@ -20,17 +28,21 @@ export const transactionTypeLabels: Record<TransactionType, string> = {
   dividend: "Cổ tức tiền mặt",
 };
 
-export function localDateInputValue(now = new Date()): string {
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+export function newYorkDateInputValue(now = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
 export function createEmptyTransactionDraft(now = new Date()): TransactionDraft {
   return {
     type: "deposit",
-    tradeDate: localDateInputValue(now),
+    tradeDate: newYorkDateInputValue(now),
     symbol: "",
     amount: "",
     quantity: "",
@@ -40,17 +52,17 @@ export function createEmptyTransactionDraft(now = new Date()): TransactionDraft 
   };
 }
 
-export function isDecimalString(value: string): boolean {
-  return /^\d+(\.\d+)?$/.test(value.trim());
+export function isDecimalString(value: string, maxFractionDigits = 12): boolean {
+  const pattern = new RegExp(`^\\d{1,12}(?:\\.\\d{1,${maxFractionDigits}})?$`);
+  return pattern.test(value);
 }
 
-export function isPositiveDecimalString(value: string): boolean {
-  const trimmed = value.trim();
-  return isDecimalString(trimmed) && /[1-9]/.test(trimmed);
+export function isPositiveDecimalString(value: string, maxFractionDigits = 12): boolean {
+  return isDecimalString(value, maxFractionDigits) && /[1-9]/.test(value);
 }
 
-export function isNonNegativeDecimalString(value: string): boolean {
-  return isDecimalString(value.trim());
+export function isNonNegativeDecimalString(value: string, maxFractionDigits = 12): boolean {
+  return isDecimalString(value, maxFractionDigits);
 }
 
 export function isIsoDate(value: string): boolean {
@@ -64,29 +76,49 @@ export function isIsoDate(value: string): boolean {
   );
 }
 
+function decimalError(
+  value: string,
+  label: string,
+  maxFractionDigits: number,
+  positive: boolean,
+): string | null {
+  if (!value) return `${label} là bắt buộc.`;
+  if (!/^\d+(?:\.\d+)?$/.test(value)) return `${label} phải là chuỗi số thập phân hợp lệ.`;
+  const [integer, fraction] = value.split(".");
+  if (integer.length > 12) return `${label}: phần nguyên tối đa 12 chữ số.`;
+  if ((fraction?.length ?? 0) > maxFractionDigits) {
+    return `${label} tối đa ${maxFractionDigits} chữ số sau dấu thập phân.`;
+  }
+  if (positive && !/[1-9]/.test(value)) return `${label} phải lớn hơn 0.`;
+  return null;
+}
+
 export function validateTransactionDraft(
   draft: TransactionDraft,
+  todayNewYork = newYorkDateInputValue(),
 ): Record<string, string> {
   const errors: Record<string, string> = {};
   if (!isIsoDate(draft.tradeDate)) {
     errors.trade_date = "Chọn ngày giao dịch hợp lệ theo dạng YYYY-MM-DD.";
+  } else if (draft.tradeDate < MIN_TRANSACTION_DATE) {
+    errors.trade_date = `Ngày giao dịch không được trước ${MIN_TRANSACTION_DATE}.`;
+  } else if (draft.tradeDate > todayNewYork) {
+    errors.trade_date = "Ngày giao dịch không được sau hôm nay theo giờ New York.";
   }
 
   if (draft.type === "buy" || draft.type === "sell") {
     if (!draft.symbol) errors.symbol = "Chọn mã tài sản từ danh mục mã.";
-    if (!isPositiveDecimalString(draft.quantity)) {
-      errors.quantity = "Số lượng phải là số thập phân lớn hơn 0.";
-    }
-    if (!isPositiveDecimalString(draft.price)) {
-      errors.price = "Đơn giá phải là số USD lớn hơn 0.";
-    }
-    if (draft.fee.trim() && !isNonNegativeDecimalString(draft.fee)) {
-      errors.fee = "Phí phải là số USD từ 0 trở lên.";
+    const quantityError = decimalError(draft.quantity, "Số lượng", 6, true);
+    if (quantityError) errors.quantity = quantityError;
+    const priceError = decimalError(draft.price, "Đơn giá", 4, true);
+    if (priceError) errors.price = priceError;
+    if (draft.fee !== "") {
+      const feeError = decimalError(draft.fee, "Phí", 2, false);
+      if (feeError) errors.fee = feeError;
     }
   } else {
-    if (!isPositiveDecimalString(draft.amount)) {
-      errors.amount = "Số tiền phải là số USD lớn hơn 0.";
-    }
+    const amountError = decimalError(draft.amount, "Số tiền", 2, true);
+    if (amountError) errors.amount = amountError;
   }
 
   if (draft.note.length > 255) errors.note = "Ghi chú tối đa 255 ký tự.";
@@ -103,9 +135,9 @@ export function buildTransactionPayload(draft: TransactionDraft): TransactionCre
       ...base,
       type: draft.type,
       symbol: draft.symbol,
-      quantity: draft.quantity.trim(),
-      price: draft.price.trim(),
-      ...(draft.fee.trim() ? { fee: draft.fee.trim() } : {}),
+      quantity: draft.quantity,
+      price: draft.price,
+      ...(draft.fee !== "" ? { fee: draft.fee } : {}),
       ...withNote,
     };
   }
@@ -114,7 +146,7 @@ export function buildTransactionPayload(draft: TransactionDraft): TransactionCre
     return {
       ...base,
       type: draft.type,
-      amount: draft.amount.trim(),
+      amount: draft.amount,
       ...(draft.symbol ? { symbol: draft.symbol } : {}),
       ...withNote,
     };
@@ -123,7 +155,7 @@ export function buildTransactionPayload(draft: TransactionDraft): TransactionCre
   return {
     ...base,
     type: draft.type,
-    amount: draft.amount.trim(),
+    amount: draft.amount,
     ...withNote,
   };
 }
@@ -164,12 +196,44 @@ export function formatQuantity(value: string): string {
   return `${formatDecimal(value)} cổ phần`;
 }
 
-export function affectedDateFromMessages(messages: string[]): string | null {
-  for (const message of messages) {
-    const match = message.match(/\b\d{4}-\d{2}-\d{2}\b/);
-    if (match) return match[0];
+export function createIdempotencyKey(): string {
+  const cryptoApi = globalThis.crypto;
+  if (cryptoApi?.randomUUID) return cryptoApi.randomUUID();
+  if (!cryptoApi?.getRandomValues) {
+    throw new Error("Không tạo được mã gửi an toàn. Hãy tải lại trang rồi thử lại.");
   }
-  return null;
+  const bytes = cryptoApi.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export function snapshotTransactionSubmission(
+  idempotencyKey: string,
+  payload: TransactionCreate,
+): TransactionSubmission {
+  return Object.freeze({
+    idempotencyKey,
+    payload: Object.freeze({ ...payload }) as TransactionCreate,
+  });
+}
+
+export function transactionIssueMatches(
+  transaction: Transaction,
+  issue: ApiErrorDetail | null,
+): boolean {
+  if (!issue) return false;
+  const matchesTransactionId = Boolean(issue.transaction_id && transaction.id === issue.transaction_id);
+  const matchesDateAndSequence = issue.sequence !== null && issue.sequence !== undefined && issue.trade_date !== undefined &&
+    transaction.sequence === issue.sequence && transaction.trade_date === issue.trade_date;
+  return matchesTransactionId || matchesDateAndSequence;
+}
+
+export function formatShortfall(issue: ApiErrorDetail): string | null {
+  if (!issue.shortfall) return null;
+  if (issue.code === "insufficient_cash") return formatMoney(issue.shortfall);
+  if (issue.code === "insufficient_quantity") {
+    return `${formatQuantity(issue.shortfall)}${issue.symbol ? ` · ${issue.symbol}` : ""}`;
+  }
+  return issue.shortfall;
 }
 
 export function transactionAmountLabel(transaction: Transaction): string {

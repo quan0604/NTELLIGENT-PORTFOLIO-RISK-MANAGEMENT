@@ -1,33 +1,33 @@
 import { FormEvent, useEffect, useState } from "react";
-import { ApiError, fieldErrorsFrom, messageWithRequestId } from "../../api/client";
+import { ApiError, fieldErrorsFrom, messageWithRequestId, type ApiErrorDetail } from "../../api/client";
 import {
   createTransaction,
   getAllTransactions,
   getAssets,
   getHoldings,
 } from "../../api/resources";
-import type {
-  Asset,
-  Holdings,
-  Transaction,
-  TransactionCreate,
-  TransactionType,
-} from "../../api/types";
+import type { Asset, Holdings, Transaction, TransactionType } from "../../api/types";
 import { focusFirstInvalid } from "../shared/forms";
 import {
-  affectedDateFromMessages,
   buildTransactionPayload,
+  createIdempotencyKey,
   createEmptyTransactionDraft,
   describeTransaction,
+  formatShortfall,
   formatMoney,
   formatQuantity,
   formatSignedMoney,
   isTransactionIncludedAtCutoff,
+  MIN_TRANSACTION_DATE,
+  newYorkDateInputValue,
+  snapshotTransactionSubmission,
   sortTransactions,
   transactionAmountLabel,
   transactionTypeLabels,
+  transactionIssueMatches,
   validateTransactionDraft,
   type TransactionDraft,
+  type TransactionSubmission,
 } from "./transaction-model";
 
 interface PortfolioTransactionsProps {
@@ -50,6 +50,7 @@ export function PortfolioTransactions({
   const [notFound, setNotFound] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [affectedIssue, setAffectedIssue] = useState<ApiErrorDetail | null>(null);
 
   const reload = async (
     signal?: AbortSignal,
@@ -93,20 +94,32 @@ export function PortfolioTransactions({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [portfolioId]);
 
-  const save = async (input: TransactionCreate) => {
+  const save = async (submission: TransactionSubmission) => {
     if (!csrfToken) {
       throw new Error("Chưa sẵn sàng mã bảo vệ phiên. Tải lại trang trước khi ghi giao dịch.");
     }
-    const created = await createTransaction(portfolioId, input, csrfToken);
+    const { transaction, replayed } = await createTransaction(
+      portfolioId,
+      submission.payload,
+      csrfToken,
+      submission.idempotencyKey,
+    );
     onTransactionSaved();
     setFormOpen(false);
-    setSavedNotice(`Đã ghi giao dịch số ${created.sequence}. Đang tải lại sổ và số dư.`);
+    setAffectedIssue(null);
+    setSavedNotice(replayed
+      ? `Giao dịch số ${transaction.sequence} đã được ghi trước đó. Đang đối chiếu lại sổ và số dư.`
+      : `Đã ghi giao dịch số ${transaction.sequence}. Đang tải lại sổ và số dư.`);
 
     const result = await reload(undefined, true);
     if (result === "loaded") {
-      setSavedNotice("Giao dịch đã được ghi. Lịch sử và số dư đã được tải lại.");
+      setSavedNotice(replayed
+        ? "API xác nhận đây là giao dịch đã ghi trước đó; không tạo dòng trùng. Lịch sử và số dư đã được tải lại."
+        : "Giao dịch đã được ghi. Lịch sử và số dư đã được tải lại.");
     } else {
-      setSavedNotice("Giao dịch đã được API xác nhận, nhưng chưa tải lại được lịch sử hoặc số dư. Hãy thử tải lại.");
+      setSavedNotice(replayed
+        ? "API xác nhận giao dịch đã tồn tại; chưa tải lại được lịch sử hoặc số dư. Hãy thử tải lại."
+        : "Giao dịch đã được API xác nhận, nhưng chưa tải lại được lịch sử hoặc số dư. Hãy thử tải lại.");
     }
   };
 
@@ -166,12 +179,19 @@ export function PortfolioTransactions({
           csrfToken={csrfToken}
           onCancel={() => setFormOpen(false)}
           onSubmit={save}
+          onAffectedIssue={setAffectedIssue}
           onCheckLedger={async () => (await reload(undefined, false)) === "loaded"}
         />
       )}
 
       <HoldingsPanel holdings={holdings} loadError={loadError} />
-      <TransactionHistory transactions={transactions} holdings={holdings} loadError={loadError} onAdd={() => setFormOpen(true)} />
+      <TransactionHistory
+        transactions={transactions}
+        holdings={holdings}
+        loadError={loadError}
+        affectedIssue={affectedIssue}
+        onAdd={() => setFormOpen(true)}
+      />
     </section>
   );
 }
@@ -262,11 +282,13 @@ function TransactionHistory({
   transactions,
   holdings,
   loadError,
+  affectedIssue,
   onAdd,
 }: {
   transactions: Transaction[];
   holdings: Holdings | null;
   loadError: string | null;
+  affectedIssue: ApiErrorDetail | null;
   onAdd: () => void;
 }) {
   return (
@@ -278,6 +300,20 @@ function TransactionHistory({
         </div>
         <span className="transaction-count">{transactions.length} giao dịch</span>
       </div>
+
+      {affectedIssue && (
+        <div className="notice notice-warning transaction-affected-notice" role="status">
+          <strong>API báo ảnh hưởng tới sổ tại ngày {affectedIssue.trade_date ?? "không nêu ngày"}</strong>
+          {affectedIssue.sequence !== null && affectedIssue.sequence !== undefined && (
+            <p>Thứ tự giao dịch: #{affectedIssue.sequence}</p>
+          )}
+          {affectedIssue.transaction_id && <p>Mã giao dịch: {affectedIssue.transaction_id}</p>}
+          {formatShortfall(affectedIssue) && <p>Còn thiếu: {formatShortfall(affectedIssue)}</p>}
+          {affectedIssue.transaction_id || affectedIssue.sequence !== null && affectedIssue.sequence !== undefined
+            ? <p>Dòng tương ứng trong lịch sử được đánh dấu bên dưới.</p>
+            : <p>Lỗi phát sinh từ giao dịch đang nhập; API không chỉ ra dòng cũ nào.</p>}
+        </div>
+      )}
 
       {transactions.length === 0 ? (
         <div className="transaction-empty-inline history-empty">
@@ -302,11 +338,13 @@ function TransactionHistory({
             <tbody>
               {transactions.map((transaction) => {
                 const afterCutoff = holdings && !isTransactionIncludedAtCutoff(transaction, holdings.as_of);
+                const affected = transactionIssueMatches(transaction, affectedIssue);
                 return (
-                  <tr key={transaction.id}>
+                  <tr key={transaction.id} className={affected ? "transaction-row-affected" : undefined}>
                     <td>
                       <span>{transaction.trade_date}</span>
                       {afterCutoff && <small className="cutoff-indicator">Sau ngày chốt</small>}
+                      {affected && <small className="affected-row-indicator">Bị ảnh hưởng</small>}
                     </td>
                     <td>#{transaction.sequence}</td>
                     <td><span className="transaction-type-tag">{transactionTypeLabels[transaction.type]}</span></td>
@@ -331,7 +369,8 @@ function TransactionHistory({
 interface TransactionFormProps {
   csrfToken: string | null;
   onCancel: () => void;
-  onSubmit: (input: TransactionCreate) => Promise<void>;
+  onSubmit: (submission: TransactionSubmission) => Promise<void>;
+  onAffectedIssue: (issue: ApiErrorDetail | null) => void;
   onCheckLedger: () => Promise<boolean>;
 }
 
@@ -339,14 +378,18 @@ function TransactionForm({
   csrfToken,
   onCancel,
   onSubmit,
+  onAffectedIssue,
   onCheckLedger,
 }: TransactionFormProps) {
   const [draft, setDraft] = useState<TransactionDraft>(() => createEmptyTransactionDraft());
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [alert, setAlert] = useState<TransactionAlert | null>(null);
+  const [idempotencyKey, setIdempotencyKey] = useState<string | null>(null);
+  const [pendingAttempt, setPendingAttempt] = useState<TransactionSubmission | null>(null);
   const [saving, setSaving] = useState(false);
   const [checkingLedger, setCheckingLedger] = useState(false);
   const [uncertain, setUncertain] = useState(false);
+  const [keyConflict, setKeyConflict] = useState(false);
   const [ledgerReloaded, setLedgerReloaded] = useState(false);
   const [ledgerChecked, setLedgerChecked] = useState(false);
   const [assetQuery, setAssetQuery] = useState("");
@@ -355,6 +398,8 @@ function TransactionForm({
   const [assetsError, setAssetsError] = useState<string | null>(null);
   const [assetRetry, setAssetRetry] = useState(0);
 
+  const todayNewYork = newYorkDateInputValue();
+  const locked = saving || uncertain || keyConflict;
   const hasAssetField = draft.type === "buy" || draft.type === "sell" || draft.type === "dividend";
   const requiresAsset = draft.type === "buy" || draft.type === "sell";
 
@@ -397,14 +442,42 @@ function TransactionForm({
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (keyConflict) return;
     setFieldErrors({});
     setAlert(null);
 
-    const errors = validateTransactionDraft(draft);
-    if (Object.keys(errors).length > 0) {
-      setFieldErrors(errors);
-      focusFirstInvalid();
+    if (!csrfToken) {
+      setAlert({
+        kind: "error",
+        title: "Chưa thể gửi giao dịch",
+        message: "Phiên chưa sẵn sàng mã bảo vệ. Tải lại trang trước khi ghi giao dịch.",
+        detailMessages: [],
+      });
       return;
+    }
+
+    let attempt = pendingAttempt;
+    if (!attempt) {
+      const errors = validateTransactionDraft(draft, todayNewYork);
+      if (Object.keys(errors).length > 0) {
+        setFieldErrors(errors);
+        focusFirstInvalid();
+        return;
+      }
+      try {
+        const key = idempotencyKey ?? createIdempotencyKey();
+        if (!idempotencyKey) setIdempotencyKey(key);
+        attempt = snapshotTransactionSubmission(key, buildTransactionPayload(draft));
+        setPendingAttempt(attempt);
+      } catch (error) {
+        setAlert({
+          kind: "error",
+          title: "Chưa thể gửi giao dịch",
+          message: messageWithRequestId(error, "Không tạo được mã gửi an toàn."),
+          detailMessages: [],
+        });
+        return;
+      }
     }
 
     setSaving(true);
@@ -412,23 +485,35 @@ function TransactionForm({
     setLedgerReloaded(false);
     setLedgerChecked(false);
     try {
-      await onSubmit(buildTransactionPayload(draft));
+      await onSubmit(attempt);
     } catch (error) {
       const serverErrors = fieldErrorsFrom(error);
       if (Object.keys(serverErrors).length > 0) setFieldErrors(serverErrors);
 
-      if (error instanceof ApiError && (error.code === "insufficient_cash" || error.code === "insufficient_quantity")) {
+      if (error instanceof ApiError && error.code === "idempotency_key_reused") {
+        setPendingAttempt(null);
+        setUncertain(false);
+        setKeyConflict(true);
+        setLedgerReloaded(false);
+        setLedgerChecked(false);
+        setAlert({
+          kind: "error",
+          title: "Khóa gửi lại đã gắn với nội dung khác",
+          message: "Không gửi lại bằng khóa này. Tải lại sổ và xác nhận nội dung trước đó rồi mới bắt đầu yêu cầu mới với khóa khác.",
+          detailMessages: error.details.map((detail) => detail.message),
+        });
+      } else if (error instanceof ApiError && (error.code === "insufficient_cash" || error.code === "insufficient_quantity")) {
+        setPendingAttempt(null);
+        setUncertain(false);
+        const issue = error.details.find((detail) => Boolean(detail.field)) ?? error.details[0] ?? null;
+        onAffectedIssue(issue);
         const detailMessages = error.details.map((detail) => detail.message);
-        const affectedDate = affectedDateFromMessages(detailMessages);
-        if (error.details[0]?.field) {
-          setFieldErrors((current) => ({ ...current, [error.details[0].field!]: error.details[0].message }));
-        }
         setAlert({
           kind: "error",
           title: "Giao dịch bị từ chối",
           message: error.message,
           detailMessages,
-          affectedDate,
+          issue,
         });
         if (Object.keys(serverErrors).length > 0) focusFirstInvalid();
       } else if (!(error instanceof ApiError) || error.status >= 500) {
@@ -436,15 +521,19 @@ function TransactionForm({
         setAlert({
           kind: "warning",
           title: "Chưa xác nhận được kết quả",
-          message: "Kết nối bị gián đoạn sau khi gửi. Giao dịch có thể đã được ghi.",
-          detailMessages: ["Tải lại sổ giao dịch và số dư trước khi quyết định gửi lại."],
+          message: "Kết nối bị gián đoạn sau khi gửi. Có thể giao dịch đã được ghi; khóa và toàn bộ nội dung đang được giữ nguyên.",
+          detailMessages: ["Tải lại lịch sử và số dư, sau đó gửi lại đúng yêu cầu đang giữ. API có thể trả giao dịch cũ thay vì tạo dòng trùng."],
         });
       } else {
+        setPendingAttempt(null);
+        setUncertain(false);
+        if (error instanceof ApiError && error.status === 422) onAffectedIssue(null);
         setAlert({
           kind: "error",
           title: "Không lưu được giao dịch",
           message: messageWithRequestId(error, "Vui lòng kiểm tra thông tin và thử lại."),
           detailMessages: error.details.map((detail) => detail.message),
+          issue: error instanceof ApiError ? error.details.find((detail) => detail.trade_date || detail.shortfall) ?? null : null,
         });
         if (Object.keys(serverErrors).length > 0) focusFirstInvalid();
       }
@@ -459,16 +548,42 @@ function TransactionForm({
       const loaded = await onCheckLedger();
       if (loaded) {
         setLedgerReloaded(true);
+        setLedgerChecked(false);
         setAlert({
           kind: "warning",
           title: "Sổ đã được tải lại",
-          message: "Kiểm tra lịch sử phía dưới để xác nhận giao dịch có xuất hiện hay chưa trước khi gửi lại.",
+          message: keyConflict
+            ? "Rà lịch sử vừa tải lại. Chỉ bắt đầu yêu cầu mới nếu giao dịch bạn định ghi chưa có trong sổ."
+            : "Rà lịch sử vừa tải lại. Nếu tiếp tục, nút gửi sẽ dùng lại nguyên khóa và nội dung của lần gửi chưa rõ kết quả.",
+          detailMessages: [],
+        });
+      } else {
+        setAlert({
+          kind: "warning",
+          title: "Chưa tải được sổ",
+          message: "Chưa thể xác nhận trạng thái trước đó. Hãy thử tải lại trước khi gửi tiếp.",
           detailMessages: [],
         });
       }
     } finally {
       setCheckingLedger(false);
     }
+  };
+
+  const startNewRequestAfterConflict = () => {
+    if (!keyConflict || !ledgerReloaded || !ledgerChecked) return;
+    setIdempotencyKey(null);
+    setPendingAttempt(null);
+    setKeyConflict(false);
+    setLedgerReloaded(false);
+    setLedgerChecked(false);
+    setFieldErrors({});
+    setAlert({
+      kind: "warning",
+      title: "Sẵn sàng cho yêu cầu mới",
+      message: "Lần lưu tiếp theo sẽ dùng khóa mới. Kiểm tra lại nội dung để tránh ghi trùng giao dịch đã có trong sổ.",
+      detailMessages: [],
+    });
   };
 
   return (
@@ -480,17 +595,19 @@ function TransactionForm({
 
       {alert && <TransactionAlertView alert={alert} />}
 
-      {uncertain && ledgerReloaded && (
+      {(uncertain || keyConflict) && ledgerReloaded && (
         <label className="transaction-acknowledgement">
           <input type="checkbox" checked={ledgerChecked} onChange={(event) => setLedgerChecked(event.target.checked)} />
-          <span>Tôi đã kiểm tra lịch sử vừa tải lại và xác nhận giao dịch này chưa có trong sổ.</span>
+          <span>{keyConflict
+            ? "Tôi đã rà lịch sử vừa tải lại và xác nhận cần tạo một giao dịch mới riêng."
+            : "Tôi đã rà lịch sử vừa tải lại; nếu tiếp tục, tôi sẽ gửi lại cùng khóa và đúng nội dung cũ."}</span>
         </label>
       )}
 
       <div className="transaction-form-grid">
         <label className="field" htmlFor="transaction-type">
           <span>Loại giao dịch <span className="required-mark">*</span></span>
-          <select id="transaction-type" value={draft.type} onChange={(event) => changeType(event.target.value as TransactionType)} disabled={saving}>
+          <select id="transaction-type" value={draft.type} onChange={(event) => changeType(event.target.value as TransactionType)} disabled={locked}>
             {Object.entries(transactionTypeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
           <span className="field-hint">Sau khi ghi, giao dịch được giữ nguyên trong sổ chỉ thêm.</span>
@@ -504,9 +621,11 @@ function TransactionForm({
           type="date"
           required
           error={fieldErrors.trade_date}
-          disabled={saving}
+          disabled={locked}
+          min={MIN_TRANSACTION_DATE}
+          max={todayNewYork}
           onChange={(value) => setField("tradeDate", value)}
-          hint="Ngày theo lịch phiên, định dạng YYYY-MM-DD."
+          hint={`Ngày YYYY-MM-DD; từ ${MIN_TRANSACTION_DATE} đến hôm nay theo giờ New York. Lệnh mua/bán chỉ nhận ngày phiên XNYS.`}
         />
 
         {hasAssetField && (
@@ -516,7 +635,7 @@ function TransactionForm({
               id="transaction-asset-search"
               type="search"
               value={assetQuery}
-              disabled={saving}
+              disabled={locked}
               placeholder="Tìm theo mã hoặc tên"
               aria-label="Tìm mã tài sản"
               onChange={(event) => {
@@ -528,7 +647,7 @@ function TransactionForm({
             <select
               id="transaction-asset"
               value={draft.symbol}
-              disabled={saving || assetsLoading || Boolean(assetsError)}
+              disabled={locked || assetsLoading || Boolean(assetsError)}
               aria-invalid={Boolean(fieldErrors.symbol)}
               aria-describedby={fieldErrors.symbol ? "transaction-symbol-error" : "transaction-symbol-hint"}
               onChange={(event) => setField("symbol", event.target.value)}
@@ -557,9 +676,9 @@ function TransactionForm({
               inputMode="decimal"
               placeholder="Ví dụ: 5"
               error={fieldErrors.quantity}
-              disabled={saving}
+              disabled={locked}
               onChange={(value) => setField("quantity", value)}
-              hint="Nhập dạng số thập phân, ví dụ 5 hoặc 0.5."
+              hint="Chuỗi số thập phân; phần nguyên tối đa 12 chữ số, tối đa 6 chữ số thập phân."
             />
             <FieldInput
               id="transaction-price"
@@ -570,8 +689,9 @@ function TransactionForm({
               inputMode="decimal"
               placeholder="Ví dụ: 100.00"
               error={fieldErrors.price}
-              disabled={saving}
+              disabled={locked}
               onChange={(value) => setField("price", value)}
+              hint="USD/cổ phần; phần nguyên tối đa 12 chữ số, tối đa 4 chữ số thập phân."
             />
             <FieldInput
               id="transaction-fee"
@@ -581,9 +701,9 @@ function TransactionForm({
               inputMode="decimal"
               placeholder="Để trống nếu không có phí"
               error={fieldErrors.fee}
-              disabled={saving}
+              disabled={locked}
               onChange={(value) => setField("fee", value)}
-              hint="Gửi dưới dạng chuỗi thập phân; có thể để trống."
+              hint="USD; phần nguyên tối đa 12 chữ số, tối đa 2 chữ số thập phân. Có thể để trống."
             />
           </>
         ) : (
@@ -596,9 +716,11 @@ function TransactionForm({
             inputMode="decimal"
             placeholder="Ví dụ: 1000.00"
             error={fieldErrors.amount}
-            disabled={saving}
+            disabled={locked}
             onChange={(value) => setField("amount", value)}
-            hint={draft.type === "withdrawal" ? "Số tiền rút không được vượt tiền mặt tại ngày bị ảnh hưởng." : "Nhập số tiền dưới dạng chuỗi thập phân USD."}
+            hint={draft.type === "withdrawal"
+              ? "USD; tối đa 12 chữ số nguyên và 2 chữ số thập phân. Số tiền rút không được vượt tiền mặt tại ngày bị ảnh hưởng."
+              : "USD; tối đa 12 chữ số nguyên và 2 chữ số thập phân."}
           />
         )}
 
@@ -609,7 +731,7 @@ function TransactionForm({
           value={draft.note}
           maxLength={255}
           error={fieldErrors.note}
-          disabled={saving}
+          disabled={locked}
           onChange={(value) => setField("note", value)}
           hint="Tùy chọn, tối đa 255 ký tự."
         />
@@ -618,19 +740,29 @@ function TransactionForm({
       <div className="transaction-form-footer">
         <p className="form-note">Ngày và các số tiền/số lượng được gửi đúng định dạng hợp đồng API.</p>
         <div className="inline-actions">
-          <button className="button button-quiet" type="button" onClick={onCancel} disabled={saving}>Hủy</button>
+          <button className="button button-quiet" type="button" onClick={onCancel} disabled={locked}>Hủy</button>
           <button
             className="button button-primary"
             type="submit"
-            disabled={saving || (uncertain && !ledgerChecked) || (requiresAsset && (assetsLoading || Boolean(assetsError)))}
+            disabled={saving || (uncertain && !ledgerChecked) || keyConflict || (requiresAsset && (assetsLoading || Boolean(assetsError)))}
           >
-            {saving ? "Đang lưu…" : uncertain && !ledgerChecked ? "Kiểm tra sổ trước khi gửi lại" : "Lưu giao dịch"}
+            {saving ? "Đang lưu…" : uncertain ? (ledgerChecked ? "Gửi lại cùng yêu cầu" : "Tải lại sổ trước khi gửi lại") : "Lưu giao dịch"}
           </button>
         </div>
       </div>
-      {uncertain && !ledgerReloaded && (
+      {(uncertain || keyConflict) && !ledgerReloaded && (
         <button className="button button-secondary transaction-ledger-check" type="button" onClick={() => void checkLedger()} disabled={checkingLedger}>
           {checkingLedger ? "Đang tải lại sổ…" : "Tải lại lịch sử và số dư trước khi gửi lại"}
+        </button>
+      )}
+      {keyConflict && ledgerReloaded && (
+        <button
+          className="button button-secondary transaction-ledger-check"
+          type="button"
+          onClick={startNewRequestAfterConflict}
+          disabled={!ledgerChecked}
+        >
+          Bắt đầu yêu cầu mới với khóa mới
         </button>
       )}
     </form>
@@ -642,7 +774,7 @@ interface TransactionAlert {
   title: string;
   message: string;
   detailMessages: string[];
-  affectedDate?: string | null;
+  issue?: ApiErrorDetail | null;
 }
 
 function TransactionAlertView({ alert }: { alert: TransactionAlert }) {
@@ -651,7 +783,14 @@ function TransactionAlertView({ alert }: { alert: TransactionAlert }) {
       <div>
         <strong>{alert.title}</strong>
         <p>{alert.message}</p>
-        {alert.affectedDate && <p><strong>Ngày đầu bị ảnh hưởng:</strong> {alert.affectedDate}</p>}
+        {alert.issue?.trade_date && <p><strong>Ngày phiên bị ảnh hưởng:</strong> {alert.issue.trade_date}</p>}
+        {alert.issue?.sequence !== null && alert.issue?.sequence !== undefined && (
+          <p><strong>Thứ tự giao dịch:</strong> #{alert.issue.sequence}</p>
+        )}
+        {alert.issue?.transaction_id && <p><strong>Mã giao dịch:</strong> {alert.issue.transaction_id}</p>}
+        {alert.issue && formatShortfall(alert.issue) && (
+          <p><strong>Còn thiếu:</strong> {formatShortfall(alert.issue)}</p>
+        )}
         {alert.detailMessages.map((message, index) => <p key={`${index}-${message}`}>{message}</p>)}
       </div>
     </div>
@@ -668,6 +807,8 @@ function FieldInput({
   placeholder,
   required = false,
   maxLength,
+  min,
+  max,
   error,
   disabled,
   hint,
@@ -682,6 +823,8 @@ function FieldInput({
   placeholder?: string;
   required?: boolean;
   maxLength?: number;
+  min?: string;
+  max?: string;
   error?: string;
   disabled: boolean;
   hint?: string;
@@ -701,6 +844,8 @@ function FieldInput({
         value={value}
         required={required}
         maxLength={maxLength}
+        min={min}
+        max={max}
         disabled={disabled}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? errorId : hint ? hintId : undefined}

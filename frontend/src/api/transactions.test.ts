@@ -55,7 +55,7 @@ describe("transaction API resources", () => {
     const request = vi.fn().mockResolvedValue(Response.json(transaction("txn-1", 2), { status: 201 }));
     vi.stubGlobal("fetch", request);
 
-    await createTransaction("portfolio/1", payload, "csrf-session");
+    const result = await createTransaction("portfolio/1", payload, "csrf-session", "retry-key-0001");
 
     const [path, options] = request.mock.calls[0] as [string, RequestInit];
     const headers = new Headers(options.headers);
@@ -63,7 +63,86 @@ describe("transaction API resources", () => {
     expect(options.method).toBe("POST");
     expect(options.credentials).toBe("include");
     expect(headers.get("X-CSRF-Token")).toBe("csrf-session");
+    expect(headers.get("Idempotency-Key")).toBe("retry-key-0001");
     expect(JSON.parse(options.body as string)).toEqual(payload);
+    expect(result).toEqual({ transaction: transaction("txn-1", 2), replayed: false });
+  });
+
+  it("identifies a 201 response replayed from the same idempotency key", async () => {
+    const request = vi.fn().mockResolvedValue(Response.json(transaction("txn-1", 2), {
+      status: 201,
+      headers: { "Idempotent-Replayed": "true" },
+    }));
+    vi.stubGlobal("fetch", request);
+
+    await expect(createTransaction("portfolio-1", {
+      type: "deposit", trade_date: "2026-10-15", amount: "5.00",
+    }, "csrf", "retry-key-0001")).resolves.toMatchObject({
+      transaction: { id: "txn-1", sequence: 2 },
+      replayed: true,
+    });
+  });
+
+  it("reuses the identical key and decimal payload after an uncertain network result", async () => {
+    const payload: TransactionCreate = {
+      type: "buy", trade_date: "2026-10-15", symbol: "DEMO", quantity: "5.00", price: "100.0",
+    };
+    const request = vi.fn()
+      .mockRejectedValueOnce(new TypeError("connection dropped after the server committed"))
+      .mockResolvedValueOnce(Response.json(transaction("txn-2", 3), { status: 201, headers: { "Idempotent-Replayed": "true" } }));
+    vi.stubGlobal("fetch", request);
+
+    await expect(createTransaction("portfolio-1", payload, "csrf", "retry-key-0001")).rejects.toThrow("connection dropped");
+    const retry = await createTransaction("portfolio-1", payload, "csrf", "retry-key-0001");
+
+    const firstOptions = request.mock.calls[0][1] as RequestInit;
+    const secondOptions = request.mock.calls[1][1] as RequestInit;
+    expect(new Headers(firstOptions.headers).get("Idempotency-Key")).toBe("retry-key-0001");
+    expect(new Headers(secondOptions.headers).get("Idempotency-Key")).toBe("retry-key-0001");
+    expect(firstOptions.body).toBe('{"type":"buy","trade_date":"2026-10-15","symbol":"DEMO","quantity":"5.00","price":"100.0"}');
+    expect(secondOptions.body).toBe(firstOptions.body);
+    expect(retry.replayed).toBe(true);
+  });
+
+  it("surfaces idempotency key reuse as a distinct API error", async () => {
+    const request = vi.fn().mockResolvedValue(Response.json({ error: {
+      code: "idempotency_key_reused",
+      message: "Khóa này đã dùng cho một giao dịch khác trong danh mục.",
+      details: [],
+    } }, { status: 409 }));
+    vi.stubGlobal("fetch", request);
+
+    await expect(createTransaction("portfolio-1", {
+      type: "deposit", trade_date: "2026-10-15", amount: "10.00",
+    }, "csrf", "retry-key-0001")).rejects.toMatchObject({
+      status: 409,
+      code: "idempotency_key_reused",
+    });
+  });
+
+  it.each([
+    [422, "validation_error", [{ field: "price", code: "too_many_decimals", message: "Đơn giá tối đa 4 chữ số sau dấu thập phân." }]],
+    [409, "insufficient_cash", [{
+      field: "quantity", code: "insufficient_cash", message: "Thiếu tiền mặt.",
+      transaction_id: null, sequence: null, trade_date: "2026-10-15", shortfall: "12.00",
+    }]],
+  ])("allows a corrected request to reuse its unconsumed key after %s", async (status, code, details) => {
+    const request = vi.fn()
+      .mockResolvedValueOnce(Response.json({ error: { code, message: "Request rejected", details } }, { status }))
+      .mockResolvedValueOnce(Response.json(transaction("txn-corrected", 4), { status: 201 }));
+    vi.stubGlobal("fetch", request);
+    const key = "same-retry-key-01";
+
+    await expect(createTransaction("portfolio-1", {
+      type: "buy", trade_date: "2026-10-15", symbol: "DEMO", quantity: "5", price: "100.00000",
+    }, "csrf", key)).rejects.toMatchObject({ status, code });
+    const corrected = await createTransaction("portfolio-1", {
+      type: "buy", trade_date: "2026-10-15", symbol: "DEMO", quantity: "4.0", price: "100.00",
+    }, "csrf", key);
+
+    expect(corrected.transaction.id).toBe("txn-corrected");
+    expect(request.mock.calls.map(([, options]) => new Headers((options as RequestInit).headers).get("Idempotency-Key"))).toEqual([key, key]);
+    expect(JSON.parse((request.mock.calls[1][1] as RequestInit).body as string)).toMatchObject({ quantity: "4.0", price: "100.00" });
   });
 
   it("loads every transaction page in API order", async () => {

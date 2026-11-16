@@ -179,6 +179,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .history-empty { justify-items: center; padding: 30px 16px; text-align: center; }
 .transaction-data-caption { margin: -7px 0 0; color: #87938d; font-size: 10px; line-height: 1.5; }
 .cutoff-indicator { display: block; margin-top: 4px; color: #805b17; font-size: 9px; }
+.transaction-row-affected { background: #fff8e8; box-shadow: inset 3px 0 #d39a2e; }
+.affected-row-indicator { display: block; margin-top: 4px; color: #805b17; font-size: 9px; font-weight: 700; }
+.transaction-affected-notice { margin: 0; }
+.transaction-affected-notice p { margin: 5px 0 0; font-size: 12px; line-height: 1.5; }
 .transaction-access-state { margin-top: 18px; }
 .transaction-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 22px; }
 .transaction-asset-field > label { display: block; margin-bottom: 7px; color: #26372f; font-size: 12px; font-weight: 650; }

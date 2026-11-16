@@ -1,16 +1,22 @@
 import { describe, expect, it } from "vitest";
 import {
-  affectedDateFromMessages,
   buildTransactionPayload,
+  createIdempotencyKey,
   createEmptyTransactionDraft,
   formatDecimal,
   formatMoney,
+  formatShortfall,
   formatSignedMoney,
+  MIN_TRANSACTION_DATE,
+  newYorkDateInputValue,
+  snapshotTransactionSubmission,
   sortTransactions,
+  transactionIssueMatches,
   validateTransactionDraft,
   type TransactionDraft,
 } from "./transaction-model";
 import type { Transaction } from "../../api/types";
+import type { ApiErrorDetail } from "../../api/client";
 
 const draft: TransactionDraft = {
   type: "buy",
@@ -66,16 +72,44 @@ describe("transaction payloads", () => {
       note: "test",
     });
   });
+
+  it("preserves the exact decimal string form and snapshots retries", () => {
+    const payload = buildTransactionPayload({ ...draft, quantity: "5.00", price: "100.0", fee: "0.00" });
+    const attempt = snapshotTransactionSubmission("retry-key-1234", payload);
+
+    expect(attempt.idempotencyKey).toBe("retry-key-1234");
+    expect(attempt.payload).toMatchObject({ quantity: "5.00", price: "100.0", fee: "0.00" });
+    expect(Object.isFrozen(attempt)).toBe(true);
+    expect(Object.isFrozen(attempt.payload)).toBe(true);
+    expect(snapshotTransactionSubmission(attempt.idempotencyKey, attempt.payload)).toEqual(attempt);
+  });
 });
 
 describe("transaction validation and display", () => {
-  it("keeps a local ISO calendar date and accepts only positive decimal amounts", () => {
-    const date = new Date(2026, 9, 15, 23, 30);
+  it("uses New York calendar dates and accepts only positive decimal amounts", () => {
+    const date = new Date("2026-10-16T02:30:00.000Z");
+    expect(newYorkDateInputValue(date)).toBe("2026-10-15");
     expect(createEmptyTransactionDraft(date).tradeDate).toBe("2026-10-15");
 
     const errors = validateTransactionDraft({ ...draft, type: "deposit", amount: "0.00" });
-    expect(errors.amount).toBe("Số tiền phải là số USD lớn hơn 0.");
-    expect(validateTransactionDraft({ ...draft, type: "deposit", amount: "1000.25" })).toEqual({});
+    expect(errors.amount).toMatch(/lớn hơn 0/);
+    expect(validateTransactionDraft({ ...draft, type: "deposit", amount: "1000.25" }, "2026-10-15")).toEqual({});
+  });
+
+  it("applies contract date bounds, precision and integer digit limits", () => {
+    expect(MIN_TRANSACTION_DATE).toBe("2015-01-01");
+    expect(validateTransactionDraft({ ...draft, tradeDate: "2014-12-31" }, "2026-10-15").trade_date).toContain("2015-01-01");
+    expect(validateTransactionDraft({ ...draft, tradeDate: "2026-10-16" }, "2026-10-15").trade_date).toContain("New York");
+    expect(validateTransactionDraft({ ...draft, quantity: "1.1234567" }, "2026-10-15").quantity).toContain("6 chữ số");
+    expect(validateTransactionDraft({ ...draft, price: "1.12345" }, "2026-10-15").price).toContain("4 chữ số");
+    expect(validateTransactionDraft({ ...draft, fee: "1.001" }, "2026-10-15").fee).toContain("2 chữ số");
+    expect(validateTransactionDraft({ ...draft, amount: "1234567890123.00", type: "deposit" }, "2026-10-15").amount).toContain("12 chữ số");
+    expect(validateTransactionDraft({ ...draft, quantity: " 5.00" }, "2026-10-15").quantity).toContain("chuỗi số");
+    expect(validateTransactionDraft({ ...draft, fee: "0.00" }, "2026-10-15")).toEqual({});
+  });
+
+  it("creates contract-valid idempotency keys", () => {
+    expect(createIdempotencyKey()).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
   });
 
   it("formats exact decimal strings for USD and quantities", () => {
@@ -85,9 +119,33 @@ describe("transaction validation and display", () => {
     expect(formatSignedMoney("-2.00")).toBe("−2,00 USD");
   });
 
-  it("finds the first affected trade date returned by the API", () => {
-    expect(affectedDateFromMessages(["Chỉ còn 3 DEMO vào ngày 2026-10-15."])).toBe("2026-10-15");
-    expect(affectedDateFromMessages(["Số lượng không đủ."])).toBeNull();
+  it("matches API affected-row identifiers and formats shortfall by error code", () => {
+    const transaction: Transaction = {
+      id: "txn-existing",
+      trade_date: "2026-10-15",
+      sequence: 7,
+      type: "buy",
+      symbol: "DEMO",
+      quantity: "5",
+      price: "100.00",
+      amount: null,
+      fee: "0.00",
+      note: null,
+      created_at: "2026-10-15T09:00:00Z",
+    };
+    const backdatedIssue: ApiErrorDetail = {
+      field: "amount",
+      code: "insufficient_cash",
+      message: "Số dư tiền mặt không đủ.",
+      transaction_id: "txn-existing",
+      sequence: 7,
+      trade_date: "2026-10-15",
+      shortfall: "12.50",
+    };
+    expect(transactionIssueMatches(transaction, backdatedIssue)).toBe(true);
+    expect(formatShortfall(backdatedIssue)).toBe("12,50 USD");
+    expect(formatShortfall({ ...backdatedIssue, field: "quantity", shortfall: "2", code: "insufficient_quantity", symbol: "DEMO" })).toBe("2 cổ phần · DEMO");
+    expect(transactionIssueMatches(transaction, { ...backdatedIssue, transaction_id: null })).toBe(true);
   });
 
   it("orders history by trade date and then sequence", () => {

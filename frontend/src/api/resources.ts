@@ -1,4 +1,4 @@
-import { apiRequest } from "./client";
+import { apiRequest, apiRequestWithMetadata } from "./client";
 import type {
   AuthSession,
   Asset,
@@ -77,12 +77,17 @@ export function createTransaction(
   portfolioId: string,
   input: TransactionCreate,
   csrfToken: string,
-): Promise<Transaction> {
-  return apiRequest(`/portfolios/${encodeURIComponent(portfolioId)}/transactions`, {
+  idempotencyKey: string,
+): Promise<{ transaction: Transaction; replayed: boolean }> {
+  return apiRequestWithMetadata<Transaction>(`/portfolios/${encodeURIComponent(portfolioId)}/transactions`, {
     method: "POST",
     body: input,
     csrfToken,
-  });
+    idempotencyKey,
+  }).then(({ data, headers }) => ({
+    transaction: data,
+    replayed: headers.get("Idempotent-Replayed") === "true",
+  }));
 }
 
 export function getTransactions(
