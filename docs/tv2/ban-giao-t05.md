@@ -4,10 +4,10 @@
 |---|---|
 | Mã task | T05 · TV2 · tuần 3–4 |
 | Người kiểm tra | TV1 (luồng tài khoản, hồ sơ, danh mục theo UC-01 và wireframe T01) |
-| Trạng thái | **Chờ kiểm tra** |
+| Trạng thái | **Chờ kiểm tra lại (QA vòng 3)** |
 | Nhánh | `tv2/t05-xac-thuc-danh-muc` |
 | Nhánh nền | `tv2/t02-kien-truc-api` (T02 chưa vào `main`, nên PR này xếp chồng lên T02) |
-| Pull request | Chưa mở. Xem mục 7 |
+| Pull request | <https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/pull/4> (PR #4, T05). Nhánh nền `tv2/t02-kien-truc-api` là PR #3 (T02). |
 
 Trạng thái "Chờ kiểm tra" nghĩa là TV2 đã làm xong và kiểm tra được bằng máy. TV1 chưa nghiệm thu. Đây là tự đánh giá của người làm.
 
@@ -37,12 +37,12 @@ Thực hiện ngày 2026-11-16 trên Windows, Python 3.12.13, uv, PostgreSQL 17 
 
 | Lệnh (từ `backend/`) | Kết quả |
 |---|---|
-| `uv run --locked pytest` (không có `DATABASE_URL_TEST`) | `27 passed, 89 skipped in 0.93s`. Phần bị bỏ qua là các kiểm thử cần PostgreSQL, lý do ghi rõ trong báo skip. |
-| `DATABASE_URL_TEST=postgresql+psycopg://…@127.0.0.1:5433/iprm_test uv run --locked pytest -m postgres` | `89 passed, 27 deselected in 39.01s` |
-| `DATABASE_URL_TEST=postgresql+psycopg://…@127.0.0.1:5433/iprm_test uv run --locked pytest` | `116 passed in 36.87s` |
-| `uv run --locked python ../docs/hop-dong/kiem_tra_mau.py` | `24 thao tác, 107 ví dụ nhúng, 23 ví dụ trong mau/, 11 endpoint implemented. Hợp đồng và JSON mẫu khớp nhau.` (thoát 0) |
+| `uv run --locked pytest` (không có `DATABASE_URL_TEST`) | `43 passed, 99 skipped in 30.54s`. Phần bị bỏ qua là các kiểm thử cần PostgreSQL, lý do ghi rõ trong báo skip. |
+| `DATABASE_URL_TEST=postgresql+psycopg://…@127.0.0.1:5433/iprm_test uv run --locked pytest -m postgres` | `99 passed, 43 deselected in 35.86s` |
+| `DATABASE_URL_TEST=postgresql+psycopg://…@127.0.0.1:5433/iprm_test uv run --locked pytest` | `142 passed in 57.91s` |
+| `uv run --locked python ../docs/hop-dong/kiem_tra_mau.py` | `24 thao tác, 109 ví dụ nhúng, 25 ví dụ trong mau/, 11 endpoint implemented. Hợp đồng và JSON mẫu khớp nhau.` (thoát 0) |
 
-Tổng cộng 116 kiểm thử: 27 chạy không cần DB, 89 chạy với PostgreSQL. Không có kiểm thử nào thất bại. Số liệu này là sau vòng sửa QA 1. Kiểm thử đồng thời `test_concurrency_pg.py` chạy năm lần liên tiếp, đều 6 passed.
+Tổng cộng 142 kiểm thử: 43 chạy không cần DB, 99 chạy với PostgreSQL. Không có kiểm thử nào thất bại. Số liệu này là sau vòng sửa QA 2. Kiểm thử đồng thời `test_concurrency_pg.py` chạy năm lần liên tiếp, đều 6 passed.
 
 Kịch bản tay trong [thu-api-t05.md](./thu-api-t05.md) chưa được chạy từng bước trên màn hình PowerShell. Các ca tương đương đã được kiểm bằng kiểm thử tự động (xem mục 4).
 
@@ -97,13 +97,14 @@ Không có việc cho TV3 trong T05. Không chạm `backend/app/analytics/`.
 
 ## 7. GitHub
 
-Nhánh `tv2/t05-xac-thuc-danh-muc` tạo từ `tv2/t02-kien-truc-api`. Chưa có pull request.
+| Pull request | Nhánh | Nhánh nền | Nội dung |
+|---|---|---|---|
+| PR #3 | `tv2/t02-kien-truc-api` | `main` | T02, kiến trúc và hợp đồng |
+| PR #4 | `tv2/t05-xac-thuc-danh-muc` | `tv2/t02-kien-truc-api` | T05, xác thực, hồ sơ rủi ro, danh mục |
 
-Lý do: môi trường soạn không đăng nhập GitHub (`gh auth status` báo chưa đăng nhập). TV2 không tự đăng nhập. Khi có quyền, mở pull request từ nhánh này về `main` bằng liên kết:
+PR #4 xếp chồng lên PR #3. Nên merge PR #3 trước, hoặc đổi nhánh nền của PR #4 sang `main` sau khi PR #3 đã vào `main`. Mời TV1 review, TV3 chỉ cần biết để tránh xung đột.
 
-<https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/compare/main...tv2/t05-xac-thuc-danh-muc>
-
-Lưu ý trong mô tả PR: PR này xếp chồng lên T02. Nên merge T02 trước, hoặc đổi nhánh nền sang `main` sau khi T02 vào `main`. Mời TV1 review, TV3 chỉ cần biết để tránh xung đột.
+Commit cuối đã push trong vòng QA 2 được ghi ở mục 10.
 
 ## 8. Lỗi QA vòng 1 và cách xử lý
 
@@ -131,3 +132,19 @@ Sau khi sửa, kiểm thử đồng thời chạy năm lần, đều `6 passed`.
 | 1 | Dò email tồn tại: sau năm lần sai, email có tài khoản trả `429 too_many_attempts`, email không tồn tại vẫn trả `401 invalid_credentials`. Kẻ tấn công phân biệt được hai trường hợp. | Chấp nhận ở quy mô demo. Lưu lại để xử lý khi có người dùng thật. |
 | 2 | Bảng `sessions` không dọn phiên hết hạn. Phiên cũ tích lũy trong bảng. | Hoãn sang T17. Cần lệnh hoặc job dọn. Không làm trong T05. |
 | 3 | `kiem_tra_mau.py` không đối chiếu route có `include_in_schema=False` với hợp đồng. Route ẩn đang chạy nhưng không được kiểm. | Ghi nhận như điểm mù. Không sửa trong T05. |
+
+## 10. Lỗi QA vòng 2 và cách xử lý
+
+QA vòng 2 tìm các lỗi dưới đây trên commit `371bbd6`. Mỗi lỗi được tái hiện bằng test trước khi sửa.
+
+| Mã | Mức | Tóm tắt | Cách xử lý | Commit sửa |
+|---|---|---|---|---|
+| QA-101 | Medium | `description: null` hoặc toàn khoảng trắng làm 500 khi tạo và sửa danh mục. Giới hạn 500 ký tự được áp lên cả `None`. | Đặt `max_length` trong nhánh `str` của `Optional`. Null và khoảng trắng thành `description = null`. Chuỗi 501 ký tự vẫn trả 422 `too_long` ở `description`. | `aa9a6f2` (gồm test) |
+| QA-102 | Medium | Khi DB không tới được, mỗi yêu cầu chờ khoảng 130 giây rồi trả 500, và /health bị chậm theo. | `connect_timeout=5` và `pool_timeout=10` trong `make_engine`. Vẫn trả 500 `internal_error`. Thông báo không lộ DSN hay mật khẩu. | `22af40d` (gồm test) |
+| QA-103 | Low | `SECRET_KEY` yếu với `COOKIE_SECURE=true` chỉ bị từ chối khi có yêu cầu, server vẫn khởi động. | Kiểm tra độ mạnh trong lifespan của `create_app`, dùng chung hàm với `require_secret_key`. Thiếu khóa thì vẫn khởi động, /health vẫn chạy. | `25d17c2` (gồm test) |
+| QA-104 | Low | `loss_tolerance_pct` nhận chữ số Unicode như `١٠` và `１０`. | Thay `\d` bằng `[0-9]` trong pattern. Chữ số Unicode nay trả 422 ở `loss_tolerance_pct`. | `a9aa16e` (gồm test) |
+| QA-105 | Low | Hợp đồng không khai báo 403 khi `Origin` lạ ở đăng ký và đăng nhập. | Thêm response `OriginForbidden` cho hai thao tác và hai ví dụ trong `mau/tai-khoan.json`. Đây là thay đổi hợp đồng duy nhất trong vòng này. | `afaa644` (hợp đồng), `91e169e` (test) |
+
+Củng cố test (không phải lỗi mới, theo nhận xét QA): ca đồng thời được đối chiếu với nhật ký kiểm toán và bộ đếm. Commit `240c8c2`. Mutant bỏ `with_for_update()` làm ca mixed đỏ.
+
+Kết quả đỏ và xanh của từng lỗi được ghi trong báo cáo bàn giao vòng QA 2, không lặp lại ở đây.
