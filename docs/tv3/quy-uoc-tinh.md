@@ -19,7 +19,7 @@ Phát lại sổ theo `(date, sequence)` từ tiền mặt và vị thế bằng
 
 ### B1 · Ngày ngoài phiên XNYS
 
-Mua và bán chỉ hợp lệ nếu `date` nằm trong danh sách phiên XNYS. Từ chối giao dịch mua/bán ngoài phiên, không đưa giao dịch bị từ chối vào sổ. Phí riêng và cổ tức ngoài phiên vẫn giữ ngày gốc và `sequence` trong sổ; khoản tiền này được phản ánh vào NAV ở phiên XNYS kế tiếp. Khi dựng NAV của phiên đó, phát lại các sự kiện theo ngày gốc và thứ tự `(date, sequence)`. Phí và cổ tức là khoản nội bộ, luôn đóng góp `0` vào dòng vốn ngoài dùng tính TWR. Fixture: [off_session_events.json](../../backend/tests/fixtures/off_session_events.json).
+Mua và bán chỉ hợp lệ nếu `date` nằm trong danh sách phiên XNYS. Từ chối giao dịch mua/bán ngoài phiên, không đưa giao dịch bị từ chối vào sổ. Phí riêng và cổ tức ngoài phiên vẫn giữ ngày gốc và `sequence` trong sổ; khoản tiền này được phản ánh vào NAV ở phiên XNYS kế tiếp. Khi dựng NAV của phiên đó, phát lại các sự kiện theo ngày gốc và thứ tự `(date, sequence)`. Phí và cổ tức là khoản nội bộ, luôn đóng góp `0` vào dòng vốn ngoài dùng tính TWR. Trong [off_session_events.json](../../backend/tests/fixtures/off_session_events.json), `expected.return_unit = "percent"`; `daily_return = "0.40"` nghĩa là **0,40%**, tương ứng tỷ lệ `0.004` trong engine.
 
 | Sự kiện | Tiền mặt | Vị thế và lãi/lỗ |
 |---|---|---|
@@ -47,13 +47,13 @@ Tại cuối phiên `t`, lấy tiền mặt và vị thế sau các sự kiện 
 
 1. `F_t = tổng nạp − tổng rút` quy về phiên định giá `t`, tính bằng USD. Dòng vốn ngoài được xem là vào cuối phiên. Nạp/rút ngoài lịch XNYS được giữ ngày gốc và ghi nhận tại phiên kế tiếp. Mua, bán, phí và cổ tức là nội bộ; phí/cổ tức ngoài phiên vẫn có `F_t = 0`.
 2. `r_t = (NAV_t − F_t) / NAV_prev − 1`, trong đó `prev` là phiên XNYS liền trước. Cần cả hai NAV và `NAV_prev > 0`. Phiên cấp vốn đầu không có NAV đầu kỳ dương nên `daily_return = null`, lý do `no_nav_baseline`.
-3. `TWR = product(1 + r_t) − 1` trên các lợi suất hợp lệ trong một đoạn liên tục. Khoảng trống định giá do thiếu giá làm TWR cả kỳ `null / missing_prices`. Nếu chuỗi bị ngắt vì NAV về 0 rồi được cấp vốn lại, kỳ bao trùm hai đoạn có TWR `null / no_nav_baseline`; không ghép nối hoặc tự đặt lại chỉ số.
+3. `TWR = product(1 + r_t) − 1` trên các lợi suất hợp lệ trong một đoạn liên tục. Khoảng trống định giá do thiếu giá làm TWR cả kỳ trả `{value: null, status: missing_prices, reason: missing_prices}`. Nếu chuỗi bị ngắt vì NAV về 0 rồi được cấp vốn lại, kỳ bao trùm hai đoạn có TWR `{value: null, status: no_data, reason: no_nav_baseline}`; không ghép nối hoặc tự đặt lại chỉ số.
 
 ### B4 · Biên kỳ và cấp vốn lại
 
 Ngày `period.start` và `period.end` là biên ngày bao gồm. Với phiên XNYS đầu tiên trong kỳ, dùng NAV của phiên XNYS ngay trước đó làm mẫu số nếu NAV này xác định và dương; phiên mốc trước kỳ không được tính như một lợi suất trong kỳ. Nếu không có mẫu số dương, lợi suất phiên đó là `null / no_nav_baseline`.
 
-Ngày NAV về 0 vẫn tính lợi suất nếu NAV phiên trước dương và dòng vốn phiên đó xác định được. Sau khi NAV về 0, phiên cấp vốn lại có `daily_return = null / no_nav_baseline`, vì mẫu số phiên trước bằng 0. TWR và MDD của kỳ bao trùm cả đoạn trước lẫn sau điểm ngắt là `null / no_nav_baseline`. Kỳ chỉ bao gồm đoạn sau cấp vốn lại bắt đầu ghép từ lợi suất hợp lệ đầu tiên sau khi có NAV dương làm mốc. Tái hiện bằng [period_boundary_recapitalization.json](../../backend/tests/fixtures/period_boundary_recapitalization.json).
+Ngày NAV về 0 vẫn tính lợi suất nếu NAV phiên trước dương và dòng vốn phiên đó xác định được. Sau khi NAV về 0, phiên cấp vốn lại có `daily_return = null / no_nav_baseline`, vì mẫu số phiên trước bằng 0. TWR và MDD của kỳ bao trùm cả đoạn trước lẫn sau điểm ngắt đều trả `{value: null, status: no_data, reason: no_nav_baseline}`. Ca gián đoạn do thiếu giá vẫn trả `{value: null, status: missing_prices, reason: missing_prices}`. Kỳ chỉ bao gồm đoạn sau cấp vốn lại bắt đầu ghép từ lợi suất hợp lệ đầu tiên sau khi có NAV dương làm mốc. Tái hiện hai trạng thái bằng [period_boundary_recapitalization.json](../../backend/tests/fixtures/period_boundary_recapitalization.json) và [missing_close.json](../../backend/tests/fixtures/missing_close.json).
 
 ## 4. Chỉ số rủi ro
 
@@ -61,7 +61,7 @@ Ngày NAV về 0 vẫn tính lợi suất nếu NAV phiên trước dương và 
 |---|---|---|
 | Volatility | Từ `n` lợi suất ngày hợp lệ, `s = sqrt(sum((r_i − mean(r))²) / (n − 1))`; năm hóa `s × sqrt(252)`. | %/năm. Cần ít nhất 20 quan sát. Nếu tất cả bằng nhau thì Volatility bằng 0%. |
 | Sharpe Ratio | Với lãi suất phi rủi ro mặc định 0% cho demo, `Sharpe = mean(r) / s × sqrt(252)`. | Tỷ số không đơn vị. Cần ít nhất 20 quan sát và `s > 0`; nếu `s = 0`, `null / undefined / zero_variance`. |
-| Maximum Drawdown | Bắt đầu chỉ số TWR tại 100, `I_t = I_prev × (1+r_t)`. `P_t = max(I_0, …, I_t)`, `D_t = (P_t − I_t) / P_t`, `MDD = max(D_t)`. | Độ sâu dương hoặc 0, đơn vị %. Cần chuỗi chỉ số liên tục có ít nhất một lợi suất. Số quan sát là số điểm chỉ số, kể cả mốc. Khoảng ngắt vì thiếu giá hoặc cấp vốn lại làm MDD toàn kỳ `null` với lý do tương ứng. |
+| Maximum Drawdown | Bắt đầu chỉ số TWR tại 100, `I_t = I_prev × (1+r_t)`. `P_t = max(I_0, …, I_t)`, `D_t = (P_t − I_t) / P_t`, `MDD = max(D_t)`. | Độ sâu dương hoặc 0, đơn vị %. Cần chuỗi chỉ số liên tục có ít nhất một lợi suất. Số quan sát là số điểm chỉ số, kể cả mốc. Khoảng ngắt vì thiếu giá trả `{value: null, status: missing_prices, reason: missing_prices}`; khoảng ngắt do cấp vốn lại trả `{value: null, status: no_data, reason: no_nav_baseline}`. |
 | Tương quan Pearson | Lợi suất mã `x_t = close_t / close_prev − 1`. Ghép hai mã theo cùng ngày phiên; mỗi lợi suất chỉ hợp lệ nếu có giá ở hai phiên XNYS liền nhau. | Tỷ số từ −1 đến 1. Đếm quan sát riêng theo từng cặp. Cần ít nhất 20 cặp; kiểm tra ngưỡng trước phương sai. Nếu dưới 20, trả `insufficient_data / insufficient_observations`; nếu đủ 20 mà một chuỗi có phương sai 0, trả `undefined / zero_variance`. |
 | Tập trung vốn | Tỷ trọng lớn nhất của một mã tại ngày chốt, `max(MV_i / NAV)`. Kèm tỷ trọng tiền mặt `cash / NAV`. | %. Cần NAV dương và định giá đủ các vị thế. Ví dụ DEMO 32,82%, tiền mặt 67,18%. |
 
@@ -80,10 +80,10 @@ Ví dụ với 20 lợi suất ngày gồm mười lần +1% và mười lần �
 | Trường hợp | Kết quả và lý do |
 |---|---|
 | Đủ dữ liệu và công thức tính được, kể cả kết quả bằng 0 | `ok`; lý do `null`. |
-| Thiếu giá làm mất kết quả cần giá hoặc làm gián đoạn TWR/MDD | Giá trị bị ảnh hưởng là `null`, trạng thái/lý do `missing_prices`; kèm mã và ngày phiên. |
+| Thiếu giá làm mất kết quả cần giá hoặc làm gián đoạn TWR/MDD | Giá trị bị ảnh hưởng là `null`, `status: missing_prices`, `reason: missing_prices`; kèm mã và ngày phiên. |
 | Còn ít hơn 20 lợi suất hợp lệ hoặc cặp lợi suất | Giá trị tương ứng `null`, `insufficient_data / insufficient_observations`; ghi số mẫu còn lại. |
 | Đủ mẫu nhưng Sharpe/Pearson có phương sai bằng 0 | Giá trị `null`, `undefined / zero_variance`. Volatility bằng 0 nếu chuỗi lợi suất đều bằng nhau. |
-| Thiếu NAV đầu kỳ dương, gồm phiên cấp vốn lại từ NAV 0 | Lợi suất phiên `null / no_nav_baseline`; TWR/MDD của kỳ có điểm ngắt `null / no_nav_baseline`. |
+| Thiếu NAV đầu kỳ dương, gồm phiên cấp vốn lại từ NAV 0 | Lợi suất phiên `null / no_nav_baseline`; TWR/MDD của kỳ bao trùm điểm ngắt trả `value: null`, `status: no_data`, `reason: no_nav_baseline`. |
 | Danh mục chưa có giao dịch | `no_data / no_transactions`. |
 
 Khi có missing price nhưng Volatility/Sharpe còn ít nhất 20 lợi suất hợp lệ, vẫn tính các chỉ số này và nêu số quan sát; danh sách thiếu giá vẫn được trả. Mỗi lợi suất và cặp tương quan chỉ dùng các phiên hợp lệ liền nhau, không nối xuyên khoảng trống. Hợp đồng T02 hiện có metric-level `status`, `reason`, `observations`; khi tích hợp, đối chiếu đủ ba trường này cho từng metric và từng cặp tương quan. B5/B6 là các quyết định riêng về độ chính xác/đơn vị API và trường định danh lỗi 409; chi tiết ở bàn giao. Ca thiếu giá được tái hiện trong [missing_close.json](../../backend/tests/fixtures/missing_close.json).

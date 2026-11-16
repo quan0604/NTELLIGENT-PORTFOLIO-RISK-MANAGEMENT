@@ -130,7 +130,8 @@
         "included_in_nav_on": "2026-10-19",
         "external_cash_flow": "0.00"
       }
-    ]
+    ],
+    "return_unit": "percent"
   },
   "calculation": [
     "Ngày 2026-10-17 là thứ Bảy, không có trong sessions XNYS; các giao dịch buy và sell ở rejected_trade_inputs bị từ chối riêng.",
