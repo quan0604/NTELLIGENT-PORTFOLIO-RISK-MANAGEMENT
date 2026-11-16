@@ -39,7 +39,7 @@ ROOT = HERE.parent.parent
 OPENAPI_PATH = HERE / "openapi.yaml"
 BASE = "urn:openapi"
 METHODS = ("get", "post", "put", "patch", "delete")
-BUSINESS_422 = {"non_trading_session"}  # mã 422 do quy tắc nghiệp vụ, thân yêu cầu vẫn hợp lệ theo schema
+BUSINESS_422 = {"non_trading_session"}  # mã chi tiết của 422 do quy tắc nghiệp vụ; thân yêu cầu vẫn hợp lệ theo schema
 errors: list[str] = []
 
 
@@ -185,7 +185,8 @@ def main() -> int:
                     fail(f"{label}: {op_id} không nhận thân yêu cầu")
                     continue
                 req_errors = problems(make_validator(registry, req_ptr), ex["request"])
-                business = ex.get("response", {}).get("error", {}).get("code") in BUSINESS_422
+                details = ex.get("response", {}).get("error", {}).get("details", [])
+                business = any(d.get("code") in BUSINESS_422 for d in details)
                 if status == 422 and business:
                     for msg in req_errors:
                         fail(f"{label} · yêu cầu phải hợp lệ theo schema: {msg}")

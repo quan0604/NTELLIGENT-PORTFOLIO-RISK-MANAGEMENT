@@ -99,12 +99,24 @@ sequenceDiagram
 
 Ngày giao dịch được kiểm tra **trước** khi khóa danh mục, ở lớp nghiệp vụ, để yêu cầu chắc chắn sai không chiếm khóa hàng:
 
-1. Ngày không được sau ngày hiện tại theo giờ New York (`in_future`), không được trước `2015-01-01` (`out_of_range`). Lỗi trả 422 `validation_error` với chi tiết tương ứng.
-2. Ngày phải là phiên giao dịch của lịch XNYS (NYSE), dựng bằng thư viện `exchange_calendars` (quyết định D2). Cuối tuần và ngày nghỉ của sàn trả 422 `non_trading_session`.
+1. Mọi loại: ngày không được sau ngày hiện tại theo giờ New York (`in_future`), không được trước `2015-01-01` (`out_of_range`). Lỗi trả 422 `validation_error` với chi tiết tương ứng. Ngày hôm nay được nhận nếu là phiên.
+2. Chỉ `buy` và `sell`: ngày phải là phiên giao dịch của lịch XNYS (NYSE), dựng bằng thư viện `exchange_calendars`. Cuối tuần, ngày nghỉ của sàn (ví dụ Ngày Lao động 2026-09-07) trả 422 `validation_error` với chi tiết `non_trading_session`.
+
+Các loại khác (`deposit`, `withdrawal`, `fee`, `dividend`) nhận mọi ngày hợp lệ và giữ ngày gốc. Theo quy ước T03 mục 3.1 (`docs/tv3/quy-uoc-tinh.md`):
+
+- Nạp và rút ngoài lịch XNYS là dòng vốn ngoài. Chúng giữ ngày gốc và được ghi nhận vào NAV ở phiên XNYS kế tiếp, nên `F_t` của phiên đó đã gồm chúng.
+- Phí và cổ tức là nội bộ, không phải dòng vốn (`F_t = 0`). Tác động tiền mặt của chúng cũng được tính vào NAV ở phiên XNYS kế tiếp.
 
 Thư viện `exchange_calendars` cung cấp lịch phiên, nên backend không tự giữ danh sách ngày nghỉ. Thư viện chưa có trong `backend/pyproject.toml`; T08 thêm khi triển khai. Tài liệu này chỉ ghi tên.
 
-Kiểm tra này không thay thế việc phát lại. Một ngày hợp lệ vẫn có thể làm số dư âm ở ngày sau đó, và khi đó trả 409 như trên.
+Kiểm tra này không thay thế việc phát lại. Một ngày hợp lệ vẫn có thể làm số dư âm ở mốc sự kiện sau đó, và khi đó trả 409 như trên. Kiểm tra số dư được thực hiện ở mỗi mốc sự kiện theo `(trade_date, sequence)`, và `details[].trade_date` của 409 là ngày gốc của sự kiện gây âm.
+
+#### 3.1.2 Khóa gửi lại và trường hợp biên
+
+- **Phạm vi và tuần tự.** Khóa theo danh mục. Hai yêu cầu cùng khóa chạy tuần tự dưới khóa hàng `portfolios`. Nếu vẫn vi phạm UNIQUE `(portfolio_id, idempotency_key)`, server đọc lại khóa rồi trả replay hoặc `idempotency_key_reused`, không bao giờ 500.
+- **Khóa không bị tiêu thụ.** Yêu cầu bị từ chối (422, 404, hoặc 409 do số dư) không lưu khóa. Chỉ giao dịch đã ghi mới lưu `idempotency_key` và `request_fingerprint`.
+- **Chuẩn hóa nội dung.** `request_fingerprint` là SHA-256 của JSON chuẩn hóa: khóa sắp thứ tự, không khoảng trắng; trường vắng và `null` coi như nhau; giá trị chuỗi giữ nguyên từng ký tự, nên `"5"` và `"5.00"` là hai nội dung khác nhau.
+- **Giá thiếu.** Giá thiếu không chặn việc ghi giao dịch. Phần đó được xử lý ở định giá (T11), theo `missing_prices`.
 
 ### 3.2 Đọc hiệu suất và rủi ro (T11, T14)
 

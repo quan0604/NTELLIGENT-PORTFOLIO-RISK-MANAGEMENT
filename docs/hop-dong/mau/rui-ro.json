@@ -1,5 +1,5 @@
 {
-  "mo_ta": "Phản hồi mẫu cho rủi ro (T14, planned). Ma trận tương quan là mảng hai chiều của đối tượng ô (value, status, reason). Ca một: đủ dữ liệu cho hai mã. Ca hai: chỉ một mã, chưa đủ quan sát nên ô là null kèm lý do.",
+  "mo_ta": "Phản hồi mẫu cho rủi ro (T11, planned). Ma trận tương quan là mảng hai chiều của đối tượng ô (value, status, reason). Ca một: đủ dữ liệu cho hai mã. Ca hai: chỉ một mã, chưa đủ quan sát nên ô là null kèm lý do.",
   "examples": [
     {
       "name": "Ma trận tương quan hai mã",
@@ -70,24 +70,28 @@
               {
                 "value": "1.00",
                 "status": "ok",
-                "reason": null
+                "reason": null,
+                "observations": 20
               },
               {
                 "value": "0.42",
                 "status": "ok",
-                "reason": null
+                "reason": null,
+                "observations": 20
               }
             ],
             [
               {
                 "value": "0.42",
                 "status": "ok",
-                "reason": null
+                "reason": null,
+                "observations": 20
               },
               {
                 "value": "1.00",
                 "status": "ok",
-                "reason": null
+                "reason": null,
+                "observations": 20
               }
             ]
           ]
@@ -163,7 +167,8 @@
               {
                 "value": null,
                 "status": "insufficient_data",
-                "reason": "insufficient_observations"
+                "reason": "insufficient_observations",
+                "observations": 2
               }
             ]
           ]

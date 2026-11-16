@@ -1,5 +1,5 @@
 {
-  "mo_ta": "Phản hồi mẫu cho ghi giao dịch (T08). Kịch bản: danh mục đã có nạp 1.000 USD ngày 2026-10-13. Mua 5 DEMO giá 100 USD, phí 2 USD ngày 2026-10-14 gửi kèm Idempotency-Key. Gửi lại cùng khóa và cùng nội dung được trả kết quả cũ kèm Idempotent-Replayed. Rút 500 USD chèn lùi ngày 2026-10-13 làm giao dịch mua cũ thiếu 2.00 USD. Dùng cùng khóa với nội dung khác bị từ chối. Ngày 2026-10-17 là thứ Bảy nên không phải phiên giao dịch.",
+  "mo_ta": "Phản hồi mẫu cho ghi giao dịch (T08). Kịch bản: danh mục đã có nạp 1.000 USD ngày 2026-10-13. Mua 5 DEMO giá 100 USD, phí 2 USD ngày 2026-10-14 gửi kèm Idempotency-Key. Gửi lại cùng khóa và cùng nội dung được trả kết quả cũ kèm Idempotent-Replayed. Rút 500 USD chèn lùi ngày 2026-10-13 làm giao dịch mua cũ thiếu 2.00 USD. Dùng cùng khóa với nội dung khác bị từ chối. Nạp 500 USD ngày thứ Bảy 2026-10-17 được nhận với ngày gốc, ghi nhận ở phiên XNYS kế tiếp. Lệnh mua ngày 2026-09-07 (Ngày Lao động) bị từ chối vì không phải phiên.",
   "examples": [
     {
       "name": "Mua có Idempotency-Key",
@@ -113,23 +113,49 @@
       }
     },
     {
-      "name": "Ngày 2026-10-17 là thứ Bảy",
+      "name": "Nạp tiền thứ Bảy được nhận",
       "operationId": "createTransaction",
-      "status": 422,
+      "status": 201,
       "request": {
         "type": "deposit",
         "trade_date": "2026-10-17",
-        "amount": "1000.00"
+        "amount": "500.00"
+      },
+      "response": {
+        "id": "7d1e0c11-0c9b-4c35-a9f0-1e1d4a6c0b03",
+        "sequence": 3,
+        "trade_date": "2026-10-17",
+        "type": "deposit",
+        "symbol": null,
+        "quantity": null,
+        "price": null,
+        "amount": "500.00",
+        "fee": "0.00",
+        "note": null,
+        "created_at": "2026-10-17T09:00:00Z"
+      }
+    },
+    {
+      "name": "Mua vào ngày Lao động, không phải phiên",
+      "operationId": "createTransaction",
+      "status": 422,
+      "request": {
+        "type": "buy",
+        "trade_date": "2026-09-07",
+        "symbol": "DEMO",
+        "quantity": "5",
+        "price": "100.00",
+        "fee": "2.00"
       },
       "response": {
         "error": {
-          "code": "non_trading_session",
-          "message": "Ngày giao dịch không phải phiên giao dịch của lịch XNYS (NYSE).",
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
           "details": [
             {
               "field": "trade_date",
               "code": "non_trading_session",
-              "message": "2026-10-17 là thứ Bảy, sàn đóng cửa."
+              "message": "2026-09-07 là Ngày Lao động, không phải phiên XNYS. Lệnh mua chỉ nhận trong phiên."
             }
           ],
           "request_id": "req_01JCAAAAB9"

@@ -633,19 +633,39 @@ paths:
         Kiểm tra và ghi trong cùng một giao dịch cơ sở dữ liệu, khóa theo danh mục. Server phát lại toàn
         bộ lịch sử cùng giao dịch mới và từ chối nếu tiền mặt hoặc số lượng âm ở bất kỳ ngày nào.
 
-        **Ngày giao dịch (`trade_date`).** Không được sau ngày hiện tại theo giờ New York; vi phạm trả 422
-        `validation_error` với chi tiết `in_future`. Không được trước `2015-01-01`; vi phạm trả 422 với chi
-        tiết `out_of_range`. Ngày phải là phiên giao dịch của lịch XNYS (NYSE). Cuối tuần và ngày nghỉ
-        trả 422 `non_trading_session`.
+        **Ngày giao dịch (`trade_date`).** Không được sau ngày hiện tại theo giờ New York (422
+        `validation_error`, chi tiết `in_future`). Không được trước `2015-01-01` (chi tiết `out_of_range`).
+        Ngày hôm nay được nhận nếu là phiên XNYS. Chỉ `buy` và `sell` phải rơi vào phiên XNYS: cuối tuần hoặc
+        ngày nghỉ của sàn trả 422 `validation_error` với chi tiết `non_trading_session`. Các loại khác nhận mọi
+        ngày hợp lệ và giữ ngày gốc.
 
-        **Khóa gửi lại (header `Idempotency-Key`).** Tùy chọn. Phạm vi khóa là từng danh mục. Cùng khóa và
-        cùng nội dung: trả 201 với kết quả đã ghi trước đó, kèm header `Idempotent-Replayed: true`, không
-        ghi thêm dòng nào. Cùng khóa nhưng khác nội dung: trả 409 `idempotency_key_reused`.
+        **Dòng vốn ngoài phiên.** Theo quy ước T03 mục 3.1, `deposit` và `withdrawal` ngoài phiên được giữ ngày
+        gốc và ghi nhận vào NAV ở phiên XNYS kế tiếp, là dòng vốn ngoài. `fee` và `dividend` là nội bộ, không phải
+        dòng vốn (`F_t = 0`); tác động tiền mặt của chúng cũng được tính vào NAV ở phiên XNYS kế tiếp. Giá thiếu
+        được xử lý ở định giá (T11), không ở đây.
 
-        **Số chữ số thập phân.** `quantity`, `price`, `amount`, `fee` tối đa 8 chữ số sau dấu thập phân.
-        Vượt quá trả 422 `validation_error` với chi tiết `too_many_decimals`.
+        **Khóa gửi lại (header `Idempotency-Key`).** Tùy chọn, phạm vi theo danh mục. Cùng khóa và cùng nội
+        dung: trả 201 với giao dịch đã ghi trước đó, kèm `Idempotent-Replayed: true`, không ghi thêm dòng. Cùng
+        khóa nhưng khác nội dung: trả 409 `idempotency_key_reused`.
 
-        Trường bắt buộc theo `type`:
+        - Hai yêu cầu cùng khóa chạy tuần tự dưới khóa hàng danh mục. Nếu vẫn vi phạm UNIQUE
+          `(portfolio_id, idempotency_key)`, server đọc lại khóa rồi trả replay hoặc `idempotency_key_reused`,
+          không bao giờ 500.
+        - Khóa không bị tiêu thụ bởi yêu cầu bị từ chối (422, 404, 409 do số dư). Chỉ giao dịch đã ghi mới lưu khóa.
+        - Băm nội dung (`request_fingerprint`) là SHA-256 của JSON chuẩn hóa: khóa sắp thứ tự, không khoảng
+          trắng; trường vắng và `null` coi như nhau; giá trị chuỗi giữ nguyên từng ký tự, nên `"5"` và `"5.00"`
+          là hai nội dung khác nhau.
+
+        **Chữ số thập phân và độ lớn** (mã hóa ở `TransactionCreate`). `quantity` lớn hơn 0, tối đa 6 chữ số
+        thập phân. `price` lớn hơn 0, tối đa 4. `amount` lớn hơn 0, tối đa 2. `fee` từ 0, tối đa 2. Phần nguyên
+        tối đa 12 chữ số cho cả bốn. Quá số chữ số thập phân trả `too_many_decimals`. Quá 12 chữ số nguyên, hoặc
+        bằng 0 ở `quantity`, `price`, `amount`, trả `out_of_range`. Cả hai nằm trong `validation_error`.
+
+        **Kiểm tra số dư theo lịch sử.** Số dư được kiểm tra ở mỗi mốc sự kiện theo `(trade_date, sequence)`.
+        Khi chèn lùi ngày, `details[].trade_date` của 409 là ngày gốc của sự kiện gây âm, không phải ngày của
+        giao dịch mới.
+
+        Trường bắt buộc theo `type` (quy tắc đầy đủ nằm trong `TransactionCreate.allOf`):
 
         | `type` | Bắt buộc | Không được gửi |
         |---|---|---|
@@ -684,6 +704,12 @@ paths:
                   type: deposit
                   trade_date: "2026-10-13"
                   amount: "1000.00"
+              deposit_saturday:
+                summary: Nạp 500 USD vào thứ Bảy, được ghi nhận ở phiên XNYS kế tiếp
+                value:
+                  type: deposit
+                  trade_date: "2026-10-17"
+                  amount: "500.00"
       responses:
         "201":
           description: |
@@ -719,8 +745,9 @@ paths:
             Giao dịch không được ghi vì một trong hai lý do:
 
             - Làm lịch sử vi phạm số dư. `code` là `insufficient_cash` hoặc `insufficient_quantity`.
-              `details[0]` cho biết ngày đầu tiên bị âm (`trade_date`), số còn thiếu (`shortfall`) và, khi
-              chèn lùi ngày, giao dịch cũ bị ảnh hưởng (`transaction_id`, `sequence`). `transaction_id` là
+              `details[0]` cho biết `trade_date`, là ngày gốc của sự kiện gây âm (không phải ngày của giao
+              dịch mới khi chèn lùi), số còn thiếu (`shortfall`) và giao dịch cũ bị ảnh hưởng (`transaction_id`,
+              `sequence`). Kiểm tra được thực hiện ở mỗi mốc sự kiện theo `(trade_date, sequence)`. `transaction_id` là
               `null` khi chính giao dịch mới gây ra vi phạm.
             - Khóa `Idempotency-Key` đã dùng cho nội dung khác trong cùng danh mục. `code` là
               `idempotency_key_reused`.
@@ -783,8 +810,8 @@ paths:
                       request_id: req_01JCAAAAA10
         "422":
           description: |
-            Dữ liệu không hợp lệ. Lỗi theo trường dùng `validation_error` với chi tiết `in_future`,
-            `out_of_range` hoặc `too_many_decimals`. Ngày không phải phiên giao dịch dùng `non_trading_session`.
+            Dữ liệu không hợp lệ. Mọi lỗi dùng `validation_error`, chi tiết theo trường: `in_future`,
+            `out_of_range`, `too_many_decimals`, hoặc `non_trading_session` (chỉ với `buy` và `sell`).
           content:
             application/json:
               schema:
@@ -821,15 +848,15 @@ paths:
                           message: Giá tối đa 8 chữ số sau dấu thập phân.
                       request_id: req_01JCAAAAB8
                 non_trading_session:
-                  summary: Ngày 2026-10-17 là thứ Bảy
+                  summary: Mua ngày 2026-09-07 là Ngày Lao động (Labor Day), sàn đóng cửa
                   value:
                     error:
-                      code: non_trading_session
-                      message: Ngày giao dịch không phải phiên giao dịch của lịch XNYS (NYSE).
+                      code: validation_error
+                      message: Dữ liệu không hợp lệ.
                       details:
                         - field: trade_date
                           code: non_trading_session
-                          message: 2026-10-17 là thứ Bảy, sàn đóng cửa.
+                          message: 2026-09-07 là Ngày Lao động, không phải phiên XNYS. Lệnh mua chỉ nhận trong phiên.
                       request_id: req_01JCAAAAB9
 
   /api/v1/portfolios/{portfolio_id}/holdings:
@@ -1128,6 +1155,7 @@ paths:
                     - - value: null
                         status: insufficient_data
                         reason: insufficient_observations
+                        observations: 2
                 missing_prices: []
         "401":
           $ref: "#/components/responses/Unauthenticated"
@@ -1530,8 +1558,11 @@ components:
         - null
     CorrelationCell:
       type: object
-      description: Một ô của ma trận tương quan. Hệ số là đơn vị `ratio`, trong khoảng -1 đến 1.
-      required: [value, status, reason]
+      description: |
+        Một ô của ma trận tương quan. Hệ số là đơn vị `ratio`, trong khoảng -1 đến 1. Đường chéo là `1.00`
+        với `status: ok` và `reason: null`, còn `observations` là số lợi suất hợp lệ của mã đó. Danh sách mã
+        và ngày thiếu giá nằm ở `missing_prices` cấp trên, không lặp theo từng ô.
+      required: [value, status, reason, observations]
       properties:
         value:
           type: [string, "null"]
@@ -1541,6 +1572,10 @@ components:
           $ref: "#/components/schemas/DataStatus"
         reason:
           $ref: "#/components/schemas/ReasonCode"
+        observations:
+          type: integer
+          minimum: 0
+          description: Số lợi suất hợp lệ dùng cho ô này. Không âm.
     Unit:
       type: string
       enum: [usd, percent, ratio, count]
@@ -1573,8 +1608,7 @@ components:
                 Mã ổn định. Hiện có: `unauthenticated`, `session_expired`, `invalid_credentials`,
                 `too_many_attempts`, `csrf_failed`, `forbidden`, `not_found`, `validation_error`,
                 `email_already_registered`, `risk_profile_not_set`, `portfolio_name_taken`,
-                `insufficient_cash`, `insufficient_quantity`, `idempotency_key_reused`,
-                `non_trading_session`.
+                `insufficient_cash`, `insufficient_quantity`, `idempotency_key_reused`.
             message:
               type: string
               description: Câu hiển thị cho người dùng.
@@ -1596,7 +1630,7 @@ components:
           description: Tên trường trong thân yêu cầu.
         code:
           type: string
-          description: "Ví dụ: `required`, `invalid_format`, `too_short`, `too_long`, `out_of_range`, `unknown_symbol`, `invalid_choice`, `unknown_field`, `same_as_email`, `invalid_characters` (chuỗi chứa ký tự điều khiển, ký tự đảo chiều hoặc surrogate). invalid_characters dùng cho trường văn bản tự do. Trường enum (ví dụ goal, volatility_tolerance) luôn trả invalid_choice, hoặc invalid_format với điểm mã surrogate. Trong giao dịch còn có `in_future` (ngày sau hôm nay theo giờ New York), `too_many_decimals` (quá 8 chữ số thập phân) và `non_trading_session` (ngày không phải phiên giao dịch)."
+          description: "Ví dụ: `required`, `invalid_format`, `too_short`, `too_long`, `out_of_range`, `unknown_symbol`, `invalid_choice`, `unknown_field`, `same_as_email`, `invalid_characters` (chuỗi chứa ký tự điều khiển, ký tự đảo chiều hoặc surrogate). invalid_characters dùng cho trường văn bản tự do. Trường enum (ví dụ goal, volatility_tolerance) luôn trả invalid_choice, hoặc invalid_format với điểm mã surrogate. Trong giao dịch còn có `in_future` (ngày sau hôm nay theo giờ New York), `too_many_decimals` (quá số chữ số thập phân cho phép), `non_trading_session` (lệnh mua hoặc bán không rơi vào phiên XNYS). Trường số có thể trả `out_of_range` khi quá 12 chữ số nguyên hoặc bằng 0."
         message:
           type: string
         transaction_id:
@@ -1610,7 +1644,9 @@ components:
           format: date
           description: Ngày phiên đầu tiên bị vi phạm.
         shortfall:
-          $ref: "#/components/schemas/Decimal"
+          type: string
+          pattern: '^(?!0+(\.0*)?$)\d+(\.\d+)?$'
+          description: Số còn thiếu, luôn dương, theo đơn vị của `field`. Chuỗi thập phân, không có dấu trừ.
         symbol:
           type: string
           description: Mã chứng khoán liên quan, dùng cho `insufficient_quantity`.
@@ -1811,29 +1847,61 @@ components:
         trade_date:
           type: string
           format: date
-          description: Ngày phiên `YYYY-MM-DD` theo lịch Mỹ. Không sau ngày hiện tại theo giờ New York (`in_future`), không trước `2015-01-01` (`out_of_range`). Phải là phiên giao dịch của XNYS, nếu không trả 422 `non_trading_session`.
+          description: Ngày phiên `YYYY-MM-DD` theo lịch Mỹ. Không sau ngày hiện tại theo giờ New York (`in_future`), không trước `2015-01-01` (`out_of_range`). Với `buy` và `sell` phải là phiên XNYS, nếu không trả `non_trading_session`. Các loại khác giữ ngày gốc, kể cả khi rơi ngoài phiên.
         symbol:
           type: string
           description: Bắt buộc cho `buy` và `sell`. Với `dividend` là tùy chọn, nếu có phải là mã hợp lệ và chỉ để thông tin. Các loại khác không gửi.
         quantity:
           type: string
-          pattern: '^\d+(\.\d{1,8})?$'
-          description: Lớn hơn 0, tối đa 8 chữ số sau dấu thập phân (`too_many_decimals`).
+          pattern: '^(?!0+(\.0*)?$)\d{1,12}(\.\d{1,6})?$'
+          description: Lớn hơn 0, phần nguyên tối đa 12 chữ số, tối đa 6 chữ số thập phân. Quá số thập phân trả `too_many_decimals`. Quá 12 chữ số nguyên hoặc bằng 0 trả `out_of_range`.
         price:
           type: string
-          pattern: '^\d+(\.\d{1,8})?$'
-          description: USD trên một đơn vị, lớn hơn 0, tối đa 8 chữ số sau dấu thập phân (`too_many_decimals`).
+          pattern: '^(?!0+(\.0*)?$)\d{1,12}(\.\d{1,4})?$'
+          description: USD trên một đơn vị, lớn hơn 0, phần nguyên tối đa 12 chữ số, tối đa 4 chữ số thập phân. Mã lỗi như `quantity`.
         amount:
           type: string
-          pattern: '^\d+(\.\d{1,8})?$'
-          description: USD, lớn hơn 0, tối đa 8 chữ số sau dấu thập phân (`too_many_decimals`).
+          pattern: '^(?!0+(\.0*)?$)\d{1,12}(\.\d{1,2})?$'
+          description: USD, lớn hơn 0, phần nguyên tối đa 12 chữ số, tối đa 2 chữ số thập phân. Mã lỗi như `quantity`.
         fee:
           type: string
-          pattern: '^\d+(\.\d{1,8})?$'
-          description: USD, từ 0, tối đa 8 chữ số sau dấu thập phân (`too_many_decimals`). Chỉ cho `buy` và `sell`.
+          pattern: '^\d{1,12}(\.\d{1,2})?$'
+          description: USD, từ 0, phần nguyên tối đa 12 chữ số, tối đa 2 chữ số thập phân. Chỉ cho `buy` và `sell`. Quá số thập phân trả `too_many_decimals`.
         note:
           type: string
           maxLength: 255
+      allOf:
+        - if:
+            properties:
+              type:
+                enum: [deposit, withdrawal, fee]
+          then:
+            required: [amount]
+            not:
+              anyOf:
+                - required: [symbol]
+                - required: [quantity]
+                - required: [price]
+                - required: [fee]
+        - if:
+            properties:
+              type:
+                enum: [buy, sell]
+          then:
+            required: [symbol, quantity, price]
+            not:
+              required: [amount]
+        - if:
+            properties:
+              type:
+                const: dividend
+          then:
+            required: [amount]
+            not:
+              anyOf:
+                - required: [quantity]
+                - required: [price]
+                - required: [fee]
     Transaction:
       type: object
       required: [id, sequence, trade_date, type, symbol, quantity, price, amount, fee, note, created_at]
