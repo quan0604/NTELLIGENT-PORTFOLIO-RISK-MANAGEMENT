@@ -37,11 +37,12 @@ Thực hiện ngày 2026-11-16 trên Windows, Python 3.12.13, uv, PostgreSQL 17 
 
 | Lệnh (từ `backend/`) | Kết quả |
 |---|---|
-| `uv run --locked pytest` (không có `DATABASE_URL_TEST`) | `24 passed, 82 skipped in 1.37s`. Phần bị bỏ qua là các kiểm thử cần PostgreSQL, lý do ghi rõ trong báo skip. |
-| `DATABASE_URL_TEST=postgresql+psycopg://…@127.0.0.1:5433/iprm_test uv run --locked pytest -m postgres` | `82 passed, 24 deselected in 34.72s` |
+| `uv run --locked pytest` (không có `DATABASE_URL_TEST`) | `27 passed, 89 skipped in 0.93s`. Phần bị bỏ qua là các kiểm thử cần PostgreSQL, lý do ghi rõ trong báo skip. |
+| `DATABASE_URL_TEST=postgresql+psycopg://…@127.0.0.1:5433/iprm_test uv run --locked pytest -m postgres` | `89 passed, 27 deselected in 39.01s` |
+| `DATABASE_URL_TEST=postgresql+psycopg://…@127.0.0.1:5433/iprm_test uv run --locked pytest` | `116 passed in 36.87s` |
 | `uv run --locked python ../docs/hop-dong/kiem_tra_mau.py` | `24 thao tác, 107 ví dụ nhúng, 23 ví dụ trong mau/, 11 endpoint implemented. Hợp đồng và JSON mẫu khớp nhau.` (thoát 0) |
 
-Tổng cộng 106 kiểm thử: 24 chạy không cần DB, 82 chạy với PostgreSQL. Không có kiểm thử nào thất bại.
+Tổng cộng 116 kiểm thử: 27 chạy không cần DB, 89 chạy với PostgreSQL. Không có kiểm thử nào thất bại. Số liệu này là sau vòng sửa QA 1. Kiểm thử đồng thời `test_concurrency_pg.py` chạy năm lần liên tiếp, đều 6 passed.
 
 Kịch bản tay trong [thu-api-t05.md](./thu-api-t05.md) chưa được chạy từng bước trên màn hình PowerShell. Các ca tương đương đã được kiểm bằng kiểm thử tự động (xem mục 4).
 
@@ -103,3 +104,30 @@ Lý do: môi trường soạn không đăng nhập GitHub (`gh auth status` báo
 <https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/compare/main...tv2/t05-xac-thuc-danh-muc>
 
 Lưu ý trong mô tả PR: PR này xếp chồng lên T02. Nên merge T02 trước, hoặc đổi nhánh nền sang `main` sau khi T02 vào `main`. Mời TV1 review, TV3 chỉ cần biết để tránh xung đột.
+
+## 8. Lỗi QA vòng 1 và cách xử lý
+
+QA vòng 1 tìm năm lỗi trên commit `a520cb2`. Mỗi lỗi được tái hiện bằng test trước khi sửa.
+
+| Mã | Mức | Tóm tắt | Cách xử lý | Commit sửa |
+|---|---|---|---|---|
+| QA-001 | High | Khóa đăng nhập bị tranh chấp. 40 yêu cầu sai song song cho 40×401, không có 429, bộ đếm cuối chỉ 3–4. | `login()` nạp lại người dùng bằng `SELECT ... FOR UPDATE` và `populate_existing`, giữ khóa đến khi commit. Yêu cầu sau thấy trạng thái khóa mới nhất và trả 429 mà không verify mật khẩu. | `de64d6c` (test: `0dadec0`) |
+| QA-002 | Medium | Đăng ký đồng thời cùng email cho 500 thay vì 409. `flush()` nằm ngoài khối `try`. | Đưa `flush()` và `commit()` vào cùng khối `try`. Chỉ trả 409 khi đúng ràng buộc `uq_users_email_lower`. Lỗi khác vẫn nổi lên. | `e438291` (test: `0dadec0`) |
+| QA-003 | Low | Tài khoản bị vô hiệu hóa trả 401 nhanh hơn sai mật khẩu, vì không chạy verify. | Gọi `burn_password_check(password)` trước khi trả 401. Thông điệp và mã không đổi. | `34df77a` |
+| QA-004 | Low | `SECRET_KEY=dev-only-change-me` vẫn chạy khi `COOKIE_SECURE=true`. | `require_secret_key()` từ chối khóa dưới 32 ký tự hoặc có tiền tố `dev-only` khi cookie Secure bật. Thông báo không in giá trị khóa. Ghi chú trong `.env.example`. | `421461d` |
+| QA-005 | Low | `kiem_tra_mau.py` lỗi `UnicodeEncodeError` trên console cp1258. | Ép stdout và stderr sang UTF-8 khi bắt đầu `main()`. Chạy được không cần `PYTHONUTF8` hay `PYTHONIOENCODING`. Điểm mù của route `include_in_schema=False` được ghi trong docstring, không sửa. | `9622e1a` |
+
+Kết quả đỏ trước khi sửa, trên `a520cb2`:
+
+- Đăng nhập song song: `Counter({(401, 'invalid_credentials'): 40})`, mong đợi `5×401` và `35×429`.
+- Đăng ký song song: `Counter({(409, 'email_already_registered'): 12, (500, 'internal_error'): 7, (201, None): 1})`.
+
+Sau khi sửa, kiểm thử đồng thời chạy năm lần, đều `6 passed`.
+
+## 9. Rủi ro chấp nhận và việc hoãn
+
+| # | Nội dung | Quyết định |
+|---|---|---|
+| 1 | Dò email tồn tại: sau năm lần sai, email có tài khoản trả `429 too_many_attempts`, email không tồn tại vẫn trả `401 invalid_credentials`. Kẻ tấn công phân biệt được hai trường hợp. | Chấp nhận ở quy mô demo. Lưu lại để xử lý khi có người dùng thật. |
+| 2 | Bảng `sessions` không dọn phiên hết hạn. Phiên cũ tích lũy trong bảng. | Hoãn sang T17. Cần lệnh hoặc job dọn. Không làm trong T05. |
+| 3 | `kiem_tra_mau.py` không đối chiếu route có `include_in_schema=False` với hợp đồng. Route ẩn đang chạy nhưng không được kiểm. | Ghi nhận như điểm mù. Không sửa trong T05. |
