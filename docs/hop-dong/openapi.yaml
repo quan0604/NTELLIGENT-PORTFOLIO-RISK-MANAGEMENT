@@ -1,0 +1,2077 @@
+openapi: 3.1.0
+info:
+  title: Intelligent Portfolio & Risk Management API
+  version: 0.1.0-t02
+  summary: Hợp đồng API bản đầu (T02), chờ TV1 và TV3 rà.
+  description: |
+    Hợp đồng giữa giao diện, backend và phần phân tích. Soạn bởi TV2 ở T02.
+
+    ## Trạng thái endpoint
+
+    Mỗi thao tác có hai trường mở rộng:
+
+    - `x-status`: `implemented` là đang chạy trong sườn, `planned` là thiết kế chưa có mã.
+    - `x-task`: task triển khai (T05, T08, T11, T14).
+
+    Hiện chỉ `GET /api/v1/health` là `implemented`. Phần còn lại `planned`, TV1 dựng giao diện từ
+    ví dụ trong file này và trong `docs/hop-dong/mau/`, rồi nối API thật khi TV2 bàn giao từng đợt.
+
+    ## Quy ước chung
+
+    | Chủ đề | Quy ước |
+    |---|---|
+    | Tiền tố | `/api/v1`. |
+    | Định danh | Chuỗi mờ (opaque). Giao diện không suy ra ý nghĩa từ nội dung. Ví dụ dùng UUID. |
+    | Ngày phiên | `YYYY-MM-DD`, lịch giao dịch Mỹ (XNYS). |
+    | Thời điểm | RFC 3339 UTC, ví dụ `2026-10-15T14:30:00Z`. |
+    | Tiền và số lượng | Chuỗi thập phân, ví dụ `"1097.00"`. Không bao giờ là số JSON để tránh sai số. |
+    | Giá trị chưa tính được | `null`, kèm `status` và `reason`. |
+    | Đơn vị chỉ số | Trường `unit`: `usd` (đô la Mỹ), `percent` (điểm phần trăm, `"25.00"` là 25%), `ratio` (tỷ số không đơn vị, ví dụ Sharpe và tương quan), `count` (số đếm). **Đơn vị phần trăm và dấu của drawdown chờ TV3 xác nhận ở T03.** |
+    | Phiên | Cookie `ipr_session` (HttpOnly, Secure, SameSite=Lax). Yêu cầu ghi có phiên gửi thêm header `X-CSRF-Token`. |
+    | Lỗi | Một hình dạng duy nhất: `{"error": {"code", "message", "details", "request_id"}}`. Giao diện rẽ nhánh theo `code`. |
+
+    ## Trạng thái dữ liệu phân tích
+
+    Mọi phản hồi phân tích mang `data_status`:
+
+    | `data_status` | Ý nghĩa |
+    |---|---|
+    | `ok` | Tính đủ, không thiếu giá. |
+    | `missing_prices` | Có phiên thiếu giá trong kỳ. `missing_prices` liệt kê mã và ngày bị ảnh hưởng. |
+    | `insufficient_data` | Chưa đủ quan sát, ví dụ dưới 20 lợi suất cho Volatility và Sharpe. |
+    | `undefined` | Công thức không xác định, ví dụ phương sai bằng 0. |
+    | `no_data` | Danh mục chưa có giao dịch hoặc chưa có NAV đầu kỳ dương. |
+
+    `reason` bổ sung nguyên nhân: `missing_prices`, `insufficient_observations`, `zero_variance`,
+    `no_nav_baseline`, `no_transactions`.
+  contact:
+    name: TV2 · Backend và tích hợp
+servers:
+  - url: http://127.0.0.1:8000
+    description: Phát triển (Uvicorn). Vite chuyển /api sang đây.
+tags:
+  - name: system
+    description: Kiểm tra dịch vụ.
+  - name: auth
+    description: Đăng ký, đăng nhập, đăng xuất, phiên. **T05.**
+  - name: profile
+    description: Hồ sơ rủi ro của người dùng. **T05.**
+  - name: portfolios
+    description: Danh mục. **T05.**
+  - name: assets
+    description: Danh mục mã tài sản dùng chung. **T08.**
+  - name: transactions
+    description: Sổ giao dịch và nắm giữ. **T08.**
+  - name: analytics
+    description: Định giá, hiệu suất, phân bổ, rủi ro. **T11, T14.**
+  - name: prices
+    description: Trạng thái dữ liệu giá. **T11.**
+  - name: admin
+    description: Vận hành, chỉ quản trị viên. **T14.**
+
+paths:
+  /api/v1/health:
+    get:
+      tags: [system]
+      operationId: getHealth
+      summary: Kiểm tra dịch vụ đang chạy
+      x-status: implemented
+      x-task: sườn
+      security: []
+      responses:
+        "200":
+          description: Dịch vụ sẵn sàng.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+              example: {status: ok}
+
+  # ---------------------------------------------------------------- auth
+  /api/v1/auth/register:
+    post:
+      tags: [auth]
+      operationId: registerUser
+      summary: Đăng ký tài khoản
+      description: |
+        Không cần phiên. Kiểm tra `Origin` thay cho CSRF token. **Đăng ký không tạo phiên.** Thành công
+        trả `201` với thông tin tài khoản, giao diện báo đã tạo tài khoản và mở màn hình đăng nhập.
+        Form chỉ cần email và mật khẩu (xác nhận mật khẩu kiểm tra ở giao diện). Nếu bỏ qua
+        `display_name`, server dùng phần trước dấu `@` của email.
+        Email đã có tài khoản trả `409 email_already_registered`, chấp nhận lộ việc email đã đăng ký
+        vì demo không có xác minh email.
+      x-status: planned
+      x-task: T05
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+            example:
+              email: an.nguyen@example.com
+              password: matkhau-dai-va-an-toan
+      responses:
+        "201":
+          description: Tài khoản đã tạo. Chưa có phiên, người dùng phải đăng nhập.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterResponse"
+              example:
+                user:
+                  id: 6b1f0d0e-3b52-4c1c-9d10-2f0f6f2a7a01
+                  email: an.nguyen@example.com
+                  display_name: an.nguyen
+                  role: user
+        "409":
+          description: Email đã được đăng ký.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: email_already_registered
+                  message: Email này đã được đăng ký.
+                  details: []
+                  request_id: req_01JCAAAAA1
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      operationId: loginUser
+      summary: Đăng nhập
+      description: |
+        Sai email và sai mật khẩu trả cùng `invalid_credentials` để không lộ email nào đã đăng ký.
+        Sai quá ngưỡng cấu hình (mặc định 5 lần) thì khóa tạm, trả `429 too_many_attempts` kèm
+        `retry_after_seconds`.
+      x-status: planned
+      x-task: T05
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+            example:
+              email: an.nguyen@example.com
+              password: matkhau-dai-va-an-toan
+      responses:
+        "200":
+          description: Đăng nhập thành công.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SessionCookie"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSession"
+              example:
+                user:
+                  id: 6b1f0d0e-3b52-4c1c-9d10-2f0f6f2a7a01
+                  email: an.nguyen@example.com
+                  display_name: An Nguyễn
+                  role: user
+                csrf_token: Zq3x1v0c9r8y7t6u5i4o3p2a1s0d9f8g
+                session_expires_at: "2026-10-22T09:00:00Z"
+        "401":
+          description: Sai email hoặc mật khẩu.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: invalid_credentials
+                  message: Email hoặc mật khẩu không đúng.
+                  details: []
+                  request_id: req_01JCAAAAA2
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          description: Đăng nhập sai quá nhiều lần, tài khoản bị khóa tạm.
+          headers:
+            Retry-After:
+              description: Số giây phải chờ.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: too_many_attempts
+                  message: Đăng nhập sai quá nhiều lần. Thử lại sau.
+                  details: []
+                  retry_after_seconds: 900
+                  request_id: req_01JCAAAAA3
+
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logoutUser
+      summary: Đăng xuất và vô hiệu hóa phiên
+      x-status: planned
+      x-task: T05
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      responses:
+        "204":
+          description: Phiên đã bị thu hồi. Cookie bị xóa. Dùng lại cookie cũ trả `401 session_expired`.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfFailed"
+
+  /api/v1/auth/me:
+    get:
+      tags: [auth]
+      operationId: getCurrentUser
+      summary: Người dùng hiện tại và CSRF token
+      description: Giao diện gọi khi tải trang để biết đã đăng nhập chưa và lấy lại `csrf_token`.
+      x-status: planned
+      x-task: T05
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Phiên hợp lệ.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSession"
+              example:
+                user:
+                  id: 6b1f0d0e-3b52-4c1c-9d10-2f0f6f2a7a01
+                  email: an.nguyen@example.com
+                  display_name: An Nguyễn
+                  role: user
+                csrf_token: Zq3x1v0c9r8y7t6u5i4o3p2a1s0d9f8g
+                session_expires_at: "2026-10-22T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  # -------------------------------------------------------------- profile
+  /api/v1/profile/risk:
+    get:
+      tags: [profile]
+      operationId: getRiskProfile
+      summary: Đọc hồ sơ rủi ro của chính mình
+      x-status: planned
+      x-task: T05
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Hồ sơ rủi ro.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RiskProfile"
+              example:
+                goal: balanced_growth
+                horizon_years: 10
+                volatility_tolerance: medium
+                loss_tolerance_pct: "20.00"
+                liquidity_need: low
+                investment_style: passive
+                risk_category: balanced
+                updated_at: "2026-10-15T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          description: Người dùng chưa lưu hồ sơ rủi ro. Giao diện hiển thị form trống.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: risk_profile_not_set
+                  message: Bạn chưa thiết lập hồ sơ rủi ro.
+                  details: []
+                  request_id: req_01JCAAAAA4
+    put:
+      tags: [profile]
+      operationId: putRiskProfile
+      summary: Tạo hoặc thay hồ sơ rủi ro
+      description: Thay toàn bộ hồ sơ. `risk_category` do server tính, không nhận từ client.
+      x-status: planned
+      x-task: T05
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RiskProfileInput"
+            example:
+              goal: balanced_growth
+              horizon_years: 10
+              volatility_tolerance: medium
+              loss_tolerance_pct: "20.00"
+              liquidity_need: low
+              investment_style: passive
+      responses:
+        "200":
+          description: Hồ sơ đã lưu.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RiskProfile"
+              example:
+                goal: balanced_growth
+                horizon_years: 10
+                volatility_tolerance: medium
+                loss_tolerance_pct: "20.00"
+                liquidity_need: low
+                investment_style: passive
+                risk_category: balanced
+                updated_at: "2026-10-15T09:05:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfFailed"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  # ----------------------------------------------------------- portfolios
+  /api/v1/portfolios:
+    get:
+      tags: [portfolios]
+      operationId: listPortfolios
+      summary: Danh sách danh mục của chính mình
+      description: "Chỉ trả danh mục thuộc người dùng đăng nhập. Danh sách rỗng là `200` với `items: []`."
+      x-status: planned
+      x-task: T05
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Danh sách danh mục.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortfolioList"
+              example:
+                items:
+                  - id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                    name: Danh mục dài hạn
+                    description: Cổ phiếu và ETF nắm giữ nhiều năm
+                    base_currency: USD
+                    transaction_count: 3
+                    created_at: "2026-10-13T09:00:00Z"
+                    updated_at: "2026-10-15T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+    post:
+      tags: [portfolios]
+      operationId: createPortfolio
+      summary: Tạo danh mục
+      x-status: planned
+      x-task: T05
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PortfolioCreate"
+            example:
+              name: Danh mục dài hạn
+              description: Cổ phiếu và ETF nắm giữ nhiều năm
+      responses:
+        "201":
+          description: Danh mục đã tạo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Portfolio"
+              example:
+                id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                name: Danh mục dài hạn
+                description: Cổ phiếu và ETF nắm giữ nhiều năm
+                base_currency: USD
+                transaction_count: 0
+                created_at: "2026-10-13T09:00:00Z"
+                updated_at: "2026-10-13T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfFailed"
+        "409":
+          description: Đã có danh mục cùng tên (không phân biệt hoa thường).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: portfolio_name_taken
+                  message: Bạn đã có danh mục với tên này.
+                  details: []
+                  request_id: req_01JCAAAAA5
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/portfolios/{portfolio_id}:
+    parameters:
+      - $ref: "#/components/parameters/PortfolioId"
+    get:
+      tags: [portfolios]
+      operationId: getPortfolio
+      summary: Chi tiết một danh mục
+      x-status: planned
+      x-task: T05
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Danh mục.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Portfolio"
+              example:
+                id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                name: Danh mục dài hạn
+                description: Cổ phiếu và ETF nắm giữ nhiều năm
+                base_currency: USD
+                transaction_count: 3
+                created_at: "2026-10-13T09:00:00Z"
+                updated_at: "2026-10-15T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [portfolios]
+      operationId: updatePortfolio
+      summary: Sửa tên hoặc mô tả danh mục
+      description: Chỉ sửa các trường có trong thân yêu cầu. Không đổi được chủ sở hữu hay đồng tiền.
+      x-status: planned
+      x-task: T05
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PortfolioUpdate"
+            example:
+              name: Danh mục hưu trí
+      responses:
+        "200":
+          description: Danh mục sau khi sửa.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Portfolio"
+              example:
+                id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                name: Danh mục hưu trí
+                description: Cổ phiếu và ETF nắm giữ nhiều năm
+                base_currency: USD
+                transaction_count: 3
+                created_at: "2026-10-13T09:00:00Z"
+                updated_at: "2026-10-16T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfFailed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Tên trùng danh mục khác của cùng người dùng.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: portfolio_name_taken
+                  message: Bạn đã có danh mục với tên này.
+                  details: []
+                  request_id: req_01JCAAAAA6
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  # --------------------------------------------------------------- assets
+  /api/v1/assets:
+    get:
+      tags: [assets]
+      operationId: listAssets
+      summary: Tìm mã tài sản dùng chung
+      description: Dùng cho ô chọn mã trong form giao dịch. Danh mục mã do TV3 chuẩn bị ở T06.
+      x-status: planned
+      x-task: T08
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: q
+          in: query
+          description: Tìm theo mã hoặc tên, không phân biệt hoa thường.
+          schema:
+            type: string
+            maxLength: 50
+        - name: asset_type
+          in: query
+          schema:
+            $ref: "#/components/schemas/AssetType"
+      responses:
+        "200":
+          description: Danh sách tài sản đang hoạt động.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Asset"
+              example:
+                items:
+                  - symbol: SPY
+                    name: SPDR S&P 500 ETF Trust
+                    asset_type: etf
+                    sector: null
+                    currency: USD
+                    exchange: ARCX
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  # --------------------------------------------------------- transactions
+  /api/v1/portfolios/{portfolio_id}/transactions:
+    parameters:
+      - $ref: "#/components/parameters/PortfolioId"
+    get:
+      tags: [transactions]
+      operationId: listTransactions
+      summary: Lịch sử giao dịch theo thứ tự tính toán
+      description: Sắp xếp theo `trade_date` rồi `sequence`, tăng dần.
+      x-status: planned
+      x-task: T08
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Trang giao dịch.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionList"
+              example:
+                total: 3
+                limit: 100
+                offset: 0
+                items:
+                  - id: 7d1e0c11-0c9b-4c35-a9f0-1e1d4a6c0b01
+                    sequence: 1
+                    trade_date: "2026-10-13"
+                    type: deposit
+                    symbol: null
+                    quantity: null
+                    price: null
+                    amount: "1000.00"
+                    fee: "0.00"
+                    note: null
+                    created_at: "2026-10-13T09:00:00Z"
+                  - id: 7d1e0c11-0c9b-4c35-a9f0-1e1d4a6c0b02
+                    sequence: 2
+                    trade_date: "2026-10-14"
+                    type: buy
+                    symbol: DEMO
+                    quantity: "5"
+                    price: "100.00"
+                    amount: null
+                    fee: "2.00"
+                    note: null
+                    created_at: "2026-10-14T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [transactions]
+      operationId: createTransaction
+      summary: Ghi một giao dịch
+      description: |
+        Kiểm tra và ghi trong cùng một giao dịch cơ sở dữ liệu, khóa theo danh mục. Server phát lại toàn
+        bộ lịch sử cùng giao dịch mới và từ chối nếu tiền mặt hoặc số lượng âm ở bất kỳ ngày nào.
+        Trường bắt buộc theo `type`:
+
+        | `type` | Bắt buộc | Không được gửi |
+        |---|---|---|
+        | `deposit`, `withdrawal`, `fee` | `amount` | `symbol`, `quantity`, `price`, `fee` |
+        | `buy`, `sell` | `symbol`, `quantity`, `price` (`fee` mặc định `"0.00"`) | `amount` |
+        | `dividend` | `amount` (`symbol` tùy chọn) | `quantity`, `price`, `fee` |
+      x-status: planned
+      x-task: T08
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransactionCreate"
+            examples:
+              buy:
+                summary: Mua 5 cổ phần DEMO giá 100 USD, phí 2 USD
+                value:
+                  type: buy
+                  trade_date: "2026-10-14"
+                  symbol: DEMO
+                  quantity: "5"
+                  price: "100.00"
+                  fee: "2.00"
+              deposit:
+                summary: Nạp 1.000 USD
+                value:
+                  type: deposit
+                  trade_date: "2026-10-13"
+                  amount: "1000.00"
+      responses:
+        "201":
+          description: Giao dịch đã ghi.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+              example:
+                id: 7d1e0c11-0c9b-4c35-a9f0-1e1d4a6c0b02
+                sequence: 2
+                trade_date: "2026-10-14"
+                type: buy
+                symbol: DEMO
+                quantity: "5"
+                price: "100.00"
+                amount: null
+                fee: "2.00"
+                note: null
+                created_at: "2026-10-14T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfFailed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: |
+            Giao dịch làm lịch sử vi phạm số dư. `details[0]` cho biết ngày đầu tiên bị âm.
+            `code` là `insufficient_cash` hoặc `insufficient_quantity`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                insufficient_cash:
+                  value:
+                    error:
+                      code: insufficient_cash
+                      message: Tiền mặt không đủ cho giao dịch này.
+                      details:
+                        - field: amount
+                          code: insufficient_cash
+                          message: Thiếu 120.00 USD vào ngày 2026-10-14.
+                      request_id: req_01JCAAAAA7
+                insufficient_quantity:
+                  value:
+                    error:
+                      code: insufficient_quantity
+                      message: Số lượng nắm giữ không đủ để bán.
+                      details:
+                        - field: quantity
+                          code: insufficient_quantity
+                          message: Chỉ còn 3 DEMO vào ngày 2026-10-15.
+                      request_id: req_01JCAAAAA8
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/portfolios/{portfolio_id}/holdings:
+    parameters:
+      - $ref: "#/components/parameters/PortfolioId"
+    get:
+      tags: [transactions]
+      operationId: getHoldings
+      summary: Tiền mặt, số lượng, giá vốn và lãi đã thực hiện
+      description: |
+        Kết quả của Accounting Engine, chưa dùng giá thị trường. NAV và lãi chưa thực hiện nằm ở
+        `/valuation`.
+      x-status: planned
+      x-task: T08
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AsOf"
+      responses:
+        "200":
+          description: Nắm giữ tại ngày `as_of`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Holdings"
+              example:
+                portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                currency: USD
+                as_of: "2026-10-15"
+                cash: "737.00"
+                realized_pnl: "38.20"
+                positions:
+                  - symbol: DEMO
+                    quantity: "3"
+                    average_cost: "100.40"
+                    cost_basis: "301.20"
+                    realized_pnl: "38.20"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ------------------------------------------------------------ analytics
+  /api/v1/portfolios/{portfolio_id}/valuation:
+    parameters:
+      - $ref: "#/components/parameters/PortfolioId"
+    get:
+      tags: [analytics]
+      operationId: getValuation
+      summary: NAV, lãi lỗ và giá trị từng vị thế tại một phiên
+      description: |
+        Các trường cấp trên cùng khớp `docs/hop-dong/dashboard-mau.json` (bản mô phỏng của TV3 từ
+        ca kế toán). `positions` là phần bổ sung. Khi thiếu giá, `nav` và `unrealized_pnl` là `null`.
+      x-status: planned
+      x-task: T11
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AsOf"
+      responses:
+        "200":
+          description: Định giá tại ngày chốt.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Valuation"
+              examples:
+                ok:
+                  value:
+                    portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                    currency: USD
+                    as_of: "2026-10-15"
+                    data_status: ok
+                    price_source: fixture
+                    nav: "1097.00"
+                    cash: "737.00"
+                    positions_value: "360.00"
+                    realized_pnl: "38.20"
+                    unrealized_pnl: "58.80"
+                    positions:
+                      - symbol: DEMO
+                        quantity: "3"
+                        price: "120.00"
+                        price_date: "2026-10-15"
+                        market_value: "360.00"
+                        cost_basis: "301.20"
+                        unrealized_pnl: "58.80"
+                    missing_prices: []
+                missing_price:
+                  summary: Thiếu giá của DEMO ngày chốt
+                  value:
+                    portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                    currency: USD
+                    as_of: "2026-10-15"
+                    data_status: missing_prices
+                    price_source: fixture
+                    nav: null
+                    cash: "737.00"
+                    positions_value: null
+                    realized_pnl: "38.20"
+                    unrealized_pnl: null
+                    positions:
+                      - symbol: DEMO
+                        quantity: "3"
+                        price: null
+                        price_date: null
+                        market_value: null
+                        cost_basis: "301.20"
+                        unrealized_pnl: null
+                    missing_prices:
+                      - symbol: DEMO
+                        date: "2026-10-15"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/portfolios/{portfolio_id}/performance:
+    parameters:
+      - $ref: "#/components/parameters/PortfolioId"
+    get:
+      tags: [analytics]
+      operationId: getPerformance
+      summary: Chuỗi NAV và TWR theo kỳ
+      description: |
+        Lợi suất ngày là `(NAV cuối phiên − nạp/rút ròng) / NAV phiên trước − 1`, ghép bằng lãi kép.
+        Xem `00_Ke_hoach_tong.md`. Mỗi điểm của `series` mang phần dòng tiền ròng đã dùng. Phiên cấp vốn
+        đầu tiên chưa có NAV đầu kỳ nên `daily_return` là `null`. Ví dụ dựng từ ca `accounting_basic.json`
+        với **giả định mô phỏng** giá DEMO ngày 2026-10-14 là 100.00 (fixture chỉ ghi giá ngày 10-15).
+      x-status: planned
+      x-task: T11
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Period"
+        - $ref: "#/components/parameters/AsOf"
+      responses:
+        "200":
+          description: Hiệu suất của kỳ.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Performance"
+              example:
+                portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                currency: USD
+                as_of: "2026-10-15"
+                period: {type: ALL, start: "2026-10-13", end: "2026-10-15"}
+                price_source: fixture
+                data_status: ok
+                twr:
+                  value: "9.70"
+                  unit: percent
+                  status: ok
+                  reason: null
+                  observations: 2
+                series:
+                  - date: "2026-10-13"
+                    nav: "1000.00"
+                    net_cash_flow: "1000.00"
+                    daily_return: null
+                  - date: "2026-10-14"
+                    nav: "998.00"
+                    net_cash_flow: "0.00"
+                    daily_return: "-0.20"
+                  - date: "2026-10-15"
+                    nav: "1097.00"
+                    net_cash_flow: "0.00"
+                    daily_return: "9.92"
+                missing_prices: []
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/portfolios/{portfolio_id}/allocation:
+    parameters:
+      - $ref: "#/components/parameters/PortfolioId"
+    get:
+      tags: [analytics]
+      operationId: getAllocation
+      summary: Phân bổ theo mã, loại tài sản hoặc ngành
+      description: Tỷ trọng so với NAV. Tiền mặt luôn được trình bày riêng trong `cash`.
+      x-status: planned
+      x-task: T11
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: dimension
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [symbol, asset_type, sector]
+        - $ref: "#/components/parameters/AsOf"
+      responses:
+        "200":
+          description: Phân bổ tại ngày chốt.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Allocation"
+              example:
+                portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                currency: USD
+                as_of: "2026-10-15"
+                dimension: symbol
+                price_source: fixture
+                data_status: ok
+                nav: "1097.00"
+                items:
+                  - key: DEMO
+                    label: DEMO
+                    value: "360.00"
+                    weight: {value: "32.82", unit: percent}
+                cash:
+                  value: "737.00"
+                  weight: {value: "67.18", unit: percent}
+                missing_prices: []
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/portfolios/{portfolio_id}/risk:
+    parameters:
+      - $ref: "#/components/parameters/PortfolioId"
+    get:
+      tags: [analytics]
+      operationId: getRisk
+      summary: Volatility, Sharpe, Maximum Drawdown, tương quan và tập trung vốn
+      description: |
+        Mỗi chỉ số là một `Metric` có đơn vị, trạng thái và số quan sát. Volatility và Sharpe cần ít nhất
+        20 lợi suất hợp lệ. Tương quan Pearson cần ít nhất 20 cặp lợi suất cùng phiên. Chỉ số cần phương
+        sai dương trả `status: undefined`, `reason: zero_variance` khi mẫu đứng yên.
+      x-status: planned
+      x-task: T14
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Period"
+        - $ref: "#/components/parameters/AsOf"
+      responses:
+        "200":
+          description: Chỉ số rủi ro của kỳ.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RiskAnalytics"
+              example:
+                portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                as_of: "2026-10-15"
+                period: {type: ALL, start: "2026-10-13", end: "2026-10-15"}
+                price_source: fixture
+                data_status: insufficient_data
+                parameters:
+                  annualization_days: 252
+                  risk_free_rate: "0.00"
+                metrics:
+                  volatility:
+                    value: null
+                    unit: percent
+                    status: insufficient_data
+                    reason: insufficient_observations
+                    observations: 2
+                  sharpe:
+                    value: null
+                    unit: ratio
+                    status: insufficient_data
+                    reason: insufficient_observations
+                    observations: 2
+                  max_drawdown:
+                    value: "0.20"
+                    unit: percent
+                    status: ok
+                    reason: null
+                    observations: 3
+                concentration:
+                  largest_position:
+                    value: "32.82"
+                    unit: percent
+                    status: ok
+                    reason: null
+                    observations: 1
+                  cash_weight:
+                    value: "67.18"
+                    unit: percent
+                    status: ok
+                    reason: null
+                    observations: 1
+                correlation:
+                  symbols: [DEMO]
+                  status: insufficient_data
+                  reason: insufficient_observations
+                  matrix: []
+                missing_prices: []
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # --------------------------------------------------------------- prices
+  /api/v1/prices/status:
+    get:
+      tags: [prices]
+      operationId: getPriceStatus
+      summary: Ngày giá mới nhất và lần đồng bộ gần nhất
+      description: Cho người dùng đã đăng nhập thấy dữ liệu giá cập nhật đến ngày nào. Không lộ lỗi nội bộ.
+      x-status: planned
+      x-task: T11
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Trạng thái giá.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceStatus"
+              example:
+                latest_session_date: "2026-10-15"
+                price_source: fixture
+                last_sync:
+                  status: success
+                  finished_at: "2026-10-15T22:05:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  # ---------------------------------------------------------------- admin
+  /api/v1/admin/users:
+    get:
+      tags: [admin]
+      operationId: adminListUsers
+      summary: Danh sách tài khoản
+      description: |
+        Chỉ thông tin tài khoản. **Không có** endpoint quản trị đọc danh mục hay giao dịch của người
+        dùng, đúng bản tóm tắt đồ án.
+      x-status: planned
+      x-task: T14
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Danh sách tài khoản.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AdminUser"
+              example:
+                items:
+                  - id: 6b1f0d0e-3b52-4c1c-9d10-2f0f6f2a7a01
+                    email: an.nguyen@example.com
+                    display_name: An Nguyễn
+                    role: user
+                    is_active: true
+                    created_at: "2026-10-13T09:00:00Z"
+                    last_login_at: "2026-10-15T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/admin/audit-logs:
+    get:
+      tags: [admin]
+      operationId: adminListAuditLogs
+      summary: Nhật ký vận hành
+      x-status: planned
+      x-task: T14
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Trang nhật ký, mới nhất trước.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [total, items]
+                properties:
+                  total:
+                    type: integer
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AuditLog"
+              example:
+                total: 1
+                items:
+                  - id: 101
+                    occurred_at: "2026-10-15T09:00:00Z"
+                    actor_user_id: 6b1f0d0e-3b52-4c1c-9d10-2f0f6f2a7a01
+                    action: auth.login_succeeded
+                    entity_type: user
+                    entity_id: 6b1f0d0e-3b52-4c1c-9d10-2f0f6f2a7a01
+                    request_id: req_01JCAAAAA9
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/admin/price-sync-runs:
+    get:
+      tags: [admin]
+      operationId: adminListPriceSyncRuns
+      summary: Các lần đồng bộ giá
+      x-status: planned
+      x-task: T11
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Các lần đồng bộ, mới nhất trước.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PriceSyncRun"
+              example:
+                items:
+                  - id: 3c0d0f64-2f4f-4c6a-8e55-0d9b0f6a1c02
+                    trigger: manual_csv
+                    source: csv
+                    status: partial
+                    started_at: "2026-10-15T22:00:00Z"
+                    finished_at: "2026-10-15T22:00:03Z"
+                    symbols_requested: 2
+                    records_upserted: 40
+                    records_rejected: 1
+                    missing:
+                      - symbol: DEMO
+                        date: "2026-10-12"
+                    last_error: "Dòng 12: giá đóng cửa không hợp lệ"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/admin/price-sync:
+    post:
+      tags: [admin]
+      operationId: adminStartPriceSync
+      summary: Chạy đồng bộ giá từ Twelve Data
+      description: Cần khóa API trong cấu hình môi trường. Có thể chạy lại khi lần trước `failed` hoặc `partial`.
+      x-status: planned
+      x-task: T11
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                symbols:
+                  type: array
+                  description: Rỗng hoặc bỏ qua thì đồng bộ mọi tài sản đang hoạt động.
+                  items:
+                    type: string
+                start:
+                  type: string
+                  format: date
+                end:
+                  type: string
+                  format: date
+            example:
+              symbols: [SPY]
+              start: "2026-09-01"
+              end: "2026-10-15"
+      responses:
+        "202":
+          description: Đã nhận, lần đồng bộ đang chạy.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceSyncRun"
+              example:
+                id: 3c0d0f64-2f4f-4c6a-8e55-0d9b0f6a1c03
+                trigger: manual_api
+                source: twelvedata
+                status: running
+                started_at: "2026-10-15T22:10:00Z"
+                finished_at: null
+                symbols_requested: 1
+                records_upserted: 0
+                records_rejected: 0
+                missing: []
+                last_error: null
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: ipr_session
+      description: Cookie phiên HttpOnly do server đặt khi đăng nhập hoặc đăng ký.
+    csrfHeader:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+      description: Bắt buộc cho yêu cầu ghi có phiên. Lấy từ `csrf_token` trong phản hồi đăng nhập, đăng ký hoặc `/auth/me`.
+
+  headers:
+    SessionCookie:
+      description: "`ipr_session=<mã>; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=<giây>`"
+      schema:
+        type: string
+
+  parameters:
+    PortfolioId:
+      name: portfolio_id
+      in: path
+      required: true
+      description: Định danh danh mục. Danh mục của người khác trả `404`, không phải `403`.
+      schema:
+        type: string
+    AsOf:
+      name: as_of
+      in: query
+      required: false
+      description: Ngày phiên chốt `YYYY-MM-DD`. Bỏ qua thì dùng phiên có giá mới nhất.
+      schema:
+        type: string
+        format: date
+    Period:
+      name: period
+      in: query
+      required: false
+      description: Kỳ tính tính lùi từ `as_of`. `ALL` là từ lần cấp vốn đầu tiên.
+      schema:
+        type: string
+        enum: ["1M", "3M", "6M", "YTD", "1Y", "ALL"]
+        default: ALL
+
+  responses:
+    Unauthenticated:
+      description: |
+        Chưa đăng nhập (`unauthenticated`) hoặc phiên đã hết hạn hay bị thu hồi (`session_expired`).
+        Giao diện chuyển về màn hình đăng nhập và có thể báo "phiên hết hạn" với `session_expired`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            unauthenticated:
+              value:
+                error:
+                  code: unauthenticated
+                  message: Bạn cần đăng nhập.
+                  details: []
+                  request_id: req_01JCAAAAB1
+            session_expired:
+              value:
+                error:
+                  code: session_expired
+                  message: Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.
+                  details: []
+                  request_id: req_01JCAAAAB2
+    CsrfFailed:
+      description: Thiếu hoặc sai `X-CSRF-Token` cho yêu cầu ghi.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: csrf_failed
+              message: Yêu cầu bị từ chối vì thiếu mã CSRF.
+              details: []
+              request_id: req_01JCAAAAB3
+    Forbidden:
+      description: Đã đăng nhập nhưng không phải quản trị viên.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: forbidden
+              message: Bạn không có quyền thực hiện thao tác này.
+              details: []
+              request_id: req_01JCAAAAB4
+    NotFound:
+      description: Không tồn tại **hoặc không thuộc về bạn**. Hai trường hợp không phân biệt.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: not_found
+              message: Không tìm thấy tài nguyên.
+              details: []
+              request_id: req_01JCAAAAB5
+    ValidationError:
+      description: Dữ liệu không hợp lệ. `details` liệt kê từng trường.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: validation_error
+              message: Dữ liệu không hợp lệ.
+              details:
+                - field: name
+                  code: required
+                  message: Tên danh mục là bắt buộc.
+              request_id: req_01JCAAAAB6
+
+  schemas:
+    # ---- kiểu dùng chung
+    Decimal:
+      type: string
+      description: Số thập phân dạng chuỗi, có thể âm.
+      pattern: '^-?\d+(\.\d+)?$'
+      examples: ["1097.00"]
+    Date:
+      type: string
+      format: date
+      description: Ngày phiên `YYYY-MM-DD`.
+    UserId:
+      type: string
+    DataStatus:
+      type: string
+      enum: [ok, missing_prices, insufficient_data, undefined, no_data]
+    ReasonCode:
+      type: [string, "null"]
+      enum:
+        - missing_prices
+        - insufficient_observations
+        - zero_variance
+        - no_nav_baseline
+        - no_transactions
+        - null
+    Unit:
+      type: string
+      enum: [usd, percent, ratio, count]
+    AssetType:
+      type: string
+      enum: [stock, etf, gold_etf]
+    TransactionType:
+      type: string
+      enum: [deposit, withdrawal, buy, sell, fee, dividend]
+
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          const: ok
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, details, request_id]
+          properties:
+            code:
+              type: string
+              description: |
+                Mã ổn định. Hiện có: `unauthenticated`, `session_expired`, `invalid_credentials`,
+                `too_many_attempts`, `csrf_failed`, `forbidden`, `not_found`, `validation_error`,
+                `email_already_registered`, `risk_profile_not_set`, `portfolio_name_taken`,
+                `insufficient_cash`, `insufficient_quantity`.
+            message:
+              type: string
+              description: Câu hiển thị cho người dùng.
+            details:
+              type: array
+              items:
+                $ref: "#/components/schemas/ErrorDetail"
+            retry_after_seconds:
+              type: integer
+              description: Chỉ có ở `too_many_attempts`.
+            request_id:
+              type: string
+    ErrorDetail:
+      type: object
+      required: [field, code, message]
+      properties:
+        field:
+          type: string
+          description: Tên trường trong thân yêu cầu.
+        code:
+          type: string
+          description: "Ví dụ: `required`, `invalid_format`, `too_short`, `out_of_range`, `unknown_symbol`."
+        message:
+          type: string
+
+    # ---- xác thực
+    RegisterResponse:
+      type: object
+      required: [user]
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+    RegisterRequest:
+      type: object
+      required: [email, password]
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 10
+          maxLength: 128
+          description: Tối thiểu 10 ký tự. Quy tắc độ mạnh chờ nhóm xác nhận.
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+    LoginRequest:
+      type: object
+      required: [email, password]
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+    User:
+      type: object
+      required: [id, email, display_name, role]
+      properties:
+        id:
+          $ref: "#/components/schemas/UserId"
+        email:
+          type: string
+          format: email
+        display_name:
+          type: string
+        role:
+          type: string
+          enum: [user, admin]
+    AuthSession:
+      type: object
+      required: [user, csrf_token, session_expires_at]
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        csrf_token:
+          type: string
+          description: Gửi lại trong header `X-CSRF-Token` ở mọi yêu cầu ghi.
+        session_expires_at:
+          type: string
+          format: date-time
+          description: Hạn tuyệt đối của phiên.
+
+    # ---- hồ sơ rủi ro
+    RiskProfileFields:
+      type: object
+      required: [goal, horizon_years, volatility_tolerance, loss_tolerance_pct, liquidity_need, investment_style]
+      properties:
+        goal:
+          type: string
+          enum: [capital_preservation, income, balanced_growth, growth]
+        horizon_years:
+          type: integer
+          minimum: 1
+          maximum: 50
+        volatility_tolerance:
+          type: string
+          enum: [low, medium, high]
+        loss_tolerance_pct:
+          type: string
+          pattern: '^\d+(\.\d+)?$'
+          description: Mức tổn thất tối đa chấp nhận, điểm phần trăm từ `"0"` đến `"100"`.
+        liquidity_need:
+          type: string
+          enum: [low, medium, high]
+        investment_style:
+          type: string
+          enum: [passive, mixed, active]
+    RiskProfileInput:
+      allOf:
+        - $ref: "#/components/schemas/RiskProfileFields"
+      unevaluatedProperties: false
+    RiskProfile:
+      allOf:
+        - $ref: "#/components/schemas/RiskProfileFields"
+        - type: object
+          required: [risk_category, updated_at]
+          properties:
+            risk_category:
+              type: string
+              enum: [conservative, balanced, aggressive]
+              description: Server tính, chỉ để tham khảo, không phải khuyến nghị đầu tư.
+            updated_at:
+              type: string
+              format: date-time
+      unevaluatedProperties: false
+
+    # ---- danh mục
+    PortfolioCreate:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: [string, "null"]
+          maxLength: 500
+    PortfolioUpdate:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: [string, "null"]
+          maxLength: 500
+    Portfolio:
+      type: object
+      required: [id, name, description, base_currency, transaction_count, created_at, updated_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: [string, "null"]
+        base_currency:
+          type: string
+          const: USD
+        transaction_count:
+          type: integer
+          minimum: 0
+          description: Giao diện dùng để hiện trạng thái "danh mục trống".
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    PortfolioList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Portfolio"
+
+    # ---- tài sản và giao dịch
+    Asset:
+      type: object
+      required: [symbol, name, asset_type, sector, currency, exchange]
+      properties:
+        symbol:
+          type: string
+        name:
+          type: string
+        asset_type:
+          $ref: "#/components/schemas/AssetType"
+        sector:
+          type: [string, "null"]
+        currency:
+          type: string
+          const: USD
+        exchange:
+          type: string
+    TransactionCreate:
+      type: object
+      required: [type, trade_date]
+      additionalProperties: false
+      properties:
+        type:
+          $ref: "#/components/schemas/TransactionType"
+        trade_date:
+          $ref: "#/components/schemas/Date"
+        symbol:
+          type: string
+        quantity:
+          type: string
+          pattern: '^\d+(\.\d+)?$'
+          description: Lớn hơn 0.
+        price:
+          type: string
+          pattern: '^\d+(\.\d+)?$'
+          description: USD trên một đơn vị, lớn hơn 0.
+        amount:
+          type: string
+          pattern: '^\d+(\.\d+)?$'
+          description: USD, lớn hơn 0.
+        fee:
+          type: string
+          pattern: '^\d+(\.\d+)?$'
+          description: USD, từ 0. Chỉ cho `buy` và `sell`.
+        note:
+          type: string
+          maxLength: 255
+    Transaction:
+      type: object
+      required: [id, sequence, trade_date, type, symbol, quantity, price, amount, fee, note, created_at]
+      properties:
+        id:
+          type: string
+        sequence:
+          type: integer
+          description: Thứ tự ghi trong danh mục, tăng dần.
+        trade_date:
+          $ref: "#/components/schemas/Date"
+        type:
+          $ref: "#/components/schemas/TransactionType"
+        symbol:
+          type: [string, "null"]
+        quantity:
+          type: [string, "null"]
+        price:
+          type: [string, "null"]
+        amount:
+          type: [string, "null"]
+        fee:
+          type: string
+        note:
+          type: [string, "null"]
+        created_at:
+          type: string
+          format: date-time
+    TransactionList:
+      type: object
+      required: [total, limit, offset, items]
+      properties:
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Transaction"
+    Position:
+      type: object
+      required: [symbol, quantity, average_cost, cost_basis, realized_pnl]
+      properties:
+        symbol:
+          type: string
+        quantity:
+          $ref: "#/components/schemas/Decimal"
+        average_cost:
+          $ref: "#/components/schemas/Decimal"
+        cost_basis:
+          $ref: "#/components/schemas/Decimal"
+        realized_pnl:
+          $ref: "#/components/schemas/Decimal"
+    Holdings:
+      type: object
+      required: [portfolio_id, currency, as_of, cash, realized_pnl, positions]
+      properties:
+        portfolio_id:
+          type: string
+        currency:
+          type: string
+          const: USD
+        as_of:
+          $ref: "#/components/schemas/Date"
+        cash:
+          $ref: "#/components/schemas/Decimal"
+        realized_pnl:
+          $ref: "#/components/schemas/Decimal"
+        positions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Position"
+
+    # ---- phân tích
+    MissingPrice:
+      type: object
+      required: [symbol, date]
+      properties:
+        symbol:
+          type: string
+        date:
+          $ref: "#/components/schemas/Date"
+    Metric:
+      type: object
+      required: [value, unit, status, reason, observations]
+      properties:
+        value:
+          type: [string, "null"]
+          pattern: '^-?\d+(\.\d+)?$'
+        unit:
+          $ref: "#/components/schemas/Unit"
+        status:
+          $ref: "#/components/schemas/DataStatus"
+        reason:
+          $ref: "#/components/schemas/ReasonCode"
+        observations:
+          type: [integer, "null"]
+          description: Số quan sát đã dùng.
+    Period:
+      type: object
+      required: [type, start, end]
+      properties:
+        type:
+          type: string
+          enum: ["1M", "3M", "6M", "YTD", "1Y", "ALL"]
+        start:
+          $ref: "#/components/schemas/Date"
+        end:
+          $ref: "#/components/schemas/Date"
+    ValuedPosition:
+      type: object
+      required: [symbol, quantity, price, price_date, market_value, cost_basis, unrealized_pnl]
+      properties:
+        symbol:
+          type: string
+        quantity:
+          $ref: "#/components/schemas/Decimal"
+        price:
+          type: [string, "null"]
+        price_date:
+          type: [string, "null"]
+          format: date
+        market_value:
+          type: [string, "null"]
+        cost_basis:
+          $ref: "#/components/schemas/Decimal"
+        unrealized_pnl:
+          type: [string, "null"]
+    Valuation:
+      type: object
+      required: [portfolio_id, currency, as_of, data_status, price_source, nav, cash, positions_value, realized_pnl, unrealized_pnl, positions, missing_prices]
+      properties:
+        portfolio_id:
+          type: string
+        currency:
+          type: string
+          const: USD
+        as_of:
+          $ref: "#/components/schemas/Date"
+        data_status:
+          $ref: "#/components/schemas/DataStatus"
+        price_source:
+          type: string
+          description: "Ví dụ: `fixture`, `csv`, `twelvedata`."
+        nav:
+          type: [string, "null"]
+        cash:
+          $ref: "#/components/schemas/Decimal"
+        positions_value:
+          type: [string, "null"]
+        realized_pnl:
+          $ref: "#/components/schemas/Decimal"
+        unrealized_pnl:
+          type: [string, "null"]
+        positions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ValuedPosition"
+        missing_prices:
+          type: array
+          items:
+            $ref: "#/components/schemas/MissingPrice"
+    SeriesPoint:
+      type: object
+      required: [date, nav, net_cash_flow, daily_return]
+      properties:
+        date:
+          $ref: "#/components/schemas/Date"
+        nav:
+          type: [string, "null"]
+        net_cash_flow:
+          $ref: "#/components/schemas/Decimal"
+        daily_return:
+          type: [string, "null"]
+          description: Đơn vị phần trăm.
+    Performance:
+      type: object
+      required: [portfolio_id, currency, as_of, period, price_source, data_status, twr, series, missing_prices]
+      properties:
+        portfolio_id:
+          type: string
+        currency:
+          type: string
+          const: USD
+        as_of:
+          $ref: "#/components/schemas/Date"
+        period:
+          $ref: "#/components/schemas/Period"
+        price_source:
+          type: string
+        data_status:
+          $ref: "#/components/schemas/DataStatus"
+        twr:
+          $ref: "#/components/schemas/Metric"
+        series:
+          type: array
+          items:
+            $ref: "#/components/schemas/SeriesPoint"
+        missing_prices:
+          type: array
+          items:
+            $ref: "#/components/schemas/MissingPrice"
+    Weight:
+      type: object
+      required: [value, unit]
+      properties:
+        value:
+          type: [string, "null"]
+        unit:
+          type: string
+          const: percent
+    AllocationItem:
+      type: object
+      required: [key, label, value, weight]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        value:
+          type: [string, "null"]
+          description: USD.
+        weight:
+          $ref: "#/components/schemas/Weight"
+    Allocation:
+      type: object
+      required: [portfolio_id, currency, as_of, dimension, price_source, data_status, nav, items, cash, missing_prices]
+      properties:
+        portfolio_id:
+          type: string
+        currency:
+          type: string
+          const: USD
+        as_of:
+          $ref: "#/components/schemas/Date"
+        dimension:
+          type: string
+          enum: [symbol, asset_type, sector]
+        price_source:
+          type: string
+        data_status:
+          $ref: "#/components/schemas/DataStatus"
+        nav:
+          type: [string, "null"]
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AllocationItem"
+        cash:
+          type: object
+          required: [value, weight]
+          properties:
+            value:
+              $ref: "#/components/schemas/Decimal"
+            weight:
+              $ref: "#/components/schemas/Weight"
+        missing_prices:
+          type: array
+          items:
+            $ref: "#/components/schemas/MissingPrice"
+    RiskAnalytics:
+      type: object
+      required: [portfolio_id, as_of, period, price_source, data_status, parameters, metrics, concentration, correlation, missing_prices]
+      properties:
+        portfolio_id:
+          type: string
+        as_of:
+          $ref: "#/components/schemas/Date"
+        period:
+          $ref: "#/components/schemas/Period"
+        price_source:
+          type: string
+        data_status:
+          $ref: "#/components/schemas/DataStatus"
+        parameters:
+          type: object
+          required: [annualization_days, risk_free_rate]
+          properties:
+            annualization_days:
+              type: integer
+              const: 252
+            risk_free_rate:
+              type: string
+              description: Phần trăm một năm. Mặc định `"0.00"` cho demo.
+        metrics:
+          type: object
+          required: [volatility, sharpe, max_drawdown]
+          properties:
+            volatility:
+              $ref: "#/components/schemas/Metric"
+            sharpe:
+              $ref: "#/components/schemas/Metric"
+            max_drawdown:
+              $ref: "#/components/schemas/Metric"
+        concentration:
+          type: object
+          required: [largest_position, cash_weight]
+          properties:
+            largest_position:
+              $ref: "#/components/schemas/Metric"
+            cash_weight:
+              $ref: "#/components/schemas/Metric"
+        correlation:
+          type: object
+          required: [symbols, status, reason, matrix]
+          properties:
+            symbols:
+              type: array
+              items:
+                type: string
+            status:
+              $ref: "#/components/schemas/DataStatus"
+            reason:
+              $ref: "#/components/schemas/ReasonCode"
+            matrix:
+              type: array
+              description: Ma trận vuông theo thứ tự `symbols`. Ô chưa tính được là `null`.
+              items:
+                type: array
+                items:
+                  type: [string, "null"]
+        missing_prices:
+          type: array
+          items:
+            $ref: "#/components/schemas/MissingPrice"
+
+    # ---- giá và quản trị
+    PriceStatus:
+      type: object
+      required: [latest_session_date, price_source, last_sync]
+      properties:
+        latest_session_date:
+          type: [string, "null"]
+          format: date
+        price_source:
+          type: [string, "null"]
+        last_sync:
+          type: [object, "null"]
+          properties:
+            status:
+              type: string
+              enum: [running, success, partial, failed]
+            finished_at:
+              type: [string, "null"]
+              format: date-time
+    PriceSyncRun:
+      type: object
+      required: [id, trigger, source, status, started_at, finished_at, symbols_requested, records_upserted, records_rejected, missing, last_error]
+      properties:
+        id:
+          type: string
+        trigger:
+          type: string
+          enum: [manual_csv, manual_api, scheduled]
+        source:
+          type: string
+        status:
+          type: string
+          enum: [running, success, partial, failed]
+        started_at:
+          type: string
+          format: date-time
+        finished_at:
+          type: [string, "null"]
+          format: date-time
+        symbols_requested:
+          type: integer
+        records_upserted:
+          type: integer
+        records_rejected:
+          type: integer
+        missing:
+          type: array
+          items:
+            $ref: "#/components/schemas/MissingPrice"
+        last_error:
+          type: [string, "null"]
+    AdminUser:
+      type: object
+      required: [id, email, display_name, role, is_active, created_at, last_login_at]
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        display_name:
+          type: string
+        role:
+          type: string
+          enum: [user, admin]
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        last_login_at:
+          type: [string, "null"]
+          format: date-time
+    AuditLog:
+      type: object
+      required: [id, occurred_at, actor_user_id, action, entity_type, entity_id, request_id]
+      properties:
+        id:
+          type: integer
+        occurred_at:
+          type: string
+          format: date-time
+        actor_user_id:
+          type: [string, "null"]
+        action:
+          type: string
+          description: "Ví dụ: `auth.login_succeeded`, `auth.login_failed`, `portfolio.created`, `transaction.created`, `price_sync.started`."
+        entity_type:
+          type: [string, "null"]
+        entity_id:
+          type: [string, "null"]
+        request_id:
+          type: [string, "null"]

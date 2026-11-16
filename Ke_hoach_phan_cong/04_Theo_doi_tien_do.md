@@ -13,7 +13,7 @@ Dùng bảng này trong buổi rà tiến độ cuối tuần. Thay TV1, TV2 và
 | Mã | Đầu ra | Phụ trách | Kiểm tra | Tuần bàn giao | Phụ thuộc | Trạng thái | Minh chứng hoặc vướng mắc |
 |---|---|---|---|---|---|---|---|
 | [T01](./01_TV1_Giao_dien.md#t01) | Bản đầu SRS, bộ Use Case và wireframe cho luồng cốt lõi. | TV1 | TV3 | 2 | — | Chưa bắt đầu |  |
-| [T02](./02_TV2_Backend_Tich_hop.md#t02) | Sơ đồ kiến trúc, ERD, OpenAPI bản đầu, JSON mẫu và hướng dẫn chạy môi trường phát triển. | TV2 | TV1 | 2 | — | Chưa bắt đầu |  |
+| [T02](./02_TV2_Backend_Tich_hop.md#t02) | Sơ đồ kiến trúc, ERD, OpenAPI bản đầu, JSON mẫu và hướng dẫn chạy môi trường phát triển. | TV2 | TV1 | 2 | — | Chờ kiểm tra | Đầu ra ở `docs/tv2/` và `docs/hop-dong/`, chi tiết tại [bàn giao T02](../docs/tv2/ban-giao-t02.md). Pull request: xem mục GitHub trong bản bàn giao. |
 | [T03](./03_TV3_Du_lieu_Phan_tich.md#t03) | Đặc tả thuật toán và bộ dữ liệu nhỏ có đáp án tính tay. | TV3 | TV2 | 2 | — | Chưa bắt đầu |  |
 | [T04](./01_TV1_Giao_dien.md#t04) | Màn hình tài khoản, hồ sơ rủi ro và danh mục kết nối API thật. | TV1 | TV3 | 4 | T01, T02, T05 | Chưa bắt đầu |  |
 | [T05](./02_TV2_Backend_Tich_hop.md#t05) | API tài khoản, hồ sơ và danh mục cùng migration và kiểm thử quyền truy cập. | TV2 | TV1 | 4 | T01, T02 | Chưa bắt đầu |  |

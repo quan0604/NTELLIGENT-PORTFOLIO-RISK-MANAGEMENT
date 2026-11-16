@@ -1,0 +1,219 @@
+"""Kiểm tra hợp đồng API và JSON mẫu (T02).
+
+Chạy từ thư mục backend/ để dùng đúng môi trường và import được app:
+
+    uv run --locked --with pyyaml --with openapi-spec-validator --with jsonschema \
+        python ../docs/hop-dong/kiem_tra_mau.py
+
+Kiểm tra:
+1. openapi.yaml là OpenAPI 3.1 hợp lệ và operationId không trùng.
+2. Mọi ví dụ nhúng trong openapi.yaml khớp schema của nó.
+3. Mọi ví dụ trong mau/*.json khớp schema theo operationId và mã HTTP. Ví dụ 422 phải có
+   thân yêu cầu thật sự không hợp lệ, các mã khác phải có thân yêu cầu hợp lệ.
+4. dashboard-mau.json không dùng trường nào ngoài schema Valuation.
+5. Endpoint đánh dấu x-status: implemented khớp đúng các route đang chạy trong FastAPI.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import yaml
+from jsonschema import Draft202012Validator
+from referencing import Registry, Resource
+from referencing.jsonschema import DRAFT202012
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+OPENAPI_PATH = HERE / "openapi.yaml"
+BASE = "urn:openapi"
+METHODS = ("get", "post", "put", "patch", "delete")
+errors: list[str] = []
+
+
+def fail(message: str) -> None:
+    errors.append(message)
+
+
+def pointer(*parts: str) -> str:
+    return "#/" + "/".join(p.replace("~", "~0").replace("/", "~1") for p in parts)
+
+
+def deref(doc: dict, node: dict, ptr: str) -> tuple[dict, str]:
+    """Đi theo $ref cục bộ, trả nút đích và con trỏ của nó."""
+    while isinstance(node, dict) and "$ref" in node:
+        ptr = node["$ref"]
+        target = doc
+        for part in ptr.removeprefix("#/").split("/"):
+            target = target[part.replace("~1", "/").replace("~0", "~")]
+        node = target
+    return node, ptr
+
+
+def make_validator(registry: Registry, ptr: str) -> Draft202012Validator:
+    return Draft202012Validator(
+        {"$ref": f"{BASE}{ptr}"},
+        registry=registry,
+        format_checker=Draft202012Validator.FORMAT_CHECKER,
+    )
+
+
+def problems(validator: Draft202012Validator, instance: object) -> list[str]:
+    return [
+        f"{'/'.join(str(p) for p in e.absolute_path) or '<gốc>'}: {e.message}"
+        for e in validator.iter_errors(instance)
+    ]
+
+
+def json_schema_pointer(doc: dict, content_owner: dict, owner_ptr: str) -> str | None:
+    """Con trỏ tới schema JSON của một response hoặc requestBody, nếu có."""
+    owner, owner_ptr = deref(doc, content_owner, owner_ptr)
+    media = owner.get("content", {}).get("application/json")
+    if not media or "schema" not in media:
+        return None
+    schema = media["schema"]
+    if "$ref" in schema:
+        return schema["$ref"]
+    return f"{owner_ptr}/content/application~1json/schema"
+
+
+def main() -> int:
+    doc = yaml.safe_load(OPENAPI_PATH.read_text(encoding="utf-8"))
+
+    # 1. Hợp lệ theo chuẩn OpenAPI
+    try:
+        from openapi_spec_validator import validate
+
+        validate(doc)
+    except Exception as exc:  # noqa: BLE001 - báo nguyên văn lỗi của thư viện
+        fail(f"openapi.yaml không hợp lệ: {exc}")
+
+    registry = Registry().with_resource(BASE, Resource.from_contents(doc, DRAFT202012))
+
+    operations: dict[str, tuple[str, str, dict, str]] = {}
+    for path, item in doc["paths"].items():
+        for method in METHODS:
+            op = item.get(method)
+            if op is None:
+                continue
+            op_id = op["operationId"]
+            if op_id in operations:
+                fail(f"operationId trùng: {op_id}")
+            operations[op_id] = (
+                method,
+                path,
+                op,
+                pointer("paths", path, method),
+            )
+            if op.get("x-status") not in ("implemented", "planned"):
+                fail(f"{op_id}: thiếu x-status hợp lệ")
+
+    # 2. Ví dụ nhúng trong openapi.yaml
+    embedded = 0
+    for op_id, (_, _, op, op_ptr) in operations.items():
+        bodies = []
+        if "requestBody" in op:
+            bodies.append((op["requestBody"], f"{op_ptr}/requestBody", "yêu cầu"))
+        for status, resp in op["responses"].items():
+            bodies.append((resp, f"{op_ptr}/responses/{status}", f"phản hồi {status}"))
+        for owner, owner_ptr, label in bodies:
+            owner, owner_ptr = deref(doc, owner, owner_ptr)
+            media = owner.get("content", {}).get("application/json")
+            schema_ptr = json_schema_pointer(doc, owner, owner_ptr)
+            if not media or not schema_ptr:
+                continue
+            validator = make_validator(registry, schema_ptr)
+            values = []
+            if "example" in media:
+                values.append(("example", media["example"]))
+            for name, ex in media.get("examples", {}).items():
+                values.append((f"examples.{name}", ex["value"]))
+            for name, value in values:
+                embedded += 1
+                for msg in problems(validator, value):
+                    fail(f"{op_id} {label} [{name}]: {msg}")
+
+    # 3. Ví dụ trong mau/*.json
+    sample_count = 0
+    for sample_file in sorted((HERE / "mau").glob("*.json")):
+        data = json.loads(sample_file.read_text(encoding="utf-8"))
+        for ex in data["examples"]:
+            sample_count += 1
+            label = f"{sample_file.name} · {ex['name']}"
+            op_id, status = ex["operationId"], ex["status"]
+            if op_id not in operations:
+                fail(f"{label}: operationId không tồn tại")
+                continue
+            _, _, op, op_ptr = operations[op_id]
+            resp = op["responses"].get(str(status))
+            if resp is None:
+                fail(f"{label}: openapi.yaml không khai báo mã {status} cho {op_id}")
+                continue
+            resp_node, resp_ptr = deref(doc, resp, f"{op_ptr}/responses/{status}")
+            schema_ptr = json_schema_pointer(doc, resp_node, resp_ptr)
+            if schema_ptr is None:
+                if "response" in ex:
+                    fail(f"{label}: mã {status} không có thân nhưng ví dụ có thân phản hồi")
+            elif "response" not in ex:
+                fail(f"{label}: thiếu thân phản hồi")
+            else:
+                for msg in problems(make_validator(registry, schema_ptr), ex["response"]):
+                    fail(f"{label} · phản hồi: {msg}")
+            if "request" in ex:
+                req_ptr = json_schema_pointer(doc, op.get("requestBody", {}), f"{op_ptr}/requestBody")
+                if req_ptr is None:
+                    fail(f"{label}: {op_id} không nhận thân yêu cầu")
+                    continue
+                req_errors = problems(make_validator(registry, req_ptr), ex["request"])
+                if status == 422 and not req_errors:
+                    fail(f"{label}: ví dụ 422 nhưng thân yêu cầu hợp lệ theo schema")
+                if status != 422 and req_errors:
+                    for msg in req_errors:
+                        fail(f"{label} · yêu cầu: {msg}")
+
+    # 4. dashboard-mau.json dùng trường có trong Valuation
+    dashboard = json.loads((HERE / "dashboard-mau.json").read_text(encoding="utf-8"))
+    known = set(doc["components"]["schemas"]["Valuation"]["properties"])
+    extra = set(dashboard) - known
+    if extra:
+        fail(f"dashboard-mau.json có trường ngoài schema Valuation: {sorted(extra)}")
+
+    # 5. Endpoint "implemented" khớp route FastAPI thật
+    sys.path.insert(0, str(ROOT / "backend"))
+    from app.main import app
+
+    live = {
+        (method.lower(), route.path)
+        for route in app.routes
+        if getattr(route, "path", "").startswith("/api/v1")
+        for method in getattr(route, "methods", set())
+        if method not in ("HEAD", "OPTIONS")
+    }
+    declared = {
+        (method, path)
+        for method, path, op, _ in operations.values()
+        if op["x-status"] == "implemented"
+    }
+    if live != declared:
+        fail(
+            "x-status: implemented không khớp route đang chạy. "
+            f"Chỉ có trong mã: {sorted(live - declared)}. Chỉ có trong hợp đồng: {sorted(declared - live)}"
+        )
+
+    print(
+        f"{len(operations)} thao tác, {embedded} ví dụ nhúng, {sample_count} ví dụ trong mau/, "
+        f"{len(declared)} endpoint implemented."
+    )
+    if errors:
+        print(f"\nCó {len(errors)} lỗi:")
+        for msg in errors:
+            print(f" - {msg}")
+        return 1
+    print("Hợp đồng và JSON mẫu khớp nhau.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

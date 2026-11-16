@@ -6,6 +6,16 @@ TV2 soạn OpenAPI tại `docs/hop-dong/openapi.yaml`. TV1 rà các màn hình, 
 
 [Phản hồi Dashboard mẫu](dashboard-mau.json) dùng dữ liệu mô phỏng từ [ca kế toán](../../backend/tests/fixtures/accounting_basic.json). TV1 có thể dùng để dựng giao diện trước. Dạng trường của mẫu là đề xuất để TV2 đối chiếu trong T02. Endpoint đang chạy trong sườn là `GET /api/v1/health` với phản hồi `{"status":"ok"}`.
 
+## Bản đầu của T02
+
+| Tệp | Nội dung |
+|---|---|
+| [openapi.yaml](openapi.yaml) | Hợp đồng OpenAPI 3.1. `x-status` cho biết endpoint đang chạy (`implemented`) hay mới là thiết kế (`planned`). |
+| [mau/](mau/) | JSON mẫu cho tài khoản, hồ sơ rủi ro và danh mục, kèm các ca lỗi. |
+| [kiem_tra_mau.py](kiem_tra_mau.py) | Kiểm tra hợp đồng hợp lệ, mọi ví dụ khớp schema và `implemented` khớp route thật. Cách chạy ở [hướng dẫn chạy](../tv2/huong-dan-chay-dev.md). |
+
+Các điểm TV1 và TV3 cần xác nhận được liệt kê ở [bàn giao T02](../tv2/ban-giao-t02.md).
+
 ## Trường cần thống nhất trong OpenAPI
 
 | Nội dung | Quy ước để bắt đầu |
