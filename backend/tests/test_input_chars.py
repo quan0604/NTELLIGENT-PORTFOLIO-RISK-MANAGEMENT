@@ -27,7 +27,7 @@ from app.services import auth as auth_service
 from tests.conftest import PASSWORD_A, TEST_ORIGIN, TEST_SECRET
 from tests.helpers import csrf_headers, register_and_login
 
-BAD_CHARACTERS = ["\u0000", "a\u0000b", "\u0001", "\u007f", "\u0085", "‮", "⁦", "\ud800"]
+BAD_CHARACTERS = ["\u0000", "a\u0000b", "\u0001", "\u007f", "\u0085", "\u202E", "\u2066", "\ud800"]
 BASE_EMAIL = "ky-tu-{}@example.com"
 ALLOWED_LAYOUT = ["\t", "\n", "\r\n"]
 UNICODE_OK = ["Nguyễn Văn An", "Danh mục 📈 投資", "Tiếng Việt có dấu, emoji 🙂, 中文 한국어"]
