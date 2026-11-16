@@ -5,8 +5,8 @@
 - Nhánh: `tv3/t12-dinh-gia-twr`.
 - Nền Accounting Engine T09 đã QA: `21705bcbeb48b711b57c89b10cb0d56a7f18d2a6`.
 - Quy ước T03: `4cd79cc95c047852becad2f81d4dfc88e9384fcb`.
-- Bản nháp hợp đồng T11 được đọc: `1416df9e325fc12a2789b4c3bc0a737862848803`.
-- SHA nền tính toán: `21705bcbeb48b711b57c89b10cb0d56a7f18d2a6`.
+- Bản nháp hợp đồng T11 được đọc: `82637f2`.
+- SHA nền của lượt sửa này: `5b9155090cda1baf6c492c90ffc0f2e85178a281`.
 - SHA ứng viên QA được gửi trong báo cáo bàn giao cùng nhánh `tv3/t12-dinh-gia-twr`.
 - Trạng thái phần tính toán T12: **Chờ kiểm tra độc lập TV2**.
 - Phạm vi hiện tại là phép tính thuần, test và tài liệu. Không gồm adapter Twelve Data, đồng bộ giá, lưu trữ hay API.
@@ -57,9 +57,11 @@ calculate_allocation(
 
 `PortfolioAllocation` trả giá trị và tỷ lệ Decimal chưa làm tròn qua `by_symbol`, `by_asset_type`, `by_sector`, cùng `cash`, `cash_weight`, `nav` và thông tin trạng thái/giá thiếu. Metadata hỗ trợ mapping theo mã hoặc danh sách hàng có `symbol`, `type`/`asset_type`, `sector`. Ngành thiếu được xếp vào `unclassified` và giá trị vẫn nằm trong NAV. NAV bằng 0 làm tất cả tỷ trọng thành `None`.
 
-## Điểm cần TV2 thống nhất
+## Đối chiếu hợp đồng T11
 
-T03 đã chốt phân bổ có NAV bằng 0 nhưng xác định được trả `data_status=ok`, `data_reason=null`, NAV 0 và mọi tỷ trọng `null`; [fixture `allocation_zero_nav.json`](../../backend/tests/fixtures/allocation_zero_nav.json) xác nhận quy tắc đó. Bản nháp T11 `1416df9` hiện quy định `no_data / no_nav_baseline` cho cùng phản hồi. Module này theo T03 như yêu cầu. TV2 cần xác nhận và đồng bộ OpenAPI/adapter T11 trước khi tích hợp; khác biệt chỉ nằm ở trạng thái của allocation zero-NAV, không ở các giá trị hoặc tỷ trọng.
+T03 và bản nháp T11 `82637f2` cùng quy định danh mục đã có giao dịch, NAV xác định bằng 0 trả `data_status=ok`, `data_reason=null`. Với allocation, NAV 0 làm mọi tỷ trọng `null`; [fixture `allocation_zero_nav.json`](../../backend/tests/fixtures/allocation_zero_nav.json) xác nhận các giá trị. `no_nav_baseline` chỉ dùng cho TWR/MDD khi không có NAV phiên trước dương. Bản nháp cũ `1416df9` đã được thay thế và không còn là hợp đồng áp dụng.
+
+Khi thiếu close của vị thế đang mở, trạng thái vẫn là `missing_prices / missing_prices`; NAV, tổng giá trị vị thế, lãi chưa thực hiện và tỷ trọng cần NAV vẫn null. Tiền mặt, số lượng, giá vốn và lãi đã thực hiện còn xác định được. Ca này tiếp tục được kiểm tra bằng `missing_close.json`.
 
 API TV2 chịu trách nhiệm tổng hợp `price_source`/`is_simulated` từ metadata giá và áp dụng B5 một lần: tiền/điểm phần trăm/tỷ số trả chuỗi hai chữ số `ROUND_HALF_UP`; UI chỉ định dạng locale. Đây là module tính toán; chưa chứng minh truy cập API, cơ sở dữ liệu, nguồn giá ngoài hoặc đồng bộ T12.
 
@@ -88,7 +90,7 @@ uv run --locked pytest -q tests/test_accounting_engine.py
 uv run --locked pytest
 ```
 
-Từng phép tính được khóa bằng test `test_portfolio_analytics.py`, đọc trực tiếp fixture JSON nêu trên. Kết quả cuối tại SHA bàn giao:
+Từng phép tính được khóa bằng test `test_portfolio_analytics.py`, đọc trực tiếp fixture JSON nêu trên. Bằng chứng toàn bộ backend tại SHA nền `5b9155090cda1baf6c492c90ffc0f2e85178a281`:
 
 - Fixture analytics T12: **15/15 passed**.
 - Accounting Engine T09: **28/28 passed**.
@@ -104,6 +106,19 @@ Từng phép tính được khóa bằng test `test_portfolio_analytics.py`, đ�
 - `git diff --check`: ghi nhận sau kiểm tra cuối.
 
 T06 và T09 vẫn là điều kiện nghiệm thu toàn bộ T12. Kết quả test tại đây chỉ xác nhận phần tính toán độc lập, không nghiệm thu tích hợp hoặc đồng bộ giá.
+
+## Sửa hồi quy trên nền `5b915509`
+
+`calculate_performance` hiện xác định lịch sử giao dịch trực tiếp từ các sự kiện có ngày không sau `as_of`, không suy ra lịch sử từ `data_status` hoặc NAV. `calculate_valuation` khớp T11 `82637f2`: sau các giao dịch làm NAV về 0, trạng thái là `ok / null`; missing close vẫn là `missing_prices / missing_prices`.
+
+| Ca hồi quy | Kết quả kỳ vọng | Kết quả thực tế |
+|---|---|---|
+| `test_period_after_full_withdrawal_keeps_zero_nav_points`: nạp 100 USD ngày 13/10, rút hết ngày 14/10, kỳ 15–16/10 | Giữ hai điểm NAV 0; return từng phiên null/no_nav_baseline; TWR và MDD null/no_data/no_nav_baseline. | Đạt: chuỗi gồm 15/10 và 16/10, cả hai NAV 0 và return null/no_nav_baseline; TWR/MDD đúng trạng thái kỳ vọng. |
+| `test_empty_ledger_returns_no_transactions_status`: sổ rỗng | Series rỗng; TWR/MDD null/no_data/no_transactions. | Đạt: series rỗng, cả hai metric và trạng thái tổng là no_data/no_transactions. |
+| `test_zero_nav_valuation_with_transaction_history_is_ok`: `allocation_zero_nav.json` | Cash, positions value và NAV bằng 0; `data_status=ok`, `data_reason=null`. | Đạt: 0 / 0 / 0, `ok / null`, không có giá thiếu. |
+| `test_valuation_missing_close_keeps_known_accounting_fields`: `missing_close.json` | Giữ số liệu kế toán xác định; NAV/MV/UPL null; `missing_prices / missing_prices` kèm DEMO/15-10. | Đạt: cash 500 USD, quantity 5, basis 500 USD, NAV/MV/UPL null và đúng cặp mã/ngày thiếu. |
+
+Chạy từ `backend/`: analytics T12 **17/17 passed** (`uv run --locked pytest -q tests/test_portfolio_analytics.py`); Accounting Engine T09 **28/28 passed** (`uv run --locked pytest -q tests/test_accounting_engine.py`). Toàn backend chưa chạy lại ở ứng viên này; kết quả 188 passed/228 skipped phía trên áp dụng cho SHA nền `5b915509`.
 
 ## Bước kế tiếp
 

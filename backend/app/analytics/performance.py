@@ -95,6 +95,18 @@ def _external_flows(
     return flows
 
 
+def _has_transactions_as_of(transactions: tuple[Mapping[str, Any], ...], as_of: date) -> bool:
+    """Detect ledger history independently of valuation status or NAV amount."""
+
+    for event in transactions:
+        event_date_raw = event.get("date")
+        if event_date_raw is None:
+            event_date_raw = event.get("trade_date")
+        if parse_date(event_date_raw, field="date") <= as_of:
+            return True
+    return False
+
+
 def _spans_recapitalization(baseline: PortfolioValuation | None, points: tuple[PerformancePoint, ...]) -> bool:
     navs: list[Decimal | None] = []
     if baseline is not None:
@@ -203,10 +215,7 @@ def calculate_performance(
         () if baseline_value is None else baseline_value.missing_prices,
         *(value.missing_prices for value in values),
     )
-    has_transactions = bool(
-        (baseline_value is not None and baseline_value.data_status != "no_data")
-        or any(value.data_status != "no_data" for value in values)
-    )
+    has_transactions = _has_transactions_as_of(event_rows, effective_as_of)
     if not has_transactions:
         return PerformanceResult(
             as_of=effective_as_of,

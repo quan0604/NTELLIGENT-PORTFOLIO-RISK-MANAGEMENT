@@ -76,6 +76,22 @@ def test_valuation_non_session_as_of_uses_prior_supplied_session() -> None:
     assert result.nav == d("250.00")
 
 
+def test_zero_nav_valuation_with_transaction_history_is_ok() -> None:
+    case = fixture("allocation_zero_nav.json")
+    result = calculate_valuation(
+        case["events"],
+        xnys_sessions=["2026-10-13", "2026-10-14"],
+        prices=case["prices"],
+        as_of=case["as_of"],
+    )
+
+    assert result.cash == d("0")
+    assert result.positions_value == d("0")
+    assert result.nav == d("0")
+    assert result.missing_prices == ()
+    assert (result.data_status, result.data_reason) == ("ok", None)
+
+
 def test_flat_price_external_flows_and_off_session_withdrawal_fixture() -> None:
     case = fixture("twr_flat_price.json")
     result = calculate_performance(
@@ -239,6 +255,31 @@ def test_empty_ledger_returns_no_transactions_status() -> None:
         "no_transactions",
     )
     assert (performance.max_drawdown.value, performance.max_drawdown.reason) == (None, "no_transactions")
+
+
+def test_period_after_full_withdrawal_keeps_zero_nav_points() -> None:
+    events = [
+        {"sequence": 1, "date": "2026-10-13", "type": "deposit", "amount": "100.00"},
+        {"sequence": 2, "date": "2026-10-14", "type": "withdrawal", "amount": "100.00"},
+    ]
+    result = calculate_performance(
+        events,
+        xnys_sessions=["2026-10-13", "2026-10-14", "2026-10-15", "2026-10-16"],
+        prices=(),
+        period_start="2026-10-15",
+        period_end="2026-10-16",
+    )
+
+    assert [point.nav for point in result.series] == [d("0"), d("0")]
+    assert [point.daily_return for point in result.series] == [None, None]
+    assert [point.reason for point in result.series] == ["no_nav_baseline", "no_nav_baseline"]
+    assert (result.data_status, result.data_reason) == ("no_data", "no_nav_baseline")
+    assert (result.twr.value, result.twr.status, result.twr.reason) == (None, "no_data", "no_nav_baseline")
+    assert (result.max_drawdown.value, result.max_drawdown.status, result.max_drawdown.reason) == (
+        None,
+        "no_data",
+        "no_nav_baseline",
+    )
 
 
 def test_allocations_by_symbol_type_sector_and_unclassified_sector() -> None:

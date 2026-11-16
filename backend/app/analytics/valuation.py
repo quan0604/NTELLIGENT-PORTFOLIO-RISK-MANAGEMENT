@@ -59,7 +59,7 @@ def calculate_valuation(
     elif accounting.missing_prices:
         status, reason = "missing_prices", "missing_prices"
     elif accounting.nav == ZERO:
-        status, reason = "no_data", "no_nav_baseline"
+        status, reason = "ok", None
     else:
         status, reason = "ok", None
 
