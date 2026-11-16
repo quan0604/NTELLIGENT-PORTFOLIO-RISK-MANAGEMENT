@@ -209,6 +209,8 @@ def login(
         user.failed_login_count = 0
 
     if not user.is_active:
+        # Vẫn chạy một lần verify để thời gian gần với sai mật khẩu (QA-003, D5).
+        burn_password_check(password)
         audit.record(
             db,
             action="auth.login_failed",

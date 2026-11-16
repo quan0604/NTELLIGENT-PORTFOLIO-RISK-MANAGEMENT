@@ -330,3 +330,29 @@ def test_register_and_login_helper_round_trip(new_client: Callable[..., TestClie
     client = new_client()
     token = register_and_login(client, EMAIL_A, PASSWORD_A)
     assert token
+
+
+# ---------------------------------------------------------------- tài khoản bị vô hiệu hóa (QA-003)
+
+
+def test_inactive_account_runs_one_password_verify_before_401(
+    new_client: Callable[..., TestClient], db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.core import security as security_module
+
+    assert register(new_client(), EMAIL_A, PASSWORD_A, origin=TEST_ORIGIN).status_code == 201
+    db_session.execute(text("update users set is_active = false where email = :e"), {"e": EMAIL_A})
+    db_session.commit()
+
+    calls: list[str] = []
+    real_verify = security_module.verify_password
+
+    def counting_verify(stored_hash: str, password: str) -> bool:
+        calls.append(stored_hash)
+        return real_verify(stored_hash, password)
+
+    monkeypatch.setattr(security_module, "verify_password", counting_verify)
+    response = login(new_client(), EMAIL_A, PASSWORD_A, origin=TEST_ORIGIN)
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "invalid_credentials"
+    assert len(calls) == 1
