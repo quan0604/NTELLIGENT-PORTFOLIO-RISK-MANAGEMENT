@@ -5,7 +5,7 @@
 | Task và phiên bản | T03 · TV3 · v1 · 2026-11-16 |
 | Trạng thái | **Chờ kiểm tra** tại workspace. TV2 kiểm tra các phép tính và đầu vào của hai engine. |
 | Đặc tả | [Quy ước tính](quy-uoc-tinh.md) |
-| GitHub | Nhánh `tv3/t03-quy-uoc-tinh` từ `main` của repo nhóm. Đề nghị TV2 xác nhận kết quả trên pull request. |
+| GitHub | Nhánh `tv3/t03-quy-uoc-tinh` từ `main` của repo nhóm. Đề nghị TV2 xác nhận kết quả trên [PR #1](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/pull/1). |
 
 ## Ca kiểm chứng và cách tái hiện
 
