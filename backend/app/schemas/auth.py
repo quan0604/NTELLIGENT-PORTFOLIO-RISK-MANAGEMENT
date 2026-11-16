@@ -1,0 +1,79 @@
+"""Schema đăng ký, đăng nhập và phiên, khớp components/schemas của openapi.yaml."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, ValidationInfo, field_validator
+from pydantic_core import PydanticCustomError
+
+from app.schemas.common import Rfc3339
+
+_EMAIL_MAX = 254
+
+
+def _normalize_email(value: str) -> str:
+    normalized = value.strip().lower()
+    if len(normalized) > _EMAIL_MAX:
+        raise PydanticCustomError("too_long", "Email tối đa 254 ký tự.")
+    return normalized
+
+
+class RegisterRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
+    password: str = Field(min_length=10, max_length=128)
+    display_name: str | None = Field(default=None, max_length=100)
+
+    @field_validator("email", mode="after")
+    @classmethod
+    def _email(cls, value: str) -> str:
+        return _normalize_email(value)
+
+    @field_validator("password", mode="after")
+    @classmethod
+    def _not_same_as_email(cls, value: str, info: ValidationInfo) -> str:
+        email = info.data.get("email")
+        if isinstance(email, str) and value.lower() == email:
+            raise PydanticCustomError("same_as_email", "Mật khẩu không được trùng email.")
+        return value
+
+    @field_validator("display_name", mode="after")
+    @classmethod
+    def _display_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        stripped = value.strip()
+        if not stripped:
+            raise PydanticCustomError("invalid_format", "Tên hiển thị không được để trống.")
+        return stripped
+
+
+class LoginRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
+    password: str
+
+    @field_validator("email", mode="after")
+    @classmethod
+    def _email(cls, value: str) -> str:
+        return _normalize_email(value)
+
+
+class UserOut(BaseModel):
+    id: str
+    email: str
+    display_name: str
+    role: Literal["user", "admin"]
+
+
+class RegisterResponse(BaseModel):
+    user: UserOut
+
+
+class AuthSessionOut(BaseModel):
+    user: UserOut
+    csrf_token: str
+    session_expires_at: Rfc3339
