@@ -86,7 +86,7 @@ Ví dụ với 20 lợi suất ngày gồm mười lần +1% và mười lần �
 | Thiếu NAV đầu kỳ dương, gồm phiên cấp vốn lại từ NAV 0 | Lợi suất phiên `null / no_nav_baseline`; TWR/MDD của kỳ có điểm ngắt `null / no_nav_baseline`. |
 | Danh mục chưa có giao dịch | `no_data / no_transactions`. |
 
-Khi có missing price nhưng Volatility/Sharpe còn ít nhất 20 lợi suất hợp lệ, vẫn tính các chỉ số này và nêu số quan sát; danh sách thiếu giá vẫn được trả. Mỗi lợi suất và cặp tương quan chỉ dùng các phiên hợp lệ liền nhau, không nối xuyên khoảng trống. Hợp đồng T02 hiện có metric-level `status`, `reason`, `observations`; TV2 cần xác nhận cách mang trạng thái tổng hợp và lý do theo từng điểm/ô tương quan như yêu cầu B5/B6 ở bàn giao. Ca thiếu giá được tái hiện trong [missing_close.json](../../backend/tests/fixtures/missing_close.json).
+Khi có missing price nhưng Volatility/Sharpe còn ít nhất 20 lợi suất hợp lệ, vẫn tính các chỉ số này và nêu số quan sát; danh sách thiếu giá vẫn được trả. Mỗi lợi suất và cặp tương quan chỉ dùng các phiên hợp lệ liền nhau, không nối xuyên khoảng trống. Hợp đồng T02 hiện có metric-level `status`, `reason`, `observations`; khi tích hợp, đối chiếu đủ ba trường này cho từng metric và từng cặp tương quan. B5/B6 là các quyết định riêng về độ chính xác/đơn vị API và trường định danh lỗi 409; chi tiết ở bàn giao. Ca thiếu giá được tái hiện trong [missing_close.json](../../backend/tests/fixtures/missing_close.json).
 
 ## Ca kiểm chứng và bàn giao
 
