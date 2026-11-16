@@ -179,6 +179,8 @@ flowchart LR
 
 Nạp lại cùng bộ giá không tăng số bản ghi vì khóa duy nhất theo mã và ngày phiên. Giá sửa lại được cập nhật. Lỗi nguồn giá làm `status = failed` hoặc `partial`, có thể chạy lại.
 
+Thân yêu cầu có thể là `{}`. Khi bỏ cả `start` và `end`, khoảng đồng bộ là mặc định theo từng mã: `end` là `expected_session_date`, `start` là ngày sau phiên đã có giá mới nhất của mã (hoặc một năm trước `end` nếu mã chưa có giá), nên `requested_start` và `requested_end` của lần chạy là `null`. Chỉ cho một trong hai thì trả 422.
+
 Chỉ một lần đồng bộ chạy tại một thời điểm. Khi đang có lần `running`, `POST /admin/price-sync` trả 409 `sync_already_running` và không tạo lần mới. Thiếu khóa `TWELVE_DATA_API_KEY` thì trả 503 `price_provider_not_configured` và không ghi gì vào `price_sync_runs`. Nạp CSV là lệnh CLI, không có route HTTP, nhưng vẫn ghi một dòng `price_sync_runs` với `trigger = manual_csv`. `GET /prices/status` cho biết `latest_session_date`, phiên kỳ vọng và `is_stale`.
 
 ## 4. TV2 cung cấp gì, nhận gì

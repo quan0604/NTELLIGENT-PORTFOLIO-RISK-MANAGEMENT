@@ -1912,8 +1912,10 @@ paths:
         - **Một lần tại một thời điểm.** Nếu đang có một lần `running`, trả 409 `sync_already_running` và không tạo lần mới.
         - Lần `running` mà đã quá 30 phút kể từ `started_at` và chưa có `finished_at` bị coi là treo. Khi có yêu cầu mới, lần treo được chuyển sang `failed` với `finished_at` là thời điểm chuyển và `last_error` là: `Lần chạy bị treo quá 30 phút và được đánh dấu thất bại khi có yêu cầu đồng bộ mới.` Sau đó yêu cầu mới được chấp nhận. Hành vi này thấy được trong lịch sử lần đồng bộ.
         - Có thể chạy lại khi lần trước `failed` hoặc `partial`.
+        - Thân yêu cầu có thể là `{}`: mọi trường đều tùy chọn.
         - `symbols` rỗng hoặc bỏ qua thì đồng bộ mọi tài sản đang hoạt động. Tối đa 50 mã mỗi lần, vượt thì 422 `out_of_range` ở `symbols`. Mã không có trong danh mục thì 422 `unknown_symbol`. Mã trùng thì 422 với `field: symbols` và `code: duplicate`.
-        - `start` và `end` là ngày phiên `YYYY-MM-DD`. `start` trước `2015-01-01` trả 422 `out_of_range` ở `start`. `end` sau hôm nay theo giờ New York trả 422 `in_future` ở `end`. `start` sau `end` trả 422 `out_of_range` ở `start`.
+        - `start` và `end` là ngày phiên `YYYY-MM-DD`. **Mặc định:** `end` bỏ qua thì là `expected_session_date` của `/prices/status`; `start` bỏ qua thì là ngày sau phiên đã có giá mới nhất của từng mã, hoặc một năm trước `end` với mã chưa có giá nào. Khi cả `start` và `end` đều bỏ qua, `requested_start` và `requested_end` của lần chạy là `null` (khoảng mặc định theo từng mã). Chỉ cho một trong hai thì trả 422 `required` ở trường còn thiếu, vì khoảng riêng lẻ không xác định được cho mọi mã.
+        - `start` trước `2015-01-01` trả 422 `out_of_range` ở `start`. `end` sau hôm nay theo giờ New York trả 422 `in_future` ở `end`. `start` sau `end` trả 422 `out_of_range` ở `start`.
         - Thiếu khóa API trả 503 `price_provider_not_configured` và không ghi gì vào `price_sync_runs`.
         - Nạp CSV là lệnh CLI, không có route.
 
@@ -1944,10 +1946,16 @@ paths:
                   type: string
                   format: date
                   pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
-            example:
-              symbols: [SPY]
-              start: "2026-09-01"
-              end: "2026-10-15"
+            examples:
+              with_window:
+                summary: Một mã, khoảng ngày rõ ràng
+                value:
+                  symbols: [SPY]
+                  start: "2026-09-01"
+                  end: "2026-10-15"
+              defaults:
+                summary: Thân rỗng, mọi tài sản đang hoạt động, khoảng mặc định
+                value: {}
       responses:
         "202":
           description: Đã nhận, lần đồng bộ đang chạy.
@@ -2991,6 +2999,8 @@ components:
             - properties:
                 value:
                   pattern: '^-?[0-9]+\.[0-9]{2}$'
+                unit:
+                  const: percent
         net_cash_flow_total:
           $ref: "#/components/schemas/Money"
           description: "Tổng `net_cash_flow` các điểm của `series`, đơn vị USD."
@@ -3078,6 +3088,8 @@ components:
             properties:
               data_status:
                 const: no_data
+              series:
+                maxItems: 0
         - if:
             required: [data_reason]
             properties:
@@ -3205,6 +3217,11 @@ components:
                 const: null
               nav:
                 type: string
+              items:
+                items:
+                  properties:
+                    value:
+                      type: string
               missing_prices:
                 maxItems: 0
         - if:

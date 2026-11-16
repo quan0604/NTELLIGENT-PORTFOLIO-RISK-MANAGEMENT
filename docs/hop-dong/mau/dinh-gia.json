@@ -969,6 +969,52 @@
       "ghi_chu": "Yêu cầu hợp lệ và không có lần running khác. Trả 202 với bản ghi running, finished_at và last_error là null."
     },
     {
+      "name": "Chạy đồng bộ: thân rỗng, khoảng mặc định",
+      "operationId": "adminStartPriceSync",
+      "status": 202,
+      "request": {},
+      "response": {
+        "id": "3c0d0f64-2f4f-4c6a-8e55-0d9b0f6a1c05",
+        "trigger": "manual_api",
+        "source": "twelvedata",
+        "status": "running",
+        "started_at": "2026-10-16T22:10:00Z",
+        "finished_at": null,
+        "requested_start": null,
+        "requested_end": null,
+        "symbols_requested": 6,
+        "records_upserted": 0,
+        "records_rejected": 0,
+        "missing": [],
+        "last_error": null
+      },
+      "ghi_chu": "Thân {} nghĩa là mọi tài sản đang hoạt động (6 mã trong danh mục thử asset_catalog_t08: AAA, BBB, DEMO, AAPL, SPY, GLD) và khoảng mặc định theo từng mã: end là expected_session_date, start là ngày sau phiên đã có giá mới nhất của mã (hoặc một năm trước end với mã chưa có giá). Vì khoảng khác nhau theo mã nên requested_start và requested_end đều null."
+    },
+    {
+      "name": "Chạy đồng bộ: chỉ có start, thiếu end",
+      "operationId": "adminStartPriceSync",
+      "status": 422,
+      "nghiep_vu": true,
+      "request": {
+        "start": "2026-09-01"
+      },
+      "response": {
+        "error": {
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
+          "details": [
+            {
+              "field": "end",
+              "code": "required",
+              "message": "Cần cả start và end, hoặc bỏ cả hai để dùng khoảng mặc định."
+            }
+          ],
+          "request_id": "req_01JCAAAAD9"
+        }
+      },
+      "ghi_chu": "Chỉ cho start mà không có end. Khoảng riêng lẻ không xác định được cho mọi mã nên trả 422 required ở trường còn thiếu."
+    },
+    {
       "name": "Chạy đồng bộ: đang có một lần chạy",
       "operationId": "adminStartPriceSync",
       "status": 409,
