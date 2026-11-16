@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from threading import Lock
+from typing import Any
 
 from fastapi import Depends
 from sqlalchemy import create_engine
@@ -19,9 +20,22 @@ _factories: dict[str, sessionmaker[Session]] = {}
 _lock = Lock()
 
 
+# Giới hạn thời gian để DB không tới được không làm treo mỗi yêu cầu (QA-102).
+DB_CONNECT_TIMEOUT_SECONDS = 5
+DB_POOL_TIMEOUT_SECONDS = 10
+
+
 def make_engine(url: str, *, search_path: str | None = None) -> Engine:
-    connect_args = {"options": f"-csearch_path={search_path}"} if search_path else {}
-    return create_engine(url, echo=False, pool_pre_ping=True, connect_args=connect_args)
+    connect_args: dict[str, Any] = {"connect_timeout": DB_CONNECT_TIMEOUT_SECONDS}
+    if search_path:
+        connect_args["options"] = f"-csearch_path={search_path}"
+    return create_engine(
+        url,
+        echo=False,
+        pool_pre_ping=True,
+        pool_timeout=DB_POOL_TIMEOUT_SECONDS,
+        connect_args=connect_args,
+    )
 
 
 def session_factory_for(url: str) -> sessionmaker[Session]:
