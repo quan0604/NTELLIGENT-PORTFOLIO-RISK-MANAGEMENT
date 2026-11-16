@@ -1804,7 +1804,11 @@ components:
         shortfall:
           type: string
           pattern: '^(?!0+(\.0*)?$)\d+(\.\d+)?$'
-          description: Số còn thiếu, luôn dương, theo đơn vị của `field`. Chuỗi thập phân, không có dấu trừ.
+          description: |
+            Số còn thiếu, luôn dương, chuỗi thập phân không có dấu trừ. Đơn vị theo `code` của lỗi, không theo
+            `field` (`field` chỉ cho biết ô nhập nào hiện lỗi): `insufficient_cash` tính bằng USD,
+            `insufficient_quantity` tính bằng đơn vị số lượng của mã trong `symbol`. Ví dụ lệnh mua thiếu
+            tiền có `field: quantity` và `shortfall: "600.00"` nghĩa là thiếu 600 USD, không phải 600 cổ phần.
         symbol:
           type: string
           description: Mã chứng khoán liên quan, dùng cho `insufficient_quantity`.
