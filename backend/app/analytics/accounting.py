@@ -366,31 +366,56 @@ def _valuation_prices(
     if isinstance(prices, Mapping):
         for key, raw_value in prices.items():
             if isinstance(key, tuple) and len(key) == 2:
-                symbol, price_date = str(key[0]), _as_date(key[1], field="price.date")
+                symbol = str(key[0])
+                if not symbol or symbol == "None":
+                    raise AccountingInputError("symbol", "required", "Each price row requires a symbol.")
+                price_date = _price_session_date(key[1], symbol=symbol)
                 if price_date != valuation_date:
                     continue
                 close_value = raw_value
             else:
                 symbol = str(key)
+                if not symbol or symbol == "None":
+                    raise AccountingInputError("symbol", "required", "Each price row requires a symbol.")
                 if isinstance(raw_value, Mapping):
-                    raw_date = raw_value.get("session_date", raw_value.get("date"))
-                    if raw_date is not None and _as_date(raw_date, field="price.date") != valuation_date:
+                    raw_date = raw_value.get("session_date")
+                    if raw_date is None:
+                        raw_date = raw_value.get("date")
+                    price_date = _price_session_date(raw_date, symbol=symbol)
+                    if price_date != valuation_date:
                         continue
                     close_value = raw_value.get("close")
                 else:
-                    close_value = raw_value
+                    raise AccountingInputError(
+                        "session_date",
+                        "required",
+                        f"Price for {symbol} must include a session date; symbol-to-close values are ambiguous.",
+                    )
             result[symbol] = _as_decimal(close_value, field="close")
         return result
 
     for row in prices:
         symbol = row.get("symbol")
-        raw_date = row.get("session_date", row.get("date"))
-        if symbol is None or raw_date is None:
-            raise AccountingInputError("prices", "required", "Each price row requires symbol and session_date.")
-        if _as_date(raw_date, field="price.session_date") != valuation_date:
+        raw_date = row.get("session_date")
+        if raw_date is None:
+            raw_date = row.get("date")
+        if symbol is None or not str(symbol):
+            raise AccountingInputError("symbol", "required", "Each price row requires a symbol.")
+        price_date = _price_session_date(raw_date, symbol=str(symbol))
+        if price_date != valuation_date:
             continue
         result[str(symbol)] = _as_decimal(row.get("close"), field="close")
     return result
+
+
+def _price_session_date(value: date | str | None, *, symbol: str) -> date:
+    if value is None:
+        raise AccountingInputError(
+            "session_date",
+            "required",
+            f"Price for {symbol} must include a session date (session_date or date).",
+        )
+    return _as_date(value, field="session_date")
 
 
 def calculate_accounting(

@@ -104,8 +104,55 @@ def test_missing_exact_as_of_close_keeps_ledger_values_but_nulls_valuation_total
     assert result.positions["DEMO"].quantity == D("3")
     assert result.positions["DEMO"].cost_basis == D("301.20")
     assert result.positions["DEMO"].unrealized_pnl is None
+    assert result.market_value is None
     assert result.nav is None
     assert [(item.symbol, item.date.isoformat()) for item in result.missing_prices] == [("DEMO", "2026-10-15")]
+
+
+@pytest.mark.parametrize(
+    "prices",
+    [
+        {"DEMO": "100.00"},
+        {"DEMO": {"close": "100.00"}},
+        [{"symbol": "DEMO", "close": "100.00"}],
+    ],
+    ids=["symbol-to-close", "record-by-symbol-without-date", "row-without-date"],
+)
+def test_valuation_rejects_prices_without_session_date(prices: object) -> None:
+    case = fixture("accounting_basic.json")
+    with pytest.raises(AccountingInputError) as caught:
+        calculate_accounting(
+            case["events"],
+            xnys_sessions=["2026-10-13", "2026-10-14", "2026-10-15"],
+            valuation_date="2026-10-15",
+            prices=prices,  # type: ignore[arg-type]
+        )
+    assert caught.value.field == "session_date"
+    assert caught.value.code == "required"
+    assert "session date" in caught.value.message
+
+
+@pytest.mark.parametrize(
+    "prices",
+    [
+        [{"symbol": "DEMO", "session_date": "2026-10-15", "close": "120.00"}],
+        {("DEMO", "2026-10-15"): "120.00"},
+        {"DEMO": {"date": "2026-10-15", "close": "120.00"}},
+    ],
+    ids=["session-date-row", "symbol-date-key", "record-by-symbol-with-date"],
+)
+def test_dated_price_forms_value_only_the_valuation_session(prices: object) -> None:
+    case = fixture("accounting_basic.json")
+    result = calculate_accounting(
+        case["events"],
+        xnys_sessions=["2026-10-13", "2026-10-14", "2026-10-15"],
+        valuation_date="2026-10-15",
+        prices=prices,  # type: ignore[arg-type]
+    )
+    assert result.cash == D("737.00")
+    assert result.realized_pnl == D("38.20")
+    assert result.positions["DEMO"].unrealized_pnl == D("58.80")
+    assert result.nav == D("1097.00")
 
 
 def test_same_day_replay_reports_first_negative_event_by_date_and_sequence() -> None:

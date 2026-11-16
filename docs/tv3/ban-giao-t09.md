@@ -7,8 +7,9 @@
 | Branch triển khai | `tv3/t09-accounting-engine` |
 | Worktree | `C:\iprm-t09` |
 | SHA cơ sở | `4cd79cc95c047852becad2f81d4dfc88e9384fcb` — T03 đã nghiệm thu, gồm đặc tả và fixture |
+| SHA T09 đã QA trước lượt P04 | `ad8365e7d23483f795d9d3481942b4e04d9f8e8c` |
 | T03 trên `main` | Chưa hợp nhất tại lúc bắt đầu T09; engine được triển khai trực tiếp trên SHA T03 nêu trên |
-| Hợp đồng T08 được rà | `c34dc77ccc4496efe79540727df47f24db5d85ac` — commit của TV2 trên branch `tv2/hop-dong-t08` |
+| Hợp đồng T08 được rà | `9b28843` — commit của TV2 trên branch `tv2/hop-dong-t08` |
 | Tệp T09 | `backend/app/analytics/accounting.py`, `backend/app/analytics/__init__.py`, `backend/tests/test_accounting_engine.py`, `backend/app/analytics/README.md`, tài liệu này |
 
 ## Hợp đồng đầu vào
@@ -36,7 +37,7 @@ validate_transaction_insert(
 
 Giao dịch nhận được cả tên trường fixture T03 (`date`) và bản ghi T08 (`trade_date`, `id`). Các trường dùng: `sequence`, `type`, `symbol`, `quantity`, `price`, `amount`, `fee`, `id` hoặc `transaction_id`. Số phải truyền bằng `Decimal` hoặc chuỗi thập phân, không truyền `float`. Mọi mua/bán phải có ngày nằm trong danh sách `xnys_sessions`; phí và cổ tức vẫn giữ ngày gốc ngoài phiên. Replay sắp theo `(trade_date, sequence)` và dừng tại sự kiện đầu tiên làm tiền mặt hoặc số lượng âm.
 
-Giá định giá nhận dưới dạng các hàng `{symbol, session_date|date, close}` hoặc ánh xạ theo mã. Engine chỉ dùng giá đúng `valuation_date`, không lấp bằng close cũ. Nếu một vị thế mở thiếu giá, tiền mặt, số lượng, giá vốn và realized P&L vẫn xác định; `market_value`, `unrealized_pnl`, `nav` là `None` và `missing_prices` chỉ ra mã/ngày. Engine không làm tròn số.
+Khi có `valuation_date`, mỗi giá truyền vào phải có ngày phiên và giá đóng cửa. Đầu vào hỗ trợ hàng `{symbol, session_date, close}` (chấp nhận bí danh `date`), khóa `(symbol, date)`, hoặc bản ghi theo mã có trường `session_date`/`date`. Dạng `symbol → close` và bản ghi thiếu ngày bị từ chối bằng `AccountingInputError(field="session_date", code="required")`. Giá có ngày khác ngày chốt được bỏ qua khi định giá, không dùng thay thế. TV2 phải truyền ngày phiên cùng mỗi giá. Nếu vị thế mở thiếu close đúng ngày chốt, tiền mặt, số lượng, giá vốn và realized P&L vẫn xác định; `market_value`, `unrealized_pnl`, `nav` là `None` và `missing_prices` chỉ ra mã/ngày. Engine không làm tròn số.
 
 ## Hợp đồng đầu ra và lỗi cho TV2
 
@@ -44,7 +45,18 @@ Giá định giá nhận dưới dạng các hàng `{symbol, session_date|date, 
 
 Khi chèn giao dịch, TV2 gọi `validate_transaction_insert` với toàn bộ lịch sử và giao dịch mới trước khi ghi. Hàm không sửa hai đầu vào và luôn phát lại toàn bộ lịch sử. Nếu request chưa có `sequence`, hàm dùng `max(sequence)+1` nội bộ. Nếu vi phạm, `AccountingViolation` mang `code`, `field`, `trade_date`, `sequence`, `transaction_id`, `shortfall` dương và `symbol` nếu thiếu số lượng. `.sequence` luôn là sequence nội bộ của giao dịch đầu tiên gây âm, kể cả khi đó là giao dịch cũ bị ảnh hưởng bởi lần nhập lùi ngày.
 
-Để tạo `409` theo T08/B6, TV2 dùng:
+Theo hợp đồng T08 `9b28843`, lớp API chịu trách nhiệm chọn `field` theo loại giao dịch đang gửi, không theo sự kiện cũ bị ảnh hưởng. API không nên dùng nguyên `field` mặc định trong `AccountingViolation.to_error_detail()` mà cần ánh xạ theo bảng:
+
+| Giao dịch đang gửi | `code` | `field` trong ErrorDetail |
+|---|---|---|
+| `withdrawal`, `fee` | `insufficient_cash` | `amount` |
+| `buy` | `insufficient_cash` | `quantity` |
+| `sell` | `insufficient_quantity` | `quantity` |
+| `sell` (phí làm tiền mặt âm) | `insufficient_cash` | `fee` |
+
+`shortfall` giữ nguyên giá trị dương từ engine; đơn vị do `code` quyết định: USD với `insufficient_cash`, đơn vị số lượng của mã với `insufficient_quantity`. Điều này vẫn đúng khi `transaction_id` trỏ tới giao dịch cũ do lần chèn lùi ngày. P08 về cấp `sequence` lưu trữ thuộc lớp lưu trữ TV2; engine chỉ dùng sequence tạm `max(sequence)+1` khi candidate chưa có sequence để xác định thứ tự replay.
+
+Để tạo `409` theo T08/B6, TV2 có thể dùng phần còn lại của chi tiết từ:
 
 ```python
 detail = violation.to_error_detail()
@@ -52,7 +64,7 @@ detail = violation.to_error_detail()
 # error.details = [detail]
 ```
 
-Chi tiết gồm `field`, `code`, `message`, `transaction_id`, `sequence`, `trade_date`, `shortfall`, và `symbol` với `insufficient_quantity`. `field` là `amount` cho thiếu tiền mặt và `quantity` cho thiếu số lượng. Khi chính giao dịch mới chưa lưu gây lỗi, `transaction_id` và `sequence` trong ErrorDetail là `null`; engine vẫn giữ `violation.sequence` để ghi log hoặc kiểm chứng. Khi một giao dịch đã lưu bị làm âm, `transaction_id`, `sequence` và ngày gốc trỏ tới giao dịch cũ. Lỗi mua/bán ngoài XNYS là `AccountingInputError` với `field=trade_date`, `code=non_trading_session`; đó là lỗi xác thực `422`, không phải lỗi số dư `409`.
+Chi tiết gồm `field`, `code`, `message`, `transaction_id`, `sequence`, `trade_date`, `shortfall`, và `symbol` với `insufficient_quantity`. Khi chính giao dịch mới chưa lưu gây lỗi, `transaction_id` và `sequence` trong ErrorDetail là `null`; engine vẫn giữ `violation.sequence` để ghi log hoặc kiểm chứng. Khi một giao dịch đã lưu bị làm âm, `transaction_id`, `sequence` và ngày gốc trỏ tới giao dịch cũ. Lỗi mua/bán ngoài XNYS là `AccountingInputError` với `field=trade_date`, `code=non_trading_session`; đó là lỗi xác thực `422`, không phải lỗi số dư `409`.
 
 TV2 cần đưa lần lưu và kiểm tra phát lại trong cùng transaction cơ sở dữ liệu để từ chối ghi mà không đổi sổ. Việc phân quyền, tính sequence lưu trữ, khóa ghi đồng thời, chuyển chuỗi `Decimal` sang DTO, làm tròn API theo B5 và tạo request ID vẫn thuộc lớp TV2.
 
@@ -73,16 +85,28 @@ Các test đọc trực tiếp fixture T03, không chép đáp án vào dữ li�
 | Giá vốn lẻ | `fractional_cost_basis_partial_sale.json` | Mua basis 30,01 cho 3; bán 1 tại 12,005 phí 0,02 ⇒ cost out 30,01/3, proceeds 11,985, realized 1,981666…; cash 81,975, basis còn 20,006666… và NAV 105,985. Engine không làm tròn sớm. |
 | Thiếu close tại ngày chốt | `accounting_basic.json` với close chỉ đến 14/10 | Ledger vẫn trả cash 737, realized 38,20, qty 3 và basis 301,20; valuation ngày 15/10 thiếu `DEMO`, nên NAV/UPL là `None`. |
 
+## P04 · Ngày phiên bắt buộc cho giá định giá
+
+Các ca hồi quy dùng sổ `accounting_basic.json`, ngày chốt `2026-10-15`, lịch phiên 13–15/10 và phát lại cùng giao dịch gốc:
+
+| Đầu vào giá | Kết quả kỳ vọng/đối chiếu |
+|---|---|
+| `{"DEMO": "100.00"}`, `{"DEMO": {"close": "100.00"}}` hoặc hàng thiếu ngày | Từ chối bằng `AccountingInputError`; `field=session_date`, `code=required`, thông điệp nêu rõ giá cần ngày phiên. |
+| Close 100,00 có ngày 14/10 | Ngày không khớp ngày chốt nên bỏ qua. NAV và UPL là `None`, thiếu giá `DEMO/2026-10-15`; cash 737, realized P&L 38,20 vẫn có. |
+| Close 120,00 có ngày 15/10 | Dùng giá đúng ngày: market value `3×120=360`; UPL `360−301,20=58,80`; NAV `737+360=1.097`. |
+
+Test P04 nằm trong `backend/tests/test_accounting_engine.py`; tái hiện cùng bộ với test Accounting Engine bên dưới.
+
 ## Cách tái hiện và kiểm thử
 
 Chạy trong PowerShell từ `C:\iprm-t09\backend`:
 
 ```powershell
-$env:PYTEST_ADDOPTS='--basetemp=C:/iprm-t09-pytest-baseline'
+$env:PYTEST_ADDOPTS='--basetemp=C:/iprm-t09-p04-baseline'
 uv run --locked pytest -q --ignore=tests/test_accounting_engine.py
-$env:PYTEST_ADDOPTS='--basetemp=C:/iprm-t09-pytest-engine'
+$env:PYTEST_ADDOPTS='--basetemp=C:/iprm-t09-p04-engine'
 uv run --locked pytest -q tests/test_accounting_engine.py
-$env:PYTEST_ADDOPTS='--basetemp=C:/iprm-t09-pytest-full'
+$env:PYTEST_ADDOPTS='--basetemp=C:/iprm-t09-p04-full'
 uv run --locked pytest
 ```
 
@@ -93,9 +117,9 @@ Ba lệnh chạy từ `C:\iprm-t09\backend`. `PYTEST_ADDOPTS --basetemp` dùng t
 | Kiểm tra | Kết quả |
 |---|---|
 | SHA ứng viên | Commit chứa bản bàn giao này; lấy chính xác bằng `git rev-parse HEAD` sau commit |
-| Baseline hiện có (không gồm file test mới) | `145 passed, 228 skipped` — 373 collected, 44.95s |
-| Bộ test Accounting Engine | `11 passed` — 0.08s |
-| `uv run --locked pytest` toàn backend | `156 passed, 228 skipped` — 384 collected, 44.94s |
+| Baseline hiện có (không gồm file test engine) | `145 passed, 228 skipped` — 373 collected, 44.88s |
+| Bộ test Accounting Engine, gồm P04 | `17 passed` — 0.10s |
+| `uv run --locked pytest` toàn backend | `162 passed, 228 skipped` — 390 collected, 44.77s |
 | `git diff --cached --check` | PASS; các thay đổi T09 đã stage không có lỗi khoảng trắng |
 | QA độc lập TV2 | Chưa giao; chờ Decision Owner |
 
