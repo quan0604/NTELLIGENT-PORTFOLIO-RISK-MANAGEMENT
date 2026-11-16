@@ -21,7 +21,8 @@ class RiskProfileInput(BaseModel):
     goal: Goal
     horizon_years: int = Field(ge=1, le=50)
     volatility_tolerance: Level
-    loss_tolerance_pct: str = Field(pattern=r"^\d+(\.\d+)?$")
+    # [0-9] thay vì \d: \d trong Python khớp cả chữ số Unicode như ١٠ và １０ (QA-104).
+    loss_tolerance_pct: str = Field(pattern=r"^[0-9]+(\.[0-9]+)?$")
     liquidity_need: Level
     investment_style: Style
 

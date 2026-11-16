@@ -18,6 +18,8 @@ from app.core.security import (
 )
 from app.services.auth import default_display_name, password_policy_details
 from app.services.risk_profile import compute_risk_category
+from app.schemas.profile import RiskProfileInput
+from pydantic import ValidationError
 
 SECRET = "unit-test-secret-key-0123456789"
 
@@ -141,3 +143,29 @@ def test_secure_cookie_accepts_strong_key_and_insecure_mode_accepts_dev_key() ->
     assert strong.require_secret_key() == "a" * 32
     dev = Settings(_env_file=None, secret_key="dev-only-change-me", cookie_secure=False)
     assert dev.require_secret_key() == "dev-only-change-me"
+
+
+# ---------------------------------------------------------------- chữ số Unicode không được coi là số (QA-104)
+
+
+
+_BASE_RISK = {
+    "goal": "balanced_growth",
+    "horizon_years": 10,
+    "volatility_tolerance": "medium",
+    "liquidity_need": "low",
+    "investment_style": "passive",
+}
+
+
+@pytest.mark.parametrize("loss", ["١٠", "１０", "１٠.５"])
+def test_loss_tolerance_rejects_unicode_digits(loss: str) -> None:
+    with pytest.raises(ValidationError) as info:
+        RiskProfileInput(**_BASE_RISK, loss_tolerance_pct=loss)
+    assert any(err["loc"] == ("loss_tolerance_pct",) for err in info.value.errors()), info.value.errors()
+
+
+@pytest.mark.parametrize("loss", ["10", "10.50", "0", "100"])
+def test_loss_tolerance_accepts_ascii_numbers(loss: str) -> None:
+    profile = RiskProfileInput(**_BASE_RISK, loss_tolerance_pct=loss)
+    assert profile.loss_tolerance_pct == loss
