@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { ApiError, fieldErrorsFrom, messageWithRequestId, type ApiErrorDetail } from "../../api/client";
 import {
   createTransaction,
@@ -397,6 +397,7 @@ function TransactionForm({
   const [assetsLoading, setAssetsLoading] = useState(true);
   const [assetsError, setAssetsError] = useState<string | null>(null);
   const [assetRetry, setAssetRetry] = useState(0);
+  const submissionInFlight = useRef(false);
 
   const todayNewYork = newYorkDateInputValue();
   const locked = saving || uncertain || keyConflict;
@@ -442,7 +443,7 @@ function TransactionForm({
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (keyConflict) return;
+    if (submissionInFlight.current || keyConflict) return;
     setFieldErrors({});
     setAlert(null);
 
@@ -480,6 +481,7 @@ function TransactionForm({
       }
     }
 
+    submissionInFlight.current = true;
     setSaving(true);
     setUncertain(false);
     setLedgerReloaded(false);
@@ -538,6 +540,7 @@ function TransactionForm({
         if (Object.keys(serverErrors).length > 0) focusFirstInvalid();
       }
     } finally {
+      submissionInFlight.current = false;
       setSaving(false);
     }
   };

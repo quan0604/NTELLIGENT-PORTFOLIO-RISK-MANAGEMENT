@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError, fieldErrorsFrom } from "./client";
 import { createTransaction, getAllTransactions, getAssets, getHoldings } from "./resources";
 import type { Transaction, TransactionCreate } from "./types";
 
@@ -118,6 +119,30 @@ describe("transaction API resources", () => {
       status: 409,
       code: "idempotency_key_reused",
     });
+  });
+
+  it.each([
+    ["trade_date", "non_trading_session", "2026-09-07 là ngày nghỉ XNYS."],
+    ["quantity", "out_of_range", "Quantity × price phải từ 0,01 đến 1.000.000.000.000 USD. Hiện là 0.0000000001 USD."],
+  ])("preserves the API's %s validation detail for the form", async (field, code, message) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ error: {
+      code: "validation_error",
+      message: "Dữ liệu không hợp lệ.",
+      details: [{ field, code, message }],
+    } }, { status: 422 })));
+
+    let caught: unknown;
+    try {
+      await createTransaction("portfolio-1", {
+        type: "buy", trade_date: "2026-09-07", symbol: "DEMO", quantity: "0.0000001", price: "0.001",
+      }, "csrf", "retry-key-0001");
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(ApiError);
+    expect(fieldErrorsFrom(caught)).toEqual({ [field]: message });
+    expect((caught as ApiError).details[0]).toMatchObject({ field, code, message });
   });
 
   it.each([
