@@ -1455,7 +1455,7 @@ components:
           description: Tên trường trong thân yêu cầu.
         code:
           type: string
-          description: "Ví dụ: `required`, `invalid_format`, `too_short`, `too_long`, `out_of_range`, `unknown_symbol`, `invalid_choice`, `unknown_field`, `same_as_email`."
+          description: "Ví dụ: `required`, `invalid_format`, `too_short`, `too_long`, `out_of_range`, `unknown_symbol`, `invalid_choice`, `unknown_field`, `same_as_email`, `invalid_characters` (chuỗi chứa ký tự điều khiển, ký tự đảo chiều hoặc surrogate)."
         message:
           type: string
 
@@ -1576,9 +1576,11 @@ components:
           type: string
           minLength: 1
           maxLength: 100
+          pattern: '^[^\x00-\x1F\x7F-\x9F\u202A-\u202E\u2066-\u2069\uD800-\uDFFF]*$'
         description:
           type: [string, "null"]
           maxLength: 500
+          pattern: '^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F\u202A-\u202E\u2066-\u2069\uD800-\uDFFF]*$'
     PortfolioUpdate:
       type: object
       minProperties: 1
@@ -1588,9 +1590,11 @@ components:
           type: string
           minLength: 1
           maxLength: 100
+          pattern: '^[^\x00-\x1F\x7F-\x9F\u202A-\u202E\u2066-\u2069\uD800-\uDFFF]*$'
         description:
           type: [string, "null"]
           maxLength: 500
+          pattern: '^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F\u202A-\u202E\u2066-\u2069\uD800-\uDFFF]*$'
     Portfolio:
       type: object
       required: [id, name, description, base_currency, transaction_count, created_at, updated_at]
