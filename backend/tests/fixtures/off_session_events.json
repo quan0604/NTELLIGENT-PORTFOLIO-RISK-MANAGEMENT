@@ -1,0 +1,142 @@
+{
+  "case": "off_session_internal_events_and_trade_rejection",
+  "currency": "USD",
+  "calendar": "XNYS",
+  "sessions": [
+    "2026-10-13",
+    "2026-10-14",
+    "2026-10-15",
+    "2026-10-16",
+    "2026-10-19"
+  ],
+  "events": [
+    {
+      "sequence": 1,
+      "date": "2026-10-13",
+      "type": "deposit",
+      "amount": "1000.00"
+    },
+    {
+      "sequence": 2,
+      "date": "2026-10-16",
+      "type": "buy",
+      "symbol": "DEMO",
+      "quantity": "5",
+      "price": "100.00",
+      "fee": "0.00"
+    },
+    {
+      "sequence": 3,
+      "date": "2026-10-17",
+      "type": "fee",
+      "amount": "2.00"
+    },
+    {
+      "sequence": 4,
+      "date": "2026-10-17",
+      "type": "dividend",
+      "symbol": "DEMO",
+      "amount": "6.00"
+    }
+  ],
+  "rejected_trade_inputs": [
+    {
+      "sequence": 5,
+      "date": "2026-10-17",
+      "type": "buy",
+      "symbol": "DEMO",
+      "quantity": "1",
+      "price": "100.00",
+      "fee": "0.00"
+    },
+    {
+      "sequence": 6,
+      "date": "2026-10-17",
+      "type": "sell",
+      "symbol": "DEMO",
+      "quantity": "1",
+      "price": "100.00",
+      "fee": "0.00"
+    }
+  ],
+  "prices": [
+    {
+      "symbol": "DEMO",
+      "date": "2026-10-16",
+      "close": "100.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "DEMO",
+      "date": "2026-10-19",
+      "close": "100.00",
+      "source": "fixture"
+    }
+  ],
+  "valuation_dates": [
+    "2026-10-16",
+    "2026-10-19"
+  ],
+  "expected": {
+    "rejected_trades": [
+      {
+        "date": "2026-10-17",
+        "sequence": 5,
+        "type": "buy",
+        "reason": "non_trading_session"
+      },
+      {
+        "date": "2026-10-17",
+        "sequence": 6,
+        "type": "sell",
+        "reason": "non_trading_session"
+      }
+    ],
+    "series": [
+      {
+        "date": "2026-10-16",
+        "cash": "500.00",
+        "quantity": "5",
+        "cost_basis": "500.00",
+        "nav": "1000.00",
+        "net_external_cash_flow": "0.00",
+        "daily_return": "0.00",
+        "nav_previous_session": "1000.00"
+      },
+      {
+        "date": "2026-10-19",
+        "cash": "504.00",
+        "quantity": "5",
+        "cost_basis": "500.00",
+        "nav": "1004.00",
+        "net_external_cash_flow": "0.00",
+        "daily_return": "0.40"
+      }
+    ],
+    "off_session_events": [
+      {
+        "date_in_ledger": "2026-10-17",
+        "sequence": 3,
+        "type": "fee",
+        "amount": "2.00",
+        "included_in_nav_on": "2026-10-19",
+        "external_cash_flow": "0.00"
+      },
+      {
+        "date_in_ledger": "2026-10-17",
+        "sequence": 4,
+        "type": "dividend",
+        "amount": "6.00",
+        "included_in_nav_on": "2026-10-19",
+        "external_cash_flow": "0.00"
+      }
+    ]
+  },
+  "calculation": [
+    "Ngày 2026-10-17 là thứ Bảy, không có trong sessions XNYS; các giao dịch buy và sell ở rejected_trade_inputs bị từ chối riêng.",
+    "Fee và dividend vẫn giữ ngày gốc 2026-10-17 và thứ tự sequence. Phiên định giá kế tiếp là 2026-10-19.",
+    "Ngày 2026-10-16: NAV phiên trước (10-15) vẫn là 1000; cash = 1000 - 5×100 = 500; NAV = 500 + 5×100 = 1000; daily return = 0.00%.",
+    "Ngày 2026-10-19: cash = 500 - 2 + 6 = 504; NAV = 504 + 5×100 = 1004.",
+    "Fee/dividend là nội bộ nên net external cash flow = 0; daily return = (1004 - 0)/1000 - 1 = 0.40%."
+  ]
+}
