@@ -1,0 +1,23 @@
+# Chỉ PostgreSQL cho môi trường phát triển. Backend và frontend chạy trực tiếp trên máy theo README.
+# Bản demo đầy đủ (Nginx, HTTPS, backend, frontend) được làm ở T17.
+# Mật khẩu dưới đây chỉ dùng cục bộ, khớp backend/.env.example.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: iprm
+      POSTGRES_USER: iprm
+      POSTGRES_PASSWORD: iprm_dev_password
+    ports:
+      # Mặc định 5432. Đổi bằng IPRM_PG_PORT nếu cổng này đã có dịch vụ khác (ví dụ IPRM_PG_PORT=5433).
+      - "127.0.0.1:${IPRM_PG_PORT:-5432}:5432"
+    volumes:
+      - iprm_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U iprm -d iprm"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  iprm_pgdata:
