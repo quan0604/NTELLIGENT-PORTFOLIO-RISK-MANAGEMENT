@@ -598,7 +598,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/TransactionList"
               example:
-                total: 3
+                total: 2
                 limit: 100
                 offset: 0
                 items:

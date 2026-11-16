@@ -102,7 +102,7 @@ Lệnh từ chối email đã tồn tại và mật khẩu không đạt chính 
 
 ```powershell
 cd backend
-uv run --locked python -m app.cli seed-assets --file tests/fixtures/asset_catalog_t08.json
+uv run --locked python -m app.cli seed-assets --file tests/data/asset_catalog_t08.json
 ```
 
 > **Đã kiểm chứng (2026-11-16).** Chạy trên WSL Ubuntu với Docker Compose v2.40.3 và image `postgres:17`. Cổng 5433 dùng cho dự án vì 5432 đang có container khác.

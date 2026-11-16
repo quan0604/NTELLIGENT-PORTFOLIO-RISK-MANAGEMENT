@@ -26,7 +26,7 @@
 | `backend/app/db/models.py` | Bảng `assets` và `transactions`, ràng buộc theo ERD. |
 | `backend/migrations/versions/0002_transactions.py` | Migration tạo hai bảng, chỉ mục, ràng buộc. Thuộc T08. |
 | `backend/app/cli.py` | Lệnh `seed-assets --file`. |
-| `backend/tests/fixtures/asset_catalog_t08.json` | Danh mục mã thử: AAA, BBB, DEMO, AAPL, SPY, GLD. |
+| `backend/tests/data/asset_catalog_t08.json` | Danh mục mã thử: AAA, BBB, DEMO, AAPL, SPY, GLD. |
 | `backend/tests/test_transactions_pg.py` | 67 ca PostgreSQL, đi qua HTTP thật. |
 | `backend/tests/test_transactions_unit.py` | 64 ca không cần DB. |
 | [docs/tv2/thu-api-t08.md](./thu-api-t08.md) | Kịch bản thử API bằng PowerShell, dành cho TV1. |
@@ -71,7 +71,7 @@ Kịch bản thử tay theo `thu-api-t08.md` (nắm giữ `as_of=2026-10-15`) k�
 
 ## 5. Engine T09 và phụ thuộc
 
-- Engine T09 đã hợp nhất vào nhánh bằng merge commit từ `origin/tv3/t09-accounting-engine` tại `46cc73a` (không squash). Xung đột trong `backend/app/analytics/*` và `backend/tests/test_accounting_engine.py` được giải bằng bản của nhánh T09. `git diff origin/tv3/t09-accounting-engine -- backend/app/analytics backend/tests/fixtures docs/tv3` chỉ còn `backend/tests/fixtures/asset_catalog_t08.json`, file riêng của T08, không có trong T09.
+- Engine T09 đã hợp nhất vào nhánh bằng merge commit từ `origin/tv3/t09-accounting-engine` tại `46cc73a` (không squash). Xung đột trong `backend/app/analytics/*` và `backend/tests/test_accounting_engine.py` được giải bằng bản của nhánh T09. `git diff origin/tv3/t09-accounting-engine -- backend/app/analytics backend/tests/fixtures docs/tv3` rỗng. Danh mục mã thử của T08 nằm ở `backend/tests/data/asset_catalog_t08.json`, ngoài thư mục fixture của TV3.
 - Bộ test engine của T09 (`tests/test_accounting_engine.py`): 24 passed.
 - Lịch XNYS cần `exchange_calendars==4.13.3` (đã ghim trong `pyproject.toml` và `uv.lock`). `tzdata` có sẵn qua pandas.
 - Migration `0002` thuộc T08. Việc đánh số lại các migration của nhánh khác thuộc T11, không thuộc T08.
@@ -102,7 +102,7 @@ Nội dung yêu cầu được băm theo JSON chuẩn hóa, và các giá trị 
 
 ```bash
 cd backend
-uv run --locked python -m app.cli seed-assets --file tests/fixtures/asset_catalog_t08.json
+uv run --locked python -m app.cli seed-assets --file tests/data/asset_catalog_t08.json
 DATABASE_URL_TEST="postgresql+psycopg://iprm:<mật-khẩu-dev>@127.0.0.1:5433/iprm_test" uv run --locked pytest -q
 ```
 

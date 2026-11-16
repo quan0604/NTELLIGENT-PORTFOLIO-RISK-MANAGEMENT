@@ -182,7 +182,7 @@ def test_output_formats_match_contract_examples() -> None:
 
 # ----------------------------------------------------------------- nạp danh mục
 def test_seed_file_loader_accepts_catalog_and_ignores_extra_keys() -> None:
-    items = assets_service.load_seed_file(Path(__file__).parent / "fixtures" / "asset_catalog_t08.json")
+    items = assets_service.load_seed_file(Path(__file__).parent / "data" / "asset_catalog_t08.json")
     assert {item.symbol for item in items} >= {"DEMO", "SPY", "GLD"}
 
 

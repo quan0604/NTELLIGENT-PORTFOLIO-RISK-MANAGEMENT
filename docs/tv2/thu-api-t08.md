@@ -8,7 +8,7 @@ Các bước dùng một phiên đăng nhập, lấy CSRF token từ phản hồ
 
 ```powershell
 cd backend
-uv run --locked python -m app.cli seed-assets --file tests/fixtures/asset_catalog_t08.json
+uv run --locked python -m app.cli seed-assets --file tests/data/asset_catalog_t08.json
 uv run --locked python -m app.cli create-admin --email quan.tri@example.com
 ```
 

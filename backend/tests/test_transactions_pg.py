@@ -29,7 +29,7 @@ from tests.helpers import csrf_headers, login, register_and_login
 pytestmark = pytest.mark.postgres
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
-CATALOG = FIXTURES / "asset_catalog_t08.json"
+CATALOG = Path(__file__).parent / "data" / "asset_catalog_t08.json"
 EMAIL_A = "lan.pham@example.com"
 EMAIL_B = "minh.do@example.com"
 MISSING_ID = "00000000-0000-4000-8000-000000000000"
