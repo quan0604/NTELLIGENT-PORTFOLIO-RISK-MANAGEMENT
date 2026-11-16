@@ -13,8 +13,9 @@ info:
     - `x-status`: `implemented` là đang chạy trong sườn, `planned` là thiết kế chưa có mã.
     - `x-task`: task triển khai (T05, T08, T11, T14).
 
-    Hiện chỉ `GET /api/v1/health` là `implemented`. Phần còn lại `planned`, TV1 dựng giao diện từ
-    ví dụ trong file này và trong `docs/hop-dong/mau/`, rồi nối API thật khi TV2 bàn giao từng đợt.
+    Hiện `GET /api/v1/health` và 10 thao tác xác thực, hồ sơ, danh mục (T05) là `implemented`. Phần còn lại
+    `planned`, TV1 dựng giao diện từ ví dụ trong file này và trong `docs/hop-dong/mau/`, rồi nối API thật
+    khi TV2 bàn giao từng đợt.
 
     ## Quy ước chung
 
@@ -100,7 +101,7 @@ paths:
         `display_name`, server dùng phần trước dấu `@` của email.
         Email đã có tài khoản trả `409 email_already_registered`, chấp nhận lộ việc email đã đăng ký
         vì demo không có xác minh email.
-      x-status: planned
+      x-status: implemented
       x-task: T05
       security: []
       requestBody:
@@ -149,7 +150,7 @@ paths:
         Sai email và sai mật khẩu trả cùng `invalid_credentials` để không lộ email nào đã đăng ký.
         Sai quá ngưỡng cấu hình (mặc định 5 lần) thì khóa tạm, trả `429 too_many_attempts` kèm
         `retry_after_seconds`.
-      x-status: planned
+      x-status: implemented
       x-task: T05
       security: []
       requestBody:
@@ -217,7 +218,7 @@ paths:
       tags: [auth]
       operationId: logoutUser
       summary: Đăng xuất và vô hiệu hóa phiên
-      x-status: planned
+      x-status: implemented
       x-task: T05
       security:
         - cookieAuth: []
@@ -236,7 +237,7 @@ paths:
       operationId: getCurrentUser
       summary: Người dùng hiện tại và CSRF token
       description: Giao diện gọi khi tải trang để biết đã đăng nhập chưa và lấy lại `csrf_token`.
-      x-status: planned
+      x-status: implemented
       x-task: T05
       security:
         - cookieAuth: []
@@ -264,7 +265,7 @@ paths:
       tags: [profile]
       operationId: getRiskProfile
       summary: Đọc hồ sơ rủi ro của chính mình
-      x-status: planned
+      x-status: implemented
       x-task: T05
       security:
         - cookieAuth: []
@@ -303,7 +304,7 @@ paths:
       operationId: putRiskProfile
       summary: Tạo hoặc thay hồ sơ rủi ro
       description: Thay toàn bộ hồ sơ. `risk_category` do server tính, không nhận từ client.
-      x-status: planned
+      x-status: implemented
       x-task: T05
       security:
         - cookieAuth: []
@@ -351,7 +352,7 @@ paths:
       operationId: listPortfolios
       summary: Danh sách danh mục của chính mình
       description: "Chỉ trả danh mục thuộc người dùng đăng nhập. Danh sách rỗng là `200` với `items: []`."
-      x-status: planned
+      x-status: implemented
       x-task: T05
       security:
         - cookieAuth: []
@@ -377,7 +378,7 @@ paths:
       tags: [portfolios]
       operationId: createPortfolio
       summary: Tạo danh mục
-      x-status: planned
+      x-status: implemented
       x-task: T05
       security:
         - cookieAuth: []
@@ -432,7 +433,7 @@ paths:
       tags: [portfolios]
       operationId: getPortfolio
       summary: Chi tiết một danh mục
-      x-status: planned
+      x-status: implemented
       x-task: T05
       security:
         - cookieAuth: []
@@ -460,7 +461,7 @@ paths:
       operationId: updatePortfolio
       summary: Sửa tên hoặc mô tả danh mục
       description: Chỉ sửa các trường có trong thân yêu cầu. Không đổi được chủ sở hữu hay đồng tiền.
-      x-status: planned
+      x-status: implemented
       x-task: T05
       security:
         - cookieAuth: []
@@ -1438,7 +1439,7 @@ components:
           description: Tên trường trong thân yêu cầu.
         code:
           type: string
-          description: "Ví dụ: `required`, `invalid_format`, `too_short`, `out_of_range`, `unknown_symbol`."
+          description: "Ví dụ: `required`, `invalid_format`, `too_short`, `too_long`, `out_of_range`, `unknown_symbol`, `invalid_choice`, `unknown_field`, `same_as_email`."
         message:
           type: string
 

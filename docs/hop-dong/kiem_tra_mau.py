@@ -184,12 +184,14 @@ def main() -> int:
     sys.path.insert(0, str(ROOT / "backend"))
     from app.main import app
 
+    # Lấy route từ OpenAPI do app sinh ra. FastAPI mới gom router con thành đối tượng lồng nhau,
+    # nên không duyệt app.routes trực tiếp được.
     live = {
-        (method.lower(), route.path)
-        for route in app.routes
-        if getattr(route, "path", "").startswith("/api/v1")
-        for method in getattr(route, "methods", set())
-        if method not in ("HEAD", "OPTIONS")
+        (method, path)
+        for path, item in app.openapi()["paths"].items()
+        if path.startswith("/api/v1")
+        for method in item
+        if method in METHODS
     }
     declared = {
         (method, path)
