@@ -1,0 +1,14 @@
+{
+  "exchange": "XNYS",
+  "source": "NYSE 2026 Trading Calendar",
+  "source_url": "https://www.nyse.com/publicdocs/nyse/ICE_NYSE_2026_Yearly_Trading_Calendar.pdf",
+  "coverage_start": "2026-10-13",
+  "coverage_end": "2026-10-19",
+  "sessions": [
+    "2026-10-13",
+    "2026-10-14",
+    "2026-10-15",
+    "2026-10-16",
+    "2026-10-19"
+  ]
+}
