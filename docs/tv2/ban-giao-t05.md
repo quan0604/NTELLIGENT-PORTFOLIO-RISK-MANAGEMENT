@@ -4,7 +4,7 @@
 |---|---|
 | Mã task | T05 · TV2 · tuần 3–4 |
 | Người kiểm tra | TV1 (luồng tài khoản, hồ sơ, danh mục theo UC-01 và wireframe T01) |
-| Trạng thái | **Chờ kiểm tra lại (QA vòng 3)** |
+| Trạng thái | **Chờ kiểm tra lại (QA vòng 4)** |
 | Nhánh | `tv2/t05-xac-thuc-danh-muc` |
 | Nhánh nền | `tv2/t02-kien-truc-api` (T02 chưa vào `main`, nên PR này xếp chồng lên T02) |
 | Pull request | <https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/pull/4> (PR #4, T05). Nhánh nền `tv2/t02-kien-truc-api` là PR #3 (T02). |
@@ -37,12 +37,12 @@ Thực hiện ngày 2026-11-16 trên Windows, Python 3.12.13, uv, PostgreSQL 17 
 
 | Lệnh (từ `backend/`) | Kết quả |
 |---|---|
-| `uv run --locked pytest` (không có `DATABASE_URL_TEST`) | `43 passed, 99 skipped in 30.54s`. Phần bị bỏ qua là các kiểm thử cần PostgreSQL, lý do ghi rõ trong báo skip. |
-| `DATABASE_URL_TEST=postgresql+psycopg://…@127.0.0.1:5433/iprm_test uv run --locked pytest -m postgres` | `99 passed, 43 deselected in 35.86s` |
-| `DATABASE_URL_TEST=postgresql+psycopg://…@127.0.0.1:5433/iprm_test uv run --locked pytest` | `142 passed in 57.91s` |
-| `uv run --locked python ../docs/hop-dong/kiem_tra_mau.py` | `24 thao tác, 109 ví dụ nhúng, 25 ví dụ trong mau/, 11 endpoint implemented. Hợp đồng và JSON mẫu khớp nhau.` (thoát 0) |
+| `uv run --locked pytest` (không có `DATABASE_URL_TEST`) | `114 passed, 150 skipped in 47.02s`. Phần bị bỏ qua là các kiểm thử cần PostgreSQL, lý do ghi rõ trong báo skip. |
+| `DATABASE_URL_TEST=postgresql+psycopg://…@127.0.0.1:5433/iprm_test uv run --locked pytest -m postgres` | `150 passed, 114 deselected in 49.63s` |
+| `DATABASE_URL_TEST=postgresql+psycopg://…@127.0.0.1:5433/iprm_test uv run --locked pytest` | `264 passed in 107.55s (0:01:47)` |
+| `uv run --locked python ../docs/hop-dong/kiem_tra_mau.py` | `24 thao tác, 109 ví dụ nhúng, 26 ví dụ trong mau/, 11 endpoint implemented. Hợp đồng và JSON mẫu khớp nhau.` (thoát 0) |
 
-Tổng cộng 142 kiểm thử: 43 chạy không cần DB, 99 chạy với PostgreSQL. Không có kiểm thử nào thất bại. Số liệu này là sau vòng sửa QA 2. Kiểm thử đồng thời `test_concurrency_pg.py` chạy năm lần liên tiếp, đều 6 passed.
+Tổng cộng 264 kiểm thử: 114 chạy không cần DB, 150 chạy với PostgreSQL. Không có kiểm thử nào thất bại. Số liệu này là sau vòng sửa QA 3. Kiểm thử đồng thời `test_concurrency_pg.py` chạy ba lần liên tiếp, đều 6 passed (5.52s, 6.45s, 5.56s).
 
 Kịch bản tay trong [thu-api-t05.md](./thu-api-t05.md) chưa được chạy từng bước trên màn hình PowerShell. Các ca tương đương đã được kiểm bằng kiểm thử tự động (xem mục 4).
 
@@ -148,3 +148,21 @@ QA vòng 2 tìm các lỗi dưới đây trên commit `371bbd6`. Mỗi lỗi đ�
 Củng cố test (không phải lỗi mới, theo nhận xét QA): ca đồng thời được đối chiếu với nhật ký kiểm toán và bộ đếm. Commit `240c8c2`. Mutant bỏ `with_for_update()` làm ca mixed đỏ.
 
 Kết quả đỏ và xanh của từng lỗi được ghi trong báo cáo bàn giao vòng QA 2, không lặp lại ở đây.
+
+## 11. Lỗi QA vòng 3 và cách xử lý
+
+QA vòng 3 tìm các lỗi dưới đây trên commit `d4d1556`. Mỗi lỗi được tái hiện bằng test trước khi sửa: commit `test(tv2)` ghi test đỏ, commit `fix(tv2)` ngay sau đó làm test xanh.
+
+| Mã | Mức | Tóm tắt | Cách xử lý | Commit sửa |
+|---|---|---|---|---|
+| QA-201 | Medium | Chuỗi chứa byte NUL làm psycopg báo `DataError` và trả 500, ở `description`, tên danh mục và `display_name`. Surrogate cũng không ghi được vào DB. | Kiểm tra ký tự ở lớp schema, trước mọi kiểm tra khác, trả 422 `invalid_characters`. Áp cho mọi chuỗi người dùng nhập: email, mật khẩu, tên hiển thị, đăng nhập, mức tổn thất, tên và mô tả danh mục. | `474949d` (sửa), test `64cea68` |
+| QA-202 | Medium, chặn nghiệm thu | Traceback của uvicorn in tham số truy vấn, gồm `password_hash` và email. Handler `Exception` của FastAPI trả phản hồi rồi ném lại lỗi, nên uvicorn vẫn in traceback. | Engine tạo với `hide_parameters=True`. Thêm `UnhandledErrorMiddleware` bên trong `RequestIdMiddleware`: bắt lỗi, ghi một dòng ERROR chỉ có loại lỗi, request_id, phương thức và đường dẫn, rồi trả 500 `internal_error` mà không ném lại. Bỏ handler `Exception` cũ. CLI `create-admin` in thông báo chung khi lỗi DB và thoát 3. | `e956f8a` (sửa), test `45080a4` |
+| QA-203 | Low | Ký tự đảo chiều U+202E và U+2066 được lưu vào `description`. | Cùng quy tắc với QA-201. Hợp đồng khai báo `invalid_characters`, thêm `pattern` cho `name` và `description` của danh mục, và thêm ví dụ 422 trong `mau/danh-muc.json`. Riêng `description` cho phép `\t`, `\n`, `\r`. | `474949d` (sửa), `54bbfe3` (hợp đồng), test `64cea68` và `54a48c4` |
+| QA-204 | Low | Có `DATABASE_URL` mà thiếu `SECRET_KEY` thì app vẫn khởi động. Đăng ký vẫn 201, đăng nhập trả 500 muộn. | `check_startup_configuration` từ chối khởi động khi có `DATABASE_URL` mà `SECRET_KEY` thiếu hoặc rỗng. Thông báo tiếng Việt, không in giá trị nào. Thiếu cả hai thì vẫn chạy chế độ chỉ có `/health`. | `68f0b92` (sửa), test `edb5fc0` |
+
+Ghi chú thêm:
+
+- **B12-02, `GET /auth/register` trả 405, là hành vi chuẩn của framework, không phải lỗi.** Route đăng ký chỉ khai báo `POST`, nên FastAPI trả 405 cho `GET`. Mã `method_not_allowed` giữ đúng hình dạng lỗi của hợp đồng.
+- **Test log.** `tests/test_log_hygiene.py` gồm các ca: engine có `hide_parameters`, lỗi thật của SQLAlchemy không kèm tham số, lỗi không lường trước không bị ném lại, uvicorn thật (tiến trình con) không in `Traceback` khi lỗi DB, CLI không in traceback, và ca quét log tổng hợp với 401, 403, 404, 409, 422, 429, 500 cưỡng bức và DB không tới được.
+- **Hợp đồng đổi trong vòng này** (đối chiếu với mục 3, mục này chưa được cập nhật theo phạm vi vòng QA 3): thêm `invalid_characters` vào mã chi tiết lỗi; thêm `pattern` không ký tự điều khiển cho `name` và `description` của `PortfolioCreate` và `PortfolioUpdate`; thêm ví dụ 422 `invalid_characters` trong `mau/danh-muc.json`. Không đổi thao tác, mã lỗi hay hình dạng lỗi khác.
+- **Giới hạn đã biết.** Thông điệp lỗi kiểu dữ liệu của PostgreSQL có thể lặp lại giá trị sai. Ứng dụng không ghi hay trả thông điệp đó. Nếu phản hồi đã bắt đầu gửi thì middleware không thể đổi thành 500. Trường hợp này chỉ ghi log và không ném lại.
