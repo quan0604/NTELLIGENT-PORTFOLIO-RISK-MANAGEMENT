@@ -77,15 +77,15 @@ Nhà đầu tư cá nhân tạo tài khoản, lưu hồ sơ rủi ro, quản lý
 
 ## UC-05 Ghi giao dịch và xem nắm giữ
 
-**Điều kiện bắt đầu** · Người dùng có phiên hợp lệ, đang mở danh mục thuộc quyền sở hữu và chọn **Thêm giao dịch**.
+**Điều kiện bắt đầu** · Người dùng có phiên hợp lệ, đang mở danh mục thuộc quyền sở hữu và chọn **Thêm giao dịch** trong [WF-03](wireframe.md#wf-03-form-giao-dịch).
 
-1. Chọn loại giao dịch và ngày. Với mua hoặc bán, chọn mã từ danh mục tài sản, nhập số lượng, đơn giá và phí (mặc định `0.00`). Nạp, rút, phí riêng cần số tiền; cổ tức tiền mặt cần số tiền và có thể kèm mã. Ghi chú là tùy chọn.
+1. Chọn loại giao dịch và ngày `YYYY-MM-DD`. Với mua hoặc bán, chọn mã từ danh mục tài sản, nhập số lượng, đơn giá và phí (mặc định `0.00`). Nạp, rút, phí riêng cần số tiền; cổ tức tiền mặt cần số tiền và có thể kèm mã. Ghi chú là tùy chọn.
 2. Giao diện kiểm tra trường bắt buộc, định dạng số, số lượng và đơn giá dương, số tiền dương và phí mua/bán từ 0 trở lên. API sắp theo ngày giao dịch và thứ tự ghi, phát lại toàn bộ lịch sử rồi từ chối nếu số dư tiền hoặc số lượng âm ở bất kỳ mốc nào.
 3. Sau khi API xác nhận, tải lại lịch sử, số dư tiền mặt và bảng nắm giữ. Dashboard cập nhật theo dữ liệu API của danh mục.
 
-**Kết quả kỳ vọng** · Lịch sử có bản ghi mới và số dư, số lượng, giá vốn cùng lãi lỗ đã thực hiện phản ánh kết quả kế toán API. Bảng nắm giữ hiển thị được các cột kế toán hợp lệ khi giá đóng cửa bị thiếu.
+**Kết quả kỳ vọng** · Lịch sử ghi thêm giao dịch mới; số dư, số lượng, giá vốn cùng lãi lỗ đã thực hiện phản ánh kết quả kế toán API. Sổ giao dịch của bản cốt lõi chỉ thêm: giao dịch đã ghi thành công được giữ nguyên, không sửa, xóa, đảo hoặc điều chỉnh qua giao diện. Bảng nắm giữ hiển thị được các cột kế toán hợp lệ khi giá đóng cửa bị thiếu.
 
-**Luồng lỗi** · `422 validation_error` hiển thị lỗi theo trường. `409 insufficient_cash` hoặc `409 insufficient_quantity` hiển thị `error.message` và chi tiết `error.details[]`, gồm trường và ngày đầu tiên gây thiếu; giữ form để người dùng sửa. Giao dịch bị từ chối không đổi sổ và số dư. Nếu mất kết nối sau khi gửi, báo chưa biết kết quả và yêu cầu làm mới sổ trước khi gửi lại. Hợp đồng T02 hiện chỉ ghi giao dịch mới, chưa có sửa/xóa; việc xử lý giao dịch nhập nhầm cần Decision Owner chốt ở mục phạm vi bên dưới. Hết phiên xử lý theo UC-02.
+**Luồng lỗi** · `422 validation_error` hiển thị lỗi theo trường. `409 insufficient_cash` hoặc `409 insufficient_quantity` hiển thị `error.message` và chi tiết `error.details[]`, gồm trường và ngày đầu tiên gây thiếu; giữ form để người dùng sửa trước khi lưu thành công. Giao dịch bị từ chối không đổi sổ và số dư. Nếu mất kết nối sau khi gửi, báo chưa biết kết quả và yêu cầu làm mới sổ trước khi gửi lại; TV2 cần chốt cách chống gửi trùng cho POST. Nếu giao dịch sai đã được ghi thành công, bản cốt lõi không cung cấp thao tác sửa, xóa, đảo hoặc điều chỉnh. Hết phiên xử lý theo UC-02.
 
 ## UC-06 Xem Dashboard
 
@@ -104,17 +104,17 @@ Nhà đầu tư cá nhân tạo tài khoản, lưu hồ sơ rủi ro, quản lý
 | Người phụ trách | Câu hỏi |
 | --- | --- |
 | TV2 · T02/T05 | Xác nhận trước T04 các trường và ràng buộc đăng ký, hồ sơ, danh mục trong bản nháp: đăng ký `201` không mở phiên, hồ sơ chưa có là `404 risk_profile_not_set`, danh mục dùng USD, tên trùng là `409 portfolio_name_taken`. Báo nếu hợp đồng thay đổi. |
-| TV2 · T02/T08 | Xác nhận kiểu và độ chính xác từng loại giao dịch, trường ngày được phép, `sequence`, và envelope lỗi `{error: {code, message, details[], request_id}}` (có `retry_after_seconds` khi khóa đăng nhập). `details[]` có `field`, `code`, `message`; mã nghiệp vụ thiếu tiền/số lượng cho biết ngày đầu tiên bị ảnh hưởng. Cần khóa chống gửi trùng nào khi kết quả POST chưa rõ? Sổ hiện chỉ thêm; đề nghị TV2 nêu cách API hỗ trợ sửa sai nếu Decision Owner duyệt thay đổi phạm vi dưới đây. |
-| TV2 · T02/T11/T14 | Xác nhận ánh xạ metadata theo từng phản hồi Valuation, Performance, Allocation và Risk; `Period.type` (`1M`, `3M`, `6M`, `YTD`, `1Y`, `ALL`), `start/end`, `as_of`, `price_source`, `data_status`, `missing_prices`. Net cash flow hiện có theo từng điểm chuỗi; có cần trường tổng theo kỳ hay UI tự cộng? Correlation hiện chỉ có `status/reason` chung và matrix; có bổ sung số mẫu/lý do theo từng cặp không? |
+| TV2 · T02/T08 | Xác nhận kiểu và độ chính xác từng loại giao dịch, định dạng/ngày được phép, `sequence`, và envelope lỗi `{error: {code, message, details[], request_id}}` (có `retry_after_seconds` khi khóa đăng nhập). `details[]` có `field`, `code`, `message`; mã nghiệp vụ thiếu tiền/số lượng cho biết ngày đầu tiên bị ảnh hưởng. Giao dịch mua/bán có bắt buộc rơi vào phiên XNYS không? Với nạp/rút ngoài phiên, ngày giao dịch gốc có được giữ trong sổ trong khi phiên hiệu lực định giá chuyển sang phiên kế tiếp không? Cần khóa chống gửi trùng nào khi kết quả POST chưa rõ? |
+| TV2 · T02/T08/T11/T14 | Xác nhận ánh xạ metadata theo từng phản hồi Valuation, Performance, Allocation và Risk; `Period.type` (`1M`, `3M`, `6M`, `YTD`, `1Y`, `ALL`), `start/end`, `as_of`, `price_source`, `data_status`, `missing_prices`. Dòng tiền ròng hiện có theo từng điểm chuỗi; có cần trường tổng theo kỳ hay UI tự cộng? Khi NAV về 0 rồi danh mục được nạp vốn lại, API trả trạng thái và chuỗi TWR/MDD thế nào? Correlation hiện chỉ có `status/reason` chung và matrix; có bổ sung số quan sát/lý do theo từng cặp không? |
 | TV3 · T03 | Xác nhận đơn vị phần trăm là điểm phần trăm (`"9.70"` → `9,70%`), Sharpe/Pearson là tỷ số, Maximum Drawdown là độ sâu dương, độ chính xác hiển thị hai chữ số. Rà số mẫu và trạng thái để UI phân biệt `0` hợp lệ với `null`. |
-| TV3 · T03 | Chốt biên kỳ, việc dùng phiên XNYS liền trước `period.start` làm mốc, ngày chốt và kỳ áp dụng riêng cho từng chỉ số. Xác nhận xử lý nạp/rút ngoài phiên, ngày thiếu giá, mẫu số phân bổ và mã chưa có ngành. |
-| TV3 · T03 | Xác nhận lãi đã thực hiện là lũy kế từ sổ, còn lãi chưa thực hiện và NAV là giá trị tại ngày chốt. Tái tính ca mô phỏng: sau bán còn 3 DEMO, tiền mặt 737,00 USD, lãi đã thực hiện +38,20 USD, lãi chưa thực hiện +58,80 USD, NAV 1.097,00 USD tại 2026-10-15; phân bổ DEMO 32,82% và tiền mặt 67,18%. Đối chiếu TWR 0,00% ở ca giá đứng yên có NAV đầu kỳ, MDD 25,00% và thiếu mẫu/giá. |
+| TV3 · T03/T12 | Xác nhận nguồn/lịch phiên XNYS và cách ánh xạ nạp/rút vào phiên kế tiếp khi ngày giao dịch không phải phiên. Chốt `period.start/end` có bao gồm hai biên không, phiên liền trước `period.start` có chỉ làm mốc đầu kỳ không, và cách nối lại TWR/MDD nếu NAV chạm 0 rồi có nạp vốn mới. |
+| TV3 · T03/T12/T14 | Xác nhận ảnh hưởng của thiếu giá lên NAV, chuỗi lợi suất, TWR/MDD và trạng thái khi giá xuất hiện lại. Chốt ngưỡng, số quan sát hợp lệ và lý do theo từng cặp tương quan, kể cả phương sai bằng 0. Xác nhận lãi đã thực hiện là lũy kế từ sổ, còn lãi chưa thực hiện và NAV là tại ngày chốt. Tái tính ca mô phỏng: sau bán còn 3 DEMO, tiền mặt 737,00 USD, lãi đã thực hiện +38,20 USD, lãi chưa thực hiện +58,80 USD, NAV 1.097,00 USD tại 2026-10-15; phân bổ DEMO 32,82% và tiền mặt 67,18%. Đối chiếu TWR 0,00% ở ca giá đứng yên có NAV đầu kỳ và MDD 25,00%. |
 
-## Đề xuất phạm vi cần Decision Owner quyết định
+## Quyết định phạm vi đã chốt · T01-01
 
-| Vấn đề | Trạng thái hiện tại | Đề xuất cần quyết định |
-| --- | --- | --- |
-| Người dùng nhập nhầm giao dịch | T02 đang thiết kế sổ chỉ thêm; chưa có API sửa hoặc xóa. Một giao dịch được ghi thành công có thể ảnh hưởng toàn bộ số dư và chỉ số về sau. | Quyết định có thêm luồng **đảo giao dịch và ghi giao dịch điều chỉnh có lưu dấu vết** vào bản cốt lõi hay giữ sổ chỉ thêm và xử lý sai sót ngoài giao diện. Nếu duyệt, TV2 cập nhật OpenAPI/T08 và TV1 cập nhật form/lịch sử trước khi code. Đây là đề xuất, chưa tự mở rộng phạm vi. |
+| Quyết định của Decision Owner | Hành vi trong bản cốt lõi |
+| --- | --- |
+| Giữ sổ giao dịch chỉ thêm. Giao dịch đã ghi thành công được giữ nguyên. Sửa, xóa, đảo hoặc điều chỉnh giao dịch nhập nhầm được xem xét sau bản cốt lõi. | WF-03 chỉ cho ghi giao dịch mới. Không hiển thị thao tác sửa, xóa, đảo hoặc điều chỉnh trên form hay sổ. Lỗi nhập liệu có thể sửa trước khi lưu thành công; bản ghi đã lưu không thay đổi trong phạm vi cốt lõi. |
 
 ## Kịch bản bàn giao cho TV3 (`QA_TESTER`)
 
@@ -134,6 +134,7 @@ TV1 đã đi lần lượt từ UC-01 đến UC-06 và so từng bước với w
 | Tạo danh mục USD | Mô tả là tùy chọn; danh mục mới có `transaction_count=0` thì hiện **Chưa có giao dịch** và **Thêm giao dịch**. | UC-04, WF-02 có tên, mô tả tùy chọn, USD, trạng thái trống và lỗi. |
 | Nạp tiền → mua | Sau khi nạp 1.000 USD rồi mua 5 × 100 USD với phí 2 USD: còn 498 USD tiền mặt, 5 cổ phần và 502 USD giá vốn. | UC-05 và WF-03 nêu trường, đơn vị và dữ liệu cập nhật sau khi lưu; phép tính đã đối chiếu với fixture. |
 | Bán | Sau khi bán 2 × 120 USD với phí 1 USD: còn 3 cổ phần, 737 USD tiền mặt, +38,20 USD lãi đã thực hiện và 301,20 USD giá vốn. | Đã tính tay và đối chiếu với `accounting_basic.json`, `dashboard-mau.json`; giao dịch bị từ chối không đổi sổ. |
+| T01-01 · Sổ chỉ thêm | Giao dịch đã lưu thành công không sửa, xóa, đảo hoặc điều chỉnh trong bản cốt lõi; lỗi nhập được sửa trước khi lưu. | UC-05, quyết định phạm vi và WF-03 thống nhất; liên kết UC-05 ↔ WF-03 đã rà. TV2 còn câu hỏi về chống gửi trùng, không còn yêu cầu API sửa sai. |
 | Xem Dashboard | NAV 1.097,00 USD, tiền mặt 737,00 USD, lãi đã thực hiện lũy kế +38,20 USD, lãi chưa thực hiện +58,80 USD tại 2026-10-15; nguồn `fixture`. | Wireframe nêu `as_of`, `period`, `price_source`, đơn vị, trạng thái, giá thiếu và giới hạn của dữ liệu mẫu. |
 | Dữ liệu chưa đủ | `0%` hợp lệ hiển thị `0,00%`; `null` hiển thị **—** kèm lý do; giá thiếu có mã và ngày; hết phiên thì xóa dữ liệu riêng tư trên màn hình. | WF-01/WF-04 có ví dụ trạng thái và hành vi tương ứng. |
 

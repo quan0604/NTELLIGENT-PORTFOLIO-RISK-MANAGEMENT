@@ -47,6 +47,8 @@ TV3 có thể đi qua các màn hình dưới đây theo [Use Case và kịch b�
 
 ## WF-03 Form giao dịch
 
+Form này thực hiện luồng ghi giao dịch tại [UC-05](srs-use-case.md#uc-05-ghi-giao-dịch-và-xem-nắm-giữ). Sổ giao dịch của bản cốt lõi chỉ thêm: giao dịch đã lưu thành công được giữ nguyên; giao diện không có thao tác sửa, xóa, đảo hoặc điều chỉnh. Quyết định này đã được Decision Owner chốt trong [SRS](srs-use-case.md).
+
 ~~~text
 ┌─ Danh mục demo › Thêm giao dịch (USD) ────────────────┐
 │ [Thông báo lưu, lỗi chung hoặc kết quả chưa xác nhận] │
@@ -68,7 +70,7 @@ TV3 có thể đi qua các màn hình dưới đây theo [Use Case và kịch b�
 | Nạp / rút / phí | `amount` (USD) | Số tiền không hợp lệ; rút hoặc phí làm số dư âm thì API từ chối. |
 | Cổ tức tiền mặt | `amount` (USD), `symbol` tùy chọn | Số tiền không hợp lệ hoặc ngày bị từ chối. |
 
-Chỉ hiện các trường hợp lệ theo loại đã chọn: API type là `deposit`, `withdrawal`, `buy`, `sell`, `fee` hoặc `dividend`. Không gửi trường bị cấm theo loại; `sequence` do API cấp, không phải ô nhập. Trong lúc lưu, hiện **Đang lưu…** và khóa nút. Lỗi trường dùng phản hồi `422`; lỗi số dư/lượng dùng `409` với ngày đầu tiên bị ảnh hưởng. Ví dụ: “Số lượng nắm giữ không đủ để bán. Chỉ còn 3 DEMO vào ngày 2026-10-15.” Sau khi lưu thành công, mở sổ và cập nhật nắm giữ. Nếu mất kết nối, hiển thị “Chưa xác nhận được kết quả. Tải lại sổ giao dịch trước khi gửi lại.” Hợp đồng T02 hiện không có sửa/xóa giao dịch; xem quyết định phạm vi trong SRS.
+Chỉ hiện các trường hợp lệ theo loại đã chọn: API type là `deposit`, `withdrawal`, `buy`, `sell`, `fee` hoặc `dividend`. Không gửi trường bị cấm theo loại; `sequence` do API cấp, không phải ô nhập. Trong lúc lưu, hiện **Đang lưu…** và khóa nút. Lỗi trường dùng phản hồi `422`; lỗi số dư/lượng dùng `409` với ngày đầu tiên bị ảnh hưởng. Ví dụ: “Số lượng nắm giữ không đủ để bán. Chỉ còn 3 DEMO vào ngày 2026-10-15.” Sau khi lưu thành công, mở sổ và cập nhật nắm giữ; bản ghi không sửa/xóa được trong phạm vi cốt lõi. Nếu mất kết nối, hiển thị “Chưa xác nhận được kết quả. Tải lại sổ giao dịch trước khi gửi lại.” TV2 cần chốt cơ chế chống gửi trùng; câu hỏi về ngày XNYS, dòng tiền ngoài phiên, kỳ và trạng thái thiếu dữ liệu nằm trong [phần phối hợp SRS](srs-use-case.md#các-câu-hỏi-cần-chốt-trước-khi-nối-api).
 
 ## WF-04 Dashboard
 
