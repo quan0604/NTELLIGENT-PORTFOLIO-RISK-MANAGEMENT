@@ -356,3 +356,17 @@ def test_inactive_account_runs_one_password_verify_before_401(
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "invalid_credentials"
     assert len(calls) == 1
+
+
+def test_foreign_origin_403_matches_contract_for_register_and_login(new_client: Callable[..., TestClient]) -> None:
+    from tests.contract import assert_matches_contract
+
+    client = new_client()
+    register_response = register(client, EMAIL_A, PASSWORD_A, origin="https://trang-la.example.com")
+    assert register_response.status_code == 403
+    assert register_response.json()["error"]["code"] == "csrf_failed"
+    assert_matches_contract("registerUser", 403, register_response)
+
+    login_response = login(client, EMAIL_A, PASSWORD_A, origin="https://trang-la.example.com")
+    assert login_response.status_code == 403
+    assert_matches_contract("loginUser", 403, login_response)
