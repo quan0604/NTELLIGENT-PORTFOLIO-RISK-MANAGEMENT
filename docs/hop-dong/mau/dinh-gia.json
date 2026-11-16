@@ -1,5 +1,5 @@
 {
-  "mo_ta": "Phản hồi mẫu cho định giá, hiệu suất, phân bổ, trạng thái giá và đồng bộ giá (T11, planned). Mọi số tiền và tỷ lệ được tính lại bằng Decimal từ ba kịch bản cố định. Kịch bản A: nạp 1.000 ngày 13/10; mua 5 DEMO giá 100 phí 2 ngày 14/10; bán 2 DEMO giá 120 phí 1 ngày 15/10. Kịch bản B là A cộng bán nốt 3 DEMO giá 120 phí 0 và rút 1.097 ngày 15/10, nạp 500 ngày 16/10. Kịch bản C là A nhưng không có giá DEMO ngày 14/10. Quy ước: tiền làm tròn HALF_UP đến 2 chữ số; tỷ lệ theo phần trăm, làm tròn HALF_UP đến 2 chữ số; lợi suất ngày là (NAV cuối phiên − dòng vốn ròng) / NAV phiên XNYS trước − 1; TWR là lãi kép các lợi suất hợp lệ. Giá DEMO ngày 14/10 trong kịch bản A là mô phỏng (100,00), giá 15/10 là fixture (120,00), nên is_simulated là true. Số liệu trong ca này dùng để kiểm tra hợp đồng, không phải số liệu thị trường thật.",
+  "mo_ta": "Phản hồi mẫu cho định giá, hiệu suất, phân bổ, trạng thái giá và đồng bộ giá (T11, planned). Mọi số tiền và tỷ lệ được tính lại bằng Decimal từ ba kịch bản cố định. Kịch bản A: nạp 1.000 ngày 13/10; mua 5 DEMO giá 100 phí 2 ngày 14/10; bán 2 DEMO giá 120 phí 1 ngày 15/10. Kịch bản B là A cộng bán nốt 3 DEMO giá 120 phí 0 và rút 1.097 ngày 15/10, nạp 500 ngày 16/10. Kịch bản C là A nhưng không có giá DEMO ngày 14/10. Quy ước: tiền làm tròn HALF_UP đến 2 chữ số; tỷ lệ theo phần trăm, làm tròn HALF_UP đến 2 chữ số; lợi suất ngày là (NAV cuối phiên − dòng vốn ròng) / NAV phiên XNYS trước − 1; TWR là lãi kép các lợi suất hợp lệ. Giá DEMO ngày 14/10 trong kịch bản A là mô phỏng (100,00), giá 15/10 là fixture (120,00), nên is_simulated là true. Số liệu trong ca này dùng để kiểm tra hợp đồng, không phải số liệu thị trường thật. Kịch bản D: nạp 1.000 ngày 13/10; mua 5 DEMO giá 100 phí 2 ngày 14/10; không có giá DEMO ngày 15/10; giá 120 từ 16/10 đến 30/10; giá 126 từ 02/11; as_of 17/11. Kịch bản E: kịch bản A cộng mua 2 DEMO-B (không có ngành) giá 50 ngày 14/10; giá DEMO-B 55 ngày 15/10. Quy tắc vòng 2: NAV bằng 0 khi đã có giao dịch là ok ở Valuation và Allocation; no_nav_baseline chỉ dùng cho TWR và MDD.",
   "examples": [
     {
       "name": "Định giá: đủ giá, có vị thế và tiền mặt",
@@ -64,7 +64,10 @@
           }
         ],
         "missing_prices": [
-          {"symbol": "DEMO", "date": "2026-10-15"}
+          {
+            "symbol": "DEMO",
+            "date": "2026-10-15"
+          }
         ],
         "missing_prices_total": 1
       }
@@ -119,13 +122,13 @@
       "name": "Định giá: NAV về 0 sau khi rút hết",
       "operationId": "getValuation",
       "status": 200,
-      "ghi_chu": "Kịch bản B tại 15/10 sau khi rút 1.097,00. NAV = 1.097 − 1.097 = 0. Chưa có vị thế. Lãi đã thực hiện 97,00 vẫn còn.",
+      "ghi_chu": "Kịch bản B tại 15/10 sau khi rút 1.097,00. NAV = 1.097 − 1.097 = 0. Đã có giao dịch nên trạng thái là ok, không phải no_data. Chưa có vị thế. Lãi đã thực hiện 97,00 vẫn còn.",
       "response": {
         "portfolio_id": "c7a1e9f2-3b4d-4e5f-8a6b-9c0d1e2f3a44",
         "currency": "USD",
         "as_of": "2026-10-15",
-        "data_status": "no_data",
-        "data_reason": "no_nav_baseline",
+        "data_status": "ok",
+        "data_reason": null,
         "price_source": null,
         "is_simulated": false,
         "nav": "0.00",
@@ -148,7 +151,11 @@
           "code": "validation_error",
           "message": "Dữ liệu không hợp lệ.",
           "details": [
-            {"field": "as_of", "code": "in_future", "message": "Ngày chốt không được sau hôm nay theo giờ New York."}
+            {
+              "field": "as_of",
+              "code": "in_future",
+              "message": "Ngày chốt không được sau hôm nay theo giờ New York."
+            }
           ],
           "request_id": "req_01JCAAAAD1"
         }
@@ -176,18 +183,46 @@
         "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
         "currency": "USD",
         "as_of": "2026-10-15",
-        "period": {"type": "ALL", "start": "2026-10-13", "end": "2026-10-15"},
+        "period": {
+          "type": "ALL",
+          "start": "2026-10-13",
+          "end": "2026-10-15"
+        },
         "price_source": "fixture",
         "is_simulated": true,
         "data_status": "ok",
         "data_reason": null,
-        "twr": {"value": "9.70", "unit": "percent", "status": "ok", "reason": null, "observations": 2},
+        "twr": {
+          "value": "9.70",
+          "unit": "percent",
+          "status": "ok",
+          "reason": null,
+          "observations": 2
+        },
         "net_cash_flow_total": "1000.00",
-        "baseline": {"date": "2026-10-12", "nav": "0.00"},
+        "baseline": {
+          "date": "2026-10-12",
+          "nav": "0.00"
+        },
         "series": [
-          {"date": "2026-10-13", "nav": "1000.00", "net_cash_flow": "1000.00", "daily_return": null},
-          {"date": "2026-10-14", "nav": "998.00", "net_cash_flow": "0.00", "daily_return": "-0.20"},
-          {"date": "2026-10-15", "nav": "1097.00", "net_cash_flow": "0.00", "daily_return": "9.92"}
+          {
+            "date": "2026-10-13",
+            "nav": "1000.00",
+            "net_cash_flow": "1000.00",
+            "daily_return": null
+          },
+          {
+            "date": "2026-10-14",
+            "nav": "998.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "-0.20"
+          },
+          {
+            "date": "2026-10-15",
+            "nav": "1097.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "9.92"
+          }
         ],
         "missing_prices": [],
         "missing_prices_total": 0
@@ -197,23 +232,51 @@
       "name": "Hiệu suất 1M: đủ giá",
       "operationId": "getPerformance",
       "status": 200,
-      "ghi_chu": "as_of 15/10, kỳ 1M bắt đầu 15/09 (lùi một tháng lịch, giữ ngày 15). Baseline là NAV phiên 14/09, chưa có giao dịch nên bằng 0. Series chỉ gồm từ max(15/09, 13/10) = 13/10, nên số liệu giống kỳ ALL. Khác ở period.start và baseline.",
+      "ghi_chu": "as_of 15/10, kỳ 1M có start theo lịch 15/09. Start hiệu lực là max(15/09, 13/10) = 13/10 vì danh mục mở từ 13/10. Baseline là phiên 12/10, NAV 0,00. Số liệu giống kỳ ALL.",
       "response": {
         "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
         "currency": "USD",
         "as_of": "2026-10-15",
-        "period": {"type": "1M", "start": "2026-09-15", "end": "2026-10-15"},
+        "period": {
+          "type": "1M",
+          "start": "2026-10-13",
+          "end": "2026-10-15"
+        },
         "price_source": "fixture",
         "is_simulated": true,
         "data_status": "ok",
         "data_reason": null,
-        "twr": {"value": "9.70", "unit": "percent", "status": "ok", "reason": null, "observations": 2},
+        "twr": {
+          "value": "9.70",
+          "unit": "percent",
+          "status": "ok",
+          "reason": null,
+          "observations": 2
+        },
         "net_cash_flow_total": "1000.00",
-        "baseline": {"date": "2026-09-14", "nav": "0.00"},
+        "baseline": {
+          "date": "2026-10-12",
+          "nav": "0.00"
+        },
         "series": [
-          {"date": "2026-10-13", "nav": "1000.00", "net_cash_flow": "1000.00", "daily_return": null},
-          {"date": "2026-10-14", "nav": "998.00", "net_cash_flow": "0.00", "daily_return": "-0.20"},
-          {"date": "2026-10-15", "nav": "1097.00", "net_cash_flow": "0.00", "daily_return": "9.92"}
+          {
+            "date": "2026-10-13",
+            "nav": "1000.00",
+            "net_cash_flow": "1000.00",
+            "daily_return": null
+          },
+          {
+            "date": "2026-10-14",
+            "nav": "998.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "-0.20"
+          },
+          {
+            "date": "2026-10-15",
+            "nav": "1097.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "9.92"
+          }
         ],
         "missing_prices": [],
         "missing_prices_total": 0
@@ -223,23 +286,51 @@
       "name": "Hiệu suất 3M: đủ giá",
       "operationId": "getPerformance",
       "status": 200,
-      "ghi_chu": "as_of 15/10, kỳ 3M bắt đầu 15/07. Baseline là NAV phiên 14/07 (phiên làm việc gần nhất trước 15/07), bằng 0. Số liệu giống kỳ ALL.",
+      "ghi_chu": "as_of 15/10, kỳ 3M có start theo lịch 15/07. Start hiệu lực là max(15/07, 13/10) = 13/10 vì danh mục mở từ 13/10. Baseline là phiên 12/10, NAV 0,00. Số liệu giống kỳ ALL.",
       "response": {
         "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
         "currency": "USD",
         "as_of": "2026-10-15",
-        "period": {"type": "3M", "start": "2026-07-15", "end": "2026-10-15"},
+        "period": {
+          "type": "3M",
+          "start": "2026-10-13",
+          "end": "2026-10-15"
+        },
         "price_source": "fixture",
         "is_simulated": true,
         "data_status": "ok",
         "data_reason": null,
-        "twr": {"value": "9.70", "unit": "percent", "status": "ok", "reason": null, "observations": 2},
+        "twr": {
+          "value": "9.70",
+          "unit": "percent",
+          "status": "ok",
+          "reason": null,
+          "observations": 2
+        },
         "net_cash_flow_total": "1000.00",
-        "baseline": {"date": "2026-07-14", "nav": "0.00"},
+        "baseline": {
+          "date": "2026-10-12",
+          "nav": "0.00"
+        },
         "series": [
-          {"date": "2026-10-13", "nav": "1000.00", "net_cash_flow": "1000.00", "daily_return": null},
-          {"date": "2026-10-14", "nav": "998.00", "net_cash_flow": "0.00", "daily_return": "-0.20"},
-          {"date": "2026-10-15", "nav": "1097.00", "net_cash_flow": "0.00", "daily_return": "9.92"}
+          {
+            "date": "2026-10-13",
+            "nav": "1000.00",
+            "net_cash_flow": "1000.00",
+            "daily_return": null
+          },
+          {
+            "date": "2026-10-14",
+            "nav": "998.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "-0.20"
+          },
+          {
+            "date": "2026-10-15",
+            "nav": "1097.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "9.92"
+          }
         ],
         "missing_prices": [],
         "missing_prices_total": 0
@@ -249,23 +340,51 @@
       "name": "Hiệu suất YTD: đủ giá",
       "operationId": "getPerformance",
       "status": 200,
-      "ghi_chu": "as_of 15/10, kỳ YTD bắt đầu 01/01/2026. Baseline là NAV phiên 31/12/2025 (phiên làm việc cuối năm 2025), bằng 0. Số liệu giống kỳ ALL.",
+      "ghi_chu": "as_of 15/10, kỳ YTD có start theo lịch 01/01/2026. Start hiệu lực là max(01/01/2026, 13/10) = 13/10 vì danh mục mở từ 13/10. Baseline là phiên 12/10, NAV 0,00. Số liệu giống kỳ ALL.",
       "response": {
         "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
         "currency": "USD",
         "as_of": "2026-10-15",
-        "period": {"type": "YTD", "start": "2026-01-01", "end": "2026-10-15"},
+        "period": {
+          "type": "YTD",
+          "start": "2026-10-13",
+          "end": "2026-10-15"
+        },
         "price_source": "fixture",
         "is_simulated": true,
         "data_status": "ok",
         "data_reason": null,
-        "twr": {"value": "9.70", "unit": "percent", "status": "ok", "reason": null, "observations": 2},
+        "twr": {
+          "value": "9.70",
+          "unit": "percent",
+          "status": "ok",
+          "reason": null,
+          "observations": 2
+        },
         "net_cash_flow_total": "1000.00",
-        "baseline": {"date": "2025-12-31", "nav": "0.00"},
+        "baseline": {
+          "date": "2026-10-12",
+          "nav": "0.00"
+        },
         "series": [
-          {"date": "2026-10-13", "nav": "1000.00", "net_cash_flow": "1000.00", "daily_return": null},
-          {"date": "2026-10-14", "nav": "998.00", "net_cash_flow": "0.00", "daily_return": "-0.20"},
-          {"date": "2026-10-15", "nav": "1097.00", "net_cash_flow": "0.00", "daily_return": "9.92"}
+          {
+            "date": "2026-10-13",
+            "nav": "1000.00",
+            "net_cash_flow": "1000.00",
+            "daily_return": null
+          },
+          {
+            "date": "2026-10-14",
+            "nav": "998.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "-0.20"
+          },
+          {
+            "date": "2026-10-15",
+            "nav": "1097.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "9.92"
+          }
         ],
         "missing_prices": [],
         "missing_prices_total": 0
@@ -280,18 +399,46 @@
         "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
         "currency": "USD",
         "as_of": "2026-10-15",
-        "period": {"type": "ALL", "start": "2026-10-13", "end": "2026-10-15"},
+        "period": {
+          "type": "ALL",
+          "start": "2026-10-13",
+          "end": "2026-10-15"
+        },
         "price_source": "mixed",
         "is_simulated": true,
         "data_status": "ok",
         "data_reason": null,
-        "twr": {"value": "9.70", "unit": "percent", "status": "ok", "reason": null, "observations": 2},
+        "twr": {
+          "value": "9.70",
+          "unit": "percent",
+          "status": "ok",
+          "reason": null,
+          "observations": 2
+        },
         "net_cash_flow_total": "1000.00",
-        "baseline": {"date": "2026-10-12", "nav": "0.00"},
+        "baseline": {
+          "date": "2026-10-12",
+          "nav": "0.00"
+        },
         "series": [
-          {"date": "2026-10-13", "nav": "1000.00", "net_cash_flow": "1000.00", "daily_return": null},
-          {"date": "2026-10-14", "nav": "998.00", "net_cash_flow": "0.00", "daily_return": "-0.20"},
-          {"date": "2026-10-15", "nav": "1097.00", "net_cash_flow": "0.00", "daily_return": "9.92"}
+          {
+            "date": "2026-10-13",
+            "nav": "1000.00",
+            "net_cash_flow": "1000.00",
+            "daily_return": null
+          },
+          {
+            "date": "2026-10-14",
+            "nav": "998.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "-0.20"
+          },
+          {
+            "date": "2026-10-15",
+            "nav": "1097.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "9.92"
+          }
         ],
         "missing_prices": [],
         "missing_prices_total": 0
@@ -306,21 +453,52 @@
         "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
         "currency": "USD",
         "as_of": "2026-10-15",
-        "period": {"type": "ALL", "start": "2026-10-13", "end": "2026-10-15"},
+        "period": {
+          "type": "ALL",
+          "start": "2026-10-13",
+          "end": "2026-10-15"
+        },
         "price_source": "fixture",
         "is_simulated": true,
         "data_status": "missing_prices",
         "data_reason": "missing_prices",
-        "twr": {"value": null, "unit": "percent", "status": "missing_prices", "reason": "missing_prices", "observations": 0},
+        "twr": {
+          "value": null,
+          "unit": "percent",
+          "status": "missing_prices",
+          "reason": "missing_prices",
+          "observations": 0
+        },
         "net_cash_flow_total": "1000.00",
-        "baseline": {"date": "2026-10-12", "nav": "0.00"},
+        "baseline": {
+          "date": "2026-10-12",
+          "nav": "0.00"
+        },
         "series": [
-          {"date": "2026-10-13", "nav": "1000.00", "net_cash_flow": "1000.00", "daily_return": null},
-          {"date": "2026-10-14", "nav": null, "net_cash_flow": "0.00", "daily_return": null},
-          {"date": "2026-10-15", "nav": "1097.00", "net_cash_flow": "0.00", "daily_return": null}
+          {
+            "date": "2026-10-13",
+            "nav": "1000.00",
+            "net_cash_flow": "1000.00",
+            "daily_return": null
+          },
+          {
+            "date": "2026-10-14",
+            "nav": null,
+            "net_cash_flow": "0.00",
+            "daily_return": null
+          },
+          {
+            "date": "2026-10-15",
+            "nav": "1097.00",
+            "net_cash_flow": "0.00",
+            "daily_return": null
+          }
         ],
         "missing_prices": [
-          {"symbol": "DEMO", "date": "2026-10-14"}
+          {
+            "symbol": "DEMO",
+            "date": "2026-10-14"
+          }
         ],
         "missing_prices_total": 1
       }
@@ -334,14 +512,27 @@
         "portfolio_id": "b1f5c2d4-0a6e-4f3b-9c21-7e8d5a4b3c22",
         "currency": "USD",
         "as_of": "2026-10-15",
-        "period": {"type": "ALL", "start": "2026-10-15", "end": "2026-10-15"},
+        "period": {
+          "type": "ALL",
+          "start": "2026-10-15",
+          "end": "2026-10-15"
+        },
         "price_source": null,
         "is_simulated": false,
         "data_status": "no_data",
         "data_reason": "no_transactions",
-        "twr": {"value": null, "unit": "percent", "status": "no_data", "reason": "no_transactions", "observations": 0},
+        "twr": {
+          "value": null,
+          "unit": "percent",
+          "status": "no_data",
+          "reason": "no_transactions",
+          "observations": 0
+        },
         "net_cash_flow_total": "0.00",
-        "baseline": {"date": "2026-10-14", "nav": "0.00"},
+        "baseline": {
+          "date": "2026-10-14",
+          "nav": "0.00"
+        },
         "series": [],
         "missing_prices": [],
         "missing_prices_total": 0
@@ -356,19 +547,52 @@
         "portfolio_id": "c7a1e9f2-3b4d-4e5f-8a6b-9c0d1e2f3a44",
         "currency": "USD",
         "as_of": "2026-10-16",
-        "period": {"type": "ALL", "start": "2026-10-13", "end": "2026-10-16"},
+        "period": {
+          "type": "ALL",
+          "start": "2026-10-13",
+          "end": "2026-10-16"
+        },
         "price_source": "fixture",
         "is_simulated": true,
         "data_status": "no_data",
         "data_reason": "no_nav_baseline",
-        "twr": {"value": null, "unit": "percent", "status": "no_data", "reason": "no_nav_baseline", "observations": 2},
+        "twr": {
+          "value": null,
+          "unit": "percent",
+          "status": "no_data",
+          "reason": "no_nav_baseline",
+          "observations": 2
+        },
         "net_cash_flow_total": "403.00",
-        "baseline": {"date": "2026-10-12", "nav": "0.00"},
+        "baseline": {
+          "date": "2026-10-12",
+          "nav": "0.00"
+        },
         "series": [
-          {"date": "2026-10-13", "nav": "1000.00", "net_cash_flow": "1000.00", "daily_return": null},
-          {"date": "2026-10-14", "nav": "998.00", "net_cash_flow": "0.00", "daily_return": "-0.20"},
-          {"date": "2026-10-15", "nav": "0.00", "net_cash_flow": "-1097.00", "daily_return": "9.92"},
-          {"date": "2026-10-16", "nav": "500.00", "net_cash_flow": "500.00", "daily_return": null}
+          {
+            "date": "2026-10-13",
+            "nav": "1000.00",
+            "net_cash_flow": "1000.00",
+            "daily_return": null
+          },
+          {
+            "date": "2026-10-14",
+            "nav": "998.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "-0.20"
+          },
+          {
+            "date": "2026-10-15",
+            "nav": "0.00",
+            "net_cash_flow": "-1097.00",
+            "daily_return": "9.92"
+          },
+          {
+            "date": "2026-10-16",
+            "nav": "500.00",
+            "net_cash_flow": "500.00",
+            "daily_return": null
+          }
         ],
         "missing_prices": [],
         "missing_prices_total": 0
@@ -390,9 +614,23 @@
         "data_reason": null,
         "nav": "1097.00",
         "items": [
-          {"key": "DEMO", "label": "DEMO", "value": "360.00", "weight": {"value": "32.82", "unit": "percent"}}
+          {
+            "key": "DEMO",
+            "label": "DEMO",
+            "value": "360.00",
+            "weight": {
+              "value": "32.82",
+              "unit": "percent"
+            }
+          }
         ],
-        "cash": {"value": "737.00", "weight": {"value": "67.18", "unit": "percent"}},
+        "cash": {
+          "value": "737.00",
+          "weight": {
+            "value": "67.18",
+            "unit": "percent"
+          }
+        },
         "missing_prices": [],
         "missing_prices_total": 0
       }
@@ -413,20 +651,34 @@
         "data_reason": null,
         "nav": "1097.00",
         "items": [
-          {"key": "stock", "label": "Cổ phiếu", "value": "360.00", "weight": {"value": "32.82", "unit": "percent"}}
+          {
+            "key": "stock",
+            "label": "Cổ phiếu",
+            "value": "360.00",
+            "weight": {
+              "value": "32.82",
+              "unit": "percent"
+            }
+          }
         ],
-        "cash": {"value": "737.00", "weight": {"value": "67.18", "unit": "percent"}},
+        "cash": {
+          "value": "737.00",
+          "weight": {
+            "value": "67.18",
+            "unit": "percent"
+          }
+        },
         "missing_prices": [],
         "missing_prices_total": 0
       }
     },
     {
-      "name": "Phân bổ theo ngành: mã chưa có ngành",
+      "name": "Phân bổ theo ngành: có một mã không có ngành",
       "operationId": "getAllocation",
       "status": 200,
-      "ghi_chu": "Giả định DEMO chưa có ngành trong danh mục. Bộ mẫu T08 (asset_catalog_t08.json) gán DEMO ngành Information Technology, nên ví dụ này cần chốt trước khi dùng để nghiệm thu. Số liệu tính như phân bổ theo mã.",
+      "ghi_chu": "Kịch bản E tại 15/10. DEMO (Information Technology, theo asset_catalog_t08.json) 5 × 120 = 600,00. DEMO-B không có ngành (sector null) 2 × 55 = 110,00, nhóm unclassified với nhãn \"Chưa phân loại\". Tiền mặt 398,00, NAV 1.108,00. Tỷ trọng: 54,15 + 9,93 + 35,92 = 100,00. Số liệu tính bằng Decimal.",
       "response": {
-        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "portfolio_id": "e0a1b2c3-d4e5-4f60-8a71-b2c3d4e5f607",
         "currency": "USD",
         "as_of": "2026-10-15",
         "dimension": "sector",
@@ -434,11 +686,34 @@
         "is_simulated": true,
         "data_status": "ok",
         "data_reason": null,
-        "nav": "1097.00",
+        "nav": "1108.00",
         "items": [
-          {"key": "unclassified", "label": "Chưa phân ngành", "value": "360.00", "weight": {"value": "32.82", "unit": "percent"}}
+          {
+            "key": "Information Technology",
+            "label": "Information Technology",
+            "value": "600.00",
+            "weight": {
+              "value": "54.15",
+              "unit": "percent"
+            }
+          },
+          {
+            "key": "unclassified",
+            "label": "Chưa phân loại",
+            "value": "110.00",
+            "weight": {
+              "value": "9.93",
+              "unit": "percent"
+            }
+          }
         ],
-        "cash": {"value": "737.00", "weight": {"value": "67.18", "unit": "percent"}},
+        "cash": {
+          "value": "398.00",
+          "weight": {
+            "value": "35.92",
+            "unit": "percent"
+          }
+        },
         "missing_prices": [],
         "missing_prices_total": 0
       }
@@ -459,11 +734,28 @@
         "data_reason": "missing_prices",
         "nav": null,
         "items": [
-          {"key": "DEMO", "label": "DEMO", "value": null, "weight": {"value": null, "unit": "percent"}}
+          {
+            "key": "DEMO",
+            "label": "DEMO",
+            "value": null,
+            "weight": {
+              "value": null,
+              "unit": "percent"
+            }
+          }
         ],
-        "cash": {"value": "498.00", "weight": {"value": null, "unit": "percent"}},
+        "cash": {
+          "value": "498.00",
+          "weight": {
+            "value": null,
+            "unit": "percent"
+          }
+        },
         "missing_prices": [
-          {"symbol": "DEMO", "date": "2026-10-14"}
+          {
+            "symbol": "DEMO",
+            "date": "2026-10-14"
+          }
         ],
         "missing_prices_total": 1
       }
@@ -472,7 +764,7 @@
       "name": "Phân bổ: NAV về 0 sau khi rút hết",
       "operationId": "getAllocation",
       "status": 200,
-      "ghi_chu": "Kịch bản B tại 15/10 sau khi rút 1.097,00. Không còn vị thế nên items rỗng và mọi tỷ trọng là null.",
+      "ghi_chu": "Kịch bản B tại 15/10 sau khi rút 1.097,00. Đã có giao dịch nên trạng thái là ok. NAV là \"0.00\" nên mọi tỷ trọng là null, items rỗng.",
       "response": {
         "portfolio_id": "c7a1e9f2-3b4d-4e5f-8a6b-9c0d1e2f3a44",
         "currency": "USD",
@@ -480,11 +772,17 @@
         "dimension": "symbol",
         "price_source": null,
         "is_simulated": false,
-        "data_status": "no_data",
-        "data_reason": "no_nav_baseline",
+        "data_status": "ok",
+        "data_reason": null,
         "nav": "0.00",
         "items": [],
-        "cash": {"value": "0.00", "weight": {"value": null, "unit": "percent"}},
+        "cash": {
+          "value": "0.00",
+          "weight": {
+            "value": null,
+            "unit": "percent"
+          }
+        },
         "missing_prices": [],
         "missing_prices_total": 0
       }
@@ -505,7 +803,13 @@
         "data_reason": null,
         "nav": "1097.00",
         "items": [],
-        "cash": {"value": "1097.00", "weight": {"value": "100.00", "unit": "percent"}},
+        "cash": {
+          "value": "1097.00",
+          "weight": {
+            "value": "100.00",
+            "unit": "percent"
+          }
+        },
         "missing_prices": [],
         "missing_prices_total": 0
       }
@@ -514,26 +818,32 @@
       "name": "Trạng thái giá: đã đủ đến phiên kỳ vọng",
       "operationId": "getPriceStatus",
       "status": 200,
-      "ghi_chu": "Hôm nay theo giờ New York là 15/10/2026. Phiên kỳ vọng là 15/10, giá mới nhất cũng là 15/10, nên không cũ.",
+      "ghi_chu": "Hôm nay theo giờ New York là 15/10/2026. Phiên kỳ vọng là 14/10 (phiên trước hôm nay). Giá mới nhất là 15/10, nên không cũ.",
       "response": {
         "latest_session_date": "2026-10-15",
-        "expected_session_date": "2026-10-15",
+        "expected_session_date": "2026-10-14",
         "is_stale": false,
         "price_source": "fixture",
-        "last_sync": {"status": "success", "finished_at": "2026-10-15T22:05:00Z"}
+        "last_sync": {
+          "status": "success",
+          "finished_at": "2026-10-15T22:05:00Z"
+        }
       }
     },
     {
       "name": "Trạng thái giá: cũ hơn phiên kỳ vọng",
       "operationId": "getPriceStatus",
       "status": 200,
-      "ghi_chu": "Hôm nay là 16/10/2026 (thứ Sáu), phiên kỳ vọng là 16/10, nhưng giá mới nhất chỉ đến 15/10. is_stale là true.",
+      "ghi_chu": "Hôm nay là 16/10/2026 (thứ Sáu). Phiên kỳ vọng là 15/10, nhưng giá mới nhất chỉ đến 14/10. is_stale là true.",
       "response": {
-        "latest_session_date": "2026-10-15",
-        "expected_session_date": "2026-10-16",
+        "latest_session_date": "2026-10-14",
+        "expected_session_date": "2026-10-15",
         "is_stale": true,
         "price_source": "fixture",
-        "last_sync": {"status": "success", "finished_at": "2026-10-15T22:05:00Z"}
+        "last_sync": {
+          "status": "success",
+          "finished_at": "2026-10-15T22:05:00Z"
+        }
       }
     },
     {
@@ -543,7 +853,7 @@
       "ghi_chu": "Chưa có dòng nào trong price_history nên latest_session_date là null, is_stale là true, price_source là null.",
       "response": {
         "latest_session_date": null,
-        "expected_session_date": "2026-10-15",
+        "expected_session_date": "2026-10-14",
         "is_stale": true,
         "price_source": null,
         "last_sync": null
@@ -583,7 +893,10 @@
             "records_upserted": 40,
             "records_rejected": 1,
             "missing": [
-              {"symbol": "DEMO", "date": "2026-10-12"}
+              {
+                "symbol": "DEMO",
+                "date": "2026-10-12"
+              }
             ],
             "last_error": "Dòng 12: giá đóng cửa không hợp lệ"
           },
@@ -614,7 +927,11 @@
           "code": "validation_error",
           "message": "Dữ liệu không hợp lệ.",
           "details": [
-            {"field": "limit", "code": "out_of_range", "message": "Giới hạn từ 1 đến 100."}
+            {
+              "field": "limit",
+              "code": "out_of_range",
+              "message": "Giới hạn từ 1 đến 100."
+            }
           ],
           "request_id": "req_01JCAAAAD3"
         }
@@ -624,7 +941,13 @@
       "name": "Chạy đồng bộ: đã nhận, đang chạy",
       "operationId": "adminStartPriceSync",
       "status": 202,
-      "request": {"symbols": ["SPY"], "start": "2026-09-01", "end": "2026-10-15"},
+      "request": {
+        "symbols": [
+          "SPY"
+        ],
+        "start": "2026-09-01",
+        "end": "2026-10-15"
+      },
       "response": {
         "id": "3c0d0f64-2f4f-4c6a-8e55-0d9b0f6a1c04",
         "trigger": "manual_api",
@@ -645,7 +968,13 @@
       "name": "Chạy đồng bộ: đang có một lần chạy",
       "operationId": "adminStartPriceSync",
       "status": 409,
-      "request": {"symbols": ["SPY"], "start": "2026-09-01", "end": "2026-10-15"},
+      "request": {
+        "symbols": [
+          "SPY"
+        ],
+        "start": "2026-09-01",
+        "end": "2026-10-15"
+      },
       "response": {
         "error": {
           "code": "sync_already_running",
@@ -659,7 +988,13 @@
       "name": "Chạy đồng bộ: chưa cấu hình khóa nhà cung cấp",
       "operationId": "adminStartPriceSync",
       "status": 503,
-      "request": {"symbols": ["SPY"], "start": "2026-09-01", "end": "2026-10-15"},
+      "request": {
+        "symbols": [
+          "SPY"
+        ],
+        "start": "2026-09-01",
+        "end": "2026-10-15"
+      },
       "ghi_chu": "Thiếu TWELVE_DATA_API_KEY trong cấu hình môi trường. Không có dòng nào được ghi vào price_sync_runs.",
       "response": {
         "error": {
@@ -671,16 +1006,76 @@
       }
     },
     {
-      "name": "Chạy đồng bộ: 21 mã vượt giới hạn",
+      "name": "Chạy đồng bộ: 51 mã vượt giới hạn",
       "operationId": "adminStartPriceSync",
       "status": 422,
-      "request": {"symbols": ["S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08", "S09", "S10", "S11", "S12", "S13", "S14", "S15", "S16", "S17", "S18", "S19", "S20", "S21"], "start": "2026-09-01", "end": "2026-10-15"},
+      "request": {
+        "symbols": [
+          "S01",
+          "S02",
+          "S03",
+          "S04",
+          "S05",
+          "S06",
+          "S07",
+          "S08",
+          "S09",
+          "S10",
+          "S11",
+          "S12",
+          "S13",
+          "S14",
+          "S15",
+          "S16",
+          "S17",
+          "S18",
+          "S19",
+          "S20",
+          "S21",
+          "S22",
+          "S23",
+          "S24",
+          "S25",
+          "S26",
+          "S27",
+          "S28",
+          "S29",
+          "S30",
+          "S31",
+          "S32",
+          "S33",
+          "S34",
+          "S35",
+          "S36",
+          "S37",
+          "S38",
+          "S39",
+          "S40",
+          "S41",
+          "S42",
+          "S43",
+          "S44",
+          "S45",
+          "S46",
+          "S47",
+          "S48",
+          "S49",
+          "S50",
+          "S51"
+        ],
+        "start": "2026-09-01",
+        "end": "2026-10-15"
+      },
       "response": {
         "error": {
           "code": "validation_error",
           "message": "Dữ liệu không hợp lệ.",
           "details": [
-            {"field": "symbols", "code": "out_of_range", "message": "Tối đa 20 mã mỗi lần."}
+            {
+              "field": "symbols",
+              "code": "out_of_range",
+              "message": "Tối đa 50 mã mỗi lần."
+            }
           ],
           "request_id": "req_01JCAAAAD6"
         }
@@ -691,17 +1086,449 @@
       "operationId": "adminStartPriceSync",
       "status": 422,
       "nghiep_vu": true,
-      "request": {"symbols": ["SPY"], "start": "2026-09-01", "end": "2026-10-16"},
+      "request": {
+        "symbols": [
+          "SPY"
+        ],
+        "start": "2026-09-01",
+        "end": "2026-10-16"
+      },
       "ghi_chu": "Thân yêu cầu hợp lệ theo schema. Lỗi nằm ở quy tắc nghiệp vụ: hôm nay theo giờ New York là 15/10/2026.",
       "response": {
         "error": {
           "code": "validation_error",
           "message": "Dữ liệu không hợp lệ.",
           "details": [
-            {"field": "end", "code": "in_future", "message": "Ngày kết thúc không được sau hôm nay theo giờ New York."}
+            {
+              "field": "end",
+              "code": "in_future",
+              "message": "Ngày kết thúc không được sau hôm nay theo giờ New York."
+            }
           ],
           "request_id": "req_01JCAAAAD7"
         }
+      }
+    },
+    {
+      "name": "Chạy đồng bộ: mã trùng",
+      "operationId": "adminStartPriceSync",
+      "status": 422,
+      "nghiep_vu": true,
+      "request": {
+        "symbols": [
+          "SPY",
+          "SPY"
+        ],
+        "start": "2026-09-01",
+        "end": "2026-10-15"
+      },
+      "ghi_chu": "Thân yêu cầu hợp lệ theo schema. Lỗi là quy tắc nghiệp vụ: mã trùng trong danh sách.",
+      "response": {
+        "error": {
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
+          "details": [
+            {
+              "field": "symbols",
+              "code": "duplicate",
+              "message": "Mã trùng trong danh sách: SPY."
+            }
+          ],
+          "request_id": "req_01JCAAAAD8"
+        }
+      }
+    },
+    {
+      "name": "Chạy đồng bộ: mã không có trong danh mục",
+      "operationId": "adminStartPriceSync",
+      "status": 422,
+      "nghiep_vu": true,
+      "request": {
+        "symbols": [
+          "ZZZZ"
+        ],
+        "start": "2026-09-01",
+        "end": "2026-10-15"
+      },
+      "ghi_chu": "Thân yêu cầu hợp lệ theo schema. Lỗi là quy tắc nghiệp vụ: mã không có trong danh mục tài sản.",
+      "response": {
+        "error": {
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
+          "details": [
+            {
+              "field": "symbols",
+              "code": "unknown_symbol",
+              "message": "Mã ZZZZ không có trong danh mục."
+            }
+          ],
+          "request_id": "req_01JCAAAAD9"
+        }
+      }
+    },
+    {
+      "name": "Hiệu suất 1M: giá thiếu rồi xuất hiện lại",
+      "operationId": "getPerformance",
+      "status": 200,
+      "ghi_chu": "Kịch bản D tại 17/11. Đoạn giá thiếu (15/10) nằm trước start 17/10 của kỳ 1M nên kỳ này tính bình thường. Baseline là phiên 16/10 với NAV 1098.00. Lợi suất đầu tiên là phiên 19/10, mẫu số là NAV 16/10. Ngày 02/11 giá đổi từ 120 sang 126: (498 + 630) / 1.098 − 1 = 2,73%. TWR bằng lãi kép 22 lợi suất ngày, đã làm tròn 2 chữ số.",
+      "response": {
+        "portfolio_id": "d4c3b2a1-0f9e-4d8c-9b7a-6e5f4a3b2c10",
+        "currency": "USD",
+        "as_of": "2026-11-17",
+        "period": {
+          "type": "1M",
+          "start": "2026-10-17",
+          "end": "2026-11-17"
+        },
+        "price_source": "fixture",
+        "is_simulated": true,
+        "data_status": "ok",
+        "data_reason": null,
+        "twr": {
+          "value": "2.73",
+          "unit": "percent",
+          "status": "ok",
+          "reason": null,
+          "observations": 22
+        },
+        "net_cash_flow_total": "0.00",
+        "baseline": {
+          "date": "2026-10-16",
+          "nav": "1098.00"
+        },
+        "series": [
+          {
+            "date": "2026-10-19",
+            "nav": "1098.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-10-20",
+            "nav": "1098.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-10-21",
+            "nav": "1098.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-10-22",
+            "nav": "1098.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-10-23",
+            "nav": "1098.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-10-26",
+            "nav": "1098.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-10-27",
+            "nav": "1098.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-10-28",
+            "nav": "1098.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-10-29",
+            "nav": "1098.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-10-30",
+            "nav": "1098.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-11-02",
+            "nav": "1128.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "2.73"
+          },
+          {
+            "date": "2026-11-03",
+            "nav": "1128.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-11-04",
+            "nav": "1128.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-11-05",
+            "nav": "1128.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-11-06",
+            "nav": "1128.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-11-09",
+            "nav": "1128.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-11-10",
+            "nav": "1128.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-11-11",
+            "nav": "1128.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-11-12",
+            "nav": "1128.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-11-13",
+            "nav": "1128.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-11-16",
+            "nav": "1128.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-11-17",
+            "nav": "1128.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          }
+        ],
+        "missing_prices": [],
+        "missing_prices_total": 0
+      }
+    },
+    {
+      "name": "Hiệu suất ALL: cùng danh mục, kỳ bao trùm đoạn thiếu",
+      "operationId": "getPerformance",
+      "status": 200,
+      "ghi_chu": "Cùng kịch bản D, kỳ ALL bắt đầu 13/10 nên bao trùm 15/10 thiếu giá DEMO. NAV 15/10 là null và lợi suất 16/10 không tính được vì mẫu số là NAV 15/10. TWR là null cả kỳ, không bắc cầu qua đoạn thiếu, dù giá trở lại từ 16/10. Dòng vốn ròng 1.000,00. So với kỳ 1M ở trên: cùng danh mục, cùng as_of, khác kết quả.",
+      "response": {
+        "portfolio_id": "d4c3b2a1-0f9e-4d8c-9b7a-6e5f4a3b2c10",
+        "currency": "USD",
+        "as_of": "2026-11-17",
+        "period": {
+          "type": "ALL",
+          "start": "2026-10-13",
+          "end": "2026-11-17"
+        },
+        "price_source": "fixture",
+        "is_simulated": true,
+        "data_status": "missing_prices",
+        "data_reason": "missing_prices",
+        "twr": {
+          "value": null,
+          "unit": "percent",
+          "status": "missing_prices",
+          "reason": "missing_prices",
+          "observations": 0
+        },
+        "net_cash_flow_total": "1000.00",
+        "baseline": {
+          "date": "2026-10-12",
+          "nav": "0.00"
+        },
+        "series": [
+          {
+            "date": "2026-10-13",
+            "nav": "1000.00",
+            "net_cash_flow": "1000.00",
+            "daily_return": null
+          },
+          {
+            "date": "2026-10-14",
+            "nav": "998.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "-0.20"
+          },
+          {
+            "date": "2026-10-15",
+            "nav": null,
+            "net_cash_flow": "0.00",
+            "daily_return": null
+          },
+          {
+            "date": "2026-10-16",
+            "nav": "1098.00",
+            "net_cash_flow": "0.00",
+            "daily_return": null
+          },
+          {
+            "date": "2026-10-19",
+            "nav": "1098.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-10-20",
+            "nav": "1098.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-10-21",
+            "nav": "1098.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-10-22",
+            "nav": "1098.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-10-23",
+            "nav": "1098.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-10-26",
+            "nav": "1098.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-10-27",
+            "nav": "1098.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-10-28",
+            "nav": "1098.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-10-29",
+            "nav": "1098.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-10-30",
+            "nav": "1098.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-11-02",
+            "nav": "1128.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "2.73"
+          },
+          {
+            "date": "2026-11-03",
+            "nav": "1128.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-11-04",
+            "nav": "1128.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-11-05",
+            "nav": "1128.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-11-06",
+            "nav": "1128.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-11-09",
+            "nav": "1128.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-11-10",
+            "nav": "1128.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-11-11",
+            "nav": "1128.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-11-12",
+            "nav": "1128.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-11-13",
+            "nav": "1128.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-11-16",
+            "nav": "1128.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          },
+          {
+            "date": "2026-11-17",
+            "nav": "1128.00",
+            "net_cash_flow": "0.00",
+            "daily_return": "0.00"
+          }
+        ],
+        "missing_prices": [
+          {
+            "symbol": "DEMO",
+            "date": "2026-10-15"
+          }
+        ],
+        "missing_prices_total": 1
       }
     }
   ]

@@ -1006,10 +1006,16 @@ paths:
         |---|---|---|
         | `ok` | `null` | Đủ giá cho mọi mã còn nắm giữ. Gồm cả sổ chỉ có tiền mặt, NAV dương. |
         | `no_data` | `no_transactions` | Danh mục chưa có giao dịch. NAV `0.00`. |
-        | `no_data` | `no_nav_baseline` | Đã có giao dịch nhưng NAV bằng 0, tức đã rút hết. Nạp vốn lại thì trạng thái quay về `ok`. |
+        | `ok` | `null` | Đã có giao dịch nhưng NAV bằng 0 (đã rút hết). `nav` là "0.00", `positions` rỗng. Nạp vốn lại thì NAV dương trở lại. |
         | `missing_prices` | `missing_prices` | Thiếu giá đóng cửa của ít nhất một mã còn nắm giữ tại `as_of`. |
 
         `price_source` là nguồn của các giá đã dùng: `null` khi không dùng giá nào, `mixed` khi các giá đến từ nhiều nguồn. `is_simulated` là `true` khi có giá dùng là dữ liệu mô phỏng. `missing_prices_total` bằng độ dài `missing_prices`.
+
+        `data_status` chỉ nhận `ok`, `missing_prices`, `no_data`. `no_nav_baseline` không dùng ở đây, chỉ dùng cho TWR và MDD trong `Performance`.
+
+        `missing_prices` tối đa 200 phần tử, sắp theo ngày rồi theo mã. `missing_prices_total` là số thật.
+
+        `dashboard-mau.json` là bản tóm tắt bốn giá trị của TV3, không phải phản hồi đầy đủ. Không so khớp toàn bộ với tệp đó.
       x-status: planned
       x-task: T11
       security:
@@ -1123,13 +1129,13 @@ paths:
                     missing_prices_total: 0
                 nav_zero:
                   summary: NAV về 0 sau khi rút hết tiền
-                  # Kịch bản B đến 15/10 sau khi rút 1.097,00. NAV = 1.097 - 1.097 = 0. Chưa có vị thế.
+                  # Kịch bản B đến 15/10 sau khi rút 1.097,00. NAV = 1.097 - 1.097 = 0. Đã có giao dịch nên trạng thái là ok, không phải no_data. Chưa có vị thế.
                   value:
                     portfolio_id: c7a1e9f2-3b4d-4e5f-8a6b-9c0d1e2f3a44
                     currency: USD
                     as_of: "2026-10-15"
-                    data_status: no_data
-                    data_reason: no_nav_baseline
+                    data_status: ok
+                    data_reason: null
                     price_source: null
                     is_simulated: false
                     nav: "0.00"
@@ -1175,6 +1181,10 @@ paths:
         | `missing_prices` | `missing_prices` | `missing_prices` / `missing_prices` | Thiếu giá làm gián đoạn chuỗi. TWR `null`, `missing_prices` liệt kê các cặp. |
 
         `twr.observations` là số lợi suất ngày hợp lệ trong kỳ. Phiên đầu tiên có NAV đầu kỳ bằng 0 không có lợi suất.
+
+        `data_status` bằng `twr.status`. Kỳ bị gián đoạn bởi một đoạn giá thiếu có TWR `null` và `missing_prices` liệt kê các cặp, dù giá trở lại sau đó. Kỳ không chứa đoạn thiếu tính bình thường. Vì vậy cùng một danh mục có thể cho TWR null ở kỳ ALL và TWR có giá trị ở kỳ 1M. Ví dụ hai kỳ nằm trong `mau/dinh-gia.json`, các mục `Hiệu suất 1M: giá thiếu rồi xuất hiện lại` và `Hiệu suất ALL: cùng danh mục, kỳ bao trùm đoạn thiếu`.
+
+        `missing_prices` tối đa 200 phần tử, sắp theo ngày rồi theo mã.
       x-status: planned
       x-task: T11
       security:
@@ -1349,8 +1359,8 @@ paths:
         Tỷ trọng so với NAV tại `as_of`. Tiền mặt luôn trình bày riêng trong `cash`, không nằm trong `items`.
 
         Quy tắc:
-        - **Ngành trống.** Mã không có ngành (`sector` là `null`) được gom vào khóa `unclassified`, nhãn "Chưa phân ngành". Chỉ áp dụng khi `dimension=sector`.
-        - **Sắp xếp.** `items` giảm dần theo `value`. Hòa thì theo `key` tăng dần. `unclassified` luôn xếp cuối.
+        - **Ngành trống.** Mã không có ngành (`sector` là `null`) được gom vào khóa `unclassified`, nhãn "Chưa phân loại". Chỉ áp dụng khi `dimension=sector`.
+        - **Sắp xếp.** `items` giảm dần theo `value`. Hòa thì theo `key` tăng dần. Không có ngoại lệ cho `unclassified`. Chỉ liệt kê mã còn số lượng lớn hơn 0.
         - **Thiếu giá.** Mã thiếu giá có `value` và `weight` là `null`. NAV và mọi `weight` là `null`. Giá trị của các mã có giá vẫn hiện, và `cash.value` vẫn đúng.
         - **NAV bằng 0.** `nav` là `"0.00"`, mọi `weight` là `null`. Nếu đã có giao dịch thì `data_reason` là `no_nav_baseline`.
         - **Tổng tỷ trọng.** Mỗi dòng làm tròn HALF_UP đến hai chữ số, nên tổng có thể là 99,99 hoặc 100,01 do làm tròn, không phải lỗi. Minh họa, không thuộc kịch bản: ba mã cùng 1/3 NAV cho 33,33 + 33,33 + 33,33 = 99,99.
@@ -1361,8 +1371,10 @@ paths:
         |---|---|---|
         | `ok` | `null` | Đủ giá, NAV dương. Gồm cả sổ chỉ có tiền mặt (tiền mặt 100%). |
         | `no_data` | `no_transactions` | Chưa có giao dịch. `items` rỗng, NAV `0.00`. |
-        | `no_data` | `no_nav_baseline` | Có giao dịch nhưng NAV bằng 0. Mọi tỷ trọng là `null`. |
+        | `ok` | `null` | Có giao dịch nhưng NAV bằng 0 (đã rút hết). `nav` là "0.00", mọi tỷ trọng là `null`. |
         | `missing_prices` | `missing_prices` | Thiếu giá của ít nhất một mã còn nắm giữ. NAV và tỷ trọng là `null`. |
+
+        `data_status` chỉ nhận `ok`, `missing_prices`, `no_data`. Khi NAV khác "0.00" thì mọi tỷ trọng là số. Khi NAV là "0.00" thì mọi tỷ trọng là `null`. `missing_prices` tối đa 200 phần tử, sắp theo ngày rồi theo mã.
 
         Thứ tự kiểm tra: xác thực (401), quyền sở hữu danh mục (404), rồi tham số `dimension` và `as_of` (422).
       x-status: planned
@@ -1432,11 +1444,11 @@ paths:
                     missing_prices: []
                     missing_prices_total: 0
                 by_sector_unclassified:
-                  summary: Theo ngành, mã chưa có ngành
-                  # Giả định DEMO chưa có ngành trong danh mục. Bộ mẫu T08 (asset_catalog_t08.json) gán DEMO ngành Information Technology,
-                  # nên ví dụ này cần chốt trước khi dùng cho nghiệm thu. Số liệu tính như trên.
+                  summary: Theo ngành, có một mã không có ngành
+                  # Kịch bản E tại 15/10: DEMO (Information Technology) 5 × 120 = 600,00. DEMO-B không có ngành 2 × 55 = 110,00.
+                  # Tiền mặt 398,00. NAV 1.108,00. Tỷ trọng: IT 600 / 1.108 = 54,15%; chưa phân loại 110 / 1.108 = 9,93%; tiền 398 / 1.108 = 35,92%.
                   value:
-                    portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                    portfolio_id: e0a1b2c3-d4e5-4f60-8a71-b2c3d4e5f607
                     currency: USD
                     as_of: "2026-10-15"
                     dimension: sector
@@ -1444,15 +1456,19 @@ paths:
                     is_simulated: true
                     data_status: ok
                     data_reason: null
-                    nav: "1097.00"
+                    nav: "1108.00"
                     items:
+                      - key: Information Technology
+                        label: Information Technology
+                        value: "600.00"
+                        weight: {value: "54.15", unit: percent}
                       - key: unclassified
-                        label: Chưa phân ngành
-                        value: "360.00"
-                        weight: {value: "32.82", unit: percent}
+                        label: Chưa phân loại
+                        value: "110.00"
+                        weight: {value: "9.93", unit: percent}
                     cash:
-                      value: "737.00"
-                      weight: {value: "67.18", unit: percent}
+                      value: "398.00"
+                      weight: {value: "35.92", unit: percent}
                     missing_prices: []
                     missing_prices_total: 0
                 missing_price:
@@ -1490,8 +1506,8 @@ paths:
                     dimension: symbol
                     price_source: null
                     is_simulated: false
-                    data_status: no_data
-                    data_reason: no_nav_baseline
+                    data_status: ok
+                    data_reason: null
                     nav: "0.00"
                     items: []
                     cash:
@@ -1617,7 +1633,7 @@ paths:
       description: |
         Cho người dùng đã đăng nhập thấy dữ liệu giá đã cập nhật đến ngày nào. Không lộ lỗi nội bộ.
 
-        `expected_session_date` là phiên XNYS gần nhất có ngày không sau hôm nay theo giờ New York. `is_stale`
+        `expected_session_date` là phiên XNYS gần nhất trước hôm nay theo giờ New York. `is_stale`
         là `true` khi chưa có giá nào, hoặc `latest_session_date` trước `expected_session_date`.
 
         Route không có tham số và không gắn với danh mục, nên không có 404 hay 422.
@@ -1635,10 +1651,10 @@ paths:
               examples:
                 ok:
                   summary: Giá đã đủ đến phiên kỳ vọng
-                  # Hôm nay theo giờ New York là 2026-10-15. Phiên kỳ vọng là 15/10 và giá mới nhất cũng là 15/10, nên không cũ.
+                  # Hôm nay theo giờ New York là 2026-10-15. Phiên kỳ vọng là 14/10 (phiên trước hôm nay). Giá mới nhất là 15/10, không cũ.
                   value:
                     latest_session_date: "2026-10-15"
-                    expected_session_date: "2026-10-15"
+                    expected_session_date: "2026-10-14"
                     is_stale: false
                     price_source: fixture
                     last_sync:
@@ -1646,10 +1662,10 @@ paths:
                       finished_at: "2026-10-15T22:05:00Z"
                 stale:
                   summary: Giá cũ hơn phiên kỳ vọng
-                  # Hôm nay là 2026-10-16 (thứ Sáu), phiên kỳ vọng là 16/10, nhưng giá mới nhất chỉ đến 15/10.
+                  # Hôm nay là 2026-10-16 (thứ Sáu), phiên kỳ vọng là 15/10, nhưng giá mới nhất chỉ đến 14/10.
                   value:
-                    latest_session_date: "2026-10-15"
-                    expected_session_date: "2026-10-16"
+                    latest_session_date: "2026-10-14"
+                    expected_session_date: "2026-10-15"
                     is_stale: true
                     price_source: fixture
                     last_sync:
@@ -1660,7 +1676,7 @@ paths:
                   # Chưa có dòng nào trong price_history nên latest_session_date là null và is_stale là true.
                   value:
                     latest_session_date: null
-                    expected_session_date: "2026-10-15"
+                    expected_session_date: "2026-10-14"
                     is_stale: true
                     price_source: null
                     last_sync: null
@@ -1861,8 +1877,9 @@ paths:
         Chỉ quản trị viên. Cần khóa API `TWELVE_DATA_API_KEY` trong cấu hình môi trường. Gửi kèm `X-CSRF-Token`.
 
         - **Một lần tại một thời điểm.** Nếu đang có một lần `running`, trả 409 `sync_already_running` và không tạo lần mới.
+        - Lần `running` quá 30 phút bị coi là treo. Khi có yêu cầu mới, lần treo được đánh dấu `failed` rồi yêu cầu mới được chấp nhận. Đây là hành vi quan sát được qua lịch sử lần đồng bộ.
         - Có thể chạy lại khi lần trước `failed` hoặc `partial`.
-        - `symbols` rỗng hoặc bỏ qua thì đồng bộ mọi tài sản đang hoạt động. Tối đa 20 mã mỗi lần, vượt thì 422 `out_of_range` ở `symbols`. Mã không có trong danh mục thì 422 `unknown_symbol`.
+        - `symbols` rỗng hoặc bỏ qua thì đồng bộ mọi tài sản đang hoạt động. Tối đa 50 mã mỗi lần, vượt thì 422 `out_of_range` ở `symbols`. Mã không có trong danh mục thì 422 `unknown_symbol`. Mã trùng thì 422 với `field: symbols` và `code: duplicate`.
         - `start` và `end` là ngày phiên `YYYY-MM-DD`. `start` không trước `2015-01-01`. `end` không sau hôm nay theo giờ New York (422 `in_future`). `start` không sau `end` (422 `out_of_range` ở `start`).
         - Thiếu khóa API trả 503 `price_provider_not_configured` và không ghi gì vào `price_sync_runs`.
         - Nạp CSV là lệnh CLI, không có route.
@@ -1882,8 +1899,8 @@ paths:
               properties:
                 symbols:
                   type: array
-                  description: Rỗng hoặc bỏ qua thì đồng bộ mọi tài sản đang hoạt động. Tối đa 20 mã.
-                  maxItems: 20
+                  description: Rỗng hoặc bỏ qua thì đồng bộ mọi tài sản đang hoạt động. Tối đa 50 mã.
+                  maxItems: 50
                   items:
                     type: string
                 start:
@@ -1995,7 +2012,7 @@ components:
       in: query
       required: false
       description: |
-        Ngày phiên chốt `YYYY-MM-DD`. Bỏ qua thì dùng phiên có giá mới nhất.
+        Ngày phiên chốt `YYYY-MM-DD`. Bỏ qua thì dùng `latest_session_date` của `/prices/status`, tức phiên XNYS có giá mới nhất trong kho. Kho chưa có giá thì dùng phiên XNYS gần nhất không sau hôm nay theo giờ New York. Chỉ `/holdings` dùng ngày dương lịch (`HoldingsAsOf`).
 
         Quy tắc:
         - Ngày không phải phiên XNYS (cuối tuần, ngày lễ) được **lùi về phiên XNYS gần nhất trước đó**. Phản hồi ghi `as_of` là phiên đã dùng, không phải ngày đã gửi.
@@ -2025,20 +2042,29 @@ components:
       in: query
       required: false
       description: |
-        Kỳ tính, kết thúc tại `as_of`. Hai biên là ngày bao gồm (quy ước T03, B4). Bỏ qua thì là `ALL`.
+        Kỳ tính, kết thúc tại `as_of` (`period.end = as_of`). Hai biên là ngày bao gồm (quy ước T03, B4). Bỏ qua thì là `ALL`.
 
-        | Kỳ | `start` | Ví dụ với `as_of = 2026-10-15` |
+        Cách tính `start` theo lịch:
+        - `1M`, `3M`, `6M`, `1Y` lùi 1, 3, 6, 12 tháng dương lịch từ `as_of`. Nếu tháng đích ngắn hơn, ngày được kẹp về cuối tháng.
+        - `YTD` là ngày 1/1 của năm `as_of`.
+        - `ALL` là ngày giao dịch đầu tiên của danh mục.
+
+        `start` hiệu lực = max(`start` theo lịch, ngày giao dịch đầu tiên). Phản hồi trả `start` hiệu lực trong `period.start`.
+
+        Ví dụ với `as_of = 2026-10-15`:
+
+        | Kỳ | `start` theo lịch | `start` hiệu lực với danh mục mở từ 13/10 (kịch bản A) |
         |---|---|---|
-        | `1M` | Lùi 1 tháng lịch, giữ ngày trong tháng; tháng đích ngắn hơn thì lấy ngày cuối tháng | `2026-09-15` |
-        | `3M` | Lùi 3 tháng lịch | `2026-07-15` |
-        | `6M` | Lùi 6 tháng lịch | `2026-04-15` |
-        | `1Y` | Lùi 12 tháng lịch | `2025-10-15` |
-        | `YTD` | Ngày 1/1 của năm `as_of` | `2026-01-01` |
-        | `ALL` | Ngày giao dịch đầu tiên của danh mục (lần cấp vốn đầu tiên) | `2026-10-13` |
+        | `1M` | `2026-09-15` | `2026-10-13` |
+        | `3M` | `2026-07-15` | `2026-10-13` |
+        | `6M` | `2026-04-15` | `2026-10-13` |
+        | `1Y` | `2025-10-15` | `2026-10-13` |
+        | `YTD` | `2026-01-01` | `2026-10-13` |
+        | `ALL` | `2026-10-13` | `2026-10-13` |
 
-        Mẫu số của lợi suất đầu kỳ là NAV của phiên XNYS ngay trước `start`, trả trong `baseline`. Ví dụ kỳ `1M` có `start = 2026-09-15` dùng phiên `2026-09-14`. Danh mục chưa có giao dịch thì `ALL` có `start = as_of`.
+        Lợi suất đầu tiên là của phiên đầu tiên không trước `start` hiệu lực. Mẫu số là NAV của phiên XNYS liền trước `start` hiệu lực, trả trong `baseline`. Với danh mục mở từ 13/10, baseline của cả bốn kỳ là phiên 12/10 với NAV `0.00`.
 
-        `series` chỉ gồm các phiên từ `max(start, ngày giao dịch đầu tiên)` đến `as_of`.
+        `series` chỉ gồm các phiên từ `start` hiệu lực đến `as_of`.
       schema:
         type: string
         enum: ["1M", "3M", "6M", "YTD", "1Y", "ALL"]
@@ -2293,7 +2319,7 @@ components:
           description: Tên trường trong thân yêu cầu.
         code:
           type: string
-          description: "Ví dụ: `required`, `invalid_format`, `too_short`, `too_long`, `out_of_range`, `unknown_symbol`, `invalid_choice`, `unknown_field`, `same_as_email`, `invalid_characters` (chuỗi chứa ký tự điều khiển, ký tự đảo chiều hoặc surrogate). invalid_characters dùng cho trường văn bản tự do. Trường enum (ví dụ goal, volatility_tolerance) luôn trả invalid_choice, hoặc invalid_format với điểm mã surrogate. Trong giao dịch còn có `in_future` (ngày sau hôm nay theo giờ New York), `too_many_decimals` (quá số chữ số thập phân cho phép), `non_trading_session` (lệnh mua hoặc bán không rơi vào phiên XNYS). Trường số có thể trả `out_of_range` khi quá 12 chữ số nguyên hoặc bằng 0."
+          description: "Ví dụ: `required`, `invalid_format`, `too_short`, `too_long`, `out_of_range`, `unknown_symbol`, `invalid_choice`, `unknown_field`, `duplicate`, `same_as_email`, `invalid_characters` (chuỗi chứa ký tự điều khiển, ký tự đảo chiều hoặc surrogate). invalid_characters dùng cho trường văn bản tự do. Trường enum (ví dụ goal, volatility_tolerance) luôn trả invalid_choice, hoặc invalid_format với điểm mã surrogate. Trong giao dịch còn có `in_future` (ngày sau hôm nay theo giờ New York), `too_many_decimals` (quá số chữ số thập phân cho phép), `non_trading_session` (lệnh mua hoặc bán không rơi vào phiên XNYS). Trường số có thể trả `out_of_range` khi quá 12 chữ số nguyên hoặc bằng 0."
         message:
           type: string
         transaction_id:
@@ -2712,10 +2738,12 @@ components:
         as_of:
           $ref: "#/components/schemas/Date"
         data_status:
-          $ref: "#/components/schemas/DataStatus"
+          type: string
+          enum: [ok, missing_prices, no_data]
+          description: "Chỉ ba giá trị này. `no_nav_baseline` không dùng ở Valuation."
         data_reason:
           type: [string, "null"]
-          enum: [null, no_transactions, no_nav_baseline, missing_prices]
+          enum: [null, no_transactions, missing_prices]
         price_source:
           type: [string, "null"]
           description: "Nguồn các giá đã dùng: `fixture`, `csv`, `twelvedata`, hoặc `mixed`. `null` khi không dùng giá nào."
@@ -2738,12 +2766,14 @@ components:
             $ref: "#/components/schemas/ValuedPosition"
         missing_prices:
           type: array
+          maxItems: 200
+          description: "Sắp theo ngày rồi theo mã. Tối đa 200 phần tử."
           items:
             $ref: "#/components/schemas/MissingPrice"
         missing_prices_total:
           type: integer
           minimum: 0
-          description: Bằng độ dài `missing_prices`.
+          description: "Số thật, không bị chặn ở 200."
       allOf:
         - if:
             required: [data_status]
@@ -2787,9 +2817,11 @@ components:
           then:
             properties:
               data_reason:
-                enum: [no_transactions, no_nav_baseline]
+                const: no_transactions
               nav:
                 const: "0.00"
+              positions:
+                maxItems: 0
               missing_prices:
                 maxItems: 0
         - if:
@@ -2842,7 +2874,9 @@ components:
         is_simulated:
           type: boolean
         data_status:
-          $ref: "#/components/schemas/DataStatus"
+          type: string
+          enum: [ok, missing_prices, no_data]
+          description: "Bằng `twr.status`."
         data_reason:
           type: [string, "null"]
           enum: [null, no_transactions, no_nav_baseline, missing_prices]
@@ -2858,12 +2892,14 @@ components:
             $ref: "#/components/schemas/SeriesPoint"
         missing_prices:
           type: array
+          maxItems: 200
+          description: "Sắp theo ngày rồi theo mã. Tối đa 200 phần tử."
           items:
             $ref: "#/components/schemas/MissingPrice"
         missing_prices_total:
           type: integer
           minimum: 0
-          description: Bằng độ dài `missing_prices`.
+          description: "Số thật, không bị chặn ở 200."
       allOf:
         - if:
             required: [data_status]
@@ -2971,10 +3007,11 @@ components:
         is_simulated:
           type: boolean
         data_status:
-          $ref: "#/components/schemas/DataStatus"
+          type: string
+          enum: [ok, missing_prices, no_data]
         data_reason:
           type: [string, "null"]
-          enum: [null, no_transactions, no_nav_baseline, missing_prices]
+          enum: [null, no_transactions, missing_prices]
         nav:
           type: [string, "null"]
         items:
@@ -2991,12 +3028,14 @@ components:
               $ref: "#/components/schemas/Weight"
         missing_prices:
           type: array
+          maxItems: 200
+          description: "Sắp theo ngày rồi theo mã. Tối đa 200 phần tử."
           items:
             $ref: "#/components/schemas/MissingPrice"
         missing_prices_total:
           type: integer
           minimum: 0
-          description: Bằng độ dài `missing_prices`.
+          description: "Số thật, không bị chặn ở 200."
       allOf:
         - if:
             required: [data_status]
@@ -3011,6 +3050,47 @@ components:
                 type: string
               missing_prices:
                 maxItems: 0
+        - if:
+            required: [data_status, nav]
+            properties:
+              data_status:
+                const: ok
+              nav:
+                const: "0.00"
+          then:
+            properties:
+              cash:
+                properties:
+                  weight:
+                    properties:
+                      value:
+                        type: "null"
+              items:
+                maxItems: 0
+        - if:
+            required: [data_status, nav]
+            properties:
+              data_status:
+                const: ok
+              nav:
+                type: string
+                not:
+                  const: "0.00"
+          then:
+            properties:
+              cash:
+                properties:
+                  weight:
+                    properties:
+                      value:
+                        type: string
+              items:
+                items:
+                  properties:
+                    weight:
+                      properties:
+                        value:
+                          type: string
         - if:
             required: [data_status]
             properties:
@@ -3032,7 +3112,7 @@ components:
           then:
             properties:
               data_reason:
-                enum: [no_transactions, no_nav_baseline]
+                const: no_transactions
               nav:
                 const: "0.00"
               items:
@@ -3127,7 +3207,7 @@ components:
         expected_session_date:
           type: string
           format: date
-          description: "Phiên XNYS gần nhất có ngày không sau hôm nay theo giờ New York."
+          description: "Phiên XNYS gần nhất trước hôm nay theo giờ New York."
         is_stale:
           type: boolean
           description: "`true` khi chưa có giá, hoặc `latest_session_date` trước `expected_session_date`."
@@ -3218,6 +3298,24 @@ components:
             properties:
               finished_at:
                 type: string
+        - if:
+            required: [status]
+            properties:
+              status:
+                const: failed
+          then:
+            properties:
+              last_error:
+                type: string
+        - if:
+            required: [status]
+            properties:
+              status:
+                const: success
+          then:
+            properties:
+              last_error:
+                type: "null"
         - if:
             required: [trigger]
             properties:
