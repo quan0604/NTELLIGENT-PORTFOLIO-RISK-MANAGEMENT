@@ -1362,7 +1362,7 @@ paths:
         - **Ngành trống.** Mã không có ngành (`sector` là `null`) được gom vào khóa `unclassified`, nhãn "Chưa phân loại". Chỉ áp dụng khi `dimension=sector`.
         - **Sắp xếp.** `items` giảm dần theo `value`. Hòa thì theo `key` tăng dần. Không có ngoại lệ cho `unclassified`. Chỉ liệt kê mã còn số lượng lớn hơn 0.
         - **Thiếu giá.** Mã thiếu giá có `value` và `weight` là `null`. NAV và mọi `weight` là `null`. Giá trị của các mã có giá vẫn hiện, và `cash.value` vẫn đúng.
-        - **NAV bằng 0.** `nav` là `"0.00"`, mọi `weight` là `null`. Nếu đã có giao dịch thì `data_reason` là `no_nav_baseline`.
+        - **NAV bằng 0.** `nav` là `"0.00"`, `data_status` là `ok`, `data_reason` là `null`, `items` rỗng, mọi `weight` là `null`. Đã có giao dịch nên trạng thái không phải `no_data`. `no_nav_baseline` không dùng ở Allocation.
         - **Tổng tỷ trọng.** Mỗi dòng làm tròn HALF_UP đến hai chữ số, nên tổng có thể là 99,99 hoặc 100,01 do làm tròn, không phải lỗi. Minh họa, không thuộc kịch bản: ba mã cùng 1/3 NAV cho 33,33 + 33,33 + 33,33 = 99,99.
 
         Trạng thái và lý do:
@@ -2885,7 +2885,10 @@ components:
         net_cash_flow_total:
           $ref: "#/components/schemas/Decimal"
         baseline:
-          $ref: "#/components/schemas/Baseline"
+          description: "Phiên XNYS ngay trước `period.start` hiệu lực. `null` khi không có phiên nào trước `start` nên không có NAV đầu kỳ làm mẫu số."
+          anyOf:
+            - $ref: "#/components/schemas/Baseline"
+            - type: "null"
         series:
           type: array
           items:
