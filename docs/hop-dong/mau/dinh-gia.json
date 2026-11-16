@@ -1,0 +1,708 @@
+{
+  "mo_ta": "Phản hồi mẫu cho định giá, hiệu suất, phân bổ, trạng thái giá và đồng bộ giá (T11, planned). Mọi số tiền và tỷ lệ được tính lại bằng Decimal từ ba kịch bản cố định. Kịch bản A: nạp 1.000 ngày 13/10; mua 5 DEMO giá 100 phí 2 ngày 14/10; bán 2 DEMO giá 120 phí 1 ngày 15/10. Kịch bản B là A cộng bán nốt 3 DEMO giá 120 phí 0 và rút 1.097 ngày 15/10, nạp 500 ngày 16/10. Kịch bản C là A nhưng không có giá DEMO ngày 14/10. Quy ước: tiền làm tròn HALF_UP đến 2 chữ số; tỷ lệ theo phần trăm, làm tròn HALF_UP đến 2 chữ số; lợi suất ngày là (NAV cuối phiên − dòng vốn ròng) / NAV phiên XNYS trước − 1; TWR là lãi kép các lợi suất hợp lệ. Giá DEMO ngày 14/10 trong kịch bản A là mô phỏng (100,00), giá 15/10 là fixture (120,00), nên is_simulated là true. Số liệu trong ca này dùng để kiểm tra hợp đồng, không phải số liệu thị trường thật.",
+  "examples": [
+    {
+      "name": "Định giá: đủ giá, có vị thế và tiền mặt",
+      "operationId": "getValuation",
+      "status": 200,
+      "ghi_chu": "Kịch bản A tại 15/10. Tiền mặt 1.000 − 502 + 239 = 737,00. Vị thế 3 × 120 = 360,00. NAV 737 + 360 = 1.097,00. Giá vốn 3 × (502 / 5) = 301,20. Lãi chưa thực hiện 360 − 301,20 = 58,80. Lãi đã thực hiện 239 − 200,80 = 38,20.",
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "currency": "USD",
+        "as_of": "2026-10-15",
+        "data_status": "ok",
+        "data_reason": null,
+        "price_source": "fixture",
+        "is_simulated": true,
+        "nav": "1097.00",
+        "cash": "737.00",
+        "positions_value": "360.00",
+        "realized_pnl": "38.20",
+        "unrealized_pnl": "58.80",
+        "positions": [
+          {
+            "symbol": "DEMO",
+            "quantity": "3",
+            "price": "120.00",
+            "price_date": "2026-10-15",
+            "market_value": "360.00",
+            "cost_basis": "301.20",
+            "unrealized_pnl": "58.80"
+          }
+        ],
+        "missing_prices": [],
+        "missing_prices_total": 0
+      }
+    },
+    {
+      "name": "Định giá: thiếu giá DEMO ngày chốt",
+      "operationId": "getValuation",
+      "status": 200,
+      "ghi_chu": "Kịch bản A tại 15/10 nhưng không có giá DEMO 15/10. Không có giá nào được dùng nên price_source là null. Tiền mặt 737,00 và giá vốn 301,20 vẫn đúng. Vị thế, NAV và lãi chưa thực hiện là null.",
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "currency": "USD",
+        "as_of": "2026-10-15",
+        "data_status": "missing_prices",
+        "data_reason": "missing_prices",
+        "price_source": null,
+        "is_simulated": false,
+        "nav": null,
+        "cash": "737.00",
+        "positions_value": null,
+        "realized_pnl": "38.20",
+        "unrealized_pnl": null,
+        "positions": [
+          {
+            "symbol": "DEMO",
+            "quantity": "3",
+            "price": null,
+            "price_date": null,
+            "market_value": null,
+            "cost_basis": "301.20",
+            "unrealized_pnl": null
+          }
+        ],
+        "missing_prices": [
+          {"symbol": "DEMO", "date": "2026-10-15"}
+        ],
+        "missing_prices_total": 1
+      }
+    },
+    {
+      "name": "Định giá: sổ trống, chưa có giao dịch",
+      "operationId": "getValuation",
+      "status": 200,
+      "ghi_chu": "Không có vị thế nên không dùng giá nào. Mọi số tiền bằng 0.",
+      "response": {
+        "portfolio_id": "b1f5c2d4-0a6e-4f3b-9c21-7e8d5a4b3c22",
+        "currency": "USD",
+        "as_of": "2026-10-15",
+        "data_status": "no_data",
+        "data_reason": "no_transactions",
+        "price_source": null,
+        "is_simulated": false,
+        "nav": "0.00",
+        "cash": "0.00",
+        "positions_value": "0.00",
+        "realized_pnl": "0.00",
+        "unrealized_pnl": "0.00",
+        "positions": [],
+        "missing_prices": [],
+        "missing_prices_total": 0
+      }
+    },
+    {
+      "name": "Định giá: chỉ còn tiền mặt, đã bán hết DEMO",
+      "operationId": "getValuation",
+      "status": 200,
+      "ghi_chu": "Kịch bản B tại 15/10 sau khi bán nốt 3 DEMO giá 120 phí 0. Tiền mặt 737 + 360 = 1.097,00. Lãi đã thực hiện 38,20 + (360 − 301,20) = 97,00. Không còn vị thế nên không dùng giá.",
+      "response": {
+        "portfolio_id": "c7a1e9f2-3b4d-4e5f-8a6b-9c0d1e2f3a44",
+        "currency": "USD",
+        "as_of": "2026-10-15",
+        "data_status": "ok",
+        "data_reason": null,
+        "price_source": null,
+        "is_simulated": false,
+        "nav": "1097.00",
+        "cash": "1097.00",
+        "positions_value": "0.00",
+        "realized_pnl": "97.00",
+        "unrealized_pnl": "0.00",
+        "positions": [],
+        "missing_prices": [],
+        "missing_prices_total": 0
+      }
+    },
+    {
+      "name": "Định giá: NAV về 0 sau khi rút hết",
+      "operationId": "getValuation",
+      "status": 200,
+      "ghi_chu": "Kịch bản B tại 15/10 sau khi rút 1.097,00. NAV = 1.097 − 1.097 = 0. Chưa có vị thế. Lãi đã thực hiện 97,00 vẫn còn.",
+      "response": {
+        "portfolio_id": "c7a1e9f2-3b4d-4e5f-8a6b-9c0d1e2f3a44",
+        "currency": "USD",
+        "as_of": "2026-10-15",
+        "data_status": "no_data",
+        "data_reason": "no_nav_baseline",
+        "price_source": null,
+        "is_simulated": false,
+        "nav": "0.00",
+        "cash": "0.00",
+        "positions_value": "0.00",
+        "realized_pnl": "97.00",
+        "unrealized_pnl": "0.00",
+        "positions": [],
+        "missing_prices": [],
+        "missing_prices_total": 0
+      }
+    },
+    {
+      "name": "Định giá: as_of sau hôm nay",
+      "operationId": "getValuation",
+      "status": 422,
+      "ghi_chu": "Hôm nay theo giờ New York là 2026-10-15, nên 2026-10-16 bị từ chối.",
+      "response": {
+        "error": {
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
+          "details": [
+            {"field": "as_of", "code": "in_future", "message": "Ngày chốt không được sau hôm nay theo giờ New York."}
+          ],
+          "request_id": "req_01JCAAAAD1"
+        }
+      }
+    },
+    {
+      "name": "Định giá: danh mục không thuộc về người dùng",
+      "operationId": "getValuation",
+      "status": 404,
+      "response": {
+        "error": {
+          "code": "not_found",
+          "message": "Không tìm thấy tài nguyên.",
+          "details": [],
+          "request_id": "req_01JCAAAAD2"
+        }
+      }
+    },
+    {
+      "name": "Hiệu suất ALL: đủ giá",
+      "operationId": "getPerformance",
+      "status": 200,
+      "ghi_chu": "Kịch bản A tại 15/10, kỳ ALL bắt đầu 13/10. Baseline là NAV phiên 12/10 = 0. Lợi suất 13/10 không tính được (no_nav_baseline). 14/10: (998 − 0) / 1.000 − 1 = −0,20%. 15/10: (1.097 − 0) / 998 − 1 = 9,92%. TWR = 0,998 × 1,099198 − 1 = 9,70%, hai quan sát.",
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "currency": "USD",
+        "as_of": "2026-10-15",
+        "period": {"type": "ALL", "start": "2026-10-13", "end": "2026-10-15"},
+        "price_source": "fixture",
+        "is_simulated": true,
+        "data_status": "ok",
+        "data_reason": null,
+        "twr": {"value": "9.70", "unit": "percent", "status": "ok", "reason": null, "observations": 2},
+        "net_cash_flow_total": "1000.00",
+        "baseline": {"date": "2026-10-12", "nav": "0.00"},
+        "series": [
+          {"date": "2026-10-13", "nav": "1000.00", "net_cash_flow": "1000.00", "daily_return": null},
+          {"date": "2026-10-14", "nav": "998.00", "net_cash_flow": "0.00", "daily_return": "-0.20"},
+          {"date": "2026-10-15", "nav": "1097.00", "net_cash_flow": "0.00", "daily_return": "9.92"}
+        ],
+        "missing_prices": [],
+        "missing_prices_total": 0
+      }
+    },
+    {
+      "name": "Hiệu suất 1M: đủ giá",
+      "operationId": "getPerformance",
+      "status": 200,
+      "ghi_chu": "as_of 15/10, kỳ 1M bắt đầu 15/09 (lùi một tháng lịch, giữ ngày 15). Baseline là NAV phiên 14/09, chưa có giao dịch nên bằng 0. Series chỉ gồm từ max(15/09, 13/10) = 13/10, nên số liệu giống kỳ ALL. Khác ở period.start và baseline.",
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "currency": "USD",
+        "as_of": "2026-10-15",
+        "period": {"type": "1M", "start": "2026-09-15", "end": "2026-10-15"},
+        "price_source": "fixture",
+        "is_simulated": true,
+        "data_status": "ok",
+        "data_reason": null,
+        "twr": {"value": "9.70", "unit": "percent", "status": "ok", "reason": null, "observations": 2},
+        "net_cash_flow_total": "1000.00",
+        "baseline": {"date": "2026-09-14", "nav": "0.00"},
+        "series": [
+          {"date": "2026-10-13", "nav": "1000.00", "net_cash_flow": "1000.00", "daily_return": null},
+          {"date": "2026-10-14", "nav": "998.00", "net_cash_flow": "0.00", "daily_return": "-0.20"},
+          {"date": "2026-10-15", "nav": "1097.00", "net_cash_flow": "0.00", "daily_return": "9.92"}
+        ],
+        "missing_prices": [],
+        "missing_prices_total": 0
+      }
+    },
+    {
+      "name": "Hiệu suất 3M: đủ giá",
+      "operationId": "getPerformance",
+      "status": 200,
+      "ghi_chu": "as_of 15/10, kỳ 3M bắt đầu 15/07. Baseline là NAV phiên 14/07 (phiên làm việc gần nhất trước 15/07), bằng 0. Số liệu giống kỳ ALL.",
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "currency": "USD",
+        "as_of": "2026-10-15",
+        "period": {"type": "3M", "start": "2026-07-15", "end": "2026-10-15"},
+        "price_source": "fixture",
+        "is_simulated": true,
+        "data_status": "ok",
+        "data_reason": null,
+        "twr": {"value": "9.70", "unit": "percent", "status": "ok", "reason": null, "observations": 2},
+        "net_cash_flow_total": "1000.00",
+        "baseline": {"date": "2026-07-14", "nav": "0.00"},
+        "series": [
+          {"date": "2026-10-13", "nav": "1000.00", "net_cash_flow": "1000.00", "daily_return": null},
+          {"date": "2026-10-14", "nav": "998.00", "net_cash_flow": "0.00", "daily_return": "-0.20"},
+          {"date": "2026-10-15", "nav": "1097.00", "net_cash_flow": "0.00", "daily_return": "9.92"}
+        ],
+        "missing_prices": [],
+        "missing_prices_total": 0
+      }
+    },
+    {
+      "name": "Hiệu suất YTD: đủ giá",
+      "operationId": "getPerformance",
+      "status": 200,
+      "ghi_chu": "as_of 15/10, kỳ YTD bắt đầu 01/01/2026. Baseline là NAV phiên 31/12/2025 (phiên làm việc cuối năm 2025), bằng 0. Số liệu giống kỳ ALL.",
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "currency": "USD",
+        "as_of": "2026-10-15",
+        "period": {"type": "YTD", "start": "2026-01-01", "end": "2026-10-15"},
+        "price_source": "fixture",
+        "is_simulated": true,
+        "data_status": "ok",
+        "data_reason": null,
+        "twr": {"value": "9.70", "unit": "percent", "status": "ok", "reason": null, "observations": 2},
+        "net_cash_flow_total": "1000.00",
+        "baseline": {"date": "2025-12-31", "nav": "0.00"},
+        "series": [
+          {"date": "2026-10-13", "nav": "1000.00", "net_cash_flow": "1000.00", "daily_return": null},
+          {"date": "2026-10-14", "nav": "998.00", "net_cash_flow": "0.00", "daily_return": "-0.20"},
+          {"date": "2026-10-15", "nav": "1097.00", "net_cash_flow": "0.00", "daily_return": "9.92"}
+        ],
+        "missing_prices": [],
+        "missing_prices_total": 0
+      }
+    },
+    {
+      "name": "Hiệu suất ALL: giá trộn nhiều nguồn",
+      "operationId": "getPerformance",
+      "status": 200,
+      "ghi_chu": "Giá 14/10 đến từ csv (không mô phỏng, 100,00). Giá 15/10 đến từ fixture (mô phỏng, 120,00). Có hai nguồn nên price_source là mixed. Vì có một giá mô phỏng, is_simulated là true. Số liệu giống kịch bản A.",
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "currency": "USD",
+        "as_of": "2026-10-15",
+        "period": {"type": "ALL", "start": "2026-10-13", "end": "2026-10-15"},
+        "price_source": "mixed",
+        "is_simulated": true,
+        "data_status": "ok",
+        "data_reason": null,
+        "twr": {"value": "9.70", "unit": "percent", "status": "ok", "reason": null, "observations": 2},
+        "net_cash_flow_total": "1000.00",
+        "baseline": {"date": "2026-10-12", "nav": "0.00"},
+        "series": [
+          {"date": "2026-10-13", "nav": "1000.00", "net_cash_flow": "1000.00", "daily_return": null},
+          {"date": "2026-10-14", "nav": "998.00", "net_cash_flow": "0.00", "daily_return": "-0.20"},
+          {"date": "2026-10-15", "nav": "1097.00", "net_cash_flow": "0.00", "daily_return": "9.92"}
+        ],
+        "missing_prices": [],
+        "missing_prices_total": 0
+      }
+    },
+    {
+      "name": "Hiệu suất ALL: thiếu giá DEMO 14/10",
+      "operationId": "getPerformance",
+      "status": 200,
+      "ghi_chu": "Kịch bản C. NAV 14/10 là null nên lợi suất 14/10 và 15/10 là null. Lợi suất 15/10 cần NAV 14/10 làm mẫu số, nên cũng bị gián đoạn. TWR là null cả kỳ, không bắc cầu qua điểm thiếu giá. Dòng vốn ròng vẫn trả đủ 1.000,00.",
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "currency": "USD",
+        "as_of": "2026-10-15",
+        "period": {"type": "ALL", "start": "2026-10-13", "end": "2026-10-15"},
+        "price_source": "fixture",
+        "is_simulated": true,
+        "data_status": "missing_prices",
+        "data_reason": "missing_prices",
+        "twr": {"value": null, "unit": "percent", "status": "missing_prices", "reason": "missing_prices", "observations": 0},
+        "net_cash_flow_total": "1000.00",
+        "baseline": {"date": "2026-10-12", "nav": "0.00"},
+        "series": [
+          {"date": "2026-10-13", "nav": "1000.00", "net_cash_flow": "1000.00", "daily_return": null},
+          {"date": "2026-10-14", "nav": null, "net_cash_flow": "0.00", "daily_return": null},
+          {"date": "2026-10-15", "nav": "1097.00", "net_cash_flow": "0.00", "daily_return": null}
+        ],
+        "missing_prices": [
+          {"symbol": "DEMO", "date": "2026-10-14"}
+        ],
+        "missing_prices_total": 1
+      }
+    },
+    {
+      "name": "Hiệu suất ALL: danh mục chưa có giao dịch",
+      "operationId": "getPerformance",
+      "status": 200,
+      "ghi_chu": "Không có sổ nên kỳ ALL có start = as_of. Không có phiên nào trong series, TWR không có giá trị.",
+      "response": {
+        "portfolio_id": "b1f5c2d4-0a6e-4f3b-9c21-7e8d5a4b3c22",
+        "currency": "USD",
+        "as_of": "2026-10-15",
+        "period": {"type": "ALL", "start": "2026-10-15", "end": "2026-10-15"},
+        "price_source": null,
+        "is_simulated": false,
+        "data_status": "no_data",
+        "data_reason": "no_transactions",
+        "twr": {"value": null, "unit": "percent", "status": "no_data", "reason": "no_transactions", "observations": 0},
+        "net_cash_flow_total": "0.00",
+        "baseline": {"date": "2026-10-14", "nav": "0.00"},
+        "series": [],
+        "missing_prices": [],
+        "missing_prices_total": 0
+      }
+    },
+    {
+      "name": "Hiệu suất ALL: NAV về 0 rồi nạp vốn lại",
+      "operationId": "getPerformance",
+      "status": 200,
+      "ghi_chu": "Kịch bản B đến 16/10. Ngày 15/10 rút hết: NAV 0, lợi suất (0 + 1.097) / 998 − 1 = 9,92%, hợp lệ. Ngày 16/10 nạp 500, NAV phiên trước bằng 0 nên lợi suất là null (no_nav_baseline). TWR không ghép hai đoạn nên là null. Dòng vốn ròng: 1.000 + 0 − 1.097 + 500 = 403,00.",
+      "response": {
+        "portfolio_id": "c7a1e9f2-3b4d-4e5f-8a6b-9c0d1e2f3a44",
+        "currency": "USD",
+        "as_of": "2026-10-16",
+        "period": {"type": "ALL", "start": "2026-10-13", "end": "2026-10-16"},
+        "price_source": "fixture",
+        "is_simulated": true,
+        "data_status": "no_data",
+        "data_reason": "no_nav_baseline",
+        "twr": {"value": null, "unit": "percent", "status": "no_data", "reason": "no_nav_baseline", "observations": 2},
+        "net_cash_flow_total": "403.00",
+        "baseline": {"date": "2026-10-12", "nav": "0.00"},
+        "series": [
+          {"date": "2026-10-13", "nav": "1000.00", "net_cash_flow": "1000.00", "daily_return": null},
+          {"date": "2026-10-14", "nav": "998.00", "net_cash_flow": "0.00", "daily_return": "-0.20"},
+          {"date": "2026-10-15", "nav": "0.00", "net_cash_flow": "-1097.00", "daily_return": "9.92"},
+          {"date": "2026-10-16", "nav": "500.00", "net_cash_flow": "500.00", "daily_return": null}
+        ],
+        "missing_prices": [],
+        "missing_prices_total": 0
+      }
+    },
+    {
+      "name": "Phân bổ theo mã",
+      "operationId": "getAllocation",
+      "status": 200,
+      "ghi_chu": "Kịch bản A tại 15/10. DEMO 360,00 / 1.097 = 32,82%. Tiền mặt 737 / 1.097 = 67,18%. Tổng 100,00.",
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "currency": "USD",
+        "as_of": "2026-10-15",
+        "dimension": "symbol",
+        "price_source": "fixture",
+        "is_simulated": true,
+        "data_status": "ok",
+        "data_reason": null,
+        "nav": "1097.00",
+        "items": [
+          {"key": "DEMO", "label": "DEMO", "value": "360.00", "weight": {"value": "32.82", "unit": "percent"}}
+        ],
+        "cash": {"value": "737.00", "weight": {"value": "67.18", "unit": "percent"}},
+        "missing_prices": [],
+        "missing_prices_total": 0
+      }
+    },
+    {
+      "name": "Phân bổ theo loại tài sản",
+      "operationId": "getAllocation",
+      "status": 200,
+      "ghi_chu": "Cùng số như phân bổ theo mã, gom DEMO (loại stock) vào một nhóm.",
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "currency": "USD",
+        "as_of": "2026-10-15",
+        "dimension": "asset_type",
+        "price_source": "fixture",
+        "is_simulated": true,
+        "data_status": "ok",
+        "data_reason": null,
+        "nav": "1097.00",
+        "items": [
+          {"key": "stock", "label": "Cổ phiếu", "value": "360.00", "weight": {"value": "32.82", "unit": "percent"}}
+        ],
+        "cash": {"value": "737.00", "weight": {"value": "67.18", "unit": "percent"}},
+        "missing_prices": [],
+        "missing_prices_total": 0
+      }
+    },
+    {
+      "name": "Phân bổ theo ngành: mã chưa có ngành",
+      "operationId": "getAllocation",
+      "status": 200,
+      "ghi_chu": "Giả định DEMO chưa có ngành trong danh mục. Bộ mẫu T08 (asset_catalog_t08.json) gán DEMO ngành Information Technology, nên ví dụ này cần chốt trước khi dùng để nghiệm thu. Số liệu tính như phân bổ theo mã.",
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "currency": "USD",
+        "as_of": "2026-10-15",
+        "dimension": "sector",
+        "price_source": "fixture",
+        "is_simulated": true,
+        "data_status": "ok",
+        "data_reason": null,
+        "nav": "1097.00",
+        "items": [
+          {"key": "unclassified", "label": "Chưa phân ngành", "value": "360.00", "weight": {"value": "32.82", "unit": "percent"}}
+        ],
+        "cash": {"value": "737.00", "weight": {"value": "67.18", "unit": "percent"}},
+        "missing_prices": [],
+        "missing_prices_total": 0
+      }
+    },
+    {
+      "name": "Phân bổ: thiếu giá DEMO 14/10",
+      "operationId": "getAllocation",
+      "status": 200,
+      "ghi_chu": "Kịch bản C tại 14/10. Tiền mặt 1.000 − 502 = 498,00. NAV null vì DEMO thiếu giá, nên mọi tỷ trọng là null. Giá trị của tiền mặt vẫn hiện.",
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "currency": "USD",
+        "as_of": "2026-10-14",
+        "dimension": "symbol",
+        "price_source": null,
+        "is_simulated": false,
+        "data_status": "missing_prices",
+        "data_reason": "missing_prices",
+        "nav": null,
+        "items": [
+          {"key": "DEMO", "label": "DEMO", "value": null, "weight": {"value": null, "unit": "percent"}}
+        ],
+        "cash": {"value": "498.00", "weight": {"value": null, "unit": "percent"}},
+        "missing_prices": [
+          {"symbol": "DEMO", "date": "2026-10-14"}
+        ],
+        "missing_prices_total": 1
+      }
+    },
+    {
+      "name": "Phân bổ: NAV về 0 sau khi rút hết",
+      "operationId": "getAllocation",
+      "status": 200,
+      "ghi_chu": "Kịch bản B tại 15/10 sau khi rút 1.097,00. Không còn vị thế nên items rỗng và mọi tỷ trọng là null.",
+      "response": {
+        "portfolio_id": "c7a1e9f2-3b4d-4e5f-8a6b-9c0d1e2f3a44",
+        "currency": "USD",
+        "as_of": "2026-10-15",
+        "dimension": "symbol",
+        "price_source": null,
+        "is_simulated": false,
+        "data_status": "no_data",
+        "data_reason": "no_nav_baseline",
+        "nav": "0.00",
+        "items": [],
+        "cash": {"value": "0.00", "weight": {"value": null, "unit": "percent"}},
+        "missing_prices": [],
+        "missing_prices_total": 0
+      }
+    },
+    {
+      "name": "Phân bổ: chỉ còn tiền mặt",
+      "operationId": "getAllocation",
+      "status": 200,
+      "ghi_chu": "Kịch bản B tại 15/10 sau khi bán nốt DEMO. Tiền mặt 1.097,00 chiếm 100%.",
+      "response": {
+        "portfolio_id": "c7a1e9f2-3b4d-4e5f-8a6b-9c0d1e2f3a44",
+        "currency": "USD",
+        "as_of": "2026-10-15",
+        "dimension": "symbol",
+        "price_source": null,
+        "is_simulated": false,
+        "data_status": "ok",
+        "data_reason": null,
+        "nav": "1097.00",
+        "items": [],
+        "cash": {"value": "1097.00", "weight": {"value": "100.00", "unit": "percent"}},
+        "missing_prices": [],
+        "missing_prices_total": 0
+      }
+    },
+    {
+      "name": "Trạng thái giá: đã đủ đến phiên kỳ vọng",
+      "operationId": "getPriceStatus",
+      "status": 200,
+      "ghi_chu": "Hôm nay theo giờ New York là 15/10/2026. Phiên kỳ vọng là 15/10, giá mới nhất cũng là 15/10, nên không cũ.",
+      "response": {
+        "latest_session_date": "2026-10-15",
+        "expected_session_date": "2026-10-15",
+        "is_stale": false,
+        "price_source": "fixture",
+        "last_sync": {"status": "success", "finished_at": "2026-10-15T22:05:00Z"}
+      }
+    },
+    {
+      "name": "Trạng thái giá: cũ hơn phiên kỳ vọng",
+      "operationId": "getPriceStatus",
+      "status": 200,
+      "ghi_chu": "Hôm nay là 16/10/2026 (thứ Sáu), phiên kỳ vọng là 16/10, nhưng giá mới nhất chỉ đến 15/10. is_stale là true.",
+      "response": {
+        "latest_session_date": "2026-10-15",
+        "expected_session_date": "2026-10-16",
+        "is_stale": true,
+        "price_source": "fixture",
+        "last_sync": {"status": "success", "finished_at": "2026-10-15T22:05:00Z"}
+      }
+    },
+    {
+      "name": "Trạng thái giá: kho chưa có giá nào",
+      "operationId": "getPriceStatus",
+      "status": 200,
+      "ghi_chu": "Chưa có dòng nào trong price_history nên latest_session_date là null, is_stale là true, price_source là null.",
+      "response": {
+        "latest_session_date": null,
+        "expected_session_date": "2026-10-15",
+        "is_stale": true,
+        "price_source": null,
+        "last_sync": null
+      }
+    },
+    {
+      "name": "Lịch sử đồng bộ: có lần đang chạy, lần partial và lần failed",
+      "operationId": "adminListPriceSyncRuns",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "3c0d0f64-2f4f-4c6a-8e55-0d9b0f6a1c03",
+            "trigger": "manual_api",
+            "source": "twelvedata",
+            "status": "running",
+            "started_at": "2026-10-15T22:10:00Z",
+            "finished_at": null,
+            "requested_start": "2026-09-01",
+            "requested_end": "2026-10-15",
+            "symbols_requested": 1,
+            "records_upserted": 0,
+            "records_rejected": 0,
+            "missing": [],
+            "last_error": null
+          },
+          {
+            "id": "3c0d0f64-2f4f-4c6a-8e55-0d9b0f6a1c02",
+            "trigger": "manual_csv",
+            "source": "csv",
+            "status": "partial",
+            "started_at": "2026-10-15T22:00:00Z",
+            "finished_at": "2026-10-15T22:00:03Z",
+            "requested_start": null,
+            "requested_end": null,
+            "symbols_requested": 2,
+            "records_upserted": 40,
+            "records_rejected": 1,
+            "missing": [
+              {"symbol": "DEMO", "date": "2026-10-12"}
+            ],
+            "last_error": "Dòng 12: giá đóng cửa không hợp lệ"
+          },
+          {
+            "id": "3c0d0f64-2f4f-4c6a-8e55-0d9b0f6a1c01",
+            "trigger": "manual_api",
+            "source": "twelvedata",
+            "status": "failed",
+            "started_at": "2026-10-14T22:00:00Z",
+            "finished_at": "2026-10-14T22:00:20Z",
+            "requested_start": "2026-10-14",
+            "requested_end": "2026-10-14",
+            "symbols_requested": 2,
+            "records_upserted": 0,
+            "records_rejected": 0,
+            "missing": [],
+            "last_error": "Twelve Data: hết thời gian chờ sau 3 lần thử."
+          }
+        ]
+      }
+    },
+    {
+      "name": "Lịch sử đồng bộ: limit vượt 100",
+      "operationId": "adminListPriceSyncRuns",
+      "status": 422,
+      "response": {
+        "error": {
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
+          "details": [
+            {"field": "limit", "code": "out_of_range", "message": "Giới hạn từ 1 đến 100."}
+          ],
+          "request_id": "req_01JCAAAAD3"
+        }
+      }
+    },
+    {
+      "name": "Chạy đồng bộ: đã nhận, đang chạy",
+      "operationId": "adminStartPriceSync",
+      "status": 202,
+      "request": {"symbols": ["SPY"], "start": "2026-09-01", "end": "2026-10-15"},
+      "response": {
+        "id": "3c0d0f64-2f4f-4c6a-8e55-0d9b0f6a1c04",
+        "trigger": "manual_api",
+        "source": "twelvedata",
+        "status": "running",
+        "started_at": "2026-10-15T22:10:00Z",
+        "finished_at": null,
+        "requested_start": "2026-09-01",
+        "requested_end": "2026-10-15",
+        "symbols_requested": 1,
+        "records_upserted": 0,
+        "records_rejected": 0,
+        "missing": [],
+        "last_error": null
+      }
+    },
+    {
+      "name": "Chạy đồng bộ: đang có một lần chạy",
+      "operationId": "adminStartPriceSync",
+      "status": 409,
+      "request": {"symbols": ["SPY"], "start": "2026-09-01", "end": "2026-10-15"},
+      "response": {
+        "error": {
+          "code": "sync_already_running",
+          "message": "Đang có một lần đồng bộ giá chạy. Chờ hoàn tất rồi thử lại.",
+          "details": [],
+          "request_id": "req_01JCAAAAD4"
+        }
+      }
+    },
+    {
+      "name": "Chạy đồng bộ: chưa cấu hình khóa nhà cung cấp",
+      "operationId": "adminStartPriceSync",
+      "status": 503,
+      "request": {"symbols": ["SPY"], "start": "2026-09-01", "end": "2026-10-15"},
+      "ghi_chu": "Thiếu TWELVE_DATA_API_KEY trong cấu hình môi trường. Không có dòng nào được ghi vào price_sync_runs.",
+      "response": {
+        "error": {
+          "code": "price_provider_not_configured",
+          "message": "Chưa cấu hình nhà cung cấp giá. Liên hệ quản trị hệ thống.",
+          "details": [],
+          "request_id": "req_01JCAAAAD5"
+        }
+      }
+    },
+    {
+      "name": "Chạy đồng bộ: 21 mã vượt giới hạn",
+      "operationId": "adminStartPriceSync",
+      "status": 422,
+      "request": {"symbols": ["S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08", "S09", "S10", "S11", "S12", "S13", "S14", "S15", "S16", "S17", "S18", "S19", "S20", "S21"], "start": "2026-09-01", "end": "2026-10-15"},
+      "response": {
+        "error": {
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
+          "details": [
+            {"field": "symbols", "code": "out_of_range", "message": "Tối đa 20 mã mỗi lần."}
+          ],
+          "request_id": "req_01JCAAAAD6"
+        }
+      }
+    },
+    {
+      "name": "Chạy đồng bộ: ngày kết thúc sau hôm nay",
+      "operationId": "adminStartPriceSync",
+      "status": 422,
+      "nghiep_vu": true,
+      "request": {"symbols": ["SPY"], "start": "2026-09-01", "end": "2026-10-16"},
+      "ghi_chu": "Thân yêu cầu hợp lệ theo schema. Lỗi nằm ở quy tắc nghiệp vụ: hôm nay theo giờ New York là 15/10/2026.",
+      "response": {
+        "error": {
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
+          "details": [
+            {"field": "end", "code": "in_future", "message": "Ngày kết thúc không được sau hôm nay theo giờ New York."}
+          ],
+          "request_id": "req_01JCAAAAD7"
+        }
+      }
+    }
+  ]
+}

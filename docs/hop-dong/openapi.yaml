@@ -991,8 +991,25 @@ paths:
       operationId: getValuation
       summary: NAV, lãi lỗ và giá trị từng vị thế tại một phiên
       description: |
-        Các trường cấp trên cùng khớp `docs/hop-dong/dashboard-mau.json` (bản mô phỏng của TV3 từ
-        ca kế toán). `positions` là phần bổ sung. Khi thiếu giá, `nav` và `unrealized_pnl` là `null`.
+        Định giá tại `as_of` (sau khi lùi về phiên, xem `AsOf`). Tiền mặt và số lượng lấy từ sổ đến hết ngày
+        chốt. Mỗi mã còn nắm giữ dùng giá đóng cửa đúng phiên `as_of`.
+
+        Khi thiếu giá của một mã còn nắm giữ, `nav`, `positions_value`, `unrealized_pnl` và `market_value` của
+        mã đó là `null`. `missing_prices` liệt kê từng cặp (mã, ngày). Tiền mặt, số lượng, giá vốn và lãi đã
+        thực hiện vẫn trả đủ.
+
+        Thứ tự kiểm tra: xác thực (401), quyền sở hữu danh mục (404), rồi tham số `as_of` (422).
+
+        Trạng thái và lý do:
+
+        | `data_status` | `data_reason` | Khi nào |
+        |---|---|---|
+        | `ok` | `null` | Đủ giá cho mọi mã còn nắm giữ. Gồm cả sổ chỉ có tiền mặt, NAV dương. |
+        | `no_data` | `no_transactions` | Danh mục chưa có giao dịch. NAV `0.00`. |
+        | `no_data` | `no_nav_baseline` | Đã có giao dịch nhưng NAV bằng 0, tức đã rút hết. Nạp vốn lại thì trạng thái quay về `ok`. |
+        | `missing_prices` | `missing_prices` | Thiếu giá đóng cửa của ít nhất một mã còn nắm giữ tại `as_of`. |
+
+        `price_source` là nguồn của các giá đã dùng: `null` khi không dùng giá nào, `mixed` khi các giá đến từ nhiều nguồn. `is_simulated` là `true` khi có giá dùng là dữ liệu mô phỏng. `missing_prices_total` bằng độ dài `missing_prices`.
       x-status: planned
       x-task: T11
       security:
@@ -1008,12 +1025,19 @@ paths:
                 $ref: "#/components/schemas/Valuation"
               examples:
                 ok:
+                  summary: Đủ giá, có vị thế và tiền mặt
+                  # Tính lại từ kịch bản A (nạp 1.000 ngày 13/10; mua 5 DEMO giá 100 phí 2 ngày 14/10; bán 2 DEMO giá 120 phí 1 ngày 15/10).
+                  # Tiền mặt 1.000 - 502 + 239 = 737,00. Vị thế 3 DEMO × 120 = 360,00. NAV 737 + 360 = 1.097,00.
+                  # Giá vốn 3 × (502 / 5) = 301,20; lãi chưa thực hiện 360 - 301,20 = 58,80; lãi đã thực hiện 239 - 200,80 = 38,20.
+                  # Giá 15/10 lấy từ fixture, nên is_simulated là true.
                   value:
                     portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
                     currency: USD
                     as_of: "2026-10-15"
                     data_status: ok
+                    data_reason: null
                     price_source: fixture
+                    is_simulated: true
                     nav: "1097.00"
                     cash: "737.00"
                     positions_value: "360.00"
@@ -1028,14 +1052,19 @@ paths:
                         cost_basis: "301.20"
                         unrealized_pnl: "58.80"
                     missing_prices: []
+                    missing_prices_total: 0
                 missing_price:
                   summary: Thiếu giá của DEMO ngày chốt
+                  # Không có giá nào được dùng nên price_source là null và is_simulated là false.
+                  # Tiền mặt 737,00 và giá vốn 301,20 vẫn đúng. Vị thế và NAV để null.
                   value:
                     portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
                     currency: USD
                     as_of: "2026-10-15"
                     data_status: missing_prices
-                    price_source: fixture
+                    data_reason: missing_prices
+                    price_source: null
+                    is_simulated: false
                     nav: null
                     cash: "737.00"
                     positions_value: null
@@ -1052,10 +1081,71 @@ paths:
                     missing_prices:
                       - symbol: DEMO
                         date: "2026-10-15"
+                    missing_prices_total: 1
+                no_transactions:
+                  summary: Sổ trống, chưa có giao dịch
+                  # Không có vị thế nên không dùng giá nào. Mọi số tiền bằng 0.
+                  value:
+                    portfolio_id: b1f5c2d4-0a6e-4f3b-9c21-7e8d5a4b3c22
+                    currency: USD
+                    as_of: "2026-10-15"
+                    data_status: no_data
+                    data_reason: no_transactions
+                    price_source: null
+                    is_simulated: false
+                    nav: "0.00"
+                    cash: "0.00"
+                    positions_value: "0.00"
+                    realized_pnl: "0.00"
+                    unrealized_pnl: "0.00"
+                    positions: []
+                    missing_prices: []
+                    missing_prices_total: 0
+                cash_only:
+                  summary: Chỉ còn tiền mặt, đã bán hết DEMO
+                  # Kịch bản B đến 15/10 sau khi bán nốt 3 DEMO giá 120 phí 0.
+                  # Tiền mặt 737 + 360 = 1.097,00. Lãi đã thực hiện 38,20 + (360 - 301,20) = 97,00. Không còn vị thế nên không dùng giá.
+                  value:
+                    portfolio_id: c7a1e9f2-3b4d-4e5f-8a6b-9c0d1e2f3a44
+                    currency: USD
+                    as_of: "2026-10-15"
+                    data_status: ok
+                    data_reason: null
+                    price_source: null
+                    is_simulated: false
+                    nav: "1097.00"
+                    cash: "1097.00"
+                    positions_value: "0.00"
+                    realized_pnl: "97.00"
+                    unrealized_pnl: "0.00"
+                    positions: []
+                    missing_prices: []
+                    missing_prices_total: 0
+                nav_zero:
+                  summary: NAV về 0 sau khi rút hết tiền
+                  # Kịch bản B đến 15/10 sau khi rút 1.097,00. NAV = 1.097 - 1.097 = 0. Chưa có vị thế.
+                  value:
+                    portfolio_id: c7a1e9f2-3b4d-4e5f-8a6b-9c0d1e2f3a44
+                    currency: USD
+                    as_of: "2026-10-15"
+                    data_status: no_data
+                    data_reason: no_nav_baseline
+                    price_source: null
+                    is_simulated: false
+                    nav: "0.00"
+                    cash: "0.00"
+                    positions_value: "0.00"
+                    realized_pnl: "97.00"
+                    unrealized_pnl: "0.00"
+                    positions: []
+                    missing_prices: []
+                    missing_prices_total: 0
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "404":
           $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
 
   /api/v1/portfolios/{portfolio_id}/performance:
     parameters:
@@ -1065,10 +1155,26 @@ paths:
       operationId: getPerformance
       summary: Chuỗi NAV và TWR theo kỳ
       description: |
-        Lợi suất ngày là `(NAV cuối phiên − nạp/rút ròng) / NAV phiên trước − 1`, ghép bằng lãi kép.
-        Xem `00_Ke_hoach_tong.md`. Mỗi điểm của `series` mang phần dòng tiền ròng đã dùng. Phiên cấp vốn
-        đầu tiên chưa có NAV đầu kỳ nên `daily_return` là `null`. Ví dụ dựng từ ca `accounting_basic.json`
-        với **giả định mô phỏng** giá DEMO ngày 2026-10-14 là 100.00 (fixture chỉ ghi giá ngày 10-15).
+        Lợi suất ngày là `(NAV cuối phiên − dòng vốn ngoài ròng) / NAV phiên XNYS trước − 1`, ghép bằng lãi kép.
+        `series` mang NAV, dòng vốn ròng và lợi suất của từng phiên. `net_cash_flow_total` là tổng dòng vốn ròng
+        của các điểm trong `series`. `baseline` là NAV của phiên ngay trước `period.start`, nguồn của mẫu số lợi
+        suất đầu kỳ (xem `Period`).
+
+        Ví dụ dựng từ ca `accounting_basic.json` với **giả định mô phỏng** giá DEMO ngày 2026-10-14 là 100.00
+        (fixture chỉ ghi giá ngày 10-15).
+
+        Thứ tự kiểm tra: xác thực (401), quyền sở hữu danh mục (404), rồi tham số `period` và `as_of` (422).
+
+        Trạng thái và lý do:
+
+        | `data_status` | `data_reason` | `twr` | Khi nào |
+        |---|---|---|---|
+        | `ok` | `null` | `ok` | TWR tính được từ các lợi suất hợp lệ. |
+        | `no_data` | `no_transactions` | `no_data` / `no_transactions` | Chưa có giao dịch. `series` rỗng. |
+        | `no_data` | `no_nav_baseline` | `no_data` / `no_nav_baseline` | NAV về 0 rồi được cấp vốn lại. TWR và MDD bao trùm điểm ngắt trả `null`, không ghép nối. |
+        | `missing_prices` | `missing_prices` | `missing_prices` / `missing_prices` | Thiếu giá làm gián đoạn chuỗi. TWR `null`, `missing_prices` liệt kê các cặp. |
+
+        `twr.observations` là số lợi suất ngày hợp lệ trong kỳ. Phiên đầu tiên có NAV đầu kỳ bằng 0 không có lợi suất.
       x-status: planned
       x-task: T11
       security:
@@ -1083,37 +1189,154 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Performance"
-              example:
-                portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
-                currency: USD
-                as_of: "2026-10-15"
-                period: {type: ALL, start: "2026-10-13", end: "2026-10-15"}
-                price_source: fixture
-                data_status: ok
-                twr:
-                  value: "9.70"
-                  unit: percent
-                  status: ok
-                  reason: null
-                  observations: 2
-                series:
-                  - date: "2026-10-13"
-                    nav: "1000.00"
-                    net_cash_flow: "1000.00"
-                    daily_return: null
-                  - date: "2026-10-14"
-                    nav: "998.00"
-                    net_cash_flow: "0.00"
-                    daily_return: "-0.20"
-                  - date: "2026-10-15"
-                    nav: "1097.00"
-                    net_cash_flow: "0.00"
-                    daily_return: "9.92"
-                missing_prices: []
+              examples:
+                all_ok:
+                  summary: Kỳ ALL đủ giá
+                  # Tính lại từ kịch bản A. Ngày 13/10 không có NAV đầu kỳ dương nên lợi suất là null (no_nav_baseline).
+                  # 14/10: (998 - 0) / 1.000 - 1 = -0,20%. 15/10: (1.097 - 0) / 998 - 1 = 9,92%.
+                  # TWR = 0,998 × 1,099198 - 1 = 9,70%. Hai quan sát hợp lệ. Dòng vốn ròng 1.000,00.
+                  # Giá 14/10 là mô phỏng, giá 15/10 là fixture, nên is_simulated là true.
+                  value:
+                    portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                    currency: USD
+                    as_of: "2026-10-15"
+                    period: {type: ALL, start: "2026-10-13", end: "2026-10-15"}
+                    price_source: fixture
+                    is_simulated: true
+                    data_status: ok
+                    data_reason: null
+                    twr:
+                      value: "9.70"
+                      unit: percent
+                      status: ok
+                      reason: null
+                      observations: 2
+                    net_cash_flow_total: "1000.00"
+                    baseline: {date: "2026-10-12", nav: "0.00"}
+                    series:
+                      - date: "2026-10-13"
+                        nav: "1000.00"
+                        net_cash_flow: "1000.00"
+                        daily_return: null
+                      - date: "2026-10-14"
+                        nav: "998.00"
+                        net_cash_flow: "0.00"
+                        daily_return: "-0.20"
+                      - date: "2026-10-15"
+                        nav: "1097.00"
+                        net_cash_flow: "0.00"
+                        daily_return: "9.92"
+                    missing_prices: []
+                    missing_prices_total: 0
+                missing_price:
+                  summary: Thiếu giá DEMO ngày 14/10
+                  # Kịch bản A nhưng không có giá DEMO 14/10. NAV 14/10 là null, nên lợi suất 14/10 và 15/10 là null.
+                  # Lợi suất 15/10 cần NAV 14/10 làm mẫu số, nên cũng bị gián đoạn. TWR là null cho cả kỳ, không bắc cầu.
+                  # Tiền mặt, số lượng và dòng vốn vẫn trả đủ. Giá 15/10 là fixture.
+                  value:
+                    portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                    currency: USD
+                    as_of: "2026-10-15"
+                    period: {type: ALL, start: "2026-10-13", end: "2026-10-15"}
+                    price_source: fixture
+                    is_simulated: true
+                    data_status: missing_prices
+                    data_reason: missing_prices
+                    twr:
+                      value: null
+                      unit: percent
+                      status: missing_prices
+                      reason: missing_prices
+                      observations: 0
+                    net_cash_flow_total: "1000.00"
+                    baseline: {date: "2026-10-12", nav: "0.00"}
+                    series:
+                      - date: "2026-10-13"
+                        nav: "1000.00"
+                        net_cash_flow: "1000.00"
+                        daily_return: null
+                      - date: "2026-10-14"
+                        nav: null
+                        net_cash_flow: "0.00"
+                        daily_return: null
+                      - date: "2026-10-15"
+                        nav: "1097.00"
+                        net_cash_flow: "0.00"
+                        daily_return: null
+                    missing_prices:
+                      - symbol: DEMO
+                        date: "2026-10-14"
+                    missing_prices_total: 1
+                no_transactions:
+                  summary: Danh mục chưa có giao dịch
+                  # Không có sổ nên kỳ ALL có start = as_of. Không có phiên nào trong series, TWR không có giá trị.
+                  value:
+                    portfolio_id: b1f5c2d4-0a6e-4f3b-9c21-7e8d5a4b3c22
+                    currency: USD
+                    as_of: "2026-10-15"
+                    period: {type: ALL, start: "2026-10-15", end: "2026-10-15"}
+                    price_source: null
+                    is_simulated: false
+                    data_status: no_data
+                    data_reason: no_transactions
+                    twr:
+                      value: null
+                      unit: percent
+                      status: no_data
+                      reason: no_transactions
+                      observations: 0
+                    net_cash_flow_total: "0.00"
+                    baseline: {date: "2026-10-14", nav: "0.00"}
+                    series: []
+                    missing_prices: []
+                    missing_prices_total: 0
+                nav_recapitalized:
+                  summary: NAV về 0 rồi nạp vốn lại
+                  # Kịch bản B đến 16/10. 15/10 rút hết: NAV 0, lợi suất (0 + 1.097) / 998 - 1 = 9,92%, hợp lệ.
+                  # 16/10 nạp 500, NAV phiên trước bằng 0 nên lợi suất null (no_nav_baseline). TWR không ghép hai đoạn.
+                  # Dòng vốn ròng: 1.000 + 0 - 1.097 + 500 = 403,00. Hai lợi suất hợp lệ, nhưng TWR là null.
+                  value:
+                    portfolio_id: c7a1e9f2-3b4d-4e5f-8a6b-9c0d1e2f3a44
+                    currency: USD
+                    as_of: "2026-10-16"
+                    period: {type: ALL, start: "2026-10-13", end: "2026-10-16"}
+                    price_source: fixture
+                    is_simulated: true
+                    data_status: no_data
+                    data_reason: no_nav_baseline
+                    twr:
+                      value: null
+                      unit: percent
+                      status: no_data
+                      reason: no_nav_baseline
+                      observations: 2
+                    net_cash_flow_total: "403.00"
+                    baseline: {date: "2026-10-12", nav: "0.00"}
+                    series:
+                      - date: "2026-10-13"
+                        nav: "1000.00"
+                        net_cash_flow: "1000.00"
+                        daily_return: null
+                      - date: "2026-10-14"
+                        nav: "998.00"
+                        net_cash_flow: "0.00"
+                        daily_return: "-0.20"
+                      - date: "2026-10-15"
+                        nav: "0.00"
+                        net_cash_flow: "-1097.00"
+                        daily_return: "9.92"
+                      - date: "2026-10-16"
+                        nav: "500.00"
+                        net_cash_flow: "500.00"
+                        daily_return: null
+                    missing_prices: []
+                    missing_prices_total: 0
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "404":
           $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
 
   /api/v1/portfolios/{portfolio_id}/allocation:
     parameters:
@@ -1122,7 +1345,26 @@ paths:
       tags: [analytics]
       operationId: getAllocation
       summary: Phân bổ theo mã, loại tài sản hoặc ngành
-      description: Tỷ trọng so với NAV. Tiền mặt luôn được trình bày riêng trong `cash`.
+      description: |
+        Tỷ trọng so với NAV tại `as_of`. Tiền mặt luôn trình bày riêng trong `cash`, không nằm trong `items`.
+
+        Quy tắc:
+        - **Ngành trống.** Mã không có ngành (`sector` là `null`) được gom vào khóa `unclassified`, nhãn "Chưa phân ngành". Chỉ áp dụng khi `dimension=sector`.
+        - **Sắp xếp.** `items` giảm dần theo `value`. Hòa thì theo `key` tăng dần. `unclassified` luôn xếp cuối.
+        - **Thiếu giá.** Mã thiếu giá có `value` và `weight` là `null`. NAV và mọi `weight` là `null`. Giá trị của các mã có giá vẫn hiện, và `cash.value` vẫn đúng.
+        - **NAV bằng 0.** `nav` là `"0.00"`, mọi `weight` là `null`. Nếu đã có giao dịch thì `data_reason` là `no_nav_baseline`.
+        - **Tổng tỷ trọng.** Mỗi dòng làm tròn HALF_UP đến hai chữ số, nên tổng có thể là 99,99 hoặc 100,01 do làm tròn, không phải lỗi. Minh họa, không thuộc kịch bản: ba mã cùng 1/3 NAV cho 33,33 + 33,33 + 33,33 = 99,99.
+
+        Trạng thái và lý do:
+
+        | `data_status` | `data_reason` | Khi nào |
+        |---|---|---|
+        | `ok` | `null` | Đủ giá, NAV dương. Gồm cả sổ chỉ có tiền mặt (tiền mặt 100%). |
+        | `no_data` | `no_transactions` | Chưa có giao dịch. `items` rỗng, NAV `0.00`. |
+        | `no_data` | `no_nav_baseline` | Có giao dịch nhưng NAV bằng 0. Mọi tỷ trọng là `null`. |
+        | `missing_prices` | `missing_prices` | Thiếu giá của ít nhất một mã còn nắm giữ. NAV và tỷ trọng là `null`. |
+
+        Thứ tự kiểm tra: xác thực (401), quyền sở hữu danh mục (404), rồi tham số `dimension` và `as_of` (422).
       x-status: planned
       x-task: T11
       security:
@@ -1142,27 +1384,146 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Allocation"
-              example:
-                portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
-                currency: USD
-                as_of: "2026-10-15"
-                dimension: symbol
-                price_source: fixture
-                data_status: ok
-                nav: "1097.00"
-                items:
-                  - key: DEMO
-                    label: DEMO
-                    value: "360.00"
-                    weight: {value: "32.82", unit: percent}
-                cash:
-                  value: "737.00"
-                  weight: {value: "67.18", unit: percent}
-                missing_prices: []
+              examples:
+                by_symbol:
+                  summary: Theo mã
+                  # Tính lại từ kịch bản A tại 15/10. DEMO 3 × 120 = 360,00; 360 / 1.097 = 32,82%. Tiền mặt 737 / 1.097 = 67,18%.
+                  value:
+                    portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                    currency: USD
+                    as_of: "2026-10-15"
+                    dimension: symbol
+                    price_source: fixture
+                    is_simulated: true
+                    data_status: ok
+                    data_reason: null
+                    nav: "1097.00"
+                    items:
+                      - key: DEMO
+                        label: DEMO
+                        value: "360.00"
+                        weight: {value: "32.82", unit: percent}
+                    cash:
+                      value: "737.00"
+                      weight: {value: "67.18", unit: percent}
+                    missing_prices: []
+                    missing_prices_total: 0
+                by_asset_type:
+                  summary: Theo loại tài sản
+                  # Cùng số như trên, gom DEMO (loại stock) vào một nhóm.
+                  value:
+                    portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                    currency: USD
+                    as_of: "2026-10-15"
+                    dimension: asset_type
+                    price_source: fixture
+                    is_simulated: true
+                    data_status: ok
+                    data_reason: null
+                    nav: "1097.00"
+                    items:
+                      - key: stock
+                        label: Cổ phiếu
+                        value: "360.00"
+                        weight: {value: "32.82", unit: percent}
+                    cash:
+                      value: "737.00"
+                      weight: {value: "67.18", unit: percent}
+                    missing_prices: []
+                    missing_prices_total: 0
+                by_sector_unclassified:
+                  summary: Theo ngành, mã chưa có ngành
+                  # Giả định DEMO chưa có ngành trong danh mục. Bộ mẫu T08 (asset_catalog_t08.json) gán DEMO ngành Information Technology,
+                  # nên ví dụ này cần chốt trước khi dùng cho nghiệm thu. Số liệu tính như trên.
+                  value:
+                    portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                    currency: USD
+                    as_of: "2026-10-15"
+                    dimension: sector
+                    price_source: fixture
+                    is_simulated: true
+                    data_status: ok
+                    data_reason: null
+                    nav: "1097.00"
+                    items:
+                      - key: unclassified
+                        label: Chưa phân ngành
+                        value: "360.00"
+                        weight: {value: "32.82", unit: percent}
+                    cash:
+                      value: "737.00"
+                      weight: {value: "67.18", unit: percent}
+                    missing_prices: []
+                    missing_prices_total: 0
+                missing_price:
+                  summary: Thiếu giá DEMO ngày 14/10
+                  # Kịch bản C tại 14/10. Tiền mặt 1.000 - 502 = 498,00. NAV null vì DEMO thiếu giá, nên mọi tỷ trọng là null.
+                  value:
+                    portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                    currency: USD
+                    as_of: "2026-10-14"
+                    dimension: symbol
+                    price_source: null
+                    is_simulated: false
+                    data_status: missing_prices
+                    data_reason: missing_prices
+                    nav: null
+                    items:
+                      - key: DEMO
+                        label: DEMO
+                        value: null
+                        weight: {value: null, unit: percent}
+                    cash:
+                      value: "498.00"
+                      weight: {value: null, unit: percent}
+                    missing_prices:
+                      - symbol: DEMO
+                        date: "2026-10-14"
+                    missing_prices_total: 1
+                nav_zero:
+                  summary: NAV về 0 sau khi rút hết
+                  # Kịch bản B tại 15/10 sau khi rút 1.097,00. Không còn vị thế, nên items rỗng và mọi tỷ trọng là null.
+                  value:
+                    portfolio_id: c7a1e9f2-3b4d-4e5f-8a6b-9c0d1e2f3a44
+                    currency: USD
+                    as_of: "2026-10-15"
+                    dimension: symbol
+                    price_source: null
+                    is_simulated: false
+                    data_status: no_data
+                    data_reason: no_nav_baseline
+                    nav: "0.00"
+                    items: []
+                    cash:
+                      value: "0.00"
+                      weight: {value: null, unit: percent}
+                    missing_prices: []
+                    missing_prices_total: 0
+                cash_only:
+                  summary: Chỉ còn tiền mặt
+                  # Kịch bản B tại 15/10 sau khi bán nốt DEMO. Tiền mặt 1.097,00 chiếm 100%.
+                  value:
+                    portfolio_id: c7a1e9f2-3b4d-4e5f-8a6b-9c0d1e2f3a44
+                    currency: USD
+                    as_of: "2026-10-15"
+                    dimension: symbol
+                    price_source: null
+                    is_simulated: false
+                    data_status: ok
+                    data_reason: null
+                    nav: "1097.00"
+                    items: []
+                    cash:
+                      value: "1097.00"
+                      weight: {value: "100.00", unit: percent}
+                    missing_prices: []
+                    missing_prices_total: 0
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "404":
           $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
 
   /api/v1/portfolios/{portfolio_id}/risk:
     parameters:
@@ -1252,8 +1613,14 @@ paths:
     get:
       tags: [prices]
       operationId: getPriceStatus
-      summary: Ngày giá mới nhất và lần đồng bộ gần nhất
-      description: Cho người dùng đã đăng nhập thấy dữ liệu giá cập nhật đến ngày nào. Không lộ lỗi nội bộ.
+      summary: Ngày giá mới nhất, phiên kỳ vọng và lần đồng bộ gần nhất
+      description: |
+        Cho người dùng đã đăng nhập thấy dữ liệu giá đã cập nhật đến ngày nào. Không lộ lỗi nội bộ.
+
+        `expected_session_date` là phiên XNYS gần nhất có ngày không sau hôm nay theo giờ New York. `is_stale`
+        là `true` khi chưa có giá nào, hoặc `latest_session_date` trước `expected_session_date`.
+
+        Route không có tham số và không gắn với danh mục, nên không có 404 hay 422.
       x-status: planned
       x-task: T11
       security:
@@ -1265,12 +1632,38 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PriceStatus"
-              example:
-                latest_session_date: "2026-10-15"
-                price_source: fixture
-                last_sync:
-                  status: success
-                  finished_at: "2026-10-15T22:05:00Z"
+              examples:
+                ok:
+                  summary: Giá đã đủ đến phiên kỳ vọng
+                  # Hôm nay theo giờ New York là 2026-10-15. Phiên kỳ vọng là 15/10 và giá mới nhất cũng là 15/10, nên không cũ.
+                  value:
+                    latest_session_date: "2026-10-15"
+                    expected_session_date: "2026-10-15"
+                    is_stale: false
+                    price_source: fixture
+                    last_sync:
+                      status: success
+                      finished_at: "2026-10-15T22:05:00Z"
+                stale:
+                  summary: Giá cũ hơn phiên kỳ vọng
+                  # Hôm nay là 2026-10-16 (thứ Sáu), phiên kỳ vọng là 16/10, nhưng giá mới nhất chỉ đến 15/10.
+                  value:
+                    latest_session_date: "2026-10-15"
+                    expected_session_date: "2026-10-16"
+                    is_stale: true
+                    price_source: fixture
+                    last_sync:
+                      status: success
+                      finished_at: "2026-10-15T22:05:00Z"
+                no_prices:
+                  summary: Kho chưa có giá nào
+                  # Chưa có dòng nào trong price_history nên latest_session_date là null và is_stale là true.
+                  value:
+                    latest_session_date: null
+                    expected_session_date: "2026-10-15"
+                    is_stale: true
+                    price_source: null
+                    last_sync: null
         "401":
           $ref: "#/components/responses/Unauthenticated"
 
@@ -1367,15 +1760,32 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
+  # ---------------------------------------------------------------- admin
   /api/v1/admin/price-sync-runs:
     get:
       tags: [admin]
       operationId: adminListPriceSyncRuns
       summary: Các lần đồng bộ giá
+      description: |
+        Chỉ quản trị viên. Mới nhất trước. `limit` từ 1 đến 100, mặc định 20.
+
+        Nạp CSV là lệnh CLI, không có route. Lần nạp CSV vẫn được ghi ở đây với `trigger: manual_csv`, và
+        `requested_start` và `requested_end` là `null`.
+
+        Thứ tự kiểm tra: xác thực (401), quyền admin (403), rồi tham số `limit` (422).
       x-status: planned
       x-task: T11
       security:
         - cookieAuth: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
       responses:
         "200":
           description: Các lần đồng bộ, mới nhất trước.
@@ -1389,32 +1799,75 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/PriceSyncRun"
-              example:
-                items:
-                  - id: 3c0d0f64-2f4f-4c6a-8e55-0d9b0f6a1c02
-                    trigger: manual_csv
-                    source: csv
-                    status: partial
-                    started_at: "2026-10-15T22:00:00Z"
-                    finished_at: "2026-10-15T22:00:03Z"
-                    symbols_requested: 2
-                    records_upserted: 40
-                    records_rejected: 1
-                    missing:
-                      - symbol: DEMO
-                        date: "2026-10-12"
-                    last_error: "Dòng 12: giá đóng cửa không hợp lệ"
+              examples:
+                running_and_history:
+                  summary: Một lần đang chạy, một lần partial, một lần failed
+                  value:
+                    items:
+                      - id: 3c0d0f64-2f4f-4c6a-8e55-0d9b0f6a1c03
+                        trigger: manual_api
+                        source: twelvedata
+                        status: running
+                        started_at: "2026-10-15T22:10:00Z"
+                        finished_at: null
+                        requested_start: "2026-09-01"
+                        requested_end: "2026-10-15"
+                        symbols_requested: 1
+                        records_upserted: 0
+                        records_rejected: 0
+                        missing: []
+                        last_error: null
+                      - id: 3c0d0f64-2f4f-4c6a-8e55-0d9b0f6a1c02
+                        trigger: manual_csv
+                        source: csv
+                        status: partial
+                        started_at: "2026-10-15T22:00:00Z"
+                        finished_at: "2026-10-15T22:00:03Z"
+                        requested_start: null
+                        requested_end: null
+                        symbols_requested: 2
+                        records_upserted: 40
+                        records_rejected: 1
+                        missing:
+                          - symbol: DEMO
+                            date: "2026-10-12"
+                        last_error: "Dòng 12: giá đóng cửa không hợp lệ"
+                      - id: 3c0d0f64-2f4f-4c6a-8e55-0d9b0f6a1c01
+                        trigger: manual_api
+                        source: twelvedata
+                        status: failed
+                        started_at: "2026-10-14T22:00:00Z"
+                        finished_at: "2026-10-14T22:00:20Z"
+                        requested_start: "2026-10-14"
+                        requested_end: "2026-10-14"
+                        symbols_requested: 2
+                        records_upserted: 0
+                        records_rejected: 0
+                        missing: []
+                        last_error: "Twelve Data: hết thời gian chờ sau 3 lần thử."
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
 
   /api/v1/admin/price-sync:
     post:
       tags: [admin]
       operationId: adminStartPriceSync
       summary: Chạy đồng bộ giá từ Twelve Data
-      description: Cần khóa API trong cấu hình môi trường. Có thể chạy lại khi lần trước `failed` hoặc `partial`.
+      description: |
+        Chỉ quản trị viên. Cần khóa API `TWELVE_DATA_API_KEY` trong cấu hình môi trường. Gửi kèm `X-CSRF-Token`.
+
+        - **Một lần tại một thời điểm.** Nếu đang có một lần `running`, trả 409 `sync_already_running` và không tạo lần mới.
+        - Có thể chạy lại khi lần trước `failed` hoặc `partial`.
+        - `symbols` rỗng hoặc bỏ qua thì đồng bộ mọi tài sản đang hoạt động. Tối đa 20 mã mỗi lần, vượt thì 422 `out_of_range` ở `symbols`. Mã không có trong danh mục thì 422 `unknown_symbol`.
+        - `start` và `end` là ngày phiên `YYYY-MM-DD`. `start` không trước `2015-01-01`. `end` không sau hôm nay theo giờ New York (422 `in_future`). `start` không sau `end` (422 `out_of_range` ở `start`).
+        - Thiếu khóa API trả 503 `price_provider_not_configured` và không ghi gì vào `price_sync_runs`.
+        - Nạp CSV là lệnh CLI, không có route.
+
+        Thứ tự kiểm tra: xác thực (401), CSRF và quyền admin (403), tham số (422), đang chạy (409), cấu hình nhà cung cấp (503).
       x-status: planned
       x-task: T11
       security:
@@ -1429,7 +1882,8 @@ paths:
               properties:
                 symbols:
                   type: array
-                  description: Rỗng hoặc bỏ qua thì đồng bộ mọi tài sản đang hoạt động.
+                  description: Rỗng hoặc bỏ qua thì đồng bộ mọi tài sản đang hoạt động. Tối đa 20 mã.
+                  maxItems: 20
                   items:
                     type: string
                 start:
@@ -1450,12 +1904,14 @@ paths:
               schema:
                 $ref: "#/components/schemas/PriceSyncRun"
               example:
-                id: 3c0d0f64-2f4f-4c6a-8e55-0d9b0f6a1c03
+                id: 3c0d0f64-2f4f-4c6a-8e55-0d9b0f6a1c04
                 trigger: manual_api
                 source: twelvedata
                 status: running
                 started_at: "2026-10-15T22:10:00Z"
                 finished_at: null
+                requested_start: "2026-09-01"
+                requested_end: "2026-10-15"
                 symbols_requested: 1
                 records_upserted: 0
                 records_rejected: 0
@@ -1465,8 +1921,32 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "409":
+          description: Đang có một lần đồng bộ `running`. Không tạo lần mới.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: sync_already_running
+                  message: Đang có một lần đồng bộ giá chạy. Chờ hoàn tất rồi thử lại.
+                  details: []
+                  request_id: req_01JCAAAAC1
         "422":
           $ref: "#/components/responses/ValidationError"
+        "503":
+          description: Chưa cấu hình khóa nhà cung cấp giá. Không tạo lần đồng bộ.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: price_provider_not_configured
+                  message: Chưa cấu hình nhà cung cấp giá. Liên hệ quản trị hệ thống.
+                  details: []
+                  request_id: req_01JCAAAAC2
 
 components:
   securitySchemes:
@@ -1514,10 +1994,21 @@ components:
       name: as_of
       in: query
       required: false
-      description: Ngày phiên chốt `YYYY-MM-DD`. Bỏ qua thì dùng phiên có giá mới nhất.
+      description: |
+        Ngày phiên chốt `YYYY-MM-DD`. Bỏ qua thì dùng phiên có giá mới nhất.
+
+        Quy tắc:
+        - Ngày không phải phiên XNYS (cuối tuần, ngày lễ) được **lùi về phiên XNYS gần nhất trước đó**. Phản hồi ghi `as_of` là phiên đã dùng, không phải ngày đã gửi.
+        - Ngày sau hôm nay theo giờ New York trả 422 `in_future`.
+        - Ngày trước `2015-01-01` trả 422 `out_of_range`.
+        - Chuỗi không đúng `YYYY-MM-DD` bằng chữ số ASCII trả 422 `validation_error`, `invalid_format` (cùng quy tắc với `trade_date`).
+
+        Ví dụ: `as_of=2026-10-17` (thứ Bảy) dùng phiên `2026-10-16`.
       schema:
         type: string
         format: date
+        pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+
     HoldingsAsOf:
       name: as_of
       in: query
@@ -1533,7 +2024,21 @@ components:
       name: period
       in: query
       required: false
-      description: Kỳ tính tính lùi từ `as_of`. `ALL` là từ lần cấp vốn đầu tiên.
+      description: |
+        Kỳ tính, kết thúc tại `as_of`. Hai biên là ngày bao gồm (quy ước T03, B4). Bỏ qua thì là `ALL`.
+
+        | Kỳ | `start` | Ví dụ với `as_of = 2026-10-15` |
+        |---|---|---|
+        | `1M` | Lùi 1 tháng lịch, giữ ngày trong tháng; tháng đích ngắn hơn thì lấy ngày cuối tháng | `2026-09-15` |
+        | `3M` | Lùi 3 tháng lịch | `2026-07-15` |
+        | `6M` | Lùi 6 tháng lịch | `2026-04-15` |
+        | `1Y` | Lùi 12 tháng lịch | `2025-10-15` |
+        | `YTD` | Ngày 1/1 của năm `as_of` | `2026-01-01` |
+        | `ALL` | Ngày giao dịch đầu tiên của danh mục (lần cấp vốn đầu tiên) | `2026-10-13` |
+
+        Mẫu số của lợi suất đầu kỳ là NAV của phiên XNYS ngay trước `start`, trả trong `baseline`. Ví dụ kỳ `1M` có `start = 2026-09-15` dùng phiên `2026-09-14`. Danh mục chưa có giao dịch thì `ALL` có `start = as_of`.
+
+        `series` chỉ gồm các phiên từ `max(start, ngày giao dịch đầu tiên)` đến `as_of`.
       schema:
         type: string
         enum: ["1M", "3M", "6M", "YTD", "1Y", "ALL"]
@@ -1766,7 +2271,7 @@ components:
                 Mã ổn định. Hiện có: `unauthenticated`, `session_expired`, `invalid_credentials`,
                 `too_many_attempts`, `csrf_failed`, `forbidden`, `not_found`, `validation_error`,
                 `email_already_registered`, `risk_profile_not_set`, `portfolio_name_taken`,
-                `insufficient_cash`, `insufficient_quantity`, `idempotency_key_reused`.
+                `insufficient_cash`, `insufficient_quantity`, `idempotency_key_reused`, `sync_already_running`, `price_provider_not_configured`.
             message:
               type: string
               description: Câu hiển thị cho người dùng.
@@ -2197,7 +2702,7 @@ components:
           type: [string, "null"]
     Valuation:
       type: object
-      required: [portfolio_id, currency, as_of, data_status, price_source, nav, cash, positions_value, realized_pnl, unrealized_pnl, positions, missing_prices]
+      required: [portfolio_id, currency, as_of, data_status, data_reason, price_source, is_simulated, nav, cash, positions_value, realized_pnl, unrealized_pnl, positions, missing_prices, missing_prices_total]
       properties:
         portfolio_id:
           type: string
@@ -2208,9 +2713,15 @@ components:
           $ref: "#/components/schemas/Date"
         data_status:
           $ref: "#/components/schemas/DataStatus"
+        data_reason:
+          type: [string, "null"]
+          enum: [null, no_transactions, no_nav_baseline, missing_prices]
         price_source:
-          type: string
-          description: "Ví dụ: `fixture`, `csv`, `twelvedata`."
+          type: [string, "null"]
+          description: "Nguồn các giá đã dùng: `fixture`, `csv`, `twelvedata`, hoặc `mixed`. `null` khi không dùng giá nào."
+        is_simulated:
+          type: boolean
+          description: "`true` khi có giá đã dùng là dữ liệu mô phỏng."
         nav:
           type: [string, "null"]
         cash:
@@ -2229,6 +2740,68 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MissingPrice"
+        missing_prices_total:
+          type: integer
+          minimum: 0
+          description: Bằng độ dài `missing_prices`.
+      allOf:
+        - if:
+            required: [data_status]
+            properties:
+              data_status:
+                const: ok
+          then:
+            properties:
+              data_reason:
+                const: null
+              nav:
+                type: string
+              positions_value:
+                type: string
+              unrealized_pnl:
+                type: string
+              missing_prices:
+                maxItems: 0
+        - if:
+            required: [data_status]
+            properties:
+              data_status:
+                const: missing_prices
+          then:
+            properties:
+              data_reason:
+                const: missing_prices
+              nav:
+                type: "null"
+              positions_value:
+                type: "null"
+              unrealized_pnl:
+                type: "null"
+              missing_prices:
+                minItems: 1
+        - if:
+            required: [data_status]
+            properties:
+              data_status:
+                const: no_data
+          then:
+            properties:
+              data_reason:
+                enum: [no_transactions, no_nav_baseline]
+              nav:
+                const: "0.00"
+              missing_prices:
+                maxItems: 0
+        - if:
+            required: [price_source]
+            properties:
+              price_source:
+                type: "null"
+          then:
+            properties:
+              is_simulated:
+                const: false
+
     SeriesPoint:
       type: object
       required: [date, nav, net_cash_flow, daily_return]
@@ -2242,9 +2815,18 @@ components:
         daily_return:
           type: [string, "null"]
           description: Đơn vị phần trăm.
+    Baseline:
+      type: object
+      required: [date, nav]
+      properties:
+        date:
+          $ref: "#/components/schemas/Date"
+        nav:
+          type: [string, "null"]
+          description: "NAV của phiên ngay trước `period.start`, là mẫu số của lợi suất đầu kỳ. `null` khi phiên đó thiếu giá."
     Performance:
       type: object
-      required: [portfolio_id, currency, as_of, period, price_source, data_status, twr, series, missing_prices]
+      required: [portfolio_id, currency, as_of, period, price_source, is_simulated, data_status, data_reason, twr, net_cash_flow_total, baseline, series, missing_prices, missing_prices_total]
       properties:
         portfolio_id:
           type: string
@@ -2256,11 +2838,20 @@ components:
         period:
           $ref: "#/components/schemas/Period"
         price_source:
-          type: string
+          type: [string, "null"]
+        is_simulated:
+          type: boolean
         data_status:
           $ref: "#/components/schemas/DataStatus"
+        data_reason:
+          type: [string, "null"]
+          enum: [null, no_transactions, no_nav_baseline, missing_prices]
         twr:
           $ref: "#/components/schemas/Metric"
+        net_cash_flow_total:
+          $ref: "#/components/schemas/Decimal"
+        baseline:
+          $ref: "#/components/schemas/Baseline"
         series:
           type: array
           items:
@@ -2269,6 +2860,76 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MissingPrice"
+        missing_prices_total:
+          type: integer
+          minimum: 0
+          description: Bằng độ dài `missing_prices`.
+      allOf:
+        - if:
+            required: [data_status]
+            properties:
+              data_status:
+                const: ok
+          then:
+            properties:
+              data_reason:
+                const: null
+              twr:
+                properties:
+                  value:
+                    type: string
+                  status:
+                    const: ok
+                  reason:
+                    const: null
+              missing_prices:
+                maxItems: 0
+        - if:
+            required: [data_status]
+            properties:
+              data_status:
+                const: missing_prices
+          then:
+            properties:
+              data_reason:
+                const: missing_prices
+              twr:
+                properties:
+                  value:
+                    type: "null"
+                  status:
+                    const: missing_prices
+                  reason:
+                    const: missing_prices
+              missing_prices:
+                minItems: 1
+        - if:
+            required: [data_status]
+            properties:
+              data_status:
+                const: no_data
+          then:
+            properties:
+              data_reason:
+                enum: [no_transactions, no_nav_baseline]
+              twr:
+                properties:
+                  value:
+                    type: "null"
+                  status:
+                    const: no_data
+              missing_prices:
+                maxItems: 0
+        - if:
+            required: [price_source]
+            properties:
+              price_source:
+                type: "null"
+          then:
+            properties:
+              is_simulated:
+                const: false
+
     Weight:
       type: object
       required: [value, unit]
@@ -2293,7 +2954,7 @@ components:
           $ref: "#/components/schemas/Weight"
     Allocation:
       type: object
-      required: [portfolio_id, currency, as_of, dimension, price_source, data_status, nav, items, cash, missing_prices]
+      required: [portfolio_id, currency, as_of, dimension, price_source, is_simulated, data_status, data_reason, nav, items, cash, missing_prices, missing_prices_total]
       properties:
         portfolio_id:
           type: string
@@ -2306,9 +2967,14 @@ components:
           type: string
           enum: [symbol, asset_type, sector]
         price_source:
-          type: string
+          type: [string, "null"]
+        is_simulated:
+          type: boolean
         data_status:
           $ref: "#/components/schemas/DataStatus"
+        data_reason:
+          type: [string, "null"]
+          enum: [null, no_transactions, no_nav_baseline, missing_prices]
         nav:
           type: [string, "null"]
         items:
@@ -2327,6 +2993,62 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MissingPrice"
+        missing_prices_total:
+          type: integer
+          minimum: 0
+          description: Bằng độ dài `missing_prices`.
+      allOf:
+        - if:
+            required: [data_status]
+            properties:
+              data_status:
+                const: ok
+          then:
+            properties:
+              data_reason:
+                const: null
+              nav:
+                type: string
+              missing_prices:
+                maxItems: 0
+        - if:
+            required: [data_status]
+            properties:
+              data_status:
+                const: missing_prices
+          then:
+            properties:
+              data_reason:
+                const: missing_prices
+              nav:
+                type: "null"
+              missing_prices:
+                minItems: 1
+        - if:
+            required: [data_status]
+            properties:
+              data_status:
+                const: no_data
+          then:
+            properties:
+              data_reason:
+                enum: [no_transactions, no_nav_baseline]
+              nav:
+                const: "0.00"
+              items:
+                maxItems: 0
+              missing_prices:
+                maxItems: 0
+        - if:
+            required: [price_source]
+            properties:
+              price_source:
+                type: "null"
+          then:
+            properties:
+              is_simulated:
+                const: false
+
     RiskAnalytics:
       type: object
       required: [portfolio_id, as_of, period, price_source, data_status, parameters, metrics, concentration, correlation, missing_prices]
@@ -2396,15 +3118,24 @@ components:
     # ---- giá và quản trị
     PriceStatus:
       type: object
-      required: [latest_session_date, price_source, last_sync]
+      required: [latest_session_date, expected_session_date, is_stale, price_source, last_sync]
       properties:
         latest_session_date:
           type: [string, "null"]
           format: date
+          description: "Ngày phiên có giá mới nhất trong `price_history`. `null` khi kho chưa có giá."
+        expected_session_date:
+          type: string
+          format: date
+          description: "Phiên XNYS gần nhất có ngày không sau hôm nay theo giờ New York."
+        is_stale:
+          type: boolean
+          description: "`true` khi chưa có giá, hoặc `latest_session_date` trước `expected_session_date`."
         price_source:
           type: [string, "null"]
         last_sync:
           type: [object, "null"]
+          required: [status, finished_at]
           properties:
             status:
               type: string
@@ -2412,9 +3143,22 @@ components:
             finished_at:
               type: [string, "null"]
               format: date-time
+      allOf:
+        - if:
+            required: [latest_session_date]
+            properties:
+              latest_session_date:
+                type: "null"
+          then:
+            properties:
+              is_stale:
+                const: true
+              price_source:
+                const: null
+
     PriceSyncRun:
       type: object
-      required: [id, trigger, source, status, started_at, finished_at, symbols_requested, records_upserted, records_rejected, missing, last_error]
+      required: [id, trigger, source, status, started_at, finished_at, requested_start, requested_end, symbols_requested, records_upserted, records_rejected, missing, last_error]
       properties:
         id:
           type: string
@@ -2432,18 +3176,60 @@ components:
         finished_at:
           type: [string, "null"]
           format: date-time
+        requested_start:
+          type: [string, "null"]
+          format: date
+          description: "Ngày đầu yêu cầu đồng bộ. `null` với nạp CSV."
+        requested_end:
+          type: [string, "null"]
+          format: date
+          description: "Ngày cuối yêu cầu đồng bộ. `null` với nạp CSV."
         symbols_requested:
           type: integer
+          minimum: 0
         records_upserted:
           type: integer
+          minimum: 0
         records_rejected:
           type: integer
+          minimum: 0
         missing:
           type: array
           items:
             $ref: "#/components/schemas/MissingPrice"
         last_error:
           type: [string, "null"]
+      allOf:
+        - if:
+            required: [status]
+            properties:
+              status:
+                const: running
+          then:
+            properties:
+              finished_at:
+                type: "null"
+        - if:
+            required: [status]
+            properties:
+              status:
+                enum: [success, partial, failed]
+          then:
+            properties:
+              finished_at:
+                type: string
+        - if:
+            required: [trigger]
+            properties:
+              trigger:
+                const: manual_csv
+          then:
+            properties:
+              requested_start:
+                type: "null"
+              requested_end:
+                type: "null"
+
     AdminUser:
       type: object
       required: [id, email, display_name, role, is_active, created_at, last_login_at]

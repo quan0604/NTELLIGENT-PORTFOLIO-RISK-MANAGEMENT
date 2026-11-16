@@ -158,11 +158,16 @@ sequenceDiagram
 
 Phản hồi phân tích luôn mang đủ: **giá trị, đơn vị, ngày chốt, kỳ tính, nguồn giá, trạng thái dữ liệu và lý do** khi chưa tính được. Khi thiếu giá, `missing_prices` liệt kê từng cặp mã và ngày bị ảnh hưởng. Quy ước đầy đủ nằm ở [openapi.yaml](../hop-dong/openapi.yaml).
 
+Luồng đọc không gọi nhà cung cấp giá: mọi giá lấy từ `price_history` đã lưu.
+
+**Ngày chốt và kỳ tính.** `as_of` không phải phiên XNYS thì lùi về phiên gần nhất trước đó, và phản hồi ghi phiên đã dùng. Ngày sau hôm nay theo giờ New York bị từ chối (422 `in_future`). Kỳ tính lùi theo lịch từ `as_of`: `1M`, `3M`, `6M`, `1Y`, `YTD` và `ALL`. Mẫu số lợi suất đầu kỳ là NAV của phiên ngay trước `period.start`, trả trong `baseline`. Với `as_of = 2026-10-15`: `1M` bắt đầu 15/09, `3M` bắt đầu 15/07, `YTD` bắt đầu 01/01, còn `ALL` bắt đầu từ giao dịch đầu tiên.
+
 ### 3.3 Đồng bộ giá (T11)
 
 ```mermaid
 flowchart LR
-    ADMIN["Quản trị viên<br/>POST /admin/price-sync<br/>hoặc nạp CSV"] --> SVC["Dịch vụ đồng bộ"]
+    ADMIN["Quản trị viên<br/>POST /admin/price-sync"] --> SVC["Dịch vụ đồng bộ"]
+    CLI["Nhà vận hành<br/>lệnh nạp CSV (CLI, không có route)"] --> SVC
     SVC --> RUN["Tạo price_sync_runs<br/>status = running"]
     SVC --> ADP{"Nguồn"}
     ADP -->|"csv"| CSV["Bộ nhập CSV<br/>offline"]
@@ -173,6 +178,8 @@ flowchart LR
 ```
 
 Nạp lại cùng bộ giá không tăng số bản ghi vì khóa duy nhất theo mã và ngày phiên. Giá sửa lại được cập nhật. Lỗi nguồn giá làm `status = failed` hoặc `partial`, có thể chạy lại.
+
+Chỉ một lần đồng bộ chạy tại một thời điểm. Khi đang có lần `running`, `POST /admin/price-sync` trả 409 `sync_already_running` và không tạo lần mới. Thiếu khóa `TWELVE_DATA_API_KEY` thì trả 503 `price_provider_not_configured` và không ghi gì vào `price_sync_runs`. Nạp CSV là lệnh CLI, không có route HTTP, nhưng vẫn ghi một dòng `price_sync_runs` với `trigger = manual_csv`. `GET /prices/status` cho biết `latest_session_date`, phiên kỳ vọng và `is_stale`.
 
 ## 4. TV2 cung cấp gì, nhận gì
 
