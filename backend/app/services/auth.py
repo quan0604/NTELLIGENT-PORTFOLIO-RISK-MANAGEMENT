@@ -101,25 +101,36 @@ def register_user(
         updated_at=now,
     )
     db.add(user)
-    # Ghi user trước để dòng audit tham chiếu tới user không bị ghi trước (khóa ngoại actor_user_id).
-    db.flush()
-    audit.record(
-        db,
-        action="auth.registered",
-        now=now,
-        actor_user_id=user.id,
-        entity_type="user",
-        entity_id=str(user.id),
-        ip_address=ip_address,
-        request_id=request_id,
-    )
     try:
+        # Ghi user trước để dòng audit tham chiếu tới user không bị ghi trước (khóa ngoại actor_user_id).
+        db.flush()
+        audit.record(
+            db,
+            action="auth.registered",
+            now=now,
+            actor_user_id=user.id,
+            entity_type="user",
+            entity_id=str(user.id),
+            ip_address=ip_address,
+            request_id=request_id,
+        )
         db.commit()
-    except IntegrityError:
-        # Hai yêu cầu đăng ký cùng email đồng thời: ràng buộc DB chặn bản thứ hai.
+    except IntegrityError as exc:
+        # Hai yêu cầu đăng ký cùng email đồng thời: ràng buộc unique chặn bản thứ hai (QA-002).
+        # Chỉ coi là trùng email khi đúng ràng buộc của email. Lỗi khác để nổi lên.
         db.rollback()
+        if not _is_email_unique_violation(exc):
+            raise
         raise ApiError(409, "email_already_registered", "Email này đã được đăng ký.") from None
     return user
+
+
+EMAIL_UNIQUE_INDEX = "uq_users_email_lower"
+
+
+def _is_email_unique_violation(exc: IntegrityError) -> bool:
+    diag = getattr(exc.orig, "diag", None)
+    return getattr(diag, "constraint_name", None) == EMAIL_UNIQUE_INDEX
 
 
 def create_session(
