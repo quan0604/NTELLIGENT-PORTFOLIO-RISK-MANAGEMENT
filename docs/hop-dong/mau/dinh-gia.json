@@ -1,5 +1,5 @@
 {
-  "mo_ta": "Phản hồi mẫu cho định giá, hiệu suất, phân bổ, trạng thái giá và đồng bộ giá (T11, planned). Mọi số tiền và tỷ lệ được tính lại bằng Decimal từ ba kịch bản cố định. Kịch bản A: nạp 1.000 ngày 13/10; mua 5 DEMO giá 100 phí 2 ngày 14/10; bán 2 DEMO giá 120 phí 1 ngày 15/10. Kịch bản B là A cộng bán nốt 3 DEMO giá 120 phí 0 và rút 1.097 ngày 15/10, nạp 500 ngày 16/10. Kịch bản C là A nhưng không có giá DEMO ngày 14/10. Quy ước: tiền làm tròn HALF_UP đến 2 chữ số; tỷ lệ theo phần trăm, làm tròn HALF_UP đến 2 chữ số; lợi suất ngày là (NAV cuối phiên − dòng vốn ròng) / NAV phiên XNYS trước − 1; TWR là lãi kép các lợi suất hợp lệ. Giá DEMO ngày 14/10 trong kịch bản A là mô phỏng (100,00), giá 15/10 là fixture (120,00), nên is_simulated là true. Số liệu trong ca này dùng để kiểm tra hợp đồng, không phải số liệu thị trường thật. Kịch bản D: nạp 1.000 ngày 13/10; mua 5 DEMO giá 100 phí 2 ngày 14/10; không có giá DEMO ngày 15/10; giá 120 từ 16/10 đến 30/10; giá 126 từ 02/11; as_of 17/11. Kịch bản E: kịch bản A cộng mua 2 DEMO-B (không có ngành) giá 50 ngày 14/10; giá DEMO-B 55 ngày 15/10. Quy tắc vòng 2: NAV bằng 0 khi đã có giao dịch là ok ở Valuation và Allocation; no_nav_baseline chỉ dùng cho TWR và MDD.",
+  "mo_ta": "Phản hồi mẫu cho định giá, hiệu suất, phân bổ, trạng thái giá và đồng bộ giá (T11, planned). Mọi số tiền và tỷ lệ được tính lại bằng Decimal từ ba kịch bản cố định. Kịch bản A: nạp 1.000 ngày 13/10; mua 5 DEMO giá 100 phí 2 ngày 14/10; bán 2 DEMO giá 120 phí 1 ngày 15/10. Kịch bản B là A cộng bán nốt 3 DEMO giá 120 phí 0 và rút 1.097 ngày 15/10, nạp 500 ngày 16/10. Kịch bản C là A nhưng không có giá DEMO ngày 14/10. Quy ước: tiền làm tròn HALF_UP đến 2 chữ số; tỷ lệ theo phần trăm, làm tròn HALF_UP đến 2 chữ số; lợi suất ngày là (NAV cuối phiên − dòng vốn ròng) / NAV phiên XNYS trước − 1; TWR là lãi kép các lợi suất hợp lệ. Giá DEMO ngày 14/10 trong kịch bản A là mô phỏng (100,00), giá 15/10 là fixture (120,00), nên is_simulated là true. Số liệu trong ca này dùng để kiểm tra hợp đồng, không phải số liệu thị trường thật. Kịch bản D: nạp 1.000 ngày 13/10; mua 5 DEMO giá 100 phí 2 ngày 14/10; không có giá DEMO ngày 15/10; giá 120 từ 16/10 đến 30/10; giá 126 từ 02/11; as_of 17/11. Kịch bản E: nạp 1.000 ngày 13/10; mua 5 DEMO giá 100 phí 2 ngày 14/10; mua 2 DEMO-B (không có ngành) giá 50 phí 0 ngày 14/10; giá DEMO 120 và DEMO-B 55 ngày 15/10; không bán. Kịch bản E không dựa trên kịch bản A. Kịch bản D và E dùng giá fixture nên is_simulated là true. Quy tắc vòng 2: NAV bằng 0 khi đã có giao dịch là ok ở Valuation và Allocation; no_nav_baseline chỉ dùng cho TWR và MDD.",
   "examples": [
     {
       "name": "Định giá: đủ giá, có vị thế và tiền mặt",
@@ -172,7 +172,8 @@
           "details": [],
           "request_id": "req_01JCAAAAD2"
         }
-      }
+      },
+      "ghi_chu": "Danh mục thuộc người dùng khác. Trả 404 giống như danh mục không tồn tại, không phân biệt hai trường hợp."
     },
     {
       "name": "Hiệu suất ALL: đủ giá",
@@ -676,7 +677,7 @@
       "name": "Phân bổ theo ngành: có một mã không có ngành",
       "operationId": "getAllocation",
       "status": 200,
-      "ghi_chu": "Kịch bản E tại 15/10. DEMO (Information Technology, theo asset_catalog_t08.json) 5 × 120 = 600,00. DEMO-B không có ngành (sector null) 2 × 55 = 110,00, nhóm unclassified với nhãn \"Chưa phân loại\". Tiền mặt 398,00, NAV 1.108,00. Tỷ trọng: 54,15 + 9,93 + 35,92 = 100,00. Số liệu tính bằng Decimal.",
+      "ghi_chu": "Kịch bản E tại 15/10. Giao dịch: nạp 1.000 ngày 13/10; mua 5 DEMO giá 100 phí 2 ngày 14/10 (tiền 502); mua 2 DEMO-B giá 50 phí 0 ngày 14/10 (tiền 100). Không bán. Giá 15/10: DEMO 120, DEMO-B 55; nguồn fixture nên is_simulated là true. Tiền mặt 1.000 − 502 − 100 = 398,00. DEMO 5 × 120 = 600,00, ngành Information Technology (lấy từ danh mục tài sản của ca kiểm thử). DEMO-B 2 × 55 = 110,00, không có ngành nên vào khóa unclassified, nhãn Chưa phân loại. NAV 398 + 600 + 110 = 1.108,00. Tỷ trọng: 600 / 1.108 = 54,15%; 110 / 1.108 = 9,93%; 398 / 1.108 = 35,92%; tổng 100,00.",
       "response": {
         "portfolio_id": "e0a1b2c3-d4e5-4f60-8a71-b2c3d4e5f607",
         "currency": "USD",
@@ -722,7 +723,7 @@
       "name": "Phân bổ: thiếu giá DEMO 14/10",
       "operationId": "getAllocation",
       "status": 200,
-      "ghi_chu": "Kịch bản C tại 14/10. Tiền mặt 1.000 − 502 = 498,00. NAV null vì DEMO thiếu giá, nên mọi tỷ trọng là null. Giá trị của tiền mặt vẫn hiện.",
+      "ghi_chu": "Kịch bản C tại 14/10: nạp 1.000 ngày 13/10; mua 5 DEMO giá 100 phí 2 ngày 14/10 (tiền 502). Không có giá DEMO 14/10. Tiền mặt 1.000 − 502 = 498,00. NAV null, mọi tỷ trọng null, value của DEMO null.",
       "response": {
         "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
         "currency": "USD",
@@ -916,7 +917,8 @@
             "last_error": "Twelve Data: hết thời gian chờ sau 3 lần thử."
           }
         ]
-      }
+      },
+      "ghi_chu": "Ba lần, mới nhất trước. Lần đang chạy không có finished_at và last_error là null. Lần partial có một dòng bị từ chối và một ngày thiếu, có last_error. Lần failed có last_error. Nạp CSV có requested_start và requested_end là null."
     },
     {
       "name": "Lịch sử đồng bộ: limit vượt 100",
@@ -935,7 +937,8 @@
           ],
           "request_id": "req_01JCAAAAD3"
         }
-      }
+      },
+      "ghi_chu": "limit là 101, ngoài khoảng 1 đến 100. Trả 422 với field limit. Không có dữ liệu nào được đọc ra."
     },
     {
       "name": "Chạy đồng bộ: đã nhận, đang chạy",
@@ -962,7 +965,8 @@
         "records_rejected": 0,
         "missing": [],
         "last_error": null
-      }
+      },
+      "ghi_chu": "Yêu cầu hợp lệ và không có lần running khác. Trả 202 với bản ghi running, finished_at và last_error là null."
     },
     {
       "name": "Chạy đồng bộ: đang có một lần chạy",
@@ -982,7 +986,8 @@
           "details": [],
           "request_id": "req_01JCAAAAD4"
         }
-      }
+      },
+      "ghi_chu": "Đã có một lần running nên không tạo lần mới. Trả 409 sync_already_running."
     },
     {
       "name": "Chạy đồng bộ: chưa cấu hình khóa nhà cung cấp",
@@ -1079,7 +1084,8 @@
           ],
           "request_id": "req_01JCAAAAD6"
         }
-      }
+      },
+      "ghi_chu": "Thân yêu cầu có 51 mã S01 đến S51, vượt 50. Lỗi là quy tắc schema maxItems 50, trả 422 out_of_range ở symbols. Không tạo lần chạy."
     },
     {
       "name": "Chạy đồng bộ: ngày kết thúc sau hôm nay",
@@ -1170,7 +1176,7 @@
       "name": "Hiệu suất 1M: giá thiếu rồi xuất hiện lại",
       "operationId": "getPerformance",
       "status": 200,
-      "ghi_chu": "Kịch bản D tại 17/11. Đoạn giá thiếu (15/10) nằm trước start 17/10 của kỳ 1M nên kỳ này tính bình thường. Baseline là phiên 16/10 với NAV 1098.00. Lợi suất đầu tiên là phiên 19/10, mẫu số là NAV 16/10. Ngày 02/11 giá đổi từ 120 sang 126: (498 + 630) / 1.098 − 1 = 2,73%. TWR bằng lãi kép 22 lợi suất ngày, đã làm tròn 2 chữ số.",
+      "ghi_chu": "Kịch bản D tại 17/11, kỳ 1M. Giao dịch: nạp 1.000 ngày 13/10; mua 5 DEMO giá 100 phí 2 ngày 14/10 (tiền 502). Giá DEMO: 100 ngày 14/10; không có giá ngày 15/10; 120 từ 16/10 đến 30/10; 126 từ 02/11 đến 17/11. Start theo lịch là 17/10 (17/11 lùi một tháng). Start hiệu lực là 17/10, vì danh mục đã mở từ 13/10. Đoạn thiếu 15/10 nằm trước start nên kỳ này tính bình thường. Baseline là phiên 16/10 với NAV 1.098,00. Có 22 phiên từ 19/10 đến 17/11, mỗi phiên có lợi suất: 0,00 trừ 02/11 là 1.128 / 1.098 − 1 = 2,73%. TWR là 2,73% (lãi kép, làm tròn hai chữ số), observations là 22. Dòng vốn ròng 0,00 trong kỳ.",
       "response": {
         "portfolio_id": "d4c3b2a1-0f9e-4d8c-9b7a-6e5f4a3b2c10",
         "currency": "USD",
@@ -1338,7 +1344,7 @@
       "name": "Hiệu suất ALL: cùng danh mục, kỳ bao trùm đoạn thiếu",
       "operationId": "getPerformance",
       "status": 200,
-      "ghi_chu": "Cùng kịch bản D, kỳ ALL bắt đầu 13/10 nên bao trùm 15/10 thiếu giá DEMO. NAV 15/10 là null và lợi suất 16/10 không tính được vì mẫu số là NAV 15/10. TWR là null cả kỳ, không bắc cầu qua đoạn thiếu, dù giá trở lại từ 16/10. Dòng vốn ròng 1.000,00. So với kỳ 1M ở trên: cùng danh mục, cùng as_of, khác kết quả.",
+      "ghi_chu": "Kịch bản D tại 17/11, kỳ ALL. Giao dịch: nạp 1.000 ngày 13/10; mua 5 DEMO giá 100 phí 2 ngày 14/10 (tiền 502). Giá DEMO: 100 ngày 14/10; không có giá ngày 15/10; 120 từ 16/10 đến 30/10; 126 từ 02/11 đến 17/11. Start hiệu lực 13/10, vì danh mục mở 13/10. Baseline là phiên 12/10 với NAV 0,00. NAV: 13/10 là 1.000,00; 14/10 là 498 + 5 × 100 = 998,00; 15/10 là null vì thiếu giá; 16/10 là 498 + 5 × 120 = 1.098,00; 02/11 là 498 + 5 × 126 = 1.128,00. Lợi suất hợp lệ: 14/10 là 998 / 1.000 − 1 = −0,20%; 19/10 đến 30/10 và 02/11 đến 17/11 là 22 phiên, trong đó 02/11 là 1.128 / 1.098 − 1 = 2,73% và các phiên còn lại là 0,00. Tổng 1 + 22 = 23 lợi suất, nên observations là 23. Không có lợi suất 13/10 (NAV đầu kỳ 0), 15/10 (NAV null) và 16/10 (NAV 15/10 là null). TWR là null cả kỳ vì có đoạn thiếu giá ở 15/10, không bắc cầu dù giá trở lại từ 16/10. Dòng vốn ròng 1.000,00. Thiếu giá: DEMO ngày 15/10. Giá fixture nên is_simulated là true. Cùng danh mục và as_of với kỳ 1M bên dưới, khác kết quả.",
       "response": {
         "portfolio_id": "d4c3b2a1-0f9e-4d8c-9b7a-6e5f4a3b2c10",
         "currency": "USD",
@@ -1357,7 +1363,7 @@
           "unit": "percent",
           "status": "missing_prices",
           "reason": "missing_prices",
-          "observations": 0
+          "observations": 23
         },
         "net_cash_flow_total": "1000.00",
         "baseline": {
@@ -1529,6 +1535,31 @@
           }
         ],
         "missing_prices_total": 1
+      }
+    },
+    {
+      "name": "Lịch sử đồng bộ: lần treo được đánh dấu failed",
+      "operationId": "adminListPriceSyncRuns",
+      "status": 200,
+      "ghi_chu": "Lần chạy bắt đầu 13/10 lúc 22:00 UTC, quá 30 phút vẫn running và chưa có finished_at. Yêu cầu mới lúc 15/10 22:10 UTC làm máy chủ chuyển lần này sang failed, với finished_at là thời điểm đó và last_error là chuỗi quy định.",
+      "response": {
+        "items": [
+          {
+            "id": "3c0d0f64-2f4f-4c6a-8e55-0d9b0f6a1c05",
+            "trigger": "manual_api",
+            "source": "twelvedata",
+            "status": "failed",
+            "started_at": "2026-10-13T22:00:00Z",
+            "finished_at": "2026-10-15T22:10:00Z",
+            "requested_start": "2026-10-13",
+            "requested_end": "2026-10-13",
+            "symbols_requested": 1,
+            "records_upserted": 0,
+            "records_rejected": 0,
+            "missing": [],
+            "last_error": "Lần chạy bị treo quá 30 phút và được đánh dấu thất bại khi có yêu cầu đồng bộ mới."
+          }
+        ]
       }
     }
   ]
