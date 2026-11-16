@@ -363,6 +363,7 @@ def _valuation_prices(
         return {}
 
     result: dict[str, Decimal] = {}
+    seen_keys: set[tuple[str, date]] = set()
     if isinstance(prices, Mapping):
         for key, raw_value in prices.items():
             if isinstance(key, tuple) and len(key) == 2:
@@ -370,8 +371,6 @@ def _valuation_prices(
                 if not symbol or symbol == "None":
                     raise AccountingInputError("symbol", "required", "Each price row requires a symbol.")
                 price_date = _price_session_date(key[1], symbol=symbol)
-                if price_date != valuation_date:
-                    continue
                 close_value = raw_value
             else:
                 symbol = str(key)
@@ -382,8 +381,6 @@ def _valuation_prices(
                     if raw_date is None:
                         raw_date = raw_value.get("date")
                     price_date = _price_session_date(raw_date, symbol=symbol)
-                    if price_date != valuation_date:
-                        continue
                     close_value = raw_value.get("close")
                 else:
                     raise AccountingInputError(
@@ -391,7 +388,7 @@ def _valuation_prices(
                         "required",
                         f"Price for {symbol} must include a session date; symbol-to-close values are ambiguous.",
                     )
-            result[symbol] = _as_decimal(close_value, field="close")
+            _record_valuation_price(result, seen_keys, symbol, price_date, close_value, valuation_date)
         return result
 
     for row in prices:
@@ -402,9 +399,7 @@ def _valuation_prices(
         if symbol is None or not str(symbol):
             raise AccountingInputError("symbol", "required", "Each price row requires a symbol.")
         price_date = _price_session_date(raw_date, symbol=str(symbol))
-        if price_date != valuation_date:
-            continue
-        result[str(symbol)] = _as_decimal(row.get("close"), field="close")
+        _record_valuation_price(result, seen_keys, str(symbol), price_date, row.get("close"), valuation_date)
     return result
 
 
@@ -416,6 +411,29 @@ def _price_session_date(value: date | str | None, *, symbol: str) -> date:
             f"Price for {symbol} must include a session date (session_date or date).",
         )
     return _as_date(value, field="session_date")
+
+
+def _record_valuation_price(
+    result: dict[str, Decimal],
+    seen_keys: set[tuple[str, date]],
+    symbol: str,
+    session_date: date,
+    close_value: Any,
+    valuation_date: date,
+) -> None:
+    """Filter by valuation date, then enforce one price per normalized key."""
+    if session_date != valuation_date:
+        return
+    key = (symbol, session_date)
+    if key in seen_keys:
+        raise AccountingInputError(
+            "session_date",
+            "duplicate_price_key",
+            f"Duplicate price key for {symbol} on session {session_date.isoformat()}.",
+            session_date,
+        )
+    seen_keys.add(key)
+    result[symbol] = _as_decimal(close_value, field="close")
 
 
 def calculate_accounting(

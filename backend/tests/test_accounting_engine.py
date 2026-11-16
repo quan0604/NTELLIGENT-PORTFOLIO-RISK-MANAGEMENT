@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
@@ -151,6 +152,106 @@ def test_dated_price_forms_value_only_the_valuation_session(prices: object) -> N
     )
     assert result.cash == D("737.00")
     assert result.realized_pnl == D("38.20")
+    assert result.positions["DEMO"].unrealized_pnl == D("58.80")
+    assert result.nav == D("1097.00")
+
+
+@pytest.mark.parametrize(
+    "prices",
+    [
+        [
+            {"symbol": "DEMO", "session_date": "2026-10-15", "close": "120.00"},
+            {"symbol": "DEMO", "session_date": "2026-10-15", "close": "130.00"},
+        ],
+        [
+            {"symbol": "DEMO", "session_date": "2026-10-15", "close": "130.00"},
+            {"symbol": "DEMO", "session_date": "2026-10-15", "close": "120.00"},
+        ],
+    ],
+    ids=["120-then-130", "130-then-120"],
+)
+def test_duplicate_price_rows_are_rejected_independent_of_order(prices: object) -> None:
+    case = fixture("accounting_basic.json")
+    with pytest.raises(AccountingInputError) as caught:
+        calculate_accounting(
+            case["events"],
+            xnys_sessions=["2026-10-13", "2026-10-14", "2026-10-15"],
+            valuation_date="2026-10-15",
+            prices=prices,  # type: ignore[arg-type]
+        )
+    assert caught.value.code == "duplicate_price_key"
+    assert caught.value.field == "session_date"
+    assert "DEMO" in caught.value.message
+    assert "2026-10-15" in caught.value.message
+
+
+def test_duplicate_rows_with_the_same_close_are_still_rejected() -> None:
+    case = fixture("accounting_basic.json")
+    prices = [
+        {"symbol": "DEMO", "session_date": "2026-10-15", "close": "120.00"},
+        {"symbol": "DEMO", "session_date": "2026-10-15", "close": "120.00"},
+    ]
+    with pytest.raises(AccountingInputError) as caught:
+        calculate_accounting(
+            case["events"],
+            xnys_sessions=["2026-10-13", "2026-10-14", "2026-10-15"],
+            valuation_date="2026-10-15",
+            prices=prices,
+        )
+    assert caught.value.code == "duplicate_price_key"
+    assert "DEMO" in caught.value.message and "2026-10-15" in caught.value.message
+
+
+@pytest.mark.parametrize(
+    "prices",
+    [
+        {
+            ("DEMO", "2026-10-15"): "120.00",
+            ("DEMO", date(2026, 10, 15)): "130.00",
+        },
+        {
+            ("DEMO", "2026-10-15"): "120.00",
+            "DEMO": {"session_date": date(2026, 10, 15), "close": "120.00"},
+        },
+    ],
+    ids=["tuple-keys-normalize-to-same-date", "tuple-key-and-symbol-record"],
+)
+def test_duplicate_keys_across_date_representations_are_rejected(prices: object) -> None:
+    case = fixture("accounting_basic.json")
+    with pytest.raises(AccountingInputError) as caught:
+        calculate_accounting(
+            case["events"],
+            xnys_sessions=["2026-10-13", "2026-10-14", "2026-10-15"],
+            valuation_date="2026-10-15",
+            prices=prices,  # type: ignore[arg-type]
+        )
+    assert caught.value.code == "duplicate_price_key"
+    assert "DEMO" in caught.value.message and "2026-10-15" in caught.value.message
+
+
+@pytest.mark.parametrize(
+    "prices",
+    [
+        [
+            {"symbol": "DEMO", "session_date": "2026-10-14", "close": "100.00"},
+            {"symbol": "DEMO", "session_date": "2026-10-15", "close": "120.00"},
+        ],
+        [
+            {"symbol": "DEMO", "session_date": "2026-10-15", "close": "120.00"},
+            {"symbol": "DEMO", "session_date": "2026-10-14", "close": "100.00"},
+        ],
+    ],
+    ids=["prior-then-current", "current-then-prior"],
+)
+def test_different_session_prices_are_not_duplicates_and_order_does_not_change_nav(prices: object) -> None:
+    case = fixture("accounting_basic.json")
+    result = calculate_accounting(
+        case["events"],
+        xnys_sessions=["2026-10-13", "2026-10-14", "2026-10-15"],
+        valuation_date="2026-10-15",
+        prices=prices,  # type: ignore[arg-type]
+    )
+    assert result.positions["DEMO"].valuation_close == D("120.00")
     assert result.positions["DEMO"].unrealized_pnl == D("58.80")
     assert result.nav == D("1097.00")
 

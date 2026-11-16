@@ -8,6 +8,7 @@
 | Worktree | `C:\iprm-t09` |
 | SHA cơ sở | `4cd79cc95c047852becad2f81d4dfc88e9384fcb` — T03 đã nghiệm thu, gồm đặc tả và fixture |
 | SHA T09 đã QA trước lượt P04 | `ad8365e7d23483f795d9d3481942b4e04d9f8e8c` |
+| SHA nền đã QA trước lượt X1 | `f00a721999012dd882b341a7e3c5c4db3de7a709` |
 | T03 trên `main` | Chưa hợp nhất tại lúc bắt đầu T09; engine được triển khai trực tiếp trên SHA T03 nêu trên |
 | Hợp đồng T08 được rà | `9b28843` — commit của TV2 trên branch `tv2/hop-dong-t08` |
 | Tệp T09 | `backend/app/analytics/accounting.py`, `backend/app/analytics/__init__.py`, `backend/tests/test_accounting_engine.py`, `backend/app/analytics/README.md`, tài liệu này |
@@ -37,7 +38,7 @@ validate_transaction_insert(
 
 Giao dịch nhận được cả tên trường fixture T03 (`date`) và bản ghi T08 (`trade_date`, `id`). Các trường dùng: `sequence`, `type`, `symbol`, `quantity`, `price`, `amount`, `fee`, `id` hoặc `transaction_id`. Số phải truyền bằng `Decimal` hoặc chuỗi thập phân, không truyền `float`. Mọi mua/bán phải có ngày nằm trong danh sách `xnys_sessions`; phí và cổ tức vẫn giữ ngày gốc ngoài phiên. Replay sắp theo `(trade_date, sequence)` và dừng tại sự kiện đầu tiên làm tiền mặt hoặc số lượng âm.
 
-Khi có `valuation_date`, mỗi giá truyền vào phải có ngày phiên và giá đóng cửa. Đầu vào hỗ trợ hàng `{symbol, session_date, close}` (chấp nhận bí danh `date`), khóa `(symbol, date)`, hoặc bản ghi theo mã có trường `session_date`/`date`. Dạng `symbol → close` và bản ghi thiếu ngày bị từ chối bằng `AccountingInputError(field="session_date", code="required")`. Giá có ngày khác ngày chốt được bỏ qua khi định giá, không dùng thay thế. TV2 phải truyền ngày phiên cùng mỗi giá. Nếu vị thế mở thiếu close đúng ngày chốt, tiền mặt, số lượng, giá vốn và realized P&L vẫn xác định; `market_value`, `unrealized_pnl`, `nav` là `None` và `missing_prices` chỉ ra mã/ngày. Engine không làm tròn số.
+Khi có `valuation_date`, mỗi giá truyền vào phải có ngày phiên và giá đóng cửa. Đầu vào hỗ trợ hàng `{symbol, session_date, close}` (chấp nhận bí danh `date`), khóa `(symbol, date)`, hoặc bản ghi theo mã có trường `session_date`/`date`. Dạng `symbol → close` và bản ghi thiếu ngày bị từ chối bằng `AccountingInputError(field="session_date", code="required")`. Giá có ngày khác ngày chốt được bỏ qua khi định giá, không dùng thay thế. Sau khi chuẩn hóa ngày và lọc theo `valuation_date`, mỗi cặp `(symbol, session_date)` chỉ được xuất hiện một lần. Giá trùng bị từ chối bằng `AccountingInputError(code="duplicate_price_key")`, kể cả khi close giống nhau; thông báo nêu mã và ngày. Quy tắc áp dụng cho tất cả dạng đầu vào giá, kể cả ngày chuỗi và `date` object cùng chuẩn hóa về một khóa. TV2 phải truyền ngày phiên cùng mỗi giá. Nếu vị thế mở thiếu close đúng ngày chốt, tiền mặt, số lượng, giá vốn và realized P&L vẫn xác định; `market_value`, `unrealized_pnl`, `nav` là `None` và `missing_prices` chỉ ra mã/ngày. Engine không làm tròn số.
 
 ## Hợp đồng đầu ra và lỗi cho TV2
 
@@ -97,30 +98,41 @@ Các ca hồi quy dùng sổ `accounting_basic.json`, ngày chốt `2026-10-15`,
 
 Test P04 nằm trong `backend/tests/test_accounting_engine.py`; tái hiện cùng bộ với test Accounting Engine bên dưới.
 
+## X1 · Giá trùng khóa sau chuẩn hóa
+
+Các ca dùng cùng sổ `accounting_basic.json` và ngày chốt `2026-10-15`:
+
+| Đầu vào giá | Kết quả kỳ vọng/đối chiếu |
+|---|---|
+| Hai hàng DEMO ngày 15/10, close 120 và 130; thử cả hai thứ tự | Cả hai thứ tự trả `AccountingInputError(code=duplicate_price_key)`; thông báo nêu `DEMO` và `2026-10-15`. |
+| Hai hàng DEMO ngày 15/10, cùng close 120 | Vẫn là khóa trùng, trả cùng mã lỗi. |
+| Khóa `(DEMO, "2026-10-15")` và `(DEMO, date(2026, 10, 15))`; hoặc khóa tuple kết hợp bản ghi theo mã | Chuẩn hóa về cùng khóa và trả `duplicate_price_key`, không phụ thuộc dạng biểu diễn hoặc đầu vào. |
+| Close 100 ngày 14/10 và close 120 ngày 15/10; thử cả hai thứ tự | Khác phiên nên không trùng sau lọc. Engine dùng close ngày 15/10: UPL 58,80 và NAV 1.097. |
+
+Các giá ở phiên khác ngày chốt bị lọc trước bước kiểm tra trùng. Vì vậy chỉ một close cho mỗi mã/ngày chốt có thể tham gia định giá; hai giá cho phiên cũ không ghi đè hoặc làm đổi giá phiên chốt.
+
 ## Cách tái hiện và kiểm thử
 
 Chạy trong PowerShell từ `C:\iprm-t09\backend`:
 
 ```powershell
-$env:PYTEST_ADDOPTS='--basetemp=C:/iprm-t09-p04-baseline'
-uv run --locked pytest -q --ignore=tests/test_accounting_engine.py
-$env:PYTEST_ADDOPTS='--basetemp=C:/iprm-t09-p04-engine'
+$env:PYTEST_ADDOPTS='--basetemp=C:/iprm-t09-x1-engine'
 uv run --locked pytest -q tests/test_accounting_engine.py
-$env:PYTEST_ADDOPTS='--basetemp=C:/iprm-t09-p04-full'
+$env:PYTEST_ADDOPTS='--basetemp=C:/iprm-t09-x1-full'
 uv run --locked pytest
 ```
 
-Ba lệnh chạy từ `C:\iprm-t09\backend`. `PYTEST_ADDOPTS --basetemp` dùng thư mục riêng để pytest không tranh chấp dọn thư mục tạm Windows. Pytest tổng hợp là kiểm chứng kỹ thuật của implementer; chưa phải QA độc lập của TV2. Decision Owner cần giao QA tester xác nhận lại trên đúng SHA bàn giao.
+Hai lệnh chạy từ `C:\iprm-t09\backend`. `PYTEST_ADDOPTS --basetemp` dùng thư mục riêng để pytest không tranh chấp dọn thư mục tạm Windows. Pytest tổng hợp là kiểm chứng kỹ thuật của implementer; chưa phải QA độc lập của TV2. Decision Owner cần giao QA tester xác nhận lại trên đúng SHA bàn giao.
 
 ## Trạng thái bàn giao
 
 | Kiểm tra | Kết quả |
 |---|---|
 | SHA ứng viên | Commit chứa bản bàn giao này; lấy chính xác bằng `git rev-parse HEAD` sau commit |
-| Baseline hiện có (không gồm file test engine) | `145 passed, 228 skipped` — 373 collected, 44.88s |
-| Bộ test Accounting Engine, gồm P04 | `17 passed` — 0.10s |
-| `uv run --locked pytest` toàn backend | `162 passed, 228 skipped` — 390 collected, 44.77s |
+| Bộ test Accounting Engine, gồm P04 và X1 | `24 passed, 0 skipped` — 0.13s |
+| `uv run --locked pytest` toàn backend | `169 passed, 228 skipped` — 397 collected, 46.46s |
 | `git diff --cached --check` | PASS; các thay đổi T09 đã stage không có lỗi khoảng trắng |
+| Windows teardown và chạy lại | Không tái xuất hiện với thư mục `--basetemp` riêng; không cần chạy lại |
 | QA độc lập TV2 | Chưa giao; chờ Decision Owner |
 
 T09 dừng ở bàn giao SHA ứng viên cho review. Chưa tích hợp API T08, chưa merge và chưa thay đổi trạng thái nghiệm thu ngoài task này.
