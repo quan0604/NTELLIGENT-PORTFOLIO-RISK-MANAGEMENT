@@ -1,0 +1,345 @@
+"""Log và đầu ra không lộ bí mật khi có lỗi (QA-202, H1 và H4).
+
+Bí mật giả dùng trong test (không phải bí mật thật): chuỗi hash có marker, email tài khoản bị lỗi, mật khẩu,
+mã phiên, CSRF token, SECRET_KEY, mật khẩu DB. Khẳng định: không có các chuỗi này trong log, stdout, stderr, và
+không có "Traceback" khi xảy ra lỗi DB hoặc lỗi không lường trước.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+import uuid
+from collections.abc import Callable
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.exc import DataError, IntegrityError
+
+from app.cli import main as cli_main
+from app.core.config import Settings, get_settings
+from app.db import session as db_session_module
+from app.main import create_app
+from app.services import audit as audit_service
+from app.services import auth as auth_service
+from app.services import portfolio as portfolio_service
+from tests.conftest import PASSWORD_A, PG_URL, TEST_ORIGIN, TEST_SECRET
+from tests.helpers import login, register
+from tests.uvicorn_driver import LEAK_EMAIL, LEAK_MARKER
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+DB_PASSWORD = "mat-khau-db-khong-duoc-lo"
+CLOSED_URL = f"postgresql+psycopg://iprm:{DB_PASSWORD}@127.0.0.1:1/iprm"
+LEAK_HASH = "$argon2id$v=19$m=65536,t=3,p=4$SALT$" + LEAK_MARKER
+
+
+def _db_error(message: str = "") -> DataError:
+    """DataError giả với chuỗi bí mật trong message và trong params."""
+    return DataError(
+        f"INSERT INTO users (email, password_hash) VALUES (%(email)s, %(password_hash)s) {message}",
+        {"email": LEAK_EMAIL, "password_hash": LEAK_HASH},
+        Exception(f"DETAIL: Key (email)=({LEAK_EMAIL}) {LEAK_HASH}"),
+    )
+
+
+def _forbidden_fragments() -> list[str]:
+    return [LEAK_MARKER, LEAK_HASH, LEAK_EMAIL, "$argon2", "Traceback", PASSWORD_A, TEST_SECRET, DB_PASSWORD]
+
+
+def _assert_clean(text_blob: str, extra: list[str] | None = None) -> None:
+    for fragment in _forbidden_fragments() + (extra or []):
+        assert fragment not in text_blob, f"log/đầu ra chứa chuỗi bị cấm: {fragment[:12]}..."
+
+
+def _plain_client(url: str = CLOSED_URL) -> TestClient:
+    """Ứng dụng thật, không cần PostgreSQL: engine tạo lười nên không kết nối tới khi chưa có truy vấn."""
+    app = create_app()
+    settings = Settings(
+        _env_file=None,
+        secret_key=TEST_SECRET,
+        database_url=url,
+        cookie_secure=True,
+        allowed_origins=TEST_ORIGIN,
+    )
+    app.dependency_overrides[get_settings] = lambda: settings
+    return TestClient(app, base_url="https://testserver", raise_server_exceptions=False)
+
+
+def _register_body(email: str) -> dict[str, str]:
+    return {"email": email, "password": PASSWORD_A}
+
+
+# ---------------------------------------------------------------- H1(a): engine không ghi tham số
+
+
+def test_engine_is_created_with_hide_parameters(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict[str, Any] = {}
+    real_create_engine = db_session_module.create_engine
+
+    def spy(url: str, **kwargs: Any) -> Any:
+        captured.update(kwargs)
+        return real_create_engine(url, **kwargs)
+
+    monkeypatch.setattr(db_session_module, "create_engine", spy)
+    engine = db_session_module.make_engine(CLOSED_URL)
+    try:
+        assert captured.get("hide_parameters") is True
+        assert captured["echo"] is False
+        assert captured["pool_timeout"] == 10  # giữ cấu hình QA-102
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.postgres
+def test_real_statement_error_does_not_show_parameters() -> None:
+    """Lỗi thật của SQLAlchemy không được kèm [parameters: ...] có giá trị bí mật."""
+    assert PG_URL is not None
+    engine = db_session_module.make_engine(PG_URL)
+    try:
+        with pytest.raises(DataError) as info, engine.connect() as conn:
+            conn.execute(text("select cast(:x as integer)"), {"x": LEAK_MARKER})
+        message = str(info.value)
+        assert LEAK_MARKER not in message
+        assert "[parameters:" not in message or "<hidden>" in message
+    finally:
+        engine.dispose()
+
+
+# ---------------------------------------------------------------- H1(b): lỗi không được ném lại ra ngoài
+
+
+def _raise_db_error(*_args: object, **_kwargs: object) -> None:
+    raise _db_error()
+
+
+def test_unexpected_error_is_answered_500_and_not_reraised(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Lỗi không lường trước phải thành phản hồi 500, không được ném lại ra ngoài app (QA-202)."""
+    monkeypatch.setattr(auth_service, "register_user", _raise_db_error)
+    app = _plain_client().app
+    client = TestClient(app, base_url="https://testserver", raise_server_exceptions=True)  # type: ignore[arg-type]
+    response = client.post("/api/v1/auth/register", json=_register_body(LEAK_EMAIL), headers={"Origin": TEST_ORIGIN})
+    assert response.status_code == 500
+    assert response.json()["error"]["code"] == "internal_error"
+
+
+def test_forced_db_error_500_shape_and_logs_hide_secrets(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, capfd: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(auth_service, "register_user", _raise_db_error)
+    caplog.set_level(logging.DEBUG)
+    response = _plain_client().post(
+        "/api/v1/auth/register", json=_register_body(LEAK_EMAIL), headers={"Origin": TEST_ORIGIN}
+    )
+    assert response.status_code == 500
+    body = response.json()["error"]
+    assert set(body) == {"code", "message", "details", "request_id"}
+    assert body["code"] == "internal_error"
+    assert body["details"] == []
+    assert response.headers["X-Request-ID"] == body["request_id"]
+
+    captured = capfd.readouterr()
+    logged = caplog.text + "\n".join(r.getMessage() for r in caplog.records)
+    _assert_clean(logged + captured.out + captured.err)
+
+
+@pytest.mark.postgres
+def test_integrity_error_on_non_email_constraint_returns_500_without_detail(
+    new_client: Callable[..., TestClient],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    """Nhánh 'ném lại' của đăng ký: ràng buộc không phải email. Phải 500 gọn, không lộ email hay DETAIL.
+
+    Ràng buộc giả được gắn vào bước ghi audit, bên trong khối try của register_user, nên đi đúng nhánh ném lại.
+    Cần PostgreSQL để việc đọc email trùng chạy thật trước khi tới bước ghi audit.
+    """
+    detail = f"DETAIL: Key (email)=({LEAK_EMAIL}) already exists."
+
+    class FakeOrig(Exception):
+        diag = SimpleNamespace(constraint_name="ck_khac_khong_phai_email")
+
+    def conflict(*_a: object, **_k: object) -> None:
+        raise IntegrityError("INSERT INTO audit_logs ...", {"email": LEAK_EMAIL}, FakeOrig(detail))
+
+    monkeypatch.setattr(audit_service, "record", conflict)
+    caplog.set_level(logging.DEBUG)
+    email = f"tich-hop-{uuid.uuid4().hex[:8]}@example.com"
+
+    response = new_client().post(
+        "/api/v1/auth/register", json={"email": email, "password": PASSWORD_A}, headers={"Origin": TEST_ORIGIN}
+    )
+    assert response.status_code == 500
+    assert response.json()["error"]["code"] == "internal_error"
+    assert email not in response.text
+    captured = capfd.readouterr()
+    logged = caplog.text + "\n".join(r.getMessage() for r in caplog.records)
+    _assert_clean(logged + captured.out + captured.err, extra=[email, "DETAIL", "ck_khac_khong_phai_email"])
+
+
+# ---------------------------------------------------------------- H1: uvicorn thật không in traceback
+
+
+def _free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+def _run_uvicorn_case(mode: str, tmp_path: Path) -> tuple[int, str, str, str]:
+    """Chạy tests.uvicorn_driver, gọi đăng ký, trả (mã HTTP, thân phản hồi, stdout, stderr)."""
+    port = _free_port()
+    out_file = tmp_path / "uvicorn_out.txt"
+    err_file = tmp_path / "uvicorn_err.txt"
+    with out_file.open("wb") as out, err_file.open("wb") as err:
+        try:
+            proc = subprocess.Popen(
+                [sys.executable, "-m", "tests.uvicorn_driver", mode, str(port)],
+                cwd=BACKEND_DIR,
+                stdout=out,
+                stderr=err,
+            )
+        except OSError as exc:
+            pytest.skip(f"Môi trường không cho chạy tiến trình con: {type(exc).__name__}")
+        try:
+            status, body = _wait_and_register(port, proc, err_file)
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+    return status, body, out_file.read_text(encoding="utf-8", errors="replace"), err_file.read_text(
+        encoding="utf-8", errors="replace"
+    )
+
+
+def _wait_and_register(port: int, proc: subprocess.Popen[bytes], err_file: Path) -> tuple[int, str]:
+    deadline = time.monotonic() + 30
+    health = f"http://127.0.0.1:{port}/api/v1/health"
+    while True:
+        if proc.poll() is not None:
+            pytest.fail("uvicorn thoát sớm, stderr:\n" + err_file.read_text(encoding="utf-8", errors="replace"))
+        try:
+            with urllib.request.urlopen(health, timeout=1) as resp:  # noqa: S310 - địa chỉ cục bộ
+                if resp.status == 200:
+                    break
+        except OSError:
+            pass
+        if time.monotonic() > deadline:
+            pytest.fail("uvicorn không sẵn sàng sau 30 giây")
+        time.sleep(0.2)
+
+    request = urllib.request.Request(
+        f"http://127.0.0.1:{port}/api/v1/auth/register",
+        data=json.dumps(_register_body(LEAK_EMAIL)).encode("utf-8"),
+        headers={"Origin": TEST_ORIGIN, "Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as resp:  # noqa: S310
+            return resp.status, resp.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        return exc.code, exc.read().decode("utf-8")
+
+
+@pytest.mark.parametrize("mode", ["forced", "db_outage"])
+def test_uvicorn_prints_no_traceback_and_no_secret_on_db_error(mode: str, tmp_path: Path) -> None:
+    status, body, out, err = _run_uvicorn_case(mode, tmp_path)
+    assert status == 500, body
+    assert json.loads(body)["error"]["code"] == "internal_error"
+    assert "Traceback" not in err, err[-2000:]
+    assert "Exception in ASGI application" not in err
+    _assert_clean(out + err)
+
+
+# ---------------------------------------------------------------- H1(c): CLI không in lỗi DB thô
+
+
+def test_cli_create_admin_database_error_exits_without_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("ADMIN_PASSWORD", PASSWORD_A)
+    monkeypatch.setattr(
+        "app.cli.get_settings",
+        lambda: Settings(_env_file=None, secret_key=TEST_SECRET, database_url=CLOSED_URL, cookie_secure=True),
+    )
+    code = cli_main(["create-admin", "--email", "quan-tri@example.com"])
+    captured = capsys.readouterr()
+    assert code == 3
+    assert "Traceback" not in captured.err
+    _assert_clean(captured.out + captured.err)
+
+
+# ---------------------------------------------------------------- H4: quét log tổng hợp (PostgreSQL)
+
+
+@pytest.mark.postgres
+def test_full_error_sweep_logs_and_output_hide_all_secrets(
+    new_client: Callable[..., TestClient],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    """Chạy đủ loại lỗi: 401, 403, 404, 409, 422, 429, 500 cưỡng bức, DB không tới được. Log và đầu ra phải sạch."""
+    caplog.set_level(logging.DEBUG)
+    victim = f"nan-nhan-{uuid.uuid4().hex[:8]}@example.com"
+    other = f"khac-{uuid.uuid4().hex[:8]}@example.com"
+    client = new_client()
+    seen_bodies: list[str] = []
+
+    def record(response: Any) -> Any:
+        # Chỉ gom thân phản hồi lỗi. Phản hồi 201/200 có email của chính người dùng là dữ liệu hợp lệ.
+        if response.status_code >= 400:
+            seen_bodies.append(response.text)
+        return response
+
+    record(register(client, victim, PASSWORD_A, origin=TEST_ORIGIN))  # 201
+    record(register(client, victim, PASSWORD_A, origin=TEST_ORIGIN))  # 409
+    record(register(client, other, PASSWORD_A, origin="https://trang-la.example.com"))  # 403
+    record(register(client, "khong-phai-email", "ngan", origin=TEST_ORIGIN))  # 422
+    for _ in range(6):
+        record(login(new_client(), victim, "sai-mat-khau-thu-nghiem", origin=TEST_ORIGIN))  # 401 rồi 429
+    record(login(new_client(), victim, PASSWORD_A, origin=TEST_ORIGIN))  # 429 khi đang khóa
+
+    logged_in = new_client()
+    assert register(logged_in, other, PASSWORD_A, origin=TEST_ORIGIN).status_code == 201
+    response = login(logged_in, other, PASSWORD_A, origin=TEST_ORIGIN)
+    assert response.status_code == 200
+    csrf = response.json()["csrf_token"]
+    session_token = logged_in.cookies.get("ipr_session")
+    assert session_token
+
+    record(new_client().get("/api/v1/auth/me"))  # 401
+    record(logged_in.get(f"/api/v1/portfolios/{uuid.uuid4()}"))  # 404
+    record(logged_in.post("/api/v1/portfolios", json={"name": "Danh mục thử"}))  # 403 thiếu CSRF
+
+    def leak_on_create(*_a: object, **_k: object) -> None:
+        raise _db_error(f"-- nguoi_dung={other}")
+
+    monkeypatch.setattr(portfolio_service, "create_portfolio", leak_on_create)
+    record(logged_in.post("/api/v1/portfolios", json={"name": "Danh mục lỗi"}, headers={"X-CSRF-Token": csrf}))  # 500
+
+    outage = _plain_client(url=CLOSED_URL)
+    record(outage.post("/api/v1/auth/register", json=_register_body(victim), headers={"Origin": TEST_ORIGIN}))  # 500
+
+    captured = capfd.readouterr()
+    logged = caplog.text + "\n".join(r.getMessage() for r in caplog.records)
+    everything = logged + captured.out + captured.err + "\n".join(seen_bodies)
+    _assert_clean(
+        everything,
+        extra=[victim, other, session_token, csrf, "Danh mục lỗi"],
+    )
+    assert "Traceback" not in everything
+    assert "mat-khau-db-khong-duoc-lo" not in everything
