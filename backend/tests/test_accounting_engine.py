@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import json
+from contextlib import contextmanager
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, getcontext, localcontext
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,12 @@ from app.analytics.accounting import (
 )
 
 FIXTURES = Path(__file__).parent / "fixtures"
+
+
+@contextmanager
+def engine_call_context():
+    """Exercise exceptions crossing contextlib's generator context manager."""
+    yield
 
 
 def fixture(name: str) -> dict:
@@ -90,6 +97,99 @@ def test_off_session_internal_events_are_replayed_and_trade_is_rejected() -> Non
             )
         assert caught.value.code == "non_trading_session"
         assert caught.value.trade_date.isoformat() == rejected["date"]
+
+
+def test_off_session_buy_error_escapes_contextmanager_as_accounting_input_error() -> None:
+    transaction = {
+        "sequence": 1,
+        "date": "2026-10-17",
+        "type": "buy",
+        "symbol": "DEMO",
+        "quantity": "1",
+        "price": "100.00",
+        "fee": "0.00",
+    }
+    with pytest.raises(AccountingInputError) as caught:
+        with engine_call_context():
+            calculate_accounting([transaction], xnys_sessions=["2026-10-16", "2026-10-19"])
+    assert caught.value.code == "non_trading_session"
+    assert caught.value.field == "trade_date"
+
+
+def test_withdrawal_violation_escapes_contextmanager_with_shortfall() -> None:
+    deposit = {"sequence": 1, "date": "2026-10-13", "type": "deposit", "amount": "100.00"}
+    withdrawal = {"sequence": 2, "date": "2026-10-14", "type": "withdrawal", "amount": "130.00"}
+    with pytest.raises(AccountingViolation) as caught:
+        with engine_call_context():
+            validate_transaction_insert([deposit], withdrawal)
+    assert caught.value.code == "insufficient_cash"
+    assert caught.value.shortfall == D("30.00")
+
+
+def test_accounting_operations_use_fixed_decimal_precision_and_restore_caller_context() -> None:
+    case = fixture("fractional_cost_basis_partial_sale.json")
+    events = case["events"]
+    expected_by_precision: dict[int, tuple[tuple[Decimal, ...], tuple[Decimal, ...]]] = {}
+    outer_precision = getcontext().prec
+
+    for caller_precision in (8, 28):
+        with localcontext() as caller_context:
+            caller_context.prec = caller_precision
+            calculated = calculate_accounting(
+                events,
+                xnys_sessions=sessions(case),
+                valuation_date="2026-10-14",
+                prices=case["prices"],
+            )
+            assert getcontext().prec == caller_precision
+            position = calculated.positions["DEMO"]
+            calculated_signature = (
+                calculated.cash,
+                position.quantity,
+                position.cost_basis,
+                position.average_cost,
+                calculated.realized_pnl,
+                position.unrealized_pnl,
+                calculated.nav,
+            )
+
+            validated = validate_transaction_insert(
+                events[:2], events[2], xnys_sessions=sessions(case)
+            )
+            assert getcontext().prec == caller_precision
+            validated_position = validated.positions["DEMO"]
+            validated_signature = (
+                validated.cash,
+                validated_position.quantity,
+                validated_position.cost_basis,
+                validated_position.average_cost,
+                validated.realized_pnl,
+            )
+            expected_by_precision[caller_precision] = (calculated_signature, validated_signature)
+
+        assert getcontext().prec == outer_precision
+
+    assert expected_by_precision[8] == expected_by_precision[28]
+    assert expected_by_precision[8][0][0] == D("81.975")
+    assert expected_by_precision[8][0][4] == D("1.98166666666666666666666667")
+
+
+def test_decimal_overflow_from_input_is_reported_as_accounting_input_error() -> None:
+    huge_deposit = {
+        "sequence": 1,
+        "date": "2026-10-13",
+        "type": "deposit",
+        "amount": "1E+999999999",
+    }
+    with pytest.raises(AccountingInputError) as calculated_error:
+        calculate_accounting([huge_deposit])
+    assert calculated_error.value.code == "out_of_range"
+    assert calculated_error.value.field == "calculation"
+
+    with pytest.raises(AccountingInputError) as validated_error:
+        validate_transaction_insert([], huge_deposit)
+    assert validated_error.value.code == "out_of_range"
+    assert validated_error.value.field == "calculation"
 
 
 def test_missing_exact_as_of_close_keeps_ledger_values_but_nulls_valuation_totals() -> None:

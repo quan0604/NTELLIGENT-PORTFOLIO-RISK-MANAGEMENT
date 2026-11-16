@@ -10,10 +10,15 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
-from decimal import Decimal, InvalidOperation
-from typing import Any
+from decimal import Context, Decimal, DecimalException, InvalidOperation, localcontext
+from functools import wraps
+from typing import Any, Callable, ParamSpec, TypeVar
 
 ZERO = Decimal("0")
+ACCOUNTING_DECIMAL_PRECISION = 28
+_ACCOUNTING_DECIMAL_CONTEXT = Context(prec=ACCOUNTING_DECIMAL_PRECISION)
+_P = ParamSpec("_P")
+_R = TypeVar("_R")
 
 
 def _as_date(value: date | str, *, field: str) -> date:
@@ -46,7 +51,7 @@ def _as_decimal(value: Any, *, field: str, allow_zero: bool = False) -> Decimal:
     return result
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(slots=True)
 class AccountingInputError(ValueError):
     """Malformed accounting input or a request rejected before replay."""
 
@@ -65,7 +70,7 @@ class AccountingInputError(ValueError):
         return detail
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(slots=True)
 class AccountingViolation(Exception):
     """The first replay event that would make cash or quantity negative."""
 
@@ -106,6 +111,28 @@ class AccountingViolation(Exception):
         if self.symbol is not None:
             detail["symbol"] = self.symbol
         return detail
+
+
+def _decimal_range_error() -> AccountingInputError:
+    return AccountingInputError(
+        "calculation",
+        "out_of_range",
+        "Numeric input exceeds the supported accounting calculation range.",
+    )
+
+
+def _accounting_decimal_context(function: Callable[_P, _R]) -> Callable[_P, _R]:
+    """Run public accounting operations in an isolated, fixed Decimal context."""
+
+    @wraps(function)
+    def wrapped(*args: _P.args, **kwargs: _P.kwargs) -> _R:
+        try:
+            with localcontext(_ACCOUNTING_DECIMAL_CONTEXT):
+                return function(*args, **kwargs)
+        except DecimalException as error:
+            raise _decimal_range_error() from error
+
+    return wrapped
 
 
 @dataclass(frozen=True, slots=True)
@@ -436,6 +463,7 @@ def _record_valuation_price(
     result[symbol] = _as_decimal(close_value, field="close")
 
 
+@_accounting_decimal_context
 def calculate_accounting(
     transactions: Iterable[Mapping[str, Any]],
     *,
@@ -449,6 +477,8 @@ def calculate_accounting(
     Transaction rows accept the T03 fixture fields (`date`, `sequence`,
     `type`, ...) and the T08 database/API fields (`trade_date`, `id`, ...).
     Events are always replayed in ascending `(trade_date, sequence)` order.
+    Decimal arithmetic uses an isolated 28-significant-digit context regardless
+    of the calling thread's current Decimal precision.
     """
     normalized = [_transaction(row) for row in transactions]
     as_of = None if valuation_date is None else _as_date(valuation_date, field="valuation_date")
@@ -515,6 +545,7 @@ def calculate_accounting(
     )
 
 
+@_accounting_decimal_context
 def validate_transaction_insert(
     existing_transactions: Iterable[Mapping[str, Any]],
     candidate_transaction: Mapping[str, Any],
