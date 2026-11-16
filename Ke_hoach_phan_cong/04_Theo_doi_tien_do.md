@@ -1,0 +1,35 @@
+# Theo dõi tiến độ triển khai
+
+Dùng bảng này trong buổi rà tiến độ cuối tuần. Thay TV1, TV2 và TV3 bằng tên thật trong bảng vai trò khi nhóm nhận việc. Chọn tuần khởi động theo lịch thực tế, sau đó giữ mốc bàn giao tương đối để đối chiếu với [kế hoạch tổng](./00_Ke_hoach_tong.md).
+
+| Vai trò | Thành viên |
+|---|---|
+| [TV1 · Giao diện](./01_TV1_Giao_dien.md) |  |
+| [TV2 · Backend và tích hợp](./02_TV2_Backend_Tich_hop.md) |  |
+| [TV3 · Dữ liệu và phân tích](./03_TV3_Du_lieu_Phan_tich.md) |  |
+
+**Trạng thái sử dụng** gồm `Chưa bắt đầu`, `Đang làm`, `Chờ kiểm tra`, `Bị chặn` và `Hoàn thành`. Với task bị chặn, ghi mã task liên quan, vướng mắc và bước gỡ. Khi chuyển sang hoàn thành, ghi đường dẫn đầu ra hoặc minh chứng và xác nhận của người kiểm tra.
+
+| Mã | Đầu ra | Phụ trách | Kiểm tra | Tuần bàn giao | Phụ thuộc | Trạng thái | Minh chứng hoặc vướng mắc |
+|---|---|---|---|---|---|---|---|
+| [T01](./01_TV1_Giao_dien.md#t01) | Bản đầu SRS, bộ Use Case và wireframe cho luồng cốt lõi. | TV1 | TV3 | 2 | — | Chưa bắt đầu |  |
+| [T02](./02_TV2_Backend_Tich_hop.md#t02) | Sơ đồ kiến trúc, ERD, OpenAPI bản đầu, JSON mẫu và hướng dẫn chạy môi trường phát triển. | TV2 | TV1 | 2 | — | Chưa bắt đầu |  |
+| [T03](./03_TV3_Du_lieu_Phan_tich.md#t03) | Đặc tả thuật toán và bộ dữ liệu nhỏ có đáp án tính tay. | TV3 | TV2 | 2 | — | Chưa bắt đầu |  |
+| [T04](./01_TV1_Giao_dien.md#t04) | Màn hình tài khoản, hồ sơ rủi ro và danh mục kết nối API thật. | TV1 | TV3 | 4 | T01, T02, T05 | Chưa bắt đầu |  |
+| [T05](./02_TV2_Backend_Tich_hop.md#t05) | API tài khoản, hồ sơ và danh mục cùng migration và kiểm thử quyền truy cập. | TV2 | TV1 | 4 | T01, T02 | Chưa bắt đầu |  |
+| [T06](./03_TV3_Du_lieu_Phan_tich.md#t06) | Danh mục mã tài sản, bộ nhập CSV và bộ giá lịch sử dùng cho demo. | TV3 | TV2 | 4 | T02, T03 | Chưa bắt đầu |  |
+| [T07](./01_TV1_Giao_dien.md#t07) | Form và lịch sử giao dịch cùng bảng số dư, số lượng nắm giữ. | TV1 | TV3 | 6 | T04, T08 | Chưa bắt đầu |  |
+| [T08](./02_TV2_Backend_Tich_hop.md#t08) | API giao dịch và nắm giữ nối Accounting Engine, kèm kiểm thử tích hợp. | TV2 | TV1 | 6 | T05, T06, T09 | Chưa bắt đầu |  |
+| [T09](./03_TV3_Du_lieu_Phan_tich.md#t09) | Accounting Engine độc lập với cơ sở dữ liệu, tài liệu đầu vào/đầu ra và kiểm thử từng loại giao dịch. | TV3 | TV2 | 6 | T02, T03 | Chưa bắt đầu |  |
+| [T10](./01_TV1_Giao_dien.md#t10) | Dashboard hiệu suất và phân bổ đọc API thật. | TV1 | TV3 | 8 | T07, T11 | Chưa bắt đầu |  |
+| [T11](./02_TV2_Backend_Tich_hop.md#t11) | API định giá, hiệu suất và phân bổ cùng trạng thái đồng bộ giá. | TV2 | TV1 | 8 | T06, T08, T12 | Chưa bắt đầu |  |
+| [T12](./03_TV3_Du_lieu_Phan_tich.md#t12) | Module định giá/TWR, adapter giá và ca kiểm thử cho nạp/rút, phiên thiếu giá và lỗi đồng bộ. | TV3 | TV2 | 8 | T06, T09 | Chưa bắt đầu |  |
+| [T13](./01_TV1_Giao_dien.md#t13) | Màn hình rủi ro và heatmap tương quan kết nối API thật. | TV1 | TV3 | 10 | T10, T14 | Chưa bắt đầu |  |
+| [T14](./02_TV2_Backend_Tich_hop.md#t14) | API rủi ro, màn hình quản trị cơ bản và kiểm thử quyền truy cập. | TV2 | TV1 | 10 | T11, T15 | Chưa bắt đầu |  |
+| [T15](./03_TV3_Du_lieu_Phan_tich.md#t15) | Risk Analytics Engine độc lập, mô tả công thức, dữ liệu đối chiếu và ca kiểm thử. | TV3 | TV2 | 10 | T03, T12 | Chưa bắt đầu |  |
+| [T16](./01_TV1_Giao_dien.md#t16) | Kết quả Playwright, hướng dẫn sử dụng và bản giao diện đã xử lý lỗi luồng chính. | TV1 | TV3 | 12 | T07, T10, T13 | Chưa bắt đầu |  |
+| [T17](./02_TV2_Backend_Tich_hop.md#t17) | Bản cốt lõi chạy bằng Docker Compose, README cài đặt và kết quả kiểm thử bảo mật. | TV2 | TV1 | 12 | T08, T11, T14 | Chưa bắt đầu |  |
+| [T18](./03_TV3_Du_lieu_Phan_tich.md#t18) | Bộ dữ liệu demo, bảng đối chiếu số liệu, kết quả xử lý lỗi nguồn giá và số đo thời gian phản hồi. | TV3 | TV2 | 12 | T09, T12, T15, T16, T17 | Chưa bắt đầu |  |
+| [T19](./01_TV1_Giao_dien.md#t19) | Báo cáo, slide, bộ sơ đồ và kịch bản bảo vệ đã diễn tập. | TV1 | TV3 | 14 | T16, T18, T20, T21 | Chưa bắt đầu |  |
+| [T20](./02_TV2_Backend_Tich_hop.md#t20) | Gói bản nộp, tài liệu cài đặt, kiến trúc, ERD, API và sơ đồ kỹ thuật. | TV2 | TV1 | 14 | T17, T18 | Chưa bắt đầu |  |
+| [T21](./03_TV3_Du_lieu_Phan_tich.md#t21) | Tài liệu thuật toán, kết quả kiểm thử, bảng đối chiếu mẫu và cảnh báo nếu được đưa vào phạm vi bản nộp. | TV3 | TV2 | 14 | T18 | Chưa bắt đầu |  |

@@ -1,0 +1,12 @@
+{
+  "portfolio_id": "demo-001",
+  "currency": "USD",
+  "as_of": "2026-10-15",
+  "data_status": "ok",
+  "price_source": "fixture",
+  "nav": "1097.00",
+  "cash": "737.00",
+  "realized_pnl": "38.20",
+  "unrealized_pnl": "58.80",
+  "missing_prices": []
+}
