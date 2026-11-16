@@ -1,0 +1,197 @@
+# Kiến trúc Modular Monolith (T02)
+
+Tài liệu này mô tả cách backend được tổ chức và dữ liệu đi từ giao diện đến cơ sở dữ liệu. Phạm vi theo [kế hoạch tổng](../../Ke_hoach_phan_cong/00_Ke_hoach_tong.md). Hợp đồng API nằm ở [openapi.yaml](../hop-dong/openapi.yaml), mô hình dữ liệu ở [erd.md](./erd.md).
+
+Trạng thái: **bản đầu của T02, chờ TV1 và TV3 rà**. Hiện chỉ `GET /api/v1/health` đã chạy. Mọi thứ còn lại là thiết kế để triển khai ở T05, T08, T11, T14 và T17.
+
+## 1. Bức tranh tổng thể
+
+Hệ thống là một ứng dụng backend duy nhất (FastAPI) chia thành các module có ranh giới rõ, phía trước là giao diện React, phía sau là PostgreSQL. Không có microservice. Hai engine của TV3 là thư viện Python thuần, không biết đến FastAPI hay cơ sở dữ liệu.
+
+```mermaid
+flowchart LR
+    subgraph Client["Trình duyệt"]
+        UI["React + TypeScript + Tailwind + Recharts"]
+    end
+    subgraph Edge["Bản demo"]
+        NGINX["Nginx · HTTPS · phục vụ frontend build"]
+    end
+    subgraph Backend["FastAPI · một tiến trình"]
+        API["Lớp API<br/>router, schema Pydantic, phiên, CSRF"]
+        SVC["Lớp nghiệp vụ<br/>kiểm tra quyền sở hữu, giao dịch DB, điều phối"]
+        ENG["Engine thuần của TV3<br/>app/analytics/"]
+        REPO["Lớp lưu trữ<br/>SQLAlchemy, migration"]
+        INT["Tích hợp dữ liệu giá<br/>CSV, Twelve Data"]
+    end
+    DB[("PostgreSQL")]
+    EXT["Twelve Data API"]
+
+    UI -->|"/api/v1 · cookie phiên + X-CSRF-Token"| NGINX --> API
+    API --> SVC
+    SVC --> ENG
+    SVC --> REPO --> DB
+    SVC --> INT
+    INT --> EXT
+    INT --> REPO
+```
+
+## 2. Các lớp và quy tắc phụ thuộc
+
+| Lớp | Vị trí đề xuất | Trách nhiệm | Được phép gọi |
+|---|---|---|---|
+| API | `backend/app/api/v1/` | Định tuyến, ràng buộc kiểu qua Pydantic, đọc phiên, kiểm tra CSRF, ánh xạ lỗi sang mã lỗi ổn định | Lớp nghiệp vụ |
+| Schema | `backend/app/schemas/` | Mô hình yêu cầu và phản hồi, khớp `openapi.yaml` | Không gọi lớp nào |
+| Nghiệp vụ | `backend/app/services/` | Kiểm tra quyền sở hữu, mở giao dịch cơ sở dữ liệu, khóa danh mục, gọi engine, dựng phản hồi có trạng thái dữ liệu | Lưu trữ, engine, tích hợp giá |
+| Engine | `backend/app/analytics/` | **TV3 sở hữu.** Kế toán, định giá, TWR, rủi ro. Nhận dữ liệu qua tham số, trả kết quả `Decimal` | Không gọi gì ngoài thư viện chuẩn |
+| Lưu trữ | `backend/app/db/` và `backend/migrations/` | Mô hình SQLAlchemy, phiên cơ sở dữ liệu, migration Alembic | PostgreSQL |
+| Tích hợp giá | `backend/app/integrations/prices/` | Nạp CSV, adapter Twelve Data, ghi `price_history` và `price_sync_runs`. **Vị trí chờ TV3 xác nhận** vì README của `analytics/` yêu cầu tách adapter mạng khỏi module tính toán | Lưu trữ, mạng |
+| Lõi chung | `backend/app/core/` | Cấu hình từ biến môi trường, băm mật khẩu, tạo phiên, mô hình lỗi, `request_id` | Không gọi lớp nghiệp vụ |
+
+Quy tắc:
+
+1. Phụ thuộc chỉ đi xuống: API → nghiệp vụ → (engine, lưu trữ, tích hợp). Engine không được import `fastapi`, `sqlalchemy` hay `app.db`.
+2. Quyền sở hữu được kiểm tra **trong lớp nghiệp vụ** bằng một hàm dùng chung, không rải rác trong router. Router chỉ truyền `current_user`.
+3. Mọi truy vấn danh mục lọc theo `user_id` ngay trong câu truy vấn. Danh mục của người khác trả `404 not_found`, không phải `403`, để không lộ sự tồn tại của danh mục.
+4. Số tiền và số lượng đi qua toàn bộ hệ thống là `Decimal`, lưu `NUMERIC`, trả JSON dạng chuỗi. Không dùng `float` ở bất kỳ lớp nào.
+
+## 3. Luồng dữ liệu chính
+
+### 3.1 Ghi giao dịch (T08)
+
+Đây là luồng cần chặt nhất vì phải giữ số dư tiền và số lượng không âm kể cả khi hai yêu cầu đến cùng lúc hoặc khi nhập lùi ngày.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant UI as Giao diện
+    participant API as Lớp API
+    participant SVC as Nghiệp vụ
+    participant DB as PostgreSQL
+    participant ENG as Accounting Engine
+
+    UI->>API: POST /portfolios/{id}/transactions (cookie + X-CSRF-Token)
+    API->>API: Xác thực phiên, kiểm tra CSRF, kiểm tra schema
+    API->>SVC: add_transaction(current_user, id, payload)
+    SVC->>DB: BEGIN rồi SELECT portfolio WHERE id AND user_id FOR UPDATE
+    DB-->>SVC: danh mục (hoặc không có → 404)
+    SVC->>DB: Đọc toàn bộ sổ giao dịch theo (trade_date, sequence)
+    SVC->>ENG: replay(sổ giao dịch + giao dịch mới)
+    ENG-->>SVC: vị thế, tiền mặt, hoặc nguyên nhân số dư âm
+    alt Lịch sử hợp lệ
+        SVC->>DB: INSERT giao dịch với sequence = last_sequence + 1
+        SVC->>DB: UPDATE portfolios.last_sequence rồi COMMIT
+        SVC-->>API: giao dịch đã lưu
+        API-->>UI: 201
+    else Số dư tiền hoặc số lượng âm tại một ngày nào đó
+        SVC->>DB: ROLLBACK
+        API-->>UI: 409 insufficient_cash hoặc insufficient_quantity
+    end
+```
+
+Điểm thiết kế:
+
+- Khóa hàng `portfolios` bằng `FOR UPDATE` làm các yêu cầu cùng danh mục chạy tuần tự. Yêu cầu thứ hai thấy sổ đã có giao dịch của yêu cầu thứ nhất, nên hai lệnh chi vượt số dư cùng lúc không cùng thành công.
+- Kiểm tra là **phát lại toàn bộ lịch sử** qua engine. Cách này xử lý cả nhập lùi ngày, vì một giao dịch chèn vào quá khứ có thể làm số dư âm ở một ngày sau đó.
+- `sequence` tăng theo từng danh mục, thứ tự tính toán là `(trade_date, sequence)`.
+- Chi phí phát lại chấp nhận được với quy mô đồ án. Tối ưu (chỉ phát lại từ ngày bị ảnh hưởng) để sau nếu cần.
+
+### 3.2 Đọc hiệu suất và rủi ro (T11, T14)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant UI as Dashboard
+    participant API as Lớp API
+    participant SVC as Nghiệp vụ
+    participant DB as PostgreSQL
+    participant ENG as Engine định giá / rủi ro
+
+    UI->>API: GET /portfolios/{id}/performance?period=3M
+    API->>SVC: get_performance(current_user, id, period)
+    SVC->>DB: Sổ giao dịch của danh mục (đã lọc theo user_id)
+    SVC->>DB: Giá đóng cửa theo lịch XNYS cho các mã trong kỳ
+    SVC->>ENG: value_and_twr(sổ giao dịch, giá, lịch phiên)
+    ENG-->>SVC: chuỗi NAV, lợi suất ngày, TWR, phiên thiếu giá
+    SVC->>SVC: Gắn ngày chốt, kỳ tính, đơn vị, nguồn giá, data_status, reason
+    SVC-->>API: DTO
+    API-->>UI: 200 (giá trị chưa tính được là null kèm lý do)
+```
+
+Phản hồi phân tích luôn mang đủ: **giá trị, đơn vị, ngày chốt, kỳ tính, nguồn giá, trạng thái dữ liệu và lý do** khi chưa tính được. Khi thiếu giá, `missing_prices` liệt kê từng cặp mã và ngày bị ảnh hưởng. Quy ước đầy đủ nằm ở [openapi.yaml](../hop-dong/openapi.yaml).
+
+### 3.3 Đồng bộ giá (T11)
+
+```mermaid
+flowchart LR
+    ADMIN["Quản trị viên<br/>POST /admin/price-sync<br/>hoặc nạp CSV"] --> SVC["Dịch vụ đồng bộ"]
+    SVC --> RUN["Tạo price_sync_runs<br/>status = running"]
+    SVC --> ADP{"Nguồn"}
+    ADP -->|"csv"| CSV["Bộ nhập CSV<br/>offline"]
+    ADP -->|"twelvedata"| TD["Adapter Twelve Data<br/>timeout, giới hạn yêu cầu"]
+    CSV --> UPS["UPSERT price_history<br/>khóa (asset_id, session_date)"]
+    TD --> UPS
+    UPS --> FIN["Cập nhật price_sync_runs<br/>success / partial / failed<br/>số bản ghi, mã/ngày thiếu, lỗi gần nhất"]
+```
+
+Nạp lại cùng bộ giá không tăng số bản ghi vì khóa duy nhất theo mã và ngày phiên. Giá sửa lại được cập nhật. Lỗi nguồn giá làm `status = failed` hoặc `partial`, có thể chạy lại.
+
+## 4. TV2 cung cấp gì, nhận gì
+
+| Hướng | Nội dung | Khi nào | Nơi nhận |
+|---|---|---|---|
+| TV2 → TV1 | `openapi.yaml`, JSON mẫu tài khoản và danh mục, mẫu phản hồi lỗi | Cuối tuần 2 | [docs/hop-dong/](../hop-dong/) |
+| TV2 → TV1 | API tài khoản, hồ sơ rủi ro, danh mục chạy thật (T05) | Cuối tuần 4 | Cách thử trong [ban-giao-t02.md](./ban-giao-t02.md) khi T05 sẵn sàng |
+| TV2 → TV1 | API giao dịch và nắm giữ (T08), định giá/TWR/phân bổ (T11), rủi ro và quản trị (T14) | Tuần 6, 8, 10 | `docs/hop-dong/` và phản hồi mẫu cập nhật |
+| TV3 → TV2 | Quy ước tính, ca tính tay, quy tắc làm tròn (T03) | Cuối tuần 2 | `docs/tv3/` (theo TV3) |
+| TV3 → TV2 | Danh mục mã tài sản, bộ nhập CSV, bộ giá lịch sử (T06) | Cuối tuần 4 | Bảng `assets`, `price_history` |
+| TV3 → TV2 | Accounting Engine với đầu vào/đầu ra và kiểm thử (T09) | Cuối tuần 6 | `backend/app/analytics/` |
+| TV3 → TV2 | Module định giá/TWR và adapter giá (T12), Risk Engine (T15) | Tuần 8, 10 | `backend/app/analytics/`, adapter giá |
+| TV2 → TV3 | Môi trường chạy dựng sạch để nghiệm thu (T17) | Cuối tuần 12 | README và Docker Compose |
+
+Giao diện giữa TV2 và engine được chốt khi TV3 bàn giao T03 và T09. Đề xuất để bắt đầu: engine nhận danh sách sự kiện giao dịch (cùng cấu trúc với `tests/fixtures/accounting_basic.json`, gồm `sequence`, `date`, `type`, `symbol`, `quantity`, `price`, `fee`, `amount`) và bảng giá, trả vị thế, tiền mặt, lãi lỗ và nguyên nhân từ chối. TV2 chỉ làm lớp ánh xạ giữa bản ghi cơ sở dữ liệu và cấu trúc đó.
+
+## 5. Xác thực, phiên và bảo mật
+
+| Chủ đề | Quyết định |
+|---|---|
+| Băm mật khẩu | Argon2id, tham số lấy từ cấu hình. |
+| Phiên | Mã phiên ngẫu nhiên 256 bit. Cơ sở dữ liệu chỉ lưu **băm SHA-256** của mã. Có hạn tuyệt đối và hạn không hoạt động, cấu hình được. Đăng xuất đặt `revoked_at`, phiên bị vô hiệu ngay. |
+| Cookie phiên | Tên `ipr_session`. `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`. Trên localhost không có HTTPS thì bật `Secure` bằng cấu hình `COOKIE_SECURE=false` chỉ cho môi trường phát triển. |
+| CSRF | Mỗi phiên có một `csrf_token`, trả trong thân phản hồi đăng nhập, đăng ký và `GET /auth/me`. Mọi yêu cầu ghi có phiên (`POST`, `PUT`, `PATCH`, `DELETE`) phải gửi header `X-CSRF-Token`. Server so sánh bằng băm, thời gian không đổi. Đăng ký và đăng nhập chưa có phiên nên dựa vào kiểm tra `Origin` và `SameSite`. |
+| Giới hạn đăng nhập sai | Đếm lần sai theo tài khoản. Vượt ngưỡng (mặc định 5) thì khóa tạm (mặc định 15 phút), trả `429 too_many_attempts` kèm `retry_after_seconds`. Sai email và sai mật khẩu trả cùng một lỗi `invalid_credentials`. |
+| Phân quyền | `users.role` gồm `user` và `admin`. Endpoint `/admin/*` yêu cầu `admin`. Quản trị viên **không mặc định xem hoặc sửa danh mục tài chính riêng tư**, đúng bản tóm tắt đồ án, nên không có endpoint admin đọc danh mục hay giao dịch của người dùng. |
+| Bí mật | Chỉ qua biến môi trường. `.env` đã nằm trong `.gitignore`, repo chỉ có `.env.example`. |
+| Nhật ký | Đăng nhập thành công/thất bại, đăng xuất, tạo/sửa danh mục, ghi giao dịch, đồng bộ giá được ghi vào `audit_logs`, không chứa mật khẩu, mã phiên hay token. |
+
+## 6. Mô hình lỗi ổn định
+
+Mọi lỗi dùng một hình dạng, kể cả lỗi kiểm tra dữ liệu của FastAPI (cần bộ xử lý ngoại lệ riêng thay cho `{"detail": [...]}` mặc định):
+
+```json
+{
+  "error": {
+    "code": "validation_error",
+    "message": "Dữ liệu không hợp lệ.",
+    "details": [{"field": "name", "code": "required", "message": "Tên danh mục là bắt buộc."}],
+    "request_id": "req_01JABCDEF"
+  }
+}
+```
+
+`code` là chuỗi ổn định để giao diện rẽ nhánh. `message` là câu hiển thị được. Danh sách mã lỗi và mã HTTP nằm trong `openapi.yaml`.
+
+## 7. Cấu hình và môi trường
+
+| Môi trường | Thành phần | Ghi chú |
+|---|---|---|
+| Phát triển | Vite (cổng 5173) chuyển `/api` sang Uvicorn (cổng 8000), PostgreSQL chạy riêng | Xem [huong-dan-chay-dev.md](./huong-dan-chay-dev.md). |
+| Kiểm thử | Pytest với PostgreSQL thật cho ca khóa đồng thời và ràng buộc | Ca không cần cơ sở dữ liệu vẫn chạy được trên sườn hiện tại. |
+| Demo (T17) | Docker Compose: Nginx, backend, frontend build, PostgreSQL, HTTPS | Thực hiện ở tuần 11–12. |
+
+Biến cấu hình dự kiến: `DATABASE_URL`, `SESSION_IDLE_MINUTES`, `SESSION_ABSOLUTE_HOURS`, `COOKIE_SECURE`, `LOGIN_MAX_ATTEMPTS`, `LOGIN_LOCK_MINUTES`, `ALLOWED_ORIGINS`, `TWELVE_DATA_API_KEY`. Mẫu ở `backend/.env.example`.
+
+## 8. Việc để sau T02
+
+- Cài đặt Alembic và migration đầu tiên ở T05.
+- Chọn thư viện: SQLAlchemy 2.x, Alembic, Argon2 (`argon2-cffi`), driver PostgreSQL. Thêm vào `pyproject.toml` ở T05, không thêm ở T02 để không đổi `uv.lock` của nhóm.
+- Hạn mức tốc độ cho API ngoài đăng nhập chưa nằm trong bản cốt lõi.

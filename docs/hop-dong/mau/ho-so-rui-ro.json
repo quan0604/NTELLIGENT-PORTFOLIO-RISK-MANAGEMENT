@@ -1,0 +1,80 @@
+{
+  "mo_ta": "Phản hồi mẫu cho hồ sơ rủi ro (T05). Hồ sơ gắn với người dùng đăng nhập, không có tham số định danh trong đường dẫn. risk_category do server tính và chỉ để tham khảo.",
+  "examples": [
+    {
+      "name": "Chưa thiết lập hồ sơ, giao diện hiện form trống",
+      "operationId": "getRiskProfile",
+      "status": 404,
+      "response": {
+        "error": {
+          "code": "risk_profile_not_set",
+          "message": "Bạn chưa thiết lập hồ sơ rủi ro.",
+          "details": [],
+          "request_id": "req_01JCAAAAA4"
+        }
+      }
+    },
+    {
+      "name": "Lưu hồ sơ thành công",
+      "operationId": "putRiskProfile",
+      "status": 200,
+      "request": {
+        "goal": "balanced_growth",
+        "horizon_years": 10,
+        "volatility_tolerance": "medium",
+        "loss_tolerance_pct": "20.00",
+        "liquidity_need": "low",
+        "investment_style": "passive"
+      },
+      "response": {
+        "goal": "balanced_growth",
+        "horizon_years": 10,
+        "volatility_tolerance": "medium",
+        "loss_tolerance_pct": "20.00",
+        "liquidity_need": "low",
+        "investment_style": "passive",
+        "risk_category": "balanced",
+        "updated_at": "2026-10-15T09:05:00Z"
+      }
+    },
+    {
+      "name": "Lưu hồ sơ, giá trị ngoài miền cho phép",
+      "operationId": "putRiskProfile",
+      "status": 422,
+      "request": {
+        "goal": "balanced_growth",
+        "horizon_years": 0,
+        "volatility_tolerance": "medium",
+        "loss_tolerance_pct": "150",
+        "liquidity_need": "low",
+        "investment_style": "passive"
+      },
+      "response": {
+        "error": {
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
+          "details": [
+            {"field": "horizon_years", "code": "out_of_range", "message": "Thời hạn đầu tư từ 1 đến 50 năm."},
+            {"field": "loss_tolerance_pct", "code": "out_of_range", "message": "Mức tổn thất chấp nhận từ 0 đến 100."}
+          ],
+          "request_id": "req_01JCAAAAC2"
+        }
+      }
+    },
+    {
+      "name": "Đọc hồ sơ đã lưu",
+      "operationId": "getRiskProfile",
+      "status": 200,
+      "response": {
+        "goal": "balanced_growth",
+        "horizon_years": 10,
+        "volatility_tolerance": "medium",
+        "loss_tolerance_pct": "20.00",
+        "liquidity_need": "low",
+        "investment_style": "passive",
+        "risk_category": "balanced",
+        "updated_at": "2026-10-15T09:05:00Z"
+      }
+    }
+  ]
+}

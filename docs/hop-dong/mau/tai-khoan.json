@@ -1,0 +1,177 @@
+{
+  "mo_ta": "Phản hồi mẫu cho đăng ký, đăng nhập, đăng xuất và phiên (T05). Mỗi ví dụ có operationId, mã HTTP, thân yêu cầu và thân phản hồi, khớp docs/hop-dong/openapi.yaml. Chạy kiem_tra_mau.py để kiểm tra khớp hợp đồng.",
+  "examples": [
+    {
+      "name": "Đăng ký thành công",
+      "operationId": "registerUser",
+      "status": 201,
+      "request": {
+        "email": "an.nguyen@example.com",
+        "password": "matkhau-dai-va-an-toan",
+        "display_name": "An Nguyễn"
+      },
+      "response": {
+        "user": {
+          "id": "6b1f0d0e-3b52-4c1c-9d10-2f0f6f2a7a01",
+          "email": "an.nguyen@example.com",
+          "display_name": "An Nguyễn",
+          "role": "user"
+        },
+        "csrf_token": "Zq3x1v0c9r8y7t6u5i4o3p2a1s0d9f8g",
+        "session_expires_at": "2026-10-22T09:00:00Z"
+      }
+    },
+    {
+      "name": "Đăng ký, email đã tồn tại",
+      "operationId": "registerUser",
+      "status": 409,
+      "request": {
+        "email": "an.nguyen@example.com",
+        "password": "matkhau-dai-va-an-toan",
+        "display_name": "An Nguyễn"
+      },
+      "response": {
+        "error": {
+          "code": "email_already_registered",
+          "message": "Email này đã được đăng ký.",
+          "details": [],
+          "request_id": "req_01JCAAAAA1"
+        }
+      }
+    },
+    {
+      "name": "Đăng ký, mật khẩu quá ngắn và email sai định dạng",
+      "operationId": "registerUser",
+      "status": 422,
+      "request": {
+        "email": "khong-phai-email",
+        "password": "ngan",
+        "display_name": "An Nguyễn"
+      },
+      "response": {
+        "error": {
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
+          "details": [
+            {"field": "email", "code": "invalid_format", "message": "Email không đúng định dạng."},
+            {"field": "password", "code": "too_short", "message": "Mật khẩu cần tối thiểu 10 ký tự."}
+          ],
+          "request_id": "req_01JCAAAAC1"
+        }
+      }
+    },
+    {
+      "name": "Đăng nhập thành công (tài khoản thứ hai để thử phân tách dữ liệu)",
+      "operationId": "loginUser",
+      "status": 200,
+      "request": {
+        "email": "binh.tran@example.com",
+        "password": "mot-mat-khau-khac-an-toan"
+      },
+      "response": {
+        "user": {
+          "id": "9a2c7f10-5d3e-4b8a-8c11-7e4b2d9f0a02",
+          "email": "binh.tran@example.com",
+          "display_name": "Bình Trần",
+          "role": "user"
+        },
+        "csrf_token": "Mn4b5v6c7x8z9a0s1d2f3g4h5j6k7l8q",
+        "session_expires_at": "2026-10-22T09:00:00Z"
+      }
+    },
+    {
+      "name": "Đăng nhập sai email hoặc mật khẩu",
+      "operationId": "loginUser",
+      "status": 401,
+      "request": {
+        "email": "an.nguyen@example.com",
+        "password": "sai-mat-khau"
+      },
+      "response": {
+        "error": {
+          "code": "invalid_credentials",
+          "message": "Email hoặc mật khẩu không đúng.",
+          "details": [],
+          "request_id": "req_01JCAAAAA2"
+        }
+      }
+    },
+    {
+      "name": "Đăng nhập sai quá nhiều lần, bị khóa tạm",
+      "operationId": "loginUser",
+      "status": 429,
+      "request": {
+        "email": "an.nguyen@example.com",
+        "password": "sai-mat-khau"
+      },
+      "response": {
+        "error": {
+          "code": "too_many_attempts",
+          "message": "Đăng nhập sai quá nhiều lần. Thử lại sau.",
+          "details": [],
+          "retry_after_seconds": 900,
+          "request_id": "req_01JCAAAAA3"
+        }
+      }
+    },
+    {
+      "name": "Tải trang khi đã đăng nhập",
+      "operationId": "getCurrentUser",
+      "status": 200,
+      "response": {
+        "user": {
+          "id": "6b1f0d0e-3b52-4c1c-9d10-2f0f6f2a7a01",
+          "email": "an.nguyen@example.com",
+          "display_name": "An Nguyễn",
+          "role": "user"
+        },
+        "csrf_token": "Zq3x1v0c9r8y7t6u5i4o3p2a1s0d9f8g",
+        "session_expires_at": "2026-10-22T09:00:00Z"
+      }
+    },
+    {
+      "name": "Chưa đăng nhập",
+      "operationId": "getCurrentUser",
+      "status": 401,
+      "response": {
+        "error": {
+          "code": "unauthenticated",
+          "message": "Bạn cần đăng nhập.",
+          "details": [],
+          "request_id": "req_01JCAAAAB1"
+        }
+      }
+    },
+    {
+      "name": "Phiên đã hết hạn hoặc đã đăng xuất",
+      "operationId": "getCurrentUser",
+      "status": 401,
+      "response": {
+        "error": {
+          "code": "session_expired",
+          "message": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+          "details": [],
+          "request_id": "req_01JCAAAAB2"
+        }
+      }
+    },
+    {
+      "name": "Đăng xuất thành công",
+      "operationId": "logoutUser",
+      "status": 204
+    },
+    {
+      "name": "Đăng xuất thiếu mã CSRF",
+      "operationId": "logoutUser",
+      "status": 403,
+      "response": {
+        "error": {
+          "code": "csrf_failed",
+          "message": "Yêu cầu bị từ chối vì thiếu mã CSRF.",
+          "details": [],
+          "request_id": "req_01JCAAAAB3"
+        }
+      }
+    }
+  ]
+}
