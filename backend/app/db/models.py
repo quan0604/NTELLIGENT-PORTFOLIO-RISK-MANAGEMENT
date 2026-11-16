@@ -1,13 +1,13 @@
 """Mô hình SQLAlchemy cho 5 bảng của revision đầu tiên (D19), theo docs/tv2/erd.md.
 
-Bảng assets, transactions, price_history và price_sync_runs thuộc T06, T08, T11, chưa có ở đây.
-Migration 0001 phải khớp với các mô hình này (test compare_metadata kiểm tra).
+Bảng assets, price_history và price_sync_runs thuộc T06 (migration 0002). Bảng transactions thuộc T08, chưa có.
+Migration phải khớp với các mô hình này (test compare_metadata kiểm tra).
 """
 
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -16,6 +16,7 @@ from sqlalchemy import (
     Boolean,
     CHAR,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -24,6 +25,7 @@ from sqlalchemy import (
     SmallInteger,
     String,
     Text,
+    UniqueConstraint,
     text,
 )
 from sqlalchemy.dialects.postgresql import INET, JSONB, UUID
@@ -152,3 +154,81 @@ class AuditLog(Base):
     ip_address: Mapped[str | None] = mapped_column(INET, nullable=True)
     request_id: Mapped[str | None] = mapped_column(Text, nullable=True)
     details: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+
+
+class Asset(Base):
+    """Mã trong danh mục dùng chung (ERD `assets`, T06). Symbol luôn viết hoa, là khóa logic."""
+
+    __tablename__ = "assets"
+    __table_args__ = (
+        UniqueConstraint("symbol", name="uq_assets_symbol"),
+        CheckConstraint("symbol = upper(symbol)", name="ck_assets_symbol_upper"),
+        CheckConstraint("asset_type IN ('stock', 'etf', 'gold_etf')", name="ck_assets_asset_type"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    symbol: Mapped[str] = mapped_column(Text, nullable=False)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    asset_type: Mapped[str] = mapped_column(Text, nullable=False)
+    sector: Mapped[str] = mapped_column(Text, nullable=False)
+    currency: Mapped[str] = mapped_column(CHAR(3), nullable=False)
+    exchange: Mapped[str] = mapped_column(Text, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
+
+
+class PriceSyncRun(Base):
+    """Một lượt nạp giá (ERD `price_sync_runs`, T06). Lưu số đếm, danh sách mã/ngày thiếu và lỗi gần nhất."""
+
+    __tablename__ = "price_sync_runs"
+    __table_args__ = (
+        CheckConstraint("trigger IN ('manual_csv', 'manual_api', 'scheduled')", name="ck_price_sync_runs_trigger"),
+        CheckConstraint(
+            "status IN ('running', 'success', 'partial', 'failed')", name="ck_price_sync_runs_status"
+        ),
+        CheckConstraint(
+            "symbols_requested >= 0 AND records_upserted >= 0 AND records_rejected >= 0",
+            name="ck_price_sync_runs_counts_nonneg",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    trigger: Mapped[str] = mapped_column(Text, nullable=False)
+    source: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    started_at: Mapped[datetime] = mapped_column(_TZ, nullable=False)
+    finished_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
+    symbols_requested: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    records_upserted: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    records_rejected: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    missing: Mapped[list[dict[str, str]]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    triggered_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+
+class PriceHistory(Base):
+    """Giá đóng cửa theo phiên XNYS (ERD `price_history`, T06). Khóa logic là (asset_id, session_date)."""
+
+    __tablename__ = "price_history"
+    __table_args__ = (
+        UniqueConstraint("asset_id", "session_date", name="uq_price_history_asset_session"),
+        CheckConstraint("close > 0", name="ck_price_history_close_positive"),
+        CheckConstraint("source IN ('csv', 'twelvedata', 'fixture')", name="ck_price_history_source"),
+        CheckConstraint("source <> 'fixture' OR is_simulated", name="ck_price_history_fixture_simulated"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    asset_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("assets.id", ondelete="RESTRICT"), nullable=False
+    )
+    session_date: Mapped[date] = mapped_column(Date, nullable=False)
+    close: Mapped[Decimal] = mapped_column(Numeric(24, 8), nullable=False)
+    source: Mapped[str] = mapped_column(Text, nullable=False)
+    is_simulated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    sync_run_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("price_sync_runs.id", ondelete="SET NULL"), nullable=True
+    )
+    updated_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
