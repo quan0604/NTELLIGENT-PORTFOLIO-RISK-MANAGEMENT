@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentAuth
 from app.db.session import get_db
+from app.schemas.errors import error_response
 from app.schemas.transaction import AssetListOut, AssetOut, AssetType
 from app.services import assets as assets_service
 
@@ -17,7 +18,15 @@ router = APIRouter(prefix="/assets", tags=["assets"])
 DbSession = Annotated[Session, Depends(get_db)]
 
 
-@router.get("", response_model=AssetListOut)
+@router.get(
+    "",
+    response_model=AssetListOut,
+    operation_id="listAssets",
+    responses={
+        401: error_response("Chưa đăng nhập (`unauthenticated`) hoặc phiên hết hạn (`session_expired`)."),
+        422: error_response("Dữ liệu không hợp lệ, ví dụ `q` quá 50 ký tự hoặc `asset_type` lạ."),
+    },
+)
 def list_assets(
     auth: CurrentAuth,
     db: DbSession,

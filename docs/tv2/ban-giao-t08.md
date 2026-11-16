@@ -4,7 +4,7 @@
 |---|---|
 | Mã task | T08 · TV2 |
 | Người kiểm tra | TV1 (luồng nhập giao dịch, danh mục mã, nắm giữ theo hợp đồng) |
-| Trạng thái | **Chờ kiểm tra.** Đã xử lý QA vòng 1 (QA-T01 đến QA-T07, mục 8). Máy đã chạy xanh. Chưa có PR. Chưa đẩy lên remote. |
+| Trạng thái | **Chờ kiểm tra.** Đã xử lý QA vòng 1 (QA-T01 đến QA-T07, mục 8) và phát hiện F01 đối chiếu OpenAPI runtime (QA-F01, mục 8). Máy đã chạy xanh. Chưa có PR. Chưa đẩy lên remote. |
 | Nhánh | `tv2/t08-giao-dich-nam-giu` (worktree `C:\iprm-t08`) |
 | Nhánh nền | `origin/main` tại `f19580e` (hợp đồng T08 đã vào qua PR #8) |
 | Engine T09 | Đã hợp nhất vào nhánh bằng merge commit từ `origin/tv3/t09-accounting-engine` tại `46cc73a`. Xem mục 5. |
@@ -97,6 +97,7 @@ Nội dung yêu cầu được băm theo JSON chuẩn hóa, và các giá trị 
 | QA-T05 | `listAssets` và `listTransactions` thiếu 422 `ValidationError`. | Thêm 422 vào hai thao tác. Quét các route T08: `enforce_allowed_origin` trả 403 với mã `csrf_failed`, đã nằm trong `CsrfFailed`. Không còn mã HTTP nào chưa khai báo. | `kiem_tra_mau.py` pass. |
 | QA-T06 | Số ví dụ mua thiếu tiền ghi 600.00, số đúng 504.00. | Sửa `mau/giao-dich.json`, ví dụ `insufficient_cash_buy` và mô tả `shortfall` trong `openapi.yaml`. Xóa cơ chế ghi đè trong test. Rà các ví dụ khác: rút tiền thiếu 2.00, nạp thứ Bảy 500 ở sequence 3 đều nhất quán. | Ca `test_mau_giao_dich_scenario_matches_the_real_app` pass với số trong mẫu. |
 | QA-T07 | Cần ghi rõ quy tắc so khớp khóa gửi lại. | Không đổi mã. Xem mục 7. | Ghi trong tài liệu này. |
+| QA-F01 | `/openapi.json` của app không khớp `openapi.yaml` ở bốn thao tác T08: `info.version` là `0.1.0` (hợp đồng `0.1.0-t02`), không khai báo 401, 403, 404, 409 và `422` trả `HTTPValidationError` thay vì `Error`, operationId tự sinh. | `info.version` lấy từ `API_VERSION`. Bốn thao tác có `operation_id` đúng hợp đồng và khai báo đúng mã. Schema `Error` và `ErrorDetail` (`app/schemas/errors.py`) đứng trong components. `shortfall` viết lại pattern không dùng lookahead, cùng ngôn ngữ. Hợp đồng không đổi. | `tests/test_openapi_runtime_t08.py`: 46 ca không cần DB, đối chiếu `/openapi.json` với `openapi.yaml`. 7 ca PostgreSQL gửi yêu cầu thật và đối chiếu thân phản hồi với `/openapi.json`. Trên commit nền 52 trên 53 ca đỏ. Ca còn lại chỉ đọc hợp đồng nên xanh. |
 
 ## 9. Cách chạy lại
 
