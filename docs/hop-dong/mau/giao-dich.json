@@ -136,6 +136,62 @@
       }
     },
     {
+      "name": "Tích quantity × price vượt 1.000.000.000.000 USD",
+      "nghiep_vu": true,
+      "operationId": "createTransaction",
+      "status": 422,
+      "request": {
+        "type": "buy",
+        "trade_date": "2026-10-14",
+        "symbol": "DEMO",
+        "quantity": "999999999999",
+        "price": "999999999999",
+        "fee": "2.00"
+      },
+      "response": {
+        "error": {
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
+          "details": [
+            {
+              "field": "quantity",
+              "code": "out_of_range",
+              "message": "Quantity × price phải từ 0,01 đến 1.000.000.000.000 USD. Hiện là khoảng 1 × 10^24 USD."
+            }
+          ],
+          "request_id": "req_01JCAAAAB10"
+        }
+      }
+    },
+    {
+      "name": "Tích quantity × price dưới 0,01 USD",
+      "nghiep_vu": true,
+      "operationId": "createTransaction",
+      "status": 422,
+      "request": {
+        "type": "buy",
+        "trade_date": "2026-10-14",
+        "symbol": "DEMO",
+        "quantity": "0.000001",
+        "price": "0.0001",
+        "fee": "0.00"
+      },
+      "response": {
+        "error": {
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
+          "details": [
+            {
+              "field": "quantity",
+              "code": "out_of_range",
+              "message": "Quantity × price phải từ 0,01 đến 1.000.000.000.000 USD. Hiện là 0.0000000001 USD."
+            }
+          ],
+          "request_id": "req_01JCAAAAB11"
+        }
+      }
+    },
+    {
       "name": "Mua vào ngày Lao động, không phải phiên",
       "operationId": "createTransaction",
       "status": 422,

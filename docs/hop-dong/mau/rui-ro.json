@@ -1,8 +1,8 @@
 {
-  "mo_ta": "Phản hồi mẫu cho rủi ro (T11, planned). Ma trận tương quan là mảng hai chiều của đối tượng ô (value, status, reason). Ca một: đủ dữ liệu cho hai mã. Ca hai: chỉ một mã, chưa đủ quan sát nên ô là null kèm lý do.",
+  "mo_ta": "Phản hồi mẫu cho rủi ro (T14, planned). Ma trận tương quan là mảng hai chiều của đối tượng ô (value, status, reason, observations, unit, missing_prices). Ca một: hai mã đủ giá, đường chéo 1.00. Ca hai: chỉ một mã, chưa đủ quan sát nên ô là null. Ca ba: GLD thiếu giá ngày 2026-10-15, hai ô lệch có value null kèm missing_prices, đường chéo của GLD liệt kê ngày thiếu của chính nó.",
   "examples": [
     {
-      "name": "Ma trận tương quan hai mã",
+      "name": "Ma trận hai mã đủ giá",
       "operationId": "getRisk",
       "status": 200,
       "response": {
@@ -71,13 +71,17 @@
                 "value": "1.00",
                 "status": "ok",
                 "reason": null,
-                "observations": 20
+                "observations": 20,
+                "unit": "ratio",
+                "missing_prices": []
               },
               {
                 "value": "0.42",
                 "status": "ok",
                 "reason": null,
-                "observations": 20
+                "observations": 20,
+                "unit": "ratio",
+                "missing_prices": []
               }
             ],
             [
@@ -85,13 +89,17 @@
                 "value": "0.42",
                 "status": "ok",
                 "reason": null,
-                "observations": 20
+                "observations": 20,
+                "unit": "ratio",
+                "missing_prices": []
               },
               {
                 "value": "1.00",
                 "status": "ok",
                 "reason": null,
-                "observations": 20
+                "observations": 20,
+                "unit": "ratio",
+                "missing_prices": []
               }
             ]
           ]
@@ -168,12 +176,140 @@
                 "value": null,
                 "status": "insufficient_data",
                 "reason": "insufficient_observations",
-                "observations": 2
+                "observations": 2,
+                "unit": "ratio",
+                "missing_prices": []
               }
             ]
           ]
         },
         "missing_prices": []
+      }
+    },
+    {
+      "name": "Ô có giá thiếu",
+      "operationId": "getRisk",
+      "status": 200,
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "as_of": "2026-10-15",
+        "period": {
+          "type": "ALL",
+          "start": "2026-10-13",
+          "end": "2026-10-15"
+        },
+        "price_source": "fixture",
+        "data_status": "missing_prices",
+        "parameters": {
+          "annualization_days": 252,
+          "risk_free_rate": "0.00"
+        },
+        "metrics": {
+          "volatility": {
+            "value": null,
+            "unit": "percent",
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 2
+          },
+          "sharpe": {
+            "value": null,
+            "unit": "ratio",
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 2
+          },
+          "max_drawdown": {
+            "value": "0.20",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 3
+          }
+        },
+        "concentration": {
+          "largest_position": {
+            "value": "32.82",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 1
+          },
+          "cash_weight": {
+            "value": "67.18",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 1
+          }
+        },
+        "correlation": {
+          "symbols": [
+            "DEMO",
+            "GLD"
+          ],
+          "status": "missing_prices",
+          "reason": "missing_prices",
+          "matrix": [
+            [
+              {
+                "value": "1.00",
+                "status": "ok",
+                "reason": null,
+                "observations": 19,
+                "unit": "ratio",
+                "missing_prices": []
+              },
+              {
+                "value": null,
+                "status": "missing_prices",
+                "reason": "missing_prices",
+                "observations": 18,
+                "unit": "ratio",
+                "missing_prices": [
+                  {
+                    "symbol": "GLD",
+                    "date": "2026-10-15"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "value": null,
+                "status": "missing_prices",
+                "reason": "missing_prices",
+                "observations": 18,
+                "unit": "ratio",
+                "missing_prices": [
+                  {
+                    "symbol": "GLD",
+                    "date": "2026-10-15"
+                  }
+                ]
+              },
+              {
+                "value": "1.00",
+                "status": "ok",
+                "reason": null,
+                "observations": 19,
+                "unit": "ratio",
+                "missing_prices": [
+                  {
+                    "symbol": "GLD",
+                    "date": "2026-10-15"
+                  }
+                ]
+              }
+            ]
+          ]
+        },
+        "missing_prices": [
+          {
+            "symbol": "GLD",
+            "date": "2026-10-15"
+          }
+        ]
       }
     }
   ]

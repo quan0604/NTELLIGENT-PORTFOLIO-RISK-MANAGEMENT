@@ -631,7 +631,8 @@ paths:
       summary: Ghi một giao dịch
       description: |
         Kiểm tra và ghi trong cùng một giao dịch cơ sở dữ liệu, khóa theo danh mục. Server phát lại toàn
-        bộ lịch sử cùng giao dịch mới và từ chối nếu tiền mặt hoặc số lượng âm ở bất kỳ ngày nào.
+        bộ lịch sử cùng giao dịch mới và từ chối nếu tiền mặt hoặc số lượng âm ở bất kỳ mốc sự kiện nào theo
+        `(trade_date, sequence)`.
 
         **Ngày giao dịch (`trade_date`).** Không được sau ngày hiện tại theo giờ New York (422
         `validation_error`, chi tiết `in_future`). Không được trước `2015-01-01` (chi tiết `out_of_range`).
@@ -675,6 +676,12 @@ paths:
 
         `symbol` của `dividend` là tùy chọn. Nếu có, phải là mã hợp lệ (sai trả 422 `unknown_symbol`), và chỉ
         để thông tin: không ảnh hưởng số dư hay số lượng nắm giữ.
+
+        **Giới hạn giá trị lệnh (`buy` và `sell`).** Tích `quantity × price` phải từ 0,01 đến 1.000.000.000.000
+        USD, cả hai biên đều hợp lệ. Ngoài khoảng trả 422 `validation_error` với chi tiết `field: quantity`,
+        `code: out_of_range`. Đây là kiểm tra của server: schema không kiểm được tích hai trường. Chỉ đầu vào
+        (`quantity`, `price`) được lưu, và chúng nằm trong `NUMERIC(24,8)`. Tích, tiền mặt và giá vốn không được
+        lưu; engine giữ bằng `Decimal`.
       x-status: planned
       x-task: T08
       security:
@@ -847,6 +854,28 @@ paths:
                           code: too_many_decimals
                           message: Giá tối đa 8 chữ số sau dấu thập phân.
                       request_id: req_01JCAAAAB8
+                notional_too_large:
+                  summary: Tích quantity × price vượt 1.000.000.000.000 USD
+                  value:
+                    error:
+                      code: validation_error
+                      message: Dữ liệu không hợp lệ.
+                      details:
+                        - field: quantity
+                          code: out_of_range
+                          message: Quantity × price phải từ 0,01 đến 1.000.000.000.000 USD. Hiện là khoảng 1 × 10^24 USD.
+                      request_id: req_01JCAAAAB10
+                notional_too_small:
+                  summary: Tích quantity × price dưới 0,01 USD
+                  value:
+                    error:
+                      code: validation_error
+                      message: Dữ liệu không hợp lệ.
+                      details:
+                        - field: quantity
+                          code: out_of_range
+                          message: Quantity × price phải từ 0,01 đến 1.000.000.000.000 USD. Hiện là 0.0000000001 USD.
+                      request_id: req_01JCAAAAB11
                 non_trading_session:
                   summary: Mua ngày 2026-09-07 là Ngày Lao động (Labor Day), sàn đóng cửa
                   value:
@@ -1156,6 +1185,8 @@ paths:
                         status: insufficient_data
                         reason: insufficient_observations
                         observations: 2
+                        unit: ratio
+                        missing_prices: []
                 missing_prices: []
         "401":
           $ref: "#/components/responses/Unauthenticated"
@@ -1560,9 +1591,10 @@ components:
       type: object
       description: |
         Một ô của ma trận tương quan. Hệ số là đơn vị `ratio`, trong khoảng -1 đến 1. Đường chéo là `1.00`
-        với `status: ok` và `reason: null`, còn `observations` là số lợi suất hợp lệ của mã đó. Danh sách mã
-        và ngày thiếu giá nằm ở `missing_prices` cấp trên, không lặp theo từng ô.
-      required: [value, status, reason, observations]
+        với `status: ok` và `reason: null`, còn `observations` là số lợi suất hợp lệ của mã đó. `missing_prices`
+        của ô chỉ liệt kê các cặp (mã, ngày) thiếu giá liên quan đến cặp của ô. Ô đường chéo chỉ liệt kê mã của
+        chính nó. `missing_prices` cấp `RiskAnalytics` là tổng hợp của toàn bộ ma trận.
+      required: [value, status, reason, observations, unit, missing_prices]
       properties:
         value:
           type: [string, "null"]
@@ -1576,6 +1608,14 @@ components:
           type: integer
           minimum: 0
           description: Số lợi suất hợp lệ dùng cho ô này. Không âm.
+        unit:
+          type: string
+          const: ratio
+        missing_prices:
+          type: array
+          description: Các cặp (mã, ngày) thiếu giá liên quan đến ô này. Mảng rỗng khi đủ giá.
+          items:
+            $ref: "#/components/schemas/MissingPrice"
     Unit:
       type: string
       enum: [usd, percent, ratio, count]

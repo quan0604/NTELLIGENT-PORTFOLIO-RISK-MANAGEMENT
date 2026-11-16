@@ -39,7 +39,10 @@ ROOT = HERE.parent.parent
 OPENAPI_PATH = HERE / "openapi.yaml"
 BASE = "urn:openapi"
 METHODS = ("get", "post", "put", "patch", "delete")
-BUSINESS_422 = {"non_trading_session"}  # mã chi tiết của 422 do quy tắc nghiệp vụ; thân yêu cầu vẫn hợp lệ theo schema
+# 422 do quy tắc nghiệp vụ: thân yêu cầu vẫn hợp lệ theo schema. Nhận diện bằng mã chi tiết
+# trong BUSINESS_422, hoặc bằng "nghiep_vu": true trên ví dụ (dùng cho out_of_range của tích
+# quantity × price, vì out_of_range cũng xuất hiện ở lỗi schema như hồ sơ rủi ro).
+BUSINESS_422 = {"non_trading_session"}
 errors: list[str] = []
 
 
@@ -186,7 +189,7 @@ def main() -> int:
                     continue
                 req_errors = problems(make_validator(registry, req_ptr), ex["request"])
                 details = ex.get("response", {}).get("error", {}).get("details", [])
-                business = any(d.get("code") in BUSINESS_422 for d in details)
+                business = ex.get("nghiep_vu", False) or any(d.get("code") in BUSINESS_422 for d in details)
                 if status == 422 and business:
                     for msg in req_errors:
                         fail(f"{label} · yêu cầu phải hợp lệ theo schema: {msg}")

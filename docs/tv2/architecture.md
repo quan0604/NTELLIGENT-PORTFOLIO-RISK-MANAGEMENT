@@ -118,6 +118,14 @@ Kiểm tra này không thay thế việc phát lại. Một ngày hợp lệ v�
 - **Chuẩn hóa nội dung.** `request_fingerprint` là SHA-256 của JSON chuẩn hóa: khóa sắp thứ tự, không khoảng trắng; trường vắng và `null` coi như nhau; giá trị chuỗi giữ nguyên từng ký tự, nên `"5"` và `"5.00"` là hai nội dung khác nhau.
 - **Giá thiếu.** Giá thiếu không chặn việc ghi giao dịch. Phần đó được xử lý ở định giá (T11), theo `missing_prices`.
 
+#### 3.1.3 Giới hạn giá trị lệnh
+
+Với `buy` và `sell`, tích `quantity × price` phải từ 0,01 đến 1.000.000.000.000 USD, cả hai biên đều hợp lệ. Ngoài khoảng, server trả 422 `validation_error` với chi tiết `field: quantity`, `code: out_of_range`.
+
+Đây là kiểm tra của server. Schema JSON không kiểm được tích của hai trường, nên `TransactionCreate` chỉ kiểm từng trường (định dạng và số chữ số thập phân).
+
+Chỉ đầu vào (`quantity`, `price`) được lưu, và chúng nằm trong `NUMERIC(24,8)`. Tích, tiền mặt và giá vốn không được lưu; engine giữ bằng `Decimal`, không dùng `float`.
+
 ### 3.2 Đọc hiệu suất và rủi ro (T11, T14)
 
 ```mermaid
