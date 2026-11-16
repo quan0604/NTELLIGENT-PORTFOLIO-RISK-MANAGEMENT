@@ -1590,10 +1590,21 @@ components:
     CorrelationCell:
       type: object
       description: |
-        Một ô của ma trận tương quan. Hệ số là đơn vị `ratio`, trong khoảng -1 đến 1. Đường chéo là `1.00`
-        với `status: ok` và `reason: null`, còn `observations` là số lợi suất hợp lệ của mã đó. `missing_prices`
-        của ô chỉ liệt kê các cặp (mã, ngày) thiếu giá liên quan đến cặp của ô. Ô đường chéo chỉ liệt kê mã của
-        chính nó. `missing_prices` cấp `RiskAnalytics` là tổng hợp của toàn bộ ma trận.
+        Một ô của ma trận tương quan, áp dụng cho mọi ô kể cả đường chéo. Hệ số là đơn vị `ratio`, trong
+        khoảng -1 đến 1.
+
+        Quy tắc, kiểm tra ngưỡng trước phương sai:
+
+        - Dưới 20 quan sát: `value` là null, `status` là `insufficient_data`, `reason` là
+          `insufficient_observations`.
+        - Từ 20 quan sát, chuỗi có phương sai 0: `value` là null, `status` là `undefined`, `reason` là
+          `zero_variance`.
+        - Từ 20 quan sát, phương sai dương: `value` là chuỗi ratio, `status` là `ok`, `reason` là null.
+
+        `observations` là số cặp lợi suất hợp lệ. Ở đường chéo, đó là số lợi suất hợp lệ của chính mã đó.
+        `missing_prices` của ô liệt kê các cặp (mã, ngày) thiếu giá liên quan đến ô. Danh sách không rỗng
+        không đổi `status`: đường chéo có `missing_prices` không rỗng vẫn `ok` nếu còn đủ 20 quan sát. Đường
+        chéo không có quy tắc riêng. `missing_prices` cấp `RiskAnalytics` là tổng hợp của toàn bộ ma trận.
       required: [value, status, reason, observations, unit, missing_prices]
       properties:
         value:
@@ -1616,6 +1627,43 @@ components:
           description: Các cặp (mã, ngày) thiếu giá liên quan đến ô này. Mảng rỗng khi đủ giá.
           items:
             $ref: "#/components/schemas/MissingPrice"
+      allOf:
+        - if:
+            properties:
+              status:
+                const: ok
+          then:
+            properties:
+              value:
+                type: string
+              reason:
+                type: "null"
+              observations:
+                minimum: 20
+        - if:
+            properties:
+              status:
+                const: insufficient_data
+          then:
+            properties:
+              value:
+                type: "null"
+              reason:
+                const: insufficient_observations
+              observations:
+                maximum: 19
+        - if:
+            properties:
+              status:
+                const: undefined
+          then:
+            properties:
+              value:
+                type: "null"
+              reason:
+                const: zero_variance
+              observations:
+                minimum: 20
     Unit:
       type: string
       enum: [usd, percent, ratio, count]
@@ -2261,7 +2309,7 @@ components:
               $ref: "#/components/schemas/ReasonCode"
             matrix:
               type: array
-              description: Ma trận vuông theo thứ tự `symbols`, mỗi phần tử là một `CorrelationCell`. Đường chéo là `1.00` khi tính được. Ô chưa tính được có giá trị `null` kèm `status` và `reason`. `[]` chỉ khi danh mục không có mã nào.
+              description: Ma trận vuông theo thứ tự `symbols`, mỗi phần tử là một `CorrelationCell` và áp dụng cùng quy tắc ngưỡng 20 quan sát cho mọi ô, kể cả đường chéo. Ô không đủ điều kiện có `value` là null kèm `status` và `reason`. `[]` chỉ khi danh mục không có mã nào.
               items:
                 type: array
                 items:
