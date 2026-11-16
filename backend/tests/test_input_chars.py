@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import uuid
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -25,9 +26,33 @@ from app.core.config import Settings, get_settings
 from app.main import create_app
 from app.services import auth as auth_service
 from tests.conftest import PASSWORD_A, TEST_ORIGIN, TEST_SECRET
+from tests.contract import assert_matches_contract
 from tests.helpers import csrf_headers, register_and_login
 
-BAD_CHARACTERS = ["\u0000", "a\u0000b", "\u0001", "\u007f", "\u0085", "\u202E", "\u2066", "\ud800"]
+BAD_CHARACTERS = [
+    "\u0000",
+    "a\u0000b",
+    "\u0001",
+    "\x08",
+    "\u007f",
+    "\u0085",
+    "\x9f",
+    "\u202E",
+    "\u202A",
+    "\u2066",
+    "\u2069",
+    "\ud800",
+    "\udfff",
+]
+ENUM_FIELDS = {
+    "goal": "balanced_growth",
+    "volatility_tolerance": "medium",
+    "liquidity_need": "low",
+    "investment_style": "passive",
+}
+# Tr\u01B0\u1EDDng enum tr\u1EA3 invalid_choice (Literal). Surrogate c\u00F3 th\u1EC3 tr\u1EA3 invalid_format. invalid_characters ch\u1EC9 d\u00E0nh cho v\u0103n b\u1EA3n t\u1EF1 do.
+ENUM_CODES = {"invalid_choice", "invalid_format", "invalid_characters"}
+MAU_DIR = Path(__file__).resolve().parents[2] / "docs" / "hop-dong" / "mau"
 BASE_EMAIL = "ky-tu-{}@example.com"
 ALLOWED_LAYOUT = ["\t", "\n", "\r\n"]
 UNICODE_OK = ["Nguyễn Văn An", "Danh mục 📈 投資", "Tiếng Việt có dấu, emoji 🙂, 中文 한국어"]
@@ -280,3 +305,100 @@ def test_normal_unicode_is_accepted_everywhere(new_client: Callable[..., TestCli
     )
     assert registered.status_code == 201, registered.text
     assert registered.json()["user"]["display_name"] == UNICODE_OK[0]
+
+
+# ---------------------------------------------------------------- trường enum của hồ sơ rủi ro (PostgreSQL, QA vòng 4 K2)
+
+
+def _risk_body(**overrides: str) -> dict[str, Any]:
+    body: dict[str, Any] = {
+        "goal": "balanced_growth",
+        "horizon_years": 10,
+        "volatility_tolerance": "medium",
+        "loss_tolerance_pct": "20",
+        "liquidity_need": "low",
+        "investment_style": "passive",
+    }
+    body.update(overrides)
+    return body
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize("bad", BAD_CHARACTERS)
+@pytest.mark.parametrize("field", list(ENUM_FIELDS))
+def test_put_risk_profile_enum_field_rejects_invalid_characters_and_keeps_data(
+    field: str, bad: str, new_client: Callable[..., TestClient], db_session: Session
+) -> None:
+    client = new_client()
+    csrf = register_and_login(client, f"ho-so-enum-{field}@example.com", PASSWORD_A)
+    first = _post(client, "PUT", "/api/v1/profile/risk", _risk_body(), csrf_headers(csrf))
+    assert first.status_code in (200, 201), first.text
+    db_session.expire_all()
+    rows_before = _count(db_session, "risk_profiles")
+    old_read = client.get("/api/v1/profile/risk")
+    assert old_read.status_code == 200, old_read.text
+
+    response = _post(
+        client,
+        "PUT",
+        "/api/v1/profile/risk",
+        _risk_body(**{field: ENUM_FIELDS[field] + bad}),
+        csrf_headers(csrf),
+    )
+    assert response.status_code == 422, response.text
+    assert response.status_code < 500
+    payload = response.json()["error"]
+    assert payload["code"] == "validation_error"
+    matching = [d for d in _details(response) if d["field"] == field]
+    assert matching, payload
+    assert all(d["code"] in ENUM_CODES for d in matching), payload
+    # Đã kiểm: surrogate cho string_unicode, ánh xạ thành invalid_format. Ký tự khác cho literal_error, thành invalid_choice.
+    expected_code = "invalid_format" if bad in ("\ud800", "\udfff") else "invalid_choice"
+    assert all(d["code"] == expected_code for d in matching), payload
+
+    db_session.expire_all()
+    assert _count(db_session, "risk_profiles") == rows_before
+    assert client.get("/api/v1/profile/risk").json() == old_read.json()
+
+
+# ---------------------------------------------------------------- phản hồi 422 sống khớp hợp đồng và ví dụ mẫu (QA vòng 4 K3)
+
+
+def _mau_example(name: str) -> dict[str, Any]:
+    data = json.loads((MAU_DIR / "danh-muc.json").read_text(encoding="utf-8"))
+    for example in data["examples"]:
+        if example["name"] == name:
+            return dict(example)
+    raise KeyError(name)
+
+
+def test_live_register_422_with_nul_in_display_name_matches_contract(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(auth_service, "register_user", _fail_if_called("register_user"))
+    body = {"email": "hop-dong-ky-tu@example.com", "password": PASSWORD_A, "display_name": "Tên\u0000"}
+    response = _post(_plain_client(), "POST", "/api/v1/auth/register", body, {"Origin": TEST_ORIGIN})
+    assert response.status_code == 422, response.text
+    assert_matches_contract("registerUser", 422, response)
+    assert _details(response)[0]["code"] == "invalid_characters"
+
+
+@pytest.mark.postgres
+def test_live_portfolio_422_with_control_char_matches_contract_and_mau_example(
+    new_client: Callable[..., TestClient],
+) -> None:
+    client = new_client()
+    csrf = register_and_login(client, "hop-dong-danh-muc-ky-tu@example.com", PASSWORD_A)
+    response = _post(client, "POST", "/api/v1/portfolios", {"name": "Danh\x01mục"}, csrf_headers(csrf))
+    assert response.status_code == 422, response.text
+    assert_matches_contract("createPortfolio", 422, response)
+    assert _details(response)[0]["code"] == "invalid_characters"
+
+    example = _mau_example("Tạo danh mục có ký tự điều khiển trong tên")
+    assert example["status"] == 422
+    sent = _post(client, "POST", "/api/v1/portfolios", example["request"], csrf_headers(csrf))
+    assert sent.status_code == example["status"]
+    expected = example["response"]["error"]
+    actual = sent.json()["error"]
+    assert set(actual) == set(expected)
+    assert actual["code"] == expected["code"]
+    assert actual["message"] == expected["message"]
+    assert actual["details"] == expected["details"]
