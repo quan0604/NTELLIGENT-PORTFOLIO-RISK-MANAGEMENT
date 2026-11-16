@@ -1,0 +1,110 @@
+# Bàn giao T12 · Định giá, TWR và phân bổ
+
+## Phạm vi và nền
+
+- Nhánh: `tv3/t12-dinh-gia-twr`.
+- Nền Accounting Engine T09 đã QA: `21705bcbeb48b711b57c89b10cb0d56a7f18d2a6`.
+- Quy ước T03: `4cd79cc95c047852becad2f81d4dfc88e9384fcb`.
+- Bản nháp hợp đồng T11 được đọc: `1416df9e325fc12a2789b4c3bc0a737862848803`.
+- SHA nền tính toán: `21705bcbeb48b711b57c89b10cb0d56a7f18d2a6`.
+- SHA ứng viên QA được gửi trong báo cáo bàn giao cùng nhánh `tv3/t12-dinh-gia-twr`.
+- Trạng thái phần tính toán T12: **Chờ kiểm tra độc lập TV2**.
+- Phạm vi hiện tại là phép tính thuần, test và tài liệu. Không gồm adapter Twelve Data, đồng bộ giá, lưu trữ hay API.
+
+## Hợp đồng tính toán
+
+### Định giá
+
+```python
+calculate_valuation(
+    transactions,
+    xnys_sessions=sessions,
+    prices=price_rows,
+    as_of="2026-10-15",
+)
+```
+
+`as_of` có thể là ngày dương lịch; hàm dùng phiên XNYS gần nhất không sau ngày đó. Mỗi close phải có mã và ngày phiên, và chỉ close đúng ngày đã phân giải mới được dùng. Kết quả `PortfolioValuation` có `as_of`, `cash`, `positions`, `positions_value`, `realized_pnl`, `unrealized_pnl`, `nav`, `missing_prices`, `data_status`, `data_reason`. Số liệu kế toán vẫn có khi thiếu giá; tổng định giá phụ thuộc vị thế thiếu giá là `None`.
+
+### Lợi suất và TWR
+
+```python
+calculate_performance(
+    transactions,
+    xnys_sessions=sessions,
+    prices=price_rows,
+    period_start="2026-10-14",
+    period_end="2026-10-19",
+    as_of="2026-10-19",  # tùy chọn; mặc định là phiên cuối trong lịch
+)
+```
+
+`PerformanceResult.series` chứa `date`, `cash`, `positions_value`, `nav`, `net_cash_flow`, `daily_return`, `reason`. Nạp/rút quy về phiên XNYS kế tiếp nếu ngày giao dịch nằm ngoài lịch và được xem là dòng vốn cuối phiên. Phí/cổ tức/mua/bán luôn có dòng vốn ngoài bằng 0. Công thức lợi suất là `(NAV_t - F_t) / NAV_prev - 1`; baseline dùng phiên liền trước phiên đầu kỳ. Lợi suất và TWR giữ dạng tỷ lệ Decimal, chưa đổi sang phần trăm hoặc làm tròn.
+
+TWR tính lãi kép trên các lợi suất hợp lệ. Phiên cấp vốn ban đầu có thể không có baseline mà không làm hỏng các lợi suất hợp lệ tiếp theo. Nếu trong kỳ NAV về 0 rồi tăng lại, TWR và MDD của cả kỳ là `value=None`, `status=no_data`, `reason=no_nav_baseline`; một kỳ sau cấp vốn lại bắt đầu từ lợi suất hợp lệ đầu tiên. Thiếu giá trong chuỗi cần thiết trả `status=missing_prices`, `reason=missing_prices` và không nối qua phiên thiếu.
+
+### Phân bổ
+
+```python
+calculate_allocation(
+    transactions,
+    xnys_sessions=sessions,
+    prices=price_rows,
+    assets={"AAPL": {"type": "stock", "sector": "Information Technology"}},
+    as_of="2026-10-16",
+)
+```
+
+`PortfolioAllocation` trả giá trị và tỷ lệ Decimal chưa làm tròn qua `by_symbol`, `by_asset_type`, `by_sector`, cùng `cash`, `cash_weight`, `nav` và thông tin trạng thái/giá thiếu. Metadata hỗ trợ mapping theo mã hoặc danh sách hàng có `symbol`, `type`/`asset_type`, `sector`. Ngành thiếu được xếp vào `unclassified` và giá trị vẫn nằm trong NAV. NAV bằng 0 làm tất cả tỷ trọng thành `None`.
+
+## Điểm cần TV2 thống nhất
+
+T03 đã chốt phân bổ có NAV bằng 0 nhưng xác định được trả `data_status=ok`, `data_reason=null`, NAV 0 và mọi tỷ trọng `null`; [fixture `allocation_zero_nav.json`](../../backend/tests/fixtures/allocation_zero_nav.json) xác nhận quy tắc đó. Bản nháp T11 `1416df9` hiện quy định `no_data / no_nav_baseline` cho cùng phản hồi. Module này theo T03 như yêu cầu. TV2 cần xác nhận và đồng bộ OpenAPI/adapter T11 trước khi tích hợp; khác biệt chỉ nằm ở trạng thái của allocation zero-NAV, không ở các giá trị hoặc tỷ trọng.
+
+API TV2 chịu trách nhiệm tổng hợp `price_source`/`is_simulated` từ metadata giá và áp dụng B5 một lần: tiền/điểm phần trăm/tỷ số trả chuỗi hai chữ số `ROUND_HALF_UP`; UI chỉ định dạng locale. Đây là module tính toán; chưa chứng minh truy cập API, cơ sở dữ liệu, nguồn giá ngoài hoặc đồng bộ T12.
+
+## Fixture T03 → số liệu đối chiếu
+
+| Fixture | Đầu vào tái hiện | Kết quả cần đối chiếu |
+|---|---|---|
+| `accounting_basic.json` | Deposit 1,000; mua 5×100 phí 2; bán 2×120 phí 1; close 120 phiên 15/10 | Cash 737, DEMO 3, MV 360, realized 38.20, unrealized 58.80, NAV 1,097 USD. |
+| `twr_flat_price.json` | Giá 100; nạp 200 phiên 15/10; rút 150 ngày nghỉ 17/10 | NAV 1,000; 1,000; 1,200; 1,200; 1,050. Dòng rút quy về 19/10; bốn lợi suất hợp lệ 0%; TWR ratio 0. |
+| `twr_price_change_same_session_external_flow.json` | Tăng close 100→110→120, nạp 100 ngày 14/10, rút 100 ngày 15/10 | Daily return ratio 0.10, 1/12, 0; TWR ratio 23/120 = 0.1916666666666666666666666667 (19.1666…%). |
+| `cash_dividend_and_fee.json` | Nạp 100, mua 2×20; cổ tức 6 và phí riêng 2 phiên 15/10 | External flow 0; cash 64, NAV 104, return/TWR ratio 0.04 (4%). |
+| `off_session_events.json` | Mua hợp lệ 16/10; phí 2 và cổ tức 6 ngày nghỉ 17/10 | Giao dịch nội bộ, external flow 0; NAV phiên 19/10 là 1,004 và return ratio 0.004 (0.40%). |
+| `period_boundary_recapitalization.json` | NAV 1,000 → 1,100 → 0 → nạp lại 500 | Ngày NAV 0 return 0; ngày nạp lại null/no_nav_baseline; kỳ bao trùm điểm ngắt TWR/MDD null/no_data/no_nav_baseline; kỳ sau TWR 0, MDD 0. |
+| `missing_close.json` | DEMO 5; thiếu close 15/10, có close 110 ngày 16/10 | Ngày thiếu vẫn cash 500, basis 500, realized 0; NAV/MV/UPL null. NAV 16/10 là 1,050 nhưng return null vì baseline thiếu. TWR null/missing_prices; đúng một return trước khoảng trống hợp lệ. |
+| `allocation_three_asset_types_missing_sector.json` | AAPL stock, SPY ETF thiếu ngành, GLD gold ETF, cash; closes 110/60/210 | NAV 1,060; group values 220/180/210/cash 450; missing sector vào unclassified; tỷ lệ engine lần lượt 220/1060, 180/1060, 210/1060, 450/1060. |
+| `allocation_cash_only.json` | Cash 250, không có vị thế | NAV 250, cash weight ratio 1, không có mã. |
+| `allocation_zero_nav.json` | Mua 1 DEMO 100 rồi bán và rút hết | NAV/cash 0; mọi tỷ trọng null; allocation `ok` theo T03. |
+
+## Tái hiện
+
+Chạy từ `backend/`:
+
+```powershell
+uv run --locked pytest -q tests/test_portfolio_analytics.py
+uv run --locked pytest -q tests/test_accounting_engine.py
+uv run --locked pytest
+```
+
+Từng phép tính được khóa bằng test `test_portfolio_analytics.py`, đọc trực tiếp fixture JSON nêu trên. Kết quả cuối tại SHA bàn giao:
+
+- Fixture analytics T12: **15/15 passed**.
+- Accounting Engine T09: **28/28 passed**.
+- Toàn backend: **188 passed, 228 skipped** trong 416 test; exit code 0. Nhóm PostgreSQL-dependent được skip trong môi trường này.
+- Lượt đầu chạy toàn backend bằng lệnh thường hoàn tất toàn bộ ca nhưng pytest báo `PermissionError: [WinError 5]` khi dọn thư mục tạm Windows. Lượt xác nhận sạch dùng thư mục tạm riêng:
+
+  ```powershell
+  $tag = [guid]::NewGuid().ToString('N')
+  $env:PYTEST_ADDOPTS = "--basetemp=C:/iprm-t12-pytest-final-$tag"
+  uv run --locked pytest
+  ```
+
+- `git diff --check`: ghi nhận sau kiểm tra cuối.
+
+T06 và T09 vẫn là điều kiện nghiệm thu toàn bộ T12. Kết quả test tại đây chỉ xác nhận phần tính toán độc lập, không nghiệm thu tích hợp hoặc đồng bộ giá.
+
+## Bước kế tiếp
+
+TV2 chạy QA độc lập trên đúng SHA bàn giao cho định giá, chuỗi NAV/TWR, khoảng trống giá, dòng vốn cuối phiên, cấp vốn lại và ba chiều phân bổ. Sau QA, lượt T12 tiếp theo mới làm adapter Twelve Data và kiểm thử đồng bộ giá. Nghiệm thu toàn bộ T12 còn phụ thuộc T06 và T09.
