@@ -44,9 +44,11 @@ Khi có `valuation_date`, mỗi giá truyền vào phải có ngày phiên và g
 
 `AccountingResult` gồm `as_of`, `cash`, `positions`, `realized_pnl`, `market_value`, `unrealized_pnl`, `nav`, `missing_prices` và `event_states`. Mọi giá trị số là `Decimal`. Mỗi vị thế có `quantity`, `cost_basis`, `average_cost`, `realized_pnl`; định giá hợp lệ bổ sung `market_value`, `unrealized_pnl`, `valuation_close`. Mã từng xuất hiện trong sổ vẫn có thể hiện trong `positions` với số lượng và giá vốn bằng 0 sau khi bán hết để giữ lịch sử P&L của mã. TV2 có thể chiếu danh sách này sang DTO Holdings T08 và áp dụng quy tắc lọc của API.
 
+`AccountingViolation` và `AccountingInputError` là exception mutable để có thể đi qua `contextlib.contextmanager` mà traceback không bị lỗi gán thuộc tính. Hai hàm public chạy với ngữ cảnh Decimal cục bộ cố định 28 chữ số có nghĩa; không phụ thuộc `getcontext().prec` của caller và luôn khôi phục ngữ cảnh caller. Precision 28 giữ được các giới hạn số nhập theo hợp đồng T08 và độ chính xác 28 chữ số mà fixture T03 đã kiểm chứng. Nếu phép toán Decimal tràn/không thể tính do đầu vào ngoài miền, hàm trả `AccountingInputError(field="calculation", code="out_of_range")`.
+
 Khi chèn giao dịch, TV2 gọi `validate_transaction_insert` với toàn bộ lịch sử và giao dịch mới trước khi ghi. Hàm không sửa hai đầu vào và luôn phát lại toàn bộ lịch sử. Nếu request chưa có `sequence`, hàm dùng `max(sequence)+1` nội bộ. Nếu vi phạm, `AccountingViolation` mang `code`, `field`, `trade_date`, `sequence`, `transaction_id`, `shortfall` dương và `symbol` nếu thiếu số lượng. `.sequence` luôn là sequence nội bộ của giao dịch đầu tiên gây âm, kể cả khi đó là giao dịch cũ bị ảnh hưởng bởi lần nhập lùi ngày.
 
-Theo hợp đồng T08 `9b28843`, lớp API chịu trách nhiệm chọn `field` theo loại giao dịch đang gửi, không theo sự kiện cũ bị ảnh hưởng. API không nên dùng nguyên `field` mặc định trong `AccountingViolation.to_error_detail()` mà cần ánh xạ theo bảng:
+Theo hợp đồng T08 `9b28843`, `to_error_detail().field` là thông tin engine gắn với vi phạm trong replay; lớp API chọn `field` cuối cùng theo loại giao dịch đang gửi, không theo sự kiện cũ bị ảnh hưởng. API không nên dùng nguyên `field` mặc định trong `AccountingViolation.to_error_detail()` mà cần ánh xạ theo bảng:
 
 | Giao dịch đang gửi | `code` | `field` trong ErrorDetail |
 |---|---|---|
@@ -111,14 +113,22 @@ Các ca dùng cùng sổ `accounting_basic.json` và ngày chốt `2026-10-15`:
 
 Các giá ở phiên khác ngày chốt bị lọc trước bước kiểm tra trùng. Vì vậy chỉ một close cho mỗi mã/ngày chốt có thể tham gia định giá; hai giá cho phiên cũ không ghi đè hoặc làm đổi giá phiên chốt.
 
+## R1–R3 · Exception và ngữ cảnh số học
+
+| Mục | Ca hồi quy/kết quả |
+|---|---|
+| R1 | Hai lần gọi engine bên trong `contextlib.contextmanager`: mua ngoài phiên thoát dưới dạng `AccountingInputError(code=non_trading_session)`; rút 130 USD khi có 100 USD thoát dưới dạng `AccountingViolation(code=insufficient_cash, shortfall=30.00)`. Cả hai exception không frozen. |
+| R2 | Cùng ca giá vốn lẻ được chạy với caller `getcontext().prec` là 8 và 28. `calculate_accounting` và `validate_transaction_insert` cho cùng các giá trị; precision của caller vẫn giữ nguyên sau mỗi lời gọi. Engine dùng precision cục bộ cố định 28 chữ số có nghĩa. |
+| R3 | Nạp `1E+999999999` gây vượt miền Decimal và được trả thành `AccountingInputError(field=calculation, code=out_of_range)` cho cả `calculate_accounting` và `validate_transaction_insert`, không để `decimal.Overflow` thoát ra. |
+
 ## Cách tái hiện và kiểm thử
 
 Chạy trong PowerShell từ `C:\iprm-t09\backend`:
 
 ```powershell
-$env:PYTEST_ADDOPTS='--basetemp=C:/iprm-t09-x1-engine'
+$env:PYTEST_ADDOPTS='--basetemp=C:/iprm-t09-r123-engine-final'
 uv run --locked pytest -q tests/test_accounting_engine.py
-$env:PYTEST_ADDOPTS='--basetemp=C:/iprm-t09-x1-full'
+$env:PYTEST_ADDOPTS='--basetemp=C:/iprm-t09-r123-full-final'
 uv run --locked pytest
 ```
 
@@ -129,9 +139,9 @@ Hai lệnh chạy từ `C:\iprm-t09\backend`. `PYTEST_ADDOPTS --basetemp` dùng 
 | Kiểm tra | Kết quả |
 |---|---|
 | SHA ứng viên | Commit chứa bản bàn giao này; lấy chính xác bằng `git rev-parse HEAD` sau commit |
-| Bộ test Accounting Engine, gồm P04 và X1 | `24 passed, 0 skipped` — 0.13s |
-| `uv run --locked pytest` toàn backend | `169 passed, 228 skipped` — 397 collected, 46.46s |
-| `git diff --cached --check` | PASS; các thay đổi T09 đã stage không có lỗi khoảng trắng |
+| Bộ test Accounting Engine, gồm P04, X1 và R1–R3 | `28 passed, 0 skipped` — 0.08s |
+| `uv run --locked pytest` toàn backend | `173 passed, 228 skipped` — 401 collected, 44.89s |
+| `git diff --cached --check` | Chờ kiểm tra |
 | Windows teardown và chạy lại | Không tái xuất hiện với thư mục `--basetemp` riêng; không cần chạy lại |
 | QA độc lập TV2 | Chưa giao; chờ Decision Owner |
 
