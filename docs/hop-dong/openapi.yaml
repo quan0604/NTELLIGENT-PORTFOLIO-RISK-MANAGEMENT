@@ -1605,6 +1605,10 @@ components:
         `missing_prices` của ô liệt kê các cặp (mã, ngày) thiếu giá liên quan đến ô. Danh sách không rỗng
         không đổi `status`: đường chéo có `missing_prices` không rỗng vẫn `ok` nếu còn đủ 20 quan sát. Đường
         chéo không có quy tắc riêng. `missing_prices` cấp `RiskAnalytics` là tổng hợp của toàn bộ ma trận.
+
+        Ô chỉ nhận ba trạng thái `ok`, `insufficient_data` và `undefined`. Thiếu giá không tạo trạng thái
+        riêng cho ô: nó làm giảm số quan sát, và khi dưới 20 thì ô là `insufficient_data`. Trạng thái
+        `missing_prices` và `no_data` chỉ dùng ở cấp toàn bộ ma trận và cấp `RiskAnalytics`.
       required: [value, status, reason, observations, unit, missing_prices]
       properties:
         value:
@@ -1612,7 +1616,8 @@ components:
           pattern: '^-?\d+(\.\d+)?$'
           description: Hệ số dạng chuỗi thập phân, `null` khi ô chưa tính được.
         status:
-          $ref: "#/components/schemas/DataStatus"
+          type: string
+          enum: [ok, insufficient_data, undefined]
         reason:
           $ref: "#/components/schemas/ReasonCode"
         observations:
