@@ -9,7 +9,9 @@ Không import tests.conftest để tiến trình con không kéo theo pytest. C�
 
 from __future__ import annotations
 
+import os
 import sys
+import threading
 
 import uvicorn
 from sqlalchemy.exc import DataError
@@ -18,6 +20,8 @@ from app.core.config import Settings, get_settings
 from app.main import create_app
 from app.services import auth as auth_service
 
+# Giới hạn đời tiến trình (giây). Lớn hơn thời gian chờ của test (30 giây sẵn sàng, 20 giây yêu cầu).
+LIFETIME_SECONDS = 120
 LEAK_MARKER = "SECRET_HASH_MARKER"
 LEAK_HASH = "$argon2id$v=19$m=65536,t=3,p=4$SALT$" + LEAK_MARKER
 LEAK_EMAIL = "leak@example.com"
@@ -34,8 +38,33 @@ def _leaky_register_user(*_args: object, **_kwargs: object) -> None:
     )
 
 
+def _exit_when_parent_gone() -> None:
+    """Thoát khi tiến trình cha đóng đầu stdin, kể cả khi cha bị dừng đột ngột (QA vòng 4, K4).
+
+    Cha giữ đầu ghi của stdin qua subprocess.PIPE. Khi cha thoát, hệ điều hành đóng ống và read() trả EOF.
+    """
+    if sys.stdin is None:
+        return
+
+    def watch() -> None:
+        try:
+            sys.stdin.buffer.read()
+        finally:
+            os._exit(0)
+
+    threading.Thread(target=watch, name="parent-watch", daemon=True).start()
+
+
+def _exit_after(seconds: float) -> None:
+    timer = threading.Timer(seconds, os._exit, args=(0,))
+    timer.daemon = True
+    timer.start()
+
+
 def main(argv: list[str]) -> int:
     mode, port = argv[0], int(argv[1])
+    _exit_when_parent_gone()
+    _exit_after(LIFETIME_SECONDS)
     if mode == "forced":
         auth_service.register_user = _leaky_register_user  # type: ignore[assignment]
     elif mode != "db_outage":

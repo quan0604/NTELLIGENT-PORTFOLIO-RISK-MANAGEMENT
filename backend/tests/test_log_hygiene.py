@@ -7,8 +7,11 @@ không có "Traceback" khi xảy ra lỗi DB hoặc lỗi không lường trư�
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
+import os
+import signal
 import socket
 import subprocess
 import sys
@@ -196,9 +199,40 @@ def test_integrity_error_on_non_email_constraint_returns_500_without_detail(
 
 
 def _free_port() -> int:
+    """Cổng trống do hệ điều hành cấp (bind cổng 0). Không dùng cổng cố định như 8000."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.bind(("127.0.0.1", 0))
         return int(sock.getsockname()[1])
+
+
+def _stop_process(proc: subprocess.Popen[bytes]) -> None:
+    """Dừng tiến trình uvicorn và cây con của nó, kể cả khi test đã lỗi hoặc hết giờ (QA vòng 4, K4).
+
+    Đóng stdin trước: driver tự thoát khi gặp EOF. Nếu chưa thoát thì terminate và chờ 5 giây.
+    Vẫn còn sống thì giết cả cây: taskkill /T trên Windows, killpg trên POSIX (nhờ start_new_session).
+    """
+    if proc.stdin is not None:
+        with contextlib.suppress(OSError):
+            proc.stdin.close()
+    if proc.poll() is not None:
+        return
+    proc.terminate()
+    try:
+        proc.wait(timeout=5)
+        return
+    except subprocess.TimeoutExpired:
+        pass
+    if sys.platform == "win32":
+        subprocess.run(
+            ["taskkill", "/T", "/F", "/PID", str(proc.pid)],
+            capture_output=True,
+            timeout=10,
+            check=False,
+        )
+    else:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(proc.pid, signal.SIGKILL)
+    proc.wait(timeout=5)
 
 
 def _run_uvicorn_case(mode: str, tmp_path: Path) -> tuple[int, str, str, str]:
@@ -211,20 +245,17 @@ def _run_uvicorn_case(mode: str, tmp_path: Path) -> tuple[int, str, str, str]:
             proc = subprocess.Popen(
                 [sys.executable, "-m", "tests.uvicorn_driver", mode, str(port)],
                 cwd=BACKEND_DIR,
+                stdin=subprocess.PIPE,
                 stdout=out,
                 stderr=err,
+                start_new_session=sys.platform != "win32",
             )
         except OSError as exc:
             pytest.skip(f"Môi trường không cho chạy tiến trình con: {type(exc).__name__}")
         try:
             status, body = _wait_and_register(port, proc, err_file)
         finally:
-            proc.terminate()
-            try:
-                proc.wait(timeout=15)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-                proc.wait()
+            _stop_process(proc)
     return status, body, out_file.read_text(encoding="utf-8", errors="replace"), err_file.read_text(
         encoding="utf-8", errors="replace"
     )
