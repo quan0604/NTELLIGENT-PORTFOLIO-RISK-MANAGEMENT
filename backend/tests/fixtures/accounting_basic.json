@@ -7,6 +7,10 @@
     {"sequence": 3, "date": "2026-10-15", "type": "sell", "symbol": "DEMO", "quantity": "2", "price": "120.00", "fee": "1.00"}
   ],
   "valuation": {"date": "2026-10-15", "symbol": "DEMO", "close": "120.00"},
+  "prices": [
+    {"symbol": "DEMO", "date": "2026-10-14", "close": "100.00", "source": "fixture"},
+    {"symbol": "DEMO", "date": "2026-10-15", "close": "120.00", "source": "fixture"}
+  ],
   "expected": {
     "after_buy": {"cash": "498.00", "quantity": "5", "cost_basis": "502.00"},
     "after_sell": {

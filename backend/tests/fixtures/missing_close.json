@@ -1,0 +1,55 @@
+{
+  "case": "missing_held_asset_close",
+  "currency": "USD",
+  "calendar": "XNYS",
+  "sessions": ["2026-10-13", "2026-10-14", "2026-10-15", "2026-10-16"],
+  "events": [
+    {"sequence": 1, "date": "2026-10-13", "type": "deposit", "amount": "1000.00"},
+    {"sequence": 2, "date": "2026-10-14", "type": "buy", "symbol": "DEMO", "quantity": "5", "price": "100.00", "fee": "0.00"}
+  ],
+  "prices": [
+    {"symbol": "DEMO", "date": "2026-10-14", "close": "100.00", "source": "fixture"},
+    {"symbol": "DEMO", "date": "2026-10-16", "close": "110.00", "source": "fixture"}
+  ],
+  "expected": {
+    "missing_prices": [{"symbol": "DEMO", "date": "2026-10-15"}],
+    "valuation_on_missing_date": {
+      "as_of": "2026-10-15",
+      "data_status": "missing_prices",
+      "cash": "500.00",
+      "quantity": "5",
+      "cost_basis": "500.00",
+      "realized_pnl": "0.00",
+      "market_value": null,
+      "positions_value": null,
+      "unrealized_pnl": null,
+      "nav": null,
+      "allocation_weight": null,
+      "concentration": null
+    },
+    "valuation_on_next_session": {"as_of": "2026-10-16", "data_status": "ok", "nav": "1050.00"},
+    "series": [
+      {"date": "2026-10-13", "nav": "1000.00", "net_cash_flow": "1000.00", "daily_return": null},
+      {"date": "2026-10-14", "nav": "1000.00", "net_cash_flow": "0.00", "daily_return": "0.00"},
+      {"date": "2026-10-15", "nav": null, "net_cash_flow": "0.00", "daily_return": null},
+      {"date": "2026-10-16", "nav": "1050.00", "net_cash_flow": "0.00", "daily_return": null}
+    ],
+    "twr": {"value": null, "unit": "percent", "status": "missing_prices", "reason": "missing_prices", "observations": 1},
+    "risk": {
+      "volatility": {"value": null, "unit": "percent", "status": "insufficient_data", "reason": "insufficient_observations", "observations": 1},
+      "sharpe": {"value": null, "unit": "ratio", "status": "insufficient_data", "reason": "insufficient_observations", "observations": 1},
+      "max_drawdown": {"value": null, "unit": "percent", "status": "missing_prices", "reason": "missing_prices", "observations": null}
+    },
+    "asset_returns_affected": [
+      {"symbol": "DEMO", "date": "2026-10-15", "value": null},
+      {"symbol": "DEMO", "date": "2026-10-16", "value": null}
+    ]
+  },
+  "calculation": [
+    "Ngày 10-14 có NAV = 500 + 5 × 100 = 1000 và lợi suất ngày bằng 0%.",
+    "Ngày 10-15 thiếu giá DEMO. Tiền mặt vẫn là 500, còn NAV và tỷ trọng chưa tính được.",
+    "Ngày 10-16 có NAV = 500 + 5 × 110 = 1050. Lợi suất ngày là null vì thiếu NAV phiên liền trước.",
+    "Khoảng trống làm TWR và drawdown cả kỳ chưa xác định. Volatility và Sharpe bị ảnh hưởng vì mất hai lợi suất ngày.",
+    "Các cặp tương quan có DEMO mất quan sát ở 10-15 và 10-16. Cần đếm các cặp hợp lệ còn lại để xác định trạng thái."
+  ]
+}
