@@ -9,6 +9,7 @@ có thể chứa tham số câu lệnh (kể cả hash mật khẩu).
 from __future__ import annotations
 
 import logging
+from collections.abc import MutableMapping
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -17,7 +18,15 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.config import ConfigurationError
-from app.core.request_id import REQUEST_ID_HEADER, request_id_of
+from app.core.request_id import (
+    REQUEST_ID_HEADER,
+    REQUEST_ID_SCOPE_KEY,
+    ASGIApp,
+    Receive,
+    Scope,
+    Send,
+    request_id_of,
+)
 
 logger = logging.getLogger("app.errors")
 
@@ -176,11 +185,47 @@ async def _handle_configuration_error(request: Request, exc: ConfigurationError)
     return _json(500, error_body("internal_error", GENERIC_ERROR_MESSAGE, rid), rid)
 
 
-async def _handle_unexpected(request: Request, exc: Exception) -> JSONResponse:
-    rid = request_id_of(request)
-    # Chỉ ghi tên lớp lỗi. Không ghi thông điệp hay traceback để tránh lộ tham số SQL.
-    logger.error("Lỗi không lường trước (request_id=%s, loại=%s)", rid, type(exc).__name__)
-    return _json(500, error_body("internal_error", GENERIC_ERROR_MESSAGE, rid), rid)
+class UnhandledErrorMiddleware:
+    """Bắt mọi lỗi không lường trước còn lại trong ứng dụng và trả 500 internal_error (QA-202).
+
+    Đặt BÊN TRONG RequestIdMiddleware và BÊN TRONG ServerErrorMiddleware. Lỗi bắt ở đây không bao giờ tới
+    ServerErrorMiddleware, nên không bị ném lại và uvicorn không in traceback kèm tham số SQL.
+    Log chỉ ghi loại lỗi, request_id, phương thức và đường dẫn. Không ghi chuỗi truy vấn, thân yêu cầu,
+    thông điệp của ngoại lệ hay traceback.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        response_started = False
+
+        async def tracking_send(message: MutableMapping[str, Any]) -> None:
+            nonlocal response_started
+            if message["type"] == "http.response.start":
+                response_started = True
+            await send(message)
+
+        try:
+            await self.app(scope, receive, tracking_send)
+        except Exception as exc:
+            rid = str(scope.get(REQUEST_ID_SCOPE_KEY, "req_unknown"))
+            logger.error(
+                "Lỗi không lường trước (request_id=%s, loại=%s, phương_thức=%s, đường_dẫn=%s)",
+                rid,
+                type(exc).__name__,
+                scope.get("method"),
+                scope.get("path"),
+            )
+            if response_started:
+                # Phản hồi đã gửi một phần thì không thể đổi thành 500. Chỉ đóng kết nối, không ném lại.
+                return
+            response = _json(500, error_body("internal_error", GENERIC_ERROR_MESSAGE, rid), rid)
+            await response(scope, receive, send)
 
 
 def register_exception_handlers(app: FastAPI) -> None:
@@ -188,4 +233,4 @@ def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(RequestValidationError, _handle_validation_error)  # type: ignore[arg-type]
     app.add_exception_handler(StarletteHTTPException, _handle_http_exception)  # type: ignore[arg-type]
     app.add_exception_handler(ConfigurationError, _handle_configuration_error)  # type: ignore[arg-type]
-    app.add_exception_handler(Exception, _handle_unexpected)
+    # Không đăng ký handler cho Exception: lỗi không lường trước do UnhandledErrorMiddleware xử lý.

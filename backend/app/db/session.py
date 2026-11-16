@@ -29,9 +29,11 @@ def make_engine(url: str, *, search_path: str | None = None) -> Engine:
     connect_args: dict[str, Any] = {"connect_timeout": DB_CONNECT_TIMEOUT_SECONDS}
     if search_path:
         connect_args["options"] = f"-csearch_path={search_path}"
+    # hide_parameters: lỗi SQLAlchemy không kèm [parameters: ...] có hash hay email (QA-202).
     return create_engine(
         url,
         echo=False,
+        hide_parameters=True,
         pool_pre_ping=True,
         pool_timeout=DB_POOL_TIMEOUT_SECONDS,
         connect_args=connect_args,

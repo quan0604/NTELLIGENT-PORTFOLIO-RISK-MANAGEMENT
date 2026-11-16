@@ -16,6 +16,7 @@ import sys
 import uuid
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.clock import get_now
 from app.core.config import ConfigurationError, get_settings
@@ -43,29 +44,34 @@ def create_admin(email: str) -> int:
         print(str(exc), file=sys.stderr)
         return 2
 
-    factory = session_factory_for(url)
-    with factory() as db:
-        exists = db.scalar(select(User.id).where(func.lower(User.email) == normalized))
-        if exists is not None:
-            print("Email này đã có tài khoản. Không thay đổi tài khoản hiện có.", file=sys.stderr)
-            return 1
-        now = get_now()
-        db.add(
-            User(
-                id=uuid.uuid4(),
-                email=normalized,
-                password_hash=hash_password(password),
-                display_name=default_display_name(normalized),
-                role="admin",
-                is_active=True,
-                failed_login_count=0,
-                locked_until=None,
-                last_login_at=None,
-                created_at=now,
-                updated_at=now,
+    try:
+        factory = session_factory_for(url)
+        with factory() as db:
+            exists = db.scalar(select(User.id).where(func.lower(User.email) == normalized))
+            if exists is not None:
+                print("Email này đã có tài khoản. Không thay đổi tài khoản hiện có.", file=sys.stderr)
+                return 1
+            now = get_now()
+            db.add(
+                User(
+                    id=uuid.uuid4(),
+                    email=normalized,
+                    password_hash=hash_password(password),
+                    display_name=default_display_name(normalized),
+                    role="admin",
+                    is_active=True,
+                    failed_login_count=0,
+                    locked_until=None,
+                    last_login_at=None,
+                    created_at=now,
+                    updated_at=now,
+                )
             )
-        )
-        db.commit()
+            db.commit()
+    except SQLAlchemyError:
+        # Không in lỗi SQLAlchemy: thông điệp có thể chứa tham số câu lệnh (QA-202).
+        print("Không ghi được cơ sở dữ liệu. Kiểm tra DATABASE_URL và trạng thái PostgreSQL.", file=sys.stderr)
+        return 3
     print(f"Đã tạo tài khoản quản trị viên: {normalized}")
     return 0
 

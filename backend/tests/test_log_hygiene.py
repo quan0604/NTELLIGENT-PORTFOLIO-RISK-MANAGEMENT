@@ -102,15 +102,20 @@ def test_engine_is_created_with_hide_parameters(monkeypatch: pytest.MonkeyPatch)
 
 @pytest.mark.postgres
 def test_real_statement_error_does_not_show_parameters() -> None:
-    """Lỗi thật của SQLAlchemy không được kèm [parameters: ...] có giá trị bí mật."""
+    """Lỗi thật của SQLAlchemy không được kèm [parameters: ...] có giá trị bí mật.
+
+    Dùng lỗi chia cho 0 vì thông điệp của nó không lặp lại tham số. Lỗi kiểu dữ liệu thì PostgreSQL tự
+    lặp giá trị sai trong thông điệp, đó là nội dung của PostgreSQL chứ không phải phần SQLAlchemy thêm vào.
+    """
     assert PG_URL is not None
     engine = db_session_module.make_engine(PG_URL)
     try:
         with pytest.raises(DataError) as info, engine.connect() as conn:
-            conn.execute(text("select cast(:x as integer)"), {"x": LEAK_MARKER})
+            conn.execute(text("select 1 / :zero, cast(:mark as text)"), {"zero": 0, "mark": LEAK_MARKER})
         message = str(info.value)
         assert LEAK_MARKER not in message
-        assert "[parameters:" not in message or "<hidden>" in message
+        assert "[parameters:" not in message
+        assert "SQL parameters hidden" in message
     finally:
         engine.dispose()
 

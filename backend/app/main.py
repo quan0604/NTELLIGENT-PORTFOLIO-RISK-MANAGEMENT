@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 from app.api.v1.router import api_router
 from app.core.config import Settings, check_secret_key_strength, get_settings
-from app.core.errors import register_exception_handlers
+from app.core.errors import UnhandledErrorMiddleware, register_exception_handlers
 from app.core.request_id import RequestIdMiddleware
 
 
@@ -26,6 +26,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         yield
 
     app = FastAPI(title="Intelligent Portfolio & Risk Management", lifespan=lifespan)
+    # Middleware được thêm sau nằm ngoài. RequestIdMiddleware phải ngoài cùng để lỗi bắt được có request_id.
+    app.add_middleware(UnhandledErrorMiddleware)
     app.add_middleware(RequestIdMiddleware)
     register_exception_handlers(app)
     app.include_router(api_router)
