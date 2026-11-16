@@ -33,7 +33,6 @@ erDiagram
         uuid id PK
         uuid user_id FK
         char64 token_hash UK "SHA-256 của mã phiên"
-        char64 csrf_token_hash
         timestamptz created_at
         timestamptz last_seen_at
         timestamptz expires_at "hạn tuyệt đối"
@@ -140,7 +139,7 @@ erDiagram
 
 ### `sessions`
 
-Mỗi dòng là một phiên đăng nhập. Chỉ lưu băm của mã phiên và của CSRF token, nên lộ bảng này không lộ phiên dùng được.
+Mỗi dòng là một phiên đăng nhập. Chỉ lưu băm của mã phiên, nên lộ bảng này không lộ phiên dùng được. CSRF token không lưu: server suy ra bằng HMAC-SHA256 từ `SECRET_KEY` và `sessions.id`, nên `GET /auth/me` trả lại được token mà không cần cột riêng.
 
 | Cột | Ghi chú |
 |---|---|

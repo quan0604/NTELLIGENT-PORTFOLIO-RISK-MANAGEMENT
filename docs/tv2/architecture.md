@@ -157,7 +157,7 @@ Giao diện giữa TV2 và engine được chốt khi TV3 bàn giao T03 và T09.
 | Băm mật khẩu | Argon2id, tham số lấy từ cấu hình. |
 | Phiên | Mã phiên ngẫu nhiên 256 bit. Cơ sở dữ liệu chỉ lưu **băm SHA-256** của mã. Có hạn tuyệt đối và hạn không hoạt động, cấu hình được. Đăng xuất đặt `revoked_at`, phiên bị vô hiệu ngay. |
 | Cookie phiên | Tên `ipr_session`. `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`. Trên localhost không có HTTPS thì bật `Secure` bằng cấu hình `COOKIE_SECURE=false` chỉ cho môi trường phát triển. |
-| CSRF | Mỗi phiên có một `csrf_token`, trả trong thân phản hồi đăng nhập, đăng ký và `GET /auth/me`. Mọi yêu cầu ghi có phiên (`POST`, `PUT`, `PATCH`, `DELETE`) phải gửi header `X-CSRF-Token`. Server so sánh bằng băm, thời gian không đổi. Đăng ký và đăng nhập chưa có phiên nên dựa vào kiểm tra `Origin` và `SameSite`. |
+| CSRF | Mỗi phiên có một `csrf_token` do server suy ra bằng HMAC-SHA256 từ `SECRET_KEY` và mã phiên (không lưu trong cơ sở dữ liệu), trả trong thân phản hồi đăng nhập và `GET /auth/me`. Đăng ký không tạo phiên. Mọi yêu cầu ghi có phiên (`POST`, `PUT`, `PATCH`, `DELETE`) phải gửi header `X-CSRF-Token`. Server tính lại và so sánh bằng `hmac.compare_digest`. Đăng ký và đăng nhập chưa có phiên nên dựa vào kiểm tra `Origin` và `SameSite`. |
 | Giới hạn đăng nhập sai | Đếm lần sai theo tài khoản. Vượt ngưỡng (mặc định 5) thì khóa tạm (mặc định 15 phút), trả `429 too_many_attempts` kèm `retry_after_seconds`. Sai email và sai mật khẩu trả cùng một lỗi `invalid_credentials`. |
 | Phân quyền | `users.role` gồm `user` và `admin`. Endpoint `/admin/*` yêu cầu `admin`. Quản trị viên **không mặc định xem hoặc sửa danh mục tài chính riêng tư**, đúng bản tóm tắt đồ án, nên không có endpoint admin đọc danh mục hay giao dịch của người dùng. |
 | Bí mật | Chỉ qua biến môi trường. `.env` đã nằm trong `.gitignore`, repo chỉ có `.env.example`. |
@@ -188,7 +188,7 @@ Mọi lỗi dùng một hình dạng, kể cả lỗi kiểm tra dữ liệu c�
 | Kiểm thử | Pytest với PostgreSQL thật cho ca khóa đồng thời và ràng buộc | Ca không cần cơ sở dữ liệu vẫn chạy được trên sườn hiện tại. |
 | Demo (T17) | Docker Compose: Nginx, backend, frontend build, PostgreSQL, HTTPS | Thực hiện ở tuần 11–12. |
 
-Biến cấu hình dự kiến: `DATABASE_URL`, `SESSION_IDLE_MINUTES`, `SESSION_ABSOLUTE_HOURS`, `COOKIE_SECURE`, `LOGIN_MAX_ATTEMPTS`, `LOGIN_LOCK_MINUTES`, `ALLOWED_ORIGINS`, `TWELVE_DATA_API_KEY`. Mẫu ở `backend/.env.example`.
+Biến cấu hình dự kiến: `SECRET_KEY`, `DATABASE_URL`, `SESSION_IDLE_MINUTES`, `SESSION_ABSOLUTE_HOURS`, `COOKIE_SECURE`, `LOGIN_MAX_ATTEMPTS`, `LOGIN_LOCK_MINUTES`, `ALLOWED_ORIGINS`, `TWELVE_DATA_API_KEY`. Mẫu ở `backend/.env.example`.
 
 ## 8. Việc để sau T02
 

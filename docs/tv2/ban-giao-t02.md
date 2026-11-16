@@ -42,7 +42,7 @@ Dùng `openapi.yaml` và `mau/` để dựng luồng đầu tiên của T04. TV1
 | 1 | Hồ sơ rủi ro có 6 trường: mục tiêu, thời hạn, chấp nhận biến động, chấp nhận tổn thất (%), nhu cầu thanh khoản, phong cách. `risk_category` do server tính, chỉ hiển thị tham khảo | Đủ trường so với wireframe? Nhãn và lựa chọn của từng trường |
 | 2 | Chưa có hồ sơ thì `GET /profile/risk` trả `404 risk_profile_not_set` | Giao diện xử lý được `404` này, hay muốn `200` với giá trị rỗng? |
 | 3 | Danh sách danh mục có `transaction_count` để biết "danh mục trống" | Cần thêm NAV hoặc tóm tắt khác trên thẻ danh mục? |
-| 4 | Đăng ký xong đăng nhập luôn, trả `csrf_token`. Giao diện giữ token trong bộ nhớ và gọi `GET /auth/me` khi tải lại trang | Đồng ý luồng này? |
+| 4 | **Đã sửa theo UC-01 của TV1:** đăng ký không tạo phiên, trả `201` với `user`, giao diện mở màn hình đăng nhập. Form chỉ cần email và mật khẩu (`display_name` tùy chọn). Đăng nhập trả `csrf_token`, giao diện giữ trong bộ nhớ và gọi `GET /auth/me` khi tải lại trang | Đồng ý? Email trùng trả `409 email_already_registered` |
 | 5 | Mật khẩu tối thiểu 10 ký tự. `message` lỗi là tiếng Việt, giao diện có thể thay bằng chuỗi riêng theo `code` | Đồng ý? |
 | 6 | Sổ giao dịch chỉ thêm, chưa có sửa hoặc xóa | Người dùng nhập nhầm sẽ làm gì trên wireframe? Nếu cần sửa/xóa, đề xuất thêm vào T08 |
 | 7 | Các kỳ phân tích: `1M`, `3M`, `6M`, `YTD`, `1Y`, `ALL` | Khớp bộ chọn kỳ của Dashboard? |

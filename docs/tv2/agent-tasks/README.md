@@ -5,7 +5,7 @@ Mỗi card là một prompt hoàn chỉnh để giao cho một agent. Cách dùn
 | Thứ tự | Task | Card | Sẵn sàng khi | Người kiểm tra | Cổng quyết định trước khi giao |
 |---|---|---|---|---|---|
 | 1 | T02 Kiến trúc, ERD, OpenAPI | [T02.md](./T02.md) | Ngay bây giờ | TV1 | Ai tạo commit khởi tạo `main` |
-| 2 | T05 Xác thực, phân quyền, API danh mục | Chưa soạn | T02 được TV1 xác nhận. TV1 chốt 7 câu ở `ban-giao-t02.md` mục 3 | TV1 | Chọn thư viện: SQLAlchemy 2.x, Alembic, `argon2-cffi`, driver PostgreSQL. Cần đổi `pyproject.toml` và `uv.lock` |
+| 2 | T05 Xác thực, phân quyền, API danh mục | [T05.md](./T05.md) | Có thể bắt đầu từ hợp đồng T02. Nghiệm thu cần T02 được TV1 xác nhận. Cần PostgreSQL chạy được để kiểm thử | TV1 | Đã chốt trong card (D1): SQLAlchemy 2.x, Alembic, `argon2-cffi`, `psycopg`, `pydantic-settings`, `email-validator`. Đổi `pyproject.toml` và `uv.lock` |
 | 3 | T08 API giao dịch và nắm giữ | Chưa soạn | T05 xong. TV3 bàn giao T06 và T09 | TV1 | TV3 chốt giao diện engine, quy tắc ngày phiên. Sửa/xóa giao dịch có vào bản cốt lõi không |
 | 4 | T11 API định giá, TWR, phân bổ | Chưa soạn | T08 xong. TV3 bàn giao T12 | TV1 | Đơn vị phần trăm, dấu drawdown, lý do `data_status` |
 | 5 | T14 API rủi ro và quản trị | Chưa soạn | T11 xong. TV3 bàn giao T15 | TV1 | Quy tắc tổng hợp `data_status` cho rủi ro |

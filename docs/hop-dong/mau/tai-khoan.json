@@ -2,23 +2,20 @@
   "mo_ta": "Phản hồi mẫu cho đăng ký, đăng nhập, đăng xuất và phiên (T05). Mỗi ví dụ có operationId, mã HTTP, thân yêu cầu và thân phản hồi, khớp docs/hop-dong/openapi.yaml. Chạy kiem_tra_mau.py để kiểm tra khớp hợp đồng.",
   "examples": [
     {
-      "name": "Đăng ký thành công",
+      "name": "Đăng ký thành công (chưa có phiên, giao diện mở màn hình đăng nhập)",
       "operationId": "registerUser",
       "status": 201,
       "request": {
         "email": "an.nguyen@example.com",
-        "password": "matkhau-dai-va-an-toan",
-        "display_name": "An Nguyễn"
+        "password": "matkhau-dai-va-an-toan"
       },
       "response": {
         "user": {
           "id": "6b1f0d0e-3b52-4c1c-9d10-2f0f6f2a7a01",
           "email": "an.nguyen@example.com",
-          "display_name": "An Nguyễn",
+          "display_name": "an.nguyen",
           "role": "user"
-        },
-        "csrf_token": "Zq3x1v0c9r8y7t6u5i4o3p2a1s0d9f8g",
-        "session_expires_at": "2026-10-22T09:00:00Z"
+        }
       }
     },
     {

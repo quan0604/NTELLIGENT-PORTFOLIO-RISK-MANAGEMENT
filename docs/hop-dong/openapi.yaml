@@ -92,10 +92,14 @@ paths:
     post:
       tags: [auth]
       operationId: registerUser
-      summary: Đăng ký tài khoản và đăng nhập luôn
+      summary: Đăng ký tài khoản
       description: |
-        Không cần phiên. Kiểm tra `Origin` thay cho CSRF token. Thành công trả `201`, đặt cookie phiên
-        và trả `csrf_token` để giao diện gửi ở các yêu cầu ghi tiếp theo.
+        Không cần phiên. Kiểm tra `Origin` thay cho CSRF token. **Đăng ký không tạo phiên.** Thành công
+        trả `201` với thông tin tài khoản, giao diện báo đã tạo tài khoản và mở màn hình đăng nhập.
+        Form chỉ cần email và mật khẩu (xác nhận mật khẩu kiểm tra ở giao diện). Nếu bỏ qua
+        `display_name`, server dùng phần trước dấu `@` của email.
+        Email đã có tài khoản trả `409 email_already_registered`, chấp nhận lộ việc email đã đăng ký
+        vì demo không có xác minh email.
       x-status: planned
       x-task: T05
       security: []
@@ -108,25 +112,19 @@ paths:
             example:
               email: an.nguyen@example.com
               password: matkhau-dai-va-an-toan
-              display_name: An Nguyễn
       responses:
         "201":
-          description: Tài khoản đã tạo, phiên đã mở.
-          headers:
-            Set-Cookie:
-              $ref: "#/components/headers/SessionCookie"
+          description: Tài khoản đã tạo. Chưa có phiên, người dùng phải đăng nhập.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AuthSession"
+                $ref: "#/components/schemas/RegisterResponse"
               example:
                 user:
                   id: 6b1f0d0e-3b52-4c1c-9d10-2f0f6f2a7a01
                   email: an.nguyen@example.com
-                  display_name: An Nguyễn
+                  display_name: an.nguyen
                   role: user
-                csrf_token: Zq3x1v0c9r8y7t6u5i4o3p2a1s0d9f8g
-                session_expires_at: "2026-10-22T09:00:00Z"
         "409":
           description: Email đã được đăng ký.
           content:
@@ -1445,9 +1443,15 @@ components:
           type: string
 
     # ---- xác thực
+    RegisterResponse:
+      type: object
+      required: [user]
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
     RegisterRequest:
       type: object
-      required: [email, password, display_name]
+      required: [email, password]
       additionalProperties: false
       properties:
         email:
