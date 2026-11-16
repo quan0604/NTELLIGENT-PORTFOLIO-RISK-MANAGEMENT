@@ -12,6 +12,10 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+MIN_SECRET_KEY_LENGTH = 32
+DEV_SECRET_PREFIX = "dev-only"
+
+
 class ConfigurationError(RuntimeError):
     """Thiếu hoặc sai cấu hình cho chức năng đang được gọi."""
 
@@ -39,6 +43,15 @@ class Settings(BaseSettings):
             raise ConfigurationError(
                 "Thiếu SECRET_KEY. Đặt biến này trong backend/.env hoặc biến môi trường "
                 "(xem backend/.env.example)."
+            )
+        # Khi cookie Secure bật (bản demo), không cho dùng khóa ngắn hoặc khóa mẫu dev-only (QA-004).
+        # Thông báo không in giá trị khóa.
+        if self.cookie_secure and (
+            len(self.secret_key) < MIN_SECRET_KEY_LENGTH or self.secret_key.startswith(DEV_SECRET_PREFIX)
+        ):
+            raise ConfigurationError(
+                f"SECRET_KEY không đủ mạnh khi COOKIE_SECURE=true: cần ít nhất {MIN_SECRET_KEY_LENGTH} ký tự "
+                "và không được bắt đầu bằng 'dev-only'. Tạo khóa mới hoặc đặt COOKIE_SECURE=false khi chạy cục bộ."
             )
         return self.secret_key
 

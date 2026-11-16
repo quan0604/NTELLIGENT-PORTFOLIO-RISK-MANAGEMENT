@@ -118,3 +118,26 @@ def test_allowed_origins_parsed_from_comma_list() -> None:
         allowed_origins="http://127.0.0.1:5173/, https://demo.example.com",
     )
     assert settings.allowed_origin_set == frozenset({"http://127.0.0.1:5173", "https://demo.example.com"})
+
+
+def test_secure_cookie_rejects_short_secret_key_without_echoing_it() -> None:
+    weak = "khoa-yeu-18-ky-tu-xyz"
+    settings = Settings(_env_file=None, secret_key=weak, cookie_secure=True)
+    with pytest.raises(ConfigurationError, match="SECRET_KEY") as info:
+        settings.require_secret_key()
+    assert weak not in str(info.value)
+
+
+def test_secure_cookie_rejects_dev_only_key_even_when_long() -> None:
+    dev_key = "dev-only-" + "a" * 40
+    settings = Settings(_env_file=None, secret_key=dev_key, cookie_secure=True)
+    with pytest.raises(ConfigurationError, match="dev-only") as info:
+        settings.require_secret_key()
+    assert dev_key not in str(info.value)
+
+
+def test_secure_cookie_accepts_strong_key_and_insecure_mode_accepts_dev_key() -> None:
+    strong = Settings(_env_file=None, secret_key="a" * 32, cookie_secure=True)
+    assert strong.require_secret_key() == "a" * 32
+    dev = Settings(_env_file=None, secret_key="dev-only-change-me", cookie_secure=False)
+    assert dev.require_secret_key() == "dev-only-change-me"
