@@ -756,6 +756,20 @@ paths:
               dịch mới khi chèn lùi), số còn thiếu (`shortfall`) và giao dịch cũ bị ảnh hưởng (`transaction_id`,
               `sequence`). Kiểm tra được thực hiện ở mỗi mốc sự kiện theo `(trade_date, sequence)`. `transaction_id` là
               `null` khi chính giao dịch mới gây ra vi phạm.
+
+              **`field` luôn là một trường có trong thân yêu cầu vừa gửi**, để giao diện báo lỗi cạnh ô nhập.
+              Trường được chọn theo loại của giao dịch đang gửi, không theo giao dịch gây âm:
+
+              | Giao dịch đang gửi | `code` | `field` |
+              |---|---|---|
+              | `withdrawal`, `fee` | `insufficient_cash` | `amount` |
+              | `buy` | `insufficient_cash` | `quantity` |
+              | `sell` | `insufficient_quantity` | `quantity` |
+              | `sell` (phí lớn hơn tiền thu về và tiền mặt không đủ) | `insufficient_cash` | `fee` |
+
+              Khi `transaction_id` khác `null`, lỗi nằm ở một dòng cũ trong sổ do giao dịch mới làm âm. Giao
+              diện nên hiện thông điệp cạnh `field` và hiện riêng dòng lịch sử bị ảnh hưởng từ `trade_date`,
+              `sequence`, `transaction_id` và `shortfall`. `deposit` và `dividend` chỉ cộng tiền nên không gây vi phạm số dư.
             - Khóa `Idempotency-Key` đã dùng cho nội dung khác trong cùng danh mục. `code` là
               `idempotency_key_reused`.
           content:
@@ -763,7 +777,23 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
               examples:
+                insufficient_cash_buy:
+                  summary: Lệnh mua thiếu tiền (field là quantity)
+                  value:
+                    error:
+                      code: insufficient_cash
+                      message: Tiền mặt không đủ để mua.
+                      details:
+                        - field: quantity
+                          code: insufficient_cash
+                          message: Thiếu 600.00 USD tiền mặt vào ngày 2026-10-14.
+                          transaction_id: null
+                          sequence: null
+                          trade_date: "2026-10-14"
+                          shortfall: "600.00"
+                      request_id: req_01JCAAAAA6
                 insufficient_cash:
+                  summary: Rút tiền quá số dư (field là amount)
                   value:
                     error:
                       code: insufficient_cash
@@ -793,7 +823,7 @@ paths:
                           symbol: DEMO
                       request_id: req_01JCAAAAA8
                 insufficient_cash_backdated:
-                  summary: Chèn lùi ngày làm giao dịch cũ thiếu tiền
+                  summary: Rút chèn lùi ngày làm giao dịch cũ thiếu tiền (field là amount)
                   value:
                     error:
                       code: insufficient_cash
@@ -819,6 +849,8 @@ paths:
           description: |
             Dữ liệu không hợp lệ. Mọi lỗi dùng `validation_error`, chi tiết theo trường: `in_future`,
             `out_of_range`, `too_many_decimals`, hoặc `non_trading_session` (chỉ với `buy` và `sell`).
+            Với `too_many_decimals`, `message` nêu đúng giới hạn của trường bị lỗi: `quantity` 6, `price` 4,
+            `amount` và `fee` 2 chữ số sau dấu thập phân.
           content:
             application/json:
               schema:
@@ -852,7 +884,7 @@ paths:
                       details:
                         - field: price
                           code: too_many_decimals
-                          message: Giá tối đa 8 chữ số sau dấu thập phân.
+                          message: Đơn giá tối đa 4 chữ số sau dấu thập phân.
                       request_id: req_01JCAAAAB8
                 notional_too_large:
                   summary: Tích quantity × price vượt 1.000.000.000.000 USD
@@ -898,35 +930,57 @@ paths:
       description: |
         Kết quả của Accounting Engine, chưa dùng giá thị trường. NAV và lãi chưa thực hiện nằm ở
         `/valuation`.
+
+        **Ngày chốt.** Bảng này chỉ cần sổ giao dịch, không cần giá, nên `as_of` là một ngày dương lịch bất kỳ
+        (không bắt buộc là phiên XNYS). Bỏ qua thì dùng ngày hiện tại theo giờ New York. Server phát lại mọi
+        giao dịch có `trade_date` nhỏ hơn hoặc bằng `as_of` theo ngày gốc và thứ tự `(trade_date, sequence)`.
+        Vì vậy kết quả luôn gồm giao dịch vừa ghi, kể cả nạp, rút, phí hoặc cổ tức ghi vào ngày nghỉ. Danh mục
+        chưa có giao dịch trả `cash: "0.00"`, `realized_pnl: "0.00"` và `positions` rỗng, không phải lỗi. `as_of`
+        trong phản hồi luôn là ngày đã dùng. Khác với `/valuation`: ở đó `as_of` là phiên có giá, và tiền ghi
+        ngày nghỉ được tính vào phiên XNYS kế tiếp.
       x-status: planned
       x-task: T08
       security:
         - cookieAuth: []
       parameters:
-        - $ref: "#/components/parameters/AsOf"
+        - $ref: "#/components/parameters/HoldingsAsOf"
       responses:
         "200":
-          description: Nắm giữ tại ngày `as_of`.
+          description: Nắm giữ tại hết ngày `as_of`.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Holdings"
-              example:
-                portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
-                currency: USD
-                as_of: "2026-10-15"
-                cash: "737.00"
-                realized_pnl: "38.20"
-                positions:
-                  - symbol: DEMO
-                    quantity: "3"
-                    average_cost: "100.40"
-                    cost_basis: "301.20"
+              examples:
+                with_position:
+                  summary: Sau một lệnh mua và một lệnh bán
+                  value:
+                    portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                    currency: USD
+                    as_of: "2026-10-15"
+                    cash: "737.00"
                     realized_pnl: "38.20"
+                    positions:
+                      - symbol: DEMO
+                        quantity: "3"
+                        average_cost: "100.40"
+                        cost_basis: "301.20"
+                        realized_pnl: "38.20"
+                empty_portfolio:
+                  summary: Danh mục chưa có giao dịch, bỏ qua as_of
+                  value:
+                    portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e12
+                    currency: USD
+                    as_of: "2026-10-16"
+                    cash: "0.00"
+                    realized_pnl: "0.00"
+                    positions: []
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "404":
           $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
 
   # ------------------------------------------------------------ analytics
   /api/v1/portfolios/{portfolio_id}/valuation:
@@ -1461,6 +1515,17 @@ components:
       in: query
       required: false
       description: Ngày phiên chốt `YYYY-MM-DD`. Bỏ qua thì dùng phiên có giá mới nhất.
+      schema:
+        type: string
+        format: date
+    HoldingsAsOf:
+      name: as_of
+      in: query
+      required: false
+      description: |
+        Ngày chốt `YYYY-MM-DD` của bảng nắm giữ, là ngày dương lịch bất kỳ từ `2015-01-01` đến ngày hiện tại
+        theo giờ New York. Bỏ qua thì dùng ngày hiện tại theo giờ New York. Ngày sau hôm nay trả 422 `in_future`,
+        ngày trước `2015-01-01` trả 422 `out_of_range`.
       schema:
         type: string
         format: date

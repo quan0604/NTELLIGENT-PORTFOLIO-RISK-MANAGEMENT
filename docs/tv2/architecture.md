@@ -126,6 +126,14 @@ Với `buy` và `sell`, tích `quantity × price` phải từ 0,01 đến 1.000.
 
 Chỉ đầu vào (`quantity`, `price`) được lưu, và chúng nằm trong `NUMERIC(24,8)`. Tích, tiền mặt và giá vốn không được lưu; engine giữ bằng `Decimal`, không dùng `float`.
 
+#### 3.1.4 Trường nhận lỗi 409
+
+Engine trả giao dịch đầu tiên làm số dư âm, có thể là một dòng cũ khi chèn lùi ngày. API không dùng dòng đó để chọn `field`. `details[0].field` luôn là một trường có trong thân yêu cầu vừa gửi, chọn theo loại giao dịch đang gửi: `amount` cho `withdrawal` và `fee`; `quantity` cho `buy` (thiếu tiền) và `sell` (thiếu số lượng); `fee` cho `sell` khi phí lớn hơn tiền thu về và tiền mặt không đủ. Thông tin dòng bị ảnh hưởng đi riêng trong `trade_date`, `sequence`, `transaction_id` và `shortfall` để giao diện hiện bên ngoài ô nhập.
+
+#### 3.1.5 Ngày chốt của bảng nắm giữ
+
+`GET /holdings` chỉ cần sổ, không cần giá. `as_of` là ngày dương lịch bất kỳ, mặc định là ngày hiện tại theo giờ New York. Server phát lại mọi giao dịch có `trade_date` nhỏ hơn hoặc bằng `as_of` theo ngày gốc, nên giao dịch vừa ghi, kể cả nạp, rút, phí, cổ tức ngày nghỉ, luôn có mặt. Danh mục trống trả tiền mặt 0 và `positions` rỗng. Khác với `/valuation`, nơi `as_of` là phiên có giá và tiền ngày nghỉ được tính vào phiên XNYS kế tiếp.
+
 ### 3.2 Đọc hiệu suất và rủi ro (T11, T14)
 
 ```mermaid
