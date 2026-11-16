@@ -9,7 +9,8 @@ services:
       POSTGRES_USER: iprm
       POSTGRES_PASSWORD: iprm_dev_password
     ports:
-      - "127.0.0.1:5432:5432"
+      # Mặc định 5432. Đổi bằng IPRM_PG_PORT nếu cổng này đã có dịch vụ khác (ví dụ IPRM_PG_PORT=5433).
+      - "127.0.0.1:${IPRM_PG_PORT:-5432}:5432"
     volumes:
       - iprm_pgdata:/var/lib/postgresql/data
     healthcheck:

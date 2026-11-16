@@ -1,10 +1,12 @@
-# Hướng dẫn chạy môi trường phát triển (T02)
+# Hướng dẫn chạy môi trường phát triển (T02, cập nhật T05)
 
-Dành cho cả nhóm. Sườn hiện chạy được **không cần PostgreSQL**. Cơ sở dữ liệu chỉ cần từ T05.
+Dành cho cả nhóm. Từ T05, API cần PostgreSQL và hai biến `SECRET_KEY`, `DATABASE_URL` trong `backend/.env`. Endpoint `GET /api/v1/health` vẫn chạy không cần cấu hình nào.
+
+Thử API từng bước với hai tài khoản: xem [thu-api-t05.md](./thu-api-t05.md).
 
 ## 1. Yêu cầu
 
-Node.js 22.12+ (dòng 22) hoặc 24, npm, Python 3.12+, uv. Docker chỉ cần khi chạy PostgreSQL ở mục 4.
+Node.js 22.12+ (dòng 22) hoặc 24, npm, Python 3.12+, uv. Docker cần khi chạy PostgreSQL ở mục 4.
 
 ## 2. Chạy backend và frontend
 
@@ -13,6 +15,7 @@ Theo [README](../../README.md), mở hai terminal từ thư mục dự án.
 ```powershell
 cd backend
 uv sync --locked
+uv run --locked alembic upgrade head
 uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
@@ -26,26 +29,100 @@ Vite chạy cổng 5173 và chuyển `/api` sang `http://127.0.0.1:8000`. Giao d
 Xác nhận backend độc lập:
 
 ```powershell
-curl http://127.0.0.1:8000/api/v1/health
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/health
 ```
 
-Kết quả đúng là `{"status":"ok"}`.
+Kết quả đúng là `status : ok`.
 
 > Đường dẫn của dự án có ký tự `&`. Nếu `npm` trong thư mục này báo lỗi lạ, chạy npm từ một đường dẫn không có `&` (ví dụ một junction trỏ vào thư mục dự án).
 
-## 3. Kiểm thử
+## 3. Migration
+
+Migration tạo năm bảng: `users`, `sessions`, `risk_profiles`, `portfolios`, `audit_logs`. Chạy từ thư mục `backend/`:
+
+```powershell
+cd backend
+uv run --locked alembic upgrade head
+```
+
+Quay lại phiên bản trước (xóa năm bảng, cẩn thận khi dữ liệu thật):
+
+```powershell
+uv run --locked alembic downgrade base
+```
+
+Xem phiên bản hiện tại:
+
+```powershell
+uv run --locked alembic current
+```
+
+## 4. PostgreSQL cho phát triển
+
+Tệp [compose.dev.yaml](../../compose.dev.yaml) khai báo một dịch vụ PostgreSQL 17, chỉ mở trên `127.0.0.1`.
+
+```powershell
+docker compose -f compose.dev.yaml up -d
+docker compose -f compose.dev.yaml ps
+```
+
+**Cổng.** Mặc định cổng là 5432. Nếu máy đã có dịch vụ khác dùng 5432, đặt `IPRM_PG_PORT` trước khi chạy compose:
+
+```powershell
+$env:IPRM_PG_PORT = "5433"
+docker compose -f compose.dev.yaml up -d
+```
+
+Khi đó `DATABASE_URL` trong `backend/.env` phải dùng cùng cổng.
+
+**Cấu hình.** Sao chép [backend/.env.example](../../backend/.env.example) thành `backend/.env`, rồi đặt:
+
+- `SECRET_KEY`: chuỗi dài bất kỳ. Tạo nhanh: `uv run --locked python -c "import secrets; print(secrets.token_urlsafe(48))"`.
+- `DATABASE_URL`: ví dụ `postgresql+psycopg://iprm:iprm_dev_password@127.0.0.1:5433/iprm`.
+- `COOKIE_SECURE=false` khi chạy trên `http://127.0.0.1`.
+
+File `backend/.env` không được commit. Không đưa `SECRET_KEY` thật vào tài liệu, log hay commit.
+
+**Cơ sở dữ liệu kiểm thử.** Tạo một lần:
+
+```powershell
+docker compose -f compose.dev.yaml exec postgres createdb -U iprm iprm_test
+```
+
+**Tạo quản trị viên.** Mật khẩu đọc từ biến `ADMIN_PASSWORD`, hoặc nhắc nhập nếu không đặt. Không có mật khẩu mặc định:
+
+```powershell
+cd backend
+uv run --locked python -m app.cli create-admin --email quan.tri@example.com
+```
+
+Lệnh từ chối email đã tồn tại và mật khẩu không đạt chính sách (tối thiểu 10 ký tự, tối đa 128, không trùng email).
+
+> **Đã kiểm chứng (2026-11-16).** Chạy trên WSL Ubuntu với Docker Compose v2.40.3 và image `postgres:17`. Cổng 5433 dùng cho dự án vì 5432 đang có container khác.
+
+## 5. Kiểm thử
+
+Chạy kiểm thử không cần PostgreSQL. Các kiểm thử cần DB tự bỏ qua với lý do rõ ràng:
 
 ```powershell
 cd backend
 uv run --locked pytest
 ```
 
-Kiểm tra hợp đồng API và JSON mẫu (không đổi `pyproject.toml`, thư viện kiểm tra được thêm tạm bằng `--with`):
+Chạy đầy đủ, kể cả kiểm thử PostgreSQL. Cần `DATABASE_URL_TEST` trỏ tới cơ sở `iprm_test`. Mỗi kiểm thử tự tạo schema riêng và xóa sau khi chạy xong:
+
+```powershell
+cd backend
+$env:DATABASE_URL_TEST = "postgresql+psycopg://iprm:iprm_dev_password@127.0.0.1:5433/iprm_test"
+uv run --locked pytest -m postgres
+```
+
+Kiểm tra hợp đồng API và JSON mẫu:
 
 ```powershell
 cd backend
 $env:PYTHONUTF8 = "1"
-uv run --locked --with pyyaml --with openapi-spec-validator --with jsonschema python ../docs/hop-dong/kiem_tra_mau.py
+uv run --locked python ../docs/hop-dong/kiem_tra_mau.py
 ```
 
 Lệnh kiểm tra:
@@ -57,20 +134,7 @@ Lệnh kiểm tra:
 
 Chạy lại lệnh này sau mỗi lần sửa hợp đồng hoặc thêm endpoint thật.
 
-## 4. PostgreSQL cho phát triển (từ T05)
-
-Tệp [compose.dev.yaml](../../compose.dev.yaml) khai báo một dịch vụ PostgreSQL 17 chỉ mở trên `127.0.0.1:5432`.
-
-```powershell
-docker compose -f compose.dev.yaml up -d
-docker compose -f compose.dev.yaml ps
-```
-
-Sao chép [backend/.env.example](../../backend/.env.example) thành `backend/.env`. `DATABASE_URL` trong mẫu đã khớp compose. Lệnh migration sẽ được thêm cùng Alembic ở T05.
-
-> **Chưa kiểm chứng.** Tệp compose và biến `DATABASE_URL` được viết ở T02 nhưng chưa chạy thử vì máy soạn không có Docker daemon hoạt động. TV nào chạy được Docker hãy xác nhận giúp và ghi vào pull request. Tên driver (`psycopg`) chỉ là đề xuất, sẽ chốt khi thêm thư viện ở T05.
-
-## 5. Dữ liệu mẫu cho TV1
+## 6. Dữ liệu mẫu cho TV1
 
 Dựng giao diện trước khi API thật sẵn sàng bằng các tệp trong [docs/hop-dong/mau/](../hop-dong/mau/):
 

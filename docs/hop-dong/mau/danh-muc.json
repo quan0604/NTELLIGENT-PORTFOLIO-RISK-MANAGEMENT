@@ -56,6 +56,22 @@
       }
     },
     {
+      "name": "Tạo danh mục có ký tự điều khiển trong tên",
+      "operationId": "createPortfolio",
+      "status": 422,
+      "request": {"name": "Danh\u0001mục"},
+      "response": {
+        "error": {
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
+          "details": [
+            {"field": "name", "code": "invalid_characters", "message": "Giá trị chứa ký tự không hợp lệ."}
+          ],
+          "request_id": "req_01JCAAAAB7"
+        }
+      }
+    },
+    {
       "name": "Danh sách sau khi có giao dịch",
       "operationId": "listPortfolios",
       "status": 200,
