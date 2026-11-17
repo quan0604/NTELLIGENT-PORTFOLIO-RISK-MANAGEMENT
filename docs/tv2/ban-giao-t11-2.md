@@ -188,7 +188,62 @@ Kết quả hồi quy trên bản sửa (PostgreSQL, nguồn mô phỏng):
 
 Các ca hồi quy: lượt treo quay lại bằng đường thành công và đường lỗi, hai POST đồng thời (`test_price_sync_contract_pg.py`), `202` trả sớm, `finished_at` theo đồng hồ (`test_price_sync_race_pg.py`), F1 (`test_market_data_pg.py`), 12 mẫu admin, và `as_of` sau ghép (`test_analytics_t11_params_pg.py`).
 
-## 11. Hoãn sang T17
+## 11. Vòng sửa sau kiểm tra độc lập: khóa lúc tạo lượt, nguồn khóa nhà cung cấp, ví dụ 422
+
+Nền: `d4dbd95`. Vòng này không đổi mã ứng dụng. Thay đổi gồm test mới `backend/tests/test_price_sync_admission_pg.py` (ba test) và mô tả `POST /admin/price-sync` trong `docs/hop-dong/openapi.yaml`.
+
+### 11.1 Tuần tự hóa lúc tạo lượt
+
+`test_second_creation_waits_on_the_advisory_lock_before_checking_running_runs`. Yêu cầu đầu bị dừng ngay trước câu kiểm tra lượt `running`, khi đã lấy khóa tư vấn. Yêu cầu thứ hai phải chờ ở `pg_advisory_xact_lock` (`pg_stat_activity` có `wait_event = advisory`) và không thực hiện câu kiểm tra lượt `running`. Sau khi yêu cầu đầu commit: một `202`, một `409 sync_already_running`, và đúng một dòng `price_sync_runs` ở trạng thái `running`.
+
+Lượt đầu không gọi nhà cung cấp (tác vụ nền được thay bằng no-op trong test), để lượt `running` còn nguyên khi đọc kết quả. Hai hàm đọc trạng thái khóa và chờ dùng kết nối mới mỗi lần, vì `pg_stat_activity` giữ ảnh chụp thống kê trong một giao dịch.
+
+### 11.2 Nguồn khóa nhà cung cấp
+
+`test_provider_key_comes_from_server_config_and_a_body_key_is_ignored`. Khóa cấu hình và khóa đặt trong thân yêu cầu là hai giá trị giả khác nhau. Kết quả đối chiếu:
+
+| Khẳng định | Kết quả |
+|---|---|
+| Yêu cầu có khóa trong thân trả `202`, đúng hợp đồng | đúng |
+| Mọi lần gọi transport dùng header `Authorization` của khóa cấu hình | đúng |
+| Khóa trong thân không xuất hiện trong header hay URL của lần gọi nào | đúng |
+| Không có khóa cấu hình, thân có khóa: `503 price_provider_not_configured`, không gọi nhà cung cấp, không tạo lượt | đúng |
+
+### 11.3 Ví dụ 422 `not_xnys_session`
+
+Mô tả `POST /admin/price-sync` nêu rõ: ngày `start` hoặc `end` không phải phiên XNYS trả `422 not_xnys_session` ở đúng trường đó. Phản hồi `422` của thao tác này có ví dụ riêng với hai `details` (`field: start` và `field: end`). Test `test_contract_422_example_for_non_session_dates_matches_runtime` gửi `2026-11-14` đến `2026-11-15` (thứ Bảy và Chủ nhật) và đối chiếu `code`, `message`, `details` với ví dụ, rồi kiểm tra theo schema.
+
+`calendar_out_of_coverage` không được công bố ở thao tác này. Hiện không có đầu vào đã kiểm tra nào dẫn tới mã đó, vì khoảng lịch luôn bao phủ `[2015-01-01, end]`.
+
+### 11.4 Đột biến và kết quả
+
+Đột biến được áp dụng trên bản sao của cùng tập tệp (không sửa worktree), chạy bộ năm tệp PostgreSQL: `test_price_sync_admission_pg.py`, `test_price_sync_race_pg.py`, `test_price_sync_pg.py`, `test_price_sync_contract_pg.py`, `test_price_sync_provider_outside_tx_pg.py`.
+
+| Đột biến | Test bắt | Mã chuẩn | Bản sao có đột biến |
+|---|---|---|---|
+| Bỏ riêng `pg_advisory_xact_lock` trong `start_run`, giữ chỉ mục unique từng phần (0004) | `test_second_creation_waits_on_the_advisory_lock_before_checking_running_runs`, lỗi ở khẳng định khóa đang được giữ (`0 >= 1`) | 55 passed | 1 failed, 54 passed. Không test cũ nào bắt đột biến này. Chỉ mục unique vẫn chặn hai lượt `running`, nên kết quả HTTP vẫn đúng. Test mới bắt được vì kiểm tra thứ tự, không chỉ kết quả. |
+| Lấy khóa nhà cung cấp từ thân yêu cầu khi có, nếu không thì từ cấu hình (thêm `api_key` vào `PriceSyncRequest`) | `test_provider_key_comes_from_server_config_and_a_body_key_is_ignored`, ở khẳng định đầu tiên | 55 passed | 1 failed, 54 passed. Phần 503 của test không được chạy tới trên bản sao có đột biến. |
+
+Lệnh áp dụng đột biến khóa tư vấn trên bản sao:
+
+```bash
+sed -i '/SELECT pg_advisory_xact_lock(:key)/d' backend/app/services/price_sync.py
+```
+
+### 11.5 Kiểm tra sau sửa
+
+| Lệnh | Kết quả |
+|---|---|
+| `pytest tests/test_price_sync_admission_pg.py` (PostgreSQL) | 3 passed |
+| Bộ năm tệp PostgreSQL ở trên | 55 passed |
+| `pytest` toàn bộ có PostgreSQL | 900 passed |
+| `pytest` toàn bộ không có PostgreSQL | 456 passed, 444 skipped |
+| `docs/hop-dong/kiem_tra_mau.py` | 24 thao tác, 145 ví dụ nhúng, 80 ví dụ `mau/`, 21 implemented. Khớp. |
+
+Không chạy `ruff`: môi trường không có công cụ này.
+
+
+## 12. Hoãn sang T17
 
 Các mục sau thuộc hạ tầng triển khai, không sửa được trong phạm vi mã của T11-2. Ghi lại để T17 xử lý:
 

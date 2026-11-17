@@ -1983,6 +1983,7 @@ paths:
         - `start` và `end` là ngày phiên `YYYY-MM-DD`. **Mặc định:** `end` bỏ qua thì là `expected_session_date` của `/prices/status`; `start` bỏ qua thì là ngày sau phiên đã có giá mới nhất của từng mã, hoặc một năm trước `end` với mã chưa có giá nào. Khi cả `start` và `end` đều bỏ qua, `requested_start` và `requested_end` của lần chạy là `null` (khoảng mặc định theo từng mã). Chỉ cho một trong hai thì trả 422 `required` ở trường còn thiếu, vì khoảng riêng lẻ không xác định được cho mọi mã.
         - `start` và `end` phải là phiên XNYS. Ngày không phải phiên trả 422 `not_xnys_session` ở trường tương ứng (`start` hoặc `end`).
         - `start` trước `2015-01-01` trả 422 `out_of_range` ở `start`. `end` sau hôm nay theo giờ New York trả 422 `in_future` ở `end`. `start` sau `end` trả 422 `out_of_range` ở `start`.
+        - Ngày `start` hoặc `end` không phải phiên XNYS (cuối tuần hoặc ngày nghỉ của sàn) trả 422 `not_xnys_session` ở đúng trường đó: `field` là `start` hoặc `end`. Ví dụ dưới đây: `2026-11-14` là thứ Bảy, `2026-11-15` là Chủ nhật.
         - Thiếu khóa API trả 503 `price_provider_not_configured` và không ghi gì vào `price_sync_runs`.
         - Nạp CSV là lệnh CLI, không có route.
 
@@ -2075,6 +2076,26 @@ paths:
                   message: Chưa cấu hình nhà cung cấp giá. Liên hệ quản trị hệ thống.
                   details: []
                   request_id: req_01JCAAAAC2
+        "422":
+          description: |
+            Dữ liệu không hợp lệ. `details` liệt kê từng trường. Ngày `start` hoặc `end` không phải phiên XNYS trả
+            `not_xnys_session` ở đúng trường đó. Các mã lỗi khác của trường `symbols`, `start`, `end` xem `ValidationError`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: validation_error
+                  message: Dữ liệu không hợp lệ.
+                  details:
+                    - field: start
+                      code: not_xnys_session
+                      message: Ngày không phải phiên XNYS trong lịch.
+                    - field: end
+                      code: not_xnys_session
+                      message: Ngày không phải phiên XNYS trong lịch.
+                  request_id: req_01JCAAAAC3
 
 components:
   securitySchemes:
