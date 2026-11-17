@@ -1,0 +1,79 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { apiRequest, ApiError, fieldErrorsFrom, SESSION_EXPIRED_EVENT } from "./client";
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("apiRequest", () => {
+  it("sends cookies and the CSRF header with a write request", async () => {
+    const request = vi.fn().mockResolvedValue(Response.json({ id: "portfolio-1" }, { status: 201 }));
+    vi.stubGlobal("fetch", request);
+
+    await apiRequest("/portfolios", {
+      method: "POST",
+      body: { name: "Long term" },
+      csrfToken: "csrf-session-a",
+    });
+
+    const options = request.mock.calls[0][1] as RequestInit;
+    const headers = new Headers(options.headers);
+    expect(request).toHaveBeenCalledWith("/api/v1/portfolios", expect.any(Object));
+    expect(options.credentials).toBe("include");
+    expect(headers.get("X-CSRF-Token")).toBe("csrf-session-a");
+    expect(headers.get("Content-Type")).toBe("application/json; charset=utf-8");
+    expect(options.body).toBe(JSON.stringify({ name: "Long term" }));
+  });
+
+  it("returns undefined for a successful 204 response", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+    await expect(apiRequest<void>("/auth/logout", { method: "POST", csrfToken: "csrf" })).resolves.toBeUndefined();
+  });
+
+  it("preserves API field errors and request IDs", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        Response.json(
+          {
+            error: {
+              code: "validation_error",
+              message: "Dữ liệu không hợp lệ.",
+              details: [{ field: "name", code: "required", message: "Tên danh mục là bắt buộc." }],
+              request_id: "req_abc123",
+            },
+          },
+          { status: 422 },
+        ),
+      ),
+    );
+
+    let caught: unknown;
+    try {
+      await apiRequest("/portfolios", { method: "POST", body: {} });
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(ApiError);
+    expect(fieldErrorsFrom(caught)).toEqual({ name: "Tên danh mục là bắt buộc." });
+    expect((caught as ApiError).requestId).toBe("req_abc123");
+  });
+
+  it("signals a protected session expiration to the app", async () => {
+    const browser = new EventTarget();
+    vi.stubGlobal("window", browser);
+    const onExpired = vi.fn();
+    browser.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        Response.json(
+          { error: { code: "session_expired", message: "Phiên đã hết hạn.", details: [] } },
+          { status: 401 },
+        ),
+      ),
+    );
+
+    await expect(apiRequest("/portfolios")).rejects.toMatchObject({ code: "session_expired" });
+    expect(onExpired).toHaveBeenCalledTimes(1);
+  });
+});

@@ -2,6 +2,15 @@
 
     uv run --locked python -m app.cli create-admin --email <email>
 
+    uv run --locked python -m app.cli import-prices --file <đường dẫn csv> [--simulated]
+
+    uv run --locked python -m app.cli seed-assets --file <đường dẫn json>
+
+Nạp danh mục mã dùng chung (bảng assets) từ tệp JSON có khóa assets[], idempotent. Chạy trước import-prices.
+
+Nạp CSV giá lịch sử T06 vào PostgreSQL (DATABASE_URL). --simulated đánh dấu is_simulated = true,
+bắt buộc cho dòng source=fixture. Mã thoát: 0 success, 1 partial hoặc failed, 2 cấu hình, 3 lỗi ghi.
+
 Mật khẩu đọc từ biến môi trường ADMIN_PASSWORD, nếu không có thì nhắc nhập (không hiển thị).
 Không nhận mật khẩu qua tham số dòng lệnh và không in mật khẩu ra màn hình.
 Không có tài khoản hay mật khẩu quản trị mặc định.
@@ -82,31 +91,6 @@ def create_admin(email: str) -> int:
     return 0
 
 
-def seed_assets(path: Path) -> int:
-    try:
-        items = assets_service.load_seed_file(path)
-    except assets_service.SeedError as exc:
-        print(str(exc), file=sys.stderr)
-        return 1
-
-    try:
-        url = get_settings().require_database_url()
-    except ConfigurationError as exc:
-        print(str(exc), file=sys.stderr)
-        return 2
-
-    try:
-        with session_factory_for(url)() as db:
-            count = assets_service.upsert_assets(db, items)
-            db.commit()
-    except SQLAlchemyError:
-        # Không in lỗi SQLAlchemy: thông điệp có thể chứa tham số câu lệnh (QA-202).
-        print("Không ghi được cơ sở dữ liệu. Kiểm tra DATABASE_URL và trạng thái PostgreSQL.", file=sys.stderr)
-        return 3
-    print(f"Đã nạp {count} mã vào danh mục tài sản.")
-    return 0
-
-
 def import_prices(path: str, *, simulated: bool) -> int:
     try:
         url = get_settings().require_database_url()
@@ -155,23 +139,48 @@ def import_prices(path: str, *, simulated: bool) -> int:
     return 0 if report.status == "success" else 1
 
 
+def seed_assets(path: Path) -> int:
+    try:
+        items = assets_service.load_seed_file(path)
+    except assets_service.SeedError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+
+    try:
+        url = get_settings().require_database_url()
+    except ConfigurationError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+
+    try:
+        with session_factory_for(url)() as db:
+            count = assets_service.upsert_assets(db, items)
+            db.commit()
+    except SQLAlchemyError:
+        # Không in lỗi SQLAlchemy: thông điệp có thể chứa tham số câu lệnh (QA-202).
+        print("Không ghi được cơ sở dữ liệu. Kiểm tra DATABASE_URL và trạng thái PostgreSQL.", file=sys.stderr)
+        return 3
+    print(f"Đã nạp {count} mã vào danh mục tài sản.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="Lệnh quản trị ứng dụng.")
     commands = parser.add_subparsers(dest="command", required=True)
     admin = commands.add_parser("create-admin", help="Tạo tài khoản quản trị viên.")
     admin.add_argument("--email", required=True, help="Email đăng nhập của quản trị viên.")
-    seed = commands.add_parser("seed-assets", help="Nạp danh mục mã từ tệp JSON (idempotent).")
-    seed.add_argument("--file", required=True, help="Đường dẫn tệp JSON có khóa assets[].")
     prices = commands.add_parser("import-prices", help="Nạp CSV giá lịch sử T06 vào PostgreSQL.")
     prices.add_argument("--file", required=True, help="Đường dẫn CSV (symbol,session_date,close,source).")
     prices.add_argument("--simulated", action="store_true", help="Đánh dấu dữ liệu mô phỏng (is_simulated).")
+    seed = commands.add_parser("seed-assets", help="Nạp danh mục mã từ tệp JSON (idempotent).")
+    seed.add_argument("--file", required=True, help="Đường dẫn tệp JSON có khóa assets[].")
     args = parser.parse_args(argv)
     if args.command == "create-admin":
         return create_admin(args.email)
-    if args.command == "seed-assets":
-        return seed_assets(Path(args.file))
     if args.command == "import-prices":
         return import_prices(args.file, simulated=args.simulated)
+    if args.command == "seed-assets":
+        return seed_assets(Path(args.file))
     return 2
 
 

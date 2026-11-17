@@ -1,62 +1,111 @@
-import { useEffect, useState } from "react";
-import { checkApiHealth } from "./api/health";
+import { useCallback, useEffect, useState } from "react";
+import { AuthPage } from "./features/auth/AuthPage";
+import { AuthProvider, useAuth } from "./features/auth/AuthProvider";
+import { PortfoliosPage } from "./features/portfolios/PortfoliosPage";
+import { RiskProfilePage } from "./features/profile/RiskProfilePage";
 
-type Connection = "checking" | "connected" | "unavailable";
+function AppContent() {
+  const auth = useAuth();
+  const [pathname, setPathname] = useState(() => window.location.pathname);
+  const [signingOut, setSigningOut] = useState(false);
 
-const connectionLabels: Record<Connection, string> = {
-  checking: "Đang kiểm tra kết nối API…",
-  connected: "Đã kết nối API",
-  unavailable: "Chưa kết nối được API",
-};
-
-export function App() {
-  const [connection, setConnection] = useState<Connection>("checking");
-  const [attempt, setAttempt] = useState(0);
+  const navigate = useCallback((path: string, replace = false) => {
+    if (replace) window.history.replaceState({}, "", path);
+    else window.history.pushState({}, "", path);
+    setPathname(path);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
 
   useEffect(() => {
-    const request = new AbortController();
-    const signal = AbortSignal.any([
-      request.signal,
-      AbortSignal.timeout(5_000),
-    ]);
+    const onPopState = () => setPathname(window.location.pathname);
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
-    checkApiHealth(signal).then(
-      () => {
-        if (!request.signal.aborted) setConnection("connected");
-      },
-      () => {
-        if (!request.signal.aborted) setConnection("unavailable");
-      },
+  useEffect(() => {
+    if (auth.status === "signed-in" && pathname === "/") {
+      navigate("/portfolios", true);
+    }
+  }, [auth.status, navigate, pathname]);
+
+  if (auth.status === "checking") {
+    return (
+      <main className="loading-screen">
+        <div className="loading-mark">IP</div>
+        <p role="status">Đang kiểm tra phiên đăng nhập…</p>
+      </main>
     );
+  }
 
-    return () => request.abort();
-  }, [attempt]);
+  if (!auth.user) {
+    return <AuthPage notice={auth.notice} onAuthenticated={auth.setSession} onClearNotice={auth.clearNotice} />;
+  }
+
+  const profileSelected = pathname === "/profile/risk";
+  const portfolioMatch = pathname.match(/^\/portfolios\/([^/]+)\/?$/);
+  const portfolioId = portfolioMatch ? decodeURIComponent(portfolioMatch[1]) : null;
+  const section = profileSelected ? "profile" : "portfolios";
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await auth.signOut();
+    } catch {
+      // The provider keeps the current view and shows why logout was not confirmed.
+    } finally {
+      setSigningOut(false);
+    }
+  };
 
   return (
-    <main className="min-h-screen bg-slate-50 px-6 py-20 font-sans text-slate-950">
-      <section className="mx-auto max-w-xl space-y-6">
-        <h1 className="text-3xl font-semibold leading-tight">
-          Intelligent Portfolio &amp; Risk Management
-        </h1>
-        <p className="text-slate-700">
-          Kiểm tra kết nối giao diện và API trong môi trường phát triển.
-        </p>
-        <div className="flex flex-wrap items-center gap-4 rounded-lg border border-slate-200 bg-white p-4">
-          <p role="status">{connectionLabels[connection]}</p>
-          {connection === "unavailable" && (
-            <button
-              type="button"
-              className="rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700"
-              onClick={() => {
-                setConnection("checking");
-                setAttempt((previous) => previous + 1);
-              }}
-            >
-              Thử lại
-            </button>
-          )}
+    <main className="workspace-shell">
+      <header className="workspace-header">
+        <a className="workspace-brand" href="/portfolios" onClick={(event) => { event.preventDefault(); navigate("/portfolios"); }}>
+          <span className="brand-mark small" aria-hidden="true">IP</span>
+          <span><strong>Portfolio</strong><small>Không gian đầu tư</small></span>
+        </a>
+        <nav className="primary-nav" aria-label="Điều hướng chính">
+          <button className={section === "portfolios" ? "nav-link active" : "nav-link"} type="button" onClick={() => navigate("/portfolios")} aria-current={section === "portfolios" ? "page" : undefined}>
+            Danh mục
+          </button>
+          <button className={section === "profile" ? "nav-link active" : "nav-link"} type="button" onClick={() => navigate("/profile/risk")} aria-current={section === "profile" ? "page" : undefined}>
+            Hồ sơ rủi ro
+          </button>
+        </nav>
+        <div className="account-menu">
+          <span className="user-avatar" aria-hidden="true">{(auth.user.display_name || auth.user.email).slice(0, 1).toUpperCase()}</span>
+          <span className="account-email">{auth.user.email}</span>
+          <button className="button button-quiet" type="button" onClick={handleSignOut} disabled={signingOut}>
+            {signingOut ? "Đang đăng xuất…" : "Đăng xuất"}
+          </button>
         </div>
-      </section>
+      </header>
+
+      <div className="workspace-content">
+        {auth.notice && <div className="notice notice-warning workspace-notice" role="status">{auth.notice}</div>}
+        {profileSelected ? (
+          <RiskProfilePage key={auth.user.id} csrfToken={auth.csrfToken} />
+        ) : (
+          <PortfoliosPage
+            key={`${auth.user.id}:${portfolioId ?? "list"}`}
+            portfolioId={portfolioId}
+            csrfToken={auth.csrfToken}
+            navigate={navigate}
+          />
+        )}
+        <footer className="workspace-footer">
+          <span>Quyền riêng tư là nền tảng của danh mục.</span>
+          <span>{auth.user.display_name || auth.user.email}</span>
+        </footer>
+      </div>
     </main>
+  );
+}
+
+export function App() {
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
   );
 }

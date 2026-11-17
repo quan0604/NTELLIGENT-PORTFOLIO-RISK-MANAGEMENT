@@ -12,9 +12,19 @@ class Asset:
     symbol: str
     name: str
     asset_type: str
-    sector: str
+    # None khi mã không có ngành (JSON null). Lưu thành SQL NULL, không phải chuỗi "None".
+    sector: str | None
     currency: str
     exchange: str
+
+
+def _sector_or_none(raw_sector: object) -> str | None:
+    if raw_sector is None:
+        return None
+    sector = str(raw_sector).strip()
+    if not sector:
+        raise ValueError("Catalog sector must be null or a non-blank string")
+    return sector
 
 
 def load_demo_catalog(path: Path | None = None) -> dict[str, Asset]:
@@ -28,7 +38,7 @@ def load_demo_catalog(path: Path | None = None) -> dict[str, Asset]:
             symbol=str(raw_asset["symbol"]).strip().upper(),
             name=str(raw_asset["name"]).strip(),
             asset_type=str(raw_asset["asset_type"]).strip(),
-            sector=str(raw_asset["sector"]).strip(),
+            sector=_sector_or_none(raw_asset["sector"]),
             currency=str(raw_asset["currency"]).strip().upper(),
             exchange=str(raw_asset["exchange"]).strip(),
         )
@@ -36,7 +46,7 @@ def load_demo_catalog(path: Path | None = None) -> dict[str, Asset]:
             raise ValueError(f"Catalog has a blank or duplicate symbol: {asset.symbol!r}")
         if asset.asset_type not in ASSET_TYPES:
             raise ValueError(f"Unsupported asset_type for {asset.symbol}: {asset.asset_type}")
-        if not all((asset.name, asset.sector, asset.currency, asset.exchange)):
+        if not all((asset.name, asset.currency, asset.exchange)):
             raise ValueError(f"Catalog metadata is incomplete for {asset.symbol}")
         assets[asset.symbol] = asset
 

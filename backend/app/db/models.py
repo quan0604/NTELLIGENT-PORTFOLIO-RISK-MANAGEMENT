@@ -1,7 +1,7 @@
-"""Mô hình SQLAlchemy theo docs/tv2/erd.md.
-
-Revision 0001: 5 bảng lõi (users, sessions, risk_profiles, portfolios, audit_logs).
-Revision 0002 (T08): assets và transactions. Revision 0003 (T11): price_sync_runs và price_history (T06).
+"""Mô hình SQLAlchemy cho 7 bảng theo docs/tv2/erd.md, khớp chuỗi migration:
+- Revision 0001: users, sessions, risk_profiles, portfolios, audit_logs.
+- Revision 0002 (T08): assets, transactions.
+- Revision 0003 (T06): price_sync_runs, price_history.
 Migration phải khớp với các mô hình này (test compare_metadata kiểm tra).
 """
 
@@ -239,7 +239,7 @@ class Transaction(Base):
 
 
 class PriceSyncRun(Base):
-    """Một lượt nạp giá (ERD `price_sync_runs`, T06/T11). Lưu số đếm, danh sách mã/ngày thiếu và lỗi gần nhất."""
+    """Một lượt nạp giá (ERD `price_sync_runs`, T06). Lưu số đếm, danh sách mã/ngày thiếu và lỗi gần nhất."""
 
     __tablename__ = "price_sync_runs"
     __table_args__ = (
@@ -265,8 +265,6 @@ class PriceSyncRun(Base):
     missing: Mapped[list[dict[str, str]]] = mapped_column(
         JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
     )
-    requested_start: Mapped[date | None] = mapped_column(Date, nullable=True)
-    requested_end: Mapped[date | None] = mapped_column(Date, nullable=True)
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     triggered_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True

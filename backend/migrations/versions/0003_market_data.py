@@ -1,13 +1,12 @@
-"""Tạo bảng price_sync_runs và price_history (T06, nối vào T11), khớp app/db/models.py và docs/tv2/erd.md.
+"""Tạo 2 bảng giá của T06 trên nền revision 0002 (T08): price_sync_runs, price_history.
 
 Revision ID: 0003
 Revises: 0002
 
-Bảng assets đã được tạo ở revision 0002 (T08) và không thay đổi ở đây.
-Thêm so với ERD, do PostgreSQL thực thi:
+Bảng assets đã được tạo bởi 0002_transactions (T08), không tạo lại ở đây. Ràng buộc assets (sector NULL,
+currency chỉ USD) do 0002 thực thi. Thêm so với ERD, do PostgreSQL thực thi:
 - uq_price_history_asset_session: khóa duy nhất (asset_id, session_date).
 - ck_price_history_fixture_simulated: dòng nguồn fixture bắt buộc is_simulated = true.
-- requested_start, requested_end: khoảng ngày phiên yêu cầu của lần gọi API (NULL với nạp CSV), do T11 thêm.
 """
 
 from collections.abc import Sequence
@@ -31,8 +30,6 @@ def upgrade() -> None:
         sa.Column("status", sa.Text(), nullable=False),
         sa.Column("started_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("finished_at", sa.DateTime(timezone=True), nullable=True),
-        sa.Column("requested_start", sa.Date(), nullable=True),
-        sa.Column("requested_end", sa.Date(), nullable=True),
         sa.Column("symbols_requested", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("records_upserted", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("records_rejected", sa.Integer(), nullable=False, server_default="0"),
@@ -81,6 +78,7 @@ def upgrade() -> None:
         sa.CheckConstraint("source IN ('csv', 'twelvedata', 'fixture')", name="ck_price_history_source"),
         sa.CheckConstraint("source <> 'fixture' OR is_simulated", name="ck_price_history_fixture_simulated"),
     )
+
 
 
 def downgrade() -> None:
