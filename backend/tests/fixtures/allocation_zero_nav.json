@@ -52,26 +52,15 @@
   ],
   "expected": {
     "cash": "0.00",
-    "positions": {
-      "DEMO": {
-        "quantity": "0",
-        "cost_basis": "0.00",
-        "market_value": "0.00",
-        "weight_percent": null
-      }
-    },
+    "positions": {},
     "nav": "0.00",
     "cash_weight_percent": null,
-    "type_weights_percent": {
-      "stock": null
-    },
-    "sector_weights_percent": {
-      "Information Technology": null
-    },
+    "type_weights_percent": {},
+    "sector_weights_percent": {},
     "status": "ok"
   },
   "calculation": [
     "Nạp và mua 100; sau đó bán tại 100 và rút toàn bộ 100, nên cash=0, quantity=0, NAV=0.",
-    "Mọi tỷ trọng cần NAV làm mẫu số; NAV bằng 0 nên tỷ trọng mã, loại, ngành và tiền mặt đều null (không phải 0%)."
+    "DEMO đã bán hết nên không xuất hiện trong phân bổ theo mã, loại hoặc ngành. Mọi tỷ trọng còn lại cần NAV làm mẫu số; NAV bằng 0 nên tỷ trọng tiền mặt là null (không phải 0%)."
   ]
 }
