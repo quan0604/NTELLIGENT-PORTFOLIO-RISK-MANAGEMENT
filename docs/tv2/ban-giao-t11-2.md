@@ -102,3 +102,52 @@ Trong chi tiết 422 của `POST /admin/price-sync`, `field` là `start` hoặc 
 
 Cần lưu ý: `ruff` vẫn chưa chạy (không cài trong `.venv`). Chưa kiểm tra với khóa Twelve Data thật và mạng thật.
 
+
+## 9. Vòng đột biến sống (S04) và hợp đồng S06
+
+**Test mới** nằm ở `backend/tests/test_price_sync_mutants_pg.py` (15 ca, PostgreSQL):
+
+| Test | Đột biến nó bắt |
+|---|---|
+| `test_twenty_parallel_posts_give_one_202_nineteen_409_and_one_running_row` | (a) đồng thời: 20 luồng qua rào chắn, đúng 1 lần 202, 19 lần 409 `sync_already_running`, không 500, một dòng `running` |
+| `test_api_key_is_absent_from_every_output_of_every_outcome[8 kịch bản]` | (c) khóa lọt ra ngoài: thành công, một mã lỗi, mọi mã lỗi, giá sai, lỗi bất ngờ có khóa trong thông điệp, lượt treo, thiếu khóa (503), đang chạy (409). Quét phản hồi, nhật ký, `audit_logs`, mọi cột của `price_sync_runs` |
+| `test_api_key_field_in_body_is_refused_and_never_used[api_key, apikey, TWELVE_DATA_API_KEY, Authorization]` | (d) khóa từ thân: 422 `unknown_field` ở đúng trường, nhà cung cấp không được gọi, không tạo lượt |
+| `test_unexpected_background_error_marks_failed_with_clock_finished_at_and_class_name_only` | (i) `finished_at`: lỗi bất ngờ đặt `failed`, `finished_at` lấy từ đồng hồ và lớn hơn `started_at`, `last_error` là `Lỗi khi nạp giá: RuntimeError` |
+| `test_failed_background_run_is_visible_in_history_with_finished_at` | (i) lịch sử GET phản ánh cùng kết quả |
+
+Hai test cũ cũng bắt đột biến: `test_database_refuses_a_second_running_row` (a, khi bỏ chỉ mục) và các test trong `test_price_sync_race_pg.py` (i).
+
+**Sửa mã theo S04:**
+- `PriceSyncRequest` đặt `extra="forbid"`. Trước đó Pydantic bỏ qua trường lạ, nên `api_key` trong thân bị im lặng bỏ qua thay vì 422 `unknown_field`. Hành vi này khớp các schema đã có (`transactions`, `portfolio`, `auth`).
+
+**Hợp đồng theo S06** (`docs/hop-dong/openapi.yaml`, `docs/hop-dong/mau/dinh-gia.json`):
+- Mô tả `adminStartPriceSync` nêu `start` và `end` phải là phiên XNYS; ngày khác phiên trả 422 `not_xnys_session` ở trường tương ứng.
+- Mã `not_xnys_session` được thêm vào danh sách `ErrorDetail.code`.
+- Ví dụ mới `Chạy đồng bộ: ngày không phải phiên XNYS` (422, `nghiep_vu: true`, `start = 2026-09-07`). Danh sách ví dụ admin tăng từ 12 lên 13; ca `test_there_are_thirteen_admin_examples_and_each_has_a_handler` cập nhật theo.
+- `kiem_tra_mau.py`: 24 thao tác, 145 ví dụ nhúng, 81 ví dụ `mau/`, 21 implemented, 3 planned.
+
+**Ghi chú về `last_error`.** Hợp đồng và brief mô tả `last_error` chỉ có tên lớp lỗi. Mã hiện giữ tiền tố `Lỗi khi nạp giá: ` (cùng định dạng với lượt T06 tích hợp và các test cũ). Phần sau dấu hai chấm chỉ là tên lớp, không có thông điệp. Nếu chủ hợp đồng muốn đúng từng chữ "chỉ tên lớp", phải đổi cả T06 và các test liên quan; chưa làm.
+
+**Kết quả đột biến** (mỗi đột biến chạy trên bản sao tạm của `backend/` và `docs/hop-dong/`, chạy bốn tệp test PostgreSQL; bản sao đã xóa sau mỗi lần chạy; DB `iprm_test` trên cổng 5434):
+
+| Đột biến | Thay đổi trong bản sao | Kết quả | Test thất bại |
+|---|---|---|---|
+| baseline | không đổi | 66 passed | — |
+| a1 | bỏ `op.create_index` trong migration `0004` (chỉ mục unique từng phần) | bị bắt: 1 failed, 65 passed | `test_database_refuses_a_second_running_row` |
+| a2 | bỏ `pg_advisory_xact_lock` trong `start_run` | **sống sót**: 66 passed | — |
+| c | `last_error` ghi `"{tên lớp}: {thông điệp}"` thay vì chỉ tên lớp | bị bắt: 4 failed, 62 passed | `[loi_bat_ngo]` của test quét khóa; `test_unexpected_background_error_marks_failed_…`; `test_failed_background_run_is_visible_in_history_…`; `test_finished_at_comes_from_the_clock_on_failure` |
+| d | `extra="forbid"` đổi thành `extra="ignore"` | bị bắt: 4 failed, 62 passed | `test_api_key_field_in_body_is_refused_and_never_used[api_key, apikey, TWELVE_DATA_API_KEY, Authorization]` |
+| i | bỏ `run.finished_at = when` trong `_mark_failed` | bị bắt: 3 failed, 63 passed | `test_unexpected_background_error_marks_failed_…`; `test_failed_background_run_is_visible_in_history_…`; `test_finished_at_comes_from_the_clock_on_failure` |
+
+**Lỗ hổng còn lại: a2 (khóa tư vấn) không bị bắt.** Khi bỏ khóa, 20 yêu cầu đồng thời vẫn cho đúng 1 lần 202 và 19 lần 409, vì chỉ mục unique từng phần đã chặn dòng `running` thứ hai và `IntegrityError` được ánh xạ thành 409. Khóa tư vấn còn có vai trò sắp thứ tự giữa việc đánh dấu lượt treo và việc chèn lượt mới; bộ test hiện tại không tạo được xen kẽ đó. Chưa viết test mới cho khoảng này trong vòng này. Muốn bắt được a2, cần test ép xen kẽ: một luồng đánh dấu lượt treo trong khi luồng khác khởi động lượt mới, rồi xác nhận không có hai lượt `running` và không có lượt treo bị bỏ sót.
+
+## 10. Hoãn sang T17
+
+Các mục sau thuộc hạ tầng triển khai, không sửa được trong phạm vi mã của T11-2. Ghi lại để T17 xử lý:
+
+- **Giới hạn kích thước thân yêu cầu ở Nginx** (QA-S08). Trong mã ứng dụng không có giới hạn kích thước thân (đã rà `app/`); giới hạn phải đặt ở tầng proxy.
+- **Dọn bảng `sessions`.** Phiên hết hạn chưa bị xóa định kỳ.
+- **Khóa `SECRET_KEY` mẫu.** `backend/.env.example` và tài liệu còn giá trị mẫu. Cần cơ chế bắt buộc đổi trước khi triển khai.
+- **Rủi ro lộ tài khoản qua mã 429.** Lỗi 429 có `error.retry_after_seconds` và header `Retry-After` (`app/core/errors.py`). T17 cần rà xem thời gian chờ có làm lộ tài khoản tồn tại hay không; chưa kiểm chứng.
+
+**Việc cho TV3:** bản `backend/app/market_data/catalog.py` của TV3 bắt buộc `sector: str`, trái với hợp đồng T08 (`sector` nullable). T11-2 giữ bản T06/T08. TV3 cần sửa bản của họ cho khớp hợp đồng, rồi bốn test sector NULL sẽ đúng trên cả hai bên.

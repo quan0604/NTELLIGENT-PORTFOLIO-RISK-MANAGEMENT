@@ -1,4 +1,4 @@
-"""T11-2 trên PostgreSQL, phần đối chiếu hợp đồng: 12 ví dụ admin của docs/hop-dong/mau/dinh-gia.json qua route thật,
+"""T11-2 trên PostgreSQL, phần đối chiếu hợp đồng: 13 ví dụ admin của docs/hop-dong/mau/dinh-gia.json qua route thật,
 đồng thời (một lượt running tại một thời điểm), ràng buộc chỉ mục unique từng phần, rò rỉ khóa và /prices/status.
 
 Transport của nhà cung cấp là bản mô phỏng (không gọi mạng). Khóa Twelve Data là giá trị giả.
@@ -93,7 +93,7 @@ def _seed_run(env: dict[str, Any], item: dict[str, Any]) -> None:
     env["db"].commit()
 
 
-# ----------------------------------------------------------------- 12 ví dụ qua route thật
+# ----------------------------------------------------------------- 13 ví dụ qua route thật
 def _accepted_running(env: dict[str, Any], ex: dict[str, Any]) -> None:
     _at(env, "2026-10-15T22:10:00Z")
     use_provider(env, {})
@@ -191,14 +191,15 @@ HANDLERS: dict[str, Callable[[dict[str, Any], dict[str, Any]], None]] = {
     "Chạy đồng bộ: ngày kết thúc sau hôm nay": _error_case,
     "Chạy đồng bộ: mã trùng": _error_case,
     "Chạy đồng bộ: mã không có trong danh mục": _error_case,
+    "Chạy đồng bộ: ngày không phải phiên XNYS": _error_case,
     "Lịch sử đồng bộ: có lần đang chạy, lần partial và lần failed": _history,
     "Lịch sử đồng bộ: limit vượt 100": _limit_too_big,
     "Lịch sử đồng bộ: lần treo được đánh dấu failed": _stale_marked,
 }
 
 
-def test_there_are_twelve_admin_examples_and_each_has_a_handler() -> None:
-    assert len(EXAMPLES) == 12
+def test_there_are_thirteen_admin_examples_and_each_has_a_handler() -> None:
+    assert len(EXAMPLES) == 13
     assert set(EXAMPLES) == set(HANDLERS)
 
 

@@ -6,11 +6,16 @@ yêu cầu) do app.services.price_sync kiểm, vì JSON Schema không so đượ
 
 from __future__ import annotations
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 class PriceSyncRequest(BaseModel):
-    """Thân POST. Mọi trường tùy chọn; `{}` nghĩa là mọi tài sản đang hoạt động, khoảng mặc định theo mã."""
+    """Thân POST. Mọi trường tùy chọn; `{}` nghĩa là mọi tài sản đang hoạt động, khoảng mặc định theo mã.
+
+    Trường lạ (kể cả khóa API) bị từ chối bằng 422 `unknown_field`. Khóa Twelve Data chỉ đọc từ cấu hình máy chủ.
+    """
+
+    model_config = ConfigDict(extra="forbid")
 
     symbols: list[str] | None = None
     start: str | None = None

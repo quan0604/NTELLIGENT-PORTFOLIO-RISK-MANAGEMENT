@@ -103,6 +103,10 @@ $b = @{ start = "2026-10-01" } | ConvertTo-Json
 $b = @{ symbols = @("ZZZZ"); start = "2026-10-13"; end = "2026-10-15" } | ConvertTo-Json
 # Ngày kết thúc sau hôm nay (giờ New York): 422 in_future ở end
 $b = @{ symbols = @("AAPL"); start = "2026-10-13"; end = "2099-01-01" } | ConvertTo-Json
+# Ngày không phải phiên XNYS (7/9/2026 là ngày Lao động): 422 not_xnys_session ở start
+$b = @{ symbols = @("AAPL"); start = "2026-09-07"; end = "2026-10-15" } | ConvertTo-Json
+# Trường lạ trong thân, kể cả khóa API: 422 unknown_field ở api_key. Khóa không bao giờ đọc từ thân.
+$b = @{ symbols = @("AAPL"); start = "2026-10-13"; end = "2026-10-15"; api_key = "khong-dung" } | ConvertTo-Json
 ```
 
 Gửi từng `$b` với cùng cách như mục 4, hoặc dùng `try/catch` như mục 3.

@@ -1980,6 +1980,7 @@ paths:
         - Thân yêu cầu có thể là `{}`: mọi trường đều tùy chọn.
         - `symbols` rỗng hoặc bỏ qua thì đồng bộ mọi tài sản đang hoạt động. Tối đa 50 mã mỗi lần, vượt thì 422 `out_of_range` ở `symbols`. Mã không có trong danh mục thì 422 `unknown_symbol`. Mã trùng thì 422 với `field: symbols` và `code: duplicate`.
         - `start` và `end` là ngày phiên `YYYY-MM-DD`. **Mặc định:** `end` bỏ qua thì là `expected_session_date` của `/prices/status`; `start` bỏ qua thì là ngày sau phiên đã có giá mới nhất của từng mã, hoặc một năm trước `end` với mã chưa có giá nào. Khi cả `start` và `end` đều bỏ qua, `requested_start` và `requested_end` của lần chạy là `null` (khoảng mặc định theo từng mã). Chỉ cho một trong hai thì trả 422 `required` ở trường còn thiếu, vì khoảng riêng lẻ không xác định được cho mọi mã.
+        - `start` và `end` phải là phiên XNYS. Ngày không phải phiên trả 422 `not_xnys_session` ở trường tương ứng (`start` hoặc `end`).
         - `start` trước `2015-01-01` trả 422 `out_of_range` ở `start`. `end` sau hôm nay theo giờ New York trả 422 `in_future` ở `end`. `start` sau `end` trả 422 `out_of_range` ở `start`.
         - Thiếu khóa API trả 503 `price_provider_not_configured` và không ghi gì vào `price_sync_runs`.
         - Nạp CSV là lệnh CLI, không có route.
@@ -2427,7 +2428,7 @@ components:
           description: Tên trường trong thân yêu cầu.
         code:
           type: string
-          description: "Ví dụ: `required`, `invalid_format`, `too_short`, `too_long`, `out_of_range`, `unknown_symbol`, `invalid_choice`, `unknown_field`, `duplicate`, `same_as_email`, `invalid_characters` (chuỗi chứa ký tự điều khiển, ký tự đảo chiều hoặc surrogate). invalid_characters dùng cho trường văn bản tự do. Trường enum (ví dụ goal, volatility_tolerance) luôn trả invalid_choice, hoặc invalid_format với điểm mã surrogate. Trong giao dịch còn có `in_future` (ngày sau hôm nay theo giờ New York), `too_many_decimals` (quá số chữ số thập phân cho phép), `non_trading_session` (lệnh mua hoặc bán không rơi vào phiên XNYS). Trường số có thể trả `out_of_range` khi quá 12 chữ số nguyên hoặc bằng 0."
+          description: "Ví dụ: `required`, `invalid_format`, `too_short`, `too_long`, `out_of_range`, `unknown_symbol`, `invalid_choice`, `unknown_field`, `duplicate`, `same_as_email`, `invalid_characters` (chuỗi chứa ký tự điều khiển, ký tự đảo chiều hoặc surrogate). invalid_characters dùng cho trường văn bản tự do. Trường enum (ví dụ goal, volatility_tolerance) luôn trả invalid_choice, hoặc invalid_format với điểm mã surrogate. Trong giao dịch còn có `in_future` (ngày sau hôm nay theo giờ New York), `too_many_decimals` (quá số chữ số thập phân cho phép), `non_trading_session` (lệnh mua hoặc bán không rơi vào phiên XNYS). `not_xnys_session` (ngày yêu cầu đồng bộ giá không phải phiên XNYS). Trường số có thể trả `out_of_range` khi quá 12 chữ số nguyên hoặc bằng 0."
         message:
           type: string
         transaction_id:

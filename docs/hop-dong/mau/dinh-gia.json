@@ -1268,6 +1268,34 @@
       }
     },
     {
+      "name": "Chạy đồng bộ: ngày không phải phiên XNYS",
+      "operationId": "adminStartPriceSync",
+      "status": 422,
+      "nghiep_vu": true,
+      "request": {
+        "symbols": [
+          "SPY"
+        ],
+        "start": "2026-09-07",
+        "end": "2026-10-15"
+      },
+      "ghi_chu": "Thân yêu cầu hợp lệ theo schema. 2026-09-07 là ngày Lao động ở Mỹ, không phải phiên XNYS, nên start bị từ chối ở trường start.",
+      "response": {
+        "error": {
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
+          "details": [
+            {
+              "field": "start",
+              "code": "not_xnys_session",
+              "message": "Ngày không phải phiên XNYS trong lịch."
+            }
+          ],
+          "request_id": "req_01JCAAAAD10"
+        }
+      }
+    },
+    {
       "name": "Chạy đồng bộ: mã không có trong danh mục",
       "operationId": "adminStartPriceSync",
       "status": 422,
