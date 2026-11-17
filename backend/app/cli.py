@@ -4,6 +4,10 @@
 
     uv run --locked python -m app.cli import-prices --file <đường dẫn csv> [--simulated]
 
+    uv run --locked python -m app.cli seed-assets --file <đường dẫn json>
+
+Nạp danh mục mã dùng chung (bảng assets) từ tệp JSON có khóa assets[], idempotent. Chạy trước import-prices.
+
 Nạp CSV giá lịch sử T06 vào PostgreSQL (DATABASE_URL). --simulated đánh dấu is_simulated = true,
 bắt buộc cho dòng source=fixture. Mã thoát: 0 success, 1 partial hoặc failed, 2 cấu hình, 3 lỗi ghi.
 
@@ -33,6 +37,7 @@ from app.market_data.calendar import load_demo_calendar
 from app.market_data.catalog import load_demo_catalog
 from app.market_data.service import run_csv_import
 from app.market_data.types import PriceKey
+from app.services import assets as assets_service
 from app.services.auth import default_display_name, normalize_email, password_policy_details
 
 
@@ -134,6 +139,31 @@ def import_prices(path: str, *, simulated: bool) -> int:
     return 0 if report.status == "success" else 1
 
 
+def seed_assets(path: Path) -> int:
+    try:
+        items = assets_service.load_seed_file(path)
+    except assets_service.SeedError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+
+    try:
+        url = get_settings().require_database_url()
+    except ConfigurationError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+
+    try:
+        with session_factory_for(url)() as db:
+            count = assets_service.upsert_assets(db, items)
+            db.commit()
+    except SQLAlchemyError:
+        # Không in lỗi SQLAlchemy: thông điệp có thể chứa tham số câu lệnh (QA-202).
+        print("Không ghi được cơ sở dữ liệu. Kiểm tra DATABASE_URL và trạng thái PostgreSQL.", file=sys.stderr)
+        return 3
+    print(f"Đã nạp {count} mã vào danh mục tài sản.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="Lệnh quản trị ứng dụng.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -142,11 +172,15 @@ def main(argv: list[str] | None = None) -> int:
     prices = commands.add_parser("import-prices", help="Nạp CSV giá lịch sử T06 vào PostgreSQL.")
     prices.add_argument("--file", required=True, help="Đường dẫn CSV (symbol,session_date,close,source).")
     prices.add_argument("--simulated", action="store_true", help="Đánh dấu dữ liệu mô phỏng (is_simulated).")
+    seed = commands.add_parser("seed-assets", help="Nạp danh mục mã từ tệp JSON (idempotent).")
+    seed.add_argument("--file", required=True, help="Đường dẫn tệp JSON có khóa assets[].")
     args = parser.parse_args(argv)
     if args.command == "create-admin":
         return create_admin(args.email)
     if args.command == "import-prices":
         return import_prices(args.file, simulated=args.simulated)
+    if args.command == "seed-assets":
+        return seed_assets(Path(args.file))
     return 2
 
 

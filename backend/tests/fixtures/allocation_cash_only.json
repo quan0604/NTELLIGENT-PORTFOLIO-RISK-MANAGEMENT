@@ -1,0 +1,25 @@
+{
+  "case": "positive_cash_only_portfolio_weight_is_one_hundred_percent",
+  "currency": "USD",
+  "calendar": "XNYS",
+  "as_of": "2026-10-14",
+  "events": [
+    {
+      "sequence": 1,
+      "date": "2026-10-13",
+      "type": "deposit",
+      "amount": "250.00"
+    }
+  ],
+  "expected": {
+    "cash": "250.00",
+    "positions": {},
+    "nav": "250.00",
+    "cash_weight_percent": "100.00",
+    "largest_position_symbol": null,
+    "status": "ok"
+  },
+  "calculation": [
+    "Không có vị thế; NAV bằng cash=250 USD. Tỷ trọng tiền mặt=250/250×100=100.00%; không có mã cho trường vị thế lớn nhất."
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "case": "insufficient_cash_first_negative_same_day",
+  "currency": "USD",
+  "calendar": "XNYS",
+  "sessions": [
+    "2026-10-13",
+    "2026-10-14",
+    "2026-10-15"
+  ],
+  "opening_cash": "0.00",
+  "events": [
+    {
+      "sequence": 1,
+      "date": "2026-10-14",
+      "type": "buy",
+      "symbol": "DEMO",
+      "quantity": "5",
+      "price": "100.00",
+      "fee": "2.00"
+    },
+    {
+      "sequence": 2,
+      "date": "2026-10-14",
+      "type": "deposit",
+      "amount": "1000.00"
+    }
+  ],
+  "expected": {
+    "error_code": "insufficient_cash",
+    "first_negative_transaction": {
+      "date": "2026-10-14",
+      "sequence": 1,
+      "type": "buy",
+      "cash_before": "0.00",
+      "cash_after": "-502.00"
+    },
+    "later_same_day_event_not_used_to_hide_error": {
+      "date": "2026-10-14",
+      "sequence": 2,
+      "type": "deposit",
+      "amount": "1000.00"
+    }
+  },
+  "calculation": [
+    "Replay same-day events in ascending sequence. At sequence 1, required cash is 5×100+2=502 USD.",
+    "Cash changes from 0.00 to -502.00 at date 2026-10-14, sequence 1; this is the first negative point and returns insufficient_cash.",
+    "The later sequence 2 deposit does not change which transaction first caused the negative balance. Engine error includes both date and sequence."
+  ]
+}

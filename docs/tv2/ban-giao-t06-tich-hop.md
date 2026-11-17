@@ -21,7 +21,7 @@
 
 | Thành phần | Vị trí | Vai trò |
 |---|---|---|
-| Migration 0002 | `backend/migrations/versions/0002_market_data.py` | Tạo `assets`, `price_sync_runs`, `price_history`. Downgrade được. |
+| Migration 0003 | `backend/migrations/versions/0003_market_data.py` | Tạo `price_sync_runs`, `price_history` trên nền `0002_transactions` (T08, tạo `assets`). Downgrade được. Xem `ban-giao-ghep-t06-t08.md`. |
 | Mô hình | `backend/app/db/models.py` (`Asset`, `PriceSyncRun`, `PriceHistory`) | Khớp migration. Test `compare_metadata` kiểm tra. |
 | Kho | `backend/app/market_data/sql_repository.py` (`SqlPriceHistoryRepository`) | Ánh xạ `symbol -> asset_id`, upsert theo `(asset_id, session_date)`, đếm inserted/updated/unchanged. |
 | Dịch vụ | `backend/app/market_data/service.py` (`run_csv_import`, `ensure_catalog_assets`) | Ghi lượt nhập và lô giá trong một giao dịch. |
@@ -150,6 +150,8 @@ QA độc lập trên `b1185a4` báo hai sai lệch với ERD, chưa có trong m
 - **`assets.currency` thiếu `CHECK (currency = 'USD')`, trái ERD.** Đã thêm `ck_assets_currency_usd` vào migration và model. PostgreSQL từ chối `EUR`.
 
 Migration `0002` được sửa tại chỗ, không thêm `0003`, vì nhánh chưa push và chưa có DB nào ngoài môi trường cục bộ. Mọi DB đã chạy `0002` cũ phải tạo lại trước khi chạy `upgrade head`.
+
+Lưu ý sau ghép với T08: khi ghép, `0002` của T08 đã được công bố nên giữ nguyên, và các bảng giá chuyển sang `0003` (xem `ban-giao-ghep-t06-t08.md`). Tên ràng buộc `ck_assets_currency_usd` ở đoạn trên trở thành `ck_assets_currency` theo migration T08.
 
 Ca hồi quy: `tests/test_market_data_catalog.py` (ba ca, không cần PostgreSQL) và bốn ca PostgreSQL trong `tests/test_market_data_pg.py` (mã `sector: null` đi từ catalog đến DB, nhập giá cho mã đó, USD được lưu, EUR bị từ chối).
 

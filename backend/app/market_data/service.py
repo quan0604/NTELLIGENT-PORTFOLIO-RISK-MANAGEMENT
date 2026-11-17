@@ -47,7 +47,11 @@ class ImportRunReport:
 
 
 def ensure_catalog_assets(db: Session, catalog: Mapping[str, CatalogAsset]) -> None:
-    """Nạp hoặc cập nhật danh mục vào bảng assets. Gọi lại nhiều lần vẫn an toàn."""
+    """Thêm các mã còn thiếu vào bảng assets. Mã đã có giữ nguyên metadata.
+
+    Bảng assets là danh mục dùng chung, nạp bằng seed-assets (T08). Lệnh nạp giá không được ghi đè
+    ngành hay sàn của mã đã có, nếu không SPY sẽ mất sector NULL. Gọi lại nhiều lần vẫn an toàn.
+    """
     for asset in catalog.values():
         stmt = pg_insert(Asset).values(
             symbol=asset.symbol,
@@ -58,19 +62,7 @@ def ensure_catalog_assets(db: Session, catalog: Mapping[str, CatalogAsset]) -> N
             exchange=asset.exchange,
             is_active=True,
         )
-        db.execute(
-            stmt.on_conflict_do_update(
-                index_elements=[Asset.symbol],
-                set_={
-                    "name": stmt.excluded.name,
-                    "asset_type": stmt.excluded.asset_type,
-                    "sector": stmt.excluded.sector,
-                    "currency": stmt.excluded.currency,
-                    "exchange": stmt.excluded.exchange,
-                    "is_active": stmt.excluded.is_active,
-                },
-            )
-        )
+        db.execute(stmt.on_conflict_do_nothing(index_elements=[Asset.symbol]))
 
 
 def _status_for(batch: ParsedPriceBatch) -> str:

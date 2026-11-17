@@ -500,7 +500,7 @@ def test_database_stores_usd_asset_with_null_sector(db_session: Session) -> None
 
 def test_database_rejects_non_usd_currency_even_outside_orm(db_session: Session) -> None:
     _seed_assets(db_session)
-    with pytest.raises(IntegrityError, match="ck_assets_currency_usd"):
+    with pytest.raises(IntegrityError, match="ck_assets_currency"):
         db_session.execute(
             text(
                 "INSERT INTO assets (symbol, name, asset_type, sector, currency, exchange, is_active) "
@@ -513,3 +513,19 @@ def test_database_rejects_non_usd_currency_even_outside_orm(db_session: Session)
         Asset(symbol="EURY", name="Mã EUR", asset_type="stock", sector="Gold", currency="EUR", exchange="NYSE", is_active=True),
     )
     assert db_session.scalar(select(Asset.symbol).where(Asset.symbol.in_(["EURX", "EURY"]))) is None
+
+
+def test_price_import_keeps_seeded_asset_metadata(db_session: Session) -> None:
+    # Danh mục seed-assets (T08) có SPY sector NULL, sàn ARCX. Danh mục demo của T06 ghi SPY là
+    # "Broad Market", sàn NYSE Arca. Nạp giá không được ghi đè metadata đã có.
+    db_session.execute(
+        text(
+            "INSERT INTO assets (symbol, name, asset_type, sector, currency, exchange, is_active) "
+            "VALUES ('SPY', 'SPDR S&P 500 ETF', 'etf', NULL, 'USD', 'ARCX', true)"
+        )
+    )
+    db_session.commit()
+    ensure_catalog_assets(db_session, load_demo_catalog())
+    db_session.commit()
+    stored = db_session.execute(text("SELECT sector IS NULL, exchange FROM assets WHERE symbol = 'SPY'")).one()
+    assert stored == (True, "ARCX")

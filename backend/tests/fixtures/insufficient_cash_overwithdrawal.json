@@ -1,0 +1,52 @@
+{
+  "case": "withdrawal_exceeds_available_cash",
+  "currency": "USD",
+  "calendar": "XNYS",
+  "sessions": [
+    "2026-10-13",
+    "2026-10-14"
+  ],
+  "opening_cash": "0.00",
+  "events": [
+    {
+      "sequence": 1,
+      "date": "2026-10-13",
+      "type": "deposit",
+      "amount": "100.00"
+    },
+    {
+      "sequence": 2,
+      "date": "2026-10-14",
+      "type": "withdrawal",
+      "amount": "130.00"
+    }
+  ],
+  "expected": {
+    "error": {
+      "code": "insufficient_cash",
+      "field": "amount",
+      "date": "2026-10-14",
+      "trade_date": "2026-10-14",
+      "sequence": 2,
+      "transaction_id": null,
+      "cash_before": "100.00",
+      "requested_withdrawal": "130.00",
+      "shortfall": "30.00"
+    },
+    "rejected_transaction": {
+      "accepted": false,
+      "date": "2026-10-14",
+      "sequence": 2
+    },
+    "ledger_after_rejection": {
+      "stored_transaction_count": 1,
+      "cash": "100.00",
+      "positions": {},
+      "realized_pnl": "0.00"
+    }
+  },
+  "calculation": [
+    "Trước lệnh rút, cash=100.00. Yêu cầu rút 130.00 làm thiếu 30.00 USD.",
+    "Từ chối sequence 2; không ghi giao dịch và giữ nguyên cash=100.00, không có vị thế."
+  ]
+}

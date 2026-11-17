@@ -28,9 +28,8 @@ from tests.conftest import (
 
 pytestmark = pytest.mark.postgres
 
-FIVE_TABLES = {"users", "sessions", "risk_profiles", "portfolios", "audit_logs"}
-MARKET_TABLES = {"assets", "price_sync_runs", "price_history"}
-ALL_TABLES = FIVE_TABLES | MARKET_TABLES
+CORE_TABLES = {"users", "sessions", "risk_profiles", "portfolios", "audit_logs"}
+ALL_TABLES = CORE_TABLES | {"assets", "transactions", "price_sync_runs", "price_history"}
 
 
 @pytest.fixture

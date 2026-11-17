@@ -9,7 +9,9 @@ Kiểm tra:
 1. openapi.yaml là OpenAPI 3.1 hợp lệ và operationId không trùng.
 2. Mọi ví dụ nhúng trong openapi.yaml khớp schema của nó.
 3. Mọi ví dụ trong mau/*.json khớp schema theo operationId và mã HTTP. Ví dụ 422 phải có
-   thân yêu cầu thật sự không hợp lệ, các mã khác phải có thân yêu cầu hợp lệ.
+   thân yêu cầu thật sự không hợp lệ, trừ 422 do quy tắc nghiệp vụ (BUSINESS_422, ví dụ
+   non_trading_session) thì thân yêu cầu phải hợp lệ theo schema. Các mã khác phải có thân yêu cầu
+   hợp lệ. Header Idempotency-Key trong ví dụ phải khớp pattern của hợp đồng.
 4. dashboard-mau.json không dùng trường nào ngoài schema Valuation.
 5. Endpoint đánh dấu x-status: implemented khớp đúng các route đang chạy trong FastAPI.
 
@@ -23,6 +25,7 @@ Windows cp1258, không cần đặt PYTHONUTF8 hay PYTHONIOENCODING.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -36,6 +39,10 @@ ROOT = HERE.parent.parent
 OPENAPI_PATH = HERE / "openapi.yaml"
 BASE = "urn:openapi"
 METHODS = ("get", "post", "put", "patch", "delete")
+# 422 do quy tắc nghiệp vụ: thân yêu cầu vẫn hợp lệ theo schema. Nhận diện bằng mã chi tiết
+# trong BUSINESS_422, hoặc bằng "nghiep_vu": true trên ví dụ (dùng cho out_of_range của tích
+# quantity × price, vì out_of_range cũng xuất hiện ở lỗi schema như hồ sơ rủi ro).
+BUSINESS_422 = {"non_trading_session"}
 errors: list[str] = []
 
 
@@ -157,6 +164,10 @@ def main() -> int:
                 fail(f"{label}: operationId không tồn tại")
                 continue
             _, _, op, op_ptr = operations[op_id]
+            idem_pattern = doc["components"]["parameters"]["IdempotencyKey"]["schema"]["pattern"]
+            key = ex.get("headers", {}).get("Idempotency-Key")
+            if key is not None and not re.fullmatch(idem_pattern, key):
+                fail(f"{label}: Idempotency-Key {key!r} không khớp pattern {idem_pattern}")
             resp = op["responses"].get(str(status))
             if resp is None:
                 fail(f"{label}: openapi.yaml không khai báo mã {status} cho {op_id}")
@@ -177,7 +188,12 @@ def main() -> int:
                     fail(f"{label}: {op_id} không nhận thân yêu cầu")
                     continue
                 req_errors = problems(make_validator(registry, req_ptr), ex["request"])
-                if status == 422 and not req_errors:
+                details = ex.get("response", {}).get("error", {}).get("details", [])
+                business = ex.get("nghiep_vu", False) or any(d.get("code") in BUSINESS_422 for d in details)
+                if status == 422 and business:
+                    for msg in req_errors:
+                        fail(f"{label} · yêu cầu phải hợp lệ theo schema: {msg}")
+                elif status == 422 and not req_errors:
                     fail(f"{label}: ví dụ 422 nhưng thân yêu cầu hợp lệ theo schema")
                 if status != 422 and req_errors:
                     for msg in req_errors:

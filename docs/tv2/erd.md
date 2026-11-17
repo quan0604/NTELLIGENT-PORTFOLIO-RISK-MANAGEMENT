@@ -83,6 +83,8 @@ erDiagram
         numeric amount
         numeric fee
         text note
+        text idempotency_key "thiết kế, nullable"
+        text request_fingerprint "thiết kế, nullable"
         uuid created_by FK
         timestamptz created_at
     }
@@ -199,7 +201,11 @@ Sổ giao dịch, **chỉ thêm**, không sửa tại chỗ trong bản cốt l�
 | `sequence` | `UNIQUE (portfolio_id, sequence)`. Cấp phát dưới khóa danh mục. Giữ thứ tự ghi cho các giao dịch cùng ngày. |
 | `type` | `deposit`, `withdrawal`, `buy`, `sell`, `fee`, `dividend`. |
 | `asset_id` | Khóa ngoại tới `assets`. |
-| `quantity`, `price`, `amount`, `fee` | `NUMERIC(24,8)`. Không dùng `float`. |
+| `quantity`, `price`, `amount`, `fee` | `NUMERIC(24,8)`. Không dùng `float`. API giới hạn chặt hơn cột: `quantity` tối đa 6 chữ số thập phân, `price` 4, `amount` 2, `fee` 2, phần nguyên tối đa 12 chữ số. Cột giữ được cả hai. Cột `NUMERIC(24,8)` rộng hơn giới hạn API để chừa chỗ cho thay đổi sau; API chặt hơn cột là chủ đích. |
+| `idempotency_key` | **Thiết kế, nullable.** Khóa do header `Idempotency-Key` gửi lên, 8–64 ký tự `[A-Za-z0-9_-]`. `UNIQUE (portfolio_id, idempotency_key)` dạng chỉ mục từng phần với `WHERE idempotency_key IS NOT NULL`, nên giao dịch không gửi khóa không bị ràng buộc. |
+| `request_fingerprint` | **Thiết kế, nullable.** Băm của nội dung yêu cầu đã chuẩn hóa, lưu cùng `idempotency_key`. Cùng khóa, cùng băm: trả kết quả cũ (201, `Idempotent-Replayed: true`). Cùng khóa, khác băm: 409 `idempotency_key_reused`. |
+
+Hai cột `idempotency_key` và `request_fingerprint` và chỉ mục trên đã có trong migration `0002` (T08), khớp mô hình `Transaction` trong `backend/app/db/models.py`.
 
 Ràng buộc `CHECK` theo loại, để cơ sở dữ liệu tự chặn dữ liệu sai dù API có lỗi:
 

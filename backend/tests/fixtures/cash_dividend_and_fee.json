@@ -1,0 +1,35 @@
+{
+  "case": "cash_dividend_and_standalone_fee",
+  "currency": "USD",
+  "calendar": "XNYS",
+  "sessions": ["2026-10-13", "2026-10-14", "2026-10-15"],
+  "events": [
+    {"sequence": 1, "date": "2026-10-13", "type": "deposit", "amount": "100.00"},
+    {"sequence": 2, "date": "2026-10-14", "type": "buy", "symbol": "DEMO", "quantity": "2", "price": "20.00", "fee": "0.00"},
+    {"sequence": 3, "date": "2026-10-15", "type": "dividend", "symbol": "DEMO", "amount": "6.00"},
+    {"sequence": 4, "date": "2026-10-15", "type": "fee", "amount": "2.00"}
+  ],
+  "prices": [
+    {"symbol": "DEMO", "date": "2026-10-14", "close": "20.00", "source": "fixture"},
+    {"symbol": "DEMO", "date": "2026-10-15", "close": "20.00", "source": "fixture"}
+  ],
+  "expected": {
+    "cash_after_dividend": "66.00",
+    "cash": "64.00",
+    "quantity": "2",
+    "cost_basis": "40.00",
+    "realized_pnl": "0.00",
+    "unrealized_pnl": "0.00",
+    "nav": "104.00",
+    "net_cash_flow": "0.00",
+    "daily_return": "4.00",
+    "twr": "4.00",
+    "return_unit": "percent"
+  },
+  "calculation": [
+    "Sau mua, tiền mặt = 100 - 2 × 20 = 60 và NAV = 60 + 40 = 100.",
+    "Sau cổ tức, tiền mặt = 60 + 6 = 66. Sau phí riêng còn 66 - 2 = 64.",
+    "Giữ 2 cổ phần, giá vốn 40. Lãi/lỗ bán và chênh lệch định giá đều bằng 0.",
+    "NAV = 64 + 40 = 104. Dòng vốn ngoài bằng 0 nên lợi suất phiên = (104 - 0) / 100 - 1 = 4%."
+  ]
+}

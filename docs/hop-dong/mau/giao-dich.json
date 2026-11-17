@@ -1,0 +1,253 @@
+{
+  "mo_ta": "Phản hồi mẫu cho ghi giao dịch (T08). Kịch bản: danh mục đã có nạp 1.000 USD ngày 2026-10-13. Mua 5 DEMO giá 100 USD, phí 2 USD ngày 2026-10-14 gửi kèm Idempotency-Key. Gửi lại cùng khóa và cùng nội dung được trả kết quả cũ kèm Idempotent-Replayed. Rút 500 USD chèn lùi ngày 2026-10-13 làm giao dịch mua cũ thiếu 2.00 USD. Dùng cùng khóa với nội dung khác bị từ chối. Nạp 500 USD ngày thứ Bảy 2026-10-17 được nhận với ngày gốc, ghi nhận ở phiên XNYS kế tiếp. Lệnh mua ngày 2026-09-07 (Ngày Lao động) bị từ chối vì không phải phiên.",
+  "examples": [
+    {
+      "name": "Mua có Idempotency-Key",
+      "operationId": "createTransaction",
+      "status": 201,
+      "headers": {
+        "Idempotency-Key": "buy-20261014-demo-01"
+      },
+      "request": {
+        "type": "buy",
+        "trade_date": "2026-10-14",
+        "symbol": "DEMO",
+        "quantity": "5",
+        "price": "100.00",
+        "fee": "2.00"
+      },
+      "response": {
+        "id": "7d1e0c11-0c9b-4c35-a9f0-1e1d4a6c0b02",
+        "sequence": 2,
+        "trade_date": "2026-10-14",
+        "type": "buy",
+        "symbol": "DEMO",
+        "quantity": "5",
+        "price": "100.00",
+        "amount": null,
+        "fee": "2.00",
+        "note": null,
+        "created_at": "2026-10-14T09:00:00Z"
+      }
+    },
+    {
+      "name": "Gửi lại cùng khóa, cùng nội dung",
+      "operationId": "createTransaction",
+      "status": 201,
+      "headers": {
+        "Idempotency-Key": "buy-20261014-demo-01",
+        "Idempotent-Replayed": "true"
+      },
+      "request": {
+        "type": "buy",
+        "trade_date": "2026-10-14",
+        "symbol": "DEMO",
+        "quantity": "5",
+        "price": "100.00",
+        "fee": "2.00"
+      },
+      "response": {
+        "id": "7d1e0c11-0c9b-4c35-a9f0-1e1d4a6c0b02",
+        "sequence": 2,
+        "trade_date": "2026-10-14",
+        "type": "buy",
+        "symbol": "DEMO",
+        "quantity": "5",
+        "price": "100.00",
+        "amount": null,
+        "fee": "2.00",
+        "note": null,
+        "created_at": "2026-10-14T09:00:00Z"
+      }
+    },
+    {
+      "name": "Cùng khóa, khác nội dung",
+      "operationId": "createTransaction",
+      "status": 409,
+      "headers": {
+        "Idempotency-Key": "buy-20261014-demo-01"
+      },
+      "request": {
+        "type": "buy",
+        "trade_date": "2026-10-14",
+        "symbol": "DEMO",
+        "quantity": "6",
+        "price": "100.00",
+        "fee": "2.00"
+      },
+      "response": {
+        "error": {
+          "code": "idempotency_key_reused",
+          "message": "Khóa này đã dùng cho một giao dịch khác trong danh mục.",
+          "details": [],
+          "request_id": "req_01JCAAAAA10"
+        }
+      }
+    },
+    {
+      "name": "Rút chèn lùi ngày làm giao dịch cũ thiếu tiền",
+      "operationId": "createTransaction",
+      "status": 409,
+      "request": {
+        "type": "withdrawal",
+        "trade_date": "2026-10-13",
+        "amount": "500.00"
+      },
+      "response": {
+        "error": {
+          "code": "insufficient_cash",
+          "message": "Giao dịch này làm giao dịch cũ bị âm tiền mặt.",
+          "details": [
+            {
+              "field": "amount",
+              "code": "insufficient_cash",
+              "message": "Giao dịch cũ mua DEMO ngày 2026-10-14 thiếu 2.00 USD tiền mặt.",
+              "transaction_id": "7d1e0c11-0c9b-4c35-a9f0-1e1d4a6c0b02",
+              "sequence": 2,
+              "trade_date": "2026-10-14",
+              "shortfall": "2.00"
+            }
+          ],
+          "request_id": "req_01JCAAAAA9"
+        }
+      }
+    },
+    {
+      "name": "Lệnh mua thiếu tiền (field là quantity)",
+      "operationId": "createTransaction",
+      "status": 409,
+      "request": {
+        "type": "buy",
+        "trade_date": "2026-10-14",
+        "symbol": "DEMO",
+        "quantity": "10",
+        "price": "100.00",
+        "fee": "2.00"
+      },
+      "response": {
+        "error": {
+          "code": "insufficient_cash",
+          "message": "Tiền mặt không đủ để mua.",
+          "details": [
+            {
+              "field": "quantity",
+              "code": "insufficient_cash",
+              "message": "Thiếu 504.00 USD tiền mặt vào ngày 2026-10-14.",
+              "transaction_id": null,
+              "sequence": null,
+              "trade_date": "2026-10-14",
+              "shortfall": "504.00"
+            }
+          ],
+          "request_id": "req_01JCAAAAA6"
+        }
+      }
+    },
+    {
+      "name": "Nạp tiền thứ Bảy được nhận",
+      "operationId": "createTransaction",
+      "status": 201,
+      "request": {
+        "type": "deposit",
+        "trade_date": "2026-10-17",
+        "amount": "500.00"
+      },
+      "response": {
+        "id": "7d1e0c11-0c9b-4c35-a9f0-1e1d4a6c0b03",
+        "sequence": 3,
+        "trade_date": "2026-10-17",
+        "type": "deposit",
+        "symbol": null,
+        "quantity": null,
+        "price": null,
+        "amount": "500.00",
+        "fee": "0.00",
+        "note": null,
+        "created_at": "2026-10-17T09:00:00Z"
+      }
+    },
+    {
+      "name": "Tích quantity × price vượt 1.000.000.000.000 USD",
+      "nghiep_vu": true,
+      "operationId": "createTransaction",
+      "status": 422,
+      "request": {
+        "type": "buy",
+        "trade_date": "2026-10-14",
+        "symbol": "DEMO",
+        "quantity": "999999999999",
+        "price": "999999999999",
+        "fee": "2.00"
+      },
+      "response": {
+        "error": {
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
+          "details": [
+            {
+              "field": "quantity",
+              "code": "out_of_range",
+              "message": "Quantity × price phải từ 0,01 đến 1.000.000.000.000 USD. Hiện là khoảng 1 × 10^24 USD."
+            }
+          ],
+          "request_id": "req_01JCAAAAB10"
+        }
+      }
+    },
+    {
+      "name": "Tích quantity × price dưới 0,01 USD",
+      "nghiep_vu": true,
+      "operationId": "createTransaction",
+      "status": 422,
+      "request": {
+        "type": "buy",
+        "trade_date": "2026-10-14",
+        "symbol": "DEMO",
+        "quantity": "0.000001",
+        "price": "0.0001",
+        "fee": "0.00"
+      },
+      "response": {
+        "error": {
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
+          "details": [
+            {
+              "field": "quantity",
+              "code": "out_of_range",
+              "message": "Quantity × price phải từ 0,01 đến 1.000.000.000.000 USD. Hiện là 0.0000000001 USD."
+            }
+          ],
+          "request_id": "req_01JCAAAAB11"
+        }
+      }
+    },
+    {
+      "name": "Mua vào ngày Lao động, không phải phiên",
+      "operationId": "createTransaction",
+      "status": 422,
+      "request": {
+        "type": "buy",
+        "trade_date": "2026-09-07",
+        "symbol": "DEMO",
+        "quantity": "5",
+        "price": "100.00",
+        "fee": "2.00"
+      },
+      "response": {
+        "error": {
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
+          "details": [
+            {
+              "field": "trade_date",
+              "code": "non_trading_session",
+              "message": "2026-09-07 là Ngày Lao động, không phải phiên XNYS. Lệnh mua chỉ nhận trong phiên."
+            }
+          ],
+          "request_id": "req_01JCAAAAB9"
+        }
+      }
+    }
+  ]
+}

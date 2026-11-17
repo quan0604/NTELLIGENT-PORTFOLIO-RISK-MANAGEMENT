@@ -1,15 +1,12 @@
-"""Tạo 3 bảng của T06: assets, price_sync_runs, price_history.
+"""Tạo 2 bảng giá của T06 trên nền revision 0002 (T08): price_sync_runs, price_history.
 
-Revision ID: 0002
-Revises: 0001
-Create Date: 2026-11-16
+Revision ID: 0003
+Revises: 0002
 
-Khớp app/db/models.py và docs/tv2/erd.md. Thêm ràng buộc so với ERD:
-- uq_price_history_asset_session: khóa duy nhất (asset_id, session_date) do PostgreSQL thực thi.
+Bảng assets đã được tạo bởi 0002_transactions (T08), không tạo lại ở đây. Ràng buộc assets (sector NULL,
+currency chỉ USD) do 0002 thực thi. Thêm so với ERD, do PostgreSQL thực thi:
+- uq_price_history_asset_session: khóa duy nhất (asset_id, session_date).
 - ck_price_history_fixture_simulated: dòng nguồn fixture bắt buộc is_simulated = true.
-- ck_assets_symbol_upper: symbol luôn viết hoa, để ánh xạ symbol -> asset_id không mơ hồ.
-- assets.sector cho phép NULL (ERD: tài sản không có ngành). Mã không có ngành được lưu là SQL NULL, không phải chuỗi.
-- ck_assets_currency_usd: currency = 'USD' (ERD). Bản ghi khác USD bị PostgreSQL từ chối.
 """
 
 from collections.abc import Sequence
@@ -18,29 +15,13 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision: str = "0002"
-down_revision: str | None = "0001"
+revision: str = "0003"
+down_revision: str | None = "0002"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    op.create_table(
-        "assets",
-        sa.Column("id", sa.BigInteger(), primary_key=True, autoincrement=True),
-        sa.Column("symbol", sa.Text(), nullable=False),
-        sa.Column("name", sa.Text(), nullable=False),
-        sa.Column("asset_type", sa.Text(), nullable=False),
-        sa.Column("sector", sa.Text(), nullable=True),
-        sa.Column("currency", sa.CHAR(3), nullable=False),
-        sa.Column("exchange", sa.Text(), nullable=False),
-        sa.Column("is_active", sa.Boolean(), nullable=False, server_default="true"),
-        sa.UniqueConstraint("symbol", name="uq_assets_symbol"),
-        sa.CheckConstraint("symbol = upper(symbol)", name="ck_assets_symbol_upper"),
-        sa.CheckConstraint("asset_type IN ('stock', 'etf', 'gold_etf')", name="ck_assets_asset_type"),
-        sa.CheckConstraint("currency = 'USD'", name="ck_assets_currency_usd"),
-    )
-
     op.create_table(
         "price_sync_runs",
         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
@@ -99,7 +80,7 @@ def upgrade() -> None:
     )
 
 
+
 def downgrade() -> None:
     op.drop_table("price_history")
     op.drop_table("price_sync_runs")
-    op.drop_table("assets")

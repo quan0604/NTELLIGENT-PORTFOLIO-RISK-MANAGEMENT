@@ -142,7 +142,7 @@ Tạo tên trùng, không phân biệt chữ hoa: `"danh mục DÀI HẠN"` tr�
 
 ### Bước 5. Tài khoản B không thấy danh mục của A
 
-Đây là ca quan trọng nhất về phân tách dữ liệu. Kết quả đúng ở mọi lệnh dưới đây: `404 not_found`, cùng hình dạng với mã không tồn tại.
+Đây là ca quan trọng nhất về phân tách dữ liệu. Kết quả đúng: lệnh đầu tiên (danh sách của B) trả `200` với `items: []`. Ba lệnh còn lại nhắm vào danh mục của A hoặc một ID không tồn tại, đều trả `404 not_found` cùng hình dạng.
 
 ```powershell
 Invoke-Api GET /portfolios $null $sessB

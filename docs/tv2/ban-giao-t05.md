@@ -53,6 +53,8 @@ Không có thay đổi phá vỡ. Cụ thể:
 - Mười thao tác T05 chuyển từ `planned` sang `implemented`.
 - Thêm bốn mã chi tiết lỗi trong `ErrorDetail`: `too_long`, `invalid_choice`, `unknown_field`, `same_as_email`. Client cũ bỏ qua mã lạ được.
 - Đoạn giới thiệu trong `openapi.yaml` nói rõ health và mười thao tác T05 đã chạy.
+- Sau các vòng QA, thêm mã chi tiết `invalid_characters` (chuỗi chứa ký tự điều khiển, ký tự đảo chiều hoặc surrogate), thêm phản hồi `403 csrf_failed` cho `registerUser` và `loginUser` (Origin không hợp lệ), kèm ví dụ trong `docs/hop-dong/mau/`. Trường enum luôn trả `invalid_choice` (hoặc `invalid_format` với surrogate), không trả `invalid_characters`.
+- Ràng buộc `pattern` của `loss_tolerance_pct` dùng `[0-9]`, không nhận chữ số Unicode.
 
 Mã lỗi đầy đủ và cách giao diện xử lý: xem [thu-api-t05.md](./thu-api-t05.md), mục 5.
 
