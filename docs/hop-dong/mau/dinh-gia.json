@@ -540,6 +540,83 @@
       }
     },
     {
+      "name": "Hiệu suất ALL: ngày chốt sớm hơn giao dịch đầu tiên",
+      "operationId": "getPerformance",
+      "status": 200,
+      "ghi_chu": "Kịch bản A hỏi as_of = 2026-10-09 (thứ Sáu, là phiên). Giao dịch đầu tiên là nạp 1.000 ngày 13/10, nên sổ tại ngày chốt rỗng. Kỳ ALL không thể bắt đầu sau as_of, nên start = end = as_of. Không có điểm nào trong series. Phiên liền trước là 08/10 với NAV 0,00. Không dùng giá nào nên price_source là null và is_simulated là false. Không phải lỗi 422.",
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "currency": "USD",
+        "as_of": "2026-10-09",
+        "period": {
+          "type": "ALL",
+          "start": "2026-10-09",
+          "end": "2026-10-09"
+        },
+        "price_source": null,
+        "is_simulated": false,
+        "data_status": "no_data",
+        "data_reason": "no_transactions",
+        "twr": {
+          "value": null,
+          "unit": "percent",
+          "status": "no_data",
+          "reason": "no_transactions",
+          "observations": 0
+        },
+        "net_cash_flow_total": "0.00",
+        "baseline": {
+          "date": "2026-10-08",
+          "nav": "0.00"
+        },
+        "series": [],
+        "missing_prices": [],
+        "missing_prices_total": 0
+      }
+    },
+    {
+      "name": "Hiệu suất ALL: kỳ chỉ có phiên cấp vốn đầu tiên",
+      "operationId": "getPerformance",
+      "status": 200,
+      "ghi_chu": "Kịch bản A hỏi as_of = 2026-10-13, kỳ ALL. Chỉ có nạp 1.000 ngày 13/10, chưa mua gì nên không dùng giá nào. NAV 13/10 = 1.000,00, dòng vốn ròng 1.000,00. NAV phiên liền trước (12/10) bằng 0 nên daily_return là null và TWR không có giá trị (no_data / no_nav_baseline), observations là 0.",
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "currency": "USD",
+        "as_of": "2026-10-13",
+        "period": {
+          "type": "ALL",
+          "start": "2026-10-13",
+          "end": "2026-10-13"
+        },
+        "price_source": null,
+        "is_simulated": false,
+        "data_status": "no_data",
+        "data_reason": "no_nav_baseline",
+        "twr": {
+          "value": null,
+          "unit": "percent",
+          "status": "no_data",
+          "reason": "no_nav_baseline",
+          "observations": 0
+        },
+        "net_cash_flow_total": "1000.00",
+        "baseline": {
+          "date": "2026-10-12",
+          "nav": "0.00"
+        },
+        "series": [
+          {
+            "date": "2026-10-13",
+            "nav": "1000.00",
+            "net_cash_flow": "1000.00",
+            "daily_return": null
+          }
+        ],
+        "missing_prices": [],
+        "missing_prices_total": 0
+      }
+    },
+    {
       "name": "Hiệu suất ALL: NAV về 0 rồi nạp vốn lại",
       "operationId": "getPerformance",
       "status": 200,
