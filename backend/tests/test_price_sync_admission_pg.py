@@ -181,27 +181,40 @@ def test_second_creation_waits_on_the_advisory_lock_before_checking_running_runs
 
 
 # ----------------------------------------------------------------- 2. nguồn khóa nhà cung cấp
-def test_provider_key_comes_from_server_config_and_a_body_key_is_ignored(sync_env: dict[str, Any]) -> None:
+def test_provider_key_comes_from_server_config_and_a_body_key_is_refused(sync_env: dict[str, Any]) -> None:
     env = sync_env
     recorder = _KeyRecorder(_payload("AAPL", [("2026-10-13", "102.50")]))
     env["app"].dependency_overrides[provider_hooks] = lambda: ProviderHooks(
         transport=recorder, sleeper=lambda _seconds: None
     )
 
-    accepted = _post(env, {**ONE_DAY, "api_key": BODY_KEY})
+    # Khóa trong thân bị từ chối (S10: additionalProperties false): 422 unknown_field ở đúng trường api_key.
+    # Không gọi nhà cung cấp, không tạo lượt.
+    rows_before = len(run_rows(env["db"]))
+    refused_body = _post(env, {**ONE_DAY, "api_key": BODY_KEY})
+    assert refused_body.status_code == 422, refused_body.text
+    detail = refused_body.json()["error"]["details"]
+    assert [(item["field"], item["code"]) for item in detail] == [("api_key", "unknown_field")]
+    assert BODY_KEY not in refused_body.text
+    assert recorder.calls == []
+    assert len(run_rows(env["db"])) == rows_before
+
+    # Yêu cầu hợp lệ (không có khóa trong thân): 202, và mọi lần gọi nhà cung cấp dùng khóa cấu hình.
+    accepted = _post(env, ONE_DAY)
     assert accepted.status_code == 202
     assert_matches_contract(ADMIN_POST, 202, accepted)
     assert recorder.every_call_uses(CONFIG_KEY) is True
     assert recorder.any_call_carries(BODY_KEY) is False
 
-    # Không có khóa trong cấu hình: vẫn 503, dù thân yêu cầu có khóa. Không gọi nhà cung cấp, không tạo lượt.
+    # Không có khóa trong cấu hình: 503, không gọi nhà cung cấp, không tạo lượt mới.
     rows_before = len(run_rows(env["db"]))
+    calls_before = len(recorder.calls)
     without_key(env)
-    refused = _post(env, {**ONE_DAY, "api_key": BODY_KEY})
+    refused = _post(env, ONE_DAY)
     assert refused.status_code == 503
     assert refused.json()["error"]["code"] == "price_provider_not_configured"
     assert_matches_contract(ADMIN_POST, 503, refused)
-    assert len(recorder.calls) == 1
+    assert len(recorder.calls) == calls_before
     assert len(run_rows(env["db"])) == rows_before
 
 

@@ -200,14 +200,16 @@ Lượt đầu không gọi nhà cung cấp (tác vụ nền được thay bằn
 
 ### 11.2 Nguồn khóa nhà cung cấp
 
-`test_provider_key_comes_from_server_config_and_a_body_key_is_ignored`. Khóa cấu hình và khóa đặt trong thân yêu cầu là hai giá trị giả khác nhau. Kết quả đối chiếu:
+`test_provider_key_comes_from_server_config_and_a_body_key_is_refused`. Khóa cấu hình và khóa đặt trong thân yêu cầu là hai giá trị giả khác nhau. Kết quả đối chiếu:
 
 | Khẳng định | Kết quả |
 |---|---|
-| Yêu cầu có khóa trong thân trả `202`, đúng hợp đồng | đúng |
+| Khóa trong thân: `422 unknown_field` ở trường `api_key` (S10, `additionalProperties: false`), không gọi nhà cung cấp, không tạo lượt, khóa không có trong phản hồi | đúng |
+| Yêu cầu hợp lệ (không có khóa trong thân): `202`, đúng hợp đồng | đúng |
 | Mọi lần gọi transport dùng header `Authorization` của khóa cấu hình | đúng |
-| Khóa trong thân không xuất hiện trong header hay URL của lần gọi nào | đúng |
-| Không có khóa cấu hình, thân có khóa: `503 price_provider_not_configured`, không gọi nhà cung cấp, không tạo lượt | đúng |
+| Không có khóa cấu hình: `503 price_provider_not_configured`, không gọi nhà cung cấp, không tạo lượt | đúng |
+
+Test này đã sửa theo S10: bản gốc trên `d4dbd95` kỳ vọng `202` khi thân có khóa. Sau khi gộp `9c4933c` (từ chối trường lạ) nó đỏ với `422`, nên đã đổi kỳ vọng sang `422 unknown_field`. Tên test đổi từ `..._is_ignored` thành `..._is_refused`.
 
 ### 11.3 Ví dụ 422 `not_xnys_session`
 
@@ -222,7 +224,7 @@ Mô tả `POST /admin/price-sync` nêu rõ: ngày `start` hoặc `end` không ph
 | Đột biến | Test bắt | Mã chuẩn | Bản sao có đột biến |
 |---|---|---|---|
 | Bỏ riêng `pg_advisory_xact_lock` trong `start_run`, giữ chỉ mục unique từng phần (0004) | `test_second_creation_waits_on_the_advisory_lock_before_checking_running_runs`, lỗi ở khẳng định khóa đang được giữ (`0 >= 1`) | 55 passed | 1 failed, 54 passed. Không test cũ nào bắt đột biến này. Chỉ mục unique vẫn chặn hai lượt `running`, nên kết quả HTTP vẫn đúng. Test mới bắt được vì kiểm tra thứ tự, không chỉ kết quả. |
-| Lấy khóa nhà cung cấp từ thân yêu cầu khi có, nếu không thì từ cấu hình (thêm `api_key` vào `PriceSyncRequest`) | `test_provider_key_comes_from_server_config_and_a_body_key_is_ignored`, ở khẳng định đầu tiên | 55 passed | 1 failed, 54 passed. Phần 503 của test không được chạy tới trên bản sao có đột biến. |
+| Lấy khóa nhà cung cấp từ thân yêu cầu khi có, nếu không thì từ cấu hình (thêm `api_key` vào `PriceSyncRequest`) | `test_provider_key_comes_from_server_config_and_a_body_key_is_refused`, ở khẳng định đầu tiên | 55 passed | 1 failed, 54 passed. Phần 503 của test không được chạy tới trên bản sao có đột biến. |
 
 Lệnh áp dụng đột biến khóa tư vấn trên bản sao:
 

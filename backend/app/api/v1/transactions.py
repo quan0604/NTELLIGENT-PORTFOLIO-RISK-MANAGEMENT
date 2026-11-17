@@ -10,6 +10,7 @@ from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from pydantic import WithJsonSchema
 from sqlalchemy.orm import Session
 
 from app.api.deps import CsrfAuth, CurrentAuth, client_ip
@@ -115,7 +116,13 @@ def get_holdings(
     portfolio: OwnedPortfolio,
     db: DbSession,
     now: Now,
-    as_of: Annotated[str | None, Query()] = None,
+    # Khớp components.parameters.HoldingsAsOf của hợp đồng: chuỗi ngày, không nullable. WithJsonSchema chỉ đổi schema
+    # công bố; ngày sai vẫn đi qua validate_as_of và trả 422 như trước.
+    as_of: Annotated[
+        str | None,
+        Query(),
+        WithJsonSchema({"type": "string", "format": "date"}),
+    ] = None,
 ) -> HoldingsOut:
     day = transaction_service.validate_as_of(as_of, now=now)
     return transaction_service.holdings(db, portfolio_id=portfolio.id, as_of=day, now=now)

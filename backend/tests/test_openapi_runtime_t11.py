@@ -122,6 +122,28 @@ def test_as_of_schema_is_date_string_with_contract_pattern(op_id: str) -> None:
     assert schema.get("pattern") == contract_schema["pattern"], op_id
 
 
+def test_holdings_as_of_schema_equals_the_contract_parameter() -> None:
+    """getHoldings dùng HoldingsAsOf của hợp đồng: /openapi.json phải công bố đúng {type: string, format: date}.
+
+    Không anyOf với null, không pattern (hợp đồng không có pattern cho HoldingsAsOf), tham số không bắt buộc.
+    Bỏ qua `title`: FastAPI tự sinh "As Of" từ tên tham số; hợp đồng không khai báo title.
+    """
+    _, _, contract_op = operation("getHoldings")
+    assert {"$ref": "#/components/parameters/HoldingsAsOf"} in contract_op["parameters"]
+    contract_param = contract()["components"]["parameters"]["HoldingsAsOf"]
+    assert contract_param["required"] is False
+    assert contract_param["schema"] == {"type": "string", "format": "date"}
+
+    _, _, runtime_op = runtime_operation("getHoldings")
+    matches = [p for p in runtime_op.get("parameters", []) if p.get("name") == "as_of"]
+    assert len(matches) == 1, "getHoldings: cần đúng một tham số as_of trong /openapi.json"
+    assert matches[0]["in"] == "query"
+    assert matches[0].get("required", False) is False
+    runtime_schema = {k: v for k, v in matches[0]["schema"].items() if k != "title"}
+    assert "anyOf" not in matches[0]["schema"] and "oneOf" not in matches[0]["schema"]
+    assert runtime_schema == contract_param["schema"]
+
+
 @pytest.mark.postgres
 def test_anonymous_requests_match_runtime_401(new_client: Callable[..., TestClient]) -> None:
     anonymous = new_client()
