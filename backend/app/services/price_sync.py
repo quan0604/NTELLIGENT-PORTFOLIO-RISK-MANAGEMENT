@@ -29,8 +29,10 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.config import Settings
 from app.core.errors import ApiError, field_detail
 from app.db.models import Asset, PriceHistory, PriceSyncRun
 from app.market_data.calendar import XNYSCalendar
@@ -44,6 +46,7 @@ from app.market_data.twelvedata import (
     sync_twelvedata_prices,
 )
 from app.schemas.price_sync import PriceSyncRequest, PriceSyncRunOut
+from app.services import audit
 from app.services.calendar import CalendarRangeError, new_york_today, xnys_sessions_through
 
 logger = logging.getLogger("app.price_sync")
@@ -94,6 +97,15 @@ class StartedRun:
     snapshot: PriceSyncRunOut
     settings: TwelveDataSettings
     request: ValidatedRequest
+    triggered_by: uuid.UUID
+
+
+def twelve_data_settings_from(settings: Settings) -> TwelveDataSettings:
+    """Khóa chỉ lấy từ cấu hình phía server (TWELVE_DATA_API_KEY). Trống thì báo cấu hình thiếu, không tạo lượt."""
+    key = settings.twelve_data_api_key.get_secret_value().strip()
+    if not key:
+        raise TwelveDataConfigurationError("TWELVE_DATA_API_KEY is not configured.")
+    return TwelveDataSettings(api_key=key)
 
 
 # ---------------------------------------------------------------- lịch và ngày
@@ -155,7 +167,7 @@ def validate_request(db: Session, body: PriceSyncRequest, *, now: datetime) -> V
     end: date | None = None
     if (body.start is None) != (body.end is None):
         missing = "end" if body.start is not None else "start"
-        details.append(field_detail(missing, "required", "Cần nhập cả start và end, hoặc bỏ trống cả hai."))
+        details.append(field_detail(missing, "required", "Cần cả start và end, hoặc bỏ cả hai để dùng khoảng mặc định."))
     elif body.start is not None and body.end is not None:
         start = _parse_day(body.start, "start", details)
         end = _parse_day(body.end, "end", details)
@@ -164,7 +176,7 @@ def validate_request(db: Session, body: PriceSyncRequest, *, now: datetime) -> V
             if start < EARLIEST_START:
                 details.append(field_detail("start", "out_of_range", "start không được trước 2015-01-01."))
             if end > today:
-                details.append(field_detail("end", "in_future", "end không được sau hôm nay theo giờ New York."))
+                details.append(field_detail("end", "in_future", "Ngày kết thúc không được sau hôm nay theo giờ New York."))
             if start > end:
                 details.append(field_detail("start", "out_of_range", "start không được sau end."))
             if not details:
@@ -190,7 +202,7 @@ def _validate_symbols(raw: list[str] | None, active: set[str], details: list[dic
     result: list[str] = []
     for symbol in normalized:
         if symbol in seen:
-            details.append(field_detail("symbols", "duplicate", f"Mã {symbol} bị trùng."))
+            details.append(field_detail("symbols", "duplicate", f"Mã trùng trong danh sách: {symbol}."))
             continue
         seen.add(symbol)
         if symbol not in active:
@@ -272,8 +284,28 @@ def start_run(
         triggered_by=triggered_by,
     )
     db.add(run)
-    db.commit()
-    return StartedRun(run_id=run.id, snapshot=to_out(run), settings=settings, request=request)
+    audit.record(
+        db,
+        action="price_sync.started",
+        now=now,
+        actor_user_id=triggered_by,
+        entity_type="price_sync_run",
+        entity_id=str(run.id),
+        details={"trigger": TRIGGER_API, "symbols_requested": len(request.symbols)},
+    )
+    try:
+        db.commit()
+    except IntegrityError:
+        # Chỉ mục unique từng phần (0004) chặn hai lượt running. Đây là chốt cuối cùng sau khóa tư vấn.
+        db.rollback()
+        raise ApiError(409, "sync_already_running", CONFLICT_MESSAGE) from None
+    return StartedRun(
+        run_id=run.id,
+        snapshot=to_out(run),
+        settings=settings,
+        request=request,
+        triggered_by=triggered_by,
+    )
 
 
 # ---------------------------------------------------------------- thực hiện
@@ -333,6 +365,50 @@ def _plan(
     return groups, catalog, calendar
 
 
+def run_in_background(
+    session_factory: Callable[[], Session], *, started: StartedRun, hooks: ProviderHooks, now: datetime
+) -> None:
+    """Chạy sau khi phản hồi 202 đã gửi. Dùng session riêng, không dùng session của yêu cầu đã đóng."""
+    db = session_factory()
+    try:
+        execute_run(db, started=started, hooks=hooks, now=now)
+    except Exception as exc:  # execute_run đã tự xử lý lỗi; đây chỉ là chốt an toàn cho chính session
+        logger.error("price sync background task error: %s", type(exc).__name__)
+    finally:
+        db.close()
+
+
+def _audit_finished(db: Session, started: StartedRun, now: datetime, status: str, upserted: int, rejected: int) -> None:
+    audit.record(
+        db,
+        action="price_sync.finished",
+        now=now,
+        actor_user_id=started.triggered_by,
+        entity_type="price_sync_run",
+        entity_id=str(started.run_id),
+        details={"status": status, "records_upserted": upserted, "records_rejected": rejected},
+    )
+
+
+def _mark_failed(db: Session, started: StartedRun, now: datetime, error_name: str) -> None:
+    """Đánh dấu failed. Chỉ ghi tên lớp lỗi, không ghi thông điệp: thông điệp có thể chứa khóa hoặc chi tiết nhà cung cấp."""
+    try:
+        failed = db.get(PriceSyncRun, started.run_id)
+        if failed is None:
+            return
+        failed.status = "failed"
+        failed.records_upserted = 0
+        failed.records_rejected = 0
+        failed.missing = []
+        failed.last_error = f"Lỗi khi nạp giá: {error_name}"
+        failed.finished_at = now
+        _audit_finished(db, started, now, "failed", 0, 0)
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        logger.error("price sync run could not be marked failed: %s", type(exc).__name__)
+
+
 def execute_run(db: Session, *, started: StartedRun, hooks: ProviderHooks, now: datetime) -> None:
     """Gọi adapter theo nhóm khoảng, ghi giá và cập nhật lượt trong MỘT giao dịch. Lỗi ngoài dự kiến: failed."""
     run_id = started.run_id
@@ -363,20 +439,12 @@ def execute_run(db: Session, *, started: StartedRun, hooks: ProviderHooks, now: 
         run.missing = fields["missing"]
         run.last_error = fields["last_error"]
         run.finished_at = now
+        _audit_finished(db, started, now, fields["status"], fields["records_upserted"], fields["records_rejected"])
         db.commit()
     except Exception as exc:
         db.rollback()
-        # Chỉ ghi loại lỗi, không ghi thông điệp: thông điệp có thể chứa tham số câu lệnh hoặc chi tiết nhà cung cấp.
         logger.warning("price sync run failed: %s", type(exc).__name__)
-        failed = db.get(PriceSyncRun, run_id)
-        if failed is not None:
-            failed.status = "failed"
-            failed.records_upserted = 0
-            failed.records_rejected = 0
-            failed.missing = []
-            failed.last_error = f"Lỗi khi nạp giá: {type(exc).__name__}"
-            failed.finished_at = now
-            db.commit()
+        _mark_failed(db, started, now, type(exc).__name__)
 
 
 def _finish_fields(outcomes: Iterable[TwelveDataSyncOutcome]) -> dict[str, Any]:

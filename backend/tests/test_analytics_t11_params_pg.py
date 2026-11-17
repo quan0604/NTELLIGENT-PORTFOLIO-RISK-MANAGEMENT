@@ -170,6 +170,37 @@ def test_empty_store_default_as_of_is_today_session(world: World) -> None:
     assert body["data_reason"] == "no_transactions"
 
 
+def test_holiday_as_of_steps_back_to_previous_session(world: World) -> None:
+    """Thứ Hai 07/09/2026 là Lễ Lao động (NYSE đóng cửa): as_of rơi về phiên thứ Sáu 04/09."""
+    world.at("2026-09-08")
+    pid = world.portfolio()
+    world.deposit(pid, "2026-09-01", "1000.00")
+    world.buy(pid, "2026-09-02", "DEMO", "5", "100.00", "2.00")
+    world.prices(
+        [
+            ("DEMO", "2026-09-02", "100.00", FIXTURE, True),
+            ("DEMO", "2026-09-04", "110.00", FIXTURE, True),
+        ]
+    )
+    response = world.get(f"/api/v1/portfolios/{pid}/valuation?as_of=2026-09-07")
+    assert response.status_code == 200
+    assert response.json()["as_of"] == "2026-09-04"
+    assert world.get(f"/api/v1/portfolios/{pid}/valuation").json()["as_of"] == "2026-09-04"
+
+
+def test_today_without_price_keeps_latest_priced_default_and_explicit_today(world: World) -> None:
+    """Hôm nay (phiên 15/10) chưa có giá: mặc định lùi về phiên có giá gần nhất; as_of tường minh vẫn là hôm nay."""
+    world.at("2026-10-15")
+    pid = world.portfolio()
+    world.deposit(pid, "2026-10-13", "1000.00")
+    world.buy(pid, "2026-10-14", "DEMO", "5", "100.00", "2.00")
+    world.prices([("DEMO", "2026-10-14", "100.00", FIXTURE, True)])
+    assert world.get(f"/api/v1/portfolios/{pid}/valuation").json()["as_of"] == "2026-10-14"
+    explicit = world.get(f"/api/v1/portfolios/{pid}/valuation?as_of=2026-10-15").json()
+    assert explicit["as_of"] == "2026-10-15"
+    assert explicit["data_status"] == "missing_prices"
+
+
 def test_price_status_latest_on_expected_day_is_not_stale(world: World) -> None:
     world.at("2026-10-15")
     world.prices([PRICES_A[0]])

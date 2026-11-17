@@ -80,6 +80,7 @@ Khi đó `DATABASE_URL` trong `backend/.env` phải dùng cùng cổng.
 - `SECRET_KEY`: chuỗi dài bất kỳ. Tạo nhanh: `uv run --locked python -c "import secrets; print(secrets.token_urlsafe(48))"`.
 - `DATABASE_URL`: ví dụ `postgresql+psycopg://iprm:iprm_dev_password@127.0.0.1:5433/iprm`.
 - `COOKIE_SECURE=false` khi chạy trên `http://127.0.0.1`.
+- `TWELVE_DATA_API_KEY` (tùy chọn): khóa Twelve Data, chỉ đọc từ phía server. Để trống thì `POST /api/v1/admin/price-sync` trả 503 `price_provider_not_configured`, còn mọi chức năng khác vẫn chạy. Khởi động không yêu cầu khóa này. Không đưa khóa thật vào tài liệu, log hay commit.
 
 File `backend/.env` không được commit. Không đưa `SECRET_KEY` thật vào tài liệu, log hay commit.
 

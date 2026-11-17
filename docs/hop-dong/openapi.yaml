@@ -1868,7 +1868,7 @@ paths:
         `requested_start` và `requested_end` là `null`.
 
         Thứ tự kiểm tra: xác thực (401), quyền admin (403), rồi tham số `limit` (422).
-      x-status: planned
+      x-status: implemented
       x-task: T11
       security:
         - cookieAuth: []
@@ -1985,7 +1985,7 @@ paths:
         - Nạp CSV là lệnh CLI, không có route.
 
         Thứ tự kiểm tra: xác thực (401), CSRF và quyền admin (403), tham số (422), đang chạy (409), cấu hình nhà cung cấp (503).
-      x-status: planned
+      x-status: implemented
       x-task: T11
       security:
         - cookieAuth: []
@@ -2120,7 +2120,7 @@ components:
       in: query
       required: false
       description: |
-        Ngày phiên chốt `YYYY-MM-DD`. Bỏ qua thì dùng `latest_session_date` của `/prices/status`, tức phiên mới nhất (xem `/prices/status`). Phiên đó có thể là hôm nay nếu hôm nay là phiên XNYS và đã có giá. Kho chưa có giá thì dùng phiên XNYS gần nhất không sau hôm nay theo giờ New York. Chỉ `/holdings` dùng ngày dương lịch (`HoldingsAsOf`).
+        Ngày phiên chốt `YYYY-MM-DD`. Bỏ qua thì dùng `latest_session_date` của `/prices/status`, tức phiên mới nhất (xem `/prices/status`). Phiên đó có thể là hôm nay nếu hôm nay là phiên XNYS và đã có giá. Kho chưa có giá thì dùng phiên XNYS gần nhất không sau hôm nay theo giờ New York. Chỉ `/holdings` dùng ngày dương lịch (`HoldingsAsOf`). Tham số này của phân tích khác `HoldingsAsOf` của `/holdings`: phân tích luôn dùng phiên XNYS có giá, không dùng ngày dương lịch.
 
         Quy tắc:
         - Ngày không phải phiên XNYS (cuối tuần, ngày lễ) được **lùi về phiên XNYS gần nhất trước đó**. Phản hồi ghi `as_of` là phiên đã dùng, không phải ngày đã gửi.
@@ -2141,7 +2141,7 @@ components:
       description: |
         Ngày chốt `YYYY-MM-DD` của bảng nắm giữ, là ngày dương lịch bất kỳ từ `2015-01-01` đến ngày hiện tại
         theo giờ New York. Bỏ qua thì dùng ngày hiện tại theo giờ New York. Ngày sau hôm nay trả 422 `in_future`,
-        ngày trước `2015-01-01` trả 422 `out_of_range`.
+        ngày trước `2015-01-01` trả 422 `out_of_range`. Tham số này khác `as_of` của phân tích: `/holdings` dùng ngày dương lịch, còn các thao tác phân tích (định giá, hiệu suất, phân bổ) dùng phiên XNYS có giá (xem `AsOf`).
       schema:
         type: string
         format: date

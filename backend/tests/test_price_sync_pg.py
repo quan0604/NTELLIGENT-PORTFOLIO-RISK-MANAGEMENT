@@ -18,10 +18,12 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy import select, text
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
-from app.api.v1.admin import provider_hooks
+from app.api.v1.admin import price_sync_session_factory, provider_hooks
+from app.core.config import get_settings
 from app.db.models import Asset, PriceHistory, PriceSyncRun
 from app.market_data.twelvedata import HttpResponse
 from app.services.assets import load_seed_file, upsert_assets
@@ -92,15 +94,23 @@ def sync_env(
     clock: FakeClock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> dict[str, Any]:
-    monkeypatch.setenv("TWELVE_DATA_API_KEY", TEST_API_KEY)
     upsert_assets(db_session, load_seed_file(CATALOG))
     db_session.commit()
-    app = make_app()
+    app = make_app(twelve_data_api_key=TEST_API_KEY)
+    # Tác vụ nền mở session riêng: trỏ vào cùng engine (cùng schema của test) thay vì URL mặc định.
+    background_factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+    app.dependency_overrides[price_sync_session_factory] = lambda: background_factory
     client = TestClient(app, base_url="https://testserver", raise_server_exceptions=False)
     csrf = register_and_login(client, ADMIN_EMAIL, PASSWORD_A)
     db_session.execute(text("UPDATE users SET role = 'admin' WHERE email = :email"), {"email": ADMIN_EMAIL})
     db_session.commit()
-    return {"app": app, "client": client, "csrf": csrf, "db": db_session, "clock": clock}
+    return {"app": app, "client": client, "csrf": csrf, "db": db_session, "clock": clock, "settings": app.dependency_overrides[get_settings]()}
+
+
+def without_key(env: dict[str, Any]) -> None:
+    """Đặt cấu hình không có khóa Twelve Data cho các yêu cầu sau đó trong cùng test."""
+    settings = env["settings"].model_copy(update={"twelve_data_api_key": SecretStr("")})
+    env["app"].dependency_overrides[get_settings] = lambda: settings
 
 
 def use_provider(env: dict[str, Any], responses: dict[str, bytes]) -> SimulatedTwelveData:
@@ -210,7 +220,7 @@ def test_limit_out_of_range_is_422(sync_env: dict[str, Any]) -> None:
 def test_missing_provider_key_is_503_and_creates_no_run(
     sync_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.delenv("TWELVE_DATA_API_KEY", raising=False)
+    without_key(sync_env)
     simulated = use_provider(sync_env, {"AAPL": COMPLETE_AAPL})
     response = post_sync(sync_env, ONE_WINDOW)
     assert response.status_code == 503
@@ -259,7 +269,7 @@ def test_conflict_is_checked_before_missing_key(sync_env: dict[str, Any], monkey
         )
     )
     db.commit()
-    monkeypatch.delenv("TWELVE_DATA_API_KEY", raising=False)
+    without_key(sync_env)
     assert post_sync(sync_env, ONE_WINDOW).status_code == 409
 
 
@@ -544,7 +554,7 @@ def test_contract_error_examples_of_post_match_codes_and_messages(
 
     db.execute(text("UPDATE price_sync_runs SET status = 'failed', finished_at = started_at"))
     db.commit()
-    monkeypatch.delenv("TWELVE_DATA_API_KEY", raising=False)
+    without_key(sync_env)
     not_configured = post_sync(sync_env, ONE_WINDOW)
     assert not_configured.status_code == 503
     assert not_configured.json()["error"]["code"] == not_configured_example["code"]

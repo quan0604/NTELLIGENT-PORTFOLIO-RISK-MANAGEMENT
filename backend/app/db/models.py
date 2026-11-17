@@ -260,6 +260,13 @@ class PriceSyncRun(Base):
             "trigger <> 'manual_csv' OR requested_start IS NULL",
             name="ck_price_sync_runs_csv_no_window",
         ),
+        # Chỉ một lượt đang chạy tại một thời điểm (0004). Vi phạm là IntegrityError, API trả 409.
+        Index(
+            "uq_price_sync_runs_one_running",
+            "status",
+            unique=True,
+            postgresql_where=text("status = 'running'"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)

@@ -7,18 +7,19 @@ Thứ tự kiểm tra (khớp openapi.yaml):
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.api.deps import AuthContext, CsrfAuth, CurrentAuth
 from app.api.v1.transactions import UNAUTHENTICATED, VALIDATION_ERROR
 from app.core.clock import get_now
+from app.core.config import Settings, get_settings
 from app.core.errors import ApiError
-from app.db.session import get_db
-from app.market_data.twelvedata import TwelveDataSettings
+from app.db.session import get_db, session_factory_for
 from app.schemas.errors import error_response
 from app.schemas.price_sync import PriceSyncRequest, PriceSyncRunListOut, PriceSyncRunOut
 from app.services import price_sync as price_sync_service
@@ -66,6 +67,14 @@ def provider_hooks() -> ProviderHooks:
 Hooks = Annotated[ProviderHooks, Depends(provider_hooks)]
 
 
+def price_sync_session_factory(settings: Settings = Depends(get_settings)) -> Callable[[], Session]:
+    """Session riêng cho tác vụ nền. Test ghi đè để trỏ vào schema của test."""
+    return session_factory_for(settings.require_database_url())
+
+
+SessionFactory = Annotated[Callable[[], Session], Depends(price_sync_session_factory)]
+
+
 @router.post(
     "/price-sync",
     status_code=202,
@@ -85,6 +94,9 @@ def start_price_sync(
     db: DbSession,
     now: Now,
     hooks: Hooks,
+    settings: Annotated[Settings, Depends(get_settings)],
+    sessions: SessionFactory,
+    background: BackgroundTasks,
 ) -> PriceSyncRunOut:
     request = price_sync_service.validate_request(db, body, now=now)
     started = price_sync_service.start_run(
@@ -92,9 +104,10 @@ def start_price_sync(
         request=request,
         triggered_by=auth.user.id,
         now=now,
-        load_settings=TwelveDataSettings.from_environment,
+        load_settings=lambda: price_sync_service.twelve_data_settings_from(settings),
     )
-    price_sync_service.execute_run(db, started=started, hooks=hooks, now=now)
+    # Phản hồi 202 gửi trước; lượt chạy tiếp trong tác vụ nền với session riêng và ghi kết quả vào cùng bản ghi.
+    background.add_task(price_sync_service.run_in_background, sessions, started=started, hooks=hooks, now=now)
     return started.snapshot
 
 

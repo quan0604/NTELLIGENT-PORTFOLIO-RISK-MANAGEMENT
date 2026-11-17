@@ -8,6 +8,9 @@ Hai ràng buộc do PostgreSQL thực thi:
 - ck_price_sync_runs_requested_pair: hai cột cùng null hoặc cùng có giá trị, và start không sau end.
 - ck_price_sync_runs_csv_no_window: lượt manual_csv không có khoảng yêu cầu.
 Các dòng cũ (từ 0003) nhận null cho cả hai cột, đúng với lượt nạp CSV đã có.
+
+Thêm chỉ mục unique từng phần uq_price_sync_runs_one_running trên status WHERE status = 'running':
+tại mỗi thời điểm chỉ có tối đa một lượt đang chạy, kể cả khi hai yêu cầu POST đến cùng lúc.
 """
 
 from collections.abc import Sequence
@@ -35,9 +38,17 @@ def upgrade() -> None:
         "price_sync_runs",
         "trigger <> 'manual_csv' OR requested_start IS NULL",
     )
+    op.create_index(
+        "uq_price_sync_runs_one_running",
+        "price_sync_runs",
+        ["status"],
+        unique=True,
+        postgresql_where=sa.text("status = 'running'"),
+    )
 
 
 def downgrade() -> None:
+    op.drop_index("uq_price_sync_runs_one_running", table_name="price_sync_runs")
     op.drop_constraint("ck_price_sync_runs_csv_no_window", "price_sync_runs", type_="check")
     op.drop_constraint("ck_price_sync_runs_requested_pair", "price_sync_runs", type_="check")
     op.drop_column("price_sync_runs", "requested_end")

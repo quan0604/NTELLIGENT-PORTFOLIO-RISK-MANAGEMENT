@@ -81,6 +81,7 @@ FIELD_MESSAGES: dict[tuple[str, str], str] = {
     ("password", "too_short"): "Mật khẩu cần tối thiểu 10 ký tự.",
     ("password", "too_long"): "Mật khẩu tối đa 128 ký tự.",
     ("password", "same_as_email"): "Mật khẩu không được trùng email.",
+    ("limit", "out_of_range"): "Giới hạn từ 1 đến 100.",  # GET /admin/price-sync-runs (mẫu dinh-gia.json)
     ("display_name", "too_long"): "Tên hiển thị tối đa 100 ký tự.",
     ("display_name", "invalid_format"): "Tên hiển thị không được để trống.",
     ("name", "required"): "Tên danh mục là bắt buộc.",
