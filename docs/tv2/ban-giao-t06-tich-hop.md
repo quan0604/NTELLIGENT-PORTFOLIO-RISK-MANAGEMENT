@@ -142,6 +142,17 @@ ERD `docs/tv2/erd.md` không bị sửa. Các điểm dưới đây là cài đ�
 - Hai DB thử nghiệm `iprm_t06_main` và `iprm_t06_edge` được tạo trên cổng 5433 để tái hiện. Container `tj_postgres` (5432) không được đụng tới.
 - Ca lỗi ghi giả lập (B) chạy bằng script ngoài repo, nên không nằm trong bằng chứng commit. Cùng ca có test tự động, nên bằng chứng vẫn có trong repo.
 
-## 8. Điểm dừng
+## 8. Vòng sửa sau QA trên `b1185a4` (F1, F2)
+
+QA độc lập trên `b1185a4` báo hai sai lệch với ERD, chưa có trong mục 6:
+
+- **F1. `assets.sector` là NOT NULL.** ERD cho phép NULL. Đã sửa: migration `0002` và model `Asset` cho `sector` nullable. Bộ nạp danh mục đọc JSON `null` thành `None` (trước đây `str(None)` thành chuỗi `"None"`). Chuỗi rỗng hoặc toàn khoảng trắng bị từ chối. Ngành của bốn mã demo không đổi.
+- **F2. `assets.currency` thiếu `CHECK (currency = 'USD')`.** Đã thêm `ck_assets_currency_usd` vào migration và model. PostgreSQL từ chối `EUR`.
+
+Migration `0002` được sửa tại chỗ, không thêm `0003`, vì nhánh chưa push và chưa có DB nào ngoài môi trường cục bộ. Mọi DB đã chạy `0002` cũ phải tạo lại trước khi chạy `upgrade head`.
+
+Ca hồi quy: `tests/test_market_data_catalog.py` (ba ca, không cần PostgreSQL) và bốn ca PostgreSQL trong `tests/test_market_data_pg.py` (mã `sector: null` đi từ catalog đến DB, nhập giá cho mã đó, USD được lưu, EUR bị từ chối).
+
+## 9. Điểm dừng
 
 Bàn giao cho Decision Owner để giao một task `QA TESTER` độc lập trên đúng SHA tích hợp (commit cuối của nhánh `tv2/t06-tich-hop`). Kết quả PASS của bộ nhập CSV từ TV3 tiếp tục được dùng làm bằng chứng cho phần bộ nhập. Phần lưu trữ và rollback chỉ được xác nhận bằng các lệnh ở mục 3 và 4, chưa có QA độc lập.

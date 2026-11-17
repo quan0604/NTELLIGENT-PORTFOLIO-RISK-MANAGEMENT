@@ -8,6 +8,8 @@ Khớp app/db/models.py và docs/tv2/erd.md. Thêm ràng buộc so với ERD:
 - uq_price_history_asset_session: khóa duy nhất (asset_id, session_date) do PostgreSQL thực thi.
 - ck_price_history_fixture_simulated: dòng nguồn fixture bắt buộc is_simulated = true.
 - ck_assets_symbol_upper: symbol luôn viết hoa, để ánh xạ symbol -> asset_id không mơ hồ.
+- assets.sector cho phép NULL (ERD: tài sản không có ngành). Mã không có ngành được lưu là SQL NULL, không phải chuỗi.
+- ck_assets_currency_usd: currency = 'USD' (ERD). Bản ghi khác USD bị PostgreSQL từ chối.
 """
 
 from collections.abc import Sequence
@@ -29,13 +31,14 @@ def upgrade() -> None:
         sa.Column("symbol", sa.Text(), nullable=False),
         sa.Column("name", sa.Text(), nullable=False),
         sa.Column("asset_type", sa.Text(), nullable=False),
-        sa.Column("sector", sa.Text(), nullable=False),
+        sa.Column("sector", sa.Text(), nullable=True),
         sa.Column("currency", sa.CHAR(3), nullable=False),
         sa.Column("exchange", sa.Text(), nullable=False),
         sa.Column("is_active", sa.Boolean(), nullable=False, server_default="true"),
         sa.UniqueConstraint("symbol", name="uq_assets_symbol"),
         sa.CheckConstraint("symbol = upper(symbol)", name="ck_assets_symbol_upper"),
         sa.CheckConstraint("asset_type IN ('stock', 'etf', 'gold_etf')", name="ck_assets_asset_type"),
+        sa.CheckConstraint("currency = 'USD'", name="ck_assets_currency_usd"),
     )
 
     op.create_table(

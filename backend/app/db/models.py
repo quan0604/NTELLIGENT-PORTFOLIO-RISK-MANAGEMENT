@@ -164,13 +164,15 @@ class Asset(Base):
         UniqueConstraint("symbol", name="uq_assets_symbol"),
         CheckConstraint("symbol = upper(symbol)", name="ck_assets_symbol_upper"),
         CheckConstraint("asset_type IN ('stock', 'etf', 'gold_etf')", name="ck_assets_asset_type"),
+        CheckConstraint("currency = 'USD'", name="ck_assets_currency_usd"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     symbol: Mapped[str] = mapped_column(Text, nullable=False)
     name: Mapped[str] = mapped_column(Text, nullable=False)
     asset_type: Mapped[str] = mapped_column(Text, nullable=False)
-    sector: Mapped[str] = mapped_column(Text, nullable=False)
+    # ERD: cho phép NULL với tài sản không có ngành. Không lưu chuỗi "None" thay cho NULL.
+    sector: Mapped[str | None] = mapped_column(Text, nullable=True)
     currency: Mapped[str] = mapped_column(CHAR(3), nullable=False)
     exchange: Mapped[str] = mapped_column(Text, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")

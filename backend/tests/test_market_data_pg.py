@@ -5,13 +5,15 @@ Cần DATABASE_URL_TEST. Mỗi ca dùng một schema mới, được tạo bằn
 
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session
 
@@ -412,3 +414,102 @@ def test_cli_import_prices_runs_against_configured_database(
     out = capsys.readouterr().out
     assert code == 0, out
     assert "inserted=20" in out and "status=success" in out
+
+
+# ---------------------------------------------------------------- F1: sector null từ catalog đến PostgreSQL
+
+
+NULL_SECTOR_ASSET = {
+    "symbol": "NOSEC",
+    "name": "Công ty không có ngành",
+    "asset_type": "stock",
+    "sector": None,
+    "currency": "USD",
+    "exchange": "NASDAQ",
+}
+
+
+def _catalog_with_null_sector(tmp_path: Path) -> dict[str, Any]:
+    payload = json.loads((DATA_DIR / "asset_catalog.json").read_text(encoding="utf-8"))
+    payload["assets"].append(NULL_SECTOR_ASSET)
+    path = tmp_path / "catalog_null_sector.json"
+    path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    return load_demo_catalog(path)
+
+
+def test_catalog_null_sector_is_stored_as_sql_null_not_string(db_session: Session, tmp_path: Path) -> None:
+    catalog = _catalog_with_null_sector(tmp_path)
+    assert catalog["NOSEC"].sector is None
+
+    ensure_catalog_assets(db_session, catalog)
+    db_session.commit()
+    row = db_session.execute(text("SELECT sector IS NULL, sector FROM assets WHERE symbol = 'NOSEC'")).one()
+    assert row == (True, None), "sector null phải là SQL NULL, không phải chuỗi 'None'"
+
+
+def test_null_sector_asset_takes_prices_and_demo_sectors_stay(db_session: Session, tmp_path: Path) -> None:
+    catalog = _catalog_with_null_sector(tmp_path)
+    _, calendar, expected = _inputs()
+    report = run_csv_import(
+        db_session,
+        csv_text=_csv("price_history_demo.csv"),
+        catalog=catalog,
+        calendar=calendar,
+        is_simulated=True,
+        expected_pairs=expected,
+    )
+    assert report.status == "success"
+    assert report.counts == UpsertCounts(inserted=20, updated=0, unchanged=0)
+
+    repository = SqlPriceHistoryRepository(db_session, sync_run_id=None, updated_at=get_now())
+    counts = repository.upsert_by_symbol_and_session_date(
+        [PriceRecord("NOSEC", date(2026, 10, 13), Decimal("10.00"), "fixture", True)]
+    )
+    db_session.commit()
+    assert counts == UpsertCounts(inserted=1, updated=0, unchanged=0)
+
+    sectors = dict(db_session.execute(select(Asset.symbol, Asset.sector)).all())
+    assert sectors == {
+        "AAPL": "Information Technology",
+        "MSFT": "Information Technology",
+        "SPY": "Broad Market",
+        "GLD": "Gold",
+        "NOSEC": None,
+    }
+    price = db_session.execute(
+        text(
+            "SELECT p.close FROM price_history p JOIN assets a ON a.id = p.asset_id "
+            "WHERE a.symbol = 'NOSEC' AND p.session_date = '2026-10-13'"
+        )
+    ).scalar_one()
+    assert price == Decimal("10.00000000")
+
+
+# ---------------------------------------------------------------- F2: CHECK currency = 'USD' ở tầng DB
+
+
+def test_database_stores_usd_asset_with_null_sector(db_session: Session) -> None:
+    db_session.add(
+        Asset(symbol="USDX", name="Mã USD", asset_type="stock", sector=None, currency="USD", exchange="NYSE", is_active=True)
+    )
+    db_session.commit()
+    db_session.expire_all()
+    stored = db_session.execute(text("SELECT currency, sector IS NULL FROM assets WHERE symbol = 'USDX'")).one()
+    assert stored == ("USD", True)
+
+
+def test_database_rejects_non_usd_currency_even_outside_orm(db_session: Session) -> None:
+    _seed_assets(db_session)
+    with pytest.raises(IntegrityError, match="ck_assets_currency_usd"):
+        db_session.execute(
+            text(
+                "INSERT INTO assets (symbol, name, asset_type, sector, currency, exchange, is_active) "
+                "VALUES ('EURX', 'Mã EUR', 'stock', 'Gold', 'EUR', 'NYSE', true)"
+            )
+        )
+    db_session.rollback()
+    _expect_integrity(
+        db_session,
+        Asset(symbol="EURY", name="Mã EUR", asset_type="stock", sector="Gold", currency="EUR", exchange="NYSE", is_active=True),
+    )
+    assert db_session.scalar(select(Asset.symbol).where(Asset.symbol.in_(["EURX", "EURY"]))) is None
