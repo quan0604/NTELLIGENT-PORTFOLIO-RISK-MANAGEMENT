@@ -1,0 +1,191 @@
+import csv
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal, InvalidOperation
+from io import StringIO
+from collections.abc import Iterable, Mapping
+
+from app.market_data.calendar import SessionCalendar
+from app.market_data.catalog import Asset
+from app.market_data.repository import PriceHistoryRepository
+from app.market_data.types import ImportIssue, PriceKey, PriceRecord, UpsertCounts
+
+
+CSV_FIELDS = ("symbol", "session_date", "close", "source")
+PRICE_SOURCES = frozenset({"csv", "twelvedata", "fixture"})
+
+
+@dataclass(frozen=True, slots=True)
+class ParsedPriceBatch:
+    records: tuple[PriceRecord, ...]
+    errors: tuple[ImportIssue, ...]
+    missing_prices: tuple[PriceKey, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ImportOutcome:
+    batch: ParsedPriceBatch
+    counts: UpsertCounts
+    status: str
+
+
+def parse_price_csv(
+    csv_text: str,
+    *,
+    catalog: Mapping[str, Asset],
+    calendar: SessionCalendar,
+    is_simulated: bool,
+    expected_pairs: Iterable[PriceKey] = (),
+) -> ParsedPriceBatch:
+    """Parse and validate the T06 CSV shape without using a database."""
+    expected = {
+        PriceKey(symbol=pair.symbol.strip().upper(), session_date=pair.session_date)
+        for pair in expected_pairs
+    }
+    reader = csv.DictReader(StringIO(csv_text))
+    if reader.fieldnames is None:
+        issue = ImportIssue(
+            line_number=1,
+            symbol=None,
+            session_date=None,
+            code="missing_header",
+            message="CSV is empty; required columns are symbol, session_date, close, source",
+        )
+        return ParsedPriceBatch((), (issue,), tuple(sorted(expected)))
+
+    normalized_headers = [
+        (field or "").strip().lstrip("\ufeff") for field in reader.fieldnames
+    ]
+    if len(set(normalized_headers)) != len(normalized_headers) or set(normalized_headers) != set(CSV_FIELDS):
+        issue = ImportIssue(
+            line_number=1,
+            symbol=None,
+            session_date=None,
+            code="invalid_header",
+            message=f"CSV header must contain exactly: {', '.join(CSV_FIELDS)}",
+        )
+        return ParsedPriceBatch((), (issue,), tuple(sorted(expected)))
+    reader.fieldnames = normalized_headers
+
+    records: list[PriceRecord] = []
+    errors: list[ImportIssue] = []
+    seen: set[PriceKey] = set()
+
+    for row in reader:
+        line_number = reader.line_num
+        if not any(str(value or "").strip() for value in row.values()):
+            continue
+
+        symbol_text = str(row.get("symbol") or "").strip()
+        symbol = symbol_text.upper() or None
+        session_text = str(row.get("session_date") or "").strip()
+        context = f"{symbol or '<missing-symbol>'}/{session_text or '<missing-session-date>'}"
+        row_issues: list[ImportIssue] = []
+
+        def add_issue(code: str, detail: str) -> None:
+            row_issues.append(
+                ImportIssue(
+                    line_number=line_number,
+                    symbol=symbol,
+                    session_date=session_text or None,
+                    code=code,
+                    message=f"{context}: {detail}",
+                )
+            )
+
+        if None in row and any(str(value or "").strip() for value in row[None] or []):
+            add_issue("extra_columns", "row contains more values than the four-column format")
+
+        if not symbol:
+            add_issue("missing_symbol", "symbol is required")
+        elif symbol not in catalog:
+            add_issue("unknown_symbol", "symbol is not in the active demo catalog")
+
+        parsed_date: date | None = None
+        if not session_text:
+            add_issue("missing_session_date", "session_date is required")
+        else:
+            try:
+                parsed_date = date.fromisoformat(session_text)
+            except ValueError:
+                add_issue("invalid_session_date", "session_date must use YYYY-MM-DD")
+            else:
+                if parsed_date.isoformat() != session_text:
+                    add_issue("invalid_session_date", "session_date must use YYYY-MM-DD")
+                    parsed_date = None
+                else:
+                    calendar_issue = calendar.issue_for(parsed_date)
+                    if calendar_issue:
+                        add_issue(calendar_issue, "date is outside calendar coverage or not an XNYS session")
+
+        close_text = str(row.get("close") or "").strip()
+        close: Decimal | None = None
+        if not close_text:
+            add_issue("missing_close", "close is required")
+        else:
+            try:
+                close = Decimal(close_text)
+            except InvalidOperation:
+                add_issue("invalid_close", "close must be a decimal number")
+            else:
+                if not close.is_finite():
+                    add_issue("non_finite_close", "close must be finite")
+                    close = None
+                elif close <= 0:
+                    add_issue("non_positive_close", "close must be greater than zero")
+                    close = None
+
+        source = str(row.get("source") or "").strip().lower()
+        if source not in PRICE_SOURCES:
+            add_issue("unsupported_source", "source must be csv, twelvedata, or fixture")
+        elif source == "fixture" and not is_simulated:
+            add_issue("fixture_must_be_simulated", "fixture price rows require is_simulated=true")
+
+        if row_issues:
+            errors.extend(row_issues)
+            continue
+
+        assert symbol is not None and parsed_date is not None and close is not None
+        key = PriceKey(symbol=symbol, session_date=parsed_date)
+        if key in seen:
+            add_issue("duplicate_price_key", "symbol/session_date occurs more than once in this CSV")
+            errors.extend(row_issues)
+            continue
+
+        seen.add(key)
+        records.append(
+            PriceRecord(
+                symbol=symbol,
+                session_date=parsed_date,
+                close=close,
+                source=source,
+                is_simulated=is_simulated,
+            )
+        )
+
+    missing = tuple(sorted(expected.difference(record.key for record in records)))
+    return ParsedPriceBatch(tuple(records), tuple(errors), missing)
+
+
+def import_price_csv(
+    csv_text: str,
+    *,
+    catalog: Mapping[str, Asset],
+    calendar: SessionCalendar,
+    repository: PriceHistoryRepository,
+    is_simulated: bool,
+    expected_pairs: Iterable[PriceKey] = (),
+) -> ImportOutcome:
+    """Validate a CSV and upsert valid rows through the repository boundary."""
+    batch = parse_price_csv(
+        csv_text,
+        catalog=catalog,
+        calendar=calendar,
+        is_simulated=is_simulated,
+        expected_pairs=expected_pairs,
+    )
+    counts = repository.upsert_by_symbol_and_session_date(batch.records)
+    has_gaps = bool(batch.errors or batch.missing_prices)
+    has_rows = bool(batch.records)
+    status = "success" if not has_gaps else ("partial" if has_rows else "failed")
+    return ImportOutcome(batch=batch, counts=counts, status=status)

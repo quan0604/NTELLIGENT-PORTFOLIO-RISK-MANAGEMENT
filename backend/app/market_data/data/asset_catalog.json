@@ -1,0 +1,59 @@
+{
+  "catalog_version": 1,
+  "currency": "USD",
+  "classification_policy": {
+    "stock_sector": "Information Technology",
+    "etf_sector": "Broad Market",
+    "gold_etf_sector": "Gold",
+    "etf_sector_note": "Broad Market and Gold are demo group labels, not GICS industry classifications."
+  },
+  "price_source": "fixture",
+  "is_simulated": true,
+  "demo_range": {
+    "calendar": "XNYS",
+    "start": "2026-10-13",
+    "end": "2026-10-19",
+    "sessions": 5
+  },
+  "price_basis": "Synthetic teaching values; not exchange or vendor observations.",
+  "split_adjustment_review": {
+    "status": "not_applicable",
+    "reason": "No real prices are included. Split-adjustment review is required before importing any real series.",
+    "real_price_source": null,
+    "reviewed_range": null
+  },
+  "assets": [
+    {
+      "symbol": "AAPL",
+      "name": "Apple Inc.",
+      "asset_type": "stock",
+      "sector": "Information Technology",
+      "currency": "USD",
+      "exchange": "NASDAQ"
+    },
+    {
+      "symbol": "MSFT",
+      "name": "Microsoft Corporation",
+      "asset_type": "stock",
+      "sector": "Information Technology",
+      "currency": "USD",
+      "exchange": "NASDAQ"
+    },
+    {
+      "symbol": "SPY",
+      "name": "SPDR S&P 500 ETF Trust",
+      "asset_type": "etf",
+      "sector": "Broad Market",
+      "currency": "USD",
+      "exchange": "NYSE Arca"
+    },
+    {
+      "symbol": "GLD",
+      "name": "SPDR Gold Shares",
+      "asset_type": "gold_etf",
+      "sector": "Gold",
+      "currency": "USD",
+      "exchange": "NYSE Arca"
+    }
+  ]
+}
