@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import sys
 import threading
 from datetime import date
 from decimal import Decimal
@@ -400,6 +401,72 @@ def test_deeply_nested_http_200_json_is_invalid_and_not_retried(catalog, calenda
     assert caught.value.retryable is False
     assert caught.value.attempts == 1
     assert len(transport.calls) == 1
+
+
+def test_oversized_json_integer_is_invalid_and_not_retried(catalog, calendar) -> None:
+    digit_limit = sys.get_int_max_str_digits()
+    assert digit_limit > 0
+    oversized_integer = b"9" * (digit_limit + 1)
+    response = HttpResponse(
+        status_code=200,
+        body=b'{"values":[{"datetime":"2026-10-13","close":' + oversized_integer + b"}]}",
+    )
+    transport = StubTransport(response)
+
+    with pytest.raises(TwelveDataRequestError) as caught:
+        fetch_twelvedata_prices(
+            "AAPL",
+            "2026-10-13",
+            "2026-10-13",
+            catalog=catalog,
+            calendar=calendar,
+            settings=SETTINGS,
+            transport=transport,
+        )
+
+    assert caught.value.code == "invalid_json"
+    assert caught.value.retryable is False
+    assert caught.value.attempts == 1
+    assert len(transport.calls) == 1
+    assert sys.get_int_max_str_digits() == digit_limit
+
+
+def test_oversized_json_integer_fails_only_its_symbol_in_multi_symbol_sync(catalog, calendar) -> None:
+    digit_limit = sys.get_int_max_str_digits()
+    assert digit_limit > 0
+    oversized_integer = b"9" * (digit_limit + 1)
+    invalid_response = HttpResponse(
+        status_code=200,
+        body=b'{"values":[{"datetime":"2026-10-13","close":' + oversized_integer + b"}]}",
+    )
+    repository = InMemoryPriceRepository()
+    valid_msft_payload = _complete_payload()
+    valid_msft_payload["meta"]["symbol"] = "MSFT"
+    transport = StubTransport(invalid_response, _json_response(valid_msft_payload))
+
+    result = sync_twelvedata_prices(
+        ["AAPL", "MSFT"],
+        "2026-10-13",
+        "2026-10-19",
+        catalog=catalog,
+        calendar=calendar,
+        repository=repository,
+        settings=SETTINGS,
+        transport=transport,
+    )
+
+    assert result.status == "partial"
+    assert result.import_outcome.counts == UpsertCounts(inserted=5, updated=0, unchanged=0)
+    assert len(repository.rows) == 5
+    assert {key.symbol for key in repository.rows} == {"MSFT"}
+    assert [(symbol, error.code, error.retryable, error.attempts) for symbol, error in result.provider_failures] == [
+        ("AAPL", "invalid_json", False, 1)
+    ]
+    assert result.import_outcome.batch.missing_prices == tuple(
+        PriceKey("AAPL", session) for session in sorted(calendar.sessions)
+    )
+    assert len(transport.calls) == 2
+    assert sys.get_int_max_str_digits() == digit_limit
 
 
 def test_missing_session_is_listed_as_symbol_and_xnys_date(catalog, calendar) -> None:

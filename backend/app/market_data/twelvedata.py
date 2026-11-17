@@ -264,7 +264,7 @@ def _json_payload(response: HttpResponse) -> Any:
         # Twelve Data documents close values as decimal strings. Decimal JSON
         # parsing also preserves an exact decimal if a response encodes a number.
         return json.loads(response.body.decode("utf-8"), parse_float=Decimal)
-    except (UnicodeDecodeError, json.JSONDecodeError, InvalidOperation, RecursionError) as error:
+    except (UnicodeDecodeError, ValueError, InvalidOperation, RecursionError) as error:
         raise TwelveDataRequestError(
             "invalid_json",
             "Twelve Data returned a response that is not valid JSON.",
