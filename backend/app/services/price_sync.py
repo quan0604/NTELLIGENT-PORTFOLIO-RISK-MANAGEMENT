@@ -7,8 +7,14 @@ Một lượt tại một thời điểm: khóa tư vấn PostgreSQL (pg_advisor
 ghi lượt mới, nên hai yêu cầu đồng thời không cùng tạo lượt. Lượt running đã quá 30 phút kể từ started_at được chuyển
 sang failed trước khi kiểm tra, rồi yêu cầu mới được chấp nhận.
 
-Lượt được thực hiện trong chính yêu cầu. Lượt được commit ở trạng thái running trước khi gọi nhà cung cấp, nên yêu cầu
-khác đồng thời sẽ thấy running và nhận 409. Phản hồi 202 là ảnh chụp lượt lúc được nhận; trạng thái cuối xem GET.
+Lượt được commit ở trạng thái running trước khi gọi nhà cung cấp, nên yêu cầu khác đồng thời sẽ thấy running và nhận 409.
+Phản hồi 202 là ảnh chụp lượt lúc được nhận; trạng thái cuối xem GET.
+
+Chạy lượt tách làm ba pha, để không giữ giao dịch hay khóa hàng trong lúc chờ nhà cung cấp:
+1. Đọc kế hoạch (nhóm khoảng), rồi commit để kết thúc giao dịch đọc.
+2. Tải và chuẩn hóa giá cho mọi nhóm, không ghi gì vào bảng giá.
+3. Mở giao dịch ghi: khóa dòng lượt, chỉ ghi khi lượt còn running; số lượng ghi lấy từ PostgreSQL; chốt trạng thái
+   và finished_at trong cùng giao dịch. Nếu lượt đã bị đánh dấu failed (treo), bỏ kết quả nhận muộn và không ghi gì.
 
 Khoảng ngày mặc định theo từng mã (khi start và end đều bỏ qua):
 - end: phiên XNYS gần nhất trước hôm nay theo giờ New York, cùng quy tắc với GET /prices/status.
@@ -403,21 +409,11 @@ def _lock_running_run(db: Session, run_id: uuid.UUID) -> PriceSyncRun | None:
     ).first()
 
 
-class _GuardedRepository:
-    """Repository ghi giá chỉ khi lượt còn running. Adapter gọi upsert sau khi đã tải xong nhà cung cấp."""
-
-    def __init__(self, db: Session, run_id: uuid.UUID, clock: Callable[[], datetime]) -> None:
-        self._db = db
-        self._run_id = run_id
-        self._clock = clock
-        self.superseded = False
+class _DeferredRepository:
+    """Repository của pha tải: không ghi gì. Adapter giữ bản ghi trong batch; pha ghi đọc lại và ghi sau khi kiểm tra."""
 
     def upsert_by_symbol_and_session_date(self, records: Any) -> UpsertCounts:
-        if _lock_running_run(self._db, self._run_id) is None:
-            self.superseded = True
-            return UpsertCounts()
-        inner = SqlPriceHistoryRepository(self._db, sync_run_id=self._run_id, updated_at=self._clock())
-        return inner.upsert_by_symbol_and_session_date(records)
+        return UpsertCounts()
 
 
 def _audit_finished(db: Session, started: StartedRun, when: datetime, status: str, upserted: int, rejected: int) -> None:
@@ -460,46 +456,16 @@ def execute_run(
     now: datetime,
     clock: Callable[[], datetime],
 ) -> None:
-    """Gọi adapter theo nhóm khoảng; ghi giá và kết quả trong MỘT giao dịch.
+    """Chạy lượt theo ba pha (xem đầu module). Không giữ giao dịch hay khóa hàng trong lúc gọi nhà cung cấp.
 
-    `now` là thời điểm yêu cầu (dùng để lập kế hoạch khoảng). `finished_at` lấy từ `clock` tại lúc kết thúc.
-    Nếu lượt đã bị đánh dấu treo trong lúc chạy, không ghi giá và không ghi đè kết quả.
+    `now` là thời điểm yêu cầu (dùng để lập kế hoạch khoảng). `finished_at` lấy từ `clock` tại lúc ghi kết quả.
+    Lỗi ở bất kỳ pha nào: rollback, rồi đánh dấu failed nếu lượt vẫn running.
     """
-    run_id = started.run_id
     try:
         groups, catalog, calendar = _plan(db, started.request, now=now)
-        guard = _GuardedRepository(db, run_id, clock)
-        outcomes: list[TwelveDataSyncOutcome] = []
-        for group in groups:
-            assert calendar is not None
-            outcomes.append(
-                sync_twelvedata_prices(
-                    group.symbols,
-                    group.start,
-                    group.end,
-                    catalog=catalog,
-                    calendar=calendar,
-                    repository=guard,
-                    settings=started.settings,
-                    transport=hooks.transport,
-                    sleeper=hooks.sleeper,
-                )
-            )
-        finished = clock()
-        run = _lock_running_run(db, run_id)
-        if run is None:
-            db.rollback()
-            logger.warning("price sync run was marked failed while running; results not written")
-            return
-        fields = _finish_fields(outcomes)
-        run.status = fields["status"]
-        run.records_upserted = fields["records_upserted"]
-        run.records_rejected = fields["records_rejected"]
-        run.missing = fields["missing"]
-        run.last_error = fields["last_error"]
-        run.finished_at = finished
-        _audit_finished(db, started, finished, fields["status"], fields["records_upserted"], fields["records_rejected"])
-        db.commit()
+        db.commit()  # kết thúc giao dịch đọc trước khi gọi nhà cung cấp
+        outcomes = _fetch_groups(groups, catalog, calendar, started=started, hooks=hooks)
+        _commit_results(db, started, outcomes, clock=clock)
     except Exception as exc:
         db.rollback()
         # Chỉ ghi loại lỗi, không ghi thông điệp.
@@ -507,7 +473,73 @@ def execute_run(
         _mark_failed(db, started, clock(), type(exc).__name__)
 
 
-def _finish_fields(outcomes: Iterable[TwelveDataSyncOutcome]) -> dict[str, Any]:
+def _fetch_groups(
+    groups: tuple[_Group, ...],
+    catalog: dict[str, CatalogAsset],
+    calendar: XNYSCalendar | None,
+    *,
+    started: StartedRun,
+    hooks: ProviderHooks,
+) -> list[TwelveDataSyncOutcome]:
+    """Pha tải: gọi adapter theo từng nhóm, không chạm bảng giá và không giữ giao dịch."""
+    outcomes: list[TwelveDataSyncOutcome] = []
+    for group in groups:
+        assert calendar is not None
+        outcomes.append(
+            sync_twelvedata_prices(
+                group.symbols,
+                group.start,
+                group.end,
+                catalog=catalog,
+                calendar=calendar,
+                repository=_DeferredRepository(),
+                settings=started.settings,
+                transport=hooks.transport,
+                sleeper=hooks.sleeper,
+            )
+        )
+    return outcomes
+
+
+def _commit_results(
+    db: Session,
+    started: StartedRun,
+    outcomes: list[TwelveDataSyncOutcome],
+    *,
+    clock: Callable[[], datetime],
+) -> None:
+    """Pha ghi: khóa dòng lượt; chỉ ghi khi còn running; số lượng lấy từ PostgreSQL; chốt trạng thái trong cùng giao dịch.
+
+    Nếu lượt đã bị đánh dấu failed (treo) trong lúc tải, bỏ kết quả nhận muộn: không ghi giá, không ghi đè last_error
+    và finished_at.
+    """
+    run_id = started.run_id
+    run = _lock_running_run(db, run_id)
+    if run is None:
+        db.rollback()
+        logger.warning("price sync run was marked failed while running; results not written")
+        return
+
+    repository = SqlPriceHistoryRepository(db, sync_run_id=run_id, updated_at=clock())
+    inserted = updated = 0
+    for outcome in outcomes:
+        counts = repository.upsert_by_symbol_and_session_date(outcome.import_outcome.batch.records)
+        inserted += counts.inserted
+        updated += counts.updated
+
+    finished = clock()
+    fields = _finish_fields(outcomes, records_upserted=inserted + updated)
+    run.status = fields["status"]
+    run.records_upserted = fields["records_upserted"]
+    run.records_rejected = fields["records_rejected"]
+    run.missing = fields["missing"]
+    run.last_error = fields["last_error"]
+    run.finished_at = finished
+    _audit_finished(db, started, finished, fields["status"], fields["records_upserted"], fields["records_rejected"])
+    db.commit()
+
+
+def _finish_fields(outcomes: Iterable[TwelveDataSyncOutcome], *, records_upserted: int) -> dict[str, Any]:
     items = list(outcomes)
     if not items:
         return {"status": "success", "records_upserted": 0, "records_rejected": 0, "missing": [], "last_error": None}
@@ -531,7 +563,7 @@ def _finish_fields(outcomes: Iterable[TwelveDataSyncOutcome]) -> dict[str, Any]:
 
     return {
         "status": status,
-        "records_upserted": sum(item.import_outcome.counts.records_upserted for item in items),
+        "records_upserted": records_upserted,
         "records_rejected": sum(item.records_rejected for item in items),
         "missing": [{"symbol": symbol, "date": day.isoformat()} for symbol, day in missing_pairs],
         "last_error": "; ".join(messages) if messages else None,

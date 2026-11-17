@@ -141,7 +141,48 @@ Hai test cũ cũng bắt đột biến: `test_database_refuses_a_second_running_
 
 **Lỗ hổng còn lại: a2 (khóa tư vấn) không bị bắt.** Khi bỏ khóa, 20 yêu cầu đồng thời vẫn cho đúng 1 lần 202 và 19 lần 409, vì chỉ mục unique từng phần đã chặn dòng `running` thứ hai và `IntegrityError` được ánh xạ thành 409. Khóa tư vấn còn có vai trò sắp thứ tự giữa việc đánh dấu lượt treo và việc chèn lượt mới; bộ test hiện tại không tạo được xen kẽ đó. Chưa viết test mới cho khoảng này trong vòng này. Muốn bắt được a2, cần test ép xen kẽ: một luồng đánh dấu lượt treo trong khi luồng khác khởi động lượt mới, rồi xác nhận không có hai lượt `running` và không có lượt treo bị bỏ sót.
 
-## 10. Hoãn sang T17
+## 10. Tách gọi nhà cung cấp khỏi giao dịch ghi (nền `1252063`)
+
+Lỗi QA3 trên `bbe150d`: lượt có nhiều nhóm giữ giao dịch và khóa hàng của lượt trong lúc chờ nhà cung cấp ở nhóm sau. Yêu cầu B bị chặn ở bước đánh dấu lượt treo, và lượt treo không đánh dấu được khi đã có ghi trước đó.
+
+Cách sửa, trong `backend/app/services/price_sync.py`, chạy theo ba pha:
+
+1. Đọc kế hoạch nhóm khoảng, rồi commit để kết thúc giao dịch đọc.
+2. Tải và chuẩn hóa giá cho mọi nhóm. Repository của pha này không ghi gì. Batch giữ các bản ghi.
+3. Giao dịch ghi: khóa dòng lượt (`FOR UPDATE`), chỉ ghi khi lượt còn `running`, số lượng lấy từ `upsert` trên PostgreSQL, chốt trạng thái và `finished_at` trong cùng giao dịch. Nếu lượt đã `failed`, bỏ kết quả nhận muộn và giữ nguyên `last_error` và `finished_at`.
+
+Áp dụng cho cả đường thành công và đường lỗi. Lỗi ở pha tải đi qua `_mark_failed`, cũng có kiểm tra khóa.
+
+Ca tái hiện mục 2 (`tests/test_price_sync_provider_outside_tx_pg.py`, hai tham số `ok` và `runtime_error`):
+
+- A có hai nhóm: SPY từ `2025-11-13` và AAPL từ `2026-10-14`. A nhận nhóm đầu, bị giữ ở nhóm hai.
+- Đồng hồ tiến 31 phút, B `POST {symbols: [AAPL], start: 2026-10-14, end: 2026-10-14}` nhận `202` và chạy xong trong yêu cầu đó. Lượt A qua `GET /admin/price-sync-runs` là `failed`, `last_error` là thông điệp treo, `finished_at` là thời điểm bị đánh dấu.
+- DB khi A vẫn giữ: `AAPL 2026-10-14 = 1102.50`.
+- Thả A với `102.50` (`ok`) hoặc ném `RuntimeError` (`runtime_error`). Sau đó: `AAPL 2026-10-14 = 1102.50`, không có dòng nào của SPY, A vẫn `failed` với `records_upserted = 0`, `finished_at` không đổi, không có bản ghi `price_sync.finished` của A. B là `success` với `records_upserted = 1`.
+
+Lệnh tái hiện trên nền (tạm thời đưa `price_sync.py` về `1252063`):
+
+```bash
+git checkout 1252063 -- backend/app/services/price_sync.py
+DATABASE_URL_TEST="postgresql+psycopg://…" uv run --locked pytest tests/test_price_sync_provider_outside_tx_pg.py -q
+git checkout HEAD -- backend/app/services/price_sync.py
+```
+
+Kết quả trên nền: 2 failed, cả hai với `B bị chặn: lượt A đang giữ khóa hàng trong lúc chờ nhà cung cấp`.
+
+Kết quả hồi quy trên bản sửa (PostgreSQL, nguồn mô phỏng):
+
+| Lệnh | Kết quả |
+|---|---|
+| `pytest tests/test_price_sync_provider_outside_tx_pg.py tests/test_price_sync_race_pg.py tests/test_price_sync_pg.py tests/test_price_sync_contract_pg.py` | 52 passed |
+| Ba lần lặp `tests/test_price_sync_provider_outside_tx_pg.py tests/test_price_sync_race_pg.py tests/test_price_sync_contract_pg.py` | 26 passed mỗi lần |
+| `pytest` toàn bộ có PostgreSQL | 897 passed |
+| `pytest` toàn bộ không có PostgreSQL | 456 passed, 441 skipped |
+| `docs/hop-dong/kiem_tra_mau.py` | 24 thao tác, 145 ví dụ nhúng, 80 ví dụ `mau/`, 21 implemented. Khớp. |
+
+Các ca hồi quy: lượt treo quay lại bằng đường thành công và đường lỗi, hai POST đồng thời (`test_price_sync_contract_pg.py`), `202` trả sớm, `finished_at` theo đồng hồ (`test_price_sync_race_pg.py`), F1 (`test_market_data_pg.py`), 12 mẫu admin, và `as_of` sau ghép (`test_analytics_t11_params_pg.py`).
+
+## 11. Hoãn sang T17
 
 Các mục sau thuộc hạ tầng triển khai, không sửa được trong phạm vi mã của T11-2. Ghi lại để T17 xử lý:
 
