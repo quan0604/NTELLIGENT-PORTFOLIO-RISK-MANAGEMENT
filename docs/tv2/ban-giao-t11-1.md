@@ -223,21 +223,24 @@ Bốn thao tác `getValuation`, `getPerformance`, `getAllocation`, `getPriceStat
 
 Ba thao tác `getValuation`, `getPerformance`, `getAllocation` dùng chung `AsOfQuery` trong `backend/app/api/v1/analytics.py`. Trước đó schema công bố là `anyOf [string, null]`, không có `format` và `pattern`, nên không khớp `components.parameters.AsOf`. Sau sửa, schema là chuỗi `format: date` với `pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}$`, và `required: false`.
 
+Khai báo hiện tại dùng `WithJsonSchema` (pydantic) trên `str | None`. Phiên bản trước dùng `json_schema_extra` trên `str`. Cả hai chỉ đổi schema công bố, không đổi kiểm tra. Ba handler giữ `= None`.
+
 Hành vi HTTP không đổi. Ràng buộc định dạng vẫn do service kiểm tra sau xác thực và quyền sở hữu, nên `2026/10/15` vẫn trả 422 `field=as_of`, `code=invalid_format`. Bỏ qua `as_of` vẫn dùng phiên mặc định. Ngày cuối tuần vẫn lùi về phiên XNYS gần nhất trước đó.
 
 Trích `/openapi.json` (tham số `as_of` của `getValuation`; `getPerformance` và `getAllocation` giống hệt):
 
 ```json
-{"name": "as_of", "in": "query", "required": false, "schema": {"type": "string", "description": "Ngày chốt YYYY-MM-DD. Bỏ qua thì là phiên có giá mới nhất.", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "title": "As Of"}}
+{"name": "as_of", "in": "query", "required": false, "description": "Ngày chốt YYYY-MM-DD. Bỏ qua thì là phiên có giá mới nhất.", "schema": {"type": "string", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "title": "As Of"}}
 ```
 
-Kiểm chứng:
+Kiểm chứng (trên bản sửa `WithJsonSchema`, trừ dòng đầu):
 
 | Lệnh | Kết quả |
 |---|---|
 | `pytest tests/test_openapi_runtime_t11.py -k as_of` trên `53af062` (chưa sửa) | 3 failed (schema có `anyOf`), 6 passed |
-| `pytest tests/test_openapi_runtime_t11.py` trên bản sửa | 33 passed, 1 skipped (ca PostgreSQL) |
-| `pytest tests/test_analytics_t11_params_pg.py tests/test_analytics_t11_pg.py tests/test_openapi_runtime_t11.py` có PostgreSQL | 93 passed |
-| `pytest` toàn bộ có PostgreSQL | 815 passed |
+| `pytest tests/test_openapi_runtime_t11.py` | 33 passed, 1 skipped (ca PostgreSQL) |
+| `pytest tests/test_analytics_t11_params_pg.py tests/test_analytics_t11_pg.py tests/test_openapi_runtime_t11.py` có PostgreSQL | 93 passed. Gồm: mặc định, cuối tuần, `2026/10/15` → 422 `invalid_format`, `401 → 404 → 422`. |
 | `pytest` toàn bộ không có PostgreSQL | 428 passed, 387 skipped |
 | `docs/hop-dong/kiem_tra_mau.py` | 24 thao tác, 145 ví dụ nhúng, 80 ví dụ trong `mau/`, 19 endpoint implemented. Hợp đồng và JSON mẫu khớp nhau. |
+
+Chạy toàn bộ PostgreSQL (815 passed) được thực hiện ở commit `json_schema_extra`. Sau đổi sang `WithJsonSchema`, chỉ chạy các ca liên quan ở bảng trên.
