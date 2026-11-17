@@ -255,6 +255,12 @@ def test_missing_price_breaks_return_link_and_twr() -> None:
         "missing_prices",
         1,
     )
+    assert (
+        result.max_drawdown.value,
+        result.max_drawdown.status,
+        result.max_drawdown.reason,
+        result.max_drawdown.observations,
+    ) == (None, "missing_prices", "missing_prices", None)
     assert result.missing_prices[0].date.isoformat() == "2026-10-15"
 
 
