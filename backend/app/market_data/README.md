@@ -8,11 +8,7 @@ The supplied `XNYSCalendar` is deliberately bounded to the demo schedule. It dis
 
 When `expected_pairs` are supplied, absent or invalid `(symbol, session_date)` rows appear in `missing_prices`. Row issues include the source line, symbol and raw session date. A duplicate key inside one CSV is rejected; re-importing a later CSV uses the repository upsert boundary to insert, update, or leave unchanged each key.
 
-`repository.py` defines the storage protocol. The PostgreSQL implementation is `app/market_data/sql_repository.py` (T06, on the T08 `assets` table and migrations `0002`–`0004`). The focused importer tests in this package use a small in-memory repository to verify idempotency and corrections; PostgreSQL behaviour is covered by `tests/test_market_data_pg.py`.
-
-The F1 rule (at most eight decimal places) is enforced in `parse_price_csv`, so a nine-place close becomes a per-row `too_many_decimals` issue. The batch stays `partial` when valid rows exist, and the bad key keeps its stored price.
-
-The database wiring for `POST /api/v1/admin/price-sync` and `GET /api/v1/admin/price-sync-runs` (T11-2) lives in `app/services/price_sync.py`, not in this package. That module owns the run row, the 409/503 checks, the default per-symbol window, and the XNYS calendar built from `app/services/calendar.py`.
+`repository.py` defines only the storage protocol. The current T02 base has no `assets`/`price_history` SQLAlchemy models or migration, so this module does not persist to PostgreSQL or create a `price_sync_runs` row. The focused importer tests use a small in-memory repository to verify idempotency and corrections.
 
 ## Twelve Data adapter
 
@@ -22,4 +18,4 @@ The database wiring for `POST /api/v1/admin/price-sync` and `GET /api/v1/admin/p
 
 The adapter retries timeouts and transient provider responses (429 and 5xx) up to the configured maximum, honors numeric `Retry-After` within the configured delay cap, and returns a typed `TwelveDataRequestError` after the final failure. A provider failure prevents writes for that symbol and marks its expected session pairs missing. The batch can still persist valid rows for other symbols and reports a `partial` run. `TwelveDataSyncOutcome.to_t11_fields()` maps adapter results to the T11 fields; the TV2 layer still owns the `price_sync_runs` row, timestamps, transaction boundary, and endpoint response.
 
-The adapter deliberately requires explicit XNYS-session `start_date` and `end_date`. TV2 should resolve T11 defaults first; if each symbol has a different default start, call the adapter per symbol and combine the result fields into one sync run. The adapter is exercised against PostgreSQL through the API in `tests/test_price_sync_pg.py`, using a simulated Twelve Data transport. Those tests do not call the real provider.
+The adapter deliberately requires explicit XNYS-session `start_date` and `end_date`. TV2 should resolve T11 defaults first; if each symbol has a different default start, call the adapter per symbol and combine the result fields into one sync run. The current repository is an in-memory/test contract only, so these checks do not prove PostgreSQL persistence.

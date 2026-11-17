@@ -1,0 +1,108 @@
+# Bàn giao T12 · Twelve Data adapter
+
+| Mục | Chi tiết |
+|---|---|
+| Task | T12 · TV3 · Twelve Data daily-price adapter |
+| Nhánh | `tv3/t12-twelvedata-adapter` |
+| Trạng thái | **Chờ kiểm tra** — đây là bàn giao implement; chưa phải QA hay nghiệm thu. |
+| Nền sửa F1 | `f5d09c8db4cd5226ce3155b63ba197db9eb67184` |
+| Nền T06 | Hợp đồng T06 tại `05dbcd110f87f5e84ee30b73797937eb684b863a`, được đưa vào nhánh từ `main` bằng commit `20970d1`. T06 xác định khóa logic `(symbol, session_date)` và `PriceHistoryRepository.upsert_by_symbol_and_session_date`. |
+| Nền T12 | T12 calculation tham chiếu `28119caf47e0e7474517ca56d90f03341851cc5a`. Nhánh này không chép mã analytics T12 vào PR adapter. |
+| Hợp đồng T11 | `b50221c` — POST `/api/v1/admin/price-sync`, `PriceSyncRun`, trường `missing` và cấu hình server `TWELVE_DATA_API_KEY`. |
+
+## Phạm vi triển khai
+
+- `backend/app/market_data/twelvedata.py`: lấy `/time_series` theo mã và khoảng ngày, xác thực, kiểm tra lịch phiên, chuyển phản hồi qua parser T06 và upsert qua protocol T06.
+- `backend/tests/test_twelvedata_adapter.py` cùng các phản hồi mô phỏng dưới `backend/tests/fixtures/twelvedata/`.
+- `backend/app/market_data/README.md` và tài liệu bàn giao này.
+- Không có khóa Twelve Data trong mã, URL, kết quả hoặc log. Mặc định adapter lấy khóa từ biến môi trường phía máy chủ `TWELVE_DATA_API_KEY`; thiếu khóa thì ném `TwelveDataConfigurationError` trước khi tạo kết quả đồng bộ. TV2 ánh xạ trường hợp này thành 503 theo hợp đồng T11 và không tạo `price_sync_runs`.
+
+Yêu cầu gửi đi có `interval=1day`, `adjust=none`, `start_date`, `end_date`, sàn trong catalog và `order=asc`. Khóa được gửi trong header `Authorization: apikey …`. Twelve Data quy định daily bar theo giờ địa phương của sàn; tham số `timezone` bị bỏ qua với interval `1day`. Adapter lấy ngày từ `datetime` của daily bar, không đổi qua UTC, rồi xác nhận mã/ngày với lịch XNYS truyền vào. Hai đầu mút khoảng yêu cầu phải là phiên XNYS nằm trong phạm vi lịch được cấp.
+
+Giá được parse trực tiếp thành `Decimal`, không qua `float`; parser T06 yêu cầu hữu hạn, lớn hơn 0 và không quá 8 chữ số thập phân. Bản ghi chuẩn là `PriceRecord(symbol, session_date, close, source="twelvedata", is_simulated=False)`. Giá thiếu, khóa trùng, ngày ngoài phiên, ngày ngoài khoảng, giá sai và mã phản hồi không khớp đều được trả với mã, ngày và mã lỗi khi phản hồi có đủ thông tin.
+
+Timeout và phản hồi 429/5xx có thể thử lại tối đa ba lần theo cấu hình. Adapter tôn trọng `Retry-After` dạng số trong giới hạn cấu hình. JSON lỗi của nhà cung cấp được giữ dưới dạng `provider_failures` và `last_error`. Sau lỗi cuối, lượt đó không ghi giá cho mã lỗi; các phiên XNYS yêu cầu của mã được liệt kê trong `missing_prices`. Nếu mã khác lấy được giá, các dòng hợp lệ vẫn có thể ghi và lượt tổng là `partial`.
+
+## Bàn giao TV2 · T11 và T12
+
+TV2 gọi `sync_twelvedata_prices(symbols, start_date, end_date, catalog, calendar, repository, ...)`. Không truyền khóa từ thân yêu cầu hay giao diện người dùng; hàm tự đọc cấu hình máy chủ. `repository` phải thực hiện cùng khóa upsert T06. Kết quả có `import_outcome.batch.records`, `errors`, `missing_prices`, `counts`, số lần thử theo mã và lỗi nhà cung cấp. `to_t11_fields()` ánh xạ các trường do adapter sở hữu:
+
+| T11 | Nguồn kết quả |
+|---|---|
+| `source` | `twelvedata` |
+| `status` | `success`, `partial` hoặc `failed` từ lượt nhập |
+| `requested_start`, `requested_end` | Khoảng ngày đã truyền |
+| `symbols_requested` | Số mã chuẩn hóa, không trùng |
+| `records_upserted` | `inserted + updated`; không tính `unchanged` |
+| `records_rejected` | Số dòng bị loại, đếm duy nhất theo `(symbol, line_number)` kể cả khi một dòng có nhiều lỗi |
+| `missing` | `{symbol, date}` chuyển từ từng `PriceKey` |
+| `last_error` | Lỗi nhà cung cấp/lỗi dòng hoặc thông báo còn giá thiếu |
+
+TV2 vẫn tạo và cập nhật `price_sync_runs`, gán `id`, `trigger`, `started_at`, `finished_at`, thực hiện transaction lưu trữ, và dựng phản hồi API. Khi T11 để trống cả `start` và `end`, TV2 phải giải khoảng mặc định trước; do ngày bắt đầu mặc định có thể khác giữa các mã, hãy gọi adapter theo từng mã hoặc nhóm mã có cùng khoảng rồi gộp các trường kết quả vào một lượt đồng bộ. Adapter không tự chọn lịch tương lai hoặc suy diễn ngày ngoài phạm vi lịch.
+
+Khi chuyển giá đã lưu sang T12 `calculate_valuation` hoặc `calculate_performance`, TV2 dựng các hàng mapping có `symbol`, `session_date`, `close` từ bảng `price_history`; `session_date` cần giữ nguyên và `close` có thể giữ `Decimal`. T12 chỉ dùng close đúng phiên định giá và không thay giá cũ. Nhánh adapter hiện không gọi analytics T12 trực tiếp.
+
+## Phản hồi mô phỏng và kết quả đối chiếu
+
+| Phản hồi/ca | Fixture | Kết quả kỳ vọng và kiểm chứng |
+|---|---|---|
+| Đủ năm phiên AAPL | [`complete_aapl.json`](../../backend/tests/fixtures/twelvedata/complete_aapl.json) | 5 bản ghi hợp lệ, không lỗi/thiếu. `100.12345678` được giữ nguyên thành `Decimal`. |
+| Thiếu một phiên | [`missing_session_aapl.json`](../../backend/tests/fixtures/twelvedata/missing_session_aapl.json) | `AAPL/2026-10-15` vào `missing_prices`; bốn giá còn lại được upsert; trạng thái `partial`. |
+| Giá không hợp lệ | [`invalid_close_aapl.json`](../../backend/tests/fixtures/twelvedata/invalid_close_aapl.json) | `AAPL/2026-10-14` → `non_finite_close`; `AAPL/2026-10-15` → `non_positive_close`; `AAPL/2026-10-16` → `invalid_close`. Ba cặp trên cũng thiếu giá hợp lệ. |
+| Đếm dòng bị loại | Tạo payload trong test | Một dòng `AAPL/2026-10-17` có ngày ngoài phiên và giá 0 tạo hai `ImportIssue`, nhưng T11 `records_rejected` là 1 dòng. |
+| Khóa trùng và ngày ngoài phiên | Tạo payload trong test | Dòng lặp `AAPL/2026-10-13` → `duplicate_price_key`; `AAPL/2026-10-17` → `not_xnys_session`. Cặp đầu tiên giữ một dòng hợp lệ; phiên cuối tuần không được upsert. |
+| Mã từ metadata không khớp | Tạo payload trong test | `meta.symbol=MSFT` khi yêu cầu AAPL từ chối từng hàng có ngày; các phiên AAPL được đánh dấu thiếu. |
+| Timeout rồi thành công | Transport mô phỏng | Lần gọi đầu timeout, lần hai nhận đủ phản hồi; tổng hai lần thử và không cần đổi dữ liệu đầu vào. |
+| HTTP 429 rồi thành công | [`rate_limit_429.json`](../../backend/tests/fixtures/twelvedata/rate_limit_429.json), `Retry-After: 0` | Lần đầu 429, lần hai nhận đủ phản hồi; tổng hai lần thử. |
+| JSON lỗi nhà cung cấp rồi chạy lại | [`provider_error.json`](../../backend/tests/fixtures/twelvedata/provider_error.json) rồi `complete_aapl.json` | Lượt lỗi trả `failed`, không ghi bản ghi nào, báo code `400` và thiếu năm cặp. Chạy lại cùng khoảng thành công, ghi 5 bản ghi. |
+| Đồng bộ nhiều mã, một mã lỗi | Hai phản hồi mô phỏng | AAPL đủ dữ liệu vẫn ghi 5 giá; MSFT lỗi báo riêng và 5 phiên MSFT vào danh sách thiếu; lượt tổng là `partial`. |
+| Upsert và sửa giá | `complete_aapl.json`, sau đó thay close 14/10 thành `102.50` trong phản hồi mô phỏng | Lượt 1: 5 insert. Lượt 2 cùng dữ liệu: 5 unchanged, tổng 5 khóa. Lượt 3: 1 update + 4 unchanged; `(AAPL, 2026-10-14)` từ `101.20` thành `102.50`, tổng vẫn 5 khóa. |
+
+Các phản hồi thành công mô phỏng tương ứng schema Twelve Data `meta` và `values[]` với `datetime` và `close`. Xem [Tài liệu Time Series](https://twelvedata.com/docs/market-data/time-series) và [Tài liệu lỗi](https://twelvedata.com/docs/introduction/errors).
+
+## F1 · Giới hạn 8 chữ số thập phân
+
+`parse_price_csv` là bộ phân tích dùng chung cho CSV T06 và adapter Twelve Data. Sau khi đọc `Decimal`, giá có hơn tám chữ số ở phần thập phân trả `too_many_decimals`; lỗi giữ `line_number`, `symbol`, `session_date`. Nếu một cặp mã/ngày không còn dòng hợp lệ trong lượt đó, cặp được đưa vào `missing_prices`. Cách đếm dùng scale của `Decimal`, gồm cả số 0 cuối phần thập phân.
+
+| Ca | Fixture/đầu vào | Kết quả |
+|---|---|---|
+| CSV đúng giới hạn | [`price_history_demo_precision_limit.csv`](../../backend/app/market_data/data/price_history_demo_precision_limit.csv), dòng 2: `102.12345678` | Chấp nhận nguyên giá trị và nhập dòng hợp lệ. |
+| CSV vượt giới hạn | Cùng fixture, dòng 3: `102.123456789` | `too_many_decimals`, `AAPL/2026-10-14`, dòng 3; cặp thiếu; lô có dòng hợp lệ là `partial`. |
+| Twelve Data đủ chính xác | [`complete_aapl.json`](../../backend/tests/fixtures/twelvedata/complete_aapl.json) | `100.12345678` giữ nguyên thành `Decimal`; năm bản ghi đủ điều kiện. |
+| Twelve Data hỗn hợp và sửa lại | [`too_many_decimals_aapl.json`](../../backend/tests/fixtures/twelvedata/too_many_decimals_aapl.json), sau đó phản hồi sửa 14/10 thành `102.12345678` | Lượt đầu `partial`, 4 dòng khác upsert, lỗi `AAPL/2026-10-14` dòng 3 và giá cũ `101.20` không bị ghi đè. Lượt sửa update đúng khóa một lần; nhập lại cùng phản hồi cho 5 khóa `unchanged`. |
+| Chỉ có giá vượt giới hạn | Một phiên AAPL 14/10, close `102.123456789` | `failed`, không upsert; `AAPL/2026-10-14` ở `missing_prices`. |
+
+### Kiểm thử F1
+
+Chạy từ `backend/` bằng lệnh được giao:
+
+```powershell
+uv run --locked pytest -q tests/test_twelvedata_adapter.py tests/test_market_data_importer.py
+```
+
+Kết quả lượt F1: **21 passed** (`15` adapter + `6` importer). Lượt đầu phát hiện `missing_session_aapl.json` còn giữ một close 9 chữ số; fixture đã được sửa về 8 chữ số và chạy lại toàn bộ hai module đạt 21/21. Chưa chạy lại toàn backend trong lượt F1; số toàn backend ở mục trước thuộc SHA nền.
+
+## Cách tái hiện
+
+Chạy từ `backend/`:
+
+```powershell
+uv run --locked pytest -q tests/test_twelvedata_adapter.py tests/test_market_data_importer.py
+$env:PYTEST_ADDOPTS='--basetemp=C:/iprm-t12-td-pytest-accepted-20261117'
+uv run --locked pytest
+```
+
+Kết quả được tách riêng:
+
+- Kiểm thử adapter và importer T06: **18 passed** (`13` adapter + `5` importer).
+- Toàn backend: **163 passed, 228 skipped** trên 391 ca; lượt chạy lại với `--basetemp` riêng hoàn tất trong 45.49 giây.
+- Lượt chạy toàn backend đầu tiên cũng đạt 100% ca nhưng pytest thoát lỗi teardown Windows `PermissionError: [WinError 5]` khi dọn `pytest-current`; rerun với thư mục tạm riêng kết thúc mã 0.
+- `git diff --check`: đạt. Năm phản hồi JSON mô phỏng parse hợp lệ.
+
+Trong môi trường triển khai thật, truyền `TWELVE_DATA_API_KEY` qua cấu hình bí mật của máy chủ; không đưa khóa vào file fixture hoặc thân yêu cầu.
+
+## Giới hạn kiểm chứng và điểm dừng
+
+Môi trường implement không có biến `TWELVE_DATA_API_KEY` và không có tệp `.env` trong worktree. Vì vậy không gửi request tới dữ liệu thật; chỉ xác nhận hợp đồng HTTP, phân tích phản hồi và upsert bằng transport mô phỏng. T06 hiện chỉ có `PriceHistoryRepository` protocol và repository trong bộ test, chưa có persistence PostgreSQL hoặc ghi `price_sync_runs`; tích hợp lưu trữ và endpoint vẫn thuộc TV2.
+
+Giữ **T12 · Chờ kiểm tra**. TV2 nhận lượt QA độc lập trên SHA đã đẩy để xác nhận request/response adapter, retry, missing/duplicate/invalid pairs và upsert qua giao diện lưu trữ.
