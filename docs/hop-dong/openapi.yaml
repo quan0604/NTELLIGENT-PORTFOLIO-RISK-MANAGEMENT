@@ -998,6 +998,8 @@ paths:
         mã đó là `null`. `missing_prices` liệt kê từng cặp (mã, ngày). Tiền mặt, số lượng, giá vốn và lãi đã
         thực hiện vẫn trả đủ.
 
+        Khi `as_of` sớm hơn giao dịch đầu tiên, sổ tại ngày chốt rỗng và phản hồi giống danh mục chưa có giao dịch (`no_data` / `no_transactions`, NAV "0.00", `positions` rỗng). Đây không phải lỗi 422.
+
         Thứ tự kiểm tra: xác thực (401), quyền sở hữu danh mục (404), rồi tham số `as_of` (422).
 
         Trạng thái và lý do:
@@ -1192,6 +1194,10 @@ paths:
 
         `data_status` bằng `twr.status`. Kỳ bị gián đoạn bởi một đoạn giá thiếu có TWR `null` và `missing_prices` liệt kê các cặp, dù giá trở lại sau đó. Kỳ không chứa đoạn thiếu tính bình thường. Vì vậy cùng một danh mục có thể cho TWR null ở kỳ ALL và TWR có giá trị ở kỳ 1M. Ví dụ hai kỳ nằm trong `mau/dinh-gia.json`, các mục `Hiệu suất 1M: giá thiếu rồi xuất hiện lại` và `Hiệu suất ALL: cùng danh mục, kỳ bao trùm đoạn thiếu`.
 
+        **Hai ca biên của kỳ.**
+        - **`as_of` sớm hơn giao dịch đầu tiên.** Sổ tại ngày chốt rỗng, nên phản hồi giống danh mục chưa có giao dịch dù danh mục đã có giao dịch về sau: `data_status` là `no_data`, `data_reason` là `no_transactions`, `period.start` bằng `period.end` bằng `as_of` (khoảng hiệu lực không thể bắt đầu sau ngày chốt), `series` rỗng, `baseline` là `{phiên XNYS liền trước as_of, "0.00"}`, `twr` là `{value: null, status: no_data, reason: no_transactions, observations: 0}`, `net_cash_flow_total` là "0.00". Đây không phải lỗi 422. Ví dụ `as_of_before_first_transaction`.
+        - **Kỳ chỉ có phiên cấp vốn đầu tiên.** `series` có một điểm (NAV của phiên đó, `daily_return` là `null`). `baseline` là NAV của phiên liền trước, bằng "0.00", không dương nên không làm mẫu số được. `twr` là `{value: null, status: no_data, reason: no_nav_baseline, observations: 0}`, `data_status` là `no_data`, `data_reason` là `no_nav_baseline`. Kỳ dài hơn, có từ hai phiên trở đi, thì từ phiên thứ hai có lợi suất hợp lệ và TWR tính được. Ví dụ `only_first_capital_session`.
+
         `missing_prices` tối đa 200 phần tử, sắp theo ngày rồi theo mã.
       x-status: planned
       x-task: T11
@@ -1308,6 +1314,58 @@ paths:
                     series: []
                     missing_prices: []
                     missing_prices_total: 0
+                as_of_before_first_transaction:
+                  summary: Ngày chốt sớm hơn giao dịch đầu tiên
+                  # Kịch bản A, as_of = 2026-10-09 (thứ Sáu, là phiên), giao dịch đầu là nạp ngày 13/10. Sổ tại ngày chốt rỗng.
+                  # Kỳ ALL không thể bắt đầu sau as_of nên start = end = as_of. Phiên liền trước là 08/10, NAV 0,00.
+                  value:
+                    portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                    currency: USD
+                    as_of: "2026-10-09"
+                    period: {type: ALL, start: "2026-10-09", end: "2026-10-09"}
+                    price_source: null
+                    is_simulated: false
+                    data_status: no_data
+                    data_reason: no_transactions
+                    twr:
+                      value: null
+                      unit: percent
+                      status: no_data
+                      reason: no_transactions
+                      observations: 0
+                    net_cash_flow_total: "0.00"
+                    baseline: {date: "2026-10-08", nav: "0.00"}
+                    series: []
+                    missing_prices: []
+                    missing_prices_total: 0
+                only_first_capital_session:
+                  summary: Kỳ chỉ có phiên cấp vốn đầu tiên
+                  # Kịch bản A, as_of = 2026-10-13, kỳ ALL. Chỉ có nạp 1.000 ngày 13/10, chưa mua gì nên không dùng giá nào.
+                  # NAV 13/10 là 1.000,00. NAV phiên trước (12/10) bằng 0 nên daily_return là null, TWR không có giá trị.
+                  value:
+                    portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                    currency: USD
+                    as_of: "2026-10-13"
+                    period: {type: ALL, start: "2026-10-13", end: "2026-10-13"}
+                    price_source: null
+                    is_simulated: false
+                    data_status: no_data
+                    data_reason: no_nav_baseline
+                    twr:
+                      value: null
+                      unit: percent
+                      status: no_data
+                      reason: no_nav_baseline
+                      observations: 0
+                    net_cash_flow_total: "1000.00"
+                    baseline: {date: "2026-10-12", nav: "0.00"}
+                    series:
+                      - date: "2026-10-13"
+                        nav: "1000.00"
+                        net_cash_flow: "1000.00"
+                        daily_return: null
+                    missing_prices: []
+                    missing_prices_total: 0
                 nav_recapitalized:
                   summary: NAV về 0 rồi nạp vốn lại
                   # Kịch bản B đến 16/10. 15/10 rút hết: NAV 0, lợi suất (0 + 1.097) / 998 - 1 = 9,92%, hợp lệ.
@@ -1365,6 +1423,8 @@ paths:
       summary: Phân bổ theo mã, loại tài sản hoặc ngành
       description: |
         Tỷ trọng so với NAV tại `as_of`. Tiền mặt luôn trình bày riêng trong `cash`, không nằm trong `items`.
+
+        Khi `as_of` sớm hơn giao dịch đầu tiên, sổ tại ngày chốt rỗng: `no_data` / `no_transactions`, NAV "0.00", `items` rỗng, không phải lỗi 422.
 
         Quy tắc:
         - **Ngành trống.** Mã không có ngành (`sector` là `null`) được gom vào khóa `unclassified`, nhãn "Chưa phân loại". Chỉ áp dụng khi `dimension=sector`.
