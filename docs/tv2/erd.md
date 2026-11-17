@@ -105,6 +105,8 @@ erDiagram
         text status "running | success | partial | failed"
         timestamptz started_at
         timestamptz finished_at
+        date requested_start "null với nạp CSV"
+        date requested_end "null với nạp CSV"
         int symbols_requested
         int records_upserted
         int records_rejected
@@ -234,6 +236,8 @@ Không có cột "số dư" hay "số lượng nắm giữ" trong bảng này. S
 ### `price_sync_runs`
 
 Một dòng cho mỗi lần đồng bộ hoặc nạp CSV: nguồn, số bản ghi cập nhật, số bản ghi bị từ chối, danh sách mã/ngày thiếu (`missing`) và lỗi gần nhất. Cho phép chạy lại khi `failed` hoặc `partial`.
+
+`requested_start` và `requested_end` là khoảng ngày phiên yêu cầu của lần gọi API, cho phép `NULL`, và luôn `NULL` với nạp CSV. Hai cột này do T11 thêm bằng migration mới, chưa có trong migration 0002.
 
 ### `audit_logs`
 

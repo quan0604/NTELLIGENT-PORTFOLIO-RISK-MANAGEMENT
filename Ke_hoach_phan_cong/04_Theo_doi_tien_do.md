@@ -22,7 +22,7 @@ Dùng bảng này trong buổi rà tiến độ cuối tuần. Thay TV1, TV2 và
 | [T08](./02_TV2_Backend_Tich_hop.md#t08) | API giao dịch và nắm giữ nối Accounting Engine, kèm kiểm thử tích hợp. | TV2 | TV1 | 6 | T05, T06, T09 | Chờ kiểm tra | Nhánh `tv2/t08-giao-dich-nam-giu`, đã qua hai vòng QA độc lập (528 test PostgreSQL, 233 không DB). Engine T09 đã hợp nhất vào nhánh bằng merge commit từ `tv3/t09-accounting-engine`. Chưa mở PR: chờ T03 và T09 vào `main`, nghiệm thu T06 và T09. Hợp đồng ở PR #8. |
 | [T09](./03_TV3_Du_lieu_Phan_tich.md#t09) | Accounting Engine độc lập với cơ sở dữ liệu, tài liệu đầu vào/đầu ra và kiểm thử từng loại giao dịch. | TV3 | TV2 | 6 | T02, T03 | Chưa bắt đầu |  |
 | [T10](./01_TV1_Giao_dien.md#t10) | Dashboard hiệu suất và phân bổ đọc API thật. | TV1 | TV3 | 8 | T07, T11 | Chưa bắt đầu |  |
-| [T11](./02_TV2_Backend_Tich_hop.md#t11) | API định giá, hiệu suất và phân bổ cùng trạng thái đồng bộ giá. | TV2 | TV1 | 8 | T06, T08, T12 | Chưa bắt đầu |  |
+| [T11](./02_TV2_Backend_Tich_hop.md#t11) | API định giá, hiệu suất và phân bổ cùng trạng thái đồng bộ giá. | TV2 | TV1 | 8 | T06, T08, T12 | Chưa bắt đầu | Hợp đồng T11 đã có trên nhánh tv2/hop-dong-t11: openapi, mau/dinh-gia.json, allOf và kiem_tra_mau.py xanh. Chưa có code backend. |
 | [T12](./03_TV3_Du_lieu_Phan_tich.md#t12) | Module định giá/TWR, adapter giá và ca kiểm thử cho nạp/rút, phiên thiếu giá và lỗi đồng bộ. | TV3 | TV2 | 8 | T06, T09 | Chưa bắt đầu |  |
 | [T13](./01_TV1_Giao_dien.md#t13) | Màn hình rủi ro và heatmap tương quan kết nối API thật. | TV1 | TV3 | 10 | T10, T14 | Chưa bắt đầu |  |
 | [T14](./02_TV2_Backend_Tich_hop.md#t14) | API rủi ro, màn hình quản trị cơ bản và kiểm thử quyền truy cập. | TV2 | TV1 | 10 | T11, T15 | Chưa bắt đầu |  |

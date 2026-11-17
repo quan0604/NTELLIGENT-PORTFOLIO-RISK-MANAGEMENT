@@ -158,11 +158,16 @@ sequenceDiagram
 
 Phản hồi phân tích luôn mang đủ: **giá trị, đơn vị, ngày chốt, kỳ tính, nguồn giá, trạng thái dữ liệu và lý do** khi chưa tính được. Khi thiếu giá, `missing_prices` liệt kê từng cặp mã và ngày bị ảnh hưởng. Quy ước đầy đủ nằm ở [openapi.yaml](../hop-dong/openapi.yaml).
 
+Luồng đọc không gọi nhà cung cấp giá: mọi giá lấy từ `price_history` đã lưu.
+
+**Ngày chốt và kỳ tính.** `as_of` không phải phiên XNYS thì lùi về phiên gần nhất trước đó, và phản hồi ghi phiên đã dùng. Ngày sau hôm nay theo giờ New York bị từ chối (422 `in_future`). Kỳ tính kết thúc tại `as_of`. `start` theo lịch: `1M`, `3M`, `6M`, `1Y` lùi 1, 3, 6, 12 tháng dương lịch (kẹp về cuối tháng nếu tháng đích ngắn hơn), `YTD` là 01/01 của năm `as_of`, `ALL` là giao dịch đầu tiên. `start` hiệu lực = max(`start` theo lịch, giao dịch đầu tiên), trả trong `period.start`. Mẫu số lợi suất đầu kỳ là NAV của phiên XNYS ngay trước `start` hiệu lực, trả trong `baseline`; `baseline` là `null` khi không có phiên nào như vậy. Với `as_of = 2026-10-15` và danh mục mở từ 13/10, `1M`, `3M`, `6M`, `1Y`, `YTD` và `ALL` đều có `start` hiệu lực 13/10, và `baseline` là phiên 12/10 với NAV 0,00. Các mốc theo lịch 15/09 (1M) và 15/07 (3M) không xuất hiện trong phản hồi.
+
 ### 3.3 Đồng bộ giá (T11)
 
 ```mermaid
 flowchart LR
-    ADMIN["Quản trị viên<br/>POST /admin/price-sync<br/>hoặc nạp CSV"] --> SVC["Dịch vụ đồng bộ"]
+    ADMIN["Quản trị viên<br/>POST /admin/price-sync"] --> SVC["Dịch vụ đồng bộ"]
+    CLI["Nhà vận hành<br/>lệnh nạp CSV (CLI, không có route)"] --> SVC
     SVC --> RUN["Tạo price_sync_runs<br/>status = running"]
     SVC --> ADP{"Nguồn"}
     ADP -->|"csv"| CSV["Bộ nhập CSV<br/>offline"]
@@ -173,6 +178,10 @@ flowchart LR
 ```
 
 Nạp lại cùng bộ giá không tăng số bản ghi vì khóa duy nhất theo mã và ngày phiên. Giá sửa lại được cập nhật. Lỗi nguồn giá làm `status = failed` hoặc `partial`, có thể chạy lại.
+
+Thân yêu cầu có thể là `{}`. Khi bỏ cả `start` và `end`, khoảng đồng bộ là mặc định theo từng mã: `end` là `expected_session_date`, `start` là ngày sau phiên đã có giá mới nhất của mã (hoặc một năm trước `end` nếu mã chưa có giá), nên `requested_start` và `requested_end` của lần chạy là `null`. Chỉ cho một trong hai thì trả 422.
+
+Chỉ một lần đồng bộ chạy tại một thời điểm. Khi đang có lần `running`, `POST /admin/price-sync` trả 409 `sync_already_running` và không tạo lần mới. Thiếu khóa `TWELVE_DATA_API_KEY` thì trả 503 `price_provider_not_configured` và không ghi gì vào `price_sync_runs`. Nạp CSV là lệnh CLI, không có route HTTP, nhưng vẫn ghi một dòng `price_sync_runs` với `trigger = manual_csv`. `GET /prices/status` cho biết `latest_session_date`, phiên kỳ vọng và `is_stale`.
 
 ## 4. TV2 cung cấp gì, nhận gì
 
