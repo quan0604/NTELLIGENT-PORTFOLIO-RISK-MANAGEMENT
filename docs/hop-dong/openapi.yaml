@@ -1978,6 +1978,7 @@ paths:
         - Lần `running` mà đã quá 30 phút kể từ `started_at` và chưa có `finished_at` bị coi là treo. Khi có yêu cầu mới, lần treo được chuyển sang `failed` với `finished_at` là thời điểm chuyển và `last_error` là: `Lần chạy bị treo quá 30 phút và được đánh dấu thất bại khi có yêu cầu đồng bộ mới.` Sau đó yêu cầu mới được chấp nhận. Hành vi này thấy được trong lịch sử lần đồng bộ.
         - Có thể chạy lại khi lần trước `failed` hoặc `partial`.
         - Thân yêu cầu có thể là `{}`: mọi trường đều tùy chọn.
+        - Trường lạ trong thân (kể cả `api_key`, `apikey`, `TWELVE_DATA_API_KEY`, `Authorization`) trả 422 `unknown_field` ở đúng trường. Khóa nhà cung cấp chỉ đọc từ cấu hình máy chủ, không bao giờ từ thân yêu cầu.
         - `symbols` rỗng hoặc bỏ qua thì đồng bộ mọi tài sản đang hoạt động. Tối đa 50 mã mỗi lần, vượt thì 422 `out_of_range` ở `symbols`. Mã không có trong danh mục thì 422 `unknown_symbol`. Mã trùng thì 422 với `field: symbols` và `code: duplicate`.
         - `start` và `end` là ngày phiên `YYYY-MM-DD`. **Mặc định:** `end` bỏ qua thì là `expected_session_date` của `/prices/status`; `start` bỏ qua thì là ngày sau phiên đã có giá mới nhất của từng mã, hoặc một năm trước `end` với mã chưa có giá nào. Khi cả `start` và `end` đều bỏ qua, `requested_start` và `requested_end` của lần chạy là `null` (khoảng mặc định theo từng mã). Chỉ cho một trong hai thì trả 422 `required` ở trường còn thiếu, vì khoảng riêng lẻ không xác định được cho mọi mã.
         - `start` và `end` phải là phiên XNYS. Ngày không phải phiên trả 422 `not_xnys_session` ở trường tương ứng (`start` hoặc `end`).
@@ -2012,6 +2013,7 @@ paths:
                   type: string
                   format: date
                   pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+              additionalProperties: false
             examples:
               with_window:
                 summary: Một mã, khoảng ngày rõ ràng

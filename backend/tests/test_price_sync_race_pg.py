@@ -23,7 +23,8 @@ import uvicorn
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
-from app.api.v1.admin import price_sync_clock, price_sync_session_factory, provider_hooks
+from app.api.v1.admin import price_sync_session_factory, provider_hooks
+from app.core.clock import get_now
 from app.db.models import Asset, AuditLog, PriceHistory, PriceSyncRun
 from app.market_data.twelvedata import HttpResponse
 from app.services.price_sync import STALE_ERROR, ProviderHooks
@@ -140,6 +141,25 @@ def test_stale_run_cannot_write_prices_or_overwrite_its_failure(sync_env: dict[s
     assert a_finished_audit == [], "A không được ghi bản ghi kết thúc khi đã bị đánh dấu treo"
 
 
+def test_finished_at_follows_an_overridden_get_now(sync_env: dict[str, Any]) -> None:
+    """finished_at lấy từ get_now, nên ghi đè get_now (đồng hồ giả) làm finished_at đổi theo đồng hồ đó."""
+    env = sync_env
+    start = env["clock"].now
+    holder = {"now": start}
+    env["app"].dependency_overrides[get_now] = lambda: holder["now"]
+    body = _payload("AAPL", [("2026-10-13", "102.50")])
+
+    def provider(url: str, *, headers: Any, timeout: float) -> HttpResponse:
+        holder["now"] = start + timedelta(hours=3)  # đồng hồ giả tiến 3 giờ trong lúc chờ nhà cung cấp
+        return HttpResponse(200, body, {})
+
+    _use_transport(env, provider)
+    assert _post(env, ONE_DAY).status_code == 202
+    row = _run_started_at(env, start)
+    assert row.status == "success"
+    assert row.finished_at == start + timedelta(hours=3)
+
+
 # ----------------------------------------------------------------- finished_at theo đồng hồ
 def test_finished_at_comes_from_the_clock_on_success(sync_env: dict[str, Any]) -> None:
     env = sync_env
@@ -197,7 +217,6 @@ def live_server(make_app: Callable[..., Any], sync_env: dict[str, Any]) -> Any:
     app.dependency_overrides[price_sync_session_factory] = lambda: sessionmaker(
         bind=sync_env["db"].get_bind(), expire_on_commit=False
     )
-    app.dependency_overrides[price_sync_clock] = lambda: sync_env["clock"]
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning", lifespan="off"))
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()

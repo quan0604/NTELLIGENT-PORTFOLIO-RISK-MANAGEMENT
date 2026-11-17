@@ -163,3 +163,73 @@ def test_held_second_group_does_not_block_stale_takeover_and_late_results_are_di
     b_after = _run_started_at(db, marked_at)
     assert b_after.status == "success"
     assert b_after.records_upserted == 1
+
+
+def test_second_post_gets_409_fast_while_provider_is_slow_then_takes_over_after_30_minutes(
+    sync_env: dict[str, Any],
+) -> None:
+    """Nhà cung cấp trả chậm ở lượt A. Lượt B đến khi A còn dưới 30 phút nhận 409 ngay, không bị chặn.
+    Khi A đã quá 30 phút, lượt C tiếp quản: đánh dấu A failed rồi chạy và ghi giá của mình.
+    """
+    env = sync_env
+    db = env["db"]
+    clock = env["clock"]
+    provider = ScriptedProvider(
+        [
+            _payload("AAPL", [("2026-10-14", "102.50")]),  # A: đến muộn, bị giữ
+            _payload("AAPL", [("2026-10-14", "1102.50")]),  # C: tiếp quản
+        ],
+        hold_index=0,
+        fail_held=False,
+    )
+    env["app"].dependency_overrides[provider_hooks] = lambda: ProviderHooks(
+        transport=provider, sleeper=lambda _seconds: None
+    )
+
+    started_a = clock.now
+    results: dict[str, Any] = {}
+    thread_a = threading.Thread(target=lambda: results.__setitem__("a", _post(env, POST_BODY_B)))
+    thread_a.start()
+    try:
+        assert provider.entered.wait(20), "lượt A chưa tới nhà cung cấp"
+
+        # B lúc A còn 5 phút: 409 ngay, không gọi nhà cung cấp, không bị chặn bởi A.
+        clock.advance(minutes=5)
+        results_b: dict[str, Any] = {}
+        thread_b = threading.Thread(target=lambda: results_b.__setitem__("b", _post(env, POST_BODY_B)))
+        thread_b.start()
+        thread_b.join(20)
+        assert not thread_b.is_alive(), "B bị chặn bởi lượt A đang chờ nhà cung cấp"
+        assert results_b["b"].status_code == 409, results_b["b"].text
+        assert results_b["b"].json()["error"]["code"] == "sync_already_running"
+        assert len(provider.queries) == 1, "B không được gọi nhà cung cấp"
+        a_running = _run_started_at(db, started_a)
+        assert a_running.status == "running"
+
+        # C lúc A đã quá 30 phút: tiếp quản, đánh dấu A failed, rồi chạy và ghi giá của C.
+        clock.advance(minutes=26)
+        takeover_at = clock.now
+        results_c: dict[str, Any] = {}
+        thread_c = threading.Thread(target=lambda: results_c.__setitem__("c", _post(env, POST_BODY_B)))
+        thread_c.start()
+        thread_c.join(30)
+        assert not thread_c.is_alive(), "C bị chặn"
+        assert results_c["c"].status_code == 202, results_c["c"].text
+        assert stored_closes(db, "AAPL")["2026-10-14"] == Decimal("1102.50")
+        a_taken = _run_started_at(db, started_a)
+        assert a_taken.status == "failed"
+        assert a_taken.last_error == STALE_ERROR
+        assert a_taken.finished_at == takeover_at
+    finally:
+        clock.advance(minutes=1)
+        provider.gate.set()
+        thread_a.join(30)
+    assert not thread_a.is_alive()
+
+    # A được thả muộn: kết quả không được ghi, A giữ trạng thái lúc bị tiếp quản.
+    assert stored_closes(db, "AAPL")["2026-10-14"] == Decimal("1102.50")
+    a_final = _run_started_at(db, started_a)
+    assert a_final.status == "failed"
+    assert a_final.finished_at == takeover_at
+    c_final = _run_started_at(db, takeover_at)
+    assert c_final.status == "success"

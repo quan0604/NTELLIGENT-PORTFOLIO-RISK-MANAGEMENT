@@ -1324,6 +1324,34 @@
       }
     },
     {
+      "name": "Chạy đồng bộ: khóa API trong thân",
+      "operationId": "adminStartPriceSync",
+      "status": 422,
+      "request": {
+        "symbols": [
+          "SPY"
+        ],
+        "start": "2026-09-01",
+        "end": "2026-10-15",
+        "api_key": "gia-tri-khong-phai-khoa"
+      },
+      "response": {
+        "error": {
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
+          "details": [
+            {
+              "field": "api_key",
+              "code": "unknown_field",
+              "message": "Trường này không được phép."
+            }
+          ],
+          "request_id": "req_01JCAAAAD10"
+        }
+      },
+      "ghi_chu": "Thân có trường api_key, không thuộc hợp đồng. Trả 422 unknown_field ở đúng trường api_key. Khóa Twelve Data không bao giờ đọc từ thân, chỉ đọc từ cấu hình máy chủ. Không tạo lần chạy và không gọi nhà cung cấp."
+    },
+    {
       "name": "Hiệu suất 1M: giá thiếu rồi xuất hiện lại",
       "operationId": "getPerformance",
       "status": 200,

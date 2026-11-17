@@ -11,7 +11,7 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.api.deps import AuthContext, CsrfAuth, CurrentAuth
@@ -75,9 +75,9 @@ def price_sync_session_factory(settings: Settings = Depends(get_settings)) -> Ca
 SessionFactory = Annotated[Callable[[], Session], Depends(price_sync_session_factory)]
 
 
-def price_sync_clock() -> Callable[[], datetime]:
-    """Nguồn thời gian dùng để ghi finished_at lúc lượt kết thúc. Test ghi đè để điều khiển thời gian."""
-    return get_now
+def price_sync_clock(request: Request) -> Callable[[], datetime]:
+    """Đồng hồ cho finished_at: đọc qua get_now. Nếu get_now bị ghi đè (test), dùng đúng bản ghi đè đó."""
+    return request.app.dependency_overrides.get(get_now, get_now)
 
 
 PriceSyncClock = Annotated[Callable[[], datetime], Depends(price_sync_clock)]

@@ -192,14 +192,15 @@ HANDLERS: dict[str, Callable[[dict[str, Any], dict[str, Any]], None]] = {
     "Chạy đồng bộ: mã trùng": _error_case,
     "Chạy đồng bộ: mã không có trong danh mục": _error_case,
     "Chạy đồng bộ: ngày không phải phiên XNYS": _error_case,
+    "Chạy đồng bộ: khóa API trong thân": _error_case,
     "Lịch sử đồng bộ: có lần đang chạy, lần partial và lần failed": _history,
     "Lịch sử đồng bộ: limit vượt 100": _limit_too_big,
     "Lịch sử đồng bộ: lần treo được đánh dấu failed": _stale_marked,
 }
 
 
-def test_there_are_thirteen_admin_examples_and_each_has_a_handler() -> None:
-    assert len(EXAMPLES) == 13
+def test_there_are_fourteen_admin_examples_and_each_has_a_handler() -> None:
+    assert len(EXAMPLES) == 14
     assert set(EXAMPLES) == set(HANDLERS)
 
 
