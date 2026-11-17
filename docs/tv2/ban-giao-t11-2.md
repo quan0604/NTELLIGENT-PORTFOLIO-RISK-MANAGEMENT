@@ -68,3 +68,20 @@ Chưa làm: chạy `ruff` (không cài trong `.venv`); kiểm tra với khóa Tw
 ## 6. Câu hỏi cho người nghiệm thu
 
 - `catalog.py` nên theo bản TV3 (và sửa bốn test sector NULL cho khớp), hay giữ bản T06/T08? Phương án hiện tại giữ hành vi `sector` NULL mà hợp đồng T08 đã chốt.
+
+## 7. Vòng ea49: chốt ghi, đúng thời điểm kết thúc, kiểm chứng 202 sớm
+
+- **Chốt ghi giá (nguyên tử với đánh dấu treo).** Trước khi ghi giá, lượt bị khóa dòng bằng `SELECT ... WHERE status = 'running' FOR UPDATE`. Lượt đã bị đánh dấu treo thì không ghi gì. Lượt đã kết thúc bằng chính lượt này thì bước kết thúc cũng kiểm tra lại. Khi lỗi, nhánh xử lý ngoại lệ cũng kiểm tra `running` trước khi ghi `failed`. Việc đánh dấu treo là `UPDATE ... WHERE status = 'running'`, nên không ghi đè lượt đã hoàn tất.
+- **`finished_at` theo đồng hồ.** Lấy từ dependency `price_sync_clock` tại lúc kết thúc (cả đường thành công lẫn lỗi), không lấy thời điểm yêu cầu.
+- **202 sớm đã kiểm chứng qua HTTP thật.** Test chạy uvicorn trong luồng riêng và giữ phản hồi nhà cung cấp. Client nhận `202` với `status: running`, `finished_at: null`. Sau khi thả phản hồi, GET trả `success`.
+- **Hợp đồng.** `x-status: implemented` giữ nguyên. Trình kiểm tra vẫn 21 implemented, 3 planned, khớp.
+- **Hai POST tuần tự giống nhau.** Mỗi POST, sau khi lượt trước kết thúc, tạo một lượt riêng. Lượt thứ hai ghi `records_upserted: 0` vì dữ liệu không đổi.
+
+Kết quả (PostgreSQL 17, `iprm_test`): 886 passed, gồm bộ đua `test_price_sync_race_pg.py` (7 test). Không có DB: 447 passed, 439 skipped.
+
+Kiểm chứng test có tác dụng: tắt đồng thời cả hai chốt thì test "lượt treo không ghi đè" thất bại (giá thành `102.50`).
+
+### Đề xuất cho chủ hợp đồng TV2 (chưa gửi)
+
+Trong chi tiết 422 của `POST /admin/price-sync`, `field` là `start` hoặc `end`, và `code` có thể là `not_xnys_session` (ngày không phải phiên XNYS) hoặc `calendar_out_of_coverage` (ngày ngoài phạm vi lịch). Đề xuất ghi rõ hai mã này vào mô tả thao tác trong `openapi.yaml`. Hiện code đã trả đúng, chưa có mô tả hợp đồng. Lưu ý: `calendar_out_of_coverage` không đến được từ đầu vào đã kiểm tra, vì khoảng lịch luôn bao phủ `[2015-01-01, end]`. Đề xuất chỉ thêm mô tả, không đổi quy tắc.
+

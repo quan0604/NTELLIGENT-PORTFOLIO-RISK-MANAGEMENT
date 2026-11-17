@@ -75,6 +75,14 @@ def price_sync_session_factory(settings: Settings = Depends(get_settings)) -> Ca
 SessionFactory = Annotated[Callable[[], Session], Depends(price_sync_session_factory)]
 
 
+def price_sync_clock() -> Callable[[], datetime]:
+    """Nguồn thời gian dùng để ghi finished_at lúc lượt kết thúc. Test ghi đè để điều khiển thời gian."""
+    return get_now
+
+
+PriceSyncClock = Annotated[Callable[[], datetime], Depends(price_sync_clock)]
+
+
 @router.post(
     "/price-sync",
     status_code=202,
@@ -97,6 +105,7 @@ def start_price_sync(
     settings: Annotated[Settings, Depends(get_settings)],
     sessions: SessionFactory,
     background: BackgroundTasks,
+    clock: PriceSyncClock,
 ) -> PriceSyncRunOut:
     request = price_sync_service.validate_request(db, body, now=now)
     started = price_sync_service.start_run(
@@ -107,7 +116,9 @@ def start_price_sync(
         load_settings=lambda: price_sync_service.twelve_data_settings_from(settings),
     )
     # Phản hồi 202 gửi trước; lượt chạy tiếp trong tác vụ nền với session riêng và ghi kết quả vào cùng bản ghi.
-    background.add_task(price_sync_service.run_in_background, sessions, started=started, hooks=hooks, now=now)
+    background.add_task(
+        price_sync_service.run_in_background, sessions, started=started, hooks=hooks, now=now, clock=clock
+    )
     return started.snapshot
 
 

@@ -22,7 +22,7 @@ from pydantic import SecretStr
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.api.v1.admin import price_sync_session_factory, provider_hooks
+from app.api.v1.admin import price_sync_clock, price_sync_session_factory, provider_hooks
 from app.core.config import get_settings
 from app.db.models import Asset, PriceHistory, PriceSyncRun
 from app.market_data.twelvedata import HttpResponse
@@ -96,10 +96,12 @@ def sync_env(
 ) -> dict[str, Any]:
     upsert_assets(db_session, load_seed_file(CATALOG))
     db_session.commit()
-    app = make_app(twelve_data_api_key=TEST_API_KEY)
+    # Phiên dài hơn các bước đồng hồ trong test (có test tiến 5 giờ), để không bị hết hạn giả.
+    app = make_app(twelve_data_api_key=TEST_API_KEY, session_idle_minutes=1000)
     # Tác vụ nền mở session riêng: trỏ vào cùng engine (cùng schema của test) thay vì URL mặc định.
     background_factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
     app.dependency_overrides[price_sync_session_factory] = lambda: background_factory
+    app.dependency_overrides[price_sync_clock] = lambda: clock
     client = TestClient(app, base_url="https://testserver", raise_server_exceptions=False)
     csrf = register_and_login(client, ADMIN_EMAIL, PASSWORD_A)
     db_session.execute(text("UPDATE users SET role = 'admin' WHERE email = :email"), {"email": ADMIN_EMAIL})

@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -38,6 +38,7 @@ from app.db.models import Asset, PriceHistory, PriceSyncRun
 from app.market_data.calendar import XNYSCalendar
 from app.market_data.catalog import Asset as CatalogAsset
 from app.market_data.sql_repository import SqlPriceHistoryRepository
+from app.market_data.types import UpsertCounts
 from app.market_data.twelvedata import (
     HttpTransport,
     TwelveDataConfigurationError,
@@ -250,13 +251,19 @@ def start_run(
 
     stale_before = now - STALE_AFTER
     busy = False
-    for stale_or_running in db.scalars(select(PriceSyncRun).where(PriceSyncRun.status == "running")).all():
-        if stale_or_running.started_at < stale_before:
-            stale_or_running.status = "failed"
-            stale_or_running.finished_at = now
-            stale_or_running.last_error = STALE_ERROR
-        else:
+    for row in db.scalars(select(PriceSyncRun).where(PriceSyncRun.status == "running")).all():
+        if row.started_at >= stale_before:
             busy = True
+            continue
+        # Cập nhật có điều kiện: nếu lượt đã kết thúc trong lúc chờ khóa dòng thì không ghi đè kết quả đó.
+        result = db.execute(
+            update(PriceSyncRun)
+            .where(PriceSyncRun.id == row.id, PriceSyncRun.status == "running")
+            .values(status="failed", finished_at=now, last_error=STALE_ERROR)
+            .execution_options(synchronize_session=False)
+        )
+        if result.rowcount == 0:
+            continue
     if busy:
         db.commit()
         raise ApiError(409, "sync_already_running", CONFLICT_MESSAGE)
@@ -366,23 +373,58 @@ def _plan(
 
 
 def run_in_background(
-    session_factory: Callable[[], Session], *, started: StartedRun, hooks: ProviderHooks, now: datetime
+    session_factory: Callable[[], Session],
+    *,
+    started: StartedRun,
+    hooks: ProviderHooks,
+    now: datetime,
+    clock: Callable[[], datetime],
 ) -> None:
     """Chạy sau khi phản hồi 202 đã gửi. Dùng session riêng, không dùng session của yêu cầu đã đóng."""
     db = session_factory()
     try:
-        execute_run(db, started=started, hooks=hooks, now=now)
+        execute_run(db, started=started, hooks=hooks, now=now, clock=clock)
     except Exception as exc:  # execute_run đã tự xử lý lỗi; đây chỉ là chốt an toàn cho chính session
         logger.error("price sync background task error: %s", type(exc).__name__)
     finally:
         db.close()
 
 
-def _audit_finished(db: Session, started: StartedRun, now: datetime, status: str, upserted: int, rejected: int) -> None:
+def _lock_running_run(db: Session, run_id: uuid.UUID) -> PriceSyncRun | None:
+    """Khóa dòng lượt CHỈ KHI nó còn running. Khóa giữ đến khi giao dịch kết thúc.
+
+    Nếu lượt đã bị đánh dấu failed (treo) bởi yêu cầu khác, trả None và không ghi gì. PostgreSQL đánh giá lại điều kiện
+    sau khi chờ khóa, nên kiểm tra và ghi là một thao tác nguyên tử với việc đánh dấu treo.
+    """
+    return db.scalars(
+        select(PriceSyncRun)
+        .where(PriceSyncRun.id == run_id, PriceSyncRun.status == "running")
+        .with_for_update()
+    ).first()
+
+
+class _GuardedRepository:
+    """Repository ghi giá chỉ khi lượt còn running. Adapter gọi upsert sau khi đã tải xong nhà cung cấp."""
+
+    def __init__(self, db: Session, run_id: uuid.UUID, clock: Callable[[], datetime]) -> None:
+        self._db = db
+        self._run_id = run_id
+        self._clock = clock
+        self.superseded = False
+
+    def upsert_by_symbol_and_session_date(self, records: Any) -> UpsertCounts:
+        if _lock_running_run(self._db, self._run_id) is None:
+            self.superseded = True
+            return UpsertCounts()
+        inner = SqlPriceHistoryRepository(self._db, sync_run_id=self._run_id, updated_at=self._clock())
+        return inner.upsert_by_symbol_and_session_date(records)
+
+
+def _audit_finished(db: Session, started: StartedRun, when: datetime, status: str, upserted: int, rejected: int) -> None:
     audit.record(
         db,
         action="price_sync.finished",
-        now=now,
+        now=when,
         actor_user_id=started.triggered_by,
         entity_type="price_sync_run",
         entity_id=str(started.run_id),
@@ -390,30 +432,43 @@ def _audit_finished(db: Session, started: StartedRun, now: datetime, status: str
     )
 
 
-def _mark_failed(db: Session, started: StartedRun, now: datetime, error_name: str) -> None:
-    """Đánh dấu failed. Chỉ ghi tên lớp lỗi, không ghi thông điệp: thông điệp có thể chứa khóa hoặc chi tiết nhà cung cấp."""
+def _mark_failed(db: Session, started: StartedRun, when: datetime, error_name: str) -> None:
+    """Đánh dấu failed nếu lượt còn running. Chỉ ghi tên lớp lỗi, không ghi thông điệp (có thể chứa khóa hoặc chi tiết nhà cung cấp)."""
     try:
-        failed = db.get(PriceSyncRun, started.run_id)
-        if failed is None:
+        run = _lock_running_run(db, started.run_id)
+        if run is None:
+            db.rollback()
             return
-        failed.status = "failed"
-        failed.records_upserted = 0
-        failed.records_rejected = 0
-        failed.missing = []
-        failed.last_error = f"Lỗi khi nạp giá: {error_name}"
-        failed.finished_at = now
-        _audit_finished(db, started, now, "failed", 0, 0)
+        run.status = "failed"
+        run.records_upserted = 0
+        run.records_rejected = 0
+        run.missing = []
+        run.last_error = f"Lỗi khi nạp giá: {error_name}"
+        run.finished_at = when
+        _audit_finished(db, started, when, "failed", 0, 0)
         db.commit()
     except Exception as exc:
         db.rollback()
         logger.error("price sync run could not be marked failed: %s", type(exc).__name__)
 
 
-def execute_run(db: Session, *, started: StartedRun, hooks: ProviderHooks, now: datetime) -> None:
-    """Gọi adapter theo nhóm khoảng, ghi giá và cập nhật lượt trong MỘT giao dịch. Lỗi ngoài dự kiến: failed."""
+def execute_run(
+    db: Session,
+    *,
+    started: StartedRun,
+    hooks: ProviderHooks,
+    now: datetime,
+    clock: Callable[[], datetime],
+) -> None:
+    """Gọi adapter theo nhóm khoảng; ghi giá và kết quả trong MỘT giao dịch.
+
+    `now` là thời điểm yêu cầu (dùng để lập kế hoạch khoảng). `finished_at` lấy từ `clock` tại lúc kết thúc.
+    Nếu lượt đã bị đánh dấu treo trong lúc chạy, không ghi giá và không ghi đè kết quả.
+    """
     run_id = started.run_id
     try:
         groups, catalog, calendar = _plan(db, started.request, now=now)
+        guard = _GuardedRepository(db, run_id, clock)
         outcomes: list[TwelveDataSyncOutcome] = []
         for group in groups:
             assert calendar is not None
@@ -424,27 +479,32 @@ def execute_run(db: Session, *, started: StartedRun, hooks: ProviderHooks, now: 
                     group.end,
                     catalog=catalog,
                     calendar=calendar,
-                    repository=SqlPriceHistoryRepository(db, sync_run_id=run_id, updated_at=now),
+                    repository=guard,
                     settings=started.settings,
                     transport=hooks.transport,
                     sleeper=hooks.sleeper,
                 )
             )
+        finished = clock()
+        run = _lock_running_run(db, run_id)
+        if run is None:
+            db.rollback()
+            logger.warning("price sync run was marked failed while running; results not written")
+            return
         fields = _finish_fields(outcomes)
-        run = db.get(PriceSyncRun, run_id)
-        assert run is not None
         run.status = fields["status"]
         run.records_upserted = fields["records_upserted"]
         run.records_rejected = fields["records_rejected"]
         run.missing = fields["missing"]
         run.last_error = fields["last_error"]
-        run.finished_at = now
-        _audit_finished(db, started, now, fields["status"], fields["records_upserted"], fields["records_rejected"])
+        run.finished_at = finished
+        _audit_finished(db, started, finished, fields["status"], fields["records_upserted"], fields["records_rejected"])
         db.commit()
     except Exception as exc:
         db.rollback()
+        # Chỉ ghi loại lỗi, không ghi thông điệp.
         logger.warning("price sync run failed: %s", type(exc).__name__)
-        _mark_failed(db, started, now, type(exc).__name__)
+        _mark_failed(db, started, clock(), type(exc).__name__)
 
 
 def _finish_fields(outcomes: Iterable[TwelveDataSyncOutcome]) -> dict[str, Any]:
