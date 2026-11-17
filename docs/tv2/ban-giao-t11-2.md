@@ -85,3 +85,20 @@ Kiểm chứng test có tác dụng: tắt đồng thời cả hai chốt thì t
 
 Trong chi tiết 422 của `POST /admin/price-sync`, `field` là `start` hoặc `end`, và `code` có thể là `not_xnys_session` (ngày không phải phiên XNYS) hoặc `calendar_out_of_coverage` (ngày ngoài phạm vi lịch). Đề xuất ghi rõ hai mã này vào mô tả thao tác trong `openapi.yaml`. Hiện code đã trả đúng, chưa có mô tả hợp đồng. Lưu ý: `calendar_out_of_coverage` không đến được từ đầu vào đã kiểm tra, vì khoảng lịch luôn bao phủ `[2015-01-01, end]`. Đề xuất chỉ thêm mô tả, không đổi quy tắc.
 
+## 8. Ứng viên tích hợp: hợp nhất khai báo as_of (cho QA_TESTER TV1)
+
+- **Nền đã xác minh:** `bbe150d`.
+- **Nhánh vào:** `tv2/t11-1-openapi-as-of` tại `4f60739` (cha chung `53af062`; gồm `c14ab6c` và `4f60739`).
+- **Merge commit:** `8f4ca4a` (hai cha: `bbe150d`, `4f60739`), merge `--no-ff`, không xung đột.
+- **Diff của nhánh vào so với `53af062`:** chỉ gồm `backend/app/api/v1/analytics.py` (khai báo `AsOfQuery` bằng `WithJsonSchema`), `backend/tests/test_openapi_runtime_t11.py` (kiểm thử OpenAPI cho `as_of`) và `docs/tv2/ban-giao-t11-1.md`. Giữ nguyên migration `0004` và các test đồng bộ giá.
+- **Hành vi:** `as_of` của `getValuation`, `getPerformance`, `getAllocation` được công bố là `string`, `format: date`, pattern theo hợp đồng, `required: false`, không `anyOf` với null. Ngày sai vẫn qua service và trả 422 `field=as_of`. Thứ tự lỗi vẫn 401, 404, 422.
+
+### Kiểm thử trên PostgreSQL ở `0004`
+
+- Toàn bộ bộ PostgreSQL: **895 passed**, 0 failed. Gồm test OpenAPI `as_of`, mặc định phiên gần nhất, cuối tuần lùi về phiên trước, hôm nay chưa có giá, lễ, thứ tự 401/404/422.
+- Bộ không DB: **456 passed, 439 skipped** (test PG bị bỏ qua vì thiếu `DATABASE_URL_TEST`).
+- Trình kiểm tra hợp đồng `kiem_tra_mau.py`: 24 thao tác, 145 ví dụ nhúng, 80 ví dụ `mau/`, 21 implemented, khớp.
+- Đồng bộ giá: `202` trả trước khi nhà cung cấp phản hồi (uvicorn thật); một lượt chạy tại một thời điểm dưới POST đồng thời; lượt treo không ghi đè; `finished_at` theo đồng hồ; 12 ca admin; F1; migration `0004`.
+
+Cần lưu ý: `ruff` vẫn chưa chạy (không cài trong `.venv`). Chưa kiểm tra với khóa Twelve Data thật và mạng thật.
+
