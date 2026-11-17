@@ -128,18 +128,24 @@ Hai test cũ cũng bắt đột biến: `test_database_refuses_a_second_running_
 
 **Ghi chú về `last_error`.** Hợp đồng và brief mô tả `last_error` chỉ có tên lớp lỗi. Mã hiện giữ tiền tố `Lỗi khi nạp giá: ` (cùng định dạng với lượt T06 tích hợp và các test cũ). Phần sau dấu hai chấm chỉ là tên lớp, không có thông điệp. Nếu chủ hợp đồng muốn đúng từng chữ "chỉ tên lớp", phải đổi cả T06 và các test liên quan; chưa làm.
 
-**Kết quả đột biến** (mỗi đột biến chạy trên bản sao tạm của `backend/` và `docs/hop-dong/`, chạy bốn tệp test PostgreSQL; bản sao đã xóa sau mỗi lần chạy; DB `iprm_test` trên cổng 5434):
+**Kết quả đột biến trên mã đã gộp** (HEAD `9c4933c`, sau khi gộp `d4dbd95`). Mỗi đột biến chạy trên bản sao tạm lấy bằng `git archive` (`backend/` và `docs/`), không đụng cây làm việc. Sáu tệp test PostgreSQL: `test_price_sync_mutants_pg.py`, `test_price_sync_race_pg.py`, `test_price_sync_provider_outside_tx_pg.py`, `test_price_sync_contract_pg.py`, `test_price_sync_pg.py`, `test_migrations_cli_pg.py`. PostgreSQL 17 trong container `iprm-t11-pg`, cổng 5434, DB `iprm_test`.
 
 | Đột biến | Thay đổi trong bản sao | Kết quả | Test thất bại |
 |---|---|---|---|
-| baseline | không đổi | 66 passed | — |
-| a1 | bỏ `op.create_index` trong migration `0004` (chỉ mục unique từng phần) | bị bắt: 1 failed, 65 passed | `test_database_refuses_a_second_running_row` |
-| a2 | bỏ `pg_advisory_xact_lock` trong `start_run` | **sống sót**: 66 passed | — |
-| c | `last_error` ghi `"{tên lớp}: {thông điệp}"` thay vì chỉ tên lớp | bị bắt: 4 failed, 62 passed | `[loi_bat_ngo]` của test quét khóa; `test_unexpected_background_error_marks_failed_…`; `test_failed_background_run_is_visible_in_history_…`; `test_finished_at_comes_from_the_clock_on_failure` |
-| d | `extra="forbid"` đổi thành `extra="ignore"` | bị bắt: 4 failed, 62 passed | `test_api_key_field_in_body_is_refused_and_never_used[api_key, apikey, TWELVE_DATA_API_KEY, Authorization]` |
-| i | bỏ `run.finished_at = when` trong `_mark_failed` | bị bắt: 3 failed, 63 passed | `test_unexpected_background_error_marks_failed_…`; `test_failed_background_run_is_visible_in_history_…`; `test_finished_at_comes_from_the_clock_on_failure` |
+| baseline | không đổi | 80 passed | — |
+| a1 | bỏ `op.create_index` trong migration `0004` (chỉ mục unique từng phần) | bị bắt: 3 failed, 77 passed | `test_price_sync_contract_pg.py::test_database_refuses_a_second_running_row`; `test_migrations_cli_pg.py::test_upgrade_downgrade_upgrade_runs_clean`; `test_migrations_cli_pg.py::test_migration_matches_orm_models` |
+| a2 | bỏ `pg_advisory_xact_lock` trong `start_run` | **sống sót**: 80 passed | — |
+| c | `last_error` ghi `"{tên lớp}: {thông điệp}"` thay vì chỉ tên lớp | bị bắt: 4 failed, 76 passed | `[loi_bat_ngo]` của test quét khóa; `test_unexpected_background_error_marks_failed_…`; `test_failed_background_run_is_visible_in_history_…`; `test_finished_at_comes_from_the_clock_on_failure` |
+| d | `extra="forbid"` đổi thành `extra="ignore"` | bị bắt: 5 failed, 75 passed | `test_api_key_field_in_body_is_refused_and_never_used` với `api_key`, `apikey`, `TWELVE_DATA_API_KEY`, `Authorization`; `test_admin_example_matches_the_real_route[Chạy đồng bộ: khóa API trong thân]` |
+| i | bỏ `run.finished_at = when` trong `_mark_failed` | bị bắt: 3 failed, 77 passed | `test_unexpected_background_error_marks_failed_…`; `test_failed_background_run_is_visible_in_history_…`; `test_finished_at_comes_from_the_clock_on_failure` |
+| g1 | trong `_commit_results`, thay `_lock_running_run` bằng truy vấn không lọc `status = 'running'` | bị bắt: 3 failed, 77 passed | `test_stale_run_cannot_write_prices_or_overwrite_its_failure`; `test_held_second_group_does_not_block_stale_takeover_and_late_results_are_discarded[ok]`; `test_second_post_gets_409_fast_while_provider_is_slow_then_takes_over_after_30_minutes` |
+| g2 | bỏ `.with_for_update()` trong `_lock_running_run` | **sống sót**: 80 passed | — |
 
-**Lỗ hổng còn lại: a2 (khóa tư vấn) không bị bắt.** Khi bỏ khóa, 20 yêu cầu đồng thời vẫn cho đúng 1 lần 202 và 19 lần 409, vì chỉ mục unique từng phần đã chặn dòng `running` thứ hai và `IntegrityError` được ánh xạ thành 409. Khóa tư vấn còn có vai trò sắp thứ tự giữa việc đánh dấu lượt treo và việc chèn lượt mới; bộ test hiện tại không tạo được xen kẽ đó. Chưa viết test mới cho khoảng này trong vòng này. Muốn bắt được a2, cần test ép xen kẽ: một luồng đánh dấu lượt treo trong khi luồng khác khởi động lượt mới, rồi xác nhận không có hai lượt `running` và không có lượt treo bị bỏ sót.
+Đột biến g1 và g2 do người viết vòng này tự định nghĩa, vì mã đã gộp không còn `_GuardedRepository`; chúng thay cho cặp kiểm tra/ghi cũ. Các nhãn b, e, f, h, j của vòng 1 không có trong bản ghi hiện tại nên không chạy được; không báo kết quả cho chúng.
+
+**Lỗ hổng còn lại: hai đột biến sống sót.**
+- **a2 (khóa tư vấn):** bỏ khóa, 20 POST đồng thời vẫn cho đúng 1 lần 202 và 19 lần 409, vì chỉ mục unique từng phần đã chặn dòng `running` thứ hai. Khóa tư vấn chỉ còn sắp thứ tự giữa việc đánh dấu lượt treo và chèn lượt mới; chưa có test ép xen kẽ khoảng đó.
+- **g2 (khóa hàng `FOR UPDATE`):** bỏ `FOR UPDATE` không làm test nào thất bại. Việc kiểm tra `status = 'running'` (g1) vẫn được test bắt, nên phần chặn ghi khi lượt đã treo vẫn được bảo vệ. Thiếu test ép hai giao dịch cùng tranh một dòng để chứng minh khóa hàng là cần thiết. Vòng này không sửa mã sản phẩm; đây là việc cho vòng sau.
 
 ## 10. Tách gọi nhà cung cấp khỏi giao dịch ghi (nền `1252063`)
 
