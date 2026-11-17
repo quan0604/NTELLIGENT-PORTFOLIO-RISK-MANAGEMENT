@@ -143,9 +143,31 @@ Hai test cũ cũng bắt đột biến: `test_database_refuses_a_second_running_
 
 Đột biến g1 và g2 do người viết vòng này tự định nghĩa, vì mã đã gộp không còn `_GuardedRepository`; chúng thay cho cặp kiểm tra/ghi cũ. Các nhãn b, e, f, h, j của vòng 1 không có trong bản ghi hiện tại nên không chạy được; không báo kết quả cho chúng.
 
-**Lỗ hổng còn lại: hai đột biến sống sót.**
-- **a2 (khóa tư vấn):** bỏ khóa, 20 POST đồng thời vẫn cho đúng 1 lần 202 và 19 lần 409, vì chỉ mục unique từng phần đã chặn dòng `running` thứ hai. Khóa tư vấn chỉ còn sắp thứ tự giữa việc đánh dấu lượt treo và chèn lượt mới; chưa có test ép xen kẽ khoảng đó.
-- **g2 (khóa hàng `FOR UPDATE`):** bỏ `FOR UPDATE` không làm test nào thất bại. Việc kiểm tra `status = 'running'` (g1) vẫn được test bắt, nên phần chặn ghi khi lượt đã treo vẫn được bảo vệ. Thiếu test ép hai giao dịch cùng tranh một dòng để chứng minh khóa hàng là cần thiết. Vòng này không sửa mã sản phẩm; đây là việc cho vòng sau.
+**Lỗ hổng còn lại (vòng trên, `9c4933c`): a2 và g2 sống sót.** Đã đóng ở `17ade10`, xem dưới.
+
+**Chạy lại ở `17ade10`** (sau gộp `1033c1a` và test FOR UPDATE, `17ade10`): bộ đột biến chạy trên bản sao lấy bằng `git archive` của `17ade10` (`backend/` và `docs/`), chín tệp PostgreSQL: sáu tệp của vòng trên, cộng `test_price_sync_admission_pg.py`, `test_price_sync_row_lock_pg.py`, `test_openapi_runtime_t11.py`. DB riêng `iprm_test_a1` trên PostgreSQL 17, cổng 5434.
+
+| Đột biến | Kết quả | Test thất bại |
+|---|---|---|
+| baseline | 131 passed | — |
+| a1 bỏ chỉ mục unique (0004) | bị bắt: 3 failed | `test_database_refuses_a_second_running_row`; `test_upgrade_downgrade_upgrade_runs_clean`; `test_migration_matches_orm_models` |
+| a2 bỏ `pg_advisory_xact_lock` | **bị bắt**: 1 failed | `test_second_creation_waits_on_the_advisory_lock_before_checking_running_runs` (test mới, `1033c1a`) |
+| c `last_error` có thông điệp | bị bắt: 4 failed | `[loi_bat_ngo]`; `test_unexpected_background_error_…`; `test_failed_background_run_is_visible_…`; `test_finished_at_comes_from_the_clock_on_failure` |
+| d `extra="ignore"` | bị bắt: 6 failed | 4 ca `test_api_key_field_in_body_is_refused_and_never_used`; `test_admin_example_matches_the_real_route[… khóa API trong thân]`; `test_provider_key_…_is_refused` |
+| i bỏ `finished_at` khi lỗi | bị bắt: 3 failed | `test_unexpected_background_error_…`; `test_failed_background_run_is_visible_…`; `test_finished_at_comes_from_the_clock_on_failure` |
+| g1 bỏ kiểm tra `status = 'running'` khi ghi | bị bắt: 4 failed | `test_stale_run_cannot_write_prices_…`; `test_held_second_group_…[ok]`; `test_second_post_gets_409_fast_…`; `test_stale_mark_waits_for_the_row_lock_…` (test mới) |
+| g2 bỏ `.with_for_update()` | **bị bắt**: 1 failed | `test_stale_mark_waits_for_the_row_lock_and_cannot_revert_a_finished_run` (test mới, `17ade10`) |
+
+**Không còn đột biến sống sót** trong bộ này. Với g2, test mới giữ hai kết nối thật: lượt A giữ khóa hàng sau khi kiểm tra `running`, lượt B đánh dấu treo phải chờ. Trên mã thật, B chờ và không ghi đè gì, A commit thành `success` có giá. Đây khác với kịch bản trong brief (B đánh dấu A failed trước khi A ghi giá): với khóa hàng, B không thể hoàn tất trong lúc A đang giữ khóa, nên kịch bản đó không xảy ra trên mã thật. Đột biến g2 vì vậy không được xếp "tương đương".
+
+**Thay đổi khác trong `17ade10`:**
+- `GET /portfolios/{id}/holdings`: `as_of` công bố đúng `{type: string, format: date}`, không nullable, khớp `HoldingsAsOf` của hợp đồng (`WithJsonSchema`, như `AsOfQuery` của T11-1). Test `test_holdings_as_of_schema_equals_the_contract_parameter` so schema với hợp đồng, bỏ qua `title` do FastAPI tự sinh.
+- `test_provider_key_comes_from_server_config_and_a_body_key_is_refused` (trước là `…_is_ignored`): kỳ vọng `422 unknown_field` khi thân có khóa, theo S10. Bản gốc trên `d4dbd95` kỳ vọng `202` và đỏ sau khi gộp `9c4933c`.
+
+**Kiểm tra ở `17ade10`:**
+- PostgreSQL 17, DB `iprm_test_a1`: 921 passed (toàn bộ suite).
+- Không DB: 457 passed, 464 skipped.
+- `docs/hop-dong/kiem_tra_mau.py`: 24 thao tác, 145 ví dụ nhúng, 82 ví dụ `mau/`, 21 implemented, 3 planned (24 − 21). Khớp.
 
 ## 10. Tách gọi nhà cung cấp khỏi giao dịch ghi (nền `1252063`)
 
