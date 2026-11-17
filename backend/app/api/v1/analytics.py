@@ -26,7 +26,17 @@ prices_router = APIRouter(prefix="/prices", tags=["prices"])
 
 DbSession = Annotated[Session, Depends(get_db)]
 Now = Annotated[datetime, Depends(get_now)]
-AsOfQuery = Annotated[str | None, Query(description="Ngày chốt YYYY-MM-DD. Bỏ qua thì là phiên có giá mới nhất.")]
+# Khai báo chung cho ba thao tác có as_of, khớp components.parameters.AsOf của hợp đồng.
+# Kiểu là str (không anyOf với null) để /openapi.json khai báo type string, format date, pattern. json_schema_extra
+# chỉ đổi schema công bố, không thêm ràng buộc kiểm tra: ngày sai vẫn đi qua service và trả 422 field=as_of.
+# Bỏ qua tham số thì giá trị là None, nên default None là chủ đích (FastAPI không kiểm tra default).
+AsOfQuery = Annotated[
+    str,
+    Query(
+        description="Ngày chốt YYYY-MM-DD. Bỏ qua thì là phiên có giá mới nhất.",
+        json_schema_extra={"format": "date", "pattern": r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+    ),
+]
 
 
 @router.get(

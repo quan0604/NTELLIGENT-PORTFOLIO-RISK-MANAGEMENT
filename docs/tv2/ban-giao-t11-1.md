@@ -218,3 +218,26 @@ Hai ví dụ cùng ngày chốt 15/10 nhưng số liệu khác nhau, nên cần 
 ### 10.5 Đối chiếu `/openapi.json` với hợp đồng
 
 Bốn thao tác `getValuation`, `getPerformance`, `getAllocation`, `getPriceStatus`: mã HTTP (200, 401, 404, 422 cho bốn thao tác có tham số; 200, 401 cho `getPriceStatus`), tham số truy vấn và tham số bắt buộc đều khớp. Chỉ khác ở vị trí khai báo `portfolio_id`: runtime khai báo ở mức thao tác, hợp đồng khai báo ở mức đường dẫn. Ý nghĩa giống nhau.
+
+### 10.6 Khai báo `as_of` trong `/openapi.json` (sửa trên nền `53af062`)
+
+Ba thao tác `getValuation`, `getPerformance`, `getAllocation` dùng chung `AsOfQuery` trong `backend/app/api/v1/analytics.py`. Trước đó schema công bố là `anyOf [string, null]`, không có `format` và `pattern`, nên không khớp `components.parameters.AsOf`. Sau sửa, schema là chuỗi `format: date` với `pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}$`, và `required: false`.
+
+Hành vi HTTP không đổi. Ràng buộc định dạng vẫn do service kiểm tra sau xác thực và quyền sở hữu, nên `2026/10/15` vẫn trả 422 `field=as_of`, `code=invalid_format`. Bỏ qua `as_of` vẫn dùng phiên mặc định. Ngày cuối tuần vẫn lùi về phiên XNYS gần nhất trước đó.
+
+Trích `/openapi.json` (tham số `as_of` của `getValuation`; `getPerformance` và `getAllocation` giống hệt):
+
+```json
+{"name": "as_of", "in": "query", "required": false, "schema": {"type": "string", "description": "Ngày chốt YYYY-MM-DD. Bỏ qua thì là phiên có giá mới nhất.", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "title": "As Of"}}
+```
+
+Kiểm chứng:
+
+| Lệnh | Kết quả |
+|---|---|
+| `pytest tests/test_openapi_runtime_t11.py -k as_of` trên `53af062` (chưa sửa) | 3 failed (schema có `anyOf`), 6 passed |
+| `pytest tests/test_openapi_runtime_t11.py` trên bản sửa | 33 passed, 1 skipped (ca PostgreSQL) |
+| `pytest tests/test_analytics_t11_params_pg.py tests/test_analytics_t11_pg.py tests/test_openapi_runtime_t11.py` có PostgreSQL | 93 passed |
+| `pytest` toàn bộ có PostgreSQL | 815 passed |
+| `pytest` toàn bộ không có PostgreSQL | 428 passed, 387 skipped |
+| `docs/hop-dong/kiem_tra_mau.py` | 24 thao tác, 145 ví dụ nhúng, 80 ví dụ trong `mau/`, 19 endpoint implemented. Hợp đồng và JSON mẫu khớp nhau. |
