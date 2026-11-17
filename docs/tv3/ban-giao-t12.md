@@ -125,6 +125,8 @@ Chạy từ `backend/`: analytics T12 **17/17 passed** (`uv run --locked pytest 
 
 L6 bỏ qua quantity 0 trước khi tra metadata hoặc nhóm theo symbol/type/sector. R6 đếm TWR observations theo daily_return khác null. Sau rà soát tiếp theo trên SHA `22e50b8`, MDD chỉ dựng khi có chuỗi lợi suất liên tục; kỳ đi qua điểm recap giữ MDD observations null, còn kỳ không có lợi suất hợp lệ nhưng không bắc cầu qua recap giữ observations 0.
 
+Mã, fixture và test được chạy ở SHA `f5c2d70bb67231a992eb9c1f8c8596f1ebf56ce2`: analytics T12 **19/19 passed** và Accounting Engine T09 **28/28 passed**. Commit bàn giao tài liệu sau đó chỉ bổ sung dòng ghi nhận này.
+
 | Ca kiểm tra | Kết quả kỳ vọng | Kết quả thực tế |
 |---|---|---|
 | `allocation_sold_out_missing_metadata.json`: mua rồi bán hết DEMO, cash 100, không có metadata | NAV 100; cash weight 1; nhóm mã/loại/ngành rỗng; không lỗi metadata. | Đạt: cash/NAV 100; cash weight 1; ba nhóm rỗng. |
@@ -136,7 +138,7 @@ L6 bỏ qua quantity 0 trước khi tra metadata hoặc nhóm theo symbol/type/s
 | Cùng fixture, kỳ sau recap 16–19/10 | TWR 0 với 1 quan sát; MDD 0 với 2 điểm chỉ số. | Đạt: TWR 0/1 và MDD 0/2. |
 | `missing_close.json` | Tiếp tục `missing_prices / missing_prices`; số liệu kế toán xác định còn trả. | Đạt trong test analytics: cash 500, quantity 5, basis 500; NAV/MV/UPL null và cặp DEMO/15-10 được liệt kê. |
 
-Tại SHA ứng viên mới: analytics T12 **19/19 passed**, Accounting Engine T09 **28/28 passed**. Toàn backend không chạy lại ở lượt này; lần chạy toàn backend gần nhất thuộc SHA nền `5b915509`.
+Toàn backend không chạy lại ở lượt này; lần chạy toàn backend gần nhất thuộc SHA nền `5b915509`.
 
 ## Bước kế tiếp
 
