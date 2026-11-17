@@ -113,7 +113,7 @@ def test_fetch_uses_daily_unadjusted_exchange_date_and_exact_decimal(catalog, ca
     assert result.batch.errors == ()
     assert result.batch.missing_prices == ()
     assert [record.session_date for record in result.batch.records] == sorted(calendar.sessions)
-    assert result.batch.records[0].close == Decimal("100.123456789")
+    assert result.batch.records[0].close == Decimal("100.12345678")
     assert result.batch.records[2].close == Decimal("102.34")
     assert all(record.source == "twelvedata" and record.is_simulated is False for record in result.batch.records)
 
@@ -179,6 +179,92 @@ def test_sync_imports_reimports_idempotently_and_updates_corrected_close(catalog
     key = PriceKey("AAPL", date(2026, 10, 14))
     assert repository.rows[key].close == Decimal("102.50")
     assert len(repository.rows) == 5
+
+
+def test_overprecision_sync_is_partial_preserves_old_close_then_corrected_retry_upserts_once(catalog, calendar) -> None:
+    repository = InMemoryPriceRepository()
+    key = PriceKey("AAPL", date(2026, 10, 14))
+    repository.rows[key] = PriceRecord(
+        symbol="AAPL",
+        session_date=date(2026, 10, 14),
+        close=Decimal("101.20"),
+        source="csv",
+        is_simulated=False,
+    )
+
+    rejected = sync_twelvedata_prices(
+        ["AAPL"],
+        "2026-10-13",
+        "2026-10-19",
+        catalog=catalog,
+        calendar=calendar,
+        repository=repository,
+        settings=SETTINGS,
+        transport=StubTransport(_response_from_fixture("too_many_decimals_aapl.json")),
+    )
+
+    assert rejected.status == "partial"
+    assert rejected.import_outcome.counts == UpsertCounts(inserted=4, updated=0, unchanged=0)
+    assert [(issue.line_number, issue.symbol, issue.session_date, issue.code) for issue in rejected.import_outcome.batch.errors] == [
+        (3, "AAPL", "2026-10-14", "too_many_decimals")
+    ]
+    assert rejected.import_outcome.batch.missing_prices == (key,)
+    assert repository.rows[key].close == Decimal("101.20")
+    assert len(repository.rows) == 5
+
+    corrected_payload = _complete_payload()
+    corrected_payload["values"][1]["close"] = "102.12345678"
+    corrected = sync_twelvedata_prices(
+        ["AAPL"],
+        "2026-10-13",
+        "2026-10-19",
+        catalog=catalog,
+        calendar=calendar,
+        repository=repository,
+        settings=SETTINGS,
+        transport=StubTransport(_json_response(corrected_payload)),
+    )
+    repeated = sync_twelvedata_prices(
+        ["AAPL"],
+        "2026-10-13",
+        "2026-10-19",
+        catalog=catalog,
+        calendar=calendar,
+        repository=repository,
+        settings=SETTINGS,
+        transport=StubTransport(_json_response(corrected_payload)),
+    )
+
+    assert corrected.status == "success"
+    assert corrected.import_outcome.counts == UpsertCounts(inserted=0, updated=1, unchanged=4)
+    assert repository.rows[key].close == Decimal("102.12345678")
+    assert repeated.status == "success"
+    assert repeated.import_outcome.counts == UpsertCounts(inserted=0, updated=0, unchanged=5)
+    assert len(repository.rows) == 5
+
+
+def test_overprecision_only_response_fails_and_reports_missing_price(catalog, calendar) -> None:
+    result = sync_twelvedata_prices(
+        ["AAPL"],
+        "2026-10-14",
+        "2026-10-14",
+        catalog=catalog,
+        calendar=calendar,
+        repository=InMemoryPriceRepository(),
+        settings=SETTINGS,
+        transport=StubTransport(
+            _json_response(
+                {"values": [{"datetime": "2026-10-14", "close": "102.123456789"}]}
+            )
+        ),
+    )
+
+    assert result.status == "failed"
+    assert result.import_outcome.counts == UpsertCounts()
+    assert [(issue.symbol, issue.session_date, issue.code) for issue in result.import_outcome.batch.errors] == [
+        ("AAPL", "2026-10-14", "too_many_decimals")
+    ]
+    assert result.import_outcome.batch.missing_prices == (PriceKey("AAPL", date(2026, 10, 14)),)
 
 
 def test_missing_session_is_listed_as_symbol_and_xnys_date(catalog, calendar) -> None:

@@ -183,3 +183,28 @@ def test_duplicate_key_in_one_csv_is_rejected_and_first_valid_row_remains() -> N
         ("AAPL", "2026-10-13", "duplicate_price_key")
     ]
     assert PriceKey("AAPL", date(2026, 10, 13)) not in outcome.missing_prices
+
+
+def test_csv_close_precision_limit_accepts_eight_and_rejects_nine_places() -> None:
+    catalog, calendar, _ = _inputs()
+    expected = (PriceKey("AAPL", date(2026, 10, 14)),)
+    csv_text = _csv_text("price_history_demo_precision_limit.csv")
+    repository = InMemoryPriceRepository()
+
+    outcome = import_price_csv(
+        csv_text,
+        catalog=catalog,
+        calendar=calendar,
+        repository=repository,
+        is_simulated=True,
+        expected_pairs=expected,
+    )
+
+    assert outcome.status == "partial"
+    assert outcome.counts == UpsertCounts(inserted=1, updated=0, unchanged=0)
+    assert len(repository.rows) == 1
+    assert repository.rows[PriceKey("AAPL", date(2026, 10, 13))].close == Decimal("102.12345678")
+    assert [(issue.line_number, issue.symbol, issue.session_date, issue.code) for issue in outcome.batch.errors] == [
+        (3, "AAPL", "2026-10-14", "too_many_decimals")
+    ]
+    assert outcome.batch.missing_prices == expected
