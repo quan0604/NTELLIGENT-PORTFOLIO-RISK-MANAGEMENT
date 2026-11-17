@@ -416,7 +416,7 @@ def test_cli_import_prices_runs_against_configured_database(
     assert "inserted=20" in out and "status=success" in out
 
 
-# ---------------------------------------------------------------- F1: sector null từ catalog đến PostgreSQL
+# ---------------------------------------------------------------- sector null từ catalog đến PostgreSQL
 
 
 NULL_SECTOR_ASSET = {
@@ -485,7 +485,7 @@ def test_null_sector_asset_takes_prices_and_demo_sectors_stay(db_session: Sessio
     assert price == Decimal("10.00000000")
 
 
-# ---------------------------------------------------------------- F2: CHECK currency = 'USD' ở tầng DB
+# ---------------------------------------------------------------- CHECK currency = 'USD' ở tầng DB
 
 
 def test_database_stores_usd_asset_with_null_sector(db_session: Session) -> None:

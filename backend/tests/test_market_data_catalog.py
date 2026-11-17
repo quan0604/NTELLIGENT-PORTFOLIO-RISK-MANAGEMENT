@@ -1,4 +1,4 @@
-"""Danh mục demo: sector JSON null thành None (không phải chuỗi "None"), ngành của mã demo giữ nguyên (T06, F1)."""
+"""Danh mục demo: sector JSON null thành None (không phải chuỗi "None"), ngành của mã demo giữ nguyên (T06)."""
 
 from __future__ import annotations
 
