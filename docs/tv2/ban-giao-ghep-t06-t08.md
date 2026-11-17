@@ -67,3 +67,37 @@ Chưa chạy: `ruff` và `mypy`. Dự án không khai báo cấu hình hai công
 - Chưa push, chưa mở PR. Không có yêu cầu nào về việc này.
 - TV1 kiểm tra lại `GET /api/v1/assets` trên bản ghép.
 - TV3 xác nhận T07 trên bản ghép.
+
+## 6. Thay đổi so với `ccf076a` (bản ghép đã retest TV1)
+
+Phần đổi duy nhất là đồng bộ với `origin/main` (`ce72222`). Backend, migration và kiểm thử không đổi.
+
+- `Ke_hoach_phan_cong/04_Theo_doi_tien_do.md`: giữ quyết định nghiệm thu của `main` cho T04 và T05 (Hoàn thành). Dòng T03 giữ trạng thái của nhánh (Chờ kiểm tra, PR #1), vì `6d7d92d` đã nằm trong `main` nhưng dòng T03 của `main` ghi "Chưa bắt đầu".
+- `docs/hop-dong/openapi.yaml` và `docs/hop-dong/mau/dinh-gia.json`: hợp đồng T11 đã hợp nhất từ `main`. Bốn thao tác T08 (`listAssets`, `listTransactions`, `createTransaction`, `getHoldings`) có trong hợp đồng. Trình kiểm tra hợp đồng đạt: 24 thao tác, 145 ví dụ nhúng, 80 ví dụ trong `mau/`.
+- `docs/tv2/erd.md`, `docs/tv2/architecture.md`, `docs/tv1/`, `frontend/`: cập nhật từ `main`.
+
+## 7. Lưu ý cho nhánh T11
+
+Nhánh T11 có `0003_price_history.py` tạo hai bảng giá. Khi cập nhật nền T11, không giữ migration đó. Dùng `0003_market_data.py` của bản ghép, nếu không sẽ trùng revision và trùng bảng `price_history`, `price_sync_runs`. Bảng `assets` đã được tạo ở `0002_transactions`. `ensure_catalog_assets` chỉ thêm mã còn thiếu, không ghi đè metadata đã seed.
+
+## 8. Kiểm chứng trên bản cuối (PostgreSQL 17)
+
+| Kiểm tra | Kết quả |
+|---|---|
+| DB sạch `iprm_t06t08_clean`: `alembic upgrade head`, chuỗi `0001 → 0002 → 0003` | Head duy nhất là `0003` |
+| DB sạch: `seed-assets` rồi `import-prices --simulated` | Nạp 6 mã; giá 20 dòng, status `success`, `rejected_lines=0`, `missing=0` |
+| DB T08 `iprm_t06t08_upgrade` dựng bằng mã T08 (`7269b4a`) ở `0002`, có 3 giao dịch | Nâng cấp bằng mã ghép lên `0003`: vẫn 3 giao dịch |
+| Sau `seed-assets` (idempotent) và `import-prices` trên DB nâng cấp | 7 mã; `SPY` vẫn `sector` NULL |
+| `GET /api/v1/assets?q=SPY` (HTTP, sau nhập giá) | `sector: null` |
+| `GET /api/v1/portfolios/{id}/holdings` (HTTP, sau nâng cấp) | Tiền mặt 398,00; DEMO 5 cổ phiếu, giá vốn bình quân 100,40; SPY 2 cổ phiếu, giá vốn 50,00. Khớp phép tính tay |
+| Trình kiểm tra hợp đồng `docs/hop-dong/kiem_tra_mau.py` | Đạt |
+| `pytest` toàn bộ trên PostgreSQL (`iprm_test`) | `661 passed` |
+
+Lệnh tái hiện (chạy từ `backend/`, đặt `PYTHONUTF8=1`):
+
+```bash
+PYTHONUTF8=1 DATABASE_URL="postgresql+psycopg://iprm:<mật-khẩu-dev>@127.0.0.1:5433/<tên-db>" uv run --locked alembic upgrade head
+PYTHONUTF8=1 DATABASE_URL="postgresql+psycopg://iprm:<mật-khẩu-dev>@127.0.0.1:5433/<tên-db>" uv run --locked python -m app.cli seed-assets --file tests/data/asset_catalog_t08.json
+PYTHONUTF8=1 DATABASE_URL="postgresql+psycopg://iprm:<mật-khẩu-dev>@127.0.0.1:5433/<tên-db>" uv run --locked python -m app.cli import-prices --file app/market_data/data/price_history_demo.csv --simulated
+DATABASE_URL_TEST="postgresql+psycopg://iprm:<mật-khẩu-dev>@127.0.0.1:5433/iprm_test" uv run --locked pytest -q
+```
