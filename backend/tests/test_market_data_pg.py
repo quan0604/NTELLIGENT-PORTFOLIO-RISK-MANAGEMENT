@@ -22,7 +22,6 @@ from app.market_data.calendar import XNYSCalendar, load_demo_calendar
 from app.market_data.catalog import DATA_DIR, load_demo_catalog
 from app.market_data.service import ensure_catalog_assets, run_csv_import
 from app.market_data.sql_repository import (
-    PricePrecisionError,
     SqlPriceHistoryRepository,
     UnknownAssetError,
 )
@@ -265,20 +264,22 @@ def test_database_numeric_overflow_mid_batch_rolls_back_earlier_rows(db_session:
     assert (run.status, run.last_error) == ("failed", "Lỗi khi nạp giá: DataError")
 
 
-def test_too_many_decimals_fail_the_batch_instead_of_rounding(db_session: Session) -> None:
+def test_too_many_decimals_reject_the_row_without_rounding(db_session: Session) -> None:
+    """F1: giá có 9 chữ số thập phân bị từ chối theo dòng (không làm tròn, không ghi). Không còn dòng hợp lệ nên failed."""
     catalog, calendar, _ = _inputs()
     text_csv = "symbol,session_date,close,source\nAAPL,2026-10-13,100.123456789,fixture\n"
-    with pytest.raises(PricePrecisionError):
-        run_csv_import(
-            db_session,
-            csv_text=text_csv,
-            catalog=catalog,
-            calendar=calendar,
-            is_simulated=True,
-        )
+    report = run_csv_import(
+        db_session,
+        csv_text=text_csv,
+        catalog=catalog,
+        calendar=calendar,
+        is_simulated=True,
+    )
+    assert report.status == "failed"
+    assert [issue.code for issue in report.rejected_issues] == ["too_many_decimals"]
     assert _snapshot(db_session) == {}
     run = db_session.scalars(select(PriceSyncRun)).one()
-    assert (run.status, run.last_error) == ("failed", "Lỗi khi nạp giá: PricePrecisionError")
+    assert (run.status, run.records_rejected, run.last_error) == ("failed", 1, "Từ chối dòng: too_many_decimals x1")
 
 
 # ---------------------------------------------------------------- ràng buộc của PostgreSQL (không dựa vào Python)

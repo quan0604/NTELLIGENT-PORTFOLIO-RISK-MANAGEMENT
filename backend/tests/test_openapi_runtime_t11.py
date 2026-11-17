@@ -20,6 +20,8 @@ T11_OPERATIONS: dict[str, tuple[str, str, set[str]]] = {
     "getPerformance": ("get", "/api/v1/portfolios/{portfolio_id}/performance", {"200", "401", "404", "422"}),
     "getAllocation": ("get", "/api/v1/portfolios/{portfolio_id}/allocation", {"200", "401", "404", "422"}),
     "getPriceStatus": ("get", "/api/v1/prices/status", {"200", "401"}),
+    "adminStartPriceSync": ("post", "/api/v1/admin/price-sync", {"202", "401", "403", "409", "422", "503"}),
+    "adminListPriceSyncRuns": ("get", "/api/v1/admin/price-sync-runs", {"200", "401", "403", "422"}),
 }
 MISSING_ID = "00000000-0000-4000-8000-000000000000"
 

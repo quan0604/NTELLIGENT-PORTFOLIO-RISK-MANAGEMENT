@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from app.api.v1 import analytics, assets, auth, portfolios, profile, transactions
+from app.api.v1 import admin, analytics, assets, auth, portfolios, profile, transactions
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(auth.router)
@@ -12,3 +12,4 @@ api_router.include_router(assets.router)
 api_router.include_router(transactions.router)
 api_router.include_router(analytics.router)
 api_router.include_router(analytics.prices_router)
+api_router.include_router(admin.router)

@@ -251,6 +251,15 @@ class PriceSyncRun(Base):
             "symbols_requested >= 0 AND records_upserted >= 0 AND records_rejected >= 0",
             name="ck_price_sync_runs_counts_nonneg",
         ),
+        CheckConstraint(
+            "(requested_start IS NULL) = (requested_end IS NULL) "
+            "AND (requested_start IS NULL OR requested_start <= requested_end)",
+            name="ck_price_sync_runs_requested_pair",
+        ),
+        CheckConstraint(
+            "trigger <> 'manual_csv' OR requested_start IS NULL",
+            name="ck_price_sync_runs_csv_no_window",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -259,6 +268,9 @@ class PriceSyncRun(Base):
     status: Mapped[str] = mapped_column(Text, nullable=False)
     started_at: Mapped[datetime] = mapped_column(_TZ, nullable=False)
     finished_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
+    # Khoảng yêu cầu (0004). Cùng có hoặc cùng null. Null khi nạp CSV hoặc khi người gọi dùng khoảng mặc định.
+    requested_start: Mapped[date | None] = mapped_column(Date, nullable=True)
+    requested_end: Mapped[date | None] = mapped_column(Date, nullable=True)
     symbols_requested: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     records_upserted: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     records_rejected: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
