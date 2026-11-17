@@ -217,10 +217,10 @@ def test_period_boundary_recapitalization_matches_t03_statuses() -> None:
         None,
         "no_data",
         "no_nav_baseline",
-        4,
+        None,
     )
     assert (spans_through_16.twr.value, spans_through_16.twr.observations) == (None, 2)
-    assert (spans_through_16.max_drawdown.value, spans_through_16.max_drawdown.observations) == (None, 3)
+    assert (spans_through_16.max_drawdown.value, spans_through_16.max_drawdown.observations) == (None, None)
     assert (spans_through_16.twr.status, spans_through_16.twr.reason) == ("no_data", "no_nav_baseline")
     assert (spans_through_16.max_drawdown.status, spans_through_16.max_drawdown.reason) == (
         "no_data",
@@ -230,7 +230,7 @@ def test_period_boundary_recapitalization_matches_t03_statuses() -> None:
     assert (after.twr.value, after.twr.observations) == (d("0"), 1)
     assert (after.max_drawdown.value, after.max_drawdown.observations) == (d("0"), 2)
     assert (recap_day.twr.value, recap_day.twr.observations) == (None, 0)
-    assert (recap_day.max_drawdown.value, recap_day.max_drawdown.observations) == (None, 1)
+    assert (recap_day.max_drawdown.value, recap_day.max_drawdown.observations) == (None, 0)
     assert (recap_day.twr.status, recap_day.twr.reason) == ("no_data", "no_nav_baseline")
     assert (recap_day.max_drawdown.status, recap_day.max_drawdown.reason) == ("no_data", "no_nav_baseline")
 

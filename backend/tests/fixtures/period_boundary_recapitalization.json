@@ -147,7 +147,7 @@
         "unit": "percent",
         "status": "no_data",
         "reason": "no_nav_baseline",
-        "observations": 4
+        "observations": null
       }
     },
     "spans_recapitalization_through_2026_10_16": {
@@ -163,7 +163,7 @@
         "unit": "percent",
         "status": "no_data",
         "reason": "no_nav_baseline",
-        "observations": 3
+        "observations": null
       }
     },
     "after_recapitalization": {
@@ -198,7 +198,7 @@
         "unit": "percent",
         "status": "no_data",
         "reason": "no_nav_baseline",
-        "observations": 1
+        "observations": 0
       }
     }
   },
@@ -207,6 +207,6 @@
     "2026-10-14 return=(1100-0)/1000-1=10.00%.",
     "2026-10-15 sell proceeds 1100 and withdrawal -1100 leave NAV=0; return=(0-(-1100))/1100-1=0.00% because prior NAV was positive.",
     "2026-10-16 deposit restores NAV to 500, but NAV_prev=0; daily_return=null/no_nav_baseline.",
-    "A period spanning this break cannot form a continuous TWR index, so TWR and MDD are null/no_nav_baseline. TWR observations count non-null daily returns: 2 through 2026-10-16 and 3 through 2026-10-19. MDD observations count the index baseline plus each non-null return: 3 through 2026-10-16 and 4 through 2026-10-19. For the post-recapitalization range, the first valid return is 0% on 2026-10-19; TWR=0% and MDD=0% with base plus one return observation. On the recapitalization session alone, TWR has 0 observations and the index has its one base observation."
+    "A period spanning this break cannot form a continuous TWR or MDD index, so both values are null/no_nav_baseline. TWR observations count non-null daily returns: 2 through 2026-10-16 and 3 through 2026-10-19. MDD observations are null because no continuous index is built across the recapitalization break. For the post-recapitalization range, the first valid return is 0% on 2026-10-19; TWR=0% and MDD=0% with base plus one return observation. On the recapitalization session alone, TWR observations=0 and MDD observations=0."
   ]
 }

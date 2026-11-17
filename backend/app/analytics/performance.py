@@ -262,7 +262,6 @@ def calculate_performance(
         )
     valid_returns = [point.daily_return for point in series if point.daily_return is not None]
     recapitalized = _spans_recapitalization(baseline_value, series)
-    drawdown_observations, drawdown_value = _drawdown_observations(baseline_value, series)
     total_flow = sum((point.net_cash_flow for point in series), ZERO)
 
     if missing_prices:
@@ -271,11 +270,11 @@ def calculate_performance(
         status, reason = "missing_prices", "missing_prices"
     elif recapitalized:
         twr = _metric(None, "no_data", "no_nav_baseline", len(valid_returns))
-        mdd = _metric(None, "no_data", "no_nav_baseline", drawdown_observations)
+        mdd = _metric(None, "no_data", "no_nav_baseline", None)
         status, reason = "no_data", "no_nav_baseline"
     elif not valid_returns:
         twr = _metric(None, "no_data", "no_nav_baseline", 0)
-        mdd = _metric(None, "no_data", "no_nav_baseline", drawdown_observations)
+        mdd = _metric(None, "no_data", "no_nav_baseline", 0)
         status, reason = "no_data", "no_nav_baseline"
     else:
         compounded_factor = Fraction(1)
@@ -284,6 +283,8 @@ def calculate_performance(
         twr_value = _fraction_decimal(compounded_factor - 1)
         twr = _metric(twr_value, "ok", None, len(valid_returns))
 
+        # Build the MDD index only for a continuous period with valid returns.
+        drawdown_observations, drawdown_value = _drawdown_observations(baseline_value, series)
         if drawdown_observations <= 1:
             mdd = _metric(None, "no_data", "no_nav_baseline", drawdown_observations)
             status, reason = "no_data", "no_nav_baseline"

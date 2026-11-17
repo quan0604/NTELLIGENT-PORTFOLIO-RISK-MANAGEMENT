@@ -6,7 +6,7 @@
 - Nền Accounting Engine T09 đã QA: `21705bcbeb48b711b57c89b10cb0d56a7f18d2a6`.
 - Quy ước T03: `4cd79cc95c047852becad2f81d4dfc88e9384fcb`.
 - Bản nháp hợp đồng T11 được đọc: `82637f2`.
-- SHA nền của lượt sửa này: `89efaa447bebdfb50634cb95c2f4c9440965e71d`.
+- SHA nền của lượt sửa này: `22e50b8ab0f1483666eda242d74f1c8da0151975`.
 - SHA ứng viên QA được gửi trong báo cáo bàn giao cùng nhánh `tv3/t12-dinh-gia-twr`.
 - Trạng thái phần tính toán T12: **Chờ kiểm tra độc lập TV2**.
 - Phạm vi hiện tại là phép tính thuần, test và tài liệu. Không gồm adapter Twelve Data, đồng bộ giá, lưu trữ hay API.
@@ -39,7 +39,7 @@ calculate_performance(
 )
 ```
 
-`PerformanceResult.series` chứa `date`, `cash`, `positions_value`, `nav`, `net_cash_flow`, `daily_return`, `reason`. Nạp/rút quy về phiên XNYS kế tiếp nếu ngày giao dịch nằm ngoài lịch và được xem là dòng vốn cuối phiên. Phí/cổ tức/mua/bán luôn có dòng vốn ngoài bằng 0. Công thức lợi suất là `(NAV_t - F_t) / NAV_prev - 1`; baseline dùng phiên liền trước phiên đầu kỳ. Lợi suất và TWR giữ dạng tỷ lệ Decimal, chưa đổi sang phần trăm hoặc làm tròn. `twr.observations` đếm từng `daily_return` khác null. Với kỳ qua điểm cấp vốn lại, TWR vẫn null/no_data/no_nav_baseline nhưng số quan sát giữ số lợi suất hợp lệ. MDD observations đếm mốc chỉ số và các lợi suất hợp lệ có thể áp dụng.
+`PerformanceResult.series` chứa `date`, `cash`, `positions_value`, `nav`, `net_cash_flow`, `daily_return`, `reason`. Nạp/rút quy về phiên XNYS kế tiếp nếu ngày giao dịch nằm ngoài lịch và được xem là dòng vốn cuối phiên. Phí/cổ tức/mua/bán luôn có dòng vốn ngoài bằng 0. Công thức lợi suất là `(NAV_t - F_t) / NAV_prev - 1`; baseline dùng phiên liền trước phiên đầu kỳ. Lợi suất và TWR giữ dạng tỷ lệ Decimal, chưa đổi sang phần trăm hoặc làm tròn. `twr.observations` đếm từng `daily_return` khác null. Với kỳ qua điểm cấp vốn lại, TWR vẫn null/no_data/no_nav_baseline nhưng số quan sát giữ số lợi suất hợp lệ. MDD chỉ dựng chuỗi chỉ số cho kỳ liên tục có lợi suất; nếu kỳ bị ngắt bởi recap thì MDD null/no_data/no_nav_baseline với `observations=null`. Nếu không có lợi suất hợp lệ và không bắc cầu qua recap, MDD observations bằng 0.
 
 TWR tính lãi kép trên các lợi suất hợp lệ. Phiên cấp vốn ban đầu có thể không có baseline mà không làm hỏng các lợi suất hợp lệ tiếp theo. Nếu trong kỳ NAV về 0 rồi tăng lại, TWR và MDD của cả kỳ là `value=None`, `status=no_data`, `reason=no_nav_baseline`; một kỳ sau cấp vốn lại bắt đầu từ lợi suất hợp lệ đầu tiên. Thiếu giá trong chuỗi cần thiết trả `status=missing_prices`, `reason=missing_prices` và không nối qua phiên thiếu.
 
@@ -74,7 +74,7 @@ API TV2 chịu trách nhiệm tổng hợp `price_source`/`is_simulated` từ me
 | `twr_price_change_same_session_external_flow.json` | Tăng close 100→110→120, nạp 100 ngày 14/10, rút 100 ngày 15/10 | Daily return ratio 0.10, 1/12, 0; TWR ratio 23/120 = 0.1916666666666666666666666667 (19.1666…%). |
 | `cash_dividend_and_fee.json` | Nạp 100, mua 2×20; cổ tức 6 và phí riêng 2 phiên 15/10 | External flow 0; cash 64, NAV 104, return/TWR ratio 0.04 (4%). |
 | `off_session_events.json` | Mua hợp lệ 16/10; phí 2 và cổ tức 6 ngày nghỉ 17/10 | Giao dịch nội bộ, external flow 0; NAV phiên 19/10 là 1,004 và return ratio 0.004 (0.40%). |
-| `period_boundary_recapitalization.json` | NAV 1,000 → 1,100 → 0 → nạp lại 500 | Ngày NAV 0 return 0; ngày nạp lại null/no_nav_baseline. Kỳ 14–16/10: TWR observations 2, MDD observations 3; kỳ 14–19/10: TWR observations 3, MDD observations 4. Cả hai kỳ qua điểm ngắt giữ TWR/MDD null/no_data/no_nav_baseline. Kỳ sau recap TWR 0, MDD 0. |
+| `period_boundary_recapitalization.json` | NAV 1,000 → 1,100 → 0 → nạp lại 500 | Ngày NAV 0 return 0; ngày nạp lại null/no_nav_baseline. Kỳ 14–16/10: TWR observations 2; MDD observations null. Kỳ 14–19/10: TWR observations 3; MDD observations null. Cả hai kỳ qua điểm ngắt giữ TWR/MDD null/no_data/no_nav_baseline. Chỉ 16/10: TWR observations 0, MDD observations 0. Kỳ 16–19/10 sau recap: TWR 0 với 1 quan sát, MDD 0 với 2 điểm chỉ số. |
 | `missing_close.json` | DEMO 5; thiếu close 15/10, có close 110 ngày 16/10 | Ngày thiếu vẫn cash 500, basis 500, realized 0; NAV/MV/UPL null. NAV 16/10 là 1,050 nhưng return null vì baseline thiếu. TWR null/missing_prices; đúng một return trước khoảng trống hợp lệ. |
 | `allocation_three_asset_types_missing_sector.json` | AAPL stock, SPY ETF thiếu ngành, GLD gold ETF, cash; closes 110/60/210 | NAV 1,060; group values 220/180/210/cash 450; missing sector vào unclassified; tỷ lệ engine lần lượt 220/1060, 180/1060, 210/1060, 450/1060. |
 | `allocation_cash_only.json` | Cash 250, không có vị thế | NAV 250, cash weight ratio 1, không có mã. |
@@ -121,18 +121,19 @@ T06 và T09 vẫn là điều kiện nghiệm thu toàn bộ T12. Kết quả te
 
 Chạy từ `backend/`: analytics T12 **17/17 passed** (`uv run --locked pytest -q tests/test_portfolio_analytics.py`); Accounting Engine T09 **28/28 passed** (`uv run --locked pytest -q tests/test_accounting_engine.py`). Toàn backend chưa chạy lại ở ứng viên này; kết quả 188 passed/228 skipped phía trên áp dụng cho SHA nền `5b915509`.
 
-## L6 và R6 trên nền `89efaa4`
+## L6 và R6 trên nền `22e50b8`
 
-L6 bỏ qua quantity 0 trước khi tra metadata hoặc nhóm theo symbol/type/sector. R6 đếm TWR observations theo daily_return khác null và MDD observations theo mốc cộng các điểm chỉ số hợp lệ.
+L6 bỏ qua quantity 0 trước khi tra metadata hoặc nhóm theo symbol/type/sector. R6 đếm TWR observations theo daily_return khác null. Sau rà soát tiếp theo trên SHA `22e50b8`, MDD chỉ dựng khi có chuỗi lợi suất liên tục; kỳ đi qua điểm recap giữ MDD observations null, còn kỳ không có lợi suất hợp lệ nhưng không bắc cầu qua recap giữ observations 0.
 
 | Ca kiểm tra | Kết quả kỳ vọng | Kết quả thực tế |
 |---|---|---|
 | `allocation_sold_out_missing_metadata.json`: mua rồi bán hết DEMO, cash 100, không có metadata | NAV 100; cash weight 1; nhóm mã/loại/ngành rỗng; không lỗi metadata. | Đạt: cash/NAV 100; cash weight 1; ba nhóm rỗng. |
 | DEMO còn quantity 1 nhưng thiếu metadata | `AccountingInputError(field="symbol", code="unknown")`. | Đạt: đúng field/code và thông báo nêu DEMO. |
 | `allocation_zero_nav.json` sau L6 | DEMO quantity 0 không còn trong các nhóm; NAV 0, weights null, `ok / null`. | Đạt: các nhóm allocation rỗng, tiền mặt/tỷ trọng null, NAV 0 và `ok / null`. |
-| `period_boundary_recapitalization.json`, kỳ 14–16/10 | TWR null/no_data/no_nav_baseline, observations 2; MDD null/no_data/no_nav_baseline, observations 3. | Đạt: cả hai metric giữ status/reason và số đếm 2/3. |
-| Cùng fixture, kỳ 14–19/10 | TWR null/no_data/no_nav_baseline, observations 3; MDD null/no_data/no_nav_baseline, observations 4. | Đạt: cả hai metric giữ status/reason và số đếm 3/4. |
-| Cùng fixture, chỉ phiên cấp vốn lại 16/10 | Không có daily return hợp lệ; TWR observations 0. MDD null với một mốc chỉ số. | Đạt: TWR observations 0; MDD observations 1; cả hai null/no_data/no_nav_baseline. |
+| `period_boundary_recapitalization.json`, kỳ 14–16/10 | TWR null/no_data/no_nav_baseline, observations 2; MDD null/no_data/no_nav_baseline, observations null. | Đạt: status/reason đúng; số đếm TWR 2, MDD null. |
+| Cùng fixture, kỳ 14–19/10 | TWR null/no_data/no_nav_baseline, observations 3; MDD null/no_data/no_nav_baseline, observations null. | Đạt: status/reason đúng; số đếm TWR 3, MDD null. |
+| Cùng fixture, chỉ phiên cấp vốn lại 16/10 | Không có daily return hợp lệ; TWR observations 0; MDD observations 0. | Đạt: cả hai null/no_data/no_nav_baseline với số đếm 0. |
+| Cùng fixture, kỳ sau recap 16–19/10 | TWR 0 với 1 quan sát; MDD 0 với 2 điểm chỉ số. | Đạt: TWR 0/1 và MDD 0/2. |
 | `missing_close.json` | Tiếp tục `missing_prices / missing_prices`; số liệu kế toán xác định còn trả. | Đạt trong test analytics: cash 500, quantity 5, basis 500; NAV/MV/UPL null và cặp DEMO/15-10 được liệt kê. |
 
 Tại SHA ứng viên mới: analytics T12 **19/19 passed**, Accounting Engine T09 **28/28 passed**. Toàn backend không chạy lại ở lượt này; lần chạy toàn backend gần nhất thuộc SHA nền `5b915509`.
