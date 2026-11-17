@@ -194,7 +194,10 @@ function PortfolioDetail({ portfolioId, csrfToken, navigate }: PortfoliosPagePro
               <h1>{portfolio.name}</h1>
               <p className="muted">{portfolio.description || "Chưa có mô tả."}</p>
             </div>
-            <button className="button button-secondary" type="button" onClick={() => { setSaved(false); setEditing(true); }}>Sửa thông tin</button>
+            <div className="inline-actions portfolio-detail-actions">
+              <button className="button button-secondary" type="button" onClick={() => { setSaved(false); setEditing(true); }}>Sửa thông tin</button>
+              <button className="button button-primary" type="button" onClick={() => navigate(`/portfolios/${encodeURIComponent(portfolioId)}/dashboard`)}>Xem Dashboard</button>
+            </div>
           </div>
           <div className="portfolio-meta-grid">
             <div className="page-card meta-card"><span className="summary-label">Đồng tiền cơ sở</span><strong>{portfolio.base_currency}</strong><span className="summary-caption">Theo hợp đồng danh mục</span></div>
