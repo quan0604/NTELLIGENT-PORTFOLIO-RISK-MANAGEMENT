@@ -105,6 +105,16 @@ cd backend
 uv run --locked python -m app.cli seed-assets --file tests/data/asset_catalog_t08.json
 ```
 
+**Nạp giá mẫu (T06, dùng để thử T11).** Tệp CSV trong `app/market_data/data/` là dữ liệu giả, chỉ để thử nghiệm. Khi nạp tệp mẫu, dùng cờ `--simulated`. Nạp danh mục mã ở trên trước, để các mã trong tệp đã có:
+
+```powershell
+cd backend
+$env:PYTHONUTF8 = "1"
+uv run --locked python -m app.cli import-prices --file app/market_data/data/price_history_demo.csv --simulated
+```
+
+Kết quả đúng: `status=success inserted=20 updated=0 unchanged=0 rejected_lines=0 missing=0`. Chạy lại thì `inserted=0 unchanged=20`. `PYTHONUTF8` tránh lỗi mã hóa khi console Windows không dùng UTF-8. Kịch bản thử API định giá, hiệu suất và phân bổ: xem [thu-api-t11.md](./thu-api-t11.md).
+
 > **Đã kiểm chứng (2026-11-16).** Chạy trên WSL Ubuntu với Docker Compose v2.40.3 và image `postgres:17`. Cổng 5433 dùng cho dự án vì 5432 đang có container khác.
 
 ## 5. Kiểm thử
