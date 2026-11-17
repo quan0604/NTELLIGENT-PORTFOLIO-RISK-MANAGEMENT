@@ -1,0 +1,445 @@
+from __future__ import annotations
+
+import json
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+from typing import Sequence
+from urllib.parse import parse_qs, urlparse
+
+import pytest
+
+from app.market_data.calendar import load_demo_calendar
+from app.market_data.catalog import load_demo_catalog
+from app.market_data.repository import PriceHistoryRepository
+from app.market_data.types import PriceKey, PriceRecord, UpsertCounts
+from app.market_data.twelvedata import (
+    HttpResponse,
+    TwelveDataConfigurationError,
+    TwelveDataRequestError,
+    TwelveDataSettings,
+    fetch_twelvedata_prices,
+    sync_twelvedata_prices,
+)
+
+
+FIXTURE_DIR = Path(__file__).parent / "fixtures" / "twelvedata"
+API_KEY = "test-server-side-key"
+SETTINGS = TwelveDataSettings(api_key=API_KEY, retry_delay_seconds=0.1)
+
+
+class InMemoryPriceRepository:
+    def __init__(self) -> None:
+        self.rows: dict[PriceKey, PriceRecord] = {}
+
+    def upsert_by_symbol_and_session_date(
+        self, records: Sequence[PriceRecord]
+    ) -> UpsertCounts:
+        inserted = updated = unchanged = 0
+        for record in records:
+            old_record = self.rows.get(record.key)
+            if old_record is None:
+                self.rows[record.key] = record
+                inserted += 1
+            elif old_record == record:
+                unchanged += 1
+            else:
+                self.rows[record.key] = record
+                updated += 1
+        return UpsertCounts(inserted=inserted, updated=updated, unchanged=unchanged)
+
+
+class StubTransport:
+    def __init__(self, *responses_or_errors: HttpResponse | BaseException) -> None:
+        self.responses_or_errors = list(responses_or_errors)
+        self.calls: list[tuple[str, dict[str, str], float]] = []
+
+    def __call__(self, url: str, *, headers: dict[str, str], timeout: float) -> HttpResponse:
+        self.calls.append((url, dict(headers), timeout))
+        value = self.responses_or_errors.pop(0)
+        if isinstance(value, BaseException):
+            raise value
+        return value
+
+
+def _response_from_fixture(name: str, *, status: int = 200, headers: dict[str, str] | None = None) -> HttpResponse:
+    body = (FIXTURE_DIR / name).read_bytes()
+    return HttpResponse(status_code=status, body=body, headers=headers or {})
+
+
+def _complete_payload() -> dict:
+    return json.loads((FIXTURE_DIR / "complete_aapl.json").read_text(encoding="utf-8"))
+
+
+def _corrected_payload() -> dict:
+    payload = _complete_payload()
+    payload["values"][1]["close"] = "102.50"
+    return payload
+
+
+def _json_response(payload: dict, *, status: int = 200, headers: dict[str, str] | None = None) -> HttpResponse:
+    return HttpResponse(
+        status_code=status,
+        body=json.dumps(payload).encode("utf-8"),
+        headers=headers or {},
+    )
+
+
+@pytest.fixture
+def catalog():
+    return load_demo_catalog()
+
+
+@pytest.fixture
+def calendar():
+    return load_demo_calendar()
+
+
+def test_fetch_uses_daily_unadjusted_exchange_date_and_exact_decimal(catalog, calendar) -> None:
+    transport = StubTransport(_response_from_fixture("complete_aapl.json"))
+    result = fetch_twelvedata_prices(
+        "aapl",
+        "2026-10-13",
+        "2026-10-19",
+        catalog=catalog,
+        calendar=calendar,
+        settings=SETTINGS,
+        transport=transport,
+    )
+
+    assert result.symbol == "AAPL"
+    assert result.attempts == 1
+    assert result.batch is not None
+    assert result.batch.errors == ()
+    assert result.batch.missing_prices == ()
+    assert [record.session_date for record in result.batch.records] == sorted(calendar.sessions)
+    assert result.batch.records[0].close == Decimal("100.123456789")
+    assert result.batch.records[2].close == Decimal("102.34")
+    assert all(record.source == "twelvedata" and record.is_simulated is False for record in result.batch.records)
+
+    url, headers, timeout = transport.calls[0]
+    query = parse_qs(urlparse(url).query)
+    assert urlparse(url).path == "/time_series"
+    assert query == {
+        "symbol": ["AAPL"],
+        "exchange": ["NASDAQ"],
+        "interval": ["1day"],
+        "start_date": ["2026-10-13"],
+        "end_date": ["2026-10-19"],
+        "adjust": ["none"],
+        "order": ["asc"],
+    }
+    assert headers["Authorization"] == f"apikey {API_KEY}"
+    assert API_KEY not in url
+    assert timeout == SETTINGS.timeout_seconds
+
+
+def test_sync_imports_reimports_idempotently_and_updates_corrected_close(catalog, calendar) -> None:
+    repository: PriceHistoryRepository = InMemoryPriceRepository()
+
+    first = sync_twelvedata_prices(
+        ["AAPL"],
+        "2026-10-13",
+        "2026-10-19",
+        catalog=catalog,
+        calendar=calendar,
+        repository=repository,
+        settings=SETTINGS,
+        transport=StubTransport(_json_response(_complete_payload())),
+    )
+    second = sync_twelvedata_prices(
+        ["AAPL"],
+        "2026-10-13",
+        "2026-10-19",
+        catalog=catalog,
+        calendar=calendar,
+        repository=repository,
+        settings=SETTINGS,
+        transport=StubTransport(_json_response(_complete_payload())),
+    )
+    third = sync_twelvedata_prices(
+        ["AAPL"],
+        "2026-10-13",
+        "2026-10-19",
+        catalog=catalog,
+        calendar=calendar,
+        repository=repository,
+        settings=SETTINGS,
+        transport=StubTransport(_json_response(_corrected_payload())),
+    )
+
+    assert first.status == "success"
+    assert first.import_outcome.counts == UpsertCounts(inserted=5, updated=0, unchanged=0)
+    assert len(repository.rows) == 5
+    assert second.status == "success"
+    assert second.import_outcome.counts == UpsertCounts(inserted=0, updated=0, unchanged=5)
+    assert len(repository.rows) == 5
+    assert third.status == "success"
+    assert third.import_outcome.counts == UpsertCounts(inserted=0, updated=1, unchanged=4)
+    key = PriceKey("AAPL", date(2026, 10, 14))
+    assert repository.rows[key].close == Decimal("102.50")
+    assert len(repository.rows) == 5
+
+
+def test_missing_session_is_listed_as_symbol_and_xnys_date(catalog, calendar) -> None:
+    repository = InMemoryPriceRepository()
+    result = sync_twelvedata_prices(
+        ["AAPL"],
+        "2026-10-13",
+        "2026-10-19",
+        catalog=catalog,
+        calendar=calendar,
+        repository=repository,
+        settings=SETTINGS,
+        transport=StubTransport(_response_from_fixture("missing_session_aapl.json")),
+    )
+
+    assert result.status == "partial"
+    assert result.import_outcome.counts == UpsertCounts(inserted=4, updated=0, unchanged=0)
+    assert result.import_outcome.batch.missing_prices == (PriceKey("AAPL", date(2026, 10, 15)),)
+    assert result.to_t11_fields()["missing"] == [{"symbol": "AAPL", "date": "2026-10-15"}]
+    assert result.to_t11_fields()["records_upserted"] == 4
+
+
+def test_invalid_closes_are_rejected_and_also_count_as_missing(catalog, calendar) -> None:
+    result = sync_twelvedata_prices(
+        ["AAPL"],
+        "2026-10-13",
+        "2026-10-19",
+        catalog=catalog,
+        calendar=calendar,
+        repository=InMemoryPriceRepository(),
+        settings=SETTINGS,
+        transport=StubTransport(_response_from_fixture("invalid_close_aapl.json")),
+    )
+
+    assert result.status == "partial"
+    assert [issue.code for issue in result.import_outcome.batch.errors] == [
+        "non_finite_close",
+        "non_positive_close",
+        "invalid_close",
+    ]
+    assert result.import_outcome.batch.missing_prices == tuple(
+        PriceKey("AAPL", date.fromisoformat(day))
+        for day in ("2026-10-14", "2026-10-15", "2026-10-16")
+    )
+    assert all(issue.symbol == "AAPL" and issue.session_date for issue in result.import_outcome.batch.errors)
+
+
+def test_t11_rejected_count_counts_rows_when_one_row_has_multiple_errors(catalog, calendar) -> None:
+    payload = {
+        "values": [{"datetime": "2026-10-17", "close": "0"}],
+    }
+    result = sync_twelvedata_prices(
+        ["AAPL"],
+        "2026-10-13",
+        "2026-10-19",
+        catalog=catalog,
+        calendar=calendar,
+        repository=InMemoryPriceRepository(),
+        settings=SETTINGS,
+        transport=StubTransport(_json_response(payload)),
+    )
+
+    assert {(issue.code, issue.line_number) for issue in result.import_outcome.batch.errors} == {
+        ("not_xnys_session", 2),
+        ("non_positive_close", 2),
+    }
+    assert result.records_rejected == 1
+    assert result.to_t11_fields()["records_rejected"] == 1
+
+
+def test_duplicate_and_non_xnys_rows_are_rejected(catalog, calendar) -> None:
+    payload = {
+        "values": [
+            {"datetime": "2026-10-13", "close": "100.00"},
+            {"datetime": "2026-10-13 00:00:00", "close": "101.00"},
+            {"datetime": "2026-10-17", "close": "102.00"},
+        ]
+    }
+    result = fetch_twelvedata_prices(
+        "AAPL",
+        "2026-10-13",
+        "2026-10-19",
+        catalog=catalog,
+        calendar=calendar,
+        settings=SETTINGS,
+        transport=StubTransport(_json_response(payload)),
+    )
+
+    assert result.batch is not None
+    assert {(issue.symbol, issue.session_date, issue.code) for issue in result.batch.errors} == {
+        ("AAPL", "2026-10-13", "duplicate_price_key"),
+        ("AAPL", "2026-10-17", "not_xnys_session"),
+    }
+    assert result.batch.missing_prices == tuple(
+        PriceKey("AAPL", date.fromisoformat(day))
+        for day in ("2026-10-14", "2026-10-15", "2026-10-16", "2026-10-19")
+    )
+
+
+def test_provider_metadata_symbol_mismatch_rejects_rows_with_exact_dates(catalog, calendar) -> None:
+    payload = {
+        "meta": {"symbol": "MSFT"},
+        "values": [
+            {"datetime": "2026-10-13", "close": "100.00"},
+            {"datetime": "2026-10-14", "close": "101.00"},
+        ],
+    }
+    result = fetch_twelvedata_prices(
+        "AAPL",
+        "2026-10-13",
+        "2026-10-19",
+        catalog=catalog,
+        calendar=calendar,
+        settings=SETTINGS,
+        transport=StubTransport(_json_response(payload)),
+    )
+
+    assert result.batch is not None
+    assert result.batch.records == ()
+    assert {(issue.symbol, issue.session_date, issue.code) for issue in result.batch.errors} == {
+        ("AAPL", "2026-10-13", "symbol_mismatch"),
+        ("AAPL", "2026-10-14", "symbol_mismatch"),
+    }
+    assert result.batch.missing_prices == tuple(
+        PriceKey("AAPL", session) for session in sorted(calendar.sessions)
+    )
+
+
+def test_timeout_retries_then_returns_success(catalog, calendar) -> None:
+    sleeps: list[float] = []
+    transport = StubTransport(TimeoutError(), _response_from_fixture("complete_aapl.json"))
+    result = fetch_twelvedata_prices(
+        "AAPL",
+        "2026-10-13",
+        "2026-10-19",
+        catalog=catalog,
+        calendar=calendar,
+        settings=SETTINGS,
+        transport=transport,
+        sleeper=sleeps.append,
+    )
+
+    assert result.attempts == 2
+    assert result.batch is not None and len(result.batch.records) == 5
+    assert len(transport.calls) == 2
+    assert sleeps == [0.1]
+
+
+def test_http_429_retries_and_honors_retry_after(catalog, calendar) -> None:
+    rate_limit = _response_from_fixture(
+        "rate_limit_429.json", status=429, headers={"Retry-After": "0"}
+    )
+    sleeps: list[float] = []
+    result = fetch_twelvedata_prices(
+        "AAPL",
+        "2026-10-13",
+        "2026-10-19",
+        catalog=catalog,
+        calendar=calendar,
+        settings=SETTINGS,
+        transport=StubTransport(rate_limit, _response_from_fixture("complete_aapl.json")),
+        sleeper=sleeps.append,
+    )
+
+    assert result.attempts == 2
+    assert result.batch is not None and len(result.batch.records) == 5
+    assert sleeps == [0.0]
+
+
+def test_provider_json_error_leaves_store_unchanged_and_a_later_run_can_retry(catalog, calendar) -> None:
+    repository = InMemoryPriceRepository()
+    failed = sync_twelvedata_prices(
+        ["AAPL"],
+        "2026-10-13",
+        "2026-10-19",
+        catalog=catalog,
+        calendar=calendar,
+        repository=repository,
+        settings=SETTINGS,
+        transport=StubTransport(_response_from_fixture("provider_error.json")),
+    )
+
+    assert failed.status == "failed"
+    assert repository.rows == {}
+    assert failed.import_outcome.counts == UpsertCounts()
+    assert failed.import_outcome.batch.missing_prices == tuple(
+        PriceKey("AAPL", session) for session in sorted(calendar.sessions)
+    )
+    assert failed.provider_failures[0][0] == "AAPL"
+    assert failed.provider_failures[0][1].code == "400"
+    assert "Invalid interval" in (failed.last_error or "")
+    assert API_KEY not in (failed.last_error or "")
+
+    retried = sync_twelvedata_prices(
+        ["AAPL"],
+        "2026-10-13",
+        "2026-10-19",
+        catalog=catalog,
+        calendar=calendar,
+        repository=repository,
+        settings=SETTINGS,
+        transport=StubTransport(_response_from_fixture("complete_aapl.json")),
+    )
+    assert retried.status == "success"
+    assert retried.import_outcome.counts == UpsertCounts(inserted=5, updated=0, unchanged=0)
+    assert len(repository.rows) == 5
+
+
+def test_multi_symbol_run_keeps_valid_symbol_and_reports_failed_symbol_pairs(catalog, calendar) -> None:
+    repository = InMemoryPriceRepository()
+    result = sync_twelvedata_prices(
+        ["AAPL", "MSFT"],
+        "2026-10-13",
+        "2026-10-19",
+        catalog=catalog,
+        calendar=calendar,
+        repository=repository,
+        settings=SETTINGS,
+        transport=StubTransport(
+            _response_from_fixture("complete_aapl.json"),
+            _response_from_fixture("provider_error.json"),
+        ),
+    )
+
+    assert result.status == "partial"
+    assert result.import_outcome.counts == UpsertCounts(inserted=5, updated=0, unchanged=0)
+    assert len(repository.rows) == 5
+    assert [symbol for symbol, _ in result.provider_failures] == ["MSFT"]
+    assert result.import_outcome.batch.missing_prices == tuple(
+        PriceKey("MSFT", session) for session in sorted(calendar.sessions)
+    )
+    assert "MSFT" in (result.last_error or "")
+
+
+def test_api_key_is_loaded_only_from_server_environment(monkeypatch) -> None:
+    monkeypatch.delenv("TWELVE_DATA_API_KEY", raising=False)
+    with pytest.raises(TwelveDataConfigurationError, match="TWELVE_DATA_API_KEY"):
+        TwelveDataSettings.from_environment()
+
+    monkeypatch.setenv("TWELVE_DATA_API_KEY", API_KEY)
+    settings = TwelveDataSettings.from_environment()
+    assert settings.api_key == API_KEY
+    assert API_KEY not in repr(settings)
+
+
+def test_provider_error_message_cannot_echo_server_key(catalog, calendar) -> None:
+    provider_error = {
+        "code": 400,
+        "message": f"Rejected credential: {API_KEY}",
+        "status": "error",
+    }
+    with pytest.raises(TwelveDataRequestError) as caught:
+        fetch_twelvedata_prices(
+            "AAPL",
+            "2026-10-13",
+            "2026-10-19",
+            catalog=catalog,
+            calendar=calendar,
+            settings=SETTINGS,
+            transport=StubTransport(_json_response(provider_error)),
+        )
+
+    assert caught.value.code == "400"
+    assert API_KEY not in str(caught.value)
