@@ -11,6 +11,7 @@ from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import WithJsonSchema
 from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentAuth
@@ -26,7 +27,15 @@ prices_router = APIRouter(prefix="/prices", tags=["prices"])
 
 DbSession = Annotated[Session, Depends(get_db)]
 Now = Annotated[datetime, Depends(get_now)]
-AsOfQuery = Annotated[str | None, Query(description="Ngày chốt YYYY-MM-DD. Bỏ qua thì là phiên có giá mới nhất.")]
+# Khai báo chung cho ba thao tác có as_of, khớp components.parameters.AsOf của hợp đồng.
+# WithJsonSchema chỉ thay schema công bố (type string, format date, pattern), không thêm ràng buộc kiểm tra:
+# ngày sai vẫn đi qua service, sau 401 và 404, và trả 422 field=as_of invalid_format như trước.
+# Bỏ qua tham số thì giá trị là None (default ở handler).
+AsOfQuery = Annotated[
+    str | None,
+    Query(description="Ngày chốt YYYY-MM-DD. Bỏ qua thì là phiên có giá mới nhất."),
+    WithJsonSchema({"type": "string", "format": "date", "pattern": r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}),
+]
 
 
 @router.get(

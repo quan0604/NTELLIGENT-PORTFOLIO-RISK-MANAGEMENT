@@ -86,6 +86,42 @@ def test_runtime_tags_match_contract(op_id: str) -> None:
     assert runtime_op.get("tags") == contract_op.get("tags"), op_id
 
 
+AS_OF_OPERATIONS = ("getValuation", "getPerformance", "getAllocation")
+
+
+def _runtime_as_of(op_id: str) -> dict[str, Any]:
+    _, _, op = runtime_operation(op_id)
+    matches = [p for p in op.get("parameters", []) if p.get("name") == "as_of"]
+    assert len(matches) == 1, f"{op_id}: cần đúng một tham số as_of trong /openapi.json"
+    return matches[0]
+
+
+@pytest.mark.parametrize("op_id", AS_OF_OPERATIONS)
+def test_as_of_references_the_shared_contract_parameter(op_id: str) -> None:
+    _, _, contract_op = operation(op_id)
+    assert {"$ref": "#/components/parameters/AsOf"} in contract_op["parameters"], op_id
+
+
+@pytest.mark.parametrize("op_id", AS_OF_OPERATIONS)
+def test_as_of_is_optional_query_parameter(op_id: str) -> None:
+    contract_param = contract()["components"]["parameters"]["AsOf"]
+    runtime_param = _runtime_as_of(op_id)
+    assert runtime_param["in"] == "query", op_id
+    assert contract_param["required"] is False
+    assert runtime_param.get("required", False) is False, op_id
+
+
+@pytest.mark.parametrize("op_id", AS_OF_OPERATIONS)
+def test_as_of_schema_is_date_string_with_contract_pattern(op_id: str) -> None:
+    contract_schema = contract()["components"]["parameters"]["AsOf"]["schema"]
+    schema = _runtime_as_of(op_id)["schema"]
+    # Không được là anyOf với null: /openapi.json phải khai báo đúng kiểu chuỗi của hợp đồng.
+    assert "anyOf" not in schema and "oneOf" not in schema, op_id
+    assert schema.get("type") == contract_schema["type"] == "string", op_id
+    assert schema.get("format") == contract_schema["format"] == "date", op_id
+    assert schema.get("pattern") == contract_schema["pattern"], op_id
+
+
 @pytest.mark.postgres
 def test_anonymous_requests_match_runtime_401(new_client: Callable[..., TestClient]) -> None:
     anonymous = new_client()
