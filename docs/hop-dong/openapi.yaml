@@ -1027,7 +1027,7 @@ paths:
         Quy tắc máy chủ, JSON Schema không ép được: `nav` bằng `cash` cộng `positions_value` khi mọi giá đã có; khi sổ chỉ có tiền mặt dương thì `nav` bằng `cash`.
 
         `dashboard-mau.json` là bản tóm tắt bốn giá trị của TV3, không phải phản hồi đầy đủ. Không so khớp toàn bộ với tệp đó.
-      x-status: planned
+      x-status: implemented
       x-task: T11
       security:
         - cookieAuth: []
@@ -1204,7 +1204,7 @@ paths:
         - **Kỳ chỉ có phiên cấp vốn đầu tiên.** `series` có một điểm (NAV của phiên đó, `daily_return` là `null`). `baseline` là NAV của phiên liền trước, bằng "0.00", không dương nên không làm mẫu số được. `twr` là `{value: null, status: no_data, reason: no_nav_baseline, observations: 0}`, `data_status` là `no_data`, `data_reason` là `no_nav_baseline`. Kỳ dài hơn, có từ hai phiên trở đi, thì từ phiên thứ hai có lợi suất hợp lệ và TWR tính được. Ví dụ `only_first_capital_session`.
 
         `missing_prices` tối đa 200 phần tử, sắp theo ngày rồi theo mã.
-      x-status: planned
+      x-status: implemented
       x-task: T11
       security:
         - cookieAuth: []
@@ -1452,7 +1452,7 @@ paths:
         Làm tròn: tiền USD làm tròn `ROUND_HALF_UP` đúng một lần ở biên API, thành chuỗi đúng hai chữ số thập phân. Tỷ trọng là phần trăm, tính từ giá trị chưa làm tròn rồi làm tròn một lần, cũng đúng hai chữ số.
 
         Thứ tự kiểm tra: xác thực (401), quyền sở hữu danh mục (404), rồi tham số `dimension` và `as_of` (422). Giá trị `dimension` ngoài danh sách trả 422 `invalid_choice`.
-      x-status: planned
+      x-status: implemented
       x-task: T11
       security:
         - cookieAuth: []
@@ -1716,7 +1716,7 @@ paths:
         `is_stale` là `true` khi chưa có giá nào, hoặc `latest_session_date` trước `expected_session_date`. Đây là quy tắc máy chủ, vì JSON Schema không so được hai ngày. Ví dụ `ok` và `stale` minh họa cả hai nhánh.
 
         Route không có tham số và không gắn với danh mục, nên không có 404 hay 422.
-      x-status: planned
+      x-status: implemented
       x-task: T11
       security:
         - cookieAuth: []
