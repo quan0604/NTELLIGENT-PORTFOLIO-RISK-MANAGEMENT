@@ -1622,11 +1622,63 @@ paths:
     get:
       tags: [analytics]
       operationId: getRisk
-      summary: Volatility, Sharpe, Maximum Drawdown, tương quan và tập trung vốn
+      summary: Volatility, Sharpe, Maximum Drawdown, tập trung vốn và tương quan
       description: |
-        Mỗi chỉ số là một `Metric` có đơn vị, trạng thái và số quan sát. Volatility và Sharpe cần ít nhất
-        20 lợi suất hợp lệ. Tương quan Pearson cần ít nhất 20 cặp lợi suất cùng phiên. Chỉ số cần phương
-        sai dương trả `status: undefined`, `reason: zero_variance` khi mẫu đứng yên.
+        Mỗi chỉ số là một `RiskMetric`: giá trị, đơn vị, ngày chốt (`as_of`), kỳ tính (`period`), số quan sát, trạng thái và lý do. Chỉ số không đủ mẫu trả `value: null`, không bịa giá trị.
+
+        Công thức (quy ước T03, mục 4): Volatility là độ lệch chuẩn mẫu (chia n−1) của lợi suất ngày hợp lệ, nhân √252, đổi sang phần trăm. Sharpe là trung bình lợi suất chia độ lệch chuẩn mẫu, nhân √252, với lãi suất phi rủi ro 0%. Max drawdown lấy từ chỉ số TWR bắt đầu từ 100 tại phiên ngay trước đầu kỳ. Lợi suất ngày dùng dòng vốn ngoài cuối phiên. Tương quan là Pearson trên các cặp lợi suất cùng phiên của hai mã.
+
+        Ngưỡng mẫu: Volatility và Sharpe cần ít nhất 20 lợi suất ngày hợp lệ (`observations` từ 20). Ô tương quan cần ít nhất 20 cặp lợi suất cùng phiên. Mẫu đủ mà phương sai bằng 0 thì Volatility là `0.00` với `status: ok` (mọi lợi suất bằng nhau là kết quả hợp lệ), còn Sharpe và ô tương quan trả `status: undefined`, `reason: zero_variance`.
+
+        Trạng thái cấp phản hồi `data_status` là một trong ba giá trị, theo thứ tự ưu tiên `no_data` rồi `missing_prices` rồi `ok`:
+        - `no_data`: danh mục chưa có giao dịch đến `as_of`.
+        - `missing_prices`: danh sách `missing_prices` của phản hồi không rỗng. Danh sách là hợp, bỏ trùng, của ba nguồn: (1) do định giá, mã đang nắm giữ tại `as_of` thiếu giá ngày `as_of`; (2) do chỉ số, mã đang nắm giữ thiếu giá ở một phiên trong kỳ hoặc ở phiên ngay trước kỳ dùng làm mốc, làm đứt chuỗi lợi suất; (3) do ô tương quan, mọi mã trong ma trận thiếu giá ở một phiên trong kỳ, kể cả mã mua giữa kỳ trước ngày mua. Mỗi ô tương quan giữ danh sách riêng của hai mã của ô. `missing_prices_total` là tổng số cặp của hợp, không bị chặn ở 200; danh sách giữ tối đa 200 phần tử, sắp theo ngày rồi theo mã.
+        - `ok`: còn lại. Thiếu mẫu hay phương sai bằng 0 không làm `data_status` đổi; chúng nằm ở trạng thái từng chỉ số.
+
+        Tham số cố định: `annualization_days` là 252; `risk_free_rate` là `"0.00"`, nghĩa là phần trăm một năm. Mọi phần trăm và tỷ số là chuỗi đúng hai chữ số thập phân, làm tròn `ROUND_HALF_UP` đúng một lần ở biên API.
+
+        Nguồn giá: `price_source` là nhãn nguồn, `null` khi kỳ không có giá. `is_simulated` là `true` khi giá là dữ liệu mô phỏng hoặc fixture. Quy tắc máy chủ: `price_source` là `null` thì `is_simulated` là `false`.
+
+        Tương quan: `symbols` là mã đang nắm giữ, sắp tăng dần, tối đa 20 mã; `symbols_total` là tổng số mã. `matrix` vuông theo `symbols`. Trạng thái ma trận: `no_data` khi không có mã nào; `insufficient_data` khi có ô thiếu mẫu; `undefined` khi có ô phương sai 0 và không có ô thiếu mẫu; `ok` khi mọi ô đủ mẫu và có phương sai dương.
+
+        Tập trung vốn tính theo NAV tại `as_of`, là ảnh chụp tại `as_of`, không phải chuỗi theo thời gian. Mọi tỷ trọng dùng cùng mẫu số là NAV tại `as_of`; tiền mặt nằm riêng ở `cash_weight`, không có trong `by_symbol` hay `by_sector`. `largest_position` là tỷ trọng của mã có giá trị USD lớn nhất (giá trị vị thế / NAV), hòa giá trị thì lấy mã tăng dần; `largest_position_symbol` là mã đó. `cash_weight` là tiền mặt / NAV. `observations` của tỷ trọng là 1 khi tính được, `null` khi không. `largest_position_symbol` là `null` khi `largest_position` là `null`.
+
+        `by_symbol` là tỷ trọng từng mã đang nắm giữ tại `as_of`; mỗi phần tử có `symbol`, `value`, `unit`, `as_of`, `period`, `observations`, `status`, `reason`. Mã đã bán hết không có trong danh sách. `by_sector` là tỷ trọng từng ngành theo cùng quy tắc, mỗi phần tử có `sector`; mã không có ngành được gom vào khóa `unclassified`. Hai danh sách được sắp theo `value` giảm dần, hòa `value` thì theo khóa tăng dần; phần tử có `value` `null` xếp sau, sắp theo khóa tăng dần. Tổng tỷ trọng mã cộng `cash_weight` bằng 100 trong sai số làm tròn. `period` và `as_of` trong từng tỷ trọng chỉ để đủ bảy trường của `RiskMetric`; giao diện nên ghi nhãn tỷ trọng theo `as_of`.
+
+        Khi thiếu giá một mã đang nắm tại `as_of` (`data_status` là `missing_prices`), `largest_position`, `cash_weight` và mọi `value` của `by_symbol`, `by_sector` đều là `null`, với `status` và `reason` là `missing_prices`. Danh sách `missing_prices` vẫn nằm ở cấp phản hồi.
+
+        Ba trường hợp, mỗi trường hợp có một ví dụ trong `mau/rui-ro.json`:
+        - NAV bằng 0: `largest_position` và `cash_weight` đều là `null`, `no_data` với `reason: no_positions`; `by_symbol` và `by_sector` là mảng rỗng. Ví dụ "NAV bằng 0 sau khi rút hết".
+        - NAV dương chỉ có tiền mặt: `cash_weight` là `100.00`, `ok`; `largest_position` là `null`, `no_data` với `reason: no_positions`; `by_symbol` và `by_sector` là mảng rỗng. Ví dụ "Chỉ có tiền mặt".
+        - Có vị thế định giá được: cả hai `ok` với giá trị số; `by_symbol` và `by_sector` có phần tử. Ví dụ "Đủ mẫu, chỉ số ok" và "Nhiều mã thuộc nhiều ngành".
+        Sổ chưa có giao dịch đến `as_of` (ví dụ "Danh mục chưa có giao dịch"): cả hai là `null`, `no_data` với `reason: no_transactions`; `by_symbol` và `by_sector` là mảng rỗng.
+
+        Max drawdown: chỉ số bắt đầu từ 100 tại điểm gốc (phiên ngay trước đầu kỳ). Khoảng trống giá làm đứt chỉ số, khi đó trả `null` với `missing_prices`. Mốc NAV về 0 theo T03 B4: khi NAV gốc không dương (`no_nav_baseline`), `observations` của MDD có hai nhánh, theo T12 mục L6:
+        - Kỳ bắc qua điểm cấp vốn lại (NAV về 0 rồi có NAV dương sau đó trong cùng kỳ): MDD trả `null` với `no_data` và `no_nav_baseline`, `observations` là `null`. Ví dụ "Kỳ bắc qua cấp vốn lại: MDD không tính được vì NAV đầu kỳ bằng 0".
+        - Kỳ không bắc qua điểm cấp vốn lại và không có lợi suất hợp lệ: MDD trả `no_data` với `no_nav_baseline` và `observations` là `0`, vì không có mốc chỉ số nào. Chưa có ví dụ trong `mau/rui-ro.json`.
+        Kỳ nằm hoàn toàn sau cấp vốn lại tính từ lợi suất hợp lệ đầu tiên, lấy NAV dương đầu tiên làm mốc. Ngày NAV về 0 vẫn có lợi suất nếu NAV phiên trước dương. `observations` là số điểm chỉ số, gồm điểm gốc. Khi chưa có giao dịch, `observations` là `0`, giống `twr.observations` của `/performance` khi `no_transactions`.
+
+        Tham số `period` và `as_of`: xem `Period` và `AsOf`. `period` ngoài danh sách trả 422 `invalid_choice`. `as_of` sai định dạng trả 422 `invalid_format`.
+
+        Ngày chốt `as_of` của getRisk chọn phiên theo cùng quy tắc với `AsOf`; quy tắc `AsOf` không đổi. Có bốn trường hợp:
+        1. `as_of` bỏ trống: lấy `latest_session_date` của `/prices/status`, tức phiên mới nhất có giá. Nếu kho giá rỗng, lấy phiên XNYS gần nhất không sau hôm nay theo giờ New York. Ví dụ "as_of bỏ trống: lấy phiên mới nhất có giá".
+        2. `as_of` là phiên XNYS: dùng đúng ngày đó, kể cả khi chưa có giá. Ví dụ "as_of trước giao dịch đầu: sổ rỗng tại ngày chốt" (12/10, sổ chưa có giao dịch).
+        3. `as_of` không phải phiên XNYS: lùi về phiên XNYS gần nhất trước đó, và `as_of` của phản hồi là ngày đã dùng. Ví dụ "as_of 17/10 (thứ Bảy) lùi về phiên 16/10". `as_of` sau hôm nay trả 422 `validation_error` với chi tiết `in_future`; `as_of` trước 2015-01-01 trả 422 `validation_error` với chi tiết `out_of_range`.
+        4. `as_of` là phiên XNYS nhưng không có giá của bất kỳ mã đang nắm: giữ `as_of`, không lùi về phiên trước. NAV chưa xác định nên tỷ trọng là `null` với `missing_prices`; `missing_prices` liệt kê từng mã và ngày thiếu giá. Khi chỉ một mã thiếu giá, phản hồi xử lý như ví dụ "Thiếu một giá làm data_status là missing_prices". Ví dụ "Thiếu giá mã đang nắm tại as_of: giữ nguyên phiên 15/10".
+
+        `data_reason` đi kèm `data_status`: `null` khi `ok`; `missing_prices` khi `missing_prices`; `no_transactions` khi `no_data`. `no_positions` không dùng ở cấp phản hồi: danh mục đã có giao dịch nhưng hết vị thế vẫn là `ok`, còn lý do không có vị thế nằm ở `concentration`.
+
+        Danh mục chưa có giao dịch đến `as_of` (ví dụ "Danh mục chưa có giao dịch"): Volatility và Sharpe là `insufficient_data` với `insufficient_observations` và `observations` là `0`; MDD là `no_data` với `no_transactions` và `observations` là `0`; `data_status` là `no_data`, `data_reason` là `no_transactions`.
+
+        `as_of` trước giao dịch đầu: sổ tại ngày chốt rỗng, nên `data_status` là `no_data`, `data_reason` là `no_transactions`, `period.start` bằng `period.end` bằng `as_of`, mọi chỉ số không tính được. Quy ước giống `/performance`. Đây không phải lỗi 422.
+
+        Chọn mã khi có hơn 20 mã nắm giữ tại `as_of` (quy tắc DO TV2 chốt): mã có giá xếp trước theo giá trị thị trường giảm dần, hòa giá trị thì theo mã tăng dần; mã chưa định giá xếp sau theo mã tăng dần và vẫn nằm trong `missing_prices`. Giữ 20 mã đầu. `symbols` luôn sắp tăng dần.
+
+        Quy tắc máy chủ, schema không ép được:
+        - `missing_prices` sắp theo ngày rồi theo mã; `missing_prices_total` bằng tổng số cặp, kể cả phần vượt 200.
+        - Ma trận `insufficient_data` có ít nhất một ô `insufficient_data`. Ma trận `undefined` có ít nhất một ô `undefined` và không ô nào `insufficient_data`.
+        - `symbols_total` không nhỏ hơn số phần tử của `symbols`.
+        - Khi NAV dương chỉ có tiền mặt, `cash_weight` là `100.00` và `largest_position` là `no_data` với `no_positions`.
       x-status: planned
       x-task: T14
       security:
@@ -1641,63 +1693,170 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RiskAnalytics"
+                # ghi_chu: Dựng từ backend/tests/fixtures/risk_sharpe_nonzero_mean_20.json (TV3). Tính lại bằng Decimal: 20 lợi
+                #   suất hợp lệ xen kẽ +1,00% và −0,50%, trung bình 0,0025. Độ lệch chuẩn mẫu s ≈ 0,0076948, Volatility
+                #   = s·√252·100 ≈ 12,2152 → 12.22. Sharpe = 0,0025/s·√252 ≈ 5,1575 → 5.16. Max drawdown 0.50 vì mỗi
+                #   nhịp giảm là −0,50% từ đỉnh. Danh mục chỉ có AAA, không có tiền mặt, nên tập trung 100.00 và tiền
+                #   mặt 0.00. Ma trận 1×1, ô đường chéo 20 quan sát, phương sai dương, hệ số 1.00. Giá là dữ liệu mô
+                #   phỏng nên is_simulated là true.
               example:
-                portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
-                as_of: "2026-10-15"
-                period: {type: ALL, start: "2026-10-13", end: "2026-10-15"}
-                price_source: fixture
-                data_status: insufficient_data
-                parameters:
-                  annualization_days: 252
-                  risk_free_rate: "0.00"
-                metrics:
-                  volatility:
-                    value: null
-                    unit: percent
-                    status: insufficient_data
-                    reason: insufficient_observations
-                    observations: 2
-                  sharpe:
-                    value: null
-                    unit: ratio
-                    status: insufficient_data
-                    reason: insufficient_observations
-                    observations: 2
-                  max_drawdown:
-                    value: "0.20"
-                    unit: percent
-                    status: ok
-                    reason: null
-                    observations: 3
-                concentration:
-                  largest_position:
-                    value: "32.82"
-                    unit: percent
-                    status: ok
-                    reason: null
-                    observations: 1
-                  cash_weight:
-                    value: "67.18"
-                    unit: percent
-                    status: ok
-                    reason: null
-                    observations: 1
-                correlation:
-                  symbols: [DEMO]
-                  status: insufficient_data
-                  reason: insufficient_observations
-                  matrix:
-                    - - value: null
-                        status: insufficient_data
-                        reason: insufficient_observations
-                        observations: 2
-                        unit: ratio
-                        missing_prices: []
-                missing_prices: []
+                {
+                  "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+                  "as_of": "2026-11-10",
+                  "period": {
+                    "type": "1M",
+                    "start": "2026-10-14",
+                    "end": "2026-11-10"
+                  },
+                  "price_source": "fixture",
+                  "is_simulated": true,
+                  "data_status": "ok",
+                  "data_reason": null,
+                  "parameters": {
+                    "annualization_days": 252,
+                    "risk_free_rate": "0.00"
+                  },
+                  "metrics": {
+                    "volatility": {
+                      "value": "12.22",
+                      "unit": "percent",
+                      "as_of": "2026-11-10",
+                      "period": {
+                        "type": "1M",
+                        "start": "2026-10-14",
+                        "end": "2026-11-10"
+                      },
+                      "status": "ok",
+                      "reason": null,
+                      "observations": 20
+                    },
+                    "sharpe": {
+                      "value": "5.16",
+                      "unit": "ratio",
+                      "as_of": "2026-11-10",
+                      "period": {
+                        "type": "1M",
+                        "start": "2026-10-14",
+                        "end": "2026-11-10"
+                      },
+                      "status": "ok",
+                      "reason": null,
+                      "observations": 20
+                    },
+                    "max_drawdown": {
+                      "value": "0.50",
+                      "unit": "percent",
+                      "as_of": "2026-11-10",
+                      "period": {
+                        "type": "1M",
+                        "start": "2026-10-14",
+                        "end": "2026-11-10"
+                      },
+                      "status": "ok",
+                      "reason": null,
+                      "observations": 21
+                    }
+                  },
+                  "concentration": {
+                    "largest_position": {
+                      "value": "100.00",
+                      "unit": "percent",
+                      "as_of": "2026-11-10",
+                      "period": {
+                        "type": "1M",
+                        "start": "2026-10-14",
+                        "end": "2026-11-10"
+                      },
+                      "status": "ok",
+                      "reason": null,
+                      "observations": 1
+                    },
+                    "cash_weight": {
+                      "value": "0.00",
+                      "unit": "percent",
+                      "as_of": "2026-11-10",
+                      "period": {
+                        "type": "1M",
+                        "start": "2026-10-14",
+                        "end": "2026-11-10"
+                      },
+                      "status": "ok",
+                      "reason": null,
+                      "observations": 1
+                    },
+                    "largest_position_symbol": "AAA",
+                    "by_symbol": [
+                        {
+                          "symbol": "AAA",
+                          "value": "100.00",
+                          "unit": "percent",
+                          "as_of": "2026-11-10",
+                          "period": {
+                            "type": "1M",
+                            "start": "2026-10-14",
+                            "end": "2026-11-10"
+                          },
+                          "observations": 1,
+                          "status": "ok",
+                          "reason": null
+                        }
+                      ],
+                    "by_sector": [
+                        {
+                          "sector": "unclassified",
+                          "value": "100.00",
+                          "unit": "percent",
+                          "as_of": "2026-11-10",
+                          "period": {
+                            "type": "1M",
+                            "start": "2026-10-14",
+                            "end": "2026-11-10"
+                          },
+                          "observations": 1,
+                          "status": "ok",
+                          "reason": null
+                        }
+                      ]
+                  },
+                  "correlation": {
+                    "symbols": [
+                      "AAA"
+                    ],
+                    "symbols_total": 1,
+                    "status": "ok",
+                    "reason": null,
+                    "matrix": [
+                      [
+                        {
+                          "value": "1.00",
+                          "status": "ok",
+                          "reason": null,
+                          "observations": 20,
+                          "unit": "ratio",
+                          "pair": [
+                            "AAA",
+                            "AAA"
+                          ],
+                          "as_of": "2026-11-10",
+                          "period": {
+                            "type": "1M",
+                            "start": "2026-10-14",
+                            "end": "2026-11-10"
+                          },
+                          "missing_prices": []
+                        }
+                      ]
+                    ]
+                  },
+                  "missing_prices": [],
+                  "missing_prices_total": 0
+                }
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "404":
           $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
 
   # --------------------------------------------------------------- prices
   /api/v1/prices/status:
@@ -1769,44 +1928,9 @@ paths:
       operationId: adminListUsers
       summary: Danh sách tài khoản
       description: |
-        Chỉ thông tin tài khoản. **Không có** endpoint quản trị đọc danh mục hay giao dịch của người
-        dùng, đúng bản tóm tắt đồ án.
-      x-status: planned
-      x-task: T14
-      security:
-        - cookieAuth: []
-      responses:
-        "200":
-          description: Danh sách tài khoản.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items]
-                properties:
-                  items:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/AdminUser"
-              example:
-                items:
-                  - id: 6b1f0d0e-3b52-4c1c-9d10-2f0f6f2a7a01
-                    email: an.nguyen@example.com
-                    display_name: An Nguyễn
-                    role: user
-                    is_active: true
-                    created_at: "2026-10-13T09:00:00Z"
-                    last_login_at: "2026-10-15T09:00:00Z"
-        "401":
-          $ref: "#/components/responses/Unauthenticated"
-        "403":
-          $ref: "#/components/responses/Forbidden"
+        Chỉ quản trị viên (`role: admin`). Chỉ thông tin tài khoản. **Không có** endpoint quản trị đọc danh mục hay giao dịch của người dùng, đúng bản tóm tắt đồ án.
 
-  /api/v1/admin/audit-logs:
-    get:
-      tags: [admin]
-      operationId: adminListAuditLogs
-      summary: Nhật ký vận hành
+        Sắp xếp mới nhất trước theo `created_at`, rồi theo `id`. Phân trang bằng `limit` và `offset`. Các bộ lọc kết hợp bằng VÀ. Không trả `password_hash` hay trường nào ngoài `AdminUser`. Không phải quản trị viên trả 403. Route này chỉ đọc nên không cần `X-CSRF-Token`; thao tác ghi dưới `/admin/*` cần `X-CSRF-Token`.
       x-status: planned
       x-task: T14
       security:
@@ -1814,17 +1938,122 @@ paths:
       parameters:
         - name: limit
           in: query
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 500
-            default: 100
+          required: false
+          description: Từ 1 đến 100, mặc định 20. Ngoài khoảng trả 422 `out_of_range`.
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
         - name: offset
           in: query
-          schema:
-            type: integer
-            minimum: 0
-            default: 0
+          required: false
+          description: Từ 0 đến 100000000, mặc định 0. Ngoài khoảng trả 422 `out_of_range`.
+          schema: {type: integer, minimum: 0, maximum: 100000000, default: 0}
+        - name: q
+          in: query
+          required: false
+          description: Tìm không phân biệt hoa thường trong `email` và `display_name`. Tối đa 100 ký tự, dài hơn trả 422 `out_of_range`. `%` và `_` là ký tự thường, không phải ký tự đại diện.
+          schema: {type: string, maxLength: 100}
+        - name: role
+          in: query
+          required: false
+          description: "`user` hoặc `admin`. Giá trị khác trả 422 `invalid_choice`."
+          schema: {type: string, enum: [user, admin]}
+        - name: is_active
+          in: query
+          required: false
+          description: "`true` hoặc `false`. Giá trị khác trả 422 `invalid_format`."
+          schema: {type: boolean}
+      responses:
+        "200":
+          description: Trang tài khoản, mới nhất trước.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [total, limit, offset, items]
+                properties:
+                  total: {type: integer, minimum: 0}
+                  limit: {type: integer}
+                  offset: {type: integer}
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AdminUser"
+                # ghi_chu: Dữ liệu tài khoản là minh họa, không có số liệu tính toán.
+              example:
+                {
+                  "total": 1,
+                  "limit": 20,
+                  "offset": 0,
+                  "items": [
+                    {
+                      "id": "6b1f0d0e-3b52-4c1c-9d10-2f0f6f2a7a01",
+                      "email": "an.nguyen@example.com",
+                      "display_name": "An Nguyễn",
+                      "role": "user",
+                      "is_active": true,
+                      "created_at": "2026-10-13T09:00:00Z",
+                      "last_login_at": "2026-10-15T09:00:00Z",
+                      "locked_until": null
+                    }
+                  ]
+                }
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/admin/audit-logs:
+    get:
+      tags: [admin]
+      operationId: adminListAuditLogs
+      summary: Nhật ký vận hành
+      description: |
+        Chỉ quản trị viên. Mới nhất trước theo `occurred_at`, rồi theo `id`. `limit` từ 1 đến 200, mặc định 50. `offset` từ 0 đến 100000000, mặc định 0.
+
+        Bộ lọc: `action` khớp đúng chuỗi; `actor_user_id` và `entity_type` khớp đúng; `occurred_from` và `occurred_to` là ngày `YYYY-MM-DD`, hai đầu bao gồm, theo ngày UTC của `occurred_at`. `occurred_from` lớn hơn `occurred_to` trả 422 `out_of_range` ở `occurred_to`.
+
+        Không trả `ip_address` hay `details`, dù có trong bảng `audit_logs`.
+      x-status: planned
+      x-task: T14
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: Từ 1 đến 200, mặc định 50. Ngoài khoảng trả 422 `out_of_range`.
+          schema: {type: integer, minimum: 1, maximum: 200, default: 50}
+        - name: offset
+          in: query
+          required: false
+          description: Từ 0 đến 100000000, mặc định 0.
+          schema: {type: integer, minimum: 0, maximum: 100000000, default: 0}
+        - name: action
+          in: query
+          required: false
+          description: Khớp đúng chuỗi, xem `AuditLog.action`.
+          schema: {type: string, maxLength: 64}
+        - name: actor_user_id
+          in: query
+          required: false
+          description: Mã người thực hiện.
+          schema: {type: string}
+        - name: entity_type
+          in: query
+          required: false
+          description: Khớp đúng loại đối tượng.
+          schema: {type: string, maxLength: 64}
+        - name: occurred_from
+          in: query
+          required: false
+          description: Ngày bắt đầu, bao gồm. Sai định dạng trả 422 `invalid_format`.
+          schema: {type: string, format: date, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}
+        - name: occurred_to
+          in: query
+          required: false
+          description: Ngày kết thúc, bao gồm. Sai định dạng trả 422 `invalid_format`.
+          schema: {type: string, format: date, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}
       responses:
         "200":
           description: Trang nhật ký, mới nhất trước.
@@ -1832,28 +2061,40 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [total, items]
+                required: [total, limit, offset, items]
                 properties:
-                  total:
-                    type: integer
+                  total: {type: integer, minimum: 0}
+                  limit: {type: integer}
+                  offset: {type: integer}
                   items:
                     type: array
                     items:
                       $ref: "#/components/schemas/AuditLog"
+                # ghi_chu: Dữ liệu nhật ký là minh họa. Không có ip_address hay details trong phản hồi.
               example:
-                total: 1
-                items:
-                  - id: 101
-                    occurred_at: "2026-10-15T09:00:00Z"
-                    actor_user_id: 6b1f0d0e-3b52-4c1c-9d10-2f0f6f2a7a01
-                    action: auth.login_succeeded
-                    entity_type: user
-                    entity_id: 6b1f0d0e-3b52-4c1c-9d10-2f0f6f2a7a01
-                    request_id: req_01JCAAAAA9
+                {
+                  "total": 1,
+                  "limit": 50,
+                  "offset": 0,
+                  "items": [
+                    {
+                      "id": 214,
+                      "occurred_at": "2026-10-16T07:55:00Z",
+                      "actor_user_id": null,
+                      "actor_email": null,
+                      "action": "auth.login_failed",
+                      "entity_type": "user",
+                      "entity_id": null,
+                      "request_id": "req_01JCBBBBB1"
+                    }
+                  ]
+                }
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
 
   # ---------------------------------------------------------------- admin
   /api/v1/admin/price-sync-runs:
@@ -2307,9 +2548,6 @@ components:
       description: Ngày phiên `YYYY-MM-DD`.
     UserId:
       type: string
-    DataStatus:
-      type: string
-      enum: [ok, missing_prices, insufficient_data, undefined, no_data]
     ReasonCode:
       type: [string, "null"]
       enum:
@@ -2318,35 +2556,26 @@ components:
         - zero_variance
         - no_nav_baseline
         - no_transactions
+        - no_positions
         - null
     CorrelationCell:
       type: object
       description: |
-        Một ô của ma trận tương quan, áp dụng cho mọi ô kể cả đường chéo. Hệ số là đơn vị `ratio`, trong
-        khoảng -1 đến 1.
+        Một ô của ma trận tương quan, áp dụng cho mọi ô kể cả đường chéo. Hệ số là đơn vị `ratio`, trong khoảng -1 đến 1.
 
-        Quy tắc, kiểm tra ngưỡng trước phương sai:
+        Quy tắc, kiểm tra ngưỡng mẫu trước phương sai:
 
-        - Dưới 20 quan sát: `value` là null, `status` là `insufficient_data`, `reason` là
-          `insufficient_observations`.
-        - Từ 20 quan sát, chuỗi có phương sai 0: `value` là null, `status` là `undefined`, `reason` là
-          `zero_variance`.
-        - Từ 20 quan sát, phương sai dương: `value` là chuỗi ratio, `status` là `ok`, `reason` là null.
+        - Dưới 20 quan sát: `value` là null, `status` là `insufficient_data`, `reason` là `insufficient_observations`.
+        - Từ 20 quan sát, chuỗi có phương sai 0: `value` là null, `status` là `undefined`, `reason` là `zero_variance`.
+        - Từ 20 quan sát, phương sai dương: `value` là chuỗi ratio hai chữ số, `status` là `ok`, `reason` là null.
 
-        `observations` là số cặp lợi suất hợp lệ. Ở đường chéo, đó là số lợi suất hợp lệ của chính mã đó.
-        `missing_prices` của ô liệt kê các cặp (mã, ngày) thiếu giá liên quan đến ô. Danh sách không rỗng
-        không đổi `status`: đường chéo có `missing_prices` không rỗng vẫn `ok` nếu còn đủ 20 quan sát. Đường
-        chéo không có quy tắc riêng. `missing_prices` cấp `RiskAnalytics` là tổng hợp của toàn bộ ma trận.
-
-        Ô chỉ nhận ba trạng thái `ok`, `insufficient_data` và `undefined`. Thiếu giá không tạo trạng thái
-        riêng cho ô: nó làm giảm số quan sát, và khi dưới 20 thì ô là `insufficient_data`. Trạng thái
-        `missing_prices` và `no_data` chỉ dùng ở cấp toàn bộ ma trận và cấp `RiskAnalytics`.
-      required: [value, status, reason, observations, unit, missing_prices]
+        `observations` là số cặp lợi suất hợp lệ. Ở đường chéo, đó là số lợi suất hợp lệ của chính mã đó. `missing_prices` của ô liệt kê các cặp (mã, ngày) thiếu giá liên quan đến ô. Danh sách không rỗng không đổi `status`, vì thiếu giá chỉ làm giảm số quan sát. Ô không có trạng thái `missing_prices` hay `no_data`; hai trạng thái này không dùng ở cấp ma trận.
+      required: [value, status, reason, observations, unit, pair, as_of, period, missing_prices]
       properties:
         value:
           type: [string, "null"]
-          pattern: '^-?\d+(\.\d+)?$'
-          description: Hệ số dạng chuỗi thập phân, `null` khi ô chưa tính được.
+          pattern: '^-?[0-9]+\.[0-9]{2}$'
+          description: Hệ số dạng chuỗi hai chữ số, `null` khi ô chưa tính được.
         status:
           type: string
           enum: [ok, insufficient_data, undefined]
@@ -2359,6 +2588,17 @@ components:
         unit:
           type: string
           const: ratio
+        pair:
+          type: array
+          minItems: 2
+          maxItems: 2
+          description: Hai mã của ô, hàng trước rồi cột, lấy từ `symbols` của ma trận.
+          items:
+            type: string
+        as_of:
+          $ref: "#/components/schemas/Date"
+        period:
+          $ref: "#/components/schemas/Period"
         missing_prices:
           type: array
           description: Các cặp (mã, ngày) thiếu giá liên quan đến ô này. Mảng rỗng khi đủ giá.
@@ -2822,16 +3062,107 @@ components:
       properties:
         value:
           type: [string, "null"]
-          pattern: '^-?\d+(\.\d+)?$'
+          pattern: '^-?[0-9]+\.[0-9]{2}$'
+          description: Chuỗi hai chữ số thập phân, làm tròn `ROUND_HALF_UP` đúng một lần ở biên API.
         unit:
           $ref: "#/components/schemas/Unit"
         status:
-          $ref: "#/components/schemas/DataStatus"
+          type: string
+          enum: [ok, insufficient_data, undefined, missing_prices, no_data]
         reason:
           $ref: "#/components/schemas/ReasonCode"
         observations:
           type: [integer, "null"]
-          description: Số quan sát đã dùng.
+          minimum: 0
+          description: Số quan sát đã dùng. `null` khi chỉ số không tính được từ quan sát.
+      allOf:
+        - if:
+            properties:
+              status:
+                const: ok
+          then:
+            properties:
+              value:
+                type: string
+              reason:
+                type: "null"
+        - if:
+            properties:
+              status:
+                const: insufficient_data
+          then:
+            properties:
+              value:
+                type: "null"
+              reason:
+                const: insufficient_observations
+              observations:
+                maximum: 19
+        - if:
+            properties:
+              status:
+                const: undefined
+          then:
+            properties:
+              value:
+                type: "null"
+              reason:
+                const: zero_variance
+              observations:
+                minimum: 20
+        - if:
+            properties:
+              status:
+                const: missing_prices
+          then:
+            properties:
+              value:
+                type: "null"
+              reason:
+                const: missing_prices
+        - if:
+            properties:
+              status:
+                const: no_data
+          then:
+            properties:
+              value:
+                type: "null"
+              reason:
+                enum: [no_positions, no_transactions, no_nav_baseline]
+    RiskMetric:
+      description: |
+        Một chỉ số rủi ro đủ bảy trường theo quy ước: giá trị, đơn vị, ngày chốt, kỳ tính, số quan sát, trạng thái và lý do.
+        `as_of` và `period` lặp từ cấp phản hồi để mỗi chỉ số dùng được riêng. Quy tắc của `Metric` áp dụng nguyên.
+      allOf:
+        - $ref: "#/components/schemas/Metric"
+        - type: object
+          required: [as_of, period]
+          properties:
+            as_of:
+              $ref: "#/components/schemas/Date"
+            period:
+              $ref: "#/components/schemas/Period"
+    RiskWeight:
+      description: "Tỷ trọng của một mã: bảy trường của `RiskMetric` cộng khóa `symbol`."
+      allOf:
+        - $ref: "#/components/schemas/RiskMetric"
+        - type: object
+          required: [symbol]
+          properties:
+            symbol:
+              type: string
+              minLength: 1
+    RiskSectorWeight:
+      description: "Tỷ trọng của một ngành: bảy trường của `RiskMetric` cộng khóa `sector`, `unclassified` khi mã không có ngành."
+      allOf:
+        - $ref: "#/components/schemas/RiskMetric"
+        - type: object
+          required: [sector]
+          properties:
+            sector:
+              type: string
+              minLength: 1
     Period:
       type: object
       required: [type, start, end]
@@ -3447,7 +3778,7 @@ components:
 
     RiskAnalytics:
       type: object
-      required: [portfolio_id, as_of, period, price_source, data_status, parameters, metrics, concentration, correlation, missing_prices]
+      required: [portfolio_id, as_of, period, price_source, is_simulated, data_status, data_reason, parameters, metrics, concentration, correlation, missing_prices, missing_prices_total]
       properties:
         portfolio_id:
           type: string
@@ -3456,9 +3787,20 @@ components:
         period:
           $ref: "#/components/schemas/Period"
         price_source:
-          type: string
+          type: [string, "null"]
+          description: Nhãn nguồn giá, ví dụ `fixture`. `null` khi kỳ không có giá.
+        is_simulated:
+          type: boolean
+          description: "`true` khi giá là dữ liệu mô phỏng hoặc fixture. `false` khi không có giá."
         data_status:
-          $ref: "#/components/schemas/DataStatus"
+          type: string
+          enum: [ok, missing_prices, no_data]
+          description: |
+            Trạng thái cấp phản hồi, theo thứ tự ưu tiên `no_data` rồi `missing_prices` rồi `ok`. Thiếu mẫu và phương sai bằng 0 không đưa vào đây; chúng nằm ở trạng thái từng chỉ số.
+        data_reason:
+          type: [string, "null"]
+          enum: [null, missing_prices, no_transactions]
+          description: Lý do của `data_status`, quy tắc ở mô tả của `getRisk`.
         parameters:
           type: object
           required: [annualization_days, risk_free_rate]
@@ -3468,48 +3810,233 @@ components:
               const: 252
             risk_free_rate:
               type: string
-              description: Phần trăm một năm. Mặc định `"0.00"` cho demo.
+              const: "0.00"
+              description: Phần trăm một năm, cố định `"0.00"` cho bản demo.
         metrics:
           type: object
           required: [volatility, sharpe, max_drawdown]
           properties:
             volatility:
-              $ref: "#/components/schemas/Metric"
+              $ref: "#/components/schemas/RiskMetric"
             sharpe:
-              $ref: "#/components/schemas/Metric"
+              $ref: "#/components/schemas/RiskMetric"
             max_drawdown:
-              $ref: "#/components/schemas/Metric"
+              $ref: "#/components/schemas/RiskMetric"
         concentration:
           type: object
-          required: [largest_position, cash_weight]
+          required: [largest_position, cash_weight, largest_position_symbol, by_symbol, by_sector]
           properties:
             largest_position:
-              $ref: "#/components/schemas/Metric"
+              $ref: "#/components/schemas/RiskMetric"
             cash_weight:
-              $ref: "#/components/schemas/Metric"
+              $ref: "#/components/schemas/RiskMetric"
+            largest_position_symbol:
+              type: [string, "null"]
+              description: Mã có giá trị USD lớn nhất, hòa giá trị thì mã tăng dần (mô tả của `getRisk`). `null` khi `largest_position` là `null`.
+            by_symbol:
+              type: array
+              description: Tỷ trọng từng mã, sắp theo mô tả của `getRisk`. Rỗng khi NAV bằng 0, không có vị thế hoặc sổ rỗng.
+              items:
+                $ref: "#/components/schemas/RiskWeight"
+            by_sector:
+              type: array
+              description: Tỷ trọng từng ngành, khóa `unclassified` cho mã không có ngành. Rỗng khi NAV bằng 0, không có vị thế hoặc sổ rỗng.
+              items:
+                $ref: "#/components/schemas/RiskSectorWeight"
+          allOf:
+            - if:
+                properties:
+                  largest_position:
+                    properties:
+                      value:
+                        type: "null"
+                    required: [value]
+              then:
+                properties:
+                  largest_position_symbol:
+                    type: "null"
+              else:
+                properties:
+                  largest_position_symbol:
+                    type: string
         correlation:
           type: object
-          required: [symbols, status, reason, matrix]
+          required: [symbols, symbols_total, status, reason, matrix]
           properties:
             symbols:
               type: array
+              maxItems: 20
               items:
                 type: string
+              description: Mã đang nắm giữ, sắp tăng dần, tối đa 20 mã.
+            symbols_total:
+              type: integer
+              minimum: 0
             status:
-              $ref: "#/components/schemas/DataStatus"
+              type: string
+              enum: [ok, insufficient_data, undefined, no_data]
+              description: Trạng thái ma trận, xem mô tả của `getRisk`.
             reason:
               $ref: "#/components/schemas/ReasonCode"
             matrix:
               type: array
-              description: Ma trận vuông theo thứ tự `symbols`, mỗi phần tử là một `CorrelationCell` và áp dụng cùng quy tắc ngưỡng 20 quan sát cho mọi ô, kể cả đường chéo. Ô không đủ điều kiện có `value` là null kèm `status` và `reason`. `[]` chỉ khi danh mục không có mã nào.
+              description: Ma trận vuông theo thứ tự `symbols`, mỗi phần tử là một `CorrelationCell`. `[]` khi không có mã nào.
               items:
                 type: array
                 items:
                   $ref: "#/components/schemas/CorrelationCell"
+          allOf:
+            - if:
+                properties:
+                  status:
+                    const: no_data
+              then:
+                properties:
+                  symbols:
+                    maxItems: 0
+                  matrix:
+                    maxItems: 0
+            - if:
+                properties:
+                  status:
+                    const: ok
+              then:
+                properties:
+                  matrix:
+                    items:
+                      items:
+                        properties:
+                          status:
+                            const: ok
+            - if:
+                properties:
+                  status:
+                    const: insufficient_data
+              then:
+                properties:
+                  reason:
+                    const: insufficient_observations
+            - if:
+                properties:
+                  status:
+                    const: undefined
+              then:
+                properties:
+                  reason:
+                    const: zero_variance
+            - if:
+                properties:
+                  status:
+                    const: no_data
+              then:
+                properties:
+                  reason:
+                    enum: [no_positions, no_transactions]
+            - if:
+                properties:
+                  status:
+                    const: ok
+              then:
+                properties:
+                  reason:
+                    type: "null"
         missing_prices:
           type: array
+          maxItems: 200
           items:
             $ref: "#/components/schemas/MissingPrice"
+        missing_prices_total:
+          type: integer
+          minimum: 0
+      allOf:
+        - if:
+            required: [data_status]
+            properties:
+              data_status:
+                const: missing_prices
+          then:
+            properties:
+              missing_prices:
+                minItems: 1
+              missing_prices_total:
+                minimum: 1
+        - if:
+            required: [data_status]
+            properties:
+              data_status:
+                const: ok
+          then:
+            properties:
+              missing_prices:
+                maxItems: 0
+              missing_prices_total:
+                const: 0
+        - if:
+            required: [data_status]
+            properties:
+              data_status:
+                const: ok
+          then:
+            properties:
+              data_reason:
+                const: null
+        - if:
+            required: [data_status]
+            properties:
+              data_status:
+                const: missing_prices
+          then:
+            properties:
+              data_reason:
+                const: missing_prices
+        - if:
+            required: [data_status]
+            properties:
+              data_status:
+                const: no_data
+          then:
+            properties:
+              data_reason:
+                enum: [no_transactions, no_positions]
+        - if:
+            required: [price_source]
+            properties:
+              price_source:
+                const: null
+          then:
+            properties:
+              is_simulated:
+                const: false
+        - if:
+            required: [is_simulated]
+            properties:
+              is_simulated:
+                const: true
+          then:
+            properties:
+              price_source:
+                type: string
+        - properties:
+            metrics:
+              properties:
+                volatility:
+                  if:
+                    properties:
+                      status:
+                        const: ok
+                  then:
+                    properties:
+                      observations:
+                        minimum: 20
+                sharpe:
+                  if:
+                    properties:
+                      status:
+                        const: ok
+                  then:
+                    properties:
+                      observations:
+                        minimum: 20
 
     # ---- giá và quản trị
     PriceStatus:
@@ -3664,12 +4191,15 @@ components:
 
     AdminUser:
       type: object
-      required: [id, email, display_name, role, is_active, created_at, last_login_at]
+      description: Hồ sơ tài khoản cho quản trị. Không có `password_hash` và không có trường nào khác ngoài danh sách này.
+      additionalProperties: false
+      required: [id, email, display_name, role, is_active, created_at, last_login_at, locked_until]
       properties:
         id:
           type: string
         email:
           type: string
+          format: email
         display_name:
           type: string
         role:
@@ -3683,9 +4213,15 @@ components:
         last_login_at:
           type: [string, "null"]
           format: date-time
+        locked_until:
+          type: [string, "null"]
+          format: date-time
+          description: Thời điểm hết khóa tạm sau nhiều lần đăng nhập sai. `null` khi không bị khóa tạm. Khác `is_active`.
     AuditLog:
       type: object
-      required: [id, occurred_at, actor_user_id, action, entity_type, entity_id, request_id]
+      description: Một dòng nhật ký. Không có `ip_address` và `details`, dù có trong bảng `audit_logs`.
+      additionalProperties: false
+      required: [id, occurred_at, actor_user_id, actor_email, action, entity_type, entity_id, request_id]
       properties:
         id:
           type: integer
@@ -3694,9 +4230,12 @@ components:
           format: date-time
         actor_user_id:
           type: [string, "null"]
+        actor_email:
+          type: [string, "null"]
+          description: Lấy từ `users.email` qua `actor_user_id`. `null` khi không có người thực hiện hoặc tài khoản đã bị xóa.
         action:
           type: string
-          description: "Ví dụ: `auth.login_succeeded`, `auth.login_failed`, `portfolio.created`, `transaction.created`, `price_sync.started`."
+          description: "Khớp đúng khi lọc. Các giá trị hiện có: `auth.registered`, `auth.login_succeeded`, `auth.login_failed`, `auth.login_locked`, `auth.logout`, `risk_profile.saved`, `portfolio.created`, `portfolio.updated`, `transaction.created`, `price_sync.started`, `price_sync.finished`. Danh sách này cần đối chiếu với các nhánh chưa gộp."
         entity_type:
           type: [string, "null"]
         entity_id:
