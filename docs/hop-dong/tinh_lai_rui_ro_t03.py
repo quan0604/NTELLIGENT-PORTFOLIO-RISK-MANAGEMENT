@@ -60,7 +60,8 @@ def simulate(fx: dict, events: list[dict] | None = None) -> dict:
     cash = D(0)
     qty: dict[str, D] = {}
     cost: dict[str, D] = {}
-    out = {"sessions": sessions, "nav": {}, "flow": {}, "cash": {}, "mv": {}, "missing": []}
+    out = {"sessions": sessions, "nav": {}, "flow": {}, "cash": {}, "mv": {}, "missing": [], "held": {},
+           "sectors": {a["symbol"]: (a.get("sector") or "unclassified") for a in fx.get("assets", [])}}
     for s in sessions:
         flow = D(0)
         for e in by_date.get(s, []):
@@ -109,6 +110,7 @@ def simulate(fx: dict, events: list[dict] | None = None) -> dict:
                 mv_total += q * c
         out["cash"][s] = cash
         out["mv"][s] = mv_by_sym
+        out["held"][s] = sorted(sym for sym, q in qty.items() if q != 0)
         out["nav"][s] = None if missing_here else cash + mv_total
     return out
 
@@ -152,6 +154,27 @@ def max_drawdown(rs: list[D]) -> tuple[D, int]:
     return worst * 100, len(idx)
 
 
+def spans_recapitalization(sim: dict, start: str, end: str) -> bool:
+    """Kỳ có NAV dương, rồi NAV 0, rồi NAV dương lại, kể cả phiên ngay trước kỳ (T15 dòng 110–126)."""
+    s = sim["sessions"]
+    idx = [i for i, d in enumerate(s) if start <= d <= end]
+    navs = []
+    if idx and idx[0] > 0:
+        navs.append(sim["nav"][s[idx[0] - 1]])
+    navs += [sim["nav"][s[i]] for i in idx]
+    positive_before_zero = reached_zero = False
+    for nav in navs:
+        if nav is None:
+            continue
+        if nav > 0:
+            if reached_zero:
+                return True
+            positive_before_zero = True
+        elif nav == 0 and positive_before_zero:
+            reached_zero = True
+    return False
+
+
 def metrics_for_period(sim: dict, start: str, end: str) -> dict:
     """Ba chỉ số của kỳ theo quy ước: đủ 20 lợi suất hợp lệ, phương sai dương, không ghép qua khoảng trống."""
     rets = daily_returns(sim, start, end)
@@ -172,8 +195,10 @@ def metrics_for_period(sim: dict, start: str, end: str) -> dict:
 
     if "missing_prices" in reasons:
         res["max_drawdown"] = {"value": None, "status": "missing_prices", "reason": "missing_prices", "observations": None}
-    elif "no_nav_baseline" in reasons:
+    elif spans_recapitalization(sim, start, end):
         res["max_drawdown"] = {"value": None, "status": "no_data", "reason": "no_nav_baseline", "observations": None}
+    elif not valid:
+        res["max_drawdown"] = {"value": None, "status": "no_data", "reason": "no_nav_baseline", "observations": 0}
     else:
         mdd, pts = max_drawdown(valid)
         res["max_drawdown"] = {"value": r2(mdd), "raw": mdd, "status": "ok", "reason": None, "observations": pts}
@@ -281,21 +306,10 @@ def flat_price_scenario() -> dict:
     return {"sessions": fx["sessions"], "events": fx["events"], "prices": prices, "expected": fx["expected"]}
 
 
-def concentration_at(sim: dict, as_of: str) -> dict:
-    """Tỷ trọng tại as_of. Mã lớn nhất theo giá trị USD, hòa giá trị thì lấy mã tăng dần (mô tả getRisk)."""
-    nav = sim["nav"][as_of]
-    if nav is None:
-        return {"largest_position": None, "largest_position_symbol": None, "cash_weight": None, "reason": "missing_prices"}
-    if nav <= 0 or not sim["mv"][as_of]:
-        cash_w = None if nav <= 0 else r2(sim["cash"][as_of] / nav * 100)
-        return {"largest_position": None, "largest_position_symbol": None, "cash_weight": cash_w, "reason": "no_positions"}
-    sym, mv = min(sim["mv"][as_of].items(), key=lambda kv: (-kv[1], kv[0]))
-    return {
-        "largest_position": r2(mv / nav * 100),
-        "largest_position_symbol": sym,
-        "cash_weight": r2(sim["cash"][as_of] / nav * 100),
-        "reason": None,
-    }
+def el(key, value, status="ok", reason=None):
+    """Một phần tử của by_symbol hoặc by_sector (T14 F-01, T15 weight_metric @ 0c6c39a)."""
+    return {"key": key, "value": value, "status": status, "reason": reason,
+            "observations": 1 if status == "ok" else None}
 
 
 def twenty_one_scenario() -> dict:
@@ -309,6 +323,63 @@ def twenty_one_scenario() -> dict:
     ]
     prices = [{"symbol": s, "date": "2026-11-12", "close": "100.00", "source": "assumption"} for s in syms]
     return {"sessions": ["2026-11-12"], "events": events, "prices": prices}
+
+
+def allocation_scenario() -> dict:
+    """Kịch bản 'Nhiều mã thuộc nhiều ngành' (fixture allocation_three_asset_types_missing_sector, T03).
+
+    Fixture chỉ có sự kiện ngày 13/10 và giá ngày 16/10. Thêm sổ phiên 13–16/10 và giá 13–15/10 bằng giá mua
+    (giả định, ghi trong ghi_chu của ví dụ) để có đủ phiên XNYS. NAV 1.000 ba phiên đầu, 1.060 ngày 16/10.
+    """
+    fx = load_fixture("allocation_three_asset_types_missing_sector")
+    sessions = ["2026-10-13", "2026-10-14", "2026-10-15", "2026-10-16"]
+    buy_px = {"AAPL": "100.00", "SPY": "50.00", "GLD": "200.00"}
+    assumed = [{"symbol": s, "date": d, "close": p, "source": "assumption"}
+               for d in sessions[:3] for s, p in buy_px.items()]
+    return {"sessions": sessions, "events": fx["events"], "prices": list(fx["prices"]) + assumed,
+            "assets": fx["assets"], "expected": fx["expected"]}
+
+
+def concentration_at(sim: dict, as_of: str) -> dict:
+    """Tỷ trọng ảnh chụp tại as_of (T14 F-01, F-03).
+
+    NAV 0 hoặc không có vị thế: mảng rỗng. Thiếu giá một mã còn nắm: mọi value null, missing_prices.
+    Mã lớn nhất theo giá trị USD, hòa thì mã tăng dần. Khóa ngành trống là "unclassified".
+    """
+    nav, cash = sim["nav"][as_of], sim["cash"][as_of]
+    held, mv, secs = sim["held"][as_of], sim["mv"][as_of], sim["sectors"]
+
+    def sector(sym):
+        return secs.get(sym) or "unclassified"
+
+    if nav is None:
+        by_sym = [el(s, None, "missing_prices", "missing_prices") for s in sorted(held)]
+        by_sec = [el(k, None, "missing_prices", "missing_prices") for k in sorted({sector(s) for s in held})]
+        return {"largest_position": None, "largest_position_symbol": None,
+                "largest_status": ("missing_prices", "missing_prices"),
+                "cash_weight": None, "cash_status": ("missing_prices", "missing_prices"),
+                "by_symbol": by_sym, "by_sector": by_sec}
+    if nav <= 0:
+        return {"largest_position": None, "largest_position_symbol": None,
+                "largest_status": ("no_data", "no_positions"),
+                "cash_weight": None, "cash_status": ("no_data", "no_positions"),
+                "by_symbol": [], "by_sector": []}
+    cw = r2(cash / nav * 100)
+    if not mv:
+        return {"largest_position": None, "largest_position_symbol": None,
+                "largest_status": ("no_data", "no_positions"),
+                "cash_weight": cw, "cash_status": ("ok", None), "by_symbol": [], "by_sector": []}
+    usd_sym = sorted(mv.items(), key=lambda kv: (-kv[1], kv[0]))
+    by_sym = [el(s, r2(v / nav * 100)) for s, v in usd_sym]
+    usd_sec: dict[str, D] = {}
+    for s, v in mv.items():
+        usd_sec[sector(s)] = usd_sec.get(sector(s), D(0)) + v
+    by_sec = [el(k, r2(v / nav * 100)) for k, v in sorted(usd_sec.items(), key=lambda kv: (-kv[1], kv[0]))]
+    top_sym, top_usd = usd_sym[0]
+    return {"largest_position": r2(top_usd / nav * 100), "largest_position_symbol": top_sym,
+            "largest_status": ("ok", None), "cash_weight": cw, "cash_status": ("ok", None),
+            "by_symbol": by_sym, "by_sector": by_sec}
+
 
 
 # ---------------------------------------------------------------------------
@@ -416,6 +487,11 @@ def main() -> int:
     mr_span = metrics_for_period(simr, "2026-10-13", "2026-10-19")
     if not (mr_span["max_drawdown"]["status"] == "no_data" and mr_span["max_drawdown"]["reason"] == "no_nav_baseline"):
         failures.append("Kỳ bắc qua: MDD không phải no_data/no_nav_baseline")
+    # L3: kỳ bắt đầu sau điểm cấp vốn lại (16/10–19/10) không bắc qua điểm đó: MDD 0,00 với 2 điểm.
+    mr_after = metrics_for_period(simr, "2026-10-16", "2026-10-19")
+    check("Kỳ sau cấp vốn lại 16–19/10: MDD (%)", mr_after["max_drawdown"]["raw"], mr_after["max_drawdown"]["value"], "0.00")
+    if not (mr_after["max_drawdown"]["status"] == "ok" and mr_after["max_drawdown"]["observations"] == 2):
+        failures.append("Kỳ sau cấp vốn lại 16–19/10: không phải ok với 2 điểm chỉ số")
 
     print("== 3. Ví dụ hai mã trong mau/rui-ro.json (sổ của fixture; nếu không có thì 1 AAA + 1 BBB, nạp 200)")
     checks_pair = [
@@ -500,6 +576,23 @@ def main() -> int:
     check("21 mã: tiền mặt (%)", s21["cash"]["2026-11-12"] / s21["nav"]["2026-11-12"] * 100, c21["cash_weight"], "0.00")
     if c21["largest_position_symbol"] != "M01":
         failures.append("21 mã: mã lớn nhất không phải M01 (hòa giá trị, lấy mã tăng dần)")
+
+    print("== 7. Tỷ trọng của fixture phân bổ (kịch bản 'Nhiều mã thuộc nhiều ngành', 16/10)")
+    sa = simulate(allocation_scenario())
+    ca = concentration_at(sa, "2026-10-16")
+    fexp = load_fixture("allocation_three_asset_types_missing_sector")["expected"]
+    check("Phân bổ: NAV (USD)", sa["nav"]["2026-10-16"], r2(sa["nav"]["2026-10-16"]), "1060.00")
+    for p in fexp["positions"]:
+        got = next(e for e in ca["by_symbol"] if e["key"] == p["symbol"])
+        check(f"Phân bổ: {p['symbol']} (%)", got["value"], got["value"], p["weight_percent"])
+    for g, rec in fexp["groups_by_sector"].items():
+        got = next(e for e in ca["by_sector"] if e["key"] == g)
+        check(f"Phân bổ: ngành {g} (%)", got["value"], got["value"], rec["weight_percent"])
+    check("Phân bổ: tiền mặt (%)", ca["cash_weight"], ca["cash_weight"], "42.45")
+    if ca["largest_position_symbol"] != "AAPL":
+        failures.append("Phân bổ: mã lớn nhất không phải AAPL")
+    if [e["key"] for e in ca["by_sector"]] != ["Information Technology", "Gold", "unclassified"]:
+        failures.append("Phân bổ: thứ tự ngành")
 
     print()
     print(f"{'Mục':<58} {'Tính lại':>14} {'Làm tròn':>12} {'Kỳ vọng':>22} {'|Sai lệch|':>12}")

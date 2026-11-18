@@ -16,3 +16,5 @@ Dùng bởi [tinh_lai_rui_ro_t03.py](../tinh_lai_rui_ro_t03.py) và [kiem_tra_ru
 | `max_drawdown.json` | MDD 25,00% (100 → 120 → 90) |
 | `period_boundary_recapitalization.json` | NAV bằng 0 sau khi rút hết; kỳ bắc qua cấp vốn lại (no_nav_baseline) |
 | `twr_flat_price.json` | Giá đứng yên kèm nạp/rút, TWR 0,00% (tham chiếu T11) |
+| `missing_close.json` | Thiếu giá mã đang nắm ngày 15/10, as_of giữ 15/10 (T14 F-02 trường hợp 4); missing_prices gồm DEMO 13/10 (ô tương quan) và 15/10 |
+| `allocation_three_asset_types_missing_sector.json` | Nhiều mã thuộc nhiều ngành, 16/10, NAV 1.060; giá 13–15/10 là giả định (bằng giá mua), ghi trong ví dụ |

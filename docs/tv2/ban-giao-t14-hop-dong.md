@@ -3,7 +3,7 @@
 Lượt: T14-IMP-1, T14-IMP-2 và T14-IMP-3 · Nhánh: `tv2/hop-dong-t14` · Người kiểm tra chéo: TV1 · DO: TV2.
 Nền IMP-1: `4c7498d`. Nền IMP-2: `2b5b449765a365a01343126c195d760aac096a5f` (worktree `C:\iprm-t14-impl-2b5b449`, nhánh cục bộ `tv2/hop-dong-t14-imp2`). Nền IMP-3: `ddd1b6aa52537968e96223243e9b6ff521599df2` (worktree `C:\iprm-t14-impl-ddd1b6a`, nhánh cục bộ `tv2/hop-dong-t14-imp3`).
 
-**Trạng thái:** IMP-2 hoàn tất theo tiêu chí 1–7. IMP-3 hoàn tất theo mục 11: quyết định 9.1–9.5 đã chốt và áp vào hợp đồng; T15 @ `0c6c39a` đã qua T15-QAC-2 PASS. Còn mở: L2 (DO hoãn, chờ T11) và các điểm ở mục 9.2 cần DO TV3 xác nhận.
+**Trạng thái:** IMP-2 hoàn tất theo tiêu chí 1–7. IMP-3 hoàn tất theo mục 11: quyết định 9.1–9.5 đã chốt và áp vào hợp đồng. IMP-4 hoàn tất theo mục 11.6: F-01 thay thế 9.4 (thêm `by_symbol`, `by_sector`), bốn trường hợp `as_of` (F-02), L1–L4. Còn mở: L2 (AsOf, DO hoãn, chờ T11), các điểm ở mục 9.2 và 11.6.5 cần DO TV3 và DO TV2 xác nhận. T15 @ `0c6c39a` đã qua T15-QAC-2 PASS.
 
 ## 1. Danh sách 14 quyết định: không nằm trong repo
 
@@ -131,9 +131,9 @@ NAV theo phiên của kịch bản giá đứng yên (1.000, 1.000, 1.200, 1.200
 
 | Script | Lệnh | Kết quả |
 |---|---|---|
-| `kiem_tra_mau.py` (tiêu chí 1) | `uv run --locked python ../docs/hop-dong/kiem_tra_mau.py` (từ `backend/`) | Thoát 0. "24 thao tác, 146 ví dụ nhúng, 104 ví dụ trong mau/, 11 endpoint implemented. Hợp đồng và JSON mẫu khớp nhau." |
-| `kiem_tra_rui_ro_t14.py` (tiêu chí 1, 2, 3, 4, 5) | `uv run --locked python ../docs/hop-dong/kiem_tra_rui_ro_t14.py` | Thoát 0. "Ví dụ getRisk 200: 14; chỉ số: 70; ô tương quan: 417; có tỷ trọng: 14; mục đã tính lại: 111." Bỏ qua tính lại 1 ví dụ minh họa "Hơn 20 mã nắm giữ" (L4); tỷ trọng của ví dụ này được tính lại từ kịch bản 21 mã. Phủ đủ 13 trạng thái. Tự kiểm: thiếu `as_of` trên chỉ số hoặc thiếu `largest_position_symbol` đều bị schema báo lỗi. |
-| `tinh_lai_rui_ro_t03.py` (tiêu chí 1, 2–4) | `uv run --locked python ../docs/hop-dong/tinh_lai_rui_ro_t03.py` | Thoát 0. "Mọi số tính lại khớp kỳ vọng." Gồm mục 5 (ba kịch bản) và mục 6 (kịch bản 21 mã, IMP-3). |
+| `kiem_tra_mau.py` (tiêu chí 1) | `uv run --locked python ../docs/hop-dong/kiem_tra_mau.py` (từ `backend/`) | Thoát 0. "24 thao tác, 146 ví dụ nhúng, 108 ví dụ trong mau/, 11 endpoint implemented. Hợp đồng và JSON mẫu khớp nhau." |
+| `kiem_tra_rui_ro_t14.py` (tiêu chí 1, 2, 3, 4, 5, 9) | `uv run --locked python ../docs/hop-dong/kiem_tra_rui_ro_t14.py` (từ `backend/`); tùy chọn: đường dẫn một bản `mau/rui-ro.json` khác, để kiểm âm | Thoát 0. "Ví dụ getRisk 200: 18; chỉ số: 90; ô tương quan: 429; có tỷ trọng: 18; danh sách tỷ trọng: 36; mục đã tính lại: 187." "Trường hợp as_of: bo_trong, phien_xnyz, thieu_gia_ma_nam, thu_bay." Bỏ qua tính lại đúng một ví dụ minh họa "Hơn 20 mã nắm giữ" (L4). Kiểm âm: xóa `by_sector` hoặc xóa một trường hợp `as_of` khỏi bản sao → thoát 1 (mục 11.6.3). |
+| `tinh_lai_rui_ro_t03.py` (tiêu chí 1, 2–4) | `uv run --locked python ../docs/hop-dong/tinh_lai_rui_ro_t03.py` | Thoát 0. "Mọi số tính lại khớp kỳ vọng." Gồm mục 5 (ba kịch bản), mục 6 (kịch bản 21 mã), mục 7 (phân bổ "Nhiều mã thuộc nhiều ngành", IMP-4) và kiểm L3: kỳ 16/10–19/10 MDD 0,00 với 2 điểm. |
 | `pytest` (backend) | Không chạy trong IMP-3: không đổi backend. | — |
 
 Ghi chú về lệnh: pyproject không có extra `test`. Dùng `uv sync --locked` rồi lệnh trên. Không cần PostgreSQL.
@@ -167,8 +167,9 @@ Cột "Quyết" trỏ vào mục 9. `—` là đã khớp, không cần quyết.
 | `largest_position_symbol` | `Concentration` | `concentration.largest_position_symbol` | Khớp sau IMP-3 | 9.4 (đã quyết) | Thêm, nullable. T15 `risk.py` dòng 50 và dòng 190: `max(sorted(by_symbol), key=value)`, tức lớn nhất theo giá trị, hòa thì mã tăng dần. |
 | `largest_position` | `Concentration` | `concentration.largest_position` | Khớp | — | T15 chọn theo giá trị USD, hòa theo mã. |
 | `cash_weight` | `Concentration` | `concentration.cash_weight` | Khớp | — | Chỉ có tiền mặt thì 100. NAV bằng 0 thì `null` với `no_positions`. |
-| `by_symbol` | `Concentration` | Không có | Không thêm | 9.4 (đã quyết) | Không thêm vào T14. |
-| `by_sector` | `Concentration` | Không có | Không thêm | 9.4 (đã quyết) | Không thêm vào T14. |
+| `by_symbol` | `Concentration` | `concentration.by_symbol` | Khớp sau IMP-4 | F-01 (thay 9.4) | Tỷ trọng từng mã theo USD giảm dần, hòa theo mã tăng dần; mã đã bán hết không có. T15 `risk.py` dòng 53 và `calculate_concentration` dòng 169. Khác T15 khi NAV 0: T14 mảng rỗng, T15 giữ phần tử `null` (mục 11.6.5, điểm 3). |
+| `by_sector` | `Concentration` | `concentration.by_sector` | Khớp sau IMP-4 | F-01 (thay 9.4) | Gom theo ngành; khóa trống là `unclassified`. T15 `risk.py` dòng 54. |
+| `as_of` | Không có ngày chốt riêng ở T15 | `as_of` cấp phản hồi | Khớp với AsOf, AsOf không đổi | F-02 | Bốn trường hợp: bỏ trống, phiên XNYS, không phải phiên (lùi về phiên trước), phiên không có giá (giữ). Chi tiết ở mô tả `getRisk`. |
 | `period_start`, `period_end` của tỷ trọng | `Concentration` | `period` của phản hồi, cùng `as_of` riêng | Lệch về cấu trúc, giữ | 9.3 (đã quyết) | Tỷ trọng tính tại `as_of`; `period` và `as_of` trong tỷ trọng chỉ để đủ bảy trường. |
 | `volatility`, `sharpe`, `max_drawdown` | `RiskMetrics` | `metrics.volatility`, `metrics.sharpe`, `metrics.max_drawdown` | Khớp | — | Chỉ khác tên. |
 
@@ -193,7 +194,7 @@ Mọi dòng "Lệch" hoặc "Thiếu ở T14" đã có quyết định DO TV2 (m
 | 9.1 | missing_prices: giữ cấu trúc T14. Phản hồi mang hợp (bỏ trùng, sắp theo ngày rồi mã, hiển thị tối đa 200, missing_prices_total đủ) của thiếu giá do định giá, do chỉ số và do ô tương quan. Từng ô vẫn giữ danh sách riêng. | đã quyết; áp vào mô tả `getRisk` (IMP-3, C) |
 | 9.2 | Phạm vi thiếu giá của ma trận: gộp vào hợp ở 9.1 (mã mua giữa kỳ cũng báo thiếu giá khi thiếu giá thị trường). | đã quyết; áp vào mô tả `getRisk` (IMP-3, C) |
 | 9.3 | Kỳ của tỷ trọng: giữ kỳ phản hồi; mô tả ghi tỷ trọng tính tại as_of, period chỉ để đủ 7 trường. | đã quyết; áp vào mô tả `getRisk` (IMP-3, D) |
-| 9.4 | Thêm largest_position_symbol (nullable) vào T14; KHÔNG thêm by_symbol, by_sector. | đã quyết; áp vào schema và ví dụ (IMP-3, B) |
+| 9.4 | Thêm largest_position_symbol (nullable) vào T14; KHÔNG thêm by_symbol, by_sector. | đã quyết (IMP-3, B). **Thay thế bởi F-01 (IMP-4), xem 9.6:** `largest_position_symbol` giữ nguyên; `by_symbol` và `by_sector` được thêm. Dòng quyết định gốc không sửa. |
 | 9.5 | observations của MDD ở no_nav_baseline theo T12, ba nhánh: kỳ bắc qua điểm ngắt là null; không có mốc nào là 0; từ một điểm chỉ số trở xuống là số điểm đó. | đã quyết; áp vào mô tả (IMP-3, E). Cách đọc ở 9.2 dưới. |
 | L2 | AsOf hoãn (chờ T11). | hoãn; không đổi AsOf |
 | F1 | T15-QAC-1 F1 (sổ rỗng): giữ hợp đồng T14 và engine (Volatility, Sharpe insufficient_data/insufficient_observations với 0 quan sát; TWR, MDD, tỷ trọng no_data/no_transactions). | đã quyết; áp vào mục 6.3 và mô tả `getRisk` (IMP-3, G) |
@@ -202,12 +203,28 @@ Mọi dòng "Lệch" hoặc "Thiếu ở T14" đã có quyết định DO TV2 (m
 ### 9.2 Điểm cần DO TV3 xác nhận (không chặn IMP-3)
 
 1. **Cách đọc 9.5, nhánh "không có mốc nào là 0".** Bản này đọc là nhánh "kỳ không có lợi suất hợp lệ và không bắc cầu qua điểm cấp vốn lại → `observations` 0", theo T12 L6 (`docs/tv3/ban-giao-t12.md`, dòng 124–126 tại `0c6c39a`) và `performance.py` dòng 275–277. Nếu DO hiểu khác, cần sửa mô tả `getRisk` và mục này.
-2. **Nhánh "từ một điểm chỉ số trở xuống" chưa có đường đi trong engine.** `performance.py` dòng 288–290 không bao giờ chạm tại `0c6c39a`: có ít nhất một lợi suất hợp lệ thì `_drawdown_observations` (dòng 137–164) cho số điểm ≥ 2. Nhánh này chỉ có trong mô tả, không có ví dụ. TV3 xác nhận có giữ không.
-3. **Thiếu giá của phiên ngay trước kỳ (baseline).** `performance.py` dòng 244–247 gộp thiếu giá của phiên baseline vào `missing_prices` của kết quả. Mô tả T14 (9.1) nói "trong kỳ". Không ví dụ nào chạm trường hợp này (đã kiểm). DO TV2 và TV3 chốt: có gộp phiên baseline không.
-4. **Script tính lại khác T12 ở một nhánh không có ví dụ.** `metrics_for_period` trong `tinh_lai_rui_ro_t03.py` trả MDD `null` cho mọi kỳ có `no_nav_baseline`. Kỳ bắt đầu sau điểm cấp vốn lại (ví dụ 16/10–19/10 trong T12) được T12 tính MDD 0 với 2 điểm, nhưng script trả `null`. Không ví dụ T14 nào rơi vào trường hợp này, nên chưa sửa script. Sửa khi có ví dụ.
+2. **Nhánh "từ một điểm chỉ số trở xuống" (đã bỏ khỏi mô tả, IMP-4 L1).** Không chạm được tại `0c6c39a`: `performance.py` dòng 288–290 không bao giờ chạm, vì có ít nhất một lợi suất hợp lệ thì `_drawdown_observations` cho số điểm ≥ 2. Ghi một dòng ở đây để TV3 biết. TV3 xác nhận.
+3. **Thiếu giá của phiên ngay trước kỳ (đã áp, IMP-4 L2).** Mô tả `getRisk` nay ghi "trong kỳ hoặc ở phiên ngay trước kỳ dùng làm mốc", khớp `performance.py` dòng 244–247. Chưa có ví dụ chạm trường hợp này. DO TV2 và TV3 xác nhận.
+4. **Kỳ bắt đầu sau điểm cấp vốn lại (đã sửa, IMP-4 L3).** `tinh_lai_rui_ro_t03.py` nay kiểm kỳ 16/10–19/10: MDD 0,00 với 2 điểm, không `null`, theo T12. Không có ví dụ T14 nào rơi vào kỳ này.
 5. **L2 (`AsOf`)**: DO hoãn, chờ T11.
 6. **Giá giả định trong ví dụ**: kịch bản MDD 25% dùng DEMO 100 → 120 → 90. Kịch bản giá đứng yên thêm DEMO 100 ngày 13/10. Cả hai ghi rõ trong `ghi_chu`. Nếu DO muốn có ví dụ thiếu giá, cần một ví dụ riêng.
 7. **Phạm vi khác, không sửa trong IMP-3**: `docs/tv1/wireframe.md` dòng 114 nhắc `concentration.largest_position/cash_weight`. Cần TV1 cập nhật nếu muốn hiển thị `largest_position_symbol`.
+
+### 9.6 Quyết định IMP-4 (F-01 đến F-06)
+
+| Mã | Nội dung | Nguồn, trạng thái và rủi ro |
+|---|---|---|
+| F-01 | **Thay thế 9.4 ở phần `by_symbol` và `by_sector`.** Thêm `by_symbol` và `by_sector` vào `concentration`, bên cạnh `largest_position_symbol` (giữ). Mỗi phần tử có `symbol` (hoặc `sector`), `value` (phần trăm, 2 chữ số thập phân), `unit`, `as_of`, `period`, `observations`, `status`, `reason`. Tỷ trọng tính trên NAV, cùng mẫu số với `largest_position` và `cash_weight`; tiền mặt chỉ ở `cash_weight`. Khóa ngành trống là `unclassified`. Mã đã bán hết không có trong danh sách. Sắp `value` giảm dần, hòa thì khóa tăng dần; `value` `null` xếp sau, sắp theo khóa. NAV 0 hoặc không có vị thế: mảng rỗng. Thiếu giá một mã đang nắm: mọi `value` `null`, `status` và `reason` `missing_prices`; `missing_prices` vẫn ở cấp phản hồi (T03 mục 2). | Quyết định thay thế 9.4. Nguồn: `backend/app/analytics/risk.py` @ `0c6c39a`, dòng 50 (`largest_position_symbol`), dòng 53–54 (`by_symbol`, `by_sector`), dòng 169 (`calculate_concentration`, `weight_metric` bên trong). Rủi ro: T15 giữ phần tử `null` khi NAV 0, T14 để mảng rỗng; TV3 cần đồng bộ hoặc DO chấp nhận khác biệt (11.6.5, điểm 3). |
+| F-02 | `as_of` của `getRisk`, bốn trường hợp (J): (1) bỏ trống → `latest_session_date` của `/prices/status`; kho giá rỗng → phiên XNYS gần nhất không sau hôm nay (New York). (2) phiên XNYS → dùng, kể cả chưa có giá. (3) không phải phiên XNYS → lùi về phiên XNYS gần nhất trước đó, `as_of` phản hồi là ngày đã dùng; sau hôm nay 422 `in_future`; trước 2015-01-01 422 `out_of_range`. (4) phiên XNYS nhưng không có giá của mã đang nắm → giữ `as_of`, không lùi; NAV chưa xác định, tỷ trọng `null` với `missing_prices`, `missing_prices` liệt kê từng mã và ngày. Cùng quy tắc chọn phiên với `AsOf`; không đổi `AsOf`. | Đã áp vào mô tả `getRisk`. Ví dụ: (1) "as_of bỏ trống: lấy phiên mới nhất có giá"; (2) "as_of trước giao dịch đầu: sổ rỗng tại ngày chốt"; (3) "as_of 17/10 (thứ Bảy) lùi về phiên 16/10"; (4) "Thiếu giá mã đang nắm tại as_of: giữ nguyên phiên 15/10". Script kiểm mỗi trường hợp bằng khóa `tinh_huong`; thiếu một trường hợp là thoát 1. Mô tả không dùng cụm "lùi về phiên có giá". |
+| F-03 | Tỷ trọng là ảnh chụp tại `as_of`. `period` và `as_of` trong từng tỷ trọng chỉ để đủ bảy trường của `RiskMetric`. Giao diện nhãn theo `as_of`. | Thay cho K. Đã áp vào mô tả `getRisk`. Ảnh hưởng: TV1 dựng UI và T13 cần nhãn theo `as_of`. |
+| F-04 | 9.1 và 9.2 giữ nguyên (hợp ba nguồn của `missing_prices`, phạm vi ma trận). | Đã áp ở IMP-3; IMP-4 chỉ thêm cụm "ở phiên ngay trước kỳ dùng làm mốc" (L2). |
+| F-05 | 9.5 giữ nguyên (MDD `no_nav_baseline` có hai nhánh chạm được; nhánh "một điểm trở xuống" bỏ khỏi mô tả). | Áp ở IMP-4 (L1). Đường đi của nhánh một điểm nằm ở 9.2.2. |
+| F-06 | L2 = `AsOf`: "lùi về phiên XNYS gần nhất" so với "phiên có giá". **Chờ Chủ dự án.** Không đổi `AsOf`. | Hoãn; chờ T11. F-02 không dựa vào việc đổi `AsOf`. |
+
+### 9.7 Ngoài phạm vi, được ghi để TV1 và TV3 biết
+
+- **L4 (TV1):** `docs/tv1/wireframe.md` dòng 114 nhắc `concentration.largest_position` và `cash_weight`. Nếu TV1 muốn hiển thị `largest_position_symbol`, `by_symbol` hoặc `by_sector`, TV1 cập nhật tệp đó. IMP-4 không sửa tệp này.
+- **Ô tương quan và `as_of` cũ:** IMP-4 làm mỗi ô chỉ xét phiên đến `as_of` (hàm `cell_fx` trong script). Các ví dụ cũ không đổi giá trị (script kiểm). Đây là một quy ước thêm, chưa có trong brief; xem 11.6.5, điểm 4.
 
 ## 10. Ca đề xuất cho T14-QAC-1 (TV1)
 
@@ -217,7 +234,7 @@ Mọi dòng "Lệch" hoặc "Thiếu ở T14" đã có quyết định DO TV2 (m
 4. Phương sai bằng 0 với đủ 20 quan sát (`risk_metrics_missing_gap_20`): Volatility 0,00 `ok`; Sharpe `undefined/zero_variance`.
 5. Cặp 19 quan sát (`pearson_missing_gap_19`): ρ `insufficient_data/insufficient_observations/19`; `missing_prices` có (AAA, 2026-11-02) cho ô AAA–BBB.
 6. Kỳ bắc qua cấp vốn lại (`period_boundary_recapitalization`, 13–19/10): MDD `no_data/no_nav_baseline`, `observations` null; `largest_position` `null` với `no_positions`; `cash_weight` 100,00 `ok`; `largest_position_symbol` `null`.
-7. `as_of` là thứ Bảy (ví dụ `2026-10-17`): phản hồi ghi `as_of` là `2026-10-16`. Ca này chờ DO quyết L2.
+7. `as_of` là thứ Bảy (ví dụ `2026-10-17`): phản hồi ghi `as_of` là `2026-10-16` (ví dụ "as_of 17/10 (thứ Bảy) lùi về phiên 16/10", F-02 trường hợp 3). L2 (AsOf) vẫn chờ T11; ca này không đổi AsOf.
 8. `as_of` sau hôm nay: 422 `validation_error` với chi tiết `in_future`. `as_of` trước 2015-01-01: 422 `out_of_range`.
 9. Danh mục của người khác: 404 `not_found`, không 403.
 10. `GET /admin/users` và `GET /admin/audit-logs` bằng tài khoản thường: 403 `forbidden`. Bằng quản trị viên: `limit=101` trả 422 `out_of_range`; lọc `is_active=yes` trả 422 `invalid_format`.
@@ -230,7 +247,13 @@ Mọi dòng "Lệch" hoặc "Thiếu ở T14" đã có quyết định DO TV2 (m
 17. Hơn 20 mã, có mã thiếu giá ở `as_of`: 20 mã giữ lại xếp mã có giá trước theo giá trị giảm dần, mã chưa định giá xếp sau theo mã và vẫn nằm trong `missing_prices` (S9). Cần dữ liệu fixture riêng. Ví dụ minh họa hiện có: `largest_position_symbol` M01, 4,76.
 18. **Mới (IMP-3).** Ba trường hợp tỷ trọng: NAV bằng 0 (ví dụ "NAV bằng 0 sau khi rút hết"): cả hai `null`, `no_positions`; NAV dương chỉ có tiền mặt (ví dụ "Chỉ có tiền mặt"): `cash_weight` 100,00, `largest_position` `null`; có vị thế (ví dụ "Đủ mẫu, chỉ số ok"): cả hai `ok`.
 19. **Mới (IMP-3).** Kỳ không bắc qua điểm cấp vốn lại nhưng có NAV 0 (ví dụ "NAV bằng 0 sau khi rút hết", 13–15/10): trạng thái `ok`, MDD 0,00 với 3 điểm. Không dùng `no_nav_baseline`.
-20. **Mới (IMP-3), chỉ kiểm mô tả.** Nhánh MDD `observations` 0 khi không có lợi suất hợp lệ và không bắc cầu (9.5, nhánh 2), và nhánh "một điểm trở xuống" (nhánh 3). Không có ví dụ; QAC đối chiếu với mô tả và mục 9.2.
+20. **Mới (IMP-3), chỉ kiểm mô tả.** Nhánh MDD `observations` 0 khi không có lợi suất hợp lệ và không bắc cầu (9.5, nhánh 2). Không có ví dụ; QAC đối chiếu với mô tả. Nhánh "một điểm trở xuống" đã bỏ khỏi mô tả (IMP-4 L1).
+21. **Mới (IMP-4), by_symbol và by_sector.** Ví dụ "Đủ mẫu, chỉ số ok": `by_symbol` có AAA 100,00; `by_sector` có `unclassified` 100,00; cùng `status` `ok`, `observations` 1.
+22. **Mới (IMP-4).** Ví dụ "Nhiều mã thuộc nhiều ngành" (16/10, NAV 1.060): `by_symbol` theo thứ tự AAPL 20,75, GLD 19,81, SPY 16,98; `by_sector` theo thứ tự Information Technology 20,75, Gold 19,81, `unclassified` 16,98; `largest_position_symbol` AAPL; `cash_weight` 42,45. Giá 13–15/10 là giả định bằng giá mua, ghi trong ví dụ.
+23. **Mới (IMP-4), trường hợp 1 của as_of.** "as_of bỏ trống: lấy phiên mới nhất có giá": `as_of` 2026-10-19 (phiên mới nhất có giá trong kịch bản giá đứng yên); tỷ trọng DEMO 47,62, tiền mặt 52,38.
+24. **Mới (IMP-4), trường hợp 2 của as_of.** "as_of trước giao dịch đầu: sổ rỗng tại ngày chốt": `as_of` giữ 2026-10-12 (thứ Hai, phiên XNYS, chưa có giao dịch hay giá), `data_status` `no_data`. Không lùi về phiên trước.
+25. **Mới (IMP-4), trường hợp 3 của as_of.** "as_of 17/10 (thứ Bảy) lùi về phiên 16/10": `as_of` 2026-10-16; DEMO 41,67, tiền mặt 58,33 tại 16/10.
+26. **Mới (IMP-4), trường hợp 4 của as_of.** "Thiếu giá mã đang nắm tại as_of: giữ nguyên phiên 15/10" (`missing_close`): `as_of` giữ 2026-10-15; NAV chưa xác định nên `largest_position`, `cash_weight` và mọi `value` của `by_symbol`, `by_sector` là `null`; `missing_prices` gồm DEMO 2026-10-13 (ô tương quan) và DEMO 2026-10-15 (định giá). Một mã thiếu giá lẻ: ví dụ "Thiếu một giá làm data_status là missing_prices".
 
 ## 11. T14-IMP-3 (vòng 3, chỉ chữ và một trường)
 
@@ -291,3 +314,65 @@ Xem mục 9.2 (DO TV3 xác nhận 1–4; L2 hoãn; phạm vi TV1 wireframe). Kh�
 ### 11.5 Git
 
 Commit và push: xem phần bàn giao trong tin nhắn của phiên. Kiểm tra cuối: `git diff --stat ddd1b6aa52537968e96223243e9b6ff521599df2..HEAD`, `git diff --quiet ce72222 HEAD -- Ke_hoach_phan_cong/04_Theo_doi_tien_do.md`, `git ls-remote origin refs/heads/tv2/hop-dong-t14`.
+
+## 11.6 T14-IMP-4 (vòng 4: tỷ trọng theo mã và ngành, chốt `as_of`)
+
+Nền: `52d7fa69d6f273314fac8c8796041ea3ac7ceb6c`. Trước khi làm: `git ls-remote origin refs/heads/tv2/hop-dong-t14` khớp 52d7fa6. Worktree `C:\iprm-t14-impl-52d7fa6` (detach từ 52d7fa6), nhánh cục bộ `tv2/hop-dong-t14-imp4`. Không merge, không push `main`, không force-push, không mở PR, không sửa `backend/app`, không sửa tracker, không sửa `docs/tv1`, không chép mã hay fixture từ tv3/tv15-risk-engine.
+
+### 11.6.1 Việc đã làm
+
+| Việc | Kết quả |
+|---|---|
+| F-01 `by_symbol`, `by_sector` | Schema có `RiskWeight` và `RiskSectorWeight`, bắt buộc trong `concentration`. Mô tả `getRisk`. Ví dụ embed trong `openapi.yaml` có đủ hai danh sách, khớp ví dụ "Đủ mẫu, chỉ số ok" (script kiểm). 18/18 ví dụ có tỷ trọng đều có hai danh sách; 36 danh sách. Giá trị sinh bằng `concentration_at` trong `tinh_lai_rui_ro_t03.py`, không gõ tay. |
+| F-02 bốn trường hợp `as_of` | Mô tả `getRisk`, mục 9.6 (F-02). Ví dụ: (1) "as_of bỏ trống: lấy phiên mới nhất có giá"; (2) "as_of trước giao dịch đầu: sổ rỗng tại ngày chốt" (có sẵn, nay có nhãn `phien_xnyz`); (3) "as_of 17/10 (thứ Bảy) lùi về phiên 16/10"; (4) "Thiếu giá mã đang nắm tại as_of: giữ nguyên phiên 15/10". `AsOf` không đổi. |
+| F-03 ảnh chụp | Mô tả `getRisk`, mục 9.6 (F-03). |
+| L1 MDD | Mô tả giữ hai nhánh chạm được: kỳ bắc qua điểm cấp vốn lại → `null`; không có lợi suất hợp lệ và không bắc qua → `0`. Bỏ nhánh một điểm khỏi mô tả. Ghi chú ở 9.2.2. |
+| L2 `missing_prices` | Mô tả có cụm "ở phiên ngay trước kỳ dùng làm mốc" (nguồn 2). Khớp `performance.py` dòng 244–247 và T03 B3. |
+| L3 script | `tinh_lai_rui_ro_t03.py`: kỳ 16/10–19/10 nay MDD 0,00 với 2 điểm, kiểm trong mục 6. |
+| L4 TV1 | Ghi ở 9.7. Không sửa `docs/tv1/wireframe.md`. |
+| Ví dụ mới | Bốn ví dụ mới trong `mau/rui-ro.json`: "as_of bỏ trống: lấy phiên mới nhất có giá", "as_of 17/10 (thứ Bảy) lùi về phiên 16/10", "Thiếu giá mã đang nắm tại as_of: giữ nguyên phiên 15/10", "Nhiều mã thuộc nhiều ngành". Ví dụ "as_of trước giao dịch đầu" có thêm nhãn `phien_xnyz`. |
+| Kiểm | `kiem_tra_rui_ro_t14.py` viết lại: cấu trúc bảy trường, ô tương quan, tính lại từ fixture hoặc kịch bản, tỷ trọng (thứ tự, khóa, mảng rỗng, tổng 100), bốn trường hợp `as_of`, schema, mô tả. |
+| Fixture | Hai fixture mới trong `fixtures-t03/` (`missing_close.json`, `allocation_three_asset_types_missing_sector.json`), chép từ `backend/tests/fixtures/` @ `4cd79cc`; đã so `cmp` identical với commit đó. README có hai dòng mới. |
+
+Số lượng: ví dụ getRisk 200 tăng từ 14 lên 18 (+4). Tổng ví dụ trong `mau/rui-ro.json` từ 18 lên 22 (+4). Brief ghi "tăng ít nhất 4 so với 18, tức ít nhất 22": đạt cả hai cách đọc.
+
+### 11.6.2 Kết quả tiêu chí
+
+| # | Tiêu chí | Kết quả |
+|---|---|---|
+| 1 | Ba script thoát 0; chỉ bỏ qua "Hơn 20 mã nắm giữ" | `kiem_tra_mau.py`: thoát 0 (146 ví dụ nhúng, 108 trong `mau/`). `kiem_tra_rui_ro_t14.py`: thoát 0, bỏ qua tính lại đúng 1 ví dụ minh họa. `tinh_lai_rui_ro_t03.py`: thoát 0. |
+| 2 | `by_symbol`, `by_sector` trong schema; 100% ví dụ có tỷ trọng có cả hai; script kiểm tổng, khóa, thứ tự, mảng rỗng | Schema: có. Ví dụ: 18/18. Tổng mã cộng tiền mặt kiểm trong sai số 0,01 × (n+1) (làm tròn từng mục). Khóa `unclassified` kiểm không rỗng. Thứ tự kiểm theo khóa phụ. Mảng rỗng kiểm khi NAV 0, không vị thế, sổ rỗng. Giá trị khớp tính lại (187 mục kiểm). |
+| 3 | Số lượng ví dụ tăng ít nhất 4 so với 18 (tức ít nhất 22) | Tổng 18 → 22. getRisk 200: 14 → 18. Cả hai đạt. |
+| 4 | Mô tả `getRisk` có bốn trường hợp, ghi chú K, không có "lùi về phiên có giá" | Có. Script kiểm các cụm `latest_session_date`, `lùi về phiên XNYS gần nhất`, `in_future`, `out_of_range`, `bỏ trống`, `unclassified`, `by_symbol`, `by_sector`, và kiểm không có "lùi về phiên có giá". |
+| 5 | Bàn giao có F-01 đến F-06, nguồn `risk.py` @ `0c6c39a` dòng 50, 53–54, 169, tên ví dụ mới, L4 | Có: mục 9.6, 9.7 và 11.6.1. 9.4 đánh dấu thay thế, dòng gốc giữ nguyên. |
+| 6 | L1 giữ hai nhánh; L2 có cụm; L3 MDD 16/10–19/10 = 0,00 với 2 điểm | Có. `tinh_lai_rui_ro_t03.py` in "Kỳ sau cấp vốn lại 16–19/10: MDD (%)" 0,00 và kiểm `observations` = 2; thoát 0. |
+| 7 | Tracker giống `ce72222`; diff chỉ `docs/hop-dong` và `docs/tv2` | Xem 11.6.4. |
+| 8 | `git ls-remote` khớp SHA cuối | Xem 11.6.4. |
+| 9 | Kiểm âm: xóa `by_sector` và xóa một trường hợp `as_of` → thoát khác 0; khôi phục → thoát 0 | Xem 11.6.3. |
+
+### 11.6.3 Kiểm âm (tiêu chí 9)
+
+Làm trên bản sao tạm của `mau/rui-ro.json` (ghi vào thư mục scratchpad), không sửa tệp trong repo. Lệnh, từ `backend/`:
+
+`uv run --locked python ../docs/hop-dong/kiem_tra_rui_ro_t14.py <đường dẫn bản sao>`
+
+| Thử | Thay đổi trong bản sao | Kết quả |
+|---|---|---|
+| a | Xóa `by_sector` của "Đủ mẫu, chỉ số ok" | Thoát 1. "Đủ mẫu, chỉ số ok: concentration thiếu by_sector"; schema báo "'by_sector' is a required property". |
+| b | Xóa nhãn `tinh_huong` "bo_trong" | Thoát 1. "thiếu ví dụ cho trường hợp as_of 'bo_trong' (khóa tinh_huong)". |
+| c | Xóa nhãn `tinh_huong` "phien_xnyz" | Thoát 1. "thiếu ví dụ cho trường hợp as_of 'phien_xnyz' (khóa tinh_huong)". |
+| d | Không đổi (tệp trong repo) | Thoát 0. "Mẫu rủi ro T14 khớp quy ước, schema và số tính lại từ fixture hoặc kịch bản." |
+
+### 11.6.4 Git
+
+Kiểm sau commit: `git diff --stat 52d7fa69d6f273314fac8c8796041ea3ac7ceb6c..HEAD`; `git diff --quiet ce72222 HEAD -- Ke_hoach_phan_cong/04_Theo_doi_tien_do.md`; `git ls-remote origin refs/heads/tv2/hop-dong-t14`. SHA cuối được ghi trong tin nhắn bàn giao, không ghi trong tệp này (tệp nằm trong commit).
+
+### 11.6.5 Điểm còn mở cho DO
+
+1. **`by_symbol` không giới hạn 20 mã.** Ví dụ "Hơn 20 mã nắm giữ" có 21 phần tử trong `by_symbol`, còn tên ví dụ nói "lấy 20 mã lớn nhất". Hiện giữ cả 21 (không cắt), vì brief không nêu cắt `by_symbol`. DO TV2 quyết: giữ 21 hay cắt 20.
+2. **Mâu thuẫn trong brief về NAV 0.** Câu về sắp xếp ghi "`value` null (thiếu giá hoặc NAV bằng 0)", nhưng quy tắc NAV 0 ghi mảng rỗng. Đã làm: NAV 0 → mảng rỗng, không có phần tử `null`. DO xác nhận.
+3. **Khác T15 ở NAV 0.** `calculate_concentration` tại `0c6c39a` giữ phần tử `null` cho từng mã khi NAV 0 (`weight_metric`, `no_positions`). T14 để mảng rỗng. TV3 cần đồng bộ, hoặc DO chấp nhận khác biệt.
+4. **Ô tương quan và `as_of` cũ.** Hàm `cell_fx` cắt phiên của ô đến `as_of`. Brief không có quy tắc này; các ví dụ cũ không đổi giá trị. DO xác nhận quy ước.
+5. **Ví dụ (c) báo thiếu giá DEMO 13/10.** DEMO chưa nắm ngày 13/10, nhưng ô DEMO–DEMO trong kỳ thiếu giá ngày đó, nên `missing_prices` có cặp này (quy tắc 3, mục 9.1). Đúng theo quy tắc; ghi trong ví dụ. DO xác nhận.
+6. **L2 (AsOf)** chờ T11, không đổi.
+7. **L4 (TV1)** `docs/tv1/wireframe.md` dòng 114, xem 9.7.

@@ -1627,7 +1627,7 @@ paths:
 
         Trạng thái cấp phản hồi `data_status` là một trong ba giá trị, theo thứ tự ưu tiên `no_data` rồi `missing_prices` rồi `ok`:
         - `no_data`: danh mục chưa có giao dịch đến `as_of`.
-        - `missing_prices`: danh sách `missing_prices` của phản hồi không rỗng. Danh sách là hợp, bỏ trùng, của ba nguồn: (1) do định giá, mã đang nắm giữ tại `as_of` thiếu giá ngày `as_of`; (2) do chỉ số, mã đang nắm giữ thiếu giá ở một phiên trong kỳ, làm đứt chuỗi lợi suất; (3) do ô tương quan, mọi mã trong ma trận thiếu giá ở một phiên trong kỳ, kể cả mã mua giữa kỳ trước ngày mua. Mỗi ô tương quan giữ danh sách riêng của hai mã của ô. `missing_prices_total` là tổng số cặp của hợp, không bị chặn ở 200; danh sách giữ tối đa 200 phần tử, sắp theo ngày rồi theo mã.
+        - `missing_prices`: danh sách `missing_prices` của phản hồi không rỗng. Danh sách là hợp, bỏ trùng, của ba nguồn: (1) do định giá, mã đang nắm giữ tại `as_of` thiếu giá ngày `as_of`; (2) do chỉ số, mã đang nắm giữ thiếu giá ở một phiên trong kỳ hoặc ở phiên ngay trước kỳ dùng làm mốc, làm đứt chuỗi lợi suất; (3) do ô tương quan, mọi mã trong ma trận thiếu giá ở một phiên trong kỳ, kể cả mã mua giữa kỳ trước ngày mua. Mỗi ô tương quan giữ danh sách riêng của hai mã của ô. `missing_prices_total` là tổng số cặp của hợp, không bị chặn ở 200; danh sách giữ tối đa 200 phần tử, sắp theo ngày rồi theo mã.
         - `ok`: còn lại. Thiếu mẫu hay phương sai bằng 0 không làm `data_status` đổi; chúng nằm ở trạng thái từng chỉ số.
 
         Tham số cố định: `annualization_days` là 252; `risk_free_rate` là `"0.00"`, nghĩa là phần trăm một năm. Mọi phần trăm và tỷ số là chuỗi đúng hai chữ số thập phân, làm tròn `ROUND_HALF_UP` đúng một lần ở biên API.
@@ -1636,20 +1636,30 @@ paths:
 
         Tương quan: `symbols` là mã đang nắm giữ, sắp tăng dần, tối đa 20 mã; `symbols_total` là tổng số mã. `matrix` vuông theo `symbols`. Trạng thái ma trận: `no_data` khi không có mã nào; `insufficient_data` khi có ô thiếu mẫu; `undefined` khi có ô phương sai 0 và không có ô thiếu mẫu; `ok` khi mọi ô đủ mẫu và có phương sai dương.
 
-        Tập trung vốn tính theo NAV tại `as_of`, và mọi tỷ trọng tính tại `as_of`. `largest_position` là tỷ trọng của mã có giá trị USD lớn nhất (giá trị vị thế / NAV); hòa giá trị thì lấy mã tăng dần. `largest_position_symbol` là mã đó. `cash_weight` là tỷ trọng tiền mặt (tiền mặt / NAV), trình bày riêng. `period` và `as_of` trong từng tỷ trọng chỉ để đủ bảy trường của `RiskMetric`, không ảnh hưởng giá trị. `observations` của tỷ trọng là 1 khi tính được, `null` khi không. `largest_position_symbol` là `null` khi `largest_position` là `null`.
-        Ba trường hợp, mỗi trường hợp có một ví dụ trong `mau/rui-ro.json`:
-        - NAV bằng 0: `largest_position` và `cash_weight` đều là `null`, `no_data` với `reason: no_positions`. Ví dụ "NAV bằng 0 sau khi rút hết".
-        - NAV dương chỉ có tiền mặt: `cash_weight` là `100.00`, `ok`; `largest_position` là `null`, `no_data` với `reason: no_positions`. Ví dụ "Chỉ có tiền mặt".
-        - Có vị thế định giá được: cả hai `ok` với giá trị số. Ví dụ "Đủ mẫu, chỉ số ok".
-        Sổ chưa có giao dịch đến `as_of` (ví dụ "Danh mục chưa có giao dịch"): cả hai là `null`, `no_data` với `reason: no_transactions`.
+        Tập trung vốn tính theo NAV tại `as_of`, là ảnh chụp tại `as_of`, không phải chuỗi theo thời gian. Mọi tỷ trọng dùng cùng mẫu số là NAV tại `as_of`; tiền mặt nằm riêng ở `cash_weight`, không có trong `by_symbol` hay `by_sector`. `largest_position` là tỷ trọng của mã có giá trị USD lớn nhất (giá trị vị thế / NAV), hòa giá trị thì lấy mã tăng dần; `largest_position_symbol` là mã đó. `cash_weight` là tiền mặt / NAV. `observations` của tỷ trọng là 1 khi tính được, `null` khi không. `largest_position_symbol` là `null` khi `largest_position` là `null`.
 
-        Max drawdown: chỉ số bắt đầu từ 100 tại điểm gốc (phiên ngay trước đầu kỳ). Khoảng trống giá làm đứt chỉ số, khi đó trả `null` với `missing_prices`. Mốc NAV về 0 theo T03 B4: NAV gốc không dương (`no_nav_baseline`) có ba nhánh cho `observations` của MDD, theo T12 mục L6:
+        `by_symbol` là tỷ trọng từng mã đang nắm giữ tại `as_of`; mỗi phần tử có `symbol`, `value`, `unit`, `as_of`, `period`, `observations`, `status`, `reason`. Mã đã bán hết không có trong danh sách. `by_sector` là tỷ trọng từng ngành theo cùng quy tắc, mỗi phần tử có `sector`; mã không có ngành được gom vào khóa `unclassified`. Hai danh sách được sắp theo `value` giảm dần, hòa `value` thì theo khóa tăng dần; phần tử có `value` `null` xếp sau, sắp theo khóa tăng dần. Tổng tỷ trọng mã cộng `cash_weight` bằng 100 trong sai số làm tròn. `period` và `as_of` trong từng tỷ trọng chỉ để đủ bảy trường của `RiskMetric`; giao diện nên ghi nhãn tỷ trọng theo `as_of`.
+
+        Khi thiếu giá một mã đang nắm tại `as_of` (`data_status` là `missing_prices`), `largest_position`, `cash_weight` và mọi `value` của `by_symbol`, `by_sector` đều là `null`, với `status` và `reason` là `missing_prices`. Danh sách `missing_prices` vẫn nằm ở cấp phản hồi.
+
+        Ba trường hợp, mỗi trường hợp có một ví dụ trong `mau/rui-ro.json`:
+        - NAV bằng 0: `largest_position` và `cash_weight` đều là `null`, `no_data` với `reason: no_positions`; `by_symbol` và `by_sector` là mảng rỗng. Ví dụ "NAV bằng 0 sau khi rút hết".
+        - NAV dương chỉ có tiền mặt: `cash_weight` là `100.00`, `ok`; `largest_position` là `null`, `no_data` với `reason: no_positions`; `by_symbol` và `by_sector` là mảng rỗng. Ví dụ "Chỉ có tiền mặt".
+        - Có vị thế định giá được: cả hai `ok` với giá trị số; `by_symbol` và `by_sector` có phần tử. Ví dụ "Đủ mẫu, chỉ số ok" và "Nhiều mã thuộc nhiều ngành".
+        Sổ chưa có giao dịch đến `as_of` (ví dụ "Danh mục chưa có giao dịch"): cả hai là `null`, `no_data` với `reason: no_transactions`; `by_symbol` và `by_sector` là mảng rỗng.
+
+        Max drawdown: chỉ số bắt đầu từ 100 tại điểm gốc (phiên ngay trước đầu kỳ). Khoảng trống giá làm đứt chỉ số, khi đó trả `null` với `missing_prices`. Mốc NAV về 0 theo T03 B4: khi NAV gốc không dương (`no_nav_baseline`), `observations` của MDD có hai nhánh, theo T12 mục L6:
         - Kỳ bắc qua điểm cấp vốn lại (NAV về 0 rồi có NAV dương sau đó trong cùng kỳ): MDD trả `null` với `no_data` và `no_nav_baseline`, `observations` là `null`. Ví dụ "Kỳ bắc qua cấp vốn lại: MDD không tính được vì NAV đầu kỳ bằng 0".
-        - Kỳ không có lợi suất hợp lệ và không bắc cầu qua điểm cấp vốn lại: `observations` là `0`, vì không có mốc chỉ số nào. Chưa có ví dụ trong `mau/rui-ro.json`.
-        - Từ một điểm chỉ số trở xuống: `observations` là số điểm đó. Chưa có ví dụ trong `mau/rui-ro.json`.
+        - Kỳ không bắc qua điểm cấp vốn lại và không có lợi suất hợp lệ: MDD trả `no_data` với `no_nav_baseline` và `observations` là `0`, vì không có mốc chỉ số nào. Chưa có ví dụ trong `mau/rui-ro.json`.
         Kỳ nằm hoàn toàn sau cấp vốn lại tính từ lợi suất hợp lệ đầu tiên, lấy NAV dương đầu tiên làm mốc. Ngày NAV về 0 vẫn có lợi suất nếu NAV phiên trước dương. `observations` là số điểm chỉ số, gồm điểm gốc. Khi chưa có giao dịch, `observations` là `0`, giống `twr.observations` của `/performance` khi `no_transactions`.
 
-        Tham số `period` và `as_of`: xem `Period` và `AsOf`. `period` ngoài danh sách trả 422 `invalid_choice`. `as_of` sai định dạng trả 422 `invalid_format`. `as_of` sau hôm nay theo giờ New York trả 422 `validation_error` với chi tiết `in_future`. `as_of` trước 2015-01-01 trả 422 `validation_error` với chi tiết `out_of_range`.
+        Tham số `period` và `as_of`: xem `Period` và `AsOf`. `period` ngoài danh sách trả 422 `invalid_choice`. `as_of` sai định dạng trả 422 `invalid_format`.
+
+        Ngày chốt `as_of` của getRisk chọn phiên theo cùng quy tắc với `AsOf`; quy tắc `AsOf` không đổi. Có bốn trường hợp:
+        1. `as_of` bỏ trống: lấy `latest_session_date` của `/prices/status`, tức phiên mới nhất có giá. Nếu kho giá rỗng, lấy phiên XNYS gần nhất không sau hôm nay theo giờ New York. Ví dụ "as_of bỏ trống: lấy phiên mới nhất có giá".
+        2. `as_of` là phiên XNYS: dùng đúng ngày đó, kể cả khi chưa có giá. Ví dụ "as_of trước giao dịch đầu: sổ rỗng tại ngày chốt" (12/10, sổ chưa có giao dịch).
+        3. `as_of` không phải phiên XNYS: lùi về phiên XNYS gần nhất trước đó, và `as_of` của phản hồi là ngày đã dùng. Ví dụ "as_of 17/10 (thứ Bảy) lùi về phiên 16/10". `as_of` sau hôm nay trả 422 `validation_error` với chi tiết `in_future`; `as_of` trước 2015-01-01 trả 422 `validation_error` với chi tiết `out_of_range`.
+        4. `as_of` là phiên XNYS nhưng không có giá của bất kỳ mã đang nắm: giữ `as_of`, không lùi về phiên trước. NAV chưa xác định nên tỷ trọng là `null` với `missing_prices`; `missing_prices` liệt kê từng mã và ngày thiếu giá. Khi chỉ một mã thiếu giá, phản hồi xử lý như ví dụ "Thiếu một giá làm data_status là missing_prices". Ví dụ "Thiếu giá mã đang nắm tại as_of: giữ nguyên phiên 15/10".
 
         `data_reason` đi kèm `data_status`: `null` khi `ok`; `missing_prices` khi `missing_prices`; `no_transactions` khi `no_data`. `no_positions` không dùng ở cấp phản hồi: danh mục đã có giao dịch nhưng hết vị thế vẫn là `ok`, còn lý do không có vị thế nằm ở `concentration`.
 
@@ -1769,7 +1779,39 @@ paths:
                       "reason": null,
                       "observations": 1
                     },
-                    "largest_position_symbol": "AAA"
+                    "largest_position_symbol": "AAA",
+                    "by_symbol": [
+                        {
+                          "symbol": "AAA",
+                          "value": "100.00",
+                          "unit": "percent",
+                          "as_of": "2026-11-10",
+                          "period": {
+                            "type": "1M",
+                            "start": "2026-10-14",
+                            "end": "2026-11-10"
+                          },
+                          "observations": 1,
+                          "status": "ok",
+                          "reason": null
+                        }
+                      ],
+                    "by_sector": [
+                        {
+                          "sector": "unclassified",
+                          "value": "100.00",
+                          "unit": "percent",
+                          "as_of": "2026-11-10",
+                          "period": {
+                            "type": "1M",
+                            "start": "2026-10-14",
+                            "end": "2026-11-10"
+                          },
+                          "observations": 1,
+                          "status": "ok",
+                          "reason": null
+                        }
+                      ]
                   },
                   "correlation": {
                     "symbols": [
@@ -3068,6 +3110,26 @@ components:
               $ref: "#/components/schemas/Date"
             period:
               $ref: "#/components/schemas/Period"
+    RiskWeight:
+      description: "Tỷ trọng của một mã: bảy trường của `RiskMetric` cộng khóa `symbol`."
+      allOf:
+        - $ref: "#/components/schemas/RiskMetric"
+        - type: object
+          required: [symbol]
+          properties:
+            symbol:
+              type: string
+              minLength: 1
+    RiskSectorWeight:
+      description: "Tỷ trọng của một ngành: bảy trường của `RiskMetric` cộng khóa `sector`, `unclassified` khi mã không có ngành."
+      allOf:
+        - $ref: "#/components/schemas/RiskMetric"
+        - type: object
+          required: [sector]
+          properties:
+            sector:
+              type: string
+              minLength: 1
     Period:
       type: object
       required: [type, start, end]
@@ -3729,7 +3791,7 @@ components:
               $ref: "#/components/schemas/RiskMetric"
         concentration:
           type: object
-          required: [largest_position, cash_weight, largest_position_symbol]
+          required: [largest_position, cash_weight, largest_position_symbol, by_symbol, by_sector]
           properties:
             largest_position:
               $ref: "#/components/schemas/RiskMetric"
@@ -3738,6 +3800,16 @@ components:
             largest_position_symbol:
               type: [string, "null"]
               description: Mã có giá trị USD lớn nhất, hòa giá trị thì mã tăng dần (mô tả của `getRisk`). `null` khi `largest_position` là `null`.
+            by_symbol:
+              type: array
+              description: Tỷ trọng từng mã, sắp theo mô tả của `getRisk`. Rỗng khi NAV bằng 0, không có vị thế hoặc sổ rỗng.
+              items:
+                $ref: "#/components/schemas/RiskWeight"
+            by_sector:
+              type: array
+              description: Tỷ trọng từng ngành, khóa `unclassified` cho mã không có ngành. Rỗng khi NAV bằng 0, không có vị thế hoặc sổ rỗng.
+              items:
+                $ref: "#/components/schemas/RiskSectorWeight"
           allOf:
             - if:
                 properties:
