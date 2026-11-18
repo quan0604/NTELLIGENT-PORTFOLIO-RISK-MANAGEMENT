@@ -5,7 +5,7 @@
 | Mã task | T11 (API định giá, TWR, phân bổ) · TV2 |
 | Người kiểm tra | TV1 |
 | Nhánh | `tv2/t11-api-phan-tich` |
-| SHA đã kiểm | `<điền ở Việc 6>` |
+| SHA đã kiểm | `71194b3` (commit cuối của mã và gói; các commit sau chỉ đổi `docs/`) |
 | Phạm vi | Ba kịch bản đầu, dựng từ bản sao sạch, chạy bằng một lệnh PowerShell |
 | Chưa làm | Kịch bản thứ tư (không có trong gói này, xem mục 2) |
 
@@ -48,7 +48,7 @@ cd iprm-ban-giao-tv1
 git rev-parse HEAD
 ```
 
-Kết quả phải khớp SHA đã ghi trong bảng đầu tệp này.
+Kết quả là `71194b3` hoặc một commit sau nó. Chạy `git diff --stat 71194b3 HEAD`: nếu có tệp ngoài `docs/`, dừng và báo người bàn giao.
 
 Tạo tệp cấu hình. Thay `SECRET_KEY` bằng một chuỗi dài, không dùng chuỗi mẫu:
 
@@ -156,4 +156,7 @@ Lần dựng thử ngày 18/11/2026 trên Windows 11, PowerShell 5.1, uv 0.11.13
 - `seed-assets`: thoát 0, 6 mã, khi có `PYTHONUTF8=1`.
 - `import-prices --simulated`: `status=partial inserted=19 missing=1`, thoát 1, dòng `thiếu: SPY 2026-10-14`. Đúng như thiết kế gói.
 - `chay-ba-ca.ps1`: 23 kiểm tra, 0 FAIL, thoát 0. Thử độ nhạy: đổi một giá trị kỳ vọng (NAV kịch bản 3 ngày 19/10 thành `1001.00`), script báo đúng 1 FAIL và thoát 1. Trả lại giá trị, chạy lại được 23 PASS.
-- Chưa thử: lệnh `git clone` từ URL GitHub (nhánh chưa được đẩy) và `docker compose` bằng PowerShell trên Windows. Bản tương đương đã chạy qua WSL.
+- Dựng lại lần hai từ `71194b3` (bản sao mới, volume mới, cổng 5436): các bước mục 4 chạy đúng bằng PowerShell, trừ `docker compose` được chạy qua WSL vì Docker không có trên PATH của PowerShell máy này. Migration `0004 (head)`, `seed-assets` thoát 0, `import-prices` lần đầu `inserted=19 missing=1` thoát 1, chạy lại `inserted=0 unchanged=19`. `chay-ba-ca.ps1`: 23 kiểm tra, 0 FAIL.
+- Chưa thử: `git clone` từ URL GitHub, vì nhánh chưa được đẩy tại thời điểm dựng. Sau khi đẩy, bước này cần được thử một lần nữa.
+- Bộ kiểm tại `71194b3`: không DB, 467 passed và 478 skipped; có PostgreSQL 17 (`DATABASE_URL_TEST`), 945 passed, 0 lỗi. `kiem_tra_mau.py` khớp hợp đồng và JSON mẫu.
+- Lỗi đã biết: `app/cli.py` in tiếng Việt sẽ lỗi trên console cp1258 nếu thiếu `PYTHONUTF8`. Ghi nhận cho TV2, không sửa trong gói này.
