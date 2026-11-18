@@ -108,3 +108,30 @@ DATABASE_URL_TEST="postgresql+psycopg://iprm:<mật-khẩu-dev>@127.0.0.1:5433/i
 ```
 
 Kịch bản thử tay: xem [thu-api-t08.md](./thu-api-t08.md).
+
+## 10. Trạng thái, phụ thuộc và SHA kiểm T07
+
+Mục này chốt trạng thái khi bàn giao lần hai. Nguồn từng ý được ghi ngay trong câu.
+
+**Phụ thuộc đã xác nhận**
+
+- T05 (xác thực và danh mục): đã trên `main`.
+- T09 (engine kế toán): TV2 nghiệm thu tại `21705bc` và đã bình luận trên PR `quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT#1`. Lượt bình luận này do người bàn giao báo, chưa được đối chiếu lại trên GitHub trong phiên ghép.
+- Lớp lưu trữ giá T06: đã tích hợp trên nhánh T11. Phiên khác đã QA phần này.
+- Adapter TwelveData của TV3 tại `44939be`: đã QA riêng và đạt. Đã gộp vào nhánh T11 bằng merge commit. Xung đột duy nhất ở `backend/app/market_data/catalog.py` được giải bằng bản của TV3.
+
+**Phần còn chờ**
+
+- TV1 thẩm định bộ nhập CSV của T06 do TV3 làm.
+- Hợp nhất PR `quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT#1` (T03).
+- Hợp nhất PR của T09 và T12 của TV3.
+- Nghiệm thu T08 chính thức của TV1.
+
+**Bằng chứng**
+
+- Kết quả của TV1: 205 ca đạt. SHA mà TV1 đã chạy: chưa xác minh trong phiên ghép này. Chưa đối chiếu được ca nào tương ứng với phần mã T08 không đổi giữa SHA đó và SHA bàn giao, vì thiếu SHA của TV1. Cần TV1 cung cấp SHA để hoàn thành đối chiếu.
+- Kết quả của TV2 trên SHA bàn giao: xem mục 9 và `docs/tv2/ban-giao-tv1/README.md`. Bộ test được chạy trên nhánh T11, nhánh này chứa mã T08 nguyên vẹn.
+
+**SHA dùng để kiểm T07**
+
+- SHA cuối của `tv2/t11-api-phan-tich`: `<điền ở Việc 6>`.
