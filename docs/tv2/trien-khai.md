@@ -57,8 +57,8 @@ Mỗi vòng chạy trong **một thư mục mới** (worktree riêng), `deploy/.
 
 | Vòng | Thư mục | Thời gian build (s) | Thời gian đến 5/5 healthy (s) | Migrate |
 |---|---|---|---|---|
-| 1 | `C:\iprm-final-a` | CLEAN_A_BUILD | CLEAN_A_UP | exited 0 |
-| 2 | `C:\iprm-final-b` | CLEAN_B_BUILD | CLEAN_B_UP | exited 0 |
+| 1 | `C:\iprm-final-a` | 93 | 24 | exited 0 |
+| 2 | `C:\iprm-final-b` | 66 | 20 | exited 0 |
 
 ## 4. Healthcheck
 
@@ -175,7 +175,7 @@ Build `--no-cache` image backend tại giai đoạn 1 (trước sửa):
 |---|---|---|
 | `WARNING: Running pip as the 'root' user ...` | `pip install uv` chạy bằng root trong Dockerfile | Sửa: thêm `--root-user-action=ignore` |
 | `useradd warning: app's uid 10001 is greater than SYS_UID_MAX 999` | `useradd --system` với UID 10001 | Sửa: dùng tài khoản thường (`useradd --uid 10001 ... --no-create-home`), bỏ `--system` |
-| Sau sửa | — | **0 cảnh báo do Dockerfile của repo**; cảnh báo từ upstream (npm/pip resolve) được ghi nhận và giữ |
+| Sau sửa | — | **0 cảnh báo** trong log build `--no-cache` (đếm `warning` = 0) |
 
 Build backend/frontend/edge sau sửa: không còn hai cảnh báo trên. (Log build của hai vòng dựng sạch ở mục 3.)
 
