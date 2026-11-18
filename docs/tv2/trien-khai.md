@@ -259,7 +259,7 @@ Xác nhận 3 khớp trong `libgnutls.so` không phải khóa của repo: chúng
 | # | Tiêu chí | Kết quả |
 |---|---|---|
 | 1 | Hợp nhất `80dc6d1` bằng merge commit, `merge-base --is-ancestor` thoát 0, không xung đột | Đạt: merge commit `175df02`; lệnh thoát 0 |
-| 2 | Toàn suite backend trên PostgreSQL riêng: 0 failed, 0 skipped, ≥ 945 + test mới | Đạt: **1019 passed, 0 failed, 0 skipped** (316,82 s), DB `t17_impl2_175df02` trên PostgreSQL 17 cổng 5433 |
+| 2 | Toàn suite backend trên PostgreSQL riêng: 0 failed, 0 skipped, ≥ 945 + test mới | Đạt: **1019 passed, 0 failed, 0 skipped** (293,45 s), DB `t17_impl2_d3ea34f` trên PostgreSQL 17 cổng 5433 |
 | 3 | Hai lần dựng sạch từ thư mục/volume mới, 5/5 healthy | Đạt: mục 3 (CLEAN_A_BUILD/CLEAN_A_UP và CLEAN_B_BUILD/CLEAN_B_UP) |
 | 4 | `demo-seed` hai lần idempotent; `demo-flow` 0, đủ PASS, số khớp tài liệu | Đạt: mục 8.10 |
 | 5 | IP audit khác IP container edge; kiểm âm XFF giả không được ghi | Đạt: mục 8.2 |
