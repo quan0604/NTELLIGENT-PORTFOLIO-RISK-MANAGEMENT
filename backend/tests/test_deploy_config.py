@@ -1,12 +1,14 @@
-"""Kiểm tra tĩnh cấu hình đóng gói (T17). Không cần Docker và không cần PostgreSQL.
+"""Kiểm tra tĩnh cấu hình đóng gói (T17, cập nhật T17-IMP-2). Không cần Docker và không cần PostgreSQL.
 
-Các ca khóa hành vi bảo mật của bản demo:
-- Chỉ Nginx publish cổng ra máy host, và chỉ trên 127.0.0.1.
+Các ca khóa hành vi bảo mật và vận hành của bản demo:
+- Chỉ Nginx publish cổng ra máy host, và chỉ trên 127.0.0.1; cổng đọc từ EDGE_HTTP_PORT/EDGE_HTTPS_PORT.
 - Nginx giới hạn kích thước thân yêu cầu (5a) và chặn /docs, /openapi.json.
 - Nginx có giới hạn tốc độ đăng nhập theo IP (5d), không làm đổi 429 của ứng dụng.
 - Entrypoint từ chối SECRET_KEY mẫu hoặc yếu (5c), và không in giá trị khóa.
 - Image backend chạy bằng uid không phải root và không chứa .env.
 - Lịch dọn phiên được khai báo trong Compose (5b).
+- T17-IMP-2: worker uvicorn + proxy tin cậy (mục 3, 5a), HSTS có công tắc (mục 4), giới hạn tài nguyên (5b),
+  harness nguồn giá giả lập chỉ bật bằng tệp chồng (mục 8), cổng biên theo biến (mục 9), sao lưu (5e).
 """
 
 from __future__ import annotations
@@ -29,8 +31,8 @@ def _compose() -> dict:
     return yaml.safe_load((DEPLOY / "compose.yaml").read_text(encoding="utf-8"))
 
 
-def _nginx_conf() -> str:
-    return (DEPLOY / "nginx" / "default.conf").read_text(encoding="utf-8")
+def _nginx_template() -> str:
+    return (DEPLOY / "nginx" / "default.conf.template").read_text(encoding="utf-8")
 
 
 def _location_block(conf: str, marker: str) -> str:
@@ -52,6 +54,22 @@ def test_only_edge_publishes_host_ports_and_only_on_loopback() -> None:
     assert set(published) == {"edge"}
     for mapping in published["edge"]:
         assert str(mapping).startswith("127.0.0.1:"), mapping
+
+
+def test_edge_ports_come_from_environment_variables() -> None:
+    # (mục 9) Hai project chạy song song không cần dừng nhau: cổng publish đọc từ EDGE_HTTP_PORT/EDGE_HTTPS_PORT.
+    edge = _compose()["services"]["edge"]
+    ports = [str(item) for item in edge["ports"]]
+    assert "127.0.0.1:${EDGE_HTTP_PORT:-8080}:80" in ports
+    assert "127.0.0.1:${EDGE_HTTPS_PORT:-8443}:443" in ports
+    assert edge["environment"]["EDGE_HTTPS_PORT"] == "${EDGE_HTTPS_PORT:-8443}"
+    # Chuyển hướng HTTP -> HTTPS dùng cùng cổng, không hard-code 8443.
+    template = _nginx_template()
+    assert re.search(r"return 301 https://\$host:\$\{EDGE_HTTPS_PORT\}\$request_uri;", template)
+    assert "8443" not in template
+    # ALLOWED_ORIGINS mặc định đi theo EDGE_HTTPS_PORT.
+    compose_text = (DEPLOY / "compose.yaml").read_text(encoding="utf-8")
+    assert "${ALLOWED_ORIGINS:-https://localhost:${EDGE_HTTPS_PORT:-8443}}" in compose_text
 
 
 def test_database_is_not_published_and_has_healthcheck() -> None:
@@ -90,27 +108,27 @@ def test_session_cleanup_is_scheduled_in_compose() -> None:
 
 
 def test_nginx_limits_body_size_to_64k_with_json_413() -> None:
-    conf = _nginx_conf()
+    conf = _nginx_template()
     assert re.search(r"client_max_body_size\s+64k;", conf)
     assert "error_page 413" in conf
     assert '"payload_too_large"' in conf
 
 
 def test_nginx_blocks_api_documentation_routes() -> None:
-    conf = _nginx_conf()
+    conf = _nginx_template()
     block = _location_block(conf, "location ~ ^/(docs|redoc|openapi")
     assert "return 404" in block
     assert "docs" in block and "openapi" in block
 
 
 def test_nginx_redirects_http_to_https() -> None:
-    conf = _nginx_conf()
+    conf = _nginx_template()
     assert "listen 80;" in conf
     assert "return 301 https://" in conf
 
 
 def test_nginx_rate_limits_login_path_by_ip_with_nginx_429() -> None:
-    conf = _nginx_conf()
+    conf = _nginx_template()
     assert re.search(r"limit_req_zone\s+\$binary_remote_addr\s+zone=login_by_ip", conf)
     block = _location_block(conf, "location = /api/v1/auth/login")
     assert "limit_req zone=login_by_ip" in block
@@ -121,7 +139,7 @@ def test_nginx_rate_limits_login_path_by_ip_with_nginx_429() -> None:
 
 def test_nginx_429_uses_application_error_shape_and_retry_after() -> None:
     # (S4) 429 của Nginx phải có cùng định dạng lỗi với ứng dụng: code, message, details, request_id, retry_after_seconds.
-    conf = _nginx_conf()
+    conf = _nginx_template()
     block = _location_block(conf, "location @too_many_attempts")
     assert "default_type application/json" in block
     assert "Retry-After 12" in block
@@ -134,11 +152,46 @@ def test_nginx_429_uses_application_error_shape_and_retry_after() -> None:
     assert "proxy_intercept_errors on" not in conf
 
 
-def test_nginx_sends_no_hsts_on_localhost_demo() -> None:
-    # (S2) HSTS gắn với tên máy, không gắn với cổng: không được gửi trên bản demo localhost.
-    conf = _nginx_conf()
-    assert not re.search(r"^\s*add_header\s+Strict-Transport-Security", conf, re.MULTILINE)
-    assert "(S2)" in conf
+def test_nginx_forwards_remote_addr_as_x_forwarded_for() -> None:
+    # (mục 3) Nginx ghi đè X-Forwarded-For bằng $remote_addr, không nối thêm giá trị người gửi tự khai.
+    conf = _nginx_template()
+    for marker in ("location /api/", "location = /api/v1/auth/login", "location / {"):
+        block = _location_block(conf, marker)
+        assert "proxy_set_header X-Forwarded-For $remote_addr;" in block
+        assert "proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;" not in block
+
+
+def test_nginx_sends_no_hsts_by_default_and_has_a_switch() -> None:
+    # (mục 4) Mặc định không gửi HSTS; công tắc EDGE_HSTS_MAX_AGE (0 là tắt) bật khi có tên miền tin cậy.
+    template = _nginx_template()
+    assert not re.search(r"^\s*add_header\s+Strict-Transport-Security", template, re.MULTILINE)
+    assert "include /etc/nginx/conf.d/hsts.inc;" in template
+    assert "EDGE_HSTS_MAX_AGE" in (DEPLOY / "nginx" / "45-hsts.sh").read_text(encoding="utf-8")
+    assert _compose()["services"]["edge"]["environment"]["EDGE_HSTS_MAX_AGE"] == "${EDGE_HSTS_MAX_AGE:-0}"
+
+
+@pytest.mark.skipif(shutil.which("sh") is None, reason="Bị chặn: không có sh để chạy script")
+def test_hsts_switch_writes_header_only_when_positive(tmp_path: Path) -> None:
+    script = DEPLOY / "nginx" / "45-hsts.sh"
+    include_dir = tmp_path / "conf.d"
+    include_dir.mkdir()
+
+    def run(value: str) -> str:
+        result = subprocess.run(
+            ["sh", str(script)],
+            env={"PATH": "/usr/bin:/bin", "HSTS_INCLUDE_DIR": str(include_dir), "EDGE_HSTS_MAX_AGE": value},
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        assert result.returncode == 0, result.stderr
+        return (include_dir / "hsts.inc").read_text(encoding="utf-8")
+
+    off = run("0")
+    assert not re.search(r"add_header\s+Strict-Transport-Security", off)
+    on = run("31536000")
+    assert 'add_header Strict-Transport-Security "max-age=31536000" always;' in on
 
 
 def test_edge_certificate_generated_at_runtime_into_volume() -> None:
@@ -147,6 +200,8 @@ def test_edge_certificate_generated_at_runtime_into_volume() -> None:
     assert "openssl req" not in dockerfile
     assert "PRIVATE" not in dockerfile
     assert "40-generate-tls.sh" in dockerfile
+    assert "45-hsts.sh" in dockerfile
+    assert "default.conf.template" in dockerfile
     script = (DEPLOY / "nginx" / "40-generate-tls.sh").read_text(encoding="utf-8")
     assert "openssl req -x509" in script
     assert "-days" in script and "90" in script
@@ -167,9 +222,151 @@ def test_frontend_has_healthcheck() -> None:
 def test_backend_image_runs_as_non_root_and_excludes_env() -> None:
     dockerfile = (BACKEND / "Dockerfile").read_text(encoding="utf-8")
     assert re.search(r"^USER 10001:10001$", dockerfile, re.MULTILINE)
+    # UID 10001 lớn hơn SYS_UID_MAX nên không dùng --system (tránh cảnh báo useradd lúc build).
+    assert "useradd --system" not in dockerfile
     dockerignore = (BACKEND / ".dockerignore").read_text(encoding="utf-8").splitlines()
     assert ".env" in dockerignore
     assert ".env.*" in dockerignore
+
+
+def test_backend_runs_multiple_workers_with_trusted_proxy_flags() -> None:
+    # (mục 3 và 5a) uvicorn dùng WEB_CONCURRENCY (mặc định 2), tin proxy headers và chỉ tin địa chỉ cấu hình.
+    dockerfile = (BACKEND / "Dockerfile").read_text(encoding="utf-8")
+    cmd_line = [line for line in dockerfile.splitlines() if line.startswith("CMD ")]
+    assert len(cmd_line) == 1
+    cmd = cmd_line[0]
+    assert "--workers" in cmd and "${WEB_CONCURRENCY:-2}" in cmd
+    assert "--proxy-headers" in cmd
+    assert "--forwarded-allow-ips" in cmd and "${FORWARDED_ALLOW_IPS:-127.0.0.1}" in cmd
+    backend_env = _compose()["services"]["backend"]["environment"]
+    assert backend_env["WEB_CONCURRENCY"] == "${WEB_CONCURRENCY:-2}"
+    assert backend_env["FORWARDED_ALLOW_IPS"] == "${FORWARDED_ALLOW_IPS:-${IPRM_API_SUBNET:-10.88.0.0/24}}"
+
+
+def test_trusted_proxy_network_contains_only_edge_and_backend() -> None:
+    # (mục 3) Chỉ edge và backend nằm trên mạng được tin; container khác không giả được IP qua X-Forwarded-For.
+    compose = _compose()
+    services = compose["services"]
+    network_of = {name: list(svc.get("networks", [])) for name, svc in services.items()}
+    assert network_of["backend"] == ["iprm_data", "iprm_api"]
+    assert network_of["edge"] == ["iprm_api", "iprm_web"]
+    for name in ("postgres", "migrate", "maintenance", "frontend"):
+        assert "iprm_api" not in network_of[name], name
+    assert compose["networks"]["iprm_api"]["ipam"]["config"][0]["subnet"] == "${IPRM_API_SUBNET:-10.88.0.0/24}"
+
+
+def test_services_have_memory_and_cpu_limits() -> None:
+    # (mục 5b) Mỗi dịch vụ có giới hạn bộ nhớ và CPU.
+    services = _compose()["services"]
+    for name, service in services.items():
+        limits = service.get("deploy", {}).get("resources", {}).get("limits", {})
+        assert set(limits) >= {"cpus", "memory"}, name
+        assert float(limits["cpus"]) > 0, name
+        assert re.match(r"^\d+[MG]$", str(limits["memory"])), (name, limits["memory"])
+
+
+def test_t18_stub_harness_is_opt_in_override_only() -> None:
+    # (mục 8) Chỉ bật bằng tệp chồng; stack thường chạy app.main:app và không nhắc tới stub.
+    base = (DEPLOY / "compose.yaml").read_text(encoding="utf-8")
+    assert "stub_app" not in base
+    assert "IPRM_PROVIDER_STUB:" not in base
+    assert "app.testing" not in base
+    assert "app.main:app" in (BACKEND / "Dockerfile").read_text(encoding="utf-8")
+    assert "testing" not in (BACKEND / "app" / "main.py").read_text(encoding="utf-8")
+    override = (DEPLOY / "compose.t18-stub.yaml").read_text(encoding="utf-8")
+    assert "app.testing.stub_app:app" in override
+    assert "IPRM_PROVIDER_STUB" in override
+    assert "stub-t18-" in override
+    assert "IPRM_PROVIDER_STUB_LOG" in override
+    assert "stub_state:/stub" in override
+    assert "internal: true" in override
+    dockerfile = (BACKEND / "Dockerfile").read_text(encoding="utf-8")
+    assert "chown 10001:10001 /stub" in dockerfile
+
+
+def test_env_example_documents_new_operational_variables() -> None:
+    text = (DEPLOY / ".env.example").read_text(encoding="utf-8")
+    for name in (
+        "WEB_CONCURRENCY",
+        "FORWARDED_ALLOW_IPS",
+        "EDGE_HSTS_MAX_AGE",
+        "EDGE_HTTP_PORT",
+        "EDGE_HTTPS_PORT",
+        "IPRM_PROVIDER_STUB",
+        "IPRM_PROVIDER_STUB_LOG",
+        "IPRM_API_SUBNET",
+    ):
+        assert name in text, name
+
+
+def test_gen_secrets_refuses_overwrite_without_force() -> None:
+    sh_script = (DEPLOY / "gen-secrets.sh").read_text(encoding="utf-8")
+    ps_script = (DEPLOY / "gen-secrets.ps1").read_text(encoding="utf-8")
+    assert "--force" in sh_script
+    assert "-Force" in ps_script
+    assert "Không ghi đè" in sh_script and "Không ghi đè" in ps_script
+
+
+@pytest.mark.skipif(shutil.which("sh") is None, reason="Bị chặn: không có sh để chạy gen-secrets")
+def test_gen_secrets_requires_force_to_overwrite(tmp_path: Path) -> None:
+    script = tmp_path / "gen-secrets.sh"
+    shutil.copy2(DEPLOY / "gen-secrets.sh", script)
+    env_file = tmp_path / ".env"
+    env_file.write_text("OLD=1\n", encoding="utf-8")
+
+    result = subprocess.run(
+        ["sh", str(script)],
+        env={"PATH": "/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode != 0
+    assert env_file.read_text(encoding="utf-8") == "OLD=1\n"
+    assert "Không ghi đè" in result.stderr
+
+    forced = subprocess.run(
+        ["sh", str(script), "--force"],
+        env={"PATH": "/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    if forced.returncode != 0 and "openssl" in forced.stderr:
+        pytest.skip("Bị chặn: không có openssl để kiểm tra --force")
+    assert forced.returncode == 0, forced.stderr
+    content = env_file.read_text(encoding="utf-8")
+    assert "OLD=1" not in content
+    assert "SECRET_KEY=" in content and "POSTGRES_PASSWORD=" in content
+    assert "SECRET_KEY=" not in result.stdout
+    secret = [line.split("=", 1)[1] for line in content.splitlines() if line.startswith("SECRET_KEY=")][0]
+    assert secret not in forced.stdout
+
+
+def test_backup_scripts_use_pg_dump_custom_format() -> None:
+    # (mục 5e) Sao lưu bằng pg_dump -Fc trong container postgres, ghi vào backups/ (đã .gitignore).
+    sh_script = (DEPLOY / "backup.sh").read_text(encoding="utf-8")
+    assert "pg_dump" in sh_script and "-Fc" in sh_script
+    assert "backups/" in sh_script
+    assert "backup.sh" in (DEPLOY / "backup.ps1").read_text(encoding="utf-8")
+    assert "deploy/backups/" in (REPO / ".gitignore").read_text(encoding="utf-8")
+
+
+def test_demo_scripts_cover_seed_and_flow_steps() -> None:
+    # (mục 1) Lệnh seed nạp tài sản, giá mẫu và tạo quản trị viên; luồng demo đọc đủ bốn đường phân tích.
+    seed = (DEPLOY / "demo-seed.sh").read_text(encoding="utf-8")
+    assert "seed-assets --file app/market_data/data/asset_catalog.json" in seed
+    assert "import-prices --file app/market_data/data/price_history_demo.csv --simulated" in seed
+    assert "create-admin --email" in seed
+    assert "ADMIN_PASSWORD" in seed
+    flow = (DEPLOY / "demo-flow.ps1").read_text(encoding="utf-8")
+    for token in ("/holdings", "/valuation", "/performance", "/allocation", "Idempotency-Key", "/auth/logout"):
+        assert token in flow, token
+    security = (DEPLOY / "kiem-tra-bao-mat.ps1").read_text(encoding="utf-8")
+    assert "retry_after_seconds" in security
+    assert "PASS" in security and "FAIL" in security
 
 
 def test_no_secret_value_is_baked_into_dockerfiles() -> None:

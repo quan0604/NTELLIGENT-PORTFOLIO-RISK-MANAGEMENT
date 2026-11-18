@@ -1,5 +1,9 @@
 # Cấu hình Nginx biên của bản demo đóng gói (T17). Cổng trong container: 80 (chuyển hướng) và 443 (HTTPS).
-# Host chỉ thấy 127.0.0.1:8080 và 127.0.0.1:8443 (xem deploy/compose.yaml).
+# Host chỉ thấy 127.0.0.1:${EDGE_HTTP_PORT} và 127.0.0.1:${EDGE_HTTPS_PORT} (xem deploy/compose.yaml).
+#
+# Tệp này là template của image nginx chính thức: /docker-entrypoint.d/20-envsubst-on-templates.sh thay
+# ${EDGE_HTTPS_PORT} bằng biến môi trường của container rồi ghi ra /etc/nginx/conf.d/default.conf.
+# HSTS nằm trong /etc/nginx/conf.d/hsts.inc, do /docker-entrypoint.d/45-hsts.sh tạo theo EDGE_HSTS_MAX_AGE.
 
 # Phân giải tên dịch vụ động qua DNS nội bộ của Docker, để Nginx khởi động được khi backend chưa sẵn sàng.
 resolver 127.0.0.11 valid=10s ipv6=off;
@@ -13,8 +17,8 @@ server {
     listen 80;
     server_name _;
     server_tokens off;
-    # Cổng HTTPS công khai trên máy host là 8443 (deploy/compose.yaml).
-    return 301 https://$host:8443$request_uri;
+    # Cổng HTTPS công khai trên máy host, khớp EDGE_HTTPS_PORT (deploy/compose.yaml).
+    return 301 https://$host:${EDGE_HTTPS_PORT}$request_uri;
 }
 
 server {
@@ -30,12 +34,16 @@ server {
     ssl_session_cache   shared:TLS:5m;
     ssl_session_timeout 10m;
 
-    # (S2) Không gửi Strict-Transport-Security. Lý do: HSTS gắn với tên máy (localhost), không gắn với cổng,
+    # (S2) HSTS tắt mặc định cho bản demo localhost: HSTS gắn với tên máy (localhost), không gắn với cổng,
     # nên trình duyệt sẽ ép mọi dịch vụ khác trên localhost sang HTTPS trong suốt max-age. Chứng chỉ tự ký
-    # cũng khiến HSTS khó gỡ. Môi trường thật phải đặt HSTS khi có tên miền và chứng chỉ được tin cậy.
+    # cũng khiến HSTS khó gỡ. Bật bằng EDGE_HSTS_MAX_AGE (> 0) khi có tên miền và chứng chỉ tin cậy; dòng
+    # add_header do 45-hsts.sh ghi vào hsts.inc, không có trong tệp này.
     add_header X-Content-Type-Options "nosniff" always;
     add_header X-Frame-Options "DENY" always;
     add_header Referrer-Policy "no-referrer" always;
+
+    # HSTS (rỗng khi tắt) — include ở cấp server và ở hai khối lỗi có add_header riêng bên dưới.
+    include /etc/nginx/conf.d/hsts.inc;
 
     # (5a) Giới hạn kích thước thân yêu cầu 64 KB cho toàn bộ cổng HTTPS.
     # Lý do chọn 64 KB: thân JSON lớn nhất API hiện nhận là vài trăm byte (tên và ghi chú tối đa 500 ký tự,
@@ -45,6 +53,7 @@ server {
 
     location @payload_too_large {
         default_type application/json;
+        include /etc/nginx/conf.d/hsts.inc;
         return 413 '{"error":{"code":"payload_too_large","message":"Nội dung yêu cầu vượt quá 64 KB.","details":[],"request_id":"$request_id"}}';
     }
 
@@ -57,6 +66,7 @@ server {
 
     location @too_many_attempts {
         default_type application/json;
+        include /etc/nginx/conf.d/hsts.inc;
         add_header Retry-After 12 always;
         add_header Cache-Control "no-store" always;
         add_header X-Content-Type-Options "nosniff" always;

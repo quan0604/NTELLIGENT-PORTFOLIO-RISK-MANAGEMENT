@@ -1,45 +1,196 @@
 # Intelligent Portfolio & Risk Management
 
-Workspace khởi tạo cho đồ án quản lý danh mục và phân tích rủi ro. Sườn có frontend React/TypeScript/Tailwind, backend FastAPI với endpoint kiểm tra kết nối, vị trí dành cho hai engine và bộ dữ liệu kế toán mẫu. Phần nghiệp vụ thuộc các task T01–T21 trong kế hoạch 14 tuần.
+Đồ án quản lý danh mục đầu tư và phân tích rủi ro. Backend FastAPI + PostgreSQL 17, giao diện React/TypeScript được build tĩnh, đóng gói bằng Docker Compose sau một cổng Nginx HTTPS.
 
-## Nhận việc
+**Bản này (T17-IMP-2) có:** xác thực, danh mục, giao dịch và nắm giữ (T08), định giá – hiệu suất – phân bổ (T11), danh mục mã, đồng bộ giá Twelve Data, bản demo 5 dịch vụ chạy bằng Docker Compose.
 
-| Vai trò | Hướng dẫn bắt đầu | Task đầu tiên |
+**Bản này CHƯA có:**
+
+- **API rủi ro (T14)**: chưa có endpoint rủi ro/phân tích rủi ro trong stack này.
+- **Giao diện giao dịch và dashboard**: frontend hiện chỉ phục vụ vỏ giao diện; chưa có màn hình nhập giao dịch, danh mục hay dashboard. Dùng API trực tiếp hoặc `deploy/demo-flow.ps1` để xem dữ liệu.
+
+## 1. Thành phần
+
+| Dịch vụ | Vai trò | Cổng ra máy host |
 |---|---|---|
-| TV1 · Giao diện | [Sườn TV1](Ke_hoach_phan_cong/05_Bat_dau_TV1.md) | T01 · SRS, Use Case, wireframe |
-| TV2 · Backend và tích hợp | [Sườn TV2](Ke_hoach_phan_cong/06_Bat_dau_TV2.md) | T02 · Kiến trúc, ERD, OpenAPI |
-| TV3 · Dữ liệu và phân tích | [Sườn TV3](Ke_hoach_phan_cong/07_Bat_dau_TV3.md) | T03 · Quy ước tính, bộ dữ liệu đối chiếu |
+| `edge` | Nginx 1.27, HTTPS tự ký tạo lúc khởi động, chặn `/docs` | **127.0.0.1:8080** (chuyển hướng) và **127.0.0.1:8443** (HTTPS) |
+| `frontend` | Nginx không root phục vụ file tĩnh (Vite build) | Không |
+| `backend` | FastAPI/uvicorn, 2 worker mặc định, healthcheck kiểm tra PostgreSQL | Không |
+| `migrate` | `alembic upgrade head`, chạy một lần rồi thoát 0 | Không |
+| `maintenance` | Dọn phiên hết hạn mỗi giờ | Không |
+| `postgres` | PostgreSQL 17, volume `iprm-demo_iprm_demo_pgdata` | Không |
 
-Xem [kế hoạch tổng](Ke_hoach_phan_cong/00_Ke_hoach_tong.md), [bảng tiến độ](Ke_hoach_phan_cong/04_Theo_doi_tien_do.md), [hợp đồng giữa các phần](docs/hop-dong/README.md) và [cách làm việc trên GitHub](Ke_hoach_phan_cong/08_Workflow_GitHub.md).
+Chỉ `edge` publish cổng, và chỉ trên `127.0.0.1`. Mọi lệnh Docker dưới đây chạy trong **WSL Ubuntu** (Docker Compose v2). Đường dẫn dự án không được chứa ký tự `&`.
 
-## Chạy thử sườn trên máy
+## 2. Chạy bản demo từ đầu
 
-Chuẩn bị Node.js 22.12+ trong dòng 22 hoặc Node.js 24, npm, Python 3.12+ và uv. Chạy hai cửa sổ terminal từ thư mục dự án.
-
-**Terminal 1 · Backend**
+### 2.1. Tạo bí mật
 
 ```powershell
+wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && sh gen-secrets.sh"
+```
+
+Lệnh tạo `deploy/.env` với `SECRET_KEY` và `POSTGRES_PASSWORD` ngẫu nhiên, quyền `600`, không in giá trị. Lệnh **không ghi đè** `.env` có sẵn; dùng `--force` (PowerShell: `-Force`) chỉ khi muốn tạo lại (xem mục 5.1). File `.env` đã nằm trong `.gitignore`.
+
+### 2.2. Build và chạy
+
+```powershell
+wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -f compose.yaml build && docker compose -f compose.yaml up -d"
+```
+
+Lần build đầu cần Internet để tải base image và gói phụ thuộc. Kiểm tra trạng thái (kỳ vọng 5 dịch vụ lâu dài `healthy`, `migrate` `exited 0`):
+
+```powershell
+wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -f compose.yaml ps -a"
+```
+
+Mở `https://localhost:8443` và chấp nhận chứng chỉ tự ký.
+
+### 2.3. Nạp dữ liệu mẫu và tạo quản trị viên
+
+```powershell
+cd deploy
+.\demo-seed.ps1 -Email admin@example.com
+```
+
+Script hỏi mật khẩu quản trị (không hiển thị) nếu biến môi trường `ADMIN_PASSWORD` chưa có. Nó nạp 6 mã trong `asset_catalog.json`, 20 dòng giá mẫu từ `price_history_demo.csv` (đánh dấu `--simulated`) và tạo tài khoản quản trị. Chạy lần hai **không lỗi và không nhân đôi dữ liệu** (seed/import idempotent, tài khoản đã có được giữ nguyên).
+
+Bản WSL/Linux: `wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && ADMIN_PASSWORD='...' sh demo-seed.sh admin@example.com"`.
+
+### 2.4. Chạy luồng demo
+
+```powershell
+.\demo-flow.ps1
+```
+
+Qua `https://localhost:8443`, script đăng ký một người dùng mới, đăng nhập **một lần**, tạo danh mục, gửi giao dịch nạp tiền và mua AAPL (có `Idempotency-Key`), đọc `/holdings`, `/valuation`, `/performance`, `/allocation`, gửi lại giao dịch để thấy replay và đăng xuất. Mỗi bước in `PASS`/`FAIL`; thoát khác 0 nếu có bước FAIL.
+
+Số kỳ vọng (giá mẫu 13–19/10/2026, lấy từ [thu-api-t11.md](docs/tv2/thu-api-t11.md)):
+
+| Chỉ tiêu | Giá trị |
+|---|---|
+| `holdings.cash` | `498.00` |
+| `holdings.positions[0]` | `AAPL`, số lượng `5`, `average_cost = 100.40`, `cost_basis = 502.00` |
+| `valuation.nav` | `1003.00` |
+| `valuation.cash` / `positions_value` / `unrealized_pnl` | `498.00` / `505.00` / `3.00` |
+| Giá AAPL ngày 15/10 | `101.00`, `price_source = fixture`, `is_simulated = true` |
+| `performance.twr` | `0.30` (`percent`), 2 quan sát |
+| `performance.net_cash_flow_total` | `1000.00` |
+| `allocation` AAPL / tiền mặt | `505.00` (50,35%) / `498.00` (49,65%) |
+
+## 3. Vận hành
+
+### 3.1. Lệnh thường dùng
+
+```powershell
+wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -f compose.yaml ps -a"
+wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -f compose.yaml logs --tail 100 edge"
+wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -f compose.yaml down"
+wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -f compose.yaml down -v"
+```
+
+`down` giữ volume dữ liệu và chứng chỉ. `down -v` xóa cả hai.
+
+### 3.2. Hai project chạy song song
+
+Mỗi project dùng một thư mục `deploy/` (và `.env`) riêng. Project B đặt cổng và dải mạng riêng trong `deploy/.env`:
+
+```dotenv
+EDGE_HTTP_PORT=8081
+EDGE_HTTPS_PORT=8444
+IPRM_API_SUBNET=10.91.0.0/24
+ALLOWED_ORIGINS=https://localhost:8444
+```
+
+Rồi chạy `docker compose -p iprm-demo-b -f compose.yaml up -d` (thêm `-p` cho mọi lệnh sau). `ALLOWED_ORIGINS` bỏ trống thì mặc định `https://localhost:<EDGE_HTTPS_PORT>`. Hai project không dùng chung volume vì tên project khác nhau.
+
+### 3.3. Số worker
+
+`WEB_CONCURRENCY` (mặc định `2`) là số tiến trình uvicorn. Hai worker dùng chung khóa tư vấn PostgreSQL của lượt đồng bộ giá, nên hai yêu cầu đồng thời vẫn cho đúng một `202` và một `409 sync_already_running`.
+
+### 3.4. HSTS
+
+Mặc định **không** gửi `Strict-Transport-Security` (bản demo `localhost`). Khi có tên miền và chứng chỉ tin cậy, đặt `EDGE_HSTS_MAX_AGE=31536000` trong `deploy/.env` rồi dựng lại hoặc `restart edge`; kiểm bằng `curl -kI https://localhost:8443/api/v1/health`. `0` là tắt.
+
+### 3.5. Sao lưu và khôi phục
+
+```powershell
+cd deploy
+.\backup.ps1
+```
+
+Tệp `deploy/backups/iprm_<UTC>.dump` được tạo bằng `pg_dump -Fc` trong container `postgres`. Thư mục `deploy/backups/` đã nằm trong `.gitignore`, không nằm trong image.
+
+Khôi phục:
+
+```powershell
+wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -f compose.yaml stop backend maintenance"
+wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -f compose.yaml exec -T postgres pg_restore -U iprm -d iprm --clean --if-exists < backups/iprm_<UTC>.dump"
+wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -f compose.yaml start backend maintenance"
+```
+
+### 3.6. Nơi lưu `deploy/.env`, quyền truy cập, xoay khóa
+
+- Vị trí: `deploy/.env`, đã `.gitignore`, mỗi worktree một file. Không nằm trong image (xem `backend/.dockerignore`) và không nằm trong dump (dump chỉ chứa dữ liệu PostgreSQL).
+- Quyền: trên WSL/Linux `600` (chỉ chủ sở hữu đọc/ghi). Trên Windows, giới hạn ACL cho tài khoản đang chạy (Properties → Security → bỏ mọi nhóm khác).
+- Xoay `SECRET_KEY`: sửa `deploy/.env`, rồi `docker compose -f compose.yaml up -d backend maintenance edge`. Mọi phiên đang đăng nhập bị vô hiệu. **Không** chạy `gen-secrets --force` trên volume còn dữ liệu vì lệnh này đổi cả `POSTGRES_PASSWORD`.
+- Xoay mật khẩu PostgreSQL: `docker compose exec postgres psql -U iprm -d iprm` rồi `\password iprm`; cập nhật `POSTGRES_PASSWORD` trong `.env` và `docker compose up -d`. Không dùng `\password` trong lịch sử lệnh nếu máy có người khác.
+- `gen-secrets` chỉ ghi đè khi có `--force`/`-Force`.
+
+## 4. Khi gặp lỗi
+
+| Tình huống | Dấu hiệu | Xử lý |
+|---|---|---|
+| **Một dịch vụ chết** (ví dụ `frontend` hoặc `edge`) | `docker compose ps` thấy `restarting`/`unhealthy`; `https://localhost:8443` lỗi 502 hoặc không kết nối | `docker compose logs --tail 100 <dịch vụ>`; sửa nguyên nhân rồi `docker compose up -d <dịch vụ>`. `edge` phụ thuộc `backend` và `frontend`, nên sửa dịch vụ gốc trước. |
+| **PostgreSQL chết** | `backend` và `maintenance` chuyển `unhealthy` sau ~30 giây; `docker compose exec backend python -m app.maintenance db-check` trả mã 3 và in "Chưa kết nối được PostgreSQL." | `docker compose start postgres`; sau ~10 giây `backend` tự `healthy` trở lại. Nếu volume hỏng: sao lưu/khôi phục (mục 3.5). `GET /api/v1/health` vẫn trả 200 khi DB chết (hợp đồng D20), nên **dùng trạng thái `healthy` của `backend`**, không dùng `/api/v1/health`. |
+| **Nguồn giá lỗi** | `POST /api/v1/admin/price-sync` trả **503 `price_provider_not_configured`** khi thiếu `TWELVE_DATA_API_KEY`; lượt đồng bộ có `status = failed` (không ghi giá nào) hoặc `partial` (một phần giá ghi được), `last_error` mô tả lỗi nhưng không chứa thân phản hồi nhà cung cấp | Đặt khóa thật trong `deploy/.env` (`TWELVE_DATA_API_KEY=...`) và `docker compose up -d backend`; kiểm lịch sử bằng `GET /api/v1/admin/price-sync-runs`. Với dữ liệu mẫu, giá chỉ đến 19/10/2026 nên trạng thái giá báo "cũ" là bình thường. |
+
+## 5. Nguồn giá giả lập (chỉ để kiểm thử)
+
+Harness T18 chạy backend bằng `app.testing.stub_app:app` và trả ba kịch bản cố định, **không mở kết nối mạng**. Chỉ bật bằng tệp chồng; stack thường không bị ảnh hưởng.
+
+```powershell
+# Dựng stack chồng (project riêng, cổng riêng nếu cần)
+wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -p iprm-t18 -f compose.yaml -f compose.t18-stub.yaml up -d"
+
+# Chọn kịch bản: P-01 (thiếu một phiên), P-02 (nhà cung cấp lỗi), P-03 (đủ ba phiên)
+wsl -d Ubuntu -e sh -c "docker compose -p iprm-t18 -f /mnt/c/<thư-mục-dự-án>/deploy/compose.yaml -f /mnt/c/<thư-mục-dự-án>/deploy/compose.t18-stub.yaml exec -T backend sh -c 'printf P-01 > /stub/scenario'"
+
+# Lấy nhật ký lời gọi
+wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -p iprm-t18 -f compose.yaml -f compose.t18-stub.yaml cp backend:/stub/requests.jsonl ."
+```
+
+- Mỗi lời gọi ghi một dòng JSON vào `/stub/requests.jsonl` (đổi bằng `IPRM_PROVIDER_STUB_LOG`): số thứ tự, thời điểm UTC, URL đã che khóa, symbol, `start_date`, `end_date`, kịch bản, trạng thái trả.
+- Thiếu tệp hoặc kịch bản lạ: HTTP 500 `stub_no_scenario`. Yêu cầu sai đường dẫn/tham số/khóa: HTTP 500 `stub_unexpected_request`.
+- Backend trong stack chồng chỉ nằm trên mạng `internal`, nên không phân giải được tên miền ngoài. `/stub` là volume tên riêng (`stub_state`) để `docker compose cp` đọc được; xóa bằng `down -v` khi muốn nhật ký sạch.
+- Kịch bản được đọc lại ở **mỗi** lời gọi; đổi tệp rồi gọi lại `POST /api/v1/admin/price-sync` là đủ.
+- **Không bật trên môi trường thật.** Khóa trong tệp chồng là khóa giả bắt đầu bằng `stub-`; `stub_app` từ chối khởi động nếu thiếu `IPRM_PROVIDER_STUB=t18` hoặc khóa không bắt đầu bằng `stub-`.
+
+## 6. Kiểm thử
+
+```powershell
+# Backend: cần PostgreSQL 17 và DATABASE_URL_TEST trỏ database riêng
 cd backend
-uv sync --locked
-uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000
-```
+uv sync --locked --group dev
+$env:DATABASE_URL_TEST = "postgresql+psycopg://iprm:<mật-khẩu>@127.0.0.1:5433/<db-riêng>"
+uv run --locked pytest
 
-**Terminal 2 · Frontend**
-
-```powershell
+# Giao diện
 npm --prefix frontend ci
-npm --prefix frontend run dev
-```
-
-Mở [giao diện tại cổng 5173](http://127.0.0.1:5173). Khi kết nối thành công, giao diện hiển thị **Đã kết nối API**. Vite chuyển yêu cầu `/api/v1/health` sang FastAPI tại cổng 8000. Có thể xem [OpenAPI của endpoint hiện có](http://127.0.0.1:8000/docs). Bản sườn chạy được trước khi cấu hình PostgreSQL hoặc nhà cung cấp giá.
-
-## Kiểm tra trước khi mở pull request
-
-```powershell
 npm --prefix frontend run build
 npm --prefix frontend test
-cd backend
-uv run --locked pytest
 ```
 
-Chạy thêm các ca nghiệm thu thuộc task đã nhận. Ghi kết quả và bước tái hiện vào pull request. [Tài liệu Vite](https://vite.dev/guide/), [Tailwind với Vite](https://tailwindcss.com/docs/installation/using-vite), [kiểm thử FastAPI](https://fastapi.tiangolo.com/tutorial/testing/).
+Kịch bản kiểm bảo mật qua biên (5 ca, có kiểm âm):
+
+```powershell
+cd deploy
+.\kiem-tra-bao-mat.ps1
+```
+
+## 7. Tài liệu
+
+- [Triển khai chi tiết, giới hạn đã biết và số đo](docs/tv2/trien-khai.md)
+- [Hướng dẫn chạy dev](docs/tv2/huong-dan-chay-dev.md)
+- [Hợp đồng API](docs/hop-dong/openapi.yaml), [thử API T08](docs/tv2/thu-api-t08.md), [thử API T11](docs/tv2/thu-api-t11.md)
+- [Cách làm việc trên GitHub](Ke_hoach_phan_cong/08_Workflow_GitHub.md)
