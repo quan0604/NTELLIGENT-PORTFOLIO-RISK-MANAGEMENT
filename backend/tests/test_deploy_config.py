@@ -305,6 +305,9 @@ def test_gen_secrets_refuses_overwrite_without_force() -> None:
     assert "--force" in sh_script
     assert "-Force" in ps_script
     assert "Không ghi đè" in sh_script and "Không ghi đè" in ps_script
+    # Windows PowerShell 5.1 (.NET Framework) không có RandomNumberGenerator.Fill; dùng Create().GetBytes().
+    assert "]::Fill(" not in ps_script
+    assert "GetBytes($buffer)" in ps_script
 
 
 @pytest.mark.skipif(shutil.which("sh") is None, reason="Bị chặn: không có sh để chạy gen-secrets")

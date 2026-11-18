@@ -14,7 +14,14 @@ if ((Test-Path $target) -and -not $Force) {
 
 function New-HexSecret([int]$bytes) {
     $buffer = New-Object byte[] $bytes
-    [System.Security.Cryptography.RandomNumberGenerator]::Fill($buffer)
+    # RandomNumberGenerator.Create().GetBytes tương thích cả Windows PowerShell 5.1 (.NET Framework)
+    # lẫn PowerShell 7; RandomNumberGenerator.Fill chỉ có trên .NET Core.
+    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try {
+        $rng.GetBytes($buffer)
+    } finally {
+        $rng.Dispose()
+    }
     return -join ($buffer | ForEach-Object { $_.ToString("x2") })
 }
 
