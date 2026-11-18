@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, localcontext
 from pathlib import Path
@@ -15,7 +16,6 @@ from app.analytics import (
     calculate_pearson,
     calculate_performance,
     calculate_risk_metrics,
-    calculate_concentration,
 )
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -75,6 +75,21 @@ def test_volatility_and_sharpe(name: str) -> None:
         assert missing_payload(metric) == expected.get("missing_prices", [])
         assert metric.period_start.isoformat() == case["period"]["start"]
         assert metric.period_end.isoformat() == case["period"]["end"]
+
+
+def test_volatility_and_sharpe_reject_19_variable_returns() -> None:
+    case = fixture("risk_sharpe_nonzero_mean_20")
+    period = {**case["period"], "end": case["sessions"][-2]}
+    result = performance(case, period)
+    returns = [point.daily_return for point in result.series if point.daily_return is not None]
+    assert len(returns) == 19
+    assert len(set(returns)) > 1
+
+    metrics = calculate_risk_metrics(result)
+    for metric in (metrics.volatility, metrics.sharpe):
+        assert (metric.value, metric.observations, metric.status, metric.reason) == (
+            None, 19, "insufficient_data", "insufficient_observations",
+        )
 
 
 def test_missing_close_under_threshold_and_discontinuous_drawdown() -> None:
@@ -227,6 +242,32 @@ def test_basic_concentration() -> None:
     assert result.cash_weight.observations == 1
 
 
+@pytest.mark.parametrize("symbols", [("AAA", "BBB"), ("BBB", "AAA")])
+def test_concentration_breaks_equal_market_value_ties_by_symbol(symbols: tuple[str, str]) -> None:
+    session = "2026-10-13"
+    transactions = [{"sequence": 1, "date": session, "type": "deposit", "amount": "250"}]
+    for sequence, symbol in enumerate(symbols, start=2):
+        transactions.append({
+            "sequence": sequence, "date": session, "type": "buy",
+            "symbol": symbol, "quantity": "1", "price": "100",
+        })
+    allocation = calculate_allocation(
+        transactions,
+        xnys_sessions=[session],
+        prices={(symbol, session): "100" for symbol in symbols},
+        assets=[{"symbol": symbol, "asset_type": "stock"} for symbol in symbols],
+        as_of=session,
+    )
+    # T12 already sorts allocations. Also exercise both orders at the T15 boundary.
+    allocation = replace(allocation, by_symbol={symbol: allocation.by_symbol[symbol] for symbol in symbols})
+    result = calculate_concentration(allocation)
+
+    assert allocation.nav == Decimal("250")
+    assert allocation.by_symbol["AAA"].value == allocation.by_symbol["BBB"].value == Decimal("100")
+    assert result.largest_position_symbol == "AAA"
+    assert result.largest_position.value == Decimal("0.4")
+
+
 @pytest.mark.parametrize("name", ["allocation_cash_only", "allocation_sold_out_missing_metadata"])
 def test_concentration_cash_only_and_sold_out(name: str) -> None:
     result = concentration(name, ["2026-10-13", "2026-10-14"])
@@ -284,8 +325,18 @@ def test_cash_only_performance_counts_return_after_funding() -> None:
 
 def test_empty_ledger_keeps_no_transactions_drawdown_and_concentration() -> None:
     case = fixture("portfolio_no_transactions")
-    metrics = calculate_risk_metrics(performance(case))
+    result = performance(case)
+    metrics = calculate_risk_metrics(result)
     allocation_weights = concentration("portfolio_no_transactions")
-    assert metrics.volatility.observations == metrics.sharpe.observations == 0
-    for metric in (metrics.max_drawdown, allocation_weights.largest_position, allocation_weights.cash_weight):
+
+    assert (result.data_status, result.data_reason) == ("no_data", "no_transactions")
+    for metric in (metrics.volatility, metrics.sharpe):
+        assert (metric.value, metric.observations, metric.status, metric.reason) == (
+            None, 0, "insufficient_data", "insufficient_observations",
+        )
+    for metric in (result.twr, metrics.max_drawdown):
+        assert (metric.value, metric.observations, metric.status, metric.reason) == (
+            None, 0, "no_data", "no_transactions",
+        )
+    for metric in (allocation_weights.largest_position, allocation_weights.cash_weight):
         assert (metric.value, metric.status, metric.reason) == (None, "no_data", "no_transactions")

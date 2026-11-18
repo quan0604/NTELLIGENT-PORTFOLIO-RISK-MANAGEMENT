@@ -84,7 +84,7 @@ Ví dụ với 20 lợi suất ngày gồm mười lần +1% và mười lần �
 | Còn ít hơn 20 lợi suất hợp lệ hoặc cặp lợi suất | Giá trị tương ứng `null`, `insufficient_data / insufficient_observations`; ghi số mẫu còn lại. |
 | Đủ mẫu nhưng Sharpe/Pearson có phương sai bằng 0 | Giá trị `null`, `undefined / zero_variance`. Volatility bằng 0 nếu chuỗi lợi suất đều bằng nhau. |
 | Thiếu NAV đầu kỳ dương, gồm phiên cấp vốn lại từ NAV 0 | Lợi suất phiên `null / no_nav_baseline`; TWR/MDD của kỳ bao trùm điểm ngắt trả `value: null`, `status: no_data`, `reason: no_nav_baseline`. |
-| Danh mục chưa có giao dịch | `no_data / no_transactions`. |
+| Danh mục chưa có giao dịch | Trạng thái tổng và TWR/MDD là `no_data / no_transactions`. Volatility và Sharpe ở cấp chỉ số trả `value: null`, `status: insufficient_data`, `reason: insufficient_observations`, `observations: 0`. |
 
 Khi có missing price nhưng Volatility/Sharpe còn ít nhất 20 lợi suất hợp lệ, vẫn tính các chỉ số này và nêu số quan sát; danh sách thiếu giá vẫn được trả. Mỗi lợi suất và cặp tương quan chỉ dùng các phiên hợp lệ liền nhau, không nối xuyên khoảng trống. TWR bị gián đoạn do thiếu giá dùng `value: null`, `status: missing_prices`, `reason: missing_prices` cho T11/T12. Hợp đồng T02 hiện có metric-level `status`, `reason`, `observations`; khi tích hợp, đối chiếu đủ ba trường này cho từng metric và từng cặp tương quan. B5/B6 về độ chính xác, đơn vị API và lỗi 409 được ghi trong [bàn giao T03](ban-giao-t03.md). Ca thiếu giá được tái hiện trong [missing_close.json](../../backend/tests/fixtures/missing_close.json).
 
