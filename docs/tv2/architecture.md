@@ -162,6 +162,10 @@ Luồng đọc không gọi nhà cung cấp giá: mọi giá lấy từ `price_h
 
 **Ngày chốt và kỳ tính.** `as_of` không phải phiên XNYS thì lùi về phiên gần nhất trước đó, và phản hồi ghi phiên đã dùng. Ngày sau hôm nay theo giờ New York bị từ chối (422 `in_future`). Kỳ tính kết thúc tại `as_of`. `start` theo lịch: `1M`, `3M`, `6M`, `1Y` lùi 1, 3, 6, 12 tháng dương lịch (kẹp về cuối tháng nếu tháng đích ngắn hơn), `YTD` là 01/01 của năm `as_of`, `ALL` là giao dịch đầu tiên. `start` hiệu lực = max(`start` theo lịch, giao dịch đầu tiên), trả trong `period.start`. Mẫu số lợi suất đầu kỳ là NAV của phiên XNYS ngay trước `start` hiệu lực, trả trong `baseline`; `baseline` là `null` khi không có phiên nào như vậy. Với `as_of = 2026-10-15` và danh mục mở từ 13/10, `1M`, `3M`, `6M`, `1Y`, `YTD` và `ALL` đều có `start` hiệu lực 13/10, và `baseline` là phiên 12/10 với NAV 0,00. Các mốc theo lịch 15/09 (1M) và 15/07 (3M) không xuất hiện trong phản hồi.
 
+**Rủi ro (T14).** `GET /portfolios/{id}/risk` dùng cùng sổ giao dịch và giá như mục 3.2, đưa vào engine rủi ro để tính Volatility, Sharpe, Max Drawdown, tập trung vốn và ma trận tương quan. Mỗi chỉ số có ngưỡng 20 quan sát riêng. Thiếu mẫu hay phương sai bằng 0 nằm ở trạng thái từng chỉ số, không làm `data_status` cấp phản hồi thành lỗi. `data_status` có ba giá trị `no_data`, `missing_prices`, `ok`, theo thứ tự ưu tiên ghi trong `openapi.yaml`.
+
+**Quản trị (T14).** `GET /admin/users` và `GET /admin/audit-logs` chỉ dành cho `role: admin`; người dùng thường nhận 403. Không có endpoint quản trị nào đọc danh mục hay giao dịch của người dùng. Phản hồi không bao giờ chứa `password_hash`, `ip_address` hay `details`. `actor_email` lấy từ `users.email` qua `actor_user_id`.
+
 ### 3.3 Đồng bộ giá (T11)
 
 ```mermaid

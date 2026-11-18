@@ -1,19 +1,20 @@
 {
-  "mo_ta": "Phản hồi mẫu cho rủi ro (T14, planned). Mọi ô của ma trận, kể cả đường chéo, theo cùng quy tắc: dưới 20 quan sát thì insufficient_data, từ 20 quan sát mà phương sai 0 thì undefined/zero_variance, còn lại ok với value là chuỗi ratio. missing_prices không rỗng không đổi status.",
+  "mo_ta": "Phản hồi mẫu cho rủi ro (T14, planned). Mỗi ví dụ có ghi_chu nêu nguồn fixture TV3 và cách tính. Số liệu có đủ mẫu được tính lại bằng Decimal, làm tròn ROUND_HALF_UP đúng một lần ở biên API. Ví dụ không có fixture (phân bổ, 422, 404) không có số liệu tính toán.",
   "examples": [
     {
-      "name": "Ma trận hai mã đủ giá",
+      "name": "Đủ mẫu, chỉ số ok",
       "operationId": "getRisk",
       "status": 200,
       "response": {
         "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
-        "as_of": "2026-10-15",
+        "as_of": "2026-11-10",
         "period": {
-          "type": "ALL",
-          "start": "2026-10-13",
-          "end": "2026-10-15"
+          "type": "1M",
+          "start": "2026-10-14",
+          "end": "2026-11-10"
         },
         "price_source": "fixture",
+        "is_simulated": true,
         "data_status": "ok",
         "parameters": {
           "annualization_days": 252,
@@ -21,37 +22,37 @@
         },
         "metrics": {
           "volatility": {
-            "value": null,
-            "unit": "percent",
-            "status": "insufficient_data",
-            "reason": "insufficient_observations",
-            "observations": 2
-          },
-          "sharpe": {
-            "value": null,
-            "unit": "ratio",
-            "status": "insufficient_data",
-            "reason": "insufficient_observations",
-            "observations": 2
-          },
-          "max_drawdown": {
-            "value": "0.20",
+            "value": "12.22",
             "unit": "percent",
             "status": "ok",
             "reason": null,
-            "observations": 3
+            "observations": 20
+          },
+          "sharpe": {
+            "value": "5.16",
+            "unit": "ratio",
+            "status": "ok",
+            "reason": null,
+            "observations": 20
+          },
+          "max_drawdown": {
+            "value": "0.50",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 21
           }
         },
         "concentration": {
           "largest_position": {
-            "value": "32.82",
+            "value": "100.00",
             "unit": "percent",
             "status": "ok",
             "reason": null,
             "observations": 1
           },
           "cash_weight": {
-            "value": "67.18",
+            "value": "0.00",
             "unit": "percent",
             "status": "ok",
             "reason": null,
@@ -60,9 +61,9 @@
         },
         "correlation": {
           "symbols": [
-            "DEMO",
-            "GLD"
+            "AAA"
           ],
+          "symbols_total": 1,
           "status": "ok",
           "reason": null,
           "matrix": [
@@ -71,93 +72,71 @@
                 "value": "1.00",
                 "status": "ok",
                 "reason": null,
-                "observations": 25,
+                "observations": 20,
                 "unit": "ratio",
-                "missing_prices": []
-              },
-              {
-                "value": "0.42",
-                "status": "ok",
-                "reason": null,
-                "observations": 25,
-                "unit": "ratio",
-                "missing_prices": []
-              }
-            ],
-            [
-              {
-                "value": "0.42",
-                "status": "ok",
-                "reason": null,
-                "observations": 25,
-                "unit": "ratio",
-                "missing_prices": []
-              },
-              {
-                "value": "1.00",
-                "status": "ok",
-                "reason": null,
-                "observations": 25,
-                "unit": "ratio",
-                "missing_prices": []
+                "missing_prices": [],
+                "rho_raw": "1"
               }
             ]
           ]
         },
-        "missing_prices": []
-      }
+        "missing_prices": [],
+        "missing_prices_total": 0
+      },
+      "ghi_chu": "Dựng từ backend/tests/fixtures/risk_sharpe_nonzero_mean_20.json (TV3). Tính lại bằng Decimal: 20 lợi suất hợp lệ xen kẽ +1,00% và −0,50%, trung bình 0,0025. Độ lệch chuẩn mẫu s ≈ 0,0076948, Volatility = s·√252·100 ≈ 12,2152 → 12.22. Sharpe = 0,0025/s·√252 ≈ 5,1575 → 5.16. Max drawdown 0.50 vì mỗi nhịp giảm là −0,50% từ đỉnh. Danh mục chỉ có AAA, không có tiền mặt, nên tập trung 100.00 và tiền mặt 0.00. Ma trận 1×1, ô đường chéo 20 quan sát, phương sai dương, hệ số 1.00. Giá là dữ liệu mô phỏng nên is_simulated là true."
     },
     {
-      "name": "Chưa đủ quan sát cho cả hai mã",
+      "name": "Thiếu một giá làm data_status là missing_prices",
       "operationId": "getRisk",
       "status": 200,
       "response": {
         "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
-        "as_of": "2026-10-15",
+        "as_of": "2026-11-12",
         "period": {
-          "type": "ALL",
-          "start": "2026-10-13",
-          "end": "2026-10-15"
+          "type": "1M",
+          "start": "2026-10-14",
+          "end": "2026-11-12"
         },
         "price_source": "fixture",
-        "data_status": "insufficient_data",
+        "is_simulated": true,
+        "data_status": "missing_prices",
         "parameters": {
           "annualization_days": 252,
           "risk_free_rate": "0.00"
         },
         "metrics": {
           "volatility": {
-            "value": null,
-            "unit": "percent",
-            "status": "insufficient_data",
-            "reason": "insufficient_observations",
-            "observations": 2
-          },
-          "sharpe": {
-            "value": null,
-            "unit": "ratio",
-            "status": "insufficient_data",
-            "reason": "insufficient_observations",
-            "observations": 2
-          },
-          "max_drawdown": {
-            "value": "0.20",
+            "value": "16.29",
             "unit": "percent",
             "status": "ok",
             "reason": null,
-            "observations": 3
+            "observations": 20
+          },
+          "sharpe": {
+            "value": "0.00",
+            "unit": "ratio",
+            "status": "ok",
+            "reason": null,
+            "observations": 20
+          },
+          "max_drawdown": {
+            "value": null,
+            "unit": "percent",
+            "status": "missing_prices",
+            "reason": "missing_prices",
+            "observations": null
           }
         },
         "concentration": {
           "largest_position": {
-            "value": "32.82",
+            "value": "100.00",
             "unit": "percent",
             "status": "ok",
             "reason": null,
             "observations": 1
           },
           "cash_weight": {
-            "value": "67.18",
+            "value": "0.00",
             "unit": "percent",
             "status": "ok",
             "reason": null,
@@ -166,104 +145,92 @@
         },
         "correlation": {
           "symbols": [
-            "DEMO",
-            "GLD"
+            "AAA"
           ],
-          "status": "insufficient_data",
-          "reason": "insufficient_observations",
+          "symbols_total": 1,
+          "status": "ok",
+          "reason": null,
           "matrix": [
             [
               {
-                "value": null,
-                "status": "insufficient_data",
-                "reason": "insufficient_observations",
-                "observations": 2,
+                "value": "1.00",
+                "status": "ok",
+                "reason": null,
+                "observations": 20,
                 "unit": "ratio",
-                "missing_prices": []
-              },
-              {
-                "value": null,
-                "status": "insufficient_data",
-                "reason": "insufficient_observations",
-                "observations": 2,
-                "unit": "ratio",
-                "missing_prices": []
-              }
-            ],
-            [
-              {
-                "value": null,
-                "status": "insufficient_data",
-                "reason": "insufficient_observations",
-                "observations": 2,
-                "unit": "ratio",
-                "missing_prices": []
-              },
-              {
-                "value": null,
-                "status": "insufficient_data",
-                "reason": "insufficient_observations",
-                "observations": 2,
-                "unit": "ratio",
-                "missing_prices": []
+                "missing_prices": [
+                  {
+                    "symbol": "AAA",
+                    "date": "2026-11-02"
+                  }
+                ],
+                "rho_raw": "1"
               }
             ]
           ]
         },
-        "missing_prices": []
-      }
+        "missing_prices": [
+          {
+            "symbol": "AAA",
+            "date": "2026-11-02"
+          }
+        ],
+        "missing_prices_total": 1
+      },
+      "ghi_chu": "Dựng từ backend/tests/fixtures/risk_metrics_missing_gap_20_positive_variance.json (TV3). AAA thiếu giá ngày 2026-11-02, nên lợi suất ngày 11-02 và 11-03 bị loại và không ghép giá. Còn 20 lợi suất, Volatility = 16.29 (Decimal: s ≈ 0,0102598, nhân √252·100 ≈ 16,2869). Sharpe = 0.00 vì trung bình bằng 0. Max drawdown là null với missing_prices vì khoảng trống làm chuỗi chỉ số không liên tục. data_status là missing_prices, danh sách có một cặp, tổng là 1."
     },
     {
-      "name": "Đường chéo dưới 20 quan sát",
+      "name": "Phương sai bằng 0 với đủ 20 quan sát",
       "operationId": "getRisk",
       "status": 200,
       "response": {
         "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
-        "as_of": "2026-10-15",
+        "as_of": "2026-11-12",
         "period": {
-          "type": "ALL",
-          "start": "2026-10-13",
-          "end": "2026-10-15"
+          "type": "1M",
+          "start": "2026-10-14",
+          "end": "2026-11-12"
         },
         "price_source": "fixture",
-        "data_status": "insufficient_data",
+        "is_simulated": true,
+        "data_status": "missing_prices",
         "parameters": {
           "annualization_days": 252,
           "risk_free_rate": "0.00"
         },
         "metrics": {
           "volatility": {
-            "value": null,
+            "value": "0.00",
             "unit": "percent",
-            "status": "insufficient_data",
-            "reason": "insufficient_observations",
-            "observations": 2
+            "status": "ok",
+            "reason": null,
+            "observations": 20
           },
           "sharpe": {
             "value": null,
             "unit": "ratio",
-            "status": "insufficient_data",
-            "reason": "insufficient_observations",
-            "observations": 2
+            "status": "undefined",
+            "reason": "zero_variance",
+            "observations": 20
           },
           "max_drawdown": {
-            "value": "0.20",
+            "value": null,
             "unit": "percent",
-            "status": "ok",
-            "reason": null,
-            "observations": 3
+            "status": "missing_prices",
+            "reason": "missing_prices",
+            "observations": null
           }
         },
         "concentration": {
           "largest_position": {
-            "value": "32.82",
+            "value": "100.00",
             "unit": "percent",
             "status": "ok",
             "reason": null,
             "observations": 1
           },
           "cash_weight": {
-            "value": "67.18",
+            "value": "0.00",
             "unit": "percent",
             "status": "ok",
             "reason": null,
@@ -272,66 +239,53 @@
         },
         "correlation": {
           "symbols": [
-            "DEMO",
-            "GLD"
+            "DEMO"
           ],
-          "status": "insufficient_data",
-          "reason": "insufficient_observations",
+          "symbols_total": 1,
+          "status": "undefined",
+          "reason": "zero_variance",
           "matrix": [
             [
               {
-                "value": "1.00",
-                "status": "ok",
-                "reason": null,
-                "observations": 25,
-                "unit": "ratio",
-                "missing_prices": []
-              },
-              {
                 "value": null,
-                "status": "insufficient_data",
-                "reason": "insufficient_observations",
-                "observations": 5,
+                "status": "undefined",
+                "reason": "zero_variance",
+                "observations": 20,
                 "unit": "ratio",
-                "missing_prices": []
-              }
-            ],
-            [
-              {
-                "value": null,
-                "status": "insufficient_data",
-                "reason": "insufficient_observations",
-                "observations": 5,
-                "unit": "ratio",
-                "missing_prices": []
-              },
-              {
-                "value": null,
-                "status": "insufficient_data",
-                "reason": "insufficient_observations",
-                "observations": 5,
-                "unit": "ratio",
-                "missing_prices": []
+                "missing_prices": [
+                  {
+                    "symbol": "DEMO",
+                    "date": "2026-11-02"
+                  }
+                ]
               }
             ]
           ]
         },
-        "missing_prices": []
-      }
+        "missing_prices": [
+          {
+            "symbol": "DEMO",
+            "date": "2026-11-02"
+          }
+        ],
+        "missing_prices_total": 1
+      },
+      "ghi_chu": "Dựng từ backend/tests/fixtures/risk_metrics_missing_gap_20.json (TV3). DEMO đứng yên ở 100 USD, 20 lợi suất đều bằng 0. Volatility = 0.00 với trạng thái ok vì s = 0 và 0·√252 = 0. Sharpe không xác định vì mẫu số bằng 0: status undefined, reason zero_variance, observations 20. DEMO thiếu giá ngày 2026-11-02 nên max drawdown là missing_prices và data_status là missing_prices."
     },
     {
-      "name": "Ô có giá thiếu vẫn ok",
+      "name": "Cặp có 19 quan sát chưa đủ ngưỡng",
       "operationId": "getRisk",
       "status": 200,
       "response": {
         "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
-        "as_of": "2026-10-15",
+        "as_of": "2026-11-11",
         "period": {
-          "type": "ALL",
-          "start": "2026-10-13",
-          "end": "2026-10-15"
+          "type": "1M",
+          "start": "2026-10-14",
+          "end": "2026-11-11"
         },
         "price_source": "fixture",
+        "is_simulated": true,
         "data_status": "missing_prices",
         "parameters": {
           "annualization_days": 252,
@@ -343,33 +297,33 @@
             "unit": "percent",
             "status": "insufficient_data",
             "reason": "insufficient_observations",
-            "observations": 2
+            "observations": 19
           },
           "sharpe": {
             "value": null,
             "unit": "ratio",
             "status": "insufficient_data",
             "reason": "insufficient_observations",
-            "observations": 2
+            "observations": 19
           },
           "max_drawdown": {
-            "value": "0.20",
+            "value": null,
             "unit": "percent",
-            "status": "ok",
-            "reason": null,
-            "observations": 3
+            "status": "missing_prices",
+            "reason": "missing_prices",
+            "observations": null
           }
         },
         "concentration": {
           "largest_position": {
-            "value": "32.82",
+            "value": "50.00",
             "unit": "percent",
             "status": "ok",
             "reason": null,
             "observations": 1
           },
           "cash_weight": {
-            "value": "67.18",
+            "value": "0.00",
             "unit": "percent",
             "status": "ok",
             "reason": null,
@@ -378,9 +332,270 @@
         },
         "correlation": {
           "symbols": [
-            "DEMO",
-            "GLD"
+            "AAA",
+            "BBB"
           ],
+          "symbols_total": 2,
+          "status": "insufficient_data",
+          "reason": "insufficient_observations",
+          "matrix": [
+            [
+              {
+                "value": null,
+                "status": "insufficient_data",
+                "reason": "insufficient_observations",
+                "observations": 19,
+                "unit": "ratio",
+                "missing_prices": [
+                  {
+                    "symbol": "AAA",
+                    "date": "2026-11-02"
+                  }
+                ]
+              },
+              {
+                "value": null,
+                "status": "insufficient_data",
+                "reason": "insufficient_observations",
+                "observations": 19,
+                "unit": "ratio",
+                "missing_prices": [
+                  {
+                    "symbol": "AAA",
+                    "date": "2026-11-02"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "value": null,
+                "status": "insufficient_data",
+                "reason": "insufficient_observations",
+                "observations": 19,
+                "unit": "ratio",
+                "missing_prices": [
+                  {
+                    "symbol": "AAA",
+                    "date": "2026-11-02"
+                  }
+                ]
+              },
+              {
+                "value": null,
+                "status": "undefined",
+                "reason": "zero_variance",
+                "observations": 21,
+                "unit": "ratio",
+                "missing_prices": []
+              }
+            ]
+          ]
+        },
+        "missing_prices": [
+          {
+            "symbol": "AAA",
+            "date": "2026-11-02"
+          }
+        ],
+        "missing_prices_total": 1
+      },
+      "ghi_chu": "Dựng từ backend/tests/fixtures/pearson_missing_gap_19.json (TV3). Hai mã AAA và BBB, AAA thiếu giá 2026-11-02, nên các cặp 11-02 và 11-03 bị loại, không bắc cầu. Cặp AAA–BBB còn 19 lợi suất cùng phiên, dưới ngưỡng 20, nên ô là insufficient_data, value null, observations 19. Ô đường chéo BBB có 21 lợi suất và phương sai 0 nên undefined. Ô đường chéo AAA có 19 quan sát nên insufficient_data. Ma trận là insufficient_data vì có ô thiếu mẫu."
+    },
+    {
+      "name": "Cặp đứng yên đủ 20 quan sát, hệ số không xác định",
+      "operationId": "getRisk",
+      "status": 200,
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "as_of": "2026-11-12",
+        "period": {
+          "type": "1M",
+          "start": "2026-10-14",
+          "end": "2026-11-12"
+        },
+        "price_source": "fixture",
+        "is_simulated": true,
+        "data_status": "missing_prices",
+        "parameters": {
+          "annualization_days": 252,
+          "risk_free_rate": "0.00"
+        },
+        "metrics": {
+          "volatility": {
+            "value": "0.00",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 20
+          },
+          "sharpe": {
+            "value": null,
+            "unit": "ratio",
+            "status": "undefined",
+            "reason": "zero_variance",
+            "observations": 20
+          },
+          "max_drawdown": {
+            "value": null,
+            "unit": "percent",
+            "status": "missing_prices",
+            "reason": "missing_prices",
+            "observations": null
+          }
+        },
+        "concentration": {
+          "largest_position": {
+            "value": "50.00",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 1
+          },
+          "cash_weight": {
+            "value": "0.00",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 1
+          }
+        },
+        "correlation": {
+          "symbols": [
+            "AAA",
+            "BBB"
+          ],
+          "symbols_total": 2,
+          "status": "undefined",
+          "reason": "zero_variance",
+          "matrix": [
+            [
+              {
+                "value": null,
+                "status": "undefined",
+                "reason": "zero_variance",
+                "observations": 20,
+                "unit": "ratio",
+                "missing_prices": [
+                  {
+                    "symbol": "AAA",
+                    "date": "2026-11-02"
+                  }
+                ]
+              },
+              {
+                "value": null,
+                "status": "undefined",
+                "reason": "zero_variance",
+                "observations": 20,
+                "unit": "ratio",
+                "missing_prices": [
+                  {
+                    "symbol": "AAA",
+                    "date": "2026-11-02"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "value": null,
+                "status": "undefined",
+                "reason": "zero_variance",
+                "observations": 20,
+                "unit": "ratio",
+                "missing_prices": [
+                  {
+                    "symbol": "AAA",
+                    "date": "2026-11-02"
+                  }
+                ]
+              },
+              {
+                "value": null,
+                "status": "undefined",
+                "reason": "zero_variance",
+                "observations": 22,
+                "unit": "ratio",
+                "missing_prices": []
+              }
+            ]
+          ]
+        },
+        "missing_prices": [
+          {
+            "symbol": "AAA",
+            "date": "2026-11-02"
+          }
+        ],
+        "missing_prices_total": 1
+      },
+      "ghi_chu": "Dựng từ backend/tests/fixtures/pearson_missing_gap_20_stationary.json (TV3). Hai mã đứng yên ở 100 USD. Sau khi loại hai cặp thiếu giá của AAA, cặp còn đúng 20 lợi suất, nên đủ ngưỡng. Mẫu số bằng 0 nên hệ số là null, status undefined, reason zero_variance. Ma trận là undefined. Volatility của danh mục bằng 0.00 vì mọi NAV đều đứng yên."
+    },
+    {
+      "name": "Hệ số 0,80 giữa hai mã",
+      "operationId": "getRisk",
+      "status": 200,
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "as_of": "2026-11-10",
+        "period": {
+          "type": "ALL",
+          "start": "2026-10-13",
+          "end": "2026-11-10"
+        },
+        "price_source": "fixture",
+        "is_simulated": true,
+        "data_status": "ok",
+        "parameters": {
+          "annualization_days": 252,
+          "risk_free_rate": "0.00"
+        },
+        "metrics": {
+          "volatility": {
+            "value": "21.85",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 20
+          },
+          "sharpe": {
+            "value": "-0.01",
+            "unit": "ratio",
+            "status": "ok",
+            "reason": null,
+            "observations": 20
+          },
+          "max_drawdown": {
+            "value": "3.13",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 21
+          }
+        },
+        "concentration": {
+          "largest_position": {
+            "value": "50.00",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 1
+          },
+          "cash_weight": {
+            "value": "0.00",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 1
+          }
+        },
+        "correlation": {
+          "symbols": [
+            "AAA",
+            "BBB"
+          ],
+          "symbols_total": 2,
           "status": "ok",
           "reason": null,
           "matrix": [
@@ -389,37 +604,30 @@
                 "value": "1.00",
                 "status": "ok",
                 "reason": null,
-                "observations": 25,
+                "observations": 20,
                 "unit": "ratio",
-                "missing_prices": []
+                "missing_prices": [],
+                "rho_raw": "1"
               },
               {
-                "value": "0.37",
+                "value": "0.80",
                 "status": "ok",
                 "reason": null,
                 "observations": 20,
                 "unit": "ratio",
-                "missing_prices": [
-                  {
-                    "symbol": "GLD",
-                    "date": "2026-10-15"
-                  }
-                ]
+                "missing_prices": [],
+                "rho_raw": "0.8"
               }
             ],
             [
               {
-                "value": "0.37",
+                "value": "0.80",
                 "status": "ok",
                 "reason": null,
                 "observations": 20,
                 "unit": "ratio",
-                "missing_prices": [
-                  {
-                    "symbol": "GLD",
-                    "date": "2026-10-15"
-                  }
-                ]
+                "missing_prices": [],
+                "rho_raw": "0.8"
               },
               {
                 "value": "1.00",
@@ -427,26 +635,159 @@
                 "reason": null,
                 "observations": 20,
                 "unit": "ratio",
-                "missing_prices": [
-                  {
-                    "symbol": "GLD",
-                    "date": "2026-10-15"
-                  }
-                ]
+                "missing_prices": [],
+                "rho_raw": "1"
               }
             ]
           ]
         },
-        "missing_prices": [
-          {
-            "symbol": "GLD",
-            "date": "2026-10-15"
-          }
-        ]
-      }
+        "missing_prices": [],
+        "missing_prices_total": 0
+      },
+      "ghi_chu": "Dựng từ backend/tests/fixtures/pearson_nonunit_correlation_20.json (TV3). Giả định danh mục có 1 AAA và 1 BBB, nạp 200 USD và mua hết, tiền mặt 0. Hệ số tính trên 20 cặp lợi suất hợp lệ: tổng tích lệch tâm 0,0032, tổng bình phương mỗi chuỗi 0,0040, nên ρ = 0,0032 / 0,0040 = 0,80 (Decimal). Ô đường chéo bằng 1.00 vì so với chính nó. Các chỉ số danh mục dựng từ giả định này, không đến từ fixture. Kỳ dùng ALL, bắt đầu từ ngày giao dịch đầu tiên 2026-10-13."
     },
     {
-      "name": "Phương sai bằng 0 từ 20 quan sát",
+      "name": "Danh mục chưa có giao dịch",
+      "operationId": "getRisk",
+      "status": 200,
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "as_of": "2026-10-13",
+        "period": {
+          "type": "ALL",
+          "start": "2026-10-13",
+          "end": "2026-10-13"
+        },
+        "price_source": null,
+        "is_simulated": false,
+        "data_status": "no_data",
+        "parameters": {
+          "annualization_days": 252,
+          "risk_free_rate": "0.00"
+        },
+        "metrics": {
+          "volatility": {
+            "value": null,
+            "unit": "percent",
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 0
+          },
+          "sharpe": {
+            "value": null,
+            "unit": "ratio",
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 0
+          },
+          "max_drawdown": {
+            "value": null,
+            "unit": "percent",
+            "status": "no_data",
+            "reason": "no_transactions",
+            "observations": null
+          }
+        },
+        "concentration": {
+          "largest_position": {
+            "value": null,
+            "unit": "percent",
+            "status": "no_data",
+            "reason": "no_transactions",
+            "observations": null
+          },
+          "cash_weight": {
+            "value": null,
+            "unit": "percent",
+            "status": "no_data",
+            "reason": "no_transactions",
+            "observations": null
+          }
+        },
+        "correlation": {
+          "symbols": [],
+          "symbols_total": 0,
+          "status": "no_data",
+          "reason": "no_transactions",
+          "matrix": []
+        },
+        "missing_prices": [],
+        "missing_prices_total": 0
+      },
+      "ghi_chu": "Dựng từ backend/tests/fixtures/portfolio_no_transactions.json (TV3). Không có sự kiện và tiền mở đầu bằng 0, nên không có NAV, không có lợi suất. Mọi chỉ số không có quan sát, max drawdown là no_data với no_transactions. Không có giá nên price_source là null và is_simulated là false."
+    },
+    {
+      "name": "Chỉ có tiền mặt",
+      "operationId": "getRisk",
+      "status": 200,
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "as_of": "2026-10-14",
+        "period": {
+          "type": "ALL",
+          "start": "2026-10-13",
+          "end": "2026-10-14"
+        },
+        "price_source": null,
+        "is_simulated": false,
+        "data_status": "ok",
+        "parameters": {
+          "annualization_days": 252,
+          "risk_free_rate": "0.00"
+        },
+        "metrics": {
+          "volatility": {
+            "value": null,
+            "unit": "percent",
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 0
+          },
+          "sharpe": {
+            "value": null,
+            "unit": "ratio",
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 0
+          },
+          "max_drawdown": {
+            "value": null,
+            "unit": "percent",
+            "status": "no_data",
+            "reason": "no_positions",
+            "observations": null
+          }
+        },
+        "concentration": {
+          "largest_position": {
+            "value": null,
+            "unit": "percent",
+            "status": "no_data",
+            "reason": "no_positions",
+            "observations": null
+          },
+          "cash_weight": {
+            "value": "100.00",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 1
+          }
+        },
+        "correlation": {
+          "symbols": [],
+          "symbols_total": 0,
+          "status": "no_data",
+          "reason": "no_positions",
+          "matrix": []
+        },
+        "missing_prices": [],
+        "missing_prices_total": 0
+      },
+      "ghi_chu": "Dựng từ backend/tests/fixtures/allocation_cash_only.json (TV3). Nạp 250 USD, không có vị thế, NAV = 250.00 và tiền mặt = 250.00, nên tỷ trọng tiền mặt là 100.00. Không có mã nên mọi chỉ số rủi ro không có quan sát, largest_position và ma trận là no_data với no_positions. Không có giá nên price_source là null và is_simulated là false."
+    },
+    {
+      "name": "NAV bằng 0 sau khi rút hết",
       "operationId": "getRisk",
       "status": 200,
       "response": {
@@ -458,6 +799,7 @@
           "end": "2026-10-15"
         },
         "price_source": "fixture",
+        "is_simulated": true,
         "data_status": "ok",
         "parameters": {
           "annualization_days": 252,
@@ -479,7 +821,7 @@
             "observations": 2
           },
           "max_drawdown": {
-            "value": "0.20",
+            "value": "0.00",
             "unit": "percent",
             "status": "ok",
             "reason": null,
@@ -488,68 +830,105 @@
         },
         "concentration": {
           "largest_position": {
-            "value": "32.82",
+            "value": null,
             "unit": "percent",
-            "status": "ok",
-            "reason": null,
-            "observations": 1
+            "status": "no_data",
+            "reason": "no_positions",
+            "observations": null
           },
           "cash_weight": {
-            "value": "67.18",
+            "value": null,
             "unit": "percent",
-            "status": "ok",
-            "reason": null,
-            "observations": 1
+            "status": "no_data",
+            "reason": "no_positions",
+            "observations": null
           }
         },
         "correlation": {
-          "symbols": [
-            "DEMO",
-            "GLD"
-          ],
-          "status": "undefined",
-          "reason": "zero_variance",
-          "matrix": [
-            [
-              {
-                "value": "1.00",
-                "status": "ok",
-                "reason": null,
-                "observations": 25,
-                "unit": "ratio",
-                "missing_prices": []
-              },
-              {
-                "value": null,
-                "status": "undefined",
-                "reason": "zero_variance",
-                "observations": 25,
-                "unit": "ratio",
-                "missing_prices": []
-              }
-            ],
-            [
-              {
-                "value": null,
-                "status": "undefined",
-                "reason": "zero_variance",
-                "observations": 25,
-                "unit": "ratio",
-                "missing_prices": []
-              },
-              {
-                "value": null,
-                "status": "undefined",
-                "reason": "zero_variance",
-                "observations": 25,
-                "unit": "ratio",
-                "missing_prices": []
-              }
-            ]
-          ]
+          "symbols": [],
+          "symbols_total": 0,
+          "status": "no_data",
+          "reason": "no_positions",
+          "matrix": []
         },
-        "missing_prices": []
-      }
+        "missing_prices": [],
+        "missing_prices_total": 0
+      },
+      "ghi_chu": "Dựng từ backend/tests/fixtures/period_boundary_recapitalization.json (TV3), tính đến 2026-10-15. Bán 10 DEMO giá 110 rồi rút 1100 USD nên NAV bằng 0. Lợi suất 10-15 là 0.00 vì NAV phiên trước dương và dòng vốn −1100 đã được trừ. Vì NAV bằng 0 nên tỷ trọng và ma trận là no_data với no_positions; tỷ trọng tiền mặt là null, không phải 0%. Kỳ này chưa chạm đợt nạp 10-16 nên max drawdown tính được 0.00; kỳ bao cả 10-16 sẽ trả null."
+    },
+    {
+      "name": "Ngày kỳ không hợp lệ",
+      "operationId": "getRisk",
+      "status": 422,
+      "response": {
+        "error": {
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
+          "details": [
+            {
+              "field": "period",
+              "code": "invalid_choice",
+              "message": "Kỳ phải là 1M, 3M, 6M, YTD, 1Y hoặc ALL."
+            }
+          ],
+          "request_id": "req_01JCAAAAD7"
+        }
+      },
+      "ghi_chu": "Kỳ ngoài danh sách trả 422 invalid_choice ở đúng trường period. Ví dụ này không có ghi_chu số liệu vì không có kết quả tính."
+    },
+    {
+      "name": "as_of sai định dạng",
+      "operationId": "getRisk",
+      "status": 422,
+      "response": {
+        "error": {
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
+          "details": [
+            {
+              "field": "as_of",
+              "code": "invalid_format",
+              "message": "as_of phải có dạng YYYY-MM-DD."
+            }
+          ],
+          "request_id": "req_01JCAAAAD8"
+        }
+      },
+      "ghi_chu": "Chuỗi không đúng YYYY-MM-DD trả 422 invalid_format ở trường as_of. Cùng quy tắc với AsOf."
+    },
+    {
+      "name": "as_of trước 2015-01-01",
+      "operationId": "getRisk",
+      "status": 422,
+      "response": {
+        "error": {
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
+          "details": [
+            {
+              "field": "as_of",
+              "code": "out_of_range",
+              "message": "as_of không được trước 2015-01-01."
+            }
+          ],
+          "request_id": "req_01JCAAAAD9"
+        }
+      },
+      "ghi_chu": "Ngày trước 2015-01-01 trả 422 out_of_range ở trường as_of, theo AsOf."
+    },
+    {
+      "name": "Danh mục không thuộc về người dùng",
+      "operationId": "getRisk",
+      "status": 404,
+      "response": {
+        "error": {
+          "code": "not_found",
+          "message": "Không tìm thấy tài nguyên.",
+          "details": [],
+          "request_id": "req_01JCAAAAD6"
+        }
+      },
+      "ghi_chu": "Không phân biệt với danh mục không tồn tại, theo quy ước chung của NotFound."
     }
   ]
 }

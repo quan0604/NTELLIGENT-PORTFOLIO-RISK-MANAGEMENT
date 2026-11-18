@@ -1617,11 +1617,28 @@ paths:
     get:
       tags: [analytics]
       operationId: getRisk
-      summary: Volatility, Sharpe, Maximum Drawdown, tương quan và tập trung vốn
+      summary: Volatility, Sharpe, Maximum Drawdown, tập trung vốn và tương quan
       description: |
-        Mỗi chỉ số là một `Metric` có đơn vị, trạng thái và số quan sát. Volatility và Sharpe cần ít nhất
-        20 lợi suất hợp lệ. Tương quan Pearson cần ít nhất 20 cặp lợi suất cùng phiên. Chỉ số cần phương
-        sai dương trả `status: undefined`, `reason: zero_variance` khi mẫu đứng yên.
+        Mỗi chỉ số là một `Metric` có đơn vị, trạng thái, lý do và số quan sát. Chỉ số không đủ mẫu trả `value: null`, không bịa giá trị.
+
+        Ngưỡng mẫu: Volatility và Sharpe cần ít nhất 20 lợi suất ngày hợp lệ (`observations` từ 20). Ô tương quan cần ít nhất 20 cặp lợi suất cùng phiên. Mẫu đủ mà phương sai bằng 0 thì trả `status: undefined`, `reason: zero_variance`.
+
+        Trạng thái cấp phản hồi `data_status` là một trong ba giá trị, theo thứ tự ưu tiên `no_data` rồi `missing_prices` rồi `ok`:
+        - `no_data`: danh mục chưa có giao dịch đến `as_of`.
+        - `missing_prices`: có ít nhất một cặp (mã, ngày) thiếu giá cho mã đang nắm giữ trong kỳ. `missing_prices` không rỗng và `missing_prices_total` là tổng số cặp; danh sách giữ tối đa 200 phần tử.
+        - `ok`: còn lại. Thiếu mẫu hay phương sai bằng 0 không làm `data_status` đổi; chúng nằm ở trạng thái từng chỉ số.
+
+        Tham số cố định: `annualization_days` là 252; `risk_free_rate` là `"0.00"`, nghĩa là phần trăm một năm. Mọi phần trăm và tỷ số là chuỗi đúng hai chữ số thập phân, làm tròn `ROUND_HALF_UP` đúng một lần ở biên API.
+
+        Nguồn giá: `price_source` là nhãn nguồn, `null` khi kỳ không có giá. `is_simulated` là `true` khi giá là dữ liệu mô phỏng hoặc fixture. Quy tắc máy chủ: `price_source` là `null` thì `is_simulated` là `false`.
+
+        Tương quan: `symbols` là mã đang nắm giữ, sắp tăng dần, tối đa 20 mã; `symbols_total` là tổng số mã. `matrix` vuông theo `symbols`. Trạng thái ma trận: `no_data` khi không có mã nào; `insufficient_data` khi có ô thiếu mẫu; `undefined` khi có ô phương sai 0 và không có ô thiếu mẫu; `ok` khi mọi ô đủ mẫu và có phương sai dương.
+
+        Tập trung vốn tính tại `as_of`. `observations` của tỷ trọng là 1 khi tính được, `null` khi không. Khi không có vị thế hoặc NAV bằng 0, `largest_position` và `cash_weight` là `no_data` với `reason: no_positions`, và `cash_weight` không được là `0.00` thay cho `null`. Nếu NAV dương chỉ có tiền mặt, `cash_weight` là `100.00`.
+
+        Max drawdown: chỉ số bắt đầu từ 100 tại điểm gốc (phiên ngay trước đầu kỳ). Khoảng trống giá hoặc NAV gốc không dương làm chỉ số không liên tục, khi đó trả `null` với `missing_prices` hoặc `no_nav_baseline`. `observations` là số điểm chỉ số, gồm điểm gốc.
+
+        Tham số `period` và `as_of`: xem `Period` và `AsOf`. `period` ngoài danh sách trả 422 `invalid_choice`. `as_of` sai định dạng trả 422 `invalid_format`, trước 2015-01-01 hoặc sau hôm nay trả 422 `out_of_range`.
       x-status: planned
       x-task: T14
       security:
@@ -1636,63 +1653,97 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RiskAnalytics"
+                # ghi_chu: Dựng từ backend/tests/fixtures/risk_sharpe_nonzero_mean_20.json (TV3). Tính lại bằng Decimal: 20 lợi
+                #   suất hợp lệ xen kẽ +1,00% và −0,50%, trung bình 0,0025. Độ lệch chuẩn mẫu s ≈ 0,0076948, Volatility
+                #   = s·√252·100 ≈ 12,2152 → 12.22. Sharpe = 0,0025/s·√252 ≈ 5,1575 → 5.16. Max drawdown 0.50 vì mỗi
+                #   nhịp giảm là −0,50% từ đỉnh. Danh mục chỉ có AAA, không có tiền mặt, nên tập trung 100.00 và tiền
+                #   mặt 0.00. Ma trận 1×1, ô đường chéo 20 quan sát, phương sai dương, hệ số 1.00. Giá là dữ liệu mô
+                #   phỏng nên is_simulated là true.
               example:
-                portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
-                as_of: "2026-10-15"
-                period: {type: ALL, start: "2026-10-13", end: "2026-10-15"}
-                price_source: fixture
-                data_status: insufficient_data
-                parameters:
-                  annualization_days: 252
-                  risk_free_rate: "0.00"
-                metrics:
-                  volatility:
-                    value: null
-                    unit: percent
-                    status: insufficient_data
-                    reason: insufficient_observations
-                    observations: 2
-                  sharpe:
-                    value: null
-                    unit: ratio
-                    status: insufficient_data
-                    reason: insufficient_observations
-                    observations: 2
-                  max_drawdown:
-                    value: "0.20"
-                    unit: percent
-                    status: ok
-                    reason: null
-                    observations: 3
-                concentration:
-                  largest_position:
-                    value: "32.82"
-                    unit: percent
-                    status: ok
-                    reason: null
-                    observations: 1
-                  cash_weight:
-                    value: "67.18"
-                    unit: percent
-                    status: ok
-                    reason: null
-                    observations: 1
-                correlation:
-                  symbols: [DEMO]
-                  status: insufficient_data
-                  reason: insufficient_observations
-                  matrix:
-                    - - value: null
-                        status: insufficient_data
-                        reason: insufficient_observations
-                        observations: 2
-                        unit: ratio
-                        missing_prices: []
-                missing_prices: []
+                {
+                  "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+                  "as_of": "2026-11-10",
+                  "period": {
+                    "type": "1M",
+                    "start": "2026-10-14",
+                    "end": "2026-11-10"
+                  },
+                  "price_source": "fixture",
+                  "is_simulated": true,
+                  "data_status": "ok",
+                  "parameters": {
+                    "annualization_days": 252,
+                    "risk_free_rate": "0.00"
+                  },
+                  "metrics": {
+                    "volatility": {
+                      "value": "12.22",
+                      "unit": "percent",
+                      "status": "ok",
+                      "reason": null,
+                      "observations": 20
+                    },
+                    "sharpe": {
+                      "value": "5.16",
+                      "unit": "ratio",
+                      "status": "ok",
+                      "reason": null,
+                      "observations": 20
+                    },
+                    "max_drawdown": {
+                      "value": "0.50",
+                      "unit": "percent",
+                      "status": "ok",
+                      "reason": null,
+                      "observations": 21
+                    }
+                  },
+                  "concentration": {
+                    "largest_position": {
+                      "value": "100.00",
+                      "unit": "percent",
+                      "status": "ok",
+                      "reason": null,
+                      "observations": 1
+                    },
+                    "cash_weight": {
+                      "value": "0.00",
+                      "unit": "percent",
+                      "status": "ok",
+                      "reason": null,
+                      "observations": 1
+                    }
+                  },
+                  "correlation": {
+                    "symbols": [
+                      "AAA"
+                    ],
+                    "symbols_total": 1,
+                    "status": "ok",
+                    "reason": null,
+                    "matrix": [
+                      [
+                        {
+                          "value": "1.00",
+                          "status": "ok",
+                          "reason": null,
+                          "observations": 20,
+                          "unit": "ratio",
+                          "missing_prices": [],
+                          "rho_raw": "1"
+                        }
+                      ]
+                    ]
+                  },
+                  "missing_prices": [],
+                  "missing_prices_total": 0
+                }
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "404":
           $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
 
   # --------------------------------------------------------------- prices
   /api/v1/prices/status:
@@ -1764,44 +1815,9 @@ paths:
       operationId: adminListUsers
       summary: Danh sách tài khoản
       description: |
-        Chỉ thông tin tài khoản. **Không có** endpoint quản trị đọc danh mục hay giao dịch của người
-        dùng, đúng bản tóm tắt đồ án.
-      x-status: planned
-      x-task: T14
-      security:
-        - cookieAuth: []
-      responses:
-        "200":
-          description: Danh sách tài khoản.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items]
-                properties:
-                  items:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/AdminUser"
-              example:
-                items:
-                  - id: 6b1f0d0e-3b52-4c1c-9d10-2f0f6f2a7a01
-                    email: an.nguyen@example.com
-                    display_name: An Nguyễn
-                    role: user
-                    is_active: true
-                    created_at: "2026-10-13T09:00:00Z"
-                    last_login_at: "2026-10-15T09:00:00Z"
-        "401":
-          $ref: "#/components/responses/Unauthenticated"
-        "403":
-          $ref: "#/components/responses/Forbidden"
+        Chỉ quản trị viên (`role: admin`). Chỉ thông tin tài khoản. **Không có** endpoint quản trị đọc danh mục hay giao dịch của người dùng, đúng bản tóm tắt đồ án.
 
-  /api/v1/admin/audit-logs:
-    get:
-      tags: [admin]
-      operationId: adminListAuditLogs
-      summary: Nhật ký vận hành
+        Sắp xếp mới nhất trước theo `created_at`. Phân trang bằng `limit` và `offset`. Các bộ lọc kết hợp bằng VÀ. Không trả `password_hash` hay trường nào ngoài `AdminUser`.
       x-status: planned
       x-task: T14
       security:
@@ -1809,17 +1825,122 @@ paths:
       parameters:
         - name: limit
           in: query
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 500
-            default: 100
+          required: false
+          description: Từ 1 đến 100, mặc định 20. Ngoài khoảng trả 422 `out_of_range`.
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
         - name: offset
           in: query
-          schema:
-            type: integer
-            minimum: 0
-            default: 0
+          required: false
+          description: Từ 0 đến 100000000, mặc định 0. Ngoài khoảng trả 422 `out_of_range`.
+          schema: {type: integer, minimum: 0, maximum: 100000000, default: 0}
+        - name: q
+          in: query
+          required: false
+          description: Tìm không phân biệt hoa thường trong `email` và `display_name`. Tối đa 100 ký tự, dài hơn trả 422 `out_of_range`.
+          schema: {type: string, maxLength: 100}
+        - name: role
+          in: query
+          required: false
+          description: "`user` hoặc `admin`. Giá trị khác trả 422 `invalid_choice`."
+          schema: {type: string, enum: [user, admin]}
+        - name: is_active
+          in: query
+          required: false
+          description: "`true` hoặc `false`. Giá trị khác trả 422 `invalid_format`."
+          schema: {type: boolean}
+      responses:
+        "200":
+          description: Trang tài khoản, mới nhất trước.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [total, limit, offset, items]
+                properties:
+                  total: {type: integer, minimum: 0}
+                  limit: {type: integer}
+                  offset: {type: integer}
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AdminUser"
+                # ghi_chu: Dữ liệu tài khoản là minh họa, không có số liệu tính toán.
+              example:
+                {
+                  "total": 1,
+                  "limit": 20,
+                  "offset": 0,
+                  "items": [
+                    {
+                      "id": "6b1f0d0e-3b52-4c1c-9d10-2f0f6f2a7a01",
+                      "email": "an.nguyen@example.com",
+                      "display_name": "An Nguyễn",
+                      "role": "user",
+                      "is_active": true,
+                      "created_at": "2026-10-13T09:00:00Z",
+                      "last_login_at": "2026-10-15T09:00:00Z",
+                      "locked_until": null
+                    }
+                  ]
+                }
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/admin/audit-logs:
+    get:
+      tags: [admin]
+      operationId: adminListAuditLogs
+      summary: Nhật ký vận hành
+      description: |
+        Chỉ quản trị viên. Mới nhất trước theo `occurred_at`, rồi theo `id`. `limit` từ 1 đến 200, mặc định 50. `offset` từ 0 đến 100000000, mặc định 0.
+
+        Bộ lọc: `action` khớp đúng chuỗi; `actor_user_id` và `entity_type` khớp đúng; `occurred_from` và `occurred_to` là ngày `YYYY-MM-DD`, hai đầu bao gồm, theo ngày UTC của `occurred_at`. `occurred_from` lớn hơn `occurred_to` trả 422 `out_of_range` ở `occurred_to`.
+
+        Không trả `ip_address` hay `details`, dù có trong bảng `audit_logs`.
+      x-status: planned
+      x-task: T14
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: Từ 1 đến 200, mặc định 50. Ngoài khoảng trả 422 `out_of_range`.
+          schema: {type: integer, minimum: 1, maximum: 200, default: 50}
+        - name: offset
+          in: query
+          required: false
+          description: Từ 0 đến 100000000, mặc định 0.
+          schema: {type: integer, minimum: 0, maximum: 100000000, default: 0}
+        - name: action
+          in: query
+          required: false
+          description: Khớp đúng chuỗi, xem `AuditLog.action`.
+          schema: {type: string, maxLength: 64}
+        - name: actor_user_id
+          in: query
+          required: false
+          description: Mã người thực hiện.
+          schema: {type: string}
+        - name: entity_type
+          in: query
+          required: false
+          description: Khớp đúng loại đối tượng.
+          schema: {type: string, maxLength: 64}
+        - name: occurred_from
+          in: query
+          required: false
+          description: Ngày bắt đầu, bao gồm. Sai định dạng trả 422 `invalid_format`.
+          schema: {type: string, format: date, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}
+        - name: occurred_to
+          in: query
+          required: false
+          description: Ngày kết thúc, bao gồm. Sai định dạng trả 422 `invalid_format`.
+          schema: {type: string, format: date, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}
       responses:
         "200":
           description: Trang nhật ký, mới nhất trước.
@@ -1827,28 +1948,40 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [total, items]
+                required: [total, limit, offset, items]
                 properties:
-                  total:
-                    type: integer
+                  total: {type: integer, minimum: 0}
+                  limit: {type: integer}
+                  offset: {type: integer}
                   items:
                     type: array
                     items:
                       $ref: "#/components/schemas/AuditLog"
+                # ghi_chu: Dữ liệu nhật ký là minh họa. Không có ip_address hay details trong phản hồi.
               example:
-                total: 1
-                items:
-                  - id: 101
-                    occurred_at: "2026-10-15T09:00:00Z"
-                    actor_user_id: 6b1f0d0e-3b52-4c1c-9d10-2f0f6f2a7a01
-                    action: auth.login_succeeded
-                    entity_type: user
-                    entity_id: 6b1f0d0e-3b52-4c1c-9d10-2f0f6f2a7a01
-                    request_id: req_01JCAAAAA9
+                {
+                  "total": 1,
+                  "limit": 50,
+                  "offset": 0,
+                  "items": [
+                    {
+                      "id": 214,
+                      "occurred_at": "2026-10-16T07:55:00Z",
+                      "actor_user_id": null,
+                      "actor_email": null,
+                      "action": "auth.login_failed",
+                      "entity_type": "user",
+                      "entity_id": null,
+                      "request_id": "req_01JCBBBBB1"
+                    }
+                  ]
+                }
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
 
   # ---------------------------------------------------------------- admin
   /api/v1/admin/price-sync-runs:
@@ -2274,9 +2407,6 @@ components:
       description: Ngày phiên `YYYY-MM-DD`.
     UserId:
       type: string
-    DataStatus:
-      type: string
-      enum: [ok, missing_prices, insufficient_data, undefined, no_data]
     ReasonCode:
       type: [string, "null"]
       enum:
@@ -2285,35 +2415,26 @@ components:
         - zero_variance
         - no_nav_baseline
         - no_transactions
+        - no_positions
         - null
     CorrelationCell:
       type: object
       description: |
-        Một ô của ma trận tương quan, áp dụng cho mọi ô kể cả đường chéo. Hệ số là đơn vị `ratio`, trong
-        khoảng -1 đến 1.
+        Một ô của ma trận tương quan, áp dụng cho mọi ô kể cả đường chéo. Hệ số là đơn vị `ratio`, trong khoảng -1 đến 1.
 
-        Quy tắc, kiểm tra ngưỡng trước phương sai:
+        Quy tắc, kiểm tra ngưỡng mẫu trước phương sai:
 
-        - Dưới 20 quan sát: `value` là null, `status` là `insufficient_data`, `reason` là
-          `insufficient_observations`.
-        - Từ 20 quan sát, chuỗi có phương sai 0: `value` là null, `status` là `undefined`, `reason` là
-          `zero_variance`.
-        - Từ 20 quan sát, phương sai dương: `value` là chuỗi ratio, `status` là `ok`, `reason` là null.
+        - Dưới 20 quan sát: `value` là null, `status` là `insufficient_data`, `reason` là `insufficient_observations`.
+        - Từ 20 quan sát, chuỗi có phương sai 0: `value` là null, `status` là `undefined`, `reason` là `zero_variance`.
+        - Từ 20 quan sát, phương sai dương: `value` là chuỗi ratio hai chữ số, `status` là `ok`, `reason` là null.
 
-        `observations` là số cặp lợi suất hợp lệ. Ở đường chéo, đó là số lợi suất hợp lệ của chính mã đó.
-        `missing_prices` của ô liệt kê các cặp (mã, ngày) thiếu giá liên quan đến ô. Danh sách không rỗng
-        không đổi `status`: đường chéo có `missing_prices` không rỗng vẫn `ok` nếu còn đủ 20 quan sát. Đường
-        chéo không có quy tắc riêng. `missing_prices` cấp `RiskAnalytics` là tổng hợp của toàn bộ ma trận.
-
-        Ô chỉ nhận ba trạng thái `ok`, `insufficient_data` và `undefined`. Thiếu giá không tạo trạng thái
-        riêng cho ô: nó làm giảm số quan sát, và khi dưới 20 thì ô là `insufficient_data`. Trạng thái
-        `missing_prices` và `no_data` chỉ dùng ở cấp toàn bộ ma trận và cấp `RiskAnalytics`.
+        `observations` là số cặp lợi suất hợp lệ. Ở đường chéo, đó là số lợi suất hợp lệ của chính mã đó. `missing_prices` của ô liệt kê các cặp (mã, ngày) thiếu giá liên quan đến ô. Danh sách không rỗng không đổi `status`, vì thiếu giá chỉ làm giảm số quan sát. Ô không có trạng thái `missing_prices` hay `no_data`; hai trạng thái này không dùng ở cấp ma trận.
       required: [value, status, reason, observations, unit, missing_prices]
       properties:
         value:
           type: [string, "null"]
-          pattern: '^-?\d+(\.\d+)?$'
-          description: Hệ số dạng chuỗi thập phân, `null` khi ô chưa tính được.
+          pattern: '^-?[0-9]+\.[0-9]{2}$'
+          description: Hệ số dạng chuỗi hai chữ số, `null` khi ô chưa tính được.
         status:
           type: string
           enum: [ok, insufficient_data, undefined]
@@ -2789,16 +2910,74 @@ components:
       properties:
         value:
           type: [string, "null"]
-          pattern: '^-?\d+(\.\d+)?$'
+          pattern: '^-?[0-9]+\.[0-9]{2}$'
+          description: Chuỗi hai chữ số thập phân, làm tròn `ROUND_HALF_UP` đúng một lần ở biên API.
         unit:
           $ref: "#/components/schemas/Unit"
         status:
-          $ref: "#/components/schemas/DataStatus"
+          type: string
+          enum: [ok, insufficient_data, undefined, missing_prices, no_data]
         reason:
           $ref: "#/components/schemas/ReasonCode"
         observations:
           type: [integer, "null"]
-          description: Số quan sát đã dùng.
+          minimum: 0
+          description: Số quan sát đã dùng. `null` khi chỉ số không tính được từ quan sát.
+      allOf:
+        - if:
+            properties:
+              status:
+                const: ok
+          then:
+            properties:
+              value:
+                type: string
+              reason:
+                type: "null"
+        - if:
+            properties:
+              status:
+                const: insufficient_data
+          then:
+            properties:
+              value:
+                type: "null"
+              reason:
+                const: insufficient_observations
+              observations:
+                maximum: 19
+        - if:
+            properties:
+              status:
+                const: undefined
+          then:
+            properties:
+              value:
+                type: "null"
+              reason:
+                const: zero_variance
+              observations:
+                minimum: 20
+        - if:
+            properties:
+              status:
+                const: missing_prices
+          then:
+            properties:
+              value:
+                type: "null"
+              reason:
+                const: missing_prices
+        - if:
+            properties:
+              status:
+                const: no_data
+          then:
+            properties:
+              value:
+                type: "null"
+              reason:
+                enum: [no_positions, no_transactions, no_nav_baseline]
     Period:
       type: object
       required: [type, start, end]
@@ -3414,7 +3593,7 @@ components:
 
     RiskAnalytics:
       type: object
-      required: [portfolio_id, as_of, period, price_source, data_status, parameters, metrics, concentration, correlation, missing_prices]
+      required: [portfolio_id, as_of, period, price_source, is_simulated, data_status, parameters, metrics, concentration, correlation, missing_prices, missing_prices_total]
       properties:
         portfolio_id:
           type: string
@@ -3423,9 +3602,16 @@ components:
         period:
           $ref: "#/components/schemas/Period"
         price_source:
-          type: string
+          type: [string, "null"]
+          description: Nhãn nguồn giá, ví dụ `fixture`. `null` khi kỳ không có giá.
+        is_simulated:
+          type: boolean
+          description: "`true` khi giá là dữ liệu mô phỏng hoặc fixture. `false` khi không có giá."
         data_status:
-          $ref: "#/components/schemas/DataStatus"
+          type: string
+          enum: [ok, missing_prices, no_data]
+          description: |
+            Trạng thái cấp phản hồi, theo thứ tự ưu tiên `no_data` rồi `missing_prices` rồi `ok`. Thiếu mẫu và phương sai bằng 0 không đưa vào đây; chúng nằm ở trạng thái từng chỉ số.
         parameters:
           type: object
           required: [annualization_days, risk_free_rate]
@@ -3435,7 +3621,8 @@ components:
               const: 252
             risk_free_rate:
               type: string
-              description: Phần trăm một năm. Mặc định `"0.00"` cho demo.
+              const: "0.00"
+              description: Phần trăm một năm, cố định `"0.00"` cho bản demo.
         metrics:
           type: object
           required: [volatility, sharpe, max_drawdown]
@@ -3456,27 +3643,123 @@ components:
               $ref: "#/components/schemas/Metric"
         correlation:
           type: object
-          required: [symbols, status, reason, matrix]
+          required: [symbols, symbols_total, status, reason, matrix]
           properties:
             symbols:
               type: array
+              maxItems: 20
               items:
                 type: string
+              description: Mã đang nắm giữ, sắp tăng dần, tối đa 20 mã.
+            symbols_total:
+              type: integer
+              minimum: 0
             status:
-              $ref: "#/components/schemas/DataStatus"
+              type: string
+              enum: [ok, insufficient_data, undefined, no_data]
+              description: Trạng thái ma trận, xem mô tả của `getRisk`.
             reason:
               $ref: "#/components/schemas/ReasonCode"
             matrix:
               type: array
-              description: Ma trận vuông theo thứ tự `symbols`, mỗi phần tử là một `CorrelationCell` và áp dụng cùng quy tắc ngưỡng 20 quan sát cho mọi ô, kể cả đường chéo. Ô không đủ điều kiện có `value` là null kèm `status` và `reason`. `[]` chỉ khi danh mục không có mã nào.
+              description: Ma trận vuông theo thứ tự `symbols`, mỗi phần tử là một `CorrelationCell`. `[]` khi không có mã nào.
               items:
                 type: array
                 items:
                   $ref: "#/components/schemas/CorrelationCell"
+          allOf:
+            - if:
+                properties:
+                  status:
+                    const: no_data
+              then:
+                properties:
+                  symbols:
+                    maxItems: 0
+                  matrix:
+                    maxItems: 0
+            - if:
+                properties:
+                  status:
+                    const: ok
+              then:
+                properties:
+                  matrix:
+                    items:
+                      items:
+                        properties:
+                          status:
+                            const: ok
         missing_prices:
           type: array
+          maxItems: 200
           items:
             $ref: "#/components/schemas/MissingPrice"
+        missing_prices_total:
+          type: integer
+          minimum: 0
+      allOf:
+        - if:
+            required: [data_status]
+            properties:
+              data_status:
+                const: missing_prices
+          then:
+            properties:
+              missing_prices:
+                minItems: 1
+              missing_prices_total:
+                minimum: 1
+        - if:
+            required: [data_status]
+            properties:
+              data_status:
+                const: ok
+          then:
+            properties:
+              missing_prices:
+                maxItems: 0
+              missing_prices_total:
+                const: 0
+        - if:
+            required: [price_source]
+            properties:
+              price_source:
+                const: null
+          then:
+            properties:
+              is_simulated:
+                const: false
+        - if:
+            required: [is_simulated]
+            properties:
+              is_simulated:
+                const: true
+          then:
+            properties:
+              price_source:
+                type: string
+        - properties:
+            metrics:
+              properties:
+                volatility:
+                  if:
+                    properties:
+                      status:
+                        const: ok
+                  then:
+                    properties:
+                      observations:
+                        minimum: 20
+                sharpe:
+                  if:
+                    properties:
+                      status:
+                        const: ok
+                  then:
+                    properties:
+                      observations:
+                        minimum: 20
 
     # ---- giá và quản trị
     PriceStatus:
@@ -3631,12 +3914,15 @@ components:
 
     AdminUser:
       type: object
-      required: [id, email, display_name, role, is_active, created_at, last_login_at]
+      description: Hồ sơ tài khoản cho quản trị. Không có `password_hash` và không có trường nào khác ngoài danh sách này.
+      additionalProperties: false
+      required: [id, email, display_name, role, is_active, created_at, last_login_at, locked_until]
       properties:
         id:
           type: string
         email:
           type: string
+          format: email
         display_name:
           type: string
         role:
@@ -3650,9 +3936,15 @@ components:
         last_login_at:
           type: [string, "null"]
           format: date-time
+        locked_until:
+          type: [string, "null"]
+          format: date-time
+          description: Thời điểm hết khóa tạm sau nhiều lần đăng nhập sai. `null` khi không bị khóa tạm. Khác `is_active`.
     AuditLog:
       type: object
-      required: [id, occurred_at, actor_user_id, action, entity_type, entity_id, request_id]
+      description: Một dòng nhật ký. Không có `ip_address` và `details`, dù có trong bảng `audit_logs`.
+      additionalProperties: false
+      required: [id, occurred_at, actor_user_id, actor_email, action, entity_type, entity_id, request_id]
       properties:
         id:
           type: integer
@@ -3661,9 +3953,12 @@ components:
           format: date-time
         actor_user_id:
           type: [string, "null"]
+        actor_email:
+          type: [string, "null"]
+          description: Lấy từ `users.email` qua `actor_user_id`. `null` khi không có người thực hiện hoặc tài khoản đã bị xóa.
         action:
           type: string
-          description: "Ví dụ: `auth.login_succeeded`, `auth.login_failed`, `portfolio.created`, `transaction.created`, `price_sync.started`."
+          description: "Khớp đúng khi lọc. Các giá trị hiện có: `auth.registered`, `auth.login_succeeded`, `auth.login_failed`, `auth.login_locked`, `auth.logout`, `risk_profile.saved`, `portfolio.created`, `portfolio.updated`, `transaction.created`, `price_sync.started`, `price_sync.finished`. Danh sách này cần đối chiếu với các nhánh chưa gộp."
         entity_type:
           type: [string, "null"]
         entity_id:
