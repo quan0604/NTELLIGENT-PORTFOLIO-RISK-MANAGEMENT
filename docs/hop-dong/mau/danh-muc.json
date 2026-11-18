@@ -1,0 +1,135 @@
+{
+  "mo_ta": "Phản hồi mẫu cho danh mục (T05). Kịch bản hai người dùng: An (6b1f0d0e...) có danh mục 0d6f2b0a..., Bình (9a2c7f10...) không thấy danh mục của An và nhận 404 khi gọi trực tiếp bằng định danh đó.",
+  "examples": [
+    {
+      "name": "Người dùng mới chưa có danh mục",
+      "operationId": "listPortfolios",
+      "status": 200,
+      "response": {"items": []}
+    },
+    {
+      "name": "Tạo danh mục",
+      "operationId": "createPortfolio",
+      "status": 201,
+      "request": {
+        "name": "Danh mục dài hạn",
+        "description": "Cổ phiếu và ETF nắm giữ nhiều năm"
+      },
+      "response": {
+        "id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "name": "Danh mục dài hạn",
+        "description": "Cổ phiếu và ETF nắm giữ nhiều năm",
+        "base_currency": "USD",
+        "transaction_count": 0,
+        "created_at": "2026-10-13T09:00:00Z",
+        "updated_at": "2026-10-13T09:00:00Z"
+      }
+    },
+    {
+      "name": "Tạo danh mục trùng tên",
+      "operationId": "createPortfolio",
+      "status": 409,
+      "request": {"name": "danh mục dài hạn"},
+      "response": {
+        "error": {
+          "code": "portfolio_name_taken",
+          "message": "Bạn đã có danh mục với tên này.",
+          "details": [],
+          "request_id": "req_01JCAAAAA5"
+        }
+      }
+    },
+    {
+      "name": "Tạo danh mục thiếu tên",
+      "operationId": "createPortfolio",
+      "status": 422,
+      "request": {"description": "Không có tên"},
+      "response": {
+        "error": {
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
+          "details": [
+            {"field": "name", "code": "required", "message": "Tên danh mục là bắt buộc."}
+          ],
+          "request_id": "req_01JCAAAAB6"
+        }
+      }
+    },
+    {
+      "name": "Tạo danh mục có ký tự điều khiển trong tên",
+      "operationId": "createPortfolio",
+      "status": 422,
+      "request": {"name": "Danh\u0001mục"},
+      "response": {
+        "error": {
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
+          "details": [
+            {"field": "name", "code": "invalid_characters", "message": "Giá trị chứa ký tự không hợp lệ."}
+          ],
+          "request_id": "req_01JCAAAAB7"
+        }
+      }
+    },
+    {
+      "name": "Danh sách sau khi có giao dịch",
+      "operationId": "listPortfolios",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+            "name": "Danh mục dài hạn",
+            "description": "Cổ phiếu và ETF nắm giữ nhiều năm",
+            "base_currency": "USD",
+            "transaction_count": 3,
+            "created_at": "2026-10-13T09:00:00Z",
+            "updated_at": "2026-10-15T09:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Chi tiết danh mục của chính mình",
+      "operationId": "getPortfolio",
+      "status": 200,
+      "response": {
+        "id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "name": "Danh mục dài hạn",
+        "description": "Cổ phiếu và ETF nắm giữ nhiều năm",
+        "base_currency": "USD",
+        "transaction_count": 3,
+        "created_at": "2026-10-13T09:00:00Z",
+        "updated_at": "2026-10-15T09:00:00Z"
+      }
+    },
+    {
+      "name": "Bình gọi danh mục của An (hoặc định danh không tồn tại)",
+      "operationId": "getPortfolio",
+      "status": 404,
+      "response": {
+        "error": {
+          "code": "not_found",
+          "message": "Không tìm thấy tài nguyên.",
+          "details": [],
+          "request_id": "req_01JCAAAAB5"
+        }
+      }
+    },
+    {
+      "name": "Đổi tên danh mục",
+      "operationId": "updatePortfolio",
+      "status": 200,
+      "request": {"name": "Danh mục hưu trí"},
+      "response": {
+        "id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "name": "Danh mục hưu trí",
+        "description": "Cổ phiếu và ETF nắm giữ nhiều năm",
+        "base_currency": "USD",
+        "transaction_count": 3,
+        "created_at": "2026-10-13T09:00:00Z",
+        "updated_at": "2026-10-16T09:00:00Z"
+      }
+    }
+  ]
+}

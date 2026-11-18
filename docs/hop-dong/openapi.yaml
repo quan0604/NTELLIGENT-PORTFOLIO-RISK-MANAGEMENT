@@ -1,0 +1,3672 @@
+openapi: 3.1.0
+info:
+  title: Intelligent Portfolio & Risk Management API
+  version: 0.1.0-t02
+  summary: Hợp đồng API bản đầu (T02), chờ TV1 và TV3 rà.
+  description: |
+    Hợp đồng giữa giao diện, backend và phần phân tích. Soạn bởi TV2 ở T02.
+
+    ## Trạng thái endpoint
+
+    Mỗi thao tác có hai trường mở rộng:
+
+    - `x-status`: `implemented` là đang chạy trong sườn, `planned` là thiết kế chưa có mã.
+    - `x-task`: task triển khai (T05, T08, T11, T14).
+
+    Hiện `GET /api/v1/health` và 10 thao tác xác thực, hồ sơ, danh mục (T05) là `implemented`. Phần còn lại
+    `planned`, TV1 dựng giao diện từ ví dụ trong file này và trong `docs/hop-dong/mau/`, rồi nối API thật
+    khi TV2 bàn giao từng đợt.
+
+    ## Quy ước chung
+
+    | Chủ đề | Quy ước |
+    |---|---|
+    | Tiền tố | `/api/v1`. |
+    | Định danh | Chuỗi mờ (opaque). Giao diện không suy ra ý nghĩa từ nội dung. Ví dụ dùng UUID. |
+    | Ngày phiên | `YYYY-MM-DD`, lịch giao dịch Mỹ (XNYS). |
+    | Thời điểm | RFC 3339 UTC, ví dụ `2026-10-15T14:30:00Z`. |
+    | Tiền và số lượng | Chuỗi thập phân, ví dụ `"1097.00"`. Không bao giờ là số JSON để tránh sai số. |
+    | Giá trị chưa tính được | `null`, kèm `status` và `reason`. |
+    | Đơn vị chỉ số | Trường `unit`: `usd` (đô la Mỹ), `percent` (điểm phần trăm, `"25.00"` là 25%), `ratio` (tỷ số không đơn vị, ví dụ Sharpe và tương quan), `count` (số đếm). **Đơn vị phần trăm và dấu của drawdown chờ TV3 xác nhận ở T03.** |
+    | Phiên | Cookie `ipr_session` (HttpOnly, Secure, SameSite=Lax). Yêu cầu ghi có phiên gửi thêm header `X-CSRF-Token`. |
+    | Lỗi | Một hình dạng duy nhất: `{"error": {"code", "message", "details", "request_id"}}`. Giao diện rẽ nhánh theo `code`. |
+
+    ## Trạng thái dữ liệu phân tích
+
+    Mọi phản hồi phân tích mang `data_status`:
+
+    | `data_status` | Ý nghĩa |
+    |---|---|
+    | `ok` | Tính đủ, không thiếu giá. |
+    | `missing_prices` | Có phiên thiếu giá trong kỳ. `missing_prices` liệt kê mã và ngày bị ảnh hưởng. |
+    | `insufficient_data` | Chưa đủ quan sát, ví dụ dưới 20 lợi suất cho Volatility và Sharpe. |
+    | `undefined` | Công thức không xác định, ví dụ phương sai bằng 0. |
+    | `no_data` | Danh mục chưa có giao dịch hoặc chưa có NAV đầu kỳ dương. |
+
+    `reason` bổ sung nguyên nhân: `missing_prices`, `insufficient_observations`, `zero_variance`,
+    `no_nav_baseline`, `no_transactions`.
+  contact:
+    name: TV2 · Backend và tích hợp
+servers:
+  - url: http://127.0.0.1:8000
+    description: Phát triển (Uvicorn). Vite chuyển /api sang đây.
+tags:
+  - name: system
+    description: Kiểm tra dịch vụ.
+  - name: auth
+    description: Đăng ký, đăng nhập, đăng xuất, phiên. **T05.**
+  - name: profile
+    description: Hồ sơ rủi ro của người dùng. **T05.**
+  - name: portfolios
+    description: Danh mục. **T05.**
+  - name: assets
+    description: Danh mục mã tài sản dùng chung. **T08.**
+  - name: transactions
+    description: Sổ giao dịch và nắm giữ. **T08.**
+  - name: analytics
+    description: Định giá, hiệu suất, phân bổ, rủi ro. **T11, T14.**
+  - name: prices
+    description: Trạng thái dữ liệu giá. **T11.**
+  - name: admin
+    description: Vận hành, chỉ quản trị viên. **T14.**
+
+paths:
+  /api/v1/health:
+    get:
+      tags: [system]
+      operationId: getHealth
+      summary: Kiểm tra dịch vụ đang chạy
+      x-status: implemented
+      x-task: sườn
+      security: []
+      responses:
+        "200":
+          description: Dịch vụ sẵn sàng.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+              example: {status: ok}
+
+  # ---------------------------------------------------------------- auth
+  /api/v1/auth/register:
+    post:
+      tags: [auth]
+      operationId: registerUser
+      summary: Đăng ký tài khoản
+      description: |
+        Không cần phiên. Kiểm tra `Origin` thay cho CSRF token. **Đăng ký không tạo phiên.** Thành công
+        trả `201` với thông tin tài khoản, giao diện báo đã tạo tài khoản và mở màn hình đăng nhập.
+        Form chỉ cần email và mật khẩu (xác nhận mật khẩu kiểm tra ở giao diện). Nếu bỏ qua
+        `display_name`, server dùng phần trước dấu `@` của email.
+        Email đã có tài khoản trả `409 email_already_registered`, chấp nhận lộ việc email đã đăng ký
+        vì demo không có xác minh email.
+      x-status: implemented
+      x-task: T05
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+            example:
+              email: an.nguyen@example.com
+              password: matkhau-dai-va-an-toan
+      responses:
+        "201":
+          description: Tài khoản đã tạo. Chưa có phiên, người dùng phải đăng nhập.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterResponse"
+              example:
+                user:
+                  id: 6b1f0d0e-3b52-4c1c-9d10-2f0f6f2a7a01
+                  email: an.nguyen@example.com
+                  display_name: an.nguyen
+                  role: user
+        "409":
+          description: Email đã được đăng ký.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: email_already_registered
+                  message: Email này đã được đăng ký.
+                  details: []
+                  request_id: req_01JCAAAAA1
+        "403":
+          $ref: "#/components/responses/OriginForbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      operationId: loginUser
+      summary: Đăng nhập
+      description: |
+        Sai email và sai mật khẩu trả cùng `invalid_credentials` để không lộ email nào đã đăng ký.
+        Sai quá ngưỡng cấu hình (mặc định 5 lần) thì khóa tạm, trả `429 too_many_attempts` kèm
+        `retry_after_seconds`.
+      x-status: implemented
+      x-task: T05
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+            example:
+              email: an.nguyen@example.com
+              password: matkhau-dai-va-an-toan
+      responses:
+        "200":
+          description: Đăng nhập thành công.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SessionCookie"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSession"
+              example:
+                user:
+                  id: 6b1f0d0e-3b52-4c1c-9d10-2f0f6f2a7a01
+                  email: an.nguyen@example.com
+                  display_name: An Nguyễn
+                  role: user
+                csrf_token: Zq3x1v0c9r8y7t6u5i4o3p2a1s0d9f8g
+                session_expires_at: "2026-10-22T09:00:00Z"
+        "401":
+          description: Sai email hoặc mật khẩu.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: invalid_credentials
+                  message: Email hoặc mật khẩu không đúng.
+                  details: []
+                  request_id: req_01JCAAAAA2
+        "403":
+          $ref: "#/components/responses/OriginForbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          description: Đăng nhập sai quá nhiều lần, tài khoản bị khóa tạm.
+          headers:
+            Retry-After:
+              description: Số giây phải chờ.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: too_many_attempts
+                  message: Đăng nhập sai quá nhiều lần. Thử lại sau.
+                  details: []
+                  retry_after_seconds: 900
+                  request_id: req_01JCAAAAA3
+
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logoutUser
+      summary: Đăng xuất và vô hiệu hóa phiên
+      x-status: implemented
+      x-task: T05
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      responses:
+        "204":
+          description: Phiên đã bị thu hồi. Cookie bị xóa. Dùng lại cookie cũ trả `401 session_expired`.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfFailed"
+
+  /api/v1/auth/me:
+    get:
+      tags: [auth]
+      operationId: getCurrentUser
+      summary: Người dùng hiện tại và CSRF token
+      description: Giao diện gọi khi tải trang để biết đã đăng nhập chưa và lấy lại `csrf_token`.
+      x-status: implemented
+      x-task: T05
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Phiên hợp lệ.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSession"
+              example:
+                user:
+                  id: 6b1f0d0e-3b52-4c1c-9d10-2f0f6f2a7a01
+                  email: an.nguyen@example.com
+                  display_name: An Nguyễn
+                  role: user
+                csrf_token: Zq3x1v0c9r8y7t6u5i4o3p2a1s0d9f8g
+                session_expires_at: "2026-10-22T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  # -------------------------------------------------------------- profile
+  /api/v1/profile/risk:
+    get:
+      tags: [profile]
+      operationId: getRiskProfile
+      summary: Đọc hồ sơ rủi ro của chính mình
+      x-status: implemented
+      x-task: T05
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Hồ sơ rủi ro.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RiskProfile"
+              example:
+                goal: balanced_growth
+                horizon_years: 10
+                volatility_tolerance: medium
+                loss_tolerance_pct: "20.00"
+                liquidity_need: low
+                investment_style: passive
+                risk_category: balanced
+                updated_at: "2026-10-15T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          description: Người dùng chưa lưu hồ sơ rủi ro. Giao diện hiển thị form trống.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: risk_profile_not_set
+                  message: Bạn chưa thiết lập hồ sơ rủi ro.
+                  details: []
+                  request_id: req_01JCAAAAA4
+    put:
+      tags: [profile]
+      operationId: putRiskProfile
+      summary: Tạo hoặc thay hồ sơ rủi ro
+      description: Thay toàn bộ hồ sơ. `risk_category` do server tính, không nhận từ client.
+      x-status: implemented
+      x-task: T05
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RiskProfileInput"
+            example:
+              goal: balanced_growth
+              horizon_years: 10
+              volatility_tolerance: medium
+              loss_tolerance_pct: "20.00"
+              liquidity_need: low
+              investment_style: passive
+      responses:
+        "200":
+          description: Hồ sơ đã lưu.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RiskProfile"
+              example:
+                goal: balanced_growth
+                horizon_years: 10
+                volatility_tolerance: medium
+                loss_tolerance_pct: "20.00"
+                liquidity_need: low
+                investment_style: passive
+                risk_category: balanced
+                updated_at: "2026-10-15T09:05:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfFailed"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  # ----------------------------------------------------------- portfolios
+  /api/v1/portfolios:
+    get:
+      tags: [portfolios]
+      operationId: listPortfolios
+      summary: Danh sách danh mục của chính mình
+      description: "Chỉ trả danh mục thuộc người dùng đăng nhập. Danh sách rỗng là `200` với `items: []`."
+      x-status: implemented
+      x-task: T05
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Danh sách danh mục.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortfolioList"
+              example:
+                items:
+                  - id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                    name: Danh mục dài hạn
+                    description: Cổ phiếu và ETF nắm giữ nhiều năm
+                    base_currency: USD
+                    transaction_count: 3
+                    created_at: "2026-10-13T09:00:00Z"
+                    updated_at: "2026-10-15T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+    post:
+      tags: [portfolios]
+      operationId: createPortfolio
+      summary: Tạo danh mục
+      x-status: implemented
+      x-task: T05
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PortfolioCreate"
+            example:
+              name: Danh mục dài hạn
+              description: Cổ phiếu và ETF nắm giữ nhiều năm
+      responses:
+        "201":
+          description: Danh mục đã tạo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Portfolio"
+              example:
+                id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                name: Danh mục dài hạn
+                description: Cổ phiếu và ETF nắm giữ nhiều năm
+                base_currency: USD
+                transaction_count: 0
+                created_at: "2026-10-13T09:00:00Z"
+                updated_at: "2026-10-13T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfFailed"
+        "409":
+          description: Đã có danh mục cùng tên (không phân biệt hoa thường).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: portfolio_name_taken
+                  message: Bạn đã có danh mục với tên này.
+                  details: []
+                  request_id: req_01JCAAAAA5
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/portfolios/{portfolio_id}:
+    parameters:
+      - $ref: "#/components/parameters/PortfolioId"
+    get:
+      tags: [portfolios]
+      operationId: getPortfolio
+      summary: Chi tiết một danh mục
+      x-status: implemented
+      x-task: T05
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Danh mục.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Portfolio"
+              example:
+                id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                name: Danh mục dài hạn
+                description: Cổ phiếu và ETF nắm giữ nhiều năm
+                base_currency: USD
+                transaction_count: 3
+                created_at: "2026-10-13T09:00:00Z"
+                updated_at: "2026-10-15T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [portfolios]
+      operationId: updatePortfolio
+      summary: Sửa tên hoặc mô tả danh mục
+      description: Chỉ sửa các trường có trong thân yêu cầu. Không đổi được chủ sở hữu hay đồng tiền.
+      x-status: implemented
+      x-task: T05
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PortfolioUpdate"
+            example:
+              name: Danh mục hưu trí
+      responses:
+        "200":
+          description: Danh mục sau khi sửa.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Portfolio"
+              example:
+                id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                name: Danh mục hưu trí
+                description: Cổ phiếu và ETF nắm giữ nhiều năm
+                base_currency: USD
+                transaction_count: 3
+                created_at: "2026-10-13T09:00:00Z"
+                updated_at: "2026-10-16T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfFailed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Tên trùng danh mục khác của cùng người dùng.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: portfolio_name_taken
+                  message: Bạn đã có danh mục với tên này.
+                  details: []
+                  request_id: req_01JCAAAAA6
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  # --------------------------------------------------------------- assets
+  /api/v1/assets:
+    get:
+      tags: [assets]
+      operationId: listAssets
+      summary: Tìm mã tài sản dùng chung
+      description: Dùng cho ô chọn mã trong form giao dịch. Danh mục mã do TV3 chuẩn bị ở T06.
+      x-status: planned
+      x-task: T08
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: q
+          in: query
+          description: Tìm theo mã hoặc tên, không phân biệt hoa thường.
+          schema:
+            type: string
+            maxLength: 50
+        - name: asset_type
+          in: query
+          schema:
+            $ref: "#/components/schemas/AssetType"
+      responses:
+        "200":
+          description: Danh sách tài sản đang hoạt động.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Asset"
+              example:
+                items:
+                  - symbol: SPY
+                    name: SPDR S&P 500 ETF Trust
+                    asset_type: etf
+                    sector: null
+                    currency: USD
+                    exchange: ARCX
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  # --------------------------------------------------------- transactions
+  /api/v1/portfolios/{portfolio_id}/transactions:
+    parameters:
+      - $ref: "#/components/parameters/PortfolioId"
+    get:
+      tags: [transactions]
+      operationId: listTransactions
+      summary: Lịch sử giao dịch theo thứ tự tính toán
+      description: Sắp xếp theo `trade_date` rồi `sequence`, tăng dần.
+      x-status: planned
+      x-task: T08
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Trang giao dịch.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionList"
+              example:
+                total: 3
+                limit: 100
+                offset: 0
+                items:
+                  - id: 7d1e0c11-0c9b-4c35-a9f0-1e1d4a6c0b01
+                    sequence: 1
+                    trade_date: "2026-10-13"
+                    type: deposit
+                    symbol: null
+                    quantity: null
+                    price: null
+                    amount: "1000.00"
+                    fee: "0.00"
+                    note: null
+                    created_at: "2026-10-13T09:00:00Z"
+                  - id: 7d1e0c11-0c9b-4c35-a9f0-1e1d4a6c0b02
+                    sequence: 2
+                    trade_date: "2026-10-14"
+                    type: buy
+                    symbol: DEMO
+                    quantity: "5"
+                    price: "100.00"
+                    amount: null
+                    fee: "2.00"
+                    note: null
+                    created_at: "2026-10-14T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [transactions]
+      operationId: createTransaction
+      summary: Ghi một giao dịch
+      description: |
+        Kiểm tra và ghi trong cùng một giao dịch cơ sở dữ liệu, khóa theo danh mục. Server phát lại toàn
+        bộ lịch sử cùng giao dịch mới và từ chối nếu tiền mặt hoặc số lượng âm ở bất kỳ mốc sự kiện nào theo
+        `(trade_date, sequence)`.
+
+        **Ngày giao dịch (`trade_date`).** Không được sau ngày hiện tại theo giờ New York (422
+        `validation_error`, chi tiết `in_future`). Không được trước `2015-01-01` (chi tiết `out_of_range`).
+        Ngày hôm nay được nhận nếu là phiên XNYS. Chỉ `buy` và `sell` phải rơi vào phiên XNYS: cuối tuần hoặc
+        ngày nghỉ của sàn trả 422 `validation_error` với chi tiết `non_trading_session`. Các loại khác nhận mọi
+        ngày hợp lệ và giữ ngày gốc.
+
+        **Dòng vốn ngoài phiên.** Theo quy ước T03 mục 3.1, `deposit` và `withdrawal` ngoài phiên được giữ ngày
+        gốc và ghi nhận vào NAV ở phiên XNYS kế tiếp, là dòng vốn ngoài. `fee` và `dividend` là nội bộ, không phải
+        dòng vốn (`F_t = 0`); tác động tiền mặt của chúng cũng được tính vào NAV ở phiên XNYS kế tiếp. Giá thiếu
+        được xử lý ở định giá (T11), không ở đây.
+
+        **Khóa gửi lại (header `Idempotency-Key`).** Tùy chọn, phạm vi theo danh mục. Cùng khóa và cùng nội
+        dung: trả 201 với giao dịch đã ghi trước đó, kèm `Idempotent-Replayed: true`, không ghi thêm dòng. Cùng
+        khóa nhưng khác nội dung: trả 409 `idempotency_key_reused`.
+
+        - Hai yêu cầu cùng khóa chạy tuần tự dưới khóa hàng danh mục. Nếu vẫn vi phạm UNIQUE
+          `(portfolio_id, idempotency_key)`, server đọc lại khóa rồi trả replay hoặc `idempotency_key_reused`,
+          không bao giờ 500.
+        - Khóa không bị tiêu thụ bởi yêu cầu bị từ chối (422, 404, 409 do số dư). Chỉ giao dịch đã ghi mới lưu khóa.
+        - Băm nội dung (`request_fingerprint`) là SHA-256 của JSON chuẩn hóa: khóa sắp thứ tự, không khoảng
+          trắng; trường vắng và `null` coi như nhau; giá trị chuỗi giữ nguyên từng ký tự, nên `"5"` và `"5.00"`
+          là hai nội dung khác nhau.
+
+        **Chữ số thập phân và độ lớn** (mã hóa ở `TransactionCreate`). `quantity` lớn hơn 0, tối đa 6 chữ số
+        thập phân. `price` lớn hơn 0, tối đa 4. `amount` lớn hơn 0, tối đa 2. `fee` từ 0, tối đa 2. Phần nguyên
+        tối đa 12 chữ số cho cả bốn. Quá số chữ số thập phân trả `too_many_decimals`. Quá 12 chữ số nguyên, hoặc
+        bằng 0 ở `quantity`, `price`, `amount`, trả `out_of_range`. Cả hai nằm trong `validation_error`.
+
+        **Kiểm tra số dư theo lịch sử.** Số dư được kiểm tra ở mỗi mốc sự kiện theo `(trade_date, sequence)`.
+        Khi chèn lùi ngày, `details[].trade_date` của 409 là ngày gốc của sự kiện gây âm, không phải ngày của
+        giao dịch mới.
+
+        Trường bắt buộc theo `type` (quy tắc đầy đủ nằm trong `TransactionCreate.allOf`):
+
+        | `type` | Bắt buộc | Không được gửi |
+        |---|---|---|
+        | `deposit`, `withdrawal`, `fee` | `amount` | `symbol`, `quantity`, `price`, `fee` |
+        | `buy`, `sell` | `symbol`, `quantity`, `price` (`fee` mặc định `"0.00"`) | `amount` |
+        | `dividend` | `amount` | `quantity`, `price`, `fee` |
+
+        `symbol` của `dividend` là tùy chọn. Nếu có, phải là mã hợp lệ (sai trả 422 `unknown_symbol`), và chỉ
+        để thông tin: không ảnh hưởng số dư hay số lượng nắm giữ.
+
+        **Giới hạn giá trị lệnh (`buy` và `sell`).** Tích `quantity × price` phải từ 0,01 đến 1.000.000.000.000
+        USD, cả hai biên đều hợp lệ. Ngoài khoảng trả 422 `validation_error` với chi tiết `field: quantity`,
+        `code: out_of_range`. Đây là kiểm tra của server: schema không kiểm được tích hai trường. Chỉ đầu vào
+        (`quantity`, `price`) được lưu, và chúng nằm trong `NUMERIC(24,8)`. Tích, tiền mặt và giá vốn không được
+        lưu; engine giữ bằng `Decimal`.
+      x-status: planned
+      x-task: T08
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransactionCreate"
+            examples:
+              buy:
+                summary: Mua 5 cổ phần DEMO giá 100 USD, phí 2 USD
+                value:
+                  type: buy
+                  trade_date: "2026-10-14"
+                  symbol: DEMO
+                  quantity: "5"
+                  price: "100.00"
+                  fee: "2.00"
+              deposit:
+                summary: Nạp 1.000 USD
+                value:
+                  type: deposit
+                  trade_date: "2026-10-13"
+                  amount: "1000.00"
+              deposit_saturday:
+                summary: Nạp 500 USD vào thứ Bảy, được ghi nhận ở phiên XNYS kế tiếp
+                value:
+                  type: deposit
+                  trade_date: "2026-10-17"
+                  amount: "500.00"
+      responses:
+        "201":
+          description: |
+            Giao dịch đã ghi. Khi là kết quả gửi lại của cùng `Idempotency-Key` và cùng nội dung, phản hồi
+            trả lại giao dịch cũ và có header `Idempotent-Replayed: true`.
+          headers:
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+              example:
+                id: 7d1e0c11-0c9b-4c35-a9f0-1e1d4a6c0b02
+                sequence: 2
+                trade_date: "2026-10-14"
+                type: buy
+                symbol: DEMO
+                quantity: "5"
+                price: "100.00"
+                amount: null
+                fee: "2.00"
+                note: null
+                created_at: "2026-10-14T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfFailed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: |
+            Giao dịch không được ghi vì một trong hai lý do:
+
+            - Làm lịch sử vi phạm số dư. `code` là `insufficient_cash` hoặc `insufficient_quantity`.
+              `details[0]` cho biết `trade_date`, là ngày gốc của sự kiện gây âm (không phải ngày của giao
+              dịch mới khi chèn lùi), số còn thiếu (`shortfall`) và giao dịch cũ bị ảnh hưởng (`transaction_id`,
+              `sequence`). Kiểm tra được thực hiện ở mỗi mốc sự kiện theo `(trade_date, sequence)`. `transaction_id` là
+              `null` khi chính giao dịch mới gây ra vi phạm.
+
+              **`field` luôn là một trường có trong thân yêu cầu vừa gửi**, để giao diện báo lỗi cạnh ô nhập.
+              Trường được chọn theo loại của giao dịch đang gửi, không theo giao dịch gây âm:
+
+              | Giao dịch đang gửi | `code` | `field` |
+              |---|---|---|
+              | `withdrawal`, `fee` | `insufficient_cash` | `amount` |
+              | `buy` | `insufficient_cash` | `quantity` |
+              | `sell` | `insufficient_quantity` | `quantity` |
+              | `sell` (phí lớn hơn tiền thu về và tiền mặt không đủ) | `insufficient_cash` | `fee` |
+
+              Khi `transaction_id` khác `null`, lỗi nằm ở một dòng cũ trong sổ do giao dịch mới làm âm. Giao
+              diện nên hiện thông điệp cạnh `field` và hiện riêng dòng lịch sử bị ảnh hưởng từ `trade_date`,
+              `sequence`, `transaction_id` và `shortfall`. `deposit` và `dividend` chỉ cộng tiền nên không gây vi phạm số dư.
+            - Khóa `Idempotency-Key` đã dùng cho nội dung khác trong cùng danh mục. `code` là
+              `idempotency_key_reused`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                insufficient_cash_buy:
+                  summary: Lệnh mua thiếu tiền (field là quantity)
+                  value:
+                    error:
+                      code: insufficient_cash
+                      message: Tiền mặt không đủ để mua.
+                      details:
+                        - field: quantity
+                          code: insufficient_cash
+                          message: Thiếu 600.00 USD tiền mặt vào ngày 2026-10-14.
+                          transaction_id: null
+                          sequence: null
+                          trade_date: "2026-10-14"
+                          shortfall: "600.00"
+                      request_id: req_01JCAAAAA6
+                insufficient_cash:
+                  summary: Rút tiền quá số dư (field là amount)
+                  value:
+                    error:
+                      code: insufficient_cash
+                      message: Tiền mặt không đủ cho giao dịch này.
+                      details:
+                        - field: amount
+                          code: insufficient_cash
+                          message: Thiếu 120.00 USD vào ngày 2026-10-14.
+                          transaction_id: null
+                          sequence: null
+                          trade_date: "2026-10-14"
+                          shortfall: "120.00"
+                      request_id: req_01JCAAAAA7
+                insufficient_quantity:
+                  value:
+                    error:
+                      code: insufficient_quantity
+                      message: Số lượng nắm giữ không đủ để bán.
+                      details:
+                        - field: quantity
+                          code: insufficient_quantity
+                          message: Chỉ còn 3 DEMO vào ngày 2026-10-15, thiếu 2 DEMO.
+                          transaction_id: null
+                          sequence: null
+                          trade_date: "2026-10-15"
+                          shortfall: "2"
+                          symbol: DEMO
+                      request_id: req_01JCAAAAA8
+                insufficient_cash_backdated:
+                  summary: Rút chèn lùi ngày làm giao dịch cũ thiếu tiền (field là amount)
+                  value:
+                    error:
+                      code: insufficient_cash
+                      message: Giao dịch này làm giao dịch cũ bị âm tiền mặt.
+                      details:
+                        - field: amount
+                          code: insufficient_cash
+                          message: Giao dịch cũ mua DEMO ngày 2026-10-14 thiếu 2.00 USD tiền mặt.
+                          transaction_id: 7d1e0c11-0c9b-4c35-a9f0-1e1d4a6c0b02
+                          sequence: 2
+                          trade_date: "2026-10-14"
+                          shortfall: "2.00"
+                      request_id: req_01JCAAAAA9
+                idempotency_key_reused:
+                  summary: Cùng Idempotency-Key, khác nội dung
+                  value:
+                    error:
+                      code: idempotency_key_reused
+                      message: Khóa này đã dùng cho một giao dịch khác trong danh mục.
+                      details: []
+                      request_id: req_01JCAAAAA10
+        "422":
+          description: |
+            Dữ liệu không hợp lệ. Mọi lỗi dùng `validation_error`, chi tiết theo trường: `in_future`,
+            `out_of_range`, `too_many_decimals`, hoặc `non_trading_session` (chỉ với `buy` và `sell`).
+            Với `too_many_decimals`, `message` nêu đúng giới hạn của trường bị lỗi: `quantity` 6, `price` 4,
+            `amount` và `fee` 2 chữ số sau dấu thập phân.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                validation_error:
+                  value:
+                    error:
+                      code: validation_error
+                      message: Dữ liệu không hợp lệ.
+                      details:
+                        - field: symbol
+                          code: required
+                          message: Mã chứng khoán là bắt buộc cho lệnh mua.
+                      request_id: req_01JCAAAAB6
+                in_future:
+                  value:
+                    error:
+                      code: validation_error
+                      message: Dữ liệu không hợp lệ.
+                      details:
+                        - field: trade_date
+                          code: in_future
+                          message: Ngày giao dịch không được sau hôm nay theo giờ New York.
+                      request_id: req_01JCAAAAB7
+                too_many_decimals:
+                  value:
+                    error:
+                      code: validation_error
+                      message: Dữ liệu không hợp lệ.
+                      details:
+                        - field: price
+                          code: too_many_decimals
+                          message: Đơn giá tối đa 4 chữ số sau dấu thập phân.
+                      request_id: req_01JCAAAAB8
+                notional_too_large:
+                  summary: Tích quantity × price vượt 1.000.000.000.000 USD
+                  value:
+                    error:
+                      code: validation_error
+                      message: Dữ liệu không hợp lệ.
+                      details:
+                        - field: quantity
+                          code: out_of_range
+                          message: Quantity × price phải từ 0,01 đến 1.000.000.000.000 USD. Hiện là khoảng 1 × 10^24 USD.
+                      request_id: req_01JCAAAAB10
+                notional_too_small:
+                  summary: Tích quantity × price dưới 0,01 USD
+                  value:
+                    error:
+                      code: validation_error
+                      message: Dữ liệu không hợp lệ.
+                      details:
+                        - field: quantity
+                          code: out_of_range
+                          message: Quantity × price phải từ 0,01 đến 1.000.000.000.000 USD. Hiện là 0.0000000001 USD.
+                      request_id: req_01JCAAAAB11
+                non_trading_session:
+                  summary: Mua ngày 2026-09-07 là Ngày Lao động (Labor Day), sàn đóng cửa
+                  value:
+                    error:
+                      code: validation_error
+                      message: Dữ liệu không hợp lệ.
+                      details:
+                        - field: trade_date
+                          code: non_trading_session
+                          message: 2026-09-07 là Ngày Lao động, không phải phiên XNYS. Lệnh mua chỉ nhận trong phiên.
+                      request_id: req_01JCAAAAB9
+
+  /api/v1/portfolios/{portfolio_id}/holdings:
+    parameters:
+      - $ref: "#/components/parameters/PortfolioId"
+    get:
+      tags: [transactions]
+      operationId: getHoldings
+      summary: Tiền mặt, số lượng, giá vốn và lãi đã thực hiện
+      description: |
+        Kết quả của Accounting Engine, chưa dùng giá thị trường. NAV và lãi chưa thực hiện nằm ở
+        `/valuation`.
+
+        **Ngày chốt.** Bảng này chỉ cần sổ giao dịch, không cần giá, nên `as_of` là một ngày dương lịch bất kỳ
+        (không bắt buộc là phiên XNYS). Bỏ qua thì dùng ngày hiện tại theo giờ New York. Server phát lại mọi
+        giao dịch có `trade_date` nhỏ hơn hoặc bằng `as_of` theo ngày gốc và thứ tự `(trade_date, sequence)`.
+        Vì vậy kết quả luôn gồm giao dịch vừa ghi, kể cả nạp, rút, phí hoặc cổ tức ghi vào ngày nghỉ. Danh mục
+        chưa có giao dịch trả `cash: "0.00"`, `realized_pnl: "0.00"` và `positions` rỗng, không phải lỗi. `as_of`
+        trong phản hồi luôn là ngày đã dùng. Khác với `/valuation`: ở đó `as_of` là phiên có giá, và tiền ghi
+        ngày nghỉ được tính vào phiên XNYS kế tiếp.
+      x-status: planned
+      x-task: T08
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/HoldingsAsOf"
+      responses:
+        "200":
+          description: Nắm giữ tại hết ngày `as_of`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Holdings"
+              examples:
+                with_position:
+                  summary: Sau một lệnh mua và một lệnh bán
+                  value:
+                    portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                    currency: USD
+                    as_of: "2026-10-15"
+                    cash: "737.00"
+                    realized_pnl: "38.20"
+                    positions:
+                      - symbol: DEMO
+                        quantity: "3"
+                        average_cost: "100.40"
+                        cost_basis: "301.20"
+                        realized_pnl: "38.20"
+                empty_portfolio:
+                  summary: Danh mục chưa có giao dịch, bỏ qua as_of
+                  value:
+                    portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e12
+                    currency: USD
+                    as_of: "2026-10-16"
+                    cash: "0.00"
+                    realized_pnl: "0.00"
+                    positions: []
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  # ------------------------------------------------------------ analytics
+  /api/v1/portfolios/{portfolio_id}/valuation:
+    parameters:
+      - $ref: "#/components/parameters/PortfolioId"
+    get:
+      tags: [analytics]
+      operationId: getValuation
+      summary: NAV, lãi lỗ và giá trị từng vị thế tại một phiên
+      description: |
+        Định giá tại `as_of` (sau khi lùi về phiên, xem `AsOf`). Tiền mặt và số lượng lấy từ sổ đến hết ngày
+        chốt. Mỗi mã còn nắm giữ dùng giá đóng cửa đúng phiên `as_of`.
+
+        Khi thiếu giá của một mã còn nắm giữ, `nav`, `positions_value`, `unrealized_pnl` và `market_value` của
+        mã đó là `null`. `missing_prices` liệt kê từng cặp (mã, ngày). Tiền mặt, số lượng, giá vốn và lãi đã
+        thực hiện vẫn trả đủ.
+
+        Khi `as_of` sớm hơn giao dịch đầu tiên, sổ tại ngày chốt rỗng và phản hồi giống danh mục chưa có giao dịch (`no_data` / `no_transactions`, NAV "0.00", `positions` rỗng). Đây không phải lỗi 422.
+
+        Thứ tự kiểm tra: xác thực (401), quyền sở hữu danh mục (404), rồi tham số `as_of` (422).
+
+        Trạng thái và lý do:
+
+        | `data_status` | `data_reason` | Khi nào |
+        |---|---|---|
+        | `ok` | `null` | Đủ giá cho mọi mã còn nắm giữ. Gồm cả sổ chỉ có tiền mặt, NAV dương. |
+        | `no_data` | `no_transactions` | Danh mục chưa có giao dịch. NAV `0.00`. |
+        | `ok` | `null` | Đã có giao dịch nhưng NAV bằng 0 (đã rút hết). `nav` là "0.00", `positions` rỗng. Nạp vốn lại thì NAV dương trở lại. |
+        | `missing_prices` | `missing_prices` | Thiếu giá đóng cửa của ít nhất một mã còn nắm giữ tại `as_of`. |
+
+        `price_source` là nguồn của các giá đã dùng: `null` khi không dùng giá nào, `mixed` khi các giá đến từ nhiều nguồn. `is_simulated` lấy từ cờ mô phỏng của các giá đã dùng trong `price_history`, và là `true` khi có giá mô phỏng trong số đó. `missing_prices_total` là số thật, không nhỏ hơn độ dài `missing_prices`.
+
+        `data_status` chỉ nhận `ok`, `missing_prices`, `no_data`. `no_nav_baseline` không dùng ở đây, chỉ dùng cho TWR và MDD trong `Performance`.
+
+        `missing_prices` tối đa 200 phần tử, sắp theo ngày rồi theo mã. `missing_prices_total` là số thật, không bị chặn ở 200.
+
+        Làm tròn: tiền USD làm tròn `ROUND_HALF_UP` đúng một lần ở biên API, thành chuỗi đúng hai chữ số thập phân. `quantity` và `price` giữ độ chính xác đầy đủ.
+
+        Quy tắc máy chủ, JSON Schema không ép được: `nav` bằng `cash` cộng `positions_value` khi mọi giá đã có; khi sổ chỉ có tiền mặt dương thì `nav` bằng `cash`.
+
+        `dashboard-mau.json` là bản tóm tắt bốn giá trị của TV3, không phải phản hồi đầy đủ. Không so khớp toàn bộ với tệp đó.
+      x-status: planned
+      x-task: T11
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AsOf"
+      responses:
+        "200":
+          description: Định giá tại ngày chốt.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Valuation"
+              examples:
+                ok:
+                  summary: Đủ giá, có vị thế và tiền mặt
+                  # Tính lại từ kịch bản A (nạp 1.000 ngày 13/10; mua 5 DEMO giá 100 phí 2 ngày 14/10; bán 2 DEMO giá 120 phí 1 ngày 15/10).
+                  # Tiền mặt 1.000 - 502 + 239 = 737,00. Vị thế 3 DEMO × 120 = 360,00. NAV 737 + 360 = 1.097,00.
+                  # Giá vốn 3 × (502 / 5) = 301,20; lãi chưa thực hiện 360 - 301,20 = 58,80; lãi đã thực hiện 239 - 200,80 = 38,20.
+                  # Giá 15/10 lấy từ fixture, nên is_simulated là true.
+                  value:
+                    portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                    currency: USD
+                    as_of: "2026-10-15"
+                    data_status: ok
+                    data_reason: null
+                    price_source: fixture
+                    is_simulated: true
+                    nav: "1097.00"
+                    cash: "737.00"
+                    positions_value: "360.00"
+                    realized_pnl: "38.20"
+                    unrealized_pnl: "58.80"
+                    positions:
+                      - symbol: DEMO
+                        quantity: "3"
+                        price: "120.00"
+                        price_date: "2026-10-15"
+                        market_value: "360.00"
+                        cost_basis: "301.20"
+                        unrealized_pnl: "58.80"
+                    missing_prices: []
+                    missing_prices_total: 0
+                missing_price:
+                  summary: Thiếu giá của DEMO ngày chốt
+                  # Không có giá nào được dùng nên price_source là null và is_simulated là false.
+                  # Tiền mặt 737,00 và giá vốn 301,20 vẫn đúng. Vị thế và NAV để null.
+                  value:
+                    portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                    currency: USD
+                    as_of: "2026-10-15"
+                    data_status: missing_prices
+                    data_reason: missing_prices
+                    price_source: null
+                    is_simulated: false
+                    nav: null
+                    cash: "737.00"
+                    positions_value: null
+                    realized_pnl: "38.20"
+                    unrealized_pnl: null
+                    positions:
+                      - symbol: DEMO
+                        quantity: "3"
+                        price: null
+                        price_date: null
+                        market_value: null
+                        cost_basis: "301.20"
+                        unrealized_pnl: null
+                    missing_prices:
+                      - symbol: DEMO
+                        date: "2026-10-15"
+                    missing_prices_total: 1
+                no_transactions:
+                  summary: Sổ trống, chưa có giao dịch
+                  # Không có vị thế nên không dùng giá nào. Mọi số tiền bằng 0.
+                  value:
+                    portfolio_id: b1f5c2d4-0a6e-4f3b-9c21-7e8d5a4b3c22
+                    currency: USD
+                    as_of: "2026-10-15"
+                    data_status: no_data
+                    data_reason: no_transactions
+                    price_source: null
+                    is_simulated: false
+                    nav: "0.00"
+                    cash: "0.00"
+                    positions_value: "0.00"
+                    realized_pnl: "0.00"
+                    unrealized_pnl: "0.00"
+                    positions: []
+                    missing_prices: []
+                    missing_prices_total: 0
+                cash_only:
+                  summary: Chỉ còn tiền mặt, đã bán hết DEMO
+                  # Kịch bản B đến 15/10 sau khi bán nốt 3 DEMO giá 120 phí 0.
+                  # Tiền mặt 737 + 360 = 1.097,00. Lãi đã thực hiện 38,20 + (360 - 301,20) = 97,00. Không còn vị thế nên không dùng giá.
+                  value:
+                    portfolio_id: c7a1e9f2-3b4d-4e5f-8a6b-9c0d1e2f3a44
+                    currency: USD
+                    as_of: "2026-10-15"
+                    data_status: ok
+                    data_reason: null
+                    price_source: null
+                    is_simulated: false
+                    nav: "1097.00"
+                    cash: "1097.00"
+                    positions_value: "0.00"
+                    realized_pnl: "97.00"
+                    unrealized_pnl: "0.00"
+                    positions: []
+                    missing_prices: []
+                    missing_prices_total: 0
+                nav_zero:
+                  summary: NAV về 0 sau khi rút hết tiền
+                  # Kịch bản B đến 15/10 sau khi rút 1.097,00. NAV = 1.097 - 1.097 = 0. Đã có giao dịch nên trạng thái là ok, không phải no_data. Chưa có vị thế.
+                  value:
+                    portfolio_id: c7a1e9f2-3b4d-4e5f-8a6b-9c0d1e2f3a44
+                    currency: USD
+                    as_of: "2026-10-15"
+                    data_status: ok
+                    data_reason: null
+                    price_source: null
+                    is_simulated: false
+                    nav: "0.00"
+                    cash: "0.00"
+                    positions_value: "0.00"
+                    realized_pnl: "97.00"
+                    unrealized_pnl: "0.00"
+                    positions: []
+                    missing_prices: []
+                    missing_prices_total: 0
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/portfolios/{portfolio_id}/performance:
+    parameters:
+      - $ref: "#/components/parameters/PortfolioId"
+    get:
+      tags: [analytics]
+      operationId: getPerformance
+      summary: Chuỗi NAV và TWR theo kỳ
+      description: |
+        Lợi suất ngày là `(NAV cuối phiên − dòng vốn ngoài ròng) / NAV phiên XNYS trước − 1`, ghép bằng lãi kép.
+        `series` mang NAV, dòng vốn ròng và lợi suất của từng phiên. `net_cash_flow_total` là tổng dòng vốn ròng (USD)
+        của các điểm trong `series`. `baseline` là NAV của phiên ngay trước `period.start`, nguồn của mẫu số lợi
+        suất đầu kỳ (xem `Period`).
+
+        Ví dụ dựng từ ca `accounting_basic.json` với **giả định mô phỏng** giá DEMO ngày 2026-10-14 là 100.00
+        (fixture chỉ ghi giá ngày 10-15).
+
+        Thứ tự kiểm tra: xác thực (401), quyền sở hữu danh mục (404), rồi tham số `period` và `as_of` (422).
+
+        Trạng thái và lý do:
+
+        | `data_status` | `data_reason` | `twr` | Khi nào |
+        |---|---|---|---|
+        | `ok` | `null` | `ok` | TWR tính được từ các lợi suất hợp lệ. |
+        | `no_data` | `no_transactions` | `no_data` / `no_transactions` | Chưa có giao dịch. `series` rỗng. |
+        | `no_data` | `no_nav_baseline` | `no_data` / `no_nav_baseline` | NAV về 0 rồi được cấp vốn lại. TWR và MDD bao trùm điểm ngắt trả `null`, không ghép nối. |
+        | `missing_prices` | `missing_prices` | `missing_prices` / `missing_prices` | Thiếu giá làm gián đoạn chuỗi. TWR `null`, `missing_prices` liệt kê các cặp. |
+
+        `twr.observations` là số lợi suất ngày hợp lệ trong kỳ. Số này được đếm cả khi `twr` là `null` vì có đoạn thiếu giá, và không dùng 0 làm mặc định. Ví dụ: kỳ ALL của kịch bản D có 23 lợi suất hợp lệ dù TWR là `null`.
+
+        `daily_return` là `null` khi `nav` của phiên đó là `null`, hoặc `nav` của phiên liền trước là `null`, hoặc phiên liền trước không có NAV dương làm mẫu số. Phiên đầu kỳ có NAV đầu kỳ bằng 0 nên `daily_return` của phiên đó là `null`. Quy tắc này nằm ở máy chủ, schema chỉ ép phần `nav` là `null`.
+
+        Làm tròn: tiền USD và điểm phần trăm làm tròn `ROUND_HALF_UP` đúng một lần ở biên API, thành chuỗi đúng hai chữ số thập phân. `twr.value` được tính từ lợi suất chưa làm tròn, rồi mới làm tròn một lần.
+
+        `data_status` bằng `twr.status`. Kỳ bị gián đoạn bởi một đoạn giá thiếu có TWR `null` và `missing_prices` liệt kê các cặp, dù giá trở lại sau đó. Kỳ không chứa đoạn thiếu tính bình thường. Vì vậy cùng một danh mục có thể cho TWR null ở kỳ ALL và TWR có giá trị ở kỳ 1M. Ví dụ hai kỳ nằm trong `mau/dinh-gia.json`, các mục `Hiệu suất 1M: giá thiếu rồi xuất hiện lại` và `Hiệu suất ALL: cùng danh mục, kỳ bao trùm đoạn thiếu`.
+
+        **Hai ca biên của kỳ.**
+        - **`as_of` sớm hơn giao dịch đầu tiên.** Sổ tại ngày chốt rỗng, nên phản hồi giống danh mục chưa có giao dịch dù danh mục đã có giao dịch về sau: `data_status` là `no_data`, `data_reason` là `no_transactions`, `period.start` bằng `period.end` bằng `as_of` (khoảng hiệu lực không thể bắt đầu sau ngày chốt), `series` rỗng, `baseline` là `{phiên XNYS liền trước as_of, "0.00"}`, `twr` là `{value: null, status: no_data, reason: no_transactions, observations: 0}`, `net_cash_flow_total` là "0.00". Đây không phải lỗi 422. Ví dụ `as_of_before_first_transaction`.
+        - **Kỳ chỉ có phiên cấp vốn đầu tiên.** `series` có một điểm (NAV của phiên đó, `daily_return` là `null`). `baseline` là NAV của phiên liền trước, bằng "0.00", không dương nên không làm mẫu số được. `twr` là `{value: null, status: no_data, reason: no_nav_baseline, observations: 0}`, `data_status` là `no_data`, `data_reason` là `no_nav_baseline`. Kỳ dài hơn, có từ hai phiên trở đi, thì từ phiên thứ hai có lợi suất hợp lệ và TWR tính được. Ví dụ `only_first_capital_session`.
+
+        `missing_prices` tối đa 200 phần tử, sắp theo ngày rồi theo mã.
+      x-status: planned
+      x-task: T11
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Period"
+        - $ref: "#/components/parameters/AsOf"
+      responses:
+        "200":
+          description: Hiệu suất của kỳ.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Performance"
+              examples:
+                all_ok:
+                  summary: Kỳ ALL đủ giá
+                  # Tính lại từ kịch bản A. Ngày 13/10 có NAV phiên liền trước bằng 0 nên daily_return là null.
+                  # 14/10: (998 - 0) / 1.000 - 1 = -0,20%. 15/10: (1.097 - 0) / 998 - 1 = 9,92%.
+                  # TWR = 0,998 × 1,099198 - 1 = 9,70%. Hai quan sát hợp lệ. Dòng vốn ròng 1.000,00.
+                  # Giá 14/10 là mô phỏng, giá 15/10 là fixture, nên is_simulated là true.
+                  value:
+                    portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                    currency: USD
+                    as_of: "2026-10-15"
+                    period: {type: ALL, start: "2026-10-13", end: "2026-10-15"}
+                    price_source: fixture
+                    is_simulated: true
+                    data_status: ok
+                    data_reason: null
+                    twr:
+                      value: "9.70"
+                      unit: percent
+                      status: ok
+                      reason: null
+                      observations: 2
+                    net_cash_flow_total: "1000.00"
+                    baseline: {date: "2026-10-12", nav: "0.00"}
+                    series:
+                      - date: "2026-10-13"
+                        nav: "1000.00"
+                        net_cash_flow: "1000.00"
+                        daily_return: null
+                      - date: "2026-10-14"
+                        nav: "998.00"
+                        net_cash_flow: "0.00"
+                        daily_return: "-0.20"
+                      - date: "2026-10-15"
+                        nav: "1097.00"
+                        net_cash_flow: "0.00"
+                        daily_return: "9.92"
+                    missing_prices: []
+                    missing_prices_total: 0
+                missing_price:
+                  summary: Thiếu giá DEMO ngày 14/10
+                  # Kịch bản A nhưng không có giá DEMO 14/10. NAV 14/10 là null, nên lợi suất 14/10 và 15/10 là null.
+                  # Lợi suất 15/10 cần NAV 14/10 làm mẫu số, nên cũng bị gián đoạn. TWR là null cho cả kỳ, không bắc cầu.
+                  # Tiền mặt, số lượng và dòng vốn vẫn trả đủ. Giá 15/10 là fixture.
+                  value:
+                    portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                    currency: USD
+                    as_of: "2026-10-15"
+                    period: {type: ALL, start: "2026-10-13", end: "2026-10-15"}
+                    price_source: fixture
+                    is_simulated: true
+                    data_status: missing_prices
+                    data_reason: missing_prices
+                    twr:
+                      value: null
+                      unit: percent
+                      status: missing_prices
+                      reason: missing_prices
+                      observations: 0
+                    net_cash_flow_total: "1000.00"
+                    baseline: {date: "2026-10-12", nav: "0.00"}
+                    series:
+                      - date: "2026-10-13"
+                        nav: "1000.00"
+                        net_cash_flow: "1000.00"
+                        daily_return: null
+                      - date: "2026-10-14"
+                        nav: null
+                        net_cash_flow: "0.00"
+                        daily_return: null
+                      - date: "2026-10-15"
+                        nav: "1097.00"
+                        net_cash_flow: "0.00"
+                        daily_return: null
+                    missing_prices:
+                      - symbol: DEMO
+                        date: "2026-10-14"
+                    missing_prices_total: 1
+                no_transactions:
+                  summary: Danh mục chưa có giao dịch
+                  # Không có sổ nên kỳ ALL có start = as_of. Không có phiên nào trong series, TWR không có giá trị.
+                  value:
+                    portfolio_id: b1f5c2d4-0a6e-4f3b-9c21-7e8d5a4b3c22
+                    currency: USD
+                    as_of: "2026-10-15"
+                    period: {type: ALL, start: "2026-10-15", end: "2026-10-15"}
+                    price_source: null
+                    is_simulated: false
+                    data_status: no_data
+                    data_reason: no_transactions
+                    twr:
+                      value: null
+                      unit: percent
+                      status: no_data
+                      reason: no_transactions
+                      observations: 0
+                    net_cash_flow_total: "0.00"
+                    baseline: {date: "2026-10-14", nav: "0.00"}
+                    series: []
+                    missing_prices: []
+                    missing_prices_total: 0
+                as_of_before_first_transaction:
+                  summary: Ngày chốt sớm hơn giao dịch đầu tiên
+                  # Kịch bản A, as_of = 2026-10-09 (thứ Sáu, là phiên), giao dịch đầu là nạp ngày 13/10. Sổ tại ngày chốt rỗng.
+                  # Kỳ ALL không thể bắt đầu sau as_of nên start = end = as_of. Phiên liền trước là 08/10, NAV 0,00.
+                  value:
+                    portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                    currency: USD
+                    as_of: "2026-10-09"
+                    period: {type: ALL, start: "2026-10-09", end: "2026-10-09"}
+                    price_source: null
+                    is_simulated: false
+                    data_status: no_data
+                    data_reason: no_transactions
+                    twr:
+                      value: null
+                      unit: percent
+                      status: no_data
+                      reason: no_transactions
+                      observations: 0
+                    net_cash_flow_total: "0.00"
+                    baseline: {date: "2026-10-08", nav: "0.00"}
+                    series: []
+                    missing_prices: []
+                    missing_prices_total: 0
+                only_first_capital_session:
+                  summary: Kỳ chỉ có phiên cấp vốn đầu tiên
+                  # Kịch bản A, as_of = 2026-10-13, kỳ ALL. Chỉ có nạp 1.000 ngày 13/10, chưa mua gì nên không dùng giá nào.
+                  # NAV 13/10 là 1.000,00. NAV phiên trước (12/10) bằng 0 nên daily_return là null, TWR không có giá trị.
+                  value:
+                    portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                    currency: USD
+                    as_of: "2026-10-13"
+                    period: {type: ALL, start: "2026-10-13", end: "2026-10-13"}
+                    price_source: null
+                    is_simulated: false
+                    data_status: no_data
+                    data_reason: no_nav_baseline
+                    twr:
+                      value: null
+                      unit: percent
+                      status: no_data
+                      reason: no_nav_baseline
+                      observations: 0
+                    net_cash_flow_total: "1000.00"
+                    baseline: {date: "2026-10-12", nav: "0.00"}
+                    series:
+                      - date: "2026-10-13"
+                        nav: "1000.00"
+                        net_cash_flow: "1000.00"
+                        daily_return: null
+                    missing_prices: []
+                    missing_prices_total: 0
+                nav_recapitalized:
+                  summary: NAV về 0 rồi nạp vốn lại
+                  # Kịch bản B đến 16/10. 15/10 rút hết: NAV 0, lợi suất (0 + 1.097) / 998 - 1 = 9,92%, hợp lệ.
+                  # 16/10 nạp 500, NAV phiên trước bằng 0 nên lợi suất null (no_nav_baseline). TWR không ghép hai đoạn.
+                  # Dòng vốn ròng: 1.000 + 0 - 1.097 + 500 = 403,00. Hai lợi suất hợp lệ, nhưng TWR là null.
+                  value:
+                    portfolio_id: c7a1e9f2-3b4d-4e5f-8a6b-9c0d1e2f3a44
+                    currency: USD
+                    as_of: "2026-10-16"
+                    period: {type: ALL, start: "2026-10-13", end: "2026-10-16"}
+                    price_source: fixture
+                    is_simulated: true
+                    data_status: no_data
+                    data_reason: no_nav_baseline
+                    twr:
+                      value: null
+                      unit: percent
+                      status: no_data
+                      reason: no_nav_baseline
+                      observations: 2
+                    net_cash_flow_total: "403.00"
+                    baseline: {date: "2026-10-12", nav: "0.00"}
+                    series:
+                      - date: "2026-10-13"
+                        nav: "1000.00"
+                        net_cash_flow: "1000.00"
+                        daily_return: null
+                      - date: "2026-10-14"
+                        nav: "998.00"
+                        net_cash_flow: "0.00"
+                        daily_return: "-0.20"
+                      - date: "2026-10-15"
+                        nav: "0.00"
+                        net_cash_flow: "-1097.00"
+                        daily_return: "9.92"
+                      - date: "2026-10-16"
+                        nav: "500.00"
+                        net_cash_flow: "500.00"
+                        daily_return: null
+                    missing_prices: []
+                    missing_prices_total: 0
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/portfolios/{portfolio_id}/allocation:
+    parameters:
+      - $ref: "#/components/parameters/PortfolioId"
+    get:
+      tags: [analytics]
+      operationId: getAllocation
+      summary: Phân bổ theo mã, loại tài sản hoặc ngành
+      description: |
+        Tỷ trọng so với NAV tại `as_of`. Tiền mặt luôn trình bày riêng trong `cash`, không nằm trong `items`.
+
+        Khi `as_of` sớm hơn giao dịch đầu tiên, sổ tại ngày chốt rỗng: `no_data` / `no_transactions`, NAV "0.00", `items` rỗng, không phải lỗi 422.
+
+        Quy tắc:
+        - **Ngành trống.** Mã không có ngành (`sector` là `null`) được gom vào khóa `unclassified`, nhãn "Chưa phân loại". Chỉ áp dụng khi `dimension=sector`.
+        - **Sắp xếp.** `items` giảm dần theo `value`. Hòa thì theo `key` tăng dần. Không có ngoại lệ cho `unclassified`. Chỉ liệt kê mã còn số lượng lớn hơn 0.
+        - **Thiếu giá.** Mã thiếu giá có `value` và `weight` là `null`. NAV và mọi `weight` là `null`. Giá trị của các mã có giá vẫn hiện, và `cash.value` vẫn đúng.
+        - **NAV bằng 0.** `nav` là `"0.00"`, `data_status` là `ok`, `data_reason` là `null`, `items` rỗng, mọi `weight` là `null`. Đã có giao dịch nên trạng thái không phải `no_data`. `no_nav_baseline` không dùng ở Allocation.
+        - **Tổng tỷ trọng.** Mỗi dòng làm tròn HALF_UP đến hai chữ số, nên tổng có thể là 99,99 hoặc 100,01 do làm tròn, không phải lỗi. Minh họa, không thuộc kịch bản: ba mã cùng 1/3 NAV cho 33,33 + 33,33 + 33,33 = 99,99.
+
+        Trạng thái và lý do:
+
+        | `data_status` | `data_reason` | Khi nào |
+        |---|---|---|
+        | `ok` | `null` | Đủ giá, NAV dương. Gồm cả sổ chỉ có tiền mặt (tiền mặt 100%). |
+        | `no_data` | `no_transactions` | Chưa có giao dịch. `items` rỗng, NAV `0.00`. |
+        | `ok` | `null` | Có giao dịch nhưng NAV bằng 0 (đã rút hết). `nav` là "0.00", mọi tỷ trọng là `null`. |
+        | `missing_prices` | `missing_prices` | Thiếu giá của ít nhất một mã còn nắm giữ. NAV và tỷ trọng là `null`. |
+
+        `data_status` chỉ nhận `ok`, `missing_prices`, `no_data`. Khi NAV khác "0.00" thì mọi tỷ trọng là số. Khi NAV là "0.00" thì mọi tỷ trọng là `null`. `missing_prices` tối đa 200 phần tử, sắp theo ngày rồi theo mã.
+
+        Làm tròn: tiền USD làm tròn `ROUND_HALF_UP` đúng một lần ở biên API, thành chuỗi đúng hai chữ số thập phân. Tỷ trọng là phần trăm, tính từ giá trị chưa làm tròn rồi làm tròn một lần, cũng đúng hai chữ số.
+
+        Thứ tự kiểm tra: xác thực (401), quyền sở hữu danh mục (404), rồi tham số `dimension` và `as_of` (422). Giá trị `dimension` ngoài danh sách trả 422 `invalid_choice`.
+      x-status: planned
+      x-task: T11
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: dimension
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [symbol, asset_type, sector]
+        - $ref: "#/components/parameters/AsOf"
+      responses:
+        "200":
+          description: Phân bổ tại ngày chốt.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Allocation"
+              examples:
+                by_symbol:
+                  summary: Theo mã
+                  # Tính lại từ kịch bản A tại 15/10. DEMO 3 × 120 = 360,00; 360 / 1.097 = 32,82%. Tiền mặt 737 / 1.097 = 67,18%.
+                  value:
+                    portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                    currency: USD
+                    as_of: "2026-10-15"
+                    dimension: symbol
+                    price_source: fixture
+                    is_simulated: true
+                    data_status: ok
+                    data_reason: null
+                    nav: "1097.00"
+                    items:
+                      - key: DEMO
+                        label: DEMO
+                        value: "360.00"
+                        weight: {value: "32.82", unit: percent}
+                    cash:
+                      value: "737.00"
+                      weight: {value: "67.18", unit: percent}
+                    missing_prices: []
+                    missing_prices_total: 0
+                by_asset_type:
+                  summary: Theo loại tài sản
+                  # Cùng số như trên, gom DEMO (loại stock) vào một nhóm.
+                  value:
+                    portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                    currency: USD
+                    as_of: "2026-10-15"
+                    dimension: asset_type
+                    price_source: fixture
+                    is_simulated: true
+                    data_status: ok
+                    data_reason: null
+                    nav: "1097.00"
+                    items:
+                      - key: stock
+                        label: Cổ phiếu
+                        value: "360.00"
+                        weight: {value: "32.82", unit: percent}
+                    cash:
+                      value: "737.00"
+                      weight: {value: "67.18", unit: percent}
+                    missing_prices: []
+                    missing_prices_total: 0
+                by_sector_unclassified:
+                  summary: Theo ngành, có một mã không có ngành
+                  # Kịch bản E tại 15/10: DEMO (Information Technology) 5 × 120 = 600,00. DEMO-B không có ngành 2 × 55 = 110,00.
+                  # Tiền mặt 398,00. NAV 1.108,00. Tỷ trọng: IT 600 / 1.108 = 54,15%; chưa phân loại 110 / 1.108 = 9,93%; tiền 398 / 1.108 = 35,92%.
+                  value:
+                    portfolio_id: e0a1b2c3-d4e5-4f60-8a71-b2c3d4e5f607
+                    currency: USD
+                    as_of: "2026-10-15"
+                    dimension: sector
+                    price_source: fixture
+                    is_simulated: true
+                    data_status: ok
+                    data_reason: null
+                    nav: "1108.00"
+                    items:
+                      - key: Information Technology
+                        label: Information Technology
+                        value: "600.00"
+                        weight: {value: "54.15", unit: percent}
+                      - key: unclassified
+                        label: Chưa phân loại
+                        value: "110.00"
+                        weight: {value: "9.93", unit: percent}
+                    cash:
+                      value: "398.00"
+                      weight: {value: "35.92", unit: percent}
+                    missing_prices: []
+                    missing_prices_total: 0
+                missing_price:
+                  summary: Thiếu giá DEMO ngày 14/10
+                  # Kịch bản C tại 14/10. Tiền mặt 1.000 - 502 = 498,00. NAV null vì DEMO thiếu giá, nên mọi tỷ trọng là null.
+                  value:
+                    portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                    currency: USD
+                    as_of: "2026-10-14"
+                    dimension: symbol
+                    price_source: null
+                    is_simulated: false
+                    data_status: missing_prices
+                    data_reason: missing_prices
+                    nav: null
+                    items:
+                      - key: DEMO
+                        label: DEMO
+                        value: null
+                        weight: {value: null, unit: percent}
+                    cash:
+                      value: "498.00"
+                      weight: {value: null, unit: percent}
+                    missing_prices:
+                      - symbol: DEMO
+                        date: "2026-10-14"
+                    missing_prices_total: 1
+                nav_zero:
+                  summary: NAV về 0 sau khi rút hết
+                  # Kịch bản B tại 15/10 sau khi rút 1.097,00. Không còn vị thế, nên items rỗng và mọi tỷ trọng là null.
+                  value:
+                    portfolio_id: c7a1e9f2-3b4d-4e5f-8a6b-9c0d1e2f3a44
+                    currency: USD
+                    as_of: "2026-10-15"
+                    dimension: symbol
+                    price_source: null
+                    is_simulated: false
+                    data_status: ok
+                    data_reason: null
+                    nav: "0.00"
+                    items: []
+                    cash:
+                      value: "0.00"
+                      weight: {value: null, unit: percent}
+                    missing_prices: []
+                    missing_prices_total: 0
+                cash_only:
+                  summary: Chỉ còn tiền mặt
+                  # Kịch bản B tại 15/10 sau khi bán nốt DEMO. Tiền mặt 1.097,00 chiếm 100%.
+                  value:
+                    portfolio_id: c7a1e9f2-3b4d-4e5f-8a6b-9c0d1e2f3a44
+                    currency: USD
+                    as_of: "2026-10-15"
+                    dimension: symbol
+                    price_source: null
+                    is_simulated: false
+                    data_status: ok
+                    data_reason: null
+                    nav: "1097.00"
+                    items: []
+                    cash:
+                      value: "1097.00"
+                      weight: {value: "100.00", unit: percent}
+                    missing_prices: []
+                    missing_prices_total: 0
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/portfolios/{portfolio_id}/risk:
+    parameters:
+      - $ref: "#/components/parameters/PortfolioId"
+    get:
+      tags: [analytics]
+      operationId: getRisk
+      summary: Volatility, Sharpe, Maximum Drawdown, tương quan và tập trung vốn
+      description: |
+        Mỗi chỉ số là một `Metric` có đơn vị, trạng thái và số quan sát. Volatility và Sharpe cần ít nhất
+        20 lợi suất hợp lệ. Tương quan Pearson cần ít nhất 20 cặp lợi suất cùng phiên. Chỉ số cần phương
+        sai dương trả `status: undefined`, `reason: zero_variance` khi mẫu đứng yên.
+      x-status: planned
+      x-task: T14
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Period"
+        - $ref: "#/components/parameters/AsOf"
+      responses:
+        "200":
+          description: Chỉ số rủi ro của kỳ.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RiskAnalytics"
+              example:
+                portfolio_id: 0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11
+                as_of: "2026-10-15"
+                period: {type: ALL, start: "2026-10-13", end: "2026-10-15"}
+                price_source: fixture
+                data_status: insufficient_data
+                parameters:
+                  annualization_days: 252
+                  risk_free_rate: "0.00"
+                metrics:
+                  volatility:
+                    value: null
+                    unit: percent
+                    status: insufficient_data
+                    reason: insufficient_observations
+                    observations: 2
+                  sharpe:
+                    value: null
+                    unit: ratio
+                    status: insufficient_data
+                    reason: insufficient_observations
+                    observations: 2
+                  max_drawdown:
+                    value: "0.20"
+                    unit: percent
+                    status: ok
+                    reason: null
+                    observations: 3
+                concentration:
+                  largest_position:
+                    value: "32.82"
+                    unit: percent
+                    status: ok
+                    reason: null
+                    observations: 1
+                  cash_weight:
+                    value: "67.18"
+                    unit: percent
+                    status: ok
+                    reason: null
+                    observations: 1
+                correlation:
+                  symbols: [DEMO]
+                  status: insufficient_data
+                  reason: insufficient_observations
+                  matrix:
+                    - - value: null
+                        status: insufficient_data
+                        reason: insufficient_observations
+                        observations: 2
+                        unit: ratio
+                        missing_prices: []
+                missing_prices: []
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # --------------------------------------------------------------- prices
+  /api/v1/prices/status:
+    get:
+      tags: [prices]
+      operationId: getPriceStatus
+      summary: Ngày giá mới nhất, phiên kỳ vọng và lần đồng bộ gần nhất
+      description: |
+        Cho người dùng đã đăng nhập thấy dữ liệu giá đã cập nhật đến ngày nào. Không lộ lỗi nội bộ.
+
+        Hai khái niệm, trả lời hai câu hỏi khác nhau:
+
+        - **Phiên mới nhất** (`latest_session_date`) là phiên có giá mới nhất trong `price_history`. Trả lời: kho đã có giá đến ngày nào. Đây cũng là mặc định của `as_of` (xem `AsOf`).
+        - **Phiên đã hoàn tất** (`expected_session_date`) là phiên XNYS gần nhất trước hôm nay theo giờ New York. Trả lời: giá đáng lẽ phải có đến ngày nào.
+
+        `is_stale` là `true` khi chưa có giá nào, hoặc `latest_session_date` trước `expected_session_date`. Đây là quy tắc máy chủ, vì JSON Schema không so được hai ngày. Ví dụ `ok` và `stale` minh họa cả hai nhánh.
+
+        Route không có tham số và không gắn với danh mục, nên không có 404 hay 422.
+      x-status: planned
+      x-task: T11
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Trạng thái giá.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceStatus"
+              examples:
+                ok:
+                  summary: Giá đã đủ đến phiên kỳ vọng
+                  # Hôm nay theo giờ New York là 2026-10-15. Phiên kỳ vọng là 14/10 (phiên trước hôm nay). Giá mới nhất là 15/10, không cũ.
+                  value:
+                    latest_session_date: "2026-10-15"
+                    expected_session_date: "2026-10-14"
+                    is_stale: false
+                    price_source: fixture
+                    last_sync:
+                      status: success
+                      finished_at: "2026-10-15T22:05:00Z"
+                stale:
+                  summary: Giá cũ hơn phiên kỳ vọng
+                  # Hôm nay là 2026-10-16 (thứ Sáu), phiên kỳ vọng là 15/10, nhưng giá mới nhất chỉ đến 14/10.
+                  value:
+                    latest_session_date: "2026-10-14"
+                    expected_session_date: "2026-10-15"
+                    is_stale: true
+                    price_source: fixture
+                    last_sync:
+                      status: success
+                      finished_at: "2026-10-15T22:05:00Z"
+                no_prices:
+                  summary: Kho chưa có giá nào
+                  # Chưa có dòng nào trong price_history nên latest_session_date là null và is_stale là true.
+                  value:
+                    latest_session_date: null
+                    expected_session_date: "2026-10-14"
+                    is_stale: true
+                    price_source: null
+                    last_sync: null
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  # ---------------------------------------------------------------- admin
+  /api/v1/admin/users:
+    get:
+      tags: [admin]
+      operationId: adminListUsers
+      summary: Danh sách tài khoản
+      description: |
+        Chỉ thông tin tài khoản. **Không có** endpoint quản trị đọc danh mục hay giao dịch của người
+        dùng, đúng bản tóm tắt đồ án.
+      x-status: planned
+      x-task: T14
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Danh sách tài khoản.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AdminUser"
+              example:
+                items:
+                  - id: 6b1f0d0e-3b52-4c1c-9d10-2f0f6f2a7a01
+                    email: an.nguyen@example.com
+                    display_name: An Nguyễn
+                    role: user
+                    is_active: true
+                    created_at: "2026-10-13T09:00:00Z"
+                    last_login_at: "2026-10-15T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/admin/audit-logs:
+    get:
+      tags: [admin]
+      operationId: adminListAuditLogs
+      summary: Nhật ký vận hành
+      x-status: planned
+      x-task: T14
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Trang nhật ký, mới nhất trước.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [total, items]
+                properties:
+                  total:
+                    type: integer
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AuditLog"
+              example:
+                total: 1
+                items:
+                  - id: 101
+                    occurred_at: "2026-10-15T09:00:00Z"
+                    actor_user_id: 6b1f0d0e-3b52-4c1c-9d10-2f0f6f2a7a01
+                    action: auth.login_succeeded
+                    entity_type: user
+                    entity_id: 6b1f0d0e-3b52-4c1c-9d10-2f0f6f2a7a01
+                    request_id: req_01JCAAAAA9
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  # ---------------------------------------------------------------- admin
+  /api/v1/admin/price-sync-runs:
+    get:
+      tags: [admin]
+      operationId: adminListPriceSyncRuns
+      summary: Các lần đồng bộ giá
+      description: |
+        Chỉ quản trị viên. Mới nhất trước. `limit` từ 1 đến 100, mặc định 20. Ngoài khoảng này trả 422 `out_of_range` ở `limit`.
+
+        Nạp CSV là lệnh CLI, không có route. Lần nạp CSV vẫn được ghi ở đây với `trigger: manual_csv`, và
+        `requested_start` và `requested_end` là `null`.
+
+        Thứ tự kiểm tra: xác thực (401), quyền admin (403), rồi tham số `limit` (422).
+      x-status: planned
+      x-task: T11
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: Các lần đồng bộ, mới nhất trước.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PriceSyncRun"
+              examples:
+                running_and_history:
+                  summary: Một lần đang chạy, một lần partial, một lần failed
+                  value:
+                    items:
+                      - id: 3c0d0f64-2f4f-4c6a-8e55-0d9b0f6a1c03
+                        trigger: manual_api
+                        source: twelvedata
+                        status: running
+                        started_at: "2026-10-15T22:10:00Z"
+                        finished_at: null
+                        requested_start: "2026-09-01"
+                        requested_end: "2026-10-15"
+                        symbols_requested: 1
+                        records_upserted: 0
+                        records_rejected: 0
+                        missing: []
+                        last_error: null
+                      - id: 3c0d0f64-2f4f-4c6a-8e55-0d9b0f6a1c02
+                        trigger: manual_csv
+                        source: csv
+                        status: partial
+                        started_at: "2026-10-15T22:00:00Z"
+                        finished_at: "2026-10-15T22:00:03Z"
+                        requested_start: null
+                        requested_end: null
+                        symbols_requested: 2
+                        records_upserted: 40
+                        records_rejected: 1
+                        missing:
+                          - symbol: DEMO
+                            date: "2026-10-12"
+                        last_error: "Dòng 12: giá đóng cửa không hợp lệ"
+                      - id: 3c0d0f64-2f4f-4c6a-8e55-0d9b0f6a1c01
+                        trigger: manual_api
+                        source: twelvedata
+                        status: failed
+                        started_at: "2026-10-14T22:00:00Z"
+                        finished_at: "2026-10-14T22:00:20Z"
+                        requested_start: "2026-10-14"
+                        requested_end: "2026-10-14"
+                        symbols_requested: 2
+                        records_upserted: 0
+                        records_rejected: 0
+                        missing: []
+                        last_error: "Twelve Data: hết thời gian chờ sau 3 lần thử."
+                stuck_marked_failed:
+                  summary: Lần treo bị đánh dấu failed khi có yêu cầu mới
+                  # Lần chạy bắt đầu 13/10 lúc 22:00 UTC, quá 30 phút vẫn running và chưa có finished_at.
+                  # Khi có yêu cầu mới lúc 15/10 22:10 UTC, máy chủ chuyển lần này sang failed với finished_at là thời điểm đó.
+                  value:
+                    items:
+                      - id: 3c0d0f64-2f4f-4c6a-8e55-0d9b0f6a1c05
+                        trigger: manual_api
+                        source: twelvedata
+                        status: failed
+                        started_at: "2026-10-13T22:00:00Z"
+                        finished_at: "2026-10-15T22:10:00Z"
+                        requested_start: "2026-10-13"
+                        requested_end: "2026-10-13"
+                        symbols_requested: 1
+                        records_upserted: 0
+                        records_rejected: 0
+                        missing: []
+                        last_error: "Lần chạy bị treo quá 30 phút và được đánh dấu thất bại khi có yêu cầu đồng bộ mới."
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/admin/price-sync:
+    post:
+      tags: [admin]
+      operationId: adminStartPriceSync
+      summary: Chạy đồng bộ giá từ Twelve Data
+      description: |
+        Chỉ quản trị viên. Cần khóa API `TWELVE_DATA_API_KEY` trong cấu hình môi trường. Gửi kèm `X-CSRF-Token`.
+
+        - **Một lần tại một thời điểm.** Nếu đang có một lần `running`, trả 409 `sync_already_running` và không tạo lần mới.
+        - Lần `running` mà đã quá 30 phút kể từ `started_at` và chưa có `finished_at` bị coi là treo. Khi có yêu cầu mới, lần treo được chuyển sang `failed` với `finished_at` là thời điểm chuyển và `last_error` là: `Lần chạy bị treo quá 30 phút và được đánh dấu thất bại khi có yêu cầu đồng bộ mới.` Sau đó yêu cầu mới được chấp nhận. Hành vi này thấy được trong lịch sử lần đồng bộ.
+        - Có thể chạy lại khi lần trước `failed` hoặc `partial`.
+        - Thân yêu cầu có thể là `{}`: mọi trường đều tùy chọn.
+        - `symbols` rỗng hoặc bỏ qua thì đồng bộ mọi tài sản đang hoạt động. Tối đa 50 mã mỗi lần, vượt thì 422 `out_of_range` ở `symbols`. Mã không có trong danh mục thì 422 `unknown_symbol`. Mã trùng thì 422 với `field: symbols` và `code: duplicate`.
+        - `start` và `end` là ngày phiên `YYYY-MM-DD`. **Mặc định:** `end` bỏ qua thì là `expected_session_date` của `/prices/status`; `start` bỏ qua thì là ngày sau phiên đã có giá mới nhất của từng mã, hoặc một năm trước `end` với mã chưa có giá nào. Khi cả `start` và `end` đều bỏ qua, `requested_start` và `requested_end` của lần chạy là `null` (khoảng mặc định theo từng mã). Chỉ cho một trong hai thì trả 422 `required` ở trường còn thiếu, vì khoảng riêng lẻ không xác định được cho mọi mã.
+        - `start` trước `2015-01-01` trả 422 `out_of_range` ở `start`. `end` sau hôm nay theo giờ New York trả 422 `in_future` ở `end`. `start` sau `end` trả 422 `out_of_range` ở `start`.
+        - Thiếu khóa API trả 503 `price_provider_not_configured` và không ghi gì vào `price_sync_runs`.
+        - Nạp CSV là lệnh CLI, không có route.
+
+        Thứ tự kiểm tra: xác thực (401), CSRF và quyền admin (403), tham số (422), đang chạy (409), cấu hình nhà cung cấp (503).
+      x-status: planned
+      x-task: T11
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                symbols:
+                  type: array
+                  description: Rỗng hoặc bỏ qua thì đồng bộ mọi tài sản đang hoạt động. Tối đa 50 mã.
+                  maxItems: 50
+                  items:
+                    type: string
+                start:
+                  type: string
+                  format: date
+                  pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+                end:
+                  type: string
+                  format: date
+                  pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+            examples:
+              with_window:
+                summary: Một mã, khoảng ngày rõ ràng
+                value:
+                  symbols: [SPY]
+                  start: "2026-09-01"
+                  end: "2026-10-15"
+              defaults:
+                summary: Thân rỗng, mọi tài sản đang hoạt động, khoảng mặc định
+                value: {}
+      responses:
+        "202":
+          description: Đã nhận, lần đồng bộ đang chạy.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceSyncRun"
+              example:
+                id: 3c0d0f64-2f4f-4c6a-8e55-0d9b0f6a1c04
+                trigger: manual_api
+                source: twelvedata
+                status: running
+                started_at: "2026-10-15T22:10:00Z"
+                finished_at: null
+                requested_start: "2026-09-01"
+                requested_end: "2026-10-15"
+                symbols_requested: 1
+                records_upserted: 0
+                records_rejected: 0
+                missing: []
+                last_error: null
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: Đang có một lần đồng bộ `running`. Không tạo lần mới.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: sync_already_running
+                  message: Đang có một lần đồng bộ giá chạy. Chờ hoàn tất rồi thử lại.
+                  details: []
+                  request_id: req_01JCAAAAC1
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "503":
+          description: Chưa cấu hình khóa nhà cung cấp giá. Không tạo lần đồng bộ.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: price_provider_not_configured
+                  message: Chưa cấu hình nhà cung cấp giá. Liên hệ quản trị hệ thống.
+                  details: []
+                  request_id: req_01JCAAAAC2
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: ipr_session
+      description: Cookie phiên HttpOnly do server đặt khi đăng nhập hoặc đăng ký.
+    csrfHeader:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+      description: Bắt buộc cho yêu cầu ghi có phiên. Lấy từ `csrf_token` trong phản hồi đăng nhập, đăng ký hoặc `/auth/me`.
+
+  headers:
+    SessionCookie:
+      description: "`ipr_session=<mã>; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=<giây>`"
+      schema:
+        type: string
+    IdempotentReplayed:
+      description: "`true` khi phản hồi 201 là kết quả đã ghi trước đó của cùng `Idempotency-Key` và cùng nội dung. Không có header này khi giao dịch vừa được ghi mới."
+      schema:
+        type: string
+        enum: ["true"]
+
+  parameters:
+    PortfolioId:
+      name: portfolio_id
+      in: path
+      required: true
+      description: Định danh danh mục. Danh mục của người khác trả `404`, không phải `403`.
+      schema:
+        type: string
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: |
+        Khóa do giao diện tạo để gửi lại an toàn khi mạng lỗi. Tùy chọn, 8 đến 64 ký tự ASCII, chỉ gồm chữ,
+        số, `-` và `_`. Phạm vi khóa là từng danh mục.
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{8,64}$'
+    AsOf:
+      name: as_of
+      in: query
+      required: false
+      description: |
+        Ngày phiên chốt `YYYY-MM-DD`. Bỏ qua thì dùng `latest_session_date` của `/prices/status`, tức phiên mới nhất (xem `/prices/status`). Phiên đó có thể là hôm nay nếu hôm nay là phiên XNYS và đã có giá. Kho chưa có giá thì dùng phiên XNYS gần nhất không sau hôm nay theo giờ New York. Chỉ `/holdings` dùng ngày dương lịch (`HoldingsAsOf`).
+
+        Quy tắc:
+        - Ngày không phải phiên XNYS (cuối tuần, ngày lễ) được **lùi về phiên XNYS gần nhất trước đó**. Phản hồi ghi `as_of` là phiên đã dùng, không phải ngày đã gửi.
+        - Ngày sau hôm nay theo giờ New York trả 422 `in_future`.
+        - Ngày trước `2015-01-01` trả 422 `out_of_range`.
+        - Chuỗi không đúng `YYYY-MM-DD` bằng chữ số ASCII trả 422 `validation_error`, `invalid_format` (cùng quy tắc với `trade_date`).
+
+        Ví dụ: `as_of=2026-10-17` (thứ Bảy) dùng phiên `2026-10-16`.
+      schema:
+        type: string
+        format: date
+        pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+
+    HoldingsAsOf:
+      name: as_of
+      in: query
+      required: false
+      description: |
+        Ngày chốt `YYYY-MM-DD` của bảng nắm giữ, là ngày dương lịch bất kỳ từ `2015-01-01` đến ngày hiện tại
+        theo giờ New York. Bỏ qua thì dùng ngày hiện tại theo giờ New York. Ngày sau hôm nay trả 422 `in_future`,
+        ngày trước `2015-01-01` trả 422 `out_of_range`.
+      schema:
+        type: string
+        format: date
+    Period:
+      name: period
+      in: query
+      required: false
+      description: |
+        Kỳ tính, kết thúc tại `as_of` (`period.end = as_of`). Hai biên là ngày bao gồm (quy ước T03). Bỏ qua thì là `ALL`. Giá trị ngoài danh sách trả 422 `invalid_choice`.
+
+        Cách tính `start` theo lịch:
+        - `1M`, `3M`, `6M`, `1Y` lùi 1, 3, 6, 12 tháng dương lịch từ `as_of`. Nếu tháng đích ngắn hơn, ngày được kẹp về cuối tháng.
+        - `YTD` là ngày 1/1 của năm `as_of`.
+        - `ALL` là ngày giao dịch đầu tiên của danh mục.
+
+        `start` hiệu lực = max(`start` theo lịch, ngày giao dịch đầu tiên). Phản hồi trả `start` hiệu lực trong `period.start`.
+
+        Ví dụ với `as_of = 2026-10-15`:
+
+        | Kỳ | `start` theo lịch | `start` hiệu lực với danh mục mở từ 13/10 (kịch bản A) |
+        |---|---|---|
+        | `1M` | `2026-09-15` | `2026-10-13` |
+        | `3M` | `2026-07-15` | `2026-10-13` |
+        | `6M` | `2026-04-15` | `2026-10-13` |
+        | `1Y` | `2025-10-15` | `2026-10-13` |
+        | `YTD` | `2026-01-01` | `2026-10-13` |
+        | `ALL` | `2026-10-13` | `2026-10-13` |
+
+        Lợi suất đầu tiên là của phiên đầu tiên không trước `start` hiệu lực. Mẫu số là NAV của phiên XNYS liền trước `start` hiệu lực, trả trong `baseline`. Với danh mục mở từ 13/10, baseline của các kỳ 1M, 3M, 6M, 1Y, YTD và ALL đều là phiên 12/10 với NAV `0.00`.
+
+        `series` chỉ gồm các phiên từ `start` hiệu lực đến `as_of`.
+      schema:
+        type: string
+        enum: ["1M", "3M", "6M", "YTD", "1Y", "ALL"]
+        default: ALL
+
+  responses:
+    Unauthenticated:
+      description: |
+        Chưa đăng nhập (`unauthenticated`) hoặc phiên đã hết hạn hay bị thu hồi (`session_expired`).
+        Giao diện chuyển về màn hình đăng nhập và có thể báo "phiên hết hạn" với `session_expired`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            unauthenticated:
+              value:
+                error:
+                  code: unauthenticated
+                  message: Bạn cần đăng nhập.
+                  details: []
+                  request_id: req_01JCAAAAB1
+            session_expired:
+              value:
+                error:
+                  code: session_expired
+                  message: Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.
+                  details: []
+                  request_id: req_01JCAAAAB2
+    CsrfFailed:
+      description: Thiếu hoặc sai `X-CSRF-Token` cho yêu cầu ghi.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: csrf_failed
+              message: Yêu cầu bị từ chối vì thiếu mã CSRF.
+              details: []
+              request_id: req_01JCAAAAB3
+    OriginForbidden:
+      description: Header Origin không thuộc ALLOWED_ORIGINS. Áp dụng cho đăng ký và đăng nhập (D8).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: csrf_failed
+              message: Yêu cầu bị từ chối vì nguồn không được phép.
+              details: []
+              request_id: req_01JCAAAAD1
+    Forbidden:
+      description: Đã đăng nhập nhưng không phải quản trị viên.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: forbidden
+              message: Bạn không có quyền thực hiện thao tác này.
+              details: []
+              request_id: req_01JCAAAAB4
+    NotFound:
+      description: Không tồn tại **hoặc không thuộc về bạn**. Hai trường hợp không phân biệt.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: not_found
+              message: Không tìm thấy tài nguyên.
+              details: []
+              request_id: req_01JCAAAAB5
+    ValidationError:
+      description: Dữ liệu không hợp lệ. `details` liệt kê từng trường.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: validation_error
+              message: Dữ liệu không hợp lệ.
+              details:
+                - field: name
+                  code: required
+                  message: Tên danh mục là bắt buộc.
+              request_id: req_01JCAAAAB6
+
+  schemas:
+    # ---- kiểu dùng chung
+    Decimal:
+      type: string
+      description: Số thập phân dạng chuỗi, có thể âm.
+      pattern: '^-?\d+(\.\d+)?$'
+      examples: ["1097.00"]
+    Date:
+      type: string
+      format: date
+      description: Ngày phiên `YYYY-MM-DD`.
+    UserId:
+      type: string
+    DataStatus:
+      type: string
+      enum: [ok, missing_prices, insufficient_data, undefined, no_data]
+    ReasonCode:
+      type: [string, "null"]
+      enum:
+        - missing_prices
+        - insufficient_observations
+        - zero_variance
+        - no_nav_baseline
+        - no_transactions
+        - null
+    CorrelationCell:
+      type: object
+      description: |
+        Một ô của ma trận tương quan, áp dụng cho mọi ô kể cả đường chéo. Hệ số là đơn vị `ratio`, trong
+        khoảng -1 đến 1.
+
+        Quy tắc, kiểm tra ngưỡng trước phương sai:
+
+        - Dưới 20 quan sát: `value` là null, `status` là `insufficient_data`, `reason` là
+          `insufficient_observations`.
+        - Từ 20 quan sát, chuỗi có phương sai 0: `value` là null, `status` là `undefined`, `reason` là
+          `zero_variance`.
+        - Từ 20 quan sát, phương sai dương: `value` là chuỗi ratio, `status` là `ok`, `reason` là null.
+
+        `observations` là số cặp lợi suất hợp lệ. Ở đường chéo, đó là số lợi suất hợp lệ của chính mã đó.
+        `missing_prices` của ô liệt kê các cặp (mã, ngày) thiếu giá liên quan đến ô. Danh sách không rỗng
+        không đổi `status`: đường chéo có `missing_prices` không rỗng vẫn `ok` nếu còn đủ 20 quan sát. Đường
+        chéo không có quy tắc riêng. `missing_prices` cấp `RiskAnalytics` là tổng hợp của toàn bộ ma trận.
+
+        Ô chỉ nhận ba trạng thái `ok`, `insufficient_data` và `undefined`. Thiếu giá không tạo trạng thái
+        riêng cho ô: nó làm giảm số quan sát, và khi dưới 20 thì ô là `insufficient_data`. Trạng thái
+        `missing_prices` và `no_data` chỉ dùng ở cấp toàn bộ ma trận và cấp `RiskAnalytics`.
+      required: [value, status, reason, observations, unit, missing_prices]
+      properties:
+        value:
+          type: [string, "null"]
+          pattern: '^-?\d+(\.\d+)?$'
+          description: Hệ số dạng chuỗi thập phân, `null` khi ô chưa tính được.
+        status:
+          type: string
+          enum: [ok, insufficient_data, undefined]
+        reason:
+          $ref: "#/components/schemas/ReasonCode"
+        observations:
+          type: integer
+          minimum: 0
+          description: Số lợi suất hợp lệ dùng cho ô này. Không âm.
+        unit:
+          type: string
+          const: ratio
+        missing_prices:
+          type: array
+          description: Các cặp (mã, ngày) thiếu giá liên quan đến ô này. Mảng rỗng khi đủ giá.
+          items:
+            $ref: "#/components/schemas/MissingPrice"
+      allOf:
+        - if:
+            properties:
+              status:
+                const: ok
+          then:
+            properties:
+              value:
+                type: string
+              reason:
+                type: "null"
+              observations:
+                minimum: 20
+        - if:
+            properties:
+              status:
+                const: insufficient_data
+          then:
+            properties:
+              value:
+                type: "null"
+              reason:
+                const: insufficient_observations
+              observations:
+                maximum: 19
+        - if:
+            properties:
+              status:
+                const: undefined
+          then:
+            properties:
+              value:
+                type: "null"
+              reason:
+                const: zero_variance
+              observations:
+                minimum: 20
+    Unit:
+      type: string
+      enum: [usd, percent, ratio, count]
+    AssetType:
+      type: string
+      enum: [stock, etf, gold_etf]
+    TransactionType:
+      type: string
+      enum: [deposit, withdrawal, buy, sell, fee, dividend]
+
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          const: ok
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, details, request_id]
+          properties:
+            code:
+              type: string
+              description: |
+                Mã ổn định. Hiện có: `unauthenticated`, `session_expired`, `invalid_credentials`,
+                `too_many_attempts`, `csrf_failed`, `forbidden`, `not_found`, `validation_error`,
+                `email_already_registered`, `risk_profile_not_set`, `portfolio_name_taken`,
+                `insufficient_cash`, `insufficient_quantity`, `idempotency_key_reused`, `sync_already_running`, `price_provider_not_configured`.
+            message:
+              type: string
+              description: Câu hiển thị cho người dùng.
+            details:
+              type: array
+              items:
+                $ref: "#/components/schemas/ErrorDetail"
+            retry_after_seconds:
+              type: integer
+              description: Chỉ có ở `too_many_attempts`.
+            request_id:
+              type: string
+    ErrorDetail:
+      type: object
+      required: [field, code, message]
+      properties:
+        field:
+          type: string
+          description: Tên trường trong thân yêu cầu.
+        code:
+          type: string
+          description: "Ví dụ: `required`, `invalid_format`, `too_short`, `too_long`, `out_of_range`, `unknown_symbol`, `invalid_choice`, `unknown_field`, `duplicate`, `same_as_email`, `invalid_characters` (chuỗi chứa ký tự điều khiển, ký tự đảo chiều hoặc surrogate). invalid_characters dùng cho trường văn bản tự do. Trường enum (ví dụ goal, volatility_tolerance) luôn trả invalid_choice, hoặc invalid_format với điểm mã surrogate. Trong giao dịch còn có `in_future` (ngày sau hôm nay theo giờ New York), `too_many_decimals` (quá số chữ số thập phân cho phép), `non_trading_session` (lệnh mua hoặc bán không rơi vào phiên XNYS). Trường số có thể trả `out_of_range` khi quá 12 chữ số nguyên hoặc bằng 0."
+        message:
+          type: string
+        transaction_id:
+          type: [string, "null"]
+          description: Giao dịch đầu tiên bị vi phạm. Khi chèn lùi ngày, đây có thể là giao dịch cũ đã ghi. `null` khi chính giao dịch mới gây vi phạm.
+        sequence:
+          type: [integer, "null"]
+          description: Thứ tự ghi của `transaction_id`. Cùng quy tắc `null` với `transaction_id`.
+        trade_date:
+          type: string
+          format: date
+          description: Ngày phiên đầu tiên bị vi phạm.
+        shortfall:
+          type: string
+          pattern: '^(?!0+(\.0*)?$)\d+(\.\d+)?$'
+          description: |
+            Số còn thiếu, luôn dương, chuỗi thập phân không có dấu trừ. Đơn vị theo `code` của lỗi, không theo
+            `field` (`field` chỉ cho biết ô nhập nào hiện lỗi): `insufficient_cash` tính bằng USD,
+            `insufficient_quantity` tính bằng đơn vị số lượng của mã trong `symbol`. Ví dụ lệnh mua thiếu
+            tiền có `field: quantity` và `shortfall: "600.00"` nghĩa là thiếu 600 USD, không phải 600 cổ phần.
+        symbol:
+          type: string
+          description: Mã chứng khoán liên quan, dùng cho `insufficient_quantity`.
+
+    # ---- xác thực
+    RegisterResponse:
+      type: object
+      required: [user]
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+    RegisterRequest:
+      type: object
+      required: [email, password]
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 10
+          maxLength: 128
+          description: Tối thiểu 10 ký tự. Quy tắc độ mạnh chờ nhóm xác nhận.
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+    LoginRequest:
+      type: object
+      required: [email, password]
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+    User:
+      type: object
+      required: [id, email, display_name, role]
+      properties:
+        id:
+          $ref: "#/components/schemas/UserId"
+        email:
+          type: string
+          format: email
+        display_name:
+          type: string
+        role:
+          type: string
+          enum: [user, admin]
+    AuthSession:
+      type: object
+      required: [user, csrf_token, session_expires_at]
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        csrf_token:
+          type: string
+          description: Gửi lại trong header `X-CSRF-Token` ở mọi yêu cầu ghi.
+        session_expires_at:
+          type: string
+          format: date-time
+          description: Hạn tuyệt đối của phiên.
+
+    # ---- hồ sơ rủi ro
+    RiskProfileFields:
+      type: object
+      required: [goal, horizon_years, volatility_tolerance, loss_tolerance_pct, liquidity_need, investment_style]
+      properties:
+        goal:
+          type: string
+          enum: [capital_preservation, income, balanced_growth, growth]
+        horizon_years:
+          type: integer
+          minimum: 1
+          maximum: 50
+        volatility_tolerance:
+          type: string
+          enum: [low, medium, high]
+        loss_tolerance_pct:
+          type: string
+          pattern: '^\d+(\.\d+)?$'
+          description: Mức tổn thất tối đa chấp nhận, điểm phần trăm từ `"0"` đến `"100"`.
+        liquidity_need:
+          type: string
+          enum: [low, medium, high]
+        investment_style:
+          type: string
+          enum: [passive, mixed, active]
+    RiskProfileInput:
+      allOf:
+        - $ref: "#/components/schemas/RiskProfileFields"
+      unevaluatedProperties: false
+    RiskProfile:
+      allOf:
+        - $ref: "#/components/schemas/RiskProfileFields"
+        - type: object
+          required: [risk_category, updated_at]
+          properties:
+            risk_category:
+              type: string
+              enum: [conservative, balanced, aggressive]
+              description: Server tính, chỉ để tham khảo, không phải khuyến nghị đầu tư.
+            updated_at:
+              type: string
+              format: date-time
+      unevaluatedProperties: false
+
+    # ---- danh mục
+    PortfolioCreate:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: '^[^\x00-\x1F\x7F-\x9F\u202A-\u202E\u2066-\u2069\uD800-\uDFFF]*$'
+        description:
+          type: [string, "null"]
+          maxLength: 500
+          pattern: '^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F\u202A-\u202E\u2066-\u2069\uD800-\uDFFF]*$'
+    PortfolioUpdate:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: '^[^\x00-\x1F\x7F-\x9F\u202A-\u202E\u2066-\u2069\uD800-\uDFFF]*$'
+        description:
+          type: [string, "null"]
+          maxLength: 500
+          pattern: '^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F\u202A-\u202E\u2066-\u2069\uD800-\uDFFF]*$'
+    Portfolio:
+      type: object
+      required: [id, name, description, base_currency, transaction_count, created_at, updated_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: [string, "null"]
+        base_currency:
+          type: string
+          const: USD
+        transaction_count:
+          type: integer
+          minimum: 0
+          description: Giao diện dùng để hiện trạng thái "danh mục trống".
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    PortfolioList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Portfolio"
+
+    # ---- tài sản và giao dịch
+    Asset:
+      type: object
+      required: [symbol, name, asset_type, sector, currency, exchange]
+      properties:
+        symbol:
+          type: string
+        name:
+          type: string
+        asset_type:
+          $ref: "#/components/schemas/AssetType"
+        sector:
+          type: [string, "null"]
+        currency:
+          type: string
+          const: USD
+        exchange:
+          type: string
+    TransactionCreate:
+      type: object
+      required: [type, trade_date]
+      additionalProperties: false
+      properties:
+        type:
+          $ref: "#/components/schemas/TransactionType"
+        trade_date:
+          type: string
+          format: date
+          description: Ngày phiên `YYYY-MM-DD` theo lịch Mỹ. Không sau ngày hiện tại theo giờ New York (`in_future`), không trước `2015-01-01` (`out_of_range`). Với `buy` và `sell` phải là phiên XNYS, nếu không trả `non_trading_session`. Các loại khác giữ ngày gốc, kể cả khi rơi ngoài phiên.
+        symbol:
+          type: string
+          description: Bắt buộc cho `buy` và `sell`. Với `dividend` là tùy chọn, nếu có phải là mã hợp lệ và chỉ để thông tin. Các loại khác không gửi.
+        quantity:
+          type: string
+          pattern: '^(?!0+(\.0*)?$)\d{1,12}(\.\d{1,6})?$'
+          description: Lớn hơn 0, phần nguyên tối đa 12 chữ số, tối đa 6 chữ số thập phân. Quá số thập phân trả `too_many_decimals`. Quá 12 chữ số nguyên hoặc bằng 0 trả `out_of_range`.
+        price:
+          type: string
+          pattern: '^(?!0+(\.0*)?$)\d{1,12}(\.\d{1,4})?$'
+          description: USD trên một đơn vị, lớn hơn 0, phần nguyên tối đa 12 chữ số, tối đa 4 chữ số thập phân. Mã lỗi như `quantity`.
+        amount:
+          type: string
+          pattern: '^(?!0+(\.0*)?$)\d{1,12}(\.\d{1,2})?$'
+          description: USD, lớn hơn 0, phần nguyên tối đa 12 chữ số, tối đa 2 chữ số thập phân. Mã lỗi như `quantity`.
+        fee:
+          type: string
+          pattern: '^\d{1,12}(\.\d{1,2})?$'
+          description: USD, từ 0, phần nguyên tối đa 12 chữ số, tối đa 2 chữ số thập phân. Chỉ cho `buy` và `sell`. Quá số thập phân trả `too_many_decimals`.
+        note:
+          type: string
+          maxLength: 255
+      allOf:
+        - if:
+            properties:
+              type:
+                enum: [deposit, withdrawal, fee]
+          then:
+            required: [amount]
+            not:
+              anyOf:
+                - required: [symbol]
+                - required: [quantity]
+                - required: [price]
+                - required: [fee]
+        - if:
+            properties:
+              type:
+                enum: [buy, sell]
+          then:
+            required: [symbol, quantity, price]
+            not:
+              required: [amount]
+        - if:
+            properties:
+              type:
+                const: dividend
+          then:
+            required: [amount]
+            not:
+              anyOf:
+                - required: [quantity]
+                - required: [price]
+                - required: [fee]
+    Transaction:
+      type: object
+      required: [id, sequence, trade_date, type, symbol, quantity, price, amount, fee, note, created_at]
+      properties:
+        id:
+          type: string
+        sequence:
+          type: integer
+          description: Thứ tự ghi trong danh mục, tăng dần.
+        trade_date:
+          $ref: "#/components/schemas/Date"
+        type:
+          $ref: "#/components/schemas/TransactionType"
+        symbol:
+          type: [string, "null"]
+        quantity:
+          type: [string, "null"]
+        price:
+          type: [string, "null"]
+        amount:
+          type: [string, "null"]
+        fee:
+          type: string
+        note:
+          type: [string, "null"]
+        created_at:
+          type: string
+          format: date-time
+    TransactionList:
+      type: object
+      required: [total, limit, offset, items]
+      properties:
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Transaction"
+    Position:
+      type: object
+      required: [symbol, quantity, average_cost, cost_basis, realized_pnl]
+      properties:
+        symbol:
+          type: string
+        quantity:
+          $ref: "#/components/schemas/Decimal"
+        average_cost:
+          $ref: "#/components/schemas/Decimal"
+        cost_basis:
+          $ref: "#/components/schemas/Decimal"
+        realized_pnl:
+          $ref: "#/components/schemas/Decimal"
+    Holdings:
+      type: object
+      required: [portfolio_id, currency, as_of, cash, realized_pnl, positions]
+      properties:
+        portfolio_id:
+          type: string
+        currency:
+          type: string
+          const: USD
+        as_of:
+          $ref: "#/components/schemas/Date"
+        cash:
+          $ref: "#/components/schemas/Decimal"
+        realized_pnl:
+          $ref: "#/components/schemas/Decimal"
+        positions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Position"
+
+    # ---- phân tích
+    MissingPrice:
+      type: object
+      required: [symbol, date]
+      properties:
+        symbol:
+          type: string
+        date:
+          $ref: "#/components/schemas/Date"
+    Metric:
+      type: object
+      required: [value, unit, status, reason, observations]
+      properties:
+        value:
+          type: [string, "null"]
+          pattern: '^-?\d+(\.\d+)?$'
+        unit:
+          $ref: "#/components/schemas/Unit"
+        status:
+          $ref: "#/components/schemas/DataStatus"
+        reason:
+          $ref: "#/components/schemas/ReasonCode"
+        observations:
+          type: [integer, "null"]
+          description: Số quan sát đã dùng.
+    Period:
+      type: object
+      required: [type, start, end]
+      properties:
+        type:
+          type: string
+          enum: ["1M", "3M", "6M", "YTD", "1Y", "ALL"]
+        start:
+          $ref: "#/components/schemas/Date"
+        end:
+          $ref: "#/components/schemas/Date"
+    Money:
+      type: string
+      description: "Tiền USD: chuỗi đúng hai chữ số thập phân, làm tròn `ROUND_HALF_UP` đúng một lần ở biên API."
+      pattern: '^-?[0-9]+\.[0-9]{2}$'
+    MoneyOrNull:
+      type: [string, "null"]
+      description: "Như `Money`. `null` khi không tính được."
+      pattern: '^-?[0-9]+\.[0-9]{2}$'
+    PercentOrNull:
+      type: [string, "null"]
+      description: "Điểm phần trăm, chuỗi đúng hai chữ số thập phân, làm tròn `ROUND_HALF_UP` đúng một lần ở biên API. `null` khi không tính được."
+      pattern: '^-?[0-9]+\.[0-9]{2}$'
+    ValuedPosition:
+      type: object
+      required: [symbol, quantity, price, price_date, market_value, cost_basis, unrealized_pnl]
+      properties:
+        symbol:
+          type: string
+        quantity:
+          $ref: "#/components/schemas/Decimal"
+        price:
+          type: [string, "null"]
+          pattern: '^-?\d+(\.\d+)?$'
+          description: "Giá đóng cửa đã dùng, giữ đủ độ chính xác. `null` khi thiếu giá."
+        price_date:
+          type: [string, "null"]
+          format: date
+        market_value:
+          $ref: "#/components/schemas/MoneyOrNull"
+        cost_basis:
+          $ref: "#/components/schemas/Money"
+        unrealized_pnl:
+          $ref: "#/components/schemas/MoneyOrNull"
+    Valuation:
+      type: object
+      required: [portfolio_id, currency, as_of, data_status, data_reason, price_source, is_simulated, nav, cash, positions_value, realized_pnl, unrealized_pnl, positions, missing_prices, missing_prices_total]
+      properties:
+        portfolio_id:
+          type: string
+        currency:
+          type: string
+          const: USD
+        as_of:
+          $ref: "#/components/schemas/Date"
+        data_status:
+          type: string
+          enum: [ok, missing_prices, no_data]
+          description: "Chỉ ba giá trị này. `no_nav_baseline` không dùng ở Valuation."
+        data_reason:
+          type: [string, "null"]
+          enum: [null, no_transactions, missing_prices]
+        price_source:
+          type: [string, "null"]
+          description: "Nguồn các giá đã dùng: `fixture`, `csv`, `twelvedata`, hoặc `mixed`. `null` khi không dùng giá nào."
+        is_simulated:
+          type: boolean
+          description: "`true` khi có giá đã dùng là dữ liệu mô phỏng."
+        nav:
+          $ref: "#/components/schemas/MoneyOrNull"
+        cash:
+          $ref: "#/components/schemas/Money"
+        positions_value:
+          $ref: "#/components/schemas/MoneyOrNull"
+        realized_pnl:
+          $ref: "#/components/schemas/Money"
+        unrealized_pnl:
+          $ref: "#/components/schemas/MoneyOrNull"
+        positions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ValuedPosition"
+        missing_prices:
+          type: array
+          maxItems: 200
+          description: "Sắp theo ngày rồi theo mã. Tối đa 200 phần tử."
+          items:
+            $ref: "#/components/schemas/MissingPrice"
+        missing_prices_total:
+          type: integer
+          minimum: 0
+          description: "Số thật, không bị chặn ở 200. Không nhỏ hơn số phần tử của `missing_prices`."
+      allOf:
+        - if:
+            required: [data_status]
+            properties:
+              data_status:
+                const: ok
+          then:
+            properties:
+              data_reason:
+                const: null
+              nav:
+                type: string
+              positions_value:
+                type: string
+              unrealized_pnl:
+                type: string
+              missing_prices:
+                maxItems: 0
+        - if:
+            required: [data_status, nav]
+            properties:
+              data_status:
+                const: ok
+              nav:
+                const: "0.00"
+          then:
+            properties:
+              positions:
+                maxItems: 0
+        - if:
+            required: [data_status]
+            properties:
+              data_status:
+                const: missing_prices
+          then:
+            properties:
+              data_reason:
+                const: missing_prices
+              nav:
+                type: "null"
+              positions_value:
+                type: "null"
+              unrealized_pnl:
+                type: "null"
+              missing_prices:
+                minItems: 1
+        - if:
+            required: [data_status]
+            properties:
+              data_status:
+                const: no_data
+          then:
+            properties:
+              data_reason:
+                const: no_transactions
+              nav:
+                const: "0.00"
+              positions:
+                maxItems: 0
+              missing_prices:
+                maxItems: 0
+        - if:
+            required: [data_reason]
+            properties:
+              data_reason:
+                const: no_transactions
+          then:
+            properties:
+              data_status:
+                const: no_data
+        - if:
+            required: [data_reason]
+            properties:
+              data_reason:
+                const: missing_prices
+          then:
+            properties:
+              data_status:
+                const: missing_prices
+        - if:
+            required: [missing_prices]
+            properties:
+              missing_prices:
+                maxItems: 0
+          then:
+            properties:
+              missing_prices_total:
+                const: 0
+        - if:
+            required: [missing_prices]
+            properties:
+              missing_prices:
+                minItems: 1
+          then:
+            properties:
+              missing_prices_total:
+                minimum: 1
+        - if:
+            required: [price_source]
+            properties:
+              price_source:
+                type: "null"
+          then:
+            properties:
+              is_simulated:
+                const: false
+    SeriesPoint:
+      type: object
+      required: [date, nav, net_cash_flow, daily_return]
+      properties:
+        date:
+          $ref: "#/components/schemas/Date"
+        nav:
+          $ref: "#/components/schemas/MoneyOrNull"
+        net_cash_flow:
+          $ref: "#/components/schemas/Money"
+        daily_return:
+          $ref: "#/components/schemas/PercentOrNull"
+          description: "Đơn vị phần trăm. `null` khi `nav` của phiên hoặc của phiên liền trước là `null`, hoặc phiên liền trước không có NAV dương. Quy tắc phiên liền trước ở máy chủ."
+      allOf:
+        - if:
+            required: [nav]
+            properties:
+              nav:
+                type: "null"
+          then:
+            properties:
+              daily_return:
+                type: "null"
+    Baseline:
+      type: object
+      required: [date, nav]
+      properties:
+        date:
+          $ref: "#/components/schemas/Date"
+        nav:
+          $ref: "#/components/schemas/MoneyOrNull"
+          description: "NAV của phiên ngay trước `period.start`, là mẫu số của lợi suất đầu kỳ. `null` khi phiên đó thiếu giá."
+    Performance:
+      type: object
+      required: [portfolio_id, currency, as_of, period, price_source, is_simulated, data_status, data_reason, twr, net_cash_flow_total, baseline, series, missing_prices, missing_prices_total]
+      properties:
+        portfolio_id:
+          type: string
+        currency:
+          type: string
+          const: USD
+        as_of:
+          $ref: "#/components/schemas/Date"
+        period:
+          $ref: "#/components/schemas/Period"
+        price_source:
+          type: [string, "null"]
+        is_simulated:
+          type: boolean
+        data_status:
+          type: string
+          enum: [ok, missing_prices, no_data]
+          description: "Bằng `twr.status`."
+        data_reason:
+          type: [string, "null"]
+          enum: [null, no_transactions, no_nav_baseline, missing_prices]
+        twr:
+          allOf:
+            - $ref: "#/components/schemas/Metric"
+            - properties:
+                value:
+                  pattern: '^-?[0-9]+\.[0-9]{2}$'
+                unit:
+                  const: percent
+        net_cash_flow_total:
+          $ref: "#/components/schemas/Money"
+          description: "Tổng `net_cash_flow` các điểm của `series`, đơn vị USD."
+        baseline:
+          description: "Phiên XNYS ngay trước `period.start` hiệu lực. `null` khi không có phiên nào trước `start` nên không có NAV đầu kỳ làm mẫu số."
+          anyOf:
+            - $ref: "#/components/schemas/Baseline"
+            - type: "null"
+        series:
+          type: array
+          items:
+            $ref: "#/components/schemas/SeriesPoint"
+        missing_prices:
+          type: array
+          maxItems: 200
+          description: "Sắp theo ngày rồi theo mã. Tối đa 200 phần tử."
+          items:
+            $ref: "#/components/schemas/MissingPrice"
+        missing_prices_total:
+          type: integer
+          minimum: 0
+          description: "Số thật, không bị chặn ở 200. Không nhỏ hơn số phần tử của `missing_prices`."
+      allOf:
+        - if:
+            required: [data_status]
+            properties:
+              data_status:
+                const: ok
+          then:
+            properties:
+              data_reason:
+                const: null
+              twr:
+                properties:
+                  value:
+                    type: string
+                  status:
+                    const: ok
+                  reason:
+                    const: null
+              missing_prices:
+                maxItems: 0
+        - if:
+            required: [data_status]
+            properties:
+              data_status:
+                const: missing_prices
+          then:
+            properties:
+              data_reason:
+                const: missing_prices
+              twr:
+                properties:
+                  value:
+                    type: "null"
+                  status:
+                    const: missing_prices
+                  reason:
+                    const: missing_prices
+              missing_prices:
+                minItems: 1
+        - if:
+            required: [data_status]
+            properties:
+              data_status:
+                const: no_data
+          then:
+            properties:
+              data_reason:
+                enum: [no_transactions, no_nav_baseline]
+              twr:
+                properties:
+                  value:
+                    type: "null"
+                  status:
+                    const: no_data
+              missing_prices:
+                maxItems: 0
+        - if:
+            required: [data_reason]
+            properties:
+              data_reason:
+                const: no_transactions
+          then:
+            properties:
+              data_status:
+                const: no_data
+              series:
+                maxItems: 0
+        - if:
+            required: [data_reason]
+            properties:
+              data_reason:
+                const: no_nav_baseline
+          then:
+            properties:
+              data_status:
+                const: no_data
+        - if:
+            required: [data_reason]
+            properties:
+              data_reason:
+                const: missing_prices
+          then:
+            properties:
+              data_status:
+                const: missing_prices
+        - if:
+            required: [missing_prices]
+            properties:
+              missing_prices:
+                maxItems: 0
+          then:
+            properties:
+              missing_prices_total:
+                const: 0
+        - if:
+            required: [missing_prices]
+            properties:
+              missing_prices:
+                minItems: 1
+          then:
+            properties:
+              missing_prices_total:
+                minimum: 1
+        - if:
+            required: [price_source]
+            properties:
+              price_source:
+                type: "null"
+          then:
+            properties:
+              is_simulated:
+                const: false
+    Weight:
+      type: object
+      required: [value, unit]
+      properties:
+        value:
+          $ref: "#/components/schemas/PercentOrNull"
+        unit:
+          type: string
+          const: percent
+    AllocationItem:
+      type: object
+      required: [key, label, value, weight]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        value:
+          $ref: "#/components/schemas/MoneyOrNull"
+          description: "USD. `null` khi mã thiếu giá."
+        weight:
+          $ref: "#/components/schemas/Weight"
+    Allocation:
+      type: object
+      required: [portfolio_id, currency, as_of, dimension, price_source, is_simulated, data_status, data_reason, nav, items, cash, missing_prices, missing_prices_total]
+      properties:
+        portfolio_id:
+          type: string
+        currency:
+          type: string
+          const: USD
+        as_of:
+          $ref: "#/components/schemas/Date"
+        dimension:
+          type: string
+          enum: [symbol, asset_type, sector]
+        price_source:
+          type: [string, "null"]
+        is_simulated:
+          type: boolean
+        data_status:
+          type: string
+          enum: [ok, missing_prices, no_data]
+        data_reason:
+          type: [string, "null"]
+          enum: [null, no_transactions, missing_prices]
+        nav:
+          $ref: "#/components/schemas/MoneyOrNull"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AllocationItem"
+        cash:
+          type: object
+          required: [value, weight]
+          properties:
+            value:
+              $ref: "#/components/schemas/Money"
+            weight:
+              $ref: "#/components/schemas/Weight"
+        missing_prices:
+          type: array
+          maxItems: 200
+          description: "Sắp theo ngày rồi theo mã. Tối đa 200 phần tử."
+          items:
+            $ref: "#/components/schemas/MissingPrice"
+        missing_prices_total:
+          type: integer
+          minimum: 0
+          description: "Số thật, không bị chặn ở 200. Không nhỏ hơn số phần tử của `missing_prices`."
+      allOf:
+        - if:
+            required: [data_status]
+            properties:
+              data_status:
+                const: ok
+          then:
+            properties:
+              data_reason:
+                const: null
+              nav:
+                type: string
+              items:
+                items:
+                  properties:
+                    value:
+                      type: string
+              missing_prices:
+                maxItems: 0
+        - if:
+            required: [data_status, nav]
+            properties:
+              data_status:
+                const: ok
+              nav:
+                const: "0.00"
+          then:
+            properties:
+              cash:
+                properties:
+                  weight:
+                    properties:
+                      value:
+                        type: "null"
+              items:
+                maxItems: 0
+        - if:
+            required: [data_status, nav]
+            properties:
+              data_status:
+                const: ok
+              nav:
+                type: string
+                not:
+                  const: "0.00"
+          then:
+            properties:
+              cash:
+                properties:
+                  weight:
+                    properties:
+                      value:
+                        type: string
+              items:
+                items:
+                  properties:
+                    weight:
+                      properties:
+                        value:
+                          type: string
+        - if:
+            required: [data_status]
+            properties:
+              data_status:
+                const: missing_prices
+          then:
+            properties:
+              data_reason:
+                const: missing_prices
+              nav:
+                type: "null"
+              cash:
+                properties:
+                  weight:
+                    properties:
+                      value:
+                        type: "null"
+              items:
+                items:
+                  properties:
+                    weight:
+                      properties:
+                        value:
+                          type: "null"
+              missing_prices:
+                minItems: 1
+        - if:
+            required: [data_status]
+            properties:
+              data_status:
+                const: no_data
+          then:
+            properties:
+              data_reason:
+                const: no_transactions
+              nav:
+                const: "0.00"
+              items:
+                maxItems: 0
+              missing_prices:
+                maxItems: 0
+        - if:
+            required: [data_reason]
+            properties:
+              data_reason:
+                const: no_transactions
+          then:
+            properties:
+              data_status:
+                const: no_data
+        - if:
+            required: [data_reason]
+            properties:
+              data_reason:
+                const: missing_prices
+          then:
+            properties:
+              data_status:
+                const: missing_prices
+        - if:
+            required: [missing_prices]
+            properties:
+              missing_prices:
+                maxItems: 0
+          then:
+            properties:
+              missing_prices_total:
+                const: 0
+        - if:
+            required: [missing_prices]
+            properties:
+              missing_prices:
+                minItems: 1
+          then:
+            properties:
+              missing_prices_total:
+                minimum: 1
+        - if:
+            required: [price_source]
+            properties:
+              price_source:
+                type: "null"
+          then:
+            properties:
+              is_simulated:
+                const: false
+
+    RiskAnalytics:
+      type: object
+      required: [portfolio_id, as_of, period, price_source, data_status, parameters, metrics, concentration, correlation, missing_prices]
+      properties:
+        portfolio_id:
+          type: string
+        as_of:
+          $ref: "#/components/schemas/Date"
+        period:
+          $ref: "#/components/schemas/Period"
+        price_source:
+          type: string
+        data_status:
+          $ref: "#/components/schemas/DataStatus"
+        parameters:
+          type: object
+          required: [annualization_days, risk_free_rate]
+          properties:
+            annualization_days:
+              type: integer
+              const: 252
+            risk_free_rate:
+              type: string
+              description: Phần trăm một năm. Mặc định `"0.00"` cho demo.
+        metrics:
+          type: object
+          required: [volatility, sharpe, max_drawdown]
+          properties:
+            volatility:
+              $ref: "#/components/schemas/Metric"
+            sharpe:
+              $ref: "#/components/schemas/Metric"
+            max_drawdown:
+              $ref: "#/components/schemas/Metric"
+        concentration:
+          type: object
+          required: [largest_position, cash_weight]
+          properties:
+            largest_position:
+              $ref: "#/components/schemas/Metric"
+            cash_weight:
+              $ref: "#/components/schemas/Metric"
+        correlation:
+          type: object
+          required: [symbols, status, reason, matrix]
+          properties:
+            symbols:
+              type: array
+              items:
+                type: string
+            status:
+              $ref: "#/components/schemas/DataStatus"
+            reason:
+              $ref: "#/components/schemas/ReasonCode"
+            matrix:
+              type: array
+              description: Ma trận vuông theo thứ tự `symbols`, mỗi phần tử là một `CorrelationCell` và áp dụng cùng quy tắc ngưỡng 20 quan sát cho mọi ô, kể cả đường chéo. Ô không đủ điều kiện có `value` là null kèm `status` và `reason`. `[]` chỉ khi danh mục không có mã nào.
+              items:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CorrelationCell"
+        missing_prices:
+          type: array
+          items:
+            $ref: "#/components/schemas/MissingPrice"
+
+    # ---- giá và quản trị
+    PriceStatus:
+      type: object
+      required: [latest_session_date, expected_session_date, is_stale, price_source, last_sync]
+      properties:
+        latest_session_date:
+          type: [string, "null"]
+          format: date
+          description: "Phiên mới nhất: ngày phiên có giá mới nhất trong `price_history`. `null` khi kho chưa có giá."
+        expected_session_date:
+          type: string
+          format: date
+          description: "Phiên đã hoàn tất: phiên XNYS gần nhất trước hôm nay theo giờ New York."
+        is_stale:
+          type: boolean
+          description: "`true` khi chưa có giá, hoặc `latest_session_date` trước `expected_session_date`. Quy tắc máy chủ, không ép bằng schema."
+        price_source:
+          type: [string, "null"]
+        last_sync:
+          type: [object, "null"]
+          required: [status, finished_at]
+          properties:
+            status:
+              type: string
+              enum: [running, success, partial, failed]
+            finished_at:
+              type: [string, "null"]
+              format: date-time
+      allOf:
+        - if:
+            required: [latest_session_date]
+            properties:
+              latest_session_date:
+                type: "null"
+          then:
+            properties:
+              is_stale:
+                const: true
+              price_source:
+                const: null
+    PriceSyncRun:
+      type: object
+      description: "Ràng buộc theo trạng thái: `running` thì `finished_at` là `null`; `success`, `partial`, `failed` thì `finished_at` có giá trị; `failed` thì `last_error` là chuỗi; `success` thì `last_error` là `null`. Lần treo bị chuyển sang `failed`, xem POST `/admin/price-sync`."
+      required: [id, trigger, source, status, started_at, finished_at, requested_start, requested_end, symbols_requested, records_upserted, records_rejected, missing, last_error]
+      properties:
+        id:
+          type: string
+        trigger:
+          type: string
+          enum: [manual_csv, manual_api, scheduled]
+        source:
+          type: string
+        status:
+          type: string
+          enum: [running, success, partial, failed]
+        started_at:
+          type: string
+          format: date-time
+        finished_at:
+          type: [string, "null"]
+          format: date-time
+        requested_start:
+          type: [string, "null"]
+          format: date
+          description: "Ngày đầu yêu cầu đồng bộ. `null` với nạp CSV. Cùng có hoặc cùng `null` với `requested_end`."
+        requested_end:
+          type: [string, "null"]
+          format: date
+          description: "Ngày cuối yêu cầu đồng bộ. `null` với nạp CSV. Cùng có hoặc cùng `null` với `requested_start`."
+        symbols_requested:
+          type: integer
+          minimum: 0
+        records_upserted:
+          type: integer
+          minimum: 0
+        records_rejected:
+          type: integer
+          minimum: 0
+        missing:
+          type: array
+          items:
+            $ref: "#/components/schemas/MissingPrice"
+        last_error:
+          type: [string, "null"]
+      allOf:
+        - if:
+            required: [status]
+            properties:
+              status:
+                const: running
+          then:
+            properties:
+              finished_at:
+                type: "null"
+        - if:
+            required: [status]
+            properties:
+              status:
+                enum: [success, partial, failed]
+          then:
+            properties:
+              finished_at:
+                type: string
+        - if:
+            required: [status]
+            properties:
+              status:
+                const: failed
+          then:
+            properties:
+              last_error:
+                type: string
+        - if:
+            required: [status]
+            properties:
+              status:
+                const: success
+          then:
+            properties:
+              last_error:
+                type: "null"
+        - if:
+            required: [trigger]
+            properties:
+              trigger:
+                const: manual_csv
+          then:
+            properties:
+              requested_start:
+                type: "null"
+              requested_end:
+                type: "null"
+        - if:
+            required: [requested_start]
+            properties:
+              requested_start:
+                type: "null"
+          then:
+            properties:
+              requested_end:
+                type: "null"
+        - if:
+            required: [requested_start]
+            properties:
+              requested_start:
+                type: string
+          then:
+            properties:
+              requested_end:
+                type: string
+
+    AdminUser:
+      type: object
+      required: [id, email, display_name, role, is_active, created_at, last_login_at]
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        display_name:
+          type: string
+        role:
+          type: string
+          enum: [user, admin]
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        last_login_at:
+          type: [string, "null"]
+          format: date-time
+    AuditLog:
+      type: object
+      required: [id, occurred_at, actor_user_id, action, entity_type, entity_id, request_id]
+      properties:
+        id:
+          type: integer
+        occurred_at:
+          type: string
+          format: date-time
+        actor_user_id:
+          type: [string, "null"]
+        action:
+          type: string
+          description: "Ví dụ: `auth.login_succeeded`, `auth.login_failed`, `portfolio.created`, `transaction.created`, `price_sync.started`."
+        entity_type:
+          type: [string, "null"]
+        entity_id:
+          type: [string, "null"]
+        request_id:
+          type: [string, "null"]

@@ -1,0 +1,555 @@
+{
+  "mo_ta": "Phản hồi mẫu cho rủi ro (T14, planned). Mọi ô của ma trận, kể cả đường chéo, theo cùng quy tắc: dưới 20 quan sát thì insufficient_data, từ 20 quan sát mà phương sai 0 thì undefined/zero_variance, còn lại ok với value là chuỗi ratio. missing_prices không rỗng không đổi status.",
+  "examples": [
+    {
+      "name": "Ma trận hai mã đủ giá",
+      "operationId": "getRisk",
+      "status": 200,
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "as_of": "2026-10-15",
+        "period": {
+          "type": "ALL",
+          "start": "2026-10-13",
+          "end": "2026-10-15"
+        },
+        "price_source": "fixture",
+        "data_status": "ok",
+        "parameters": {
+          "annualization_days": 252,
+          "risk_free_rate": "0.00"
+        },
+        "metrics": {
+          "volatility": {
+            "value": null,
+            "unit": "percent",
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 2
+          },
+          "sharpe": {
+            "value": null,
+            "unit": "ratio",
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 2
+          },
+          "max_drawdown": {
+            "value": "0.20",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 3
+          }
+        },
+        "concentration": {
+          "largest_position": {
+            "value": "32.82",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 1
+          },
+          "cash_weight": {
+            "value": "67.18",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 1
+          }
+        },
+        "correlation": {
+          "symbols": [
+            "DEMO",
+            "GLD"
+          ],
+          "status": "ok",
+          "reason": null,
+          "matrix": [
+            [
+              {
+                "value": "1.00",
+                "status": "ok",
+                "reason": null,
+                "observations": 25,
+                "unit": "ratio",
+                "missing_prices": []
+              },
+              {
+                "value": "0.42",
+                "status": "ok",
+                "reason": null,
+                "observations": 25,
+                "unit": "ratio",
+                "missing_prices": []
+              }
+            ],
+            [
+              {
+                "value": "0.42",
+                "status": "ok",
+                "reason": null,
+                "observations": 25,
+                "unit": "ratio",
+                "missing_prices": []
+              },
+              {
+                "value": "1.00",
+                "status": "ok",
+                "reason": null,
+                "observations": 25,
+                "unit": "ratio",
+                "missing_prices": []
+              }
+            ]
+          ]
+        },
+        "missing_prices": []
+      }
+    },
+    {
+      "name": "Chưa đủ quan sát cho cả hai mã",
+      "operationId": "getRisk",
+      "status": 200,
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "as_of": "2026-10-15",
+        "period": {
+          "type": "ALL",
+          "start": "2026-10-13",
+          "end": "2026-10-15"
+        },
+        "price_source": "fixture",
+        "data_status": "insufficient_data",
+        "parameters": {
+          "annualization_days": 252,
+          "risk_free_rate": "0.00"
+        },
+        "metrics": {
+          "volatility": {
+            "value": null,
+            "unit": "percent",
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 2
+          },
+          "sharpe": {
+            "value": null,
+            "unit": "ratio",
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 2
+          },
+          "max_drawdown": {
+            "value": "0.20",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 3
+          }
+        },
+        "concentration": {
+          "largest_position": {
+            "value": "32.82",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 1
+          },
+          "cash_weight": {
+            "value": "67.18",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 1
+          }
+        },
+        "correlation": {
+          "symbols": [
+            "DEMO",
+            "GLD"
+          ],
+          "status": "insufficient_data",
+          "reason": "insufficient_observations",
+          "matrix": [
+            [
+              {
+                "value": null,
+                "status": "insufficient_data",
+                "reason": "insufficient_observations",
+                "observations": 2,
+                "unit": "ratio",
+                "missing_prices": []
+              },
+              {
+                "value": null,
+                "status": "insufficient_data",
+                "reason": "insufficient_observations",
+                "observations": 2,
+                "unit": "ratio",
+                "missing_prices": []
+              }
+            ],
+            [
+              {
+                "value": null,
+                "status": "insufficient_data",
+                "reason": "insufficient_observations",
+                "observations": 2,
+                "unit": "ratio",
+                "missing_prices": []
+              },
+              {
+                "value": null,
+                "status": "insufficient_data",
+                "reason": "insufficient_observations",
+                "observations": 2,
+                "unit": "ratio",
+                "missing_prices": []
+              }
+            ]
+          ]
+        },
+        "missing_prices": []
+      }
+    },
+    {
+      "name": "Đường chéo dưới 20 quan sát",
+      "operationId": "getRisk",
+      "status": 200,
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "as_of": "2026-10-15",
+        "period": {
+          "type": "ALL",
+          "start": "2026-10-13",
+          "end": "2026-10-15"
+        },
+        "price_source": "fixture",
+        "data_status": "insufficient_data",
+        "parameters": {
+          "annualization_days": 252,
+          "risk_free_rate": "0.00"
+        },
+        "metrics": {
+          "volatility": {
+            "value": null,
+            "unit": "percent",
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 2
+          },
+          "sharpe": {
+            "value": null,
+            "unit": "ratio",
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 2
+          },
+          "max_drawdown": {
+            "value": "0.20",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 3
+          }
+        },
+        "concentration": {
+          "largest_position": {
+            "value": "32.82",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 1
+          },
+          "cash_weight": {
+            "value": "67.18",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 1
+          }
+        },
+        "correlation": {
+          "symbols": [
+            "DEMO",
+            "GLD"
+          ],
+          "status": "insufficient_data",
+          "reason": "insufficient_observations",
+          "matrix": [
+            [
+              {
+                "value": "1.00",
+                "status": "ok",
+                "reason": null,
+                "observations": 25,
+                "unit": "ratio",
+                "missing_prices": []
+              },
+              {
+                "value": null,
+                "status": "insufficient_data",
+                "reason": "insufficient_observations",
+                "observations": 5,
+                "unit": "ratio",
+                "missing_prices": []
+              }
+            ],
+            [
+              {
+                "value": null,
+                "status": "insufficient_data",
+                "reason": "insufficient_observations",
+                "observations": 5,
+                "unit": "ratio",
+                "missing_prices": []
+              },
+              {
+                "value": null,
+                "status": "insufficient_data",
+                "reason": "insufficient_observations",
+                "observations": 5,
+                "unit": "ratio",
+                "missing_prices": []
+              }
+            ]
+          ]
+        },
+        "missing_prices": []
+      }
+    },
+    {
+      "name": "Ô có giá thiếu vẫn ok",
+      "operationId": "getRisk",
+      "status": 200,
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "as_of": "2026-10-15",
+        "period": {
+          "type": "ALL",
+          "start": "2026-10-13",
+          "end": "2026-10-15"
+        },
+        "price_source": "fixture",
+        "data_status": "missing_prices",
+        "parameters": {
+          "annualization_days": 252,
+          "risk_free_rate": "0.00"
+        },
+        "metrics": {
+          "volatility": {
+            "value": null,
+            "unit": "percent",
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 2
+          },
+          "sharpe": {
+            "value": null,
+            "unit": "ratio",
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 2
+          },
+          "max_drawdown": {
+            "value": "0.20",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 3
+          }
+        },
+        "concentration": {
+          "largest_position": {
+            "value": "32.82",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 1
+          },
+          "cash_weight": {
+            "value": "67.18",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 1
+          }
+        },
+        "correlation": {
+          "symbols": [
+            "DEMO",
+            "GLD"
+          ],
+          "status": "ok",
+          "reason": null,
+          "matrix": [
+            [
+              {
+                "value": "1.00",
+                "status": "ok",
+                "reason": null,
+                "observations": 25,
+                "unit": "ratio",
+                "missing_prices": []
+              },
+              {
+                "value": "0.37",
+                "status": "ok",
+                "reason": null,
+                "observations": 20,
+                "unit": "ratio",
+                "missing_prices": [
+                  {
+                    "symbol": "GLD",
+                    "date": "2026-10-15"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "value": "0.37",
+                "status": "ok",
+                "reason": null,
+                "observations": 20,
+                "unit": "ratio",
+                "missing_prices": [
+                  {
+                    "symbol": "GLD",
+                    "date": "2026-10-15"
+                  }
+                ]
+              },
+              {
+                "value": "1.00",
+                "status": "ok",
+                "reason": null,
+                "observations": 20,
+                "unit": "ratio",
+                "missing_prices": [
+                  {
+                    "symbol": "GLD",
+                    "date": "2026-10-15"
+                  }
+                ]
+              }
+            ]
+          ]
+        },
+        "missing_prices": [
+          {
+            "symbol": "GLD",
+            "date": "2026-10-15"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Phương sai bằng 0 từ 20 quan sát",
+      "operationId": "getRisk",
+      "status": 200,
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "as_of": "2026-10-15",
+        "period": {
+          "type": "ALL",
+          "start": "2026-10-13",
+          "end": "2026-10-15"
+        },
+        "price_source": "fixture",
+        "data_status": "ok",
+        "parameters": {
+          "annualization_days": 252,
+          "risk_free_rate": "0.00"
+        },
+        "metrics": {
+          "volatility": {
+            "value": null,
+            "unit": "percent",
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 2
+          },
+          "sharpe": {
+            "value": null,
+            "unit": "ratio",
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 2
+          },
+          "max_drawdown": {
+            "value": "0.20",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 3
+          }
+        },
+        "concentration": {
+          "largest_position": {
+            "value": "32.82",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 1
+          },
+          "cash_weight": {
+            "value": "67.18",
+            "unit": "percent",
+            "status": "ok",
+            "reason": null,
+            "observations": 1
+          }
+        },
+        "correlation": {
+          "symbols": [
+            "DEMO",
+            "GLD"
+          ],
+          "status": "undefined",
+          "reason": "zero_variance",
+          "matrix": [
+            [
+              {
+                "value": "1.00",
+                "status": "ok",
+                "reason": null,
+                "observations": 25,
+                "unit": "ratio",
+                "missing_prices": []
+              },
+              {
+                "value": null,
+                "status": "undefined",
+                "reason": "zero_variance",
+                "observations": 25,
+                "unit": "ratio",
+                "missing_prices": []
+              }
+            ],
+            [
+              {
+                "value": null,
+                "status": "undefined",
+                "reason": "zero_variance",
+                "observations": 25,
+                "unit": "ratio",
+                "missing_prices": []
+              },
+              {
+                "value": null,
+                "status": "undefined",
+                "reason": "zero_variance",
+                "observations": 25,
+                "unit": "ratio",
+                "missing_prices": []
+              }
+            ]
+          ]
+        },
+        "missing_prices": []
+      }
+    }
+  ]
+}
