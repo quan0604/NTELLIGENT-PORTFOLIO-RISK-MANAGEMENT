@@ -64,6 +64,30 @@ def test_accounting_basic_buy_sell_fee_and_exact_valuation() -> None:
     assert result.nav == D("1097.00")
 
 
+def test_valuation_filters_other_sessions_before_validating_close() -> None:
+    case = fixture("accounting_basic.json")
+    valuation_date = case["valuation"]["date"]
+    sessions = ["2026-10-13", "2026-10-14", valuation_date]
+    valuation_price = case["prices"][-1]
+    baseline = calculate_accounting(
+        case["events"], xnys_sessions=sessions, valuation_date=valuation_date, prices=[valuation_price],
+    )
+    invalid_close = {"symbol": "DEMO", "date": "2026-10-14", "close": "not-a-number"}
+
+    result = calculate_accounting(
+        case["events"], xnys_sessions=sessions, valuation_date=valuation_date,
+        prices=[invalid_close, valuation_price],
+    )
+    assert result == baseline
+
+    with pytest.raises(AccountingInputError) as error:
+        calculate_accounting(
+            case["events"], xnys_sessions=sessions, valuation_date=valuation_date,
+            prices=[{**invalid_close, "date": valuation_date}],
+        )
+    assert (error.value.field, error.value.code) == ("close", "invalid_format")
+
+
 def test_cash_dividend_and_separate_fee_are_internal_accounting_events() -> None:
     case = fixture("cash_dividend_and_fee.json")
     result = calculate_accounting(

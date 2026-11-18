@@ -1,0 +1,429 @@
+{
+  "case": "pearson_gap_twenty_pair_returns_positive_variance",
+  "currency": "USD",
+  "calendar": "XNYS",
+  "sessions": [
+    "2026-10-13",
+    "2026-10-14",
+    "2026-10-15",
+    "2026-10-16",
+    "2026-10-19",
+    "2026-10-20",
+    "2026-10-21",
+    "2026-10-22",
+    "2026-10-23",
+    "2026-10-26",
+    "2026-10-27",
+    "2026-10-28",
+    "2026-10-29",
+    "2026-10-30",
+    "2026-11-02",
+    "2026-11-03",
+    "2026-11-04",
+    "2026-11-05",
+    "2026-11-06",
+    "2026-11-09",
+    "2026-11-10",
+    "2026-11-11",
+    "2026-11-12"
+  ],
+  "period": {
+    "type": "1M",
+    "start": "2026-10-14",
+    "end": "2026-11-12"
+  },
+  "as_of": "2026-11-12",
+  "events": [
+    {
+      "sequence": 1,
+      "date": "2026-10-13",
+      "type": "deposit",
+      "amount": "200.00"
+    },
+    {
+      "sequence": 2,
+      "date": "2026-10-13",
+      "type": "buy",
+      "symbol": "AAA",
+      "quantity": "1",
+      "price": "100.00",
+      "fee": "0.00"
+    },
+    {
+      "sequence": 3,
+      "date": "2026-10-13",
+      "type": "buy",
+      "symbol": "BBB",
+      "quantity": "1",
+      "price": "100.00",
+      "fee": "0.00"
+    }
+  ],
+  "prices": [
+    {
+      "symbol": "AAA",
+      "date": "2026-10-13",
+      "close": "100.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-10-14",
+      "close": "101.0000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-10-15",
+      "close": "99.990000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-10-16",
+      "close": "100.98990000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-10-19",
+      "close": "99.9800010000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-10-20",
+      "close": "100.979801010000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-10-21",
+      "close": "99.97000299990000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-10-22",
+      "close": "100.9697030298990000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-10-23",
+      "close": "99.960005999600010000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-10-26",
+      "close": "100.95960605959601010000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-10-27",
+      "close": "99.9500099990000499990000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-10-28",
+      "close": "100.949510098990050498990000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-10-29",
+      "close": "99.94001499800014999400010000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-10-30",
+      "close": "100.9394151479801514939401010000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-11-03",
+      "close": "100.92932120646535347879070698990000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-11-04",
+      "close": "99.9200279944006999440027999200010000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-11-05",
+      "close": "100.919228274344706943442827919201010000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-11-06",
+      "close": "99.91003599160125987400839964000899990000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-11-09",
+      "close": "100.9091363515172724727484836364090898990000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-11-10",
+      "close": "99.900044988002099748020998800044999000010000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-11-11",
+      "close": "100.89904543788212074550120878804544899001010000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-11-12",
+      "close": "99.8900549835032995380461967001649945001099990000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "BBB",
+      "date": "2026-10-13",
+      "close": "100.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "BBB",
+      "date": "2026-10-14",
+      "close": "102.0000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "BBB",
+      "date": "2026-10-15",
+      "close": "99.960000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "BBB",
+      "date": "2026-10-16",
+      "close": "101.95920000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "BBB",
+      "date": "2026-10-19",
+      "close": "99.9200160000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "BBB",
+      "date": "2026-10-20",
+      "close": "101.918416320000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "BBB",
+      "date": "2026-10-21",
+      "close": "99.88004799360000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "BBB",
+      "date": "2026-10-22",
+      "close": "101.8776489534720000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "BBB",
+      "date": "2026-10-23",
+      "close": "99.840095974402560000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "BBB",
+      "date": "2026-10-26",
+      "close": "101.83689789389061120000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "BBB",
+      "date": "2026-10-27",
+      "close": "99.8001599360127989760000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "BBB",
+      "date": "2026-10-28",
+      "close": "101.796163134733054955520000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "BBB",
+      "date": "2026-10-29",
+      "close": "99.76023987203839385640960000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "BBB",
+      "date": "2026-10-30",
+      "close": "101.7554446694791617335377920000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "BBB",
+      "date": "2026-11-02",
+      "close": "99.720335776089578498867036160000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "BBB",
+      "date": "2026-11-03",
+      "close": "101.71474249161137006884437688320000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "BBB",
+      "date": "2026-11-04",
+      "close": "99.6804476417791426674674893455360000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "BBB",
+      "date": "2026-11-05",
+      "close": "101.674056594614725520816839132446720000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "BBB",
+      "date": "2026-11-06",
+      "close": "99.64057546272243101040050234979778560000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "BBB",
+      "date": "2026-11-09",
+      "close": "101.6333869719768796306085123967937413120000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "BBB",
+      "date": "2026-11-10",
+      "close": "99.600719232537342037996342148857866485760000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "BBB",
+      "date": "2026-11-11",
+      "close": "101.59273361718808887875626899183502381547520000",
+      "source": "fixture"
+    },
+    {
+      "symbol": "BBB",
+      "date": "2026-11-12",
+      "close": "99.5608789448443271011811436119983233391656960000",
+      "source": "fixture"
+    }
+  ],
+  "expected": {
+    "pair": {
+      "symbols": [
+        "AAA",
+        "BBB"
+      ],
+      "value": "1.00",
+      "status": "ok",
+      "reason": null,
+      "observations": 20
+    },
+    "valid_pair_return_dates": [
+      "2026-10-14",
+      "2026-10-15",
+      "2026-10-16",
+      "2026-10-19",
+      "2026-10-20",
+      "2026-10-21",
+      "2026-10-22",
+      "2026-10-23",
+      "2026-10-26",
+      "2026-10-27",
+      "2026-10-28",
+      "2026-10-29",
+      "2026-10-30",
+      "2026-11-04",
+      "2026-11-05",
+      "2026-11-06",
+      "2026-11-09",
+      "2026-11-10",
+      "2026-11-11",
+      "2026-11-12"
+    ],
+    "valid_return_values_percent": {
+      "AAA": [
+        "1.00",
+        "-1.00",
+        "1.00",
+        "-1.00",
+        "1.00",
+        "-1.00",
+        "1.00",
+        "-1.00",
+        "1.00",
+        "-1.00",
+        "1.00",
+        "-1.00",
+        "1.00",
+        "-1.00",
+        "1.00",
+        "-1.00",
+        "1.00",
+        "-1.00",
+        "1.00",
+        "-1.00"
+      ],
+      "BBB": [
+        "2.00",
+        "-2.00",
+        "2.00",
+        "-2.00",
+        "2.00",
+        "-2.00",
+        "2.00",
+        "-2.00",
+        "2.00",
+        "-2.00",
+        "2.00",
+        "-2.00",
+        "2.00",
+        "-2.00",
+        "2.00",
+        "-2.00",
+        "2.00",
+        "-2.00",
+        "2.00",
+        "-2.00"
+      ]
+    },
+    "excluded_pair_return_dates": [
+      "2026-11-02",
+      "2026-11-03"
+    ],
+    "missing_prices": [
+      {
+        "symbol": "AAA",
+        "date": "2026-11-02"
+      }
+    ]
+  },
+  "calculation": [
+    "AAA returns alternate +1%/-1%; BBB returns are exactly twice AAA (+2%/-2%) on each adjacent-session pair.",
+    "The missing AAA close on 2026-11-02 removes the pair returns dated 2026-11-02 and 2026-11-03; 20 paired observations remain.",
+    "Both sample variances are positive and y=2x for all 20 pairs, so Pearson rho=+1.00. Report the 20 pair count and missing AAA date."
+  ]
+}

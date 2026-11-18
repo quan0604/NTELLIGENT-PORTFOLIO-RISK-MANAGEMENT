@@ -22,7 +22,12 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.analytics import calculate_allocation, calculate_performance, calculate_valuation
+from app.analytics import (
+    PerformanceResult,
+    calculate_allocation,
+    calculate_performance,
+    calculate_valuation,
+)
 from app.analytics.accounting import AccountingInputError
 from app.core.errors import ApiError, field_detail
 from app.db.models import Asset, Portfolio, Transaction
@@ -315,7 +320,29 @@ def valuation(db: Session, *, portfolio: Portfolio, as_of: str | None, now: date
 
 
 # ----------------------------------------------------------------- hiệu suất
-def performance(db: Session, *, portfolio: Portfolio, period: str | None, as_of: str | None, now: datetime) -> PerformanceOut:
+@dataclass(frozen=True, slots=True)
+class PerformanceWindow:
+    """Đầu vào đã dựng cho engine hiệu suất, dùng chung với API rủi ro (T14).
+
+    Gồm đúng những gì engine đã nhận và kết quả thô, để lớp rủi ro không phải đọc lại sổ, giá và lịch.
+    """
+
+    period_code: str
+    as_of: date
+    ledger: list[dict[str, Any]]
+    sessions: list[date]
+    start: date
+    baseline_day: date | None
+    rows: list[PriceRow]
+    index: dict[tuple[str, date], PriceRow]
+    result: PerformanceResult
+    used: set[tuple[str, date]]
+
+
+def performance_window(
+    db: Session, *, portfolio: Portfolio, period: str | None, as_of: str | None, now: datetime
+) -> PerformanceWindow:
+    """Chọn kỳ, đọc sổ và giá, gọi engine hiệu suất; trả cả đầu vào cho lớp rủi ro."""
     period_code = _period_code(period)
     day = resolve_as_of(db, as_of, now=now)
     ledger = _ledger(db, portfolio.id)
@@ -351,7 +378,25 @@ def performance(db: Session, *, portfolio: Portfolio, period: str | None, as_of:
             if position.quantity != 0 and position.valuation_close is not None:
                 used.add((symbol, session))
 
-    price_source, is_simulated = _source_summary(used, index)
+    return PerformanceWindow(
+        period_code=period_code,
+        as_of=day,
+        ledger=ledger,
+        sessions=sessions,
+        start=start,
+        baseline_day=baseline_day,
+        rows=rows,
+        index=index,
+        result=result,
+        used=used,
+    )
+
+
+def performance(db: Session, *, portfolio: Portfolio, period: str | None, as_of: str | None, now: datetime) -> PerformanceOut:
+    window = performance_window(db, portfolio=portfolio, period=period, as_of=as_of, now=now)
+    result = window.result
+    period_code = window.period_code
+    price_source, is_simulated = _source_summary(window.used, window.index)
     missing, total = _missing(result.missing_prices)
     baseline = None
     if result.baseline is not None:
@@ -496,3 +541,16 @@ def price_status(db: Session, *, now: datetime) -> PriceStatusOut:
         price_source=source,
         last_sync=last_sync,
     )
+
+
+# ----------------------------------------------------------------- phần dùng chung với API rủi ro (T14)
+# Lớp rủi ro dựng đầu vào bằng đúng các bước của T11, nên các bước đó được lộ tên công khai thay vì chép lại.
+period_code = _period_code
+sessions_through = _sessions_through
+symbols_of = _symbols
+asset_metadata = _asset_metadata
+price_index = _price_index
+engine_prices = _engine_prices
+source_summary = _source_summary
+limit_missing = _missing
+engine_call = _engine_call
