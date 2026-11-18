@@ -1,7 +1,10 @@
+import json
 from datetime import date
 from decimal import Decimal
 from io import StringIO
 from typing import Sequence
+
+import pytest
 
 from app.market_data.calendar import XNYSCalendar, load_demo_calendar
 from app.market_data.catalog import Asset, DATA_DIR, load_demo_catalog
@@ -208,3 +211,88 @@ def test_csv_close_precision_limit_accepts_eight_and_rejects_nine_places() -> No
         (3, "AAPL", "2026-10-14", "too_many_decimals")
     ]
     assert outcome.batch.missing_prices == expected
+
+
+def test_csv_numeric_24_8_boundary_and_mixed_upsert() -> None:
+    catalog, calendar, _ = _inputs()
+    repository = InMemoryPriceRepository()
+    old_values = {
+        date(2026, 10, 14): Decimal("98.25"),
+        date(2026, 10, 15): Decimal("99.50"),
+    }
+    for session_date, close in old_values.items():
+        row = PriceRecord("AAPL", session_date, close, "csv", False)
+        repository.rows[row.key] = row
+
+    expected = tuple(PriceKey("AAPL", session_date) for session_date in old_values)
+    outcome = import_price_csv(
+        _csv_text("price_history_demo_numeric_24_8.csv"),
+        catalog=catalog,
+        calendar=calendar,
+        repository=repository,
+        is_simulated=True,
+        expected_pairs=expected,
+    )
+
+    valid_key = PriceKey("AAPL", date(2026, 10, 13))
+    assert outcome.status == "partial"
+    assert outcome.counts == UpsertCounts(inserted=1, updated=0, unchanged=0)
+    assert repository.rows[valid_key].close == Decimal("9999999999999999.99999999")
+    assert repository.rows[PriceKey("AAPL", date(2026, 10, 14))].close == old_values[date(2026, 10, 14)]
+    assert repository.rows[PriceKey("AAPL", date(2026, 10, 15))].close == old_values[date(2026, 10, 15)]
+    assert [(issue.line_number, issue.symbol, issue.session_date, issue.code) for issue in outcome.batch.errors] == [
+        (3, "AAPL", "2026-10-14", "out_of_range"),
+        (4, "AAPL", "2026-10-15", "out_of_range"),
+    ]
+    assert outcome.batch.missing_prices == expected
+
+
+def _write_catalog(tmp_path, sector):
+    payload = {
+        "assets": [
+            {
+                "symbol": "DEMO",
+                "name": "Demo Asset",
+                "asset_type": "stock",
+                "sector": sector,
+                "currency": "USD",
+                "exchange": "NASDAQ",
+            }
+        ]
+    }
+    path = tmp_path / "catalog.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    return load_demo_catalog(path)
+
+
+def test_catalog_keeps_named_sector_and_maps_json_null_to_none(tmp_path) -> None:
+    assert _write_catalog(tmp_path, "Health Care")["DEMO"].sector == "Health Care"
+    assert _write_catalog(tmp_path, None)["DEMO"].sector is None
+
+
+def test_catalog_requires_sector_key_even_when_null_is_allowed(tmp_path) -> None:
+    path = tmp_path / "catalog.json"
+    path.write_text(
+        json.dumps(
+            {
+                "assets": [
+                    {
+                        "symbol": "DEMO",
+                        "name": "Demo Asset",
+                        "asset_type": "stock",
+                        "currency": "USD",
+                        "exchange": "NASDAQ",
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="sector is required"):
+        load_demo_catalog(path)
+
+
+@pytest.mark.parametrize("sector", ["", "  \t  "])
+def test_catalog_rejects_empty_or_whitespace_sector(tmp_path, sector) -> None:
+    with pytest.raises(ValueError, match="sector must be a nonblank string or null"):
+        _write_catalog(tmp_path, sector)

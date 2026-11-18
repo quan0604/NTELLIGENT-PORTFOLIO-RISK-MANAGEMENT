@@ -12,19 +12,9 @@ class Asset:
     symbol: str
     name: str
     asset_type: str
-    # None khi mã không có ngành (JSON null). Lưu thành SQL NULL, không phải chuỗi "None".
     sector: str | None
     currency: str
     exchange: str
-
-
-def _sector_or_none(raw_sector: object) -> str | None:
-    if raw_sector is None:
-        return None
-    sector = str(raw_sector).strip()
-    if not sector:
-        raise ValueError("Catalog sector must be null or a non-blank string")
-    return sector
 
 
 def load_demo_catalog(path: Path | None = None) -> dict[str, Asset]:
@@ -34,11 +24,23 @@ def load_demo_catalog(path: Path | None = None) -> dict[str, Asset]:
     assets: dict[str, Asset] = {}
 
     for raw_asset in payload["assets"]:
+        symbol = str(raw_asset["symbol"]).strip().upper()
+        if "sector" not in raw_asset:
+            raise ValueError(f"Catalog sector is required for {symbol}; use null when unclassified.")
+        raw_sector = raw_asset["sector"]
+        if raw_sector is None:
+            sector = None
+        elif isinstance(raw_sector, str):
+            sector = raw_sector.strip()
+            if not sector:
+                raise ValueError(f"Catalog sector must be a nonblank string or null for {symbol}.")
+        else:
+            raise ValueError(f"Catalog sector must be a string or null for {symbol}.")
         asset = Asset(
-            symbol=str(raw_asset["symbol"]).strip().upper(),
+            symbol=symbol,
             name=str(raw_asset["name"]).strip(),
             asset_type=str(raw_asset["asset_type"]).strip(),
-            sector=_sector_or_none(raw_asset["sector"]),
+            sector=sector,
             currency=str(raw_asset["currency"]).strip().upper(),
             exchange=str(raw_asset["exchange"]).strip(),
         )

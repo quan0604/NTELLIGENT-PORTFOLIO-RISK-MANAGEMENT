@@ -14,6 +14,7 @@ from app.market_data.types import ImportIssue, PriceKey, PriceRecord, UpsertCoun
 CSV_FIELDS = ("symbol", "session_date", "close", "source")
 PRICE_SOURCES = frozenset({"csv", "twelvedata", "fixture"})
 MAX_CLOSE_DECIMAL_PLACES = 8
+MAX_CLOSE_VALUE_EXCLUSIVE = Decimal("1E16")
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,14 +133,17 @@ def parse_price_csv(
                 if not close.is_finite():
                     add_issue("non_finite_close", "close must be finite")
                     close = None
+                elif close <= 0:
+                    add_issue("non_positive_close", "close must be greater than zero")
+                    close = None
+                elif close >= MAX_CLOSE_VALUE_EXCLUSIVE:
+                    add_issue("out_of_range", "close must be less than 10000000000000000")
+                    close = None
                 elif max(0, -close.as_tuple().exponent) > MAX_CLOSE_DECIMAL_PLACES:
                     add_issue(
                         "too_many_decimals",
                         f"close must have at most {MAX_CLOSE_DECIMAL_PLACES} decimal places",
                     )
-                    close = None
-                elif close <= 0:
-                    add_issue("non_positive_close", "close must be greater than zero")
                     close = None
 
         source = str(row.get("source") or "").strip().lower()

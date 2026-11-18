@@ -15,7 +15,7 @@ from io import StringIO
 from typing import Any, Protocol
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from app.market_data.calendar import SessionCalendar
 from app.market_data.catalog import Asset
@@ -180,8 +180,9 @@ def _urllib_transport(
     url: str, *, headers: Mapping[str, str], timeout: float
 ) -> HttpResponse:
     request = Request(url, headers=dict(headers), method="GET")
+    opener = build_opener(_NoRedirectHandler())
     try:
-        with urlopen(request, timeout=timeout) as response:
+        with opener.open(request, timeout=timeout) as response:
             return HttpResponse(
                 status_code=int(response.status),
                 body=response.read(),
@@ -193,6 +194,13 @@ def _urllib_transport(
             body=error.read(),
             headers=dict(error.headers.items()) if error.headers else {},
         )
+
+
+class _NoRedirectHandler(HTTPRedirectHandler):
+    """Reject redirects so the provider key is never forwarded to another URL."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
+        return None
 
 
 def _parse_date(value: date | str, *, field_name: str) -> date:
@@ -256,7 +264,7 @@ def _json_payload(response: HttpResponse) -> Any:
         # Twelve Data documents close values as decimal strings. Decimal JSON
         # parsing also preserves an exact decimal if a response encodes a number.
         return json.loads(response.body.decode("utf-8"), parse_float=Decimal)
-    except (UnicodeDecodeError, json.JSONDecodeError, InvalidOperation) as error:
+    except (UnicodeDecodeError, ValueError, InvalidOperation, RecursionError) as error:
         raise TwelveDataRequestError(
             "invalid_json",
             "Twelve Data returned a response that is not valid JSON.",
@@ -278,6 +286,13 @@ def _provider_error(payload: Any) -> tuple[str, str] | None:
 
 def _response_error(response: HttpResponse, payload: Any) -> TwelveDataRequestError | None:
     provider_error = _provider_error(payload)
+    if 300 <= response.status_code < 400:
+        return TwelveDataRequestError(
+            "redirect_not_allowed",
+            "Twelve Data returned an HTTP redirect; redirects are disabled.",
+            retryable=False,
+            http_status=response.status_code,
+        )
     if response.status_code == 429:
         code, message = provider_error or ("429", "Twelve Data rate limit reached.")
         return TwelveDataRequestError(

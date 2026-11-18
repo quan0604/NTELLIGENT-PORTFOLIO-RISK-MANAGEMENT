@@ -1,8 +1,12 @@
 from __future__ import annotations
 
 import json
+import logging
+import sys
+import threading
 from datetime import date
 from decimal import Decimal
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Sequence
 from urllib.parse import parse_qs, urlparse
@@ -265,6 +269,204 @@ def test_overprecision_only_response_fails_and_reports_missing_price(catalog, ca
         ("AAPL", "2026-10-14", "too_many_decimals")
     ]
     assert result.import_outcome.batch.missing_prices == (PriceKey("AAPL", date(2026, 10, 14)),)
+
+
+def test_numeric_24_8_boundary_rejects_oversized_prices_and_preserves_existing_keys(catalog, calendar) -> None:
+    repository = InMemoryPriceRepository()
+    old_values = {
+        date(2026, 10, 14): Decimal("98.25"),
+        date(2026, 10, 15): Decimal("99.50"),
+    }
+    for session_date, close in old_values.items():
+        row = PriceRecord("AAPL", session_date, close, "csv", False)
+        repository.rows[row.key] = row
+
+    result = sync_twelvedata_prices(
+        ["AAPL"],
+        "2026-10-13",
+        "2026-10-19",
+        catalog=catalog,
+        calendar=calendar,
+        repository=repository,
+        settings=SETTINGS,
+        transport=StubTransport(_response_from_fixture("numeric_24_8_aapl.json")),
+    )
+
+    boundary_key = PriceKey("AAPL", date(2026, 10, 13))
+    assert result.status == "partial"
+    assert result.import_outcome.counts == UpsertCounts(inserted=3, updated=0, unchanged=0)
+    assert repository.rows[boundary_key].close == Decimal("9999999999999999.99999999")
+    assert repository.rows[PriceKey("AAPL", date(2026, 10, 14))].close == old_values[date(2026, 10, 14)]
+    assert repository.rows[PriceKey("AAPL", date(2026, 10, 15))].close == old_values[date(2026, 10, 15)]
+    assert [(issue.line_number, issue.symbol, issue.session_date, issue.code) for issue in result.import_outcome.batch.errors] == [
+        (3, "AAPL", "2026-10-14", "out_of_range"),
+        (4, "AAPL", "2026-10-15", "out_of_range"),
+    ]
+    assert result.import_outcome.batch.missing_prices == (
+        PriceKey("AAPL", date(2026, 10, 14)),
+        PriceKey("AAPL", date(2026, 10, 15)),
+    )
+
+
+def test_default_transport_refuses_cross_server_redirect_without_leaking_key(catalog, calendar, caplog, capsys) -> None:
+    target_requests: list[str] = []
+    source_authorization: list[str | None] = []
+    fake_key = "td-redirect-test-secret"
+
+    class TargetHandler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            target_requests.append(self.path)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(b'{"values":[]}')
+
+        def log_message(self, format: str, *args: object) -> None:
+            return
+
+    target = ThreadingHTTPServer(("127.0.0.1", 0), TargetHandler)
+    target_thread = threading.Thread(target=target.serve_forever, daemon=True)
+    target_thread.start()
+
+    target_url = f"http://127.0.0.1:{target.server_port}/redirected"
+
+    class RedirectHandler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            source_authorization.append(self.headers.get("Authorization"))
+            self.send_response(302)
+            self.send_header("Location", target_url)
+            self.end_headers()
+
+        def log_message(self, format, *args: object) -> None:
+            return
+
+    source = ThreadingHTTPServer(("127.0.0.1", 0), RedirectHandler)
+    source_thread = threading.Thread(target=source.serve_forever, daemon=True)
+    source_thread.start()
+    try:
+        settings = TwelveDataSettings(
+            api_key=fake_key,
+            base_url=f"http://127.0.0.1:{source.server_port}",
+            max_attempts=3,
+            retry_delay_seconds=0,
+        )
+        with caplog.at_level(logging.DEBUG):
+            with pytest.raises(TwelveDataRequestError) as caught:
+                fetch_twelvedata_prices(
+                    "AAPL",
+                    "2026-10-13",
+                    "2026-10-13",
+                    catalog=catalog,
+                    calendar=calendar,
+                    settings=settings,
+                )
+        captured = capsys.readouterr()
+
+        assert caught.value.code == "redirect_not_allowed"
+        assert caught.value.http_status == 302
+        assert caught.value.retryable is False
+        assert caught.value.attempts == 1
+        assert len(source_authorization) == 1
+        assert source_authorization == [f"apikey {fake_key}"]
+        assert target_requests == []
+        assert fake_key not in str(caught.value)
+        assert fake_key not in caplog.text
+        assert fake_key not in captured.out + captured.err
+    finally:
+        source.shutdown()
+        source.server_close()
+        source_thread.join(timeout=2)
+        target.shutdown()
+        target.server_close()
+        target_thread.join(timeout=2)
+
+
+def test_deeply_nested_http_200_json_is_invalid_and_not_retried(catalog, calendar) -> None:
+    nesting_depth = 5000
+    deeply_nested = b'{"values":' + b"[" * nesting_depth + b"0" + b"]" * nesting_depth + b"}"
+    transport = StubTransport(HttpResponse(status_code=200, body=deeply_nested))
+
+    with pytest.raises(TwelveDataRequestError) as caught:
+        fetch_twelvedata_prices(
+            "AAPL",
+            "2026-10-13",
+            "2026-10-13",
+            catalog=catalog,
+            calendar=calendar,
+            settings=SETTINGS,
+            transport=transport,
+        )
+
+    assert caught.value.code == "invalid_json"
+    assert caught.value.retryable is False
+    assert caught.value.attempts == 1
+    assert len(transport.calls) == 1
+
+
+def test_oversized_json_integer_is_invalid_and_not_retried(catalog, calendar) -> None:
+    digit_limit = sys.get_int_max_str_digits()
+    assert digit_limit > 0
+    oversized_integer = b"9" * (digit_limit + 1)
+    response = HttpResponse(
+        status_code=200,
+        body=b'{"values":[{"datetime":"2026-10-13","close":' + oversized_integer + b"}]}",
+    )
+    transport = StubTransport(response)
+
+    with pytest.raises(TwelveDataRequestError) as caught:
+        fetch_twelvedata_prices(
+            "AAPL",
+            "2026-10-13",
+            "2026-10-13",
+            catalog=catalog,
+            calendar=calendar,
+            settings=SETTINGS,
+            transport=transport,
+        )
+
+    assert caught.value.code == "invalid_json"
+    assert caught.value.retryable is False
+    assert caught.value.attempts == 1
+    assert len(transport.calls) == 1
+    assert sys.get_int_max_str_digits() == digit_limit
+
+
+def test_oversized_json_integer_fails_only_its_symbol_in_multi_symbol_sync(catalog, calendar) -> None:
+    digit_limit = sys.get_int_max_str_digits()
+    assert digit_limit > 0
+    oversized_integer = b"9" * (digit_limit + 1)
+    invalid_response = HttpResponse(
+        status_code=200,
+        body=b'{"values":[{"datetime":"2026-10-13","close":' + oversized_integer + b"}]}",
+    )
+    repository = InMemoryPriceRepository()
+    valid_msft_payload = _complete_payload()
+    valid_msft_payload["meta"]["symbol"] = "MSFT"
+    transport = StubTransport(invalid_response, _json_response(valid_msft_payload))
+
+    result = sync_twelvedata_prices(
+        ["AAPL", "MSFT"],
+        "2026-10-13",
+        "2026-10-19",
+        catalog=catalog,
+        calendar=calendar,
+        repository=repository,
+        settings=SETTINGS,
+        transport=transport,
+    )
+
+    assert result.status == "partial"
+    assert result.import_outcome.counts == UpsertCounts(inserted=5, updated=0, unchanged=0)
+    assert len(repository.rows) == 5
+    assert {key.symbol for key in repository.rows} == {"MSFT"}
+    assert [(symbol, error.code, error.retryable, error.attempts) for symbol, error in result.provider_failures] == [
+        ("AAPL", "invalid_json", False, 1)
+    ]
+    assert result.import_outcome.batch.missing_prices == tuple(
+        PriceKey("AAPL", session) for session in sorted(calendar.sessions)
+    )
+    assert len(transport.calls) == 2
+    assert sys.get_int_max_str_digits() == digit_limit
 
 
 def test_missing_session_is_listed_as_symbol_and_xnys_date(catalog, calendar) -> None:
