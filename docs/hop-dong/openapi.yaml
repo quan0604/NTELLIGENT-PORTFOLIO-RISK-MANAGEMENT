@@ -1619,7 +1619,9 @@ paths:
       operationId: getRisk
       summary: Volatility, Sharpe, Maximum Drawdown, tập trung vốn và tương quan
       description: |
-        Mỗi chỉ số là một `Metric` có đơn vị, trạng thái, lý do và số quan sát. Chỉ số không đủ mẫu trả `value: null`, không bịa giá trị.
+        Mỗi chỉ số là một `RiskMetric`: giá trị, đơn vị, ngày chốt (`as_of`), kỳ tính (`period`), số quan sát, trạng thái và lý do. Chỉ số không đủ mẫu trả `value: null`, không bịa giá trị.
+
+        Công thức (quy ước T03, mục 4): Volatility là độ lệch chuẩn mẫu (chia n−1) của lợi suất ngày hợp lệ, nhân √252, đổi sang phần trăm. Sharpe là trung bình lợi suất chia độ lệch chuẩn mẫu, nhân √252, với lãi suất phi rủi ro 0%. Max drawdown lấy từ chỉ số TWR bắt đầu từ 100 tại phiên ngay trước đầu kỳ. Lợi suất ngày dùng dòng vốn ngoài cuối phiên. Tương quan là Pearson trên các cặp lợi suất cùng phiên của hai mã.
 
         Ngưỡng mẫu: Volatility và Sharpe cần ít nhất 20 lợi suất ngày hợp lệ (`observations` từ 20). Ô tương quan cần ít nhất 20 cặp lợi suất cùng phiên. Mẫu đủ mà phương sai bằng 0 thì trả `status: undefined`, `reason: zero_variance`.
 
@@ -1634,13 +1636,13 @@ paths:
 
         Tương quan: `symbols` là mã đang nắm giữ, sắp tăng dần, tối đa 20 mã; `symbols_total` là tổng số mã. `matrix` vuông theo `symbols`. Trạng thái ma trận: `no_data` khi không có mã nào; `insufficient_data` khi có ô thiếu mẫu; `undefined` khi có ô phương sai 0 và không có ô thiếu mẫu; `ok` khi mọi ô đủ mẫu và có phương sai dương.
 
-        Tập trung vốn tính tại `as_of`. `observations` của tỷ trọng là 1 khi tính được, `null` khi không. Khi không có vị thế hoặc NAV bằng 0, `largest_position` và `cash_weight` là `no_data` với `reason: no_positions`, và `cash_weight` không được là `0.00` thay cho `null`. Nếu NAV dương chỉ có tiền mặt, `cash_weight` là `100.00`.
+        Tập trung vốn tính theo NAV tại `as_of`: `largest_position` là tỷ trọng lớn nhất của một mã (giá trị vị thế / NAV), `cash_weight` là tỷ trọng tiền mặt (tiền mặt / NAV), trình bày riêng. `observations` của tỷ trọng là 1 khi tính được, `null` khi không. Khi không có vị thế hoặc NAV bằng 0, `largest_position` và `cash_weight` là `no_data` với `reason: no_positions`, và `cash_weight` không được là `0.00` thay cho `null`. Nếu NAV dương chỉ có tiền mặt, `cash_weight` là `100.00`.
 
         Max drawdown: chỉ số bắt đầu từ 100 tại điểm gốc (phiên ngay trước đầu kỳ). Khoảng trống giá hoặc NAV gốc không dương làm chỉ số không liên tục, khi đó trả `null` với `missing_prices` hoặc `no_nav_baseline`. `observations` là số điểm chỉ số, gồm điểm gốc.
 
         Tham số `period` và `as_of`: xem `Period` và `AsOf`. `period` ngoài danh sách trả 422 `invalid_choice`. `as_of` sai định dạng trả 422 `invalid_format`. `as_of` sau hôm nay theo giờ New York trả 422 `validation_error` với chi tiết `in_future`. `as_of` trước 2015-01-01 trả 422 `validation_error` với chi tiết `out_of_range`.
 
-        `data_reason` đi kèm `data_status`: `null` khi `ok`; `missing_prices` khi `missing_prices`; `no_transactions` hoặc `no_positions` khi `no_data`.
+        `data_reason` đi kèm `data_status`: `null` khi `ok`; `missing_prices` khi `missing_prices`; `no_transactions` khi `no_data`. `no_positions` không dùng ở cấp phản hồi: danh mục đã có giao dịch nhưng hết vị thế vẫn là `ok`, còn lý do không có vị thế nằm ở `concentration`.
 
         `as_of` trước giao dịch đầu: sổ tại ngày chốt rỗng, nên `data_status` là `no_data`, `data_reason` là `no_transactions`, `period.start` bằng `period.end` bằng `as_of`, mọi chỉ số không tính được. Quy ước giống `/performance`. Đây không phải lỗi 422.
 
@@ -1692,6 +1694,12 @@ paths:
                     "volatility": {
                       "value": "12.22",
                       "unit": "percent",
+                      "as_of": "2026-11-10",
+                      "period": {
+                        "type": "1M",
+                        "start": "2026-10-14",
+                        "end": "2026-11-10"
+                      },
                       "status": "ok",
                       "reason": null,
                       "observations": 20
@@ -1699,6 +1707,12 @@ paths:
                     "sharpe": {
                       "value": "5.16",
                       "unit": "ratio",
+                      "as_of": "2026-11-10",
+                      "period": {
+                        "type": "1M",
+                        "start": "2026-10-14",
+                        "end": "2026-11-10"
+                      },
                       "status": "ok",
                       "reason": null,
                       "observations": 20
@@ -1706,6 +1720,12 @@ paths:
                     "max_drawdown": {
                       "value": "0.50",
                       "unit": "percent",
+                      "as_of": "2026-11-10",
+                      "period": {
+                        "type": "1M",
+                        "start": "2026-10-14",
+                        "end": "2026-11-10"
+                      },
                       "status": "ok",
                       "reason": null,
                       "observations": 21
@@ -1715,6 +1735,12 @@ paths:
                     "largest_position": {
                       "value": "100.00",
                       "unit": "percent",
+                      "as_of": "2026-11-10",
+                      "period": {
+                        "type": "1M",
+                        "start": "2026-10-14",
+                        "end": "2026-11-10"
+                      },
                       "status": "ok",
                       "reason": null,
                       "observations": 1
@@ -1722,6 +1748,12 @@ paths:
                     "cash_weight": {
                       "value": "0.00",
                       "unit": "percent",
+                      "as_of": "2026-11-10",
+                      "period": {
+                        "type": "1M",
+                        "start": "2026-10-14",
+                        "end": "2026-11-10"
+                      },
                       "status": "ok",
                       "reason": null,
                       "observations": 1
@@ -1742,8 +1774,17 @@ paths:
                           "reason": null,
                           "observations": 20,
                           "unit": "ratio",
-                          "missing_prices": [],
-                          "rho_raw": "1"
+                          "pair": [
+                            "AAA",
+                            "AAA"
+                          ],
+                          "as_of": "2026-11-10",
+                          "period": {
+                            "type": "1M",
+                            "start": "2026-10-14",
+                            "end": "2026-11-10"
+                          },
+                          "missing_prices": []
                         }
                       ]
                     ]
@@ -1830,7 +1871,7 @@ paths:
       description: |
         Chỉ quản trị viên (`role: admin`). Chỉ thông tin tài khoản. **Không có** endpoint quản trị đọc danh mục hay giao dịch của người dùng, đúng bản tóm tắt đồ án.
 
-        Sắp xếp mới nhất trước theo `created_at`. Phân trang bằng `limit` và `offset`. Các bộ lọc kết hợp bằng VÀ. Không trả `password_hash` hay trường nào ngoài `AdminUser`.
+        Sắp xếp mới nhất trước theo `created_at`, rồi theo `id`. Phân trang bằng `limit` và `offset`. Các bộ lọc kết hợp bằng VÀ. Không trả `password_hash` hay trường nào ngoài `AdminUser`. Không phải quản trị viên trả 403. Route này chỉ đọc nên không cần `X-CSRF-Token`; thao tác ghi dưới `/admin/*` cần `X-CSRF-Token`.
       x-status: planned
       x-task: T14
       security:
@@ -2442,7 +2483,7 @@ components:
         - Từ 20 quan sát, phương sai dương: `value` là chuỗi ratio hai chữ số, `status` là `ok`, `reason` là null.
 
         `observations` là số cặp lợi suất hợp lệ. Ở đường chéo, đó là số lợi suất hợp lệ của chính mã đó. `missing_prices` của ô liệt kê các cặp (mã, ngày) thiếu giá liên quan đến ô. Danh sách không rỗng không đổi `status`, vì thiếu giá chỉ làm giảm số quan sát. Ô không có trạng thái `missing_prices` hay `no_data`; hai trạng thái này không dùng ở cấp ma trận.
-      required: [value, status, reason, observations, unit, missing_prices]
+      required: [value, status, reason, observations, unit, pair, as_of, period, missing_prices]
       properties:
         value:
           type: [string, "null"]
@@ -2460,6 +2501,17 @@ components:
         unit:
           type: string
           const: ratio
+        pair:
+          type: array
+          minItems: 2
+          maxItems: 2
+          description: Hai mã của ô, hàng trước rồi cột, lấy từ `symbols` của ma trận.
+          items:
+            type: string
+        as_of:
+          $ref: "#/components/schemas/Date"
+        period:
+          $ref: "#/components/schemas/Period"
         missing_prices:
           type: array
           description: Các cặp (mã, ngày) thiếu giá liên quan đến ô này. Mảng rỗng khi đủ giá.
@@ -2991,6 +3043,19 @@ components:
                 type: "null"
               reason:
                 enum: [no_positions, no_transactions, no_nav_baseline]
+    RiskMetric:
+      description: |
+        Một chỉ số rủi ro đủ bảy trường theo quy ước: giá trị, đơn vị, ngày chốt, kỳ tính, số quan sát, trạng thái và lý do.
+        `as_of` và `period` lặp từ cấp phản hồi để mỗi chỉ số dùng được riêng. Quy tắc của `Metric` áp dụng nguyên.
+      allOf:
+        - $ref: "#/components/schemas/Metric"
+        - type: object
+          required: [as_of, period]
+          properties:
+            as_of:
+              $ref: "#/components/schemas/Date"
+            period:
+              $ref: "#/components/schemas/Period"
     Period:
       type: object
       required: [type, start, end]
@@ -3627,7 +3692,7 @@ components:
             Trạng thái cấp phản hồi, theo thứ tự ưu tiên `no_data` rồi `missing_prices` rồi `ok`. Thiếu mẫu và phương sai bằng 0 không đưa vào đây; chúng nằm ở trạng thái từng chỉ số.
         data_reason:
           type: [string, "null"]
-          enum: [null, missing_prices, no_transactions, no_positions]
+          enum: [null, missing_prices, no_transactions]
           description: Lý do của `data_status`, quy tắc ở mô tả của `getRisk`.
         parameters:
           type: object
@@ -3645,19 +3710,19 @@ components:
           required: [volatility, sharpe, max_drawdown]
           properties:
             volatility:
-              $ref: "#/components/schemas/Metric"
+              $ref: "#/components/schemas/RiskMetric"
             sharpe:
-              $ref: "#/components/schemas/Metric"
+              $ref: "#/components/schemas/RiskMetric"
             max_drawdown:
-              $ref: "#/components/schemas/Metric"
+              $ref: "#/components/schemas/RiskMetric"
         concentration:
           type: object
           required: [largest_position, cash_weight]
           properties:
             largest_position:
-              $ref: "#/components/schemas/Metric"
+              $ref: "#/components/schemas/RiskMetric"
             cash_weight:
-              $ref: "#/components/schemas/Metric"
+              $ref: "#/components/schemas/RiskMetric"
         correlation:
           type: object
           required: [symbols, symbols_total, status, reason, matrix]
