@@ -242,7 +242,14 @@ def test_injected_write_error_mid_batch_rolls_back_whole_batch(
     assert run.finished_at is not None
 
 
-def test_database_numeric_overflow_mid_batch_rolls_back_earlier_rows(db_session: Session) -> None:
+def test_database_numeric_overflow_mid_batch_rolls_back_earlier_rows(
+    db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Bộ nhập CSV từ chối 1E+20 trước khi tới DB (out_of_range, xem csv_importer.MAX_CLOSE_VALUE_EXCLUSIVE).
+    # Test này kiểm lớp phòng vệ ở DB, nên nới ngưỡng phân tích để dòng vượt numeric(24,8) đi tới DB.
+    from app.market_data import csv_importer
+
+    monkeypatch.setattr(csv_importer, "MAX_CLOSE_VALUE_EXCLUSIVE", Decimal("1E30"))
     catalog, calendar, _ = _inputs()
     overflow = (
         "symbol,session_date,close,source\n"
