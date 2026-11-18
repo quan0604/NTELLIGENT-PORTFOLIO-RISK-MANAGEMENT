@@ -37,7 +37,7 @@ Kịch bản thứ tư đã được bỏ theo quyết định của chủ dự 
 
 ## 4. Dựng từ bản sao sạch
 
-Chạy từ một thư mục trống. Mỗi lệnh là một khối riêng.
+Chạy từ một thư mục trống. Mỗi lệnh là một khối riêng. Lệnh clone dùng URL GitHub, nên nhánh phải đã được đẩy lên `origin`.
 
 ```bash
 git clone --branch tv2/t11-api-phan-tich --single-branch https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT.git iprm-ban-giao-tv1
@@ -60,7 +60,7 @@ $key = uv run --locked python -c "import secrets; print(secrets.token_urlsafe(48
 cd ..
 ```
 
-Chạy PostgreSQL trong một cơ sở dữ liệu mới (volume mới), trên cổng 5435:
+Chạy PostgreSQL trên cổng 5435. Nếu thư mục này chưa từng chạy compose, Docker tạo volume mới và cơ sở dữ liệu trống. Nếu volume đã có dữ liệu, nó được giữ nguyên:
 
 ```powershell
 $env:IPRM_PG_PORT = "5435"
@@ -74,10 +74,11 @@ Sửa `backend/.env`, dòng `DATABASE_URL`, cho đúng cổng 5435:
 DATABASE_URL=postgresql+psycopg://iprm:iprm_dev_password@127.0.0.1:5435/iprm
 ```
 
-Cài môi trường và chạy migration đến phiên bản mới nhất:
+Cài môi trường và chạy migration đến phiên bản mới nhất. Đặt `PYTHONUTF8` trước mọi lệnh `app.cli`, nếu không console Windows có thể dừng với `UnicodeEncodeError` sau khi đã ghi dữ liệu:
 
 ```powershell
 cd backend
+$env:PYTHONUTF8 = "1"
 uv sync --locked
 uv run --locked alembic upgrade head
 uv run --locked alembic current
@@ -145,7 +146,14 @@ Cách tính đầy đủ nằm trong trường `ghi_chu` của từng tệp `ky-
 - Giá trong gói là giá mô phỏng và chỉ đúng trong khoảng 13/10 đến 19/10/2026.
 - Phản hồi tiếng Việt: PowerShell 5.1 đọc `application/json` không có charset theo Latin-1. Script chỉ so số và mã ASCII, không so nhãn tiếng Việt.
 - Danh mục tạo ra có tên gắn thẻ thời gian, nên không cần xóa dữ liệu giữa các lần chạy.
+- Script đặt `PYTHONUTF8` cho các lệnh `app.cli` của nó. Lệnh `seed-assets` không có biến này sẽ ghi dữ liệu rồi thoát 1 khi in tên tiếng Việt. Lỗi này nằm ở phần in của `app/cli.py`, không sửa trong gói này.
 
 ## 8. Đã kiểm chứng
 
-- `<điền ở Việc 6>`: dựng từ bản sao sạch, cơ sở dữ liệu mới, kết quả script và số kiểm tra. Ghi ở đây sau khi chạy.
+Lần dựng thử ngày 18/11/2026 trên Windows 11, PowerShell 5.1, uv 0.11.13, PostgreSQL 17 (`postgres:17`) qua `compose.dev.yaml` cổng 5435:
+
+- Bản sao sạch từ `tv2/t11-api-phan-tich` tại `e3e1e6a`, tạo bằng đường dẫn cục bộ vì nhánh chưa đẩy. Volume mới. Migration từ `0001` lên `0004`, `alembic current` in `0004 (head)`.
+- `seed-assets`: thoát 0, 6 mã, khi có `PYTHONUTF8=1`.
+- `import-prices --simulated`: `status=partial inserted=19 missing=1`, thoát 1, dòng `thiếu: SPY 2026-10-14`. Đúng như thiết kế gói.
+- `chay-ba-ca.ps1`: 23 kiểm tra, 0 FAIL, thoát 0. Thử độ nhạy: đổi một giá trị kỳ vọng (NAV kịch bản 3 ngày 19/10 thành `1001.00`), script báo đúng 1 FAIL và thoát 1. Trả lại giá trị, chạy lại được 23 PASS.
+- Chưa thử: lệnh `git clone` từ URL GitHub (nhánh chưa được đẩy) và `docker compose` bằng PowerShell trên Windows. Bản tương đương đã chạy qua WSL.
