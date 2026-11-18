@@ -25,7 +25,7 @@ Dùng bảng này trong buổi rà tiến độ cuối tuần. Thay TV1, TV2 và
 | [T11](./02_TV2_Backend_Tich_hop.md#t11) | API định giá, hiệu suất và phân bổ cùng trạng thái đồng bộ giá. | TV2 | TV1 | 8 | T06, T08, T12 | Chưa bắt đầu | Hợp đồng T11 đã có trên nhánh tv2/hop-dong-t11: openapi, mau/dinh-gia.json, allOf và kiem_tra_mau.py xanh. Chưa có code backend. |
 | [T12](./03_TV3_Du_lieu_Phan_tich.md#t12) | Module định giá/TWR, adapter giá và ca kiểm thử cho nạp/rút, phiên thiếu giá và lỗi đồng bộ. | TV3 | TV2 | 8 | T06, T09 | Chưa bắt đầu |  |
 | [T13](./01_TV1_Giao_dien.md#t13) | Màn hình rủi ro và heatmap tương quan kết nối API thật. | TV1 | TV3 | 10 | T10, T14 | Chưa bắt đầu |  |
-| [T14](./02_TV2_Backend_Tich_hop.md#t14) | API rủi ro, màn hình quản trị cơ bản và kiểm thử quyền truy cập. | TV2 | TV1 | 10 | T11, T15 | Chưa bắt đầu | Hợp đồng getRisk, adminListUsers, adminListAuditLogs và ví dụ trên nhánh `tv2/hop-dong-t14`; kiem_tra_mau xanh (11 implemented, 13 planned, 3 route T14 vẫn planned). Chờ TV1 nghiệm thu. |
+| [T14](./02_TV2_Backend_Tich_hop.md#t14) | API rủi ro, màn hình quản trị cơ bản và kiểm thử quyền truy cập. | TV2 | TV1 | 10 | T11, T15 | Chưa bắt đầu |  |
 | [T15](./03_TV3_Du_lieu_Phan_tich.md#t15) | Risk Analytics Engine độc lập, mô tả công thức, dữ liệu đối chiếu và ca kiểm thử. | TV3 | TV2 | 10 | T03, T12 | Chưa bắt đầu |  |
 | [T16](./01_TV1_Giao_dien.md#t16) | Kết quả Playwright, hướng dẫn sử dụng và bản giao diện đã xử lý lỗi luồng chính. | TV1 | TV3 | 12 | T07, T10, T13 | Chưa bắt đầu |  |
 | [T17](./02_TV2_Backend_Tich_hop.md#t17) | Bản cốt lõi chạy bằng Docker Compose, README cài đặt và kết quả kiểm thử bảo mật. | TV2 | TV1 | 12 | T08, T11, T14 | Chưa bắt đầu |  |
