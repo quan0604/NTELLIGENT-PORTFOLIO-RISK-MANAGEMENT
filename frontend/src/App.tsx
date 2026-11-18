@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { AuthPage } from "./features/auth/AuthPage";
 import { AuthProvider, useAuth } from "./features/auth/AuthProvider";
-import { AdminNavLink, AdminPage } from "./features/admin/AdminPage";
+import { AdminForbidden, AdminNavLink, AdminPage } from "./features/admin/AdminPage";
+import { DashboardPage } from "./features/dashboard/DashboardPage";
 import { PortfoliosPage } from "./features/portfolios/PortfoliosPage";
 import { RiskProfilePage } from "./features/profile/RiskProfilePage";
 
@@ -44,8 +45,9 @@ function AppContent() {
 
   const profileSelected = pathname === "/profile/risk";
   const adminSelected = pathname === "/admin";
-  const portfolioMatch = pathname.match(/^\/portfolios\/([^/]+)\/?$/);
+  const portfolioMatch = pathname.match(/^\/portfolios\/([^/]+)(\/dashboard)?\/?$/);
   const portfolioId = portfolioMatch ? decodeURIComponent(portfolioMatch[1]) : null;
+  const dashboardSelected = Boolean(portfolioMatch?.[2]);
   const section = adminSelected ? "admin" : profileSelected ? "profile" : "portfolios";
 
   const handleSignOut = async () => {
@@ -86,10 +88,14 @@ function AppContent() {
 
       <div className="workspace-content">
         {auth.notice && <div className="notice notice-warning workspace-notice" role="status">{auth.notice}</div>}
-        {adminSelected ? (
+        {adminSelected && auth.user.role === "admin" ? (
           <AdminPage />
+        ) : adminSelected ? (
+          <AdminForbidden />
         ) : profileSelected ? (
           <RiskProfilePage key={auth.user.id} csrfToken={auth.csrfToken} />
+        ) : dashboardSelected && portfolioId ? (
+          <DashboardPage key={`${auth.user.id}:${portfolioId}`} portfolioId={portfolioId} navigate={navigate} />
         ) : (
           <PortfoliosPage
             key={`${auth.user.id}:${portfolioId ?? "list"}`}

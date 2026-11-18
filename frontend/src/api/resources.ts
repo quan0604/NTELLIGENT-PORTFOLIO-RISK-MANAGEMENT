@@ -1,8 +1,10 @@
-import { apiRequest } from "./client";
+import { apiRequest, apiRequestWithMetadata } from "./client";
 import type {
   AdminAuditLogList,
   AdminUserList,
   AuthSession,
+  Asset,
+  Holdings,
   Portfolio,
   PortfolioInput,
   PortfolioList,
@@ -11,6 +13,9 @@ import type {
   RegisterInput,
   RiskProfile,
   RiskProfileFields,
+  Transaction,
+  TransactionCreate,
+  TransactionList,
   User,
 } from "./types";
 
@@ -102,4 +107,66 @@ export function getPriceStatus(signal?: AbortSignal): Promise<PriceStatus> {
 
 export function getAdminPriceSyncRuns(limit: number, signal?: AbortSignal): Promise<PriceSyncRunList> {
   return apiRequest(`/admin/price-sync-runs${queryString({ limit })}`, { signal });
+}
+
+export function getAssets(query = "", signal?: AbortSignal): Promise<{ items: Asset[] }> {
+  const params = new URLSearchParams();
+  if (query.trim()) params.set("q", query.trim());
+  const suffix = params.size > 0 ? `?${params.toString()}` : "";
+  return apiRequest(`/assets${suffix}`, { signal });
+}
+
+export function createTransaction(
+  portfolioId: string,
+  input: TransactionCreate,
+  csrfToken: string,
+  idempotencyKey: string,
+): Promise<{ transaction: Transaction; replayed: boolean }> {
+  return apiRequestWithMetadata<Transaction>(`/portfolios/${encodeURIComponent(portfolioId)}/transactions`, {
+    method: "POST",
+    body: input,
+    csrfToken,
+    idempotencyKey,
+  }).then(({ data, headers }) => ({
+    transaction: data,
+    replayed: headers.get("Idempotent-Replayed") === "true",
+  }));
+}
+
+export function getTransactions(
+  portfolioId: string,
+  options: { limit?: number; offset?: number; signal?: AbortSignal } = {},
+): Promise<TransactionList> {
+  const params = new URLSearchParams({
+    limit: String(options.limit ?? 500),
+    offset: String(options.offset ?? 0),
+  });
+  return apiRequest(
+    `/portfolios/${encodeURIComponent(portfolioId)}/transactions?${params.toString()}`,
+    { signal: options.signal },
+  );
+}
+
+export async function getAllTransactions(
+  portfolioId: string,
+  signal?: AbortSignal,
+): Promise<Transaction[]> {
+  const limit = 500;
+  const firstPage = await getTransactions(portfolioId, { limit, offset: 0, signal });
+  const items = [...firstPage.items];
+
+  for (let offset = firstPage.items.length; offset < firstPage.total; offset += limit) {
+    const page = await getTransactions(portfolioId, { limit, offset, signal });
+    if (page.items.length === 0) break;
+    items.push(...page.items);
+  }
+
+  return items;
+}
+
+export function getHoldings(
+  portfolioId: string,
+  signal?: AbortSignal,
+): Promise<Holdings> {
+  return apiRequest(`/portfolios/${encodeURIComponent(portfolioId)}/holdings`, { signal });
 }

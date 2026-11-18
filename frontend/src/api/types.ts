@@ -115,3 +115,82 @@ export interface PriceSyncRun {
 export interface PriceSyncRunList {
   items: PriceSyncRun[];
 }
+
+export interface Asset {
+  symbol: string;
+  name: string;
+  asset_type: string;
+  sector: string | null;
+  currency: "USD";
+  exchange: string;
+}
+
+export type TransactionType =
+  | "deposit"
+  | "withdrawal"
+  | "buy"
+  | "sell"
+  | "fee"
+  | "dividend";
+
+export type TransactionCreate =
+  | {
+      type: "deposit" | "withdrawal" | "fee";
+      trade_date: string;
+      amount: string;
+      note?: string;
+    }
+  | {
+      type: "dividend";
+      trade_date: string;
+      amount: string;
+      symbol?: string;
+      note?: string;
+    }
+  | {
+      type: "buy" | "sell";
+      trade_date: string;
+      symbol: string;
+      quantity: string;
+      price: string;
+      fee?: string;
+      note?: string;
+    };
+
+export interface Transaction {
+  id: string;
+  sequence: number;
+  trade_date: string;
+  type: TransactionType;
+  symbol: string | null;
+  quantity: string | null;
+  price: string | null;
+  amount: string | null;
+  fee: string;
+  note: string | null;
+  created_at: string;
+}
+
+export interface TransactionList {
+  total: number;
+  limit: number;
+  offset: number;
+  items: Transaction[];
+}
+
+export interface Position {
+  symbol: string;
+  quantity: string;
+  average_cost: string;
+  cost_basis: string;
+  realized_pnl: string;
+}
+
+export interface Holdings {
+  portfolio_id: string;
+  currency: "USD";
+  as_of: string;
+  cash: string;
+  realized_pnl: string;
+  positions: Position[];
+}
