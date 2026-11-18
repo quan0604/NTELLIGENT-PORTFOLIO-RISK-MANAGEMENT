@@ -37,7 +37,7 @@ Cột "Vị trí" trỏ vào `openapi.yaml` (đường dẫn schema hoặc opera
 | Q4 | Pearson ≥ 20 cặp cùng phiên; phương sai 0 → `undefined/zero_variance` | `CorrelationCell`, ví dụ "Cặp đứng yên" | Khớp. Ô tương quan có `pair` (IMP-1). Mô tả đã làm rõ Volatility (S8). |
 | Q5 | Tập trung vốn tính theo NAV; tiền mặt trình bày riêng | `getRisk.concentration`, `largest_position`, `cash_weight` | Khớp. Mô tả ghi rõ "theo NAV". |
 | Q6 | TWR cuối phiên; NAV gốc không dương → `no_nav_baseline`; giá đứng yên kèm nạp/rút → TWR 0% | `getRisk`; ví dụ "Giá đứng yên kèm nạp và rút" | Khớp. MDD 0,00 `ok` có trong ví dụ. TWR 0,00% được script kiểm từ fixture, vì `getRisk` không trả TWR. |
-| Q7 | `as_of` lùi về phiên **có giá** | `AsOf` (dùng chung với T11), `getRisk` | Lệch L2, DO hoãn. `AsOf` là hợp đồng T11 đã vào main. |
+| Q7 | `as_of` chọn phiên XNYS, không lùi về "phiên có giá" | `AsOf` (dùng chung với T11), `getRisk` | Khớp. Quy tắc as_of đã chốt, dùng chung `AsOf` của T11, không còn chờ. |
 | Q8 | Làm tròn một lần ở API, ROUND_HALF_UP | `Metric.value`; `getRisk` | Khớp. |
 | Q9 | Danh mục của người khác trả 404 | `getRisk` | Khớp. |
 | Q10 | Không phải quản trị viên trả 403 | `adminListUsers`, `adminListAuditLogs` | Khớp. |
@@ -67,7 +67,7 @@ Quy ước bổ sung của T03 mục 4 (B2, B3) cũng được kiểm: thiếu g
 | # | Chỗ | Quyết định | Kết quả trong IMP-2 |
 |---|---|---|---|
 | L1 | Ví dụ "Chỉ có tiền mặt" | Sửa | Đã sửa theo T03 B4 (mục 2). |
-| L2 | `AsOf`: "lùi về phiên XNYS gần nhất" so với "phiên có giá" | Hoãn, chờ T11 | Không đổi. Ca `as_of` thứ Bảy (QAC-1 mục 7) vẫn chờ. |
+| L2 | `AsOf`: "lùi về phiên XNYS gần nhất" so với "phiên có giá" | Đã chốt | Quy tắc as_of đã chốt, dùng chung `AsOf` của T11, không còn chờ. `AsOf` không đổi; ca `as_of` thứ Bảy đã kiểm ở mục 10. |
 | L3 | Hai ví dụ: MDD 25% và giá đứng yên kèm nạp/rút | Sửa | Đã thêm. Sổ giả định ghi trong `ghi_chu`. |
 | L4 | Ví dụ "Hơn 20 mã nắm giữ" | Chấp nhận | Ghi `minh họa, không kiểm bằng fixture`. Số 4,76 là tỷ trọng vị thế lớn nhất (1/21), không phải MDD. Số này trùng với MDD 4,76% của fixture T15 `risk_drawdown_recovered_close.json`, nhưng khác chỉ số và bối cảnh. Không chép fixture T15. |
 | L5 | `as_of`/`period` lặp trong mỗi chỉ số (S1, S2) | Chấp nhận | Giữ. |
@@ -219,7 +219,7 @@ Mọi dòng "Lệch" hoặc "Thiếu ở T14" đã có quyết định DO TV2 (m
 | F-03 | Tỷ trọng là ảnh chụp tại `as_of`. `period` và `as_of` trong từng tỷ trọng chỉ để đủ bảy trường của `RiskMetric`. Giao diện nhãn theo `as_of`. | Thay cho K. Đã áp vào mô tả `getRisk`. Ảnh hưởng: TV1 dựng UI và T13 cần nhãn theo `as_of`. |
 | F-04 | 9.1 và 9.2 giữ nguyên (hợp ba nguồn của `missing_prices`, phạm vi ma trận). | Đã áp ở IMP-3; IMP-4 chỉ thêm cụm "ở phiên ngay trước kỳ dùng làm mốc" (L2). |
 | F-05 | 9.5 giữ nguyên (MDD `no_nav_baseline` có hai nhánh chạm được; nhánh "một điểm trở xuống" bỏ khỏi mô tả). | Áp ở IMP-4 (L1). Đường đi của nhánh một điểm nằm ở 9.2.2. |
-| F-06 | L2 = `AsOf`: "lùi về phiên XNYS gần nhất" so với "phiên có giá". **Chờ Chủ dự án.** Không đổi `AsOf`. | Hoãn; chờ T11. F-02 không dựa vào việc đổi `AsOf`. |
+| F-06 | `AsOf`: "lùi về phiên XNYS gần nhất" so với "phiên có giá". Quy tắc as_of đã chốt, dùng chung `AsOf` của T11, không còn chờ. Không đổi `AsOf`. | Đã chốt; F-02 dùng đúng quy tắc này. |
 
 ### 9.7 Ngoài phạm vi, được ghi để TV1 và TV3 biết
 
@@ -234,7 +234,7 @@ Mọi dòng "Lệch" hoặc "Thiếu ở T14" đã có quyết định DO TV2 (m
 4. Phương sai bằng 0 với đủ 20 quan sát (`risk_metrics_missing_gap_20`): Volatility 0,00 `ok`; Sharpe `undefined/zero_variance`.
 5. Cặp 19 quan sát (`pearson_missing_gap_19`): ρ `insufficient_data/insufficient_observations/19`; `missing_prices` có (AAA, 2026-11-02) cho ô AAA–BBB.
 6. Kỳ bắc qua cấp vốn lại (`period_boundary_recapitalization`, 13–19/10): MDD `no_data/no_nav_baseline`, `observations` null; `largest_position` `null` với `no_positions`; `cash_weight` 100,00 `ok`; `largest_position_symbol` `null`.
-7. `as_of` là thứ Bảy (ví dụ `2026-10-17`): phản hồi ghi `as_of` là `2026-10-16` (ví dụ "as_of 17/10 (thứ Bảy) lùi về phiên 16/10", F-02 trường hợp 3). L2 (AsOf) vẫn chờ T11; ca này không đổi AsOf.
+7. `as_of` là thứ Bảy (ví dụ `2026-10-17`): phản hồi ghi `as_of` là `2026-10-16` (ví dụ "as_of 17/10 (thứ Bảy) lùi về phiên 16/10", F-02 trường hợp 3). Quy tắc as_of đã chốt, dùng chung `AsOf` của T11; ca này đã kiểm.
 8. `as_of` sau hôm nay: 422 `validation_error` với chi tiết `in_future`. `as_of` trước 2015-01-01: 422 `out_of_range`.
 9. Danh mục của người khác: 404 `not_found`, không 403.
 10. `GET /admin/users` và `GET /admin/audit-logs` bằng tài khoản thường: 403 `forbidden`. Bằng quản trị viên: `limit=101` trả 422 `out_of_range`; lọc `is_active=yes` trả 422 `invalid_format`.

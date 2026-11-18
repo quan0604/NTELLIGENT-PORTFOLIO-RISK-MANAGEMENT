@@ -1,8 +1,9 @@
-"""Admin: đồng bộ giá Twelve Data và lịch sử lượt đồng bộ (T11-2). Chỉ quản trị viên.
+"""Admin: đồng bộ giá Twelve Data, lịch sử lượt đồng bộ (T11-2), tài khoản và nhật ký vận hành (T14).
 
 Thứ tự kiểm tra (khớp openapi.yaml):
 - POST /admin/price-sync: phiên (401), CSRF (403), quyền admin (403), tham số (422), đang chạy (409), cấu hình (503).
 - GET /admin/price-sync-runs: phiên (401), quyền admin (403), limit (422).
+- GET /admin/users, /admin/audit-logs: phiên (401), quyền admin (403), tham số (422).
 """
 
 from __future__ import annotations
@@ -20,8 +21,10 @@ from app.core.clock import get_now
 from app.core.config import Settings, get_settings
 from app.core.errors import ApiError
 from app.db.session import get_db, session_factory_for
+from app.schemas.admin import AdminAuditLogListOut, AdminUserListOut
 from app.schemas.errors import error_response
 from app.schemas.price_sync import PriceSyncRequest, PriceSyncRunListOut, PriceSyncRunOut
+from app.services import admin as admin_service
 from app.services import price_sync as price_sync_service
 from app.services.price_sync import ProviderHooks
 
@@ -134,3 +137,52 @@ def list_price_sync_runs(
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> PriceSyncRunListOut:
     return PriceSyncRunListOut(items=price_sync_service.list_runs(db, limit=limit))
+
+
+@router.get(
+    "/users",
+    response_model=AdminUserListOut,
+    operation_id="adminListUsers",
+    responses={401: UNAUTHENTICATED, 403: FORBIDDEN, 422: VALIDATION_ERROR},
+)
+def list_users(
+    auth: AdminAuth,
+    db: DbSession,
+    limit: Annotated[int, Query()] = 20,
+    offset: Annotated[int, Query()] = 0,
+    q: Annotated[str | None, Query()] = None,
+    role: Annotated[str | None, Query()] = None,
+    is_active: Annotated[str | None, Query()] = None,
+) -> AdminUserListOut:
+    return admin_service.list_users(
+        db, limit=limit, offset=offset, q=q, role=role, is_active=is_active
+    )
+
+
+@router.get(
+    "/audit-logs",
+    response_model=AdminAuditLogListOut,
+    operation_id="adminListAuditLogs",
+    responses={401: UNAUTHENTICATED, 403: FORBIDDEN, 422: VALIDATION_ERROR},
+)
+def list_audit_logs(
+    auth: AdminAuth,
+    db: DbSession,
+    limit: Annotated[int, Query()] = 50,
+    offset: Annotated[int, Query()] = 0,
+    action: Annotated[str | None, Query()] = None,
+    actor_user_id: Annotated[str | None, Query()] = None,
+    entity_type: Annotated[str | None, Query()] = None,
+    occurred_from: Annotated[str | None, Query()] = None,
+    occurred_to: Annotated[str | None, Query()] = None,
+) -> AdminAuditLogListOut:
+    return admin_service.list_audit_logs(
+        db,
+        limit=limit,
+        offset=offset,
+        action=action,
+        actor_user_id=actor_user_id,
+        entity_type=entity_type,
+        occurred_from=occurred_from,
+        occurred_to=occurred_to,
+    )

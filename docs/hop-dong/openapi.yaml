@@ -1660,7 +1660,7 @@ paths:
 
         Tham số `period` và `as_of`: xem `Period` và `AsOf`. `period` ngoài danh sách trả 422 `invalid_choice`. `as_of` sai định dạng trả 422 `invalid_format`.
 
-        Ngày chốt `as_of` của getRisk chọn phiên theo cùng quy tắc với `AsOf`; quy tắc `AsOf` không đổi. Có bốn trường hợp:
+        Ngày chốt `as_of` của getRisk chọn phiên theo cùng quy tắc với `AsOf`. Có bốn trường hợp:
         1. `as_of` bỏ trống: lấy `latest_session_date` của `/prices/status`, tức phiên mới nhất có giá. Nếu kho giá rỗng, lấy phiên XNYS gần nhất không sau hôm nay theo giờ New York. Ví dụ "as_of bỏ trống: lấy phiên mới nhất có giá".
         2. `as_of` là phiên XNYS: dùng đúng ngày đó, kể cả khi chưa có giá. Ví dụ "as_of trước giao dịch đầu: sổ rỗng tại ngày chốt" (12/10, sổ chưa có giao dịch).
         3. `as_of` không phải phiên XNYS: lùi về phiên XNYS gần nhất trước đó, và `as_of` của phản hồi là ngày đã dùng. Ví dụ "as_of 17/10 (thứ Bảy) lùi về phiên 16/10". `as_of` sau hôm nay trả 422 `validation_error` với chi tiết `in_future`; `as_of` trước 2015-01-01 trả 422 `validation_error` với chi tiết `out_of_range`.
@@ -1679,7 +1679,7 @@ paths:
         - Ma trận `insufficient_data` có ít nhất một ô `insufficient_data`. Ma trận `undefined` có ít nhất một ô `undefined` và không ô nào `insufficient_data`.
         - `symbols_total` không nhỏ hơn số phần tử của `symbols`.
         - Khi NAV dương chỉ có tiền mặt, `cash_weight` là `100.00` và `largest_position` là `no_data` với `no_positions`.
-      x-status: planned
+      x-status: implemented
       x-task: T14
       security:
         - cookieAuth: []
@@ -1931,7 +1931,7 @@ paths:
         Chỉ quản trị viên (`role: admin`). Chỉ thông tin tài khoản. **Không có** endpoint quản trị đọc danh mục hay giao dịch của người dùng, đúng bản tóm tắt đồ án.
 
         Sắp xếp mới nhất trước theo `created_at`, rồi theo `id`. Phân trang bằng `limit` và `offset`. Các bộ lọc kết hợp bằng VÀ. Không trả `password_hash` hay trường nào ngoài `AdminUser`. Không phải quản trị viên trả 403. Route này chỉ đọc nên không cần `X-CSRF-Token`; thao tác ghi dưới `/admin/*` cần `X-CSRF-Token`.
-      x-status: planned
+      x-status: implemented
       x-task: T14
       security:
         - cookieAuth: []
@@ -2014,7 +2014,7 @@ paths:
         Bộ lọc: `action` khớp đúng chuỗi; `actor_user_id` và `entity_type` khớp đúng; `occurred_from` và `occurred_to` là ngày `YYYY-MM-DD`, hai đầu bao gồm, theo ngày UTC của `occurred_at`. `occurred_from` lớn hơn `occurred_to` trả 422 `out_of_range` ở `occurred_to`.
 
         Không trả `ip_address` hay `details`, dù có trong bảng `audit_logs`.
-      x-status: planned
+      x-status: implemented
       x-task: T14
       security:
         - cookieAuth: []

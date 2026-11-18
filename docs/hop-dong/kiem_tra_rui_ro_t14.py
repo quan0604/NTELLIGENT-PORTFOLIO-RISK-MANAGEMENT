@@ -25,7 +25,7 @@ Kiểm tra:
    mảng rỗng khi NAV bằng 0, không có vị thế hoặc sổ rỗng; giá trị khớp tính lại.
 8. Bốn trường hợp as_of (T14 F-02, mục J): mỗi trường hợp có đúng một ví dụ đánh dấu bằng khóa
    "tinh_huong": bo_trong, phien_xnyz, thu_bay, thieu_gia_ma_nam. Thiếu một ví dụ là lỗi.
-9. Mô tả getRisk có bốn trường hợp as_of và không có câu "lùi về phiên có giá" (L2 hoãn).
+9. Mô tả getRisk có bốn trường hợp as_of và không có câu "lùi về phiên có giá" (quy tắc as_of dùng chung `AsOf` của T11).
 10. Embed trong openapi.yaml khớp ví dụ "Đủ mẫu, chỉ số ok" về tỷ trọng.
 
 Thoát 0 khi không có lỗi. Đầu ra in số ví dụ, số chỉ số và số ô đã kiểm.
@@ -411,7 +411,7 @@ def check_contract_text(doc: dict) -> None:
         if needle not in desc:
             fail(f"mô tả getRisk thiếu '{needle}'")
     if "lùi về phiên có giá" in desc:
-        fail("mô tả getRisk có 'lùi về phiên có giá' (L2 hoãn, không được viết)")
+        fail("mô tả getRisk có 'lùi về phiên có giá' (quy tắc as_of dùng chung AsOf của T11, không được viết)")
     conc_schema = doc["components"]["schemas"]["RiskAnalytics"]["properties"]["concentration"]
     for f in ["by_symbol", "by_sector"]:
         if f not in conc_schema["properties"] or f not in conc_schema["required"]:

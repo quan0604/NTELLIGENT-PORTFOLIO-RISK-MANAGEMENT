@@ -49,3 +49,69 @@ export interface Portfolio {
 export interface PortfolioList {
   items: Portfolio[];
 }
+
+// ---------------------------------------------------------------- quản trị (T14)
+
+export interface AdminUser {
+  id: string;
+  email: string;
+  display_name: string;
+  role: "user" | "admin";
+  is_active: boolean;
+  created_at: string;
+  last_login_at: string | null;
+  locked_until: string | null;
+}
+
+export interface AdminUserList {
+  total: number;
+  limit: number;
+  offset: number;
+  items: AdminUser[];
+}
+
+export interface AdminAuditLog {
+  id: number;
+  occurred_at: string;
+  actor_user_id: string | null;
+  actor_email: string | null;
+  action: string;
+  entity_type: string | null;
+  entity_id: string | null;
+  request_id: string | null;
+}
+
+export interface AdminAuditLogList {
+  total: number;
+  limit: number;
+  offset: number;
+  items: AdminAuditLog[];
+}
+
+export interface PriceStatus {
+  latest_session_date: string | null;
+  expected_session_date: string;
+  is_stale: boolean;
+  price_source: string | null;
+  last_sync: { status: string; finished_at: string | null } | null;
+}
+
+export interface PriceSyncRun {
+  id: string;
+  trigger: string;
+  source: string;
+  status: string;
+  started_at: string;
+  finished_at: string | null;
+  requested_start: string | null;
+  requested_end: string | null;
+  symbols_requested: number;
+  records_upserted: number;
+  records_rejected: number;
+  missing: { symbol?: string; date?: string }[];
+  last_error: string | null;
+}
+
+export interface PriceSyncRunList {
+  items: PriceSyncRun[];
+}
