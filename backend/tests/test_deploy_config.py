@@ -119,16 +119,49 @@ def test_nginx_rate_limits_login_path_by_ip_with_nginx_429() -> None:
     assert conf.count("limit_req zone=") == 1
 
 
-def test_nginx_does_not_publish_app_429_contract_changes() -> None:
-    # Giới hạn của Nginx không được viết lại thân lỗi 429 của ứng dụng (api contract).
+def test_nginx_429_uses_application_error_shape_and_retry_after() -> None:
+    # (S4) 429 của Nginx phải có cùng định dạng lỗi với ứng dụng: code, message, details, request_id, retry_after_seconds.
     conf = _nginx_conf()
-    assert "too_many_attempts" not in conf
+    block = _location_block(conf, "location @too_many_attempts")
+    assert "default_type application/json" in block
+    assert "Retry-After 12" in block
+    assert '"code":"too_many_attempts"' in block
+    assert '"details":[]' in block
+    assert '"request_id":"$request_id"' in block
+    assert '"retry_after_seconds":12' in block
+    assert "error_page 429 = @too_many_attempts" in conf
+    # Không bật intercept: 429 của ứng dụng phải đi qua nguyên vẹn.
+    assert "proxy_intercept_errors on" not in conf
 
 
-def test_edge_certificate_generated_at_build_time_not_copied() -> None:
+def test_nginx_sends_no_hsts_on_localhost_demo() -> None:
+    # (S2) HSTS gắn với tên máy, không gắn với cổng: không được gửi trên bản demo localhost.
+    conf = _nginx_conf()
+    assert not re.search(r"^\s*add_header\s+Strict-Transport-Security", conf, re.MULTILINE)
+    assert "(S2)" in conf
+
+
+def test_edge_certificate_generated_at_runtime_into_volume() -> None:
+    # (S1) Chứng chỉ không được tạo lúc build; script chạy khi container khởi động và ghi vào volume.
     dockerfile = (DEPLOY / "nginx" / "Dockerfile").read_text(encoding="utf-8")
-    assert "openssl req -x509" in dockerfile
-    assert "COPY" not in " ".join(line for line in dockerfile.splitlines() if "tls" in line)
+    assert "openssl req" not in dockerfile
+    assert "PRIVATE" not in dockerfile
+    assert "40-generate-tls.sh" in dockerfile
+    script = (DEPLOY / "nginx" / "40-generate-tls.sh").read_text(encoding="utf-8")
+    assert "openssl req -x509" in script
+    assert "-days" in script and "90" in script
+    assert "subjectAltName=DNS:localhost,IP:127.0.0.1" in script
+    assert "chmod 0600" in script
+    compose = _compose()
+    assert "edge_tls:/etc/nginx/tls" in compose["services"]["edge"]["volumes"]
+    assert "edge_tls" in compose["volumes"]
+
+
+def test_frontend_has_healthcheck() -> None:
+    # (S3) Dịch vụ frontend phải có healthcheck để tổng số dịch vụ healthy là 5/5.
+    frontend = _compose()["services"]["frontend"]
+    assert "healthcheck" in frontend
+    assert "8080" in " ".join(frontend["healthcheck"]["test"])
 
 
 def test_backend_image_runs_as_non_root_and_excludes_env() -> None:

@@ -78,6 +78,13 @@ services:
       dockerfile: Dockerfile
     image: iprm-demo-frontend:local
     restart: unless-stopped
+    # (S3) Kiểm tra Nginx phục vụ file tĩnh trên cổng 8080 trong mạng compose.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
 
   edge:
     build:
@@ -88,6 +95,9 @@ services:
     ports:
       - "127.0.0.1:8080:80"
       - "127.0.0.1:8443:443"
+    # (S1) Chứng chỉ tự ký nằm trong volume: tạo ở lần khởi động đầu, giữ nguyên khi khởi động lại.
+    volumes:
+      - edge_tls:/etc/nginx/tls
     depends_on:
       - backend
       - frontend
@@ -100,3 +110,4 @@ services:
 
 volumes:
   iprm_demo_pgdata:
+  edge_tls:
