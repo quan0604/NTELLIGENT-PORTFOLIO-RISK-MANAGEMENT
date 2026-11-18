@@ -1,0 +1,9 @@
+# Không đưa bí mật, môi trường ảo cục bộ hay kiểm thử vào image.
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+tests/

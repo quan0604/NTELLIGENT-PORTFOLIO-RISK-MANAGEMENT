@@ -1,0 +1,102 @@
+# Bản demo đóng gói (T17, giai đoạn 1): PostgreSQL 17, migrate, backend, bảo trì, frontend và Nginx HTTPS.
+# Chỉ Nginx publish cổng ra máy host (127.0.0.1:8080 chuyển hướng, 127.0.0.1:8443 HTTPS).
+# Chạy: xem docs/tv2/trien-khai.md. Trước khi chạy phải có deploy/.env (tạo bằng gen-secrets).
+
+name: iprm-demo
+
+x-backend-build: &backend-build
+  build:
+    context: ../backend
+    dockerfile: Dockerfile
+  image: iprm-demo-backend:local
+
+x-backend-env: &backend-env
+  SECRET_KEY: ${SECRET_KEY:?Thiếu SECRET_KEY trong deploy/.env. Chạy deploy/gen-secrets trước.}
+  DATABASE_URL: postgresql+psycopg://iprm:${POSTGRES_PASSWORD:?Thiếu POSTGRES_PASSWORD trong deploy/.env.}@postgres:5432/iprm
+  COOKIE_SECURE: "true"
+  ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://localhost:8443}
+  SESSION_IDLE_MINUTES: "30"
+  SESSION_ABSOLUTE_HOURS: "168"
+  LOGIN_MAX_ATTEMPTS: "5"
+  LOGIN_LOCK_MINUTES: "15"
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: iprm
+      POSTGRES_USER: iprm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Thiếu POSTGRES_PASSWORD trong deploy/.env.}
+    volumes:
+      - iprm_demo_pgdata:/var/lib/postgresql/data
+    # Không publish cổng: PostgreSQL chỉ nói chuyện với backend trong mạng nội bộ của compose.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U iprm -d iprm"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+
+  migrate:
+    <<: *backend-build
+    command: ["alembic", "upgrade", "head"]
+    environment: *backend-env
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend:
+    <<: *backend-build
+    environment: *backend-env
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  # Dọn phiên hết hạn mỗi giờ (T17, mục 5b). Dùng cùng image backend, cùng điểm vào kiểm SECRET_KEY.
+  maintenance:
+    <<: *backend-build
+    command:
+      - sh
+      - -c
+      - "while true; do python -m app.maintenance purge-sessions; sleep 3600; done"
+    environment: *backend-env
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+    image: iprm-demo-frontend:local
+    restart: unless-stopped
+
+  edge:
+    build:
+      context: ./nginx
+      dockerfile: Dockerfile
+    image: iprm-demo-edge:local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:80"
+      - "127.0.0.1:8443:443"
+    depends_on:
+      - backend
+      - frontend
+    healthcheck:
+      test: ["CMD", "wget", "--no-check-certificate", "-q", "-O", "-", "https://127.0.0.1/api/v1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  iprm_demo_pgdata:
