@@ -223,6 +223,29 @@
         }
       },
       "ghi_chu": "occurred_from lớn hơn occurred_to trả 422 out_of_range ở trường occurred_to. Cách mã hóa lỗi này là lựa chọn cần xác nhận."
+    },
+    {
+      "name": "Lọc tài khoản bị vô hiệu hóa (is_active=false)",
+      "operationId": "adminListUsers",
+      "status": 200,
+      "response": {
+        "total": 1,
+        "limit": 20,
+        "offset": 0,
+        "items": [
+          {
+            "id": "a9e7c3d2-5b1f-4e8a-9c60-7d2b4f1e8a33",
+            "email": "binh.tran@example.com",
+            "display_name": "Bình Trần",
+            "role": "user",
+            "is_active": false,
+            "created_at": "2026-10-10T08:30:00Z",
+            "last_login_at": "2026-10-12T10:00:00Z",
+            "locked_until": null
+          }
+        ]
+      },
+      "ghi_chu": "Truy vấn is_active=false. Dữ liệu minh họa, không có số liệu tính toán."
     }
   ]
 }
