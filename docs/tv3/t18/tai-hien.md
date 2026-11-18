@@ -1,6 +1,6 @@
 # T18 · Kế hoạch tái hiện nguồn giá và đo thời gian
 
-**Trạng thái lượt chuẩn bị** · Chưa dựng và chưa đo bản tích hợp. Dùng tài khoản, danh mục, volume dữ liệu và nguồn giá mô phỏng riêng của T18 ở lượt thực thi.
+**Trạng thái lượt chuẩn bị** · Chưa dựng và chưa đo bản tích hợp. Dùng tài khoản, danh mục, volume dữ liệu và nguồn giá mô phỏng riêng của T18 ở lượt thực thi. CSV-01–04 và API sổ T11 đã chạy riêng; bằng chứng ở [README](README.md) và [live-evidence.json](live-evidence.json). Các ca P-01–P-03 và endpoint analytics vẫn chưa chạy vì đang chờ stack T17 tích hợp cùng điểm tiêm transport mock như nêu bên dưới.
 
 ## Chuẩn bị bản tích hợp
 
@@ -15,16 +15,16 @@ CSV có cột `symbol,session_date,close,source`. Nhập với `is_simulated=tru
 
 | Ca | Thao tác | Cần quan sát | Thực tế |
 |---|---|---|---|
-| CSV-01 | Nạp [CSV đầy đủ](fixtures/prices-full.csv) lần 1 vào kho trống. | 225 insert, 0 update/reject, 225 khóa, không thiếu; lượt thành công. Xác nhận nguồn fixture và cờ giả lập. | CHƯA CHẠY |
-| CSV-02 | Nạp cùng tệp lần 2 vào chính kho CSV-01. | 0 insert/update/reject, 225 unchanged, tổng vẫn 225. Giá và metadata nguồn giữ nguyên. So tập khóa và giá trước/sau. | CHƯA CHẠY |
-| CSV-03 | Kho trống khác. Nạp [CSV thiếu](fixtures/prices-gap.csv) với cùng tập khóa kỳ vọng. | 224 insert, 0 reject, đúng `AAPL/2026-10-05` thiếu. Nếu lưu lượt theo T11, kỳ vọng `partial`. Lấy kết quả GAP-CHOT và GAP-SAU trong [bảng](doi-chieu.md). | CHƯA CHẠY |
-| CSV-04 | Trên kho CSV-03, nạp [CSV phục hồi](fixtures/prices-repair.csv), scope yêu cầu AAPL/05-10. | 1 insert, 0 update/reject, tổng 225 và không còn thiếu trong scope đầy đủ. So tất cả khóa/giá với CSV-01. Đọc lại RESTORE sau khi tầng cache đã phản ánh lần nhập. | CHƯA CHẠY |
+| CSV-01 | Nạp [CSV đầy đủ](fixtures/prices-full.csv) lần 1 vào kho trống. | 225 insert, 0 update/reject, 225 khóa, không thiếu; lượt thành công. Xác nhận nguồn fixture và cờ giả lập. | **ĐẠT** · 225 thêm, 0 giữ nguyên/cập nhật/từ chối/thiếu; 225 khóa, `success`, mọi hàng `fixture` và simulated. |
+| CSV-02 | Nạp cùng tệp lần 2 vào chính kho CSV-01. | 0 insert/update/reject, 225 unchanged, tổng vẫn 225. Giá và metadata nguồn giữ nguyên. So tập khóa và giá trước/sau. | **ĐẠT** · 0 thêm/cập nhật, 225 giữ nguyên, 0 từ chối/thiếu; tập khóa và giá giữ nguyên, `success`. |
+| CSV-03 | Kho trống khác. Nạp [CSV thiếu](fixtures/prices-gap.csv) với cùng tập khóa kỳ vọng. | 224 insert, 0 reject, đúng `AAPL/2026-10-05` thiếu. Nếu lưu lượt theo T11, kỳ vọng `partial`. Lấy kết quả GAP-CHOT và GAP-SAU trong [bảng](doi-chieu.md). | **ĐẠT** · 224 thêm, 0 cập nhật/giữ nguyên/từ chối; thiếu đúng AAPL/2026-10-05, `partial`, 224 khóa. |
+| CSV-04 | Trên kho CSV-03, nạp [CSV phục hồi](fixtures/prices-repair.csv), scope yêu cầu AAPL/05-10. | 1 insert, 0 update/reject, tổng 225 và không còn thiếu trong scope đầy đủ. So tất cả khóa/giá với CSV-01. Đọc lại RESTORE sau khi tầng cache đã phản ánh lần nhập. | **ĐẠT** · 1 thêm, 0 cập nhật/giữ nguyên/từ chối/thiếu; 225 khóa, `success`; khớp FULL, AAPL 05/10 = 120.33 USD. |
 
 Với CSV-03, lấy thêm các điểm `series` ngày 05, 06 và 07/10. Ngày 05 thiếu NAV, ngày 06 có NAV nhưng chưa có lợi suất, và ngày 07 có cả hai. Ở ngày chốt 16/11, so riêng snapshot định giá/phân bổ với các chỉ số theo kỳ. Khoảng thiếu trong lịch sử vẫn làm TWR/MDD null dù snapshot ngày chốt tính được.
 
 ## Lỗi của nguồn giá mô phỏng
 
-Dùng một kho thử nghiệm khác với nhánh CSV. Chọn transport giả lập của adapter T12 hoặc máy chủ giả lập được phép trong stack T17. Dùng cấu hình thử nghiệm phía server và chặn yêu cầu ra nhà cung cấp thật. Với T11, gửi phiên quản trị và CSRF, gọi `POST /api/v1/admin/price-sync`, chờ lượt kết thúc qua `GET /api/v1/admin/price-sync-runs`. Ghi cả `GET /api/v1/prices/status` theo thời điểm thực tế của stack. Trạng thái độ mới toàn cục phụ thuộc ngày phiên kỳ vọng của hệ thống, còn khoảng thử dưới đây cố định.
+Dùng một kho thử nghiệm khác với nhánh CSV. Trong T11 ghim, adapter có thể nhận transport giả qua `ProviderHooks(transport=...)`; route `/admin/price-sync` lấy hook từ dependency `provider_hooks()`, nên harness FastAPI có thể ghi đè dependency này. Ngược lại, `Settings` chỉ đọc `TWELVE_DATA_API_KEY` từ môi trường và `TwelveDataSettings` mặc định base URL `https://api.twelvedata.com`; không có biến môi trường để đổi base URL. Trước khi chạy stack T17, TV2 cần cung cấp điểm tiêm test-only cho `provider_hooks` (hoặc điểm tương đương), transport mô phỏng nội bộ trả các body xác định dưới đây, khóa API giả trong secret môi trường máy chủ và chặn egress tới nhà cung cấp thật. Ghi endpoint/transport mock, cờ bật nguồn giả, map mã/ngày, cách trả HTTP lỗi/Retry-After, và log request chứng minh không gọi ra Twelve Data thật. Nếu T17 chưa có điểm tiêm/harness, đánh dấu `BLOCKED` cho DO TV3 và DO TV2; chỉ đặt `TWELVE_DATA_API_KEY` không thể chuyển endpoint sang mock. Với T11, gửi phiên quản trị và CSRF, gọi `POST /api/v1/admin/price-sync`, chờ lượt kết thúc qua `GET /api/v1/admin/price-sync-runs`. Ghi cả `GET /api/v1/prices/status` theo thời điểm thực tế của stack. Trạng thái độ mới toàn cục phụ thuộc ngày phiên kỳ vọng của hệ thống, còn khoảng thử dưới đây cố định.
 
 ```json
 {"symbols":["AAPL"],"start":"2026-10-02","end":"2026-10-06"}
@@ -54,7 +54,7 @@ Chạy lại cùng yêu cầu. Kỳ vọng lượt `failed`, `records_upserted=0
 {"status":"ok","meta":{"symbol":"AAPL"},"values":[{"datetime":"2026-10-02","close":"128.91"},{"datetime":"2026-10-05","close":"120.33"},{"datetime":"2026-10-06","close":"123.33"}]}
 ```
 
-Chạy lại cùng phạm vi. Kỳ vọng lượt `success`, không còn thiếu, tổng tăng từ 2 lên 3 khóa và 05/10 có giá 120,33 USD. Hai ngày cũ có cùng giá và mỗi ngày vẫn có một khóa. Với cùng nguồn và metadata, kỳ vọng 1 insert, 2 unchanged. Nếu tầng tích hợp tính việc làm mới metadata là update, ghi rõ số update và so lại giá gốc. Nếu tiếp tục đối chiếu số phân tích trong kho provider, nạp 222 giá từ CSV đầy đủ ở ngoài ba khóa AAPL đang thử, rồi đối chiếu các giá trị số với FULL. Ghi riêng metadata nguồn của kho provider. Bằng chứng P-01–P-03 ở lượt chuẩn bị đều **CHƯA CHẠY**.
+Chạy lại cùng phạm vi. Kỳ vọng lượt `success`, không còn thiếu, tổng tăng từ 2 lên 3 khóa và 05/10 có giá 120,33 USD. Hai ngày cũ có cùng giá và mỗi ngày vẫn có một khóa. Với cùng nguồn và metadata, kỳ vọng 1 insert, 2 unchanged. Nếu tầng tích hợp tính việc làm mới metadata là update, ghi rõ số update và so lại giá gốc. Nếu tiếp tục đối chiếu số phân tích trong kho provider, nạp 222 giá từ CSV đầy đủ ở ngoài ba khóa AAPL đang thử, rồi đối chiếu các giá trị số với FULL. Ghi riêng metadata nguồn của kho provider. Bằng chứng P-01–P-03 tại lượt chuẩn bị **CHƯA CHẠY**; phụ thuộc bản tích hợp T17 có điểm tiêm transport mock và quyết định giao lượt của DO TV3.
 
 ## Mức tải và cách đo
 

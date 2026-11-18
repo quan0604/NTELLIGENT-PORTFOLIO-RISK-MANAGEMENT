@@ -1,0 +1,589 @@
+{
+  "backend_sha": "9b8afa14d8bc89b36a949252e50c807e94f9480e",
+  "migration_expected": "0004",
+  "database_host": "127.0.0.1:5433",
+  "secret_values_logged": false,
+  "csv": {
+    "full-first": {
+      "database": "t18_t11_full",
+      "migration": "0004",
+      "scenario": "full-first",
+      "csv_file": "prices-full.csv",
+      "is_simulated": true,
+      "price_source": "fixture",
+      "inserted": 225,
+      "updated": 0,
+      "unchanged": 0,
+      "rejected_lines": 0,
+      "missing": 0,
+      "status": "success",
+      "unique_keys": 225,
+      "unique_key_count_matches_rows": true,
+      "all_fixture_rows_simulated": true,
+      "source_counts": {
+        "fixture": 225
+      },
+      "missing_pairs": [],
+      "restored_AAPL_2026_10_05": {
+        "close": "120.33",
+        "source": "fixture",
+        "is_simulated": true
+      }
+    },
+    "full-repeat": {
+      "database": "t18_t11_full",
+      "migration": "0004",
+      "scenario": "full-repeat",
+      "csv_file": "prices-full.csv",
+      "is_simulated": true,
+      "price_source": "fixture",
+      "inserted": 0,
+      "updated": 0,
+      "unchanged": 225,
+      "rejected_lines": 0,
+      "missing": 0,
+      "status": "success",
+      "unique_keys": 225,
+      "unique_key_count_matches_rows": true,
+      "all_fixture_rows_simulated": true,
+      "source_counts": {
+        "fixture": 225
+      },
+      "missing_pairs": [],
+      "restored_AAPL_2026_10_05": {
+        "close": "120.33",
+        "source": "fixture",
+        "is_simulated": true
+      }
+    },
+    "gap-first": {
+      "database": "t18_t11_gap",
+      "migration": "0004",
+      "scenario": "gap-first",
+      "csv_file": "prices-gap.csv",
+      "is_simulated": true,
+      "price_source": "fixture",
+      "inserted": 224,
+      "updated": 0,
+      "unchanged": 0,
+      "rejected_lines": 0,
+      "missing": 1,
+      "status": "partial",
+      "unique_keys": 224,
+      "unique_key_count_matches_rows": true,
+      "all_fixture_rows_simulated": true,
+      "source_counts": {
+        "fixture": 224
+      },
+      "missing_pairs": [
+        {
+          "date": "2026-10-05",
+          "symbol": "AAPL"
+        }
+      ],
+      "restored_AAPL_2026_10_05": null
+    },
+    "gap-restore": {
+      "database": "t18_t11_gap",
+      "migration": "0004",
+      "scenario": "gap-restore",
+      "csv_file": "prices-repair.csv",
+      "is_simulated": true,
+      "price_source": "fixture",
+      "inserted": 1,
+      "updated": 0,
+      "unchanged": 0,
+      "rejected_lines": 0,
+      "missing": 0,
+      "status": "success",
+      "unique_keys": 225,
+      "unique_key_count_matches_rows": true,
+      "all_fixture_rows_simulated": true,
+      "source_counts": {
+        "fixture": 225
+      },
+      "missing_pairs": [],
+      "restored_AAPL_2026_10_05": {
+        "close": "120.33",
+        "source": "fixture",
+        "is_simulated": true
+      }
+    }
+  },
+  "transactions_api": {
+    "database": "t18_t11_full",
+    "migration": "0004",
+    "backend_sha": "9b8afa14d8bc89b36a949252e50c807e94f9480e",
+    "credential_values_logged": false,
+    "account": "QA account from T18_QA_EMAIL; password read from T18_QA_PASSWORD",
+    "portfolio_id": "aaae7586-1660-45b6-a534-b5c70c8a783a",
+    "portfolio_name": "T18 deterministic QA",
+    "first_pass_transactions": 12,
+    "second_pass_transactions": 12,
+    "second_pass_all_idempotency_replays": true,
+    "event_order": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "event_types": {
+      "deposit": 2,
+      "buy": 4,
+      "sell": 2,
+      "dividend": 1,
+      "fee": 2,
+      "withdrawal": 1
+    },
+    "passes": [
+      {
+        "post_results": [
+          {
+            "sequence": 1,
+            "trade_date": "2026-08-04",
+            "type": "deposit",
+            "replayed": false
+          },
+          {
+            "sequence": 2,
+            "trade_date": "2026-08-04",
+            "type": "buy",
+            "replayed": false
+          },
+          {
+            "sequence": 3,
+            "trade_date": "2026-08-04",
+            "type": "buy",
+            "replayed": false
+          },
+          {
+            "sequence": 4,
+            "trade_date": "2026-08-04",
+            "type": "buy",
+            "replayed": false
+          },
+          {
+            "sequence": 5,
+            "trade_date": "2026-08-14",
+            "type": "sell",
+            "replayed": false
+          },
+          {
+            "sequence": 6,
+            "trade_date": "2026-09-05",
+            "type": "dividend",
+            "replayed": false
+          },
+          {
+            "sequence": 7,
+            "trade_date": "2026-09-07",
+            "type": "fee",
+            "replayed": false
+          },
+          {
+            "sequence": 8,
+            "trade_date": "2026-09-16",
+            "type": "deposit",
+            "replayed": false
+          },
+          {
+            "sequence": 9,
+            "trade_date": "2026-09-16",
+            "type": "buy",
+            "replayed": false
+          },
+          {
+            "sequence": 10,
+            "trade_date": "2026-10-05",
+            "type": "withdrawal",
+            "replayed": false
+          },
+          {
+            "sequence": 11,
+            "trade_date": "2026-10-20",
+            "type": "sell",
+            "replayed": false
+          },
+          {
+            "sequence": 12,
+            "trade_date": "2026-11-16",
+            "type": "fee",
+            "replayed": false
+          }
+        ],
+        "readback": {
+          "transaction_total": 12,
+          "sequence_order": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "chronology": [
+            {
+              "sequence": 1,
+              "trade_date": "2026-08-04",
+              "type": "deposit"
+            },
+            {
+              "sequence": 2,
+              "trade_date": "2026-08-04",
+              "type": "buy"
+            },
+            {
+              "sequence": 3,
+              "trade_date": "2026-08-04",
+              "type": "buy"
+            },
+            {
+              "sequence": 4,
+              "trade_date": "2026-08-04",
+              "type": "buy"
+            },
+            {
+              "sequence": 5,
+              "trade_date": "2026-08-14",
+              "type": "sell"
+            },
+            {
+              "sequence": 6,
+              "trade_date": "2026-09-05",
+              "type": "dividend"
+            },
+            {
+              "sequence": 7,
+              "trade_date": "2026-09-07",
+              "type": "fee"
+            },
+            {
+              "sequence": 8,
+              "trade_date": "2026-09-16",
+              "type": "deposit"
+            },
+            {
+              "sequence": 9,
+              "trade_date": "2026-09-16",
+              "type": "buy"
+            },
+            {
+              "sequence": 10,
+              "trade_date": "2026-10-05",
+              "type": "withdrawal"
+            },
+            {
+              "sequence": 11,
+              "trade_date": "2026-10-20",
+              "type": "sell"
+            },
+            {
+              "sequence": 12,
+              "trade_date": "2026-11-16",
+              "type": "fee"
+            }
+          ],
+          "cash": "8148.60",
+          "holdings_quantities": {
+            "AAPL": "30",
+            "GLD": "9",
+            "SPY": "14"
+          },
+          "average_cost": {
+            "AAPL": "105.84",
+            "GLD": "176.49",
+            "SPY": "241.28"
+          },
+          "cost_basis": {
+            "AAPL": "3175.10",
+            "GLD": "1588.43",
+            "SPY": "3377.97"
+          },
+          "as_of": "2026-11-16"
+        }
+      },
+      {
+        "post_results": [
+          {
+            "sequence": 1,
+            "trade_date": "2026-08-04",
+            "type": "deposit",
+            "replayed": true
+          },
+          {
+            "sequence": 2,
+            "trade_date": "2026-08-04",
+            "type": "buy",
+            "replayed": true
+          },
+          {
+            "sequence": 3,
+            "trade_date": "2026-08-04",
+            "type": "buy",
+            "replayed": true
+          },
+          {
+            "sequence": 4,
+            "trade_date": "2026-08-04",
+            "type": "buy",
+            "replayed": true
+          },
+          {
+            "sequence": 5,
+            "trade_date": "2026-08-14",
+            "type": "sell",
+            "replayed": true
+          },
+          {
+            "sequence": 6,
+            "trade_date": "2026-09-05",
+            "type": "dividend",
+            "replayed": true
+          },
+          {
+            "sequence": 7,
+            "trade_date": "2026-09-07",
+            "type": "fee",
+            "replayed": true
+          },
+          {
+            "sequence": 8,
+            "trade_date": "2026-09-16",
+            "type": "deposit",
+            "replayed": true
+          },
+          {
+            "sequence": 9,
+            "trade_date": "2026-09-16",
+            "type": "buy",
+            "replayed": true
+          },
+          {
+            "sequence": 10,
+            "trade_date": "2026-10-05",
+            "type": "withdrawal",
+            "replayed": true
+          },
+          {
+            "sequence": 11,
+            "trade_date": "2026-10-20",
+            "type": "sell",
+            "replayed": true
+          },
+          {
+            "sequence": 12,
+            "trade_date": "2026-11-16",
+            "type": "fee",
+            "replayed": true
+          }
+        ],
+        "readback": {
+          "transaction_total": 12,
+          "sequence_order": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "chronology": [
+            {
+              "sequence": 1,
+              "trade_date": "2026-08-04",
+              "type": "deposit"
+            },
+            {
+              "sequence": 2,
+              "trade_date": "2026-08-04",
+              "type": "buy"
+            },
+            {
+              "sequence": 3,
+              "trade_date": "2026-08-04",
+              "type": "buy"
+            },
+            {
+              "sequence": 4,
+              "trade_date": "2026-08-04",
+              "type": "buy"
+            },
+            {
+              "sequence": 5,
+              "trade_date": "2026-08-14",
+              "type": "sell"
+            },
+            {
+              "sequence": 6,
+              "trade_date": "2026-09-05",
+              "type": "dividend"
+            },
+            {
+              "sequence": 7,
+              "trade_date": "2026-09-07",
+              "type": "fee"
+            },
+            {
+              "sequence": 8,
+              "trade_date": "2026-09-16",
+              "type": "deposit"
+            },
+            {
+              "sequence": 9,
+              "trade_date": "2026-09-16",
+              "type": "buy"
+            },
+            {
+              "sequence": 10,
+              "trade_date": "2026-10-05",
+              "type": "withdrawal"
+            },
+            {
+              "sequence": 11,
+              "trade_date": "2026-10-20",
+              "type": "sell"
+            },
+            {
+              "sequence": 12,
+              "trade_date": "2026-11-16",
+              "type": "fee"
+            }
+          ],
+          "cash": "8148.60",
+          "holdings_quantities": {
+            "AAPL": "30",
+            "GLD": "9",
+            "SPY": "14"
+          },
+          "average_cost": {
+            "AAPL": "105.84",
+            "GLD": "176.49",
+            "SPY": "241.28"
+          },
+          "cost_basis": {
+            "AAPL": "3175.10",
+            "GLD": "1588.43",
+            "SPY": "3377.97"
+          },
+          "as_of": "2026-11-16"
+        }
+      }
+    ],
+    "final_readback": {
+      "transaction_total": 12,
+      "sequence_order": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "chronology": [
+        {
+          "sequence": 1,
+          "trade_date": "2026-08-04",
+          "type": "deposit"
+        },
+        {
+          "sequence": 2,
+          "trade_date": "2026-08-04",
+          "type": "buy"
+        },
+        {
+          "sequence": 3,
+          "trade_date": "2026-08-04",
+          "type": "buy"
+        },
+        {
+          "sequence": 4,
+          "trade_date": "2026-08-04",
+          "type": "buy"
+        },
+        {
+          "sequence": 5,
+          "trade_date": "2026-08-14",
+          "type": "sell"
+        },
+        {
+          "sequence": 6,
+          "trade_date": "2026-09-05",
+          "type": "dividend"
+        },
+        {
+          "sequence": 7,
+          "trade_date": "2026-09-07",
+          "type": "fee"
+        },
+        {
+          "sequence": 8,
+          "trade_date": "2026-09-16",
+          "type": "deposit"
+        },
+        {
+          "sequence": 9,
+          "trade_date": "2026-09-16",
+          "type": "buy"
+        },
+        {
+          "sequence": 10,
+          "trade_date": "2026-10-05",
+          "type": "withdrawal"
+        },
+        {
+          "sequence": 11,
+          "trade_date": "2026-10-20",
+          "type": "sell"
+        },
+        {
+          "sequence": 12,
+          "trade_date": "2026-11-16",
+          "type": "fee"
+        }
+      ],
+      "cash": "8148.60",
+      "holdings_quantities": {
+        "AAPL": "30",
+        "GLD": "9",
+        "SPY": "14"
+      },
+      "average_cost": {
+        "AAPL": "105.84",
+        "GLD": "176.49",
+        "SPY": "241.28"
+      },
+      "cost_basis": {
+        "AAPL": "3175.10",
+        "GLD": "1588.43",
+        "SPY": "3377.97"
+      },
+      "as_of": "2026-11-16"
+    }
+  }
+}
