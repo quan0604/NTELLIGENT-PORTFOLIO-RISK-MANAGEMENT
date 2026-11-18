@@ -769,7 +769,7 @@
             "period": {"type": "ALL", "start": "2026-10-13", "end": "2026-10-13"},
             "status": "no_data",
             "reason": "no_transactions",
-            "observations": null
+            "observations": 0
           }
         },
         "concentration": {
@@ -828,7 +828,7 @@
             "period": {"type": "ALL", "start": "2026-10-13", "end": "2026-10-14"},
             "status": "insufficient_data",
             "reason": "insufficient_observations",
-            "observations": 0
+            "observations": 1
           },
           "sharpe": {
             "value": null,
@@ -837,16 +837,16 @@
             "period": {"type": "ALL", "start": "2026-10-13", "end": "2026-10-14"},
             "status": "insufficient_data",
             "reason": "insufficient_observations",
-            "observations": 0
+            "observations": 1
           },
           "max_drawdown": {
-            "value": null,
+            "value": "0.00",
             "unit": "percent",
             "as_of": "2026-10-14",
             "period": {"type": "ALL", "start": "2026-10-13", "end": "2026-10-14"},
-            "status": "no_data",
-            "reason": "no_positions",
-            "observations": null
+            "status": "ok",
+            "reason": null,
+            "observations": 2
           }
         },
         "concentration": {
@@ -879,7 +879,189 @@
         "missing_prices": [],
         "missing_prices_total": 0
       },
-      "ghi_chu": "Dựng từ backend/tests/fixtures/allocation_cash_only.json (TV3). Nạp 250 USD, không có vị thế, NAV = 250.00 và tiền mặt = 250.00, nên tỷ trọng tiền mặt là 100.00. Không có mã nên mọi chỉ số rủi ro không có quan sát, largest_position và ma trận là no_data với no_positions. Không có giá nên price_source là null và is_simulated là false."
+      "ghi_chu": "Kịch bản dựng trong tinh_lai_rui_ro_t03.py (cash_only_scenario), theo T03 B4 và mục 3: nạp 250 USD ngày 13/10, kỳ 13–14/10, không có vị thế và không có giá, nên price_source là null và is_simulated là false. Lợi suất ngày 14/10 là 0 từ mốc NAV 250 ngày 13/10, nên Volatility và Sharpe có 1 quan sát và trạng thái insufficient_data/insufficient_observations. MDD là 0,00 ok với 2 điểm chỉ số. Tỷ trọng tiền mặt 100,00; vị thế lớn nhất và ma trận là no_data/no_positions. Sửa theo quyết định L1 trong bàn giao."
+    },
+    {
+      "name": "MDD 25,00%: TWR 100 → 120 → 90",
+      "operationId": "getRisk",
+      "status": 200,
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "as_of": "2026-10-15",
+        "period": {"type": "ALL", "start": "2026-10-13", "end": "2026-10-15"},
+        "price_source": "fixture",
+        "is_simulated": true,
+        "data_status": "ok",
+        "data_reason": null,
+        "parameters": {
+          "annualization_days": 252,
+          "risk_free_rate": "0.00"
+        },
+        "metrics": {
+          "volatility": {
+            "value": null,
+            "unit": "percent",
+            "as_of": "2026-10-15",
+            "period": {"type": "ALL", "start": "2026-10-13", "end": "2026-10-15"},
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 2
+          },
+          "sharpe": {
+            "value": null,
+            "unit": "ratio",
+            "as_of": "2026-10-15",
+            "period": {"type": "ALL", "start": "2026-10-13", "end": "2026-10-15"},
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 2
+          },
+          "max_drawdown": {
+            "value": "25.00",
+            "unit": "percent",
+            "as_of": "2026-10-15",
+            "period": {"type": "ALL", "start": "2026-10-13", "end": "2026-10-15"},
+            "status": "ok",
+            "reason": null,
+            "observations": 3
+          }
+        },
+        "concentration": {
+          "largest_position": {
+            "value": "100.00",
+            "unit": "percent",
+            "as_of": "2026-10-15",
+            "period": {"type": "ALL", "start": "2026-10-13", "end": "2026-10-15"},
+            "status": "ok",
+            "reason": null,
+            "observations": 1
+          },
+          "cash_weight": {
+            "value": "0.00",
+            "unit": "percent",
+            "as_of": "2026-10-15",
+            "period": {"type": "ALL", "start": "2026-10-13", "end": "2026-10-15"},
+            "status": "ok",
+            "reason": null,
+            "observations": 1
+          }
+        },
+        "correlation": {
+          "symbols": ["DEMO"],
+          "symbols_total": 1,
+          "status": "insufficient_data",
+          "reason": "insufficient_observations",
+          "matrix": [
+            [
+              {
+                "value": null,
+                "unit": "ratio",
+                "as_of": "2026-10-15",
+                "period": {"type": "ALL", "start": "2026-10-13", "end": "2026-10-15"},
+                "status": "insufficient_data",
+                "reason": "insufficient_observations",
+                "observations": 2,
+                "missing_prices": [],
+                "pair": ["DEMO", "DEMO"]
+              }
+            ]
+          ]
+        },
+        "missing_prices": [],
+        "missing_prices_total": 0
+      },
+      "ghi_chu": "Dựng từ max_drawdown.json (TV3): chỉ số TWR 100 → 120 → 90 cho MDD 25,00% với 3 điểm chỉ số. Fixture chỉ có chỉ số, không có sổ, nên sổ là giả định dựng trong tinh_lai_rui_ro_t03.py (mdd25_scenario): nạp 1.000 USD và mua 10 DEMO giá 100 ngày 13/10; DEMO đóng cửa 120 ngày 14/10 và 90 ngày 15/10 (giá giả định). NAV 1.000 → 1.200 → 900, cho lợi suất +20% và −25%. Có 2 lợi suất, chưa đủ 20, nên Volatility và Sharpe là insufficient_data. Tỷ trọng DEMO 100,00%, tiền mặt 0,00%. Script tính lại chỉ số TWR và MDD, khớp max_drawdown.json."
+    },
+    {
+      "name": "Giá đứng yên kèm nạp và rút: TWR 0,00%",
+      "operationId": "getRisk",
+      "status": 200,
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "as_of": "2026-10-19",
+        "period": {"type": "ALL", "start": "2026-10-13", "end": "2026-10-19"},
+        "price_source": "fixture",
+        "is_simulated": true,
+        "data_status": "ok",
+        "data_reason": null,
+        "parameters": {
+          "annualization_days": 252,
+          "risk_free_rate": "0.00"
+        },
+        "metrics": {
+          "volatility": {
+            "value": null,
+            "unit": "percent",
+            "as_of": "2026-10-19",
+            "period": {"type": "ALL", "start": "2026-10-13", "end": "2026-10-19"},
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 4
+          },
+          "sharpe": {
+            "value": null,
+            "unit": "ratio",
+            "as_of": "2026-10-19",
+            "period": {"type": "ALL", "start": "2026-10-13", "end": "2026-10-19"},
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 4
+          },
+          "max_drawdown": {
+            "value": "0.00",
+            "unit": "percent",
+            "as_of": "2026-10-19",
+            "period": {"type": "ALL", "start": "2026-10-13", "end": "2026-10-19"},
+            "status": "ok",
+            "reason": null,
+            "observations": 5
+          }
+        },
+        "concentration": {
+          "largest_position": {
+            "value": "47.62",
+            "unit": "percent",
+            "as_of": "2026-10-19",
+            "period": {"type": "ALL", "start": "2026-10-13", "end": "2026-10-19"},
+            "status": "ok",
+            "reason": null,
+            "observations": 1
+          },
+          "cash_weight": {
+            "value": "52.38",
+            "unit": "percent",
+            "as_of": "2026-10-19",
+            "period": {"type": "ALL", "start": "2026-10-13", "end": "2026-10-19"},
+            "status": "ok",
+            "reason": null,
+            "observations": 1
+          }
+        },
+        "correlation": {
+          "symbols": ["DEMO"],
+          "symbols_total": 1,
+          "status": "insufficient_data",
+          "reason": "insufficient_observations",
+          "matrix": [
+            [
+              {
+                "value": null,
+                "unit": "ratio",
+                "as_of": "2026-10-19",
+                "period": {"type": "ALL", "start": "2026-10-13", "end": "2026-10-19"},
+                "status": "insufficient_data",
+                "reason": "insufficient_observations",
+                "observations": 4,
+                "missing_prices": [],
+                "pair": ["DEMO", "DEMO"]
+              }
+            ]
+          ]
+        },
+        "missing_prices": [],
+        "missing_prices_total": 0
+      },
+      "ghi_chu": "Dựng từ twr_flat_price.json (TV3): sổ và lịch 13–19/10 lấy từ fixture, gồm nạp 1.000 ngày 13/10, mua 5 DEMO giá 100 ngày 14/10, nạp 200 ngày 15/10 và rút 150 ngày thứ Bảy 17/10 ghi vào phiên 19/10. DEMO đứng yên ở 100. Fixture không có giá DEMO ngày 13/10, khi chưa nắm DEMO; ví dụ thêm giá giả định 100 ngày đó, giá này không vào NAV. NAV theo phiên 1.000, 1.000, 1.200, 1.200, 1.050 khớp fixture. Mọi lợi suất ngày bằng 0, nên TWR là 0,00% với 4 quan sát (getRisk không trả TWR; script kiểm TWR này). Vì vậy Volatility và Sharpe chưa đủ 20 quan sát, MDD là 0,00 ok với 5 điểm chỉ số. Tỷ trọng DEMO 500/1.050 = 47,62%, tiền mặt 550/1.050 = 52,38%."
     },
     {
       "name": "NAV bằng 0 sau khi rút hết",
@@ -5569,7 +5751,7 @@
         "missing_prices": [],
         "missing_prices_total": 0
       },
-      "ghi_chu": "Không có lịch sử giá trong ví dụ này nên chỉ số rủi ro chưa đủ mẫu; trọng tâm là cắt 20 mã. Danh mục có 21 mã, mỗi mã 1 cổ phiếu giá 100,00 tại as_of, không tiền mặt, NAV 2.100,00. Mã lớn nhất là 100/2100 = 4,7619 → 4.76. Tiền mặt 0 → 0.00. Hòa giá trị nên lấy M01 đến M20 theo thứ tự tăng dần, bỏ M21. Không có số liệu lấy từ fixture TV3 vì không có fixture 21 mã."
+      "ghi_chu": "Không có lịch sử giá trong ví dụ này nên chỉ số rủi ro chưa đủ mẫu; trọng tâm là cắt 20 mã. Danh mục có 21 mã, mỗi mã 1 cổ phiếu giá 100,00 tại as_of, không tiền mặt, NAV 2.100,00. Mã lớn nhất là 100/2100 = 4,7619 → 4.76. Tiền mặt 0 → 0.00. Hòa giá trị nên lấy M01 đến M20 theo thứ tự tăng dần, bỏ M21. Không có số liệu lấy từ fixture TV3 vì không có fixture 21 mã. Minh họa, không kiểm bằng fixture."
     },
     {
       "name": "Kỳ bắc qua cấp vốn lại: MDD không tính được vì NAV đầu kỳ bằng 0",
@@ -5690,7 +5872,7 @@
             "period": {"type": "1M", "start": "2026-10-12", "end": "2026-10-12"},
             "status": "no_data",
             "reason": "no_transactions",
-            "observations": null
+            "observations": 0
           }
         },
         "concentration": {

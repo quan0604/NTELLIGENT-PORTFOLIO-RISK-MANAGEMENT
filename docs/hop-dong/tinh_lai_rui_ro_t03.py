@@ -10,6 +10,8 @@ Chạy từ thư mục backend/:
     uv run --locked python ../docs/hop-dong/tinh_lai_rui_ro_t03.py
 
 Thoát 0 khi bốn số chính và mọi trạng thái khớp số kỳ vọng; thoát 1 nếu lệch.
+Mục 5 kiểm ba kịch bản dựng trong script (tiền mặt, MDD 25%, giá đứng yên kèm nạp/rút), không có
+fixture T03 riêng; mỗi kịch bản ghi rõ sổ giả định trong ghi_chu của mau/rui-ro.json.
 Kiểm tra độc lập: script không đọc số từ openapi.yaml hay mau/rui-ro.json. Các số kỳ vọng
 dưới đây chỉ là đối chiếu, lấy từ đề bài và từ fixture.
 """
@@ -48,7 +50,12 @@ def simulate(fx: dict, events: list[dict] | None = None) -> dict:
     evs = sorted(events if events is not None else fx.get("events", []), key=lambda e: (e["date"], e["sequence"]))
     by_date: dict[str, list[dict]] = {}
     for e in evs:
-        by_date.setdefault(e["date"], []).append(e)
+        if e["type"] in ("buy", "sell") and e["date"] not in sessions:
+            raise ValueError(f"mua/bán ngoài phiên XNYS bị từ chối (T03 B1): {e['date']}")
+        # Nạp/rút ngoài lịch ghi vào phiên XNYS kế tiếp (T03 mục 3, khoản 1). Sau phiên cuối thì bỏ.
+        phien = next((s for s in sessions if s >= e["date"]), None)
+        if phien is not None:
+            by_date.setdefault(phien, []).append(e)
 
     cash = D(0)
     qty: dict[str, D] = {}
@@ -226,6 +233,54 @@ def portfolio_events(fx: dict, a: str, b: str) -> list[dict]:
     return fx["events"] if fx.get("events") else one_plus_one_events(fx, a, b)
 
 
+def twr(rs: list[D]) -> D:
+    """TWR của đoạn liên tục = product(1 + r) − 1, đổi sang phần trăm (T03 mục 3)."""
+    out = D(1)
+    for r in rs:
+        out *= 1 + r
+    return (out - 1) * 100
+
+
+def cash_only_scenario() -> dict:
+    """Kịch bản 'Chỉ có tiền mặt' (T03 B4): nạp 250 USD ngày 13/10, kỳ 13–14/10, không vị thế, không giá."""
+    return {
+        "sessions": ["2026-10-13", "2026-10-14"],
+        "events": [{"sequence": 1, "date": "2026-10-13", "type": "deposit", "amount": "250.00"}],
+        "prices": [],
+    }
+
+
+def mdd25_scenario() -> dict:
+    """Kịch bản MDD 25,00%: chỉ số TWR 100 → 120 → 90 của fixture max_drawdown.json.
+
+    Fixture chỉ có chỉ số, không có sổ. Sổ giả định: nạp 1.000 và mua 10 DEMO giá 100 ngày 13/10;
+    DEMO đóng cửa 120 ngày 14/10 và 90 ngày 15/10. NAV 1.000 → 1.200 → 900 cho lợi suất +20% và −25%.
+    """
+    return {
+        "sessions": ["2026-10-13", "2026-10-14", "2026-10-15"],
+        "events": [
+            {"sequence": 1, "date": "2026-10-13", "type": "deposit", "amount": "1000.00"},
+            {"sequence": 2, "date": "2026-10-13", "type": "buy", "symbol": "DEMO", "quantity": "10", "price": "100.00", "fee": "0.00"},
+        ],
+        "prices": [
+            {"symbol": "DEMO", "date": "2026-10-13", "close": "100.00", "source": "assumption"},
+            {"symbol": "DEMO", "date": "2026-10-14", "close": "120.00", "source": "assumption"},
+            {"symbol": "DEMO", "date": "2026-10-15", "close": "90.00", "source": "assumption"},
+        ],
+    }
+
+
+def flat_price_scenario() -> dict:
+    """Kịch bản giá đứng yên kèm nạp/rút (fixture twr_flat_price.json).
+
+    Sổ và lịch lấy từ fixture. Thêm giá DEMO ngày 13/10 = 100 vì fixture không có giá ngày đó, khi chưa
+    nắm DEMO; giá này không vào NAV và chỉ để ô DEMO–DEMO không thiếu giá không cần thiết.
+    """
+    fx = load_fixture("twr_flat_price")
+    prices = list(fx["prices"]) + [{"symbol": "DEMO", "date": "2026-10-13", "close": "100.00", "source": "assumption"}]
+    return {"sessions": fx["sessions"], "events": fx["events"], "prices": prices, "expected": fx["expected"]}
+
+
 def concentration_at(sim: dict, as_of: str) -> dict:
     nav = sim["nav"][as_of]
     if nav is None:
@@ -371,6 +426,51 @@ def main() -> int:
     rows.append(("Ma trận cặp 19: ô BBB–BBB", str(m_dev[1][1]["observations"]), fmt(m_dev[1][1]["value"]), "undefined/zero_variance/21", "—"))
     if m_dev[1][1]["observations"] != 21 or m_dev[1][1]["reason"] != "zero_variance":
         failures.append("Ma trận cặp 19: ô BBB–BBB không phải zero_variance với 21 quan sát")
+
+    print("== 5. Ba kịch bản dựng trong script (tiền mặt, MDD 25%, giá đứng yên kèm nạp/rút)")
+    sc = simulate(cash_only_scenario())
+    mc = metrics_for_period(sc, "2026-10-13", "2026-10-14")
+    rows.append(("Tiền mặt: lợi suất hợp lệ", str(mc["valid"]), "—", "1", "—"))
+    if not (mc["valid"] == 1 and mc["volatility"]["status"] == "insufficient_data" and mc["volatility"]["observations"] == 1
+            and mc["sharpe"]["status"] == "insufficient_data" and mc["sharpe"]["observations"] == 1):
+        failures.append("Tiền mặt: Volatility/Sharpe không phải insufficient_data với 1 quan sát")
+    check("Tiền mặt: MDD (%)", mc["max_drawdown"]["raw"], mc["max_drawdown"]["value"], "0.00")
+    if not (mc["max_drawdown"]["status"] == "ok" and mc["max_drawdown"]["observations"] == 2):
+        failures.append("Tiền mặt: MDD không phải ok với 2 điểm chỉ số")
+    cash_now = concentration_at(sc, "2026-10-14")
+    check("Tiền mặt: tỷ trọng tiền mặt (%)", cash_now["cash_weight"], cash_now["cash_weight"], "100.00")
+
+    s25 = simulate(mdd25_scenario())
+    rets25 = [r for _, r, _ in daily_returns(s25, "2026-10-13", "2026-10-15") if r is not None]
+    idx25 = [D(100)]
+    for r in rets25:
+        idx25.append(idx25[-1] * (1 + r))
+    exp25 = [D(p["index"]) for p in load_fixture("max_drawdown")["twr_index"]]
+    rows.append(("MDD 25%: chỉ số TWR của kịch bản", " / ".join(f"{x:.2f}" for x in idx25), "—", "100 / 120 / 90", "—"))
+    if idx25 != exp25:
+        failures.append("Kịch bản MDD 25%: chỉ số TWR không khớp max_drawdown.json")
+    m25 = metrics_for_period(s25, "2026-10-13", "2026-10-15")
+    check("MDD 25% (%), kịch bản max_drawdown.json", m25["max_drawdown"]["raw"], m25["max_drawdown"]["value"], "25.00")
+    if m25["max_drawdown"]["observations"] != 3:
+        failures.append("Kịch bản MDD 25%: số điểm chỉ số không bằng 3")
+
+    sf = simulate(flat_price_scenario())
+    fxf = load_fixture("twr_flat_price")
+    if not all(sf["nav"][x["date"]] == D(x["nav"]) for x in fxf["expected"]["series"]):
+        failures.append("Giá đứng yên: NAV theo phiên không khớp twr_flat_price.json")
+    rets_f = [r for _, r, _ in daily_returns(sf, "2026-10-13", "2026-10-19") if r is not None]
+    twr_raw = twr(rets_f)
+    check("Giá đứng yên: TWR (%)", twr_raw, r2(twr_raw), "0.00")
+    if not (len(rets_f) == fxf["expected"]["twr"]["observations"] and r2(twr_raw) == D(fxf["expected"]["twr"]["value"])):
+        failures.append("Giá đứng yên: số quan sát hoặc TWR không khớp twr_flat_price.json")
+    mf = metrics_for_period(sf, "2026-10-13", "2026-10-19")
+    check("Giá đứng yên: MDD (%)", mf["max_drawdown"]["raw"], mf["max_drawdown"]["value"], "0.00")
+    if mf["max_drawdown"]["observations"] != 5:
+        failures.append("Giá đứng yên: MDD không có 5 điểm chỉ số")
+    nav_end = sf["nav"]["2026-10-19"]
+    cnow = concentration_at(sf, "2026-10-19")
+    check("Giá đứng yên: vị thế lớn nhất (%) 19/10", max(sf["mv"]["2026-10-19"].values()) / nav_end * 100, cnow["largest_position"], "47.62")
+    check("Giá đứng yên: tiền mặt (%) 19/10", sf["cash"]["2026-10-19"] / nav_end * 100, cnow["cash_weight"], "52.38")
 
     print()
     print(f"{'Mục':<58} {'Tính lại':>14} {'Làm tròn':>12} {'Kỳ vọng':>22} {'|Sai lệch|':>12}")

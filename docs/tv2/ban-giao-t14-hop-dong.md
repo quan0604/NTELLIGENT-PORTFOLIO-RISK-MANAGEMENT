@@ -1,162 +1,211 @@
 # Bàn giao T14 · Hợp đồng API rủi ro và quản trị
 
-Lượt: T14-IMP-1 · Nhánh: `tv2/hop-dong-t14` (nền `4c7498d`, đã đẩy lên remote theo QĐ-6) · Người kiểm tra chéo: TV1 · DO: TV2.
+Lượt: T14-IMP-1 và T14-IMP-2 · Nhánh: `tv2/hop-dong-t14` · Người kiểm tra chéo: TV1 · DO: TV2.
+Nền IMP-1: `4c7498d`. Nền IMP-2: `2b5b449765a365a01343126c195d760aac096a5f` (worktree `C:\iprm-t14-impl-2b5b449`, nhánh cục bộ `tv2/hop-dong-t14-imp2`).
 
-**Trạng thái: dừng một phần.** Phần đối chiếu từng dòng với "14 quyết định" không làm được vì danh sách đó không có trong repo (xem mục 1). Các phần còn lại đã làm xong và kiểm bằng script. Cần DO cung cấp danh sách để hoàn tất đối chiếu.
+**Trạng thái:** IMP-2 hoàn tất theo tiêu chí 1–7. Còn mở: L2 (DO hoãn, chờ T11) và các điểm ở mục 9 cần TV2 và TV3 chốt khi T15 được nghiệm thu.
 
-## 1. Danh sách 14 quyết định: không tìm thấy
+## 1. Danh sách 14 quyết định: không nằm trong repo
 
-Tìm ở: message của `4c7498d` và `07990ae`; `docs/tv2/architecture.md`; `Ke_hoach_phan_cong/` (kể cả mục T14 của `02_TV2_Backend_Tich_hop.md`); thẻ `docs/tv2/agent-tasks/` (chỉ có T02, T05); bàn giao T05; lịch sử mọi nhánh remote; `Ban_giao_Leader_2026-11-18/`.
+Danh sách "14 quyết định" không có trong repo. Đã tìm ở message của `4c7498d` và `07990ae`, `docs/tv2/`, `Ke_hoach_phan_cong/` (kể cả mục T14 của `02_TV2_Backend_Tich_hop.md`), bàn giao T05, lịch sử mọi nhánh remote, và `Ban_giao_Leader_2026-11-18/`.
 
-Những danh sách quyết định có thật trong repo, và lý do không dùng được cho T14:
-
-| Nguồn | Số mục | Phạm vi |
-|---|---|---|
-| `docs/tv2/agent-tasks/T05.md`, mục 3 | D1–D20 | Xác thực và danh mục (T05) |
-| `docs/tv2/agent-tasks/T02.md`, mục 2 | 1–8 | Kiến trúc T02 |
-| Message `9d2ba3f` và `55fb5b8` | 1–12 | Hợp đồng T11 |
-| `Ke_hoach_phan_cong/00_Ke_hoach_tong.md`, "Quyết định kỹ thuật dùng chung" | 6 gạch đầu dòng | Chung cho dự án |
-
-Không có danh sách nào mang tên "14 quyết định" cho T14. Đây là điểm dừng: **cần DO gửi danh sách 14 quyết định** (nội dung hoặc đường dẫn). Khi có, lập bảng một dòng cho mỗi mục theo mẫu ở mục 3.
+DO xác nhận: tiêu chí 2 của T14-IMP-1 được tính theo Q1–Q12 (mục 3) và B2/B3 của T03 (mục 5). Không cần thêm danh sách.
 
 ## 2. Đã làm
 
 | Việc | Kết quả |
 |---|---|
-| Đẩy nhánh lên remote (QĐ-6) | `origin/tv2/hop-dong-t14` tạo mới tại `4c7498d`. Remote không có nhánh này trước đó. |
-| Worktree và nhánh cục bộ | `C:\iprm-t14-impl-4c7498d` ở HEAD tách rời `4c7498d`. Nhánh cục bộ `tv2/hop-dong-t14-impl` theo dõi `origin/tv2/hop-dong-t14`. |
-| Hoàn nguyên tracker (QĐ-3) | Commit `eae0460`. `Ke_hoach_phan_cong/04_Theo_doi_tien_do.md` giống hệt `ce72222`. Không rewrite lịch sử. |
-| Thêm 7 trường cho mỗi chỉ số và mỗi ô tương quan | Mục 5. `RiskMetric` mới (allOf `Metric` + `as_of`, `period`). `Metric` không đổi vì T11 dùng chung. |
-| Sửa lệch trong hợp đồng | Mục 4. |
-| Ví dụ `mau/rui-ro.json` | 12 phản hồi, 60 chỉ số, 415 ô. Mọi số có ví dụ fixture được tính lại (mục 6). |
-| Script tính lại từ fixture | `docs/hop-dong/tinh_lai_rui_ro_t03.py` (Decimal, không đọc số từ tài liệu). |
-| Script kiểm mẫu rủi ro | `docs/hop-dong/kiem_tra_rui_ro_t14.py`. |
-| Bản sao fixture T03 (chỉ đọc) | `docs/hop-dong/fixtures-t03/`, chép nguyên văn từ `4cd79cc`. |
+| Nhánh và worktree (IMP-1) | `origin/tv2/hop-dong-t14` tạo tại `4c7498d` theo QĐ-6. `eae0460` hoàn nguyên tracker về `ce72222` (QĐ-3). `2b5b449` thêm hợp đồng, script, fixture và bàn giao. |
+| Nhánh và worktree (IMP-2) | Worktree mới `C:\iprm-t14-impl-2b5b449`, nhánh cục bộ `tv2/hop-dong-t14-imp2` theo dõi `origin/tv2/hop-dong-t14`. |
+| L1: ví dụ "Chỉ có tiền mặt" | Volatility và Sharpe có 1 quan sát, `insufficient_data`/`insufficient_observations`. MDD `0,00` `ok` với 2 điểm chỉ số. Tỷ trọng tiền mặt 100,00. Vị thế lớn nhất và ma trận `no_data`/`no_positions`. Script tính lại ví dụ này, không còn ngoại lệ. |
+| L3: hai ví dụ getRisk mới | "MDD 25,00%: TWR 100 → 120 → 90" và "Giá đứng yên kèm nạp và rút: TWR 0,00%". Sổ giả định nằm trong `ghi_chu`. |
+| Mô tả `getRisk` (mục C) | Bốn quy tắc: mốc NAV bằng 0, phương sai bằng 0, chọn tối đa 20 mã, số quan sát của MDD khi chưa có giao dịch. Công thức không đổi. |
+| L4: ví dụ "Hơn 20 mã" | Ghi `minh họa, không kiểm bằng fixture`. |
+| Mục 8 (đối chiếu T15) | Bảng đối chiếu từng trường với T15 @ `c4d5e05`, thay bảng cũ chưa đối chiếu. |
+| Script | `kiem_tra_rui_ro_t14.py`: bỏ ngoại lệ cũ, thêm `KICH_BAN` và `MINH_HOA`. `tinh_lai_rui_ro_t03.py`: thêm ba kịch bản và mục 5. |
+| Sửa trong script | Nạp và rút ngoài lịch XNYS trước đây bị bỏ qua. Nay ghi vào phiên kế tiếp, đúng T03 mục 3, khoản 1. Các fixture cũ đều có sự kiện trong phiên, nên số đã có không đổi. |
 
 ## 3. Bảng đối chiếu quy ước
 
-Cột "Vị trí" trỏ vào `openapi.yaml` (đường dẫn schema hoặc operation) hoặc `mau/rui-ro.json`. "Sửa" nghĩa là đã sửa trong lượt này.
+Cột "Vị trí" trỏ vào `openapi.yaml` (đường dẫn schema hoặc operation) hoặc `mau/rui-ro.json`.
 
 | # | Quy ước | Vị trí | Kết quả |
 |---|---|---|---|
-| Q1 | Volatility = độ lệch chuẩn mẫu × √252, cần ≥ 20 lợi suất | `getRisk` (mô tả, công thức), `Metric`, ví dụ "Đủ mẫu" | Khớp. **Sửa:** thêm dòng công thức vào mô tả `getRisk`. |
-| Q2 | Sharpe dùng 252, lãi suất phi rủi ro 0% | `getRisk.parameters` (`annualization_days` const 252, `risk_free_rate` const "0.00") | Khớp. **Sửa:** công thức trong mô tả. |
-| Q3 | MDD lấy từ chỉ số TWR; 100 → 120 → 90 cho 25% | `getRisk` (MDD), ví dụ "Đủ mẫu" (0,50%) | Khớp về quy tắc. Ví dụ 25% **không có** trong hợp đồng; chỉ tính lại (mục 6). Xem mục 7. |
-| Q4 | Pearson ≥ 20 cặp cùng phiên; phương sai 0 → `undefined/zero_variance` | `CorrelationCell` (allOf), ví dụ "Cặp đứng yên" | Khớp. **Sửa:** thêm `pair` (hai mã của ô, theo T03 mục 4 "gồm hai mã"). |
-| Q5 | Tập trung vốn theo NAV; tiền mặt trình bày riêng | `getRisk.concentration`, `largest_position`, `cash_weight` | Khớp về số liệu. **Sửa:** ghi rõ "theo NAV" trong mô tả. |
-| Q6 | TWR: dòng tiền cuối phiên; chưa có NAV đầu kỳ dương → `no_nav_baseline`; giá đứng yên kèm nạp/rút → TWR 0% | `getRisk` (MDD, no_nav_baseline); ví dụ "NAV bằng 0", "Kỳ bắc qua" | `no_nav_baseline` khớp fixture. Quy tắc dòng tiền cuối phiên và TWR 0% do `/performance` (T11) định nghĩa, `getRisk` chỉ tham chiếu. **Thiếu:** ví dụ rủi ro cho giá đứng yên kèm nạp/rút (fixture `twr_flat_price` có ở T03). Xem mục 7. |
-| Q7 | `as_of` lùi về phiên **có giá**; mặc định là phiên mới nhất có giá | `AsOf` (dùng chung với T11), `getRisk` | **Lệch, chưa sửa.** Mặc định khớp (`latest_session_date` là phiên có giá). Với ngày không phải phiên, `AsOf` viết "lùi về phiên XNYS gần nhất", khác "phiên có giá" khi phiên đó chưa có giá. `AsOf` là hợp đồng T11 đã vào main, nên không đổi. Xem mục 7. |
-| Q8 | Làm tròn một lần ở API, ROUND_HALF_UP | `Metric.value` (pattern hai chữ số, mô tả); `getRisk` | Khớp. Script đối chiếu từng số đã làm tròn với fixture. |
-| Q9 | Danh mục người khác trả 404 | `getRisk` responses (404 `NotFound`); ví dụ 404 | Khớp. |
-| Q10 | Route quản trị: không phải admin trả 403 | `adminListUsers`, `adminListAuditLogs` (403 `Forbidden`) | Khớp. |
-| Q11 | Route quản trị: ghi cần CSRF | `adminStartPriceSync` (POST, `csrfHeader`, T11). `adminListUsers` là GET, không cần CSRF. **Sửa:** ghi rõ điều này trong mô tả `adminListUsers`. | Khớp. |
-| Q12 | Lợi suất và chỉ số dùng `Decimal`; kết quả thô không làm tròn trung gian (T03) | Mô tả `Metric`, `getRisk` | Khớp. |
+| Q1 | Volatility = độ lệch chuẩn mẫu × √252, cần ≥ 20 lợi suất | `getRisk` (mô tả, công thức), `Metric`, ví dụ "Đủ mẫu" | Khớp. Công thức có trong mô tả `getRisk` (IMP-1). |
+| Q2 | Sharpe dùng 252, lãi suất phi rủi ro 0% | `getRisk.parameters`, mô tả | Khớp. |
+| Q3 | MDD lấy từ chỉ số TWR; 100 → 120 → 90 cho 25% | `getRisk`, ví dụ "MDD 25,00%: TWR 100 → 120 → 90" | Khớp. Ví dụ 25% có trong hợp đồng từ IMP-2. |
+| Q4 | Pearson ≥ 20 cặp cùng phiên; phương sai 0 → `undefined/zero_variance` | `CorrelationCell`, ví dụ "Cặp đứng yên" | Khớp. Ô tương quan có `pair` (IMP-1). Mô tả đã làm rõ Volatility (S8). |
+| Q5 | Tập trung vốn tính theo NAV; tiền mặt trình bày riêng | `getRisk.concentration`, `largest_position`, `cash_weight` | Khớp. Mô tả ghi rõ "theo NAV". |
+| Q6 | TWR cuối phiên; NAV gốc không dương → `no_nav_baseline`; giá đứng yên kèm nạp/rút → TWR 0% | `getRisk`; ví dụ "Giá đứng yên kèm nạp và rút" | Khớp. MDD 0,00 `ok` có trong ví dụ. TWR 0,00% được script kiểm từ fixture, vì `getRisk` không trả TWR. |
+| Q7 | `as_of` lùi về phiên **có giá** | `AsOf` (dùng chung với T11), `getRisk` | Lệch L2, DO hoãn. `AsOf` là hợp đồng T11 đã vào main. |
+| Q8 | Làm tròn một lần ở API, ROUND_HALF_UP | `Metric.value`; `getRisk` | Khớp. |
+| Q9 | Danh mục của người khác trả 404 | `getRisk` | Khớp. |
+| Q10 | Không phải quản trị viên trả 403 | `adminListUsers`, `adminListAuditLogs` | Khớp. |
+| Q11 | Ghi dưới `/admin/*` cần CSRF | `adminStartPriceSync` (POST, T11). `adminListUsers` là GET, không cần CSRF | Khớp. |
+| Q12 | Decimal; không làm tròn trung gian (T03) | `Metric`, `getRisk` | Khớp. |
+| Q13 | `observations` của MDD là số điểm chỉ số, gồm mốc; `0` khi chưa có giao dịch | `getRisk` (mô tả MDD); ví dụ "Danh mục chưa có giao dịch", "as_of trước giao dịch đầu" | Khớp sau IMP-2. Nguồn: T11 `/performance` dùng `twr.observations: 0` khi `no_transactions` (`openapi.yaml` dòng 1198, 1310–1311). T15 mục 4 cũng nêu T12 đếm 0. |
 
-Quy ước bổ sung của T03 mục 4 (B2, B3) cũng được kiểm: thiếu giá dưới 20 mẫu → `insufficient_data`; đủ 20 mẫu và thiếu giá → vẫn tính, kèm `missing_prices` (script mục 5, ví dụ "Thiếu một giá" và "Cặp có 19").
+Quy ước bổ sung của T03 mục 4 (B2, B3) cũng được kiểm: thiếu giá dưới 20 mẫu → `insufficient_data`; đủ 20 mẫu và thiếu giá → vẫn tính, kèm `missing_prices` (ví dụ "Thiếu một giá" và "Cặp có 19").
 
-### Sửa lệch khác (không nằm trong Q1–Q12)
+### Sửa lệch khác (không nằm trong Q1–Q13)
 
 | # | Sửa | Lý do |
 |---|---|---|
-| S1 | `RiskMetric`: mỗi chỉ số có `as_of` và `period` (7 trường). Áp cho volatility, sharpe, max_drawdown, largest_position, cash_weight. | Yêu cầu mục PHẠM VI: mỗi chỉ số có ngày chốt và kỳ tính. `Metric` giữ nguyên vì T11 dùng. |
-| S2 | `CorrelationCell`: thêm `pair`, `as_of`, `period`. | Yêu cầu của T03 mục 4 và của PHẠM VI. |
-| S3 | `RiskAnalytics.data_reason`: bỏ `no_positions`. | Mô tả `no_data` là "chưa có giao dịch đến `as_of`", nên lý do đúng là `no_transactions` (cũng là cách T11 dùng). Không ví dụ nào dùng `no_positions` ở cấp này; cấp chỉ số vẫn có `no_positions`. |
-| S4 | `adminListUsers`: thứ tự `created_at`, rồi `id`. | Phân trang cần thứ tự xác định, giống `adminListAuditLogs`. |
+| S1 | `RiskMetric`: mỗi chỉ số có `as_of` và `period` (7 trường). Áp cho volatility, sharpe, max_drawdown, largest_position, cash_weight. | Yêu cầu mục PHẠM VI. `Metric` giữ nguyên vì T11 dùng. |
+| S2 | `CorrelationCell`: thêm `pair`, `as_of`, `period`. | Yêu cầu của T03 mục 4 và PHẠM VI. |
+| S3 | `RiskAnalytics.data_reason`: bỏ `no_positions`. | `no_data` nghĩa là chưa có giao dịch đến `as_of`, nên lý do đúng là `no_transactions`. Cấp chỉ số vẫn có `no_positions`. |
+| S4 | `adminListUsers`: thứ tự `created_at`, rồi `id`. | Phân trang cần thứ tự xác định. |
 | S5 | Bỏ `rho_raw` khỏi ví dụ. | Trường không có trong hợp đồng. |
-| S6 | Ví dụ "Hệ số 0,80": ghi chú nêu giả định sổ 1 AAA + 1 BBB, nạp 200, và kết quả tính lại (21,85; −0,01; 3,13). | Fixture `pearson_nonunit_correlation_20` không có sổ giao dịch. Giả định này khớp cả ba số. |
+| S6 | Ví dụ "Hệ số 0,80": ghi chú nêu giả định sổ 1 AAA + 1 BBB, nạp 200, và kết quả tính lại (21,85; −0,01; 3,13). | Fixture `pearson_nonunit_correlation_20` không có sổ giao dịch. |
+| S7 | MDD khi chưa có giao dịch: `observations` là `0`, không còn `null`. | Q13. Áp cho "Danh mục chưa có giao dịch" và "as_of trước giao dịch đầu". |
+| S8 | Phương sai bằng 0 đủ mẫu: Volatility `0,00` `ok`; Sharpe và ô tương quan `undefined/zero_variance`. | Theo T03 B2 và T15 mục 3. Trước đây mô tả ghi chung là `undefined`. |
+| S9 | Chọn tối đa 20 mã khi có vị thế thiếu giá: mã có giá xếp trước theo giá trị giảm dần, hòa theo mã; mã chưa định giá xếp sau theo mã và vẫn nằm trong `missing_prices`. | Quy tắc DO TV2 chốt (IMP-2). Giải quyết T15 mục 5. |
+| S10 | Mốc NAV bằng 0: chuỗi chỉ đứt ở kỳ bao trùm cả đoạn trước và sau cấp vốn lại; kỳ nằm hoàn toàn sau cấp vốn lại tính từ lợi suất hợp lệ đầu tiên. | Theo T03 B4. Giải quyết T15 mục 2. |
 
-## 4. Lệch cần DO quyết
+## 4. Quyết định của DO trên L1–L6
 
-| # | Chỗ | Lệch | Đề xuất | Trạng thái |
-|---|---|---|---|---|
-| L1 | Ví dụ "Chỉ có tiền mặt" (sổ 250 USD, không có vị thế) | Ví dụ ghi 0 quan sát cho volatility và sharpe, `max_drawdown` là `no_data/no_positions`. Theo quy ước T03: lợi suất ngày = (250 − 0)/250 − 1 = 0, hợp lệ, nên có 1 quan sát; MDD là 0,00% `ok` với 2 điểm chỉ số. | Sửa ví dụ theo quy ước T03. Đây là lệch công thức nên không tự đổi. | **Chờ DO.** Script bỏ qua ví dụ này, có ghi lý do. |
-| L2 | `AsOf` (`openapi.yaml`, tham số dùng chung) | "Lùi về phiên XNYS gần nhất" khác với "lùi về phiên có giá" trong quy ước. | Sửa `AsOf` và báo T11, hoặc giữ và ghi rõ là khác. | **Chờ DO.** |
-| L3 | Hai số mẫu của `getRisk` chưa có số trong hợp đồng | Ví dụ 25% (100 → 120 → 90) và ví dụ giá đứng yên kèm nạp/rút chưa có trong `mau/rui-ro.json`. | Thêm hai ví dụ nếu DO muốn. Chưa thêm để tránh dựng dữ liệu không có trong fixture. | **Chờ DO.** |
-| L4 | `Hơn 20 mã nắm giữ` (ví dụ có số 4,76 và 0 quan sát) | Không có fixture. Số không kiểm được bằng fixture. | Giữ và ghi là ví dụ minh họa. | Ghi nhận. |
-| L5 | Cách lặp `as_of`/`period` trong mỗi chỉ số (S1, S2) | Đã thêm để đạt yêu cầu 7 trường. Có thể DO muốn chỉ ở cấp phản hồi. | Giữ, vì yêu cầu PHẠM VI ghi rõ từng chỉ số. | **Chờ DO xác nhận.** |
-| L6 | Bỏ `no_positions` ở `data_reason` (S3) | Đổi enum đã có ở bản T14 trước. | Giữ, DO xác nhận. | **Chờ DO xác nhận.** |
+| # | Chỗ | Quyết định | Kết quả trong IMP-2 |
+|---|---|---|---|
+| L1 | Ví dụ "Chỉ có tiền mặt" | Sửa | Đã sửa theo T03 B4 (mục 2). |
+| L2 | `AsOf`: "lùi về phiên XNYS gần nhất" so với "phiên có giá" | Hoãn, chờ T11 | Không đổi. Ca `as_of` thứ Bảy (QAC-1 mục 7) vẫn chờ. |
+| L3 | Hai ví dụ: MDD 25% và giá đứng yên kèm nạp/rút | Sửa | Đã thêm. Sổ giả định ghi trong `ghi_chu`. |
+| L4 | Ví dụ "Hơn 20 mã nắm giữ" | Chấp nhận | Ghi `minh họa, không kiểm bằng fixture`. Số 4,76 là tỷ trọng vị thế lớn nhất (1/21), không phải MDD. Số này trùng với MDD 4,76% của fixture T15 `risk_drawdown_recovered_close.json`, nhưng khác chỉ số và bối cảnh. Không chép fixture T15. |
+| L5 | `as_of`/`period` lặp trong mỗi chỉ số (S1, S2) | Chấp nhận | Giữ. |
+| L6 | Bỏ `no_positions` khỏi `data_reason` (S3) | Chấp nhận | Giữ. |
 
 ## 5. Hợp đồng sau sửa, theo tiêu chí
 
 - `getRisk` và `RiskAnalytics`: `x-status: planned`, không đổi.
 - `RiskMetric` và `CorrelationCell`: bắt buộc `as_of` và `period`. `CorrelationCell` bắt buộc `pair`.
-- Mọi chỉ số trong `mau/rui-ro.json` có đủ: `value`, `unit`, `as_of`, `period`, `observations`, `status`, `reason`. `as_of` và `period` của mỗi chỉ số bằng cấp phản hồi. Script kiểm mục này (mục 7, tiêu chí 3).
-- Mọi ô tương quan có: `value`, `unit`, `as_of`, `period`, `observations`, `status`, `reason`, `missing_prices`, `pair`. `pair` bằng `[symbols[i], symbols[j]]`.
+- Mọi chỉ số trong `mau/rui-ro.json` có đủ `value`, `unit`, `as_of`, `period`, `observations`, `status`, `reason`. `as_of` và `period` của mỗi chỉ số bằng cấp phản hồi.
+- Mọi ô tương quan có `value`, `unit`, `as_of`, `period`, `observations`, `status`, `reason`, `missing_prices`, `pair`. `pair` bằng `[symbols[i], symbols[j]]`.
+- MDD có `observations` là `0` khi `no_data/no_transactions`.
 
-## 6. Kết quả tính lại độc lập từ fixture T03 (tiêu chí 4)
+## 6. Kết quả tính lại độc lập từ fixture và kịch bản (tiêu chí 2–4)
 
 Lệnh: `uv run --locked python ../docs/hop-dong/tinh_lai_rui_ro_t03.py` (chạy từ `backend/`). Thoát 0.
 
-| Số | Fixture | Tính lại (không làm tròn) | Làm tròn ROUND_HALF_UP | Số trong hợp đồng/đề bài | Sai lệch tuyệt đối |
+### 6.1 Bốn số chính (IMP-1, tiêu chí 4)
+
+| Số | Fixture | Tính lại (không làm tròn) | ROUND_HALF_UP | Trong hợp đồng | Sai lệch tuyệt đối |
 |---|---|---|---|---|---|
-| Volatility (%) | `risk_sharpe_nonzero_mean_20` | 12,2151760657 | 12,22 | 12,22 | **0,004824** |
-| Sharpe | `risk_sharpe_nonzero_mean_20` | 5,1575187833 | 5,16 | 5,16 | **0,002481** |
-| ρ (AAA–BBB) | `pearson_nonunit_correlation_20` | 0,8 | 0,80 | 0,80 | **0,000000** |
-| MDD (%), 100 → 120 → 90 | `max_drawdown` | 25,0 | 25,00 | 25,00 | **0,000000** |
+| Volatility (%) | `risk_sharpe_nonzero_mean_20` | 12,2151760657 | 12,22 | 12,22 | 0,004824 |
+| Sharpe | `risk_sharpe_nonzero_mean_20` | 5,1575187833 | 5,16 | 5,16 | 0,002481 |
+| ρ (AAA–BBB) | `pearson_nonunit_correlation_20` | 0,8 | 0,80 | 0,80 | 0,000000 |
+| MDD (%), 100 → 120 → 90 | `max_drawdown` | 25,0 | 25,00 | 25,00 | 0,000000 |
 
-Sai lệch tuyệt đối đều dưới 0,005 và là sai số làm tròn của hai chữ số thập phân. Không có số nào lệch về công thức.
+Sai lệch đều dưới 0,005 và là sai số làm tròn hai chữ số thập phân. Không có số nào lệch về công thức.
 
-Ví dụ theo trạng thái (tiêu chí 5), tất cả khớp với fixture:
+### 6.2 Ví dụ mới và tiền mặt (IMP-2, tiêu chí 2–3)
 
-| Trạng thái | Ví dụ trong `mau/rui-ro.json` | Fixture | Kết quả tính lại |
+| Ví dụ | Số | Tính lại (không làm tròn) | Làm tròn | Trong hợp đồng | Sai lệch |
+|---|---|---|---|---|---|
+| Chỉ có tiền mặt | Số lợi suất hợp lệ (Volatility, Sharpe) | 1 | — | 1 | 0 |
+| Chỉ có tiền mặt | MDD (%) | 0,0000 | 0,00 | 0,00 `ok` | 0,000000 |
+| Chỉ có tiền mặt | Điểm chỉ số của MDD | 2 | — | 2 | 0 |
+| Chỉ có tiền mặt | Tỷ trọng tiền mặt (%) | 100,0000 | 100,00 | 100,00 | 0,000000 |
+| MDD 25,00% | Chỉ số TWR | 100 / 120 / 90 | — | khớp `max_drawdown.json` | 0 |
+| MDD 25,00% | MDD (%) | 25,0000 | 25,00 | 25,00 | 0,000000 |
+| MDD 25,00% | Điểm chỉ số của MDD | 3 | — | 3 | 0 |
+| Giá đứng yên kèm nạp/rút | TWR (%) | 0,0000 | 0,00 | 0,00 (4 quan sát, khớp `twr_flat_price.json`) | 0,000000 |
+| Giá đứng yên kèm nạp/rút | Lợi suất hợp lệ | 4 | — | 4 | 0 |
+| Giá đứng yên kèm nạp/rút | MDD (%) và điểm chỉ số | 0,0000, 5 điểm | 0,00 | 0,00, 5 | 0,000000 |
+| Giá đứng yên kèm nạp/rút | Vị thế lớn nhất / tiền mặt, 19/10 (%) | 47,6190 / 52,3810 | 47,62 / 52,38 | 47,62 / 52,38 | 0,000952 / 0,000952 |
+
+NAV theo phiên của kịch bản giá đứng yên (1.000, 1.000, 1.200, 1.200, 1.050) khớp `twr_flat_price.json`. Chỉ số TWR của kịch bản MDD 25% khớp `max_drawdown.json`.
+
+### 6.3 Ví dụ theo trạng thái (tiêu chí 5)
+
+| Trạng thái | Ví dụ trong `mau/rui-ro.json` | Fixture hoặc kịch bản | Kết quả tính lại |
 |---|---|---|---|
 | Đủ mẫu, ok | Đủ mẫu, chỉ số ok | `risk_sharpe_nonzero_mean_20` | 12,22 / 5,16 / 0,50 (21 điểm) |
-| Lịch sử ngắn (`insufficient_observations`) | NAV bằng 0 sau khi rút hết (2 lợi suất); Kỳ bắc qua (3 lợi suất) | `period_boundary_recapitalization` | Volatility và sharpe `insufficient_data`, đúng số quan sát |
-| Khoảng thiếu giá, vol 0,00 kèm `zero_variance` ở Sharpe | Phương sai bằng 0 với đủ 20 quan sát | `risk_metrics_missing_gap_20` | Volatility 0,00 `ok`; Sharpe `undefined/zero_variance`; MDD `missing_prices` |
-| Khoảng thiếu giá, vol 16,29% | Thiếu một giá làm data_status là missing_prices | `risk_metrics_missing_gap_20_positive_variance` | Volatility 16,29 (16,2869); Sharpe 0,00; MDD `missing_prices` |
-| Cặp thiếu giá, 19 quan sát | Cặp có 19 quan sát chưa đủ ngưỡng | `pearson_missing_gap_19` | ρ `insufficient_data/insufficient_observations/19` |
-| Phương sai bằng 0 | Cặp đứng yên đủ 20 quan sát | `pearson_missing_gap_20_stationary` | ρ `undefined/zero_variance`, 20 quan sát |
+| Lịch sử ngắn (`insufficient_observations`) | Tiền mặt (1 quan sát); NAV bằng 0 sau khi rút hết; Kỳ bắc qua | `period_boundary_recapitalization`; kịch bản tiền mặt | Volatility và Sharpe `insufficient_data`, đúng số quan sát |
+| Phương sai bằng 0 | Phương sai bằng 0 với đủ 20 quan sát | `risk_metrics_missing_gap_20` | Volatility 0,00 `ok`; Sharpe `undefined/zero_variance` |
+| Thiếu giá, Volatility 16,29% | Thiếu một giá làm `data_status` là `missing_prices` | `risk_metrics_missing_gap_20_positive_variance` | Volatility 16,29; Sharpe 0,00; MDD `missing_prices` |
+| Cặp 19 quan sát | Cặp có 19 quan sát chưa đủ ngưỡng | `pearson_missing_gap_19` | `insufficient_data/insufficient_observations/19` |
+| Phương sai bằng 0 (Pearson) | Cặp đứng yên đủ 20 quan sát | `pearson_missing_gap_20_stationary` | `undefined/zero_variance`, 20 quan sát |
 | `no_nav_baseline` | Kỳ bắc qua cấp vốn lại | `period_boundary_recapitalization` | MDD `no_data/no_nav_baseline` |
-
-Đủ để dựng T13 mà không cần hỏi thêm, trừ các mục L1–L6 ở mục 4.
+| `no_transactions` | Danh mục chưa có giao dịch | `portfolio_no_transactions` | Mọi chỉ số `no_data`/`no_transactions`, MDD observations 0 |
 
 ## 7. Kiểm tự động
 
 | Script | Lệnh | Kết quả |
 |---|---|---|
-| `kiem_tra_mau.py` (tiêu chí 1) | `uv run --locked python ../docs/hop-dong/kiem_tra_mau.py` (từ `backend/`) | Thoát 0. "24 thao tác, 146 ví dụ nhúng, 102 ví dụ trong mau/, 11 endpoint implemented. Hợp đồng và JSON mẫu khớp nhau." |
-| `kiem_tra_rui_ro_t14.py` (tiêu chí 3, 5 và tính lại) | `uv run --locked python ../docs/hop-dong/kiem_tra_rui_ro_t14.py` | Thoát 0. 12 ví dụ getRisk 200; 60 chỉ số; 415 ô; 67 mục tính lại từ fixture. Bỏ qua 1 ví dụ (L1), có ghi lý do. Phủ đủ 13 trạng thái. Kiểm tự thử: schema báo lỗi khi thiếu `as_of` trên một chỉ số. |
-| `tinh_lai_rui_ro_t03.py` (tiêu chí 4) | xem mục 6 | Thoát 0. |
-| `pytest` (backend, không đổi mã) | `uv run --locked pytest -q --basetemp <thư mục tạm>` | 145 passed, 228 skipped, 0 failed. Các ca skip cần PostgreSQL (không dùng, không tạo DB `t14_imp1_hd`). |
+| `kiem_tra_mau.py` (tiêu chí 1) | `uv run --locked python ../docs/hop-dong/kiem_tra_mau.py` (từ `backend/`) | Thoát 0. "24 thao tác, 146 ví dụ nhúng, 104 ví dụ trong mau/, 11 endpoint implemented. Hợp đồng và JSON mẫu khớp nhau." |
+| `kiem_tra_rui_ro_t14.py` (tiêu chí 1, 3, 5) | `uv run --locked python ../docs/hop-dong/kiem_tra_rui_ro_t14.py` | Thoát 0. 14 ví dụ getRisk 200; 70 chỉ số; 417 ô; 84 mục tính lại. Bỏ qua 1 ví dụ có lý do: "Hơn 20 mã nắm giữ" (minh họa, L4). Phủ đủ 13 trạng thái. Tự kiểm: schema báo lỗi khi thiếu `as_of` trên một chỉ số. |
+| `tinh_lai_rui_ro_t03.py` (tiêu chí 1, 2–4) | `uv run --locked python ../docs/hop-dong/tinh_lai_rui_ro_t03.py` | Thoát 0. "Mọi số tính lại khớp kỳ vọng." Gồm mục 5: ba kịch bản. |
+| `pytest` (backend) | Không chạy lại trong IMP-2 vì không đổi backend. | IMP-1: 145 passed, 228 skipped, 0 failed. Ca skip cần PostgreSQL, không dùng. |
 
-Ghi chú về lệnh: pyproject không có extra `test` (`uv sync --locked --extra test` báo "Extra `test` is not defined"). Dùng `uv sync --locked`, nhóm `dev` mặc định đã có pytest, pyyaml, jsonschema, openapi-spec-validator. `docs/hop-dong/README.md` không ghi lệnh chạy; lệnh lấy từ `docs/tv2/huong-dan-chay-dev.md` mục 125.
+Ghi chú về lệnh: pyproject không có extra `test` (`uv sync --locked --extra test` báo "Extra `test` is not defined"). Dùng `uv sync --locked`. Nhóm `dev` mặc định đã có pytest, pyyaml, jsonschema, openapi-spec-validator. Lệnh chạy lấy từ `docs/tv2/huong-dan-chay-dev.md` mục 125, vì `docs/hop-dong/README.md` không ghi lệnh.
 
-## 8. Bảng "Đầu ra T15 mà T14 cần"
+## 8. Đối chiếu với T15 thật @ c4d5e05
 
-**Đề xuất, chưa xác nhận. Chờ DO TV3 duyệt.** Nhánh T15 chưa có trên remote (T15-IMP-1 chưa giao). Các trường dưới đây được suy từ hợp đồng `getRisk` và quy ước T03 mục 2–4, không lấy từ đầu ra thật của TV3.
+Nguồn: `docs/tv3/t15-risk-engine.md` và `backend/app/analytics/risk.py` tại `c4d5e05` (nhánh `tv3/t15-risk-engine`, chưa QA, chưa nghiệm thu). Đọc bằng `git show`, không sao chép mã hay fixture.
 
-| Trường T15 | Kiểu | Đơn vị | Giá trị hoặc trạng thái | Lý do | Ghi chú |
+### 8.1 Quy ước chung
+
+- **Đơn vị và làm tròn.** T15 giữ `Decimal` đầy đủ. T14 nhân 100 với `unit = percent`, rồi làm tròn `ROUND_HALF_UP` đúng một lần ở biên API. Với `unit = ratio`, T14 làm tròn trực tiếp. Không làm tròn trung gian (T03 B5; T15 mục "Trường để TV2 ánh xạ sang T14").
+- **Kỳ.** T15 dùng `period_start` và `period_end` (biên bao gồm) cho chỉ số và tỷ trọng. T14 dùng `period {type, start, end}` ở cấp phản hồi và lặp lại trong từng chỉ số, cùng `as_of` (L5 chấp nhận). T15 không có `as_of` cho chỉ số. T14 đặt `as_of` là ngày chốt đã lùi (Q7; L2 hoãn).
+- **Trường T14 không có ở T15**, T14 tự tính: `as_of`, `data_status`, `data_reason`, `price_source`, `is_simulated`, `symbols`, `symbols_total`, `missing_prices_total`, cắt 200 mục, chọn 20 mã (S9).
+
+### 8.2 Bảng đối chiếu từng trường
+
+Cột "Ai quyết": `—` là đã khớp, không cần quyết.
+
+| Trường T15 | Thuộc | Trường T14 | Kết quả | Ai quyết | Ghi chú |
 |---|---|---|---|---|---|
-| `volatility` | Decimal hoặc null | tỷ lệ năm hóa (API đổi sang %) | `ok`, `insufficient_data`, `no_data` | `null`, `insufficient_observations`, `no_transactions` | Không dùng `missing_prices`: thiếu giá chỉ loại lợi suất (B2). |
-| `sharpe` | Decimal hoặc null | tỷ số | `ok`, `insufficient_data`, `undefined`, `no_data` | `null`, `insufficient_observations`, `zero_variance`, `no_transactions` | `undefined` khi s = 0. |
-| `max_drawdown` | Decimal hoặc null | tỷ lệ (API đổi sang %) | `ok`, `missing_prices`, `no_data` | `null`, `missing_prices`, `no_nav_baseline`, `no_transactions` | Cần chỉ số TWR liên tục. |
-| `observations` (theo chỉ số) | int hoặc null | số | — | — | Với MDD là số điểm chỉ số, kể cả mốc. |
-| `correlation.cell` | pair `[a, b]`, Decimal hoặc null, int, list | tỷ số | `ok`, `insufficient_data`, `undefined` | `null`, `insufficient_observations`, `zero_variance` | Mỗi ô có danh sách `missing` (symbol, date). |
-| `correlation.status` | chuỗi | — | `ok`, `insufficient_data`, `undefined`, `no_data` | `reason` theo ô | Quy tắc trong `getRisk`. |
-| `largest_position` | Decimal hoặc null | tỷ lệ NAV | `ok`, `no_data`, `missing_prices` | `null`, `no_positions`, `no_transactions`, `missing_prices` | NAV = 0 hoặc không có vị thế → `no_data/no_positions`. |
-| `cash_weight` | Decimal hoặc null | tỷ lệ NAV | `ok`, `no_data`, `missing_prices` | như trên | Chỉ có tiền mặt → 1 (100%). |
-| `data_status` | chuỗi | — | `ok`, `missing_prices`, `no_data` | `null`, `missing_prices`, `no_transactions` | Không có `no_positions` (S3). |
-| `missing_prices` và `missing_prices_total` | list (symbol, date), int | — | — | — | Tổng đếm đủ, kể cả phần vượt 200. |
-| `as_of_resolved`, `period_start`, `period_end` | date | — | — | — | Phiên đã dùng sau khi lùi (quy ước `AsOf`). |
-| `symbols`, `symbols_total` | list, int | — | — | — | Sắp tăng dần, tối đa 20. Chọn theo giá trị thị trường, hòa thì theo mã. |
-| `price_source`, `is_simulated` | chuỗi hoặc null, bool | — | — | — | `null` khi kỳ không có giá. |
+| `value` | `RiskMetric` | `metrics.*.value`; `concentration.*.value` | Khớp | — | ×100 khi `percent`, làm tròn một lần. |
+| `unit` | `RiskMetric` | `unit` | Khớp | — | `percent` hoặc `ratio`. Enum của T14: `usd`, `percent`, `ratio`, `count`. |
+| `period_start` | `RiskMetric` | `period.start` | Khớp (khác cấu trúc) | — | T14 lặp `period` ở từng chỉ số (L5). |
+| `period_end` | `RiskMetric` | `period.end` | Khớp (khác cấu trúc) | — | Như trên. |
+| `observations` | `RiskMetric` | `observations` | Khớp, trừ `no_nav_baseline` | TV3 xác nhận T12; DO TV2 quyết | MDD là số điểm chỉ số gồm mốc. `no_transactions` là 0 (S7). `no_nav_baseline`: T14 dùng `null` theo `period_boundary_recapitalization.json`; T11 dùng `0` cho twr; T15 không nêu. Mục 9. |
+| `status` | `RiskMetric` | `status` | Khớp | — | Cùng enum: `ok`, `insufficient_data`, `undefined`, `missing_prices`, `no_data`. |
+| `reason` | `RiskMetric` | `reason` | Khớp | — | Cùng enum. |
+| `missing_prices` | `RiskMetric` | Không có ở chỉ số. Có ở cấp phản hồi và ở từng ô | Lệch về vị trí | DO TV2 | T15 gắn danh sách vào từng chỉ số. T14 gom ở cấp phản hồi, chỉ số chỉ mang `status` và `reason`. Mục 9. |
+| `symbol` | `MissingPrice` | `missing_prices[].symbol` | Khớp | — | — |
+| `date` | `MissingPrice` | `missing_prices[].date` | Khớp | — | `YYYY-MM-DD`. Sắp theo ngày rồi theo mã, bỏ trùng (T15 mục 3). |
+| `symbols` | `PearsonCell` | `correlation.matrix[i][j].pair` | Khớp | — | Thứ tự hàng rồi cột. Đường chéo có `pair` `[a, a]`. |
+| `value`, `unit`, `period_*`, `observations`, `status`, `reason`, `missing_prices` | `PearsonCell` (kế thừa `RiskMetric`) | Các trường tương ứng của ô | Khớp | — | `missing_prices` của ô là hợp hai danh sách của hai mã (T03 B3). |
+| Phạm vi thiếu giá của ma trận | `PearsonCell` | `missing_prices` cấp phản hồi | Lệch về phạm vi | DO TV2 và TV3 | T15 kiểm giá của mọi mã trong ma trận ở mọi phiên của kỳ. T14 cấp phản hồi chỉ tính mã đang nắm giữ (mô tả `data_status`). Mã mua giữa kỳ có thể bị T15 đánh dấu thiếu giá trước ngày mua. Mục 9. |
+| `largest_position_symbol` | `Concentration` | Không có | Thiếu ở T14 | DO TV2 | Thêm vào `concentration` hoặc bỏ. Hỏi DO. |
+| `largest_position` | `Concentration` | `concentration.largest_position` | Khớp | — | T15 chọn theo giá trị USD, hòa theo mã. T14 chỉ mang tỷ trọng. |
+| `cash_weight` | `Concentration` | `concentration.cash_weight` | Khớp | — | Chỉ có tiền mặt thì 100. NAV bằng 0 thì `null` với `no_positions` (T15 mục 2 và mô tả T14). |
+| `by_symbol` | `Concentration` | Không có | Thiếu ở T14 | DO TV2 | Hỏi DO có cần tỷ trọng từng mã không. |
+| `by_sector` | `Concentration` | Không có | Thiếu ở T14 | DO TV2 | Hỏi DO. T15 dùng khóa `unclassified` cho nhóm ngành trống; T14 chưa có quy định. |
+| `period_start`, `period_end` của tỷ trọng | `Concentration` | `period` của phản hồi | Lệch | DO TV2 | T15 đặt cả hai bằng `as_of`. T14 dùng kỳ của phản hồi và `as_of` riêng. Mặc định giữ T14 cho đến khi DO TV2 chốt. |
+| `volatility`, `sharpe`, `max_drawdown` | `RiskMetrics` | `metrics.volatility`, `metrics.sharpe`, `metrics.max_drawdown` | Khớp | — | Chỉ khác tên. |
 
-Lưu ý làm tròn: T15 trả Decimal đầy đủ, không làm tròn. T14 làm tròn `ROUND_HALF_UP` đúng một lần ở biên API.
+### 8.3 Điểm T15 nêu cần TV2 và TV3 chốt (mục "Đối chiếu cần DO TV3 chốt")
+
+| Mục T15 | Nội dung | Trạng thái trong IMP-2 |
+|---|---|---|
+| 1 | Danh mục chỉ có tiền mặt: 1 quan sát, MDD 0 với 2 điểm | Đã sửa L1. Script tính lại. |
+| 2 | NAV bằng 0 và kỳ cấp vốn lại | S10. Ví dụ "NAV bằng 0 sau khi rút hết" giữ nguyên. |
+| 3 | Phương sai bằng 0: Volatility 0 `ok`, Sharpe `undefined` | S8. |
+| 4 | MDD chưa có giao dịch: T12 đếm 0 | S7. T14 nay dùng 0. |
+| 5 | Tiền mặt dương với NAV 0; chọn 20 mã khi có vị thế thiếu giá | Mô tả `getRisk` (`cash_weight`) và S9. |
+
+Các dòng "Lệch" và "Thiếu ở T14" cần DO TV2 quyết. Các dòng cần TV3 xác nhận nằm ở mục 9. Bảng này dựa trên T15 @ `c4d5e05`. Nếu T15 đổi sau khi QA, cần đối chiếu lại.
 
 ## 9. Điểm còn mở
 
-1. **Danh sách 14 quyết định** (mục 1). Chặn đối chiếu từng dòng; tiêu chí 2 chưa đạt.
-2. **L1–L6** (mục 4). Cần DO quyết.
-3. **Tiêu chí 6 và diff**: `git diff --stat 4c7498d..<SHA>` có một dòng tracker (`Ke_hoach_phan_cong/04_Theo_doi_tien_do.md`). Đây là hệ quả của việc hoàn nguyên về `ce72222` theo QĐ-3. So với `ce72222`, tracker giống hệt. Ngoài tracker, mọi thay đổi nằm dưới `docs/hop-dong/` và `docs/tv2/`.
-4. **SHA bàn giao**: tệp này nằm trong commit là đầu nhánh, nên không ghi được SHA của chính nó. SHA đầu nhánh xác nhận bằng `git ls-remote origin refs/heads/tv2/hop-dong-t14`.
-5. **Không có PostgreSQL**: ca skip của pytest cần DB; không ảnh hưởng tiêu chí hợp đồng.
+1. **Vị trí `missing_prices`** (mục 8.2): T15 gắn vào từng chỉ số; T14 gom ở cấp phản hồi. DO TV2 chốt, TV3 xác nhận khi T15 nghiệm thu.
+2. **Phạm vi thiếu giá của ma trận** (mục 8.2): T15 kiểm mọi mã trong ma trận ở mọi phiên; T14 chỉ tính mã đang nắm giữ. DO TV2 và TV3 chốt.
+3. **Kỳ của tỷ trọng**: T15 đặt bằng `as_of`; T14 dùng kỳ của phản hồi. DO TV2 chốt.
+4. **Trường T15 mà T14 thiếu**: `largest_position_symbol`, `by_symbol`, `by_sector`. DO TV2 quyết thêm hay bỏ.
+5. **MDD khi `no_nav_baseline`**: T14 dùng `null`, theo fixture `period_boundary_recapitalization.json`. T11 dùng `0` cho twr cùng trạng thái. T12 chưa nêu. TV3 xác nhận, DO TV2 quyết.
+6. **L2 (`AsOf`)**: DO hoãn, chờ T11.
+7. **Giá giả định trong ví dụ**: kịch bản MDD 25% dùng DEMO 100 → 120 → 90. Kịch bản giá đứng yên thêm DEMO 100 ngày 13/10. Cả hai ghi rõ trong `ghi_chu`. Nếu DO muốn có ví dụ thiếu giá, cần một ví dụ riêng.
+8. **Tiêu chí 6 và diff**: `git diff --stat` có một dòng tracker, do hoàn nguyên về `ce72222` theo QĐ-3 (IMP-1). Tracker giống hệt `ce72222`.
+9. **SHA bàn giao**: tệp này nằm trong commit là đầu nhánh, nên không ghi được SHA của chính nó. Xác nhận bằng `git ls-remote origin refs/heads/tv2/hop-dong-t14`.
+10. **Không có PostgreSQL**: IMP-2 không đổi backend và không cần DB. Ca skip của pytest vẫn chưa chạy.
 
-## 10. Đề xuất ca cho TV1 khi QA hợp đồng (T14-QAC-1)
+## 10. Ca đề xuất cho T14-QAC-1 (TV1)
 
-1. `getRisk` 1M, 20 lợi suất xen kẽ +1,00% và −0,50% (`risk_sharpe_nonzero_mean_20`): volatility 12,22; sharpe 5,16; MDD 0,50; `observations` 20, 20, 21.
-2. `getRisk` với hai mã, ρ = 0,80 (`pearson_nonunit_correlation_20`): ô `pair` đúng thứ tự `symbols`; đường chéo 1,00.
-3. `getRisk` với thiếu một giá (`risk_metrics_missing_gap_20_positive_variance`): `data_status` `missing_prices`; `missing_prices` có (AAA, 2026-11-02); volatility vẫn 16,29.
-4. Phương sai bằng 0 (`risk_metrics_missing_gap_20`): volatility 0,00 `ok`; sharpe `undefined/zero_variance`.
+1. `getRisk` 1M, 20 lợi suất xen kẽ +1,00% và −0,50% (`risk_sharpe_nonzero_mean_20`): Volatility 12,22; Sharpe 5,16; MDD 0,50; `observations` 20, 20, 21.
+2. `getRisk` hai mã, ρ = 0,80 (`pearson_nonunit_correlation_20`): ô `pair` đúng thứ tự `symbols`; đường chéo 1,00.
+3. `getRisk` có giá thiếu một ngày (`risk_metrics_missing_gap_20_positive_variance`): `data_status` `missing_prices`; `missing_prices` có (AAA, 2026-11-02); Volatility vẫn 16,29.
+4. Phương sai bằng 0 với đủ 20 quan sát (`risk_metrics_missing_gap_20`): Volatility 0,00 `ok`; Sharpe `undefined/zero_variance`.
 5. Cặp 19 quan sát (`pearson_missing_gap_19`): ρ `insufficient_data/insufficient_observations/19`.
 6. Kỳ bắc qua cấp vốn lại: MDD `no_data/no_nav_baseline`; `concentration.cash_weight` 100,00.
 7. `as_of` là thứ Bảy (ví dụ `2026-10-17`): phản hồi ghi `as_of` là `2026-10-16`. Ca này chờ DO quyết L2.
@@ -165,3 +214,8 @@ Lưu ý làm tròn: T15 trả Decimal đầy đủ, không làm tròn. T14 làm 
 10. `GET /admin/users` và `GET /admin/audit-logs` bằng tài khoản thường: 403 `forbidden`. Bằng quản trị viên: `limit=101` trả 422 `out_of_range`; lọc `is_active=yes` trả 422 `invalid_format`.
 11. `GET /admin/users` phân trang: hai trang liên tiếp không trùng `id` khi `created_at` bằng nhau.
 12. Ghi dưới `/admin/*` (ví dụ `POST /admin/price-sync`) không có `X-CSRF-Token`: 403 `csrf_failed`.
+13. **Mới.** Danh mục chỉ có tiền mặt, 13–14/10, nạp 250 ngày 13/10: Volatility và Sharpe có 1 quan sát, `insufficient_data`; MDD `0,00` `ok` với 2 điểm; `cash_weight` 100,00; `largest_position` `null` với `no_positions`; ma trận `no_data`/`no_positions`.
+14. **Mới.** Chỉ số TWR 100 → 120 → 90 (kịch bản DEMO của mục 9.7): MDD 25,00 `ok` với 3 điểm; `largest_position` 100,00.
+15. **Mới.** Giá đứng yên kèm nạp và rút, 13–19/10: MDD 0,00 `ok` với 5 điểm; Volatility `insufficient_data` với 4 quan sát; `largest_position` 47,62; `cash_weight` 52,38.
+16. **Mới.** Danh mục chưa có giao dịch: MDD `no_data`/`no_transactions` với `observations` 0.
+17. **Mới.** Hơn 20 mã, có mã thiếu giá ở `as_of`: 20 mã giữ lại xếp mã có giá trước theo giá trị giảm dần, mã chưa định giá xếp sau theo mã và vẫn nằm trong `missing_prices` (S9). Cần dữ liệu fixture riêng.

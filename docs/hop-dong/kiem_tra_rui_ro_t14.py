@@ -11,8 +11,9 @@ Kiểm tra:
    pair đúng hai mã theo vị trí trong symbols. as_of và period bằng cấp phản hồi.
 3. data_status và data_reason khớp quy tắc của getRisk.
 4. Phủ trạng thái: mỗi trạng thái trong DANH_SACH_PHU có ít nhất một ví dụ.
-5. Tính lại từ fixture T03 (tinh_lai_rui_ro_t03.py) cho các ví dụ có ghi_chu nêu fixture: so value,
-   status, reason, observations của từng chỉ số, từng tỷ trọng, từng ô tương quan và missing_prices.
+5. Tính lại từ fixture T03 hoặc từ kịch bản dựng trong tinh_lai_rui_ro_t03.py: so value, status, reason,
+   observations của từng chỉ số, từng tỷ trọng, từng ô tương quan và missing_prices.
+   Ví dụ duy nhất không tính lại là ví dụ ghi trong MINH_HOA, và script in lý do.
 6. Tự kiểm: xóa as_of khỏi một chỉ số trong bản sao, schema RiskAnalytics phải báo lỗi.
 
 Thoát 0 khi không có lỗi. Đầu ra in số ví dụ, số chỉ số và số ô đã kiểm.
@@ -58,10 +59,15 @@ DANH_SACH_PHU = [
     ("data", "missing_prices", "missing_prices"),
     ("data", "no_data", "no_transactions"),
 ]
-# Ví dụ có lệch công thức đã ghi lại trong bàn giao (mục "Lệch cần DO"). Không tự đổi; không tính lại.
-LECH_CONG_THUC = {
-    "Chỉ có tiền mặt": "lệch công thức, chờ DO: ví dụ ghi 0 quan sát và MDD no_data/no_positions, "
-    "quy ước T03 cho lợi suất 0% (NAV 250 → 250) cho 1 quan sát và MDD 0,00 ok",
+# Ví dụ minh họa, không kiểm bằng fixture hay kịch bản. Lý do ghi trong bàn giao, mục 4 (L4).
+MINH_HOA = {
+    "Hơn 20 mã nắm giữ: lấy 20 mã lớn nhất, symbols_total là 21": "minh họa, không kiểm bằng fixture",
+}
+# Ví dụ không có fixture T03 riêng: dựng từ kịch bản trong tinh_lai_rui_ro_t03.py (T03 B4 và mục 3).
+KICH_BAN = {
+    "Chỉ có tiền mặt": t3.cash_only_scenario,
+    "MDD 25,00%: TWR 100 → 120 → 90": t3.mdd25_scenario,
+    "Giá đứng yên kèm nạp và rút: TWR 0,00%": t3.flat_price_scenario,
 }
 errors: list[str] = []
 
@@ -121,39 +127,42 @@ def fixture_name(ghi_chu: str | None) -> str | None:
     return m.group(1) if m else None
 
 
-def check_empty_book(name: str, r: dict, fx_name: str) -> int:
-    """Sổ rỗng tại ngày chốt: no_data/no_transactions, vị thế và tương quan rỗng (quy ước T03, mục 5)."""
+def check_empty_book(name: str, r: dict) -> int:
+    """Sổ rỗng tại ngày chốt: no_data/no_transactions, vị thế và tương quan rỗng (T03 mục 5).
+
+    Số quan sát của MDD là 0 khi chưa có giao dịch, giống twr.observations của /performance (T11).
+    """
     checked = 0
     expect = {
         "volatility": ("insufficient_data", "insufficient_observations", 0),
         "sharpe": ("insufficient_data", "insufficient_observations", 0),
-        "max_drawdown": ("no_data", "no_transactions", None),
+        "max_drawdown": ("no_data", "no_transactions", 0),
     }
     for key, (st, rs, obs) in expect.items():
         got = r["metrics"][key]
         checked += 1
         if (got["status"], got["reason"]) != (st, rs) or got["observations"] != obs:
-            fail(f"{name}: {key} khác quy ước sổ rỗng ({fx_name}): {got['status']}/{got['reason']}/{got['observations']}")
+            fail(f"{name}: {key} khác quy ước sổ rỗng: {got['status']}/{got['reason']}/{got['observations']}")
     for key in CONC_KEYS:
         got = r["concentration"][key]
         checked += 1
         if (got["status"], got["reason"], got["value"]) != ("no_data", "no_transactions", None):
-            fail(f"{name}: {key} khác quy ước sổ rỗng ({fx_name}): {got['status']}/{got['reason']}/{got['value']}")
+            fail(f"{name}: {key} khác quy ước sổ rỗng: {got['status']}/{got['reason']}/{got['value']}")
     corr = r["correlation"]
     checked += 1
     if (corr["symbols"], corr["matrix"], corr["status"], corr["reason"]) != ([], [], "no_data", "no_transactions"):
-        fail(f"{name}: tương quan khác quy ước sổ rỗng ({fx_name})")
+        fail(f"{name}: tương quan khác quy ước sổ rỗng")
     return checked
 
 
-def check_against_fixture(name: str, r: dict, fx_name: str) -> int:
-    fx = t3.load_fixture(fx_name)
+def check_against_fixture(name: str, r: dict, fx: dict) -> int:
+    """So số trong ví dụ với tính lại từ fx (fixture hoặc kịch bản có sessions, events, prices)."""
     events = fx.get("events") or []
     end = r["as_of"]
     if r["data_reason"] == "no_transactions":
         if events and min(e["date"] for e in events) <= end:
-            fail(f"{name}: ghi no_transactions nhưng sổ fixture {fx_name} có giao dịch đến ngày chốt")
-        return check_empty_book(name, r, fx_name)
+            fail(f"{name}: ghi no_transactions nhưng sổ có giao dịch đến ngày chốt")
+        return check_empty_book(name, r)
     sim = t3.simulate(fx) if events else t3.simulate(fx, t3.portfolio_events(fx, "AAA", "BBB"))
     m = t3.metrics_for_period(sim, r["period"]["start"], end)
     checked = 0
@@ -163,14 +172,14 @@ def check_against_fixture(name: str, r: dict, fx_name: str) -> int:
         same_obs = got["observations"] == exp["observations"]
         if not (same_value(got["value"], exp["value"]) and got["status"] == exp["status"]
                 and got["reason"] == exp["reason"] and same_obs):
-            fail(f"{name}: {key} khác tính lại ({fx_name}): ví dụ {got['value']}/{got['status']}/{got['reason']}/{got['observations']}, "
+            fail(f"{name}: {key} khác tính lại: ví dụ {got['value']}/{got['status']}/{got['reason']}/{got['observations']}, "
                  f"tính lại {exp['value']}/{exp['status']}/{exp['reason']}/{exp['observations']}")
     c = t3.concentration_at(sim, end)
     for key in CONC_KEYS:
         got = r["concentration"][key]
         checked += 1
         if not same_value(got["value"], c[key]):
-            fail(f"{name}: {key} khác tính lại ({fx_name}): ví dụ {got['value']}, tính lại {c[key]}")
+            fail(f"{name}: {key} khác tính lại: ví dụ {got['value']}, tính lại {c[key]}")
     syms = r["correlation"]["symbols"]
     for i, a in enumerate(syms):
         for j, b in enumerate(syms):
@@ -181,7 +190,7 @@ def check_against_fixture(name: str, r: dict, fx_name: str) -> int:
             if not (same_value(cell["value"], exp["value"]) and cell["status"] == exp["status"]
                     and cell["reason"] == exp["reason"] and cell["observations"] == exp["observations"]
                     and cell["missing_prices"] == exp_missing):
-                fail(f"{name}: ô {a}–{b} khác tính lại ({fx_name}): ví dụ {cell['value']}/{cell['status']}/{cell['reason']}/{cell['observations']}, "
+                fail(f"{name}: ô {a}–{b} khác tính lại: ví dụ {cell['value']}/{cell['status']}/{cell['reason']}/{cell['observations']}, "
                      f"tính lại {exp['value']}/{exp['status']}/{exp['reason']}/{exp['observations']}")
     return checked
 
@@ -212,23 +221,29 @@ def main() -> int:
         r = ex.get("response")
         if not isinstance(r, dict) or "metrics" not in r:
             continue
+        name = ex["name"]
         n_examples += 1
-        nm, nc = check_structure(ex["name"], r, coverage)
+        nm, nc = check_structure(name, r, coverage)
         n_metrics += nm
         n_cells += nc
         for msg in (e.message for e in validator.iter_errors(r)):
-            fail(f"{ex['name']}: schema: {msg}")
-        fx_name = fixture_name(ex.get("ghi_chu"))
-        if ex["name"] in LECH_CONG_THUC:
-            skipped.append(f"{ex['name']}: {LECH_CONG_THUC[ex['name']]}")
-        elif fx_name and (FIX / f"{fx_name}.json").exists():
-            n_fixture_checks += check_against_fixture(ex["name"], r, fx_name)
-        elif fx_name:
-            skipped.append(f"{ex['name']} (fixture {fx_name} không có trong fixtures-t03)")
+            fail(f"{name}: schema: {msg}")
+        if name in MINH_HOA:
+            skipped.append(f"{name}: {MINH_HOA[name]}")
+        elif name in KICH_BAN:
+            n_fixture_checks += check_against_fixture(name, r, KICH_BAN[name]())
+        else:
+            fx_name = fixture_name(ex.get("ghi_chu"))
+            if fx_name and (FIX / f"{fx_name}.json").exists():
+                n_fixture_checks += check_against_fixture(name, r, t3.load_fixture(fx_name))
+            elif fx_name:
+                fail(f"{name}: ghi_chu nêu fixture {fx_name} không có trong fixtures-t03")
+            else:
+                fail(f"{name}: không có fixture, kịch bản hay lý do bỏ qua trong script")
 
     check_schema_enforces(doc, registry, next(ex["response"] for ex in rui["examples"] if ex["name"] == "Đủ mẫu, chỉ số ok"))
 
-    print(f"Ví dụ getRisk 200: {n_examples}; chỉ số: {n_metrics}; ô tương quan: {n_cells}; mục đã tính lại từ fixture: {n_fixture_checks}.")
+    print(f"Ví dụ getRisk 200: {n_examples}; chỉ số: {n_metrics}; ô tương quan: {n_cells}; mục đã tính lại: {n_fixture_checks}.")
     for s_ in skipped:
         print(f"Bỏ qua tính lại: {s_}")
     print("Phủ trạng thái:")
@@ -242,7 +257,7 @@ def main() -> int:
         for msg in errors:
             print(f" - {msg}")
         return 1
-    print("Mẫu rủi ro T14 khớp quy ước, schema và số tính lại từ fixture.")
+    print("Mẫu rủi ro T14 khớp quy ước, schema và số tính lại từ fixture hoặc kịch bản.")
     return 0
 
 
