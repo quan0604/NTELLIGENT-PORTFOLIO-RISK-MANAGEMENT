@@ -134,4 +134,5 @@ Mục này chốt trạng thái khi bàn giao lần hai. Nguồn từng ý đư�
 
 **SHA dùng để kiểm T07**
 
-- SHA cuối của `tv2/t11-api-phan-tich`: `<điền ở Việc 6>`.
+- SHA đã kiểm của `tv2/t11-api-phan-tich`: `71194b3`. Bộ test đầy đủ (không DB: 467 passed, 478 skipped; có PostgreSQL: 945 passed) và `kiem_tra_mau.py` đã chạy trên SHA này. Gói chạy lại từ bản sao sạch nằm ở `docs/tv2/ban-giao-tv1/README.md`.
+- Commit đóng dấu SHA và các commit sau nó chỉ đổi `docs/`. Kiểm bằng `git diff --stat 71194b3 HEAD`, không có tệp nào ngoài `docs/` trong kết quả.
