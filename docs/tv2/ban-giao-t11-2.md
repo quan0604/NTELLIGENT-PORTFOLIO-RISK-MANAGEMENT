@@ -277,3 +277,52 @@ Các mục sau thuộc hạ tầng triển khai, không sửa được trong ph�
 - **Rủi ro lộ tài khoản qua mã 429.** Lỗi 429 có `error.retry_after_seconds` và header `Retry-After` (`app/core/errors.py`). T17 cần rà xem thời gian chờ có làm lộ tài khoản tồn tại hay không; chưa kiểm chứng.
 
 **Việc cho TV3:** bản `backend/app/market_data/catalog.py` của TV3 bắt buộc `sector: str`, trái với hợp đồng T08 (`sector` nullable). T11-2 giữ bản T06/T08. TV3 cần sửa bản của họ cho khớp hợp đồng, rồi bốn test sector NULL sẽ đúng trên cả hai bên.
+
+## 11. Kiểm giá sát miền 24,8, lô hỗn hợp và số nguyên quá dài trên nhánh T11
+
+Nền: `tv2/t11-api-phan-tich` tại `04a2b16`, đã chứa adapter `44939be` và tích hợp `b3c984c`. Hai commit sau tích hợp là `d1df958` (kiểm lại PostgreSQL) và `cf0deaa` (mục 10 của T08). Vòng này thêm `backend/tests/test_price_sync_numeric_mixed_pg.py` (ba test), không đổi mã ứng dụng. SHA chạy kiểm: `e4a39df`.
+
+### 11.1 TD-2: đường CSV T06 và đường API
+
+Dữ liệu: `price_history_demo_numeric_24_8.csv` (đường CSV) và `numeric_24_8_aapl.json` (đường API, nguồn mô phỏng). Giá: `10/13 = 9999999999999999.99999999`, `10/14 = 1E16`, `10/15 = 1E+400`, `10/16 = 101.00`, `10/19 = 103.5`. AAPL có sẵn `10/14 = 101.20` (giá cũ ở khóa lỗi).
+
+| Khẳng định | CSV (`run_csv_import`) | API (`POST /admin/price-sync`) |
+|---|---|---|
+| Trạng thái lượt | `partial` | `partial` (GET) |
+| `records_upserted` | 1 | 3 |
+| `records_rejected` | 2 (`out_of_range` x2) | 2 (`out_of_range` x2) |
+| `missing` | AAPL 10/14, AAPL 10/15 | AAPL 10/14, AAPL 10/15 |
+| DB `10/13` | `9999999999999999.99999999` | `9999999999999999.99999999` |
+| DB `10/14` (giữ giá cũ) | `101.20000000` | `101.20000000` |
+| DB `10/15` | không có dòng | không có dòng |
+| DB `10/16`, `10/19` | không chạy | `101.00000000`, `103.50000000` |
+| Lượt nhà cung cấp | không gọi | 1 lần gọi AAPL |
+
+Giá lưu với 8 chữ số thập phân (`NUMERIC(24,8)`). Các so sánh trong test dùng `Decimal`, nên `101.2` và `101.20000000` là một giá trị.
+
+### 11.2 Số nguyên quá dài của một mã (HTTP 200)
+
+AAPL trả HTTP 200 với JSON có số nguyên dài hơn `sys.get_int_max_str_digits()`. MSFT trả đủ năm phiên hợp lệ. Cả hai mã dùng cùng khoảng `2026-10-13..2026-10-19`.
+
+| Khẳng định | Kết quả |
+|---|---|
+| `POST` nhận lượt | `202`, bản ghi `running` |
+| `GET` lịch sử | `partial`, `records_upserted = 5`, `records_rejected = 0` |
+| `last_error` | `AAPL: nhà cung cấp lỗi sau 1 lần thử (invalid_json)`, không có `Traceback` |
+| `missing` | AAPL đủ năm phiên: 10/13, 10/14, 10/15, 10/16, 10/19 |
+| DB MSFT | năm dòng: `310.10`, `311.20`, `312.30`, `313.40`, `314.50` (đều 8 chữ số thập phân) |
+| DB AAPL | không có dòng |
+| Số lần gọi nhà cung cấp | AAPL 1, MSFT 1 |
+
+Lỗi `invalid_json` không retry nên mỗi mã chỉ gọi một lần. Một mã lỗi không làm lượt thất bại khi mã khác có giá; chỉ khi không có giá nào được ghi thì lượt là `failed`.
+
+### 11.3 Chạy kiểm
+
+| Lệnh | Kết quả (SHA `e4a39df`) |
+|---|---|
+| `pytest tests/test_price_sync_numeric_mixed_pg.py -v -s` (PostgreSQL) | 3 passed |
+| `pytest` toàn bộ có PostgreSQL | 945 passed |
+| `pytest` toàn bộ không có PostgreSQL | 467 passed, 478 skipped |
+| `docs/hop-dong/kiem_tra_mau.py` | 24 thao tác, 145 ví dụ nhúng, 82 ví dụ `mau/`, 21 implemented. Khớp. |
+
+Minh chứng: `numeric_mixed_run_e4a39df.txt` (dòng `EVIDENCE_*` in JSON của từng ca), `pytest_full_pg.txt`, `pytest_nopg.txt`, `kiem_tra_mau.txt` trong `C:/iprm-dev-t06/evidence/t11-tdx/`.
