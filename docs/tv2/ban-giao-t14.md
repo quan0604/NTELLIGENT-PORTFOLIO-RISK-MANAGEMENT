@@ -55,7 +55,7 @@ Không đổi chỗ khác trong `App.tsx`.
 | Ví dụ "Hệ số 0,80" | rho AAA–BBB **0.80**; MDD 25,00% ở ví dụ TWR 100 → 120 → 90. |
 | Ví dụ getRisk 200 | **18/18 khớp toàn bộ** phản hồi runtime; chỉ thay `portfolio_id` bằng mã danh mục vừa tạo (T14-IMP-6). |
 | Kiểm âm T14-IMP-6 | Đổi `max_drawdown.reason` của ví dụ "Hơn 20 mã nắm giữ" thành `insufficient_observations`: **1 failed** (đúng ca đó), 26 passed; khôi phục: **27 passed**. |
-| Frontend | `npm run build` thoát 0; `npm test` 12 passed, 0 failed (3 tệp). |
+| Frontend | `npm run build` thoát 0; `npm test` **53 passed, 0 failed (8 tệp)** sau khi hợp nhất bản ghép T07/T10 (trước hợp nhất: 12 passed/3 tệp; bản ghép: 44 passed/6 tệp; 4 test mới của lớp vỏ). |
 | `backend/app/analytics/**` so với `0c6c39a` | `git diff --stat` rỗng (giống từng byte). |
 
 ### 18 ví dụ getRisk 200
@@ -97,3 +97,31 @@ Mỗi ca dựng sổ bằng API thật và giá bằng SQL, rồi so toàn bộ 
 - HTTP: `getRisk` cho bốn trường hợp `as_of`, 422 `in_future`/`out_of_range`/`invalid_format`, 404 với người dùng khác, 401 khi chưa đăng nhập.
 - Quản trị: 401/403/CSRF như mục 4; phân trang, `q`, `role`, `is_active`, bộ lọc nhật ký; tìm `password_hash`, mã phiên, `ip_address`, `details` trong thân phản hồi và đối chứng dương bằng `email`.
 - Trình duyệt: admin thấy liên kết "Quản trị" và ba phần; tài khoản thường không thấy liên kết, vào thẳng `/admin` thấy thông báo không có quyền; bảng tài khoản, nhật ký và trạng thái đồng bộ tải được.
+
+## 7. Hợp nhất bản ghép T07/T10
+
+- Hợp nhất `tv1/t07-t10-ghep` @ `6329d612d65153dccf13546cd061bd5cf75e9bd8` vào `tv2/t14-api-rui-ro` bằng merge commit `6f28bc1900a082c6a2e751e2d4e8d6333caf33da` (hai cha `6ddcad48a9f3cc6a5fe6813fc35c301e8114f8a6` và `6329d61`).
+- Chỉ ba tệp xung đột; 16 tệp còn lại của T07/T10 và `docs/tv1/ban-giao-t10.md` vào nguyên trạng từ `6329d61`.
+
+| Tệp | Hunk | Cách giải |
+|---|---|---|
+| `frontend/src/App.tsx` | Khối import | Giữ cả hai: `AdminNavLink, AdminPage` (T14) và `DashboardPage` (T07/T10). |
+| `frontend/src/App.tsx` | Khối biến tuyến | Giữ `adminSelected` của T14; giữ regex `/dashboard` và `dashboardSelected` của T07/T10; `section` hợp nhất thành `adminSelected ? "admin" : profileSelected ? "profile" : "portfolios"`. |
+| `frontend/src/App.tsx` | Nhánh nội dung | Thứ tự: quản trị (T14) → hồ sơ → dashboard (T07/T10) → danh mục. Thêm chốt `auth.user.role === "admin"` và `AdminForbidden` cho tài khoản thường để trang `/admin` hiện đúng thông báo không có quyền ngay ở lớp vỏ (không đổi nội dung trang quản trị, tránh một lời gọi API chắc chắn 403). |
+| `frontend/src/api/resources.ts` | Khối import | Gộp `apiRequestWithMetadata` (T07/T10) với các kiểu quản trị (T14); không trùng tên. |
+| `frontend/src/api/resources.ts` | Cuối tệp | Giữ cả hai khối: hàm quản trị/giá của T14 trước, hàm assets/giao dịch/nắm giữ của T07/T10 sau; thêm dấu đóng ngoặc cho mỗi khối. |
+| `frontend/src/api/types.ts` | Cuối tệp | Giữ cả hai khối: kiểu quản trị/giá của T14, rồi `Asset`/`Transaction*`/`Position`/`Holdings` của T07/T10; không trùng tên. |
+
+Không có biến, hàm hay kiểu nào trùng tên giữa hai bên nên không phải đổi tên. Không sửa `frontend/src/features/admin/**`, không đổi hành vi giao dịch/dashboard.
+
+### Kiểm thử lớp vỏ sau hợp nhất
+
+Tệp mới `frontend/src/App.shell.test.tsx` (4 ca, SSR + `useAuth` giả): vai trò admin có mục "Quản trị" cùng "Danh mục"/"Hồ sơ rủi ro", `/admin` hiện trang quản trị, `/portfolios` và `/portfolios/:id/dashboard` vẫn hiện nội dung của T07/T10; vai trò thường không có mục "Quản trị" và `/admin` hiện "Không có quyền truy cập". Kiểm âm: bỏ tạm `<AdminNavLink />` khỏi `App.tsx` thì 2/4 ca fail (đúng các ca admin), khôi phục thì 4/4 pass.
+
+| Mốc | Tệp test | Số test |
+|---|---|---|
+| `6ddcad4` (T14 trước hợp nhất) | 3 | 12 |
+| `6329d61` (bản ghép T07/T10) | 6 | 44 |
+| Sau hợp nhất `6f28bc1` | 8 | **53** |
+
+Không test nào bị mất: `client.test.ts` của T14 (4 test) nằm trong 5 test của T07/T10, `health.test.ts` giống nhau (3); hợp là 5 + 3 + 5 (quản trị) + 36 (giao dịch/dashboard) + 4 (lớp vỏ) = 53. `npm run build` thoát 0. Backend không đổi: **1009 passed**, 0 failed, 0 skipped; ba script hợp đồng thoát 0.
