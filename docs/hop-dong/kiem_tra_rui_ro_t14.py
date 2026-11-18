@@ -15,6 +15,11 @@ Kiểm tra:
    observations của từng chỉ số, từng tỷ trọng, từng ô tương quan và missing_prices.
    Ví dụ duy nhất không tính lại là ví dụ ghi trong MINH_HOA, và script in lý do.
 6. Tự kiểm: xóa as_of khỏi một chỉ số trong bản sao, schema RiskAnalytics phải báo lỗi.
+7. Tỷ trọng: largest_position_symbol có trong mọi ví dụ có concentration, null đúng khi largest_position là null,
+   và khớp mã tính lại. Ví dụ minh họa 21 mã được kiểm tỷ trọng bằng kịch bản twenty_one_scenario().
+8. missing_prices: data_status là missing_prices khi và chỉ khi danh sách không rỗng; danh sách sắp theo
+   ngày rồi mã, không trùng, chứa mọi cặp của các ô tương quan; khi có fixture, bằng hợp tính lại
+   (thiếu giá do định giá, do chỉ số và do ô tương quan trong kỳ).
 
 Thoát 0 khi không có lỗi. Đầu ra in số ví dụ, số chỉ số và số ô đã kiểm.
 """
@@ -94,6 +99,11 @@ def check_structure(name: str, r: dict, coverage: set) -> tuple[int, int]:
             if m.get("as_of") != r["as_of"] or m.get("period") != r["period"]:
                 fail(f"{name}: {group}.{key} có as_of/period khác cấp phản hồi")
             coverage.add(("metric", m["status"], m["reason"]))
+    conc = r["concentration"]
+    if "largest_position_symbol" not in conc:
+        fail(f"{name}: concentration thiếu largest_position_symbol")
+    elif (conc["largest_position_symbol"] is None) != (conc["largest_position"]["value"] is None):
+        fail(f"{name}: largest_position_symbol phải null đúng khi largest_position.value null")
     corr = r["correlation"]
     syms = corr["symbols"]
     if len(corr["matrix"]) != len(syms):
@@ -119,6 +129,17 @@ def check_structure(name: str, r: dict, coverage: set) -> tuple[int, int]:
         fail(f"{name}: data_status no_data nhưng data_reason {r['data_reason']}")
     if r["missing_prices_total"] != len(r["missing_prices"]) and len(r["missing_prices"]) < 200:
         fail(f"{name}: missing_prices_total không bằng số phần tử của missing_prices")
+    keys = [(m["date"], m["symbol"]) for m in r["missing_prices"]]
+    if keys != sorted(set(keys)):
+        fail(f"{name}: missing_prices không sắp theo ngày rồi mã, hoặc có cặp trùng")
+    if (r["data_status"] == "missing_prices") != bool(keys):
+        fail(f"{name}: data_status {r['data_status']} không khớp missing_prices ({len(keys)} cặp)")
+    if len(keys) < 200:
+        for row in r["correlation"]["matrix"]:
+            for cell in row:
+                for m in cell["missing_prices"]:
+                    if (m["date"], m["symbol"]) not in keys:
+                        fail(f"{name}: cặp {m} của ô {cell['pair']} không có trong missing_prices của phản hồi")
     return n_metric, n_cell
 
 
@@ -152,6 +173,9 @@ def check_empty_book(name: str, r: dict) -> int:
     checked += 1
     if (corr["symbols"], corr["matrix"], corr["status"], corr["reason"]) != ([], [], "no_data", "no_transactions"):
         fail(f"{name}: tương quan khác quy ước sổ rỗng")
+    checked += 1
+    if r["concentration"]["largest_position_symbol"] is not None or r["missing_prices"]:
+        fail(f"{name}: sổ rỗng nhưng có largest_position_symbol hoặc missing_prices")
     return checked
 
 
@@ -180,6 +204,9 @@ def check_against_fixture(name: str, r: dict, fx: dict) -> int:
         checked += 1
         if not same_value(got["value"], c[key]):
             fail(f"{name}: {key} khác tính lại: ví dụ {got['value']}, tính lại {c[key]}")
+    checked += 1
+    if r["concentration"]["largest_position_symbol"] != c["largest_position_symbol"]:
+        fail(f"{name}: largest_position_symbol {r['concentration']['largest_position_symbol']} khác tính lại {c['largest_position_symbol']}")
     syms = r["correlation"]["symbols"]
     for i, a in enumerate(syms):
         for j, b in enumerate(syms):
@@ -192,6 +219,30 @@ def check_against_fixture(name: str, r: dict, fx: dict) -> int:
                     and cell["missing_prices"] == exp_missing):
                 fail(f"{name}: ô {a}–{b} khác tính lại: ví dụ {cell['value']}/{cell['status']}/{cell['reason']}/{cell['observations']}, "
                      f"tính lại {exp['value']}/{exp['status']}/{exp['reason']}/{exp['observations']}")
+    # Thiếu giá của phản hồi (T14 mục 9.1, 9.2): hợp của thiếu giá do chỉ số trong kỳ và do ô tương quan.
+    start = r["period"]["start"]
+    expect = {(d_, s_) for s_, d_ in sim["missing"] if start <= d_ <= end}
+    for a in syms:
+        for b in syms:
+            expect |= {(d_, s_) for s_, d_ in t3.pair_cell(fx, a, b)["missing"] if start <= d_ <= end}
+    got_keys = sorted((m["date"], m["symbol"]) for m in r["missing_prices"])
+    checked += 1
+    if got_keys != sorted(expect):
+        fail(f"{name}: missing_prices khác tính lại: ví dụ {got_keys}, tính lại {sorted(expect)}")
+    return checked
+
+
+def check_minh_hoa(name: str, r: dict) -> int:
+    """Ví dụ minh họa không kiểm chỉ số, nhưng tỷ trọng và mã lớn nhất tính lại từ kịch bản 21 mã."""
+    c = t3.concentration_at(t3.simulate(t3.twenty_one_scenario()), r["as_of"])
+    checked = 0
+    for key in CONC_KEYS:
+        checked += 1
+        if not same_value(r["concentration"][key]["value"], c[key]):
+            fail(f"{name}: {key} khác kịch bản 21 mã: ví dụ {r['concentration'][key]['value']}, tính lại {c[key]}")
+    checked += 1
+    if r["concentration"]["largest_position_symbol"] != c["largest_position_symbol"]:
+        fail(f"{name}: largest_position_symbol {r['concentration']['largest_position_symbol']} khác kịch bản {c['largest_position_symbol']}")
     return checked
 
 
@@ -204,6 +255,10 @@ def check_schema_enforces(doc: dict, registry: Registry, sample: dict) -> None:
     del broken["metrics"]["volatility"]["as_of"]
     if not list(validator.iter_errors(broken)):
         fail("schema không bắt buộc as_of trên chỉ số volatility (kiểm tự thử thất bại)")
+    no_symbol = copy.deepcopy(sample)
+    del no_symbol["concentration"]["largest_position_symbol"]
+    if not list(validator.iter_errors(no_symbol)):
+        fail("schema không bắt buộc largest_position_symbol (kiểm tự thử thất bại)")
 
 
 def main() -> int:
@@ -215,7 +270,7 @@ def main() -> int:
 
     coverage: set = set()
     skipped: list[str] = []
-    n_examples = n_metrics = n_cells = n_fixture_checks = 0
+    n_examples = n_metrics = n_cells = n_fixture_checks = n_conc = 0
     validator = Draft202012Validator({"$ref": f"{BASE}#/components/schemas/RiskAnalytics"}, registry=registry)
     for ex in rui["examples"]:
         r = ex.get("response")
@@ -223,6 +278,7 @@ def main() -> int:
             continue
         name = ex["name"]
         n_examples += 1
+        n_conc += 1
         nm, nc = check_structure(name, r, coverage)
         n_metrics += nm
         n_cells += nc
@@ -230,6 +286,7 @@ def main() -> int:
             fail(f"{name}: schema: {msg}")
         if name in MINH_HOA:
             skipped.append(f"{name}: {MINH_HOA[name]}")
+            n_fixture_checks += check_minh_hoa(name, r)
         elif name in KICH_BAN:
             n_fixture_checks += check_against_fixture(name, r, KICH_BAN[name]())
         else:
@@ -243,7 +300,7 @@ def main() -> int:
 
     check_schema_enforces(doc, registry, next(ex["response"] for ex in rui["examples"] if ex["name"] == "Đủ mẫu, chỉ số ok"))
 
-    print(f"Ví dụ getRisk 200: {n_examples}; chỉ số: {n_metrics}; ô tương quan: {n_cells}; mục đã tính lại: {n_fixture_checks}.")
+    print(f"Ví dụ getRisk 200: {n_examples}; chỉ số: {n_metrics}; ô tương quan: {n_cells}; có tỷ trọng: {n_conc}; mục đã tính lại: {n_fixture_checks}.")
     for s_ in skipped:
         print(f"Bỏ qua tính lại: {s_}")
     print("Phủ trạng thái:")

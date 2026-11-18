@@ -64,7 +64,8 @@
             "status": "ok",
             "reason": null,
             "observations": 1
-          }
+          },
+          "largest_position_symbol": "AAA"
         },
         "correlation": {
           "symbols": [
@@ -157,7 +158,8 @@
             "status": "ok",
             "reason": null,
             "observations": 1
-          }
+          },
+          "largest_position_symbol": "AAA"
         },
         "correlation": {
           "symbols": [
@@ -260,7 +262,8 @@
             "status": "ok",
             "reason": null,
             "observations": 1
-          }
+          },
+          "largest_position_symbol": "DEMO"
         },
         "correlation": {
           "symbols": [
@@ -363,7 +366,8 @@
             "status": "ok",
             "reason": null,
             "observations": 1
-          }
+          },
+          "largest_position_symbol": "AAA"
         },
         "correlation": {
           "symbols": [
@@ -512,7 +516,8 @@
             "status": "ok",
             "reason": null,
             "observations": 1
-          }
+          },
+          "largest_position_symbol": "AAA"
         },
         "correlation": {
           "symbols": [
@@ -661,7 +666,8 @@
             "status": "ok",
             "reason": null,
             "observations": 1
-          }
+          },
+          "largest_position_symbol": "AAA"
         },
         "correlation": {
           "symbols": [
@@ -790,7 +796,8 @@
             "status": "no_data",
             "reason": "no_transactions",
             "observations": null
-          }
+          },
+          "largest_position_symbol": null
         },
         "correlation": {
           "symbols": [],
@@ -867,7 +874,8 @@
             "status": "ok",
             "reason": null,
             "observations": 1
-          }
+          },
+          "largest_position_symbol": null
         },
         "correlation": {
           "symbols": [],
@@ -944,7 +952,8 @@
             "status": "ok",
             "reason": null,
             "observations": 1
-          }
+          },
+          "largest_position_symbol": "DEMO"
         },
         "correlation": {
           "symbols": ["DEMO"],
@@ -1035,7 +1044,8 @@
             "status": "ok",
             "reason": null,
             "observations": 1
-          }
+          },
+          "largest_position_symbol": "DEMO"
         },
         "correlation": {
           "symbols": ["DEMO"],
@@ -1061,7 +1071,7 @@
         "missing_prices": [],
         "missing_prices_total": 0
       },
-      "ghi_chu": "Dựng từ twr_flat_price.json (TV3): sổ và lịch 13–19/10 lấy từ fixture, gồm nạp 1.000 ngày 13/10, mua 5 DEMO giá 100 ngày 14/10, nạp 200 ngày 15/10 và rút 150 ngày thứ Bảy 17/10 ghi vào phiên 19/10. DEMO đứng yên ở 100. Fixture không có giá DEMO ngày 13/10, khi chưa nắm DEMO; ví dụ thêm giá giả định 100 ngày đó, giá này không vào NAV. NAV theo phiên 1.000, 1.000, 1.200, 1.200, 1.050 khớp fixture. Mọi lợi suất ngày bằng 0, nên TWR là 0,00% với 4 quan sát (getRisk không trả TWR; script kiểm TWR này). Vì vậy Volatility và Sharpe chưa đủ 20 quan sát, MDD là 0,00 ok với 5 điểm chỉ số. Tỷ trọng DEMO 500/1.050 = 47,62%, tiền mặt 550/1.050 = 52,38%."
+      "ghi_chu": "Dựng từ twr_flat_price.json (TV3): sổ và lịch 13–19/10 lấy từ fixture, gồm nạp 1.000 ngày 13/10, mua 5 DEMO giá 100 ngày 14/10, nạp 200 ngày 15/10 và rút 150 ngày thứ Bảy 17/10 ghi vào phiên 19/10. DEMO đứng yên ở 100. Fixture không có giá DEMO ngày 13/10, khi chưa nắm DEMO; ví dụ thêm giá giả định 100 ngày đó, giá này không vào NAV. NAV theo phiên 1.000, 1.000, 1.200, 1.200, 1.050 khớp fixture. Mọi lợi suất ngày bằng 0, nên TWR là 0,00% với 4 quan sát (getRisk không trả TWR; script kiểm TWR này). Vì vậy Volatility và Sharpe chưa đủ 20 quan sát, MDD là 0,00 ok với 5 điểm chỉ số. Tỷ trọng DEMO 500/1.050 = 47,62%, tiền mặt 550/1.050 = 52,38%. Với điều kiện kho giá có giá DEMO ngày 13/10 (giá thị trường tồn tại độc lập với việc nắm giữ), ô DEMO–DEMO có observations 4 và missing_prices rỗng. Nếu kho giá không có giá đó, engine T15 trả observations 3 và missing_prices [DEMO 2026-10-13]."
     },
     {
       "name": "NAV bằng 0 sau khi rút hết",
@@ -1126,7 +1136,8 @@
             "status": "no_data",
             "reason": "no_positions",
             "observations": null
-          }
+          },
+          "largest_position_symbol": null
         },
         "correlation": {
           "symbols": [],
@@ -1277,7 +1288,8 @@
             "status": "ok",
             "reason": null,
             "observations": 1
-          }
+          },
+          "largest_position_symbol": "M01"
         },
         "correlation": {
           "symbols": [
@@ -5751,7 +5763,7 @@
         "missing_prices": [],
         "missing_prices_total": 0
       },
-      "ghi_chu": "Không có lịch sử giá trong ví dụ này nên chỉ số rủi ro chưa đủ mẫu; trọng tâm là cắt 20 mã. Danh mục có 21 mã, mỗi mã 1 cổ phiếu giá 100,00 tại as_of, không tiền mặt, NAV 2.100,00. Mã lớn nhất là 100/2100 = 4,7619 → 4.76. Tiền mặt 0 → 0.00. Hòa giá trị nên lấy M01 đến M20 theo thứ tự tăng dần, bỏ M21. Không có số liệu lấy từ fixture TV3 vì không có fixture 21 mã. Minh họa, không kiểm bằng fixture."
+      "ghi_chu": "Không có lịch sử giá trong ví dụ này nên chỉ số rủi ro chưa đủ mẫu; trọng tâm là cắt 20 mã. Danh mục có 21 mã, mỗi mã 1 cổ phiếu giá 100,00 tại as_of, không tiền mặt, NAV 2.100,00. Mã lớn nhất là 100/2100 = 4,7619 → 4.76. Tiền mặt 0 → 0.00. Hòa giá trị nên lấy M01 đến M20 theo thứ tự tăng dần, bỏ M21. Mã lớn nhất là M01 (hòa giá trị, mã tăng dần), tính lại bằng kịch bản 21 mã trong tinh_lai_rui_ro_t03.py, mục 6. Không có số liệu lấy từ fixture TV3 vì không có fixture 21 mã. Minh họa, không kiểm bằng fixture."
     },
     {
       "name": "Kỳ bắc qua cấp vốn lại: MDD không tính được vì NAV đầu kỳ bằng 0",
@@ -5816,7 +5828,8 @@
             "status": "ok",
             "reason": null,
             "observations": 1
-          }
+          },
+          "largest_position_symbol": null
         },
         "correlation": {
           "symbols": [],
@@ -5893,7 +5906,8 @@
             "status": "no_data",
             "reason": "no_transactions",
             "observations": null
-          }
+          },
+          "largest_position_symbol": null
         },
         "correlation": {
           "symbols": [],

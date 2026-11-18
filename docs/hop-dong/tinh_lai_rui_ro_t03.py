@@ -282,15 +282,33 @@ def flat_price_scenario() -> dict:
 
 
 def concentration_at(sim: dict, as_of: str) -> dict:
+    """Tỷ trọng tại as_of. Mã lớn nhất theo giá trị USD, hòa giá trị thì lấy mã tăng dần (mô tả getRisk)."""
     nav = sim["nav"][as_of]
     if nav is None:
-        return {"largest_position": None, "cash_weight": None, "reason": "missing_prices"}
+        return {"largest_position": None, "largest_position_symbol": None, "cash_weight": None, "reason": "missing_prices"}
     if nav <= 0 or not sim["mv"][as_of]:
-        if nav <= 0:
-            return {"largest_position": None, "cash_weight": None, "reason": "no_positions"}
-        return {"largest_position": None, "cash_weight": r2(sim["cash"][as_of] / nav * 100), "reason": "no_positions"}
-    largest = max(sim["mv"][as_of].values()) / nav * 100
-    return {"largest_position": r2(largest), "cash_weight": r2(sim["cash"][as_of] / nav * 100), "reason": None}
+        cash_w = None if nav <= 0 else r2(sim["cash"][as_of] / nav * 100)
+        return {"largest_position": None, "largest_position_symbol": None, "cash_weight": cash_w, "reason": "no_positions"}
+    sym, mv = min(sim["mv"][as_of].items(), key=lambda kv: (-kv[1], kv[0]))
+    return {
+        "largest_position": r2(mv / nav * 100),
+        "largest_position_symbol": sym,
+        "cash_weight": r2(sim["cash"][as_of] / nav * 100),
+        "reason": None,
+    }
+
+
+def twenty_one_scenario() -> dict:
+    """Kịch bản minh họa 'Hơn 20 mã nắm giữ' (mau/rui-ro.json, không có fixture): 21 mã, mỗi mã 1 cổ phiếu
+    giá 100 tại 12/11, nạp 2.100 cùng ngày. NAV 2.100, không tiền mặt. Chỉ dùng để tính tỷ trọng và mã lớn nhất."""
+    syms = [f"M{i:02d}" for i in range(1, 22)]
+    events = [{"sequence": 1, "date": "2026-11-12", "type": "deposit", "amount": "2100.00"}]
+    events += [
+        {"sequence": i + 2, "date": "2026-11-12", "type": "buy", "symbol": s, "quantity": "1", "price": "100.00", "fee": "0.00"}
+        for i, s in enumerate(syms)
+    ]
+    prices = [{"symbol": s, "date": "2026-11-12", "close": "100.00", "source": "assumption"} for s in syms]
+    return {"sessions": ["2026-11-12"], "events": events, "prices": prices}
 
 
 # ---------------------------------------------------------------------------
@@ -471,6 +489,17 @@ def main() -> int:
     cnow = concentration_at(sf, "2026-10-19")
     check("Giá đứng yên: vị thế lớn nhất (%) 19/10", max(sf["mv"]["2026-10-19"].values()) / nav_end * 100, cnow["largest_position"], "47.62")
     check("Giá đứng yên: tiền mặt (%) 19/10", sf["cash"]["2026-10-19"] / nav_end * 100, cnow["cash_weight"], "52.38")
+    if cnow["largest_position_symbol"] != "DEMO":
+        failures.append("Giá đứng yên: mã có vị thế lớn nhất không phải DEMO")
+
+    # Mục 6: tỷ trọng của ví dụ minh họa 21 mã (không kiểm chỉ số rủi ro, vì không có fixture).
+    print("== 6. Kịch bản 21 mã của ví dụ 'Hơn 20 mã nắm giữ' (chỉ tỷ trọng và mã lớn nhất)")
+    s21 = simulate(twenty_one_scenario())
+    c21 = concentration_at(s21, "2026-11-12")
+    check("21 mã: vị thế lớn nhất (%)", max(s21["mv"]["2026-11-12"].values()) / s21["nav"]["2026-11-12"] * 100, c21["largest_position"], "4.76")
+    check("21 mã: tiền mặt (%)", s21["cash"]["2026-11-12"] / s21["nav"]["2026-11-12"] * 100, c21["cash_weight"], "0.00")
+    if c21["largest_position_symbol"] != "M01":
+        failures.append("21 mã: mã lớn nhất không phải M01 (hòa giá trị, lấy mã tăng dần)")
 
     print()
     print(f"{'Mục':<58} {'Tính lại':>14} {'Làm tròn':>12} {'Kỳ vọng':>22} {'|Sai lệch|':>12}")
