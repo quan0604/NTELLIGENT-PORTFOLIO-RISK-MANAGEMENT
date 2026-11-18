@@ -1,13 +1,9 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { ApiError, fieldErrorsFrom, messageWithRequestId, type ApiErrorDetail } from "../../api/client";
-import {
-  createTransaction,
-  getAllTransactions,
-  getAssets,
-  getHoldings,
-} from "../../api/resources";
+import { createTransaction, getAssets } from "../../api/resources";
 import type { Asset, Holdings, Transaction, TransactionType } from "../../api/types";
 import { focusFirstInvalid } from "../shared/forms";
+import { loadPortfolioLedger } from "./portfolio-ledger";
 import {
   buildTransactionPayload,
   createIdempotencyKey,
@@ -21,7 +17,6 @@ import {
   MIN_TRANSACTION_DATE,
   newYorkDateInputValue,
   snapshotTransactionSubmission,
-  sortTransactions,
   transactionAmountLabel,
   transactionTypeLabels,
   transactionIssueMatches,
@@ -33,7 +28,7 @@ import {
 interface PortfolioTransactionsProps {
   portfolioId: string;
   csrfToken: string | null;
-  onTransactionSaved: () => void;
+  onTransactionCountConfirmed: (count: number) => void;
 }
 
 type TransactionLoadResult = "loaded" | "not-found" | "failed";
@@ -41,7 +36,7 @@ type TransactionLoadResult = "loaded" | "not-found" | "failed";
 export function PortfolioTransactions({
   portfolioId,
   csrfToken,
-  onTransactionSaved,
+  onTransactionCountConfirmed,
 }: PortfolioTransactionsProps) {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [holdings, setHoldings] = useState<Holdings | null>(null);
@@ -60,13 +55,10 @@ export function PortfolioTransactions({
     setLoadError(null);
     setNotFound(false);
     try {
-      const [transactionItems, currentHoldings] = await Promise.all([
-        getAllTransactions(portfolioId, signal),
-        getHoldings(portfolioId, signal),
-      ]);
-      if (signal?.aborted) return "failed";
-      setTransactions(sortTransactions(transactionItems));
-      setHoldings(currentHoldings);
+      const snapshot = await loadPortfolioLedger(portfolioId, signal, onTransactionCountConfirmed);
+      if (!snapshot) return "failed";
+      setTransactions(snapshot.transactions);
+      setHoldings(snapshot.holdings);
       return "loaded";
     } catch (error) {
       if (signal?.aborted) return "failed";
@@ -104,7 +96,6 @@ export function PortfolioTransactions({
       csrfToken,
       submission.idempotencyKey,
     );
-    onTransactionSaved();
     setFormOpen(false);
     setAffectedIssue(null);
     setSavedNotice(replayed

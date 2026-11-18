@@ -208,7 +208,7 @@ function PortfolioDetail({ portfolioId, csrfToken, navigate }: PortfoliosPagePro
           <PortfolioTransactions
             portfolioId={portfolioId}
             csrfToken={csrfToken}
-            onTransactionSaved={() => setPortfolio((current) => current ? { ...current, transaction_count: current.transaction_count + 1 } : current)}
+            onTransactionCountConfirmed={(count) => setPortfolio((current) => current ? { ...current, transaction_count: count } : current)}
           />
         </>
       )}
