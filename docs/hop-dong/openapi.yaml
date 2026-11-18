@@ -941,7 +941,7 @@ paths:
         giao dịch có `trade_date` nhỏ hơn hoặc bằng `as_of` theo ngày gốc và thứ tự `(trade_date, sequence)`.
         Vì vậy kết quả luôn gồm giao dịch vừa ghi, kể cả nạp, rút, phí hoặc cổ tức ghi vào ngày nghỉ. Danh mục
         chưa có giao dịch trả `cash: "0.00"`, `realized_pnl: "0.00"` và `positions` rỗng, không phải lỗi. `as_of`
-        trong phản hồi luôn là ngày đã dùng. Khác với `/valuation`: ở đó `as_of` là phiên có giá, và tiền ghi
+        trong phản hồi luôn là ngày đã dùng. Khác với `/valuation`: ở đó `as_of` là phiên XNYS (xem `AsOf`), và tiền ghi
         ngày nghỉ được tính vào phiên XNYS kế tiếp.
       x-status: implemented
       x-task: T08
@@ -1710,7 +1710,7 @@ paths:
 
         Hai khái niệm, trả lời hai câu hỏi khác nhau:
 
-        - **Phiên mới nhất** (`latest_session_date`) là phiên có giá mới nhất trong `price_history`. Trả lời: kho đã có giá đến ngày nào. Đây cũng là mặc định của `as_of` (xem `AsOf`).
+        - **Phiên mới nhất** (`latest_session_date`) là phiên có giá mới nhất trong `price_history`. Trả lời: kho đã có giá đến ngày nào. Đây cũng là mặc định của `as_of` khi `as_of` bỏ trống (xem `AsOf`).
         - **Phiên đã hoàn tất** (`expected_session_date`) là phiên XNYS gần nhất trước hôm nay theo giờ New York. Trả lời: giá đáng lẽ phải có đến ngày nào.
 
         `is_stale` là `true` khi chưa có giá nào, hoặc `latest_session_date` trước `expected_session_date`. Đây là quy tắc máy chủ, vì JSON Schema không so được hai ngày. Ví dụ `ok` và `stale` minh họa cả hai nhánh.
@@ -2144,13 +2144,17 @@ components:
       in: query
       required: false
       description: |
-        Ngày phiên chốt `YYYY-MM-DD`. Bỏ qua thì dùng `latest_session_date` của `/prices/status`, tức phiên mới nhất (xem `/prices/status`). Phiên đó có thể là hôm nay nếu hôm nay là phiên XNYS và đã có giá. Kho chưa có giá thì dùng phiên XNYS gần nhất không sau hôm nay theo giờ New York. Chỉ `/holdings` dùng ngày dương lịch (`HoldingsAsOf`). Tham số này của phân tích khác `HoldingsAsOf` của `/holdings`: phân tích luôn dùng phiên XNYS có giá, không dùng ngày dương lịch.
+        Ngày chốt `YYYY-MM-DD` của các thao tác phân tích: định giá, hiệu suất và phân bổ. Ngày dùng để tính luôn là một phiên XNYS.
 
         Quy tắc:
-        - Ngày không phải phiên XNYS (cuối tuần, ngày lễ) được **lùi về phiên XNYS gần nhất trước đó**. Phản hồi ghi `as_of` là phiên đã dùng, không phải ngày đã gửi.
+        - **Bỏ trống:** dùng `latest_session_date` của `/prices/status`, tức phiên mới nhất trong kho đã có dữ liệu giá. Phiên đó có thể là hôm nay nếu hôm nay là phiên XNYS và kho đã có giá của hôm nay. Kho chưa có dữ liệu giá thì dùng phiên XNYS gần nhất không sau hôm nay theo giờ New York.
+        - **Ngày tường minh là phiên XNYS:** giữ đúng ngày đó, kể cả khi kho chưa có giá của một phần hay toàn bộ mã đang nắm giữ. Khi đó định giá, hiệu suất và phân bổ trả `data_status` là `missing_prices` và liệt kê từng cặp (mã, ngày) thiếu; không lùi sang phiên khác.
+        - **Ngày tường minh không phải phiên XNYS** (cuối tuần, ngày lễ): **lùi về phiên XNYS gần nhất trước đó**. Phản hồi ghi `as_of` là phiên đã dùng, không phải ngày đã gửi.
         - Ngày sau hôm nay theo giờ New York trả 422 `in_future`.
-        - Ngày trước `2015-01-01` trả 422 `out_of_range`.
+        - Ngày trước `2015-01-01`, hoặc không có phiên XNYS nào để lùi, trả 422 `out_of_range`.
         - Chuỗi không đúng `YYYY-MM-DD` bằng chữ số ASCII trả 422 `validation_error`, `invalid_format` (cùng quy tắc với `trade_date`).
+
+        Khác `HoldingsAsOf` của `/holdings`: `/holdings` nhận ngày dương lịch bất kỳ, còn tham số này chỉ dùng phiên XNYS.
 
         Ví dụ: `as_of=2026-10-17` (thứ Bảy) dùng phiên `2026-10-16`.
       schema:
@@ -2165,7 +2169,7 @@ components:
       description: |
         Ngày chốt `YYYY-MM-DD` của bảng nắm giữ, là ngày dương lịch bất kỳ từ `2015-01-01` đến ngày hiện tại
         theo giờ New York. Bỏ qua thì dùng ngày hiện tại theo giờ New York. Ngày sau hôm nay trả 422 `in_future`,
-        ngày trước `2015-01-01` trả 422 `out_of_range`. Tham số này khác `as_of` của phân tích: `/holdings` dùng ngày dương lịch, còn các thao tác phân tích (định giá, hiệu suất, phân bổ) dùng phiên XNYS có giá (xem `AsOf`).
+        ngày trước `2015-01-01` trả 422 `out_of_range`. Tham số này khác `as_of` của phân tích: `/holdings` dùng ngày dương lịch, còn các thao tác phân tích (định giá, hiệu suất, phân bổ) dùng phiên XNYS (xem `AsOf`).
       schema:
         type: string
         format: date

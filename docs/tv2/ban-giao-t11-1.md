@@ -50,7 +50,7 @@ Không sửa: `backend/app/analytics/` (engine T12), `backend/app/market_data/` 
 4. Đọc giao dịch, giá, rồi gọi engine. Vi phạm đầu vào của engine trả 422 `validation_error`.
 5. Đổi `Decimal` thành chuỗi ở biên API, làm tròn HALF_UP đúng hai chữ số một lần. Tỷ lệ nhân 100 trước khi làm tròn.
 
-`as_of` mặc định là phiên có giá mới nhất trong kho. Kho trống thì là phiên của hôm nay theo New York. `as_of` rơi vào cuối tuần hoặc ngày nghỉ thì lùi về phiên làm việc trước đó.
+`as_of` mặc định là phiên có giá mới nhất trong kho. Kho trống thì là phiên của hôm nay theo New York. `as_of` rơi vào cuối tuần hoặc ngày nghỉ thì lùi về phiên làm việc trước đó. Ngày tường minh là phiên XNYS nhưng kho chưa có giá của mã đang nắm giữ thì vẫn giữ ngày đó: khi hôm nay là phiên `2026-10-15` mà kho mới có giá `2026-10-14`, `as_of=2026-10-15` trả `as_of = 2026-10-15` và `data_status = missing_prices`, không lùi về `2026-10-14`.
 
 ## 3. Kỳ tính và điểm bắt đầu
 

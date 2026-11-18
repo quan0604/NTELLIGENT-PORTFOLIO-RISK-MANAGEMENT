@@ -116,7 +116,7 @@ Invoke-RestMethod -Uri "$base/api/v1/prices/status" -WebSession $session
 
 Với dữ liệu mẫu, kết quả là `latest_session_date = "2026-10-19"`, `expected_session_date = "2026-11-13"`, `is_stale = true`. Phiên kỳ vọng là phiên làm việc gần nhất trước ngày hôm nay theo New York (lúc viết kịch bản: 16/11/2026, nên phiên kỳ vọng là 13/11/2026). Dữ liệu mẫu chỉ đến 19/10, nên báo "cũ". Dữ liệu thật sẽ khác khi đồng bộ đều đặn. `last_sync` có `status` và `finished_at` (UTC, kết thúc bằng `Z`). Lần chạy lỗi không có `last_error` trong phản hồi.
 
-Không gửi `as_of` thì định giá lấy phiên có giá mới nhất (`19/10` với dữ liệu mẫu). Gửi `as_of=2026-10-17` (thứ Bảy) thì lùi về `16/10`, không báo lỗi.
+Không gửi `as_of` thì định giá lấy phiên có giá mới nhất (`19/10` với dữ liệu mẫu). Gửi `as_of=2026-10-17` (thứ Bảy) thì lùi về `16/10`, không báo lỗi. Gửi `as_of` đúng một phiên XNYS nhưng phiên đó chưa có giá của mã đang nắm giữ thì máy chủ vẫn giữ ngày đó và trả `data_status = missing_prices` kèm danh sách cặp (mã, ngày) thiếu, không lùi sang phiên khác.
 
 ## 5. Lỗi cần thấy
 
