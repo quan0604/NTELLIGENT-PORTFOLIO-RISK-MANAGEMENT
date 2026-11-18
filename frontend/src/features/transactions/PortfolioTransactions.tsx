@@ -28,6 +28,7 @@ import {
 interface PortfolioTransactionsProps {
   portfolioId: string;
   csrfToken: string | null;
+  confirmedTransactionCount: number | null;
   onTransactionCountConfirmed: (count: number) => void;
 }
 
@@ -36,6 +37,7 @@ type TransactionLoadResult = "loaded" | "not-found" | "failed";
 export function PortfolioTransactions({
   portfolioId,
   csrfToken,
+  confirmedTransactionCount,
   onTransactionCountConfirmed,
 }: PortfolioTransactionsProps) {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -178,6 +180,7 @@ export function PortfolioTransactions({
       <HoldingsPanel holdings={holdings} loadError={loadError} />
       <TransactionHistory
         transactions={transactions}
+        confirmedTransactionCount={confirmedTransactionCount}
         holdings={holdings}
         loadError={loadError}
         affectedIssue={affectedIssue}
@@ -271,12 +274,14 @@ function HoldingsPanel({ holdings, loadError }: { holdings: Holdings | null; loa
 
 function TransactionHistory({
   transactions,
+  confirmedTransactionCount,
   holdings,
   loadError,
   affectedIssue,
   onAdd,
 }: {
   transactions: Transaction[];
+  confirmedTransactionCount: number | null;
   holdings: Holdings | null;
   loadError: string | null;
   affectedIssue: ApiErrorDetail | null;
@@ -289,7 +294,7 @@ function TransactionHistory({
           <p className="eyebrow">THEO NGÀY GIAO DỊCH VÀ THỨ TỰ GHI</p>
           <h3>Lịch sử giao dịch</h3>
         </div>
-        <span className="transaction-count">{transactions.length} giao dịch</span>
+        <span className="transaction-count">{confirmedTransactionCount === null ? "Chưa xác nhận" : `${confirmedTransactionCount} giao dịch`}</span>
       </div>
 
       {affectedIssue && (

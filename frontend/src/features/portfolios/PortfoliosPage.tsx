@@ -174,6 +174,10 @@ function PortfolioDetail({ portfolioId, csrfToken, navigate }: PortfoliosPagePro
     );
   }
 
+  const confirmedTransactionCount = Number.isSafeInteger(portfolio.transaction_count) && portfolio.transaction_count >= 0
+    ? portfolio.transaction_count
+    : null;
+
   return (
     <section className="page-section">
       <button className="back-link" type="button" onClick={() => navigate("/portfolios")}>← Tất cả danh mục</button>
@@ -202,12 +206,13 @@ function PortfolioDetail({ portfolioId, csrfToken, navigate }: PortfoliosPagePro
           </div>
           <div className="portfolio-meta-grid">
             <div className="page-card meta-card"><span className="summary-label">Đồng tiền cơ sở</span><strong>{portfolio.base_currency}</strong><span className="summary-caption">Theo hợp đồng danh mục</span></div>
-            <div className="page-card meta-card"><span className="summary-label">Giao dịch</span><strong>{portfolio.transaction_count}</strong><span className="summary-caption">{portfolio.transaction_count === 0 ? "Danh mục chưa có giao dịch" : "Đã ghi nhận"}</span></div>
+            <div className="page-card meta-card"><span className="summary-label">Giao dịch</span><strong>{confirmedTransactionCount ?? "—"}</strong><span className="summary-caption">{confirmedTransactionCount === null ? "Chưa xác nhận" : confirmedTransactionCount === 0 ? "Danh mục chưa có giao dịch" : "Đã ghi nhận"}</span></div>
             <div className="page-card meta-card"><span className="summary-label">Ngày tạo</span><strong>{formatDate(portfolio.created_at)}</strong><span className="summary-caption">Thông tin từ API</span></div>
           </div>
           <PortfolioTransactions
             portfolioId={portfolioId}
             csrfToken={csrfToken}
+            confirmedTransactionCount={confirmedTransactionCount}
             onTransactionCountConfirmed={(count) => setPortfolio((current) => current ? { ...current, transaction_count: count } : current)}
           />
         </>
