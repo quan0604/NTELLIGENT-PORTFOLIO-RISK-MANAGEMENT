@@ -49,7 +49,7 @@ Không đổi chỗ khác trong `App.tsx`.
 
 | Việc | Kết quả |
 |---|---|
-| `uv run --locked pytest` với `DATABASE_URL_TEST` (PostgreSQL 17, DB riêng) | **1009 passed**, 0 failed, 0 skipped, 20 cảnh báo, 316,75 s |
+| `uv run --locked pytest` với `DATABASE_URL_TEST` (PostgreSQL 17, DB riêng `t14_impl6_4a3f616`) | **1009 passed**, 0 failed, 0 skipped, 21 cảnh báo, 293,44 s |
 | Ba script hợp đồng | `kiem_tra_mau.py`: 24 thao tác, 148 ví dụ nhúng, 110 ví dụ trong `mau/`, **24 endpoint implemented**. `kiem_tra_rui_ro_t14.py`: thoát 0. `tinh_lai_rui_ro_t03.py`: thoát 0, mọi số khớp. |
 | Số qua HTTP (ví dụ "Đủ mẫu, chỉ số ok") | Volatility **12.22**, Sharpe **5.16**, MDD **0.50**; ô AAA–AAA 1.00. |
 | Ví dụ "Hệ số 0,80" | rho AAA–BBB **0.80**; MDD 25,00% ở ví dụ TWR 100 → 120 → 90. |
