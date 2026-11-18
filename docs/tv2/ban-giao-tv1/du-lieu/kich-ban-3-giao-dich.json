@@ -1,0 +1,4 @@
+[
+  {"type": "deposit", "trade_date": "2026-10-13", "amount": "1000.00"},
+  {"type": "buy", "trade_date": "2026-10-13", "symbol": "SPY", "quantity": "2", "price": "200.00", "fee": "0.00"}
+]
