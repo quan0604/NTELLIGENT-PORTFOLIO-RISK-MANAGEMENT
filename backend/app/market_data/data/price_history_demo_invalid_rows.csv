@@ -1,0 +1,7 @@
+symbol,session_date,close,source
+AAPL,2026-10-14,NaN,fixture
+MSFT,2026-10-15,Infinity,fixture
+SPY,2026-10-16,0,fixture
+GLD,2026-10-19,-1,fixture
+ZZZ,2026-10-14,10.00,fixture
+AAPL,2026-10-17,103.00,fixture

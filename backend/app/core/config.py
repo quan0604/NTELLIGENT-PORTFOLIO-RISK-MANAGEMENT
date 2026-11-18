@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -48,6 +48,10 @@ class Settings(BaseSettings):
 
     login_max_attempts: int = Field(default=5, ge=1)
     login_lock_minutes: int = Field(default=15, ge=1)
+
+    # Khóa Twelve Data (T11-2). Chỉ đọc từ môi trường phía server, không bao giờ nhận từ thân yêu cầu.
+    # Trống thì POST /admin/price-sync trả 503 price_provider_not_configured; khởi động không yêu cầu khóa này.
+    twelve_data_api_key: SecretStr = SecretStr("")
 
     @property
     def allowed_origin_set(self) -> frozenset[str]:

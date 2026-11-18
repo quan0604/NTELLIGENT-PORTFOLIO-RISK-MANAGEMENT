@@ -1,0 +1,66 @@
+{
+  "case": "allocation_zero_nav_weights_are_null",
+  "currency": "USD",
+  "calendar": "XNYS",
+  "as_of": "2026-10-14",
+  "events": [
+    {
+      "sequence": 1,
+      "date": "2026-10-13",
+      "type": "deposit",
+      "amount": "100.00"
+    },
+    {
+      "sequence": 2,
+      "date": "2026-10-13",
+      "type": "buy",
+      "symbol": "DEMO",
+      "quantity": "1",
+      "price": "100.00",
+      "fee": "0.00"
+    },
+    {
+      "sequence": 3,
+      "date": "2026-10-14",
+      "type": "sell",
+      "symbol": "DEMO",
+      "quantity": "1",
+      "price": "100.00",
+      "fee": "0.00"
+    },
+    {
+      "sequence": 4,
+      "date": "2026-10-14",
+      "type": "withdrawal",
+      "amount": "100.00"
+    }
+  ],
+  "assets": [
+    {
+      "symbol": "DEMO",
+      "type": "stock",
+      "sector": "Information Technology"
+    }
+  ],
+  "prices": [
+    {
+      "symbol": "DEMO",
+      "date": "2026-10-14",
+      "close": "100.00",
+      "source": "fixture"
+    }
+  ],
+  "expected": {
+    "cash": "0.00",
+    "positions": {},
+    "nav": "0.00",
+    "cash_weight_percent": null,
+    "type_weights_percent": {},
+    "sector_weights_percent": {},
+    "status": "ok"
+  },
+  "calculation": [
+    "Nạp và mua 100; sau đó bán tại 100 và rút toàn bộ 100, nên cash=0, quantity=0, NAV=0.",
+    "DEMO đã bán hết nên không xuất hiện trong phân bổ theo mã, loại hoặc ngành. Mọi tỷ trọng còn lại cần NAV làm mẫu số; NAV bằng 0 nên tỷ trọng tiền mặt là null (không phải 0%)."
+  ]
+}

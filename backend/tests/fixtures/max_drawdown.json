@@ -1,0 +1,19 @@
+{
+  "case": "max_drawdown_from_twr_index",
+  "calendar": "XNYS",
+  "twr_index": [
+    {"date": "2026-10-13", "index": "100"},
+    {"date": "2026-10-14", "index": "120"},
+    {"date": "2026-10-15", "index": "90"}
+  ],
+  "expected": {
+    "running_peaks": ["100", "120", "120"],
+    "drawdown_by_session_percent": ["0.00", "0.00", "25.00"],
+    "max_drawdown": {"value": "25.00", "unit": "percent", "status": "ok", "reason": null, "observations": 3}
+  },
+  "calculation": [
+    "Đỉnh lũy kế lần lượt là 100, 120, 120.",
+    "Độ sâu sụt giảm phiên cuối = (120 - 90) / 120 = 0,25.",
+    "Lấy độ sâu lớn nhất và nhân 100 để trả 25,00%."
+  ]
+}

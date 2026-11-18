@@ -1,0 +1,40 @@
+{
+  "ten": "Kịch bản 2: chỉ có một lần nạp, không có phiên nào trước đó",
+  "ten_danh_muc": "KB2 chi nap tien",
+  "ghi_chu": "Một lần nạp 1000 ngày 13/10, chưa có vị thế nên không dùng giá nào. Phiên đầu kỳ không có NAV đầu kỳ dương, nên TWR không tính được: twr là null với status no_data và reason no_nav_baseline, quan sát bằng 0 (theo hợp đồng, mục Kỳ chỉ có phiên cấp vốn đầu tiên). Baseline là NAV phiên liền trước (12/10), bằng 0.00.",
+  "kiem_tra": [
+    {
+      "ten": "Định giá ngày 13/10",
+      "duong_dan": "/valuation?as_of=2026-10-13",
+      "ky_vong": {
+        "data_status": "ok",
+        "price_source": null,
+        "is_simulated": false,
+        "nav": "1000.00",
+        "cash": "1000.00",
+        "missing_prices": [],
+        "missing_prices_total": 0,
+        "positions": []
+      }
+    },
+    {
+      "ten": "Hiệu suất kỳ ALL đến 13/10",
+      "duong_dan": "/performance?period=ALL&as_of=2026-10-13",
+      "ky_vong": {
+        "period": {"type": "ALL", "start": "2026-10-13", "end": "2026-10-13"},
+        "data_status": "no_data",
+        "data_reason": "no_nav_baseline",
+        "price_source": null,
+        "is_simulated": false,
+        "twr": {"value": null, "status": "no_data", "reason": "no_nav_baseline", "observations": 0},
+        "net_cash_flow_total": "1000.00",
+        "baseline": {"date": "2026-10-12", "nav": "0.00"},
+        "series": [
+          {"date": "2026-10-13", "nav": "1000.00", "net_cash_flow": "1000.00", "daily_return": null}
+        ],
+        "missing_prices": [],
+        "missing_prices_total": 0
+      }
+    }
+  ]
+}

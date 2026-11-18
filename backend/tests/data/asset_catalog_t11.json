@@ -1,0 +1,23 @@
+{
+  "catalog_version": 1,
+  "currency": "USD",
+  "note": "Danh mục thử nghiệm cho T11 (ca đối chiếu mau/dinh-gia.json). DEMO có ngành, DEMO-B không có ngành (kịch bản E). Không phải dữ liệu thị trường.",
+  "assets": [
+    {
+      "symbol": "DEMO",
+      "name": "Ma demo cho lenh mau",
+      "asset_type": "stock",
+      "sector": "Information Technology",
+      "currency": "USD",
+      "exchange": "XNYS"
+    },
+    {
+      "symbol": "DEMO-B",
+      "name": "Ma demo khong co nganh",
+      "asset_type": "stock",
+      "sector": null,
+      "currency": "USD",
+      "exchange": "XNYS"
+    }
+  ]
+}

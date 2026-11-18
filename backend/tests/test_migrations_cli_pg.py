@@ -28,7 +28,8 @@ from tests.conftest import (
 
 pytestmark = pytest.mark.postgres
 
-FIVE_TABLES = {"users", "sessions", "risk_profiles", "portfolios", "audit_logs"}
+CORE_TABLES = {"users", "sessions", "risk_profiles", "portfolios", "audit_logs"}
+ALL_TABLES = CORE_TABLES | {"assets", "transactions", "price_sync_runs", "price_history"}
 
 
 @pytest.fixture
@@ -55,7 +56,7 @@ def test_upgrade_downgrade_upgrade_runs_clean(fresh_schema: tuple[object, str]) 
         cfg.attributes["connection"] = conn
         command.upgrade(cfg, "head")
         conn.commit()
-    assert _tables(engine) == FIVE_TABLES
+    assert _tables(engine) == ALL_TABLES
 
     with engine.connect() as conn:  # type: ignore[attr-defined]
         cfg = _alembic_config()
@@ -69,7 +70,7 @@ def test_upgrade_downgrade_upgrade_runs_clean(fresh_schema: tuple[object, str]) 
         cfg.attributes["connection"] = conn
         command.upgrade(cfg, "head")
         conn.commit()
-    assert _tables(engine) == FIVE_TABLES
+    assert _tables(engine) == ALL_TABLES
 
 
 def test_migration_matches_orm_models(fresh_schema: tuple[object, str]) -> None:

@@ -15,6 +15,10 @@ class HealthResponse(BaseModel):
     status: Literal["ok"]
 
 
+# Khớp info.version của docs/hop-dong/openapi.yaml (hợp đồng hiện hành). Đổi khi hợp đồng đổi.
+API_VERSION = "0.1.0-t02"
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -24,7 +28,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         check_startup_configuration(current)
         yield
 
-    app = FastAPI(title="Intelligent Portfolio & Risk Management", lifespan=lifespan)
+    app = FastAPI(title="Intelligent Portfolio & Risk Management", version=API_VERSION, lifespan=lifespan)
     # Middleware được thêm sau nằm ngoài. RequestIdMiddleware phải ngoài cùng để lỗi bắt được có request_id.
     app.add_middleware(UnhandledErrorMiddleware)
     app.add_middleware(RequestIdMiddleware)
