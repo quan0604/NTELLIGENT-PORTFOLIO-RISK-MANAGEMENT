@@ -40,29 +40,10 @@ MISSING_ID = "00000000-0000-4000-8000-000000000000"
 FIXTURE = "fixture"
 
 DATA = json.loads(MAU.read_text(encoding="utf-8"))
-EXAMPLES: dict[str, dict[str, Any]] = {example["name"]: example for example in DATA["examples"]}
 OK_EXAMPLES = [example for example in DATA["examples"] if example["operationId"] == "getRisk" and example["status"] == 200]
 ERROR_EXAMPLES = [example for example in DATA["examples"] if example["operationId"] == "getRisk" and example["status"] != 200]
-# Ví dụ minh họa 21 mã: engine giữ nguyên hành vi T15 nên hai trường dưới đây lệch ví dụ; xem test riêng.
-MINH_HOA = "Hơn 20 mã nắm giữ: lấy 20 mã lớn nhất, symbols_total là 21"
-# Năm ví dụ dựng từ fixture T15 có kỳ 1M do TV3 đặt sẵn (bắt đầu 14/10). Hợp đồng T14 dùng kỳ của T11 (lùi một
-# tháng dương lịch rồi kẹp về ngày giao dịch đầu), nên period.start của runtime là 13/10. Các trường khác so đủ.
-PERIOD_CONFLICT = {
-    "Đủ mẫu, chỉ số ok",
-    "Thiếu một giá làm data_status là missing_prices",
-    "Phương sai bằng 0 với đủ 20 quan sát",
-    "Cặp có 19 quan sát chưa đủ ngưỡng",
-    "Cặp đứng yên đủ 20 quan sát, hệ số không xác định",
-}
-
-
-def without_period(value: Any) -> Any:
-    """Bỏ mọi trường `period` (lặp ở cấp phản hồi, từng chỉ số, từng ô) để so phần còn lại."""
-    if isinstance(value, dict):
-        return {key: without_period(item) for key, item in value.items() if key != "period"}
-    if isinstance(value, list):
-        return [without_period(item) for item in value]
-    return value
+# Phép so 18 ví dụ getRisk 200 chỉ thay portfolio_id của ví dụ bằng mã danh mục vừa tạo; không bỏ qua trường nào khác.
+IGNORED_FIELDS = frozenset({"portfolio_id"})
 
 
 # ----------------------------------------------------------------- dựng thế giới thử
@@ -246,14 +227,10 @@ def scenario(name: str) -> dict[str, Any]:
 
 
 def request_params(example: dict[str, Any]) -> tuple[str | None, str]:
+    """Tham số yêu cầu lấy từ chính ví dụ (tham_so.as_of) để tái hiện đúng kỳ."""
     params = example.get("tham_so") or {}
     period = example["response"]["period"]["type"] if example["status"] == 200 else None
-    as_of = params.get("as_of")
-    # Fixture cấp vốn lại không có giá ngày 16–19/10, nên mặc định (phiên mới nhất có giá) là 15/10; hợp đồng lấy
-    # phiên cuối của fixture là 19/10. Gửi tường minh để dựng đúng kỳ của ví dụ.
-    if example["name"].startswith("Kỳ bắc qua cấp vốn lại"):
-        as_of = example["response"]["as_of"]
-    return as_of, period or "ALL"
+    return params.get("as_of"), period or "ALL"
 
 
 def assert_example(response: Any, example: dict[str, Any], portfolio_id: str | None) -> None:
@@ -264,15 +241,16 @@ def assert_example(response: Any, example: dict[str, Any], portfolio_id: str | N
         assert body["error"]["code"] == expected["error"]["code"], example["name"]
         assert body["error"]["details"] == expected["error"]["details"], example["name"]
         return
+    ignored = set()
     if portfolio_id is not None:
         expected["portfolio_id"] = portfolio_id
+        ignored.add("portfolio_id")
+    assert ignored == IGNORED_FIELDS, example["name"]
     assert response.json() == expected, example["name"]
 
 
 # ----------------------------------------------------------------- ví dụ 200
-@pytest.mark.parametrize(
-    "example", [example for example in OK_EXAMPLES if example["name"] != MINH_HOA], ids=lambda e: e["name"]
-)
+@pytest.mark.parametrize("example", OK_EXAMPLES, ids=lambda e: e["name"])
 def test_get_risk_matches_examples(
     example: dict[str, Any],
     new_client: Callable[..., TestClient],
@@ -294,50 +272,7 @@ def test_get_risk_matches_examples(
     if as_of is not None:
         query += f"&as_of={as_of}"
     body = world.client.get(f"/api/v1/portfolios/{pid}/risk{query}")
-    if example["name"] in PERIOD_CONFLICT:
-        assert body.status_code == 200, body.text
-        expected = copy.deepcopy(example["response"])
-        expected["portfolio_id"] = pid
-        assert without_period(body.json()) == without_period(expected), example["name"]
-        assert body.json()["period"]["start"] == "2026-10-13"
-        assert expected["period"]["start"] == "2026-10-14"
-        return
     assert_example(body, example, pid)
-
-
-def test_get_risk_example_21_symbols_matches_achievable_fields(
-    new_client: Callable[..., TestClient], db_session: Session, clock: FakeClock
-) -> None:
-    """Ví dụ minh họa 21 mã: so các trường dựng được, ghi rõ hai trường lệch do engine T15.
-
-    Hợp đồng ghi max_drawdown là insufficient_data/insufficient_observations/0, nhưng engine T15/T12 trả
-    no_data/no_nav_baseline/0 khi kỳ không có lợi suất hợp lệ (risk.py không đổi). Ô tương quan của ví dụ được
-    tính trên một phiên duy nhất (observations 0, missing rỗng), không dựng được với lịch XNYS thật.
-    """
-    example = EXAMPLES[MINH_HOA]
-    world = World(new_client, db_session, clock)
-    world.at(example["response"]["as_of"])
-    pid = world.portfolio()
-    data = scenario(MINH_HOA)
-    world.post_events(pid, data["events"])
-    world.prices(data["prices"])
-
-    body = world.client.get(f"/api/v1/portfolios/{pid}/risk?period=1M").json()
-    expected = copy.deepcopy(example["response"])
-    expected["portfolio_id"] = pid
-
-    assert body["as_of"] == expected["as_of"]
-    assert without_period(body["concentration"]) == without_period(expected["concentration"])
-    assert without_period(body["correlation"]) == without_period(expected["correlation"])
-    assert body["missing_prices"] == expected["missing_prices"]
-    # Lệch đã biết, giữ nguyên hành vi T11/T15:
-    # - kỳ 1M theo lịch T11 (11/12) khác kỳ 20 phiên của ví dụ (14/10);
-    # - MDD của engine là no_data/no_nav_baseline thay vì insufficient_data.
-    assert body["period"]["start"] == "2026-11-12"
-    assert expected["period"]["start"] == "2026-10-14"
-    assert body["metrics"]["max_drawdown"]["status"] == "no_data"
-    assert body["metrics"]["max_drawdown"]["reason"] == "no_nav_baseline"
-    assert expected["metrics"]["max_drawdown"]["status"] == "insufficient_data"
 
 
 # ----------------------------------------------------------------- ví dụ lỗi

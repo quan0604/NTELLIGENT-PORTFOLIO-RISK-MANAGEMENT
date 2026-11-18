@@ -53,29 +53,29 @@ Không đổi chỗ khác trong `App.tsx`.
 | Ba script hợp đồng | `kiem_tra_mau.py`: 24 thao tác, 148 ví dụ nhúng, 110 ví dụ trong `mau/`, **24 endpoint implemented**. `kiem_tra_rui_ro_t14.py`: thoát 0. `tinh_lai_rui_ro_t03.py`: thoát 0, mọi số khớp. |
 | Số qua HTTP (ví dụ "Đủ mẫu, chỉ số ok") | Volatility **12.22**, Sharpe **5.16**, MDD **0.50**; ô AAA–AAA 1.00. |
 | Ví dụ "Hệ số 0,80" | rho AAA–BBB **0.80**; MDD 25,00% ở ví dụ TWR 100 → 120 → 90. |
-| Ví dụ getRisk 200 | 12/18 khớp toàn bộ; 6/18 lệch `period.start` (trong đó 1/18 lệch thêm trạng thái MDD) — xem mục 5. |
-| Kiểm âm | Đổi `volatility.value` của ví dụ "Đủ mẫu" thành `99.99` trên tệp repo: 1 failed (đúng ca đó), 16 passed. Khôi phục `git checkout`: 17 passed. |
+| Ví dụ getRisk 200 | **18/18 khớp toàn bộ** phản hồi runtime; chỉ thay `portfolio_id` bằng mã danh mục vừa tạo (T14-IMP-6). |
+| Kiểm âm T14-IMP-6 | Đổi `max_drawdown.reason` của ví dụ "Hơn 20 mã nắm giữ" thành `insufficient_observations`: **1 failed** (đúng ca đó), 26 passed; khôi phục: **27 passed**. |
 | Frontend | `npm run build` thoát 0; `npm test` 12 passed, 0 failed (3 tệp). |
 | `backend/app/analytics/**` so với `0c6c39a` | `git diff --stat` rỗng (giống từng byte). |
 
 ### 18 ví dụ getRisk 200
 
-Mỗi ca dựng sổ bằng API thật và giá bằng SQL, rồi so toàn bộ phản hồi với ví dụ (trừ `portfolio_id` được thay bằng mã danh mục vừa tạo). Số trường là số lá của JSON ví dụ.
+Mỗi ca dựng sổ bằng API thật và giá bằng SQL, rồi so toàn bộ phản hồi với ví dụ; trường duy nhất được thay là `portfolio_id` (bằng mã danh mục vừa tạo), có assert riêng. Số trường là số lá của JSON ví dụ.
 
 | Ví dụ | Kịch bản dùng | Số trường so | Kết quả |
 |---|---|---|---|
-| Đủ mẫu, chỉ số ok | fixture `risk_sharpe_nonzero_mean_20` | 93 | khớp trừ `period.start` |
-| Thiếu một giá làm data_status là missing_prices | fixture `risk_metrics_missing_gap_20_positive_variance` | 97 | khớp trừ `period.start` |
-| Phương sai bằng 0 với đủ 20 quan sát | fixture `risk_metrics_missing_gap_20` | 97 | khớp trừ `period.start` |
-| Cặp có 19 quan sát chưa đủ ngưỡng | fixture `pearson_missing_gap_19` | 145 | khớp trừ `period.start` |
-| Cặp đứng yên đủ 20 quan sát, hệ số không xác định | fixture `pearson_missing_gap_20_stationary` | 145 | khớp trừ `period.start` |
+| Đủ mẫu, chỉ số ok | fixture `risk_sharpe_nonzero_mean_20` | 93 | khớp |
+| Thiếu một giá làm data_status là missing_prices | fixture `risk_metrics_missing_gap_20_positive_variance` | 97 | khớp |
+| Phương sai bằng 0 với đủ 20 quan sát | fixture `risk_metrics_missing_gap_20` | 97 | khớp |
+| Cặp có 19 quan sát chưa đủ ngưỡng | fixture `pearson_missing_gap_19` | 145 | khớp |
+| Cặp đứng yên đủ 20 quan sát, hệ số không xác định | fixture `pearson_missing_gap_20_stationary` | 145 | khớp |
 | Hệ số 0,80 giữa hai mã | fixture `pearson_nonunit_correlation_20` + sổ giả định 1+1 | 137 | khớp |
 | Danh mục chưa có giao dịch | fixture `portfolio_no_transactions` | 61 | khớp |
 | Chỉ có tiền mặt | kịch bản tiền mặt (nạp 250) | 61 | khớp |
 | MDD 25,00%: TWR 100 → 120 → 90 | kịch bản MDD 25 | 93 | khớp |
 | Giá đứng yên kèm nạp và rút: TWR 0,00% | fixture `twr_flat_price` + giá DEMO 13/10 | 93 | khớp |
 | NAV bằng 0 sau khi rút hết | fixture `period_boundary_recapitalization`, giá đến 15/10 | 61 | khớp |
-| Hơn 20 mã nắm giữ: lấy 20 mã lớn nhất, symbols_total là 21 | kịch bản 21 mã | 4.701 | khớp trừ `period.start` và trạng thái MDD |
+| Hơn 20 mã nắm giữ: lấy 20 mã lớn nhất, symbols_total là 21 | kịch bản 21 mã | 4.701 | khớp |
 | Kỳ bắc qua cấp vốn lại: MDD không tính được vì NAV đầu kỳ bằng 0 | fixture `period_boundary_recapitalization`, `as_of` tường minh 19/10 | 61 | khớp |
 | as_of trước giao dịch đầu: sổ rỗng tại ngày chốt | fixture `portfolio_no_transactions`, `as_of` 12/10 | 61 | khớp |
 | as_of bỏ trống: lấy phiên mới nhất có giá | fixture `twr_flat_price` + giá DEMO 13/10 | 93 | khớp |
@@ -85,9 +85,9 @@ Mỗi ca dựng sổ bằng API thật và giá bằng SQL, rồi so toàn bộ 
 
 ## 5. Khác biệt với hợp đồng và điểm mở
 
-1. **`period.start` của năm ví dụ dựng từ fixture T15.** Năm ví dụ 1M ("Đủ mẫu, chỉ số ok", "Thiếu một giá…", "Phương sai bằng 0…", "Cặp có 19 quan sát…", "Cặp đứng yên…") ghi `period.start = 2026-10-14`; đó là kỳ 20 phiên do fixture T15 đặt sẵn. Hợp đồng T14 dùng `Period` của T11 (lùi một tháng dương lịch rồi kẹp về ngày giao dịch đầu), nên runtime trả `2026-10-13`. Cùng lý do, ví dụ "Hơn 20 mã nắm giữ" ghi `2026-10-14` còn runtime trả `2026-11-12` (ngày giao dịch đầu, sau ngày bắt đầu theo lịch). Các chỉ số, `observations` và tỷ trọng vẫn khớp ví dụ. Đây là mâu thuẫn giữa kỳ ghi trong fixture T15 và `Period` của T11, không sửa được ở lớp API mà không đổi hành vi kỳ dùng chung; cần DO chốt sửa ví dụ hay chấp nhận.
-2. **MDD của ví dụ "Hơn 20 mã nắm giữ".** Hợp đồng ghi `insufficient_data` / `insufficient_observations` / 0; engine T15/T12 trả `no_data` / `no_nav_baseline` / 0 cho kỳ không có lợi suất hợp lệ (`calculate_risk_metrics` giữ nguyên `max_drawdown` của T12). Giữ nguyên engine; ghi cả hai nguồn.
-3. **Kỳ cấp vốn lại của ví dụ "NAV bằng 0 sau khi rút hết".** Fixture không có giá ngày 16–19/10, nên mặc định (phiên mới nhất có giá) là 15/10; để khớp ví dụ, test gửi tường minh `as_of=2026-10-15` cho ca "NAV bằng 0" và `as_of=2026-10-19` cho ca "Kỳ bắc qua cấp vốn lại". Không đổi mã.
+1. **`period.start` của sáu ví dụ — đã sửa trong T14-IMP-6.** Runtime đúng, giữ nguyên. Năm ví dụ 1M dựng từ fixture T15 ghi `period.start = 2026-10-14` (kỳ 20 phiên do fixture đặt), trong khi hợp đồng dùng `Period` của T11 (lùi một tháng dương lịch rồi kẹp về ngày giao dịch đầu) nên runtime trả `2026-10-13`; ví dụ "Hơn 20 mã nắm giữ" ghi `2026-10-14` trong khi giao dịch đầu của kịch bản là `2026-11-12`. Sáu ví dụ đã được sửa để mọi trường `period.start` (cấp phản hồi, từng chỉ số, từng tỷ trọng, từng ô tương quan, `by_symbol`, `by_sector`) bằng giá trị runtime thật. Không đổi engine, `Period`, `AsOf` hay mã API.
+2. **MDD của ví dụ "Hơn 20 mã nắm giữ" — đã sửa trong T14-IMP-6.** Ví dụ cũ ghi `insufficient_data` / `insufficient_observations` / 0; engine T15/T12 trả `no_data` / `no_nav_baseline` / 0 cho kỳ không có lợi suất hợp lệ và không bắc qua điểm cấp vốn lại, đúng nhánh "không có lợi suất hợp lệ" của mô tả getRisk. Ví dụ đã đổi sang `no_data` / `no_nav_baseline` / 0; Volatility và Sharpe của ví dụ giữ nguyên.
+3. **`tham_so` của hai ví dụ cấp vốn lại — đã thêm trong T14-IMP-6.** Ví dụ "NAV bằng 0 sau khi rút hết" có `tham_so.as_of = 2026-10-15`, ví dụ "Kỳ bắc qua cấp vốn lại" có `tham_so.as_of = 2026-10-19`. Test lấy `as_of` từ chính `tham_so` của ví dụ, không viết cứng; nhờ vậy hai ví dụ tái hiện được mà không cần quy ước riêng trong test.
 4. **Chưa chạy trình duyệt thật.** Trang quản trị mới kiểm bằng `renderToStaticMarkup` (SSR) và build; chưa bấm thử trên trình duyệt với API chạy thật. Ca đề xuất cho T14-QAC-3: mở `/admin` bằng tài khoản admin và tài khoản thường, kiểm 403, phân trang, lọc, và trạng thái giá.
 5. **Không thêm endpoint đọc danh mục hay giao dịch cho admin**, đúng phạm vi.
 
