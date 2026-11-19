@@ -83,6 +83,8 @@ erDiagram
         numeric amount
         numeric fee
         text note
+        text idempotency_key "thiết kế, nullable"
+        text request_fingerprint "thiết kế, nullable"
         uuid created_by FK
         timestamptz created_at
     }
@@ -103,6 +105,8 @@ erDiagram
         text status "running | success | partial | failed"
         timestamptz started_at
         timestamptz finished_at
+        date requested_start "null với nạp CSV"
+        date requested_end "null với nạp CSV"
         int symbols_requested
         int records_upserted
         int records_rejected
@@ -199,7 +203,11 @@ Sổ giao dịch, **chỉ thêm**, không sửa tại chỗ trong bản cốt l�
 | `sequence` | `UNIQUE (portfolio_id, sequence)`. Cấp phát dưới khóa danh mục. Giữ thứ tự ghi cho các giao dịch cùng ngày. |
 | `type` | `deposit`, `withdrawal`, `buy`, `sell`, `fee`, `dividend`. |
 | `asset_id` | Khóa ngoại tới `assets`. |
-| `quantity`, `price`, `amount`, `fee` | `NUMERIC(24,8)`. Không dùng `float`. |
+| `quantity`, `price`, `amount`, `fee` | `NUMERIC(24,8)`. Không dùng `float`. API giới hạn chặt hơn cột: `quantity` tối đa 6 chữ số thập phân, `price` 4, `amount` 2, `fee` 2, phần nguyên tối đa 12 chữ số. Cột giữ được cả hai. Cột `NUMERIC(24,8)` rộng hơn giới hạn API để chừa chỗ cho thay đổi sau; API chặt hơn cột là chủ đích. |
+| `idempotency_key` | **Thiết kế, nullable.** Khóa do header `Idempotency-Key` gửi lên, 8–64 ký tự `[A-Za-z0-9_-]`. `UNIQUE (portfolio_id, idempotency_key)` dạng chỉ mục từng phần với `WHERE idempotency_key IS NOT NULL`, nên giao dịch không gửi khóa không bị ràng buộc. |
+| `request_fingerprint` | **Thiết kế, nullable.** Băm của nội dung yêu cầu đã chuẩn hóa, lưu cùng `idempotency_key`. Cùng khóa, cùng băm: trả kết quả cũ (201, `Idempotent-Replayed: true`). Cùng khóa, khác băm: 409 `idempotency_key_reused`. |
+
+Hai cột `idempotency_key` và `request_fingerprint` và chỉ mục trên là **thiết kế**. Migration do T08 viết, chưa có trong `backend/migrations/`.
 
 Ràng buộc `CHECK` theo loại, để cơ sở dữ liệu tự chặn dữ liệu sai dù API có lỗi:
 
@@ -228,6 +236,8 @@ Không có cột "số dư" hay "số lượng nắm giữ" trong bảng này. S
 ### `price_sync_runs`
 
 Một dòng cho mỗi lần đồng bộ hoặc nạp CSV: nguồn, số bản ghi cập nhật, số bản ghi bị từ chối, danh sách mã/ngày thiếu (`missing`) và lỗi gần nhất. Cho phép chạy lại khi `failed` hoặc `partial`.
+
+`requested_start` và `requested_end` là khoảng ngày phiên yêu cầu của lần gọi API, cho phép `NULL`, và luôn `NULL` với nạp CSV. Hai cột này do T11 thêm bằng migration mới, chưa có trong migration 0002.
 
 ### `audit_logs`
 

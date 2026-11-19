@@ -95,6 +95,45 @@ sequenceDiagram
 - `sequence` tăng theo từng danh mục, thứ tự tính toán là `(trade_date, sequence)`.
 - Chi phí phát lại chấp nhận được với quy mô đồ án. Tối ưu (chỉ phát lại từ ngày bị ảnh hưởng) để sau nếu cần.
 
+#### 3.1.1 Kiểm tra ngày giao dịch
+
+Ngày giao dịch được kiểm tra **trước** khi khóa danh mục, ở lớp nghiệp vụ, để yêu cầu chắc chắn sai không chiếm khóa hàng:
+
+1. Mọi loại: ngày không được sau ngày hiện tại theo giờ New York (`in_future`), không được trước `2015-01-01` (`out_of_range`). Lỗi trả 422 `validation_error` với chi tiết tương ứng. Ngày hôm nay được nhận nếu là phiên.
+2. Chỉ `buy` và `sell`: ngày phải là phiên giao dịch của lịch XNYS (NYSE), dựng bằng thư viện `exchange_calendars`. Cuối tuần, ngày nghỉ của sàn (ví dụ Ngày Lao động 2026-09-07) trả 422 `validation_error` với chi tiết `non_trading_session`.
+
+Các loại khác (`deposit`, `withdrawal`, `fee`, `dividend`) nhận mọi ngày hợp lệ và giữ ngày gốc. Theo quy ước T03 mục 3.1 (`docs/tv3/quy-uoc-tinh.md`):
+
+- Nạp và rút ngoài lịch XNYS là dòng vốn ngoài. Chúng giữ ngày gốc và được ghi nhận vào NAV ở phiên XNYS kế tiếp, nên `F_t` của phiên đó đã gồm chúng.
+- Phí và cổ tức là nội bộ, không phải dòng vốn (`F_t = 0`). Tác động tiền mặt của chúng cũng được tính vào NAV ở phiên XNYS kế tiếp.
+
+Thư viện `exchange_calendars` cung cấp lịch phiên, nên backend không tự giữ danh sách ngày nghỉ. Thư viện chưa có trong `backend/pyproject.toml`; T08 thêm khi triển khai. Tài liệu này chỉ ghi tên.
+
+Kiểm tra này không thay thế việc phát lại. Một ngày hợp lệ vẫn có thể làm số dư âm ở mốc sự kiện sau đó, và khi đó trả 409 như trên. Kiểm tra số dư được thực hiện ở mỗi mốc sự kiện theo `(trade_date, sequence)`, và `details[].trade_date` của 409 là ngày gốc của sự kiện gây âm.
+
+#### 3.1.2 Khóa gửi lại và trường hợp biên
+
+- **Phạm vi và tuần tự.** Khóa theo danh mục. Hai yêu cầu cùng khóa chạy tuần tự dưới khóa hàng `portfolios`. Nếu vẫn vi phạm UNIQUE `(portfolio_id, idempotency_key)`, server đọc lại khóa rồi trả replay hoặc `idempotency_key_reused`, không bao giờ 500.
+- **Khóa không bị tiêu thụ.** Yêu cầu bị từ chối (422, 404, hoặc 409 do số dư) không lưu khóa. Chỉ giao dịch đã ghi mới lưu `idempotency_key` và `request_fingerprint`.
+- **Chuẩn hóa nội dung.** `request_fingerprint` là SHA-256 của JSON chuẩn hóa: khóa sắp thứ tự, không khoảng trắng; trường vắng và `null` coi như nhau; giá trị chuỗi giữ nguyên từng ký tự, nên `"5"` và `"5.00"` là hai nội dung khác nhau.
+- **Giá thiếu.** Giá thiếu không chặn việc ghi giao dịch. Phần đó được xử lý ở định giá (T11), theo `missing_prices`.
+
+#### 3.1.3 Giới hạn giá trị lệnh
+
+Với `buy` và `sell`, tích `quantity × price` phải từ 0,01 đến 1.000.000.000.000 USD, cả hai biên đều hợp lệ. Ngoài khoảng, server trả 422 `validation_error` với chi tiết `field: quantity`, `code: out_of_range`.
+
+Đây là kiểm tra của server. Schema JSON không kiểm được tích của hai trường, nên `TransactionCreate` chỉ kiểm từng trường (định dạng và số chữ số thập phân).
+
+Chỉ đầu vào (`quantity`, `price`) được lưu, và chúng nằm trong `NUMERIC(24,8)`. Tích, tiền mặt và giá vốn không được lưu; engine giữ bằng `Decimal`, không dùng `float`.
+
+#### 3.1.4 Trường nhận lỗi 409
+
+Engine trả giao dịch đầu tiên làm số dư âm, có thể là một dòng cũ khi chèn lùi ngày. API không dùng dòng đó để chọn `field`. `details[0].field` luôn là một trường có trong thân yêu cầu vừa gửi, chọn theo loại giao dịch đang gửi: `amount` cho `withdrawal` và `fee`; `quantity` cho `buy` (thiếu tiền) và `sell` (thiếu số lượng); `fee` cho `sell` khi phí lớn hơn tiền thu về và tiền mặt không đủ. Thông tin dòng bị ảnh hưởng đi riêng trong `trade_date`, `sequence`, `transaction_id` và `shortfall` để giao diện hiện bên ngoài ô nhập.
+
+#### 3.1.5 Ngày chốt của bảng nắm giữ
+
+`GET /holdings` chỉ cần sổ, không cần giá. `as_of` là ngày dương lịch bất kỳ, mặc định là ngày hiện tại theo giờ New York. Server phát lại mọi giao dịch có `trade_date` nhỏ hơn hoặc bằng `as_of` theo ngày gốc, nên giao dịch vừa ghi, kể cả nạp, rút, phí, cổ tức ngày nghỉ, luôn có mặt. Danh mục trống trả tiền mặt 0 và `positions` rỗng. Khác với `/valuation`, nơi `as_of` là phiên có giá và tiền ngày nghỉ được tính vào phiên XNYS kế tiếp.
+
 ### 3.2 Đọc hiệu suất và rủi ro (T11, T14)
 
 ```mermaid
@@ -119,11 +158,16 @@ sequenceDiagram
 
 Phản hồi phân tích luôn mang đủ: **giá trị, đơn vị, ngày chốt, kỳ tính, nguồn giá, trạng thái dữ liệu và lý do** khi chưa tính được. Khi thiếu giá, `missing_prices` liệt kê từng cặp mã và ngày bị ảnh hưởng. Quy ước đầy đủ nằm ở [openapi.yaml](../hop-dong/openapi.yaml).
 
+Luồng đọc không gọi nhà cung cấp giá: mọi giá lấy từ `price_history` đã lưu.
+
+**Ngày chốt và kỳ tính.** `as_of` không phải phiên XNYS thì lùi về phiên gần nhất trước đó, và phản hồi ghi phiên đã dùng. Ngày sau hôm nay theo giờ New York bị từ chối (422 `in_future`). Kỳ tính kết thúc tại `as_of`. `start` theo lịch: `1M`, `3M`, `6M`, `1Y` lùi 1, 3, 6, 12 tháng dương lịch (kẹp về cuối tháng nếu tháng đích ngắn hơn), `YTD` là 01/01 của năm `as_of`, `ALL` là giao dịch đầu tiên. `start` hiệu lực = max(`start` theo lịch, giao dịch đầu tiên), trả trong `period.start`. Mẫu số lợi suất đầu kỳ là NAV của phiên XNYS ngay trước `start` hiệu lực, trả trong `baseline`; `baseline` là `null` khi không có phiên nào như vậy. Với `as_of = 2026-10-15` và danh mục mở từ 13/10, `1M`, `3M`, `6M`, `1Y`, `YTD` và `ALL` đều có `start` hiệu lực 13/10, và `baseline` là phiên 12/10 với NAV 0,00. Các mốc theo lịch 15/09 (1M) và 15/07 (3M) không xuất hiện trong phản hồi.
+
 ### 3.3 Đồng bộ giá (T11)
 
 ```mermaid
 flowchart LR
-    ADMIN["Quản trị viên<br/>POST /admin/price-sync<br/>hoặc nạp CSV"] --> SVC["Dịch vụ đồng bộ"]
+    ADMIN["Quản trị viên<br/>POST /admin/price-sync"] --> SVC["Dịch vụ đồng bộ"]
+    CLI["Nhà vận hành<br/>lệnh nạp CSV (CLI, không có route)"] --> SVC
     SVC --> RUN["Tạo price_sync_runs<br/>status = running"]
     SVC --> ADP{"Nguồn"}
     ADP -->|"csv"| CSV["Bộ nhập CSV<br/>offline"]
@@ -134,6 +178,10 @@ flowchart LR
 ```
 
 Nạp lại cùng bộ giá không tăng số bản ghi vì khóa duy nhất theo mã và ngày phiên. Giá sửa lại được cập nhật. Lỗi nguồn giá làm `status = failed` hoặc `partial`, có thể chạy lại.
+
+Thân yêu cầu có thể là `{}`. Khi bỏ cả `start` và `end`, khoảng đồng bộ là mặc định theo từng mã: `end` là `expected_session_date`, `start` là ngày sau phiên đã có giá mới nhất của mã (hoặc một năm trước `end` nếu mã chưa có giá), nên `requested_start` và `requested_end` của lần chạy là `null`. Chỉ cho một trong hai thì trả 422.
+
+Chỉ một lần đồng bộ chạy tại một thời điểm. Khi đang có lần `running`, `POST /admin/price-sync` trả 409 `sync_already_running` và không tạo lần mới. Thiếu khóa `TWELVE_DATA_API_KEY` thì trả 503 `price_provider_not_configured` và không ghi gì vào `price_sync_runs`. Nạp CSV là lệnh CLI, không có route HTTP, nhưng vẫn ghi một dòng `price_sync_runs` với `trigger = manual_csv`. `GET /prices/status` cho biết `latest_session_date`, phiên kỳ vọng và `is_stale`.
 
 ## 4. TV2 cung cấp gì, nhận gì
 
