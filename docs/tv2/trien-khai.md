@@ -191,7 +191,7 @@ T17-IMP-4 thêm giới hạn số lần băm chạy đồng thời (`LOGIN_HASH_
 
 | Dịch vụ | Đỉnh CPU | Đỉnh bộ nhớ | CPU giới hạn | Bộ nhớ giới hạn |
 |---|---|---|---|---|
-| backend | 76,80% | 303,8 MiB | 1,50 | **768M** (T17-IMP-4) |
+| backend | 76,80% | 303,8 MiB | 1,50 | **1024M** |
 | maintenance | 75,51% (lúc khởi động) | 52,5 MiB | 1,50 | 128M |
 | postgres | 5,68% | 46,4 MiB | 0,50 | 256M |
 | edge | 3,53% | 19,0 MiB | 0,25 | 64M |
@@ -200,7 +200,7 @@ T17-IMP-4 thêm giới hạn số lần băm chạy đồng thời (`LOGIN_HASH_
 
 Giá trị nằm ở `deploy.resources.limits` trong [deploy/compose.yaml](../../deploy/compose.yaml); đã kiểm `docker inspect` thấy `HostConfig.Memory`/`NanoCpus` đúng. Bộ nhớ làm tròn lên mốc 64/128/256/512 MiB để chừa chỗ cho lúc khởi động (PostgreSQL, migrate). So với T17-IMP-2, `maintenance` tăng CPU từ 1,00 lên 1,50 vì đỉnh đo được 75,51%; các giới hạn khác giữ nguyên và vẫn đủ (backend 303,8 MiB < 512M).
 
-**Trần bộ nhớ backend đổi 512M → 768M ở T17-IMP-4.** Đo lại theo tải đăng nhập đồng thời (mục 8.12): đỉnh 450 MiB với `LOGIN_HASH_CONCURRENCY=1` và `WEB_CONCURRENCY=2` (bốn lần băm Argon2id 64 MiB chồng nhau là 512M không đủ chỗ). Quy tắc đỉnh ×1,5 làm tròn lên: 450 × 1,5 = 675 → **768M**. Các giới hạn khác không đổi.
+**Trần bộ nhớ backend đổi 512M → 768M ở T17-IMP-4.** Đo lại theo tải đăng nhập đồng thời (mục 8.12): đỉnh 450 MiB với `LOGIN_HASH_CONCURRENCY=1` và `WEB_CONCURRENCY=2` (bốn lần băm Argon2id 64 MiB chồng nhau là 512M không đủ chỗ). Quy tắc đỉnh ×1,5 làm tròn lên: 450 × 1,5 = 675 → **768M**. Các giới hạn khác không đổi. Trần này sau đó được nâng lên **1024M**, xem mục 8.14.
 
 ### 8.4. Cảnh báo build
 
@@ -351,11 +351,11 @@ Cùng phép đo trên `d8d11e6` (trước T17-IMP-3, chưa có bảng `login_att
 
 **Kiểm âm.** Bỏ tạm giới hạn (đặt `LOGIN_HASH_CONCURRENCY=80`, tức mỗi tiến trình nhận gần như mọi yêu cầu) trên stack đã sửa với trần 768M, 100 yêu cầu cho email chưa đăng ký: **15 × 500** (toàn bộ là `TimeoutError`), 70 lỗi `RemoteDisconnected`, một worker bị thay (`16` → `1107`), đỉnh bộ nhớ 767,9 MiB. Đặt lại `LOGIN_HASH_CONCURRENCY=1` rồi đo lại: 5 × 401 + 95 × 429, 0 5xx, đỉnh 430,0 MiB. Như vậy chính giới hạn băm chặn lỗi, không phải việc nâng trần bộ nhớ.
 
-Kiểm âm ở mức test: bỏ `with login_slot(...)` trong endpoint rồi chạy lại `tests/test_login_concurrency_pg.py` → **3 failed** (hai ca cạn pool trả 500, ca đếm số lần băm chồng nhau đạt 15 > 2); khôi phục → 5 passed.
+Kiểm âm ở mức test: thay `with login_slot(settings):` trong `backend/app/api/v1/auth.py` bằng `if True:` rồi chạy `tests/test_login_concurrency_pg.py` → **2 failed, 3 passed**: `test_connection_pool_smaller_than_burst_returns_only_401_and_429[unknown]` (một yêu cầu trả 500 do hết thời gian chờ kết nối) và `test_hash_slots_limit_concurrent_password_hashes` (số lần băm chồng nhau đạt 15, giới hạn là 2). Hai ca `[active]` và `[inactive]` vẫn xanh. Với tài khoản có thật, yêu cầu được xếp hàng ở khóa hàng người dùng (`FOR UPDATE`) trước khi băm nên không chồng nhau; ca `[inactive]` cũng không bắt được trong lần kiểm này và nguyên nhân chưa được xác minh. Khôi phục bằng `git checkout` → 5 passed.
 
 **Độ trễ một lần đăng nhập** (20 lần tuần tự, mỗi lần một email khác nhau để không bị khóa): trung vị trước sửa **106,3 ms** (email chưa đăng ký) và **107,2 ms** (tài khoản thật); sau sửa **108,2 ms** (+1,8 %) và **111,1 ms** (+3,6 %) — dưới mức 20 %.
 
-**Cách đổi và hướng dẫn khi tải cao.** Giữ `LOGIN_HASH_CONCURRENCY=1` với trần 768M. Muốn tăng thì đo lại đỉnh bộ nhớ trước rồi nâng trần theo quy tắc ×1,5 (mỗi chỗ băm thêm khoảng 64 MiB cho mỗi tiến trình). Giới hạn 5 yêu cầu/phút mỗi IP của Nginx vẫn là lớp chặn tốc độ chính; khi tải đến từ nhiều IP, tăng `WEB_CONCURRENCY` (mỗi tiến trình có giới hạn băm riêng) rồi đo lại, thay vì nâng số chỗ băm của một tiến trình. Đăng ký (`POST /api/v1/auth/register`) cũng băm nhưng chưa đi qua giới hạn này — xem mục 10.
+**Cách đổi và hướng dẫn khi tải cao.** Giữ `LOGIN_HASH_CONCURRENCY=1` với trần 1024M (mục 8.14). Muốn tăng thì đo lại đỉnh bộ nhớ trước rồi nâng trần theo quy tắc ×1,5 (mỗi chỗ băm thêm khoảng 64 MiB cho mỗi tiến trình). Giới hạn 5 yêu cầu/phút mỗi IP của Nginx vẫn là lớp chặn tốc độ chính; khi tải đến từ nhiều IP, tăng `WEB_CONCURRENCY` (mỗi tiến trình có giới hạn băm riêng) rồi đo lại, thay vì nâng số chỗ băm của một tiến trình. Đăng ký (`POST /api/v1/auth/register`) cũng băm nhưng chưa đi qua giới hạn này — xem mục 10.
 
 ### 8.13. CPU của dịch vụ `maintenance` (T17-IMP-4)
 
@@ -373,6 +373,36 @@ Nguyên nhân, đối chiếu với nhật ký và chu kỳ:
 3. Vì container vừa `up -d` là vừa bắt đầu chu kỳ, đo CPU ngay sau khi dựng stack **trong lúc** chạy `demo-flow` sẽ thấy ~99 % — nhưng đó là chi phí khởi động của hai tiến trình dọn, không phải do luồng demo: `demo-flow` không gọi `maintenance`, và giữa các đỉnh CPU bằng 0.
 
 **Kết luận:** đây là chi phí khởi động lặp lại, mỗi lần dưới 1 giây (riêng đầu chu kỳ 2–3 giây), không phải lỗi tiêu tốn CPU liên tục, nên **không đổi cấu hình**. Muốn giảm nền CPU thì thay healthcheck của `maintenance` bằng phép kiểm nhẹ hơn (xem mục 10).
+
+### 8.14. Trần bộ nhớ backend 1024M và thử `MALLOC_ARENA_MAX`
+
+Trần bộ nhớ backend nâng từ 768M lên **1024M** trong `deploy/compose.yaml`. Với 300 lần đăng nhập sai đồng thời, đỉnh đo trước đó trên trần 768M đã đạt 742,9 MiB, chỉ còn khoảng 25 MiB dự phòng; trần 1024M giữ dự phòng rộng hơn.
+
+**Thử `MALLOC_ARENA_MAX=2`.** Cùng trần 1024M, 300 email chưa đăng ký (mỗi lần một email mới), 5 lần mỗi cấu hình, xen kẽ:
+
+| Cấu hình | Đỉnh bộ nhớ (5 lần) | Trung vị đỉnh | Thời gian trung vị |
+|---|---|---|---|
+| không đặt biến | 499,8 – 599,5 MiB | 513,4 MiB | 57,9 s |
+| `MALLOC_ARENA_MAX=2` | 561,6 – 637,2 MiB | 570,9 MiB | 71,5 s |
+
+Trung vị đỉnh với biến cao hơn 11 %, thời gian chạy dài hơn 23 %. Tiêu chí giữ biến là giảm trung vị đỉnh ít nhất 25 % và thời gian không tăng quá 10 %. Cả hai điều kiện đều không đạt, nên biến **không** được đưa vào `compose.yaml`.
+
+**Kiểm cuối trên cấu hình giữ lại** (trần 1024M, không biến). Mỗi mức 3 lần, email hoặc tài khoản mới mỗi lần:
+
+| Loại tài khoản | Số yêu cầu | Đỉnh bộ nhớ (3 lần) | Trung vị đỉnh | Thời gian trung vị |
+|---|---|---|---|---|
+| email chưa đăng ký | 100 | 449,2 – 487,6 MiB | 481,3 MiB | 20,4 s |
+| email chưa đăng ký | 300 | 506,4 – 523,5 MiB | 516,0 MiB | 49,8 s |
+| tài khoản đang hoạt động | 100 | 315,4 – 399,5 MiB | 396,5 MiB | 9,3 s |
+| tài khoản đang hoạt động | 300 | 381,7 – 399,6 MiB | 396,6 MiB | 9,7 s |
+| tài khoản vô hiệu hóa | 100 | 436,8 – 523,6 MiB | 465,8 MiB | 20,5 s |
+| tài khoản vô hiệu hóa | 300 | 493,1 – 527,5 MiB | 506,7 MiB | 51,3 s |
+
+Mọi lần chạy đều có đúng 5 × 401 rồi toàn 429, 0 mã 5xx, 0 lỗi vận chuyển, `RestartCount` 0, `OOMKilled` false, PID tiến trình cha và các worker không đổi, và 0 dòng `Traceback`, `TimeoutError`, `OperationalError` hay `internal_error` trong nhật ký backend. Đỉnh cao nhất trong 18 lần là 527,5 MiB, khoảng 51 % trần 1024M.
+
+Tài khoản đang hoạt động và tài khoản vô hiệu hóa được tạo bằng `POST /api/v1/auth/register` (201) trước đợt tải. Tài khoản vô hiệu hóa được đặt `is_active = false` bằng một câu `UPDATE` trực tiếp trên cơ sở dữ liệu của stack đo; kiểm riêng trước khi đo chính thức cho thấy giá trị đổi từ `true` sang `false`.
+
+Phép đo: `docker stats` dạng luồng (khoảng 2 mẫu mỗi giây) trên container backend. Client chạy trong container backend, gửi thẳng tới cổng 8000 của backend (bỏ qua Nginx), timeout 180 giây.
 
 ## 9. Kiểm chứng
 
@@ -434,7 +464,7 @@ Xác nhận 3 khớp trong `libgnutls.so` không phải khóa của repo: chúng
 | # | Tiêu chí | Kết quả |
 |---|---|---|
 | 1 | Báo cáo tái hiện trên `7626d69` (3 loại × 5 lần) và cùng phép đo trên `d8d11e6` (tài khoản thật), kết luận nguyên nhân kèm bằng chứng | Đạt: mục 8.12. Số 500 mỗi lần: email chưa đăng ký 9/14/43/22/3, tài khoản vô hiệu hóa 3/13/10/11/3, tài khoản thật 0; 4 lần worker bị thay; đỉnh 494,4–512,0 MiB; `RestartCount 0`, `OOMKilled false`, `oom_kill 0`; số 500 = đúng số `TimeoutError`. Nền `d8d11e6`: tài khoản thật 0 5xx (247,9–292,2 MiB); email chưa đăng ký vẫn chạm 512 MiB và có lần 11 × 500 |
-| 2 | Sau sửa: 100 và 300 yêu cầu đồng thời, 10 lần mỗi mức cho mỗi loại: đúng 5 × 401 rồi toàn 429, 0 5xx, 0 worker mất, `OOMKilled false`, đỉnh dưới trần; kiểm âm phải tái hiện lỗi hoặc làm test fail | Đạt: mục 8.12. 60 lần đều đúng chuỗi 401/429, 0 5xx, PID không đổi, `RestartCount 0`, đỉnh lớn nhất 444,6 MiB (58 % trần 768M). Kiểm âm ở container (giới hạn 80): 15 × 500, 70 `RemoteDisconnected`, một worker bị thay, đỉnh 767,9 MiB; ở mức test: 3 failed rồi khôi phục 5 passed |
+| 2 | Sau sửa: 100 và 300 yêu cầu đồng thời, 10 lần mỗi mức cho mỗi loại: đúng 5 × 401 rồi toàn 429, 0 5xx, 0 worker mất, `OOMKilled false`, đỉnh dưới trần; kiểm âm phải tái hiện lỗi hoặc làm test fail | Đạt: mục 8.12. 60 lần đều đúng chuỗi 401/429, 0 5xx, PID không đổi, `RestartCount 0`, đỉnh lớn nhất 444,6 MiB (58 % trần 768M). Kiểm âm ở container (giới hạn 80): 15 × 500, 70 `RemoteDisconnected`, một worker bị thay, đỉnh 767,9 MiB; ở mức test: 2 failed, 3 passed rồi khôi phục 5 passed |
 | 3 | Trung vị một lần đăng nhập không tăng quá 20 % so với `7626d69` | Đạt: 106,3 → **108,2 ms** (+1,8 %) cho email chưa đăng ký; 107,2 → **111,1 ms** (+3,6 %) cho tài khoản thật |
 | 4 | Toàn suite backend PostgreSQL, không đặt `PYTHONUTF8`, 0 failed, 0 skipped | Đạt: **1104 passed, 0 failed, 0 skipped** (388,45 s), DB `t17_impl4_85e7f39` trên PostgreSQL 17 cổng 5433; `PYTHONUTF8` rỗng; có `sh` trong PATH nên không ca nào bị bỏ qua |
 | 5 | HSTS: đặt `31536000` rồi `up -d edge` có header; đặt lại 0 thì mất; không còn câu hướng dẫn dùng `restart` để áp dụng biến môi trường | Đạt: mục 6 (bảng 4 bước, kèm chứng minh `restart` **không** áp dụng biến mới); grep toàn bộ `README.md` và `docs/tv2` không còn câu hướng dẫn dùng `restart` cho `edge` |

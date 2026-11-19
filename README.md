@@ -117,6 +117,7 @@ ALLOWED_ORIGINS=https://localhost:8444
 ```
 
 Rồi chạy `docker compose -p iprm-demo-b -f compose.yaml up -d` (thêm `-p` cho mọi lệnh sau). `ALLOWED_ORIGINS` bỏ trống thì mặc định `https://localhost:<EDGE_HTTPS_PORT>`. Hai project không dùng chung volume vì tên project khác nhau.
+Hai commit khác nhau không chạy cạnh nhau được, vì tên image đặt cứng `iprm-demo-*:local`: lệnh build cho project này ghi đè image của project kia.
 
 Các script vận hành nhận tên project để không tác động nhầm project mặc định:
 
@@ -133,6 +134,7 @@ Bản WSL tương đương: `sh demo-seed.sh -p iprm-demo-b admin@example.com`, 
 `WEB_CONCURRENCY` (mặc định `2`) là số tiến trình uvicorn. Hai worker dùng chung khóa tư vấn PostgreSQL của lượt đồng bộ giá, nên hai yêu cầu đồng thời vẫn cho đúng một `202` và một `409 sync_already_running`.
 
 `LOGIN_HASH_CONCURRENCY` (mặc định `1`) là số lần băm mật khẩu chạy đồng thời **trong một tiến trình**; cả container là `WEB_CONCURRENCY` × giá trị này. Mỗi lần băm Argon2id giữ khoảng 64 MiB và đốt CPU, nên giới hạn này chặn đỉnh bộ nhớ khi nhiều người đăng nhập sai cùng lúc. Yêu cầu đang chờ giữ chỗ băm trước khi mở kết nối cơ sở dữ liệu. Số đo và cách chọn: [trien-khai.md](docs/tv2/trien-khai.md) mục 8.
+Không đặt trên 2 nếu không tăng trần RAM của backend; giá trị lớn (ví dụ 64) làm một worker bị thay khi tải đăng nhập sai đồng thời.
 
 ### 3.4. HSTS
 
