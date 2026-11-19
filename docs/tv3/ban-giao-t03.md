@@ -68,7 +68,7 @@ Quy tắc áp dụng cho nghiệm thu: engine giữ độ chính xác `Decimal`,
 
 | Hạng mục | Quy tắc cần dùng khi triển khai/tích hợp | Người xác nhận |
 |---|---|---|
-| Lỗi `409` do phát lại sổ | `details[]` giữ `field` là tên trường trong body yêu cầu, cùng `sequence`, `trade_date`, `transaction_id`, `shortfall`. `transaction_id` có thể `null` nếu giao dịch gây âm chưa được lưu. `shortfall` dương và theo đơn vị của `field` (USD cho số tiền, đơn vị tài sản cho quantity). | TV2 |
+| Lỗi `409` do phát lại sổ | `details[]` giữ `field` là tên trường trong body yêu cầu, cùng `sequence`, `trade_date`, `transaction_id`, `shortfall`. `transaction_id` có thể `null` nếu giao dịch gây âm chưa được lưu. `shortfall` luôn dương và có đơn vị theo mã lỗi. `insufficient_cash` tính bằng USD. `insufficient_quantity` tính bằng đơn vị số lượng của mã tài sản trong `symbol`. `field` cho biết ô nhập báo lỗi. Ví dụ, lệnh mua có `field=quantity`, `code=insufficient_cash` và `shortfall=600.00` nghĩa là thiếu 600 USD. | TV2 |
 | T08 · Giao dịch ngoài phiên | Mã `non_trading_session`; chi tiết lỗi dùng cấu trúc `ErrorDetail` theo hợp đồng API. | TV2 |
 | T11/T12 · TWR thiếu giá | Trả `value: null`, `status: missing_prices`, `reason: missing_prices`; kèm mã/ngày thiếu liên quan. | TV2 |
 | T14 · Tương quan | Mỗi ô/cặp có metadata riêng: hai mã, `value`, `unit`, `status`, `reason`, `observations` và danh sách mã/ngày thiếu. | TV2 |
