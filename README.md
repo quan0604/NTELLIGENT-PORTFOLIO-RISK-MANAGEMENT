@@ -118,7 +118,7 @@ ALLOWED_ORIGINS=https://localhost:8444
 
 Rồi chạy `docker compose -p iprm-demo-b -f compose.yaml up -d` (thêm `-p` cho mọi lệnh sau). `ALLOWED_ORIGINS` bỏ trống thì mặc định `https://localhost:<EDGE_HTTPS_PORT>`. Hai project không dùng chung volume vì tên project khác nhau.
 
-Bốn script vận hành nhận tên project để không tác động nhầm project mặc định:
+Các script vận hành nhận tên project để không tác động nhầm project mặc định:
 
 ```powershell
 .\demo-seed.ps1 -ProjectName iprm-demo-b -Email admin@example.com
@@ -126,7 +126,7 @@ Bốn script vận hành nhận tên project để không tác động nhầm pr
 .\wait-healthy.ps1 -ProjectName iprm-demo-b
 ```
 
-Bản WSL tương đương: `sh demo-seed.sh -p iprm-demo-b admin@example.com`, `sh backup.sh -p iprm-demo-b`, `sh wait-healthy.sh iprm-demo-b`. Bỏ tham số thì mặc định `iprm-demo`; đặt biến `COMPOSE_PROJECT_NAME` để đổi mặc định cho cả bốn script.
+Bản WSL tương đương: `sh demo-seed.sh -p iprm-demo-b admin@example.com`, `sh backup.sh -p iprm-demo-b`, `sh wait-healthy.sh iprm-demo-b`. Bỏ tham số thì mặc định `iprm-demo`; đặt biến `COMPOSE_PROJECT_NAME` để đổi mặc định cho mọi script.
 
 ### 3.3. Số worker và số lần băm đồng thời
 
