@@ -1,0 +1,103 @@
+"""Danh mục mã dùng chung (T08): tìm kiếm cho API và nạp hàng loạt bằng lệnh seed-assets.
+
+Tìm kiếm khớp chuỗi thường (strpos), nên % và _ trong q là ký tự thường, không phải ký tự đại diện.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, ValidationError
+from sqlalchemy import func, or_, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.orm import Session
+
+from app.db.models import Asset
+
+
+class AssetSeed(BaseModel):
+    """Một mã trong tệp danh mục. Khóa khác (như catalog_version, price_source của TV3) bị bỏ qua."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    symbol: str
+    name: str
+    asset_type: Literal["stock", "etf", "gold_etf"]
+    sector: str | None
+    currency: Literal["USD"]
+    exchange: str
+
+
+class AssetSeedFile(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    assets: list[AssetSeed]
+
+
+class SeedError(ValueError):
+    """Tệp danh mục không hợp lệ. Thông điệp không in giá trị đầu vào."""
+
+
+def list_assets(db: Session, *, q: str | None, asset_type: str | None) -> list[Asset]:
+    stmt = select(Asset).where(Asset.is_active.is_(True))
+    if q:
+        needle = q.lower()
+        stmt = stmt.where(
+            or_(
+                func.strpos(func.lower(Asset.symbol), needle) > 0,
+                func.strpos(func.lower(Asset.name), needle) > 0,
+            )
+        )
+    if asset_type:
+        stmt = stmt.where(Asset.asset_type == asset_type)
+    return list(db.scalars(stmt.order_by(Asset.symbol)))
+
+
+def load_seed_file(path: Path) -> list[AssetSeed]:
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise SeedError("Không đọc được tệp danh mục dạng JSON UTF-8.") from exc
+    try:
+        parsed = AssetSeedFile.model_validate(raw)
+    except ValidationError as exc:
+        first = exc.errors()[0]
+        location = ".".join(str(part) for part in first["loc"])
+        raise SeedError(f"Tệp danh mục không hợp lệ tại {location}: {first['type']}.") from None
+    symbols = [item.symbol for item in parsed.assets]
+    for symbol in symbols:
+        if symbol != symbol.upper() or not symbol:
+            raise SeedError("Mã trong danh mục phải viết hoa và không rỗng.")
+    if len(set(symbols)) != len(symbols):
+        raise SeedError("Danh mục có mã trùng lặp.")
+    return parsed.assets
+
+
+def upsert_assets(db: Session, items: list[AssetSeed]) -> int:
+    """Nạp hoặc cập nhật theo symbol. Chạy lại nhiều lần vẫn an toàn (idempotent)."""
+    for item in items:
+        stmt = pg_insert(Asset).values(
+            symbol=item.symbol,
+            name=item.name,
+            asset_type=item.asset_type,
+            sector=item.sector,
+            currency=item.currency,
+            exchange=item.exchange,
+            is_active=True,
+        )
+        db.execute(
+            stmt.on_conflict_do_update(
+                index_elements=[Asset.symbol],
+                set_={
+                    "name": stmt.excluded.name,
+                    "asset_type": stmt.excluded.asset_type,
+                    "sector": stmt.excluded.sector,
+                    "currency": stmt.excluded.currency,
+                    "exchange": stmt.excluded.exchange,
+                    "is_active": stmt.excluded.is_active,
+                },
+            )
+        )
+    return len(items)

@@ -35,6 +35,18 @@ def _deref(node: dict[str, Any]) -> dict[str, Any]:
     return node
 
 
+def _absolutize_refs(node: Any) -> Any:
+    """Thay `#/...` bằng `urn:openapi#/...` trong schema nhúng để dùng được với registry."""
+    if isinstance(node, dict):
+        return {
+            key: (f"{BASE}{value}" if key == "$ref" and isinstance(value, str) and value.startswith("#/") else _absolutize_refs(value))
+            for key, value in node.items()
+        }
+    if isinstance(node, list):
+        return [_absolutize_refs(item) for item in node]
+    return node
+
+
 def operation(op_id: str) -> tuple[str, str, dict[str, Any]]:
     for path, item in contract()["paths"].items():
         for method in ("get", "post", "put", "patch", "delete"):
@@ -61,9 +73,14 @@ def assert_matches_contract(op_id: str, status: int, response: Any) -> None:
             f"{op_id} {status} không có thân nhưng phản hồi có nội dung: {response.text}"
         )
         return
-    schema_ref = media["schema"]["$ref"]
+    schema = media["schema"]
+    if "$ref" in schema:
+        root_schema: dict[str, Any] = {"$ref": f"{BASE}{schema['$ref']}"}
+    else:
+        # Schema nhúng trực tiếp: đưa mọi $ref nội bộ về tài liệu gốc để registry giải được.
+        root_schema = _absolutize_refs(schema)
     validator = Draft202012Validator(
-        {"$ref": f"{BASE}{schema_ref}"},
+        root_schema,
         registry=_registry(),
         format_checker=Draft202012Validator.FORMAT_CHECKER,
     )

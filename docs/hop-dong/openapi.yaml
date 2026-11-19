@@ -521,7 +521,7 @@ paths:
       operationId: listAssets
       summary: Tìm mã tài sản dùng chung
       description: Dùng cho ô chọn mã trong form giao dịch. Danh mục mã do TV3 chuẩn bị ở T06.
-      x-status: planned
+      x-status: implemented
       x-task: T08
       security:
         - cookieAuth: []
@@ -559,6 +559,8 @@ paths:
                     exchange: ARCX
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "422":
+          $ref: "#/components/responses/ValidationError"
 
   # --------------------------------------------------------- transactions
   /api/v1/portfolios/{portfolio_id}/transactions:
@@ -569,7 +571,7 @@ paths:
       operationId: listTransactions
       summary: Lịch sử giao dịch theo thứ tự tính toán
       description: Sắp xếp theo `trade_date` rồi `sequence`, tăng dần.
-      x-status: planned
+      x-status: implemented
       x-task: T08
       security:
         - cookieAuth: []
@@ -586,6 +588,7 @@ paths:
           schema:
             type: integer
             minimum: 0
+            maximum: 100000000
             default: 0
       responses:
         "200":
@@ -595,7 +598,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/TransactionList"
               example:
-                total: 3
+                total: 2
                 limit: 100
                 offset: 0
                 items:
@@ -625,6 +628,8 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "404":
           $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
     post:
       tags: [transactions]
       operationId: createTransaction
@@ -682,7 +687,7 @@ paths:
         `code: out_of_range`. Đây là kiểm tra của server: schema không kiểm được tích hai trường. Chỉ đầu vào
         (`quantity`, `price`) được lưu, và chúng nằm trong `NUMERIC(24,8)`. Tích, tiền mặt và giá vốn không được
         lưu; engine giữ bằng `Decimal`.
-      x-status: planned
+      x-status: implemented
       x-task: T08
       security:
         - cookieAuth: []
@@ -786,11 +791,11 @@ paths:
                       details:
                         - field: quantity
                           code: insufficient_cash
-                          message: Thiếu 600.00 USD tiền mặt vào ngày 2026-10-14.
+                          message: Thiếu 504.00 USD tiền mặt vào ngày 2026-10-14.
                           transaction_id: null
                           sequence: null
                           trade_date: "2026-10-14"
-                          shortfall: "600.00"
+                          shortfall: "504.00"
                       request_id: req_01JCAAAAA6
                 insufficient_cash:
                   summary: Rút tiền quá số dư (field là amount)
@@ -938,7 +943,7 @@ paths:
         chưa có giao dịch trả `cash: "0.00"`, `realized_pnl: "0.00"` và `positions` rỗng, không phải lỗi. `as_of`
         trong phản hồi luôn là ngày đã dùng. Khác với `/valuation`: ở đó `as_of` là phiên có giá, và tiền ghi
         ngày nghỉ được tính vào phiên XNYS kế tiếp.
-      x-status: planned
+      x-status: implemented
       x-task: T08
       security:
         - cookieAuth: []
@@ -2442,7 +2447,7 @@ components:
             Số còn thiếu, luôn dương, chuỗi thập phân không có dấu trừ. Đơn vị theo `code` của lỗi, không theo
             `field` (`field` chỉ cho biết ô nhập nào hiện lỗi): `insufficient_cash` tính bằng USD,
             `insufficient_quantity` tính bằng đơn vị số lượng của mã trong `symbol`. Ví dụ lệnh mua thiếu
-            tiền có `field: quantity` và `shortfall: "600.00"` nghĩa là thiếu 600 USD, không phải 600 cổ phần.
+            tiền có `field: quantity` và `shortfall: "504.00"` nghĩa là thiếu 504 USD, không phải 504 cổ phần.
         symbol:
           type: string
           description: Mã chứng khoán liên quan, dùng cho `insufficient_quantity`.

@@ -98,6 +98,13 @@ uv run --locked python -m app.cli create-admin --email quan.tri@example.com
 
 Lệnh từ chối email đã tồn tại và mật khẩu không đạt chính sách (tối thiểu 10 ký tự, tối đa 128, không trùng email).
 
+**Nạp danh mục mã.** Lệnh idempotent: chạy lại nhiều lần vẫn an toàn. Tệp mẫu dưới đây chỉ dùng để thử nghiệm, không phải dữ liệu thị trường:
+
+```powershell
+cd backend
+uv run --locked python -m app.cli seed-assets --file tests/data/asset_catalog_t08.json
+```
+
 > **Đã kiểm chứng (2026-11-16).** Chạy trên WSL Ubuntu với Docker Compose v2.40.3 và image `postgres:17`. Cổng 5433 dùng cho dự án vì 5432 đang có container khác.
 
 ## 5. Kiểm thử
