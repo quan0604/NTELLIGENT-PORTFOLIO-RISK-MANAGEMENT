@@ -1,0 +1,28 @@
+{
+  "case": "sold_out_position_without_metadata_leaves_cash_allocation",
+  "currency": "USD",
+  "calendar": "XNYS",
+  "as_of": "2026-10-14",
+  "sessions": ["2026-10-13", "2026-10-14"],
+  "events": [
+    {"sequence": 1, "date": "2026-10-13", "type": "deposit", "amount": "100.00"},
+    {"sequence": 2, "date": "2026-10-13", "type": "buy", "symbol": "DEMO", "quantity": "1", "price": "100.00", "fee": "0.00"},
+    {"sequence": 3, "date": "2026-10-14", "type": "sell", "symbol": "DEMO", "quantity": "1", "price": "100.00", "fee": "0.00"}
+  ],
+  "assets": [],
+  "prices": [],
+  "expected": {
+    "cash": "100.00",
+    "nav": "100.00",
+    "cash_weight_ratio": "1",
+    "by_symbol": {},
+    "by_asset_type": {},
+    "by_sector": {},
+    "data_status": "ok",
+    "data_reason": null
+  },
+  "calculation": [
+    "Deposit 100 USD and buy one DEMO at 100 leave cash 0; selling that share at 100 restores cash to 100 USD.",
+    "DEMO has quantity 0 and no asset metadata. Allocation skips it before metadata lookup, leaving NAV 100, cash weight 100%, and empty symbol/type/sector groups."
+  ]
+}
