@@ -302,7 +302,7 @@ Xác nhận 3 khớp trong `libgnutls.so` không phải khóa của repo: chúng
 | 4 | Không lộ email trong `login_attempts`/`audit_logs`; HMAC chuẩn hóa, khác email/khác khóa | Đạt: `test_email_never_appears_in_login_attempts_or_audit_logs`, `test_login_attempt_key.py` |
 | 5 | Migration tạo/xóa bảng, một head `0005`, downgrade/upgrade | Đạt: `test_login_attempts_migration_single_head_and_downgrade` |
 | 6 | Dọn đúng 4 loại dòng, in đúng số; kiểm âm sửa điều kiện thì fail | Đạt: `test_purge_login_attempts_keeps_locked_and_recent_rows`, `test_run_purge_login_attempts_prints_deleted_count`; kiểm âm 1 failed, khôi phục 8 passed |
-| 7 | Toàn suite backend PostgreSQL, không đặt `PYTHONUTF8`, 0 failed, 0 skipped, ≥ 1083 | Đạt: **1096 passed, 0 failed, 0 skipped**, 331,25 s (DB `t17_impl3_45fb0a6`) |
+| 7 | Toàn suite backend PostgreSQL, không đặt `PYTHONUTF8`, 0 failed, 0 skipped, ≥ 1083 | Đạt: **1096 passed, 0 failed, 0 skipped**, 346,58 s (DB `t17_impl3_bf6d6fb`) |
 | 8 | `git grep "6 mã" -- README.md docs/tv2` không còn dòng về số mã nạp của demo | Đạt cho README (4 mã). Các dòng còn lại trong `docs/tv2` là bàn giao lịch sử của T08/T11 nói về `tests/data/asset_catalog_t08.json` (6 tài sản), không phải `asset_catalog.json` của demo |
 | 9 | Hai vòng dựng sạch, 5/5 healthy, trang SPA và API 401 đúng | Đạt: vòng 1 build 59 s/22 s; vòng 2 65 s/18 s; `/`, `/admin`, `/portfolios/<id>/dashboard` trả 200 cùng `index.html`; `/api/v1/admin/users` 401 |
 | 10 | `demo-seed` hai lần; `demo-flow` 0 và đủ PASS; `kiem-tra-bao-mat` 0; kiểm âm ca mới fail | Đạt: 4 mã/20 dòng không đổi; **67/67** bước demo; **34/34** bước bảo mật; bản đột biến 33/34, exit 1 |
