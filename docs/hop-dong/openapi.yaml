@@ -941,7 +941,7 @@ paths:
         giao dịch có `trade_date` nhỏ hơn hoặc bằng `as_of` theo ngày gốc và thứ tự `(trade_date, sequence)`.
         Vì vậy kết quả luôn gồm giao dịch vừa ghi, kể cả nạp, rút, phí hoặc cổ tức ghi vào ngày nghỉ. Danh mục
         chưa có giao dịch trả `cash: "0.00"`, `realized_pnl: "0.00"` và `positions` rỗng, không phải lỗi. `as_of`
-        trong phản hồi luôn là ngày đã dùng. Khác với `/valuation`: ở đó `as_of` là phiên có giá, và tiền ghi
+        trong phản hồi luôn là ngày đã dùng. Khác với `/valuation`: ở đó `as_of` là phiên XNYS (xem `AsOf`), và tiền ghi
         ngày nghỉ được tính vào phiên XNYS kế tiếp.
       x-status: implemented
       x-task: T08
@@ -1027,7 +1027,7 @@ paths:
         Quy tắc máy chủ, JSON Schema không ép được: `nav` bằng `cash` cộng `positions_value` khi mọi giá đã có; khi sổ chỉ có tiền mặt dương thì `nav` bằng `cash`.
 
         `dashboard-mau.json` là bản tóm tắt bốn giá trị của TV3, không phải phản hồi đầy đủ. Không so khớp toàn bộ với tệp đó.
-      x-status: planned
+      x-status: implemented
       x-task: T11
       security:
         - cookieAuth: []
@@ -1204,7 +1204,7 @@ paths:
         - **Kỳ chỉ có phiên cấp vốn đầu tiên.** `series` có một điểm (NAV của phiên đó, `daily_return` là `null`). `baseline` là NAV của phiên liền trước, bằng "0.00", không dương nên không làm mẫu số được. `twr` là `{value: null, status: no_data, reason: no_nav_baseline, observations: 0}`, `data_status` là `no_data`, `data_reason` là `no_nav_baseline`. Kỳ dài hơn, có từ hai phiên trở đi, thì từ phiên thứ hai có lợi suất hợp lệ và TWR tính được. Ví dụ `only_first_capital_session`.
 
         `missing_prices` tối đa 200 phần tử, sắp theo ngày rồi theo mã.
-      x-status: planned
+      x-status: implemented
       x-task: T11
       security:
         - cookieAuth: []
@@ -1452,7 +1452,7 @@ paths:
         Làm tròn: tiền USD làm tròn `ROUND_HALF_UP` đúng một lần ở biên API, thành chuỗi đúng hai chữ số thập phân. Tỷ trọng là phần trăm, tính từ giá trị chưa làm tròn rồi làm tròn một lần, cũng đúng hai chữ số.
 
         Thứ tự kiểm tra: xác thực (401), quyền sở hữu danh mục (404), rồi tham số `dimension` và `as_of` (422). Giá trị `dimension` ngoài danh sách trả 422 `invalid_choice`.
-      x-status: planned
+      x-status: implemented
       x-task: T11
       security:
         - cookieAuth: []
@@ -1710,13 +1710,13 @@ paths:
 
         Hai khái niệm, trả lời hai câu hỏi khác nhau:
 
-        - **Phiên mới nhất** (`latest_session_date`) là phiên có giá mới nhất trong `price_history`. Trả lời: kho đã có giá đến ngày nào. Đây cũng là mặc định của `as_of` (xem `AsOf`).
+        - **Phiên mới nhất** (`latest_session_date`) là phiên có giá mới nhất trong `price_history`. Trả lời: kho đã có giá đến ngày nào. Đây cũng là mặc định của `as_of` khi `as_of` bỏ trống (xem `AsOf`).
         - **Phiên đã hoàn tất** (`expected_session_date`) là phiên XNYS gần nhất trước hôm nay theo giờ New York. Trả lời: giá đáng lẽ phải có đến ngày nào.
 
         `is_stale` là `true` khi chưa có giá nào, hoặc `latest_session_date` trước `expected_session_date`. Đây là quy tắc máy chủ, vì JSON Schema không so được hai ngày. Ví dụ `ok` và `stale` minh họa cả hai nhánh.
 
         Route không có tham số và không gắn với danh mục, nên không có 404 hay 422.
-      x-status: planned
+      x-status: implemented
       x-task: T11
       security:
         - cookieAuth: []
@@ -1868,7 +1868,7 @@ paths:
         `requested_start` và `requested_end` là `null`.
 
         Thứ tự kiểm tra: xác thực (401), quyền admin (403), rồi tham số `limit` (422).
-      x-status: planned
+      x-status: implemented
       x-task: T11
       security:
         - cookieAuth: []
@@ -1978,14 +1978,17 @@ paths:
         - Lần `running` mà đã quá 30 phút kể từ `started_at` và chưa có `finished_at` bị coi là treo. Khi có yêu cầu mới, lần treo được chuyển sang `failed` với `finished_at` là thời điểm chuyển và `last_error` là: `Lần chạy bị treo quá 30 phút và được đánh dấu thất bại khi có yêu cầu đồng bộ mới.` Sau đó yêu cầu mới được chấp nhận. Hành vi này thấy được trong lịch sử lần đồng bộ.
         - Có thể chạy lại khi lần trước `failed` hoặc `partial`.
         - Thân yêu cầu có thể là `{}`: mọi trường đều tùy chọn.
+        - Trường lạ trong thân (kể cả `api_key`, `apikey`, `TWELVE_DATA_API_KEY`, `Authorization`) trả 422 `unknown_field` ở đúng trường. Khóa nhà cung cấp chỉ đọc từ cấu hình máy chủ, không bao giờ từ thân yêu cầu.
         - `symbols` rỗng hoặc bỏ qua thì đồng bộ mọi tài sản đang hoạt động. Tối đa 50 mã mỗi lần, vượt thì 422 `out_of_range` ở `symbols`. Mã không có trong danh mục thì 422 `unknown_symbol`. Mã trùng thì 422 với `field: symbols` và `code: duplicate`.
         - `start` và `end` là ngày phiên `YYYY-MM-DD`. **Mặc định:** `end` bỏ qua thì là `expected_session_date` của `/prices/status`; `start` bỏ qua thì là ngày sau phiên đã có giá mới nhất của từng mã, hoặc một năm trước `end` với mã chưa có giá nào. Khi cả `start` và `end` đều bỏ qua, `requested_start` và `requested_end` của lần chạy là `null` (khoảng mặc định theo từng mã). Chỉ cho một trong hai thì trả 422 `required` ở trường còn thiếu, vì khoảng riêng lẻ không xác định được cho mọi mã.
+        - `start` và `end` phải là phiên XNYS. Ngày không phải phiên trả 422 `not_xnys_session` ở trường tương ứng (`start` hoặc `end`).
         - `start` trước `2015-01-01` trả 422 `out_of_range` ở `start`. `end` sau hôm nay theo giờ New York trả 422 `in_future` ở `end`. `start` sau `end` trả 422 `out_of_range` ở `start`.
+        - Ngày `start` hoặc `end` không phải phiên XNYS (cuối tuần hoặc ngày nghỉ của sàn) trả 422 `not_xnys_session` ở đúng trường đó: `field` là `start` hoặc `end`. Ví dụ dưới đây: `2026-11-14` là thứ Bảy, `2026-11-15` là Chủ nhật.
         - Thiếu khóa API trả 503 `price_provider_not_configured` và không ghi gì vào `price_sync_runs`.
         - Nạp CSV là lệnh CLI, không có route.
 
         Thứ tự kiểm tra: xác thực (401), CSRF và quyền admin (403), tham số (422), đang chạy (409), cấu hình nhà cung cấp (503).
-      x-status: planned
+      x-status: implemented
       x-task: T11
       security:
         - cookieAuth: []
@@ -2011,6 +2014,7 @@ paths:
                   type: string
                   format: date
                   pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+              additionalProperties: false
             examples:
               with_window:
                 summary: Một mã, khoảng ngày rõ ràng
@@ -2072,6 +2076,26 @@ paths:
                   message: Chưa cấu hình nhà cung cấp giá. Liên hệ quản trị hệ thống.
                   details: []
                   request_id: req_01JCAAAAC2
+        "422":
+          description: |
+            Dữ liệu không hợp lệ. `details` liệt kê từng trường. Ngày `start` hoặc `end` không phải phiên XNYS trả
+            `not_xnys_session` ở đúng trường đó. Các mã lỗi khác của trường `symbols`, `start`, `end` xem `ValidationError`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: validation_error
+                  message: Dữ liệu không hợp lệ.
+                  details:
+                    - field: start
+                      code: not_xnys_session
+                      message: Ngày không phải phiên XNYS trong lịch.
+                    - field: end
+                      code: not_xnys_session
+                      message: Ngày không phải phiên XNYS trong lịch.
+                  request_id: req_01JCAAAAC3
 
 components:
   securitySchemes:
@@ -2120,13 +2144,17 @@ components:
       in: query
       required: false
       description: |
-        Ngày phiên chốt `YYYY-MM-DD`. Bỏ qua thì dùng `latest_session_date` của `/prices/status`, tức phiên mới nhất (xem `/prices/status`). Phiên đó có thể là hôm nay nếu hôm nay là phiên XNYS và đã có giá. Kho chưa có giá thì dùng phiên XNYS gần nhất không sau hôm nay theo giờ New York. Chỉ `/holdings` dùng ngày dương lịch (`HoldingsAsOf`).
+        Ngày chốt `YYYY-MM-DD` của các thao tác phân tích: định giá, hiệu suất và phân bổ. Ngày dùng để tính luôn là một phiên XNYS.
 
         Quy tắc:
-        - Ngày không phải phiên XNYS (cuối tuần, ngày lễ) được **lùi về phiên XNYS gần nhất trước đó**. Phản hồi ghi `as_of` là phiên đã dùng, không phải ngày đã gửi.
+        - **Bỏ trống:** dùng `latest_session_date` của `/prices/status`, tức phiên mới nhất trong kho đã có dữ liệu giá. Phiên đó có thể là hôm nay nếu hôm nay là phiên XNYS và kho đã có giá của hôm nay. Kho chưa có dữ liệu giá thì dùng phiên XNYS gần nhất không sau hôm nay theo giờ New York.
+        - **Ngày tường minh là phiên XNYS:** giữ đúng ngày đó, kể cả khi kho chưa có giá của một phần hay toàn bộ mã đang nắm giữ. Khi đó định giá, hiệu suất và phân bổ trả `data_status` là `missing_prices` và liệt kê từng cặp (mã, ngày) thiếu; không lùi sang phiên khác.
+        - **Ngày tường minh không phải phiên XNYS** (cuối tuần, ngày lễ): **lùi về phiên XNYS gần nhất trước đó**. Phản hồi ghi `as_of` là phiên đã dùng, không phải ngày đã gửi.
         - Ngày sau hôm nay theo giờ New York trả 422 `in_future`.
-        - Ngày trước `2015-01-01` trả 422 `out_of_range`.
+        - Ngày trước `2015-01-01`, hoặc không có phiên XNYS nào để lùi, trả 422 `out_of_range`.
         - Chuỗi không đúng `YYYY-MM-DD` bằng chữ số ASCII trả 422 `validation_error`, `invalid_format` (cùng quy tắc với `trade_date`).
+
+        Khác `HoldingsAsOf` của `/holdings`: `/holdings` nhận ngày dương lịch bất kỳ, còn tham số này chỉ dùng phiên XNYS.
 
         Ví dụ: `as_of=2026-10-17` (thứ Bảy) dùng phiên `2026-10-16`.
       schema:
@@ -2141,7 +2169,7 @@ components:
       description: |
         Ngày chốt `YYYY-MM-DD` của bảng nắm giữ, là ngày dương lịch bất kỳ từ `2015-01-01` đến ngày hiện tại
         theo giờ New York. Bỏ qua thì dùng ngày hiện tại theo giờ New York. Ngày sau hôm nay trả 422 `in_future`,
-        ngày trước `2015-01-01` trả 422 `out_of_range`.
+        ngày trước `2015-01-01` trả 422 `out_of_range`. Tham số này khác `as_of` của phân tích: `/holdings` dùng ngày dương lịch, còn các thao tác phân tích (định giá, hiệu suất, phân bổ) dùng phiên XNYS (xem `AsOf`).
       schema:
         type: string
         format: date
@@ -2427,7 +2455,7 @@ components:
           description: Tên trường trong thân yêu cầu.
         code:
           type: string
-          description: "Ví dụ: `required`, `invalid_format`, `too_short`, `too_long`, `out_of_range`, `unknown_symbol`, `invalid_choice`, `unknown_field`, `duplicate`, `same_as_email`, `invalid_characters` (chuỗi chứa ký tự điều khiển, ký tự đảo chiều hoặc surrogate). invalid_characters dùng cho trường văn bản tự do. Trường enum (ví dụ goal, volatility_tolerance) luôn trả invalid_choice, hoặc invalid_format với điểm mã surrogate. Trong giao dịch còn có `in_future` (ngày sau hôm nay theo giờ New York), `too_many_decimals` (quá số chữ số thập phân cho phép), `non_trading_session` (lệnh mua hoặc bán không rơi vào phiên XNYS). Trường số có thể trả `out_of_range` khi quá 12 chữ số nguyên hoặc bằng 0."
+          description: "Ví dụ: `required`, `invalid_format`, `too_short`, `too_long`, `out_of_range`, `unknown_symbol`, `invalid_choice`, `unknown_field`, `duplicate`, `same_as_email`, `invalid_characters` (chuỗi chứa ký tự điều khiển, ký tự đảo chiều hoặc surrogate). invalid_characters dùng cho trường văn bản tự do. Trường enum (ví dụ goal, volatility_tolerance) luôn trả invalid_choice, hoặc invalid_format với điểm mã surrogate. Trong giao dịch còn có `in_future` (ngày sau hôm nay theo giờ New York), `too_many_decimals` (quá số chữ số thập phân cho phép), `non_trading_session` (lệnh mua hoặc bán không rơi vào phiên XNYS). `not_xnys_session` (ngày yêu cầu đồng bộ giá không phải phiên XNYS). Trường số có thể trả `out_of_range` khi quá 12 chữ số nguyên hoặc bằng 0."
         message:
           type: string
         transaction_id:

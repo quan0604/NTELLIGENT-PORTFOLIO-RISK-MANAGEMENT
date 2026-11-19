@@ -1,0 +1,93 @@
+{
+  "ten": "Kịch bản 3: giữ SPY, thiếu giá SPY ngày 14/10",
+  "ten_danh_muc": "KB3 thieu gia SPY",
+  "ghi_chu": "Nạp 1000 ngày 13/10, mua 2 SPY × 200 cùng ngày, tiền mặt 600, vị thế 400. Giá SPY ngày 14/10 không có trong gia-ban-giao.csv (đây là khoảng trống có chủ đích). Định giá 14/10: NAV null, tiền mặt vẫn 600.00, vị thế null, data_status missing_prices, liệt kê (SPY, 14/10). Định giá 19/10 có giá: NAV = 600 + 2 × 200 = 1000. Hiệu suất ALL bị gián đoạn bởi đoạn thiếu, nên TWR null và missing_prices liệt kê cặp đó, dù giá trở lại sau đó. Phiên 15/10 có NAV 1000 nhưng daily_return null vì phiên trước có NAV null. Phiên 16/10 và 19/10: NAV 1000 so với 1000 nên daily_return 0.00.",
+  "kiem_tra": [
+    {
+      "ten": "Định giá ngày 14/10 (thiếu giá SPY)",
+      "duong_dan": "/valuation?as_of=2026-10-14",
+      "ky_vong": {
+        "data_status": "missing_prices",
+        "data_reason": "missing_prices",
+        "price_source": null,
+        "is_simulated": false,
+        "nav": null,
+        "cash": "600.00",
+        "positions_value": null,
+        "realized_pnl": "0.00",
+        "unrealized_pnl": null,
+        "missing_prices": [
+          {"symbol": "SPY", "date": "2026-10-14"}
+        ],
+        "missing_prices_total": 1,
+        "positions": [
+          {
+            "symbol": "SPY",
+            "quantity": "2",
+            "price": null,
+            "price_date": null,
+            "market_value": null,
+            "cost_basis": "400.00",
+            "unrealized_pnl": null
+          }
+        ]
+      }
+    },
+    {
+      "ten": "Định giá ngày 19/10 (giá đã trở lại)",
+      "duong_dan": "/valuation?as_of=2026-10-19",
+      "ky_vong": {
+        "data_status": "ok",
+        "nav": "1000.00",
+        "cash": "600.00",
+        "positions_value": "400.00",
+        "unrealized_pnl": "0.00",
+        "missing_prices": [],
+        "missing_prices_total": 0,
+        "positions": [
+          {
+            "symbol": "SPY",
+            "quantity": "2",
+            "price": "200.00",
+            "price_date": "2026-10-19",
+            "market_value": "400.00",
+            "cost_basis": "400.00",
+            "unrealized_pnl": "0.00"
+          }
+        ]
+      }
+    },
+    {
+      "ten": "Hiệu suất kỳ ALL đến 19/10 (có đoạn giá thiếu)",
+      "duong_dan": "/performance?period=ALL&as_of=2026-10-19",
+      "ky_vong": {
+        "period": {"type": "ALL", "start": "2026-10-13", "end": "2026-10-19"},
+        "data_status": "missing_prices",
+        "data_reason": "missing_prices",
+        "twr": {"value": null, "status": "missing_prices", "reason": "missing_prices"},
+        "net_cash_flow_total": "1000.00",
+        "series": [
+          {"date": "2026-10-13", "nav": "1000.00", "net_cash_flow": "1000.00", "daily_return": null},
+          {"date": "2026-10-14", "nav": null, "net_cash_flow": "0.00", "daily_return": null},
+          {"date": "2026-10-15", "nav": "1000.00", "net_cash_flow": "0.00", "daily_return": null},
+          {"date": "2026-10-16", "nav": "1000.00", "net_cash_flow": "0.00", "daily_return": "0.00"},
+          {"date": "2026-10-19", "nav": "1000.00", "net_cash_flow": "0.00", "daily_return": "0.00"}
+        ],
+        "missing_prices": [
+          {"symbol": "SPY", "date": "2026-10-14"}
+        ],
+        "missing_prices_total": 1
+      }
+    },
+    {
+      "ten": "Phân bổ theo mã ngày 19/10",
+      "duong_dan": "/allocation?dimension=symbol&as_of=2026-10-19",
+      "ky_vong": {
+        "items": [
+          {"key": "SPY", "value": "400.00", "weight": {"value": "40.00"}}
+        ],
+        "cash": {"value": "600.00", "weight": {"value": "60.00"}}
+      }
+    }
+  ]
+}

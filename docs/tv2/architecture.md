@@ -132,7 +132,7 @@ Engine trả giao dịch đầu tiên làm số dư âm, có thể là một dò
 
 #### 3.1.5 Ngày chốt của bảng nắm giữ
 
-`GET /holdings` chỉ cần sổ, không cần giá. `as_of` là ngày dương lịch bất kỳ, mặc định là ngày hiện tại theo giờ New York. Server phát lại mọi giao dịch có `trade_date` nhỏ hơn hoặc bằng `as_of` theo ngày gốc, nên giao dịch vừa ghi, kể cả nạp, rút, phí, cổ tức ngày nghỉ, luôn có mặt. Danh mục trống trả tiền mặt 0 và `positions` rỗng. Khác với `/valuation`, nơi `as_of` là phiên có giá và tiền ngày nghỉ được tính vào phiên XNYS kế tiếp.
+`GET /holdings` chỉ cần sổ, không cần giá. `as_of` là ngày dương lịch bất kỳ, mặc định là ngày hiện tại theo giờ New York. Server phát lại mọi giao dịch có `trade_date` nhỏ hơn hoặc bằng `as_of` theo ngày gốc, nên giao dịch vừa ghi, kể cả nạp, rút, phí, cổ tức ngày nghỉ, luôn có mặt. Danh mục trống trả tiền mặt 0 và `positions` rỗng. Khác với `/valuation`, nơi `as_of` là phiên XNYS (xem `AsOf`) và tiền ngày nghỉ được tính vào phiên XNYS kế tiếp.
 
 ### 3.2 Đọc hiệu suất và rủi ro (T11, T14)
 

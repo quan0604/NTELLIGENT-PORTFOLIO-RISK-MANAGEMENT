@@ -1,0 +1,6 @@
+[
+  {"type": "deposit", "trade_date": "2026-10-13", "amount": "1000.00"},
+  {"type": "buy", "trade_date": "2026-10-14", "symbol": "AAPL", "quantity": "5", "price": "100.00", "fee": "0.00"},
+  {"type": "deposit", "trade_date": "2026-10-15", "amount": "200.00"},
+  {"type": "withdrawal", "trade_date": "2026-10-17", "amount": "150.00"}
+]

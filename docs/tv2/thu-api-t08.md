@@ -53,6 +53,8 @@ Invoke-RestMethod -Method Post -Uri "$base/api/v1/portfolios/$pid/transactions" 
 
 Gửi lại lệnh nạp tiền với cùng `Idempotency-Key` và cùng nội dung: phản hồi vẫn là 201 với cùng `id`, và có header `Idempotent-Replayed: true`. Gửi cùng khóa với nội dung khác: 409 `idempotency_key_reused`.
 
+> **Bẫy `WebSession`.** `-WebSession` giữ các header đã gửi qua `-Headers`, kể cả `Idempotency-Key`. Sau bước này, chạy `$session.Headers.Remove("Idempotency-Key") | Out-Null` trước khi gửi yêu cầu không có khóa, nếu không sẽ nhận 409 `idempotency_key_reused` dù không gửi khóa.
+
 ## 5. Lỗi cần thấy
 
 | Thao tác | Kết quả mong đợi |

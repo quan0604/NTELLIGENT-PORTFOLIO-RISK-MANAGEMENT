@@ -162,6 +162,14 @@ def test_assets_list_is_sorted_and_contract_valid(client_a: tuple[TestClient, st
     assert_inline_200_matches("listAssets", response)
 
 
+def test_assets_missing_sector_is_json_null(client_a: tuple[TestClient, str]) -> None:
+    # Mã không có ngành trong danh mục seed (SPY) phải trả sector null, không phải chuỗi "None".
+    client, _ = client_a
+    items = {item["symbol"]: item for item in client.get("/api/v1/assets").json()["items"]}
+    assert items["SPY"]["sector"] is None
+    assert items["DEMO"]["sector"] == "Information Technology"
+
+
 def test_assets_search_is_literal_and_case_insensitive(client_a: tuple[TestClient, str]) -> None:
     client, _ = client_a
     assert [a["symbol"] for a in client.get("/api/v1/assets", params={"q": "dem"}).json()["items"]] == ["DEMO"]

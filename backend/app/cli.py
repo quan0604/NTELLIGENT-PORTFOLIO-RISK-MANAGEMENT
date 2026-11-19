@@ -2,6 +2,15 @@
 
     uv run --locked python -m app.cli create-admin --email <email>
 
+    uv run --locked python -m app.cli import-prices --file <đường dẫn csv> [--simulated]
+
+    uv run --locked python -m app.cli seed-assets --file <đường dẫn json>
+
+Nạp danh mục mã dùng chung (bảng assets) từ tệp JSON có khóa assets[], idempotent. Chạy trước import-prices.
+
+Nạp CSV giá lịch sử T06 vào PostgreSQL (DATABASE_URL). --simulated đánh dấu is_simulated = true,
+bắt buộc cho dòng source=fixture. Mã thoát: 0 success, 1 partial hoặc failed, 2 cấu hình, 3 lỗi ghi.
+
 Mật khẩu đọc từ biến môi trường ADMIN_PASSWORD, nếu không có thì nhắc nhập (không hiển thị).
 Không nhận mật khẩu qua tham số dòng lệnh và không in mật khẩu ra màn hình.
 Không có tài khoản hay mật khẩu quản trị mặc định.
@@ -24,6 +33,10 @@ from app.core.config import ConfigurationError, get_settings
 from app.core.security import hash_password
 from app.db.models import User
 from app.db.session import session_factory_for
+from app.market_data.calendar import load_demo_calendar
+from app.market_data.catalog import load_demo_catalog
+from app.market_data.service import run_csv_import
+from app.market_data.types import PriceKey
 from app.services import assets as assets_service
 from app.services.auth import default_display_name, normalize_email, password_policy_details
 
@@ -78,6 +91,54 @@ def create_admin(email: str) -> int:
     return 0
 
 
+def import_prices(path: str, *, simulated: bool) -> int:
+    try:
+        url = get_settings().require_database_url()
+    except ConfigurationError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+
+    try:
+        csv_text = Path(path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        print("Không đọc được tệp CSV (cần mã hóa UTF-8).", file=sys.stderr)
+        return 2
+
+    catalog = load_demo_catalog()
+    calendar = load_demo_calendar()
+    expected = [
+        PriceKey(symbol=symbol, session_date=session)
+        for symbol in catalog
+        for session in sorted(calendar.sessions)
+    ]
+    try:
+        with session_factory_for(url)() as db:
+            report = run_csv_import(
+                db,
+                csv_text=csv_text,
+                catalog=catalog,
+                calendar=calendar,
+                is_simulated=simulated,
+                expected_pairs=expected,
+            )
+    except (SQLAlchemyError, ValueError, LookupError) as exc:
+        # Chỉ in tên loại lỗi: thông điệp SQLAlchemy có thể chứa tham số câu lệnh.
+        print(f"Không nạp được giá ({type(exc).__name__}). Xem bảng price_sync_runs.", file=sys.stderr)
+        return 3
+
+    counts = report.counts
+    print(
+        f"run_id={report.run_id} status={report.status} inserted={counts.inserted} "
+        f"updated={counts.updated} unchanged={counts.unchanged} rejected_lines={report.rejected_lines} "
+        f"missing={len(report.missing)}"
+    )
+    for issue in report.rejected_issues:
+        print(f"  dòng {issue.line_number}: {issue.code}: {issue.message}")
+    for pair in report.missing:
+        print(f"  thiếu: {pair.symbol} {pair.session_date.isoformat()}")
+    return 0 if report.status == "success" else 1
+
+
 def seed_assets(path: Path) -> int:
     try:
         items = assets_service.load_seed_file(path)
@@ -108,11 +169,16 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     admin = commands.add_parser("create-admin", help="Tạo tài khoản quản trị viên.")
     admin.add_argument("--email", required=True, help="Email đăng nhập của quản trị viên.")
+    prices = commands.add_parser("import-prices", help="Nạp CSV giá lịch sử T06 vào PostgreSQL.")
+    prices.add_argument("--file", required=True, help="Đường dẫn CSV (symbol,session_date,close,source).")
+    prices.add_argument("--simulated", action="store_true", help="Đánh dấu dữ liệu mô phỏng (is_simulated).")
     seed = commands.add_parser("seed-assets", help="Nạp danh mục mã từ tệp JSON (idempotent).")
     seed.add_argument("--file", required=True, help="Đường dẫn tệp JSON có khóa assets[].")
     args = parser.parse_args(argv)
     if args.command == "create-admin":
         return create_admin(args.email)
+    if args.command == "import-prices":
+        return import_prices(args.file, simulated=args.simulated)
     if args.command == "seed-assets":
         return seed_assets(Path(args.file))
     return 2
