@@ -2,7 +2,7 @@
 
 Tài liệu này mô tả bản demo chạy bằng Docker Compose: PostgreSQL 17, lệnh migrate, backend không chạy bằng root, dịch vụ dọn phiên, giao diện production (Vite build, phục vụ file tĩnh) và Nginx HTTPS tự ký. Phạm vi và cấu hình nằm trong [deploy/](../../deploy/). Môi trường phát triển hằng ngày vẫn theo [huong-dan-chay-dev.md](./huong-dan-chay-dev.md) và [compose.dev.yaml](../../compose.dev.yaml).
 
-Lệnh dưới đây chạy trong **WSL Ubuntu** (Docker Compose v2) từ thư mục `deploy/`, hoặc trên Linux. Thay `<thư-mục-dự-án>` bằng đường dẫn WSL của worktree (ví dụ `/mnt/c/iprm-t17-impl2-937e499`). Đường dẫn không được chứa ký tự `&`.
+Lệnh dưới đây chạy trong **WSL Ubuntu** (Docker Compose v2) từ thư mục `deploy/`, hoặc trên Linux. Thay `<thư-mục-dự-án>` bằng đường dẫn WSL của worktree (ví dụ `/mnt/c/iprm-t17-impl3-d8d11e6`). Đường dẫn không được chứa ký tự `&`.
 
 Bản này gồm **giai đoạn 1** (đóng gói), **sửa 1b** (TLS lúc khởi động, bỏ HSTS mặc định, healthcheck frontend, 429 JSON từ Nginx), **giai đoạn 2 / T17-IMP-2** (T08+T11 vào stack, trần phản hồi nhà cung cấp, IP audit qua proxy tin cậy, công tắc HSTS, worker, giới hạn tài nguyên, cảnh báo build, `.env`, sao lưu, kịch bản bảo mật, harness nguồn giá giả lập, cổng biên theo biến) và **giai đoạn 3 / T17-IMP-3** (T14 rủi ro + quản trị + giao diện giao dịch/dashboard vào stack, bộ đếm đăng nhập sai theo email cho mọi loại tài khoản, migration `0005`, dọn `login_attempts`).
 
@@ -58,7 +58,7 @@ Mỗi vòng chạy trong **một thư mục mới** (worktree riêng), `deploy/.
 | Vòng | Thư mục | Thời gian build (s) | Thời gian đến 5/5 healthy (s) | Migrate |
 |---|---|---|---|---|
 | 1 | `C:\iprm-t17-impl3-d8d11e6` (worktree của lượt) | 59 | 22 | exited 0 |
-| 2 | `C:\iprm-t17-impl3-b` | B_BUILD | B_UP | exited 0 |
+| 2 | `C:\iprm-t17-impl3-b` | 65 | 18 | exited 0 |
 
 Frontend của vòng 1 phục vụ đúng trang một trang: `https://localhost:8443/`, `/admin` và `/portfolios/<id>/dashboard` đều trả 200 cùng `index.html` (812 byte) với tài nguyên `/assets/index-*.js`; `GET /api/v1/admin/users` chưa đăng nhập trả 401.
 
@@ -149,7 +149,7 @@ Kết quả đo T17-IMP-3: tài khoản tồn tại và email không tồn tại
 ### 8.1. Worker và đồng bộ giá
 
 - `WEB_CONCURRENCY` (mặc định **2**) truyền vào `uvicorn --workers`. Dùng chung image, cùng khóa tư vấn PostgreSQL của lượt đồng bộ giá.
-- Luồng demo chạy thành công với 2 worker: **50/50 bước PASS**.
+- Luồng demo (có giao dịch, dashboard, rủi ro) chạy thành công với 2 worker: **67/67 bước PASS**.
 - Hai `POST /api/v1/admin/price-sync` đồng thời (harness T18, `WEB_CONCURRENCY=2`): **10/10 lần** đúng một `202` và một `409 sync_already_running`.
 
 ### 8.2. IP người dùng trong audit qua proxy tin cậy
@@ -174,7 +174,7 @@ Kết quả đo T17-IMP-3: tài khoản tồn tại và email không tồn tại
 | frontend | 2,32% | 14,9 MiB | 0,25 | 64M |
 | migrate | dùng chung image backend | — | 1,00 | 512M |
 
-Giá trị nằm ở `deploy.resources.limits` trong [deploy/compose.yaml](../../deploy/compose.yaml); đã kiểm `docker inspect` thấy `HostConfig.Memory`/`NanoCpus` đúng. Bộ nhớ làm tròn lên mốc 64/128/256/512 MiB để chừa chỗ cho lúc khởi động (PostgreSQL, migrate).
+Giá trị nằm ở `deploy.resources.limits` trong [deploy/compose.yaml](../../deploy/compose.yaml); đã kiểm `docker inspect` thấy `HostConfig.Memory`/`NanoCpus` đúng. Bộ nhớ làm tròn lên mốc 64/128/256/512 MiB để chừa chỗ cho lúc khởi động (PostgreSQL, migrate). So với T17-IMP-2, `maintenance` tăng CPU từ 1,00 lên 1,50 vì đỉnh đo được 75,51%; các giới hạn khác giữ nguyên và vẫn đủ (backend 303,8 MiB < 512M).
 
 ### 8.4. Cảnh báo build
 
@@ -302,9 +302,9 @@ Xác nhận 3 khớp trong `libgnutls.so` không phải khóa của repo: chúng
 | 4 | Không lộ email trong `login_attempts`/`audit_logs`; HMAC chuẩn hóa, khác email/khác khóa | Đạt: `test_email_never_appears_in_login_attempts_or_audit_logs`, `test_login_attempt_key.py` |
 | 5 | Migration tạo/xóa bảng, một head `0005`, downgrade/upgrade | Đạt: `test_login_attempts_migration_single_head_and_downgrade` |
 | 6 | Dọn đúng 4 loại dòng, in đúng số; kiểm âm sửa điều kiện thì fail | Đạt: `test_purge_login_attempts_keeps_locked_and_recent_rows`, `test_run_purge_login_attempts_prints_deleted_count`; kiểm âm 1 failed, khôi phục 8 passed |
-| 7 | Toàn suite backend PostgreSQL, không đặt `PYTHONUTF8`, 0 failed, 0 skipped, ≥ 1083 | Đạt: **1096 passed, 0 failed, 0 skipped** (DB `t17_impl3_<sha7>`) |
+| 7 | Toàn suite backend PostgreSQL, không đặt `PYTHONUTF8`, 0 failed, 0 skipped, ≥ 1083 | Đạt: **1096 passed, 0 failed, 0 skipped**, 331,25 s (DB `t17_impl3_45fb0a6`) |
 | 8 | `git grep "6 mã" -- README.md docs/tv2` không còn dòng về số mã nạp của demo | Đạt cho README (4 mã). Các dòng còn lại trong `docs/tv2` là bàn giao lịch sử của T08/T11 nói về `tests/data/asset_catalog_t08.json` (6 tài sản), không phải `asset_catalog.json` của demo |
-| 9 | Hai vòng dựng sạch, 5/5 healthy, trang SPA và API 401 đúng | Đạt: vòng 1 build 59 s/22 s; vòng 2 B_BUILD/B_UP; `/`, `/admin`, `/portfolios/<id>/dashboard` trả 200 cùng `index.html`; `/api/v1/admin/users` 401 |
+| 9 | Hai vòng dựng sạch, 5/5 healthy, trang SPA và API 401 đúng | Đạt: vòng 1 build 59 s/22 s; vòng 2 65 s/18 s; `/`, `/admin`, `/portfolios/<id>/dashboard` trả 200 cùng `index.html`; `/api/v1/admin/users` 401 |
 | 10 | `demo-seed` hai lần; `demo-flow` 0 và đủ PASS; `kiem-tra-bao-mat` 0; kiểm âm ca mới fail | Đạt: 4 mã/20 dòng không đổi; **67/67** bước demo; **34/34** bước bảo mật; bản đột biến 33/34, exit 1 |
 | 11 | Hồi quy T17-IMP-2: harness, mạng, HSTS, hai project, sao lưu | Đạt: P-01/02/03 đúng; DNS backend chồng lỗi, stack thường phân giải được; không HSTS mặc định; hai project 5/5 healthy; số dòng sao lưu khớp (mục 8.6) |
 | 12 | Quét bí mật ba image có đối chứng dương; 0 cảnh báo do Dockerfile repo | Đạt: backend 3 khớp gnutls (base image), frontend/edge 0; đối chứng `iprm-demo-edge:17fd9c3` = 1; build `warning` = 0 |
