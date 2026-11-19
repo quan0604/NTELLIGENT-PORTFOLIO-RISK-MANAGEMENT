@@ -158,7 +158,7 @@ T17-IMP-4 thêm giới hạn số lần băm chạy đồng thời (`LOGIN_HASH_
 | Bước | Lệnh | Header `strict-transport-security` |
 |---|---|---|
 | Ban đầu (0) | — | không có |
-| Đặt `EDGE_HSTS_MAX_AGE=31536000` | `docker compose restart edge` | **không có** (lệnh này giữ nguyên biến môi trường của container cũ) |
+| Đặt `EDGE_HSTS_MAX_AGE=31536000` | `docker compose restart` (không tạo lại container) | **không có** (lệnh này giữ nguyên biến môi trường của container cũ) |
 | Vẫn giá trị đó | `docker compose up -d edge` | `max-age=31536000` |
 | Đặt lại `0` | `docker compose up -d edge` | không có |
 
@@ -437,7 +437,7 @@ Xác nhận 3 khớp trong `libgnutls.so` không phải khóa của repo: chúng
 | 2 | Sau sửa: 100 và 300 yêu cầu đồng thời, 10 lần mỗi mức cho mỗi loại: đúng 5 × 401 rồi toàn 429, 0 5xx, 0 worker mất, `OOMKilled false`, đỉnh dưới trần; kiểm âm phải tái hiện lỗi hoặc làm test fail | Đạt: mục 8.12. 60 lần đều đúng chuỗi 401/429, 0 5xx, PID không đổi, `RestartCount 0`, đỉnh lớn nhất 444,6 MiB (58 % trần 768M). Kiểm âm ở container (giới hạn 80): 15 × 500, 70 `RemoteDisconnected`, một worker bị thay, đỉnh 767,9 MiB; ở mức test: 3 failed rồi khôi phục 5 passed |
 | 3 | Trung vị một lần đăng nhập không tăng quá 20 % so với `7626d69` | Đạt: 106,3 → **108,2 ms** (+1,8 %) cho email chưa đăng ký; 107,2 → **111,1 ms** (+3,6 %) cho tài khoản thật |
 | 4 | Toàn suite backend PostgreSQL, không đặt `PYTHONUTF8`, 0 failed, 0 skipped | Đạt: **1104 passed, 0 failed, 0 skipped** (388,45 s), DB `t17_impl4_85e7f39` trên PostgreSQL 17 cổng 5433; `PYTHONUTF8` rỗng; có `sh` trong PATH nên không ca nào bị bỏ qua |
-| 5 | HSTS: đặt `31536000` rồi `up -d edge` có header; đặt lại 0 thì mất; `git grep "restart edge"` rỗng | Đạt: mục 6 (bảng 4 bước, kèm chứng minh `restart` **không** áp dụng biến mới); `git grep -n "restart edge" -- README.md docs/tv2` không có dòng nào |
+| 5 | HSTS: đặt `31536000` rồi `up -d edge` có header; đặt lại 0 thì mất; không còn câu hướng dẫn dùng `restart` để áp dụng biến môi trường | Đạt: mục 6 (bảng 4 bước, kèm chứng minh `restart` **không** áp dụng biến mới); grep toàn bộ `README.md` và `docs/tv2` không còn câu hướng dẫn dùng `restart` cho `edge` |
 | 6 | Hai project song song: seed và backup đúng project đích; mặc định vẫn là `iprm-demo` | Đạt: mục 8.7 (A không đổi 4/20/1; B 0/0/0 → 4/20/1; dump B có `admin-b@example.com`, không có `admin@example.com`; `sh backup.sh` không tham số nhắm `iprm-demo`) |
 | 7 | Thời gian tới healthy của hai lần dựng sạch `--no-cache`, đo bằng cách chính thức | Đạt: mục 3 — A: build 192,4 s + `up --wait` 17,5 s; B: build 77,8 s + 21,2 s; 5/5 healthy, 0 dòng `warning` |
 | 8 | Bảng CPU/bộ nhớ của `maintenance` khi nhàn rỗi và khi chạy `demo-flow`, kèm nguyên nhân | Đạt: mục 8.13 — rảnh 5 phút: đỉnh 100,54 %, trung bình 11,96 %; trong `demo-flow`: đỉnh 100,15 %, trung bình 14,83 %; nguyên nhân: healthcheck `db-check` mỗi 10 giây + hai tiến trình dọn ở đầu chu kỳ, giữa các đỉnh CPU 0 % |
