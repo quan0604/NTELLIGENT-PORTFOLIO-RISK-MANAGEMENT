@@ -13,8 +13,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.db.models import User, UserSession
-from app.maintenance import EXIT_CONFIG, main, purge_expired_sessions, run_db_check, run_purge_sessions
+from app.db.models import LoginAttempt, User, UserSession
+from app.maintenance import (
+    EXIT_CONFIG,
+    main,
+    purge_expired_sessions,
+    purge_login_attempts,
+    run_db_check,
+    run_purge_login_attempts,
+    run_purge_sessions,
+)
 
 FAKE_HASH = "$argon2id$v=19$m=65536,t=3,p=4$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 
@@ -110,6 +118,62 @@ def test_purge_is_idempotent(db_session: Session, settings_factory, clock) -> No
 
     assert purge_expired_sessions(db_session, settings=settings, now=now) == 1
     assert purge_expired_sessions(db_session, settings=settings, now=now) == 0
+
+
+@pytest.mark.postgres
+def test_purge_login_attempts_keeps_locked_and_recent_rows(
+    db_session: Session, settings_factory, clock
+) -> None:  # type: ignore[no-untyped-def]
+    settings: Settings = settings_factory(login_lock_minutes=15)
+    now = clock()
+    expired_lock = bytes([1]) * 32
+    active_lock = bytes([2]) * 32
+    stale_unlocked = bytes([3]) * 32
+    recent_unlocked = bytes([4]) * 32
+    rows = [
+        LoginAttempt(key_hash=expired_lock, failed_count=5, locked_until=now - timedelta(seconds=1), updated_at=now),
+        LoginAttempt(key_hash=active_lock, failed_count=5, locked_until=now + timedelta(hours=1), updated_at=now),
+        LoginAttempt(
+            key_hash=stale_unlocked,
+            failed_count=2,
+            locked_until=None,
+            updated_at=now - timedelta(minutes=16),
+        ),
+        LoginAttempt(
+            key_hash=recent_unlocked,
+            failed_count=2,
+            locked_until=None,
+            updated_at=now - timedelta(minutes=14),
+        ),
+    ]
+    db_session.add_all(rows)
+    db_session.commit()
+
+    assert purge_login_attempts(db_session, settings=settings, now=now) == 2
+    remaining = set(db_session.scalars(select(LoginAttempt.key_hash)).all())
+    assert remaining == {active_lock, recent_unlocked}
+    assert purge_login_attempts(db_session, settings=settings, now=now) == 0
+
+
+@pytest.mark.postgres
+def test_run_purge_login_attempts_prints_deleted_count(
+    monkeypatch, db_session: Session, settings_factory, clock, capsys
+) -> None:  # type: ignore[no-untyped-def]
+    from sqlalchemy.orm import sessionmaker
+
+    from app import maintenance
+
+    settings: Settings = settings_factory(login_lock_minutes=15)
+    now = clock()
+    db_session.add(
+        LoginAttempt(key_hash=bytes([9]) * 32, failed_count=5, locked_until=now, updated_at=now)
+    )
+    db_session.commit()
+    factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+    monkeypatch.setattr(maintenance, "session_factory_for", lambda url: factory)
+    assert maintenance.run_purge_login_attempts(settings=settings, now=now) == 0
+    output = capsys.readouterr().out
+    assert "Đã xóa 1 bộ đếm đăng nhập sai không còn cần." in output
 
 
 def test_purge_without_database_url_exits_with_config_error() -> None:

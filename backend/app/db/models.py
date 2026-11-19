@@ -22,6 +22,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     Numeric,
     SmallInteger,
     String,
@@ -312,4 +313,23 @@ class PriceHistory(Base):
     sync_run_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("price_sync_runs.id", ondelete="SET NULL"), nullable=True
     )
+    updated_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+
+
+class LoginAttempt(Base):
+    """Bộ đếm đăng nhập sai cho email chưa đăng ký và tài khoản bị vô hiệu hóa.
+
+    Khóa chính là HMAC-SHA256(SECRET_KEY, email chuẩn hóa) nên không lưu email dạng rõ.
+    Tài khoản có thật đang hoạt động vẫn dùng users.failed_login_count và users.locked_until.
+    """
+
+    __tablename__ = "login_attempts"
+    __table_args__ = (
+        CheckConstraint("failed_count >= 0", name="ck_login_attempts_failed_count_nonneg"),
+        Index("ix_login_attempts_updated_at", "updated_at"),
+    )
+
+    key_hash: Mapped[bytes] = mapped_column(LargeBinary(32), primary_key=True)
+    failed_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    locked_until: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))

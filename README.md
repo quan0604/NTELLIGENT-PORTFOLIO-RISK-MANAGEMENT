@@ -2,12 +2,12 @@
 
 Đồ án quản lý danh mục đầu tư và phân tích rủi ro. Backend FastAPI + PostgreSQL 17, giao diện React/TypeScript được build tĩnh, đóng gói bằng Docker Compose sau một cổng Nginx HTTPS.
 
-**Bản này (T17-IMP-2) có:** xác thực, danh mục, giao dịch và nắm giữ (T08), định giá – hiệu suất – phân bổ (T11), danh mục mã, đồng bộ giá Twelve Data, bản demo 5 dịch vụ chạy bằng Docker Compose.
+**Bản này (T17-IMP-3) có:** đăng ký/đăng nhập và quản lý phiên, danh mục, giao dịch và nắm giữ, dashboard hiệu suất, định giá – hiệu suất – phân bổ, rủi ro (`getRisk`: volatility, Sharpe, MDD, tập trung, tương quan), quản trị viên với trang quản trị (tài khoản, nhật ký, trạng thái giá), danh mục mã và đồng bộ giá Twelve Data. Giao diện giao dịch/dashboard và trang quản trị chạy trong cùng stack 5 dịch vụ.
 
 **Bản này CHƯA có:**
 
-- **API rủi ro (T14)**: chưa có endpoint rủi ro/phân tích rủi ro trong stack này.
-- **Giao diện giao dịch và dashboard**: frontend hiện chỉ phục vụ vỏ giao diện; chưa có màn hình nhập giao dịch, danh mục hay dashboard. Dùng API trực tiếp hoặc `deploy/demo-flow.ps1` để xem dữ liệu.
+- **Giao diện rủi ro cho người dùng thường** (T13 của TV1): `getRisk` có API, trang quản trị dùng được, nhưng chưa có màn hình rủi ro riêng cho nhà đầu tư.
+- **Bộ kiểm Playwright (T16)**: chưa có kiểm trình duyệt tự động.
 
 ## 1. Thành phần
 
@@ -17,7 +17,7 @@
 | `frontend` | Nginx không root phục vụ file tĩnh (Vite build) | Không |
 | `backend` | FastAPI/uvicorn, 2 worker mặc định, healthcheck kiểm tra PostgreSQL | Không |
 | `migrate` | `alembic upgrade head`, chạy một lần rồi thoát 0 | Không |
-| `maintenance` | Dọn phiên hết hạn mỗi giờ | Không |
+| `maintenance` | Dọn phiên hết hạn và bộ đếm đăng nhập sai mỗi giờ | Không |
 | `postgres` | PostgreSQL 17, volume `iprm-demo_iprm_demo_pgdata` | Không |
 
 Chỉ `edge` publish cổng, và chỉ trên `127.0.0.1`. Mọi lệnh Docker dưới đây chạy trong **WSL Ubuntu** (Docker Compose v2). Đường dẫn dự án không được chứa ký tự `&`.
@@ -53,7 +53,7 @@ cd deploy
 .\demo-seed.ps1 -Email admin@example.com
 ```
 
-Script hỏi mật khẩu quản trị (không hiển thị) nếu biến môi trường `ADMIN_PASSWORD` chưa có. Nó nạp 6 mã trong `asset_catalog.json`, 20 dòng giá mẫu từ `price_history_demo.csv` (đánh dấu `--simulated`) và tạo tài khoản quản trị. Chạy lần hai **không lỗi và không nhân đôi dữ liệu** (seed/import idempotent, tài khoản đã có được giữ nguyên).
+Script hỏi mật khẩu quản trị (không hiển thị) nếu biến môi trường `ADMIN_PASSWORD` chưa có. Nó nạp 4 mã trong `asset_catalog.json`, 20 dòng giá mẫu từ `price_history_demo.csv` (đánh dấu `--simulated`) và tạo tài khoản quản trị. Chạy lần hai **không lỗi và không nhân đôi dữ liệu** (seed/import idempotent, tài khoản đã có được giữ nguyên).
 
 Bản WSL/Linux: `wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && ADMIN_PASSWORD='...' sh demo-seed.sh admin@example.com"`.
 
@@ -63,7 +63,7 @@ Bản WSL/Linux: `wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy
 .\demo-flow.ps1
 ```
 
-Qua `https://localhost:8443`, script đăng ký một người dùng mới, đăng nhập **một lần**, tạo danh mục, gửi giao dịch nạp tiền và mua AAPL (có `Idempotency-Key`), đọc `/holdings`, `/valuation`, `/performance`, `/allocation`, gửi lại giao dịch để thấy replay và đăng xuất. Mỗi bước in `PASS`/`FAIL`; thoát khác 0 nếu có bước FAIL.
+Qua `https://localhost:8443`, script đăng ký một người dùng mới, đăng nhập **một lần**, tạo danh mục, gửi giao dịch nạp tiền và mua AAPL (có `Idempotency-Key`), đọc `/holdings`, `/valuation`, `/performance`, `/allocation`, `/risk`, gửi lại giao dịch để thấy replay và đăng xuất. Mỗi bước in `PASS`/`FAIL`; thoát khác 0 nếu có bước FAIL.
 
 Số kỳ vọng (giá mẫu 13–19/10/2026, lấy từ [thu-api-t11.md](docs/tv2/thu-api-t11.md)):
 
@@ -77,6 +77,7 @@ Số kỳ vọng (giá mẫu 13–19/10/2026, lấy từ [thu-api-t11.md](docs/t
 | `performance.twr` | `0.30` (`percent`), 2 quan sát |
 | `performance.net_cash_flow_total` | `1000.00` |
 | `allocation` AAPL / tiền mặt | `505.00` (50,35%) / `498.00` (49,65%) |
+| `risk` (cùng `as_of=2026-10-15`) | Volatility và Sharpe `insufficient_data` / `insufficient_observations` / 2 quan sát; MDD `0.50` với 3 điểm; tập trung AAPL 50,35%, tiền mặt 49,65% |
 
 ## 3. Vận hành
 
@@ -181,10 +182,13 @@ npm --prefix frontend run build
 npm --prefix frontend test
 ```
 
-Kịch bản kiểm bảo mật qua biên (5 ca, có kiểm âm):
+Trên Windows, các test chạy tiến trình con đã chỉ định `encoding="utf-8"` nên không cần `PYTHONUTF8`. Cờ `PYTHONUTF8=1` chỉ là dự phòng khi console hoặc môi trường dùng bảng mã khác.
+
+Kịch bản kiểm bảo mật qua biên (7 ca, có kiểm âm):
 
 ```powershell
 cd deploy
+$env:ADMIN_PASSWORD = "<mật khẩu quản trị đã dùng cho demo-seed>"
 .\kiem-tra-bao-mat.ps1
 ```
 

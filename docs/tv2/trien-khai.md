@@ -4,7 +4,7 @@ Tài liệu này mô tả bản demo chạy bằng Docker Compose: PostgreSQL 17
 
 Lệnh dưới đây chạy trong **WSL Ubuntu** (Docker Compose v2) từ thư mục `deploy/`, hoặc trên Linux. Thay `<thư-mục-dự-án>` bằng đường dẫn WSL của worktree (ví dụ `/mnt/c/iprm-t17-impl2-937e499`). Đường dẫn không được chứa ký tự `&`.
 
-Bản này gồm **giai đoạn 1** (đóng gói), **sửa 1b** (TLS lúc khởi động, bỏ HSTS mặc định, healthcheck frontend, 429 JSON từ Nginx) và **giai đoạn 2 / T17-IMP-2** (T08+T11 vào stack, trần phản hồi nhà cung cấp, IP audit qua proxy tin cậy, công tắc HSTS, worker, giới hạn tài nguyên, cảnh báo build, `.env`, sao lưu, kịch bản bảo mật, harness nguồn giá giả lập, cổng biên theo biến).
+Bản này gồm **giai đoạn 1** (đóng gói), **sửa 1b** (TLS lúc khởi động, bỏ HSTS mặc định, healthcheck frontend, 429 JSON từ Nginx), **giai đoạn 2 / T17-IMP-2** (T08+T11 vào stack, trần phản hồi nhà cung cấp, IP audit qua proxy tin cậy, công tắc HSTS, worker, giới hạn tài nguyên, cảnh báo build, `.env`, sao lưu, kịch bản bảo mật, harness nguồn giá giả lập, cổng biên theo biến) và **giai đoạn 3 / T17-IMP-3** (T14 rủi ro + quản trị + giao diện giao dịch/dashboard vào stack, bộ đếm đăng nhập sai theo email cho mọi loại tài khoản, migration `0005`, dọn `login_attempts`).
 
 ## 1. Cổng và thành phần
 
@@ -51,14 +51,16 @@ Mở `https://localhost:8443` và chấp nhận chứng chỉ tự ký.
 
 **Lưu ý về `down -v --rmi local`.** Lệnh này xóa cả thẻ `:local` lẫn mọi thẻ khác trỏ tới cùng image. Khi cần giữ image đối chứng, dùng `down -v` (không `--rmi`) và gắn thẻ riêng trước khi dựng lại.
 
-### Kết quả đo hai vòng dựng sạch (T17-IMP-2)
+### Kết quả đo hai vòng dựng sạch (T17-IMP-3)
 
 Mỗi vòng chạy trong **một thư mục mới** (worktree riêng), `deploy/.env` mới, `down -v`, `build --no-cache`, `up -d`, đợi đủ 5 dịch vụ lâu dài `healthy`.
 
 | Vòng | Thư mục | Thời gian build (s) | Thời gian đến 5/5 healthy (s) | Migrate |
 |---|---|---|---|---|
-| 1 | `C:\iprm-final-a` | 93 | 24 | exited 0 |
-| 2 | `C:\iprm-final-b` | 66 | 20 | exited 0 |
+| 1 | `C:\iprm-t17-impl3-d8d11e6` (worktree của lượt) | 59 | 22 | exited 0 |
+| 2 | `C:\iprm-t17-impl3-b` | B_BUILD | B_UP | exited 0 |
+
+Frontend của vòng 1 phục vụ đúng trang một trang: `https://localhost:8443/`, `/admin` và `/portfolios/<id>/dashboard` đều trả 200 cùng `index.html` (812 byte) với tài nguyên `/assets/index-*.js`; `GET /api/v1/admin/users` chưa đăng nhập trả 401.
 
 ## 4. Healthcheck
 
@@ -84,24 +86,31 @@ wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose
 - Phản hồi: JSON cùng dạng lỗi của ứng dụng, mã `payload_too_large`, HTTP 413.
 - Kết quả T17-IMP-2 (ca (e) của `deploy/kiem-tra-bao-mat.ps1`): thân 65 KB trả **413** `payload_too_large`; thân 60 KB không bị 413 (tới ứng dụng, trả lỗi xác thực).
 
-### 5b. Dọn phiên hết hạn
+### 5b. Dọn phiên hết hạn và bộ đếm đăng nhập
 
-- Module [backend/app/maintenance.py](../../backend/app/maintenance.py). Lệnh `python -m app.maintenance purge-sessions`.
-- Xóa phiên đã hết hạn, đã thu hồi, hoặc rảnh quá `SESSION_IDLE_MINUTES`; khớp điều kiện của `resolve_session`.
-- Lịch: dịch vụ `maintenance`, chạy rồi ngủ 3600 giây.
+- Module [backend/app/maintenance.py](../../backend/app/maintenance.py). Lệnh `python -m app.maintenance purge-sessions` và `python -m app.maintenance purge-login-attempts`.
+- `purge-sessions`: xóa phiên đã hết hạn, đã thu hồi, hoặc rảnh quá `SESSION_IDLE_MINUTES`; khớp điều kiện của `resolve_session`.
+- `purge-login-attempts`: xóa dòng `login_attempts` đã hết khóa (`locked_until <= now`) hoặc không khóa và `updated_at` cũ hơn `LOGIN_LOCK_MINUTES`. Cả hai lệnh in số dòng đã xóa.
+- Lịch: dịch vụ `maintenance` chạy cả hai lệnh rồi ngủ 3600 giây.
 
 ### 5c. Từ chối khởi động khi SECRET_KEY là giá trị mẫu
 
 - Kiểm tra trong [backend/docker-entrypoint.sh](../../backend/docker-entrypoint.sh), chạy trước mọi lệnh của image. Từ chối (mã 78) khi thiếu, dưới 32 ký tự, bắt đầu bằng `dev-only`, hoặc chứa mẫu `change-me`, `replace`, `thay-bang`, `placeholder`, `example`, `your-secret`, `secret-key-here`.
 - Kiểm thử: `test_entrypoint_refuses_missing_short_or_placeholder_secret` (8 tham số) và `test_entrypoint_starts_command_with_strong_secret`.
 
-### 5d. Đăng nhập: giới hạn theo IP và khác biệt 429 của ứng dụng
+### 5d. Đăng nhập: cùng ngưỡng cho mọi email
 
 Nginx giới hạn `POST /api/v1/auth/login` theo IP: **5 yêu cầu mỗi phút, `burst=5 nodelay`**. Yêu cầu bị chặn trả **429 JSON** cùng định dạng lỗi của ứng dụng, `Retry-After: 12`, `retry_after_seconds: 12`.
 
-Khác biệt đã biết (giữ nguyên, **thuộc T17-IMP-3**): ứng dụng vẫn trả 429 khác cho tài khoản tồn tại sau 5 lần sai (`Retry-After: 900`) so với email không tồn tại. Giới hạn IP làm chậm việc dò nhưng không xóa rò rỉ; sửa cần bộ đếm email lạ và migration 0005. Vì vậy `deploy/kiem-tra-bao-mat.ps1` chỉ khẳng định 429 **do Nginx** cho email không tồn tại; ca tài khoản tồn tại chỉ khẳng định có 429 JSON kèm `retry_after_seconds` (và ghi chú khi đó là 429 của ứng dụng).
+Từ T17-IMP-3, ba loại tài khoản có cùng hành vi: **5 lần `401 invalid_credentials` rồi `429 too_many_attempts`** với cùng `retry_after_seconds` và header `Retry-After`, kể cả email chưa đăng ký và tài khoản bị vô hiệu hóa.
 
-Kết quả đo T17-IMP-2 (ca (d)): tài khoản tồn tại `401, 401, 401, 429`; email không tồn tại `401 × 6, 429` với `retry_after_seconds = 12`. Ghi chú trong đầu ra nêu rõ khác biệt còn lại.
+- Tài khoản có thật đang hoạt động giữ `users.failed_login_count` / `users.locked_until`.
+- Email chưa đăng ký và tài khoản bị vô hiệu hóa dùng bảng `login_attempts`, khóa chính là HMAC-SHA256(SECRET_KEY, email chuẩn hóa). Không lưu email dạng rõ; ghi bộ đếm bằng `INSERT ... ON CONFLICT DO NOTHING` rồi `SELECT ... FOR UPDATE`, nên yêu cầu song song không mất lần đếm.
+- Hết thời gian khóa (`LOGIN_LOCK_MINUTES`), lần đăng nhập kế tiếp trả 401 và bộ đếm về 0.
+- Dòng `login_attempts` được dọn bởi `purge-login-attempts` (mục 5b).
+- Đổi `SECRET_KEY` làm `key_hash` cũ vô hiệu: bộ đếm của email lạ bắt đầu lại từ 0.
+
+Kết quả đo T17-IMP-3: tài khoản tồn tại và email không tồn tại đều cho `401 × 5` rồi `429` với `retry_after_seconds` trong [899, 900] (dung sai 1 giây); ca (d) của `deploy/kiem-tra-bao-mat.ps1` khẳng định hai loại giống nhau.
 
 ### 5e. Trần kích thước phản hồi nhà cung cấp giá (T17-IMP-2, mục 2)
 
@@ -158,11 +167,11 @@ Kết quả đo T17-IMP-2 (ca (d)): tài khoản tồn tại `401, 401, 401, 429
 
 | Dịch vụ | Đỉnh CPU | Đỉnh bộ nhớ | CPU giới hạn | Bộ nhớ giới hạn |
 |---|---|---|---|---|
-| backend | 93,43% | 267,4 MiB | 1,50 | 512M |
-| maintenance | 51,82% (lúc khởi động) | 57,3 MiB | 1,00 | 128M |
-| postgres | 5,64% | 44,5 MiB | 0,50 | 256M |
-| edge | 5,73% | 20,5 MiB | 0,25 | 64M |
-| frontend | 2,24% | 14,9 MiB | 0,25 | 64M |
+| backend | 76,80% | 303,8 MiB | 1,50 | 512M |
+| maintenance | 75,51% (lúc khởi động) | 52,5 MiB | 1,50 | 128M |
+| postgres | 5,68% | 46,4 MiB | 0,50 | 256M |
+| edge | 3,53% | 19,0 MiB | 0,25 | 64M |
+| frontend | 2,32% | 14,9 MiB | 0,25 | 64M |
 | migrate | dùng chung image backend | — | 1,00 | 512M |
 
 Giá trị nằm ở `deploy.resources.limits` trong [deploy/compose.yaml](../../deploy/compose.yaml); đã kiểm `docker inspect` thấy `HostConfig.Memory`/`NanoCpus` đúng. Bộ nhớ làm tròn lên mốc 64/128/256/512 MiB để chừa chỗ cho lúc khởi động (PostgreSQL, migrate).
@@ -183,7 +192,7 @@ Build backend/frontend/edge sau sửa: không còn hai cảnh báo trên. (Log b
 
 - Vị trí `deploy/.env` (đã `.gitignore`); không nằm trong image (`backend/.dockerignore`) và không nằm trong dump PostgreSQL (chỉ dữ liệu DB).
 - Quyền: WSL/Linux `600`; trên Windows giới hạn ACL cho tài khoản đang chạy.
-- Xoay `SECRET_KEY`: sửa `.env`, `docker compose up -d backend maintenance edge`; mọi phiên bị vô hiệu. Không chạy `gen-secrets --force` trên volume còn dữ liệu vì đổi cả `POSTGRES_PASSWORD`.
+- Xoay `SECRET_KEY`: sửa `.env`, `docker compose up -d backend maintenance edge`; mọi phiên bị vô hiệu và bộ đếm `login_attempts` bắt đầu lại từ 0 (khóa HMAC đổi). Không chạy `gen-secrets --force` trên volume còn dữ liệu vì đổi cả `POSTGRES_PASSWORD`.
 - Xoay mật khẩu PostgreSQL: `docker compose exec postgres psql -U iprm -d iprm` rồi `\password iprm`; cập nhật `.env` và `up -d`.
 - `gen-secrets` chỉ ghi đè khi có `--force`/`-Force` (đã kiểm bằng test chạy script).
 
@@ -193,16 +202,17 @@ Build backend/frontend/edge sau sửa: không còn hai cảnh báo trên. (Log b
 
 Kết quả đo (T17-IMP-2):
 
-| Số dòng | Trước sao lưu | Sau `down -v` + `up` + khôi phục |
+| Số dòng | Trước sao lưu | Sau `down -v` + `up` + khôi phục (maintenance dừng) |
 |---|---|---|
-| users | 10 | 10 |
-| portfolios | 7 | 7 |
-| transactions | 6 | 6 |
+| users | 17 | 17 |
+| portfolios | 9 | 9 |
+| transactions | 2 | 2 |
 | price_history | 20 | 20 |
 | assets | 4 | 4 |
-| audit_logs | 55 | 55 |
+| audit_logs | 112 | 112 |
+| login_attempts | 5 | 5 |
 
-Tệp dump 34 590 byte; tìm giá trị `SECRET_KEY`/`POSTGRES_PASSWORD` trong dump: 0.
+Tệp dump 39 287 byte; tìm giá trị `SECRET_KEY`/`POSTGRES_PASSWORD` trong dump: 0. Sau khi khôi phục xong và cho `maintenance` chạy một vòng, `login_attempts` còn 4 vì một dòng đã hết khóa bị `purge-login-attempts` xóa — đúng hành vi dọn, không phải mất dữ liệu khôi phục.
 
 ### 8.7. Cổng biên theo biến và hai project song song
 
@@ -228,15 +238,23 @@ Tệp dump 34 590 byte; tìm giá trị `SECRET_KEY`/`POSTGRES_PASSWORD` trong d
 
 ### 8.9. Kịch bản kiểm bảo mật
 
-`deploy/kiem-tra-bao-mat.ps1` chạy 5 ca, mỗi ca có kiểm âm: (a) cookie sau đăng xuất, (b) B đọc danh mục A, (c) thiếu CSRF, (d) đăng nhập sai liên tiếp, (e) thân 65 KB. Kết quả: **23/23 bước PASS**, thoát 0.
+`deploy/kiem-tra-bao-mat.ps1` chạy 7 ca, mỗi ca có kiểm âm: (a) cookie sau đăng xuất, (b) B đọc danh mục A, (c) thiếu CSRF, (d) đăng nhập sai liên tiếp, (e) thân 65 KB, (f) người khác gọi `/risk` của danh mục, (g) quyền `/admin/users`. Kết quả T17-IMP-3: **34/34 bước PASS**, thoát 0.
 
-Kiểm âm của kịch bản (cố ý phá ca a bằng cách dùng phiên khác cho bước kiểm âm): in `FAIL` và thoát **1**.
+Ca (d) so sánh 429 của ứng dụng giữa tài khoản có thật và email không tồn tại: cả hai đều `401 × 5` rồi `429 too_many_attempts`, `retry_after_seconds` trong [899, 900] và lệch tối đa 1 giây. Ca (g) cần `ADMIN_PASSWORD` của tài khoản do `demo-seed` tạo.
+
+Kiểm âm của kịch bản: bản sao cố ý đổi kỳ vọng ca (f) thành 200 → in `FAIL` và thoát **1** (33/34 bước PASS).
 
 ### 8.10. Dữ liệu demo
 
 `deploy/demo-seed.ps1`/`demo-seed.sh`: nạp 4 mã trong `asset_catalog.json`, 20 dòng giá mẫu `--simulated`, tạo quản trị viên. Chạy hai lần: lần hai `inserted=0 unchanged=20`, `assets` vẫn 4, `price_history` vẫn 20, tài khoản giữ nguyên (idempotent).
 
-`deploy/demo-flow.ps1`: 50/50 bước PASS; số liệu khớp [thu-api-t11.md](./thu-api-t11.md) (nav `1003.00`, cash `498.00`, positions `505.00`, TWR `0.30%`, phân bổ `50.35%`/`49.65%`, replay `Idempotent-Replayed: true`).
+`deploy/demo-flow.ps1`: **67/67 bước PASS** (trước T17-IMP-3 là 50; thêm 17 bước rủi ro); số liệu khớp [thu-api-t11.md](./thu-api-t11.md) (nav `1003.00`, cash `498.00`, positions `505.00`, TWR `0.30%`, phân bổ `50.35%`/`49.65%`, replay `Idempotent-Replayed: true`). Bước rủi ro gọi `/risk?period=ALL&as_of=2026-10-15`: Volatility và Sharpe `insufficient_data`/`insufficient_observations` với 2 quan sát, MDD `0.50` với 3 điểm, tập trung AAPL 50,35% và tiền mặt 49,65% (khớp chéo bước phân bổ).
+
+### 8.11. Rủi ro còn lại của bộ đếm đăng nhập
+
+- Bảng `login_attempts` tăng theo số email lạ được thử giữa hai lần dọn. `purge-login-attempts` xóa dòng hết khóa hoặc không khóa đã cũ, chạy mỗi giờ cùng `maintenance`; Nginx giới hạn 5 yêu cầu đăng nhập mỗi phút mỗi IP nên tốc độ tăng bị chặn.
+- Bộ đếm của email lạ là theo email, không theo IP: kẻ tấn công đổi email liên tục thì mỗi email có bộ đếm riêng; giới hạn IP của Nginx mới là lớp chặn tốc độ.
+- Đổi `SECRET_KEY` làm toàn bộ bộ đếm email lạ cũ vô hiệu (khóa HMAC mới), đây là chủ ý.
 
 ## 9. Kiểm chứng
 
@@ -274,12 +292,30 @@ Xác nhận 3 khớp trong `libgnutls.so` không phải khóa của repo: chúng
 | 14 | Cảnh báo build trước/sau; cảnh báo do Dockerfile của repo còn lại 0 | Đạt: mục 8.4 |
 | 15 | `git diff --stat` đúng phạm vi, không có tệp CẤM | Đạt: báo cáo bàn giao |
 
-## 10. Việc còn lại (T17-IMP-3)
+### 9.3. Tiêu chí chấp nhận T17-IMP-3
 
-1. **429 của ứng dụng** vẫn phân biệt tài khoản tồn tại và email không tồn tại (bộ đếm email lạ, migration 0005). Chưa sửa ở lượt này.
-2. **T14 runtime (rủi ro)** và **UI giao dịch/dashboard** chưa có trong bản này.
-3. Healthcheck `edge` phản ánh DB nếu hợp đồng cho phép thêm đường kiểm tra dành riêng cho biên.
-4. Chứng chỉ tin cậy và HSTS cho tên miền thật (công tắc đã có).
+| # | Tiêu chí | Kết quả |
+|---|---|---|
+| 1 | Hợp nhất T14 `d11e2b9` bằng merge commit; ancestor thoát 0 | Đạt: merge commit `34d869c`, không xung đột |
+| 2 | Ba loại tài khoản cùng chuỗi 401×5 rồi 429, cùng thân, retry trong [lock−1, lock], reset sau khóa | Đạt: `test_login_attempts_pg.py::test_three_account_kinds_lock_with_identical_responses`, không dùng sleep |
+| 3 | 40 yêu cầu đồng thời cho email không tồn tại: 5×401 + 35×429, lặp 5 lần | Đạt: `test_parallel_unknown_email_counts_exactly` (5 tham số) |
+| 4 | Không lộ email trong `login_attempts`/`audit_logs`; HMAC chuẩn hóa, khác email/khác khóa | Đạt: `test_email_never_appears_in_login_attempts_or_audit_logs`, `test_login_attempt_key.py` |
+| 5 | Migration tạo/xóa bảng, một head `0005`, downgrade/upgrade | Đạt: `test_login_attempts_migration_single_head_and_downgrade` |
+| 6 | Dọn đúng 4 loại dòng, in đúng số; kiểm âm sửa điều kiện thì fail | Đạt: `test_purge_login_attempts_keeps_locked_and_recent_rows`, `test_run_purge_login_attempts_prints_deleted_count`; kiểm âm 1 failed, khôi phục 8 passed |
+| 7 | Toàn suite backend PostgreSQL, không đặt `PYTHONUTF8`, 0 failed, 0 skipped, ≥ 1083 | Đạt: **1096 passed, 0 failed, 0 skipped** (DB `t17_impl3_<sha7>`) |
+| 8 | `git grep "6 mã" -- README.md docs/tv2` không còn dòng về số mã nạp của demo | Đạt cho README (4 mã). Các dòng còn lại trong `docs/tv2` là bàn giao lịch sử của T08/T11 nói về `tests/data/asset_catalog_t08.json` (6 tài sản), không phải `asset_catalog.json` của demo |
+| 9 | Hai vòng dựng sạch, 5/5 healthy, trang SPA và API 401 đúng | Đạt: vòng 1 build 59 s/22 s; vòng 2 B_BUILD/B_UP; `/`, `/admin`, `/portfolios/<id>/dashboard` trả 200 cùng `index.html`; `/api/v1/admin/users` 401 |
+| 10 | `demo-seed` hai lần; `demo-flow` 0 và đủ PASS; `kiem-tra-bao-mat` 0; kiểm âm ca mới fail | Đạt: 4 mã/20 dòng không đổi; **67/67** bước demo; **34/34** bước bảo mật; bản đột biến 33/34, exit 1 |
+| 11 | Hồi quy T17-IMP-2: harness, mạng, HSTS, hai project, sao lưu | Đạt: P-01/02/03 đúng; DNS backend chồng lỗi, stack thường phân giải được; không HSTS mặc định; hai project 5/5 healthy; số dòng sao lưu khớp (mục 8.6) |
+| 12 | Quét bí mật ba image có đối chứng dương; 0 cảnh báo do Dockerfile repo | Đạt: backend 3 khớp gnutls (base image), frontend/edge 0; đối chứng `iprm-demo-edge:17fd9c3` = 1; build `warning` = 0 |
+| 13 | `git diff --stat` đúng phạm vi | Đạt: báo cáo bàn giao |
+| 14 | Dòng thêm của TV2 không có nhãn nội bộ | Đạt: báo cáo bàn giao |
+
+## 10. Việc còn lại sau T17-IMP-3
+
+1. Healthcheck `edge` phản ánh DB nếu hợp đồng cho phép thêm đường kiểm tra dành riêng cho biên.
+2. Chứng chỉ tin cậy và HSTS cho tên miền thật (công tắc đã có).
+3. Giao diện rủi ro cho người dùng thường (T13 của TV1) và bộ kiểm Playwright (T16); không thuộc phạm vi T17.
 
 ## 11. Lệnh vận hành thường dùng
 

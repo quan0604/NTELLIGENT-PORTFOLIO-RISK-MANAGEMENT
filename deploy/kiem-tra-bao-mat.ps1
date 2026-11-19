@@ -3,22 +3,26 @@
 #   .\kiem-tra-bao-mat.ps1
 #   .\kiem-tra-bao-mat.ps1 -BaseUrl https://localhost:9443
 #
-# Năm ca, mỗi ca có kiểm âm (phải phân biệt được với trường hợp bị chặn):
+# Bảy ca, mỗi ca có kiểm âm (phải phân biệt được với trường hợp bị chặn):
 #   (a) Dùng lại cookie sau khi đăng xuất phải nhận 401. Kiểm âm: cùng cookie trước khi đăng xuất nhận 200.
 #   (b) Người dùng B đọc danh mục của A phải nhận 404. Kiểm âm: A đọc danh mục của mình nhận 200.
 #   (c) POST thiếu X-CSRF-Token phải nhận 403. Kiểm âm: cùng yêu cầu có CSRF nhận 201.
-#   (d) Nhiều lần đăng nhập sai liên tiếp nhận 429 JSON có retry_after_seconds (tài khoản tồn tại và
-#       email không tồn tại). Kiểm âm: lần đầu vẫn nhận 401 của ứng dụng. Kịch bản chỉ khẳng định 429 do
-#       Nginx; khác biệt 429 của ứng dụng giữa hai loại tài khoản chưa sửa ở lượt này (thuộc T17-IMP-3).
+#   (d) Nhiều lần đăng nhập sai liên tiếp: tài khoản có thật và email không tồn tại đều nhận 5 lần 401 rồi
+#       429 của ỨNG DỤNG với cùng retry_after_seconds (dung sai 1 giây). Kiểm âm: lần sai đầu tiên là 401.
 #   (e) Thân yêu cầu 65 KB nhận 413 JSON. Kiểm âm: thân 60 KB không bị 413.
+#   (f) Người dùng khác gọi GET /risk của danh mục không phải của mình nhận 404. Kiểm âm: chủ danh mục nhận 200.
+#   (g) Người dùng thường gọi GET /admin/users nhận 403. Kiểm âm: quản trị viên nhận 200.
 #
 # In PASS/FAIL từng bước, thoát khác 0 nếu có bước FAIL. Không in cookie hay mật khẩu.
 # Chạy được với Windows PowerShell 5.1. Ghi chú: giới hạn đăng nhập của Nginx tính theo IP mà Nginx thấy.
 # Dưới Docker Desktop/WSL, địa chỉ này là cổng bridge, nên mọi lần chạy từ máy host dùng chung một "bucket";
-# kịch bản chờ bucket nạp lại trước ca (d) để chạy lại được.
+# kịch bản chờ bucket nạp lại trước ca (d) và trước lần đăng nhập quản trị để chạy lại được.
+# Ca (g) cần tài khoản quản trị do demo-seed tạo: đặt ADMIN_PASSWORD (và tùy chọn -AdminEmail).
 
 param(
-    [string]$BaseUrl = "https://localhost:8443"
+    [string]$BaseUrl = "https://localhost:8443",
+    [string]$AdminEmail = "admin@example.com",
+    [string]$AdminPassword = $env:ADMIN_PASSWORD
 )
 
 $ErrorActionPreference = "Stop"
@@ -116,6 +120,51 @@ function Register-And-Login([string]$Email, $Session) {
     return @{ Session = $Session; Csrf = $json.csrf_token }
 }
 
+function Login-WithRetry([string]$Email, [string]$Pass) {
+    $body = @{ email = $Email; password = $Pass } | ConvertTo-Json
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        $session = New-Session
+        $response = Invoke-Http -Method Post -Path "/api/v1/auth/login" -Body $body -Headers @{ Origin = $origin } -Session $session
+        if ($response.StatusCode -eq 200) {
+            $json = Get-Json $response
+            return @{ Session = $session; Csrf = $json.csrf_token }
+        }
+        if ($response.StatusCode -eq 429 -and [int](Get-Json $response).error.retry_after_seconds -le 12) {
+            Write-Output "Chờ 65 giây để giới hạn đăng nhập của Nginx nạp lại..."
+            Start-Sleep -Seconds 65
+            continue
+        }
+        throw "Không đăng nhập được $Email (HTTP $($response.StatusCode))."
+    }
+    throw "Không đăng nhập được $Email sau khi chờ giới hạn Nginx."
+}
+
+function Find-AppLock([string]$Email) {
+    # 429 của ứng dụng có retry_after_seconds bằng thời gian khóa (900 giây mặc định); 429 của Nginx là 12.
+    # Nếu Nginx chặn trước, chờ bucket nạp lại rồi tiếp tục; các lần 401 đã đếm được giữ nguyên.
+    $body = @{ email = $Email; password = "sai-mat-khau-2026" } | ConvertTo-Json
+    $statuses = @()
+    for ($round = 1; $round -le 5; $round++) {
+        Write-Output "Chờ 75 giây để giới hạn đăng nhập của Nginx nạp lại..."
+        Start-Sleep -Seconds 75
+        for ($i = 1; $i -le 8; $i++) {
+            $response = Invoke-Http -Method Post -Path "/api/v1/auth/login" -Body $body -Headers @{ Origin = $origin } -Session (New-Session)
+            if ($response.StatusCode -eq 429) {
+                $json = Get-Json $response
+                $retry = [int]$json.error.retry_after_seconds
+                if ($retry -ge 60) {
+                    $statuses += $response.StatusCode
+                    return @{ Statuses = $statuses; Retry = $retry; Code = $json.error.code; Message = $json.error.message }
+                }
+                Write-Output ("d. Nginx chặn sau {0} lần 401; chờ tiếp." -f $statuses.Count)
+                break
+            }
+            $statuses += $response.StatusCode
+        }
+    }
+    return @{ Statuses = $statuses; Retry = 0; Code = ""; Message = "" }
+}
+
 Write-Output "Kiểm bảo mật qua $origin"
 
 # ================================================================ (a) cookie sau đăng xuất
@@ -165,60 +214,29 @@ $withCsrf = Invoke-Http -Method Post -Path "/api/v1/portfolios" -Body '{"name":"
 Test-Value "c. kiểm âm: cùng yêu cầu có CSRF nhận 201" $withCsrf.StatusCode 201
 
 # ================================================================ (d) đăng nhập sai liên tiếp
-Write-Output "Ghi chú: 429 của ứng dụng cho tài khoản tồn tại vẫn khác email không tồn tại (Retry-After 900"
-Write-Output "so với không có). Khác biệt này chưa sửa ở T17-IMP-2, thuộc T17-IMP-3; kịch bản chỉ khẳng định 429 do Nginx."
-
-$lockedEmail = "bao-mat.d.$runId@example.com"  # đã đăng ký ở ca (b)
-$wrongBody = @{ email = $lockedEmail; password = "sai-mat-khau-2026" } | ConvertTo-Json
-$attemptSession = New-Session
-$saw429 = $null
-$statuses = @()
-for ($i = 1; $i -le 8; $i++) {
-    $attempt = Invoke-Http -Method Post -Path "/api/v1/auth/login" -Body $wrongBody -Headers @{ Origin = $origin } -Session $attemptSession
-    $statuses += $attempt.StatusCode
-    if ($attempt.StatusCode -eq 429) {
-        $saw429 = $attempt
-        break
-    }
-}
-Write-Output ("d. chuỗi mã cho tài khoản tồn tại: {0}" -f ($statuses -join ", "))
-Test-Value "d. kiểm âm: lần sai đầu tiên nhận 401" $statuses[0] 401
-Write-Result "d. tài khoản tồn tại nhận 429" ($null -ne $saw429) "không gặp 429"
-if ($null -ne $saw429) {
-    $json429 = Get-Json $saw429
-    Test-Value "d. 429 có retry_after_seconds" ([bool]$json429.error.retry_after_seconds) $true
-    Test-Value "d. 429 JSON có mã too_many_attempts" $json429.error.code "too_many_attempts"
-    if ([int]$json429.error.retry_after_seconds -eq 900) {
-        Write-Output "Ghi chú: lần 429 này do ứng dụng (retry_after_seconds=900), đúng khác biệt đã biết."
-    }
-}
-
-# Chờ bucket limit_req nạp lại để ca email không tồn tại thấy được các lần 401 thật của ứng dụng.
-Write-Output "Chờ 65 giây để giới hạn đăng nhập của Nginx nạp lại..."
-Start-Sleep -Seconds 65
-
+$lockedEmail = "bao-mat.d2.$runId@example.com"
+$registerBody = @{ email = $lockedEmail; password = $password } | ConvertTo-Json
+$registerLocked = Invoke-Http -Method Post -Path "/api/v1/auth/register" -Body $registerBody -Headers @{ Origin = $origin } -Session (New-Session)
+Test-Value "d. tạo tài khoản có thật cho ca khóa" $registerLocked.StatusCode 201
 $unknownEmail = "khong-ton-tai.$runId@example.com"
-$unknownBody = @{ email = $unknownEmail; password = "sai-mat-khau-2026" } | ConvertTo-Json
-$unknownSession = New-Session
-$unknownStatuses = @()
-$unknown429 = $null
-for ($i = 1; $i -le 12; $i++) {
-    $attempt = Invoke-Http -Method Post -Path "/api/v1/auth/login" -Body $unknownBody -Headers @{ Origin = $origin } -Session $unknownSession
-    $unknownStatuses += $attempt.StatusCode
-    if ($attempt.StatusCode -eq 429) {
-        $unknown429 = $attempt
-        break
-    }
-}
-Write-Output ("d. chuỗi mã cho email không tồn tại: {0}" -f ($unknownStatuses -join ", "))
-Test-Value "d. kiểm âm: email không tồn tại vẫn nhận 401 trước khi bị chặn" $unknownStatuses[0] 401
-Write-Result "d. email không tồn tại nhận 429" ($null -ne $unknown429) "không gặp 429"
-if ($null -ne $unknown429) {
-    $unknownJson = Get-Json $unknown429
-    Test-Value "d. 429 của Nginx có retry_after_seconds=12" $unknownJson.error.retry_after_seconds 12
-    Test-Value "d. 429 của Nginx có mã too_many_attempts" $unknownJson.error.code "too_many_attempts"
-    Write-Output "Ghi chú: lần 429 của email không tồn tại là do Nginx (retry_after_seconds=12)."
-}
+
+$existing = Find-AppLock $lockedEmail
+Write-Output ("d. chuỗi mã cho tài khoản tồn tại: {0}" -f ($existing.Statuses -join ", "))
+Test-Value "d. kiểm âm: tài khoản tồn tại, lần sai đầu tiên nhận 401" $existing.Statuses[0] 401
+Test-Value "d. tài khoản tồn tại có đúng 5 lần 401" (($existing.Statuses | Where-Object { $_ -eq 401 }).Count) 5
+Test-Value "d. tài khoản tồn tại: lần thứ sáu nhận 429" $existing.Statuses[5] 429
+Test-Value "d. 429 của ứng dụng có mã too_many_attempts" $existing.Code "too_many_attempts"
+Write-Result "d. retry_after_seconds của ứng dụng trong [899, 900]" ($existing.Retry -ge 899 -and $existing.Retry -le 900) "retry=$($existing.Retry)"
+
+$unknown = Find-AppLock $unknownEmail
+Write-Output ("d. chuỗi mã cho email không tồn tại: {0}" -f ($unknown.Statuses -join ", "))
+Test-Value "d. kiểm âm: email không tồn tại, lần sai đầu tiên nhận 401" $unknown.Statuses[0] 401
+Test-Value "d. email không tồn tại có đúng 5 lần 401" (($unknown.Statuses | Where-Object { $_ -eq 401 }).Count) 5
+Test-Value "d. email không tồn tại: lần thứ sáu nhận 429" $unknown.Statuses[5] 429
+Test-Value "d. 429 của ứng dụng cho email không tồn tại có mã too_many_attempts" $unknown.Code "too_many_attempts"
+
+Test-Value "d. hai loại có cùng thông điệp 429" $unknown.Message $existing.Message
+Test-Value "d. hai retry_after_seconds giống nhau (dung sai 1 giây)" ([Math]::Abs($existing.Retry - $unknown.Retry) -le 1) $true
 
 # ================================================================ (e) thân yêu cầu quá lớn
 $bigBody = '{"email":"' + ("a" * 66000) + '","password":"x"}'
@@ -229,6 +247,28 @@ Test-Value "e. mã lỗi payload_too_large" (Get-ErrorCode $big) "payload_too_la
 $smallBody = '{"email":"' + ("a" * 60000) + '","password":"x"}'
 $small = Invoke-Http -Method Post -Path "/api/v1/auth/login" -Body $smallBody -Headers @{ Origin = $origin } -Session (New-Session)
 Write-Result "e. kiểm âm: thân 60 KB không bị 413" ($small.StatusCode -ne 413) "HTTP $($small.StatusCode)"
+
+# ================================================================ (f) người khác đọc rủi ro danh mục
+$riskOwn = Invoke-Http -Method Get -Path "/api/v1/portfolios/$portfolioId/risk" -Body $null -Headers $null -Session $userC.Session
+Test-Value "f. kiểm âm: chủ danh mục đọc /risk nhận 200" $riskOwn.StatusCode 200
+$riskOther = Invoke-Http -Method Get -Path "/api/v1/portfolios/$portfolioId/risk" -Body $null -Headers $null -Session $userD.Session
+Test-Value "f. người dùng khác đọc /risk của danh mục nhận 404" $riskOther.StatusCode 404
+Test-Value "f. mã lỗi not_found" (Get-ErrorCode $riskOther) "not_found"
+
+# ================================================================ (g) quyền quản trị
+$adminDenied = Invoke-Http -Method Get -Path "/api/v1/admin/users?limit=1" -Body $null -Headers $null -Session $userD.Session
+Test-Value "g. người dùng thường gọi /admin/users nhận 403" $adminDenied.StatusCode 403
+Test-Value "g. mã lỗi forbidden" (Get-ErrorCode $adminDenied) "forbidden"
+
+if (-not $AdminPassword) {
+    Write-Result "g. quản trị viên gọi /admin/users nhận 200" $false "thiếu ADMIN_PASSWORD (chạy demo-seed trước hoặc đặt biến môi trường)"
+} else {
+    $admin = Login-WithRetry -Email $AdminEmail -Pass $AdminPassword
+    $adminUsers = Invoke-Http -Method Get -Path "/api/v1/admin/users?limit=1" -Body $null -Headers $null -Session $admin.Session
+    Test-Value "g. kiểm âm: quản trị viên gọi /admin/users nhận 200" $adminUsers.StatusCode 200
+    $adminJson = Get-Json $adminUsers
+    Write-Result "g. danh sách tài khoản có items" ($null -ne $adminJson.items) "không có items"
+}
 
 # ================================================================ tổng hợp
 Write-Output ""

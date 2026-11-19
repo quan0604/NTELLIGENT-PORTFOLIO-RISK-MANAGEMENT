@@ -104,6 +104,7 @@ def test_session_cleanup_is_scheduled_in_compose() -> None:
     maintenance = _compose()["services"]["maintenance"]
     command = " ".join(maintenance["command"])
     assert "app.maintenance purge-sessions" in command
+    assert "app.maintenance purge-login-attempts" in command
     assert "sleep 3600" in command
 
 
@@ -182,6 +183,8 @@ def test_hsts_switch_writes_header_only_when_positive(tmp_path: Path) -> None:
             env={"PATH": "/usr/bin:/bin", "HSTS_INCLUDE_DIR": str(include_dir), "EDGE_HSTS_MAX_AGE": value},
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=30,
             check=False,
         )
@@ -322,6 +325,8 @@ def test_gen_secrets_requires_force_to_overwrite(tmp_path: Path) -> None:
         env={"PATH": "/usr/bin:/bin"},
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=30,
         check=False,
     )
@@ -334,6 +339,8 @@ def test_gen_secrets_requires_force_to_overwrite(tmp_path: Path) -> None:
         env={"PATH": "/usr/bin:/bin"},
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=30,
         check=False,
     )
@@ -415,6 +422,8 @@ def test_entrypoint_refuses_missing_short_or_placeholder_secret(key: str | None)
         env=env,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=30,
         check=False,
     )
@@ -432,6 +441,8 @@ def test_entrypoint_starts_command_with_strong_secret() -> None:
         env={"PATH": "/usr/bin:/bin", "SECRET_KEY": GOOD_KEY},
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=30,
         check=False,
     )

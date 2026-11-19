@@ -115,6 +115,7 @@ def _run_stub_app(env_overrides: dict[str, str]) -> subprocess.CompletedProcess[
     env = {key: value for key, value in os.environ.items() if not key.startswith("IPRM_PROVIDER_STUB")}
     env.pop("TWELVE_DATA_API_KEY", None)
     env["PYTHONPATH"] = str(BACKEND)
+    env["PYTHONIOENCODING"] = "utf-8"
     env.update(env_overrides)
     return subprocess.run(
         [sys.executable, "-c", "import app.testing.stub_app"],
@@ -122,6 +123,8 @@ def _run_stub_app(env_overrides: dict[str, str]) -> subprocess.CompletedProcess[
         env=env,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=120,
         check=False,
     )
@@ -157,13 +160,15 @@ def test_stub_app_overrides_provider_hooks() -> None:
         "print('entrypoint=' + str(stub_app.app.title))\n"
     )
     env = {key: value for key, value in os.environ.items() if not key.startswith("IPRM_PROVIDER_STUB")}
-    env.update({"IPRM_PROVIDER_STUB": "t18", "TWELVE_DATA_API_KEY": "stub-hop-le", "PYTHONPATH": str(BACKEND)})
+    env.update({"IPRM_PROVIDER_STUB": "t18", "TWELVE_DATA_API_KEY": "stub-hop-le", "PYTHONPATH": str(BACKEND), "PYTHONIOENCODING": "utf-8"})
     result = subprocess.run(
         [sys.executable, "-c", script],
         cwd=BACKEND,
         env=env,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=120,
         check=False,
     )
@@ -179,12 +184,15 @@ def test_product_app_does_not_import_stub_module() -> None:
     )
     env = dict(os.environ)
     env["PYTHONPATH"] = str(BACKEND)
+    env["PYTHONIOENCODING"] = "utf-8"
     result = subprocess.run(
         [sys.executable, "-c", script],
         cwd=BACKEND,
         env=env,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=120,
         check=False,
     )

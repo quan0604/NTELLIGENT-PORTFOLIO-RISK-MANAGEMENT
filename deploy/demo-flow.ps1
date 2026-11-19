@@ -4,7 +4,7 @@
 #   .\demo-flow.ps1 -BaseUrl https://localhost:9443
 #
 # Các bước: đăng ký, đăng nhập MỘT lần, tạo danh mục, gửi giao dịch mẫu có Idempotency-Key, đọc
-# /holdings, /valuation, /performance, /allocation, gửi lại giao dịch để thấy replay, đăng xuất.
+# /holdings, /valuation, /performance, /allocation, /risk, gửi lại giao dịch để thấy replay, đăng xuất.
 # In PASS/FAIL từng bước và thoát khác 0 nếu có bước FAIL. Chạy được với Windows PowerShell 5.1.
 #
 # Số kỳ vọng lấy từ docs/tv2/thu-api-t11.md (giá mẫu 13-19/10/2026, nạp bằng --simulated):
@@ -176,7 +176,28 @@ Test-Value "allocation.cash.value" $allocation.cash.value "498.00"
 Test-Value "allocation.cash.weight.value" $allocation.cash.weight.value "49.65"
 Test-Value "allocation.nav" $allocation.nav "1003.00"
 
-# ------------------------------------------------------------------ 9. Gửi lại giao dịch (replay)
+# ------------------------------------------------------------------ 9. Rủi ro (T14)
+# Cùng ngày chốt với bước phân bổ để so chéo tỷ trọng tiền mặt và vị thế lớn nhất.
+$risk = Invoke-ApiJson -Method Get -Path "/api/v1/portfolios/$portfolioId/risk?period=ALL&as_of=2026-10-15"
+Test-Value "risk.period.start" $risk.period.start "2026-10-13"
+Test-Value "risk.period.end" $risk.period.end "2026-10-15"
+Test-Value "risk.data_status" $risk.data_status "ok"
+Test-Value "risk.price_source" $risk.price_source "fixture"
+Test-Value "risk.is_simulated" $risk.is_simulated $true
+Test-Value "risk.metrics.volatility.status" $risk.metrics.volatility.status "insufficient_data"
+Test-Value "risk.metrics.volatility.reason" $risk.metrics.volatility.reason "insufficient_observations"
+Test-Value "risk.metrics.volatility.observations" $risk.metrics.volatility.observations 2
+Test-Value "risk.metrics.sharpe.status" $risk.metrics.sharpe.status "insufficient_data"
+Test-Value "risk.metrics.sharpe.reason" $risk.metrics.sharpe.reason "insufficient_observations"
+Test-Value "risk.metrics.sharpe.observations" $risk.metrics.sharpe.observations 2
+Test-Value "risk.metrics.max_drawdown.status" $risk.metrics.max_drawdown.status "ok"
+Test-Value "risk.metrics.max_drawdown.value" $risk.metrics.max_drawdown.value "0.50"
+Test-Value "risk.metrics.max_drawdown.observations" $risk.metrics.max_drawdown.observations 3
+Test-Value "risk.concentration.largest_position_symbol" $risk.concentration.largest_position_symbol "AAPL"
+Test-Value "risk.concentration.cash_weight.value" $risk.concentration.cash_weight.value $allocation.cash.weight.value
+Test-Value "risk.concentration.largest_position.value" $risk.concentration.largest_position.value $allocation.items[0].weight.value
+
+# ------------------------------------------------------------------ 10. Gửi lại giao dịch (replay)
 $replayHeaders = @{
     "X-CSRF-Token"    = $csrf
     "Idempotency-Key" = "demo-nap-tien-01"
@@ -188,7 +209,7 @@ Write-Result "Gửi lại giao dịch trả 201" ($replay.StatusCode -eq 201) "H
 Test-Value "replay Idempotent-Replayed=true" $replay.Headers["Idempotent-Replayed"] "true"
 Test-Value "replay cùng id giao dịch" $replayJson.id $deposit.id
 
-# ------------------------------------------------------------------ 10. Đăng xuất
+# ------------------------------------------------------------------ 11. Đăng xuất
 $logout = Invoke-Api -Method Post -Path "/api/v1/auth/logout" -Body $null -Headers $csrfHeaders
 Write-Result "Đăng xuất (204)" ($logout.StatusCode -eq 204) "HTTP $($logout.StatusCode)"
 

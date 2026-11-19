@@ -105,7 +105,7 @@ services:
     command:
       - sh
       - -c
-      - "while true; do python -m app.maintenance purge-sessions; sleep 3600; done"
+      - "while true; do python -m app.maintenance purge-sessions; python -m app.maintenance purge-login-attempts; sleep 3600; done"
     environment: *backend-env
     restart: unless-stopped
     networks:
@@ -118,7 +118,7 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "1.00"
+          cpus: "1.50"
           memory: 128M
 
   frontend:
