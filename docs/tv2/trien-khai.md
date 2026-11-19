@@ -62,6 +62,19 @@ Mỗi vòng chạy trong **một thư mục mới** (worktree riêng), `deploy/.
 
 Frontend của vòng 1 phục vụ đúng trang một trang: `https://localhost:8443/`, `/admin` và `/portfolios/<id>/dashboard` đều trả 200 cùng `index.html` (812 byte) với tài nguyên `/assets/index-*.js`; `GET /api/v1/admin/users` chưa đăng nhập trả 401.
 
+### Cách đo chính thức thời gian tới healthy (T17-IMP-4)
+
+`docker compose up -d --wait` chỉ trả về khi mọi dịch vụ có healthcheck đã `healthy` (và `migrate` thoát 0), nên đo bằng `time` quanh lệnh đó; hoặc dùng [deploy/wait-healthy.sh](../../deploy/wait-healthy.sh) (`sh wait-healthy.sh [tên-project]`) / [deploy/wait-healthy.ps1](../../deploy/wait-healthy.ps1) (`.\wait-healthy.ps1 [-ProjectName ...] [-TimeoutSeconds ...]`): script in số giây đã chờ và thoát khác 0 khi quá hạn (mặc định 300 giây). Script chỉ đọc trạng thái container của đúng project nên cộng thêm 1–3 giây phí gọi lệnh; con số chính thức là `time docker compose up -d --wait`.
+
+Hai lần dựng sạch `--no-cache` từ **thư mục và volume mới** (mỗi lần một bản sao riêng của mã nguồn, `deploy/.env` mới, cổng và dải mạng riêng):
+
+| Vòng | Thư mục | Project | Build `--no-cache` (s) | `up -d --wait` (s) | Kết quả |
+|---|---|---|---|---|---|
+| A | `C:\iprm-t17-impl4-f04a` | `iprm-impl4-a` (19180/19443) | 192,4 | 17,5 | 5/5 healthy, `migrate` exited 0 |
+| B | `C:\iprm-t17-impl4-f04b` | `iprm-impl4-b` (19280/19243) | 77,8 | 21,2 | 5/5 healthy, `migrate` exited 0 |
+
+Cả hai lần: log build `--no-cache` có **0** dòng chứa `warning`. Vòng A chạy khi máy còn stack khác đang bật nên chậm hơn; vòng B là số đo sạch hơn.
+
 ## 4. Healthcheck
 
 Backend healthcheck kiểm tra PostgreSQL thật, không chỉ tiến trình: `python -m app.maintenance db-check` chạy `SELECT 1` qua `DATABASE_URL`, mỗi 10 giây. Endpoint `GET /api/v1/health` **không** đụng DB (theo hợp đồng D20), nên nó vẫn trả 200 khi DB dừng; vì vậy healthcheck của `edge` (gọi `/api/v1/health`) **không phản ánh trạng thái DB** — giữ nguyên, lý do: đổi healthcheck của edge sang kiểm DB sẽ là thay đổi ngoài hợp đồng hoặc phải thêm đường mới, mà lượt này không thêm route API. Đọc trạng thái DB từ `backend`/`maintenance`.
@@ -139,6 +152,15 @@ T17-IMP-4 thêm giới hạn số lần băm chạy đồng thời (`LOGIN_HASH_
 |---|---|---|
 | mặc định (`:8443`) | không đặt (0) | `HTTP/2 200`, **không** có `strict-transport-security` |
 | thử nghiệm (`:8543`) | `31536000` | `HTTP/2 200`, `strict-transport-security: max-age=31536000` |
+
+Đo lại ở T17-IMP-4 trên project `iprm-impl4-a` (`:19443`), sau khi sửa hướng dẫn trong README:
+
+| Bước | Lệnh | Header `strict-transport-security` |
+|---|---|---|
+| Ban đầu (0) | — | không có |
+| Đặt `EDGE_HSTS_MAX_AGE=31536000` | `docker compose restart edge` | **không có** (lệnh này giữ nguyên biến môi trường của container cũ) |
+| Vẫn giá trị đó | `docker compose up -d edge` | `max-age=31536000` |
+| Đặt lại `0` | `docker compose up -d edge` | không có |
 
 ## 7. Bí mật và image
 
@@ -222,6 +244,14 @@ Tệp dump 39 287 byte; tìm giá trị `SECRET_KEY`/`POSTGRES_PASSWORD` trong d
 
 - `EDGE_HTTP_PORT`/`EDGE_HTTPS_PORT` (mặc định 8080/8443) dùng trong `ports`; `ALLOWED_ORIGINS` mặc định `https://localhost:<EDGE_HTTPS_PORT>`; chuyển hướng 301 dùng cùng cổng.
 - Kết quả đo: project A (`iprm-demo`, `:8080`/`:8443`, mạng 10.88, volume `iprm-demo_*`) và project B (`iprm-t18`, `:8180`/`:8543`, mạng 10.91, volume `iprm-t18_*`) cùng 5/5 healthy, đăng nhập được, không dùng chung volume. Project B cần `IPRM_API_SUBNET` khác (`10.91.0.0/24`) và `ALLOWED_ORIGINS=https://localhost:8543`.
+- T17-IMP-4: bốn script vận hành nhận tên project và truyền `-p` cho mọi lệnh compose (`-ProjectName` cho `.ps1`, `-p` cho `.sh`, hoặc biến `COMPOSE_PROJECT_NAME`; mặc định `iprm-demo`). Đo trên hai project thật (`iprm-impl4-a` và `iprm-impl4-b`, hai thư mục `deploy/` và `.env` riêng):
+
+| Bước | Project A | Project B |
+|---|---|---|
+| Trước khi seed B | `assets=4 price_history=20 users=1` | `assets=0 price_history=0 users=0` |
+| Sau `demo-seed.ps1 -ProjectName iprm-impl4-b` | **không đổi** `4 / 20 / 1` | `4 / 20 / 1` (quản trị `admin-b@example.com`) |
+| `backup.ps1 -ProjectName iprm-impl4-b` | không đổi | tệp `backups/iprm_20261119T052834Z.dump` (30 616 byte), nội dung có `admin-b@example.com`, **không** có `admin@example.com` |
+| `sh backup.sh` **không** tham số | — | in "project iprm-demo" rồi báo không có dịch vụ `postgres` (đúng là project mặc định, không phải B) |
 
 ### 8.8. Harness nguồn giá giả lập (chỉ kiểm thử)
 
@@ -327,6 +357,23 @@ Kiểm âm ở mức test: bỏ `with login_slot(...)` trong endpoint rồi ch�
 
 **Cách đổi và hướng dẫn khi tải cao.** Giữ `LOGIN_HASH_CONCURRENCY=1` với trần 768M. Muốn tăng thì đo lại đỉnh bộ nhớ trước rồi nâng trần theo quy tắc ×1,5 (mỗi chỗ băm thêm khoảng 64 MiB cho mỗi tiến trình). Giới hạn 5 yêu cầu/phút mỗi IP của Nginx vẫn là lớp chặn tốc độ chính; khi tải đến từ nhiều IP, tăng `WEB_CONCURRENCY` (mỗi tiến trình có giới hạn băm riêng) rồi đo lại, thay vì nâng số chỗ băm của một tiến trình. Đăng ký (`POST /api/v1/auth/register`) cũng băm nhưng chưa đi qua giới hạn này — xem mục 10.
 
+### 8.13. CPU của dịch vụ `maintenance` (T17-IMP-4)
+
+`docker stats` trên container `maintenance` của stack A (`iprm-impl4-a`, trần 1,50 CPU / 128M), lấy mẫu mỗi 0,5 giây (mỗi lần `docker stats --no-stream` mất khoảng 1 giây, nên mỗi mẫu là một cửa sổ ~1 giây):
+
+| Bối cảnh | Số mẫu | Đỉnh CPU | CPU trung bình | Bộ nhớ |
+|---|---|---|---|---|
+| Nhàn rỗi 5 phút (300 giây) | 150 | 100,54 % | 11,96 % | 6,3 MiB khi rảnh, đỉnh 61,8 MiB |
+| Trong lúc chạy `demo-flow` (90 giây, có tạo lại container ở giữa) | 46 | 100,15 % | 14,83 % | 1,9 MiB khi rảnh, đỉnh 45,6 MiB |
+
+Nguyên nhân, đối chiếu với nhật ký và chu kỳ:
+
+1. **Nhịp kiểm tra sức khỏe của image.** `maintenance` không khai báo healthcheck riêng nên dùng `HEALTHCHECK` của image backend: `python -m app.maintenance db-check` mỗi **10 giây**. Mỗi lần là một tiến trình Python mới: nạp mô-đun, mở kết nối PostgreSQL, thoát — khoảng 0,5–1 giây một lõi CPU và RSS tới ~50 MiB. Đúng với số đo: 26/150 mẫu vượt 20 %, khoảng cách giữa các đỉnh chủ yếu **10–12 giây**, giữa các đỉnh CPU là **0,00 %**.
+2. **Đầu mỗi chu kỳ giờ.** Lệnh `while true; do purge-sessions; purge-login-attempts; sleep 3600; done` khởi động **hai** tiến trình Python liên tiếp. Nhật ký container (giờ UTC) ghi hai dòng cách nhau 1,5 giây: `05:35:21 Đã xóa 1 phiên…`, `05:35:22 Đã xóa 0 bộ đếm…`; hai mẫu liền nhau quanh mốc đó đều 100,1 % rồi trở về 0.
+3. Vì container vừa `up -d` là vừa bắt đầu chu kỳ, đo CPU ngay sau khi dựng stack **trong lúc** chạy `demo-flow` sẽ thấy ~99 % — nhưng đó là chi phí khởi động của hai tiến trình dọn, không phải do luồng demo: `demo-flow` không gọi `maintenance`, và giữa các đỉnh CPU bằng 0.
+
+**Kết luận:** đây là chi phí khởi động lặp lại, mỗi lần dưới 1 giây (riêng đầu chu kỳ 2–3 giây), không phải lỗi tiêu tốn CPU liên tục, nên **không đổi cấu hình**. Muốn giảm nền CPU thì thay healthcheck của `maintenance` bằng phép kiểm nhẹ hơn (xem mục 10).
+
 ## 9. Kiểm chứng
 
 ### 9.1. Quét bí mật theo layer (đối chứng dương)
@@ -382,7 +429,22 @@ Xác nhận 3 khớp trong `libgnutls.so` không phải khóa của repo: chúng
 | 13 | `git diff --stat` đúng phạm vi | Đạt: báo cáo bàn giao |
 | 14 | Dòng thêm của TV2 không có nhãn nội bộ | Đạt: báo cáo bàn giao |
 
-## 10. Việc còn lại sau T17-IMP-3
+### 9.4. Tiêu chí chấp nhận T17-IMP-4
+
+| # | Tiêu chí | Kết quả |
+|---|---|---|
+| 1 | Báo cáo tái hiện trên `7626d69` (3 loại × 5 lần) và cùng phép đo trên `d8d11e6` (tài khoản thật), kết luận nguyên nhân kèm bằng chứng | Đạt: mục 8.12. Số 500 mỗi lần: email chưa đăng ký 9/14/43/22/3, tài khoản vô hiệu hóa 3/13/10/11/3, tài khoản thật 0; 4 lần worker bị thay; đỉnh 494,4–512,0 MiB; `RestartCount 0`, `OOMKilled false`, `oom_kill 0`; số 500 = đúng số `TimeoutError`. Nền `d8d11e6`: tài khoản thật 0 5xx (247,9–292,2 MiB); email chưa đăng ký vẫn chạm 512 MiB và có lần 11 × 500 |
+| 2 | Sau sửa: 100 và 300 yêu cầu đồng thời, 10 lần mỗi mức cho mỗi loại: đúng 5 × 401 rồi toàn 429, 0 5xx, 0 worker mất, `OOMKilled false`, đỉnh dưới trần; kiểm âm phải tái hiện lỗi hoặc làm test fail | Đạt: mục 8.12. 60 lần đều đúng chuỗi 401/429, 0 5xx, PID không đổi, `RestartCount 0`, đỉnh lớn nhất 444,6 MiB (58 % trần 768M). Kiểm âm ở container (giới hạn 80): 15 × 500, 70 `RemoteDisconnected`, một worker bị thay, đỉnh 767,9 MiB; ở mức test: 3 failed rồi khôi phục 5 passed |
+| 3 | Trung vị một lần đăng nhập không tăng quá 20 % so với `7626d69` | Đạt: 106,3 → **108,2 ms** (+1,8 %) cho email chưa đăng ký; 107,2 → **111,1 ms** (+3,6 %) cho tài khoản thật |
+| 4 | Toàn suite backend PostgreSQL, không đặt `PYTHONUTF8`, 0 failed, 0 skipped | Đạt: **1104 passed, 0 failed, 0 skipped** (417,16 s), DB `t17_impl4_<sha7>`; `PYTHONUTF8` rỗng |
+| 5 | HSTS: đặt `31536000` rồi `up -d edge` có header; đặt lại 0 thì mất; `git grep "restart edge"` rỗng | Đạt: mục 6 (bảng 4 bước, kèm chứng minh `restart` **không** áp dụng biến mới); `git grep -n "restart edge" -- README.md docs/tv2` không có dòng nào |
+| 6 | Hai project song song: seed và backup đúng project đích; mặc định vẫn là `iprm-demo` | Đạt: mục 8.7 (A không đổi 4/20/1; B 0/0/0 → 4/20/1; dump B có `admin-b@example.com`, không có `admin@example.com`; `sh backup.sh` không tham số nhắm `iprm-demo`) |
+| 7 | Thời gian tới healthy của hai lần dựng sạch `--no-cache`, đo bằng cách chính thức | Đạt: mục 3 — A: build 192,4 s + `up --wait` 17,5 s; B: build 77,8 s + 21,2 s; 5/5 healthy, 0 dòng `warning` |
+| 8 | Bảng CPU/bộ nhớ của `maintenance` khi nhàn rỗi và khi chạy `demo-flow`, kèm nguyên nhân | Đạt: mục 8.13 — rảnh 5 phút: đỉnh 100,54 %, trung bình 11,96 %; trong `demo-flow`: đỉnh 100,15 %, trung bình 14,83 %; nguyên nhân: healthcheck `db-check` mỗi 10 giây + hai tiến trình dọn ở đầu chu kỳ, giữa các đỉnh CPU 0 % |
+| 9 | Hồi quy trên stack mới: `demo-seed` hai lần idempotent, `demo-flow` 0 và đủ PASS, kiểm bảo mật 0 và đủ PASS, build `--no-cache` 0 cảnh báo, 5/5 healthy | Đạt: seed lần 2 `inserted=0 unchanged=20`, tài khoản giữ nguyên; **67/67** bước demo; **34/34** bước bảo mật; 0 dòng `warning`; 5/5 healthy |
+| 10 | `git diff --stat` chỉ gồm tệp được phép; dòng thêm không có nhãn nội bộ | Đạt: báo cáo bàn giao |
+
+## 10. Việc còn lại sau T17-IMP-3 và T17-IMP-4
 
 1. Healthcheck `edge` phản ánh DB nếu hợp đồng cho phép thêm đường kiểm tra dành riêng cho biên.
 2. Chứng chỉ tin cậy và HSTS cho tên miền thật (công tắc đã có).
@@ -392,6 +454,7 @@ Sau T17-IMP-4, thêm hai điểm mở:
 
 4. `POST /api/v1/auth/register` cũng băm mật khẩu nhưng chưa đi qua giới hạn băm; một đợt đăng ký đồng thời rất lớn vẫn có thể chạm trần bộ nhớ. Muốn chặn thì áp cùng cơ chế cho endpoint đăng ký (và tính lại trần theo mục 8.3).
 5. Nếu tải đăng nhập đến từ nhiều IP (Nginx chỉ chặn 5 yêu cầu/phút mỗi IP), cách tăng năng lực là tăng `WEB_CONCURRENCY` (mỗi tiến trình có giới hạn băm riêng) và đo lại bộ nhớ, không phải tăng `LOGIN_HASH_CONCURRENCY` cho một tiến trình.
+6. Nền CPU của `maintenance` đến từ healthcheck `db-check` mỗi 10 giây và hai tiến trình dọn ở đầu mỗi chu kỳ (mục 8.13). Nếu cần giảm, thay healthcheck của `maintenance` bằng phép kiểm nhẹ hơn (ví dụ chỉ mở kết nối TCP tới `postgres:5432`), giữ nguyên healthcheck kiểm DB thật cho `backend`.
 
 ## 11. Lệnh vận hành thường dùng
 

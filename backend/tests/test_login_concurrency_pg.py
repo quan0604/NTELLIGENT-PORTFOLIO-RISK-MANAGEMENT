@@ -40,7 +40,7 @@ MAX_ATTEMPTS = 5
 KINDS = ("unknown", "active", "inactive")
 
 TINY_POOL_SIZE = 1
-TINY_POOL_TIMEOUT = 2.0
+TINY_POOL_TIMEOUT = 1.0
 BURST = 20
 HASH_LIMIT = 2
 
