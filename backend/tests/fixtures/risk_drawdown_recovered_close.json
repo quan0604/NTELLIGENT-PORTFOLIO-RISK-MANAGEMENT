@@ -1,0 +1,18 @@
+{
+  "case": "MDD resumes once a recovered close supplies the prior-session NAV",
+  "extends": "missing_close.json",
+  "calendar": "XNYS",
+  "extra_session": "2026-10-19",
+  "extra_close": {"symbol": "DEMO", "date": "2026-10-19", "close": "100"},
+  "period": {"start": "2026-10-19", "end": "2026-10-19"},
+  "expected": {
+    "baseline_nav": "1050",
+    "end_nav": "1000",
+    "max_drawdown": {"value": "4.76", "unit": "percent", "status": "ok", "reason": null, "observations": 2}
+  },
+  "calculation": [
+    "16/10: cash 500 + 5 x 110 = NAV 1050. Use this recovered NAV as baseline.",
+    "19/10: cash 500 + 5 x 100 = NAV 1000, external flow 0.",
+    "MDD = (1050 - 1000) / 1050 = 1/21. Convert to percent and round to 4.76 at the API."
+  ]
+}

@@ -24,6 +24,15 @@ from .performance import (
     PerformanceResult,
     calculate_performance,
 )
+from .risk import (
+    Concentration,
+    PearsonCell,
+    RiskMetric,
+    RiskMetrics,
+    calculate_concentration,
+    calculate_pearson,
+    calculate_risk_metrics,
+)
 from .valuation import PortfolioValuation, calculate_valuation
 
 __all__ = [
@@ -41,7 +50,14 @@ __all__ = [
     "PerformanceMetric",
     "PerformancePoint",
     "PerformanceResult",
+    "Concentration",
+    "PearsonCell",
+    "RiskMetric",
+    "RiskMetrics",
     "PortfolioValuation",
+    "calculate_concentration",
+    "calculate_pearson",
+    "calculate_risk_metrics",
     "calculate_allocation",
     "calculate_accounting",
     "calculate_performance",
