@@ -1,0 +1,4 @@
+symbol,session_date,close,source
+AAPL,2026-10-13,9999999999999999.99999999,fixture
+AAPL,2026-10-14,10000000000000000,fixture
+AAPL,2026-10-15,1E+400,fixture
