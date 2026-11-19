@@ -1,0 +1,70 @@
+{
+  "case": "sell_more_than_available_quantity",
+  "currency": "USD",
+  "calendar": "XNYS",
+  "sessions": [
+    "2026-10-13",
+    "2026-10-14"
+  ],
+  "opening_cash": "0.00",
+  "events": [
+    {
+      "sequence": 1,
+      "date": "2026-10-13",
+      "type": "deposit",
+      "amount": "1000.00"
+    },
+    {
+      "sequence": 2,
+      "date": "2026-10-13",
+      "type": "buy",
+      "symbol": "DEMO",
+      "quantity": "5",
+      "price": "100.00",
+      "fee": "5.00"
+    },
+    {
+      "sequence": 3,
+      "date": "2026-10-14",
+      "type": "sell",
+      "symbol": "DEMO",
+      "quantity": "6",
+      "price": "120.00",
+      "fee": "1.00"
+    }
+  ],
+  "expected": {
+    "error": {
+      "code": "insufficient_quantity",
+      "field": "quantity",
+      "symbol": "DEMO",
+      "date": "2026-10-14",
+      "trade_date": "2026-10-14",
+      "sequence": 3,
+      "transaction_id": null,
+      "available_quantity": "5",
+      "requested_quantity": "6",
+      "shortfall": "1"
+    },
+    "rejected_transaction": {
+      "accepted": false,
+      "date": "2026-10-14",
+      "sequence": 3
+    },
+    "ledger_after_rejection": {
+      "stored_transaction_count": 2,
+      "cash": "495.00",
+      "positions": {
+        "DEMO": {
+          "quantity": "5",
+          "cost_basis": "505.00"
+        }
+      },
+      "realized_pnl": "0.00"
+    }
+  },
+  "calculation": [
+    "Mua 5×100+5=505, nên cash=1000−505=495 và vị thế có 5 đơn vị, basis 505.",
+    "Lệnh bán yêu cầu 6 nhưng chỉ có 5; thiếu 1 đơn vị. Từ chối lệnh sequence 3 trước khi thay đổi sổ."
+  ]
+}

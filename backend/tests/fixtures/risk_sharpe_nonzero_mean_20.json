@@ -1,0 +1,251 @@
+{
+  "case": "sharpe_annualization_nonzero_mean_and_positive_variance",
+  "currency": "USD",
+  "calendar": "XNYS",
+  "period": {
+    "type": "1M",
+    "start": "2026-10-14",
+    "end": "2026-11-10"
+  },
+  "as_of": "2026-11-10",
+  "annualization_days": 252,
+  "risk_free_rate": "0.00",
+  "sessions": [
+    "2026-10-13",
+    "2026-10-14",
+    "2026-10-15",
+    "2026-10-16",
+    "2026-10-19",
+    "2026-10-20",
+    "2026-10-21",
+    "2026-10-22",
+    "2026-10-23",
+    "2026-10-26",
+    "2026-10-27",
+    "2026-10-28",
+    "2026-10-29",
+    "2026-10-30",
+    "2026-11-02",
+    "2026-11-03",
+    "2026-11-04",
+    "2026-11-05",
+    "2026-11-06",
+    "2026-11-09",
+    "2026-11-10"
+  ],
+  "events": [
+    {
+      "sequence": 1,
+      "date": "2026-10-13",
+      "type": "deposit",
+      "amount": "100.00"
+    },
+    {
+      "sequence": 2,
+      "date": "2026-10-13",
+      "type": "buy",
+      "symbol": "AAA",
+      "quantity": "1",
+      "price": "100.00",
+      "fee": "0.00"
+    }
+  ],
+  "prices": [
+    {
+      "symbol": "AAA",
+      "date": "2026-10-13",
+      "close": "100",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-10-14",
+      "close": "101.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-10-15",
+      "close": "100.49500",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-10-16",
+      "close": "101.4999500",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-10-19",
+      "close": "100.9924502500",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-10-20",
+      "close": "102.002374752500",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-10-21",
+      "close": "101.492362878737500",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-10-22",
+      "close": "102.50728650752487500",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-10-23",
+      "close": "101.99475007498725062500",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-10-26",
+      "close": "103.0146975757371231312500",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-10-27",
+      "close": "102.4996240878584375155937500",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-10-28",
+      "close": "103.524620328737021890749687500",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-10-29",
+      "close": "103.006997227093336781295939062500",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-10-30",
+      "close": "104.03706719936427014910889845312500",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-11-02",
+      "close": "103.51688186336744879836335396085937500",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-11-03",
+      "close": "104.5520506820011232863469875004679687500",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-11-04",
+      "close": "104.0292904285911176699152525629656289062500",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-11-05",
+      "close": "105.069583332877028846614405088595285195312500",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-11-06",
+      "close": "104.544235416212643702381333063152308769335937500",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-11-09",
+      "close": "105.58967777037477013940514639378383185702929687500",
+      "source": "fixture"
+    },
+    {
+      "symbol": "AAA",
+      "date": "2026-11-10",
+      "close": "105.06172938152289628870812066181491269774415039062500",
+      "source": "fixture"
+    }
+  ],
+  "expected": {
+    "valid_return_dates": [
+      "2026-10-14",
+      "2026-10-15",
+      "2026-10-16",
+      "2026-10-19",
+      "2026-10-20",
+      "2026-10-21",
+      "2026-10-22",
+      "2026-10-23",
+      "2026-10-26",
+      "2026-10-27",
+      "2026-10-28",
+      "2026-10-29",
+      "2026-10-30",
+      "2026-11-02",
+      "2026-11-03",
+      "2026-11-04",
+      "2026-11-05",
+      "2026-11-06",
+      "2026-11-09",
+      "2026-11-10"
+    ],
+    "valid_daily_returns_percent": [
+      "1.00",
+      "-0.50",
+      "1.00",
+      "-0.50",
+      "1.00",
+      "-0.50",
+      "1.00",
+      "-0.50",
+      "1.00",
+      "-0.50",
+      "1.00",
+      "-0.50",
+      "1.00",
+      "-0.50",
+      "1.00",
+      "-0.50",
+      "1.00",
+      "-0.50",
+      "1.00",
+      "-0.50"
+    ],
+    "observations": 20,
+    "mean_daily_return_ratio_before_rounding": "0.0025",
+    "sample_std_daily_return_ratio_before_rounding": "0.0076948376406386557159250630525523160257257241318453876568355921097790119256265126",
+    "annualized_volatility_percent_before_rounding": "12.215176065689330606825573808472279267967518477130336730528483831191069926947331",
+    "sharpe_ratio_before_rounding": "5.1575187832910507006596867191327401353640633570105866195564709509473406358222065",
+    "volatility": {
+      "value": "12.22",
+      "unit": "percent",
+      "status": "ok",
+      "reason": null,
+      "observations": 20
+    },
+    "sharpe": {
+      "value": "5.16",
+      "unit": "ratio",
+      "status": "ok",
+      "reason": null,
+      "observations": 20
+    }
+  },
+  "calculation": [
+    "20 adjacent-session returns alternate +1.00% and −0.50%; their exact mean ratio is 0.0025 (0.25% daily), and sample standard deviation is 0.0076948376406386557159250630525523160257257241318453876568355921097790119256265126.",
+    "Annualized Sharpe = mean/s × sqrt(252) = 5.1575187832910507006596867191327401353640633570105866195564709509473406358222065 before rounding; API presentation is 5.16 (ROUND_HALF_UP, once).",
+    "Annualized volatility = s × sqrt(252) ×100 = 12.215176065689330606825573808472279267967518477130336730528483831191069926947331%, presented 12.22%; both metrics use exactly 20 observations."
+  ]
+}
