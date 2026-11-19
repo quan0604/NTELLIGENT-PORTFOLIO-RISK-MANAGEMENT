@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { apiRequest, ApiError, fieldErrorsFrom, SESSION_EXPIRED_EVENT } from "./client";
+import { apiRequest, apiRequestWithMetadata, ApiError, fieldErrorsFrom, SESSION_EXPIRED_EVENT } from "./client";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -26,6 +26,25 @@ describe("apiRequest", () => {
   it("returns undefined for a successful 204 response", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
     await expect(apiRequest<void>("/auth/logout", { method: "POST", csrfToken: "csrf" })).resolves.toBeUndefined();
+  });
+
+  it("sends an idempotency key and exposes response headers for replay detection", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ id: "txn-1" }, {
+      status: 201,
+      headers: { "Idempotent-Replayed": "true" },
+    })));
+
+    const result = await apiRequestWithMetadata<{ id: string }>("/portfolios/p1/transactions", {
+      method: "POST",
+      body: { amount: "5.00" },
+      csrfToken: "csrf",
+      idempotencyKey: "retry-key-0001",
+    });
+
+    const [, options] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit];
+    expect(new Headers(options.headers).get("Idempotency-Key")).toBe("retry-key-0001");
+    expect(result.data).toEqual({ id: "txn-1" });
+    expect(result.headers.get("Idempotent-Replayed")).toBe("true");
   });
 
   it("preserves API field errors and request IDs", async () => {
