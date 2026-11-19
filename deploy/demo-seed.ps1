@@ -1,6 +1,10 @@
 ﻿# Nạp dữ liệu mẫu cho bản demo (T17-IMP-2, mục 1). Chạy sau khi stack đã lên và migrate đã xong.
 #
 #   .\demo-seed.ps1 -Email admin@example.com
+#   .\demo-seed.ps1 -ProjectName iprm-demo-b -Email admin@example.com
+#
+# -ProjectName mặc định là iprm-demo, hoặc lấy từ biến môi trường COMPOSE_PROJECT_NAME. Tên này được truyền
+# bằng -p cho mọi lệnh compose, nên khi chạy hai project song song script chỉ tác động lên đúng project.
 #
 # - Nạp danh mục tài sản từ app/market_data/data/asset_catalog.json (idempotent).
 # - Nạp giá mẫu từ app/market_data/data/price_history_demo.csv với cờ --simulated (idempotent).
@@ -12,10 +16,16 @@
 
 param(
     [Parameter(Mandatory = $true)]
-    [string]$Email
+    [string]$Email,
+
+    [string]$ProjectName = $(if ($env:COMPOSE_PROJECT_NAME) { $env:COMPOSE_PROJECT_NAME } else { "iprm-demo" })
 )
 
 $ErrorActionPreference = "Stop"
+
+if ($ProjectName -notmatch '^[a-z0-9][a-z0-9_-]*$') {
+    Write-Error "Tên project không hợp lệ: '$ProjectName' (chỉ chữ thường, số, dấu - và _)."
+}
 
 function ConvertTo-WslPath([string]$WindowsPath) {
     $full = (Resolve-Path $WindowsPath).Path
@@ -25,7 +35,7 @@ function ConvertTo-WslPath([string]$WindowsPath) {
 }
 
 function Invoke-ComposeRun([string]$Arguments) {
-    $command = "cd '$script:DeployWsl' && docker compose -f compose.yaml run --rm --no-deps -T $Arguments"
+    $command = "cd '$script:DeployWsl' && docker compose -p '$script:ProjectName' -f compose.yaml run --rm --no-deps -T $Arguments"
     & wsl -d Ubuntu -e sh -c $command
     if ($LASTEXITCODE -ne 0) {
         throw "Lệnh compose run thất bại (mã $LASTEXITCODE)."
@@ -47,20 +57,21 @@ if (-not $env:ADMIN_PASSWORD) {
 }
 
 $script:DeployWsl = ConvertTo-WslPath $PSScriptRoot
+$script:ProjectName = $ProjectName
 
 # WSLENV để ADMIN_PASSWORD đi vào môi trường của sh trong WSL (không đưa giá trị vào dòng lệnh).
 $previousWslEnv = $env:WSLENV
 $env:WSLENV = if ($previousWslEnv) { "$previousWslEnv`:ADMIN_PASSWORD" } else { "ADMIN_PASSWORD" }
 
 try {
-    Write-Output "== Bước 1/3: nạp danh mục tài sản =="
+    Write-Output "== Bước 1/3: nạp danh mục tài sản (project $ProjectName) =="
     Invoke-ComposeRun "backend python -m app.cli seed-assets --file app/market_data/data/asset_catalog.json"
 
     Write-Output "== Bước 2/3: nạp giá mẫu (--simulated) =="
     Invoke-ComposeRun "backend python -m app.cli import-prices --file app/market_data/data/price_history_demo.csv --simulated"
 
     Write-Output "== Bước 3/3: tạo tài khoản quản trị viên =="
-    $create = "cd '$script:DeployWsl' && docker compose -f compose.yaml run --rm --no-deps -T -e ADMIN_PASSWORD backend python -m app.cli create-admin --email '$Email' 2>&1"
+    $create = "cd '$script:DeployWsl' && docker compose -p '$script:ProjectName' -f compose.yaml run --rm --no-deps -T -e ADMIN_PASSWORD backend python -m app.cli create-admin --email '$Email' 2>&1"
     $output = & wsl -d Ubuntu -e sh -c $create
     $status = $LASTEXITCODE
     $output | ForEach-Object { Write-Output $_ }

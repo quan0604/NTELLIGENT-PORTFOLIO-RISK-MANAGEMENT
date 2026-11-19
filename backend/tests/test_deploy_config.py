@@ -291,6 +291,7 @@ def test_env_example_documents_new_operational_variables() -> None:
     text = (DEPLOY / ".env.example").read_text(encoding="utf-8")
     for name in (
         "WEB_CONCURRENCY",
+        "LOGIN_HASH_CONCURRENCY",
         "FORWARDED_ALLOW_IPS",
         "EDGE_HSTS_MAX_AGE",
         "EDGE_HTTP_PORT",
@@ -393,6 +394,38 @@ def test_compose_requires_secrets_from_env_file_not_defaults() -> None:
     assert "${SECRET_KEY:?" in compose_text
     assert "${POSTGRES_PASSWORD:?" in compose_text
     assert "iprm_dev_password" not in compose_text
+
+
+def test_compose_limits_login_hash_concurrency_and_backend_memory() -> None:
+    # Tải đăng nhập đồng thời (T17-IMP-4): số lần băm song song mỗi tiến trình và trần bộ nhớ đi kèm.
+    service = _compose()["services"]["backend"]
+    assert service["environment"]["LOGIN_HASH_CONCURRENCY"] == "${LOGIN_HASH_CONCURRENCY:-1}"
+    assert service["deploy"]["resources"]["limits"]["memory"] == "768M"
+
+
+def test_operational_scripts_pass_project_name_to_compose() -> None:
+    # Hai project chạy song song: bốn script vận hành nhận tên project và truyền -p cho mọi lệnh compose.
+    for name in ("demo-seed.sh", "backup.sh"):
+        text = (DEPLOY / name).read_text(encoding="utf-8")
+        assert "COMPOSE_PROJECT_NAME" in text, name
+        assert "iprm-demo" in text, name
+        assert 'docker compose -p "$project" -f compose.yaml' in text, name
+    for name in ("demo-seed.ps1", "backup.ps1", "wait-healthy.ps1"):
+        text = (DEPLOY / name).read_text(encoding="utf-8")
+        assert "ProjectName" in text, name
+        assert "COMPOSE_PROJECT_NAME" in text, name
+    assert "-ProjectName" in (REPO / "README.md").read_text(encoding="utf-8")
+
+
+def test_scripts_wait_for_healthy_and_report_duration() -> None:
+    # Thời gian tới healthy có cách đo chính thức: in số giây, thoát khác 0 khi quá hạn.
+    sh_script = (DEPLOY / "wait-healthy.sh").read_text(encoding="utf-8")
+    assert "WAIT_HEALTHY_TIMEOUT_SECONDS" in sh_script
+    assert "giây" in sh_script and "exit 1" in sh_script
+    ps_script = (DEPLOY / "wait-healthy.ps1").read_text(encoding="utf-8")
+    assert "wait-healthy.sh" in ps_script
+    assert "TimeoutSeconds" in ps_script
+    assert "--wait" in (REPO / "README.md").read_text(encoding="utf-8")
 
 
 ENTRYPOINT = BACKEND / "docker-entrypoint.sh"

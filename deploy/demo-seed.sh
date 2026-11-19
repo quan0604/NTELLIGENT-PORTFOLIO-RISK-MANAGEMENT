@@ -2,6 +2,11 @@
 # Nạp dữ liệu mẫu cho bản demo (T17-IMP-2, mục 1). Chạy sau khi stack đã lên và migrate đã xong.
 #
 #   sh demo-seed.sh <email-quản-trị>
+#   sh demo-seed.sh -p <tên-project> <email-quản-trị>
+#
+# Tên project mặc định là iprm-demo, hoặc lấy từ biến môi trường COMPOSE_PROJECT_NAME; tham số -p/--project
+# được ưu tiên cao nhất. Tên này được truyền bằng -p cho mọi lệnh compose, nên khi chạy hai project song
+# song script chỉ tác động lên đúng project được chọn.
 #
 # - Nạp danh mục tài sản từ app/market_data/data/asset_catalog.json (idempotent).
 # - Nạp giá mẫu từ app/market_data/data/price_history_demo.csv với cờ --simulated (idempotent).
@@ -15,9 +20,38 @@ set -eu
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cd "$here"
 
-email="${1:-}"
+project="${COMPOSE_PROJECT_NAME:-iprm-demo}"
+email=""
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        -p|--project)
+            if [ "$#" -lt 2 ]; then
+                echo "Thiếu tên project sau $1." >&2
+                exit 2
+            fi
+            project="$2"
+            shift 2
+            ;;
+        *)
+            if [ -n "$email" ]; then
+                echo "Chỉ nhận một email quản trị." >&2
+                exit 2
+            fi
+            email="$1"
+            shift
+            ;;
+    esac
+done
+
+case "$project" in
+    ""|*[!a-z0-9_-]*)
+        echo "Tên project không hợp lệ: '$project' (chỉ chữ thường, số, dấu - và _)." >&2
+        exit 2
+        ;;
+esac
+
 if [ -z "$email" ]; then
-    echo "Dùng: sh demo-seed.sh <email-quản-trị>" >&2
+    echo "Dùng: sh demo-seed.sh [-p <tên-project>] <email-quản-trị>" >&2
     exit 2
 fi
 
@@ -36,10 +70,10 @@ if [ -z "$ADMIN_PASSWORD" ]; then
 fi
 
 compose() {
-    docker compose -f compose.yaml "$@"
+    docker compose -p "$project" -f compose.yaml "$@"
 }
 
-echo "== Bước 1/3: nạp danh mục tài sản =="
+echo "== Bước 1/3: nạp danh mục tài sản (project $project) =="
 compose run --rm --no-deps -T backend \
     python -m app.cli seed-assets --file app/market_data/data/asset_catalog.json
 

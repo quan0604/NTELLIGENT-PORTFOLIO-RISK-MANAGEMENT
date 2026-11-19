@@ -35,8 +35,21 @@ Lệnh tạo `deploy/.env` với `SECRET_KEY` và `POSTGRES_PASSWORD` ngẫu nhi
 ### 2.2. Build và chạy
 
 ```powershell
-wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -f compose.yaml build && docker compose -f compose.yaml up -d"
+wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -f compose.yaml build && docker compose -f compose.yaml up -d --wait"
 ```
+
+`--wait` trả về khi mọi dịch vụ có healthcheck đã `healthy` (và `migrate` thoát 0); đây là cách đo thời gian tới healthy chính thức:
+
+```powershell
+# Đo bằng --wait (một dòng, in số giây)
+wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && time docker compose -f compose.yaml up -d --wait"
+
+# Hoặc dùng script có sẵn: in số giây đã chờ, thoát khác 0 khi quá hạn (mặc định 300 giây)
+cd deploy
+.\wait-healthy.ps1
+```
+
+Bản WSL: `sh wait-healthy.sh [tên-project]`. Script nhận tên project qua tham số hoặc biến `COMPOSE_PROJECT_NAME` (mặc định `iprm-demo`).
 
 Lần build đầu cần Internet để tải base image và gói phụ thuộc. Kiểm tra trạng thái (kỳ vọng 5 dịch vụ lâu dài `healthy`, `migrate` `exited 0`):
 
@@ -105,24 +118,37 @@ ALLOWED_ORIGINS=https://localhost:8444
 
 Rồi chạy `docker compose -p iprm-demo-b -f compose.yaml up -d` (thêm `-p` cho mọi lệnh sau). `ALLOWED_ORIGINS` bỏ trống thì mặc định `https://localhost:<EDGE_HTTPS_PORT>`. Hai project không dùng chung volume vì tên project khác nhau.
 
-### 3.3. Số worker
+Bốn script vận hành nhận tên project để không tác động nhầm project mặc định:
+
+```powershell
+.\demo-seed.ps1 -ProjectName iprm-demo-b -Email admin@example.com
+.\backup.ps1 -ProjectName iprm-demo-b
+.\wait-healthy.ps1 -ProjectName iprm-demo-b
+```
+
+Bản WSL tương đương: `sh demo-seed.sh -p iprm-demo-b admin@example.com`, `sh backup.sh -p iprm-demo-b`, `sh wait-healthy.sh iprm-demo-b`. Bỏ tham số thì mặc định `iprm-demo`; đặt biến `COMPOSE_PROJECT_NAME` để đổi mặc định cho cả bốn script.
+
+### 3.3. Số worker và số lần băm đồng thời
 
 `WEB_CONCURRENCY` (mặc định `2`) là số tiến trình uvicorn. Hai worker dùng chung khóa tư vấn PostgreSQL của lượt đồng bộ giá, nên hai yêu cầu đồng thời vẫn cho đúng một `202` và một `409 sync_already_running`.
 
+`LOGIN_HASH_CONCURRENCY` (mặc định `1`) là số lần băm mật khẩu chạy đồng thời **trong một tiến trình**; cả container là `WEB_CONCURRENCY` × giá trị này. Mỗi lần băm Argon2id giữ khoảng 64 MiB và đốt CPU, nên giới hạn này chặn đỉnh bộ nhớ khi nhiều người đăng nhập sai cùng lúc. Yêu cầu đang chờ giữ chỗ băm trước khi mở kết nối cơ sở dữ liệu. Số đo và cách chọn: [trien-khai.md](docs/tv2/trien-khai.md) mục 8.
+
 ### 3.4. HSTS
 
-Mặc định **không** gửi `Strict-Transport-Security` (bản demo `localhost`). Khi có tên miền và chứng chỉ tin cậy, đặt `EDGE_HSTS_MAX_AGE=31536000` trong `deploy/.env` rồi dựng lại hoặc `restart edge`; kiểm bằng `curl -kI https://localhost:8443/api/v1/health`. `0` là tắt.
+Mặc định **không** gửi `Strict-Transport-Security` (bản demo `localhost`). Khi có tên miền và chứng chỉ tin cậy, đặt `EDGE_HSTS_MAX_AGE=31536000` trong `deploy/.env` rồi **tạo lại** container: `docker compose -f compose.yaml up -d edge`. Không dùng `docker compose restart`: lệnh đó giữ nguyên biến môi trường của container cũ nên header không đổi. Kiểm bằng `curl -kI https://localhost:8443/api/v1/health`. `0` là tắt.
 
 ### 3.5. Sao lưu và khôi phục
 
 ```powershell
 cd deploy
 .\backup.ps1
+# Project thứ hai: .\backup.ps1 -ProjectName iprm-demo-b
 ```
 
-Tệp `deploy/backups/iprm_<UTC>.dump` được tạo bằng `pg_dump -Fc` trong container `postgres`. Thư mục `deploy/backups/` đã nằm trong `.gitignore`, không nằm trong image.
+Tệp `deploy/backups/iprm_<UTC>.dump` được tạo bằng `pg_dump -Fc` trong container `postgres` của đúng project được chọn. Thư mục `deploy/backups/` đã nằm trong `.gitignore`, không nằm trong image.
 
-Khôi phục:
+Khôi phục (thêm `-p <tên-project>` khi không dùng project mặc định):
 
 ```powershell
 wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -f compose.yaml stop backend maintenance"

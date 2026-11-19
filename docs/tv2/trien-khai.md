@@ -112,6 +112,8 @@ Từ T17-IMP-3, ba loại tài khoản có cùng hành vi: **5 lần `401 invali
 
 Kết quả đo T17-IMP-3: tài khoản tồn tại và email không tồn tại đều cho `401 × 5` rồi `429` với `retry_after_seconds` trong [899, 900] (dung sai 1 giây); ca (d) của `deploy/kiem-tra-bao-mat.ps1` khẳng định hai loại giống nhau.
 
+T17-IMP-4 thêm giới hạn số lần băm chạy đồng thời (`LOGIN_HASH_CONCURRENCY`, mặc định 1 mỗi tiến trình) để tải đăng nhập sai không làm cạn kết nối cơ sở dữ liệu hay trần bộ nhớ; ngưỡng, thời gian khóa và thân lỗi giữ nguyên. Chi tiết và số đo: mục 8.12.
+
 ### 5e. Trần kích thước phản hồi nhà cung cấp giá (T17-IMP-2, mục 2)
 
 - Hằng số `MAX_RESPONSE_BYTES = 2 MiB` (2 097 152 byte) trong [backend/app/market_data/twelvedata.py](../../backend/app/market_data/twelvedata.py).
@@ -167,7 +169,7 @@ Kết quả đo T17-IMP-3: tài khoản tồn tại và email không tồn tại
 
 | Dịch vụ | Đỉnh CPU | Đỉnh bộ nhớ | CPU giới hạn | Bộ nhớ giới hạn |
 |---|---|---|---|---|
-| backend | 76,80% | 303,8 MiB | 1,50 | 512M |
+| backend | 76,80% | 303,8 MiB | 1,50 | **768M** (T17-IMP-4) |
 | maintenance | 75,51% (lúc khởi động) | 52,5 MiB | 1,50 | 128M |
 | postgres | 5,68% | 46,4 MiB | 0,50 | 256M |
 | edge | 3,53% | 19,0 MiB | 0,25 | 64M |
@@ -175,6 +177,8 @@ Kết quả đo T17-IMP-3: tài khoản tồn tại và email không tồn tại
 | migrate | dùng chung image backend | — | 1,00 | 512M |
 
 Giá trị nằm ở `deploy.resources.limits` trong [deploy/compose.yaml](../../deploy/compose.yaml); đã kiểm `docker inspect` thấy `HostConfig.Memory`/`NanoCpus` đúng. Bộ nhớ làm tròn lên mốc 64/128/256/512 MiB để chừa chỗ cho lúc khởi động (PostgreSQL, migrate). So với T17-IMP-2, `maintenance` tăng CPU từ 1,00 lên 1,50 vì đỉnh đo được 75,51%; các giới hạn khác giữ nguyên và vẫn đủ (backend 303,8 MiB < 512M).
+
+**Trần bộ nhớ backend đổi 512M → 768M ở T17-IMP-4.** Đo lại theo tải đăng nhập đồng thời (mục 8.12): đỉnh 450 MiB với `LOGIN_HASH_CONCURRENCY=1` và `WEB_CONCURRENCY=2` (bốn lần băm Argon2id 64 MiB chồng nhau là 512M không đủ chỗ). Quy tắc đỉnh ×1,5 làm tròn lên: 450 × 1,5 = 675 → **768M**. Các giới hạn khác không đổi.
 
 ### 8.4. Cảnh báo build
 
@@ -256,6 +260,73 @@ Kiểm âm của kịch bản: bản sao cố ý đổi kỳ vọng ca (f) thàn
 - Bộ đếm của email lạ là theo email, không theo IP: kẻ tấn công đổi email liên tục thì mỗi email có bộ đếm riêng; giới hạn IP của Nginx mới là lớp chặn tốc độ.
 - Đổi `SECRET_KEY` làm toàn bộ bộ đếm email lạ cũ vô hiệu (khóa HMAC mới), đây là chủ ý.
 
+### 8.12. Tải đồng thời của đăng nhập (T17-IMP-4)
+
+**Hiện tượng.** 100 yêu cầu `POST /api/v1/auth/login` sai mật khẩu cho **một** email, gửi đồng thời, gọi thẳng backend trong mạng Compose (bỏ qua giới hạn 5 yêu cầu/phút của Nginx), trên nền `7626d69`: có lần trả 500 và có lần một tiến trình uvicorn bị thay thế giữa lúc đang phục vụ.
+
+**Cách đo.** Client chạy trong container riêng cùng mạng (`python3`, `ThreadPoolExecutor` + `threading.Barrier` để 100 hoặc 300 yêu cầu cùng xuất phát), không dùng chung container backend nên không làm sai lệch số đo CPU/bộ nhớ. Mỗi lần: xóa bộ đếm trước khi bắt đầu, lấy `docker inspect` (RestartCount, OOMKilled, StartedAt, PID), danh sách PID của tiến trình cha + worker đọc từ `/proc`, `docker stats` mỗi 0,5 giây, và đếm `OperationalError`/`TimeoutError`/`internal_error` trong nhật ký backend.
+
+Kết quả trên `7626d69`, 100 yêu cầu đồng thời, 5 lần cho mỗi loại tài khoản:
+
+| Loại tài khoản | Lần | 401 | 429 | 5xx | Lỗi tầng vận chuyển | PID worker trước → sau | Đỉnh bộ nhớ | Thời gian |
+|---|---|---|---|---|---|---|---|---|
+| email chưa đăng ký | 1 | 4 | 14 | 9 | 73 | `15 16` → `15 2476` | 511,9 MiB | 22,3 s |
+| | 2 | 5 | 56 | 14 | 25 | `15 2476` → `15 4487` | 512,0 MiB | 33,1 s |
+| | 3 | 5 | 52 | 43 | 0 | không đổi | 511,9 MiB | 32,4 s |
+| | 4 | 5 | 73 | 22 | 0 | không đổi | 512,0 MiB | 24,3 s |
+| | 5 | 5 | 92 | 3 | 0 | không đổi | 494,4 MiB | 25,1 s |
+| tài khoản vô hiệu hóa | 1 | 5 | 92 | 3 | 0 | không đổi | 511,9 MiB | 32,6 s |
+| | 2 | 5 | 82 | 13 | 0 | không đổi | 512,0 MiB | 24,4 s |
+| | 3 | 5 | 85 | 10 | 0 | không đổi | 512,0 MiB | 25,5 s |
+| | 4 | 4 | 15 | 11 | 70 | `15 4487` → `15 3039` | 512,0 MiB | 18,4 s |
+| | 5 | 5 | 59 | 3 | 33 | `15 3039` → `15 4468` | 512,0 MiB | 33,8 s |
+| tài khoản có thật, đang hoạt động | 1–5 | 5 | 95 | **0** | 0 | không đổi | 72,6–265,0 MiB | 3,2–5,8 s |
+
+Trong 15 lần: `RestartCount = 0`, `OOMKilled = false` (container không chết), nhưng **4 lần worker bị thay** — chỉ ở hai loại mà mọi yêu cầu đều phải băm. Mọi 500 đều là `TimeoutError` của SQLAlchemy, và số 500 bằng đúng số `TimeoutError` trong nhật ký.
+
+Cùng phép đo trên `d8d11e6` (trước T17-IMP-3, chưa có bảng `login_attempts`):
+
+| Loại | Lần | 401 | 429 | 5xx | PID | Đỉnh bộ nhớ |
+|---|---|---|---|---|---|---|
+| tài khoản có thật | 1–5 | 5 | 95 | 0 | không đổi | 247,9–292,2 MiB |
+| email chưa đăng ký (bổ sung) | 1 | 100 | 0 | 0 | không đổi | 511,9 MiB |
+| | 2 | 89 | 0 | 11 | không đổi | 511,8 MiB |
+| | 3 | 100 | 0 | 0 | không đổi | 512,0 MiB |
+
+**Nguyên nhân (chứng minh bằng số đo, không phải suy đoán).** Hai nguyên nhân cùng xảy ra trên cùng một đường mã:
+
+1. **Giữ kết nối cơ sở dữ liệu trong lúc băm.** `login()` tìm người dùng (mở kết nối) rồi mới gọi `burn_password_check`/`verify_password`; phiên giữ kết nối tới lúc commit, nên mỗi kết nối bị chiếm suốt 0,1–1 giây băm khi CPU bão hòa. Mỗi worker có pool 5 + 10 kết nối tràn với `pool_timeout` 10 giây; mỗi worker chạy tới 40 yêu cầu song song trong threadpool, nên các yêu cầu sau chờ kết nối quá 10 giây → `TimeoutError` → 500 `internal_error`. Bằng chứng: số 500 bằng đúng số `TimeoutError`; loại tài khoản đang hoạt động (sau 5 lần đầu bị khóa thì **không băm** nữa) không có 500 nào và bộ nhớ chỉ 72–265 MiB.
+2. **Băm đồng thời làm cạn bộ nhớ và làm worker mất nhịp kiểm tra.** Mỗi lần băm giữ khoảng 64 MiB. Khi cả 100 yêu cầu đều băm, đỉnh bộ nhớ chạm trần 512 MiB của container (đo được 511,9–512,0 MiB ở mọi lần của hai loại phải băm; lần 5 của email chưa đăng ký là 494,4 MiB), CPU chạm trần 1,50 (đo 156–196 %). Cgroup `memory.max` bị chạm 20 718 lần (`memory.events`) nhưng `oom_kill = 0`, tức **không phải** kernel giết vì OOM. Uvicorn 0.54 kiểm tra sức khỏe worker mỗi 0,5 giây qua pipe với hạn 5 giây (`timeout_worker_healthcheck = 5`); worker bận băm, thiếu CPU và bộ nhớ, không kịp trả lời nhịp đó nên tiến trình cha `SIGKILL` rồi dựng worker mới — nhật ký chỉ ghi `Child process [16] died`, không có traceback. Đó là các lần client nhận `RemoteDisconnected` và PID worker đổi.
+3. **Không phải lỗi mới của T17-IMP-3.** Trên `d8d11e6` tài khoản có thật cũng sạch (248–292 MiB) vì đường mã đó không băm khi đã khóa; email chưa đăng ký trên nền cũ vẫn chạm trần 512 MiB và có lần 11 × 500. Đường băm giữ kết nối có từ trước; T17-IMP-3 làm nó lộ ra ở cả ba loại vì email lạ và tài khoản vô hiệu hóa cũng băm rồi mới ghi bộ đếm.
+
+**Cách sửa.**
+
+- Thêm `LOGIN_HASH_CONCURRENCY` (mặc định **1**) là số lần băm chạy đồng thời **trong một tiến trình**; cả container là `WEB_CONCURRENCY × LOGIN_HASH_CONCURRENCY`. Semaphore và context manager `login_slot` nằm ở [backend/app/api/deps.py](../../backend/app/api/deps.py), được lấy **ngay đầu thân endpoint** `POST /auth/login` — trước khi phiên chạm kết nối đầu tiên — nên yêu cầu đang chờ không giữ kết nối và không lấp hàng đợi kết nối.
+- Lấy chỗ băm trong cùng luồng xử lý yêu cầu, không qua dependency riêng. Đã thử cách đặt nó thành một dependency đồng bộ: cách đó làm cạn threadpool (40 luồng mỗi tiến trình) và **treo cả 100 yêu cầu** (đo được 100 lỗi hết thời gian, 0 phản hồi, bộ nhớ chỉ 290 MiB) — ghi lại để người sau không lặp lại.
+- Trần bộ nhớ backend **512M → 768M**: đỉnh đo được với cấu hình mới là 450 MiB, theo quy tắc đỉnh × 1,5 rồi làm tròn lên (450 × 1,5 = 675 → 768M). Không đổi `pool_size`/`max_overflow`: số kết nối đồng thời của đăng nhập giờ bị chặn bởi số chỗ băm (≤ 2 cho cả container) nên pool 5 + 10 mỗi worker là dư.
+- Không đổi ngưỡng 5 lần, thời gian khóa 15 phút, mã lỗi hay thân lỗi; `burn_password_check` vẫn chạy cho cả ba loại.
+
+**Sau khi sửa** (cùng harness, mỗi mức 10 lần, `LOGIN_HASH_CONCURRENCY=1`, trần 768M):
+
+| Loại tài khoản | Mức | 401 | 429 | 5xx | Lỗi vận chuyển | PID worker | Đỉnh bộ nhớ | Thời gian |
+|---|---|---|---|---|---|---|---|---|
+| email chưa đăng ký | 100 | 5 | 95 | 0 | 0 | không đổi ở cả 10 lần | 364,7–435,5 MiB | 14,7–18,4 s |
+| | 300 | 5 | 295 | 0 | 0 | không đổi ở cả 10 lần | 410,0–444,0 MiB | 44,4–53,1 s |
+| tài khoản vô hiệu hóa | 100 | 5 | 95 | 0 | 0 | không đổi ở cả 10 lần | 379,3–410,6 MiB | 15,5–17,3 s |
+| | 300 | 5 | 295 | 0 | 0 | không đổi ở cả 10 lần | 422,2–444,6 MiB | 46,3–51,8 s |
+| tài khoản có thật | 100 | 5 | 95 | 0 | 0 | không đổi ở cả 10 lần | 258,7–309,7 MiB | 3,4–4,8 s |
+| | 300 | 5 | 295 | 0 | 0 | không đổi ở cả 10 lần | 259,8–338,8 MiB | 7,8–10,3 s |
+
+60 lần đo: `RestartCount = 0`, `OOMKilled = false`, PID tiến trình cha và hai worker giữ nguyên, đỉnh bộ nhớ lớn nhất **444,6 MiB** (58 % trần 768M), không có `TimeoutError`, `OperationalError` hay `internal_error` trong nhật ký.
+
+**Kiểm âm.** Bỏ tạm giới hạn (đặt `LOGIN_HASH_CONCURRENCY=80`, tức mỗi tiến trình nhận gần như mọi yêu cầu) trên stack đã sửa với trần 768M, 100 yêu cầu cho email chưa đăng ký: **15 × 500** (toàn bộ là `TimeoutError`), 70 lỗi `RemoteDisconnected`, một worker bị thay (`16` → `1107`), đỉnh bộ nhớ 767,9 MiB. Đặt lại `LOGIN_HASH_CONCURRENCY=1` rồi đo lại: 5 × 401 + 95 × 429, 0 5xx, đỉnh 430,0 MiB. Như vậy chính giới hạn băm chặn lỗi, không phải việc nâng trần bộ nhớ.
+
+Kiểm âm ở mức test: bỏ `with login_slot(...)` trong endpoint rồi chạy lại `tests/test_login_concurrency_pg.py` → **3 failed** (hai ca cạn pool trả 500, ca đếm số lần băm chồng nhau đạt 15 > 2); khôi phục → 5 passed.
+
+**Độ trễ một lần đăng nhập** (20 lần tuần tự, mỗi lần một email khác nhau để không bị khóa): trung vị trước sửa **106,3 ms** (email chưa đăng ký) và **107,2 ms** (tài khoản thật); sau sửa **108,2 ms** (+1,8 %) và **111,1 ms** (+3,6 %) — dưới mức 20 %.
+
+**Cách đổi và hướng dẫn khi tải cao.** Giữ `LOGIN_HASH_CONCURRENCY=1` với trần 768M. Muốn tăng thì đo lại đỉnh bộ nhớ trước rồi nâng trần theo quy tắc ×1,5 (mỗi chỗ băm thêm khoảng 64 MiB cho mỗi tiến trình). Giới hạn 5 yêu cầu/phút mỗi IP của Nginx vẫn là lớp chặn tốc độ chính; khi tải đến từ nhiều IP, tăng `WEB_CONCURRENCY` (mỗi tiến trình có giới hạn băm riêng) rồi đo lại, thay vì nâng số chỗ băm của một tiến trình. Đăng ký (`POST /api/v1/auth/register`) cũng băm nhưng chưa đi qua giới hạn này — xem mục 10.
+
 ## 9. Kiểm chứng
 
 ### 9.1. Quét bí mật theo layer (đối chứng dương)
@@ -316,6 +387,11 @@ Xác nhận 3 khớp trong `libgnutls.so` không phải khóa của repo: chúng
 1. Healthcheck `edge` phản ánh DB nếu hợp đồng cho phép thêm đường kiểm tra dành riêng cho biên.
 2. Chứng chỉ tin cậy và HSTS cho tên miền thật (công tắc đã có).
 3. Giao diện rủi ro cho người dùng thường (T13 của TV1) và bộ kiểm Playwright (T16); không thuộc phạm vi T17.
+
+Sau T17-IMP-4, thêm hai điểm mở:
+
+4. `POST /api/v1/auth/register` cũng băm mật khẩu nhưng chưa đi qua giới hạn băm; một đợt đăng ký đồng thời rất lớn vẫn có thể chạm trần bộ nhớ. Muốn chặn thì áp cùng cơ chế cho endpoint đăng ký (và tính lại trần theo mục 8.3).
+5. Nếu tải đăng nhập đến từ nhiều IP (Nginx chỉ chặn 5 yêu cầu/phút mỗi IP), cách tăng năng lực là tăng `WEB_CONCURRENCY` (mỗi tiến trình có giới hạn băm riêng) và đo lại bộ nhớ, không phải tăng `LOGIN_HASH_CONCURRENCY` cho một tiến trình.
 
 ## 11. Lệnh vận hành thường dùng
 

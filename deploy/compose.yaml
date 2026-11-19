@@ -32,13 +32,17 @@ x-backend-env: &backend-env
   LOGIN_LOCK_MINUTES: "15"
   # Số tiến trình uvicorn (mặc định 2). Hai worker dùng chung khóa tư vấn PostgreSQL của lượt đồng bộ giá.
   WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
+  # Số lần băm mật khẩu đồng thời trong MỘT tiến trình (mặc định 1). Mỗi lần băm giữ khoảng 64 MiB, nên
+  # đỉnh bộ nhớ xấp xỉ WEB_CONCURRENCY × giá trị này × 64 MiB. Xem docs/tv2/trien-khai.md mục 8.
+  LOGIN_HASH_CONCURRENCY: ${LOGIN_HASH_CONCURRENCY:-1}
   # Chỉ tin proxy nằm trong mạng iprm_api (edge và backend). Xem deploy/nginx/default.conf.template.
   FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-${IPRM_API_SUBNET:-10.88.0.0/24}}
   # Khóa nhà cung cấp giá thật (tùy chọn). Trống thì POST /admin/price-sync trả 503 price_provider_not_configured.
   TWELVE_DATA_API_KEY: ${TWELVE_DATA_API_KEY:-}
 
 # Giới hạn tài nguyên (T17-IMP-2, mục 5b): đỉnh đo bằng docker stats khi chạy luồng demo, nhân 1,5 rồi làm tròn lên.
-# Số đo và cách chọn nằm trong docs/tv2/trien-khai.md mục 8.
+# T17-IMP-4: trần bộ nhớ backend nâng từ 512M lên 768M sau khi đo lại với tải đăng nhập đồng thời
+# (đỉnh 450 MiB, 450 × 1,5 = 675 → làm tròn lên 768M). Số đo và cách chọn nằm trong docs/tv2/trien-khai.md mục 8.
 
 services:
   postgres:
@@ -97,7 +101,7 @@ services:
       resources:
         limits:
           cpus: "1.50"
-          memory: 512M
+          memory: 768M
 
   # Dọn phiên hết hạn mỗi giờ (T17, mục 5b). Dùng cùng image backend, cùng điểm vào kiểm SECRET_KEY.
   maintenance:
