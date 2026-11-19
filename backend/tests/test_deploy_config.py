@@ -400,7 +400,7 @@ def test_compose_limits_login_hash_concurrency_and_backend_memory() -> None:
     # Tải đăng nhập đồng thời (T17-IMP-4): số lần băm song song mỗi tiến trình và trần bộ nhớ đi kèm.
     service = _compose()["services"]["backend"]
     assert service["environment"]["LOGIN_HASH_CONCURRENCY"] == "${LOGIN_HASH_CONCURRENCY:-1}"
-    assert service["deploy"]["resources"]["limits"]["memory"] == "768M"
+    assert service["deploy"]["resources"]["limits"]["memory"] == "1024M"
 
 
 def test_operational_scripts_pass_project_name_to_compose() -> None:

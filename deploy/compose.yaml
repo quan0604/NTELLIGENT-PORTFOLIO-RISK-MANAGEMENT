@@ -41,8 +41,7 @@ x-backend-env: &backend-env
   TWELVE_DATA_API_KEY: ${TWELVE_DATA_API_KEY:-}
 
 # Giới hạn tài nguyên (T17-IMP-2, mục 5b): đỉnh đo bằng docker stats khi chạy luồng demo, nhân 1,5 rồi làm tròn lên.
-# Trần bộ nhớ backend 1024M (nâng từ 768M): đo lại đỉnh khi 300 lần đăng nhập sai đồng thời với email chưa đăng ký
-# (xem docs/tv2/trien-khai.md mục 8). Số đo và cách chọn nằm trong docs/tv2/trien-khai.md mục 8.
+# Trần bộ nhớ backend 1024M (nâng từ 768M) theo số đo đỉnh khi 300 lần đăng nhập sai đồng thời với email chưa đăng ký; cách đo và chọn trần nằm trong docs/tv2/trien-khai.md mục 8.14.
 
 services:
   postgres:
