@@ -1,0 +1,275 @@
+.risk-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.risk-heading h1 {
+  margin: 0;
+  font-size: clamp(30px, 4.6vw, 48px);
+  font-weight: 680;
+  line-height: 1.08;
+  letter-spacing: -0.055em;
+}
+
+.risk-filters, .risk-date-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+
+.risk-filters .field {
+  flex: 1 1 155px;
+}
+
+.risk-filters > .field {
+  max-width: 215px;
+}
+
+.risk-date-filter .button {
+  min-height: 46px;
+}
+
+.risk-sample-select {
+  max-width: min(100%, 24rem);
+}
+
+.risk-summary {
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 12px 30px;
+  margin: 0;
+}
+
+.risk-summary dt, .risk-metric dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.risk-summary dd, .risk-metric dd {
+  margin: 3px 0 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.risk-source-tag dd {
+  border-radius: 999px;
+  padding: 5px 10px;
+  color: var(--green-dark);
+  background: var(--green-soft);
+}
+
+.risk-section, .risk-panel {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.risk-panel {
+  padding: clamp(15px, 2.5vw, 24px);
+}
+
+.risk-panel h2, .risk-metric h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 690;
+  letter-spacing: -0.025em;
+}
+
+.risk-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 12px;
+}
+
+.risk-metric {
+  display: grid;
+  align-content: start;
+  gap: 9px;
+  padding: 18px;
+}
+
+.risk-metric strong, .risk-weights strong {
+  color: var(--green-dark);
+  font-size: clamp(23px, 3.2vw, 36px);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+}
+
+.risk-metric dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  margin: 0;
+}
+
+.risk-metric p, .risk-footnote, .risk-cell-detail p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.risk-missing {
+  display: block;
+}
+
+.risk-missing summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.risk-price-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 5px 14px;
+  max-height: 12rem;
+  overflow: auto;
+  margin: 8px 0 0;
+  padding: 0 0 0 16px;
+  list-style: disc;
+  font-size: 12px;
+}
+
+.risk-weights, .risk-weight-tables {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.risk-weights > div {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  background: #f8faf9;
+}
+
+.risk-weights dt {
+  font-size: 13px;
+  font-weight: 660;
+}
+
+.risk-weights dd {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.risk-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.risk-weight-table, .risk-heatmap {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+}
+
+.risk-weight-table caption {
+  padding: 9px 12px;
+  background: #f2f7f4;
+  font-weight: 680;
+  text-align: left;
+}
+
+.risk-weight-table th, .risk-weight-table td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+}
+
+.risk-weight-table small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+}
+
+.risk-legend {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  width: min(100%, 240px);
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.risk-gradient {
+  height: 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ecab9a, #f5f8f6, #80c7ad);
+}
+
+.risk-heatmap {
+  width: max-content;
+  min-width: 100%;
+}
+
+.risk-heatmap th {
+  padding: 7px 10px;
+  background: #f2f7f4;
+  font-size: 12px;
+  font-weight: 670;
+}
+
+.risk-heatmap tbody th {
+  position: sticky;
+  z-index: 1;
+  left: 0;
+}
+
+.risk-heatmap td {
+  border: 2px solid var(--paper);
+  padding: 0;
+}
+
+.risk-cell {
+  display: grid;
+  width: 100%;
+  min-width: 78px;
+  min-height: 48px;
+  place-content: center;
+  gap: 2px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  padding: 4px;
+  background: #eef0ef;
+  color: var(--ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.risk-cell[aria-pressed="true"] {
+  border-color: var(--green-dark);
+}
+
+.risk-cell:focus-visible {
+  outline-offset: -3px;
+}
+
+.risk-cell small {
+  color: #46554f;
+  font-size: 10px;
+  font-weight: 550;
+}
+
+.risk-cell-detail {
+  min-height: 1.4em;
+  font-size: 13px;
+}

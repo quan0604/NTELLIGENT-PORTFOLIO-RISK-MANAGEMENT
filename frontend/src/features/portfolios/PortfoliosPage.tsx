@@ -201,6 +201,7 @@ function PortfolioDetail({ portfolioId, csrfToken, navigate }: PortfoliosPagePro
             </div>
             <div className="inline-actions portfolio-detail-actions">
               <button className="button button-secondary" type="button" onClick={() => { setSaved(false); setEditing(true); }}>Sửa thông tin</button>
+              <button className="button button-secondary" type="button" onClick={() => navigate(`/portfolios/${encodeURIComponent(portfolioId)}/risk`)}>Xem rủi ro</button>
               <button className="button button-primary" type="button" onClick={() => navigate(`/portfolios/${encodeURIComponent(portfolioId)}/dashboard`)}>Xem Dashboard</button>
             </div>
           </div>

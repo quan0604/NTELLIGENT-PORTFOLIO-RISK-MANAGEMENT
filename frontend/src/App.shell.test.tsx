@@ -99,6 +99,13 @@ describe("lớp vỏ sau khi ghép T07/T10 với T14", () => {
     expect(html).toContain("Danh mục của bạn");
   });
 
+  it("tuyến rủi ro riêng biệt với Dashboard và hồ sơ rủi ro", () => {
+    signIn("user");
+    const html = renderAt("/portfolios/p-1/risk");
+    expect(html).toContain("Rủi ro danh mục");
+    expect(html).toContain("Xem Dashboard");
+  });
+
   it("vai trò thường: không có mục Quản trị, /admin báo không có quyền", () => {
     signIn("user");
     const html = renderAt("/admin");
