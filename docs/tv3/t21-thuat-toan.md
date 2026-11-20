@@ -11,7 +11,7 @@
 
 Đây là tài liệu giải thích **cách engine tính** và **cách kiểm chứng**, không thay thế hợp đồng API T02/T11/T14 hay đặc tả T03. Mọi số trong tài liệu là số của fixture hoặc oracle đã chạy; phần chưa chạy được đánh dấu rõ.
 
-> **Cảnh báo G4.** Tỷ trọng trong tài liệu là kết quả engine/API tại `as_of`, dùng để giải thích và đối chiếu. Việc dùng tỷ trọng làm số liệu chốt trong bản bảo vệ vẫn **chờ quyết định cổng G4** (T16 + T18 PASS); tài liệu không tuyên bố nghiệm thu G4.
+> **Cảnh báo G4.** Số tỷ trọng trong tài liệu lấy từ fixture/engine tại `as_of`, dùng để giải thích và đối chiếu, nguồn được ghi rõ. **Tính năng cảnh báo tỷ trọng** là hạng mục chờ cổng G4 (T16 + T18 PASS) và T21-IMP-2; tài liệu không tuyên bố nghiệm thu G4.
 
 ## 1. Đầu vào, độ chính xác và quy tắc 6/4/2
 
@@ -179,7 +179,9 @@ L2 là quyết định `AsOf` đã chốt trong hợp đồng T14 (xem [ban-giao
 
 - Danh sách cặp `{symbol, date}` sắp theo ngày rồi mã, tối đa 200 mục ở cấp phản hồi; tổng thật nằm ở `missing_prices_total`.
 - Valuation/Allocation: mã thiếu giá làm value/UPL/NAV/tỷ trọng liên quan `null`; cash/quantity/basis/realized vẫn dùng được.
-- Performance/Risk: gap làm TWR/MDD/Volatility/Sharpe/Pearson mất các return/cặp tương ứng; nếu còn đủ 20 mẫu vẫn tính phần còn lại và ghi missing.
+- **TWR và MDD:** không áp dụng ngưỡng 20 và **không nối chuỗi qua khoảng trống giá cần thiết**. Thiếu close tại phiên `d` làm mất return kết thúc tại `d` và return kế tiếp nếu cần NAV `d` làm mẫu số; TWR/MDD trả `null/missing_prices/missing_prices`. Kỳ bao trùm NAV 0/cấp vốn lại trả `null/no_data/no_nav_baseline`.
+- **Volatility/Sharpe:** ngưỡng 20 áp dụng cho **20 lợi suất** hợp lệ. Dưới 20 trả insufficient; đủ 20 và `s=0` thì Volatility 0% `ok`, Sharpe `undefined/zero_variance`.
+- **Pearson:** ngưỡng 20 áp dụng cho **20 cặp lợi suất chung** của từng ô. Dưới 20 trả insufficient; đủ 20 nhưng một chuỗi phương sai 0 trả `undefined/zero_variance`; gap chỉ làm giảm số cặp.
 - UI: nhãn **Thiếu giá đóng cửa tại N cặp mã và phiên**; lý do hiển thị **Thiếu giá đóng cửa để tính kết quả.**
 
 ## 8. Nguồn dữ liệu: CSV, adapter, stub T18 và giới hạn
@@ -214,22 +216,31 @@ SHA-256 fixture T18: `demo.json` `1e2731…f031`; `prices-full.csv` `244089…67
 - Dữ liệu T03/T18 là **giả lập**, không phải giá thị trường; mọi so sánh chỉ đúng trong phạm vi fixture và engine.
 - Không có SLA hiệu năng từ T18. QĐ-9/T12-R1 là phép đo trên bản dựng cụ thể; muốn so phải cùng tải, cùng ranh giới đo và cùng tài nguyên.
 - Kết quả T18 giai đoạn 2 và QĐ-9 trên gói G4 **chưa có trong tài liệu này**; T21-IMP-2 sẽ bổ sung sau khi có gói/bản dựng được chốt. Không dùng số đo sơ bộ từ lượt khác làm số liệu bảo vệ.
-- Tỷ trọng đang chờ G4; không chốt như số liệu nghiệm thu.
+- Số tỷ trọng lấy từ fixture dùng để giải thích với nguồn ghi rõ; **tính năng cảnh báo tỷ trọng** chờ G4/T21-IMP-2.
 
-## 9. Rà soát SHA tham chiếu (F6/F9)
+## 9. Rà soát F6/F9 theo T15-QAC-2
 
-Repo không có anchor tên `F6`/`F9`; đây là hai nhóm rà soát trong checklist T21. Tài liệu dùng nhãn **F6** cho nhóm công thức/engine T03–T15 và **F9** cho nhóm bộ dữ liệu/oracle T18.
+Hai mã **F6/F9** lấy đúng theo `REPORT_T15-QAC-2.md` mục 7; **không** dùng F9 cho T18. T18 vẫn được dẫn riêng ở mục 8 và bảng ca T18-01.
 
-| Mục | Tham chiếu | SHA/nguồn đã kiểm | Cách kiểm | Kết quả |
+| Mã | Vị trí | Trước sửa | Đã sửa | Nguồn kiểm |
 |---|---|---|---|---|
-| F6.1 | T03 quy ước tính | `4cd79cc95c047852becad2f81d4dfc88e9384fcb` (mốc lịch sử); nội dung hiện hành `8eee6c14…` | file + fixture + `test_accounting_engine.py` 29 passed | PASS |
-| F6.2 | T09 Accounting Engine | `21705bcbeb48b711b57c89b10cb0d56a7f18d2a6` (mốc lịch sử) | `test_accounting_engine.py` | PASS |
-| F6.3 | T12 định giá/TWR | `28119caf47e0e7474517ca56d90f03341851cc5a` (mốc lịch sử) | `test_portfolio_analytics.py` 19 passed | PASS |
-| F6.4 | T15 risk engine | `0c6c39a4d785ddad0637006c55bc7eabbc0005d9` (mốc lịch sử) | `test_risk_engine.py` 29 passed | PASS |
-| F9.1 | T18 loader | `804181421ff6d20d90cb88f35bedc5c3f9e61309` | remote `tv3/t18-doi-chieu`; file SHA `ff6b66…` | PASS |
-| F9.2 | T18 oracle/answers | cùng `8041814…` | `oracle.py` exit 0; answers SHA `f86d27…` | PASS |
+| F6 | `docs/tv3/ban-giao-t09.md:9`; `docs/tv3/ban-giao-t12.md:7` | Chỉ dẫn T03 `4cd79cc…`, chưa phân biệt nền lịch sử và quy ước `shortfall` hiện hành | Phân biệt **nền lịch sử T03 `4cd79cc…`** và **quy ước shortfall đang áp dụng `fce1c14…`**; dẫn `ban-giao-t03.md:71` mục **B6**: `insufficient_cash` tính bằng **USD**, `insufficient_quantity` tính bằng **đơn vị số lượng của mã trong `symbol`** | `REPORT_T15-QAC-2.md:125`; `git merge-base --is-ancestor fce1c14 8eee6c1` exit 0; B6 dòng 71 |
+| F9 | `docs/tv3/t15-risk-engine.md:36` | Dẫn `openapi.yaml` và `mau/rui-ro.json` tại hợp đồng cũ `4c7498d…` | Dẫn `docs/hop-dong/openapi.yaml` tại `45fb0a65ffee5bb5f9703c464611a261e917633b` và `docs/hop-dong/mau/rui-ro.json` tại `e7fa65ca3d562ca2b7d8b666cbb82c3c02334e38` trên nền `8eee6c1`; `ddd1b6a…` chỉ là mốc QA lịch sử khi cần mô tả | `REPORT_T15-QAC-2.md:128`; `git log -1 --format=%H 8eee6c1 -- <tệp>` |
 
-Các SHA nhánh T03/T09/T12/T15 là mốc lịch sử của từng phần; nội dung hiện hành đã được hợp nhất vào `main 8eee6c14`. Vì vậy tài liệu **không** dùng các SHA nhánh cũ làm liên kết sống; mọi liên kết mã nguồn dùng file hiện hành. T18 chưa hợp nhất vào main, nên dẫn nguồn bằng GitHub tại đúng commit `8041814`.
+**Cách truy vết phiên bản hiện hành** (đã chạy trên nền `8eee6c1`):
+
+```powershell
+git log -1 --format=%H 8eee6c142d688fad0991d1be9f4cdbed46e45aee -- docs/hop-dong/openapi.yaml
+# 45fb0a65ffee5bb5f9703c464611a261e917633b
+git log -1 --format=%H 8eee6c142d688fad0991d1be9f4cdbed46e45aee -- docs/hop-dong/mau/rui-ro.json
+# e7fa65ca3d562ca2b7d8b666cbb82c3c02334e38
+git merge-base --is-ancestor fce1c149c2f0e8942da269e03a7ec919edaa5990 8eee6c142d688fad0991d1be9f4cdbed46e45aee
+# exit 0
+```
+
+- `fce1c14…` là tổ tiên của ứng viên; nội dung cập nhật nằm ở `ban-giao-t03.md:71` (B6). Không dùng `4cd79cc…` làm nguồn shortfall hiện hành.
+- `ddd1b6a…` là mốc T14-IMP-2 lịch sử; khi cần đối chiếu lịch sử thì dẫn, nhưng nguồn hiện hành là hai tệp tại các commit `45fb0a6…`/`e7fa65c…`.
+- T18 loader/oracle vẫn ở mục 8 và T18-01, không gán F9.
 
 ## 10. Bộ ca kiểm thử và kết quả
 
@@ -237,20 +248,20 @@ Khung dùng cho T21-IMP-2: mỗi ca ghi **lớp** (engine/API/UI), **fixture/ngu
 
 | ID | Lớp/nội dung | Fixture/nguồn | Lệnh tái hiện | Kết quả hiện tại |
 |---|---|---|---|---|
-| T03-01 | Accounting/NAV, mua-bán-phí | `accounting_basic.json` | `pytest tests/test_accounting_engine.py -q` | PASS (cash 737; NAV 1.097; realized 38,20) |
-| T03-02 | TWR giá đứng yên, nạp/rút cuối ngày | `twr_flat_price.json` | cùng lệnh | PASS — TWR raw 0, API 0.00%, 4 quan sát |
-| T03-03 | TWR giá đổi + dòng vốn cuối phiên | `twr_price_change_same_session_external_flow.json` | cùng lệnh | PASS — raw `0.191666…`, API 19.17%, 3 quan sát |
-| T03-04 | MDD 100→120→90 | `max_drawdown.json` | `pytest tests/test_risk_engine.py -q` | PASS — raw 0,25, API 25.00%, 3 điểm |
-| T03-05 | Volatility/Sharpe đủ 20, mean khác 0 | `risk_sharpe_nonzero_mean_20.json` | cùng lệnh | PASS — 12,22% / 5,16; 20 quan sát |
-| T03-06 | Volatility/Sharpe đủ 20, thiếu giá | `risk_metrics_missing_gap_20_positive_variance.json` | cùng lệnh | PASS — 16,29% / 0,00; 20 quan sát; missing AAA/02-11 |
-| T03-07 | Phương sai 0 | `risk_metrics_missing_gap_20.json` | cùng lệnh | PASS — Volatility 0,00% `ok`; Sharpe `undefined/zero_variance` |
-| T03-08 | Pearson 0,80 | `pearson_nonunit_correlation_20.json` | cùng lệnh | PASS — raw 0,8, API 0.80, 20 cặp |
-| T03-09 | Pearson 19 cặp | `pearson_missing_gap_19.json` | cùng lệnh | PASS — `insufficient_data/insufficient_observations`, 19 |
-| T03-10 | NAV 0/cấp vốn lại | `period_boundary_recapitalization.json` | cùng lệnh | PASS — return 0 ngày rút; `no_nav_baseline` sau đó |
-| T03-11 | Thiếu close | `missing_close.json` | cùng lệnh | PASS — NAV/MV/UPL null; cash/qty/basis còn; `missing_prices` |
+| T03-01 | Accounting/NAV, mua-bán-phí | `accounting_basic.json` | `pytest tests/test_portfolio_analytics.py::test_valuation_reuses_accounting_engine_for_basic_fixture -q` | PASS (cash 737; NAV 1.097; realized 38,20) |
+| T03-02 | TWR giá đứng yên, nạp/rút cuối ngày | `twr_flat_price.json` | `pytest tests/test_portfolio_analytics.py::test_flat_price_external_flows_and_off_session_withdrawal_fixture -q` | PASS — TWR raw 0, API 0.00%, 4 quan sát |
+| T03-03 | TWR giá đổi + dòng vốn cuối phiên | `twr_price_change_same_session_external_flow.json` | `pytest tests/test_portfolio_analytics.py::test_price_move_and_same_session_flows_match_t03_ratio -q` | PASS — raw `0.191666…`, API 19.17%, 3 quan sát |
+| T03-04 | MDD 100→120→90 | `max_drawdown.json` | `pytest tests/test_risk_engine.py::test_drawdown_from_100_120_90 -q` | PASS — raw 0,25, API 25.00%, 3 điểm |
+| T03-05 | Volatility/Sharpe đủ 20, mean khác 0 | `risk_sharpe_nonzero_mean_20.json` | `pytest "tests/test_risk_engine.py::test_volatility_and_sharpe[risk_sharpe_nonzero_mean_20]" -q` | PASS — 12,22% / 5,16; 20 quan sát |
+| T03-06 | Volatility/Sharpe đủ 20, thiếu giá | `risk_metrics_missing_gap_20_positive_variance.json` | `pytest "tests/test_risk_engine.py::test_volatility_and_sharpe[risk_metrics_missing_gap_20_positive_variance]" -q` | PASS — 16,29% / 0,00; 20 quan sát; missing AAA/02-11 |
+| T03-07 | Phương sai 0 | `risk_metrics_missing_gap_20.json` | `pytest "tests/test_risk_engine.py::test_volatility_and_sharpe[risk_metrics_missing_gap_20]" -q` | PASS — Volatility 0,00% `ok`; Sharpe `undefined/zero_variance` |
+| T03-08 | Pearson 0,80 | `pearson_nonunit_correlation_20.json` | `pytest "tests/test_risk_engine.py::test_pearson_fixture[pearson_nonunit_correlation_20-20]" -q` | PASS — raw 0,8, API 0.80, 20 cặp |
+| T03-09 | Pearson 19 cặp | `pearson_missing_gap_19.json` | `pytest "tests/test_risk_engine.py::test_pearson_fixture[pearson_missing_gap_19-21]" -q` | PASS — `insufficient_data/insufficient_observations`, 19 |
+| T03-10 | NAV 0/cấp vốn lại; MDD qua recap | `period_boundary_recapitalization.json` | `pytest tests/test_portfolio_analytics.py::test_period_boundary_recapitalization_matches_t03_statuses tests/test_risk_engine.py::test_drawdown_at_recapitalization_boundary -q` | PASS — return 0 ngày rút; `no_nav_baseline` sau đó; MDD recap đúng fixture |
+| T03-11 | Thiếu close | `missing_close.json` | `pytest tests/test_portfolio_analytics.py::test_valuation_missing_close_keeps_known_accounting_fields tests/test_portfolio_analytics.py::test_missing_price_breaks_return_link_and_twr -q` | PASS — NAV/MV/UPL null; cash/qty/basis còn; `missing_prices` |
 | T18-01 | Oracle T18 tại 8041814 | `docs/tv3/t18/oracle.py` | `python docs/tv3/t18/oracle.py` | PASS — exit 0; FULL/GAP/RESTORE khớp |
 
-Kết quả lệnh thực tế: `pytest tests/test_risk_engine.py -q` → **29 passed**; `pytest tests/test_portfolio_analytics.py -q` → **19 passed**; `pytest tests/test_accounting_engine.py -q` → **29 passed**; oracle T18 → **exit 0**.
+Kết quả lệnh thực tế: 13 node ID trong bảng (T03-01…T03-11, gồm 4 tham số MDD recap) → **16 passed**; ba tệp đầy đủ `test_accounting_engine.py` + `test_portfolio_analytics.py` + `test_risk_engine.py` → **77 passed**; oracle T18 → **exit 0**.
 
 ## 11. Bảng tính giải thích khi bảo vệ
 
@@ -288,7 +299,7 @@ Kết quả lệnh thực tế: `pytest tests/test_risk_engine.py -q` → **29 p
 |---|---|
 | T18 giai đoạn 2 (UI/QA tích hợp) | **Chờ bổ sung trong T21-IMP-2**; chưa dùng làm kết quả bảo vệ. |
 | QĐ-9/T12-R1 trên gói G4 | **Chờ bổ sung trong T21-IMP-2**; tài liệu chỉ nêu phương pháp đo, không tuyên bố đạt. |
-| Tỷ trọng / phân bổ | **Chờ quyết định G4**; số trong tài liệu là minh họa engine/API, không phải số chốt nghiệm thu. |
+| Tỷ trọng / phân bổ | Số từ fixture dùng để giải thích với nguồn ghi rõ; **tính năng cảnh báo tỷ trọng** chờ quyết định G4/T21-IMP-2; không tuyên bố nghiệm thu G4. |
 | Fixture/oracle/answers | Giữ nguyên theo SHA nguồn; không sửa. |
 
 ## 14. Tái hiện
