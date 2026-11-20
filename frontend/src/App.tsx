@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from "./features/auth/AuthProvider";
 import { AdminForbidden, AdminNavLink, AdminPage } from "./features/admin/AdminPage";
 import { DashboardPage } from "./features/dashboard/DashboardPage";
 import { PortfoliosPage } from "./features/portfolios/PortfoliosPage";
+import { RiskPage } from "./features/risk/RiskPage";
 import { RiskProfilePage } from "./features/profile/RiskProfilePage";
 
 function AppContent() {
@@ -45,9 +46,10 @@ function AppContent() {
 
   const profileSelected = pathname === "/profile/risk";
   const adminSelected = pathname === "/admin";
-  const portfolioMatch = pathname.match(/^\/portfolios\/([^/]+)(\/dashboard)?\/?$/);
+  const portfolioMatch = pathname.match(/^\/portfolios\/([^/]+)(?:\/(dashboard|risk))?\/?$/);
   const portfolioId = portfolioMatch ? decodeURIComponent(portfolioMatch[1]) : null;
-  const dashboardSelected = Boolean(portfolioMatch?.[2]);
+  const dashboardSelected = portfolioMatch?.[2] === "dashboard";
+  const riskSelected = portfolioMatch?.[2] === "risk";
   const section = adminSelected ? "admin" : profileSelected ? "profile" : "portfolios";
 
   const handleSignOut = async () => {
@@ -94,6 +96,8 @@ function AppContent() {
           <AdminForbidden />
         ) : profileSelected ? (
           <RiskProfilePage key={auth.user.id} csrfToken={auth.csrfToken} />
+        ) : riskSelected && portfolioId ? (
+          <RiskPage key={`${auth.user.id}:${portfolioId}`} portfolioId={portfolioId} navigate={navigate} />
         ) : dashboardSelected && portfolioId ? (
           <DashboardPage key={`${auth.user.id}:${portfolioId}`} portfolioId={portfolioId} navigate={navigate} />
         ) : (

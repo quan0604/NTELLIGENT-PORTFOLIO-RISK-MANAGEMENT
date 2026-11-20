@@ -1,0 +1,1362 @@
+[
+  {
+    "name": "Đủ mẫu, chỉ số ok",
+    "response": {
+      "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+      "as_of": "2026-11-10",
+      "period": {
+        "type": "1M",
+        "start": "2026-10-13",
+        "end": "2026-11-10"
+      },
+      "price_source": "fixture",
+      "is_simulated": true,
+      "data_status": "ok",
+      "data_reason": null,
+      "parameters": {
+        "annualization_days": 252,
+        "risk_free_rate": "0.00"
+      },
+      "metrics": {
+        "volatility": {
+          "value": "12.22",
+          "unit": "percent",
+          "as_of": "2026-11-10",
+          "period": {
+            "type": "1M",
+            "start": "2026-10-13",
+            "end": "2026-11-10"
+          },
+          "status": "ok",
+          "reason": null,
+          "observations": 20
+        },
+        "sharpe": {
+          "value": "5.16",
+          "unit": "ratio",
+          "as_of": "2026-11-10",
+          "period": {
+            "type": "1M",
+            "start": "2026-10-13",
+            "end": "2026-11-10"
+          },
+          "status": "ok",
+          "reason": null,
+          "observations": 20
+        },
+        "max_drawdown": {
+          "value": "0.50",
+          "unit": "percent",
+          "as_of": "2026-11-10",
+          "period": {
+            "type": "1M",
+            "start": "2026-10-13",
+            "end": "2026-11-10"
+          },
+          "status": "ok",
+          "reason": null,
+          "observations": 21
+        }
+      },
+      "concentration": {
+        "largest_position": {
+          "value": "100.00",
+          "unit": "percent",
+          "as_of": "2026-11-10",
+          "period": {
+            "type": "1M",
+            "start": "2026-10-13",
+            "end": "2026-11-10"
+          },
+          "status": "ok",
+          "reason": null,
+          "observations": 1
+        },
+        "cash_weight": {
+          "value": "0.00",
+          "unit": "percent",
+          "as_of": "2026-11-10",
+          "period": {
+            "type": "1M",
+            "start": "2026-10-13",
+            "end": "2026-11-10"
+          },
+          "status": "ok",
+          "reason": null,
+          "observations": 1
+        },
+        "largest_position_symbol": "AAA",
+        "by_symbol": [
+          {
+            "symbol": "AAA",
+            "value": "100.00",
+            "unit": "percent",
+            "as_of": "2026-11-10",
+            "period": {
+              "type": "1M",
+              "start": "2026-10-13",
+              "end": "2026-11-10"
+            },
+            "observations": 1,
+            "status": "ok",
+            "reason": null
+          }
+        ],
+        "by_sector": [
+          {
+            "sector": "unclassified",
+            "value": "100.00",
+            "unit": "percent",
+            "as_of": "2026-11-10",
+            "period": {
+              "type": "1M",
+              "start": "2026-10-13",
+              "end": "2026-11-10"
+            },
+            "observations": 1,
+            "status": "ok",
+            "reason": null
+          }
+        ]
+      },
+      "correlation": {
+        "symbols": [
+          "AAA"
+        ],
+        "symbols_total": 1,
+        "status": "ok",
+        "reason": null,
+        "matrix": [
+          [
+            {
+              "value": "1.00",
+              "status": "ok",
+              "reason": null,
+              "observations": 20,
+              "unit": "ratio",
+              "pair": [
+                "AAA",
+                "AAA"
+              ],
+              "as_of": "2026-11-10",
+              "period": {
+                "type": "1M",
+                "start": "2026-10-13",
+                "end": "2026-11-10"
+              },
+              "missing_prices": []
+            }
+          ]
+        ]
+      },
+      "missing_prices": [],
+      "missing_prices_total": 0
+    }
+  },
+  {
+    "name": "Hệ số 0,80 giữa hai mã",
+    "response": {
+      "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+      "as_of": "2026-11-10",
+      "period": {
+        "type": "ALL",
+        "start": "2026-10-13",
+        "end": "2026-11-10"
+      },
+      "price_source": "fixture",
+      "is_simulated": true,
+      "data_status": "ok",
+      "data_reason": null,
+      "parameters": {
+        "annualization_days": 252,
+        "risk_free_rate": "0.00"
+      },
+      "metrics": {
+        "volatility": {
+          "value": "21.85",
+          "unit": "percent",
+          "as_of": "2026-11-10",
+          "period": {
+            "type": "ALL",
+            "start": "2026-10-13",
+            "end": "2026-11-10"
+          },
+          "status": "ok",
+          "reason": null,
+          "observations": 20
+        },
+        "sharpe": {
+          "value": "-0.01",
+          "unit": "ratio",
+          "as_of": "2026-11-10",
+          "period": {
+            "type": "ALL",
+            "start": "2026-10-13",
+            "end": "2026-11-10"
+          },
+          "status": "ok",
+          "reason": null,
+          "observations": 20
+        },
+        "max_drawdown": {
+          "value": "3.13",
+          "unit": "percent",
+          "as_of": "2026-11-10",
+          "period": {
+            "type": "ALL",
+            "start": "2026-10-13",
+            "end": "2026-11-10"
+          },
+          "status": "ok",
+          "reason": null,
+          "observations": 21
+        }
+      },
+      "concentration": {
+        "largest_position": {
+          "value": "50.00",
+          "unit": "percent",
+          "as_of": "2026-11-10",
+          "period": {
+            "type": "ALL",
+            "start": "2026-10-13",
+            "end": "2026-11-10"
+          },
+          "status": "ok",
+          "reason": null,
+          "observations": 1
+        },
+        "cash_weight": {
+          "value": "0.00",
+          "unit": "percent",
+          "as_of": "2026-11-10",
+          "period": {
+            "type": "ALL",
+            "start": "2026-10-13",
+            "end": "2026-11-10"
+          },
+          "status": "ok",
+          "reason": null,
+          "observations": 1
+        },
+        "largest_position_symbol": "AAA",
+        "by_symbol": [
+          {
+            "symbol": "AAA",
+            "value": "50.00",
+            "unit": "percent",
+            "as_of": "2026-11-10",
+            "period": {
+              "type": "ALL",
+              "start": "2026-10-13",
+              "end": "2026-11-10"
+            },
+            "observations": 1,
+            "status": "ok",
+            "reason": null
+          },
+          {
+            "symbol": "BBB",
+            "value": "50.00",
+            "unit": "percent",
+            "as_of": "2026-11-10",
+            "period": {
+              "type": "ALL",
+              "start": "2026-10-13",
+              "end": "2026-11-10"
+            },
+            "observations": 1,
+            "status": "ok",
+            "reason": null
+          }
+        ],
+        "by_sector": [
+          {
+            "sector": "unclassified",
+            "value": "100.00",
+            "unit": "percent",
+            "as_of": "2026-11-10",
+            "period": {
+              "type": "ALL",
+              "start": "2026-10-13",
+              "end": "2026-11-10"
+            },
+            "observations": 1,
+            "status": "ok",
+            "reason": null
+          }
+        ]
+      },
+      "correlation": {
+        "symbols": [
+          "AAA",
+          "BBB"
+        ],
+        "symbols_total": 2,
+        "status": "ok",
+        "reason": null,
+        "matrix": [
+          [
+            {
+              "value": "1.00",
+              "status": "ok",
+              "reason": null,
+              "observations": 20,
+              "unit": "ratio",
+              "pair": [
+                "AAA",
+                "AAA"
+              ],
+              "as_of": "2026-11-10",
+              "period": {
+                "type": "ALL",
+                "start": "2026-10-13",
+                "end": "2026-11-10"
+              },
+              "missing_prices": []
+            },
+            {
+              "value": "0.80",
+              "status": "ok",
+              "reason": null,
+              "observations": 20,
+              "unit": "ratio",
+              "pair": [
+                "AAA",
+                "BBB"
+              ],
+              "as_of": "2026-11-10",
+              "period": {
+                "type": "ALL",
+                "start": "2026-10-13",
+                "end": "2026-11-10"
+              },
+              "missing_prices": []
+            }
+          ],
+          [
+            {
+              "value": "0.80",
+              "status": "ok",
+              "reason": null,
+              "observations": 20,
+              "unit": "ratio",
+              "pair": [
+                "BBB",
+                "AAA"
+              ],
+              "as_of": "2026-11-10",
+              "period": {
+                "type": "ALL",
+                "start": "2026-10-13",
+                "end": "2026-11-10"
+              },
+              "missing_prices": []
+            },
+            {
+              "value": "1.00",
+              "status": "ok",
+              "reason": null,
+              "observations": 20,
+              "unit": "ratio",
+              "pair": [
+                "BBB",
+                "BBB"
+              ],
+              "as_of": "2026-11-10",
+              "period": {
+                "type": "ALL",
+                "start": "2026-10-13",
+                "end": "2026-11-10"
+              },
+              "missing_prices": []
+            }
+          ]
+        ]
+      },
+      "missing_prices": [],
+      "missing_prices_total": 0
+    }
+  },
+  {
+    "name": "MDD 25,00%: TWR 100 → 120 → 90",
+    "response": {
+      "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+      "as_of": "2026-10-15",
+      "period": {
+        "type": "ALL",
+        "start": "2026-10-13",
+        "end": "2026-10-15"
+      },
+      "price_source": "fixture",
+      "is_simulated": true,
+      "data_status": "ok",
+      "data_reason": null,
+      "parameters": {
+        "annualization_days": 252,
+        "risk_free_rate": "0.00"
+      },
+      "metrics": {
+        "volatility": {
+          "value": null,
+          "unit": "percent",
+          "as_of": "2026-10-15",
+          "period": {
+            "type": "ALL",
+            "start": "2026-10-13",
+            "end": "2026-10-15"
+          },
+          "status": "insufficient_data",
+          "reason": "insufficient_observations",
+          "observations": 2
+        },
+        "sharpe": {
+          "value": null,
+          "unit": "ratio",
+          "as_of": "2026-10-15",
+          "period": {
+            "type": "ALL",
+            "start": "2026-10-13",
+            "end": "2026-10-15"
+          },
+          "status": "insufficient_data",
+          "reason": "insufficient_observations",
+          "observations": 2
+        },
+        "max_drawdown": {
+          "value": "25.00",
+          "unit": "percent",
+          "as_of": "2026-10-15",
+          "period": {
+            "type": "ALL",
+            "start": "2026-10-13",
+            "end": "2026-10-15"
+          },
+          "status": "ok",
+          "reason": null,
+          "observations": 3
+        }
+      },
+      "concentration": {
+        "largest_position": {
+          "value": "100.00",
+          "unit": "percent",
+          "as_of": "2026-10-15",
+          "period": {
+            "type": "ALL",
+            "start": "2026-10-13",
+            "end": "2026-10-15"
+          },
+          "status": "ok",
+          "reason": null,
+          "observations": 1
+        },
+        "cash_weight": {
+          "value": "0.00",
+          "unit": "percent",
+          "as_of": "2026-10-15",
+          "period": {
+            "type": "ALL",
+            "start": "2026-10-13",
+            "end": "2026-10-15"
+          },
+          "status": "ok",
+          "reason": null,
+          "observations": 1
+        },
+        "largest_position_symbol": "DEMO",
+        "by_symbol": [
+          {
+            "symbol": "DEMO",
+            "value": "100.00",
+            "unit": "percent",
+            "as_of": "2026-10-15",
+            "period": {
+              "type": "ALL",
+              "start": "2026-10-13",
+              "end": "2026-10-15"
+            },
+            "observations": 1,
+            "status": "ok",
+            "reason": null
+          }
+        ],
+        "by_sector": [
+          {
+            "sector": "unclassified",
+            "value": "100.00",
+            "unit": "percent",
+            "as_of": "2026-10-15",
+            "period": {
+              "type": "ALL",
+              "start": "2026-10-13",
+              "end": "2026-10-15"
+            },
+            "observations": 1,
+            "status": "ok",
+            "reason": null
+          }
+        ]
+      },
+      "correlation": {
+        "symbols": [
+          "DEMO"
+        ],
+        "symbols_total": 1,
+        "status": "insufficient_data",
+        "reason": "insufficient_observations",
+        "matrix": [
+          [
+            {
+              "value": null,
+              "unit": "ratio",
+              "as_of": "2026-10-15",
+              "period": {
+                "type": "ALL",
+                "start": "2026-10-13",
+                "end": "2026-10-15"
+              },
+              "status": "insufficient_data",
+              "reason": "insufficient_observations",
+              "observations": 2,
+              "missing_prices": [],
+              "pair": [
+                "DEMO",
+                "DEMO"
+              ]
+            }
+          ]
+        ]
+      },
+      "missing_prices": [],
+      "missing_prices_total": 0
+    }
+  },
+  {
+    "name": "Thiếu một giá làm data_status là missing_prices",
+    "response": {
+      "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+      "as_of": "2026-11-12",
+      "period": {
+        "type": "1M",
+        "start": "2026-10-13",
+        "end": "2026-11-12"
+      },
+      "price_source": "fixture",
+      "is_simulated": true,
+      "data_status": "missing_prices",
+      "data_reason": "missing_prices",
+      "parameters": {
+        "annualization_days": 252,
+        "risk_free_rate": "0.00"
+      },
+      "metrics": {
+        "volatility": {
+          "value": "16.29",
+          "unit": "percent",
+          "as_of": "2026-11-12",
+          "period": {
+            "type": "1M",
+            "start": "2026-10-13",
+            "end": "2026-11-12"
+          },
+          "status": "ok",
+          "reason": null,
+          "observations": 20
+        },
+        "sharpe": {
+          "value": "0.00",
+          "unit": "ratio",
+          "as_of": "2026-11-12",
+          "period": {
+            "type": "1M",
+            "start": "2026-10-13",
+            "end": "2026-11-12"
+          },
+          "status": "ok",
+          "reason": null,
+          "observations": 20
+        },
+        "max_drawdown": {
+          "value": null,
+          "unit": "percent",
+          "as_of": "2026-11-12",
+          "period": {
+            "type": "1M",
+            "start": "2026-10-13",
+            "end": "2026-11-12"
+          },
+          "status": "missing_prices",
+          "reason": "missing_prices",
+          "observations": null
+        }
+      },
+      "concentration": {
+        "largest_position": {
+          "value": "100.00",
+          "unit": "percent",
+          "as_of": "2026-11-12",
+          "period": {
+            "type": "1M",
+            "start": "2026-10-13",
+            "end": "2026-11-12"
+          },
+          "status": "ok",
+          "reason": null,
+          "observations": 1
+        },
+        "cash_weight": {
+          "value": "0.00",
+          "unit": "percent",
+          "as_of": "2026-11-12",
+          "period": {
+            "type": "1M",
+            "start": "2026-10-13",
+            "end": "2026-11-12"
+          },
+          "status": "ok",
+          "reason": null,
+          "observations": 1
+        },
+        "largest_position_symbol": "AAA",
+        "by_symbol": [
+          {
+            "symbol": "AAA",
+            "value": "100.00",
+            "unit": "percent",
+            "as_of": "2026-11-12",
+            "period": {
+              "type": "1M",
+              "start": "2026-10-13",
+              "end": "2026-11-12"
+            },
+            "observations": 1,
+            "status": "ok",
+            "reason": null
+          }
+        ],
+        "by_sector": [
+          {
+            "sector": "unclassified",
+            "value": "100.00",
+            "unit": "percent",
+            "as_of": "2026-11-12",
+            "period": {
+              "type": "1M",
+              "start": "2026-10-13",
+              "end": "2026-11-12"
+            },
+            "observations": 1,
+            "status": "ok",
+            "reason": null
+          }
+        ]
+      },
+      "correlation": {
+        "symbols": [
+          "AAA"
+        ],
+        "symbols_total": 1,
+        "status": "ok",
+        "reason": null,
+        "matrix": [
+          [
+            {
+              "value": "1.00",
+              "status": "ok",
+              "reason": null,
+              "observations": 20,
+              "unit": "ratio",
+              "pair": [
+                "AAA",
+                "AAA"
+              ],
+              "as_of": "2026-11-12",
+              "period": {
+                "type": "1M",
+                "start": "2026-10-13",
+                "end": "2026-11-12"
+              },
+              "missing_prices": [
+                {
+                  "symbol": "AAA",
+                  "date": "2026-11-02"
+                }
+              ]
+            }
+          ]
+        ]
+      },
+      "missing_prices": [
+        {
+          "symbol": "AAA",
+          "date": "2026-11-02"
+        }
+      ],
+      "missing_prices_total": 1
+    }
+  },
+  {
+    "name": "Danh mục chưa có giao dịch",
+    "response": {
+      "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+      "as_of": "2026-10-13",
+      "period": {
+        "type": "ALL",
+        "start": "2026-10-13",
+        "end": "2026-10-13"
+      },
+      "price_source": null,
+      "is_simulated": false,
+      "data_status": "no_data",
+      "data_reason": "no_transactions",
+      "parameters": {
+        "annualization_days": 252,
+        "risk_free_rate": "0.00"
+      },
+      "metrics": {
+        "volatility": {
+          "value": null,
+          "unit": "percent",
+          "as_of": "2026-10-13",
+          "period": {
+            "type": "ALL",
+            "start": "2026-10-13",
+            "end": "2026-10-13"
+          },
+          "status": "insufficient_data",
+          "reason": "insufficient_observations",
+          "observations": 0
+        },
+        "sharpe": {
+          "value": null,
+          "unit": "ratio",
+          "as_of": "2026-10-13",
+          "period": {
+            "type": "ALL",
+            "start": "2026-10-13",
+            "end": "2026-10-13"
+          },
+          "status": "insufficient_data",
+          "reason": "insufficient_observations",
+          "observations": 0
+        },
+        "max_drawdown": {
+          "value": null,
+          "unit": "percent",
+          "as_of": "2026-10-13",
+          "period": {
+            "type": "ALL",
+            "start": "2026-10-13",
+            "end": "2026-10-13"
+          },
+          "status": "no_data",
+          "reason": "no_transactions",
+          "observations": 0
+        }
+      },
+      "concentration": {
+        "largest_position": {
+          "value": null,
+          "unit": "percent",
+          "as_of": "2026-10-13",
+          "period": {
+            "type": "ALL",
+            "start": "2026-10-13",
+            "end": "2026-10-13"
+          },
+          "status": "no_data",
+          "reason": "no_transactions",
+          "observations": null
+        },
+        "cash_weight": {
+          "value": null,
+          "unit": "percent",
+          "as_of": "2026-10-13",
+          "period": {
+            "type": "ALL",
+            "start": "2026-10-13",
+            "end": "2026-10-13"
+          },
+          "status": "no_data",
+          "reason": "no_transactions",
+          "observations": null
+        },
+        "largest_position_symbol": null,
+        "by_symbol": [],
+        "by_sector": []
+      },
+      "correlation": {
+        "symbols": [],
+        "symbols_total": 0,
+        "status": "no_data",
+        "reason": "no_transactions",
+        "matrix": []
+      },
+      "missing_prices": [],
+      "missing_prices_total": 0
+    }
+  },
+  {
+    "name": "NAV bằng 0 sau khi rút hết",
+    "response": {
+      "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+      "as_of": "2026-10-15",
+      "period": {
+        "type": "ALL",
+        "start": "2026-10-13",
+        "end": "2026-10-15"
+      },
+      "price_source": "fixture",
+      "is_simulated": true,
+      "data_status": "ok",
+      "data_reason": null,
+      "parameters": {
+        "annualization_days": 252,
+        "risk_free_rate": "0.00"
+      },
+      "metrics": {
+        "volatility": {
+          "value": null,
+          "unit": "percent",
+          "as_of": "2026-10-15",
+          "period": {
+            "type": "ALL",
+            "start": "2026-10-13",
+            "end": "2026-10-15"
+          },
+          "status": "insufficient_data",
+          "reason": "insufficient_observations",
+          "observations": 2
+        },
+        "sharpe": {
+          "value": null,
+          "unit": "ratio",
+          "as_of": "2026-10-15",
+          "period": {
+            "type": "ALL",
+            "start": "2026-10-13",
+            "end": "2026-10-15"
+          },
+          "status": "insufficient_data",
+          "reason": "insufficient_observations",
+          "observations": 2
+        },
+        "max_drawdown": {
+          "value": "0.00",
+          "unit": "percent",
+          "as_of": "2026-10-15",
+          "period": {
+            "type": "ALL",
+            "start": "2026-10-13",
+            "end": "2026-10-15"
+          },
+          "status": "ok",
+          "reason": null,
+          "observations": 3
+        }
+      },
+      "concentration": {
+        "largest_position": {
+          "value": null,
+          "unit": "percent",
+          "as_of": "2026-10-15",
+          "period": {
+            "type": "ALL",
+            "start": "2026-10-13",
+            "end": "2026-10-15"
+          },
+          "status": "no_data",
+          "reason": "no_positions",
+          "observations": null
+        },
+        "cash_weight": {
+          "value": null,
+          "unit": "percent",
+          "as_of": "2026-10-15",
+          "period": {
+            "type": "ALL",
+            "start": "2026-10-13",
+            "end": "2026-10-15"
+          },
+          "status": "no_data",
+          "reason": "no_positions",
+          "observations": null
+        },
+        "largest_position_symbol": null,
+        "by_symbol": [],
+        "by_sector": []
+      },
+      "correlation": {
+        "symbols": [],
+        "symbols_total": 0,
+        "status": "no_data",
+        "reason": "no_positions",
+        "matrix": []
+      },
+      "missing_prices": [],
+      "missing_prices_total": 0
+    }
+  },
+  {
+    "name": "Kỳ bắc qua cấp vốn lại: MDD không tính được vì NAV đầu kỳ bằng 0",
+    "response": {
+      "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+      "as_of": "2026-10-19",
+      "period": {
+        "type": "1M",
+        "start": "2026-10-13",
+        "end": "2026-10-19"
+      },
+      "price_source": "fixture",
+      "is_simulated": true,
+      "data_status": "ok",
+      "data_reason": null,
+      "parameters": {
+        "annualization_days": 252,
+        "risk_free_rate": "0.00"
+      },
+      "metrics": {
+        "volatility": {
+          "value": null,
+          "unit": "percent",
+          "as_of": "2026-10-19",
+          "period": {
+            "type": "1M",
+            "start": "2026-10-13",
+            "end": "2026-10-19"
+          },
+          "status": "insufficient_data",
+          "reason": "insufficient_observations",
+          "observations": 3
+        },
+        "sharpe": {
+          "value": null,
+          "unit": "ratio",
+          "as_of": "2026-10-19",
+          "period": {
+            "type": "1M",
+            "start": "2026-10-13",
+            "end": "2026-10-19"
+          },
+          "status": "insufficient_data",
+          "reason": "insufficient_observations",
+          "observations": 3
+        },
+        "max_drawdown": {
+          "value": null,
+          "unit": "percent",
+          "as_of": "2026-10-19",
+          "period": {
+            "type": "1M",
+            "start": "2026-10-13",
+            "end": "2026-10-19"
+          },
+          "status": "no_data",
+          "reason": "no_nav_baseline",
+          "observations": null
+        }
+      },
+      "concentration": {
+        "largest_position": {
+          "value": null,
+          "unit": "percent",
+          "as_of": "2026-10-19",
+          "period": {
+            "type": "1M",
+            "start": "2026-10-13",
+            "end": "2026-10-19"
+          },
+          "status": "no_data",
+          "reason": "no_positions",
+          "observations": null
+        },
+        "cash_weight": {
+          "value": "100.00",
+          "unit": "percent",
+          "as_of": "2026-10-19",
+          "period": {
+            "type": "1M",
+            "start": "2026-10-13",
+            "end": "2026-10-19"
+          },
+          "status": "ok",
+          "reason": null,
+          "observations": 1
+        },
+        "largest_position_symbol": null,
+        "by_symbol": [],
+        "by_sector": []
+      },
+      "correlation": {
+        "symbols": [],
+        "symbols_total": 0,
+        "status": "no_data",
+        "reason": "no_positions",
+        "matrix": []
+      },
+      "missing_prices": [],
+      "missing_prices_total": 0
+    }
+  },
+  {
+    "name": "Nhiều mã thuộc nhiều ngành",
+    "response": {
+      "portfolio_id": "5b1e6c2a-7d3f-4c1a-9e8b-2f4a6d8c0e14",
+      "as_of": "2026-10-16",
+      "period": {
+        "type": "ALL",
+        "start": "2026-10-13",
+        "end": "2026-10-16"
+      },
+      "price_source": "fixture",
+      "is_simulated": true,
+      "data_status": "ok",
+      "data_reason": null,
+      "parameters": {
+        "annualization_days": 252,
+        "risk_free_rate": "0.00"
+      },
+      "metrics": {
+        "volatility": {
+          "value": null,
+          "unit": "percent",
+          "as_of": "2026-10-16",
+          "period": {
+            "type": "ALL",
+            "start": "2026-10-13",
+            "end": "2026-10-16"
+          },
+          "status": "insufficient_data",
+          "reason": "insufficient_observations",
+          "observations": 3
+        },
+        "sharpe": {
+          "value": null,
+          "unit": "ratio",
+          "as_of": "2026-10-16",
+          "period": {
+            "type": "ALL",
+            "start": "2026-10-13",
+            "end": "2026-10-16"
+          },
+          "status": "insufficient_data",
+          "reason": "insufficient_observations",
+          "observations": 3
+        },
+        "max_drawdown": {
+          "value": "0.00",
+          "unit": "percent",
+          "as_of": "2026-10-16",
+          "period": {
+            "type": "ALL",
+            "start": "2026-10-13",
+            "end": "2026-10-16"
+          },
+          "status": "ok",
+          "reason": null,
+          "observations": 4
+        }
+      },
+      "concentration": {
+        "largest_position": {
+          "value": "20.75",
+          "unit": "percent",
+          "as_of": "2026-10-16",
+          "period": {
+            "type": "ALL",
+            "start": "2026-10-13",
+            "end": "2026-10-16"
+          },
+          "status": "ok",
+          "reason": null,
+          "observations": 1
+        },
+        "cash_weight": {
+          "value": "42.45",
+          "unit": "percent",
+          "as_of": "2026-10-16",
+          "period": {
+            "type": "ALL",
+            "start": "2026-10-13",
+            "end": "2026-10-16"
+          },
+          "status": "ok",
+          "reason": null,
+          "observations": 1
+        },
+        "largest_position_symbol": "AAPL",
+        "by_symbol": [
+          {
+            "symbol": "AAPL",
+            "value": "20.75",
+            "unit": "percent",
+            "as_of": "2026-10-16",
+            "period": {
+              "type": "ALL",
+              "start": "2026-10-13",
+              "end": "2026-10-16"
+            },
+            "observations": 1,
+            "status": "ok",
+            "reason": null
+          },
+          {
+            "symbol": "GLD",
+            "value": "19.81",
+            "unit": "percent",
+            "as_of": "2026-10-16",
+            "period": {
+              "type": "ALL",
+              "start": "2026-10-13",
+              "end": "2026-10-16"
+            },
+            "observations": 1,
+            "status": "ok",
+            "reason": null
+          },
+          {
+            "symbol": "SPY",
+            "value": "16.98",
+            "unit": "percent",
+            "as_of": "2026-10-16",
+            "period": {
+              "type": "ALL",
+              "start": "2026-10-13",
+              "end": "2026-10-16"
+            },
+            "observations": 1,
+            "status": "ok",
+            "reason": null
+          }
+        ],
+        "by_sector": [
+          {
+            "sector": "Information Technology",
+            "value": "20.75",
+            "unit": "percent",
+            "as_of": "2026-10-16",
+            "period": {
+              "type": "ALL",
+              "start": "2026-10-13",
+              "end": "2026-10-16"
+            },
+            "observations": 1,
+            "status": "ok",
+            "reason": null
+          },
+          {
+            "sector": "Gold",
+            "value": "19.81",
+            "unit": "percent",
+            "as_of": "2026-10-16",
+            "period": {
+              "type": "ALL",
+              "start": "2026-10-13",
+              "end": "2026-10-16"
+            },
+            "observations": 1,
+            "status": "ok",
+            "reason": null
+          },
+          {
+            "sector": "unclassified",
+            "value": "16.98",
+            "unit": "percent",
+            "as_of": "2026-10-16",
+            "period": {
+              "type": "ALL",
+              "start": "2026-10-13",
+              "end": "2026-10-16"
+            },
+            "observations": 1,
+            "status": "ok",
+            "reason": null
+          }
+        ]
+      },
+      "correlation": {
+        "symbols": [
+          "AAPL",
+          "GLD",
+          "SPY"
+        ],
+        "symbols_total": 3,
+        "status": "insufficient_data",
+        "reason": "insufficient_observations",
+        "matrix": [
+          [
+            {
+              "value": null,
+              "unit": "ratio",
+              "as_of": "2026-10-16",
+              "period": {
+                "type": "ALL",
+                "start": "2026-10-13",
+                "end": "2026-10-16"
+              },
+              "status": "insufficient_data",
+              "reason": "insufficient_observations",
+              "observations": 3,
+              "missing_prices": [],
+              "pair": [
+                "AAPL",
+                "AAPL"
+              ]
+            },
+            {
+              "value": null,
+              "unit": "ratio",
+              "as_of": "2026-10-16",
+              "period": {
+                "type": "ALL",
+                "start": "2026-10-13",
+                "end": "2026-10-16"
+              },
+              "status": "insufficient_data",
+              "reason": "insufficient_observations",
+              "observations": 3,
+              "missing_prices": [],
+              "pair": [
+                "AAPL",
+                "GLD"
+              ]
+            },
+            {
+              "value": null,
+              "unit": "ratio",
+              "as_of": "2026-10-16",
+              "period": {
+                "type": "ALL",
+                "start": "2026-10-13",
+                "end": "2026-10-16"
+              },
+              "status": "insufficient_data",
+              "reason": "insufficient_observations",
+              "observations": 3,
+              "missing_prices": [],
+              "pair": [
+                "AAPL",
+                "SPY"
+              ]
+            }
+          ],
+          [
+            {
+              "value": null,
+              "unit": "ratio",
+              "as_of": "2026-10-16",
+              "period": {
+                "type": "ALL",
+                "start": "2026-10-13",
+                "end": "2026-10-16"
+              },
+              "status": "insufficient_data",
+              "reason": "insufficient_observations",
+              "observations": 3,
+              "missing_prices": [],
+              "pair": [
+                "GLD",
+                "AAPL"
+              ]
+            },
+            {
+              "value": null,
+              "unit": "ratio",
+              "as_of": "2026-10-16",
+              "period": {
+                "type": "ALL",
+                "start": "2026-10-13",
+                "end": "2026-10-16"
+              },
+              "status": "insufficient_data",
+              "reason": "insufficient_observations",
+              "observations": 3,
+              "missing_prices": [],
+              "pair": [
+                "GLD",
+                "GLD"
+              ]
+            },
+            {
+              "value": null,
+              "unit": "ratio",
+              "as_of": "2026-10-16",
+              "period": {
+                "type": "ALL",
+                "start": "2026-10-13",
+                "end": "2026-10-16"
+              },
+              "status": "insufficient_data",
+              "reason": "insufficient_observations",
+              "observations": 3,
+              "missing_prices": [],
+              "pair": [
+                "GLD",
+                "SPY"
+              ]
+            }
+          ],
+          [
+            {
+              "value": null,
+              "unit": "ratio",
+              "as_of": "2026-10-16",
+              "period": {
+                "type": "ALL",
+                "start": "2026-10-13",
+                "end": "2026-10-16"
+              },
+              "status": "insufficient_data",
+              "reason": "insufficient_observations",
+              "observations": 3,
+              "missing_prices": [],
+              "pair": [
+                "SPY",
+                "AAPL"
+              ]
+            },
+            {
+              "value": null,
+              "unit": "ratio",
+              "as_of": "2026-10-16",
+              "period": {
+                "type": "ALL",
+                "start": "2026-10-13",
+                "end": "2026-10-16"
+              },
+              "status": "insufficient_data",
+              "reason": "insufficient_observations",
+              "observations": 3,
+              "missing_prices": [],
+              "pair": [
+                "SPY",
+                "GLD"
+              ]
+            },
+            {
+              "value": null,
+              "unit": "ratio",
+              "as_of": "2026-10-16",
+              "period": {
+                "type": "ALL",
+                "start": "2026-10-13",
+                "end": "2026-10-16"
+              },
+              "status": "insufficient_data",
+              "reason": "insufficient_observations",
+              "observations": 3,
+              "missing_prices": [],
+              "pair": [
+                "SPY",
+                "SPY"
+              ]
+            }
+          ]
+        ]
+      },
+      "missing_prices": [],
+      "missing_prices_total": 0
+    }
+  }
+]
