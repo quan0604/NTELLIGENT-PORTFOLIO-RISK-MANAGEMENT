@@ -198,6 +198,8 @@ T17-IMP-4 thêm giới hạn số lần băm chạy đồng thời (`LOGIN_HASH_
 | frontend | 2,32% | 14,9 MiB | 0,25 | 64M |
 | migrate | dùng chung image backend | — | 1,00 | 512M |
 
+> **Lưu ý về cột bộ nhớ:** các số đo trong bảng được ghi khi trần backend còn 512M; trần hiện hành là 1024M (mục 8.14). Dòng backend ghi trần hiện hành, không phải trần lúc đo.
+
 Giá trị nằm ở `deploy.resources.limits` trong [deploy/compose.yaml](../../deploy/compose.yaml); đã kiểm `docker inspect` thấy `HostConfig.Memory`/`NanoCpus` đúng. Bộ nhớ làm tròn lên mốc 64/128/256/512 MiB để chừa chỗ cho lúc khởi động (PostgreSQL, migrate). So với T17-IMP-2, `maintenance` tăng CPU từ 1,00 lên 1,50 vì đỉnh đo được 75,51%; các giới hạn khác giữ nguyên và vẫn đủ (backend 303,8 MiB < 512M).
 
 **Trần bộ nhớ backend đổi 512M → 768M ở T17-IMP-4.** Đo lại theo tải đăng nhập đồng thời (mục 8.12): đỉnh 450 MiB với `LOGIN_HASH_CONCURRENCY=1` và `WEB_CONCURRENCY=2` (bốn lần băm Argon2id 64 MiB chồng nhau là 512M không đủ chỗ). Quy tắc đỉnh ×1,5 làm tròn lên: 450 × 1,5 = 675 → **768M**. Các giới hạn khác không đổi. Trần này sau đó được nâng lên **1024M**, xem mục 8.14.
@@ -351,7 +353,7 @@ Cùng phép đo trên `d8d11e6` (trước T17-IMP-3, chưa có bảng `login_att
 
 **Kiểm âm.** Bỏ tạm giới hạn (đặt `LOGIN_HASH_CONCURRENCY=80`, tức mỗi tiến trình nhận gần như mọi yêu cầu) trên stack đã sửa với trần 768M, 100 yêu cầu cho email chưa đăng ký: **15 × 500** (toàn bộ là `TimeoutError`), 70 lỗi `RemoteDisconnected`, một worker bị thay (`16` → `1107`), đỉnh bộ nhớ 767,9 MiB. Đặt lại `LOGIN_HASH_CONCURRENCY=1` rồi đo lại: 5 × 401 + 95 × 429, 0 5xx, đỉnh 430,0 MiB. Như vậy chính giới hạn băm chặn lỗi, không phải việc nâng trần bộ nhớ.
 
-Kiểm âm ở mức test: thay `with login_slot(settings):` trong `backend/app/api/v1/auth.py` bằng `if True:` rồi chạy `tests/test_login_concurrency_pg.py` → **2 failed, 3 passed**: `test_connection_pool_smaller_than_burst_returns_only_401_and_429[unknown]` (một yêu cầu trả 500 do hết thời gian chờ kết nối) và `test_hash_slots_limit_concurrent_password_hashes` (số lần băm chồng nhau đạt 15, giới hạn là 2). Hai ca `[active]` và `[inactive]` vẫn xanh. Với tài khoản có thật, yêu cầu được xếp hàng ở khóa hàng người dùng (`FOR UPDATE`) trước khi băm nên không chồng nhau; ca `[inactive]` cũng không bắt được trong lần kiểm này và nguyên nhân chưa được xác minh. Khôi phục bằng `git checkout` → 5 passed.
+Kiểm âm ở mức test: thay `with login_slot(settings):` trong `backend/app/api/v1/auth.py` bằng `if True:` rồi chạy `tests/test_login_concurrency_pg.py` → **2 failed, 3 passed**: `test_connection_pool_smaller_than_burst_returns_only_401_and_429[unknown]` (một yêu cầu trả 500 do hết thời gian chờ kết nối) và `test_hash_slots_limit_concurrent_password_hashes` (số lần băm chồng nhau đạt 15, giới hạn là 2). Hai ca `[active]` và `[inactive]` vẫn xanh. Với tài khoản có thật, yêu cầu được xếp hàng ở khóa hàng người dùng (`FOR UPDATE`) trước khi băm nên không chồng nhau; ca `[inactive]` cũng không bắt được trong lần kiểm này và nguyên nhân chưa được xác minh. Giả thuyết: nhánh này không khác về logic với nhánh email chưa đăng ký; lỗi 500 chỉ xuất hiện khi một yêu cầu chờ kết nối quá 1,0 s, nên phụ thuộc tốc độ băm trên máy. Cách xác nhận: chạy lặp mutant nhiều lần và đo thời gian băm. Không sửa test. Khôi phục bằng `git checkout` → 5 passed.
 
 **Độ trễ một lần đăng nhập** (20 lần tuần tự, mỗi lần một email khác nhau để không bị khóa): trung vị trước sửa **106,3 ms** (email chưa đăng ký) và **107,2 ms** (tài khoản thật); sau sửa **108,2 ms** (+1,8 %) và **111,1 ms** (+3,6 %) — dưới mức 20 %.
 
@@ -403,6 +405,15 @@ Mọi lần chạy đều có đúng 5 × 401 rồi toàn 429, 0 mã 5xx, 0 lỗ
 Tài khoản đang hoạt động và tài khoản vô hiệu hóa được tạo bằng `POST /api/v1/auth/register` (201) trước đợt tải. Tài khoản vô hiệu hóa được đặt `is_active = false` bằng một câu `UPDATE` trực tiếp trên cơ sở dữ liệu của stack đo; kiểm riêng trước khi đo chính thức cho thấy giá trị đổi từ `true` sang `false`.
 
 Phép đo: `docker stats` dạng luồng (khoảng 2 mẫu mỗi giây) trên container backend. Client chạy trong container backend, gửi thẳng tới cổng 8000 của backend (bỏ qua Nginx), timeout 180 giây.
+
+### 8.15. Hạn chế đã biết
+
+Số đo lấy từ lượt đo T17-IMP-5; tệp đo không nằm trong repo.
+
+- **Độ trễ `/api/v1/health`.** Dưới tải hỗn hợp 200 đăng nhập sai, `/health` trả chậm tới 18,1 s (4 mẫu, trung vị 3,3 s). Một lần healthcheck của Docker quá hạn 8 s (ExitCode -1) rồi tự khỏi; trạng thái cuối healthy, FailingStreak 0 (cần 3 lần liên tiếp mới thành unhealthy). Lần đo trước là 2,6 s. Nguyên nhân dự kiến: luồng chờ bộ giới hạn đăng nhập chiếm threadpool, cùng loại với hạn chế về `login_slot` đã nêu ở mục 8.12.
+- **`/api/v1/auth/me`.** Chưa có số đo riêng.
+- **`POST /api/v1/auth/register`.** Chưa đi qua `login_slot`. Xem mục 8.12 và mục 10 điểm 4; không lặp lại ở đây.
+- **Hướng cải thiện.** Kiểm sức khỏe không đi qua threadpool. Không sửa mã ở lượt này.
 
 ## 9. Kiểm chứng
 

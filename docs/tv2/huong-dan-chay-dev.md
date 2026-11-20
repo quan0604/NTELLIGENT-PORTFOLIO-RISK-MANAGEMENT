@@ -24,7 +24,7 @@ npm --prefix frontend ci
 npm --prefix frontend run dev
 ```
 
-Vite chạy cổng 5173 và chuyển `/api` sang `http://127.0.0.1:8000`. Giao diện hiển thị **Đã kết nối API** khi backend sẵn sàng.
+Vite chạy cổng 5173 và chuyển `/api` sang `http://127.0.0.1:8000`. Khi backend sẵn sàng và chưa có phiên đăng nhập, mở `http://127.0.0.1:5173` sẽ thấy trang đăng nhập; giao diện không có chỉ báo kết nối API riêng.
 
 Xác nhận backend độc lập:
 
@@ -38,14 +38,14 @@ Kết quả đúng là `status : ok`.
 
 ## 3. Migration
 
-Migration tạo năm bảng: `users`, `sessions`, `risk_profiles`, `portfolios`, `audit_logs`. Chạy từ thư mục `backend/`:
+Migration `0001` đến `0005` tạo 10 bảng: `users`, `sessions`, `risk_profiles`, `portfolios`, `audit_logs`, `assets`, `transactions`, `price_history`, `price_sync_runs`, `login_attempts`; head là `0005_login_attempts`. Chạy từ thư mục `backend/`:
 
 ```powershell
 cd backend
 uv run --locked alembic upgrade head
 ```
 
-Quay lại phiên bản trước (xóa năm bảng, cẩn thận khi dữ liệu thật):
+`downgrade base` đưa schema về trạng thái chưa có migration nào, tức xóa cả 10 bảng ở trên (cẩn thận khi dữ liệu thật):
 
 ```powershell
 uv run --locked alembic downgrade base
@@ -132,8 +132,10 @@ Chạy đầy đủ, kể cả kiểm thử PostgreSQL. Cần `DATABASE_URL_TEST
 ```powershell
 cd backend
 $env:DATABASE_URL_TEST = "postgresql+psycopg://iprm:iprm_dev_password@127.0.0.1:5433/iprm_test"
-uv run --locked pytest -m postgres
+uv run --locked pytest
 ```
+
+Thêm `-m postgres` chỉ để chạy các ca đánh dấu PostgreSQL.
 
 Kiểm tra hợp đồng API và JSON mẫu:
 
