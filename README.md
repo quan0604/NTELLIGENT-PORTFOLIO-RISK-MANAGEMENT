@@ -32,7 +32,7 @@ Chỉ `edge` publish cổng, và chỉ trên `127.0.0.1`. Mọi lệnh Docker d�
 wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && sh gen-secrets.sh"
 ```
 
-Lệnh tạo `deploy/.env` với `SECRET_KEY` và `POSTGRES_PASSWORD` ngẫu nhiên, quyền `600`, không in giá trị. Lệnh **không ghi đè** `.env` có sẵn; dùng `--force` (PowerShell: `-Force`) chỉ khi muốn tạo lại (xem mục 5.1). File `.env` đã nằm trong `.gitignore`.
+Lệnh tạo `deploy/.env` với `SECRET_KEY` và `POSTGRES_PASSWORD` ngẫu nhiên, quyền `600`, không in giá trị. Lệnh **không ghi đè** `.env` có sẵn; dùng `--force` (PowerShell: `-Force`) chỉ khi muốn tạo lại (xem mục 3.6). File `.env` đã nằm trong `.gitignore`.
 
 ### 2.2. Build và chạy
 
@@ -191,11 +191,24 @@ wsl -d Ubuntu -e sh -c "docker compose -p iprm-t18 -f /mnt/c/<thư-mục-dự-á
 wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -p iprm-t18 -f compose.yaml -f compose.t18-stub.yaml cp backend:/stub/requests.jsonl ."
 ```
 
-- Mỗi lời gọi ghi một dòng JSON vào `/stub/requests.jsonl` (đổi bằng `IPRM_PROVIDER_STUB_LOG`): số thứ tự, thời điểm UTC, URL đã che khóa, symbol, `start_date`, `end_date`, kịch bản, trạng thái trả.
+**Dùng cùng tệp chồng cho mọi lệnh.** Tệp chồng đổi mạng `iprm_api` và `iprm_data` thành `internal`, nên mọi lệnh `docker compose` trên project đã dựng với tệp chồng phải truyền đủ `-f compose.yaml -f compose.t18-stub.yaml`. `demo-seed.ps1` và `demo-seed.sh` chỉ dùng `compose.yaml` nên không chạy được trên stack này (lỗi `container <project>-edge-1 is not connected to network <project>_iprm_data`). Nạp dữ liệu mẫu bằng ba lệnh sau (cùng thư mục `deploy/`, cùng tên project):
+
+```powershell
+wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -p iprm-t18 -f compose.yaml -f compose.t18-stub.yaml run --rm --no-deps -T backend python -m app.cli seed-assets --file app/market_data/data/asset_catalog.json"
+wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -p iprm-t18 -f compose.yaml -f compose.t18-stub.yaml run --rm --no-deps -T backend python -m app.cli import-prices --file app/market_data/data/price_history_demo.csv --simulated"
+wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && ADMIN_PASSWORD='...' docker compose -p iprm-t18 -f compose.yaml -f compose.t18-stub.yaml run --rm --no-deps -T -e ADMIN_PASSWORD backend python -m app.cli create-admin --email <email>"
+```
+
+Với `create-admin`, `...` là chỗ đặt mật khẩu quản trị. `ADMIN_PASSWORD` được truyền vào lệnh qua `-e ADMIN_PASSWORD`, như `demo-seed.sh` và `demo-seed.ps1` làm; đừng ghi mật khẩu thật vào tệp hay lịch sử lệnh.
+
+**Hai POST đồng thời.** Lượt đồng bộ được commit ở trạng thái `running` trước khi gọi nhà cung cấp; khóa tư vấn PostgreSQL chỉ giữ lúc kiểm tra và ghi lượt mới. Vì vậy hai POST chồng lấp cho đúng một `202` và một `409 sync_already_running`. Stub giữ 0,25 giây mỗi lời gọi, nên hai POST cách nhau lâu hơn một lượt thì cả hai nhận `202`. Muốn kiểm khóa, gửi hai POST gần như cùng lúc.
+
+- Mỗi lời gọi ghi một dòng JSON vào `/stub/requests.jsonl` (đổi bằng `IPRM_PROVIDER_STUB_LOG`): số thứ tự, thời điểm UTC, URL đã che khóa, symbol, `start_date`, `end_date`, kịch bản, trạng thái trả. Lỗi HTTP 429, 500, 502, 503 hoặc 504 được adapter thử tối đa 3 lần gọi (một lần đầu và hai lần thử lại), tính riêng cho mỗi symbol; `stub_no_scenario` và `stub_unexpected_request` đều là HTTP 500 nên một symbol lỗi có thể ghi 3 dòng. Lỗi 4xx (trừ 429) và 5xx khác chỉ gọi một lần.
 - Thiếu tệp hoặc kịch bản lạ: HTTP 500 `stub_no_scenario`. Yêu cầu sai đường dẫn/tham số/khóa: HTTP 500 `stub_unexpected_request`.
 - Backend trong stack chồng chỉ nằm trên mạng `internal`, nên không phân giải được tên miền ngoài. `/stub` là volume tên riêng (`stub_state`) để `docker compose cp` đọc được; xóa bằng `down -v` khi muốn nhật ký sạch.
 - Kịch bản được đọc lại ở **mỗi** lời gọi; đổi tệp rồi gọi lại `POST /api/v1/admin/price-sync` là đủ.
 - **Không bật trên môi trường thật.** Khóa trong tệp chồng là khóa giả bắt đầu bằng `stub-`; `stub_app` từ chối khởi động nếu thiếu `IPRM_PROVIDER_STUB=t18` hoặc khóa không bắt đầu bằng `stub-`.
+- P-02 trả HTTP 200 với thân `{"status":"error","code":400,…}` (cách Twelve Data báo lỗi), nên `requests.jsonl` ghi `status` 200. Mã 400 không được thử lại, nên mỗi symbol chỉ có một dòng; lượt đồng bộ báo `failed` khi không ghi được giá nào, và `last_error` chỉ ghi tên symbol, số lần thử và mã lỗi (ví dụ `AAPL: nhà cung cấp lỗi sau 1 lần thử (400)`), không ghi thân phản hồi.
 
 ## 6. Kiểm thử
 
