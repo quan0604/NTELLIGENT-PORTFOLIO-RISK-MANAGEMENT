@@ -1,0 +1,91 @@
+﻿# Nạp dữ liệu mẫu cho bản demo (T17-IMP-2, mục 1). Chạy sau khi stack đã lên và migrate đã xong.
+#
+#   .\demo-seed.ps1 -Email admin@example.com
+#   .\demo-seed.ps1 -ProjectName iprm-demo-b -Email admin@example.com
+#
+# -ProjectName mặc định là iprm-demo, hoặc lấy từ biến môi trường COMPOSE_PROJECT_NAME. Tên này được truyền
+# bằng -p cho mọi lệnh compose, nên khi chạy hai project song song script chỉ tác động lên đúng project.
+#
+# - Nạp danh mục tài sản từ app/market_data/data/asset_catalog.json (idempotent).
+# - Nạp giá mẫu từ app/market_data/data/price_history_demo.csv với cờ --simulated (idempotent).
+# - Tạo tài khoản quản trị viên. Mật khẩu đọc từ biến môi trường ADMIN_PASSWORD (nếu chưa có thì hỏi,
+#   không hiển thị). Không in, không ghi log mật khẩu.
+#
+# Cả ba lệnh chạy trong container một lần của image backend, dùng DATABASE_URL của compose.
+# Chạy lần hai không lỗi và không nhân đôi dữ liệu.
+
+param(
+    [Parameter(Mandatory = $true)]
+    [string]$Email,
+
+    [string]$ProjectName = $(if ($env:COMPOSE_PROJECT_NAME) { $env:COMPOSE_PROJECT_NAME } else { "iprm-demo" })
+)
+
+$ErrorActionPreference = "Stop"
+
+if ($ProjectName -notmatch '^[a-z0-9][a-z0-9_-]*$') {
+    Write-Error "Tên project không hợp lệ: '$ProjectName' (chỉ chữ thường, số, dấu - và _)."
+}
+
+function ConvertTo-WslPath([string]$WindowsPath) {
+    $full = (Resolve-Path $WindowsPath).Path
+    $drive = $full.Substring(0, 1).ToLowerInvariant()
+    $rest = $full.Substring(2).Replace('\', '/')
+    return "/mnt/$drive$rest"
+}
+
+function Invoke-ComposeRun([string]$Arguments) {
+    $command = "cd '$script:DeployWsl' && docker compose -p '$script:ProjectName' -f compose.yaml run --rm --no-deps -T $Arguments"
+    & wsl -d Ubuntu -e sh -c $command
+    if ($LASTEXITCODE -ne 0) {
+        throw "Lệnh compose run thất bại (mã $LASTEXITCODE)."
+    }
+}
+
+if (-not $env:ADMIN_PASSWORD) {
+    $secure = Read-Host "Mật khẩu quản trị viên (không hiển thị)" -AsSecureString
+    $bstr = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+    try {
+        $env:ADMIN_PASSWORD = [System.Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+    } finally {
+        [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+    }
+}
+
+if (-not $env:ADMIN_PASSWORD) {
+    Write-Error "Mật khẩu rỗng. Đặt ADMIN_PASSWORD hoặc nhập khi được hỏi."
+}
+
+$script:DeployWsl = ConvertTo-WslPath $PSScriptRoot
+$script:ProjectName = $ProjectName
+
+# WSLENV để ADMIN_PASSWORD đi vào môi trường của sh trong WSL (không đưa giá trị vào dòng lệnh).
+$previousWslEnv = $env:WSLENV
+$env:WSLENV = if ($previousWslEnv) { "$previousWslEnv`:ADMIN_PASSWORD" } else { "ADMIN_PASSWORD" }
+
+try {
+    Write-Output "== Bước 1/3: nạp danh mục tài sản (project $ProjectName) =="
+    Invoke-ComposeRun "backend python -m app.cli seed-assets --file app/market_data/data/asset_catalog.json"
+
+    Write-Output "== Bước 2/3: nạp giá mẫu (--simulated) =="
+    Invoke-ComposeRun "backend python -m app.cli import-prices --file app/market_data/data/price_history_demo.csv --simulated"
+
+    Write-Output "== Bước 3/3: tạo tài khoản quản trị viên =="
+    $create = "cd '$script:DeployWsl' && docker compose -p '$script:ProjectName' -f compose.yaml run --rm --no-deps -T -e ADMIN_PASSWORD backend python -m app.cli create-admin --email '$Email' 2>&1"
+    $output = & wsl -d Ubuntu -e sh -c $create
+    $status = $LASTEXITCODE
+    $output | ForEach-Object { Write-Output $_ }
+    if ($status -ne 0) {
+        if (($output | Out-String) -match 'đã có tài khoản') {
+            Write-Output "Tài khoản quản trị đã tồn tại; giữ nguyên (idempotent)."
+        } else {
+            throw "Tạo tài khoản quản trị thất bại (mã $status)."
+        }
+    }
+
+    Write-Output "Đã nạp dữ liệu demo."
+} finally {
+    $env:WSLENV = $previousWslEnv
+}
+
+exit 0

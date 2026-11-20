@@ -1,0 +1,52 @@
+# Image backend cho bản demo đóng gói (T17). Không chứa .env, SECRET_KEY hay mật khẩu (xem .dockerignore).
+# Chạy bằng người dùng không phải root (uid 10001). Chỉ cài phụ thuộc chạy thật, không cài nhóm dev.
+
+FROM python:3.12-slim-bookworm
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONUTF8=1 \
+    UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    PATH=/opt/venv/bin:$PATH
+
+# Ghim phiên bản uv để kết quả build lặp lại được. --root-user-action=ignore tắt cảnh báo "pip as root"
+# của pip (cảnh báo do cách gọi pip trong Dockerfile, không ảnh hưởng chức năng).
+RUN pip install --no-cache-dir --root-user-action=ignore uv==0.11.13
+
+# UID 10001 lớn hơn SYS_UID_MAX nên dùng tài khoản thường (không --system); tránh cảnh báo useradd
+# "uid ... is greater than SYS_UID_MAX" khi build.
+RUN groupadd --gid 10001 app \
+ && useradd --uid 10001 --gid app --home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin app
+
+WORKDIR /app
+
+# Lớp phụ thuộc tách khỏi mã nguồn để build lại nhanh khi chỉ đổi code.
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-dev --no-install-project
+
+COPY alembic.ini ./
+COPY migrations ./migrations
+COPY app ./app
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+# Thư mục /stub cho harness T18 (chỉ dùng khi bật tệp chồng): image tạo sẵn và giao cho uid 10001 để volume
+# gắn vào đây có đúng chủ sở hữu, nhờ đó `docker compose cp` đọc được requests.jsonl.
+RUN mkdir -p /stub && chown 10001:10001 /stub && chmod 0755 /stub
+RUN chmod 0755 /usr/local/bin/docker-entrypoint.sh \
+ && chown -R root:root /app \
+ && chmod -R go-w /app
+
+USER 10001:10001
+
+EXPOSE 8000
+
+# Healthcheck kiểm tra PostgreSQL thật (SELECT 1), không chỉ tiến trình. Xem docs/tv2/trien-khai.md mục 3.
+HEALTHCHECK --interval=10s --timeout=8s --start-period=30s --retries=3 \
+  CMD ["python", "-m", "app.maintenance", "db-check"]
+
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
+
+# T17-IMP-2: số worker theo WEB_CONCURRENCY (mặc định 2). --proxy-headers + --forwarded-allow-ips chỉ tin
+# proxy trong mạng iprm_api (edge), nhờ đó audit ghi IP người dùng thay vì IP container edge.
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers \"${WEB_CONCURRENCY:-2}\" --proxy-headers --forwarded-allow-ips \"${FORWARDED_ALLOW_IPS:-127.0.0.1}\""]

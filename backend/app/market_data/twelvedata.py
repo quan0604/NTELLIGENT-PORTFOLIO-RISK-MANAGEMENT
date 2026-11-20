@@ -26,6 +26,12 @@ from app.market_data.types import ImportIssue, PriceKey, PriceRecord, UpsertCoun
 SOURCE = "twelvedata"
 DEFAULT_API_BASE_URL = "https://api.twelvedata.com"
 TRANSIENT_CODES = frozenset({"429", "500", "502", "503", "504"})
+# Trần kích thước phản hồi của nhà cung cấp (T17-IMP-2, mục 5e): 2 MiB. Phản hồi lớn hơn bị coi là lỗi
+# không thử lại; transport mặc định chỉ đọc tối đa trần + 1 byte để không nạp cả phản hồi vào bộ nhớ.
+MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+RESPONSE_TOO_LARGE_MESSAGE = (
+    "Twelve Data trả phản hồi vượt quá giới hạn 2 MiB; không đọc tiếp và không thử lại."
+)
 
 
 class TwelveDataConfigurationError(RuntimeError):
@@ -176,6 +182,23 @@ class _Window:
     sessions: tuple[date, ...]
 
 
+def _response_too_large() -> TwelveDataRequestError:
+    """Lỗi cố định cho phản hồi vượt trần. Thông điệp không chứa thân phản hồi."""
+    return TwelveDataRequestError(
+        "response_too_large",
+        RESPONSE_TOO_LARGE_MESSAGE,
+        retryable=False,
+    )
+
+
+def _read_capped(stream: Any) -> bytes:
+    """Đọc tối đa trần + 1 byte để biết phản hồi có vượt trần hay không mà không nạp cả phản hồi."""
+    body = stream.read(MAX_RESPONSE_BYTES + 1)
+    if len(body) > MAX_RESPONSE_BYTES:
+        raise _response_too_large()
+    return body
+
+
 def _urllib_transport(
     url: str, *, headers: Mapping[str, str], timeout: float
 ) -> HttpResponse:
@@ -185,13 +208,13 @@ def _urllib_transport(
         with opener.open(request, timeout=timeout) as response:
             return HttpResponse(
                 status_code=int(response.status),
-                body=response.read(),
+                body=_read_capped(response),
                 headers=dict(response.headers.items()),
             )
     except HTTPError as error:
         return HttpResponse(
             status_code=int(error.code),
-            body=error.read(),
+            body=_read_capped(error),
             headers=dict(error.headers.items()) if error.headers else {},
         )
 
@@ -378,6 +401,9 @@ def _request_series(
                 code, message = "network_error", "Twelve Data could not be reached."
             error = TwelveDataRequestError(code, message, retryable=True)
         else:
+            # Transport tiêm vào không bị ràng buộc bởi _read_capped, nên kiểm lại độ dài thân ở đây.
+            if len(response.body) > MAX_RESPONSE_BYTES:
+                raise _response_too_large()
             try:
                 payload = _json_payload(response) if response.body else None
             except TwelveDataRequestError:

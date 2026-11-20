@@ -57,9 +57,19 @@ def list_assets(db: Session, *, q: str | None, asset_type: str | None) -> list[A
 
 def load_seed_file(path: Path) -> list[AssetSeed]:
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
         raise SeedError("Không đọc được tệp danh mục dạng JSON UTF-8.") from exc
+    try:
+        raw = json.loads(text)
+    except json.JSONDecodeError:
+        raise SeedError("Tệp danh mục không đúng định dạng JSON.") from None
+    except ValueError:
+        # Python giới hạn số chữ số khi chuyển số nguyên sang chuỗi (mặc định 4300). Tệp có số nguyên
+        # quá dài rơi vào đây; không in thân tệp hay giá trị số, chỉ báo lỗi gọn để CLI thoát mã 1.
+        raise SeedError(
+            "Tệp danh mục có số nguyên quá dài (vượt giới hạn chuyển đổi số của Python)."
+        ) from None
     try:
         parsed = AssetSeedFile.model_validate(raw)
     except ValidationError as exc:

@@ -151,7 +151,7 @@ paths:
       description: |
         Sai email và sai mật khẩu trả cùng `invalid_credentials` để không lộ email nào đã đăng ký.
         Sai quá ngưỡng cấu hình (mặc định 5 lần) thì khóa tạm, trả `429 too_many_attempts` kèm
-        `retry_after_seconds`.
+        `retry_after_seconds`. Khóa tạm áp dụng cho mọi email, kể cả email chưa đăng ký.
       x-status: implemented
       x-task: T05
       security: []

@@ -6,6 +6,9 @@ api → services → db/core.
 
 from __future__ import annotations
 
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Annotated
@@ -85,6 +88,41 @@ def client_ip(request: Request) -> str | None:
 
 def user_agent(request: Request) -> str | None:
     return request.headers.get("user-agent")
+
+
+# Chỗ băm mật khẩu của từng tiến trình uvicorn, khóa theo giới hạn đang dùng. Bộ đếm này chỉ sống
+# trong một tiến trình, nên giới hạn hiệu dụng của container là WEB_CONCURRENCY × LOGIN_HASH_CONCURRENCY.
+_hash_slots: dict[int, threading.BoundedSemaphore] = {}
+_hash_slots_lock = threading.Lock()
+
+
+def hash_slots_for(limit: int) -> threading.BoundedSemaphore:
+    """Trả về semaphore dùng chung cho một giới hạn; tạo mới ở lần gọi đầu tiên."""
+    with _hash_slots_lock:
+        slots = _hash_slots.get(limit)
+        if slots is None:
+            slots = threading.BoundedSemaphore(limit)
+            _hash_slots[limit] = slots
+        return slots
+
+
+@contextmanager
+def login_slot(settings: Settings) -> Iterator[None]:
+    """Giữ một chỗ băm mật khẩu của tiến trình cho tới khi yêu cầu đăng nhập trả xong.
+
+    Mỗi lần băm Argon2id giữ khoảng 64 MiB, nên vài chục yêu cầu đăng nhập sai đồng thời có thể đẩy
+    bộ nhớ vượt trần container; tiến trình uvicorn khi đó không kịp trả lời nhịp kiểm tra của tiến
+    trình cha và bị thay thế giữa lúc đang phục vụ. Chỗ này được lấy ngay đầu thân endpoint, tức là
+    trước khi phiên cơ sở dữ liệu chạm kết nối đầu tiên, nên yêu cầu đang chờ không giữ kết nối và
+    không lấp hàng đợi kết nối. Lấy trong cùng luồng xử lý yêu cầu (không qua dependency riêng) để
+    mỗi yêu cầu chỉ chiếm một luồng của threadpool.
+    """
+    slots = hash_slots_for(settings.login_hash_concurrency)
+    slots.acquire()
+    try:
+        yield
+    finally:
+        slots.release()
 
 
 def set_session_cookie(response: Response, *, token: str, settings: Settings) -> None:
