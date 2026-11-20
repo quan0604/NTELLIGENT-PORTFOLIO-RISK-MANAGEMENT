@@ -222,7 +222,7 @@ Repo không có anchor tên `F6`/`F9`; đây là hai nhóm rà soát trong check
 
 | Mục | Tham chiếu | SHA/nguồn đã kiểm | Cách kiểm | Kết quả |
 |---|---|---|---|---|
-| F6.1 | T03 quy ước tính | `4cd79cc95c047852becad2f81d4dfc88e9384fcb` (mốc lịch sử); nội dung hiện hành `8eee6c14…` | file + fixture + pytest analytics | PASS |
+| F6.1 | T03 quy ước tính | `4cd79cc95c047852becad2f81d4dfc88e9384fcb` (mốc lịch sử); nội dung hiện hành `8eee6c14…` | file + fixture + `test_accounting_engine.py` 29 passed | PASS |
 | F6.2 | T09 Accounting Engine | `21705bcbeb48b711b57c89b10cb0d56a7f18d2a6` (mốc lịch sử) | `test_accounting_engine.py` | PASS |
 | F6.3 | T12 định giá/TWR | `28119caf47e0e7474517ca56d90f03341851cc5a` (mốc lịch sử) | `test_portfolio_analytics.py` 19 passed | PASS |
 | F6.4 | T15 risk engine | `0c6c39a4d785ddad0637006c55bc7eabbc0005d9` (mốc lịch sử) | `test_risk_engine.py` 29 passed | PASS |
