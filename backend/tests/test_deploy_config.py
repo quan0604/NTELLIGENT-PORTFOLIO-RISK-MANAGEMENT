@@ -504,3 +504,38 @@ def test_shell_scripts_are_forced_to_lf_endings() -> None:
     ]
     for text in gitattributes:
         assert "eol=lf" in text
+
+
+def test_package_version_uses_export_subst_and_keeps_format_placeholders() -> None:
+    # (T20-IMP-2) Gói bản nộp: .gitattributes gốc khai báo export-subst cho VERSION; repo giữ ba chỗ $Format:.
+    attributes = [line.strip() for line in (REPO / ".gitattributes").read_text(encoding="utf-8").splitlines()]
+    assert "VERSION export-subst" in attributes
+    version = (REPO / "VERSION").read_text(encoding="utf-8")
+    assert version.count("$Format:") == 3
+    assert "commit: $Format:%H$" in version
+    assert "date: $Format:%cI$" in version
+    assert "tag: $Format:%D$" in version
+
+
+def test_package_scripts_use_git_archive_and_exclude_internal_folders() -> None:
+    # (T20-IMP-2) Hai script đóng gói: nhận thư mục đầu ra và ref, dùng git archive, loại hai thư mục nội bộ,
+    # không push và không tag.
+    sh_script = (DEPLOY / "make-package.sh").read_text(encoding="utf-8")
+    ps_script = (DEPLOY / "make-package.ps1").read_bytes().decode("utf-8")
+    assert ps_script.startswith("﻿")
+    assert "-o|--out-dir)" in sh_script
+    assert "[string]$OutDir" in ps_script
+    assert "[string]$Ref" in ps_script
+    for text in (sh_script, ps_script):
+        assert "archive" in text and "--format=zip" in text
+        assert ":(exclude)Ke_hoach_phan_cong" in text and ":(exclude).github" in text
+        assert ":(exclude)" in text
+        assert "git push" not in text
+        assert "git tag" not in text
+
+
+def test_package_doc_exists_and_readme_links_to_it() -> None:
+    doc = (REPO / "docs" / "tv2" / "goi-nop.md").read_text(encoding="utf-8")
+    for token in ("make-package.ps1", "make-package.sh", "SHA256SUMS", "MANIFEST.txt", "VERSION", "Ke_hoach_phan_cong"):
+        assert token in doc, token
+    assert "docs/tv2/goi-nop.md" in (REPO / "README.md").read_text(encoding="utf-8")
