@@ -1,11 +1,15 @@
 import { apiRequest, apiRequestWithMetadata } from "./client";
 import type {
+  AdminAuditLogList,
+  AdminUserList,
   AuthSession,
   Asset,
   Holdings,
   Portfolio,
   PortfolioInput,
   PortfolioList,
+  PriceStatus,
+  PriceSyncRunList,
   RegisterInput,
   RiskProfile,
   RiskProfileFields,
@@ -64,6 +68,45 @@ export function updatePortfolio(
     body: input,
     csrfToken,
   });
+}
+
+function queryString(params: Record<string, string | number | undefined>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") search.set(key, String(value));
+  }
+  const text = search.toString();
+  return text ? `?${text}` : "";
+}
+
+export function getAdminUsers(
+  params: { limit: number; offset: number; q?: string; role?: string; is_active?: string },
+  signal?: AbortSignal,
+): Promise<AdminUserList> {
+  return apiRequest(`/admin/users${queryString(params)}`, { signal });
+}
+
+export function getAdminAuditLogs(
+  params: {
+    limit: number;
+    offset: number;
+    action?: string;
+    actor_user_id?: string;
+    entity_type?: string;
+    occurred_from?: string;
+    occurred_to?: string;
+  },
+  signal?: AbortSignal,
+): Promise<AdminAuditLogList> {
+  return apiRequest(`/admin/audit-logs${queryString(params)}`, { signal });
+}
+
+export function getPriceStatus(signal?: AbortSignal): Promise<PriceStatus> {
+  return apiRequest("/prices/status", { signal });
+}
+
+export function getAdminPriceSyncRuns(limit: number, signal?: AbortSignal): Promise<PriceSyncRunList> {
+  return apiRequest(`/admin/price-sync-runs${queryString({ limit })}`, { signal });
 }
 
 export function getAssets(query = "", signal?: AbortSignal): Promise<{ items: Asset[] }> {

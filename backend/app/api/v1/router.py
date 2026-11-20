@@ -1,8 +1,8 @@
-"""Gom router của /api/v1. T05: auth, profile, portfolios. T08: assets, transactions (giao dịch và nắm giữ). T11: analytics, prices."""
+"""Gom router của /api/v1. T05: auth, profile, portfolios. T08: assets, transactions (giao dịch và nắm giữ). T11: analytics, prices. T14: risk, admin tài khoản/nhật ký."""
 
 from fastapi import APIRouter
 
-from app.api.v1 import admin, analytics, assets, auth, portfolios, profile, transactions
+from app.api.v1 import admin, analytics, assets, auth, portfolios, profile, risk, transactions
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(auth.router)
@@ -11,5 +11,6 @@ api_router.include_router(portfolios.router)
 api_router.include_router(assets.router)
 api_router.include_router(transactions.router)
 api_router.include_router(analytics.router)
+api_router.include_router(risk.router)
 api_router.include_router(analytics.prices_router)
 api_router.include_router(admin.router)
