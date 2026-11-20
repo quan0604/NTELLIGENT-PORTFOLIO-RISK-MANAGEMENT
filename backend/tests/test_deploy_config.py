@@ -507,14 +507,15 @@ def test_shell_scripts_are_forced_to_lf_endings() -> None:
 
 
 def test_package_version_uses_export_subst_and_keeps_format_placeholders() -> None:
-    # (T20-IMP-2) Gói bản nộp: .gitattributes gốc khai báo export-subst cho VERSION; repo giữ ba chỗ $Format:.
+    # (T20-IMP-2) Gói bản nộp: .gitattributes gốc khai báo export-subst cho VERSION; repo giữ hai chỗ $Format:.
     attributes = [line.strip() for line in (REPO / ".gitattributes").read_text(encoding="utf-8").splitlines()]
     assert "VERSION export-subst" in attributes
     version = (REPO / "VERSION").read_text(encoding="utf-8")
-    assert version.count("$Format:") == 3
+    assert version.count("$Format:") == 2
     assert "commit: $Format:%H$" in version
     assert "date: $Format:%cI$" in version
-    assert "tag: $Format:%D$" in version
+    # Không có %D: tên ref làm cùng một commit cho SHA-256 khác nhau giữa các clone, gói không tái lập được.
+    assert "%D" not in version
 
 
 def test_package_scripts_use_git_archive_and_exclude_internal_folders() -> None:

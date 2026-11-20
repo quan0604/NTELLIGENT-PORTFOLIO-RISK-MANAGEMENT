@@ -53,21 +53,20 @@ Hoặc kiểm cả hai tệp cùng lúc trong WSL hoặc Git Bash, khi đứng t
 sha256sum -c SHA256SUMS
 ```
 
-Hai lần tạo từ cùng một commit cho cùng SHA-256, nên so sánh được với gói đã gửi. Hash chỉ khớp khi `ref` không đổi giữa hai lần chạy (xem mục 4).
+Cùng một commit cho cùng SHA-256 ở mọi clone và mọi lần chạy, nên so sánh được với gói đã gửi (xem mục 4 về nội dung `VERSION`).
 
 `MANIFEST.txt` là nguồn để so danh sách tệp: mỗi dòng là một đường dẫn trong gói.
 
 ## 4. Mã phiên bản trong `VERSION`
 
-Gói có tệp `VERSION` ở thư mục gốc, với ba dòng:
+Gói có tệp `VERSION` ở thư mục gốc, với hai dòng:
 
 ```text
 commit: <SHA 40 ký tự của commit>
 date: <ngày commit, ISO 8601>
-tag: <ref đang trỏ tới commit khi tạo gói>
 ```
 
-Trong repo, các dòng này vẫn là `$Format:...$` vì Git chỉ thay chúng khi `git archive` chạy (thuộc tính `export-subst` trong `.gitattributes`). Dòng `tag:` lấy danh sách ref đang trỏ tới commit lúc tạo gói, nên có thể rỗng hoặc khác giữa hai lần chạy nếu nhánh được tạo, đẩy hoặc xóa ở giữa. Vì vậy SHA-256 có thể đổi nếu chỉ có ref thay đổi.
+Trong repo, hai dòng này vẫn là `$Format:...$` vì Git chỉ thay chúng khi `git archive` chạy (thuộc tính `export-subst` trong `.gitattributes`). Gói không ghi tên ref, nên cùng một commit luôn cho cùng SHA-256 ở mọi clone.
 
 ## 5. Dựng từ gói
 
