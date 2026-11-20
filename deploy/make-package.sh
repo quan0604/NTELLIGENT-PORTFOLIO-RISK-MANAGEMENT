@@ -19,7 +19,11 @@ LC_ALL=C
 export LC_ALL
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-repo=$(CDPATH= cd -- "$(git -C "$here" rev-parse --show-toplevel)" && pwd)
+repo_top=$(git -C "$here" rev-parse --show-toplevel) || {
+    echo "Không tìm thấy repo git từ $here." >&2
+    exit 1
+}
+repo=$(CDPATH= cd -- "$repo_top" && pwd)
 
 out_dir=""
 name=""
@@ -82,14 +86,32 @@ case "$name" in
         ;;
 esac
 
-mkdir -p -- "$out_dir"
-out=$(CDPATH= cd -- "$out_dir" && pwd)
+case "$out_dir" in
+    *..*)
+        echo "Thư mục đầu ra không được chứa '..': $out_dir" >&2
+        exit 2
+        ;;
+esac
+
+# Chuẩn hóa đường dẫn trước khi tạo thư mục: lùi lên phần đã tồn tại rồi ghép phần còn lại.
+case "$out_dir" in
+    /*) probe=$out_dir ;;
+    *) probe="$PWD/$out_dir" ;;
+esac
+tail=""
+while [ ! -d "$probe" ]; do
+    tail="/$(basename -- "$probe")$tail"
+    probe=$(dirname -- "$probe")
+done
+out="$(CDPATH= cd -- "$probe" && pwd)$tail"
 case "$out/" in
     "$repo/"*)
         echo "Thư mục đầu ra nằm trong repo ($out). Chọn thư mục ngoài repo." >&2
         exit 2
         ;;
 esac
+
+mkdir -p -- "$out"
 
 work=$(mktemp -d "$out/.make-package.XXXXXX")
 trap 'rm -rf -- "$work"' EXIT INT TERM HUP
@@ -98,16 +120,21 @@ git -C "$repo" -c core.autocrlf=false -c core.quotepath=off archive --format=zip
     --prefix="$prefix/" --output="$work/$name.zip" "$sha" \
     -- . ':(exclude)Ke_hoach_phan_cong' ':(exclude).github'
 
-git -C "$repo" -c core.quotepath=off ls-tree -r --name-only "$sha" \
-    | grep -v -e '^Ke_hoach_phan_cong/' -e '^\.github/' \
-    | sort > "$work/MANIFEST.txt"
+# Không dùng đường ống: sh chỉ báo mã lỗi của lệnh cuối trong ống, nên lỗi ở lệnh đầu sẽ bị bỏ qua.
+git -C "$repo" -c core.quotepath=off ls-tree -r --name-only "$sha" > "$work/tree.txt"
+grep -v -e '^Ke_hoach_phan_cong/' -e '^\.github/' "$work/tree.txt" > "$work/list.txt" || [ "$?" -eq 1 ]
+sort "$work/list.txt" > "$work/MANIFEST.txt"
 
-zip_hash=$(sha256sum "$work/$name.zip" | cut -d' ' -f1)
-manifest_hash=$(sha256sum "$work/MANIFEST.txt" | cut -d' ' -f1)
+zip_sum=$(sha256sum "$work/$name.zip")
+zip_hash=${zip_sum%% *}
+manifest_sum=$(sha256sum "$work/MANIFEST.txt")
+manifest_hash=${manifest_sum%% *}
 printf '%s  %s\n%s  %s\n' "$zip_hash" "$name.zip" "$manifest_hash" "MANIFEST.txt" > "$work/SHA256SUMS"
 
-size=$(wc -c < "$work/$name.zip" | tr -d ' ')
-count=$(wc -l < "$work/MANIFEST.txt" | tr -d ' ')
+size=$(wc -c < "$work/$name.zip")
+size=$(echo $size)
+count=$(wc -l < "$work/MANIFEST.txt")
+count=$(echo $count)
 
 mv -f -- "$work/$name.zip" "$out/$name.zip"
 mv -f -- "$work/MANIFEST.txt" "$out/MANIFEST.txt"
