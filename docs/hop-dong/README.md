@@ -36,3 +36,16 @@ Các điểm TV1 và TV3 cần xác nhận được liệt kê ở [bàn giao T0
 | Tuần 9–10 | Risk Engine, ma trận tương quan, kỳ tính, số mẫu | API rủi ro và trạng thái dữ liệu | UI khớp kết quả mẫu và giải thích trường hợp chưa tính được. |
 
 Khi thay đổi hợp đồng, ghép ví dụ mới và bước kiểm tra trong pull request để người dùng hợp đồng có thể cập nhật cùng đợt.
+
+## Quy ước tham_so
+
+Ví dụ trong `mau/*.json` có thể kèm khối `tham_so`, liệt kê tham số truy vấn cần gửi để tái tạo đúng ví dụ đó. Ví dụ không có `tham_so` dùng giá trị mặc định của thao tác trong `openapi.yaml`. Các khóa đang dùng: `as_of`, và `period` nếu có.
+
+Với `getRisk`, `period` mặc định là `ALL` (xem tham số `Period`). Các ví dụ kỳ `1M` trong `rui-ro.json` ghi rõ `"period": "1M"` trong `tham_so`.
+
+## Phạm vi ví dụ
+
+Bốn thao tác sau không có ví dụ trong `mau/`: `getHealth`, `listAssets`, `listTransactions`, `getHoldings`.
+
+- `listAssets`, `listTransactions`, `getHoldings`: `backend/tests/test_openapi_runtime_t08.py` đối chiếu với phản hồi thật của ứng dụng.
+- `getHealth`: không có kiểm thử đối chiếu với hợp đồng. `backend/tests/test_health.py` kiểm endpoint nhưng không đọc `openapi.yaml`; chỉ có schema trong `openapi.yaml`.

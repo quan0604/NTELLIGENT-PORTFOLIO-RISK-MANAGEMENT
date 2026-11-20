@@ -5,6 +5,9 @@
       "name": "Đủ mẫu, chỉ số ok",
       "operationId": "getRisk",
       "status": 200,
+      "tham_so": {
+        "period": "1M"
+      },
       "response": {
         "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
         "as_of": "2026-11-10",
@@ -131,6 +134,9 @@
       "name": "Thiếu một giá làm data_status là missing_prices",
       "operationId": "getRisk",
       "status": 200,
+      "tham_so": {
+        "period": "1M"
+      },
       "response": {
         "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
         "as_of": "2026-11-12",
@@ -267,6 +273,9 @@
       "name": "Phương sai bằng 0 với đủ 20 quan sát",
       "operationId": "getRisk",
       "status": 200,
+      "tham_so": {
+        "period": "1M"
+      },
       "response": {
         "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
         "as_of": "2026-11-12",
@@ -403,6 +412,9 @@
       "name": "Cặp có 19 quan sát chưa đủ ngưỡng",
       "operationId": "getRisk",
       "status": 200,
+      "tham_so": {
+        "period": "1M"
+      },
       "response": {
         "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
         "as_of": "2026-11-11",
@@ -599,6 +611,9 @@
       "name": "Cặp đứng yên đủ 20 quan sát, hệ số không xác định",
       "operationId": "getRisk",
       "status": 200,
+      "tham_so": {
+        "period": "1M"
+      },
       "response": {
         "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
         "as_of": "2026-11-12",
@@ -971,6 +986,9 @@
       "name": "Danh mục chưa có giao dịch",
       "operationId": "getRisk",
       "status": 200,
+      "tham_so": {
+        "as_of": "2026-10-13"
+      },
       "response": {
         "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
         "as_of": "2026-10-13",
@@ -1051,6 +1069,9 @@
       "name": "Chỉ có tiền mặt",
       "operationId": "getRisk",
       "status": 200,
+      "tham_so": {
+        "as_of": "2026-10-14"
+      },
       "response": {
         "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
         "as_of": "2026-10-14",
@@ -1536,6 +1557,9 @@
       "name": "Hơn 20 mã nắm giữ: lấy 20 mã lớn nhất, symbols_total là 21",
       "operationId": "getRisk",
       "status": 200,
+      "tham_so": {
+        "period": "1M"
+      },
       "response": {
         "portfolio_id": "5c3e9a10-7b2d-4f61-9a8e-1d0c2b7f6e42",
         "as_of": "2026-11-12",
@@ -6389,7 +6413,8 @@
       "operationId": "getRisk",
       "status": 200,
       "tham_so": {
-        "as_of": "2026-10-19"
+        "as_of": "2026-10-19",
+        "period": "1M"
       },
       "response": {
         "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
@@ -6472,7 +6497,8 @@
       "operationId": "getRisk",
       "status": 200,
       "tham_so": {
-        "as_of": "2026-10-12"
+        "as_of": "2026-10-12",
+        "period": "1M"
       },
       "tinh_huong": "phien_xnyz",
       "response": {
