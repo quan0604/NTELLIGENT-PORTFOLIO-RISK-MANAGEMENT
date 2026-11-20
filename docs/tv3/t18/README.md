@@ -1,6 +1,6 @@
 # T18-IMP-1 · Dữ liệu và đáp án đối chiếu
 
-**Phần chuẩn bị** khởi tạo trên `main` tại `ce7222266c3ab3e061b16cf0fefff84712a8cf93`. Kết quả analytics engine, API analytics và UI vẫn **CHƯA CHẠY** trên bản tích hợp. Lượt này đã kiểm riêng đường nhập giá CSV và API sổ giao dịch của T11 ghim; bằng chứng nạp ở [live-evidence.json](live-evidence.json). Số liệu analytics dưới đây là đáp án tính độc lập cho TV2 tái hiện sau khi có bản tích hợp.
+**Phần chuẩn bị** khởi tạo trên `main` tại `ce7222266c3ab3e061b16cf0fefff84712a8cf93`. Lượt T18-IMP-3 đồng bộ `main` đã ghim `8b8e987b418fe382237d929c5b08a66509e7312f` vào nhánh T18 và kiểm lại đường nhập giá CSV cùng API sổ giao dịch trên backend có Alembic head **`0005_login_attempts`**. Kết quả analytics engine, API analytics và UI vẫn **CHƯA CHẠY** trên bản tích hợp. Bằng chứng mới ghi ngoài repo theo `T18_EVIDENCE_DIR`; tệp [live-evidence.json](live-evidence.json) đã ghim ở `33eb739` được giữ nguyên. Số liệu analytics dưới đây là đáp án tính độc lập cho TV2 tái hiện sau khi có bản tích hợp.
 
 - [Fixture lịch, danh mục và sổ giao dịch](fixtures/demo.json), [225 giá đầy đủ](fixtures/prices-full.csv), [224 giá có khoảng trống](fixtures/prices-gap.csv), [dòng giá để phục hồi](fixtures/prices-repair.csv).
 - [Đáp án JSON](answers.json), [bảng đối chiếu](doi-chieu.md), [script tính độc lập](oracle.py), [kịch bản nguồn giá và đo thời gian](tai-hien.md).
@@ -68,57 +68,94 @@ Sao chép bảng sang thư mục bằng chứng tích hợp trước khi điền
 
 Đáp án đọc quy ước từ T03 `fce1c149c2f0e8942da269e03a7ec919edaa5990`, Accounting T09 `21705bcbeb48b711b57c89b10cb0d56a7f18d2a6`, T12 `28119caf47e0e7474517ca56d90f03341851cc5a` và T15 `0c6c39a4d785ddad0637006c55bc7eabbc0005d9`. Script tính độc lập với các module đó. Dùng hợp đồng T14-IMP-2 `ddd1b6aa52537968e96223243e9b6ff521599df2` làm tham chiếu ánh xạ. Nếu ứng viên tích hợp chọn kỳ, mẫu số Pearson hoặc cơ chế thiếu giá khác, lưu sai lệch và gửi DO TV3 chốt trước khi sửa oracle.
 
-## Nạp dữ liệu qua T11 đã ghim
+## Nạp dữ liệu qua backend đã đồng bộ (T18-IMP-3)
 
-Công cụ [live_t11.py](live_t11.py) dùng `run_csv_import`, `XNYSCalendar`, `PriceKey` và `SqlPriceHistoryRepository` trực tiếp từ backend T11 tại `9b8afa14d8bc89b36a949252e50c807e94f9480e`. Lịch lấy nguyên từ 75 phiên trong `demo.json`, miền phủ 03/08–16/11/2026. Mọi dòng giá có `source=fixture`, lượt nhập đặt `is_simulated=true`. CSV FULL và GAP dùng hai cơ sở dữ liệu riêng. API giao dịch dùng cơ sở dữ liệu FULL sau khi nhập giá.
+Công cụ [live_t11.py](live_t11.py) dùng `run_csv_import`, `XNYSCalendar`, `PriceKey` và `SqlPriceHistoryRepository` từ backend `main` đã ghim `8b8e987b418fe382237d929c5b08a66509e7312f`, được đồng bộ vào nhánh T18 bằng merge commit `6fa86a25a30c4b810046e71ccd5c3b338ae01c8c` (hai cha `33eb739ec17169879fbb1418fe5955b8d8e636e7` và `8b8e987b418fe382237d929c5b08a66509e7312f`). Backend này có Alembic head **`0005_login_attempts`**. Lịch lấy nguyên từ 75 phiên trong `demo.json`, miền phủ 03/08–16/11/2026. Mọi dòng giá có `source=fixture`, lượt nhập đặt `is_simulated=true`. CSV FULL và GAP dùng hai cơ sở dữ liệu riêng; API giao dịch dùng database FULL sau khi nhập giá.
 
-Chạy từ PowerShell với backend T11 đã cài theo lockfile và PostgreSQL 17 riêng tại `127.0.0.1:5433`. Lượt kiểm này dùng container `t05-backend-auth-portfolio-d5c823-postgres-1`, role `iprm`, hai database thử nghiệm `t18_t11_full` và `t18_t11_gap`; mỗi database được tạo sạch và migrate tới `0004`. Đặt `T18_PG_USER`/`T18_PG_PASSWORD` trong môi trường riêng, rồi đặt `DATABASE_URL` tới database đang kiểm. `SECRET_KEY`, `T18_QA_EMAIL` và `T18_QA_PASSWORD` cũng chỉ được đọc từ môi trường. Giá trị bí mật không được ghi vào log hay bằng chứng.
+Script đọc cấu hình từ môi trường:
+
+| Biến | Vai trò |
+|---|---|
+| `T18_T11_BACKEND` | Thư mục backend đang chạy; script lấy head Alembic và `backend_sha` từ đây. |
+| `T18_EVIDENCE_DIR` | Thư mục ghi `live-evidence.json`. Bắt buộc; không được trỏ vào `docs/tv3/t18` để giữ nguyên tệp đã ghim. |
+| `T18_BACKEND_SHA` | SHA 40 ký tự của bản dựng backend. Thiếu thì đọc dòng `commit` trong `VERSION`, rồi tới `git rev-parse HEAD`. |
+| `T18_LOADER_SHA` | SHA 40 ký tự của loader. Thiếu thì đọc `git rev-parse HEAD` của repo chứa `live_t11.py`. |
+| `DATABASE_URL`, `SECRET_KEY`, `T18_QA_EMAIL`, `T18_QA_PASSWORD` | Chỉ đọc từ môi trường; không ghi giá trị vào log hay bằng chứng. |
+
+Cả `import` và `api` đều đọc `alembic_version` của database rồi so với head Alembic của backend **trước khi** nạp giá, đăng nhập hay ghi giao dịch. Database lệch revision bị từ chối với mã thoát `2`, thông báo nêu rõ revision DB, head backend và lệnh khắc phục; không có dòng dữ liệu nào được ghi.
+
+### Lệnh chạy
+
+Chạy từ PowerShell với PostgreSQL 17 tại `127.0.0.1:5433` (giữ nguyên `tj_postgres` ở cổng 5432). Lượt kiểm dùng container `t05-backend-auth-portfolio-d5c823-postgres-1`, role `iprm`, ba database riêng `t18_imp3_full`, `t18_imp3_gap` và `t18_imp3_v0004`. Tạo database sạch trước khi chạy; mật khẩu role và mật khẩu QA chỉ đặt trong phiên.
 
 ```powershell
-Set-Location C:/iprm-t18-loader-9b8afa1/backend
+Set-Location C:/iprm-t18-imp3/backend
 uv sync --locked --group dev
+
 $pgContainer = 't05-backend-auth-portfolio-d5c823-postgres-1'
-wsl.exe -d Ubuntu -- docker exec $pgContainer createdb -U $env:T18_PG_USER t18_t11_full
-wsl.exe -d Ubuntu -- docker exec $pgContainer createdb -U $env:T18_PG_USER t18_t11_gap
-$encodedPgUser = [uri]::EscapeDataString($env:T18_PG_USER)
+wsl.exe -d Ubuntu -- docker exec $pgContainer createdb -U iprm t18_imp3_full
+wsl.exe -d Ubuntu -- docker exec $pgContainer createdb -U iprm t18_imp3_gap
+wsl.exe -d Ubuntu -- docker exec $pgContainer createdb -U iprm t18_imp3_v0004
+
 $encodedPgPassword = [uri]::EscapeDataString($env:T18_PG_PASSWORD)
-$env:T18_T11_BACKEND = 'C:/iprm-t18-loader-9b8afa1/backend'
+$env:DATABASE_URL = "postgresql+psycopg://iprm:${encodedPgPassword}@127.0.0.1:5433/t18_imp3_full"
+uv run --locked alembic upgrade head
+$env:DATABASE_URL = "postgresql+psycopg://iprm:${encodedPgPassword}@127.0.0.1:5433/t18_imp3_gap"
+uv run --locked alembic upgrade head
+$env:DATABASE_URL = "postgresql+psycopg://iprm:${encodedPgPassword}@127.0.0.1:5433/t18_imp3_v0004"
+uv run --locked alembic upgrade 0004
+
+$env:T18_T11_BACKEND = 'C:/iprm-t18-imp3-backend/backend'   # bản dựng main 8b8e987
+$env:T18_BACKEND_SHA = '8b8e987b418fe382237d929c5b08a66509e7312f'
+$env:T18_LOADER_SHA = (git -C C:/iprm-t18-imp3 rev-parse HEAD)
+$env:T18_EVIDENCE_DIR = 'C:/iprm-t18-imp3-evidence'
 $env:SECRET_KEY = '<khóa riêng cho QA local>'
 $env:COOKIE_SECURE = 'false'
 $env:ALLOWED_ORIGINS = 'http://127.0.0.1:5173'
 $env:T18_QA_EMAIL = '<email QA riêng>'
 $env:T18_QA_PASSWORD = '<mật khẩu QA riêng>'
-$env:DATABASE_URL = "postgresql+psycopg://${encodedPgUser}:${encodedPgPassword}@127.0.0.1:5433/t18_t11_full"
-uv run --locked alembic upgrade head
-uv run --locked python C:/iprm-t18-impl2-b8e1ec7/docs/tv3/t18/live_t11.py import --scenario full-first
-uv run --locked python C:/iprm-t18-impl2-b8e1ec7/docs/tv3/t18/live_t11.py import --scenario full-repeat
-uv run --locked python C:/iprm-t18-impl2-b8e1ec7/docs/tv3/t18/live_t11.py api
-$env:DATABASE_URL = "postgresql+psycopg://${encodedPgUser}:${encodedPgPassword}@127.0.0.1:5433/t18_t11_gap"
-uv run --locked alembic upgrade head
-uv run --locked python C:/iprm-t18-impl2-b8e1ec7/docs/tv3/t18/live_t11.py import --scenario gap-first
-uv run --locked python C:/iprm-t18-impl2-b8e1ec7/docs/tv3/t18/live_t11.py import --scenario gap-restore
+
+$env:DATABASE_URL = "postgresql+psycopg://iprm:${encodedPgPassword}@127.0.0.1:5433/t18_imp3_full"
+uv run --locked python C:/iprm-t18-imp3/docs/tv3/t18/live_t11.py import --scenario full-first
+uv run --locked python C:/iprm-t18-imp3/docs/tv3/t18/live_t11.py import --scenario full-repeat
+uv run --locked python C:/iprm-t18-imp3/docs/tv3/t18/live_t11.py api
+$env:DATABASE_URL = "postgresql+psycopg://iprm:${encodedPgPassword}@127.0.0.1:5433/t18_imp3_gap"
+uv run --locked python C:/iprm-t18-imp3/docs/tv3/t18/live_t11.py import --scenario gap-first
+uv run --locked python C:/iprm-t18-imp3/docs/tv3/t18/live_t11.py import --scenario gap-restore
+
+# Kiểm âm: database còn ở 0004 phải bị từ chối trước khi nạp.
+$env:DATABASE_URL = "postgresql+psycopg://iprm:${encodedPgPassword}@127.0.0.1:5433/t18_imp3_v0004"
+uv run --locked python C:/iprm-t18-imp3/docs/tv3/t18/live_t11.py import --scenario full-first
+uv run --locked python C:/iprm-t18-imp3/docs/tv3/t18/live_t11.py api
 ```
 
-Mode `api` dùng HTTP client của ứng dụng FastAPI T11, tạo hoặc đăng nhập tài khoản QA, tạo danh mục nếu chưa có, gửi 12 sự kiện với khóa idempotency cố định, rồi đọc lại giao dịch và `/holdings`. Sau lượt đầu, nó gửi lại đủ 12 request và xác nhận từng request được replay mà số giao dịch vẫn là 12. Kết quả đã xác minh và các mã phản hồi được ghi trong [live-evidence.json](live-evidence.json). Bí mật không có trong bằng chứng.
+Mode `api` dùng HTTP client của ứng dụng FastAPI, tạo hoặc đăng nhập tài khoản QA, tạo danh mục nếu chưa có, gửi 12 sự kiện với khóa idempotency cố định, rồi đọc lại giao dịch và `/holdings`. Sau lượt đầu, nó gửi lại đủ 12 request và xác nhận từng request được replay mà số giao dịch vẫn là 12. Kết quả và đường dẫn bằng chứng nằm trong `T18_EVIDENCE_DIR/live-evidence.json`; tệp đã ghim tại [live-evidence.json](live-evidence.json) không bị sửa.
 
-### Kết quả lượt T11 đã chạy
+### Kết quả lượt T18-IMP-3
 
-Hai database riêng đều chạy PostgreSQL **17.12** và migration **0004**. Backend sử dụng là T11 `9b8afa14d8bc89b36a949252e50c807e94f9480e`; bộ nhập gọi trực tiếp `run_csv_import` với lịch `XNYSCalendar` 75 phiên lấy từ fixture, `source=fixture`, `is_simulated=true`, cùng tập khóa kỳ vọng ba mã × 75 phiên.
+Ba database đều chạy PostgreSQL **17.12**. Hai database FULL/GAP ở **`0005_login_attempts`**; database kiểm âm ở **`0004`**. Backend sử dụng là bản dựng `main` **`8b8e987b418fe382237d929c5b08a66509e7312f`**; loader là nhánh T18 sau merge, SHA ghi riêng trong `loader_sha` của bằng chứng và trong báo cáo gửi DO. Hai trường `backend_sha` (cấp tệp và trong `transactions_api`) đều ghi `8b8e987b418fe382237d929c5b08a66509e7312f`.
 
-| Ca | Database | Thêm | Cập nhật | Giữ nguyên | Từ chối | Thiếu | Trạng thái | Khóa sau nạp |
+| Ca | Database | Revision | Thêm | Cập nhật | Giữ nguyên | Từ chối | Thiếu | Trạng thái | Khóa sau nạp |
 |---|---|---:|---:|---:|---:|---:|---|---:|
-| CSV-01 · FULL | `t18_t11_full` | 225 | 0 | 0 | 0 | 0 | `success` | 225 |
-| CSV-02 · Nhập lại FULL | `t18_t11_full` | 0 | 0 | 225 | 0 | 0 | `success` | 225 |
-| CSV-03 · GAP | `t18_t11_gap` | 224 | 0 | 0 | 0 | 1: AAPL/2026-10-05 | `partial` | 224 |
-| CSV-04 · RESTORE | `t18_t11_gap` | 1 | 0 | 0 | 0 | 0 | `success` | 225 |
+| CSV-01 · FULL | `t18_imp3_full` | `0005_login_attempts` | 225 | 0 | 0 | 0 | 0 | `success` | 225 |
+| CSV-02 · Nhập lại FULL | `t18_imp3_full` | `0005_login_attempts` | 0 | 0 | 225 | 0 | 0 | `success` | 225 |
+| CSV-03 · GAP | `t18_imp3_gap` | `0005_login_attempts` | 224 | 0 | 0 | 0 | 1: AAPL/2026-10-05 | `partial` | 224 |
+| CSV-04 · RESTORE | `t18_imp3_gap` | `0005_login_attempts` | 1 | 0 | 0 | 0 | 0 | `success` | 225 |
 
 Sau restore, toàn bộ tập khóa, giá đóng cửa và metadata khớp CSV FULL; giá AAPL ngày 2026-10-05 là **120.33 USD**, nguồn `fixture`, có cờ giả lập. Tất cả bốn lượt có 0 dòng từ chối. Mỗi kho có một dòng cho mỗi khóa mã–ngày.
 
-API T11 dùng database FULL, tài khoản QA riêng và danh mục `T18 deterministic QA`. Lần gửi đầu ghi đủ **12 giao dịch**; lần gửi lại dùng nguyên 12 khóa idempotency theo sequence và cả 12 phản hồi được đánh dấu replay. Đọc lại `GET /transactions` và `GET /holdings?as_of=2026-11-16` cho sequence 1–12 theo đúng ngày và thứ tự fixture, 12 giao dịch, tiền **8148.60 USD**, số lượng **30 AAPL, 9 GLD, 14 SPY**. Bằng chứng lưu portfolio ID và dữ liệu đọc lại, không lưu thông tin đăng nhập.
+API dùng database FULL, tài khoản QA riêng và danh mục `T18 deterministic QA`. Lần gửi đầu ghi đủ **12 giao dịch**; lần gửi lại dùng nguyên 12 khóa idempotency theo sequence và cả 12 phản hồi được đánh dấu replay. Đọc lại `GET /transactions` và `GET /holdings?as_of=2026-11-16` cho sequence 1–12 theo đúng ngày và thứ tự fixture, 12 giao dịch, tiền **8148.60 USD**, số lượng **30 AAPL, 9 GLD, 14 SPY**. Bằng chứng lưu portfolio ID và dữ liệu đọc lại, không lưu thông tin đăng nhập.
+
+| Ca kiểm âm | Database | Revision | Mã thoát | Kết quả |
+|---|---|---:|---:|---|
+| `import --scenario full-first` | `t18_imp3_v0004` | `0004` | 2 | Từ chối trước khi nạp; thông báo nêu `0004` khác head `0005_login_attempts`. |
+| `api` | `t18_imp3_v0004` | `0004` | 2 | Từ chối trước khi đăng nhập; không tạo user, session, portfolio hay giao dịch. |
+
+Sau hai lượt kiểm âm, `assets`, `price_history`, `price_sync_runs`, `users`, `sessions`, `portfolios` và `transactions` trong `t18_imp3_v0004` đều có **0 dòng**; `live-evidence.json` không đổi. Kiểm cú pháp `live_t11.py` và `oracle.py` đều thoát `0`; `oracle.py` vẫn so byte các fixture, đáp án và bảng đối chiếu với bản đã ghim.
 
 ### Điểm cấu hình nguồn giá giả lập cần TV2 cung cấp ở T17
 
-Ở T11 ghim, adapter Twelve Data mặc định gọi `https://api.twelvedata.com`; `TWELVE_DATA_API_KEY` chỉ đọc từ môi trường máy chủ. Không có biến cấu hình `base_url` trong `Settings`. Tuy vậy, dependency `provider_hooks()` của route quản trị có thể được thay bằng `ProviderHooks(transport=...)` trong harness tích hợp. Để chạy P-01–P-03 qua stack T17, TV2 cần cung cấp một điểm tiêm test-only cho dependency này (hoặc điểm cấu hình tương đương), transport mô phỏng trả ba body xác định trong [kịch bản nguồn giá](tai-hien.md), khóa API giả trong secret môi trường, và chặn egress tới Twelve Data thật. Transport cần ghi nhận URL/request đã nhận để chứng minh chỉ dùng mock. Nếu T17 không đóng gói harness/điểm tiêm đó, báo DO TV3 và DO TV2 là blocker trước khi chạy ba ca nguồn giá; không thể thay thế bằng việc chỉ đặt `TWELVE_DATA_API_KEY`.
+Ở backend `8b8e987`, adapter Twelve Data mặc định gọi `https://api.twelvedata.com`; `TWELVE_DATA_API_KEY` chỉ đọc từ môi trường máy chủ. Không có biến cấu hình `base_url` trong `Settings`. Tuy vậy, dependency `provider_hooks()` của route quản trị có thể được thay bằng `ProviderHooks(transport=...)` trong harness tích hợp. Để chạy P-01–P-03 qua stack T17, TV2 cần cung cấp một điểm tiêm test-only cho dependency này (hoặc điểm cấu hình tương đương), transport mô phỏng trả ba body xác định trong [kịch bản nguồn giá](tai-hien.md), khóa API giả trong secret môi trường, và chặn egress tới Twelve Data thật. Transport cần ghi nhận URL/request đã nhận để chứng minh chỉ dùng mock. Nếu T17 không đóng gói harness/điểm tiêm đó, báo DO TV3 và DO TV2 là blocker trước khi chạy ba ca nguồn giá; không thể thay thế bằng việc chỉ đặt `TWELVE_DATA_API_KEY`.
 
 - Chờ Leader ghim SHA/bộ SHA tích hợp chứa T09/T12/T15, T11/T14 và luồng UI T16.
 - Chờ bản dựng sạch T17 trên bộ SHA đó, hồ sơ image/migration và cách seed tài sản, lịch XNYS, nguồn giá mô phỏng. T17 `937e499d42a1bf11d5c58ef38ae52784bfee9f48` hiện thiếu ứng viên T11 `9b8afa14`, T15 `0c6c39a` và frontend phân tích tích hợp.

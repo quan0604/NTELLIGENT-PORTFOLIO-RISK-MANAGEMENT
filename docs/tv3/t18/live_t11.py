@@ -1,8 +1,12 @@
-"""Use the pinned T11 code to load T18 prices and transactions into PostgreSQL.
+"""Load T18 prices and transactions into PostgreSQL and write evidence.
 
-Run with the T11 backend virtualenv, and provide T18_T11_BACKEND,
+Run with the backend virtualenv, and provide T18_T11_BACKEND, T18_EVIDENCE_DIR,
 DATABASE_URL, SECRET_KEY, T18_QA_EMAIL, and T18_QA_PASSWORD in the environment.
-Credentials are read only from the environment and are never written to evidence.
+T18_BACKEND_SHA and T18_LOADER_SHA are optional overrides. Otherwise the backend
+build SHA is read from the VERSION configuration (packaged build) or git, and the
+loader SHA from git. Evidence is written only under T18_EVIDENCE_DIR, never over
+the pinned live-evidence.json. Credentials are read only from the environment and
+are never written to evidence.
 """
 
 from __future__ import annotations
@@ -10,6 +14,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
+import subprocess
 import sys
 from collections import Counter
 from csv import DictReader
@@ -19,29 +25,201 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent
+REPO_ROOT = ROOT.parents[2]
 FIXTURES = ROOT / "fixtures"
-EVIDENCE_PATH = ROOT / "live-evidence.json"
+EVIDENCE_FILENAME = "live-evidence.json"
 PRICE_FIELDS = ("symbol", "session_date", "close", "source")
+SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+
+
+class VerificationError(RuntimeError):
+    """A precondition failed before T18 data was touched."""
+
+
+def validate_sha(value: str, *, label: str) -> str:
+    normalized = value.strip().lower()
+    if not SHA_RE.fullmatch(normalized):
+        raise VerificationError(f"{label} phải là SHA 40 ký tự hex; nhận được {value!r}.")
+    return normalized
+
+
+def configured_sha(name: str) -> tuple[str, str] | None:
+    value = os.environ.get(name, "").strip()
+    if not value:
+        return None
+    return validate_sha(value, label=name), name
+
+
+def read_version_commit(path: Path) -> str | None:
+    if not path.is_file():
+        return None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        key, _, raw = line.partition(":")
+        if key.strip() == "commit":
+            candidate = raw.strip().lower()
+            if SHA_RE.fullmatch(candidate):
+                return candidate
+    return None
+
+
+def git_head(path: Path) -> str | None:
+    try:
+        completed = subprocess.run(
+            ["git", "-C", str(path), "rev-parse", "HEAD"],
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+    except OSError:
+        return None
+    if completed.returncode != 0:
+        return None
+    value = completed.stdout.strip().lower()
+    return value if SHA_RE.fullmatch(value) else None
+
+
+def resolve_backend_sha(backend: Path) -> tuple[str, str]:
+    configured = configured_sha("T18_BACKEND_SHA")
+    if configured is not None:
+        return configured
+    for version_path in (backend / "VERSION", backend.parent / "VERSION"):
+        commit = read_version_commit(version_path)
+        if commit:
+            return commit, "VERSION"
+    commit = git_head(backend) or git_head(REPO_ROOT)
+    if commit:
+        return commit, "git"
+    raise VerificationError(
+        "Không đọc được backend_sha. Đặt T18_BACKEND_SHA, hoặc chạy từ bản dựng có VERSION/git."
+    )
+
+
+def resolve_loader_sha() -> tuple[str, str]:
+    configured = configured_sha("T18_LOADER_SHA")
+    if configured is not None:
+        return configured
+    commit = git_head(REPO_ROOT)
+    if commit:
+        return commit, "git"
+    raise VerificationError(
+        "Không đọc được loader_sha. Đặt T18_LOADER_SHA, hoặc chạy từ bản sao git của T18."
+    )
+
+
+def evidence_directory() -> Path:
+    raw = os.environ.get("T18_EVIDENCE_DIR", "").strip()
+    if not raw:
+        raise VerificationError(
+            "Thiếu T18_EVIDENCE_DIR. Đặt thư mục bằng chứng T18 trước khi chạy; "
+            "script không ghi đè live-evidence.json đã ghim."
+        )
+    path = Path(raw).expanduser()
+    if not path.is_absolute():
+        path = (Path.cwd() / path).resolve()
+    if path.resolve() == ROOT:
+        raise VerificationError(
+            "T18_EVIDENCE_DIR không được trỏ vào docs/tv3/t18: đó là nơi giữ "
+            "live-evidence.json đã ghim. Chọn thư mục bằng chứng mới."
+        )
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def database_endpoint() -> str:
+    match = re.search(r"@([^/]+)/", os.environ.get("DATABASE_URL", ""))
+    return match.group(1) if match else "unknown"
+
+
+def backend_alembic_head(backend: Path) -> str:
+    try:
+        from alembic.config import Config as AlembicConfig
+        from alembic.script import ScriptDirectory
+    except ImportError as exc:
+        raise VerificationError(
+            "Thiếu Alembic trong môi trường chạy; cài backend theo lockfile trước."
+        ) from exc
+    ini_path = backend / "alembic.ini"
+    migrations = backend / "migrations"
+    if not ini_path.is_file() or not migrations.is_dir():
+        raise VerificationError(f"Backend {backend} thiếu alembic.ini hoặc migrations/.")
+    config = AlembicConfig(str(ini_path))
+    config.set_main_option("script_location", str(migrations.resolve()))
+    try:
+        head = ScriptDirectory.from_config(config).get_current_head()
+    except Exception as exc:
+        raise VerificationError(f"Không đọc được head Alembic của backend {backend}: {exc}") from exc
+    if not head:
+        raise VerificationError(f"Backend {backend} không có revision Alembic nào.")
+    return head
+
+
+def database_revision(db: Any) -> str:
+    from sqlalchemy import text
+
+    try:
+        return db.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+    except Exception as exc:
+        raise VerificationError(
+            "Không đọc được revision DB: bảng alembic_version thiếu hoặc có nhiều dòng. "
+            "Chạy 'alembic upgrade head' trên database trước."
+        ) from exc
+
+
+def require_backend_head(db: Any, backend: Path) -> tuple[str, str]:
+    """Refuse to load data unless the DB revision is the backend's Alembic head."""
+    from sqlalchemy import text
+
+    head = backend_alembic_head(backend)
+    revision = database_revision(db)
+    if revision != head:
+        database = db.execute(text("SELECT current_database()")).scalar_one()
+        raise VerificationError(
+            f"Từ chối nạp dữ liệu vào database '{database}': revision DB '{revision}' "
+            f"không khớp head Alembic '{head}' của backend đang chạy. "
+            "Chạy 'alembic upgrade head' trên backend đó trước khi nạp."
+        )
+    return revision, head
+
+
+def evidence_context(
+    *, backend_sha: str, backend_sha_source: str, loader_sha: str,
+    loader_sha_source: str, alembic_head: str,
+) -> dict[str, Any]:
+    return {
+        "backend_sha": backend_sha,
+        "backend_sha_source": backend_sha_source,
+        "loader_sha": loader_sha,
+        "loader_sha_source": loader_sha_source,
+        "migration_expected": alembic_head,
+        "database_host": database_endpoint(),
+        "secret_values_logged": False,
+    }
 
 
 def load_json(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def record_evidence(section: str, record: dict[str, Any]) -> None:
-    evidence = load_json(EVIDENCE_PATH) if EVIDENCE_PATH.exists() else {
-        "backend_sha": "9b8afa14d8bc89b36a949252e50c807e94f9480e",
-        "migration_expected": "0004",
-        "database_host": "127.0.0.1:5433",
-        "secret_values_logged": False,
-        "csv": {},
-    }
-    evidence[section] = record
-    EVIDENCE_PATH.write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+def record_evidence(section: str, record: dict[str, Any], context: dict[str, Any]) -> None:
+    path = evidence_directory() / EVIDENCE_FILENAME
+    evidence = load_json(path) if path.exists() else {"csv": {}}
+    evidence.update(context)
+    evidence.setdefault("csv", {})
+    if section == "csv":
+        evidence["csv"] = record
+    else:
+        evidence[section] = record
+    path.write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def t11_import(scenario: str) -> None:
-    backend = Path(os.environ["T18_T11_BACKEND"]).resolve()
+    backend_value = os.environ.get("T18_T11_BACKEND", "").strip()
+    if not backend_value:
+        raise VerificationError("Thiếu T18_T11_BACKEND: trỏ tới thư mục backend đang chạy.")
+    backend = Path(backend_value).resolve()
+    backend_sha, backend_sha_source = resolve_backend_sha(backend)
+    loader_sha, loader_sha_source = resolve_loader_sha()
     sys.path.insert(0, str(backend))
 
     from sqlalchemy import select, text
@@ -82,8 +260,7 @@ def t11_import(scenario: str) -> None:
 
     with factory() as db:
         database = db.execute(text("SELECT current_database()")).scalar_one()
-        migration = db.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-        assert migration == "0004", f"Expected migration 0004, found {migration}"
+        migration, alembic_head = require_backend_head(db, backend)
         before = read_prices(db, Asset, PriceHistory)
         if scenario != "gap-restore":
             report = run_csv_import(
@@ -177,6 +354,7 @@ def t11_import(scenario: str) -> None:
         record = {
             "database": database,
             "migration": migration,
+            "alembic_head": alembic_head,
             "scenario": scenario,
             "csv_file": "prices-repair.csv" if scenario == "gap-restore" else csv_name,
             "is_simulated": True,
@@ -190,10 +368,21 @@ def t11_import(scenario: str) -> None:
             "restored_AAPL_2026_10_05": after.get(("AAPL", "2026-10-05")),
         }
 
-    evidence = load_json(EVIDENCE_PATH) if EVIDENCE_PATH.exists() else {"csv": {}}
+    path = evidence_directory() / EVIDENCE_FILENAME
+    evidence = load_json(path) if path.exists() else {"csv": {}}
     csv_evidence = evidence.get("csv", {})
     csv_evidence[scenario] = record
-    record_evidence("csv", csv_evidence)
+    record_evidence(
+        "csv",
+        csv_evidence,
+        evidence_context(
+            backend_sha=backend_sha,
+            backend_sha_source=backend_sha_source,
+            loader_sha=loader_sha,
+            loader_sha_source=loader_sha_source,
+            alembic_head=alembic_head,
+        ),
+    )
     print(json.dumps(record, ensure_ascii=False, sort_keys=True))
 
 
@@ -227,7 +416,12 @@ def read_csv_prices(path: Path) -> dict[tuple[str, str], dict[str, Any]]:
 
 
 def t11_api() -> None:
-    backend = Path(os.environ["T18_T11_BACKEND"]).resolve()
+    backend_value = os.environ.get("T18_T11_BACKEND", "").strip()
+    if not backend_value:
+        raise VerificationError("Thiếu T18_T11_BACKEND: trỏ tới thư mục backend đang chạy.")
+    backend = Path(backend_value).resolve()
+    backend_sha, backend_sha_source = resolve_backend_sha(backend)
+    loader_sha, loader_sha_source = resolve_loader_sha()
     sys.path.insert(0, str(backend))
 
     from fastapi.testclient import TestClient
@@ -245,8 +439,7 @@ def t11_api() -> None:
     settings = get_settings()
     with session_factory_for(settings.require_database_url())() as db:
         database = db.execute(text("SELECT current_database()")).scalar_one()
-        migration = db.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-    assert migration == "0004", f"Expected migration 0004, found {migration}"
+        migration, alembic_head = require_backend_head(db, backend)
     email = os.environ["T18_QA_EMAIL"]
     password = os.environ["T18_QA_PASSWORD"]
     origin = "http://127.0.0.1:5173"
@@ -254,7 +447,9 @@ def t11_api() -> None:
     evidence: dict[str, Any] = {
         "database": database,
         "migration": migration,
-        "backend_sha": "9b8afa14d8bc89b36a949252e50c807e94f9480e",
+        "alembic_head": alembic_head,
+        "backend_sha": backend_sha,
+        "loader_sha": loader_sha,
         "credential_values_logged": False,
     }
 
@@ -342,7 +537,17 @@ def t11_api() -> None:
             "final_readback": final,
         })
 
-    record_evidence("transactions_api", evidence)
+    record_evidence(
+        "transactions_api",
+        evidence,
+        evidence_context(
+            backend_sha=backend_sha,
+            backend_sha_source=backend_sha_source,
+            loader_sha=loader_sha,
+            loader_sha_source=loader_sha_source,
+            alembic_head=alembic_head,
+        ),
+    )
     print(json.dumps({
         "portfolio_id": portfolio_id,
         "transactions": final["transaction_total"],
@@ -400,12 +605,17 @@ def main() -> None:
         help="Required for mode=import.",
     )
     args = parser.parse_args()
-    if args.mode == "import":
-        if args.scenario is None:
-            parser.error("mode=import requires --scenario")
-        t11_import(args.scenario)
-    else:
-        t11_api()
+    try:
+        evidence_directory()
+        if args.mode == "import":
+            if args.scenario is None:
+                parser.error("mode=import requires --scenario")
+            t11_import(args.scenario)
+        else:
+            t11_api()
+    except VerificationError as exc:
+        print(f"LỖI: {exc}", file=sys.stderr)
+        raise SystemExit(2) from None
 
 
 if __name__ == "__main__":
