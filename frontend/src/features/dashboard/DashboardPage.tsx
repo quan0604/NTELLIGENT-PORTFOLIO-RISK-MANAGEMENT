@@ -49,6 +49,7 @@ export function DashboardPage({ portfolioId, navigate }: {
           <h1 id="dashboard-title">Hiệu suất danh mục</h1>
           {portfolio && <p>{portfolio.name}</p>}
         </div>
+        <button className="button button-secondary" type="button" onClick={() => navigate(`/portfolios/${encodeURIComponent(portfolioId)}/risk`)}>Xem rủi ro</button>
         {!apiEnabled && portfolio && (
           <label className="dashboard-select">
             <span>Kịch bản mẫu</span>
