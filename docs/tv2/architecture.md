@@ -37,7 +37,7 @@ flowchart LR
 
 ## 2. Các lớp và quy tắc phụ thuộc
 
-| Lớp | Vị trí đề xuất | Trách nhiệm | Được phép gọi |
+| Lớp | Vị trí | Trách nhiệm | Được phép gọi |
 |---|---|---|---|
 | API | `backend/app/api/v1/` | Định tuyến, ràng buộc kiểu qua Pydantic, đọc phiên, kiểm tra CSRF, ánh xạ lỗi sang mã lỗi ổn định | Lớp nghiệp vụ |
 | Schema | `backend/app/schemas/` | Mô hình yêu cầu và phản hồi, khớp `openapi.yaml` | Không gọi lớp nào |
@@ -46,6 +46,44 @@ flowchart LR
 | Lưu trữ | `backend/app/db/` và `backend/migrations/` | Mô hình SQLAlchemy, phiên cơ sở dữ liệu, migration Alembic | PostgreSQL |
 | Tích hợp giá | `backend/app/market_data/` | Nạp CSV, adapter Twelve Data, ghi `price_history` và `price_sync_runs`. Adapter mạng nằm ở đây, tách khỏi `analytics/` | Lưu trữ, mạng |
 | Lõi chung | `backend/app/core/` | Cấu hình từ biến môi trường, băm mật khẩu, tạo phiên, mô hình lỗi, `request_id` | Không gọi lớp nghiệp vụ |
+
+**Sơ đồ phụ thuộc kỹ thuật.** Dùng sơ đồ luồng thay vì classDiagram vì các nút là gói module, không phải lớp; mũi tên là import có thật, đọc từ câu `import` trong từng gói.
+
+```mermaid
+flowchart TD
+    EP["Điểm vào: main.py, maintenance.py, cli.py"]
+    API["API: api/v1/ và api/deps.py, định tuyến và phiên"]
+    SCH["Schema: schemas/, mô hình yêu cầu và phản hồi"]
+    SVC["Nghiệp vụ: services/, quyền sở hữu và giao dịch"]
+    ENG["Engine: analytics/, kế toán, định giá, rủi ro"]
+    DB["Lưu trữ: db/, mô hình và phiên SQLAlchemy"]
+    MKT["Tích hợp giá: market_data/, nạp CSV và Twelve Data"]
+    CORE["Lõi chung: core/, cấu hình, lỗi, thời gian, bảo mật"]
+    EP --> API
+    EP --> SVC
+    EP --> MKT
+    EP --> DB
+    EP --> CORE
+    API --> SVC
+    API --> SCH
+    API --> DB
+    API --> CORE
+    SVC --> SCH
+    SVC --> ENG
+    SVC --> DB
+    SVC --> MKT
+    SVC --> CORE
+    MKT --> DB
+    MKT --> CORE
+    DB --> CORE
+```
+
+Ngoại lệ của quy tắc "phụ thuộc chỉ đi xuống" đọc được từ mã, không giấu:
+
+- API import trực tiếp lưu trữ: `api/deps.py:23-24`, `api/v1/admin.py:23`, `api/v1/analytics.py:20`, `api/v1/assets.py:11`, `api/v1/auth.py:25`, `api/v1/portfolios.py:14-15`, `api/v1/profile.py:16-17`, `api/v1/risk.py:19`, `api/v1/transactions.py:19-20`. Cột "Được phép gọi" của API chỉ ghi lớp nghiệp vụ.
+- Điểm vào gọi thẳng các tầng bên dưới: `cli.py:34-41` gọi lưu trữ, tích hợp giá và nghiệp vụ; `maintenance.py:25-26` gọi lưu trữ.
+- Lưu trữ đọc cấu hình từ lõi chung: `db/session.py:17`. Cột "Được phép gọi" của lưu trữ chỉ ghi PostgreSQL.
+- API, nghiệp vụ và tích hợp giá dùng lõi chung, còn nghiệp vụ dùng schema làm mô hình dữ liệu. Hai kiểu này không có trong cột "Được phép gọi"; được ghi nhận là hạ tầng và mô hình dùng chung.
 
 Quy tắc:
 
