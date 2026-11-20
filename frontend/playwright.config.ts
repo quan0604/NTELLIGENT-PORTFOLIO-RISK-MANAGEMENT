@@ -22,14 +22,16 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   timeout: 45_000,
-  reporter: [["list"], ["html", { open: "never" }]],
+  outputDir: process.env.IPRM_E2E_OUTPUT_DIR ?? "test-results",
+  reporter: [["list"], ["html", { open: "never", outputFolder: process.env.IPRM_E2E_HTML_REPORT ?? "playwright-report" }]],
   use: {
     ...devices["Desktop Chrome"],
     baseURL: baseUrl.origin,
     ignoreHTTPSErrors: true,
     serviceWorkers: "block",
-    // Captures during auth or transaction requests can include session secrets.
-    trace: "off",
+    // Trace chỉ bật khi cần điều tra (IPRM_E2E_TRACE=on); sau khi chạy phải khử cookie,
+    // CSRF và mật khẩu trong báo cáo/trace bằng e2e/sanitize-traces.ps1.
+    trace: process.env.IPRM_E2E_TRACE === "on" ? "on" : "off",
     screenshot: "off",
     video: "off",
   },

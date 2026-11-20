@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+﻿import { randomBytes, randomUUID } from "node:crypto";
 import { expect, test as base, type Page, type Response, type TestInfo } from "@playwright/test";
 
 interface Credentials {
@@ -26,21 +26,27 @@ export const seed = {
 
 export const test = base.extend<{ investor: Page }>({
   investor: async ({ page }, use) => {
-    const account: Credentials = {
-      email: `t16-${randomUUID()}@example.com`,
-      password: `Aa7!${randomBytes(18).toString("hex")}`,
-    };
-    await page.goto("/");
-    await page.getByRole("button", { name: "Đăng ký", exact: true }).click();
-    await page.getByLabel("Email", { exact: true }).fill(account.email);
-    await fillPassword(page, "#auth-password", account.password);
-    await fillPassword(page, "#auth-confirmation", account.password);
-    await page.getByRole("button", { name: "Tạo tài khoản", exact: true }).click();
-    await expect(page.getByRole("status").filter({ hasText: "Tạo tài khoản thành công." })).toBeVisible();
-    await signIn(page, account);
+    await newInvestor(page);
     await use(page);
   },
 });
+
+/** Tạo tài khoản thử nghiệm rồi đăng nhập; dùng cho fixture và cho ca dùng chung phiên. */
+export async function newInvestor(page: Page): Promise<Credentials> {
+  const account: Credentials = {
+    email: `t16-${randomUUID()}@example.com`,
+    password: `Aa7!${randomBytes(18).toString("hex")}`,
+  };
+  await page.goto("/");
+  await page.getByRole("button", { name: "Đăng ký", exact: true }).click();
+  await page.getByLabel("Email", { exact: true }).fill(account.email);
+  await fillPassword(page, "#auth-password", account.password);
+  await fillPassword(page, "#auth-confirmation", account.password);
+  await page.getByRole("button", { name: "Tạo tài khoản", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Tạo tài khoản thành công." })).toBeVisible();
+  await signIn(page, account);
+  return account;
+}
 
 async function fillPassword(page: Page, selector: string, password: string) {
   // Keep the credential out of Playwright's fill action description and call log.
@@ -72,16 +78,17 @@ export async function createPortfolio(page: Page, name: string) {
 
 type Trade =
   | { type: "deposit"; date: string; amount: string }
-  | { type: "buy" | "sell"; date: string; quantity: string; price: string; fee: string };
+  | { type: "withdrawal"; date: string; amount: string }
+  | { type: "buy" | "sell"; date: string; quantity: string; price: string; fee: string; symbol?: string };
 
 export async function fillTrade(page: Page, trade: Trade) {
   await page.getByRole("button", { name: "＋ Thêm giao dịch", exact: true }).click();
   await page.locator("#transaction-type").selectOption(trade.type);
   await page.locator("#transaction-date").fill(trade.date);
-  if (trade.type === "deposit") {
+  if (trade.type === "deposit" || trade.type === "withdrawal") {
     await page.locator("#transaction-amount").fill(trade.amount);
   } else {
-    await page.locator("#transaction-asset").selectOption(seed.symbol);
+    await page.locator("#transaction-asset").selectOption(trade.symbol ?? seed.symbol);
     await page.locator("#transaction-quantity").fill(trade.quantity);
     await page.locator("#transaction-price").fill(trade.price);
     await page.locator("#transaction-fee").fill(trade.fee);
