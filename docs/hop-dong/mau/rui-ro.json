@@ -6382,7 +6382,7 @@
         "missing_prices": [],
         "missing_prices_total": 0
       },
-      "ghi_chu": "Không có lịch sử giá trong ví dụ này nên chỉ số rủi ro chưa đủ mẫu; trọng tâm là cắt 20 mã. Danh mục có 21 mã, mỗi mã 1 cổ phiếu giá 100,00 tại as_of, không tiền mặt, NAV 2.100,00. Mã lớn nhất là 100/2100 = 4,7619 → 4.76. Tiền mặt 0 → 0.00. Hòa giá trị nên lấy M01 đến M20 theo thứ tự tăng dần, bỏ M21. Mã lớn nhất là M01 (hòa giá trị, mã tăng dần), tính lại bằng kịch bản 21 mã trong tinh_lai_rui_ro_t03.py, mục 6. Không có số liệu lấy từ fixture TV3 vì không có fixture 21 mã. Minh họa, không kiểm bằng fixture."
+      "ghi_chu": "Không có lịch sử giá trong ví dụ này nên chỉ số rủi ro chưa đủ mẫu; trọng tâm là cắt 20 mã. Danh mục có 21 mã, mỗi mã 1 cổ phiếu giá 100,00 tại as_of, không tiền mặt, NAV 2.100,00. Mã lớn nhất là 100/2100 = 4,7619 → 4.76. Tiền mặt 0 → 0.00. Hòa giá trị nên lấy M01 đến M20 theo thứ tự tăng dần, bỏ M21 (đây là danh sách `correlation.symbols`). Mã lớn nhất là M01 (hòa giá trị, mã tăng dần), tính lại bằng kịch bản 21 mã trong tinh_lai_rui_ro_t03.py, mục 6. Không có số liệu lấy từ fixture TV3 vì không có fixture 21 mã. Minh họa, không kiểm bằng fixture."
     },
     {
       "name": "Kỳ bắc qua cấp vốn lại: MDD không tính được vì NAV đầu kỳ bằng 0",
