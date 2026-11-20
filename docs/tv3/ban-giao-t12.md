@@ -5,7 +5,7 @@
 - Nhánh: `tv3/t12-dinh-gia-twr`.
 - Nền Accounting Engine T09 đã QA: `21705bcbeb48b711b57c89b10cb0d56a7f18d2a6`.
 - Nền lịch sử T03: `4cd79cc95c047852becad2f81d4dfc88e9384fcb` (mốc lịch sử, không phải quy ước `shortfall` hiện hành).
-- Quy ước `shortfall` đang áp dụng: `fce1c149c2f0e8942da269e03a7ec919edaa5990` — cập nhật tại [`ban-giao-t03.md:71`](ban-giao-t03.md#b6-hợp-đồng-lỗi-409-và-dữ-liệu-kèm-theo) mục **B6**; `insufficient_cash` tính bằng **USD**, `insufficient_quantity` tính bằng **đơn vị số lượng của mã trong `symbol`**.
+- Quy ước `shortfall` đang áp dụng: `fce1c149c2f0e8942da269e03a7ec919edaa5990` — cập nhật tại [`ban-giao-t03.md:71`](ban-giao-t03.md#b6--hợp-đồng-lỗi-409-và-dữ-liệu-kèm-theo) mục **B6**; `insufficient_cash` tính bằng **USD**, `insufficient_quantity` tính bằng **đơn vị số lượng của mã trong `symbol`**.
 - Bản nháp hợp đồng T11 được đọc: `82637f2`.
 - SHA nền của lượt sửa này: `22e50b8ab0f1483666eda242d74f1c8da0151975`.
 - SHA ứng viên QA được gửi trong báo cáo bàn giao cùng nhánh `tv3/t12-dinh-gia-twr`.

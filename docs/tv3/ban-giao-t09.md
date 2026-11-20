@@ -7,7 +7,7 @@
 | Branch triển khai | `tv3/t09-accounting-engine` |
 | Worktree | `C:\iprm-t09` |
 | SHA cơ sở lịch sử | `4cd79cc95c047852becad2f81d4dfc88e9384fcb` — T03 tại thời điểm bắt đầu T09 (mốc lịch sử, không phải quy ước `shortfall` hiện hành) |
-| Quy ước `shortfall` đang áp dụng | `fce1c149c2f0e8942da269e03a7ec919edaa5990` — cập nhật tại [`ban-giao-t03.md:71`](ban-giao-t03.md#b6-hợp-đồng-lỗi-409-và-dữ-liệu-kèm-theo) mục **B6**; `insufficient_cash` tính bằng **USD**, `insufficient_quantity` tính bằng **đơn vị số lượng của mã trong `symbol`** |
+| Quy ước `shortfall` đang áp dụng | `fce1c149c2f0e8942da269e03a7ec919edaa5990` — cập nhật tại [`ban-giao-t03.md:71`](ban-giao-t03.md#b6--hợp-đồng-lỗi-409-và-dữ-liệu-kèm-theo) mục **B6**; `insufficient_cash` tính bằng **USD**, `insufficient_quantity` tính bằng **đơn vị số lượng của mã trong `symbol`** |
 | SHA T09 đã QA trước lượt P04 | `ad8365e7d23483f795d9d3481942b4e04d9f8e8c` |
 | SHA nền đã QA trước lượt X1 | `f00a721999012dd882b341a7e3c5c4db3de7a709` |
 | T03 trên `main` | Chưa hợp nhất tại lúc bắt đầu T09; engine được triển khai trực tiếp trên SHA T03 nêu trên |
