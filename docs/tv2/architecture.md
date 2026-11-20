@@ -2,7 +2,7 @@
 
 Tài liệu này mô tả cách backend được tổ chức và dữ liệu đi từ giao diện đến cơ sở dữ liệu. Phạm vi theo [kế hoạch tổng](../../Ke_hoach_phan_cong/00_Ke_hoach_tong.md). Hợp đồng API nằm ở [openapi.yaml](../hop-dong/openapi.yaml), mô hình dữ liệu ở [erd.md](./erd.md).
 
-Trạng thái: **bản đầu của T02, chờ TV1 và TV3 rà**. Hiện chỉ `GET /api/v1/health` đã chạy. Mọi thứ còn lại là thiết kế để triển khai ở T05, T08, T11, T14 và T17.
+Trạng thái: **tài liệu mô tả hệ thống đã triển khai** (T05, T08, T11, T14 và bản đóng gói T17). Mục nào còn là thiết kế được ghi rõ ở đầu mục.
 
 ## 1. Bức tranh tổng thể
 
@@ -44,7 +44,7 @@ flowchart LR
 | Nghiệp vụ | `backend/app/services/` | Kiểm tra quyền sở hữu, mở giao dịch cơ sở dữ liệu, khóa danh mục, gọi engine, dựng phản hồi có trạng thái dữ liệu | Lưu trữ, engine, tích hợp giá |
 | Engine | `backend/app/analytics/` | **TV3 sở hữu.** Kế toán, định giá, TWR, rủi ro. Nhận dữ liệu qua tham số, trả kết quả `Decimal` | Không gọi gì ngoài thư viện chuẩn |
 | Lưu trữ | `backend/app/db/` và `backend/migrations/` | Mô hình SQLAlchemy, phiên cơ sở dữ liệu, migration Alembic | PostgreSQL |
-| Tích hợp giá | `backend/app/integrations/prices/` | Nạp CSV, adapter Twelve Data, ghi `price_history` và `price_sync_runs`. **Vị trí chờ TV3 xác nhận** vì README của `analytics/` yêu cầu tách adapter mạng khỏi module tính toán | Lưu trữ, mạng |
+| Tích hợp giá | `backend/app/market_data/` | Nạp CSV, adapter Twelve Data, ghi `price_history` và `price_sync_runs`. Adapter mạng nằm ở đây, tách khỏi `analytics/` | Lưu trữ, mạng |
 | Lõi chung | `backend/app/core/` | Cấu hình từ biến môi trường, băm mật khẩu, tạo phiên, mô hình lỗi, `request_id` | Không gọi lớp nghiệp vụ |
 
 Quy tắc:
@@ -107,7 +107,7 @@ Các loại khác (`deposit`, `withdrawal`, `fee`, `dividend`) nhận mọi ngà
 - Nạp và rút ngoài lịch XNYS là dòng vốn ngoài. Chúng giữ ngày gốc và được ghi nhận vào NAV ở phiên XNYS kế tiếp, nên `F_t` của phiên đó đã gồm chúng.
 - Phí và cổ tức là nội bộ, không phải dòng vốn (`F_t = 0`). Tác động tiền mặt của chúng cũng được tính vào NAV ở phiên XNYS kế tiếp.
 
-Thư viện `exchange_calendars` cung cấp lịch phiên, nên backend không tự giữ danh sách ngày nghỉ. Thư viện chưa có trong `backend/pyproject.toml`; T08 thêm khi triển khai. Tài liệu này chỉ ghi tên.
+Thư viện `exchange_calendars` cung cấp lịch phiên, nên backend không tự giữ danh sách ngày nghỉ. `backend/pyproject.toml` ghim `exchange-calendars==4.13.3`. Tài liệu này chỉ ghi tên.
 
 Kiểm tra này không thay thế việc phát lại. Một ngày hợp lệ vẫn có thể làm số dư âm ở mốc sự kiện sau đó, và khi đó trả 409 như trên. Kiểm tra số dư được thực hiện ở mỗi mốc sự kiện theo `(trade_date, sequence)`, và `details[].trade_date` của 409 là ngày gốc của sự kiện gây âm.
 
@@ -238,9 +238,9 @@ Mọi lỗi dùng một hình dạng, kể cả lỗi kiểm tra dữ liệu c�
 |---|---|---|
 | Phát triển | Vite (cổng 5173) chuyển `/api` sang Uvicorn (cổng 8000), PostgreSQL chạy riêng | Xem [huong-dan-chay-dev.md](./huong-dan-chay-dev.md). |
 | Kiểm thử | Pytest với PostgreSQL thật cho ca khóa đồng thời và ràng buộc | Ca không cần cơ sở dữ liệu vẫn chạy được trên sườn hiện tại. |
-| Demo (T17) | Docker Compose: Nginx, backend, frontend build, PostgreSQL, HTTPS | Thực hiện ở tuần 11–12. |
+| Demo (T17) | Docker Compose: Nginx, backend, frontend build, PostgreSQL, HTTPS | Đã triển khai; xem [trien-khai.md](./trien-khai.md). |
 
-Biến cấu hình dự kiến: `SECRET_KEY`, `DATABASE_URL`, `SESSION_IDLE_MINUTES`, `SESSION_ABSOLUTE_HOURS`, `COOKIE_SECURE`, `LOGIN_MAX_ATTEMPTS`, `LOGIN_LOCK_MINUTES`, `ALLOWED_ORIGINS`, `TWELVE_DATA_API_KEY`. Mẫu ở `backend/.env.example`.
+Biến cấu hình: `SECRET_KEY`, `DATABASE_URL`, `SESSION_IDLE_MINUTES`, `SESSION_ABSOLUTE_HOURS`, `COOKIE_SECURE`, `LOGIN_MAX_ATTEMPTS`, `LOGIN_LOCK_MINUTES`, `ALLOWED_ORIGINS`, `TWELVE_DATA_API_KEY`. Mẫu ở `backend/.env.example`. Bản đóng gói (Compose) thêm: `WEB_CONCURRENCY` (mặc định 2), `LOGIN_HASH_CONCURRENCY` (mặc định 1), `FORWARDED_ALLOW_IPS` (mặc định bằng `IPRM_API_SUBNET`), `IPRM_API_SUBNET` (mặc định `10.88.0.0/24`), `EDGE_HTTP_PORT` (mặc định 8080), `EDGE_HTTPS_PORT` (mặc định 8443), `EDGE_HSTS_MAX_AGE` (mặc định 0, tắt). Mẫu ở `deploy/.env.example`; giá trị mặc định ở `deploy/compose.yaml`.
 
 ## 8. Việc để sau T02
 

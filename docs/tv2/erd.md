@@ -18,9 +18,9 @@ erDiagram
 
     users {
         uuid id PK
-        text email UK "duy nhất không phân biệt hoa thường"
+        varchar254 email UK "duy nhất không phân biệt hoa thường"
         text password_hash "Argon2id"
-        text display_name
+        varchar100 display_name
         text role "user | admin"
         bool is_active
         int failed_login_count
@@ -83,8 +83,8 @@ erDiagram
         numeric amount
         numeric fee
         text note
-        text idempotency_key "thiết kế, nullable"
-        text request_fingerprint "thiết kế, nullable"
+        text idempotency_key "nullable, từ migration 0002"
+        text request_fingerprint "nullable, từ migration 0002"
         uuid created_by FK
         timestamptz created_at
     }
@@ -140,7 +140,7 @@ erDiagram
 | Cột | Kiểu | Ràng buộc và ý nghĩa |
 |---|---|---|
 | `id` | `uuid` | Khóa chính. |
-| `email` | `text` | `UNIQUE` trên `lower(email)`. Chuẩn hóa chữ thường khi lưu. |
+| `email` | `varchar(254)` | `UNIQUE` trên `lower(email)`. Chuẩn hóa chữ thường khi lưu. |
 | `password_hash` | `text` | Chuỗi Argon2id. Không bao giờ trả ra API. |
 | `display_name` | `varchar(100)` | Tên hiển thị. |
 | `role` | `varchar(16)` | `CHECK (role IN ('user','admin'))`, mặc định `user`. |
@@ -210,8 +210,8 @@ Sổ giao dịch, **chỉ thêm**, không sửa tại chỗ trong bản cốt l�
 | `type` | `deposit`, `withdrawal`, `buy`, `sell`, `fee`, `dividend`. |
 | `asset_id` | Khóa ngoại tới `assets`. |
 | `quantity`, `price`, `amount`, `fee` | `NUMERIC(24,8)`. Không dùng `float`. API giới hạn chặt hơn cột: `quantity` tối đa 6 chữ số thập phân, `price` 4, `amount` 2, `fee` 2, phần nguyên tối đa 12 chữ số. Cột giữ được cả hai. Cột `NUMERIC(24,8)` rộng hơn giới hạn API để chừa chỗ cho thay đổi sau; API chặt hơn cột là chủ đích. |
-| `idempotency_key` | **Thiết kế, nullable.** Khóa do header `Idempotency-Key` gửi lên, 8–64 ký tự `[A-Za-z0-9_-]`. `UNIQUE (portfolio_id, idempotency_key)` dạng chỉ mục từng phần với `WHERE idempotency_key IS NOT NULL`, nên giao dịch không gửi khóa không bị ràng buộc. |
-| `request_fingerprint` | **Thiết kế, nullable.** Băm của nội dung yêu cầu đã chuẩn hóa, lưu cùng `idempotency_key`. Cùng khóa, cùng băm: trả kết quả cũ (201, `Idempotent-Replayed: true`). Cùng khóa, khác băm: 409 `idempotency_key_reused`. |
+| `idempotency_key` | **Nullable, có từ migration 0002.** Khóa do header `Idempotency-Key` gửi lên, 8–64 ký tự `[A-Za-z0-9_-]`. `UNIQUE (portfolio_id, idempotency_key)` dạng chỉ mục từng phần với `WHERE idempotency_key IS NOT NULL`, nên giao dịch không gửi khóa không bị ràng buộc. |
+| `request_fingerprint` | **Nullable, có từ migration 0002.** Băm của nội dung yêu cầu đã chuẩn hóa, lưu cùng `idempotency_key`. Cùng khóa, cùng băm: trả kết quả cũ (201, `Idempotent-Replayed: true`). Cùng khóa, khác băm: 409 `idempotency_key_reused`. |
 
 Hai cột `idempotency_key` và `request_fingerprint` và chỉ mục trên đã có trong migration `0002` (T08), khớp mô hình `Transaction` trong `backend/app/db/models.py`.
 
@@ -243,7 +243,7 @@ Không có cột "số dư" hay "số lượng nắm giữ" trong bảng này. S
 
 Một dòng cho mỗi lần đồng bộ hoặc nạp CSV: nguồn, số bản ghi cập nhật, số bản ghi bị từ chối, danh sách mã/ngày thiếu (`missing`) và lỗi gần nhất. Cho phép chạy lại khi `failed` hoặc `partial`.
 
-`requested_start` và `requested_end` là khoảng ngày phiên yêu cầu của lần gọi API, cho phép `NULL`, và luôn `NULL` với nạp CSV. Hai cột này do T11 thêm bằng migration mới, chưa có trong migration 0002.
+`requested_start` và `requested_end` là khoảng ngày phiên yêu cầu của lần gọi API, cho phép `NULL`, và luôn `NULL` với nạp CSV. Hai cột này được thêm bởi migration `0004_price_sync_window` (T11), sau migration 0002.
 
 ### `audit_logs`
 
