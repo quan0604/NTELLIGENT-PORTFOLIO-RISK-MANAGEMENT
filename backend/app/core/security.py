@@ -49,6 +49,16 @@ def hash_session_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
+def login_attempt_key(secret_key: str, email: str) -> bytes:
+    """Khóa HMAC-SHA256 (32 byte) cho bộ đếm đăng nhập sai của một email.
+
+    Email được chuẩn hóa (bỏ khoảng trắng hai đầu, chữ thường) trước khi băm, đúng quy tắc của
+    ``services.auth.normalize_email``. Không lưu email dạng rõ; đổi SECRET_KEY làm khóa cũ vô hiệu.
+    """
+    normalized = email.strip().lower()
+    return hmac.new(secret_key.encode("utf-8"), normalized.encode("utf-8"), hashlib.sha256).digest()
+
+
 def csrf_token_for(secret_key: str, session_id: str) -> str:
     """CSRF token = HMAC-SHA256(SECRET_KEY, session_id), base64 an toàn cho URL, không lưu DB."""
     digest = hmac.new(secret_key.encode("utf-8"), session_id.encode("utf-8"), hashlib.sha256).digest()

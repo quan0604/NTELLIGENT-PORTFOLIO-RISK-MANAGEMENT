@@ -42,7 +42,7 @@ class ApiError(Exception):
         code: str,
         message: str,
         *,
-        details: list[dict[str, str]] | None = None,
+        details: list[dict[str, Any]] | None = None,
         retry_after_seconds: int | None = None,
     ) -> None:
         super().__init__(code)
@@ -61,7 +61,7 @@ def error_body(
     code: str,
     message: str,
     request_id: str,
-    details: list[dict[str, str]] | None = None,
+    details: list[dict[str, Any]] | None = None,
     retry_after_seconds: int | None = None,
 ) -> dict[str, Any]:
     error: dict[str, Any] = {
@@ -81,6 +81,7 @@ FIELD_MESSAGES: dict[tuple[str, str], str] = {
     ("password", "too_short"): "Mật khẩu cần tối thiểu 10 ký tự.",
     ("password", "too_long"): "Mật khẩu tối đa 128 ký tự.",
     ("password", "same_as_email"): "Mật khẩu không được trùng email.",
+    ("limit", "out_of_range"): "Giới hạn từ 1 đến 100.",  # GET /admin/price-sync-runs (mẫu dinh-gia.json)
     ("display_name", "too_long"): "Tên hiển thị tối đa 100 ký tự.",
     ("display_name", "invalid_format"): "Tên hiển thị không được để trống.",
     ("name", "required"): "Tên danh mục là bắt buộc.",
@@ -90,6 +91,13 @@ FIELD_MESSAGES: dict[tuple[str, str], str] = {
     ("loss_tolerance_pct", "out_of_range"): "Mức tổn thất chấp nhận từ 0 đến 100.",
     ("loss_tolerance_pct", "invalid_format"): "Mức tổn thất chấp nhận là một số, ví dụ 20.00.",
     ("body", "required"): "Cần ít nhất một trường để sửa.",
+    ("quantity", "too_many_decimals"): "Số lượng tối đa 6 chữ số sau dấu thập phân.",
+    ("price", "too_many_decimals"): "Đơn giá tối đa 4 chữ số sau dấu thập phân.",
+    ("amount", "too_many_decimals"): "Số tiền tối đa 2 chữ số sau dấu thập phân.",
+    ("fee", "too_many_decimals"): "Phí tối đa 2 chữ số sau dấu thập phân.",
+    ("symbol", "unknown_symbol"): "Mã chứng khoán không có trong danh mục.",
+    ("trade_date", "in_future"): "Ngày giao dịch không được sau hôm nay theo giờ New York.",
+    ("trade_date", "non_trading_session"): "Lệnh mua hoặc bán chỉ nhận trong phiên giao dịch.",
 }
 
 GENERIC_MESSAGES: dict[str, str] = {
@@ -101,6 +109,10 @@ GENERIC_MESSAGES: dict[str, str] = {
     "invalid_choice": "Lựa chọn không hợp lệ.",
     "unknown_field": "Trường này không được phép.",
     "invalid_characters": "Giá trị chứa ký tự không hợp lệ.",
+    "too_many_decimals": "Giá trị có quá nhiều chữ số sau dấu thập phân.",
+    "unknown_symbol": "Mã chứng khoán không có trong danh mục.",
+    "in_future": "Ngày không được sau hôm nay theo giờ New York.",
+    "non_trading_session": "Ngày này không phải phiên giao dịch.",
 }
 
 # Loại lỗi của Pydantic (hoặc PydanticCustomError) sang mã chi tiết của hợp đồng.
@@ -121,11 +133,16 @@ PYDANTIC_CODES: dict[str, str] = {
     "literal_error": "invalid_choice",
     "enum": "invalid_choice",
     "invalid_characters": "invalid_characters",
+    "too_many_decimals": "too_many_decimals",
+    "unknown_symbol": "unknown_symbol",
+    "in_future": "in_future",
+    "non_trading_session": "non_trading_session",
 }
 
 
 def _field_of(loc: tuple[Any, ...]) -> str:
-    if len(loc) >= 2 and loc[0] == "body" and isinstance(loc[1], str):
+    # Tham số truy vấn và header (limit, as_of, Idempotency-Key) báo đúng tên trường.
+    if len(loc) >= 2 and loc[0] in ("body", "query", "header") and isinstance(loc[1], str):
         return loc[1]
     return "body"
 

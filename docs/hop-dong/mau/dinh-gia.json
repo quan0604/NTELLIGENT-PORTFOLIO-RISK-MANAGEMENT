@@ -99,7 +99,7 @@
       "name": "Định giá: chỉ còn tiền mặt, đã bán hết DEMO",
       "operationId": "getValuation",
       "status": 200,
-      "ghi_chu": "Kịch bản B tại 15/10 sau khi bán nốt 3 DEMO giá 120 phí 0. Tiền mặt 737 + 360 = 1.097,00. Lãi đã thực hiện 38,20 + (360 − 301,20) = 97,00. Không còn vị thế nên không dùng giá.",
+      "ghi_chu": "Kịch bản B tại 15/10 sau khi bán nốt 3 DEMO giá 120 phí 0. Tiền mặt 737 + 360 = 1.097,00. Lãi đã thực hiện 38,20 + (360 − 301,20) = 97,00. Không còn vị thế nên không dùng giá. Kịch bản này độc lập với ví dụ “NAV về 0 sau khi rút hết” cùng ngày 15/10: hai ví dụ không cùng một chuỗi giao dịch.",
       "response": {
         "portfolio_id": "c7a1e9f2-3b4d-4e5f-8a6b-9c0d1e2f3a44",
         "currency": "USD",
@@ -122,7 +122,7 @@
       "name": "Định giá: NAV về 0 sau khi rút hết",
       "operationId": "getValuation",
       "status": 200,
-      "ghi_chu": "Kịch bản B tại 15/10 sau khi rút 1.097,00. NAV = 1.097 − 1.097 = 0. Đã có giao dịch nên trạng thái là ok, không phải no_data. Chưa có vị thế. Lãi đã thực hiện 97,00 vẫn còn.",
+      "ghi_chu": "Kịch bản B tại 15/10 sau khi rút 1.097,00. NAV = 1.097 − 1.097 = 0. Đã có giao dịch nên trạng thái là ok, không phải no_data. Chưa có vị thế. Lãi đã thực hiện 97,00 vẫn còn. Kịch bản này độc lập với ví dụ “chỉ còn tiền mặt, đã bán hết DEMO” cùng ngày 15/10: hai ví dụ không cùng một chuỗi giao dịch.",
       "response": {
         "portfolio_id": "c7a1e9f2-3b4d-4e5f-8a6b-9c0d1e2f3a44",
         "currency": "USD",
@@ -842,7 +842,7 @@
       "name": "Phân bổ: NAV về 0 sau khi rút hết",
       "operationId": "getAllocation",
       "status": 200,
-      "ghi_chu": "Kịch bản B tại 15/10 sau khi rút 1.097,00. Đã có giao dịch nên trạng thái là ok. NAV là \"0.00\" nên mọi tỷ trọng là null, items rỗng.",
+      "ghi_chu": "Kịch bản B tại 15/10 sau khi rút 1.097,00. Đã có giao dịch nên trạng thái là ok. NAV là \"0.00\" nên mọi tỷ trọng là null, items rỗng. Kịch bản này độc lập với ví dụ “chỉ còn tiền mặt, đã bán hết DEMO” cùng ngày 15/10: hai ví dụ không cùng một chuỗi giao dịch.",
       "response": {
         "portfolio_id": "c7a1e9f2-3b4d-4e5f-8a6b-9c0d1e2f3a44",
         "currency": "USD",
@@ -869,7 +869,7 @@
       "name": "Phân bổ: chỉ còn tiền mặt",
       "operationId": "getAllocation",
       "status": 200,
-      "ghi_chu": "Kịch bản B tại 15/10 sau khi bán nốt DEMO. Tiền mặt 1.097,00 chiếm 100%.",
+      "ghi_chu": "Kịch bản B tại 15/10 sau khi bán nốt DEMO. Tiền mặt 1.097,00 chiếm 100%. Kịch bản này độc lập với ví dụ “NAV về 0 sau khi rút hết” cùng ngày 15/10: hai ví dụ không cùng một chuỗi giao dịch.",
       "response": {
         "portfolio_id": "c7a1e9f2-3b4d-4e5f-8a6b-9c0d1e2f3a44",
         "currency": "USD",
@@ -1268,6 +1268,34 @@
       }
     },
     {
+      "name": "Chạy đồng bộ: ngày không phải phiên XNYS",
+      "operationId": "adminStartPriceSync",
+      "status": 422,
+      "nghiep_vu": true,
+      "request": {
+        "symbols": [
+          "SPY"
+        ],
+        "start": "2026-09-07",
+        "end": "2026-10-15"
+      },
+      "ghi_chu": "Thân yêu cầu hợp lệ theo schema. 2026-09-07 là ngày Lao động ở Mỹ, không phải phiên XNYS, nên start bị từ chối ở trường start.",
+      "response": {
+        "error": {
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
+          "details": [
+            {
+              "field": "start",
+              "code": "not_xnys_session",
+              "message": "Ngày không phải phiên XNYS trong lịch."
+            }
+          ],
+          "request_id": "req_01JCAAAAD10"
+        }
+      }
+    },
+    {
       "name": "Chạy đồng bộ: mã không có trong danh mục",
       "operationId": "adminStartPriceSync",
       "status": 422,
@@ -1294,6 +1322,34 @@
           "request_id": "req_01JCAAAAD9"
         }
       }
+    },
+    {
+      "name": "Chạy đồng bộ: khóa API trong thân",
+      "operationId": "adminStartPriceSync",
+      "status": 422,
+      "request": {
+        "symbols": [
+          "SPY"
+        ],
+        "start": "2026-09-01",
+        "end": "2026-10-15",
+        "api_key": "gia-tri-khong-phai-khoa"
+      },
+      "response": {
+        "error": {
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
+          "details": [
+            {
+              "field": "api_key",
+              "code": "unknown_field",
+              "message": "Trường này không được phép."
+            }
+          ],
+          "request_id": "req_01JCAAAAD10"
+        }
+      },
+      "ghi_chu": "Thân có trường api_key, không thuộc hợp đồng. Trả 422 unknown_field ở đúng trường api_key. Khóa Twelve Data không bao giờ đọc từ thân, chỉ đọc từ cấu hình máy chủ. Không tạo lần chạy và không gọi nhà cung cấp."
     },
     {
       "name": "Hiệu suất 1M: giá thiếu rồi xuất hiện lại",

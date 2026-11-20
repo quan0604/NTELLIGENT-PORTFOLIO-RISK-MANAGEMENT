@@ -2,6 +2,11 @@ export interface ApiErrorDetail {
   field?: string;
   code: string;
   message: string;
+  transaction_id?: string | null;
+  sequence?: number | null;
+  trade_date?: string;
+  shortfall?: string;
+  symbol?: string;
 }
 
 interface ApiErrorPayload {
@@ -38,6 +43,12 @@ export interface ApiRequestOptions {
   body?: unknown;
   csrfToken?: string | null;
   signal?: AbortSignal;
+  idempotencyKey?: string;
+}
+
+export interface ApiResponseMetadata<T> {
+  data: T;
+  headers: Headers;
 }
 
 function dispatch(name: string, detail: unknown): void {
@@ -56,10 +67,10 @@ async function readError(response: Response): Promise<ApiError> {
   return new ApiError(response.status, payload?.error);
 }
 
-export async function apiRequest<T>(
+export async function apiRequestWithMetadata<T>(
   path: string,
   options: ApiRequestOptions = {},
-): Promise<T> {
+): Promise<ApiResponseMetadata<T>> {
   const method = options.method ?? "GET";
   const headers = new Headers();
   if (options.body !== undefined) {
@@ -67,6 +78,9 @@ export async function apiRequest<T>(
   }
   if (options.csrfToken) {
     headers.set("X-CSRF-Token", options.csrfToken);
+  }
+  if (options.idempotencyKey) {
+    headers.set("Idempotency-Key", options.idempotencyKey);
   }
 
   const response = await fetch(`/api/v1${path}`, {
@@ -93,9 +107,17 @@ export async function apiRequest<T>(
   }
 
   if (response.status === 204) {
-    return undefined as T;
+    return { data: undefined as T, headers: response.headers };
   }
-  return (await response.json()) as T;
+  return { data: (await response.json()) as T, headers: response.headers };
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: ApiRequestOptions = {},
+): Promise<T> {
+  const response = await apiRequestWithMetadata<T>(path, options);
+  return response.data;
 }
 
 export function fieldErrorsFrom(error: unknown): Record<string, string> {

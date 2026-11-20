@@ -18,9 +18,9 @@ erDiagram
 
     users {
         uuid id PK
-        text email UK "duy nhất không phân biệt hoa thường"
+        varchar254 email UK "duy nhất không phân biệt hoa thường"
         text password_hash "Argon2id"
-        text display_name
+        varchar100 display_name
         text role "user | admin"
         bool is_active
         int failed_login_count
@@ -83,8 +83,8 @@ erDiagram
         numeric amount
         numeric fee
         text note
-        text idempotency_key "thiết kế, nullable"
-        text request_fingerprint "thiết kế, nullable"
+        text idempotency_key "nullable, từ migration 0002"
+        text request_fingerprint "nullable, từ migration 0002"
         uuid created_by FK
         timestamptz created_at
     }
@@ -125,6 +125,12 @@ erDiagram
         text request_id
         jsonb details
     }
+    login_attempts {
+        bytea32 key_hash PK "HMAC-SHA256(SECRET_KEY, email chuẩn hóa)"
+        int failed_count
+        timestamptz locked_until
+        timestamptz updated_at
+    }
 ```
 
 ## 2. Mô tả bảng
@@ -134,12 +140,12 @@ erDiagram
 | Cột | Kiểu | Ràng buộc và ý nghĩa |
 |---|---|---|
 | `id` | `uuid` | Khóa chính. |
-| `email` | `text` | `UNIQUE` trên `lower(email)`. Chuẩn hóa chữ thường khi lưu. |
+| `email` | `varchar(254)` | `UNIQUE` trên `lower(email)`. Chuẩn hóa chữ thường khi lưu. |
 | `password_hash` | `text` | Chuỗi Argon2id. Không bao giờ trả ra API. |
 | `display_name` | `varchar(100)` | Tên hiển thị. |
 | `role` | `varchar(16)` | `CHECK (role IN ('user','admin'))`, mặc định `user`. |
 | `is_active` | `boolean` | Tài khoản bị vô hiệu không đăng nhập được. |
-| `failed_login_count`, `locked_until` | `int`, `timestamptz` | Giới hạn đăng nhập sai. Đăng nhập đúng thì đặt lại về 0. |
+| `failed_login_count`, `locked_until` | `int`, `timestamptz` | Giới hạn đăng nhập sai của tài khoản có thật đang hoạt động. Đăng nhập đúng thì đặt lại về 0. Email chưa đăng ký và tài khoản bị vô hiệu hóa dùng bảng `login_attempts`. |
 
 ### `sessions`
 
@@ -204,10 +210,10 @@ Sổ giao dịch, **chỉ thêm**, không sửa tại chỗ trong bản cốt l�
 | `type` | `deposit`, `withdrawal`, `buy`, `sell`, `fee`, `dividend`. |
 | `asset_id` | Khóa ngoại tới `assets`. |
 | `quantity`, `price`, `amount`, `fee` | `NUMERIC(24,8)`. Không dùng `float`. API giới hạn chặt hơn cột: `quantity` tối đa 6 chữ số thập phân, `price` 4, `amount` 2, `fee` 2, phần nguyên tối đa 12 chữ số. Cột giữ được cả hai. Cột `NUMERIC(24,8)` rộng hơn giới hạn API để chừa chỗ cho thay đổi sau; API chặt hơn cột là chủ đích. |
-| `idempotency_key` | **Thiết kế, nullable.** Khóa do header `Idempotency-Key` gửi lên, 8–64 ký tự `[A-Za-z0-9_-]`. `UNIQUE (portfolio_id, idempotency_key)` dạng chỉ mục từng phần với `WHERE idempotency_key IS NOT NULL`, nên giao dịch không gửi khóa không bị ràng buộc. |
-| `request_fingerprint` | **Thiết kế, nullable.** Băm của nội dung yêu cầu đã chuẩn hóa, lưu cùng `idempotency_key`. Cùng khóa, cùng băm: trả kết quả cũ (201, `Idempotent-Replayed: true`). Cùng khóa, khác băm: 409 `idempotency_key_reused`. |
+| `idempotency_key` | **Nullable, có từ migration 0002.** Khóa do header `Idempotency-Key` gửi lên, 8–64 ký tự `[A-Za-z0-9_-]`. `UNIQUE (portfolio_id, idempotency_key)` dạng chỉ mục từng phần với `WHERE idempotency_key IS NOT NULL`, nên giao dịch không gửi khóa không bị ràng buộc. |
+| `request_fingerprint` | **Nullable, có từ migration 0002.** Băm của nội dung yêu cầu đã chuẩn hóa, lưu cùng `idempotency_key`. Cùng khóa, cùng băm: trả kết quả cũ (201, `Idempotent-Replayed: true`). Cùng khóa, khác băm: 409 `idempotency_key_reused`. |
 
-Hai cột `idempotency_key` và `request_fingerprint` và chỉ mục trên là **thiết kế**. Migration do T08 viết, chưa có trong `backend/migrations/`.
+Hai cột `idempotency_key` và `request_fingerprint` và chỉ mục trên đã có trong migration `0002` (T08), khớp mô hình `Transaction` trong `backend/app/db/models.py`.
 
 Ràng buộc `CHECK` theo loại, để cơ sở dữ liệu tự chặn dữ liệu sai dù API có lỗi:
 
@@ -237,11 +243,24 @@ Không có cột "số dư" hay "số lượng nắm giữ" trong bảng này. S
 
 Một dòng cho mỗi lần đồng bộ hoặc nạp CSV: nguồn, số bản ghi cập nhật, số bản ghi bị từ chối, danh sách mã/ngày thiếu (`missing`) và lỗi gần nhất. Cho phép chạy lại khi `failed` hoặc `partial`.
 
-`requested_start` và `requested_end` là khoảng ngày phiên yêu cầu của lần gọi API, cho phép `NULL`, và luôn `NULL` với nạp CSV. Hai cột này do T11 thêm bằng migration mới, chưa có trong migration 0002.
+`requested_start` và `requested_end` là khoảng ngày phiên yêu cầu của lần gọi API, cho phép `NULL`, và luôn `NULL` với nạp CSV. Hai cột này được thêm bởi migration `0004_price_sync_window` (T11), sau migration 0002.
 
 ### `audit_logs`
 
 Nhật ký vận hành, chỉ thêm. `actor_user_id` dùng `ON DELETE SET NULL` để nhật ký còn lại khi tài khoản bị xóa. Cột `details` không chứa mật khẩu, mã phiên hay token.
+
+### `login_attempts`
+
+Bộ đếm đăng nhập sai cho email chưa đăng ký và tài khoản bị vô hiệu hóa (migration `0005`). Tài khoản có thật đang hoạt động vẫn dùng `users.failed_login_count` và `users.locked_until`.
+
+| Cột | Kiểu | Ràng buộc và ý nghĩa |
+|---|---|---|
+| `key_hash` | `bytea` | Khóa chính, 32 byte = HMAC-SHA256(`SECRET_KEY`, email chuẩn hóa). Không lưu email dạng rõ; đổi `SECRET_KEY` làm khóa cũ vô hiệu. |
+| `failed_count` | `int` | `CHECK (failed_count >= 0)`. Đạt `LOGIN_MAX_ATTEMPTS` thì đặt `locked_until`. |
+| `locked_until` | `timestamptz` | `NULL` khi không khóa. Hết thời gian khóa thì bộ đếm về 0. |
+| `updated_at` | `timestamptz` | Lần ghi gần nhất; chỉ mục `ix_login_attempts_updated_at` cho lệnh dọn. |
+
+Lệnh `python -m app.maintenance purge-login-attempts` xóa dòng đã hết khóa, hoặc không khóa và `updated_at` cũ hơn `LOGIN_LOCK_MINUTES`.
 
 ## 3. Quy tắc quyền sở hữu
 
@@ -255,6 +274,7 @@ Chủ sở hữu duy nhất của dữ liệu tài chính là `portfolios.user_i
 | Dữ liệu phân tích (NAV, TWR, phân bổ, rủi ro) | Không lưu. Tính từ `transactions` và `price_history` của danh mục | Chủ danh mục | Không ghi |
 | `assets`, `price_history` | Dùng chung, không thuộc người dùng | Mọi người dùng đã đăng nhập | Chỉ quản trị viên hoặc tác vụ đồng bộ |
 | `price_sync_runs`, `audit_logs` | Hệ thống | Chỉ quản trị viên | Chỉ hệ thống |
+| `login_attempts` | Hệ thống (khóa HMAC của email, không lưu email) | Chỉ hệ thống | Chỉ hệ thống |
 
 Quy tắc áp dụng ở mọi endpoint có `portfolio_id`:
 

@@ -14,6 +14,7 @@ from app.api.deps import (
     client_ip,
     clear_session_cookie,
     enforce_allowed_origin,
+    login_slot,
     set_session_cookie,
     user_agent,
 )
@@ -64,16 +65,19 @@ def login_user(
     now: Now,
     _origin: Origin,
 ) -> AuthSessionOut:
-    outcome = auth_service.login(
-        db,
-        settings=settings,
-        email=body.email,
-        password=body.password,
-        now=now,
-        user_agent=user_agent(request),
-        ip_address=client_ip(request),
-        request_id=request_id_of(request),
-    )
+    # Giữ chỗ băm của tiến trình trước khi phiên cơ sở dữ liệu chạm kết nối đầu tiên: yêu cầu đang
+    # chờ không giữ kết nối, và số lần băm chạy cùng lúc không vượt LOGIN_HASH_CONCURRENCY.
+    with login_slot(settings):
+        outcome = auth_service.login(
+            db,
+            settings=settings,
+            email=body.email,
+            password=body.password,
+            now=now,
+            user_agent=user_agent(request),
+            ip_address=client_ip(request),
+            request_id=request_id_of(request),
+        )
     set_session_cookie(response, token=outcome.session.token, settings=settings)
     return AuthSessionOut(
         user=UserOut(**public_user_fields(outcome.user)),

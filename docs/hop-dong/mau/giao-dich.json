@@ -132,11 +132,11 @@
             {
               "field": "quantity",
               "code": "insufficient_cash",
-              "message": "Thiếu 600.00 USD tiền mặt vào ngày 2026-10-14.",
+              "message": "Thiếu 504.00 USD tiền mặt vào ngày 2026-10-14.",
               "transaction_id": null,
               "sequence": null,
               "trade_date": "2026-10-14",
-              "shortfall": "600.00"
+              "shortfall": "504.00"
             }
           ],
           "request_id": "req_01JCAAAAA6"

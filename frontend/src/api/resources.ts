@@ -1,12 +1,21 @@
-import { apiRequest } from "./client";
+import { apiRequest, apiRequestWithMetadata } from "./client";
 import type {
+  AdminAuditLogList,
+  AdminUserList,
   AuthSession,
+  Asset,
+  Holdings,
   Portfolio,
   PortfolioInput,
   PortfolioList,
+  PriceStatus,
+  PriceSyncRunList,
   RegisterInput,
   RiskProfile,
   RiskProfileFields,
+  Transaction,
+  TransactionCreate,
+  TransactionList,
   User,
 } from "./types";
 
@@ -59,4 +68,105 @@ export function updatePortfolio(
     body: input,
     csrfToken,
   });
+}
+
+function queryString(params: Record<string, string | number | undefined>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") search.set(key, String(value));
+  }
+  const text = search.toString();
+  return text ? `?${text}` : "";
+}
+
+export function getAdminUsers(
+  params: { limit: number; offset: number; q?: string; role?: string; is_active?: string },
+  signal?: AbortSignal,
+): Promise<AdminUserList> {
+  return apiRequest(`/admin/users${queryString(params)}`, { signal });
+}
+
+export function getAdminAuditLogs(
+  params: {
+    limit: number;
+    offset: number;
+    action?: string;
+    actor_user_id?: string;
+    entity_type?: string;
+    occurred_from?: string;
+    occurred_to?: string;
+  },
+  signal?: AbortSignal,
+): Promise<AdminAuditLogList> {
+  return apiRequest(`/admin/audit-logs${queryString(params)}`, { signal });
+}
+
+export function getPriceStatus(signal?: AbortSignal): Promise<PriceStatus> {
+  return apiRequest("/prices/status", { signal });
+}
+
+export function getAdminPriceSyncRuns(limit: number, signal?: AbortSignal): Promise<PriceSyncRunList> {
+  return apiRequest(`/admin/price-sync-runs${queryString({ limit })}`, { signal });
+}
+
+export function getAssets(query = "", signal?: AbortSignal): Promise<{ items: Asset[] }> {
+  const params = new URLSearchParams();
+  if (query.trim()) params.set("q", query.trim());
+  const suffix = params.size > 0 ? `?${params.toString()}` : "";
+  return apiRequest(`/assets${suffix}`, { signal });
+}
+
+export function createTransaction(
+  portfolioId: string,
+  input: TransactionCreate,
+  csrfToken: string,
+  idempotencyKey: string,
+): Promise<{ transaction: Transaction; replayed: boolean }> {
+  return apiRequestWithMetadata<Transaction>(`/portfolios/${encodeURIComponent(portfolioId)}/transactions`, {
+    method: "POST",
+    body: input,
+    csrfToken,
+    idempotencyKey,
+  }).then(({ data, headers }) => ({
+    transaction: data,
+    replayed: headers.get("Idempotent-Replayed") === "true",
+  }));
+}
+
+export function getTransactions(
+  portfolioId: string,
+  options: { limit?: number; offset?: number; signal?: AbortSignal } = {},
+): Promise<TransactionList> {
+  const params = new URLSearchParams({
+    limit: String(options.limit ?? 500),
+    offset: String(options.offset ?? 0),
+  });
+  return apiRequest(
+    `/portfolios/${encodeURIComponent(portfolioId)}/transactions?${params.toString()}`,
+    { signal: options.signal },
+  );
+}
+
+export async function getAllTransactions(
+  portfolioId: string,
+  signal?: AbortSignal,
+): Promise<Transaction[]> {
+  const limit = 500;
+  const firstPage = await getTransactions(portfolioId, { limit, offset: 0, signal });
+  const items = [...firstPage.items];
+
+  for (let offset = firstPage.items.length; offset < firstPage.total; offset += limit) {
+    const page = await getTransactions(portfolioId, { limit, offset, signal });
+    if (page.items.length === 0) break;
+    items.push(...page.items);
+  }
+
+  return items;
+}
+
+export function getHoldings(
+  portfolioId: string,
+  signal?: AbortSignal,
+): Promise<Holdings> {
+  return apiRequest(`/portfolios/${encodeURIComponent(portfolioId)}/holdings`, { signal });
 }

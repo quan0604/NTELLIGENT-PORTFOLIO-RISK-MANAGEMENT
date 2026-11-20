@@ -10,6 +10,7 @@ import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
@@ -28,7 +29,8 @@ from tests.conftest import (
 
 pytestmark = pytest.mark.postgres
 
-FIVE_TABLES = {"users", "sessions", "risk_profiles", "portfolios", "audit_logs"}
+CORE_TABLES = {"users", "sessions", "risk_profiles", "portfolios", "audit_logs"}
+ALL_TABLES = CORE_TABLES | {"assets", "transactions", "price_sync_runs", "price_history", "login_attempts"}
 
 
 @pytest.fixture
@@ -55,7 +57,7 @@ def test_upgrade_downgrade_upgrade_runs_clean(fresh_schema: tuple[object, str]) 
         cfg.attributes["connection"] = conn
         command.upgrade(cfg, "head")
         conn.commit()
-    assert _tables(engine) == FIVE_TABLES
+    assert _tables(engine) == ALL_TABLES
 
     with engine.connect() as conn:  # type: ignore[attr-defined]
         cfg = _alembic_config()
@@ -69,7 +71,35 @@ def test_upgrade_downgrade_upgrade_runs_clean(fresh_schema: tuple[object, str]) 
         cfg.attributes["connection"] = conn
         command.upgrade(cfg, "head")
         conn.commit()
-    assert _tables(engine) == FIVE_TABLES
+    assert _tables(engine) == ALL_TABLES
+
+
+def test_login_attempts_migration_single_head_and_downgrade(
+    fresh_schema: tuple[object, str]
+) -> None:
+    engine, _ = fresh_schema
+    cfg = _alembic_config()
+    with engine.connect() as conn:  # type: ignore[attr-defined]
+        cfg.attributes["connection"] = conn
+        command.upgrade(cfg, "0004")
+        conn.commit()
+        assert "login_attempts" not in _tables(engine)
+        command.upgrade(cfg, "head")
+        conn.commit()
+        columns = {col["name"] for col in inspect(conn).get_columns("login_attempts")}
+        indexes = {idx["name"] for idx in inspect(conn).get_indexes("login_attempts")}
+    assert columns == {"key_hash", "failed_count", "locked_until", "updated_at"}
+    assert "ix_login_attempts_updated_at" in indexes
+    assert ScriptDirectory.from_config(cfg).get_heads() == ["0005_login_attempts"]
+    with engine.connect() as conn:  # type: ignore[attr-defined]
+        cfg = _alembic_config()
+        cfg.attributes["connection"] = conn
+        command.downgrade(cfg, "-1")
+        conn.commit()
+        assert "login_attempts" not in _tables(engine)
+        command.upgrade(cfg, "head")
+        conn.commit()
+        assert "login_attempts" in _tables(engine)
 
 
 def test_migration_matches_orm_models(fresh_schema: tuple[object, str]) -> None:

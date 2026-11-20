@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { AuthPage } from "./features/auth/AuthPage";
 import { AuthProvider, useAuth } from "./features/auth/AuthProvider";
+import { AdminForbidden, AdminNavLink, AdminPage } from "./features/admin/AdminPage";
+import { DashboardPage } from "./features/dashboard/DashboardPage";
 import { PortfoliosPage } from "./features/portfolios/PortfoliosPage";
 import { RiskProfilePage } from "./features/profile/RiskProfilePage";
 
@@ -42,9 +44,11 @@ function AppContent() {
   }
 
   const profileSelected = pathname === "/profile/risk";
-  const portfolioMatch = pathname.match(/^\/portfolios\/([^/]+)\/?$/);
+  const adminSelected = pathname === "/admin";
+  const portfolioMatch = pathname.match(/^\/portfolios\/([^/]+)(\/dashboard)?\/?$/);
   const portfolioId = portfolioMatch ? decodeURIComponent(portfolioMatch[1]) : null;
-  const section = profileSelected ? "profile" : "portfolios";
+  const dashboardSelected = Boolean(portfolioMatch?.[2]);
+  const section = adminSelected ? "admin" : profileSelected ? "profile" : "portfolios";
 
   const handleSignOut = async () => {
     setSigningOut(true);
@@ -71,6 +75,7 @@ function AppContent() {
           <button className={section === "profile" ? "nav-link active" : "nav-link"} type="button" onClick={() => navigate("/profile/risk")} aria-current={section === "profile" ? "page" : undefined}>
             Hồ sơ rủi ro
           </button>
+          <AdminNavLink role={auth.user.role} active={section === "admin"} onNavigate={() => navigate("/admin")} />
         </nav>
         <div className="account-menu">
           <span className="user-avatar" aria-hidden="true">{(auth.user.display_name || auth.user.email).slice(0, 1).toUpperCase()}</span>
@@ -83,8 +88,14 @@ function AppContent() {
 
       <div className="workspace-content">
         {auth.notice && <div className="notice notice-warning workspace-notice" role="status">{auth.notice}</div>}
-        {profileSelected ? (
+        {adminSelected && auth.user.role === "admin" ? (
+          <AdminPage />
+        ) : adminSelected ? (
+          <AdminForbidden />
+        ) : profileSelected ? (
           <RiskProfilePage key={auth.user.id} csrfToken={auth.csrfToken} />
+        ) : dashboardSelected && portfolioId ? (
+          <DashboardPage key={`${auth.user.id}:${portfolioId}`} portfolioId={portfolioId} navigate={navigate} />
         ) : (
           <PortfoliosPage
             key={`${auth.user.id}:${portfolioId ?? "list"}`}

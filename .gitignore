@@ -7,7 +7,13 @@ dist/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+# Thư mục đệm và log tạm khi chạy pytest cục bộ (không phải mã nguồn).
+.pt-*/
+.pytest-*.log
 .vite/
 playwright-report/
 test-results/
 coverage/
+# Sao lưu PostgreSQL của bản demo (T17-IMP-2): có thể chứa dữ liệu người dùng, không commit.
+deploy/backups/
+backups/

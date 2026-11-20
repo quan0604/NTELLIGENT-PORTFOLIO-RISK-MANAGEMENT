@@ -1,0 +1,15 @@
+{
+  "meta": {
+    "symbol": "AAPL",
+    "interval": "1day",
+    "exchange_timezone": "America/New_York",
+    "exchange": "NASDAQ"
+  },
+  "values": [
+    {"datetime": "2026-10-13", "close": "100.00"},
+    {"datetime": "2026-10-14", "close": "NaN"},
+    {"datetime": "2026-10-15", "close": "0"},
+    {"datetime": "2026-10-16", "close": "bad-price"},
+    {"datetime": "2026-10-19", "close": "103.50"}
+  ]
+}

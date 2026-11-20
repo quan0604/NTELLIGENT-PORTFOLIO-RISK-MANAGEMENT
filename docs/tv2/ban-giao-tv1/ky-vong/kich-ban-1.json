@@ -1,0 +1,68 @@
+{
+  "ten": "Kịch bản 1: một mã, giá phẳng 100, có nạp và rút giữa kỳ",
+  "ten_danh_muc": "KB1 TWR gia phang",
+  "ghi_chu": "Nguồn số: tests/fixtures/twr_flat_price.json (TV3), đổi mã DEMO thành AAPL. Giá AAPL 100 mọi phiên nên lợi suất mỗi phiên bằng 0. Tiền: nạp 1000 (13/10), mua 5 × 100 = 500 (14/10) để tiền mặt 500, nạp 200 (15/10) được 700, rút 150 ghi vào phiên 19/10 (thứ Bảy 17/10 không có phiên) nên tiền 550. NAV 19/10 = 550 + 5 × 100 = 1050. Lợi suất kỳ = (1 + 0)^4 - 1 = 0, TWR = 0.00 với 4 quan sát. Dòng tiền ròng kỳ = 1000 + 200 - 150 = 1050.",
+  "kiem_tra": [
+    {
+      "ten": "Định giá ngày 19/10",
+      "duong_dan": "/valuation?as_of=2026-10-19",
+      "ky_vong": {
+        "data_status": "ok",
+        "data_reason": null,
+        "price_source": "fixture",
+        "is_simulated": true,
+        "nav": "1050.00",
+        "cash": "550.00",
+        "positions_value": "500.00",
+        "realized_pnl": "0.00",
+        "unrealized_pnl": "0.00",
+        "missing_prices": [],
+        "missing_prices_total": 0,
+        "positions": [
+          {
+            "symbol": "AAPL",
+            "quantity": "5",
+            "price": "100.00",
+            "price_date": "2026-10-19",
+            "market_value": "500.00",
+            "cost_basis": "500.00",
+            "unrealized_pnl": "0.00"
+          }
+        ]
+      }
+    },
+    {
+      "ten": "Hiệu suất kỳ ALL đến 19/10",
+      "duong_dan": "/performance?period=ALL&as_of=2026-10-19",
+      "ky_vong": {
+        "period": {"type": "ALL", "start": "2026-10-13", "end": "2026-10-19"},
+        "data_status": "ok",
+        "data_reason": null,
+        "price_source": "fixture",
+        "is_simulated": true,
+        "twr": {"value": "0.00", "status": "ok", "reason": null, "observations": 4},
+        "net_cash_flow_total": "1050.00",
+        "baseline": {"date": "2026-10-12", "nav": "0.00"},
+        "series": [
+          {"date": "2026-10-13", "nav": "1000.00", "net_cash_flow": "1000.00", "daily_return": null},
+          {"date": "2026-10-14", "nav": "1000.00", "net_cash_flow": "0.00", "daily_return": "0.00"},
+          {"date": "2026-10-15", "nav": "1200.00", "net_cash_flow": "200.00", "daily_return": "0.00"},
+          {"date": "2026-10-16", "nav": "1200.00", "net_cash_flow": "0.00", "daily_return": "0.00"},
+          {"date": "2026-10-19", "nav": "1050.00", "net_cash_flow": "-150.00", "daily_return": "0.00"}
+        ],
+        "missing_prices": [],
+        "missing_prices_total": 0
+      }
+    },
+    {
+      "ten": "Phân bổ theo mã ngày 19/10",
+      "duong_dan": "/allocation?dimension=symbol&as_of=2026-10-19",
+      "ky_vong": {
+        "items": [
+          {"key": "AAPL", "value": "500.00", "weight": {"value": "47.62"}}
+        ],
+        "cash": {"value": "550.00", "weight": {"value": "52.38"}}
+      }
+    }
+  ]
+}

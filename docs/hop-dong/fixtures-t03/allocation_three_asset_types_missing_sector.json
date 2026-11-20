@@ -1,0 +1,159 @@
+{
+  "case": "allocation_by_asset_type_and_sector_with_cash_and_missing_sector",
+  "currency": "USD",
+  "calendar": "XNYS",
+  "as_of": "2026-10-16",
+  "events": [
+    {
+      "sequence": 1,
+      "date": "2026-10-13",
+      "type": "deposit",
+      "amount": "1000.00"
+    },
+    {
+      "sequence": 2,
+      "date": "2026-10-13",
+      "type": "buy",
+      "symbol": "AAPL",
+      "quantity": "2",
+      "price": "100.00",
+      "fee": "0.00"
+    },
+    {
+      "sequence": 3,
+      "date": "2026-10-13",
+      "type": "buy",
+      "symbol": "SPY",
+      "quantity": "3",
+      "price": "50.00",
+      "fee": "0.00"
+    },
+    {
+      "sequence": 4,
+      "date": "2026-10-13",
+      "type": "buy",
+      "symbol": "GLD",
+      "quantity": "1",
+      "price": "200.00",
+      "fee": "0.00"
+    }
+  ],
+  "assets": [
+    {
+      "symbol": "AAPL",
+      "type": "stock",
+      "sector": "Information Technology"
+    },
+    {
+      "symbol": "SPY",
+      "type": "etf",
+      "sector": null
+    },
+    {
+      "symbol": "GLD",
+      "type": "gold_etf",
+      "sector": "Gold"
+    }
+  ],
+  "prices": [
+    {
+      "symbol": "AAPL",
+      "date": "2026-10-16",
+      "close": "110.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "SPY",
+      "date": "2026-10-16",
+      "close": "60.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "GLD",
+      "date": "2026-10-16",
+      "close": "210.00",
+      "source": "fixture"
+    }
+  ],
+  "expected": {
+    "cash": "450.00",
+    "positions": [
+      {
+        "symbol": "AAPL",
+        "type": "stock",
+        "sector": "Information Technology",
+        "quantity": "2",
+        "close": "110.00",
+        "value": "220.00",
+        "weight_fraction_exact": "11/53",
+        "weight_percent": "20.75"
+      },
+      {
+        "symbol": "SPY",
+        "type": "etf",
+        "sector": null,
+        "quantity": "3",
+        "close": "60.00",
+        "value": "180.00",
+        "weight_fraction_exact": "9/53",
+        "weight_percent": "16.98"
+      },
+      {
+        "symbol": "GLD",
+        "type": "gold_etf",
+        "sector": "Gold",
+        "quantity": "1",
+        "close": "210.00",
+        "value": "210.00",
+        "weight_fraction_exact": "21/106",
+        "weight_percent": "19.81"
+      }
+    ],
+    "groups_by_type": {
+      "stock": {
+        "value": "220.00",
+        "weight_fraction_exact": "11/53",
+        "weight_percent": "20.75"
+      },
+      "etf": {
+        "value": "180.00",
+        "weight_fraction_exact": "9/53",
+        "weight_percent": "16.98"
+      },
+      "gold_etf": {
+        "value": "210.00",
+        "weight_fraction_exact": "21/106",
+        "weight_percent": "19.81"
+      }
+    },
+    "groups_by_sector": {
+      "Information Technology": {
+        "value": "220.00",
+        "weight_fraction_exact": "11/53",
+        "weight_percent": "20.75"
+      },
+      "unclassified": {
+        "value": "180.00",
+        "weight_fraction_exact": "9/53",
+        "weight_percent": "16.98"
+      },
+      "Gold": {
+        "value": "210.00",
+        "weight_fraction_exact": "21/106",
+        "weight_percent": "19.81"
+      }
+    },
+    "unclassified_sector_rule": "sector=null is grouped as unclassified; its market value remains included in NAV and allocation.",
+    "nav": "1060.00",
+    "weight_sum_before_rounding_ratio": "1",
+    "largest_position": "AAPL",
+    "largest_position_weight_percent": "20.75",
+    "presentation_weight_sum_percent": "99.99"
+  },
+  "calculation": [
+    "Cash after purchases = 1000−(2×100)−(3×50)−(1×200)=450 USD.",
+    "Market values: AAPL=2×110=220; SPY=3×60=180; GLD=1×210=210. NAV=450+220+180+210=1060 USD.",
+    "For every asset/type/sector and cash, divide its value by NAV; e.g. AAPL=220/1060=11/53=20.75471698…%, displayed once as 20.75%. SPY=9/53=16.981132…%, GLD=21/106=19.811320…%, cash=45/106=42.452830…%.",
+    "SPY has no sector and is counted under unclassified (180 USD); it is still included in the NAV. Rounded percentages sum to 99.99% because each cell is rounded independently."
+  ]
+}

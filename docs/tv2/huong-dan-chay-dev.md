@@ -24,7 +24,7 @@ npm --prefix frontend ci
 npm --prefix frontend run dev
 ```
 
-Vite chạy cổng 5173 và chuyển `/api` sang `http://127.0.0.1:8000`. Giao diện hiển thị **Đã kết nối API** khi backend sẵn sàng.
+Vite chạy cổng 5173 và chuyển `/api` sang `http://127.0.0.1:8000`. Khi backend sẵn sàng và chưa có phiên đăng nhập, mở `http://127.0.0.1:5173` sẽ thấy trang đăng nhập; giao diện không có chỉ báo kết nối API riêng.
 
 Xác nhận backend độc lập:
 
@@ -38,14 +38,14 @@ Kết quả đúng là `status : ok`.
 
 ## 3. Migration
 
-Migration tạo năm bảng: `users`, `sessions`, `risk_profiles`, `portfolios`, `audit_logs`. Chạy từ thư mục `backend/`:
+Migration `0001` đến `0005` tạo 10 bảng: `users`, `sessions`, `risk_profiles`, `portfolios`, `audit_logs`, `assets`, `transactions`, `price_history`, `price_sync_runs`, `login_attempts`; head là `0005_login_attempts`. Chạy từ thư mục `backend/`:
 
 ```powershell
 cd backend
 uv run --locked alembic upgrade head
 ```
 
-Quay lại phiên bản trước (xóa năm bảng, cẩn thận khi dữ liệu thật):
+`downgrade base` đưa schema về trạng thái chưa có migration nào, tức xóa cả 10 bảng ở trên (cẩn thận khi dữ liệu thật):
 
 ```powershell
 uv run --locked alembic downgrade base
@@ -80,6 +80,7 @@ Khi đó `DATABASE_URL` trong `backend/.env` phải dùng cùng cổng.
 - `SECRET_KEY`: chuỗi dài bất kỳ. Tạo nhanh: `uv run --locked python -c "import secrets; print(secrets.token_urlsafe(48))"`.
 - `DATABASE_URL`: ví dụ `postgresql+psycopg://iprm:iprm_dev_password@127.0.0.1:5433/iprm`.
 - `COOKIE_SECURE=false` khi chạy trên `http://127.0.0.1`.
+- `TWELVE_DATA_API_KEY` (tùy chọn): khóa Twelve Data, chỉ đọc từ phía server. Để trống thì `POST /api/v1/admin/price-sync` trả 503 `price_provider_not_configured`, còn mọi chức năng khác vẫn chạy. Khởi động không yêu cầu khóa này. Không đưa khóa thật vào tài liệu, log hay commit.
 
 File `backend/.env` không được commit. Không đưa `SECRET_KEY` thật vào tài liệu, log hay commit.
 
@@ -98,6 +99,23 @@ uv run --locked python -m app.cli create-admin --email quan.tri@example.com
 
 Lệnh từ chối email đã tồn tại và mật khẩu không đạt chính sách (tối thiểu 10 ký tự, tối đa 128, không trùng email).
 
+**Nạp danh mục mã.** Lệnh idempotent: chạy lại nhiều lần vẫn an toàn. Tệp mẫu dưới đây chỉ dùng để thử nghiệm, không phải dữ liệu thị trường:
+
+```powershell
+cd backend
+uv run --locked python -m app.cli seed-assets --file tests/data/asset_catalog_t08.json
+```
+
+**Nạp giá mẫu (T06, dùng để thử T11).** Tệp CSV trong `app/market_data/data/` là dữ liệu giả, chỉ để thử nghiệm. Khi nạp tệp mẫu, dùng cờ `--simulated`. Nạp danh mục mã ở trên trước, để các mã trong tệp đã có:
+
+```powershell
+cd backend
+$env:PYTHONUTF8 = "1"
+uv run --locked python -m app.cli import-prices --file app/market_data/data/price_history_demo.csv --simulated
+```
+
+Kết quả đúng: `status=success inserted=20 updated=0 unchanged=0 rejected_lines=0 missing=0`. Chạy lại thì `inserted=0 unchanged=20`. `PYTHONUTF8` tránh lỗi mã hóa khi console Windows không dùng UTF-8. Kịch bản thử API định giá, hiệu suất và phân bổ: xem [thu-api-t11.md](./thu-api-t11.md).
+
 > **Đã kiểm chứng (2026-11-16).** Chạy trên WSL Ubuntu với Docker Compose v2.40.3 và image `postgres:17`. Cổng 5433 dùng cho dự án vì 5432 đang có container khác.
 
 ## 5. Kiểm thử
@@ -114,8 +132,10 @@ Chạy đầy đủ, kể cả kiểm thử PostgreSQL. Cần `DATABASE_URL_TEST
 ```powershell
 cd backend
 $env:DATABASE_URL_TEST = "postgresql+psycopg://iprm:iprm_dev_password@127.0.0.1:5433/iprm_test"
-uv run --locked pytest -m postgres
+uv run --locked pytest
 ```
+
+Thêm `-m postgres` chỉ để chạy các ca đánh dấu PostgreSQL.
 
 Kiểm tra hợp đồng API và JSON mẫu:
 

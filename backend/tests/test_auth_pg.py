@@ -155,14 +155,20 @@ def test_successful_login_resets_failure_counter(new_client: Callable[..., TestC
     assert login(client, EMAIL_A, PASSWORD_A).status_code == 200
 
 
-def test_unknown_email_does_not_create_a_lock_counter(
+def test_unknown_email_uses_login_attempts_counter_without_creating_a_user(
     new_client: Callable[..., TestClient], db_session: Session
 ) -> None:
+    """Email chưa đăng ký dùng bộ đếm login_attempts; vẫn không tạo tài khoản."""
     client = new_client()
-    for _ in range(7):
-        assert login(client, "ma.khong.ton.tai@example.com", "sai-mat-khau-hoan-toan").status_code == 401
+    email = "ma.khong.ton.tai@example.com"
+    for _ in range(5):
+        assert login(client, email, "sai-mat-khau-hoan-toan").status_code == 401
+    assert login(client, email, "sai-mat-khau-hoan-toan").status_code == 429
     rows = db_session.execute(text("select count(*) from users")).scalar_one()
     assert rows == 0
+    counted = db_session.execute(text("select failed_count, locked_until from login_attempts")).one()
+    assert counted[0] == 5
+    assert counted[1] is not None
 
 
 # ---------------------------------------------------------------- phiên và CSRF

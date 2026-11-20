@@ -1,0 +1,244 @@
+{
+  "case": "risk_metrics_missing_price_gap_twenty_valid_returns",
+  "currency": "USD",
+  "calendar": "XNYS",
+  "sessions": [
+    "2026-10-13",
+    "2026-10-14",
+    "2026-10-15",
+    "2026-10-16",
+    "2026-10-19",
+    "2026-10-20",
+    "2026-10-21",
+    "2026-10-22",
+    "2026-10-23",
+    "2026-10-26",
+    "2026-10-27",
+    "2026-10-28",
+    "2026-10-29",
+    "2026-10-30",
+    "2026-11-02",
+    "2026-11-03",
+    "2026-11-04",
+    "2026-11-05",
+    "2026-11-06",
+    "2026-11-09",
+    "2026-11-10",
+    "2026-11-11",
+    "2026-11-12"
+  ],
+  "period": {
+    "type": "1M",
+    "start": "2026-10-14",
+    "end": "2026-11-12"
+  },
+  "as_of": "2026-11-12",
+  "annualization_days": 252,
+  "risk_free_rate": "0.00",
+  "events": [
+    {
+      "sequence": 1,
+      "date": "2026-10-13",
+      "type": "deposit",
+      "amount": "100.00"
+    },
+    {
+      "sequence": 2,
+      "date": "2026-10-13",
+      "type": "buy",
+      "symbol": "DEMO",
+      "quantity": "1",
+      "price": "100.00",
+      "fee": "0.00"
+    }
+  ],
+  "prices": [
+    {
+      "symbol": "DEMO",
+      "date": "2026-10-13",
+      "close": "100.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "DEMO",
+      "date": "2026-10-14",
+      "close": "100.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "DEMO",
+      "date": "2026-10-15",
+      "close": "100.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "DEMO",
+      "date": "2026-10-16",
+      "close": "100.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "DEMO",
+      "date": "2026-10-19",
+      "close": "100.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "DEMO",
+      "date": "2026-10-20",
+      "close": "100.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "DEMO",
+      "date": "2026-10-21",
+      "close": "100.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "DEMO",
+      "date": "2026-10-22",
+      "close": "100.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "DEMO",
+      "date": "2026-10-23",
+      "close": "100.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "DEMO",
+      "date": "2026-10-26",
+      "close": "100.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "DEMO",
+      "date": "2026-10-27",
+      "close": "100.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "DEMO",
+      "date": "2026-10-28",
+      "close": "100.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "DEMO",
+      "date": "2026-10-29",
+      "close": "100.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "DEMO",
+      "date": "2026-10-30",
+      "close": "100.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "DEMO",
+      "date": "2026-11-03",
+      "close": "100.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "DEMO",
+      "date": "2026-11-04",
+      "close": "100.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "DEMO",
+      "date": "2026-11-05",
+      "close": "100.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "DEMO",
+      "date": "2026-11-06",
+      "close": "100.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "DEMO",
+      "date": "2026-11-09",
+      "close": "100.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "DEMO",
+      "date": "2026-11-10",
+      "close": "100.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "DEMO",
+      "date": "2026-11-11",
+      "close": "100.00",
+      "source": "fixture"
+    },
+    {
+      "symbol": "DEMO",
+      "date": "2026-11-12",
+      "close": "100.00",
+      "source": "fixture"
+    }
+  ],
+  "expected": {
+    "valid_return_dates": [
+      "2026-10-14",
+      "2026-10-15",
+      "2026-10-16",
+      "2026-10-19",
+      "2026-10-20",
+      "2026-10-21",
+      "2026-10-22",
+      "2026-10-23",
+      "2026-10-26",
+      "2026-10-27",
+      "2026-10-28",
+      "2026-10-29",
+      "2026-10-30",
+      "2026-11-04",
+      "2026-11-05",
+      "2026-11-06",
+      "2026-11-09",
+      "2026-11-10",
+      "2026-11-11",
+      "2026-11-12"
+    ],
+    "excluded_return_dates": [
+      "2026-11-02",
+      "2026-11-03"
+    ],
+    "missing_prices": [
+      {
+        "symbol": "DEMO",
+        "date": "2026-11-02"
+      }
+    ],
+    "data_status": "missing_prices",
+    "volatility": {
+      "value": "0.00",
+      "unit": "percent",
+      "status": "ok",
+      "reason": null,
+      "observations": 20
+    },
+    "sharpe": {
+      "value": null,
+      "unit": "ratio",
+      "status": "undefined",
+      "reason": "zero_variance",
+      "observations": 20
+    }
+  },
+  "calculation": [
+    "Phiên 2026-10-13 có NAV 100 USD làm mốc; kỳ gồm các phiên 2026-10-14 đến 2026-11-12.",
+    "Giá đóng cửa đều 100 USD khi có dữ liệu, nên 20 lợi suất hợp lệ giữa các phiên liền nhau đều bằng 0.",
+    "Thiếu giá 2026-11-02 loại lợi suất cho 2026-11-02 và 2026-11-03; không ghép giá 2026-10-30 với 2026-11-03.",
+    "n=20 đạt ngưỡng. Sample standard deviation s=0; Volatility năm hóa = 0×sqrt(252)=0. Sharpe có mẫu số 0 nên null/zero_variance."
+  ]
+}

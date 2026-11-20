@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -21,11 +22,12 @@ from app.core.security import (
     burn_password_check,
     hash_password,
     hash_session_token,
+    login_attempt_key,
     new_session_token,
     password_needs_rehash,
     verify_password,
 )
-from app.db.models import User, UserSession
+from app.db.models import LoginAttempt, User, UserSession
 from app.services import audit
 
 PASSWORD_MIN_LENGTH = 10
@@ -34,6 +36,7 @@ SESSION_TOUCH_INTERVAL = timedelta(minutes=1)
 USER_AGENT_MAX_LENGTH = 512
 
 INVALID_CREDENTIALS_MESSAGE = "Email hoặc mật khẩu không đúng."
+TOO_MANY_ATTEMPTS_MESSAGE = "Đăng nhập sai quá nhiều lần. Thử lại sau."
 UNAUTHENTICATED_MESSAGE = "Bạn cần đăng nhập."
 SESSION_EXPIRED_MESSAGE = "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
 
@@ -164,9 +167,94 @@ class LoginOutcome:
     session: IssuedSession
 
 
-def _locked_retry_seconds(user: User, now: datetime) -> int:
-    assert user.locked_until is not None
-    return max(1, math.ceil((user.locked_until - now).total_seconds()))
+def _retry_seconds(locked_until: datetime, now: datetime) -> int:
+    return max(1, math.ceil((locked_until - now).total_seconds()))
+
+
+def _too_many_attempts(locked_until: datetime, now: datetime) -> ApiError:
+    return ApiError(
+        429,
+        "too_many_attempts",
+        TOO_MANY_ATTEMPTS_MESSAGE,
+        retry_after_seconds=_retry_seconds(locked_until, now),
+    )
+
+
+def _tracked_login_attempt(
+    db: Session,
+    *,
+    settings: Settings,
+    email_normalized: str,
+    now: datetime,
+    actor_user_id: uuid.UUID | None,
+    failure_reason: str,
+    ip_address: str | None,
+    request_id: str | None,
+) -> None:
+    """Ghi một lần đăng nhập sai cho email không có tài khoản hoặc tài khoản bị vô hiệu hóa.
+
+    Bộ đếm nằm ở bảng login_attempts, khóa theo HMAC của email. INSERT ... ON CONFLICT DO NOTHING
+    bảo đảm có dòng, rồi SELECT ... FOR UPDATE tuần tự hóa mọi yêu cầu cùng email, nên yêu cầu
+    song song không mất lần đếm. Luôn ném 401 (lần sai trong ngưỡng) hoặc 429 (đang bị khóa).
+    """
+    key_hash = login_attempt_key(settings.require_secret_key(), email_normalized)
+    db.execute(
+        pg_insert(LoginAttempt)
+        .values(key_hash=key_hash, failed_count=0, locked_until=None, updated_at=now)
+        .on_conflict_do_nothing(index_elements=[LoginAttempt.key_hash])
+    )
+    row = db.scalar(
+        select(LoginAttempt)
+        .where(LoginAttempt.key_hash == key_hash)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if row is None:  # pragma: no cover - chỉ xảy ra khi bảng bị xóa giữa hai câu lệnh
+        db.rollback()
+        raise ApiError(401, "invalid_credentials", INVALID_CREDENTIALS_MESSAGE)
+
+    # Hết thời gian khóa thì bộ đếm về 0 trước khi xét tiếp.
+    if row.locked_until is not None and row.locked_until <= now:
+        row.failed_count = 0
+        row.locked_until = None
+
+    if row.locked_until is not None and row.locked_until > now:
+        audit.record(
+            db,
+            action="auth.login_locked",
+            now=now,
+            actor_user_id=actor_user_id,
+            details={"reason": "attempt_while_locked"},
+            ip_address=ip_address,
+            request_id=request_id,
+        )
+        db.commit()
+        raise _too_many_attempts(row.locked_until, now)
+
+    row.failed_count += 1
+    row.updated_at = now
+    audit.record(
+        db,
+        action="auth.login_failed",
+        now=now,
+        actor_user_id=actor_user_id,
+        details={"reason": failure_reason},
+        ip_address=ip_address,
+        request_id=request_id,
+    )
+    if row.failed_count >= settings.login_max_attempts:
+        row.locked_until = now + timedelta(minutes=settings.login_lock_minutes)
+        audit.record(
+            db,
+            action="auth.login_locked",
+            now=now,
+            actor_user_id=actor_user_id,
+            details={"reason": "max_attempts_reached", "lock_minutes": settings.login_lock_minutes},
+            ip_address=ip_address,
+            request_id=request_id,
+        )
+    db.commit()
+    raise ApiError(401, "invalid_credentials", INVALID_CREDENTIALS_MESSAGE)
 
 
 def login(
@@ -184,18 +272,35 @@ def login(
     user = _find_user_by_email(db, email_normalized)
 
     if user is None:
-        # Không tạo bộ đếm cho email không tồn tại (D9). Vẫn chạy verify để thời gian gần nhau (D5).
+        # Email chưa đăng ký: vẫn chạy verify để thời gian gần với sai mật khẩu, rồi ghi bộ đếm
+        # HMAC của email. Ba loại tài khoản cùng ngưỡng, cùng thời gian khóa và cùng phản hồi.
         burn_password_check(password)
-        audit.record(
+        _tracked_login_attempt(
             db,
-            action="auth.login_failed",
+            settings=settings,
+            email_normalized=email_normalized,
             now=now,
-            details={"reason": "unknown_email"},
+            actor_user_id=None,
+            failure_reason="unknown_email",
             ip_address=ip_address,
             request_id=request_id,
         )
-        db.commit()
-        raise ApiError(401, "invalid_credentials", INVALID_CREDENTIALS_MESSAGE)
+        raise AssertionError("unreachable")
+
+    if not user.is_active:
+        # Tài khoản bị vô hiệu hóa: vẫn chạy một lần verify, dùng chung bộ đếm login_attempts.
+        burn_password_check(password)
+        _tracked_login_attempt(
+            db,
+            settings=settings,
+            email_normalized=email_normalized,
+            now=now,
+            actor_user_id=user.id,
+            failure_reason="inactive",
+            ip_address=ip_address,
+            request_id=request_id,
+        )
+        raise AssertionError("unreachable")
 
     # Khóa hàng người dùng cho đến khi commit hoặc rollback (QA-001). Các yêu cầu cùng email
     # xếp hàng ở đây, nên mỗi yêu cầu đọc bộ đếm và locked_until mới nhất, không ghi đè nhau.
@@ -208,22 +313,7 @@ def login(
         user.locked_until = None
         user.failed_login_count = 0
 
-    if not user.is_active:
-        # Vẫn chạy một lần verify để thời gian gần với sai mật khẩu (QA-003, D5).
-        burn_password_check(password)
-        audit.record(
-            db,
-            action="auth.login_failed",
-            now=now,
-            actor_user_id=user.id,
-            details={"reason": "inactive"},
-            ip_address=ip_address,
-            request_id=request_id,
-        )
-        db.commit()
-        raise ApiError(401, "invalid_credentials", INVALID_CREDENTIALS_MESSAGE)
-
-    # Đang khóa thì từ chối cả khi nhập đúng mật khẩu (D9). Không cộng thêm bộ đếm.
+    # Đang khóa thì từ chối cả khi nhập đúng mật khẩu. Không cộng thêm bộ đếm.
     if user.locked_until is not None and user.locked_until > now:
         audit.record(
             db,
@@ -235,12 +325,7 @@ def login(
             request_id=request_id,
         )
         db.commit()
-        raise ApiError(
-            429,
-            "too_many_attempts",
-            "Đăng nhập sai quá nhiều lần. Thử lại sau.",
-            retry_after_seconds=_locked_retry_seconds(user, now),
-        )
+        raise _too_many_attempts(user.locked_until, now)
 
     if not verify_password(user.password_hash, password):
         user.failed_login_count += 1
