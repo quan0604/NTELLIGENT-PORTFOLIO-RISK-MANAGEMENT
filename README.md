@@ -223,6 +223,7 @@ $env:ADMIN_PASSWORD = "<mật khẩu quản trị đã dùng cho demo-seed>"
 ## 7. Tài liệu
 
 - [Triển khai chi tiết, giới hạn đã biết và số đo](docs/tv2/trien-khai.md)
+- [Gói bản nộp (git archive, SHA256SUMS, MANIFEST)](docs/tv2/goi-nop.md)
 - [Hướng dẫn chạy dev](docs/tv2/huong-dan-chay-dev.md)
 - [Hợp đồng API](docs/hop-dong/openapi.yaml), [thử API T08](docs/tv2/thu-api-t08.md), [thử API T11](docs/tv2/thu-api-t11.md)
 - [Cách làm việc trên GitHub](Ke_hoach_phan_cong/08_Workflow_GitHub.md)
