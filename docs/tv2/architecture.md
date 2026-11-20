@@ -54,6 +54,54 @@ Quy tắc:
 3. Mọi truy vấn danh mục lọc theo `user_id` ngay trong câu truy vấn. Danh mục của người khác trả `404 not_found`, không phải `403`, để không lộ sự tồn tại của danh mục.
 4. Số tiền và số lượng đi qua toàn bộ hệ thống là `Decimal`, lưu `NUMERIC`, trả JSON dạng chuỗi. Không dùng `float` ở bất kỳ lớp nào.
 
+**Sơ đồ lớp dữ liệu.** Các mô hình SQLAlchemy trong `backend/app/db/models.py`. Sơ đồ chỉ thể hiện khóa ngoại và vài trường liên quan đến đăng nhập và đồng bộ giá. Bảng `login_attempts` không có khóa ngoại.
+
+```mermaid
+classDiagram
+    direction LR
+    class User {
+        +UUID id
+        +String email
+        +String role
+        +Boolean is_active
+        +Integer failed_login_count
+        +DateTime locked_until
+    }
+    class UserSession {
+        +String token_hash
+        +DateTime last_seen_at
+        +DateTime expires_at
+        +DateTime revoked_at
+    }
+    class LoginAttempt {
+        +String key_hash
+        +Integer failed_count
+        +DateTime locked_until
+    }
+    class RiskProfile
+    class Portfolio
+    class Transaction
+    class Asset
+    class PriceHistory
+    class PriceSyncRun {
+        +String status
+        +DateTime started_at
+        +DateTime finished_at
+    }
+    class AuditLog
+    User "1" --> "0..*" UserSession : user_id
+    User "1" --> "0..*" Portfolio : user_id
+    User "1" --> "1" RiskProfile : user_id
+    User "0..1" --> "0..*" AuditLog : actor_user_id
+    User "0..1" --> "0..*" PriceSyncRun : người khởi chạy
+    Portfolio "1" --> "0..*" Transaction : portfolio_id
+    User "1" --> "0..*" Transaction : user_id
+    Asset "1" --> "0..*" Transaction : asset_id
+    Asset "1" --> "0..*" PriceHistory : asset_id
+    PriceSyncRun "0..1" --> "0..*" PriceHistory : lượt đồng bộ
+    note for LoginAttempt "Khóa theo HMAC của email, không có khóa ngoại"
+```
+
 ## 3. Luồng dữ liệu chính
 
 ### 3.1 Ghi giao dịch (T08)
@@ -187,6 +235,41 @@ Thân yêu cầu có thể là `{}`. Khi bỏ cả `start` và `end`, khoảng �
 
 Chỉ một lần đồng bộ chạy tại một thời điểm. Khi đang có lần `running`, `POST /admin/price-sync` trả 409 `sync_already_running` và không tạo lần mới. Thiếu khóa `TWELVE_DATA_API_KEY` thì trả 503 `price_provider_not_configured` và không ghi gì vào `price_sync_runs`. Nạp CSV là lệnh CLI, không có route HTTP, nhưng vẫn ghi một dòng `price_sync_runs` với `trigger = manual_csv`. `GET /prices/status` cho biết `latest_session_date`, phiên kỳ vọng và `is_stale`.
 
+**Sơ đồ đồng bộ giá.** Khớp `backend/app/api/v1/admin.py` (`start_price_sync`) và `backend/app/services/price_sync.py` (`start_run`, `execute_run`, `_finish_fields`).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor A as Quản trị viên
+    participant API as POST /admin/price-sync
+    participant SVC as start_run
+    participant DB as PostgreSQL
+    participant BG as Tác vụ nền
+    participant TD as Twelve Data
+    A->>API: Yêu cầu đồng bộ giá
+    API->>SVC: start_run
+    SVC->>DB: pg_advisory_xact_lock
+    SVC->>DB: Đánh dấu failed các lượt running đã quá hạn
+    alt Còn lượt đang chạy
+        SVC->>DB: Commit việc đánh dấu lượt quá hạn
+        API-->>A: 409 sync_already_running
+    else Chưa cấu hình nhà cung cấp giá
+        SVC->>DB: Commit việc đánh dấu lượt quá hạn, không tạo lượt mới
+        API-->>A: 503 price_provider_not_configured
+    else Được phép chạy
+        SVC->>DB: INSERT price_sync_runs với status running, rồi commit
+        API-->>A: 202 Accepted
+        API->>BG: Thêm tác vụ nền với session riêng
+    end
+    BG->>DB: Pha 1, lập kế hoạch khoảng ngày, commit để kết thúc giao dịch đọc
+    BG->>TD: Pha 2, gọi nhà cung cấp, không giữ giao dịch hay khóa hàng
+    BG->>DB: Pha 3, upsert price_history, ghi kết quả và audit, commit
+    alt Lỗi ở bất kỳ pha nào
+        BG->>DB: Rollback, đánh dấu failed, chỉ ghi tên loại lỗi
+    end
+    Note over BG,DB: Kết quả cuối: success nếu không thiếu mã, partial nếu thiếu mã nhưng có dòng hợp lệ, failed nếu thiếu mã và không có dòng hợp lệ
+```
+
 ## 4. TV2 cung cấp gì, nhận gì
 
 | Hướng | Nội dung | Khi nào | Nơi nhận |
@@ -214,6 +297,44 @@ Giao diện giữa TV2 và engine được chốt khi TV3 bàn giao T03 và T09.
 | Phân quyền | `users.role` gồm `user` và `admin`. Endpoint `/admin/*` yêu cầu `admin`. Quản trị viên **không mặc định xem hoặc sửa danh mục tài chính riêng tư**, đúng bản tóm tắt đồ án, nên không có endpoint admin đọc danh mục hay giao dịch của người dùng. |
 | Bí mật | Chỉ qua biến môi trường. `.env` đã nằm trong `.gitignore`, repo chỉ có `.env.example`. |
 | Nhật ký | Đăng nhập thành công/thất bại, đăng xuất, tạo/sửa danh mục, ghi giao dịch, đồng bộ giá được ghi vào `audit_logs`, không chứa mật khẩu, mã phiên hay token. |
+
+**Sơ đồ đăng nhập.** Thứ tự kiểm tra và các nhánh lỗi khớp `backend/app/api/v1/auth.py` (`login_user`) và `backend/app/services/auth.py` (`login`, `_tracked_login_attempt`).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Người dùng
+    participant FE as Trình duyệt
+    participant API as POST /auth/login
+    participant Slot as Chỗ băm (LOGIN_HASH_CONCURRENCY)
+    participant DB as PostgreSQL
+    U->>FE: Nhập email và mật khẩu
+    FE->>API: Gửi yêu cầu đăng nhập
+    API->>API: Kiểm tra Origin
+    API->>Slot: Xin chỗ băm
+    Note over API,DB: Phiên DB chưa mở kết nối cho tới truy vấn đầu tiên
+    alt Không có tài khoản, hoặc tài khoản bị vô hiệu hóa
+        API->>API: burn_password_check, băm giả để cân thời gian
+        API->>DB: INSERT login_attempts ON CONFLICT DO NOTHING, rồi SELECT FOR UPDATE
+        alt Đang bị khóa
+            API-->>FE: 429 too_many_attempts kèm retry_after_seconds
+        else Chưa bị khóa
+            API->>DB: Tăng failed_count, ghi auth.login_failed, khóa nếu đủ ngưỡng
+            API-->>FE: 401 invalid_credentials
+        end
+    else Tài khoản đang hoạt động
+        API->>DB: SELECT users FOR UPDATE
+        alt Đang bị khóa
+            API-->>FE: 429 too_many_attempts, không tăng bộ đếm
+        else Sai mật khẩu (Argon2id)
+            API->>DB: Tăng failed_login_count, ghi auth.login_failed, khóa nếu đủ ngưỡng
+            API-->>FE: 401 invalid_credentials
+        else Đúng mật khẩu
+            API->>DB: Đặt lại bộ đếm, tạo phiên và lưu SHA-256 của mã
+            API-->>FE: 200, Set-Cookie ipr_session, csrf_token trong thân
+        end
+    end
+```
 
 ## 6. Mô hình lỗi ổn định
 
