@@ -75,7 +75,7 @@ Sổ: nạp 100 USD ngày 13/10; rút trọn 100 USD ngày 14/10; nạp lại 10
 - Valuation tại 14/10: `cash=0.00`, `nav=0.00`, `data_status=ok`, `data_reason=null`. NAV 0 **không** làm valuation thành `missing_prices`.
 - Ngày rút trọn vẫn có return 0 vì NAV trước dương và dòng vốn xác định. Ngày nạp lại từ NAV 0 có `daily_return=null`, lý do `no_nav_baseline`.
 - Kỳ 14–15/10 bao trùm điểm ngắt: TWR và MDD trả `{value: null, status: no_data, reason: no_nav_baseline}`; TWR giữ `observations=1` (return 0 ở 14/10), MDD `observations=null` vì chuỗi chỉ số bị ngắt. Kỳ chỉ sau cấp vốn lại sẽ bắt đầu từ return hợp lệ đầu tiên.
-- Kết quả kiểm: [engine xác nhận](C:/iprm-t18-imp3/docs/tv3/t18/README.md) theo T03 B4; fixture chuẩn là [period_boundary_recapitalization.json](../../backend/tests/fixtures/period_boundary_recapitalization.json).
+- Kết quả kiểm: [engine xác nhận](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/blob/804181421ff6d20d90cb88f35bedc5c3f9e61309/docs/tv3/t18/README.md) theo T03 B4; fixture chuẩn là [period_boundary_recapitalization.json](../../backend/tests/fixtures/period_boundary_recapitalization.json).
 
 ## 3. TWR với dòng tiền cuối ngày
 
