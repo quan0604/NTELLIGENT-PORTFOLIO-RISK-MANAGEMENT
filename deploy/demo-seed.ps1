@@ -63,6 +63,10 @@ $script:ProjectName = $ProjectName
 $previousWslEnv = $env:WSLENV
 $env:WSLENV = if ($previousWslEnv) { "$previousWslEnv`:ADMIN_PASSWORD" } else { "ADMIN_PASSWORD" }
 
+# Đầu ra của wsl là UTF-8. Nếu console dùng bảng mã khác (OEM/ANSI), chuỗi tiếng Việt bị giải mã sai và
+# không khớp được với thông điệp "đã có tài khoản". Đặt UTF-8 chỉ trong bước 3 và khôi phục sau đó.
+$previousOutputEncoding = [Console]::OutputEncoding
+
 try {
     Write-Output "== Bước 1/3: nạp danh mục tài sản (project $ProjectName) =="
     Invoke-ComposeRun "backend python -m app.cli seed-assets --file app/market_data/data/asset_catalog.json"
@@ -72,6 +76,7 @@ try {
 
     Write-Output "== Bước 3/3: tạo tài khoản quản trị viên =="
     $create = "cd '$script:DeployWsl' && docker compose -p '$script:ProjectName' -f compose.yaml run --rm --no-deps -T -e ADMIN_PASSWORD backend python -m app.cli create-admin --email '$Email' 2>&1"
+    [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
     $output = & wsl -d Ubuntu -e sh -c $create
     $status = $LASTEXITCODE
     $output | ForEach-Object { Write-Output $_ }
@@ -86,6 +91,7 @@ try {
     Write-Output "Đã nạp dữ liệu demo."
 } finally {
     $env:WSLENV = $previousWslEnv
+    [Console]::OutputEncoding = $previousOutputEncoding
 }
 
 exit 0

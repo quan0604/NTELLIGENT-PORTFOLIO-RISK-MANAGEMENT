@@ -380,6 +380,20 @@ def test_demo_scripts_cover_seed_and_flow_steps() -> None:
     assert "PASS" in security and "FAIL" in security
 
 
+def test_demo_seed_ps1_sets_utf8_console_only_around_create_admin() -> None:
+    # Đầu ra wsl là UTF-8. Với console OEM/ANSI, thông điệp "đã có tài khoản" không khớp và lần seed thứ hai thất bại.
+    # Bảng mã UTF-8 được đặt trong khối try trước lệnh create-admin và khôi phục trong khối finally.
+    text = (DEPLOY / "demo-seed.ps1").read_text(encoding="utf-8")
+    assign = "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)"
+    restore = "[Console]::OutputEncoding = $previousOutputEncoding"
+    try_at = text.index("\ntry {\n")
+    finally_at = text.index("\n} finally {\n")
+    assert text.count(assign) == 1
+    assert text.index("$previousOutputEncoding = [Console]::OutputEncoding") < try_at
+    assert try_at < text.index(assign) < text.index("& wsl -d Ubuntu -e sh -c $create") < finally_at
+    assert restore in text[finally_at:]
+
+
 def test_no_secret_value_is_baked_into_dockerfiles() -> None:
     # Không có lệnh ARG/ENV/COPY/RUN nào đưa khóa hay mật khẩu vào image (chú thích được phép nhắc tên).
     for path in (BACKEND / "Dockerfile", FRONTEND / "Dockerfile", DEPLOY / "nginx" / "Dockerfile"):
