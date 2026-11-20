@@ -408,7 +408,7 @@ Phép đo: `docker stats` dạng luồng (khoảng 2 mẫu mỗi giây) trên co
 
 ### 8.15. Hạn chế đã biết
 
-Các số đo trong mục này do nhóm cung cấp khi lập phiếu; chưa đối chiếu được với tệp đo nào trong repo.
+Số đo lấy từ lượt đo T17-IMP-5; tệp đo không nằm trong repo.
 
 - **Độ trễ `/api/v1/health`.** Dưới tải hỗn hợp 200 đăng nhập sai, `/health` trả chậm tới 18,1 s (4 mẫu, trung vị 3,3 s). Một lần healthcheck của Docker quá hạn 8 s (ExitCode -1) rồi tự khỏi; trạng thái cuối healthy, FailingStreak 0 (cần 3 lần liên tiếp mới thành unhealthy). Lần đo trước là 2,6 s. Nguyên nhân dự kiến: luồng chờ bộ giới hạn đăng nhập chiếm threadpool, cùng loại với hạn chế về `login_slot` đã nêu ở mục 8.12.
 - **`/api/v1/auth/me`.** Chưa có số đo riêng.

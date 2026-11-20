@@ -2,7 +2,7 @@
 
 Đồ án quản lý danh mục đầu tư và phân tích rủi ro. Backend FastAPI + PostgreSQL 17, giao diện React/TypeScript được build tĩnh, đóng gói bằng Docker Compose sau một cổng Nginx HTTPS.
 
-**Bản này (T17-IMP-4) có:** đăng ký/đăng nhập và quản lý phiên, danh mục, giao dịch và nắm giữ, dashboard hiệu suất, định giá – hiệu suất – phân bổ, rủi ro (`getRisk`: volatility, Sharpe, MDD, tập trung, tương quan), quản trị viên với trang quản trị (tài khoản, nhật ký, trạng thái giá), danh mục mã và đồng bộ giá Twelve Data. Giao diện giao dịch/dashboard và trang quản trị chạy trong cùng stack 5 dịch vụ.
+**Bản này (T17) có:** đăng ký/đăng nhập và quản lý phiên, danh mục, giao dịch và nắm giữ, dashboard hiệu suất, định giá – hiệu suất – phân bổ, rủi ro (`getRisk`: volatility, Sharpe, MDD, tập trung, tương quan), quản trị viên với trang quản trị (tài khoản, nhật ký, trạng thái giá), danh mục mã và đồng bộ giá Twelve Data. Giao diện giao dịch/dashboard và trang quản trị chạy trong cùng stack 5 dịch vụ.
 
 **Bản này CHƯA có:**
 
