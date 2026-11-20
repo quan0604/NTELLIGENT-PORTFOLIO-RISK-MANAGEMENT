@@ -198,6 +198,8 @@ T17-IMP-4 thêm giới hạn số lần băm chạy đồng thời (`LOGIN_HASH_
 | frontend | 2,32% | 14,9 MiB | 0,25 | 64M |
 | migrate | dùng chung image backend | — | 1,00 | 512M |
 
+> **Lưu ý về cột bộ nhớ:** các số đo trong bảng được ghi khi trần backend còn 512M; trần hiện hành là 1024M (mục 8.14). Dòng backend ghi trần hiện hành, không phải trần lúc đo.
+
 Giá trị nằm ở `deploy.resources.limits` trong [deploy/compose.yaml](../../deploy/compose.yaml); đã kiểm `docker inspect` thấy `HostConfig.Memory`/`NanoCpus` đúng. Bộ nhớ làm tròn lên mốc 64/128/256/512 MiB để chừa chỗ cho lúc khởi động (PostgreSQL, migrate). So với T17-IMP-2, `maintenance` tăng CPU từ 1,00 lên 1,50 vì đỉnh đo được 75,51%; các giới hạn khác giữ nguyên và vẫn đủ (backend 303,8 MiB < 512M).
 
 **Trần bộ nhớ backend đổi 512M → 768M ở T17-IMP-4.** Đo lại theo tải đăng nhập đồng thời (mục 8.12): đỉnh 450 MiB với `LOGIN_HASH_CONCURRENCY=1` và `WEB_CONCURRENCY=2` (bốn lần băm Argon2id 64 MiB chồng nhau là 512M không đủ chỗ). Quy tắc đỉnh ×1,5 làm tròn lên: 450 × 1,5 = 675 → **768M**. Các giới hạn khác không đổi. Trần này sau đó được nâng lên **1024M**, xem mục 8.14.

@@ -2,7 +2,7 @@
 
 Đồ án quản lý danh mục đầu tư và phân tích rủi ro. Backend FastAPI + PostgreSQL 17, giao diện React/TypeScript được build tĩnh, đóng gói bằng Docker Compose sau một cổng Nginx HTTPS.
 
-**Bản này (T17-IMP-3) có:** đăng ký/đăng nhập và quản lý phiên, danh mục, giao dịch và nắm giữ, dashboard hiệu suất, định giá – hiệu suất – phân bổ, rủi ro (`getRisk`: volatility, Sharpe, MDD, tập trung, tương quan), quản trị viên với trang quản trị (tài khoản, nhật ký, trạng thái giá), danh mục mã và đồng bộ giá Twelve Data. Giao diện giao dịch/dashboard và trang quản trị chạy trong cùng stack 5 dịch vụ.
+**Bản này (T17-IMP-4) có:** đăng ký/đăng nhập và quản lý phiên, danh mục, giao dịch và nắm giữ, dashboard hiệu suất, định giá – hiệu suất – phân bổ, rủi ro (`getRisk`: volatility, Sharpe, MDD, tập trung, tương quan), quản trị viên với trang quản trị (tài khoản, nhật ký, trạng thái giá), danh mục mã và đồng bộ giá Twelve Data. Giao diện giao dịch/dashboard và trang quản trị chạy trong cùng stack 5 dịch vụ.
 
 **Bản này CHƯA có:**
 
@@ -134,7 +134,7 @@ Bản WSL tương đương: `sh demo-seed.sh -p iprm-demo-b admin@example.com`, 
 `WEB_CONCURRENCY` (mặc định `2`) là số tiến trình uvicorn. Hai worker dùng chung khóa tư vấn PostgreSQL của lượt đồng bộ giá, nên hai yêu cầu đồng thời vẫn cho đúng một `202` và một `409 sync_already_running`.
 
 `LOGIN_HASH_CONCURRENCY` (mặc định `1`) là số lần băm mật khẩu chạy đồng thời **trong một tiến trình**; cả container là `WEB_CONCURRENCY` × giá trị này. Mỗi lần băm Argon2id giữ khoảng 64 MiB và đốt CPU, nên giới hạn này chặn đỉnh bộ nhớ khi nhiều người đăng nhập sai cùng lúc. Yêu cầu đang chờ giữ chỗ băm trước khi mở kết nối cơ sở dữ liệu. Số đo và cách chọn: [trien-khai.md](docs/tv2/trien-khai.md) mục 8.
-Không đặt trên 2 nếu không tăng trần RAM của backend; giá trị lớn (ví dụ 64) làm một worker bị thay khi tải đăng nhập sai đồng thời.
+Giữ `LOGIN_HASH_CONCURRENCY=1` với trần 1024M ([trien-khai.md](docs/tv2/trien-khai.md) mục 8.14). Muốn tăng thì đo lại đỉnh bộ nhớ và nâng trần theo quy tắc ở mục đó. Giá trị lớn (ví dụ 64) làm một worker bị thay khi tải đăng nhập sai đồng thời.
 
 ### 3.4. HSTS
 
