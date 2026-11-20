@@ -24,6 +24,8 @@ Chỉ `edge` publish cổng, và chỉ trên `127.0.0.1`. Mọi lệnh Docker d�
 
 ## 2. Chạy bản demo từ đầu
 
+> **Trước khi chạy.** `<thư-mục-dự-án>` là thư mục gốc có `README.md` và `deploy/`. Với gói bản nộp, đó là thư mục `iprm-submission-<7 ký tự SHA>/` nằm bên trong thư mục bạn đã giải nén (đường dẫn không được chứa ký tự `&`). Các lệnh dưới đây dùng tên project mặc định `iprm-demo`. Nếu máy đã có stack khác chạy hoặc bạn muốn tên riêng, thêm `-p <tên-project>` vào **mọi** lệnh `docker compose` ở mục 2.2 và 3.1, và `-ProjectName <tên-project>` cho `demo-seed.ps1`, `wait-healthy.ps1`, `backup.ps1` (xem mục 3.2). Tên image `iprm-demo-*:local` đặt cứng, nên lệnh build luôn ghi đè image cùng tên của stack khác.
+
 ### 2.1. Tạo bí mật
 
 ```powershell
@@ -76,7 +78,7 @@ Bản WSL/Linux: `wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy
 .\demo-flow.ps1
 ```
 
-Qua `https://localhost:8443`, script đăng ký một người dùng mới, đăng nhập **một lần**, tạo danh mục, gửi giao dịch nạp tiền và mua AAPL (có `Idempotency-Key`), đọc `/holdings`, `/valuation`, `/performance`, `/allocation`, `/risk`, gửi lại giao dịch để thấy replay và đăng xuất. Mỗi bước in `PASS`/`FAIL`; thoát khác 0 nếu có bước FAIL.
+Qua `https://localhost:8443`, script đăng ký một người dùng mới, đăng nhập **một lần**, tạo danh mục, gửi giao dịch nạp tiền và mua AAPL (có `Idempotency-Key`), đọc `/holdings`, `/valuation`, `/performance`, `/allocation`, `/risk`, gửi lại giao dịch để thấy replay và đăng xuất. Mỗi bước in `PASS`/`FAIL`; thoát khác 0 nếu có bước FAIL. Nếu đã đổi `EDGE_HTTPS_PORT`, truyền địa chỉ tương ứng, ví dụ `.\demo-flow.ps1 -BaseUrl https://localhost:9443`; `kiem-tra-bao-mat.ps1` có cùng tham số `-BaseUrl`.
 
 Số kỳ vọng (giá mẫu 13–19/10/2026, lấy từ [thu-api-t11.md](docs/tv2/thu-api-t11.md)):
 

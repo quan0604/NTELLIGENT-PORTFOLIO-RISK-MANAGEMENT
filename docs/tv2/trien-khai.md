@@ -414,6 +414,7 @@ Số đo lấy từ lượt đo T17-IMP-5; tệp đo không nằm trong repo.
 - **`/api/v1/auth/me`.** Chưa có số đo riêng.
 - **`POST /api/v1/auth/register`.** Chưa đi qua `login_slot`. Xem mục 8.12 và mục 10 điểm 4; không lặp lại ở đây.
 - **Hướng cải thiện.** Kiểm sức khỏe không đi qua threadpool. Không sửa mã ở lượt này.
+- **Giới hạn đăng nhập của Nginx.** Phản hồi 429 tổng hợp của `limit_req` (5 yêu cầu mỗi phút theo IP) mang `retry_after_seconds: 12` gán cứng trong `deploy/nginx/default.conf.template`; giá trị không tự tính lại nếu đổi giới hạn, và giới hạn theo IP áp cho mọi email từ cùng IP.
 
 ## 9. Kiểm chứng
 

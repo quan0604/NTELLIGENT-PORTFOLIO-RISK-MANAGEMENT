@@ -74,6 +74,8 @@ Giải nén gói vào một thư mục đường dẫn không chứa ký tự `&
 
 Sau đó làm theo [README mục 2](../../README.md#2-chạy-bản-demo-từ-đầu), thay `<thư-mục-dự-án>` bằng thư mục gói đã giải nén (ví dụ `/mnt/c/iprm-submission/iprm-submission-<7 ký tự SHA>`). Gói không có `.git`, nên các lệnh dùng `git` không chạy được trong thư mục đã giải nén.
 
+Thư mục gốc dự án sau khi giải nén là `iprm-submission-<7 ký tự SHA>\` bên trong thư mục giải nén. Trước khi chạy, đọc khối "Trước khi chạy" ở đầu [README mục 2](../../README.md#2-chạy-bản-demo-từ-đầu). Khi máy đã có stack khác đang chạy, dùng `-p` và `-ProjectName` như README đã nêu (mục 2 và 3.2).
+
 ## 6. Bí mật
 
 Gói không được chứa `.env` hay bí mật. Giá trị `SECRET_KEY`, `POSTGRES_PASSWORD`, `ADMIN_PASSWORD` chỉ nằm trong `deploy/.env` trên máy chạy, không nằm trong gói và không nằm trong thư mục đầu ra. Trước khi gửi gói, kiểm tra không có tệp `.env` (ngoài `.env.example`) trong `MANIFEST.txt`.
