@@ -5,13 +5,12 @@ import type { Portfolio } from "../../api/types";
 import { dimensions, getDashboard, periods } from "./dashboard-data";
 import type { Allocation, DashboardData, Dimension, MissingPrice, PeriodChoice, SeriesPoint } from "./dashboard-data";
 import { getDashboardSample, sampleNames } from "./dashboard-samples";
+import { sampleDataSourceEnabled } from "./dashboard-source";
 import type { Sample } from "./dashboard-samples";
 import { formatDecimal, getPerformanceView, reasonText } from "./dashboard-view";
 import "./dashboard.css";
 
-const apiEnabled = import.meta.env.VITE_DASHBOARD_DATA_SOURCE === "api";
-const periodLabels: Record<PeriodChoice, string> = {
-  "1D": "Ngày", "1M": "1 tháng", "3M": "3 tháng", "6M": "6 tháng",
+const periodLabels: Record<PeriodChoice, string> = {  "1D": "Ngày", "1M": "1 tháng", "3M": "3 tháng", "6M": "6 tháng",
   "YTD": "Từ đầu năm", "1Y": "1 năm", "ALL": "Tất cả",
 };
 const dimensionLabels: Record<Dimension, string> = { symbol: "Mã", asset_type: "Loại", sector: "Ngành" };
@@ -50,7 +49,7 @@ export function DashboardPage({ portfolioId, navigate }: {
           {portfolio && <p>{portfolio.name}</p>}
         </div>
         <button className="button button-secondary" type="button" onClick={() => navigate(`/portfolios/${encodeURIComponent(portfolioId)}/risk`)}>Xem rủi ro</button>
-        {!apiEnabled && portfolio && (
+        {sampleDataSourceEnabled && portfolio && (
           <label className="dashboard-select">
             <span>Kịch bản mẫu</span>
             <select value={sample} onChange={event => setSample(event.currentTarget.value as Sample)}>
@@ -69,7 +68,7 @@ export function DashboardPage({ portfolioId, navigate }: {
         <div className="page-card loading-card" role="status">Đang tải danh mục…</div>
       ) : (
         <>
-          {!apiEnabled && (
+          {sampleDataSourceEnabled && (
             <div className="dashboard-sample-note" role="note">
               <strong>Dữ liệu mô phỏng</strong>
               <span>Số liệu mẫu không lấy từ sổ giao dịch của danh mục này.</span>
@@ -84,13 +83,13 @@ export function DashboardPage({ portfolioId, navigate }: {
             </div>
           </div>
 
-          {apiEnabled ? (
+          {sampleDataSourceEnabled ? (
+            <DashboardContent data={getDashboardSample(sample, period, dimension)} period={period} setDimension={setDimension} />
+          ) : (
             <DashboardFromApi
               key={`${portfolio.id}:${period}:${dimension}`}
               portfolioId={portfolio.id} period={period} dimension={dimension} setDimension={setDimension}
             />
-          ) : (
-            <DashboardContent data={getDashboardSample(sample, period, dimension)} period={period} setDimension={setDimension} />
           )}
         </>
       )}

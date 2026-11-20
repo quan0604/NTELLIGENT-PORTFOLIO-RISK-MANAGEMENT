@@ -1,0 +1,139 @@
+﻿import { randomBytes, randomUUID } from "node:crypto";
+import { expect, test as base, type Page, type Response, type TestInfo } from "@playwright/test";
+
+interface Credentials {
+  email: string;
+  password: string;
+}
+
+export const seed = {
+  symbol: "AAPL",
+  depositDate: "2026-10-13",
+  buyDate: "2026-10-14",
+  demoAsOf: "2026-10-15",
+  sellDate: "2026-10-16",
+  latestSeedDate: "2026-10-19",
+  unpricedSession: "2026-10-12",
+  nonTradingDay: "2026-10-17",
+  deposit: "1000.00",
+  buyQuantity: "5",
+  buyPrice: "100.00",
+  buyFee: "2.00",
+  sellQuantity: "2",
+  sellPrice: "120.00",
+  sellFee: "1.00",
+};
+
+export const test = base.extend<{ investor: Page }>({
+  investor: async ({ page }, use) => {
+    await newInvestor(page);
+    await use(page);
+  },
+});
+
+/** Tạo tài khoản thử nghiệm rồi đăng nhập; dùng cho fixture và cho ca dùng chung phiên. */
+export async function newInvestor(page: Page): Promise<Credentials> {
+  const account: Credentials = {
+    email: `t16-${randomUUID()}@example.com`,
+    password: `Aa7!${randomBytes(18).toString("hex")}`,
+  };
+  await page.goto("/");
+  await page.getByRole("button", { name: "Đăng ký", exact: true }).click();
+  await page.getByLabel("Email", { exact: true }).fill(account.email);
+  await fillPassword(page, "#auth-password", account.password);
+  await fillPassword(page, "#auth-confirmation", account.password);
+  await page.getByRole("button", { name: "Tạo tài khoản", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Tạo tài khoản thành công." })).toBeVisible();
+  await signIn(page, account);
+  return account;
+}
+
+async function fillPassword(page: Page, selector: string, password: string) {
+  // Keep the credential out of Playwright's fill action description and call log.
+  await page.locator(selector).evaluate((element, value) => {
+    const input = element as HTMLInputElement;
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    if (!setValue) throw new Error("Không tìm thấy setter cho ô mật khẩu.");
+    setValue.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }, password);
+}
+
+export async function signIn(page: Page, credentials: Credentials) {
+  await expect(page.getByRole("heading", { name: "Chào mừng trở lại" })).toBeVisible();
+  await page.getByLabel("Email", { exact: true }).fill(credentials.email);
+  await fillPassword(page, "#auth-password", credentials.password);
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Danh mục của bạn" })).toBeVisible();
+}
+
+export async function createPortfolio(page: Page, name: string) {
+  await page.getByRole("button", { name: "＋ Tạo danh mục", exact: true }).click();
+  await page.locator("#portfolio-name").fill(name);
+  await page.getByRole("button", { name: "Tạo danh mục", exact: true }).click();
+  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/portfolios\/[^/]+$/);
+  return new URL(page.url()).pathname;
+}
+
+type Trade =
+  | { type: "deposit"; date: string; amount: string }
+  | { type: "withdrawal"; date: string; amount: string }
+  | { type: "buy" | "sell"; date: string; quantity: string; price: string; fee: string; symbol?: string };
+
+export async function fillTrade(page: Page, trade: Trade) {
+  await page.getByRole("button", { name: "＋ Thêm giao dịch", exact: true }).click();
+  await page.locator("#transaction-type").selectOption(trade.type);
+  await page.locator("#transaction-date").fill(trade.date);
+  if (trade.type === "deposit" || trade.type === "withdrawal") {
+    await page.locator("#transaction-amount").fill(trade.amount);
+  } else {
+    await page.locator("#transaction-asset").selectOption(trade.symbol ?? seed.symbol);
+    await page.locator("#transaction-quantity").fill(trade.quantity);
+    await page.locator("#transaction-price").fill(trade.price);
+    await page.locator("#transaction-fee").fill(trade.fee);
+  }
+}
+
+export async function saveTrade(page: Page, trade: Trade) {
+  await fillTrade(page, trade);
+  await page.getByRole("button", { name: "Lưu giao dịch", exact: true }).click();
+  await expect(page.getByRole("status").filter({
+    hasText: "Giao dịch đã được ghi. Lịch sử và số dư đã được tải lại.",
+  })).toBeVisible();
+}
+
+export function apiResponse(page: Page, path: string, method = "GET", query: Record<string, string> = {}) {
+  return page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === `/api/v1${path}` &&
+      response.request().method() === method &&
+      Object.entries(query).every(([key, value]) => url.searchParams.get(key) === value);
+  });
+}
+
+export async function json<T>(response: Response) {
+  expect(response.ok(), `API trả HTTP ${response.status()}`).toBe(true);
+  return await response.json() as T;
+}
+
+export function trackBrowserErrors(page: Page) {
+  const errors: string[] = [];
+  page.on("pageerror", () => errors.push("pageerror"));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push("console.error");
+  });
+  return errors;
+}
+
+export async function attachSafeScreenshot(page: Page, testInfo: TestInfo, name: string) {
+  if (process.env.IPRM_E2E_CAPTURE !== "1") return;
+  // Call only after the desired screen has loaded, never from a failure/timeout hook.
+  const body = await page.screenshot({
+    mask: [
+      page.locator("input, .account-email, .user-avatar, .workspace-footer"),
+      page.getByRole("region", { name: /Tài khoản|Nhật ký vận hành/ }).getByRole("row"),
+    ],
+  });
+  await testInfo.attach(name, { body, contentType: "image/png" });
+}
