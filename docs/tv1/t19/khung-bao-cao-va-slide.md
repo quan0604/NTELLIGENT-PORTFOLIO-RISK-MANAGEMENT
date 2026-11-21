@@ -52,7 +52,7 @@ HTTP luôn tách riêng; mỗi số kèm `as_of` và kỳ tính khi áp dụng.
 | 7 | Bảo mật | Argon2id, phiên SHA-256, cookie `HttpOnly`/`SameSite=Lax`, CSRF, 404 che quyền sở hữu, 403 admin, giới hạn đăng nhập | H-07, ảnh `g4-admin-chan-da-che.png` | TV2 | 6:50–7:50 | 60 |
 | 8 | Kiểm thử tự động | 82/82 frontend; 14/14 × 2 lượt trên G4; tiêu chí 13 a–f | Bảng PASS + 1 ảnh | TV2 | 7:50–8:20 | 30 |
 | 9 | Phép tính đối chiếu | MDD 100 → 120 → 90 ⇒ 25,00%; cùng kỳ, cùng `as_of`, engine = API = UI | H-05 + bảng 3 dòng | TV3 | 8:20–9:40 | 80 |
-| 10 | Kết quả T18 bốn lớp | IMP **104/104** là tổng phép đối chiếu trên **Dashboard và Risk** (26/ca × 4 ca), UI IMP **4/4 ca**; QA S2 219/219 engine & API, 63/63 ô UI; S3 11/11 & 18/18. **QĐ-9 tách riêng**: IMP 7,158995 s engine / 18,586347 s HTTP; QA độc lập 6,346352 s / 17,319476 s | Bảng B05–B08 | TV3 | 9:40–11:00 | 80 |
+| 10 | Kết quả T18 bốn lớp | Khối IMP tổng hợp: **104/104 phép** đối chiếu trên **Dashboard và Risk** (26/ca × 4 ca); **76/76 phép engine ↔ API** ghi một lần; **UI 4/4 ca**. QA S2: 219/219 engine, 219/219 API, 63/63 ô UI (+15/15); QA S3: 11/11, 11/11, 18/18. **QĐ-9: ngưỡng 20 giây chỉ áp cho engine**; HTTP ghi riêng — IMP 7,158995 s / 18,586347 s; QA 6,346352 s / 17,319476 s | Bảng B05–B08 | TV3 | 9:40–11:00 | 80 |
 | 11 | Giới hạn | Dữ liệu mô phỏng 5 phiên; một tiền tệ; cần ≥ 20 quan sát; không dùng giá sau `as_of` | Danh sách gạch đầu dòng | TV1 | 11:00–11:30 | 30 |
 | 12 | Tổng kết | Điều đã chứng minh, hướng phát triển, cảm ơn | 3 ảnh tổng hợp | TV1 | 11:30–12:00 | 30 |
 
