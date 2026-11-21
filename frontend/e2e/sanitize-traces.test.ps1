@@ -35,7 +35,8 @@ $secretLines = @(
     "Authorization: Bearer SECRET-BEARER-0003",
     "Set-Cookie: ipr_session=SECRET-SETCOOKIE-0004",
     "X-Idempotency-Key: SECRET-IDEM-0005",
-    '{"x-csrf-token":"SECRET-JSON-0006"}'
+    '{"x-csrf-token":"SECRET-JSON-0006"}',
+    '{"cookies":[{"name":"ipr_session","value":"SECRET-TRACE-SESSION-0007"},{"name":"display","value":"visible"}],"headers":[{"name":"x-csrf-token","value":"SECRET-TRACE-CSRF-0008"}]}'
 )
 $emptyHeaderLines = @(
     "X-CSRF-Token:",
@@ -62,9 +63,10 @@ function Get-Lines([string]$path) {
 }
 
 function Test-Content([string]$label, [string[]]$lines) {
-    foreach ($secret in @("SECRET-CSRF-0001", "SECRET-SESSION-0002", "SECRET-BEARER-0003", "SECRET-SETCOOKIE-0004", "SECRET-IDEM-0005", "SECRET-JSON-0006")) {
+    foreach ($secret in @("SECRET-CSRF-0001", "SECRET-SESSION-0002", "SECRET-BEARER-0003", "SECRET-SETCOOKIE-0004", "SECRET-IDEM-0005", "SECRET-JSON-0006", "SECRET-TRACE-SESSION-0007", "SECRET-TRACE-CSRF-0008")) {
         Check (-not ($lines -join "`n").Contains($secret)) "$label · đã che $secret"
     }
+    Check (($lines -join [char]10).Contains('"name":"display","value":"visible"')) "$label · giữ cookie không nhạy cảm"
     foreach ($expected in @("status=200", "next=line", "after-auth=ok", "after-setcookie=ok", "after-idem=ok", "after-spaces=ok")) {
         Check (@($lines | Where-Object { $_ -eq $expected }).Count -ge 1) "$label · giữ dòng kế tiếp '$expected'"
     }
