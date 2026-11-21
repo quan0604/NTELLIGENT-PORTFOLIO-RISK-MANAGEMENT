@@ -276,10 +276,11 @@ Nguồn: `C:\iprm-t18-imp5b-evidence`; ZIP G4 `8eee6c1` (`f73f1ae…`), 341 tệ
 | FULL, GAP-CHOT, GAP-SAU, RESTORE — engine | Khớp answers T18 sau làm tròn | 4/4 ca đúng; 76/76 check engine/API cùng khớp kỳ vọng | `case4-comparison.json`, `api-engine.json` |
 | API `/valuation`, `/performance`, `/allocation`, `/risk` | HTTP 200, payload khớp engine | 16/16 request 200; 76/76 check API khớp engine/kỳ vọng | `api-engine.json`, `ui-comparison.json` |
 | UI Dashboard (NAV/TWR/phân bổ) | Định dạng và trạng thái đúng từng ca | 4/4 ca đúng | `ui-*.json`, ảnh `ui-*-dashboard.png` |
-| UI Risk (MDD/tập trung/tương quan) | 3×3 ô, 6 cặp duy nhất; status/reason đúng | 4/4 ca đúng; **104/104** check UI IMP | `ui-summary.md`, `ui-comparison.json` |
+| UI Risk (MDD/tập trung/tương quan) | 3×3 ô, 6 cặp duy nhất; status/reason đúng | 4/4 ca đúng (9 ô/ca) | `ui-summary.md`, `ui-comparison.json` |
+| **Tổng IMP Dashboard + Risk** | 26 check/ca × 4 ca | **104/104 phép đối chiếu IMP** | `ui-comparison.json` |
 | QĐ-9/T12-R1 | Median engine ≤ 20,0 s | **7,158995 s**; HTTP riêng **18,586347 s** | `perf-engine.json`, `perf-http.json` |
 
-UI dùng cùng danh mục 12 giao dịch, kỳ `ALL`; Dashboard đọc API thật, Risk gọi `getRisk`. Tái hiện giai đoạn 2: `python C:\iprm-t18-imp5b-work\api_engine.py`, `python C:\iprm-t18-imp5b-work\run_ui.py`, `python C:\iprm-t18-imp5b-work\evaluate_ui.py`; QĐ-9: `perf_setup.py`, `perf_engine.py`, `perf_http.py`. Bảng chi tiết ở mục 11; số QĐ-9 và môi trường ở mục 12.
+UI dùng cùng danh mục 12 giao dịch, kỳ `ALL`; Dashboard đọc API thật, Risk gọi `getRisk`. **104/104 là tổng số phép đối chiếu của lượt IMP trên Dashboard và Risk** (26 check/ca × 4 ca), không phải riêng Risk. Tái hiện giai đoạn 2: `python C:\iprm-t18-imp5b-work\api_engine.py`, `python C:\iprm-t18-imp5b-work\run_ui.py`, `python C:\iprm-t18-imp5b-work\evaluate_ui.py`; QĐ-9: `perf_setup.py`, `perf_engine.py`, `perf_http.py`. Bảng chi tiết ở mục 11; số QĐ-9 và môi trường ở mục 12.
 
 ### 10.3 QA T18-QAC-1 giai đoạn 2 — S2/S3 (đã nghiệm thu)
 
@@ -388,7 +389,7 @@ Dashboard không có ô chọn `as_of`; để chụp GAP-CHOT ở 05/10, thủ t
 | Đo 3 | 18,586347 | 200 |
 | **Trung vị** | **18,586347** | 200 |
 
-**QA T18-QAC-1 giai đoạn 2 — QĐ-9 riêng (sau S3, dùng cùng tải):**
+**QA T18-QAC-1 giai đoạn 2 — QĐ-9 QA ban đầu, được S2/S3 kế thừa (dùng cùng tải):**
 
 | Engine QA | Giây |
 |---|---:|
@@ -406,7 +407,7 @@ Dashboard không có ô chọn `as_of`; để chụp GAP-CHOT ở 05/10, thủ t
 | Đo 3 | 16,414579 | 200 |
 | **Trung vị** | **17,319476** | 200 |
 
-Cả hai trung vị đều **≤ 20,0 s → PASS**. Tải QA: 500 sự kiện, 1.261 phiên (1.260 trong kỳ + 1 mốc), 3 mã, 3.783 giá, dataset SHA `bcbdfc33…`; stack QA `iprm-t18qac1g2`, cổng 19080/19443, subnet `10.97.0.0/24`. QA dùng cùng ZIP `8eee6c1`/loader `8041814…` và cùng host/env (CPU/RAM/OS/Python/PostgreSQL) nêu trên. QA **219/219 engine** và **219/219 API** ở S2; **11/11 + 11/11** ở S3. Số **104/104** vẫn là tổng phép đối chiếu **IMP** trên Dashboard và Risk, không phải số QA.
+Trung vị engine QA **6,346352 giây** đạt ngưỡng nghiệm thu **≤20 giây**; trung vị HTTP qua edge **17,319476 giây**. Tải QA: 500 sự kiện, 1.261 phiên (1.260 trong kỳ + 1 mốc), 3 mã, 3.783 giá, dataset SHA `bcbdfc33…`; stack QA `iprm-t18qac1g2`, cổng 19080/19443, subnet `10.97.0.0/24`. QA dùng cùng ZIP `8eee6c1`/loader `8041814…` và cùng host/env (CPU/RAM/OS/Python/PostgreSQL) nêu trên. QA **219/219 engine** và **219/219 API** ở S2; **11/11 + 11/11** ở S3. Số **104/104** vẫn là tổng phép đối chiếu **IMP** trên Dashboard và Risk, không phải số QA.
 
 **Gói/môi trường:** ZIP `8eee6c1` (`f73f1ae…`, 341 tệp); loader `8041814…`; revision `0005_login_attempts`; PostgreSQL 17.12; backend Python 3.12.16; Intel Core Ultra 5 125H, 14 nhân/18 luồng, RAM 16.639.946.752 byte; Windows 11 26200/WSL2 6.6.87.2; Docker 29.4.0/Compose 2.40.3; backend 1,5 CPU/1 GiB, PostgreSQL 0,5 CPU/256 MiB. Nguồn: `perf-engine.json`, `perf-http.json`, `performance-summary.json`, `environment.json`.
 
