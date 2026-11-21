@@ -6,12 +6,14 @@
 | Nền đã xác minh | `main` @ `8eee6c142d688fad0991d1be9f4cdbed46e45aee` (merge PR #29 sau #28) |
 | Nhánh | `tv3/t21-tai-lieu-thuat-toan` |
 | Phạm vi | Chỉ `docs/tv3/t21-thuat-toan.md`; không sửa fixture, oracle, đáp án, engine, API hay UI |
-| Trạng thái | **Hoàn thiện**. G4 đã được Leader xác nhận 08:30 +07 ngày 21/11/2026; `T18-QAC-1` giai đoạn 2 **PASS sau S3** theo Hồ sơ 50; `T21-QAC-1` chờ DO TV2 |
-| Nguồn nghiệm thu | **Hồ sơ 50** — DO TV3 nghiệm thu T18-QAC-1 sau S3; **Hồ sơ 45** — Leader xác nhận G4 08:30 +07 ngày 21/11/2026 |
+| Trạng thái | **Hoàn thiện**. G4 đã được Leader xác nhận 08:30 +07 ngày 21/11/2026; `T18-QAC-1` giai đoạn 2 **PASS sau S3** theo Hồ sơ 50; `T21-QAC-1` **PASS kỹ thuật vòng 2** trên `c53b20f`; chờ DO TV3 chốt SHA phát hành |
+| Nguồn nghiệm thu | [Hồ sơ 50](file:///C:/iprm-t18-qac1-gd2-out/BIEN_BAN_T18-QAC-1_GD2.md) — DO TV3 nghiệm thu T18-QAC-1 sau S3; [Hồ sơ 45](file:///C:/iprm-t17-do-d8d11e6-pack5/sh/MANIFEST.txt) — Leader xác nhận G4 08:30 +07 ngày 21/11/2026 |
 | Nguồn T18 | `tv3/t18-doi-chieu` @ `804181421ff6d20d90cb88f35bedc5c3f9e61309` |
 | Bằng chứng T18 giai đoạn 1 | `C:\iprm-t18-imp4-evidence` (T18-IMP-4) |
 | Bằng chứng T18 giai đoạn 2 (IMP) | `C:\iprm-t18-imp5b-evidence` (T18-IMP-5 lượt 2, ZIP G4) |
 | Bằng chứng T18 giai đoạn 2 (QA) | `C:\iprm-t18-qac1-gd2-out` (T18-QAC-1 S2/S3) |
+
+Các liên kết Hồ sơ mở **bản sao bằng chứng trong workspace**; Hồ sơ gốc do DO TV3/Leader phát hành. Cùng một đường dẫn tuyệt đối được dùng cho QA.
 
 Đây là tài liệu giải thích **cách engine tính** và **cách kiểm chứng**, không thay thế hợp đồng API T02/T11/T14 hay đặc tả T03. Mọi số trong tài liệu là số của fixture, oracle hoặc bằng chứng T18 đã chạy; nguồn được ghi cạnh bảng.
 
@@ -220,19 +222,19 @@ SHA-256 fixture T18: `demo.json` `1e2731…f031`; `prices-full.csv` `244089…67
 
 - Dữ liệu T03/T18 là **giả lập**, không phải giá thị trường; mọi so sánh chỉ đúng trong phạm vi fixture và engine.
 - Không có SLA hiệu năng từ T18. QĐ-9/T12-R1 là phép đo trên bản dựng cụ thể; muốn so phải cùng tải, cùng ranh giới đo và cùng tài nguyên.
-- T18-IMP-5 lượt 2 trên ZIP G4 (`8eee6c1`) đã PASS bốn lớp UI/engine/API và QĐ-9; `T18-QAC-1` giai đoạn 2 đã **PASS sau S3** theo **Hồ sơ 50**. Số đo IMP và QA được ghi riêng ở mục 10–12; `T21-QAC-1` vẫn chờ DO TV2.
+- T18-IMP-5 lượt 2 trên ZIP G4 (`8eee6c1`) đã PASS bốn lớp UI/engine/API và QĐ-9; `T18-QAC-1` giai đoạn 2 đã **PASS sau S3** theo **Hồ sơ 50**. Số đo IMP và QA được ghi riêng ở mục 10–12; `T21-QAC-1` **PASS kỹ thuật vòng 2** trên `c53b20f`, chờ DO TV3 chốt SHA phát hành.
 - Số tỷ trọng lấy từ fixture dùng để giải thích với nguồn ghi rõ; **tính năng cảnh báo tỷ trọng** theo mốc G4 đã xác nhận.
 
 ## 9. Rà soát F6/F9 theo T15-QAC-2
 
-Hai mã **F6/F9** lấy đúng theo `REPORT_T15-QAC-2.md` mục 7; **không** dùng F9 cho T18. T18 vẫn được dẫn riêng ở mục 8 và bảng ca T18-01.
+Hai mã **F6/F9** lấy đúng theo [REPORT_T15-QAC-2.md](file:///C:/iprm-t15-qa2-out/REPORT_T15-QAC-2.md) mục 7; **không** dùng F9 cho T18. T18 vẫn được dẫn riêng ở mục 8 và bảng ca T18-01.
 
 | Mã | Vị trí | Trước sửa | Đã sửa | Nguồn kiểm |
 |---|---|---|---|---|
 | F6 | `docs/tv3/ban-giao-t09.md:9`; `docs/tv3/ban-giao-t12.md:7` | Chỉ dẫn T03 `4cd79cc…`, chưa phân biệt nền lịch sử và quy ước `shortfall` hiện hành | Phân biệt **nền lịch sử T03 `4cd79cc…`** và **quy ước shortfall đang áp dụng `fce1c14…`**; dẫn `ban-giao-t03.md:71` mục **B6**: `insufficient_cash` tính bằng **USD**, `insufficient_quantity` tính bằng **đơn vị số lượng của mã trong `symbol`** | `REPORT_T15-QAC-2.md:125`; `git merge-base --is-ancestor fce1c14 8eee6c1` exit 0; B6 dòng 71 |
 | F9 | `docs/tv3/t15-risk-engine.md:36` | Dẫn `openapi.yaml` và `mau/rui-ro.json` tại hợp đồng cũ `4c7498d…` | Dẫn `docs/hop-dong/openapi.yaml` tại `45fb0a65ffee5bb5f9703c464611a261e917633b` và `docs/hop-dong/mau/rui-ro.json` tại `e7fa65ca3d562ca2b7d8b666cbb82c3c02334e38` trên nền `8eee6c1`; `ddd1b6a…` chỉ là mốc QA lịch sử khi cần mô tả | `REPORT_T15-QAC-2.md:128`; `git log -1 --format=%H 8eee6c1 -- <tệp>` |
 
-Nguồn chi tiết F6/F9: `C:\iprm-t15-qa2-out\REPORT_T15-QAC-2.md`, **mục 7**, **dòng 125** (F6) và **dòng 128** (F9). Đã đọc trực tiếp tệp tại đường dẫn này trên host QA; quyền đọc bình thường, không cần token. Nếu QA chạy trên máy khác, dùng cùng đường dẫn tuyệt đối trong workspace đã bàn giao.
+Nguồn chi tiết F6/F9: **REPORT_T15-QAC-2.md**, **mục 7**, **dòng 125** (F6) và **dòng 128** (F9); đường dẫn `C:\iprm-t15-qa2-out\REPORT_T15-QAC-2.md`. Đã đọc trực tiếp tệp tại đường dẫn này trên host QA; quyền đọc bình thường, không cần token. Nếu QA chạy trên máy khác, dùng cùng đường dẫn tuyệt đối trong workspace đã bàn giao.
 
 **Cách truy vết phiên bản hiện hành** (đã chạy trên nền `8eee6c1`):
 
@@ -288,7 +290,7 @@ UI dùng cùng danh mục 12 giao dịch, kỳ `ALL`; Dashboard đọc API thậ
 
 ### 10.3 QA T18-QAC-1 giai đoạn 2 — S2/S3 (đã nghiệm thu)
 
-**Trạng thái:** **PASS sau S3** theo Hồ sơ 50, DO TV3 nghiệm thu; đây là QA độc lập của TV2, không dùng kết quả IMP thay QA. `T21-QAC-1` vẫn chờ DO TV2. Nguồn: `C:\iprm-t18-qac1-gd2-out` (báo cáo S2/S3, `evidence\s2`, `evidence\s3`, `evidence-manifest-s2-sha256.txt`, `evidence-manifest-s3-sha256.txt`).
+**Trạng thái:** **PASS sau S3** theo **Hồ sơ 50**, DO TV3 nghiệm thu; đây là QA độc lập của TV2, không dùng kết quả IMP thay QA. `T21-QAC-1` **PASS kỹ thuật vòng 2** trên `c53b20f`, chờ DO TV3 chốt SHA phát hành. Nguồn: `C:\iprm-t18-qac1-gd2-out` (báo cáo S2/S3, `evidence\s2`, `evidence\s3`, `evidence-manifest-s2-sha256.txt`, `evidence-manifest-s3-sha256.txt`).
 
 | Lớp | S2 — 4 trạng thái | S3 — GAP-CHOT, `as_of=2026-10-05` | Nguồn |
 |---|---|---|---|
@@ -428,7 +430,7 @@ Trung vị engine QA **6,346352 giây** đạt ngưỡng nghiệm thu **≤20 gi
 | IMP T18-IMP-5 lượt 2 | 2026-11-21, khung 08:34–08:54 +07 theo bàn giao IMP (chưa có timestamp trong JSON) | bốn lớp UI/engine/API + QĐ-9 trên G4 | **PASS 104/104**, engine 7,158995 s, HTTP 18,586347 s; bằng chứng `iprm-t18-imp5b-evidence` |
 | QA T15-QAC-2 (F6/F9) | 2026-11-18, TV2 | rà tham chiếu T03/T14 | F6/F9 đã sửa; nguồn `REPORT_T15-QAC-2.md` |
 | QA T18-QAC-1 giai đoạn 2 | 2026-11-21, TV2 | QA độc lập trên ZIP G4; S2 và S3 | **PASS sau S3** theo Hồ sơ 50; engine 6,346352 s, HTTP 17,319476 s; S2 219/219 engine, 219/219 API, 63/63 UI chính + 15/15 trở lại FULL; S3 11/11 engine, 11/11 API, 18/18 UI; nguồn `iprm-t18-qac1-gd2-out` |
-| QA T21-QAC-1 | **Chưa chạy** | QA độc lập tài liệu T21 | **Chờ DO TV2 sau DO TV3 rà** |
+| QA T21-QAC-1 | **PASS kỹ thuật vòng 2** trên `c53b20f` (2026-11-21) | QA độc lập tài liệu T21 | **PASS kỹ thuật**; chờ DO TV3 chốt SHA phát hành |
 
 **Nguồn nghiệm thu:** **Hồ sơ 50** — quyết định DO TV3 nghiệm thu T18-QAC-1 sau S3; bằng chứng QA tại `C:\iprm-t18-qac1-gd2-out`. **Hồ sơ 45** — Leader xác nhận G4 lúc **08:30 +07 ngày 21/11/2026**; gói G4 đính kèm `C:\iprm-t17-do-d8d11e6-pack5\sh\iprm-submission-8eee6c1.zip` (SHA-256 `f73f1ae…`).
 
@@ -440,13 +442,14 @@ Trung vị engine QA **6,346352 giây** đạt ngưỡng nghiệm thu **≤20 gi
 - Dashboard không có bộ chọn `as_of`; Risk có. Vì vậy GAP-CHOT IMP dùng thủ tục giới hạn dòng giá T18 như mục 11; QA S3 đã kiểm đúng ô ngày chốt trên kho GAP còn 224 dòng/90 dòng sau cutoff.
 - Ngày trong tài liệu/API dùng **ISO `YYYY-MM-DD`**; ô ngày của trình duyệt có thể hiển thị `MM/DD/YYYY` theo locale. Nhãn **Phiên chốt XNYS** trong UI vẫn ISO; khi nói “05/10” trong văn bản là ngày 05 tháng 10, không phải 10 tháng 5.
 - **Nhãn ngày lệch cần DO TV1 theo dõi:** trang chi tiết danh mục ghi **“Ngày chốt 2026-11-20”** cho số dư và nắm giữ, trong khi Dashboard/Risk dùng **2026-11-16** (phiên giá mới nhất). Số tiền và số lượng không đổi vì không phụ thuộc giá; đây là nhãn UI, không phải kết quả engine.
-- QA `T18-QAC-1` đã PASS sau S3; `T21-QAC-1` chưa chạy, chờ DO TV2.
+- QA `T18-QAC-1` đã PASS sau S3; `T21-QAC-1` **PASS kỹ thuật vòng 2** trên `c53b20f`, chờ DO TV3 chốt SHA phát hành.
 
 ## 13. Rà nguồn dẫn, liên kết và thuật ngữ
 
 Nguồn dẫn chính: [T03](ban-giao-t03.md), [quy ước](quy-uoc-tinh.md), [T06](ban-giao-t06.md), [T09](ban-giao-t09.md), [T12](ban-giao-t12.md), [T15](t15-risk-engine.md), [hợp đồng T14](../tv2/ban-giao-t14-hop-dong.md), [test_risk_engine.py](../../backend/tests/test_risk_engine.py), [openapi.yaml](../hop-dong/openapi.yaml) và [RiskContent.tsx](../../frontend/src/features/risk/RiskContent.tsx).
 
 - **30 liên kết nội bộ** trong 4 tài liệu T21/T09/T12/T15, **0 lỗi**; hai link B6 dùng đúng fragment `#b6--hợp-đồng-lỗi-409-và-dữ-liệu-kèm-theo`. F6/F9 giữ nguyên theo `REPORT_T15-QAC-2.md` mục 7; B6 giữ nguyên.
+- **3 liên kết nguồn** `file:///` (Hồ sơ 45, Hồ sơ 50, `REPORT_T15-QAC-2.md`) đã kiểm tra tồn tại/đọc được; QA dùng cùng workspace có thể mở trực tiếp.
 - **O-3 theo dõi riêng:** anchor B6 trong `quy-uoc-tinh.md` còn thiếu một dấu gạch; tệp nằm ngoài diff T21 nên **không sửa** ở lượt này.
 - `git diff --check` trên phạm vi thay đổi: **exit 0**.
 - Thuật ngữ thống nhất:
@@ -488,4 +491,4 @@ Các số T03 trong mục 10.4 đến từ fixture T03; các số T18 trong mụ
 
 ---
 
-**Trạng thái bàn giao:** tài liệu T21-IMP-2 hoàn thiện; G4 đã xác nhận; `T18-QAC-1` giai đoạn 2 **PASS sau S3** (Hồ sơ 50); `T21-QAC-1` chờ DO TV2. Không thay đổi engine/API/UI/fixture/oracle/answers; không push/merge `main`.
+**Trạng thái bàn giao:** tài liệu T21-IMP-2 hoàn thiện; G4 đã xác nhận; `T18-QAC-1` giai đoạn 2 **PASS sau S3** (Hồ sơ 50); `T21-QAC-1` **PASS kỹ thuật vòng 2** trên `c53b20f`, chờ DO TV3 chốt SHA phát hành. Không thay đổi engine/API/UI/fixture/oracle/answers; không push/merge `main`.
