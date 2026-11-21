@@ -1,0 +1,261 @@
+{
+  "description": "T18 demo USD. All closes and transactions are synthetic. NYSE calendar only supplies session dates.",
+  "calendar": {
+    "mic": "XNYS",
+    "timezone": "America/New_York",
+    "source": "https://www.nyse.com/trade/hours-calendars",
+    "first": "2026-08-03",
+    "last": "2026-11-16",
+    "weekday_closures": [
+      "2026-09-07"
+    ],
+    "sessions": [
+      "2026-08-03",
+      "2026-08-04",
+      "2026-08-05",
+      "2026-08-06",
+      "2026-08-07",
+      "2026-08-10",
+      "2026-08-11",
+      "2026-08-12",
+      "2026-08-13",
+      "2026-08-14",
+      "2026-08-17",
+      "2026-08-18",
+      "2026-08-19",
+      "2026-08-20",
+      "2026-08-21",
+      "2026-08-24",
+      "2026-08-25",
+      "2026-08-26",
+      "2026-08-27",
+      "2026-08-28",
+      "2026-08-31",
+      "2026-09-01",
+      "2026-09-02",
+      "2026-09-03",
+      "2026-09-04",
+      "2026-09-08",
+      "2026-09-09",
+      "2026-09-10",
+      "2026-09-11",
+      "2026-09-14",
+      "2026-09-15",
+      "2026-09-16",
+      "2026-09-17",
+      "2026-09-18",
+      "2026-09-21",
+      "2026-09-22",
+      "2026-09-23",
+      "2026-09-24",
+      "2026-09-25",
+      "2026-09-28",
+      "2026-09-29",
+      "2026-09-30",
+      "2026-10-01",
+      "2026-10-02",
+      "2026-10-05",
+      "2026-10-06",
+      "2026-10-07",
+      "2026-10-08",
+      "2026-10-09",
+      "2026-10-12",
+      "2026-10-13",
+      "2026-10-14",
+      "2026-10-15",
+      "2026-10-16",
+      "2026-10-19",
+      "2026-10-20",
+      "2026-10-21",
+      "2026-10-22",
+      "2026-10-23",
+      "2026-10-26",
+      "2026-10-27",
+      "2026-10-28",
+      "2026-10-29",
+      "2026-10-30",
+      "2026-11-02",
+      "2026-11-03",
+      "2026-11-04",
+      "2026-11-05",
+      "2026-11-06",
+      "2026-11-09",
+      "2026-11-10",
+      "2026-11-11",
+      "2026-11-12",
+      "2026-11-13",
+      "2026-11-16"
+    ]
+  },
+  "currency": "USD",
+  "price_source": "fixture",
+  "is_simulated": true,
+  "price_formula": {
+    "description": "USD cents = base + slope*i + amplitude*((i*step)%13 - 6) + 7*((i*i)%5 - 2), i=0 at first supplied session",
+    "parameters": {
+      "AAPL": [
+        10500,
+        43,
+        88,
+        3
+      ],
+      "GLD": [
+        17800,
+        19,
+        73,
+        5
+      ],
+      "SPY": [
+        24000,
+        58,
+        120,
+        7
+      ]
+    }
+  },
+  "assets": [
+    {
+      "symbol": "AAPL",
+      "asset_type": "stock",
+      "sector": "Information Technology"
+    },
+    {
+      "symbol": "GLD",
+      "asset_type": "gold_etf",
+      "sector": "Gold"
+    },
+    {
+      "symbol": "SPY",
+      "asset_type": "etf",
+      "sector": "Broad Market"
+    }
+  ],
+  "events": [
+    {
+      "sequence": 1,
+      "date": "2026-08-04",
+      "type": "deposit",
+      "amount": "15000.00"
+    },
+    {
+      "sequence": 2,
+      "date": "2026-08-04",
+      "type": "buy",
+      "symbol": "AAPL",
+      "quantity": "25",
+      "price": "103.25",
+      "fee": "1.25"
+    },
+    {
+      "sequence": 3,
+      "date": "2026-08-04",
+      "type": "buy",
+      "symbol": "SPY",
+      "quantity": "18",
+      "price": "241.20",
+      "fee": "1.50"
+    },
+    {
+      "sequence": 4,
+      "date": "2026-08-04",
+      "type": "buy",
+      "symbol": "GLD",
+      "quantity": "12",
+      "price": "176.40",
+      "fee": "1.10"
+    },
+    {
+      "sequence": 5,
+      "date": "2026-08-14",
+      "type": "sell",
+      "symbol": "SPY",
+      "quantity": "4",
+      "price": "249.50",
+      "fee": "1.00"
+    },
+    {
+      "sequence": 6,
+      "date": "2026-09-05",
+      "type": "dividend",
+      "symbol": "AAPL",
+      "amount": "27.50"
+    },
+    {
+      "sequence": 7,
+      "date": "2026-09-07",
+      "type": "fee",
+      "amount": "6.75"
+    },
+    {
+      "sequence": 8,
+      "date": "2026-09-16",
+      "type": "deposit",
+      "amount": "1800.00"
+    },
+    {
+      "sequence": 9,
+      "date": "2026-09-16",
+      "type": "buy",
+      "symbol": "AAPL",
+      "quantity": "5",
+      "price": "118.35",
+      "fee": "0.85"
+    },
+    {
+      "sequence": 10,
+      "date": "2026-10-05",
+      "type": "withdrawal",
+      "amount": "600.00"
+    },
+    {
+      "sequence": 11,
+      "date": "2026-10-20",
+      "type": "sell",
+      "symbol": "GLD",
+      "quantity": "3",
+      "price": "190.20",
+      "fee": "0.90"
+    },
+    {
+      "sequence": 12,
+      "date": "2026-11-16",
+      "type": "fee",
+      "amount": "2.75"
+    }
+  ],
+  "missing": {
+    "symbol": "AAPL",
+    "session_date": "2026-10-05"
+  },
+  "cases": [
+    {
+      "id": "FULL",
+      "prices": "prices-full.csv",
+      "period": "ALL",
+      "start": "2026-08-04",
+      "as_of": "2026-11-16"
+    },
+    {
+      "id": "GAP-CHOT",
+      "prices": "prices-gap.csv",
+      "period": "ALL",
+      "start": "2026-08-04",
+      "as_of": "2026-10-05"
+    },
+    {
+      "id": "GAP-SAU",
+      "prices": "prices-gap.csv",
+      "period": "ALL",
+      "start": "2026-08-04",
+      "as_of": "2026-11-16"
+    },
+    {
+      "id": "RESTORE",
+      "prices": "prices-gap.csv",
+      "repair": "prices-repair.csv",
+      "period": "ALL",
+      "start": "2026-08-04",
+      "as_of": "2026-11-16"
+    }
+  ]
+}
