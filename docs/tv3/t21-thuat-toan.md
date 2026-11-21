@@ -6,7 +6,8 @@
 | Nền đã xác minh | `main` @ `8eee6c142d688fad0991d1be9f4cdbed46e45aee` (merge PR #29 sau #28) |
 | Nhánh | `tv3/t21-tai-lieu-thuat-toan` |
 | Phạm vi | Chỉ `docs/tv3/t21-thuat-toan.md`; không sửa fixture, oracle, đáp án, engine, API hay UI |
-| Trạng thái | **Hoàn thiện**. G4 đã được Leader xác nhận 08:30 +07 ngày 21/11; `T18-QAC-1` giai đoạn 2 **PASS sau S3** theo Hồ sơ 50; `T21-QAC-1` chờ DO TV2 |
+| Trạng thái | **Hoàn thiện**. G4 đã được Leader xác nhận 08:30 +07 ngày 21/11/2026; `T18-QAC-1` giai đoạn 2 **PASS sau S3** theo Hồ sơ 50; `T21-QAC-1` chờ DO TV2 |
+| Nguồn nghiệm thu | **Hồ sơ 50** — DO TV3 nghiệm thu T18-QAC-1 sau S3; **Hồ sơ 45** — Leader xác nhận G4 08:30 +07 ngày 21/11/2026 |
 | Nguồn T18 | `tv3/t18-doi-chieu` @ `804181421ff6d20d90cb88f35bedc5c3f9e61309` |
 | Bằng chứng T18 giai đoạn 1 | `C:\iprm-t18-imp4-evidence` (T18-IMP-4) |
 | Bằng chứng T18 giai đoạn 2 (IMP) | `C:\iprm-t18-imp5b-evidence` (T18-IMP-5 lượt 2, ZIP G4) |
@@ -14,7 +15,7 @@
 
 Đây là tài liệu giải thích **cách engine tính** và **cách kiểm chứng**, không thay thế hợp đồng API T02/T11/T14 hay đặc tả T03. Mọi số trong tài liệu là số của fixture, oracle hoặc bằng chứng T18 đã chạy; nguồn được ghi cạnh bảng.
 
-> **Mốc G4.** Leader xác nhận G4 lúc 08:30 +07 ngày 21/11. Số tỷ trọng trong tài liệu lấy từ fixture/engine tại `as_of`, dùng để giải thích và đối chiếu, nguồn ghi rõ; **tính năng cảnh báo tỷ trọng** theo mốc G4 này. Tài liệu không thay đổi hợp đồng hay kết quả QA độc lập.
+> **Mốc G4.** Leader xác nhận G4 lúc 08:30 +07 ngày 21/11/2026 (**Hồ sơ 45**). Số tỷ trọng trong tài liệu lấy từ fixture/engine tại `as_of`, dùng để giải thích và đối chiếu, nguồn ghi rõ; **tính năng cảnh báo tỷ trọng** theo mốc G4 này. Tài liệu không thay đổi hợp đồng hay kết quả QA độc lập.
 
 ## 1. Đầu vào, độ chính xác và quy tắc 6/4/2
 
@@ -128,17 +129,18 @@ Các mốc đã tính lại:
 
 ## 5. Maximum Drawdown trên chỉ số TWR
 
-MDD dùng chuỗi chỉ số TWR bắt đầu từ 100, không dùng NAV thô:
+MDD dùng chuỗi chỉ số TWR **cơ sở 1** (không dùng NAV thô). Ví dụ minh họa trong tài liệu nhân 100 để dễ đọc; hai cách cho cùng tỷ lệ:
 
 ```text
-I_0 = 100
+I_0 = 1
 I_t = I_{t−1} × (1 + r_t)
 P_t = max(I_0, …, I_t)
 D_t = (P_t − I_t) / P_t
 MDD = max(D_t)
 ```
 
-- Đơn vị %, là độ sâu dương/0. Số quan sát là số điểm chỉ số, **kể cả mốc**; ví dụ 100→120→90 có 3 điểm và MDD `30/120=0,25` → API `25.00`.
+- **Engine:** `I_0=1`. Với chuỗi minh họa 100→120→90, engine dùng 1→1,2→0,9; MDD `(1,2−0,9)/1,2=0,25`. Nhân cả chuỗi với 100 cho cùng `30/120=0,25` → API `25.00`. MDD là tỷ lệ, không phụ thuộc mốc cơ sở.
+- Đơn vị %, là độ sâu dương/0. Số quan sát là số điểm chỉ số, **kể cả mốc**; ví dụ minh họa 100→120→90 có 3 điểm.
 - Thiếu giá làm MDD `null/missing_prices/missing_prices`; kỳ bao trùm NAV 0 rồi cấp vốn lại → `null/no_data/no_nav_baseline`. Không nối chuỗi qua gap/điểm ngắt.
 - T18 FULL có MDD `2.39%` (74 điểm); GAP-CHOT/GAP-SAU MDD `null` vì missing/period; RESTORE trở lại `2.39%`. Đây là số oracle T18, không phải suy ra từ UI.
 
@@ -218,7 +220,7 @@ SHA-256 fixture T18: `demo.json` `1e2731…f031`; `prices-full.csv` `244089…67
 
 - Dữ liệu T03/T18 là **giả lập**, không phải giá thị trường; mọi so sánh chỉ đúng trong phạm vi fixture và engine.
 - Không có SLA hiệu năng từ T18. QĐ-9/T12-R1 là phép đo trên bản dựng cụ thể; muốn so phải cùng tải, cùng ranh giới đo và cùng tài nguyên.
-- T18-IMP-5 lượt 2 trên ZIP G4 (`8eee6c1`) đã PASS bốn lớp UI/engine/API và QĐ-9; `T18-QAC-1` giai đoạn 2 đã **PASS sau S3** theo Hồ sơ 50. Số đo IMP và QA được ghi riêng ở mục 10–12; `T21-QAC-1` vẫn chờ DO TV2.
+- T18-IMP-5 lượt 2 trên ZIP G4 (`8eee6c1`) đã PASS bốn lớp UI/engine/API và QĐ-9; `T18-QAC-1` giai đoạn 2 đã **PASS sau S3** theo **Hồ sơ 50**. Số đo IMP và QA được ghi riêng ở mục 10–12; `T21-QAC-1` vẫn chờ DO TV2.
 - Số tỷ trọng lấy từ fixture dùng để giải thích với nguồn ghi rõ; **tính năng cảnh báo tỷ trọng** theo mốc G4 đã xác nhận.
 
 ## 9. Rà soát F6/F9 theo T15-QAC-2
@@ -229,6 +231,8 @@ Hai mã **F6/F9** lấy đúng theo `REPORT_T15-QAC-2.md` mục 7; **không** d�
 |---|---|---|---|---|
 | F6 | `docs/tv3/ban-giao-t09.md:9`; `docs/tv3/ban-giao-t12.md:7` | Chỉ dẫn T03 `4cd79cc…`, chưa phân biệt nền lịch sử và quy ước `shortfall` hiện hành | Phân biệt **nền lịch sử T03 `4cd79cc…`** và **quy ước shortfall đang áp dụng `fce1c14…`**; dẫn `ban-giao-t03.md:71` mục **B6**: `insufficient_cash` tính bằng **USD**, `insufficient_quantity` tính bằng **đơn vị số lượng của mã trong `symbol`** | `REPORT_T15-QAC-2.md:125`; `git merge-base --is-ancestor fce1c14 8eee6c1` exit 0; B6 dòng 71 |
 | F9 | `docs/tv3/t15-risk-engine.md:36` | Dẫn `openapi.yaml` và `mau/rui-ro.json` tại hợp đồng cũ `4c7498d…` | Dẫn `docs/hop-dong/openapi.yaml` tại `45fb0a65ffee5bb5f9703c464611a261e917633b` và `docs/hop-dong/mau/rui-ro.json` tại `e7fa65ca3d562ca2b7d8b666cbb82c3c02334e38` trên nền `8eee6c1`; `ddd1b6a…` chỉ là mốc QA lịch sử khi cần mô tả | `REPORT_T15-QAC-2.md:128`; `git log -1 --format=%H 8eee6c1 -- <tệp>` |
+
+Nguồn chi tiết F6/F9: `C:\iprm-t15-qa2-out\REPORT_T15-QAC-2.md`, **mục 7**, **dòng 125** (F6) và **dòng 128** (F9). Đã đọc trực tiếp tệp tại đường dẫn này trên host QA; quyền đọc bình thường, không cần token. Nếu QA chạy trên máy khác, dùng cùng đường dẫn tuyệt đối trong workspace đã bàn giao.
 
 **Cách truy vết phiên bản hiện hành** (đã chạy trên nền `8eee6c1`):
 
@@ -364,7 +368,7 @@ Trong bảng IMP, Dashboard không có ô chọn `as_of`; để chụp GAP-CHOT 
 | RESTORE? | thêm AAPL 10-05 = 120,33; trở lại FULL | UI RESTORE/oracle |
 | Volatility 12,22%, Sharpe 5,16? | 20 return +1%/−0,5%; `s=0.0076948376406386557…`; raw Sharpe `5.1575187832910507…` | fixture T03 `risk_sharpe_nonzero_mean_20` |
 | Pearson 0,80? | 20 cặp; raw `0.8` | fixture T03 `pearson_nonunit_correlation_20` |
-| MDD 25,00%? | chỉ số 100→120→90; `30/120` | fixture T03 `max_drawdown` |
+| MDD 25,00%? | chỉ số minh họa 100→120→90 (engine 1→1,2→0,9); `30/120 = 0,3/1,2` | fixture T03 `max_drawdown` |
 | 16,29% / 0,00? | 10×(+1%), 10×(−1%), thiếu 1 cặp; sharpe mean 0 | fixture T03 `risk_metrics_missing_gap_20_positive_variance` |
 | 0,00% khác null? | 20 return 0; Volatility `ok`, Sharpe `zero_variance` | fixture T03 `risk_metrics_missing_gap_20` |
 | NAV 0? | rút trọn 100; valuation `ok`, return ngày rút 0; recap → `no_nav_baseline` | QA-T12-01, fixture `period_boundary_recapitalization` |
@@ -412,19 +416,21 @@ Trong bảng IMP, Dashboard không có ô chọn `as_of`; để chụp GAP-CHOT 
 | Đo 3 | 16,414579 | 200 |
 | **Trung vị** | **17,319476** | 200 |
 
-Trung vị engine QA **6,346352 giây** đạt ngưỡng nghiệm thu **≤20 giây**; trung vị HTTP qua edge **17,319476 giây**. Tải QA: 500 sự kiện, 1.261 phiên (1.260 trong kỳ + 1 mốc), 3 mã, 3.783 giá, dataset SHA `bcbdfc33…`; stack QA `iprm-t18qac1g2`, cổng 19080/19443, subnet `10.97.0.0/24`. QA dùng cùng ZIP `8eee6c1`/loader `8041814…` và cùng host/env (CPU/RAM/OS/Python/PostgreSQL) nêu trên. QA **219/219 engine** và **219/219 API** ở S2; **11/11 + 11/11** ở S3. Số **104/104** vẫn là tổng phép đối chiếu **IMP** trên Dashboard và Risk, không phải số QA.
+Trung vị engine QA **6,346352 giây** đạt ngưỡng nghiệm thu **≤20 giây**; trung vị HTTP qua edge **17,319476 giây**. Tải QA: 500 sự kiện, 1.261 phiên (1.260 trong kỳ + 1 mốc), 3 mã, 3.783 giá, dataset SHA `bcbdfc33…`; stack QA `iprm-t18qac1g2`, cổng 19080/19443, subnet `10.97.0.0/24`. QA dùng cùng ZIP `8eee6c1`/loader `8041814…`; môi trường QA theo `environment.json` của IMP (QA không đo lại). QA **219/219 engine** và **219/219 API** ở S2; **11/11 + 11/11** ở S3. Số **104/104** vẫn là tổng phép đối chiếu **IMP** trên Dashboard và Risk, không phải số QA.
 
-**Gói/môi trường:** ZIP `8eee6c1` (`f73f1ae…`, 341 tệp); loader `8041814…`; revision `0005_login_attempts`; PostgreSQL 17.12; backend Python 3.12.16; Intel Core Ultra 5 125H, 14 nhân/18 luồng, RAM 16.639.946.752 byte; Windows 11 26200/WSL2 6.6.87.2; Docker 29.4.0/Compose 2.40.3; backend 1,5 CPU/1 GiB, PostgreSQL 0,5 CPU/256 MiB. Nguồn: `perf-engine.json`, `perf-http.json`, `performance-summary.json`, `environment.json`.
+**Gói/môi trường (theo `environment.json` của IMP):** ZIP `8eee6c1` (`f73f1ae…`, 341 tệp); loader `8041814…`; revision `0005_login_attempts`; PostgreSQL 17.12; backend Python 3.12.16; Intel Core Ultra 5 125H, 14 nhân/18 luồng, RAM 16.639.946.752 byte; Windows 11 26200/WSL2 6.6.87.2; Docker 29.4.0/Compose 2.40.3; backend 1,5 CPU/1 GiB, PostgreSQL 0,5 CPU/256 MiB. Nguồn: `perf-engine.json`, `perf-http.json`, `performance-summary.json`, `environment.json`; QA không đo lại môi trường này.
 
 ### 12.3 Mốc IMP và QA
 
 | Mốc | Thời điểm/đơn vị | Phạm vi | Kết quả |
 |---|---|---|---|
 | IMP T18-IMP-4 | 2026-11-20, TV3 | CSV, idempotency, stub P-01–P-03 | PASS; bằng chứng `iprm-t18-imp4-evidence` |
-| IMP T18-IMP-5 lượt 2 | 2026-11-21 08:34–08:54 +07, TV3 | bốn lớp UI/engine/API + QĐ-9 trên G4 | **PASS 104/104**, engine 7,158995 s, HTTP 18,586347 s; bằng chứng `iprm-t18-imp5b-evidence` |
+| IMP T18-IMP-5 lượt 2 | 2026-11-21, khung 08:34–08:54 +07 theo bàn giao IMP (chưa có timestamp trong JSON) | bốn lớp UI/engine/API + QĐ-9 trên G4 | **PASS 104/104**, engine 7,158995 s, HTTP 18,586347 s; bằng chứng `iprm-t18-imp5b-evidence` |
 | QA T15-QAC-2 (F6/F9) | 2026-11-18, TV2 | rà tham chiếu T03/T14 | F6/F9 đã sửa; nguồn `REPORT_T15-QAC-2.md` |
 | QA T18-QAC-1 giai đoạn 2 | 2026-11-21, TV2 | QA độc lập trên ZIP G4; S2 và S3 | **PASS sau S3** theo Hồ sơ 50; engine 6,346352 s, HTTP 17,319476 s; S2 219/219 engine, 219/219 API, 63/63 UI chính + 15/15 trở lại FULL; S3 11/11 engine, 11/11 API, 18/18 UI; nguồn `iprm-t18-qac1-gd2-out` |
 | QA T21-QAC-1 | **Chưa chạy** | QA độc lập tài liệu T21 | **Chờ DO TV2 sau DO TV3 rà** |
+
+**Nguồn nghiệm thu:** **Hồ sơ 50** — quyết định DO TV3 nghiệm thu T18-QAC-1 sau S3; bằng chứng QA tại `C:\iprm-t18-qac1-gd2-out`. **Hồ sơ 45** — Leader xác nhận G4 lúc **08:30 +07 ngày 21/11/2026**; gói G4 đính kèm `C:\iprm-t17-do-d8d11e6-pack5\sh\iprm-submission-8eee6c1.zip` (SHA-256 `f73f1ae…`).
 
 ### 12.4 Giới hạn bằng chứng và nhãn ngày
 
@@ -441,6 +447,7 @@ Trung vị engine QA **6,346352 giây** đạt ngưỡng nghiệm thu **≤20 gi
 Nguồn dẫn chính: [T03](ban-giao-t03.md), [quy ước](quy-uoc-tinh.md), [T06](ban-giao-t06.md), [T09](ban-giao-t09.md), [T12](ban-giao-t12.md), [T15](t15-risk-engine.md), [hợp đồng T14](../tv2/ban-giao-t14-hop-dong.md), [test_risk_engine.py](../../backend/tests/test_risk_engine.py), [openapi.yaml](../hop-dong/openapi.yaml) và [RiskContent.tsx](../../frontend/src/features/risk/RiskContent.tsx).
 
 - **30 liên kết nội bộ** trong 4 tài liệu T21/T09/T12/T15, **0 lỗi**; hai link B6 dùng đúng fragment `#b6--hợp-đồng-lỗi-409-và-dữ-liệu-kèm-theo`. F6/F9 giữ nguyên theo `REPORT_T15-QAC-2.md` mục 7; B6 giữ nguyên.
+- **O-3 theo dõi riêng:** anchor B6 trong `quy-uoc-tinh.md` còn thiếu một dấu gạch; tệp nằm ngoài diff T21 nên **không sửa** ở lượt này.
 - `git diff --check` trên phạm vi thay đổi: **exit 0**.
 - Thuật ngữ thống nhất:
 
