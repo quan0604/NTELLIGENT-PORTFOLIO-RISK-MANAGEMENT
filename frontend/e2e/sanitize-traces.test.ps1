@@ -38,6 +38,7 @@ $secretLines = @(
     '{"x-csrf-token":"SECRET-JSON-0006"}',
     '{"cookies":[{"name":"ipr_session","value":"SECRET-TRACE-SESSION-0007"},{"name":"display","value":"visible"}],"headers":[{"name":"x-csrf-token","value":"SECRET-TRACE-CSRF-0008"}]}'
 )
+$networkLine = '{"headers":[{"name":"idempotency-key","value":"SECRET-NETWORK-IDEM-0009"},{"name":"x-idempotency-key","value":"SECRET-NETWORK-IDEM-0010"}]}'
 $emptyHeaderLines = @(
     "X-CSRF-Token:",
     "status=200",
@@ -106,6 +107,9 @@ try {
                     $second = $archive.CreateEntry("src/payload.json", [System.IO.Compression.CompressionLevel]::Optimal)
                     $writer2 = New-Object System.IO.StreamWriter($second.Open())
                     try { $writer2.Write('{"password":"SECRET-JSON-0006"}') } finally { $writer2.Dispose() }
+                    $networkEntry = $archive.CreateEntry("1-trace.network", [System.IO.Compression.CompressionLevel]::Optimal)
+                    $networkWriter = New-Object System.IO.StreamWriter($networkEntry.Open())
+                    try { $networkWriter.Write($networkLine) } finally { $networkWriter.Dispose() }
                 } finally { $archive.Dispose(); $stream.Dispose() }
             }
 
@@ -115,7 +119,7 @@ try {
             if ($location -eq "loose") {
                 Test-Content $label (Get-Lines $logPath)
             } else {
-                $namesBefore = @("0-trace.trace", "src/payload.json")
+                $namesBefore = @("0-trace.trace", "src/payload.json", "1-trace.network")
                 $archive = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
                 try {
                     $names = @($archive.Entries | ForEach-Object { $_.FullName })
@@ -126,6 +130,11 @@ try {
                     $payloadEntry = $archive.GetEntry("src/payload.json")
                     $reader2 = New-Object System.IO.StreamReader($payloadEntry.Open())
                     try { $payloadText = $reader2.ReadToEnd() } finally { $reader2.Dispose() }
+                    $networkReader = New-Object System.IO.StreamReader($archive.GetEntry("1-trace.network").Open())
+                    try { $network = $networkReader.ReadToEnd() | ConvertFrom-Json } finally { $networkReader.Dispose() }
+                    $headers = $network.headers
+                    Check ($headers[0].name -ceq "idempotency-key" -and $headers[0].value -ceq "[REDACTED]") "$label · che idempotency-key trong .network"
+                    Check ($headers[1].name -ceq "x-idempotency-key" -and $headers[1].value -ceq "[REDACTED]") "$label · che x-idempotency-key trong .network"
                     Test-Content $label @($traceText -split "\r?\n")
                     Check (-not $payloadText.Contains("SECRET-JSON-0006")) "$label · đã che JSON trong ZIP"
                 } finally { $archive.Dispose() }

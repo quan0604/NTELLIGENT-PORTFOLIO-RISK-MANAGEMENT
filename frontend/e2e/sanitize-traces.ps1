@@ -49,7 +49,7 @@ function Invoke-Redact([string]$text) {
     $text = [regex]::Replace($text, '(?i)("(?:cookie|set-cookie|authorization|x-csrf-token|idempotency-key)"\s*:\s*")[^"]*(")', '$1[REDACTED]$2')
     $text = [regex]::Replace($text, '(?i)("(?:csrf_token|password|confirmation|new_password)"\s*:\s*")[^"]*(")', '$1[REDACTED]$2')
     # Dạng 1b: mảng header dạng {"name":"cookie","value":"..."}.
-    $text = [regex]::Replace($text, '(?i)("name"\s*:\s*"(?:ipr_session|cookie|set-cookie|authorization|x-csrf-token|x-idempotency-key)"\s*,\s*"value"\s*:\s*")[^"]*(")', '$1[REDACTED]$2')
+    $text = [regex]::Replace($text, '(?i)("name"\s*:\s*"(?:ipr_session|cookie|set-cookie|authorization|x-csrf-token|(?:x-)?idempotency-key)"\s*,\s*"value"\s*:\s*")[^"]*(")', '$1[REDACTED]$2')
     # Dạng 2: dòng header trong log/trace.
     foreach ($entry in $headerPatterns) {
         $before = $text
