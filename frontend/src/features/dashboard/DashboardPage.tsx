@@ -10,7 +10,8 @@ import type { Sample } from "./dashboard-samples";
 import { formatDecimal, getPerformanceView, reasonText } from "./dashboard-view";
 import "./dashboard.css";
 
-const periodLabels: Record<PeriodChoice, string> = {  "1D": "Ngày", "1M": "1 tháng", "3M": "3 tháng", "6M": "6 tháng",
+const periodLabels: Record<PeriodChoice, string> = {
+  "1D": "Ngày", "1M": "1 tháng", "3M": "3 tháng", "6M": "6 tháng",
   "YTD": "Từ đầu năm", "1Y": "1 năm", "ALL": "Tất cả",
 };
 const dimensionLabels: Record<Dimension, string> = { symbol: "Mã", asset_type: "Loại", sector: "Ngành" };

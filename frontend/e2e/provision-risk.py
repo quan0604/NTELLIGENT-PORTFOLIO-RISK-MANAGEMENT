@@ -88,8 +88,11 @@ def main() -> int:
                     is_simulated=True,
                 )
                 .on_conflict_do_nothing(index_elements=[PriceHistory.asset_id, PriceHistory.session_date])
+                .returning(PriceHistory.id)
             )
-            inserted_symbol_prices += db.execute(statement).rowcount or 0
+            # Đếm đúng số hàng thực sự được chèn: ON CONFLICT DO NOTHING không trả hàng khi đã tồn tại.
+            # Không dùng rowcount vì trình điều khiển có thể trả -1 cho câu lệnh có mệnh đề ON CONFLICT.
+            inserted_symbol_prices += len(db.execute(statement).scalars().all())
 
         # MSFT: chuỗi lịch sử nối liền mức giá ngày 13/10 của gói demo.
         target_row = db.execute(
@@ -115,8 +118,9 @@ def main() -> int:
                     is_simulated=True,
                 )
                 .on_conflict_do_nothing(index_elements=[PriceHistory.asset_id, PriceHistory.session_date])
+                .returning(PriceHistory.id)
             )
-            inserted_history += db.execute(statement).rowcount or 0
+            inserted_history += len(db.execute(statement).scalars().all())
         db.commit()
 
         summary = {
