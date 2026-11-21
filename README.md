@@ -2,12 +2,11 @@
 
 Đồ án quản lý danh mục đầu tư và phân tích rủi ro. Backend FastAPI + PostgreSQL 17, giao diện React/TypeScript được build tĩnh, đóng gói bằng Docker Compose sau một cổng Nginx HTTPS.
 
-**Bản này (T17) có:** đăng ký/đăng nhập và quản lý phiên, danh mục, giao dịch và nắm giữ, dashboard hiệu suất, định giá – hiệu suất – phân bổ, rủi ro (`getRisk`: volatility, Sharpe, MDD, tập trung, tương quan), quản trị viên với trang quản trị (tài khoản, nhật ký, trạng thái giá), danh mục mã và đồng bộ giá Twelve Data. Giao diện giao dịch/dashboard và trang quản trị chạy trong cùng stack 5 dịch vụ.
+**Bản này (T17, T13/T16) có:** đăng ký/đăng nhập và quản lý phiên, danh mục, giao dịch và nắm giữ, dashboard hiệu suất, định giá – hiệu suất – phân bổ, rủi ro (`getRisk`: volatility, Sharpe, MDD, tập trung, tương quan), quản trị viên với trang quản trị (tài khoản, nhật ký, trạng thái giá), danh mục mã và đồng bộ giá Twelve Data. Giao diện giao dịch/dashboard và trang quản trị chạy trong cùng stack 5 dịch vụ.
 
-**Bản này CHƯA có:**
+**Bổ sung T13/T16:** trang Rủi ro danh mục cho nhà đầu tư tại `/portfolios/<id>/risk`, gồm heatmap tương quan, tập trung vốn và danh sách thiếu giá; bộ kiểm Playwright cho các luồng chính. Hướng dẫn thao tác và ảnh chụp: [docs/tv1/huong-dan-su-dung.md](docs/tv1/huong-dan-su-dung.md).
 
-- **Giao diện rủi ro cho người dùng thường** (T13 của TV1): `getRisk` có API, trang quản trị dùng được, nhưng chưa có màn hình rủi ro riêng cho nhà đầu tư.
-- **Bộ kiểm Playwright (T16)**: chưa có kiểm trình duyệt tự động.
+Dashboard mặc định đọc API thật. Chỉ khi chạy `npm run dev` hoặc build với `VITE_DASHBOARD_DATA_SOURCE=sample`, Dashboard mới dùng dữ liệu mẫu của frontend. API vẫn có thể trả `price_source=fixture` và `is_simulated=true` (ví dụ kho giá mẫu), nên nhãn **Dữ liệu mô phỏng** vẫn có thể xuất hiện khi Dashboard đang đọc API; nhãn này không đồng nghĩa với việc đang bật chế độ `sample`.
 
 ## 1. Thành phần
 
@@ -68,7 +67,7 @@ cd deploy
 .\demo-seed.ps1 -Email admin@example.com
 ```
 
-Script hỏi mật khẩu quản trị (không hiển thị) nếu biến môi trường `ADMIN_PASSWORD` chưa có. Nó nạp 4 mã trong `asset_catalog.json`, 20 dòng giá mẫu từ `price_history_demo.csv` (đánh dấu `--simulated`) và tạo tài khoản quản trị. Chạy lần hai **không lỗi và không nhân đôi dữ liệu** (seed/import idempotent, tài khoản đã có được giữ nguyên).
+Script hỏi mật khẩu quản trị (không hiển thị) nếu biến môi trường `ADMIN_PASSWORD` chưa có. Nó nạp 4 mã trong `asset_catalog.json`, 20 dòng giá mẫu từ `price_history_demo.csv` (đánh dấu `--simulated`) và tạo tài khoản quản trị. Chạy lần hai **không lỗi và không nhân đôi dữ liệu**. Nếu chạy lại với **cùng email**, tài khoản quản trị được giữ nguyên và **mật khẩu cũ không đổi**; `create-admin` chỉ tạo tài khoản khi email chưa tồn tại.
 
 Bản WSL/Linux: `wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && ADMIN_PASSWORD='...' sh demo-seed.sh admin@example.com"`.
 
@@ -138,6 +137,8 @@ Bản WSL tương đương: `sh demo-seed.sh -p iprm-demo-b admin@example.com`, 
 `LOGIN_HASH_CONCURRENCY` (mặc định `1`) là số lần băm mật khẩu chạy đồng thời **trong một tiến trình**; cả container là `WEB_CONCURRENCY` × giá trị này. Mỗi lần băm Argon2id giữ khoảng 64 MiB và đốt CPU, nên giới hạn này chặn đỉnh bộ nhớ khi nhiều người đăng nhập sai cùng lúc. Yêu cầu đang chờ giữ chỗ băm trước khi mở kết nối cơ sở dữ liệu. Số đo và cách chọn: [trien-khai.md](docs/tv2/trien-khai.md) mục 8.
 Giữ `LOGIN_HASH_CONCURRENCY=1` với trần 1024M ([trien-khai.md](docs/tv2/trien-khai.md) mục 8.14). Muốn tăng thì đo lại đỉnh bộ nhớ và nâng trần theo quy tắc ở mục đó. Giá trị lớn (ví dụ 64) làm một worker bị thay khi tải đăng nhập sai đồng thời.
 
+`POST /api/v1/auth/register` cũng băm Argon2id nhưng **chưa** đi qua `login_slot`/`LOGIN_HASH_CONCURRENCY`; giới hạn hiện tại chỉ bảo vệ đường đăng nhập. Một đợt đăng ký đồng thời rất lớn vẫn có thể chạm trần bộ nhớ, nên giữ tải đăng ký trong giới hạn và đo lại nếu tăng.
+
 ### 3.4. HSTS
 
 Mặc định **không** gửi `Strict-Transport-Security` (bản demo `localhost`). Khi có tên miền và chứng chỉ tin cậy, đặt `EDGE_HSTS_MAX_AGE=31536000` trong `deploy/.env` rồi **tạo lại** container: `docker compose -f compose.yaml up -d edge`. Không dùng `docker compose restart`: lệnh đó giữ nguyên biến môi trường của container cũ nên header không đổi. Kiểm bằng `curl -kI https://localhost:8443/api/v1/health`. `0` là tắt.
@@ -163,7 +164,7 @@ wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose
 ### 3.6. Nơi lưu `deploy/.env`, quyền truy cập, xoay khóa
 
 - Vị trí: `deploy/.env`, đã `.gitignore`, mỗi worktree một file. Không nằm trong image (xem `backend/.dockerignore`) và không nằm trong dump (dump chỉ chứa dữ liệu PostgreSQL).
-- Quyền: trên WSL/Linux `600` (chỉ chủ sở hữu đọc/ghi). Trên Windows, giới hạn ACL cho tài khoản đang chạy (Properties → Security → bỏ mọi nhóm khác).
+- Quyền: trên WSL/Linux `600` (chỉ chủ sở hữu đọc/ghi). Trên Windows, kiểm ACL của `deploy\.env` bằng `icacls deploy\.env`; chỉ giữ tài khoản đang chạy (và nhóm quản trị cần thiết), bỏ `Users`/`Everyone` nếu có. `icacls` không hiển thị quyền POSIX. Khi dùng WSL trên NTFS (`/mnt/c/...`), `chmod 600` không tự thay ACL Windows; quyền truy cập thực tế vẫn do ACL Windows quyết định, còn WSL có thể hiển thị quyền tổng hợp. Kiểm cả `icacls deploy\.env` trên Windows và `stat -c '%a %U:%G' deploy/.env` trong WSL từ gốc repo; đừng coi `600` trong WSL là đủ nếu ACL Windows còn mở.
 - Xoay `SECRET_KEY`: sửa `deploy/.env`, rồi `docker compose -f compose.yaml up -d backend maintenance edge`. Mọi phiên đang đăng nhập bị vô hiệu. **Không** chạy `gen-secrets --force` trên volume còn dữ liệu vì lệnh này đổi cả `POSTGRES_PASSWORD`.
 - Xoay mật khẩu PostgreSQL: `docker compose exec postgres psql -U iprm -d iprm` rồi `\password iprm`; cập nhật `POSTGRES_PASSWORD` trong `.env` và `docker compose up -d`. Không dùng `\password` trong lịch sử lệnh nếu máy có người khác.
 - `gen-secrets` chỉ ghi đè khi có `--force`/`-Force`.
@@ -176,9 +177,16 @@ wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose
 | **PostgreSQL chết** | `backend` và `maintenance` chuyển `unhealthy` sau ~30 giây; `docker compose exec backend python -m app.maintenance db-check` trả mã 3 và in "Chưa kết nối được PostgreSQL." | `docker compose start postgres`; sau ~10 giây `backend` tự `healthy` trở lại. Nếu volume hỏng: sao lưu/khôi phục (mục 3.5). `GET /api/v1/health` vẫn trả 200 khi DB chết (hợp đồng D20), nên **dùng trạng thái `healthy` của `backend`**, không dùng `/api/v1/health`. |
 | **Nguồn giá lỗi** | `POST /api/v1/admin/price-sync` trả **503 `price_provider_not_configured`** khi thiếu `TWELVE_DATA_API_KEY`; lượt đồng bộ có `status = failed` (không ghi giá nào) hoặc `partial` (một phần giá ghi được), `last_error` mô tả lỗi nhưng không chứa thân phản hồi nhà cung cấp | Đặt khóa thật trong `deploy/.env` (`TWELVE_DATA_API_KEY=...`) và `docker compose up -d backend`; kiểm lịch sử bằng `GET /api/v1/admin/price-sync-runs`. Với dữ liệu mẫu, giá chỉ đến 19/10/2026 nên trạng thái giá báo "cũ" là bình thường. |
 
+### 4.1. Giới hạn đã biết
+
+- **`/api/v1/health` dưới tải.** Endpoint không kiểm tra DB (hợp đồng D20) và vẫn trả 200 khi PostgreSQL dừng. Trong lượt đo tải hỗn hợp 200 yêu cầu đăng nhập sai, thời gian phản hồi lên tới 18,1 giây (4 mẫu, trung vị 3,3 giây; lần đo trước 2,6 giây); một healthcheck Docker quá hạn 8 giây rồi tự khỏi, trạng thái cuối `healthy`, `FailingStreak` 0. Nguyên nhân dự kiến: luồng chờ giới hạn đăng nhập chiếm threadpool. Không dùng độ trễ `/api/v1/health` làm chỉ báo sức khỏe DB; đọc trạng thái `healthy` của `backend`.
+- **`/api/v1/auth/me` dưới tải.** Chưa có số đo riêng; không suy ra từ `/api/v1/health`.
+- **Đăng ký đồng thời.** `POST /api/v1/auth/register` băm mật khẩu nhưng chưa qua `login_slot`; đợt đăng ký lớn có thể chạm trần bộ nhớ. Giữ tải đăng ký trong giới hạn và đo lại nếu tăng (xem mục 3.3).
+- **Ca âm `[inactive]`.** Khi tạm bỏ `login_slot` để kiểm thử tải, hai ca `[active]` và `[inactive]` vẫn xanh; ca `[inactive]` không bắt được mutant trong lần kiểm đó và nguyên nhân chưa xác minh. Test được giữ nguyên; đây là giới hạn của phép kiểm, không phải kết luận luồng `[inactive]` an toàn.
+
 ## 5. Nguồn giá giả lập (chỉ để kiểm thử)
 
-Harness T18 chạy backend bằng `app.testing.stub_app:app` và trả ba kịch bản cố định, **không mở kết nối mạng**. Chỉ bật bằng tệp chồng; stack thường không bị ảnh hưởng.
+Harness T18 chạy backend bằng `app.testing.stub_app:app` và trả ba kịch bản cố định, **không mở kết nối mạng**. Chỉ bật bằng tệp chồng; stack thường không bị ảnh hưởng. Stack chồng dùng chung tên image `iprm-demo-*:local` với stack thường, nên không build/chạy đồng thời hai bản khác commit.
 
 ```powershell
 # Dựng stack chồng (project riêng, cổng riêng nếu cần)
@@ -203,7 +211,7 @@ Với `create-admin`, `...` là chỗ đặt mật khẩu quản trị. `ADMIN_P
 
 **Hai POST đồng thời.** Lượt đồng bộ được commit ở trạng thái `running` trước khi gọi nhà cung cấp; khóa tư vấn PostgreSQL chỉ giữ lúc kiểm tra và ghi lượt mới. Vì vậy hai POST chồng lấp cho đúng một `202` và một `409 sync_already_running`. Stub giữ 0,25 giây mỗi lời gọi, nên hai POST cách nhau lâu hơn một lượt thì cả hai nhận `202`. Muốn kiểm khóa, gửi hai POST gần như cùng lúc.
 
-- Mỗi lời gọi ghi một dòng JSON vào `/stub/requests.jsonl` (đổi bằng `IPRM_PROVIDER_STUB_LOG`): số thứ tự, thời điểm UTC, URL đã che khóa, symbol, `start_date`, `end_date`, kịch bản, trạng thái trả. Lỗi HTTP 429, 500, 502, 503 hoặc 504 được adapter thử tối đa 3 lần gọi (một lần đầu và hai lần thử lại), tính riêng cho mỗi symbol; `stub_no_scenario` và `stub_unexpected_request` đều là HTTP 500 nên một symbol lỗi có thể ghi 3 dòng. Lỗi 4xx (trừ 429) và 5xx khác chỉ gọi một lần.
+- Mỗi lời gọi ghi một dòng JSON vào `/stub/requests.jsonl` (đổi bằng `IPRM_PROVIDER_STUB_LOG`): số thứ tự, thời điểm UTC, URL đã che khóa, symbol, `start_date`, `end_date`, kịch bản, trạng thái trả. Với 429, 500, 502, 503 và 504, adapter gọi tối đa **3 lần cho mỗi mã** (lần đầu + tối đa 2 lần thử lại), tính riêng cho từng symbol; `stub_no_scenario` và `stub_unexpected_request` đều là HTTP 500 nên một symbol lỗi có thể ghi 3 dòng. Lỗi 4xx (trừ 429) và 5xx khác chỉ gọi một lần.
 - Thiếu tệp hoặc kịch bản lạ: HTTP 500 `stub_no_scenario`. Yêu cầu sai đường dẫn/tham số/khóa: HTTP 500 `stub_unexpected_request`.
 - Backend trong stack chồng chỉ nằm trên mạng `internal`, nên không phân giải được tên miền ngoài. `/stub` là volume tên riêng (`stub_state`) để `docker compose cp` đọc được; xóa bằng `down -v` khi muốn nhật ký sạch.
 - Kịch bản được đọc lại ở **mỗi** lời gọi; đổi tệp rồi gọi lại `POST /api/v1/admin/price-sync` là đủ.
@@ -235,8 +243,21 @@ $env:ADMIN_PASSWORD = "<mật khẩu quản trị đã dùng cho demo-seed>"
 .\kiem-tra-bao-mat.ps1
 ```
 
+Playwright dùng bộ kiểm trong `frontend/e2e/`; xem mục **Chạy Playwright** trong [hướng dẫn sử dụng](docs/tv1/huong-dan-su-dung.md). Bộ kiểm cần một project Compose và volume thử nghiệm riêng đã seed dữ liệu mẫu.
+
+### 6.1. Kiểm build sạch gói G5
+
+Khi có ZIP G5, giải nén sạch vào thư mục riêng. Trong WSL Ubuntu, mở `deploy/` và chạy:
+
+```sh
+docker compose -p iprm-g5-buildcheck -f compose.yaml build --no-cache
+```
+
+Ghi lại SHA nguồn của gói, SHA-256 ZIP, phiên bản Docker/Compose, thời lượng và mã thoát. Nếu PyPI timeout, dừng ở bước lỗi, lưu log đã che thông tin nhạy cảm và ghi cách thử lại (mạng ổn định, tăng timeout, chạy lại một lần).
+
 ## 7. Tài liệu
 
+- [Hướng dẫn sử dụng bản demo (T13/T16)](docs/tv1/huong-dan-su-dung.md)
 - [Triển khai chi tiết, giới hạn đã biết và số đo](docs/tv2/trien-khai.md)
 - [Gói bản nộp (git archive, SHA256SUMS, MANIFEST)](docs/tv2/goi-nop.md)
 - [Hướng dẫn chạy dev](docs/tv2/huong-dan-chay-dev.md)
