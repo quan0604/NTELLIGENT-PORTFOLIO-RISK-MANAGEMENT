@@ -30,11 +30,11 @@ chiếu bốn lớp (8:20–11:00). Tổng 12:00, có đệm 0:45 cho chuyển m
 | 6:50–7:50 | TV2 | `/admin` với admin → `/admin` với người thường | Ba vùng: tài khoản (2), nhật ký (30 sự kiện), trạng thái đồng bộ `success`; người thường thấy **Không có quyền truy cập** (API 403); thiếu CSRF trả 403 `csrf_failed`; phiên đăng xuất trả 401 | H-07, ảnh `g4-admin-da-che.png`, `g4-admin-chan-da-che.png`; T20-QAC-1 |
 | 7:50–8:20 | TV2 | Slide kiểm thử | Frontend **82/82**; Playwright **14/14 mỗi lượt × 2 lượt**, 0 fail, 0 skip; tiêu chí 13 a–f PASS | B02 |
 | 8:20–9:40 | TV3 | Slide phép tính | MDD: đỉnh **100 → 120 → 120**, đáy **90** ⇒ `(120 − 90) / 120 = 25,00%`; cùng kỳ và cùng `as_of`, engine = API = UI; nêu ca thiếu giá chọn 05/10 trên kho còn giá đến 16/11: kết quả không dùng giá sau ngày chốt | T21 mục 5,7; fixture `max_drawdown.json` |
-| 9:40–11:00 | TV3 | Slide T18 | **IMP**: 104/104 phép (26/ca × 4 ca), 76/76 check engine/API; **QA S2**: 219/219 engine, 219/219 API, 63/63 ô UI (15/15 trở lại FULL); **QA S3**: GAP-CHOT `as_of=2026-10-05` HTTP 200, 11/11 engine, 11/11 API, 18/18 ô Risk UI, kho 224 dòng (90 dòng sau 05/10). QĐ-9/T12-R1: IMP engine **7,158995 s**, HTTP **18,586347 s**; QA engine **6,346352 s** (≤ 20 s), HTTP **17,319476 s** | B05–B08 |
+| 9:40–11:00 | TV3 | Slide T18 | **IMP**: 104/104 là tổng phép đối chiếu trên **Dashboard và Risk** (26/ca × 4 ca), UI IMP **4/4 ca**, 76/76 check engine/API; **QA S2**: 219/219 engine, 219/219 API, 63/63 ô UI (15/15 trở lại FULL); **QA S3**: GAP-CHOT `as_of=2026-10-05` HTTP 200, 11/11 engine, 11/11 API, 18/18 ô Risk UI, kho 224 dòng (90 dòng sau 05/10). **QĐ-9 tách riêng theo nguồn và loại thời gian:** IMP engine **7,158995 s** / HTTP **18,586347 s**; QA độc lập engine **6,346352 s** (≤ 20 s) / HTTP **17,319476 s** | B05–B08 |
 | 11:00–11:30 | TV1 | Slide giới hạn | Dữ liệu mô phỏng 5 phiên; một tiền tệ; cần ≥ 20 quan sát; không dùng giá sau `as_of`; không tư vấn đầu tư | SRS mục 1, 4 |
 | 11:30–12:00 | TV1 | Slide tổng kết | Đã chứng minh: UI khớp API, bảo mật, đóng gói lặp lại được; hướng phát triển: đa tiền tệ, nguồn giá thật, báo cáo theo thời gian; cảm ơn | B01–B09 |
 
-**Phân bổ thời gian:** TV1 4:05 · TV2 2:50 · TV3 3:00 · chung 1:20 · đệm 0:45.
+**Phân bổ thời gian (chốt):** TV1 **6:20** (slide 1–5, 11–12: 45+55+60+80+80+30+30 giây) · TV2 **3:00** (slide 6–8: 90+60+30 giây, slide 6 là 90 giây) · TV3 **2:40** (slide 9–10: 80+80 giây) · **tổng 720 giây = 12:00**. Không có phần đệm riêng: thời gian chuyển màn hình nằm trong từng mốc.
 
 ## 3. Lời thoại mẫu
 

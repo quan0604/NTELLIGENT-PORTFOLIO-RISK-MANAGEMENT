@@ -41,21 +41,22 @@ HTTP luôn tách riêng; mỗi số kèm `as_of` và kỳ tính khi áp dụng.
 
 ## 3. Bộ 12 slide (12 phút)
 
-| # | Tiêu đề | Nội dung nói | Hình/số | Người | Thời lượng |
-|---|---|---|---|---|---|
-| 1 | Đề tài và phạm vi | Tên đề tài, phạm vi USD/cổ phiếu/ETF/ETF vàng, giá XNYS; phiên bản đang bảo vệ (B01) | Ảnh trang đăng nhập; dòng `VERSION` | TV1 | 0:00–0:45 |
-| 2 | Bài toán và tác nhân | Ghi giao dịch, xem hiệu suất, biết mức rủi ro; bốn tác nhân; hai khái niệm rủi ro | H-09 Use Case rút gọn | TV1 | 0:45–1:40 |
-| 3 | Luồng sử dụng chính | Đăng nhập → danh mục → nạp/mua → nắm giữ → Dashboard | Ảnh chi tiết danh mục + nắm giữ | TV1 | 1:40–2:40 |
-| 4 | Dashboard trên G4 | Chốt 19/10, kỳ `ALL`: NAV 1.018,00 USD, TWR +1,80%, AAPL 51,08%, tiền mặt 48,92% | `g4-dashboard-1910.png` | TV1 | 2:40–4:00 |
-| 5 | Rủi ro danh mục | Ba thẻ, tập trung vốn, heatmap; “—” kèm lý do; **Chưa phân loại**; giới hạn 20 mã | `g4-risk-1510.png`, `g4-risk-21-ma.png` | TV1 | 4:00–5:20 |
-| 6 | Kiến trúc | React/Nginx/FastAPI/PostgreSQL; engine thuần; ERD; bốn sequence | H-01, H-03, H-04 | TV2 | 5:20–6:50 |
-| 7 | Bảo mật | Argon2id, phiên SHA-256, cookie `HttpOnly`/`SameSite=Lax`, CSRF, 404 che quyền sở hữu, 403 admin, giới hạn đăng nhập | H-07, ảnh `g4-admin-chan-da-che.png` | TV2 | 6:50–7:50 |
-| 8 | Kiểm thử tự động | 82/82 frontend; 14/14 × 2 lượt trên G4; tiêu chí 13 a–f | Bảng PASS + 1 ảnh | TV2 | 7:50–8:20 |
-| 9 | Phép tính đối chiếu | MDD 100 → 120 → 90 ⇒ 25,00%; cùng kỳ, cùng `as_of`, engine = API = UI | H-05 + bảng 3 dòng | TV3 | 8:20–9:40 |
-| 10 | Kết quả T18 bốn lớp | IMP 104/104; QA S2 219/219 engine & API, 63/63 ô UI; S3 11/11 & 18/18; QĐ-9 engine/HTTP tách riêng | Bảng B05–B08 | TV3 | 9:40–11:00 |
-| 11 | Giới hạn | Dữ liệu mô phỏng 5 phiên; một tiền tệ; cần ≥ 20 quan sát; không dùng giá sau `as_of` | Danh sách gạch đầu dòng | TV1 | 11:00–11:30 |
-| 12 | Tổng kết | Điều đã chứng minh, hướng phát triển, cảm ơn | 3 ảnh tổng hợp | TV1 | 11:30–12:00 |
+| # | Tiêu đề | Nội dung nói | Hình/số | Người | Thời lượng | Giây |
+|---|---|---|---|---|---|---|
+| 1 | Đề tài và phạm vi | Tên đề tài, phạm vi USD/cổ phiếu/ETF/ETF vàng, giá XNYS; phiên bản đang bảo vệ (B01) | Ảnh trang đăng nhập; dòng `VERSION` | TV1 | 0:00–0:45 | 45 |
+| 2 | Bài toán và tác nhân | Ghi giao dịch, xem hiệu suất, biết mức rủi ro; bốn tác nhân; hai khái niệm rủi ro | H-09 Use Case rút gọn | TV1 | 0:45–1:40 | 55 |
+| 3 | Luồng sử dụng chính | Đăng nhập → danh mục → nạp/mua → nắm giữ → Dashboard | Ảnh chi tiết danh mục + nắm giữ | TV1 | 1:40–2:40 | 60 |
+| 4 | Dashboard trên G4 | Chốt 19/10, kỳ `ALL`: NAV 1.018,00 USD, TWR +1,80%, AAPL 51,08%, tiền mặt 48,92% | `g4-dashboard-1910.png` | TV1 | 2:40–4:00 | 80 |
+| 5 | Rủi ro danh mục | Toàn cảnh + phóng to heatmap: nhãn “20 / 21 mã”, chú giải −1…1, ô “—” kèm “Thiếu mẫu”, ngành **Chưa phân loại** 4,76% | `g4-risk-1510.png`, `g4-risk-21-ma-toan-canh.png`, `g4-risk-21-ma-heatmap.png`, `g4-risk-21-ma-o-tuong-quan.png` | TV1 | 4:00–5:20 | 80 |
+| 6 | Kiến trúc | React/Nginx/FastAPI/PostgreSQL; engine thuần; ERD; bốn sequence | H-01, H-03, H-04 | TV2 | 5:20–6:50 | 90 |
+| 7 | Bảo mật | Argon2id, phiên SHA-256, cookie `HttpOnly`/`SameSite=Lax`, CSRF, 404 che quyền sở hữu, 403 admin, giới hạn đăng nhập | H-07, ảnh `g4-admin-chan-da-che.png` | TV2 | 6:50–7:50 | 60 |
+| 8 | Kiểm thử tự động | 82/82 frontend; 14/14 × 2 lượt trên G4; tiêu chí 13 a–f | Bảng PASS + 1 ảnh | TV2 | 7:50–8:20 | 30 |
+| 9 | Phép tính đối chiếu | MDD 100 → 120 → 90 ⇒ 25,00%; cùng kỳ, cùng `as_of`, engine = API = UI | H-05 + bảng 3 dòng | TV3 | 8:20–9:40 | 80 |
+| 10 | Kết quả T18 bốn lớp | IMP **104/104** là tổng phép đối chiếu trên **Dashboard và Risk** (26/ca × 4 ca), UI IMP **4/4 ca**; QA S2 219/219 engine & API, 63/63 ô UI; S3 11/11 & 18/18. **QĐ-9 tách riêng**: IMP 7,158995 s engine / 18,586347 s HTTP; QA độc lập 6,346352 s / 17,319476 s | Bảng B05–B08 | TV3 | 9:40–11:00 | 80 |
+| 11 | Giới hạn | Dữ liệu mô phỏng 5 phiên; một tiền tệ; cần ≥ 20 quan sát; không dùng giá sau `as_of` | Danh sách gạch đầu dòng | TV1 | 11:00–11:30 | 30 |
+| 12 | Tổng kết | Điều đã chứng minh, hướng phát triển, cảm ơn | 3 ảnh tổng hợp | TV1 | 11:30–12:00 | 30 |
 
+**Tổng theo người:** TV1 **6:20** (slide 1–5 và 11–12: 45+55+60+80+80+30+30 = 380 giây) · TV2 **3:00** (slide 6–8: 90+60+30 = 180 giây) · TV3 **2:40** (slide 9–10: 80+80 = 160 giây) · **tổng 720 giây = 12:00**. Slide 6 là 90 giây.
 **Nguyên tắc.** Mỗi slide một ý; số trên slide trùng bảng nguồn B03–B08; ảnh là ảnh chụp từ G4 và đã rà bí mật; không đưa
 cookie, CSRF, mật khẩu, khóa hay email đầy đủ lên slide.
 
@@ -73,18 +74,24 @@ Năm ảnh dưới đây chụp từ stack dựng bằng chính ZIP G4 (`f73f1ae
 
 | Ảnh | Nội dung | `as_of` / kỳ | Nguồn |
 |---|---|---|---|
-| `g4-dashboard-1910.png` | Dashboard đọc API thật: NAV 1.018,00 USD, TWR +1,80%, AAPL 51,08%, tiền mặt 48,92% | 19/10/2026 · `ALL` | G4, `ui-api.json` |
-| `g4-risk-1510.png` | Risk: MDD 0,50%, Volatility/Sharpe — (2 quan sát) | 15/10/2026 · `ALL` 13–19/10 | G4 |
-| `g4-risk-21-ma.png` | Risk 21 mã: *Hiển thị 20 / 21 mã*, ngành Chưa phân loại 4,76% | 13/10/2026 · `ALL` | G4 + dữ liệu nạp bổ sung |
-| `g4-admin-da-che.png` | Quản trị: 2 tài khoản, 30 sự kiện, trạng thái đồng bộ `success` | — | G4 |
+| `g4-dashboard-1910.png` | Dashboard đọc API thật: NAV 1.018,00 USD, TWR +1,80%, AAPL 51,08%, tiền mặt 48,92% (đã che email/mã tài khoản) | 19/10/2026 · `ALL` | G4, `ui-api.json` |
+| `g4-risk-1510.png` | Risk: MDD 0,50%, Volatility/Sharpe — (2 quan sát), đã che định danh | 15/10/2026 · `ALL` 13–19/10 | G4 |
+| `g4-risk-21-ma-toan-canh.png` | Toàn cảnh Risk 21 mã: 20/21 mã, ngành Chưa phân loại 4,76%, đã che định danh | 13/10/2026 · `ALL` | G4 + dữ liệu nạp bổ sung |
+| `g4-risk-21-ma-heatmap.png` | Phóng to vùng Pearson: nhãn “Hiển thị 20 / 21 mã đang nắm giữ”, chú giải −1…1, đầu cột M01…M13 | 13/10/2026 · `ALL` | G4 |
+| `g4-risk-21-ma-o-tuong-quan.png` | Phóng to ô heatmap: “—” kèm “Thiếu mẫu” | 13/10/2026 · `ALL` | G4 |
+| `g4-admin-da-che.png` | Quản trị: 2 tài khoản, 30 sự kiện, trạng thái đồng bộ `success` (đã che email/tên/mã yêu cầu) | — | G4 |
 | `g4-admin-chan-da-che.png` | Người dùng thường vào `/admin`: “Không có quyền truy cập” | — | G4 |
 
 ![Dashboard G4 chốt 19/10](../hinh-anh/g4-dashboard-1910.png)
 
 ![Risk G4 chốt 15/10](../hinh-anh/g4-risk-1510.png)
 
-![Risk G4 với 21 mã](../hinh-anh/g4-risk-21-ma.png)
+![Phóng to vùng Pearson 21 mã](../hinh-anh/g4-risk-21-ma-heatmap.png)
 
-![Quản trị G4](../hinh-anh/g4-admin-da-che.png)
+![Phóng to ô tương quan](../hinh-anh/g4-risk-21-ma-o-tuong-quan.png)
+
+![Toàn cảnh Risk 21 mã](../hinh-anh/g4-risk-21-ma-toan-canh.png)
+
+![Quản trị G4 đã che định danh](../hinh-anh/g4-admin-da-che.png)
 
 ![Chặn quản trị với người dùng thường](../hinh-anh/g4-admin-chan-da-che.png)
