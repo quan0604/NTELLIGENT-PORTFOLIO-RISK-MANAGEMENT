@@ -26,14 +26,17 @@ $secrets = @()
 if ($env:IPRM_E2E_ADMIN_PASSWORD) { $secrets += [regex]::Escape($env:IPRM_E2E_ADMIN_PASSWORD) }
 if ($env:IPRM_E2E_SECRET_KEY) { $secrets += [regex]::Escape($env:IPRM_E2E_SECRET_KEY) }
 
-# Dạng dòng header trong log. Giá trị dừng ở khoảng trắng, dấu nháy, dấu phẩy hoặc ngoặc đóng để
-# không nuốt phần JSON bao quanh chuỗi log của trace. Authorization khử cả tên scheme (Bearer/Basic).
+# Dạng dòng header trong log. Chỉ khử giá trị nằm CÙNG DÒNG với header: phần khoảng trắng sau dấu
+# hai chấm chỉ nhận dấu cách và tab ([ \t]) — không nhận \n/\r — nên header rỗng hoặc chỉ có khoảng
+# trắng sẽ không khớp và dòng kế tiếp được giữ nguyên. Giá trị dừng ở khoảng trắng, dấu nháy, dấu
+# phẩy hoặc ngoặc đóng để không nuốt phần JSON bao quanh chuỗi log của trace; Authorization khử cả
+# tên scheme (Bearer/Basic/Token). Lookahead giữ cho lần chạy thứ hai không đổi nội dung.
 $headerPatterns = @(
-    @{ Pattern = '(?i)(X-CSRF-Token\s*:\s*)(?!\[REDACTED\])([^\s"\\,}\]]+)'; Replacement = '$1[REDACTED]' },
-    @{ Pattern = '(?i)(X-Idempotency-Key\s*:\s*)(?!\[REDACTED\])([^\s"\\,}\]]+)'; Replacement = '$1[REDACTED]' },
-    @{ Pattern = '(?i)(\bAuthorization\s*:\s*)(?!\[REDACTED\])(?:(?:Bearer|Basic|Token)\s+)?([^\s"\\,}\]]+)'; Replacement = '$1[REDACTED]' },
-    @{ Pattern = '(?i)(\bSet-Cookie\s*:\s+)(?!\[REDACTED\])(\S[^\\"\r\n]*)'; Replacement = '$1[REDACTED]' },
-    @{ Pattern = '(?i)(\bCookie\s*:\s+)(?!\[REDACTED\])(\S[^\\"\r\n]*)'; Replacement = '$1[REDACTED]' }
+    @{ Pattern = '(?i)(X-CSRF-Token[ \t]*:[ \t]*)(?!\[REDACTED\])([^\s"\\,}\]]+)'; Replacement = '$1[REDACTED]' },
+    @{ Pattern = '(?i)(X-Idempotency-Key[ \t]*:[ \t]*)(?!\[REDACTED\])([^\s"\\,}\]]+)'; Replacement = '$1[REDACTED]' },
+    @{ Pattern = '(?i)(\bAuthorization[ \t]*:[ \t]*)(?!\[REDACTED\])(?:(?:Bearer|Basic|Token)[ \t]+)?([^\s"\\,}\]]+)'; Replacement = '$1[REDACTED]' },
+    @{ Pattern = '(?i)(\bSet-Cookie[ \t]*:[ \t]*)(?!\[REDACTED\])(\S[^\\"\r\n]*)'; Replacement = '$1[REDACTED]' },
+    @{ Pattern = '(?i)(\bCookie[ \t]*:[ \t]*)(?!\[REDACTED\])(\S[^\\"\r\n]*)'; Replacement = '$1[REDACTED]' }
 )
 
 function Invoke-Redact([string]$text) {
