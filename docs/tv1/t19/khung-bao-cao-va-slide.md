@@ -33,7 +33,8 @@ bằng chứng dưới đây; (5) log/trace đã khử bí mật; (6) [kịch b�
 | B06 | T18 QA độc lập S2 | 219/219 engine; 219/219 API; 63/63 ô UI (FULL 15, GAP-CHOT 17, GAP-SAU 16, RESTORE 15) + 15/15 trở lại FULL | `C:\iprm-t18-qac1-gd2-out`, manifest `b7f93051…` |
 | B07 | T18 QA độc lập S3 | GAP-CHOT `risk?period=ALL&as_of=2026-10-05` HTTP 200; 11/11 engine; 11/11 API; 18/18 ô Risk UI; kho 224 dòng (90 dòng sau 05/10); UI Volatility 15,82%/42, Sharpe 2,75, MDD —, tương quan AAPL/GLD −0,03 (43) | biên bản S3, manifest `adcd7d7c…` |
 | B08 | QĐ-9 QA | engine trung vị **6,346352 s** (ngưỡng ≤ 20 s); HTTP **17,319476 s** đo riêng | T18-QAC-1 mục 12 |
-| B09 | Bảo mật và bảo trì | `kiem-tra-bao-mat.ps1` 34/34; `sanitize-traces.ps1` bản sửa `303e48d` (86 PASS hồi quy), quét bằng chứng 0 phát hiện | T20-QAC-1, T16-IMP-4 |
+| B09 | Bảo mật trên G4 | `deploy/kiem-tra-bao-mat.ps1` trên stack dựng từ **G4**: **34/34 PASS**, exit 0 (thiếu CSRF trả 403 `csrf_failed`; phiên đăng xuất 401; danh mục người khác 404) | T20-QAC-1, hồ sơ 40 |
+| B09b | Hồi quy sanitizer | `frontend/e2e/sanitize-traces.test.ps1` trên commit **`303e48d`**: **86/86 PASS, 0 FAIL**, exit 0 (5 header × LF/CRLF × log rời/trace ZIP, ZIP toàn vẹn, chạy lại không đổi) | T16-IMP-4 (sửa hồi quy), `regression-log.txt` |
 
 **Quy tắc dẫn số.** Số Dashboard/Risk lấy từ **đúng gói G4**; số T18 ghi rõ **IMP** hay **QA độc lập**; thời gian engine và
 HTTP luôn tách riêng; mỗi số kèm `as_of` và kỳ tính khi áp dụng.
@@ -48,7 +49,7 @@ HTTP luôn tách riêng; mỗi số kèm `as_of` và kỳ tính khi áp dụng.
 | 4 | Dashboard trên G4 | Chốt 19/10, kỳ `ALL`: NAV 1.018,00 USD, TWR +1,80%, AAPL 51,08%, tiền mặt 48,92% | `g4-dashboard-1910.png` | TV1 | 2:40–4:00 |
 | 5 | Rủi ro danh mục | Ba thẻ, tập trung vốn, heatmap; “—” kèm lý do; **Chưa phân loại**; giới hạn 20 mã | `g4-risk-1510.png`, `g4-risk-21-ma.png` | TV1 | 4:00–5:20 |
 | 6 | Kiến trúc | React/Nginx/FastAPI/PostgreSQL; engine thuần; ERD; bốn sequence | H-01, H-03, H-04 | TV2 | 5:20–6:50 |
-| 7 | Bảo mật | Argon2id, phiên SHA-256, cookie `HttpOnly`/`SameSite=Lax`, CSRF, 404 che quyền sở hữu, 403 admin, giới hạn đăng nhập | H-07, ảnh `g4-admin-chan.png` | TV2 | 6:50–7:50 |
+| 7 | Bảo mật | Argon2id, phiên SHA-256, cookie `HttpOnly`/`SameSite=Lax`, CSRF, 404 che quyền sở hữu, 403 admin, giới hạn đăng nhập | H-07, ảnh `g4-admin-chan-da-che.png` | TV2 | 6:50–7:50 |
 | 8 | Kiểm thử tự động | 82/82 frontend; 14/14 × 2 lượt trên G4; tiêu chí 13 a–f | Bảng PASS + 1 ảnh | TV2 | 7:50–8:20 |
 | 9 | Phép tính đối chiếu | MDD 100 → 120 → 90 ⇒ 25,00%; cùng kỳ, cùng `as_of`, engine = API = UI | H-05 + bảng 3 dòng | TV3 | 8:20–9:40 |
 | 10 | Kết quả T18 bốn lớp | IMP 104/104; QA S2 219/219 engine & API, 63/63 ô UI; S3 11/11 & 18/18; QĐ-9 engine/HTTP tách riêng | Bảng B05–B08 | TV3 | 9:40–11:00 |
@@ -75,8 +76,8 @@ Năm ảnh dưới đây chụp từ stack dựng bằng chính ZIP G4 (`f73f1ae
 | `g4-dashboard-1910.png` | Dashboard đọc API thật: NAV 1.018,00 USD, TWR +1,80%, AAPL 51,08%, tiền mặt 48,92% | 19/10/2026 · `ALL` | G4, `ui-api.json` |
 | `g4-risk-1510.png` | Risk: MDD 0,50%, Volatility/Sharpe — (2 quan sát) | 15/10/2026 · `ALL` 13–19/10 | G4 |
 | `g4-risk-21-ma.png` | Risk 21 mã: *Hiển thị 20 / 21 mã*, ngành Chưa phân loại 4,76% | 13/10/2026 · `ALL` | G4 + dữ liệu nạp bổ sung |
-| `g4-admin.png` | Quản trị: 2 tài khoản, 30 sự kiện, trạng thái đồng bộ `success` | — | G4 |
-| `g4-admin-chan.png` | Người dùng thường vào `/admin`: “Không có quyền truy cập” | — | G4 |
+| `g4-admin-da-che.png` | Quản trị: 2 tài khoản, 30 sự kiện, trạng thái đồng bộ `success` | — | G4 |
+| `g4-admin-chan-da-che.png` | Người dùng thường vào `/admin`: “Không có quyền truy cập” | — | G4 |
 
 ![Dashboard G4 chốt 19/10](../hinh-anh/g4-dashboard-1910.png)
 
@@ -84,6 +85,6 @@ Năm ảnh dưới đây chụp từ stack dựng bằng chính ZIP G4 (`f73f1ae
 
 ![Risk G4 với 21 mã](../hinh-anh/g4-risk-21-ma.png)
 
-![Quản trị G4](../hinh-anh/g4-admin.png)
+![Quản trị G4](../hinh-anh/g4-admin-da-che.png)
 
-![Chặn quản trị với người dùng thường](../hinh-anh/g4-admin-chan.png)
+![Chặn quản trị với người dùng thường](../hinh-anh/g4-admin-chan-da-che.png)

@@ -27,14 +27,14 @@ chỉ thêm theo quyết định T01-01. Tài khoản quản trị theo dõi tà
 
 | Mã | Yêu cầu và luồng thay thế | Điểm kiểm trên gói G4 | Bằng chứng |
 |---|---|---|---|
-| UC-01 | Đăng ký bằng email và mật khẩu hợp lệ; báo lỗi cạnh trường, báo email trùng; sau 201 đăng nhập riêng. | Tạo tài khoản mới, phiên chỉ mở sau đăng nhập, thông báo lỗi đúng trường | Playwright `access.e2e.ts` 2/2; ảnh `g4-admin-chan.png` |
+| UC-01 | Đăng ký bằng email và mật khẩu hợp lệ; báo lỗi cạnh trường, báo email trùng; sau 201 đăng nhập riêng. | Tạo tài khoản mới, phiên chỉ mở sau đăng nhập, thông báo lỗi đúng trường | Playwright `access.e2e.ts` 2/2; ảnh `g4-admin-chan-da-che.png` |
 | UC-02 | Đăng nhập, khôi phục phiên khi tải lại, đăng xuất; phiên hết hạn xóa dữ liệu riêng tư; đăng nhập sai bị giới hạn kèm thời gian chờ | Phiên hợp lệ tải lại được; đăng xuất trả 401 ở `/auth/me`; 429 có `retry_after_seconds` | T16 14/14 trên G4 (hai lượt); biên bản T20-QAC-1 |
 | UC-03 | Xem và lưu sáu trường hồ sơ rủi ro; hồ sơ chưa thiết lập mở form trống; phân loại do máy chủ tính, chỉ tham khảo | Lưu rồi mở lại; thông báo khi trường ngoài miền | API `/profile/risk` trên G4; test backend |
 | UC-04 | Tạo, sửa, liệt kê, mở danh mục USD thuộc tài khoản; trạng thái trống hướng dẫn thao tác | Tài khoản khác nhận 404; tên trùng; tải lại | Playwright `portfolio.e2e.ts` 4/4 |
 | UC-05 | Ghi nạp, rút, mua, bán, phí, cổ tức; mua/bán theo phiên XNYS; phát lại sổ, từ chối số dư âm; gửi lại cùng khóa chỉ ghi một dòng | Lịch sử, tiền mặt, số cổ phần, giá vốn; 409 `shortfall`; replay `Idempotent-Replayed: true` | Playwright ca gửi lại; T18 TX-01 12 giao dịch + replay cùng ID |
 | UC-06 | Dashboard: nắm giữ, NAV, lãi/lỗ, TWR, phân bổ; chọn kỳ; hiện `as_of`, nguồn giá và lỗi dữ liệu | UI khớp API cùng danh mục, `as_of`, kỳ; tải lại | **G4 19/10**: UI NAV **1.018,00 USD**, TWR **+1,80%**, AAPL **51,08%**, tiền mặt **48,92%** = API `1018.00 / 1.80 / 51.08 / 48.92`; **15/10**: `1003.00 / 0.30 / 50.35 / 49.65` |
 | UC-07 | Rủi ro danh mục: Volatility, Sharpe, MDD, tập trung vốn theo mã/ngành, heatmap Pearson; “—” kèm lý do | UI khớp `getRisk` cùng kỳ, `as_of`; đủ mẫu, lịch sử ngắn, thiếu giá, NAV 0, 21 mã | **G4**: Risk 15/10 (kỳ ALL 13–19/10) MDD **0,50%**, Volatility/Sharpe **—** (2 quan sát); Risk 21 mã: *Hiển thị 20 / 21 mã*, ngành **Chưa phân loại** 4,76%. **T18 IMP** 104/104 phép; **QA S2** 219/219 engine, 219/219 API, 63/63 ô UI; **QA S3** 11/11 engine, 11/11 API, 18/18 ô Risk UI (GAP-CHOT `as_of=2026-10-05`) |
-| UC-08 | Quản trị: tài khoản, nhật ký vận hành, trạng thái đồng bộ; API quản trị tách dữ liệu tài chính | Admin thấy ba vùng; người dùng thường bị chặn; tải lại `/admin` | Ảnh `g4-admin.png` (30 sự kiện, 2 tài khoản, trạng thái đồng bộ), `g4-admin-chan.png` |
+| UC-08 | Quản trị: tài khoản, nhật ký vận hành, trạng thái đồng bộ; API quản trị tách dữ liệu tài chính | Admin thấy ba vùng; người dùng thường bị chặn; tải lại `/admin` | Ảnh `g4-admin-da-che.png` (30 sự kiện, 2 tài khoản, trạng thái đồng bộ), `g4-admin-chan-da-che.png` |
 
 ## 3. Yêu cầu phi chức năng và số đo
 
@@ -114,7 +114,7 @@ UC-03 đến UC-08 yêu cầu phiên hợp lệ. UC-04 đến UC-07 kiểm tra q
 | Luồng chính | Mở `/admin` → tải tài khoản, nhật ký vận hành, trạng thái đồng bộ và lượt đồng bộ → hiện ba vùng có bảng; tải lại vẫn ở `/admin`. |
 | Luồng thay thế | Vai trò thường: giao diện hiện **Không có quyền truy cập**, API `/admin/users` trả 403. Phiên hết hạn: yêu cầu đăng nhập lại. |
 | Điều kiện sau | Dữ liệu tài chính của người dùng không xuất hiện trong khu vực quản trị. |
-| Bằng chứng | Ảnh `g4-admin.png` (2 tài khoản, 30 sự kiện, trạng thái đồng bộ `success`), `g4-admin-chan.png`; Playwright 2/2. |
+| Bằng chứng | Ảnh `g4-admin-da-che.png` (2 tài khoản, 30 sự kiện, trạng thái đồng bộ `success`), `g4-admin-chan-da-che.png`; Playwright 2/2. |
 
 ## 6. Sơ đồ hoạt động
 
@@ -186,7 +186,7 @@ Hướng dẫn chạy và thao tác: [Hướng dẫn sử dụng](../huong-dan-s
 13/10/2026; mua 5 AAPL giá 100,00 USD, phí 2,00 USD ngày 14/10/2026), mục **Màn hình Rủi ro danh mục** với ảnh, cách
 chạy Playwright trên stack HTTPS loopback và quy tắc khử bí mật. Ảnh trong tài liệu T19 chụp từ gói G4 ở hai mức
 `1360×1000`: Dashboard chốt 19/10 (`g4-dashboard-1910.png`), Risk chốt 15/10 (`g4-risk-1510.png`), Risk 21 mã
-(`g4-risk-21-ma.png`), quản trị (`g4-admin.png`) và chặn quản trị (`g4-admin-chan.png`).
+(`g4-risk-21-ma.png`), quản trị (`g4-admin-da-che.png`) và chặn quản trị (`g4-admin-chan-da-che.png`).
 
 Sơ đồ kỹ thuật ở [phụ lục sơ đồ](phu-luc-so-do-ky-thuat.md). Báo cáo, slide và kịch bản ở
 [khung báo cáo và slide](khung-bao-cao-va-slide.md), [kịch bản bảo vệ](kich-ban-bao-ve.md).
