@@ -3,7 +3,7 @@
 **Phiên bản nguồn.** Gói G4 do Leader xác nhận: `iprm-submission-8eee6c1.zip` (341 tệp) — SHA-256
 `f73f1aefc0c4752457db8308de9d00e10d7024d5e9ba4734b80602ecda0a77ed`, manifest `6cb52dde…a36e0b`,
 `VERSION` commit `8eee6c142d688fad0991d1be9f4cdbed46e45aee`, cây `d12c39ab…a93a`.
-**T21** `tv3/t21-tai-lieu-thuat-toan @ 686aa89c6bf2f1d13c432070a2c9092fb7a48033` (thuật toán, quy ước số, ca kiểm).
+**T21** `tv3/t21-tai-lieu-thuat-toan @ 326265dac9c0e3f7a8587090cb8570a950cbce6c` (thuật toán, quy ước số). **T21-QAC-1: PASS kỹ thuật vòng 2** tại `c53b20fda39c3604eff403772ff39a0bacc26f8b` quy ước số, ca kiểm). **T21-QAC-1: PASS kỹ thuật vòng 2** tại `c53b20fda39c3604eff403772ff39a0bacc26f8b`.
 **T18** `tv3/t18-doi-chieu @ 804181421ff6d20d90cb88f35bedc5c3f9e61309` (đối chiếu bốn lớp, đã nghiệm thu).
 Tài liệu này thay các nhãn chờ của bản nháp `4c58306`; mọi số liệu đều kèm nguồn, `as_of` và kỳ tính.
 

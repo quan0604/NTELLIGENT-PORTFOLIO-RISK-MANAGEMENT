@@ -3,7 +3,7 @@
 **Phiên bản nguồn.** Gói **G4** do Leader xác nhận: `iprm-submission-8eee6c1.zip` — 1.531.708 byte, 341 tệp,
 SHA-256 `f73f1aefc0c4752457db8308de9d00e10d7024d5e9ba4734b80602ecda0a77ed`, manifest `6cb52dde…a36e0b`,
 `VERSION` commit `8eee6c142d688fad0991d1be9f4cdbed46e45aee`, cây `d12c39ab…a93a`, ngày `2026-11-20T22:20:22+07:00`.
-**T21** `tv3/t21-tai-lieu-thuat-toan @ 686aa89c6bf2f1d13c432070a2c9092fb7a48033`.
+**T21** nguồn `tv3/t21-tai-lieu-thuat-toan @ 326265dac9c0e3f7a8587090cb8570a950cbce6c`; **T21-QAC-1 PASS kỹ thuật vòng 2** tại `c53b20fda39c3604eff403772ff39a0bacc26f8b`.
 **T18** `tv3/t18-doi-chieu @ 804181421ff6d20d90cb88f35bedc5c3f9e61309` (PASS theo hồ sơ 50).
 
 ## 1. Khung báo cáo
@@ -25,16 +25,18 @@ bằng chứng dưới đây; (5) log/trace đã khử bí mật; (6) [kịch b�
 
 | Mã | Nội dung | Giá trị đã chốt | Đường dẫn/nguồn |
 |---|---|---|---|
-| B01 | Gói nộp | ZIP `iprm-submission-8eee6c1.zip`, 341 tệp, SHA-256 `f73f1aef…a77ed`, manifest `6cb52dde…a36e0b`, `VERSION` `8eee6c1…`, cây `d12c39ab…a93a` | `C:\iprm-t17-do-d8d11e6-pack5\sh\`, hồ sơ 38 |
-| B02 | Playwright trên G4 | 14/14 mỗi lượt (Risk 8, Portfolio 4, Access 2), 0 fail, 0 skip; tiêu chí 13 a–f PASS | `C:\iprm-t16-imp3-evidence\BAO-CAO-T16-IMP-3.md`, `r1/`, `r2/` |
+| B01 | Gói nộp | ZIP `iprm-submission-8eee6c1.zip`, 341 tệp, SHA-256 `f73f1aef…a77ed`, manifest `6cb52dde…a36e0b`, `VERSION` `8eee6c1…`, cây `d12c39ab…a93a` | Hồ sơ 45 · Xác nhận G4 |
+| B02 | Playwright trên G4 | 14/14 mỗi lượt (Risk 8, Portfolio 4, Access 2), 0 fail, 0 skip; tiêu chí 13 a–f PASS | Báo cáo T16-IMP-3 (kèm `r1/`, `r2/`) |
 | B03 | Dashboard G4 | 19/10 kỳ `ALL`: NAV 1.018,00 USD, TWR +1,80%, AAPL 51,08%, tiền mặt 48,92% (API `1018.00 / 1.80 / 51.08 / 48.92`); 15/10: `1003.00 / 0.30 / 50.35 / 49.65` | Ảnh `docs/tv1/hinh-anh/g4-dashboard-1910.png`, `ui-api.json` lượt chụp T19 |
 | B04 | Risk G4 | 15/10: MDD 0,50%, Volatility/Sharpe — (2 quan sát); 21 mã: 20/21, ngành Chưa phân loại 4,76% | Ảnh `g4-risk-1510.png`, `g4-risk-21-ma.png` |
 | B05 | T18 lượt IMPLEMENT | 104/104 phép (26/ca × 4 ca); 76/76 check engine/API; UI 4/4 ca; QĐ-9 engine trung vị **7,158995 s**, HTTP **18,586347 s** | T18-IMP-5 lượt 2, `case4-comparison.json`, `perf-*.json` |
-| B06 | T18 QA độc lập S2 | 219/219 engine; 219/219 API; 63/63 ô UI (FULL 15, GAP-CHOT 17, GAP-SAU 16, RESTORE 15) + 15/15 trở lại FULL | `C:\iprm-t18-qac1-gd2-out`, manifest `b7f93051…` |
+| B06 | T18 QA độc lập S2 | 219/219 engine; 219/219 API; 63/63 ô UI (FULL 15, GAP-CHOT 17, GAP-SAU 16, RESTORE 15) + 15/15 trở lại FULL | Hồ sơ 50 · Nghiệm thu T18; manifest `b7f93051…` |
 | B07 | T18 QA độc lập S3 | GAP-CHOT `risk?period=ALL&as_of=2026-10-05` HTTP 200; 11/11 engine; 11/11 API; 18/18 ô Risk UI; kho 224 dòng (90 dòng sau 05/10); UI Volatility 15,82%/42, Sharpe 2,75, MDD —, tương quan AAPL/GLD −0,03 (43) | biên bản S3, manifest `adcd7d7c…` |
 | B08 | QĐ-9 QA | engine trung vị **6,346352 s** (ngưỡng ≤ 20 s); HTTP **17,319476 s** đo riêng | T18-QAC-1 mục 12 |
 | B09 | Bảo mật trên G4 | `deploy/kiem-tra-bao-mat.ps1` trên stack dựng từ **G4**: **34/34 PASS**, exit 0 (thiếu CSRF trả 403 `csrf_failed`; phiên đăng xuất 401; danh mục người khác 404) | T20-QAC-1, hồ sơ 40 |
 | B09b | Hồi quy sanitizer | `frontend/e2e/sanitize-traces.test.ps1` trên commit **`303e48d`**: **86/86 PASS, 0 FAIL**, exit 0 (5 header × LF/CRLF × log rời/trace ZIP, ZIP toàn vẹn, chạy lại không đổi) | T16-IMP-4 (sửa hồi quy), `regression-log.txt` |
+| B10 | T21 nguồn | `tv3/t21-tai-lieu-thuat-toan @ 326265dac9c0e3f7a8587090cb8570a950cbce6c` | DO TV3 xác nhận |
+| B11 | T21-QAC-1 | **PASS kỹ thuật vòng 2** tại `c53b20fda39c3604eff403772ff39a0bacc26f8b` | Hồ sơ T19-QAC-1 |
 
 **Quy tắc dẫn số.** Số Dashboard/Risk lấy từ **đúng gói G4**; số T18 ghi rõ **IMP** hay **QA độc lập**; thời gian engine và
 HTTP luôn tách riêng; mỗi số kèm `as_of` và kỳ tính khi áp dụng.

@@ -6,7 +6,7 @@ Sơ đồ trích từ hồ sơ TV2 tại `docs/tv2/architecture.md` và `docs/tv
 Sơ đồ Use Case và Activity nằm ở [SRS T19](srs-va-so-do.md); mục 8 bổ sung luồng Rủi ro T13 của frontend; mục 10 ghi nguồn,
 đồng bộ thuật ngữ với T21 và kết quả rà.
 
-**Phiên bản đối chiếu.** T21 `tv3/t21-tai-lieu-thuat-toan @ 686aa89c6bf2f1d13c432070a2c9092fb7a48033` (thuật toán,
+**Phiên bản đối chiếu.** T21 `tv3/t21-tai-lieu-thuat-toan @ 326265dac9c0e3f7a8587090cb8570a950cbce6c` (thuật toán, quy ước số). **T21-QAC-1: PASS kỹ thuật vòng 2** tại `c53b20fda39c3604eff403772ff39a0bacc26f8b`
 quy ước số); T18 `tv3/t18-doi-chieu @ 804181421ff6d20d90cb88f35bedc5c3f9e61309` (đối chiếu bốn lớp, đã nghiệm thu).
 Hợp đồng API dùng `docs/hop-dong/openapi.yaml` của đúng gói; Alembic `head` là `0005_login_attempts`.
 
@@ -474,6 +474,6 @@ sequenceDiagram
 | Risk G4, chốt 15/10, kỳ `ALL` 13–19/10 | MDD 0,50%; Volatility/Sharpe — (2 quan sát) | Ảnh `g4-risk-1510.png` |
 | Risk G4, 21 mã, chốt 13/10 | 20/21 mã; ngành Chưa phân loại 4,76% | Ảnh `g4-risk-21-ma.png` |
 | T18 IMP | 104/104 phép (26/ca × 4 ca); 76/76 check engine/API; UI 4/4 ca | T18-IMP-5 lượt 2, `case4-comparison.json`, `api-engine.json` |
-| T18 QA S2 | 219/219 engine; 219/219 API; 63/63 ô UI + 15/15 trở lại FULL | `C:\iprm-t18-qac1-gd2-out`, manifest `b7f93051…` |
+| T18 QA S2 | 219/219 engine; 219/219 API; 63/63 ô UI + 15/15 trở lại FULL | Hồ sơ 50 · Nghiệm thu T18; manifest `b7f93051…` |
 | T18 QA S3 | GAP-CHOT `as_of=2026-10-05`: HTTP 200; 11/11 engine; 11/11 API; 18/18 ô Risk UI; kho 224 dòng (90 dòng sau 05/10) | biên bản S3, manifest `adcd7d7c…` |
 | QĐ-9/T12-R1 | IMP: engine trung vị 7,158995 s, HTTP 18,586347 s. QA: engine 6,346352 s (≤ 20 s), HTTP 17,319476 s | T18 IMP mục 12, T18-QAC-1 mục 12 |
