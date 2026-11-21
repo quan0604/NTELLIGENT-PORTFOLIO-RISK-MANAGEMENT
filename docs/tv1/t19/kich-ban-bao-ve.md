@@ -1,7 +1,7 @@
 # T19 · Kịch bản bảo vệ 12 phút (chốt)
 
 **Gói trình diễn** G4 — `iprm-submission-8eee6c1.zip`, SHA-256 `f73f1aef…a77ed`, `VERSION` `8eee6c1…`, 341 tệp.
-**Nguồn số** T18 IMP `tv3/t18-doi-chieu @ 8041814` và T18-QAC-1 (S2/S3); **T21** `326265d…` (nguồn) · T21-QAC-1 PASS kỹ thuật vòng 2 `c53b20f…` cho thuật toán và quy ước số.
+**Nguồn số** T18 IMP `tv3/t18-doi-chieu @ 8041814` và T18-QAC-1 (S2/S3); **T21** nguồn `326265dac9c0e3f7a8587090cb8570a950cbce6c` · **T21-QAC-1 PASS kỹ thuật vòng 2** tại `c53b20fda39c3604eff403772ff39a0bacc26f8b` cho thuật toán và quy ước số.
 **Phân vai** TV1: luồng người dùng (0:00–5:20, 11:00–12:00) · TV2: kiến trúc và bảo mật (5:20–8:20) · TV3: phép tính và đối
 chiếu bốn lớp (8:20–11:00). Tổng 12:00; thời gian chuyển màn hình nằm trong từng mốc.
 
