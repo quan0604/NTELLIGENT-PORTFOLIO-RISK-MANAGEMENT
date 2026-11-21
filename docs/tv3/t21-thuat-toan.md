@@ -327,13 +327,18 @@ Cùng danh mục 12 giao dịch, cùng fixture T18, kỳ `ALL`; giá trị dư�
 | Ca | Khoảng giá | Kỳ | `as_of` | NAV | TWR | MDD | Tỷ trọng AAPL/GLD/SPY | Lớn nhất | Tương quan AAPL/GLD, AAPL/SPY, GLD/SPY | Ô UI | Thiếu giá / hồi phục |
 |---|---|---|---|---|---|---|---|---|---:|---|
 | FULL | 225 giá, đủ 75 phiên | ALL | 2026-11-16 | 17.890,91 USD | +10,73% | 2,39% | 22,19% / 9,66% / 22,60% | SPY 22,60% | −0,08, −0,24, 0,12 | 9 | không |
-| GAP-CHOT | GAP; engine/API đến 11-16, UI chốt 10-05 | ALL | 2026-10-05 | — | — | — | — | — | −0,03, −0,20, 0,07 | 9 | AAPL 10-05; NAV/TWR/MDD/weights `—` |
+| GAP-CHOT | GAP — IMP engine/API: **134 dòng**, phiên giá cuối **2026-10-05** | ALL | 2026-10-05 | — | — | — | — | — | −0,03, −0,20, 0,07 | 9 | AAPL 10-05; NAV/TWR/MDD/weights `—` |
 | GAP-SAU | GAP, đến 11-16 | ALL | 2026-11-16 | 17.890,91 USD | — | — | 22,19% / 9,66% / 22,60% | SPY 22,60% | −0,06, −0,22, 0,12 | 9 | AAPL 10-05; TWR/MDD `—` |
 | RESTORE | FULL, có 10-05 = 120,33 | ALL | 2026-11-16 | 17.890,91 USD | +10,73% | 2,39% | 22,19% / 9,66% / 22,60% | SPY 22,60% | −0,08, −0,24, 0,12 | 9 | trở lại FULL |
 
-**Ví dụ chọn ngày 05/10 trên kho GAP còn giá đến 16/11.** Với engine/API, kho GAP vẫn giữ các phiên sau 05/10; đặt `as_of=2026-10-05` thì kỳ hiệu lực là 04/08–05/10, AAPL/2026-10-05 thiếu, các giá sau 05/10 **không được dùng**; kết quả là GAP-CHOT (NAV/TWR/MDD null, correlation 43 cặp cho ô có AAPL). Bằng chứng engine/API: `C:\iprm-t18-imp5b-evidence\case4-comparison.json`, `api-engine.json` (GAP-CHOT được chạy với kho còn giá 16/11 trước bước UI).
+**Ví dụ chọn ngày 05/10 trên kho GAP còn giá đến 16/11 — QA S3.** QA S3 nạp `gap-first` với **224 dòng**, phiên cuối **2026-11-16**, trong đó có **90 dòng sau ngày chốt**. Đặt `as_of=2026-10-05` trên Risk:
 
-Dashboard không có ô chọn `as_of`; để chụp GAP-CHOT ở 05/10, thủ tục UI tạm giới hạn các dòng giá T18 đến 10/05 để "phiên mới nhất" là 10/05. Risk có ô ngày chốt và gọi đúng `as_of=2026-10-05`. Sau RESTORE, kho trở lại 225 dòng; không sửa fixture gốc. Đây là khác biệt **công cụ UI** (Dashboard lấy phiên mới nhất), không phải thay đổi engine.
+- Risk gọi `GET /risk?period=ALL&as_of=2026-10-05` → **HTTP 200**.
+- Kỳ hiệu lực 04/08–05/10; AAPL/2026-10-05 thiếu; các giá sau 05/10 **không làm đổi kết quả**.
+- Kết quả QA S3: **11/11 engine**, **11/11 API**, **18/18 ô UI**; MDD/weights `—`, correlation AAPL/GLD −0,03 (43), AAPL/SPY −0,20, GLD/SPY 0,07; cảnh báo AAPL · 2026-10-05.
+- Nguồn: `C:\iprm-t18-qac1-gd2-out\BIEN_BAN_T18-QAC-1_GD2_S3_GAPCHOT.md`, `evidence\s3\*`, `evidence\s3-ui\GAP-CHOT-asof-ui.md`.
+
+Trong bảng IMP, Dashboard không có ô chọn `as_of`; để chụp GAP-CHOT ở 05/10, thủ tục UI tạm giới hạn các dòng giá T18 còn **134 dòng**, phiên cuối 10/05. Risk có ô ngày chốt và gọi đúng `as_of=2026-10-05`. Sau RESTORE, kho trở lại 225 dòng; không sửa fixture gốc. Đây là khác biệt **công cụ UI** (Dashboard lấy phiên mới nhất), không phải thay đổi engine.
 
 - GAP-CHOT: Dashboard hiện **Giá thiếu tại ngày chốt · AAPL · 2026-10-05**; NAV/TWR/weights `—`, MDD `—`, lý do **Thiếu giá đóng cửa để tính kết quả.**
 - GAP-SAU: NAV và weights xác định; TWR/MDD `—` đúng lý do missing; Volatility/Sharpe 71 quan sát.
