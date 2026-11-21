@@ -1,17 +1,19 @@
-# T21 · Giải thích thuật toán và khung kiểm thử (bản nháp T21-IMP-1)
+# T21 · Giải thích thuật toán và khung kiểm thử (hoàn thiện T21-IMP-2)
 
 | Mục | Chi tiết |
 |---|---|
-| Task | T21-IMP-1 · TV3 · Implement tài liệu |
+| Task | T21-IMP-2 · TV3 · Hoàn thiện tài liệu thuật toán và kết quả kiểm thử |
 | Nền đã xác minh | `main` @ `8eee6c142d688fad0991d1be9f4cdbed46e45aee` (merge PR #29 sau #28) |
 | Nhánh | `tv3/t21-tai-lieu-thuat-toan` |
-| Phạm vi | Chỉ `docs/tv3/`; không sửa fixture, oracle, đáp án, engine, API hay UI |
-| Trạng thái | **Bản nháp**. T18 giai đoạn 2 và QĐ-9 trên gói G4 **chờ bổ sung trong T21-IMP-2** |
-| Nguồn T18 | `tv3/t18-doi-chieu` @ `804181421ff6d20d90cb88f35bedc5c3f9e61309` (checkout tham chiếu riêng) |
+| Phạm vi | Chỉ `docs/tv3/t21-thuat-toan.md`; không sửa fixture, oracle, đáp án, engine, API hay UI |
+| Trạng thái | **Hoàn thiện**. G4 đã được Leader xác nhận 08:30 +07 ngày 21/11; QA `T18-QAC-1` giai đoạn 2 và `T21-QAC-1` vẫn chờ DO TV2 |
+| Nguồn T18 | `tv3/t18-doi-chieu` @ `804181421ff6d20d90cb88f35bedc5c3f9e61309` |
+| Bằng chứng T18 giai đoạn 1 | `C:\iprm-t18-imp4-evidence` (T18-IMP-4) |
+| Bằng chứng T18 giai đoạn 2 | `C:\iprm-t18-imp5b-evidence` (T18-IMP-5 lượt 2, ZIP G4) |
 
-Đây là tài liệu giải thích **cách engine tính** và **cách kiểm chứng**, không thay thế hợp đồng API T02/T11/T14 hay đặc tả T03. Mọi số trong tài liệu là số của fixture hoặc oracle đã chạy; phần chưa chạy được đánh dấu rõ.
+Đây là tài liệu giải thích **cách engine tính** và **cách kiểm chứng**, không thay thế hợp đồng API T02/T11/T14 hay đặc tả T03. Mọi số trong tài liệu là số của fixture, oracle hoặc bằng chứng T18 đã chạy; nguồn được ghi cạnh bảng.
 
-> **Cảnh báo G4.** Số tỷ trọng trong tài liệu lấy từ fixture/engine tại `as_of`, dùng để giải thích và đối chiếu, nguồn được ghi rõ. **Tính năng cảnh báo tỷ trọng** là hạng mục chờ cổng G4 (T16 + T18 PASS) và T21-IMP-2; tài liệu không tuyên bố nghiệm thu G4.
+> **Mốc G4.** Leader xác nhận G4 lúc 08:30 +07 ngày 21/11. Số tỷ trọng trong tài liệu lấy từ fixture/engine tại `as_of`, dùng để giải thích và đối chiếu, nguồn ghi rõ; **tính năng cảnh báo tỷ trọng** theo mốc G4 này. Tài liệu không thay đổi hợp đồng hay kết quả QA độc lập.
 
 ## 1. Đầu vào, độ chính xác và quy tắc 6/4/2
 
@@ -215,8 +217,8 @@ SHA-256 fixture T18: `demo.json` `1e2731…f031`; `prices-full.csv` `244089…67
 
 - Dữ liệu T03/T18 là **giả lập**, không phải giá thị trường; mọi so sánh chỉ đúng trong phạm vi fixture và engine.
 - Không có SLA hiệu năng từ T18. QĐ-9/T12-R1 là phép đo trên bản dựng cụ thể; muốn so phải cùng tải, cùng ranh giới đo và cùng tài nguyên.
-- Kết quả T18 giai đoạn 2 và QĐ-9 trên gói G4 **chưa có trong tài liệu này**; T21-IMP-2 sẽ bổ sung sau khi có gói/bản dựng được chốt. Không dùng số đo sơ bộ từ lượt khác làm số liệu bảo vệ.
-- Số tỷ trọng lấy từ fixture dùng để giải thích với nguồn ghi rõ; **tính năng cảnh báo tỷ trọng** chờ G4/T21-IMP-2.
+- T18-IMP-5 lượt 2 trên ZIP G4 (`8eee6c1`) đã PASS bốn lớp UI/engine/API và QĐ-9; số đo và bằng chứng ở mục 10–12. `T18-QAC-1` giai đoạn 2 vẫn là bước QA độc lập của TV2, không dùng kết quả IMP thay QA.
+- Số tỷ trọng lấy từ fixture dùng để giải thích với nguồn ghi rõ; **tính năng cảnh báo tỷ trọng** theo mốc G4 đã xác nhận.
 
 ## 9. Rà soát F6/F9 theo T15-QAC-2
 
@@ -244,43 +246,151 @@ git merge-base --is-ancestor fce1c149c2f0e8942da269e03a7ec919edaa5990 8eee6c142d
 
 ## 10. Bộ ca kiểm thử và kết quả
 
-Khung dùng cho T21-IMP-2: mỗi ca ghi **lớp** (engine/API/UI), **fixture/nguồn**, **kỳ/as_of**, **lệnh**, **giá trị trước làm tròn**, **giá trị trình bày**, **trạng thái/lý do/quan sát**, **kết quả**.
+Mỗi ca ghi **kỳ vọng**, **thực tế**, **cách tái hiện** và **nguồn bằng chứng**. Kết quả được tách theo giai đoạn: CSV/idempotency/stub giai đoạn 1 (T18-IMP-4) và bốn lớp UI/engine/API cùng QĐ-9 giai đoạn 2 (T18-IMP-5 lượt 2 trên G4). Phần engine T03/T12/T15 được giữ riêng ở mục 10.3 để làm nền giải thích.
 
-| ID | Lớp/nội dung | Fixture/nguồn | Lệnh tái hiện | Kết quả hiện tại |
+### 10.1 Giai đoạn 1 — CSV, idempotency, stub (T18-IMP-4)
+
+Nguồn: `C:\iprm-t18-imp4-evidence`; stack `iprm-t18-imp4`, backend `main` `8b8e987…`, loader `8041814…`. Giai đoạn này **không** phải kiểm UI hay QĐ-9. Tái hiện: `python C:\iprm-t18-imp4-work\csv_cases.py`, `python C:\iprm-t18-imp4-work\transactions_case.py`, `python C:\iprm-t18-imp4-work\p_cases.py`; bằng chứng tương ứng bên dưới.
+
+| ID | Nội dung | Kỳ vọng | Thực tế | Nguồn |
 |---|---|---|---|---|
-| T03-01 | Accounting/NAV, mua-bán-phí | `accounting_basic.json` | `pytest tests/test_portfolio_analytics.py::test_valuation_reuses_accounting_engine_for_basic_fixture -q` | PASS (cash 737; NAV 1.097; realized 38,20) |
-| T03-02 | TWR giá đứng yên, nạp/rút cuối ngày | `twr_flat_price.json` | `pytest tests/test_portfolio_analytics.py::test_flat_price_external_flows_and_off_session_withdrawal_fixture -q` | PASS — TWR raw 0, API 0.00%, 4 quan sát |
-| T03-03 | TWR giá đổi + dòng vốn cuối phiên | `twr_price_change_same_session_external_flow.json` | `pytest tests/test_portfolio_analytics.py::test_price_move_and_same_session_flows_match_t03_ratio -q` | PASS — raw `0.191666…`, API 19.17%, 3 quan sát |
-| T03-04 | MDD 100→120→90 | `max_drawdown.json` | `pytest tests/test_risk_engine.py::test_drawdown_from_100_120_90 -q` | PASS — raw 0,25, API 25.00%, 3 điểm |
-| T03-05 | Volatility/Sharpe đủ 20, mean khác 0 | `risk_sharpe_nonzero_mean_20.json` | `pytest "tests/test_risk_engine.py::test_volatility_and_sharpe[risk_sharpe_nonzero_mean_20]" -q` | PASS — 12,22% / 5,16; 20 quan sát |
-| T03-06 | Volatility/Sharpe đủ 20, thiếu giá | `risk_metrics_missing_gap_20_positive_variance.json` | `pytest "tests/test_risk_engine.py::test_volatility_and_sharpe[risk_metrics_missing_gap_20_positive_variance]" -q` | PASS — 16,29% / 0,00; 20 quan sát; missing AAA/02-11 |
-| T03-07 | Phương sai 0 | `risk_metrics_missing_gap_20.json` | `pytest "tests/test_risk_engine.py::test_volatility_and_sharpe[risk_metrics_missing_gap_20]" -q` | PASS — Volatility 0,00% `ok`; Sharpe `undefined/zero_variance` |
-| T03-08 | Pearson 0,80 | `pearson_nonunit_correlation_20.json` | `pytest "tests/test_risk_engine.py::test_pearson_fixture[pearson_nonunit_correlation_20-20]" -q` | PASS — raw 0,8, API 0.80, 20 cặp |
-| T03-09 | Pearson 19 cặp | `pearson_missing_gap_19.json` | `pytest "tests/test_risk_engine.py::test_pearson_fixture[pearson_missing_gap_19-21]" -q` | PASS — `insufficient_data/insufficient_observations`, 19 |
-| T03-10 | NAV 0/cấp vốn lại; MDD qua recap | `period_boundary_recapitalization.json` | `pytest tests/test_portfolio_analytics.py::test_period_boundary_recapitalization_matches_t03_statuses tests/test_risk_engine.py::test_drawdown_at_recapitalization_boundary -q` | PASS — return 0 ngày rút; `no_nav_baseline` sau đó; MDD recap đúng fixture |
-| T03-11 | Thiếu close | `missing_close.json` | `pytest tests/test_portfolio_analytics.py::test_valuation_missing_close_keeps_known_accounting_fields tests/test_portfolio_analytics.py::test_missing_price_breaks_return_link_and_twr -q` | PASS — NAV/MV/UPL null; cash/qty/basis còn; `missing_prices` |
-| T18-01 | Oracle T18 tại 8041814 | `docs/tv3/t18/oracle.py` | `python docs/tv3/t18/oracle.py` | PASS — exit 0; FULL/GAP/RESTORE khớp |
+| CSV-01 | FULL lần 1 | 225 insert; 0 update/unchanged/reject; 225 khóa; `success` | 225/0/0/0; 225 khóa; `success` | `live-evidence.json`, `csv-cases.json` |
+| CSV-02 | FULL lần 2 | 0 insert/update; 225 unchanged; 225 khóa; `success` | 0/0/225/0; 225 khóa; `success` | cùng nguồn |
+| CSV-03 | GAP | 224 insert; thiếu đúng AAPL/2026-10-05; `partial`; 224 khóa | 224/0/0/1; 224 khóa; `partial` | cùng nguồn |
+| CSV-04 | RESTORE | 1 insert; AAPL/2026-10-05 = 120.33; 225 khóa; `success` | 1/0/0/0; 120.33; 225 khóa; `success` | cùng nguồn |
+| TX-01 | 12 giao dịch + replay | Lượt đầu 12×201 không replay; lượt hai 12×201 replay, **cùng ID**; sổ 12; cash 8148.60; 30 AAPL/9 GLD/14 SPY | 12×201; 12 replay cùng ID; 12 giao dịch; 8148.60; 30/9/14 | `transactions-case.json` |
+| P-01 | Stub price sync | HTTP 202; `partial`; ghi 2 giá; thiếu AAPL/2026-10-05 | 202; `partial`; 2 giá; missing AAPL/10-05 | `p-cases.json`, `p-requests.jsonl` |
+| P-02 | Stub lỗi nhà cung cấp | HTTP 202; `failed`; 0 giá; giữ nguyên 2 giá cũ | 202; `failed`; 0 thêm; vẫn 2 giá | cùng nguồn |
+| P-03 | Stub đủ giá | HTTP 202; `success`; thêm AAPL 120.33; 3 khóa | 202; `success`; +1; 120.33; 3 khóa | cùng nguồn |
+| P-03R | Chạy lại P-03 | HTTP 202; `success`; 0 thêm; vẫn 3 khóa | 202; `success`; 0 thêm; 3 khóa | cùng nguồn |
 
-Kết quả lệnh thực tế: 13 node ID trong bảng (T03-01…T03-11, gồm 4 tham số MDD recap) → **16 passed**; ba tệp đầy đủ `test_accounting_engine.py` + `test_portfolio_analytics.py` + `test_risk_engine.py` → **77 passed**; oracle T18 → **exit 0**.
+`p-requests.jsonl` có 4 dòng, khóa nhà cung cấp đã che; CSV/transaction/stub đều không ghi cookie hay mật khẩu.
 
-## 11. Bảng tính giải thích khi bảo vệ
+### 10.2 Giai đoạn 2 — bốn lớp và QĐ-9 trên G4 (T18-IMP-5 lượt 2)
 
-| Câu hỏi | Công thức/neo | Fixture/ca | Trước làm tròn | Trình bày |
-|---|---|---|---|---|
-| Vì sao Volatility 12,22%? | `s×√252`; 20 return +1%/−0,5% | `risk_sharpe_nonzero_mean_20` | `s=0.0076948376406386557…`; vol `0.122151760656893306…` | 12.22% |
-| Vì sao Sharpe 5,16? | `mean/s×√252`; rf=0 | cùng fixture | mean `0.0025`; raw `5.1575187832910507…` | 5.16 |
-| Vì sao Pearson 0,80? | `Σdxdy/√(Σdx²Σdy²)`; 20 cặp | `pearson_nonunit_correlation_20` | `0.8` | 0.80 |
-| Vì sao MDD 25,00%? | Chỉ số 100→120→90; `(120−90)/120` | `max_drawdown` | `0.25` | 25.00% |
-| Vì sao 16,29% / 0,00? | 10×(+1%), 10×(−1%), thiếu 1 cặp; `s×√252`; mean 0 | `risk_metrics_missing_gap_20_positive_variance` | vol `0.162869014209191074…`; sharpe `0` | 16.29% / 0.00 |
-| Vì sao 0,00% không phải null? | 20 return bằng 0; Volatility `s=0` vẫn `ok` | `risk_metrics_missing_gap_20` | `0` | 0.00%; Sharpe null `zero_variance` |
-| Vì sao NAV 0 vẫn `ok`? | Rút trọn 100: NAV 0, return ngày rút 0; không missing | ví dụ QA-T12-01 | NAV `0.00` | `ok / null`; TWR/MDD null nếu kỳ bao trùm recap |
-| Vì sao TWR null ở GAP? | Thiếu close làm đứt chuỗi | T18 GAP-CHOT/GAP-SAU | — | `null/missing_prices`; TWR vẫn đếm 42/71 return |
-| Vì sao TWR 10,73%? | Tích `(1+r_t)` trên 73 return T18 | T18 FULL | `0.10729548898599…` | 10.73% |
+Nguồn: `C:\iprm-t18-imp5b-evidence`; ZIP G4 `8eee6c1` (`f73f1ae…`), 341 tệp; stack `iprm-t18-imp5b`, loader `8041814…`, revision `0005_login_attempts`.
 
-## 12. Rà liên kết và thuật ngữ
+| Lớp/ca | Kỳ vọng | Thực tế | Nguồn |
+|---|---|---|---|
+| FULL, GAP-CHOT, GAP-SAU, RESTORE — engine | Khớp answers T18 sau làm tròn | 4/4 ca đúng; 76/76 check engine/API cùng khớp kỳ vọng | `case4-comparison.json`, `api-engine.json` |
+| API `/valuation`, `/performance`, `/allocation`, `/risk` | HTTP 200, payload khớp engine | 16/16 request 200; 76/76 check API khớp engine/kỳ vọng | `api-engine.json`, `ui-comparison.json` |
+| UI Dashboard (NAV/TWR/phân bổ) | Định dạng và trạng thái đúng từng ca | 4/4 ca đúng | `ui-*.json`, ảnh `ui-*-dashboard.png` |
+| UI Risk (MDD/tập trung/tương quan) | 3×3 ô, 6 cặp duy nhất; status/reason đúng | 4/4 ca đúng; **104/104** check UI | `ui-summary.md`, `ui-comparison.json` |
+| QĐ-9/T12-R1 | Median engine ≤ 20,0 s | **7,158995 s**; HTTP riêng **18,586347 s** | `perf-engine.json`, `perf-http.json` |
 
-- Liên kết nội bộ trong tài liệu trỏ tới [T03](ban-giao-t03.md), [quy ước](quy-uoc-tinh.md), [T06](ban-giao-t06.md), [T09](ban-giao-t09.md), [T12](ban-giao-t12.md), [T15](t15-risk-engine.md), [T14](../tv2/ban-giao-t14-hop-dong.md), fixture trong `backend/tests/fixtures/`, [test_risk_engine.py](../../backend/tests/test_risk_engine.py), [openapi.yaml](../hop-dong/openapi.yaml) và UI [RiskContent.tsx](../../frontend/src/features/risk/RiskContent.tsx). Đã chạy kiểm liên kết nội bộ: **0 lỗi**.
-- Thuật ngữ dùng thống nhất:
+UI dùng cùng danh mục 12 giao dịch, kỳ `ALL`; Dashboard đọc API thật, Risk gọi `getRisk`. Tái hiện giai đoạn 2: `python C:\iprm-t18-imp5b-work\api_engine.py`, `python C:\iprm-t18-imp5b-work\run_ui.py`, `python C:\iprm-t18-imp5b-work\evaluate_ui.py`; QĐ-9: `perf_setup.py`, `perf_engine.py`, `perf_http.py`. Bảng chi tiết ở mục 11; số QĐ-9 và môi trường ở mục 12.
+
+### 10.3 Regression engine T03/T12/T15
+
+| ID | Ca/fixture | Lệnh tái hiện | Kỳ vọng / thực tế |
+|---|---|---|---|
+| T03-01 | `accounting_basic.json` | `pytest tests/test_portfolio_analytics.py::test_valuation_reuses_accounting_engine_for_basic_fixture -q` | cash 737; NAV 1.097; realized 38,20 — PASS |
+| T03-02 | `twr_flat_price.json` | `pytest tests/test_portfolio_analytics.py::test_flat_price_external_flows_and_off_session_withdrawal_fixture -q` | TWR raw 0/API 0.00%; 4 quan sát — PASS |
+| T03-03 | `twr_price_change_same_session_external_flow.json` | `pytest tests/test_portfolio_analytics.py::test_price_move_and_same_session_flows_match_t03_ratio -q` | raw `0.191666…`/API 19.17%; 3 quan sát — PASS |
+| T03-04 | `max_drawdown.json` | `pytest tests/test_risk_engine.py::test_drawdown_from_100_120_90 -q` | raw 0,25/API 25.00%; 3 điểm — PASS |
+| T03-05 | `risk_sharpe_nonzero_mean_20.json` | `pytest "tests/test_risk_engine.py::test_volatility_and_sharpe[risk_sharpe_nonzero_mean_20]" -q` | 12,22%/5,16; 20 quan sát — PASS |
+| T03-06 | `risk_metrics_missing_gap_20_positive_variance.json` | `pytest "tests/test_risk_engine.py::test_volatility_and_sharpe[risk_metrics_missing_gap_20_positive_variance]" -q` | 16,29%/0,00; 20 quan sát; missing AAA/02-11 — PASS |
+| T03-07 | `risk_metrics_missing_gap_20.json` | `pytest "tests/test_risk_engine.py::test_volatility_and_sharpe[risk_metrics_missing_gap_20]" -q` | Volatility 0,00% `ok`; Sharpe `undefined/zero_variance` — PASS |
+| T03-08 | `pearson_nonunit_correlation_20.json` | `pytest "tests/test_risk_engine.py::test_pearson_fixture[pearson_nonunit_correlation_20-20]" -q` | raw 0,8/API 0.80; 20 cặp — PASS |
+| T03-09 | `pearson_missing_gap_19.json` | `pytest "tests/test_risk_engine.py::test_pearson_fixture[pearson_missing_gap_19-21]" -q` | `insufficient_data/insufficient_observations`; 19 — PASS |
+| T03-10 | `period_boundary_recapitalization.json` | `pytest tests/test_portfolio_analytics.py::test_period_boundary_recapitalization_matches_t03_statuses tests/test_risk_engine.py::test_drawdown_at_recapitalization_boundary -q` | return 0 ngày rút; `no_nav_baseline`; MDD recap — PASS |
+| T03-11 | `missing_close.json` | `pytest tests/test_portfolio_analytics.py::test_valuation_missing_close_keeps_known_accounting_fields tests/test_portfolio_analytics.py::test_missing_price_breaks_return_link_and_twr -q` | NAV/MV/UPL null; cash/qty/basis còn; `missing_prices` — PASS |
+| T18-01 | `docs/tv3/t18/oracle.py` @8041814 | `python docs/tv3/t18/oracle.py` | exit 0; FULL/GAP/RESTORE khớp — PASS |
+
+Kết quả lệnh: 13 node ID (16 test do 4 tham số recap) → **16 passed**; ba tệp `test_accounting_engine.py` + `test_portfolio_analytics.py` + `test_risk_engine.py` → **77 passed**; oracle T18 → **exit 0**.
+
+## 11. Đối chiếu FULL, GAP-CHOT, GAP-SAU, RESTORE
+
+Cùng danh mục 12 giao dịch, cùng fixture T18, kỳ `ALL`; giá trị dưới đây là **sau định dạng**, khớp ở cả bốn lớp (kỳ vọng = engine = API = UI). UI Risk hiển thị ma trận **3×3 = 9 ô**; đối chiếu **6 cặp duy nhất** (3 đường chéo và 3 cặp chéo; ô đối xứng cùng giá trị). Mỗi ca có **26 check**; tổng **104 check**.
+
+| Ca | Khoảng giá | Kỳ | `as_of` | NAV | TWR | MDD | Tỷ trọng AAPL/GLD/SPY | Lớn nhất | Tương quan AAPL/GLD, AAPL/SPY, GLD/SPY | Ô UI | Thiếu giá / hồi phục |
+|---|---|---|---|---|---|---|---|---|---:|---|
+| FULL | 225 giá, đủ 75 phiên | ALL | 2026-11-16 | 17.890,91 USD | +10,73% | 2,39% | 22,19% / 9,66% / 22,60% | SPY 22,60% | −0,08, −0,24, 0,12 | 9 | không |
+| GAP-CHOT | GAP; engine/API đến 11-16, UI chốt 10-05 | ALL | 2026-10-05 | — | — | — | — | — | −0,03, −0,20, 0,07 | 9 | AAPL 10-05; NAV/TWR/MDD/weights `—` |
+| GAP-SAU | GAP, đến 11-16 | ALL | 2026-11-16 | 17.890,91 USD | — | — | 22,19% / 9,66% / 22,60% | SPY 22,60% | −0,06, −0,22, 0,12 | 9 | AAPL 10-05; TWR/MDD `—` |
+| RESTORE | FULL, có 10-05 = 120,33 | ALL | 2026-11-16 | 17.890,91 USD | +10,73% | 2,39% | 22,19% / 9,66% / 22,60% | SPY 22,60% | −0,08, −0,24, 0,12 | 9 | trở lại FULL |
+
+**Ví dụ chọn ngày 05/10 trên kho GAP còn giá đến 16/11.** Với engine/API, kho GAP vẫn giữ các phiên sau 05/10; đặt `as_of=2026-10-05` thì kỳ hiệu lực là 04/08–05/10, AAPL/2026-10-05 thiếu, các giá sau 05/10 **không được dùng**; kết quả là GAP-CHOT (NAV/TWR/MDD null, correlation 43 cặp cho ô có AAPL). Bằng chứng engine/API: `C:\iprm-t18-imp5b-evidence\case4-comparison.json`, `api-engine.json` (GAP-CHOT được chạy với kho còn giá 16/11 trước bước UI).
+
+Dashboard không có ô chọn `as_of`; để chụp GAP-CHOT ở 05/10, thủ tục UI tạm giới hạn các dòng giá T18 đến 10/05 để "phiên mới nhất" là 10/05. Risk có ô ngày chốt và gọi đúng `as_of=2026-10-05`. Sau RESTORE, kho trở lại 225 dòng; không sửa fixture gốc. Đây là khác biệt **công cụ UI** (Dashboard lấy phiên mới nhất), không phải thay đổi engine.
+
+- GAP-CHOT: Dashboard hiện **Giá thiếu tại ngày chốt · AAPL · 2026-10-05**; NAV/TWR/weights `—`, MDD `—`, lý do **Thiếu giá đóng cửa để tính kết quả.**
+- GAP-SAU: NAV và weights xác định; TWR/MDD `—` đúng lý do missing; Volatility/Sharpe 71 quan sát.
+- RESTORE: AAPL/2026-10-05 = **120,33 USD**; toàn bộ NAV/TWR/MDD/weights/correlation trở lại FULL.
+- Nguồn UI: `ui-comparison.json`, `ui-summary.md`, `ui-<ca>-dashboard.png`, `ui-<ca>-risk.png`; nguồn request: `api-engine.json`, `ui-results.json` (16 request HTTP 200).
+
+## 12. Bảng tính bảo vệ và QĐ-9
+
+### 12.1 Bảng tính ngắn phục vụ bảo vệ
+
+| Câu hỏi bảo vệ | Số/neo | Nguồn |
+|---|---|---|
+| NAV FULL? | `17.890,91 USD`; cash `8.148,60`; 12 giao dịch | T18 FULL / UI FULL |
+| TWR FULL? | `+10,73%` trên 73 return; raw `0.10729548898599…` | T18 answers/oracle, UI FULL |
+| MDD FULL? | `2,39%` trên 74 điểm chỉ số | T18/UI Risk FULL |
+| Tỷ trọng? | AAPL 22,19% / GLD 9,66% / SPY 22,60%; cash 45,55%; lớn nhất SPY 22,60% | T18/UI FULL |
+| Tương quan? | AAPL/GLD −0,08; AAPL/SPY −0,24; GLD/SPY 0,12; 74 cặp | T18/UI Risk FULL |
+| Volatility/Sharpe? | 15,37% / 2,37; 73 quan sát | UI Risk FULL; fixture T03 12,22%/5,16 là ca tính T03 |
+| GAP-CHOT khác gì? | `as_of=10/05`, thiếu AAPL/10-05; NAV/TWR/MDD/weights `—`; correlation 43 cặp cho ô có AAPL, 44 cặp cho ô không có AAPL | UI/API/engine GAP-CHOT |
+| GAP-SAU khác gì? | NAV/weights còn; TWR/MDD `—`; correlation 72 cặp cho ô có AAPL | UI/API/engine GAP-SAU |
+| RESTORE? | thêm AAPL 10-05 = 120,33; trở lại FULL | UI RESTORE/oracle |
+| Volatility 12,22%, Sharpe 5,16? | 20 return +1%/−0,5%; `s=0.0076948376406386557…`; raw Sharpe `5.1575187832910507…` | fixture T03 `risk_sharpe_nonzero_mean_20` |
+| Pearson 0,80? | 20 cặp; raw `0.8` | fixture T03 `pearson_nonunit_correlation_20` |
+| MDD 25,00%? | chỉ số 100→120→90; `30/120` | fixture T03 `max_drawdown` |
+| 16,29% / 0,00? | 10×(+1%), 10×(−1%), thiếu 1 cặp; sharpe mean 0 | fixture T03 `risk_metrics_missing_gap_20_positive_variance` |
+| 0,00% khác null? | 20 return 0; Volatility `ok`, Sharpe `zero_variance` | fixture T03 `risk_metrics_missing_gap_20` |
+| NAV 0? | rút trọn 100; valuation `ok`, return ngày rút 0; recap → `no_nav_baseline` | QA-T12-01, fixture `period_boundary_recapitalization` |
+| QĐ-9 engine? | **7,158995 s** trung vị (ngưỡng 20,0) | `perf-engine.json` |
+| QĐ-9 HTTP? | **18,586347 s** trung vị, HTTP 200 | `perf-http.json` |
+
+### 12.2 QĐ-9 / T12-R1
+
+**Tải:** 500 giao dịch × 1.260 phiên XNYS + 1 phiên mốc; 3 mã `PERFA/PERFB/PERFC`; 3.783 dòng giá. Dataset SHA-256 `bcbdfc33e6a18f065c66a1c94f79195d215edc280a63045f37ad29c828c26d39`.
+
+| Engine (`calculate_performance`) | Giây |
+|---|---:|
+| Làm nóng | 6,499551 |
+| Đo 1 | 7,158995 |
+| Đo 2 | 6,922976 |
+| Đo 3 | 7,769825 |
+| **Trung vị** | **7,158995** |
+| **Ngưỡng** | **≤ 20,0 → PASS** |
+
+| HTTP `/performance` | Giây | HTTP |
+|---|---:|---:|
+| Làm nóng | 17,392604 | 200 |
+| Đo 1 | 18,668601 | 200 |
+| Đo 2 | 17,721740 | 200 |
+| Đo 3 | 18,586347 | 200 |
+| **Trung vị** | **18,586347** | 200 |
+
+**Gói/môi trường:** ZIP `8eee6c1` (`f73f1ae…`, 341 tệp); loader `8041814…`; revision `0005_login_attempts`; PostgreSQL 17.12; backend Python 3.12.16; Intel Core Ultra 5 125H, 14 nhân/18 luồng, RAM 16.639.946.752 byte; Windows 11 26200/WSL2 6.6.87.2; Docker 29.4.0/Compose 2.40.3; backend 1,5 CPU/1 GiB, PostgreSQL 0,5 CPU/256 MiB. Nguồn: `perf-engine.json`, `perf-http.json`, `performance-summary.json`, `environment.json`.
+
+### 12.3 Mốc IMP và QA
+
+| Mốc | Thời điểm/đơn vị | Phạm vi | Kết quả |
+|---|---|---|---|
+| IMP T18-IMP-4 | 2026-11-20, TV3 | CSV, idempotency, stub P-01–P-03 | PASS; bằng chứng `iprm-t18-imp4-evidence` |
+| IMP T18-IMP-5 lượt 2 | 2026-11-21 08:34–08:54 +07, TV3 | bốn lớp UI/engine/API + QĐ-9 trên G4 | **PASS 104/104**, engine 7,158995 s, HTTP 18,586347 s; bằng chứng `iprm-t18-imp5b-evidence` |
+| QA T15-QAC-2 (F6/F9) | 2026-11-18, TV2 | rà tham chiếu T03/T14 | F6/F9 đã sửa; nguồn `REPORT_T15-QAC-2.md` |
+| QA T18-QAC-1 giai đoạn 2 | **Chưa chạy** | QA độc lập trên cùng ZIP G4 | **Chờ DO TV2**; không dùng số IMP thay QA |
+| QA T21-QAC-1 | **Chưa chạy** | QA độc lập tài liệu T21 | **Chờ DO TV2 sau DO TV3 rà** |
+
+### 12.4 Giới hạn bằng chứng và nhãn ngày
+
+- Bằng chứng là **văn bản JSON/request + ảnh chụp**, không phải HAR đầy đủ: `api-engine.json` lưu path, HTTP status và payload của 16 request; `ui-comparison.json` lưu giá trị đọc từ DOM; ảnh UI lưu giao diện. Không lưu header, cookie, CSRF, token hay khóa.
+- UI chỉ kiểm 4 ca/12 sự kiện T18, không kiểm mọi danh mục; QĐ-9 là phép đo một máy, một cấu hình, không phải benchmark tải song song. Engine đo sau khi nạp dữ liệu; HTTP đo qua edge.
+- Dashboard không có bộ chọn `as_of`; Risk có. Vì vậy GAP-CHOT UI dùng thủ tục giới hạn dòng giá T18 như mục 11; API/engine vẫn kiểm được với kho còn giá 16/11.
+- Ngày trong tài liệu/API dùng **ISO `YYYY-MM-DD`**; ô ngày của trình duyệt có thể hiển thị `MM/DD/YYYY` theo locale. Nhãn **Phiên chốt XNYS** trong UI vẫn ISO; khi nói “05/10” trong văn bản là ngày 05 tháng 10, không phải 10 tháng 5.
+- Không có QA độc lập trong lượt này; `T18-QAC-1` giai đoạn 2 và `T21-QAC-1` vẫn chờ DO TV2.
+
+## 13. Rà nguồn dẫn, liên kết và thuật ngữ
+
+Nguồn dẫn chính: [T03](ban-giao-t03.md), [quy ước](quy-uoc-tinh.md), [T06](ban-giao-t06.md), [T09](ban-giao-t09.md), [T12](ban-giao-t12.md), [T15](t15-risk-engine.md), [hợp đồng T14](../tv2/ban-giao-t14-hop-dong.md), [test_risk_engine.py](../../backend/tests/test_risk_engine.py), [openapi.yaml](../hop-dong/openapi.yaml) và [RiskContent.tsx](../../frontend/src/features/risk/RiskContent.tsx).
+
+- **30 liên kết nội bộ** trong 4 tài liệu T21/T09/T12/T15, **0 lỗi**; hai link B6 dùng đúng fragment `#b6--hợp-đồng-lỗi-409-và-dữ-liệu-kèm-theo`. F6/F9 giữ nguyên theo `REPORT_T15-QAC-2.md` mục 7; B6 giữ nguyên.
+- `git diff --check` trên phạm vi thay đổi: **exit 0**.
+- Thuật ngữ thống nhất:
 
 | Ý | Engine | API | UI |
 |---|---|---|---|
@@ -291,32 +401,30 @@ Kết quả lệnh thực tế: 13 node ID trong bảng (T03-01…T03-11, gồm 
 | Thiếu giá | `missing_prices` | `{symbol,date}`, tối đa 200 | **Thiếu giá đóng cửa tại …** |
 | Không tính được | `None` | `null` + `status/reason/observations` | **—** + lý do |
 
-- Không thấy xung đột thuật ngữ với `openapi.yaml`/UI: `unit=percent` là điểm phần trăm; `unit=ratio` là tỷ số; `MDD` là `max_drawdown`; `observations` là số quan sát; `data_status`/`data_reason` là trạng thái cấp phản hồi, còn `status`/`reason` là cấp chỉ số.
-
-## 13. Chờ T21-IMP-2 và G4
-
-| Hạng mục | Trạng thái trong bản nháp |
-|---|---|
-| T18 giai đoạn 2 (UI/QA tích hợp) | **Chờ bổ sung trong T21-IMP-2**; chưa dùng làm kết quả bảo vệ. |
-| QĐ-9/T12-R1 trên gói G4 | **Chờ bổ sung trong T21-IMP-2**; tài liệu chỉ nêu phương pháp đo, không tuyên bố đạt. |
-| Tỷ trọng / phân bổ | Số từ fixture dùng để giải thích với nguồn ghi rõ; **tính năng cảnh báo tỷ trọng** chờ quyết định G4/T21-IMP-2; không tuyên bố nghiệm thu G4. |
-| Fixture/oracle/answers | Giữ nguyên theo SHA nguồn; không sửa. |
+- Không thấy xung đột với `openapi.yaml`/UI: `unit=percent` là điểm phần trăm; `unit=ratio` là tỷ số; `MDD` là `max_drawdown`; `observations` là số quan sát; `data_status`/`data_reason` là cấp phản hồi, `status`/`reason` là cấp chỉ số.
 
 ## 14. Tái hiện
 
 ```powershell
-# Từ backend/ của main đã xác minh
-uv run --locked pytest tests/test_risk_engine.py -q      # 29 passed
-uv run --locked pytest tests/test_portfolio_analytics.py -q  # 19 passed
-uv run --locked pytest tests/test_accounting_engine.py -q    # 29 passed
+# T03/T12/T15 — từ backend/ của main đã xác minh
+uv run --locked pytest tests/test_accounting_engine.py -q          # 29 passed
+uv run --locked pytest tests/test_portfolio_analytics.py -q        # 19 passed
+uv run --locked pytest tests/test_risk_engine.py -q                # 29 passed
 
-# Từ checkout T18 8041814
+# T18 oracle — từ checkout 8041814
 Set-Location C:\iprm-t18-imp3
-python docs/tv3/t18/oracle.py                            # exit 0
+python docs/tv3/t18/oracle.py                                      # exit 0
+
+# T18 giai đoạn 2 — bằng chứng đã chạy
+# UI/API/engine: C:\iprm-t18-imp5b-evidence\ui-comparison.json, api-engine.json
+# QĐ-9: C:\iprm-t18-imp5b-evidence\perf-engine.json, perf-http.json
+# Kiểm lại số UI: python C:\iprm-t18-imp5b-work\evaluate_ui.py      # 104/104
 ```
 
-Các phép tính trong mục 2–7 đã được chạy lại bằng engine T12/T15 trên fixture T03; lệnh và kết quả nằm trong mục 10. Không có số nào trong tài liệu được gõ tay mà không có fixture/ca tương ứng, trừ các hằng số công thức (252, 20, 100%) và giá trị T18 lấy từ oracle.
+Các số T03 trong mục 10.3 đến từ fixture T03; các số T18 trong mục 11–12 đến từ `answers.json`/oracle và bằng chứng T18-IMP-5; không có số nào được gõ tay ngoài hằng số công thức (252, 20, 100%) và giá trị đọc từ bằng chứng.
+
+Đã tái tính từ bằng chứng ghim: UI **104/104** (0 mismatch); median engine **7,158995 s** và HTTP **18,586347 s** từ 3 run; ZIP **341 tệp/0 lệch**; T03 **77 passed**; oracle T18 **exit 0**.
 
 ---
 
-**Trạng thái bàn giao:** bản nháp T21-IMP-1; chờ DO TV3 rà và T21-IMP-2 bổ sung kết quả T18 giai đoạn 2/QĐ-9 G4. Không push/merge `main`; chỉ thay đổi tài liệu trong `docs/tv3/`.
+**Trạng thái bàn giao:** tài liệu T21-IMP-2 hoàn thiện; G4 đã xác nhận; `T18-QAC-1` giai đoạn 2 và `T21-QAC-1` chờ DO TV2. Không thay đổi engine/API/UI/fixture/oracle/answers; không push/merge `main`.
