@@ -1,60 +1,89 @@
-# T19 · Khung báo cáo và slide
+# T19 · Khung báo cáo, slide và nguồn bằng chứng
 
-**Mốc nền** `8eee6c142d688fad0991d1be9f4cdbed46e45aee` (main đã ghép T13 `d4cefcb` và T16 `5cfc669`).
-Tài liệu chốt cấu trúc báo cáo, bộ slide và danh sách bằng chứng cho buổi bảo vệ 12 phút. Mọi hình và số liệu chưa
-lấy từ gói nộp cuối ghi `<chờ gói cuối>`; số đo hoặc đối chiếu engine·API·UI ghi `<chờ T18/T21>`.
+**Phiên bản nguồn.** Gói **G4** do Leader xác nhận: `iprm-submission-8eee6c1.zip` — 1.531.708 byte, 341 tệp,
+SHA-256 `f73f1aefc0c4752457db8308de9d00e10d7024d5e9ba4734b80602ecda0a77ed`, manifest `6cb52dde…a36e0b`,
+`VERSION` commit `8eee6c142d688fad0991d1be9f4cdbed46e45aee`, cây `d12c39ab…a93a`, ngày `2026-11-20T22:20:22+07:00`.
+**T21** `tv3/t21-tai-lieu-thuat-toan @ 686aa89c6bf2f1d13c432070a2c9092fb7a48033`.
+**T18** `tv3/t18-doi-chieu @ 804181421ff6d20d90cb88f35bedc5c3f9e61309` (PASS theo hồ sơ 50).
 
 ## 1. Khung báo cáo
 
-| Chương | Nội dung trình bày | Hình/bảng | Nguồn và bằng chứng |
+| Chương | Nội dung | Số liệu/hình dẫn nguồn | Nguồn |
 |---|---|---|---|
-| 1. Giới thiệu | Bài toán theo dõi danh mục cá nhân; mục tiêu; nhóm người dùng; phạm vi USD, cổ phiếu Mỹ/ETF/ETF vàng, giá đóng cửa XNYS. Phân biệt **hồ sơ rủi ro tự khai** (UC-03) với **rủi ro danh mục tính từ dữ liệu** (UC-07). | — | [SRS T19, mục 1](srs-va-so-do.md) |
-| 2. Yêu cầu và nghiệp vụ | Tác nhân; UC-01…UC-08; quy tắc nghiệp vụ và quy ước số; yêu cầu phi chức năng NF-01…NF-06. | H-09 Use Case; H-10 Activity ghi giao dịch | [SRS T19, mục 2–6](srs-va-so-do.md) |
-| 3. Thiết kế hệ thống | React/TypeScript + Vite + Tailwind; Nginx HTTPS; FastAPI modular monolith; PostgreSQL; engine thuần của TV3. Kiến trúc tầng, lớp dữ liệu, ERD và bốn sequence chính. | H-01…H-07 | [Phụ lục sơ đồ](phu-luc-so-do-ky-thuat.md), [kiến trúc TV2](../../tv2/architecture.md), [ERD](../../tv2/erd.md) |
-| 4. Triển khai và tính toán | Phiên–CSRF–quyền sở hữu; sổ chỉ thêm và phát lại; định giá, TWR, Volatility, Sharpe, MDD, Pearson, tỷ trọng; xử lý thiếu giá và NAV âm/không dương. Một ví dụ tính tay MDD: đỉnh 100 → 120 → 120, đáy 90 ⇒ `(120 − 90) / 120 = 25,00%`. | H-05, H-08; bảng ví dụ | [Hợp đồng API](../../hop-dong/openapi.yaml), [quy ước TV3](../../tv3/quy-uoc-tinh.md), [fixture MDD](../../hop-dong/fixtures-t03/max_drawdown.json), đối chiếu trên gói: `<chờ T18/T21>` |
-| 5. Kiểm thử và đối chiếu | 82 test frontend; 14 ca Playwright (8 rủi ro, 4 giao dịch/Dashboard, 2 quyền truy cập); tiêu chí 13 a–f của T17; so sánh engine·API·UI cùng `as_of`. | Bảng đối chiếu UI/API | T16: ảnh, báo cáo HTML, trace đã khử — `<chờ gói cuối>`; số đo và đối chiếu — `<chờ T18/T21>` |
-| 6. Kết luận và giới hạn | Chức năng đã nghiệm thu; giới hạn (dữ liệu mô phỏng 5 phiên, một tiền tệ, engine tối thiểu 20 quan sát); cách xử lý thiếu giá, lịch sử ngắn, NAV bằng 0; hướng phát triển. | — | `<chờ gói cuối>` (SHA, VERSION), `<chờ T18/T21>` (biên bản) |
+| 1. Giới thiệu | Bài toán, mục tiêu, tác nhân, phạm vi USD/cổ phiếu Mỹ/ETF/ETF vàng, giá đóng cửa XNYS; phân biệt hồ sơ rủi ro tự khai với rủi ro danh mục tính từ dữ liệu | H-09 Use Case | SRS T19 |
+| 2. Yêu cầu và nghiệp vụ | UC-01…UC-08; quy tắc `as_of`, kỳ hiệu lực, làm tròn, trạng thái/lý do; NF-01…NF-06 | H-10 Activity ghi giao dịch | SRS T19 mục 2–6 |
+| 3. Thiết kế | React/TypeScript + Vite, Nginx HTTPS, FastAPI modular monolith, PostgreSQL, engine thuần; bốn sequence | H-01…H-07 | `docs/tv2/architecture.md` (G4), ERD |
+| 4. Triển khai và tính toán | Phiên–CSRF–quyền sở hữu; sổ chỉ thêm + phát lại; NAV, TWR, Volatility, Sharpe, MDD, Pearson, tỷ trọng; xử lý thiếu giá và NAV 0 | H-05, H-08; ví dụ MDD 100 → 120 → 90 ⇒ 25,00% | T21 mục 3–7; fixture `max_drawdown.json` |
+| 5. Kiểm thử và đối chiếu | Playwright 14/14 × 2 lượt trên G4; T18 bốn lớp; QA độc lập; tiêu chí 13 a–f | Bảng đối chiếu Dashboard/Risk, ảnh G4 | T16-IMP-3, T18-IMP-5, T18-QAC-1 |
+| 6. Kết luận và giới hạn | Đã chứng minh (UI↔API khớp, bảo mật, đóng gói), giới hạn (dữ liệu mô phỏng 5 phiên, một tiền tệ, ≥ 20 quan sát), hướng phát triển | — | T16, T18, T20-QAC-1 |
 
-**Phụ lục báo cáo.** (1) Hướng dẫn chạy từ gói — trích [hướng dẫn sử dụng](../huong-dan-su-dung.md); (2) ma trận yêu
-cầu–phép kiểm–bằng chứng — trích [SRS, mục 7](srs-va-so-do.md); (3) 11 sơ đồ — [phụ lục sơ đồ](phu-luc-so-do-ky-thuat.md);
-(4) mẫu phản hồi API đã che; (5) kết quả test và Playwright; (6) [kịch bản bảo vệ](kich-ban-bao-ve.md).
+**Phụ lục báo cáo.** (1) Hướng dẫn chạy từ gói — [hướng dẫn sử dụng](../huong-dan-su-dung.md); (2) ma trận yêu cầu–phép
+kiểm–bằng chứng — [SRS, mục 7](srs-va-so-do.md); (3) 11 sơ đồ — [phụ lục sơ đồ](phu-luc-so-do-ky-thuat.md); (4) bảng nguồn
+bằng chứng dưới đây; (5) log/trace đã khử bí mật; (6) [kịch bản bảo vệ](kich-ban-bao-ve.md).
 
-## 2. Bộ slide (12 slide · 12 phút)
+## 2. Bảng nguồn bằng chứng
 
-| # | Tiêu đề slide | Nội dung nói | Hình/dữ liệu trên slide | Trạng thái |
-|---|---|---|---|---|
-| 1 | Đề tài và phạm vi | Tên đề tài, nhóm, phạm vi: danh mục USD, cổ phiếu/ETF/ETF vàng, giá XNYS; phiên bản đang bảo vệ. | Ảnh trang đăng nhập; dòng phiên bản lấy từ `VERSION` của gói | `<chờ gói cuối>` |
-| 2 | Bài toán và tác nhân | Người dùng cần ghi giao dịch, thấy hiệu suất và biết mức rủi ro; ba tác nhân; hai khái niệm rủi ro. | H-09 Use Case rút gọn | — |
-| 3 | Luồng sử dụng chính | Đăng nhập → danh mục → nạp/mua → nắm giữ → Dashboard. | Ảnh chi tiết danh mục và nắm giữ | `<chờ gói cuối>` |
-| 4 | Dashboard và Rủi ro | NAV, TWR, phân bổ; rồi thẻ chỉ số, tập trung vốn, heatmap; “—” kèm lý do; **Chưa phân loại**. | Ảnh Dashboard chốt 19/10 và ảnh Risk đủ mẫu | `<chờ gói cuối>`, số: `<chờ T18/T21>` |
-| 5 | Kiến trúc | Trình duyệt → Nginx HTTPS → FastAPI → PostgreSQL; engine thuần tách khỏi API; migration. | H-01 kiến trúc | — |
-| 6 | Dữ liệu và ghi giao dịch | Sổ chỉ thêm, `sequence`, phát lại, idempotency, 409 shortfall. | H-03 ERD rút gọn, H-10 Activity | — |
-| 7 | Đối chiếu một phép tính | MDD từ chuỗi TWR 100 → 120 → 90; cách engine, API và UI cho cùng kết quả 25,00% (số của gói: `<chờ T18/T21>`). | H-05 + bảng 3 dòng engine/API/UI | `<chờ T18/T21>` |
-| 8 | Bảo mật | Argon2id, phiên SHA-256, cookie HttpOnly/SameSite, CSRF cho ghi, 404 che quyền sở hữu, 403 admin, giới hạn đăng nhập. | Sơ đồ H-07 đăng nhập rút gọn | `<chờ gói cuối>` |
-| 9 | Kiểm thử | 82/82 frontend, 14/14 Playwright trên hai lượt volume mới, tiêu chí 13 a–f. | Bảng PASS/FAIL rút gọn + 1 ảnh đã che | `<chờ gói cuối>` |
-| 10 | Kết quả đối chiếu | Bảng UI ↔ API cùng `as_of` cho Dashboard và 6 trạng thái Risk. | Bảng 8 dòng | `<chờ T18/T21>` |
-| 11 | Giới hạn | Dữ liệu mô phỏng, 5 phiên giá, một tiền tệ, engine tối thiểu 20 quan sát; cách xử lý ngoại lệ. | Danh sách gạch đầu dòng | — |
-| 12 | Tổng kết | Điều đã chứng minh, điều chưa, hướng phát triển, lời cảm ơn. | Ảnh tổng hợp 3 màn hình | `<chờ gói cuối>` |
-
-**Nguyên tắc trình bày.** Mỗi slide một ý; số trên slide phải trùng bảng đối chiếu ở phụ lục; ảnh phải là ảnh của gói
-đang bảo vệ và đã che thông tin nhận diện; không đưa cookie, CSRF, mật khẩu, khóa hay email đầy đủ lên slide.
-
-## 3. Danh sách bằng chứng cần chốt
-
-| Mã | Dữ liệu cần ghi | Nguồn chịu trách nhiệm | Trạng thái |
+| Mã | Nội dung | Giá trị đã chốt | Đường dẫn/nguồn |
 |---|---|---|---|
-| B01 | Tên ZIP, SHA-256, commit 40 ký tự, ngày trong `VERSION` | TV2 · T20 | `<chờ gói cuối>` |
-| B02 | Hai lượt Playwright trên volume mới: số ca, tiêu chí 13 a–f, ảnh đã che, trace đã khử | TV1 · T16/T19 | `<chờ gói cuối>` |
-| B03 | Dashboard và Risk cùng `as_of`, kỳ; đối chiếu UI/API/engine và nguồn giá | TV3 · T18/T21 | `<chờ T18/T21>` |
-| B04 | P-01, P-02, P-03 và lần chạy lại; số đo kèm cỡ mẫu, môi trường | TV3 · T18/T21 | `<chờ T18/T21>` |
-| B05 | 5/5 dịch vụ healthy, seed hai lần, demo-flow, kiểm bảo mật, thời gian dựng | QA chéo · T20-QAC-1 | `<chờ gói cuối>` |
-| B06 | Slide/ảnh đúng phiên bản, thời lượng diễn tập, sai lệch còn mở | TV1 tổng hợp · TV3 rà | `<chờ gói cuối>` |
+| B01 | Gói nộp | ZIP `iprm-submission-8eee6c1.zip`, 341 tệp, SHA-256 `f73f1aef…a77ed`, manifest `6cb52dde…a36e0b`, `VERSION` `8eee6c1…`, cây `d12c39ab…a93a` | `C:\iprm-t17-do-d8d11e6-pack5\sh\`, hồ sơ 38 |
+| B02 | Playwright trên G4 | 14/14 mỗi lượt (Risk 8, Portfolio 4, Access 2), 0 fail, 0 skip; tiêu chí 13 a–f PASS | `C:\iprm-t16-imp3-evidence\BAO-CAO-T16-IMP-3.md`, `r1/`, `r2/` |
+| B03 | Dashboard G4 | 19/10 kỳ `ALL`: NAV 1.018,00 USD, TWR +1,80%, AAPL 51,08%, tiền mặt 48,92% (API `1018.00 / 1.80 / 51.08 / 48.92`); 15/10: `1003.00 / 0.30 / 50.35 / 49.65` | Ảnh `docs/tv1/hinh-anh/g4-dashboard-1910.png`, `ui-api.json` lượt chụp T19 |
+| B04 | Risk G4 | 15/10: MDD 0,50%, Volatility/Sharpe — (2 quan sát); 21 mã: 20/21, ngành Chưa phân loại 4,76% | Ảnh `g4-risk-1510.png`, `g4-risk-21-ma.png` |
+| B05 | T18 lượt IMPLEMENT | 104/104 phép (26/ca × 4 ca); 76/76 check engine/API; UI 4/4 ca; QĐ-9 engine trung vị **7,158995 s**, HTTP **18,586347 s** | T18-IMP-5 lượt 2, `case4-comparison.json`, `perf-*.json` |
+| B06 | T18 QA độc lập S2 | 219/219 engine; 219/219 API; 63/63 ô UI (FULL 15, GAP-CHOT 17, GAP-SAU 16, RESTORE 15) + 15/15 trở lại FULL | `C:\iprm-t18-qac1-gd2-out`, manifest `b7f93051…` |
+| B07 | T18 QA độc lập S3 | GAP-CHOT `risk?period=ALL&as_of=2026-10-05` HTTP 200; 11/11 engine; 11/11 API; 18/18 ô Risk UI; kho 224 dòng (90 dòng sau 05/10); UI Volatility 15,82%/42, Sharpe 2,75, MDD —, tương quan AAPL/GLD −0,03 (43) | biên bản S3, manifest `adcd7d7c…` |
+| B08 | QĐ-9 QA | engine trung vị **6,346352 s** (ngưỡng ≤ 20 s); HTTP **17,319476 s** đo riêng | T18-QAC-1 mục 12 |
+| B09 | Bảo mật và bảo trì | `kiem-tra-bao-mat.ps1` 34/34; `sanitize-traces.ps1` bản sửa `303e48d` (86 PASS hồi quy), quét bằng chứng 0 phát hiện | T20-QAC-1, T16-IMP-4 |
 
-## 4. Việc phải làm trước khi xuất bản
+**Quy tắc dẫn số.** Số Dashboard/Risk lấy từ **đúng gói G4**; số T18 ghi rõ **IMP** hay **QA độc lập**; thời gian engine và
+HTTP luôn tách riêng; mỗi số kèm `as_of` và kỳ tính khi áp dụng.
 
-- [ ] Thay toàn bộ ảnh tạm bằng ảnh chụp từ gói cuối, cùng commit và cùng chế độ dữ liệu (API thật, ghi rõ nếu ảnh dùng chế độ mẫu).
-- [ ] Điền mọi ô `<chờ gói cuối>` và `<chờ T18/T21>`; không để sót nhãn nào trong bản phát hành.
-- [ ] Đối chiếu số trên slide 4, 7, 9, 10 với bảng đối chiếu UI/API và biên bản T18/T21.
-- [ ] Kiểm liên kết chéo: SRS ↔ phụ lục sơ đồ ↔ kịch bản bảo vệ ↔ hướng dẫn sử dụng.
-- [ ] Xuất PDF/PPTX; kiểm chính tả tiếng Việt và thuật ngữ thống nhất (Volatility, Sharpe, Maximum Drawdown, TWR, NAV, `as_of`, `period`).
-- [ ] Rà bí mật trong ảnh, log và tệp xuất: không có cookie, `X-CSRF-Token`, mật khẩu, `SECRET_KEY`, email đầy đủ.
+## 3. Bộ 12 slide (12 phút)
+
+| # | Tiêu đề | Nội dung nói | Hình/số | Người | Thời lượng |
+|---|---|---|---|---|---|
+| 1 | Đề tài và phạm vi | Tên đề tài, phạm vi USD/cổ phiếu/ETF/ETF vàng, giá XNYS; phiên bản đang bảo vệ (B01) | Ảnh trang đăng nhập; dòng `VERSION` | TV1 | 0:00–0:45 |
+| 2 | Bài toán và tác nhân | Ghi giao dịch, xem hiệu suất, biết mức rủi ro; bốn tác nhân; hai khái niệm rủi ro | H-09 Use Case rút gọn | TV1 | 0:45–1:40 |
+| 3 | Luồng sử dụng chính | Đăng nhập → danh mục → nạp/mua → nắm giữ → Dashboard | Ảnh chi tiết danh mục + nắm giữ | TV1 | 1:40–2:40 |
+| 4 | Dashboard trên G4 | Chốt 19/10, kỳ `ALL`: NAV 1.018,00 USD, TWR +1,80%, AAPL 51,08%, tiền mặt 48,92% | `g4-dashboard-1910.png` | TV1 | 2:40–4:00 |
+| 5 | Rủi ro danh mục | Ba thẻ, tập trung vốn, heatmap; “—” kèm lý do; **Chưa phân loại**; giới hạn 20 mã | `g4-risk-1510.png`, `g4-risk-21-ma.png` | TV1 | 4:00–5:20 |
+| 6 | Kiến trúc | React/Nginx/FastAPI/PostgreSQL; engine thuần; ERD; bốn sequence | H-01, H-03, H-04 | TV2 | 5:20–6:50 |
+| 7 | Bảo mật | Argon2id, phiên SHA-256, cookie `HttpOnly`/`SameSite=Lax`, CSRF, 404 che quyền sở hữu, 403 admin, giới hạn đăng nhập | H-07, ảnh `g4-admin-chan.png` | TV2 | 6:50–7:50 |
+| 8 | Kiểm thử tự động | 82/82 frontend; 14/14 × 2 lượt trên G4; tiêu chí 13 a–f | Bảng PASS + 1 ảnh | TV2 | 7:50–8:20 |
+| 9 | Phép tính đối chiếu | MDD 100 → 120 → 90 ⇒ 25,00%; cùng kỳ, cùng `as_of`, engine = API = UI | H-05 + bảng 3 dòng | TV3 | 8:20–9:40 |
+| 10 | Kết quả T18 bốn lớp | IMP 104/104; QA S2 219/219 engine & API, 63/63 ô UI; S3 11/11 & 18/18; QĐ-9 engine/HTTP tách riêng | Bảng B05–B08 | TV3 | 9:40–11:00 |
+| 11 | Giới hạn | Dữ liệu mô phỏng 5 phiên; một tiền tệ; cần ≥ 20 quan sát; không dùng giá sau `as_of` | Danh sách gạch đầu dòng | TV1 | 11:00–11:30 |
+| 12 | Tổng kết | Điều đã chứng minh, hướng phát triển, cảm ơn | 3 ảnh tổng hợp | TV1 | 11:30–12:00 |
+
+**Nguyên tắc.** Mỗi slide một ý; số trên slide trùng bảng nguồn B03–B08; ảnh là ảnh chụp từ G4 và đã rà bí mật; không đưa
+cookie, CSRF, mật khẩu, khóa hay email đầy đủ lên slide.
+
+## 4. Xuất bản
+
+- [x] Thay toàn bộ nhãn chờ bằng số/ảnh từ G4 và T18; bộ T19 không còn nhãn chờ kiểu cũ.
+- [x] Đối chiếu số trên slide 4, 5, 9, 10 với bảng nguồn B03–B08 và SRS mục 7.
+- [x] Kiểm liên kết chéo: SRS ↔ phụ lục ↔ báo cáo ↔ kịch bản ↔ hướng dẫn.
+- [ ] Xuất PDF/PPTX và soát chính tả tiếng Việt (thực hiện khi chốt bản trình chiếu).
+- [x] Rà bí mật trong ảnh/log: ảnh chỉ chứa nội dung trang; log/trace đã khử bằng `sanitize-traces.ps1`.
+## 5. Ảnh minh họa (chụp từ gói G4)
+
+Năm ảnh dưới đây chụp từ stack dựng bằng chính ZIP G4 (`f73f1aef…`), viewport 1360×1000, tài khoản sinh tự động;
+ảnh chỉ chứa nội dung trang, không có cookie/CSRF/mật khẩu.
+
+| Ảnh | Nội dung | `as_of` / kỳ | Nguồn |
+|---|---|---|---|
+| `g4-dashboard-1910.png` | Dashboard đọc API thật: NAV 1.018,00 USD, TWR +1,80%, AAPL 51,08%, tiền mặt 48,92% | 19/10/2026 · `ALL` | G4, `ui-api.json` |
+| `g4-risk-1510.png` | Risk: MDD 0,50%, Volatility/Sharpe — (2 quan sát) | 15/10/2026 · `ALL` 13–19/10 | G4 |
+| `g4-risk-21-ma.png` | Risk 21 mã: *Hiển thị 20 / 21 mã*, ngành Chưa phân loại 4,76% | 13/10/2026 · `ALL` | G4 + dữ liệu nạp bổ sung |
+| `g4-admin.png` | Quản trị: 2 tài khoản, 30 sự kiện, trạng thái đồng bộ `success` | — | G4 |
+| `g4-admin-chan.png` | Người dùng thường vào `/admin`: “Không có quyền truy cập” | — | G4 |
+
+![Dashboard G4 chốt 19/10](../hinh-anh/g4-dashboard-1910.png)
+
+![Risk G4 chốt 15/10](../hinh-anh/g4-risk-1510.png)
+
+![Risk G4 với 21 mã](../hinh-anh/g4-risk-21-ma.png)
+
+![Quản trị G4](../hinh-anh/g4-admin.png)
+
+![Chặn quản trị với người dùng thường](../hinh-anh/g4-admin-chan.png)

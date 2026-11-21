@@ -1,12 +1,16 @@
 # T19 · Phụ lục sơ đồ kỹ thuật
 
-Sơ đồ trích từ hồ sơ TV2 trên `main` `8eee6c142d688fad0991d1be9f4cdbed46e45aee` (đã ghép T13 `d4cefcb` và T16 `5cfc669`),
-đối chiếu lại với gói T20 trước khi xuất bản: `<chờ gói cuối>`. Sơ đồ Use Case và Activity nằm ở
-[SRS T19](srs-va-so-do.md); mục 8 dưới đây bổ sung luồng Rủi ro T13 của frontend.
+Sơ đồ trích từ hồ sơ TV2 tại `docs/tv2/architecture.md` và `docs/tv2/erd.md` của **gói G4** (Leader xác nhận):
+`iprm-submission-8eee6c1.zip` — SHA-256 `f73f1aefc0c4752457db8308de9d00e10d7024d5e9ba4734b80602ecda0a77ed`,
+`VERSION` commit `8eee6c142d688fad0991d1be9f4cdbed46e45aee`, cây `d12c39ab41860f0514deef6c8bd95eb00f78a93a`.
+Sơ đồ Use Case và Activity nằm ở [SRS T19](srs-va-so-do.md); mục 8 bổ sung luồng Rủi ro T13 của frontend; mục 10 ghi nguồn,
+đồng bộ thuật ngữ với T21 và kết quả rà.
 
-**Quy ước đánh dấu.** Hình/số chưa lấy từ ZIP cuối ghi `<chờ gói cuối>`; số đo hoặc đối chiếu engine·API·UI ghi
-`<chờ T18/T21>`. Sơ đồ Mermaid trong tài liệu là nguồn duy nhất; khi xuất PDF/Word, render từ đúng khối này để tránh
-lệch phiên bản hình.
+**Phiên bản đối chiếu.** T21 `tv3/t21-tai-lieu-thuat-toan @ 686aa89c6bf2f1d13c432070a2c9092fb7a48033` (thuật toán,
+quy ước số); T18 `tv3/t18-doi-chieu @ 804181421ff6d20d90cb88f35bedc5c3f9e61309` (đối chiếu bốn lớp, đã nghiệm thu).
+Hợp đồng API dùng `docs/hop-dong/openapi.yaml` của đúng gói; Alembic `head` là `0005_login_attempts`.
+
+Sơ đồ Mermaid trong tài liệu là nguồn duy nhất cho bản xuất; khi render PDF/Word phải dùng đúng khối này để tránh lệch hình.
 
 ## 1. Kiến trúc tổng thể
 
@@ -392,7 +396,7 @@ sequenceDiagram
     P->>C: Gọi lại với tham số mới
 ```
 
-**Quy tắc hiển thị đi kèm** (đã kiểm bằng 26 test hợp đồng và 8 ca Playwright rủi ro, ảnh/trace: `<chờ gói cuối>`):
+**Quy tắc hiển thị đi kèm** (đã kiểm bằng 26 test hợp đồng, 8 ca Playwright rủi ro trên G4 và bảng đối chiếu T18):
 
 | Trường hợp | Hành vi UI |
 |---|---|
@@ -419,10 +423,57 @@ sequenceDiagram
 | H-10 | Activity ghi giao dịch | [SRS, mục 6.1](srs-va-so-do.md) | Chương nghiệp vụ |
 | H-11 | Activity xem rủi ro T13 | [SRS, mục 6.2](srs-va-so-do.md) | Chương rủi ro, slide 4 |
 
-**Kiểm tra trước khi xuất bản.**
+**Kiểm tra trước khi xuất bản (đã chạy ngày 21/11/2026).**
 
-- [ ] Render lại 11 sơ đồ từ đúng khối Mermaid trong hai tệp này; ghi phiên bản công cụ vào phụ lục báo cáo.
-- [ ] Đối chiếu tên lớp, tên bảng, tên cột trong H-02, H-03 với Alembic `head` của gói: `<chờ gói cuối>`.
-- [ ] Đối chiếu mã lỗi và mã trạng thái trong H-04…H-08 với `docs/hop-dong/openapi.yaml` của gói: `<chờ gói cuối>`.
-- [ ] Mỗi hình có chú thích nguồn (mục, tệp) và số hiệu H-xx khi đưa vào báo cáo.
-- [ ] Không để sót nhãn chờ kiểu cũ trong tệp xuất bản; chỉ dùng hai nhãn `<chờ gói cuối>` và `<chờ T18/T21>`.
+- [x] Rà 11 sơ đồ từ đúng khối Mermaid trong hai tệp; cấu trúc `alt/end`, nút và nhãn đều hợp lệ (script kiểm `check_mermaid_strict.py`).
+- [x] Tên lớp, bảng, cột trong H-02, H-03 khớp `docs/tv2/architecture.md` mục 2 và `docs/tv2/erd.md` mục 1 của G4; Alembic `head` là `0005_login_attempts`.
+- [x] Mã lỗi và mã trạng thái trong H-04…H-08 khớp `docs/hop-dong/openapi.yaml` của G4 (401/403/404/409/422; `insufficient_cash`, `insufficient_quantity`, `csrf_failed`, `sync_already_running`, `price_provider_not_configured`).
+- [x] Mỗi hình có chú thích nguồn (mục, tệp) và số hiệu H-xx khi đưa vào báo cáo.
+- [x] Không còn nhãn chờ trong bộ tài liệu T19; số liệu và ảnh đều dẫn nguồn G4/T18/T21.
+## 10. Nguồn, đồng bộ thuật ngữ và kết quả rà
+
+### 10.1. Bản đồ hình → nguồn → mục T21
+
+| Hình | Nguồn trong G4 | Mục T21 tương ứng |
+|---|---|---|
+| H-01 Kiến trúc | `docs/tv2/architecture.md` mục 1 | mục 8 (nguồn dữ liệu) |
+| H-02 Lớp dữ liệu | `docs/tv2/architecture.md` mục 2 | mục 1 (độ chính xác, quy tắc 6/4/2) |
+| H-03 ERD | `docs/tv2/erd.md` mục 1 | mục 2, 7 (NAV, phiên XNYS) |
+| H-04 Ghi giao dịch | `architecture.md` mục 3.1 | mục 3 (TWR, dòng tiền) |
+| H-05 Đọc hiệu suất và rủi ro | `architecture.md` mục 3.2 | mục 3–6 |
+| H-06 Đồng bộ giá | `architecture.md` mục 3.3 | mục 8 (CSV, adapter, stub) |
+| H-07 Đăng nhập | `architecture.md` mục 5 | — |
+| H-08 Luồng Rủi ro T13 | mã frontend của G4 (`RiskPage`, `risk-data.ts`) | mục 4–7 |
+| H-09 Use Case | SRS T19 mục 5 | mục 10 (bộ ca) |
+| H-10 Activity ghi giao dịch | SRS T19 mục 6.1 | mục 3 |
+| H-11 Activity xem rủi ro | SRS T19 mục 6.2 | mục 4–7 |
+
+### 10.2. Thuật ngữ dùng thống nhất trong hồ sơ
+
+| Trong hồ sơ | Trong T21 | Trường API |
+|---|---|---|
+| Ngày chốt | `as_of` | `as_of` |
+| Kỳ hiệu lực | kỳ tính sau hiệu lực | `period.type`, `period.start`, `period.end` |
+| Chỉ số đã làm tròn | quy tắc 6/4/2 | `metrics.*.value` (chuỗi) |
+| Chưa xác định | — kèm lý do | `value = null`, `reason` |
+| Thiếu giá | missing_prices | `data_status`, `missing_prices`, `missing_prices_total` |
+| Vị thế lớn nhất | tập trung vốn | `concentration.largest_position(_symbol)` |
+| Tỷ trọng tiền mặt | tiền mặt riêng | `concentration.cash_weight` |
+| Ngành chưa phân loại | `unclassified` | `concentration.by_sector[].sector` |
+| Ca thiếu giá tại ngày chốt | GAP-CHOT | `as_of` trong khoảng thiếu |
+| Ca có giá sau ngày chốt | GAP-SAU | `as_of` trước phiên có giá |
+| Ca đủ dữ liệu | FULL | `data_status = ok` |
+| Ca hồi phục | RESTORE | thiếu giá được bổ sung |
+
+### 10.3. Số liệu đối chiếu đã dẫn trong hồ sơ
+
+| Nhóm | Nội dung | Nguồn |
+|---|---|---|
+| Dashboard G4, 19/10/2026, kỳ `ALL` | NAV 1.018,00 USD; TWR +1,80%; AAPL 51,08%; tiền mặt 48,92% | Ảnh `g4-dashboard-1910.png`, `ui-api.json` (API 1018.00 / 1.80 / 51.08 / 48.92) |
+| Dashboard G4, 15/10/2026, kỳ `ALL` | NAV 1.003,00; TWR 0,30%; AAPL 50,35%; tiền mặt 49,65% | `ui-api.json` lượt chụp T19 |
+| Risk G4, chốt 15/10, kỳ `ALL` 13–19/10 | MDD 0,50%; Volatility/Sharpe — (2 quan sát) | Ảnh `g4-risk-1510.png` |
+| Risk G4, 21 mã, chốt 13/10 | 20/21 mã; ngành Chưa phân loại 4,76% | Ảnh `g4-risk-21-ma.png` |
+| T18 IMP | 104/104 phép (26/ca × 4 ca); 76/76 check engine/API; UI 4/4 ca | T18-IMP-5 lượt 2, `case4-comparison.json`, `api-engine.json` |
+| T18 QA S2 | 219/219 engine; 219/219 API; 63/63 ô UI + 15/15 trở lại FULL | `C:\iprm-t18-qac1-gd2-out`, manifest `b7f93051…` |
+| T18 QA S3 | GAP-CHOT `as_of=2026-10-05`: HTTP 200; 11/11 engine; 11/11 API; 18/18 ô Risk UI; kho 224 dòng (90 dòng sau 05/10) | biên bản S3, manifest `adcd7d7c…` |
+| QĐ-9/T12-R1 | IMP: engine trung vị 7,158995 s, HTTP 18,586347 s. QA: engine 6,346352 s (≤ 20 s), HTTP 17,319476 s | T18 IMP mục 12, T18-QAC-1 mục 12 |
