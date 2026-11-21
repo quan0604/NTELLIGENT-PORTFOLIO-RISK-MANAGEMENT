@@ -22,8 +22,9 @@ mẫu 5 phiên 13–19/10/2026).
 
 Mốc API trong `deploy/demo-flow.ps1` là **2026-10-15**. Trước lần bán, NAV là 1.003,00 USD, TWR là 0,30%, tỷ trọng
 AAPL là 50,35% và tiền mặt là 49,65%. Dashboard tự chọn phiên có giá mới nhất và phải khớp API tại phiên đang
-hiển thị. Từ T16-IMP-2 bản build mặc định đọc API thật; chỉ khi build với `VITE_DASHBOARD_DATA_SOURCE=sample`
-Dashboard mới dùng số liệu mẫu và hiện nhãn **Dữ liệu mô phỏng**.
+hiển thị. Bản build mặc định đọc API. Dashboard và Rủi ro vẫn có thể hiện nhãn **Dữ liệu mô phỏng**
+và **Nguồn giá: Bộ dữ liệu mẫu** khi API trả giá từ bộ dữ liệu thử. Biến `VITE_DASHBOARD_DATA_SOURCE=sample`
+bật chế độ mẫu trên frontend.
 
 ![Chi tiết danh mục](hinh-anh/chi-tiet-danh-muc.png)
 

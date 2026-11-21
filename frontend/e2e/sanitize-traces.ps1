@@ -1,13 +1,17 @@
-# Khử thông tin nhạy cảm trong trace và báo cáo Playwright (T16-IMP-2).
+# Khử thông tin nhạy cảm trong trace và báo cáo Playwright (T16-IMP-2, sửa ở T16-IMP-4).
 #
 # Playwright ghi cookie phiên, header CSRF và giá trị ô mật khẩu vào trace. Trước khi lưu
 # bằng chứng phải chạy script này trên thư mục kết quả/báo cáo.
 #
 #   pwsh -File sanitize-traces.ps1 -Root C:\iprm-t16-impl-evidence
 #
-# Script thay giá trị cookie, set-cookie, authorization, x-csrf-token, csrf_token, password,
-# idempotency-key, chuỗi mật khẩu thử nghiệm (Aa7!...) và mật khẩu quản trị truyền qua biến
-# môi trường IPRM_E2E_ADMIN_PASSWORD bằng nhãn [REDACTED], trong cả tệp nén lẫn tệp rời.
+# Khử hai dạng xuất hiện trong thực tế:
+#   1. Trường JSON: "x-csrf-token":"...", "cookie":"...", "password":"...", "csrf_token":"..."
+#   2. Dòng header trong log/trace: "X-CSRF-Token: ...", "Cookie: ...", "Set-Cookie: ...",
+#      "Authorization: Bearer ...", "X-Idempotency-Key: ...", kèm "ipr_session=..." và mật khẩu thử.
+# Giá trị bị thay bằng [REDACTED] trong tệp rời và trong từng mục văn bản của tệp ZIP. ZIP được
+# sửa tại chỗ nên giữ nguyên tên, thứ tự và mục thư mục; cuối mỗi ZIP, script kiểm lại danh sách
+# mục và đọc toàn bộ mục để xác nhận CRC còn hợp lệ.
 param(
     [Parameter(Mandatory = $true)][string]$Root
 )
@@ -15,17 +19,101 @@ $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.IO.Compression | Out-Null
 Add-Type -AssemblyName System.IO.Compression.FileSystem | Out-Null
 
+$script:redactions = 0
+$script:zipErrors = New-Object System.Collections.Generic.List[string]
+
 $secrets = @()
 if ($env:IPRM_E2E_ADMIN_PASSWORD) { $secrets += [regex]::Escape($env:IPRM_E2E_ADMIN_PASSWORD) }
 if ($env:IPRM_E2E_SECRET_KEY) { $secrets += [regex]::Escape($env:IPRM_E2E_SECRET_KEY) }
 
+# Dạng dòng header trong log. Chỉ khử giá trị nằm CÙNG DÒNG với header: phần khoảng trắng sau dấu
+# hai chấm chỉ nhận dấu cách và tab ([ \t]) — không nhận \n/\r — nên header rỗng hoặc chỉ có khoảng
+# trắng sẽ không khớp và dòng kế tiếp được giữ nguyên. Giá trị dừng ở khoảng trắng, dấu nháy, dấu
+# phẩy hoặc ngoặc đóng để không nuốt phần JSON bao quanh chuỗi log của trace; Authorization khử cả
+# tên scheme (Bearer/Basic/Token). Lookahead giữ cho lần chạy thứ hai không đổi nội dung.
+$headerPatterns = @(
+    @{ Pattern = '(?i)(X-CSRF-Token[ \t]*:[ \t]*)(?!\[REDACTED\])([^\s"\\,}\]]+)'; Replacement = '$1[REDACTED]' },
+    @{ Pattern = '(?i)(X-Idempotency-Key[ \t]*:[ \t]*)(?!\[REDACTED\])([^\s"\\,}\]]+)'; Replacement = '$1[REDACTED]' },
+    @{ Pattern = '(?i)(\bAuthorization[ \t]*:[ \t]*)(?!\[REDACTED\])(?:(?:Bearer|Basic|Token)[ \t]+)?([^\s"\\,}\]]+)'; Replacement = '$1[REDACTED]' },
+    @{ Pattern = '(?i)(\bSet-Cookie[ \t]*:[ \t]*)(?!\[REDACTED\])(\S[^\\"\r\n]*)'; Replacement = '$1[REDACTED]' },
+    @{ Pattern = '(?i)(\bCookie[ \t]*:[ \t]*)(?!\[REDACTED\])(\S[^\\"\r\n]*)'; Replacement = '$1[REDACTED]' }
+)
+
 function Invoke-Redact([string]$text) {
-    $text = [regex]::Replace($text, '(?i)("(?:cookie|set-cookie|authorization|x-csrf-token|idempotency-key)"\s*:\s*")[^"]*(")', '$1[REDACTED]$2')
-    $text = [regex]::Replace($text, '(?i)("(?:csrf_token|password|confirmation|new_password)"\s*:\s*")[^"]*(")', '$1[REDACTED]$2')
+    # Thay giá trị đã biết trước để dòng "Cookie: ipr_session=..." về cùng một dạng ổn định,
+    # nhờ vậy chạy lại script không đổi thêm nội dung.
     $text = [regex]::Replace($text, 'ipr_session=[A-Za-z0-9_\-%]+', 'ipr_session=[REDACTED]')
     $text = [regex]::Replace($text, 'Aa7![A-Za-z0-9!]{8,64}', '[REDACTED]')
     foreach ($secret in $secrets) { $text = [regex]::Replace($text, $secret, '[REDACTED]') }
+    # Dạng 1: trường JSON.
+    $text = [regex]::Replace($text, '(?i)("(?:cookie|set-cookie|authorization|x-csrf-token|idempotency-key)"\s*:\s*")[^"]*(")', '$1[REDACTED]$2')
+    $text = [regex]::Replace($text, '(?i)("(?:csrf_token|password|confirmation|new_password)"\s*:\s*")[^"]*(")', '$1[REDACTED]$2')
+    # Dạng 1b: mảng header dạng {"name":"cookie","value":"..."}.
+    $text = [regex]::Replace($text, '(?i)("name"\s*:\s*"(?:ipr_session|cookie|set-cookie|authorization|x-csrf-token|(?:x-)?idempotency-key)"\s*,\s*"value"\s*:\s*")[^"]*(")', '$1[REDACTED]$2')
+    # Dạng 2: dòng header trong log/trace.
+    foreach ($entry in $headerPatterns) {
+        $before = $text
+        $text = [regex]::Replace($text, $entry.Pattern, $entry.Replacement)
+        if ($text -ne $before) { $script:redactions++ }
+    }
     return $text
+}
+
+function Test-TextEntry([System.IO.Compression.ZipArchiveEntry]$entry) {
+    if ($entry.FullName.EndsWith("/")) { return $false }
+    return ($entry.FullName -notmatch '\.(png|jpg|jpeg|webp|gif|ttf|woff2?|ico|pdf|gz|zip)$')
+}
+
+function Invoke-RedactZip([string]$path) {
+    $changed = 0
+    $expectedNames = @()
+    $zip = [System.IO.Compression.ZipFile]::Open($path, [System.IO.Compression.ZipArchiveMode]::Update)
+    try {
+        $expectedNames = @($zip.Entries | ForEach-Object { $_.FullName })
+        foreach ($entry in @($zip.Entries)) {
+            if (-not (Test-TextEntry $entry)) { continue }
+            if ($entry.Length -eq 0) { continue }
+            if ($entry.Length -gt 40MB) { continue }
+            $reader = New-Object System.IO.StreamReader($entry.Open())
+            $text = $reader.ReadToEnd()
+            $reader.Dispose()
+            $clean = Invoke-Redact $text
+            if ($clean -eq $text) { continue }
+            # Ghi lại tại chỗ để giữ nguyên tên, thứ tự và mục thư mục của ZIP.
+            $stream = $entry.Open()
+            try {
+                $stream.SetLength(0)
+                $writer = New-Object System.IO.StreamWriter($stream)
+                $writer.Write($clean)
+                $writer.Flush()
+                $writer.Dispose()
+            } finally {
+                try { $stream.Dispose() } catch { }
+            }
+            $changed++
+        }
+    } finally {
+        $zip.Dispose()
+    }
+
+    # Kiểm toàn vẹn: danh sách mục không đổi và mọi mục đọc được (CRC hợp lệ).
+    $check = [System.IO.Compression.ZipFile]::OpenRead($path)
+    try {
+        $names = @($check.Entries | ForEach-Object { $_.FullName })
+        if ($names.Count -ne $expectedNames.Count) { throw "ZIP đổi số mục: $($names.Count) so với $($expectedNames.Count)" }
+        for ($i = 0; $i -lt $names.Count; $i++) {
+            if ($names[$i] -ne $expectedNames[$i]) { throw "ZIP đổi tên mục tại vị trí $i`: '$($names[$i])' so với '$($expectedNames[$i])'" }
+        }
+        foreach ($entry in $check.Entries) {
+            if ($entry.Length -eq 0) { continue }
+            $stream = $entry.Open()
+            try {
+                $buffer = New-Object byte[] 81920
+                while ($stream.Read($buffer, 0, $buffer.Length) -gt 0) { }
+            } finally { $stream.Dispose() }
+        }
+    } finally { $check.Dispose() }
+    return $changed
 }
 
 function Invoke-RedactTree([string]$path) {
@@ -44,20 +132,22 @@ function Invoke-RedactTree([string]$path) {
     return $count
 }
 
+# Tệp rời trước, rồi tới ZIP: lỗi ở một ZIP không chặn phần còn lại.
+$looseTouched = Invoke-RedactTree $Root
+
 $archives = Get-ChildItem -Path $Root -Recurse -File -Filter "*.zip" -ErrorAction SilentlyContinue
 $touched = 0
+$verified = 0
 foreach ($archive in $archives) {
-    $temp = Join-Path ([System.IO.Path]::GetTempPath()) ("trace-sanitize-" + [guid]::NewGuid().ToString("N"))
-    New-Item -ItemType Directory -Path $temp | Out-Null
     try {
-        [System.IO.Compression.ZipFile]::ExtractToDirectory($archive.FullName, $temp)
-        $touched += Invoke-RedactTree $temp
-        Remove-Item -Path $archive.FullName -Force
-        [System.IO.Compression.ZipFile]::CreateFromDirectory($temp, $archive.FullName)
-    } finally {
-        Remove-Item -Path $temp -Recurse -Force -ErrorAction SilentlyContinue
+        $touched += Invoke-RedactZip $archive.FullName
+        $verified++
+    } catch {
+        $script:zipErrors.Add("$($archive.Name): $($_.Exception.Message)")
     }
 }
 
-$looseTouched = Invoke-RedactTree $Root
-Write-Output "Đã khử: $touched mục trong $($archives.Count) tệp nén, $looseTouched tệp rời."
+$errorNote = ""
+if ($script:zipErrors.Count -gt 0) { $errorNote = " · LỖI ZIP: $($script:zipErrors -join '; ')" }
+Write-Output "Đã khử: $($script:redactions) lượt thay trong $touched mục thuộc $($archives.Count) tệp nén (đã kiểm toàn vẹn $verified), $looseTouched tệp rời.$errorNote"
+if ($script:zipErrors.Count -gt 0) { exit 1 }
