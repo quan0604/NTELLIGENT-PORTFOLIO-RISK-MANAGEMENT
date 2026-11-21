@@ -33,7 +33,9 @@ Các fixture T03 tại [backend/tests/fixtures](../../backend/tests/fixtures) ch
 
 ## Đối chiếu cần DO TV3 chốt cho T14
 
-Đối chiếu với `openapi.yaml` và `mau/rui-ro.json` tại `4c7498d20c7391ba91a0d91804970d68cdd35835`.
+Đối chiếu với [openapi.yaml](../hop-dong/openapi.yaml) tại `45fb0a65ffee5bb5f9703c464611a261e917633b` và [mau/rui-ro.json](../hop-dong/mau/rui-ro.json) tại `e7fa65ca3d562ca2b7d8b666cbb82c3c02334e38` — hai commit chỉnh gần nhất của từng tệp trên nền `8eee6c142d688fad0991d1be9f4cdbed46e45aee`. Khi cần mô tả đúng mốc QA lịch sử T14-IMP-2, dẫn `ddd1b6aa52537968e96223243e9b6ff521599df2`; đây **không phải** nguồn hiện hành.
+
+Cách truy vết phiên bản hiện hành: `git log -1 --format=%H 8eee6c142d688fad0991d1be9f4cdbed46e45aee -- docs/hop-dong/openapi.yaml` trả `45fb0a65…`; cùng lệnh với `docs/hop-dong/mau/rui-ro.json` trả `e7fa65ca…`. Nguồn rà là `REPORT_T15-QAC-2.md` mục 7, F9.
 
 1. **Danh mục chỉ có tiền mặt.** Ví dụ T14 kỳ 13–14/10 trả 0 mẫu cho Volatility/Sharpe và MDD `no_data / no_positions`. Theo B4, NAV 250 ngày 13/10 là mốc cho lợi suất 0 ngày 14/10, tức 1 mẫu. MDD bằng 0, có 2 điểm chỉ số. `no_positions` áp dụng ở vị thế lớn nhất và ma trận rỗng.
 2. **Mốc NAV bằng 0.** Mô tả `getRisk` gắn NAV gốc không dương với đứt chuỗi. B4 vẫn dựng chuỗi khi NAV dương đầu tiên trong kỳ làm mốc cho lợi suất tiếp theo. Kỳ 16–19/10 trong fixture cấp vốn lại cho MDD 0 với 2 điểm. Kỳ bao trùm cả hai đoạn trả `no_data / no_nav_baseline`.

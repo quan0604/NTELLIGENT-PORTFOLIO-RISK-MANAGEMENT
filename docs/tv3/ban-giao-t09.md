@@ -6,12 +6,15 @@
 |---|---|
 | Branch triển khai | `tv3/t09-accounting-engine` |
 | Worktree | `C:\iprm-t09` |
-| SHA cơ sở | `4cd79cc95c047852becad2f81d4dfc88e9384fcb` — T03 đã nghiệm thu, gồm đặc tả và fixture |
+| SHA cơ sở lịch sử | `4cd79cc95c047852becad2f81d4dfc88e9384fcb` — T03 tại thời điểm bắt đầu T09 (mốc lịch sử, không phải quy ước `shortfall` hiện hành) |
+| Quy ước `shortfall` đang áp dụng | `fce1c149c2f0e8942da269e03a7ec919edaa5990` — cập nhật tại [`ban-giao-t03.md:71`](ban-giao-t03.md#b6--hợp-đồng-lỗi-409-và-dữ-liệu-kèm-theo) mục **B6**; `insufficient_cash` tính bằng **USD**, `insufficient_quantity` tính bằng **đơn vị số lượng của mã trong `symbol`** |
 | SHA T09 đã QA trước lượt P04 | `ad8365e7d23483f795d9d3481942b4e04d9f8e8c` |
 | SHA nền đã QA trước lượt X1 | `f00a721999012dd882b341a7e3c5c4db3de7a709` |
 | T03 trên `main` | Chưa hợp nhất tại lúc bắt đầu T09; engine được triển khai trực tiếp trên SHA T03 nêu trên |
 | Hợp đồng T08 được rà | `9b28843` — commit của TV2 trên branch `tv2/hop-dong-t08` |
 | Tệp T09 | `backend/app/analytics/accounting.py`, `backend/app/analytics/__init__.py`, `backend/tests/test_accounting_engine.py`, `backend/app/analytics/README.md`, tài liệu này |
+
+`4cd79cc…` là **nền lịch sử** của T03, dùng để tái hiện bối cảnh triển khai T09. Quy ước `shortfall` hiện hành đọc theo **`fce1c14…`** và B6: `insufficient_cash` tính bằng USD; `insufficient_quantity` tính bằng đơn vị số lượng của mã. `fce1c14…` là tổ tiên của `main` `8eee6c1…`; nguồn rà là `REPORT_T15-QAC-2.md` mục 7, F6.
 
 ## Hợp đồng đầu vào
 
