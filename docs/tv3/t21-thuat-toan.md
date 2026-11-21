@@ -6,10 +6,11 @@
 | Nền đã xác minh | `main` @ `8eee6c142d688fad0991d1be9f4cdbed46e45aee` (merge PR #29 sau #28) |
 | Nhánh | `tv3/t21-tai-lieu-thuat-toan` |
 | Phạm vi | Chỉ `docs/tv3/t21-thuat-toan.md`; không sửa fixture, oracle, đáp án, engine, API hay UI |
-| Trạng thái | **Hoàn thiện**. G4 đã được Leader xác nhận 08:30 +07 ngày 21/11; QA `T18-QAC-1` giai đoạn 2 và `T21-QAC-1` vẫn chờ DO TV2 |
+| Trạng thái | **Hoàn thiện**. G4 đã được Leader xác nhận 08:30 +07 ngày 21/11; `T18-QAC-1` giai đoạn 2 **PASS sau S3** theo Hồ sơ 50; `T21-QAC-1` chờ DO TV2 |
 | Nguồn T18 | `tv3/t18-doi-chieu` @ `804181421ff6d20d90cb88f35bedc5c3f9e61309` |
 | Bằng chứng T18 giai đoạn 1 | `C:\iprm-t18-imp4-evidence` (T18-IMP-4) |
-| Bằng chứng T18 giai đoạn 2 | `C:\iprm-t18-imp5b-evidence` (T18-IMP-5 lượt 2, ZIP G4) |
+| Bằng chứng T18 giai đoạn 2 (IMP) | `C:\iprm-t18-imp5b-evidence` (T18-IMP-5 lượt 2, ZIP G4) |
+| Bằng chứng T18 giai đoạn 2 (QA) | `C:\iprm-t18-qac1-gd2-out` (T18-QAC-1 S2/S3) |
 
 Đây là tài liệu giải thích **cách engine tính** và **cách kiểm chứng**, không thay thế hợp đồng API T02/T11/T14 hay đặc tả T03. Mọi số trong tài liệu là số của fixture, oracle hoặc bằng chứng T18 đã chạy; nguồn được ghi cạnh bảng.
 
@@ -217,7 +218,7 @@ SHA-256 fixture T18: `demo.json` `1e2731…f031`; `prices-full.csv` `244089…67
 
 - Dữ liệu T03/T18 là **giả lập**, không phải giá thị trường; mọi so sánh chỉ đúng trong phạm vi fixture và engine.
 - Không có SLA hiệu năng từ T18. QĐ-9/T12-R1 là phép đo trên bản dựng cụ thể; muốn so phải cùng tải, cùng ranh giới đo và cùng tài nguyên.
-- T18-IMP-5 lượt 2 trên ZIP G4 (`8eee6c1`) đã PASS bốn lớp UI/engine/API và QĐ-9; số đo và bằng chứng ở mục 10–12. `T18-QAC-1` giai đoạn 2 vẫn là bước QA độc lập của TV2, không dùng kết quả IMP thay QA.
+- T18-IMP-5 lượt 2 trên ZIP G4 (`8eee6c1`) đã PASS bốn lớp UI/engine/API và QĐ-9; `T18-QAC-1` giai đoạn 2 đã **PASS sau S3** theo Hồ sơ 50. Số đo IMP và QA được ghi riêng ở mục 10–12; `T21-QAC-1` vẫn chờ DO TV2.
 - Số tỷ trọng lấy từ fixture dùng để giải thích với nguồn ghi rõ; **tính năng cảnh báo tỷ trọng** theo mốc G4 đã xác nhận.
 
 ## 9. Rà soát F6/F9 theo T15-QAC-2
@@ -246,7 +247,7 @@ git merge-base --is-ancestor fce1c149c2f0e8942da269e03a7ec919edaa5990 8eee6c142d
 
 ## 10. Bộ ca kiểm thử và kết quả
 
-Mỗi ca ghi **kỳ vọng**, **thực tế**, **cách tái hiện** và **nguồn bằng chứng**. Kết quả được tách theo giai đoạn: CSV/idempotency/stub giai đoạn 1 (T18-IMP-4) và bốn lớp UI/engine/API cùng QĐ-9 giai đoạn 2 (T18-IMP-5 lượt 2 trên G4). Phần engine T03/T12/T15 được giữ riêng ở mục 10.3 để làm nền giải thích.
+Mỗi ca ghi **kỳ vọng**, **thực tế**, **cách tái hiện** và **nguồn bằng chứng**. Kết quả được tách theo giai đoạn: CSV/idempotency/stub giai đoạn 1 (T18-IMP-4), bốn lớp UI/engine/API cùng QĐ-9 giai đoạn 2 (T18-IMP-5 lượt 2 trên G4) và QA độc lập S2/S3 (T18-QAC-1). Phần engine T03/T12/T15 được giữ riêng ở mục 10.4 để làm nền giải thích.
 
 ### 10.1 Giai đoạn 1 — CSV, idempotency, stub (T18-IMP-4)
 
@@ -275,12 +276,31 @@ Nguồn: `C:\iprm-t18-imp5b-evidence`; ZIP G4 `8eee6c1` (`f73f1ae…`), 341 tệ
 | FULL, GAP-CHOT, GAP-SAU, RESTORE — engine | Khớp answers T18 sau làm tròn | 4/4 ca đúng; 76/76 check engine/API cùng khớp kỳ vọng | `case4-comparison.json`, `api-engine.json` |
 | API `/valuation`, `/performance`, `/allocation`, `/risk` | HTTP 200, payload khớp engine | 16/16 request 200; 76/76 check API khớp engine/kỳ vọng | `api-engine.json`, `ui-comparison.json` |
 | UI Dashboard (NAV/TWR/phân bổ) | Định dạng và trạng thái đúng từng ca | 4/4 ca đúng | `ui-*.json`, ảnh `ui-*-dashboard.png` |
-| UI Risk (MDD/tập trung/tương quan) | 3×3 ô, 6 cặp duy nhất; status/reason đúng | 4/4 ca đúng; **104/104** check UI | `ui-summary.md`, `ui-comparison.json` |
+| UI Risk (MDD/tập trung/tương quan) | 3×3 ô, 6 cặp duy nhất; status/reason đúng | 4/4 ca đúng; **104/104** check UI IMP | `ui-summary.md`, `ui-comparison.json` |
 | QĐ-9/T12-R1 | Median engine ≤ 20,0 s | **7,158995 s**; HTTP riêng **18,586347 s** | `perf-engine.json`, `perf-http.json` |
 
 UI dùng cùng danh mục 12 giao dịch, kỳ `ALL`; Dashboard đọc API thật, Risk gọi `getRisk`. Tái hiện giai đoạn 2: `python C:\iprm-t18-imp5b-work\api_engine.py`, `python C:\iprm-t18-imp5b-work\run_ui.py`, `python C:\iprm-t18-imp5b-work\evaluate_ui.py`; QĐ-9: `perf_setup.py`, `perf_engine.py`, `perf_http.py`. Bảng chi tiết ở mục 11; số QĐ-9 và môi trường ở mục 12.
 
-### 10.3 Regression engine T03/T12/T15
+### 10.3 QA T18-QAC-1 giai đoạn 2 — S2/S3 (đã nghiệm thu)
+
+**Trạng thái:** **PASS sau S3** theo Hồ sơ 50, DO TV3 nghiệm thu; đây là QA độc lập của TV2, không dùng kết quả IMP thay QA. `T21-QAC-1` vẫn chờ DO TV2. Nguồn: `C:\iprm-t18-qac1-gd2-out` (báo cáo S2/S3, `evidence\s2`, `evidence\s3`, `evidence-manifest-s2-sha256.txt`, `evidence-manifest-s3-sha256.txt`).
+
+| Lớp | S2 — 4 trạng thái | S3 — GAP-CHOT, `as_of=2026-10-05` | Nguồn |
+|---|---|---|---|
+| Engine trực tiếp | **219/219** (FULL 57/57, GAP-CHOT 48/48, GAP-SAU 57/57, RESTORE 57/57) | **11/11** mục rủi ro khớp oracle | `evidence\s2\compare-layers.json`, `evidence\s3\compare-engine-risk-asof-vs-oracle.json` |
+| API qua HTTPS edge | **219/219** (cùng phân bố 57/48/57/57) | **11/11** khớp oracle; trả HTTP **200** | `evidence\s2\api-*.json`, `evidence\s3\risk-api-asof-1005.json` |
+| UI Dashboard + Risk | **63/63 ô chính** (FULL 15, GAP-CHOT 17, GAP-SAU 16, RESTORE 15) + **15/15** ở lượt trở lại FULL | **18/18 ô Risk UI** | `evidence\s2-ui\*.md`, `evidence\s3-ui\GAP-CHOT-asof-ui.md` |
+
+**S3 · GAP-CHOT trên kho GAP còn giá đến 16/11:**
+
+- Kho có **224 dòng**, từ 2026-08-03 đến 2026-11-16; AAPL thiếu đúng 2026-10-05; có **90 dòng sau ngày chốt**.
+- Risk gọi `GET /risk?period=ALL&as_of=2026-10-05` → **HTTP 200**; response `as_of=2026-10-05`, `period.end=2026-10-05`, `data_status=missing_prices`.
+- UI hiện **Phiên chốt XNYS 2026-10-05**, kỳ **2026-08-04 – 2026-10-05**, cảnh báo **Thiếu giá đóng cửa tại 1 cặp mã và phiên**; MDD/weights `—`; Volatility 15,82%/42, Sharpe 2,75/42; tương quan AAPL/GLD −0,03 (43), AAPL/SPY −0,20, GLD/SPY 0,07; cặp thiếu AAPL · 2026-10-05.
+- Kết quả 18/18 ô UI khớp; giá sau 10-05 không làm đổi kết quả rủi ro.
+
+**Loại bằng chứng:** S2/S3 dùng **văn bản đọc từ UI và log request** (`*-ui.md`, `request-log.jsonl`), không có ảnh. Ảnh `ui-*.png` chỉ thuộc lượt IMP. QĐ-9 QA (6,346352 s engine / 17,319476 s HTTP) ở mục 12.2.
+
+### 10.4 Regression engine T03/T12/T15
 
 | ID | Ca/fixture | Lệnh tái hiện | Kỳ vọng / thực tế |
 |---|---|---|---|
@@ -301,7 +321,7 @@ Kết quả lệnh: 13 node ID (16 test do 4 tham số recap) → **16 passed**;
 
 ## 11. Đối chiếu FULL, GAP-CHOT, GAP-SAU, RESTORE
 
-Cùng danh mục 12 giao dịch, cùng fixture T18, kỳ `ALL`; giá trị dưới đây là **sau định dạng**, khớp ở cả bốn lớp (kỳ vọng = engine = API = UI). UI Risk hiển thị ma trận **3×3 = 9 ô**; đối chiếu **6 cặp duy nhất** (3 đường chéo và 3 cặp chéo; ô đối xứng cùng giá trị). Mỗi ca có **26 check**; tổng **104 check**.
+Cùng danh mục 12 giao dịch, cùng fixture T18, kỳ `ALL`; giá trị dưới đây là **sau định dạng**, khớp ở cả bốn lớp (kỳ vọng = engine = API = UI). UI Risk hiển thị ma trận **3×3 = 9 ô**; đối chiếu **6 cặp duy nhất** (3 đường chéo và 3 cặp chéo; ô đối xứng cùng giá trị). Mỗi ca có **26 check**; **104/104 là tổng phép đối chiếu IMP trên Dashboard và Risk**, không phải số của QA. QA S2/S3 dùng bộ kiểm riêng ở mục 10.3.
 
 | Ca | Khoảng giá | Kỳ | `as_of` | NAV | TWR | MDD | Tỷ trọng AAPL/GLD/SPY | Lớn nhất | Tương quan AAPL/GLD, AAPL/SPY, GLD/SPY | Ô UI | Thiếu giá / hồi phục |
 |---|---|---|---|---|---|---|---|---|---:|---|
@@ -318,6 +338,8 @@ Dashboard không có ô chọn `as_of`; để chụp GAP-CHOT ở 05/10, thủ t
 - GAP-SAU: NAV và weights xác định; TWR/MDD `—` đúng lý do missing; Volatility/Sharpe 71 quan sát.
 - RESTORE: AAPL/2026-10-05 = **120,33 USD**; toàn bộ NAV/TWR/MDD/weights/correlation trở lại FULL.
 - Nguồn UI: `ui-comparison.json`, `ui-summary.md`, `ui-<ca>-dashboard.png`, `ui-<ca>-risk.png`; nguồn request: `api-engine.json`, `ui-results.json` (16 request HTTP 200).
+
+**QA S2/S3 xác nhận lại:** S2 đạt **219/219 engine**, **219/219 API**, **63/63 ô UI chính** và **15/15** ở lượt trở lại FULL. S3 GAP-CHOT đạt **11/11 engine**, **11/11 API**, **18/18 ô Risk UI**; Risk gọi `period=ALL&as_of=2026-10-05` và trả HTTP 200 khi kho GAP còn **224 dòng**, gồm **90 dòng sau ngày chốt**. QA dùng văn bản UI + request log, không dùng ảnh; chi tiết ở mục 10.3.
 
 ## 12. Bảng tính bảo vệ và QĐ-9
 
@@ -340,8 +362,10 @@ Dashboard không có ô chọn `as_of`; để chụp GAP-CHOT ở 05/10, thủ t
 | 16,29% / 0,00? | 10×(+1%), 10×(−1%), thiếu 1 cặp; sharpe mean 0 | fixture T03 `risk_metrics_missing_gap_20_positive_variance` |
 | 0,00% khác null? | 20 return 0; Volatility `ok`, Sharpe `zero_variance` | fixture T03 `risk_metrics_missing_gap_20` |
 | NAV 0? | rút trọn 100; valuation `ok`, return ngày rút 0; recap → `no_nav_baseline` | QA-T12-01, fixture `period_boundary_recapitalization` |
-| QĐ-9 engine? | **7,158995 s** trung vị (ngưỡng 20,0) | `perf-engine.json` |
-| QĐ-9 HTTP? | **18,586347 s** trung vị, HTTP 200 | `perf-http.json` |
+| QĐ-9 engine IMP? | **7,158995 s** trung vị (ngưỡng 20,0) | `perf-engine.json` |
+| QĐ-9 HTTP IMP? | **18,586347 s** trung vị, HTTP 200 | `perf-http.json` |
+| QĐ-9 engine QA? | **6,346352 s** trung vị (ngưỡng 20,0) | QA `BIEN_BAN_T18-QAC-1_GD2.md` |
+| QĐ-9 HTTP QA? | **17,319476 s** trung vị, 3/3 HTTP 200 | QA `perf-http-qa.json` |
 
 ### 12.2 QĐ-9 / T12-R1
 
@@ -364,6 +388,26 @@ Dashboard không có ô chọn `as_of`; để chụp GAP-CHOT ở 05/10, thủ t
 | Đo 3 | 18,586347 | 200 |
 | **Trung vị** | **18,586347** | 200 |
 
+**QA T18-QAC-1 giai đoạn 2 — QĐ-9 riêng (sau S3, dùng cùng tải):**
+
+| Engine QA | Giây |
+|---|---:|
+| Làm nóng | 6,516063 |
+| Đo 1 | 6,346352 |
+| Đo 2 | 7,016735 |
+| Đo 3 | 6,277131 |
+| **Trung vị** | **6,346352** |
+
+| HTTP QA | Giây | HTTP |
+|---|---:|---:|
+| Làm nóng | — | 200 |
+| Đo 1 | 17,319476 | 200 |
+| Đo 2 | 17,655812 | 200 |
+| Đo 3 | 16,414579 | 200 |
+| **Trung vị** | **17,319476** | 200 |
+
+Cả hai trung vị đều **≤ 20,0 s → PASS**. Tải QA: 500 sự kiện, 1.261 phiên (1.260 trong kỳ + 1 mốc), 3 mã, 3.783 giá, dataset SHA `bcbdfc33…`; stack QA `iprm-t18qac1g2`, cổng 19080/19443, subnet `10.97.0.0/24`. QA dùng cùng ZIP `8eee6c1`/loader `8041814…` và cùng host/env (CPU/RAM/OS/Python/PostgreSQL) nêu trên. QA **219/219 engine** và **219/219 API** ở S2; **11/11 + 11/11** ở S3. Số **104/104** vẫn là tổng phép đối chiếu **IMP** trên Dashboard và Risk, không phải số QA.
+
 **Gói/môi trường:** ZIP `8eee6c1` (`f73f1ae…`, 341 tệp); loader `8041814…`; revision `0005_login_attempts`; PostgreSQL 17.12; backend Python 3.12.16; Intel Core Ultra 5 125H, 14 nhân/18 luồng, RAM 16.639.946.752 byte; Windows 11 26200/WSL2 6.6.87.2; Docker 29.4.0/Compose 2.40.3; backend 1,5 CPU/1 GiB, PostgreSQL 0,5 CPU/256 MiB. Nguồn: `perf-engine.json`, `perf-http.json`, `performance-summary.json`, `environment.json`.
 
 ### 12.3 Mốc IMP và QA
@@ -373,16 +417,18 @@ Dashboard không có ô chọn `as_of`; để chụp GAP-CHOT ở 05/10, thủ t
 | IMP T18-IMP-4 | 2026-11-20, TV3 | CSV, idempotency, stub P-01–P-03 | PASS; bằng chứng `iprm-t18-imp4-evidence` |
 | IMP T18-IMP-5 lượt 2 | 2026-11-21 08:34–08:54 +07, TV3 | bốn lớp UI/engine/API + QĐ-9 trên G4 | **PASS 104/104**, engine 7,158995 s, HTTP 18,586347 s; bằng chứng `iprm-t18-imp5b-evidence` |
 | QA T15-QAC-2 (F6/F9) | 2026-11-18, TV2 | rà tham chiếu T03/T14 | F6/F9 đã sửa; nguồn `REPORT_T15-QAC-2.md` |
-| QA T18-QAC-1 giai đoạn 2 | **Chưa chạy** | QA độc lập trên cùng ZIP G4 | **Chờ DO TV2**; không dùng số IMP thay QA |
+| QA T18-QAC-1 giai đoạn 2 | 2026-11-21, TV2 | QA độc lập trên ZIP G4; S2 và S3 | **PASS sau S3** theo Hồ sơ 50; engine 6,346352 s, HTTP 17,319476 s; S2 219/219 engine, 219/219 API, 63/63 UI chính + 15/15 trở lại FULL; S3 11/11 engine, 11/11 API, 18/18 UI; nguồn `iprm-t18-qac1-gd2-out` |
 | QA T21-QAC-1 | **Chưa chạy** | QA độc lập tài liệu T21 | **Chờ DO TV2 sau DO TV3 rà** |
 
 ### 12.4 Giới hạn bằng chứng và nhãn ngày
 
-- Bằng chứng là **văn bản JSON/request + ảnh chụp**, không phải HAR đầy đủ: `api-engine.json` lưu path, HTTP status và payload của 16 request; `ui-comparison.json` lưu giá trị đọc từ DOM; ảnh UI lưu giao diện. Không lưu header, cookie, CSRF, token hay khóa.
-- UI chỉ kiểm 4 ca/12 sự kiện T18, không kiểm mọi danh mục; QĐ-9 là phép đo một máy, một cấu hình, không phải benchmark tải song song. Engine đo sau khi nạp dữ liệu; HTTP đo qua edge.
-- Dashboard không có bộ chọn `as_of`; Risk có. Vì vậy GAP-CHOT UI dùng thủ tục giới hạn dòng giá T18 như mục 11; API/engine vẫn kiểm được với kho còn giá 16/11.
+- **Ảnh `ui-*.png` thuộc lượt IMP.** QA S2/S3 không có ảnh; bằng chứng QA là văn bản đọc từ UI (`evidence\s2-ui\*.md`, `evidence\s3-ui\GAP-CHOT-asof-ui.md`) và log request (`request-log.jsonl`). Không lưu header, cookie, CSRF, token hay khóa.
+- Bằng chứng IMP là JSON/request + ảnh chụp, không phải HAR đầy đủ: `api-engine.json` lưu path, HTTP status và payload của 16 request; `ui-comparison.json` lưu giá trị đọc từ DOM.
+- IMP kiểm 4 ca/12 sự kiện T18; QA S2 kiểm cùng 4 ca + lượt trở lại FULL; QA S3 kiểm thêm `as_of=2026-10-05`. Không kiểm mọi danh mục; QĐ-9 là phép đo một máy/cấu hình, không phải benchmark tải song song. Engine đo sau khi nạp dữ liệu; HTTP đo qua edge.
+- Dashboard không có bộ chọn `as_of`; Risk có. Vì vậy GAP-CHOT IMP dùng thủ tục giới hạn dòng giá T18 như mục 11; QA S3 đã kiểm đúng ô ngày chốt trên kho GAP còn 224 dòng/90 dòng sau cutoff.
 - Ngày trong tài liệu/API dùng **ISO `YYYY-MM-DD`**; ô ngày của trình duyệt có thể hiển thị `MM/DD/YYYY` theo locale. Nhãn **Phiên chốt XNYS** trong UI vẫn ISO; khi nói “05/10” trong văn bản là ngày 05 tháng 10, không phải 10 tháng 5.
-- Không có QA độc lập trong lượt này; `T18-QAC-1` giai đoạn 2 và `T21-QAC-1` vẫn chờ DO TV2.
+- **Nhãn ngày lệch cần DO TV1 theo dõi:** trang chi tiết danh mục ghi **“Ngày chốt 2026-11-20”** cho số dư và nắm giữ, trong khi Dashboard/Risk dùng **2026-11-16** (phiên giá mới nhất). Số tiền và số lượng không đổi vì không phụ thuộc giá; đây là nhãn UI, không phải kết quả engine.
+- QA `T18-QAC-1` đã PASS sau S3; `T21-QAC-1` chưa chạy, chờ DO TV2.
 
 ## 13. Rà nguồn dẫn, liên kết và thuật ngữ
 
@@ -416,15 +462,17 @@ Set-Location C:\iprm-t18-imp3
 python docs/tv3/t18/oracle.py                                      # exit 0
 
 # T18 giai đoạn 2 — bằng chứng đã chạy
-# UI/API/engine: C:\iprm-t18-imp5b-evidence\ui-comparison.json, api-engine.json
-# QĐ-9: C:\iprm-t18-imp5b-evidence\perf-engine.json, perf-http.json
-# Kiểm lại số UI: python C:\iprm-t18-imp5b-work\evaluate_ui.py      # 104/104
+# IMP UI/API/engine: C:\iprm-t18-imp5b-evidence\ui-comparison.json, api-engine.json
+# IMP QĐ-9: C:\iprm-t18-imp5b-evidence\perf-engine.json, perf-http.json
+# QA S2/S3: C:\iprm-t18-qac1-gd2-out\BIEN_BAN_T18-QAC-1_GD2_S2.md,
+#           BIEN_BAN_T18-QAC-1_GD2_S3_GAPCHOT.md, evidence\s2, evidence\s3
+# Kiểm lại số UI IMP: python C:\iprm-t18-imp5b-work\evaluate_ui.py      # 104/104
 ```
 
-Các số T03 trong mục 10.3 đến từ fixture T03; các số T18 trong mục 11–12 đến từ `answers.json`/oracle và bằng chứng T18-IMP-5; không có số nào được gõ tay ngoài hằng số công thức (252, 20, 100%) và giá trị đọc từ bằng chứng.
+Các số T03 trong mục 10.4 đến từ fixture T03; các số T18 trong mục 11–12 đến từ `answers.json`/oracle, bằng chứng T18-IMP-5 và QA S2/S3; không có số nào được gõ tay ngoài hằng số công thức (252, 20, 100%) và giá trị đọc từ bằng chứng.
 
-Đã tái tính từ bằng chứng ghim: UI **104/104** (0 mismatch); median engine **7,158995 s** và HTTP **18,586347 s** từ 3 run; ZIP **341 tệp/0 lệch**; T03 **77 passed**; oracle T18 **exit 0**.
+Đã tái tính từ bằng chứng ghim: UI IMP **104/104** (0 mismatch); median engine IMP **7,158995 s**, HTTP IMP **18,586347 s**; median engine QA **6,346352 s**, HTTP QA **17,319476 s**; ZIP **341 tệp/0 lệch**; T03 **77 passed**; oracle T18 **exit 0**.
 
 ---
 
-**Trạng thái bàn giao:** tài liệu T21-IMP-2 hoàn thiện; G4 đã xác nhận; `T18-QAC-1` giai đoạn 2 và `T21-QAC-1` chờ DO TV2. Không thay đổi engine/API/UI/fixture/oracle/answers; không push/merge `main`.
+**Trạng thái bàn giao:** tài liệu T21-IMP-2 hoàn thiện; G4 đã xác nhận; `T18-QAC-1` giai đoạn 2 **PASS sau S3** (Hồ sơ 50); `T21-QAC-1` chờ DO TV2. Không thay đổi engine/API/UI/fixture/oracle/answers; không push/merge `main`.
