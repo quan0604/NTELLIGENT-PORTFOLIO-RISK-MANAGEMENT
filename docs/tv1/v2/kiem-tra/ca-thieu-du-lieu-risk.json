@@ -1,0 +1,96 @@
+{
+  "case_id": "T22-MD-01",
+  "title": "Thiếu một giá đóng cửa: chỉ số MDD không tính được, các thẻ khác vẫn có số",
+  "status": "tam-thoi-dung-vi-du-v1",
+  "source": {
+    "file": "docs/hop-dong/mau/rui-ro.json",
+    "case_name": "Thiếu một giá làm data_status là missing_prices",
+    "operation_id": "getRisk",
+    "note": "Ví dụ JSON của T23 chưa bàn giao. Ca này lấy từ bộ ví dụ hợp đồng v1 (đã được kiem_tra_mau.py kiểm) và giữ nguyên cấu trúc dữ liệu; khi T23 giao openapi.yaml 2.0.0 + mau/*.json, thay input bằng ví dụ v2 tương đương và giữ nguyên kỳ vọng UI."
+  },
+  "request": {
+    "method": "GET",
+    "endpoint": "/portfolios/{id}/risk",
+    "query": {
+      "period": "1M",
+      "as_of": "2026-11-12"
+    }
+  },
+  "input": {
+    "as_of": "2026-11-12",
+    "period": {
+      "type": "1M",
+      "start": "2026-10-13",
+      "end": "2026-11-12"
+    },
+    "price_source": "fixture",
+    "is_simulated": true,
+    "data_status": "missing_prices",
+    "data_reason": "missing_prices",
+    "metrics": {
+      "max_drawdown": {
+        "value": null,
+        "unit": "percent",
+        "status": "missing_prices",
+        "reason": "missing_prices",
+        "observations": null
+      },
+      "volatility": {
+        "value": "16.29",
+        "unit": "percent",
+        "status": "ok",
+        "reason": null,
+        "observations": 20
+      }
+    },
+    "concentration": {
+      "cash_weight": {
+        "value": "0.00",
+        "unit": "percent",
+        "status": "ok",
+        "reason": null
+      },
+      "largest_position_symbol": "AAA"
+    },
+    "missing_prices": [
+      {
+        "symbol": "AAA",
+        "date": "2026-11-02"
+      }
+    ],
+    "missing_prices_total": 1
+  },
+  "expected_ui": {
+    "screen": "SCR-V2-05",
+    "assertions": [
+      {
+        "target": "banner thiếu giá",
+        "expect": "hiện banner cảnh báo kèm 'AAA · 2026-11-02' (từ missing_prices[]) và số cặp thiếu = 1"
+      },
+      {
+        "target": "thẻ MDD",
+        "expect": "hiện '—' kèm lý do 'Thiếu giá đóng cửa để tính kết quả' (status=missing_prices), KHÔNG hiện 0,00%"
+      },
+      {
+        "target": "thẻ Volatility",
+        "expect": "hiện '16,29%' kèm số quan sát 20 (status=ok) — dữ liệu không bị ẩn vì một ô thiếu"
+      },
+      {
+        "target": "tỷ trọng tiền mặt",
+        "expect": "hiện '0,00%' (giá trị 0 thật, status=ok), KHÔNG hiện '—'"
+      },
+      {
+        "target": "ngày chốt",
+        "expect": "hiện '2026-11-12' cạnh mọi số liệu"
+      },
+      {
+        "target": "nhãn mô phỏng",
+        "expect": "hiện chip 'Dữ liệu mô phỏng' vì is_simulated=true"
+      },
+      {
+        "target": "nguồn giá",
+        "expect": "hiện 'Bộ dữ liệu mẫu' (price_source=fixture)"
+      }
+    ]
+  }
+}
