@@ -109,8 +109,13 @@ def main() -> int:
 
     registry = Registry().with_resource(BASE, Resource.from_contents(doc, DRAFT202012))
 
+    if doc["info"]["version"] != "2.0.0":
+        fail(f"info.version phải là 2.0.0, đang là {doc['info']['version']!r}")
+
     operations: dict[str, tuple[str, str, dict, str]] = {}
     for path, item in doc["paths"].items():
+        if not path.startswith("/api/v1"):
+            fail(f"Đường dẫn ngoài tiền tố /api/v1: {path}")
         for method in METHODS:
             op = item.get(method)
             if op is None:
@@ -126,9 +131,25 @@ def main() -> int:
             )
             if op.get("x-status") not in ("implemented", "planned"):
                 fail(f"{op_id}: thiếu x-status hợp lệ")
+            request_body = op.get("requestBody")
+            if request_body:
+                content = request_body.get("content", {})
+                if "multipart/form-data" in content:
+                    schema = content["multipart/form-data"].get("schema", {})
+                    required = set(schema.get("required", []))
+                    properties = set(schema.get("properties", {}))
+                    if not {"file", "template_id"} <= properties or not {"file", "template_id"} <= required:
+                        fail(f"{op_id}: multipart phải khai báo bắt buộc file và template_id")
+            for status, response in op.get("responses", {}).items():
+                media = response.get("content", {})
+                if "application/octet-stream" in media:
+                    schema = media["application/octet-stream"].get("schema", {})
+                    if schema.get("type") != "string" or schema.get("format") != "binary":
+                        fail(f"{op_id} {status}: tải nhị phân phải là string/binary")
 
     # 2. Ví dụ nhúng trong openapi.yaml
     embedded = 0
+    example_ops: set[str] = set()
     for op_id, (_, _, op, op_ptr) in operations.items():
         bodies = []
         if "requestBody" in op:
@@ -149,6 +170,7 @@ def main() -> int:
                 values.append((f"examples.{name}", ex["value"]))
             for name, value in values:
                 embedded += 1
+                example_ops.add(op_id)
                 for msg in problems(validator, value):
                     fail(f"{op_id} {label} [{name}]: {msg}")
 
@@ -160,6 +182,7 @@ def main() -> int:
             sample_count += 1
             label = f"{sample_file.name} · {ex['name']}"
             op_id, status = ex["operationId"], ex["status"]
+            example_ops.add(op_id)
             if op_id not in operations:
                 fail(f"{label}: operationId không tồn tại")
                 continue
@@ -198,6 +221,15 @@ def main() -> int:
                 if status != 422 and req_errors:
                     for msg in req_errors:
                         fail(f"{label} · yêu cầu: {msg}")
+
+    v2_ops = {
+        op_id
+        for op_id, (_, _, op, _) in operations.items()
+        if op.get("x-v2") is True
+    }
+    missing_examples = sorted(v2_ops - example_ops)
+    if missing_examples:
+        fail("Thiếu ví dụ JSON cho thao tác v2: " + ", ".join(missing_examples))
 
     # 4. dashboard-mau.json dùng trường có trong Valuation
     dashboard = json.loads((HERE / "dashboard-mau.json").read_text(encoding="utf-8"))

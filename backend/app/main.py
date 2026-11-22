@@ -16,7 +16,7 @@ class HealthResponse(BaseModel):
 
 
 # Khớp info.version của docs/hop-dong/openapi.yaml (hợp đồng hiện hành). Đổi khi hợp đồng đổi.
-API_VERSION = "0.1.0-t02"
+API_VERSION = "2.0.0"
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

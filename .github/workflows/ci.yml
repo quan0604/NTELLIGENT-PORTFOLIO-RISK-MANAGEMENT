@@ -1,0 +1,119 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend, hợp đồng và FX-0 tĩnh
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: iprm
+          POSTGRES_PASSWORD: iprm
+          POSTGRES_DB: iprm_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U iprm -d iprm_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      SECRET_KEY: ci-only-secret-key-0123456789abcdef
+      DATABASE_URL: postgresql+psycopg://iprm:iprm@127.0.0.1:5433/iprm_test
+      DATABASE_URL_TEST: postgresql+psycopg://iprm:iprm@127.0.0.1:5433/iprm_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Cài dependencies
+        working-directory: backend
+        run: uv sync --locked --group dev
+      - name: Kiểm hợp đồng và ví dụ v2
+        working-directory: backend
+        run: uv run --locked python ../docs/hop-dong/kiem_tra_mau.py
+      - name: Pytest backend
+        working-directory: backend
+        run: uv run --locked pytest
+      - name: T18 oracle
+        run: python docs/tv3/t18/oracle.py
+      - name: Worker smoke — thành công
+        working-directory: backend
+        run: uv run --locked python -m app.cli run-job --as-of 2026-10-15 --schema qa
+      - name: Worker smoke — lỗi có kiểm soát
+        working-directory: backend
+        shell: bash
+        run: |
+          set +e
+          uv run --locked python -m app.cli run-job --as-of 2026-10-15 --schema qa --fail
+          code=$?
+          set -e
+          test "$code" -eq 1
+      - name: Kiểm job_runs
+        working-directory: backend
+        run: |
+          uv run --locked python - <<'PY'
+          import psycopg
+          conn = psycopg.connect("postgresql://iprm:iprm@127.0.0.1:5433/iprm_test")
+          rows = conn.execute("select status, count(*) from qa.job_runs group by status order by status").fetchall()
+          assert ("failed", 1) in rows and ("success", 1) in rows, rows
+          print(rows)
+          conn.close()
+          PY
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Cài dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Test frontend
+        working-directory: frontend
+        run: npm test
+
+  fx0-demo-flow:
+    name: FX-0 · demo-flow 67/67
+    runs-on: ubuntu-latest
+    needs: backend
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tạo .env cho stack CI
+        working-directory: deploy
+        run: sh gen-secrets.sh
+      - name: Dựng stack CI
+        working-directory: deploy
+        run: |
+          docker compose -p iprm-ci -f compose.yaml build
+          docker compose -p iprm-ci -f compose.yaml up -d --wait
+      - name: Seed dữ liệu demo
+        working-directory: deploy
+        env:
+          ADMIN_PASSWORD: ci-only-admin-password-10
+        run: sh demo-seed.sh -p iprm-ci admin@example.com
+      - name: Chạy demo-flow 67/67
+        working-directory: deploy
+        run: pwsh -NoProfile -File ./demo-flow.ps1 -BaseUrl https://localhost:8443
+      - name: Dừng stack
+        if: always()
+        working-directory: deploy
+        run: docker compose -p iprm-ci -f compose.yaml down -v

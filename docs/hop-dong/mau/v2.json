@@ -1,0 +1,1205 @@
+{
+  "mo_ta": "Ví dụ JSON cho hợp đồng IPRM v2.0.0 (T23).",
+  "examples": [
+    {
+      "name": "listExchanges · thành công",
+      "operationId": "listExchanges",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "mic": "XNYS",
+            "name": "New York Stock Exchange",
+            "country": "US",
+            "timezone": "America/New_York",
+            "currency": "USD",
+            "calendar_id": "XNYS",
+            "price_unit": "USD",
+            "default_lot_size": 1,
+            "is_simulated": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "listExchangeSessions · thành công",
+      "operationId": "listExchangeSessions",
+      "status": 200,
+      "response": {
+        "calendar_id": "XNYS",
+        "items": [
+          {
+            "session_date": "2026-10-15",
+            "is_half_day": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "listFeeSchedules · thành công",
+      "operationId": "listFeeSchedules",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "fee-1",
+            "exchange_mic": "XSTC",
+            "broker_code": "DEMO",
+            "buy_fee_rate": "0.0015",
+            "sell_fee_rate": "0.0015",
+            "min_fee": "0.00",
+            "sell_tax_rate": "0.001",
+            "effective_from": "2026-01-01",
+            "is_simulated": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "listFxRates · thành công",
+      "operationId": "listFxRates",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "base": "USD",
+            "quote": "VND",
+            "rate_date": "2026-10-15",
+            "rate": "25400.00000000",
+            "source": "fixture",
+            "is_simulated": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "adminSyncFx · thành công",
+      "operationId": "adminSyncFx",
+      "status": 202,
+      "response": {
+        "run_id": "fx-run-1",
+        "status": "success",
+        "as_of": "2026-10-15",
+        "inserted": 1,
+        "is_simulated": true
+      }
+    },
+    {
+      "name": "listImportTemplates · thành công",
+      "operationId": "listImportTemplates",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "tpl-1",
+            "code": "IPRM_STANDARD",
+            "name": "Mẫu IPRM",
+            "file_kind": "csv",
+            "column_map": {
+              "trade_date": "date",
+              "symbol": "symbol",
+              "quantity": "qty"
+            },
+            "date_format": "%Y-%m-%d",
+            "decimal_sep": ".",
+            "owner_user_id": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "uploadImport · thành công",
+      "operationId": "uploadImport",
+      "status": 202,
+      "response": {
+        "id": "batch-1",
+        "portfolio_id": "portfolio-1",
+        "status": "preview",
+        "rows_total": 30,
+        "rows_ok": 25,
+        "rows_error": 5,
+        "errors": [
+          {
+            "row": 4,
+            "field": "symbol",
+            "code": "unknown_symbol",
+            "message": "Mã không tồn tại"
+          }
+        ],
+        "sample": [
+          {
+            "row": 1,
+            "trade_date": "2026-10-15",
+            "symbol": "AAPL",
+            "type": "buy",
+            "quantity": "1",
+            "price": "100.00"
+          }
+        ],
+        "file_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "is_simulated": true
+      }
+    },
+    {
+      "name": "listImports · thành công",
+      "operationId": "listImports",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "batch-1",
+            "portfolio_id": "portfolio-1",
+            "status": "preview",
+            "rows_total": 30,
+            "rows_ok": 25,
+            "rows_error": 5,
+            "errors": [
+              {
+                "row": 4,
+                "field": "symbol",
+                "code": "unknown_symbol",
+                "message": "Mã không tồn tại"
+              }
+            ],
+            "sample": [
+              {
+                "row": 1,
+                "trade_date": "2026-10-15",
+                "symbol": "AAPL",
+                "type": "buy",
+                "quantity": "1",
+                "price": "100.00"
+              }
+            ],
+            "file_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "is_simulated": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "commitImport · thành công",
+      "operationId": "commitImport",
+      "status": 200,
+      "request": {
+        "mode": "valid_only"
+      },
+      "response": {
+        "batch_id": "batch-1",
+        "status": "committed",
+        "created": 25,
+        "existing": 0,
+        "errors": []
+      }
+    },
+    {
+      "name": "listBenchmarks · thành công",
+      "operationId": "listBenchmarks",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "bm-1",
+            "code": "VNINDEX",
+            "name": "VN-Index",
+            "currency": "VND",
+            "asset_id": "asset-1",
+            "is_simulated": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "getBenchmarkAnalytics · thành công",
+      "operationId": "getBenchmarkAnalytics",
+      "status": 200,
+      "response": {
+        "portfolio_id": "portfolio-1",
+        "benchmark": "VNINDEX",
+        "as_of": "2026-10-15",
+        "period": {
+          "type": "1Y",
+          "start": "2025-10-15",
+          "end": "2026-10-15"
+        },
+        "base_currency": "VND",
+        "beta": {
+          "value": "1.20",
+          "unit": "ratio",
+          "as_of": "2026-10-15",
+          "status": "ok",
+          "reason": null,
+          "observations": 25
+        },
+        "alpha": {
+          "value": "0.02",
+          "unit": "percent",
+          "as_of": "2026-10-15",
+          "status": "ok",
+          "reason": null,
+          "observations": 25
+        },
+        "tracking_error": {
+          "value": "0.05",
+          "unit": "percent",
+          "as_of": "2026-10-15",
+          "status": "ok",
+          "reason": null,
+          "observations": 25
+        },
+        "information_ratio": {
+          "value": "0.40",
+          "unit": "ratio",
+          "as_of": "2026-10-15",
+          "status": "ok",
+          "reason": null,
+          "observations": 25
+        },
+        "excess_return": {
+          "value": "0.01",
+          "unit": "percent",
+          "as_of": "2026-10-15",
+          "status": "ok",
+          "reason": null,
+          "observations": 25
+        },
+        "series": [
+          {
+            "date": "2026-10-15",
+            "portfolio_index": "1.10",
+            "benchmark_index": "1.08"
+          }
+        ],
+        "converted_currency": null,
+        "is_simulated": true
+      }
+    },
+    {
+      "name": "listWatchlists · thành công",
+      "operationId": "listWatchlists",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "wl-1",
+            "name": "Theo dõi",
+            "items": [
+              {
+                "asset_id": "asset-1",
+                "symbol": "AAPL",
+                "added_at": "2026-10-15T09:00:00Z"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "createWatchlist · thành công",
+      "operationId": "createWatchlist",
+      "status": 201,
+      "request": {
+        "name": "Theo dõi"
+      },
+      "response": {
+        "id": "wl-1",
+        "name": "Theo dõi",
+        "items": [
+          {
+            "asset_id": "asset-1",
+            "symbol": "AAPL",
+            "added_at": "2026-10-15T09:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "updateWatchlist · thành công",
+      "operationId": "updateWatchlist",
+      "status": 200,
+      "request": {
+        "name": "Theo dõi"
+      },
+      "response": {
+        "id": "wl-1",
+        "name": "Theo dõi",
+        "items": [
+          {
+            "asset_id": "asset-1",
+            "symbol": "AAPL",
+            "added_at": "2026-10-15T09:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "deleteWatchlist · thành công",
+      "operationId": "deleteWatchlist",
+      "status": 204
+    },
+    {
+      "name": "addWatchlistItem · thành công",
+      "operationId": "addWatchlistItem",
+      "status": 201,
+      "request": {
+        "asset_id": "asset-1"
+      },
+      "response": {
+        "asset_id": "asset-1",
+        "symbol": "AAPL",
+        "added_at": "2026-10-15T09:00:00Z"
+      }
+    },
+    {
+      "name": "removeWatchlistItem · thành công",
+      "operationId": "removeWatchlistItem",
+      "status": 204
+    },
+    {
+      "name": "getWatchlistQuotes · thành công",
+      "operationId": "getWatchlistQuotes",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "symbol": "AAPL",
+            "as_of": "2026-10-15",
+            "close": "101.00",
+            "change_pct": "0.50",
+            "price_source": "fixture",
+            "is_simulated": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "screenAssets · thành công",
+      "operationId": "screenAssets",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "symbol": "AAPL",
+            "exchange": "XNYS",
+            "asset_type": "stock",
+            "sector": "Information Technology",
+            "close": "101.00",
+            "change_pct": "0.50",
+            "currency": "USD"
+          }
+        ],
+        "total": 1,
+        "page": 1,
+        "page_size": 20
+      }
+    },
+    {
+      "name": "listAlertRules · thành công",
+      "operationId": "listAlertRules",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "rule-1",
+            "kind": "weight_above",
+            "threshold": "30.00",
+            "channels": [
+              "in_app",
+              "email"
+            ],
+            "is_active": true,
+            "cooldown_hours": 24,
+            "portfolio_id": "portfolio-1",
+            "asset_id": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "createAlertRule · thành công",
+      "operationId": "createAlertRule",
+      "status": 201,
+      "request": {
+        "kind": "weight_above",
+        "threshold": "30.00",
+        "channels": [
+          "in_app",
+          "email"
+        ],
+        "portfolio_id": "portfolio-1",
+        "cooldown_hours": 24
+      },
+      "response": {
+        "id": "rule-1",
+        "kind": "weight_above",
+        "threshold": "30.00",
+        "channels": [
+          "in_app",
+          "email"
+        ],
+        "is_active": true,
+        "cooldown_hours": 24,
+        "portfolio_id": "portfolio-1",
+        "asset_id": null
+      }
+    },
+    {
+      "name": "updateAlertRule · thành công",
+      "operationId": "updateAlertRule",
+      "status": 200,
+      "request": {
+        "threshold": "35.00",
+        "is_active": true
+      },
+      "response": {
+        "id": "rule-1",
+        "kind": "weight_above",
+        "threshold": "30.00",
+        "channels": [
+          "in_app",
+          "email"
+        ],
+        "is_active": true,
+        "cooldown_hours": 24,
+        "portfolio_id": "portfolio-1",
+        "asset_id": null
+      }
+    },
+    {
+      "name": "deleteAlertRule · thành công",
+      "operationId": "deleteAlertRule",
+      "status": 204
+    },
+    {
+      "name": "listAlertEvents · thành công",
+      "operationId": "listAlertEvents",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "evt-1",
+            "rule_id": "rule-1",
+            "session_date": "2026-10-15",
+            "observed_value": "31.00",
+            "status": "fired",
+            "dedupe_key": "rule-1:2026-10-15",
+            "created_at": "2026-10-15T21:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "listNotifications · thành công",
+      "operationId": "listNotifications",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "notif-1",
+            "kind": "alert",
+            "title": "Cảnh báo tỷ trọng",
+            "body": "AAPL vượt 30%.",
+            "link": "/alerts",
+            "read_at": null,
+            "created_at": "2026-10-15T21:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "markNotificationRead · thành công",
+      "operationId": "markNotificationRead",
+      "status": 200,
+      "response": {
+        "id": "notif-1",
+        "kind": "alert",
+        "title": "Cảnh báo tỷ trọng",
+        "body": "AAPL vượt 30%.",
+        "link": "/alerts",
+        "read_at": null,
+        "created_at": "2026-10-15T21:00:00Z"
+      }
+    },
+    {
+      "name": "adminEvaluateAlerts · thành công",
+      "operationId": "adminEvaluateAlerts",
+      "status": 202,
+      "response": {
+        "as_of": "2026-10-15",
+        "evaluated": 3,
+        "fired": 1,
+        "suppressed": 2,
+        "is_simulated": true
+      }
+    },
+    {
+      "name": "createPaperGroup · thành công",
+      "operationId": "createPaperGroup",
+      "status": 201,
+      "request": {
+        "name": "Lớp học",
+        "start_cash": "100000000",
+        "currency": "VND",
+        "start_date": "2026-10-01",
+        "end_date": "2026-12-31"
+      },
+      "response": {
+        "id": "group-1",
+        "name": "Lớp học",
+        "join_code": "ABC12345",
+        "start_cash": "100000000",
+        "currency": "VND",
+        "start_date": "2026-10-01",
+        "end_date": "2026-12-31"
+      }
+    },
+    {
+      "name": "joinPaperGroup · thành công",
+      "operationId": "joinPaperGroup",
+      "status": 200,
+      "request": {
+        "join_code": "ABC12345"
+      },
+      "response": {
+        "id": "group-1",
+        "name": "Lớp học",
+        "join_code": "ABC12345",
+        "start_cash": "100000000",
+        "currency": "VND",
+        "start_date": "2026-10-01",
+        "end_date": "2026-12-31"
+      }
+    },
+    {
+      "name": "getPaperLeaderboard · thành công",
+      "operationId": "getPaperLeaderboard",
+      "status": 200,
+      "response": {
+        "group_id": "group-1",
+        "as_of": "2026-10-15",
+        "items": [
+          {
+            "rank": 1,
+            "display_name": "An",
+            "twr": "1.20",
+            "mdd": "0.50",
+            "trades": 3
+          }
+        ]
+      }
+    },
+    {
+      "name": "createPaperOrder · thành công",
+      "operationId": "createPaperOrder",
+      "status": 201,
+      "request": {
+        "asset_id": "asset-1",
+        "side": "buy",
+        "quantity": "100.000000"
+      },
+      "response": {
+        "id": "order-1",
+        "portfolio_id": "portfolio-1",
+        "asset_id": "asset-1",
+        "side": "buy",
+        "quantity": "100.000000",
+        "order_date": "2026-10-15",
+        "status": "filled",
+        "fill_session": "2026-10-15",
+        "fill_price": "25000.0000",
+        "reject_reason": null,
+        "transaction_id": "txn-1"
+      }
+    },
+    {
+      "name": "listPaperOrders · thành công",
+      "operationId": "listPaperOrders",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "order-1",
+            "portfolio_id": "portfolio-1",
+            "asset_id": "asset-1",
+            "side": "buy",
+            "quantity": "100.000000",
+            "order_date": "2026-10-15",
+            "status": "filled",
+            "fill_session": "2026-10-15",
+            "fill_price": "25000.0000",
+            "reject_reason": null,
+            "transaction_id": "txn-1"
+          }
+        ]
+      }
+    },
+    {
+      "name": "createReport · thành công",
+      "operationId": "createReport",
+      "status": 202,
+      "request": {
+        "period_kind": "month",
+        "period_start": "2026-10-01",
+        "period_end": "2026-10-31",
+        "format": "pdf",
+        "include_ai_summary": false
+      },
+      "response": {
+        "id": "report-1",
+        "portfolio_id": "portfolio-1",
+        "period_kind": "month",
+        "period_start": "2026-10-01",
+        "period_end": "2026-10-31",
+        "format": "pdf",
+        "status": "queued",
+        "file_sha256": null,
+        "created_at": "2026-10-15T21:00:00Z"
+      }
+    },
+    {
+      "name": "listReports · thành công",
+      "operationId": "listReports",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "report-1",
+            "portfolio_id": "portfolio-1",
+            "period_kind": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-10-31",
+            "format": "pdf",
+            "status": "queued",
+            "file_sha256": null,
+            "created_at": "2026-10-15T21:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "getReport · thành công",
+      "operationId": "getReport",
+      "status": 200,
+      "response": {
+        "id": "report-1",
+        "portfolio_id": "portfolio-1",
+        "period_kind": "month",
+        "period_start": "2026-10-01",
+        "period_end": "2026-10-31",
+        "format": "pdf",
+        "status": "queued",
+        "file_sha256": null,
+        "created_at": "2026-10-15T21:00:00Z"
+      }
+    },
+    {
+      "name": "downloadReport · thành công",
+      "operationId": "downloadReport",
+      "status": 200
+    },
+    {
+      "name": "createAiSummary · thành công",
+      "operationId": "createAiSummary",
+      "status": 200,
+      "request": {
+        "as_of": "2026-10-15",
+        "period": "1M"
+      },
+      "response": {
+        "id": "summary-1",
+        "portfolio_id": "portfolio-1",
+        "kind": "portfolio",
+        "as_of": "2026-10-15",
+        "model": "stub",
+        "prompt_version": "v1",
+        "output": {
+          "headline": "Danh mục có 2 vị thế."
+        },
+        "guard_status": "ok",
+        "cached": false,
+        "disclaimer": "Chỉ mô tả, không phải khuyến nghị đầu tư."
+      }
+    },
+    {
+      "name": "getAiNews · thành công",
+      "operationId": "getAiNews",
+      "status": 200,
+      "response": {
+        "portfolio_id": "portfolio-1",
+        "as_of": "2026-10-15",
+        "items": [
+          {
+            "title": "Tin mẫu",
+            "source": "fixture",
+            "source_url": "https://example.com/news",
+            "published_at": "2026-10-15T08:00:00Z",
+            "symbols": [
+              "AAPL"
+            ],
+            "is_simulated": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "sendAiFeedback · thành công",
+      "operationId": "sendAiFeedback",
+      "status": 201,
+      "request": {
+        "summary_id": "summary-1",
+        "rating": "up",
+        "reason": "Dễ hiểu"
+      },
+      "response": {
+        "summary_id": "summary-1",
+        "rating": "up",
+        "accepted": true
+      }
+    },
+    {
+      "name": "getAiUsage · thành công",
+      "operationId": "getAiUsage",
+      "status": 200,
+      "response": {
+        "usage_date": "2026-10-15",
+        "used": 1,
+        "limit": 20,
+        "remaining": 19
+      }
+    },
+    {
+      "name": "createPortfolio · VND",
+      "operationId": "createPortfolio",
+      "status": 201,
+      "request": {
+        "name": "Danh mục VND",
+        "description": "Mẫu v2",
+        "base_currency": "VND",
+        "kind": "real"
+      },
+      "response": {
+        "id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "name": "Danh mục VND",
+        "description": "Mẫu v2",
+        "base_currency": "VND",
+        "kind": "real",
+        "transaction_count": 0,
+        "created_at": "2026-10-13T09:00:00Z",
+        "updated_at": "2026-10-13T09:00:00Z"
+      }
+    },
+    {
+      "name": "listAssets · trường v2",
+      "operationId": "listAssets",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "symbol": "VNM",
+            "name": "Vinamilk",
+            "asset_type": "stock",
+            "sector": "Consumer Staples",
+            "currency": "VND",
+            "exchange": "XSTC",
+            "lot_size": 100,
+            "tick_rule_id": "hose-1"
+          }
+        ]
+      }
+    },
+    {
+      "name": "createTransaction · tiền tệ và thuế",
+      "operationId": "createTransaction",
+      "status": 201,
+      "request": {
+        "type": "buy",
+        "trade_date": "2026-10-14",
+        "symbol": "AAPL",
+        "quantity": "5",
+        "price": "100.00",
+        "fee": "2.00",
+        "currency": "USD",
+        "tax": "0.00",
+        "source": "manual"
+      },
+      "response": {
+        "id": "txn-1",
+        "sequence": 2,
+        "trade_date": "2026-10-14",
+        "type": "buy",
+        "symbol": "AAPL",
+        "quantity": "5.000000",
+        "price": "100.0000",
+        "amount": "500.00",
+        "fee": "2.00",
+        "note": null,
+        "currency": "USD",
+        "tax": "0.00",
+        "source": "manual",
+        "created_at": "2026-10-14T09:00:00Z"
+      }
+    },
+    {
+      "name": "getHoldings · cash chuỗi + đa tiền",
+      "operationId": "getHoldings",
+      "status": 200,
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "currency": "USD",
+        "base_currency": "USD",
+        "as_of": "2026-10-15",
+        "cash": "498.00",
+        "cash_by_currency": [
+          {
+            "currency": "USD",
+            "amount": "498.00",
+            "amount_base": "498.00"
+          }
+        ],
+        "cash_total_base": "498.00",
+        "realized_pnl": "0.00",
+        "positions": [
+          {
+            "symbol": "AAPL",
+            "quantity": "5.000000",
+            "average_cost": "100.400000",
+            "cost_basis": "502.00",
+            "realized_pnl": "0.00",
+            "currency": "USD",
+            "fx_rate": "1.00000000",
+            "market_value_base": "505.00",
+            "unrealized_price_gain_base": "3.00",
+            "unrealized_fx_gain_base": "0.00"
+          }
+        ]
+      }
+    },
+    {
+      "name": "getValuation · base_currency",
+      "operationId": "getValuation",
+      "status": 200,
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "currency": "USD",
+        "base_currency": "USD",
+        "as_of": "2026-10-15",
+        "data_status": "ok",
+        "data_reason": null,
+        "price_source": "fixture",
+        "is_simulated": true,
+        "nav": "1003.00",
+        "cash": "498.00",
+        "positions_value": "505.00",
+        "realized_pnl": "0.00",
+        "unrealized_pnl": "3.00",
+        "positions": [],
+        "missing_prices": [],
+        "missing_prices_total": 0
+      }
+    },
+    {
+      "name": "getPerformance · base_currency",
+      "operationId": "getPerformance",
+      "status": 200,
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "currency": "USD",
+        "base_currency": "USD",
+        "as_of": "2026-10-15",
+        "period": {
+          "type": "ALL",
+          "start": "2026-10-13",
+          "end": "2026-10-15"
+        },
+        "price_source": "fixture",
+        "is_simulated": true,
+        "data_status": "ok",
+        "data_reason": null,
+        "twr": {
+          "value": "0.30",
+          "unit": "percent",
+          "as_of": "2026-10-15",
+          "status": "ok",
+          "reason": null,
+          "observations": 2
+        },
+        "net_cash_flow_total": "1000.00",
+        "baseline": null,
+        "series": [],
+        "missing_prices": [],
+        "missing_prices_total": 0
+      }
+    },
+    {
+      "name": "getAllocation · dimension exchange",
+      "operationId": "getAllocation",
+      "status": 200,
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "currency": "USD",
+        "as_of": "2026-10-15",
+        "dimension": "exchange",
+        "price_source": "fixture",
+        "is_simulated": true,
+        "data_status": "ok",
+        "data_reason": null,
+        "nav": "1097.00",
+        "items": [
+          {
+            "key": "DEMO",
+            "label": "DEMO",
+            "value": "360.00",
+            "weight": {
+              "value": "32.82",
+              "unit": "percent"
+            }
+          }
+        ],
+        "cash": {
+          "value": "737.00",
+          "weight": {
+            "value": "67.18",
+            "unit": "percent"
+          }
+        },
+        "missing_prices": [],
+        "missing_prices_total": 0,
+        "base_currency": "USD"
+      }
+    },
+    {
+      "name": "getRisk · base_currency",
+      "operationId": "getRisk",
+      "status": 200,
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "as_of": "2026-11-10",
+        "period": {
+          "type": "1M",
+          "start": "2026-10-13",
+          "end": "2026-11-10"
+        },
+        "price_source": "fixture",
+        "is_simulated": true,
+        "data_status": "ok",
+        "data_reason": null,
+        "parameters": {
+          "annualization_days": 252,
+          "risk_free_rate": "0.00"
+        },
+        "metrics": {
+          "volatility": {
+            "value": "12.22",
+            "unit": "percent",
+            "as_of": "2026-11-10",
+            "period": {
+              "type": "1M",
+              "start": "2026-10-13",
+              "end": "2026-11-10"
+            },
+            "status": "ok",
+            "reason": null,
+            "observations": 20
+          },
+          "sharpe": {
+            "value": "5.16",
+            "unit": "ratio",
+            "as_of": "2026-11-10",
+            "period": {
+              "type": "1M",
+              "start": "2026-10-13",
+              "end": "2026-11-10"
+            },
+            "status": "ok",
+            "reason": null,
+            "observations": 20
+          },
+          "max_drawdown": {
+            "value": "0.50",
+            "unit": "percent",
+            "as_of": "2026-11-10",
+            "period": {
+              "type": "1M",
+              "start": "2026-10-13",
+              "end": "2026-11-10"
+            },
+            "status": "ok",
+            "reason": null,
+            "observations": 21
+          }
+        },
+        "concentration": {
+          "largest_position": {
+            "value": "100.00",
+            "unit": "percent",
+            "as_of": "2026-11-10",
+            "period": {
+              "type": "1M",
+              "start": "2026-10-13",
+              "end": "2026-11-10"
+            },
+            "status": "ok",
+            "reason": null,
+            "observations": 1
+          },
+          "cash_weight": {
+            "value": "0.00",
+            "unit": "percent",
+            "as_of": "2026-11-10",
+            "period": {
+              "type": "1M",
+              "start": "2026-10-13",
+              "end": "2026-11-10"
+            },
+            "status": "ok",
+            "reason": null,
+            "observations": 1
+          },
+          "largest_position_symbol": "AAA",
+          "by_symbol": [
+            {
+              "symbol": "AAA",
+              "value": "100.00",
+              "unit": "percent",
+              "as_of": "2026-11-10",
+              "period": {
+                "type": "1M",
+                "start": "2026-10-13",
+                "end": "2026-11-10"
+              },
+              "observations": 1,
+              "status": "ok",
+              "reason": null
+            }
+          ],
+          "by_sector": [
+            {
+              "sector": "unclassified",
+              "value": "100.00",
+              "unit": "percent",
+              "as_of": "2026-11-10",
+              "period": {
+                "type": "1M",
+                "start": "2026-10-13",
+                "end": "2026-11-10"
+              },
+              "observations": 1,
+              "status": "ok",
+              "reason": null
+            }
+          ]
+        },
+        "correlation": {
+          "symbols": [
+            "AAA"
+          ],
+          "symbols_total": 1,
+          "status": "ok",
+          "reason": null,
+          "matrix": [
+            [
+              {
+                "value": "1.00",
+                "status": "ok",
+                "reason": null,
+                "observations": 20,
+                "unit": "ratio",
+                "pair": [
+                  "AAA",
+                  "AAA"
+                ],
+                "as_of": "2026-11-10",
+                "period": {
+                  "type": "1M",
+                  "start": "2026-10-13",
+                  "end": "2026-11-10"
+                },
+                "missing_prices": []
+              }
+            ]
+          ]
+        },
+        "missing_prices": [],
+        "missing_prices_total": 0,
+        "base_currency": "USD"
+      }
+    },
+    {
+      "name": "uploadImport · tệp quá lớn",
+      "operationId": "uploadImport",
+      "status": 413,
+      "response": {
+        "error": {
+          "code": "file_too_large",
+          "message": "Tệp vượt 2 MB.",
+          "details": [],
+          "request_id": "req_v2_413"
+        }
+      }
+    },
+    {
+      "name": "createAlertRule · thiếu ngưỡng",
+      "operationId": "createAlertRule",
+      "status": 422,
+      "request": {
+        "kind": "weight_above",
+        "channels": [
+          "in_app"
+        ]
+      },
+      "response": {
+        "error": {
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
+          "details": [
+            {
+              "field": "threshold",
+              "code": "required",
+              "message": "Bắt buộc."
+            }
+          ],
+          "request_id": "req_v2_422"
+        }
+      }
+    },
+    {
+      "name": "createAiSummary · vượt hạn mức",
+      "operationId": "createAiSummary",
+      "status": 429,
+      "response": {
+        "error": {
+          "code": "ai_quota_exceeded",
+          "message": "Đã hết 20 lượt hôm nay.",
+          "details": [],
+          "request_id": "req_v2_429"
+        }
+      }
+    },
+    {
+      "name": "createAiSummary · AI tắt",
+      "operationId": "createAiSummary",
+      "status": 503,
+      "response": {
+        "error": {
+          "code": "ai_unavailable",
+          "message": "Trợ lý AI tạm thời không khả dụng.",
+          "details": [],
+          "request_id": "req_v2_503"
+        }
+      }
+    },
+    {
+      "name": "downloadReport · không tìm thấy",
+      "operationId": "downloadReport",
+      "status": 404,
+      "response": {
+        "error": {
+          "code": "not_found",
+          "message": "Không tìm thấy báo cáo.",
+          "details": [],
+          "request_id": "req_v2_404"
+        }
+      }
+    }
+  ]
+}

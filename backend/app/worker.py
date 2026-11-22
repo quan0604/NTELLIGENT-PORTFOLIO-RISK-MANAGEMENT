@@ -1,0 +1,199 @@
+"""Khung worker v2: APScheduler, CLI chạy một lượt và bảng job_runs cho QA.
+
+Bảng sản phẩm ``job_runs`` thuộc migration 0008 của T32. Trong T23, worker tự tạo
+bảng trong schema QA được chỉ định (mặc định ``qa``) để CLI chạy được trên DB QA
+riêng. Không tạo migration sản phẩm ở lượt này.
+
+Chạy một lượt::
+
+    python -m app.worker --once --job sample --as-of 2026-10-15 --schema qa
+
+Chạy lịch (dùng trong service worker)::
+
+    python -m app.worker
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import uuid
+from datetime import date, datetime
+from typing import Any
+
+from apscheduler.schedulers.blocking import BlockingScheduler
+from sqlalchemy import text
+
+from app.core.clock import get_now
+from app.core.config import ConfigurationError, get_settings
+from app.db.session import session_factory_for
+
+DEFAULT_SCHEMA = "qa"
+DEFAULT_JOB = "sample"
+_SCHEMA_RE = re.compile(r"^[a-z_][a-z0-9_]*$")
+
+
+def _schema(schema: str) -> str:
+    if not _SCHEMA_RE.fullmatch(schema):
+        raise ValueError(f"Tên schema QA không hợp lệ: {schema!r}")
+    return schema
+
+
+def ensure_job_runs(session: Any, schema: str = DEFAULT_SCHEMA) -> None:
+    """Tạo schema QA và bảng job_runs nếu chưa có. Chỉ dùng cho QA/T23."""
+    name = _schema(schema)
+    session.execute(text(f'CREATE SCHEMA IF NOT EXISTS "{name}"'))
+    session.execute(
+        text(
+            f"""
+            CREATE TABLE IF NOT EXISTS "{name}".job_runs (
+                id UUID PRIMARY KEY,
+                job TEXT NOT NULL,
+                as_of DATE,
+                started_at TIMESTAMPTZ NOT NULL,
+                finished_at TIMESTAMPTZ,
+                status TEXT NOT NULL CHECK (status IN ('running', 'success', 'failed')),
+                detail JSONB NOT NULL DEFAULT '{{}}'::jsonb
+            )
+            """
+        )
+    )
+    session.commit()
+
+
+def run_sample_job(
+    session: Any,
+    *,
+    job: str = DEFAULT_JOB,
+    as_of: date | None = None,
+    schema: str = DEFAULT_SCHEMA,
+    fail: bool = False,
+) -> dict[str, Any]:
+    """Ghi một lượt chạy mẫu vào job_runs và trả bản ghi tóm tắt.
+
+    ``fail=True`` mô phỏng tác vụ lỗi để kiểm exit code và trạng thái ``failed``.
+    """
+    name = _schema(schema)
+    ensure_job_runs(session, name)
+    run_id = uuid.uuid4()
+    started = get_now()
+    effective_as_of = as_of or started.date()
+    session.execute(
+        text(
+            f"""
+            INSERT INTO "{name}".job_runs
+                (id, job, as_of, started_at, status, detail)
+            VALUES (:id, :job, :as_of, :started, 'running', '{{}}'::jsonb)
+            """
+        ),
+        {"id": run_id, "job": job, "as_of": effective_as_of, "started": started},
+    )
+    session.commit()
+
+    status = "success"
+    detail: dict[str, Any] = {
+        "message": "sample task completed",
+        "as_of": effective_as_of.isoformat(),
+        "schema": name,
+    }
+    try:
+        if fail:
+            raise RuntimeError("sample task failure")
+        # Tác vụ mẫu: kiểm tra kết nối DB, không ghi dữ liệu sản phẩm.
+        session.execute(text("SELECT 1")).scalar_one()
+    except Exception as exc:  # noqa: BLE001 - ghi đúng trạng thái lỗi vào job_runs
+        status = "failed"
+        detail = {
+            "message": "sample task failed",
+            "error": type(exc).__name__,
+            "as_of": effective_as_of.isoformat(),
+            "schema": name,
+        }
+    finished = get_now()
+    session.execute(
+        text(
+            f"""
+            UPDATE "{name}".job_runs
+            SET finished_at = :finished, status = :status, detail = CAST(:detail AS JSONB)
+            WHERE id = :id
+            """
+        ),
+        {
+            "id": run_id,
+            "finished": finished,
+            "status": status,
+            "detail": json.dumps(detail, ensure_ascii=False),
+        },
+    )
+    session.commit()
+    return {
+        "run_id": str(run_id),
+        "job": job,
+        "as_of": effective_as_of.isoformat(),
+        "status": status,
+        "schema": name,
+        "started_at": started.isoformat(),
+        "finished_at": finished.isoformat(),
+        "detail": detail,
+    }
+
+
+def run_once(
+    *,
+    job: str = DEFAULT_JOB,
+    as_of: date | None = None,
+    schema: str = DEFAULT_SCHEMA,
+    fail: bool = False,
+    database_url: str | None = None,
+) -> dict[str, Any]:
+    url = database_url or get_settings().require_database_url()
+    factory = session_factory_for(url)
+    with factory() as session:
+        return run_sample_job(session, job=job, as_of=as_of, schema=schema, fail=fail)
+
+
+def build_scheduler() -> BlockingScheduler:
+    scheduler = BlockingScheduler(timezone="UTC")
+    scheduler.add_job(
+        lambda: run_once(job="sample"),
+        "interval",
+        minutes=5,
+        id="sample",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+    return scheduler
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m app.worker", description="Worker APScheduler v2 (khung T23).")
+    parser.add_argument("--once", action="store_true", help="Chạy một lượt rồi thoát.")
+    parser.add_argument("--job", default=DEFAULT_JOB, help="Tên tác vụ mẫu.")
+    parser.add_argument("--as-of", type=date.fromisoformat, default=None, help="Ngày chốt YYYY-MM-DD.")
+    parser.add_argument("--schema", default=DEFAULT_SCHEMA, help="Schema QA cho job_runs (mặc định qa).")
+    parser.add_argument("--fail", action="store_true", help="Mô phỏng tác vụ lỗi.")
+    args = parser.parse_args(argv)
+
+    try:
+        if args.once:
+            result = run_once(job=args.job, as_of=args.as_of, schema=args.schema, fail=args.fail)
+            print(json.dumps(result, ensure_ascii=False))
+            return 0 if result["status"] == "success" else 1
+        build_scheduler().start()
+        return 0
+    except ConfigurationError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    except Exception as exc:  # noqa: BLE001 - CLI báo lỗi ngắn, không in tham số DB
+        print(f"Worker lỗi: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 3
+
+
+if __name__ == "__main__":
+    sys.exit(main())
