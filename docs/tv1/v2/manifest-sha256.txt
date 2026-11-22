@@ -1,0 +1,7 @@
+﻿a9a8719fd13b2e7466d967f34668eef9fec8bb83a444fee8c9e57d5870260b5f  ban-giao-t22.md
+4bbc46c0bf0ac5d1d08943e3e6475e418991e0243e27a6a988f415eb48856d05  kiem-tra/ca-thieu-du-lieu-risk.json
+be2d0c8243dff2607c1aadd761b64e8536fb189632183d4edbf2d095d678a920  kiem-tra/check_t22.py
+0533bad3455739b0d10426c4063c8e281b03c35c7c7806a44a5fa40294a5d164  kiem-tra/ghi-chu-ca-thieu-du-lieu.md
+753731395df30abd90dabfbf0e4d706c01d2d302b534e57ac190e51b51607fc9  ma-tran-truong-ui-api.md
+4202195661fdef2693f187a017c54bcb35465d8829011d6bd9fe471d9e805b25  srs-luong-nguoi-dung-v2.md
+0abf986455cdfe4beb7b6832cef29eed48325319da9234e4c1f22d913eb7cfd8  wireframe-v2.md
