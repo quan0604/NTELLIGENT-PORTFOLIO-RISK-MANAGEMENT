@@ -1,0 +1,84 @@
+{
+  "task": "T24-IMP-1",
+  "base_sha": "f72e384741c9ee42bb153a47376990457fc70141",
+  "files": {
+    "Ke_hoach_v2/02_Dac_ta_nghiep_vu_v2.md": {
+      "sha256": "6bfc76bc96832e17580077599b58c6eaae57cf711223f4d239e01b8085dd3eae",
+      "bytes": 26945
+    },
+    "docs/tv3/v2/README.md": {
+      "sha256": "4bb6fc45efae49c44b4fc2f4fc4431561e19d9424eb47726f410736ff6ce443f",
+      "bytes": 1751
+    },
+    "docs/tv3/v2/hand-calculations.md": {
+      "sha256": "bcf19c44c94e39c204d4b352cf243b2d065a4217fc46f24e420d9401f2675e3f",
+      "bytes": 8066
+    },
+    "docs/tv3/v2/oracle.py": {
+      "sha256": "96308dd4d68f7b1b4f34fb965cf4e9005766e161a5a016ce56f891e50a6ee1aa",
+      "bytes": 27481
+    },
+    "docs/tv3/v2/fixtures/answers_v2.json": {
+      "sha256": "f3943e3e8aa6f6b13ec42906c9f04f13a375e232a135727b7a6de506a6ebb386",
+      "bytes": 18291
+    },
+    "docs/tv3/v2/fixtures/fx1_fees_tax.json": {
+      "sha256": "a05e4d4b0dddd0279a26fadb09203ff7d3651c0ea1dcc7231d0fc936644a746e",
+      "bytes": 1334
+    },
+    "docs/tv3/v2/fixtures/fx2_stock_dividend.json": {
+      "sha256": "5b7803a3ef935d809549bf7d40c97888ffa253a9680aae12d24fd3854a87f6f1",
+      "bytes": 1619
+    },
+    "docs/tv3/v2/fixtures/fx3_nav_fx.json": {
+      "sha256": "d0b992998dd23348fd9f309d9068fb3a24c7570f732d999e1f1c1bae9ae2c592",
+      "bytes": 2150
+    },
+    "docs/tv3/v2/fixtures/fx4_import.csv": {
+      "sha256": "6a48edd44d7cc0e2a49956026b961798e60bc069d3f8e1d3d45382106f4bf224",
+      "bytes": 1645
+    },
+    "docs/tv3/v2/fixtures/fx4_import.json": {
+      "sha256": "96391630e69d7f73f8b429da50f36e07ee08c83f6c6de1bbfe78ab57a1b8fefe",
+      "bytes": 1243
+    },
+    "docs/tv3/v2/fixtures/fx5_benchmark.json": {
+      "sha256": "1f435199a61b7de0c10535647997752d954c0608f7fff4e3cbfbd8f95e980e7a",
+      "bytes": 2762
+    },
+    "docs/tv3/v2/fixtures/fx6_paper.json": {
+      "sha256": "a75948e8bb168c98da08c99e1570b84866caeb6110038ee5a6cc97c42754dff1",
+      "bytes": 3715
+    },
+    "docs/tv3/v2/fixtures/fx7_alerts.json": {
+      "sha256": "13ecdac2d3304fa94ad96dbb37983cb94a3e132919700b64bf42bb858676a57a",
+      "bytes": 3800
+    }
+  },
+  "commands": {
+    "oracle_v2": {
+      "command": "python docs/tv3/v2/oracle.py",
+      "exit": 0
+    },
+    "oracle_v1": {
+      "command": "python docs/tv3/t18/oracle.py",
+      "exit": 0
+    },
+    "t03": {
+      "command": "python ../docs/hop-dong/tinh_lai_rui_ro_t03.py (from backend/)",
+      "exit": 0
+    },
+    "diff_check": {
+      "command": "git diff --check",
+      "exit": 0
+    },
+    "demo_flow": {
+      "status": "evidence-v1.0",
+      "command": "deploy/demo-flow.ps1",
+      "result": "67/67 PASS",
+      "source": "docs/tv2/trien-khai.md:176; T20 at 5320257",
+      "note": "T24 changes docs/fixtures only; rerun on T24 SHA before merge (CA-T24-03)."
+    }
+  },
+  "secrets": "no secrets, cookies, CSRF or API keys in this manifest or fixture inputs"
+}

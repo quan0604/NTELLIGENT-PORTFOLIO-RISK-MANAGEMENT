@@ -1,0 +1,39 @@
+# IPRM v2 · Fixture và oracle T24
+
+Thư mục này chứa đầu vào, lời giải tay và oracle độc lập cho FX-1 … FX-7. Không chứa mã engine/API.
+
+## Chạy
+
+```powershell
+python docs/tv3/v2/oracle.py
+python docs/tv3/v2/oracle.py --write   # chỉ sau khi đã rà hand-calculations.md
+python docs/tv3/t18/oracle.py          # oracle v1, giữ nguyên
+```
+
+`oracle.py` tính lại từ input, so từng trường với `fixtures/answers_v2.json` và thoát 0 khi đúng. Sai lệch in theo mã ca.
+
+## Bộ ca
+
+| Mã | Input | Đáp án chính |
+|---|---|---|
+| FX-1 | `fx1_fees_tax.json` | cash 86.932.500; realized 1.955.000; NAV 104.932.500 |
+| FX-2 | `fx2_stock_dividend.json` | qty 1.000; basis 16.024.000; realized 1.480.250 |
+| FX-3 | `fx3_nav_fx.json` | NAV D2 271.950.000; TWR 7,07%; D8 missing_fx |
+| FX-4 | `fx4_import.json`, `fx4_import.csv` | 30 dòng; 25 hợp lệ; 5 lỗi; reimport 0 |
+| FX-5 | `fx5_benchmark.json` | beta 1,20; TE 0,03549648; IR 0,14198591; flat/short đúng trạng thái |
+| FX-6 | `fx6_paper.json` | hạng B → C → A; A2 insufficient_cash; B2 invalid_lot_size |
+| FX-7 | `fx7_alerts.json` | 8 ca bật; W-OVER lặp bị cooldown; D3 bật lại |
+
+## Liên kết
+
+- [Đặc tả nghiệp vụ v2](../../../Ke_hoach_v2/02_Dac_ta_nghiep_vu_v2.md)
+- [Lời giải tay](hand-calculations.md)
+- [Đáp án máy đọc](fixtures/answers_v2.json)
+- [Manifest bằng chứng](evidence-manifest.json)
+
+## CA còn mở
+
+- CA-T24-01: TV2 xác nhận tên trường/0 chữ số VND trong T23.
+- CA-T24-02: rà quy chế HOSE/HNX tại ngày dựng gói.
+- CA-T24-03: chạy lại `demo-flow` 67/67 trên SHA T24 trước merge; bằng chứng v1.0 tại `5320257`.
+- CA-T24-04: T24-QAC-1 độc lập.
