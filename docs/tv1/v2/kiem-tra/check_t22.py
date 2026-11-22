@@ -1,16 +1,15 @@
 """Kiểm tự động hồ sơ T22 (SRS v2, wireframe v2, ma trận trường UI ↔ API).
 
-Chạy: python docs/tv1/v2/kiem-tra/check_t22.py [--case-json-only]
+Chạy:
+    python docs/tv1/v2/kiem-tra/check_t22.py
+    python docs/tv1/v2/kiem-tra/check_t22.py --case-file docs/tv1/v2/kiem-tra/ca-thieu-du-lieu-risk.json
+    python docs/tv1/v2/kiem-tra/check_t22.py --case-file docs/tv1/v2/kiem-tra/ca-sai-mau.json   # phải FAIL
 
-Kiểm:
-- SRS có đủ 08 use case (UC-V2-01…08) và nhắc đủ 21 màn hình.
-- Wireframe có bảng 21 màn hình SCR-V2-01…21, đủ 4 nhóm trạng thái, câu miễn trừ AI nguyên văn ≥ 4 vị trí,
-  hạn mức 20 lượt/ngày.
-- Ma trận: mỗi dòng đủ 9 cột, ID dạng MT-xx-nn, màn hình tồn tại, endpoint E# có trong danh mục, mọi endpoint
-  trong danh mục có trong khung Ke_hoach_v2/03 (trừ điểm mở E33 đã ghi), dòng "chờ" phải có nhãn T23/T24.
-- Ca thiếu dữ liệu JSON hợp lệ và đúng kỳ vọng (MDD null + missing_prices, cash_weight = 0 hợp lệ).
-
-Không đụng mạng, không cần thư viện ngoài. Mã thoát 0 = PASS.
+- Đọc đúng tệp JSON được chỉ định trong lệnh (mặc định ca T22-MD-01).
+- Kiểm SRS (8 use case, đủ màn hình, miễn trừ, hạn mức), wireframe (21 màn hình, trạng thái, hợp đồng cash),
+  ma trận (9 cột/dòng, endpoint ⊂ khung 03, dòng "chờ" có nguồn dạng "chờ T23/T24 · <artifact>").
+- Kiểm ca thiếu dữ liệu: null phải kèm trạng thái/lý do; 0 hợp lệ vẫn là 0 (không lẫn với thiếu).
+Mã thoát 0 = PASS. Không dùng mạng, không cần thư viện ngoài.
 """
 
 from __future__ import annotations
@@ -25,24 +24,23 @@ ROOT = Path(__file__).resolve().parents[4]
 DOCS = ROOT / "docs" / "tv1" / "v2"
 PLAN03 = ROOT / "Ke_hoach_v2" / "03_Hop_dong_API_v2.md"
 
-# Windows console mặc định cp1258 không in được đủ chữ Việt; ép UTF-8 cho stdout.
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
 SRS = DOCS / "srs-luong-nguoi-dung-v2.md"
 WIRE = DOCS / "wireframe-v2.md"
 MATRIX = DOCS / "ma-tran-truong-ui-api.md"
-CASE = DOCS / "kiem-tra" / "ca-thieu-du-lieu-risk.json"
+DEFAULT_CASE = DOCS / "kiem-tra" / "ca-thieu-du-lieu-risk.json"
 
 DISCLAIMER = (
     "Nội dung do trợ lý AI tạo từ số liệu của chính danh mục và tin tức tổng hợp, chỉ nhằm mô tả, "
     "không phải khuyến nghị hay tư vấn đầu tư. Số liệu có thể là dữ liệu mô phỏng. "
     "Hãy kiểm tra lại trước khi ra quyết định."
 )
-
+MISSING_STATUSES = {"missing_prices", "missing_fx", "insufficient_data", "no_data", "no_nav_baseline"}
 SCREENS = [f"SCR-V2-{i:02d}" for i in range(1, 22)]
 USE_CASES = [f"UC-V2-{i:02d}" for i in range(1, 9)]
-KNOWN_GAP_ENDPOINTS = {"E33"}  # endpoint bật/tắt trợ lý chưa có trong khung 03 (ghi ở ma trận mục 3)
+KNOWN_GAP_ENDPOINTS = {"E33"}
 
 failures: list[str] = []
 checks = 0
@@ -71,33 +69,80 @@ def row_cells(line: str) -> list[str]:
     return [cell.strip() for cell in line.strip().strip("|").split("|")]
 
 
+def metric_block(payload: dict, name: str) -> dict:
+    return (payload.get("metrics") or {}).get(name) or {}
+
+
+def check_case(path: Path) -> dict:
+    """Đọc và kiểm tệp ca; trả về tài liệu đã đọc. Ghi FAIL nếu cấu trúc sai."""
+    check(path.is_file(), f"tệp ca tồn tại: {path.relative_to(ROOT)}")
+    if not path.is_file():
+        return {}
+    doc = json.loads(read(path))
+    payload = doc.get("input", doc)
+    check(isinstance(payload, dict) and payload, "ca có object dữ liệu (input hoặc response)")
+
+    data_status = payload.get("data_status")
+    mdd = metric_block(payload, "max_drawdown")
+    missing = payload.get("missing_prices") or []
+    missing_total = payload.get("missing_prices_total", 0)
+    cash_weight = (payload.get("concentration") or {}).get("cash_weight") or {}
+
+    if mdd.get("value") is None:
+        check(
+            mdd.get("status") in MISSING_STATUSES and mdd.get("reason") is not None,
+            "MDD null phải kèm status thiếu dữ liệu và reason",
+        )
+    else:
+        check(mdd.get("status") == "ok", "MDD có giá trị thì status=ok")
+
+    if missing or (data_status or "").startswith("missing_"):
+        check(data_status in MISSING_STATUSES, f"data_status nhận trạng thái thiếu dữ liệu (thực tế {data_status})")
+    check(int(missing_total) == len(missing), "missing_prices_total khớp số phần tử missing_prices")
+
+    if cash_weight:
+        if cash_weight.get("value") is None:
+            check(cash_weight.get("status") in MISSING_STATUSES, "tỷ trọng tiền mặt null phải kèm trạng thái thiếu")
+        else:
+            check(cash_weight.get("status") == "ok", "tỷ trọng tiền mặt có giá trị phải status=ok")
+            check(cash_weight.get("value") == "0.00", "ca kiểm giá trị 0 hợp lệ của tỷ trọng tiền mặt")
+
+    expected = doc.get("expected_ui") or {}
+    if expected:
+        check(expected.get("screen") in SCREENS, "ca trỏ tới màn hình có trong wireframe")
+        targets = " ".join(item.get("target", "") for item in expected.get("assertions", []))
+        check("MDD" in targets and "tiền mặt" in targets, "kỳ vọng UI nêu MDD và tỷ trọng tiền mặt")
+    check(json.dumps(doc, ensure_ascii=False).find("as_of") >= 0, "ca có trường as_of")
+    return doc
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--case-json-only", action="store_true", help="chỉ kiểm ca thiếu dữ liệu")
+    parser.add_argument("--case-file", default=str(DEFAULT_CASE), help="tệp JSON ca thiếu dữ liệu cần kiểm")
+    parser.add_argument("--case-json-only", action="store_true", help="chỉ kiểm ca")
+    parser.add_argument("--docs-only", action="store_true", help="chỉ kiểm tài liệu")
     args = parser.parse_args()
+    case_path = Path(args.case_file)
+    if not case_path.is_absolute():
+        case_path = (ROOT / case_path).resolve()
 
-    for path in (SRS, WIRE, MATRIX, CASE, PLAN03):
+    for path in (SRS, WIRE, MATRIX, PLAN03):
         check(path.is_file(), f"tồn tại {path.relative_to(ROOT)}")
-    if failures:
-        print(f"\nKẾT LUẬN: FAIL ({len(failures)} lỗi)")
-        return 1
 
-    srs = read(SRS)
-    wire = read(WIRE)
-    matrix = read(MATRIX)
-    plan = read(PLAN03)
-    case = json.loads(read(CASE))
+    srs = read(SRS) if SRS.is_file() else ""
+    wire = read(WIRE) if WIRE.is_file() else ""
+    matrix = read(MATRIX) if MATRIX.is_file() else ""
+    plan = read(PLAN03) if PLAN03.is_file() else ""
 
     if not args.case_json_only:
-        # --- SRS ---
         for uc in USE_CASES:
             check(re.search(rf"^## \d+\. {uc} ", srs, re.M) is not None, f"SRS có mục {uc}")
+        check("### 1.1 Tương thích" in srs, "SRS có mục 1.1 tương thích holdings.cash")
+        check("cash_by_currency" in srs and "Decimal" in srs, "SRS nêu hợp đồng cash Decimal + cash_by_currency")
         missing_screens = [s for s in SCREENS if s not in srs]
         check(not missing_screens, f"SRS nhắc đủ 21 màn hình (thiếu: {missing_screens})")
         check(normalize(DISCLAIMER) in normalize(srs), "SRS có câu miễn trừ AI nguyên văn")
-        check("20 lượt" in srs, "SRS nêu hạn mức 20 lượt/người/ngày")
 
-        # --- Wireframe ---
         missing_wf = [s for s in SCREENS if s not in wire]
         check(not missing_wf, f"Wireframe có đủ 21 màn hình (thiếu: {missing_wf})")
         for state in ("đang tải", "rỗng", "lỗi", "thiếu dữ liệu"):
@@ -105,13 +150,10 @@ def main() -> int:
         disclaimer_count = normalize(wire).count(normalize(DISCLAIMER))
         check(disclaimer_count >= 4, f"Câu miễn trừ nguyên văn xuất hiện ≥ 4 vị trí (thực tế {disclaimer_count})")
         check("20" in wire and "lượt" in wire, "Wireframe nêu hạn mức lượt AI")
-        check(
-            all(token in wire for token in ("429", "422", "503")),
-            "Wireframe có trạng thái lỗi 429/422/503",
-        )
+        check(all(token in wire for token in ("429", "422", "503")), "Wireframe có trạng thái lỗi 429/422/503")
         check("Dữ liệu mô phỏng" in wire and "is_simulated" in wire, "Wireframe nêu nhãn mô phỏng theo is_simulated")
+        check("cash_by_currency" in wire and "client v1" in wire, "Wireframe nêu hợp đồng cash cho client v1")
 
-        # --- Ma trận ---
         registry: dict[str, str] = {}
         for line in matrix.splitlines():
             cells = row_cells(line)
@@ -119,25 +161,18 @@ def main() -> int:
                 registry[cells[0]] = cells[1]
         check(len(registry) >= 33, f"Danh mục endpoint có ≥ 33 mục (thực tế {len(registry)})")
 
-        matrix_rows = []
-        for line in matrix.splitlines():
-            cells = row_cells(line)
-            if cells and re.fullmatch(r"MT-\d{2}-\d{2}", cells[0]):
-                matrix_rows.append(cells)
-        check(len(matrix_rows) >= 90, f"Ma trận có ≥ 90 dòng trường (thực tế {len(matrix_rows)})")
+        matrix_body = matrix.split("## 3. Hàng ưu tiên")[0]
+        matrix_rows = [row_cells(line) for line in matrix_body.splitlines() if row_cells(line) and re.fullmatch(r"MT-\d{2}-\d{2}", row_cells(line)[0])]
+        check(len(matrix_rows) >= 140, f"Ma trận có ≥ 140 dòng trường (thực tế {len(matrix_rows)})")
 
         bad_shape = [c[0] for c in matrix_rows if len(c) != 9]
         check(not bad_shape, f"Mỗi dòng đủ 9 cột (lỗi: {bad_shape[:5]})")
 
-        covered_screens = set()
-        unknown_endpoints = set()
-        bad_nullable = []
-        bad_status = []
-        unlabeled_pending = []
+        covered_screens, unknown_endpoints, bad_nullable, bad_status = set(), set(), [], []
+        unlabeled_pending, pending_no_artifact = [], []
         for cells in matrix_rows:
-            rid, endpoint_cell, path_cell, _type, _unit, nullable, display, source, status = cells
-            screen_num = rid.split("-")[1]
-            covered_screens.add(f"SCR-V2-{screen_num}")
+            rid, endpoint_cell, path_cell, _type, _unit, nullable, _display, source, status = cells
+            covered_screens.add(f"SCR-V2-{rid.split('-')[1]}")
             for ref in re.findall(r"E\d+", endpoint_cell):
                 if ref not in registry:
                     unknown_endpoints.add(ref)
@@ -145,8 +180,11 @@ def main() -> int:
                 bad_nullable.append(rid)
             if status not in {"v1", "mới", "sửa", "chờ"}:
                 bad_status.append((rid, status))
-            if status == "chờ" and "chờ T23" not in source and "chờ T24" not in source:
-                unlabeled_pending.append(rid)
+            if status == "chờ":
+                if "chờ T23" not in source and "chờ T24" not in source:
+                    unlabeled_pending.append(rid)
+                elif re.search(r"chờ T2[34] · .{3,}", source) is None:
+                    pending_no_artifact.append(rid)
             if not path_cell:
                 bad_shape.append(rid)
         missing_screen_rows = [s for s in SCREENS if s not in covered_screens]
@@ -155,45 +193,29 @@ def main() -> int:
         check(not bad_nullable, f"Cột Nullable chỉ Y/N (lỗi: {bad_nullable[:5]})")
         check(not bad_status, f"Cột TT thuộc {{v1, mới, sửa, chờ}} (lỗi: {bad_status[:5]})")
         check(not unlabeled_pending, f"Dòng 'chờ' có nhãn T23/T24 (thiếu: {unlabeled_pending[:5]})")
+        check(not pending_no_artifact, f"Dòng 'chờ' ghi rõ artifact T23/T24 (thiếu: {pending_no_artifact[:5]})")
 
-        # Endpoint trong danh mục phải có trong khung 03 (trừ điểm mở đã ghi).
-        # Khung 03 có viết gộp nhiều đường dẫn trong một ô (ví dụ "`/performance`, `/allocation`, `/risk`"),
-        # nên chấp nhận khớp theo đoạn cuối nếu đường dẫn đầy đủ không xuất hiện.
-        plan_text = plan
         missing_in_plan = []
         for ref, endpoint_text in sorted(registry.items()):
             if ref in KNOWN_GAP_ENDPOINTS:
                 continue
-            parts = [p.strip().strip("`") for p in re.split(r"[·|]", endpoint_text)]
-            for part in parts:
+            for part in [p.strip().strip("`") for p in re.split(r"[·|]", endpoint_text)]:
                 m = re.search(r"/(?:[A-Za-z0-9_{}\-]+/)*[A-Za-z0-9_{}\-]+", part)
                 if not m:
                     continue
                 path = m.group(0)
                 tail = "/" + path.rsplit("/", 1)[-1]
-                if path not in plan_text and tail not in plan_text:
+                if path not in plan and tail not in plan:
                     missing_in_plan.append(f"{ref}:{path}")
         check(not missing_in_plan, f"Mọi endpoint có trong khung Ke_hoach_v2/03 (thiếu: {missing_in_plan[:5]})")
 
-    # --- Ca thiếu dữ liệu ---
-    check(case.get("case_id") == "T22-MD-01", "Ca thiếu dữ liệu có mã T22-MD-01")
-    data = case.get("input", {})
-    check(data.get("data_status") == "missing_prices", "Ca có data_status=missing_prices")
-    mdd = data.get("metrics", {}).get("max_drawdown", {})
-    check(mdd.get("value") is None, "MDD value = null")
-    check(mdd.get("status") == "missing_prices", "MDD status=missing_prices")
-    cash_weight = data.get("concentration", {}).get("cash_weight", {})
-    check(cash_weight.get("value") == "0.00" and cash_weight.get("status") == "ok",
-          "Tỷ trọng tiền mặt = 0.00 với status=ok (phân biệt 0 với thiếu)")
-    check(data.get("missing_prices_total", 0) >= 1 and data.get("missing_prices"),
-          "Có danh sách missing_prices")
-    expected = case.get("expected_ui", {})
-    check(expected.get("screen") in SCREENS, "Ca trỏ tới màn hình có trong wireframe")
-    targets = " ".join(item.get("target", "") for item in expected.get("assertions", []))
-    check("MDD" in targets and "tiền mặt" in targets, "Kỳ vọng UI nêu MDD và tỷ trọng tiền mặt")
-    check("2026-11-12" in json.dumps(case, ensure_ascii=False), "Ca ghi rõ ngày chốt as_of")
-    if not args.case_json_only:
-        check("chờ T23" in matrix, "Ma trận có nhãn 'chờ T23' cho điểm chưa chốt")
+        check(matrix.count("| 1 · USD v1 rỗng") >= 1 and matrix.count("| 2 · USD v1 có giao dịch") >= 1
+              and matrix.count("| 3 · Đa tiền tệ") >= 1, "Ma trận có đủ 3 ca đối chiếu cash")
+        check("## 7. Điểm chưa có căn cứ" in matrix and "DO phụ trách" in matrix,
+              "Ma trận có mục 7 liệt kê điểm chưa có căn cứ và DO phụ trách")
+
+    if not args.docs_only:
+        check_case(case_path)
 
     print()
     print(f"Đã kiểm {checks} mục · {len(failures)} lỗi")

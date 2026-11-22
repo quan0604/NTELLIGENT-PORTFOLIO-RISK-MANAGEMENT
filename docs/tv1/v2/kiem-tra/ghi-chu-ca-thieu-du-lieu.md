@@ -1,7 +1,7 @@
 # Ca thiếu dữ liệu T22-MD-01 · đối chiếu wireframe
 
-**Mục đích.** Chứng minh quy ước “—” (chưa có số liệu) khác `0` (giá trị thật) và nhãn “Dữ liệu mô phỏng”
-được mô tả nhất quán giữa hợp đồng API, ma trận trường và wireframe.
+**Mục đích.** Chứng minh quy ước “—” (chưa có số liệu) khác `0` (giá trị thật), nhãn “Dữ liệu mô phỏng” và
+`as_of` được mô tả nhất quán giữa hợp đồng API, ma trận trường và wireframe.
 
 **Đầu vào.** `ca-thieu-du-lieu-risk.json` (trường `input`) — trích từ bộ ví dụ hợp đồng v1
 `docs/hop-dong/mau/rui-ro.json`, ca *“Thiếu một giá làm data_status là missing_prices”*.
@@ -21,16 +21,25 @@ bằng ví dụ v2 cùng tình huống, giữ nguyên `expected_ui`.
 | Nguồn giá | `price_source=fixture` | “Bộ dữ liệu mẫu” |
 
 **Ánh xạ ma trận trường.** `MT-05-03` (MDD), `MT-05-01` (Volatility), `MT-05-04` (tập trung vốn),
-`MT-05-08` (thiếu tỷ giá — ca này chưa có), `MT-03-19` (danh sách thiếu giá), `MT-04-15` (nhãn mô phỏng).
+`MT-03-19` (danh sách thiếu giá), `MT-04-15` (nhãn mô phỏng).
 
-**Cách tái hiện (khi có API).**
+## Cách chạy (checker đọc đúng tệp trong lệnh)
 
 ```powershell
-# 1) Lấy phản hồi risk của danh mục có giá thiếu
-curl.exe -sk "https://localhost:8444/api/v1/portfolios/<id>/risk?period=1M&as_of=2026-11-12" -o risk.json
-# 2) So khớp các khẳng định trong ca
-python docs/tv1/v2/kiem-tra/check_t22.py --case-json-only
+python docs/tv1/v2/kiem-tra/check_t22.py
+python docs/tv1/v2/kiem-tra/check_t22.py --case-file docs/tv1/v2/kiem-tra/ca-thieu-du-lieu-risk.json
+python docs/tv1/v2/kiem-tra/check_t22.py --case-file docs/tv1/v2/kiem-tra/ca-sai-mau.json   # phải FAIL
 ```
 
-`check_t22.py` kiểm cấu trúc ca (JSON hợp lệ, `data_status=missing_prices`, `max_drawdown.value=null`,
-`missing_prices_total ≥ 1`, `cash_weight.status=ok`) và sự có mặt của các nhãn tương ứng trong wireframe.
+- `--case-file` đọc JSON tại đúng đường dẫn được chỉ định (không hard-code ca).
+- Chạy với `ca-sai-mau.json` (null nhưng `status=ok`, `missing_prices_total` sai) phải thoát **1** và nêu đúng
+  bốn lỗi; dùng làm chứng minh checker không “pass rỗng”.
+- Khi có ví dụ T23: trỏ `--case-file` vào tệp T23 tương ứng (ví dụ `docs/hop-dong/mau/rui-ro.json` của bản
+  2.0.0) và giữ nguyên `--expected` tinh thần của `expected_ui`.
+
+**Cách tái hiện với API (khi có stack v2).**
+
+```powershell
+curl.exe -sk "https://localhost:8444/api/v1/portfolios/<id>/risk?period=1M&as_of=2026-11-12" -o risk.json
+python docs/tv1/v2/kiem-tra/check_t22.py --case-file risk.json
+```

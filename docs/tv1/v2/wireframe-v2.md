@@ -109,7 +109,11 @@
 ```
 - Cột bắt buộc: **Sàn**, **Tiền**, **Tỷ giá**, **GT quy đổi**, **Lãi do giá**, **Lãi do tỷ giá**; cột T+2 chỉ
   hiển thị thông tin (không ảnh hưởng số dư).
-- Tiền mặt trình bày **theo từng loại tiền**, kèm dòng tổng quy đổi về tiền cơ sở.
+- Tiền mặt trình bày **theo từng loại tiền** (`cash_by_currency[]`), kèm dòng tổng quy đổi về tiền cơ sở.
+- **Hợp đồng `cash` (T22-IMP-2):** UI v2 đọc chi tiết từ `cash_by_currency[]`; `holdings.cash` là số Decimal quy
+  đổi về tiền cơ sở, giữ cho client v1 đọc trực tiếp. Thêm `cash_amount` riêng **không** đủ tương thích nếu
+  `cash` đổi thành mảng — chờ T23 chốt (SRS mục 1.1). Ba ca hiển thị: rỗng (`0,00 USD`, không “—”); có giao dịch
+  (`498,00 USD`); đa tiền tệ (từng loại tiền + tổng quy đổi kèm tỷ giá).
 - Trạng thái: chưa có giao dịch (rỗng + CTA), thiếu giá (`price=null` → “—” + `as_of` gần nhất), thiếu tỷ giá
   (`missing_fx` → “—” + cặp/ngày), NAV 0 (bảng rỗng + lý do “NAV bằng 0 tại ngày chốt”), lỗi tải (banner).
 - Ma trận trường: MT-03-xx.

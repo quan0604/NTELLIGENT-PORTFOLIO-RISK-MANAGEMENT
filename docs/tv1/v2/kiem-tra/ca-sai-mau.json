@@ -1,0 +1,52 @@
+{
+  "case_id": "T22-MD-BAD",
+  "title": "Ca SAI có chủ đích: null nhưng ghi status=ok (checker phải FAIL)",
+  "source": {
+    "file": "docs/tv1/v2/kiem-tra/ca-thieu-du-lieu-risk.json",
+    "note": "Bản sao sửa hỏng để chứng minh checker bắt được lỗi: MDD null nhưng status=ok, không có reason; tỷ trọng tiền mặt null nhưng status=ok; missing_prices_total không khớp."
+  },
+  "request": {
+    "method": "GET",
+    "endpoint": "/portfolios/{id}/risk",
+    "query": {
+      "period": "1M",
+      "as_of": "2026-11-12"
+    }
+  },
+  "input": {
+    "as_of": "2026-11-12",
+    "period": {
+      "type": "1M",
+      "start": "2026-10-13",
+      "end": "2026-11-12"
+    },
+    "price_source": "fixture",
+    "is_simulated": true,
+    "data_status": "ok",
+    "data_reason": null,
+    "metrics": {
+      "max_drawdown": {
+        "value": null,
+        "unit": "percent",
+        "status": "ok",
+        "reason": null,
+        "observations": 20
+      }
+    },
+    "concentration": {
+      "cash_weight": {
+        "value": null,
+        "unit": "percent",
+        "status": "ok",
+        "reason": null
+      }
+    },
+    "missing_prices": [
+      {
+        "symbol": "AAA",
+        "date": "2026-11-02"
+      }
+    ],
+    "missing_prices_total": 3
+  }
+}

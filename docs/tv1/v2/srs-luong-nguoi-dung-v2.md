@@ -88,8 +88,35 @@ danh mục tạo ở v1 giữ USD. Khóa đổi tiền cơ sở sau giao dịch 
 **Tiêu chí nghiệm thu (T27 kiểm).** Tạo danh mục VND → nhãn tiền VND; nạp VND; mua mã HOSE có phí/thuế đúng
 FX-1; thử đổi tiền cơ sở sau giao dịch → bị chặn và có thông báo; danh mục v1 (USD) hiển thị y hệt v1.0 (FX-0).
 
-**Chờ T23/T24.** Mã lỗi `base_currency_locked`; `kind` trong `POST /portfolios`; cấu trúc `cash[]` và
-`cash_amount` deprecated (`03` mục 1); quy tắc lô/bước giá và biểu phí của FX-1.
+**Chờ T23/T24.** Mã lỗi `base_currency_locked`; `kind` trong `POST /portfolios`; **hình dạng `cash`** (xem 1.1);
+quy tắc lô/bước giá và biểu phí của FX-1.
+
+### 1.1 Tương thích `holdings.cash` với client v1 (phát hiện T22-IMP-2)
+
+**Sự thật hợp đồng v1.** Client v1 đọc `holdings.cash` **trực tiếp như một số Decimal** (`cash: "498.00"`), không
+đọc qua trường phụ. Vì vậy thêm một trường `cash_amount` riêng **không giữ được tương thích** nếu `cash` bị đổi
+thành mảng: client v1 vẫn đọc `cash`, nhận mảng và hỏng. Mô tả cũ ở ma trận (`MT-03-05`, “`cash_amount` deprecated”)
+là **sai** và đã được sửa ở IMP-2.
+
+**Ba phương án để TV2 chốt ở T23.**
+
+| Phương án | Hình dạng `holdings` | Tương thích client v1 | Ghi chú |
+| --- | --- | --- | --- |
+| **A (TV1 khuyến nghị)** | Giữ `cash` là **Decimal, tiền mặt quy đổi về tiền cơ sở**; thêm `cash_by_currency[{currency, amount}]` | **Có** (chỉ thêm trường) | Danh mục một tiền tệ: `cash` = chính số tiền đó; đa tiền tệ: `cash` = tổng quy đổi, chi tiết ở `cash_by_currency` |
+| B | `cash` thành **mảng** `cash[]` ở mọi danh mục | **Không** (breaking) | Phải bump hợp đồng 2.0 và tuyên bố dừng client v1; cần quyết định của DO TV2/Leader |
+| C | `cash` thành **object** `{amount, currency}` | **Không** (breaking) | Như B, không có lợi thêm so với A |
+
+**Ba ca đối chiếu bắt buộc** (dùng cho ma trận mục 6, test T26 và Playwright T27):
+
+| Ca | Dữ liệu | Kỳ vọng client v1 | Kỳ vọng UI v2 |
+| --- | --- | --- | --- |
+| 1 · USD v1 rỗng | `cash="0.00"`, `cash_by_currency=[{USD,"0.00"}]` | Đọc được `0.00` (không lỗi kiểu) | Hiện `0,00 USD` — **không** “—”; tổng quy đổi `0,00 USD` |
+| 2 · USD v1 có giao dịch | `cash="498.00"`, `cash_by_currency=[{USD,"498.00"}]` | Đọc được `498.00` | Hiện `498,00 USD`; nếu thêm VND thì tổng quy đổi hiện theo tỷ giá |
+| 3 · Danh mục đa tiền tệ | `cash` = tổng quy đổi (phương án A) hoặc mảng (phương án B); `cash_by_currency=[{VND,…},{USD,…}]` | Theo A: đọc được số tổng quy đổi; theo B: **không** đọc được | Hiện từng loại tiền + dòng tổng quy đổi; ghi `as_of` và tỷ giá dùng để quy đổi |
+
+Trạng thái: **chờ T23** (TV2 chốt phương án và ví dụ `holdings.json`); khi có, cập nhật `MT-03-02…06`,
+`MT-04-04` và thêm ca Playwright đối chiếu ba ca trên.
+
 
 ## 2. UC-V2-02 · Nhập sao kê CSV/XLSX, xem trước, xác nhận, kết quả
 
