@@ -1,4 +1,4 @@
-"""Kiểm hai mốc T21 trong Markdown, DOCX, PPTX và PDF dự thảo (T19-IMP-2 chốt bản xuất).
+"""Kiểm hai mốc T21 trong Markdown, DOCX, PPTX và PDF chính thức (T19-IMP-2 chốt bản xuất).
 
 - Markdown: cả bốn tài liệu.
 - DOCX/PPTX: trích toàn bộ text (đoạn, bảng, notes).
@@ -36,7 +36,7 @@ def main() -> int:
     for name in ("srs-va-so-do.md", "phu-luc-so-do-ky-thuat.md", "khung-bao-cao-va-slide.md", "kich-ban-bao-ve.md"):
         check(f"markdown {name}", (DOCS / name).read_text(encoding="utf-8"))
 
-    docx_path = EXPORTS / "T19-BAO-CAO-du-thao.docx"
+    docx_path = EXPORTS / "T19-BAO-CAO.docx"
     doc = Document(docx_path)
     parts = [p.text for p in doc.paragraphs]
     for table in doc.tables:
@@ -46,7 +46,7 @@ def main() -> int:
     check("DOCX báo cáo (toàn văn)", "\n".join(parts))
     check("DOCX bìa", "\n".join(p.text for p in doc.paragraphs[:6]))
 
-    pptx_path = EXPORTS / "T19-SLIDE-12-du-thao.pptx"
+    pptx_path = EXPORTS / "T19-SLIDE-12.pptx"
     prs = Presentation(pptx_path)
     slide1 = []
     all_text = []
@@ -61,7 +61,7 @@ def main() -> int:
     check("PPTX (toàn bộ)", "\n".join(all_text))
     check("PPTX slide 1", "\n".join(slide1))
 
-    for pdf_name in ("T19-BAO-CAO-du-thao.pdf", "T19-SLIDE-12-du-thao.pdf"):
+    for pdf_name in ("T19-BAO-CAO.pdf", "T19-SLIDE-12.pdf"):
         pdf = EXPORTS / pdf_name
         data = pdf.read_bytes()
         found = {"source": False, "qa": False}

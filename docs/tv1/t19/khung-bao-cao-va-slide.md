@@ -1,7 +1,7 @@
 # T19 · Khung báo cáo, slide và nguồn bằng chứng
 
 **Đầu vào T19.** [Ứng viên G5 iprm-submission-71b66e0.zip](https://chatgpt.com/library?file_id=libfile_6ee07820881081918b7dc020e61a25d2&account_id=personal), `VERSION` commit `71b66e0f3cfff3e1599c7bd8665b5d219cc9d377`, SHA-256 `f835362e48e55fbd076a330325ffe58a779fe8a0331619c725e2377779eae3bd`. Manifest 355/355 tệp và 2/2 checksum khớp.
-**T19-QAC-1.** Các bước cần hệ thống đang BLOCKED trước khi Compose khởi chạy. [Log build](https://chatgpt.com/library?file_id=libfile_2e448df07f748191a0b40a792cc91978&account_id=personal).
+**Ứng viên G5.** Leader chấp nhận build sạch: exit 0 sau 88 giây, 5/5 dịch vụ healthy, migrate exit 0 tại `0005_login_attempts`. TV1 xác nhận HTTPS 200 trên máy dựng. **T19-QAC-1** chờ seed và diễn tập đủ ba vai.
 
 **Bằng chứng thực nghiệm.** Gói **G4** do Leader xác nhận: `iprm-submission-8eee6c1.zip` — 1.531.708 byte, 341 tệp,
 SHA-256 `f73f1aefc0c4752457db8308de9d00e10d7024d5e9ba4734b80602ecda0a77ed`, manifest `6cb52dde…a36e0b`,
@@ -28,7 +28,7 @@ bằng chứng dưới đây; (5) log/trace đã khử bí mật; (6) [kịch b�
 
 | Mã | Nội dung | Giá trị đã chốt | Đường dẫn/nguồn |
 |---|---|---|---|
-| B01 | Ứng viên G5 | `iprm-submission-71b66e0.zip`, `VERSION` `71b66e0f3cfff3e1599c7bd8665b5d219cc9d377`, SHA-256 `f835362e48e55fbd076a330325ffe58a779fe8a0331619c725e2377779eae3bd`, manifest 355/355, checksum 2/2 | [ZIP](https://chatgpt.com/library?file_id=libfile_6ee07820881081918b7dc020e61a25d2&account_id=personal), [build BLOCKED](https://chatgpt.com/library?file_id=libfile_2e448df07f748191a0b40a792cc91978&account_id=personal) |
+| B01 | Ứng viên G5 | `iprm-submission-71b66e0.zip`, `VERSION` `71b66e0f3cfff3e1599c7bd8665b5d219cc9d377`, SHA-256 `f835362e48e55fbd076a330325ffe58a779fe8a0331619c725e2377779eae3bd`, manifest 355/355, checksum 2/2 | [ZIP](https://chatgpt.com/library?file_id=libfile_6ee07820881081918b7dc020e61a25d2&account_id=personal), build sạch exit 0 (88 giây), 5/5 healthy, migrate exit 0 (xác nhận Leader) |
 | B02 | Playwright trên G4 | 14/14 mỗi lượt (Risk 8, Portfolio 4, Access 2), 0 fail, 0 skip; tiêu chí 13 a–f PASS | Báo cáo T16-IMP-3 (kèm `r1/`, `r2/`) |
 | B03 | Dashboard G4 | 19/10 kỳ `ALL`: NAV 1.018,00 USD, TWR +1,80%, AAPL 51,08%, tiền mặt 48,92% (API `1018.00 / 1.80 / 51.08 / 48.92`); 15/10: `1003.00 / 0.30 / 50.35 / 49.65` | Ảnh `docs/tv1/hinh-anh/g4-dashboard-1910.png`, `ui-api.json` lượt chụp T19 |
 | B04 | Risk G4 | 15/10: MDD 0,50%, Volatility/Sharpe — (2 quan sát); 21 mã: 20/21, ngành Chưa phân loại 4,76% | Ảnh `g4-risk-1510.png`, `g4-risk-21-ma.png` |
@@ -59,7 +59,7 @@ HTTP luôn tách riêng; mỗi số kèm `as_of` và kỳ tính khi áp dụng.
 | 9 | Phép tính đối chiếu | MDD 100 → 120 → 90 ⇒ 25,00%; cùng kỳ, cùng `as_of`, engine = API = UI | H-05 + bảng 3 dòng | TV3 | 8:20–9:40 | 80 |
 | 10 | Kết quả T18 bốn lớp | Khối IMP tổng hợp: **104/104 phép** đối chiếu trên **Dashboard và Risk** (26/ca × 4 ca); **76/76 phép engine ↔ API** ghi một lần; **UI 4/4 ca**. QA S2: 219/219 engine, 219/219 API, 63/63 ô UI (+15/15); QA S3: 11/11, 11/11, 18/18. **QĐ-9: ngưỡng 20 giây chỉ áp cho engine**; HTTP ghi riêng — IMP 7,158995 s / 18,586347 s; QA 6,346352 s / 17,319476 s | Bảng B05–B08 | TV3 | 9:40–11:00 | 80 |
 | 11 | Giới hạn | Dữ liệu mô phỏng 5 phiên; một tiền tệ; cần ≥ 20 quan sát; không dùng giá sau `as_of` | Danh sách gạch đầu dòng | TV1 | 11:00–11:30 | 30 |
-| 12 | Tổng kết | Bằng chứng G4/T18/T21, các bước chạy G5 đang chờ Docker, hướng phát triển | 3 ảnh tổng hợp | TV1 | 11:30–12:00 | 30 |
+| 12 | Tổng kết | Bằng chứng G4/T18/T21, build sạch G5 đã đạt và diễn tập đang chờ, hướng phát triển | 3 ảnh tổng hợp | TV1 | 11:30–12:00 | 30 |
 
 **Tổng theo người:** TV1 **6:20** (slide 1–5 và 11–12: 45+55+60+80+80+30+30 = 380 giây) · TV2 **3:00** (slide 6–8: 90+60+30 = 180 giây) · TV3 **2:40** (slide 9–10: 80+80 = 160 giây) · **tổng 720 giây = 12:00**. Slide 6 là 90 giây.
 **Nguyên tắc.** Mỗi slide một ý; số trên slide trùng bảng nguồn B03–B08; ảnh là ảnh chụp từ G4 và đã rà bí mật; không đưa

@@ -1,7 +1,7 @@
 # T19 · Kịch bản bảo vệ 12 phút
 
 **Đầu vào T19.** [Ứng viên G5 iprm-submission-71b66e0.zip](https://chatgpt.com/library?file_id=libfile_6ee07820881081918b7dc020e61a25d2&account_id=personal), `VERSION` commit `71b66e0f3cfff3e1599c7bd8665b5d219cc9d377`, SHA-256 `f835362e48e55fbd076a330325ffe58a779fe8a0331619c725e2377779eae3bd`. Manifest 355/355 tệp và 2/2 checksum khớp.
-**T19-QAC-1.** Các bước cần hệ thống đang BLOCKED trước khi Compose khởi chạy. [Log build](https://chatgpt.com/library?file_id=libfile_2e448df07f748191a0b40a792cc91978&account_id=personal).
+**Ứng viên G5.** Leader chấp nhận build sạch: exit 0 sau 88 giây, 5/5 dịch vụ healthy, migrate exit 0 tại `0005_login_attempts`. TV1 xác nhận HTTPS 200 trên máy dựng. **T19-QAC-1** chờ seed và diễn tập đủ ba vai.
 Ảnh, kết quả Dashboard/Risk và kết quả kiểm thử có nhãn G4 được ghi từ lượt G4. Số đối chiếu T18 và kết quả QA T21 theo các nguồn đã dẫn.
 **Nguồn số** T18 IMP `tv3/t18-doi-chieu @ 8041814` và T18-QAC-1 (S2/S3).
 **T21 nguồn** `326265dac9c0e3f7a8587090cb8570a950cbce6c`. **T21-QAC-1 PASS kỹ thuật có ghi chú** trên SHA phát hành này theo [verdict DO TV2](https://chatgpt.com/library?file_id=libfile_b2a81574aa888191a950db23c9119dd3&account_id=personal). Lượt QA độc lập vòng 2 đạt tại `c53b20fda39c3604eff403772ff39a0bacc26f8b`.
@@ -24,7 +24,7 @@ chiếu bốn lớp (8:20–11:00). Tổng 12:00; thời gian chuyển màn hìn
 
 | Mốc | Người | Thao tác màn hình | Nội dung nói (ý chính + số) | Nguồn |
 |---|---|---|---|---|
-| 0:00–0:45 | TV1 | Slide 1 | Chào hội đồng; phạm vi USD, cổ phiếu Mỹ/ETF/ETF vàng, giá đóng cửa XNYS; giới thiệu ứng viên G5 `71b66e0` (355 tệp) và các bước chạy đang chờ Docker | B01 |
+| 0:00–0:45 | TV1 | Slide 1 | Chào hội đồng; phạm vi USD, cổ phiếu Mỹ/ETF/ETF vàng, giá đóng cửa XNYS; giới thiệu ứng viên G5 `71b66e0` (355 tệp) và kết quả build sạch | B01 |
 | 0:45–1:40 | TV1 | Slide 2 | Bốn tác nhân; khác biệt **hồ sơ rủi ro tự khai** (UC-03) và **rủi ro danh mục tính từ dữ liệu** (UC-07); sổ chỉ thêm, không sửa lịch sử | SRS mục 1–2 |
 | 1:40–2:40 | TV1 | Đăng nhập → danh mục → nạp → mua AAPL → lịch sử, nắm giữ | Tiền mặt 498,00 USD; 5 cổ phần; giá vốn 100,40 USD/cổ phần; nhấn mạnh đây là giao dịch đã thực hiện, ghi một lần | B02 |
 | 2:40–4:00 | TV1 | Dashboard, kỳ **Tất cả** | Chốt **19/10/2026**: NAV **1.018,00 USD**, TWR **+1,80%**, AAPL **51,08%**, tiền mặt **48,92%**; đối chiếu API cùng `as_of` và kỳ | B03 |
@@ -35,7 +35,7 @@ chiếu bốn lớp (8:20–11:00). Tổng 12:00; thời gian chuyển màn hìn
 | 8:20–9:40 | TV3 | Slide phép tính | MDD: đỉnh **100 → 120 → 120**, đáy **90** ⇒ `(120 − 90) / 120 = 25,00%`; cùng kỳ và cùng `as_of`, engine = API = UI; nêu ca thiếu giá chọn 05/10 trên kho còn giá đến 16/11: kết quả không dùng giá sau ngày chốt | T21 mục 5,7; fixture `max_drawdown.json` |
 | 9:40–11:00 | TV3 | Slide T18 | **IMP**: 104/104 là tổng phép đối chiếu trên **Dashboard và Risk** (26/ca × 4 ca), UI IMP **4/4 ca**, 76/76 check engine/API; **QA S2**: 219/219 engine, 219/219 API, 63/63 ô UI (15/15 trở lại FULL); **QA S3**: GAP-CHOT `as_of=2026-10-05` HTTP 200, 11/11 engine, 11/11 API, 18/18 ô Risk UI, kho 224 dòng (90 dòng sau 05/10). **QĐ-9 tách riêng theo nguồn và loại thời gian:** IMP engine **7,158995 s** / HTTP **18,586347 s**; QA độc lập engine **6,346352 s** (≤ 20 s) / HTTP **17,319476 s** | B05–B08 |
 | 11:00–11:30 | TV1 | Slide giới hạn | Dữ liệu mô phỏng 5 phiên; một tiền tệ; cần ≥ 20 quan sát; không dùng giá sau `as_of`; không tư vấn đầu tư | SRS mục 1, 4 |
-| 11:30–12:00 | TV1 | Slide tổng kết | Tóm tắt bằng chứng UI/API và bảo mật từ các lượt đã chạy. ZIP G5 đã qua kiểm toàn vẹn. Build và demo G5 chờ Docker; hướng phát triển: đa tiền tệ, nguồn giá thật, báo cáo theo thời gian; cảm ơn | B01–B09 |
+| 11:30–12:00 | TV1 | Slide tổng kết | Tóm tắt bằng chứng UI/API và bảo mật từ các lượt đã chạy. ZIP G5 đã qua kiểm toàn vẹn. G5 đạt build sạch và đang chờ diễn tập; hướng phát triển: đa tiền tệ, nguồn giá thật, báo cáo theo thời gian; cảm ơn | B01–B09 |
 
 **Phân bổ thời gian (chốt):** TV1 **6:20** (slide 1–5, 11–12: 45+55+60+80+80+30+30 giây) · TV2 **3:00** (slide 6–8: 90+60+30 giây, slide 6 là 90 giây) · TV3 **2:40** (slide 9–10: 80+80 giây) · **tổng 720 giây = 12:00**. Không có phần đệm riêng: thời gian chuyển màn hình nằm trong từng mốc.
 
@@ -70,7 +70,7 @@ chiếu bốn lớp (8:20–11:00). Tổng 12:00; thời gian chuyển màn hìn
 | NAV bằng 0 thì sao? | Không có mẫu số hợp lệ: hai bảng rỗng, thông báo “NAV bằng 0 tại ngày chốt”, MDD và tương quan `no_data`. |
 | Vì sao có hai bộ số T18? | IMPLEMENT kiểm bốn lớp để phát triển; QA độc lập kiểm lại bằng bộ ca riêng (S2/S3); báo cáo tách rõ hai nguồn. |
 | Thời gian QĐ-9 đo thế nào? | 500 giao dịch × 1.260 phiên × 3 mã; đo engine trực tiếp và HTTP riêng, lấy trung vị; ngưỡng ≤ 20 s. |
-| Kiểm thử tái lập được không? | Lượt G4 ghi 82 test frontend và 14 ca Playwright. Lượt G5 dùng project Compose và volume sạch theo README, hiện chờ Docker. |
+| Kiểm thử tái lập được không? | Lượt G4 ghi 82 test frontend và 14 ca Playwright. Lượt G5 dùng project Compose và volume sạch theo README, đã build sạch, diễn tập đang chờ. |
 
 ## 6. Biên bản diễn tập (T19-QAC-1 điền)
 

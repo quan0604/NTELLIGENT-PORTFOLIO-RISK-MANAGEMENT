@@ -1,7 +1,7 @@
 # T19 · Phụ lục sơ đồ kỹ thuật
 
 **Đầu vào T19.** [Ứng viên G5 iprm-submission-71b66e0.zip](https://chatgpt.com/library?file_id=libfile_6ee07820881081918b7dc020e61a25d2&account_id=personal), `VERSION` commit `71b66e0f3cfff3e1599c7bd8665b5d219cc9d377`, SHA-256 `f835362e48e55fbd076a330325ffe58a779fe8a0331619c725e2377779eae3bd`. Manifest 355/355 tệp và 2/2 checksum khớp.
-**T19-QAC-1.** Các bước cần hệ thống đang BLOCKED trước khi Compose khởi chạy. [Log build](https://chatgpt.com/library?file_id=libfile_2e448df07f748191a0b40a792cc91978&account_id=personal).
+**Ứng viên G5.** Leader chấp nhận build sạch: exit 0 sau 88 giây, 5/5 dịch vụ healthy, migrate exit 0 tại `0005_login_attempts`. TV1 xác nhận HTTPS 200 trên máy dựng. **T19-QAC-1** chờ seed và diễn tập đủ ba vai.
 
 Sơ đồ trích từ hồ sơ TV2 tại `docs/tv2/architecture.md` và `docs/tv2/erd.md` của **gói G4** (Leader xác nhận):
 `iprm-submission-8eee6c1.zip` — SHA-256 `f73f1aefc0c4752457db8308de9d00e10d7024d5e9ba4734b80602ecda0a77ed`,
