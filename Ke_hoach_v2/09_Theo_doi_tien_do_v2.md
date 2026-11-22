@@ -1,0 +1,39 @@
+# Theo dõi tiến độ IPRM v2
+
+Bảng này chỉ được cập nhật bằng PR chốt riêng ở cuối mỗi đợt. Không sửa bảng trong PR của task.
+
+**Trạng thái:** Chưa bắt đầu · Đang làm · Chờ kiểm tra · Hoàn thành · Bị chặn.
+
+**Ngày khởi động:** chờ Chủ dự án chốt (D-V2-05).
+
+| Task | Nội dung | Chủ | Kiểm | Tuần | Phụ thuộc | Hạng mục | Trạng thái | Minh chứng hoặc vướng mắc |
+|---|---|---|---|---|---|---|---|---|
+| [T22](05_Task_TV1_Giao_dien_v2.md#t22) | Đặc tả luồng và wireframe v2 | TV1 | TV3 | 2 | T23, T24 | E1–E9 | Chưa bắt đầu | |
+| [T23](06_Task_TV2_Backend_v2.md#t23) | Kiến trúc, schema, hợp đồng API v2, khung `worker` và CI | TV2 | TV1 | 2 | T22, T24 | E1–E9 | Chưa bắt đầu | |
+| [T24](07_Task_TV3_Du_lieu_Thuat_toan_v2.md#t24) | Đặc tả nghiệp vụ v2, fixture FX-1…7, oracle v2 | TV3 | TV2 | 2 | T23 | E1–E8 | Chưa bắt đầu | |
+| [T25](07_Task_TV3_Du_lieu_Thuat_toan_v2.md#t25) | Engine phí/thuế VN, quy đổi tiền tệ | TV3 | TV2 | 4 | T24 | E1, E2 | Chưa bắt đầu | |
+| [T26](06_Task_TV2_Backend_v2.md#t26) | Migration sàn/tiền/tỷ giá, API đa tiền tệ | TV2 | TV1 | 4 | T25 | E1, E2 | Chưa bắt đầu | |
+| [T27](05_Task_TV1_Giao_dien_v2.md#t27) | UI đa thị trường, đa tiền tệ | TV1 | TV3 | 4 | T25, T26 | E1, E2 | Chưa bắt đầu | |
+| [T28](07_Task_TV3_Du_lieu_Thuat_toan_v2.md#t28) | Ánh xạ sao kê, engine chỉ số tham chiếu | TV3 | TV2 | 6 | T25 | E3, E4 | Chưa bắt đầu | |
+| [T29](06_Task_TV2_Backend_v2.md#t29) | API nhập sao kê, chỉ số tham chiếu, theo dõi, bộ lọc | TV2 | TV1 | 6 | T28 | E3, E4, E7 | Chưa bắt đầu | |
+| [T30](05_Task_TV1_Giao_dien_v2.md#t30) | UI nhập sao kê, theo dõi, bộ lọc, so với chỉ số | TV1 | TV3 | 6 | T28, T29 | E3, E4, E7 | Chưa bắt đầu | |
+| [T31](07_Task_TV3_Du_lieu_Thuat_toan_v2.md#t31) | Khớp lệnh giấy, đánh giá cảnh báo | TV3 | TV2 | 8 | T28 | E5, E8 | Chưa bắt đầu | |
+| [T32](06_Task_TV2_Backend_v2.md#t32) | `worker`, cảnh báo, thông báo, API giao dịch giấy | TV2 | TV1 | 8 | T31 | E5, E8 | Chưa bắt đầu | |
+| [T33](05_Task_TV1_Giao_dien_v2.md#t33) | UI giao dịch giấy, xếp hạng, cảnh báo | TV1 | TV3 | 8 | T31, T32 | E5, E8 | Chưa bắt đầu | |
+| [T34](07_Task_TV3_Du_lieu_Thuat_toan_v2.md#t34) | Đặc tả báo cáo, gói dữ kiện AI, G1/G2, FX-8 | TV3 | TV2 | 10 | T31 | E6, E9 | Chưa bắt đầu | |
+| [T35](06_Task_TV2_Backend_v2.md#t35) | Dịch vụ báo cáo và dịch vụ AI | TV2 | TV1 | 10 | T34 | E6, E9 | Chưa bắt đầu | |
+| [T36](05_Task_TV1_Giao_dien_v2.md#t36) | UI báo cáo và trợ lý AI | TV1 | TV3 | 10 | T34, T35 | E6, E9 | Chưa bắt đầu | |
+| [T37](05_Task_TV1_Giao_dien_v2.md#t37) | Playwright v2, hướng dẫn, hồ sơ bảo vệ | TV1 | TV3 | 12 | T38, T39 | Tất cả | Chưa bắt đầu | |
+| [T38](06_Task_TV2_Backend_v2.md#t38) | Bảo mật, CI, đóng gói v2.0 | TV2 | TV1 | 12 | T37, T39 | Tất cả | Chưa bắt đầu | |
+| [T39](07_Task_TV3_Du_lieu_Thuat_toan_v2.md#t39) | Đối chiếu v2, hiệu năng, đánh giá AI, tài liệu thuật toán | TV3 | TV2 | 12 | T38 | Tất cả | Chưa bắt đầu | |
+
+## Cổng
+
+| Cổng | Tuần | Task | Trạng thái |
+|---|---|---|---|
+| V1 · Hợp đồng và đặc tả | 2 | T22, T23, T24 | Chưa bắt đầu |
+| V2 · Đa thị trường, đa tiền tệ | 4 | T25, T26, T27 | Chưa bắt đầu |
+| V3 · Nhập sao kê, chỉ số, theo dõi | 6 | T28, T29, T30 | Chưa bắt đầu |
+| V4 · Giao dịch giấy, cảnh báo | 8 | T31, T32, T33 | Chưa bắt đầu |
+| V5 · Báo cáo, trợ lý AI | 10 | T34, T35, T36 | Chưa bắt đầu |
+| V6 · Bản nộp v2.0 | 12 | T37, T38, T39 | Chưa bắt đầu |
