@@ -1,9 +1,10 @@
-# Ánh xạ FX-1…FX-7, T22-IMP-5 và T24-IMP-3 · T23-IMP-3
+# Ánh xạ FX-1…FX-7, T22-IMP-6 và T24-IMP-3 · T23-IMP-4
 
 **Nguồn đã ghim:**
-- T22-IMP-5: `422eaedfb4f16c73cfd20cdb63aebb116300774d` (`docs/tv1/v2/ma-tran-truong-ui-api.md` và bộ ca).
+- T22-IMP-6: `53fc811966a0d46e532f2d18eb6e0d49aa137bce` (`docs/tv1/v2/ma-tran-truong-ui-api.md` và bộ ca).
 - T24-IMP-3: `52f90f02b0f536a9b25aac1990217f2888685570` (`docs/tv3/v2/`).
-- T23-IMP-3: SHA bàn giao ở `BAN-GIAO-T23-IMP-3.md` (cập nhật sau commit).
+- T23-IMP-4: SHA bàn giao ở `BAN-GIAO-T23-IMP-4.md` (cập nhật sau commit).
+- Bảng ánh xạ chi tiết: `fx-examples-map.md`.
 
 ## 1. FX-1…FX-7
 
@@ -24,12 +25,20 @@
 - Số dư thực bằng 0: `cash="0.00"`, `cash_total_base="0.00"`, `data_status=ok`; không dùng null.
 - Ba ca T22-IMP-5: thiếu FX đúng → PASS; số dư 0 → PASS; thiếu FX trả sai tổng (`0.00`) → bị bắt. Bằng chứng `t22-cases.txt`.
 
+## 2b. F-03 · Định dạng VND và bảng ví dụ
+
+- VND: chuỗi Decimal **0 chữ số thập phân**, kể cả `"0"`; USD: 2 chữ số; `null` khi thiếu FX.
+- Schema dùng `MoneyV2`/`MoneyV2OrNull` cho các trường tiền cơ sở; checker `kiem_tra_mau.py` kiểm động theo `currency`/`base_currency`.
+- Ca dương/âm: VND 2 lẻ bị bắt; USD thiếu 2 lẻ bị bắt; số dư 0 `"0.00"` khác tổng thiếu FX `null`.
+- Bảng `fixture/case → operationId → JSON Path → giá trị/đơn vị/trạng thái` ở `fx-examples-map.md`, ghi rõ nguồn T24 hay minh họa.
+- MIC/board VN: `Asset.board` (`HSX`/`HNX`/`UPCoM`), ví dụ `XSTC/HSX/100`.
+
 ## 3. AI, Risk và mã lỗi
 
 - `AiSummary.disclaimer` dùng **nguyên văn** 04 §3.5: “Nội dung do trợ lý AI tạo từ số liệu của chính danh mục và tin tức tổng hợp, chỉ nhằm mô tả, không phải khuyến nghị hay tư vấn đầu tư. Số liệu có thể là dữ liệu mô phỏng. Hãy kiểm tra lại trước khi ra quyết định.”
 - `createAiSummary` có 422 `ai_output_rejected` (guardrail thất bại), 429/503, 403 `assistant_disabled`.
 - `getRisk · thiếu dữ liệu` có null/status/reason (`no_data`, `no_transactions`).
-- `updatePortfolio` nhận `base_currency` để trả 422 `base_currency_locked` khi đã có giao dịch (hợp đồng v2; runtime v1 chỉ sửa tên/mô tả).
+- `updatePortfolio` nhận `base_currency` để trả 422 `base_currency_locked` khi đã có giao dịch (hợp đồng v2, `x-status: planned`; runtime v1 chỉ sửa tên/mô tả).
 - `createWatchlist` 422 `watchlist_limit_reached` (10 danh sách); `addWatchlistItem` 422 `watchlist_symbol_limit_reached` (100 mã).
 - `PATCH /profile` bật/tắt AI, mặc định tắt; 403 `assistant_disabled` khi chưa bật.
 
@@ -42,6 +51,8 @@
 | `primary_exchange` null | 422 `primary_exchange_required` nếu cần dựng chuỗi NAV mà không có vị trí/sàn chính |
 | `carry_forward[]` | `symbol`, `exchange`, `date`, `price_date`, `close` |
 | `missing_prices[]` | `symbol`, `exchange`, `date`, `reason` (`missing_prices`/`missing_close`) |
+
+Tham số `calendar`/`primary_exchange` giữ trong OpenAPI v2 với `x-status: planned`; **runtime v1 đã gỡ** phần nhận tham số, giữ hành vi cũ. Mã `primary_exchange_required` là hợp đồng v2 chờ T25/T26.
 
 ## 5. F5-05 · FX-6 thiếu `timezone`/`close_time`
 

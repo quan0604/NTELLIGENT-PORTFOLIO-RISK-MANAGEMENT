@@ -17,7 +17,6 @@ from sqlalchemy.orm import Session
 from app.api.deps import CurrentAuth
 from app.api.v1.transactions import NOT_FOUND, UNAUTHENTICATED, VALIDATION_ERROR, OwnedPortfolio
 from app.core.clock import get_now
-from app.core.errors import ApiError
 from app.db.session import get_db
 from app.schemas.analytics import AllocationOut, PerformanceOut, PriceStatusOut, ValuationOut
 from app.schemas.errors import error_response
@@ -45,16 +44,7 @@ AsOfQuery = Annotated[
     operation_id="getValuation",
     responses={401: UNAUTHENTICATED, 404: NOT_FOUND, 422: VALIDATION_ERROR},
 )
-def get_valuation(
-    portfolio: OwnedPortfolio,
-    db: DbSession,
-    now: Now,
-    as_of: AsOfQuery = None,
-    calendar: Annotated[str | None, Query(description="union hoặc primary.")] = None,
-    primary_exchange: Annotated[str | None, Query(description="Sàn chính khi calendar=primary.")] = None,
-) -> ValuationOut:
-    if calendar == "primary" and not primary_exchange:
-        raise ApiError(422, "primary_exchange_required", "Cần chỉ định sàn chính khi calendar=primary.")
+def get_valuation(portfolio: OwnedPortfolio, db: DbSession, now: Now, as_of: AsOfQuery = None) -> ValuationOut:
     return analytics_service.valuation(db, portfolio=portfolio, as_of=as_of, now=now)
 
 

@@ -43,7 +43,47 @@ METHODS = ("get", "post", "put", "patch", "delete")
 # trong BUSINESS_422, hoặc bằng "nghiep_vu": true trên ví dụ (dùng cho out_of_range của tích
 # quantity × price, vì out_of_range cũng xuất hiện ở lỗi schema như hồ sơ rủi ro).
 BUSINESS_422 = {"non_trading_session"}
+MONEY_KEYS = {
+    "cash", "cash_total_base", "nav", "positions_value",
+    "unrealized_price_gain_base", "unrealized_fx_gain_base", "market_value_base",
+    "net_cash_flow_total", "net_cash_flow", "start_cash", "amount", "fee", "tax", "amount_base",
+}
+BASE_MONEY_KEYS = {
+    "cash_total_base", "nav", "positions_value",
+    "unrealized_price_gain_base", "unrealized_fx_gain_base", "market_value_base",
+    "net_cash_flow_total", "net_cash_flow", "amount_base",
+}
 errors: list[str] = []
+
+
+def money_currency_errors(payload: object, base_currency: str | None = None) -> list[str]:
+    """F-03: VND là chuỗi 0 lẻ, USD là chuỗi 2 lẻ; null được phép khi thiếu dữ liệu."""
+    found: list[str] = []
+
+    def walk(node: object, inherited_base: str | None) -> None:
+        if isinstance(node, dict):
+            current_base = node.get("base_currency") or inherited_base
+            current_currency = node.get("currency") or current_base
+            for key, value in node.items():
+                if key == "cash_by_currency" and isinstance(value, list):
+                    for entry in value:
+                        walk(entry, current_base)
+                    continue
+                if key in MONEY_KEYS and isinstance(value, str):
+                    currency = current_base if key in BASE_MONEY_KEYS else current_currency
+                    if currency == "VND" and re.fullmatch(r"-?[0-9]+", value) is None:
+                        found.append(f"{key}={value!r} phải là VND 0 chữ số thập phân")
+                    elif currency == "USD" and re.fullmatch(r"-?[0-9]+\.[0-9]{2}", value) is None:
+                        found.append(f"{key}={value!r} phải là USD 2 chữ số thập phân")
+                else:
+                    walk(value, current_base)
+        elif isinstance(node, list):
+            for item in node:
+                walk(item, inherited_base)
+
+    walk(payload, base_currency)
+    return found
+
 
 
 def fail(message: str) -> None:
@@ -205,6 +245,8 @@ def main() -> int:
             else:
                 for msg in problems(make_validator(registry, schema_ptr), ex["response"]):
                     fail(f"{label} · phản hồi: {msg}")
+                for msg in money_currency_errors(ex["response"]):
+                    fail(f"{label} · tiền tệ: {msg}")
             if "request" in ex:
                 req_ptr = json_schema_pointer(doc, op.get("requestBody", {}), f"{op_ptr}/requestBody")
                 if req_ptr is None:

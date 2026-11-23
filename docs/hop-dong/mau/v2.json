@@ -1,5 +1,5 @@
 {
-  "mo_ta": "Ví dụ JSON cho hợp đồng IPRM v2.0.0 (T23, cập nhật T23-IMP-3).",
+  "mo_ta": "Ví dụ JSON cho hợp đồng IPRM v2.0.0 (T23, cập nhật T23-IMP-4).",
   "examples": [
     {
       "name": "listExchanges · thành công",
@@ -564,7 +564,7 @@
             "display_name": "C",
             "twr": "0.07",
             "mdd": "0.00",
-            "trades": 3
+            "trades": 4
           },
           {
             "rank": 3,
@@ -1218,20 +1218,20 @@
         "base_currency": "VND",
         "as_of": "2026-10-15",
         "data_status": "ok",
-        "cash": "0.00",
+        "cash": "0",
         "cash_by_currency": [
           {
             "currency": "USD",
             "amount": "500.00",
-            "amount_base": "12700000.00"
+            "amount_base": "12700000"
           },
           {
             "currency": "VND",
             "amount": "25000000",
-            "amount_base": "25000000.00"
+            "amount_base": "25000000"
           }
         ],
-        "cash_total_base": "37700000.00",
+        "cash_total_base": "37700000",
         "realized_pnl": "0.00",
         "positions": [
           {
@@ -1242,9 +1242,9 @@
             "realized_pnl": "0.00",
             "currency": "USD",
             "fx_rate": "25400.00000000",
-            "market_value_base": "12827000.00",
-            "unrealized_price_gain_base": "76200.00",
-            "unrealized_fx_gain_base": "0.00"
+            "market_value_base": "12827000",
+            "unrealized_price_gain_base": "76200",
+            "unrealized_fx_gain_base": "0"
           }
         ],
         "missing_prices": [],
@@ -1261,7 +1261,7 @@
         "base_currency": "VND",
         "as_of": "2026-10-15",
         "data_status": "missing_fx",
-        "cash": "0.00",
+        "cash": "0",
         "cash_by_currency": [
           {
             "currency": "USD",
@@ -1308,26 +1308,26 @@
         "data_reason": null,
         "price_source": "fixture",
         "is_simulated": true,
-        "nav": "50527000.00",
-        "cash": "0.00",
+        "nav": "50527000",
+        "cash": "0",
         "cash_by_currency": [
           {
             "currency": "USD",
             "amount": "500.00",
-            "amount_base": "12700000.00"
+            "amount_base": "12700000"
           },
           {
             "currency": "VND",
             "amount": "25000000",
-            "amount_base": "25000000.00"
+            "amount_base": "25000000"
           }
         ],
-        "cash_total_base": "37700000.00",
-        "positions_value": "12827000.00",
-        "realized_pnl": "0.00",
-        "unrealized_pnl": "76200.00",
-        "unrealized_price_gain_base": "76200.00",
-        "unrealized_fx_gain_base": "0.00",
+        "cash_total_base": "37700000",
+        "positions_value": "12827000",
+        "realized_pnl": "0",
+        "unrealized_pnl": "76200",
+        "unrealized_price_gain_base": "76200",
+        "unrealized_fx_gain_base": "0",
         "positions": [],
         "missing_prices": [],
         "missing_prices_total": 0,
@@ -1397,7 +1397,7 @@
         "price_source": "fixture",
         "is_simulated": true,
         "nav": null,
-        "cash": "0.00",
+        "cash": "0",
         "cash_by_currency": [
           {
             "currency": "USD",
@@ -1407,7 +1407,7 @@
         ],
         "cash_total_base": null,
         "positions_value": null,
-        "realized_pnl": "0.00",
+        "realized_pnl": "0",
         "unrealized_pnl": null,
         "unrealized_price_gain_base": null,
         "unrealized_fx_gain_base": null,
@@ -1509,11 +1509,11 @@
         "price_source": "fixture",
         "is_simulated": true,
         "nav": null,
-        "cash": "0.00",
+        "cash": "0",
         "cash_by_currency": [],
-        "cash_total_base": "0.00",
+        "cash_total_base": "0",
         "positions_value": null,
-        "realized_pnl": "0.00",
+        "realized_pnl": "0",
         "unrealized_pnl": null,
         "unrealized_price_gain_base": null,
         "unrealized_fx_gain_base": null,
@@ -1656,6 +1656,330 @@
         "missing_prices_total": 0,
         "base_currency": "USD",
         "missing_fx": []
+      }
+    },
+    {
+      "name": "createTransaction · FX-1 VND",
+      "operationId": "createTransaction",
+      "status": 201,
+      "request": {
+        "type": "buy",
+        "trade_date": "2026-10-19",
+        "symbol": "VNM",
+        "quantity": "100",
+        "price": "25000",
+        "fee": "37500",
+        "currency": "VND",
+        "tax": "0"
+      },
+      "response": {
+        "id": "txn-vn-1",
+        "sequence": 1,
+        "trade_date": "2026-10-19",
+        "type": "buy",
+        "symbol": "VNM",
+        "quantity": "100.000000",
+        "price": "25000",
+        "amount": "2500000",
+        "fee": "37500",
+        "note": null,
+        "created_at": "2026-10-19T09:00:00Z",
+        "currency": "VND",
+        "tax": "0",
+        "source": "manual"
+      }
+    },
+    {
+      "name": "createTransaction · FX-2 cổ tức cổ phiếu",
+      "operationId": "createTransaction",
+      "status": 201,
+      "request": {
+        "type": "stock_dividend",
+        "trade_date": "2026-10-20",
+        "symbol": "VNM",
+        "quantity": "100",
+        "currency": "VND"
+      },
+      "response": {
+        "id": "txn-vn-2",
+        "sequence": 2,
+        "trade_date": "2026-10-20",
+        "type": "stock_dividend",
+        "symbol": "VNM",
+        "quantity": "100.000000",
+        "price": null,
+        "amount": null,
+        "fee": "0",
+        "note": null,
+        "created_at": "2026-10-20T09:00:00Z",
+        "currency": "VND",
+        "tax": "0",
+        "source": "manual"
+      }
+    },
+    {
+      "name": "getValuation · FX-3 lãi FX tiền mặt",
+      "operationId": "getValuation",
+      "status": 200,
+      "response": {
+        "portfolio_id": "portfolio-fx3",
+        "currency": "VND",
+        "base_currency": "VND",
+        "as_of": "2026-11-03",
+        "calendar": "union",
+        "primary_exchange": null,
+        "data_status": "ok",
+        "data_reason": null,
+        "price_source": "fixture",
+        "is_simulated": true,
+        "nav": "271950000",
+        "cash": "0",
+        "cash_by_currency": [
+          {
+            "currency": "USD",
+            "amount": "5000.00",
+            "amount_base": "129500000"
+          }
+        ],
+        "cash_total_base": "129500000",
+        "positions_value": "142450000",
+        "realized_pnl": "0",
+        "unrealized_pnl": "17950000",
+        "unrealized_price_gain_base": "12950000",
+        "unrealized_fx_gain_base": "2500000",
+        "positions": [],
+        "missing_prices": [],
+        "missing_prices_total": 0,
+        "missing_fx": [],
+        "carry_forward": []
+      }
+    },
+    {
+      "name": "uploadImport · FX-4",
+      "operationId": "uploadImport",
+      "status": 202,
+      "response": {
+        "id": "batch-fx4",
+        "portfolio_id": "portfolio-fx4",
+        "status": "preview",
+        "rows_total": 30,
+        "rows_ok": 25,
+        "rows_error": 5,
+        "errors": [
+          {
+            "row": 26,
+            "external_id": "E026",
+            "code": "non_trading_session"
+          },
+          {
+            "row": 27,
+            "external_id": "E027",
+            "code": "unknown_symbol"
+          },
+          {
+            "row": 28,
+            "external_id": "E028",
+            "code": "insufficient_quantity"
+          },
+          {
+            "row": 29,
+            "external_id": "E029",
+            "code": "invalid_quantity"
+          },
+          {
+            "row": 30,
+            "external_id": "D001",
+            "code": "duplicate_external_id"
+          }
+        ],
+        "sample": [
+          {
+            "row": 1,
+            "external_id": "D001",
+            "type": "deposit",
+            "cash": "500000000"
+          }
+        ],
+        "file_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "is_simulated": true
+      }
+    },
+    {
+      "name": "commitImport · FX-4 nhập lại 0 dòng mới",
+      "operationId": "commitImport",
+      "status": 200,
+      "response": {
+        "batch_id": "batch-fx4-reimport",
+        "status": "committed",
+        "created": 0,
+        "existing": 25,
+        "errors": []
+      }
+    },
+    {
+      "name": "getBenchmarkAnalytics · FX-5 phẳng",
+      "operationId": "getBenchmarkAnalytics",
+      "status": 200,
+      "response": {
+        "portfolio_id": "portfolio-1",
+        "benchmark": "VNINDEX",
+        "as_of": "2026-10-15",
+        "period": {
+          "type": "1Y",
+          "start": "2025-10-15",
+          "end": "2026-10-15"
+        },
+        "base_currency": "VND",
+        "status": "undefined",
+        "reason": "zero_variance",
+        "observations": 25,
+        "beta": null,
+        "alpha": null,
+        "tracking_error": null,
+        "information_ratio": null,
+        "excess_return": "0",
+        "twr_portfolio": "-0.00123930",
+        "twr_benchmark": "-0.00119934",
+        "series": [
+          {
+            "date": "2026-10-15",
+            "portfolio_index": "1.10",
+            "benchmark_index": "1.08"
+          }
+        ],
+        "converted_currency": null,
+        "is_simulated": true
+      }
+    },
+    {
+      "name": "getBenchmarkAnalytics · FX-5 19 cặp",
+      "operationId": "getBenchmarkAnalytics",
+      "status": 200,
+      "response": {
+        "portfolio_id": "portfolio-1",
+        "benchmark": "VNINDEX",
+        "as_of": "2026-10-15",
+        "period": {
+          "type": "1Y",
+          "start": "2025-10-15",
+          "end": "2026-10-15"
+        },
+        "base_currency": "VND",
+        "status": "insufficient_data",
+        "reason": "insufficient_observations",
+        "observations": 19,
+        "beta": null,
+        "alpha": null,
+        "tracking_error": null,
+        "information_ratio": null,
+        "excess_return": null,
+        "twr_portfolio": "-0.00123930",
+        "twr_benchmark": "-0.00119934",
+        "series": [
+          {
+            "date": "2026-10-15",
+            "portfolio_index": "1.10",
+            "benchmark_index": "1.08"
+          }
+        ],
+        "converted_currency": null,
+        "is_simulated": true
+      }
+    },
+    {
+      "name": "listAlertEvents · FX-7",
+      "operationId": "listAlertEvents",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "evt-w",
+            "rule_id": "rule-w",
+            "fired_at": "2026-11-03T09:00:00Z",
+            "value": "31.00",
+            "threshold": "30.00",
+            "status": "sent",
+            "delivery": "in_app"
+          },
+          {
+            "id": "evt-w2",
+            "rule_id": "rule-w",
+            "fired_at": "2026-11-04T09:00:00Z",
+            "value": "32.00",
+            "threshold": "30.00",
+            "status": "suppressed",
+            "delivery": null
+          },
+          {
+            "id": "evt-w3",
+            "rule_id": "rule-w",
+            "fired_at": "2026-11-05T09:00:00Z",
+            "value": "33.00",
+            "threshold": "30.00",
+            "status": "sent",
+            "delivery": "email"
+          }
+        ]
+      }
+    },
+    {
+      "name": "listAssets · MIC/board Việt Nam",
+      "operationId": "listAssets",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "symbol": "VNM",
+            "name": "Vinamilk",
+            "asset_type": "stock",
+            "sector": "Consumer Staples",
+            "currency": "VND",
+            "exchange": "XSTC",
+            "board": "HSX",
+            "lot_size": 100,
+            "tick_rule_id": "hose-1"
+          }
+        ]
+      }
+    },
+    {
+      "name": "getPerformance · VND",
+      "operationId": "getPerformance",
+      "status": 200,
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "currency": "VND",
+        "base_currency": "VND",
+        "as_of": "2026-10-15",
+        "period": {
+          "type": "ALL",
+          "start": "2026-10-13",
+          "end": "2026-10-15"
+        },
+        "price_source": "fixture",
+        "is_simulated": true,
+        "data_status": "ok",
+        "data_reason": null,
+        "twr": {
+          "value": "0.30",
+          "unit": "percent",
+          "as_of": "2026-10-15",
+          "status": "ok",
+          "reason": null,
+          "observations": 2
+        },
+        "net_cash_flow_total": "1000000",
+        "baseline": null,
+        "series": [
+          {
+            "date": "2026-10-15",
+            "nav": "50527000",
+            "net_cash_flow": "1000000",
+            "daily_return": "0.00"
+          }
+        ],
+        "missing_prices": [],
+        "missing_prices_total": 0
       }
     }
   ]

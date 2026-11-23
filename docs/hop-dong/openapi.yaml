@@ -104,7 +104,13 @@ info:
     ## T23-IMP-3
 
 
-    Đối chiếu T22-IMP-5 `422eaedfb4f16c73cfd20cdb63aebb116300774d` và T24-IMP-3 `52f90f02b0f536a9b25aac1990217f2888685570`: `cash_total_base` null khi thiếu FX; disclaimer AI nguyên văn 04 §3.5; 422 `ai_output_rejected`; Risk thiếu dữ liệu; mã lỗi `base_currency_locked`/giới hạn watchlist; FX-3 `calendar=union|primary` và `primary_exchange_required`.'
+    Đối chiếu T22-IMP-5 `422eaedfb4f16c73cfd20cdb63aebb116300774d` và T24-IMP-3 `52f90f02b0f536a9b25aac1990217f2888685570`: `cash_total_base` null khi thiếu FX; disclaimer AI nguyên văn 04 §3.5; 422 `ai_output_rejected`; Risk thiếu dữ liệu; mã lỗi `base_currency_locked`/giới hạn watchlist; FX-3 `calendar=union|primary` và `primary_exchange_required`.
+
+
+    ## T23-IMP-4
+
+
+    VND dùng chuỗi 0 chữ số thập phân, USD 2; `null` khi thiếu FX. Bổ sung ví dụ FX-1…FX-7, MIC/board VN và bảng ánh xạ fixture. `calendar`/`primary_exchange` chỉ là hợp đồng v2; runtime v1 giữ nguyên. `base_currency_locked` là hợp đồng v2 chưa triển khai.'
   contact:
     name: TV2 · Backend và tích hợp
 servers:
@@ -1095,11 +1101,17 @@ paths:
           - union
           - primary
           default: union
+        x-status: planned
+        x-v2: true
+        description: Hợp đồng v2; runtime v1 chưa nhận tham số này (chờ T25/T26).
       - name: primary_exchange
         in: query
         required: false
         schema:
           type: string
+        x-status: planned
+        x-v2: true
+        description: Hợp đồng v2; runtime v1 chưa nhận tham số này (chờ T25/T26).
       responses:
         '200':
           description: Định giá tại ngày chốt.
@@ -4898,7 +4910,8 @@ components:
           enum:
           - USD
           - VND
-          description: 'v2: gửi để nhận 422 base_currency_locked nếu danh mục đã có giao dịch; hiện runtime v1 chỉ sửa tên/mô tả.'
+          description: 'Hợp đồng v2: gửi để nhận 422 base_currency_locked nếu danh mục đã có giao dịch; runtime v1 chưa triển khai khóa tiền cơ sở.'
+          x-status: planned
     Portfolio:
       type: object
       required:
@@ -4983,6 +4996,11 @@ components:
           type:
           - string
           - 'null'
+        board:
+          type:
+          - string
+          - 'null'
+          description: 'Board Việt Nam: HSX/HNX/UPCoM.'
     TransactionCreate:
       type: object
       required:
@@ -5208,11 +5226,11 @@ components:
           - string
           - 'null'
         market_value_base:
-          $ref: '#/components/schemas/MoneyOrNull'
+          $ref: '#/components/schemas/MoneyV2OrNull'
         unrealized_price_gain_base:
-          $ref: '#/components/schemas/MoneyOrNull'
+          $ref: '#/components/schemas/MoneyV2OrNull'
         unrealized_fx_gain_base:
-          $ref: '#/components/schemas/MoneyOrNull'
+          $ref: '#/components/schemas/MoneyV2OrNull'
     Holdings:
       type: object
       required:
@@ -5234,7 +5252,7 @@ components:
           $ref: '#/components/schemas/Date'
         cash:
           $ref: '#/components/schemas/Decimal'
-          description: Trường kế thừa v1, luôn là chuỗi Decimal. Với danh mục một tiền tệ, đây là số dư tiền mặt. Với danh mục đa tiền tệ, `cash` **không phải tổng quy đổi**; dùng `cash_by_currency` và `cash_total_base`. Số dư thực bằng 0 vẫn là `"0.00"`, không phải null.
+          description: Trường kế thừa v1, luôn là chuỗi Decimal. Với danh mục một tiền tệ, đây là số dư; với đa tiền tệ, đây không phải tổng quy đổi (dùng `cash_by_currency`/`cash_total_base`). VND dùng 0 chữ số thập phân, USD 2; số dư thực bằng 0 là `"0"` hoặc `"0.00"` theo tiền.
         realized_pnl:
           $ref: '#/components/schemas/Decimal'
         positions:
@@ -5251,7 +5269,7 @@ components:
           items:
             $ref: '#/components/schemas/CashByCurrency'
         cash_total_base:
-          $ref: '#/components/schemas/MoneyOrNull'
+          $ref: '#/components/schemas/MoneyV2OrNull'
         missing_fx:
           type: array
           description: Cặp tỷ giá thiếu tại ngày chốt. UI hiện banner và để trống số quy đổi.
@@ -5548,16 +5566,16 @@ components:
           type: boolean
           description: '`true` khi có giá đã dùng là dữ liệu mô phỏng.'
         nav:
-          $ref: '#/components/schemas/MoneyOrNull'
+          $ref: '#/components/schemas/MoneyV2OrNull'
         cash:
-          $ref: '#/components/schemas/Money'
-          description: Trường kế thừa v1, luôn là chuỗi Decimal. Với danh mục đa tiền tệ, đây không phải tổng quy đổi; dùng `cash_by_currency` và `cash_total_base`. Số dư thực bằng 0 vẫn là `"0.00"`.
+          $ref: '#/components/schemas/MoneyV2'
+          description: Trường kế thừa v1, luôn là chuỗi Decimal. Với danh mục đa tiền tệ, đây không phải tổng quy đổi; dùng `cash_by_currency` và `cash_total_base`. VND 0 chữ số thập phân; USD 2.
         positions_value:
-          $ref: '#/components/schemas/MoneyOrNull'
+          $ref: '#/components/schemas/MoneyV2OrNull'
         realized_pnl:
-          $ref: '#/components/schemas/Money'
+          $ref: '#/components/schemas/MoneyV2'
         unrealized_pnl:
-          $ref: '#/components/schemas/MoneyOrNull'
+          $ref: '#/components/schemas/MoneyV2OrNull'
         positions:
           type: array
           items:
@@ -5598,11 +5616,11 @@ components:
           items:
             $ref: '#/components/schemas/CashByCurrency'
         cash_total_base:
-          $ref: '#/components/schemas/MoneyOrNull'
+          $ref: '#/components/schemas/MoneyV2OrNull'
         unrealized_price_gain_base:
-          $ref: '#/components/schemas/MoneyOrNull'
+          $ref: '#/components/schemas/MoneyV2OrNull'
         unrealized_fx_gain_base:
-          $ref: '#/components/schemas/MoneyOrNull'
+          $ref: '#/components/schemas/MoneyV2OrNull'
         calendar:
           type: string
           enum:
@@ -5762,9 +5780,9 @@ components:
         date:
           $ref: '#/components/schemas/Date'
         nav:
-          $ref: '#/components/schemas/MoneyOrNull'
+          $ref: '#/components/schemas/MoneyV2OrNull'
         net_cash_flow:
-          $ref: '#/components/schemas/Money'
+          $ref: '#/components/schemas/MoneyV2'
         daily_return:
           $ref: '#/components/schemas/PercentOrNull'
           description: Đơn vị phần trăm. `null` khi `nav` của phiên hoặc của phiên liền trước là `null`, hoặc phiên liền trước không có NAV dương. Quy tắc phiên liền trước ở máy chủ.
@@ -5788,8 +5806,7 @@ components:
         date:
           $ref: '#/components/schemas/Date'
         nav:
-          $ref: '#/components/schemas/MoneyOrNull'
-          description: NAV của phiên ngay trước `period.start`, là mẫu số của lợi suất đầu kỳ. `null` khi phiên đó thiếu giá.
+          $ref: '#/components/schemas/MoneyV2OrNull'
     Performance:
       type: object
       required:
@@ -5852,8 +5869,7 @@ components:
               unit:
                 const: percent
         net_cash_flow_total:
-          $ref: '#/components/schemas/Money'
-          description: Tổng `net_cash_flow` các điểm của `series`, đơn vị USD.
+          $ref: '#/components/schemas/MoneyV2'
         baseline:
           description: Phiên XNYS ngay trước `period.start` hiệu lực. `null` khi không có phiên nào trước `start` nên không có NAV đầu kỳ làm mẫu số.
           anyOf:
@@ -6041,8 +6057,7 @@ components:
         label:
           type: string
         value:
-          $ref: '#/components/schemas/MoneyOrNull'
-          description: USD. `null` khi mã thiếu giá.
+          $ref: '#/components/schemas/MoneyV2OrNull'
         weight:
           $ref: '#/components/schemas/Weight'
     Allocation:
@@ -6102,7 +6117,7 @@ components:
           - missing_prices
           - missing_fx
         nav:
-          $ref: '#/components/schemas/MoneyOrNull'
+          $ref: '#/components/schemas/MoneyV2OrNull'
         items:
           type: array
           items:
@@ -6114,7 +6129,7 @@ components:
           - weight
           properties:
             value:
-              $ref: '#/components/schemas/Money'
+              $ref: '#/components/schemas/MoneyV2'
             weight:
               $ref: '#/components/schemas/Weight'
         missing_prices:
@@ -6954,7 +6969,7 @@ components:
         amount: &id003
           $ref: '#/components/schemas/Decimal'
         amount_base:
-          $ref: '#/components/schemas/MoneyOrNull'
+          $ref: '#/components/schemas/MoneyV2OrNull'
       example:
         currency: USD
         amount: '498.00'
@@ -8433,3 +8448,20 @@ components:
         assistant_enabled:
           type: boolean
       example: *id024
+    VNDMoney:
+      type: string
+      description: 'Tiền VND: chuỗi Decimal 0 chữ số thập phân, làm tròn `ROUND_HALF_UP` một lần ở biên API.'
+      pattern: ^-?[0-9]+$
+      examples:
+      - '0'
+      - '37700000'
+    MoneyV2:
+      type: string
+      description: 'Tiền theo tiền cơ sở: USD 2 chữ số thập phân hoặc VND 0 chữ số thập phân.'
+      pattern: ^-?[0-9]+(\.[0-9]{2})?$
+    MoneyV2OrNull:
+      type:
+      - string
+      - 'null'
+      description: Như `MoneyV2`; `null` khi không tính được (ví dụ thiếu FX).
+      pattern: ^-?[0-9]+(\.[0-9]{2})?$
