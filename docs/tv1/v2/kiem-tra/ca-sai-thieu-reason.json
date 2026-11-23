@@ -1,0 +1,72 @@
+{
+  "case_id": "T22-MD-REASON",
+  "title": "Ca SAI: cash_weight null + status=missing_prices nhưng thiếu reason (checker phải FAIL)",
+  "source": {
+    "file": "docs/tv1/v2/kiem-tra/ca-thieu-du-lieu-risk.json",
+    "note": "Chỉ đổi cash_weight.reason thành null để kiểm quy tắc: null phải kèm status thiếu dữ liệu VÀ reason có nội dung. MDD giữ đúng (null + missing_prices + reason)."
+  },
+  "request": {
+    "method": "GET",
+    "endpoint": "/portfolios/{id}/risk",
+    "query": {
+      "period": "1M",
+      "as_of": "2026-11-12"
+    }
+  },
+  "input": {
+    "as_of": "2026-11-12",
+    "period": {
+      "type": "1M",
+      "start": "2026-10-13",
+      "end": "2026-11-12"
+    },
+    "price_source": "fixture",
+    "is_simulated": true,
+    "data_status": "missing_prices",
+    "data_reason": "missing_prices",
+    "metrics": {
+      "max_drawdown": {
+        "value": null,
+        "unit": "percent",
+        "status": "missing_prices",
+        "reason": "missing_prices",
+        "observations": null
+      },
+      "volatility": {
+        "value": "16.29",
+        "unit": "percent",
+        "status": "ok",
+        "reason": null,
+        "observations": 20
+      }
+    },
+    "concentration": {
+      "cash_weight": {
+        "value": null,
+        "unit": "percent",
+        "status": "missing_prices",
+        "reason": null
+      }
+    },
+    "missing_prices": [
+      {
+        "symbol": "AAA",
+        "date": "2026-11-02"
+      }
+    ],
+    "missing_prices_total": 1
+  },
+  "expected_ui": {
+    "screen": "SCR-V2-05",
+    "assertions": [
+      {
+        "target": "thẻ MDD",
+        "expect": "null + missing_prices + reason → hiện '—' kèm lý do (ca này MDD đúng)"
+      },
+      {
+        "target": "tỷ trọng tiền mặt",
+        "expect": "không xác định → '—' kèm lý do; nhưng ca này thiếu reason nên checker phải từ chối"
+      }
+    ]
+  }
+}

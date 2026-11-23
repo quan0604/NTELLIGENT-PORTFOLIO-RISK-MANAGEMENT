@@ -75,11 +75,15 @@ def metric_block(payload: dict, name: str) -> dict:
 
 def check_case(path: Path) -> dict:
     """Đọc và kiểm tệp ca; trả về tài liệu đã đọc. Ghi FAIL nếu cấu trúc sai."""
-    check(path.is_file(), f"tệp ca tồn tại: {path.relative_to(ROOT)}")
+    try:
+        shown = path.relative_to(ROOT)
+    except ValueError:
+        shown = path  # tệp ngoài checkout vẫn hợp lệ
+    check(path.is_file(), f"tệp ca tồn tại: {shown}")
     if not path.is_file():
         return {}
     doc = json.loads(read(path))
-    payload = doc.get("input", doc)
+    payload = doc.get("input") or doc.get("response") or doc
     check(isinstance(payload, dict) and payload, "ca có object dữ liệu (input hoặc response)")
 
     data_status = payload.get("data_status")
@@ -90,8 +94,8 @@ def check_case(path: Path) -> dict:
 
     if mdd.get("value") is None:
         check(
-            mdd.get("status") in MISSING_STATUSES and mdd.get("reason") is not None,
-            "MDD null phải kèm status thiếu dữ liệu và reason",
+            mdd.get("status") in MISSING_STATUSES and isinstance(mdd.get("reason"), str) and mdd.get("reason").strip() != "",
+            "MDD null phải kèm status thiếu dữ liệu và reason có nội dung",
         )
     else:
         check(mdd.get("status") == "ok", "MDD có giá trị thì status=ok")
@@ -102,7 +106,12 @@ def check_case(path: Path) -> dict:
 
     if cash_weight:
         if cash_weight.get("value") is None:
-            check(cash_weight.get("status") in MISSING_STATUSES, "tỷ trọng tiền mặt null phải kèm trạng thái thiếu")
+            check(
+                cash_weight.get("status") in MISSING_STATUSES
+                and isinstance(cash_weight.get("reason"), str)
+                and cash_weight.get("reason").strip() != "",
+                "tỷ trọng tiền mặt null phải kèm trạng thái thiếu và reason có nội dung",
+            )
         else:
             check(cash_weight.get("status") == "ok", "tỷ trọng tiền mặt có giá trị phải status=ok")
             check(cash_weight.get("value") == "0.00", "ca kiểm giá trị 0 hợp lệ của tỷ trọng tiền mặt")
@@ -169,7 +178,7 @@ def main() -> int:
         check(not bad_shape, f"Mỗi dòng đủ 9 cột (lỗi: {bad_shape[:5]})")
 
         covered_screens, unknown_endpoints, bad_nullable, bad_status = set(), set(), [], []
-        unlabeled_pending, pending_no_artifact = [], []
+        unlabeled_pending, pending_no_artifact, bad_reconciled = [], [], []
         for cells in matrix_rows:
             rid, endpoint_cell, path_cell, _type, _unit, nullable, _display, source, status = cells
             covered_screens.add(f"SCR-V2-{rid.split('-')[1]}")
@@ -178,13 +187,15 @@ def main() -> int:
                     unknown_endpoints.add(ref)
             if nullable not in {"Y", "N"}:
                 bad_nullable.append(rid)
-            if status not in {"v1", "mới", "sửa", "chờ"}:
+            if status not in {"v1", "mới", "sửa", "chờ", "đã khớp"}:
                 bad_status.append((rid, status))
             if status == "chờ":
                 if "chờ T23" not in source and "chờ T24" not in source:
                     unlabeled_pending.append(rid)
                 elif re.search(r"chờ T2[34] · .{3,}", source) is None:
                     pending_no_artifact.append(rid)
+            if status == "đã khớp" and ("chờ" in source or ("T23" not in source and "T24" not in source)):
+                bad_reconciled.append(rid)
             if not path_cell:
                 bad_shape.append(rid)
         missing_screen_rows = [s for s in SCREENS if s not in covered_screens]
@@ -194,6 +205,7 @@ def main() -> int:
         check(not bad_status, f"Cột TT thuộc {{v1, mới, sửa, chờ}} (lỗi: {bad_status[:5]})")
         check(not unlabeled_pending, f"Dòng 'chờ' có nhãn T23/T24 (thiếu: {unlabeled_pending[:5]})")
         check(not pending_no_artifact, f"Dòng 'chờ' ghi rõ artifact T23/T24 (thiếu: {pending_no_artifact[:5]})")
+        check(not bad_reconciled, f"Dòng 'đã khớp' phải dẫn nguồn T23/T24, không còn 'chờ' (lỗi: {bad_reconciled[:5]})")
 
         missing_in_plan = []
         for ref, endpoint_text in sorted(registry.items()):
@@ -211,6 +223,7 @@ def main() -> int:
 
         check(matrix.count("| 1 · USD v1 rỗng") >= 1 and matrix.count("| 2 · USD v1 có giao dịch") >= 1
               and matrix.count("| 3 · Đa tiền tệ") >= 1, "Ma trận có đủ 3 ca đối chiếu cash")
+        check("## 8. Đối chiếu sơ bộ" in matrix, "Ma trận có mục 8 đối chiếu sơ bộ T23/T24")
         check("## 7. Điểm chưa có căn cứ" in matrix and "DO phụ trách" in matrix,
               "Ma trận có mục 7 liệt kê điểm chưa có căn cứ và DO phụ trách")
 

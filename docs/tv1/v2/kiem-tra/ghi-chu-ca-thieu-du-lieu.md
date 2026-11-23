@@ -31,9 +31,14 @@ python docs/tv1/v2/kiem-tra/check_t22.py --case-file docs/tv1/v2/kiem-tra/ca-thi
 python docs/tv1/v2/kiem-tra/check_t22.py --case-file docs/tv1/v2/kiem-tra/ca-sai-mau.json   # phải FAIL
 ```
 
-- `--case-file` đọc JSON tại đúng đường dẫn được chỉ định (không hard-code ca).
+- `--case-file` đọc JSON tại đúng đường dẫn được chỉ định, **kể cả tệp ngoài checkout** (đường dẫn tuyệt đối);
+  chạy cùng một fixture trong và ngoài repo phải cho cùng kết quả `exit 0`.
 - Chạy với `ca-sai-mau.json` (null nhưng `status=ok`, `missing_prices_total` sai) phải thoát **1** và nêu đúng
   bốn lỗi; dùng làm chứng minh checker không “pass rỗng”.
+- Chạy với `ca-sai-thieu-reason.json` (`cash_weight=null`, `status=missing_prices`, **thiếu reason**) phải
+  thoát **1**: null luôn cần trạng thái thiếu dữ liệu **và** reason có nội dung.
+- T23 hiện **chưa có ví dụ thiếu dữ liệu** (đã rà 53 ví dụ trên `c4f1272`), nên ca v1 là kiểm tham chiếu; khi
+  T23 bổ sung, trỏ `--case-file` vào đúng ví dụ đó.
 - Khi có ví dụ T23: trỏ `--case-file` vào tệp T23 tương ứng (ví dụ `docs/hop-dong/mau/rui-ro.json` của bản
   2.0.0) và giữ nguyên `--expected` tinh thần của `expected_ui`.
 

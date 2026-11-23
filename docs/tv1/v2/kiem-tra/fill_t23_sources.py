@@ -46,8 +46,8 @@ SOURCES = {
     "E27": "chờ T23 · getLeaderboard + T24 FX-6",
     "E28": "chờ T23 · createReport + mau/report-job.json",
     "E29": "chờ T23 · getReport + mau/report-job.json",
-    "E30": "chờ T23 · createAiSummary + mau/ai-summary.json + T24 FX-8",
-    "E31": "chờ T23 · getAssistantNews + mau/ai-news.json + T24 FX-8",
+    "E30": "chờ T23 · createAiSummary + mau/ai-summary.json + T34/V5 FX-8",
+    "E31": "chờ T23 · getAssistantNews + mau/ai-news.json + T34/V5 FX-8",
     "E32": "chờ T23 · getAssistantUsage + mau/ai-usage.json",
     "E33": "chờ T23 · THIẾU endpoint bật/tắt AI — DO TV2 bổ sung",
 }
