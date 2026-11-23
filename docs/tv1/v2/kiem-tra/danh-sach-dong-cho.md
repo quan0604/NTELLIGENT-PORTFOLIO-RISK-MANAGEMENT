@@ -1,8 +1,8 @@
-# T22 · Danh sách dòng trường còn chờ (IMP-7)
+# T22 · Danh sách dòng trường còn chờ (IMP-8)
 
-**Nguồn đang dùng:** T23-IMP-3 `afa70aabdd80c3c0b4309c508d3b8e14a5274a75`, T24-IMP-3 `52f90f02b0f536a9b25aac1990217f2888685570` (hai SHA đang chờ DO xác nhận).
+**Nguồn tham chiếu:** T23-IMP-3 `afa70aabdd80c3c0b4309c508d3b8e14a5274a75`, T24-IMP-3 `52f90f02b0f536a9b25aac1990217f2888685570` (chờ DO xác nhận).
 
-**Số dòng chờ: 51.** Mỗi dòng ghi nguồn cần, ảnh hưởng UI, DO phụ trách và điều kiện chặn; khi có SHA xác nhận, cập nhật cột Nguồn và chuyển sang `đã khớp` nếu truy được nguồn.
+**Số dòng chờ: 51** — khớp với ma trận mục 9. Mỗi dòng ghi nguồn cần, ảnh hưởng UI, DO phụ trách và điều kiện chặn.
 
 | ID | Màn hình | Endpoint / operation | JSON path | Kiểu · đơn vị · nullable | Nguồn cần | Ảnh hưởng UI | DO | Điều kiện chặn |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |

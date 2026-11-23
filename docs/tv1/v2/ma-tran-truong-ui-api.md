@@ -281,8 +281,8 @@ fixture T03/T18 trong `repo` (FX-0). OpenAPI 2.0.0 và JSON examples T23, fixtur
 | MT-19-01 | E28 | `period_kind` · `period_start` · `period_end` | enum/date | — | N | Chọn kỳ | T23 afa70aa · ReportJob.period_kind/period_start/period_end | đã khớp |
 | MT-19-02 | E28 | `format` | enum | — | N | PDF/XLSX | T23 afa70aa · ReportJob.format | đã khớp |
 | MT-19-03 | E28 | `include_ai_summary` | bool | — | N | Checkbox, mặc định false | chờ T23 · createReport + mau/report-job.json | chờ |
-| MT-19-04 | E29 | `status` | enum | — | N | `queued/running/ready/failed` | T23 afa70aa · ReportJob.status | đã khớp |
-| MT-19-05 | E29 | `file_sha256` | string | — | Y | Hiện rút gọn `3f9a…` | T23 afa70aa · ví dụ getReport có file_sha256; schema ReportJob CHƯA khai báo (F7-04) — sơ bộ | khớp sơ bộ |
+| MT-19-04 | E29 | `status` | enum | — | N | `queued/running/done/failed` | T23 afa70aa · ReportJob.status | đã khớp |
+| MT-19-05 | E29 | `file_sha256` | string | — | Y | Hiện rút gọn `3f9a…`; null khi chưa có tệp | T23 afa70aa · ReportJob.file_sha256 (string hoặc null, tùy chọn; ví dụ null) | đã khớp |
 | MT-19-06 | E29 | `file_size` | int | bytes | Y | `1,2 MB` | chờ T23 · getReport + mau/report-job.json | chờ |
 | MT-19-07 | E29 | `failure_reason` | string | — | Y | “Không tạo được báo cáo” + lý do | chờ T23 · getReport + mau/report-job.json | chờ |
 
@@ -366,7 +366,7 @@ SHA đóng băng tại thời điểm IMP-2).
 | F7-01 | MT-03-07 | `Position` không có `exchange` | Cột **Sàn** ở chi tiết danh mục không có nguồn | TV2 |
 | F7-02 | MT-03-18 | `Position` không có `settlement_date` (T+2) | Không hiển thị được ngày tiền/chứng khoán về | TV2 |
 | F7-03 | MT-04-13/14 | `dimension` của allocation chỉ có `symbol/asset_type/sector` | Không có tab phân bổ theo **sàn** và **tiền** | TV2 |
-| F7-04 | MT-19-05/06/07 | `ReportJob` không khai `file_sha256` (chỉ có trong ví dụ), `file_size`, `failure_reason` | Hiện SHA-256/dung lượng/lý do thất bại | TV2 |
+| F7-04 | MT-19-06/07 | `ReportJob` **không có** `file_size`, `failure_reason` (đã có `file_sha256` string|null) | Hiện dung lượng và lý do thất bại | TV2 |
 | F7-05 | MT-20-01…07 | `AiSummary.output` ví dụ chỉ có `headline`; chưa có `statements/facts/data_gaps` | Thẻ tóm tắt có dẫn nguồn từng câu | TV2 · TV3 (T34/V5) |
 | F7-06 | MT-21-01 | `AiNews.items[]` không có `summary` | Tab tin tức thiếu tóm tắt từng tin | TV2 |
 | F7-07 | MT-16-*, MT-17-03 | T24 FX-6 không có `timezone`/`close_time` | Quy tắc “sau giờ đóng cửa”, phiên khớp | TV3 |
@@ -399,12 +399,12 @@ SHA đóng băng tại thời điểm IMP-2).
 position (`currency`, `fx_rate`, `market_value_base`, `unrealized_*_gain_base`), alert rule, notification,
 benchmark, report job; leaderboard đã khớp từ IMP-6.
 
-**Số dòng sau IMP-7:** 145 dòng — `đã khớp` **62**, `khớp sơ bộ` **1** (MT-19-05, chờ schema `ReportJob`),
-`chờ` **51**, `v1` 28, `sửa` 3. Danh sách 51 dòng chờ ở mục 9.
+**Số dòng sau IMP-8:** 145 dòng — `đã khớp` **63**, `khớp sơ bộ` **0**, `chờ` **50**, `v1` 28, `sửa` 3.
+Đối chiếu dùng SHA tham chiếu T23 `afa70aa`; danh sách 51 dòng chờ ở mục 9 và tệp `kiem-tra/danh-sach-dong-cho.md`.
 
 ## 9. Danh sách dòng chờ
 
-Danh sách đầy đủ 51 dòng còn `chờ` (ID, màn hình, operation, JSON path, kiểu/đơn vị/nullable, nguồn cần,
+Danh sách đầy đủ 50 dòng còn `chờ` (ID, màn hình, operation, JSON path, kiểu/đơn vị/nullable, nguồn cần,
 ảnh hưởng UI, DO, điều kiện chặn): [`kiem-tra/danh-sach-dong-cho.md`](kiem-tra/danh-sach-dong-cho.md).
 
 Ưu tiên đã rà ở IMP-7: ví dụ VND (`createPortfolio`, `getValuation/getHoldings` đa tiền tệ), ví dụ FX
