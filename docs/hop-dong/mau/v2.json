@@ -1,5 +1,5 @@
 {
-  "mo_ta": "Ví dụ JSON cho hợp đồng IPRM v2.0.0 (T23).",
+  "mo_ta": "Ví dụ JSON cho hợp đồng IPRM v2.0.0 (T23, cập nhật T23-IMP-2).",
   "examples": [
     {
       "name": "listExchanges · thành công",
@@ -223,46 +223,16 @@
           "end": "2026-10-15"
         },
         "base_currency": "VND",
-        "beta": {
-          "value": "1.20",
-          "unit": "ratio",
-          "as_of": "2026-10-15",
-          "status": "ok",
-          "reason": null,
-          "observations": 25
-        },
-        "alpha": {
-          "value": "0.02",
-          "unit": "percent",
-          "as_of": "2026-10-15",
-          "status": "ok",
-          "reason": null,
-          "observations": 25
-        },
-        "tracking_error": {
-          "value": "0.05",
-          "unit": "percent",
-          "as_of": "2026-10-15",
-          "status": "ok",
-          "reason": null,
-          "observations": 25
-        },
-        "information_ratio": {
-          "value": "0.40",
-          "unit": "ratio",
-          "as_of": "2026-10-15",
-          "status": "ok",
-          "reason": null,
-          "observations": 25
-        },
-        "excess_return": {
-          "value": "0.01",
-          "unit": "percent",
-          "as_of": "2026-10-15",
-          "status": "ok",
-          "reason": null,
-          "observations": 25
-        },
+        "status": "ok",
+        "reason": null,
+        "observations": 25,
+        "beta": "1.20000000",
+        "alpha": "0.00504000",
+        "tracking_error": "0.03549648",
+        "information_ratio": "0.14198591",
+        "excess_return": "-0.00003996",
+        "twr_portfolio": "-0.00123930",
+        "twr_benchmark": "-0.00119934",
         "series": [
           {
             "date": "2026-10-15",
@@ -360,12 +330,13 @@
       "operationId": "getWatchlistQuotes",
       "status": 200,
       "response": {
-        "items": [
+        "quotes": [
           {
             "symbol": "AAPL",
+            "exchange": "XNYS",
             "as_of": "2026-10-15",
             "close": "101.00",
-            "change_pct": "0.50",
+            "change_percent": "0.50",
             "price_source": "fixture",
             "is_simulated": true
           }
@@ -407,10 +378,10 @@
               "in_app",
               "email"
             ],
-            "is_active": true,
             "cooldown_hours": 24,
             "portfolio_id": "portfolio-1",
-            "asset_id": null
+            "asset_id": null,
+            "enabled": true
           }
         ]
       }
@@ -437,10 +408,10 @@
           "in_app",
           "email"
         ],
-        "is_active": true,
         "cooldown_hours": 24,
         "portfolio_id": "portfolio-1",
-        "asset_id": null
+        "asset_id": null,
+        "enabled": true
       }
     },
     {
@@ -459,10 +430,10 @@
           "in_app",
           "email"
         ],
-        "is_active": true,
         "cooldown_hours": 24,
         "portfolio_id": "portfolio-1",
-        "asset_id": null
+        "asset_id": null,
+        "enabled": true
       }
     },
     {
@@ -479,11 +450,11 @@
           {
             "id": "evt-1",
             "rule_id": "rule-1",
-            "session_date": "2026-10-15",
-            "observed_value": "31.00",
+            "fired_at": "2026-10-15T21:00:00Z",
+            "value": "31.00",
+            "threshold": "30.00",
             "status": "fired",
-            "dedupe_key": "rule-1:2026-10-15",
-            "created_at": "2026-10-15T21:00:00Z"
+            "delivery": "in_app"
           }
         ]
       }
@@ -576,13 +547,27 @@
       "status": 200,
       "response": {
         "group_id": "group-1",
-        "as_of": "2026-10-15",
+        "as_of": "2026-11-13",
         "items": [
           {
             "rank": 1,
-            "display_name": "An",
-            "twr": "1.20",
-            "mdd": "0.50",
+            "display_name": "B",
+            "twr": "0.12",
+            "mdd": "0.00",
+            "trades": 3
+          },
+          {
+            "rank": 2,
+            "display_name": "C",
+            "twr": "0.07",
+            "mdd": "0.00",
+            "trades": 3
+          },
+          {
+            "rank": 3,
+            "display_name": "A",
+            "twr": "0.07",
+            "mdd": "0.00",
             "trades": 3
           }
         ]
@@ -1198,6 +1183,195 @@
           "message": "Không tìm thấy báo cáo.",
           "details": [],
           "request_id": "req_v2_404"
+        }
+      }
+    },
+    {
+      "name": "getHoldings · USD rỗng",
+      "operationId": "getHoldings",
+      "status": 200,
+      "response": {
+        "portfolio_id": "portfolio-empty",
+        "currency": "USD",
+        "base_currency": "USD",
+        "as_of": "2026-10-15",
+        "data_status": "ok",
+        "cash": "0.00",
+        "cash_by_currency": [],
+        "cash_total_base": "0.00",
+        "realized_pnl": "0.00",
+        "positions": [],
+        "missing_prices": [],
+        "missing_fx": []
+      }
+    },
+    {
+      "name": "getHoldings · đa tiền tệ",
+      "operationId": "getHoldings",
+      "status": 200,
+      "response": {
+        "portfolio_id": "portfolio-multi",
+        "currency": "VND",
+        "base_currency": "VND",
+        "as_of": "2026-10-15",
+        "data_status": "ok",
+        "cash": "0.00",
+        "cash_by_currency": [
+          {
+            "currency": "USD",
+            "amount": "500.00",
+            "amount_base": "12700000.00"
+          },
+          {
+            "currency": "VND",
+            "amount": "25000000",
+            "amount_base": "25000000.00"
+          }
+        ],
+        "cash_total_base": "37700000.00",
+        "realized_pnl": "0.00",
+        "positions": [
+          {
+            "symbol": "AAPL",
+            "quantity": "5.000000",
+            "average_cost": "100.400000",
+            "cost_basis": "502.00",
+            "realized_pnl": "0.00",
+            "currency": "USD",
+            "fx_rate": "25400.00000000",
+            "market_value_base": "12827000.00",
+            "unrealized_price_gain_base": "76200.00",
+            "unrealized_fx_gain_base": "0.00"
+          }
+        ],
+        "missing_prices": [],
+        "missing_fx": []
+      }
+    },
+    {
+      "name": "getHoldings · thiếu FX",
+      "operationId": "getHoldings",
+      "status": 200,
+      "response": {
+        "portfolio_id": "portfolio-missing-fx",
+        "currency": "VND",
+        "base_currency": "VND",
+        "as_of": "2026-10-15",
+        "data_status": "missing_fx",
+        "cash": "0.00",
+        "cash_by_currency": [
+          {
+            "currency": "USD",
+            "amount": "500.00",
+            "amount_base": null
+          }
+        ],
+        "cash_total_base": "0.00",
+        "realized_pnl": "0.00",
+        "positions": [
+          {
+            "symbol": "AAPL",
+            "quantity": "5.000000",
+            "average_cost": "100.400000",
+            "cost_basis": "502.00",
+            "realized_pnl": "0.00",
+            "currency": "USD",
+            "fx_rate": null,
+            "market_value_base": null,
+            "unrealized_price_gain_base": null,
+            "unrealized_fx_gain_base": null
+          }
+        ],
+        "missing_prices": [],
+        "missing_fx": [
+          {
+            "base": "USD",
+            "quote": "VND",
+            "date": "2026-10-15"
+          }
+        ]
+      }
+    },
+    {
+      "name": "getValuation · đa tiền tệ",
+      "operationId": "getValuation",
+      "status": 200,
+      "response": {
+        "portfolio_id": "portfolio-multi",
+        "currency": "VND",
+        "base_currency": "VND",
+        "as_of": "2026-10-15",
+        "data_status": "ok",
+        "data_reason": null,
+        "price_source": "fixture",
+        "is_simulated": true,
+        "nav": "12827000.00",
+        "cash": "0.00",
+        "cash_by_currency": [
+          {
+            "currency": "USD",
+            "amount": "500.00",
+            "amount_base": "12700000.00"
+          },
+          {
+            "currency": "VND",
+            "amount": "0",
+            "amount_base": "0.00"
+          }
+        ],
+        "cash_total_base": "12700000.00",
+        "positions_value": "12827000.00",
+        "realized_pnl": "0.00",
+        "unrealized_pnl": "76200.00",
+        "unrealized_price_gain_base": "76200.00",
+        "unrealized_fx_gain_base": "0.00",
+        "positions": [],
+        "missing_prices": [],
+        "missing_prices_total": 0,
+        "missing_fx": []
+      }
+    },
+    {
+      "name": "createPortfolio · bỏ base_currency",
+      "operationId": "createPortfolio",
+      "status": 201,
+      "request": {
+        "name": "Danh mục cũ",
+        "description": "Client v1 không gửi base_currency"
+      },
+      "response": {
+        "id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "name": "Danh mục cũ",
+        "description": "Client v1 không gửi base_currency",
+        "base_currency": "USD",
+        "kind": "real",
+        "transaction_count": 0,
+        "created_at": "2026-10-13T09:00:00Z",
+        "updated_at": "2026-10-13T09:00:00Z"
+      }
+    },
+    {
+      "name": "updateAssistantSettings · bật AI",
+      "operationId": "updateAssistantSettings",
+      "status": 200,
+      "request": {
+        "assistant_enabled": true
+      },
+      "response": {
+        "assistant_enabled": true,
+        "assistant_enabled_at": "2026-11-23T01:00:00Z"
+      }
+    },
+    {
+      "name": "createAiSummary · AI chưa bật",
+      "operationId": "createAiSummary",
+      "status": 403,
+      "response": {
+        "error": {
+          "code": "assistant_disabled",
+          "message": "Trợ lý AI chưa được bật trong hồ sơ.",
+          "details": [],
+          "request_id": "req_v2_ai_disabled"
         }
       }
     }

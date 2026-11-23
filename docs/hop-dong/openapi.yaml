@@ -92,7 +92,13 @@ info:
     ## v2.0.0 (T23)
 
 
-    Hợp đồng v2 giữ tiền tố `/api/v1`, bổ sung thị trường, đa tiền tệ, nhập sao kê, chỉ số, theo dõi, cảnh báo, giao dịch giấy, báo cáo và trợ lý AI. Endpoint mới đánh dấu `x-status: planned`; endpoint v1 sửa schema đánh dấu `x-v2: true`. `holdings.cash` vẫn là chuỗi Decimal; thêm `cash_by_currency` và `cash_total_base`.'
+    Hợp đồng v2 giữ tiền tố `/api/v1`, bổ sung thị trường, đa tiền tệ, nhập sao kê, chỉ số, theo dõi, cảnh báo, giao dịch giấy, báo cáo và trợ lý AI. Endpoint mới đánh dấu `x-status: planned`; endpoint v1 sửa schema đánh dấu `x-v2: true`. `holdings.cash` vẫn là chuỗi Decimal; thêm `cash_by_currency` và `cash_total_base`.
+
+
+    ## T23-IMP-2
+
+
+    CA-01: bỏ USD-only ở các schema đa tiền tệ, giữ `cash` chuỗi Decimal và thêm `cash_by_currency`/`cash_total_base`/`missing_fx`. CA-02: thêm `PATCH /profile` bật/tắt AI, mặc định tắt; AI endpoint trả 403 `assistant_disabled` khi chưa bật. CA-03: benchmark/leaderboard/quote/alert-event khớp T22 và FX-5/FX-6.'
   contact:
     name: TV2 · Backend và tích hợp
 servers:
@@ -2823,7 +2829,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ImportCommitRequest'
-            example: &id026
+            example: &id023
               mode: valid_only
       responses:
         '200':
@@ -3105,7 +3111,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/WatchlistItemCreate'
-            example: &id017
+            example: &id014
               asset_id: asset-1
       responses:
         '201':
@@ -3331,7 +3337,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/AlertRuleCreate'
-            example: &id018
+            example: &id015
               kind: weight_above
               threshold: '30.00'
               channels:
@@ -3339,6 +3345,7 @@ paths:
               - email
               portfolio_id: portfolio-1
               cooldown_hours: 24
+              enabled: true
       responses:
         '201':
           description: Thành công.
@@ -3387,9 +3394,9 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/AlertRuleUpdate'
-            example: &id019
+            example: &id016
               threshold: '35.00'
-              is_active: true
+              enabled: true
       responses:
         '200':
           description: Thành công.
@@ -3613,7 +3620,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/PaperGroupCreate'
-            example: &id020
+            example: &id017
               name: Lớp học
               start_cash: '100000000'
               currency: VND
@@ -3661,7 +3668,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/PaperGroupJoin'
-            example: &id021
+            example: &id018
               join_code: ABC12345
       responses:
         '200':
@@ -3756,7 +3763,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/PaperOrderCreate'
-            example: &id022
+            example: &id019
               asset_id: asset-1
               side: buy
               quantity: '100.000000'
@@ -3835,7 +3842,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ReportCreate'
-            example: &id023
+            example: &id020
               period_kind: month
               period_start: '2026-10-01'
               period_end: '2026-10-31'
@@ -3991,7 +3998,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/AiSummaryRequest'
-            example: &id024
+            example: &id021
               as_of: '2026-10-15'
               period: 1M
       responses:
@@ -4008,7 +4015,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: Thiếu CSRF hoặc không có quyền.
+          description: Chưa bật trợ lý AI hoặc thiếu quyền.
           content:
             application/json:
               schema:
@@ -4087,6 +4094,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '403':
+          description: Chưa bật trợ lý AI hoặc thiếu quyền.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/assistant/feedback:
     post:
       tags:
@@ -4104,7 +4117,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/AiFeedbackRequest'
-            example: &id025
+            example: &id022
               summary_id: summary-1
               rating: up
               reason: Dễ hiểu
@@ -4159,6 +4172,51 @@ paths:
                 $ref: '#/components/schemas/AiUsage'
         '401':
           description: Chưa đăng nhập.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/profile:
+    patch:
+      tags:
+      - profile
+      operationId: updateAssistantSettings
+      summary: Bật/tắt trợ lý AI trong hồ sơ
+      x-status: planned
+      x-task: T23
+      x-v2: true
+      security:
+      - cookieAuth: []
+        csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssistantSettingsUpdate'
+            example: &id024
+              assistant_enabled: true
+      responses:
+        '200':
+          description: Đã cập nhật tùy chọn.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantSettings'
+        '401':
+          description: Chưa đăng nhập.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Thiếu CSRF hoặc không có quyền.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Dữ liệu không hợp lệ.
           content:
             application/json:
               schema:
@@ -5151,7 +5209,9 @@ components:
           type: string
         currency:
           type: string
-          const: USD
+          enum:
+          - USD
+          - VND
         as_of:
           $ref: '#/components/schemas/Date'
         cash:
@@ -5173,6 +5233,33 @@ components:
             $ref: '#/components/schemas/CashByCurrency'
         cash_total_base:
           $ref: '#/components/schemas/Money'
+        missing_fx:
+          type: array
+          description: Cặp tỷ giá thiếu tại ngày chốt. UI hiện banner và để trống số quy đổi.
+          items:
+            type: object
+            required:
+            - base
+            - quote
+            - date
+            properties:
+              base:
+                type: string
+              quote:
+                type: string
+              date:
+                $ref: '#/components/schemas/Date'
+        data_status:
+          type: string
+          enum:
+          - ok
+          - missing_prices
+          - missing_fx
+          - no_data
+        missing_prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/MissingPrice'
     MissingPrice:
       type: object
       required:
@@ -5404,7 +5491,9 @@ components:
           type: string
         currency:
           type: string
-          const: USD
+          enum:
+          - USD
+          - VND
         as_of:
           $ref: '#/components/schemas/Date'
         data_status:
@@ -5461,6 +5550,32 @@ components:
           enum:
           - USD
           - VND
+        missing_fx:
+          type: array
+          description: Cặp tỷ giá thiếu tại ngày chốt. UI hiện banner và để trống số quy đổi.
+          items:
+            type: object
+            required:
+            - base
+            - quote
+            - date
+            properties:
+              base:
+                type: string
+              quote:
+                type: string
+              date:
+                $ref: '#/components/schemas/Date'
+        cash_by_currency:
+          type: array
+          items:
+            $ref: '#/components/schemas/CashByCurrency'
+        cash_total_base:
+          $ref: '#/components/schemas/Money'
+        unrealized_price_gain_base:
+          $ref: '#/components/schemas/MoneyOrNull'
+        unrealized_fx_gain_base:
+          $ref: '#/components/schemas/MoneyOrNull'
       allOf:
       - if:
           required:
@@ -5638,7 +5753,9 @@ components:
           type: string
         currency:
           type: string
-          const: USD
+          enum:
+          - USD
+          - VND
         as_of:
           $ref: '#/components/schemas/Date'
         period:
@@ -5702,6 +5819,22 @@ components:
           enum:
           - USD
           - VND
+        missing_fx:
+          type: array
+          description: Cặp tỷ giá thiếu tại ngày chốt. UI hiện banner và để trống số quy đổi.
+          items:
+            type: object
+            required:
+            - base
+            - quote
+            - date
+            properties:
+              base:
+                type: string
+              quote:
+                type: string
+              date:
+                $ref: '#/components/schemas/Date'
       allOf:
       - if:
           required:
@@ -5874,7 +6007,9 @@ components:
           type: string
         currency:
           type: string
-          const: USD
+          enum:
+          - USD
+          - VND
         as_of:
           $ref: '#/components/schemas/Date'
         dimension:
@@ -5938,6 +6073,22 @@ components:
           enum:
           - USD
           - VND
+        missing_fx:
+          type: array
+          description: Cặp tỷ giá thiếu tại ngày chốt. UI hiện banner và để trống số quy đổi.
+          items:
+            type: object
+            required:
+            - base
+            - quote
+            - date
+            properties:
+              base:
+                type: string
+              quote:
+                type: string
+              date:
+                $ref: '#/components/schemas/Date'
       allOf:
       - if:
           required:
@@ -6323,6 +6474,22 @@ components:
           enum:
           - USD
           - VND
+        missing_fx:
+          type: array
+          description: Cặp tỷ giá thiếu tại ngày chốt. UI hiện banner và để trống số quy đổi.
+          items:
+            type: object
+            required:
+            - base
+            - quote
+            - date
+            properties:
+              base:
+                type: string
+              quote:
+                type: string
+              date:
+                $ref: '#/components/schemas/Date'
       allOf:
       - if:
           required:
@@ -6728,7 +6895,7 @@ components:
         amount: &id003
           $ref: '#/components/schemas/Decimal'
         amount_base:
-          $ref: '#/components/schemas/Money'
+          $ref: '#/components/schemas/MoneyOrNull'
       example:
         currency: USD
         amount: '498.00'
@@ -7153,12 +7320,18 @@ components:
       - as_of
       - period
       - base_currency
+      - status
+      - reason
+      - observations
       - beta
       - alpha
       - tracking_error
       - information_ratio
       - excess_return
+      - twr_portfolio
+      - twr_benchmark
       - series
+      - converted_currency
       additionalProperties: true
       properties:
         portfolio_id:
@@ -7174,12 +7347,51 @@ components:
           enum:
           - USD
           - VND
-        beta: &id009
-          $ref: '#/components/schemas/Metric'
-        alpha: *id009
-        tracking_error: *id009
-        information_ratio: *id009
-        excess_return: *id009
+        status:
+          type: string
+          enum:
+          - ok
+          - insufficient_data
+          - undefined
+        reason:
+          type:
+          - string
+          - 'null'
+          enum:
+          - null
+          - insufficient_observations
+          - zero_variance
+        observations:
+          type: integer
+          minimum: 0
+        beta:
+          type:
+          - string
+          - 'null'
+        alpha:
+          type:
+          - string
+          - 'null'
+        tracking_error:
+          type:
+          - string
+          - 'null'
+        information_ratio:
+          type:
+          - string
+          - 'null'
+        excess_return:
+          type:
+          - string
+          - 'null'
+        twr_portfolio:
+          type:
+          - string
+          - 'null'
+        twr_benchmark:
+          type:
+          - string
+          - 'null'
         series:
           type: array
           items:
@@ -7199,41 +7411,16 @@ components:
           start: '2025-10-15'
           end: '2026-10-15'
         base_currency: VND
-        beta:
-          value: '1.20'
-          unit: ratio
-          as_of: '2026-10-15'
-          status: ok
-          reason: null
-          observations: 25
-        alpha:
-          value: '0.02'
-          unit: percent
-          as_of: '2026-10-15'
-          status: ok
-          reason: null
-          observations: 25
-        tracking_error:
-          value: '0.05'
-          unit: percent
-          as_of: '2026-10-15'
-          status: ok
-          reason: null
-          observations: 25
-        information_ratio:
-          value: '0.40'
-          unit: ratio
-          as_of: '2026-10-15'
-          status: ok
-          reason: null
-          observations: 25
-        excess_return:
-          value: '0.01'
-          unit: percent
-          as_of: '2026-10-15'
-          status: ok
-          reason: null
-          observations: 25
+        status: ok
+        reason: null
+        observations: 25
+        beta: '1.20000000'
+        alpha: '0.00504000'
+        tracking_error: '0.03549648'
+        information_ratio: '0.14198591'
+        excess_return: '-0.00003996'
+        twr_portfolio: '-0.00123930'
+        twr_benchmark: '-0.00119934'
         series:
         - date: '2026-10-15'
           portfolio_index: '1.10'
@@ -7256,7 +7443,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/WatchlistItem'
-      example: &id010
+      example: &id009
         id: wl-1
         name: Theo dõi
         items:
@@ -7275,7 +7462,7 @@ components:
             $ref: '#/components/schemas/Watchlist'
       example:
         items:
-        - *id010
+        - *id009
     WatchlistItem:
       type: object
       required:
@@ -7300,7 +7487,7 @@ components:
       - symbol
       - as_of
       - close
-      - change_pct
+      - change_percent
       - price_source
       - is_simulated
       additionalProperties: true
@@ -7310,32 +7497,43 @@ components:
         as_of:
           $ref: '#/components/schemas/Date'
         close: *id003
-        change_pct:
-          $ref: '#/components/schemas/Decimal'
         price_source:
           type: string
         is_simulated:
           type: boolean
-      example: &id011
+        change_percent:
+          type:
+          - string
+          - 'null'
+        exchange:
+          type: string
+      example:
         symbol: AAPL
+        exchange: XNYS
         as_of: '2026-10-15'
         close: '101.00'
-        change_pct: '0.50'
+        change_percent: '0.50'
         price_source: fixture
         is_simulated: true
     QuoteList:
       type: object
       required:
-      - items
+      - quotes
       additionalProperties: true
       properties:
-        items:
+        quotes:
           type: array
           items:
             $ref: '#/components/schemas/Quote'
       example:
-        items:
-        - *id011
+        quotes:
+        - symbol: AAPL
+          exchange: XNYS
+          as_of: '2026-10-15'
+          close: '101.00'
+          change_percent: '0.50'
+          price_source: fixture
+          is_simulated: true
     ScreenerResult:
       type: object
       required:
@@ -7377,7 +7575,7 @@ components:
       - kind
       - threshold
       - channels
-      - is_active
+      - enabled
       - cooldown_hours
       additionalProperties: true
       properties:
@@ -7398,8 +7596,6 @@ components:
           type: array
           items:
             type: string
-        is_active:
-          type: boolean
         cooldown_hours:
           type: integer
           minimum: 1
@@ -7411,17 +7607,19 @@ components:
           type:
           - string
           - 'null'
-      example: &id012
+        enabled:
+          type: boolean
+      example: &id010
         id: rule-1
         kind: weight_above
         threshold: '30.00'
         channels:
         - in_app
         - email
-        is_active: true
         cooldown_hours: 24
         portfolio_id: portfolio-1
         asset_id: null
+        enabled: true
     AlertRuleList:
       type: object
       required:
@@ -7434,17 +7632,15 @@ components:
             $ref: '#/components/schemas/AlertRule'
       example:
         items:
-        - *id012
+        - *id010
     AlertEvent:
       type: object
       required:
       - id
       - rule_id
-      - session_date
-      - observed_value
+      - fired_at
+      - value
       - status
-      - dedupe_key
-      - created_at
       additionalProperties: true
       properties:
         id:
@@ -7465,14 +7661,34 @@ components:
         created_at:
           type: string
           format: date-time
-      example: &id013
+        fired_at:
+          type: string
+          format: date-time
+        value:
+          type:
+          - string
+          - 'null'
+        threshold:
+          type:
+          - string
+          - 'null'
+        delivery:
+          type:
+          - string
+          - 'null'
+          enum:
+          - null
+          - in_app
+          - email
+          - email_failed
+      example:
         id: evt-1
         rule_id: rule-1
-        session_date: '2026-10-15'
-        observed_value: '31.00'
+        fired_at: '2026-10-15T21:00:00Z'
+        value: '31.00'
+        threshold: '30.00'
         status: fired
-        dedupe_key: rule-1:2026-10-15
-        created_at: '2026-10-15T21:00:00Z'
+        delivery: in_app
     AlertEventList:
       type: object
       required:
@@ -7485,7 +7701,13 @@ components:
             $ref: '#/components/schemas/AlertEvent'
       example:
         items:
-        - *id013
+        - id: evt-1
+          rule_id: rule-1
+          session_date: '2026-10-15'
+          observed_value: '31.00'
+          status: fired
+          dedupe_key: rule-1:2026-10-15
+          created_at: '2026-10-15T21:00:00Z'
     Notification:
       type: object
       required:
@@ -7517,7 +7739,7 @@ components:
         created_at:
           type: string
           format: date-time
-      example: &id014
+      example: &id011
         id: notif-1
         kind: alert
         title: Cảnh báo tỷ trọng
@@ -7537,7 +7759,7 @@ components:
             $ref: '#/components/schemas/Notification'
       example:
         items:
-        - *id014
+        - *id011
     AlertEvaluationResult:
       type: object
       required:
@@ -7650,7 +7872,7 @@ components:
           type:
           - string
           - 'null'
-      example: &id015
+      example: &id012
         id: order-1
         portfolio_id: portfolio-1
         asset_id: asset-1
@@ -7674,7 +7896,7 @@ components:
             $ref: '#/components/schemas/PaperOrder'
       example:
         items:
-        - *id015
+        - *id012
     Leaderboard:
       type: object
       required:
@@ -7691,14 +7913,47 @@ components:
           type: array
           items:
             type: object
+            required:
+            - rank
+            - display_name
+            - twr
+            - mdd
+            - trades
+            properties:
+              rank:
+                type: integer
+                minimum: 1
+              display_name:
+                type: string
+              twr:
+                type:
+                - string
+                - 'null'
+              mdd:
+                type:
+                - string
+                - 'null'
+              trades:
+                type: integer
+                minimum: 0
       example:
         group_id: group-1
-        as_of: '2026-10-15'
+        as_of: '2026-11-13'
         items:
         - rank: 1
-          display_name: An
-          twr: '1.20'
-          mdd: '0.50'
+          display_name: B
+          twr: '0.12'
+          mdd: '0.00'
+          trades: 3
+        - rank: 2
+          display_name: C
+          twr: '0.07'
+          mdd: '0.00'
+          trades: 3
+        - rank: 3
+          display_name: A
+          twr: '0.07'
+          mdd: '0.00'
           trades: 3
     ReportJob:
       type: object
@@ -7747,7 +8002,7 @@ components:
         created_at:
           type: string
           format: date-time
-      example: &id016
+      example: &id013
         id: report-1
         portfolio_id: portfolio-1
         period_kind: month
@@ -7769,7 +8024,7 @@ components:
             $ref: '#/components/schemas/ReportJob'
       example:
         items:
-        - *id016
+        - *id013
     AiSummary:
       type: object
       required:
@@ -7916,7 +8171,7 @@ components:
       properties:
         asset_id:
           type: string
-      example: *id017
+      example: *id014
     AlertRuleCreate:
       type: object
       required:
@@ -7950,9 +8205,10 @@ components:
           - 'null'
         cooldown_hours:
           type: integer
-        is_active:
+        enabled:
           type: boolean
-      example: *id018
+          default: true
+      example: *id015
     AlertRuleUpdate:
       type: object
       required: []
@@ -7967,7 +8223,9 @@ components:
           type: boolean
         cooldown_hours:
           type: integer
-      example: *id019
+        enabled:
+          type: boolean
+      example: *id016
     PaperGroupCreate:
       type: object
       required:
@@ -7990,7 +8248,7 @@ components:
           $ref: '#/components/schemas/Date'
         end_date:
           $ref: '#/components/schemas/Date'
-      example: *id020
+      example: *id017
     PaperGroupJoin:
       type: object
       required:
@@ -7999,7 +8257,7 @@ components:
       properties:
         join_code:
           type: string
-      example: *id021
+      example: *id018
     PaperOrderCreate:
       type: object
       required:
@@ -8016,7 +8274,7 @@ components:
           - buy
           - sell
         quantity: *id003
-      example: *id022
+      example: *id019
     ReportCreate:
       type: object
       required:
@@ -8042,7 +8300,7 @@ components:
           - xlsx
         include_ai_summary:
           type: boolean
-      example: *id023
+      example: *id020
     AiSummaryRequest:
       type: object
       required: []
@@ -8052,7 +8310,7 @@ components:
           $ref: '#/components/schemas/Date'
         period:
           type: string
-      example: *id024
+      example: *id021
     AiFeedbackRequest:
       type: object
       required:
@@ -8071,7 +8329,7 @@ components:
           type:
           - string
           - 'null'
-      example: *id025
+      example: *id022
     ImportCommitRequest:
       type: object
       required:
@@ -8083,4 +8341,31 @@ components:
           enum:
           - all_or_nothing
           - valid_only
-      example: *id026
+      example: *id023
+    AssistantSettings:
+      type: object
+      required:
+      - assistant_enabled
+      - assistant_enabled_at
+      additionalProperties: true
+      properties:
+        assistant_enabled:
+          type: boolean
+          default: false
+        assistant_enabled_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      example:
+        assistant_enabled: false
+        assistant_enabled_at: null
+    AssistantSettingsUpdate:
+      type: object
+      required:
+      - assistant_enabled
+      additionalProperties: false
+      properties:
+        assistant_enabled:
+          type: boolean
+      example: *id024

@@ -62,6 +62,15 @@ jobs:
           code=$?
           set -e
           test "$code" -eq 1
+      - name: Worker smoke — lỗi SQL và rollback
+        working-directory: backend
+        shell: bash
+        run: |
+          set +e
+          uv run --locked python -m app.cli run-job --as-of 2026-10-15 --schema qa --sql-error
+          code=$?
+          set -e
+          test "$code" -eq 1
       - name: Kiểm job_runs
         working-directory: backend
         run: |
@@ -69,7 +78,7 @@ jobs:
           import psycopg
           conn = psycopg.connect("postgresql://iprm:iprm@127.0.0.1:5433/iprm_test")
           rows = conn.execute("select status, count(*) from qa.job_runs group by status order by status").fetchall()
-          assert ("failed", 1) in rows and ("success", 1) in rows, rows
+          assert ("failed", 2) in rows and ("success", 1) in rows, rows
           print(rows)
           conn.close()
           PY

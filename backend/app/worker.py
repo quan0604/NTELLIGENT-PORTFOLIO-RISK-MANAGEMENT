@@ -70,6 +70,7 @@ def run_sample_job(
     as_of: date | None = None,
     schema: str = DEFAULT_SCHEMA,
     fail: bool = False,
+    sql_error: bool = False,
 ) -> dict[str, Any]:
     """Ghi một lượt chạy mẫu vào job_runs và trả bản ghi tóm tắt.
 
@@ -101,9 +102,14 @@ def run_sample_job(
     try:
         if fail:
             raise RuntimeError("sample task failure")
+        if sql_error:
+            # Cố ý gây lỗi SQL để kiểm transaction rollback và ghi failed.
+            session.execute(text("SELECT * FROM t23_missing_table_for_failure"))
         # Tác vụ mẫu: kiểm tra kết nối DB, không ghi dữ liệu sản phẩm.
         session.execute(text("SELECT 1")).scalar_one()
     except Exception as exc:  # noqa: BLE001 - ghi đúng trạng thái lỗi vào job_runs
+        # SQL lỗi làm transaction aborted; rollback trước khi UPDATE job_runs.
+        session.rollback()
         status = "failed"
         detail = {
             "message": "sample task failed",
@@ -146,12 +152,13 @@ def run_once(
     as_of: date | None = None,
     schema: str = DEFAULT_SCHEMA,
     fail: bool = False,
+    sql_error: bool = False,
     database_url: str | None = None,
 ) -> dict[str, Any]:
     url = database_url or get_settings().require_database_url()
     factory = session_factory_for(url)
     with factory() as session:
-        return run_sample_job(session, job=job, as_of=as_of, schema=schema, fail=fail)
+        return run_sample_job(session, job=job, as_of=as_of, schema=schema, fail=fail, sql_error=sql_error)
 
 
 def build_scheduler() -> BlockingScheduler:
@@ -175,11 +182,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--as-of", type=date.fromisoformat, default=None, help="Ngày chốt YYYY-MM-DD.")
     parser.add_argument("--schema", default=DEFAULT_SCHEMA, help="Schema QA cho job_runs (mặc định qa).")
     parser.add_argument("--fail", action="store_true", help="Mô phỏng tác vụ lỗi.")
+    parser.add_argument("--sql-error", action="store_true", help="Mô phỏng lỗi SQL để kiểm rollback.")
     args = parser.parse_args(argv)
 
     try:
         if args.once:
-            result = run_once(job=args.job, as_of=args.as_of, schema=args.schema, fail=args.fail)
+            result = run_once(job=args.job, as_of=args.as_of, schema=args.schema, fail=args.fail, sql_error=args.sql_error)
             print(json.dumps(result, ensure_ascii=False))
             return 0 if result["status"] == "success" else 1
         build_scheduler().start()

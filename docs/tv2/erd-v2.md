@@ -42,6 +42,7 @@ erDiagram
 | Bảng | Cột / ràng buộc v2 | PK / FK / unique / null / default |
 |---|---|---|
 | `portfolios` | `base_currency` (`USD`/`VND`), `kind` (`real`/`paper`), `paper_group_id` | PK `id`; FK `user_id`; `base_currency` NOT NULL DEFAULT `'USD'` cho v1, `kind` NOT NULL DEFAULT `'real'`; `paper_group_id` nullable FK |
+| `users` | `assistant_enabled`, `assistant_enabled_at` | `assistant_enabled` NOT NULL DEFAULT false; `assistant_enabled_at` nullable; T23 chỉ chốt hợp đồng, migration ở T34/T35 |
 | `assets` | `exchange` → `exchanges.mic`; `currency` (`USD`/`VND`); `asset_type` thêm `index`; `lot_size`; `tick_rule_id` | PK `id`; FK `exchange`; unique `(symbol, exchange)` thay unique `symbol`; `lot_size` nullable; `tick_rule_id` nullable |
 | `transactions` | `currency`; `fx_rate`; `tax`; `import_batch_id`; `source` | PK `id`; FK `portfolio_id`, `asset_id` nullable; unique `(portfolio_id, sequence)`; `currency` NOT NULL DEFAULT `'USD'`; `tax` NOT NULL DEFAULT 0; `source` DEFAULT `'manual'`; `fx_rate`/`import_batch_id` nullable |
 | `price_history` | `currency` | PK `id`; FK `asset_id`; unique `(asset_id, session_date)`; `currency` NOT NULL DEFAULT `'USD'` |

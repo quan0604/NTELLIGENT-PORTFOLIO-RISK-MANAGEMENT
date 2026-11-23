@@ -180,6 +180,7 @@ def main(argv: list[str] | None = None) -> int:
     job.add_argument("--as-of", type=date.fromisoformat, default=None, help="Ngày chốt YYYY-MM-DD.")
     job.add_argument("--schema", default="qa", help="Schema QA cho job_runs (mặc định qa).")
     job.add_argument("--fail", action="store_true", help="Mô phỏng tác vụ lỗi.")
+    job.add_argument("--sql-error", action="store_true", help="Mô phỏng lỗi SQL để kiểm rollback.")
     args = parser.parse_args(argv)
     if args.command == "create-admin":
         return create_admin(args.email)
@@ -190,7 +191,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "run-job":
         from app.worker import run_once
 
-        result = run_once(job=args.job, as_of=args.as_of, schema=args.schema, fail=args.fail)
+        result = run_once(job=args.job, as_of=args.as_of, schema=args.schema, fail=args.fail, sql_error=args.sql_error)
         print(
             f"run_id={result['run_id']} job={result['job']} as_of={result['as_of']} "
             f"schema={result['schema']} status={result['status']}"

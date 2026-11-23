@@ -63,6 +63,7 @@ Thứ tự: `0006` → `0007` → `0008` → `0009`. Mỗi revision có `downgra
 ## 5. Bảo mật và vận hành
 
 - Giữ cookie HttpOnly, CSRF cho mọi ghi, idempotency, ownership, mã lỗi v1.
+- Trợ lý AI **mặc định tắt**; bật/tắt qua `PATCH /profile` (`assistant_enabled`, `assistant_enabled_at`); endpoint AI trả 403 `assistant_disabled` khi chưa bật.
 - Worker không mở cổng; chỉ đọc/ghi DB và provider.
 - MailHog chỉ trong profile demo; không dùng SMTP thật khi chưa có cấu hình.
 - Bí mật trong `.env`, không vào repo/log/ảnh; Windows dùng ACL cho `.env`.
