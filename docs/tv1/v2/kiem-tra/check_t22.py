@@ -248,7 +248,7 @@ def main() -> int:
             if status == "chờ":
                 if "chờ T23" not in source and "chờ T24" not in source:
                     unlabeled_pending.append(rid)
-                elif re.search(r"chờ T2[34] · .{3,}", source) is None:
+                elif re.search(r"chờ T2[34]( [0-9a-f]{7,40})? · .{3,}", source) is None:
                     pending_no_artifact.append(rid)
             if status == "đã khớp" and (
                 "chờ" in source or "sơ bộ" in source or ("T23" not in source and "T24" not in source)

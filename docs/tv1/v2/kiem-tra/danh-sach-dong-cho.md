@@ -1,8 +1,8 @@
-# T22 · Danh sách dòng trường còn chờ (IMP-9)
+# T22 · Danh sách dòng trường còn chờ (IMP-10)
 
-**Nguồn tham chiếu:** T23-IMP-4 `796f4dc6030fbd76c3b3c17d6ef6eb44003e14a0`, T24-IMP-4 `1117aa60f74bda3733d65076c94ecb87a343a25d` (chờ DO xác nhận).
+**Nguồn tham chiếu:** T23 `cacef6db1c0746c7174e29c5915e5adba0a6e6ff`, T24 `1117aa60f74bda3733d65076c94ecb87a343a25d` (chờ DO xác nhận).
 
-**Số dòng chờ: 42** — khớp với ma trận mục 9.
+**Số dòng chờ: 43** — khớp với ma trận mục 9.
 
 | ID | Màn hình | Endpoint / operation | JSON path | Kiểu · đơn vị · nullable | Nguồn cần | Ảnh hưởng UI | DO | Điều kiện chặn |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -10,7 +10,8 @@
 | MT-01-04 | SCR-V2-01 | E1 · `GET /portfolios` | `items[].kind` | enum · — · N | chờ T23 · getPortfolios + mau/danh-muc.json | `real` = “Thật”, `paper` = “Mô phỏng” tách nhóm | TV2 | Thiếu schema/ví dụ T23 cho operation này |
 | MT-03-07 | SCR-V2-03 | E3 · `GET /portfolios/{id}/holdings` | `positions[].exchange` | enum · — · N | chờ T23 · getHoldings + mau/holdings.json | Cột **Sàn** | TV2 | Thiếu schema/ví dụ T23 cho operation này |
 | MT-03-18 | SCR-V2-03 | E3 · `GET /portfolios/{id}/holdings` | `settlement_date` (T+2) | date · — · Y | chờ T23 · getHoldings + mau/holdings.json | Chỉ hiển thị, nhãn “T+2 (dự kiến)” | TV2 | Thiếu schema/ví dụ T23 cho operation này |
-| MT-04-14 | SCR-V2-04 | E7 · `GET /portfolios/{id}/allocation` | `items[]` theo `currency` | array · % · N | chờ T23 · getAllocation + mau/phan-bo.json | Tab **Tiền** | TV2 | Thiếu schema/ví dụ T23 cho operation này |
+| MT-04-13 | SCR-V2-04 | E7 · `GET /portfolios/{id}/allocation` | `items[]` theo `exchange` | array · % · N | chờ T23 cacef6d · getAllocation: query dimension chỉ symbol/asset_type/sector (F7-03) | Tab **Sàn** | TV2 | Thiếu schema/ví dụ T23 cho operation này |
+| MT-04-14 | SCR-V2-04 | E7 · `GET /portfolios/{id}/allocation` | `items[]` theo `currency` | array · % · N | chờ T23 cacef6d · getAllocation: query dimension chưa có currency (F7-03) | Tab **Tiền** | TV2 | Thiếu schema/ví dụ T23 cho operation này |
 | MT-05-06 | SCR-V2-05 | E17 · `GET /portfolios/{id}/benchmark` | `beta` | decimal · ratio · Y | chờ T23 · getBenchmark + T24 FX-5 | Dòng “Beta so chỉ số” | TV2 · TV3 | Thiếu fixture T24 tương ứng |
 | MT-05-07 | SCR-V2-05 | E17 · `GET /portfolios/{id}/benchmark` | `alpha` | decimal · % · Y | chờ T23 · getBenchmark + T24 FX-5 | Dòng alpha | TV2 · TV3 | Thiếu fixture T24 tương ứng |
 | MT-06-04 | SCR-V2-06 | E4 · `POST /portfolios/{id}/transactions` | `exchange` (qua `asset_id`) | enum · — · N | chờ T23 · postTransaction + mau/giao-dich.json | Ô **Sàn** trước mã | TV2 | Thiếu schema/ví dụ T23 cho operation này |

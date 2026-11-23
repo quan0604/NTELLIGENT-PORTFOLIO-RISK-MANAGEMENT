@@ -89,7 +89,7 @@ fixture T03/T18 trong `repo` (FX-0). OpenAPI 2.0.0 và JSON examples T23, fixtur
 | MT-03-01 | E3 | `base_currency` | enum | — | N | Nhãn tiền cơ sở | T23 796f4dc · Holdings.base_currency | đã khớp |
 | MT-03-02 | E3 | `cash` | decimal | `base_currency` | N | **Hợp đồng client v1**: chuỗi Decimal, giữ nguyên cho client v1; **không** dùng làm tổng quy đổi (tổng là `cash_total_base`). Ngữ nghĩa với danh mục đa tiền tệ chưa rõ — xem F4-02 | T23 796f4dc · Holdings.cash (mô tả: kế thừa v1, đa tiền tệ không phải tổng) | đã khớp |
 | MT-03-03 | E3 | `cash_by_currency[].currency` | enum | — | N | Nhóm dòng tiền mặt theo loại | T23 796f4dc · CashByCurrency.currency | đã khớp |
-| MT-03-04 | E3 | `cash_by_currency[].amount` | decimal | theo `currency` | N | Số dư từng loại tiền; **vẫn hiện khi thiếu FX** | T23 796f4dc · CashByCurrency.amount | đã khớp |
+| MT-03-04 | E3 | `cash_by_currency[].amount` | decimal | theo `currency` | N | Số dư từng loại tiền; **vẫn hiện khi thiếu FX** | T23 cacef6d · CashByCurrency.amount | đã khớp |
 | MT-03-05 | E3 | `cash_amount` | decimal | USD | Y | **KHÔNG dùng để giữ tương thích**: client v1 đọc `cash`, không đọc trường này. Nếu TV2 chọn B/C (mảng/object) phải bump hợp đồng 2.0 | T23 796f4dc · không có cash_amount | đã khớp |
 | MT-03-06 | E3 | `positions[].symbol` | string | — | N | Cột Mã | v1 | v1 |
 | MT-03-07 | E3 | `positions[].exchange` | enum | — | N | Cột **Sàn** | chờ T23 · getHoldings + mau/holdings.json | chờ |
@@ -99,15 +99,15 @@ fixture T03/T18 trong `repo` (FX-0). OpenAPI 2.0.0 và JSON examples T23, fixtur
 | MT-03-11 | E3 | `positions[].price` | decimal | tiền niêm yết | Y | `104,00` hoặc `—` + `price_date` | v1 | v1 |
 | MT-03-12 | E3 | `positions[].price_date` | date | — | Y | `[as_of]` của giá | v1 | v1 |
 | MT-03-13 | E3 | `positions[].fx_rate` | decimal | `base/mã` | Y | Cột **Tỷ giá** (12 lẻ khi tính, 2–4 lẻ khi hiện) | T23 796f4dc · Position.fx_rate (ví dụ đa tiền tệ 25400.00000000) | đã khớp |
-| MT-03-14 | E3 | `positions[].market_value_base` | decimal | `base_currency` | Y | Cột **GT quy đổi**; `—` khi thiếu giá/FX | T23 796f4dc · Position.market_value_base (MoneyOrNull) | đã khớp |
+| MT-03-14 | E3 | `positions[].market_value_base` | decimal | `base_currency` | Y | Cột **GT quy đổi**; `—` khi thiếu giá/FX | T23 cacef6d · Position.market_value_base (MoneyOrNull) | đã khớp |
 | MT-03-15 | E3 | `positions[].unrealized_price_gain_base` | decimal | `base_currency` | Y | Cột **Lãi do giá** | T23 796f4dc · Position.unrealized_price_gain_base | đã khớp |
 | MT-03-16 | E3 | `positions[].unrealized_fx_gain_base` | decimal | `base_currency` | Y | Cột **Lãi do tỷ giá** | T23 796f4dc · Position.unrealized_fx_gain_base | đã khớp |
 | MT-03-17 | E3 | `positions[].cost_basis` | decimal | tiền niêm yết | N | Tổng giá vốn (tooltip) | v1 | v1 |
 | MT-03-18 | E3 | `settlement_date` (T+2) | date | — | Y | Chỉ hiển thị, nhãn “T+2 (dự kiến)” | chờ T23 · getHoldings + mau/holdings.json | chờ |
 | MT-03-19 | E3 | `data_status` · `missing_prices[]` | enum/array | — | N | Banner thiếu giá; “—” ở ô liên quan | v1 | v1 |
 | MT-03-20 | E3 | `missing_fx[] {base,quote,date}` | array | — | Y | Banner thiếu tỷ giá + danh sách cặp/ngày | T23 796f4dc · Holdings.missing_fx | đã khớp |
-| MT-03-21 | E3 | `cash_total_base` | decimal | `base_currency` | Y | Dòng “Tổng quy đổi”; **null khi `missing_fx` → hiện “—”** kèm cảnh báo (quyết định DO TV2) | T23 796f4dc · Holdings.cash_total_base (MoneyOrNull) | đã khớp |
-| MT-03-22 | E3 | `cash_by_currency[].amount_base` | decimal | `base_currency` | Y | Giá trị quy đổi; **null khi thiếu FX → “—”** | T23 796f4dc · CashByCurrency.amount_base (MoneyOrNull) | đã khớp |
+| MT-03-21 | E3 | `cash_total_base` | decimal | `base_currency` | Y | Dòng “Tổng quy đổi”; **null khi `missing_fx` → hiện “—”** kèm cảnh báo (quyết định DO TV2) | T23 cacef6d · Holdings.cash_total_base (MoneyOrNull) | đã khớp |
+| MT-03-22 | E3 | `cash_by_currency[].amount_base` | decimal | `base_currency` | Y | Giá trị quy đổi; **null khi thiếu FX → “—”** | T23 cacef6d · CashByCurrency.amount_base (MoneyOrNull) | đã khớp |
 
 ### 2.4 SCR-V2-04 · Dashboard
 
@@ -116,8 +116,8 @@ fixture T03/T18 trong `repo` (FX-0). OpenAPI 2.0.0 và JSON examples T23, fixtur
 | MT-04-01 | E5 | `as_of` | date | — | N | Dòng ngày chốt | v1 | v1 |
 | MT-04-02 | E5 | `base_currency` | enum | — | N | Nhãn NAV | T23 796f4dc · Valuation.base_currency | đã khớp |
 | MT-04-03 | E5 | `nav` | decimal | `base_currency` | N | Thẻ NAV chính + giá trị quy đổi thứ hai nếu khác tiền | v1 `mau/dinh-gia.json` | sửa |
-| MT-04-04 | E5 | `cash_by_currency[].amount` | decimal | theo `currency` | N | “Tiền mặt theo loại tiền”; tổng quy đổi lấy từ `cash` | T23 796f4dc · Valuation.cash_by_currency | đã khớp |
-| MT-04-05 | E5 | `cash_total_base` | decimal | `base_currency` | Y | Dòng tổng quy đổi; **null khi `missing_fx` → “—”** kèm cảnh báo | T23 796f4dc · Valuation.cash_total_base | đã khớp |
+| MT-04-04 | E5 | `cash_by_currency[].amount` | decimal | theo `currency` | N | “Tiền mặt theo loại tiền”; tổng quy đổi lấy từ `cash` | T23 cacef6d · Valuation.cash_by_currency | đã khớp |
+| MT-04-05 | E5 | `cash_total_base` | decimal | `base_currency` | Y | Dòng tổng quy đổi; **null khi `missing_fx` → “—”** kèm cảnh báo | T23 cacef6d · Valuation.cash_total_base | đã khớp |
 | MT-04-06 | E5 | `unrealized_price_gain_base` | decimal | `base_currency` | Y | Thẻ **Lãi do giá** | T23 796f4dc · Valuation.unrealized_price_gain_base | đã khớp |
 | MT-04-07 | E5 | `unrealized_fx_gain_base` | decimal | `base_currency` | Y | Thẻ **Lãi do tỷ giá** | T23 796f4dc · Valuation.unrealized_fx_gain_base | đã khớp |
 | MT-04-08 | E5 | `realized_pnl` | decimal | `base_currency` | N | “Lãi/lỗ đã thực hiện” | v1 | v1 |
@@ -125,8 +125,8 @@ fixture T03/T18 trong `repo` (FX-0). OpenAPI 2.0.0 và JSON examples T23, fixtur
 | MT-04-10 | E6 | `observations` | int | phiên | N | Tooltip “số quan sát” | v1 | v1 |
 | MT-04-11 | E6 | `net_cash_flow_total` | decimal | `base_currency` | N | Thẻ nạp/rút ròng | v1 | v1 |
 | MT-04-12 | E7 | `items[].key` · `weight.value` | string/decimal | % | N | Phân bổ theo mã | v1 | v1 |
-| MT-04-13 | E7 | `items[]` theo `exchange` | array | % | N | Tab **Sàn** | T23 796f4dc · getAllocation dimension=exchange (ví dụ) | đã khớp |
-| MT-04-14 | E7 | `items[]` theo `currency` | array | % | N | Tab **Tiền** | chờ T23 · getAllocation + mau/phan-bo.json | chờ |
+| MT-04-13 | E7 | `items[]` theo `exchange` | array | % | N | Tab **Sàn** | chờ T23 cacef6d · getAllocation: query dimension chỉ symbol/asset_type/sector (F7-03) | chờ |
+| MT-04-14 | E7 | `items[]` theo `currency` | array | % | N | Tab **Tiền** | chờ T23 cacef6d · getAllocation: query dimension chưa có currency (F7-03) | chờ |
 | MT-04-15 | E7 | `is_simulated` | bool | — | N | Chip `[DM]` cạnh nguồn giá | v1 | v1 |
 | MT-04-16 | E8 | `metrics.max_drawdown.value` | decimal | % | Y | Thẻ MDD nhỏ trên Dashboard | v1 | v1 |
 
@@ -365,7 +365,7 @@ SHA đóng băng tại thời điểm IMP-2).
 | --- | --- | --- | --- | --- |
 | F7-01 | MT-03-07 | `Position` không có `exchange` | Cột **Sàn** ở chi tiết danh mục không có nguồn | TV2 |
 | F7-02 | MT-03-18 | `Position` không có `settlement_date` (T+2) | Không hiển thị được ngày tiền/chứng khoán về | TV2 |
-| F7-03 | MT-04-14 | `dimension` enum chỉ có `symbol/asset_type/sector`; ví dụ `getAllocation · dimension exchange` có nhưng enum chưa khai `exchange/currency` | Không có tab phân bổ theo **sàn** và **tiền** | TV2 |
+| F7-03 | MT-04-13/14 | **Method/path:** `GET /portfolios/{id}/allocation`; **query:** `dimension` enum chỉ `symbol/asset_type/sector` (thiếu `exchange`, `currency`); **JSON path:** `items[].key/label/value/weight`; **SHA:** `cacef6d` — ví dụ `getAllocation · dimension exchange` có nhưng query không gọi được | Không có tab phân bổ theo **sàn** và **tiền** | TV2 |
 | F7-04 | MT-19-06/07 | `ReportJob` **không có** `file_size`, `failure_reason` (đã có `file_sha256` string|null) | Hiện dung lượng và lý do thất bại | TV2 |
 | F7-05 | MT-20-01…07 | `AiSummary.output` ví dụ chỉ có `headline`; chưa có `statements/facts/data_gaps` | Thẻ tóm tắt có dẫn nguồn từng câu | TV2 · TV3 (T34/V5) |
 | F7-06 | MT-21-01 | `AiNews.items[]` không có `summary` | Tab tin tức thiếu tóm tắt từng tin | TV2 |

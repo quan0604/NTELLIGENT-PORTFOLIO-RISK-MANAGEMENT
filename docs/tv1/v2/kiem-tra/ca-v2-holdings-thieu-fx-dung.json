@@ -4,7 +4,7 @@
   "status": "hop_dong_da_chot",
   "source": {
     "file": "docs/hop-dong/mau/v2.json",
-    "sha": "796f4dc6030fbd76c3b3c17d6ef6eb44003e14a0",
+    "sha": "cacef6db1c0746c7174e29c5915e5adba0a6e6ff",
     "operationId": "getHoldings",
     "example": "getHoldings · thiếu FX",
     "note": "Nguyên response T23-IMP-4; VND 0 chữ số thập phân (cash='0')."
