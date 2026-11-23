@@ -295,6 +295,12 @@ def main() -> int:
         check(not not_restored, f"F12-01: 20 dòng đã khớp (lệch: {not_restored})")
         planned = [c[0] for c in matrix_rows if c[0] in {"MT-04-13", "MT-04-14"} and c[8] != "chờ"]
         check(not planned, f"Sàn/Tiền giữ planned v2 (lệch: {planned})")
+        coord = DOCS / "kiem-tra" / "t24-10-doi-chieu.md"
+        if coord.is_file():
+            coord_text = coord.read_text(encoding="utf-8")
+            missing = [i for i in ['MT-05-06', 'MT-05-07', 'MT-08-02', 'MT-08-03', 'MT-08-06', 'MT-16-01', 'MT-16-02', 'MT-16-03', 'MT-16-04', 'MT-17-05'] if i not in coord_text]
+            check(not missing, f"Bảng đối chiếu 10 dòng T24 đủ mã (thiếu: {missing})")
+        check("T23-04" in matrix and "BLOCKED" in matrix, "Ma trận ghi T23-04 BLOCKED")
         inventory = DOCS / "kiem-tra" / "danh-sach-dong-cho.md"
         if inventory.is_file():
             inv_ids = set(re.findall(r"^\| (MT-\d{2}-\d{2}) \|", inventory.read_text(encoding="utf-8"), re.M))
