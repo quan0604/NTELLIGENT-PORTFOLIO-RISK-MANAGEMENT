@@ -1,6 +1,6 @@
 {
   "case": "FX-3",
-  "title": "NAV VND cho danh má»¥c cĂ³ mĂ£ USD; tĂ¡ch lĂ£i giĂ¡ vĂ  lĂ£i tá»· giĂ¡",
+  "title": "NAV VND cho danh mục có mã USD; tách lãi giá và lãi tỷ giá",
   "base_currency": "VND",
   "calendar": "union",
   "fx_max_staleness_days": 5,
@@ -104,7 +104,40 @@
         "XSTC"
       ],
       "primary_exchange": "XSTC",
-      "expected": "allowed"
+      "positions": [
+        {
+          "symbol": "ABC",
+          "exchange": "XSTC",
+          "quantity": "100"
+        }
+      ],
+      "exchange_sessions": {
+        "XSTC": [
+          "2026-11-02",
+          "2026-11-03"
+        ]
+      },
+      "prices": [
+        {
+          "symbol": "ABC",
+          "date": "2026-11-02",
+          "close": "10000"
+        },
+        {
+          "symbol": "ABC",
+          "date": "2026-11-03",
+          "close": "10100"
+        }
+      ],
+      "expected": {
+        "valuation_dates": [
+          "2026-11-02",
+          "2026-11-03"
+        ],
+        "valuation_status": "ok",
+        "carry_forward": [],
+        "missing_prices": []
+      }
     },
     {
       "id": "multi_exchange",
@@ -113,13 +146,88 @@
         "XNYS"
       ],
       "primary_exchange": "XSTC",
-      "expected": "allowed"
+      "positions": [
+        {
+          "symbol": "ABC",
+          "exchange": "XSTC",
+          "quantity": "100"
+        },
+        {
+          "symbol": "XYZ",
+          "exchange": "XNYS",
+          "quantity": "50"
+        }
+      ],
+      "exchange_sessions": {
+        "XSTC": [
+          "2026-11-02",
+          "2026-11-03",
+          "2026-11-04"
+        ],
+        "XNYS": [
+          "2026-11-02",
+          "2026-11-04"
+        ]
+      },
+      "prices": [
+        {
+          "symbol": "ABC",
+          "date": "2026-11-02",
+          "close": "10000"
+        },
+        {
+          "symbol": "ABC",
+          "date": "2026-11-03",
+          "close": "10100"
+        },
+        {
+          "symbol": "ABC",
+          "date": "2026-11-04",
+          "close": "10200"
+        },
+        {
+          "symbol": "XYZ",
+          "date": "2026-11-02",
+          "close": "100"
+        }
+      ],
+      "expected": {
+        "valuation_dates": [
+          "2026-11-02",
+          "2026-11-03",
+          "2026-11-04"
+        ],
+        "valuation_status": "missing_prices",
+        "carry_forward": [
+          {
+            "symbol": "XYZ",
+            "exchange": "XNYS",
+            "date": "2026-11-03",
+            "price_date": "2026-11-02",
+            "close": "100.0000"
+          }
+        ],
+        "missing_prices": [
+          {
+            "symbol": "XYZ",
+            "exchange": "XNYS",
+            "date": "2026-11-04",
+            "reason": "missing_prices"
+          }
+        ]
+      }
     },
     {
       "id": "no_positions",
       "held_exchanges": [],
       "primary_exchange": null,
-      "expected": "primary_exchange_required"
+      "positions": [],
+      "exchange_sessions": {},
+      "prices": [],
+      "expected": {
+        "status": "error",
+        "reason": "primary_exchange_required"
+      }
     }
   ]
 }

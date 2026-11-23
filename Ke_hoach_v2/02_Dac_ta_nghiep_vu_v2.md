@@ -16,9 +16,9 @@ Các con số bên dưới là **giá trị cấu hình mặc định cho demo**
 |---|---|---|---|
 | Thuế chuyển nhượng chứng khoán | Luật số `109/2025/QH15`; Nghị định `253/2026/NĐ-CP` | **Điều 54 Nghị định 253/2026/NĐ-CP**: thuế suất **0,1% mỗi lần chuyển nhượng**, hiệu lực **01/07/2026**. Thu nhập từ đầu tư vốn/cổ tức cổ phiếu theo **Điều 52** cùng nghị định; IPRM không hạch toán thuế cổ tức cổ phiếu vào NAV FX-2. | `sell_tax_rate=0.001`, áp trên gross bán; làm tròn VND 0 chữ số tại biên API. |
 | Phí môi giới | Biểu phí của công ty chứng khoán người dùng chọn; **không có mức phí luật định thống nhất** | Hiệu lực theo biểu phí từng công ty và `effective_from` trong `fee_schedules` | Demo `0.15%` mỗi chiều, `min_fee=0`; cấu hình theo `broker_code`, không hard-code. |
-| Lô, bước giá, biên độ | HOSE: QĐ **352/QĐ-SGDHCM** 30/6/2021, hiệu lực 05/7/2021, Điều 8.1/8.4/9.6; HNX: QĐ **22/QĐ-HĐTV** 16/3/2026, hiệu lực 16/3/2026, Chương II Điều 8–9; UPCoM: QĐ **34/QĐ-HĐTV** 16/11/2022, Chương II Điều 8–9 | Các điều khoản nêu tại cột nguồn; tra cứu lại 22/11/2026 | Lưu `lot_size`, `tick_rules`, `price_band` theo `exchange` + `effective_from`. |
+| Lô, bước giá, biên độ | **QĐ 22/QĐ-HĐTV ngày 16/03/2026** cho HOSE và HNX: **Điều 29–31** và phụ lục kèm Quy chế; **QĐ 23/QĐ-HĐTV ngày 18/03/2026** cho UPCoM: **Điều 17–19** | QĐ 22 có hiệu lực **16/03/2026**, thay QĐ 22/QĐ-HĐTV ngày 18/4/2025; QĐ 23 có hiệu lực **18/03/2026**. Nguồn: [TVPL – QĐ 22/2026](https://thuvienphapluat.vn/van-ban/Chung-khoan/Quyet-dinh-22-QD-HDTV-2026-Quy-che-Niem-yet-va-giao-dich-chung-khoan-niem-yet-699119.aspx), [TVPL – QĐ 23/2026](https://thuvienphapluat.vn/van-ban/Chung-khoan/Quyet-dinh-23-QD-HDTV-2026-Quy-che-Dang-ky-va-quan-ly-giao-dich-chung-khoan-chua-niem-yet-699113.aspx); truy cập 23/11/2026 | Lưu `lot_size`, `tick_rules`, `price_band` theo `exchange` + `effective_from`; đối chiếu đúng điều và phụ lục của từng sàn. |
 | Mã MIC | ISO 10383 MIC, danh sách công bố **09/11/2026**, ngày áp dụng điều chỉnh **23/11/2026** (`https://www.iso20022.org/market-identifier-codes`) | XSTC = HOSE; HSTC = HNX; XHNX = UPCoM (segment của HSTC) | `exchanges.mic`: `XSTC`, `HSTC`; UPCoM dùng `exchange_mic=HSTC`, `board=XHNX`/`market_code=UPCOM`. |
-| Lịch giao dịch | Lịch công bố của HOSE/HNX và lịch XNYS cho thị trường Mỹ | Theo năm; kiểm tra trước mỗi kỳ | `calendar=union` mặc định; `calendar=primary` chỉ khi danh mục một sàn. |
+| Lịch giao dịch | Lịch công bố của HOSE/HNX và lịch XNYS cho thị trường Mỹ | Theo năm; kiểm tra trước mỗi kỳ | `calendar=union` mặc định; `calendar=primary` dùng cho một sàn hoặc nhiều sàn, bắt buộc `primary_exchange`; xem §2.4. |
 
 ### Quyết định T24 (khóa để dựng fixture/API)
 
@@ -66,11 +66,13 @@ Các con số bên dưới là **giá trị cấu hình mặc định cho demo**
 
 | Sàn | MIC | Board | Lô chẵn | Bước giá | Biên độ | Nguồn |
 |---|---|---|---:|---|---:|---|
-| HOSE | `XSTC` | HOSE | 100 | 10 / 50 / 100 VND theo vùng giá | ±7% | QĐ **352/QĐ-SGDHCM** 30/6/2021, hiệu lực 05/7/2021: Điều 8.1 (lô 100), 8.4 (bước giá), 9.6 (±7%) |
-| HNX | `HSTC` | HNX | 100 | 100 VND | ±10% | QĐ **22/QĐ-HĐTV** 16/3/2026, hiệu lực 16/3/2026: Chương II, Điều 8–9 (lô, bước giá, biên độ) |
-| UPCoM | `HSTC` | `XHNX` | 100 | 100 VND | ±15% | QĐ **34/QĐ-HĐTV** 16/11/2022: Chương II, Điều 8–9 (lô, bước giá, biên độ); hiệu lực từ ngày ký |
+| HOSE | `XSTC` | HOSE | 100 | 10 / 50 / 100 VND theo vùng giá | ±7% | QĐ **22/QĐ-HĐTV** 16/03/2026, hiệu lực 16/03/2026: Điều 29 (lô 100), Điều 30 (bước giá), Điều 31 (±7%), phụ lục HOSE |
+| HNX | `HSTC` | HNX | 100 | 100 VND | ±10% | QĐ **22/QĐ-HĐTV** 16/03/2026, hiệu lực 16/03/2026: Điều 29 (lô 100), Điều 30 (bước giá), Điều 31 (±10%), phụ lục HNX |
+| UPCoM | `HSTC` | `XHNX` | 100 | 100 VND | ±15% | QĐ **23/QĐ-HĐTV** 18/03/2026, hiệu lực 18/03/2026: Điều 17 (lô 100), Điều 18 (bước giá), Điều 19 (±15%), phụ lục UPCoM |
 
 UPCoM không có MIC riêng: ISO 10383 ghi `XHNX` là segment “HANOI STOCK EXCHANGE (UNLISTED PUBLIC COMPANY TRADING PLATFORM)” thuộc operating MIC `HSTC`. Vì vậy API dùng `exchange_mic=HSTC` + `board=XHNX`; không dùng `UPCOM` như một MIC.
+
+**Nguồn quy chế:** QĐ **22/QĐ-HĐTV ngày 16/03/2026** áp dụng cho HOSE và HNX; lô, bước giá, biên độ đối chiếu **Điều 29–31** và phụ lục tương ứng của từng sàn. QĐ **23/QĐ-HĐTV ngày 18/03/2026** áp dụng cho UPCoM; đối chiếu **Điều 17–19** và phụ lục UPCoM. Hai quyết định lần lượt có hiệu lực **16/03/2026** và **18/03/2026**; nguồn tra cứu [TVPL QĐ 22/2026](https://thuvienphapluat.vn/van-ban/Chung-khoan/Quyet-dinh-22-QD-HDTV-2026-Quy-che-Niem-yet-va-giao-dich-chung-khoan-niem-yet-699119.aspx) và [TVPL QĐ 23/2026](https://thuvienphapluat.vn/van-ban/Chung-khoan/Quyet-dinh-23-QD-HDTV-2026-Quy-che-Dang-ky-va-quan-ly-giao-dich-chung-khoan-chua-niem-yet-699113.aspx), truy cập 23/11/2026. Khi văn bản thay đổi, cập nhật `lot_size`, `tick_rules`, `price_band` theo `effective_from`.
 
 ### 1.3 Phí, thuế và giá vốn [FX-1]
 
@@ -149,6 +151,7 @@ NAV_base(t) = Σ_ccy cash[ccy](t) × FX(ccy→base, t) + Σ_asset qty × price(t
   - Chỉ coi là thiếu giá khi chính sàn niêm yết có phiên mà không có giá.
 - **Lợi suất ngày** dùng cho Volatility, Sharpe và tương quan tính trên lịch đã chọn. Hệ quả phải ghi rõ: các ngày carry-forward có thể làm Volatility nhỏ đi.
 - **`calendar=union|primary`:** mặc định `union`. `primary` bắt buộc `primary_exchange`: một sàn hợp lệ; nhiều sàn hợp lệ với mã sàn khác carry-forward; chưa có vị trí mà thiếu `primary_exchange` trả `422 primary_exchange_required`. Response ghi `calendar` và `primary_exchange`.
+- **Phân biệt sàn nghỉ và thiếu giá khi `calendar=primary`:** ngày định giá lấy theo lịch của sàn chính. Với mã thuộc sàn khác, nếu sàn đó **nghỉ** trong ngày định giá thì dùng close gần nhất trước đó (**carry-forward**, không phải `missing_prices`); nếu sàn đó **mở** mà không có close thì trả `missing_prices` cho đúng mã/ngày, **không** carry-forward. Fixture FX-3 dùng `exchange_sessions` và `prices` để oracle phân biệt hai trường hợp này.
 
 ## 3. E3 · Nhập sao kê
 
@@ -326,6 +329,6 @@ Các số dưới đây lấy từ `answers_v2.json`; T23 phải dùng đúng d�
 | Mã | Nội dung | Bên cần chốt |
 |---|---|---|
 | CA-T24-01 | T23 chưa có SHA đóng băng; mapping working xác nhận VND 0 chữ số và `cash_by_currency`; còn chờ TV2 chốt tên `unrealized_fx_gain_base`/`cash_fx_gain_base` và `null/status/reason` | TV2 |
-| CA-T24-02 | Rà lại phiên bản quy chế HOSE/HNX và bảng tick HOSE tại ngày dựng gói; nếu đổi, cập nhật `tick_rules` + fixture | TV3 + TV2 |
+| CA-T24-02 | Rà QĐ 22/QĐ-HĐTV 16/03/2026 (HOSE/HNX, Điều 29–31 và phụ lục) và QĐ 23/QĐ-HĐTV 18/03/2026 (UPCoM, Điều 17–19 và phụ lục) tại ngày dựng gói; nếu đổi, cập nhật `tick_rules` + fixture | TV3 + TV2 |
 | CA-T24-03 | Chạy lại `demo-flow` 67/67 trên SHA T24 trước merge; bằng chứng 67/67 hiện có từ v1.0 `5320257` | TV3/CI |
 | CA-T24-04 | T24-QAC-1 độc lập trên SHA đóng băng | TV2 |

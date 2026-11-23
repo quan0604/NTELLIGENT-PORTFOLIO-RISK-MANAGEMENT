@@ -242,6 +242,86 @@ def rate_for(rates: dict, day: date, max_stale_days: int) -> tuple[Decimal | Non
     return rate, rate_day
 
 
+def calendar_primary_result(item: dict) -> dict:
+    """Validate calendar=primary and distinguish an exchange holiday from a missing close.
+
+    The valuation dates are the sessions of the primary exchange. For a position
+    on another exchange:
+    - exchange closed that day -> carry forward the latest earlier close;
+    - exchange open but no close -> missing_prices, never carry forward.
+    """
+    primary = item.get("primary_exchange")
+    if not primary:
+        return {"id": item["id"], "status": "error", "reason": "primary_exchange_required"}
+
+    sessions = item.get("exchange_sessions", {})
+    valuation_dates = sessions.get(primary, [])
+    prices = {
+        (row["symbol"], row["date"]): D(row["close"])
+        for row in item.get("prices", [])
+    }
+    carry_forward = []
+    missing_prices = []
+    days = []
+    for day in valuation_dates:
+        day_status = "ok"
+        for position in item.get("positions", []):
+            symbol = position["symbol"]
+            exchange = position["exchange"]
+            if (symbol, day) in prices:
+                continue
+            if exchange == primary or day in sessions.get(exchange, []):
+                missing_prices.append({
+                    "symbol": symbol,
+                    "exchange": exchange,
+                    "date": day,
+                    "reason": "missing_prices",
+                })
+                day_status = "missing_prices"
+                continue
+            # The exchange is closed on this valuation date: use the latest earlier close.
+            earlier = sorted(
+                date_
+                for (symbol_, date_) in prices
+                if symbol_ == symbol and date_ < day
+            )
+            if not earlier:
+                missing_prices.append({
+                    "symbol": symbol,
+                    "exchange": exchange,
+                    "date": day,
+                    "reason": "missing_prices",
+                })
+                day_status = "missing_prices"
+                continue
+            price_date = earlier[-1]
+            carry_forward.append({
+                "symbol": symbol,
+                "exchange": exchange,
+                "date": day,
+                "price_date": price_date,
+                "close": q(prices[(symbol, price_date)], 4),
+            })
+        days.append({"date": day, "status": day_status})
+
+    result = {
+        "id": item["id"],
+        "status": "allowed",
+        "reason": None,
+        "valuation_status": "missing_prices" if missing_prices else "ok",
+        "valuation_dates": valuation_dates,
+        "days": days,
+        "carry_forward": carry_forward,
+        "missing_prices": missing_prices,
+    }
+    expected = item.get("expected")
+    if expected is not None:
+        for key in ("valuation_dates", "valuation_status", "carry_forward", "missing_prices"):
+            if result[key] != expected[key]:
+                raise ValueError(f"{item['id']}: expected {key} does not match fixture")
+    return result
+
+
 def fx3(case: dict) -> dict:
     sessions = [date.fromisoformat(item) for item in case["sessions"]]
     prices = {(item["symbol"], date.fromisoformat(item["date"])): D(item["close"]) for item in case["prices"]}
@@ -311,13 +391,7 @@ def fx3(case: dict) -> dict:
     price_gain = (D("110") - D("100")) * D("50") * rate2
     fx_gain_position = D("5000") * (rate2 - D("25400"))
     fx_gain_cash = cash["USD"] * (rate2 - D("25400"))
-    calendar = []
-    for item in case.get("calendar_primary_cases", []):
-        if not item["primary_exchange"]:
-            calendar.append({"id": item["id"], "status": "error", "reason": "primary_exchange_required"})
-        else:
-            calendar.append({"id": item["id"], "status": "allowed", "reason": None,
-                             "carry_forward": [x for x in item["held_exchanges"] if x != item["primary_exchange"]]})
+    calendar = [calendar_primary_result(item) for item in case.get("calendar_primary_cases", [])]
     return {
         "navs": navs,
         "calendar_primary": calendar,
@@ -621,7 +695,8 @@ def build() -> dict:
 def main() -> int:
     expected = build()
     if "--write" in sys.argv:
-        ANSWERS.write_text(canonical(expected), encoding="utf-8")
+        with ANSWERS.open("w", encoding="utf-8", newline="\n") as stream:
+            stream.write(canonical(expected))
         print("WROTE", ANSWERS)
         return 0
     if not ANSWERS.exists():

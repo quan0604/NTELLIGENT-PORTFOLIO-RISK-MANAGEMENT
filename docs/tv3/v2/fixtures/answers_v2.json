@@ -88,17 +88,67 @@
       "calendar_primary": [
         {
           "carry_forward": [],
+          "days": [
+            {
+              "date": "2026-11-02",
+              "status": "ok"
+            },
+            {
+              "date": "2026-11-03",
+              "status": "ok"
+            }
+          ],
           "id": "one_exchange",
+          "missing_prices": [],
           "reason": null,
-          "status": "allowed"
+          "status": "allowed",
+          "valuation_dates": [
+            "2026-11-02",
+            "2026-11-03"
+          ],
+          "valuation_status": "ok"
         },
         {
           "carry_forward": [
-            "XNYS"
+            {
+              "close": "100.0000",
+              "date": "2026-11-03",
+              "exchange": "XNYS",
+              "price_date": "2026-11-02",
+              "symbol": "XYZ"
+            }
+          ],
+          "days": [
+            {
+              "date": "2026-11-02",
+              "status": "ok"
+            },
+            {
+              "date": "2026-11-03",
+              "status": "ok"
+            },
+            {
+              "date": "2026-11-04",
+              "status": "missing_prices"
+            }
           ],
           "id": "multi_exchange",
+          "missing_prices": [
+            {
+              "date": "2026-11-04",
+              "exchange": "XNYS",
+              "reason": "missing_prices",
+              "symbol": "XYZ"
+            }
+          ],
           "reason": null,
-          "status": "allowed"
+          "status": "allowed",
+          "valuation_dates": [
+            "2026-11-02",
+            "2026-11-03",
+            "2026-11-04"
+          ],
+          "valuation_status": "missing_prices"
         },
         {
           "id": "no_positions",
@@ -700,7 +750,7 @@
   "files": {
     "fx1_fees_tax.json": "fc21a7ba8185788ca0a4f3ac88a99310bc6b6f5bcf5e239ba59d9ace92f03487",
     "fx2_stock_dividend.json": "62b63cf23b20b2f92107591c4c30b588a61a4d22e21bacb226dd52593f4e3878",
-    "fx3_nav_fx.json": "ad278c91be36feec3f6d2ccfd4c8bf9afd2ca00b699219df5dd3de754ed3d126",
+    "fx3_nav_fx.json": "72ed5d858555ab7e16f59141009b66a047bf1f02e39043eb5ae1c2cb5b70ae42",
     "fx4_import.csv": "6a48edd44d7cc0e2a49956026b961798e60bc069d3f8e1d3d45382106f4bf224",
     "fx4_import.json": "f042bf3cdb496997ac498df7b39bebddb227dc2fa2e3c2315e811e1ffa4134f5",
     "fx5_benchmark.json": "bfaf8ea2813eb9787c3ce4edd8d2a38d501c8eefd5616b64605f015658ca7f8c",

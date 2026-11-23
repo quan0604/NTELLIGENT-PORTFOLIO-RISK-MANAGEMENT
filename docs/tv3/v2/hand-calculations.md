@@ -60,6 +60,21 @@ Input: nạp 254.000.000 VND; đổi 10.000 USD tại 25.400; mua 50 XYZ giá 10
 
 Đáp án: NAV D1 `254000000`; D2 `271950000`; price gain `12950000`; FX position `2500000`; FX cash `2500000`; TWR `7.07`; D8 `missing_fx`.
 
+### FX-3 · `calendar=primary` dùng ngày phiên và giá
+
+Ba ca trong `calendar_primary_cases` kiểm tra cùng một quy tắc: **chỉ phiên của sàn chính là ngày định giá**; mã của sàn khác được carry-forward khi sàn đó nghỉ, nhưng là `missing_prices` khi sàn đó mở mà thiếu close.
+
+1. `one_exchange`: chỉ giữ ABC trên `XSTC`; các phiên `2026-11-02`, `2026-11-03` đều có giá. Kết quả `ok`, không carry-forward, không thiếu giá.
+2. `multi_exchange`:
+   - `XSTC` mở `2026-11-02`, `2026-11-03`, `2026-11-04`; `XNYS` mở `2026-11-02`, `2026-11-04` và **nghỉ** `2026-11-03`.
+   - ABC (`XSTC`) có close `10000`, `10100`, `10200`; XYZ (`XNYS`) chỉ có close `100` ngày `2026-11-02`.
+   - Ngày `2026-11-03`: XYZ không có giá vì `XNYS` nghỉ, nên lấy close `100` ngày `2026-11-02`; ghi carry-forward, **không** `missing_prices`.
+   - Ngày `2026-11-04`: `XNYS` mở nhưng XYZ không có close; ghi `missing_prices` cho XYZ ngày `2026-11-04`, **không** carry-forward.
+   - Trạng thái cả ca là `missing_prices` vì có ít nhất một mã thiếu giá; danh sách carry-forward và missing tách riêng để thấy đúng ngày.
+3. `no_positions`: không có vị trí và không có `primary_exchange`; trả `422 primary_exchange_required`, không dựng chuỗi NAV.
+
+Đáp án máy đọc giữ `valuation_dates`, `carry_forward`, `missing_prices`, `status` (hợp lệ/lỗi) và `valuation_status` (`ok`/`missing_prices`) cho từng ca; oracle tính từ `exchange_sessions` và `prices`, không hard-code kết quả.
+
 ## FX-4 · nhập sao kê
 
 Input: 30 dòng; 1 nạp 500.000.000; 12 cặp mua/bán 100 ABC; 5 lỗi.

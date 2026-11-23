@@ -1,27 +1,29 @@
 {
-  "task": "T24-IMP-2",
+  "task": "T24-IMP-3",
   "base_sha": "8cc9604216812210e378fa55158b75eb9c20ece1",
+  "parent_sha": "adaa6d78ba818e0b75e0799b2ae5de22eb2da59b",
   "hash_rule": "UTF-8 bytes with CRLF normalized to LF; size is canonical byte length",
+  "hash_source": "Git blob content (LF), not the Windows checkout",
   "files": {
     "Ke_hoach_v2/02_Dac_ta_nghiep_vu_v2.md": {
-      "sha256": "1929912dfc804f72a454ac845abe786e06ce680af1b50e00b4b231918b07831c",
-      "bytes": 27408
+      "sha256": "beca8311673d59c063479dc3c8905da4f092f7c55b9efbcaf2dc242542063d37",
+      "bytes": 29461
     },
     "docs/tv3/v2/README.md": {
-      "sha256": "7c24c617cf295109386a3b589b5214949f817ca98deeb210ea6b97cbe0da4851",
-      "bytes": 1760
+      "sha256": "a7253bfb4a5fa8140183d8c741f1a45823f8daab961489b21786343b10b314ea",
+      "bytes": 1932
     },
     "docs/tv3/v2/hand-calculations.md": {
-      "sha256": "0b9cae195e7bf2980d43f5457d45d3bd0e10bfb729fe799c818b73cfb46c8110",
-      "bytes": 8449
+      "sha256": "7df11ea8782ed90045233c348db98e256e71e830aaa831461aa93d83b6b5f35a",
+      "bytes": 10057
     },
     "docs/tv3/v2/oracle.py": {
-      "sha256": "d78141d6def22c740cc83b965d809d3551d62e076cdf22dff7b34ca07872ef72",
-      "bytes": 28556
+      "sha256": "ef335e2b8619288841e3a84660551870d8077f83dfd210373d1b7b3ba3574a17",
+      "bytes": 31288
     },
     "docs/tv3/v2/fixtures/answers_v2.json": {
-      "sha256": "eb1a4fd81c0270e710b1ea255e80eb3df7990e51f50b130b4c225e7f753afaf7",
-      "bytes": 18913
+      "sha256": "ae66ee204a95327d609ff6cefeb5fec5db87e98707afc29658c4514726f28fac",
+      "bytes": 20190
     },
     "docs/tv3/v2/fixtures/fx1_fees_tax.json": {
       "sha256": "fc21a7ba8185788ca0a4f3ac88a99310bc6b6f5bcf5e239ba59d9ace92f03487",
@@ -32,8 +34,8 @@
       "bytes": 1545
     },
     "docs/tv3/v2/fixtures/fx3_nav_fx.json": {
-      "sha256": "ad278c91be36feec3f6d2ccfd4c8bf9afd2ca00b699219df5dd3de754ed3d126",
-      "bytes": 2555
+      "sha256": "72ed5d858555ab7e16f59141009b66a047bf1f02e39043eb5ae1c2cb5b70ae42",
+      "bytes": 4816
     },
     "docs/tv3/v2/fixtures/fx4_import.csv": {
       "sha256": "6a48edd44d7cc0e2a49956026b961798e60bc069d3f8e1d3d45382106f4bf224",
@@ -62,7 +64,7 @@
       "exit": 0
     },
     "oracle_v2_git_export": {
-      "command": "python docs/tv3/v2/oracle.py (git archive)",
+      "command": "python oracle.py (git archive export)",
       "exit": 0
     },
     "oracle_v1": {
@@ -82,13 +84,13 @@
       "exit": 1
     },
     "manifest_verification": {
-      "command": "verify 13 manifest entries by SHA-256 and canonical size",
+      "command": "verify 13 manifest entries by canonical SHA-256 and canonical size",
       "result": "13/13 PASS"
     },
     "demo_flow": {
       "status": "open",
       "command": "deploy/demo-flow.ps1",
-      "result": "67/67 PASS on v1.0 5320257; not run on candidate",
+      "result": "67/67 PASS on v1.0 5320257; not run on this candidate",
       "error": "Docker Desktop API: failed to connect to docker API at unix:///var/run/docker.sock; no such file or directory",
       "note": "CA-T24-03 before merge"
     }
