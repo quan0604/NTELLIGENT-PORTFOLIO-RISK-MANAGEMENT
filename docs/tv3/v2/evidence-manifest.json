@@ -1,63 +1,68 @@
 {
-  "task": "T24-IMP-1",
-  "base_sha": "f72e384741c9ee42bb153a47376990457fc70141",
+  "task": "T24-IMP-2",
+  "base_sha": "8cc9604216812210e378fa55158b75eb9c20ece1",
+  "hash_rule": "UTF-8 bytes with CRLF normalized to LF; size is canonical byte length",
   "files": {
     "Ke_hoach_v2/02_Dac_ta_nghiep_vu_v2.md": {
-      "sha256": "6bfc76bc96832e17580077599b58c6eaae57cf711223f4d239e01b8085dd3eae",
-      "bytes": 26945
+      "sha256": "06d3d0ed5488a3e8e1291d50469b4ee653104eaa6313ab24fde86340c97224ef",
+      "bytes": 27318
     },
     "docs/tv3/v2/README.md": {
-      "sha256": "4bb6fc45efae49c44b4fc2f4fc4431561e19d9424eb47726f410736ff6ce443f",
-      "bytes": 1751
+      "sha256": "7c24c617cf295109386a3b589b5214949f817ca98deeb210ea6b97cbe0da4851",
+      "bytes": 1760
     },
     "docs/tv3/v2/hand-calculations.md": {
-      "sha256": "bcf19c44c94e39c204d4b352cf243b2d065a4217fc46f24e420d9401f2675e3f",
-      "bytes": 8066
+      "sha256": "0b9cae195e7bf2980d43f5457d45d3bd0e10bfb729fe799c818b73cfb46c8110",
+      "bytes": 8449
     },
     "docs/tv3/v2/oracle.py": {
-      "sha256": "96308dd4d68f7b1b4f34fb965cf4e9005766e161a5a016ce56f891e50a6ee1aa",
-      "bytes": 27481
+      "sha256": "d78141d6def22c740cc83b965d809d3551d62e076cdf22dff7b34ca07872ef72",
+      "bytes": 28556
     },
     "docs/tv3/v2/fixtures/answers_v2.json": {
-      "sha256": "f3943e3e8aa6f6b13ec42906c9f04f13a375e232a135727b7a6de506a6ebb386",
-      "bytes": 18291
+      "sha256": "eb1a4fd81c0270e710b1ea255e80eb3df7990e51f50b130b4c225e7f753afaf7",
+      "bytes": 18913
     },
     "docs/tv3/v2/fixtures/fx1_fees_tax.json": {
-      "sha256": "a05e4d4b0dddd0279a26fadb09203ff7d3651c0ea1dcc7231d0fc936644a746e",
-      "bytes": 1334
+      "sha256": "fc21a7ba8185788ca0a4f3ac88a99310bc6b6f5bcf5e239ba59d9ace92f03487",
+      "bytes": 1270
     },
     "docs/tv3/v2/fixtures/fx2_stock_dividend.json": {
-      "sha256": "5b7803a3ef935d809549bf7d40c97888ffa253a9680aae12d24fd3854a87f6f1",
-      "bytes": 1619
+      "sha256": "62b63cf23b20b2f92107591c4c30b588a61a4d22e21bacb226dd52593f4e3878",
+      "bytes": 1545
     },
     "docs/tv3/v2/fixtures/fx3_nav_fx.json": {
-      "sha256": "d0b992998dd23348fd9f309d9068fb3a24c7570f732d999e1f1c1bae9ae2c592",
-      "bytes": 2150
+      "sha256": "ad278c91be36feec3f6d2ccfd4c8bf9afd2ca00b699219df5dd3de754ed3d126",
+      "bytes": 2555
     },
     "docs/tv3/v2/fixtures/fx4_import.csv": {
       "sha256": "6a48edd44d7cc0e2a49956026b961798e60bc069d3f8e1d3d45382106f4bf224",
       "bytes": 1645
     },
     "docs/tv3/v2/fixtures/fx4_import.json": {
-      "sha256": "96391630e69d7f73f8b429da50f36e07ee08c83f6c6de1bbfe78ab57a1b8fefe",
-      "bytes": 1243
+      "sha256": "f042bf3cdb496997ac498df7b39bebddb227dc2fa2e3c2315e811e1ffa4134f5",
+      "bytes": 1181
     },
     "docs/tv3/v2/fixtures/fx5_benchmark.json": {
-      "sha256": "1f435199a61b7de0c10535647997752d954c0608f7fff4e3cbfbd8f95e980e7a",
-      "bytes": 2762
+      "sha256": "bfaf8ea2813eb9787c3ce4edd8d2a38d501c8eefd5616b64605f015658ca7f8c",
+      "bytes": 2590
     },
     "docs/tv3/v2/fixtures/fx6_paper.json": {
-      "sha256": "a75948e8bb168c98da08c99e1570b84866caeb6110038ee5a6cc97c42754dff1",
-      "bytes": 3715
+      "sha256": "f03706b101aef9b805252e0d1daa0a90b43e63db89e8d429fa24fb3f61d9e949",
+      "bytes": 3525
     },
     "docs/tv3/v2/fixtures/fx7_alerts.json": {
-      "sha256": "13ecdac2d3304fa94ad96dbb37983cb94a3e132919700b64bf42bb858676a57a",
-      "bytes": 3800
+      "sha256": "ffc96a89d64ca2deb2fa53f6ba5fe2cb9b0a3882e0016b66a4350f01f7231f45",
+      "bytes": 3598
     }
   },
   "commands": {
-    "oracle_v2": {
+    "oracle_v2_clean_windows": {
       "command": "python docs/tv3/v2/oracle.py",
+      "exit": 0
+    },
+    "oracle_v2_git_export": {
+      "command": "python docs/tv3/v2/oracle.py (git archive)",
       "exit": 0
     },
     "oracle_v1": {
@@ -72,13 +77,21 @@
       "command": "git diff --check",
       "exit": 0
     },
+    "negative_test": {
+      "command": "modify one answer in a copy; python docs/tv3/v2/oracle.py",
+      "exit": 1
+    },
+    "manifest_verification": {
+      "command": "verify 13 manifest entries by SHA-256 and canonical size",
+      "result": "13/13 PASS"
+    },
     "demo_flow": {
-      "status": "evidence-v1.0",
+      "status": "open",
       "command": "deploy/demo-flow.ps1",
-      "result": "67/67 PASS",
-      "source": "docs/tv2/trien-khai.md:176; T20 at 5320257",
-      "note": "T24 changes docs/fixtures only; rerun on T24 SHA before merge (CA-T24-03)."
+      "result": "67/67 PASS on v1.0 5320257; not run on candidate",
+      "error": "Docker Desktop API: failed to connect to docker API at unix:///var/run/docker.sock; no such file or directory",
+      "note": "CA-T24-03 before merge"
     }
   },
-  "secrets": "no secrets, cookies, CSRF or API keys in this manifest or fixture inputs"
+  "secrets": "no secrets, cookies, CSRF or API keys in this manifest or fixtures"
 }

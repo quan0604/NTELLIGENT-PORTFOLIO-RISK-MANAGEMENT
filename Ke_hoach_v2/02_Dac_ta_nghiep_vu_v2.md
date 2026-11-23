@@ -14,9 +14,9 @@ Các con số bên dưới là **giá trị cấu hình mặc định cho demo**
 
 | Nội dung | Nguồn chính thức | Điều khoản / mốc hiệu lực | Cách dùng trong IPRM |
 |---|---|---|---|
-| Thuế chuyển nhượng chứng khoán | Luật Thuế thu nhập cá nhân `04/2007/QH12` ([vbpl.vn](https://vbpl.vn)); Luật sửa đổi `26/2012/QH13`; Nghị định `65/2013/NĐ-CP`; Thông tư `111/2013/TT-BTC` | Luật 04/2007 hiệu lực 01/01/2009; Luật 26/2012 hiệu lực 01/07/2013; Nghị định 65/2013 hiệu lực 01/07/2013; Thông tư 111/2013 hiệu lực 01/10/2013. Quy định tại mục 2 Chương II Thông tư 111/2013/TT-BTC; mức 0,1% giá trị chuyển nhượng. IPRM lưu riêng `tax`, không gộp `fee`. | `sell_tax_rate=0.001`, áp trên gross bán; làm tròn VND 0 chữ số tại biên API. |
+| Thuế chuyển nhượng chứng khoán | Luật số `109/2025/QH15`; Nghị định `253/2026/NĐ-CP` | **Điều 54 Nghị định 253/2026/NĐ-CP**: thuế suất **0,1% mỗi lần chuyển nhượng**, hiệu lực **01/07/2026**. Thu nhập từ đầu tư vốn/cổ tức cổ phiếu theo **Điều 52** cùng nghị định; IPRM không hạch toán thuế cổ tức cổ phiếu vào NAV FX-2. | `sell_tax_rate=0.001`, áp trên gross bán; làm tròn VND 0 chữ số tại biên API. |
 | Phí môi giới | Biểu phí của công ty chứng khoán người dùng chọn; **không có mức phí luật định thống nhất** | Hiệu lực theo biểu phí từng công ty và `effective_from` trong `fee_schedules` | Demo `0.15%` mỗi chiều, `min_fee=0`; cấu hình theo `broker_code`, không hard-code. |
-| Lô, bước giá, biên độ | Quy chế giao dịch hiện hành của [HOSE](https://www.hsx.vn) và [HNX](https://www.hnx.vn); bảng giá/Quy chế công bố trên trang chính thức | Bản tra cứu ngày **22/11/2026**; áp dụng từ phiên kế tiếp khi sàn công bố thay đổi | Lưu `lot_size`, `tick_rules`, `price_band` theo `exchange` + `effective_from`. |
+| Lô, bước giá, biên độ | HOSE: Quyết định **352/QĐ-SGDHCM ngày 30/6/2021**, hiệu lực **05/7/2021**; HNX: Quyết định **22/QĐ-HĐTV ngày 16/3/2026**, hiệu lực **16/3/2026**; UPCoM: Quyết định **34/QĐ-HĐTV ngày 16/11/2022**, hiệu lực từ ngày ký | Chương II (lô, bước giá, biên độ) của từng quy chế; tra cứu lại 22/11/2026 | Lưu `lot_size`, `tick_rules`, `price_band` theo `exchange` + `effective_from`. |
 | Mã MIC | ISO 10383 MIC, danh sách công bố **09/11/2026**, ngày áp dụng điều chỉnh **23/11/2026** (`https://www.iso20022.org/market-identifier-codes`) | XSTC = HOSE; HSTC = HNX; XHNX = UPCoM (segment của HSTC) | `exchanges.mic`: `XSTC`, `HSTC`; UPCoM dùng `exchange_mic=HSTC`, `board=XHNX`/`market_code=UPCOM`. |
 | Lịch giao dịch | Lịch công bố của HOSE/HNX và lịch XNYS cho thị trường Mỹ | Theo năm; kiểm tra trước mỗi kỳ | `calendar=union` mặc định; `calendar=primary` chỉ khi danh mục một sàn. |
 
@@ -25,7 +25,7 @@ Các con số bên dưới là **giá trị cấu hình mặc định cho demo**
 | Mã | Quyết định | Ghi chú |
 |---|---|---|
 | D-T24-01 | **HOSE = XSTC**, **HNX = HSTC**, **UPCoM = XHNX** (không dùng mã tự tạo `UPCOM` làm MIC) | UPCoM là thị trường/segment của HNX; lưu `exchange_mic=HSTC`, `board=XHNX`. |
-| D-T24-02 | **`calendar=union` là mặc định** cho danh mục nhiều sàn. `primary` chỉ hợp lệ khi mọi vị thế thuộc một sàn; nếu không trả `422 calendar_primary_requires_single_exchange`. | Union: hợp các phiên; sàn nghỉ nhưng sàn khác mở thì carry-forward close gần nhất, không coi là missing. Primary: chỉ phiên của sàn chính; sàn khác carry-forward. Volatility/Sharpe/Pearson tính trên lịch đã chọn, ghi rõ trong response. |
+| D-T24-02 | **`calendar=union` là mặc định.** `calendar=primary` dùng được cho một sàn hoặc nhiều sàn nhưng **bắt buộc `primary_exchange`**; chưa có vị trí mà thiếu `primary_exchange` trả `422 primary_exchange_required`. | Union: hợp các phiên; sàn nghỉ nhưng sàn khác mở thì carry-forward close gần nhất. Primary: chỉ phiên của sàn chính; mã sàn khác carry-forward; chỉ missing khi sàn của mã có phiên mà thiếu giá. Response ghi `calendar`, `primary_exchange`. |
 | D-T24-03 | Tỷ giá dùng bản ghi **cuối ngày, tại hoặc trước ngày cần**; tuổi tối đa **5 ngày lịch**. Ngày thứ 5 còn hợp lệ; ngày thứ 6 trả `missing_fx`. | Không lưu hai chiều; tỷ giá nghịch đảo tính từ cặp gốc. `missing_fx` xử lý như `missing_prices`, có cặp/ngày. |
 | D-T24-04 | `stock_dividend` tăng số lượng, **tổng giá vốn không đổi**, giá vốn đơn vị giảm; không có dòng tiền, không tính thuế, không làm đổi TWR. | Ghi nhận theo ngày giao dịch không hưởng quyền (ex-date). Chia tách/gộp vẫn ngoài phạm vi v2. |
 | D-T24-05 | Tiền **VND hiển thị 0 chữ số thập phân**; USD 2; số lượng 6; giá 4; phần trăm/tỷ số 2. Engine giữ Decimal đầy đủ, chỉ làm tròn `ROUND_HALF_UP` một lần tại biên API. | Đồng bộ với khung `01`/`03`; ví dụ API trong T23 dùng đúng 0 chữ số cho VND. Nếu TV2 đổi, phải mở CA và cập nhật toàn bộ fixture/answers. |
@@ -96,7 +96,9 @@ UPCoM không có MIC riêng: ISO 10383 ghi `XHNX` là segment “HANOI STOCK EXC
 | Sự kiện | Cách xử lý |
 |---|---|
 | Cổ tức tiền | Ghi giao dịch `dividend` như v1. Tiền ghi theo tiền niêm yết của mã |
-| Cổ tức bằng cổ phiếu, thưởng cổ phiếu | Thêm loại giao dịch `stock_dividend`: tăng số lượng, **tổng giá vốn giữ nguyên**, giá vốn đơn vị giảm **[FX-2]**. Ghi theo ex-date; không có dòng tiền, không tính thuế, không làm đổi TWR. |
+| Cổ tức bằng cổ phiếu, thưởng cổ phiếu | Thêm loại giao dịch `stock_dividend`: tăng số lượng, **tổng giá vốn giữ nguyên**, giá vốn đơn vị giảm **[FX-2]**. Ghi theo ex-date; không có dòng tiền, không làm đổi TWR. |
+
+**Kế toán và thuế FX-2:** `stock_dividend` chỉ cập nhật quantity/basis; không ghi `tax`, không trừ cash, không làm đổi realized. Nghĩa vụ thuế TNCN đối với thu nhập từ đầu tư vốn/cổ tức cổ phiếu (nếu có) theo **Điều 52 Nghị định 253/2026/NĐ-CP** là nghĩa vụ thuế riêng, **không hạch toán vào NAV** của fixture; khi bán cổ phiếu nhận từ cổ tức, thuế chuyển nhượng **0,1%** theo **Điều 54** áp trên gross bán. Việc khấu trừ/thuế bổ sung ngoài sổ nằm ở báo cáo thuế, không thay đổi công thức kế toán FX-2.
 | Chia tách, gộp cổ phiếu | Để v2.x. Đặc tả ghi rõ là ngoài phạm vi |
 
 ## 2. E2 · Đa tiền tệ
@@ -146,7 +148,7 @@ NAV_base(t) = Σ_ccy cash[ccy](t) × FX(ccy→base, t) + Σ_asset qty × price(t
 - Vào ngày sàn A nghỉ nhưng sàn B có phiên, giá các mã của sàn A lấy giá phiên gần nhất trước đó (**carry-forward**). Ngày đó **không** bị coi là thiếu giá.
   - Chỉ coi là thiếu giá khi chính sàn niêm yết có phiên mà không có giá.
 - **Lợi suất ngày** dùng cho Volatility, Sharpe và tương quan tính trên lịch đã chọn. Hệ quả phải ghi rõ: các ngày carry-forward có thể làm Volatility nhỏ đi.
-- **`calendar=union|primary`:** mặc định `union`. `primary` chỉ hợp lệ khi mọi vị thế thuộc **một sàn**; truyền `primary` cho danh mục nhiều sàn trả `422 calendar_primary_requires_single_exchange`. Khi `primary`, chỉ dùng phiên của sàn chính; mã sàn khác carry-forward. Response phải ghi `calendar` và `primary_exchange`.
+- **`calendar=union|primary`:** mặc định `union`. `primary` bắt buộc `primary_exchange`: một sàn hợp lệ; nhiều sàn hợp lệ với mã sàn khác carry-forward; chưa có vị trí mà thiếu `primary_exchange` trả `422 primary_exchange_required`. Response ghi `calendar` và `primary_exchange`.
 
 ## 3. E3 · Nhập sao kê
 
@@ -313,17 +315,17 @@ Các số dưới đây lấy từ `answers_v2.json`; T23 phải dùng đúng d�
 | FX-4 | `POST /imports` preview | `rows_total`, `rows_ok`, `rows_error`, `errors[].code` | `30`, `25`, `5`, `non_trading_session/unknown_symbol/insufficient_quantity/invalid_quantity/duplicate_external_id` |
 | FX-4 | commit/reimport | `created`, `reimport_new`, `final_cash` | `25`, `0`, `500068580` |
 | FX-5 | `/benchmark?code=VNINDEX` | `beta`, `alpha`, `tracking_error`, `information_ratio`, `excess_return` | `1.2000`, `0.00504000`, `0.03549648`, `0.14198591`, `-0.00003996` |
-| FX-5 | ca phẳng | `beta.status`, `tracking_error.value`, `information_ratio.reason` | `undefined/zero_variance`, `0`, `zero_variance` |
+| FX-5 | ca phẳng | `beta`, `tracking_error`, `information_ratio` | beta `null/undefined/zero_variance`; tracking_error `0.00000000/ok`; information_ratio `null/undefined/zero_variance` |
 | FX-5 | ca 19 cặp | `status`, `reason`, `observations` | `insufficient_data`, `insufficient_observations`, `19` |
 | FX-6 | `/paper-groups/{id}/leaderboard` | hạng/TWR/MDD | B `0.00121595`; C `0.00071480`; A `0.00065811` |
 | FX-6 | `/paper-orders` | A1/A3/A4 fill; A2 reject; B2 reject | `10000`, `10400`, `10600`; `insufficient_cash`; `invalid_lot_size` |
-| FX-7 | `/alert-rules/{id}/events` | ca bật | W-OVER, DD-EQ, DD-OVER, P-EQ, P-OVER, M-YES, S-PART, S-FAIL; W-OVER lặp bị chặn cooldown; W-OVER D4 bật lại |
+| FX-7 | `/alert-rules/{id}/events` | ca bật | W-OVER, DD-EQ, DD-OVER, P-EQ, P-OVER, M-YES, S-PART, S-FAIL; W-OVER lặp 03/11 bị cooldown; W-OVER 04/11 bật lại |
 
 ## 13. CA còn mở trước V1
 
 | Mã | Nội dung | Bên cần chốt |
 |---|---|---|
-| CA-T24-01 | TV2 xác nhận VND 0 chữ số và tên trường `unrealized_fx_gain_base`/`cash_fx_gain_base` trong T23 | TV2 |
+| CA-T24-01 | T23 chưa có SHA đóng băng; mapping working xác nhận VND 0 chữ số và `cash_by_currency`; còn chờ TV2 chốt tên `unrealized_fx_gain_base`/`cash_fx_gain_base` và `null/status/reason` | TV2 |
 | CA-T24-02 | Rà lại phiên bản quy chế HOSE/HNX và bảng tick HOSE tại ngày dựng gói; nếu đổi, cập nhật `tick_rules` + fixture | TV3 + TV2 |
 | CA-T24-03 | Chạy lại `demo-flow` 67/67 trên SHA T24 trước merge; bằng chứng 67/67 hiện có từ v1.0 `5320257` | TV3/CI |
 | CA-T24-04 | T24-QAC-1 độc lập trên SHA đóng băng | TV2 |

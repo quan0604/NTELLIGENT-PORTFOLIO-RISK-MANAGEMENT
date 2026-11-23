@@ -96,5 +96,30 @@
         "date": "2026-11-11"
       }
     ]
-  }
+  },
+  "calendar_primary_cases": [
+    {
+      "id": "one_exchange",
+      "held_exchanges": [
+        "XSTC"
+      ],
+      "primary_exchange": "XSTC",
+      "expected": "allowed"
+    },
+    {
+      "id": "multi_exchange",
+      "held_exchanges": [
+        "XSTC",
+        "XNYS"
+      ],
+      "primary_exchange": "XSTC",
+      "expected": "allowed"
+    },
+    {
+      "id": "no_positions",
+      "held_exchanges": [],
+      "primary_exchange": null,
+      "expected": "primary_exchange_required"
+    }
+  ]
 }

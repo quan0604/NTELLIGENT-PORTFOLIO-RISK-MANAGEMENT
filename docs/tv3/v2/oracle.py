@@ -1,4 +1,4 @@
-﻿"""Independent oracle for IPRM v2 fixtures FX-1..FX-7 (stdlib only).
+"""Independent oracle for IPRM v2 fixtures FX-1..FX-7 (stdlib only).
 
 The calculator is deliberately separate from the v1 engine. It replays the
 fixture inputs with exact Decimal arithmetic, computes the expected values and
@@ -35,6 +35,15 @@ def D(value) -> Decimal:
 
 def canonical(data) -> str:
     return json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+
+
+def canonical_bytes(data: bytes) -> bytes:
+    """Hash text content with LF line endings independent of core.autocrlf."""
+    return data.replace(b"\r\n", b"\n")
+
+
+def file_sha256(path: Path) -> str:
+    return hashlib.sha256(canonical_bytes(path.read_bytes())).hexdigest()
 
 
 def q(value: Decimal, places: int) -> str:
@@ -302,8 +311,16 @@ def fx3(case: dict) -> dict:
     price_gain = (D("110") - D("100")) * D("50") * rate2
     fx_gain_position = D("5000") * (rate2 - D("25400"))
     fx_gain_cash = cash["USD"] * (rate2 - D("25400"))
+    calendar = []
+    for item in case.get("calendar_primary_cases", []):
+        if not item["primary_exchange"]:
+            calendar.append({"id": item["id"], "status": "error", "reason": "primary_exchange_required"})
+        else:
+            calendar.append({"id": item["id"], "status": "allowed", "reason": None,
+                             "carry_forward": [x for x in item["held_exchanges"] if x != item["primary_exchange"]]})
     return {
         "navs": navs,
+        "calendar_primary": calendar,
         "twr_d2": q(twr, 8),
         "twr_d2_display": pct(twr),
         "d2": {
@@ -394,28 +411,40 @@ def analyze_benchmark(b_returns: list[str], p_returns: list[str]) -> dict:
         return {"observations": n, "beta": None, "alpha_annualized": None,
                 "tracking_error_annualized": None, "information_ratio": None,
                 "excess_return": None, "status": "insufficient_data",
-                "reason": "insufficient_observations"}
+                "reason": "insufficient_observations",
+                "beta_status": "insufficient_data", "beta_reason": "insufficient_observations",
+                "tracking_error_status": "insufficient_data", "tracking_error_reason": "insufficient_observations",
+                "information_ratio_status": "insufficient_data", "information_ratio_reason": "insufficient_observations"}
     mean_b, var_b = sample_stats(b)
     mean_p, _ = sample_stats(p)
     covariance = sum(((x - mean_b) * (y - mean_p) for x, y in zip(b, p)), ZERO) / D(n - 1)
-    if var_b == ZERO:
-        return {"observations": n, "beta": None, "alpha_annualized": None,
-                "tracking_error_annualized": None, "information_ratio": None,
-                "excess_return": ratio(prod(p) - prod(b), 8), "status": "undefined",
-                "reason": "zero_variance"}
-    beta = covariance / var_b
-    alpha = (mean_p - beta * mean_b) * D("252")
     active = [y - x for x, y in zip(b, p)]
     mean_active, var_active = sample_stats(active)
     te = var_active.sqrt() * D("252").sqrt()
     ir = None if te == ZERO else mean_active * D("252") / te
+    excess = ratio(prod(p) - prod(b), 8)
+    if var_b == ZERO:
+        return {"observations": n, "beta": None, "alpha_annualized": None,
+                "tracking_error_annualized": ratio(te, 8),
+                "information_ratio": None, "excess_return": excess,
+                "status": "partial", "reason": "zero_variance",
+                "beta_status": "undefined", "beta_reason": "zero_variance",
+                "tracking_error_status": "ok", "tracking_error_reason": None,
+                "information_ratio_status": "undefined" if te == ZERO else "ok",
+                "information_ratio_reason": "zero_variance" if te == ZERO else None}
+    beta = covariance / var_b
+    alpha = (mean_p - beta * mean_b) * D("252")
     twr_p = prod(p) - ONE
     twr_b = prod(b) - ONE
     return {"observations": n, "beta": ratio(beta, 8), "alpha_annualized": ratio(alpha, 8),
             "tracking_error_annualized": ratio(te, 8), "information_ratio": ratio(ir, 8),
             "excess_return": ratio(twr_p - twr_b, 8),
             "twr_portfolio": ratio(twr_p, 8), "twr_benchmark": ratio(twr_b, 8),
-            "status": "ok", "reason": None}
+            "status": "ok", "reason": None,
+            "beta_status": "ok", "beta_reason": None,
+            "tracking_error_status": "ok", "tracking_error_reason": None,
+            "information_ratio_status": "ok" if ir is not None else "undefined",
+            "information_ratio_reason": None if ir is not None else "zero_variance"}
 
 
 def prod(values: list[Decimal]) -> Decimal:
@@ -585,7 +614,7 @@ def build() -> dict:
     for path in sorted(FIXTURES.glob("*")):
         if path.name == "answers_v2.json" or not path.is_file():
             continue
-        files[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
+        files[path.name] = file_sha256(path)
     return {"version": "2.0", "cases": cases, "files": files}
 
 

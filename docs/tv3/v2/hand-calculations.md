@@ -42,6 +42,8 @@ Input: nạp 50.000.000; mua 1.000 XYZ giá 20.000; nhận 250 cổ phiếu thư
 
 Đáp án: quantity `1000`; average cost `16024.0000`; basis `16024000`; cash `35456250`; realized `1480250`; NAV `57456250`.
 
+**Thuế:** cổ tức cổ phiếu không tạo dòng tiền và không được hạch toán thuế vào NAV. Nghĩa vụ thuế thu nhập từ đầu tư vốn/cổ tức cổ phiếu (nếu có) theo Điều 52 Nghị định 253/2026/NĐ-CP là nghĩa vụ riêng; khi bán phần nhận từ cổ tức, thuế chuyển nhượng 0,1% theo Điều 54 tính trên gross bán.
+
 ## FX-3 · NAV VND và tách lãi giá/lãi tỷ giá
 
 Input: nạp 254.000.000 VND; đổi 10.000 USD tại 25.400; mua 50 XYZ giá 100 USD, phí 0. D2 XYZ 110, USD/VND 25.900.
