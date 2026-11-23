@@ -1,9 +1,9 @@
-# Ánh xạ FX-1…FX-7, T22-IMP-10 và T24-IMP-4 · T23-IMP-5
+# Ánh xạ FX-1…FX-7, T22-IMP-10 và T24-IMP-4 · T23-IMP-6
 
 **Nguồn đã ghim:**
 - T22-IMP-10: `92a3218776955553d184f27285340451e28d38f9` (`docs/tv1/v2/ma-tran-truong-ui-api.md` và bộ ca).
 - T24-IMP-4: `1117aa60f74bda3733d65076c94ecb87a343a25d` (`docs/tv3/v2/`).
-- T23-IMP-5: SHA bàn giao ở `BAN-GIAO-T23-IMP-5.md`.
+- T23-IMP-6: SHA bàn giao ở `BAN-GIAO-T23-IMP-6.md`.
 - Bảng ánh xạ chi tiết: `fx-examples-map.md`.
 
 ## 1. FX-1…FX-7

@@ -1,5 +1,5 @@
 {
-  "mo_ta": "Ví dụ JSON cho hợp đồng IPRM v2.0.0 (T23, cập nhật T23-IMP-5).",
+  "mo_ta": "Ví dụ JSON cho hợp đồng IPRM v2.0.0 (T23, cập nhật T23-IMP-6).",
   "examples": [
     {
       "name": "listExchanges · thành công",
@@ -497,7 +497,8 @@
             "read_at": null,
             "created_at": "2026-10-15T21:00:00Z"
           }
-        ]
+        ],
+        "unread_count": 1
       }
     },
     {
@@ -664,7 +665,9 @@
         "format": "pdf",
         "status": "queued",
         "file_sha256": null,
-        "created_at": "2026-10-15T21:00:00Z"
+        "created_at": "2026-10-15T21:00:00Z",
+        "file_size": null,
+        "failure_reason": null
       }
     },
     {
@@ -700,7 +703,9 @@
         "format": "pdf",
         "status": "queued",
         "file_sha256": null,
-        "created_at": "2026-10-15T21:00:00Z"
+        "created_at": "2026-10-15T21:00:00Z",
+        "file_size": null,
+        "failure_reason": null
       }
     },
     {
@@ -724,11 +729,30 @@
         "model": "stub",
         "prompt_version": "v1",
         "output": {
-          "headline": "Danh mục có 2 vị thế."
+          "headline": "Danh mục có 2 vị thế.",
+          "statements": [
+            {
+              "text": "NAV là 1.003,00 USD.",
+              "fact_ids": [
+                "nav"
+              ]
+            }
+          ],
+          "facts": [
+            {
+              "id": "nav",
+              "value": "1003.00",
+              "unit": "USD",
+              "source": "fixture",
+              "as_of": "2026-10-15"
+            }
+          ],
+          "data_gaps": []
         },
         "guard_status": "ok",
         "cached": false,
-        "disclaimer": "Nội dung do trợ lý AI tạo từ số liệu của chính danh mục và tin tức tổng hợp, chỉ nhằm mô tả, không phải khuyến nghị hay tư vấn đầu tư. Số liệu có thể là dữ liệu mô phỏng. Hãy kiểm tra lại trước khi ra quyết định."
+        "disclaimer": "Nội dung do trợ lý AI tạo từ số liệu của chính danh mục và tin tức tổng hợp, chỉ nhằm mô tả, không phải khuyến nghị hay tư vấn đầu tư. Số liệu có thể là dữ liệu mô phỏng. Hãy kiểm tra lại trước khi ra quyết định.",
+        "is_simulated": true
       }
     },
     {
@@ -747,7 +771,8 @@
             "symbols": [
               "AAPL"
             ],
-            "is_simulated": true
+            "is_simulated": true,
+            "summary": "Tin mẫu tóm tắt."
           }
         ]
       }
@@ -880,7 +905,9 @@
             "fx_rate": "1.00000000",
             "market_value_base": "505.00",
             "unrealized_price_gain_base": "3.00",
-            "unrealized_fx_gain_base": "0.00"
+            "unrealized_fx_gain_base": "0.00",
+            "exchange": "XNYS",
+            "settlement_date": "2026-10-19"
           }
         ]
       }
@@ -976,6 +1003,9 @@
         "missing_prices": [],
         "missing_prices_total": 0,
         "base_currency": "USD"
+      },
+      "tham_so": {
+        "dimension": "exchange"
       }
     },
     {
@@ -1267,7 +1297,9 @@
             "fx_rate": "25400.00000000",
             "market_value_base": "12827000",
             "unrealized_price_gain_base": "76200",
-            "unrealized_fx_gain_base": "0"
+            "unrealized_fx_gain_base": "0",
+            "exchange": "XNYS",
+            "settlement_date": "2026-10-19"
           }
         ],
         "missing_prices": [],
@@ -1305,7 +1337,9 @@
             "fx_rate": null,
             "market_value_base": null,
             "unrealized_price_gain_base": null,
-            "unrealized_fx_gain_base": null
+            "unrealized_fx_gain_base": null,
+            "exchange": "XNYS",
+            "settlement_date": "2026-10-19"
           }
         ],
         "missing_prices": [],
@@ -2132,7 +2166,9 @@
             "fx_rate": "1.00000000",
             "market_value_base": "15022500",
             "unrealized_price_gain_base": "0",
-            "unrealized_fx_gain_base": "0"
+            "unrealized_fx_gain_base": "0",
+            "exchange": "XNYS",
+            "settlement_date": "2026-10-19"
           }
         ],
         "missing_prices": [],
@@ -2250,6 +2286,9 @@
         "missing_prices": [],
         "missing_prices_total": 0,
         "base_currency": "USD"
+      },
+      "tham_so": {
+        "dimension": "currency"
       }
     }
   ]

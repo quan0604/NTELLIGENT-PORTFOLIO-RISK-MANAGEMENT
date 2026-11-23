@@ -1,7 +1,7 @@
-# Bảng ánh xạ fixture/ca → operationId → JSON Path · T23-IMP-5
+# Bảng ánh xạ fixture/ca → operationId → JSON Path · T23-IMP-6
 
 **T24-IMP-4:** `1117aa60f74bda3733d65076c94ecb87a343a25d` · **T22-IMP-10:** `92a3218776955553d184f27285340451e28d38f9`
-**Ví dụ:** `docs/hop-dong/mau/v2.json` tại SHA bàn giao T23-IMP-5. “T24” = số lấy từ fixture/oracle T24; “minh họa” = ví dụ hợp đồng dựng để kiểm schema, không phải đáp án T24.
+**Ví dụ:** `docs/hop-dong/mau/v2.json` tại SHA bàn giao T23-IMP-6. “T24” = số lấy từ fixture/oracle T24; “minh họa” = ví dụ hợp đồng dựng để kiểm schema, không phải đáp án T24.
 
 | Fixture/ca | operationId · tên ví dụ | JSON Path | Giá trị / đơn vị / trạng thái | Nguồn |
 |---|---|---|---|---|

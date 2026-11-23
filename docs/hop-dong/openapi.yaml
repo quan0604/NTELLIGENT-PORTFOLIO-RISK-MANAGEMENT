@@ -1534,50 +1534,7 @@ paths:
       - analytics
       operationId: getAllocation
       summary: Phân bổ theo mã, loại tài sản hoặc ngành
-      description: 'Tỷ trọng so với NAV tại `as_of`. Tiền mặt luôn trình bày riêng trong `cash`, không nằm trong `items`.
-
-
-        Khi `as_of` sớm hơn giao dịch đầu tiên, sổ tại ngày chốt rỗng: `no_data` / `no_transactions`, NAV "0.00", `items` rỗng, không phải lỗi 422.
-
-
-        Quy tắc:
-
-        - **Ngành trống.** Mã không có ngành (`sector` là `null`) được gom vào khóa `unclassified`, nhãn "Chưa phân loại". Chỉ áp dụng khi `dimension=sector`.
-
-        - **Sắp xếp.** `items` giảm dần theo `value`. Hòa thì theo `key` tăng dần. Không có ngoại lệ cho `unclassified`. Chỉ liệt kê mã còn số lượng lớn hơn 0.
-
-        - **Thiếu giá.** Mã thiếu giá có `value` và `weight` là `null`. NAV và mọi `weight` là `null`. Giá trị của các mã có giá vẫn hiện, và `cash.value` vẫn đúng.
-
-        - **NAV bằng 0.** `nav` là `"0.00"`, `data_status` là `ok`, `data_reason` là `null`, `items` rỗng, mọi `weight` là `null`. Đã có giao dịch nên trạng thái không phải `no_data`. `no_nav_baseline` không dùng ở Allocation.
-
-        - **Tổng tỷ trọng.** Mỗi dòng làm tròn HALF_UP đến hai chữ số, nên tổng có thể là 99,99 hoặc 100,01 do làm tròn, không phải lỗi. Minh họa, không thuộc kịch bản: ba mã cùng 1/3 NAV cho 33,33 + 33,33 + 33,33 = 99,99.
-
-
-        Trạng thái và lý do:
-
-
-        | `data_status` | `data_reason` | Khi nào |
-
-        |---|---|---|
-
-        | `ok` | `null` | Đủ giá, NAV dương. Gồm cả sổ chỉ có tiền mặt (tiền mặt 100%). |
-
-        | `no_data` | `no_transactions` | Chưa có giao dịch. `items` rỗng, NAV `0.00`. |
-
-        | `ok` | `null` | Có giao dịch nhưng NAV bằng 0 (đã rút hết). `nav` là "0.00", mọi tỷ trọng là `null`. |
-
-        | `missing_prices` | `missing_prices` | Thiếu giá của ít nhất một mã còn nắm giữ. NAV và tỷ trọng là `null`. |
-
-
-        `data_status` chỉ nhận `ok`, `missing_prices`, `no_data`. Khi NAV khác "0.00" thì mọi tỷ trọng là số. Khi NAV là "0.00" thì mọi tỷ trọng là `null`. `missing_prices` tối đa 200 phần tử, sắp theo ngày rồi theo mã.
-
-
-        Làm tròn: tiền USD làm tròn `ROUND_HALF_UP` đúng một lần ở biên API, thành chuỗi đúng hai chữ số thập phân. Tỷ trọng là phần trăm, tính từ giá trị chưa làm tròn rồi làm tròn một lần, cũng đúng hai chữ số.
-
-
-        Thứ tự kiểm tra: xác thực (401), quyền sở hữu danh mục (404), rồi tham số `dimension` và `as_of` (422). Giá trị `dimension` ngoài danh sách trả 422 `invalid_choice`.
-
-        '
+      description: Runtime v1 hỗ trợ symbol/asset_type/sector. exchange/currency là hợp đồng v2 planned; ví dụ dùng tham_so.dimension tương ứng.
       x-status: implemented
       x-task: T11
       security:
@@ -1592,7 +1549,10 @@ paths:
           - symbol
           - asset_type
           - sector
-        description: symbol/asset_type/sector (v1); exchange/currency là hợp đồng v2 planned.
+          - exchange
+          - currency
+        description: symbol/asset_type/sector dùng runtime v1; exchange/currency là hợp đồng v2 planned, ví dụ có tham_so.dimension tương ứng.
+        x-v2: true
       - $ref: '#/components/parameters/AsOf'
       responses:
         '200':
@@ -5232,6 +5192,22 @@ components:
           $ref: '#/components/schemas/MoneyV2OrNull'
         unrealized_fx_gain_base:
           $ref: '#/components/schemas/MoneyV2OrNull'
+        exchange:
+          type: string
+          enum:
+          - XSTC
+          - HSTC
+          - XHNX
+          - XNYS
+          - NASDAQ
+          - NYSE Arca
+          description: MIC của sàn niêm yết.
+        settlement_date:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Ngày thanh toán dự kiến T+2; chỉ hiển thị.
     Holdings:
       type: object
       required:
@@ -7899,9 +7875,13 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Notification'
+        unread_count:
+          type: integer
+          minimum: 0
       example:
         items:
         - *id011
+        unread_count: 1
     AlertEvaluationResult:
       type: object
       required:
@@ -8149,6 +8129,17 @@ components:
         created_at:
           type: string
           format: date-time
+        file_size:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          description: Dung lượng tệp báo cáo, byte.
+        failure_reason:
+          type:
+          - string
+          - 'null'
+          description: Lý do thất bại; null khi chưa lỗi.
       example: &id013
         id: report-1
         portfolio_id: portfolio-1
@@ -8159,6 +8150,8 @@ components:
         status: queued
         file_sha256: null
         created_at: '2026-10-15T21:00:00Z'
+        file_size: null
+        failure_reason: null
     ReportJobList:
       type: object
       required:
@@ -8203,7 +8196,7 @@ components:
         prompt_version:
           type: string
         output:
-          type: object
+          $ref: '#/components/schemas/AiSummaryOutput'
         guard_status:
           type: string
           enum:
@@ -8215,6 +8208,8 @@ components:
         disclaimer:
           type: string
           description: Câu miễn trừ cố định, backend gắn; không do model sinh.
+        is_simulated:
+          type: boolean
       example:
         id: summary-1
         portfolio_id: portfolio-1
@@ -8224,9 +8219,21 @@ components:
         prompt_version: v1
         output:
           headline: Danh mục có 2 vị thế.
+          statements:
+          - text: NAV là 1.003,00 USD.
+            fact_ids:
+            - nav
+          facts:
+          - id: nav
+            value: '1003.00'
+            unit: USD
+            source: fixture
+            as_of: '2026-10-15'
+          data_gaps: []
         guard_status: ok
         cached: false
         disclaimer: Nội dung do trợ lý AI tạo từ số liệu của chính danh mục và tin tức tổng hợp, chỉ nhằm mô tả, không phải khuyến nghị hay tư vấn đầu tư. Số liệu có thể là dữ liệu mô phỏng. Hãy kiểm tra lại trước khi ra quyết định.
+        is_simulated: true
     AiNews:
       type: object
       required:
@@ -8242,7 +8249,7 @@ components:
         items:
           type: array
           items:
-            type: object
+            $ref: '#/components/schemas/AiNewsItem'
       example:
         portfolio_id: portfolio-1
         as_of: '2026-10-15'
@@ -8254,6 +8261,7 @@ components:
           symbols:
           - AAPL
           is_simulated: true
+          summary: Tin mẫu tóm tắt.
     AiUsage:
       type: object
       required:
@@ -8534,3 +8542,100 @@ components:
       - 'null'
       description: Như `MoneyV2`; `null` khi không tính được (ví dụ thiếu FX).
       pattern: ^-?[0-9]+(\.[0-9]{2})?$
+    AiSummaryOutput:
+      type: object
+      required:
+      - headline
+      - statements
+      - facts
+      - data_gaps
+      additionalProperties: true
+      properties:
+        headline:
+          type: string
+        statements:
+          type: array
+          items:
+            type: object
+            required:
+            - text
+            - fact_ids
+            properties:
+              text:
+                type: string
+              fact_ids:
+                type: array
+                items:
+                  type: string
+        facts:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - value
+            - unit
+            - source
+            - as_of
+            properties:
+              id:
+                type: string
+              value:
+                type: string
+              unit:
+                type: string
+              source:
+                type: string
+              as_of:
+                $ref: '#/components/schemas/Date'
+        data_gaps:
+          type: array
+          items:
+            type: object
+            required:
+            - text
+            properties:
+              text:
+                type: string
+      example:
+        headline: Danh mục có 2 vị thế.
+        statements:
+        - text: NAV là 1.003,00 USD.
+          fact_ids:
+          - nav
+        facts:
+        - id: nav
+          value: '1003.00'
+          unit: USD
+          source: fixture
+          as_of: '2026-10-15'
+        data_gaps: []
+    AiNewsItem:
+      type: object
+      required:
+      - title
+      - summary
+      - symbols
+      - source
+      - source_url
+      - published_at
+      - is_simulated
+      additionalProperties: true
+      properties:
+        title:
+          type: string
+        summary:
+          type: string
+        symbols:
+          type: array
+          items:
+            type: string
+        source:
+          type: string
+        source_url:
+          type: string
+        published_at:
+          type: string
+          format: date-time
+        is_simulated:
+          type: boolean

@@ -56,6 +56,36 @@ BASE_MONEY_KEYS = {
 errors: list[str] = []
 
 
+def tham_so_errors(doc: dict, path: str, op: dict, tham_so: object) -> list[str]:
+    """Kiểm tham số ví dụ (tham_so) theo parameter/schema của OpenAPI."""
+    if not isinstance(tham_so, dict):
+        return ["tham_so phải là object"]
+    item = doc["paths"][path]
+    definitions: dict[str, dict] = {}
+    for param in [*item.get("parameters", []), *op.get("parameters", [])]:
+        if "$ref" in param:
+            target = doc
+            for part in param["$ref"].removeprefix("#/").split("/"):
+                target = target[part]
+            param = target
+        definitions[param["name"]] = param
+    found: list[str] = []
+    for name, value in tham_so.items():
+        param = definitions.get(name)
+        if param is None:
+            found.append(f"tham_so.{name}: không có trong OpenAPI")
+            continue
+        schema = param.get("schema", {})
+        if "enum" in schema and value not in schema["enum"]:
+            found.append(f"tham_so.{name}={value!r}: ngoài enum {schema['enum']}")
+        declared = schema.get("type")
+        if declared == "string" and not isinstance(value, str):
+            found.append(f"tham_so.{name}: phải là string")
+        elif declared == "integer" and not isinstance(value, int):
+            found.append(f"tham_so.{name}: phải là integer")
+    return found
+
+
 def money_currency_errors(payload: object, base_currency: str | None = None) -> list[str]:
     """F-03: VND là chuỗi 0 lẻ, USD là chuỗi 2 lẻ; null được phép khi thiếu dữ liệu."""
     found: list[str] = []
@@ -226,7 +256,7 @@ def main() -> int:
             if op_id not in operations:
                 fail(f"{label}: operationId không tồn tại")
                 continue
-            _, _, op, op_ptr = operations[op_id]
+            _, path, op, op_ptr = operations[op_id]
             idem_pattern = doc["components"]["parameters"]["IdempotencyKey"]["schema"]["pattern"]
             key = ex.get("headers", {}).get("Idempotency-Key")
             if key is not None and not re.fullmatch(idem_pattern, key):
@@ -247,6 +277,11 @@ def main() -> int:
                     fail(f"{label} · phản hồi: {msg}")
                 for msg in money_currency_errors(ex["response"]):
                     fail(f"{label} · tiền tệ: {msg}")
+            if "tham_so" in ex:
+                for msg in tham_so_errors(doc, path, op, ex["tham_so"]):
+                    fail(f"{label} · tham số: {msg}")
+            elif op_id == "getAllocation" and ex.get("response", {}).get("dimension") in {"exchange", "currency"}:
+                fail(f"{label}: thiếu tham_so.dimension cho getAllocation")
             if "request" in ex:
                 req_ptr = json_schema_pointer(doc, op.get("requestBody", {}), f"{op_ptr}/requestBody")
                 if req_ptr is None:
