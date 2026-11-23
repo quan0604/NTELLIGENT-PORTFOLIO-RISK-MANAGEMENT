@@ -4,8 +4,8 @@
   "hash_rule": "UTF-8 bytes with CRLF normalized to LF; size is canonical byte length",
   "files": {
     "Ke_hoach_v2/02_Dac_ta_nghiep_vu_v2.md": {
-      "sha256": "06d3d0ed5488a3e8e1291d50469b4ee653104eaa6313ab24fde86340c97224ef",
-      "bytes": 27318
+      "sha256": "5c0c7822e67d812c1fbd68691a32a9ff426118aca42b120eee3b6f75f94abc2f",
+      "bytes": 27286
     },
     "docs/tv3/v2/README.md": {
       "sha256": "7c24c617cf295109386a3b589b5214949f817ca98deeb210ea6b97cbe0da4851",

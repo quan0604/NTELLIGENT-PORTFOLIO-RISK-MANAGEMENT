@@ -77,7 +77,7 @@ UPCoM không có MIC riêng: ISO 10383 ghi `XHNX` là segment “HANOI STOCK EXC
 - **Phí môi giới:** theo `fee_schedules` của công ty chứng khoán người dùng chọn.
   - Mặc định demo: 0,15% giá trị khớp, cả chiều mua và bán.
   - Nếu có `min_fee`, phí bằng giá trị lớn hơn giữa phí tính theo tỷ lệ và `min_fee`.
-- **Thuế khi bán:** **0,1% giá trị bán** theo mục 2 Chương II Thông tư `111/2013/TT-BTC` (hiệu lực 01/10/2013), trên cơ sở Luật Thuế TNCN `04/2007/QH12` và Luật sửa đổi `26/2012/QH13`; Nghị định `65/2013/NĐ-CP` (hiệu lực 01/07/2013). Lưu riêng ở cột `tax`, không gộp vào `fee`.
+- **Thuế khi bán:** **0,1% giá trị bán** theo **Điều 54 Nghị định 253/2026/NĐ-CP**, hiệu lực **01/07/2026**, trên cơ sở **Luật số 109/2025/QH15**. Đây là thuế chuyển nhượng, không phải thuế cổ tức; lưu riêng ở cột `tax`, không gộp vào `fee`.
 - **Phí môi giới:** theo `fee_schedules` của công ty chứng khoán người dùng chọn; **không có mức phí luật định thống nhất**. Demo dùng 0,15% mỗi chiều, `min_fee=0`; mọi thay đổi phải qua `effective_from`.
 - **Giá vốn bình quân gia quyền** (giữ như v1):
   - Khi mua: phí mua cộng vào giá vốn.
