@@ -4,7 +4,7 @@
   "status": "hop_dong_da_chot",
   "source": {
     "file": "docs/hop-dong/mau/v2.json",
-    "sha": "afa70aabdd80c3c0b4309c508d3b8e14a5274a75",
+    "sha": "796f4dc6030fbd76c3b3c17d6ef6eb44003e14a0",
     "operationId": "getRisk",
     "example": "getRisk · thiếu dữ liệu"
   },

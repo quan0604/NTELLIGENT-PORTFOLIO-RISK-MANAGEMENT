@@ -25,6 +25,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 DECIMAL = re.compile(r"^-?\d+(\.\d+)?$")
 MONEY = re.compile(r"^-?\d+\.\d{2}$")
+VND = re.compile(r"^-?\d+$")
 
 
 def load_schemas(path: Path) -> dict[str, dict]:
@@ -157,16 +158,20 @@ def main() -> int:
             continue
         value = payload[name]
         kinds = type_of(schemas, prop)
+        nullable_money = value is None and prop.get("ref") in {"MoneyOrNull", "MoneyV2OrNull"}
         check(
-            any(value_matches(kind, value, prop) for kind in kinds),
+            nullable_money or any(value_matches(kind, value, prop) for kind in kinds),
             f"Holdings.{name} đúng kiểu {'/'.join(kinds)} (thực tế {type(value).__name__})",
         )
         if prop["enum"]:
             check(value in prop["enum"], f"Holdings.{name} thuộc enum {prop['enum']}")
         if prop["ref"] == "Decimal" and value is not None:
             check(isinstance(value, str) and bool(DECIMAL.match(value)), f"Holdings.{name} khớp pattern Decimal")
-        if prop["ref"] == "MoneyOrNull" and value is not None:
-            check(isinstance(value, str) and bool(MONEY.match(value)), f"Holdings.{name} khớp pattern Money")
+        if prop["ref"] in {"MoneyOrNull", "MoneyV2OrNull", "Money", "MoneyV2"} and value is not None:
+            check(
+                isinstance(value, str) and bool(MONEY.match(value) or VND.match(value)),
+                f"Holdings.{name} khớp Money (USD 2dp) hoặc VNDMoney (0dp)",
+            )
 
     for entry in payload.get("cash_by_currency") or []:
         cash_schema = schemas.get("CashByCurrency", {})
@@ -178,8 +183,10 @@ def main() -> int:
             "cash_by_currency[].amount khớp Decimal",
         )
         if "amount_base" in entry and entry["amount_base"] is not None:
-            check(isinstance(entry["amount_base"], str) and bool(MONEY.match(entry["amount_base"])),
-                  "cash_by_currency[].amount_base khớp Money")
+            check(
+                isinstance(entry["amount_base"], str) and bool(MONEY.match(entry["amount_base"]) or VND.match(entry["amount_base"])),
+                "cash_by_currency[].amount_base khớp Money hoặc VNDMoney",
+            )
 
     for pos in payload.get("positions") or []:
         for name in schemas.get("Position", {}).get("required", []):

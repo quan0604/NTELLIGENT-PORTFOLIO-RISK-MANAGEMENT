@@ -4,9 +4,10 @@
   "status": "hop_dong_da_chot",
   "source": {
     "file": "docs/hop-dong/mau/v2.json",
-    "sha": "afa70aabdd80c3c0b4309c508d3b8e14a5274a75",
+    "sha": "796f4dc6030fbd76c3b3c17d6ef6eb44003e14a0",
     "operationId": "getHoldings",
-    "example": "getHoldings · thiếu FX"
+    "example": "getHoldings · thiếu FX",
+    "note": "Nguyên response T23-IMP-4; VND 0 chữ số thập phân (cash='0')."
   },
   "request": {
     "method": "GET",
@@ -21,7 +22,7 @@
     "base_currency": "VND",
     "as_of": "2026-10-15",
     "data_status": "missing_fx",
-    "cash": "0.00",
+    "cash": "0",
     "cash_by_currency": [
       {
         "currency": "USD",

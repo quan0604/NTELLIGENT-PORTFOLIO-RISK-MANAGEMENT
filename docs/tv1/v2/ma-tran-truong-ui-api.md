@@ -78,54 +78,54 @@ fixture T03/T18 trong `repo` (FX-0). OpenAPI 2.0.0 và JSON examples T23, fixtur
 | ID | Endpoint | JSON path | Kiểu | Đơn vị | Nullable | Hiển thị | Nguồn | TT |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | MT-02-01 | E2 | `name` | string | — | N | Ô nhập, lỗi tại trường | v1 | v1 |
-| MT-02-02 | E2 | `base_currency` | enum | — | N | Chọn VND/USD, mặc định VND cho tài khoản mới | T23 afa70aa · createPortfolio.base_currency (ví dụ VND + client v1 mặc định USD) | đã khớp |
-| MT-02-03 | E2 | `kind` | enum | — | N | `real`/`paper`; paper chỉ từ luồng lớp | T23 afa70aa · createPortfolio.kind (real/paper) | đã khớp |
-| MT-02-04 | E2 (lỗi) | `error.code = base_currency_locked` | enum | — | N | “Không đổi được tiền cơ sở sau giao dịch đầu tiên” | T23 afa70aa · updatePortfolio 422 base_currency_locked (hợp đồng; runtime v1 chỉ sửa tên/mô tả) | đã khớp |
+| MT-02-02 | E2 | `base_currency` | enum | — | N | Chọn VND/USD, mặc định VND cho tài khoản mới | T23 796f4dc · createPortfolio.base_currency (ví dụ VND + client v1 mặc định USD) | đã khớp |
+| MT-02-03 | E2 | `kind` | enum | — | N | `real`/`paper`; paper chỉ từ luồng lớp | T23 796f4dc · createPortfolio.kind (real/paper) | đã khớp |
+| MT-02-04 | E2 (lỗi) | `error.code = base_currency_locked` | enum | — | N | “Không đổi được tiền cơ sở sau giao dịch đầu tiên” | T23 796f4dc · updatePortfolio 422 base_currency_locked (ví dụ) | đã khớp |
 
 ### 2.3 SCR-V2-03 · Chi tiết danh mục / nắm giữ
 
 | ID | Endpoint | JSON path | Kiểu | Đơn vị | Nullable | Hiển thị | Nguồn | TT |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| MT-03-01 | E3 | `base_currency` | enum | — | N | Nhãn tiền cơ sở | T23 afa70aa · Holdings.base_currency | đã khớp |
-| MT-03-02 | E3 | `cash` | decimal | `base_currency` | N | **Hợp đồng client v1**: chuỗi Decimal, giữ nguyên cho client v1; **không** dùng làm tổng quy đổi (tổng là `cash_total_base`). Ngữ nghĩa với danh mục đa tiền tệ chưa rõ — xem F4-02 | T23 afa70aa · Holdings.cash (mô tả: kế thừa v1, đa tiền tệ không phải tổng) | đã khớp |
-| MT-03-03 | E3 | `cash_by_currency[].currency` | enum | — | N | Nhóm dòng tiền mặt theo loại | T23 afa70aa · CashByCurrency.currency | đã khớp |
-| MT-03-04 | E3 | `cash_by_currency[].amount` | decimal | theo `currency` | N | Số dư từng loại tiền; **vẫn hiện khi thiếu FX** | T23 afa70aa · CashByCurrency.amount | đã khớp |
-| MT-03-05 | E3 | `cash_amount` | decimal | USD | Y | **KHÔNG dùng để giữ tương thích**: client v1 đọc `cash`, không đọc trường này. Nếu TV2 chọn B/C (mảng/object) phải bump hợp đồng 2.0 | T23 afa70aa · không có cash_amount | đã khớp |
+| MT-03-01 | E3 | `base_currency` | enum | — | N | Nhãn tiền cơ sở | T23 796f4dc · Holdings.base_currency | đã khớp |
+| MT-03-02 | E3 | `cash` | decimal | `base_currency` | N | **Hợp đồng client v1**: chuỗi Decimal, giữ nguyên cho client v1; **không** dùng làm tổng quy đổi (tổng là `cash_total_base`). Ngữ nghĩa với danh mục đa tiền tệ chưa rõ — xem F4-02 | T23 796f4dc · Holdings.cash (mô tả: kế thừa v1, đa tiền tệ không phải tổng) | đã khớp |
+| MT-03-03 | E3 | `cash_by_currency[].currency` | enum | — | N | Nhóm dòng tiền mặt theo loại | T23 796f4dc · CashByCurrency.currency | đã khớp |
+| MT-03-04 | E3 | `cash_by_currency[].amount` | decimal | theo `currency` | N | Số dư từng loại tiền; **vẫn hiện khi thiếu FX** | T23 796f4dc · CashByCurrency.amount | đã khớp |
+| MT-03-05 | E3 | `cash_amount` | decimal | USD | Y | **KHÔNG dùng để giữ tương thích**: client v1 đọc `cash`, không đọc trường này. Nếu TV2 chọn B/C (mảng/object) phải bump hợp đồng 2.0 | T23 796f4dc · không có cash_amount | đã khớp |
 | MT-03-06 | E3 | `positions[].symbol` | string | — | N | Cột Mã | v1 | v1 |
 | MT-03-07 | E3 | `positions[].exchange` | enum | — | N | Cột **Sàn** | chờ T23 · getHoldings + mau/holdings.json | chờ |
-| MT-03-08 | E3 | `positions[].currency` | enum | — | N | Cột **Tiền** | T23 afa70aa · Position.currency | đã khớp |
+| MT-03-08 | E3 | `positions[].currency` | enum | — | N | Cột **Tiền** | T23 796f4dc · Position.currency | đã khớp |
 | MT-03-09 | E3 | `positions[].quantity` | decimal | cổ phần | N | 6 lẻ tối đa, bỏ 0 vô nghĩa | v1 | v1 |
 | MT-03-10 | E3 | `positions[].average_cost` | decimal | tiền niêm yết | N | `100,40 USD` / `25.012,50 ₫` | v1 | v1 |
 | MT-03-11 | E3 | `positions[].price` | decimal | tiền niêm yết | Y | `104,00` hoặc `—` + `price_date` | v1 | v1 |
 | MT-03-12 | E3 | `positions[].price_date` | date | — | Y | `[as_of]` của giá | v1 | v1 |
-| MT-03-13 | E3 | `positions[].fx_rate` | decimal | `base/mã` | Y | Cột **Tỷ giá** (12 lẻ khi tính, 2–4 lẻ khi hiện) | T23 afa70aa · Position.fx_rate (ví dụ đa tiền tệ 25400.00000000) | đã khớp |
-| MT-03-14 | E3 | `positions[].market_value_base` | decimal | `base_currency` | Y | Cột **GT quy đổi**; `—` khi thiếu giá/FX | T23 afa70aa · Position.market_value_base (MoneyOrNull) | đã khớp |
-| MT-03-15 | E3 | `positions[].unrealized_price_gain_base` | decimal | `base_currency` | Y | Cột **Lãi do giá** | T23 afa70aa · Position.unrealized_price_gain_base | đã khớp |
-| MT-03-16 | E3 | `positions[].unrealized_fx_gain_base` | decimal | `base_currency` | Y | Cột **Lãi do tỷ giá** | T23 afa70aa · Position.unrealized_fx_gain_base | đã khớp |
+| MT-03-13 | E3 | `positions[].fx_rate` | decimal | `base/mã` | Y | Cột **Tỷ giá** (12 lẻ khi tính, 2–4 lẻ khi hiện) | T23 796f4dc · Position.fx_rate (ví dụ đa tiền tệ 25400.00000000) | đã khớp |
+| MT-03-14 | E3 | `positions[].market_value_base` | decimal | `base_currency` | Y | Cột **GT quy đổi**; `—` khi thiếu giá/FX | T23 796f4dc · Position.market_value_base (MoneyOrNull) | đã khớp |
+| MT-03-15 | E3 | `positions[].unrealized_price_gain_base` | decimal | `base_currency` | Y | Cột **Lãi do giá** | T23 796f4dc · Position.unrealized_price_gain_base | đã khớp |
+| MT-03-16 | E3 | `positions[].unrealized_fx_gain_base` | decimal | `base_currency` | Y | Cột **Lãi do tỷ giá** | T23 796f4dc · Position.unrealized_fx_gain_base | đã khớp |
 | MT-03-17 | E3 | `positions[].cost_basis` | decimal | tiền niêm yết | N | Tổng giá vốn (tooltip) | v1 | v1 |
 | MT-03-18 | E3 | `settlement_date` (T+2) | date | — | Y | Chỉ hiển thị, nhãn “T+2 (dự kiến)” | chờ T23 · getHoldings + mau/holdings.json | chờ |
 | MT-03-19 | E3 | `data_status` · `missing_prices[]` | enum/array | — | N | Banner thiếu giá; “—” ở ô liên quan | v1 | v1 |
-| MT-03-20 | E3 | `missing_fx[] {base,quote,date}` | array | — | Y | Banner thiếu tỷ giá + danh sách cặp/ngày | T23 afa70aa · Holdings.missing_fx | đã khớp |
-| MT-03-21 | E3 | `cash_total_base` | decimal | `base_currency` | Y | Dòng “Tổng quy đổi”; **null khi `missing_fx` → hiện “—”** kèm cảnh báo (quyết định DO TV2) | T23 afa70aa · Holdings.cash_total_base (MoneyOrNull) | đã khớp |
-| MT-03-22 | E3 | `cash_by_currency[].amount_base` | decimal | `base_currency` | Y | Giá trị quy đổi; **null khi thiếu FX → “—”** | T23 afa70aa · CashByCurrency.amount_base (MoneyOrNull) | đã khớp |
+| MT-03-20 | E3 | `missing_fx[] {base,quote,date}` | array | — | Y | Banner thiếu tỷ giá + danh sách cặp/ngày | T23 796f4dc · Holdings.missing_fx | đã khớp |
+| MT-03-21 | E3 | `cash_total_base` | decimal | `base_currency` | Y | Dòng “Tổng quy đổi”; **null khi `missing_fx` → hiện “—”** kèm cảnh báo (quyết định DO TV2) | T23 796f4dc · Holdings.cash_total_base (MoneyOrNull) | đã khớp |
+| MT-03-22 | E3 | `cash_by_currency[].amount_base` | decimal | `base_currency` | Y | Giá trị quy đổi; **null khi thiếu FX → “—”** | T23 796f4dc · CashByCurrency.amount_base (MoneyOrNull) | đã khớp |
 
 ### 2.4 SCR-V2-04 · Dashboard
 
 | ID | Endpoint | JSON path | Kiểu | Đơn vị | Nullable | Hiển thị | Nguồn | TT |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | MT-04-01 | E5 | `as_of` | date | — | N | Dòng ngày chốt | v1 | v1 |
-| MT-04-02 | E5 | `base_currency` | enum | — | N | Nhãn NAV | T23 afa70aa · Valuation.base_currency | đã khớp |
+| MT-04-02 | E5 | `base_currency` | enum | — | N | Nhãn NAV | T23 796f4dc · Valuation.base_currency | đã khớp |
 | MT-04-03 | E5 | `nav` | decimal | `base_currency` | N | Thẻ NAV chính + giá trị quy đổi thứ hai nếu khác tiền | v1 `mau/dinh-gia.json` | sửa |
-| MT-04-04 | E5 | `cash_by_currency[].amount` | decimal | theo `currency` | N | “Tiền mặt theo loại tiền”; tổng quy đổi lấy từ `cash` | T23 afa70aa · Valuation.cash_by_currency | đã khớp |
-| MT-04-05 | E5 | `cash_total_base` | decimal | `base_currency` | Y | Dòng tổng quy đổi; **null khi `missing_fx` → “—”** kèm cảnh báo | T23 afa70aa · Valuation.cash_total_base | đã khớp |
-| MT-04-06 | E5 | `unrealized_price_gain_base` | decimal | `base_currency` | Y | Thẻ **Lãi do giá** | T23 afa70aa · Valuation.unrealized_price_gain_base | đã khớp |
-| MT-04-07 | E5 | `unrealized_fx_gain_base` | decimal | `base_currency` | Y | Thẻ **Lãi do tỷ giá** | T23 afa70aa · Valuation.unrealized_fx_gain_base | đã khớp |
+| MT-04-04 | E5 | `cash_by_currency[].amount` | decimal | theo `currency` | N | “Tiền mặt theo loại tiền”; tổng quy đổi lấy từ `cash` | T23 796f4dc · Valuation.cash_by_currency | đã khớp |
+| MT-04-05 | E5 | `cash_total_base` | decimal | `base_currency` | Y | Dòng tổng quy đổi; **null khi `missing_fx` → “—”** kèm cảnh báo | T23 796f4dc · Valuation.cash_total_base | đã khớp |
+| MT-04-06 | E5 | `unrealized_price_gain_base` | decimal | `base_currency` | Y | Thẻ **Lãi do giá** | T23 796f4dc · Valuation.unrealized_price_gain_base | đã khớp |
+| MT-04-07 | E5 | `unrealized_fx_gain_base` | decimal | `base_currency` | Y | Thẻ **Lãi do tỷ giá** | T23 796f4dc · Valuation.unrealized_fx_gain_base | đã khớp |
 | MT-04-08 | E5 | `realized_pnl` | decimal | `base_currency` | N | “Lãi/lỗ đã thực hiện” | v1 | v1 |
 | MT-04-09 | E6 | `twr.value` · `unit` · `status` · `reason` | decimal/enum | % | Y | `+1,80%` hoặc `—` + lý do | v1 `mau/hieu-suat` (T03) | v1 |
 | MT-04-10 | E6 | `observations` | int | phiên | N | Tooltip “số quan sát” | v1 | v1 |
 | MT-04-11 | E6 | `net_cash_flow_total` | decimal | `base_currency` | N | Thẻ nạp/rút ròng | v1 | v1 |
 | MT-04-12 | E7 | `items[].key` · `weight.value` | string/decimal | % | N | Phân bổ theo mã | v1 | v1 |
-| MT-04-13 | E7 | `items[]` theo `exchange` | array | % | N | Tab **Sàn** | chờ T23 · getAllocation + mau/phan-bo.json | chờ |
+| MT-04-13 | E7 | `items[]` theo `exchange` | array | % | N | Tab **Sàn** | T23 796f4dc · getAllocation dimension=exchange (ví dụ) | đã khớp |
 | MT-04-14 | E7 | `items[]` theo `currency` | array | % | N | Tab **Tiền** | chờ T23 · getAllocation + mau/phan-bo.json | chờ |
 | MT-04-15 | E7 | `is_simulated` | bool | — | N | Chip `[DM]` cạnh nguồn giá | v1 | v1 |
 | MT-04-16 | E8 | `metrics.max_drawdown.value` | decimal | % | Y | Thẻ MDD nhỏ trên Dashboard | v1 | v1 |
@@ -141,7 +141,7 @@ fixture T03/T18 trong `repo` (FX-0). OpenAPI 2.0.0 và JSON examples T23, fixtur
 | MT-05-05 | E8 | `correlation.symbols_total` | int | mã | N | “Hiển thị 20 / N mã” | v1 | v1 |
 | MT-05-06 | E17 | `beta` | decimal | ratio | Y | Dòng “Beta so chỉ số” | chờ T23 · getBenchmark + T24 FX-5 | chờ |
 | MT-05-07 | E17 | `alpha` | decimal | % | Y | Dòng alpha | chờ T23 · getBenchmark + T24 FX-5 | chờ |
-| MT-05-08 | E8 | `missing_fx[]` | array | — | Y | Banner thiếu tỷ giá | T23 afa70aa · RiskAnalytics.missing_fx | đã khớp |
+| MT-05-08 | E8 | `missing_fx[]` | array | — | Y | Banner thiếu tỷ giá | T23 796f4dc · RiskAnalytics.missing_fx | đã khớp |
 
 ### 2.6 SCR-V2-06 · Form giao dịch
 
@@ -149,12 +149,12 @@ fixture T03/T18 trong `repo` (FX-0). OpenAPI 2.0.0 và JSON examples T23, fixtur
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | MT-06-01 | E4 | `type` | enum | — | N | `deposit/withdrawal/buy/sell/dividend/stock_dividend/fx_exchange` | v1 + **chờ T23** | sửa |
 | MT-06-02 | E4 | `trade_date` | date | — | N | Ngày giao dịch; lỗi `non_trading_session` | v1 | v1 |
-| MT-06-03 | E4 | `currency` | enum | — | N | Ô **Tiền** (nạp/rút, mua/bán) | T23 afa70aa · Transaction.currency (ví dụ tiền tệ và thuế) | đã khớp |
+| MT-06-03 | E4 | `currency` | enum | — | N | Ô **Tiền** (nạp/rút, mua/bán) | T23 796f4dc · Transaction.currency (ví dụ tiền tệ và thuế) | đã khớp |
 | MT-06-04 | E4 | `exchange` (qua `asset_id`) | enum | — | N | Ô **Sàn** trước mã | chờ T23 · postTransaction + mau/giao-dich.json | chờ |
 | MT-06-05 | E4 | `quantity` | decimal | cổ phần | N | Cảnh báo lô (chỉ cảnh báo với sổ thật) | v1 | v1 |
 | MT-06-06 | E4 | `price` | decimal | tiền niêm yết | Y | Giá khớp; bắt buộc với buy/sell | v1 | v1 |
-| MT-06-07 | E4 | `fee` · `tax` | decimal | tiền niêm yết | Y | “Phí dự kiến”, “Thuế dự kiến” | T23 afa70aa · Transaction.fee/tax (ví dụ fee 2.00, tax 0.00) | đã khớp |
-| MT-06-08 | E10 | `items[].buy_fee_rate` · `.sell_fee_rate` · `.min_fee` · `.sell_tax_rate` | decimal/array | %/tiền | Y | Gợi ý phí khi chọn sàn | T23 afa70aa · FeeSchedule.buy_fee_rate/sell_fee_rate/min_fee/sell_tax_rate | đã khớp |
+| MT-06-07 | E4 | `fee` · `tax` | decimal | tiền niêm yết | Y | “Phí dự kiến”, “Thuế dự kiến” | T23 796f4dc · Transaction.fee/tax (ví dụ fee 2.00, tax 0.00) | đã khớp |
+| MT-06-08 | E10 | `items[].buy_fee_rate` · `.sell_fee_rate` · `.min_fee` · `.sell_tax_rate` | decimal/array | %/tiền | Y | Gợi ý phí khi chọn sàn | T23 796f4dc · FeeSchedule.buy_fee_rate/sell_fee_rate/min_fee/sell_tax_rate | đã khớp |
 | MT-06-09 | E4 | `fx_from` · `fx_to` · `fx_rate` | enum/decimal | — | Y | Khối **Đổi tiền** | chờ T23 · postTransaction + mau/giao-dich.json | chờ |
 | MT-06-10 | E4 (lỗi) | `insufficient_cash.shortfall` | decimal | tiền | Y | “Thiếu {shortfall} {currency}” | chờ T23 · postTransaction + mau/giao-dich.json | chờ |
 
@@ -162,22 +162,22 @@ fixture T03/T18 trong `repo` (FX-0). OpenAPI 2.0.0 và JSON examples T23, fixtur
 
 | ID | Endpoint | JSON path | Kiểu | Đơn vị | Nullable | Hiển thị | Nguồn | TT |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| MT-07-01 | E33 (**chờ T23**) | `assistant_enabled` | bool | — | N | Công tắc, mặc định `false` | T23 afa70aa · PATCH /profile assistant_enabled | đã khớp |
-| MT-07-02 | E33 (**chờ T23**) | `assistant_enabled_at` | datetime | — | Y | Tooltip “đã bật lúc …” | T23 afa70aa · Profile.assistant_enabled_at | đã khớp |
-| MT-07-03 | E32 | `usage.used` · `usage.limit` | int | lượt | N | “Lượt dùng hôm nay: used/limit” | T23 afa70aa · AiUsage.used/limit (20/19) | đã khớp |
+| MT-07-01 | E33 (**chờ T23**) | `assistant_enabled` | bool | — | N | Công tắc, mặc định `false` | T23 796f4dc · PATCH /profile assistant_enabled | đã khớp |
+| MT-07-02 | E33 (**chờ T23**) | `assistant_enabled_at` | datetime | — | Y | Tooltip “đã bật lúc …” | T23 796f4dc · Profile.assistant_enabled_at | đã khớp |
+| MT-07-03 | E32 | `usage.used` · `usage.limit` | int | lượt | N | “Lượt dùng hôm nay: used/limit” | T23 796f4dc · AiUsage.used/limit (20/19) | đã khớp |
 
 ### 2.8 SCR-V2-08 · Nhập sao kê (4 bước)
 
 | ID | Endpoint | JSON path | Kiểu | Đơn vị | Nullable | Hiển thị | Nguồn | TT |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| MT-08-01 | E12 | `templates[].id` · `.name` | string | — | N | Ô chọn mẫu | T23 afa70aa · ImportTemplate.id/name | đã khớp |
+| MT-08-01 | E12 | `templates[].id` · `.name` | string | — | N | Ô chọn mẫu | T23 796f4dc · ImportTemplate.id/name | đã khớp |
 | MT-08-02 | E13 | `batch_id` | string | — | N | Ẩn, dùng cho commit | chờ T23 · createImport + mau/import-preview.json + T24 FX-4 | chờ |
 | MT-08-03 | E13 | `status` | enum | — | N | `preview` → nút xác nhận | chờ T23 · createImport + mau/import-preview.json + T24 FX-4 | chờ |
-| MT-08-04 | E13 | `rows_total` · `rows_ok` · `rows_error` | int | dòng | N | Dòng tổng kết | T23 afa70aa · ImportBatch.rows_total/ok/error | đã khớp |
-| MT-08-05 | E13 | `errors[].row` · `field` · `code` · `message` | int/string/enum | — | N | Bảng lỗi từng dòng | chờ T23 · createImport + mau/import-preview.json + T24 FX-4 | chờ |
+| MT-08-04 | E13 | `rows_total` · `rows_ok` · `rows_error` | int | dòng | N | Dòng tổng kết | T23 796f4dc · ImportBatch.rows_total/ok/error | đã khớp |
+| MT-08-05 | E13 | `errors[].row` · `.external_id` · `.code` | int/string/enum | — | N | Bảng lỗi từng dòng | T23 796f4dc · ImportBatch.errors (FX-4: row/external_id/code) | đã khớp |
 | MT-08-06 | E13 | `sample[]` | array | — | Y | Bảng 20 dòng chuẩn hoá | chờ T23 · createImport + mau/import-preview.json + T24 FX-4 | chờ |
-| MT-08-07 | E14 | `mode` | enum | — | N | `all_or_nothing`/`valid_only` | chờ T23 · commitImport + mau/import-commit.json + T24 FX-4 | chờ |
-| MT-08-08 | E14 | `created` · `already_exists` | int | dòng | N | Kết quả bước 4 | chờ T23 · commitImport + mau/import-commit.json + T24 FX-4 | chờ |
+| MT-08-07 | E14 | `mode` | enum | — | N | `all_or_nothing`/`valid_only` | T23 796f4dc · commitImport request mode (all_or_nothing/valid_only) | đã khớp |
+| MT-08-08 | E14 | `created` · `existing` | int | dòng | N | Kết quả bước 4 | T23 796f4dc · commitImport.created/existing (FX-4 nhập lại 0 dòng) | đã khớp |
 
 ### 2.9 SCR-V2-09 · Lịch sử nhập
 
@@ -192,11 +192,11 @@ fixture T03/T18 trong `repo` (FX-0). OpenAPI 2.0.0 và JSON examples T23, fixtur
 | ID | Endpoint | JSON path | Kiểu | Đơn vị | Nullable | Hiển thị | Nguồn | TT |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | MT-10-01 | E18 | `items[].id` · `.name` | string | — | N | Danh sách trái | chờ T23 · createWatchlist | chờ |
-| MT-10-02 | E18 | `items[].symbols_count` | int | mã | N | `n/100` | T23 afa70aa · 422 watchlist_limit_reached / watchlist_symbol_limit_reached | đã khớp |
-| MT-10-03 | E20 | `quotes[].symbol` · `.exchange` | string/enum | — | N | Bảng giá | T23 afa70aa · QuoteList.quotes[].symbol/exchange | đã khớp |
-| MT-10-04 | E20 | `quotes[].close` | decimal | tiền niêm yết | Y | Giá đóng cửa, `—` nếu thiếu | T23 afa70aa · QuoteList.quotes[].close | đã khớp |
-| MT-10-05 | E20 | `quotes[].change_percent` | decimal | % | Y | Màu xanh/đỏ, dấu +/- | T23 afa70aa · QuoteList.quotes[].change_percent | đã khớp |
-| MT-10-06 | E20 | `as_of` · `price_source` · `is_simulated` | date/string/bool | — | N | `[as_of]` `[nguồn]` `[DM]` | T23 afa70aa · QuoteList.quotes[].as_of/price_source/is_simulated | đã khớp |
+| MT-10-02 | E18 | `items[].symbols_count` | int | mã | N | `n/100` | T23 796f4dc · 422 watchlist_limit_reached / watchlist_symbol_limit_reached | đã khớp |
+| MT-10-03 | E20 | `quotes[].symbol` · `.exchange` | string/enum | — | N | Bảng giá | T23 796f4dc · QuoteList.quotes[].symbol/exchange | đã khớp |
+| MT-10-04 | E20 | `quotes[].close` | decimal | tiền niêm yết | Y | Giá đóng cửa, `—` nếu thiếu | T23 796f4dc · QuoteList.quotes[].close | đã khớp |
+| MT-10-05 | E20 | `quotes[].change_percent` | decimal | % | Y | Màu xanh/đỏ, dấu +/- | T23 796f4dc · QuoteList.quotes[].change_percent | đã khớp |
+| MT-10-06 | E20 | `as_of` · `price_source` · `is_simulated` | date/string/bool | — | N | `[as_of]` `[nguồn]` `[DM]` | T23 796f4dc · QuoteList.quotes[].as_of/price_source/is_simulated | đã khớp |
 
 ### 2.11 SCR-V2-11 · Bộ lọc mã
 
@@ -211,40 +211,40 @@ fixture T03/T18 trong `repo` (FX-0). OpenAPI 2.0.0 và JSON examples T23, fixtur
 
 | ID | Endpoint | JSON path | Kiểu | Đơn vị | Nullable | Hiển thị | Nguồn | TT |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| MT-12-01 | E16 | `items[].code` · `.name` · `.currency` | string/enum | — | N | Ô chọn chỉ số | T23 afa70aa · Benchmark.code/name/currency | đã khớp |
-| MT-12-02 | E17 | `beta` | decimal | ratio | Y | Thẻ Beta, `—` + lý do | T23 afa70aa · BenchmarkAnalytics.beta | đã khớp |
-| MT-12-03 | E17 | `alpha` | decimal | % | Y | Thẻ Alpha | T23 afa70aa · BenchmarkAnalytics.alpha | đã khớp |
-| MT-12-04 | E17 | `tracking_error` | decimal | % | Y | Thẻ TE | T23 afa70aa · BenchmarkAnalytics.tracking_error | đã khớp |
-| MT-12-05 | E17 | `information_ratio` | decimal | ratio | Y | Thẻ IR | T23 afa70aa · BenchmarkAnalytics.information_ratio | đã khớp |
-| MT-12-06 | E17 | `excess_return` | decimal | % | Y | Thẻ “Lợi suất vượt” | T23 afa70aa · BenchmarkAnalytics.excess_return | đã khớp |
-| MT-12-07 | E17 | `series[].date` · `.portfolio_index` · `.benchmark_index` | date/decimal | điểm | N | Hai chuỗi biểu đồ | T23 afa70aa · BenchmarkAnalytics.series | đã khớp |
-| MT-12-08 | E17 | `converted_currency` | enum | — | Y | Ghi chú quy đổi tiền | T23 afa70aa · BenchmarkAnalytics.converted_currency | đã khớp |
+| MT-12-01 | E16 | `items[].code` · `.name` · `.currency` | string/enum | — | N | Ô chọn chỉ số | T23 796f4dc · Benchmark.code/name/currency | đã khớp |
+| MT-12-02 | E17 | `beta` | decimal | ratio | Y | Thẻ Beta, `—` + lý do | T23 796f4dc · BenchmarkAnalytics.beta | đã khớp |
+| MT-12-03 | E17 | `alpha` | decimal | % | Y | Thẻ Alpha | T23 796f4dc · BenchmarkAnalytics.alpha | đã khớp |
+| MT-12-04 | E17 | `tracking_error` | decimal | % | Y | Thẻ TE | T23 796f4dc · BenchmarkAnalytics.tracking_error | đã khớp |
+| MT-12-05 | E17 | `information_ratio` | decimal | ratio | Y | Thẻ IR | T23 796f4dc · BenchmarkAnalytics.information_ratio | đã khớp |
+| MT-12-06 | E17 | `excess_return` | decimal | % | Y | Thẻ “Lợi suất vượt” | T23 796f4dc · BenchmarkAnalytics.excess_return | đã khớp |
+| MT-12-07 | E17 | `series[].date` · `.portfolio_index` · `.benchmark_index` | date/decimal | điểm | N | Hai chuỗi biểu đồ | T23 796f4dc · BenchmarkAnalytics.series | đã khớp |
+| MT-12-08 | E17 | `converted_currency` | enum | — | Y | Ghi chú quy đổi tiền | T23 796f4dc · BenchmarkAnalytics.converted_currency | đã khớp |
 
 ### 2.13 SCR-V2-13 · Quy tắc cảnh báo
 
 | ID | Endpoint | JSON path | Kiểu | Đơn vị | Nullable | Hiển thị | Nguồn | TT |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| MT-13-01 | E22 | `items[].kind` | enum | — | N | `weight_above`…`sync_failed` | T23 afa70aa · AlertRule.kind | đã khớp |
-| MT-13-02 | E22 | `items[].threshold` | decimal | %/tiền | N | Ngưỡng + đơn vị | T23 afa70aa · AlertRule.threshold | đã khớp |
-| MT-13-03 | E22 | `items[].channels[]` | array | — | N | Chip kênh in-app/email/telegram | T23 afa70aa · AlertRule.channels[] | đã khớp |
-| MT-13-04 | E22 | `items[].enabled` | bool | — | N | Công tắc bật/tắt | T23 afa70aa · AlertRule.enabled | đã khớp |
-| MT-13-05 | E23 | `events[].fired_at` · `.value` | datetime/decimal | %/tiền | N | Lần kích hoạt gần nhất | chờ T23 · listAlertEvents + mau/alert-events.json | chờ |
+| MT-13-01 | E22 | `items[].kind` | enum | — | N | `weight_above`…`sync_failed` | T23 796f4dc · AlertRule.kind | đã khớp |
+| MT-13-02 | E22 | `items[].threshold` | decimal | %/tiền | N | Ngưỡng + đơn vị | T23 796f4dc · AlertRule.threshold | đã khớp |
+| MT-13-03 | E22 | `items[].channels[]` | array | — | N | Chip kênh in-app/email/telegram | T23 796f4dc · AlertRule.channels[] | đã khớp |
+| MT-13-04 | E22 | `items[].enabled` | bool | — | N | Công tắc bật/tắt | T23 796f4dc · AlertRule.enabled | đã khớp |
+| MT-13-05 | E23 | `events[].fired_at` · `.value` | datetime/decimal | %/tiền | N | Lần kích hoạt gần nhất | T23 796f4dc · AlertEvent.fired_at/value (FX-7) | đã khớp |
 
 ### 2.14 SCR-V2-14 · Lịch sử kích hoạt
 
 | ID | Endpoint | JSON path | Kiểu | Đơn vị | Nullable | Hiển thị | Nguồn | TT |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| MT-14-01 | E23 | `events[].fired_at` | datetime | — | N | Thời điểm | T23 afa70aa · AlertEvent.fired_at | đã khớp |
-| MT-14-02 | E23 | `events[].value` · `.threshold` | decimal | %/tiền | N | “Thực tế / Ngưỡng” | T23 afa70aa · AlertEvent.value/threshold | đã khớp |
-| MT-14-03 | E23 | `events[].delivery` | enum | — | Y | `in_app`/`email`/`email_failed` | T23 afa70aa · AlertEvent.delivery (email_failed) | đã khớp |
+| MT-14-01 | E23 | `events[].fired_at` | datetime | — | N | Thời điểm | T23 796f4dc · AlertEvent.fired_at | đã khớp |
+| MT-14-02 | E23 | `events[].value` · `.threshold` | decimal | %/tiền | N | “Thực tế / Ngưỡng” | T23 796f4dc · AlertEvent.value/threshold | đã khớp |
+| MT-14-03 | E23 | `events[].delivery` | enum | — | Y | `in_app`/`email`/`email_failed` | T23 796f4dc · AlertEvent.delivery (email_failed) | đã khớp |
 
 ### 2.15 SCR-V2-15 · Thông báo
 
 | ID | Endpoint | JSON path | Kiểu | Đơn vị | Nullable | Hiển thị | Nguồn | TT |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | MT-15-01 | E24 | `unread_count` | int | thông báo | N | Badge chuông | chờ T23 · listNotifications | chờ |
-| MT-15-02 | E24 | `items[].title` · `.created_at` | string/datetime | — | N | Dòng thông báo | T23 afa70aa · Notification.title/created_at | đã khớp |
-| MT-15-03 | E24 | `items[].read_at` | bool | — | N | Trạng thái đã đọc | T23 afa70aa · Notification.read_at (không phải `read`) | đã khớp |
+| MT-15-02 | E24 | `items[].title` · `.created_at` | string/datetime | — | N | Dòng thông báo | T23 796f4dc · Notification.title/created_at | đã khớp |
+| MT-15-03 | E24 | `items[].read_at` | bool | — | N | Trạng thái đã đọc | T23 796f4dc · Notification.read_at (không phải `read`) | đã khớp |
 
 ### 2.16 SCR-V2-16 · Nhóm giao dịch giấy
 
@@ -259,30 +259,30 @@ fixture T03/T18 trong `repo` (FX-0). OpenAPI 2.0.0 và JSON examples T23, fixtur
 
 | ID | Endpoint | JSON path | Kiểu | Đơn vị | Nullable | Hiển thị | Nguồn | TT |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| MT-17-01 | E26 | `side` · `quantity` | enum/decimal | cổ phần | N | Form lệnh | chờ T23 · createPaperOrder + T24 FX-6 | chờ |
-| MT-17-02 | E26 | `status` | enum | — | N | `pending/filled/rejected` | chờ T23 · createPaperOrder + T24 FX-6 | chờ |
-| MT-17-03 | E26 | `match_session` · `filled_price` | date/decimal | tiền | Y | “Phiên khớp”, giá khớp | chờ T23 · createPaperOrder + T24 FX-6 | chờ |
-| MT-17-04 | E26 | `reason` | enum | — | Y | Lý do rejected (`invalid_lot_size`, `missing_prices`…) | chờ T23 · createPaperOrder + T24 FX-6 | chờ |
+| MT-17-01 | E26 | `side` · `quantity` | enum/decimal | cổ phần | N | Form lệnh | T23 796f4dc · PaperOrder.side/quantity | đã khớp |
+| MT-17-02 | E26 | `status` | enum | — | N | `pending/filled/rejected` | T23 796f4dc · PaperOrder.status | đã khớp |
+| MT-17-03 | E26 | `fill_session` · `fill_price` | date/decimal | tiền | Y | “Phiên khớp”, giá khớp | T23 796f4dc · PaperOrder.fill_session/fill_price | đã khớp |
+| MT-17-04 | E26 | `reject_reason` | enum | — | Y | Lý do rejected (`invalid_lot_size`, `missing_prices`…) | T23 796f4dc · PaperOrder.reject_reason | đã khớp |
 | MT-17-05 | E26 (lỗi) | `invalid_lot_size` | enum | — | N | Chặn gửi, gợi ý lô | chờ T23 · createPaperOrder + T24 FX-6 | chờ |
 
 ### 2.18 SCR-V2-18 · Bảng xếp hạng
 
 | ID | Endpoint | JSON path | Kiểu | Đơn vị | Nullable | Hiển thị | Nguồn | TT |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| MT-18-01 | E27 | `items[].rank` · `.display_name` | int/string | — | N | Cột hạng, tên | T23 afa70aa · Leaderboard.items[].rank/display_name | đã khớp |
-| MT-18-02 | E27 | `items[].twr` | decimal | % | Y | `+2,40%` hoặc `—` | T23 afa70aa · Leaderboard.items[].twr | đã khớp |
-| MT-18-03 | E27 | `items[].mdd` | decimal | % | Y | `0,50%` | T23 afa70aa · Leaderboard.items[].mdd | đã khớp |
-| MT-18-04 | E27 | `items[].trades` | int | lệnh | N | Số lệnh | T23 afa70aa · Leaderboard.items[].trades | đã khớp |
+| MT-18-01 | E27 | `items[].rank` · `.display_name` | int/string | — | N | Cột hạng, tên | T23 796f4dc · Leaderboard.items[].rank/display_name | đã khớp |
+| MT-18-02 | E27 | `items[].twr` | decimal | % | Y | `+2,40%` hoặc `—` | T23 796f4dc · Leaderboard.items[].twr | đã khớp |
+| MT-18-03 | E27 | `items[].mdd` | decimal | % | Y | `0,50%` | T23 796f4dc · Leaderboard.items[].mdd | đã khớp |
+| MT-18-04 | E27 | `items[].trades` | int | lệnh | N | Số lệnh | T23 796f4dc · Leaderboard.items[].trades | đã khớp |
 
 ### 2.19 SCR-V2-19 · Báo cáo
 
 | ID | Endpoint | JSON path | Kiểu | Đơn vị | Nullable | Hiển thị | Nguồn | TT |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| MT-19-01 | E28 | `period_kind` · `period_start` · `period_end` | enum/date | — | N | Chọn kỳ | T23 afa70aa · ReportJob.period_kind/period_start/period_end | đã khớp |
-| MT-19-02 | E28 | `format` | enum | — | N | PDF/XLSX | T23 afa70aa · ReportJob.format | đã khớp |
+| MT-19-01 | E28 | `period_kind` · `period_start` · `period_end` | enum/date | — | N | Chọn kỳ | T23 796f4dc · ReportJob.period_kind/period_start/period_end | đã khớp |
+| MT-19-02 | E28 | `format` | enum | — | N | PDF/XLSX | T23 796f4dc · ReportJob.format | đã khớp |
 | MT-19-03 | E28 | `include_ai_summary` | bool | — | N | Checkbox, mặc định false | chờ T23 · createReport + mau/report-job.json | chờ |
-| MT-19-04 | E29 | `status` | enum | — | N | `queued/running/done/failed` | T23 afa70aa · ReportJob.status | đã khớp |
-| MT-19-05 | E29 | `file_sha256` | string | — | Y | Hiện rút gọn `3f9a…`; null khi chưa có tệp | T23 afa70aa · ReportJob.file_sha256 (string hoặc null, tùy chọn; ví dụ null) | đã khớp |
+| MT-19-04 | E29 | `status` | enum | — | N | `queued/running/done/failed` | T23 796f4dc · ReportJob.status | đã khớp |
+| MT-19-05 | E29 | `file_sha256` | string | — | Y | Hiện rút gọn `3f9a…`; null khi chưa có tệp | T23 796f4dc · ReportJob.file_sha256 (string hoặc null, tùy chọn; ví dụ null) | đã khớp |
 | MT-19-06 | E29 | `file_size` | int | bytes | Y | `1,2 MB` | chờ T23 · getReport + mau/report-job.json | chờ |
 | MT-19-07 | E29 | `failure_reason` | string | — | Y | “Không tạo được báo cáo” + lý do | chờ T23 · getReport + mau/report-job.json | chờ |
 
@@ -295,11 +295,11 @@ fixture T03/T18 trong `repo` (FX-0). OpenAPI 2.0.0 và JSON examples T23, fixtur
 | MT-20-03 | E30 | `statements[].fact_ids[]` | array | — | N | Tooltip **dữ kiện dẫn** | chờ T23 · createAiSummary + mau/ai-summary.json + T34/V5 FX-8 | chờ |
 | MT-20-04 | E30 | `facts[].id` · `.value` · `.unit` · `.source` · `.as_of` | object | — | N | Nội dung tooltip | chờ T23 · createAiSummary + mau/ai-summary.json + T34/V5 FX-8 | chờ |
 | MT-20-05 | E30 | `data_gaps[].text` | string | — | Y | Mục “Dữ liệu còn thiếu” | chờ T23 · createAiSummary + mau/ai-summary.json + T34/V5 FX-8 | chờ |
-| MT-20-06 | E30 | `disclaimer` | string | — | N | Hiện **nguyên văn** `04` 3.5 (không rút gọn) | T23 afa70aa · AiSummary.disclaimer nguyên văn 04 3.5 | đã khớp |
+| MT-20-06 | E30 | `disclaimer` | string | — | N | Hiện **nguyên văn** `04` 3.5 (không rút gọn) | T23 796f4dc · AiSummary.disclaimer nguyên văn 04 3.5 | đã khớp |
 | MT-20-07 | E30 | `cached` | bool | — | N | Ghi chú “đã có cho dữ liệu này” | chờ T23 · createAiSummary + mau/ai-summary.json + T34/V5 FX-8 | chờ |
-| MT-20-08 | E32 | `usage.used` · `usage.limit` · `usage.remaining` | int | lượt | N | “còn N/20 lượt hôm nay” | T23 afa70aa · AiUsage.remaining/limit | đã khớp |
+| MT-20-08 | E32 | `usage.used` · `usage.limit` · `usage.remaining` | int | lượt | N | “còn N/20 lượt hôm nay” | T23 796f4dc · AiUsage.remaining/limit | đã khớp |
 | MT-20-09 | E30 | `is_simulated` | bool | — | N | Chip `[DM]` | chờ T23 · createAiSummary + mau/ai-summary.json + T34/V5 FX-8 | chờ |
-| MT-20-10 | E30 (lỗi) | `429 ai_quota_exceeded` / `503 ai_unavailable` / `422 ai_output_rejected` | enum | — | N | 3 thông báo trung tính khác nhau | T23 afa70aa · error.code 422 ai_output_rejected, 429, 503, 403 assistant_disabled | đã khớp |
+| MT-20-10 | E30 (lỗi) | `429 ai_quota_exceeded` / `503 ai_unavailable` / `422 ai_output_rejected` | enum | — | N | 3 thông báo trung tính khác nhau | T23 796f4dc · error.code 422 ai_output_rejected, 429, 503, 403 assistant_disabled | đã khớp |
 | MT-20-11 | E32 | `rating` · `reason` | enum/string | — | Y | Nút 👍/👎 | chờ T23 · getAssistantUsage + mau/ai-usage.json | chờ |
 
 ### 2.21 SCR-V2-21 · Tab “Tin tức”
@@ -365,12 +365,11 @@ SHA đóng băng tại thời điểm IMP-2).
 | --- | --- | --- | --- | --- |
 | F7-01 | MT-03-07 | `Position` không có `exchange` | Cột **Sàn** ở chi tiết danh mục không có nguồn | TV2 |
 | F7-02 | MT-03-18 | `Position` không có `settlement_date` (T+2) | Không hiển thị được ngày tiền/chứng khoán về | TV2 |
-| F7-03 | MT-04-13/14 | `dimension` của allocation chỉ có `symbol/asset_type/sector` | Không có tab phân bổ theo **sàn** và **tiền** | TV2 |
+| F7-03 | MT-04-14 | `dimension` enum chỉ có `symbol/asset_type/sector`; ví dụ `getAllocation · dimension exchange` có nhưng enum chưa khai `exchange/currency` | Không có tab phân bổ theo **sàn** và **tiền** | TV2 |
 | F7-04 | MT-19-06/07 | `ReportJob` **không có** `file_size`, `failure_reason` (đã có `file_sha256` string|null) | Hiện dung lượng và lý do thất bại | TV2 |
 | F7-05 | MT-20-01…07 | `AiSummary.output` ví dụ chỉ có `headline`; chưa có `statements/facts/data_gaps` | Thẻ tóm tắt có dẫn nguồn từng câu | TV2 · TV3 (T34/V5) |
 | F7-06 | MT-21-01 | `AiNews.items[]` không có `summary` | Tab tin tức thiếu tóm tắt từng tin | TV2 |
-| F7-07 | MT-16-*, MT-17-03 | T24 FX-6 không có `timezone`/`close_time` | Quy tắc “sau giờ đóng cửa”, phiên khớp | TV3 |
-| F7-08 | — | Bằng chứng demo-flow T24 chưa có tệp log trong repo | Leader cần log thô cho V6 | TV3 |
+| F7-07 | MT-16-* | T24 FX-6 thêm `paper_order_lot` nhưng vẫn **không có `timezone`/`close_time`** | Quy tắc “sau giờ đóng cửa”, phiên khớp | TV3 |
 | F7-09 | MT-20-*, MT-21-* | FX-8 (facts pack + 40 ca) thuộc T34/V5 | Đánh giá AI | TV3 |
 | F7-10 | MT-02-04 | `base_currency_locked` mới ở hợp đồng; runtime v1 chưa chặn | Hành vi thực tế khác hợp đồng | TV2 |
 

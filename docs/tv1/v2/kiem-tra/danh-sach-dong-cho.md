@@ -1,8 +1,8 @@
-# T22 · Danh sách dòng trường còn chờ (IMP-8)
+# T22 · Danh sách dòng trường còn chờ (IMP-9)
 
-**Nguồn tham chiếu:** T23-IMP-3 `afa70aabdd80c3c0b4309c508d3b8e14a5274a75`, T24-IMP-3 `52f90f02b0f536a9b25aac1990217f2888685570` (chờ DO xác nhận).
+**Nguồn tham chiếu:** T23-IMP-4 `796f4dc6030fbd76c3b3c17d6ef6eb44003e14a0`, T24-IMP-4 `1117aa60f74bda3733d65076c94ecb87a343a25d` (chờ DO xác nhận).
 
-**Số dòng chờ: 51** — khớp với ma trận mục 9. Mỗi dòng ghi nguồn cần, ảnh hưởng UI, DO phụ trách và điều kiện chặn.
+**Số dòng chờ: 42** — khớp với ma trận mục 9.
 
 | ID | Màn hình | Endpoint / operation | JSON path | Kiểu · đơn vị · nullable | Nguồn cần | Ảnh hưởng UI | DO | Điều kiện chặn |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -10,19 +10,15 @@
 | MT-01-04 | SCR-V2-01 | E1 · `GET /portfolios` | `items[].kind` | enum · — · N | chờ T23 · getPortfolios + mau/danh-muc.json | `real` = “Thật”, `paper` = “Mô phỏng” tách nhóm | TV2 | Thiếu schema/ví dụ T23 cho operation này |
 | MT-03-07 | SCR-V2-03 | E3 · `GET /portfolios/{id}/holdings` | `positions[].exchange` | enum · — · N | chờ T23 · getHoldings + mau/holdings.json | Cột **Sàn** | TV2 | Thiếu schema/ví dụ T23 cho operation này |
 | MT-03-18 | SCR-V2-03 | E3 · `GET /portfolios/{id}/holdings` | `settlement_date` (T+2) | date · — · Y | chờ T23 · getHoldings + mau/holdings.json | Chỉ hiển thị, nhãn “T+2 (dự kiến)” | TV2 | Thiếu schema/ví dụ T23 cho operation này |
-| MT-04-13 | SCR-V2-04 | E7 · `GET /portfolios/{id}/allocation` | `items[]` theo `exchange` | array · % · N | chờ T23 · getAllocation + mau/phan-bo.json | Tab **Sàn** | TV2 | Thiếu schema/ví dụ T23 cho operation này |
 | MT-04-14 | SCR-V2-04 | E7 · `GET /portfolios/{id}/allocation` | `items[]` theo `currency` | array · % · N | chờ T23 · getAllocation + mau/phan-bo.json | Tab **Tiền** | TV2 | Thiếu schema/ví dụ T23 cho operation này |
-| MT-05-06 | SCR-V2-05 | E17 · `GET /portfolios/{id}/benchmark` | `beta` | decimal · ratio · Y | chờ T23 · getBenchmark + T24 FX-5 | Dòng “Beta so chỉ số” | TV2 · TV3 | Thiếu fixture T24 tương ứng (FX-4/FX-5/FX-6/FX-7) |
-| MT-05-07 | SCR-V2-05 | E17 · `GET /portfolios/{id}/benchmark` | `alpha` | decimal · % · Y | chờ T23 · getBenchmark + T24 FX-5 | Dòng alpha | TV2 · TV3 | Thiếu fixture T24 tương ứng (FX-4/FX-5/FX-6/FX-7) |
+| MT-05-06 | SCR-V2-05 | E17 · `GET /portfolios/{id}/benchmark` | `beta` | decimal · ratio · Y | chờ T23 · getBenchmark + T24 FX-5 | Dòng “Beta so chỉ số” | TV2 · TV3 | Thiếu fixture T24 tương ứng |
+| MT-05-07 | SCR-V2-05 | E17 · `GET /portfolios/{id}/benchmark` | `alpha` | decimal · % · Y | chờ T23 · getBenchmark + T24 FX-5 | Dòng alpha | TV2 · TV3 | Thiếu fixture T24 tương ứng |
 | MT-06-04 | SCR-V2-06 | E4 · `POST /portfolios/{id}/transactions` | `exchange` (qua `asset_id`) | enum · — · N | chờ T23 · postTransaction + mau/giao-dich.json | Ô **Sàn** trước mã | TV2 | Thiếu schema/ví dụ T23 cho operation này |
 | MT-06-09 | SCR-V2-06 | E4 · `POST /portfolios/{id}/transactions` | `fx_from` · `fx_to` · `fx_rate` | enum/decimal · — · Y | chờ T23 · postTransaction + mau/giao-dich.json | Khối **Đổi tiền** | TV2 | Thiếu schema/ví dụ T23 cho operation này |
 | MT-06-10 | SCR-V2-06 | E4 · `POST /portfolios/{id}/transactions` | `insufficient_cash.shortfall` | decimal · tiền · Y | chờ T23 · postTransaction + mau/giao-dich.json | “Thiếu {shortfall} {currency}” | TV2 | Thiếu schema/ví dụ T23 cho operation này |
-| MT-08-02 | SCR-V2-08 | E13 · `POST /portfolios/{id}/imports` | `batch_id` | string · — · N | chờ T23 · createImport + mau/import-preview.json + T24 FX-4 | Ẩn, dùng cho commit | TV2 · TV3 | Thiếu fixture T24 tương ứng (FX-4/FX-5/FX-6/FX-7) |
-| MT-08-03 | SCR-V2-08 | E13 · `POST /portfolios/{id}/imports` | `status` | enum · — · N | chờ T23 · createImport + mau/import-preview.json + T24 FX-4 | `preview` → nút xác nhận | TV2 · TV3 | Thiếu fixture T24 tương ứng (FX-4/FX-5/FX-6/FX-7) |
-| MT-08-05 | SCR-V2-08 | E13 · `POST /portfolios/{id}/imports` | `errors[].row` · `field` · `code` · `message` | int/string/enum · — · N | chờ T23 · createImport + mau/import-preview.json + T24 FX-4 | Bảng lỗi từng dòng | TV2 · TV3 | Thiếu fixture T24 tương ứng (FX-4/FX-5/FX-6/FX-7) |
-| MT-08-06 | SCR-V2-08 | E13 · `POST /portfolios/{id}/imports` | `sample[]` | array · — · Y | chờ T23 · createImport + mau/import-preview.json + T24 FX-4 | Bảng 20 dòng chuẩn hoá | TV2 · TV3 | Thiếu fixture T24 tương ứng (FX-4/FX-5/FX-6/FX-7) |
-| MT-08-07 | SCR-V2-08 | E14 · `POST /portfolios/{id}/imports/{batch_id}/commit` | `mode` | enum · — · N | chờ T23 · commitImport + mau/import-commit.json + T24 FX-4 | `all_or_nothing`/`valid_only` | TV2 · TV3 | Thiếu fixture T24 tương ứng (FX-4/FX-5/FX-6/FX-7) |
-| MT-08-08 | SCR-V2-08 | E14 · `POST /portfolios/{id}/imports/{batch_id}/commit` | `created` · `already_exists` | int · dòng · N | chờ T23 · commitImport + mau/import-commit.json + T24 FX-4 | Kết quả bước 4 | TV2 · TV3 | Thiếu fixture T24 tương ứng (FX-4/FX-5/FX-6/FX-7) |
+| MT-08-02 | SCR-V2-08 | E13 · `POST /portfolios/{id}/imports` | `batch_id` | string · — · N | chờ T23 · createImport + mau/import-preview.json + T24 FX-4 | Ẩn, dùng cho commit | TV2 · TV3 | Thiếu fixture T24 tương ứng |
+| MT-08-03 | SCR-V2-08 | E13 · `POST /portfolios/{id}/imports` | `status` | enum · — · N | chờ T23 · createImport + mau/import-preview.json + T24 FX-4 | `preview` → nút xác nhận | TV2 · TV3 | Thiếu fixture T24 tương ứng |
+| MT-08-06 | SCR-V2-08 | E13 · `POST /portfolios/{id}/imports` | `sample[]` | array · — · Y | chờ T23 · createImport + mau/import-preview.json + T24 FX-4 | Bảng 20 dòng chuẩn hoá | TV2 · TV3 | Thiếu fixture T24 tương ứng |
 | MT-09-01 | SCR-V2-09 | E15 · `GET /portfolios/{id}/imports` | `items[].created_at` · `.file_name` | datetime/string · — · N | chờ T23 · listImports | Cột thời điểm, tệp | TV2 | Thiếu schema/ví dụ T23 cho operation này |
 | MT-09-02 | SCR-V2-09 | E15 · `GET /portfolios/{id}/imports` | `items[].status` | enum · — · N | chờ T23 · listImports | `preview/committed/failed` | TV2 | Thiếu schema/ví dụ T23 cho operation này |
 | MT-09-03 | SCR-V2-09 | E15 · `GET /portfolios/{id}/imports` | `items[].rows_ok` · `.rows_error` | int · dòng · N | chờ T23 · listImports | Cột kết quả | TV2 | Thiếu schema/ví dụ T23 cho operation này |
@@ -31,17 +27,12 @@
 | MT-11-02 | SCR-V2-11 | E21 · `GET /screener` | `items[].exchange` · `.asset_type` · `.sector` | enum · — · Y | chờ T23 · screenAssets | Cột lọc; `—` cho “Chưa phân loại” | TV2 | Thiếu schema/ví dụ T23 cho operation này |
 | MT-11-03 | SCR-V2-11 | E21 · `GET /screener` | `items[].price` · `.change_percent` | decimal · tiền/% · Y | chờ T23 · screenAssets | Giá và thay đổi, `—` nếu thiếu | TV2 | Thiếu schema/ví dụ T23 cho operation này |
 | MT-11-04 | SCR-V2-11 | E21 · `GET /screener` | `page` · `page_size` · `total` | int · — · N | chờ T23 · screenAssets | Phân trang | TV2 | Thiếu schema/ví dụ T23 cho operation này |
-| MT-13-05 | SCR-V2-13 | E23 · `GET /alert-rules/{id}/events` | `events[].fired_at` · `.value` | datetime/decimal · %/tiền · N | chờ T23 · listAlertEvents + mau/alert-events.json | Lần kích hoạt gần nhất | TV2 | Thiếu schema/ví dụ T23 cho operation này |
 | MT-15-01 | SCR-V2-15 | E24 · `GET /notifications` · `POST /notifications/{id}/read` | `unread_count` | int · thông báo · N | chờ T23 · listNotifications | Badge chuông | TV2 | Thiếu schema/ví dụ T23 cho operation này |
-| MT-16-01 | SCR-V2-16 | E25 · `POST /paper-groups` · `POST /paper-groups/join` | `name` · `start_cash` · `currency` | string/decimal/enum · tiền · N | chờ T23 · createPaperGroup + T24 FX-6 | Form tạo nhóm | TV2 · TV3 | Thiếu fixture T24 tương ứng (FX-4/FX-5/FX-6/FX-7) |
-| MT-16-02 | SCR-V2-16 | E25 · `POST /paper-groups` · `POST /paper-groups/join` | `start_date` · `end_date` | date · — · N | chờ T23 · createPaperGroup + T24 FX-6 | Kỳ nhóm | TV2 · TV3 | Thiếu fixture T24 tương ứng (FX-4/FX-5/FX-6/FX-7) |
-| MT-16-03 | SCR-V2-16 | E25 · `POST /paper-groups` · `POST /paper-groups/join` | `join_code` | string · — · N | chờ T23 · createPaperGroup + T24 FX-6 | Hiện, nút sao chép | TV2 · TV3 | Thiếu fixture T24 tương ứng (FX-4/FX-5/FX-6/FX-7) |
-| MT-16-04 | SCR-V2-16 | E25 · `POST /paper-groups` · `POST /paper-groups/join` | `portfolio_id` (sau join) | string · — · N | chờ T23 · createPaperGroup + T24 FX-6 | Điều hướng danh mục giấy | TV2 · TV3 | Thiếu fixture T24 tương ứng (FX-4/FX-5/FX-6/FX-7) |
-| MT-17-01 | SCR-V2-17 | E26 · `POST /portfolios/{id}/paper-orders` · `GET` | `side` · `quantity` | enum/decimal · cổ phần · N | chờ T23 · createPaperOrder + T24 FX-6 | Form lệnh | TV2 · TV3 | Thiếu fixture T24 tương ứng (FX-4/FX-5/FX-6/FX-7) |
-| MT-17-02 | SCR-V2-17 | E26 · `POST /portfolios/{id}/paper-orders` · `GET` | `status` | enum · — · N | chờ T23 · createPaperOrder + T24 FX-6 | `pending/filled/rejected` | TV2 · TV3 | Thiếu fixture T24 tương ứng (FX-4/FX-5/FX-6/FX-7) |
-| MT-17-03 | SCR-V2-17 | E26 · `POST /portfolios/{id}/paper-orders` · `GET` | `match_session` · `filled_price` | date/decimal · tiền · Y | chờ T23 · createPaperOrder + T24 FX-6 | “Phiên khớp”, giá khớp | TV2 · TV3 | Thiếu fixture T24 tương ứng (FX-4/FX-5/FX-6/FX-7) |
-| MT-17-04 | SCR-V2-17 | E26 · `POST /portfolios/{id}/paper-orders` · `GET` | `reason` | enum · — · Y | chờ T23 · createPaperOrder + T24 FX-6 | Lý do rejected (`invalid_lot_size`, `missing_prices`…) | TV2 · TV3 | Thiếu fixture T24 tương ứng (FX-4/FX-5/FX-6/FX-7) |
-| MT-17-05 | SCR-V2-17 | E26 · `POST /portfolios/{id}/paper-orders` · `GET` | `invalid_lot_size` | enum · — · N | chờ T23 · createPaperOrder + T24 FX-6 | Chặn gửi, gợi ý lô | TV2 · TV3 | Thiếu fixture T24 tương ứng (FX-4/FX-5/FX-6/FX-7) |
+| MT-16-01 | SCR-V2-16 | E25 · `POST /paper-groups` · `POST /paper-groups/join` | `name` · `start_cash` · `currency` | string/decimal/enum · tiền · N | chờ T23 · createPaperGroup + T24 FX-6 | Form tạo nhóm | TV2 · TV3 | Thiếu fixture T24 tương ứng |
+| MT-16-02 | SCR-V2-16 | E25 · `POST /paper-groups` · `POST /paper-groups/join` | `start_date` · `end_date` | date · — · N | chờ T23 · createPaperGroup + T24 FX-6 | Kỳ nhóm | TV2 · TV3 | Thiếu fixture T24 tương ứng |
+| MT-16-03 | SCR-V2-16 | E25 · `POST /paper-groups` · `POST /paper-groups/join` | `join_code` | string · — · N | chờ T23 · createPaperGroup + T24 FX-6 | Hiện, nút sao chép | TV2 · TV3 | Thiếu fixture T24 tương ứng |
+| MT-16-04 | SCR-V2-16 | E25 · `POST /paper-groups` · `POST /paper-groups/join` | `portfolio_id` (sau join) | string · — · N | chờ T23 · createPaperGroup + T24 FX-6 | Điều hướng danh mục giấy | TV2 · TV3 | Thiếu fixture T24 tương ứng |
+| MT-17-05 | SCR-V2-17 | E26 · `POST /portfolios/{id}/paper-orders` · `GET` | `invalid_lot_size` | enum · — · N | chờ T23 · createPaperOrder + T24 FX-6 | Chặn gửi, gợi ý lô | TV2 · TV3 | Thiếu fixture T24 tương ứng |
 | MT-19-03 | SCR-V2-19 | E28 · `POST /portfolios/{id}/reports` · `GET /portfolios/{id}/reports` | `include_ai_summary` | bool · — · N | chờ T23 · createReport + mau/report-job.json | Checkbox, mặc định false | TV2 | Thiếu schema/ví dụ T23 cho operation này |
 | MT-19-06 | SCR-V2-19 | E29 · `GET /portfolios/{id}/reports/{job_id}` (+`/file`) | `file_size` | int · bytes · Y | chờ T23 · getReport + mau/report-job.json | `1,2 MB` | TV2 | Thiếu schema/ví dụ T23 cho operation này |
 | MT-19-07 | SCR-V2-19 | E29 · `GET /portfolios/{id}/reports/{job_id}` (+`/file`) | `failure_reason` | string · — · Y | chờ T23 · getReport + mau/report-job.json | “Không tạo được báo cáo” + lý do | TV2 | Thiếu schema/ví dụ T23 cho operation này |
