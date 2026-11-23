@@ -1,0 +1,83 @@
+{
+  "case_id": "T22-V2-HOLDINGS-MISSING-FX",
+  "title": "getHoldings · thiếu FX (nguyên response T23 485c160)",
+  "status": "doi_chieu_so_bo",
+  "source": {
+    "file": "docs/hop-dong/mau/v2.json",
+    "sha": "485c16079609b4c32ccffe027975fd0245eba070",
+    "operationId": "getHoldings",
+    "example": "getHoldings · thiếu FX",
+    "note": "Dùng nguyên response của T23; kiểm theo schema Holdings (cash chuỗi Decimal, cash_by_currency, cash_total_base, missing_fx)."
+  },
+  "request": {
+    "method": "GET",
+    "endpoint": "/portfolios/{id}/holdings",
+    "query": {
+      "as_of": "2026-10-15"
+    }
+  },
+  "input": {
+    "portfolio_id": "portfolio-missing-fx",
+    "currency": "VND",
+    "base_currency": "VND",
+    "as_of": "2026-10-15",
+    "data_status": "missing_fx",
+    "cash": "0.00",
+    "cash_by_currency": [
+      {
+        "currency": "USD",
+        "amount": "500.00",
+        "amount_base": null
+      }
+    ],
+    "cash_total_base": "0.00",
+    "realized_pnl": "0.00",
+    "positions": [
+      {
+        "symbol": "AAPL",
+        "quantity": "5.000000",
+        "average_cost": "100.400000",
+        "cost_basis": "502.00",
+        "realized_pnl": "0.00",
+        "currency": "USD",
+        "fx_rate": null,
+        "market_value_base": null,
+        "unrealized_price_gain_base": null,
+        "unrealized_fx_gain_base": null
+      }
+    ],
+    "missing_prices": [],
+    "missing_fx": [
+      {
+        "base": "USD",
+        "quote": "VND",
+        "date": "2026-10-15"
+      }
+    ]
+  },
+  "expected_ui": {
+    "screen": "SCR-V2-03",
+    "assertions": [
+      {
+        "target": "số dư USD",
+        "expect": "vẫn đọc được 500,00 USD từ cash_by_currency[USD].amount"
+      },
+      {
+        "target": "giá trị quy đổi",
+        "expect": "amount_base = null → hiện “—” kèm lý do, không hiện 0"
+      },
+      {
+        "target": "trạng thái",
+        "expect": "data_status = missing_fx; banner nêu cặp USD/VND ngày 2026-10-15"
+      },
+      {
+        "target": "tổng quy đổi",
+        "expect": "mẫu T23 trả cash_total_base = 0.00 cùng missing_fx → CHƯA chốt hiển thị, chờ DO TV2 (F4-01)"
+      },
+      {
+        "target": "nhãn mô phỏng",
+        "expect": "hiện chip “Dữ liệu mô phỏng” khi is_simulated=true (nếu API trả)"
+      }
+    ]
+  }
+}

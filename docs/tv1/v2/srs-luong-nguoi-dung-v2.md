@@ -102,17 +102,18 @@ là **sai** và đã được sửa ở IMP-2.
 
 | Phương án | Hình dạng `holdings` | Tương thích client v1 | Ghi chú |
 | --- | --- | --- | --- |
-| **A (TV1 khuyến nghị)** | Giữ `cash` là **Decimal, tiền mặt quy đổi về tiền cơ sở**; thêm `cash_by_currency[{currency, amount}]` | **Có** (chỉ thêm trường) | Danh mục một tiền tệ: `cash` = chính số tiền đó; đa tiền tệ: `cash` = tổng quy đổi, chi tiết ở `cash_by_currency` |
+| **A (T23 485c160 đang dùng)** | Giữ `cash` là **chuỗi Decimal kế thừa** cho client v1; thêm `cash_by_currency[{currency, amount, amount_base}]` và `cash_total_base` | **Có** (chỉ thêm trường) | Danh mục USD một tiền tệ: `cash` = số tiền mặt; **đa tiền tệ: `cash` không phải tổng quy đổi** — tổng là `cash_total_base` (ngữ nghĩa `cash` đa tiền tệ chờ DO TV2 xác nhận, F4-02) |
 | B | `cash` thành **mảng** `cash[]` ở mọi danh mục | **Không** (breaking) | Phải bump hợp đồng 2.0 và tuyên bố dừng client v1; cần quyết định của DO TV2/Leader |
 | C | `cash` thành **object** `{amount, currency}` | **Không** (breaking) | Như B, không có lợi thêm so với A |
 
 **Ba ca đối chiếu bắt buộc** (dùng cho ma trận mục 6, test T26 và Playwright T27):
 
-| Ca | Dữ liệu | Kỳ vọng client v1 | Kỳ vọng UI v2 |
+| Ca | Dữ liệu (T23 `mau/v2.json`) | Kỳ vọng client v1 | Kỳ vọng UI v2 |
 | --- | --- | --- | --- |
-| 1 · USD v1 rỗng | `cash="0.00"`, `cash_by_currency=[{USD,"0.00"}]` | Đọc được `0.00` (không lỗi kiểu) | Hiện `0,00 USD` — **không** “—”; tổng quy đổi `0,00 USD` |
-| 2 · USD v1 có giao dịch | `cash="498.00"`, `cash_by_currency=[{USD,"498.00"}]` | Đọc được `498.00` | Hiện `498,00 USD`; nếu thêm VND thì tổng quy đổi hiện theo tỷ giá |
-| 3 · Danh mục đa tiền tệ | `cash` = tổng quy đổi (phương án A) hoặc mảng (phương án B); `cash_by_currency=[{VND,…},{USD,…}]` | Theo A: đọc được số tổng quy đổi; theo B: **không** đọc được | Hiện từng loại tiền + dòng tổng quy đổi; ghi `as_of` và tỷ giá dùng để quy đổi |
+| 1 · USD v1 rỗng | `cash="0.00"`, `cash_by_currency=[]`, `cash_total_base="0.00"` | Đọc được `0.00` (không lỗi kiểu) | Hiện `0,00 USD` — **không** “—”; tổng `0,00 USD` |
+| 2 · USD v1 có giao dịch | `cash="498.00"`, `cash_by_currency=[{USD,"498.00","498.00"}]` | Đọc được `498.00` | Hiện `498,00 USD`; tổng `498,00 USD` |
+| 3 · Danh mục đa tiền tệ | `cash="0.00"`, `cash_by_currency=[{USD,500,12700000},{VND,25000000,25000000}]`, `cash_total_base="37700000.00"` | Đọc được `0.00` nhưng **không** phải tổng | Hiện từng loại tiền + tổng `37.700.000 ₫`; **không** lấy `cash` làm tổng |
+| 4 · Thiếu FX | `cash="0.00"`, `cash_by_currency=[{USD,500,amount_base=null}]`, `cash_total_base="0.00"`, `data_status="missing_fx"`, `missing_fx=[{USD,VND,2026-10-15}]` | Đọc được số dư USD `500.00`; phần quy đổi `null` | Số dư USD vẫn hiện; ô quy đổi “—”; **tổng `0.00` cần DO TV2 xác nhận** trước khi chốt hiển thị (F4-01) |
 
 Trạng thái: **chờ T23** (TV2 chốt phương án và ví dụ `holdings.json`); khi có, cập nhật `MT-03-02…06`,
 `MT-04-04` và thêm ca Playwright đối chiếu ba ca trên.

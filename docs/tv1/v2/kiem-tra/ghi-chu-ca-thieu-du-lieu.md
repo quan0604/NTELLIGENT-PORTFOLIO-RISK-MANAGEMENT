@@ -37,8 +37,14 @@ python docs/tv1/v2/kiem-tra/check_t22.py --case-file docs/tv1/v2/kiem-tra/ca-sai
   bốn lỗi; dùng làm chứng minh checker không “pass rỗng”.
 - Chạy với `ca-sai-thieu-reason.json` (`cash_weight=null`, `status=missing_prices`, **thiếu reason**) phải
   thoát **1**: null luôn cần trạng thái thiếu dữ liệu **và** reason có nội dung.
-- T23 hiện **chưa có ví dụ thiếu dữ liệu** (đã rà 53 ví dụ trên `c4f1272`), nên ca v1 là kiểm tham chiếu; khi
-  T23 bổ sung, trỏ `--case-file` vào đúng ví dụ đó.
+- **Ca v2 Holdings (T23 485c160):** `--case-file docs/tv1/v2/kiem-tra/ca-v2-holdings-thieu-fx.json` — dùng
+  nguyên response `getHoldings · thiếu FX`. Checker tự nhận dạng Holdings và kiểm: `cash` chuỗi Decimal (client v1
+  đọc được), `cash_by_currency[]`, `amount_base`/`fx_rate` null phải đi cùng `data_status=missing_fx` và
+  `missing_fx[]`, `cash_total_base` là chuỗi Decimal. Kỳ vọng UI: USD `500,00` vẫn hiện, ô quy đổi “—”, còn
+  **tổng `0,00` chờ DO TV2 xác nhận** (F4-01).
+- **Ca sai Holdings:** `--case-file docs/tv1/v2/kiem-tra/ca-sai-holdings.json` (amount_base null nhưng
+  `missing_fx=[]`, `data_status=ok`) phải thoát **1**.
+- T23 **chưa có ví dụ thiếu dữ liệu cho Risk**; ca Risk v1 vẫn là kiểm tham chiếu cho tới khi TV2 bổ sung.
 - Khi có ví dụ T23: trỏ `--case-file` vào tệp T23 tương ứng (ví dụ `docs/hop-dong/mau/rui-ro.json` của bản
   2.0.0) và giữ nguyên `--expected` tinh thần của `expected_ui`.
 

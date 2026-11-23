@@ -73,8 +73,50 @@ def metric_block(payload: dict, name: str) -> dict:
     return (payload.get("metrics") or {}).get(name) or {}
 
 
+DECIMAL_RE = re.compile(r"^-?\d+(\.\d+)?$")
+
+
+def check_holdings_case(payload: dict) -> None:
+    """Kiểm response theo schema Holdings (T23 485c160): cash chuỗi Decimal, cash_by_currency, missing_fx."""
+    for key in ("portfolio_id", "currency", "as_of", "cash", "realized_pnl", "positions"):
+        check(key in payload, f"Holdings có trường bắt buộc '{key}'")
+    check(
+        isinstance(payload.get("cash"), str) and bool(DECIMAL_RE.match(payload.get("cash", ""))),
+        "Holdings.cash là chuỗi Decimal (client v1 đọc được)",
+    )
+    cash_by = payload.get("cash_by_currency")
+    check(isinstance(cash_by, list), "cash_by_currency là mảng")
+    null_amount_base = []
+    for entry in cash_by or []:
+        check(entry.get("currency") in {"USD", "VND"}, "cash_by_currency[].currency ∈ {USD, VND}")
+        check(
+            isinstance(entry.get("amount"), str) and bool(DECIMAL_RE.match(entry.get("amount", ""))),
+            "cash_by_currency[].amount là chuỗi Decimal",
+        )
+        if entry.get("amount_base") is None:
+            null_amount_base.append(entry.get("currency"))
+    total = payload.get("cash_total_base")
+    check(isinstance(total, str) and bool(DECIMAL_RE.match(total)), "cash_total_base là chuỗi Decimal")
+    status = payload.get("data_status")
+    missing = payload.get("missing_fx") or []
+    positions = payload.get("positions") or []
+    null_fx_rate = [pos for pos in positions if pos.get("fx_rate") is None]
+    if null_amount_base or null_fx_rate:
+        check(status == "missing_fx", "có giá trị quy đổi null → data_status = missing_fx")
+        check(bool(missing), "có giá trị quy đổi null → missing_fx[] không rỗng")
+    if status == "missing_fx":
+        check(bool(missing), "data_status = missing_fx phải kèm missing_fx[]")
+    for item in missing:
+        check(all(key in item for key in ("base", "quote", "date")), "missing_fx[] có base/quote/date")
+    if positions:
+        first = positions[0]
+        check("market_value_base" in first, "positions[] có market_value_base")
+        check("unrealized_price_gain_base" in first and "unrealized_fx_gain_base" in first,
+              "positions[] tách lãi do giá và lãi do tỷ giá")
+
+
 def check_case(path: Path) -> dict:
-    """Đọc và kiểm tệp ca; trả về tài liệu đã đọc. Ghi FAIL nếu cấu trúc sai."""
+    """Đọc và kiểm tệp ca; tự nhận dạng Risk (metrics) hoặc Holdings (cash_by_currency)."""
     try:
         shown = path.relative_to(ROOT)
     except ValueError:
@@ -85,42 +127,50 @@ def check_case(path: Path) -> dict:
     doc = json.loads(read(path))
     payload = doc.get("input") or doc.get("response") or doc
     check(isinstance(payload, dict) and payload, "ca có object dữ liệu (input hoặc response)")
+    if not isinstance(payload, dict):
+        return doc
 
-    data_status = payload.get("data_status")
-    mdd = metric_block(payload, "max_drawdown")
-    missing = payload.get("missing_prices") or []
-    missing_total = payload.get("missing_prices_total", 0)
-    cash_weight = (payload.get("concentration") or {}).get("cash_weight") or {}
+    kind = "risk" if isinstance(payload.get("metrics"), dict) else (
+        "holdings" if "cash_by_currency" in payload or "positions" in payload else "unknown"
+    )
+    check(kind in {"risk", "holdings"}, f"nhận dạng được loại ca (risk/holdings), thực tế {kind}")
 
-    if mdd.get("value") is None:
-        check(
-            mdd.get("status") in MISSING_STATUSES and isinstance(mdd.get("reason"), str) and mdd.get("reason").strip() != "",
-            "MDD null phải kèm status thiếu dữ liệu và reason có nội dung",
-        )
-    else:
-        check(mdd.get("status") == "ok", "MDD có giá trị thì status=ok")
-
-    if missing or (data_status or "").startswith("missing_"):
-        check(data_status in MISSING_STATUSES, f"data_status nhận trạng thái thiếu dữ liệu (thực tế {data_status})")
-    check(int(missing_total) == len(missing), "missing_prices_total khớp số phần tử missing_prices")
-
-    if cash_weight:
-        if cash_weight.get("value") is None:
+    if kind == "risk":
+        data_status = payload.get("data_status")
+        mdd = metric_block(payload, "max_drawdown")
+        missing = payload.get("missing_prices") or []
+        missing_total = payload.get("missing_prices_total", 0)
+        cash_weight = (payload.get("concentration") or {}).get("cash_weight") or {}
+        if mdd.get("value") is None:
             check(
-                cash_weight.get("status") in MISSING_STATUSES
-                and isinstance(cash_weight.get("reason"), str)
-                and cash_weight.get("reason").strip() != "",
-                "tỷ trọng tiền mặt null phải kèm trạng thái thiếu và reason có nội dung",
+                mdd.get("status") in MISSING_STATUSES and isinstance(mdd.get("reason"), str) and mdd.get("reason").strip() != "",
+                "MDD null phải kèm status thiếu dữ liệu và reason có nội dung",
             )
         else:
-            check(cash_weight.get("status") == "ok", "tỷ trọng tiền mặt có giá trị phải status=ok")
-            check(cash_weight.get("value") == "0.00", "ca kiểm giá trị 0 hợp lệ của tỷ trọng tiền mặt")
+            check(mdd.get("status") == "ok", "MDD có giá trị thì status=ok")
+        if missing or (data_status or "").startswith("missing_"):
+            check(data_status in MISSING_STATUSES, f"data_status nhận trạng thái thiếu dữ liệu (thực tế {data_status})")
+        check(int(missing_total) == len(missing), "missing_prices_total khớp số phần tử missing_prices")
+        if cash_weight:
+            if cash_weight.get("value") is None:
+                check(
+                    cash_weight.get("status") in MISSING_STATUSES
+                    and isinstance(cash_weight.get("reason"), str)
+                    and cash_weight.get("reason").strip() != "",
+                    "tỷ trọng tiền mặt null phải kèm trạng thái thiếu và reason có nội dung",
+                )
+            else:
+                check(cash_weight.get("status") == "ok", "tỷ trọng tiền mặt có giá trị phải status=ok")
+                check(cash_weight.get("value") == "0.00", "ca kiểm giá trị 0 hợp lệ của tỷ trọng tiền mặt")
+    else:
+        check_holdings_case(payload)
 
     expected = doc.get("expected_ui") or {}
     if expected:
         check(expected.get("screen") in SCREENS, "ca trỏ tới màn hình có trong wireframe")
         targets = " ".join(item.get("target", "") for item in expected.get("assertions", []))
-        check("MDD" in targets and "tiền mặt" in targets, "kỳ vọng UI nêu MDD và tỷ trọng tiền mặt")
+        check("MDD" in targets or "số dư" in targets or "giá trị quy đổi" in targets,
+              "kỳ vọng UI nêu điểm kiểm chính (MDD / số dư / quy đổi)")
     check(json.dumps(doc, ensure_ascii=False).find("as_of") >= 0, "ca có trường as_of")
     return doc
 
@@ -178,7 +228,7 @@ def main() -> int:
         check(not bad_shape, f"Mỗi dòng đủ 9 cột (lỗi: {bad_shape[:5]})")
 
         covered_screens, unknown_endpoints, bad_nullable, bad_status = set(), set(), [], []
-        unlabeled_pending, pending_no_artifact, bad_reconciled = [], [], []
+        unlabeled_pending, pending_no_artifact, bad_reconciled, bad_partial = [], [], [], []
         for cells in matrix_rows:
             rid, endpoint_cell, path_cell, _type, _unit, nullable, _display, source, status = cells
             covered_screens.add(f"SCR-V2-{rid.split('-')[1]}")
@@ -187,15 +237,21 @@ def main() -> int:
                     unknown_endpoints.add(ref)
             if nullable not in {"Y", "N"}:
                 bad_nullable.append(rid)
-            if status not in {"v1", "mới", "sửa", "chờ", "đã khớp"}:
+            if status not in {"v1", "mới", "sửa", "chờ", "khớp sơ bộ", "đã khớp"}:
                 bad_status.append((rid, status))
             if status == "chờ":
                 if "chờ T23" not in source and "chờ T24" not in source:
                     unlabeled_pending.append(rid)
                 elif re.search(r"chờ T2[34] · .{3,}", source) is None:
                     pending_no_artifact.append(rid)
-            if status == "đã khớp" and ("chờ" in source or ("T23" not in source and "T24" not in source)):
+            if status == "đã khớp" and (
+                "chờ" in source or "sơ bộ" in source or ("T23" not in source and "T24" not in source)
+            ):
                 bad_reconciled.append(rid)
+            if status == "khớp sơ bộ" and (
+                re.search(r"T2[34] [0-9a-f]{7,40}", source) is None or "sơ bộ" not in source
+            ):
+                bad_partial.append(rid)
             if not path_cell:
                 bad_shape.append(rid)
         missing_screen_rows = [s for s in SCREENS if s not in covered_screens]
@@ -205,7 +261,8 @@ def main() -> int:
         check(not bad_status, f"Cột TT thuộc {{v1, mới, sửa, chờ}} (lỗi: {bad_status[:5]})")
         check(not unlabeled_pending, f"Dòng 'chờ' có nhãn T23/T24 (thiếu: {unlabeled_pending[:5]})")
         check(not pending_no_artifact, f"Dòng 'chờ' ghi rõ artifact T23/T24 (thiếu: {pending_no_artifact[:5]})")
-        check(not bad_reconciled, f"Dòng 'đã khớp' phải dẫn nguồn T23/T24, không còn 'chờ' (lỗi: {bad_reconciled[:5]})")
+        check(not bad_reconciled, f"Dòng 'đã khớp' phải dẫn nguồn T23/T24 đã chốt, không 'chờ'/'sơ bộ' (lỗi: {bad_reconciled[:5]})")
+        check(not bad_partial, f"Dòng 'khớp sơ bộ' phải dẫn T23/T24 kèm SHA và ghi 'sơ bộ' (lỗi: {bad_partial[:5]})")
 
         missing_in_plan = []
         for ref, endpoint_text in sorted(registry.items()):
@@ -224,6 +281,7 @@ def main() -> int:
         check(matrix.count("| 1 · USD v1 rỗng") >= 1 and matrix.count("| 2 · USD v1 có giao dịch") >= 1
               and matrix.count("| 3 · Đa tiền tệ") >= 1, "Ma trận có đủ 3 ca đối chiếu cash")
         check("## 8. Đối chiếu sơ bộ" in matrix, "Ma trận có mục 8 đối chiếu sơ bộ T23/T24")
+        check("T23 485c160" in matrix and "T24 399fd28" in matrix, "Mục 8 dẫn đúng SHA ứng viên T23/T24")
         check("## 7. Điểm chưa có căn cứ" in matrix and "DO phụ trách" in matrix,
               "Ma trận có mục 7 liệt kê điểm chưa có căn cứ và DO phụ trách")
 
