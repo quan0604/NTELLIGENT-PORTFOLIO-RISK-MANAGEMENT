@@ -290,6 +290,11 @@ def main() -> int:
         check("86d91de" in matrix and "5b8a9ec" in matrix, "Mục 8/12 dẫn đúng SHA T23 5b8a9ec và T24 86d91de")
         check("order_time" in matrix and "cutoff_rule" in matrix and "14:45" in matrix, "Ma trận có cutoff FX-6")
         check("## 10. Cần Leader chốt" in matrix and "MT-06-04" in matrix and "MT-09-01" in matrix, "Ma trận có mục 10 cần Leader chốt")
+        f12_ids = {"MT-01-03", "MT-03-07", "MT-03-18", "MT-09-02", "MT-09-03", "MT-10-01", "MT-11-04", "MT-15-01", "MT-19-03", "MT-19-06", "MT-19-07", "MT-20-01", "MT-20-02", "MT-20-03", "MT-20-04", "MT-20-05", "MT-20-07", "MT-20-09", "MT-20-11", "MT-21-01"}
+        not_restored = sorted(c[0] for c in matrix_rows if c[0] in f12_ids and c[8] != "đã khớp")
+        check(not not_restored, f"F12-01: 20 dòng đã khớp (lệch: {not_restored})")
+        planned = [c[0] for c in matrix_rows if c[0] in {"MT-04-13", "MT-04-14"} and c[8] != "chờ"]
+        check(not planned, f"Sàn/Tiền giữ planned v2 (lệch: {planned})")
         inventory = DOCS / "kiem-tra" / "danh-sach-dong-cho.md"
         if inventory.is_file():
             inv_ids = set(re.findall(r"^\| (MT-\d{2}-\d{2}) \|", inventory.read_text(encoding="utf-8"), re.M))
