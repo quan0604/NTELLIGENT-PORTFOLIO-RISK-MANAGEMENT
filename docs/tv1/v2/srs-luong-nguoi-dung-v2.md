@@ -113,10 +113,14 @@ là **sai** và đã được sửa ở IMP-2.
 | 1 · USD v1 rỗng | `cash="0.00"`, `cash_by_currency=[]`, `cash_total_base="0.00"` | Đọc được `0.00` (không lỗi kiểu) | Hiện `0,00 USD` — **không** “—”; tổng `0,00 USD` |
 | 2 · USD v1 có giao dịch | `cash="498.00"`, `cash_by_currency=[{USD,"498.00","498.00"}]` | Đọc được `498.00` | Hiện `498,00 USD`; tổng `498,00 USD` |
 | 3 · Danh mục đa tiền tệ | `cash="0.00"`, `cash_by_currency=[{USD,500,12700000},{VND,25000000,25000000}]`, `cash_total_base="37700000.00"` | Đọc được `0.00` nhưng **không** phải tổng | Hiện từng loại tiền + tổng `37.700.000 ₫`; **không** lấy `cash` làm tổng |
-| 4 · Thiếu FX | `cash="0.00"`, `cash_by_currency=[{USD,500,amount_base=null}]`, `cash_total_base="0.00"`, `data_status="missing_fx"`, `missing_fx=[{USD,VND,2026-10-15}]` | Đọc được số dư USD `500.00`; phần quy đổi `null` | Số dư USD vẫn hiện; ô quy đổi “—”; **tổng `0.00` cần DO TV2 xác nhận** trước khi chốt hiển thị (F4-01) |
+| 4 · Thiếu FX | `cash="0.00"`, `cash_by_currency=[{USD,500,amount_base=null}]`, `cash_total_base=null`, `data_status="missing_fx"`, `missing_fx=[{USD,VND,2026-10-15}]` | Đọc được số dư USD `500.00`; phần quy đổi `null` | Số dư USD vẫn hiện; ô quy đổi **“—”**; **tổng quy đổi “—”** kèm cảnh báo thiếu tỷ giá (quyết định DO TV2, T22-IMP-5) |
 
-Trạng thái: **chờ T23** (TV2 chốt phương án và ví dụ `holdings.json`); khi có, cập nhật `MT-03-02…06`,
-`MT-04-04` và thêm ca Playwright đối chiếu ba ca trên.
+**Quyết định hiển thị khi thiếu FX (DO TV2, T22-IMP-5):** số dư từng loại tiền còn đọc được vẫn hiển thị;
+ô quy đổi bị thiếu và **tổng tiền mặt quy đổi hiển thị “—”** kèm cảnh báo thiếu tỷ giá; không thay bằng 0.
+Riêng ca số dư thực bằng 0 (`data_status=ok`, `cash_total_base="0.00"`) vẫn hiển thị `0,00` — 0 là số thật.
+
+Trạng thái: `cash` giữ chuỗi Decimal cho client v1; hình dạng cuối cùng và ngữ nghĩa `cash` đa tiền tệ chờ
+**T23-IMP-3** (DO TV2) xác nhận (F5-01, F5-02).
 
 
 ## 2. UC-V2-02 · Nhập sao kê CSV/XLSX, xem trước, xác nhận, kết quả

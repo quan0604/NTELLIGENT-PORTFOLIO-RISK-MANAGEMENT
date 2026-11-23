@@ -1,0 +1,78 @@
+{
+  "case_id": "T22-V2-HOLDINGS-MISSING-FX-OK",
+  "title": "getHoldings · thiếu FX, tổng null (theo quyết định DO TV2)",
+  "status": "hop_dong_da_chot",
+  "source": {
+    "file": "docs/hop-dong/mau/v2.json",
+    "sha": "485c16079609b4c32ccffe027975fd0245eba070",
+    "operationId": "getHoldings",
+    "note": "Dựng từ response getHoldings · thiếu FX của T23 485c160, đổi cash_total_base thành null theo quyết định DO TV2 (thiếu FX: số dư từng loại tiền vẫn hiện; ô quy đổi và tổng quy đổi hiện “—”). Thay bằng response nguyên bản của T23-IMP-3 khi DO TV2 bàn giao."
+  },
+  "request": {
+    "method": "GET",
+    "endpoint": "/portfolios/{id}/holdings",
+    "query": {
+      "as_of": "2026-10-15"
+    }
+  },
+  "input": {
+    "portfolio_id": "portfolio-missing-fx",
+    "currency": "VND",
+    "base_currency": "VND",
+    "as_of": "2026-10-15",
+    "data_status": "missing_fx",
+    "cash": "0.00",
+    "cash_by_currency": [
+      {
+        "currency": "USD",
+        "amount": "500.00",
+        "amount_base": null
+      }
+    ],
+    "cash_total_base": null,
+    "realized_pnl": "0.00",
+    "positions": [
+      {
+        "symbol": "AAPL",
+        "quantity": "5.000000",
+        "average_cost": "100.400000",
+        "cost_basis": "502.00",
+        "realized_pnl": "0.00",
+        "currency": "USD",
+        "fx_rate": null,
+        "market_value_base": null,
+        "unrealized_price_gain_base": null,
+        "unrealized_fx_gain_base": null
+      }
+    ],
+    "missing_prices": [],
+    "missing_fx": [
+      {
+        "base": "USD",
+        "quote": "VND",
+        "date": "2026-10-15"
+      }
+    ]
+  },
+  "expected_ui": {
+    "screen": "SCR-V2-03",
+    "assertions": [
+      {
+        "target": "số dư USD",
+        "expect": "vẫn đọc được 500,00 USD từ cash_by_currency[USD].amount"
+      },
+      {
+        "target": "giá trị quy đổi",
+        "expect": "amount_base = null → hiện “—”, không hiện 0"
+      },
+      {
+        "target": "tổng tiền mặt quy đổi",
+        "expect": "cash_total_base = null → hiện “—” kèm cảnh báo thiếu tỷ giá"
+      },
+      {
+        "target": "trạng thái",
+        "expect": "data_status = missing_fx; banner nêu cặp USD/VND ngày 2026-10-15"
+      }
+    ]
+  }
+}

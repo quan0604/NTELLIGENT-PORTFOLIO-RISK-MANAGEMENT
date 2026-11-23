@@ -1,13 +1,12 @@
 {
-  "case_id": "T22-V2-HOLDINGS-MISSING-FX",
-  "title": "getHoldings · thiếu FX (nguyên response T23 485c160)",
-  "status": "doi_chieu_so_bo",
+  "case_id": "T22-V2-HOLDINGS-MISSING-FX-BAD-TOTAL",
+  "title": "SAI: thiếu FX nhưng cash_total_base = 0.00 (trái quyết định DO TV2)",
+  "status": "ca_sai",
   "source": {
     "file": "docs/hop-dong/mau/v2.json",
     "sha": "485c16079609b4c32ccffe027975fd0245eba070",
     "operationId": "getHoldings",
-    "example": "getHoldings · thiếu FX",
-    "note": "Dùng nguyên response của T23; kiểm theo schema Holdings (cash chuỗi Decimal, cash_by_currency, cash_total_base, missing_fx)."
+    "note": "Nguyên response getHoldings · thiếu FX của T23 485c160; dùng làm ca sai vì trả tổng 0.00 khi thiếu FX."
   },
   "request": {
     "method": "GET",
@@ -59,24 +58,8 @@
     "screen": "SCR-V2-03",
     "assertions": [
       {
-        "target": "số dư USD",
-        "expect": "vẫn đọc được 500,00 USD từ cash_by_currency[USD].amount"
-      },
-      {
-        "target": "giá trị quy đổi",
-        "expect": "amount_base = null → hiện “—” kèm lý do, không hiện 0"
-      },
-      {
-        "target": "trạng thái",
-        "expect": "data_status = missing_fx; banner nêu cặp USD/VND ngày 2026-10-15"
-      },
-      {
-        "target": "tổng quy đổi",
-        "expect": "mẫu T23 trả cash_total_base = 0.00 cùng missing_fx → CHƯA chốt hiển thị, chờ DO TV2 (F4-01)"
-      },
-      {
-        "target": "nhãn mô phỏng",
-        "expect": "hiện chip “Dữ liệu mô phỏng” khi is_simulated=true (nếu API trả)"
+        "target": "tổng tiền mặt quy đổi",
+        "expect": "0.00 khi missing_fx là sai; phải là null → “—”"
       }
     ]
   }

@@ -37,13 +37,15 @@ python docs/tv1/v2/kiem-tra/check_t22.py --case-file docs/tv1/v2/kiem-tra/ca-sai
   bốn lỗi; dùng làm chứng minh checker không “pass rỗng”.
 - Chạy với `ca-sai-thieu-reason.json` (`cash_weight=null`, `status=missing_prices`, **thiếu reason**) phải
   thoát **1**: null luôn cần trạng thái thiếu dữ liệu **và** reason có nội dung.
-- **Ca v2 Holdings (T23 485c160):** `--case-file docs/tv1/v2/kiem-tra/ca-v2-holdings-thieu-fx.json` — dùng
-  nguyên response `getHoldings · thiếu FX`. Checker tự nhận dạng Holdings và kiểm: `cash` chuỗi Decimal (client v1
-  đọc được), `cash_by_currency[]`, `amount_base`/`fx_rate` null phải đi cùng `data_status=missing_fx` và
-  `missing_fx[]`, `cash_total_base` là chuỗi Decimal. Kỳ vọng UI: USD `500,00` vẫn hiện, ô quy đổi “—”, còn
-  **tổng `0,00` chờ DO TV2 xác nhận** (F4-01).
-- **Ca sai Holdings:** `--case-file docs/tv1/v2/kiem-tra/ca-sai-holdings.json` (amount_base null nhưng
-  `missing_fx=[]`, `data_status=ok`) phải thoát **1**.
+- **Ca Holdings đúng (thiếu FX, tổng null):** `--case-file docs/tv1/v2/kiem-tra/ca-v2-holdings-thieu-fx-dung.json`
+  — checker kiểm `cash` chuỗi Decimal, `cash_by_currency[]`, `amount_base`/`fx_rate` null đi cùng
+  `data_status=missing_fx` và `missing_fx[]`, và **`cash_total_base=null`** khi thiếu FX.
+- **Ca số dư thực bằng 0:** `--case-file docs/tv1/v2/kiem-tra/ca-v2-holdings-so-du-0.json` — `cash_total_base="0.00"`
+  với `data_status=ok` phải PASS (0 là số thật, hiển thị `0,00`).
+- **Ca sai tổng:** `--case-file docs/tv1/v2/kiem-tra/ca-v2-holdings-thieu-fx-sai-tong.json` (thiếu FX nhưng tổng
+  `0.00`) phải thoát **1** — trái quyết định DO TV2 (tổng phải “—”).
+- **Ca sai cấu trúc:** `--case-file docs/tv1/v2/kiem-tra/ca-sai-holdings.json` (amount_base null nhưng
+  `missing_fx=[]`) phải thoát **1**.
 - T23 **chưa có ví dụ thiếu dữ liệu cho Risk**; ca Risk v1 vẫn là kiểm tham chiếu cho tới khi TV2 bổ sung.
 - Khi có ví dụ T23: trỏ `--case-file` vào tệp T23 tương ứng (ví dụ `docs/hop-dong/mau/rui-ro.json` của bản
   2.0.0) và giữ nguyên `--expected` tinh thần của `expected_ui`.

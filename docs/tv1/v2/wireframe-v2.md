@@ -110,10 +110,10 @@
 - Cột bắt buộc: **Sàn**, **Tiền**, **Tỷ giá**, **GT quy đổi**, **Lãi do giá**, **Lãi do tỷ giá**; cột T+2 chỉ
   hiển thị thông tin (không ảnh hưởng số dư).
 - Tiền mặt trình bày **theo từng loại tiền** (`cash_by_currency[]`), kèm dòng tổng quy đổi về tiền cơ sở.
-- **Hợp đồng `cash` (T23 485c160):** UI v2 đọc chi tiết từ `cash_by_currency[]` và tổng từ `cash_total_base`;
-  `holdings.cash` chỉ giữ cho client v1 (chuỗi Decimal), **không** dùng làm tổng quy đổi. Bốn ca: rỗng
-  (`0,00 USD`); có giao dịch (`498,00 USD`); đa tiền tệ (từng loại tiền + `37.700.000 ₫`); thiếu FX (USD vẫn đọc
-  được, ô quy đổi “—”, tổng `0,00` **chờ DO TV2 xác nhận** — F4-01).
+- **Hợp đồng `cash` (quyết định DO TV2, T22-IMP-5):** UI v2 đọc chi tiết từ `cash_by_currency[]` và tổng từ
+  `cash_total_base`; `holdings.cash` chỉ giữ cho client v1 (chuỗi Decimal), **không** dùng làm tổng quy đổi.
+  Bốn ca: rỗng (`0,00 USD`); có giao dịch (`498,00 USD`); đa tiền tệ (từng loại tiền + `37.700.000 ₫`);
+  **thiếu FX: số dư từng loại tiền vẫn hiện, ô quy đổi “—”, tổng quy đổi “—”** kèm cảnh báo thiếu tỷ giá.
 - Trạng thái: chưa có giao dịch (rỗng + CTA), thiếu giá (`price=null` → “—” + `as_of` gần nhất), thiếu tỷ giá
   (`missing_fx` → “—” + cặp/ngày), NAV 0 (bảng rỗng + lý do “NAV bằng 0 tại ngày chốt”), lỗi tải (banner).
 - Ma trận trường: MT-03-xx.

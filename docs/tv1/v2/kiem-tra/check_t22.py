@@ -96,8 +96,14 @@ def check_holdings_case(payload: dict) -> None:
         if entry.get("amount_base") is None:
             null_amount_base.append(entry.get("currency"))
     total = payload.get("cash_total_base")
-    check(isinstance(total, str) and bool(DECIMAL_RE.match(total)), "cash_total_base là chuỗi Decimal")
     status = payload.get("data_status")
+    if status == "missing_fx":
+        check(total is None, "thiếu FX: cash_total_base phải là null (hiển thị “—”), không thay bằng 0")
+    else:
+        check(
+            isinstance(total, str) and bool(DECIMAL_RE.match(total)),
+            "cash_total_base là chuỗi Decimal khi không thiếu FX",
+        )
     missing = payload.get("missing_fx") or []
     positions = payload.get("positions") or []
     null_fx_rate = [pos for pos in positions if pos.get("fx_rate") is None]
@@ -169,7 +175,7 @@ def check_case(path: Path) -> dict:
     if expected:
         check(expected.get("screen") in SCREENS, "ca trỏ tới màn hình có trong wireframe")
         targets = " ".join(item.get("target", "") for item in expected.get("assertions", []))
-        check("MDD" in targets or "số dư" in targets or "giá trị quy đổi" in targets,
+        check("MDD" in targets or "số dư" in targets or "giá trị quy đổi" in targets or "tổng" in targets,
               "kỳ vọng UI nêu điểm kiểm chính (MDD / số dư / quy đổi)")
     check(json.dumps(doc, ensure_ascii=False).find("as_of") >= 0, "ca có trường as_of")
     return doc
@@ -281,7 +287,7 @@ def main() -> int:
         check(matrix.count("| 1 · USD v1 rỗng") >= 1 and matrix.count("| 2 · USD v1 có giao dịch") >= 1
               and matrix.count("| 3 · Đa tiền tệ") >= 1, "Ma trận có đủ 3 ca đối chiếu cash")
         check("## 8. Đối chiếu sơ bộ" in matrix, "Ma trận có mục 8 đối chiếu sơ bộ T23/T24")
-        check("T23 485c160" in matrix and "T24 399fd28" in matrix, "Mục 8 dẫn đúng SHA ứng viên T23/T24")
+        check("485c160" in matrix and "52f90f0" in matrix, "Mục 8 dẫn đúng SHA T23/T24 đang dùng")
         check("## 7. Điểm chưa có căn cứ" in matrix and "DO phụ trách" in matrix,
               "Ma trận có mục 7 liệt kê điểm chưa có căn cứ và DO phụ trách")
 
