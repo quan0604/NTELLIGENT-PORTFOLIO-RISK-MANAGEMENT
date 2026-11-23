@@ -324,11 +324,11 @@ Các số dưới đây lấy từ `answers_v2.json`; T23 phải dùng đúng d�
 | FX-6 | `/paper-orders` | A1/A3/A4 fill; A2 reject; B2 reject | `10000`, `10400`, `10600`; `insufficient_cash`; `invalid_lot_size` |
 | FX-7 | `/alert-rules/{id}/events` | ca bật | W-OVER, DD-EQ, DD-OVER, P-EQ, P-OVER, M-YES, S-PART, S-FAIL; W-OVER lặp 03/11 bị cooldown; W-OVER 04/11 bật lại |
 
-## 13. CA còn mở trước V1
+## 13. CA trước V1
 
 | Mã | Nội dung | Bên cần chốt |
 |---|---|---|
 | CA-T24-01 | T23 chưa có SHA đóng băng; mapping working xác nhận VND 0 chữ số và `cash_by_currency`; còn chờ TV2 chốt tên `unrealized_fx_gain_base`/`cash_fx_gain_base` và `null/status/reason` | TV2 |
 | CA-T24-02 | Rà QĐ 22/QĐ-HĐTV 16/03/2026 (HOSE/HNX, Điều 29–31 và phụ lục) và QĐ 23/QĐ-HĐTV 18/03/2026 (UPCoM, Điều 17–19 và phụ lục) tại ngày dựng gói; nếu đổi, cập nhật `tick_rules` + fixture | TV3 + TV2 |
-| CA-T24-03 | Chạy lại `demo-flow` 67/67 trên SHA T24 trước merge; bằng chứng 67/67 hiện có từ v1.0 `5320257` | TV3/CI |
+| CA-T24-03 | **Đã đóng 23/11/2026:** `demo-flow` **67/67 PASS**, exit 0, trên stack `t24imp3` dựng từ `e0dfe2d94935501e40a79b9c263e0f32b0421674`, URL `https://localhost:19443`; Docker API hoạt động trở lại. Commit bàn giao sau đó chỉ đổi tài liệu/manifest | TV3/CI |
 | CA-T24-04 | T24-QAC-1 độc lập trên SHA đóng băng | TV2 |

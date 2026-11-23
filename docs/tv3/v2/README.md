@@ -31,9 +31,13 @@ python docs/tv3/t18/oracle.py          # oracle v1, giữ nguyên
 - [Đáp án máy đọc](fixtures/answers_v2.json)
 - [Manifest bằng chứng](evidence-manifest.json)
 
+## Bằng chứng demo-flow
+
+- `2026-11-23`: **67/67 bước PASS**, exit 0, trên stack `t24imp3` dựng từ candidate `e0dfe2d94935501e40a79b9c263e0f32b0421674`, URL `https://localhost:19443`. Docker API hoạt động trở lại trong phiên kiểm; lệnh chạy `deploy/demo-flow.ps1 -BaseUrl https://localhost:19443`.
+- Commit bàn giao sau đó chỉ cập nhật tài liệu/manifest; mã ứng dụng không đổi.
+
 ## CA còn mở
 
 - CA-T24-01: TV2 xác nhận tên trường/0 chữ số VND trong T23.
 - CA-T24-02: rà QĐ 22/QĐ-HĐTV 16/03/2026 (HOSE/HNX, Điều 29–31) và QĐ 23/QĐ-HĐTV 18/03/2026 (UPCoM, Điều 17–19) tại ngày dựng gói.
-- CA-T24-03: chạy lại `demo-flow` 67/67 trên SHA T24 trước merge; bằng chứng v1.0 tại `5320257`.
 - CA-T24-04: T24-QAC-1 độc lập.
