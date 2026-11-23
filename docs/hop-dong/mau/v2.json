@@ -1,5 +1,5 @@
 {
-  "mo_ta": "Ví dụ JSON cho hợp đồng IPRM v2.0.0 (T23, cập nhật T23-IMP-2).",
+  "mo_ta": "Ví dụ JSON cho hợp đồng IPRM v2.0.0 (T23, cập nhật T23-IMP-3).",
   "examples": [
     {
       "name": "listExchanges · thành công",
@@ -259,7 +259,8 @@
                 "symbol": "AAPL",
                 "added_at": "2026-10-15T09:00:00Z"
               }
-            ]
+            ],
+            "symbols_count": 1
           }
         ]
       }
@@ -280,7 +281,8 @@
             "symbol": "AAPL",
             "added_at": "2026-10-15T09:00:00Z"
           }
-        ]
+        ],
+        "symbols_count": 1
       }
     },
     {
@@ -299,7 +301,8 @@
             "symbol": "AAPL",
             "added_at": "2026-10-15T09:00:00Z"
           }
-        ]
+        ],
+        "symbols_count": 1
       }
     },
     {
@@ -702,7 +705,7 @@
         },
         "guard_status": "ok",
         "cached": false,
-        "disclaimer": "Chỉ mô tả, không phải khuyến nghị đầu tư."
+        "disclaimer": "Nội dung do trợ lý AI tạo từ số liệu của chính danh mục và tin tức tổng hợp, chỉ nhằm mô tả, không phải khuyến nghị hay tư vấn đầu tư. Số liệu có thể là dữ liệu mô phỏng. Hãy kiểm tra lại trước khi ra quyết định."
       }
     },
     {
@@ -1266,7 +1269,7 @@
             "amount_base": null
           }
         ],
-        "cash_total_base": "0.00",
+        "cash_total_base": null,
         "realized_pnl": "0.00",
         "positions": [
           {
@@ -1305,7 +1308,7 @@
         "data_reason": null,
         "price_source": "fixture",
         "is_simulated": true,
-        "nav": "12827000.00",
+        "nav": "50527000.00",
         "cash": "0.00",
         "cash_by_currency": [
           {
@@ -1315,11 +1318,11 @@
           },
           {
             "currency": "VND",
-            "amount": "0",
-            "amount_base": "0.00"
+            "amount": "25000000",
+            "amount_base": "25000000.00"
           }
         ],
-        "cash_total_base": "12700000.00",
+        "cash_total_base": "37700000.00",
         "positions_value": "12827000.00",
         "realized_pnl": "0.00",
         "unrealized_pnl": "76200.00",
@@ -1328,7 +1331,10 @@
         "positions": [],
         "missing_prices": [],
         "missing_prices_total": 0,
-        "missing_fx": []
+        "missing_fx": [],
+        "calendar": "union",
+        "primary_exchange": null,
+        "carry_forward": []
       }
     },
     {
@@ -1373,6 +1379,283 @@
           "details": [],
           "request_id": "req_v2_ai_disabled"
         }
+      }
+    },
+    {
+      "name": "getValuation · thiếu FX",
+      "operationId": "getValuation",
+      "status": 200,
+      "response": {
+        "portfolio_id": "portfolio-missing-fx",
+        "currency": "VND",
+        "base_currency": "VND",
+        "as_of": "2026-11-11",
+        "calendar": "union",
+        "primary_exchange": null,
+        "data_status": "missing_fx",
+        "data_reason": "missing_fx",
+        "price_source": "fixture",
+        "is_simulated": true,
+        "nav": null,
+        "cash": "0.00",
+        "cash_by_currency": [
+          {
+            "currency": "USD",
+            "amount": "5000.00",
+            "amount_base": null
+          }
+        ],
+        "cash_total_base": null,
+        "positions_value": null,
+        "realized_pnl": "0.00",
+        "unrealized_pnl": null,
+        "unrealized_price_gain_base": null,
+        "unrealized_fx_gain_base": null,
+        "positions": [],
+        "missing_prices": [],
+        "missing_prices_total": 0,
+        "missing_fx": [
+          {
+            "base": "USD",
+            "quote": "VND",
+            "date": "2026-11-11"
+          }
+        ],
+        "carry_forward": []
+      }
+    },
+    {
+      "name": "createAiSummary · output bị chặn",
+      "operationId": "createAiSummary",
+      "status": 422,
+      "request": {
+        "as_of": "2026-10-15",
+        "period": "1M"
+      },
+      "response": {
+        "error": {
+          "code": "ai_output_rejected",
+          "message": "Chưa tạo được tóm tắt phù hợp.",
+          "details": [],
+          "request_id": "req_v2_ai_rejected"
+        }
+      },
+      "nghiep_vu": true
+    },
+    {
+      "name": "updatePortfolio · khóa tiền cơ sở",
+      "operationId": "updatePortfolio",
+      "status": 422,
+      "request": {
+        "base_currency": "VND"
+      },
+      "response": {
+        "error": {
+          "code": "base_currency_locked",
+          "message": "Không đổi được tiền cơ sở sau giao dịch đầu tiên.",
+          "details": [],
+          "request_id": "req_v2_base_locked"
+        }
+      },
+      "nghiep_vu": true
+    },
+    {
+      "name": "createWatchlist · giới hạn 10 danh sách",
+      "operationId": "createWatchlist",
+      "status": 422,
+      "request": {
+        "name": "Danh sách thứ 11"
+      },
+      "response": {
+        "error": {
+          "code": "watchlist_limit_reached",
+          "message": "Chỉ được tạo tối đa 10 danh sách theo dõi.",
+          "details": [],
+          "request_id": "req_v2_watchlist_limit"
+        }
+      },
+      "nghiep_vu": true
+    },
+    {
+      "name": "addWatchlistItem · giới hạn 100 mã",
+      "operationId": "addWatchlistItem",
+      "status": 422,
+      "request": {
+        "asset_id": "asset-1"
+      },
+      "response": {
+        "error": {
+          "code": "watchlist_symbol_limit_reached",
+          "message": "Mỗi danh sách tối đa 100 mã.",
+          "details": [],
+          "request_id": "req_v2_watchlist_symbol_limit"
+        }
+      },
+      "nghiep_vu": true
+    },
+    {
+      "name": "getValuation · calendar primary",
+      "operationId": "getValuation",
+      "status": 200,
+      "response": {
+        "portfolio_id": "portfolio-primary",
+        "currency": "VND",
+        "base_currency": "VND",
+        "as_of": "2026-11-04",
+        "calendar": "primary",
+        "primary_exchange": "XSTC",
+        "data_status": "missing_prices",
+        "data_reason": "missing_prices",
+        "price_source": "fixture",
+        "is_simulated": true,
+        "nav": null,
+        "cash": "0.00",
+        "cash_by_currency": [],
+        "cash_total_base": "0.00",
+        "positions_value": null,
+        "realized_pnl": "0.00",
+        "unrealized_pnl": null,
+        "unrealized_price_gain_base": null,
+        "unrealized_fx_gain_base": null,
+        "positions": [],
+        "missing_prices": [
+          {
+            "symbol": "XYZ",
+            "exchange": "XNYS",
+            "date": "2026-11-04",
+            "reason": "missing_prices"
+          }
+        ],
+        "missing_prices_total": 1,
+        "missing_fx": [],
+        "carry_forward": [
+          {
+            "symbol": "XYZ",
+            "exchange": "XNYS",
+            "date": "2026-11-03",
+            "price_date": "2026-11-02",
+            "close": "100.0000"
+          }
+        ]
+      }
+    },
+    {
+      "name": "getValuation · thiếu sàn chính",
+      "operationId": "getValuation",
+      "status": 422,
+      "response": {
+        "error": {
+          "code": "primary_exchange_required",
+          "message": "Cần chỉ định sàn chính khi calendar=primary.",
+          "details": [],
+          "request_id": "req_v2_primary_required"
+        }
+      },
+      "nghiep_vu": true
+    },
+    {
+      "name": "getRisk · thiếu dữ liệu",
+      "operationId": "getRisk",
+      "status": 200,
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "as_of": "2026-10-13",
+        "period": {
+          "type": "ALL",
+          "start": "2026-10-13",
+          "end": "2026-10-13"
+        },
+        "price_source": null,
+        "is_simulated": false,
+        "data_status": "no_data",
+        "data_reason": "no_transactions",
+        "parameters": {
+          "annualization_days": 252,
+          "risk_free_rate": "0.00"
+        },
+        "metrics": {
+          "volatility": {
+            "value": null,
+            "unit": "percent",
+            "as_of": "2026-10-13",
+            "period": {
+              "type": "ALL",
+              "start": "2026-10-13",
+              "end": "2026-10-13"
+            },
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 0
+          },
+          "sharpe": {
+            "value": null,
+            "unit": "ratio",
+            "as_of": "2026-10-13",
+            "period": {
+              "type": "ALL",
+              "start": "2026-10-13",
+              "end": "2026-10-13"
+            },
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 0
+          },
+          "max_drawdown": {
+            "value": null,
+            "unit": "percent",
+            "as_of": "2026-10-13",
+            "period": {
+              "type": "ALL",
+              "start": "2026-10-13",
+              "end": "2026-10-13"
+            },
+            "status": "no_data",
+            "reason": "no_transactions",
+            "observations": 0
+          }
+        },
+        "concentration": {
+          "largest_position": {
+            "value": null,
+            "unit": "percent",
+            "as_of": "2026-10-13",
+            "period": {
+              "type": "ALL",
+              "start": "2026-10-13",
+              "end": "2026-10-13"
+            },
+            "status": "no_data",
+            "reason": "no_transactions",
+            "observations": null
+          },
+          "cash_weight": {
+            "value": null,
+            "unit": "percent",
+            "as_of": "2026-10-13",
+            "period": {
+              "type": "ALL",
+              "start": "2026-10-13",
+              "end": "2026-10-13"
+            },
+            "status": "no_data",
+            "reason": "no_transactions",
+            "observations": null
+          },
+          "largest_position_symbol": null,
+          "by_symbol": [],
+          "by_sector": []
+        },
+        "correlation": {
+          "symbols": [],
+          "symbols_total": 0,
+          "status": "no_data",
+          "reason": "no_transactions",
+          "matrix": []
+        },
+        "missing_prices": [],
+        "missing_prices_total": 0,
+        "base_currency": "USD",
+        "missing_fx": []
       }
     }
   ]

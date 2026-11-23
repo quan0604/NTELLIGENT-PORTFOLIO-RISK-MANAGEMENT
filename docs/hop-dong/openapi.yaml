@@ -98,7 +98,13 @@ info:
     ## T23-IMP-2
 
 
-    CA-01: bỏ USD-only ở các schema đa tiền tệ, giữ `cash` chuỗi Decimal và thêm `cash_by_currency`/`cash_total_base`/`missing_fx`. CA-02: thêm `PATCH /profile` bật/tắt AI, mặc định tắt; AI endpoint trả 403 `assistant_disabled` khi chưa bật. CA-03: benchmark/leaderboard/quote/alert-event khớp T22 và FX-5/FX-6.'
+    CA-01: bỏ USD-only ở các schema đa tiền tệ, giữ `cash` chuỗi Decimal và thêm `cash_by_currency`/`cash_total_base`/`missing_fx`. CA-02: thêm `PATCH /profile` bật/tắt AI, mặc định tắt; AI endpoint trả 403 `assistant_disabled` khi chưa bật. CA-03: benchmark/leaderboard/quote/alert-event khớp T22 và FX-5/FX-6.
+
+
+    ## T23-IMP-3
+
+
+    Đối chiếu T22-IMP-5 `422eaedfb4f16c73cfd20cdb63aebb116300774d` và T24-IMP-3 `52f90f02b0f536a9b25aac1990217f2888685570`: `cash_total_base` null khi thiếu FX; disclaimer AI nguyên văn 04 §3.5; 422 `ai_output_rejected`; Risk thiếu dữ liệu; mã lỗi `base_currency_locked`/giới hạn watchlist; FX-3 `calendar=union|primary` và `primary_exchange_required`.'
   contact:
     name: TV2 · Backend và tích hợp
 servers:
@@ -1080,6 +1086,20 @@ paths:
       - cookieAuth: []
       parameters:
       - $ref: '#/components/parameters/AsOf'
+      - name: calendar
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - union
+          - primary
+          default: union
+      - name: primary_exchange
+        in: query
+        required: false
+        schema:
+          type: string
       responses:
         '200':
           description: Định giá tại ngày chốt.
@@ -4629,15 +4649,7 @@ components:
           properties:
             code:
               type: string
-              description: 'Mã ổn định. Hiện có: `unauthenticated`, `session_expired`, `invalid_credentials`,
-
-                `too_many_attempts`, `csrf_failed`, `forbidden`, `not_found`, `validation_error`,
-
-                `email_already_registered`, `risk_profile_not_set`, `portfolio_name_taken`,
-
-                `insufficient_cash`, `insufficient_quantity`, `idempotency_key_reused`, `sync_already_running`, `price_provider_not_configured`.
-
-                '
+              description: "Mã ổn định. Hiện có: `unauthenticated`, `session_expired`, `invalid_credentials`,\n`too_many_attempts`, `csrf_failed`, `forbidden`, `not_found`, `validation_error`,\n`email_already_registered`, `risk_profile_not_set`, `portfolio_name_taken`,\n`insufficient_cash`, `insufficient_quantity`, `idempotency_key_reused`, `sync_already_running`, `price_provider_not_configured`.\n Các mã v2 mới: \assistant_disabled, \ai_output_rejected, \base_currency_locked, watchlist_limit_reached, watchlist_symbol_limit_reached, primary_exchange_required."
             message:
               type: string
               description: Câu hiển thị cho người dùng.
@@ -4881,6 +4893,12 @@ components:
           - 'null'
           maxLength: 500
           pattern: ^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F\u202A-\u202E\u2066-\u2069\uD800-\uDFFF]*$
+        base_currency:
+          type: string
+          enum:
+          - USD
+          - VND
+          description: 'v2: gửi để nhận 422 base_currency_locked nếu danh mục đã có giao dịch; hiện runtime v1 chỉ sửa tên/mô tả.'
     Portfolio:
       type: object
       required:
@@ -5216,6 +5234,7 @@ components:
           $ref: '#/components/schemas/Date'
         cash:
           $ref: '#/components/schemas/Decimal'
+          description: Trường kế thừa v1, luôn là chuỗi Decimal. Với danh mục một tiền tệ, đây là số dư tiền mặt. Với danh mục đa tiền tệ, `cash` **không phải tổng quy đổi**; dùng `cash_by_currency` và `cash_total_base`. Số dư thực bằng 0 vẫn là `"0.00"`, không phải null.
         realized_pnl:
           $ref: '#/components/schemas/Decimal'
         positions:
@@ -5232,7 +5251,7 @@ components:
           items:
             $ref: '#/components/schemas/CashByCurrency'
         cash_total_base:
-          $ref: '#/components/schemas/Money'
+          $ref: '#/components/schemas/MoneyOrNull'
         missing_fx:
           type: array
           description: Cặp tỷ giá thiếu tại ngày chốt. UI hiện banner và để trống số quy đổi.
@@ -5270,6 +5289,13 @@ components:
           type: string
         date:
           $ref: '#/components/schemas/Date'
+        exchange:
+          type: string
+        reason:
+          type: string
+          enum:
+          - missing_prices
+          - missing_close
     Metric:
       type: object
       required:
@@ -5525,6 +5551,7 @@ components:
           $ref: '#/components/schemas/MoneyOrNull'
         cash:
           $ref: '#/components/schemas/Money'
+          description: Trường kế thừa v1, luôn là chuỗi Decimal. Với danh mục đa tiền tệ, đây không phải tổng quy đổi; dùng `cash_by_currency` và `cash_total_base`. Số dư thực bằng 0 vẫn là `"0.00"`.
         positions_value:
           $ref: '#/components/schemas/MoneyOrNull'
         realized_pnl:
@@ -5571,11 +5598,43 @@ components:
           items:
             $ref: '#/components/schemas/CashByCurrency'
         cash_total_base:
-          $ref: '#/components/schemas/Money'
+          $ref: '#/components/schemas/MoneyOrNull'
         unrealized_price_gain_base:
           $ref: '#/components/schemas/MoneyOrNull'
         unrealized_fx_gain_base:
           $ref: '#/components/schemas/MoneyOrNull'
+        calendar:
+          type: string
+          enum:
+          - union
+          - primary
+          default: union
+          description: 'union: hợp các phiên của sàn đang nắm; primary: chỉ phiên của sàn chính.'
+        primary_exchange:
+          type:
+          - string
+          - 'null'
+        carry_forward:
+          type: array
+          items:
+            type: object
+            required:
+            - symbol
+            - exchange
+            - date
+            - price_date
+            - close
+            properties:
+              symbol:
+                type: string
+              exchange:
+                type: string
+              date:
+                $ref: '#/components/schemas/Date'
+              price_date:
+                $ref: '#/components/schemas/Date'
+              close:
+                $ref: '#/components/schemas/Decimal'
       allOf:
       - if:
           required:
@@ -7443,6 +7502,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/WatchlistItem'
+        symbols_count:
+          type: integer
+          minimum: 0
       example: &id009
         id: wl-1
         name: Theo dõi
@@ -7450,6 +7512,7 @@ components:
         - asset_id: asset-1
           symbol: AAPL
           added_at: '2026-10-15T09:00:00Z'
+        symbols_count: 1
     WatchlistList:
       type: object
       required:
@@ -8067,6 +8130,7 @@ components:
           type: boolean
         disclaimer:
           type: string
+          description: Câu miễn trừ cố định, backend gắn; không do model sinh.
       example:
         id: summary-1
         portfolio_id: portfolio-1
@@ -8078,7 +8142,7 @@ components:
           headline: Danh mục có 2 vị thế.
         guard_status: ok
         cached: false
-        disclaimer: Chỉ mô tả, không phải khuyến nghị đầu tư.
+        disclaimer: Nội dung do trợ lý AI tạo từ số liệu của chính danh mục và tin tức tổng hợp, chỉ nhằm mô tả, không phải khuyến nghị hay tư vấn đầu tư. Số liệu có thể là dữ liệu mô phỏng. Hãy kiểm tra lại trước khi ra quyết định.
     AiNews:
       type: object
       required:
