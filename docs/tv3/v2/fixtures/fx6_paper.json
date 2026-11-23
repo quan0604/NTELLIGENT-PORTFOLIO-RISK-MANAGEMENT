@@ -1,6 +1,6 @@
 {
   "case": "FX-6",
-  "title": "Giao dá»‹ch giáº¥y 3 ngÆ°á»i, khá»›p giĂ¡ Ä‘Ă³ng cá»­a vĂ  xáº¿p háº¡ng",
+  "title": "Giao dịch giấy 3 người, khớp giá đóng cửa và xếp hạng",
   "base_currency": "VND",
   "calendar": "VN",
   "sessions": [
@@ -186,5 +186,16 @@
       "C",
       "A"
     ]
+  },
+  "paper_order_lot": {
+    "size": 100,
+    "allow_odd_lot": false,
+    "rule": "quantity > 0 and quantity % size == 0",
+    "example_150": {
+      "order_id": "B2",
+      "quantity": "150",
+      "status": "rejected",
+      "reason": "invalid_lot_size"
+    }
   }
 }

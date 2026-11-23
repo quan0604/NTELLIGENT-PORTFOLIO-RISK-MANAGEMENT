@@ -25,8 +25,9 @@ Input: nạp 100.000.000; mua 1.000 ABC giá 25.000; bán 400 giá 30.000.
 8. Lãi đã thực hiện: `11.970.000 − 10.015.000 = 1.955.000`.
 9. Tiền cuối: `74.962.500 + 11.970.000 = 86.932.500`; còn 600 ABC; basis còn `25.037.500 − 10.015.000 = 15.022.500`.
 10. NAV ngày bán: `86.932.500 + 600 × 30.000 = 104.932.500`; lãi chưa thực hiện `600 × 30.000 − 15.022.500 = 2.977.500`.
+11. Giá vốn bình quân: sau mua `25.037.500 / 1.000 = 25.037,5000`; sau bán `15.022.500 / 600 = 25.037,5000` (không đổi vì bán theo cùng đơn giá vốn).
 
-Đáp án: cash `86932500`; quantity `600`; basis `15022500`; realized `1955000`; fee `55500`; tax `12000`; NAV `104932500`; unrealized `2977500`.
+Đáp án: cash `86932500`; quantity `600.000000`; average cost `25037.5000`; basis `15022500`; realized `1955000`; fee `55500`; tax `12000`; NAV `104932500`; unrealized `2977500`.
 
 ## FX-2 · cổ tức cổ phiếu
 
@@ -59,6 +60,16 @@ Input: nạp 254.000.000 VND; đổi 10.000 USD tại 25.400; mua 50 XYZ giá 10
 9. D8 2026-11-11 không có tỷ giá; bản gần nhất 2026-11-03 đã 8 ngày > 5 → NAV `null`, `missing_fx`, cặp USD/VND ngày 11-11.
 
 Đáp án: NAV D1 `254000000`; D2 `271950000`; price gain `12950000`; FX position `2500000`; FX cash `2500000`; TWR `7.07`; D8 `missing_fx`.
+
+### FX-3 · tuổi tỷ giá đúng 5 và 6 ngày lịch
+
+Dùng cặp USD/VND có bản ghi gần nhất trước ngày định giá là `2026-11-03` = `25900`; đếm tuổi theo ngày lịch, không theo ngày phiên:
+
+1. `age_5_days`: valuation `2026-11-08`; `2026-11-08 − 2026-11-03 = 5` ngày. Ngày thứ 5 **còn hợp lệ**; dùng rate `25900`, `usd_vnd = 25900.0000`, `status = ok`, không có `missing_fx`.
+2. `age_6_days`: valuation `2026-11-09`; hiệu là `6` ngày. Ngày thứ 6 **không còn hợp lệ**; trả `status = missing_fx`, `reason = missing_fx`, cặp thiếu `USD/VND` ngày `2026-11-09`, không dùng rate cũ.
+3. Quy tắc biên: `age = 5` hợp lệ; `age = 6` thiếu. Không dùng `>= 5` và không đếm theo số phiên.
+
+Hai ca này chỉ kiểm tra tuổi tỷ giá; không thay thế valuation đầy đủ vì FX-3 chỉ có close XYZ ở `2026-11-02`, `2026-11-03`, `2026-11-11`.
 
 ### FX-3 · `calendar=primary` dùng ngày phiên và giá
 
@@ -110,20 +121,23 @@ Portfolio: `p = 1,2b + e + 0,00002`, với `e` nhận 6 × (+0,001) và 6 × (�
 
 10 phiên; ABC tăng 100 mỗi phiên từ 10.000. Mỗi người vốn 100.000.000; phí 0,15%; thuế 0,1%.
 
+**Quy tắc lô lệnh giấy:** dùng `lot_size = 100` của ABC; `quantity` phải là bội số dương của 100. Không áp cờ `allow_odd_lot` của sổ thật và không làm tròn lên/xuống. Vì vậy `150` bị từ chối `invalid_lot_size`; `150` không được coi là 100 hay 200.
+
 1. A:
    - D1 mua 100 tại 10.000; phí 1.500; cash 98.998.500.
    - D4 mua 200.000: thiếu tiền → `insufficient_cash`.
    - D5 bán 100 tại 10.400; phí 1.560; thuế 1.040; cash 100.035.900.
-   - D6 15:01 mua 100, khớp D7 tại 10.600; phí 1.590; NAV cuối 100.064.310; TWR `0,00065811`.
+   - D6 15:01 mua 100, khớp D7 tại 10.600; phí 1.590; NAV cuối 100.064.310; TWR ratio `0,00065811` (hiển thị `0,07%`).
 2. B:
    - D2 mua 200 tại 10.100; phí 3.030.
-   - D3 mua 150: sai lô → `invalid_lot_size`.
-   - D7 bán 100 tại 10.600; D10 bán 100 tại 10.900; NAV cuối 100.121.595; TWR `0,00121595`.
+   - D3 ngày `2026-11-04` mua `150`: `150 % 100 = 50 ≠ 0` → `invalid_lot_size`; không khớp.
+   - D7 bán 100 tại 10.600; D10 bán 100 tại 10.900; NAV cuối 100.121.595; TWR ratio `0,00121595` (hiển thị `0,12%`).
 3. C:
    - D3 mua 100 tại 10.200.
    - D6 15:01 mua 100, khớp D7 tại 10.600.
-   - D8 bán 100 tại 10.700; D10 bán 100 tại 10.900; NAV cuối 100.071.480; TWR `0,00071480`.
+   - D8 bán 100 tại 10.700; D10 bán 100 tại 10.900; NAV cuối 100.071.480; TWR ratio `0,00071480` (hiển thị `0,07%`).
 4. Xếp hạng TWR: **B (0,00121595) → C (0,00071480) → A (0,00065811)**.
+5. MDD lưu dạng ratio: B `0,00003030`, C `0,00001530`, A `0,00001589`; hiển thị percent 2 chữ số là `0,00%` cho cả ba. TWR/MDD trong `answers_v2.json` là **tỷ lệ**, không phải phần trăm; trường `*_display` mới là percent.
 
 ## FX-7 · cảnh báo
 

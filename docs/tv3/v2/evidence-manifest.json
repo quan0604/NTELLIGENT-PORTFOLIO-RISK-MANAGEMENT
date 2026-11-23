@@ -1,29 +1,33 @@
 {
-  "task": "T24-IMP-3",
-  "base_sha": "8cc9604216812210e378fa55158b75eb9c20ece1",
-  "parent_sha": "adaa6d78ba818e0b75e0799b2ae5de22eb2da59b",
+  "task": "T24-IMP-4",
+  "base_sha": "52f90f02b0f536a9b25aac1990217f2888685570",
+  "qac_reference_tree": "d6f27f40b47dc05319c6347f8d0856e471c2a789",
   "hash_rule": "UTF-8 bytes with CRLF normalized to LF; size is canonical byte length",
   "hash_source": "Git blob content (LF), not the Windows checkout",
   "files": {
     "Ke_hoach_v2/02_Dac_ta_nghiep_vu_v2.md": {
-      "sha256": "e6afcf4d2f3fd0795983fa4c0b62ed2d2037b43f3014e3802431fea3fefcd00b",
-      "bytes": 29610
+      "sha256": "42d0dfab5b6a5e98d202176801cbf85e11c9ed5b152b6e6273005171f0bdd46f",
+      "bytes": 31699
     },
     "docs/tv3/v2/README.md": {
-      "sha256": "a5090fa5e153286e6aa03ccc04730886bf34f821ba67ca38814852ab3302d0b4",
-      "bytes": 2249
+      "sha256": "d541cc66ec15e0f97e1025ea5b14df85356f78c85594dea0d8ba7a355209723a",
+      "bytes": 2446
     },
     "docs/tv3/v2/hand-calculations.md": {
-      "sha256": "7df11ea8782ed90045233c348db98e256e71e830aaa831461aa93d83b6b5f35a",
-      "bytes": 10057
+      "sha256": "75681d070262725bbb2d2725cc6e0a939b03b9275cd0cb2c77495554322342bf",
+      "bytes": 11878
     },
     "docs/tv3/v2/oracle.py": {
-      "sha256": "ef335e2b8619288841e3a84660551870d8077f83dfd210373d1b7b3ba3574a17",
-      "bytes": 31288
+      "sha256": "0780dbbc79e197294e9aaa866d7262c332873dc222f7de3d22657aa9bfccbbbe",
+      "bytes": 33084
+    },
+    "docs/tv3/v2/ho-so-16-nguon-quy-che.md": {
+      "sha256": "1acb22c157ad6f637218f0ccccc800c6afc3d6887b98f98a26c2aa487e5894c4",
+      "bytes": 3580
     },
     "docs/tv3/v2/fixtures/answers_v2.json": {
-      "sha256": "ae66ee204a95327d609ff6cefeb5fec5db87e98707afc29658c4514726f28fac",
-      "bytes": 20190
+      "sha256": "5210f0594f3cebd83c0f1f705a6bf56b4d50e9d7e72fd5948dc7f78d4bc2692e",
+      "bytes": 21274
     },
     "docs/tv3/v2/fixtures/fx1_fees_tax.json": {
       "sha256": "fc21a7ba8185788ca0a4f3ac88a99310bc6b6f5bcf5e239ba59d9ace92f03487",
@@ -34,8 +38,8 @@
       "bytes": 1545
     },
     "docs/tv3/v2/fixtures/fx3_nav_fx.json": {
-      "sha256": "72ed5d858555ab7e16f59141009b66a047bf1f02e39043eb5ae1c2cb5b70ae42",
-      "bytes": 4816
+      "sha256": "970f55e7f5dff53c2bddedb4492fd370b4e5a234e0f2548a1e20479078afebae",
+      "bytes": 4998
     },
     "docs/tv3/v2/fixtures/fx4_import.csv": {
       "sha256": "6a48edd44d7cc0e2a49956026b961798e60bc069d3f8e1d3d45382106f4bf224",
@@ -50,8 +54,8 @@
       "bytes": 2590
     },
     "docs/tv3/v2/fixtures/fx6_paper.json": {
-      "sha256": "f03706b101aef9b805252e0d1daa0a90b43e63db89e8d429fa24fb3f61d9e949",
-      "bytes": 3525
+      "sha256": "63801e8a64d1212211e744aa0007028c785b95cc7e5088b9d5953f988937ea80",
+      "bytes": 3756
     },
     "docs/tv3/v2/fixtures/fx7_alerts.json": {
       "sha256": "ffc96a89d64ca2deb2fa53f6ba5fe2cb9b0a3882e0016b66a4350f01f7231f45",
@@ -61,10 +65,6 @@
   "commands": {
     "oracle_v2_clean_windows": {
       "command": "python docs/tv3/v2/oracle.py",
-      "exit": 0
-    },
-    "oracle_v2_git_export": {
-      "command": "python oracle.py (git archive export)",
       "exit": 0
     },
     "oracle_v1": {
@@ -79,22 +79,13 @@
       "command": "git diff --check",
       "exit": 0
     },
-    "negative_test": {
-      "command": "modify one answer in a copy; python docs/tv3/v2/oracle.py",
-      "exit": 1
-    },
     "manifest_verification": {
-      "command": "verify 13 manifest entries by canonical SHA-256 and canonical size",
-      "result": "13/13 PASS"
+      "command": "verify manifest entries by canonical SHA-256 and canonical size",
+      "result": "14/14 PASS"
     },
     "demo_flow": {
-      "status": "pass",
-      "command": "deploy/demo-flow.ps1 -BaseUrl https://localhost:19443",
-      "project": "t24imp3",
-      "code_sha": "e0dfe2d94935501e40a79b9c263e0f32b0421674",
-      "result": "67/67 PASS",
-      "exit": 0,
-      "note": "Docker API available again; later docs-only commit does not change application code"
+      "status": "pending",
+      "note": "run on committed candidate with isolated QA stack"
     }
   },
   "secrets": "no secrets, cookies, CSRF or API keys in this manifest or fixtures"

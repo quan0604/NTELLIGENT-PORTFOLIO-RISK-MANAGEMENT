@@ -16,17 +16,18 @@ python docs/tv3/t18/oracle.py          # oracle v1, giữ nguyên
 
 | Mã | Input | Đáp án chính |
 |---|---|---|
-| FX-1 | `fx1_fees_tax.json` | cash 86.932.500; realized 1.955.000; NAV 104.932.500 |
+| FX-1 | `fx1_fees_tax.json` | cash 86.932.500; realized 1.955.000; NAV 104.932.500; average cost 25.037,5000 |
 | FX-2 | `fx2_stock_dividend.json` | qty 1.000; basis 16.024.000; realized 1.480.250 |
-| FX-3 | `fx3_nav_fx.json` | NAV D2 271.950.000; TWR 7,07%; D8 missing_fx; `primary`: carry-forward khi sàn nghỉ, missing khi sàn mở thiếu giá |
+| FX-3 | `fx3_nav_fx.json` | NAV D2 271.950.000; TWR 7,07%; D8 missing_fx; `primary`: carry-forward khi sàn nghỉ, missing khi sàn mở thiếu giá; tuổi FX 5 ngày ok, 6 ngày missing_fx |
 | FX-4 | `fx4_import.json`, `fx4_import.csv` | 30 dòng; 25 hợp lệ; 5 lỗi; reimport 0 |
 | FX-5 | `fx5_benchmark.json` | beta 1,20; TE 0,03549648; IR 0,14198591; flat/short đúng trạng thái |
-| FX-6 | `fx6_paper.json` | hạng B → C → A; A2 insufficient_cash; B2 invalid_lot_size |
+| FX-6 | `fx6_paper.json` | hạng B → C → A; TWR/MDD dạng tỷ lệ; B2 150 cổ phiếu bị `invalid_lot_size`; A2 insufficient_cash |
 | FX-7 | `fx7_alerts.json` | 8 ca bật; W-OVER lặp 03/11 bị cooldown; 04/11 bật lại |
 
 ## Liên kết
 
 - [Đặc tả nghiệp vụ v2](../../../Ke_hoach_v2/02_Dac_ta_nghiep_vu_v2.md)
+- [Hồ sơ 16 · Nguồn quy chế HOSE/HNX/UPCoM](ho-so-16-nguon-quy-che.md)
 - [Lời giải tay](hand-calculations.md)
 - [Đáp án máy đọc](fixtures/answers_v2.json)
 - [Manifest bằng chứng](evidence-manifest.json)

@@ -97,6 +97,16 @@
       }
     ]
   },
+  "fx_staleness_cases": [
+    {
+      "id": "age_5_days",
+      "valuation_date": "2026-11-08"
+    },
+    {
+      "id": "age_6_days",
+      "valuation_date": "2026-11-09"
+    }
+  ],
   "calendar_primary_cases": [
     {
       "id": "one_exchange",

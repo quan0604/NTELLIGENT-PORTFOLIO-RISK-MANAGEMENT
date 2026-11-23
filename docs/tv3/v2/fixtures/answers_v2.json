@@ -10,6 +10,9 @@
         "tax": "0"
       },
       "final": {
+        "average_cost": {
+          "ABC": "25037.5000"
+        },
         "cash": "86932500",
         "cost_basis": {
           "ABC": "15022500"
@@ -174,6 +177,34 @@
         "reason": "missing_fx",
         "status": "missing_fx"
       },
+      "fx_staleness": [
+        {
+          "age_days": 5,
+          "id": "age_5_days",
+          "missing_fx": [],
+          "rate_date": "2026-11-03",
+          "reason": null,
+          "status": "ok",
+          "usd_vnd": "25900.0000",
+          "valuation_date": "2026-11-08"
+        },
+        {
+          "age_days": 6,
+          "id": "age_6_days",
+          "missing_fx": [
+            {
+              "base": "USD",
+              "date": "2026-11-09",
+              "quote": "VND"
+            }
+          ],
+          "rate_date": "2026-11-03",
+          "reason": "missing_fx",
+          "status": "missing_fx",
+          "usd_vnd": null,
+          "valuation_date": "2026-11-09"
+        }
+      ],
       "navs": {
         "2026-11-02": {
           "cash_usd": "5000.00",
@@ -313,6 +344,17 @@
       }
     },
     "FX-6": {
+      "lot_rule": {
+        "allow_odd_lot": false,
+        "example_150": {
+          "order_id": "B2",
+          "quantity": "150",
+          "reason": "invalid_lot_size",
+          "status": "rejected"
+        },
+        "rule": "quantity > 0 and quantity % lot_size == 0",
+        "size": 100
+      },
       "ranking": [
         "B",
         "C",
@@ -750,11 +792,11 @@
   "files": {
     "fx1_fees_tax.json": "fc21a7ba8185788ca0a4f3ac88a99310bc6b6f5bcf5e239ba59d9ace92f03487",
     "fx2_stock_dividend.json": "62b63cf23b20b2f92107591c4c30b588a61a4d22e21bacb226dd52593f4e3878",
-    "fx3_nav_fx.json": "72ed5d858555ab7e16f59141009b66a047bf1f02e39043eb5ae1c2cb5b70ae42",
+    "fx3_nav_fx.json": "970f55e7f5dff53c2bddedb4492fd370b4e5a234e0f2548a1e20479078afebae",
     "fx4_import.csv": "6a48edd44d7cc0e2a49956026b961798e60bc069d3f8e1d3d45382106f4bf224",
     "fx4_import.json": "f042bf3cdb496997ac498df7b39bebddb227dc2fa2e3c2315e811e1ffa4134f5",
     "fx5_benchmark.json": "bfaf8ea2813eb9787c3ce4edd8d2a38d501c8eefd5616b64605f015658ca7f8c",
-    "fx6_paper.json": "f03706b101aef9b805252e0d1daa0a90b43e63db89e8d429fa24fb3f61d9e949",
+    "fx6_paper.json": "63801e8a64d1212211e744aa0007028c785b95cc7e5088b9d5953f988937ea80",
     "fx7_alerts.json": "ffc96a89d64ca2deb2fa53f6ba5fe2cb9b0a3882e0016b66a4350f01f7231f45"
   },
   "version": "2.0"

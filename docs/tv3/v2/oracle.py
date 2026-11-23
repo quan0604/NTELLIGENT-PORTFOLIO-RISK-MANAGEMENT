@@ -213,10 +213,16 @@ def fx1(case: dict) -> dict:
     result = replay_vn(case)
     buy = result["transactions"][1]
     sell = result["transactions"][2]
+    final = dict(result["final"])
+    final["average_cost"] = {
+        symbol: q(D(final["cost_basis"][symbol]) / D(final["quantity"][symbol]), 4)
+        for symbol in final["quantity"]
+        if D(final["quantity"][symbol]) > ZERO
+    }
     return {
         "buy": {key: buy.get(key) for key in ("gross", "fee", "tax", "cash", "quantity_after", "cost_basis")},
         "sell": {key: sell.get(key) for key in ("gross", "fee", "tax", "net", "released_basis", "realized", "cash", "quantity_after", "cost_basis")},
-        "final": result["final"],
+        "final": final,
     }
 
 
@@ -322,6 +328,29 @@ def calendar_primary_result(item: dict) -> dict:
     return result
 
 
+def fx_staleness(case: dict) -> list[dict]:
+    rates = [(D(item["rate"]), item["base"] + "/" + item["quote"], date.fromisoformat(item["date"])) for item in case["fx_rates"]]
+    result = []
+    for item in case.get("fx_staleness_cases", []):
+        valuation = date.fromisoformat(item["valuation_date"])
+        rate, rate_day = rate_for(rates, valuation, case["fx_max_staleness_days"])
+        age = (valuation - rate_day).days
+        missing = [] if rate is not None else [
+            {"base": "USD", "quote": "VND", "date": valuation.isoformat()}
+        ]
+        result.append({
+            "id": item["id"],
+            "rate_date": rate_day.isoformat(),
+            "valuation_date": valuation.isoformat(),
+            "age_days": age,
+            "status": "ok" if rate is not None else "missing_fx",
+            "reason": None if rate is not None else "missing_fx",
+            "usd_vnd": q(rate, 4) if rate is not None else None,
+            "missing_fx": missing,
+        })
+    return result
+
+
 def fx3(case: dict) -> dict:
     sessions = [date.fromisoformat(item) for item in case["sessions"]]
     prices = {(item["symbol"], date.fromisoformat(item["date"])): D(item["close"]) for item in case["prices"]}
@@ -395,6 +424,7 @@ def fx3(case: dict) -> dict:
     return {
         "navs": navs,
         "calendar_primary": calendar,
+        "fx_staleness": fx_staleness(case),
         "twr_d2": q(twr, 8),
         "twr_d2_display": pct(twr),
         "d2": {
@@ -613,7 +643,22 @@ def fx6(case: dict) -> dict:
         users[name] = {"orders": orders_out, "navs": navs, "twr": q(twr, 8),
                        "twr_display": pct(twr), "mdd": q(mdd, 8), "mdd_display": pct(mdd)}
     ranking = sorted(users, key=lambda user: (-D(users[user]["twr"]), D(users[user]["mdd"]), user))
-    return {"users": users, "ranking": ranking}
+    invalid_lot = next(order for order in users["B"]["orders"] if order["id"] == "B2")
+    return {
+        "users": users,
+        "ranking": ranking,
+        "lot_rule": {
+            "size": lot,
+            "allow_odd_lot": False,
+            "rule": "quantity > 0 and quantity % lot_size == 0",
+            "example_150": {
+                "order_id": invalid_lot["id"],
+                "quantity": invalid_lot["quantity"],
+                "status": invalid_lot["status"],
+                "reason": invalid_lot["reason"],
+            },
+        },
+    }
 
 
 def fire(kind: str, threshold: Decimal, value) -> bool:

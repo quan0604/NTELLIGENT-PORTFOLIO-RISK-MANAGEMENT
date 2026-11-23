@@ -57,7 +57,7 @@ Các con số bên dưới là **giá trị cấu hình mặc định cho demo**
 ### 1.2 Lô và bước giá
 
 - **Lô chẵn:** HOSE mặc định lô 100. HNX và UPCoM cho phép lô 100.
-- **Lô lẻ:** cho phép số lượng 1–99 khi bật cờ `allow_odd_lot` theo sàn. Mặc định **cho phép**, vì người dùng nhập sổ thực tế đã khớp.
+- **Lô lẻ:** chỉ áp cho **sổ giao dịch thật**, cho phép số lượng 1–99 khi bật cờ `allow_odd_lot` theo sàn. Mặc định **cho phép**, vì người dùng nhập sổ thực tế đã khớp. Lệnh giấy **không** dùng cờ này; xem quy tắc lô lệnh giấy tại mục 5.
 - **Bước giá:** **không chặn** khi ghi sổ thật, vì giá đã khớp tại sàn. **Có kiểm** khi đặt lệnh giấy (mục 5).
   - HOSE: 10 / 50 / 100 đồng theo vùng giá.
   - HNX và UPCoM: 100 đồng.
@@ -72,7 +72,7 @@ Các con số bên dưới là **giá trị cấu hình mặc định cho demo**
 
 UPCoM không có MIC riêng: ISO 10383 ghi `XHNX` là segment “HANOI STOCK EXCHANGE (UNLISTED PUBLIC COMPANY TRADING PLATFORM)” thuộc operating MIC `HSTC`. Vì vậy API dùng `exchange_mic=HSTC` + `board=XHNX`; không dùng `UPCOM` như một MIC.
 
-**Nguồn quy chế:** QĐ **22/QĐ-HĐTV ngày 16/03/2026** áp dụng cho HOSE và HNX; lô, bước giá, biên độ đối chiếu **Điều 29–31** và phụ lục tương ứng của từng sàn. QĐ **23/QĐ-HĐTV ngày 18/03/2026** áp dụng cho UPCoM; đối chiếu **Điều 17–19** và phụ lục UPCoM. Hai quyết định lần lượt có hiệu lực **16/03/2026** và **18/03/2026**; nguồn tra cứu [TVPL QĐ 22/2026](https://thuvienphapluat.vn/van-ban/Chung-khoan/Quyet-dinh-22-QD-HDTV-2026-Quy-che-Niem-yet-va-giao-dich-chung-khoan-niem-yet-699119.aspx) và [TVPL QĐ 23/2026](https://thuvienphapluat.vn/van-ban/Chung-khoan/Quyet-dinh-23-QD-HDTV-2026-Quy-che-Dang-ky-va-quan-ly-giao-dich-chung-khoan-chua-niem-yet-699113.aspx), truy cập 23/11/2026. Khi văn bản thay đổi, cập nhật `lot_size`, `tick_rules`, `price_band` theo `effective_from`.
+**Nguồn quy chế:** QĐ **22/QĐ-HĐTV ngày 16/03/2026** áp dụng cho HOSE và HNX; lô, bước giá, biên độ đối chiếu **Điều 29–31** và phụ lục tương ứng của từng sàn. QĐ **23/QĐ-HĐTV ngày 18/03/2026** áp dụng cho UPCoM; đối chiếu **Điều 17–19** và phụ lục UPCoM. Hai quyết định lần lượt có hiệu lực **16/03/2026** và **18/03/2026**; nguồn tra cứu [TVPL QĐ 22/2026](https://thuvienphapluat.vn/van-ban/Chung-khoan/Quyet-dinh-22-QD-HDTV-2026-Quy-che-Niem-yet-va-giao-dich-chung-khoan-niem-yet-699119.aspx) và [TVPL QĐ 23/2026](https://thuvienphapluat.vn/van-ban/Chung-khoan/Quyet-dinh-23-QD-HDTV-2026-Quy-che-Dang-ky-va-quan-ly-giao-dich-chung-khoan-chua-niem-yet-699113.aspx), truy cập 23/11/2026. Bản đối chiếu điều khoản và phụ lục để TV2 kiểm nằm tại [hồ sơ 16](../docs/tv3/v2/ho-so-16-nguon-quy-che.md). Khi văn bản thay đổi, cập nhật `lot_size`, `tick_rules`, `price_band` theo `effective_from`.
 
 ### 1.3 Phí, thuế và giá vốn [FX-1]
 
@@ -91,6 +91,7 @@ UPCoM không có MIC riêng: ISO 10383 ghi `XHNX` là segment “HANOI STOCK EXC
   - Bán 400 cổ phiếu giá 30.000 VND: giá trị 12.000.000; phí 18.000; thuế 12.000; thu ròng 11.970.000.
   - Giá vốn phần bán = 25.037.500 × 400 / 1.000 = 10.015.000.
   - Lãi đã thực hiện = **1.955.000 VND**. Tiền còn **86.932.500**. Còn 600 cổ phiếu.
+  - Giá vốn bình quân = `25.037.500 / 1.000 = 25.037,5000` sau mua; sau bán `15.022.500 / 600 = 25.037,5000`. Đây là giá trị `ABC.average_cost` trong §12, không làm tròn lại thành số nguyên.
 - **Ngày thanh toán T+2:** chỉ hiển thị thông tin "ngày tiền/chứng khoán về". Sổ và NAV vẫn tính theo ngày giao dịch, giữ đúng v1.
 
 ### 1.4 Sự kiện doanh nghiệp (mức tối thiểu cho v2)
@@ -201,7 +202,7 @@ NAV_base(t) = Σ_ccy cash[ccy](t) × FX(ccy→base, t) + Σ_asset qty × price(t
   - Lệnh **khớp theo giá đóng cửa** của phiên D, nếu lệnh đặt trước giờ đóng cửa của sàn theo múi giờ sàn. Đặt sau giờ đó thì khớp ở phiên kế tiếp.
   - Không có khớp một phần, không có lệnh giới hạn ở v2.
 - **Kiểm khi khớp:**
-  - đúng lô (mục 1.2);
+  - **đúng lô lệnh giấy:** dùng `lot_size` của sàn (HOSE/HNX/UPCoM = 100). `quantity` phải là số dương và là bội số của `lot_size`; **không** áp `allow_odd_lot` của sổ thật, **không** làm tròn lên/xuống. Ví dụ `150` bị `rejected/invalid_lot_size`, không khớp 100 hay 200.
   - đủ tiền hoặc đủ số lượng (lỗi như v1);
   - giá đóng cửa có sẵn; nếu không thì lệnh `pending` đến khi có giá, quá 3 phiên thì `rejected/missing_prices`.
   - Phí và thuế theo `fee_schedules` mặc định của nhóm.
@@ -209,8 +210,9 @@ NAV_base(t) = Σ_ccy cash[ccy](t) × FX(ccy→base, t) + Σ_asset qty × price(t
 - **Bảng xếp hạng nhóm:**
   - Xếp theo TWR từ `start_date` đến `as_of`. Hoà thì xếp theo MDD nhỏ hơn, rồi theo thời điểm tham gia.
   - Hiển thị: hạng, tên hiển thị, TWR, MDD, số giao dịch.
+  - TWR và MDD trong `answers_v2.json` lưu dạng **tỷ lệ** (decimal, ví dụ `0.00121595`); API/UI hiển thị **phần trăm** 2 chữ số (`0.12%`). Không nhân 100 lần thứ hai.
   - **Không hiển thị** nắm giữ của người khác.
-- **Fixture [FX-6]:** nhóm 3 người, 10 phiên. Mỗi người 3–5 lệnh, có 1 lệnh đặt sau giờ đóng cửa, 1 lệnh sai lô, 1 lệnh thiếu tiền. Đáp án: giá khớp, phí, thuế, TWR từng người và thứ hạng.
+- **Fixture [FX-6]:** nhóm 3 người, 10 phiên. Mỗi người 3–5 lệnh, có 1 lệnh đặt sau giờ đóng cửa, 1 lệnh sai lô, 1 lệnh thiếu tiền. Đáp án: giá khớp, phí, thuế, TWR/MDD dạng tỷ lệ, TWR/MDD hiển thị percent và thứ hạng. Ca sai lô là B2 mua **150** cổ phiếu ngày `2026-11-04`, bị `invalid_lot_size` vì `150 % 100 = 50`.
 
 ## 6. E5 · Cảnh báo [FX-7]
 
@@ -307,10 +309,10 @@ Các số dưới đây lấy từ `answers_v2.json`; T23 phải dùng đúng d�
 
 | Ca | Endpoint/khối | Trường | Giá trị |
 |---|---|---|---|
-| FX-1 | `/holdings` | `cash[VND]`, `ABC.quantity`, `ABC.average_cost`, `ABC.cost_basis` | `86932500`, `600`, `25037.5000`, `15022500` |
+| FX-1 | `/holdings` | `cash[VND]`, `ABC.quantity`, `ABC.average_cost`, `ABC.cost_basis` | `86932500`, `600.000000`, `25037.5000`, `15022500` |
 | FX-1 | `/performance` hoặc realized | `realized_pnl`, `fee_total`, `tax_total` | `1955000`, `55500`, `12000` |
 | FX-1 | `/valuation` | `nav`, `positions_value`, `unrealized_pnl` | `104932500`, `18000000`, `2977500` |
-| FX-2 | `/holdings` | `XYZ.quantity`, `XYZ.average_cost`, `XYZ.cost_basis` | `1000`, `16024.0000`, `16024000` |
+| FX-2 | `/holdings` | `XYZ.quantity`, `XYZ.average_cost`, `XYZ.cost_basis` | `1000.000000`, `16024.0000`, `16024000` |
 | FX-2 | `/valuation` | `cash[VND]`, `nav`, `realized_pnl` | `35456250`, `57456250`, `1480250` |
 | FX-3 | `/valuation?as_of=2026-11-03` | `nav`, `unrealized_price_gain_base`, `unrealized_fx_gain_base` | `271950000`, `12950000`, `2500000` |
 | FX-3 | `/valuation?as_of=2026-11-11` | `nav`, `data_status`, `data_reason`, `missing_fx` | `null`, `missing_fx`, `missing_fx`, `[{USD,VND,2026-11-11}]` |
@@ -320,9 +322,13 @@ Các số dưới đây lấy từ `answers_v2.json`; T23 phải dùng đúng d�
 | FX-5 | `/benchmark?code=VNINDEX` | `beta`, `alpha`, `tracking_error`, `information_ratio`, `excess_return` | `1.2000`, `0.00504000`, `0.03549648`, `0.14198591`, `-0.00003996` |
 | FX-5 | ca phẳng | `beta`, `tracking_error`, `information_ratio` | beta `null/undefined/zero_variance`; tracking_error `0.00000000/ok`; information_ratio `null/undefined/zero_variance` |
 | FX-5 | ca 19 cặp | `status`, `reason`, `observations` | `insufficient_data`, `insufficient_observations`, `19` |
-| FX-6 | `/paper-groups/{id}/leaderboard` | hạng/TWR/MDD | B `0.00121595`; C `0.00071480`; A `0.00065811` |
-| FX-6 | `/paper-orders` | A1/A3/A4 fill; A2 reject; B2 reject | `10000`, `10400`, `10600`; `insufficient_cash`; `invalid_lot_size` |
+| FX-6 | `/paper-groups/{id}/leaderboard` | hạng; TWR/MDD dạng tỷ lệ; TWR/MDD hiển thị percent | hạng B, C, A; TWR `0.00121595/0.00071480/0.00065811`; MDD `0.00003030/0.00001530/0.00001589`; hiển thị TWR `0.12/0.07/0.07`, MDD `0.00/0.00/0.00` (`unit=percent`) |
+| FX-6 | `/paper-orders` | A1/A3/A4 fill; A2 reject; B2 reject | `10000`, `10400`, `10600`; `insufficient_cash`; `invalid_lot_size` (150 cổ phiếu, không làm tròn lô) |
 | FX-7 | `/alert-rules/{id}/events` | ca bật | W-OVER, DD-EQ, DD-OVER, P-EQ, P-OVER, M-YES, S-PART, S-FAIL; W-OVER lặp 03/11 bị cooldown; W-OVER 04/11 bật lại |
+
+**Quy ước đơn vị của bảng:** `quantity` là chuỗi 6 chữ số thập phân; giá 4; VND 0; TWR/MDD trong `answers_v2.json` là **tỷ lệ** (decimal), còn trường `*_display`/`unit=percent` là phần trăm 2 chữ số. Không nhân 100 lần thứ hai.
+
+**Tuổi tỷ giá:** hai ca `fx_staleness` của FX-3 kiểm tra `USD/VND` có bản ghi gần nhất `2026-11-03` = `25900`: ngày `2026-11-08` là **5 ngày lịch**, còn hợp lệ (`status=ok`, `usd_vnd=25900.0000`); ngày `2026-11-09` là **6 ngày lịch**, trả `missing_fx` với cặp `USD/VND/2026-11-09`. Đây là ca kiểm tra tuổi tỷ giá, không phải valuation đầy đủ vì FX-3 chỉ có close XYZ ở `2026-11-02`, `2026-11-03`, `2026-11-11`.
 
 ## 13. CA trước V1
 
