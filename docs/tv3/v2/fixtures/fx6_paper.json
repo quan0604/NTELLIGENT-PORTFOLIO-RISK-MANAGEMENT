@@ -25,7 +25,10 @@
   "asset": {
     "symbol": "ABC",
     "exchange": "XSTC",
-    "lot_size": 100
+    "lot_size": 100,
+    "timezone": "Asia/Ho_Chi_Minh",
+    "close_time": "14:45",
+    "close_time_basis": "Mốc mô phỏng theo thời điểm xác định giá đóng cửa tại phụ lục HOSE của QĐ 22/QĐ-HĐTV ngày 16/03/2026"
   },
   "prices": [
     {
@@ -185,7 +188,12 @@
       "B",
       "C",
       "A"
-    ]
+    ],
+    "filled_counts": {
+      "A": 3,
+      "B": 3,
+      "C": 4
+    }
   },
   "paper_order_lot": {
     "size": 100,
@@ -197,5 +205,43 @@
       "status": "rejected",
       "reason": "invalid_lot_size"
     }
-  }
+  },
+  "boundary_cases": [
+    {
+      "id": "at_14_44",
+      "date": "2026-11-03",
+      "time": "14:44",
+      "side": "buy",
+      "quantity": "100",
+      "expected": {
+        "fill_session": "2026-11-03",
+        "fill_price": "10100",
+        "rule": "current_session"
+      }
+    },
+    {
+      "id": "at_14_45",
+      "date": "2026-11-03",
+      "time": "14:45",
+      "side": "buy",
+      "quantity": "100",
+      "expected": {
+        "fill_session": "2026-11-04",
+        "fill_price": "10200",
+        "rule": "next_session"
+      }
+    },
+    {
+      "id": "at_14_46",
+      "date": "2026-11-03",
+      "time": "14:46",
+      "side": "buy",
+      "quantity": "100",
+      "expected": {
+        "fill_session": "2026-11-04",
+        "fill_price": "10200",
+        "rule": "next_session"
+      }
+    }
+  ]
 }

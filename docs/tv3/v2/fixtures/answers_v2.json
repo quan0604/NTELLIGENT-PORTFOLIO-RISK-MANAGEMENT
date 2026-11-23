@@ -344,6 +344,56 @@
       }
     },
     "FX-6": {
+      "boundary_cases": [
+        {
+          "close_time": "14:45",
+          "date": "2026-11-03",
+          "fill_price": "10100",
+          "fill_session": "2026-11-03",
+          "id": "at_14_44",
+          "reason": null,
+          "rule": "current_session",
+          "status": "filled",
+          "time": "14:44",
+          "timezone": "Asia/Ho_Chi_Minh"
+        },
+        {
+          "close_time": "14:45",
+          "date": "2026-11-03",
+          "fill_price": "10200",
+          "fill_session": "2026-11-04",
+          "id": "at_14_45",
+          "reason": null,
+          "rule": "next_session",
+          "status": "filled",
+          "time": "14:45",
+          "timezone": "Asia/Ho_Chi_Minh"
+        },
+        {
+          "close_time": "14:45",
+          "date": "2026-11-03",
+          "fill_price": "10200",
+          "fill_session": "2026-11-04",
+          "id": "at_14_46",
+          "reason": null,
+          "rule": "next_session",
+          "status": "filled",
+          "time": "14:46",
+          "timezone": "Asia/Ho_Chi_Minh"
+        }
+      ],
+      "cutoff_rule": {
+        "basis": "Mốc mô phỏng theo thời điểm xác định giá đóng cửa tại phụ lục HOSE của QĐ 22/QĐ-HĐTV ngày 16/03/2026",
+        "close_time": "14:45",
+        "exchange": "XSTC",
+        "rule": "order_time < close_time -> current session; order_time >= close_time -> next session",
+        "timezone": "Asia/Ho_Chi_Minh"
+      },
+      "filled_counts": {
+        "A": 3,
+        "B": 3,
+        "C": 4
+      },
       "lot_rule": {
         "allow_odd_lot": false,
         "example_150": {
@@ -796,7 +846,7 @@
     "fx4_import.csv": "6a48edd44d7cc0e2a49956026b961798e60bc069d3f8e1d3d45382106f4bf224",
     "fx4_import.json": "f042bf3cdb496997ac498df7b39bebddb227dc2fa2e3c2315e811e1ffa4134f5",
     "fx5_benchmark.json": "bfaf8ea2813eb9787c3ce4edd8d2a38d501c8eefd5616b64605f015658ca7f8c",
-    "fx6_paper.json": "63801e8a64d1212211e744aa0007028c785b95cc7e5088b9d5953f988937ea80",
+    "fx6_paper.json": "050667fd86c9088e6811eb20ac89652b32d29290b6c9a41768566612d960e3fe",
     "fx7_alerts.json": "ffc96a89d64ca2deb2fa53f6ba5fe2cb9b0a3882e0016b66a4350f01f7231f45"
   },
   "version": "2.0"

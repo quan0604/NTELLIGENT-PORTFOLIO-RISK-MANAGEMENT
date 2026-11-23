@@ -199,7 +199,8 @@ NAV_base(t) = Σ_ccy cash[ccy](t) × FX(ccy→base, t) + Σ_asset qty × price(t
   - Danh mục giấy **không** gộp vào tổng tài sản thật của người dùng.
 - **Lệnh:**
   - Người dùng đặt lệnh mua/bán theo số lượng vào ngày D.
-  - Lệnh **khớp theo giá đóng cửa** của phiên D, nếu lệnh đặt trước giờ đóng cửa của sàn theo múi giờ sàn. Đặt sau giờ đó thì khớp ở phiên kế tiếp.
+  - Lệnh **khớp theo giá đóng cửa** của phiên D nếu đặt **trước cutoff**; đặt **bằng hoặc sau cutoff** thì khớp ở phiên giao dịch kế tiếp theo lịch fixture. Cutoff của XSTC trong FX-6 là `14:45`, múi giờ `Asia/Ho_Chi_Minh`. Đây là **mốc mô phỏng** theo thời điểm xác định giá đóng cửa tại phụ lục HOSE của QĐ 22/QĐ-HĐTV ngày 16/03/2026, không phải giờ giao dịch thật. Oracle đọc `timezone` và `close_time` từ fixture, không hard-code `15:00`.
+  - Ba ca biên độc lập với bảng xếp hạng: `14:44` khớp close phiên hiện tại; `14:45` và `14:46` khớp close phiên kế tiếp. Ca biên không cộng vào NAV/TWR/MDD hay thứ hạng.
   - Không có khớp một phần, không có lệnh giới hạn ở v2.
 - **Kiểm khi khớp:**
   - **đúng lô lệnh giấy:** dùng `lot_size` của sàn (HOSE/HNX/UPCoM = 100). `quantity` phải là số dương và là bội số của `lot_size`; **không** áp `allow_odd_lot` của sổ thật, **không** làm tròn lên/xuống. Ví dụ `150` bị `rejected/invalid_lot_size`, không khớp 100 hay 200.
@@ -212,7 +213,7 @@ NAV_base(t) = Σ_ccy cash[ccy](t) × FX(ccy→base, t) + Σ_asset qty × price(t
   - Hiển thị: hạng, tên hiển thị, TWR, MDD, số giao dịch.
   - TWR và MDD trong `answers_v2.json` lưu dạng **tỷ lệ** (decimal, ví dụ `0.00121595`); API/UI hiển thị **phần trăm** 2 chữ số (`0.12%`). Không nhân 100 lần thứ hai.
   - **Không hiển thị** nắm giữ của người khác.
-- **Fixture [FX-6]:** nhóm 3 người, 10 phiên. Mỗi người 3–5 lệnh, có 1 lệnh đặt sau giờ đóng cửa, 1 lệnh sai lô, 1 lệnh thiếu tiền. Đáp án: giá khớp, phí, thuế, TWR/MDD dạng tỷ lệ, TWR/MDD hiển thị percent và thứ hạng. Ca sai lô là B2 mua **150** cổ phiếu ngày `2026-11-04`, bị `invalid_lot_size` vì `150 % 100 = 50`.
+- **Fixture [FX-6]:** nhóm 3 người, 10 phiên. Mỗi người 3–5 lệnh, có 1 lệnh đặt sau cutoff, 1 lệnh sai lô, 1 lệnh thiếu tiền. Đáp án: giá khớp, phí, thuế, TWR/MDD dạng tỷ lệ, TWR/MDD hiển thị percent, số lệnh khớp **A/B/C = 3/3/4** và thứ hạng **B → C → A**. Ca sai lô là B2 mua **150** cổ phiếu ngày `2026-11-04`, bị `invalid_lot_size` vì `150 % 100 = 50`. Ba ca biên `14:44/14:45/14:46` ngày `2026-11-03` trả lần lượt `11/03@10100`, `11/04@10200`, `11/04@10200`, tách khỏi bảng xếp hạng.
 
 ## 6. E5 · Cảnh báo [FX-7]
 
@@ -322,11 +323,14 @@ Các số dưới đây lấy từ `answers_v2.json`; T23 phải dùng đúng d�
 | FX-5 | `/benchmark?code=VNINDEX` | `beta`, `alpha`, `tracking_error`, `information_ratio`, `excess_return` | `1.2000`, `0.00504000`, `0.03549648`, `0.14198591`, `-0.00003996` |
 | FX-5 | ca phẳng | `beta`, `tracking_error`, `information_ratio` | beta `null/undefined/zero_variance`; tracking_error `0.00000000/ok`; information_ratio `null/undefined/zero_variance` |
 | FX-5 | ca 19 cặp | `status`, `reason`, `observations` | `insufficient_data`, `insufficient_observations`, `19` |
-| FX-6 | `/paper-groups/{id}/leaderboard` | hạng; TWR/MDD dạng tỷ lệ; TWR/MDD hiển thị percent | hạng B, C, A; TWR `0.00121595/0.00071480/0.00065811`; MDD `0.00003030/0.00001530/0.00001589`; hiển thị TWR `0.12/0.07/0.07`, MDD `0.00/0.00/0.00` (`unit=percent`) |
+| FX-6 | `/paper-groups/{id}/leaderboard` | hạng; số lệnh khớp; TWR/MDD dạng tỷ lệ; TWR/MDD hiển thị percent | hạng B, C, A; số lệnh khớp A/B/C `3/3/4`; TWR `0.00121595/0.00071480/0.00065811`; MDD `0.00003030/0.00001530/0.00001589`; hiển thị TWR `0.12/0.07/0.07`, MDD `0.00/0.00/0.00` (`unit=percent`) |
 | FX-6 | `/paper-orders` | A1/A3/A4 fill; A2 reject; B2 reject | `10000`, `10400`, `10600`; `insufficient_cash`; `invalid_lot_size` (150 cổ phiếu, không làm tròn lô) |
+| FX-6 | `/paper-orders` ca biên cutoff | `timezone`, `close_time`, `fill_session`, `fill_price` | `Asia/Ho_Chi_Minh`, `14:45`; `14:44→11/03@10100`; `14:45→11/04@10200`; `14:46→11/04@10200` |
 | FX-7 | `/alert-rules/{id}/events` | ca bật | W-OVER, DD-EQ, DD-OVER, P-EQ, P-OVER, M-YES, S-PART, S-FAIL; W-OVER lặp 03/11 bị cooldown; W-OVER 04/11 bật lại |
 
 **Quy ước đơn vị của bảng:** `quantity` là chuỗi 6 chữ số thập phân; giá 4; VND 0; TWR/MDD trong `answers_v2.json` là **tỷ lệ** (decimal), còn trường `*_display`/`unit=percent` là phần trăm 2 chữ số. Không nhân 100 lần thứ hai.
+
+**Mapping cutoff FX-6 cho TV1/TV2:** XSTC dùng `timezone=Asia/Ho_Chi_Minh`, `close_time=14:45` (mốc mô phỏng theo phụ lục HOSE của QĐ 22/2026). So sánh giờ địa phương dạng `HH:MM`: `< 14:45` khớp close phiên hiện tại; `>= 14:45` khớp close phiên kế tiếp. Ba ca biên `14:44/14:45/14:46` ngày `2026-11-03` trả `11/03@10100`, `11/04@10200`, `11/04@10200`; không cộng vào NAV/TWR/MDD hay hạng A/B/C.
 
 **Tuổi tỷ giá:** hai ca `fx_staleness` của FX-3 kiểm tra `USD/VND` có bản ghi gần nhất `2026-11-03` = `25900`: ngày `2026-11-08` là **5 ngày lịch**, còn hợp lệ (`status=ok`, `usd_vnd=25900.0000`); ngày `2026-11-09` là **6 ngày lịch**, trả `missing_fx` với cặp `USD/VND/2026-11-09`. Đây là ca kiểm tra tuổi tỷ giá, không phải valuation đầy đủ vì FX-3 chỉ có close XYZ ở `2026-11-02`, `2026-11-03`, `2026-11-11`.
 

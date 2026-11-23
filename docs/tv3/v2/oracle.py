@@ -33,6 +33,10 @@ def D(value) -> Decimal:
     return Decimal(str(value))
 
 
+def clock(value: str):
+    return datetime.strptime(value, "%H:%M").time()
+
+
 def canonical(data) -> str:
     return json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
 
@@ -571,7 +575,10 @@ def fx6(case: dict) -> dict:
     prices = {date.fromisoformat(item["date"]): D(item["close"]) for item in case["prices"]}
     index = {day: i for i, day in enumerate(sessions)}
     schedule = case["fee_schedule"]
-    lot = int(case["asset"]["lot_size"])
+    asset = case["asset"]
+    lot = int(asset["lot_size"])
+    timezone = asset["timezone"]
+    close_time = clock(asset["close_time"])
     users = {}
     for name, orders in case["users"].items():
         cash = D(case["start_cash"])
@@ -580,9 +587,9 @@ def fx6(case: dict) -> dict:
         orders_out = []
         for order in orders:
             requested = date.fromisoformat(order["date"])
-            time = order["time"]
+            order_time = clock(order["time"])
             session = requested
-            if time > "15:00":
+            if order_time >= close_time:
                 session = sessions[index[requested] + 1] if index[requested] + 1 < len(sessions) else None
             if session is None or session not in prices:
                 orders_out.append({**order, "status": "rejected", "reason": "missing_prices"})
@@ -643,10 +650,63 @@ def fx6(case: dict) -> dict:
         users[name] = {"orders": orders_out, "navs": navs, "twr": q(twr, 8),
                        "twr_display": pct(twr), "mdd": q(mdd, 8), "mdd_display": pct(mdd)}
     ranking = sorted(users, key=lambda user: (-D(users[user]["twr"]), D(users[user]["mdd"]), user))
+    filled_counts = {
+        name: sum(1 for order in users[name]["orders"] if order["status"] == "filled")
+        for name in users
+    }
+    expected_counts = case.get("expect", {}).get("filled_counts")
+    if expected_counts is not None and filled_counts != expected_counts:
+        raise ValueError(f"{case['case']}: filled counts {filled_counts} != {expected_counts}")
+    expected_rank = case.get("expect", {}).get("rank_order")
+    if expected_rank is not None and ranking != expected_rank:
+        raise ValueError(f"{case['case']}: ranking {ranking} != {expected_rank}")
+
+    # Boundary cases are order-only checks; they do not enter the users' cash,
+    # NAV, TWR/MDD or ranking. Times are local wall-clock in the declared zone.
+    boundary = []
+    for item in case.get("boundary_cases", []):
+        requested = date.fromisoformat(item["date"])
+        order_time = clock(item["time"])
+        position = index[requested]
+        if order_time < close_time:
+            session = requested
+            rule = "current_session"
+        else:
+            session = sessions[position + 1] if position + 1 < len(sessions) else None
+            rule = "next_session"
+        price = prices.get(session) if session is not None else None
+        result = {
+            "id": item["id"],
+            "date": item["date"],
+            "time": item["time"],
+            "timezone": timezone,
+            "close_time": asset["close_time"],
+            "fill_session": session.isoformat() if session is not None else None,
+            "fill_price": q(price, 0) if price is not None else None,
+            "rule": rule,
+            "status": "filled" if price is not None else "rejected",
+            "reason": None if price is not None else "missing_prices",
+        }
+        expected = item.get("expected")
+        if expected is not None:
+            for key in ("fill_session", "fill_price", "rule"):
+                if result[key] != expected[key]:
+                    raise ValueError(f"{item['id']}: expected {key} does not match fixture")
+        boundary.append(result)
+
     invalid_lot = next(order for order in users["B"]["orders"] if order["id"] == "B2")
     return {
         "users": users,
         "ranking": ranking,
+        "filled_counts": filled_counts,
+        "cutoff_rule": {
+            "exchange": asset["exchange"],
+            "timezone": timezone,
+            "close_time": asset["close_time"],
+            "basis": asset["close_time_basis"],
+            "rule": "order_time < close_time -> current session; order_time >= close_time -> next session",
+        },
+        "boundary_cases": boundary,
         "lot_rule": {
             "size": lot,
             "allow_odd_lot": False,

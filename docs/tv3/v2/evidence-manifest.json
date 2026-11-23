@@ -1,25 +1,26 @@
 {
-  "task": "T24-IMP-4",
-  "base_sha": "52f90f02b0f536a9b25aac1990217f2888685570",
-  "qac_reference_tree": "d6f27f40b47dc05319c6347f8d0856e471c2a789",
+  "task": "T24-IMP-5",
+  "base_sha": "1117aa60f74bda3733d65076c94ecb87a343a25d",
+  "base_tree": "6cc9c02da6a7a97dff96d2d2e2169a09b5025e7d",
+  "t23_reference": "fe619a3",
   "hash_rule": "UTF-8 bytes with CRLF normalized to LF; size is canonical byte length",
   "hash_source": "Git blob content (LF), not the Windows checkout",
   "files": {
     "Ke_hoach_v2/02_Dac_ta_nghiep_vu_v2.md": {
-      "sha256": "c1412b967b0ef37a91cba82998555bfc3567b79688380bb2b91c9e12924c4963",
-      "bytes": 31790
+      "sha256": "311db4f34b35edb63b17e105c6d8f03b75054e022cc7475c8da8dd09cec4c35c",
+      "bytes": 33230
     },
     "docs/tv3/v2/README.md": {
-      "sha256": "0340260cecba586278920be42048ef7d794d5f776020c519b6bae180f0c2a729",
-      "bytes": 2562
+      "sha256": "9f5e9a02e80abaa501770e3e40f82618a4abec55e5edbb7f9b034c6682864dc2",
+      "bytes": 2657
     },
     "docs/tv3/v2/hand-calculations.md": {
-      "sha256": "75681d070262725bbb2d2725cc6e0a939b03b9275cd0cb2c77495554322342bf",
-      "bytes": 11878
+      "sha256": "038d3c128bc04608efdcf965eb21b49b103dd0ad17b468bb486b38e18ec3ec4e",
+      "bytes": 13446
     },
     "docs/tv3/v2/oracle.py": {
-      "sha256": "0780dbbc79e197294e9aaa866d7262c332873dc222f7de3d22657aa9bfccbbbe",
-      "bytes": 33084
+      "sha256": "dc3cbb8d72ae13f295079e73dd450b43be02f58ed3cc317c8e13a5179a1c268c",
+      "bytes": 35755
     },
     "docs/tv3/v2/ho-so-16-nguon-quy-che.md": {
       "sha256": "1acb22c157ad6f637218f0ccccc800c6afc3d6887b98f98a26c2aa487e5894c4",
@@ -34,8 +35,8 @@
       "bytes": 2277
     },
     "docs/tv3/v2/fixtures/answers_v2.json": {
-      "sha256": "5210f0594f3cebd83c0f1f705a6bf56b4d50e9d7e72fd5948dc7f78d4bc2692e",
-      "bytes": 21274
+      "sha256": "2fe25c7fbe05fdf198ed211c5b16f197a77a7bf36dbe3b45961ebc9a5f65dabd",
+      "bytes": 22813
     },
     "docs/tv3/v2/fixtures/fx1_fees_tax.json": {
       "sha256": "fc21a7ba8185788ca0a4f3ac88a99310bc6b6f5bcf5e239ba59d9ace92f03487",
@@ -62,8 +63,8 @@
       "bytes": 2590
     },
     "docs/tv3/v2/fixtures/fx6_paper.json": {
-      "sha256": "63801e8a64d1212211e744aa0007028c785b95cc7e5088b9d5953f988937ea80",
-      "bytes": 3756
+      "sha256": "050667fd86c9088e6811eb20ac89652b32d29290b6c9a41768566612d960e3fe",
+      "bytes": 4864
     },
     "docs/tv3/v2/fixtures/fx7_alerts.json": {
       "sha256": "ffc96a89d64ca2deb2fa53f6ba5fe2cb9b0a3882e0016b66a4350f01f7231f45",
@@ -83,30 +84,32 @@
       "command": "python ../docs/hop-dong/tinh_lai_rui_ro_t03.py (from backend/)",
       "exit": 0
     },
-    "diff_check": {
-      "command": "git diff --check",
-      "exit": 0
-    },
     "negative_test": {
-      "command": "modify FX-1 final cash in a copy; python oracle.py",
+      "command": "change FX-6 boundary fill price in a copy; python oracle.py",
       "exit": 1
     },
     "manifest_verification": {
       "command": "verify manifest entries by canonical SHA-256 and canonical size",
       "result": "16/16 PASS"
     },
+    "diff_check": {
+      "command": "git diff --check",
+      "exit": 0
+    },
+    "runtime_diff": {
+      "command": "git diff --quiet bf582943e9a00b044effbe19e0ca005d52ed5e15..1117aa60f74bda3733d65076c94ecb87a343a25d -- backend frontend deploy",
+      "exit": 0
+    },
     "demo_flow": {
       "status": "pass",
-      "command": "deploy/demo-flow.ps1 -BaseUrl https://localhost:19444 -Email qa.t24.imp4@example.com",
-      "project": "t24imp4",
       "code_sha": "bf582943e9a00b044effbe19e0ca005d52ed5e15",
-      "code_tree": "c8408fe8d3e06b4b69fa99c97c6d274423f27124",
       "result": "67/67 PASS",
       "exit": 0,
       "log": "docs/tv3/v2/demo-flow-67-bf58294.txt",
       "log_sha256": "76b3469dbefff83cccb065330affd434710be4b15cad2ad6566145d0a1745851",
-      "note": "final evidence commit changes only docs/manifest; backend/frontend/deploy unchanged"
+      "note": "not rerun for T24-IMP-5; only fixture, oracle and T24 docs changed, runtime diff exit 0"
     }
   },
+  "runtime_scope": "changed files are limited to docs/tv3/v2 fixture/oracle/T24 docs; backend, frontend, deploy, OpenAPI and tracker are unchanged",
   "secrets": "no secrets, cookies, CSRF values or API keys in this manifest, fixtures or demo-flow log"
 }

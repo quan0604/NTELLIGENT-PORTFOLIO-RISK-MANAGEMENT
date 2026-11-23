@@ -123,6 +123,8 @@ Portfolio: `p = 1,2b + e + 0,00002`, với `e` nhận 6 × (+0,001) và 6 × (�
 
 **Quy tắc lô lệnh giấy:** dùng `lot_size = 100` của ABC; `quantity` phải là bội số dương của 100. Không áp cờ `allow_odd_lot` của sổ thật và không làm tròn lên/xuống. Vì vậy `150` bị từ chối `invalid_lot_size`; `150` không được coi là 100 hay 200.
 
+**Giờ đóng cửa mô phỏng của XSTC:** `timezone = Asia/Ho_Chi_Minh`, `close_time = 14:45`. Đây là cutoff mô phỏng theo mốc xác định giá đóng cửa tại phụ lục HOSE của QĐ 22/QĐ-HĐTV ngày 16/03/2026, không phải giờ giao dịch thật. Quy tắc: đặt **trước 14:45** khớp close phiên hiện tại; đặt **bằng hoặc sau 14:45** chuyển sang phiên kế tiếp theo lịch fixture.
+
 1. A:
    - D1 mua 100 tại 10.000; phí 1.500; cash 98.998.500.
    - D4 mua 200.000: thiếu tiền → `insufficient_cash`.
@@ -138,6 +140,19 @@ Portfolio: `p = 1,2b + e + 0,00002`, với `e` nhận 6 × (+0,001) và 6 × (�
    - D8 bán 100 tại 10.700; D10 bán 100 tại 10.900; NAV cuối 100.071.480; TWR ratio `0,00071480` (hiển thị `0,07%`).
 4. Xếp hạng TWR: **B (0,00121595) → C (0,00071480) → A (0,00065811)**.
 5. MDD lưu dạng ratio: B `0,00003030`, C `0,00001530`, A `0,00001589`; hiển thị percent 2 chữ số là `0,00%` cho cả ba. TWR/MDD trong `answers_v2.json` là **tỷ lệ**, không phải phần trăm; trường `*_display` mới là percent.
+6. Hồi quy số lệnh khớp: A `3` (A1, A3, A4), B `3` (B1, B3, B4), C `4` (C1–C4); không đổi so với trước F5-05. Xếp hạng giữ **B → C → A**.
+
+### FX-6 · ba ca biên cutoff
+
+Ba ca này độc lập với ba tài khoản A/B/C, chỉ kiểm tra cách chọn phiên; không cộng vào NAV, TWR hay thứ hạng. Cùng đặt ngày `2026-11-03`, mua 100 ABC:
+
+| Ca | Giờ đặt | So với 14:45 | Phiên khớp | Giá đóng cửa | Cách tính |
+|---|---|---:|---|---:|---|
+| `at_14_44` | `14:44` | trước cutoff | `2026-11-03` | `10100` | `14:44 < 14:45` → phiên hiện tại; close 11/03 |
+| `at_14_45` | `14:45` | bằng cutoff | `2026-11-04` | `10200` | `14:45 >= 14:45` → phiên kế tiếp; close 11/04 |
+| `at_14_46` | `14:46` | sau cutoff | `2026-11-04` | `10200` | `14:46 >= 14:45` → phiên kế tiếp; close 11/04 |
+
+Kiểm tay: cả ba lệnh 100 cổ phiếu, đúng lô 100. Ca 14:44 có gross `100 × 10.100 = 1.010.000`; ca 14:45/14:46 có gross `100 × 10.200 = 1.020.000`. Oracle chỉ trả ngày/giá khớp cho ba ca này; không thêm lệnh vào tài khoản xếp hạng.
 
 ## FX-7 · cảnh báo
 

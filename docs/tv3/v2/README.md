@@ -21,7 +21,7 @@ python docs/tv3/t18/oracle.py          # oracle v1, giữ nguyên
 | FX-3 | `fx3_nav_fx.json` | NAV D2 271.950.000; TWR 7,07%; D8 missing_fx; `primary`: carry-forward khi sàn nghỉ, missing khi sàn mở thiếu giá; tuổi FX 5 ngày ok, 6 ngày missing_fx |
 | FX-4 | `fx4_import.json`, `fx4_import.csv` | 30 dòng; 25 hợp lệ; 5 lỗi; reimport 0 |
 | FX-5 | `fx5_benchmark.json` | beta 1,20; TE 0,03549648; IR 0,14198591; flat/short đúng trạng thái |
-| FX-6 | `fx6_paper.json` | hạng B → C → A; TWR/MDD dạng tỷ lệ; B2 150 cổ phiếu bị `invalid_lot_size`; A2 insufficient_cash |
+| FX-6 | `fx6_paper.json` | hạng B → C → A; A/B/C khớp 3/3/4; TWR/MDD dạng tỷ lệ; XSTC cutoff `14:45` (`Asia/Ho_Chi_Minh`), ba ca biên `14:44/14:45/14:46`; B2 150 cổ phiếu bị `invalid_lot_size`; A2 insufficient_cash |
 | FX-7 | `fx7_alerts.json` | 8 ca bật; W-OVER lặp 03/11 bị cooldown; 04/11 bật lại |
 
 ## Liên kết
