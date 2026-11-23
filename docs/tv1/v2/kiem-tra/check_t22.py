@@ -287,6 +287,9 @@ def main() -> int:
         check(matrix.count("| 1 · USD v1 rỗng") >= 1 and matrix.count("| 2 · USD v1 có giao dịch") >= 1
               and matrix.count("| 3 · Đa tiền tệ") >= 1, "Ma trận có đủ 3 ca đối chiếu cash")
         check("## 8. Đối chiếu" in matrix, "Ma trận có mục 8 đối chiếu sơ bộ T23/T24")
+        check("86d91de" in matrix and "5b8a9ec" in matrix, "Mục 8/12 dẫn đúng SHA T23 5b8a9ec và T24 86d91de")
+        check("order_time" in matrix and "cutoff_rule" in matrix and "14:45" in matrix, "Ma trận có cutoff FX-6")
+        check("## 10. Cần Leader chốt" in matrix and "MT-06-04" in matrix and "MT-09-01" in matrix, "Ma trận có mục 10 cần Leader chốt")
         inventory = DOCS / "kiem-tra" / "danh-sach-dong-cho.md"
         if inventory.is_file():
             inv_ids = set(re.findall(r"^\| (MT-\d{2}-\d{2}) \|", inventory.read_text(encoding="utf-8"), re.M))

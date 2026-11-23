@@ -259,6 +259,7 @@ Bước 3/4 Chế độ ghi          Bước 4/4 Kết quả
 ### SCR-V2-17 · Đặt lệnh giấy (mới)
 
 - Form: mã, mua/bán, số lượng; dự kiến lô hợp lệ, phí/thuế, **phiên sẽ khớp** (hôm nay hoặc phiên kế tiếp).
+- **Cutoff:** hiện `order_date` (ngày địa phương), `order_time` do máy chủ ghi (ISO 8601 có offset), `timezone`, `close_time` của sàn và nhãn `cutoff_rule` (`Trước cutoff`/`Sau cutoff`). XSTC mô phỏng `Asia/Ho_Chi_Minh`, cutoff `14:45`: 14:44 → phiên 03/11 giá 10100; 14:45 và 14:46 → phiên 04/11 giá 10200.
 - Danh sách lệnh: `pending` (chờ giá), `filled` (giá khớp, phiên), `rejected` (lý do: lô, thiếu tiền, thiếu giá).
 - Trạng thái: 422 lô/thiếu tiền, 409 nhóm đóng, pending quá 3 phiên → rejected/missing_prices.
 

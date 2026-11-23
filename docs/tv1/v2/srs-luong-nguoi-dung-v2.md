@@ -311,6 +311,13 @@ lệnh và bảng xếp hạng; không lộ nắm giữ của người khác.
 **Hậu điều kiện.** Lệnh và giao dịch liên kết (`transaction_id`); xếp hạng theo TWR, hòa xét MDD rồi thời điểm
 tham gia.
 
+**Cutoff FX-6 (T22-IMP-12).** `createPaperOrder` ghi `order_time` do **máy chủ** tạo khi chấp nhận lệnh (ISO 8601
+có offset, ví dụ `2026-11-03T14:44:00+07:00`), `order_date` là **ngày địa phương**; `timezone` (IANA, theo lịch
+sàn) và `close_time` (HH:MM, XSTC mô phỏng `14:45`) lấy từ lịch sàn; `cutoff_rule` = `current_session` khi đặt
+trước cutoff, `next_session` khi bằng hoặc sau cutoff. Ba ca XSTC `Asia/Ho_Chi_Minh` ngày 03/11/2026:
+14:44 → phiên 03/11 giá 10100 (`current_session`); 14:45 và 14:46 → phiên 04/11 giá 10200 (`next_session`).
+Trạng thái hợp đồng: **planned T32**; runtime v1 chưa có lệnh giấy.
+
 **Màn hình & API.** SCR-V2-16 (`POST /paper-groups`, `POST /paper-groups/join`), SCR-V2-17
 (`POST/GET …/paper-orders`), SCR-V2-18 (`GET …/leaderboard`).
 
