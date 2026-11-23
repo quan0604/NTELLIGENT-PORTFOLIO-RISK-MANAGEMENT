@@ -10,8 +10,8 @@
       "bytes": 31699
     },
     "docs/tv3/v2/README.md": {
-      "sha256": "d541cc66ec15e0f97e1025ea5b14df85356f78c85594dea0d8ba7a355209723a",
-      "bytes": 2446
+      "sha256": "0340260cecba586278920be42048ef7d794d5f776020c519b6bae180f0c2a729",
+      "bytes": 2562
     },
     "docs/tv3/v2/hand-calculations.md": {
       "sha256": "75681d070262725bbb2d2725cc6e0a939b03b9275cd0cb2c77495554322342bf",
@@ -24,6 +24,14 @@
     "docs/tv3/v2/ho-so-16-nguon-quy-che.md": {
       "sha256": "1acb22c157ad6f637218f0ccccc800c6afc3d6887b98f98a26c2aa487e5894c4",
       "bytes": 3580
+    },
+    "docs/tv3/v2/demo-flow-evidence.md": {
+      "sha256": "47e1e591d4c54972ab8aaf4466ce19b6b7603f571ef38ce66c431800f39d5d1f",
+      "bytes": 2163
+    },
+    "docs/tv3/v2/demo-flow-67-bf58294.txt": {
+      "sha256": "76b3469dbefff83cccb065330affd434710be4b15cad2ad6566145d0a1745851",
+      "bytes": 2277
     },
     "docs/tv3/v2/fixtures/answers_v2.json": {
       "sha256": "5210f0594f3cebd83c0f1f705a6bf56b4d50e9d7e72fd5948dc7f78d4bc2692e",
@@ -79,14 +87,26 @@
       "command": "git diff --check",
       "exit": 0
     },
+    "negative_test": {
+      "command": "modify FX-1 final cash in a copy; python oracle.py",
+      "exit": 1
+    },
     "manifest_verification": {
       "command": "verify manifest entries by canonical SHA-256 and canonical size",
-      "result": "14/14 PASS"
+      "result": "16/16 PASS"
     },
     "demo_flow": {
-      "status": "pending",
-      "note": "run on committed candidate with isolated QA stack"
+      "status": "pass",
+      "command": "deploy/demo-flow.ps1 -BaseUrl https://localhost:19444 -Email qa.t24.imp4@example.com",
+      "project": "t24imp4",
+      "code_sha": "bf582943e9a00b044effbe19e0ca005d52ed5e15",
+      "code_tree": "c8408fe8d3e06b4b69fa99c97c6d274423f27124",
+      "result": "67/67 PASS",
+      "exit": 0,
+      "log": "docs/tv3/v2/demo-flow-67-bf58294.txt",
+      "log_sha256": "76b3469dbefff83cccb065330affd434710be4b15cad2ad6566145d0a1745851",
+      "note": "final evidence commit changes only docs/manifest; backend/frontend/deploy unchanged"
     }
   },
-  "secrets": "no secrets, cookies, CSRF or API keys in this manifest or fixtures"
+  "secrets": "no secrets, cookies, CSRF values or API keys in this manifest, fixtures or demo-flow log"
 }

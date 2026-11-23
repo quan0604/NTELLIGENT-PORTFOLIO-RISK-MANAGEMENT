@@ -34,8 +34,9 @@ python docs/tv3/t18/oracle.py          # oracle v1, giữ nguyên
 
 ## Bằng chứng demo-flow
 
-- `2026-11-23`: **67/67 bước PASS**, exit 0, trên stack `t24imp3` dựng từ candidate `e0dfe2d94935501e40a79b9c263e0f32b0421674`, URL `https://localhost:19443`. Docker API hoạt động trở lại trong phiên kiểm; lệnh chạy `deploy/demo-flow.ps1 -BaseUrl https://localhost:19443`.
-- Commit bàn giao sau đó chỉ cập nhật tài liệu/manifest; mã ứng dụng không đổi.
+- `2026-11-23`: **67/67 bước PASS**, exit 0, trên stack `t24imp4` dựng từ candidate `bf582943e9a00b044effbe19e0ca005d52ed5e15`, URL `https://localhost:19444`. Log, SHA-256 log và lệnh tái lập ở [demo-flow-evidence.md](demo-flow-evidence.md).
+- Log: [demo-flow-67-bf58294.txt](demo-flow-67-bf58294.txt), SHA-256 `76b3469dbefff83cccb065330affd434710be4b15cad2ad6566145d0a1745851`.
+- Commit bàn giao sau đó chỉ cập nhật tài liệu/manifest; `backend/`, `frontend/`, `deploy/` không đổi.
 
 ## CA còn mở
 
