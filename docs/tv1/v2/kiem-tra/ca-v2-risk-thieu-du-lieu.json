@@ -1,0 +1,136 @@
+{
+  "case_id": "T22-V2-RISK-NO-DATA",
+  "title": "getRisk · thiếu dữ liệu (nguyên response T23-IMP-3)",
+  "status": "hop_dong_da_chot",
+  "source": {
+    "file": "docs/hop-dong/mau/v2.json",
+    "sha": "afa70aabdd80c3c0b4309c508d3b8e14a5274a75",
+    "operationId": "getRisk",
+    "example": "getRisk · thiếu dữ liệu"
+  },
+  "request": {
+    "method": "GET",
+    "endpoint": "/portfolios/{id}/risk",
+    "query": {
+      "period": "ALL",
+      "as_of": "2026-10-13"
+    }
+  },
+  "input": {
+    "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+    "as_of": "2026-10-13",
+    "period": {
+      "type": "ALL",
+      "start": "2026-10-13",
+      "end": "2026-10-13"
+    },
+    "price_source": null,
+    "is_simulated": false,
+    "data_status": "no_data",
+    "data_reason": "no_transactions",
+    "parameters": {
+      "annualization_days": 252,
+      "risk_free_rate": "0.00"
+    },
+    "metrics": {
+      "volatility": {
+        "value": null,
+        "unit": "percent",
+        "as_of": "2026-10-13",
+        "period": {
+          "type": "ALL",
+          "start": "2026-10-13",
+          "end": "2026-10-13"
+        },
+        "status": "insufficient_data",
+        "reason": "insufficient_observations",
+        "observations": 0
+      },
+      "sharpe": {
+        "value": null,
+        "unit": "ratio",
+        "as_of": "2026-10-13",
+        "period": {
+          "type": "ALL",
+          "start": "2026-10-13",
+          "end": "2026-10-13"
+        },
+        "status": "insufficient_data",
+        "reason": "insufficient_observations",
+        "observations": 0
+      },
+      "max_drawdown": {
+        "value": null,
+        "unit": "percent",
+        "as_of": "2026-10-13",
+        "period": {
+          "type": "ALL",
+          "start": "2026-10-13",
+          "end": "2026-10-13"
+        },
+        "status": "no_data",
+        "reason": "no_transactions",
+        "observations": 0
+      }
+    },
+    "concentration": {
+      "largest_position": {
+        "value": null,
+        "unit": "percent",
+        "as_of": "2026-10-13",
+        "period": {
+          "type": "ALL",
+          "start": "2026-10-13",
+          "end": "2026-10-13"
+        },
+        "status": "no_data",
+        "reason": "no_transactions",
+        "observations": null
+      },
+      "cash_weight": {
+        "value": null,
+        "unit": "percent",
+        "as_of": "2026-10-13",
+        "period": {
+          "type": "ALL",
+          "start": "2026-10-13",
+          "end": "2026-10-13"
+        },
+        "status": "no_data",
+        "reason": "no_transactions",
+        "observations": null
+      },
+      "largest_position_symbol": null,
+      "by_symbol": [],
+      "by_sector": []
+    },
+    "correlation": {
+      "symbols": [],
+      "symbols_total": 0,
+      "status": "no_data",
+      "reason": "no_transactions",
+      "matrix": []
+    },
+    "missing_prices": [],
+    "missing_prices_total": 0,
+    "base_currency": "USD",
+    "missing_fx": []
+  },
+  "expected_ui": {
+    "screen": "SCR-V2-05",
+    "assertions": [
+      {
+        "target": "thẻ MDD",
+        "expect": "null + no_data/no_transactions → “—” kèm lý do"
+      },
+      {
+        "target": "tỷ trọng tiền mặt",
+        "expect": "null + no_data → “—”"
+      },
+      {
+        "target": "trạng thái",
+        "expect": "data_status=no_data, data_reason=no_transactions"
+      }
+    ]
+  }
+}

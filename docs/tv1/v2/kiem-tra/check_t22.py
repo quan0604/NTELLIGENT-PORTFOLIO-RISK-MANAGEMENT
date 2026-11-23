@@ -286,8 +286,8 @@ def main() -> int:
 
         check(matrix.count("| 1 · USD v1 rỗng") >= 1 and matrix.count("| 2 · USD v1 có giao dịch") >= 1
               and matrix.count("| 3 · Đa tiền tệ") >= 1, "Ma trận có đủ 3 ca đối chiếu cash")
-        check("## 8. Đối chiếu sơ bộ" in matrix, "Ma trận có mục 8 đối chiếu sơ bộ T23/T24")
-        check("485c160" in matrix and "52f90f0" in matrix, "Mục 8 dẫn đúng SHA T23/T24 đang dùng")
+        check("## 8. Đối chiếu" in matrix, "Ma trận có mục 8 đối chiếu sơ bộ T23/T24")
+        check("afa70aa" in matrix and "52f90f0" in matrix, "Mục 8 dẫn đúng SHA T23/T24 đang dùng")
         check("## 7. Điểm chưa có căn cứ" in matrix and "DO phụ trách" in matrix,
               "Ma trận có mục 7 liệt kê điểm chưa có căn cứ và DO phụ trách")
 

@@ -1,12 +1,12 @@
 {
-  "case_id": "T22-V2-HOLDINGS-MISSING-FX-OK",
-  "title": "getHoldings · thiếu FX, tổng null (theo quyết định DO TV2)",
+  "case_id": "T22-V2-HOLDINGS-MISSING-FX",
+  "title": "getHoldings · thiếu FX (nguyên response T23-IMP-3)",
   "status": "hop_dong_da_chot",
   "source": {
     "file": "docs/hop-dong/mau/v2.json",
-    "sha": "485c16079609b4c32ccffe027975fd0245eba070",
+    "sha": "afa70aabdd80c3c0b4309c508d3b8e14a5274a75",
     "operationId": "getHoldings",
-    "note": "Dựng từ response getHoldings · thiếu FX của T23 485c160, đổi cash_total_base thành null theo quyết định DO TV2 (thiếu FX: số dư từng loại tiền vẫn hiện; ô quy đổi và tổng quy đổi hiện “—”). Thay bằng response nguyên bản của T23-IMP-3 khi DO TV2 bàn giao."
+    "example": "getHoldings · thiếu FX"
   },
   "request": {
     "method": "GET",
@@ -59,19 +59,19 @@
     "assertions": [
       {
         "target": "số dư USD",
-        "expect": "vẫn đọc được 500,00 USD từ cash_by_currency[USD].amount"
+        "expect": "vẫn hiển thị 500,00 USD từ cash_by_currency[USD].amount"
       },
       {
         "target": "giá trị quy đổi",
-        "expect": "amount_base = null → hiện “—”, không hiện 0"
+        "expect": "amount_base=null → “—”, không hiện 0"
       },
       {
         "target": "tổng tiền mặt quy đổi",
-        "expect": "cash_total_base = null → hiện “—” kèm cảnh báo thiếu tỷ giá"
+        "expect": "cash_total_base=null → “—” kèm cảnh báo thiếu tỷ giá"
       },
       {
         "target": "trạng thái",
-        "expect": "data_status = missing_fx; banner nêu cặp USD/VND ngày 2026-10-15"
+        "expect": "data_status=missing_fx; banner USD/VND ngày 2026-10-15"
       }
     ]
   }

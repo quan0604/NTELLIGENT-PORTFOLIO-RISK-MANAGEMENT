@@ -119,8 +119,8 @@ là **sai** và đã được sửa ở IMP-2.
 ô quy đổi bị thiếu và **tổng tiền mặt quy đổi hiển thị “—”** kèm cảnh báo thiếu tỷ giá; không thay bằng 0.
 Riêng ca số dư thực bằng 0 (`data_status=ok`, `cash_total_base="0.00"`) vẫn hiển thị `0,00` — 0 là số thật.
 
-Trạng thái: `cash` giữ chuỗi Decimal cho client v1; hình dạng cuối cùng và ngữ nghĩa `cash` đa tiền tệ chờ
-**T23-IMP-3** (DO TV2) xác nhận (F5-01, F5-02).
+Trạng thái: **T23-IMP-3 `afa70aa` đã xác nhận** — `cash` là chuỗi Decimal kế thừa, đa tiền tệ không phải
+tổng; thiếu FX để `cash_total_base=null`; số dư 0 vẫn `"0.00"`. Nếu DO TV2 giao SHA mới, kiểm lại phần thay đổi.
 
 
 ## 2. UC-V2-02 · Nhập sao kê CSV/XLSX, xem trước, xác nhận, kết quả

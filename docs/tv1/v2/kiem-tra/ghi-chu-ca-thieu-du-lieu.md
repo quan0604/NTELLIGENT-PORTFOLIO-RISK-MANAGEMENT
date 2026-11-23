@@ -56,3 +56,17 @@ python docs/tv1/v2/kiem-tra/check_t22.py --case-file docs/tv1/v2/kiem-tra/ca-sai
 curl.exe -sk "https://localhost:8444/api/v1/portfolios/<id>/risk?period=1M&as_of=2026-11-12" -o risk.json
 python docs/tv1/v2/kiem-tra/check_t22.py --case-file risk.json
 ```
+
+
+## Ca v2 lấy từ T23-IMP-3 (`afa70aa`)
+
+```powershell
+python docs/tv1/v2/kiem-tra/check_holdings_openapi.py --openapi <openapi.yaml> `
+  --example docs/tv1/v2/kiem-tra/ca-v2-holdings-thieu-fx-dung.json
+python docs/tv1/v2/kiem-tra/check_t22.py --case-file docs/tv1/v2/kiem-tra/ca-v2-holdings-thieu-fx-dung.json
+python docs/tv1/v2/kiem-tra/check_t22.py --case-file docs/tv1/v2/kiem-tra/ca-v2-risk-thieu-du-lieu.json
+```
+
+- `ca-v2-holdings-thieu-fx-dung.json` và `ca-v2-risk-thieu-du-lieu.json` giữ **nguyên response** của T23-IMP-3.
+- `ca-v2-holdings-thieu-fx-sai-tong.json` (tổng `0.00` khi thiếu FX) là ca hồi quy phải **FAIL**.
+- `check_holdings_openapi.py` kiểm response theo schema OpenAPI cùng SHA (không cần thư viện YAML).
