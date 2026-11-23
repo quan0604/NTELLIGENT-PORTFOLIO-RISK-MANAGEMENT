@@ -280,8 +280,15 @@ def main() -> int:
             if "tham_so" in ex:
                 for msg in tham_so_errors(doc, path, op, ex["tham_so"]):
                     fail(f"{label} · tham số: {msg}")
-            elif op_id == "getAllocation" and ex.get("response", {}).get("dimension") in {"exchange", "currency"}:
-                fail(f"{label}: thiếu tham_so.dimension cho getAllocation")
+            if op_id == "getAllocation":
+                response_dimension = ex.get("response", {}).get("dimension")
+                tham_so = ex.get("tham_so")
+                query_dimension = tham_so.get("dimension") if isinstance(tham_so, dict) else None
+                if response_dimension in {"exchange", "currency"} or query_dimension in {"exchange", "currency"}:
+                    if query_dimension is None:
+                        fail(f"{label}: thiếu tham_so.dimension cho getAllocation")
+                    elif query_dimension != response_dimension:
+                        fail(f"{label}: tham_so.dimension không khớp dimension trong phản hồi getAllocation")
             if "request" in ex:
                 req_ptr = json_schema_pointer(doc, op.get("requestBody", {}), f"{op_ptr}/requestBody")
                 if req_ptr is None:

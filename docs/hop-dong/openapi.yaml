@@ -7664,7 +7664,7 @@ components:
         items:
           type: array
           items:
-            type: object
+            $ref: '#/components/schemas/ScreenerItem'
         total:
           type: integer
           minimum: 0
@@ -7677,15 +7677,61 @@ components:
       example:
         items:
         - symbol: AAPL
+          name: Apple Inc.
           exchange: XNYS
           asset_type: stock
           sector: Information Technology
           close: '101.00'
           change_pct: '0.50'
           currency: USD
+          price: '101.00'
+          change_percent: '0.50'
         total: 1
         page: 1
         page_size: 20
+    ScreenerItem:
+      type: object
+      required:
+      - symbol
+      - name
+      - exchange
+      - asset_type
+      - sector
+      - close
+      - change_pct
+      - currency
+      properties:
+        symbol:
+          type: string
+        name:
+          type: string
+        exchange:
+          type: string
+          description: MIC của sàn niêm yết
+        asset_type:
+          $ref: '#/components/schemas/AssetType'
+        sector:
+          type:
+          - string
+          - 'null'
+        close:
+          $ref: '#/components/schemas/MoneyV2OrNull'
+        change_pct:
+          type:
+          - string
+          - 'null'
+          description: Thay đổi theo phần trăm
+        currency:
+          type: string
+          enum:
+          - USD
+          - VND
+        price:
+          $ref: '#/components/schemas/MoneyV2OrNull'
+        change_percent:
+          type:
+          - string
+          - 'null'
     AlertRule:
       type: object
       required:
@@ -7972,6 +8018,27 @@ components:
         quantity: *id003
         order_date:
           $ref: '#/components/schemas/Date'
+        order_time:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Thời điểm máy chủ chấp nhận lệnh, có offset ISO 8601.
+        timezone:
+          type: string
+          readOnly: true
+          description: Múi giờ IANA theo lịch sàn. order_date là ngày địa phương theo múi giờ này.
+        close_time:
+          type: string
+          pattern: ^(?:[01][0-9]|2[0-3]):[0-5][0-9]$
+          readOnly: true
+          description: Cutoff địa phương HH:MM theo phiên. XSTC dùng 14:45 trong FX-6 mô phỏng.
+        cutoff_rule:
+          type: string
+          enum:
+          - current_session
+          - next_session
+          readOnly: true
+          description: Trong ngày có phiên, trước cutoff dùng phiên đó. Bằng hoặc sau cutoff dùng phiên giao dịch kế tiếp.
         status:
           type: string
           enum:

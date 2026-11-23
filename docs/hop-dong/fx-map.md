@@ -1,8 +1,8 @@
-# Ánh xạ FX-1…FX-7, T22-IMP-10 và T24-IMP-4 · T23-IMP-6
+# Ánh xạ FX-1…FX-7, T22-IMP-10 và T24-IMP-5 · T23-IMP-7
 
 **Nguồn đã ghim:**
 - T22-IMP-10: `92a3218776955553d184f27285340451e28d38f9` (`docs/tv1/v2/ma-tran-truong-ui-api.md` và bộ ca).
-- T24-IMP-4: `1117aa60f74bda3733d65076c94ecb87a343a25d` (`docs/tv3/v2/`).
+- T24-IMP-5: `86d91ded1c52284bed045ec0f67e831124d7627a` (`docs/tv3/v2/`); T24-IMP-4 `1117aa6` giữ làm mốc QAC-2.
 - T23-IMP-6: SHA bàn giao ở `BAN-GIAO-T23-IMP-6.md`.
 - Bảng ánh xạ chi tiết: `fx-examples-map.md`.
 
@@ -63,3 +63,15 @@ T24-IMP-4 `fx6_paper.json` vẫn chỉ có `calendar: "VN"`, chưa có `timezone
 - Leader/TV1 chốt mặc định tài khoản cũ bỏ `base_currency`, tên trường AI, mã lỗi khóa tiền cơ sở và giới hạn watchlist.
 - T24 thay thế (nếu có) và T24-QAC-1; T22 QA TV1.
 - Chủ dự án ủy quyền push để có CI run URL đúng SHA.
+
+## Delta FX-6 cutoff · T24-IMP-5
+
+Nguồn delta: 86d91ded1c52284bed045ec0f67e831124d7627a, tree 04d9a4948f7673713cb72555c98cb54dfc01ad2f. Nguồn 1117aa6 ở trên giữ để truy vết hồi quy trước delta.
+
+| Ca ngày 2026-11-03 | operationId | response.cutoff_rule | response.fill_session | response.fill_price |
+|---|---|---|---|---|
+| 14:44 | createPaperOrder | current_session | 2026-11-03 | 10100 VND |
+| 14:45 | createPaperOrder | next_session | 2026-11-04 | 10200 VND |
+| 14:46 | createPaperOrder | next_session | 2026-11-04 | 10200 VND |
+
+Máy chủ ghi response.order_time khi chấp nhận lệnh, có offset ISO 8601. response.timezone = Asia/Ho_Chi_Minh và response.close_time = 14:45 trong fixture XSTC mô phỏng. response.order_date là ngày địa phương. Hợp đồng planned cho T32. Ba ca đứng riêng với bảng xếp hạng A/B/C.

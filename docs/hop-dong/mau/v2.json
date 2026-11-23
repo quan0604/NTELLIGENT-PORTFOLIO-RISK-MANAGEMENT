@@ -379,7 +379,10 @@
             "sector": "Information Technology",
             "close": "101.00",
             "change_pct": "0.50",
-            "currency": "USD"
+            "currency": "USD",
+            "name": "Apple Inc.",
+            "price": "101.00",
+            "change_percent": "0.50"
           }
         ],
         "total": 1,
@@ -984,8 +987,8 @@
         "nav": "1097.00",
         "items": [
           {
-            "key": "DEMO",
-            "label": "DEMO",
+            "key": "XNYS",
+            "label": "XNYS",
             "value": "360.00",
             "weight": {
               "value": "32.82",
@@ -2267,11 +2270,11 @@
         "nav": "1097.00",
         "items": [
           {
-            "key": "VND",
-            "label": "VND",
-            "value": "12827000",
+            "key": "USD",
+            "label": "USD",
+            "value": "360.00",
             "weight": {
-              "value": "100.00",
+              "value": "32.82",
               "unit": "percent"
             }
           }
@@ -2289,6 +2292,116 @@
       },
       "tham_so": {
         "dimension": "currency"
+      }
+    },
+    {
+      "name": "listPortfolios · ví dụ v2 real/paper",
+      "operationId": "listPortfolios",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+            "name": "Danh mục VND",
+            "description": "Mẫu v2",
+            "base_currency": "VND",
+            "kind": "real",
+            "transaction_count": 0,
+            "created_at": "2026-10-13T09:00:00Z",
+            "updated_at": "2026-10-13T09:00:00Z"
+          },
+          {
+            "id": "portfolio-paper-example",
+            "name": "Danh mục giao dịch giấy",
+            "description": "Mẫu v2",
+            "base_currency": "VND",
+            "kind": "paper",
+            "transaction_count": 0,
+            "created_at": "2026-10-13T09:00:00Z",
+            "updated_at": "2026-10-13T09:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "createPaperOrder · FX-6 14:44",
+      "operationId": "createPaperOrder",
+      "status": 201,
+      "request": {
+        "asset_id": "asset-xstc-abc",
+        "side": "buy",
+        "quantity": "100"
+      },
+      "response": {
+        "asset_id": "asset-xstc-abc",
+        "side": "buy",
+        "quantity": "100",
+        "id": "order-at_14_44",
+        "portfolio_id": "portfolio-paper",
+        "order_date": "2026-11-03",
+        "order_time": "2026-11-03T14:44:00+07:00",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "close_time": "14:45",
+        "cutoff_rule": "current_session",
+        "status": "filled",
+        "fill_session": "2026-11-03",
+        "fill_price": "10100",
+        "reject_reason": null,
+        "transaction_id": "txn-at_14_44"
+      }
+    },
+    {
+      "name": "createPaperOrder · FX-6 14:45",
+      "operationId": "createPaperOrder",
+      "status": 201,
+      "request": {
+        "asset_id": "asset-xstc-abc",
+        "side": "buy",
+        "quantity": "100"
+      },
+      "response": {
+        "asset_id": "asset-xstc-abc",
+        "side": "buy",
+        "quantity": "100",
+        "id": "order-at_14_45",
+        "portfolio_id": "portfolio-paper",
+        "order_date": "2026-11-03",
+        "order_time": "2026-11-03T14:45:00+07:00",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "close_time": "14:45",
+        "cutoff_rule": "next_session",
+        "status": "filled",
+        "fill_session": "2026-11-04",
+        "fill_price": "10200",
+        "reject_reason": null,
+        "transaction_id": "txn-at_14_45"
+      }
+    },
+    {
+      "name": "createPaperOrder · FX-6 14:46",
+      "operationId": "createPaperOrder",
+      "status": 201,
+      "request": {
+        "asset_id": "asset-xstc-abc",
+        "side": "buy",
+        "quantity": "100"
+      },
+      "response": {
+        "asset_id": "asset-xstc-abc",
+        "side": "buy",
+        "quantity": "100",
+        "id": "order-at_14_46",
+        "portfolio_id": "portfolio-paper",
+        "order_date": "2026-11-03",
+        "order_time": "2026-11-03T14:46:00+07:00",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "close_time": "14:45",
+        "cutoff_rule": "next_session",
+        "status": "filled",
+        "fill_session": "2026-11-04",
+        "fill_price": "10200",
+        "reject_reason": null,
+        "transaction_id": "txn-at_14_46"
       }
     }
   ]

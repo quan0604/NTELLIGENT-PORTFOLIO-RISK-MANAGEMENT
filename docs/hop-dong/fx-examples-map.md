@@ -1,7 +1,7 @@
-# Bảng ánh xạ fixture/ca → operationId → JSON Path · T23-IMP-6
+# Bảng ánh xạ fixture/ca → operationId → JSON Path · T23-IMP-7
 
-**T24-IMP-4:** `1117aa60f74bda3733d65076c94ecb87a343a25d` · **T22-IMP-10:** `92a3218776955553d184f27285340451e28d38f9`
-**Ví dụ:** `docs/hop-dong/mau/v2.json` tại SHA bàn giao T23-IMP-6. “T24” = số lấy từ fixture/oracle T24; “minh họa” = ví dụ hợp đồng dựng để kiểm schema, không phải đáp án T24.
+**T24-IMP-5:** `86d91ded1c52284bed045ec0f67e831124d7627a` (gốc QAC: `1117aa6`) · **T22-IMP-10:** `92a3218776955553d184f27285340451e28d38f9`
+**Ví dụ:** `docs/hop-dong/mau/v2.json` tại SHA bàn giao T23-IMP-7. “T24” = số lấy từ fixture/oracle T24; “minh họa” = ví dụ hợp đồng dựng để kiểm schema, không phải đáp án T24.
 
 | Fixture/ca | operationId · tên ví dụ | JSON Path | Giá trị / đơn vị / trạng thái | Nguồn |
 |---|---|---|---|---|
@@ -34,3 +34,15 @@
 | FX-3 · tuổi tỷ giá 6 ngày | `getValuation · FX-3 age 6 ngày` | `missing_fx[0]` | `USD/VND/2026-11-09` · missing_fx | T24 FX-3 |
 | FX-4 · tiền cuối | `commitImport · FX-4 nhập lại 0 dòng mới` | `final_cash/reimport_new` | `500068580` · `0` | T24 FX-4 |
 | FX-7 · 9 bật/2 chặn | `listAlertEvents · FX-7` | `items[].status` | 9 `sent`, 2 `suppressed` (1 `email_failed`) | T24 FX-7 |
+
+## Delta FX-6 cutoff · T24-IMP-5
+
+Nguồn delta: 86d91ded1c52284bed045ec0f67e831124d7627a, tree 04d9a4948f7673713cb72555c98cb54dfc01ad2f. Nguồn 1117aa6 ở trên giữ để truy vết hồi quy trước delta.
+
+| Ca ngày 2026-11-03 | operationId | response.cutoff_rule | response.fill_session | response.fill_price |
+|---|---|---|---|---|
+| 14:44 | createPaperOrder | current_session | 2026-11-03 | 10100 VND |
+| 14:45 | createPaperOrder | next_session | 2026-11-04 | 10200 VND |
+| 14:46 | createPaperOrder | next_session | 2026-11-04 | 10200 VND |
+
+Máy chủ ghi response.order_time khi chấp nhận lệnh, có offset ISO 8601. response.timezone = Asia/Ho_Chi_Minh và response.close_time = 14:45 trong fixture XSTC mô phỏng. response.order_date là ngày địa phương. Hợp đồng planned cho T32. Ba ca đứng riêng với bảng xếp hạng A/B/C.
