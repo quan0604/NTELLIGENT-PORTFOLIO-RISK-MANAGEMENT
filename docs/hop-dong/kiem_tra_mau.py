@@ -44,7 +44,7 @@ METHODS = ("get", "post", "put", "patch", "delete")
 # quantity × price, vì out_of_range cũng xuất hiện ở lỗi schema như hồ sơ rủi ro).
 BUSINESS_422 = {"non_trading_session"}
 MONEY_KEYS = {
-    "cash", "cash_total_base", "nav", "positions_value",
+    "cash", "cash_total_base", "nav", "positions_value", "realized_pnl",
     "unrealized_price_gain_base", "unrealized_fx_gain_base", "market_value_base",
     "net_cash_flow_total", "net_cash_flow", "start_cash", "amount", "fee", "tax", "amount_base",
 }

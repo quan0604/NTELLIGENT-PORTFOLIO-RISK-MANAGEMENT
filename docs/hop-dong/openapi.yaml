@@ -1592,6 +1592,7 @@ paths:
           - symbol
           - asset_type
           - sector
+        description: symbol/asset_type/sector (v1); exchange/currency là hợp đồng v2 planned.
       - $ref: '#/components/parameters/AsOf'
       responses:
         '200':
@@ -5000,7 +5001,7 @@ components:
           type:
           - string
           - 'null'
-          description: 'Board Việt Nam: HSX/HNX/UPCoM.'
+          description: 'Board Việt Nam: HOSE/HNX/UPCoM; UPCoM dùng XHNX.'
     TransactionCreate:
       type: object
       required:
@@ -5621,6 +5622,7 @@ components:
           $ref: '#/components/schemas/MoneyV2OrNull'
         unrealized_fx_gain_base:
           $ref: '#/components/schemas/MoneyV2OrNull'
+          description: Lãi/lỗ tỷ giá trên vị thế (không gồm tiền mặt).
         calendar:
           type: string
           enum:
@@ -5653,6 +5655,22 @@ components:
                 $ref: '#/components/schemas/Date'
               close:
                 $ref: '#/components/schemas/Decimal'
+        cash_fx_gain_base:
+          $ref: '#/components/schemas/MoneyV2OrNull'
+        fx_rate_date:
+          type:
+          - string
+          - 'null'
+          format: date
+        fx_age_days:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        usd_vnd:
+          type:
+          - string
+          - 'null'
       allOf:
       - if:
           required:
@@ -7007,6 +7025,10 @@ components:
           minimum: 1
         is_simulated:
           type: boolean
+        board:
+          type:
+          - string
+          - 'null'
       example: &id002
         mic: XNYS
         name: New York Stock Exchange
@@ -7315,7 +7337,9 @@ components:
       - batch_id
       - status
       - created
+      - reimport_new
       - existing
+      - final_cash
       additionalProperties: true
       properties:
         batch_id:
@@ -7335,6 +7359,11 @@ components:
           type: array
           items:
             type: object
+        reimport_new:
+          type: integer
+          minimum: 0
+        final_cash:
+          $ref: '#/components/schemas/MoneyV2OrNull'
       example:
         batch_id: batch-1
         status: committed
@@ -7476,6 +7505,41 @@ components:
           - 'null'
         is_simulated:
           type: boolean
+        beta_status:
+          type: string
+          enum:
+          - ok
+          - undefined
+          - insufficient_data
+          - missing_prices
+        alpha_status:
+          type: string
+          enum:
+          - ok
+          - undefined
+          - insufficient_data
+          - missing_prices
+        tracking_error_status:
+          type: string
+          enum:
+          - ok
+          - undefined
+          - insufficient_data
+          - missing_prices
+        information_ratio_status:
+          type: string
+          enum:
+          - ok
+          - undefined
+          - insufficient_data
+          - missing_prices
+        excess_return_status:
+          type: string
+          enum:
+          - ok
+          - undefined
+          - insufficient_data
+          - missing_prices
       example:
         portfolio_id: portfolio-1
         benchmark: VNINDEX
@@ -7997,6 +8061,7 @@ components:
             - twr
             - mdd
             - trades
+            - unit
             properties:
               rank:
                 type: integer
@@ -8014,6 +8079,10 @@ components:
               trades:
                 type: integer
                 minimum: 0
+              unit:
+                type: string
+                const: percent
+                description: TWR và MDD đều là phần trăm, 2 chữ số thập phân.
       example:
         group_id: group-1
         as_of: '2026-11-13'

@@ -1,7 +1,7 @@
-# Bảng ánh xạ fixture/ca → operationId → JSON Path · T23-IMP-4
+# Bảng ánh xạ fixture/ca → operationId → JSON Path · T23-IMP-5
 
-**T24-IMP-3:** `52f90f02b0f536a9b25aac1990217f2888685570` · **T22-IMP-6:** `53fc811966a0d46e532f2d18eb6e0d49aa137bce`
-**Ví dụ:** `docs/hop-dong/mau/v2.json` tại SHA bàn giao T23-IMP-4. “T24” = số lấy từ fixture/oracle T24; “minh họa” = ví dụ hợp đồng dựng để kiểm schema, không phải đáp án T24.
+**T24-IMP-4:** `1117aa60f74bda3733d65076c94ecb87a343a25d` · **T22-IMP-10:** `92a3218776955553d184f27285340451e28d38f9`
+**Ví dụ:** `docs/hop-dong/mau/v2.json` tại SHA bàn giao T23-IMP-5. “T24” = số lấy từ fixture/oracle T24; “minh họa” = ví dụ hợp đồng dựng để kiểm schema, không phải đáp án T24.
 
 | Fixture/ca | operationId · tên ví dụ | JSON Path | Giá trị / đơn vị / trạng thái | Nguồn |
 |---|---|---|---|---|
@@ -11,7 +11,8 @@
 | F-03 · missing FX | `getHoldings · thiếu FX` | `cash_total_base` | `null`; `data_status=missing_fx`; `amount_base=null` | minh họa (quyết định T22-IMP-5) |
 | FX-1 | `createTransaction · FX-1 VND` | `fee` · `tax` | `37500` · `0` · VND | minh họa theo T24 FX-1 |
 | FX-2 | `createTransaction · FX-2 cổ tức cổ phiếu` | `type` · `quantity` | `stock_dividend` · `100.000000` | minh họa theo T24 FX-2 |
-| FX-3 · lãi FX tiền mặt | `getValuation · FX-3 lãi FX tiền mặt` | `unrealized_fx_gain_base` | `2500000` · VND | T24 FX-3 |
+| FX-3 · lãi FX tiền mặt | `getValuation · FX-3 lãi FX tiền mặt` | `cash_fx_gain_base` | `2500000` · VND | T24 FX-3 |
+| FX-3 · lãi FX vị thế | cùng ví dụ | `unrealized_fx_gain_base` | `2500000` · VND | T24 FX-3 |
 | FX-3 · lãi giá | cùng ví dụ | `unrealized_price_gain_base` | `12950000` · VND | T24 FX-3 |
 | FX-3 · NAV D2 | cùng ví dụ | `nav` | `271950000` · VND | T24 FX-3 |
 | FX-3 · primary | `getValuation · calendar primary` | `carry_forward[0]` | `XYZ/XNYS/2026-11-03`, `price_date=2026-11-02`, `close=100.0000` | T24 FX-3 |
@@ -24,6 +25,12 @@
 | FX-5 · 19 cặp | `getBenchmarkAnalytics · FX-5 19 cặp` | `status/reason/observations` | `insufficient_data/insufficient_observations/19` | T24 FX-5 |
 | FX-6 · C 4 lệnh | `getPaperLeaderboard · thành công` | `items[1].trades` · `twr` · `mdd` | `4` · `0.07` · `0.00` (percent) | T24 FX-6 |
 | FX-7 · kích hoạt/lặp | `listAlertEvents · FX-7` | `items[].status/delivery` | `sent/in_app`, `suppressed/null`, `sent/email` | T24 FX-7 |
-| MIC/board VN | `listAssets · MIC/board Việt Nam` | `exchange/board/lot_size` | `XSTC/HSX/100` | minh họa theo T24 FX-6 |
+| MIC/board VN | `listAssets · MIC/board Việt Nam` | `exchange/board/lot_size` | `XSTC/HOSE/100` | minh họa theo T24 FX-6 |
 
 **Lưu ý:** các ví dụ “minh họa” chỉ để khóa schema/định dạng, không thay đáp án T24. Khi T24-IMP-4 bàn giao, cập nhật SHA và rà lại bảng này.
+
+| FX-1 · average_cost | `getHoldings · FX-1 average_cost` | `positions[0].average_cost` | `25037.5000` · VND/đơn vị | T24 FX-1 |
+| FX-3 · tuổi tỷ giá 5 ngày | `getValuation · FX-3 age 5 ngày` | `fx_rate_date/fx_age_days/usd_vnd` | `2026-11-03/5/25900.0000` · ok | T24 FX-3 |
+| FX-3 · tuổi tỷ giá 6 ngày | `getValuation · FX-3 age 6 ngày` | `missing_fx[0]` | `USD/VND/2026-11-09` · missing_fx | T24 FX-3 |
+| FX-4 · tiền cuối | `commitImport · FX-4 nhập lại 0 dòng mới` | `final_cash/reimport_new` | `500068580` · `0` | T24 FX-4 |
+| FX-7 · 9 bật/2 chặn | `listAlertEvents · FX-7` | `items[].status` | 9 `sent`, 2 `suppressed` (1 `email_failed`) | T24 FX-7 |

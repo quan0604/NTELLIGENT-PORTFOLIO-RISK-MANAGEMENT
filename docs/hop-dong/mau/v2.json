@@ -1,5 +1,5 @@
 {
-  "mo_ta": "Ví dụ JSON cho hợp đồng IPRM v2.0.0 (T23, cập nhật T23-IMP-4).",
+  "mo_ta": "Ví dụ JSON cho hợp đồng IPRM v2.0.0 (T23, cập nhật T23-IMP-5).",
   "examples": [
     {
       "name": "listExchanges · thành công",
@@ -8,15 +8,28 @@
       "response": {
         "items": [
           {
-            "mic": "XNYS",
-            "name": "New York Stock Exchange",
-            "country": "US",
-            "timezone": "America/New_York",
-            "currency": "USD",
-            "calendar_id": "XNYS",
-            "price_unit": "USD",
-            "default_lot_size": 1,
-            "is_simulated": false
+            "mic": "XSTC",
+            "name": "HOSE",
+            "country": "VN",
+            "timezone": "Asia/Ho_Chi_Minh",
+            "currency": "VND",
+            "calendar_id": "HOSE",
+            "board": "HOSE",
+            "price_unit": "VND",
+            "default_lot_size": 100,
+            "is_simulated": true
+          },
+          {
+            "mic": "HSTC",
+            "name": "HNX",
+            "country": "VN",
+            "timezone": "Asia/Ho_Chi_Minh",
+            "currency": "VND",
+            "calendar_id": "HNX",
+            "board": "XHNX",
+            "price_unit": "VND",
+            "default_lot_size": 100,
+            "is_simulated": true
           }
         ]
       }
@@ -189,7 +202,9 @@
         "status": "committed",
         "created": 25,
         "existing": 0,
-        "errors": []
+        "errors": [],
+        "reimport_new": 0,
+        "final_cash": "500068580"
       }
     },
     {
@@ -241,7 +256,12 @@
           }
         ],
         "converted_currency": null,
-        "is_simulated": true
+        "is_simulated": true,
+        "beta_status": "ok",
+        "alpha_status": "ok",
+        "tracking_error_status": "ok",
+        "information_ratio_status": "ok",
+        "excess_return_status": "ok"
       }
     },
     {
@@ -557,21 +577,24 @@
             "display_name": "B",
             "twr": "0.12",
             "mdd": "0.00",
-            "trades": 3
+            "trades": 3,
+            "unit": "percent"
           },
           {
             "rank": 2,
             "display_name": "C",
             "twr": "0.07",
             "mdd": "0.00",
-            "trades": 4
+            "trades": 4,
+            "unit": "percent"
           },
           {
             "rank": 3,
             "display_name": "A",
             "twr": "0.07",
             "mdd": "0.00",
-            "trades": 3
+            "trades": 3,
+            "unit": "percent"
           }
         ]
       }
@@ -1232,7 +1255,7 @@
           }
         ],
         "cash_total_base": "37700000",
-        "realized_pnl": "0.00",
+        "realized_pnl": "0",
         "positions": [
           {
             "symbol": "AAPL",
@@ -1270,7 +1293,7 @@
           }
         ],
         "cash_total_base": null,
-        "realized_pnl": "0.00",
+        "realized_pnl": "0",
         "positions": [
           {
             "symbol": "AAPL",
@@ -1751,7 +1774,8 @@
         "missing_prices": [],
         "missing_prices_total": 0,
         "missing_fx": [],
-        "carry_forward": []
+        "carry_forward": [],
+        "cash_fx_gain_base": "2500000"
       }
     },
     {
@@ -1813,7 +1837,9 @@
         "status": "committed",
         "created": 0,
         "existing": 25,
-        "errors": []
+        "errors": [],
+        "reimport_new": 0,
+        "final_cash": "500068580"
       }
     },
     {
@@ -1830,14 +1856,14 @@
           "end": "2026-10-15"
         },
         "base_currency": "VND",
-        "status": "undefined",
-        "reason": "zero_variance",
+        "status": "ok",
+        "reason": null,
         "observations": 25,
         "beta": null,
         "alpha": null,
-        "tracking_error": null,
+        "tracking_error": "0.00000000",
         "information_ratio": null,
-        "excess_return": "0",
+        "excess_return": "0.00000000",
         "twr_portfolio": "-0.00123930",
         "twr_benchmark": "-0.00119934",
         "series": [
@@ -1848,7 +1874,12 @@
           }
         ],
         "converted_currency": null,
-        "is_simulated": true
+        "is_simulated": true,
+        "beta_status": "undefined",
+        "alpha_status": "undefined",
+        "tracking_error_status": "ok",
+        "information_ratio_status": "undefined",
+        "excess_return_status": "ok"
       }
     },
     {
@@ -1883,7 +1914,12 @@
           }
         ],
         "converted_currency": null,
-        "is_simulated": true
+        "is_simulated": true,
+        "beta_status": "insufficient_data",
+        "alpha_status": "insufficient_data",
+        "tracking_error_status": "insufficient_data",
+        "information_ratio_status": "insufficient_data",
+        "excess_return_status": "insufficient_data"
       }
     },
     {
@@ -1893,8 +1929,17 @@
       "response": {
         "items": [
           {
-            "id": "evt-w",
-            "rule_id": "rule-w",
+            "id": "evt-on-1",
+            "rule_id": "rule-1",
+            "fired_at": "2026-11-02T09:00:00Z",
+            "value": "31.00",
+            "threshold": "30.00",
+            "status": "sent",
+            "delivery": "in_app"
+          },
+          {
+            "id": "evt-on-2",
+            "rule_id": "rule-2",
             "fired_at": "2026-11-03T09:00:00Z",
             "value": "31.00",
             "threshold": "30.00",
@@ -1902,22 +1947,85 @@
             "delivery": "in_app"
           },
           {
-            "id": "evt-w2",
-            "rule_id": "rule-w",
+            "id": "evt-on-3",
+            "rule_id": "rule-3",
             "fired_at": "2026-11-04T09:00:00Z",
+            "value": "31.00",
+            "threshold": "30.00",
+            "status": "sent",
+            "delivery": "in_app"
+          },
+          {
+            "id": "evt-on-4",
+            "rule_id": "rule-4",
+            "fired_at": "2026-11-05T09:00:00Z",
+            "value": "31.00",
+            "threshold": "30.00",
+            "status": "sent",
+            "delivery": "in_app"
+          },
+          {
+            "id": "evt-on-5",
+            "rule_id": "rule-5",
+            "fired_at": "2026-11-06T09:00:00Z",
+            "value": "31.00",
+            "threshold": "30.00",
+            "status": "sent",
+            "delivery": "in_app"
+          },
+          {
+            "id": "evt-on-6",
+            "rule_id": "rule-6",
+            "fired_at": "2026-11-07T09:00:00Z",
+            "value": "31.00",
+            "threshold": "30.00",
+            "status": "sent",
+            "delivery": "in_app"
+          },
+          {
+            "id": "evt-on-7",
+            "rule_id": "rule-7",
+            "fired_at": "2026-11-08T09:00:00Z",
+            "value": "31.00",
+            "threshold": "30.00",
+            "status": "sent",
+            "delivery": "in_app"
+          },
+          {
+            "id": "evt-on-8",
+            "rule_id": "rule-8",
+            "fired_at": "2026-11-09T09:00:00Z",
+            "value": "31.00",
+            "threshold": "30.00",
+            "status": "sent",
+            "delivery": "in_app"
+          },
+          {
+            "id": "evt-on-9",
+            "rule_id": "rule-9",
+            "fired_at": "2026-11-10T09:00:00Z",
+            "value": "31.00",
+            "threshold": "30.00",
+            "status": "sent",
+            "delivery": "in_app"
+          },
+          {
+            "id": "evt-off-1",
+            "rule_id": "rule-cooldown",
+            "fired_at": "2026-11-11T09:00:00Z",
             "value": "32.00",
             "threshold": "30.00",
             "status": "suppressed",
             "delivery": null
           },
           {
-            "id": "evt-w3",
-            "rule_id": "rule-w",
-            "fired_at": "2026-11-05T09:00:00Z",
-            "value": "33.00",
+            "id": "evt-off-2",
+            "rule_id": "rule-cooldown",
+            "fired_at": "2026-11-12T09:00:00Z",
+            "value": "32.00",
             "threshold": "30.00",
-            "status": "sent",
-            "delivery": "email"
+            "status": "suppressed",
+            "delivery": "email_failed"
           }
         ]
       }
@@ -1935,9 +2043,20 @@
             "sector": "Consumer Staples",
             "currency": "VND",
             "exchange": "XSTC",
-            "board": "HSX",
+            "board": "HOSE",
             "lot_size": 100,
             "tick_rule_id": "hose-1"
+          },
+          {
+            "symbol": "ABC",
+            "name": "Công ty ABC",
+            "asset_type": "stock",
+            "sector": "Industrials",
+            "currency": "VND",
+            "exchange": "HSTC",
+            "board": "XHNX",
+            "lot_size": 100,
+            "tick_rule_id": "upcom-1"
           }
         ]
       }
@@ -1980,6 +2099,157 @@
         ],
         "missing_prices": [],
         "missing_prices_total": 0
+      }
+    },
+    {
+      "name": "getHoldings · FX-1 average_cost",
+      "operationId": "getHoldings",
+      "status": 200,
+      "response": {
+        "portfolio_id": "portfolio-fx1",
+        "currency": "VND",
+        "base_currency": "VND",
+        "as_of": "2026-11-04",
+        "data_status": "ok",
+        "cash": "35456250",
+        "cash_by_currency": [
+          {
+            "currency": "VND",
+            "amount": "35456250",
+            "amount_base": "35456250"
+          }
+        ],
+        "cash_total_base": "35456250",
+        "realized_pnl": "0",
+        "positions": [
+          {
+            "symbol": "ABC",
+            "quantity": "600.000000",
+            "average_cost": "25037.5000",
+            "cost_basis": "15022500",
+            "realized_pnl": "0",
+            "currency": "VND",
+            "fx_rate": "1.00000000",
+            "market_value_base": "15022500",
+            "unrealized_price_gain_base": "0",
+            "unrealized_fx_gain_base": "0"
+          }
+        ],
+        "missing_prices": [],
+        "missing_fx": []
+      }
+    },
+    {
+      "name": "getValuation · FX-3 age 5 ngày",
+      "operationId": "getValuation",
+      "status": 200,
+      "response": {
+        "portfolio_id": "portfolio-fx3-age5",
+        "currency": "VND",
+        "base_currency": "VND",
+        "as_of": "2026-11-08",
+        "calendar": "union",
+        "primary_exchange": null,
+        "data_status": "ok",
+        "data_reason": null,
+        "price_source": "fixture",
+        "is_simulated": true,
+        "nav": "271950000",
+        "cash": "0",
+        "cash_by_currency": [],
+        "cash_total_base": "0",
+        "positions_value": "271950000",
+        "realized_pnl": "0",
+        "unrealized_pnl": "0",
+        "unrealized_price_gain_base": "0",
+        "unrealized_fx_gain_base": "0",
+        "cash_fx_gain_base": "0",
+        "fx_rate_date": "2026-11-03",
+        "fx_age_days": 5,
+        "usd_vnd": "25900.0000",
+        "positions": [],
+        "missing_prices": [],
+        "missing_prices_total": 0,
+        "missing_fx": [],
+        "carry_forward": []
+      }
+    },
+    {
+      "name": "getValuation · FX-3 age 6 ngày",
+      "operationId": "getValuation",
+      "status": 200,
+      "response": {
+        "portfolio_id": "portfolio-fx3-age6",
+        "currency": "VND",
+        "base_currency": "VND",
+        "as_of": "2026-11-09",
+        "calendar": "union",
+        "primary_exchange": null,
+        "data_status": "missing_fx",
+        "data_reason": "missing_fx",
+        "price_source": "fixture",
+        "is_simulated": true,
+        "nav": null,
+        "cash": "0",
+        "cash_by_currency": [],
+        "cash_total_base": null,
+        "positions_value": null,
+        "realized_pnl": "0",
+        "unrealized_pnl": null,
+        "unrealized_price_gain_base": null,
+        "unrealized_fx_gain_base": null,
+        "cash_fx_gain_base": null,
+        "fx_rate_date": "2026-11-03",
+        "fx_age_days": 6,
+        "usd_vnd": null,
+        "positions": [],
+        "missing_prices": [],
+        "missing_prices_total": 0,
+        "missing_fx": [
+          {
+            "base": "USD",
+            "quote": "VND",
+            "date": "2026-11-09"
+          }
+        ],
+        "carry_forward": []
+      }
+    },
+    {
+      "name": "getAllocation · dimension currency",
+      "operationId": "getAllocation",
+      "status": 200,
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "currency": "USD",
+        "as_of": "2026-10-15",
+        "dimension": "currency",
+        "price_source": "fixture",
+        "is_simulated": true,
+        "data_status": "ok",
+        "data_reason": null,
+        "nav": "1097.00",
+        "items": [
+          {
+            "key": "VND",
+            "label": "VND",
+            "value": "12827000",
+            "weight": {
+              "value": "100.00",
+              "unit": "percent"
+            }
+          }
+        ],
+        "cash": {
+          "value": "737.00",
+          "weight": {
+            "value": "67.18",
+            "unit": "percent"
+          }
+        },
+        "missing_prices": [],
+        "missing_prices_total": 0,
+        "base_currency": "USD"
       }
     }
   ]

@@ -1,9 +1,9 @@
-# Ánh xạ FX-1…FX-7, T22-IMP-6 và T24-IMP-3 · T23-IMP-4
+# Ánh xạ FX-1…FX-7, T22-IMP-10 và T24-IMP-4 · T23-IMP-5
 
 **Nguồn đã ghim:**
-- T22-IMP-6: `53fc811966a0d46e532f2d18eb6e0d49aa137bce` (`docs/tv1/v2/ma-tran-truong-ui-api.md` và bộ ca).
-- T24-IMP-3: `52f90f02b0f536a9b25aac1990217f2888685570` (`docs/tv3/v2/`).
-- T23-IMP-4: SHA bàn giao ở `BAN-GIAO-T23-IMP-4.md` (cập nhật sau commit).
+- T22-IMP-10: `92a3218776955553d184f27285340451e28d38f9` (`docs/tv1/v2/ma-tran-truong-ui-api.md` và bộ ca).
+- T24-IMP-4: `1117aa60f74bda3733d65076c94ecb87a343a25d` (`docs/tv3/v2/`).
+- T23-IMP-5: SHA bàn giao ở `BAN-GIAO-T23-IMP-5.md`.
 - Bảng ánh xạ chi tiết: `fx-examples-map.md`.
 
 ## 1. FX-1…FX-7
@@ -56,7 +56,7 @@ Tham số `calendar`/`primary_exchange` giữ trong OpenAPI v2 với `x-status: 
 
 ## 5. F5-05 · FX-6 thiếu `timezone`/`close_time`
 
-T24-IMP-3 `fx6_paper.json` vẫn chỉ có `calendar: "VN"`, chưa có `timezone`/`close_time`. **Chuyển DO TV3** bổ sung để chốt quy tắc “sau giờ đóng cửa”; T23 không tự thêm đáp án.
+T24-IMP-4 `fx6_paper.json` vẫn chỉ có `calendar: "VN"`, chưa có `timezone`/`close_time`. **Chuyển DO TV3** bổ sung để chốt quy tắc “sau giờ đóng cửa”; T23 không tự thêm đáp án.
 
 ## 6. Còn chờ
 
