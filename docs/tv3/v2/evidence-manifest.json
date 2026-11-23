@@ -6,8 +6,8 @@
   "hash_source": "Git blob content (LF), not the Windows checkout",
   "files": {
     "Ke_hoach_v2/02_Dac_ta_nghiep_vu_v2.md": {
-      "sha256": "42d0dfab5b6a5e98d202176801cbf85e11c9ed5b152b6e6273005171f0bdd46f",
-      "bytes": 31699
+      "sha256": "c1412b967b0ef37a91cba82998555bfc3567b79688380bb2b91c9e12924c4963",
+      "bytes": 31790
     },
     "docs/tv3/v2/README.md": {
       "sha256": "0340260cecba586278920be42048ef7d794d5f776020c519b6bae180f0c2a729",
