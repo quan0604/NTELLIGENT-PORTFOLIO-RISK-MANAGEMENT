@@ -16,7 +16,7 @@ Các con số bên dưới là **giá trị cấu hình mặc định cho demo**
 |---|---|---|---|
 | Thuế chuyển nhượng chứng khoán | Luật số `109/2025/QH15`; Nghị định `253/2026/NĐ-CP` | **Điều 54 Nghị định 253/2026/NĐ-CP**: thuế suất **0,1% mỗi lần chuyển nhượng**, hiệu lực **01/07/2026**. Thu nhập từ đầu tư vốn/cổ tức cổ phiếu theo **Điều 52** cùng nghị định; IPRM không hạch toán thuế cổ tức cổ phiếu vào NAV FX-2. | `sell_tax_rate=0.001`, áp trên gross bán; làm tròn VND 0 chữ số tại biên API. |
 | Phí môi giới | Biểu phí của công ty chứng khoán người dùng chọn; **không có mức phí luật định thống nhất** | Hiệu lực theo biểu phí từng công ty và `effective_from` trong `fee_schedules` | Demo `0.15%` mỗi chiều, `min_fee=0`; cấu hình theo `broker_code`, không hard-code. |
-| Lô, bước giá, biên độ | HOSE: Quyết định **352/QĐ-SGDHCM ngày 30/6/2021**, hiệu lực **05/7/2021**; HNX: Quyết định **22/QĐ-HĐTV ngày 16/3/2026**, hiệu lực **16/3/2026**; UPCoM: Quyết định **34/QĐ-HĐTV ngày 16/11/2022**, hiệu lực từ ngày ký | Chương II (lô, bước giá, biên độ) của từng quy chế; tra cứu lại 22/11/2026 | Lưu `lot_size`, `tick_rules`, `price_band` theo `exchange` + `effective_from`. |
+| Lô, bước giá, biên độ | HOSE: QĐ **352/QĐ-SGDHCM** 30/6/2021, hiệu lực 05/7/2021, Điều 8.1/8.4/9.6; HNX: QĐ **22/QĐ-HĐTV** 16/3/2026, hiệu lực 16/3/2026, Chương II Điều 8–9; UPCoM: QĐ **34/QĐ-HĐTV** 16/11/2022, Chương II Điều 8–9 | Các điều khoản nêu tại cột nguồn; tra cứu lại 22/11/2026 | Lưu `lot_size`, `tick_rules`, `price_band` theo `exchange` + `effective_from`. |
 | Mã MIC | ISO 10383 MIC, danh sách công bố **09/11/2026**, ngày áp dụng điều chỉnh **23/11/2026** (`https://www.iso20022.org/market-identifier-codes`) | XSTC = HOSE; HSTC = HNX; XHNX = UPCoM (segment của HSTC) | `exchanges.mic`: `XSTC`, `HSTC`; UPCoM dùng `exchange_mic=HSTC`, `board=XHNX`/`market_code=UPCOM`. |
 | Lịch giao dịch | Lịch công bố của HOSE/HNX và lịch XNYS cho thị trường Mỹ | Theo năm; kiểm tra trước mỗi kỳ | `calendar=union` mặc định; `calendar=primary` chỉ khi danh mục một sàn. |
 
@@ -66,9 +66,9 @@ Các con số bên dưới là **giá trị cấu hình mặc định cho demo**
 
 | Sàn | MIC | Board | Lô chẵn | Bước giá | Biên độ | Nguồn |
 |---|---|---|---:|---|---:|---|
-| HOSE | `XSTC` | HOSE | 100 | 10 / 50 / 100 VND theo vùng giá | ±7% | Quy chế giao dịch HOSE hiện hành, tra cứu 22/11/2026 |
-| HNX | `HSTC` | HNX | 100 | 100 VND | ±10% | Quy chế giao dịch HNX hiện hành, tra cứu 22/11/2026 |
-| UPCoM | `HSTC` | `XHNX` | 100 | 100 VND | ±15% | Quy chế giao dịch UPCoM/HNX hiện hành, tra cứu 22/11/2026 |
+| HOSE | `XSTC` | HOSE | 100 | 10 / 50 / 100 VND theo vùng giá | ±7% | QĐ **352/QĐ-SGDHCM** 30/6/2021, hiệu lực 05/7/2021: Điều 8.1 (lô 100), 8.4 (bước giá), 9.6 (±7%) |
+| HNX | `HSTC` | HNX | 100 | 100 VND | ±10% | QĐ **22/QĐ-HĐTV** 16/3/2026, hiệu lực 16/3/2026: Chương II, Điều 8–9 (lô, bước giá, biên độ) |
+| UPCoM | `HSTC` | `XHNX` | 100 | 100 VND | ±15% | QĐ **34/QĐ-HĐTV** 16/11/2022: Chương II, Điều 8–9 (lô, bước giá, biên độ); hiệu lực từ ngày ký |
 
 UPCoM không có MIC riêng: ISO 10383 ghi `XHNX` là segment “HANOI STOCK EXCHANGE (UNLISTED PUBLIC COMPANY TRADING PLATFORM)” thuộc operating MIC `HSTC`. Vì vậy API dùng `exchange_mic=HSTC` + `board=XHNX`; không dùng `UPCOM` như một MIC.
 
