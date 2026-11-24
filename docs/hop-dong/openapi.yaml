@@ -3762,7 +3762,10 @@ paths:
               quantity: '100.000000'
       responses:
         '201':
-          description: Thành công.
+          description: 'Lệnh đã được ghi nhận. Lệnh có thể ở trạng thái `filled`, `pending` hoặc
+            `rejected`; lỗi nghiệp vụ như sai lô, thiếu tiền, thiếu số lượng vẫn trả `201` với
+            `status: rejected` và `reject_reason` tương ứng. `422` chỉ dành cho lỗi schema/định dạng
+            của thân yêu cầu.'
           content:
             application/json:
               schema:
@@ -4913,6 +4916,8 @@ components:
           - real
           - paper
           default: real
+          description: '`paper` là danh mục giấy. UI lọc `listPortfolios` theo giá trị này để lấy
+            danh mục giấy của chính người gọi sau khi join.'
     PortfolioList:
       type: object
       required:
@@ -7244,6 +7249,9 @@ components:
       properties:
         id:
           type: string
+          description: Mã lô nhập. UI dùng chính giá trị này làm `batch_id` trong đường dẫn
+            `POST /api/v1/portfolios/{portfolio_id}/imports/{batch_id}/commit`; phản hồi upload
+            không có trường `batch_id` riêng.
         portfolio_id:
           type: string
         status:
@@ -7974,6 +7982,8 @@ components:
           type: string
         join_code:
           type: string
+          description: Mã mời để thành viên tham gia nhóm; UI hiển thị và sao chép. Đây không phải
+            ID danh mục giấy và không dùng làm khóa điều hướng.
         start_cash: *id003
         currency:
           type: string
@@ -8045,6 +8055,9 @@ components:
           - pending
           - filled
           - rejected
+          description: 'Lệnh bị từ chối do vi phạm nghiệp vụ vẫn được trả trong `201` với
+            `status: rejected` và lý do ở `reject_reason`; không dùng lỗi request `422` cho các
+            trường hợp này.'
         fill_session:
           type:
           - string
@@ -8057,6 +8070,9 @@ components:
           type:
           - string
           - 'null'
+          description: 'Lý do khi `status=rejected`: `invalid_lot_size`, `insufficient_cash`,
+            `insufficient_quantity` hoặc `missing_prices`. Với lệnh bị từ chối do sai lô, quantity
+            vẫn giữ nguyên (ví dụ 150) và không được làm tròn thành 100 hay 200.'
         transaction_id:
           type:
           - string
