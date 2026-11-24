@@ -29,6 +29,10 @@ TRANSIENT_CODES = frozenset({"429", "500", "502", "503", "504"})
 # Trần kích thước phản hồi của nhà cung cấp (T17-IMP-2, mục 5e): 2 MiB. Phản hồi lớn hơn bị coi là lỗi
 # không thử lại; transport mặc định chỉ đọc tối đa trần + 1 byte để không nạp cả phản hồi vào bộ nhớ.
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+# Python 3.12's C JSON scanner does not always enforce sys.getrecursionlimit().
+# Guard nesting explicitly so deeply nested responses fail the same way on every
+# platform, before the parser can exhaust the interpreter or C stack.
+MAX_JSON_NESTING_DEPTH = 1000
 RESPONSE_TOO_LARGE_MESSAGE = (
     "Twelve Data trả phản hồi vượt quá giới hạn 2 MiB; không đọc tiếp và không thử lại."
 )
@@ -282,11 +286,38 @@ def _normalize_request(
     return tuple(normalized), _Window(start, end, window_sessions)
 
 
+def _json_nesting_exceeds(text: str, limit: int) -> bool:
+    """Return True when arrays/objects nest deeper than ``limit``."""
+    depth = 0
+    in_string = False
+    escaped = False
+    for character in text:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif character == "\\":
+                escaped = True
+            elif character == '"':
+                in_string = False
+        elif character == '"':
+            in_string = True
+        elif character in "[{":
+            depth += 1
+            if depth > limit:
+                return True
+        elif character in "]}":
+            depth -= 1
+    return False
+
+
 def _json_payload(response: HttpResponse) -> Any:
     try:
+        text = response.body.decode("utf-8")
+        if _json_nesting_exceeds(text, MAX_JSON_NESTING_DEPTH):
+            raise ValueError("JSON nesting depth exceeds the allowed limit.")
         # Twelve Data documents close values as decimal strings. Decimal JSON
         # parsing also preserves an exact decimal if a response encodes a number.
-        return json.loads(response.body.decode("utf-8"), parse_float=Decimal)
+        return json.loads(text, parse_float=Decimal)
     except (UnicodeDecodeError, ValueError, InvalidOperation, RecursionError) as error:
         raise TwelveDataRequestError(
             "invalid_json",
