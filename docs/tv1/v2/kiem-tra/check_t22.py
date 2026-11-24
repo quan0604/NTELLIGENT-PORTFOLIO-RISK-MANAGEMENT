@@ -300,7 +300,7 @@ def main() -> int:
             coord_text = coord.read_text(encoding="utf-8")
             missing = [i for i in ['MT-05-06', 'MT-05-07', 'MT-08-02', 'MT-08-03', 'MT-08-06', 'MT-16-01', 'MT-16-02', 'MT-16-03', 'MT-16-04', 'MT-17-05'] if i not in coord_text]
             check(not missing, f"Bảng đối chiếu 10 dòng T24 đủ mã (thiếu: {missing})")
-        check("T23-04" in matrix and "BLOCKED" in matrix, "Ma trận ghi T23-04 BLOCKED")
+            check("QAC-6 PASS trên T23 c0cb28b" in matrix and "45411107444" in coord_text, "Ma trận dẫn kết quả QAC-6 và CI đúng head")
         inventory = DOCS / "kiem-tra" / "danh-sach-dong-cho.md"
         if inventory.is_file():
             inv_ids = set(re.findall(r"^\| (MT-\d{2}-\d{2}) \|", inventory.read_text(encoding="utf-8"), re.M))
