@@ -13,8 +13,8 @@
 | `origin/tv1/t22-imp17-f02` | **không có** — chưa push; DO TV1 xác nhận ref theo quyền hiện hành |
 | Verdict QAC-3 trên `ccccb16` | **giữ nguyên FAIL**; QAC-4 là lượt tái kiểm độc lập trên SHA mới |
 
-Nền `ccccb16` không có trong object DB của repo chính; đã `git fetch` **chỉ đọc** từ bản clone cục bộ
-`C:/workspace/iprm-t22-imp15-9103d73` (HEAD `ccccb16`, cây khớp `a11ee36`), rồi tạo worktree riêng. Không checkout,
+Nền `ccccb16` đã có trong object DB sau khi `git fetch` **chỉ đọc** từ bản clone cục bộ
+`C:/workspace/iprm-t22-imp15-9103d73` (HEAD `ccccb16`, cây khớp `a11ee36`); worktree riêng, không checkout,
 reset hay sửa bất kỳ worktree nào khác.
 
 ## 1. Bảng trước/sau hai dòng F-02
