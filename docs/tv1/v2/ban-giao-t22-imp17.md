@@ -35,7 +35,7 @@ reset hay sửa bất kỳ worktree nào khác.
 | TT | `đã khớp` | `đã khớp` (đối chiếu lại trên ứng viên; chờ QAC-4) |
 
 Neo hợp đồng: T23 `BenchmarkAnalytics.alpha` là `string | null`, ví dụ `'0.00504000'`, `annualization_days=252`;
-T24 FX-5 `alpha_annualized='0.00504000'`, hand-calc ghi `0,00002 × 252 = 0,00504` (tỷ lệ thô 0,504%/năm; hiển thị 2 lẻ = **0,50%**); flat và 19 cặp
+T24 FX-5 `alpha_annualized='0.00504000'`, hand-calc ghi `0,00002 × 252 = 0,00504` (hiển thị 2 lẻ = **0,50%**); flat và 19 cặp
 trả `null`. Quy tắc ghi tại SRS UC-V2-03 và wireframe SCR-V2-05/SCR-V2-12: nhân 100 **đúng một lần** trước khi
 làm tròn 2 lẻ, hiển thị dấu phẩy thập phân.
 
