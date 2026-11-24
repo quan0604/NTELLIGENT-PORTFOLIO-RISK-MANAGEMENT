@@ -51,6 +51,9 @@ function Invoke-Api([string]$Method, [string]$Path, [object]$Body, [hashtable]$H
         UseBasicParsing = $true
         ErrorAction    = "Stop"
     }
+    if ($PSVersionTable.PSVersion.Major -ge 7) {
+        $parameters.SkipCertificateCheck = $true
+    }
     if ($null -ne $Body) {
         $parameters.ContentType = "application/json"
         $parameters.Body = $Body
