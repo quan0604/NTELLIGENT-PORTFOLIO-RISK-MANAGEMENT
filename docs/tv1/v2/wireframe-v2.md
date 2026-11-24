@@ -253,7 +253,7 @@ Bước 3/4 Chế độ ghi          Bước 4/4 Kết quả
 
 - Tab **Nhóm của tôi** / **Tham gia bằng mã**.
 - Tạo nhóm: tên, vốn, tiền, ngày bắt đầu/kết thúc → hiện `join_code` (sao chép).
-- Tham gia: nhập mã → tạo danh mục `paper`; hiện nhãn “Mô phỏng”.
+- Tham gia: nhập mã → lấy `join_code` và điều hướng bằng `portfolio_id` từ HTTP 200 của đúng nhóm. Hiện nhãn “Mô phỏng”.
 - Trạng thái: chưa tham gia, mã sai, nhóm đóng (409).
 
 ### SCR-V2-17 · Đặt lệnh giấy (mới)
@@ -261,7 +261,7 @@ Bước 3/4 Chế độ ghi          Bước 4/4 Kết quả
 - Form: mã, mua/bán, số lượng; dự kiến lô hợp lệ, phí/thuế, **phiên sẽ khớp** (hôm nay hoặc phiên kế tiếp).
 - **Cutoff:** hiện `order_date` (ngày địa phương), `order_time` do máy chủ ghi (ISO 8601 có offset), `timezone`, `close_time` của sàn và nhãn `cutoff_rule` (`Trước cutoff`/`Sau cutoff`). XSTC mô phỏng `Asia/Ho_Chi_Minh`, cutoff `14:45`: 14:44 → phiên 03/11 giá 10100; 14:45 và 14:46 → phiên 04/11 giá 10200.
 - Danh sách lệnh: `pending` (chờ giá), `filled` (giá khớp, phiên), `rejected` (lý do: lô, thiếu tiền, thiếu giá).
-- Trạng thái: 422 lô/thiếu tiền, 409 nhóm đóng, pending quá 3 phiên → rejected/missing_prices.
+- Trạng thái: sai lô FX-6 B2 trả 201 với `rejected/invalid_lot_size`; 422 thiếu tiền, 409 nhóm đóng, pending quá 3 phiên → rejected/missing_prices.
 
 ### SCR-V2-18 · Bảng xếp hạng (mới)
 

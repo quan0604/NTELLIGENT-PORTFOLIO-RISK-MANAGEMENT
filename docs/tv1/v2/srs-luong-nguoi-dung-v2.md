@@ -139,7 +139,7 @@ idempotent, không tạo trùng khi nhập lại.
    bảng lỗi từng dòng (`row`, `field`, `code`, `message`).
 4. Bước 3 chọn chế độ ghi: **Toàn bộ hoặc không ghi** (`all_or_nothing`, mặc định) hoặc **Chỉ ghi dòng hợp lệ**
    (`valid_only`).
-5. Xác nhận → `POST /portfolios/{id}/imports/{batch_id}/commit`.
+5. Lấy `response.id` từ HTTP 202 của `uploadImport` làm `{batch_id}` cho `commitImport` trên cùng danh mục.
 6. Bước 4 hiện **Kết quả**: số giao dịch mới tạo, số dòng đã có từ trước, liên kết sang SCR-V2-03 và
    SCR-V2-09 (lịch sử nhập).
 
@@ -289,7 +289,7 @@ lệnh và bảng xếp hạng; không lộ nắm giữ của người khác.
 **Luồng chính.**
 1. SCR-V2-16: chủ nhóm tạo nhóm `POST /paper-groups` `{name, start_cash, currency, start_date, end_date}` →
    nhận `join_code`. Thành viên nhập mã: `POST /paper-groups/join` → hệ thống tạo danh mục `kind='paper'`
-   với `deposit` nguồn `paper`.
+   với `deposit` nguồn `paper`. Phản hồi tạo hoặc tham gia nhóm cung cấp `join_code`. Khi tham gia, HTTP 200 trả `portfolio_id` của người gọi trong đúng nhóm để điều hướng. Join lặp dùng cùng danh mục của nhóm.
 2. SCR-V2-17: đặt lệnh `POST /portfolios/{id}/paper-orders` `{asset_id, side, quantity}`. Trước khi gửi hiện
    dự kiến: lô hợp lệ, phí/thuế, phiên sẽ khớp (đóng cửa hôm nay hoặc phiên kế tiếp nếu sau giờ đóng cửa).
 3. Danh sách lệnh `GET /portfolios/{id}/paper-orders` hiện `pending`, `filled`, `rejected` + lý do; lệnh khớp
@@ -301,7 +301,7 @@ lệnh và bảng xếp hạng; không lộ nắm giữ của người khác.
 
 | Tình huống | Phản hồi API | Hiển thị |
 | --- | --- | --- |
-| Sai lô | 422 `invalid_lot_size` | Chặn, gợi ý lô hợp lệ kế tiếp |
+| Sai lô (FX-6 B2) | 201, `status=rejected`, `reject_reason=invalid_lot_size`; lượng 150, `fill_price` và `transaction_id` null | Hiện lệnh bị từ chối, gợi ý lô hợp lệ |
 | Danh mục không phải paper | 422 `not_paper_portfolio` | Ẩn form lệnh |
 | Nhóm đã đóng | 409 `group_closed` | “Nhóm đã kết thúc”, chỉ xem xếp hạng |
 | Thiếu tiền/số lượng | 422 `insufficient_cash` / `insufficient_quantity` | Lỗi tại ô, hiện số thiếu |
