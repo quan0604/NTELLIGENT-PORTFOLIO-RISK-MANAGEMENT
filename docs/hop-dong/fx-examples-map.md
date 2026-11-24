@@ -53,14 +53,16 @@ Máy chủ ghi response.order_time khi chấp nhận lệnh, có offset ISO 8601
 |---|---|---|---|---|
 | MT-08-02 · batch_id | `uploadImport · thành công` | `response.id` (dùng làm `{batch_id}` của commit) | `batch-1` | T23 `mau/v2.json` |
 | MT-16-03 · join_code | `createPaperGroup · thành công` và `joinPaperGroup · thành công` | `response.join_code` | `ABC12345` | T23 `mau/v2.json` |
-| MT-16-04 · portfolio_id sau join | `listPortfolios · ví dụ v2 real/paper` | `items[].id` với `items[].kind == "paper"` | `portfolio-paper-example` | T23 `mau/v2.json`; tra cứu sau join, không có trong response join |
+| MT-16-04 · portfolio_id sau join | `joinPaperGroup` · `joinPaperGroup · thành công` / `join lặp nhóm A` | `response.portfolio_id` | `portfolio-paper-member-A` | T23 `mau/v2.json`; caller-scoped, join lặp cùng ID |
 | MT-17-05 · invalid_lot_size | `createPaperOrder · FX-6 B2 sai lô 150/lô 100` | `response.status` · `response.reject_reason` | `rejected` · `invalid_lot_size` | T24 `86d91de` FX-6 B2 + T23 `mau/v2.json` |
 
-**Ghi chú MT-16-04.** `joinPaperGroup` trả `PaperGroup` với `id` của nhóm, không trả `portfolio_id`.
-UI tra cứu bằng `listPortfolios`, lọc `kind=paper` và chọn danh mục giấy mới nhất của chính người
-dùng sau khi join; `listPortfolios` chỉ trả danh mục thuộc người gọi. Nếu DO TV2 yêu cầu liên kết
-nhóm → danh mục chắc chắn trong một trường, đó là thay đổi schema riêng, chưa nằm trong bản này.
+**Ghi chú MT-16-04.** `PaperGroup.portfolio_id` là danh mục giấy của chính người gọi và gắn với
+`PaperGroup.id` của nhóm trong cùng phản hồi: `createPaperGroup` trả danh mục chủ nhóm,
+`joinPaperGroup` trả danh mục thành viên. Join lặp cùng nhóm trả cùng `portfolio_id`; nhiều nhóm
+trả các ID khác nhau; không trả danh mục của thành viên khác và không chọn danh mục mới nhất của
+nhóm khác. `getPortfolio`/paper-orders kiểm quyền sở hữu; người ngoài nhận 404.
 
 **Ghi chú MT-17-05.** T24 FX-6 và `PaperOrder.status/reject_reason` coi sai lô là lệnh bị từ chối
 được lưu (`201`, `status=rejected`), không phải lỗi request `422`; câu “422 invalid_lot_size” trong
-SRS T22 là mô tả cũ, TV1 cần sửa theo hợp đồng này.
+SRS T22 là mô tả cũ, TV1 cần sửa theo hợp đồng này. Ca B2 mua `150` với lô `100` giữ nguyên quantity
+`150`, `fill_session`/`fill_price`/`transaction_id` null và không phát sinh khớp lệnh.
