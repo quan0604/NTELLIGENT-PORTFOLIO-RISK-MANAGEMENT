@@ -121,7 +121,32 @@ jobs:
         run: sh demo-seed.sh -p iprm-ci admin@example.com
       - name: Chạy demo-flow 67/67
         working-directory: deploy
-        run: pwsh -NoProfile -File ./demo-flow.ps1 -BaseUrl https://localhost:8443
+        shell: bash
+        run: |
+          trust_dir="$(mktemp -d)"
+          trap 'rm -f "$trust_dir/demo.pem"; rmdir "$trust_dir"' EXIT
+          docker compose -p iprm-ci -f compose.yaml cp edge:/etc/nginx/tls/cert.pem "$trust_dir/demo.pem"
+
+          # Reuse the server presented by the isolated stack. The negative
+          # probes must fail at certificate verification, not at connection.
+          if untrusted="$(openssl s_client -connect 127.0.0.1:8443 -servername localhost \
+              -verify_hostname localhost -verify_return_error -no-CAfile -no-CApath -no-CAstore </dev/null 2>&1)"; then
+            echo "Expected the untrusted certificate to be rejected"
+            exit 1
+          fi
+          grep -qi 'self-signed certificate' <<<"$untrusted"
+          echo "Untrusted certificate rejected"
+
+          if mismatch="$(openssl s_client -connect 127.0.0.1:8443 -servername localhost \
+              -verify_hostname iprm-ci.invalid -verify_return_error -CAfile "$trust_dir/demo.pem" </dev/null 2>&1)"; then
+            echo "Expected the hostname mismatch to be rejected"
+            exit 1
+          fi
+          grep -qi 'hostname mismatch' <<<"$mismatch"
+          echo "Hostname mismatch rejected"
+
+          SSL_CERT_FILE="$trust_dir/demo.pem" SSL_CERT_DIR="$trust_dir" \
+            pwsh -NoProfile -File ./demo-flow.ps1 -BaseUrl https://localhost:8443
       - name: Dừng stack
         if: always()
         working-directory: deploy

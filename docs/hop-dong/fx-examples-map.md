@@ -46,3 +46,23 @@ Nguồn delta: 86d91ded1c52284bed045ec0f67e831124d7627a, tree 04d9a4948f7673713c
 | 14:46 | createPaperOrder | next_session | 2026-11-04 | 10200 VND |
 
 Máy chủ ghi response.order_time khi chấp nhận lệnh, có offset ISO 8601. response.timezone = Asia/Ho_Chi_Minh và response.close_time = 14:45 trong fixture XSTC mô phỏng. response.order_date là ngày địa phương. Hợp đồng planned cho T32. Ba ca đứng riêng với bảng xếp hạng A/B/C.
+
+## F-02 · đối chiếu bốn dòng T22-QAC-2
+
+| Dòng | operationId · ví dụ | JSON path | Giá trị | Nguồn |
+|---|---|---|---|---|
+| MT-08-02 · batch_id | `uploadImport · thành công` | `response.id` (dùng làm `{batch_id}` của commit) | `batch-1` | T23 `mau/v2.json` |
+| MT-16-03 · join_code | `createPaperGroup · thành công` và `joinPaperGroup · thành công` | `response.join_code` | `ABC12345` | T23 `mau/v2.json` |
+| MT-16-04 · portfolio_id sau join | `joinPaperGroup` · `joinPaperGroup · thành công` / `join lặp nhóm A` | `response.portfolio_id` | `portfolio-paper-member-A` | T23 `mau/v2.json`; caller-scoped, join lặp cùng ID |
+| MT-17-05 · invalid_lot_size | `createPaperOrder · FX-6 B2 sai lô 150/lô 100` | `response.status` · `response.reject_reason` | `rejected` · `invalid_lot_size` | T24 `86d91de` FX-6 B2 + T23 `mau/v2.json` |
+
+**Ghi chú MT-16-04.** `PaperGroup.portfolio_id` là danh mục giấy của chính người gọi và gắn với
+`PaperGroup.id` của nhóm trong cùng phản hồi: `createPaperGroup` trả danh mục chủ nhóm,
+`joinPaperGroup` trả danh mục thành viên. Join lặp cùng nhóm trả cùng `portfolio_id`; nhiều nhóm
+trả các ID khác nhau; không trả danh mục của thành viên khác và không chọn danh mục mới nhất của
+nhóm khác. `getPortfolio`/paper-orders kiểm quyền sở hữu; người ngoài nhận 404.
+
+**Ghi chú MT-17-05.** T24 FX-6 và `PaperOrder.status/reject_reason` coi sai lô là lệnh bị từ chối
+được lưu (`201`, `status=rejected`), không phải lỗi request `422`; câu “422 invalid_lot_size” trong
+SRS T22 là mô tả cũ, TV1 cần sửa theo hợp đồng này. Ca B2 mua `150` với lô `100` giữ nguyên quantity
+`150`, `fill_session`/`fill_price`/`transaction_id` null và không phát sinh khớp lệnh.

@@ -103,13 +103,13 @@
 
 | Method | Đường dẫn | Mô tả |
 |---|---|---|
-| POST | `/paper-groups` | Tạo nhóm `{name, start_cash, currency, start_date, end_date}`. Trả `join_code` |
-| POST | `/paper-groups/join` | Tham gia nhóm `{join_code}`. Tự tạo danh mục `kind='paper'` |
+| POST | `/paper-groups` | Tạo nhóm `{name, start_cash, currency, start_date, end_date}`. Trả `join_code` và `portfolio_id` của chủ nhóm |
+| POST | `/paper-groups/join` | Tham gia nhóm `{join_code}`. Tự tạo danh mục `kind='paper'`, trả `portfolio_id` của người tham gia; join lặp cùng nhóm trả cùng ID |
 | GET | `/paper-groups/{id}/leaderboard?as_of=` | Bảng xếp hạng `[{rank, display_name, twr, mdd, trades}]`. Thành viên xem được; người ngoài nhóm nhận 404 |
 | POST | `/portfolios/{id}/paper-orders` | Đặt lệnh `{asset_id, side, quantity}`. Chỉ cho danh mục `paper`. Trả lệnh `pending` hoặc `filled` |
 | GET | `/portfolios/{id}/paper-orders` | Danh sách lệnh và trạng thái |
 
-**Lỗi riêng:** `422 invalid_lot_size`, `422 not_paper_portfolio`, `409 group_closed`.
+**Lỗi riêng:** sai lô trả `201` với `status=rejected`, `reject_reason=invalid_lot_size`; `422 not_paper_portfolio`; `409 group_closed`.
 
 ### 2.7 Báo cáo (E6)
 

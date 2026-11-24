@@ -3762,7 +3762,11 @@ paths:
               quantity: '100.000000'
       responses:
         '201':
-          description: Thành công.
+          description: 'Lệnh đã được ghi nhận. Riêng ca sai lô đã được DO TV2 duyệt: quantity `150`
+            với lot size `100` trả `201`, `status: rejected`, `reject_reason: invalid_lot_size`;
+            quantity giữ nguyên `150`, `fill_session`/`fill_price`/`transaction_id` đều `null` và
+            không phát sinh khớp lệnh. Các lỗi nghiệp vụ khác giữ theo hợp đồng hiện hành, không mở
+            rộng bởi F-02.'
           content:
             application/json:
               schema:
@@ -4913,6 +4917,8 @@ components:
           - real
           - paper
           default: real
+          description: '`paper` là danh mục giấy. Liên kết nhóm lấy từ `PaperGroup.portfolio_id`,
+            không suy ra bằng cách chọn danh mục mới nhất.'
     PortfolioList:
       type: object
       required:
@@ -7244,6 +7250,9 @@ components:
       properties:
         id:
           type: string
+          description: Mã lô nhập. UI dùng chính giá trị này làm `batch_id` trong đường dẫn
+            `POST /api/v1/portfolios/{portfolio_id}/imports/{batch_id}/commit`; phản hồi upload
+            không có trường `batch_id` riêng.
         portfolio_id:
           type: string
         status:
@@ -7962,6 +7971,7 @@ components:
       - id
       - name
       - join_code
+      - portfolio_id
       - start_cash
       - currency
       - start_date
@@ -7970,10 +7980,21 @@ components:
       properties:
         id:
           type: string
+          description: ID nhóm. `portfolio_id` trong cùng phản hồi gắn với ID nhóm này, không phải
+            danh mục mới nhất của người dùng.
         name:
           type: string
         join_code:
           type: string
+          description: Mã mời để thành viên tham gia nhóm; UI hiển thị và sao chép. Đây không phải
+            ID danh mục giấy và không dùng làm khóa điều hướng.
+        portfolio_id:
+          type: string
+          description: 'ID danh mục giấy của chính người gọi, gắn với `id` của nhóm trong cùng phản
+            hồi. `createPaperGroup` trả danh mục của chủ nhóm; `joinPaperGroup` trả danh mục của
+            thành viên vừa tham gia. Join lặp lại cùng nhóm trả cùng `portfolio_id`; không dùng
+            danh mục mới nhất của nhóm khác. Không trả danh mục của thành viên khác; `getPortfolio`
+            và các API paper-orders kiểm quyền sở hữu, người ngoài nhận 404.'
         start_cash: *id003
         currency:
           type: string
@@ -7988,6 +8009,7 @@ components:
         id: group-1
         name: Lớp học
         join_code: ABC12345
+        portfolio_id: portfolio-paper-1
         start_cash: '100000000'
         currency: VND
         start_date: '2026-10-01'
@@ -8045,6 +8067,9 @@ components:
           - pending
           - filled
           - rejected
+          description: 'Ca sai lô đã được duyệt trả `201` với `status: rejected` và
+            `reject_reason: invalid_lot_size`; quantity giữ nguyên. Các lỗi nghiệp vụ khác giữ theo
+            hợp đồng hiện hành.'
         fill_session:
           type:
           - string
@@ -8057,6 +8082,9 @@ components:
           type:
           - string
           - 'null'
+          description: '`invalid_lot_size` cho ca sai lô đã được duyệt: quantity giữ nguyên (ví dụ
+            150 với lô 100) và không được làm tròn thành 100 hay 200. Các giá trị khác giữ theo hợp
+            đồng hiện hành.'
         transaction_id:
           type:
           - string

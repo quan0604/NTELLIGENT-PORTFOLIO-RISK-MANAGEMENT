@@ -20,8 +20,6 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-# Bản demo dùng chứng chỉ tự ký; bỏ kiểm tra chứng chỉ trong phạm vi script này.
-[System.Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
 $origin = $BaseUrl.TrimEnd('/')
 $session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
 $script:Failures = 0
@@ -50,9 +48,6 @@ function Invoke-Api([string]$Method, [string]$Path, [object]$Body, [hashtable]$H
         WebSession     = $session
         UseBasicParsing = $true
         ErrorAction    = "Stop"
-    }
-    if ($PSVersionTable.PSVersion.Major -ge 7) {
-        $parameters.SkipCertificateCheck = $true
     }
     if ($null -ne $Body) {
         $parameters.ContentType = "application/json"

@@ -124,6 +124,9 @@
       "name": "uploadImport · thành công",
       "operationId": "uploadImport",
       "status": 202,
+      "tham_so": {
+        "portfolio_id": "portfolio-1"
+      },
       "response": {
         "id": "batch-1",
         "portfolio_id": "portfolio-1",
@@ -194,6 +197,10 @@
       "name": "commitImport · thành công",
       "operationId": "commitImport",
       "status": 200,
+      "tham_so": {
+        "portfolio_id": "portfolio-1",
+        "batch_id": "batch-1"
+      },
       "request": {
         "mode": "valid_only"
       },
@@ -545,6 +552,7 @@
         "id": "group-1",
         "name": "Lớp học",
         "join_code": "ABC12345",
+        "portfolio_id": "portfolio-paper-owner",
         "start_cash": "100000000",
         "currency": "VND",
         "start_date": "2026-10-01",
@@ -562,10 +570,60 @@
         "id": "group-1",
         "name": "Lớp học",
         "join_code": "ABC12345",
+        "portfolio_id": "portfolio-paper-member-A",
         "start_cash": "100000000",
         "currency": "VND",
         "start_date": "2026-10-01",
         "end_date": "2026-12-31"
+      }
+    },
+    {
+      "name": "joinPaperGroup · nhóm B",
+      "operationId": "joinPaperGroup",
+      "status": 200,
+      "request": {
+        "join_code": "XYZ98765"
+      },
+      "response": {
+        "id": "group-2",
+        "name": "Nhóm B",
+        "join_code": "XYZ98765",
+        "portfolio_id": "portfolio-paper-member-B",
+        "start_cash": "50000000",
+        "currency": "VND",
+        "start_date": "2026-10-01",
+        "end_date": "2026-12-31"
+      }
+    },
+    {
+      "name": "joinPaperGroup · join lặp nhóm A",
+      "operationId": "joinPaperGroup",
+      "status": 200,
+      "request": {
+        "join_code": "ABC12345"
+      },
+      "response": {
+        "id": "group-1",
+        "name": "Lớp học",
+        "join_code": "ABC12345",
+        "portfolio_id": "portfolio-paper-member-A",
+        "start_cash": "100000000",
+        "currency": "VND",
+        "start_date": "2026-10-01",
+        "end_date": "2026-12-31"
+      }
+    },
+    {
+      "name": "getPaperLeaderboard · người ngoài 404",
+      "operationId": "getPaperLeaderboard",
+      "status": 404,
+      "response": {
+        "error": {
+          "code": "not_found",
+          "message": "Không tìm thấy hoặc không thuộc người dùng.",
+          "details": [],
+          "request_id": "req_F02_1604"
+        }
       }
     },
     {
@@ -624,6 +682,29 @@
         "fill_price": "25000.0000",
         "reject_reason": null,
         "transaction_id": "txn-1"
+      }
+    },
+    {
+      "name": "createPaperOrder · FX-6 B2 sai lô 150/lô 100",
+      "operationId": "createPaperOrder",
+      "status": 201,
+      "request": {
+        "asset_id": "asset-xstc-abc",
+        "side": "buy",
+        "quantity": "150"
+      },
+      "response": {
+        "id": "order-B2",
+        "portfolio_id": "portfolio-paper-B",
+        "asset_id": "asset-xstc-abc",
+        "side": "buy",
+        "quantity": "150",
+        "order_date": "2026-11-04",
+        "status": "rejected",
+        "fill_session": null,
+        "fill_price": null,
+        "reject_reason": "invalid_lot_size",
+        "transaction_id": null
       }
     },
     {
