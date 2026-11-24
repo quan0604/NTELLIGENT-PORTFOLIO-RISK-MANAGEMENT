@@ -203,18 +203,21 @@ của `sample[]`; giới hạn này là của UI, không phải `maxItems` của
 **Hậu điều kiện.** Không đổi dữ liệu.
 
 **Hợp đồng `alpha` (T23 c0cb28b · T24 86d91de FX-5).** `response.alpha` là **tỷ lệ năm hoá** (annualized),
-kiểu **chuỗi thập phân** hoặc `null`; API trả tỷ lệ thô, không trả phần trăm. UI nhân **100 đúng một lần**
-trước khi làm tròn 2 chữ số thập phân và hiển thị theo định dạng tiếng Việt (dấu phẩy thập phân) kèm `%`:
-`0.00504000` → `0,504%`. `null` (thiếu dữ liệu) → “—” + lý do (`alpha_status`/`reason`); `0` là giá trị hợp lệ
-→ `0,000%`, không thay bằng “—”.
+kiểu **chuỗi thập phân** hoặc `null`; API trả tỷ lệ thô, không trả phần trăm. UI nhân **100 đúng một lần**,
+làm tròn **2 chữ số thập phân** (`ROUND_HALF_UP`) rồi hiển thị kiểu Việt kèm `%`:
+`0.00504000` → `0,50%`; `0` → `0,00%` (hợp lệ, không thay bằng “—”). Khi `alpha = null`, UI hiện “—” kèm nhãn
+theo **`alpha_status`** của chính chỉ số: `insufficient_data` → “Cần ≥ 20 phiên có lợi suất”; `undefined` →
+“Chỉ số không biến động trong kỳ”; `missing_prices` → “Thiếu giá trong kỳ”. UI **không** dùng `status`/`reason`
+tổng để suy lý do alpha vì T23 và T24 chưa thống nhất hai trường này (F7-11).
 
 **Màn hình & API.** SCR-V2-12, thẻ tóm tắt trên SCR-V2-04.
 
-**Tiêu chí nghiệm thu (T30 kiểm).** FX-5: β = 1,20; alpha `0.00504000` hiển thị `0,504%` (×100 đúng một lần);
-ca chỉ số phẳng và ca dưới 20 cặp hiện `null` → “—” + lý do; alpha `0` hiển thị `0,000%`.
+**Tiêu chí nghiệm thu (T30 kiểm).** FX-5: β = 1,20; alpha `0.00504000` hiển thị `0,50%` (×100 đúng một lần,
+2 lẻ); ca phẳng và ca 19 cặp: `alpha=null`, “—” + nhãn theo `alpha_status` (`undefined` / `insufficient_data`);
+alpha `0` hiển thị `0,00%`.
 
 **Chờ T23/T24.** Mã lỗi khi chỉ số không tồn tại; định nghĩa `excess_return` cùng kỳ; trường `converted_currency`.
-Kiểu và ví dụ alpha/TE/IR đã chốt theo T23 `c0cb28b` + T24 `86d91de` (FX-5).
+Alpha: cần fixture `alpha=0` và hợp nhất `status`/`reason` giữa T23 và T24 (F7-11).
 
 ## 4. UC-V2-04 · Quản lý danh sách theo dõi và lọc mã
 

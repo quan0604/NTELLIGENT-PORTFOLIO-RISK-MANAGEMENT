@@ -18,6 +18,7 @@ import argparse
 import json
 import re
 import sys
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -74,6 +75,22 @@ def metric_block(payload: dict, name: str) -> dict:
 
 
 DECIMAL_RE = re.compile(r"^-?\d+(\.\d+)?$")
+PERCENT_2 = Decimal("0.01")
+# T23 c0cb28b mau/v2.json · T24 86d91de answers_v2.json (FX-5 main)
+ALPHA_FX5 = "0.00504000"
+
+
+def format_percent_2(raw: str | None) -> str | None:
+    """Đổi tỷ lệ thô sang % 2 lẻ kiểu Việt, làm tròn một lần (B5/T24 oracle.pct)."""
+    if raw is None:
+        return None
+    value = (Decimal(raw) * 100).quantize(PERCENT_2, rounding=ROUND_HALF_UP)
+    return format(value, "f").replace(".", ",") + "%"
+
+
+def ui_sample_rows(sample: list | None) -> list | None:
+    """UI chỉ vẽ 20 dòng đầu; None là sai hợp đồng (không có mảng)."""
+    return None if sample is None else sample[:20]
 
 
 def check_holdings_case(payload: dict) -> None:
@@ -206,6 +223,8 @@ def main() -> int:
         check("cash_by_currency" in srs and "Decimal" in srs, "SRS nêu hợp đồng cash Decimal + cash_by_currency")
         check("tỷ lệ năm" in srs and "×100 đúng một lần" in srs,
               "SRS nêu alpha là tỷ lệ năm và quy tắc ×100 đúng một lần")
+        check(format_percent_2(ALPHA_FX5) in srs and format_percent_2("0") in srs and "alpha_status" in srs,
+              "SRS nêu alpha 2 lẻ (0,50%/0,00%) và nhãn theo alpha_status")
         check("sample[]" in srs and "không nullable" in srs and "[]" in srs,
               "SRS nêu sample[] bắt buộc, không nullable, [] hợp lệ")
         missing_screens = [s for s in SCREENS if s not in srs]
@@ -222,10 +241,24 @@ def main() -> int:
         check(all(token in wire for token in ("429", "422", "503")), "Wireframe có trạng thái lỗi 429/422/503")
         check("Dữ liệu mô phỏng" in wire and "is_simulated" in wire, "Wireframe nêu nhãn mô phỏng theo is_simulated")
         check("cash_by_currency" in wire and "client v1" in wire, "Wireframe nêu hợp đồng cash cho client v1")
-        check("×100 đúng một lần" in wire and "0,504%" in wire,
-              "Wireframe nêu quy tắc alpha ×100 đúng một lần và ca 0,504%")
+        check("×100 đúng một lần" in wire and format_percent_2(ALPHA_FX5) in wire,
+              "Wireframe nêu quy tắc alpha ×100 đúng một lần và ca 0,50%")
         check("sample[]" in wire and "không nullable" in wire,
               "Wireframe nêu sample[] bắt buộc, không nullable")
+        check(
+            not any(x in srs + wire + matrix for x in ("0,504", "0,000%")),
+            "Không còn ví dụ alpha 3 lẻ (0,504/0,000%) trong SRS/wireframe/ma trận",
+        )
+
+        check(format_percent_2(ALPHA_FX5) == "0,50%", "Số học: FX-5 0.00504000 → 0,50% (2 lẻ, HALF_UP)")
+        check(format_percent_2("0") == "0,00%", "Số học: alpha 0 → 0,00% (0 hợp lệ)")
+        check(format_percent_2(None) is None, "Số học: alpha null → không sinh chuỗi %")
+        check(format_percent_2("0.03549648") == "3,55%", "Số học: FX-5 TE 0.03549648 → 3,55%")
+        check(format_percent_2("-0.00003996") == "-0,00%", "Số học: FX-5 excess -0.00003996 → -0,00%")
+        check(
+            ui_sample_rows([]) == [] and len(ui_sample_rows([{}] * 25)) == 20 and ui_sample_rows(None) is None,
+            "UI sample[]: [] rỗng, 25 phần tử cắt còn 20, null là sai hợp đồng",
+        )
 
         registry: dict[str, str] = {}
         for line in matrix.splitlines():
@@ -280,16 +313,25 @@ def main() -> int:
 
         alpha_row = next((c for c in matrix_rows if c[0] == "MT-05-07"), None)
         sample_row = next((c for c in matrix_rows if c[0] == "MT-08-06"), None)
+        mid_row = next((c for c in matrix_rows if c[0] == "MT-12-03"), None)
         check(
             alpha_row is not None and alpha_row[4] == "ratio" and alpha_row[8] == "đã khớp"
-            and "×100" in alpha_row[6] and "0,504%" in alpha_row[6]
+            and "×100" in alpha_row[6]
+            and format_percent_2(ALPHA_FX5) in alpha_row[6] and format_percent_2("0") in alpha_row[6]
+            and "alpha_status" in alpha_row[6]
             and "c0cb28b" in alpha_row[7] and "86d91de" in alpha_row[7],
-            "MT-05-07 alpha: đơn vị ratio, ×100 đúng một lần, ca 0,504%, nguồn T23 c0cb28b + T24 86d91de",
+            "MT-05-07 alpha: 2 lẻ 0,50%/0,00%, nhãn alpha_status, nguồn T23 c0cb28b + T24 86d91de",
+        )
+        check(
+            mid_row is not None and mid_row[8] == "đã khớp"
+            and format_percent_2(ALPHA_FX5) in mid_row[6] and "alpha_status" in mid_row[6]
+            and "c0cb28b" in mid_row[7],
+            "MT-12-03 alpha: 2 lẻ 0,50%, nhãn alpha_status, nguồn làm mới c0cb28b",
         )
         check(
             sample_row is not None and sample_row[5] == "N" and sample_row[8] == "đã khớp"
-            and "[]" in sample_row[6] and "c0cb28b" in sample_row[7],
-            "MT-08-06 sample[]: Nullable N, [] là rỗng hợp lệ, nguồn T23 c0cb28b",
+            and "[]" in sample_row[6] and "UI" in sample_row[6] and "c0cb28b" in sample_row[7],
+            "MT-08-06 sample[]: Nullable N, [] hợp lệ, UI giới hạn 20 dòng, nguồn T23 c0cb28b",
         )
 
         missing_in_plan = []

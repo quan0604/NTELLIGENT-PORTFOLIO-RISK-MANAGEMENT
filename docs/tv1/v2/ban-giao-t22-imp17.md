@@ -1,5 +1,9 @@
 # Bàn giao T22-IMP-17 · Sửa F-02 MT-05-07 / MT-08-06 sau T22-QAC-3
 
+> **Cập nhật IMP-18 sau T22-QAC-4:** QAC-4 FAIL trên `9913e59`/`397523b` vì quy tắc ghi “2 lẻ” nhưng ví dụ 3 lẻ.
+> Bản này giữ lịch sử; các ví dụ đã sửa về **2 lẻ** (`0,50%`, `0,00%`) và nhãn `alpha_status`. Xem
+> [`ban-giao-t22-imp18.md`](ban-giao-t22-imp18.md).
+
 **Task:** T22-IMP-17 (IPRM v2) · **Vai:** IMPLEMENT TV1 · **Nhánh:** `tv1/t22-imp17-f02` (cục bộ)
 
 | Mục | Giá trị |
@@ -26,12 +30,12 @@ reset hay sửa bất kỳ worktree nào khác.
 | Kiểu | `decimal` | `decimal` (không đổi) |
 | Đơn vị | `%` | **`ratio`** |
 | Nullable | `Y` | `Y` (không đổi — T23 trả `string \| null`) |
-| Hiển thị | “Dòng alpha” (không có quy tắc quy đổi) | **“×100 đúng một lần → % (2 lẻ, kiểu Việt): 0,504%; `null` → “—” + lý do; `0` hợp lệ → 0,000%”** |
+| Hiển thị | “Dòng alpha” (không có quy tắc quy đổi) | **“×100 đúng một lần → % (2 lẻ, kiểu Việt): 0,50%; `null` → “—” + nhãn `alpha_status`; `0` hợp lệ → 0,00%”** |
 | Nguồn | `T23 c0cb28b · getBenchmarkAnalytics.alpha · FX-5; QAC-6 PASS` | **`T23 c0cb28b · getBenchmarkAnalytics.alpha (chuỗi tỷ lệ năm hoặc null; annualization 252) · T24 86d91de FX-5`** |
 | TT | `đã khớp` | `đã khớp` (đối chiếu lại trên ứng viên; chờ QAC-4) |
 
 Neo hợp đồng: T23 `BenchmarkAnalytics.alpha` là `string | null`, ví dụ `'0.00504000'`, `annualization_days=252`;
-T24 FX-5 `alpha_annualized='0.00504000'`, hand-calc ghi `0,00002 × 252 = 0,00504` = **0,504%/năm**; flat và 19 cặp
+T24 FX-5 `alpha_annualized='0.00504000'`, hand-calc ghi `0,00002 × 252 = 0,00504` (tỷ lệ thô 0,504%/năm; hiển thị 2 lẻ = **0,50%**); flat và 19 cặp
 trả `null`. Quy tắc ghi tại SRS UC-V2-03 và wireframe SCR-V2-05/SCR-V2-12: nhân 100 **đúng một lần** trước khi
 làm tròn 2 lẻ, hiển thị dấu phẩy thập phân.
 
@@ -53,7 +57,7 @@ là quy tắc **hiển thị của UI**, không phải `maxItems` của hợp đ
 ### Vị trí đồng bộ khác
 
 - SRS UC-V2-02: thêm “Hợp đồng `sample[]`”; bỏ “nội dung `sample[]`” khỏi mục chờ T23/T24.
-- SRS UC-V2-03: thêm “Hợp đồng `alpha`”; tiêu chí nghiệm thu nêu 0,504%, `null` → “—”, `0` → 0,000%.
+- SRS UC-V2-03: thêm “Hợp đồng `alpha`”; tiêu chí nghiệm thu nêu 0,50%, `null` → “—” theo `alpha_status`, `0` → 0,00%.
 - Wireframe SCR-V2-08: thêm quy tắc `sample[]` bắt buộc/không nullable/`[]` hợp lệ/20 dòng.
 - Wireframe SCR-V2-05 và SCR-V2-12: thêm quy tắc alpha ×100 một lần; mock SCR-V2-12 đổi sang số FX-5.
 - Ma trận `MT-12-03` (thẻ Alpha, cùng trường `alpha`): đơn vị `%` → `ratio`, bổ sung quy tắc hiển thị; giữ TT
@@ -113,10 +117,10 @@ trạng thái `đã khớp` sai và nay đúng nội dung).
 ## 5. Phép kiểm còn thiếu bằng chứng
 
 1. **UI runtime:** chưa chạy trình duyệt/Playwright. `getBenchmarkAnalytics` và `uploadImport` còn `x-status: planned`
-   (T29) nên chưa có màn hình thật để chụp 0,504%. Quy tắc ×100/định dạng mới được kiểm ở mức hồ sơ + số học,
+   (T29) nên chưa có màn hình thật để chụp 0,50%. Quy tắc ×100/định dạng mới được kiểm ở mức hồ sơ + số học,
    chưa kiểm pixel/chuỗi render thực tế.
 2. **alpha = 0:** T24 không có fixture alpha bằng 0; chỉ có `0.00504000` (main) và `null` (flat, 19 cặp). Quy tắc
-   “0 là giá trị hợp lệ → 0,000%” dựa trên kiểu `string` thập phân của T23, **chưa có fixture/oracle**.
+   “0 là giá trị hợp lệ → 0,00%” dựa trên kiểu `string` thập phân của T23, **chưa có fixture/oracle**.
 3. **alpha null:** có bằng chứng T24 `answers_v2.json` (flat `zero_variance`, short `insufficient_observations`).
 4. **sample `[]`:** T23 không có ví dụ `[]`; suy ra từ `required` + `type: array` không `minItems`. Chưa có ca
    fixture 0 dòng mẫu.
