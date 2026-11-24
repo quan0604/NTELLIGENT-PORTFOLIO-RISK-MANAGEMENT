@@ -627,6 +627,29 @@
       }
     },
     {
+      "name": "createPaperOrder · FX-6 B2 sai lô 150/lô 100",
+      "operationId": "createPaperOrder",
+      "status": 201,
+      "request": {
+        "asset_id": "asset-xstc-abc",
+        "side": "buy",
+        "quantity": "150"
+      },
+      "response": {
+        "id": "order-B2",
+        "portfolio_id": "portfolio-paper-B",
+        "asset_id": "asset-xstc-abc",
+        "side": "buy",
+        "quantity": "150",
+        "order_date": "2026-11-04",
+        "status": "rejected",
+        "fill_session": null,
+        "fill_price": null,
+        "reject_reason": "invalid_lot_size",
+        "transaction_id": null
+      }
+    },
+    {
       "name": "listPaperOrders · thành công",
       "operationId": "listPaperOrders",
       "status": 200,
