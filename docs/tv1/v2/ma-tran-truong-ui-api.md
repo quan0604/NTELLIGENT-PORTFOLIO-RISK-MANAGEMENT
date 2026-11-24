@@ -140,7 +140,7 @@ fixture T03/T18 trong `repo` (FX-0). OpenAPI 2.0.0 và JSON examples T23, fixtur
 | MT-05-04 | E8 | `concentration.largest_position_symbol` · `value` | string/decimal | % | Y | “Vị thế lớn nhất” | v1 | v1 |
 | MT-05-05 | E8 | `correlation.symbols_total` | int | mã | N | “Hiển thị 20 / N mã” | v1 | v1 |
 | MT-05-06 | E17 | `beta` | decimal | ratio | Y | Dòng “Beta so chỉ số” | T23 c0cb28b · getBenchmarkAnalytics.beta · FX-5; QAC-6 PASS | đã khớp |
-| MT-05-07 | E17 | `alpha` | decimal | % | Y | Dòng alpha | T23 c0cb28b · getBenchmarkAnalytics.alpha · FX-5; QAC-6 PASS | đã khớp |
+| MT-05-07 | E17 | `alpha` | decimal | ratio | Y | Dòng alpha: ×100 đúng một lần → % (2 lẻ, kiểu Việt): 0,504%; `null` → “—” + lý do; `0` hợp lệ → 0,000% | T23 c0cb28b · getBenchmarkAnalytics.alpha (chuỗi tỷ lệ năm hoặc null; annualization 252) · T24 86d91de FX-5 | đã khớp |
 | MT-05-08 | E8 | `missing_fx[]` | array | — | Y | Banner thiếu tỷ giá | T23 796f4dc · RiskAnalytics.missing_fx | đã khớp |
 
 ### 2.6 SCR-V2-06 · Form giao dịch
@@ -175,7 +175,7 @@ fixture T03/T18 trong `repo` (FX-0). OpenAPI 2.0.0 và JSON examples T23, fixtur
 | MT-08-03 | E13 | `status` | enum | — | N | `preview` → nút xác nhận | T23 c0cb28b · uploadImport.status · FX-4; QAC-6 PASS | đã khớp |
 | MT-08-04 | E13 | `rows_total` · `rows_ok` · `rows_error` | int | dòng | N | Dòng tổng kết | T23 796f4dc · ImportBatch.rows_total/ok/error | đã khớp |
 | MT-08-05 | E13 | `errors[].row` · `.external_id` · `.code` | int/string/enum | — | N | Bảng lỗi từng dòng | T23 796f4dc · ImportBatch.errors (FX-4: row/external_id/code) | đã khớp |
-| MT-08-06 | E13 | `sample[]` | array | — | Y | Bảng 20 dòng chuẩn hoá | T23 c0cb28b · uploadImport.sample · FX-4; QAC-6 PASS | đã khớp |
+| MT-08-06 | E13 | `sample[]` | array | — | N | Bảng tối đa 20 dòng chuẩn hoá; `[]` = rỗng hợp lệ (“Không có dòng mẫu”); `null`/thiếu = sai hợp đồng | T23 c0cb28b · ImportBatch.sample required (array, không nullable) · T24 86d91de FX-4 | đã khớp |
 | MT-08-07 | E14 | `mode` | enum | — | N | `all_or_nothing`/`valid_only` | T23 796f4dc · commitImport request mode (all_or_nothing/valid_only) | đã khớp |
 | MT-08-08 | E14 | `created` · `existing` | int | dòng | N | Kết quả bước 4 | T23 796f4dc · commitImport.created/existing (FX-4 nhập lại 0 dòng) | đã khớp |
 
@@ -213,7 +213,7 @@ fixture T03/T18 trong `repo` (FX-0). OpenAPI 2.0.0 và JSON examples T23, fixtur
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | MT-12-01 | E16 | `items[].code` · `.name` · `.currency` | string/enum | — | N | Ô chọn chỉ số | T23 796f4dc · Benchmark.code/name/currency | đã khớp |
 | MT-12-02 | E17 | `beta` | decimal | ratio | Y | Thẻ Beta, `—` + lý do | T23 796f4dc · BenchmarkAnalytics.beta | đã khớp |
-| MT-12-03 | E17 | `alpha` | decimal | % | Y | Thẻ Alpha | T23 796f4dc · BenchmarkAnalytics.alpha | đã khớp |
+| MT-12-03 | E17 | `alpha` | decimal | ratio | Y | Thẻ Alpha: ×100 đúng một lần → % (2 lẻ): 0,504%; `null` → “—” + lý do | T23 796f4dc · BenchmarkAnalytics.alpha | đã khớp |
 | MT-12-04 | E17 | `tracking_error` | decimal | % | Y | Thẻ TE | T23 796f4dc · BenchmarkAnalytics.tracking_error | đã khớp |
 | MT-12-05 | E17 | `information_ratio` | decimal | ratio | Y | Thẻ IR | T23 796f4dc · BenchmarkAnalytics.information_ratio | đã khớp |
 | MT-12-06 | E17 | `excess_return` | decimal | % | Y | Thẻ “Lợi suất vượt” | T23 796f4dc · BenchmarkAnalytics.excess_return | đã khớp |
@@ -402,7 +402,9 @@ position (`currency`, `fx_rate`, `market_value_base`, `unrealized_*_gain_base`),
 benchmark, report job; leaderboard đã khớp từ IMP-6.
 
 
-**IMP-16 · 10 dòng T24:** QAC-6 PASS trên T23 c0cb28b, CI/FX-0 đạt. 10 dòng F-02 đã khớp ở mức hợp đồng. Bảng: [`kiem-tra/t24-10-doi-chieu.md`](kiem-tra/t24-10-doi-chieu.md).
+**IMP-16 · 10 dòng T24:** QAC-6 PASS trên T23 c0cb28b, CI/FX-0 đạt; **QAC-3 FAIL trên `ccccb16`** — 8/10 dòng đạt,
+MT-05-07 (alpha thiếu quy tắc ×100) và MT-08-06 (`sample[]` nullable sai) chưa khớp. **IMP-17** đã sửa hai dòng;
+10/10 dòng đối chiếu lại trên ứng viên mới, chờ **T22-QAC-4** tái kiểm độc lập. Bảng: [`kiem-tra/t24-10-doi-chieu.md`](kiem-tra/t24-10-doi-chieu.md).
 
 **Số dòng sau IMP-13:** 148 dòng — `đã khớp` **91**, `khớp sơ bộ` **0**, `chờ` **26**, `v1` 28, `sửa` 3.
 Đối chiếu dùng T23 `5b8a9ec` (bản vá T23-IMP-7 chưa có SHA) và T24 `86d91de`; danh sách hiện hành ở mục 9.
@@ -428,4 +430,5 @@ theo sàn/tiền (F7-03), `ReportJob` thiếu trường (F7-04), `AiSummary.outp
 | MT-06-10 | Cấu trúc `shortfall`/`currency` trong lỗi `insufficient_cash` | Có mã lỗi, chưa có chi tiết | “Thiếu {shortfall} {currency}” | Chấp thuận chi tiết `shortfall` + `currency`; nếu không, UI hiện thông báo chung |
 | MT-09-01 | Metadata lịch sử nhập: `file_name`/`created_at` | `ImportBatch` có `file_sha256`, chưa có metadata hiển thị | Cột thời điểm, tệp ở lịch sử nhập | Lưu `file_name` gốc + `created_at`; hiển thị tên an toàn (không đường dẫn) |
 
-**IMP-16 theo QAC-6:** 148 dòng gồm 101 đã khớp, 16 chờ, 28 v1 và 3 sửa.
+**Sau IMP-17 (QAC-3 FAIL trên `ccccb16`):** 148 dòng gồm 101 đã khớp, 16 chờ, 28 v1 và 3 sửa; QAC-3 xác minh
+99/101 dòng đã khớp, IMP-17 sửa MT-05-07/MT-08-06 và chờ QAC-4 tái kiểm.

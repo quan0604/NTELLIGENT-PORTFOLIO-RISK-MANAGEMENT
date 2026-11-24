@@ -162,10 +162,17 @@ idempotent, không tạo trùng khi nhập lại.
 **Màn hình & API.** SCR-V2-08 (`GET /import-templates`, `POST …/imports`, `POST …/imports/{batch_id}/commit`),
 SCR-V2-09 (`GET …/imports`).
 
-**Tiêu chí nghiệm thu (T30 kiểm).** FX-4: 25 dòng hợp lệ / 5 dòng lỗi đúng lý do; nhập lại 0 dòng mới.
+**Hợp đồng `sample[]` (T23 c0cb28b).** `ImportBatch.sample` là **mảng bắt buộc**, không nullable (nằm trong
+`required` của `ImportBatch`); mỗi phần tử là object dòng đã chuẩn hoá. `[]` là **trạng thái rỗng hợp lệ**
+(tệp không có dòng mẫu để hiện) và UI ghi “Không có dòng mẫu”. `null` hoặc thiếu trường là **sai hợp đồng**:
+UI coi là lỗi dữ liệu, không vẽ bảng và ghi log `contract_violation`. UI chỉ hiển thị **tối đa 20 dòng** đầu
+của `sample[]`; giới hạn này là của UI, không phải `maxItems` của hợp đồng (FX-4: tệp 30 dòng, 25 hợp lệ/5 lỗi).
 
-**Chờ T23/T24.** Tên trường trong `errors[]`; danh sách `code` chuẩn; nội dung `sample[]`; mẫu ánh xạ hệ thống
-và 2 mẫu mô phỏng (FX-4).
+**Tiêu chí nghiệm thu (T30 kiểm).** FX-4: 25 dòng hợp lệ / 5 dòng lỗi đúng lý do; nhập lại 0 dòng mới;
+`sample[]` là mảng (kể cả `[]`), không bao giờ `null`.
+
+**Chờ T23/T24.** Tên trường trong `errors[]`; danh sách `code` chuẩn; mẫu ánh xạ hệ thống và 2 mẫu mô phỏng
+(FX-4). `sample[]` đã chốt theo T23 `c0cb28b`.
 
 ## 3. UC-V2-03 · Xem danh mục so với chỉ số tham chiếu
 
@@ -195,12 +202,19 @@ và 2 mẫu mô phỏng (FX-4).
 
 **Hậu điều kiện.** Không đổi dữ liệu.
 
+**Hợp đồng `alpha` (T23 c0cb28b · T24 86d91de FX-5).** `response.alpha` là **tỷ lệ năm hoá** (annualized),
+kiểu **chuỗi thập phân** hoặc `null`; API trả tỷ lệ thô, không trả phần trăm. UI nhân **100 đúng một lần**
+trước khi làm tròn 2 chữ số thập phân và hiển thị theo định dạng tiếng Việt (dấu phẩy thập phân) kèm `%`:
+`0.00504000` → `0,504%`. `null` (thiếu dữ liệu) → “—” + lý do (`alpha_status`/`reason`); `0` là giá trị hợp lệ
+→ `0,000%`, không thay bằng “—”.
+
 **Màn hình & API.** SCR-V2-12, thẻ tóm tắt trên SCR-V2-04.
 
-**Tiêu chí nghiệm thu (T30 kiểm).** FX-5: β = 1,20; ca chỉ số phẳng và ca dưới 20 cặp hiện đúng lý do.
+**Tiêu chí nghiệm thu (T30 kiểm).** FX-5: β = 1,20; alpha `0.00504000` hiển thị `0,504%` (×100 đúng một lần);
+ca chỉ số phẳng và ca dưới 20 cặp hiện `null` → “—” + lý do; alpha `0` hiển thị `0,000%`.
 
-**Chờ T23/T24.** Mã lỗi khi chỉ số không tồn tại; định nghĩa `excess_return` cùng kỳ; trường `converted_currency`;
-fixture FX-5.
+**Chờ T23/T24.** Mã lỗi khi chỉ số không tồn tại; định nghĩa `excess_return` cùng kỳ; trường `converted_currency`.
+Kiểu và ví dụ alpha/TE/IR đã chốt theo T23 `c0cb28b` + T24 `86d91de` (FX-5).
 
 ## 4. UC-V2-04 · Quản lý danh sách theo dõi và lọc mã
 

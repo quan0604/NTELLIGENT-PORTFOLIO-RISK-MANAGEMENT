@@ -1,6 +1,6 @@
-# T22 · Danh sách dòng trường còn chờ (IMP-16)
+# T22 · Danh sách dòng trường còn chờ (IMP-17)
 
-**Nguồn:** T23 c0cb28b, T24 86d91de.
+**Nguồn:** T23 c0cb28b, T24 86d91de. IMP-17 rà lại sau QAC-3: MT-05-07/MT-08-06 đã sửa và không nằm trong danh sách chờ; 16 dòng dưới đây không đổi.
 
 **Số dòng chờ: 16** — khớp ma trận mục 9.
 

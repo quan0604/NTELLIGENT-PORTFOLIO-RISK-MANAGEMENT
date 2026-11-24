@@ -145,7 +145,8 @@
 
 ### SCR-V2-05 · Rủi ro (sửa)
 
-- Thêm dòng **So với chỉ số**: beta/alpha/TE/IR (nếu UC-V2-03 có dữ liệu), cùng quy ước “—” + lý do.
+- Thêm dòng **So với chỉ số**: beta/alpha/TE/IR (nếu UC-V2-03 có dữ liệu), cùng quy ước “—” + lý do;
+  alpha (tỷ lệ năm) quy đổi **×100 đúng một lần** trước khi làm tròn và hiển thị %.
 - Thêm trạng thái `missing_fx` bên cạnh `missing_prices`, danh sách cặp tiền/ngày.
 - Phân bổ thêm chiều **Sàn** và **Tiền**.
 - Giữ nguyên các khối v1 (Volatility, Sharpe, MDD, tập trung vốn, tương quan, thiếu giá).
@@ -201,6 +202,8 @@ Bước 3/4 Chế độ ghi          Bước 4/4 Kết quả
 ```
 - Trạng thái: đang tải (phân tích), rỗng (0 dòng trong tệp), lỗi tệp (413/422), thiếu dữ liệu (cột thiếu theo mẫu).
 - Không ghi một phần ở chế độ mặc định; nút xác nhận khóa khi `rows_ok=0`.
+- `sample[]` là mảng **bắt buộc, không nullable**: `[]` → “Không có dòng mẫu”; `null`/thiếu trường là **sai hợp đồng**
+  (lỗi dữ liệu, không vẽ bảng). Bảng chỉ hiển thị **tối đa 20 dòng** đầu của `sample[]`.
 
 ### SCR-V2-09 · Lịch sử nhập (mới)
 
@@ -225,12 +228,14 @@ Bước 3/4 Chế độ ghi          Bước 4/4 Kết quả
 ```
 ┌ So sánh chỉ số · VN-Index ▾ · Kỳ [1N ▾] · Ngày chốt [__] ┐
 │ [biểu đồ chồng chuỗi, gốc 100]                          │
-│ β 1,20 · α 2,4% · TE 8,1% · IR 0,30 · Vượt +3,2%        │
+│ β 1,20 · α 0,504% · TE 3,55% · IR 0,14 · Vượt −0,004%   │
 │ ⓘ Chỉ số quy đổi theo tỷ giá về VND (nếu khác tiền)     │
 │ (thiếu mẫu) “—” + “Cần ≥ 20 phiên; hiện có 12”          │
 └─────────────────────────────────────────────────────────┘
 ```
 - Trạng thái: < 20 cặp, phương sai 0, thiếu ngày chung (ghi rõ), lỗi chỉ số, rỗng do chưa giao dịch.
+- **Alpha:** API trả `alpha` là chuỗi **tỷ lệ năm** (hoặc `null`); UI **×100 đúng một lần** rồi làm tròn 2 chữ số
+  thập phân, hiển thị kiểu Việt: `0.00504000` → `0,504%`; `null` → “—” + lý do; `0` là giá trị hợp lệ → `0,000%`.
 
 ### SCR-V2-13 · Quy tắc cảnh báo (mới)
 

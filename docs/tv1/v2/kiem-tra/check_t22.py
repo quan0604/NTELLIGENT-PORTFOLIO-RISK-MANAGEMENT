@@ -204,6 +204,10 @@ def main() -> int:
             check(re.search(rf"^## \d+\. {uc} ", srs, re.M) is not None, f"SRS có mục {uc}")
         check("### 1.1 Tương thích" in srs, "SRS có mục 1.1 tương thích holdings.cash")
         check("cash_by_currency" in srs and "Decimal" in srs, "SRS nêu hợp đồng cash Decimal + cash_by_currency")
+        check("tỷ lệ năm" in srs and "×100 đúng một lần" in srs,
+              "SRS nêu alpha là tỷ lệ năm và quy tắc ×100 đúng một lần")
+        check("sample[]" in srs and "không nullable" in srs and "[]" in srs,
+              "SRS nêu sample[] bắt buộc, không nullable, [] hợp lệ")
         missing_screens = [s for s in SCREENS if s not in srs]
         check(not missing_screens, f"SRS nhắc đủ 21 màn hình (thiếu: {missing_screens})")
         check(normalize(DISCLAIMER) in normalize(srs), "SRS có câu miễn trừ AI nguyên văn")
@@ -218,6 +222,10 @@ def main() -> int:
         check(all(token in wire for token in ("429", "422", "503")), "Wireframe có trạng thái lỗi 429/422/503")
         check("Dữ liệu mô phỏng" in wire and "is_simulated" in wire, "Wireframe nêu nhãn mô phỏng theo is_simulated")
         check("cash_by_currency" in wire and "client v1" in wire, "Wireframe nêu hợp đồng cash cho client v1")
+        check("×100 đúng một lần" in wire and "0,504%" in wire,
+              "Wireframe nêu quy tắc alpha ×100 đúng một lần và ca 0,504%")
+        check("sample[]" in wire and "không nullable" in wire,
+              "Wireframe nêu sample[] bắt buộc, không nullable")
 
         registry: dict[str, str] = {}
         for line in matrix.splitlines():
@@ -269,6 +277,20 @@ def main() -> int:
         check(not pending_no_artifact, f"Dòng 'chờ' ghi rõ artifact T23/T24 (thiếu: {pending_no_artifact[:5]})")
         check(not bad_reconciled, f"Dòng 'đã khớp' phải dẫn nguồn T23/T24 đã chốt, không 'chờ'/'sơ bộ' (lỗi: {bad_reconciled[:5]})")
         check(not bad_partial, f"Dòng 'khớp sơ bộ' phải dẫn T23/T24 kèm SHA và ghi 'sơ bộ' (lỗi: {bad_partial[:5]})")
+
+        alpha_row = next((c for c in matrix_rows if c[0] == "MT-05-07"), None)
+        sample_row = next((c for c in matrix_rows if c[0] == "MT-08-06"), None)
+        check(
+            alpha_row is not None and alpha_row[4] == "ratio" and alpha_row[8] == "đã khớp"
+            and "×100" in alpha_row[6] and "0,504%" in alpha_row[6]
+            and "c0cb28b" in alpha_row[7] and "86d91de" in alpha_row[7],
+            "MT-05-07 alpha: đơn vị ratio, ×100 đúng một lần, ca 0,504%, nguồn T23 c0cb28b + T24 86d91de",
+        )
+        check(
+            sample_row is not None and sample_row[5] == "N" and sample_row[8] == "đã khớp"
+            and "[]" in sample_row[6] and "c0cb28b" in sample_row[7],
+            "MT-08-06 sample[]: Nullable N, [] là rỗng hợp lệ, nguồn T23 c0cb28b",
+        )
 
         missing_in_plan = []
         for ref, endpoint_text in sorted(registry.items()):
