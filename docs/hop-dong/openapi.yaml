@@ -745,6 +745,8 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/TransactionCreate'
+            x-v2-schema: '#/components/schemas/TransactionCreateV2'
+            x-runtime-v1-schema: '#/components/schemas/TransactionCreate'
             examples:
               buy:
                 summary: Mua 5 cổ phần DEMO giá 100 USD, phí 2 USD
@@ -781,6 +783,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Transaction'
+              x-v2-schema: '#/components/schemas/TransactionV2'
+              x-runtime-v1-schema: '#/components/schemas/Transaction'
               example:
                 id: 7d1e0c11-0c9b-4c35-a9f0-1e1d4a6c0b02
                 sequence: 2
@@ -806,6 +810,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+              x-v2-schema: '#/components/schemas/ErrorV2'
+              x-runtime-v1-schema: '#/components/schemas/Error'
               examples:
                 insufficient_cash_buy:
                   summary: Lệnh mua thiếu tiền (field là quantity)
@@ -4709,6 +4715,8 @@ components:
               code:
                 const: insufficient_quantity
           then:
+            required:
+            - currency
             properties:
               currency:
                 type: 'null'
@@ -5340,6 +5348,9 @@ components:
           properties:
             symbol:
               type: string
+            exchange_mic:
+              type: string
+              minLength: 1
     TransactionList:
       type: object
       required:

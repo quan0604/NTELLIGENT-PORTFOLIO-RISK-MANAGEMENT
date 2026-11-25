@@ -195,6 +195,24 @@ def ca_sai(doc: dict, registry: Registry) -> tuple[int, list[str]]:
         if bool(money_currency_errors(payload)) != invalid:
             escaped.append(label)
 
+    # createTransaction: schema planned v2 và tham chiếu runtime v1 phải được ghi rõ ở request, 201, 409
+    tx_op = doc["paths"]["/api/v1/portfolios/{portfolio_id}/transactions"]["post"]
+    planned_refs = [
+        ("request", tx_op["requestBody"]["content"]["application/json"], "TransactionCreate", "TransactionCreateV2"),
+        ("201", tx_op["responses"]["201"]["content"]["application/json"], "Transaction", "TransactionV2"),
+        ("409", tx_op["responses"]["409"]["content"]["application/json"], "Error", "ErrorV2"),
+    ]
+    for where, media, v1_name, v2_name in planned_refs:
+        total += 1
+        ok = (
+            media["schema"]["$ref"] == f"#/components/schemas/{v1_name}"
+            and media.get("x-runtime-v1-schema") == f"#/components/schemas/{v1_name}"
+            and media.get("x-v2-schema") == f"#/components/schemas/{v2_name}"
+            and v2_name in doc["components"]["schemas"]
+        )
+        if not ok:
+            escaped.append(f"createTransaction {where}: thiếu hoặc sai x-v2-schema/x-runtime-v1-schema")
+
     txn = pointer("components", "schemas", "TransactionCreate")
     fx_base = {"type": "fx_exchange", "trade_date": "2026-10-20", "fx_from": "VND", "fx_to": "USD",
                "amount": "254000000", "fx_rate": "25400.00000000"}
@@ -225,6 +243,11 @@ def ca_sai(doc: dict, registry: Registry) -> tuple[int, list[str]]:
                "source": "manual", "asset_id": "asset-vnm-xstc"}
     expect_invalid("LĐ-V2-01 phản hồi buy thiếu exchange_mic", tx_v2, tx_resp)
     expect_valid("LĐ-V2-01 phản hồi buy đủ exchange_mic", tx_v2, {**tx_resp, "exchange_mic": "XSTC"})
+    expect_invalid("LĐ-V2-01 phản hồi buy exchange_mic null", tx_v2, {**tx_resp, "exchange_mic": None})
+    expect_invalid("LĐ-V2-01 phản hồi buy exchange_mic chuỗi rỗng", tx_v2, {**tx_resp, "exchange_mic": ""})
+    expect_invalid("LĐ-V2-01 phản hồi stock_dividend exchange_mic null", tx_v2,
+                   {**tx_resp, "type": "stock_dividend", "price": None, "amount": None,
+                    "quantity": "100.000000", "exchange_mic": None})
     # LĐ-V2-02: đổi tiền
     expect_invalid("LĐ-V2-02 cùng đồng tiền VND→VND", txn, fx(fx_to="VND"))
     expect_invalid("LĐ-V2-02 fx_rate null", txn, fx(fx_rate=None))
@@ -262,6 +285,9 @@ def ca_sai(doc: dict, registry: Registry) -> tuple[int, list[str]]:
     expect_valid("LĐ-V2-03 insufficient_cash USD hợp lệ", ed, {**cash, "currency": "USD"})
     expect_valid("LĐ-V2-03 insufficient_cash VND hợp lệ", ed,
                  {**cash, "currency": "VND", "shortfall": "120000"})
+    qty = {"field": "quantity", "code": "insufficient_quantity", "message": "x", "shortfall": "2"}
+    expect_invalid("LĐ-V2-03 insufficient_quantity thiếu currency", ed, qty)
+    expect_valid("LĐ-V2-03 insufficient_quantity currency null hợp lệ", ed, {**qty, "currency": None})
     expect_money("LĐ-V2-03 shortfall VND có phần thập phân", {"currency": "VND", "shortfall": "120.50"}, True)
     expect_money("LĐ-V2-03 shortfall USD thiếu 2 chữ số", {"currency": "USD", "shortfall": "504"}, True)
     expect_money("LĐ-V2-03 shortfall cổ phần không bị kiểm tiền",
