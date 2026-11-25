@@ -29,7 +29,8 @@ class TransactionCreateV2(BaseModel):
 
     type: TransactionTypeV2
     trade_date: Annotated[date, BeforeValidator(check_iso_day)]
-    asset_id: int | None = None
+    # Hợp đồng: chuỗi (LĐ-V2-01). Chữ số thập phân không bắt đầu bằng 0; service đổi sang khóa nguyên trong DB.
+    asset_id: str | None = Field(default=None, pattern=r"^[1-9][0-9]{0,17}$")
     currency: Currency | None = None
     quantity: Annotated[str | None, BeforeValidator(_quantity)] = None
     price: Annotated[str | None, BeforeValidator(_price)] = None
@@ -47,7 +48,7 @@ class TransactionV2(BaseModel):
     sequence: int
     trade_date: date
     type: TransactionTypeV2
-    asset_id: int | None
+    asset_id: str | None
     symbol: str | None
     exchange_mic: str | None
     currency: Currency

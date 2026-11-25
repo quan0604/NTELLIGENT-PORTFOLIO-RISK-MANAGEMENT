@@ -175,9 +175,9 @@ def test_insufficient_quantity_names_real_symbol_not_engine_key(
     client, token = client_a
     _deposit_usd(client, pid, token, "10000")
     xyz = _asset_id(world, "XYZ", "XNYS")
-    bought = _post(client, pid, token, {"type": "buy", "trade_date": DAY, "asset_id": xyz, "quantity": "50", "price": "100"})
+    bought = _post(client, pid, token, {"type": "buy", "trade_date": DAY, "asset_id": str(xyz), "quantity": "50", "price": "100"})
     assert bought.status_code == 201, bought.text
-    response = _post(client, pid, token, {"type": "sell", "trade_date": DAY, "asset_id": xyz, "quantity": "60", "price": "100"})
+    response = _post(client, pid, token, {"type": "sell", "trade_date": DAY, "asset_id": str(xyz), "quantity": "60", "price": "100"})
     assert response.status_code == 409, response.text
     detail = _detail(response)
     assert detail["code"] == "insufficient_quantity"
@@ -194,8 +194,8 @@ def test_stock_dividend_adds_quantity_and_keeps_listing_currency(
     client, token = client_a
     _deposit_usd(client, pid, token, "10000")
     xyz = _asset_id(world, "XYZ", "XNYS")
-    assert _post(client, pid, token, {"type": "buy", "trade_date": DAY, "asset_id": xyz, "quantity": "50", "price": "100"}).status_code == 201
-    response = _post(client, pid, token, {"type": "stock_dividend", "trade_date": DAY, "asset_id": xyz, "quantity": "5"})
+    assert _post(client, pid, token, {"type": "buy", "trade_date": DAY, "asset_id": str(xyz), "quantity": "50", "price": "100"}).status_code == 201
+    response = _post(client, pid, token, {"type": "stock_dividend", "trade_date": DAY, "asset_id": str(xyz), "quantity": "5"})
     assert response.status_code == 201, response.text
     body = response.json()
     assert body["type"] == "stock_dividend"
@@ -214,11 +214,11 @@ def test_vnd_buy_and_sell_use_fee_schedule_and_round_at_boundary(
     deposit = _post(client, pid, token, {"type": "deposit", "trade_date": DAY, "currency": "VND", "amount": "100000000"})
     assert deposit.status_code == 201, deposit.text
     msa = _asset_id(world, "MSA", "XSTC")
-    bought = _post(client, pid, token, {"type": "buy", "trade_date": DAY, "asset_id": msa, "quantity": "100", "price": "10000"})
+    bought = _post(client, pid, token, {"type": "buy", "trade_date": DAY, "asset_id": str(msa), "quantity": "100", "price": "10000"})
     assert bought.status_code == 201, bought.text
     assert bought.json()["fee"] == "1500"
     assert bought.json()["currency"] == "VND"
-    sold = _post(client, pid, token, {"type": "sell", "trade_date": DAY, "asset_id": msa, "quantity": "100", "price": "11000"})
+    sold = _post(client, pid, token, {"type": "sell", "trade_date": DAY, "asset_id": str(msa), "quantity": "100", "price": "11000"})
     assert sold.status_code == 201, sold.text
     assert sold.json()["fee"] == "1650"
     assert sold.json()["tax"] == "1100"
@@ -256,7 +256,7 @@ def test_v2_only_field_on_cash_type_is_not_allowed(client_a: tuple[TestClient, s
     client, token = client_a
     response = _post(
         client, pid, token,
-        {"type": "deposit", "trade_date": DAY, "currency": "USD", "amount": "1", "asset_id": _asset_id(world, "XYZ", "XNYS")},
+        {"type": "deposit", "trade_date": DAY, "currency": "USD", "amount": "1", "asset_id": str(_asset_id(world, "XYZ", "XNYS"))},
     )
     assert response.status_code == 422, response.text
     assert any(d["field"] == "asset_id" and d["code"] == "not_allowed" for d in response.json()["error"]["details"])

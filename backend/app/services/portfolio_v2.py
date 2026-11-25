@@ -303,7 +303,7 @@ def create_transaction_v2(
     validate_shape(body)
     asset: Asset | None = None
     if body.asset_id is not None:
-        asset = db.get(Asset, body.asset_id)
+        asset = db.get(Asset, int(body.asset_id))
         if asset is None or not asset.is_active:
             raise _invalid("asset_id", "unknown_asset", "Tài sản không có trong danh mục.")
     fingerprint = _fingerprint(body)
@@ -395,7 +395,7 @@ def to_out(db: Session, row: Transaction) -> TransactionV2:
         sequence=row.sequence,
         trade_date=row.trade_date,
         type=row.type,  # type: ignore[arg-type]
-        asset_id=row.asset_id,
+        asset_id=str(row.asset_id) if row.asset_id is not None else None,
         symbol=asset.symbol if asset is not None else None,
         exchange_mic=asset.exchange if asset is not None else None,
         currency=row.currency,  # type: ignore[arg-type]
