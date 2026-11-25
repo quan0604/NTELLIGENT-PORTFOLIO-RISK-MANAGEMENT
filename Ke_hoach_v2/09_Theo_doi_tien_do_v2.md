@@ -9,8 +9,8 @@ Bảng này chỉ được cập nhật bằng PR chốt riêng ở cuối mỗi
 | Task | Nội dung | Chủ | Kiểm | Tuần | Phụ thuộc | Hạng mục | Trạng thái | Minh chứng hoặc vướng mắc |
 |---|---|---|---|---|---|---|---|---|
 | [T22](05_Task_TV1_Giao_dien_v2.md#t22) | Đặc tả luồng và wireframe v2 | TV1 | TV3 | 2 | T23, T24 | E1–E9 | Chưa bắt đầu | |
-| [T23](06_Task_TV2_Backend_v2.md#t23) | Kiến trúc, schema, hợp đồng API v2, khung `worker` và CI | TV2 | TV1 | 2 | T22, T24 | E1–E9 | Chưa bắt đầu | |
-| [T24](07_Task_TV3_Du_lieu_Thuat_toan_v2.md#t24) | Đặc tả nghiệp vụ v2, fixture FX-1…7, oracle v2 | TV3 | TV2 | 2 | T23 | E1–E8 | Chưa bắt đầu | |
+| [T23](06_Task_TV2_Backend_v2.md#t23) | Kiến trúc, schema, hợp đồng API v2, khung `worker` và CI | TV2 | TV1 | 2 | T22, T24 | E1–E9 | Hoàn thành | [PR #38](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/pull/38), merge `d512f52`. QAC-8 PASS trên `f1daf56`; IMP-11 đồng bộ bảng FX-5 tại `0d79bd8`. [Manifest tổng T23](../docs/tv2/t23-manifest-b0.md). |
+| [T24](07_Task_TV3_Du_lieu_Thuat_toan_v2.md#t24) | Đặc tả nghiệp vụ v2, fixture FX-1…7, oracle v2 | TV3 | TV2 | 2 | T23 | E1–E8 | Hoàn thành | [PR #39](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/pull/39), merge `6594949`. T24-QAC-5 PASS, hồ sơ 55; oracle FX-1…7 và hash PASS trên bản xuất sạch `8c83e27`. Leader chấp nhận theo LĐ-V2-08; hồ sơ DO TV3 còn nợ. |
 | [T25](07_Task_TV3_Du_lieu_Thuat_toan_v2.md#t25) | Engine phí/thuế VN, quy đổi tiền tệ | TV3 | TV2 | 4 | T24 | E1, E2 | Chưa bắt đầu | |
 | [T26](06_Task_TV2_Backend_v2.md#t26) | Migration sàn/tiền/tỷ giá, API đa tiền tệ | TV2 | TV1 | 4 | T25 | E1, E2 | Chưa bắt đầu | |
 | [T27](05_Task_TV1_Giao_dien_v2.md#t27) | UI đa thị trường, đa tiền tệ | TV1 | TV3 | 4 | T25, T26 | E1, E2 | Chưa bắt đầu | |
