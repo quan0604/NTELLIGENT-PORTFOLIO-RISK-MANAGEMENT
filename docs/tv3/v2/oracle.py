@@ -535,7 +535,7 @@ def analyze_benchmark(b_returns: list[str], p_returns: list[str]) -> dict:
         return {"observations": n, "beta": None, "alpha_annualized": None,
                 "tracking_error_annualized": ratio(te, 8),
                 "information_ratio": None, "excess_return": excess,
-                "status": "partial", "reason": "zero_variance",
+                "status": "ok", "reason": None,
                 "beta_status": "undefined", "beta_reason": "zero_variance",
                 "tracking_error_status": "ok", "tracking_error_reason": None,
                 "information_ratio_status": "undefined" if te == ZERO else "ok",

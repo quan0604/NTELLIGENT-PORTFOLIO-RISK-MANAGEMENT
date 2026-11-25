@@ -113,7 +113,7 @@ Portfolio: `p = 1,2b + e + 0,00002`, với `e` nhận 6 × (+0,001) và 6 × (�
    - `sd(a) = 0,0022360679…`; TE = `sd(a)×√252 = 0,03549648`.
    - `mean(a)=0,00002`; IR = `0,00002×252/0,03549648 = 0,14198591`.
 4. TWR: tích `(1+p)`/`(1+b)`; oracle cho `twr_portfolio=-0,00123930`, `twr_benchmark=-0,00119934`, excess `-0,00003996`.
-5. Flat: var_b=0 → beta `undefined/zero_variance`, TE `0`, IR `undefined/zero_variance`. Short 19 cặp → `insufficient_data/insufficient_observations`.
+5. Flat: var_b=0 → beta `undefined/zero_variance`, TE `0`, IR `undefined/zero_variance`; cấp response vẫn `ok/null` (25 quan sát tính được, LĐ-V2-06). Short 19 cặp → `insufficient_data/insufficient_observations`.
 
 Đáp án: beta `1.2000`; alpha `0.00504000`; TE `0.03549648`; IR `0.14198591`; excess `-0.00003996`; flat/short đúng trạng thái.
 

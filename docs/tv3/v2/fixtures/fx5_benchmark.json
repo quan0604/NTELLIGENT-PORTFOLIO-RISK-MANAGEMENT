@@ -166,7 +166,8 @@
     "tracking_error_annualized": "0.03549648",
     "information_ratio": "0.14198591",
     "observations": 25,
-    "flat_status": "undefined/zero_variance",
+    "flat_beta_status": "undefined/zero_variance",
+    "flat_response_status": "ok/null",
     "short_status": "insufficient_data/insufficient_observations"
   }
 }

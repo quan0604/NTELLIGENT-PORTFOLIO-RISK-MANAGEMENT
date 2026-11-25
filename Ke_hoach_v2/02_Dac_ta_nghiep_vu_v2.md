@@ -190,6 +190,7 @@ NAV_base(t) = Σ_ccy cash[ccy](t) × FX(ccy→base, t) + Σ_asset qty × price(t
 | Lợi suất vượt kỳ | TWR_p − TWR_b trong kỳ | Cùng kỳ, cùng `as_of` |
 
 - **Tiền tệ:** so danh mục VND với VN-Index, danh mục USD với S&P 500. Nếu người dùng chọn chỉ số khác tiền cơ sở, chỉ số được quy đổi theo tỷ giá. Ghi chú này phải hiển thị trên UI.
+- **Trạng thái cấp response (LĐ-V2-06):** `status` khác `ok` chỉ khi không tính được phép phân tích (dưới 20 cặp → `insufficient_data/insufficient_observations`). Ca chỉ số phẳng đủ 25 quan sát vẫn tính được nên response là `ok`, `reason` null; các chỉ số không xác định mang trạng thái riêng (`beta`, `alpha`, `information_ratio` → `undefined/zero_variance`). Không dùng `partial`.
 - **Fixture [FX-5]:** 25 phiên, chuỗi danh mục và chỉ số dựng sẵn để có β = 1,20, TE và IR tính tay được. Thêm ca chỉ số phẳng (β undefined) và ca ít hơn 20 cặp.
 
 ## 5. E8 · Giao dịch giấy [FX-6]

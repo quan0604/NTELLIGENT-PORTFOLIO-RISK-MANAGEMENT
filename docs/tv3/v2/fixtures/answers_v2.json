@@ -302,8 +302,8 @@
         "information_ratio_reason": "zero_variance",
         "information_ratio_status": "undefined",
         "observations": 25,
-        "reason": "zero_variance",
-        "status": "partial",
+        "reason": null,
+        "status": "ok",
         "tracking_error_annualized": "0.00000000",
         "tracking_error_reason": null,
         "tracking_error_status": "ok"
@@ -845,7 +845,7 @@
     "fx3_nav_fx.json": "970f55e7f5dff53c2bddedb4492fd370b4e5a234e0f2548a1e20479078afebae",
     "fx4_import.csv": "6a48edd44d7cc0e2a49956026b961798e60bc069d3f8e1d3d45382106f4bf224",
     "fx4_import.json": "f042bf3cdb496997ac498df7b39bebddb227dc2fa2e3c2315e811e1ffa4134f5",
-    "fx5_benchmark.json": "bfaf8ea2813eb9787c3ce4edd8d2a38d501c8eefd5616b64605f015658ca7f8c",
+    "fx5_benchmark.json": "de69d6d21751d4489207eab663cf95a594d65d268bb417c745456dadd3cdc957",
     "fx6_paper.json": "050667fd86c9088e6811eb20ac89652b32d29290b6c9a41768566612d960e3fe",
     "fx7_alerts.json": "ffc96a89d64ca2deb2fa53f6ba5fe2cb9b0a3882e0016b66a4350f01f7231f45"
   },
