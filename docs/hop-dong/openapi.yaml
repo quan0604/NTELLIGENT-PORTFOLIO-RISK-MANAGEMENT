@@ -4633,7 +4633,7 @@ components:
             details:
               type: array
               items:
-                $ref: '#/components/schemas/ErrorDetailV2'
+                $ref: '#/components/schemas/ErrorDetail'
             retry_after_seconds:
               type: integer
               description: Chỉ có ở `too_many_attempts`.
@@ -4694,11 +4694,37 @@ components:
         - if:
             properties:
               code:
+                const: insufficient_cash
+          then:
+            required:
+            - currency
+            properties:
+              currency:
+                type: string
+                enum:
+                - USD
+                - VND
+        - if:
+            properties:
+              code:
                 const: insufficient_quantity
           then:
             properties:
               currency:
                 type: 'null'
+    ErrorV2:
+      description: 'Hợp đồng v2: Error có details theo ErrorDetailV2. Ví dụ v2 có lỗi thiếu tiền hoặc thiếu số lượng phải khớp schema này; Error gốc giữ nguyên cho payload v1.'
+      allOf:
+      - $ref: '#/components/schemas/Error'
+      - type: object
+        properties:
+          error:
+            type: object
+            properties:
+              details:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ErrorDetailV2'
     RegisterResponse:
       type: object
       required:
@@ -4999,7 +5025,7 @@ components:
           description: Ngày phiên `YYYY-MM-DD` theo lịch Mỹ. Không sau ngày hiện tại theo giờ New York (`in_future`), không trước `2015-01-01` (`out_of_range`). Với `buy` và `sell` phải là phiên XNYS, nếu không trả `non_trading_session`. Các loại khác giữ ngày gốc, kể cả khi rơi ngoài phiên.
         symbol:
           type: string
-          description: 'Hợp đồng v2 (LĐ-V2-01): `buy`, `sell` và `stock_dividend` phải có `asset_id`. Client v1 có thể gửi `symbol` thay cho `asset_id`; khi đó mã phải đúng một tài sản đang hoạt động, nếu trùng nhiều sàn trả 422 `ambiguous_symbol`. Với `dividend` là tùy chọn, nếu có phải là mã hợp lệ và chỉ để thông tin. Các loại khác không gửi. Runtime v1 chưa nhận `asset_id`.'
+          description: 'Hợp đồng v2 (LĐ-V2-01): `buy`, `sell` và `stock_dividend` phải có `asset_id`. Schema v2 chặt hơn ở `TransactionCreateV2` (bắt buộc `asset_id`); ở đây `symbol` vẫn được nhận cho client v1, khi đó mã phải đúng một tài sản đang hoạt động, nếu trùng nhiều sàn trả 422 `ambiguous_symbol`. Với `dividend` là tùy chọn, nếu có phải là mã hợp lệ và chỉ để thông tin. Các loại khác không gửi. Runtime v1 chưa nhận `asset_id`.'
         asset_id:
           type: string
           description: 'Hợp đồng v2 (LĐ-V2-01): định danh tài sản, bắt buộc cho `buy`, `sell`, `stock_dividend` (trừ đường tương thích `symbol` của client v1). Nếu gửi cả `asset_id` và `symbol`, hai giá trị phải trỏ tới cùng một tài sản. Runtime v1 chưa nhận trường này.'
@@ -5137,6 +5163,9 @@ components:
           - fx_to
           - amount
           - fx_rate
+          properties:
+            fx_rate:
+              type: string
           not:
             anyOf:
             - required:
@@ -5280,6 +5309,37 @@ components:
           - string
           - 'null'
           description: 'Hợp đồng v2 (LĐ-V2-02): số tiền đích đã làm tròn một lần ROUND_HALF_UP theo `fx_to` (USD 2 chữ số, VND 0). Chỉ có với fx_exchange.'
+    TransactionCreateV2:
+      description: 'Hợp đồng v2 (LĐ-V2-01, planned): như TransactionCreate, nhưng buy, sell và stock_dividend bắt buộc asset_id. Đường symbol chỉ còn trong TransactionCreate cho client v1 và runtime v1.'
+      allOf:
+      - $ref: '#/components/schemas/TransactionCreate'
+      - if:
+          properties:
+            type:
+              enum:
+              - buy
+              - sell
+              - stock_dividend
+        then:
+          required:
+          - asset_id
+    TransactionV2:
+      description: 'Hợp đồng v2 (LĐ-V2-01, planned): phản hồi giao dịch tài sản (buy, sell, stock_dividend) luôn có symbol và exchange_mic.'
+      allOf:
+      - $ref: '#/components/schemas/Transaction'
+      - if:
+          properties:
+            type:
+              enum:
+              - buy
+              - sell
+              - stock_dividend
+        then:
+          required:
+          - exchange_mic
+          properties:
+            symbol:
+              type: string
     TransactionList:
       type: object
       required:

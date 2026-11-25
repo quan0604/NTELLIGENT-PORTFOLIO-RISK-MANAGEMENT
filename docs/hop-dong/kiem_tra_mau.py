@@ -150,6 +150,28 @@ def fx_to_amount_errors(request: dict, response: dict) -> list[str]:
     return []
 
 
+TRADE_TYPES = ("buy", "sell", "stock_dividend")
+
+
+def v2_contract_errors(ex: dict, registry: Registry) -> list[str]:
+    """Ví dụ v2 (mau/v2.json): LĐ-V2-01 yêu cầu asset_id trừ ví dụ đánh dấu v1_compat; phản hồi giao dịch
+    tài sản có exchange_mic; lỗi v2 khớp ErrorV2 (LĐ-V2-03)."""
+    found: list[str] = []
+    req = ex.get("request")
+    resp = ex.get("response")
+    if isinstance(req, dict) and req.get("type") in TRADE_TYPES and ex["status"] != 422 \
+            and not ex.get("v1_compat"):
+        for msg in problems(make_validator(registry, pointer("components", "schemas", "TransactionCreateV2")), req):
+            found.append(f"yêu cầu v2 thiếu asset_id: {msg}")
+    if ex["status"] == 201 and isinstance(resp, dict) and resp.get("type") in TRADE_TYPES:
+        for msg in problems(make_validator(registry, pointer("components", "schemas", "TransactionV2")), resp):
+            found.append(f"phản hồi v2 thiếu exchange_mic: {msg}")
+    if isinstance(resp, dict) and "error" in resp:
+        for msg in problems(make_validator(registry, pointer("components", "schemas", "ErrorV2")), resp):
+            found.append(f"lỗi v2: {msg}")
+    return found
+
+
 def ca_sai(doc: dict, registry: Registry) -> tuple[int, list[str]]:
     """Ca sai tự kiểm, không ghi vào mau/. Trả (số ca, danh sách ca lọt qua kiểm tra)."""
     escaped: list[str] = []
@@ -160,6 +182,12 @@ def ca_sai(doc: dict, registry: Registry) -> tuple[int, list[str]]:
         total += 1
         if not problems(make_validator(registry, ptr), instance):
             escaped.append(label)
+
+    def expect_valid(label: str, ptr: str, instance: object) -> None:
+        nonlocal total
+        total += 1
+        if problems(make_validator(registry, ptr), instance):
+            escaped.append(label + " (phải hợp lệ nhưng bị từ chối)")
 
     def expect_money(label: str, payload: object, invalid: bool) -> None:
         nonlocal total
@@ -179,8 +207,27 @@ def ca_sai(doc: dict, registry: Registry) -> tuple[int, list[str]]:
                    {"type": "buy", "trade_date": "2026-10-19", "quantity": "1000", "price": "25000"})
     expect_invalid("LĐ-V2-01 stock_dividend thiếu asset_id và symbol", txn,
                    {"type": "stock_dividend", "trade_date": "2026-10-19", "quantity": "100"})
+    # LĐ-V2-01: bản v2 bắt buộc asset_id; đường symbol chỉ còn cho client v1 (TransactionCreate)
+    txn_v2 = pointer("components", "schemas", "TransactionCreateV2")
+    expect_invalid("LĐ-V2-01 v2 buy chỉ có symbol", txn_v2,
+                   {"type": "buy", "trade_date": "2026-10-19", "symbol": "VNM", "quantity": "1000", "price": "25000"})
+    expect_invalid("LĐ-V2-01 v2 sell chỉ có symbol", txn_v2,
+                   {"type": "sell", "trade_date": "2026-10-20", "symbol": "VNM", "quantity": "100", "price": "26000"})
+    expect_invalid("LĐ-V2-01 v2 stock_dividend chỉ có symbol", txn_v2,
+                   {"type": "stock_dividend", "trade_date": "2026-10-21", "symbol": "VNM", "quantity": "100"})
+    expect_valid("LĐ-V2-01 client v1 buy bằng symbol vẫn hợp lệ", txn,
+                 {"type": "buy", "trade_date": "2026-10-19", "symbol": "VNM", "quantity": "1000", "price": "25000"})
+    # LĐ-V2-01: phản hồi giao dịch tài sản v2 phải có exchange_mic
+    tx_v2 = pointer("components", "schemas", "TransactionV2")
+    tx_resp = {"id": "txn-x", "sequence": 1, "trade_date": "2026-10-19", "type": "buy", "symbol": "VNM",
+               "quantity": "1000.000000", "price": "25000", "amount": "25000000", "fee": "37500",
+               "note": None, "created_at": "2026-10-19T09:00:00Z", "currency": "VND", "tax": "0",
+               "source": "manual", "asset_id": "asset-vnm-xstc"}
+    expect_invalid("LĐ-V2-01 phản hồi buy thiếu exchange_mic", tx_v2, tx_resp)
+    expect_valid("LĐ-V2-01 phản hồi buy đủ exchange_mic", tx_v2, {**tx_resp, "exchange_mic": "XSTC"})
     # LĐ-V2-02: đổi tiền
     expect_invalid("LĐ-V2-02 cùng đồng tiền VND→VND", txn, fx(fx_to="VND"))
+    expect_invalid("LĐ-V2-02 fx_rate null", txn, fx(fx_rate=None))
     expect_invalid("LĐ-V2-02 cùng đồng tiền USD→USD", txn,
                    fx(fx_from="USD", fx_to="USD", amount="10.00"))
     expect_invalid("LĐ-V2-02 VND có phần thập phân", txn, fx(amount="254000000.50"))
@@ -209,6 +256,12 @@ def ca_sai(doc: dict, registry: Registry) -> tuple[int, list[str]]:
     expect_invalid("LĐ-V2-03 insufficient_quantity kèm currency USD", ed, {**detail, "currency": "USD"})
     expect_invalid("LĐ-V2-03 currency ngoài USD/VND", ed,
                    {**detail, "code": "insufficient_cash", "currency": "EUR"})
+    cash = {"field": "amount", "code": "insufficient_cash", "message": "x", "shortfall": "120.00"}
+    expect_invalid("LĐ-V2-03 insufficient_cash thiếu currency", ed, cash)
+    expect_invalid("LĐ-V2-03 insufficient_cash currency null", ed, {**cash, "currency": None})
+    expect_valid("LĐ-V2-03 insufficient_cash USD hợp lệ", ed, {**cash, "currency": "USD"})
+    expect_valid("LĐ-V2-03 insufficient_cash VND hợp lệ", ed,
+                 {**cash, "currency": "VND", "shortfall": "120000"})
     expect_money("LĐ-V2-03 shortfall VND có phần thập phân", {"currency": "VND", "shortfall": "120.50"}, True)
     expect_money("LĐ-V2-03 shortfall USD thiếu 2 chữ số", {"currency": "USD", "shortfall": "504"}, True)
     expect_money("LĐ-V2-03 shortfall cổ phần không bị kiểm tiền",
@@ -397,6 +450,9 @@ def main() -> int:
                     and ex["request"].get("type") == "fx_exchange":
                 for msg in fx_to_amount_errors(ex["request"], ex.get("response", {})):
                     fail(f"{label} · fx: {msg}")
+            if sample_file.name == "v2.json":
+                for msg in v2_contract_errors(ex, registry):
+                    fail(f"{label} · v2: {msg}")
             if op_id == "getAllocation":
                 response_dimension = ex.get("response", {}).get("dimension")
                 tham_so = ex.get("tham_so")
@@ -465,13 +521,13 @@ def main() -> int:
 
     ca_sai_total, ca_sai_escaped = ca_sai(doc, registry)
     for label in ca_sai_escaped:
-        fail(f"ca sai lọt qua kiểm tra: {label}")
+        fail(f"ca tự kiểm không đạt: {label}")
 
     print(
         f"{len(operations)} thao tác, {embedded} ví dụ nhúng, {sample_count} ví dụ trong mau/, "
         f"{len(declared)} endpoint implemented."
     )
-    print(f"{ca_sai_total} ca sai tự kiểm, {ca_sai_total - len(ca_sai_escaped)} bị từ chối đúng.")
+    print(f"{ca_sai_total} ca tự kiểm (ca âm và ca dương đối chứng), {ca_sai_total - len(ca_sai_escaped)} đạt.")
     if errors:
         print(f"\nCó {len(errors)} lỗi:")
         for msg in errors:
