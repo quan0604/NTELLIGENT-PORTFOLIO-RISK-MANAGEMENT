@@ -1,0 +1,12 @@
+# 30 · T23-IMP-7 · IMPLEMENT TV2 · Chốt ứng viên hợp đồng cho V1
+
+**Bắt đầu từ** T23 `5b8a9ec683cc1ecda3b6d224071d90f5eecf2201`, tree `bf4adc90007561a8cac1d573559b9f0d20ba1cec`, checkout riêng. Lấy T22 `92a3218776955553d184f27285340451e28d38f9` và T24 `86d91ded1c52284bed045ec0f67e831124d7627a`, tree `04d9a4948f7673713cb72555c98cb54dfc01ad2f` làm đầu vào. Cập nhật SHA T22 sau khi TV1 bàn giao ma trận. Giữ mốc `1117aa6 + 8c265e3` trong biên bản T24-QAC-3 đã đo.
+
+**Bản vá có sẵn** `C:\workspace\iprm-t23-v1-candidate-a\T23-IMP-7-contract.patch`, SHA-256 `fb28a950adc54ea0680f8d8fcd0a0e6390b5f5df46e0a079580d551c2f0fd1d2`. Kiểm kết quả `git apply --check` trên đúng nền rồi áp dụng trong checkout riêng. Dùng hồ sơ 29 làm căn cứ cho tám dòng T23.
+
+1. **Allocation planned.** Giữ `exchange/currency` là planned và cập nhật query, response, bảng ánh xạ T22 nhất quán. Kiểm ba ca âm `tham_so={}`, query lệch `dimension` phản hồi, enum ngoài hợp đồng. Checker phải thoát 1 ở ca âm và 0 trên bộ mẫu chuẩn. Ví dụ phân bổ dùng đúng MIC/đồng tiền và đơn vị của NAV. Runtime v1 giữ các dimension hiện có.
+2. **Cutoff FX-6.** Rà cùng TV3 thiết kế `order_time` do máy chủ ghi lúc chấp nhận lệnh (ISO 8601 có offset), `timezone`/`close_time` từ lịch sàn, `order_date` theo ngày địa phương và `cutoff_rule`. Đối chiếu ba ca XSTC mô phỏng `Asia/Ho_Chi_Minh` ngày 03/11/2026: 14:44 → 03/11 @ 10100, 14:45 và 14:46 → 04/11 @ 10200. Giữ OpenAPI `planned` cho T32; ghi `operationId` và JSON Path để TV1 cập nhật `MT-17-03/04`.
+3. **Chốt tám dòng.** Rà `MT-01-04` và `MT-11-01…03` trên bản vá cùng TV1. Báo riêng bốn quyết định cần Leader xác nhận nếu chưa có: `MT-06-04` định danh tài sản trùng mã nhiều sàn; `MT-06-09` payload FX, chiều tỷ giá và phí; `MT-06-10` chi tiết lỗi thiếu số dư; `MT-09-01` metadata lịch sử nhập. Ghi kết luận, căn cứ/approval và mốc xử lý từng dòng.
+4. **Kiểm và bàn giao.** Chạy checker, ba ca âm Allocation, ba ca FX-6, tái kiểm các mục bị ảnh hưởng trong 17 mục liên nhóm và FX-0 trên ứng viên. Bàn giao SHA/tree, diff so `5b8a9ec`, Git blob manifest và log manifest đã che. DO TV2 đóng băng sau khi rà. CI đúng head hoặc merge ref truy được head/base sau ủy quyền push/PR. Nếu chưa có run, ghi `T23-04 BLOCKED`. Merge main ngoài phạm vi lượt này.
+
+Gửi TV1 ma trận các dòng thay đổi/cutoff để đồng bộ, gửi TV3 tọa độ đối chiếu FX-6. Leader dùng bộ SHA mới cho tái kiểm V1 khi đủ đầu vào. Giữ nguyên verdict lịch sử.

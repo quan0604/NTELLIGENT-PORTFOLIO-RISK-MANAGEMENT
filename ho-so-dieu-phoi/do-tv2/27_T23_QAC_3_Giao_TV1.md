@@ -1,0 +1,8 @@
+# 27 · QA_TESTER · T23-QAC-3 · TV1 tái kiểm IMP-6
+
+Phiếu sẵn để Leader giao TV1. Checkout sạch tách riêng. T23 `5b8a9ec683cc1ecda3b6d224071d90f5eecf2201`, tree `bf4adc90007561a8cac1d573559b9f0d20ba1cec`. T22 `92a3218776955553d184f27285340451e28d38f9`. T24 cho hồi quy `1117aa60f74bda3733d65076c94ecb87a343a25d`. Nền `f72e384741c9ee42bb153a47376990457fc70141`.
+
+1. Xác minh identity, manifest 15 Git blob và 18 bằng chứng, chạy checker và thử F7-03. Đối chiếu query/response/examples cho `exchange/currency`, đánh giá đúng trạng thái v2 planned. Kiểm runtime v1 ba dimension cũ theo bằng chứng hoặc chạy lại trên QA. Thử ca âm sai enum, ví dụ thiếu dimension trong `tham_so={}` và query không khớp dimension trong response ở bản sao QA.
+2. Rà lại phát hiện QAC2-01…10 trên SHA mới. Kiểm 15 dòng đã bổ sung theo method/JSON Path/kiểu/đơn vị/nullable và xác định 28 dòng còn chờ thuộc phạm vi T23 hay phụ thuộc quyết định hoặc task khác. Rà Position, ReportJob, AiSummary, AiNews và Notification. Với mỗi dòng còn mở ghi căn cứ, owner và điều kiện đóng.
+3. Rà client v1, VND/USD, số dư 0, tổng null khi thiếu FX, Risk no_data, hai loại lãi FX, nguồn SHA và các điểm FX theo phạm vi. Rà FX-0 và worker dựa trên log gắn SHA hoặc đo lại bằng stack/DB QA riêng. Ghi rõ lần timeout của phép thử concurrency mà IMPLEMENT đã báo và kết quả kiểm lại nếu có.
+4. Trả verdict theo từng mục T23-01…06 và bảng expected/actual với bằng chứng, SHA/tree, lệnh/mã thoát và manifest. CI cần run thực tế đúng head hoặc merge ref có head/base sau ủy quyền push. Nếu thiếu run thì T23-04 giữ BLOCKED. Giữ SHA ứng viên trong lượt QA và chuyển phát hiện mới về DO TV2.
