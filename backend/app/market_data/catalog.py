@@ -5,6 +5,8 @@ from pathlib import Path
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 ASSET_TYPES = frozenset({"stock", "etf", "gold_etf"})
+# Danh mục demo v1 ghi sàn bằng tên hiển thị; v2 dùng MIC (khoá ngoại tới exchanges.mic).
+EXCHANGE_ALIASES = {"NYSE Arca": "ARCX"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,7 +44,7 @@ def load_demo_catalog(path: Path | None = None) -> dict[str, Asset]:
             asset_type=str(raw_asset["asset_type"]).strip(),
             sector=sector,
             currency=str(raw_asset["currency"]).strip().upper(),
-            exchange=str(raw_asset["exchange"]).strip(),
+            exchange=EXCHANGE_ALIASES.get(str(raw_asset["exchange"]).strip(), str(raw_asset["exchange"]).strip()),
         )
         if not asset.symbol or asset.symbol in assets:
             raise ValueError(f"Catalog has a blank or duplicate symbol: {asset.symbol!r}")

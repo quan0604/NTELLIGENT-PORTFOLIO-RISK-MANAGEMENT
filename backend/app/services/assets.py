@@ -99,7 +99,7 @@ def upsert_assets(db: Session, items: list[AssetSeed]) -> int:
         )
         db.execute(
             stmt.on_conflict_do_update(
-                index_elements=[Asset.symbol],
+                index_elements=[Asset.symbol, Asset.exchange],
                 set_={
                     "name": stmt.excluded.name,
                     "asset_type": stmt.excluded.asset_type,

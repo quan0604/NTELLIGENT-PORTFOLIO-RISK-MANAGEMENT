@@ -498,7 +498,7 @@ def test_null_sector_asset_takes_prices_and_demo_sectors_stay(db_session: Sessio
 
 def test_database_stores_usd_asset_with_null_sector(db_session: Session) -> None:
     db_session.add(
-        Asset(symbol="USDX", name="Mã USD", asset_type="stock", sector=None, currency="USD", exchange="NYSE", is_active=True)
+        Asset(symbol="USDX", name="Mã USD", asset_type="stock", sector=None, currency="USD", exchange="XNYS", is_active=True)
     )
     db_session.commit()
     db_session.expire_all()
@@ -512,13 +512,13 @@ def test_database_rejects_non_usd_currency_even_outside_orm(db_session: Session)
         db_session.execute(
             text(
                 "INSERT INTO assets (symbol, name, asset_type, sector, currency, exchange, is_active) "
-                "VALUES ('EURX', 'Mã EUR', 'stock', 'Gold', 'EUR', 'NYSE', true)"
+                "VALUES ('EURX', 'Mã EUR', 'stock', 'Gold', 'EUR', 'XNYS', true)"
             )
         )
     db_session.rollback()
     _expect_integrity(
         db_session,
-        Asset(symbol="EURY", name="Mã EUR", asset_type="stock", sector="Gold", currency="EUR", exchange="NYSE", is_active=True),
+        Asset(symbol="EURY", name="Mã EUR", asset_type="stock", sector="Gold", currency="EUR", exchange="XNYS", is_active=True),
     )
     assert db_session.scalar(select(Asset.symbol).where(Asset.symbol.in_(["EURX", "EURY"]))) is None
 
