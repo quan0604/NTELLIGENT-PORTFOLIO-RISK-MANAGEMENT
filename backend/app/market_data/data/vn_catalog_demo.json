@@ -1,0 +1,188 @@
+{
+  "catalog_version": 1,
+  "currency": "VND",
+  "is_simulated": true,
+  "note": "Dữ liệu mô phỏng cho demo và QA; không phải dữ liệu thị trường thật.",
+  "assets": [
+    {
+      "symbol": "MSA",
+      "name": "Cổ phiếu mô phỏng MSA (Ngân hàng)",
+      "asset_type": "stock",
+      "sector": "Ngân hàng",
+      "currency": "VND",
+      "exchange": "XSTC",
+      "lot_size": 100
+    },
+    {
+      "symbol": "MSB",
+      "name": "Cổ phiếu mô phỏng MSB (Ngân hàng)",
+      "asset_type": "stock",
+      "sector": "Ngân hàng",
+      "currency": "VND",
+      "exchange": "XSTC",
+      "lot_size": 100
+    },
+    {
+      "symbol": "MSC",
+      "name": "Cổ phiếu mô phỏng MSC (Bất động sản)",
+      "asset_type": "stock",
+      "sector": "Bất động sản",
+      "currency": "VND",
+      "exchange": "XSTC",
+      "lot_size": 100
+    },
+    {
+      "symbol": "MSD",
+      "name": "Cổ phiếu mô phỏng MSD (Bất động sản)",
+      "asset_type": "stock",
+      "sector": "Bất động sản",
+      "currency": "VND",
+      "exchange": "XSTC",
+      "lot_size": 100
+    },
+    {
+      "symbol": "MSE",
+      "name": "Cổ phiếu mô phỏng MSE (Thực phẩm và đồ uống)",
+      "asset_type": "stock",
+      "sector": "Thực phẩm và đồ uống",
+      "currency": "VND",
+      "exchange": "XSTC",
+      "lot_size": 100
+    },
+    {
+      "symbol": "MSF",
+      "name": "Cổ phiếu mô phỏng MSF (Xây dựng và vật liệu)",
+      "asset_type": "stock",
+      "sector": "Xây dựng và vật liệu",
+      "currency": "VND",
+      "exchange": "XSTC",
+      "lot_size": 100
+    },
+    {
+      "symbol": "MSG",
+      "name": "Cổ phiếu mô phỏng MSG (Dầu khí)",
+      "asset_type": "stock",
+      "sector": "Dầu khí",
+      "currency": "VND",
+      "exchange": "XSTC",
+      "lot_size": 100
+    },
+    {
+      "symbol": "MSH",
+      "name": "Cổ phiếu mô phỏng MSH (Thép)",
+      "asset_type": "stock",
+      "sector": "Thép",
+      "currency": "VND",
+      "exchange": "XSTC",
+      "lot_size": 100
+    },
+    {
+      "symbol": "MSI",
+      "name": "Cổ phiếu mô phỏng MSI (Bán lẻ)",
+      "asset_type": "stock",
+      "sector": "Bán lẻ",
+      "currency": "VND",
+      "exchange": "XSTC",
+      "lot_size": 100
+    },
+    {
+      "symbol": "MSJ",
+      "name": "Cổ phiếu mô phỏng MSJ (Tiện ích)",
+      "asset_type": "stock",
+      "sector": "Tiện ích",
+      "currency": "VND",
+      "exchange": "XSTC",
+      "lot_size": 100
+    },
+    {
+      "symbol": "MSK",
+      "name": "Cổ phiếu mô phỏng MSK (Công nghệ thông tin)",
+      "asset_type": "stock",
+      "sector": "Công nghệ thông tin",
+      "currency": "VND",
+      "exchange": "HSTC",
+      "lot_size": 100
+    },
+    {
+      "symbol": "MSL",
+      "name": "Cổ phiếu mô phỏng MSL (Hóa chất)",
+      "asset_type": "stock",
+      "sector": "Hóa chất",
+      "currency": "VND",
+      "exchange": "HSTC",
+      "lot_size": 100
+    },
+    {
+      "symbol": "MSM",
+      "name": "Cổ phiếu mô phỏng MSM (Vận tải)",
+      "asset_type": "stock",
+      "sector": "Vận tải",
+      "currency": "VND",
+      "exchange": "HSTC",
+      "lot_size": 100
+    },
+    {
+      "symbol": "MSN",
+      "name": "Cổ phiếu mô phỏng MSN (Dược phẩm)",
+      "asset_type": "stock",
+      "sector": "Dược phẩm",
+      "currency": "VND",
+      "exchange": "HSTC",
+      "lot_size": 100
+    },
+    {
+      "symbol": "MSO",
+      "name": "Cổ phiếu mô phỏng MSO (Bảo hiểm)",
+      "asset_type": "stock",
+      "sector": "Bảo hiểm",
+      "currency": "VND",
+      "exchange": "HSTC",
+      "lot_size": 100
+    },
+    {
+      "symbol": "MSP",
+      "name": "Cổ phiếu mô phỏng MSP (Thực phẩm và đồ uống)",
+      "asset_type": "stock",
+      "sector": "Thực phẩm và đồ uống",
+      "currency": "VND",
+      "exchange": "HSTC",
+      "lot_size": 100
+    },
+    {
+      "symbol": "MSQ",
+      "name": "Cổ phiếu mô phỏng MSQ (Du lịch)",
+      "asset_type": "stock",
+      "sector": "Du lịch",
+      "currency": "VND",
+      "exchange": "HSTC",
+      "lot_size": 100
+    },
+    {
+      "symbol": "MSR",
+      "name": "Cổ phiếu mô phỏng MSR (Nông nghiệp)",
+      "asset_type": "stock",
+      "sector": "Nông nghiệp",
+      "currency": "VND",
+      "exchange": "HSTC",
+      "lot_size": 100
+    },
+    {
+      "symbol": "MST",
+      "name": "Cổ phiếu mô phỏng MST (Dệt may)",
+      "asset_type": "stock",
+      "sector": "Dệt may",
+      "currency": "VND",
+      "exchange": "HSTC",
+      "lot_size": 100
+    },
+    {
+      "symbol": "MSU",
+      "name": "Cổ phiếu mô phỏng MSU (Dịch vụ tài chính)",
+      "asset_type": "stock",
+      "sector": "Dịch vụ tài chính",
+      "currency": "VND",
+      "exchange": "HSTC",
+      "lot_size": 100
+    }
+  ]
+}

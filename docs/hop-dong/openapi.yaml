@@ -2515,7 +2515,8 @@ paths:
       - markets
       operationId: listExchanges
       summary: Danh sách sàn
-      x-status: planned
+      x-status: implemented
+      x-runtime-note: "Runtime: GET /api/v1/exchanges (app/api/v1/markets.py). Đọc sàn thật, bỏ dòng placeholder của mã v1."
       x-task: T26
       x-v2: true
       security:
@@ -2539,7 +2540,8 @@ paths:
       - markets
       operationId: listExchangeSessions
       summary: Ngày phiên trong khoảng
-      x-status: planned
+      x-status: implemented
+      x-runtime-note: "Runtime: GET /api/v1/exchanges/{mic}/sessions. Mặc định 30 ngày gần nhất; tối đa 366 ngày; 404 nếu sàn không có."
       x-task: T26
       x-v2: true
       security:
@@ -2579,7 +2581,8 @@ paths:
       - markets
       operationId: listFeeSchedules
       summary: Biểu phí theo sàn
-      x-status: planned
+      x-status: implemented
+      x-runtime-note: "Runtime: GET /api/v1/fee-schedules. Lọc theo sàn; dữ liệu demo có is_simulated=true."
       x-task: T26
       x-v2: true
       security:
@@ -2609,7 +2612,8 @@ paths:
       - markets
       operationId: listFxRates
       summary: Chuỗi tỷ giá
-      x-status: planned
+      x-status: implemented
+      x-runtime-note: "Runtime: GET /api/v1/fx-rates. Chỉ USD và VND; lưu một chiều, nghịch đảo tính khi dùng."
       x-task: T26
       x-v2: true
       security:
@@ -2654,7 +2658,8 @@ paths:
       - markets
       operationId: adminSyncFx
       summary: Đồng bộ tỷ giá một lượt
-      x-status: planned
+      x-status: implemented
+      x-runtime-note: "Runtime: POST /api/v1/admin/fx-sync (CSRF, quyền admin). Nguồn fixture mô phỏng; 409 khi đang có lượt khác."
       x-task: T26
       x-v2: true
       security:

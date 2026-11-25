@@ -1,0 +1,139 @@
+{
+  "source": "fixture",
+  "is_simulated": true,
+  "note": "Dữ liệu mô phỏng cho demo và QA; không phải dữ liệu thị trường thật. Tỷ giá một chiều USD/VND, giá trị VND cho 1 USD.",
+  "rates": [
+    {
+      "base": "USD",
+      "quote": "VND",
+      "rate_date": "2026-10-01",
+      "rate": "25370"
+    },
+    {
+      "base": "USD",
+      "quote": "VND",
+      "rate_date": "2026-10-02",
+      "rate": "25351"
+    },
+    {
+      "base": "USD",
+      "quote": "VND",
+      "rate_date": "2026-10-05",
+      "rate": "25337"
+    },
+    {
+      "base": "USD",
+      "quote": "VND",
+      "rate_date": "2026-10-06",
+      "rate": "25384"
+    },
+    {
+      "base": "USD",
+      "quote": "VND",
+      "rate_date": "2026-10-07",
+      "rate": "25391"
+    },
+    {
+      "base": "USD",
+      "quote": "VND",
+      "rate_date": "2026-10-08",
+      "rate": "25405"
+    },
+    {
+      "base": "USD",
+      "quote": "VND",
+      "rate_date": "2026-10-09",
+      "rate": "25436"
+    },
+    {
+      "base": "USD",
+      "quote": "VND",
+      "rate_date": "2026-10-12",
+      "rate": "25456"
+    },
+    {
+      "base": "USD",
+      "quote": "VND",
+      "rate_date": "2026-10-13",
+      "rate": "25446"
+    },
+    {
+      "base": "USD",
+      "quote": "VND",
+      "rate_date": "2026-10-14",
+      "rate": "25500"
+    },
+    {
+      "base": "USD",
+      "quote": "VND",
+      "rate_date": "2026-10-15",
+      "rate": "25541"
+    },
+    {
+      "base": "USD",
+      "quote": "VND",
+      "rate_date": "2026-10-16",
+      "rate": "25586"
+    },
+    {
+      "base": "USD",
+      "quote": "VND",
+      "rate_date": "2026-10-19",
+      "rate": "25541"
+    },
+    {
+      "base": "USD",
+      "quote": "VND",
+      "rate_date": "2026-10-20",
+      "rate": "25557"
+    },
+    {
+      "base": "USD",
+      "quote": "VND",
+      "rate_date": "2026-10-21",
+      "rate": "25516"
+    },
+    {
+      "base": "USD",
+      "quote": "VND",
+      "rate_date": "2026-10-22",
+      "rate": "25480"
+    },
+    {
+      "base": "USD",
+      "quote": "VND",
+      "rate_date": "2026-10-23",
+      "rate": "25517"
+    },
+    {
+      "base": "USD",
+      "quote": "VND",
+      "rate_date": "2026-10-26",
+      "rate": "25550"
+    },
+    {
+      "base": "USD",
+      "quote": "VND",
+      "rate_date": "2026-10-27",
+      "rate": "25499"
+    },
+    {
+      "base": "USD",
+      "quote": "VND",
+      "rate_date": "2026-10-28",
+      "rate": "25525"
+    },
+    {
+      "base": "USD",
+      "quote": "VND",
+      "rate_date": "2026-10-29",
+      "rate": "25482"
+    },
+    {
+      "base": "USD",
+      "quote": "VND",
+      "rate_date": "2026-10-30",
+      "rate": "25426"
+    }
+  ]
+}

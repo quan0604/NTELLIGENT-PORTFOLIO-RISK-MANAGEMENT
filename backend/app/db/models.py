@@ -365,6 +365,7 @@ class Exchange(Base):
     close_time: Mapped[time] = mapped_column(Time, nullable=False)
     default_lot_size: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     is_legacy_placeholder: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    is_simulated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
 
 
 class TradingCalendar(Base):
@@ -397,6 +398,7 @@ class FeeSchedule(Base):
         Numeric(12, 8), nullable=False, default=Decimal("0"), server_default="0"
     )
     effective_from: Mapped[date] = mapped_column(Date, nullable=False)
+    is_simulated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
 
 
 class FxRate(Base):

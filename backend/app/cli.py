@@ -39,6 +39,7 @@ from app.market_data.catalog import load_demo_catalog
 from app.market_data.service import run_csv_import
 from app.market_data.types import PriceKey
 from app.services import assets as assets_service
+from app.services import markets as markets_service
 from app.services.auth import default_display_name, normalize_email, password_policy_details
 
 
@@ -165,6 +166,55 @@ def seed_assets(path: Path) -> int:
     return 0
 
 
+def seed_markets(now_override: object | None = None) -> int:
+    """Nạp lịch VN, biểu phí, 20 mã VN và giá fixture (đều mô phỏng). Idempotent."""
+    try:
+        url = get_settings().require_database_url()
+    except ConfigurationError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    try:
+        with session_factory_for(url)() as db:
+            counts = markets_service.seed_market_demo(db, now=now_override or get_now())
+            db.commit()
+    except (SQLAlchemyError, ValueError, LookupError):
+        print("Không nạp được dữ liệu thị trường demo. Kiểm tra DATABASE_URL và trạng thái PostgreSQL.", file=sys.stderr)
+        return 3
+    print(
+        f"Đã nạp lịch {counts['trading_calendars']} dòng, biểu phí {counts['fee_schedules']} dòng, "
+        f"{counts['assets']} mã, giá {counts['price_inserted']} thêm mới, {counts['price_updated']} cập nhật, "
+        f"{counts['price_unchanged']} không đổi."
+    )
+    return 0
+
+
+def sync_fx(path: Path | None, as_of: date | None) -> int:
+    """Chạy đồng bộ tỷ giá một lượt từ fixture. Mã thoát: 0 success, 1 partial hoặc failed, 2 cấu hình, 3 lỗi ghi, 4 đang chạy."""
+    try:
+        url = get_settings().require_database_url()
+    except ConfigurationError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    provider = markets_service.FixtureFxProvider(path or markets_service.FX_RATES_PATH)
+    day = as_of or get_now().date()
+    try:
+        with session_factory_for(url)() as db:
+            result = markets_service.run_fx_sync(db, provider, as_of=day)
+            db.commit()
+    except markets_service.FxSyncBusy:
+        print("Đang có một lượt đồng bộ tỷ giá khác (sync_already_running).", file=sys.stderr)
+        return 4
+    except (SQLAlchemyError, ValueError) as exc:
+        print(f"Không ghi được tỷ giá ({type(exc).__name__}). Kiểm tra DATABASE_URL và trạng thái PostgreSQL.", file=sys.stderr)
+        return 3
+    print(
+        f"run_id={result.run_id} status={result.status} as_of={result.as_of.isoformat()} "
+        f"inserted={result.inserted} updated={result.updated} unchanged={result.unchanged} "
+        f"rejected={result.rejected}"
+    )
+    return 0 if result.status == "success" else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="Lệnh quản trị ứng dụng.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -175,6 +225,10 @@ def main(argv: list[str] | None = None) -> int:
     prices.add_argument("--simulated", action="store_true", help="Đánh dấu dữ liệu mô phỏng (is_simulated).")
     seed = commands.add_parser("seed-assets", help="Nạp danh mục mã từ tệp JSON (idempotent).")
     seed.add_argument("--file", required=True, help="Đường dẫn tệp JSON có khóa assets[].")
+    commands.add_parser("seed-markets", help="Nạp lịch VN, biểu phí, 20 mã VN và giá fixture (mô phỏng, idempotent).")
+    fx = commands.add_parser("sync-fx", help="Đồng bộ tỷ giá một lượt từ fixture (mô phỏng).")
+    fx.add_argument("--file", default=None, help="Tệp JSON fixture tỷ giá (mặc định: tệp demo trong app).")
+    fx.add_argument("--as-of", type=date.fromisoformat, default=None, help="Ngày chốt YYYY-MM-DD (mặc định: hôm nay UTC).")
     job = commands.add_parser("run-job", help="Chạy một lượt worker mẫu và ghi job_runs trên DB QA.")
     job.add_argument("--job", default="sample", help="Tên tác vụ mẫu.")
     job.add_argument("--as-of", type=date.fromisoformat, default=None, help="Ngày chốt YYYY-MM-DD.")
@@ -188,6 +242,10 @@ def main(argv: list[str] | None = None) -> int:
         return import_prices(args.file, simulated=args.simulated)
     if args.command == "seed-assets":
         return seed_assets(Path(args.file))
+    if args.command == "seed-markets":
+        return seed_markets()
+    if args.command == "sync-fx":
+        return sync_fx(Path(args.file) if args.file else None, args.as_of)
     if args.command == "run-job":
         from app.worker import run_once
 

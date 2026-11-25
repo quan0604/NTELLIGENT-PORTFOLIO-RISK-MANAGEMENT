@@ -29,6 +29,9 @@ down_revision: str | None = "0005_login_attempts"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
+# XSTC và HSTC là mã mô phỏng cho demo VN (dữ liệu và lịch đều mô phỏng).
+_SIMULATED_MICS = frozenset({"XSTC", "HSTC"})
+
 _SEED_EXCHANGES = (
     # mic, name, country, timezone, currency, calendar_id, close_time, default_lot_size
     ("XNYS", "New York Stock Exchange", "US", "America/New_York", "USD", "XNYS", time(16, 0), 1),
@@ -54,6 +57,7 @@ def _create_reference_tables() -> None:
         sa.Column("close_time", sa.Time(), nullable=False),
         sa.Column("default_lot_size", sa.Integer(), nullable=False, server_default="1"),
         sa.Column("is_legacy_placeholder", sa.Boolean(), nullable=False, server_default="false"),
+        sa.Column("is_simulated", sa.Boolean(), nullable=False, server_default="false"),
         sa.CheckConstraint("mic = upper(mic)", name="ck_exchanges_mic_upper"),
         sa.CheckConstraint("currency IN ('USD', 'VND')", name="ck_exchanges_currency"),
         sa.CheckConstraint("default_lot_size > 0", name="ck_exchanges_lot_size_positive"),
@@ -77,6 +81,7 @@ def _create_reference_tables() -> None:
         sa.Column("min_fee", sa.Numeric(24, 8), nullable=False, server_default="0"),
         sa.Column("sell_tax_rate", sa.Numeric(12, 8), nullable=False, server_default="0"),
         sa.Column("effective_from", sa.Date(), nullable=False),
+        sa.Column("is_simulated", sa.Boolean(), nullable=False, server_default="true"),
         sa.UniqueConstraint("exchange_mic", "broker_code", "effective_from", name="uq_fee_schedules_effective"),
         sa.CheckConstraint("buy_fee_rate >= 0 AND sell_fee_rate >= 0", name="ck_fee_schedules_rates_nonneg"),
         sa.CheckConstraint("min_fee >= 0 AND sell_tax_rate >= 0", name="ck_fee_schedules_amounts_nonneg"),
@@ -110,6 +115,7 @@ def _seed_exchanges() -> None:
         sa.column("close_time", sa.Time()),
         sa.column("default_lot_size", sa.Integer()),
         sa.column("is_legacy_placeholder", sa.Boolean()),
+        sa.column("is_simulated", sa.Boolean()),
     )
     rows = [
         {
@@ -122,6 +128,7 @@ def _seed_exchanges() -> None:
             "close_time": close_time,
             "default_lot_size": lot,
             "is_legacy_placeholder": False,
+            "is_simulated": mic in _SIMULATED_MICS,
         }
         for mic, name, country, tz, currency, calendar, close_time, lot in _SEED_EXCHANGES
     ]
@@ -154,6 +161,7 @@ def _seed_exchanges() -> None:
                     "close_time": time(16, 0),
                     "default_lot_size": 1,
                     "is_legacy_placeholder": True,
+                    "is_simulated": False,
                 }
                 for code in legacy
             ],

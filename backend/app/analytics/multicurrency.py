@@ -404,7 +404,7 @@ class Book:
         if item.fee is not None:
             fee = _positive(item.fee, "fee", item.trade_date, allow_zero=True)
         else:
-            fee = broker_fee(gross, schedule, sell=False) if schedule else ZERO
+            fee = round_api(broker_fee(gross, schedule, sell=False), currency) if schedule else ZERO
         cost = gross + fee
         self._debit_check(item, currency, cost, "quantity")
         released = self._release_cash(currency, cost)
@@ -432,11 +432,11 @@ class Book:
         if item.fee is not None:
             fee = _positive(item.fee, "fee", item.trade_date, allow_zero=True)
         else:
-            fee = broker_fee(gross, schedule, sell=True) if schedule else ZERO
+            fee = round_api(broker_fee(gross, schedule, sell=True), currency) if schedule else ZERO
         if item.tax is not None:
             tax = _positive(item.tax, "tax", item.trade_date, allow_zero=True)
         else:
-            tax = sell_tax(gross, schedule) if schedule else ZERO
+            tax = round_api(sell_tax(gross, schedule), currency) if schedule else ZERO
         net = gross - fee - tax
         if net < ZERO:
             raise MultiCcyInputError("fee", "insufficient_proceeds", "Phí và thuế lớn hơn giá trị bán.", item.trade_date)

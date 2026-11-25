@@ -7,10 +7,11 @@ Danh mục của người khác trả 404 trước khi kiểm tra đầu vào. T
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Any, Union
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
-from pydantic import WithJsonSchema
+from fastapi.responses import JSONResponse
+from pydantic import Discriminator, Tag, WithJsonSchema
 from sqlalchemy.orm import Session
 
 from app.api.deps import CsrfAuth, CurrentAuth, client_ip
@@ -20,7 +21,9 @@ from app.db.models import Portfolio
 from app.db.session import get_db
 from app.schemas.errors import error_response
 from app.schemas.transaction import HoldingsOut, TransactionCreate, TransactionListOut, TransactionOut
+from app.schemas.transaction_v2 import V2_ONLY_FIELDS, V2_ONLY_TYPES, TransactionCreateV2
 from app.services import portfolio as portfolio_service
+from app.services import portfolio_v2
 from app.services import transactions as transaction_service
 
 router = APIRouter(prefix="/portfolios/{portfolio_id}", tags=["transactions"])
@@ -39,6 +42,23 @@ def owned_portfolio(portfolio_id: str, auth: CurrentAuth, db: DbSession) -> Port
 
 
 OwnedPortfolio = Annotated[Portfolio, Depends(owned_portfolio)]
+
+
+def _body_contract(value: Any) -> str:
+    """v2 khi thân có trường chỉ có ở v2 hoặc loại chỉ có ở v2 (LĐ-V2-01). Còn lại đi qua schema v1, giữ nguyên lỗi v1."""
+    if isinstance(value, TransactionCreateV2):
+        return "v2"
+    if isinstance(value, TransactionCreate):
+        return "v1"
+    if isinstance(value, dict) and (V2_ONLY_FIELDS.intersection(value) or value.get("type") in V2_ONLY_TYPES):
+        return "v2"
+    return "v1"
+
+
+CreateBody = Annotated[
+    Union[Annotated[TransactionCreate, Tag("v1")], Annotated[TransactionCreateV2, Tag("v2")]],
+    Discriminator(_body_contract),
+]
 
 
 @router.get(
@@ -84,13 +104,28 @@ def list_transactions(
 def create_transaction(
     auth: CsrfAuth,
     portfolio: OwnedPortfolio,
-    body: TransactionCreate,
+    body: CreateBody,
     request: Request,
     response: Response,
     db: DbSession,
     now: Now,
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
-) -> TransactionOut:
+) -> TransactionOut | JSONResponse:
+    if isinstance(body, TransactionCreateV2):
+        # Thân v2 chưa có schema phản hồi trong hợp đồng (chờ DO), nên trả JSON trực tiếp; schema v1 không đổi.
+        v2 = portfolio_v2.create_transaction_v2(
+            db,
+            portfolio_id=portfolio.id,
+            user_id=auth.user.id,
+            body=body,
+            idempotency_key=idempotency_key,
+            now=now,
+            ip_address=client_ip(request),
+            request_id=request_id_of(request),
+        )
+        headers = {"Idempotent-Replayed": "true"} if v2.replayed else {}
+        payload = portfolio_v2.to_out(db, v2.transaction).model_dump(mode="json")
+        return JSONResponse(content=payload, status_code=201, headers=headers)
     result = transaction_service.create_transaction(
         db,
         portfolio_id=portfolio.id,

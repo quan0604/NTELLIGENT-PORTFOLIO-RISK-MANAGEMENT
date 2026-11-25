@@ -1,0 +1,24 @@
+{
+  "is_simulated": true,
+  "note": "Dữ liệu mô phỏng cho demo và QA; không phải dữ liệu thị trường thật. Biểu phí minh hoạ; không phải biểu phí của công ty chứng khoán thật.",
+  "schedules": [
+    {
+      "exchange_mic": "XSTC",
+      "broker_code": "DEMO",
+      "buy_fee_rate": "0.0015",
+      "sell_fee_rate": "0.0015",
+      "min_fee": "0",
+      "sell_tax_rate": "0.001",
+      "effective_from": "2026-01-01"
+    },
+    {
+      "exchange_mic": "HSTC",
+      "broker_code": "DEMO",
+      "buy_fee_rate": "0.0015",
+      "sell_fee_rate": "0.0015",
+      "min_fee": "0",
+      "sell_tax_rate": "0.001",
+      "effective_from": "2026-01-01"
+    }
+  ]
+}
