@@ -114,18 +114,27 @@ Một task được tính là xong khi đủ các điều kiện sau:
 | Tác vụ nền (cảnh báo, báo cáo) gây khó QA | Kết quả không tái lập được | Đồng hồ hệ thống tiêm vào được (`core/clock.py` có sẵn), lệnh CLI chạy một lượt, không phụ thuộc giờ thật khi kiểm |
 | Nhánh tiếp tục nhận commit sau khi đã giao QA | QA vô hiệu | Quy định đóng băng SHA, áp dụng từ đầu v2 |
 
-## 8. Quyết định cần Chủ dự án chốt trước khi bắt đầu đợt 1
+## 8. Quyết định v2 đã chốt
 
-| Mã | Câu hỏi | Đề xuất |
-|---|---|---|
-| D-V2-01 | Tiền cơ sở mặc định | VND cho người dùng mới. Danh mục v1 giữ USD. Mỗi danh mục tự chọn khi tạo, không đổi sau khi đã có giao dịch |
-| D-V2-02 | Kênh gửi cảnh báo trong phạm vi v2 | Trong app và email (SMTP thử nghiệm như MailHog). Telegram là tuỳ chọn nếu còn thời gian |
-| D-V2-03 | Model AI và ngân sách | `claude-opus-5-5`, effort `low` cho tóm tắt, giới hạn 20 lượt mỗi người mỗi ngày. Lựa chọn model rẻ hơn (ví dụ `claude-haiku-5-5`) do Chủ dự án quyết sau khi chạy bộ đánh giá (tệp 04 mục 6) |
-| D-V2-04 | Nguồn tin tức | Demo: fixture tin mô phỏng. Bản thật: chỉ dùng nguồn có điều khoản cho phép, như thông tin công bố chính thức hoặc nhà cung cấp tin có giấy phép |
-| D-V2-05 | Ngày khởi động v2 | Chủ dự án cho ngày. Leader ghi lịch tuần vào tracker v2 |
+| Mã | Nội dung |
+|---|---|
+| D-V2-01 | Tài khoản mới mặc định VND. Danh mục v1 giữ USD. Chọn tiền cơ sở khi tạo danh mục và khóa sau giao dịch đầu tiên. |
+| D-V2-02 | Gửi cảnh báo trong app và email. Demo dùng MailHog. Telegram là tùy chọn. |
+| D-V2-03 | AI dùng `claude-opus-5-5`, effort `low`, tối đa 20 lượt mỗi người mỗi ngày. Đổi model rẻ hơn sau khi bộ đánh giá đạt và Chủ dự án duyệt. |
+| D-V2-04 | Tin demo dùng fixture mô phỏng. Chỉ dùng nguồn tin thật khi điều khoản cho phép. |
+| D-V2-05 | Điều phối theo cổng nghiệm thu và mức độ hoàn thành. |
+| LĐ-V2-01 | `buy`, `sell`, `stock_dividend` theo hợp đồng v2 yêu cầu `asset_id`. Phản hồi có `symbol` và `exchange_mic`. Đường tương thích `symbol` nhận mã duy nhất, mã trùng trả `422 ambiguous_symbol`. |
+| LĐ-V2-02 | `fx_exchange` có `fx_from`, `fx_to`, `amount`, `fx_rate`, `fee`. Tỷ giá là VND cho 1 USD ở cả hai chiều. VND→USD chia, USD→VND nhân. Làm tròn ROUND_HALF_UP một lần theo tiền đích, USD 2 lẻ và VND 0 lẻ. Phí tính theo tiền nguồn, cộng vào số ghi nợ nguồn. |
+| LĐ-V2-03 | Lỗi `insufficient_cash` ghi đồng tiền bị âm tại `details[0].currency` và tính `shortfall` theo đồng tiền đó. |
+| LĐ-V2-04 | `ImportBatch` có `file_name` đã làm sạch, tối đa 120 ký tự, `template_code`, `created_at`, `committed_at` nullable và `created_by_display`. |
+| LĐ-V2-05 | TV2 triển khai engine `backend/app/analytics` trong chặng backend theo đặc tả và fixture T24 của TV3. Câu hỏi công thức qua Leader tới DO TV3. TV3 nghiệm thu engine và đối chiếu ba tầng ở chặng của mình. |
+| LĐ-V2-06 | FX-5 phẳng đủ 25 quan sát có response `status=ok`, `reason=null`. Beta và IR `undefined` do `zero_variance` theo đặc tả, TE `0.00000000/ok`. Giữ enum và schema V1. N-4, trường `*_reason` theo chỉ số, chuyển B2/E4. DO TV2 báo TV1 trước nếu đề xuất bổ sung trường. |
+| LĐ-V2-07 | B1 có thể bắt đầu song song với PR tracker sau khi CI trên `main` xanh. Nếu CI đỏ, dừng B1 và xử lý CI trước. |
+| LĐ-V2-08 | Leader chấp nhận căn cứ nghiệm thu T24 tại `8c83e27` gồm T24-QAC-5 PASS, hồ sơ DO TV2 số 55 và oracle FX-1…7 cùng hashes PASS từ bản xuất sạch đúng SHA. Hồ sơ chính thức của DO TV3 vẫn là việc nợ và B1 được tiếp tục khi CI trên `main` xanh. |
 
 ## 9. Nhật ký thay đổi
 
 | Ngày | Thay đổi | Người duyệt |
 |---|---|---|
 | 22/11/2026 | Bản đầu: phạm vi E1–E9, 18 task T22–T39, 6 cổng V1–V6 | Chờ Chủ dự án |
+| 25/11/2026 | Chốt D-V2-01…05 và LĐ-V2-01…08 tại mục 8. Hợp đồng V1 từ [PR #38](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/pull/38) và fixture T24 từ [PR #39](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/pull/39). B1 theo điều kiện CI của LĐ-V2-07. | Chủ dự án (D-V2) và Leader (LĐ-V2) |
