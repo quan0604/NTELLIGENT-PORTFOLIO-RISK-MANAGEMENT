@@ -15,6 +15,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app.db.models import Asset
+from app.market_data.catalog import EXCHANGE_ALIASES
 
 
 class AssetSeed(BaseModel):
@@ -103,7 +104,11 @@ def load_seed_file(path: Path) -> list[AssetSeed]:
             raise SeedError("Mã trong danh mục phải viết hoa và không rỗng.")
     if len(set(symbols)) != len(symbols):
         raise SeedError("Danh mục có mã trùng lặp.")
-    return parsed.assets
+    # Tên sàn hiển thị (v1, ví dụ "NYSE Arca") đổi sang MIC trước khi ghi, vì assets.exchange là khóa ngoại tới exchanges.mic.
+    return [
+        item.model_copy(update={"exchange": EXCHANGE_ALIASES.get(item.exchange, item.exchange)})
+        for item in parsed.assets
+    ]
 
 
 def upsert_assets(db: Session, items: list[AssetSeed]) -> int:
