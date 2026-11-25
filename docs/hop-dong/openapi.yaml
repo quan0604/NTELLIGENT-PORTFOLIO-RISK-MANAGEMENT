@@ -5064,7 +5064,7 @@ components:
         fee:
           type: string
           pattern: ^\d{1,12}(\.\d{1,2})?$
-          description: USD, từ 0, phần nguyên tối đa 12 chữ số, tối đa 2 chữ số thập phân. Cho `buy`, `sell` và `fx_exchange`; với `fx_exchange` tính theo tiền nguồn và tổng ghi nợ nguồn là `amount` + `fee`. Quá số thập phân trả `too_many_decimals`.
+          description: 'USD, từ 0, phần nguyên tối đa 12 chữ số, tối đa 2 chữ số thập phân. Cho `buy`, `sell` và `fx_exchange`. Với `fx_exchange`, `fee` là tiền nguồn theo `fx_from` và không âm: VND là số nguyên không có chữ số lẻ (ví dụ "0", "1500"), USD có đúng 2 chữ số lẻ (ví dụ "0.00", "0.50"). Tổng ghi nợ tiền nguồn là `amount` + `fee`. Sai định dạng `fee` trả lỗi trỏ đúng trường `fee`. Quá số thập phân trả `too_many_decimals`.'
         note:
           type: string
           maxLength: 255
@@ -5213,6 +5213,14 @@ components:
                   pattern: ^[1-9][0-9]{0,11}$
                 fee:
                   pattern: ^(0|[1-9][0-9]{0,11})$
+          - if:
+              properties:
+                fx_from:
+                  const: USD
+            then:
+              properties:
+                fee:
+                  pattern: ^(0|[1-9][0-9]{0,11})\.[0-9]{2}$
     Transaction:
       type: object
       required:

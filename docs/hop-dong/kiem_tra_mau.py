@@ -261,6 +261,25 @@ def ca_sai(doc: dict, registry: Registry) -> tuple[int, list[str]]:
                    fx(fx_from="USD", fx_to="VND", amount="1.005"))
     expect_invalid("LĐ-V2-02 fx_exchange kèm currency", txn, fx(currency="VND"))
     expect_invalid("LĐ-V2-02 fx_exchange kèm symbol", txn, fx(symbol="VNM"))
+    # Phí fx_exchange theo fx_from (payload đầy đủ). Lỗi phải trỏ đúng trường fee.
+    def expect_fee(label: str, payload: dict, valid: bool) -> None:
+        nonlocal total
+        total += 1
+        errs = list(make_validator(registry, txn).iter_errors(payload))
+        if valid and errs:
+            escaped.append(label + " (phải hợp lệ nhưng bị từ chối)")
+        if not valid and (not errs or any(not e.absolute_path or e.absolute_path[0] != "fee" for e in errs)):
+            escaped.append(label + " (phải bị từ chối và lỗi phải trỏ đúng trường fee)")
+
+    vnd_fx = {"type": "fx_exchange", "trade_date": "2026-10-20", "fx_from": "VND", "fx_to": "USD",
+              "amount": "254000000", "fx_rate": "25400.00000000"}
+    usd_fx = {"type": "fx_exchange", "trade_date": "2026-10-21", "fx_from": "USD", "fx_to": "VND",
+              "amount": "1.00", "fx_rate": "25400.50000000"}
+    for fee, ok in [("0", True), ("1500", True), ("0.50", False), ("1.5", False), ("-1", False)]:
+        expect_fee(f"LĐ-V2-02 fee VND {fee!r}", {**vnd_fx, "fee": fee}, ok)
+    for fee, ok in [("0.00", True), ("0.50", True), ("0", False), ("0.5", False), ("-0.50", False)]:
+        expect_fee(f"LĐ-V2-02 fee USD {fee!r}", {**usd_fx, "fee": fee}, ok)
+
     # LĐ-V2-04: lô nhập
     ib = pointer("components", "schemas", "ImportBatch")
     batch = copy.deepcopy(doc["components"]["schemas"]["ImportBatch"]["example"])
