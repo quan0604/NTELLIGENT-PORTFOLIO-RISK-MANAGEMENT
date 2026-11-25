@@ -1,6 +1,6 @@
 # Bảng ánh xạ fixture/ca → operationId → JSON Path · T23-IMP-7
 
-**T24-IMP-5:** `86d91ded1c52284bed045ec0f67e831124d7627a` (gốc QAC: `1117aa6`) · **T22-IMP-10:** `92a3218776955553d184f27285340451e28d38f9`
+**T24-IMP-6:** `8c83e275ad7271bc10da5ac00c3a24786eaf2888` (gốc QAC: `1117aa6`) · **T22-IMP-10:** `92a3218776955553d184f27285340451e28d38f9`
 **Ví dụ:** `docs/hop-dong/mau/v2.json` tại SHA bàn giao T23-IMP-7. “T24” = số lấy từ fixture/oracle T24; “minh họa” = ví dụ hợp đồng dựng để kiểm schema, không phải đáp án T24.
 
 | Fixture/ca | operationId · tên ví dụ | JSON Path | Giá trị / đơn vị / trạng thái | Nguồn |
@@ -21,7 +21,7 @@
 | FX-4 · lần đầu | `uploadImport · FX-4` | `rows_total/rows_ok/rows_error` | `30/25/5` | T24 FX-4 |
 | FX-4 · 5 mã lỗi | cùng ví dụ | `errors[].code` | `non_trading_session`, `unknown_symbol`, `insufficient_quantity`, `invalid_quantity`, `duplicate_external_id` | T24 FX-4 |
 | FX-4 · nhập lại | `commitImport · FX-4 nhập lại 0 dòng mới` | `created` · `existing` | `0` · `25` | T24 FX-4 |
-| FX-5 · phẳng | `getBenchmarkAnalytics · FX-5 phẳng` | `status/reason/observations` | `undefined/zero_variance/25` | T24 FX-5 |
+| FX-5 · phẳng | `getBenchmarkAnalytics · FX-5 phẳng` | `status/reason/observations` · `tracking_error/tracking_error_status` · `beta_status/information_ratio_status` | `ok/null/25` · TE `0.00000000/ok` · beta và IR `undefined` do `zero_variance` | T24 FX-5 |
 | FX-5 · 19 cặp | `getBenchmarkAnalytics · FX-5 19 cặp` | `status/reason/observations` | `insufficient_data/insufficient_observations/19` | T24 FX-5 |
 | FX-6 · C 4 lệnh | `getPaperLeaderboard · thành công` | `items[1].trades` · `twr` · `mdd` | `4` · `0.07` · `0.00` (percent) | T24 FX-6 |
 | FX-7 · kích hoạt/lặp | `listAlertEvents · FX-7` | `items[].status/delivery` | `sent/in_app`, `suppressed/null`, `sent/email` | T24 FX-7 |
