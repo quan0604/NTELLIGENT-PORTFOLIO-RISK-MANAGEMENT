@@ -32,6 +32,9 @@ def _params(op: dict[str, Any], item: dict[str, Any], *, resolve: bool) -> set[t
         if "$ref" in param and resolve:
             ref = param["$ref"].removeprefix("#/components/parameters/")
             param = contract()["components"]["parameters"][ref]
+        if param.get("x-status") == "planned":
+            # Tham số hợp đồng v2 chưa triển khai runtime v1 (ví dụ calendar/primary_exchange).
+            continue
         found.add((param["name"], param["in"], bool(param.get("required", False))))
     return found
 

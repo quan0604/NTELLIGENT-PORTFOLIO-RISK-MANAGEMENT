@@ -23,6 +23,7 @@ import getpass
 import os
 import sys
 import uuid
+from datetime import date
 from pathlib import Path
 
 from sqlalchemy import func, select
@@ -174,6 +175,12 @@ def main(argv: list[str] | None = None) -> int:
     prices.add_argument("--simulated", action="store_true", help="Đánh dấu dữ liệu mô phỏng (is_simulated).")
     seed = commands.add_parser("seed-assets", help="Nạp danh mục mã từ tệp JSON (idempotent).")
     seed.add_argument("--file", required=True, help="Đường dẫn tệp JSON có khóa assets[].")
+    job = commands.add_parser("run-job", help="Chạy một lượt worker mẫu và ghi job_runs trên DB QA.")
+    job.add_argument("--job", default="sample", help="Tên tác vụ mẫu.")
+    job.add_argument("--as-of", type=date.fromisoformat, default=None, help="Ngày chốt YYYY-MM-DD.")
+    job.add_argument("--schema", default="qa", help="Schema QA cho job_runs (mặc định qa).")
+    job.add_argument("--fail", action="store_true", help="Mô phỏng tác vụ lỗi.")
+    job.add_argument("--sql-error", action="store_true", help="Mô phỏng lỗi SQL để kiểm rollback.")
     args = parser.parse_args(argv)
     if args.command == "create-admin":
         return create_admin(args.email)
@@ -181,6 +188,15 @@ def main(argv: list[str] | None = None) -> int:
         return import_prices(args.file, simulated=args.simulated)
     if args.command == "seed-assets":
         return seed_assets(Path(args.file))
+    if args.command == "run-job":
+        from app.worker import run_once
+
+        result = run_once(job=args.job, as_of=args.as_of, schema=args.schema, fail=args.fail, sql_error=args.sql_error)
+        print(
+            f"run_id={result['run_id']} job={result['job']} as_of={result['as_of']} "
+            f"schema={result['schema']} status={result['status']}"
+        )
+        return 0 if result["status"] == "success" else 1
     return 2
 
 

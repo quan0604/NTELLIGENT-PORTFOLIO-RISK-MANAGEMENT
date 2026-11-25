@@ -104,7 +104,7 @@ def test_contract_declares_the_agreed_t08_status_codes() -> None:
 
 
 def test_runtime_info_version_matches_contract() -> None:
-    assert runtime_spec()["info"]["version"] == contract()["info"]["version"] == "0.1.0-t02"
+    assert runtime_spec()["info"]["version"] == contract()["info"]["version"] == "2.0.0"
 
 
 @pytest.mark.parametrize("op_id", sorted(T08_OPERATIONS))

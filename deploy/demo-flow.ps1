@@ -20,8 +20,6 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-# Bản demo dùng chứng chỉ tự ký; bỏ kiểm tra chứng chỉ trong phạm vi script này.
-[System.Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
 $origin = $BaseUrl.TrimEnd('/')
 $session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
 $script:Failures = 0
