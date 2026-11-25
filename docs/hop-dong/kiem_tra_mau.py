@@ -14,6 +14,8 @@ Kiểm tra:
    hợp lệ. Header Idempotency-Key trong ví dụ phải khớp pattern của hợp đồng.
 4. dashboard-mau.json không dùng trường nào ngoài schema Valuation.
 5. Endpoint đánh dấu x-status: implemented khớp đúng các route đang chạy trong FastAPI.
+6. Ca sai tự kiểm (không ghi vào mau/): dữ liệu sai theo LĐ-V2-01…04 phải bị schema hoặc kiểm tiền tệ
+   từ chối; fx_to_amount của đổi tiền phải khớp làm tròn ROUND_HALF_UP một lần theo tiền đích.
 
 Điểm mù đã biết (QA-005, không sửa): bước 5 đọc app.openapi(), nên route có include_in_schema=False
 không xuất hiện trong danh sách. Route ẩn đang chạy thật nhưng không được đối chiếu với hợp đồng.
@@ -24,9 +26,11 @@ Windows cp1258, không cần đặt PYTHONUTF8 hay PYTHONIOENCODING.
 
 from __future__ import annotations
 
+import copy
 import json
 import re
 import sys
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 
 import yaml
@@ -47,6 +51,7 @@ MONEY_KEYS = {
     "cash", "cash_total_base", "nav", "positions_value", "realized_pnl",
     "unrealized_price_gain_base", "unrealized_fx_gain_base", "market_value_base",
     "net_cash_flow_total", "net_cash_flow", "start_cash", "amount", "fee", "tax", "amount_base",
+    "shortfall", "fx_to_amount",
 }
 BASE_MONEY_KEYS = {
     "cash_total_base", "nav", "positions_value",
@@ -100,7 +105,15 @@ def money_currency_errors(payload: object, base_currency: str | None = None) -> 
                         walk(entry, current_base)
                     continue
                 if key in MONEY_KEYS and isinstance(value, str):
-                    currency = current_base if key in BASE_MONEY_KEYS else current_currency
+                    if key == "shortfall":
+                        # LĐ-V2-03: đơn vị theo đồng tiền của lỗi; null là số cổ phần, không kiểm tiền.
+                        currency = node.get("currency")
+                        if currency is None:
+                            continue
+                    elif key == "fx_to_amount":
+                        currency = node.get("fx_to")
+                    else:
+                        currency = current_base if key in BASE_MONEY_KEYS else current_currency
                     if currency == "VND" and re.fullmatch(r"-?[0-9]+", value) is None:
                         found.append(f"{key}={value!r} phải là VND 0 chữ số thập phân")
                     elif currency == "USD" and re.fullmatch(r"-?[0-9]+\.[0-9]{2}", value) is None:
@@ -114,6 +127,106 @@ def money_currency_errors(payload: object, base_currency: str | None = None) -> 
     walk(payload, base_currency)
     return found
 
+
+
+def fx_to_amount_errors(request: dict, response: dict) -> list[str]:
+    """LĐ-V2-02: VND→USD chia fx_rate, USD→VND nhân; làm tròn ROUND_HALF_UP một lần theo tiền đích."""
+    try:
+        amount = Decimal(request["amount"])
+        rate = Decimal(request["fx_rate"])
+    except (KeyError, InvalidOperation) as exc:
+        return [f"amount hoặc fx_rate thiếu/sai: {exc}"]
+    if request.get("fx_from") == "VND":
+        expected = (amount / rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    else:
+        expected = (amount * rate).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+    actual = response.get("fx_to_amount")
+    try:
+        same = actual is not None and Decimal(actual) == expected
+    except InvalidOperation:
+        same = False
+    if not same:
+        return [f"fx_to_amount={actual!r} phải là {expected} theo ROUND_HALF_UP"]
+    return []
+
+
+def ca_sai(doc: dict, registry: Registry) -> tuple[int, list[str]]:
+    """Ca sai tự kiểm, không ghi vào mau/. Trả (số ca, danh sách ca lọt qua kiểm tra)."""
+    escaped: list[str] = []
+    total = 0
+
+    def expect_invalid(label: str, ptr: str, instance: object) -> None:
+        nonlocal total
+        total += 1
+        if not problems(make_validator(registry, ptr), instance):
+            escaped.append(label)
+
+    def expect_money(label: str, payload: object, invalid: bool) -> None:
+        nonlocal total
+        total += 1
+        if bool(money_currency_errors(payload)) != invalid:
+            escaped.append(label)
+
+    txn = pointer("components", "schemas", "TransactionCreate")
+    fx_base = {"type": "fx_exchange", "trade_date": "2026-10-20", "fx_from": "VND", "fx_to": "USD",
+               "amount": "254000000", "fx_rate": "25400.00000000"}
+
+    def fx(**changes: object) -> dict:
+        return {**fx_base, **changes}
+
+    # LĐ-V2-01: buy/sell/stock_dividend cần asset_id hoặc symbol
+    expect_invalid("LĐ-V2-01 buy thiếu asset_id và symbol", txn,
+                   {"type": "buy", "trade_date": "2026-10-19", "quantity": "1000", "price": "25000"})
+    expect_invalid("LĐ-V2-01 stock_dividend thiếu asset_id và symbol", txn,
+                   {"type": "stock_dividend", "trade_date": "2026-10-19", "quantity": "100"})
+    # LĐ-V2-02: đổi tiền
+    expect_invalid("LĐ-V2-02 cùng đồng tiền VND→VND", txn, fx(fx_to="VND"))
+    expect_invalid("LĐ-V2-02 cùng đồng tiền USD→USD", txn,
+                   fx(fx_from="USD", fx_to="USD", amount="10.00"))
+    expect_invalid("LĐ-V2-02 VND có phần thập phân", txn, fx(amount="254000000.50"))
+    expect_invalid("LĐ-V2-02 amount = 0", txn, fx(amount="0"))
+    expect_invalid("LĐ-V2-02 fx_rate = 0", txn, fx(fx_rate="0"))
+    expect_invalid("LĐ-V2-02 fx_rate âm", txn, fx(fx_rate="-25400"))
+    expect_invalid("LĐ-V2-02 USD 3 chữ số thập phân", txn,
+                   fx(fx_from="USD", fx_to="VND", amount="1.005"))
+    expect_invalid("LĐ-V2-02 fx_exchange kèm currency", txn, fx(currency="VND"))
+    expect_invalid("LĐ-V2-02 fx_exchange kèm symbol", txn, fx(symbol="VNM"))
+    # LĐ-V2-04: lô nhập
+    ib = pointer("components", "schemas", "ImportBatch")
+    batch = copy.deepcopy(doc["components"]["schemas"]["ImportBatch"]["example"])
+    if problems(make_validator(registry, ib), batch):
+        escaped.append("LĐ-V2-04 ví dụ ImportBatch gốc không hợp lệ")
+    no_created = {k: v for k, v in batch.items() if k != "created_at"}
+    expect_invalid("LĐ-V2-04 thiếu created_at", ib, no_created)
+    expect_invalid("LĐ-V2-04 file_name có đường dẫn", ib, {**batch, "file_name": "C:/tmp/sao-ke.csv"})
+    expect_invalid("LĐ-V2-04 file_name có ký tự điều khiển", ib, {**batch, "file_name": "sao\x07ke.csv"})
+    expect_invalid("LĐ-V2-04 file_name 121 ký tự", ib, {**batch, "file_name": "a" * 121})
+    expect_invalid("LĐ-V2-04 committed_at sai kiểu", ib, {**batch, "committed_at": 0})
+    # LĐ-V2-03: đơn vị shortfall
+    ed = pointer("components", "schemas", "ErrorDetailV2")
+    detail = {"field": "quantity", "code": "insufficient_quantity", "message": "x",
+              "shortfall": "2", "currency": None}
+    expect_invalid("LĐ-V2-03 insufficient_quantity kèm currency USD", ed, {**detail, "currency": "USD"})
+    expect_invalid("LĐ-V2-03 currency ngoài USD/VND", ed,
+                   {**detail, "code": "insufficient_cash", "currency": "EUR"})
+    expect_money("LĐ-V2-03 shortfall VND có phần thập phân", {"currency": "VND", "shortfall": "120.50"}, True)
+    expect_money("LĐ-V2-03 shortfall USD thiếu 2 chữ số", {"currency": "USD", "shortfall": "504"}, True)
+    expect_money("LĐ-V2-03 shortfall cổ phần không bị kiểm tiền",
+                 {"currency": None, "shortfall": "2"}, False)
+    expect_money("LĐ-V2-02 fx_to_amount USD thiếu 2 chữ số",
+                 {"currency": "VND", "fx_to": "USD", "fx_to_amount": "10000.5"}, True)
+    # LĐ-V2-02: làm tròn fx_to_amount
+    total += 1
+    if not fx_to_amount_errors(fx_base, {"fx_to_amount": "10000.00"}) == []:
+        escaped.append("LĐ-V2-02 fx_to_amount đúng 10000.00 bị báo sai")
+    total += 1
+    if not fx_to_amount_errors(fx_base, {"fx_to_amount": "10000.01"}):
+        escaped.append("LĐ-V2-02 fx_to_amount lệch 0.01 lọt qua")
+    total += 1
+    if not fx_to_amount_errors({"fx_from": "USD", "fx_to": "VND", "amount": "1.00",
+                                "fx_rate": "25400.50000000"}, {"fx_to_amount": "25400"}):
+        escaped.append("LĐ-V2-02 điểm giữa 25400.5 phải làm tròn lên 25401, nhưng 25400 lọt qua")
+    return total, escaped
 
 
 def fail(message: str) -> None:
@@ -280,6 +393,10 @@ def main() -> int:
             if "tham_so" in ex:
                 for msg in tham_so_errors(doc, path, op, ex["tham_so"]):
                     fail(f"{label} · tham số: {msg}")
+            if op_id == "createTransaction" and status == 201 and isinstance(ex.get("request"), dict) \
+                    and ex["request"].get("type") == "fx_exchange":
+                for msg in fx_to_amount_errors(ex["request"], ex.get("response", {})):
+                    fail(f"{label} · fx: {msg}")
             if op_id == "getAllocation":
                 response_dimension = ex.get("response", {}).get("dimension")
                 tham_so = ex.get("tham_so")
@@ -346,10 +463,15 @@ def main() -> int:
             f"Chỉ có trong mã: {sorted(live - declared)}. Chỉ có trong hợp đồng: {sorted(declared - live)}"
         )
 
+    ca_sai_total, ca_sai_escaped = ca_sai(doc, registry)
+    for label in ca_sai_escaped:
+        fail(f"ca sai lọt qua kiểm tra: {label}")
+
     print(
         f"{len(operations)} thao tác, {embedded} ví dụ nhúng, {sample_count} ví dụ trong mau/, "
         f"{len(declared)} endpoint implemented."
     )
+    print(f"{ca_sai_total} ca sai tự kiểm, {ca_sai_total - len(ca_sai_escaped)} bị từ chối đúng.")
     if errors:
         print(f"\nCó {len(errors)} lỗi:")
         for msg in errors:

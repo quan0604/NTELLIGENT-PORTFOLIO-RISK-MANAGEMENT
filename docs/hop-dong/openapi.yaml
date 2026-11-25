@@ -800,8 +800,8 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: "Giao dịch không được ghi vì một trong hai lý do:\n\n- Làm lịch sử vi phạm số dư. `code` là `insufficient_cash` hoặc `insufficient_quantity`.\n  `details[0]` cho biết `trade_date`, là ngày gốc của sự kiện gây âm (không phải ngày của giao\n  dịch mới khi chèn lùi), số còn thiếu (`shortfall`) và giao dịch cũ bị ảnh hưởng (`transaction_id`,\n  `sequence`). Kiểm tra được thực hiện ở mỗi mốc sự kiện theo `(trade_date, sequence)`. `transaction_id` là\n  `null` khi chính giao dịch mới gây ra vi phạm.\n\n  **`field` luôn là một trường có trong thân yêu cầu vừa gửi**, để giao diện báo lỗi cạnh ô nhập.\n  Trường được chọn theo loại của giao dịch đang gửi, không theo giao dịch gây âm:\n\n  | Giao dịch đang gửi | `code` | `field` |\n  |---|---|---|\n  | `withdrawal`, `fee` | `insufficient_cash` | `amount` |\n  | `buy` | `insufficient_cash` | `quantity` |\n  | `sell` | `insufficient_quantity` | `quantity` |\n  | `sell` (phí lớn hơn tiền thu về và tiền mặt không đủ) | `insufficient_cash`\
-            \ | `fee` |\n\n  Khi `transaction_id` khác `null`, lỗi nằm ở một dòng cũ trong sổ do giao dịch mới làm âm. Giao\n  diện nên hiện thông điệp cạnh `field` và hiện riêng dòng lịch sử bị ảnh hưởng từ `trade_date`,\n  `sequence`, `transaction_id` và `shortfall`. `deposit` và `dividend` chỉ cộng tiền nên không gây vi phạm số dư.\n- Khóa `Idempotency-Key` đã dùng cho nội dung khác trong cùng danh mục. `code` là\n  `idempotency_key_reused`.\n"
+          description: "Giao dịch không được ghi vì một trong hai lý do:\n\n- Làm lịch sử vi phạm số dư. `code` là `insufficient_cash` hoặc `insufficient_quantity`.\n  `details[0]` cho biết `trade_date`, là ngày gốc của sự kiện gây âm (không phải ngày của giao\n  dịch mới khi chèn lùi), số còn thiếu (`shortfall`) và giao dịch cũ bị ảnh hưởng (`transaction_id`,\n  `sequence`). Kiểm tra được thực hiện ở mỗi mốc sự kiện theo `(trade_date, sequence)`. `transaction_id` là\n  `null` khi chính giao dịch mới gây ra vi phạm.\n\n  **`field` luôn là một trường có trong thân yêu cầu vừa gửi**, để giao diện báo lỗi cạnh ô nhập.\n  Trường được chọn theo loại của giao dịch đang gửi, không theo giao dịch gây âm:\n\n  | Giao dịch đang gửi | `code` | `field` |\n  |---|---|---|\n  | `withdrawal`, `fee` | `insufficient_cash` | `amount` |\n  | `buy` | `insufficient_cash` | `quantity` |\n  | `sell` | `insufficient_quantity` | `quantity` |\n  | `fx_exchange` | `insufficient_cash` | `amount` |\n  | `sell` (phí lớn hơn tiền thu về và tiền mặt không đủ) | `insufficient_cash`\
+            \ | `fee` |\n\n  Hợp đồng v2 (LĐ-V2-03): với `insufficient_cash`, `details[0].currency` là đồng tiền bị âm và `shortfall` theo đúng đơn vị và số chữ số của đồng tiền đó (USD 2 chữ số, VND 0). Với `insufficient_quantity`, `currency` là null và `shortfall` là số cổ phần. Tiền nguồn của `fx_exchange` tính theo `amount` + `fee`. Runtime v1 chưa trả `currency`.\n\n  Khi `transaction_id` khác `null`, lỗi nằm ở một dòng cũ trong sổ do giao dịch mới làm âm. Giao\n  diện nên hiện thông điệp cạnh `field` và hiện riêng dòng lịch sử bị ảnh hưởng từ `trade_date`,\n  `sequence`, `transaction_id` và `shortfall`. `deposit` và `dividend` chỉ cộng tiền nên không gây vi phạm số dư.\n- Khóa `Idempotency-Key` đã dùng cho nội dung khác trong cùng danh mục. `code` là\n  `idempotency_key_reused`.\n"
           content:
             application/json:
               schema:
@@ -876,7 +876,7 @@ paths:
                       details: []
                       request_id: req_01JCAAAAA10
         '422':
-          description: 'Dữ liệu không hợp lệ. Mọi lỗi dùng `validation_error`, chi tiết theo trường: `in_future`,
+          description: 'Dữ liệu không hợp lệ. Mọi lỗi dùng `validation_error`, trừ `ambiguous_symbol` (hợp đồng v2: mã có ở nhiều sàn đang hoạt động, cần gửi `asset_id`), chi tiết theo trường: `in_future`,
 
             `out_of_range`, `too_many_decimals`, hoặc `non_trading_session` (chỉ với `buy` và `sell`).
 
@@ -4626,14 +4626,14 @@ components:
           properties:
             code:
               type: string
-              description: "Mã ổn định. Hiện có: `unauthenticated`, `session_expired`, `invalid_credentials`,\n`too_many_attempts`, `csrf_failed`, `forbidden`, `not_found`, `validation_error`,\n`email_already_registered`, `risk_profile_not_set`, `portfolio_name_taken`,\n`insufficient_cash`, `insufficient_quantity`, `idempotency_key_reused`, `sync_already_running`, `price_provider_not_configured`.\n Các mã v2 mới: \assistant_disabled, \ai_output_rejected, \base_currency_locked, watchlist_limit_reached, watchlist_symbol_limit_reached, primary_exchange_required."
+              description: "Mã ổn định. Hiện có: `unauthenticated`, `session_expired`, `invalid_credentials`,\n`too_many_attempts`, `csrf_failed`, `forbidden`, `not_found`, `validation_error`,\n`email_already_registered`, `risk_profile_not_set`, `portfolio_name_taken`,\n`insufficient_cash`, `insufficient_quantity`, `ambiguous_symbol`, `idempotency_key_reused`, `sync_already_running`, `price_provider_not_configured`.\n Các mã v2 mới: \assistant_disabled, \ai_output_rejected, \base_currency_locked, watchlist_limit_reached, watchlist_symbol_limit_reached, primary_exchange_required."
             message:
               type: string
               description: Câu hiển thị cho người dùng.
             details:
               type: array
               items:
-                $ref: '#/components/schemas/ErrorDetail'
+                $ref: '#/components/schemas/ErrorDetailV2'
             retry_after_seconds:
               type: integer
               description: Chỉ có ở `too_many_attempts`.
@@ -4651,7 +4651,7 @@ components:
           description: Tên trường trong thân yêu cầu.
         code:
           type: string
-          description: 'Ví dụ: `required`, `invalid_format`, `too_short`, `too_long`, `out_of_range`, `unknown_symbol`, `invalid_choice`, `unknown_field`, `duplicate`, `same_as_email`, `invalid_characters` (chuỗi chứa ký tự điều khiển, ký tự đảo chiều hoặc surrogate). invalid_characters dùng cho trường văn bản tự do. Trường enum (ví dụ goal, volatility_tolerance) luôn trả invalid_choice, hoặc invalid_format với điểm mã surrogate. Trong giao dịch còn có `in_future` (ngày sau hôm nay theo giờ New York), `too_many_decimals` (quá số chữ số thập phân cho phép), `non_trading_session` (lệnh mua hoặc bán không rơi vào phiên XNYS). `not_xnys_session` (ngày yêu cầu đồng bộ giá không phải phiên XNYS). Trường số có thể trả `out_of_range` khi quá 12 chữ số nguyên hoặc bằng 0.'
+          description: 'Ví dụ: `required`, `invalid_format`, `too_short`, `too_long`, `out_of_range`, `unknown_symbol`, `invalid_choice`, `unknown_field`, `duplicate`, `same_as_email`, `invalid_characters` (chuỗi chứa ký tự điều khiển, ký tự đảo chiều hoặc surrogate). invalid_characters dùng cho trường văn bản tự do. Trường enum (ví dụ goal, volatility_tolerance) luôn trả invalid_choice, hoặc invalid_format với điểm mã surrogate. Trong giao dịch còn có `in_future` (ngày sau hôm nay theo giờ New York), `too_many_decimals` (quá số chữ số thập phân cho phép), `non_trading_session` (lệnh mua hoặc bán không rơi vào phiên XNYS). Hợp đồng v2: `ambiguous_symbol` (mã có ở nhiều sàn đang hoạt động, phải gửi `asset_id`). `not_xnys_session` (ngày yêu cầu đồng bộ giá không phải phiên XNYS). Trường số có thể trả `out_of_range` khi quá 12 chữ số nguyên hoặc bằng 0.'
         message:
           type: string
         transaction_id:
@@ -4671,18 +4671,34 @@ components:
         shortfall:
           type: string
           pattern: ^(?!0+(\.0*)?$)\d+(\.\d+)?$
-          description: 'Số còn thiếu, luôn dương, chuỗi thập phân không có dấu trừ. Đơn vị theo `code` của lỗi, không theo
-
-            `field` (`field` chỉ cho biết ô nhập nào hiện lỗi): `insufficient_cash` tính bằng USD,
-
-            `insufficient_quantity` tính bằng đơn vị số lượng của mã trong `symbol`. Ví dụ lệnh mua thiếu
-
-            tiền có `field: quantity` và `shortfall: "504.00"` nghĩa là thiếu 504 USD, không phải 504 cổ phần.
-
-            '
+          description: 'Số còn thiếu, luôn dương, chuỗi thập phân không có dấu trừ. Đơn vị theo `currency`: với `insufficient_cash`, USD có 2 chữ số thập phân và VND có 0. Với `insufficient_quantity` (`currency` là null), đơn vị là số lượng cổ phần của mã trong `symbol`. `field` chỉ cho biết ô nhập nào hiện lỗi, không quyết định đơn vị. Ví dụ lệnh mua thiếu tiền có `field: quantity`, `currency: USD` và `shortfall: "504.00"` nghĩa là thiếu 504 USD, không phải 504 cổ phần.'
         symbol:
           type: string
           description: Mã chứng khoán liên quan, dùng cho `insufficient_quantity`.
+    ErrorDetailV2:
+      description: 'Hợp đồng v2 (LĐ-V2-03): ErrorDetail có thêm `currency`. ErrorDetail gốc giữ nguyên hình dạng v1 vì runtime v1 chưa trả `currency`.'
+      allOf:
+      - $ref: '#/components/schemas/ErrorDetail'
+      - type: object
+        properties:
+          currency:
+            type:
+            - string
+            - 'null'
+            enum:
+            - USD
+            - VND
+            - null
+            description: 'Với `insufficient_cash`, đồng tiền bị âm; đơn vị của `shortfall` theo đúng đồng tiền này. Với `insufficient_quantity`, luôn là null. Runtime v1 chưa trả trường này.'
+        allOf:
+        - if:
+            properties:
+              code:
+                const: insufficient_quantity
+          then:
+            properties:
+              currency:
+                type: 'null'
     RegisterResponse:
       type: object
       required:
@@ -4983,7 +4999,22 @@ components:
           description: Ngày phiên `YYYY-MM-DD` theo lịch Mỹ. Không sau ngày hiện tại theo giờ New York (`in_future`), không trước `2015-01-01` (`out_of_range`). Với `buy` và `sell` phải là phiên XNYS, nếu không trả `non_trading_session`. Các loại khác giữ ngày gốc, kể cả khi rơi ngoài phiên.
         symbol:
           type: string
-          description: Bắt buộc cho `buy` và `sell`. Với `dividend` là tùy chọn, nếu có phải là mã hợp lệ và chỉ để thông tin. Các loại khác không gửi.
+          description: 'Hợp đồng v2 (LĐ-V2-01): `buy`, `sell` và `stock_dividend` phải có `asset_id`. Client v1 có thể gửi `symbol` thay cho `asset_id`; khi đó mã phải đúng một tài sản đang hoạt động, nếu trùng nhiều sàn trả 422 `ambiguous_symbol`. Với `dividend` là tùy chọn, nếu có phải là mã hợp lệ và chỉ để thông tin. Các loại khác không gửi. Runtime v1 chưa nhận `asset_id`.'
+        asset_id:
+          type: string
+          description: 'Hợp đồng v2 (LĐ-V2-01): định danh tài sản, bắt buộc cho `buy`, `sell`, `stock_dividend` (trừ đường tương thích `symbol` của client v1). Nếu gửi cả `asset_id` và `symbol`, hai giá trị phải trỏ tới cùng một tài sản. Runtime v1 chưa nhận trường này.'
+        fx_from:
+          type: string
+          enum:
+          - USD
+          - VND
+          description: 'Hợp đồng v2 (LĐ-V2-02): đồng tiền nguồn của `fx_exchange`. Khác `fx_to`. Runtime v1 chưa nhận `fx_exchange`.'
+        fx_to:
+          type: string
+          enum:
+          - USD
+          - VND
+          description: 'Hợp đồng v2 (LĐ-V2-02): đồng tiền đích của `fx_exchange`, khác `fx_from`. Tiền đích làm tròn một lần ROUND_HALF_UP: USD 2 chữ số, VND 0.'
         quantity:
           type: string
           pattern: ^(?!0+(\.0*)?$)\d{1,12}(\.\d{1,6})?$
@@ -4995,11 +5026,11 @@ components:
         amount:
           type: string
           pattern: ^(?!0+(\.0*)?$)\d{1,12}(\.\d{1,2})?$
-          description: USD, lớn hơn 0, phần nguyên tối đa 12 chữ số, tối đa 2 chữ số thập phân. Mã lỗi như `quantity`.
+          description: 'USD, lớn hơn 0, phần nguyên tối đa 12 chữ số, tối đa 2 chữ số thập phân. Với `fx_exchange`, đây là số tiền nguồn theo `fx_from` (VND không có phần thập phân). Mã lỗi như `quantity`.'
         fee:
           type: string
           pattern: ^\d{1,12}(\.\d{1,2})?$
-          description: USD, từ 0, phần nguyên tối đa 12 chữ số, tối đa 2 chữ số thập phân. Chỉ cho `buy` và `sell`. Quá số thập phân trả `too_many_decimals`.
+          description: USD, từ 0, phần nguyên tối đa 12 chữ số, tối đa 2 chữ số thập phân. Cho `buy`, `sell` và `fx_exchange`; với `fx_exchange` tính theo tiền nguồn và tổng ghi nợ nguồn là `amount` + `fee`. Quá số thập phân trả `too_many_decimals`.
         note:
           type: string
           maxLength: 255
@@ -5014,6 +5045,8 @@ components:
           type:
           - string
           - 'null'
+          pattern: ^(?!0+(\.0*)?$)\d{1,12}(\.\d{1,8})?$
+          description: 'Hợp đồng v2 (LĐ-V2-02): với `fx_exchange`, là số VND cho 1 USD, dương, tối đa 8 chữ số thập phân. VND→USD chia, USD→VND nhân. Runtime v1 chưa nhận `fx_exchange`.'
         source:
           type: string
           enum:
@@ -5054,9 +5087,13 @@ components:
               - sell
         then:
           required:
-          - symbol
           - quantity
           - price
+          anyOf:
+          - required:
+            - asset_id
+          - required:
+            - symbol
           not:
             required:
             - amount
@@ -5075,6 +5112,70 @@ components:
               - price
             - required:
               - fee
+      - if:
+          properties:
+            type:
+              const: stock_dividend
+        then:
+          required:
+          - quantity
+          anyOf:
+          - required:
+            - asset_id
+          - required:
+            - symbol
+          not:
+            required:
+            - amount
+      - if:
+          properties:
+            type:
+              const: fx_exchange
+        then:
+          required:
+          - fx_from
+          - fx_to
+          - amount
+          - fx_rate
+          not:
+            anyOf:
+            - required:
+              - symbol
+            - required:
+              - asset_id
+            - required:
+              - quantity
+            - required:
+              - price
+            - required:
+              - currency
+          allOf:
+          - if:
+              properties:
+                fx_from:
+                  const: USD
+            then:
+              properties:
+                fx_to:
+                  const: VND
+          - if:
+              properties:
+                fx_from:
+                  const: VND
+            then:
+              properties:
+                fx_to:
+                  const: USD
+          - if:
+              properties:
+                fx_from:
+                  const: VND
+            then:
+              properties:
+                amount:
+                  pattern: ^[1-9][0-9]{0,11}$
+                fee:
+                  pattern: ^(0|[1-9][0-9]{0,11})$
     Transaction:
       type: object
       required:
@@ -5146,6 +5247,39 @@ components:
           type:
           - string
           - 'null'
+        asset_id:
+          type:
+          - string
+          - 'null'
+          description: 'Hợp đồng v2 (LĐ-V2-01): tài sản đã ghi; null với giao dịch tiền. Runtime v1 chưa trả trường này.'
+        exchange_mic:
+          type:
+          - string
+          - 'null'
+          description: 'Hợp đồng v2 (LĐ-V2-01): MIC của sàn của tài sản (ví dụ XSTC). Với buy, sell và stock_dividend luôn đi kèm `symbol`.'
+        fx_from:
+          type:
+          - string
+          - 'null'
+          enum:
+          - USD
+          - VND
+          - null
+          description: 'Hợp đồng v2 (LĐ-V2-02): đồng tiền nguồn của fx_exchange. Với fx_exchange, `amount`, `fee` và `currency` là tiền nguồn.'
+        fx_to:
+          type:
+          - string
+          - 'null'
+          enum:
+          - USD
+          - VND
+          - null
+          description: 'Hợp đồng v2 (LĐ-V2-02): đồng tiền đích của fx_exchange.'
+        fx_to_amount:
+          type:
+          - string
+          - 'null'
+          description: 'Hợp đồng v2 (LĐ-V2-02): số tiền đích đã làm tròn một lần ROUND_HALF_UP theo `fx_to` (USD 2 chữ số, VND 0). Chỉ có với fx_exchange.'
     TransactionList:
       type: object
       required:
@@ -7246,6 +7380,7 @@ components:
       - rows_error
       - errors
       - sample
+      - created_at
       additionalProperties: true
       properties:
         id:
@@ -7280,11 +7415,37 @@ components:
             type: object
         file_sha256:
           type: string
+        file_name:
+          type: string
+          maxLength: 120
+          pattern: '^[^\x00-\x1F\x7F/\\]+$'
+          description: 'Hợp đồng v2 (LĐ-V2-04): tên tệp đã làm sạch, tối đa 120 ký tự. Không chứa đường dẫn (`/`, `\`) hay ký tự điều khiển; server bỏ phần đường dẫn trước khi lưu.'
+        template_code:
+          type: string
+          description: 'Hợp đồng v2 (LĐ-V2-04): mã mẫu nhập đã dùng, khớp `ImportTemplate.code` (ví dụ IPRM_STANDARD).'
+        created_at:
+          type: string
+          format: date-time
+          description: 'Hợp đồng v2 (LĐ-V2-04): thời điểm tạo lô, bắt buộc.'
+        committed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: 'Hợp đồng v2 (LĐ-V2-04): thời điểm commit; null khi lô còn ở preview.'
+        created_by_display:
+          type: string
+          description: 'Hợp đồng v2 (LĐ-V2-04): tên hiển thị của người tạo lô, không phải mã định danh người dùng.'
         is_simulated:
           type: boolean
       example: &id007
         id: batch-1
         portfolio_id: portfolio-1
+        file_name: sao-ke-2026-10.csv
+        template_code: IPRM_STANDARD
+        created_at: '2026-10-15T09:00:00Z'
+        committed_at: null
+        created_by_display: Người dùng demo
         status: preview
         rows_total: 30
         rows_ok: 25
