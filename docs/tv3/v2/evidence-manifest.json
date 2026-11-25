@@ -1,0 +1,115 @@
+{
+  "task": "T24-IMP-6",
+  "base_sha": "86d91ded1c52284bed045ec0f67e831124d7627a",
+  "base_tree": "04d9a4948f7673713cb72555c98cb54dfc01ad2f",
+  "t23_reference": "fe619a3",
+  "hash_rule": "UTF-8 bytes with CRLF normalized to LF; size is canonical byte length",
+  "hash_source": "Git blob content (LF), not the Windows checkout",
+  "files": {
+    "Ke_hoach_v2/02_Dac_ta_nghiep_vu_v2.md": {
+      "sha256": "0853f023c75a7b0bd8356f274800fd4a3f136316291cf930df793dafc55c0811",
+      "bytes": 33675
+    },
+    "docs/tv3/v2/README.md": {
+      "sha256": "9f5e9a02e80abaa501770e3e40f82618a4abec55e5edbb7f9b034c6682864dc2",
+      "bytes": 2657
+    },
+    "docs/tv3/v2/hand-calculations.md": {
+      "sha256": "8f15b712dc2ad1ce25fdb974b611c1db5ba057850688bb8c39b32be179f7c732",
+      "bytes": 13519
+    },
+    "docs/tv3/v2/oracle.py": {
+      "sha256": "f3cae33c723a7275d92086cd52c9bcd89b5423dbacd525199857dbc7e4939f3d",
+      "bytes": 35739
+    },
+    "docs/tv3/v2/ho-so-16-nguon-quy-che.md": {
+      "sha256": "1acb22c157ad6f637218f0ccccc800c6afc3d6887b98f98a26c2aa487e5894c4",
+      "bytes": 3580
+    },
+    "docs/tv3/v2/demo-flow-evidence.md": {
+      "sha256": "47e1e591d4c54972ab8aaf4466ce19b6b7603f571ef38ce66c431800f39d5d1f",
+      "bytes": 2163
+    },
+    "docs/tv3/v2/demo-flow-67-bf58294.txt": {
+      "sha256": "76b3469dbefff83cccb065330affd434710be4b15cad2ad6566145d0a1745851",
+      "bytes": 2277
+    },
+    "docs/tv3/v2/fixtures/answers_v2.json": {
+      "sha256": "c7d438a35c2633ff6b87904c579ed25d9592ed68d268362f0ca6c9cb382b38da",
+      "bytes": 22797
+    },
+    "docs/tv3/v2/fixtures/fx1_fees_tax.json": {
+      "sha256": "fc21a7ba8185788ca0a4f3ac88a99310bc6b6f5bcf5e239ba59d9ace92f03487",
+      "bytes": 1270
+    },
+    "docs/tv3/v2/fixtures/fx2_stock_dividend.json": {
+      "sha256": "62b63cf23b20b2f92107591c4c30b588a61a4d22e21bacb226dd52593f4e3878",
+      "bytes": 1545
+    },
+    "docs/tv3/v2/fixtures/fx3_nav_fx.json": {
+      "sha256": "970f55e7f5dff53c2bddedb4492fd370b4e5a234e0f2548a1e20479078afebae",
+      "bytes": 4998
+    },
+    "docs/tv3/v2/fixtures/fx4_import.csv": {
+      "sha256": "6a48edd44d7cc0e2a49956026b961798e60bc069d3f8e1d3d45382106f4bf224",
+      "bytes": 1645
+    },
+    "docs/tv3/v2/fixtures/fx4_import.json": {
+      "sha256": "f042bf3cdb496997ac498df7b39bebddb227dc2fa2e3c2315e811e1ffa4134f5",
+      "bytes": 1181
+    },
+    "docs/tv3/v2/fixtures/fx5_benchmark.json": {
+      "sha256": "de69d6d21751d4489207eab663cf95a594d65d268bb417c745456dadd3cdc957",
+      "bytes": 2634
+    },
+    "docs/tv3/v2/fixtures/fx6_paper.json": {
+      "sha256": "050667fd86c9088e6811eb20ac89652b32d29290b6c9a41768566612d960e3fe",
+      "bytes": 4864
+    },
+    "docs/tv3/v2/fixtures/fx7_alerts.json": {
+      "sha256": "ffc96a89d64ca2deb2fa53f6ba5fe2cb9b0a3882e0016b66a4350f01f7231f45",
+      "bytes": 3598
+    }
+  },
+  "commands": {
+    "oracle_v2_clean_windows": {
+      "command": "python docs/tv3/v2/oracle.py",
+      "exit": 0
+    },
+    "oracle_v1": {
+      "command": "python docs/tv3/t18/oracle.py",
+      "exit": 0
+    },
+    "t03": {
+      "command": "python ../docs/hop-dong/tinh_lai_rui_ro_t03.py (from backend/)",
+      "exit": 0
+    },
+    "negative_test": {
+      "command": "change FX-6 boundary fill price in a copy; python oracle.py",
+      "exit": 1
+    },
+    "manifest_verification": {
+      "command": "verify manifest entries by canonical SHA-256 and canonical size",
+      "result": "16/16 PASS"
+    },
+    "diff_check": {
+      "command": "git diff --check",
+      "exit": 0
+    },
+    "runtime_diff": {
+      "command": "git diff --quiet bf582943e9a00b044effbe19e0ca005d52ed5e15..1117aa60f74bda3733d65076c94ecb87a343a25d -- backend frontend deploy",
+      "exit": 0
+    },
+    "demo_flow": {
+      "status": "pass",
+      "code_sha": "bf582943e9a00b044effbe19e0ca005d52ed5e15",
+      "result": "67/67 PASS",
+      "exit": 0,
+      "log": "docs/tv3/v2/demo-flow-67-bf58294.txt",
+      "log_sha256": "76b3469dbefff83cccb065330affd434710be4b15cad2ad6566145d0a1745851",
+      "note": "not rerun for T24-IMP-6; only oracle, FX-5 fixture/answers and T24 docs changed; no backend/frontend/deploy change"
+    }
+  },
+  "runtime_scope": "changed files are limited to docs/tv3/v2 fixture/oracle/T24 docs; backend, frontend, deploy, OpenAPI and tracker are unchanged",
+  "secrets": "no secrets, cookies, CSRF values or API keys in this manifest, fixtures or demo-flow log"
+}

@@ -1,0 +1,62 @@
+{
+  "case": "FX-4",
+  "title": "Nháº­p sao kĂª 30 dĂ²ng, 25 há»£p lá»‡, 5 lá»—i",
+  "base_currency": "VND",
+  "calendar": "VN",
+  "fee_schedule": {
+    "buy_rate": "0.0015",
+    "sell_rate": "0.0015",
+    "min_fee": "0",
+    "sell_tax_rate": "0.001",
+    "effective_from": "2026-11-01"
+  },
+  "portfolio": {
+    "cash": "0",
+    "positions": {}
+  },
+  "sessions": [
+    "2026-11-02",
+    "2026-11-03",
+    "2026-11-04",
+    "2026-11-05",
+    "2026-11-06",
+    "2026-11-09",
+    "2026-11-10",
+    "2026-11-11",
+    "2026-11-12",
+    "2026-11-13",
+    "2026-11-16",
+    "2026-11-17"
+  ],
+  "csv": "fx4_import.csv",
+  "expect": {
+    "rows_total": 30,
+    "rows_ok": 25,
+    "rows_error": 5,
+    "errors": [
+      {
+        "row": 26,
+        "code": "non_trading_session"
+      },
+      {
+        "row": 27,
+        "code": "unknown_symbol"
+      },
+      {
+        "row": 28,
+        "code": "insufficient_quantity"
+      },
+      {
+        "row": 29,
+        "code": "invalid_quantity"
+      },
+      {
+        "row": 30,
+        "code": "duplicate_external_id"
+      }
+    ],
+    "reimport_new": 0,
+    "final_cash": "500068580",
+    "final_quantity": "0"
+  }
+}

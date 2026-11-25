@@ -1,0 +1,202 @@
+{
+  "case": "FX-7",
+  "title": "Cáº£nh bĂ¡o báº±ng, dÆ°á»›i, trĂªn ngÆ°á»¡ng vĂ  chá»‘ng láº·p",
+  "base_currency": "VND",
+  "sessions": [
+    "2026-11-02",
+    "2026-11-03",
+    "2026-11-04"
+  ],
+  "rules": [
+    {
+      "id": "W-EQ",
+      "kind": "weight_above",
+      "threshold": "20"
+    },
+    {
+      "id": "W-UNDER",
+      "kind": "weight_above",
+      "threshold": "20"
+    },
+    {
+      "id": "W-OVER",
+      "kind": "weight_above",
+      "threshold": "20"
+    },
+    {
+      "id": "DD-EQ",
+      "kind": "drawdown_below",
+      "threshold": "5"
+    },
+    {
+      "id": "DD-UNDER",
+      "kind": "drawdown_below",
+      "threshold": "5"
+    },
+    {
+      "id": "DD-OVER",
+      "kind": "drawdown_below",
+      "threshold": "5"
+    },
+    {
+      "id": "P-EQ",
+      "kind": "price_change",
+      "threshold": "3"
+    },
+    {
+      "id": "P-UNDER",
+      "kind": "price_change",
+      "threshold": "3"
+    },
+    {
+      "id": "P-OVER",
+      "kind": "price_change",
+      "threshold": "3"
+    },
+    {
+      "id": "M-NO",
+      "kind": "missing_price",
+      "threshold": "1"
+    },
+    {
+      "id": "M-NO2",
+      "kind": "missing_price",
+      "threshold": "1"
+    },
+    {
+      "id": "M-YES",
+      "kind": "missing_price",
+      "threshold": "1"
+    },
+    {
+      "id": "S-OK",
+      "kind": "sync_failed",
+      "threshold": "1"
+    },
+    {
+      "id": "S-PART",
+      "kind": "sync_failed",
+      "threshold": "1"
+    },
+    {
+      "id": "S-FAIL",
+      "kind": "sync_failed",
+      "threshold": "1"
+    }
+  ],
+  "observations": [
+    {
+      "rule_id": "W-EQ",
+      "date": "2026-11-02",
+      "value": "20.00"
+    },
+    {
+      "rule_id": "W-UNDER",
+      "date": "2026-11-02",
+      "value": "19.99"
+    },
+    {
+      "rule_id": "W-OVER",
+      "date": "2026-11-02",
+      "value": "20.01"
+    },
+    {
+      "rule_id": "DD-EQ",
+      "date": "2026-11-02",
+      "value": "5.00"
+    },
+    {
+      "rule_id": "DD-UNDER",
+      "date": "2026-11-02",
+      "value": "4.99"
+    },
+    {
+      "rule_id": "DD-OVER",
+      "date": "2026-11-02",
+      "value": "5.01"
+    },
+    {
+      "rule_id": "P-EQ",
+      "date": "2026-11-02",
+      "value": "3.00"
+    },
+    {
+      "rule_id": "P-UNDER",
+      "date": "2026-11-02",
+      "value": "2.99"
+    },
+    {
+      "rule_id": "P-OVER",
+      "date": "2026-11-02",
+      "value": "-3.01"
+    },
+    {
+      "rule_id": "M-NO",
+      "date": "2026-11-02",
+      "value": "false"
+    },
+    {
+      "rule_id": "M-NO2",
+      "date": "2026-11-02",
+      "value": "false"
+    },
+    {
+      "rule_id": "M-YES",
+      "date": "2026-11-02",
+      "value": "true"
+    },
+    {
+      "rule_id": "S-OK",
+      "date": "2026-11-02",
+      "value": "success"
+    },
+    {
+      "rule_id": "S-PART",
+      "date": "2026-11-02",
+      "value": "partial"
+    },
+    {
+      "rule_id": "S-FAIL",
+      "date": "2026-11-02",
+      "value": "failed"
+    },
+    {
+      "rule_id": "W-OVER",
+      "date": "2026-11-02",
+      "value": "20.01"
+    },
+    {
+      "rule_id": "W-OVER",
+      "date": "2026-11-03",
+      "value": "20.02"
+    },
+    {
+      "rule_id": "W-OVER",
+      "date": "2026-11-03",
+      "value": "19.00"
+    },
+    {
+      "rule_id": "W-OVER",
+      "date": "2026-11-04",
+      "value": "20.02"
+    }
+  ],
+  "cooldown_hours": 24,
+  "expect": {
+    "fired": [
+      "W-OVER",
+      "DD-EQ",
+      "DD-OVER",
+      "P-EQ",
+      "P-OVER",
+      "M-YES",
+      "S-PART",
+      "S-FAIL",
+      "W-OVER:D3"
+    ],
+    "suppressed": [
+      "W-OVER:D1-dup",
+      "W-OVER:D2-cooldown"
+    ]
+  }
+}

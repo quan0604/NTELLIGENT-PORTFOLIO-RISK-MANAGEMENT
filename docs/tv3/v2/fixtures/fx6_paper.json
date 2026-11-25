@@ -1,0 +1,247 @@
+{
+  "case": "FX-6",
+  "title": "Giao dịch giấy 3 người, khớp giá đóng cửa và xếp hạng",
+  "base_currency": "VND",
+  "calendar": "VN",
+  "sessions": [
+    "2026-11-02",
+    "2026-11-03",
+    "2026-11-04",
+    "2026-11-05",
+    "2026-11-06",
+    "2026-11-09",
+    "2026-11-10",
+    "2026-11-11",
+    "2026-11-12",
+    "2026-11-13"
+  ],
+  "fee_schedule": {
+    "buy_rate": "0.0015",
+    "sell_rate": "0.0015",
+    "min_fee": "0",
+    "sell_tax_rate": "0.001",
+    "effective_from": "2026-11-01"
+  },
+  "asset": {
+    "symbol": "ABC",
+    "exchange": "XSTC",
+    "lot_size": 100,
+    "timezone": "Asia/Ho_Chi_Minh",
+    "close_time": "14:45",
+    "close_time_basis": "Mốc mô phỏng theo thời điểm xác định giá đóng cửa tại phụ lục HOSE của QĐ 22/QĐ-HĐTV ngày 16/03/2026"
+  },
+  "prices": [
+    {
+      "symbol": "ABC",
+      "date": "2026-11-02",
+      "close": "10000"
+    },
+    {
+      "symbol": "ABC",
+      "date": "2026-11-03",
+      "close": "10100"
+    },
+    {
+      "symbol": "ABC",
+      "date": "2026-11-04",
+      "close": "10200"
+    },
+    {
+      "symbol": "ABC",
+      "date": "2026-11-05",
+      "close": "10300"
+    },
+    {
+      "symbol": "ABC",
+      "date": "2026-11-06",
+      "close": "10400"
+    },
+    {
+      "symbol": "ABC",
+      "date": "2026-11-09",
+      "close": "10500"
+    },
+    {
+      "symbol": "ABC",
+      "date": "2026-11-10",
+      "close": "10600"
+    },
+    {
+      "symbol": "ABC",
+      "date": "2026-11-11",
+      "close": "10700"
+    },
+    {
+      "symbol": "ABC",
+      "date": "2026-11-12",
+      "close": "10800"
+    },
+    {
+      "symbol": "ABC",
+      "date": "2026-11-13",
+      "close": "10900"
+    }
+  ],
+  "start_cash": "100000000",
+  "users": {
+    "A": [
+      {
+        "id": "A1",
+        "date": "2026-11-02",
+        "time": "14:30",
+        "side": "buy",
+        "quantity": "100"
+      },
+      {
+        "id": "A2",
+        "date": "2026-11-05",
+        "time": "14:30",
+        "side": "buy",
+        "quantity": "200000"
+      },
+      {
+        "id": "A3",
+        "date": "2026-11-06",
+        "time": "14:30",
+        "side": "sell",
+        "quantity": "100"
+      },
+      {
+        "id": "A4",
+        "date": "2026-11-09",
+        "time": "15:01",
+        "side": "buy",
+        "quantity": "100"
+      }
+    ],
+    "B": [
+      {
+        "id": "B1",
+        "date": "2026-11-03",
+        "time": "14:30",
+        "side": "buy",
+        "quantity": "200"
+      },
+      {
+        "id": "B2",
+        "date": "2026-11-04",
+        "time": "14:30",
+        "side": "buy",
+        "quantity": "150"
+      },
+      {
+        "id": "B3",
+        "date": "2026-11-10",
+        "time": "14:30",
+        "side": "sell",
+        "quantity": "100"
+      },
+      {
+        "id": "B4",
+        "date": "2026-11-13",
+        "time": "14:30",
+        "side": "sell",
+        "quantity": "100"
+      }
+    ],
+    "C": [
+      {
+        "id": "C1",
+        "date": "2026-11-04",
+        "time": "14:30",
+        "side": "buy",
+        "quantity": "100"
+      },
+      {
+        "id": "C2",
+        "date": "2026-11-09",
+        "time": "15:01",
+        "side": "buy",
+        "quantity": "100"
+      },
+      {
+        "id": "C3",
+        "date": "2026-11-11",
+        "time": "14:30",
+        "side": "sell",
+        "quantity": "100"
+      },
+      {
+        "id": "C4",
+        "date": "2026-11-13",
+        "time": "14:30",
+        "side": "sell",
+        "quantity": "100"
+      }
+    ]
+  },
+  "expect": {
+    "rejected": {
+      "A": [
+        "A2:insufficient_cash"
+      ],
+      "B": [
+        "B2:invalid_lot_size"
+      ]
+    },
+    "rank_order": [
+      "B",
+      "C",
+      "A"
+    ],
+    "filled_counts": {
+      "A": 3,
+      "B": 3,
+      "C": 4
+    }
+  },
+  "paper_order_lot": {
+    "size": 100,
+    "allow_odd_lot": false,
+    "rule": "quantity > 0 and quantity % size == 0",
+    "example_150": {
+      "order_id": "B2",
+      "quantity": "150",
+      "status": "rejected",
+      "reason": "invalid_lot_size"
+    }
+  },
+  "boundary_cases": [
+    {
+      "id": "at_14_44",
+      "date": "2026-11-03",
+      "time": "14:44",
+      "side": "buy",
+      "quantity": "100",
+      "expected": {
+        "fill_session": "2026-11-03",
+        "fill_price": "10100",
+        "rule": "current_session"
+      }
+    },
+    {
+      "id": "at_14_45",
+      "date": "2026-11-03",
+      "time": "14:45",
+      "side": "buy",
+      "quantity": "100",
+      "expected": {
+        "fill_session": "2026-11-04",
+        "fill_price": "10200",
+        "rule": "next_session"
+      }
+    },
+    {
+      "id": "at_14_46",
+      "date": "2026-11-03",
+      "time": "14:46",
+      "side": "buy",
+      "quantity": "100",
+      "expected": {
+        "fill_session": "2026-11-04",
+        "fill_price": "10200",
+        "rule": "next_session"
+      }
+    }
+  ]
+}

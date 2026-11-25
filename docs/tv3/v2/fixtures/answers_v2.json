@@ -1,0 +1,853 @@
+{
+  "cases": {
+    "FX-1": {
+      "buy": {
+        "cash": "74962500",
+        "cost_basis": "25037500",
+        "fee": "37500",
+        "gross": "25000000",
+        "quantity_after": "1000.000000",
+        "tax": "0"
+      },
+      "final": {
+        "average_cost": {
+          "ABC": "25037.5000"
+        },
+        "cash": "86932500",
+        "cost_basis": {
+          "ABC": "15022500"
+        },
+        "fee_total": "55500",
+        "last_positions_value": "18000000",
+        "nav": "104932500",
+        "positions_value": "18000000",
+        "quantity": {
+          "ABC": "600.000000"
+        },
+        "realized_pnl": "1955000",
+        "tax_total": "12000",
+        "unrealized_pnl": "2977500"
+      },
+      "sell": {
+        "cash": "86932500",
+        "cost_basis": "15022500",
+        "fee": "18000",
+        "gross": "12000000",
+        "net": "11970000",
+        "quantity_after": "600.000000",
+        "realized": "1955000",
+        "released_basis": "10015000",
+        "tax": "12000"
+      }
+    },
+    "FX-2": {
+      "after_buy": {
+        "cash": "29970000",
+        "cost_basis": "20030000",
+        "quantity_after": "1000.000000"
+      },
+      "after_dividend": {
+        "cash": "29970000",
+        "cost_basis": "20030000",
+        "quantity": "1250.000000",
+        "quantity_added": "250.000000"
+      },
+      "after_sell": {
+        "cash": "35456250",
+        "cost_basis": "16024000",
+        "date": "2026-11-04",
+        "fee": "8250",
+        "gross": "5500000",
+        "net": "5486250",
+        "price": "22000.0000",
+        "quantity": "250.000000",
+        "quantity_after": "1000.000000",
+        "realized": "1480250",
+        "released_basis": "4006000",
+        "sequence": 4,
+        "symbol": "XYZ",
+        "tax": "5500",
+        "type": "sell"
+      },
+      "final": {
+        "cash": "35456250",
+        "cost_basis": {
+          "XYZ": "16024000"
+        },
+        "fee_total": "38250",
+        "last_positions_value": "22000000",
+        "nav": "57456250",
+        "positions_value": "22000000",
+        "quantity": {
+          "XYZ": "1000.000000"
+        },
+        "realized_pnl": "1480250",
+        "tax_total": "5500",
+        "unrealized_pnl": "5976000"
+      },
+      "unit_basis_after_dividend": "16024.0000"
+    },
+    "FX-3": {
+      "calendar_primary": [
+        {
+          "carry_forward": [],
+          "days": [
+            {
+              "date": "2026-11-02",
+              "status": "ok"
+            },
+            {
+              "date": "2026-11-03",
+              "status": "ok"
+            }
+          ],
+          "id": "one_exchange",
+          "missing_prices": [],
+          "reason": null,
+          "status": "allowed",
+          "valuation_dates": [
+            "2026-11-02",
+            "2026-11-03"
+          ],
+          "valuation_status": "ok"
+        },
+        {
+          "carry_forward": [
+            {
+              "close": "100.0000",
+              "date": "2026-11-03",
+              "exchange": "XNYS",
+              "price_date": "2026-11-02",
+              "symbol": "XYZ"
+            }
+          ],
+          "days": [
+            {
+              "date": "2026-11-02",
+              "status": "ok"
+            },
+            {
+              "date": "2026-11-03",
+              "status": "ok"
+            },
+            {
+              "date": "2026-11-04",
+              "status": "missing_prices"
+            }
+          ],
+          "id": "multi_exchange",
+          "missing_prices": [
+            {
+              "date": "2026-11-04",
+              "exchange": "XNYS",
+              "reason": "missing_prices",
+              "symbol": "XYZ"
+            }
+          ],
+          "reason": null,
+          "status": "allowed",
+          "valuation_dates": [
+            "2026-11-02",
+            "2026-11-03",
+            "2026-11-04"
+          ],
+          "valuation_status": "missing_prices"
+        },
+        {
+          "id": "no_positions",
+          "reason": "primary_exchange_required",
+          "status": "error"
+        }
+      ],
+      "d2": {
+        "fx_gain_cash": "2500000",
+        "fx_gain_position": "2500000",
+        "nav": "271950000",
+        "price_gain": "12950000",
+        "unrealized_total": "17950000"
+      },
+      "d8": {
+        "missing_fx": [
+          {
+            "base": "USD",
+            "date": "2026-11-11",
+            "quote": "VND"
+          }
+        ],
+        "reason": "missing_fx",
+        "status": "missing_fx"
+      },
+      "fx_staleness": [
+        {
+          "age_days": 5,
+          "id": "age_5_days",
+          "missing_fx": [],
+          "rate_date": "2026-11-03",
+          "reason": null,
+          "status": "ok",
+          "usd_vnd": "25900.0000",
+          "valuation_date": "2026-11-08"
+        },
+        {
+          "age_days": 6,
+          "id": "age_6_days",
+          "missing_fx": [
+            {
+              "base": "USD",
+              "date": "2026-11-09",
+              "quote": "VND"
+            }
+          ],
+          "rate_date": "2026-11-03",
+          "reason": "missing_fx",
+          "status": "missing_fx",
+          "usd_vnd": null,
+          "valuation_date": "2026-11-09"
+        }
+      ],
+      "navs": {
+        "2026-11-02": {
+          "cash_usd": "5000.00",
+          "cash_vnd": "0",
+          "nav": "254000000",
+          "price": "100.0000",
+          "quantity": "50.000000",
+          "usd_vnd": "25400.0000"
+        },
+        "2026-11-03": {
+          "cash_usd": "5000.00",
+          "cash_vnd": "0",
+          "nav": "271950000",
+          "price": "110.0000",
+          "quantity": "50.000000",
+          "usd_vnd": "25900.0000"
+        },
+        "2026-11-11": {
+          "cash_usd": "5000.00",
+          "cash_vnd": "0",
+          "nav": null,
+          "price": "120.0000",
+          "quantity": "50.000000",
+          "usd_vnd": null
+        }
+      },
+      "twr_d2": "0.07066929",
+      "twr_d2_display": "7.07"
+    },
+    "FX-4": {
+      "errors": [
+        {
+          "code": "non_trading_session",
+          "external_id": "E026",
+          "row": 26
+        },
+        {
+          "code": "unknown_symbol",
+          "external_id": "E027",
+          "row": 27
+        },
+        {
+          "code": "insufficient_quantity",
+          "external_id": "E028",
+          "row": 28
+        },
+        {
+          "code": "invalid_quantity",
+          "external_id": "E029",
+          "row": 29
+        },
+        {
+          "code": "duplicate_external_id",
+          "external_id": "D001",
+          "row": 30
+        }
+      ],
+      "final_cash": "500068580",
+      "final_quantity": "0.000000",
+      "reimport_new": 0,
+      "rows_error": 5,
+      "rows_ok": 25,
+      "rows_total": 30,
+      "valid_sample": [
+        {
+          "cash": "500000000",
+          "external_id": "D001",
+          "line": 1,
+          "type": "deposit"
+        },
+        {
+          "cash": "498988485",
+          "external_id": "B001",
+          "line": 2,
+          "quantity": "100.000000",
+          "type": "buy"
+        },
+        {
+          "cash": "500005935",
+          "external_id": "S001",
+          "line": 3,
+          "quantity": "0.000000",
+          "type": "sell"
+        }
+      ]
+    },
+    "FX-5": {
+      "flat": {
+        "alpha_annualized": null,
+        "beta": null,
+        "beta_reason": "zero_variance",
+        "beta_status": "undefined",
+        "excess_return": "0.00000000",
+        "information_ratio": null,
+        "information_ratio_reason": "zero_variance",
+        "information_ratio_status": "undefined",
+        "observations": 25,
+        "reason": null,
+        "status": "ok",
+        "tracking_error_annualized": "0.00000000",
+        "tracking_error_reason": null,
+        "tracking_error_status": "ok"
+      },
+      "main": {
+        "alpha_annualized": "0.00504000",
+        "beta": "1.20000000",
+        "beta_reason": null,
+        "beta_status": "ok",
+        "excess_return": "-0.00003996",
+        "information_ratio": "0.14198591",
+        "information_ratio_reason": null,
+        "information_ratio_status": "ok",
+        "observations": 25,
+        "reason": null,
+        "status": "ok",
+        "tracking_error_annualized": "0.03549648",
+        "tracking_error_reason": null,
+        "tracking_error_status": "ok",
+        "twr_benchmark": "-0.00119934",
+        "twr_portfolio": "-0.00123930"
+      },
+      "short": {
+        "alpha_annualized": null,
+        "beta": null,
+        "beta_reason": "insufficient_observations",
+        "beta_status": "insufficient_data",
+        "excess_return": null,
+        "information_ratio": null,
+        "information_ratio_reason": "insufficient_observations",
+        "information_ratio_status": "insufficient_data",
+        "observations": 19,
+        "reason": "insufficient_observations",
+        "status": "insufficient_data",
+        "tracking_error_annualized": null,
+        "tracking_error_reason": "insufficient_observations",
+        "tracking_error_status": "insufficient_data"
+      }
+    },
+    "FX-6": {
+      "boundary_cases": [
+        {
+          "close_time": "14:45",
+          "date": "2026-11-03",
+          "fill_price": "10100",
+          "fill_session": "2026-11-03",
+          "id": "at_14_44",
+          "reason": null,
+          "rule": "current_session",
+          "status": "filled",
+          "time": "14:44",
+          "timezone": "Asia/Ho_Chi_Minh"
+        },
+        {
+          "close_time": "14:45",
+          "date": "2026-11-03",
+          "fill_price": "10200",
+          "fill_session": "2026-11-04",
+          "id": "at_14_45",
+          "reason": null,
+          "rule": "next_session",
+          "status": "filled",
+          "time": "14:45",
+          "timezone": "Asia/Ho_Chi_Minh"
+        },
+        {
+          "close_time": "14:45",
+          "date": "2026-11-03",
+          "fill_price": "10200",
+          "fill_session": "2026-11-04",
+          "id": "at_14_46",
+          "reason": null,
+          "rule": "next_session",
+          "status": "filled",
+          "time": "14:46",
+          "timezone": "Asia/Ho_Chi_Minh"
+        }
+      ],
+      "cutoff_rule": {
+        "basis": "Mốc mô phỏng theo thời điểm xác định giá đóng cửa tại phụ lục HOSE của QĐ 22/QĐ-HĐTV ngày 16/03/2026",
+        "close_time": "14:45",
+        "exchange": "XSTC",
+        "rule": "order_time < close_time -> current session; order_time >= close_time -> next session",
+        "timezone": "Asia/Ho_Chi_Minh"
+      },
+      "filled_counts": {
+        "A": 3,
+        "B": 3,
+        "C": 4
+      },
+      "lot_rule": {
+        "allow_odd_lot": false,
+        "example_150": {
+          "order_id": "B2",
+          "quantity": "150",
+          "reason": "invalid_lot_size",
+          "status": "rejected"
+        },
+        "rule": "quantity > 0 and quantity % lot_size == 0",
+        "size": 100
+      },
+      "ranking": [
+        "B",
+        "C",
+        "A"
+      ],
+      "users": {
+        "A": {
+          "mdd": "0.00001589",
+          "mdd_display": "0.00",
+          "navs": [
+            {
+              "date": "2026-11-02",
+              "nav": "99998500"
+            },
+            {
+              "date": "2026-11-03",
+              "nav": "100008500"
+            },
+            {
+              "date": "2026-11-04",
+              "nav": "100018500"
+            },
+            {
+              "date": "2026-11-05",
+              "nav": "100028500"
+            },
+            {
+              "date": "2026-11-06",
+              "nav": "100035900"
+            },
+            {
+              "date": "2026-11-09",
+              "nav": "100035900"
+            },
+            {
+              "date": "2026-11-10",
+              "nav": "100034310"
+            },
+            {
+              "date": "2026-11-11",
+              "nav": "100044310"
+            },
+            {
+              "date": "2026-11-12",
+              "nav": "100054310"
+            },
+            {
+              "date": "2026-11-13",
+              "nav": "100064310"
+            }
+          ],
+          "orders": [
+            {
+              "date": "2026-11-02",
+              "fee": "1500",
+              "fill_price": "10000",
+              "fill_session": "2026-11-02",
+              "id": "A1",
+              "quantity": "100",
+              "side": "buy",
+              "status": "filled",
+              "tax": "0",
+              "time": "14:30"
+            },
+            {
+              "date": "2026-11-05",
+              "id": "A2",
+              "quantity": "200000",
+              "reason": "insufficient_cash",
+              "side": "buy",
+              "status": "rejected",
+              "time": "14:30"
+            },
+            {
+              "date": "2026-11-06",
+              "fee": "1560",
+              "fill_price": "10400",
+              "fill_session": "2026-11-06",
+              "id": "A3",
+              "quantity": "100",
+              "side": "sell",
+              "status": "filled",
+              "tax": "1040",
+              "time": "14:30"
+            },
+            {
+              "date": "2026-11-09",
+              "fee": "1590",
+              "fill_price": "10600",
+              "fill_session": "2026-11-10",
+              "id": "A4",
+              "quantity": "100",
+              "side": "buy",
+              "status": "filled",
+              "tax": "0",
+              "time": "15:01"
+            }
+          ],
+          "twr": "0.00065811",
+          "twr_display": "0.07"
+        },
+        "B": {
+          "mdd": "0.00003030",
+          "mdd_display": "0.00",
+          "navs": [
+            {
+              "date": "2026-11-02",
+              "nav": "100000000"
+            },
+            {
+              "date": "2026-11-03",
+              "nav": "99996970"
+            },
+            {
+              "date": "2026-11-04",
+              "nav": "100016970"
+            },
+            {
+              "date": "2026-11-05",
+              "nav": "100036970"
+            },
+            {
+              "date": "2026-11-06",
+              "nav": "100056970"
+            },
+            {
+              "date": "2026-11-09",
+              "nav": "100076970"
+            },
+            {
+              "date": "2026-11-10",
+              "nav": "100094320"
+            },
+            {
+              "date": "2026-11-11",
+              "nav": "100104320"
+            },
+            {
+              "date": "2026-11-12",
+              "nav": "100114320"
+            },
+            {
+              "date": "2026-11-13",
+              "nav": "100121595"
+            }
+          ],
+          "orders": [
+            {
+              "date": "2026-11-03",
+              "fee": "3030",
+              "fill_price": "10100",
+              "fill_session": "2026-11-03",
+              "id": "B1",
+              "quantity": "200",
+              "side": "buy",
+              "status": "filled",
+              "tax": "0",
+              "time": "14:30"
+            },
+            {
+              "date": "2026-11-04",
+              "id": "B2",
+              "quantity": "150",
+              "reason": "invalid_lot_size",
+              "side": "buy",
+              "status": "rejected",
+              "time": "14:30"
+            },
+            {
+              "date": "2026-11-10",
+              "fee": "1590",
+              "fill_price": "10600",
+              "fill_session": "2026-11-10",
+              "id": "B3",
+              "quantity": "100",
+              "side": "sell",
+              "status": "filled",
+              "tax": "1060",
+              "time": "14:30"
+            },
+            {
+              "date": "2026-11-13",
+              "fee": "1635",
+              "fill_price": "10900",
+              "fill_session": "2026-11-13",
+              "id": "B4",
+              "quantity": "100",
+              "side": "sell",
+              "status": "filled",
+              "tax": "1090",
+              "time": "14:30"
+            }
+          ],
+          "twr": "0.00121595",
+          "twr_display": "0.12"
+        },
+        "C": {
+          "mdd": "0.00001530",
+          "mdd_display": "0.00",
+          "navs": [
+            {
+              "date": "2026-11-02",
+              "nav": "100000000"
+            },
+            {
+              "date": "2026-11-03",
+              "nav": "100000000"
+            },
+            {
+              "date": "2026-11-04",
+              "nav": "99998470"
+            },
+            {
+              "date": "2026-11-05",
+              "nav": "100008470"
+            },
+            {
+              "date": "2026-11-06",
+              "nav": "100018470"
+            },
+            {
+              "date": "2026-11-09",
+              "nav": "100028470"
+            },
+            {
+              "date": "2026-11-10",
+              "nav": "100036880"
+            },
+            {
+              "date": "2026-11-11",
+              "nav": "100054205"
+            },
+            {
+              "date": "2026-11-12",
+              "nav": "100064205"
+            },
+            {
+              "date": "2026-11-13",
+              "nav": "100071480"
+            }
+          ],
+          "orders": [
+            {
+              "date": "2026-11-04",
+              "fee": "1530",
+              "fill_price": "10200",
+              "fill_session": "2026-11-04",
+              "id": "C1",
+              "quantity": "100",
+              "side": "buy",
+              "status": "filled",
+              "tax": "0",
+              "time": "14:30"
+            },
+            {
+              "date": "2026-11-09",
+              "fee": "1590",
+              "fill_price": "10600",
+              "fill_session": "2026-11-10",
+              "id": "C2",
+              "quantity": "100",
+              "side": "buy",
+              "status": "filled",
+              "tax": "0",
+              "time": "15:01"
+            },
+            {
+              "date": "2026-11-11",
+              "fee": "1605",
+              "fill_price": "10700",
+              "fill_session": "2026-11-11",
+              "id": "C3",
+              "quantity": "100",
+              "side": "sell",
+              "status": "filled",
+              "tax": "1070",
+              "time": "14:30"
+            },
+            {
+              "date": "2026-11-13",
+              "fee": "1635",
+              "fill_price": "10900",
+              "fill_session": "2026-11-13",
+              "id": "C4",
+              "quantity": "100",
+              "side": "sell",
+              "status": "filled",
+              "tax": "1090",
+              "time": "14:30"
+            }
+          ],
+          "twr": "0.00071480",
+          "twr_display": "0.07"
+        }
+      }
+    },
+    "FX-7": {
+      "events": [
+        {
+          "date": "2026-11-02",
+          "reason": "condition_false",
+          "rule_id": "W-EQ",
+          "status": "not_fired",
+          "value": "20.00"
+        },
+        {
+          "date": "2026-11-02",
+          "reason": "condition_false",
+          "rule_id": "W-UNDER",
+          "status": "not_fired",
+          "value": "19.99"
+        },
+        {
+          "date": "2026-11-02",
+          "reason": null,
+          "rule_id": "W-OVER",
+          "status": "fired",
+          "value": "20.01"
+        },
+        {
+          "date": "2026-11-02",
+          "reason": null,
+          "rule_id": "DD-EQ",
+          "status": "fired",
+          "value": "5.00"
+        },
+        {
+          "date": "2026-11-02",
+          "reason": "condition_false",
+          "rule_id": "DD-UNDER",
+          "status": "not_fired",
+          "value": "4.99"
+        },
+        {
+          "date": "2026-11-02",
+          "reason": null,
+          "rule_id": "DD-OVER",
+          "status": "fired",
+          "value": "5.01"
+        },
+        {
+          "date": "2026-11-02",
+          "reason": null,
+          "rule_id": "P-EQ",
+          "status": "fired",
+          "value": "3.00"
+        },
+        {
+          "date": "2026-11-02",
+          "reason": "condition_false",
+          "rule_id": "P-UNDER",
+          "status": "not_fired",
+          "value": "2.99"
+        },
+        {
+          "date": "2026-11-02",
+          "reason": null,
+          "rule_id": "P-OVER",
+          "status": "fired",
+          "value": "-3.01"
+        },
+        {
+          "date": "2026-11-02",
+          "reason": "condition_false",
+          "rule_id": "M-NO",
+          "status": "not_fired",
+          "value": "false"
+        },
+        {
+          "date": "2026-11-02",
+          "reason": "condition_false",
+          "rule_id": "M-NO2",
+          "status": "not_fired",
+          "value": "false"
+        },
+        {
+          "date": "2026-11-02",
+          "reason": null,
+          "rule_id": "M-YES",
+          "status": "fired",
+          "value": "true"
+        },
+        {
+          "date": "2026-11-02",
+          "reason": "condition_false",
+          "rule_id": "S-OK",
+          "status": "not_fired",
+          "value": "success"
+        },
+        {
+          "date": "2026-11-02",
+          "reason": null,
+          "rule_id": "S-PART",
+          "status": "fired",
+          "value": "partial"
+        },
+        {
+          "date": "2026-11-02",
+          "reason": null,
+          "rule_id": "S-FAIL",
+          "status": "fired",
+          "value": "failed"
+        },
+        {
+          "date": "2026-11-02",
+          "reason": "duplicate_dedupe_key",
+          "rule_id": "W-OVER",
+          "status": "suppressed",
+          "value": "20.01"
+        },
+        {
+          "date": "2026-11-03",
+          "reason": "cooldown",
+          "rule_id": "W-OVER",
+          "status": "suppressed",
+          "value": "20.02"
+        },
+        {
+          "date": "2026-11-03",
+          "reason": "condition_false",
+          "rule_id": "W-OVER",
+          "status": "not_fired",
+          "value": "19.00"
+        },
+        {
+          "date": "2026-11-04",
+          "reason": null,
+          "rule_id": "W-OVER",
+          "status": "fired",
+          "value": "20.02"
+        }
+      ]
+    }
+  },
+  "files": {
+    "fx1_fees_tax.json": "fc21a7ba8185788ca0a4f3ac88a99310bc6b6f5bcf5e239ba59d9ace92f03487",
+    "fx2_stock_dividend.json": "62b63cf23b20b2f92107591c4c30b588a61a4d22e21bacb226dd52593f4e3878",
+    "fx3_nav_fx.json": "970f55e7f5dff53c2bddedb4492fd370b4e5a234e0f2548a1e20479078afebae",
+    "fx4_import.csv": "6a48edd44d7cc0e2a49956026b961798e60bc069d3f8e1d3d45382106f4bf224",
+    "fx4_import.json": "f042bf3cdb496997ac498df7b39bebddb227dc2fa2e3c2315e811e1ffa4134f5",
+    "fx5_benchmark.json": "de69d6d21751d4489207eab663cf95a594d65d268bb417c745456dadd3cdc957",
+    "fx6_paper.json": "050667fd86c9088e6811eb20ac89652b32d29290b6c9a41768566612d960e3fe",
+    "fx7_alerts.json": "ffc96a89d64ca2deb2fa53f6ba5fe2cb9b0a3882e0016b66a4350f01f7231f45"
+  },
+  "version": "2.0"
+}

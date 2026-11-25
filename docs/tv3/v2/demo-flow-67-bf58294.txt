@@ -1,0 +1,71 @@
+Luồng demo qua https://localhost:19444 (người dùng qa.t24.imp4@example.com)
+PASS  Đăng ký tài khoản (201)
+PASS  Đăng nhập một lần, nhận csrf_token
+PASS  Tạo danh mục
+PASS  Nạp 1000.00 (201)
+PASS  Mua 5 AAPL giá 100.00, phí 2.00 (201)
+PASS  holdings.cash
+PASS  holdings.as_of
+PASS  holdings.positions[0].symbol
+PASS  holdings.positions[0].quantity
+PASS  holdings.positions[0].average_cost
+PASS  holdings.positions[0].cost_basis
+PASS  holdings.realized_pnl
+PASS  valuation.nav
+PASS  valuation.cash
+PASS  valuation.positions_value
+PASS  valuation.unrealized_pnl
+PASS  valuation.price_source
+PASS  valuation.is_simulated
+PASS  valuation.positions[0].price
+PASS  valuation.positions[0].price_date
+PASS  valuation.positions[0].market_value
+PASS  valuation.positions[0].cost_basis
+PASS  performance.period.start
+PASS  performance.period.end
+PASS  performance.twr.value
+PASS  performance.twr.unit
+PASS  performance.twr.observations
+PASS  performance.net_cash_flow_total
+PASS  performance.series.Count
+PASS  series[0].date
+PASS  series[0].nav
+PASS  series[0].net_cash_flow
+PASS  series[0].daily_return
+PASS  series[1].date
+PASS  series[1].nav
+PASS  series[1].daily_return
+PASS  series[2].date
+PASS  series[2].nav
+PASS  series[2].daily_return
+PASS  allocation.items.Count
+PASS  allocation.items[0].key
+PASS  allocation.items[0].value
+PASS  allocation.items[0].weight.value
+PASS  allocation.cash.value
+PASS  allocation.cash.weight.value
+PASS  allocation.nav
+PASS  risk.period.start
+PASS  risk.period.end
+PASS  risk.data_status
+PASS  risk.price_source
+PASS  risk.is_simulated
+PASS  risk.metrics.volatility.status
+PASS  risk.metrics.volatility.reason
+PASS  risk.metrics.volatility.observations
+PASS  risk.metrics.sharpe.status
+PASS  risk.metrics.sharpe.reason
+PASS  risk.metrics.sharpe.observations
+PASS  risk.metrics.max_drawdown.status
+PASS  risk.metrics.max_drawdown.value
+PASS  risk.metrics.max_drawdown.observations
+PASS  risk.concentration.largest_position_symbol
+PASS  risk.concentration.cash_weight.value
+PASS  risk.concentration.largest_position.value
+PASS  Gửi lại giao dịch trả 201
+PASS  replay Idempotent-Replayed=true
+PASS  replay cùng id giao dịch
+PASS  Đăng xuất (204)
+
+Tổng hợp: 67/67 bước PASS.
+Luồng demo hoàn tất.

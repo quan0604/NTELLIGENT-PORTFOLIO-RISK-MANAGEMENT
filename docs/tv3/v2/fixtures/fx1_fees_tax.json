@@ -1,0 +1,64 @@
+{
+  "case": "FX-1",
+  "title": "PhĂ­ mĂ´i giá»›i, thuáº¿ bĂ¡n vĂ  giĂ¡ vá»‘n bĂ¬nh quĂ¢n",
+  "base_currency": "VND",
+  "calendar": "VN",
+  "sessions": [
+    "2026-11-02",
+    "2026-11-03",
+    "2026-11-04"
+  ],
+  "fee_schedule": {
+    "buy_rate": "0.0015",
+    "sell_rate": "0.0015",
+    "min_fee": "0",
+    "sell_tax_rate": "0.001",
+    "effective_from": "2026-11-01"
+  },
+  "events": [
+    {
+      "sequence": 1,
+      "date": "2026-11-02",
+      "type": "deposit",
+      "amount": "100000000"
+    },
+    {
+      "sequence": 2,
+      "date": "2026-11-03",
+      "type": "buy",
+      "symbol": "ABC",
+      "quantity": "1000",
+      "price": "25000"
+    },
+    {
+      "sequence": 3,
+      "date": "2026-11-04",
+      "type": "sell",
+      "symbol": "ABC",
+      "quantity": "400",
+      "price": "30000"
+    }
+  ],
+  "prices": [
+    {
+      "symbol": "ABC",
+      "date": "2026-11-03",
+      "close": "25000"
+    },
+    {
+      "symbol": "ABC",
+      "date": "2026-11-04",
+      "close": "30000"
+    }
+  ],
+  "expect": {
+    "cash": "86932500",
+    "quantity": "600",
+    "cost_basis": "15022500",
+    "realized_pnl": "1955000",
+    "fee_total": "55500",
+    "tax_total": "12000",
+    "nav": "104932500",
+    "unrealized_pnl": "2977500"
+  }
+}
