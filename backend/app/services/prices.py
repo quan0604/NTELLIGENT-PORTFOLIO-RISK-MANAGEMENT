@@ -58,3 +58,50 @@ def sources_at(db: Session, session: date) -> list[str]:
 def last_sync_run(db: Session) -> PriceSyncRun | None:
     """Lần đồng bộ gần nhất theo started_at. None khi chưa có lần nào."""
     return db.scalar(select(PriceSyncRun).order_by(PriceSyncRun.started_at.desc(), PriceSyncRun.id.desc()).limit(1))
+
+
+@dataclass(frozen=True, slots=True)
+class AssetPriceRow:
+    """Giá đóng cửa theo khóa tài sản (asset_id). Dùng cho đường đa tiền tệ, nơi hai mã trùng symbol ở hai sàn là hai dòng."""
+
+    asset_id: int
+    symbol: str
+    exchange: str
+    session_date: date
+    close: Decimal
+    source: str
+    is_simulated: bool
+
+
+def load_asset_prices(db: Session, asset_ids: Iterable[int], start: date, end: date) -> list[AssetPriceRow]:
+    """Giá theo asset_id trong [start, end], hai biên gồm. Không truy vấn khi không có mã hoặc khoảng rỗng."""
+    wanted = sorted(set(asset_ids))
+    if not wanted or start > end:
+        return []
+    stmt = (
+        select(
+            PriceHistory.asset_id,
+            Asset.symbol,
+            Asset.exchange,
+            PriceHistory.session_date,
+            PriceHistory.close,
+            PriceHistory.source,
+            PriceHistory.is_simulated,
+        )
+        .join(Asset, Asset.id == PriceHistory.asset_id)
+        .where(PriceHistory.asset_id.in_(wanted))
+        .where(PriceHistory.session_date >= start, PriceHistory.session_date <= end)
+        .order_by(PriceHistory.session_date, PriceHistory.asset_id)
+    )
+    return [
+        AssetPriceRow(
+            asset_id=row.asset_id,
+            symbol=row.symbol,
+            exchange=row.exchange,
+            session_date=row.session_date,
+            close=row.close,
+            source=row.source,
+            is_simulated=row.is_simulated,
+        )
+        for row in db.execute(stmt).all()
+    ]

@@ -55,7 +55,7 @@ def create_portfolio(
         user_id=auth.user.id,
         name=body.name,
         description=body.description,
-        base_currency=body.base_currency or "USD",
+        base_currency=body.base_currency or portfolio_service.default_base_currency(db, user_id=auth.user.id),
         now=now,
         ip_address=client_ip(request),
         request_id=request_id_of(request),

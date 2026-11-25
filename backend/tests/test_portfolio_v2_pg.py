@@ -60,7 +60,9 @@ def client_a(new_client: Callable[..., TestClient], world: Session) -> tuple[Tes
 @pytest.fixture
 def pid(client_a: tuple[TestClient, str]) -> str:
     client, token = client_a
-    created = client.post("/api/v1/portfolios", json={"name": "Danh mục v2"}, headers=csrf_headers(token))
+    created = client.post(
+        "/api/v1/portfolios", json={"name": "Danh mục v2", "base_currency": "USD"}, headers=csrf_headers(token)
+    )
     assert created.status_code == 201, created.text
     return str(created.json()["id"])
 

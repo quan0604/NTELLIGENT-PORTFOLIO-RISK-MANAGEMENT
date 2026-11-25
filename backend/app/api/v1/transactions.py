@@ -23,6 +23,7 @@ from app.schemas.errors import error_response
 from app.schemas.transaction import HoldingsOut, TransactionCreate, TransactionListOut, TransactionOut
 from app.schemas.transaction_v2 import V2_ONLY_FIELDS, V2_ONLY_TYPES, TransactionCreateV2
 from app.services import portfolio as portfolio_service
+from app.services import analytics_v2
 from app.services import portfolio_v2
 from app.services import transactions as transaction_service
 
@@ -160,4 +161,7 @@ def get_holdings(
     ] = None,
 ) -> HoldingsOut:
     day = transaction_service.validate_as_of(as_of, now=now)
+    if analytics_v2.is_multicurrency(db, portfolio):
+        # Đường đa tiền tệ (B1 V2): sổ engine theo tiền cơ sở; danh mục USD thuần giữ đường v1 bên dưới.
+        return JSONResponse(analytics_v2.holdings(db, portfolio=portfolio, as_of=day, now=now).model_dump(mode="json"))
     return transaction_service.holdings(db, portfolio_id=portfolio.id, as_of=day, now=now)

@@ -99,7 +99,7 @@ Write-Result "Đăng nhập một lần, nhận csrf_token" ([bool]$csrf) "khôn
 $csrfHeaders = @{ "X-CSRF-Token" = $csrf }
 
 # ------------------------------------------------------------------ 3. Tạo danh mục
-$portfolio = Invoke-ApiJson -Method Post -Path "/api/v1/portfolios" -Body '{"name":"Danh mục demo T17"}' -Headers $csrfHeaders
+$portfolio = Invoke-ApiJson -Method Post -Path "/api/v1/portfolios" -Body '{"name":"Danh mục demo T17","base_currency":"USD"}' -Headers $csrfHeaders
 $portfolioId = $portfolio.id
 Write-Result "Tạo danh mục" ([bool]$portfolioId) "không có id"
 

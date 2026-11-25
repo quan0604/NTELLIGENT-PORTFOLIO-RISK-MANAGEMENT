@@ -34,6 +34,8 @@ from app.analytics.performance import PerformanceMetric
 from app.db.models import Asset, Portfolio, Transaction
 from app.schemas.analytics import BaselineOut, CashOut, MetricOut, MissingPriceOut, PeriodOut, SeriesPointOut, WeightOut
 from app.schemas.analytics_v2 import (
+    HoldingPositionV2Out,
+    HoldingsV2Out,
     AllocationV2ItemOut,
     AllocationV2Out,
     CashByCurrencyOut,
@@ -45,7 +47,7 @@ from app.schemas.analytics_v2 import (
 from app.schemas.risk import RiskAnalyticsOut, RiskMetricsOut, RiskParametersOut
 from app.services import analytics as analytics_service
 from app.services import portfolio_v2
-from app.services.prices import PriceRow, load_prices
+from app.services.prices import AssetPriceRow, load_asset_prices
 from app.services.risk import (
     NO_POSITIONS,
     NO_TRANSACTIONS,
@@ -157,18 +159,40 @@ def _calendar(ledger: _Ledger, day: date, now: datetime) -> list[date]:
     return sorted(days)
 
 
-def _prices(db: Session, ledger: _Ledger, start: date, end: date) -> tuple[dict[tuple[str, date], Decimal], dict[tuple[str, date], PriceRow]]:
-    keys_by_symbol: dict[str, list[str]] = {}
-    for key, asset in ledger.assets.items():
-        keys_by_symbol.setdefault(asset.symbol, []).append(key)
-    rows = load_prices(db, keys_by_symbol.keys(), start, end)
+def _prices(
+    db: Session, ledger: _Ledger, start: date, end: date
+) -> tuple[dict[tuple[str, date], Decimal], dict[tuple[str, date], AssetPriceRow]]:
+    """Giá theo khóa tài sản (asset_id), không theo symbol: hai mã trùng symbol ở hai sàn có giá riêng."""
+    key_of_asset = {asset.id: key for key, asset in ledger.assets.items()}
+    rows = load_asset_prices(db, key_of_asset.keys(), start, end)
     prices: dict[tuple[str, date], Decimal] = {}
-    index: dict[tuple[str, date], PriceRow] = {}
+    index: dict[tuple[str, date], AssetPriceRow] = {}
     for row in rows:
-        index[(row.symbol, row.session_date)] = row
-        for key in keys_by_symbol.get(row.symbol, []):
-            prices[(key, row.session_date)] = row.close
+        key = key_of_asset[row.asset_id]
+        prices[(key, row.session_date)] = row.close
+        index[(key, row.session_date)] = row
     return prices, index
+
+
+def _source(used: set[tuple[str, date]], index: dict[tuple[str, date], AssetPriceRow]) -> tuple[str | None, bool]:
+    """price_source và is_simulated từ các dòng giá đã dùng, theo khóa tài sản. Không dùng giá nào thì (null, false)."""
+    rows = [index[key] for key in used if key in index]
+    if not rows:
+        return None, False
+    sources = {row.source for row in rows}
+    source = next(iter(sources)) if len(sources) == 1 else "mixed"
+    return source, any(row.is_simulated for row in rows)
+
+
+def _labels(ledger: _Ledger, keys: list[str]) -> dict[str, str]:
+    """Nhãn hiển thị cho ma trận tương quan: symbol; nếu trùng symbol trong tập mã thì symbol.MIC để không lẫn."""
+    counts: dict[str, int] = {}
+    for key in keys:
+        counts[ledger.symbol(key)] = counts.get(ledger.symbol(key), 0) + 1
+    return {
+        key: ledger.symbol(key) if counts[ledger.symbol(key)] == 1 else f"{ledger.symbol(key)}.{ledger.assets[key].exchange}"
+        for key in keys
+    }
 
 
 def _rate(ledger: _Ledger, currency: str, day: date) -> Decimal | None:
@@ -249,6 +273,27 @@ def _positions_out(
     return out
 
 
+def _cash_breakdown(ledger: _Ledger, value: Valuation, day: date) -> tuple[list[CashByCurrencyOut], str | None]:
+    """Tiền mặt theo đồng tiền (lô đã rút hết bỏ qua) và tổng quy đổi = NAV − giá trị vị thế, khi NAV tính được."""
+    base = ledger.base
+    rows: list[CashByCurrencyOut] = []
+    for currency, units in value.cash_by_currency.items():
+        if units == ZERO:  # lô đã rút hết không còn là một dòng tiền của danh mục
+            continue
+        rate = _rate(ledger, currency, day)
+        rows.append(
+            CashByCurrencyOut(
+                currency=currency,
+                amount=amount_text(units, currency),
+                amount_base=None if rate is None else amount_text(units * rate, base),
+            )
+        )
+    total = None
+    if value.nav is not None and value.positions_value is not None:
+        total = amount_text(value.nav - value.positions_value, base)
+    return rows, total
+
+
 def valuation(db: Session, *, portfolio: Portfolio, as_of: str | None, now: datetime) -> ValuationV2Out:
     base = portfolio.base_currency
     day = analytics_service.resolve_as_of(db, as_of, now=now)
@@ -258,30 +303,16 @@ def valuation(db: Session, *, portfolio: Portfolio, as_of: str | None, now: date
     value = book.valuate(day, prices)
     status, reason = _no_transactions_or(ledger, value)
 
-    cash_rows: list[CashByCurrencyOut] = []
-    for currency, units in value.cash_by_currency.items():
-        if units == ZERO:  # lô đã rút hết không còn là một dòng tiền của danh mục
-            continue
-        rate = _rate(ledger, currency, day)
-        cash_rows.append(
-            CashByCurrencyOut(
-                currency=currency,
-                amount=amount_text(units, currency),
-                amount_base=None if rate is None else amount_text(units * rate, base),
-            )
-        )
-    cash_total_base = None
-    if value.nav is not None and value.positions_value is not None:
-        cash_total_base = amount_text(value.nav - value.positions_value, base)
+    cash_rows, cash_total_base = _cash_breakdown(ledger, value, day)
 
     used = {
-        (ledger.symbol(key), day)
+        (key, day)
         for key, values in value.positions.items()
         if values["market_value_base"] is not None
     }
     missing_pairs, missing_fx = _missing_lists(ledger, value.missing_prices, value.missing_fx)
     missing, total = _missing_out(missing_pairs)
-    price_source, is_simulated = analytics_service._source_summary(used, index)
+    price_source, is_simulated = _source(used, index)
     return ValuationV2Out(
         portfolio_id=str(portfolio.id),
         currency=base,
@@ -328,7 +359,7 @@ class _Core:
     start: date
     ledger: _Ledger
     prices: dict[tuple[str, date], Decimal]
-    index: dict[tuple[str, date], PriceRow]
+    index: dict[tuple[str, date], AssetPriceRow]
     points: list[_Point]
     returns: list[Decimal | None]
     baseline_index: int | None
@@ -444,7 +475,7 @@ def _used_pairs(core: _Core) -> set[tuple[str, date]]:
     for point in core.points:
         for key, values in point.valuation.positions.items():
             if values["market_value_base"] is not None:
-                used.add((core.ledger.symbol(key), point.day))
+                used.add((key, point.day))
     return used
 
 
@@ -466,7 +497,7 @@ def performance(db: Session, *, portfolio: Portfolio, period: str | None, as_of:
     ]
     total_flow = sum((point.flow or ZERO for point in core.points), ZERO)
     missing, total = _missing_out(core.missing_pairs)
-    price_source, is_simulated = analytics_service._source_summary(_used_pairs(core), core.index)
+    price_source, is_simulated = _source(_used_pairs(core), core.index)
     return PerformanceV2Out(
         portfolio_id=str(portfolio.id),
         currency=base,
@@ -528,13 +559,13 @@ def allocation(db: Session, *, portfolio: Portfolio, dimension: str, as_of: str 
         cash_total = nav - value.positions_value
     cash_weight = cash_total / nav if cash_total is not None and nav is not None and nav > ZERO else None
     used = {
-        (ledger.symbol(key), day)
+        (key, day)
         for key, values in value.positions.items()
         if values["market_value_base"] is not None
     }
     missing_pairs, missing_fx = _missing_lists(ledger, value.missing_prices, value.missing_fx)
     missing, total = _missing_out(missing_pairs)
-    price_source, is_simulated = analytics_service._source_summary(used, index)
+    price_source, is_simulated = _source(used, index)
     return AllocationV2Out(
         portfolio_id=str(portfolio.id),
         currency=base,
@@ -596,10 +627,12 @@ def risk(db: Session, *, portfolio: Portfolio, period: str | None, as_of: str | 
     final = core.points[-1]
     value = final.valuation
     # Vị thế đang giữ tại ngày chốt (engine chỉ đưa vào positions các mã có số lượng khác 0).
+    labels = _labels(ledger, list(value.positions))
     held = {
-        ledger.symbol(key): SimpleNamespace(market_value=values["market_value_base"])
+        labels[key]: SimpleNamespace(market_value=values["market_value_base"])
         for key, values in value.positions.items()
     }
+    key_of_label = {label: key for key, label in labels.items()}
 
     # Hiệu suất đủ hình dạng cho engine rủi ro: calculate_risk_metrics chỉ đọc series, kỳ, thiếu giá và max_drawdown.
     drawdown = _max_drawdown(core)
@@ -629,13 +662,17 @@ def risk(db: Session, *, portfolio: Portfolio, period: str | None, as_of: str | 
     )
     concentration = calculate_concentration(allocation_like)
 
+    # Lợi suất tương quan tính trên giá quy về tiền cơ sở: giá × tỷ giá của chính ngày đó. Ngày thiếu tỷ giá bỏ qua.
     selected = _selected_symbols(held)
-    price_rows = [
-        {"symbol": symbol, "session_date": session_date, "close": close}
-        for (key, session_date), close in core.prices.items()
-        for symbol in [ledger.symbol(key)]
-        if symbol in selected
-    ]
+    chosen = {key_of_label[label] for label in selected}
+    price_rows: list[dict[str, Any]] = []
+    for (key, session_date), close in core.prices.items():
+        if key not in chosen:
+            continue
+        rate = _rate(ledger, ledger.listings[key].currency, session_date)
+        if rate is None:
+            continue
+        price_rows.append({"symbol": labels[key], "session_date": session_date, "close": close * rate})
     calendar = _calendar(ledger, day, now)
     cells = calculate_pearson(
         selected,
@@ -654,7 +691,7 @@ def risk(db: Session, *, portfolio: Portfolio, period: str | None, as_of: str | 
         period_start=core.start,
     )
     data_status, data_reason = _response_status(core.data_status, core.data_reason, missing_total)
-    price_source, is_simulated = analytics_service._source_summary(_used_pairs(core), core.index)
+    price_source, is_simulated = _source(_used_pairs(core), core.index)
     period_as_of = day
     return RiskAnalyticsOut(
         portfolio_id=str(portfolio.id),
@@ -709,3 +746,62 @@ def _max_drawdown(core: _Core) -> PerformanceMetric:
     if observations <= 1:
         return PerformanceMetric(None, "ratio", "no_data", "no_nav_baseline", observations)
     return PerformanceMetric(max(drawdowns), "ratio", "ok", None, observations)
+
+
+# ----------------------------------------------------------------- holdings đa tiền tệ (sổ engine, không theo USD)
+def holdings(db: Session, *, portfolio: Portfolio, as_of: date, now: datetime) -> HoldingsV2Out:
+    """Vị thế tại ngày `as_of` (đã kiểm bởi validate_as_of ở route). Số liệu lấy từ sổ engine đa tiền tệ.
+
+    Cùng quy tắc với định giá: NAV và giá trị theo tiền cơ sở; giá vốn và giá trung bình theo tiền của sàn.
+    """
+    base = portfolio.base_currency
+    ledger = _load_ledger(db, portfolio, through=as_of, now=now)
+    prices, _index = _prices(db, ledger, as_of, as_of)
+    book = ledger.book_on(as_of)
+    value = book.valuate(as_of, prices)
+    status, _reason = _no_transactions_or(ledger, value)
+
+    realized_by_key: dict[str, Decimal] = {}
+    for applied in book.applied:
+        if applied.symbol is not None and applied.realized_base is not None:
+            realized_by_key[applied.symbol] = realized_by_key.get(applied.symbol, ZERO) + applied.realized_base
+
+    positions: list[HoldingPositionV2Out] = []
+    for key, position in book.holdings().items():
+        if position.quantity == 0:
+            continue
+        currency = ledger.listings[key].currency
+        values = value.positions.get(key, {})
+        rate = _rate(ledger, currency, as_of)
+        positions.append(
+            HoldingPositionV2Out(
+                symbol=ledger.symbol(key),
+                quantity=analytics_service.quantity_text(position.quantity),
+                average_cost=analytics_service.price_text(position.average_cost_listing) if position.average_cost_listing is not None else "0.00",
+                cost_basis=amount_text(position.cost_basis_listing, currency),
+                realized_pnl=amount_text(realized_by_key.get(key, ZERO), base),
+                currency=currency,
+                exchange=ledger.assets[key].exchange,
+                fx_rate=None if rate is None else analytics_service.price_text(rate),
+                market_value_base=amount_or_none(values.get("market_value_base"), base),
+                unrealized_price_gain_base=amount_or_none(values.get("price_gain_base"), base),
+                unrealized_fx_gain_base=amount_or_none(values.get("fx_gain_base"), base),
+            )
+        )
+
+    cash_rows, cash_total_base = _cash_breakdown(ledger, value, as_of)
+    missing_pairs, missing_fx = _missing_lists(ledger, value.missing_prices, value.missing_fx)
+    return HoldingsV2Out(
+        portfolio_id=str(portfolio.id),
+        currency=base,
+        base_currency=base,
+        as_of=as_of,
+        cash=amount_text(value.cash_by_currency.get(base, ZERO), base),
+        realized_pnl=amount_text(book.realized_base, base),
+        positions=positions,
+        cash_by_currency=cash_rows,
+        cash_total_base=cash_total_base,
+        data_status=status,
+        missing_prices=[MissingPriceOut(symbol=symbol, date=day) for symbol, day in missing_pairs],
+        missing_fx=[MissingFxOut(**item) for item in missing_fx],
+    )

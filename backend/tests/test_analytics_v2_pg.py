@@ -172,7 +172,7 @@ def test_risk_returns_concentration_on_base_currency(client_a: tuple[TestClient,
 # ----------------------------------------------------------------- đường USD v1 không đổi
 def test_usd_portfolio_stays_on_v1_path(client_a: tuple[TestClient, str], world: Session) -> None:
     client, token = client_a
-    created = client.post("/api/v1/portfolios", json={"name": "USD v1"}, headers=csrf_headers(token))
+    created = client.post("/api/v1/portfolios", json={"name": "USD v1", "base_currency": "USD"}, headers=csrf_headers(token))
     pid = str(created.json()["id"])
     _post(client, pid, token, {"type": "deposit", "trade_date": D1, "amount": "1000.00"})
     body = _get(client_a, pid, "valuation?as_of=" + D1).json()
@@ -183,10 +183,15 @@ def test_usd_portfolio_stays_on_v1_path(client_a: tuple[TestClient, str], world:
 
 
 # ----------------------------------------------------------------- POST /portfolios: tiền cơ sở khi tạo
-def test_create_portfolio_base_currency_defaults_to_usd_and_accepts_vnd(client_a: tuple[TestClient, str]) -> None:
+def test_create_portfolio_base_currency_defaults_by_account_and_accepts_explicit(client_a: tuple[TestClient, str]) -> None:
+    """D-V2-01: tài khoản chưa có danh mục thì VND; đã có danh mục v1 thì USD; lựa chọn tường minh luôn được tôn trọng."""
     client, token = client_a
-    default = client.post("/api/v1/portfolios", json={"name": "Mặc định"}, headers=csrf_headers(token))
-    assert default.status_code == 201 and default.json()["base_currency"] == "USD"
+    first = client.post("/api/v1/portfolios", json={"name": "Đầu tiên"}, headers=csrf_headers(token))
+    assert first.status_code == 201 and first.json()["base_currency"] == "VND"
+    second = client.post("/api/v1/portfolios", json={"name": "Thứ hai"}, headers=csrf_headers(token))
+    assert second.status_code == 201 and second.json()["base_currency"] == "USD"
+    explicit = client.post("/api/v1/portfolios", json={"name": "Tường minh", "base_currency": "VND"}, headers=csrf_headers(token))
+    assert explicit.status_code == 201 and explicit.json()["base_currency"] == "VND"
     vnd = client.post("/api/v1/portfolios", json={"name": "VND", "base_currency": "VND"}, headers=csrf_headers(token))
     assert vnd.status_code == 201 and vnd.json()["base_currency"] == "VND"
     fetched = client.get(f"/api/v1/portfolios/{vnd.json()['id']}")
@@ -197,3 +202,24 @@ def test_create_portfolio_rejects_other_currency(client_a: tuple[TestClient, str
     client, token = client_a
     response = client.post("/api/v1/portfolios", json={"name": "EUR", "base_currency": "EUR"}, headers=csrf_headers(token))
     assert response.status_code == 422
+
+
+# ----------------------------------------------------------------- holdings đa tiền tệ (FX-3 tại D2)
+def test_holdings_fx3_cash_and_position_on_base_currency(client_a: tuple[TestClient, str], fx3: str) -> None:
+    body = _get(client_a, fx3, "holdings?as_of=" + D2).json()
+    assert body["currency"] == "VND" and body["base_currency"] == "VND"
+    assert body["data_status"] == "ok"
+    assert body["cash_total_base"] == "129500000"  # 5000 USD × 25900
+    assert body["cash_by_currency"] == [{"currency": "USD", "amount": "5000.00", "amount_base": "129500000"}]
+    assert body["realized_pnl"] == "0"
+    assert len(body["positions"]) == 1
+    position = body["positions"][0]
+    assert position["symbol"] == "XYZ" and position["currency"] == "USD"
+    assert position["quantity"] == "50"
+    assert position["average_cost"] == "100.00"
+    assert position["cost_basis"] == "5000.00"
+    assert position["market_value_base"] == "142450000"
+    assert position["unrealized_price_gain_base"] == "12950000"
+    assert position["unrealized_fx_gain_base"] == "2500000"
+    assert position["fx_rate"] == "25900.00"
+    assert position["exchange"] == "XNYS"

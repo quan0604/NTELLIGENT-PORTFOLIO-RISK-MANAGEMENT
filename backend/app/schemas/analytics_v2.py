@@ -110,3 +110,37 @@ class AllocationV2Out(BaseModel):
     missing_prices: list[MissingPriceOut]
     missing_prices_total: int
     missing_fx: list[MissingFxOut]
+
+
+class HoldingPositionV2Out(BaseModel):
+    """Vị thế của holdings đa tiền tệ (contract Position + trường base).
+
+    cost_basis và average_cost theo tiền của sàn (currency); realized_pnl và các giá trị *_base theo tiền cơ sở.
+    """
+
+    symbol: str
+    quantity: str
+    average_cost: str
+    cost_basis: str
+    realized_pnl: str
+    currency: Currency
+    exchange: str
+    fx_rate: str | None
+    market_value_base: str | None
+    unrealized_price_gain_base: str | None
+    unrealized_fx_gain_base: str | None
+
+
+class HoldingsV2Out(BaseModel):
+    portfolio_id: str
+    currency: Currency
+    base_currency: Currency
+    as_of: date
+    cash: str
+    realized_pnl: str
+    positions: list[HoldingPositionV2Out]
+    cash_by_currency: list[CashByCurrencyOut]
+    cash_total_base: str | None
+    data_status: str
+    missing_prices: list[MissingPriceOut]
+    missing_fx: list[MissingFxOut]
