@@ -45,6 +45,49 @@ CONTRACT_ROW_CODES = (
 )
 
 
+FX4_FIXTURE = Path(__file__).resolve().parents[2] / "docs" / "tv3" / "v2" / "fixtures" / "fx4_import.csv"
+FX4_ROW_ERRORS = [
+    (26, "non_trading_session"),
+    (27, "unknown_symbol"),
+    (28, "insufficient_quantity"),
+    (29, "invalid_quantity"),
+    (30, "duplicate_external_id"),
+]
+
+
+@pytest.fixture
+def fx4_market(db_session: Session) -> int:
+    """Lịch VN, mã ABC trên XSTC và mẫu IPRM_STANDARD, như bộ FX-4 trong test_imports_pg. Trả template_id."""
+    seed_market_demo(db_session, now=START)
+    seed_import_templates(db_session)
+    db_session.execute(
+        text(
+            "INSERT INTO assets (symbol, name, asset_type, currency, exchange, is_active, lot_size)"
+            " SELECT 'ABC', 'ABC demo', 'stock', 'VND', 'XSTC', true, 100"
+            " WHERE NOT EXISTS (SELECT 1 FROM assets WHERE symbol = 'ABC' AND exchange = 'XSTC')"
+        )
+    )
+    db_session.commit()
+    return int(db_session.execute(text("SELECT id FROM import_templates WHERE code = 'IPRM_STANDARD'")).scalar_one())
+
+
+def _login_vnd(new_client: Callable[..., TestClient], email: str) -> tuple[TestClient, str, str]:
+    client = new_client()
+    token = register_and_login(client, email, PASSWORD_A)
+    created = client.post("/api/v1/portfolios", json={"name": "FX-4 VND", "base_currency": "VND"}, headers=csrf_headers(token))
+    assert created.status_code == 201, created.text
+    return client, token, str(created.json()["id"])
+
+
+def _upload_fixture(client: TestClient, token: str, pid: str, template_id: int) -> Any:
+    return client.post(
+        f"/api/v1/portfolios/{pid}/imports",
+        files={"file": ("fx4_import.csv", FX4_FIXTURE.read_bytes(), "text/csv")},
+        data={"template_id": str(template_id)},
+        headers=csrf_headers(token),
+    )
+
+
 @pytest.fixture(scope="module")
 def spec() -> dict[str, Any]:
     return yaml.safe_load(OPENAPI.read_text(encoding="utf-8"))
@@ -181,3 +224,45 @@ def test_row_error_codes_are_listed_in_the_contract(spec: dict[str, Any]) -> Non
         assert f"`{code}`" in error_code_text or code in error_code_text, code
     detail_text = spec["components"]["schemas"]["ErrorDetail"]["properties"]["code"]["description"]
     assert "invalid_file_type" in detail_text and "unknown_template" in detail_text
+
+
+MAU = Path(__file__).resolve().parents[2] / "docs" / "hop-dong" / "mau" / "v2.json"
+
+
+def _mau_example(name: str) -> dict[str, Any]:
+    """Ví dụ có tên `name` trong mau/v2.json. Lỗi nếu không có."""
+    import json
+
+    matches = [item for item in json.loads(MAU.read_text(encoding="utf-8"))["examples"] if item["name"] == name]
+    assert len(matches) == 1, name
+    return matches[0]
+
+
+def test_fx4_preview_payload_matches_the_contract_example(
+    new_client: Callable[..., TestClient], fx4_market: int, spec: dict[str, Any]
+) -> None:
+    # FX-4 thật: 30 dòng, 25 hợp lệ, 5 lỗi đúng dòng. Ví dụ mau phải khớp từng lỗi dòng và từng dòng mẫu.
+    client, token, pid = _login_vnd(new_client, "contract.fx4@example.com")
+    response = _upload_fixture(client, token, pid, fx4_market)
+    assert response.status_code == 202, response.text
+    body = response.json()
+    _validate(spec, "ImportBatch", body)
+    example = _mau_example("uploadImport · FX-4")["response"]
+    assert (body["rows_total"], body["rows_ok"], body["rows_error"]) == (30, 25, 5)
+    assert [(item["row"], item["code"]) for item in body["errors"]] == FX4_ROW_ERRORS
+    assert body["errors"] == example["errors"]
+    assert body["sample"] == example["sample"]
+    for item in body["errors"]:
+        _validate(spec, "ImportRowError", item)
+        assert "external_id" not in item
+    assert (example["rows_total"], example["rows_ok"], example["rows_error"]) == (30, 25, 5)
+
+
+def test_fx4_reimport_example_matches_the_runtime_rows(
+    new_client: Callable[..., TestClient], fx4_market: int, spec: dict[str, Any]
+) -> None:
+    client, token, pid = _login_vnd(new_client, "contract.fx4.reimport@example.com")
+    body = _upload_fixture(client, token, pid, fx4_market).json()
+    example = _mau_example("uploadImport · FX-4 nhập lại")["response"]
+    assert body["errors"] == example["errors"]
+    assert body["sample"] == example["sample"]

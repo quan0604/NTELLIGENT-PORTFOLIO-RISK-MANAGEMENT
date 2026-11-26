@@ -7693,9 +7693,6 @@ components:
         message:
           type: string
           description: Câu hiển thị cho người dùng.
-        external_id:
-          type: string
-          description: Chỉ có trong ví dụ FX-4 của hợp đồng. Runtime v2 hiện không trả trường này; xem docs/tv2/b2-doi-chieu-hop-dong-runtime.md.
     ImportCommitResult:
       type: object
       required:
