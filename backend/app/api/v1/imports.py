@@ -55,7 +55,7 @@ def upload_import(
     auth: CsrfAuth,
     db: DbSession,
     now: Now,
-    file: Annotated[UploadFile, File(description="Tệp CSV, tối đa 2 MB.")],
+    file: Annotated[UploadFile, File(description="Tệp CSV hoặc XLSX theo mẫu, tối đa 2 MB và 5.000 dòng.")],
     template_id: Annotated[str, Form(max_length=20)],
 ) -> ImportBatchOut:
     content = file.file.read(MAX_FILE_BYTES + 1)

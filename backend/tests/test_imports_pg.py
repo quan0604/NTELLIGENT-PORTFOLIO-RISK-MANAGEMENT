@@ -88,7 +88,8 @@ def test_templates_are_listed_with_system_entries(client_a: tuple[TestClient, st
     codes = {item["code"] for item in items}
     assert {"IPRM_STANDARD", "SIM_BROKER_A", "SIM_BROKER_B"} <= codes
     assert all(item["owner_user_id"] is None for item in items if item["code"] in codes)
-    assert all(item["file_kind"] == "csv" for item in items)
+    kinds = {item["code"]: item["file_kind"] for item in items}
+    assert kinds["IPRM_STANDARD"] == "csv" and kinds["IPRM_STANDARD_XLSX"] == "xlsx"
 
 
 def test_fx4_preview_reports_25_ok_and_5_errors_without_writing(

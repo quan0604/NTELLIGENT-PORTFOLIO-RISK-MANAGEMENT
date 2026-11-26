@@ -1,4 +1,4 @@
-"""Nhập sao kê CSV (V2B2 · E3, FX-4).
+"""Nhập sao kê CSV và XLSX (V2B2 · E3, FX-4).
 
 Quy trình: tải tệp → phân tích và chuẩn hóa từng dòng → kiểm từng dòng bằng đúng sổ engine của API ghi giao dịch
 (mã tồn tại trên sàn, ngày phiên, số lượng bán không vượt số dư, tiền không âm khi phát lại theo thứ tự) → xem
@@ -16,19 +16,21 @@ from __future__ import annotations
 import csv
 import hashlib
 import io
+import math
 import re
 import uuid
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from openpyxl import load_workbook
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.analytics.multicurrency import Book, Event, MissingFxError, MultiCcyInputError, Violation
 from app.core.errors import ApiError, field_detail
-from app.db.models import Asset, ImportBatch, ImportTemplate, Portfolio, Transaction
+from app.db.models import Asset, ImportBatch, ImportTemplate, Portfolio, Transaction, User
 from app.services import analytics_v2
 from app.services import audit as audit_service
 from app.services.portfolio_v2 import _build_book, _event_of, engine_key
@@ -36,6 +38,12 @@ from app.services.portfolio_v2 import _build_book, _event_of, engine_key
 MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_ROWS = 5000
 FILE_NAME_MAX = 120
+# Giới hạn tải lên theo người dùng: đếm lô xem trước tạo trong cửa sổ trượt; vượt thì 429 rate_limited.
+IMPORT_RATE_LIMIT = 20
+IMPORT_RATE_WINDOW = timedelta(minutes=10)
+ZIP_MAGIC = b"PK\x03\x04"
+OLE_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+PDF_MAGIC = b"%PDF-"
 TRADE_TYPES = ("buy", "sell")
 CASH_TYPES = ("deposit", "withdrawal", "fee", "dividend")
 IMPORT_TYPES = TRADE_TYPES + CASH_TYPES
@@ -51,7 +59,8 @@ PARSE_CODES = frozenset(
     {
         "invalid_date", "unsupported_type", "missing_symbol", "invalid_quantity", "invalid_price",
         "amount_not_allowed", "invalid_amount", "symbol_not_allowed", "invalid_currency", "invalid_number",
-        "formula_like", "duplicate_external_id", "duplicate_row",
+        "formula_like", "duplicate_external_id", "duplicate_row", "invalid_fee", "invalid_tax",
+        "fee_not_allowed", "tax_not_allowed",
     }
 )
 SYSTEM_TEMPLATES: tuple[dict[str, Any], ...] = (
@@ -59,6 +68,14 @@ SYSTEM_TEMPLATES: tuple[dict[str, Any], ...] = (
         "code": "IPRM_STANDARD",
         "name": "Mẫu IPRM",
         "file_kind": "csv",
+        "column_map": {column: column for column in STANDARD_COLUMNS},
+        "date_format": "%Y-%m-%d",
+        "decimal_sep": ".",
+    },
+    {
+        "code": "IPRM_STANDARD_XLSX",
+        "name": "Mẫu IPRM (XLSX)",
+        "file_kind": "xlsx",
         "column_map": {column: column for column in STANDARD_COLUMNS},
         "date_format": "%Y-%m-%d",
         "decimal_sep": ".",
@@ -122,6 +139,8 @@ class StagedRow:
     currency: str
     note: str | None
     external_id: str | None
+    fee: Decimal | None = None
+    tax: Decimal | None = None
 
     def key(self) -> str:
         if self.external_id:
@@ -131,6 +150,7 @@ class StagedRow:
                 [
                     "row", self.trade_date.isoformat(), self.type, self.symbol or "", self.exchange or "",
                     _text(self.quantity), _text(self.price), _text(self.amount), self.currency, self.note or "",
+                    _text(self.fee), _text(self.tax),
                 ]
             )
         return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
@@ -145,6 +165,8 @@ class StagedRow:
             "quantity": _text(self.quantity),
             "price": _text(self.price),
             "amount": _text(self.amount),
+            "fee": _text(self.fee),
+            "tax": _text(self.tax),
             "currency": self.currency,
             "note": self.note,
             "external_id": self.external_id,
@@ -164,6 +186,8 @@ class StagedRow:
             currency=item["currency"],
             note=item["note"],
             external_id=item["external_id"],
+            fee=Decimal(item["fee"]) if item.get("fee") is not None else None,
+            tax=Decimal(item["tax"]) if item.get("tax") is not None else None,
         )
 
 
@@ -254,22 +278,22 @@ def _decimal_or_none(record: dict[str, str], columns: dict[str, str], name: str,
     return value
 
 
-def parse_csv(content: bytes, template: ImportTemplate) -> ParseResult:
-    try:
-        text_value = content.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        raise _invalid("file", "invalid_encoding", "Tệp phải là UTF-8.") from None
-    reader = csv.reader(io.StringIO(text_value))
-    try:
-        header = [item.strip() for item in next(reader)]
-    except StopIteration:
-        raise _invalid("file", "empty_file", "Tệp không có tiêu đề.") from None
+def _check_file_kind(content: bytes, template: ImportTemplate) -> None:
+    """Từ chối tệp không đúng loại của mẫu. Kiểm chữ ký tệp và byte NUL, không tin vào phần mở rộng tên tệp."""
+    looks_zip = content.startswith(ZIP_MAGIC)
+    looks_binary = content.startswith((OLE_MAGIC, PDF_MAGIC)) or b"\x00" in content
+    if template.file_kind == "csv" and (looks_zip or looks_binary):
+        raise _invalid("file", "invalid_file_type", "Tệp không phải CSV UTF-8 theo mẫu đã chọn.")
+    if template.file_kind == "xlsx" and not looks_zip:
+        raise _invalid("file", "invalid_file_type", "Tệp không phải XLSX theo mẫu đã chọn.")
+
+
+def _parse_header_and_records(header: list[str], records: list[dict[str, str]], template: ImportTemplate) -> ParseResult:
     columns = {key: value for key, value in template.column_map.items() if not key.startswith("_")}
     type_map = {str(k).strip().lower(): v for k, v in (template.column_map.get("_type_map") or {}).items()}
     for name in REQUIRED_FIELDS:
         if columns.get(name) not in header:
             raise _invalid(name, "missing_column", f"Thiếu cột bắt buộc {columns.get(name, name)!r} theo mẫu.")
-    records = [dict(zip(header, row)) for row in reader if any(cell.strip() for cell in row)]
     if len(records) > MAX_ROWS:
         raise _invalid("file", "too_many_rows", f"Tệp tối đa {MAX_ROWS} dòng dữ liệu.")
 
@@ -294,6 +318,71 @@ def parse_csv(content: bytes, template: ImportTemplate) -> ParseResult:
         seen_keys.add(key)
         staged.append(result)
     return ParseResult(rows_total=len(records), staged=staged, errors=errors)
+
+
+def parse_csv(content: bytes, template: ImportTemplate) -> ParseResult:
+    try:
+        text_value = content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise _invalid("file", "invalid_encoding", "Tệp phải là UTF-8.") from None
+    reader = csv.reader(io.StringIO(text_value))
+    try:
+        header = [item.strip() for item in next(reader)]
+    except StopIteration:
+        raise _invalid("file", "empty_file", "Tệp không có tiêu đề.") from None
+    records = [dict(zip(header, row)) for row in reader if any(cell.strip() for cell in row)]
+    return _parse_header_and_records(header, records, template)
+
+
+def _xlsx_cell_text(value: Any, date_format: str) -> str:
+    """Đổi ô XLSX thành chuỗi để đi cùng đường phân tích CSV. Ngày theo định dạng của mẫu."""
+    if value is None:
+        return ""
+    if isinstance(value, datetime):
+        return value.date().strftime(date_format)
+    if isinstance(value, date):
+        return value.strftime(date_format)
+    if isinstance(value, bool):
+        return "TRUE" if value else "FALSE"
+    if isinstance(value, (int, float, Decimal)):
+        return format(Decimal(str(value)), "f")
+    return str(value)
+
+
+def parse_xlsx(content: bytes, template: ImportTemplate) -> ParseResult:
+    """Đọc sheet đầu tiên. Ô công thức được giữ nguyên chuỗi `=...` (không tính lại), nên bị từ chối như CSV."""
+    try:
+        workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=False)
+    except Exception:  # openpyxl và zipfile ném nhiều loại lỗi khác nhau với tệp hỏng
+        raise _invalid("file", "invalid_file_type", "Tệp XLSX không đọc được.") from None
+    try:
+        sheet = workbook.worksheets[0]
+        rows_iter = sheet.iter_rows(values_only=True)
+        header: list[str] | None = None
+        records: list[dict[str, str]] = []
+        for raw in rows_iter:
+            cells = [_xlsx_cell_text(value, template.date_format).strip() for value in raw]
+            if header is None:
+                if any(cells):
+                    header = cells
+                continue
+            if not any(cells):
+                continue
+            if len(records) >= MAX_ROWS + 1:
+                break
+            records.append(dict(zip(header, cells)))
+    finally:
+        workbook.close()
+    if header is None:
+        raise _invalid("file", "empty_file", "Tệp không có tiêu đề.")
+    return _parse_header_and_records(header, records, template)
+
+
+def parse_file(content: bytes, template: ImportTemplate) -> ParseResult:
+    _check_file_kind(content, template)
+    if template.file_kind == "xlsx":
+        return parse_xlsx(content, template)
+    return parse_csv(content, template)
 
 
 def _normalize(
@@ -322,6 +411,8 @@ def _normalize(
         quantity = _decimal_or_none(record, columns, "quantity", template.decimal_sep)
         price = _decimal_or_none(record, columns, "price", template.decimal_sep)
         amount = _decimal_or_none(record, columns, "amount", template.decimal_sep)
+        fee = _decimal_or_none(record, columns, "fee", template.decimal_sep)
+        tax = _decimal_or_none(record, columns, "tax", template.decimal_sep)
     except InvalidOperation:
         return RowError(number, "invalid_number", "quantity", "Số không đúng định dạng.")
 
@@ -338,10 +429,23 @@ def _normalize(
             return RowError(number, "invalid_price", "price", "Giá phải lớn hơn 0.")
         if amount is not None:
             return RowError(number, "amount_not_allowed", "amount", "Giao dịch mua bán không nhận cột số tiền.")
-        return StagedRow(number, trade_date, mapped_type, symbol, exchange, quantity, price, None, currency, note, external_id)
+        if fee is not None and fee < 0:
+            return RowError(number, "invalid_fee", "fee", "Phí không được âm.")
+        if tax is not None and mapped_type == "buy":
+            return RowError(number, "tax_not_allowed", "tax", "Lệnh mua không nhận thuế.")
+        if tax is not None and tax < 0:
+            return RowError(number, "invalid_tax", "tax", "Thuế không được âm.")
+        return StagedRow(
+            number, trade_date, mapped_type, symbol, exchange, quantity, price, None, currency, note, external_id,
+            fee=fee, tax=tax,
+        )
 
     if symbol:
         return RowError(number, "symbol_not_allowed", "symbol", "Tiền mặt không có mã.")
+    if fee is not None:
+        return RowError(number, "fee_not_allowed", "fee", "Dòng tiền mặt không nhận phí từ tệp.")
+    if tax is not None:
+        return RowError(number, "tax_not_allowed", "tax", "Dòng tiền mặt không nhận thuế từ tệp.")
     if amount is None or amount <= 0:
         return RowError(number, "invalid_amount", "amount", "Số tiền phải lớn hơn 0.")
     if not currency:
@@ -410,9 +514,11 @@ def _validate(db: Session, *, portfolio: Portfolio, staged_rows: list[StagedRow]
             if staged.currency and staged.currency != asset.currency:
                 errors.append(RowError(staged.row, "currency_mismatch", "currency", "Tiền tệ không khớp với tiền của mã."))
                 continue
+            # Phí và thuế từ tệp được giữ nguyên khi hợp lệ; ô trống thì engine tính theo biểu phí (quy tắc B1).
             event = Event(
                 sequence=next_sequence + 1, trade_date=staged.trade_date, type=staged.type,
                 symbol=engine_key(asset.id), quantity=staged.quantity, price=staged.price,
+                fee=staged.fee, tax=staged.tax if staged.type == "sell" else None,
             )
         else:
             event = Event(
@@ -474,6 +580,33 @@ def _template_code(db: Session, template_id: int) -> str:
     return row.code if row is not None else ""
 
 
+def _enforce_upload_rate(db: Session, *, user_id: uuid.UUID, now: datetime) -> None:
+    """Giới hạn số lô xem trước của mỗi người dùng trong cửa sổ trượt. Khóa dòng người dùng để yêu cầu song song xếp hàng.
+
+    Vượt ngưỡng thì 429 `rate_limited` kèm `retry_after_seconds` (cùng hình dạng với khóa đăng nhập v1).
+    """
+    db.execute(select(User.id).where(User.id == user_id).with_for_update())
+    recent = list(
+        db.scalars(
+            select(ImportBatch.created_at)
+            .where(ImportBatch.created_by == user_id, ImportBatch.created_at > now - IMPORT_RATE_WINDOW)
+            .order_by(ImportBatch.created_at)
+        )
+    )
+    if len(recent) < IMPORT_RATE_LIMIT:
+        return
+    # Phải chờ lô cũ nhất trong số vượt ngưỡng hết hạn khỏi cửa sổ.
+    expires_at = recent[len(recent) - IMPORT_RATE_LIMIT] + IMPORT_RATE_WINDOW
+    retry_after = max(1, math.ceil((expires_at - now).total_seconds()))
+    db.rollback()
+    raise ApiError(
+        429,
+        "rate_limited",
+        "Bạn tải lên quá nhiều tệp nhập. Thử lại sau.",
+        retry_after_seconds=retry_after,
+    )
+
+
 def preview_upload(
     db: Session,
     *,
@@ -487,9 +620,8 @@ def preview_upload(
     if len(content) > MAX_FILE_BYTES:
         raise ApiError(413, "payload_too_large", "Tệp vượt 2 MB.")
     template = _template_for(db, user_id=user_id, template_id=template_id)
-    if template.file_kind != "csv":
-        raise _invalid("template_id", "unsupported_file_kind", "Chỉ hỗ trợ tệp CSV.")
-    parsed = parse_csv(content, template)
+    _enforce_upload_rate(db, user_id=user_id, now=now)
+    parsed = parse_file(content, template)
     validation = _validate(db, portfolio=portfolio, staged_rows=parsed.staged, now=now)
     errors = sorted(parsed.errors + validation.errors, key=lambda item: item.row)
     existing = sum(1 for row in parsed.staged if row.key() in validation.existing_keys)
