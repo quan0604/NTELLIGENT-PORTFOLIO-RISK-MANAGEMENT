@@ -58,7 +58,8 @@ def _create_reference_tables() -> None:
         sa.Column("default_lot_size", sa.Integer(), nullable=False, server_default="1"),
         sa.Column("is_legacy_placeholder", sa.Boolean(), nullable=False, server_default="false"),
         sa.Column("is_simulated", sa.Boolean(), nullable=False, server_default="false"),
-        sa.CheckConstraint("mic = upper(mic)", name="ck_exchanges_mic_upper"),
+        # Dòng placeholder của mã v1 (ví dụ 'NYSE Arca') giữ nguyên tên hiển thị v1, nên được miễn ràng buộc chữ hoa.
+        sa.CheckConstraint("is_legacy_placeholder OR mic = upper(mic)", name="ck_exchanges_mic_upper"),
         sa.CheckConstraint("currency IN ('USD', 'VND')", name="ck_exchanges_currency"),
         sa.CheckConstraint("default_lot_size > 0", name="ck_exchanges_lot_size_positive"),
     )

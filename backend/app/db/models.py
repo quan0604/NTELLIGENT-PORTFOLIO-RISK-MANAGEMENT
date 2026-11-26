@@ -351,7 +351,7 @@ class Exchange(Base):
 
     __tablename__ = "exchanges"
     __table_args__ = (
-        CheckConstraint("mic = upper(mic)", name="ck_exchanges_mic_upper"),
+        CheckConstraint("is_legacy_placeholder OR mic = upper(mic)", name="ck_exchanges_mic_upper"),
         CheckConstraint("currency IN ('USD', 'VND')", name="ck_exchanges_currency"),
         CheckConstraint("default_lot_size > 0", name="ck_exchanges_lot_size_positive"),
     )

@@ -294,27 +294,19 @@ def _seed_nyse_arca_v1(engine: object) -> dict[str, object]:
             ),
             {"id": uuid.uuid4(), "pid": portfolio_id, "uid": user_id, "now": now},
         )
+        buy_id = uuid.uuid4()
         conn.execute(
             text(
                 "INSERT INTO transactions (id, portfolio_id, sequence, trade_date, type, asset_id, quantity, price, fee,"
                 " created_by, created_at) VALUES (:id, :pid, 2, '2026-10-14', 'buy', :aid, 2, 100, 0, :uid, :now)"
             ),
-            {"id": uuid.uuid4(), "pid": portfolio_id, "aid": asset_id, "uid": user_id, "now": now},
+            {"id": buy_id, "pid": portfolio_id, "aid": asset_id, "uid": user_id, "now": now},
         )
-    return {"user_id": user_id, "portfolio_id": portfolio_id}
+    return {"user_id": user_id, "portfolio_id": portfolio_id, "asset_id": asset_id, "buy_id": buy_id}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=IntegrityError,
-    reason=(
-        "Lỗi migration 0006 đã biết: exchanges.mic có CHECK mic = upper(mic), nên dòng placeholder 'NYSE Arca' "
-        "(tên sàn v1 có khoảng trắng) bị từ chối và nâng cấp dừng. Cần quyết định của Chủ dự án trước khi đổi "
-        "migration hoặc ràng buộc; xóa marker này khi đã sửa."
-    ),
-)
 def test_nyse_arca_v1_asset_holdings_after_upgrade_match_contract(schema_engine: object) -> None:
-    """Hồi quy: mã NYSE Arca có trước 0006. Sau nâng cấp, holdings v2 phát 'NYSE Arca' và khớp getHoldings."""
+    """Hồi quy: mã NYSE Arca có trước 0006. Sau nâng cấp, ID tài sản và liên kết giao dịch giữ nguyên, holdings v2 phát 'NYSE Arca' và khớp getHoldings."""
     from app.db.models import Portfolio
     from app.services import analytics_v2
 
@@ -322,6 +314,16 @@ def test_nyse_arca_v1_asset_holdings_after_upgrade_match_contract(schema_engine:
     _migrate(engine, "0005_login_attempts")
     seeded = _seed_nyse_arca_v1(engine)
     _migrate(engine, "head")
+
+    with engine.connect() as conn:  # type: ignore[attr-defined]
+        symbol, exchange = conn.execute(
+            text("SELECT symbol, exchange FROM assets WHERE id = :aid"), {"aid": seeded["asset_id"]}
+        ).one()
+        buy_asset = conn.execute(
+            text("SELECT asset_id FROM transactions WHERE id = :tid"), {"tid": seeded["buy_id"]}
+        ).scalar_one()
+    assert (symbol, exchange) == ("SPY", "NYSE Arca"), "tài sản SPY giữ nguyên ID và sàn 'NYSE Arca' sau 0006"
+    assert buy_asset == seeded["asset_id"], "giao dịch mua vẫn trỏ tới đúng tài sản sau 0006"
 
     day = datetime(2026, 10, 15, tzinfo=timezone.utc)
     with engine.begin() as conn:  # type: ignore[attr-defined]
@@ -362,3 +364,43 @@ def test_nyse_arca_v1_asset_holdings_after_upgrade_match_contract(schema_engine:
     assert payload["positions"], payload
     assert payload["positions"][0]["exchange"] == "NYSE Arca"
     assert_matches_contract("getHoldings", 200, _Response(200, payload))
+
+
+@pytest.mark.parametrize("mic", ["xnys", "nyse arca"])
+def test_lowercase_mic_on_regular_exchange_is_rejected(schema_engine: object, mic: str) -> None:
+    """Sàn thường (không placeholder) vẫn phải viết hoa MIC: constraint ck_exchanges_mic_upper từ chối mã chữ thường."""
+    engine = schema_engine
+    _migrate(engine, "head")
+    with pytest.raises(IntegrityError, match="ck_exchanges_mic_upper"):
+        with engine.begin() as conn:  # type: ignore[attr-defined]
+            conn.execute(
+                text(
+                    "INSERT INTO exchanges (mic, name, country, timezone, currency, calendar_id, close_time,"
+                    " default_lot_size, is_legacy_placeholder, is_simulated)"
+                    " VALUES (:mic, 'Thử', 'US', 'America/New_York', 'USD', 'XNYS', '16:00', 1, false, false)"
+                ),
+                {"mic": mic},
+            )
+
+
+def test_nyse_arca_v1_upgrade_downgrade_upgrade_keeps_ids_and_holdings(schema_engine: object) -> None:
+    """Chạy lại nâng cấp/hạ cấp trên dữ liệu có 'NYSE Arca': ID tài sản và giao dịch không đổi qua các vòng."""
+    engine = schema_engine
+    _migrate(engine, "0005_login_attempts")
+    seeded = _seed_nyse_arca_v1(engine)
+    _migrate(engine, "head")
+    _downgrade(engine, "0005_login_attempts")
+    _migrate(engine, "head")
+    with engine.connect() as conn:  # type: ignore[attr-defined]
+        rows = conn.execute(
+            text(
+                "SELECT a.id, a.exchange, t.asset_id FROM assets a JOIN transactions t ON t.asset_id = a.id"
+                " WHERE t.id = :tid"
+            ),
+            {"tid": seeded["buy_id"]},
+        ).one()
+        placeholder = conn.execute(
+            text("SELECT is_legacy_placeholder FROM exchanges WHERE mic = 'NYSE Arca'")
+        ).scalar_one()
+    assert rows == (seeded["asset_id"], "NYSE Arca", seeded["asset_id"])
+    assert placeholder is True
