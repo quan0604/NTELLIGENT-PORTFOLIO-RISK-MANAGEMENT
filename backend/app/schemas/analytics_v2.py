@@ -44,6 +44,7 @@ class ValuedPositionV2Out(ValuedPositionOut):
     """Vị thế theo tiền cơ sở: price theo tiền của sàn (currency); market_value, cost_basis, unrealized_pnl theo tiền cơ sở."""
 
     currency: Currency
+    exchange: str  # MIC của sàn niêm yết của vị thế (V2B1-IMP-4): hai vị thế cùng symbol khác nhau nhờ trường này
 
 
 class ValuationV2Out(BaseModel):

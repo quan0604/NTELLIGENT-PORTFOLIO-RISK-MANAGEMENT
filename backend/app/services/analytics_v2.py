@@ -287,6 +287,7 @@ def _positions_out(
             ValuedPositionV2Out(
                 symbol=ledger.symbol(key),
                 currency=ledger.listings[key].currency,
+                exchange=ledger.assets[key].exchange,
                 quantity=analytics_service.quantity_text(position.quantity),
                 price=analytics_service.price_text(close) if close is not None else None,
                 price_date=day if close is not None else None,

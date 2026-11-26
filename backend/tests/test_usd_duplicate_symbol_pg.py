@@ -144,6 +144,7 @@ def test_valuation_prices_each_listing_and_nav(client_a: tuple[TestClient, str],
     market_values = sorted(item["market_value"] for item in body["positions"])
     assert market_values == ["1000.00", "1000.00"]
     assert all(item["symbol"] == "AAPL" for item in body["positions"])
+    assert sorted(item["exchange"] for item in body["positions"]) == ["XNAS", "XNYS"]
 
 
 # ----------------------------------------------------------------- performance: lịch sử có cả hai tài sản
@@ -323,3 +324,61 @@ def test_xnas_calendar_seed_is_idempotent(db_session: Session) -> None:
     seed_market_demo(db_session, now=START)
     db_session.commit()
     assert xnas_rows() == first
+
+
+# ----------------------------------------------------------------- valuation: exchange phân biệt hai vị thế cùng giá trị
+@pytest.fixture
+def equal_listings(db_session: Session) -> dict[str, int]:
+    """AAPL ở XNYS và XNAS cùng giá 100 mọi phiên, để hai vị thế có cùng quantity và market value. Chỉ sàn khác nhau."""
+    seed_market_demo(db_session, now=START)
+    ids: dict[str, int] = {}
+    for exchange in ("XNYS", "XNAS"):
+        ids[exchange] = int(
+            db_session.execute(
+                text(
+                    "INSERT INTO assets (symbol, name, asset_type, currency, exchange, is_active, lot_size)"
+                    " VALUES ('AAPL', 'Apple', 'stock', 'USD', :x, true, 1) RETURNING id"
+                ),
+                {"x": exchange},
+            ).scalar_one()
+        )
+        for day in SESSIONS:
+            db_session.add(
+                PriceHistory(
+                    asset_id=ids[exchange],
+                    session_date=date.fromisoformat(day),
+                    close=Decimal("100"),
+                    source="fixture",
+                    is_simulated=True,
+                )
+            )
+    db_session.commit()
+    return ids
+
+
+def test_valuation_positions_carry_exchange_for_same_symbol_listings(
+    client_a: tuple[TestClient, str], equal_listings: dict[str, int]
+) -> None:
+    client, token = client_a
+    created = client.post("/api/v1/portfolios", json={"name": "Cùng giá", "base_currency": "USD"}, headers=csrf_headers(token))
+    assert created.status_code == 201, created.text
+    pid = str(created.json()["id"])
+    _post(client, pid, token, {"type": "deposit", "trade_date": D1, "amount": "2000.00"})
+    _post(
+        client,
+        pid,
+        token,
+        {"type": "buy", "trade_date": D1, "asset_id": str(equal_listings["XNYS"]), "quantity": "10", "price": "100", "fee": "0"},
+    )
+    _post(
+        client,
+        pid,
+        token,
+        {"type": "buy", "trade_date": D1, "asset_id": str(equal_listings["XNAS"]), "quantity": "10", "price": "100", "fee": "0"},
+    )
+    body = _get(client_a, pid, "valuation?as_of=" + D2).json()
+    assert body["data_status"] == "ok"
+    assert [(item["symbol"], item["exchange"], item["quantity"], item["market_value"]) for item in body["positions"]] == [
+        ("AAPL", "XNAS", "10", "1000.00"),
+        ("AAPL", "XNYS", "10", "1000.00"),
+    ]

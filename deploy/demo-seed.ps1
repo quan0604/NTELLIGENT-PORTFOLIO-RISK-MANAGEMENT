@@ -8,10 +8,12 @@
 #
 # - Nạp danh mục tài sản từ app/market_data/data/asset_catalog.json (idempotent).
 # - Nạp giá mẫu từ app/market_data/data/price_history_demo.csv với cờ --simulated (idempotent).
+# - Nạp lịch và biểu phí demo bằng `python -m app.cli seed-markets` (idempotent): gồm lịch XNAS mô phỏng,
+#   phạm vi 2026-01-02 đến 2027-12-31, và lịch VN.
 # - Tạo tài khoản quản trị viên. Mật khẩu đọc từ biến môi trường ADMIN_PASSWORD (nếu chưa có thì hỏi,
 #   không hiển thị). Không in, không ghi log mật khẩu.
 #
-# Cả ba lệnh chạy trong container một lần của image backend, dùng DATABASE_URL của compose.
+# Cả bốn lệnh chạy trong container một lần của image backend, dùng DATABASE_URL của compose.
 # Chạy lần hai không lỗi và không nhân đôi dữ liệu.
 
 param(
@@ -68,13 +70,16 @@ $env:WSLENV = if ($previousWslEnv) { "$previousWslEnv`:ADMIN_PASSWORD" } else { 
 $previousOutputEncoding = [Console]::OutputEncoding
 
 try {
-    Write-Output "== Bước 1/3: nạp danh mục tài sản (project $ProjectName) =="
+    Write-Output "== Bước 1/4: nạp danh mục tài sản (project $ProjectName) =="
     Invoke-ComposeRun "backend python -m app.cli seed-assets --file app/market_data/data/asset_catalog.json"
 
-    Write-Output "== Bước 2/3: nạp giá mẫu (--simulated) =="
+    Write-Output "== Bước 2/4: nạp giá mẫu (--simulated) =="
     Invoke-ComposeRun "backend python -m app.cli import-prices --file app/market_data/data/price_history_demo.csv --simulated"
 
-    Write-Output "== Bước 3/3: tạo tài khoản quản trị viên =="
+    Write-Output "== Bước 3/4: nạp lịch và biểu phí demo (seed-markets; lịch XNAS mô phỏng 2026-01-02..2027-12-31) =="
+    Invoke-ComposeRun "backend python -m app.cli seed-markets"
+
+    Write-Output "== Bước 4/4: tạo tài khoản quản trị viên =="
     $create = "cd '$script:DeployWsl' && docker compose -p '$script:ProjectName' -f compose.yaml run --rm --no-deps -T -e ADMIN_PASSWORD backend python -m app.cli create-admin --email '$Email' 2>&1"
     [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
     $output = & wsl -d Ubuntu -e sh -c $create
