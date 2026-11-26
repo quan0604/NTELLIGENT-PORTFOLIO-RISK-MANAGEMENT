@@ -111,6 +111,10 @@ def test_single_listing_portfolio_reads_all_four_apis_with_its_own_price(
     assert valuation["data_status"] == "ok"
     market_value = f"{5 * int(CLOSE[exchange])}.00"
     assert valuation["positions"][0]["market_value"] == market_value
+    # F2: payload USD v1 giữ hai chữ số thập phân cho mọi trường tiền của vị thế.
+    cost = 500
+    assert valuation["positions"][0]["cost_basis"] == "500.00"
+    assert valuation["positions"][0]["unrealized_pnl"] == f"{5 * int(CLOSE[exchange]) - cost}.00"
     assert valuation["nav"] == f"{500 + 5 * int(CLOSE[exchange])}.00"
     _get(client_a, pid, f"performance?as_of={D2}&period=ALL")
     allocation = _get(client_a, pid, f"allocation?dimension=symbol&as_of={D2}")

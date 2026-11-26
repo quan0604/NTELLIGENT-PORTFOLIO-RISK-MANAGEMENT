@@ -5759,11 +5759,14 @@ components:
           - 'null'
           format: date
         market_value:
-          $ref: '#/components/schemas/MoneyOrNull'
+          $ref: '#/components/schemas/MoneyV2OrNull'
+          description: 'Giá trị vị thế theo tiền cơ sở của danh mục (V2B1-IMP-5 F2, DO duyệt): USD 2 chữ số thập phân, VND 0 chữ số thập phân. `null` khi thiếu giá hoặc tỷ giá.'
         cost_basis:
-          $ref: '#/components/schemas/Money'
+          $ref: '#/components/schemas/MoneyV2'
+          description: 'Giá vốn vị thế theo tiền cơ sở của danh mục (V2B1-IMP-5 F2, DO duyệt): USD 2 chữ số, VND 0 chữ số. Đường v1 USD vẫn cho chuỗi hai chữ số.'
         unrealized_pnl:
-          $ref: '#/components/schemas/MoneyOrNull'
+          $ref: '#/components/schemas/MoneyV2OrNull'
+          description: 'Lãi/lỗ chưa thực hiện theo tiền cơ sở (V2B1-IMP-5 F2, DO duyệt): USD 2 chữ số, VND 0 chữ số. `null` khi thiếu giá hoặc tỷ giá.'
         exchange:
           type: string
           description: 'Hợp đồng v2 (V2B1-IMP-4, DO duyệt): MIC của sàn niêm yết của vị thế, lấy từ tài sản đã lưu. Tùy chọn, chỉ có ở /valuation đường v2; đường v1 không trả trường này. Hai vị thế cùng symbol khác nhau nhờ trường này.'

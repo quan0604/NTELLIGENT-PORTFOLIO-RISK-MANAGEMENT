@@ -52,12 +52,17 @@ MONEY_KEYS = {
     "unrealized_price_gain_base", "unrealized_fx_gain_base", "market_value_base",
     "net_cash_flow_total", "net_cash_flow", "start_cash", "amount", "fee", "tax", "amount_base",
     "shortfall", "fx_to_amount",
+    # V2B1-IMP-5 F2: tiền của vị thế valuation theo tiền cơ sở (ValuedPosition).
+    "market_value", "cost_basis", "unrealized_pnl",
 }
 BASE_MONEY_KEYS = {
     "cash_total_base", "nav", "positions_value",
     "unrealized_price_gain_base", "unrealized_fx_gain_base", "market_value_base",
     "net_cash_flow_total", "net_cash_flow", "amount_base",
 }
+# F2: ValuedPosition (có price_date) tính market_value, cost_basis, unrealized_pnl theo tiền cơ sở của danh mục.
+# Holdings dùng cost_basis theo tiền của mã, nên không áp quy tắc này cho nó.
+VALUED_BASE_KEYS = {"market_value", "cost_basis", "unrealized_pnl"}
 errors: list[str] = []
 
 
@@ -99,6 +104,7 @@ def money_currency_errors(payload: object, base_currency: str | None = None) -> 
         if isinstance(node, dict):
             current_base = node.get("base_currency") or inherited_base
             current_currency = node.get("currency") or current_base
+            valued_position = "price_date" in node
             for key, value in node.items():
                 if key == "cash_by_currency" and isinstance(value, list):
                     for entry in value:
@@ -112,8 +118,10 @@ def money_currency_errors(payload: object, base_currency: str | None = None) -> 
                             continue
                     elif key == "fx_to_amount":
                         currency = node.get("fx_to")
+                    elif key in BASE_MONEY_KEYS or (valued_position and key in VALUED_BASE_KEYS):
+                        currency = current_base
                     else:
-                        currency = current_base if key in BASE_MONEY_KEYS else current_currency
+                        currency = current_currency
                     if currency == "VND" and re.fullmatch(r"-?[0-9]+", value) is None:
                         found.append(f"{key}={value!r} phải là VND 0 chữ số thập phân")
                     elif currency == "USD" and re.fullmatch(r"-?[0-9]+\.[0-9]{2}", value) is None:
@@ -308,6 +316,13 @@ def ca_sai(doc: dict, registry: Registry) -> tuple[int, list[str]]:
     expect_invalid("LĐ-V2-03 insufficient_quantity thiếu currency", ed, qty)
     expect_valid("LĐ-V2-03 insufficient_quantity currency null hợp lệ", ed, {**qty, "currency": None})
     expect_money("LĐ-V2-03 shortfall VND có phần thập phân", {"currency": "VND", "shortfall": "120.50"}, True)
+    # F2: vị thế của danh mục VND theo tiền cơ sở; sai dạng (phần thập phân) phải bị bắt.
+    expect_money("F2 ValuedPosition VND market_value có phần thập phân",
+                 {"base_currency": "VND", "positions": [{"currency": "USD", "price_date": "2026-11-03", "market_value": "142450000.00"}]}, True)
+    expect_money("F2 ValuedPosition VND cost_basis hợp lệ là số nguyên",
+                 {"base_currency": "VND", "positions": [{"currency": "USD", "price_date": "2026-11-03", "cost_basis": "127000000"}]}, False)
+    expect_money("F2 ValuedPosition USD unrealized_pnl thiếu 2 chữ số",
+                 {"base_currency": "USD", "positions": [{"currency": "USD", "price_date": "2026-11-03", "unrealized_pnl": "3"}]}, True)
     expect_money("LĐ-V2-03 shortfall USD thiếu 2 chữ số", {"currency": "USD", "shortfall": "504"}, True)
     expect_money("LĐ-V2-03 shortfall cổ phần không bị kiểm tiền",
                  {"currency": None, "shortfall": "2"}, False)

@@ -119,6 +119,9 @@ def test_valuation_d2_nav_and_pnl_split(client_a: tuple[TestClient, str], fx3: s
     assert body["unrealized_fx_gain_base"] == "2500000"
     assert body["positions"][0]["symbol"] == "XYZ" and body["positions"][0]["currency"] == "USD"
     assert body["positions"][0]["market_value"] == "142450000"
+    # F2: vị thế theo tiền cơ sở VND, chuỗi số nguyên (không có phần thập phân).
+    assert body["positions"][0]["cost_basis"] == "127000000"
+    assert body["positions"][0]["unrealized_pnl"] == "15450000"
 
 
 def test_valuation_d8_is_missing_fx_with_no_nav(client_a: tuple[TestClient, str], fx3: str) -> None:
