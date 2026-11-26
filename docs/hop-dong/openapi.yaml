@@ -2705,7 +2705,7 @@ paths:
       - imports
       operationId: listImportTemplates
       summary: Mẫu nhập sao kê
-      x-status: planned
+      x-status: implemented
       x-task: T29
       x-v2: true
       security:
@@ -2729,7 +2729,7 @@ paths:
       - imports
       operationId: uploadImport
       summary: Tải tệp và xem trước
-      x-status: planned
+      x-status: implemented
       x-task: T29
       x-v2: true
       security:
@@ -2793,7 +2793,7 @@ paths:
       - imports
       operationId: listImports
       summary: Lịch sử nhập
-      x-status: planned
+      x-status: implemented
       x-task: T29
       x-v2: true
       security:
@@ -2819,7 +2819,7 @@ paths:
       - imports
       operationId: commitImport
       summary: Ghi các dòng đã xem trước
-      x-status: planned
+      x-status: implemented
       x-task: T29
       x-v2: true
       security:
@@ -2882,7 +2882,7 @@ paths:
       - benchmarks
       operationId: listBenchmarks
       summary: Danh sách chỉ số
-      x-status: planned
+      x-status: implemented
       x-task: T29
       x-v2: true
       security:
@@ -2906,7 +2906,7 @@ paths:
       - benchmarks
       operationId: getBenchmarkAnalytics
       summary: Beta, alpha, TE, IR
-      x-status: planned
+      x-status: implemented
       x-task: T29
       x-v2: true
       security:
@@ -2943,7 +2943,7 @@ paths:
       - watchlists
       operationId: listWatchlists
       summary: Danh sách theo dõi
-      x-status: planned
+      x-status: implemented
       x-task: T29
       x-v2: true
       security:
@@ -2966,7 +2966,7 @@ paths:
       - watchlists
       operationId: createWatchlist
       summary: Tạo danh sách theo dõi
-      x-status: planned
+      x-status: implemented
       x-task: T29
       x-v2: true
       security:
@@ -3010,7 +3010,7 @@ paths:
       - watchlists
       operationId: updateWatchlist
       summary: Sửa danh sách theo dõi
-      x-status: planned
+      x-status: implemented
       x-task: T29
       x-v2: true
       security:
@@ -3064,7 +3064,7 @@ paths:
       - watchlists
       operationId: deleteWatchlist
       summary: Xoá danh sách theo dõi
-      x-status: planned
+      x-status: implemented
       x-task: T29
       x-v2: true
       security:
@@ -3102,7 +3102,7 @@ paths:
       - watchlists
       operationId: addWatchlistItem
       summary: Thêm mã vào danh sách
-      x-status: planned
+      x-status: implemented
       x-task: T29
       x-v2: true
       security:
@@ -3157,7 +3157,7 @@ paths:
       - watchlists
       operationId: removeWatchlistItem
       summary: Bỏ mã khỏi danh sách
-      x-status: planned
+      x-status: implemented
       x-task: T29
       x-v2: true
       security:
@@ -3200,7 +3200,7 @@ paths:
       - watchlists
       operationId: getWatchlistQuotes
       summary: Giá và thay đổi của mã theo dõi
-      x-status: planned
+      x-status: implemented
       x-task: T29
       x-v2: true
       security:
@@ -3231,7 +3231,7 @@ paths:
       - watchlists
       operationId: screenAssets
       summary: Bộ lọc mã
-      x-status: planned
+      x-status: implemented
       x-task: T29
       x-v2: true
       security:
