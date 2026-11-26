@@ -33,6 +33,7 @@ from app.market_data.types import PriceRecord, UpsertCounts
 from app.services.assets import AssetSeed, upsert_assets
 
 VN_CALENDAR_PATH = DATA_DIR / "vn_calendar_demo.json"
+XNAS_CALENDAR_PATH = DATA_DIR / "xnas_calendar_demo.json"
 VN_CATALOG_PATH = DATA_DIR / "vn_catalog_demo.json"
 VN_PRICES_PATH = DATA_DIR / "vn_prices_demo.json"
 FEE_SCHEDULES_PATH = DATA_DIR / "fee_schedules_demo.json"
@@ -210,8 +211,30 @@ def _load_json(path: Path) -> dict[str, Any]:
     return payload
 
 
+def _upsert_sessions(db: Session, *, calendar_id: str, sessions: list[date]) -> int:
+    """Ghi phiên của một lịch. Dòng đã có thì giữ nguyên, nên chạy lại không nhân đôi."""
+    if not sessions:
+        return 0
+    stmt = pg_insert(TradingCalendar).values(
+        [{"calendar_id": calendar_id, "session_date": day, "is_half_day": False} for day in sessions]
+    )
+    db.execute(stmt.on_conflict_do_nothing(index_elements=[TradingCalendar.calendar_id, TradingCalendar.session_date]))
+    return len(sessions)
+
+
+def seed_xnas_calendar_demo(db: Session) -> int:
+    """Nạp lịch phiên XNAS (mô phỏng) cho luồng seed chuẩn. Idempotent. Không commit. Trả về số phiên đã ghi."""
+    calendar = _load_json(XNAS_CALENDAR_PATH)
+    if calendar.get("is_simulated") is not True:
+        raise ValueError("Lịch XNAS demo phải có nhãn mô phỏng.")
+    if calendar.get("calendar_id") != "XNAS":
+        raise ValueError("Tệp lịch XNAS demo phải khai báo calendar_id XNAS.")
+    sessions = [date.fromisoformat(value) for value in calendar["sessions"]]
+    return _upsert_sessions(db, calendar_id="XNAS", sessions=sessions)
+
+
 def seed_market_demo(db: Session, *, now: Any) -> dict[str, int]:
-    """Nạp lịch VN, biểu phí, danh mục 20 mã VN và giá fixture. Chạy lại nhiều lần vẫn an toàn.
+    """Nạp lịch VN và XNAS, biểu phí, danh mục 20 mã VN và giá fixture. Chạy lại nhiều lần vẫn an toàn.
 
     Không commit. Trả về số dòng đã ghi theo nhóm để CLI in ra.
     """
@@ -221,10 +244,8 @@ def seed_market_demo(db: Session, *, now: Any) -> dict[str, int]:
     sessions = [date.fromisoformat(value) for value in calendar["sessions"]]
     calendar_rows = 0
     for calendar_id in calendar["calendar_ids"]:
-        for session_date in sessions:
-            stmt = pg_insert(TradingCalendar).values(calendar_id=calendar_id, session_date=session_date, is_half_day=False)
-            db.execute(stmt.on_conflict_do_nothing(index_elements=[TradingCalendar.calendar_id, TradingCalendar.session_date]))
-            calendar_rows += 1
+        calendar_rows += _upsert_sessions(db, calendar_id=calendar_id, sessions=sessions)
+    calendar_rows += seed_xnas_calendar_demo(db)
 
     fees = _load_json(FEE_SCHEDULES_PATH)
     fee_rows = 0

@@ -12,6 +12,7 @@ Dữ liệu mô phỏng, không gọi nhà cung cấp thật.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
@@ -23,9 +24,10 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.db.models import PriceHistory
-from tests.conftest import PASSWORD_A
+from app.services.markets import seed_market_demo
+from tests.conftest import PASSWORD_A, START
 from tests.helpers import csrf_headers, register_and_login
-from tests.test_price_sync_pg import post_sync, run_rows, sync_env  # noqa: F401 - sync_env là fixture của ca đồng bộ giá
+from tests.test_price_sync_pg import get_runs, post_sync, run_rows, sync_env, use_provider  # noqa: F401 - sync_env là fixture của ca đồng bộ giá
 
 pytestmark = pytest.mark.postgres
 
@@ -45,12 +47,8 @@ def client_a(new_client: Callable[..., TestClient]) -> tuple[TestClient, str]:
 def listings(db_session: Session) -> dict[str, int]:
     """Hai tài sản AAPL ở XNYS và XNAS, mỗi mã có giá cố định trên mọi phiên. Trả về asset_id theo sàn."""
     ids: dict[str, int] = {}
-    # Seed không nạp lịch XNAS (khoảng trống dữ liệu đã ghi nhận). Ca này thêm phiên XNAS cho đúng các ngày dùng trong test.
-    for day in SESSIONS:
-        db_session.execute(
-            text("INSERT INTO trading_calendars (calendar_id, session_date, is_half_day) VALUES ('XNAS', :d, false)"),
-            {"d": date.fromisoformat(day)},
-        )
+    # Lịch XNAS nạp qua luồng seed chuẩn (seed_market_demo), không chèn phiên riêng trong test.
+    seed_market_demo(db_session, now=START)
     for exchange in ("XNYS", "XNAS"):
         ids[exchange] = int(
             db_session.execute(
@@ -219,7 +217,21 @@ def test_plain_usd_portfolio_keeps_v1_shape(client_a: tuple[TestClient, str], li
     assert body["nav"] == "1000.00"
 
 
+def _aaa_response() -> bytes:
+    """Phản hồi nhà cung cấp cho AAA (một sàn, XNYS) trên năm phiên 2026-10-13..19 của cửa sổ đồng bộ."""
+    values = [
+        {"datetime": day, "close": f"{10 + index}.00"}
+        for index, day in enumerate(["2026-10-13", "2026-10-14", "2026-10-15", "2026-10-16", "2026-10-19"])
+    ]
+    body = {"meta": {"symbol": "AAA", "interval": "1day", "exchange_timezone": "America/New_York", "exchange": "NYSE"}, "values": values}
+    return json.dumps(body).encode("utf-8")
+
+
 # ----------------------------------------------------------------- price sync: mã mơ hồ bị từ chối trước khi tạo lượt
+def _price_rows(db: Session) -> int:
+    return int(db.execute(text("SELECT count(*) FROM price_history")).scalar_one())
+
+
 def test_price_sync_rejects_ambiguous_symbol_before_creating_a_run(sync_env: dict[str, Any], db_session: Session) -> None:
     db_session.execute(
         text(
@@ -228,13 +240,32 @@ def test_price_sync_rejects_ambiguous_symbol_before_creating_a_run(sync_env: dic
         )
     )
     db_session.commit()
-    before = len(run_rows(db_session))
+    before_runs = len(run_rows(db_session))
+    before_prices = _price_rows(db_session)
     response = post_sync(sync_env, {"symbols": ["AAPL"], "start": D1, "end": D1})
     assert response.status_code == 422, response.text
     body = response.json()
     assert body["error"]["code"] == "ambiguous_symbol"
     assert [(item["field"], item["code"]) for item in body["error"]["details"]] == [("symbols", "ambiguous_symbol")]
-    assert len(run_rows(db_session)) == before
+    assert len(run_rows(db_session)) == before_runs
+    assert _price_rows(db_session) == before_prices
+
+
+def test_price_sync_unique_symbol_still_runs_next_to_ambiguous_catalog(sync_env: dict[str, Any], db_session: Session) -> None:
+    """Mã chỉ có một sàn vẫn đồng bộ bình thường khi danh mục có mã trùng ở sàn khác (format request không đổi)."""
+    db_session.execute(
+        text(
+            "INSERT INTO assets (symbol, name, asset_type, currency, exchange, is_active, lot_size)"
+            " VALUES ('AAPL', 'Apple', 'stock', 'USD', 'XNYS', true, 1)"
+        )
+    )
+    db_session.commit()
+    use_provider(sync_env, {"AAA": _aaa_response()})
+    before_runs = len(run_rows(db_session))
+    accepted = post_sync(sync_env, {"symbols": ["AAA"], "start": "2026-10-13", "end": "2026-10-19"})
+    assert accepted.status_code == 202, accepted.text
+    assert len(run_rows(db_session)) == before_runs + 1
+    assert get_runs(sync_env).json()["items"][0]["status"] == "success"
 
 
 def test_price_sync_default_scope_is_refused_while_a_symbol_is_ambiguous(sync_env: dict[str, Any], db_session: Session) -> None:
@@ -245,8 +276,50 @@ def test_price_sync_default_scope_is_refused_while_a_symbol_is_ambiguous(sync_en
         )
     )
     db_session.commit()
-    before = len(run_rows(db_session))
+    before_runs = len(run_rows(db_session))
+    before_prices = _price_rows(db_session)
     response = post_sync(sync_env, {})
     assert response.status_code == 422, response.text
     assert response.json()["error"]["code"] == "ambiguous_symbol"
-    assert len(run_rows(db_session)) == before
+    assert len(run_rows(db_session)) == before_runs
+    assert _price_rows(db_session) == before_prices
+
+
+# ----------------------------------------------------------------- lịch XNAS từ luồng seed chuẩn
+def test_xnas_sessions_endpoint_lists_seeded_days(client_a: tuple[TestClient, str], listings: dict[str, int]) -> None:
+    client, _token = client_a
+    response = client.get("/api/v1/exchanges/XNAS/sessions", params={"from": D1, "to": "2026-11-11"})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["calendar_id"] == "XNAS"
+    assert [item["session_date"] for item in body["items"]] == list(SESSIONS)
+
+
+def test_buy_on_xnas_asset_outside_session_is_rejected(
+    client_a: tuple[TestClient, str], dup_portfolio: str, listings: dict[str, int]
+) -> None:
+    client, token = client_a
+    response = client.post(
+        f"/api/v1/portfolios/{dup_portfolio}/transactions",
+        json={"type": "buy", "trade_date": "2026-11-07", "asset_id": str(listings["XNAS"]), "quantity": "1", "price": "200", "fee": "0"},
+        headers=csrf_headers(token),
+    )
+    assert response.status_code == 422, response.text
+    assert [(item["field"], item["code"]) for item in response.json()["error"]["details"]] == [
+        ("trade_date", "non_trading_session")
+    ]
+
+
+def test_xnas_calendar_seed_is_idempotent(db_session: Session) -> None:
+    def xnas_rows() -> int:
+        return int(
+            db_session.execute(text("SELECT count(*) FROM trading_calendars WHERE calendar_id = 'XNAS'")).scalar_one()
+        )
+
+    seed_market_demo(db_session, now=START)
+    db_session.commit()
+    first = xnas_rows()
+    assert first > 0
+    seed_market_demo(db_session, now=START)
+    db_session.commit()
+    assert xnas_rows() == first
