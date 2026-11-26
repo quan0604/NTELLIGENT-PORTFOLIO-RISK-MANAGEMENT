@@ -427,12 +427,21 @@ def create_transaction(
         price=values["price"],
         amount=values["amount"],
         fee=values["fee"],
+        tax=ZERO,
+        # Payload v1 là USD; mã giao dịch lấy tiền của tài sản (v1 chỉ có tài sản USD trong hợp đồng).
+        currency=asset.currency if asset is not None else "USD",
         note=body.note,
         idempotency_key=idempotency_key,
         request_fingerprint=fingerprint if idempotency_key is not None else None,
         created_by=user_id,
         created_at=now,
     )
+    # Danh mục đa tiền tệ: sổ phải dựng lại được với dòng mới (thiếu tỷ giá → 422 missing_fx trước commit).
+    # Import cục bộ: analytics_v2 → portfolio_v2 → transactions, nên không import ở đầu module.
+    from app.services import analytics_v2, portfolio_v2
+
+    if analytics_v2.is_multicurrency(db, locked):
+        portfolio_v2.check_v1_write(db, portfolio=locked, row=row, now=now)
     locked.last_sequence = sequence
     db.add(row)
     audit.record(

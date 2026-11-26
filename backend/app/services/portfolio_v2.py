@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
+from dataclasses import replace
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
@@ -231,6 +232,35 @@ def _missing_fx_error(exc: MissingFxError) -> ApiError:
         "missing_fx",
         f"Thiếu tỷ giá {exc.base}/{exc.quote} ngày {exc.trade_date.isoformat()} trong phạm vi 5 ngày lịch.",
     )
+
+
+def check_v1_write(db: Session, *, portfolio: Portfolio, row: Transaction, now: datetime) -> None:
+    """Chặn trước commit dòng v1 ghi vào danh mục đa tiền tệ nếu sổ không dựng lại được (thiếu tỷ giá).
+
+    Payload v1 được diễn giải là USD. Dòng mới phải replay được cùng các dòng đã có; thiếu tỷ giá thì trả 422
+    missing_fx và không ghi gì (rollback). Gọi trước `db.add(row)` và trước khi tăng last_sequence.
+    """
+    rows = list(
+        db.scalars(
+            select(Transaction)
+            .where(Transaction.portfolio_id == portfolio.id)
+            .order_by(Transaction.trade_date, Transaction.sequence)
+        )
+    )
+    events = [_event_of(item) for item in rows] + [replace(_event_of(row), candidate=True)]
+    through = max(event.trade_date for event in events)
+    try:
+        book, assets = _build_book(db, base_currency=portfolio.base_currency, events=events, through=through, now=now)
+        book.replay(events)
+    except MissingFxError as exc:
+        db.rollback()
+        raise _missing_fx_error(exc) from None
+    except Violation as exc:
+        db.rollback()
+        raise _violation_error(exc, assets) from None
+    except MultiCcyInputError as exc:
+        db.rollback()
+        raise _engine_input_error(exc) from None
 
 
 # ---------------------------------------------------------------- ghi giao dịch v2
