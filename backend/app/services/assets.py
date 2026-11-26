@@ -9,12 +9,13 @@ import json
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app.db.models import Asset
+from app.market_data.catalog import EXCHANGE_ALIASES
 
 
 class AssetSeed(BaseModel):
@@ -26,8 +27,9 @@ class AssetSeed(BaseModel):
     name: str
     asset_type: Literal["stock", "etf", "gold_etf"]
     sector: str | None
-    currency: Literal["USD"]
+    currency: Literal["USD", "VND"]
     exchange: str
+    lot_size: int = Field(default=1, ge=1, le=1_000_000)
 
 
 class AssetSeedFile(BaseModel):
@@ -38,6 +40,26 @@ class AssetSeedFile(BaseModel):
 
 class SeedError(ValueError):
     """Tệp danh mục không hợp lệ. Thông điệp không in giá trị đầu vào."""
+
+
+class AmbiguousSymbol(LookupError):
+    """Mã có ở nhiều sàn đang hoạt động (unique (symbol, exchange)). Phải gửi asset_id."""
+
+    def __init__(self, candidates: list[Asset]) -> None:
+        super().__init__("ambiguous_symbol")
+        self.candidates = candidates
+
+
+def find_active_asset_by_symbol(db: Session, symbol: str) -> Asset | None:
+    """Tra một tài sản đang hoạt động theo mã. None nếu không có; AmbiguousSymbol nếu trùng ở nhiều sàn."""
+    rows = list(
+        db.scalars(
+            select(Asset).where(Asset.symbol == symbol, Asset.is_active.is_(True)).order_by(Asset.exchange, Asset.id)
+        )
+    )
+    if len(rows) > 1:
+        raise AmbiguousSymbol(rows)
+    return rows[0] if rows else None
 
 
 def list_assets(db: Session, *, q: str | None, asset_type: str | None) -> list[Asset]:
@@ -82,7 +104,11 @@ def load_seed_file(path: Path) -> list[AssetSeed]:
             raise SeedError("Mã trong danh mục phải viết hoa và không rỗng.")
     if len(set(symbols)) != len(symbols):
         raise SeedError("Danh mục có mã trùng lặp.")
-    return parsed.assets
+    # Tên sàn hiển thị (v1, ví dụ "NYSE Arca") đổi sang MIC trước khi ghi, vì assets.exchange là khóa ngoại tới exchanges.mic.
+    return [
+        item.model_copy(update={"exchange": EXCHANGE_ALIASES.get(item.exchange, item.exchange)})
+        for item in parsed.assets
+    ]
 
 
 def upsert_assets(db: Session, items: list[AssetSeed]) -> int:
@@ -96,10 +122,11 @@ def upsert_assets(db: Session, items: list[AssetSeed]) -> int:
             currency=item.currency,
             exchange=item.exchange,
             is_active=True,
+            lot_size=item.lot_size,
         )
         db.execute(
             stmt.on_conflict_do_update(
-                index_elements=[Asset.symbol],
+                index_elements=[Asset.symbol, Asset.exchange],
                 set_={
                     "name": stmt.excluded.name,
                     "asset_type": stmt.excluded.asset_type,
@@ -107,6 +134,7 @@ def upsert_assets(db: Session, items: list[AssetSeed]) -> int:
                     "currency": stmt.excluded.currency,
                     "exchange": stmt.excluded.exchange,
                     "is_active": stmt.excluded.is_active,
+                    "lot_size": stmt.excluded.lot_size,
                 },
             )
         )

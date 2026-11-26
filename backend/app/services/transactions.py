@@ -30,6 +30,7 @@ from app.analytics.accounting import (
 )
 from app.core.errors import ApiError, field_detail
 from app.db.models import Asset, Portfolio, Transaction
+from app.services.assets import AmbiguousSymbol, find_active_asset_by_symbol
 from app.schemas.transaction import ISO_DAY, HoldingsOut, PositionOut, TransactionCreate, TransactionOut
 from app.services import audit
 from app.services.calendar import (
@@ -172,8 +173,22 @@ def _rule_details(body: TransactionCreate) -> list[dict[str, str]]:
     return details
 
 
+AMBIGUOUS_SYMBOL_MESSAGE = "Mã có ở nhiều sàn. Hãy gửi asset_id của đúng sàn."
+
+
 def _find_asset(db: Session, symbol: str) -> Asset | None:
-    return db.scalar(select(Asset).where(Asset.symbol == symbol, Asset.is_active.is_(True)))
+    try:
+        return find_active_asset_by_symbol(db, symbol)
+    except AmbiguousSymbol as exc:
+        details = [
+            {
+                "field": "symbol",
+                "code": "ambiguous_symbol",
+                "message": f"Sàn {row.exchange}: gửi asset_id {row.id}.",
+            }
+            for row in exc.candidates
+        ]
+        raise ApiError(422, "ambiguous_symbol", AMBIGUOUS_SYMBOL_MESSAGE, details=details) from None
 
 
 def _validate_candidate(db: Session, body: TransactionCreate, *, now: datetime) -> tuple[list[dict[str, str]], Asset | None]:
@@ -412,12 +427,21 @@ def create_transaction(
         price=values["price"],
         amount=values["amount"],
         fee=values["fee"],
+        tax=ZERO,
+        # Payload v1 là USD; mã giao dịch lấy tiền của tài sản (v1 chỉ có tài sản USD trong hợp đồng).
+        currency=asset.currency if asset is not None else "USD",
         note=body.note,
         idempotency_key=idempotency_key,
         request_fingerprint=fingerprint if idempotency_key is not None else None,
         created_by=user_id,
         created_at=now,
     )
+    # Danh mục đa tiền tệ: sổ phải dựng lại được với dòng mới (thiếu tỷ giá → 422 missing_fx trước commit).
+    # Import cục bộ: analytics_v2 → portfolio_v2 → transactions, nên không import ở đầu module.
+    from app.services import analytics_v2, portfolio_v2
+
+    if analytics_v2.is_multicurrency(db, locked):
+        portfolio_v2.check_v1_write(db, portfolio=locked, row=row, now=now)
     locked.last_sequence = sequence
     db.add(row)
     audit.record(

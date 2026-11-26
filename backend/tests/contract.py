@@ -86,3 +86,18 @@ def assert_matches_contract(op_id: str, status: int, response: Any) -> None:
     )
     errors = sorted(validator.iter_errors(response.json()), key=lambda e: list(e.absolute_path))
     assert not errors, f"{op_id} {status} không khớp schema: {[e.message for e in errors]}"
+
+
+def assert_matches_v2_contract(op_id: str, status: int, response: Any) -> None:
+    """Kiểm thân theo `x-v2-schema` của mã đó (LĐ-V2-01): schema v2 là một thành phần đã khai báo trong hợp đồng."""
+    _, _, op = operation(op_id)
+    media = op["responses"][str(status)].get("content", {}).get("application/json", {})
+    ref = media.get("x-v2-schema")
+    assert ref, f"{op_id} {status} không khai báo x-v2-schema"
+    validator = Draft202012Validator(
+        {"$ref": f"{BASE}{ref}"},
+        registry=_registry(),
+        format_checker=Draft202012Validator.FORMAT_CHECKER,
+    )
+    errors = sorted(validator.iter_errors(response.json()), key=lambda e: list(e.absolute_path))
+    assert not errors, f"{op_id} {status} không khớp {ref}: {[(list(e.absolute_path), e.message) for e in errors]}"

@@ -62,7 +62,7 @@ def ensure_catalog_assets(db: Session, catalog: Mapping[str, CatalogAsset]) -> N
             exchange=asset.exchange,
             is_active=True,
         )
-        db.execute(stmt.on_conflict_do_nothing(index_elements=[Asset.symbol]))
+        db.execute(stmt.on_conflict_do_nothing(index_elements=[Asset.symbol, Asset.exchange]))
 
 
 def _status_for(batch: ParsedPriceBatch) -> str:

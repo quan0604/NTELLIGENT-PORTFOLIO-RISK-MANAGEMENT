@@ -37,6 +37,10 @@ class PortfolioCreate(BaseModel):
 
     name: PortfolioName
     description: PortfolioDescription = None
+    # Bỏ trống thì USD (danh mục v1). VND là tiền cơ sở đa tiền tệ (B1 V2). Mặc định của đặc tả VND đang chờ DO.
+    base_currency: Literal["USD", "VND"] | None = None
+    # Hợp đồng: real/paper, mặc định real. `paper` chỉ là nhãn lưu; luồng nhóm giấy thuộc chặng riêng.
+    kind: Literal["real", "paper"] = "real"
 
 
 class PortfolioUpdate(BaseModel):
@@ -63,10 +67,11 @@ class PortfolioOut(BaseModel):
     id: str
     name: str
     description: str | None
-    base_currency: Literal["USD"]
+    base_currency: Literal["USD", "VND"]
     transaction_count: int = Field(ge=0)
     created_at: Rfc3339
     updated_at: Rfc3339
+    kind: Literal["real", "paper"] = "real"
 
 
 class PortfolioListOut(BaseModel):

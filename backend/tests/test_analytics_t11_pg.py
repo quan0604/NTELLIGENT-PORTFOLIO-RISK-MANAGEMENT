@@ -87,7 +87,9 @@ class World:
         self.clock.now = datetime(y, m, d, hour, 0, 0, tzinfo=UTC)
 
     def portfolio(self, name: str = "Danh mục đối chiếu") -> str:
-        created = self.client.post("/api/v1/portfolios", json={"name": name}, headers=csrf_headers(self.token))
+        created = self.client.post(
+            "/api/v1/portfolios", json={"name": name, "base_currency": "USD"}, headers=csrf_headers(self.token)
+        )
         assert created.status_code == 201, created.text
         return str(created.json()["id"])
 

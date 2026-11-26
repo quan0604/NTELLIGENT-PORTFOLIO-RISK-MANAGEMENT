@@ -29,6 +29,10 @@ class UnknownAssetError(LookupError):
     """Có mã không tồn tại trong bảng assets. Phải nạp danh mục trước khi ghi giá."""
 
 
+class AmbiguousSymbolError(LookupError):
+    """Một mã có ở nhiều sàn (unique (symbol, exchange)). Giá theo mã phải chọn tài sản rõ ràng."""
+
+
 class PricePrecisionError(ValueError):
     """Giá có nhiều chữ số thập phân hơn NUMERIC(24,8) cho phép."""
 
@@ -47,12 +51,13 @@ class SqlPriceHistoryRepository:
                 raise PricePrecisionError(
                     f"{record.symbol}/{record.session_date.isoformat()}: giá có nhiều hơn {MAX_PRICE_DECIMALS} chữ số thập phân"
                 )
-        asset_ids = self._asset_ids({record.symbol for record in records})
+        assets = self._assets({record.symbol for record in records})
 
         inserted = updated = unchanged = 0
         for record in records:
             insert_stmt = pg_insert(PriceHistory).values(
-                asset_id=asset_ids[record.symbol],
+                asset_id=assets[record.symbol][0],
+                currency=assets[record.symbol][1],
                 session_date=record.session_date,
                 close=record.close,
                 source=record.source,
@@ -88,10 +93,17 @@ class SqlPriceHistoryRepository:
                 updated += 1
         return UpsertCounts(inserted=inserted, updated=updated, unchanged=unchanged)
 
-    def _asset_ids(self, symbols: Iterable[str]) -> dict[str, int]:
+    def _assets(self, symbols: Iterable[str]) -> dict[str, tuple[int, str]]:
+        """Ánh xạ symbol -> (assets.id, currency). Mã trùng ở nhiều sàn là lỗi, không chọn bừa một dòng."""
         wanted = set(symbols)
-        rows = self._db.execute(select(Asset.symbol, Asset.id).where(Asset.symbol.in_(wanted))).all()
-        found = {symbol: asset_id for symbol, asset_id in rows}
+        rows = self._db.execute(
+            select(Asset.symbol, Asset.id, Asset.currency).where(Asset.symbol.in_(wanted))
+        ).all()
+        found: dict[str, tuple[int, str]] = {}
+        for symbol, asset_id, currency in rows:
+            if symbol in found:
+                raise AmbiguousSymbolError(f"Mã {symbol} có ở nhiều sàn; cần chọn tài sản theo sàn.")
+            found[symbol] = (asset_id, currency)
         missing = sorted(wanted - found.keys())
         if missing:
             raise UnknownAssetError(f"Mã chưa có trong bảng assets: {', '.join(missing)}")

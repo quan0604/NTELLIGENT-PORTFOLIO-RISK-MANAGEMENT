@@ -140,8 +140,13 @@ PYDANTIC_CODES: dict[str, str] = {
 }
 
 
+_UNION_TAGS = frozenset({"v1", "v2"})  # nhãn của thân POST /transactions (v1 hoặc v2), không phải tên trường
+
+
 def _field_of(loc: tuple[Any, ...]) -> str:
     # Tham số truy vấn và header (limit, as_of, Idempotency-Key) báo đúng tên trường.
+    if len(loc) >= 2 and loc[0] == "body" and loc[1] in _UNION_TAGS:
+        loc = (loc[0], *loc[2:])
     if len(loc) >= 2 and loc[0] in ("body", "query", "header") and isinstance(loc[1], str):
         return loc[1]
     return "body"

@@ -1,0 +1,1208 @@
+{
+  "source": "fixture",
+  "is_simulated": true,
+  "currency": "VND",
+  "note": "Dữ liệu mô phỏng cho demo và QA; không phải dữ liệu thị trường thật.",
+  "closes": [
+    {
+      "symbol": "MSA",
+      "exchange": "XSTC",
+      "session_date": "2026-10-12",
+      "close": "66110"
+    },
+    {
+      "symbol": "MSA",
+      "exchange": "XSTC",
+      "session_date": "2026-10-13",
+      "close": "66820"
+    },
+    {
+      "symbol": "MSA",
+      "exchange": "XSTC",
+      "session_date": "2026-10-14",
+      "close": "66020"
+    },
+    {
+      "symbol": "MSA",
+      "exchange": "XSTC",
+      "session_date": "2026-10-15",
+      "close": "65120"
+    },
+    {
+      "symbol": "MSA",
+      "exchange": "XSTC",
+      "session_date": "2026-10-16",
+      "close": "64300"
+    },
+    {
+      "symbol": "MSA",
+      "exchange": "XSTC",
+      "session_date": "2026-10-19",
+      "close": "64550"
+    },
+    {
+      "symbol": "MSA",
+      "exchange": "XSTC",
+      "session_date": "2026-10-20",
+      "close": "65320"
+    },
+    {
+      "symbol": "MSA",
+      "exchange": "XSTC",
+      "session_date": "2026-10-21",
+      "close": "65970"
+    },
+    {
+      "symbol": "MSA",
+      "exchange": "XSTC",
+      "session_date": "2026-10-22",
+      "close": "66150"
+    },
+    {
+      "symbol": "MSA",
+      "exchange": "XSTC",
+      "session_date": "2026-10-23",
+      "close": "66610"
+    },
+    {
+      "symbol": "MSB",
+      "exchange": "XSTC",
+      "session_date": "2026-10-12",
+      "close": "22550"
+    },
+    {
+      "symbol": "MSB",
+      "exchange": "XSTC",
+      "session_date": "2026-10-13",
+      "close": "22450"
+    },
+    {
+      "symbol": "MSB",
+      "exchange": "XSTC",
+      "session_date": "2026-10-14",
+      "close": "21650"
+    },
+    {
+      "symbol": "MSB",
+      "exchange": "XSTC",
+      "session_date": "2026-10-15",
+      "close": "21090"
+    },
+    {
+      "symbol": "MSB",
+      "exchange": "XSTC",
+      "session_date": "2026-10-16",
+      "close": "20660"
+    },
+    {
+      "symbol": "MSB",
+      "exchange": "XSTC",
+      "session_date": "2026-10-19",
+      "close": "20890"
+    },
+    {
+      "symbol": "MSB",
+      "exchange": "XSTC",
+      "session_date": "2026-10-20",
+      "close": "21130"
+    },
+    {
+      "symbol": "MSB",
+      "exchange": "XSTC",
+      "session_date": "2026-10-21",
+      "close": "20700"
+    },
+    {
+      "symbol": "MSB",
+      "exchange": "XSTC",
+      "session_date": "2026-10-22",
+      "close": "19950"
+    },
+    {
+      "symbol": "MSB",
+      "exchange": "XSTC",
+      "session_date": "2026-10-23",
+      "close": "20290"
+    },
+    {
+      "symbol": "MSC",
+      "exchange": "XSTC",
+      "session_date": "2026-10-12",
+      "close": "84440"
+    },
+    {
+      "symbol": "MSC",
+      "exchange": "XSTC",
+      "session_date": "2026-10-13",
+      "close": "84180"
+    },
+    {
+      "symbol": "MSC",
+      "exchange": "XSTC",
+      "session_date": "2026-10-14",
+      "close": "84170"
+    },
+    {
+      "symbol": "MSC",
+      "exchange": "XSTC",
+      "session_date": "2026-10-15",
+      "close": "83500"
+    },
+    {
+      "symbol": "MSC",
+      "exchange": "XSTC",
+      "session_date": "2026-10-16",
+      "close": "84100"
+    },
+    {
+      "symbol": "MSC",
+      "exchange": "XSTC",
+      "session_date": "2026-10-19",
+      "close": "84300"
+    },
+    {
+      "symbol": "MSC",
+      "exchange": "XSTC",
+      "session_date": "2026-10-20",
+      "close": "83660"
+    },
+    {
+      "symbol": "MSC",
+      "exchange": "XSTC",
+      "session_date": "2026-10-21",
+      "close": "82930"
+    },
+    {
+      "symbol": "MSC",
+      "exchange": "XSTC",
+      "session_date": "2026-10-22",
+      "close": "83820"
+    },
+    {
+      "symbol": "MSC",
+      "exchange": "XSTC",
+      "session_date": "2026-10-23",
+      "close": "83620"
+    },
+    {
+      "symbol": "MSD",
+      "exchange": "XSTC",
+      "session_date": "2026-10-12",
+      "close": "50310"
+    },
+    {
+      "symbol": "MSD",
+      "exchange": "XSTC",
+      "session_date": "2026-10-13",
+      "close": "50580"
+    },
+    {
+      "symbol": "MSD",
+      "exchange": "XSTC",
+      "session_date": "2026-10-14",
+      "close": "51130"
+    },
+    {
+      "symbol": "MSD",
+      "exchange": "XSTC",
+      "session_date": "2026-10-15",
+      "close": "51560"
+    },
+    {
+      "symbol": "MSD",
+      "exchange": "XSTC",
+      "session_date": "2026-10-16",
+      "close": "51580"
+    },
+    {
+      "symbol": "MSD",
+      "exchange": "XSTC",
+      "session_date": "2026-10-19",
+      "close": "51940"
+    },
+    {
+      "symbol": "MSD",
+      "exchange": "XSTC",
+      "session_date": "2026-10-20",
+      "close": "51160"
+    },
+    {
+      "symbol": "MSD",
+      "exchange": "XSTC",
+      "session_date": "2026-10-21",
+      "close": "50850"
+    },
+    {
+      "symbol": "MSD",
+      "exchange": "XSTC",
+      "session_date": "2026-10-22",
+      "close": "51380"
+    },
+    {
+      "symbol": "MSD",
+      "exchange": "XSTC",
+      "session_date": "2026-10-23",
+      "close": "51980"
+    },
+    {
+      "symbol": "MSE",
+      "exchange": "XSTC",
+      "session_date": "2026-10-12",
+      "close": "26280"
+    },
+    {
+      "symbol": "MSE",
+      "exchange": "XSTC",
+      "session_date": "2026-10-13",
+      "close": "26180"
+    },
+    {
+      "symbol": "MSE",
+      "exchange": "XSTC",
+      "session_date": "2026-10-14",
+      "close": "26980"
+    },
+    {
+      "symbol": "MSE",
+      "exchange": "XSTC",
+      "session_date": "2026-10-15",
+      "close": "27010"
+    },
+    {
+      "symbol": "MSE",
+      "exchange": "XSTC",
+      "session_date": "2026-10-16",
+      "close": "27230"
+    },
+    {
+      "symbol": "MSE",
+      "exchange": "XSTC",
+      "session_date": "2026-10-19",
+      "close": "28100"
+    },
+    {
+      "symbol": "MSE",
+      "exchange": "XSTC",
+      "session_date": "2026-10-20",
+      "close": "27880"
+    },
+    {
+      "symbol": "MSE",
+      "exchange": "XSTC",
+      "session_date": "2026-10-21",
+      "close": "27120"
+    },
+    {
+      "symbol": "MSE",
+      "exchange": "XSTC",
+      "session_date": "2026-10-22",
+      "close": "26810"
+    },
+    {
+      "symbol": "MSE",
+      "exchange": "XSTC",
+      "session_date": "2026-10-23",
+      "close": "27160"
+    },
+    {
+      "symbol": "MSF",
+      "exchange": "XSTC",
+      "session_date": "2026-10-12",
+      "close": "18110"
+    },
+    {
+      "symbol": "MSF",
+      "exchange": "XSTC",
+      "session_date": "2026-10-13",
+      "close": "17800"
+    },
+    {
+      "symbol": "MSF",
+      "exchange": "XSTC",
+      "session_date": "2026-10-14",
+      "close": "18410"
+    },
+    {
+      "symbol": "MSF",
+      "exchange": "XSTC",
+      "session_date": "2026-10-15",
+      "close": "17760"
+    },
+    {
+      "symbol": "MSF",
+      "exchange": "XSTC",
+      "session_date": "2026-10-16",
+      "close": "17690"
+    },
+    {
+      "symbol": "MSF",
+      "exchange": "XSTC",
+      "session_date": "2026-10-19",
+      "close": "17440"
+    },
+    {
+      "symbol": "MSF",
+      "exchange": "XSTC",
+      "session_date": "2026-10-20",
+      "close": "17700"
+    },
+    {
+      "symbol": "MSF",
+      "exchange": "XSTC",
+      "session_date": "2026-10-21",
+      "close": "17880"
+    },
+    {
+      "symbol": "MSF",
+      "exchange": "XSTC",
+      "session_date": "2026-10-22",
+      "close": "17290"
+    },
+    {
+      "symbol": "MSF",
+      "exchange": "XSTC",
+      "session_date": "2026-10-23",
+      "close": "17230"
+    },
+    {
+      "symbol": "MSG",
+      "exchange": "XSTC",
+      "session_date": "2026-10-12",
+      "close": "74540"
+    },
+    {
+      "symbol": "MSG",
+      "exchange": "XSTC",
+      "session_date": "2026-10-13",
+      "close": "73790"
+    },
+    {
+      "symbol": "MSG",
+      "exchange": "XSTC",
+      "session_date": "2026-10-14",
+      "close": "73490"
+    },
+    {
+      "symbol": "MSG",
+      "exchange": "XSTC",
+      "session_date": "2026-10-15",
+      "close": "74290"
+    },
+    {
+      "symbol": "MSG",
+      "exchange": "XSTC",
+      "session_date": "2026-10-16",
+      "close": "74410"
+    },
+    {
+      "symbol": "MSG",
+      "exchange": "XSTC",
+      "session_date": "2026-10-19",
+      "close": "73590"
+    },
+    {
+      "symbol": "MSG",
+      "exchange": "XSTC",
+      "session_date": "2026-10-20",
+      "close": "73510"
+    },
+    {
+      "symbol": "MSG",
+      "exchange": "XSTC",
+      "session_date": "2026-10-21",
+      "close": "73670"
+    },
+    {
+      "symbol": "MSG",
+      "exchange": "XSTC",
+      "session_date": "2026-10-22",
+      "close": "73290"
+    },
+    {
+      "symbol": "MSG",
+      "exchange": "XSTC",
+      "session_date": "2026-10-23",
+      "close": "73810"
+    },
+    {
+      "symbol": "MSH",
+      "exchange": "XSTC",
+      "session_date": "2026-10-12",
+      "close": "24560"
+    },
+    {
+      "symbol": "MSH",
+      "exchange": "XSTC",
+      "session_date": "2026-10-13",
+      "close": "24300"
+    },
+    {
+      "symbol": "MSH",
+      "exchange": "XSTC",
+      "session_date": "2026-10-14",
+      "close": "23790"
+    },
+    {
+      "symbol": "MSH",
+      "exchange": "XSTC",
+      "session_date": "2026-10-15",
+      "close": "24570"
+    },
+    {
+      "symbol": "MSH",
+      "exchange": "XSTC",
+      "session_date": "2026-10-16",
+      "close": "25280"
+    },
+    {
+      "symbol": "MSH",
+      "exchange": "XSTC",
+      "session_date": "2026-10-19",
+      "close": "24500"
+    },
+    {
+      "symbol": "MSH",
+      "exchange": "XSTC",
+      "session_date": "2026-10-20",
+      "close": "23810"
+    },
+    {
+      "symbol": "MSH",
+      "exchange": "XSTC",
+      "session_date": "2026-10-21",
+      "close": "23650"
+    },
+    {
+      "symbol": "MSH",
+      "exchange": "XSTC",
+      "session_date": "2026-10-22",
+      "close": "23630"
+    },
+    {
+      "symbol": "MSH",
+      "exchange": "XSTC",
+      "session_date": "2026-10-23",
+      "close": "23810"
+    },
+    {
+      "symbol": "MSI",
+      "exchange": "XSTC",
+      "session_date": "2026-10-12",
+      "close": "20540"
+    },
+    {
+      "symbol": "MSI",
+      "exchange": "XSTC",
+      "session_date": "2026-10-13",
+      "close": "20610"
+    },
+    {
+      "symbol": "MSI",
+      "exchange": "XSTC",
+      "session_date": "2026-10-14",
+      "close": "20080"
+    },
+    {
+      "symbol": "MSI",
+      "exchange": "XSTC",
+      "session_date": "2026-10-15",
+      "close": "19880"
+    },
+    {
+      "symbol": "MSI",
+      "exchange": "XSTC",
+      "session_date": "2026-10-16",
+      "close": "20750"
+    },
+    {
+      "symbol": "MSI",
+      "exchange": "XSTC",
+      "session_date": "2026-10-19",
+      "close": "20690"
+    },
+    {
+      "symbol": "MSI",
+      "exchange": "XSTC",
+      "session_date": "2026-10-20",
+      "close": "20130"
+    },
+    {
+      "symbol": "MSI",
+      "exchange": "XSTC",
+      "session_date": "2026-10-21",
+      "close": "20710"
+    },
+    {
+      "symbol": "MSI",
+      "exchange": "XSTC",
+      "session_date": "2026-10-22",
+      "close": "20800"
+    },
+    {
+      "symbol": "MSI",
+      "exchange": "XSTC",
+      "session_date": "2026-10-23",
+      "close": "20880"
+    },
+    {
+      "symbol": "MSJ",
+      "exchange": "XSTC",
+      "session_date": "2026-10-12",
+      "close": "39330"
+    },
+    {
+      "symbol": "MSJ",
+      "exchange": "XSTC",
+      "session_date": "2026-10-13",
+      "close": "38590"
+    },
+    {
+      "symbol": "MSJ",
+      "exchange": "XSTC",
+      "session_date": "2026-10-14",
+      "close": "38470"
+    },
+    {
+      "symbol": "MSJ",
+      "exchange": "XSTC",
+      "session_date": "2026-10-15",
+      "close": "37740"
+    },
+    {
+      "symbol": "MSJ",
+      "exchange": "XSTC",
+      "session_date": "2026-10-16",
+      "close": "38020"
+    },
+    {
+      "symbol": "MSJ",
+      "exchange": "XSTC",
+      "session_date": "2026-10-19",
+      "close": "38160"
+    },
+    {
+      "symbol": "MSJ",
+      "exchange": "XSTC",
+      "session_date": "2026-10-20",
+      "close": "37440"
+    },
+    {
+      "symbol": "MSJ",
+      "exchange": "XSTC",
+      "session_date": "2026-10-21",
+      "close": "36590"
+    },
+    {
+      "symbol": "MSJ",
+      "exchange": "XSTC",
+      "session_date": "2026-10-22",
+      "close": "36340"
+    },
+    {
+      "symbol": "MSJ",
+      "exchange": "XSTC",
+      "session_date": "2026-10-23",
+      "close": "37190"
+    },
+    {
+      "symbol": "MSK",
+      "exchange": "HSTC",
+      "session_date": "2026-10-12",
+      "close": "35570"
+    },
+    {
+      "symbol": "MSK",
+      "exchange": "HSTC",
+      "session_date": "2026-10-13",
+      "close": "34950"
+    },
+    {
+      "symbol": "MSK",
+      "exchange": "HSTC",
+      "session_date": "2026-10-14",
+      "close": "34590"
+    },
+    {
+      "symbol": "MSK",
+      "exchange": "HSTC",
+      "session_date": "2026-10-15",
+      "close": "34650"
+    },
+    {
+      "symbol": "MSK",
+      "exchange": "HSTC",
+      "session_date": "2026-10-16",
+      "close": "34670"
+    },
+    {
+      "symbol": "MSK",
+      "exchange": "HSTC",
+      "session_date": "2026-10-19",
+      "close": "34290"
+    },
+    {
+      "symbol": "MSK",
+      "exchange": "HSTC",
+      "session_date": "2026-10-20",
+      "close": "33430"
+    },
+    {
+      "symbol": "MSK",
+      "exchange": "HSTC",
+      "session_date": "2026-10-21",
+      "close": "34050"
+    },
+    {
+      "symbol": "MSK",
+      "exchange": "HSTC",
+      "session_date": "2026-10-22",
+      "close": "33460"
+    },
+    {
+      "symbol": "MSK",
+      "exchange": "HSTC",
+      "session_date": "2026-10-23",
+      "close": "33010"
+    },
+    {
+      "symbol": "MSL",
+      "exchange": "HSTC",
+      "session_date": "2026-10-12",
+      "close": "68160"
+    },
+    {
+      "symbol": "MSL",
+      "exchange": "HSTC",
+      "session_date": "2026-10-13",
+      "close": "68200"
+    },
+    {
+      "symbol": "MSL",
+      "exchange": "HSTC",
+      "session_date": "2026-10-14",
+      "close": "68480"
+    },
+    {
+      "symbol": "MSL",
+      "exchange": "HSTC",
+      "session_date": "2026-10-15",
+      "close": "67600"
+    },
+    {
+      "symbol": "MSL",
+      "exchange": "HSTC",
+      "session_date": "2026-10-16",
+      "close": "67170"
+    },
+    {
+      "symbol": "MSL",
+      "exchange": "HSTC",
+      "session_date": "2026-10-19",
+      "close": "67810"
+    },
+    {
+      "symbol": "MSL",
+      "exchange": "HSTC",
+      "session_date": "2026-10-20",
+      "close": "68400"
+    },
+    {
+      "symbol": "MSL",
+      "exchange": "HSTC",
+      "session_date": "2026-10-21",
+      "close": "69090"
+    },
+    {
+      "symbol": "MSL",
+      "exchange": "HSTC",
+      "session_date": "2026-10-22",
+      "close": "68420"
+    },
+    {
+      "symbol": "MSL",
+      "exchange": "HSTC",
+      "session_date": "2026-10-23",
+      "close": "69150"
+    },
+    {
+      "symbol": "MSM",
+      "exchange": "HSTC",
+      "session_date": "2026-10-12",
+      "close": "21440"
+    },
+    {
+      "symbol": "MSM",
+      "exchange": "HSTC",
+      "session_date": "2026-10-13",
+      "close": "20570"
+    },
+    {
+      "symbol": "MSM",
+      "exchange": "HSTC",
+      "session_date": "2026-10-14",
+      "close": "19940"
+    },
+    {
+      "symbol": "MSM",
+      "exchange": "HSTC",
+      "session_date": "2026-10-15",
+      "close": "19440"
+    },
+    {
+      "symbol": "MSM",
+      "exchange": "HSTC",
+      "session_date": "2026-10-16",
+      "close": "20080"
+    },
+    {
+      "symbol": "MSM",
+      "exchange": "HSTC",
+      "session_date": "2026-10-19",
+      "close": "20850"
+    },
+    {
+      "symbol": "MSM",
+      "exchange": "HSTC",
+      "session_date": "2026-10-20",
+      "close": "21520"
+    },
+    {
+      "symbol": "MSM",
+      "exchange": "HSTC",
+      "session_date": "2026-10-21",
+      "close": "21450"
+    },
+    {
+      "symbol": "MSM",
+      "exchange": "HSTC",
+      "session_date": "2026-10-22",
+      "close": "20910"
+    },
+    {
+      "symbol": "MSM",
+      "exchange": "HSTC",
+      "session_date": "2026-10-23",
+      "close": "21020"
+    },
+    {
+      "symbol": "MSN",
+      "exchange": "HSTC",
+      "session_date": "2026-10-12",
+      "close": "15500"
+    },
+    {
+      "symbol": "MSN",
+      "exchange": "HSTC",
+      "session_date": "2026-10-13",
+      "close": "15860"
+    },
+    {
+      "symbol": "MSN",
+      "exchange": "HSTC",
+      "session_date": "2026-10-14",
+      "close": "16080"
+    },
+    {
+      "symbol": "MSN",
+      "exchange": "HSTC",
+      "session_date": "2026-10-15",
+      "close": "16390"
+    },
+    {
+      "symbol": "MSN",
+      "exchange": "HSTC",
+      "session_date": "2026-10-16",
+      "close": "16120"
+    },
+    {
+      "symbol": "MSN",
+      "exchange": "HSTC",
+      "session_date": "2026-10-19",
+      "close": "15570"
+    },
+    {
+      "symbol": "MSN",
+      "exchange": "HSTC",
+      "session_date": "2026-10-20",
+      "close": "16170"
+    },
+    {
+      "symbol": "MSN",
+      "exchange": "HSTC",
+      "session_date": "2026-10-21",
+      "close": "16630"
+    },
+    {
+      "symbol": "MSN",
+      "exchange": "HSTC",
+      "session_date": "2026-10-22",
+      "close": "16190"
+    },
+    {
+      "symbol": "MSN",
+      "exchange": "HSTC",
+      "session_date": "2026-10-23",
+      "close": "16530"
+    },
+    {
+      "symbol": "MSO",
+      "exchange": "HSTC",
+      "session_date": "2026-10-12",
+      "close": "81970"
+    },
+    {
+      "symbol": "MSO",
+      "exchange": "HSTC",
+      "session_date": "2026-10-13",
+      "close": "81580"
+    },
+    {
+      "symbol": "MSO",
+      "exchange": "HSTC",
+      "session_date": "2026-10-14",
+      "close": "81430"
+    },
+    {
+      "symbol": "MSO",
+      "exchange": "HSTC",
+      "session_date": "2026-10-15",
+      "close": "81440"
+    },
+    {
+      "symbol": "MSO",
+      "exchange": "HSTC",
+      "session_date": "2026-10-16",
+      "close": "80840"
+    },
+    {
+      "symbol": "MSO",
+      "exchange": "HSTC",
+      "session_date": "2026-10-19",
+      "close": "81080"
+    },
+    {
+      "symbol": "MSO",
+      "exchange": "HSTC",
+      "session_date": "2026-10-20",
+      "close": "80880"
+    },
+    {
+      "symbol": "MSO",
+      "exchange": "HSTC",
+      "session_date": "2026-10-21",
+      "close": "79980"
+    },
+    {
+      "symbol": "MSO",
+      "exchange": "HSTC",
+      "session_date": "2026-10-22",
+      "close": "79270"
+    },
+    {
+      "symbol": "MSO",
+      "exchange": "HSTC",
+      "session_date": "2026-10-23",
+      "close": "78770"
+    },
+    {
+      "symbol": "MSP",
+      "exchange": "HSTC",
+      "session_date": "2026-10-12",
+      "close": "17280"
+    },
+    {
+      "symbol": "MSP",
+      "exchange": "HSTC",
+      "session_date": "2026-10-13",
+      "close": "16800"
+    },
+    {
+      "symbol": "MSP",
+      "exchange": "HSTC",
+      "session_date": "2026-10-14",
+      "close": "17530"
+    },
+    {
+      "symbol": "MSP",
+      "exchange": "HSTC",
+      "session_date": "2026-10-15",
+      "close": "17520"
+    },
+    {
+      "symbol": "MSP",
+      "exchange": "HSTC",
+      "session_date": "2026-10-16",
+      "close": "18010"
+    },
+    {
+      "symbol": "MSP",
+      "exchange": "HSTC",
+      "session_date": "2026-10-19",
+      "close": "18220"
+    },
+    {
+      "symbol": "MSP",
+      "exchange": "HSTC",
+      "session_date": "2026-10-20",
+      "close": "18890"
+    },
+    {
+      "symbol": "MSP",
+      "exchange": "HSTC",
+      "session_date": "2026-10-21",
+      "close": "18910"
+    },
+    {
+      "symbol": "MSP",
+      "exchange": "HSTC",
+      "session_date": "2026-10-22",
+      "close": "19670"
+    },
+    {
+      "symbol": "MSP",
+      "exchange": "HSTC",
+      "session_date": "2026-10-23",
+      "close": "19090"
+    },
+    {
+      "symbol": "MSQ",
+      "exchange": "HSTC",
+      "session_date": "2026-10-12",
+      "close": "56270"
+    },
+    {
+      "symbol": "MSQ",
+      "exchange": "HSTC",
+      "session_date": "2026-10-13",
+      "close": "56900"
+    },
+    {
+      "symbol": "MSQ",
+      "exchange": "HSTC",
+      "session_date": "2026-10-14",
+      "close": "56830"
+    },
+    {
+      "symbol": "MSQ",
+      "exchange": "HSTC",
+      "session_date": "2026-10-15",
+      "close": "56870"
+    },
+    {
+      "symbol": "MSQ",
+      "exchange": "HSTC",
+      "session_date": "2026-10-16",
+      "close": "56890"
+    },
+    {
+      "symbol": "MSQ",
+      "exchange": "HSTC",
+      "session_date": "2026-10-19",
+      "close": "57360"
+    },
+    {
+      "symbol": "MSQ",
+      "exchange": "HSTC",
+      "session_date": "2026-10-20",
+      "close": "57640"
+    },
+    {
+      "symbol": "MSQ",
+      "exchange": "HSTC",
+      "session_date": "2026-10-21",
+      "close": "58490"
+    },
+    {
+      "symbol": "MSQ",
+      "exchange": "HSTC",
+      "session_date": "2026-10-22",
+      "close": "58230"
+    },
+    {
+      "symbol": "MSQ",
+      "exchange": "HSTC",
+      "session_date": "2026-10-23",
+      "close": "58140"
+    },
+    {
+      "symbol": "MSR",
+      "exchange": "HSTC",
+      "session_date": "2026-10-12",
+      "close": "18800"
+    },
+    {
+      "symbol": "MSR",
+      "exchange": "HSTC",
+      "session_date": "2026-10-13",
+      "close": "19660"
+    },
+    {
+      "symbol": "MSR",
+      "exchange": "HSTC",
+      "session_date": "2026-10-14",
+      "close": "19020"
+    },
+    {
+      "symbol": "MSR",
+      "exchange": "HSTC",
+      "session_date": "2026-10-15",
+      "close": "19500"
+    },
+    {
+      "symbol": "MSR",
+      "exchange": "HSTC",
+      "session_date": "2026-10-16",
+      "close": "18800"
+    },
+    {
+      "symbol": "MSR",
+      "exchange": "HSTC",
+      "session_date": "2026-10-19",
+      "close": "18780"
+    },
+    {
+      "symbol": "MSR",
+      "exchange": "HSTC",
+      "session_date": "2026-10-20",
+      "close": "18220"
+    },
+    {
+      "symbol": "MSR",
+      "exchange": "HSTC",
+      "session_date": "2026-10-21",
+      "close": "19050"
+    },
+    {
+      "symbol": "MSR",
+      "exchange": "HSTC",
+      "session_date": "2026-10-22",
+      "close": "18620"
+    },
+    {
+      "symbol": "MSR",
+      "exchange": "HSTC",
+      "session_date": "2026-10-23",
+      "close": "19450"
+    },
+    {
+      "symbol": "MST",
+      "exchange": "HSTC",
+      "session_date": "2026-10-12",
+      "close": "73140"
+    },
+    {
+      "symbol": "MST",
+      "exchange": "HSTC",
+      "session_date": "2026-10-13",
+      "close": "73760"
+    },
+    {
+      "symbol": "MST",
+      "exchange": "HSTC",
+      "session_date": "2026-10-14",
+      "close": "73090"
+    },
+    {
+      "symbol": "MST",
+      "exchange": "HSTC",
+      "session_date": "2026-10-15",
+      "close": "73210"
+    },
+    {
+      "symbol": "MST",
+      "exchange": "HSTC",
+      "session_date": "2026-10-16",
+      "close": "73130"
+    },
+    {
+      "symbol": "MST",
+      "exchange": "HSTC",
+      "session_date": "2026-10-19",
+      "close": "72400"
+    },
+    {
+      "symbol": "MST",
+      "exchange": "HSTC",
+      "session_date": "2026-10-20",
+      "close": "73040"
+    },
+    {
+      "symbol": "MST",
+      "exchange": "HSTC",
+      "session_date": "2026-10-21",
+      "close": "72960"
+    },
+    {
+      "symbol": "MST",
+      "exchange": "HSTC",
+      "session_date": "2026-10-22",
+      "close": "72450"
+    },
+    {
+      "symbol": "MST",
+      "exchange": "HSTC",
+      "session_date": "2026-10-23",
+      "close": "71750"
+    },
+    {
+      "symbol": "MSU",
+      "exchange": "HSTC",
+      "session_date": "2026-10-12",
+      "close": "25600"
+    },
+    {
+      "symbol": "MSU",
+      "exchange": "HSTC",
+      "session_date": "2026-10-13",
+      "close": "25930"
+    },
+    {
+      "symbol": "MSU",
+      "exchange": "HSTC",
+      "session_date": "2026-10-14",
+      "close": "25030"
+    },
+    {
+      "symbol": "MSU",
+      "exchange": "HSTC",
+      "session_date": "2026-10-15",
+      "close": "24470"
+    },
+    {
+      "symbol": "MSU",
+      "exchange": "HSTC",
+      "session_date": "2026-10-16",
+      "close": "23700"
+    },
+    {
+      "symbol": "MSU",
+      "exchange": "HSTC",
+      "session_date": "2026-10-19",
+      "close": "23990"
+    },
+    {
+      "symbol": "MSU",
+      "exchange": "HSTC",
+      "session_date": "2026-10-20",
+      "close": "23350"
+    },
+    {
+      "symbol": "MSU",
+      "exchange": "HSTC",
+      "session_date": "2026-10-21",
+      "close": "24170"
+    },
+    {
+      "symbol": "MSU",
+      "exchange": "HSTC",
+      "session_date": "2026-10-22",
+      "close": "24500"
+    },
+    {
+      "symbol": "MSU",
+      "exchange": "HSTC",
+      "session_date": "2026-10-23",
+      "close": "24530"
+    }
+  ]
+}

@@ -60,22 +60,31 @@ def _name_taken() -> ApiError:
     return ApiError(409, "portfolio_name_taken", "Bạn đã có danh mục với tên này.")
 
 
+def default_base_currency(db: Session, *, user_id: uuid.UUID) -> str:
+    """D-V2-01: tài khoản chưa có danh mục nào thì VND; đã có danh mục v1 thì USD (không đổi hành vi client cũ)."""
+    has_portfolio = db.scalar(select(Portfolio.id).where(Portfolio.user_id == user_id).limit(1)) is not None
+    return "USD" if has_portfolio else "VND"
+
+
 def create_portfolio(
     db: Session,
     *,
     user_id: uuid.UUID,
     name: str,
     description: str | None,
+    base_currency: str = "USD",
+    kind: str = "real",
     now: datetime,
     ip_address: str | None,
     request_id: str | None,
 ) -> Portfolio:
     portfolio = Portfolio(
+        kind=kind,
         id=uuid.uuid4(),
         user_id=user_id,
         name=name,
         description=description,
-        base_currency="USD",
+        base_currency=base_currency,
         last_sequence=0,
         created_at=now,
         updated_at=now,

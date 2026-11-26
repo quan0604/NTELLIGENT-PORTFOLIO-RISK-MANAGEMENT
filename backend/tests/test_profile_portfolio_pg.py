@@ -136,7 +136,7 @@ def test_create_list_get_patch_portfolio(new_client: Callable[..., TestClient]) 
     token = register_and_login(client, EMAIL_A, PASSWORD_A)
     created = client.post(
         "/api/v1/portfolios",
-        json={"name": "  Danh mục dài hạn  ", "description": "Cổ phiếu và ETF"},
+        json={"name": "  Danh mục dài hạn  ", "description": "Cổ phiếu và ETF", "base_currency": "USD"},
         headers=csrf_headers(token),
     )
     assert created.status_code == 201

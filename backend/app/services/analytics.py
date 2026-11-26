@@ -49,7 +49,7 @@ from app.schemas.analytics import (
 )
 from app.services import transactions as transaction_service
 from app.services.calendar import CalendarRangeError, new_york_today, xnys_sessions_through
-from app.services.prices import PriceRow, latest_price_session, last_sync_run, load_prices, sources_at
+from app.services.prices import PriceRow, latest_price_session, last_sync_run, load_asset_prices, sources_at
 
 PERIODS = ("1M", "3M", "6M", "YTD", "1Y", "ALL")
 PERIOD_MONTHS = {"1M": 1, "3M": 3, "6M": 6, "1Y": 12}
@@ -168,6 +168,7 @@ def _ledger(db: Session, portfolio_id: uuid.UUID) -> list[dict[str, Any]]:
             "trade_date": row.trade_date,
             "sequence": row.sequence,
             "type": row.type,
+            "asset_id": row.asset_id,
             "symbol": symbol,
             "quantity": row.quantity,
             "price": row.price,
@@ -182,14 +183,32 @@ def _symbols(ledger: list[dict[str, Any]]) -> set[str]:
     return {row["symbol"] for row in ledger if row["symbol"] is not None}
 
 
+def _held_asset_ids(ledger: list[dict[str, Any]]) -> set[int]:
+    return {row["asset_id"] for row in ledger if row["asset_id"] is not None}
+
+
+def _held_prices(db: Session, ledger: list[dict[str, Any]], start: date, end: date) -> list[PriceRow]:
+    """Giá của đúng các tài sản đã giữ, lọc theo asset_id (V2B1-QAC-2 F1).
+
+    Đường v1 chỉ chạy khi mỗi mã trong sổ là một tài sản (xem analytics_v2.uses_v2_read), nên khóa theo symbol vẫn
+    duy nhất. Tài sản cùng symbol ở sàn khác mà danh mục không giữ không được đọc, nên không gây duplicate_price_key.
+    """
+    return [
+        PriceRow(symbol=row.symbol, session_date=row.session_date, close=row.close, source=row.source, is_simulated=row.is_simulated)
+        for row in load_asset_prices(db, _held_asset_ids(ledger), start, end)
+    ]
+
+
 def _first_trade_date(ledger: list[dict[str, Any]]) -> date | None:
     return ledger[0]["trade_date"] if ledger else None
 
 
-def _asset_metadata(db: Session, symbols: set[str]) -> dict[str, dict[str, Any]]:
-    if not symbols:
+def _asset_metadata(db: Session, ledger: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Metadata của đúng các tài sản đã giữ (theo asset_id), không theo symbol (V2B1-QAC-2 F1)."""
+    asset_ids = _held_asset_ids(ledger)
+    if not asset_ids:
         return {}
-    rows = db.execute(select(Asset.symbol, Asset.asset_type, Asset.sector).where(Asset.symbol.in_(symbols))).all()
+    rows = db.execute(select(Asset.symbol, Asset.asset_type, Asset.sector).where(Asset.id.in_(asset_ids))).all()
     return {row.symbol: {"asset_type": row.asset_type, "sector": row.sector} for row in rows}
 
 
@@ -269,7 +288,7 @@ def valuation(db: Session, *, portfolio: Portfolio, as_of: str | None, now: date
     day = resolve_as_of(db, as_of, now=now)
     ledger = _ledger(db, portfolio.id)
     sessions = _sessions_through(day, now)
-    rows = load_prices(db, _symbols(ledger), day, day)
+    rows = _held_prices(db, ledger, day, day)
     index = _price_index(rows)
     result = _engine_call(
         calculate_valuation,
@@ -349,7 +368,7 @@ def performance_window(
     sessions = _sessions_through(day, now)
     start = effective_start(period_code, day, _first_trade_date(ledger))
     baseline_day = _previous_session(sessions, start)
-    rows = load_prices(db, _symbols(ledger), baseline_day or start, day)
+    rows = _held_prices(db, ledger, baseline_day or start, day)
     index = _price_index(rows)
     engine_prices = _engine_prices(rows)
 
@@ -455,15 +474,14 @@ def allocation(db: Session, *, portfolio: Portfolio, dimension: str, as_of: str 
     day = resolve_as_of(db, as_of, now=now)
     ledger = _ledger(db, portfolio.id)
     sessions = _sessions_through(day, now)
-    symbols = _symbols(ledger)
-    rows = load_prices(db, symbols, day, day)
+    rows = _held_prices(db, ledger, day, day)
     index = _price_index(rows)
     result = _engine_call(
         calculate_allocation,
         transactions=ledger,
         xnys_sessions=sessions,
         prices=_engine_prices(rows),
-        assets=_asset_metadata(db, symbols),
+        assets=_asset_metadata(db, ledger),
         as_of=day,
     )
 

@@ -54,7 +54,7 @@ def client_a(new_client: Callable[..., TestClient], seeded: None) -> tuple[TestC
 @pytest.fixture
 def portfolio(client_a: tuple[TestClient, str]) -> str:
     client, token = client_a
-    created = client.post("/api/v1/portfolios", json={"name": "Danh mục chính"}, headers=csrf_headers(token))
+    created = client.post("/api/v1/portfolios", json={"name": "Danh mục chính", "base_currency": "USD"}, headers=csrf_headers(token))
     assert created.status_code == 201, created.text
     return str(created.json()["id"])
 
@@ -413,7 +413,7 @@ def test_new_york_today_drives_in_future_and_default_as_of(
     clock.now = datetime(2026, 10, 20, 2, 0, tzinfo=UTC)
     client = new_client()
     token = register_and_login(client, EMAIL_A, PASSWORD_A)
-    created = client.post("/api/v1/portfolios", json={"name": "NY"}, headers=csrf_headers(token))
+    created = client.post("/api/v1/portfolios", json={"name": "NY", "base_currency": "USD"}, headers=csrf_headers(token))
     pid = str(created.json()["id"])
     assert _post(client, pid, token, {"type": "deposit", "trade_date": "2026-10-19", "amount": "1.00"}).status_code == 201
     tomorrow = _post(client, pid, token, {"type": "deposit", "trade_date": "2026-10-20", "amount": "1.00"})

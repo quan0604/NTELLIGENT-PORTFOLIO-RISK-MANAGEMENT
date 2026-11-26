@@ -30,7 +30,10 @@ from tests.conftest import (
 pytestmark = pytest.mark.postgres
 
 CORE_TABLES = {"users", "sessions", "risk_profiles", "portfolios", "audit_logs"}
-ALL_TABLES = CORE_TABLES | {"assets", "transactions", "price_sync_runs", "price_history", "login_attempts"}
+ALL_TABLES = CORE_TABLES | {
+    "assets", "transactions", "price_sync_runs", "price_history", "login_attempts",
+    "exchanges", "trading_calendars", "fee_schedules", "fx_rates",
+}
 
 
 @pytest.fixture
@@ -90,10 +93,15 @@ def test_login_attempts_migration_single_head_and_downgrade(
         indexes = {idx["name"] for idx in inspect(conn).get_indexes("login_attempts")}
     assert columns == {"key_hash", "failed_count", "locked_until", "updated_at"}
     assert "ix_login_attempts_updated_at" in indexes
-    assert ScriptDirectory.from_config(cfg).get_heads() == ["0005_login_attempts"]
+    assert ScriptDirectory.from_config(cfg).get_heads() == ["0006_1_mic_placeholder_check"]
     with engine.connect() as conn:  # type: ignore[attr-defined]
         cfg = _alembic_config()
         cfg.attributes["connection"] = conn
+        # 0006 nằm trên login_attempts: lùi về 0005 trước, rồi mới kiểm lùi 0005.
+        command.downgrade(cfg, "0005")
+        conn.commit()
+        assert "exchanges" not in _tables(engine)
+        assert "login_attempts" in _tables(engine)
         command.downgrade(cfg, "-1")
         conn.commit()
         assert "login_attempts" not in _tables(engine)

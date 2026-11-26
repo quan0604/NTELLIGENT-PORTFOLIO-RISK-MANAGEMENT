@@ -1030,7 +1030,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          $ref: '#/components/responses/ValidationError'
+          $ref: '#/components/responses/MissingFxValidationError'
       x-v2: true
   /api/v1/portfolios/{portfolio_id}/valuation:
     parameters:
@@ -1237,7 +1237,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          $ref: '#/components/responses/ValidationError'
+          $ref: '#/components/responses/MissingFxValidationError'
       x-v2: true
   /api/v1/portfolios/{portfolio_id}/performance:
     parameters:
@@ -1530,7 +1530,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          $ref: '#/components/responses/ValidationError'
+          $ref: '#/components/responses/MissingFxValidationError'
       x-v2: true
   /api/v1/portfolios/{portfolio_id}/allocation:
     parameters:
@@ -1725,7 +1725,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          $ref: '#/components/responses/ValidationError'
+          $ref: '#/components/responses/MissingFxValidationError'
       x-v2: true
   /api/v1/portfolios/{portfolio_id}/risk:
     parameters:
@@ -1966,7 +1966,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          $ref: '#/components/responses/ValidationError'
+          $ref: '#/components/responses/MissingFxValidationError'
       x-v2: true
   /api/v1/prices/status:
     get:
@@ -2384,6 +2384,8 @@ paths:
 
         - `symbols` rỗng hoặc bỏ qua thì đồng bộ mọi tài sản đang hoạt động. Tối đa 50 mã mỗi lần, vượt thì 422 `out_of_range` ở `symbols`. Mã không có trong danh mục thì 422 `unknown_symbol`. Mã trùng thì 422 với `field: symbols` và `code: duplicate`.
 
+        - **Mã mơ hồ (V2B1-IMP-4).** Một mã có nhiều tài sản đang hoạt động ở các sàn khác nhau (ví dụ AAPL ở XNYS và XNAS) không chọn được sàn khi chỉ có `symbols` mã. Yêu cầu bị từ chối 422 `ambiguous_symbol` ở `symbols` khi: (a) `symbols` liệt kê mã như vậy; hoặc (b) `symbols` rỗng hoặc bỏ qua và phạm vi mặc định (mọi tài sản đang hoạt động) chứa mã như vậy. Với (b), mã mơ hồ làm cả lượt bị từ chối, không chỉ bỏ qua mã đó. Khi bị từ chối: không tạo `price_sync_runs`, không ghi `price_history`. Muốn đồng bộ phần còn lại, gửi `symbols` chỉ gồm các mã duy nhất. Chọn sàn qua request là việc backlog, chưa có trong hợp đồng này.
+
         - `start` và `end` là ngày phiên `YYYY-MM-DD`. **Mặc định:** `end` bỏ qua thì là `expected_session_date` của `/prices/status`; `start` bỏ qua thì là ngày sau phiên đã có giá mới nhất của từng mã, hoặc một năm trước `end` với mã chưa có giá nào. Khi cả `start` và `end` đều bỏ qua, `requested_start` và `requested_end` của lần chạy là `null` (khoảng mặc định theo từng mã). Chỉ cho một trong hai thì trả 422 `required` ở trường còn thiếu, vì khoảng riêng lẻ không xác định được cho mọi mã.
 
         - `start` và `end` phải là phiên XNYS. Ngày không phải phiên trả 422 `not_xnys_session` ở trường tương ứng (`start` hoặc `end`).
@@ -2414,7 +2416,7 @@ paths:
               properties:
                 symbols:
                   type: array
-                  description: Rỗng hoặc bỏ qua thì đồng bộ mọi tài sản đang hoạt động. Tối đa 50 mã.
+                  description: 'Rỗng hoặc bỏ qua thì đồng bộ mọi tài sản đang hoạt động; khi đó một mã có nhiều tài sản đang hoạt động trong phạm vi làm cả yêu cầu trả 422 `ambiguous_symbol`. Tối đa 50 mã.'
                   maxItems: 50
                   items:
                     type: string
@@ -2480,6 +2482,8 @@ paths:
 
             `not_xnys_session` ở đúng trường đó. Các mã lỗi khác của trường `symbols`, `start`, `end` xem `ValidationError`.
 
+            Mã `ambiguous_symbol` (V2B1-IMP-4): `error.code` là `ambiguous_symbol`, `details` có một mục cho mỗi mã mơ hồ với `field: symbols` và `code: ambiguous_symbol`. Xảy ra khi `symbols` chứa mã có nhiều tài sản đang hoạt động, hoặc khi `symbols` rỗng/bỏ qua và phạm vi mặc định chứa mã như vậy. Không tạo lượt và không ghi giá.
+
             '
           content:
             application/json:
@@ -2515,7 +2519,8 @@ paths:
       - markets
       operationId: listExchanges
       summary: Danh sách sàn
-      x-status: planned
+      x-status: implemented
+      x-runtime-note: "Runtime: GET /api/v1/exchanges (app/api/v1/markets.py). Đọc sàn thật, bỏ dòng placeholder của mã v1."
       x-task: T26
       x-v2: true
       security:
@@ -2539,7 +2544,8 @@ paths:
       - markets
       operationId: listExchangeSessions
       summary: Ngày phiên trong khoảng
-      x-status: planned
+      x-status: implemented
+      x-runtime-note: "Runtime: GET /api/v1/exchanges/{mic}/sessions. Mặc định 30 ngày gần nhất; tối đa 366 ngày; 404 nếu sàn không có."
       x-task: T26
       x-v2: true
       security:
@@ -2579,7 +2585,8 @@ paths:
       - markets
       operationId: listFeeSchedules
       summary: Biểu phí theo sàn
-      x-status: planned
+      x-status: implemented
+      x-runtime-note: "Runtime: GET /api/v1/fee-schedules. Lọc theo sàn; dữ liệu demo có is_simulated=true."
       x-task: T26
       x-v2: true
       security:
@@ -2609,7 +2616,8 @@ paths:
       - markets
       operationId: listFxRates
       summary: Chuỗi tỷ giá
-      x-status: planned
+      x-status: implemented
+      x-runtime-note: "Runtime: GET /api/v1/fx-rates. Chỉ USD và VND; lưu một chiều, nghịch đảo tính khi dùng."
       x-task: T26
       x-v2: true
       security:
@@ -2654,7 +2662,8 @@ paths:
       - markets
       operationId: adminSyncFx
       summary: Đồng bộ tỷ giá một lượt
-      x-status: planned
+      x-status: implemented
+      x-runtime-note: "Runtime: POST /api/v1/admin/fx-sync (CSRF, quyền admin). Nguồn fixture mô phỏng; 409 khi đang có lượt khác."
       x-task: T26
       x-v2: true
       security:
@@ -4457,6 +4466,26 @@ components:
                 code: required
                 message: Tên danh mục là bắt buộc.
               request_id: req_01JCAAAAB6
+    MissingFxValidationError:
+      description: Dữ liệu không hợp lệ, hoặc sổ không dựng được vì thiếu tỷ giá lịch sử. Với `missing_fx`, `details[0]` có `base`, `quote`, `date` là cặp tiền và ngày thiếu. Dữ liệu đã lưu không đổi.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          x-v2-schema: '#/components/schemas/ErrorV2'
+          x-runtime-v1-schema: '#/components/schemas/Error'
+          example:
+            error:
+              code: validation_error
+              message: Dữ liệu không hợp lệ.
+              details:
+              - field: as_of
+                code: missing_fx
+                message: Thiếu tỷ giá USD/VND ngày 2026-09-01 trong phạm vi 5 ngày lịch.
+                base: USD
+                quote: VND
+                date: '2026-09-01'
+              request_id: req_01JMISSINGFX
   schemas:
     Decimal:
       type: string
@@ -4696,7 +4725,32 @@ components:
             - VND
             - null
             description: 'Với `insufficient_cash`, đồng tiền bị âm; đơn vị của `shortfall` theo đúng đồng tiền này. Với `insufficient_quantity`, luôn là null. Runtime v1 chưa trả trường này.'
+          base:
+            type: string
+            enum:
+            - USD
+            - VND
+            description: 'Với `missing_fx`, đồng tiền gốc của cặp thiếu tỷ giá.'
+          quote:
+            type: string
+            enum:
+            - USD
+            - VND
+            description: 'Với `missing_fx`, đồng tiền định giá của cặp thiếu tỷ giá.'
+          date:
+            type: string
+            format: date
+            description: 'Với `missing_fx`, ngày thiếu tỷ giá (trong phạm vi 5 ngày lịch).'
         allOf:
+        - if:
+            properties:
+              code:
+                const: missing_fx
+          then:
+            required:
+            - base
+            - quote
+            - date
         - if:
             properties:
               code:
@@ -5418,9 +5472,11 @@ components:
           - HSTC
           - XHNX
           - XNYS
+          - XNAS
+          - ARCX
           - NASDAQ
           - NYSE Arca
-          description: MIC của sàn niêm yết.
+          description: 'MIC của sàn niêm yết. `XNAS` và `ARCX` là MIC đang phát trong payload holdings v2. `NASDAQ` và `NYSE Arca` là giá trị tương thích cho dữ liệu nâng cấp từ v1 (không phải MIC): assets.exchange ghi bằng tên sàn trước khi seed đổi sang MIC (mã seed AAPL, MSFT là `NASDAQ`; có mã ghi `NYSE Arca`). Migration 0006 giữ tên đó thành dòng placeholder Legacy, nên holdings v2 vẫn phát đúng giá trị đã lưu. Dữ liệu mới không ghi hai giá trị này; dự kiến bỏ khi dữ liệu v1 được chuyển sang MIC.'
         settlement_date:
           type:
           - string
@@ -5703,11 +5759,17 @@ components:
           - 'null'
           format: date
         market_value:
-          $ref: '#/components/schemas/MoneyOrNull'
+          $ref: '#/components/schemas/MoneyV2OrNull'
+          description: 'Giá trị vị thế theo tiền cơ sở của danh mục (V2B1-IMP-5 F2, DO duyệt): USD 2 chữ số thập phân, VND 0 chữ số thập phân. `null` khi thiếu giá hoặc tỷ giá.'
         cost_basis:
-          $ref: '#/components/schemas/Money'
+          $ref: '#/components/schemas/MoneyV2'
+          description: 'Giá vốn vị thế theo tiền cơ sở của danh mục (V2B1-IMP-5 F2, DO duyệt): USD 2 chữ số, VND 0 chữ số. Đường v1 USD vẫn cho chuỗi hai chữ số.'
         unrealized_pnl:
-          $ref: '#/components/schemas/MoneyOrNull'
+          $ref: '#/components/schemas/MoneyV2OrNull'
+          description: 'Lãi/lỗ chưa thực hiện theo tiền cơ sở (V2B1-IMP-5 F2, DO duyệt): USD 2 chữ số, VND 0 chữ số. `null` khi thiếu giá hoặc tỷ giá.'
+        exchange:
+          type: string
+          description: 'Hợp đồng v2 (V2B1-IMP-4, DO duyệt): MIC của sàn niêm yết của vị thế, lấy từ tài sản đã lưu. Tùy chọn, chỉ có ở /valuation đường v2; đường v1 không trả trường này. Hai vị thế cùng symbol khác nhau nhờ trường này.'
     Valuation:
       type: object
       required:

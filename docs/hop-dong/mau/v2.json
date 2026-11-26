@@ -1914,6 +1914,56 @@
       }
     },
     {
+      "name": "getValuation · FX-3 vị thế VND (F2)",
+      "operationId": "getValuation",
+      "status": 200,
+      "response": {
+        "portfolio_id": "portfolio-fx3",
+        "currency": "VND",
+        "base_currency": "VND",
+        "as_of": "2026-11-03",
+        "calendar": "union",
+        "primary_exchange": null,
+        "data_status": "ok",
+        "data_reason": null,
+        "price_source": "fixture",
+        "is_simulated": true,
+        "nav": "271950000",
+        "cash": "0",
+        "cash_by_currency": [
+          {
+            "currency": "USD",
+            "amount": "5000.00",
+            "amount_base": "129500000"
+          }
+        ],
+        "cash_total_base": "129500000",
+        "positions_value": "142450000",
+        "realized_pnl": "0",
+        "unrealized_pnl": "17950000",
+        "unrealized_price_gain_base": "12950000",
+        "unrealized_fx_gain_base": "2500000",
+        "positions": [
+          {
+            "symbol": "XYZ",
+            "currency": "USD",
+            "exchange": "XNYS",
+            "quantity": "50",
+            "price": "110",
+            "price_date": "2026-11-03",
+            "market_value": "142450000",
+            "cost_basis": "127000000",
+            "unrealized_pnl": "15450000"
+          }
+        ],
+        "missing_prices": [],
+        "missing_prices_total": 0,
+        "missing_fx": [],
+        "carry_forward": [],
+        "cash_fx_gain_base": "2500000"
+      }
+    },
+    {
       "name": "uploadImport · FX-4",
       "operationId": "uploadImport",
       "status": 202,

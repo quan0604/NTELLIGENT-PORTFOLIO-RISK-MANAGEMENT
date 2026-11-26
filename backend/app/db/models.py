@@ -2,13 +2,14 @@
 - Revision 0001: users, sessions, risk_profiles, portfolios, audit_logs.
 - Revision 0002 (T08): assets, transactions.
 - Revision 0003 (T06): price_sync_runs, price_history.
+- Revision 0006 (T26): exchanges, trading_calendars, fee_schedules, fx_rates và cột mới của bảng trên.
 Migration phải khớp với các mô hình này (test compare_metadata kiểm tra).
 """
 
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, time
 from decimal import Decimal
 from typing import Any
 
@@ -27,6 +28,7 @@ from sqlalchemy import (
     SmallInteger,
     String,
     Text,
+    Time,
     UniqueConstraint,
     text,
 )
@@ -121,7 +123,8 @@ class RiskProfile(Base):
 class Portfolio(Base):
     __tablename__ = "portfolios"
     __table_args__ = (
-        CheckConstraint("base_currency = 'USD'", name="ck_portfolios_base_currency"),
+        CheckConstraint("base_currency IN ('USD', 'VND')", name="ck_portfolios_base_currency"),
+        CheckConstraint("kind IN ('real', 'paper')", name="ck_portfolios_kind"),
         CheckConstraint("last_sequence >= 0", name="ck_portfolios_last_sequence_nonneg"),
         Index("uq_portfolios_user_lower_name", "user_id", text("lower(name)"), unique=True),
     )
@@ -134,6 +137,8 @@ class Portfolio(Base):
     description: Mapped[str | None] = mapped_column(String(500), nullable=True)
     base_currency: Mapped[str] = mapped_column(CHAR(3), nullable=False, default="USD", server_default="USD")
     last_sequence: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    kind: Mapped[str] = mapped_column(Text, nullable=False, default="real", server_default="real")
+    paper_group_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(_TZ, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(_TZ, nullable=False)
 
@@ -163,10 +168,11 @@ class Asset(Base):
 
     __tablename__ = "assets"
     __table_args__ = (
-        UniqueConstraint("symbol", name="uq_assets_symbol"),
+        UniqueConstraint("symbol", "exchange", name="uq_assets_symbol_exchange"),
         CheckConstraint("symbol = upper(symbol)", name="ck_assets_symbol_upper"),
-        CheckConstraint("asset_type IN ('stock', 'etf', 'gold_etf')", name="ck_assets_asset_type"),
-        CheckConstraint("currency = 'USD'", name="ck_assets_currency"),
+        CheckConstraint("asset_type IN ('stock', 'etf', 'gold_etf', 'index')", name="ck_assets_asset_type"),
+        CheckConstraint("currency IN ('USD', 'VND')", name="ck_assets_currency"),
+        CheckConstraint("lot_size > 0", name="ck_assets_lot_size_positive"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -175,8 +181,10 @@ class Asset(Base):
     asset_type: Mapped[str] = mapped_column(Text, nullable=False)
     sector: Mapped[str | None] = mapped_column(Text, nullable=True)
     currency: Mapped[str] = mapped_column(CHAR(3), nullable=False, default="USD", server_default="USD")
-    exchange: Mapped[str] = mapped_column(Text, nullable=False)
+    exchange: Mapped[str] = mapped_column(Text, ForeignKey("exchanges.mic", ondelete="RESTRICT"), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
+    lot_size: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    tick_rule_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
 
 class Transaction(Base):
@@ -195,8 +203,14 @@ class Transaction(Base):
         Index("ix_transactions_portfolio_trade_date_sequence", "portfolio_id", "trade_date", "sequence"),
         CheckConstraint("sequence >= 1", name="ck_transactions_sequence_positive"),
         CheckConstraint(
-            "type IN ('deposit', 'withdrawal', 'buy', 'sell', 'fee', 'dividend')",
+            "type IN ('deposit', 'withdrawal', 'buy', 'sell', 'fee', 'dividend', 'stock_dividend', 'fx_exchange')",
             name="ck_transactions_type",
+        ),
+        CheckConstraint("currency IN ('USD', 'VND')", name="ck_transactions_currency"),
+        CheckConstraint("source IN ('manual', 'import', 'paper')", name="ck_transactions_source"),
+        CheckConstraint("tax >= 0", name="ck_transactions_tax_nonneg"),
+        CheckConstraint(
+            "fx_to_currency IS NULL OR fx_to_currency IN ('USD', 'VND')", name="ck_transactions_fx_to_currency"
         ),
         CheckConstraint(
             "idempotency_key IS NULL OR idempotency_key ~ '^[A-Za-z0-9_-]{8,64}$'",
@@ -208,10 +222,17 @@ class Transaction(Base):
         ),
         CheckConstraint(
             "(type IN ('deposit', 'withdrawal', 'fee') AND amount > 0 AND asset_id IS NULL "
-            "AND quantity IS NULL AND price IS NULL AND fee = 0) "
+            "AND quantity IS NULL AND price IS NULL AND fee = 0 AND tax = 0 "
+            "AND fx_rate IS NULL AND fx_to_currency IS NULL AND fx_to_amount IS NULL) "
             "OR (type IN ('buy', 'sell') AND asset_id IS NOT NULL AND quantity > 0 AND price > 0 "
-            "AND fee >= 0 AND amount IS NULL) "
-            "OR (type = 'dividend' AND amount > 0 AND quantity IS NULL AND price IS NULL AND fee = 0)",
+            "AND fee >= 0 AND amount IS NULL AND fx_rate IS NULL AND fx_to_currency IS NULL AND fx_to_amount IS NULL) "
+            "OR (type = 'dividend' AND amount > 0 AND quantity IS NULL AND price IS NULL AND fee = 0 AND tax = 0 "
+            "AND fx_rate IS NULL AND fx_to_currency IS NULL AND fx_to_amount IS NULL) "
+            "OR (type = 'stock_dividend' AND asset_id IS NOT NULL AND quantity > 0 AND price IS NULL "
+            "AND amount IS NULL AND fee = 0 AND tax = 0 AND fx_rate IS NULL AND fx_to_currency IS NULL AND fx_to_amount IS NULL) "
+            "OR (type = 'fx_exchange' AND amount > 0 AND asset_id IS NULL AND quantity IS NULL AND price IS NULL "
+            "AND fee >= 0 AND tax = 0 AND fx_rate > 0 AND fx_to_currency IS NOT NULL AND fx_to_amount > 0 "
+            "AND fx_to_currency <> currency)",
             name="ck_transactions_type_rules",
         ),
     )
@@ -237,6 +258,13 @@ class Transaction(Base):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
     created_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+    currency: Mapped[str] = mapped_column(CHAR(3), nullable=False, default="USD", server_default="USD")
+    fx_rate: Mapped[Decimal | None] = mapped_column(Numeric(24, 8), nullable=True)
+    tax: Mapped[Decimal] = mapped_column(Numeric(24, 8), nullable=False, default=Decimal("0"), server_default="0")
+    fx_to_currency: Mapped[str | None] = mapped_column(CHAR(3), nullable=True)
+    fx_to_amount: Mapped[Decimal | None] = mapped_column(Numeric(24, 8), nullable=True)
+    import_batch_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    source: Mapped[str] = mapped_column(Text, nullable=False, default="manual", server_default="manual")
 
 
 class PriceSyncRun(Base):
@@ -300,6 +328,7 @@ class PriceHistory(Base):
         CheckConstraint("close > 0", name="ck_price_history_close_positive"),
         CheckConstraint("source IN ('csv', 'twelvedata', 'fixture')", name="ck_price_history_source"),
         CheckConstraint("source <> 'fixture' OR is_simulated", name="ck_price_history_fixture_simulated"),
+        CheckConstraint("currency IN ('USD', 'VND')", name="ck_price_history_currency"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -314,6 +343,81 @@ class PriceHistory(Base):
         UUID(as_uuid=True), ForeignKey("price_sync_runs.id", ondelete="SET NULL"), nullable=True
     )
     updated_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+    currency: Mapped[str] = mapped_column(CHAR(3), nullable=False, default="USD", server_default="USD")
+
+
+class Exchange(Base):
+    """Sàn niêm yết (T26, migration 0006). Khóa là MIC theo ISO 10383: XSTC = HOSE, HSTC = HNX/UPCoM."""
+
+    __tablename__ = "exchanges"
+    __table_args__ = (
+        CheckConstraint("is_legacy_placeholder OR mic = upper(mic)", name="ck_exchanges_mic_upper"),
+        CheckConstraint("currency IN ('USD', 'VND')", name="ck_exchanges_currency"),
+        CheckConstraint("default_lot_size > 0", name="ck_exchanges_lot_size_positive"),
+    )
+
+    mic: Mapped[str] = mapped_column(Text, primary_key=True)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    country: Mapped[str] = mapped_column(CHAR(2), nullable=False)
+    timezone: Mapped[str] = mapped_column(Text, nullable=False)
+    currency: Mapped[str] = mapped_column(CHAR(3), nullable=False)
+    calendar_id: Mapped[str] = mapped_column(Text, nullable=False)
+    close_time: Mapped[time] = mapped_column(Time, nullable=False)
+    default_lot_size: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    is_legacy_placeholder: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    is_simulated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+
+
+class TradingCalendar(Base):
+    """Ngày phiên theo lịch (T26). Khóa là (calendar_id, session_date)."""
+
+    __tablename__ = "trading_calendars"
+
+    calendar_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    session_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    is_half_day: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+
+
+class FeeSchedule(Base):
+    """Biểu phí theo sàn và công ty chứng khoán, có hiệu lực theo ngày (T26)."""
+
+    __tablename__ = "fee_schedules"
+    __table_args__ = (
+        UniqueConstraint("exchange_mic", "broker_code", "effective_from", name="uq_fee_schedules_effective"),
+        CheckConstraint("buy_fee_rate >= 0 AND sell_fee_rate >= 0", name="ck_fee_schedules_rates_nonneg"),
+        CheckConstraint("min_fee >= 0 AND sell_tax_rate >= 0", name="ck_fee_schedules_amounts_nonneg"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    exchange_mic: Mapped[str] = mapped_column(Text, ForeignKey("exchanges.mic", ondelete="RESTRICT"), nullable=False)
+    broker_code: Mapped[str] = mapped_column(Text, nullable=False)
+    buy_fee_rate: Mapped[Decimal] = mapped_column(Numeric(12, 8), nullable=False)
+    sell_fee_rate: Mapped[Decimal] = mapped_column(Numeric(12, 8), nullable=False)
+    min_fee: Mapped[Decimal] = mapped_column(Numeric(24, 8), nullable=False, default=Decimal("0"), server_default="0")
+    sell_tax_rate: Mapped[Decimal] = mapped_column(
+        Numeric(12, 8), nullable=False, default=Decimal("0"), server_default="0"
+    )
+    effective_from: Mapped[date] = mapped_column(Date, nullable=False)
+    is_simulated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
+
+
+class FxRate(Base):
+    """Tỷ giá cuối ngày, chỉ lưu một chiều gốc (T26). `rate` là số quote cho 1 base."""
+
+    __tablename__ = "fx_rates"
+    __table_args__ = (
+        CheckConstraint("base <> quote", name="ck_fx_rates_distinct"),
+        CheckConstraint("base IN ('USD', 'VND') AND quote IN ('USD', 'VND')", name="ck_fx_rates_currency"),
+        CheckConstraint("rate > 0", name="ck_fx_rates_rate_positive"),
+        CheckConstraint("source <> 'fixture' OR is_simulated", name="ck_fx_rates_fixture_simulated"),
+    )
+
+    base: Mapped[str] = mapped_column(CHAR(3), primary_key=True)
+    quote: Mapped[str] = mapped_column(CHAR(3), primary_key=True)
+    rate_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    rate: Mapped[Decimal] = mapped_column(Numeric(24, 8), nullable=False)
+    source: Mapped[str] = mapped_column(Text, nullable=False, default="fixture", server_default="fixture")
+    is_simulated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
 
 
 class LoginAttempt(Base):

@@ -268,7 +268,6 @@ def risk(
     # Sổ chưa có giao dịch đến as_of: hợp đồng quy định period.start = period.end = as_of.
     period_start = performance.as_of if no_transactions else performance.period_start
     period_out = PeriodOut(type=window.period_code, start=period_start, end=performance.period_end)
-    symbols_all = analytics_service.symbols_of(window.ledger)
 
     valuation = analytics_service.engine_call(
         calculate_valuation,
@@ -282,7 +281,7 @@ def risk(
         transactions=window.ledger,
         xnys_sessions=window.sessions,
         prices=price_rows,
-        assets=analytics_service.asset_metadata(db, symbols_all),
+        assets=analytics_service.asset_metadata(db, window.ledger),
         as_of=window.as_of,
     )
     metrics: RiskMetrics = calculate_risk_metrics(performance)
