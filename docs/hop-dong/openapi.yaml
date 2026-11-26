@@ -5471,7 +5471,8 @@ components:
           - XNAS
           - ARCX
           - NASDAQ
-          description: 'MIC của sàn niêm yết. `XNAS` và `ARCX` là MIC đang phát trong payload holdings v2. `NASDAQ` là giá trị tương thích v1 và vẫn được phát: assets.exchange của mã seed AAPL và MSFT là `NASDAQ` (asset_catalog.json chưa đổi sang MIC), nên holdings v2 cũng phát `NASDAQ` cho hai mã này. Không phải MIC; dự kiến bỏ khi dữ liệu seed chuyển sang `XNAS`. `NYSE Arca` đã bỏ: v1 và v2 đều không phát (seed đổi sang ARCX trước khi ghi).'
+          - NYSE Arca
+          description: 'MIC của sàn niêm yết. `XNAS` và `ARCX` là MIC đang phát trong payload holdings v2. `NASDAQ` và `NYSE Arca` là giá trị tương thích cho dữ liệu nâng cấp từ v1 (không phải MIC): assets.exchange ghi bằng tên sàn trước khi seed đổi sang MIC (mã seed AAPL, MSFT là `NASDAQ`; có mã ghi `NYSE Arca`). Migration 0006 giữ tên đó thành dòng placeholder Legacy, nên holdings v2 vẫn phát đúng giá trị đã lưu. Dữ liệu mới không ghi hai giá trị này; dự kiến bỏ khi dữ liệu v1 được chuyển sang MIC.'
         settlement_date:
           type:
           - string

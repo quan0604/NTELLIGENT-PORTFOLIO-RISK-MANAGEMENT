@@ -5,14 +5,17 @@ Cần PostgreSQL (DATABASE_URL_TEST). Dữ liệu v1 được nạp bằng SQL t
 
 from __future__ import annotations
 
+import json
 import uuid
 from collections.abc import Iterator
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+from typing import Any
 
 import pytest
 from alembic import command
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 from tests.conftest import (
     _alembic_config,
@@ -20,6 +23,7 @@ from tests.conftest import (
     drop_test_schema,
     make_schema_engine,
 )
+from tests.contract import assert_matches_contract
 
 pytestmark = pytest.mark.postgres
 
@@ -243,3 +247,118 @@ def test_downgrade_restores_v1_rows_and_refuses_when_v2_data_exists(schema_engin
         tables = set(conn.execute(text("SELECT tablename FROM pg_tables WHERE schemaname = current_schema()")).scalars())
     assert not {"exchanges", "fx_rates", "fee_schedules", "trading_calendars"} & tables
 
+
+class _Response:
+    """Phản hồi tối thiểu để kiểm assert_matches_contract trên payload dựng trực tiếp từ service."""
+
+    def __init__(self, status_code: int, payload: dict[str, Any]) -> None:
+        self.status_code = status_code
+        self._payload = payload
+        self.content = json.dumps(payload).encode("utf-8")
+        self.text = self.content.decode("utf-8")
+
+    def json(self) -> dict[str, Any]:
+        return self._payload
+
+
+def _seed_nyse_arca_v1(engine: object) -> dict[str, object]:
+    """Dữ liệu v1 trước 0006: mã SPY có sàn là tên hiển thị 'NYSE Arca' (chưa đổi sang MIC ARCX), một lệnh mua."""
+    user_id = uuid.uuid4()
+    portfolio_id = uuid.uuid4()
+    now = datetime(2026, 10, 15, tzinfo=timezone.utc)
+    with engine.begin() as conn:  # type: ignore[attr-defined]
+        conn.execute(
+            text(
+                "INSERT INTO users (id, email, password_hash, display_name, role, is_active, failed_login_count,"
+                " created_at, updated_at) VALUES (:id, 'arca@example.com', 'h', 'arca', 'user', true, 0, :now, :now)"
+            ),
+            {"id": user_id, "now": now},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO portfolios (id, user_id, name, base_currency, last_sequence, created_at, updated_at)"
+                " VALUES (:id, :uid, 'Danh mục NYSE Arca', 'USD', 2, :now, :now)"
+            ),
+            {"id": portfolio_id, "uid": user_id, "now": now},
+        )
+        asset_id = conn.execute(
+            text(
+                "INSERT INTO assets (symbol, name, asset_type, currency, exchange, is_active)"
+                " VALUES ('SPY', 'SPY', 'etf', 'USD', 'NYSE Arca', true) RETURNING id"
+            )
+        ).scalar_one()
+        conn.execute(
+            text(
+                "INSERT INTO transactions (id, portfolio_id, sequence, trade_date, type, amount, fee, created_by, created_at)"
+                " VALUES (:id, :pid, 1, '2026-10-13', 'deposit', 1000, 0, :uid, :now)"
+            ),
+            {"id": uuid.uuid4(), "pid": portfolio_id, "uid": user_id, "now": now},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO transactions (id, portfolio_id, sequence, trade_date, type, asset_id, quantity, price, fee,"
+                " created_by, created_at) VALUES (:id, :pid, 2, '2026-10-14', 'buy', :aid, 2, 100, 0, :uid, :now)"
+            ),
+            {"id": uuid.uuid4(), "pid": portfolio_id, "aid": asset_id, "uid": user_id, "now": now},
+        )
+    return {"user_id": user_id, "portfolio_id": portfolio_id}
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=IntegrityError,
+    reason=(
+        "Lỗi migration 0006 đã biết: exchanges.mic có CHECK mic = upper(mic), nên dòng placeholder 'NYSE Arca' "
+        "(tên sàn v1 có khoảng trắng) bị từ chối và nâng cấp dừng. Cần quyết định của Chủ dự án trước khi đổi "
+        "migration hoặc ràng buộc; xóa marker này khi đã sửa."
+    ),
+)
+def test_nyse_arca_v1_asset_holdings_after_upgrade_match_contract(schema_engine: object) -> None:
+    """Hồi quy: mã NYSE Arca có trước 0006. Sau nâng cấp, holdings v2 phát 'NYSE Arca' và khớp getHoldings."""
+    from app.db.models import Portfolio
+    from app.services import analytics_v2
+
+    engine = schema_engine
+    _migrate(engine, "0005_login_attempts")
+    seeded = _seed_nyse_arca_v1(engine)
+    _migrate(engine, "head")
+
+    day = datetime(2026, 10, 15, tzinfo=timezone.utc)
+    with engine.begin() as conn:  # type: ignore[attr-defined]
+        # Lịch XNYS cho các ngày dùng trong ca (dữ liệu lịch không nằm trong migration).
+        for session_day in ("2026-10-13", "2026-10-14", "2026-10-15", "2026-10-16"):
+            conn.execute(
+                text("INSERT INTO trading_calendars (calendar_id, session_date, is_half_day) VALUES ('XNYS', :d, false)"),
+                {"d": session_day},
+            )
+        # Đưa danh mục sang đường đa tiền tệ bằng fx_exchange USD→VND, có tỷ giá cho ngày chốt.
+        conn.execute(
+            text(
+                "INSERT INTO transactions (id, portfolio_id, sequence, trade_date, type, amount, fee, tax, currency,"
+                " fx_rate, fx_to_currency, fx_to_amount, created_by, created_at)"
+                " VALUES (:id, :pid, 3, '2026-10-15', 'fx_exchange', 100, 0, 0, 'USD', 25400, 'VND', 2540000, :uid, :now)"
+            ),
+            {"id": uuid.uuid4(), "pid": seeded["portfolio_id"], "uid": seeded["user_id"], "now": day},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO fx_rates (base, quote, rate_date, rate, source, is_simulated)"
+                " VALUES ('USD', 'VND', '2026-10-15', 25400, 'fixture', true)"
+            )
+        )
+        conn.execute(text("UPDATE portfolios SET last_sequence = 3 WHERE id = :pid"), {"pid": seeded["portfolio_id"]})
+
+    with engine.connect() as conn:  # type: ignore[attr-defined]
+        exchange_row = conn.execute(
+            text("SELECT is_legacy_placeholder FROM exchanges WHERE mic = 'NYSE Arca'")
+        ).scalar_one()
+    assert exchange_row is True, "mã sàn v1 'NYSE Arca' phải thành dòng placeholder Legacy sau 0006"
+
+    with Session(engine) as db:  # type: ignore[arg-type]
+        portfolio = db.get(Portfolio, seeded["portfolio_id"])
+        assert portfolio is not None
+        out = analytics_v2.holdings(db, portfolio=portfolio, as_of=date(2026, 10, 15), now=day)
+    payload = json.loads(out.model_dump_json())
+    assert payload["positions"], payload
+    assert payload["positions"][0]["exchange"] == "NYSE Arca"
+    assert_matches_contract("getHoldings", 200, _Response(200, payload))
