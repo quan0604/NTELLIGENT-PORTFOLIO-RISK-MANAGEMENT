@@ -33,6 +33,7 @@ CORE_TABLES = {"users", "sessions", "risk_profiles", "portfolios", "audit_logs"}
 ALL_TABLES = CORE_TABLES | {
     "assets", "transactions", "price_sync_runs", "price_history", "login_attempts",
     "exchanges", "trading_calendars", "fee_schedules", "fx_rates",
+    "import_templates", "import_batches", "watchlists", "watchlist_items", "benchmarks",
 }
 
 
@@ -93,7 +94,7 @@ def test_login_attempts_migration_single_head_and_downgrade(
         indexes = {idx["name"] for idx in inspect(conn).get_indexes("login_attempts")}
     assert columns == {"key_hash", "failed_count", "locked_until", "updated_at"}
     assert "ix_login_attempts_updated_at" in indexes
-    assert ScriptDirectory.from_config(cfg).get_heads() == ["0006_1_mic_placeholder_check"]
+    assert ScriptDirectory.from_config(cfg).get_heads() == ["0007_imports_watch_benchmarks"]
     with engine.connect() as conn:  # type: ignore[attr-defined]
         cfg = _alembic_config()
         cfg.attributes["connection"] = conn
