@@ -32,6 +32,7 @@ def _portfolio_out(portfolio: Portfolio, transaction_count: int = 0) -> Portfoli
         transaction_count=transaction_count,
         created_at=portfolio.created_at,
         updated_at=portfolio.updated_at,
+        kind=portfolio.kind,
     )
 
 
@@ -56,6 +57,7 @@ def create_portfolio(
         name=body.name,
         description=body.description,
         base_currency=body.base_currency or portfolio_service.default_base_currency(db, user_id=auth.user.id),
+        kind=body.kind,
         now=now,
         ip_address=client_ip(request),
         request_id=request_id_of(request),

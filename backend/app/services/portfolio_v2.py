@@ -226,12 +226,15 @@ def _engine_input_error(exc: MultiCcyInputError) -> ApiError:
     return ApiError(422, "validation_error", VALIDATION_MESSAGE, details=[field_detail(exc.field, exc.code, exc.message)])
 
 
-def _missing_fx_error(exc: MissingFxError) -> ApiError:
-    return _invalid(
-        "trade_date",
+def _missing_fx_error(exc: MissingFxError, *, field: str = "trade_date") -> ApiError:
+    """422 `missing_fx` theo cơ chế hiện có (validation_error + details). Kèm cặp tiền và ngày thiếu (DO chốt)."""
+    detail: dict[str, Any] = field_detail(
+        field,
         "missing_fx",
         f"Thiếu tỷ giá {exc.base}/{exc.quote} ngày {exc.trade_date.isoformat()} trong phạm vi 5 ngày lịch.",
     )
+    detail.update({"base": exc.base, "quote": exc.quote, "date": exc.trade_date.isoformat()})
+    return ApiError(422, "validation_error", VALIDATION_MESSAGE, details=[detail])
 
 
 def check_v1_write(db: Session, *, portfolio: Portfolio, row: Transaction, now: datetime) -> None:

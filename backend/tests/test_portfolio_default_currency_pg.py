@@ -18,7 +18,7 @@ from tests.helpers import csrf_headers, register_and_login
 
 pytestmark = pytest.mark.postgres
 
-V1_FIELDS = {"id", "name", "description", "base_currency", "transaction_count", "created_at", "updated_at"}
+V1_FIELDS = {"id", "name", "description", "base_currency", "transaction_count", "created_at", "updated_at", "kind"}
 
 
 @pytest.fixture

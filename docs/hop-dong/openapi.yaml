@@ -1030,7 +1030,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          $ref: '#/components/responses/ValidationError'
+          $ref: '#/components/responses/MissingFxValidationError'
       x-v2: true
   /api/v1/portfolios/{portfolio_id}/valuation:
     parameters:
@@ -1237,7 +1237,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          $ref: '#/components/responses/ValidationError'
+          $ref: '#/components/responses/MissingFxValidationError'
       x-v2: true
   /api/v1/portfolios/{portfolio_id}/performance:
     parameters:
@@ -1530,7 +1530,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          $ref: '#/components/responses/ValidationError'
+          $ref: '#/components/responses/MissingFxValidationError'
       x-v2: true
   /api/v1/portfolios/{portfolio_id}/allocation:
     parameters:
@@ -1725,7 +1725,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          $ref: '#/components/responses/ValidationError'
+          $ref: '#/components/responses/MissingFxValidationError'
       x-v2: true
   /api/v1/portfolios/{portfolio_id}/risk:
     parameters:
@@ -1966,7 +1966,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          $ref: '#/components/responses/ValidationError'
+          $ref: '#/components/responses/MissingFxValidationError'
       x-v2: true
   /api/v1/prices/status:
     get:
@@ -4462,6 +4462,26 @@ components:
                 code: required
                 message: Tên danh mục là bắt buộc.
               request_id: req_01JCAAAAB6
+    MissingFxValidationError:
+      description: Dữ liệu không hợp lệ, hoặc sổ không dựng được vì thiếu tỷ giá lịch sử. Với `missing_fx`, `details[0]` có `base`, `quote`, `date` là cặp tiền và ngày thiếu. Dữ liệu đã lưu không đổi.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          x-v2-schema: '#/components/schemas/ErrorV2'
+          x-runtime-v1-schema: '#/components/schemas/Error'
+          example:
+            error:
+              code: validation_error
+              message: Dữ liệu không hợp lệ.
+              details:
+              - field: as_of
+                code: missing_fx
+                message: Thiếu tỷ giá USD/VND ngày 2026-09-01 trong phạm vi 5 ngày lịch.
+                base: USD
+                quote: VND
+                date: '2026-09-01'
+              request_id: req_01JMISSINGFX
   schemas:
     Decimal:
       type: string
@@ -4701,7 +4721,32 @@ components:
             - VND
             - null
             description: 'Với `insufficient_cash`, đồng tiền bị âm; đơn vị của `shortfall` theo đúng đồng tiền này. Với `insufficient_quantity`, luôn là null. Runtime v1 chưa trả trường này.'
+          base:
+            type: string
+            enum:
+            - USD
+            - VND
+            description: 'Với `missing_fx`, đồng tiền gốc của cặp thiếu tỷ giá.'
+          quote:
+            type: string
+            enum:
+            - USD
+            - VND
+            description: 'Với `missing_fx`, đồng tiền định giá của cặp thiếu tỷ giá.'
+          date:
+            type: string
+            format: date
+            description: 'Với `missing_fx`, ngày thiếu tỷ giá (trong phạm vi 5 ngày lịch).'
         allOf:
+        - if:
+            properties:
+              code:
+                const: missing_fx
+          then:
+            required:
+            - base
+            - quote
+            - date
         - if:
             properties:
               code:
@@ -5423,9 +5468,10 @@ components:
           - HSTC
           - XHNX
           - XNYS
+          - XNAS
+          - ARCX
           - NASDAQ
-          - NYSE Arca
-          description: MIC của sàn niêm yết.
+          description: 'MIC của sàn niêm yết. `XNAS` và `ARCX` là MIC đang phát trong payload holdings v2. `NASDAQ` là giá trị tương thích v1 và vẫn được phát: assets.exchange của mã seed AAPL và MSFT là `NASDAQ` (asset_catalog.json chưa đổi sang MIC), nên holdings v2 cũng phát `NASDAQ` cho hai mã này. Không phải MIC; dự kiến bỏ khi dữ liệu seed chuyển sang `XNAS`. `NYSE Arca` đã bỏ: v1 và v2 đều không phát (seed đổi sang ARCX trước khi ghi).'
         settlement_date:
           type:
           - string

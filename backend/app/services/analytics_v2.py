@@ -18,6 +18,7 @@ Khác v1: giá tra theo symbol (kho giá T06), nên hai mã trùng symbol ở ha
 
 from __future__ import annotations
 
+import functools
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal, localcontext
@@ -29,7 +30,7 @@ from sqlalchemy.orm import Session
 
 from app.analytics import calculate_pearson, calculate_concentration, calculate_risk_metrics
 from app.analytics.fx_convert import MAX_STALE_DAYS, lookup
-from app.analytics.multicurrency import Book, Event, Listing, Valuation
+from app.analytics.multicurrency import Book, Event, Listing, MissingFxError, Valuation
 from app.analytics.performance import PerformanceMetric
 from app.db.models import Asset, Portfolio, Transaction
 from app.schemas.analytics import BaselineOut, CashOut, MetricOut, MissingPriceOut, PeriodOut, SeriesPointOut, WeightOut
@@ -294,6 +295,24 @@ def _cash_breakdown(ledger: _Ledger, value: Valuation, day: date) -> tuple[list[
     return rows, total
 
 
+def _missing_fx_422(fn: Any) -> Any:
+    """Phát lại sổ có thể gặp tỷ giá lịch sử thiếu (dữ liệu ghi trước kiểm tra ghi). Trả 422 missing_fx, không 500.
+
+    Dùng chung cho mọi API B1 đi qua đường phát lại sổ. Thiếu tỷ giá chỉ ở ngày định giá không đi vào đây:
+    đường đó vẫn trả 200 với data_status=missing_fx.
+    """
+
+    @functools.wraps(fn)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        try:
+            return fn(*args, **kwargs)
+        except MissingFxError as exc:
+            raise portfolio_v2._missing_fx_error(exc, field="as_of") from None
+
+    return wrapper
+
+
+@_missing_fx_422
 def valuation(db: Session, *, portfolio: Portfolio, as_of: str | None, now: datetime) -> ValuationV2Out:
     base = portfolio.base_currency
     day = analytics_service.resolve_as_of(db, as_of, now=now)
@@ -479,6 +498,7 @@ def _used_pairs(core: _Core) -> set[tuple[str, date]]:
     return used
 
 
+@_missing_fx_422
 def performance(db: Session, *, portfolio: Portfolio, period: str | None, as_of: str | None, now: datetime) -> PerformanceV2Out:
     core = _core(db, portfolio=portfolio, period=period, as_of=as_of, now=now)
     base = core.base
@@ -527,6 +547,7 @@ def performance(db: Session, *, portfolio: Portfolio, period: str | None, as_of:
 _LABELS = analytics_service.ASSET_TYPE_LABELS
 
 
+@_missing_fx_422
 def allocation(db: Session, *, portfolio: Portfolio, dimension: str, as_of: str | None, now: datetime) -> AllocationV2Out:
     dimension = analytics_service.check_dimension(dimension)
     base = portfolio.base_currency
@@ -617,6 +638,7 @@ def _group_values(ledger: _Ledger, value: Valuation, dimension: str) -> dict[str
 
 
 # ----------------------------------------------------------------- rủi ro
+@_missing_fx_422
 def risk(db: Session, *, portfolio: Portfolio, period: str | None, as_of: str | None, now: datetime) -> RiskAnalyticsOut:
     core = _core(db, portfolio=portfolio, period=period, as_of=as_of, now=now)
     ledger, day, base = core.ledger, core.day, core.base
@@ -749,6 +771,7 @@ def _max_drawdown(core: _Core) -> PerformanceMetric:
 
 
 # ----------------------------------------------------------------- holdings đa tiền tệ (sổ engine, không theo USD)
+@_missing_fx_422
 def holdings(db: Session, *, portfolio: Portfolio, as_of: date, now: datetime) -> HoldingsV2Out:
     """Vị thế tại ngày `as_of` (đã kiểm bởi validate_as_of ở route). Số liệu lấy từ sổ engine đa tiền tệ.
 

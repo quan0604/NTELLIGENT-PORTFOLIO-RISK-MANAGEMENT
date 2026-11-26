@@ -73,11 +73,13 @@ def create_portfolio(
     name: str,
     description: str | None,
     base_currency: str = "USD",
+    kind: str = "real",
     now: datetime,
     ip_address: str | None,
     request_id: str | None,
 ) -> Portfolio:
     portfolio = Portfolio(
+        kind=kind,
         id=uuid.uuid4(),
         user_id=user_id,
         name=name,
