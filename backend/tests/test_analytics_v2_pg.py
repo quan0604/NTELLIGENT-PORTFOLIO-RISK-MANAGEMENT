@@ -114,6 +114,9 @@ def test_valuation_d2_nav_and_pnl_split(client_a: tuple[TestClient, str], fx3: s
     body = _get(client_a, fx3, "valuation?as_of=" + D2).json()
     assert body["nav"] == "271950000"
     assert body["unrealized_pnl"] == "17950000"  # 12950000 giá + 2500000 FX vị thế + 2500000 FX tiền
+    # Hai trường cấp response (V2B1-IMP-4 D2): lãi giá và lãi FX trên vị thế, không gồm tiền mặt.
+    assert body["unrealized_price_gain_base"] == "12950000"
+    assert body["unrealized_fx_gain_base"] == "2500000"
     assert body["positions"][0]["symbol"] == "XYZ" and body["positions"][0]["currency"] == "USD"
     assert body["positions"][0]["market_value"] == "142450000"
 
@@ -122,7 +125,19 @@ def test_valuation_d8_is_missing_fx_with_no_nav(client_a: tuple[TestClient, str]
     body = _get(client_a, fx3, "valuation?as_of=" + D8).json()
     assert body["data_status"] == "missing_fx" and body["data_reason"] == "missing_fx"
     assert body["nav"] is None and body["cash_total_base"] is None
+    assert body["unrealized_price_gain_base"] is None and body["unrealized_fx_gain_base"] is None
     assert body["missing_fx"] == [{"base": "USD", "quote": "VND", "date": D8}]
+
+
+def test_valuation_gains_are_null_when_price_missing(client_a: tuple[TestClient, str], fx3: str, world: Session) -> None:
+    """Thiếu giá tại ngày chốt (tỷ giá còn đủ): hai trường lãi trả null, không đoán từ giá khác ngày."""
+    world.execute(text("DELETE FROM price_history WHERE session_date = :d"), {"d": date.fromisoformat(D2)})
+    world.commit()
+    body = _get(client_a, fx3, "valuation?as_of=" + D2).json()
+    assert body["data_status"] == "missing_prices"
+    assert body["missing_prices_total"] == 1
+    assert body["unrealized_price_gain_base"] is None and body["unrealized_fx_gain_base"] is None
+    assert body["positions"][0]["market_value"] is None
 
 
 # ----------------------------------------------------------------- hiệu suất: TWR chuỗi theo phiên
@@ -179,6 +194,7 @@ def test_usd_portfolio_stays_on_v1_path(client_a: tuple[TestClient, str], world:
     # Đường v1 không có các trường đa tiền tệ.
     assert body["currency"] == "USD"
     assert "cash_by_currency" not in body
+    assert "unrealized_price_gain_base" not in body and "unrealized_fx_gain_base" not in body
     assert body["nav"] == "1000.00"
 
 

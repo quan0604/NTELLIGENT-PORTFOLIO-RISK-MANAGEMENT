@@ -161,7 +161,7 @@ def get_holdings(
     ] = None,
 ) -> HoldingsOut:
     day = transaction_service.validate_as_of(as_of, now=now)
-    if analytics_v2.is_multicurrency(db, portfolio):
+    if analytics_v2.uses_v2_read(db, portfolio):
         # Đường đa tiền tệ (B1 V2): sổ engine theo tiền cơ sở; danh mục USD thuần giữ đường v1 bên dưới.
         return JSONResponse(analytics_v2.holdings(db, portfolio=portfolio, as_of=day, now=now).model_dump(mode="json"))
     return transaction_service.holdings(db, portfolio_id=portfolio.id, as_of=day, now=now)

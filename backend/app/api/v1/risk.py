@@ -42,6 +42,6 @@ def get_risk(
     as_of: AsOfQuery = None,
     period: Annotated[str | None, Query(description="1M, 3M, 6M, YTD, 1Y hoặc ALL (mặc định).")] = None,
 ) -> RiskAnalyticsOut:
-    if analytics_v2.is_multicurrency(db, portfolio):
+    if analytics_v2.uses_v2_read(db, portfolio):
         return analytics_v2.risk(db, portfolio=portfolio, period=period, as_of=as_of, now=now)
     return risk_service.risk(db, portfolio=portfolio, period=period, as_of=as_of, now=now)

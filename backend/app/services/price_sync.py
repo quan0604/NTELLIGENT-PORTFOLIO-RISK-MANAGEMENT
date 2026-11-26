@@ -67,6 +67,7 @@ STALE_AFTER = timedelta(minutes=30)
 PRICE_SYNC_LOCK_KEY = 731_100_201
 
 VALIDATION_MESSAGE = "Dữ liệu không hợp lệ."
+AMBIGUOUS_SYMBOL_MESSAGE = "Mã có ở nhiều sàn đang hoạt động. Đồng bộ theo mã không chọn được sàn."
 CONFLICT_MESSAGE = "Đang có một lần đồng bộ giá chạy. Chờ hoàn tất rồi thử lại."
 NOT_CONFIGURED_MESSAGE = "Chưa cấu hình nhà cung cấp giá. Liên hệ quản trị hệ thống."
 STALE_ERROR = "Lần chạy bị treo quá 30 phút và được đánh dấu thất bại khi có yêu cầu đồng bộ mới."
@@ -166,9 +167,29 @@ def _parse_day(raw: str, field: str, details: list[dict[str, str]]) -> date | No
 def validate_request(db: Session, body: PriceSyncRequest, *, now: datetime) -> ValidatedRequest:
     """Kiểm tra tham số (422). Lỗi nhiều trường được gộp vào một phản hồi, mỗi trường một dòng `details`."""
     details: list[dict[str, str]] = []
-    active = set(db.scalars(select(Asset.symbol).where(Asset.is_active.is_(True))).all())
+    listings: dict[str, int] = {}
+    for symbol in db.scalars(select(Asset.symbol).where(Asset.is_active.is_(True))).all():
+        listings[symbol] = listings.get(symbol, 0) + 1
+    active = set(listings)
 
     symbols = _validate_symbols(body.symbols, active, details)
+    # Đồng bộ theo symbol, hợp đồng không cho chọn sàn. Mã có ở nhiều sàn đang hoạt động bị từ chối trước khi tạo lượt
+    # (ambiguous_symbol), thay vì lỗi ghi giữa chừng khi repository không chọn được tài sản.
+    ambiguous = [symbol for symbol in symbols if listings[symbol] > 1]
+    if ambiguous and not details:
+        raise ApiError(
+            422,
+            "ambiguous_symbol",
+            AMBIGUOUS_SYMBOL_MESSAGE,
+            details=[
+                field_detail(
+                    "symbols",
+                    "ambiguous_symbol",
+                    f"Mã {symbol} có ở {listings[symbol]} sàn đang hoạt động; đồng bộ giá theo mã không chọn được sàn. Bỏ mã này khỏi yêu cầu.",
+                )
+                for symbol in ambiguous
+            ],
+        )
 
     start: date | None = None
     end: date | None = None

@@ -47,7 +47,7 @@ AsOfQuery = Annotated[
     responses={401: UNAUTHENTICATED, 404: NOT_FOUND, 422: VALIDATION_ERROR},
 )
 def get_valuation(portfolio: OwnedPortfolio, db: DbSession, now: Now, as_of: AsOfQuery = None):
-    if analytics_v2.is_multicurrency(db, portfolio):
+    if analytics_v2.uses_v2_read(db, portfolio):
         # Đường đa tiền tệ (B1 V2): schema ValuationV2Out theo tiền cơ sở, không đi qua ValuationOut (USD).
         return JSONResponse(analytics_v2.valuation(db, portfolio=portfolio, as_of=as_of, now=now).model_dump(mode="json"))
     return analytics_service.valuation(db, portfolio=portfolio, as_of=as_of, now=now)
@@ -66,7 +66,7 @@ def get_performance(
     as_of: AsOfQuery = None,
     period: Annotated[str | None, Query(description="1M, 3M, 6M, YTD, 1Y hoặc ALL (mặc định).")] = None,
 ):
-    if analytics_v2.is_multicurrency(db, portfolio):
+    if analytics_v2.uses_v2_read(db, portfolio):
         return JSONResponse(
             analytics_v2.performance(db, portfolio=portfolio, period=period, as_of=as_of, now=now).model_dump(mode="json")
         )
@@ -86,7 +86,7 @@ def get_allocation(
     dimension: Annotated[str, Query(description="symbol, asset_type hoặc sector.")],
     as_of: AsOfQuery = None,
 ):
-    if analytics_v2.is_multicurrency(db, portfolio):
+    if analytics_v2.uses_v2_read(db, portfolio):
         return JSONResponse(
             analytics_v2.allocation(db, portfolio=portfolio, dimension=dimension, as_of=as_of, now=now).model_dump(mode="json")
         )

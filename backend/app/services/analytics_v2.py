@@ -1,7 +1,8 @@
 """Định giá, hiệu suất, phân bổ và rủi ro theo tiền cơ sở (B1 V2) cho danh mục đa tiền tệ.
 
-Áp dụng khi `is_multicurrency`: danh mục VND, hoặc có giao dịch VND/fx_exchange. Danh mục USD thuần giữ đường v1
-(app.services.analytics, app.services.risk), không đổi.
+Áp dụng khi `uses_v2_read`: danh mục VND, hoặc có giao dịch VND/fx_exchange, hoặc danh mục USD có hai tài sản cùng
+symbol ở hai sàn (định danh theo asset_id, V2B1-IMP-4 D1). Danh mục USD thuần còn lại giữ đường v1
+(app.services.analytics, app.services.risk), không đổi. Tiêu chí ghi (`is_multicurrency`) không đổi.
 
 Phân công:
 - Engine app.analytics.multicurrency giữ số dư, phí, thuế, NAV theo tiền cơ sở và thiếu tỷ giá/giá. Module này
@@ -25,7 +26,7 @@ from decimal import ROUND_HALF_UP, Decimal, localcontext
 from types import SimpleNamespace
 from typing import Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import distinct, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.analytics import calculate_pearson, calculate_concentration, calculate_risk_metrics
@@ -81,6 +82,28 @@ def is_multicurrency(db: Session, portfolio: Portfolio) -> bool:
         .limit(1)
     )
     return hit is not None
+
+
+def has_duplicate_symbol_history(db: Session, portfolio: Portfolio) -> bool:
+    """Danh mục đã từng giữ hai tài sản cùng symbol ở hai sàn (kể cả đã bán hết): đường v1 gộp theo symbol sai."""
+    hit = db.scalar(
+        select(Asset.symbol)
+        .join(Transaction, Transaction.asset_id == Asset.id)
+        .where(Transaction.portfolio_id == portfolio.id)
+        .group_by(Asset.symbol)
+        .having(func.count(distinct(Asset.id)) > 1)
+        .limit(1)
+    )
+    return hit is not None
+
+
+def uses_v2_read(db: Session, portfolio: Portfolio) -> bool:
+    """Chọn engine cho các API đọc (holdings, valuation, performance, allocation, risk).
+
+    Đa tiền tệ (is_multicurrency) hoặc có hai tài sản cùng symbol trong lịch sử danh mục. Tiêu chí này tách khỏi
+    is_multicurrency, vì đó là tiêu chí ghi và điều kiện kiểm sổ khi ghi: không được đổi hành vi v1 của danh mục USD thường.
+    """
+    return is_multicurrency(db, portfolio) or has_duplicate_symbol_history(db, portfolio)
 
 
 # ----------------------------------------------------------------- định dạng tiền theo đồng tiền
@@ -252,7 +275,8 @@ def _positions_out(
     ledger: _Ledger, book: Book, valuation: Valuation, prices: dict[tuple[str, date], Decimal], day: date, base: str
 ) -> list[ValuedPositionV2Out]:
     out: list[ValuedPositionV2Out] = []
-    for key in sorted(valuation.positions, key=lambda item: ledger.symbol(item)):
+    # Hai listing trùng symbol: thứ tự theo (symbol, sàn) để phản hồi ổn định giữa các lần gọi.
+    for key in sorted(valuation.positions, key=lambda item: (ledger.symbol(item), ledger.assets[item].exchange)):
         position = book.position(key)
         if position is None or position.quantity == 0:
             continue
@@ -348,6 +372,8 @@ def valuation(db: Session, *, portfolio: Portfolio, as_of: str | None, now: date
         positions_value=amount_or_none(value.positions_value, base),
         realized_pnl=amount_text(book.realized_base, base),
         unrealized_pnl=amount_or_none(value.unrealized_total, base),
+        unrealized_price_gain_base=amount_or_none(value.price_gain, base),
+        unrealized_fx_gain_base=amount_or_none(value.fx_gain_position, base),
         positions=_positions_out(ledger, book, value, prices, day, base),
         missing_prices=missing,
         missing_prices_total=total,
