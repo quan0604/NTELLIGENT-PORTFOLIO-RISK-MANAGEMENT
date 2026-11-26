@@ -93,7 +93,7 @@ def test_login_attempts_migration_single_head_and_downgrade(
         indexes = {idx["name"] for idx in inspect(conn).get_indexes("login_attempts")}
     assert columns == {"key_hash", "failed_count", "locked_until", "updated_at"}
     assert "ix_login_attempts_updated_at" in indexes
-    assert ScriptDirectory.from_config(cfg).get_heads() == ["0006_exchanges_currency"]
+    assert ScriptDirectory.from_config(cfg).get_heads() == ["0006_1_mic_placeholder_check"]
     with engine.connect() as conn:  # type: ignore[attr-defined]
         cfg = _alembic_config()
         cfg.attributes["connection"] = conn
