@@ -101,4 +101,3 @@ def commit_import(
         db, portfolio=portfolio, batch_id=batch_id, mode=body.mode, user_id=auth.user.id, now=now
     )
     return ImportCommitResultOut(**result)
-

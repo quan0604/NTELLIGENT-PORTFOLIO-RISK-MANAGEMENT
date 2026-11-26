@@ -53,4 +53,3 @@ def get_benchmark_analytics(
         db, portfolio=portfolio, code=code, period=period, as_of=as_of, now=now
     )
     return BenchmarkAnalyticsOut(**result)
-
