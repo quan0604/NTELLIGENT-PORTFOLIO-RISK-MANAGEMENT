@@ -1,8 +1,9 @@
 # V2B2 · Đối chiếu hợp đồng ↔ runtime (E3, E4, E7) — expected/actual cuối
 
 Mục đích: DO đọc expected (hợp đồng sau IMP-2) và actual (runtime, có test chứng minh) để chốt phần còn lại.
-Hợp đồng `docs/hop-dong/openapi.yaml` và `docs/hop-dong/mau/v2.json` đã được sửa tối thiểu: chỉ thêm 429 cho
-`uploadImport`, một ví dụ 429, mã `rate_limited` trong danh sách mã, và ghi chú `retry_after_seconds`.
+Hợp đồng `docs/hop-dong/openapi.yaml` và `docs/hop-dong/mau/v2.json` đã được sửa theo IMP-2 (429 `rate_limited`) và IMP-3
+(413 tách app/edge, 422 `invalid_file_type`, 409 `already_committed`, schema `ImportRowError` cho lỗi từng dòng). Mục 5b
+liệt kê thay đổi IMP-3. Mỗi dòng có Expected (hợp đồng), Actual (runtime) và bằng chứng là tên test.
 
 Trạng thái: **Khớp** (expected = actual, có test), **Lệch có chủ đích** (ghi rõ lý do), **Chờ DO** (cần quyết định).
 
@@ -12,14 +13,20 @@ Trạng thái: **Khớp** (expected = actual, có test), **Lệch có chủ đí
 |---|---|---|---|---|
 | Loại tệp | `file_kind` csv/xlsx | CSV UTF-8 và XLSX (sheet đầu) | `test_xlsx_fixture_gives_the_same_fx4_outcome` | Khớp |
 | Mẫu XLSX | không nêu | `IPRM_STANDARD_XLSX`, cùng cột với `IPRM_STANDARD` | `test_templates_are_listed_with_system_entries` | Chờ DO: đưa vào danh mục mẫu hay chỉ nội bộ |
-| Giới hạn kích thước | 413, tệp quá lớn | 413 mã `file_too_large` (đúng mẫu `v2.json`). Tệp > 2 MB bị chặn ở ứng dụng. | `test_oversize_and_invalid_files_do_not_use_quota`, `test_oversize_file_is_rejected_with_413` | Khớp |
+| Giới hạn kích thước (ứng dụng) | 413, tệp quá lớn | Expected: 2 MiB. Actual: tệp trên 2.097.152 byte → 413 `file_too_large`, message "Tệp vượt giới hạn 2 MB (2.097.152 byte).", lần thử đó được tính quota. Tệp đúng 2 MiB qua bước này. | `test_rejected_files_count_toward_the_quota`, `test_413_app_payload_matches_error_schema`, `test_oversize_file_is_rejected_with_413` | Khớp (IMP-3) |
+| Giới hạn kích thước (edge) | không nêu | Expected: đường nhập chấp nhận tệp 2 MB cộng multipart. Actual: Nginx chỉ đường `POST /api/v1/portfolios/{id}/imports` có trần 3 MB; 413 từ Nginx là JSON `payload_too_large` (message 3 MB), không có `request_id` của ứng dụng, không tính quota. Mọi đường khác vẫn 64 KB. | `test_nginx_raises_body_limit_to_3m_only_for_the_import_upload_path`, `test_nginx_import_location_matches_only_the_upload_path`, HTTPS ở mục 7 | Khớp (IMP-3, DO duyệt 3m) |
 | Giới hạn số dòng | 5.000 dòng | 422 `validation_error`, chi tiết `too_many_rows`, tính cả XLSX | `test_xlsx_with_more_than_max_rows_is_rejected` | Khớp |
 | Sai loại tệp | không nêu | 422 `validation_error`, chi tiết `invalid_file_type` (chữ ký ZIP/OLE/PDF, byte NUL, XLSX hỏng) | `test_wrong_file_kind_is_rejected_with_422` | Khớp (mã chi tiết, không liệt kê trong `Error.code`) |
 | Ô công thức | không nêu | giữ chuỗi `=...`, bị từ chối (`formula_like` cho mã, ghi chú, mã CK) | `test_xlsx_formula_cell_is_rejected`, `test_formula_cells_are_rejected` | Khớp với quy tắc CSV |
 | Quota tải lên | không nêu trong `uploadImport` trước IMP-2 | 20 lô xem trước / 10 phút theo người dùng (cửa sổ trượt). Vượt thì 429 `rate_limited`, `retry_after_seconds`, header `Retry-After`. | `test_upload_rate_limit_returns_429_and_recovers_after_the_window`, `test_sliding_window_frees_one_slot_at_a_time`, `test_other_user_is_not_blocked_by_my_quota` | Khớp (đã thêm vào OpenAPI: 429 + ví dụ) |
-| Tệp 413/422 có tính quota | không nêu | không tính: chỉ lô xem trước đã tạo được đếm. Ở ngưỡng, 413 vẫn trả 413 (kiểm kích thước trước), còn 422 trả 429 (kiểm quota trước khi đọc tệp). | `test_oversize_and_invalid_files_do_not_use_quota`, `test_at_the_limit_size_is_checked_first_and_file_type_after_quota` | Chờ DO: có đếm cả lần thử lỗi không |
-| Yêu cầu đồng thời | không nêu | 25 yêu cầu song song, người dùng có 20 slot: đúng 20 × 202, 5 × 429, không vượt ngưỡng (khóa dòng người dùng) | `test_concurrent_uploads_never_exceed_the_limit` | Khớp |
+| Lần thử bị 413/422 có tính quota | không nêu | Expected (phiếu IMP-3): có tính. Actual: mỗi yêu cầu qua xác thực và quyền sở hữu, tới kiểm tra tệp, được ghi `import.upload_attempt` trong cùng giao dịch và commit trước khi trả 413/422. Gồm 413 `file_too_large`, 422 `invalid_file_type`, 422 `unknown_template`. Thứ tự: quota → kích thước → mẫu → nội dung. Yêu cầu 429 bị rollback, không ghi, không kéo dài cửa sổ. 404 (danh mục không thuộc mình) và 401 không tính. | `test_rejected_files_count_toward_the_quota`, `test_unknown_template_422_counts_as_an_attempt`, `test_at_the_limit_quota_is_checked_before_the_file`, `test_other_user_is_not_blocked_by_my_quota` | Khớp (IMP-3) |
+| Quota đúng 20 lần, cửa sổ 10 phút | không nêu | 20 lần mỗi người dùng trong cửa sổ trượt. Lần thứ 21 trả 429 (`retry_after_seconds` là thời gian để lần cũ nhất hết hạn). Lần thứ 21 không kéo dài cửa sổ. | `test_sliding_window_frees_one_slot_at_a_time`, `test_upload_rate_limit_returns_429_and_recovers_after_the_window` | Khớp |
+| Yêu cầu đồng thời | không nêu | 25 yêu cầu song song, người dùng có 20 slot: đúng 20 yêu cầu được kiểm (202 hoặc 422), 5 × 429. Nhóm hỗn hợp 10 tệp lỗi và 15 tệp hợp lệ cũng không vượt ngưỡng. | `test_concurrent_uploads_never_exceed_the_limit`, `test_concurrent_rejected_files_still_respect_the_limit` | Khớp |
 | Payload 429 | 429 có `Retry-After` và `Error` | `{"error": {code: rate_limited, message, details: [], retry_after_seconds, request_id}}`, header `Retry-After` bằng `retry_after_seconds` | `test_429_payload_matches_the_openapi_definition` | Khớp |
+| Payload 422 `invalid_file_type` | `details[].code` trong 422 | Expected: `validation_error`, `details[0]` có `field: file`, `code: invalid_file_type`. Actual: đúng như vậy, validate theo `Error` | `test_422_invalid_file_type_matches_error_schema` | Khớp (IMP-3) |
+| Lỗi dòng (202) và lỗi HTTP | không tách | Expected: lỗi dòng nằm trong `ImportBatch.errors` theo `ImportRowError`, không phải HTTP; lỗi HTTP theo `Error`. Actual: xem trước 202 trả dòng lỗi `ImportRowError` (`row`, `field`, `code`, `message`); commit `all_or_nothing` có dòng lỗi trả 200 `status: failed`, không ghi dòng nào. | `test_202_row_errors_match_import_batch_and_row_error_schema`, `test_commit_all_or_nothing_row_errors_are_200_failed_not_http_errors` | Khớp (IMP-3) |
+| Mã ngoài của lỗi dòng | `external_id` trong ví dụ FX-4 (`mau/v2.json`) | Actual: `RowError` chỉ trả `row`, `code`, `field`, `message`. Không có `external_id`. Ví dụ FX-4 giữ nguyên làm tham chiếu hợp đồng; `ImportRowError.external_id` ghi rõ là không có trong runtime. | `test_202_row_errors_match_import_batch_and_row_error_schema` (kiểm `row`, `field`, `code`, `message`) | **Lệch, chờ DO**: bỏ `external_id` khỏi ví dụ FX-4 hay thêm vào runtime |
+| Commit lặp lại | 409 | Expected: `already_committed` 409 theo `Error`. Actual: đúng như vậy; đã thêm ví dụ vào OpenAPI. | `test_409_already_committed_matches_error_schema` | Khớp (IMP-3) |
 | Phí tường minh | không nêu rõ | phí hợp lệ trong tệp được giữ nguyên (lệnh mua/bán) | `test_fee_from_file_is_kept_and_blank_fee_is_calculated`, `test_explicit_zero_and_blank_fee_tax_are_stored_as_specified[csv|xlsx]` | Khớp |
 | Phí bằng 0 | không nêu | giữ 0, không tính lại | cùng test trên | Khớp |
 | Phí/thuế bỏ trống | không nêu | engine tính theo biểu phí (quy tắc B1); thuế chỉ với lệnh bán | cùng test trên | Khớp (đối chiếu `mau/v2.json`: Chờ DO) |
@@ -29,7 +36,8 @@ Trạng thái: **Khớp** (expected = actual, có test), **Lệch có chủ đí
 | Khóa idempotency | không nêu | SHA-256 hex 64 ký tự của `external_id` hoặc các trường đã chuẩn hóa (gồm phí, thuế) | `test_imports_pg` (nhập lại thêm 0) | Khớp với giới hạn 8–64 ký tự |
 | Lưu tệp gốc | không lưu | không lưu; `staged_rows` xóa khi commit thành công | `test_committed_batch_drops_staged_rows` | Khớp |
 | Nhập đồng thời | không nêu | commit khóa dòng danh mục; lần thua nhận 409 `already_committed`; thử lại vẫn 409 | `test_two_batches_with_the_same_rows_create_each_row_once`, `test_two_different_batches_keep_sequence_and_cash_exact`, `test_same_batch_committed_twice_concurrently_applies_once` | Khớp |
-| Edge (nginx) | không nêu | nginx chặn thân > 64 KB trước ứng dụng, trả `payload_too_large` (JSON). Tệp import hợp lệ từ 64 KB đến 2 MB **không tới được ứng dụng** qua edge. | `deploy/nginx/default.conf.template`, `test_nginx_limits_body_size_to_64k_with_json_413` | **Lệch, chưa sửa**: cần DO quyết định nâng giới hạn cho đường nhập (xem mục 6) |
+| Edge 64 KB (mọi đường khác) | không nêu | Giữ nguyên: thân > 64 KB bị Nginx chặn trước ứng dụng, trả `payload_too_large` (JSON, message 64 KB). Thân 60 KB tới ứng dụng. | `test_nginx_limits_body_size_to_64k_with_json_413`, `deploy/kiem-tra-bao-mat.ps1` ca (e) | Khớp |
+| Tệp nhập 64 KB–2 MB qua edge | không nêu | Trước IMP-3: bị Nginx chặn. Sau IMP-3: đường nhập có trần 3 MB, tệp hợp lệ tới được ứng dụng. | `test_nginx_raises_body_limit_to_3m_only_for_the_import_upload_path`, HTTPS ở mục 7 | Khớp (IMP-3, DO duyệt) |
 
 ## 2. Chỉ số so sánh (E4)
 
@@ -56,11 +64,13 @@ Trạng thái: **Khớp** (expected = actual, có test), **Lệch có chủ đí
 
 ## 4. Mã lỗi phát sinh trong B2
 
-Trong `Error.code` (đã liệt kê trong OpenAPI): `rate_limited` (429).
-Trong `error.details[].code` (validation_error, không liệt kê trong `Error.code`): `invalid_file_type`, `too_many_rows`,
-`missing_column`, `unknown_template`, `invalid_fee`, `invalid_tax`, `fee_not_allowed`, `tax_not_allowed`, `limit_reached`,
-`duplicate`, `unknown_asset`, và các mã dòng trong `errors[].code` của lô.
-Trạng thái HTTP khác: `file_too_large` (413, khớp mẫu), `already_committed` (409, chưa liệt kê trong `Error.code`).
+Trong `Error.code` (đã liệt kê trong OpenAPI): `rate_limited` (429), `file_too_large` (413, từ ứng dụng),
+`payload_too_large` (413, chỉ từ Nginx biên), `already_committed` (409).
+Trong `error.details[].code` (validation_error, mô tả ở `ErrorDetail.code`): `invalid_file_type`, `unknown_template`.
+Không phải HTTP, nằm trong `errors[]` của lô (kiểu `ImportRowError`, mô tả ở `ImportRowError.code`): `invalid_fee`,
+`invalid_tax`, `fee_not_allowed`, `tax_not_allowed`, `missing_symbol`, `duplicate_external_id`, `unknown_symbol`,
+`insufficient_quantity`, `non_trading_session`, `invalid_quantity`, `out_of_range` và các mã còn lại. Test
+`test_row_error_codes_are_listed_in_the_contract` giữ danh sách này khớp runtime.
 
 ## 5. Thay đổi hợp đồng trong IMP-2 (tối thiểu)
 
@@ -72,12 +82,24 @@ Trạng thái HTTP khác: `file_too_large` (413, khớp mẫu), `already_committ
 
 Checker: `docs/hop-dong/kiem_tra_mau.py` pass (162 ví dụ nhúng, 218 ví dụ mẫu, 57/57 ca tự kiểm).
 
+## 5b. Thay đổi hợp đồng và runtime trong IMP-3
+
+1. `uploadImport`: 413 tách hai ví dụ, `file_too_large` (ứng dụng) và `payload_too_large` (Nginx 3 MB). 422 có ví dụ `invalid_file_type`. 429 mô tả lại theo quy tắc đếm mới.
+2. `commitImport`: 409 có ví dụ `already_committed`. 200 ghi rõ `all_or_nothing` có lỗi dòng trả `status: failed`, không phải HTTP.
+3. Schema mới `ImportRowError` cho `ImportBatch.errors` và `ImportCommitResult.errors`, tách khỏi `Error`.
+4. `Error.code` và `ErrorDetail.code` liệt kê thêm `file_too_large`, `payload_too_large`, `already_committed`, `invalid_file_type`, `unknown_template`.
+5. `docs/hop-dong/mau/v2.json`: thêm ví dụ 413 Nginx, 422 `invalid_file_type`, 409 `already_committed`; sửa thông điệp 413 ứng dụng thành "Tệp vượt giới hạn 2 MB (2.097.152 byte)."
+6. Runtime: quota tính lần thử (bảng ở mục 1); 413 ứng dụng dùng thông điệp 2 MiB; route không còn tự kiểm kích thước.
+7. Nginx: trần 3 MB chỉ cho `location ~ ^/api/v1/portfolios/[^/]+/imports$`; các đường khác 64 KB, proxy và header giữ nguyên.
+
+Checker sau IMP-3: xem mục 7.
+
 ## 6. Việc DO cần quyết định
 
-1. **Edge 64 KB chặn tệp nhập hợp lệ tới 2 MB** (mục 1, dòng cuối). Đề xuất: nâng `client_max_body_size` riêng cho đường `/imports` lên 2 MB + phần mở đầu multipart, giữ 64 KB cho phần còn lại. Chưa sửa vì là cấu hình bảo mật chung của edge.
-2. Có đếm lần thử bị 422 vào quota hay không (hiện không).
-3. Mẫu `IPRM_STANDARD_XLSX`: danh mục hay nội bộ.
-4. Phí/thuế bỏ trống và quy tắc B1: đối chiếu với `mau/v2.json`.
-5. Báo giá khi mã thiếu giá: bỏ dòng (hiện tại) hay trả `null`.
-6. Ngày chốt `as_of`, cửa sổ 14 ngày, tỷ giá lệch 5 ngày, mã trạng thái của chỉ số.
-7. `already_committed` và `invalid_file_type` có đưa vào `Error.code` không.
+1. Mẫu `IPRM_STANDARD_XLSX`: danh mục hay nội bộ.
+2. Phí/thuế bỏ trống và quy tắc B1: đối chiếu với `mau/v2.json`.
+3. Báo giá khi mã thiếu giá: bỏ dòng (hiện tại) hay trả `null`.
+4. Ngày chốt `as_of`, cửa sổ 14 ngày, tỷ giá lệch 5 ngày, mã trạng thái của chỉ số.
+5. Giới hạn tốc độ theo IP ở edge cho đường nhập: chưa làm, hiện chỉ có giới hạn theo người dùng trong ứng dụng.
+
+Đã đóng trong IMP-3: trần 3 MB cho đường nhập (DO duyệt), đếm lần thử 413/422 vào quota, `already_committed` và `invalid_file_type` trong hợp đồng.

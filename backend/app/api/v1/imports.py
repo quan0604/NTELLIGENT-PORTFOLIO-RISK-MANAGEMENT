@@ -1,7 +1,8 @@
 """Nhập sao kê (V2B2 · E3, FX-4): mẫu, tải lên và xem trước, xác nhận ghi.
 
-Thứ tự: phiên (401), CSRF với thao tác ghi (403), quyền sở hữu danh mục (404), rồi tham số và tệp (413, 422).
-Tệp tối đa 2 MB và 5.000 dòng. Tệp gốc không được lưu.
+Thứ tự: phiên (401), CSRF với thao tác ghi (403), quyền sở hữu danh mục (404), quota tải lên (429), rồi tệp
+và tham số (413, 422). Lần tải lên đã tới kiểm tra tệp được tính vào quota, kể cả khi bị 413 hoặc 422.
+Tệp tối đa 2 MB và 5.000 dòng. Tệp gốc không được lưu. Nginx chặn thân trên 3 MB trước khi tới ứng dụng.
 """
 
 from __future__ import annotations
@@ -15,7 +16,6 @@ from sqlalchemy.orm import Session
 from app.api.deps import CsrfAuth, CurrentAuth
 from app.api.v1.transactions import NOT_FOUND, UNAUTHENTICATED, VALIDATION_ERROR, OwnedPortfolio
 from app.core.clock import get_now
-from app.core.errors import ApiError
 from app.db.session import get_db
 from app.schemas.import_batch import (
     ImportBatchListOut,
@@ -33,7 +33,10 @@ router = APIRouter(tags=["imports"])
 
 DbSession = Annotated[Session, Depends(get_db)]
 Now = Annotated[datetime, Depends(get_now)]
-PAYLOAD_TOO_LARGE = error_response("Tệp vượt 2 MB (`file_too_large`).")
+PAYLOAD_TOO_LARGE = error_response(
+    "Tệp vượt 2 MB (`file_too_large`, từ ứng dụng). Thân trên 3 MB bị Nginx chặn với `payload_too_large` trước khi tới đây."
+)
+RATE_LIMITED = error_response("Quá 20 lần tải lên trong 10 phút (`rate_limited`). Có `Retry-After`.")
 CONFLICT = error_response("Lô đã được ghi (`already_committed`).")
 
 
@@ -48,7 +51,14 @@ def list_import_templates(auth: CurrentAuth, db: DbSession) -> ImportTemplateLis
     response_model=ImportBatchOut,
     status_code=202,
     operation_id="uploadImport",
-    responses={401: UNAUTHENTICATED, 403: NOT_FOUND, 404: NOT_FOUND, 413: PAYLOAD_TOO_LARGE, 422: VALIDATION_ERROR},
+    responses={
+        401: UNAUTHENTICATED,
+        403: NOT_FOUND,
+        404: NOT_FOUND,
+        413: PAYLOAD_TOO_LARGE,
+        422: VALIDATION_ERROR,
+        429: RATE_LIMITED,
+    },
 )
 def upload_import(
     portfolio: OwnedPortfolio,
@@ -58,9 +68,8 @@ def upload_import(
     file: Annotated[UploadFile, File(description="Tệp CSV hoặc XLSX theo mẫu, tối đa 2 MB và 5.000 dòng.")],
     template_id: Annotated[str, Form(max_length=20)],
 ) -> ImportBatchOut:
+    # Đọc tối đa 2 MB + 1 byte để biết tệp vượt giới hạn. Kiểm tra kích thước nằm trong service, sau quota.
     content = file.file.read(MAX_FILE_BYTES + 1)
-    if len(content) > MAX_FILE_BYTES:
-        raise ApiError(413, "file_too_large", "Tệp vượt 2 MB.")
     row = import_service.preview_upload(
         db,
         portfolio=portfolio,

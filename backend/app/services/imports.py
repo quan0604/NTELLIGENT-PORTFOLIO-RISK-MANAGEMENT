@@ -30,12 +30,13 @@ from sqlalchemy.orm import Session
 
 from app.analytics.multicurrency import Book, Event, MissingFxError, MultiCcyInputError, Violation
 from app.core.errors import ApiError, field_detail
-from app.db.models import Asset, ImportBatch, ImportTemplate, Portfolio, Transaction, User
+from app.db.models import Asset, AuditLog, ImportBatch, ImportTemplate, Portfolio, Transaction, User
 from app.services import analytics_v2
 from app.services import audit as audit_service
 from app.services.portfolio_v2 import _build_book, _event_of, engine_key
 
 MAX_FILE_BYTES = 2 * 1024 * 1024
+FILE_TOO_LARGE_MESSAGE = "Tệp vượt giới hạn 2 MB (2.097.152 byte)."
 MAX_ROWS = 5000
 FILE_NAME_MAX = 120
 # Giới hạn tải lên theo người dùng: đếm lô xem trước tạo trong cửa sổ trượt; vượt thì 429 rate_limited.
@@ -580,31 +581,49 @@ def _template_code(db: Session, template_id: int) -> str:
     return row.code if row is not None else ""
 
 
-def _enforce_upload_rate(db: Session, *, user_id: uuid.UUID, now: datetime) -> None:
-    """Giới hạn số lô xem trước của mỗi người dùng trong cửa sổ trượt. Khóa dòng người dùng để yêu cầu song song xếp hàng.
+def _enforce_upload_rate(db: Session, *, user_id: uuid.UUID, portfolio_id: uuid.UUID, now: datetime) -> None:
+    """Giới hạn số lần tải lên của mỗi người dùng trong cửa sổ trượt 10 phút (20 lần).
 
-    Vượt ngưỡng thì 429 `rate_limited` kèm `retry_after_seconds` (cùng hình dạng với khóa đăng nhập v1).
+    Mỗi yêu cầu đã qua xác thực và quyền sở hữu danh mục, và tới được kiểm tra tệp của ứng dụng, được ghi một dòng
+    `import.upload_attempt` trong cùng giao dịch. Yêu cầu bị 413 hoặc 422 vẫn được ghi (commit trước khi trả lỗi),
+    nên tính vào quota. Yêu cầu bị 429 bị rollback nên không được ghi và không kéo dài cửa sổ. Yêu cầu bị Nginx
+    chặn trước khi tới ứng dụng không tới đây nên không tính.
+
+    Khóa dòng người dùng để các yêu cầu song song xếp hàng. Vượt ngưỡng thì 429 `rate_limited` kèm
+    `retry_after_seconds`, cùng hình dạng với khóa đăng nhập v1.
     """
     db.execute(select(User.id).where(User.id == user_id).with_for_update())
     recent = list(
         db.scalars(
-            select(ImportBatch.created_at)
-            .where(ImportBatch.created_by == user_id, ImportBatch.created_at > now - IMPORT_RATE_WINDOW)
-            .order_by(ImportBatch.created_at)
+            select(AuditLog.occurred_at)
+            .where(
+                AuditLog.actor_user_id == user_id,
+                AuditLog.action == "import.upload_attempt",
+                AuditLog.occurred_at > now - IMPORT_RATE_WINDOW,
+            )
+            .order_by(AuditLog.occurred_at)
         )
     )
-    if len(recent) < IMPORT_RATE_LIMIT:
-        return
-    # Phải chờ lô cũ nhất trong số vượt ngưỡng hết hạn khỏi cửa sổ.
-    expires_at = recent[len(recent) - IMPORT_RATE_LIMIT] + IMPORT_RATE_WINDOW
-    retry_after = max(1, math.ceil((expires_at - now).total_seconds()))
-    db.rollback()
-    raise ApiError(
-        429,
-        "rate_limited",
-        "Bạn tải lên quá nhiều tệp nhập. Thử lại sau.",
-        retry_after_seconds=retry_after,
+    if len(recent) >= IMPORT_RATE_LIMIT:
+        # Phải chờ lần cũ nhất trong số vượt ngưỡng hết hạn khỏi cửa sổ.
+        expires_at = recent[len(recent) - IMPORT_RATE_LIMIT] + IMPORT_RATE_WINDOW
+        retry_after = max(1, math.ceil((expires_at - now).total_seconds()))
+        db.rollback()
+        raise ApiError(
+            429,
+            "rate_limited",
+            "Bạn tải lên quá nhiều tệp nhập. Thử lại sau.",
+            retry_after_seconds=retry_after,
+        )
+    audit_service.record(
+        db,
+        action="import.upload_attempt",
+        now=now,
+        actor_user_id=user_id,
+        entity_type="portfolio",
+        entity_id=str(portfolio_id),
     )
+    db.flush()
 
 
 def preview_upload(
@@ -617,11 +636,19 @@ def preview_upload(
     content: bytes,
     now: datetime,
 ) -> dict[str, Any]:
-    if len(content) > MAX_FILE_BYTES:
-        raise ApiError(413, "file_too_large", "Tệp vượt 2 MB.")
-    template = _template_for(db, user_id=user_id, template_id=template_id)
-    _enforce_upload_rate(db, user_id=user_id, now=now)
-    parsed = parse_file(content, template)
+    _enforce_upload_rate(db, user_id=user_id, portfolio_id=portfolio.id, now=now)
+    try:
+        if len(content) > MAX_FILE_BYTES:
+            raise ApiError(413, "file_too_large", FILE_TOO_LARGE_MESSAGE)
+        template = _template_for(db, user_id=user_id, template_id=template_id)
+        parsed = parse_file(content, template)
+    except ApiError as exc:
+        if exc.status_code in (413, 422):
+            # Lần thử đã được tính vào quota: ghi lại trước khi trả lỗi của ứng dụng.
+            db.commit()
+        else:
+            db.rollback()
+        raise
     validation = _validate(db, portfolio=portfolio, staged_rows=parsed.staged, now=now)
     errors = sorted(parsed.errors + validation.errors, key=lambda item: item.row)
     existing = sum(1 for row in parsed.staged if row.key() in validation.existing_keys)
