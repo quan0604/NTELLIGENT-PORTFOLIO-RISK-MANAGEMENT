@@ -103,3 +103,23 @@ Checker sau IMP-3: xem mục 7.
 5. Giới hạn tốc độ theo IP ở edge cho đường nhập: chưa làm, hiện chỉ có giới hạn theo người dùng trong ứng dụng.
 
 Đã đóng trong IMP-3: trần 3 MB cho đường nhập (DO duyệt), đếm lần thử 413/422 vào quota, `already_committed` và `invalid_file_type` trong hợp đồng.
+
+## 7. Bằng chứng IMP-3
+
+Mã nguồn được kiểm ở commit `027e3ef` (cây `cff0a4eb…`, base `9de884e` với cây `c67c2d7f…`). Commit đánh dấu tài liệu này chỉ đổi một tệp `.md`; cây `backend/` và `deploy/` không đổi.
+
+| Mục | Kết quả | Bằng chứng |
+|---|---|---|
+| Full pytest | 1316 passed, exit 0 | `full_pytest_imp3_wip.log` |
+| Checker hợp đồng | exit 0; 166 ví dụ nhúng, 221 ví dụ mẫu, 57/57 ca tự kiểm | `imp3_checker.log` |
+| F-02 MT-16-04 | exit 0 | `imp3_f02.log` |
+| Oracle T18 | exit 0 | `imp3_t18.log` |
+| Oracle T24 | exit 0; 8 dòng PASS | `imp3_t24.log` |
+| FX-0 demo-flow, stack sạch `iprm-b2-fx3` | 67/67 PASS, exit 0 | `b2_fx3_demo_flow_027e3ef.log` |
+| HTTPS tải lên (16 ca) | EDGE IMP-3 PASS: 90 KB → 202; 1,99 MB (4500 dòng) → 202; trên 2 MiB → app 413 `file_too_large`; trên 3 MiB → Nginx 413 `payload_too_large`; login và commit 100 KB → Nginx 413 | `b2_edge_imp3_027e3ef.log` |
+| Smoke API | SMOKE PASS | `b2_fx3_smoke_027e3ef.log` |
+| CI | 3 passing, 0 failing, 0 pending (`ccd_pr get_status`, PR #43, draft) | chưa ghi SHA trong phản hồi |
+
+Migration: không đổi trong IMP-3. `audit_logs` đã có sẵn cột và chỉ mục cần thiết.
+
+Stack `iprm-b2-fx2` (135a1a2) đã lưu log (`b2_fx2_stack_logs_135a1a2.txt`) và gỡ kèm volume; chỉ volume của project đó bị xóa. Stack `iprm-b2-fx3` (027e3ef) vẫn chạy.
