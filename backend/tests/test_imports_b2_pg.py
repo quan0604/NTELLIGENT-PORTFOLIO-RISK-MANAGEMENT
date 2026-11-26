@@ -7,6 +7,7 @@ from __future__ import annotations
 import io
 from collections.abc import Callable
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -259,3 +260,56 @@ def test_rate_limit_counts_only_user_own_batches(
     other_pid = _vnd_portfolio((other, other_token))
     response = _upload(other, other_token, other_pid, market["IPRM_STANDARD"], content, "r.csv", "text/csv")
     assert response.status_code == 202, response.text
+
+
+FEE_TAX_ROWS = [
+    ["external_id", "trade_date", "type", "symbol", "exchange", "quantity", "price", "amount", "fee", "tax", "currency", "note"],
+    ["P1", "2026-11-02", "deposit", None, None, None, None, 500000000, None, None, "VND", "vốn"],
+    ["P2", "2026-11-02", "buy", "ABC", "XSTC", 100, 10100, None, 5000, None, "VND", "phí tường minh"],
+    ["P3", "2026-11-02", "buy", "ABC", "XSTC", 100, 10100, None, 0, None, "VND", "phí bằng 0"],
+    ["P4", "2026-11-02", "buy", "ABC", "XSTC", 100, 10100, None, None, None, "VND", "phí bỏ trống"],
+    ["P5", "2026-11-02", "sell", "ABC", "XSTC", 100, 10200, None, 3000, 1000, "VND", "phí và thuế tường minh"],
+    ["P6", "2026-11-02", "sell", "ABC", "XSTC", 100, 10200, None, 0, 0, "VND", "phí và thuế bằng 0"],
+    ["P7", "2026-11-02", "sell", "ABC", "XSTC", 100, 10200, None, None, None, "VND", "phí và thuế bỏ trống"],
+]
+
+
+def _csv_fee_tax(rows: list[list[Any]]) -> bytes:
+    lines = [",".join("" if cell is None else str(cell) for cell in row) for row in rows]
+    return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+@pytest.mark.parametrize("kind", ["csv", "xlsx"])
+def test_explicit_zero_and_blank_fee_tax_are_stored_as_specified(
+    client_a: tuple[TestClient, str], market: dict[str, int], db_session: Session, kind: str
+) -> None:
+    client, token = client_a
+    pid = _vnd_portfolio(client_a)
+    if kind == "csv":
+        content, name, mime = _csv_fee_tax(FEE_TAX_ROWS), "fee.csv", "text/csv"
+        template_id = market["IPRM_STANDARD"]
+    else:
+        content = _xlsx_bytes(FEE_TAX_ROWS)
+        name, mime = "fee.xlsx", "application/octet-stream"
+        template_id = market["IPRM_STANDARD_XLSX"]
+    batch = _upload(client, token, pid, template_id, content, name, mime).json()
+    assert (batch["rows_ok"], batch["rows_error"]) == (7, 0), batch["errors"]
+    result = _commit(client, token, pid, batch["id"], "valid_only")
+    assert result.status_code == 200, result.text
+    rows = db_session.execute(
+        text(
+            "SELECT type, fee, tax FROM transactions WHERE portfolio_id = :p"
+            " AND type IN ('buy', 'sell') ORDER BY sequence"
+        ),
+        {"p": pid},
+    ).all()
+    buys = [(fee, tax) for kind_, fee, tax in rows if kind_ == "buy"]
+    sells = [(fee, tax) for kind_, fee, tax in rows if kind_ == "sell"]
+    # Mua: phí tường minh giữ nguyên, bằng 0 là 0, bỏ trống thì engine tính; thuế mua luôn 0.
+    assert buys[0] == (Decimal("5000"), Decimal("0"))
+    assert buys[1] == (Decimal("0"), Decimal("0"))
+    assert buys[2][0] > 0 and buys[2][1] == 0
+    # Bán: phí và thuế tường minh giữ nguyên, bằng 0 là 0, bỏ trống thì engine tính cả hai.
+    assert sells[0] == (Decimal("3000"), Decimal("1000"))
+    assert sells[1] == (Decimal("0"), Decimal("0"))
+    assert sells[2][0] > 0 and sells[2][1] > 0

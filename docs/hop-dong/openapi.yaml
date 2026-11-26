@@ -2788,6 +2788,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '429':
+          description: Tải lên quá nhiều lô nhập trong cửa sổ 10 phút (20 lô mỗi người dùng). Không đếm các yêu cầu bị 413 hoặc 422.
+          headers:
+            Retry-After:
+              description: Số giây phải chờ.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: rate_limited
+                  message: Bạn tải lên quá nhiều tệp nhập. Thử lại sau.
+                  details: []
+                  retry_after_seconds: 600
+                  request_id: req_01JCAAAAA4
     get:
       tags:
       - imports
@@ -4661,7 +4679,7 @@ components:
           properties:
             code:
               type: string
-              description: "Mã ổn định. Hiện có: `unauthenticated`, `session_expired`, `invalid_credentials`,\n`too_many_attempts`, `csrf_failed`, `forbidden`, `not_found`, `validation_error`,\n`email_already_registered`, `risk_profile_not_set`, `portfolio_name_taken`,\n`insufficient_cash`, `insufficient_quantity`, `ambiguous_symbol`, `idempotency_key_reused`, `sync_already_running`, `price_provider_not_configured`.\n Các mã v2 mới: \assistant_disabled, \ai_output_rejected, \base_currency_locked, watchlist_limit_reached, watchlist_symbol_limit_reached, primary_exchange_required."
+              description: "Mã ổn định. Hiện có: `unauthenticated`, `session_expired`, `invalid_credentials`,\n`too_many_attempts`, `csrf_failed`, `forbidden`, `not_found`, `validation_error`,\n`email_already_registered`, `risk_profile_not_set`, `portfolio_name_taken`,\n`insufficient_cash`, `insufficient_quantity`, `ambiguous_symbol`, `idempotency_key_reused`, `sync_already_running`, `price_provider_not_configured`.\n Các mã v2 mới: \assistant_disabled, \ai_output_rejected, \base_currency_locked, watchlist_limit_reached, watchlist_symbol_limit_reached, primary_exchange_required, rate_limited (429 nhập sao kê)."
             message:
               type: string
               description: Câu hiển thị cho người dùng.
@@ -4671,7 +4689,7 @@ components:
                 $ref: '#/components/schemas/ErrorDetail'
             retry_after_seconds:
               type: integer
-              description: Chỉ có ở `too_many_attempts`.
+              description: Có ở `too_many_attempts` và `rate_limited`.
             request_id:
               type: string
     ErrorDetail:

@@ -44,6 +44,7 @@ def test_fx5_numbers_are_exact(fx5: dict) -> None:
     assert formatted["twr_portfolio"] == "-0.00123930"
     assert formatted["twr_benchmark"] == "-0.00119934"
     assert all(status == "ok" for status in metrics.statuses.values())
+    assert len(fx5["flat"]["benchmark_returns"]) == len(fx5["flat"]["portfolio_returns"]) == 25
 
 
 def test_flat_benchmark_gives_undefined_beta_and_ok_response(fx5: dict) -> None:
@@ -63,7 +64,7 @@ def test_flat_benchmark_gives_undefined_beta_and_ok_response(fx5: dict) -> None:
 def test_short_series_is_insufficient_data(fx5: dict) -> None:
     short = fx5["short"]
     metrics = compute_metrics(_dec(short["benchmark_returns"]), _dec(short["portfolio_returns"]))
-    assert len(short["benchmark_returns"]) < MIN_PAIRS
+    assert len(short["benchmark_returns"]) == 19 == len(short["portfolio_returns"]) and 19 < MIN_PAIRS
     assert metrics.status == "insufficient_data"
     assert metrics.reason == "insufficient_observations"
     assert set(metrics.statuses.values()) == {"insufficient_data"}

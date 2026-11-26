@@ -33,7 +33,7 @@ router = APIRouter(tags=["imports"])
 
 DbSession = Annotated[Session, Depends(get_db)]
 Now = Annotated[datetime, Depends(get_now)]
-PAYLOAD_TOO_LARGE = error_response("Tệp vượt 2 MB (`payload_too_large`).")
+PAYLOAD_TOO_LARGE = error_response("Tệp vượt 2 MB (`file_too_large`).")
 CONFLICT = error_response("Lô đã được ghi (`already_committed`).")
 
 
@@ -60,7 +60,7 @@ def upload_import(
 ) -> ImportBatchOut:
     content = file.file.read(MAX_FILE_BYTES + 1)
     if len(content) > MAX_FILE_BYTES:
-        raise ApiError(413, "payload_too_large", "Tệp vượt 2 MB.")
+        raise ApiError(413, "file_too_large", "Tệp vượt 2 MB.")
     row = import_service.preview_upload(
         db,
         portfolio=portfolio,

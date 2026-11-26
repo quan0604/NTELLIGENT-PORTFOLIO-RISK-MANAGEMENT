@@ -189,3 +189,49 @@ def test_seed_demo_benchmarks_is_idempotent(db_session: Session) -> None:
     assert second == {"assets": 0, "benchmarks": 0}
     count = db_session.execute(text("SELECT count(*) FROM benchmarks")).scalar_one()
     assert count == 3
+
+
+def _replace_spx_levels(db_session: Session, market: dict[str, Any], levels: list[Decimal]) -> None:
+    """Thay toàn bộ giá SPX bằng mức cho trước, theo đúng các phiên của fixture."""
+    spx_id = int(db_session.execute(text("SELECT asset_id FROM benchmarks WHERE code = 'SPX'")).scalar_one())
+    db_session.execute(text("DELETE FROM price_history WHERE asset_id = :a"), {"a": spx_id})
+    for day, level in zip(market["sessions"], levels):
+        db_session.add(PriceHistory(asset_id=spx_id, session_date=day, close=level, source="fixture", is_simulated=True))
+    db_session.commit()
+
+
+def test_flat_benchmark_with_25_pairs_is_ok_with_null_beta(
+    client_a: tuple[TestClient, str], fx5_market: dict[str, Any], db_session: Session
+) -> None:
+    client, _token = client_a
+    _replace_spx_levels(db_session, fx5_market, [BASE_LEVEL] * SESSIONS_NEEDED)
+    pid = _portfolio(client_a, fx5_market)
+    as_of = fx5_market["sessions"][-1].isoformat()
+    response = client.get(f"/api/v1/portfolios/{pid}/benchmark", params={"code": "SPX", "period": "ALL", "as_of": as_of})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["observations"] == 25
+    assert body["status"] == "ok" and body["reason"] is None
+    assert body["beta"] is None and body["beta_status"] == "undefined"
+    assert body["alpha"] is None
+    # Sai số theo dõi là độ lệch chuẩn của chênh lệch lợi suất, vẫn xác định khi chỉ số phẳng.
+    assert body["tracking_error"] == "0.19115439" and body["tracking_error_status"] == "ok"
+    # Tỷ lệ thông tin = chênh lệch trung bình / sai số theo dõi, xác định vì sai số khác 0.
+    assert body["information_ratio"] == "0.02636612"
+
+
+def test_short_benchmark_with_19_pairs_is_insufficient_data(
+    client_a: tuple[TestClient, str], fx5_market: dict[str, Any], db_session: Session
+) -> None:
+    client, _token = client_a
+    # 20 mức giá SPX cho 19 lợi suất; danh mục vẫn có 25 lợi suất, chỉ 19 cặp có chỉ số.
+    _replace_spx_levels(db_session, fx5_market, [BASE_LEVEL * (Decimal("1") + Decimal(i) / 100) for i in range(20)])
+    pid = _portfolio(client_a, fx5_market)
+    as_of = fx5_market["sessions"][-1].isoformat()
+    response = client.get(f"/api/v1/portfolios/{pid}/benchmark", params={"code": "SPX", "period": "ALL", "as_of": as_of})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["observations"] == 19
+    assert body["status"] == "insufficient_data" and body["reason"] == "insufficient_observations"
+    assert body["beta"] is None and body["alpha"] is None
+    assert body["beta_status"] == "insufficient_data"

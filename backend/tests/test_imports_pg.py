@@ -180,7 +180,7 @@ def test_oversize_file_is_rejected_with_413(client_a: tuple[TestClient, str], ma
     too_big = b"trade_date,type\n" + b"x" * (MAX_FILE_BYTES + 1)
     response = _upload(client, token, pid, market, too_big)
     assert response.status_code == 413
-    assert response.json()["error"]["code"] == "payload_too_large"
+    assert response.json()["error"]["code"] == "file_too_large"
 
 
 def test_formula_cells_are_rejected(client_a: tuple[TestClient, str], market: int) -> None:

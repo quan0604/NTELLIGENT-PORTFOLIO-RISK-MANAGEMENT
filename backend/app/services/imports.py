@@ -618,7 +618,7 @@ def preview_upload(
     now: datetime,
 ) -> dict[str, Any]:
     if len(content) > MAX_FILE_BYTES:
-        raise ApiError(413, "payload_too_large", "Tệp vượt 2 MB.")
+        raise ApiError(413, "file_too_large", "Tệp vượt 2 MB.")
     template = _template_for(db, user_id=user_id, template_id=template_id)
     _enforce_upload_rate(db, user_id=user_id, now=now)
     parsed = parse_file(content, template)

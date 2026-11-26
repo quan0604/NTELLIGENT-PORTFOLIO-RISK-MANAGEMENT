@@ -234,3 +234,27 @@ def test_screener_has_no_recommendation_fields(client_a: tuple[TestClient, str],
     forbidden = {"recommendation", "rating", "signal", "buy", "score"}
     for item in body["items"]:
         assert not forbidden & set(item)
+
+
+def test_unpriced_asset_stays_in_watchlist_but_not_in_quotes(
+    client_a: tuple[TestClient, str], listings: dict[str, Any], db_session: Session
+) -> None:
+    client, token = client_a
+    seed_market_demo(db_session, now=START)
+    unpriced_id = int(
+        db_session.execute(
+            text(
+                "INSERT INTO assets (symbol, name, asset_type, currency, exchange, is_active, lot_size)"
+                " VALUES ('NOPX', 'Mã chưa có giá', 'stock', 'USD', 'XNYS', true, 1) RETURNING id"
+            )
+        ).scalar_one()
+    )
+    db_session.commit()
+    wl = _create(client, token, "Chưa giá")
+    for asset_id in (str(listings["ids"]["BMK@XNYS"]), str(unpriced_id)):
+        assert client.post(f"/api/v1/watchlists/{wl['id']}/items", json={"asset_id": asset_id}, headers=csrf_headers(token)).status_code == 201
+    listed = client.get("/api/v1/watchlists").json()["items"][0]["items"]
+    assert {item["symbol"] for item in listed} == {"BMK", "NOPX"}
+    as_of = listings["days"][2].isoformat()
+    quotes = client.get(f"/api/v1/watchlists/{wl['id']}/quotes", params={"as_of": as_of}).json()["quotes"]
+    assert [quote["symbol"] for quote in quotes] == ["BMK"]
