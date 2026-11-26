@@ -486,13 +486,7 @@ class ImportBatch(Base):
         CheckConstraint("file_name IS NULL OR char_length(file_name) <= 120", name="ck_import_batches_file_name_len"),
         CheckConstraint("(status = 'committed') = (committed_at IS NOT NULL)", name="ck_import_batches_committed_at"),
         Index("ix_import_batches_portfolio_created", "portfolio_id", "created_at"),
-        Index(
-            "uq_import_batches_portfolio_sha256",
-            "portfolio_id",
-            "file_sha256",
-            unique=True,
-            postgresql_where=text("status = 'committed'"),
-        ),
+        Index("ix_import_batches_portfolio_sha256", "portfolio_id", "file_sha256"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -509,6 +503,7 @@ class ImportBatch(Base):
     rows_ok: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     rows_error: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     errors: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
+    staged_rows: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB, nullable=True)
     created_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
     committed_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)

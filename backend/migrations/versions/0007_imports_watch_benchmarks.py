@@ -10,6 +10,9 @@ Revises: 0006_1_mic_placeholder_check
 - Mẫu hệ thống có `owner_user_id` NULL; mẫu của người dùng có owner. Mã mẫu duy nhất trong phạm vi của nó.
 - Không lưu tệp gốc. `import_batches.file_name` chỉ giữ tên đã làm sạch, tối đa 120 ký tự.
 
+`staged_rows` giữ các dòng đã chuẩn hóa của lô preview (không giữ tệp gốc); xóa khi lô được ghi. Chỉ mục theo
+(portfolio_id, file_sha256) không duy nhất: nhập lại cùng tệp được phép, chống trùng nằm ở khóa idempotency của từng dòng.
+
 Downgrade xóa khóa ngoại trên transactions trước, rồi xóa các bảng theo thứ tự phụ thuộc. Không đổi dòng nào
 của bảng đã có. Nếu transactions đang tham chiếu tới một lô nhập thì downgrade dừng, để không mất liên kết.
 """
@@ -86,6 +89,7 @@ def _create_import_tables() -> None:
         sa.Column("rows_ok", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("rows_error", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("errors", postgresql.JSONB(astext_type=sa.Text()), nullable=False, server_default="[]"),
+        sa.Column("staged_rows", postgresql.JSONB(astext_type=sa.Text()), nullable=True),
         sa.Column(
             "created_by",
             postgresql.UUID(as_uuid=True),
@@ -108,13 +112,7 @@ def _create_import_tables() -> None:
         ),
     )
     op.create_index("ix_import_batches_portfolio_created", "import_batches", ["portfolio_id", "created_at"])
-    op.create_index(
-        "uq_import_batches_portfolio_sha256",
-        "import_batches",
-        ["portfolio_id", "file_sha256"],
-        unique=True,
-        postgresql_where=sa.text("status = 'committed'"),
-    )
+    op.create_index("ix_import_batches_portfolio_sha256", "import_batches", ["portfolio_id", "file_sha256"])
 
 
 def _create_watchlist_tables() -> None:
@@ -193,7 +191,7 @@ def downgrade() -> None:
     op.drop_table("watchlist_items")
     op.drop_index("uq_watchlists_user_lower_name", table_name="watchlists")
     op.drop_table("watchlists")
-    op.drop_index("uq_import_batches_portfolio_sha256", table_name="import_batches")
+    op.drop_index("ix_import_batches_portfolio_sha256", table_name="import_batches")
     op.drop_index("ix_import_batches_portfolio_created", table_name="import_batches")
     op.drop_table("import_batches")
     op.drop_index("uq_import_templates_owner_code", table_name="import_templates")
