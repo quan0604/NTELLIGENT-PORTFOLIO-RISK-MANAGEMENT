@@ -98,6 +98,7 @@ wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose
 - Lý do: thân JSON lớn nhất API hiện nhận là vài trăm byte. 64 KB dư nhiều cho mọi yêu cầu hợp lệ và chặn yêu cầu phình bộ nhớ.
 - Phản hồi: JSON cùng dạng lỗi của ứng dụng, mã `payload_too_large`, HTTP 413.
 - Kết quả T17-IMP-2 (ca (e) của `deploy/kiem-tra-bao-mat.ps1`): thân 65 KB trả **413** `payload_too_large`; thân 60 KB không bị 413 (tới ứng dụng, trả lỗi xác thực).
+- **Ngoại lệ tải lên nhập sao kê (IMP-3):** chỉ `POST /api/v1/portfolios/{id}/imports` có trần **3 MB** (regex neo đầu cuối trong cùng tệp cấu hình), vì tệp nhập tối đa 2 MB cộng phần multipart. Ứng dụng vẫn kiểm 2 MB (`file_too_large`, tính quota). Nginx trả 413 `payload_too_large` với message 3 MB khi vượt trần. Đường `/commit` và mọi đường khác vẫn 64 KB.
 
 ### 5b. Dọn phiên hết hạn và bộ đếm đăng nhập
 

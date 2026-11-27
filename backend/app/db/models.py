@@ -263,7 +263,11 @@ class Transaction(Base):
     tax: Mapped[Decimal] = mapped_column(Numeric(24, 8), nullable=False, default=Decimal("0"), server_default="0")
     fx_to_currency: Mapped[str | None] = mapped_column(CHAR(3), nullable=True)
     fx_to_amount: Mapped[Decimal | None] = mapped_column(Numeric(24, 8), nullable=True)
-    import_batch_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    import_batch_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("import_batches.id", ondelete="SET NULL", name="fk_transactions_import_batch_id"),
+        nullable=True,
+    )
     source: Mapped[str] = mapped_column(Text, nullable=False, default="manual", server_default="manual")
 
 
@@ -437,3 +441,114 @@ class LoginAttempt(Base):
     failed_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     locked_until: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+
+
+class ImportTemplate(Base):
+    """Mẫu nhập sao kê (V2B2 · E3, migration 0007). owner_user_id NULL là mẫu hệ thống."""
+
+    __tablename__ = "import_templates"
+    __table_args__ = (
+        CheckConstraint("file_kind IN ('csv', 'xlsx')", name="ck_import_templates_file_kind"),
+        CheckConstraint("decimal_sep IN ('.', ',')", name="ck_import_templates_decimal_sep"),
+        CheckConstraint("code = upper(code)", name="ck_import_templates_code_upper"),
+        Index("uq_import_templates_system_code", "code", unique=True, postgresql_where=text("owner_user_id IS NULL")),
+        Index(
+            "uq_import_templates_owner_code",
+            "owner_user_id",
+            "code",
+            unique=True,
+            postgresql_where=text("owner_user_id IS NOT NULL"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    code: Mapped[str] = mapped_column(Text, nullable=False)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    file_kind: Mapped[str] = mapped_column(Text, nullable=False)
+    column_map: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    date_format: Mapped[str] = mapped_column(Text, nullable=False)
+    decimal_sep: Mapped[str] = mapped_column(CHAR(1), nullable=False, default=".", server_default=".")
+    owner_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+
+
+class ImportBatch(Base):
+    """Một lần tải lên sao kê của một danh mục (V2B2 · E3). Không lưu tệp gốc, chỉ lưu tên đã làm sạch."""
+
+    __tablename__ = "import_batches"
+    __table_args__ = (
+        CheckConstraint("status IN ('preview', 'committed', 'failed')", name="ck_import_batches_status"),
+        CheckConstraint("rows_total >= 0 AND rows_ok >= 0 AND rows_error >= 0", name="ck_import_batches_rows_nonneg"),
+        CheckConstraint("rows_ok + rows_error <= rows_total", name="ck_import_batches_rows_sum"),
+        CheckConstraint("file_sha256 ~ '^[0-9a-f]{64}$'", name="ck_import_batches_sha256"),
+        CheckConstraint("file_name IS NULL OR char_length(file_name) <= 120", name="ck_import_batches_file_name_len"),
+        CheckConstraint("(status = 'committed') = (committed_at IS NOT NULL)", name="ck_import_batches_committed_at"),
+        Index("ix_import_batches_portfolio_created", "portfolio_id", "created_at"),
+        Index("ix_import_batches_portfolio_sha256", "portfolio_id", "file_sha256"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    portfolio_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("portfolios.id", ondelete="RESTRICT"), nullable=False
+    )
+    template_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("import_templates.id", ondelete="RESTRICT"), nullable=False
+    )
+    file_sha256: Mapped[str] = mapped_column(CHAR(64), nullable=False)
+    file_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    rows_total: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    rows_ok: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    rows_error: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    errors: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
+    staged_rows: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB, nullable=True)
+    created_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+    committed_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
+
+
+class Watchlist(Base):
+    """Danh sách theo dõi của một người dùng (V2B2 · E7). Tối đa 10 danh sách, 100 mã mỗi danh sách (dịch vụ kiểm)."""
+
+    __tablename__ = "watchlists"
+    __table_args__ = (
+        CheckConstraint("char_length(btrim(name)) > 0", name="ck_watchlists_name_nonblank"),
+        Index("uq_watchlists_user_lower_name", "user_id", text("lower(name)"), unique=True),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+    updated_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+
+
+class WatchlistItem(Base):
+    """Mã trong danh sách theo dõi (V2B2 · E7). Khóa là (watchlist_id, asset_id)."""
+
+    __tablename__ = "watchlist_items"
+    __table_args__ = (Index("ix_watchlist_items_asset_id", "asset_id"),)
+
+    watchlist_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("watchlists.id", ondelete="CASCADE"), primary_key=True)
+    asset_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("assets.id", ondelete="RESTRICT"), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+
+
+class Benchmark(Base):
+    """Chỉ số so sánh (V2B2 · E4). Mỗi chỉ số trỏ tới một tài sản loại index trong `assets`."""
+
+    __tablename__ = "benchmarks"
+    __table_args__ = (
+        UniqueConstraint("code", name="uq_benchmarks_code"),
+        UniqueConstraint("asset_id", name="uq_benchmarks_asset_id"),
+        CheckConstraint("code IN ('VNINDEX', 'VN30', 'SPX')", name="ck_benchmarks_code"),
+        CheckConstraint("currency IN ('USD', 'VND')", name="ck_benchmarks_currency"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    code: Mapped[str] = mapped_column(Text, nullable=False)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    currency: Mapped[str] = mapped_column(CHAR(3), nullable=False)
+    asset_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("assets.id", ondelete="RESTRICT"), nullable=False)

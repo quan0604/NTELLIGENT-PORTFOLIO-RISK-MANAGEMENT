@@ -25,6 +25,9 @@ AUDIT_ACTIONS = frozenset(
         "portfolio.created",
         "portfolio.updated",
         "transaction.created",
+        "import.upload_attempt",
+        "import.previewed",
+        "import.committed",
         "price_sync.started",
         "price_sync.finished",
     }

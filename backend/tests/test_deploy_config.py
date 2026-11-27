@@ -115,6 +115,45 @@ def test_nginx_limits_body_size_to_64k_with_json_413() -> None:
     assert '"payload_too_large"' in conf
 
 
+IMPORT_LOCATION = "location ~ ^/api/v1/portfolios/[^/]+/imports$"
+
+
+def test_nginx_raises_body_limit_to_3m_only_for_the_import_upload_path() -> None:
+    # (IMP-3) Trần 3 MB chỉ cho POST tải lên nhập sao kê; mọi đường khác vẫn 64 KB ở cấp server.
+    conf = _nginx_template()
+    block = _location_block(conf, IMPORT_LOCATION)
+    assert "client_max_body_size 3m;" in block
+    assert "error_page 413 = @import_payload_too_large;" in block
+    assert len(re.findall(r"client_max_body_size\s+3m;", conf)) == 1
+    assert re.search(r"client_max_body_size\s+64k;", conf)
+    assert len(re.findall(r"client_max_body_size", conf)) == 2
+
+
+def test_nginx_import_location_matches_only_the_upload_path() -> None:
+    conf = _nginx_template()
+    start = conf.index(IMPORT_LOCATION) + len("location ~ ")
+    pattern = conf[start : conf.index(" {", start)]
+    assert pattern == r"^/api/v1/portfolios/[^/]+/imports$"
+    assert re.match(pattern, "/api/v1/portfolios/0b1c/imports")
+    assert not re.match(pattern, "/api/v1/portfolios/0b1c/imports/7f/commit")
+    assert not re.match(pattern, "/api/v1/portfolios/0b1c/imports/")
+    assert not re.match(pattern, "/api/v1/portfolios/0b1c/transactions")
+
+
+def test_nginx_import_location_keeps_the_api_proxy_headers_and_json_413() -> None:
+    conf = _nginx_template()
+    import_block = _location_block(conf, IMPORT_LOCATION)
+    api_block = _location_block(conf, "location /api/ {")
+    proxy_lines = [line.strip() for line in api_block.splitlines() if line.strip().startswith("proxy_")]
+    for line in proxy_lines:
+        assert line in import_block, line
+    named = _location_block(conf, "location @import_payload_too_large")
+    assert "default_type application/json" in named
+    assert '"code":"payload_too_large"' in named
+    assert "vượt quá 3 MB" in named
+    assert '"request_id":"$request_id"' in named
+
+
 def test_nginx_blocks_api_documentation_routes() -> None:
     conf = _nginx_template()
     block = _location_block(conf, "location ~ ^/(docs|redoc|openapi")
@@ -156,7 +195,7 @@ def test_nginx_429_uses_application_error_shape_and_retry_after() -> None:
 def test_nginx_forwards_remote_addr_as_x_forwarded_for() -> None:
     # (mục 3) Nginx ghi đè X-Forwarded-For bằng $remote_addr, không nối thêm giá trị người gửi tự khai.
     conf = _nginx_template()
-    for marker in ("location /api/", "location = /api/v1/auth/login", "location / {"):
+    for marker in ("location /api/", "location = /api/v1/auth/login", IMPORT_LOCATION, "location / {"):
         block = _location_block(conf, marker)
         assert "proxy_set_header X-Forwarded-For $remote_addr;" in block
         assert "proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;" not in block

@@ -1268,9 +1268,68 @@
       "response": {
         "error": {
           "code": "file_too_large",
-          "message": "Tệp vượt 2 MB.",
+          "message": "Tệp vượt giới hạn 2 MB (2.097.152 byte).",
           "details": [],
           "request_id": "req_v2_413"
+        }
+      }
+    },
+    {
+      "name": "uploadImport · vượt giới hạn tải lên",
+      "operationId": "uploadImport",
+      "status": 429,
+      "response": {
+        "error": {
+          "code": "rate_limited",
+          "message": "Bạn tải lên quá nhiều tệp nhập. Thử lại sau.",
+          "details": [],
+          "retry_after_seconds": 600,
+          "request_id": "req_v2_429_import"
+        }
+      }
+    },
+    {
+      "name": "uploadImport · Nginx chặn thân trên 3 MB",
+      "operationId": "uploadImport",
+      "status": 413,
+      "response": {
+        "error": {
+          "code": "payload_too_large",
+          "message": "Nội dung yêu cầu vượt quá 3 MB (Nginx chặn trước khi tới ứng dụng). Tệp nhập tối đa 2 MB.",
+          "details": [],
+          "request_id": "req_v2_413_edge"
+        }
+      }
+    },
+    {
+      "name": "uploadImport · sai loại tệp",
+      "operationId": "uploadImport",
+      "status": 422,
+      "response": {
+        "error": {
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
+          "details": [
+            {
+              "field": "file",
+              "code": "invalid_file_type",
+              "message": "Tệp không phải CSV UTF-8 theo mẫu đã chọn."
+            }
+          ],
+          "request_id": "req_v2_422_filetype"
+        }
+      }
+    },
+    {
+      "name": "commitImport · đã ghi",
+      "operationId": "commitImport",
+      "status": 409,
+      "response": {
+        "error": {
+          "code": "already_committed",
+          "message": "Lô này đã được ghi.",
+          "details": [],
+          "request_id": "req_v2_409_commit"
         }
       }
     },
@@ -1977,36 +2036,110 @@
         "errors": [
           {
             "row": 26,
-            "external_id": "E026",
-            "code": "non_trading_session"
+            "code": "non_trading_session",
+            "field": "trade_date",
+            "message": "2026-11-15 is not a session of XSTC."
           },
           {
             "row": 27,
-            "external_id": "E027",
-            "code": "unknown_symbol"
+            "code": "unknown_symbol",
+            "field": "symbol",
+            "message": "Mã không có trên sàn đã chọn."
           },
           {
             "row": 28,
-            "external_id": "E028",
-            "code": "insufficient_quantity"
+            "code": "insufficient_quantity",
+            "field": "quantity",
+            "message": "insufficient_quantity"
           },
           {
             "row": 29,
-            "external_id": "E029",
-            "code": "invalid_quantity"
+            "code": "invalid_quantity",
+            "field": "quantity",
+            "message": "Số lượng phải lớn hơn 0."
           },
           {
             "row": 30,
-            "external_id": "D001",
-            "code": "duplicate_external_id"
+            "code": "duplicate_external_id",
+            "field": "external_id",
+            "message": "Trùng mã giao dịch trong tệp."
           }
         ],
         "sample": [
           {
             "row": 1,
-            "external_id": "D001",
+            "trade_date": "2026-11-02",
             "type": "deposit",
-            "cash": "500000000"
+            "symbol": null,
+            "exchange": null,
+            "quantity": null,
+            "price": null,
+            "amount": "500000000",
+            "fee": null,
+            "tax": null,
+            "currency": "VND",
+            "note": "opening",
+            "external_id": "D001"
+          },
+          {
+            "row": 2,
+            "trade_date": "2026-11-02",
+            "type": "buy",
+            "symbol": "ABC",
+            "exchange": "XSTC",
+            "quantity": "100",
+            "price": "10100",
+            "amount": null,
+            "fee": null,
+            "tax": null,
+            "currency": "VND",
+            "note": "pair",
+            "external_id": "B001"
+          },
+          {
+            "row": 3,
+            "trade_date": "2026-11-02",
+            "type": "sell",
+            "symbol": "ABC",
+            "exchange": "XSTC",
+            "quantity": "100",
+            "price": "10200",
+            "amount": null,
+            "fee": null,
+            "tax": null,
+            "currency": "VND",
+            "note": "pair",
+            "external_id": "S001"
+          },
+          {
+            "row": 4,
+            "trade_date": "2026-11-03",
+            "type": "buy",
+            "symbol": "ABC",
+            "exchange": "XSTC",
+            "quantity": "100",
+            "price": "10200",
+            "amount": null,
+            "fee": null,
+            "tax": null,
+            "currency": "VND",
+            "note": "pair",
+            "external_id": "B002"
+          },
+          {
+            "row": 5,
+            "trade_date": "2026-11-03",
+            "type": "sell",
+            "symbol": "ABC",
+            "exchange": "XSTC",
+            "quantity": "100",
+            "price": "10300",
+            "amount": null,
+            "fee": null,
+            "tax": null,
+            "currency": "VND",
+            "note": "pair",
+            "external_id": "S002"
           }
         ],
         "file_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
@@ -2655,36 +2788,110 @@
         "errors": [
           {
             "row": 26,
-            "external_id": "E026",
-            "code": "non_trading_session"
+            "code": "non_trading_session",
+            "field": "trade_date",
+            "message": "2026-11-15 is not a session of XSTC."
           },
           {
             "row": 27,
-            "external_id": "E027",
-            "code": "unknown_symbol"
+            "code": "unknown_symbol",
+            "field": "symbol",
+            "message": "Mã không có trên sàn đã chọn."
           },
           {
             "row": 28,
-            "external_id": "E028",
-            "code": "insufficient_quantity"
+            "code": "insufficient_quantity",
+            "field": "quantity",
+            "message": "insufficient_quantity"
           },
           {
             "row": 29,
-            "external_id": "E029",
-            "code": "invalid_quantity"
+            "code": "invalid_quantity",
+            "field": "quantity",
+            "message": "Số lượng phải lớn hơn 0."
           },
           {
             "row": 30,
-            "external_id": "D001",
-            "code": "duplicate_external_id"
+            "code": "duplicate_external_id",
+            "field": "external_id",
+            "message": "Trùng mã giao dịch trong tệp."
           }
         ],
         "sample": [
           {
             "row": 1,
-            "external_id": "D001",
+            "trade_date": "2026-11-02",
             "type": "deposit",
-            "cash": "500000000"
+            "symbol": null,
+            "exchange": null,
+            "quantity": null,
+            "price": null,
+            "amount": "500000000",
+            "fee": null,
+            "tax": null,
+            "currency": "VND",
+            "note": "opening",
+            "external_id": "D001"
+          },
+          {
+            "row": 2,
+            "trade_date": "2026-11-02",
+            "type": "buy",
+            "symbol": "ABC",
+            "exchange": "XSTC",
+            "quantity": "100",
+            "price": "10100",
+            "amount": null,
+            "fee": null,
+            "tax": null,
+            "currency": "VND",
+            "note": "pair",
+            "external_id": "B001"
+          },
+          {
+            "row": 3,
+            "trade_date": "2026-11-02",
+            "type": "sell",
+            "symbol": "ABC",
+            "exchange": "XSTC",
+            "quantity": "100",
+            "price": "10200",
+            "amount": null,
+            "fee": null,
+            "tax": null,
+            "currency": "VND",
+            "note": "pair",
+            "external_id": "S001"
+          },
+          {
+            "row": 4,
+            "trade_date": "2026-11-03",
+            "type": "buy",
+            "symbol": "ABC",
+            "exchange": "XSTC",
+            "quantity": "100",
+            "price": "10200",
+            "amount": null,
+            "fee": null,
+            "tax": null,
+            "currency": "VND",
+            "note": "pair",
+            "external_id": "B002"
+          },
+          {
+            "row": 5,
+            "trade_date": "2026-11-03",
+            "type": "sell",
+            "symbol": "ABC",
+            "exchange": "XSTC",
+            "quantity": "100",
+            "price": "10300",
+            "amount": null,
+            "fee": null,
+            "tax": null,
+            "currency": "VND",
+            "note": "pair",
+            "external_id": "S002"
           }
         ],
         "file_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",

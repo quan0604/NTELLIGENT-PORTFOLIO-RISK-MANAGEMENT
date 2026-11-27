@@ -32,6 +32,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.core.clock import get_now
 from app.core.config import ConfigurationError, get_settings
 from app.core.security import hash_password
+from app.services import benchmark as benchmark_service
+from app.services import imports as import_service
 from app.db.models import User
 from app.db.session import session_factory_for
 from app.market_data.calendar import load_demo_calendar
@@ -177,13 +179,17 @@ def seed_markets(now_override: object | None = None) -> int:
         with session_factory_for(url)() as db:
             counts = markets_service.seed_market_demo(db, now=now_override or get_now())
             db.commit()
+            templates = import_service.seed_import_templates(db)
+            benchmarks = benchmark_service.seed_demo_benchmarks(db)
+            db.commit()
     except (SQLAlchemyError, ValueError, LookupError):
         print("Không nạp được dữ liệu thị trường demo. Kiểm tra DATABASE_URL và trạng thái PostgreSQL.", file=sys.stderr)
         return 3
     print(
         f"Đã nạp lịch {counts['trading_calendars']} dòng, biểu phí {counts['fee_schedules']} dòng, "
         f"{counts['assets']} mã, giá {counts['price_inserted']} thêm mới, {counts['price_updated']} cập nhật, "
-        f"{counts['price_unchanged']} không đổi."
+        f"{counts['price_unchanged']} không đổi; mẫu nhập {templates['templates']} thêm mới; "
+        f"chỉ số mô phỏng {benchmarks['benchmarks']} thêm mới."
     )
     return 0
 
@@ -225,7 +231,10 @@ def main(argv: list[str] | None = None) -> int:
     prices.add_argument("--simulated", action="store_true", help="Đánh dấu dữ liệu mô phỏng (is_simulated).")
     seed = commands.add_parser("seed-assets", help="Nạp danh mục mã từ tệp JSON (idempotent).")
     seed.add_argument("--file", required=True, help="Đường dẫn tệp JSON có khóa assets[].")
-    commands.add_parser("seed-markets", help="Nạp lịch VN, biểu phí, 20 mã VN và giá fixture (mô phỏng, idempotent).")
+    commands.add_parser(
+        "seed-markets",
+        help="Nạp lịch VN, biểu phí, 20 mã VN, giá fixture, mẫu nhập và chỉ số mô phỏng (mô phỏng, idempotent).",
+    )
     fx = commands.add_parser("sync-fx", help="Đồng bộ tỷ giá một lượt từ fixture (mô phỏng).")
     fx.add_argument("--file", default=None, help="Tệp JSON fixture tỷ giá (mặc định: tệp demo trong app).")
     fx.add_argument("--as-of", type=date.fromisoformat, default=None, help="Ngày chốt YYYY-MM-DD (mặc định: hôm nay UTC).")

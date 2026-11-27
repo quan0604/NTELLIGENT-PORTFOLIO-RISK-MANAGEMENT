@@ -2705,7 +2705,7 @@ paths:
       - imports
       operationId: listImportTemplates
       summary: Mẫu nhập sao kê
-      x-status: planned
+      x-status: implemented
       x-task: T29
       x-v2: true
       security:
@@ -2729,7 +2729,7 @@ paths:
       - imports
       operationId: uploadImport
       summary: Tải tệp và xem trước
-      x-status: planned
+      x-status: implemented
       x-task: T29
       x-v2: true
       security:
@@ -2777,23 +2777,70 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '413':
-          description: Tệp quá lớn.
+          description: 'Thân yêu cầu quá lớn, phân biệt bằng `code`. (a) Ứng dụng trả `file_too_large` khi tệp trên 2 MB (2.097.152 byte). Yêu cầu này đã qua xác thực và quyền sở hữu nên tính vào quota. (b) Nginx biên trả `payload_too_large` khi thân trên 3 MB, chỉ với đường này. Yêu cầu không tới ứng dụng nên không tính quota và không có `request_id` từ ứng dụng.'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+              examples:
+                app_file_too_large:
+                  summary: Ứng dụng từ chối tệp trên 2 MB
+                  value:
+                    error:
+                      code: file_too_large
+                      message: Tệp vượt giới hạn 2 MB (2.097.152 byte).
+                      details: []
+                      request_id: req_v2_413_app
+                edge_payload_too_large:
+                  summary: Nginx chặn thân trên 3 MB trước khi tới ứng dụng
+                  value:
+                    error:
+                      code: payload_too_large
+                      message: Nội dung yêu cầu vượt quá 3 MB (Nginx chặn trước khi tới ứng dụng). Tệp nhập tối đa 2 MB.
+                      details: []
+                      request_id: req_v2_413_edge
         '422':
-          description: Dữ liệu không hợp lệ.
+          description: 'Lỗi của cả yêu cầu (HTTP 422, `validation_error`): mẫu không tồn tại (`unknown_template`) hoặc tệp không đúng loại của mẫu (`invalid_file_type`, `details[0].field` là `file`). Lỗi từng dòng KHÔNG dùng 422: chúng nằm trong `ImportBatch.errors` của phản hồi 202 với kiểu `ImportRowError`. Các lần bị 422 được tính vào quota.'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+              examples:
+                invalid_file_type:
+                  summary: Tệp PDF gửi cho mẫu CSV
+                  value:
+                    error:
+                      code: validation_error
+                      message: Dữ liệu không hợp lệ.
+                      details:
+                      - field: file
+                        code: invalid_file_type
+                        message: Tệp không phải CSV UTF-8 theo mẫu đã chọn.
+                      request_id: req_v2_422_filetype
+        '429':
+          description: 'Quá 20 lần tải lên trong cửa sổ trượt 10 phút cho mỗi người dùng. Mọi lần tới được kiểm tra tệp đều tính, kể cả 413 và 422 của ứng dụng. Lần bị 429 không được tính và không kéo dài cửa sổ. Yêu cầu bị Nginx chặn trước khi tới ứng dụng cũng không tính.'
+          headers:
+            Retry-After:
+              description: Số giây phải chờ, bằng `retry_after_seconds`.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: rate_limited
+                  message: Bạn tải lên quá nhiều tệp nhập. Thử lại sau.
+                  details: []
+                  retry_after_seconds: 600
+                  request_id: req_01JCAAAAA4
     get:
       tags:
       - imports
       operationId: listImports
       summary: Lịch sử nhập
-      x-status: planned
+      x-status: implemented
       x-task: T29
       x-v2: true
       security:
@@ -2819,7 +2866,7 @@ paths:
       - imports
       operationId: commitImport
       summary: Ghi các dòng đã xem trước
-      x-status: planned
+      x-status: implemented
       x-task: T29
       x-v2: true
       security:
@@ -2841,7 +2888,7 @@ paths:
               mode: valid_only
       responses:
         '200':
-          description: Thành công.
+          description: 'Thành công. Với `all_or_nothing` có dòng lỗi, vẫn trả 200 với `status: failed`, `errors` là `ImportRowError` và không dòng nào được ghi. Đây không phải lỗi HTTP.'
           content:
             application/json:
               schema:
@@ -2865,13 +2912,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: Xung đột trạng thái.
+          description: Lô đã được ghi (`already_committed`). Lô đã commit không ghi lại; kiểm tra lịch sử nhập.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: already_committed
+                  message: Lô này đã được ghi.
+                  details: []
+                  request_id: req_v2_409_commit
         '422':
-          description: Dữ liệu không hợp lệ.
+          description: Dữ liệu không hợp lệ (lỗi của cả yêu cầu, không phải lỗi từng dòng).
           content:
             application/json:
               schema:
@@ -2882,7 +2935,7 @@ paths:
       - benchmarks
       operationId: listBenchmarks
       summary: Danh sách chỉ số
-      x-status: planned
+      x-status: implemented
       x-task: T29
       x-v2: true
       security:
@@ -2906,7 +2959,7 @@ paths:
       - benchmarks
       operationId: getBenchmarkAnalytics
       summary: Beta, alpha, TE, IR
-      x-status: planned
+      x-status: implemented
       x-task: T29
       x-v2: true
       security:
@@ -2943,7 +2996,7 @@ paths:
       - watchlists
       operationId: listWatchlists
       summary: Danh sách theo dõi
-      x-status: planned
+      x-status: implemented
       x-task: T29
       x-v2: true
       security:
@@ -2966,7 +3019,7 @@ paths:
       - watchlists
       operationId: createWatchlist
       summary: Tạo danh sách theo dõi
-      x-status: planned
+      x-status: implemented
       x-task: T29
       x-v2: true
       security:
@@ -3010,7 +3063,7 @@ paths:
       - watchlists
       operationId: updateWatchlist
       summary: Sửa danh sách theo dõi
-      x-status: planned
+      x-status: implemented
       x-task: T29
       x-v2: true
       security:
@@ -3064,7 +3117,7 @@ paths:
       - watchlists
       operationId: deleteWatchlist
       summary: Xoá danh sách theo dõi
-      x-status: planned
+      x-status: implemented
       x-task: T29
       x-v2: true
       security:
@@ -3102,7 +3155,7 @@ paths:
       - watchlists
       operationId: addWatchlistItem
       summary: Thêm mã vào danh sách
-      x-status: planned
+      x-status: implemented
       x-task: T29
       x-v2: true
       security:
@@ -3157,7 +3210,7 @@ paths:
       - watchlists
       operationId: removeWatchlistItem
       summary: Bỏ mã khỏi danh sách
-      x-status: planned
+      x-status: implemented
       x-task: T29
       x-v2: true
       security:
@@ -3200,7 +3253,7 @@ paths:
       - watchlists
       operationId: getWatchlistQuotes
       summary: Giá và thay đổi của mã theo dõi
-      x-status: planned
+      x-status: implemented
       x-task: T29
       x-v2: true
       security:
@@ -3231,7 +3284,7 @@ paths:
       - watchlists
       operationId: screenAssets
       summary: Bộ lọc mã
-      x-status: planned
+      x-status: implemented
       x-task: T29
       x-v2: true
       security:
@@ -4661,7 +4714,7 @@ components:
           properties:
             code:
               type: string
-              description: "Mã ổn định. Hiện có: `unauthenticated`, `session_expired`, `invalid_credentials`,\n`too_many_attempts`, `csrf_failed`, `forbidden`, `not_found`, `validation_error`,\n`email_already_registered`, `risk_profile_not_set`, `portfolio_name_taken`,\n`insufficient_cash`, `insufficient_quantity`, `ambiguous_symbol`, `idempotency_key_reused`, `sync_already_running`, `price_provider_not_configured`.\n Các mã v2 mới: \assistant_disabled, \ai_output_rejected, \base_currency_locked, watchlist_limit_reached, watchlist_symbol_limit_reached, primary_exchange_required."
+              description: "Mã ổn định. Hiện có: `unauthenticated`, `session_expired`, `invalid_credentials`,\n`too_many_attempts`, `csrf_failed`, `forbidden`, `not_found`, `validation_error`,\n`email_already_registered`, `risk_profile_not_set`, `portfolio_name_taken`,\n`insufficient_cash`, `insufficient_quantity`, `ambiguous_symbol`, `idempotency_key_reused`, `sync_already_running`, `price_provider_not_configured`.\n Các mã v2 mới: \assistant_disabled, \ai_output_rejected, \base_currency_locked, watchlist_limit_reached, watchlist_symbol_limit_reached, primary_exchange_required, rate_limited (429 nhập sao kê), file_too_large (413 nhập sao kê, từ ứng dụng), payload_too_large (413 từ Nginx: đường nhập tối đa 3 MB, các đường khác 64 KB), already_committed (409 ghi nhập sao kê)."
             message:
               type: string
               description: Câu hiển thị cho người dùng.
@@ -4671,7 +4724,7 @@ components:
                 $ref: '#/components/schemas/ErrorDetail'
             retry_after_seconds:
               type: integer
-              description: Chỉ có ở `too_many_attempts`.
+              description: Có ở `too_many_attempts` và `rate_limited`.
             request_id:
               type: string
     ErrorDetail:
@@ -4686,7 +4739,7 @@ components:
           description: Tên trường trong thân yêu cầu.
         code:
           type: string
-          description: 'Ví dụ: `required`, `invalid_format`, `too_short`, `too_long`, `out_of_range`, `unknown_symbol`, `invalid_choice`, `unknown_field`, `duplicate`, `same_as_email`, `invalid_characters` (chuỗi chứa ký tự điều khiển, ký tự đảo chiều hoặc surrogate). invalid_characters dùng cho trường văn bản tự do. Trường enum (ví dụ goal, volatility_tolerance) luôn trả invalid_choice, hoặc invalid_format với điểm mã surrogate. Trong giao dịch còn có `in_future` (ngày sau hôm nay theo giờ New York), `too_many_decimals` (quá số chữ số thập phân cho phép), `non_trading_session` (lệnh mua hoặc bán không rơi vào phiên XNYS). Hợp đồng v2: `ambiguous_symbol` (mã có ở nhiều sàn đang hoạt động, phải gửi `asset_id`). `not_xnys_session` (ngày yêu cầu đồng bộ giá không phải phiên XNYS). Trường số có thể trả `out_of_range` khi quá 12 chữ số nguyên hoặc bằng 0.'
+          description: 'Ví dụ: `required`, `invalid_format`, `too_short`, `too_long`, `out_of_range`, `unknown_symbol`, `invalid_choice`, `unknown_field`, `duplicate`, `same_as_email`, `invalid_characters` (chuỗi chứa ký tự điều khiển, ký tự đảo chiều hoặc surrogate). invalid_characters dùng cho trường văn bản tự do. Trường enum (ví dụ goal, volatility_tolerance) luôn trả invalid_choice, hoặc invalid_format với điểm mã surrogate. Trong giao dịch còn có `in_future` (ngày sau hôm nay theo giờ New York), `too_many_decimals` (quá số chữ số thập phân cho phép), `non_trading_session` (lệnh mua hoặc bán không rơi vào phiên XNYS). Hợp đồng v2: `ambiguous_symbol` (mã có ở nhiều sàn đang hoạt động, phải gửi `asset_id`). `not_xnys_session` (ngày yêu cầu đồng bộ giá không phải phiên XNYS). Trường số có thể trả `out_of_range` khi quá 12 chữ số nguyên hoặc bằng 0. Nhập sao kê (422 `validation_error`): `unknown_template` (field `template_id`), `invalid_file_type` (field `file`).'
         message:
           type: string
         transaction_id:
@@ -7548,8 +7601,9 @@ components:
           minimum: 0
         errors:
           type: array
+          description: Lỗi từng dòng của lô xem trước. Không phải lỗi HTTP; xem `ImportRowError`.
           items:
-            type: object
+            $ref: '#/components/schemas/ImportRowError'
         sample:
           type: array
           items:
@@ -7618,6 +7672,27 @@ components:
       example:
         items:
         - *id007
+    ImportRowError:
+      type: object
+      description: 'Lỗi của MỘT dòng trong tệp nhập, nằm trong `ImportBatch.errors` (xem trước, 202) hoặc `ImportCommitResult.errors` (ghi, 200). Đây không phải lỗi HTTP: yêu cầu đã được xử lý. Lỗi HTTP dùng `Error`.'
+      required:
+      - row
+      - code
+      additionalProperties: true
+      properties:
+        row:
+          type: integer
+          minimum: 1
+          description: Số thứ tự của dòng dữ liệu trong tệp, không tính dòng tiêu đề.
+        field:
+          type: string
+          description: Cột của mẫu đang lỗi.
+        code:
+          type: string
+          description: 'Mã lỗi của dòng. Từ phân tích tệp: `invalid_date`, `unsupported_type`, `missing_symbol`, `invalid_quantity`, `invalid_price`, `amount_not_allowed`, `invalid_amount`, `symbol_not_allowed`, `invalid_currency`, `invalid_number`, `formula_like`, `duplicate_external_id` (trùng mã trong tệp), `duplicate_row`, `invalid_fee` (phí âm), `invalid_tax` (thuế âm), `fee_not_allowed` (dòng tiền mặt có phí), `tax_not_allowed` (lệnh mua có thuế hoặc dòng tiền mặt có thuế). Từ tra cứu và engine: `unknown_symbol`, `ambiguous_symbol`, `currency_mismatch`, `missing_fx`, `insufficient_cash`, `insufficient_quantity`, `non_trading_session`, `out_of_range`. Năm mã FX-4 là `non_trading_session`, `unknown_symbol`, `insufficient_quantity`, `invalid_quantity`, `duplicate_external_id`.'
+        message:
+          type: string
+          description: Câu hiển thị cho người dùng.
     ImportCommitResult:
       type: object
       required:
@@ -7644,8 +7719,9 @@ components:
           minimum: 0
         errors:
           type: array
+          description: Lỗi từng dòng khi ghi. Với `all_or_nothing` có dòng lỗi, `status` là `failed` và không dòng nào được ghi. Đây không phải lỗi HTTP.
           items:
-            type: object
+            $ref: '#/components/schemas/ImportRowError'
         reimport_new:
           type: integer
           minimum: 0

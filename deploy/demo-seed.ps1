@@ -9,7 +9,8 @@
 # - Nạp danh mục tài sản từ app/market_data/data/asset_catalog.json (idempotent).
 # - Nạp giá mẫu từ app/market_data/data/price_history_demo.csv với cờ --simulated (idempotent).
 # - Nạp lịch và biểu phí demo bằng `python -m app.cli seed-markets` (idempotent): gồm lịch XNAS mô phỏng,
-#   phạm vi 2026-01-02 đến 2027-12-31, và lịch VN.
+#   phạm vi 2026-01-02 đến 2027-12-31, và lịch VN. Cùng bước này nạp mẫu nhập (IPRM, hai CTCK mô phỏng)
+#   và chỉ số mô phỏng VNINDEX, VN30, SPX.
 # - Tạo tài khoản quản trị viên. Mật khẩu đọc từ biến môi trường ADMIN_PASSWORD (nếu chưa có thì hỏi,
 #   không hiển thị). Không in, không ghi log mật khẩu.
 #
