@@ -180,9 +180,15 @@ def order_out(db: Session, order: PaperOrder) -> dict[str, Any]:
     }
 
 
-def _ledger_state(db: Session, portfolio_id: uuid.UUID) -> UserState:
-    """Tiền và vị thế của danh mục giấy, dựng lại từ sổ. Vốn ban đầu là dòng deposit."""
-    rows = db.scalars(select(Transaction).where(Transaction.portfolio_id == portfolio_id).order_by(Transaction.sequence))
+def _ledger_state(db: Session, portfolio_id: uuid.UUID, as_of: date | None = None) -> UserState:
+    """Tiền và vị thế của danh mục giấy, dựng lại từ sổ. Vốn ban đầu là dòng deposit.
+
+    Có `as_of` thì chỉ tính các dòng có trade_date <= as_of (tiền và vị thế tại ngày đó).
+    """
+    stmt = select(Transaction).where(Transaction.portfolio_id == portfolio_id)
+    if as_of is not None:
+        stmt = stmt.where(Transaction.trade_date <= as_of)
+    rows = db.scalars(stmt.order_by(Transaction.sequence))
     cash = Decimal("0")
     positions: dict[str, Decimal] = {}
     for row in rows:
@@ -256,7 +262,7 @@ def match_pending_orders(db: Session, *, as_of: date, now: datetime) -> dict[str
         fee = _fee_for(db, as_of)
         portfolio_ids = {order.portfolio_id for order in pending}
         portfolios = {p.id: p for p in db.scalars(select(Portfolio).where(Portfolio.id.in_(portfolio_ids)))}
-        states = {str(pid): _ledger_state(db, pid) for pid in portfolio_ids}
+        states = {str(pid): _ledger_state(db, pid, as_of=as_of) for pid in portfolio_ids}
         orders = [
             OrderIn(
                 order_id=str(order.id),

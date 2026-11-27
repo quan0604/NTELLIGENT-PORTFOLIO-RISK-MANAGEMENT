@@ -29,6 +29,7 @@ from app.analytics import alert_eval
 from app.analytics.alert_eval import AlertInputError, Observation, Rule, RuleState
 from app.analytics.paper_matching import Fill, nav_series, performance
 from app.core.config import ConfigurationError
+from app.core.errors import ApiError
 from app.db.models import (
     AlertEvent,
     AlertRule,
@@ -41,7 +42,7 @@ from app.db.models import (
     Transaction,
     User,
 )
-from app.services import paper_trading
+from app.services import analytics_v2, paper_trading
 from app.services.mailer import MailError, send_mail
 from app.services.markets import list_sessions
 
@@ -103,7 +104,9 @@ def _close(db: Session, asset_id: int, session: date) -> Decimal | None:
     )
 
 
-def _db_observations(db: Session, rules: list[AlertRule], as_of: date) -> tuple[list[Observation], list[int]]:
+def _db_observations(
+    db: Session, rules: list[AlertRule], as_of: date, now: datetime
+) -> tuple[list[Observation], list[int]]:
     """Quan sát lấy từ dữ liệu của hệ thống. Quy tắc không có quan sát được trả trong danh sách `skipped`."""
     observations: list[Observation] = []
     skipped: list[int] = []
@@ -132,7 +135,7 @@ def _db_observations(db: Session, rules: list[AlertRule], as_of: date) -> tuple[
             change = (now_close / prev_close - Decimal("1")) * Decimal("100")
             observations.append(Observation(rid, as_of, format(change.quantize(Decimal("0.01")), "f")))
         elif rule.kind in ("weight_above", "drawdown_below") and rule.portfolio_id is not None:
-            value = _paper_risk_value(db, rule, as_of)
+            value = _risk_value(db, rule, as_of, now)
             if value is None:
                 skipped.append(rule.id)
             else:
@@ -142,12 +145,32 @@ def _db_observations(db: Session, rules: list[AlertRule], as_of: date) -> tuple[
     return observations, skipped
 
 
+def _risk_value(db: Session, rule: AlertRule, as_of: date, now: datetime) -> str | None:
+    """Giá trị (%) của quy tắc `weight_above` hoặc `drawdown_below` tại `as_of`. None nghĩa là chưa đánh giá được.
+
+    Danh mục thật dùng đúng API phân bổ (tỷ trọng theo mã) và chỉ số TWR của API rủi ro (MDD). Danh mục giấy dùng sổ.
+    Mọi số đọc đều chỉ tính giao dịch có trade_date <= as_of.
+    """
+    portfolio = db.get(Portfolio, rule.portfolio_id)
+    if portfolio is None:
+        return None
+    try:
+        if portfolio.kind == "real":
+            if rule.kind == "weight_above":
+                return analytics_v2.max_symbol_weight_percent(db, portfolio=portfolio, as_of=as_of, now=now)
+            return analytics_v2.max_drawdown_percent(db, portfolio=portfolio, as_of=as_of, now=now)
+    except ApiError:
+        # Thiếu tỷ giá trong phạm vi tra cứu: chưa đánh giá, không bắn cảnh báo sai.
+        return None
+    return _paper_risk_value(db, rule, as_of)
+
+
 def _paper_risk_value(db: Session, rule: AlertRule, as_of: date) -> str | None:
-    """Tỷ trọng lớn nhất (%) hoặc sụt giảm từ đỉnh (%) của danh mục giấy. Danh mục thật chưa có định giá: bỏ qua."""
+    """Tỷ trọng lớn nhất (%) hoặc sụt giảm từ đỉnh (%) của danh mục giấy, tại `as_of`."""
     portfolio = db.get(Portfolio, rule.portfolio_id)
     if portfolio is None or portfolio.kind != "paper":
         return None
-    state = paper_trading._ledger_state(db, portfolio.id)
+    state = paper_trading._ledger_state(db, portfolio.id, as_of=as_of)
     group = db.get(PaperGroup, portfolio.paper_group_id) if portfolio.paper_group_id else None
     if group is None:
         return None
@@ -172,7 +195,7 @@ def _paper_risk_value(db: Session, rule: AlertRule, as_of: date) -> str | None:
         return format(weight.quantize(Decimal("0.01")), "f")
     if not sessions:
         return None
-    fills, start_cash = _paper_fills(db, portfolio.id)
+    fills, start_cash = _paper_fills(db, portfolio.id, as_of)
     asset_ids = {int(fill.asset) for fill in fills}
     closes = paper_trading._closes(db, asset_ids, sessions[0], as_of)
     navs = nav_series(
@@ -189,10 +212,14 @@ def _paper_risk_value(db: Session, rule: AlertRule, as_of: date) -> str | None:
     return format((mdd * Decimal("100")).quantize(Decimal("0.01")), "f")
 
 
-def _paper_fills(db: Session, portfolio_id: uuid.UUID) -> tuple[list[Fill], Decimal]:
-    """Các lệnh đã khớp của danh mục giấy và vốn ban đầu, theo sổ."""
+def _paper_fills(db: Session, portfolio_id: uuid.UUID, as_of: date) -> tuple[list[Fill], Decimal]:
+    """Các lệnh đã khớp của danh mục giấy đến `as_of` và vốn ban đầu, theo sổ (chỉ trade_date <= as_of)."""
     ledger = list(
-        db.scalars(select(Transaction).where(Transaction.portfolio_id == portfolio_id).order_by(Transaction.sequence))
+        db.scalars(
+            select(Transaction)
+            .where(Transaction.portfolio_id == portfolio_id, Transaction.trade_date <= as_of)
+            .order_by(Transaction.sequence)
+        )
     )
     start_cash = next((row.amount for row in ledger if row.type == "deposit"), None) or Decimal("0")
     fills = [
@@ -256,7 +283,7 @@ def evaluate_alerts(
         keys_by_rule[rule_id].add(key)
 
     if feed is None:
-        observations, skipped = _db_observations(db, rules, as_of)
+        observations, skipped = _db_observations(db, rules, as_of, now)
         simulated = False
     else:
         observations = [
