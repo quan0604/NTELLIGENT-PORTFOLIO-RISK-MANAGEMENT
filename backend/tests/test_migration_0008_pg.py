@@ -114,7 +114,8 @@ def test_paper_group_foreign_key_on_portfolios_is_added_and_enforced(schema_engi
         fk = conn.execute(
             text(
                 "SELECT count(*) FROM information_schema.table_constraints"
-                " WHERE table_name = 'portfolios' AND constraint_name = 'fk_portfolios_paper_group_id'"
+                " WHERE table_schema = current_schema() AND table_name = 'portfolios'"
+                " AND constraint_name = 'fk_portfolios_paper_group_id'"
                 " AND constraint_type = 'FOREIGN KEY'"
             )
         ).scalar_one()

@@ -324,4 +324,3 @@ def member_portfolio(db: Session, *, user_id: uuid.UUID, group_id: str) -> uuid.
     if row is None:
         raise _not_found()
     return row
-
