@@ -6,7 +6,13 @@
 
     uv run --locked python -m app.cli seed-assets --file <đường dẫn json>
 
+    uv run --locked python -m app.cli match-paper-orders [--as-of YYYY-MM-DD]
+
+    uv run --locked python -m app.cli evaluate-alerts [--as-of YYYY-MM-DD] [--observations <tệp json>]
+
 Nạp danh mục mã dùng chung (bảng assets) từ tệp JSON có khóa assets[], idempotent. Chạy trước import-prices.
+match-paper-orders và evaluate-alerts chạy lại an toàn: không ghi trùng lệnh, sổ hay thư. Tệp --observations
+đánh dấu dữ liệu là mô phỏng (is_simulated).
 
 Nạp CSV giá lịch sử T06 vào PostgreSQL (DATABASE_URL). --simulated đánh dấu is_simulated = true,
 bắt buộc cho dòng source=fixture. Mã thoát: 0 success, 1 partial hoặc failed, 2 cấu hình, 3 lỗi ghi.
@@ -20,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import json
 import os
 import sys
 import uuid
@@ -31,6 +38,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.clock import get_now
 from app.core.config import ConfigurationError, get_settings
+from app.core.errors import ApiError
 from app.core.security import hash_password
 from app.services import benchmark as benchmark_service
 from app.services import imports as import_service
@@ -221,6 +229,32 @@ def sync_fx(path: Path | None, as_of: date | None) -> int:
     return 0 if result.status == "success" else 1
 
 
+def run_product_job(job: str, *, as_of: date | None, observations: Path | None) -> int:
+    """Chạy khớp lệnh giấy hoặc đánh giá cảnh báo một lượt. Mã thoát: 0 success, 1 failed, 2 cấu hình/đầu vào, 3 lỗi ghi."""
+    try:
+        url = get_settings().require_database_url()
+    except ConfigurationError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    from app.worker import run_once
+
+    try:
+        result = run_once(job=job, as_of=as_of, feed_path=observations, database_url=url)
+    except (ValueError, OSError) as exc:
+        # Lỗi đầu vào (tệp quan sát sai, không có phiên để chốt): chỉ in thông điệp đã được kiểm soát.
+        print(f"Đầu vào không hợp lệ: {exc}", file=sys.stderr)
+        return 2
+    except ApiError:
+        print("Không chạy được tác vụ: kiểm tra sàn giấy XSTC và lịch phiên đã được nạp.", file=sys.stderr)
+        return 2
+    except SQLAlchemyError:
+        # Không in lỗi SQLAlchemy: thông điệp có thể chứa tham số câu lệnh (QA-202).
+        print("Không ghi được cơ sở dữ liệu. Kiểm tra DATABASE_URL và trạng thái PostgreSQL.", file=sys.stderr)
+        return 3
+    print(json.dumps(result, ensure_ascii=False, default=str))
+    return 0 if result["status"] == "success" else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="Lệnh quản trị ứng dụng.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -244,6 +278,11 @@ def main(argv: list[str] | None = None) -> int:
     job.add_argument("--schema", default="qa", help="Schema QA cho job_runs (mặc định qa).")
     job.add_argument("--fail", action="store_true", help="Mô phỏng tác vụ lỗi.")
     job.add_argument("--sql-error", action="store_true", help="Mô phỏng lỗi SQL để kiểm rollback.")
+    paper = commands.add_parser("match-paper-orders", help="Khớp lệnh giấy đang chờ đến ngày chốt (idempotent).")
+    paper.add_argument("--as-of", type=date.fromisoformat, default=None, help="Ngày chốt YYYY-MM-DD (mặc định: hôm nay theo XSTC).")
+    alerts = commands.add_parser("evaluate-alerts", help="Đánh giá cảnh báo một lượt (idempotent, không gửi trùng).")
+    alerts.add_argument("--as-of", type=date.fromisoformat, default=None, help="Ngày chốt YYYY-MM-DD (mặc định: hôm nay theo XSTC).")
+    alerts.add_argument("--observations", default=None, help="Tệp JSON quan sát mô phỏng (is_simulated). Bỏ trống: đọc DB.")
     args = parser.parse_args(argv)
     if args.command == "create-admin":
         return create_admin(args.email)
@@ -255,6 +294,11 @@ def main(argv: list[str] | None = None) -> int:
         return seed_markets()
     if args.command == "sync-fx":
         return sync_fx(Path(args.file) if args.file else None, args.as_of)
+    if args.command == "match-paper-orders":
+        return run_product_job("match-paper-orders", as_of=args.as_of, observations=None)
+    if args.command == "evaluate-alerts":
+        observations = Path(args.observations) if args.observations else None
+        return run_product_job("evaluate-alerts", as_of=args.as_of, observations=observations)
     if args.command == "run-job":
         from app.worker import run_once
 

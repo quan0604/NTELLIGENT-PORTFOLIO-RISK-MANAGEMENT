@@ -1,24 +1,27 @@
-"""Nhóm giao dịch giấy (V2B3 · E8): tạo nhóm, tham gia bằng mã.
+"""Nhóm giao dịch giấy (V2B3 · E8): tạo nhóm, tham gia bằng mã, bảng xếp hạng.
 
-Thứ tự: phiên (401), CSRF với thao tác ghi (403), rồi tham số (422). Bảng xếp hạng, lệnh giấy và khớp lệnh thuộc T31/T32
-tiếp theo và chưa có trong bản này. Người ngoài nhóm không đọc được danh mục giấy của nhóm (404).
+Thứ tự: phiên (401), CSRF với thao tác ghi (403), rồi tham số (422). Người ngoài nhóm không đọc được danh mục giấy
+hay bảng xếp hạng của nhóm (404). Bảng xếp hạng tách khỏi bảng xếp hạng chính.
 """
 
 from __future__ import annotations
 
+import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
-from app.api.deps import CsrfAuth, client_ip
+from app.api.deps import CsrfAuth, CurrentAuth, client_ip
 from app.api.v1.transactions import NOT_FOUND, UNAUTHENTICATED, VALIDATION_ERROR
 from app.core.clock import get_now
 from app.core.request_id import request_id_of
+from app.db.models import PaperGroup
 from app.db.session import get_db
 from app.schemas.paper_group import PaperGroupCreateIn, PaperGroupJoinIn, PaperGroupOut
 from app.services import paper_groups as paper_service
+from app.services import paper_trading
 
 router = APIRouter(tags=["paper-groups"])
 
@@ -62,3 +65,21 @@ def join_paper_group(body: PaperGroupJoinIn, request: Request, auth: CsrfAuth, d
         request_id=request_id_of(request),
     )
     return PaperGroupOut(**row)
+
+
+@router.get(
+    "/paper-groups/{group_id}/leaderboard",
+    operation_id="getPaperLeaderboard",
+    responses={401: UNAUTHENTICATED, 404: NOT_FOUND, 422: VALIDATION_ERROR},
+)
+def get_paper_leaderboard(
+    group_id: str,
+    auth: CurrentAuth,
+    db: DbSession,
+    now: Now,
+    as_of: str | None = Query(default=None),
+) -> dict[str, Any]:
+    paper_service.member_portfolio(db, user_id=auth.user.id, group_id=group_id)
+    group = db.get(PaperGroup, uuid.UUID(group_id))
+    target = paper_trading.resolve_as_of(db, raw=as_of, today=paper_trading.local_today(db, now))
+    return paper_trading.leaderboard(db, group=group, as_of=target, now=now)

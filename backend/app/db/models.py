@@ -585,6 +585,8 @@ class AlertRule(Base):
     channels: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
     cooldown_hours: Mapped[int] = mapped_column(Integer, nullable=False, default=24, server_default="24")
+    armed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
+    last_fired_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     created_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
     updated_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
 
@@ -696,6 +698,7 @@ class PaperOrder(Base):
     fill_session: Mapped[date | None] = mapped_column(Date, nullable=True)
     fill_price: Mapped[Decimal | None] = mapped_column(Numeric(24, 8), nullable=True)
     reject_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    order_time: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
     transaction_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("transactions.id", ondelete="RESTRICT"), nullable=True
     )

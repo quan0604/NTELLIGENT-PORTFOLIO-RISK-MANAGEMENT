@@ -1,13 +1,13 @@
-"""Quy tắc cảnh báo, sự kiện và thông báo trong app (V2B3 · E5).
+"""Quy tắc cảnh báo, sự kiện và thông báo trong app (V2B3 · E5, FX-7).
 
-Thứ tự: phiên (401), CSRF với thao tác ghi (403), quyền sở hữu (404), rồi tham số (422). Đánh giá quy tắc
-(`/admin/alerts/evaluate`) thuộc T31 và chưa được đăng ký ở bản này.
+Thứ tự: phiên (401), CSRF với thao tác ghi (403), quyền sở hữu hoặc quyền quản trị (403/404), rồi tham số (422).
+`/admin/alerts/evaluate` chạy một lượt đánh giá trên dữ liệu thật của cơ sở dữ liệu; chỉ quản trị viên được gọi.
 """
 
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.orm import Session
@@ -15,8 +15,11 @@ from sqlalchemy.orm import Session
 from app.api.deps import CsrfAuth, CurrentAuth, client_ip
 from app.api.v1.transactions import NOT_FOUND, UNAUTHENTICATED, VALIDATION_ERROR
 from app.core.clock import get_now
+from app.core.config import get_settings
+from app.core.errors import ApiError
 from app.core.request_id import request_id_of
 from app.db.session import get_db
+from app.schemas.errors import error_response
 from app.schemas.alerts import (
     AlertEventListOut,
     AlertEventOut,
@@ -27,7 +30,9 @@ from app.schemas.alerts import (
     NotificationListOut,
     NotificationOut,
 )
+from app.services import alert_evaluation
 from app.services import alerts as alert_service
+from app.services import paper_trading
 
 router = APIRouter(tags=["alerts"])
 
@@ -131,3 +136,30 @@ def mark_notification_read(notification_id: str, auth: CsrfAuth, db: DbSession, 
     return NotificationOut(
         **alert_service.mark_notification_read(db, user_id=auth.user.id, notification_id=notification_id, now=now)
     )
+
+
+@router.post(
+    "/admin/alerts/evaluate",
+    status_code=202,
+    operation_id="adminEvaluateAlerts",
+    responses={
+        401: UNAUTHENTICATED,
+        403: error_response("Thiếu hoặc sai `X-CSRF-Token` (`csrf_failed`), hoặc không phải quản trị viên (`forbidden`)."),
+        422: VALIDATION_ERROR,
+    },
+)
+def admin_evaluate_alerts(auth: CsrfAuth, db: DbSession, now: Now) -> dict[str, Any]:
+    if auth.user.role != "admin":
+        raise ApiError(403, "forbidden", "Chỉ quản trị viên mới được đánh giá cảnh báo.")
+    settings = get_settings()
+    try:
+        return alert_evaluation.evaluate_alerts(
+            db,
+            as_of=paper_trading.local_today(db, now),
+            now=now,
+            feed=None,
+            smtp_url=settings.smtp_url,
+            smtp_from=settings.smtp_from,
+        )
+    except ValueError as exc:
+        raise ApiError(422, "validation_error", "Dữ liệu không hợp lệ.") from exc

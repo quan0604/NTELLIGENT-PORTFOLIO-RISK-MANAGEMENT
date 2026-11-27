@@ -35,6 +35,7 @@ AUDIT_ACTIONS = frozenset(
         "alert_rule.deleted",
         "paper_group.created",
         "paper_group.joined",
+        "paper_order.created",
     }
 )
 

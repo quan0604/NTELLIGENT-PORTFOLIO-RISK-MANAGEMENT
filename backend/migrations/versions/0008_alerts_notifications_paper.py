@@ -57,6 +57,9 @@ def _create_alert_tables() -> None:
         sa.Column("channels", postgresql.ARRAY(sa.Text()), nullable=False),
         sa.Column("is_active", sa.Boolean(), nullable=False, server_default=sa.true()),
         sa.Column("cooldown_hours", sa.Integer(), nullable=False, server_default="24"),
+        # Trạng thái đánh giá (FX-7): armed=false sau lần bắn, true khi quan sát trở về bình thường (hysteresis).
+        sa.Column("armed", sa.Boolean(), nullable=False, server_default=sa.true()),
+        sa.Column("last_fired_on", sa.Date(), nullable=True),
         sa.Column("created_at", _TZ, nullable=False, server_default=_NOW),
         sa.Column("updated_at", _TZ, nullable=False, server_default=_NOW),
         sa.CheckConstraint(
@@ -167,6 +170,8 @@ def _create_paper_tables() -> None:
             sa.ForeignKey("transactions.id", ondelete="RESTRICT"),
             nullable=True,
         ),
+        # Thời điểm máy chủ nhận lệnh (có múi giờ); cutoff của sàn áp lên giá trị này.
+        sa.Column("order_time", _TZ, nullable=False, server_default=_NOW),
         sa.Column("created_at", _TZ, nullable=False, server_default=_NOW),
         sa.UniqueConstraint("transaction_id", name="uq_paper_orders_transaction_id"),
         sa.CheckConstraint("side IN ('buy', 'sell')", name="ck_paper_orders_side"),
