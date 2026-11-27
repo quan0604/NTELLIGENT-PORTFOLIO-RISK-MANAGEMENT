@@ -30,6 +30,11 @@ AUDIT_ACTIONS = frozenset(
         "import.committed",
         "price_sync.started",
         "price_sync.finished",
+        "alert_rule.created",
+        "alert_rule.updated",
+        "alert_rule.deleted",
+        "paper_group.created",
+        "paper_group.joined",
     }
 )
 

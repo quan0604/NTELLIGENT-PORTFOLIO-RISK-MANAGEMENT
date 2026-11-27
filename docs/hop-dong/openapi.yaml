@@ -3364,7 +3364,7 @@ paths:
       - alerts
       operationId: listAlertRules
       summary: Quy tắc cảnh báo
-      x-status: planned
+      x-status: implemented
       x-task: T32
       x-v2: true
       security:
@@ -3387,7 +3387,7 @@ paths:
       - alerts
       operationId: createAlertRule
       summary: Tạo quy tắc cảnh báo
-      x-status: planned
+      x-status: implemented
       x-task: T32
       x-v2: true
       security:
@@ -3438,7 +3438,7 @@ paths:
       - alerts
       operationId: updateAlertRule
       summary: Sửa quy tắc
-      x-status: planned
+      x-status: implemented
       x-task: T32
       x-v2: true
       security:
@@ -3494,7 +3494,7 @@ paths:
       - alerts
       operationId: deleteAlertRule
       summary: Xoá quy tắc
-      x-status: planned
+      x-status: implemented
       x-task: T32
       x-v2: true
       security:
@@ -3532,7 +3532,7 @@ paths:
       - alerts
       operationId: listAlertEvents
       summary: Lịch sử kích hoạt
-      x-status: planned
+      x-status: implemented
       x-task: T32
       x-v2: true
       security:
@@ -3562,7 +3562,7 @@ paths:
       - alerts
       operationId: listNotifications
       summary: Thông báo trong app
-      x-status: planned
+      x-status: implemented
       x-task: T32
       x-v2: true
       security:
@@ -3592,7 +3592,7 @@ paths:
       - alerts
       operationId: markNotificationRead
       summary: Đánh dấu đã đọc
-      x-status: planned
+      x-status: implemented
       x-task: T32
       x-v2: true
       security:
@@ -3670,7 +3670,7 @@ paths:
       - paper
       operationId: createPaperGroup
       summary: Tạo nhóm giao dịch giấy
-      x-status: planned
+      x-status: implemented
       x-task: T32
       x-v2: true
       security:
@@ -3718,7 +3718,7 @@ paths:
       - paper
       operationId: joinPaperGroup
       summary: Tham gia nhóm
-      x-status: planned
+      x-status: implemented
       x-task: T32
       x-v2: true
       security:

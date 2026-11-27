@@ -32,7 +32,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
-from sqlalchemy.dialects.postgresql import INET, JSONB, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, INET, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -138,7 +138,9 @@ class Portfolio(Base):
     base_currency: Mapped[str] = mapped_column(CHAR(3), nullable=False, default="USD", server_default="USD")
     last_sequence: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     kind: Mapped[str] = mapped_column(Text, nullable=False, default="real", server_default="real")
-    paper_group_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    paper_group_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("paper_groups.id", ondelete="RESTRICT"), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(_TZ, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(_TZ, nullable=False)
 
@@ -552,3 +554,164 @@ class Benchmark(Base):
     name: Mapped[str] = mapped_column(Text, nullable=False)
     currency: Mapped[str] = mapped_column(CHAR(3), nullable=False)
     asset_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("assets.id", ondelete="RESTRICT"), nullable=False)
+
+
+class AlertRule(Base):
+    """Quy tắc cảnh báo của một người dùng (V2B3 · E5). Đánh giá do T31 thực hiện, chưa có trong bản này."""
+
+    __tablename__ = "alert_rules"
+    __table_args__ = (
+        CheckConstraint(
+            "kind IN ('weight_above', 'drawdown_below', 'price_change', 'missing_price', 'sync_failed')",
+            name="ck_alert_rules_kind",
+        ),
+        CheckConstraint("cardinality(channels) >= 1", name="ck_alert_rules_channels_nonempty"),
+        CheckConstraint("channels <@ ARRAY['in_app', 'email']::text[]", name="ck_alert_rules_channels_allowed"),
+        CheckConstraint("cooldown_hours BETWEEN 1 AND 720", name="ck_alert_rules_cooldown_range"),
+        CheckConstraint("window_days IS NULL OR window_days > 0", name="ck_alert_rules_window_positive"),
+        CheckConstraint("threshold >= 0", name="ck_alert_rules_threshold_nonneg"),
+        Index("ix_alert_rules_user_id", "user_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    portfolio_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("portfolios.id", ondelete="RESTRICT"), nullable=True
+    )
+    asset_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("assets.id", ondelete="RESTRICT"), nullable=True)
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    threshold: Mapped[Decimal] = mapped_column(Numeric(24, 8), nullable=False)
+    window_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    channels: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
+    cooldown_hours: Mapped[int] = mapped_column(Integer, nullable=False, default=24, server_default="24")
+    created_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+    updated_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+
+
+class AlertEvent(Base):
+    """Sự kiện cảnh báo đã kích hoạt. `dedupe_key` duy nhất chống ghi lặp cùng một ca (V2B3 · E5)."""
+
+    __tablename__ = "alert_events"
+    __table_args__ = (
+        UniqueConstraint("dedupe_key", name="uq_alert_events_dedupe_key"),
+        CheckConstraint("status IN ('fired', 'sent', 'suppressed')", name="ck_alert_events_status"),
+        CheckConstraint(
+            "delivery IS NULL OR delivery IN ('in_app', 'email', 'email_failed')",
+            name="ck_alert_events_delivery",
+        ),
+        Index("ix_alert_events_rule_session", "rule_id", "session_date"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    rule_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("alert_rules.id", ondelete="CASCADE"), nullable=False)
+    session_date: Mapped[date] = mapped_column(Date, nullable=False)
+    observed_value: Mapped[Decimal | None] = mapped_column(Numeric(24, 8), nullable=True)
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    delivery: Mapped[str | None] = mapped_column(Text, nullable=True)
+    dedupe_key: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+
+
+class Notification(Base):
+    """Thông báo trong app (V2B3 · E5). `read_at` rỗng nghĩa là chưa đọc."""
+
+    __tablename__ = "notifications"
+    __table_args__ = (
+        CheckConstraint("kind IN ('alert')", name="ck_notifications_kind"),
+        Index("ix_notifications_user_created", "user_id", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    link: Mapped[str | None] = mapped_column(Text, nullable=True)
+    read_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+
+
+class PaperGroup(Base):
+    """Nhóm giao dịch giấy (V2B3 · E8). Thành viên tham gia bằng `join_code`."""
+
+    __tablename__ = "paper_groups"
+    __table_args__ = (
+        UniqueConstraint("join_code", name="uq_paper_groups_join_code"),
+        CheckConstraint("char_length(btrim(name)) > 0", name="ck_paper_groups_name_nonblank"),
+        CheckConstraint("join_code ~ '^[A-Z0-9]{8}$'", name="ck_paper_groups_join_code_format"),
+        CheckConstraint("start_cash > 0", name="ck_paper_groups_start_cash_positive"),
+        CheckConstraint("currency IN ('USD', 'VND')", name="ck_paper_groups_currency"),
+        CheckConstraint("end_date >= start_date", name="ck_paper_groups_dates"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    owner_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    join_code: Mapped[str] = mapped_column(Text, nullable=False)
+    start_cash: Mapped[Decimal] = mapped_column(Numeric(24, 8), nullable=False)
+    currency: Mapped[str] = mapped_column(CHAR(3), nullable=False)
+    start_date: Mapped[date] = mapped_column(Date, nullable=False)
+    end_date: Mapped[date] = mapped_column(Date, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+
+
+class PaperGroupMember(Base):
+    """Thành viên nhóm và danh mục giấy của người đó. Mỗi danh mục thuộc đúng một nhóm (V2B3 · E8)."""
+
+    __tablename__ = "paper_group_members"
+    __table_args__ = (UniqueConstraint("portfolio_id", name="uq_paper_group_members_portfolio"),)
+
+    group_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("paper_groups.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), primary_key=True)
+    portfolio_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("portfolios.id", ondelete="RESTRICT"), nullable=False
+    )
+    joined_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+
+
+class PaperOrder(Base):
+    """Lệnh giao dịch giấy (V2B3 · E8). Khớp lệnh do T31 thực hiện; bảng chỉ giữ trạng thái và kết quả."""
+
+    __tablename__ = "paper_orders"
+    __table_args__ = (
+        UniqueConstraint("transaction_id", name="uq_paper_orders_transaction_id"),
+        CheckConstraint("side IN ('buy', 'sell')", name="ck_paper_orders_side"),
+        CheckConstraint("status IN ('pending', 'filled', 'rejected')", name="ck_paper_orders_status"),
+        CheckConstraint("quantity > 0", name="ck_paper_orders_quantity_positive"),
+        Index("ix_paper_orders_portfolio_status", "portfolio_id", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    portfolio_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("portfolios.id", ondelete="RESTRICT"), nullable=False
+    )
+    asset_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("assets.id", ondelete="RESTRICT"), nullable=False)
+    side: Mapped[str] = mapped_column(Text, nullable=False)
+    quantity: Mapped[Decimal] = mapped_column(Numeric(24, 8), nullable=False)
+    order_date: Mapped[date] = mapped_column(Date, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="pending", server_default="pending")
+    fill_session: Mapped[date | None] = mapped_column(Date, nullable=True)
+    fill_price: Mapped[Decimal | None] = mapped_column(Numeric(24, 8), nullable=True)
+    reject_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    transaction_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("transactions.id", ondelete="RESTRICT"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+
+
+class JobRun(Base):
+    """Nhật ký lượt chạy worker (V2B3 · T32). Bảng sản phẩm thuộc 0008; schema QA của T23 dùng `ensure_job_runs()`."""
+
+    __tablename__ = "job_runs"
+    __table_args__ = (CheckConstraint("status IN ('running', 'success', 'failed')", name="ck_job_runs_status"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    job: Mapped[str] = mapped_column(Text, nullable=False)
+    as_of: Mapped[date] = mapped_column(Date, nullable=False)
+    started_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+    finished_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    detail: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict, server_default="{}")
