@@ -3639,7 +3639,7 @@ paths:
       - alerts
       operationId: adminEvaluateAlerts
       summary: Đánh giá cảnh báo một lượt
-      x-status: planned
+      x-status: implemented
       x-task: T32
       x-v2: true
       security:
@@ -3779,7 +3779,7 @@ paths:
       - paper
       operationId: getPaperLeaderboard
       summary: Bảng xếp hạng nhóm
-      x-status: planned
+      x-status: implemented
       x-task: T32
       x-v2: true
       security:
@@ -3816,7 +3816,7 @@ paths:
       - paper
       operationId: createPaperOrder
       summary: Đặt lệnh giấy
-      x-status: planned
+      x-status: implemented
       x-task: T32
       x-v2: true
       security:
@@ -3873,7 +3873,7 @@ paths:
       - paper
       operationId: listPaperOrders
       summary: Danh sách lệnh giấy
-      x-status: planned
+      x-status: implemented
       x-task: T32
       x-v2: true
       security:
