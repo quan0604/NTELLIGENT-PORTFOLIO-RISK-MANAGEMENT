@@ -161,10 +161,15 @@ def list_rules(db: Session, *, user_id: uuid.UUID) -> list[dict[str, Any]]:
     return [rule_out(row) for row in rows]
 
 
+def _forbidden() -> ApiError:
+    return ApiError(403, "forbidden", "Không có quyền thực hiện thao tác này.")
+
+
 def create_rule(
     db: Session,
     *,
     user_id: uuid.UUID,
+    is_admin: bool,
     body: dict[str, Any],
     now: datetime,
     ip_address: str | None,
@@ -173,6 +178,9 @@ def create_rule(
     kind = body.get("kind")
     if kind not in KINDS:
         raise _invalid("kind", "unsupported_kind", "Loại quy tắc không được hỗ trợ.")
+    if kind == "sync_failed" and not is_admin:
+        # Lỗi đồng bộ giá là trạng thái của cả hệ thống, không thuộc về một người dùng: chỉ admin đặt quy tắc.
+        raise _forbidden()
     count = db.execute(select(func.count()).select_from(AlertRule).where(AlertRule.user_id == user_id)).scalar_one()
     if count >= MAX_ALERT_RULES:
         raise _invalid("kind", "limit_reached", f"Tối đa {MAX_ALERT_RULES} quy tắc cảnh báo mỗi người dùng.")
@@ -213,6 +221,7 @@ def update_rule(
     db: Session,
     *,
     user_id: uuid.UUID,
+    is_admin: bool,
     rule_id: str,
     body: dict[str, Any],
     now: datetime,
@@ -220,6 +229,8 @@ def update_rule(
     request_id: str | None,
 ) -> dict[str, Any]:
     row = _owned_rule(db, user_id, rule_id)
+    if row.kind == "sync_failed" and not is_admin:
+        raise _forbidden()
     if "threshold" in body:
         threshold = parse_threshold(body["threshold"])
         if row.kind == "weight_above" and threshold > 100:

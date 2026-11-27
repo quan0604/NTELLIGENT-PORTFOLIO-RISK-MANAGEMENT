@@ -7,6 +7,7 @@ Kiểm: CRUD và kiểm phạm vi theo loại, giới hạn 20 quy tắc, ngư�
 from __future__ import annotations
 
 import re
+import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
@@ -68,6 +69,12 @@ def _create(client: TestClient, token: str, body: dict[str, Any]) -> dict[str, A
     return response.json()
 
 
+def _plain_rule(client: TestClient, token: str) -> dict[str, Any]:
+    """Quy tắc người dùng thường có phạm vi danh mục (sync_failed chỉ admin đặt)."""
+    portfolio_id = _portfolio(client, token, f"Danh mục {uuid.uuid4().hex[:8]}")
+    return _create(client, token, {"kind": "missing_price", "threshold": "0", "channels": ["in_app"], "portfolio_id": portfolio_id})
+
+
 def test_rule_create_list_update_delete(user_a: tuple[TestClient, str]) -> None:
     client, token = user_a
     portfolio_id = _portfolio(client, token, "Danh mục cảnh báo")
@@ -105,15 +112,14 @@ def test_rule_create_list_update_delete(user_a: tuple[TestClient, str]) -> None:
     [
         ({"kind": "weight_above", "threshold": "30", "channels": ["in_app"]}, "scope_required"),
         ({"kind": "price_change", "threshold": "5", "channels": ["in_app"], "portfolio_id": "PORT"}, "scope_required"),
-        ({"kind": "sync_failed", "threshold": "0", "channels": ["in_app"], "portfolio_id": "PORT"}, "scope_not_allowed"),
         ({"kind": "price_drop", "threshold": "5", "channels": ["in_app"]}, "unsupported_kind"),
-        ({"kind": "sync_failed", "threshold": "0", "channels": ["sms"]}, "unsupported_channel"),
-        ({"kind": "sync_failed", "threshold": "0", "channels": []}, "required"),
-        ({"kind": "sync_failed", "threshold": "abc", "channels": ["in_app"]}, "invalid_number"),
-        ({"kind": "sync_failed", "threshold": "-1", "channels": ["in_app"]}, "out_of_range"),
-        ({"kind": "sync_failed", "threshold": "1.123456789", "channels": ["in_app"]}, "too_many_decimals"),
-        ({"kind": "sync_failed", "threshold": "0", "channels": ["in_app"], "cooldown_hours": 0}, "out_of_range"),
-        ({"kind": "sync_failed", "threshold": "0", "channels": ["in_app"], "window_days": 0}, "out_of_range"),
+        ({"kind": "missing_price", "portfolio_id": "PORT", "threshold": "0", "channels": ["sms"]}, "unsupported_channel"),
+        ({"kind": "missing_price", "portfolio_id": "PORT", "threshold": "0", "channels": []}, "required"),
+        ({"kind": "missing_price", "portfolio_id": "PORT", "threshold": "abc", "channels": ["in_app"]}, "invalid_number"),
+        ({"kind": "missing_price", "portfolio_id": "PORT", "threshold": "-1", "channels": ["in_app"]}, "out_of_range"),
+        ({"kind": "missing_price", "portfolio_id": "PORT", "threshold": "1.123456789", "channels": ["in_app"]}, "too_many_decimals"),
+        ({"kind": "missing_price", "portfolio_id": "PORT", "threshold": "0", "channels": ["in_app"], "cooldown_hours": 0}, "out_of_range"),
+        ({"kind": "missing_price", "portfolio_id": "PORT", "threshold": "0", "channels": ["in_app"], "window_days": 0}, "out_of_range"),
         ({"kind": "weight_above", "threshold": "120", "channels": ["in_app"], "portfolio_id": "PORT"}, "out_of_range"),
     ],
 )
@@ -129,6 +135,30 @@ def test_rule_validation_returns_field_errors(
     assert any(item.get("code") == code for item in details), response.text
 
 
+def test_sync_failed_rule_is_admin_only_and_takes_no_scope(
+    user_a: tuple[TestClient, str], new_client: Callable[..., TestClient], db_session: Session
+) -> None:
+    client, token = user_a
+    body = {"kind": "sync_failed", "threshold": "0", "channels": ["in_app"]}
+    denied = client.post(RULES, json=body, headers=csrf_headers(token))
+    assert denied.status_code == 403
+    assert denied.json()["error"]["code"] == "forbidden"
+    assert client.get(RULES).json()["items"] == []
+
+    admin = new_client()
+    admin_token = register_and_login(admin, "alerts.e5.admin@example.com", PASSWORD_B)
+    db_session.execute(text("UPDATE users SET role = 'admin' WHERE email = :e"), {"e": "alerts.e5.admin@example.com"})
+    db_session.commit()
+    created = _create(admin, admin_token, body)
+    assert created["kind"] == "sync_failed"
+    assert created["portfolio_id"] is None and created["asset_id"] is None
+
+    own_portfolio = _portfolio(admin, admin_token, "Admin có danh mục")
+    scoped = admin.post(RULES, json={**body, "portfolio_id": own_portfolio}, headers=csrf_headers(admin_token))
+    assert scoped.status_code == 422
+    assert scoped.json()["error"]["details"][0]["code"] == "scope_not_allowed"
+
+
 def test_extra_field_and_missing_csrf_are_rejected(user_a: tuple[TestClient, str]) -> None:
     client, token = user_a
     extra = client.post(
@@ -141,10 +171,13 @@ def test_extra_field_and_missing_csrf_are_rejected(user_a: tuple[TestClient, str
 
 def test_rule_limit_is_enforced(user_a: tuple[TestClient, str]) -> None:
     client, token = user_a
+    pid = _portfolio(client, token, "Giới hạn")
     for _ in range(MAX_ALERT_RULES):
-        _create(client, token, {"kind": "sync_failed", "threshold": "0", "channels": ["in_app"]})
+        _create(client, token, {"kind": "missing_price", "portfolio_id": pid, "threshold": "0", "channels": ["in_app"]})
     response = client.post(
-        RULES, json={"kind": "sync_failed", "threshold": "0", "channels": ["in_app"]}, headers=csrf_headers(token)
+        RULES,
+        json={"kind": "missing_price", "portfolio_id": pid, "threshold": "0", "channels": ["in_app"]},
+        headers=csrf_headers(token),
     )
     assert response.status_code == 422
     assert response.json()["error"]["details"][0]["code"] == "limit_reached"
@@ -178,7 +211,7 @@ def test_other_user_gets_404_for_portfolio_rule_events_and_writes(
 
 def test_events_are_listed_newest_first_with_contract_fields(user_a: tuple[TestClient, str], db_session: Session) -> None:
     client, token = user_a
-    rule = _create(client, token, {"kind": "sync_failed", "threshold": "0", "channels": ["in_app"]})
+    rule = _plain_rule(client, token)
     rule_id = int(rule["id"])
     db_session.add_all(
         [
@@ -245,7 +278,7 @@ def test_rule_creation_writes_audit_entry_without_personal_data(
     user_a: tuple[TestClient, str], db_session: Session
 ) -> None:
     client, token = user_a
-    rule = _create(client, token, {"kind": "sync_failed", "threshold": "0", "channels": ["in_app"]})
+    rule = _plain_rule(client, token)
     row = db_session.execute(
         text("SELECT action, entity_id, details::text FROM audit_logs WHERE action = 'alert_rule.created'")
     ).one()

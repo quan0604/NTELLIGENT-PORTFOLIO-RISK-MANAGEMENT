@@ -51,6 +51,7 @@ def create_alert_rule(body: AlertRuleCreateIn, request: Request, auth: CsrfAuth,
     row = alert_service.create_rule(
         db,
         user_id=auth.user.id,
+        is_admin=auth.user.role == "admin",
         body=body.model_dump(exclude_unset=True),
         now=now,
         ip_address=client_ip(request),
@@ -71,6 +72,7 @@ def update_alert_rule(
     row = alert_service.update_rule(
         db,
         user_id=auth.user.id,
+        is_admin=auth.user.role == "admin",
         rule_id=rule_id,
         body=body.model_dump(exclude_unset=True),
         now=now,

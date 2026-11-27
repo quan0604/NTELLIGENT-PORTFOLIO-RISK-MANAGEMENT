@@ -179,3 +179,61 @@ def test_group_limit_counts_owned_and_joined_groups(owner: tuple[TestClient, str
     response = client.post(GROUPS, json=_body(name="Lớp thừa"), headers=csrf_headers(token))
     assert response.status_code == 422
     assert response.json()["error"]["details"][0]["code"] == "limit_reached"
+
+
+def _paper_rows(db: Session, portfolio_id: str) -> list[Any]:
+    return db.execute(
+        text(
+            "SELECT sequence, type, amount, currency, source, created_by FROM transactions"
+            " WHERE portfolio_id = :p ORDER BY sequence"
+        ),
+        {"p": UUID(portfolio_id)},
+    ).all()
+
+
+def test_start_cash_is_the_first_paper_deposit_for_owner_and_joiner(
+    owner: tuple[TestClient, str], new_client: Callable[..., TestClient], db_session: Session
+) -> None:
+    client, token = owner
+    group = _create(client, token)
+    rows = _paper_rows(db_session, group["portfolio_id"])
+    assert len(rows) == 1
+    row = rows[0]
+    assert (row.sequence, row.type, row.source, row.currency) == (1, "deposit", "paper", "VND")
+    assert str(row.amount) == "100000000.00000000"
+    assert client.get(f"/api/v1/portfolios/{group['portfolio_id']}/holdings").status_code == 200
+
+    joiner = new_client()
+    joiner_token = register_and_login(joiner, EMAIL_JOIN, PASSWORD_B)
+    joined = joiner.post(f"{GROUPS}/join", json={"join_code": group["join_code"]}, headers=csrf_headers(joiner_token))
+    assert joined.status_code == 200
+    joiner_rows = _paper_rows(db_session, joined.json()["portfolio_id"])
+    assert [(r.sequence, r.type, r.source) for r in joiner_rows] == [(1, "deposit", "paper")]
+    assert joiner.get(f"/api/v1/portfolios/{joined.json()['portfolio_id']}/holdings").status_code == 200
+
+
+def test_paper_cash_stays_out_of_real_portfolio_totals(owner: tuple[TestClient, str], db_session: Session) -> None:
+    client, token = owner
+    real = client.post("/api/v1/portfolios", json={"name": "Thật", "base_currency": "USD"}, headers=csrf_headers(token))
+    assert real.status_code == 201, real.text
+    real_id = real.json()["id"]
+    deposit = client.post(
+        f"/api/v1/portfolios/{real_id}/transactions",
+        json={"type": "deposit", "trade_date": "2026-10-01", "amount": "5000"},
+        headers=csrf_headers(token),
+    )
+    assert deposit.status_code == 201, deposit.text
+    before = client.get(f"/api/v1/portfolios/{real_id}/holdings?as_of=2026-10-15").json()
+
+    group = _create(client, token, currency="USD", start_cash="250000")
+
+    after = client.get(f"/api/v1/portfolios/{real_id}/holdings?as_of=2026-10-15").json()
+    assert after == before
+    real_rows = _paper_rows(db_session, real_id)
+    assert [(r.type, r.source) for r in real_rows] == [("deposit", "manual")]
+    assert all(row.source != "paper" for row in real_rows)
+
+    listed = {item["id"]: item for item in client.get("/api/v1/portfolios").json()["items"]}
+    assert listed[real_id]["kind"] == "real"
+    assert listed[group["portfolio_id"]]["kind"] == "paper"
+    assert listed[real_id]["kind"] != listed[group["portfolio_id"]]["kind"]

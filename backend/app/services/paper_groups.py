@@ -22,7 +22,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError, field_detail
-from app.db.models import PaperGroup, PaperGroupMember, Portfolio
+from app.db.models import PaperGroup, PaperGroupMember, Portfolio, Transaction
 from app.services import audit
 from app.services.alerts import decimal_text
 
@@ -97,6 +97,31 @@ def _paper_portfolio(
     )
 
 
+def _seed_start_cash(db: Session, *, portfolio: Portfolio, group: PaperGroup, user_id: uuid.UUID, now: datetime) -> None:
+    """Ghi vốn giấy ban đầu thành giao dịch nạp đầu tiên của danh mục giấy, nguồn `paper`.
+
+    Chỉ nằm trong sổ của danh mục giấy. Danh mục thật không có dòng nào từ đây, nên không đổi tổng tài sản thật.
+    """
+    portfolio.last_sequence = 1
+    db.add(
+        Transaction(
+            id=uuid.uuid4(),
+            portfolio_id=portfolio.id,
+            sequence=1,
+            trade_date=group.start_date,
+            type="deposit",
+            amount=group.start_cash,
+            fee=Decimal("0"),
+            tax=Decimal("0"),
+            currency=group.currency,
+            note="Vốn giấy ban đầu",
+            created_by=user_id,
+            created_at=now,
+            source="paper",
+        )
+    )
+
+
 def _count_memberships(db: Session, user_id: uuid.UUID) -> int:
     """Số nhóm người dùng đang tham gia, gồm nhóm làm chủ (chủ nhóm cũng là thành viên)."""
     count = db.execute(
@@ -166,6 +191,8 @@ def create_group(
             db.add(group)
             db.flush()
             db.add(portfolio)
+            db.flush()
+            _seed_start_cash(db, portfolio=portfolio, group=group, user_id=user_id, now=now)
             db.flush()
             db.add(PaperGroupMember(group_id=group_id, user_id=user_id, portfolio_id=portfolio_id, joined_at=now))
             db.flush()
@@ -239,6 +266,8 @@ def join_group(
         updated_at=now,
     )
     db.add(portfolio)
+    db.flush()
+    _seed_start_cash(db, portfolio=portfolio, group=group, user_id=user_id, now=now)
     db.flush()
     db.add(PaperGroupMember(group_id=group.id, user_id=user_id, portfolio_id=portfolio.id, joined_at=now))
     audit.record(
