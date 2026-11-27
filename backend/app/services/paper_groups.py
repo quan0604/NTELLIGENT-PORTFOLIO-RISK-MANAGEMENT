@@ -44,6 +44,20 @@ def _not_found() -> ApiError:
     return ApiError(404, "not_found", NOT_FOUND_MESSAGE)
 
 
+PAPER_MANUAL_WRITE_MESSAGE = "Danh mục giấy của nhóm không nhận ghi tay: chỉ vốn ban đầu và khớp lệnh giấy được ghi vào sổ."
+
+
+def reject_manual_write(portfolio: Portfolio) -> None:
+    """Chặn ghi tay (POST giao dịch, commit nhập sao kê) vào danh mục giấy đã gắn nhóm.
+
+    Gọi sau kiểm quyền sở hữu (người ngoài vẫn nhận 404) và trước mọi thao tác ghi, nên lỗi 403 không để lại dòng,
+    số dư hay sequence nào. Danh mục thật không bị ảnh hưởng. Đường ghi nội bộ (vốn ban đầu, khớp lệnh) gọi service
+    trực tiếp, không đi qua hàm này.
+    """
+    if portfolio.kind == "paper" and portfolio.paper_group_id is not None:
+        raise ApiError(403, "forbidden", PAPER_MANUAL_WRITE_MESSAGE)
+
+
 def new_join_code() -> str:
     return "".join(secrets.choice(JOIN_CODE_ALPHABET) for _ in range(JOIN_CODE_LENGTH))
 

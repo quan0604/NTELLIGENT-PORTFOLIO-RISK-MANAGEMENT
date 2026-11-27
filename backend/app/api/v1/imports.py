@@ -27,6 +27,7 @@ from app.schemas.import_batch import (
 )
 from app.schemas.errors import error_response
 from app.services import imports as import_service
+from app.services import paper_groups
 from app.services.imports import MAX_FILE_BYTES
 
 router = APIRouter(tags=["imports"])
@@ -96,7 +97,16 @@ def list_imports(portfolio: OwnedPortfolio, auth: CurrentAuth, db: DbSession) ->
     "/portfolios/{portfolio_id}/imports/{batch_id}/commit",
     response_model=ImportCommitResultOut,
     operation_id="commitImport",
-    responses={401: UNAUTHENTICATED, 403: NOT_FOUND, 404: NOT_FOUND, 409: CONFLICT, 422: VALIDATION_ERROR},
+    responses={
+        401: UNAUTHENTICATED,
+        403: error_response(
+            "Thiếu `X-CSRF-Token` (`csrf_failed`), hoặc danh mục là danh mục giấy của nhóm, không nhận ghi từ sao kê "
+            "(`forbidden`). Lô giữ nguyên trạng thái `preview`."
+        ),
+        404: NOT_FOUND,
+        409: CONFLICT,
+        422: VALIDATION_ERROR,
+    },
 )
 def commit_import(
     batch_id: str,
@@ -106,6 +116,7 @@ def commit_import(
     db: DbSession,
     now: Now,
 ) -> ImportCommitResultOut:
+    paper_groups.reject_manual_write(portfolio)
     result = import_service.commit_batch(
         db, portfolio=portfolio, batch_id=batch_id, mode=body.mode, user_id=auth.user.id, now=now
     )

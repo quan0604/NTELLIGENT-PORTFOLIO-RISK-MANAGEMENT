@@ -800,7 +800,11 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
-          $ref: '#/components/responses/CsrfFailed'
+          description: "Thiếu hoặc sai `X-CSRF-Token` (`csrf_failed`), hoặc danh mục là danh mục giấy của nhóm (`forbidden`). Danh mục giấy chỉ nhận ghi từ vốn ban đầu khi tạo hoặc tham gia nhóm, và từ khớp lệnh giấy. Lỗi này không ghi dòng, số dư hay `sequence` nào; danh mục thật không bị ảnh hưởng."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -2866,6 +2870,7 @@ paths:
       - imports
       operationId: commitImport
       summary: Ghi các dòng đã xem trước
+      description: "Danh mục giấy của nhóm không nhận commit sao kê. Yêu cầu trả 403 `forbidden`, lô giữ nguyên trạng thái `preview`, không dòng nào được ghi và sổ không đổi. Danh mục thật không bị ảnh hưởng. Người không sở hữu danh mục vẫn nhận 404."
       x-status: implemented
       x-task: T29
       x-v2: true
@@ -2900,7 +2905,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: Thiếu CSRF hoặc không có quyền.
+          description: Thiếu `X-CSRF-Token` (`csrf_failed`), hoặc danh mục là danh mục giấy của nhóm (`forbidden`). Lô giữ nguyên trạng thái `preview`.
           content:
             application/json:
               schema:
