@@ -22,6 +22,7 @@ from app.db.session import get_db
 from app.schemas.errors import error_response
 from app.schemas.transaction import HoldingsOut, TransactionCreate, TransactionListOut, TransactionOut
 from app.schemas.transaction_v2 import V2_ONLY_FIELDS, V2_ONLY_TYPES, TransactionCreateV2
+from app.services import paper_groups
 from app.services import portfolio as portfolio_service
 from app.services import analytics_v2
 from app.services import portfolio_v2
@@ -93,7 +94,10 @@ def list_transactions(
             }
         },
         401: UNAUTHENTICATED,
-        403: error_response("Thiếu hoặc sai `X-CSRF-Token` (`csrf_failed`)."),
+        403: error_response(
+            "Thiếu hoặc sai `X-CSRF-Token` (`csrf_failed`), hoặc danh mục là danh mục giấy của nhóm, chỉ nhận ghi từ "
+            "vốn ban đầu và khớp lệnh (`forbidden`)."
+        ),
         404: NOT_FOUND,
         409: error_response(
             "Không ghi vì làm lịch sử vi phạm số dư (`insufficient_cash`, `insufficient_quantity`) hoặc "
@@ -112,6 +116,7 @@ def create_transaction(
     now: Now,
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> TransactionOut | JSONResponse:
+    paper_groups.reject_manual_write(portfolio)
     if isinstance(body, TransactionCreateV2):
         # Thân v2 chưa có schema phản hồi trong hợp đồng (chờ DO), nên trả JSON trực tiếp; schema v1 không đổi.
         v2 = portfolio_v2.create_transaction_v2(

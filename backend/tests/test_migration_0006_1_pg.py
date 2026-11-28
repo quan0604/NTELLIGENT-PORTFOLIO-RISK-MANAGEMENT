@@ -26,7 +26,7 @@ from tests.test_migration_0006_v1_data_pg import (  # noqa: F401 - schema_engine
 
 pytestmark = pytest.mark.postgres
 
-HEAD = "0007_imports_watch_benchmarks"  # head hiện hành sau V2B2 (0007)
+HEAD = "0008_alerts_notifications_paper"  # head hiện hành sau V2B3 (0008)
 CURRENT = "is_legacy_placeholder"
 
 

@@ -800,7 +800,11 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
-          $ref: '#/components/responses/CsrfFailed'
+          description: "Thiếu hoặc sai `X-CSRF-Token` (`csrf_failed`), hoặc danh mục là danh mục giấy của nhóm (`forbidden`). Danh mục giấy chỉ nhận ghi từ vốn ban đầu khi tạo hoặc tham gia nhóm, và từ khớp lệnh giấy. Lỗi này không ghi dòng, số dư hay `sequence` nào; danh mục thật không bị ảnh hưởng."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -2866,6 +2870,7 @@ paths:
       - imports
       operationId: commitImport
       summary: Ghi các dòng đã xem trước
+      description: "Danh mục giấy của nhóm không nhận commit sao kê. Yêu cầu trả 403 `forbidden`, lô giữ nguyên trạng thái `preview`, không dòng nào được ghi và sổ không đổi. Danh mục thật không bị ảnh hưởng. Người không sở hữu danh mục vẫn nhận 404."
       x-status: implemented
       x-task: T29
       x-v2: true
@@ -2900,7 +2905,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: Thiếu CSRF hoặc không có quyền.
+          description: Thiếu `X-CSRF-Token` (`csrf_failed`), hoặc danh mục là danh mục giấy của nhóm (`forbidden`). Lô giữ nguyên trạng thái `preview`.
           content:
             application/json:
               schema:
@@ -3364,7 +3369,7 @@ paths:
       - alerts
       operationId: listAlertRules
       summary: Quy tắc cảnh báo
-      x-status: planned
+      x-status: implemented
       x-task: T32
       x-v2: true
       security:
@@ -3387,7 +3392,7 @@ paths:
       - alerts
       operationId: createAlertRule
       summary: Tạo quy tắc cảnh báo
-      x-status: planned
+      x-status: implemented
       x-task: T32
       x-v2: true
       security:
@@ -3438,7 +3443,7 @@ paths:
       - alerts
       operationId: updateAlertRule
       summary: Sửa quy tắc
-      x-status: planned
+      x-status: implemented
       x-task: T32
       x-v2: true
       security:
@@ -3494,7 +3499,7 @@ paths:
       - alerts
       operationId: deleteAlertRule
       summary: Xoá quy tắc
-      x-status: planned
+      x-status: implemented
       x-task: T32
       x-v2: true
       security:
@@ -3532,7 +3537,7 @@ paths:
       - alerts
       operationId: listAlertEvents
       summary: Lịch sử kích hoạt
-      x-status: planned
+      x-status: implemented
       x-task: T32
       x-v2: true
       security:
@@ -3562,7 +3567,7 @@ paths:
       - alerts
       operationId: listNotifications
       summary: Thông báo trong app
-      x-status: planned
+      x-status: implemented
       x-task: T32
       x-v2: true
       security:
@@ -3592,7 +3597,7 @@ paths:
       - alerts
       operationId: markNotificationRead
       summary: Đánh dấu đã đọc
-      x-status: planned
+      x-status: implemented
       x-task: T32
       x-v2: true
       security:
@@ -3634,7 +3639,7 @@ paths:
       - alerts
       operationId: adminEvaluateAlerts
       summary: Đánh giá cảnh báo một lượt
-      x-status: planned
+      x-status: implemented
       x-task: T32
       x-v2: true
       security:
@@ -3670,7 +3675,7 @@ paths:
       - paper
       operationId: createPaperGroup
       summary: Tạo nhóm giao dịch giấy
-      x-status: planned
+      x-status: implemented
       x-task: T32
       x-v2: true
       security:
@@ -3718,7 +3723,7 @@ paths:
       - paper
       operationId: joinPaperGroup
       summary: Tham gia nhóm
-      x-status: planned
+      x-status: implemented
       x-task: T32
       x-v2: true
       security:
@@ -3774,7 +3779,7 @@ paths:
       - paper
       operationId: getPaperLeaderboard
       summary: Bảng xếp hạng nhóm
-      x-status: planned
+      x-status: implemented
       x-task: T32
       x-v2: true
       security:
@@ -3811,7 +3816,7 @@ paths:
       - paper
       operationId: createPaperOrder
       summary: Đặt lệnh giấy
-      x-status: planned
+      x-status: implemented
       x-task: T32
       x-v2: true
       security:
@@ -3868,7 +3873,7 @@ paths:
       - paper
       operationId: listPaperOrders
       summary: Danh sách lệnh giấy
-      x-status: planned
+      x-status: implemented
       x-task: T32
       x-v2: true
       security:

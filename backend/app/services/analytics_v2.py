@@ -797,6 +797,34 @@ def _max_drawdown(core: _Core) -> PerformanceMetric:
     return PerformanceMetric(max(drawdowns), "ratio", "ok", None, observations)
 
 
+# ----------------------------------------------------------------- đọc cho cảnh báo (V2B3 · E5)
+def max_symbol_weight_percent(db: Session, *, portfolio: Portfolio, as_of: date, now: datetime) -> str | None:
+    """Tỷ trọng (%) của mã lớn nhất tại `as_of`, lấy từ đúng API phân bổ theo mã. Không có NAV hoặc thiếu giá: None.
+
+    Danh mục chưa có vị thế thì trả "0.00". Tiền mặt không tính là một mã.
+    """
+    result = allocation(db, portfolio=portfolio, dimension="symbol", as_of=as_of.isoformat(), now=now)
+    if result.nav is None or Decimal(result.nav) <= ZERO:
+        return None
+    weights = [item.weight.value for item in result.items]
+    if any(weight is None for weight in weights):
+        return None
+    if not weights:
+        return "0.00"
+    return max(weights, key=Decimal)
+
+
+def max_drawdown_percent(db: Session, *, portfolio: Portfolio, as_of: date, now: datetime) -> str | None:
+    """Mức sụt giảm lớn nhất (%) của chỉ số TWR từ đầu lịch sử đến `as_of`. Kỳ thiếu giá hoặc chưa có NAV: None."""
+    core = _core(db, portfolio=portfolio, period=None, as_of=as_of.isoformat(), now=now)
+    if core.data_status != "ok":
+        return None
+    metric = _max_drawdown(core)
+    if metric.value is None:
+        return None
+    return analytics_service.percent(metric.value)
+
+
 # ----------------------------------------------------------------- holdings đa tiền tệ (sổ engine, không theo USD)
 @_missing_fx_422
 def holdings(db: Session, *, portfolio: Portfolio, as_of: date, now: datetime) -> HoldingsV2Out:

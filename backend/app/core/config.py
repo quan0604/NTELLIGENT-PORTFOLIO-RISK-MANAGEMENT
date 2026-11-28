@@ -58,6 +58,11 @@ class Settings(BaseSettings):
     # Trống thì POST /admin/price-sync trả 503 price_provider_not_configured; khởi động không yêu cầu khóa này.
     twelve_data_api_key: SecretStr = SecretStr("")
 
+    # SMTP cho thông báo email (V2B3 · E5). Trống thì không gửi email; thông báo trong app vẫn ghi. Demo dùng MailHog
+    # qua smtp://mailhog:1025. Không có tên người dùng hay mật khẩu trong URL; SMTP có xác thực chưa được hỗ trợ.
+    smtp_url: str = Field(default="", validation_alias="IPRM_SMTP_URL")
+    smtp_from: str = Field(default="iprm-demo@localhost", validation_alias="IPRM_SMTP_FROM")
+
     @property
     def allowed_origin_set(self) -> frozenset[str]:
         return frozenset(o.strip().rstrip("/") for o in self.allowed_origins.split(",") if o.strip())

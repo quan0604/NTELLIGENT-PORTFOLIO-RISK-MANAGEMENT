@@ -11,6 +11,11 @@ Chạy một lượt::
 Chạy lịch (dùng trong service worker)::
 
     python -m app.worker
+
+Tác vụ sản phẩm (V2B3, ghi bảng job_runs của migration 0008, không dùng schema QA)::
+
+    python -m app.worker --once --job match-paper-orders --as-of 2026-11-02
+    python -m app.worker --once --job evaluate-alerts --as-of 2026-11-02 --observations <tệp json>
 """
 
 from __future__ import annotations
@@ -21,17 +26,21 @@ import re
 import sys
 import uuid
 from datetime import date, datetime
+from pathlib import Path
 from typing import Any
 
 from apscheduler.schedulers.blocking import BlockingScheduler
 from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from app.core.clock import get_now
 from app.core.config import ConfigurationError, get_settings
 from app.db.session import session_factory_for
+from app.services import alert_evaluation, paper_trading
 
 DEFAULT_SCHEMA = "qa"
 DEFAULT_JOB = "sample"
+PRODUCT_JOBS = ("match-paper-orders", "evaluate-alerts")
 _SCHEMA_RE = re.compile(r"^[a-z_][a-z0-9_]*$")
 
 
@@ -146,6 +155,35 @@ def run_sample_job(
     }
 
 
+def run_product_job(
+    session: Session,
+    *,
+    job: str,
+    as_of: date | None = None,
+    feed_path: Path | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Chạy tác vụ sản phẩm. Mọi tác vụ đều idempotent: chạy lại không ghi trùng lệnh, sổ hay thư."""
+    if job not in PRODUCT_JOBS:
+        raise ValueError(f"Tác vụ không hỗ trợ: {job}")
+    clock = now or get_now()
+    day = as_of or paper_trading.local_today(session, clock)
+    if job == "match-paper-orders":
+        detail = paper_trading.match_pending_orders(session, as_of=day, now=clock)
+    else:
+        feed = alert_evaluation.load_simulated_feed(feed_path) if feed_path is not None else None
+        settings = get_settings()
+        detail = alert_evaluation.evaluate_alerts(
+            session,
+            as_of=day,
+            now=clock,
+            feed=feed,
+            smtp_url=settings.smtp_url,
+            smtp_from=settings.smtp_from,
+        )
+    return {"job": job, "as_of": day.isoformat(), "status": "success", "detail": detail}
+
+
 def run_once(
     *,
     job: str = DEFAULT_JOB,
@@ -154,10 +192,13 @@ def run_once(
     fail: bool = False,
     sql_error: bool = False,
     database_url: str | None = None,
+    feed_path: Path | None = None,
 ) -> dict[str, Any]:
     url = database_url or get_settings().require_database_url()
     factory = session_factory_for(url)
     with factory() as session:
+        if job in PRODUCT_JOBS:
+            return run_product_job(session, job=job, as_of=as_of, feed_path=feed_path)
         return run_sample_job(session, job=job, as_of=as_of, schema=schema, fail=fail, sql_error=sql_error)
 
 
@@ -183,12 +224,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--schema", default=DEFAULT_SCHEMA, help="Schema QA cho job_runs (mặc định qa).")
     parser.add_argument("--fail", action="store_true", help="Mô phỏng tác vụ lỗi.")
     parser.add_argument("--sql-error", action="store_true", help="Mô phỏng lỗi SQL để kiểm rollback.")
+    parser.add_argument("--observations", type=Path, default=None, help="Tệp JSON quan sát mô phỏng cho evaluate-alerts.")
     args = parser.parse_args(argv)
 
     try:
         if args.once:
-            result = run_once(job=args.job, as_of=args.as_of, schema=args.schema, fail=args.fail, sql_error=args.sql_error)
-            print(json.dumps(result, ensure_ascii=False))
+            result = run_once(
+                job=args.job,
+                as_of=args.as_of,
+                schema=args.schema,
+                fail=args.fail,
+                sql_error=args.sql_error,
+                feed_path=args.observations,
+            )
+            print(json.dumps(result, ensure_ascii=False, default=str))
             return 0 if result["status"] == "success" else 1
         build_scheduler().start()
         return 0
