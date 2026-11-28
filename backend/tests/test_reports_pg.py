@@ -26,11 +26,8 @@ from pypdf import PdfReader
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from sqlalchemy import select
-
 from app.core.version import API_VERSION
-from app.db.models import FxRate, Portfolio, PriceHistory, Transaction
-from app.services import portfolio_v2
+from app.db.models import FxRate, Portfolio, PriceHistory
 from app.services import reports as report_service
 from app.worker import run_b4_job
 from tests.conftest import PASSWORD_A, PASSWORD_B, START, TEST_ORIGIN
@@ -328,18 +325,11 @@ def _api_value(client: TestClient, pid: str, field_id: str, cache: dict[str, Any
         cache["alloc"] = {
             dim: _api(client, pid, "allocation", dimension=dim, as_of=AS_OF) for dim in ("symbol", "sector")
         }
+        # Dòng giao dịch lấy từ HTTP 200 thật, không qua hàm nội bộ (V2B4-IMP-2, FX-3).
         txn_resp = client.get(f"/api/v1/portfolios/{pid}/transactions", params={"limit": 500})
-        if txn_resp.status_code == 200:
-            txns = txn_resp.json()["items"]
-            cache["txn_source"] = "GET /transactions"
-        else:
-            # Lỗi có sẵn trên đường đọc danh mục đa tiền tệ: GET /transactions trả 500 khi có giao dịch fx_exchange.
-            # Đối chiếu với đầu ra v2 của chính hàm dùng khi tạo giao dịch (portfolio_v2.to_out). Xem ghi chú bàn giao.
-            cache["txn_source"] = f"portfolio_v2.to_out (GET /transactions trả {txn_resp.status_code})"
-            rows = world.scalars(
-                select(Transaction).where(Transaction.portfolio_id == uuid.UUID(pid)).order_by(Transaction.trade_date, Transaction.sequence)
-            ).all()
-            txns = [portfolio_v2.to_out(world, row).model_dump(mode="json") for row in rows]
+        assert txn_resp.status_code == 200, txn_resp.text
+        txns = txn_resp.json()["items"]
+        cache["txn_source"] = "GET /transactions"
         in_period = [t for t in txns if D1 <= str(t["trade_date"]) <= D8]
         cache["txns"] = sorted(in_period, key=lambda t: (str(t["trade_date"]), t["sequence"]))
     end, start, perf, risk = cache["end"], cache["start"], cache["perf"], cache["risk"]

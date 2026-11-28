@@ -51,7 +51,7 @@ function Invoke-ComposeRun([string]$Arguments) {
             $previousEap = $ErrorActionPreference
             $ErrorActionPreference = "Continue"
             try {
-                & docker.exe compose -p $script:ProjectName -f compose.yaml run --rm --no-deps -T @($Arguments.Split(" ", [System.StringSplitOptions]::RemoveEmptyEntries)) 2>&1 | ForEach-Object { "$_" }
+                & docker.exe compose -p $script:ProjectName $script:ComposeFileArgs run --rm --no-deps -T @($Arguments.Split(" ", [System.StringSplitOptions]::RemoveEmptyEntries)) 2>&1 | ForEach-Object { "$_" }
             } finally {
                 $ErrorActionPreference = $previousEap
             }
@@ -84,6 +84,9 @@ if (-not $env:ADMIN_PASSWORD) {
 $script:DeployWsl = ConvertTo-WslPath $PSScriptRoot
 $script:ProjectName = $ProjectName
 $script:Engine = $Engine
+# Tệp compose phụ (tùy chọn, dùng để đổi tag image cho một lượt kiểm). Không đặt thì chỉ dùng compose.yaml như cũ.
+$script:ComposeFileArgs = @("-f", "compose.yaml")
+if ($env:IPRM_COMPOSE_EXTRA) { $script:ComposeFileArgs += @("-f", $env:IPRM_COMPOSE_EXTRA) }
 
 # WSLENV để ADMIN_PASSWORD đi vào môi trường của sh trong WSL (không đưa giá trị vào dòng lệnh).
 $previousWslEnv = $env:WSLENV
@@ -112,7 +115,7 @@ try {
             $previousEap = $ErrorActionPreference
             $ErrorActionPreference = "Continue"
             try {
-                $output = & docker.exe compose -p $script:ProjectName -f compose.yaml run --rm --no-deps -T -e ADMIN_PASSWORD backend python -m app.cli create-admin --email $Email 2>&1 | ForEach-Object { "$_" }
+                $output = & docker.exe compose -p $script:ProjectName $script:ComposeFileArgs run --rm --no-deps -T -e ADMIN_PASSWORD backend python -m app.cli create-admin --email $Email 2>&1 | ForEach-Object { "$_" }
             } finally {
                 $ErrorActionPreference = $previousEap
             }

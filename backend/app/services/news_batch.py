@@ -1,12 +1,18 @@
 """Tóm tắt tin theo lô (V2B4 · E9, worker `summarize-news`).
 
-Luồng: chọn tin chưa có kết quả trong cửa sổ `as_of`, gửi một lô với `custom_id = news-<id>`, rồi ghép kết quả
-THEO `custom_id` (không theo thứ tự trả về). Mỗi kết quả qua cùng chốt chặn G1 (khuyến nghị) và G2 (số và ngày phải
-có trong tin nguồn). Tin đã có `summary_status` (ok hoặc rejected) thì bỏ qua, nên chạy lại cùng `as_of` không gửi
-lại và không ghi trùng.
+Luồng hai pha, chạy lại an toàn:
+1. Thu kết quả các lô còn dở: tin đã gắn `summary_batch_id` mà chưa có `summary_status`. Lô chưa `ended` thì bỏ qua
+   (không gửi lại). Lô đã `ended` thì ghép kết quả THEO `custom_id` (không theo thứ tự trả về); mỗi kết quả qua G1
+   (khuyến nghị) và G2 (số và ngày phải có trong tin nguồn). Tin thiếu hoặc lỗi thì xóa `summary_batch_id` để lần chạy
+   sau gửi lại.
+2. Gửi lô mới cho tin chưa có kết quả và chưa thuộc lô nào, rồi thu ngay nếu lô đã xong (bản stub luôn xong).
 
-Ở V2B4 chỉ có `StubBatchClient` (tất định, không gọi mạng). Bản SDK Anthropic của lô chưa được bật; worker từ chối
-khi `IPRM_AI_PROVIDER` khác `stub`. Mã lô có thể đổi, khóa ghép luôn là `custom_id`.
+Tin có `summary_status` (ok hoặc rejected) không gửi lại. Mã lô được ghi vào DB trước khi chờ, nên lần chạy sau không
+gửi trùng khi lô vẫn đang xử lý.
+
+Bản SDK: `AnthropicBatchClient` dùng SDK `anthropic` chính thức (Message Batches: `messages.batches.create / retrieve /
+results`). Cấu hình `IPRM_AI_PROVIDER=anthropic` cần khóa phía server; thiếu khóa thì worker từ chối (ValueError).
+Khóa ghép luôn là `custom_id` = `news-<id>`.
 """
 
 from __future__ import annotations
@@ -20,6 +26,7 @@ from typing import Any, Protocol
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import Settings
 from app.db.models import NewsItem
 from app.services import ai_guard
 from app.services.assistant import NEWS_ALLOWED_SOURCES, NEWS_SUMMARY_MAX, NEWS_TITLE_MAX
@@ -27,24 +34,28 @@ from app.services.assistant import NEWS_ALLOWED_SOURCES, NEWS_SUMMARY_MAX, NEWS_
 WINDOW_DAYS = 7
 BATCH_LIMIT = 50
 PROMPT_VERSION = "news-v1"
+BATCH_MAX_TOKENS = 256
+ENDED = "ended"
 _NEWS_TAG = re.compile(r"<news>(.*?)</news>", re.DOTALL)
 
 
 @dataclass(frozen=True)
 class BatchResult:
     custom_id: str
-    status: str  # succeeded | errored | expired | canceled
+    status: str  # succeeded | errored | canceled | expired
     text: str | None = None
 
 
 class BatchClient(Protocol):
     def submit(self, requests: list[tuple[str, str]]) -> str: ...
 
+    def status(self, batch_id: str) -> str: ...
+
     def results(self, batch_id: str) -> list[BatchResult]: ...
 
 
 class StubBatchClient:
-    """Lô giả lập tất định. Trả kết quả theo thứ tự NGƯỢC để kiểm việc ghép theo custom_id."""
+    """Lô giả lập tất định, xong ngay khi gửi. Trả kết quả theo thứ tự NGƯỢC để kiểm việc ghép theo custom_id."""
 
     def __init__(self) -> None:
         self._batches: dict[str, list[tuple[str, str]]] = {}
@@ -54,9 +65,13 @@ class StubBatchClient:
         self._batches[batch_id] = list(requests)
         return batch_id
 
+    def status(self, batch_id: str) -> str:
+        return ENDED
+
     def results(self, batch_id: str) -> list[BatchResult]:
+        # Lô lạ (không còn trong bộ nhớ của tiến trình): không có kết quả, tin được gửi lại ở lần chạy sau.
         out: list[BatchResult] = []
-        for custom_id, prompt in reversed(self._batches[batch_id]):
+        for custom_id, prompt in reversed(self._batches.get(batch_id, [])):
             match = _NEWS_TAG.search(prompt)
             body = match.group(1) if match else ""
             first_sentence = body.split(". ")[0].strip()[: ai_guard.STATEMENT_MAX_CHARS]
@@ -65,10 +80,56 @@ class StubBatchClient:
         return out
 
 
-def get_batch_client(ai_provider: str) -> BatchClient:
-    if ai_provider != "stub":
-        raise ValueError("Lô tóm tắt tin chỉ có bản stub trong V2B4; đặt IPRM_AI_PROVIDER=stub.")
-    return StubBatchClient()
+class AnthropicBatchClient:
+    """Adapter Message Batches qua SDK `anthropic` chính thức. `client` là đối tượng `anthropic.Anthropic`."""
+
+    def __init__(self, client: Any, *, model: str) -> None:
+        self._client = client
+        self._model = model
+
+    def submit(self, requests: list[tuple[str, str]]) -> str:
+        payload = [
+            {
+                "custom_id": custom_id,
+                "params": {
+                    "model": self._model,
+                    "max_tokens": BATCH_MAX_TOKENS,
+                    "messages": [{"role": "user", "content": prompt}],
+                },
+            }
+            for custom_id, prompt in requests
+        ]
+        batch = self._client.messages.batches.create(requests=payload)
+        return str(batch.id)
+
+    def status(self, batch_id: str) -> str:
+        batch = self._client.messages.batches.retrieve(batch_id)
+        return str(batch.processing_status)
+
+    def results(self, batch_id: str) -> list[BatchResult]:
+        out: list[BatchResult] = []
+        for item in self._client.messages.batches.results(batch_id):
+            result = item.result
+            if result.type == "succeeded":
+                text_value = "".join(block.text for block in result.message.content if block.type == "text")
+                out.append(BatchResult(custom_id=item.custom_id, status="succeeded", text=text_value))
+            else:
+                out.append(BatchResult(custom_id=item.custom_id, status=str(result.type), text=None))
+        return out
+
+
+def get_batch_client(settings: Settings) -> BatchClient:
+    if settings.ai_provider == "stub":
+        return StubBatchClient()
+    if settings.ai_provider != "anthropic":
+        raise ValueError("IPRM_AI_PROVIDER phải là stub hoặc anthropic.")
+    key = settings.anthropic_api_key.get_secret_value()
+    if not key:
+        raise ValueError("Thiếu khóa Anthropic phía server; không chạy lô tóm tắt tin.")
+    import anthropic
+
+    sdk = anthropic.Anthropic(api_key=key, max_retries=2, timeout=60.0)
+    return AnthropicBatchClient(sdk, model=settings.ai_model)
 
 
 def _prompt(row: NewsItem) -> str:
@@ -106,34 +167,30 @@ def _accept(raw: str | None, row: NewsItem) -> str | None:
     return text.strip()
 
 
-def summarize_news(db: Session, *, as_of: date, client: BatchClient, now: datetime) -> dict[str, Any]:
-    start = datetime.combine(as_of - timedelta(days=WINDOW_DAYS), time.min, tzinfo=timezone.utc)
-    end = datetime.combine(as_of + timedelta(days=1), time.min, tzinfo=timezone.utc)
-    rows = db.scalars(
-        select(NewsItem)
-        .where(
-            NewsItem.summary_status.is_(None),
-            NewsItem.source.in_(sorted(NEWS_ALLOWED_SOURCES)),
-            NewsItem.published_at >= start,
-            NewsItem.published_at < end,
-        )
-        .order_by(NewsItem.id)
-        .limit(BATCH_LIMIT)
-    ).all()
-    counts: dict[str, Any] = {
+def _empty_counts(as_of: date) -> dict[str, Any]:
+    return {
         "as_of": as_of.isoformat(),
         "batch_id": None,
-        "submitted": len(rows),
+        "submitted": 0,
+        "in_progress": 0,
+        "collected": 0,
         "ok": 0,
         "rejected": 0,
         "errored": 0,
         "missing": 0,
         "unknown_custom_id": 0,
     }
-    if not rows:
-        return counts
-    batch_id = client.submit([(f"news-{row.id}", _prompt(row)) for row in rows])
-    counts["batch_id"] = batch_id
+
+
+def _collect(db: Session, client: BatchClient, batch_id: str, now: datetime, counts: dict[str, Any]) -> None:
+    if client.status(batch_id) != ENDED:
+        counts["in_progress"] += 1
+        return
+    rows = db.scalars(
+        select(NewsItem)
+        .where(NewsItem.summary_batch_id == batch_id, NewsItem.summary_status.is_(None))
+        .order_by(NewsItem.id)
+    ).all()
     expected = {f"news-{row.id}": row for row in rows}
     by_id: dict[str, BatchResult] = {}
     for result in client.results(batch_id):
@@ -145,12 +202,13 @@ def summarize_news(db: Session, *, as_of: date, client: BatchClient, now: dateti
         result = by_id.get(custom_id)
         if result is None:
             counts["missing"] += 1
+            row.summary_batch_id = None  # gửi lại ở lần chạy sau
             continue
         if result.status != "succeeded":
             counts["errored"] += 1
+            row.summary_batch_id = None
             continue
         summary = _accept(result.text, row)
-        row.summary_batch_id = batch_id
         row.summary_at = now
         if summary is None:
             row.summary_status = "rejected"
@@ -160,5 +218,42 @@ def summarize_news(db: Session, *, as_of: date, client: BatchClient, now: dateti
             row.summary_status = "ok"
             row.summary_text = summary
             counts["ok"] += 1
+    counts["collected"] += 1
     db.commit()
+
+
+def summarize_news(db: Session, *, as_of: date, client: BatchClient, now: datetime) -> dict[str, Any]:
+    counts = _empty_counts(as_of)
+    inflight = db.scalars(
+        select(NewsItem.summary_batch_id)
+        .where(NewsItem.summary_status.is_(None), NewsItem.summary_batch_id.is_not(None))
+        .distinct()
+        .order_by(NewsItem.summary_batch_id)
+    ).all()
+    for batch_id in inflight:
+        _collect(db, client, str(batch_id), now, counts)
+
+    start = datetime.combine(as_of - timedelta(days=WINDOW_DAYS), time.min, tzinfo=timezone.utc)
+    end = datetime.combine(as_of + timedelta(days=1), time.min, tzinfo=timezone.utc)
+    rows = db.scalars(
+        select(NewsItem)
+        .where(
+            NewsItem.summary_status.is_(None),
+            NewsItem.summary_batch_id.is_(None),
+            NewsItem.source.in_(sorted(NEWS_ALLOWED_SOURCES)),
+            NewsItem.published_at >= start,
+            NewsItem.published_at < end,
+        )
+        .order_by(NewsItem.id)
+        .limit(BATCH_LIMIT)
+    ).all()
+    if not rows:
+        return counts
+    batch_id = client.submit([(f"news-{row.id}", _prompt(row)) for row in rows])
+    counts["batch_id"] = batch_id
+    counts["submitted"] = len(rows)
+    for row in rows:
+        row.summary_batch_id = batch_id
+    db.commit()  # ghi mã lô trước khi chờ, để lần chạy sau thu kết quả thay vì gửi lại
+    _collect(db, client, batch_id, now, counts)
     return counts

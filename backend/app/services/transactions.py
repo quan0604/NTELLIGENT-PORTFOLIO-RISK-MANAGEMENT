@@ -280,6 +280,19 @@ def to_transaction_out(transaction: Transaction, symbol: str | None) -> Transact
     )
 
 
+def list_transaction_rows(db: Session, *, portfolio_id: uuid.UUID, limit: int, offset: int) -> tuple[int, list[Transaction]]:
+    """Cùng thứ tự và phân trang với list_transactions, trả dòng ORM để đường v2 tự định dạng tiền."""
+    total = db.scalar(select(func.count()).select_from(Transaction).where(Transaction.portfolio_id == portfolio_id))
+    stmt = (
+        select(Transaction)
+        .where(Transaction.portfolio_id == portfolio_id)
+        .order_by(Transaction.trade_date, Transaction.sequence)
+        .limit(limit)
+        .offset(offset)
+    )
+    return int(total or 0), list(db.scalars(stmt).all())
+
+
 def list_transactions(db: Session, *, portfolio_id: uuid.UUID, limit: int, offset: int) -> tuple[int, list[TransactionOut]]:
     total = db.scalar(select(func.count()).select_from(Transaction).where(Transaction.portfolio_id == portfolio_id))
     stmt = (

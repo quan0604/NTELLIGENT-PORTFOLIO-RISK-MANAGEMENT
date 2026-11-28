@@ -41,7 +41,7 @@ def list_assets(
                 name=row.name,
                 asset_type=row.asset_type,  # type: ignore[arg-type]
                 sector=row.sector,
-                currency="USD",
+                currency=row.currency,  # type: ignore[arg-type]
                 exchange=row.exchange,
             )
             for row in rows

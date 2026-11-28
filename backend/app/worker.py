@@ -244,7 +244,7 @@ def run_b4_job(
             detail = news_batch.summarize_news(
                 session,
                 as_of=day,
-                client=news_batch.get_batch_client(cfg.ai_provider),
+                client=news_batch.get_batch_client(cfg),
                 now=clock,
             )
             status = "success"

@@ -63,7 +63,8 @@ def find_active_asset_by_symbol(db: Session, symbol: str) -> Asset | None:
 
 
 def list_assets(db: Session, *, q: str | None, asset_type: str | None) -> list[Asset]:
-    stmt = select(Asset).where(Asset.is_active.is_(True))
+    # Chỉ mục tham chiếu (asset_type = index) không thuộc enum AssetType của hợp đồng nên không liệt kê.
+    stmt = select(Asset).where(Asset.is_active.is_(True), Asset.asset_type != "index")
     if q:
         needle = q.lower()
         stmt = stmt.where(

@@ -21,6 +21,7 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Protocol
 
+import anthropic
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -114,56 +115,47 @@ class StubProvider:
 
 
 class AnthropicProvider:
-    """Nhà cung cấp Anthropic. Chưa chạy trong V2B4 (không khóa, không chi phí); khóa chỉ đọc phía server."""
+    """Nhà cung cấp Anthropic qua SDK `anthropic` chính thức (Messages API). Khóa chỉ đọc phía server.
 
-    def __init__(self, *, api_key: str, model: str) -> None:
+    `client` cho phép tiêm đối tượng SDK (kiểm thử bằng transport giả); không truyền thì tạo `anthropic.Anthropic`.
+    """
+
+    def __init__(self, *, api_key: str, model: str, client: Any | None = None) -> None:
         self._api_key = api_key
         self.model = model
+        self._client = client
+
+    def _sdk(self) -> Any:
+        if self._client is None:
+            self._client = anthropic.Anthropic(api_key=self._api_key, max_retries=2, timeout=30.0)
+        return self._client
 
     def generate(self, payload: dict[str, Any], *, note: str | None) -> ProviderResult:
-        import urllib.error
-        import urllib.request
-
-        if not self._api_key:
+        if not self._api_key and self._client is None:
             raise ProviderError("missing_key")
         user = json.dumps(payload, ensure_ascii=False, sort_keys=True)
         if note:
             user = f"{user}\n\n{note}"
-        body = json.dumps(
-            {
-                "model": self.model,
-                "max_tokens": 1024,
-                "system": SYSTEM_PROMPT,
-                "messages": [{"role": "user", "content": user}],
-            }
-        ).encode("utf-8")
-        request = urllib.request.Request(
-            "https://api.anthropic.com/v1/messages",
-            data=body,
-            method="POST",
-            headers={
-                "content-type": "application/json",
-                "x-api-key": self._api_key,
-                "anthropic-version": "2023-06-01",
-            },
-        )
         try:
-            with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310 - địa chỉ cố định
-                data = json.loads(response.read().decode("utf-8"))
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+            message = self._sdk().messages.create(
+                model=self.model,
+                max_tokens=1024,
+                system=SYSTEM_PROMPT,
+                messages=[{"role": "user", "content": user}],
+            )
+        except Exception as exc:  # noqa: BLE001 - mọi lỗi SDK (mạng, hết thời gian, từ chối) thành ProviderError
             raise ProviderError(type(exc).__name__) from None
-        content = "".join(part.get("text", "") for part in data.get("content", []) if part.get("type") == "text")
+        content = "".join(block.text for block in message.content if block.type == "text")
         try:
             parsed: Any = json.loads(content)
         except json.JSONDecodeError:
             parsed = None
-        usage = data.get("usage") or {}
         return ProviderResult(
             output=parsed,
-            stop_reason=str(data.get("stop_reason") or ""),
+            stop_reason=str(message.stop_reason or ""),
             model=self.model,
-            input_tokens=int(usage.get("input_tokens") or 0),
-            output_tokens=int(usage.get("output_tokens") or 0),
+            input_tokens=int(message.usage.input_tokens or 0),
+            output_tokens=int(message.usage.output_tokens or 0),
         )
 
 
@@ -434,7 +426,13 @@ def news_for(db: Session, *, portfolio: Portfolio, as_of: date, days: int) -> li
     end = datetime.combine(as_of + timedelta(days=1), datetime.min.time(), tzinfo=timezone.utc)
     rows = db.scalars(
         select(NewsItem)
-        .where(NewsItem.symbols.overlap(symbols), NewsItem.published_at >= start, NewsItem.published_at < end)
+        .where(
+            NewsItem.symbols.overlap(symbols),
+            NewsItem.published_at >= start,
+            NewsItem.published_at < end,
+            # Tin bị G1/G2 loại (rejected) không bao giờ được trả, kể cả khi đã chiếm chỗ trong giới hạn truy vấn.
+            NewsItem.summary_status.is_distinct_from("rejected"),
+        )
         .order_by(NewsItem.published_at.desc(), NewsItem.id)
         .limit(NEWS_MAX_ITEMS * 3)
     ).all()
@@ -444,10 +442,12 @@ def news_for(db: Session, *, portfolio: Portfolio, as_of: date, days: int) -> li
             continue
         if not row.source_url or not row.source_url.startswith("https://"):
             continue
+        # `summary` chỉ là câu đã qua G1/G2 (summary_status = ok). Tin chưa xử lý trả chuỗi rỗng, không dùng đoạn trích.
+        verified = row.summary_text if row.summary_status == "ok" and row.summary_text else ""
         out.append(
             {
                 "title": ai_guard.sanitize_news_text(row.title, max_chars=NEWS_TITLE_MAX),
-                "summary": ai_guard.sanitize_news_text(row.body_excerpt, max_chars=NEWS_SUMMARY_MAX),
+                "summary": verified,
                 "symbols": [s for s in row.symbols if s in symbols],
                 "source": row.source,
                 "source_url": row.source_url,
