@@ -339,7 +339,14 @@ def summarize(
         for item in report.kept
     ]
     gaps = [{"text": gap} for gap in pack.data_gaps] + report.gaps_kept
-    filtered = report.blocked_recommendation > 0 or report.blocked_unsourced > 0 or report.blocked_instruction > 0
+    # Khoảng trống của model bị loại (G1/G2/G3) cũng là nội dung đã bị lọc, nên trạng thái lưu phải là filtered.
+    gaps_dropped = len(parsed.data_gaps) > len(report.gaps_kept)
+    filtered = (
+        report.blocked_recommendation > 0
+        or report.blocked_unsourced > 0
+        or report.blocked_instruction > 0
+        or gaps_dropped
+    )
     output = {
         "headline": parsed.headline,
         "statements": statements,
