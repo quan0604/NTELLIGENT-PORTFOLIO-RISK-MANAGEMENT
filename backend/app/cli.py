@@ -255,6 +255,70 @@ def run_product_job(job: str, *, as_of: date | None, observations: Path | None) 
     return 0 if result["status"] == "success" else 1
 
 
+def build_report(
+    *, portfolio_id: str, period_kind: str, period_start: date, period_end: date, fmt: str
+) -> int:
+    """Dựng một báo cáo định kỳ đồng bộ (V2B4 · E6). Mã thoát: 0 done, 1 failed, 2 cấu hình/đầu vào."""
+    import uuid
+    from datetime import UTC, datetime
+
+    from pydantic import ValidationError
+
+    from app.db.models import Portfolio, ReportJob
+    from app.db.session import session_factory_for
+    from app.core.version import API_VERSION
+    from app.schemas.report import ReportCreate
+    from app.services import reports as report_service
+
+    try:
+        url = get_settings().require_database_url()
+    except ConfigurationError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    try:
+        body = ReportCreate.model_validate(
+            {"period_kind": period_kind, "period_start": period_start, "period_end": period_end, "format": fmt}
+        )
+        pid = uuid.UUID(portfolio_id)
+    except (ValidationError, ValueError) as exc:
+        print(f"Đầu vào không hợp lệ: {exc.__class__.__name__}", file=sys.stderr)
+        return 2
+    factory = session_factory_for(url)
+    now = datetime.now(UTC)
+    with factory() as db:
+        portfolio = db.get(Portfolio, pid)
+        if portfolio is None:
+            print("Không tìm thấy danh mục.", file=sys.stderr)
+            return 2
+        job = report_service.create_job(
+            db,
+            portfolio=portfolio,
+            created_by=portfolio.user_id,
+            period_kind=body.period_kind,
+            period_start=body.period_start,
+            period_end=body.period_end,
+            fmt=body.format,
+            include_ai_summary=False,
+            now=now,
+        )
+        job_id = job.id
+        bind = db.get_bind()
+    report_dir = get_settings().report_dir
+    report_service.run_job(job_id, bind=bind, report_dir=report_dir, now=now, iprm_version=API_VERSION)
+    with factory() as db:
+        done = db.get(ReportJob, job_id)
+        result = {
+            "job_id": str(job_id),
+            "status": done.status,
+            "format": done.format,
+            "file_sha256": done.file_sha256,
+            "error_code": done.error_code,
+            "file": str(Path(report_dir) / done.file_path) if done.file_path else None,
+        }
+    print(json.dumps(result, ensure_ascii=False))
+    return 0 if result["status"] == "done" else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="Lệnh quản trị ứng dụng.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -283,6 +347,12 @@ def main(argv: list[str] | None = None) -> int:
     alerts = commands.add_parser("evaluate-alerts", help="Đánh giá cảnh báo một lượt (idempotent, không gửi trùng).")
     alerts.add_argument("--as-of", type=date.fromisoformat, default=None, help="Ngày chốt YYYY-MM-DD (mặc định: hôm nay theo XSTC).")
     alerts.add_argument("--observations", default=None, help="Tệp JSON quan sát mô phỏng (is_simulated). Bỏ trống: đọc DB.")
+    report = commands.add_parser("build-report", help="Dựng một báo cáo định kỳ PDF/XLSX đồng bộ (V2B4 · E6).")
+    report.add_argument("--portfolio-id", required=True, help="UUID danh mục.")
+    report.add_argument("--period-kind", required=True, choices=["month", "quarter", "year", "custom"])
+    report.add_argument("--period-start", type=date.fromisoformat, required=True, help="YYYY-MM-DD.")
+    report.add_argument("--period-end", type=date.fromisoformat, required=True, help="YYYY-MM-DD.")
+    report.add_argument("--format", required=True, choices=["pdf", "xlsx"])
     args = parser.parse_args(argv)
     if args.command == "create-admin":
         return create_admin(args.email)
@@ -299,6 +369,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "evaluate-alerts":
         observations = Path(args.observations) if args.observations else None
         return run_product_job("evaluate-alerts", as_of=args.as_of, observations=observations)
+    if args.command == "build-report":
+        return build_report(
+            portfolio_id=args.portfolio_id,
+            period_kind=args.period_kind,
+            period_start=args.period_start,
+            period_end=args.period_end,
+            fmt=args.format,
+        )
     if args.command == "run-job":
         from app.worker import run_once
 

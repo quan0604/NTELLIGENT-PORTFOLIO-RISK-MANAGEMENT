@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from app.api.v1 import (
     admin,
     alerts,
+    assistant,
     analytics,
     assets,
     auth,
@@ -14,6 +15,7 @@ from app.api.v1 import (
     paper_groups,
     paper_orders,
     portfolios,
+    reports,
     profile,
     risk,
     transactions,
@@ -37,3 +39,5 @@ api_router.include_router(imports.router)
 api_router.include_router(alerts.router)
 api_router.include_router(paper_groups.router)
 api_router.include_router(paper_orders.router)
+api_router.include_router(reports.router)
+api_router.include_router(assistant.router)

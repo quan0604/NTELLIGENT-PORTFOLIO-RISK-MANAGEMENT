@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from pydantic import Field, SecretStr
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -62,6 +62,16 @@ class Settings(BaseSettings):
     # qua smtp://mailhog:1025. Không có tên người dùng hay mật khẩu trong URL; SMTP có xác thực chưa được hỗ trợ.
     smtp_url: str = Field(default="", validation_alias="IPRM_SMTP_URL")
     smtp_from: str = Field(default="iprm-demo@localhost", validation_alias="IPRM_SMTP_FROM")
+
+    # Báo cáo định kỳ (V2B4 · E6). Tệp báo cáo nằm trong volume riêng, KHÔNG được Nginx phục vụ trực tiếp;
+    # tải về đi qua API có kiểm quyền sở hữu.
+    report_dir: str = Field(default="/data/reports", validation_alias=AliasChoices("IPRM_REPORT_DIR", "report_dir"))
+
+    # Trợ lý AI (V2B4 · E9). Mặc định là nhà cung cấp giả lập; khóa Anthropic chỉ đọc phía server.
+    ai_provider: str = Field(default="stub", validation_alias=AliasChoices("IPRM_AI_PROVIDER", "ai_provider"))
+    ai_model: str = Field(default="claude-opus-5-5", validation_alias=AliasChoices("IPRM_AI_MODEL", "ai_model"))
+    ai_daily_limit: int = Field(default=20, ge=1, validation_alias=AliasChoices("IPRM_AI_DAILY_LIMIT", "ai_daily_limit"))
+    anthropic_api_key: SecretStr = SecretStr("")
 
     @property
     def allowed_origin_set(self) -> frozenset[str]:

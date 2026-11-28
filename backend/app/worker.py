@@ -16,6 +16,11 @@ Tác vụ sản phẩm (V2B3, ghi bảng job_runs của migration 0008, không d
 
     python -m app.worker --once --job match-paper-orders --as-of 2026-11-02
     python -m app.worker --once --job evaluate-alerts --as-of 2026-11-02 --observations <tệp json>
+
+Tác vụ V2B4 (ghi job_runs, idempotent theo as_of)::
+
+    python -m app.worker --once --job build-reports
+    python -m app.worker --once --job summarize-news --as-of 2026-11-02
 """
 
 from __future__ import annotations
@@ -30,17 +35,21 @@ from pathlib import Path
 from typing import Any
 
 from apscheduler.schedulers.blocking import BlockingScheduler
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.core.clock import get_now
-from app.core.config import ConfigurationError, get_settings
+from app.core.config import ConfigurationError, Settings, get_settings
+from app.core.version import API_VERSION
+from app.db.models import JobRun
 from app.db.session import session_factory_for
 from app.services import alert_evaluation, paper_trading
 
 DEFAULT_SCHEMA = "qa"
 DEFAULT_JOB = "sample"
 PRODUCT_JOBS = ("match-paper-orders", "evaluate-alerts")
+# V2B4: build-reports xử lý báo cáo đang queued (tệp ghi vào volume dùng chung); summarize-news gửi lô tóm tắt tin.
+B4_JOBS = ("build-reports", "summarize-news")
 _SCHEMA_RE = re.compile(r"^[a-z_][a-z0-9_]*$")
 
 
@@ -163,25 +172,94 @@ def run_product_job(
     feed_path: Path | None = None,
     now: datetime | None = None,
 ) -> dict[str, Any]:
-    """Chạy tác vụ sản phẩm. Mọi tác vụ đều idempotent: chạy lại không ghi trùng lệnh, sổ hay thư."""
+    """Chạy tác vụ sản phẩm. Mọi tác vụ đều idempotent: chạy lại cùng `as_of` không ghi trùng lệnh khớp, sổ hay thư.
+
+    Nhật ký job_runs: dịch vụ ghi dòng `success` kèm chi tiết khi kết thúc (V2B3); lượt lỗi không tới được bước đó
+    nên worker ghi dòng `failed` (chỉ mã lỗi, không thông điệp) rồi ném lại lỗi cho CLI đổi thành mã thoát.
+    """
     if job not in PRODUCT_JOBS:
         raise ValueError(f"Tác vụ không hỗ trợ: {job}")
     clock = now or get_now()
     day = as_of or paper_trading.local_today(session, clock)
-    if job == "match-paper-orders":
-        detail = paper_trading.match_pending_orders(session, as_of=day, now=clock)
-    else:
-        feed = alert_evaluation.load_simulated_feed(feed_path) if feed_path is not None else None
-        settings = get_settings()
-        detail = alert_evaluation.evaluate_alerts(
-            session,
-            as_of=day,
-            now=clock,
-            feed=feed,
-            smtp_url=settings.smtp_url,
-            smtp_from=settings.smtp_from,
+    try:
+        if job == "match-paper-orders":
+            detail = paper_trading.match_pending_orders(session, as_of=day, now=clock)
+        else:
+            feed = alert_evaluation.load_simulated_feed(feed_path) if feed_path is not None else None
+            settings = get_settings()
+            detail = alert_evaluation.evaluate_alerts(
+                session,
+                as_of=day,
+                now=clock,
+                feed=feed,
+                smtp_url=settings.smtp_url,
+                smtp_from=settings.smtp_from,
+            )
+    except Exception as exc:
+        session.rollback()
+        session.add(
+            JobRun(job=job, as_of=day, started_at=clock, finished_at=clock, status="failed",
+                   detail={"error": type(exc).__name__})
         )
-    return {"job": job, "as_of": day.isoformat(), "status": "success", "detail": detail}
+        session.commit()
+        raise
+    run_id = session.scalar(select(JobRun.id).where(JobRun.job == job).order_by(JobRun.id.desc()).limit(1))
+    return {"job": job, "as_of": day.isoformat(), "status": "success", "run_id": run_id, "detail": detail}
+
+
+def run_b4_job(
+    session: Session,
+    *,
+    job: str,
+    as_of: date | None = None,
+    now: datetime | None = None,
+    settings: Settings | None = None,
+) -> dict[str, Any]:
+    """Tác vụ V2B4. `build-reports`: tạo tệp cho báo cáo đang queued; `summarize-news`: tóm tắt tin theo lô.
+
+    Ghi một dòng job_runs khi xong: `success`, hoặc `failed` (chỉ mã lỗi) rồi ném lại lỗi cho CLI. Có báo cáo
+    failed thì build-reports ghi `failed` để CLI thoát 1, còn tin bị từ chối là kết quả bình thường.
+    """
+    from app.services import assistant as assistant_service
+    from app.services import news_batch
+    from app.services import reports as report_service
+
+    if job not in B4_JOBS:
+        raise ValueError(f"Tác vụ không hỗ trợ: {job}")
+    cfg = settings or get_settings()
+    clock = now or get_now()
+    day = as_of or paper_trading.local_today(session, clock)
+    try:
+        if job == "build-reports":
+            detail: dict[str, Any] = report_service.process_queued(
+                session.get_bind(),
+                report_dir=cfg.report_dir,
+                now=clock,
+                iprm_version=API_VERSION,
+                provider=assistant_service.get_provider(cfg),
+                daily_limit=cfg.ai_daily_limit,
+            )
+            status = "failed" if detail["failed"] else "success"
+        else:
+            detail = news_batch.summarize_news(
+                session,
+                as_of=day,
+                client=news_batch.get_batch_client(cfg.ai_provider),
+                now=clock,
+            )
+            status = "success"
+    except Exception as exc:
+        session.rollback()
+        session.add(
+            JobRun(job=job, as_of=day, started_at=clock, finished_at=clock, status="failed",
+                   detail={"error": type(exc).__name__})
+        )
+        session.commit()
+        raise
+    session.add(JobRun(job=job, as_of=day, started_at=clock, finished_at=get_now(), status=status, detail=detail))
+    session.commit()
+    run_id = session.scalar(select(JobRun.id).where(JobRun.job == job).order_by(JobRun.id.desc()).limit(1))
+    return {"job": job, "as_of": day.isoformat(), "status": status, "run_id": run_id, "detail": detail}
 
 
 def run_once(
@@ -197,6 +275,8 @@ def run_once(
     url = database_url or get_settings().require_database_url()
     factory = session_factory_for(url)
     with factory() as session:
+        if job in B4_JOBS:
+            return run_b4_job(session, job=job, as_of=as_of)
         if job in PRODUCT_JOBS:
             return run_product_job(session, job=job, as_of=as_of, feed_path=feed_path)
         return run_sample_job(session, job=job, as_of=as_of, schema=schema, fail=fail, sql_error=sql_error)

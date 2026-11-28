@@ -2,6 +2,7 @@
 #
 #   .\demo-seed.ps1 -Email admin@example.com
 #   .\demo-seed.ps1 -ProjectName iprm-demo-b -Email admin@example.com
+#   .\demo-seed.ps1 -Email admin@example.com -Engine windows   (gọi docker.exe của Windows, không qua WSL)
 #
 # -ProjectName mặc định là iprm-demo, hoặc lấy từ biến môi trường COMPOSE_PROJECT_NAME. Tên này được truyền
 # bằng -p cho mọi lệnh compose, nên khi chạy hai project song song script chỉ tác động lên đúng project.
@@ -21,7 +22,12 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$Email,
 
-    [string]$ProjectName = $(if ($env:COMPOSE_PROJECT_NAME) { $env:COMPOSE_PROJECT_NAME } else { "iprm-demo" })
+    [string]$ProjectName = $(if ($env:COMPOSE_PROJECT_NAME) { $env:COMPOSE_PROJECT_NAME } else { "iprm-demo" }),
+
+    # wsl (mặc định): chạy docker compose trong distro Ubuntu của WSL. windows: chạy docker.exe của Windows
+    # (Docker Desktop) trực tiếp, không qua WSL. Hai engine là hai daemon khác nhau.
+    [ValidateSet("wsl", "windows")]
+    [string]$Engine = "wsl"
 )
 
 $ErrorActionPreference = "Stop"
@@ -38,8 +44,24 @@ function ConvertTo-WslPath([string]$WindowsPath) {
 }
 
 function Invoke-ComposeRun([string]$Arguments) {
-    $command = "cd '$script:DeployWsl' && docker compose -p '$script:ProjectName' -f compose.yaml run --rm --no-deps -T $Arguments"
-    & wsl -d Ubuntu -e sh -c $command
+    if ($script:Engine -eq "windows") {
+        Push-Location $PSScriptRoot
+        try {
+            # Cảnh báo của compose đi vào stderr; với EAP=Stop, PowerShell 5.1 coi đó là lỗi. Chỉ nới khi gọi docker.exe.
+            $previousEap = $ErrorActionPreference
+            $ErrorActionPreference = "Continue"
+            try {
+                & docker.exe compose -p $script:ProjectName -f compose.yaml run --rm --no-deps -T @($Arguments.Split(" ", [System.StringSplitOptions]::RemoveEmptyEntries)) 2>&1 | ForEach-Object { "$_" }
+            } finally {
+                $ErrorActionPreference = $previousEap
+            }
+        } finally {
+            Pop-Location
+        }
+    } else {
+        $command = "cd '$script:DeployWsl' && docker compose -p '$script:ProjectName' -f compose.yaml run --rm --no-deps -T $Arguments"
+        & wsl -d Ubuntu -e sh -c $command
+    }
     if ($LASTEXITCODE -ne 0) {
         throw "Lệnh compose run thất bại (mã $LASTEXITCODE)."
     }
@@ -61,6 +83,7 @@ if (-not $env:ADMIN_PASSWORD) {
 
 $script:DeployWsl = ConvertTo-WslPath $PSScriptRoot
 $script:ProjectName = $ProjectName
+$script:Engine = $Engine
 
 # WSLENV để ADMIN_PASSWORD đi vào môi trường của sh trong WSL (không đưa giá trị vào dòng lệnh).
 $previousWslEnv = $env:WSLENV
@@ -81,9 +104,25 @@ try {
     Invoke-ComposeRun "backend python -m app.cli seed-markets"
 
     Write-Output "== Bước 4/4: tạo tài khoản quản trị viên =="
-    $create = "cd '$script:DeployWsl' && docker compose -p '$script:ProjectName' -f compose.yaml run --rm --no-deps -T -e ADMIN_PASSWORD backend python -m app.cli create-admin --email '$Email' 2>&1"
     [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-    $output = & wsl -d Ubuntu -e sh -c $create
+    if ($script:Engine -eq "windows") {
+        # -e ADMIN_PASSWORD (chỉ tên biến) lấy giá trị từ môi trường của tiến trình này, không lộ trên dòng lệnh.
+        Push-Location $PSScriptRoot
+        try {
+            $previousEap = $ErrorActionPreference
+            $ErrorActionPreference = "Continue"
+            try {
+                $output = & docker.exe compose -p $script:ProjectName -f compose.yaml run --rm --no-deps -T -e ADMIN_PASSWORD backend python -m app.cli create-admin --email $Email 2>&1 | ForEach-Object { "$_" }
+            } finally {
+                $ErrorActionPreference = $previousEap
+            }
+        } finally {
+            Pop-Location
+        }
+    } else {
+        $create = "cd '$script:DeployWsl' && docker compose -p '$script:ProjectName' -f compose.yaml run --rm --no-deps -T -e ADMIN_PASSWORD backend python -m app.cli create-admin --email '$Email' 2>&1"
+        $output = & wsl -d Ubuntu -e sh -c $create
+    }
     $status = $LASTEXITCODE
     $output | ForEach-Object { Write-Output $_ }
     if ($status -ne 0) {
