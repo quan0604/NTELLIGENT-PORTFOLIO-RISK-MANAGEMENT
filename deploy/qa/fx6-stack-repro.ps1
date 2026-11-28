@@ -1,142 +1,158 @@
-# FX-6 on a running stack (V2B4-IMP-2 / B4-Q07). Repro for QA: seeds the simulated fixture prices, places pending
-# paper orders through the HTTPS API, runs the real worker twice for the same as_of, and writes one JSON report.
-# No real provider is called. Passwords are generated and never printed. ASCII-only so PowerShell 5.1 reads it safely.
+# FX-6 tren stack dang chay, tach thanh hai nua (V2B4-IMP-3 / B4-Q07).
+#  - Buoc HTTP chay trong WSL: deploy\qa\qa_http.py, kiem TLS day du voi SSL_CERT_FILE = chung chi edge cua stack.
+#  - Buoc Compose chay tu Windows bang docker.exe: nap gia mo phong, chay worker, doc DB va job_runs.
+# Khong tat xac thuc TLS. Khong in mat khau. ASCII-only de PowerShell 5.1 doc an toan.
 #
-# Usage (from the repo root, on a stack started with your own project name and override file):
-#   powershell -ExecutionPolicy Bypass -File deploy\qa\fx6-stack-repro.ps1 -Override <override.yaml> -Project <project>
+# Dung (tu thu muc goc repo, tren stack da dung voi project va tep override cua ban):
+#   powershell -ExecutionPolicy Bypass -File deploy\qa\fx6-stack-repro.ps1 -Override <override.yaml> -Project <project> -Port <cong HTTPS>
 
 param(
-    [string]$BaseUrl = "https://localhost:28444",
     [Parameter(Mandatory = $true)][string]$Override,
     [string]$Project = "iprm-v2b4-impl",
-    [string]$DeployDir = (Join-Path $PSScriptRoot "..\..\deploy"),
-    [string]$FixtureSql = (Join-Path $PSScriptRoot "fx6-prices.sql"),
+    [int]$Port = 28444,
+    [string]$WorkDir = (Join-Path (Get-Location) "fx6-work"),
     [string]$OutJson = (Join-Path (Get-Location) "fx6-stack-result.json"),
     [string]$AsOf = "2026-12-02",
-    [string]$SmokeAsOf = "2026-11-25"
+    [string]$SmokeAsOf = "2026-11-25",
+    [string]$FillSession = "2026-11-30"
 )
 
 $ErrorActionPreference = "Stop"
 $OutputEncoding = New-Object System.Text.UTF8Encoding $false
-# TLS: không tắt xác thực. Chạy bằng PowerShell 7 với SSL_CERT_FILE trỏ tới chứng chỉ edge QA của stack.
-$report = [ordered]@{ base_url = $BaseUrl; project = $Project; as_of = $AsOf; smoke_as_of = $SmokeAsOf }
-$password = [guid]::NewGuid().ToString("N") + "Aa1!"
+$base = "https://localhost:$Port"
+$deploy = Join-Path $PSScriptRoot "..\..\deploy"
+$qaPy = Join-Path $PSScriptRoot "qa_http.py"
+$fixtureSql = Join-Path $PSScriptRoot "fx6-prices.sql"
+New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
+$state = Join-Path $WorkDir "state.json"
+$certFile = Join-Path $WorkDir "edge-cert.pem"
+if (Test-Path $state) { Remove-Item -LiteralPath $state -Force }
+$report = [ordered]@{ base_url = $base; project = $Project; as_of = $AsOf; smoke_as_of = $SmokeAsOf; fill_session = $FillSession }
 
-function Invoke-Api([string]$Method, [string]$Path, $Session, [hashtable]$Headers, $Body = $null) {
-    $reqArgs = @{ Uri = "$BaseUrl$Path"; Method = $Method; WebSession = $Session; Headers = $Headers; ErrorAction = "Stop" }
-    if ($null -ne $Body) { $reqArgs.ContentType = "application/json"; $reqArgs.Body = ($Body | ConvertTo-Json -Depth 6) }
-    return Invoke-RestMethod @reqArgs
-}
+# Mat khau chi ton tai trong bien moi truong cua tien trinh, truyen vao WSL qua WSLENV.
+$env:QA_PASSWORD = [guid]::NewGuid().ToString("N") + "Aa1!"
+$env:WSLENV = "QA_PASSWORD"
 
 function Invoke-Compose([string[]]$CmdArgs) {
-    Push-Location $DeployDir
+    Push-Location $deploy
     try {
         $prevEap = $ErrorActionPreference
         $ErrorActionPreference = "Continue"
         $out = & docker.exe compose -p $Project -f compose.yaml -f $Override @CmdArgs 2>&1 | ForEach-Object { "$_" }
         $rc = $LASTEXITCODE
         $ErrorActionPreference = $prevEap
-        return [pscustomobject]@{ rc = $rc; out = ($out -join "`n").Trim() }
+        return [pscustomobject]@{ rc = $rc; out = (($out -join "`n").Trim()) }
     }
     finally { Pop-Location }
 }
 
-# SQL goes through stdin as UTF-8 (not the command line), so Vietnamese text survives.
+# SQL di qua stdin dang UTF-8, khong qua dong lenh (tranh loi ma hoa).
 function Invoke-SqlText([string]$Sql) {
     $tmp = [System.IO.Path]::GetTempFileName()
     [System.IO.File]::WriteAllText($tmp, $Sql, (New-Object System.Text.UTF8Encoding($false)))
-    Push-Location $DeployDir
+    Push-Location $deploy
     try {
         $prevEap = $ErrorActionPreference
         $ErrorActionPreference = "Continue"
         $out = Get-Content -Raw -Encoding UTF8 -LiteralPath $tmp | & docker.exe compose -p $Project -f compose.yaml -f $Override exec -T postgres psql -U iprm -d iprm -At -F "|" -v ON_ERROR_STOP=1 -f - 2>&1 | ForEach-Object { "$_" }
         $rc = $LASTEXITCODE
         $ErrorActionPreference = $prevEap
-        return [pscustomobject]@{ rc = $rc; out = ($out -join "`n").Trim() }
+        return [pscustomobject]@{ rc = $rc; out = (($out -join "`n").Trim()) }
     }
     finally { Pop-Location; Remove-Item -LiteralPath $tmp -Force }
 }
 
-function Invoke-Sql([string]$Sql) { return (Invoke-SqlText $Sql).out }
+function ConvertTo-WslMount([string]$WindowsPath) {
+    # Doi C:\a\b thanh /mnt/c/a/b truc tiep (wsl.exe lam mat dau gach nguoc khi goi wslpath). Khong yeu cau file ton tai.
+    $full = [System.IO.Path]::GetFullPath($WindowsPath)
+    return "/mnt/" + $full.Substring(0, 1).ToLower() + $full.Substring(2).Replace('\', '/')
+}
+
+function Invoke-Qa([string[]]$QaArgs) {
+    $wslPy = ConvertTo-WslMount $qaPy
+    $wslCert = ConvertTo-WslMount $certFile
+    # Doi duong dan --state cua Windows sang duong dan WSL truoc khi goi Python.
+    $converted = @()
+    for ($i = 0; $i -lt $QaArgs.Count; $i++) {
+        if ($QaArgs[$i] -eq "--state") { $converted += "--state"; $i++; $converted += (ConvertTo-WslMount $QaArgs[$i]) }
+        else { $converted += $QaArgs[$i] }
+    }
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    $out = & wsl.exe -d Ubuntu env "SSL_CERT_FILE=$wslCert" python3 $wslPy @converted 2>&1 | ForEach-Object { "$_" }
+    $rc = $LASTEXITCODE
+    $ErrorActionPreference = $prevEap
+    if ($rc -ne 0) { throw "Buoc HTTP (WSL) loi rc=${rc}: $($out -join ' ')" }
+    return (($out -join "`n").Trim())
+}
 
 try {
-    # 0. Fixture prices (simulated, idempotent).
-    $fixtureSqlText = Get-Content -Raw -Encoding UTF8 -LiteralPath $FixtureSql
-    $seed = Invoke-SqlText $fixtureSqlText
-    $report["fixture_prices_rc"] = $seed.rc
+    # 0. Chung chi edge cua stack de WSL tin cay (chuoi va ten may van duoc kiem).
+    $cp = Invoke-Compose @("cp", "edge:/etc/nginx/tls/cert.pem", $certFile)
+    $report["edge_cert_copy_rc"] = $cp.rc
 
-    # 1. Smoke with no pending orders on a valid session (recorded separately from the matching run).
+    # 1. Gia mo phong (idempotent) va asset_id tu DB (GET /assets khong tra id: khoang trong hop dong da bao DO).
+    $seed = Invoke-SqlText (Get-Content -Raw -Encoding UTF8 -LiteralPath $fixtureSql)
+    $report["fixture_prices_rc"] = $seed.rc
+    $assetId = (Invoke-SqlText "SELECT id FROM assets WHERE symbol = 'MSA' AND exchange = 'XSTC' AND is_active").out.Trim()
+    $report["asset_id"] = $assetId
+
+    # 2. Smoke khi chua co lenh cho, tren phien hop le (ghi rieng).
     $smoke = Invoke-Compose @("exec", "-T", "worker", "python", "-m", "app.worker", "--once", "--job", "match-paper-orders", "--as-of", $SmokeAsOf)
     $report["smoke_no_pending"] = [ordered]@{ as_of = $SmokeAsOf; rc = $smoke.rc; output = $smoke.out }
 
-    # 2. Owner creates a paper group; member joins. Both get a portfolio.
-    $suffix = [guid]::NewGuid().ToString("N").Substring(0, 8)
-    $origin = @{ Origin = $BaseUrl }
-    $ownerSess = New-Object Microsoft.PowerShell.Commands.WebRequestSession
-    $ownerMail = "fx6.owner.$suffix@example.com"
-    Invoke-Api "POST" "/api/v1/auth/register" $ownerSess $origin @{ email = $ownerMail; password = $password } | Out-Null
-    $ownerLogin = Invoke-Api "POST" "/api/v1/auth/login" $ownerSess $origin @{ email = $ownerMail; password = $password }
-    $ownerCsrf = @{ Origin = $BaseUrl; "X-CSRF-Token" = [string]$ownerLogin.csrf_token }
-    $group = Invoke-Api "POST" "/api/v1/paper-groups" $ownerSess $ownerCsrf @{
-        name = "FX6 repro $suffix"; start_cash = "100000000"; currency = "VND"; start_date = "2026-10-01"; end_date = "2026-12-31" }
+    # 3. HTTP (WSL): tao nguoi dung, nhom, nguoi tham gia, dat lenh cho. ID lenh duoc ghi TRUOC khi khop.
+    $null = Invoke-Qa @("setup-fx6", "--base-url", $base, "--state", $state, "--asset-id", $assetId)
+    $fx6 = (Get-Content -Raw -Encoding UTF8 -LiteralPath $state | ConvertFrom-Json).fx6
+    $report["orders_before"] = $fx6.orders_before
+    $report["tx_before"] = $fx6.tx_before
 
-    $memberSess = New-Object Microsoft.PowerShell.Commands.WebRequestSession
-    $memberMail = "fx6.member.$suffix@example.com"
-    Invoke-Api "POST" "/api/v1/auth/register" $memberSess $origin @{ email = $memberMail; password = $password } | Out-Null
-    $memberLogin = Invoke-Api "POST" "/api/v1/auth/login" $memberSess $origin @{ email = $memberMail; password = $password }
-    $memberCsrf = @{ Origin = $BaseUrl; "X-CSRF-Token" = [string]$memberLogin.csrf_token }
-    $joined = Invoke-Api "POST" "/api/v1/paper-groups/join" $memberSess $memberCsrf @{ join_code = [string]$group.join_code }
-
-    # 3. Asset id comes from the database: GET /assets does not return ids (contract gap reported to DO).
-    $assetId = (Invoke-Sql "SELECT id FROM assets WHERE symbol = 'MSA' AND exchange = 'XSTC' AND is_active").Trim()
-
-    # 4. Pending orders BEFORE matching (ids recorded).
-    $ownerOrder = Invoke-Api "POST" "/api/v1/portfolios/$($group.portfolio_id)/paper-orders" $ownerSess $ownerCsrf @{ asset_id = $assetId; side = "buy"; quantity = "100" }
-    $memberOrder = Invoke-Api "POST" "/api/v1/portfolios/$($joined.portfolio_id)/paper-orders" $memberSess $memberCsrf @{ asset_id = $assetId; side = "buy"; quantity = "200" }
-    $report["orders_before"] = @(
-        [ordered]@{ order_id = [string]$ownerOrder.id; owner = "owner"; status = [string]$ownerOrder.status; quantity = [string]$ownerOrder.quantity },
-        [ordered]@{ order_id = [string]$memberOrder.id; owner = "member"; status = [string]$memberOrder.status; quantity = [string]$memberOrder.quantity }
-    )
-    $tx = @{
-        owner_before = (Invoke-Api "GET" "/api/v1/portfolios/$($group.portfolio_id)/transactions" $ownerSess $origin).total
-        member_before = (Invoke-Api "GET" "/api/v1/portfolios/$($joined.portfolio_id)/transactions" $memberSess $origin).total
-    }
-    $report["transactions_before"] = $tx
-
-    # 5. First matching run (the real worker, as_of = AsOf).
+    # 4. Compose: worker lan 1 voi as_of.
     $run1 = Invoke-Compose @("exec", "-T", "worker", "python", "-m", "app.worker", "--once", "--job", "match-paper-orders", "--as-of", $AsOf)
     $report["worker_run1"] = [ordered]@{ as_of = $AsOf; rc = $run1.rc; output = $run1.out }
 
-    # 6. Orders AFTER matching, compared with the fixture close of the fill session.
-    $after = @()
-    foreach ($pair in @(@($group.portfolio_id, $ownerSess, $origin), @($joined.portfolio_id, $memberSess, $origin))) {
-        foreach ($o in (Invoke-Api "GET" "/api/v1/portfolios/$($pair[0])/paper-orders" $pair[1] $pair[2]).items) {
-            $close = $null; $match = $null
-            if ($o.status -eq "filled" -and $o.fill_session) {
-                $close = (Invoke-Sql "SELECT close FROM price_history WHERE asset_id = $assetId AND session_date = '$($o.fill_session)' LIMIT 1").Trim()
-                $match = ([decimal]$close -eq [decimal]$o.fill_price)
+    # 5. HTTP (WSL): doc lenh va so giao dich sau lan 1.
+    $null = Invoke-Qa @("collect", "--base-url", $base, "--state", $state, "--label", "after_run1")
+
+    # 6. Compose: gia dong cua phien khop trong DB va doi chieu tung lenh voi fixture.
+    $fx6 = (Get-Content -Raw -Encoding UTF8 -LiteralPath $state | ConvertFrom-Json).fx6
+    $fixtureClose = (Invoke-SqlText "SELECT close FROM price_history WHERE asset_id = $assetId AND session_date = '$FillSession' LIMIT 1").out.Trim()
+    $checks = @()
+    foreach ($side in @("owner", "member")) {
+        foreach ($o in @($fx6.after.after_run1.orders.$side)) {
+            $ok = $false
+            if ($o.status -eq "filled") {
+                $ok = ($o.fill_session -eq $FillSession) -and (([decimal]$o.fill_price) -eq ([decimal]$fixtureClose))
             }
-            $after += [ordered]@{ order_id = [string]$o.id; status = [string]$o.status; quantity = [string]$o.quantity;
-                fill_session = [string]$o.fill_session; fill_price = [string]$o.fill_price; fixture_close = $close;
-                price_matches_fixture = $match; transaction_id = [string]$o.transaction_id; reject_reason = [string]$o.reject_reason }
+            $checks += [ordered]@{ side = $side; order_id = $o.order_id; status = $o.status; quantity = $o.quantity;
+                fill_session = $o.fill_session; fill_price = $o.fill_price; expected_session = $FillSession;
+                expected_price = $fixtureClose; match_fixture = $ok; transaction_id = $o.transaction_id; reject_reason = $o.reject_reason }
         }
     }
-    $report["orders_after_run1"] = $after
-    $tx["owner_after_run1"] = (Invoke-Api "GET" "/api/v1/portfolios/$($group.portfolio_id)/transactions" $ownerSess $origin).total
-    $tx["member_after_run1"] = (Invoke-Api "GET" "/api/v1/portfolios/$($joined.portfolio_id)/transactions" $memberSess $origin).total
+    $report["orders_after_run1"] = $checks
 
-    # 7. Second run, same as_of: must add zero transactions.
+    # 7. Compose: worker lan 2 voi cung as_of.
     $run2 = Invoke-Compose @("exec", "-T", "worker", "python", "-m", "app.worker", "--once", "--job", "match-paper-orders", "--as-of", $AsOf)
     $report["worker_run2_same_as_of"] = [ordered]@{ as_of = $AsOf; rc = $run2.rc; output = $run2.out }
-    $tx["owner_after_run2"] = (Invoke-Api "GET" "/api/v1/portfolios/$($group.portfolio_id)/transactions" $ownerSess $origin).total
-    $tx["member_after_run2"] = (Invoke-Api "GET" "/api/v1/portfolios/$($joined.portfolio_id)/transactions" $memberSess $origin).total
-    $report["rerun_adds_zero_transactions"] = ($tx["owner_after_run2"] -eq $tx["owner_after_run1"]) -and ($tx["member_after_run2"] -eq $tx["member_after_run1"])
 
-    # 8. job_runs rows written by the worker.
-    $report["job_runs"] = Invoke-Sql "SELECT id || '|' || job || '|' || coalesce(as_of::text,'') || '|' || status FROM job_runs WHERE job = 'match-paper-orders' ORDER BY id"
+    # 8. HTTP (WSL): so giao dich sau lan 2 va so sanh voi sau lan 1.
+    $null = Invoke-Qa @("collect", "--base-url", $base, "--state", $state, "--label", "after_run2")
+    $fx6 = (Get-Content -Raw -Encoding UTF8 -LiteralPath $state | ConvertFrom-Json).fx6
+    $a1 = $fx6.after.after_run1.tx
+    $a2 = $fx6.after.after_run2.tx
+    $report["transactions_after_run1"] = $a1
+    $report["transactions_after_run2"] = $a2
+    $report["rerun_adds_zero_transactions"] = ([int]$a2.owner -eq [int]$a1.owner) -and ([int]$a2.member -eq [int]$a1.member)
+
+    # 9. Compose: cac dong job_runs cua match-paper-orders.
+    $report["job_runs"] = (Invoke-SqlText "SELECT id || '|' || job || '|' || coalesce(as_of::text,'') || '|' || status FROM job_runs WHERE job = 'match-paper-orders' ORDER BY id").out
+
+    $allMatch = -not ($checks | Where-Object { -not $_.match_fixture })
+    $report["verdict"] = if ($allMatch -and $report["rerun_adds_zero_transactions"] -and $run1.rc -eq 0 -and $run2.rc -eq 0) { "PASS" } else { "FAIL" }
 }
 finally {
     $report["password_printed"] = $false
-    $report | ConvertTo-Json -Depth 8 | Out-File -FilePath $OutJson -Encoding utf8
+    $report | ConvertTo-Json -Depth 10 | Out-File -FilePath $OutJson -Encoding utf8
+    $env:QA_PASSWORD = $null
 }
-"written: $OutJson"
+"verdict=$($report['verdict']) written: $OutJson"
