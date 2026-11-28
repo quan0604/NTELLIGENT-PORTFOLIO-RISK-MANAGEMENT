@@ -339,7 +339,7 @@ def summarize(
         for item in report.kept
     ]
     gaps = [{"text": gap} for gap in pack.data_gaps] + report.gaps_kept
-    filtered = report.blocked_recommendation > 0 or report.blocked_unsourced > 0
+    filtered = report.blocked_recommendation > 0 or report.blocked_unsourced > 0 or report.blocked_instruction > 0
     output = {
         "headline": parsed.headline,
         "statements": statements,

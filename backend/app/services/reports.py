@@ -602,3 +602,16 @@ def file_path_for(report_dir: str, job: ReportJob) -> Path:
     if base not in target.parents:
         raise ApiError(500, "report_integrity_failed", "Tệp báo cáo không hợp lệ.")
     return target
+
+
+def file_size_for(report_dir: str, job: ReportJob) -> int | None:
+    """Số byte của tệp mà tải về sẽ trả: chỉ khi job done, tệp còn đọc được và khớp `file_sha256`; còn lại None."""
+    if job.status != "done" or not job.file_sha256:
+        return None
+    try:
+        data = file_path_for(report_dir, job).read_bytes()
+    except (ApiError, OSError):
+        return None
+    if sha256_hex(data) != job.file_sha256:
+        return None
+    return len(data)

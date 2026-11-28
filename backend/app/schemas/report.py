@@ -62,6 +62,8 @@ class ReportJobOut(BaseModel):
     created_at: datetime
     finished_at: datetime | None = None
     file_sha256: str | None = None
+    # Số byte của tệp đã khớp `file_sha256`; null khi chưa có tệp (xem report_service.file_size_for).
+    file_size: int | None = Field(default=None, ge=0)
     error_code: str | None = None
     iprm_version: str | None = None
 

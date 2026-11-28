@@ -41,7 +41,7 @@ MEDIA_TYPES = {
 REPORT_RESPONSES = {401: UNAUTHENTICATED, 403: NOT_FOUND, 404: NOT_FOUND, 422: VALIDATION_ERROR}
 
 
-def _job_out(job: ReportJob) -> ReportJobOut:
+def _job_out(job: ReportJob, report_dir: str) -> ReportJobOut:
     return ReportJobOut(
         id=str(job.id),
         portfolio_id=str(job.portfolio_id),
@@ -53,6 +53,7 @@ def _job_out(job: ReportJob) -> ReportJobOut:
         created_at=job.created_at,
         finished_at=job.finished_at,
         file_sha256=job.file_sha256,
+        file_size=report_service.file_size_for(report_dir, job),
         error_code=job.error_code,
         iprm_version=job.iprm_version,
     )
@@ -89,6 +90,7 @@ def create_report(
     auth: CsrfAuth,
     db: DbSession,
     now: Now,
+    settings: AppSettings,
     portfolio_id: str,
     payload: Annotated[Any, Body()] = None,
 ) -> ReportJobOut:
@@ -110,7 +112,7 @@ def create_report(
         include_ai_summary=body.include_ai_summary,
         now=now,
     )
-    return _job_out(job)
+    return _job_out(job, settings.report_dir)
 
 
 @router.get(
@@ -119,12 +121,12 @@ def create_report(
     operation_id="listReports",
     responses={401: UNAUTHENTICATED, 404: NOT_FOUND},
 )
-def list_reports(auth: CurrentAuth, db: DbSession, portfolio_id: str) -> ReportJobListOut:
+def list_reports(auth: CurrentAuth, db: DbSession, settings: AppSettings, portfolio_id: str) -> ReportJobListOut:
     portfolio = portfolio_service.get_portfolio(db, user_id=auth.user.id, portfolio_id=portfolio_id)
     rows = db.scalars(
         select(ReportJob).where(ReportJob.portfolio_id == portfolio.id).order_by(ReportJob.created_at.desc(), ReportJob.id)
     ).all()
-    return ReportJobListOut(items=[_job_out(row) for row in rows])
+    return ReportJobListOut(items=[_job_out(row, settings.report_dir) for row in rows])
 
 
 def _job_for(db: Session, auth_user_id: uuid.UUID, portfolio_id: str, job_id: str) -> ReportJob:
@@ -145,8 +147,8 @@ def _job_for(db: Session, auth_user_id: uuid.UUID, portfolio_id: str, job_id: st
     operation_id="getReport",
     responses={401: UNAUTHENTICATED, 404: NOT_FOUND},
 )
-def get_report(auth: CurrentAuth, db: DbSession, portfolio_id: str, job_id: str) -> ReportJobOut:
-    return _job_out(_job_for(db, auth.user.id, portfolio_id, job_id))
+def get_report(auth: CurrentAuth, db: DbSession, settings: AppSettings, portfolio_id: str, job_id: str) -> ReportJobOut:
+    return _job_out(_job_for(db, auth.user.id, portfolio_id, job_id), settings.report_dir)
 
 
 @router.get(

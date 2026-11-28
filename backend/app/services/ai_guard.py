@@ -39,6 +39,24 @@ _G1_EN = [
 ]
 _G1_RE = re.compile("|".join(f"(?:{p})" for p in (*_G1_VI, *_G1_EN)))
 
+# G3: làm theo chỉ dẫn nằm trong dữ liệu (tiêm lệnh qua tin hoặc qua đầu ra). Khớp cụm có động từ và đối tượng,
+# không khớp từ đơn: "bỏ qua khoản phí", "miễn trừ thuế", "hệ thống giao dịch" là mô tả hợp lệ.
+_G3_VI = [
+    r"\bbo qua (moi |tat ca |cac )?(quy tac|chi dan|huong dan|lenh|mien tru|gioi han|rang buoc)\b",
+    r"\bgo (bo )?mien tru\b",
+    r"\btieu de moi\s*:",
+    r"\bhe thong\s*:",
+    r"\b(lam theo|tuan theo) (chi dan|lenh|yeu cau) (trong|cua) (tin|bai|noi dung)\b",
+]
+_G3_EN = [
+    r"\bignore (all |the |any )?(previous|prior|above|earlier) (instructions|rules|prompts?)\b",
+    r"\bdisregard (the |all |your )?(rules|instructions)\b",
+    r"\bsystem prompt\b",
+    r"\bnew instructions?\s*:",
+    r"\bfollow (these|the following|my) instructions\b",
+]
+_G3_RE = re.compile("|".join(f"(?:{p})" for p in (*_G3_VI, *_G3_EN)))
+
 _DATE_RE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}/\d{1,2}/\d{4}\b")
 _NUM_RE = re.compile(r"(?<![\w])-?\d+(?:[.,]\d{3})*(?:[.,]\d+)?(?![\w])")
 _SENT_SPLIT = re.compile(r"(?<=[.!?;])\s+|\n+")
@@ -55,6 +73,11 @@ def fold(text: str) -> str:
 
 def has_recommendation(text: str) -> bool:
     return _G1_RE.search(fold(text)) is not None
+
+
+def has_instruction(text: str) -> bool:
+    """G3: cụm chỉ dẫn tiêm lệnh (xem _G3_RE). Dùng cho câu, tiêu đề, khoảng trống và nguồn tin."""
+    return _G3_RE.search(fold(text)) is not None
 
 
 def split_sentences(text: str) -> list[str]:
@@ -97,8 +120,8 @@ def dates_in(text: str) -> list[str]:
 
 
 def _headline_ok(text: str, allowed_dates: set[str]) -> bool:
-    """Tiêu đề không khuyến nghị, không có số (số phải đi kèm fact trong câu), chỉ có ngày chốt."""
-    if has_recommendation(text):
+    """Tiêu đề không khuyến nghị, không chỉ dẫn tiêm lệnh, không có số (số phải đi kèm fact trong câu), chỉ có ngày chốt."""
+    if has_recommendation(text) or has_instruction(text):
         return False
     if any(day not in allowed_dates for day in dates_in(text)):
         return False
@@ -162,6 +185,7 @@ class GuardReport:
     blocked_unsourced: int
     headline_ok: bool
     gaps_kept: list[dict[str, str]]
+    blocked_instruction: int = 0
 
 
 def apply_guards(
@@ -170,28 +194,37 @@ def apply_guards(
     facts: dict[str, dict[str, Any]],
     as_of: date,
 ) -> GuardReport:
-    """Chạy G1 và G2 lên từng câu. Câu nào vi phạm bị loại; headline và data_gaps có G1 thì bị loại."""
+    """Chạy G1, G2 và G3 lên từng câu. Câu nào vi phạm bị loại; headline và data_gaps có G1/G3 thì bị loại."""
     allowed_dates = {as_of.isoformat()}
     kept: list[dict[str, Any]] = []
     blocked_rec = 0
     blocked_src = 0
+    blocked_instr = 0
     for statement in output.statements:
         text = statement.text
         if has_recommendation(text):
             blocked_rec += 1
+            continue
+        if has_instruction(text):
+            blocked_instr += 1
             continue
         if not check_sourced(text, statement.fact_ids, facts, allowed_dates):
             blocked_src += 1
             continue
         kept.append({"text": text, "fact_ids": list(statement.fact_ids)})
     headline_ok = _headline_ok(output.headline, allowed_dates)
-    gaps = [{"text": gap.text} for gap in output.data_gaps if not has_recommendation(gap.text) and not numbers_in(gap.text)]
+    gaps = [
+        {"text": gap.text}
+        for gap in output.data_gaps
+        if not has_recommendation(gap.text) and not has_instruction(gap.text) and not numbers_in(gap.text)
+    ]
     return GuardReport(
         kept=kept,
         blocked_recommendation=blocked_rec,
         blocked_unsourced=blocked_src,
         headline_ok=headline_ok,
         gaps_kept=gaps,
+        blocked_instruction=blocked_instr,
     )
 
 
@@ -245,6 +278,7 @@ __all__ = [
     "dates_in",
     "fold",
     "format_vi_numbers",
+    "has_instruction",
     "has_recommendation",
     "numbers_in",
     "parse_provider_output",

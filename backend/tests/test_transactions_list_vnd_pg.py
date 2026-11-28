@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import FxRate, PriceHistory
 from tests.conftest import PASSWORD_A
+from tests.contract import assert_matches_contract
 from tests.helpers import csrf_headers, register_and_login
 
 pytestmark = pytest.mark.postgres
@@ -60,6 +61,8 @@ def test_vnd_portfolio_lists_fx_rows_with_v2_money(owner: tuple[TestClient, str,
 
     response = client.get(f"{PORTFOLIOS}/{vnd}/transactions", params={"limit": 100})
     assert response.status_code == 200, response.text
+    # Thân VND được kiểm với hợp đồng listTransactions (TransactionList -> Transaction), không chỉ tên trường.
+    assert_matches_contract("listTransactions", 200, response)
     body = response.json()
     assert body["total"] == 3 and len(body["items"]) == 3
     types = [item["type"] for item in body["items"]]
@@ -69,8 +72,16 @@ def test_vnd_portfolio_lists_fx_rows_with_v2_money(owner: tuple[TestClient, str,
     assert deposit["currency"] == "VND"
     fx = body["items"][1]
     assert fx["type"] == "fx_exchange" and fx["currency"] == "VND"
+    # Hợp đồng: tiền đích là fx_to, số tiền đích là fx_to_amount (USD 2 chữ số). Không còn fx_to_currency.
+    assert fx["fx_to"] == "USD" and fx["fx_to_amount"] == "10000.00" and fx["fx_rate"] == "25400.00000000"
+    assert "fx_to_currency" not in fx
     buy = body["items"][2]
     assert buy["symbol"] == "XYZ" and buy["exchange_mic"] == "XNYS"
+
+    # Phân trang giữ nguyên: cửa sổ offset 1 giới hạn 2 trả đúng hai dòng giữa.
+    page = client.get(f"{PORTFOLIOS}/{vnd}/transactions", params={"limit": 2, "offset": 1}).json()
+    assert page["total"] == 3 and page["limit"] == 2 and page["offset"] == 1
+    assert [item["type"] for item in page["items"]] == ["fx_exchange", "buy"]
 
 
 def test_usd_portfolio_list_keeps_v1_shape(owner: tuple[TestClient, str, int]) -> None:
@@ -82,6 +93,7 @@ def test_usd_portfolio_list_keeps_v1_shape(owner: tuple[TestClient, str, int]) -
 
     response = client.get(f"{PORTFOLIOS}/{usd}/transactions")
     assert response.status_code == 200, response.text
+    assert_matches_contract("listTransactions", 200, response)
     items = response.json()["items"]
     assert [item["type"] for item in items] == ["deposit", "buy"]
     assert items[0]["amount"] == "10000.00"  # v1: hai chữ số, như trước

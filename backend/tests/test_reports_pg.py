@@ -508,3 +508,48 @@ def test_report_with_ai_summary_embeds_guarded_section_and_counts_one_ai_call(
     assert "Miễn trừ" in text_out
     usage = client.get("/api/v1/assistant/usage").json()
     assert usage["used"] == 1
+
+
+# ---------- V2B4-Q03 · file_size: số byte khớp tệp tải về và file_sha256 ----------
+
+
+@pytest.mark.parametrize(("fixture_name", "fmt"), [("vnd_portfolio", "pdf"), ("usd_portfolio", "xlsx")])
+def test_file_size_equals_downloaded_bytes_on_create_list_and_detail(
+    request: pytest.FixtureRequest, owner: tuple[TestClient, str], fixture_name: str, fmt: str, drain: Callable[..., Any]
+) -> None:
+    client, token = owner
+    pid = request.getfixturevalue(fixture_name)
+    job = _create_done(client, token, pid, fmt, drain)
+    assert isinstance(job["file_size"], int) and job["file_size"] > 0, job
+
+    data = client.get(f"/api/v1/portfolios/{pid}/reports/{job['id']}/file").content
+    assert job["file_size"] == len(data)
+    assert hashlib.sha256(data).hexdigest() == job["file_sha256"]
+
+    detail = client.get(f"/api/v1/portfolios/{pid}/reports/{job['id']}").json()
+    assert detail["file_size"] == len(data)
+    listed = {row["id"]: row for row in client.get(f"/api/v1/portfolios/{pid}/reports").json()["items"]}
+    assert listed[job["id"]]["file_size"] == len(data)
+
+
+def test_file_size_is_null_until_the_file_exists(
+    owner: tuple[TestClient, str], vnd_portfolio: str, drain: Callable[..., Any]
+) -> None:
+    client, token = owner
+    queued = _create(client, token, vnd_portfolio, "pdf")
+    assert queued.status_code == 202, queued.text
+    assert queued.json()["file_size"] is None
+    assert client.get(f"/api/v1/portfolios/{vnd_portfolio}/reports/{queued.json()['id']}").json()["file_size"] is None
+
+
+def test_file_size_is_null_when_stored_file_no_longer_matches_its_hash(
+    owner: tuple[TestClient, str], vnd_portfolio: str, report_dir: Any, drain: Callable[..., Any]
+) -> None:
+    client, token = owner
+    job = _create_done(client, token, vnd_portfolio, "pdf", drain)
+    files = list(report_dir.rglob(f"{job['id']}.pdf"))
+    assert len(files) == 1
+    files[0].write_bytes(b"%PDF-tampered")
+    detail = client.get(f"/api/v1/portfolios/{vnd_portfolio}/reports/{job['id']}").json()
+    assert detail["file_size"] is None
+    assert detail["file_sha256"] == job["file_sha256"]

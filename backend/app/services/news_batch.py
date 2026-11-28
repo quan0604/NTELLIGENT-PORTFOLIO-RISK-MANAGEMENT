@@ -154,10 +154,14 @@ def _accept(raw: str | None, row: NewsItem) -> str | None:
     text = statements[0].get("text")
     if not isinstance(text, str) or not text.strip() or len(text) > ai_guard.STATEMENT_MAX_CHARS:
         return None
-    if ai_guard.has_recommendation(text):
-        return None
     title = ai_guard.sanitize_news_text(row.title, max_chars=NEWS_TITLE_MAX)
     excerpt = ai_guard.sanitize_news_text(row.body_excerpt, max_chars=NEWS_SUMMARY_MAX)
+    # G3 hai phía: câu tóm tắt không được làm theo chỉ dẫn, và tin có chỉ dẫn tiêm lệnh trong nguồn thì không có
+    # tóm tắt đã duyệt (rejected), kể cả khi câu trả về trông sạch.
+    if ai_guard.has_recommendation(text) or ai_guard.has_instruction(text):
+        return None
+    if ai_guard.has_instruction(f"{title} {excerpt}"):
+        return None
     source_numbers = set(ai_guard.numbers_in(f"{title} {excerpt}"))
     if any(number not in source_numbers for number in ai_guard.numbers_in(text)):
         return None
