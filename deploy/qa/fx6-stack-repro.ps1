@@ -18,9 +18,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $OutputEncoding = New-Object System.Text.UTF8Encoding $false
-$prevCb = [System.Net.ServicePointManager]::ServerCertificateValidationCallback
-[System.Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+# TLS: không tắt xác thực. Chạy bằng PowerShell 7 với SSL_CERT_FILE trỏ tới chứng chỉ edge QA của stack.
 $report = [ordered]@{ base_url = $BaseUrl; project = $Project; as_of = $AsOf; smoke_as_of = $SmokeAsOf }
 $password = [guid]::NewGuid().ToString("N") + "Aa1!"
 
@@ -138,7 +136,6 @@ try {
     $report["job_runs"] = Invoke-Sql "SELECT id || '|' || job || '|' || coalesce(as_of::text,'') || '|' || status FROM job_runs WHERE job = 'match-paper-orders' ORDER BY id"
 }
 finally {
-    [System.Net.ServicePointManager]::ServerCertificateValidationCallback = $prevCb
     $report["password_printed"] = $false
     $report | ConvertTo-Json -Depth 8 | Out-File -FilePath $OutJson -Encoding utf8
 }
