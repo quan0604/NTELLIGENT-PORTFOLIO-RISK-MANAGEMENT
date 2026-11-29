@@ -922,6 +922,15 @@ def paper_session_text() -> str:
 
 
 FX6 = ASSET_FIXTURE["paper_fx6"]
+PAPER_RANK = ASSET_FIXTURE["paper_rank"]
+
+
+def paper_rank_cells(member: str) -> list:
+    """TWR, MDD, số lệnh khớp của một thành viên FX-6. Trường không có trong fixture hiển thị —."""
+    m = PAPER_RANK["members"][member]
+    twr = signed_pct(m["twr"]) if m["twr"] is not None else "—"
+    mdd = fmt_dec(Decimal(m["mdd"]) * 100, 2) + "%" if m["mdd"] is not None else "—"
+    return [twr, mdd, m["filled_count"]]
 A2 = next(o for o in FX6["orders"] if o["id"] == "A2")
 
 
@@ -962,10 +971,10 @@ def body_08(ctx) -> str:
         + field("Mã", select(["ABC · XSTC", "VCB · XSTC", "FPT · XSTC"]))
         + field("Loại", select(["Mua", "Bán"]))
         + field("Số lượng", text_input(A2["quantity"], "cổ phần"), "Lô 100. 200.000 là bội của 100, nên lỗi của ca này là số dư tiền giấy")
-        + field("Thời điểm khớp", '<div class="mono">' + esc(paper_session_text()) + "</div>", f"Đặt {A2['time']} trước cutoff 14:45 → {A2['cutoff_rule']}")
-        + field("Phí dự kiến", '<div class="mono">' + vnd(a2_fee()) + "</div>", f"{fmt_dec(A2['quantity'], 0)} × {fmt_dec(A2['close_price'], 0)} ₫ × {FX6['fee_buy_rate']} (buy_rate FX-6), tối thiểu {fmt_dec(FX6['fee_min'], 0)} ₫")
+        + field("Phiên dự kiến", '<div class="mono">' + esc(paper_session_text()) + "</div>", f"Đặt {A2['time']} trước cutoff 14:45 → {A2['cutoff_rule']}")
+        + field("Phí dự kiến nếu khớp", '<div class="mono">' + vnd(a2_fee()) + "</div>", f"{fmt_dec(A2['quantity'], 0)} × {fmt_dec(A2['close_price'], 0)} ₫ × {FX6['fee_buy_rate']} (buy_rate FX-6), tối thiểu {fmt_dec(FX6['fee_min'], 0)} ₫. Lệnh này không khớp nên không phát sinh phí.")
         + field("Thuế dự kiến", '<div class="mono">0 ₫</div>', "Lệnh mua không có thuế bán")
-        + '<div class="full">' + banner("err", "×", "Số dư tiền giấy không đủ. Lệnh được lưu với trạng thái Từ chối, reject_reason = insufficient_cash, không phát sinh khớp lệnh.") + "</div>"
+        + '<div class="full">' + banner("err", "×", "Từ chối — thiếu số dư (reject_reason = insufficient_cash). Không có giao dịch khớp.") + "</div>"
         + '<div class="full">' + banner("sim", "◫", "Ca minh họa riêng, không lấy từ fixture FX-6: VCB 150 cổ phần sai lô 100 → Từ chối, reject_reason = invalid_lot_size, số lượng giữ nguyên 150. Phí " + vcb_fee_text() + " = 150 × 94.500 ₫ × 0,001, tối thiểu 1.000 ₫ (ui-preview-assets.json).") + "</div>"
         + "</div>"
         + '<div class="row" style="margin-top:16px">' + btn("Đặt lệnh giấy", "primary") + "</div>",
@@ -986,14 +995,12 @@ def body_08(ctx) -> str:
         num=(3,),
     )
     board = table(
-        ["Hạng", "Tên hiển thị", "TWR", "MDD", "Số giao dịch"],
+        ["Hạng", "Thành viên", "TWR", "MDD", "Số lệnh khớp"],
         [
-            ["1", "Nhóm A", signed_pct("0.0412"), "−3,10%", "12"],
-            ["2", "Bạn", signed_pct("0.0180"), "−2,05%", "9"],
-            ["3", "Nhóm C", signed_pct("0.0051"), "−6,40%", "7"],
+            [str(i), f"Thành viên {m}", *paper_rank_cells(m)]
+            for i, m in enumerate(PAPER_RANK["rank_order"], start=1)
         ],
         num=(0, 2, 3, 4),
-        highlight_rows=(1,),
     )
     board_card = card("Bảng xếp hạng", board, meta="Không hiện nắm giữ của thành viên khác")
     states = gallery(

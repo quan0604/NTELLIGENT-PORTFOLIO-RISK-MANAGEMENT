@@ -321,6 +321,43 @@ def check_ticket_rules() -> list[str]:
         issues.append("màn 04: thiếu gợi ý cách nhập 1.500 USD")
     if "function displayPrice" not in p04 or "addEventListener('blur'" not in p04:
         issues.append("màn 04: thiếu hiển thị khi rời ô giá")
+
+    # G-UI0-IMP-13 · màn 08: nhãn phiên dự kiến, trạng thái Từ chối, phí "nếu khớp", bảng xếp hạng FX-6 B → C → A.
+    for text in ("Phiên dự kiến", "Phí dự kiến nếu khớp", "05/11/2026", "Từ chối — thiếu số dư (reject_reason = insufficient_cash)",
+                 "Không có giao dịch khớp", "3.090.000 ₫", "Thành viên B", "Số lệnh khớp"):
+        if text not in p08:
+            issues.append(f"màn 08 IMP-13: thiếu “{text}”")
+    for stale in ("Thời điểm khớp", "Nhóm A", "Nhóm C", "Bạn"):
+        if stale in p08:
+            issues.append(f"màn 08 IMP-13: còn nhãn cũ “{stale}”")
+    order_pos = [p08.find(f"Thành viên {m}") for m in ("B", "C", "A")]
+    if any(p < 0 for p in order_pos) or order_pos != sorted(order_pos):
+        issues.append("màn 08 IMP-13: bảng xếp hạng không theo thứ tự B → C → A")
+    import json as _json2
+
+    from build import ASSET_FIXTURE as AF2
+
+    src_rank = _json2.loads((ROOT.parents[1] / "tv3/v2/fixtures/fx6_paper.json").read_text(encoding="utf-8"))
+    rank = AF2["paper_rank"]
+    if rank["rank_order"] != src_rank["expect"]["rank_order"]:
+        issues.append("FX-6 xếp hạng: thứ tự không khớp expect.rank_order")
+    for m, n in src_rank["expect"]["filled_counts"].items():
+        if rank["members"][m]["filled_count"] != str(n):
+            issues.append(f"FX-6 xếp hạng: số lệnh khớp của {m} không khớp expect.filled_counts")
+    for m, row in rank["members"].items():
+        if row["twr"] is None and "—" not in p08:
+            issues.append(f"màn 08 IMP-13: thiếu “—” cho TWR của {m}")
+    # Phiếu QAC-3 (Phần A): không còn kỳ vọng cũ.
+    phieu = (ROOT / "phieu-imp10.md").read_text(encoding="utf-8")
+    part_a = phieu.split("## Phần A", 1)[1].split("## Phần B", 1)[0] if "## Phần A" in phieu else ""
+    if not part_a:
+        issues.append("phiếu: thiếu Phần A")
+    for stale in ("27/11/2026", "45.000 ₫", "HTTP 422 · insufficient_cash"):
+        if stale in part_a:
+            issues.append(f"phiếu Phần A: còn kỳ vọng cũ “{stale}”")
+    for text in ("05/11/2026", "1,500", "104.125", "1500", "1.500,00", "Thành viên B", "14.175 ₫"):
+        if text not in part_a:
+            issues.append(f"phiếu Phần A: thiếu ca “{text}”")
     return issues
 
 
@@ -351,7 +388,7 @@ def main() -> int:
     print(f"Tương phản: {len(PAIRS) * 2 - len(failures)}/{len(PAIRS) * 2} đạt")
     print(f"Nguyên mẫu: {44 - len(proto_issues)}/44 tổ hợp đạt kiểm tra cấu trúc")
     rule_issues = check_ticket_rules()
-    print(f"Quy tắc IMP-10/11/12: {'đạt' if not rule_issues else 'có mục không đạt'} (đổi tiền, phiên màn 08, chuỗi thông báo, số lượng, lệnh giấy)")
+    print(f"Quy tắc IMP-10/11/12/13: {'đạt' if not rule_issues else 'có mục không đạt'} (đổi tiền, phiên màn 08, chuỗi thông báo, số lượng, lệnh giấy)")
     for item in failures + proto_issues + index_issues + rule_issues:
         print("  KHÔNG ĐẠT:", item)
     ok = not (failures or proto_issues or index_issues or rule_issues)

@@ -120,5 +120,15 @@
         "reject_reason": null
       }
     ]
+  },
+  "paper_rank": {
+    "source": "docs/tv3/v2/fixtures/fx6_paper.json: expect.rank_order, expect.filled_counts",
+    "rank_order": ["B", "C", "A"],
+    "members": {
+      "B": {"filled_count": "3", "twr": null, "mdd": null},
+      "C": {"filled_count": "4", "twr": null, "mdd": null},
+      "A": {"filled_count": "3", "twr": null, "mdd": null}
+    },
+    "missing_note": "TWR và MDD không có trong fixture FX-6: hiển thị —"
   }
 }
