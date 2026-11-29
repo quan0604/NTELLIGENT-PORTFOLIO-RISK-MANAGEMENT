@@ -64,12 +64,21 @@
     var u = Number(s.replace(',', '.'));
     return u > 0 ? { ok: true, value: u } : { ok: false, msg: 'Giá phải lớn hơn 0' };
   }
+  // Số lượng theo hợp đồng (quantity): số dương, phần nguyên tối đa 12 chữ số, tối đa 6 chữ số thập phân.
+  // Chấp nhận "," hoặc "." làm dấu thập phân.
   function parseQty(text) {
     var s = String(text).trim();
     if (s === '') return { ok: false, msg: 'Nhập số lượng' };
     if (s.charAt(0) === '-') return { ok: false, msg: 'Số lượng không được âm' };
-    if (!/^\d+$/.test(s)) return { ok: false, msg: 'Số lượng là số nguyên cổ phần, ví dụ 150' };
-    var n = Number(s);
+    if (!/^[0-9.,]+$/.test(s)) return { ok: false, msg: 'Số lượng chỉ gồm chữ số và dấu thập phân, ví dụ 1,5' };
+    var t = s.replace(',', '.');
+    var parts = t.split('.');
+    if (parts.length > 2) return { ok: false, msg: 'Số lượng chỉ có một dấu thập phân' };
+    if (parts[0] === '') return { ok: false, msg: 'Thêm chữ số trước dấu thập phân, ví dụ 0,5' };
+    if (parts[0].length > 12) return { ok: false, msg: 'Số lượng tối đa 12 chữ số phần nguyên' };
+    if (parts.length === 2 && parts[1] === '') return { ok: false, msg: 'Nhập chữ số sau dấu thập phân hoặc bỏ dấu' };
+    if (parts.length === 2 && parts[1].length > 6) return { ok: false, msg: 'Số lượng tối đa 6 chữ số thập phân' };
+    var n = Number(t);
     return n > 0 ? { ok: true, value: n } : { ok: false, msg: 'Số lượng phải lớn hơn 0' };
   }
   // Thông báo lỗi nằm ngay cạnh ô nhập; ô sai có aria-invalid để đọc màn hình báo đúng.

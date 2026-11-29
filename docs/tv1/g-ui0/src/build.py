@@ -637,7 +637,7 @@ def body_04(ctx) -> str:
             help_raw=MA_HELP,
         )
         + '<div class="field"><label for="qty-input">Số lượng</label>'
-        + f'<input id="qty-input" type="text" inputmode="numeric" value="{esc(QTY)}" placeholder="cổ phần" aria-describedby="qty-help qty-err">'
+        + f'<input id="qty-input" type="text" inputmode="decimal" value="{esc(QTY)}" placeholder="cổ phần" aria-describedby="qty-help qty-err">'
         + '<span class="help" id="qty-help">Chỉ cảnh báo lô, không chặn</span>'
         + '<span class="err-text" id="qty-err" hidden></span></div>'
         + '<div class="field"><label for="px-input">Giá (<span data-role="px-unit">'
@@ -671,7 +671,14 @@ def body_04(ctx) -> str:
             "err",
             "×",
             "<strong>409 insufficient_cash · Số dư tiền mặt không đủ.</strong> Thiếu 504,00 USD cho lệnh mua AAPL · XNAS. "
-            "Dòng ngày 14/10/2026 (giao dịch #tx-0182, thứ tự 7) bị âm nếu ghi lệnh này.",
+            "Dòng ngày 14/10/2026 (giao dịch #tx-0182, thứ tự 7) bị âm nếu ghi lệnh này. "
+            "Gắn vào ô <strong>Số lượng</strong> (details[0].field = quantity; lệnh mua thiếu tiền theo ví dụ hợp đồng).",
+        )
+        + banner(
+            "err",
+            "×",
+            "<strong>409 insufficient_cash · Đổi tiền thiếu tiền nguồn.</strong> Thiếu 120,00 USD cho lệnh đổi tiền USD → VND. "
+            "Gắn vào ô <strong>Số tiền nguồn</strong> (details[0].field = amount; theo ví dụ rút tiền của hợp đồng).",
         )
         + banner(
             "neutral",
@@ -898,6 +905,7 @@ def body_07(ctx) -> str:
 
 
 PAPER = ASSET_FIXTURE["paper_session"]
+LOT_QTY_EXAMPLE = "150"  # lệnh giấy sai lô 100 (FX-6, B2 trong fixture xem trước)
 CUTOFF_HELP = "cutoff_rule: current_session trước 14:45; next_session từ 14:45 trở đi (schema đơn lệnh giấy, readOnly)"
 
 
@@ -905,6 +913,22 @@ def paper_session_text() -> str:
     """Phiên khớp lấy từ fixture (F-05): ngày phải là ngày giao dịch, không phải thứ Bảy hay Chủ nhật."""
     d = datetime.fromisoformat(PAPER["date"]).date()
     return f"Phiên {d:%d/%m/%Y} · close_time {PAPER['close_time']} ({PAPER['timezone']})"
+
+
+def paper_fee_text() -> str:
+    """Phí minh họa của ca VCB 150 cổ phần: cùng mã, giá và biểu phí trong ui-preview-assets.json."""
+    a = ASSETS["VCB"]
+    gross = Decimal(LOT_QTY_EXAMPLE) * Decimal(a["price"])
+    fee = max(gross * Decimal(FEE_RULE["rate"]), Decimal(FEE_RULE["min"]["VND"]))
+    return vnd(fee)
+
+
+def paper_fee_help() -> str:
+    a = ASSETS["VCB"]
+    return (
+        f"Minh họa: {LOT_QTY_EXAMPLE} × {fmt_dec(a['price'], 0)} ₫ × {FEE_RULE['rate']}, "
+        f"tối thiểu {fmt_dec(FEE_RULE['min']['VND'], 0)} ₫ (ui-preview-assets.json)"
+    )
 
 
 def body_08(ctx) -> str:
@@ -923,8 +947,8 @@ def body_08(ctx) -> str:
         + field("Mã", select(["VCB · XSTC", "FPT · XSTC"]))
         + field("Loại", select(["Mua", "Bán"]))
         + field("Số lượng", text_input("150", "cổ phần"), "Lô 100. Sai lô: lệnh được lưu ở trạng thái Từ chối, không khớp")
-        + field("Thời điểm khớp", '<div class="mono">' + esc(paper_session_text()) + "</div>", CUTOFF_HELP)
-        + field("Phí dự kiến", '<div class="mono">45.000 ₫</div>', "Theo biểu phí")
+        + field("Thời điểm khớp (minh họa)", '<div class="mono">' + esc(paper_session_text()) + "</div>", CUTOFF_HELP + ". Ngày 27/11/2026 là ngày chốt của nguyên mẫu, không có trong fixture FX-6 (02–13/11).")
+        + field("Phí dự kiến (minh họa)", '<div class="mono">' + esc(paper_fee_text()) + "</div>", paper_fee_help())
         + field("Thuế dự kiến", '<div class="mono">0 ₫</div>', "Theo biểu thuế")
         + '<div class="full">' + banner("err", "×", "150 cổ phần không đủ lô 100. Lệnh được lưu với trạng thái Từ chối, reject_reason = invalid_lot_size, số lượng giữ nguyên 150.") + "</div>"
         + "</div>"
@@ -935,7 +959,7 @@ def body_08(ctx) -> str:
         [
             ["27/11 14:44", "VCB", "Mua", "100", chip("Đã khớp", "ok"), "—"],
             ["27/11 14:46", "FPT", "Mua", "100", chip("Chờ phiên sau", "outline"), "Từ 14:45: cutoff_rule = next_session"],
-            ["26/11 10:20", "AAPL", "Mua", "5", chip("Từ chối", "err"), "Thiếu tiền giấy: 504,00 USD"],
+            ["26/11 10:20", "AAPL", "Mua", "5", chip("Từ chối", "err"), "reject_reason = insufficient_cash · thiếu 504,00 USD"],
         ],
         num=(3,),
     )
@@ -955,7 +979,7 @@ def body_08(ctx) -> str:
             state("empty", "○", "Chưa tham gia nhóm nào", "Nhập mã nhóm hoặc tạo nhóm mới để đặt lệnh giấy.", "paper-groups = []", btn("Tham gia bằng mã", "primary")),
             state("forbidden", "⊘", "Không tìm thấy nhóm", "Nhóm này không tồn tại hoặc bạn không phải thành viên.", "HTTP 404 · người ngoài nhóm"),
             state("missing", "—", "Phiên đã đóng", "Lệnh đặt từ 14:45 trở đi (bằng hoặc sau cutoff) khớp phiên kế tiếp.", "cutoff_rule = next_session"),
-            state("error", "!", "Không đủ tiền giấy", "Số dư tiền giấy không đủ cho lệnh này.", "HTTP 422 · insufficient_cash"),
+            state("error", "×", "Lệnh Từ chối", "Số dư tiền giấy không đủ. Lệnh được lưu với trạng thái Từ chối, số lượng giữ nguyên.", "status = rejected · reject_reason = insufficient_cash"),
         ]
     )
     return page_head("Giao dịch giấy và xếp hạng", ["<span>Mô phỏng</span>", SIM]) + (
@@ -1158,12 +1182,21 @@ _SCRIPT = r"""
     var u = Number(s.replace(',', '.'));
     return u > 0 ? { ok: true, value: u } : { ok: false, msg: 'Giá phải lớn hơn 0' };
   }
+  // Số lượng theo hợp đồng (quantity): số dương, phần nguyên tối đa 12 chữ số, tối đa 6 chữ số thập phân.
+  // Chấp nhận "," hoặc "." làm dấu thập phân.
   function parseQty(text) {
     var s = String(text).trim();
     if (s === '') return { ok: false, msg: 'Nhập số lượng' };
     if (s.charAt(0) === '-') return { ok: false, msg: 'Số lượng không được âm' };
-    if (!/^\d+$/.test(s)) return { ok: false, msg: 'Số lượng là số nguyên cổ phần, ví dụ 150' };
-    var n = Number(s);
+    if (!/^[0-9.,]+$/.test(s)) return { ok: false, msg: 'Số lượng chỉ gồm chữ số và dấu thập phân, ví dụ 1,5' };
+    var t = s.replace(',', '.');
+    var parts = t.split('.');
+    if (parts.length > 2) return { ok: false, msg: 'Số lượng chỉ có một dấu thập phân' };
+    if (parts[0] === '') return { ok: false, msg: 'Thêm chữ số trước dấu thập phân, ví dụ 0,5' };
+    if (parts[0].length > 12) return { ok: false, msg: 'Số lượng tối đa 12 chữ số phần nguyên' };
+    if (parts.length === 2 && parts[1] === '') return { ok: false, msg: 'Nhập chữ số sau dấu thập phân hoặc bỏ dấu' };
+    if (parts.length === 2 && parts[1].length > 6) return { ok: false, msg: 'Số lượng tối đa 6 chữ số thập phân' };
+    var n = Number(t);
     return n > 0 ? { ok: true, value: n } : { ok: false, msg: 'Số lượng phải lớn hơn 0' };
   }
   // Thông báo lỗi nằm ngay cạnh ô nhập; ô sai có aria-invalid để đọc màn hình báo đúng.

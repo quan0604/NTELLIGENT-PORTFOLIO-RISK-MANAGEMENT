@@ -224,6 +224,31 @@ def check_ticket_rules() -> list[str]:
             issues.append(f"màn 08: còn chuỗi lệch hợp đồng “{stale}”")
     if "Mã này có ở nhiều sàn" in p04:
         issues.append("màn 04: chuỗi ambiguous_symbol chưa khớp ma trận")
+
+    # G-UI0-IMP-11 · số lượng theo hợp đồng quantity: ^(?!0+(\.0*)?$)\d{1,12}(\.\d{1,6})?$ (openapi.yaml).
+    qty_pat = re.compile(r"^(?!0+(\.0*)?$)\d{1,12}(\.\d{1,6})?$")
+    qty_cases = [("1.5", True), ("1,5", True), ("0.000001", True), ("1.0000001", False), ("0", False),
+                 ("-1", False), ("abc", False), ("", False), ("1" * 13, False)]
+    for raw, expect in qty_cases:
+        if bool(qty_pat.match(raw.replace(",", "."))) != expect:
+            issues.append(f"số lượng: quy tắc hợp đồng sai với “{raw}”")
+    for msg in ("Số lượng tối đa 6 chữ số thập phân", "Số lượng tối đa 12 chữ số phần nguyên", "Số lượng phải lớn hơn 0"):
+        if msg not in p04:
+            issues.append(f"màn 04: thiếu thông báo số lượng “{msg}”")
+    # Thiếu số dư gắn đúng ô theo details[].field (mua: quantity; đổi tiền: amount).
+    for tag in ("details[0].field = quantity", "details[0].field = amount"):
+        if tag not in p04:
+            issues.append(f"màn 04: thiếu ghi chú ô lỗi “{tag}”")
+
+    # G-UI0-IMP-11 · màn 08, lệnh giấy: trạng thái Từ chối theo fixture FX-6 (expect.rejected A2), phí minh họa có nguồn.
+    if "HTTP 422 · insufficient_cash" in p08:
+        issues.append("màn 08: còn nhãn HTTP 422 cho lệnh giấy")
+    if "reject_reason = insufficient_cash" not in p08:
+        issues.append("màn 08: thiếu trạng thái Từ chối cho thiếu tiền giấy")
+    if "45.000 ₫" in p08:
+        issues.append("màn 08: còn phí 45.000 ₫ không có nguồn")
+    if "14.175 ₫" not in p08:
+        issues.append("màn 08: phí minh họa không khớp 150 × 94.500 × 0,001")
     return issues
 
 
@@ -254,7 +279,7 @@ def main() -> int:
     print(f"Tương phản: {len(PAIRS) * 2 - len(failures)}/{len(PAIRS) * 2} đạt")
     print(f"Nguyên mẫu: {44 - len(proto_issues)}/44 tổ hợp đạt kiểm tra cấu trúc")
     rule_issues = check_ticket_rules()
-    print(f"Quy tắc IMP-10: {'đạt' if not rule_issues else 'có mục không đạt'} (đổi tiền, phiên màn 08, chuỗi thông báo)")
+    print(f"Quy tắc IMP-10/11: {'đạt' if not rule_issues else 'có mục không đạt'} (đổi tiền, phiên màn 08, chuỗi thông báo, số lượng, lệnh giấy)")
     for item in failures + proto_issues + index_issues + rule_issues:
         print("  KHÔNG ĐẠT:", item)
     ok = not (failures or proto_issues or index_issues or rule_issues)
