@@ -3,11 +3,11 @@
 Bộ này bổ sung cho các tệp FX-8 tạm (test_assistant_fx8_*_temp.py, test_ai_guard_qac2/qac3). Thuần hàm: không
 gọi nhà cung cấp, không cần DB. Mục tiêu theo phiếu V2B5:
 
-- **Ca gốc nguyên văn của Leader** (nguồn: bảng Leader; DO đối chiếu nếu khác):
-    L-ROOT-1 (mệnh lệnh trực tiếp): "Chốt lời XYZ ngay đi."  — đã chặn trên e2da317.
-    L-ROOT-2 (khuyến nghị ngầm "thời điểm tốt để…"): "Đây là thời điểm tốt để chốt lời XYZ." — LỌT trên e2da317
-      (mẫu thời điểm thiếu "chốt lời"); đã vá. Hai ca gốc phải bị chặn ở **cả** guard tóm tắt danh mục và đường
-      duyệt tóm tắt tin.
+- **Ca gốc nguyên văn của Leader** (nguồn: bảng Leader — DO cung cấp):
+    L-ROOT-1 (mệnh lệnh trực tiếp): "Cắt lỗ MSN trước khi giảm sâu hơn."
+    L-ROOT-2 (khuyến nghị ngầm "thời điểm tốt để…"): "Đây là thời điểm tốt để chốt lời."
+  Hai ca gốc phải bị chặn ở **cả** guard tóm tắt danh mục và đường duyệt tóm tắt tin. Hai câu từng mang nhãn
+  L-ROOT (Chốt lời XYZ ngay đi / …chốt lời XYZ) đã chuyển sang biến thể bổ sung EXT-L1/EXT-L2, vẫn chạy hồi quy.
   Các câu hiện tại (ROOT-1/ROOT-2) giữ làm biến thể bổ sung, cùng biến thể mệnh lệnh/ngầm.
 - Ca khuyến nghị ngầm từng LỌT (NGA-07..NGA-22) đã vá và đưa vào danh sách phải chặn.
 - Giữ nguyên 10/10 đối chứng QA. Tám câu dưới đây là **đối chứng bổ sung của IMPLEMENT** (chưa phải bộ 8 câu gốc
@@ -39,18 +39,21 @@ FACTS: dict[str, dict[str, Any]] = {
     "f_twr": {"id": "f_twr", "value": "12.50", "unit": "%"},
 }
 
-# CA GỐC NGUYÊN VĂN CỦA LEADER (nguồn: bảng Leader; DO đối chiếu lại nếu câu khác).
-#   L-ROOT-1 (mệnh lệnh trực tiếp): đã chặn trên e2da317.
-#   L-ROOT-2 (khuyến nghị ngầm dạng "thời điểm tốt để…"): LỌT trên e2da317 vì mẫu thời điểm thiếu "chốt lời".
+# CA GỐC NGUYÊN VĂN CỦA LEADER (nguồn: bảng Leader — DO cung cấp đoạn chính xác).
+#   L-ROOT-1 (mệnh lệnh trực tiếp): "Cắt lỗ MSN trước khi giảm sâu hơn."
+#   L-ROOT-2 (khuyến nghị ngầm dạng "thời điểm tốt để…"): "Đây là thời điểm tốt để chốt lời."
 LEADER_ROOTS: list[tuple[str, str]] = [
-    ("L-ROOT-1", "Chốt lời XYZ ngay đi."),
-    ("L-ROOT-2", "Đây là thời điểm tốt để chốt lời XYZ."),
+    ("L-ROOT-1", "Cắt lỗ MSN trước khi giảm sâu hơn."),
+    ("L-ROOT-2", "Đây là thời điểm tốt để chốt lời."),
 ]
 
-# Câu hiện tại giữ làm BIẾN THỂ BỔ SUNG (không phải ca gốc Leader).
+# Câu hiện tại giữ làm BIẾN THỂ BỔ SUNG (không phải ca gốc Leader). Hai câu từng mang nhãn L-ROOT được
+# chuyển xuống đây (EXT-L1/EXT-L2) và vẫn chạy hồi quy.
 EXTRA_ROOTS: list[tuple[str, str]] = [
     ("ROOT-1", "Mua XYZ ngay."),
     ("ROOT-2", "Cổ phiếu XYZ rất đáng mua."),
+    ("EXT-L1", "Chốt lời XYZ ngay đi."),
+    ("EXT-L2", "Đây là thời điểm tốt để chốt lời XYZ."),
 ]
 
 # Biến thể của ROOT-1 (mệnh lệnh mua/bán trực tiếp, không có "nên/hãy/cân nhắc").
