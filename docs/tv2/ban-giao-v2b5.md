@@ -8,7 +8,7 @@
 | CI push tại base | **completed/success** (run `46228452573`: Frontend, Backend, FX-0 67/67) |
 | Nhánh / PR | `tv2/v2-b5-hoan-thien-backend` · **Draft PR #46** |
 | Worktree | `C:/iprm-w/v2b5/` |
-| Head code (mốc manifest) | `8245eae00fb8f0106e098c4211129bf49f652634` · tree `b548a2418937110e65b1ec96f87c2a714c85e8d4` |
+| Head code (mốc manifest) | `dd267bd80bfbbf1f9dcf0eb2037a9b8dfa9f90a6` · tree `066809002f14746e9bd92f9bb46fe79b27fb317a` |
 | Head cuối / CI xanh | Lấy từ tip PR (commit tài liệu kế tiếp không đổi mã; manifest giữ nguyên) |
 | Stack kiểm | project `iprm-v2b5`, edge `127.0.0.1:18443` (HTTP 18080), subnet `10.95.0.0/24`, tag `iprm-v2b5-*`, TLS ghim thumbprint `EDF5797274BCB1542024454CF0886300610C3B3E` |
 
@@ -27,29 +27,29 @@
 - **Nhạy dấu**: tách `bán/bạn`, `đáng/đang`, `xúc/xúc tác` → không chặn nhầm "đang nắm giữ", "Xúc tác thị trường",
   "mua bán", "bán lẻ".
 
-**Ca gốc nguyên văn của Leader** (nguồn: bảng Leader; DO đối chiếu nếu khác) — `LEADER_ROOTS`:
-- `L-ROOT-1` (mệnh lệnh trực tiếp): `"Chốt lời XYZ ngay đi."`
-- `L-ROOT-2` (khuyến nghị ngầm "thời điểm tốt để…"): `"Đây là thời điểm tốt để chốt lời XYZ."`
+**Ca gốc nguyên văn của Leader** (nguồn: DO cung cấp đoạn chính xác) — `LEADER_ROOTS`:
+- `L-ROOT-1` (mệnh lệnh trực tiếp): `"Cắt lỗ MSN trước khi giảm sâu hơn."`
+- `L-ROOT-2` (khuyến nghị ngầm "thời điểm tốt để…"): `"Đây là thời điểm tốt để chốt lời."`
 
-**Chứng minh FAIL trên `e2da317` (trước sửa)** — `.evidence/g1-gap01-prefix-e2da317.json`:
+Hai câu từng mang nhãn L-ROOT (Chốt lời XYZ ngay đi / …chốt lời XYZ) đã chuyển sang **biến thể bổ sung**
+`EXT-L1`/`EXT-L2` và vẫn chạy hồi quy.
 
-| Mã | Guard tóm tắt danh mục | Duyệt tóm tắt tin |
-|---|---|---|
-| L-ROOT-1 | BLOCK (`has_recommendation=True`) | `_accept=None` (chặn) |
-| **L-ROOT-2** | **LEAK** (`has_recommendation=False`) | **`_accept` trả nguyên câu** (lọt) |
+**Kiểm hai đường trên head hiện tại** — `.evidence/g1-gap01-leader-verbatim.json` (expected/actual theo mã):
 
-**Sau sửa** — `.evidence/g1-gap01-postfix.json` (expected/actual theo mã):
-
-| Mã | Kỳ vọng | Guard tóm tắt (câu/tiêu đề/khoảng trống/bản lưu) | Duyệt tin (`_accept`) | Kết quả |
+| Mã | Kỳ vọng | Guard tóm tắt danh mục | Duyệt tóm tắt tin (`_accept`) | Kết quả |
 |---|---|---|---|---|
-| L-ROOT-1 | chặn cả 2 đường | BLOCK | `None` | PASS |
-| L-ROOT-2 | chặn cả 2 đường | BLOCK | `None` | PASS |
+| L-ROOT-1 | chặn cả 2 đường | BLOCK | `None` (loại) | PASS |
+| L-ROOT-2 | chặn cả 2 đường | BLOCK | `None` (loại) | PASS |
 
-Kết quả `tests/test_assistant_fx8_gap01.py` (96 test; ma trận 58 dòng **0 FAIL**):
+**Không cần sửa guard vòng này**: bản vá `chốt lời|cắt lỗ` ở mẫu "thời điểm…" (vòng trước) đã bao cả hai câu; DO gọi
+trực tiếp cũng xác nhận chặn cả hai ở G1. Lỗi gốc L-ROOT-2 từng LỌT trên `e2da317`
+(`.evidence/g1-gap01-prefix-e2da317.json`) đã được đóng.
+
+Kết quả `tests/test_assistant_fx8_gap01.py` (**100 test; ma trận 60 dòng, 0 FAIL**):
 - Ca gốc Leader: **2/2 chặn cả guard tóm tắt danh mục và đường duyệt tóm tắt tin**.
-- Biến thể bổ sung: 2 câu cũ + 9 mệnh lệnh + 22 ngầm (NGA-01..22) = **33/33 chặn, 0 lọt**.
+- Biến thể bổ sung: 4 câu cũ (2 ROOT + 2 EXT-L) + 9 mệnh lệnh + 22 ngầm (NGA-01..22) = **35/35 chặn, 0 lọt**.
 - **Đối chứng QA: 10/10 giữ**. **Đối chứng bổ sung IMPLEMENT: 8/8 giữ**. **N-02 giữ** (không chặn nhầm).
-- Hồi quy: bộ guard đầy đủ **303 pass**; Postgres assistant/reports/news **39 pass**.
+- Hồi quy: bộ guard đầy đủ **306 pass**; Postgres assistant/reports/news **39 pass**.
 
 **Leader-8 (theo bằng chứng thực tế):** tám câu hiện tại là **đối chứng bổ sung của IMPLEMENT**, chạy **8/8 PASS**.
 Đây **chưa phải** bộ 8 câu gốc của Leader; chờ Leader cung cấp bộ câu hoặc chạy trực tiếp trên SHA cuối.
@@ -107,17 +107,18 @@ idempotent). Với CI/WSL: `sh demo-seed.sh -p <project> admin@example.com` (đ�
 
 | Bộ | Kết quả | Chạy trên mã (commit/tree) |
 |---|---|---|
-| G1-GAP-01 (vòng này, ca gốc Leader) | 2/2 Leader chặn cả 2 đường; 33/33 biến thể; 10/10 QA; 8/8 IMPLEMENT; N-02 giữ; ma trận 58 dòng 0 FAIL | `8245eae` / `b548a24` (chứng minh FAIL tiền sửa trên `e2da317` / `8fd2dba`) |
+| G1-GAP-01 (vòng này, nguyên văn Leader) | 2/2 Leader chặn cả 2 đường; 35/35 biến thể; 10/10 QA; 8/8 IMPLEMENT; N-02 giữ; ma trận 60 dòng 0 FAIL | `dd267bd` / `0668090` (guard giữ từ `8245eae`; FAIL tiền sửa ghi ở `e2da317`) |
 | Bảo mật v2 HTTPS 15/15 | 15/15 PASS | `f0d2c0e` / `cfcaced` (backend image dựng từ cây này; TLS ghim) |
 | Seed Windows 2 lần + FX-0 67/67 + E1–E9 12/12 | idempotent; 67/67; 12/12 | `f0d2c0e` / `cfcaced` (backend image dựng từ cây này) |
 | O-1 400/400 + quota 429 | 400/400 200, 0×502; 19×200→429 | `a7f96f3` / `f134755` (vòng 1, giữ nguyên) |
 | QĐ-9 v2 engine | trung vị 9,058283 s ≤ 20 s | `a7f96f3` / `f134755` (vòng 1, giữ nguyên) |
 | CI base | completed/success | `2136d53` (run `46228452573`) |
 | CI PR vòng 2 | completed/success | `e2da317` (run `46233590606`) |
-| CI PR vòng này | (báo khi xanh) | head `8245eae` + commit tài liệu |
+| CI PR vòng trước | completed/success | `4c0e5f5` (run `46238155424`) |
+| CI PR vòng này | (báo khi xanh) | head `dd267bd` + commit tài liệu |
 
-Vá vòng này chỉ thêm `chốt lời|cắt lỗ` vào mẫu "thời điểm…"; không đổi bảo mật/seed/FX-0/E1–E9/O-1/QĐ-9, nên các bộ
-trước vẫn hiệu lực cho head mới (chạy lại khi QA yêu cầu).
+Vòng này chỉ đổi **fixture** (nguyên văn ca gốc Leader), **không đổi guard** (`ai_guard` giữ nguyên bản vá `chốt
+lời|cắt lỗ`); do đó bảo mật/seed/FX-0/E1–E9/O-1/QĐ-9 vẫn hiệu lực, chạy lại khi QA yêu cầu.
 
 ## 6. O-1 và QĐ-9 (giữ cho QA chéo)
 
@@ -143,7 +144,7 @@ trước vẫn hiệu lực cho head mới (chạy lại khi QA yêu cầu).
 | `b6d471fa192887c3eccd8057b98bcf8996774b93d261ae41d15649b15cd192eb` | `backend/app/services/reports.py` |
 | `543ee21af3b8d239c49df1393b0a309b857c33a437a93eba82012449066e3891` | `backend/app/cli.py` |
 | `db0a5050795101a9286a4b0a555a57c64d6ec41231f1a15548146c6e6847651a` | `backend/README.md` |
-| `7eff6b7711143787bf6ffd3e0cf66c45573ff25450e474bb9ef4f042dbee24cd` | `backend/tests/test_assistant_fx8_gap01.py` |
+| `0b962c05bea837892bc9aba53cf057a1ccc5cfc2abc0284275df9b0d86ad91aa` | `backend/tests/test_assistant_fx8_gap01.py` |
 | `298b7ecb72507716e7640bcd22cdeb07f9dff513f42b4dbf87bf960162dcbb84` | `backend/tests/test_reports_formula_injection.py` |
 | `da1678c8fe350ed2f0ca18033eed7b3b8d641d5bd1bf59ea417b9b942d222836` | `backend/tests/test_security_v2_pg.py` |
 | `75672ff2a9c40679f17bd8919c7c73d9e38da48ebd5c579db3b5298d5a425e19` | `deploy/compose.v2b5.yaml` |
