@@ -497,3 +497,23 @@ td.num, th.num { text-align: right; }
 .vp-mobile tbody td.nolabel::before { content: none; }
 .vp-mobile tbody tr:hover td { background: transparent; }
 .vp-mobile .is-row-highlight { background: var(--surface-2); }
+
+/* G-UI0-IMP-05: thuộc tính hidden luôn ẩn; tab và switch là nút thật nên cần reset kiểu nút. */
+[hidden] { display: none !important; }
+button.tab {
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  font: inherit;
+  cursor: pointer;
+  border-radius: 0;
+}
+button.switch {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+[role="tabpanel"] { margin-top: var(--space-4); }

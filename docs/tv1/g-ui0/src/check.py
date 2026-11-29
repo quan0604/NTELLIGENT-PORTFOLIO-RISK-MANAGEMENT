@@ -103,11 +103,40 @@ def check_contrast(tokens: dict[str, dict[str, str]]) -> tuple[list[str], list[s
     return rows, failures
 
 
+TEXT_TYPES = {"text", "date", "email", "password", "search", "number"}
+
+
+def check_a11y(text: str) -> list[str]:
+    """Kiểm tên truy cập và liên kết tab (F4–F6): mọi ô nhập/combobox có nhãn; tab có tabpanel."""
+    issues: list[str] = []
+    if text.count("<h1") != 1:
+        issues.append(f"số h1 khác 1 (có {text.count('<h1')})")
+    label_for = set(re.findall(r'<label[^>]*\bfor="([^"]+)"', text))
+    for m in re.finditer(r"<(input|select)\b([^>]*)>", text):
+        tag, attrs = m.group(1), m.group(2)
+        typ = re.search(r'\btype="(\w+)"', attrs)
+        if tag == "input" and (not typ or typ.group(1) not in TEXT_TYPES):
+            continue  # radio, checkbox và nút được bọc trong <label>
+        if 'aria-label="' in attrs or 'aria-labelledby="' in attrs:
+            continue
+        idm = re.search(r'\bid="([^"]+)"', attrs)
+        if not idm or idm.group(1) not in label_for:
+            issues.append(f"ô không có tên truy cập: <{tag}{attrs[:60]}>")
+    for ctrl in re.findall(r'role="tab"[^>]*aria-controls="([^"]+)"', text):
+        if f'id="{ctrl}"' not in text:
+            issues.append(f"tab thiếu tabpanel: {ctrl}")
+    for ctrl in re.findall(r'aria-controls="([^"]+)"[^>]*role="tab"', text):
+        if f'id="{ctrl}"' not in text:
+            issues.append(f"tab thiếu tabpanel: {ctrl}")
+    return issues
+
+
 def check_proto() -> list[str]:
-    from build import SCREENS, THEMES, VIEWPORTS, page_name
+    from build import PREVIEW_CASES, SCREENS, THEMES, VIEWPORTS, page_name
 
     issues: list[str] = []
     count = 0
+    expected_ts = PREVIEW_CASES["import_timestamp"]["expected"]
     for idx, screen in enumerate(SCREENS, start=1):
         for theme_key, _ in THEMES:
             for vp_key, _ in VIEWPORTS:
@@ -125,6 +154,10 @@ def check_proto() -> list[str]:
                     issues.append(f"thiếu nhãn rà soát: {path.name}")
                 if re.search(r"https?://(?!www\.w3\.org)", text):
                     issues.append(f"có liên kết mạng ngoài: {path.name}")
+                for item in check_a11y(text):
+                    issues.append(f"{item}: {path.name}")
+                if idx == 5 and expected_ts not in text:
+                    issues.append(f"thiếu thời điểm theo Asia/Ho_Chi_Minh ({expected_ts}): {path.name}")
     if count != 44:
         issues.append(f"số tổ hợp {count} khác 44")
     return issues
@@ -151,6 +184,10 @@ def check_index_and_components() -> list[str]:
 
 
 def main() -> int:
+    # Console Windows có thể là cp1258 (không mã hóa được mọi ký tự tiếng Việt và ký hiệu ▲▼◆):
+    # in UTF-8 để không lỗi UnicodeEncodeError khi chạy với cấu hình mặc định.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     tokens_text = (SRC / "tokens.css").read_text(encoding="utf-8")
     tokens = parse_tokens(tokens_text)
     contrast_rows, failures = check_contrast(tokens)

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>04 · Đặt giao dịch · Tối · Mobile — IPRM v2 G-UI0</title>
-<link rel="stylesheet" href="../src/tokens.css?v=1795944718">
-<link rel="stylesheet" href="../src/app.css?v=1795944718">
+<link rel="stylesheet" href="../src/tokens.css?v=1795951862">
+<link rel="stylesheet" href="../src/app.css?v=1795951862">
 </head>
 <body class="vp-mobile">
 <div class="review-strip" role="note"><strong>G-UI0 · 04 Đặt giao dịch</strong><span>Chủ đề: Tối</span><span>Cỡ: Mobile</span><span>Màn hình: SCR-V2-06</span><span>Ma trận: MT-06-04, MT-06-09, MT-06-10</span><nav aria-label="Đổi tổ hợp"><a href="04-dat-giao-dich-light-mobile.html">Đổi sang chủ đề sáng</a><a href="04-dat-giao-dich-dark-desktop.html">Đổi sang Desktop</a><a href="../index.html">Mục lục</a></nav></div>
@@ -14,9 +14,80 @@
 <div class="shell">
 <aside class="sidebar" aria-label="Điều hướng chính"><div class="group-label">Danh mục</div><a class="nav-link" href="01-tong-quan-dark-mobile.html"><span class="nav-glyph" aria-hidden="true">TQ</span>Tổng quan</a><a class="nav-link" href="02-chi-tiet-danh-muc-dark-mobile.html"><span class="nav-glyph" aria-hidden="true">DM</span>Danh mục</a><a class="nav-link" href="03-bang-gia-theo-doi-dark-mobile.html"><span class="nav-glyph" aria-hidden="true">BG</span>Bảng giá</a><a class="nav-link" href="04-dat-giao-dich-dark-mobile.html" aria-current="page"><span class="nav-glyph" aria-hidden="true">GD</span>Giao dịch</a><a class="nav-link" href="05-nhap-sao-ke-dark-mobile.html"><span class="nav-glyph" aria-hidden="true">SK</span>Nhập sao kê</a><a class="nav-link" href="06-so-sanh-chi-so-dark-mobile.html"><span class="nav-glyph" aria-hidden="true">SS</span>So sánh chỉ số</a><a class="nav-link" href="07-canh-bao-thong-bao-dark-mobile.html"><span class="nav-glyph" aria-hidden="true">CB</span>Cảnh báo</a><a class="nav-link" href="08-giao-dich-giay-xep-hang-dark-mobile.html"><span class="nav-glyph" aria-hidden="true">GG</span>Giao dịch giấy</a><a class="nav-link" href="09-bao-cao-dark-mobile.html"><span class="nav-glyph" aria-hidden="true">BC</span>Báo cáo</a><a class="nav-link" href="10-tro-ly-ai-tin-tuc-dark-mobile.html"><span class="nav-glyph" aria-hidden="true">AI</span>Trợ lý AI</a><div class="group-label">Tài khoản</div><a class="nav-link" href="11-dang-nhap-dark-mobile.html"><span class="nav-glyph" aria-hidden="true">DN</span>Đăng nhập</a></aside><nav class="bottomnav" aria-label="Điều hướng nhanh"><a href="01-tong-quan-dark-mobile.html"><span class="nav-glyph" aria-hidden="true">TQ</span>Tổng quan</a><a href="03-bang-gia-theo-doi-dark-mobile.html"><span class="nav-glyph" aria-hidden="true">BG</span>Bảng giá</a><a href="04-dat-giao-dich-dark-mobile.html" aria-current="page"><span class="nav-glyph" aria-hidden="true">GD</span>Giao dịch</a><a href="07-canh-bao-thong-bao-dark-mobile.html"><span class="nav-glyph" aria-hidden="true">CB</span>Cảnh báo</a><a href="10-tro-ly-ai-tin-tuc-dark-mobile.html"><span class="nav-glyph" aria-hidden="true">AI</span>Trợ lý</a></nav>
 <main id="main" class="content">
-<div class="page-head"><div><h1>Đặt giao dịch</h1><div class="meta" style="margin-top:6px"><span>Sàn trước mã</span><span>Chốt 27/11/2026</span></div></div><div class="row"></div></div><div class="stack"><div class="grid-2"><section class="card modal"><div class="card-head"><h2>Thêm giao dịch</h2><span class="meta">Mẫu POST /api/v1/portfolios/{portfolio_id}/transactions · HTTP 409 khi thiếu số dư</span></div><div class="form-grid"><div class="field"><label>Loại giao dịch</label><select><option selected>Mua</option><option>Bán</option><option>Nạp tiền</option><option>Rút tiền</option><option>Cổ tức tiền mặt</option><option>Cổ tức cổ phiếu</option><option>Đổi tiền</option><option>Phí</option></select></div><div class="field"><label>Ngày giao dịch</label><input type="date" value="2026-11-26"><span class="help">Phiên Mỹ; mua/bán phải đúng phiên</span></div><div class="field"><label>Sàn</label><select><option selected>XSTC · HOSE</option><option>XNAS · NASDAQ</option></select><span class="help">Chọn sàn trước, mã chỉ hiện theo sàn</span></div><div class="field"><label>Mã</label><select><option selected>AAPL · XNAS</option><option>Chọn sàn trước</option></select><span class="help">Lưu theo asset_id, không theo ký hiệu</span></div><div class="field"><label>Số lượng</label><input type="text" value="5" placeholder="cổ phần"><span class="help">Chỉ cảnh báo lô, không chặn</span><span class="err-text">Thiếu 504,00 USD cho lệnh mua này</span></div><div class="field"><label>Giá</label><input type="text" value="104.00" placeholder="USD / cổ phần"></div><div class="field"><label>Phí dự kiến</label><div class="mono">1,00 USD</div><span class="help">Theo biểu phí sàn</span></div><div class="field"><label>Thuế dự kiến</label><div class="mono">0,00 USD</div><span class="help">Theo biểu thuế</span></div><div class="full"><div class="banner warn" role="status"><span class="glyph">!</span><div>Số lượng 5 chưa đủ lô 100 của sàn này. Lệnh vẫn được ghi.</div></div></div><div class="full"><div class="banner err" role="status"><span class="glyph">×</span><div><strong>Số dư tiền mặt không đủ.</strong> Thiếu 504,00 USD. Dòng ngày 14/10/2026 (giao dịch #tx-0182, thứ tự 7) bị âm nếu ghi lệnh này.</div></div></div><div class="full"><div class="banner neutral" role="status"><span class="glyph">i</span><div><strong>Phản hồi thiếu đơn vị tiền</strong>: hiện thông báo chung “Số dư tiền mặt không đủ cho lệnh này.”</div></div></div></div><div class="modal-foot" style="margin-top:16px"><button type="button" class="btn ghost">Hủy</button><button type="button" class="btn primary">Lưu giao dịch</button></div></section><div class="stack"><section class="card"><div class="card-head"><h2>Đổi tiền (fx_exchange)</h2><span class="meta">Đổi tiền nằm trong danh mục đa tiền</span></div><div class="form-grid"><div class="field"><label>Tiền nguồn</label><select><option selected>USD</option><option>VND</option></select><span class="help">Tiền trừ đi: số tiền + phí</span></div><div class="field"><label>Tiền đích</label><select><option selected>VND</option><option>USD</option></select><span class="help">Khác tiền nguồn</span></div><div class="field"><label>Tỷ giá</label><input type="text" value="25400" placeholder="VND cho 1 USD"><span class="help">VND → USD chia; USD → VND nhân</span></div><div class="field"><label>Số tiền nguồn</label><input type="text" value="50.00" placeholder="USD"><span class="help">USD: 2 chữ số lẻ</span></div><div class="field"><label>Phí (tiền nguồn)</label><input type="text" value="0.50" placeholder="USD"><span class="help">Không âm</span></div><div class="field"><label>Tiền đích dự kiến</label><div class="mono">1.270.000 ₫</div><span class="help">Làm tròn một lần, VND 0 lẻ</span></div></div></section></div></div><section class="card span-2"><div class="card-head"><h2>Trạng thái</h2><span class="meta">Đang tải · rỗng · lỗi · thiếu dữ liệu · quyền · hạn mức</span></div><div class="grid-states"><div class="state" data-state="loading"><div class="state-title"><span aria-hidden="true">◌</span>Đang tải mã theo sàn</div><div class="state-body"><div class="skeleton w60"></div></div><div class="state-code">GET assets?exchange · đang chờ</div></div><div class="state" data-state="empty"><div class="state-title"><span aria-hidden="true">○</span>Chưa chọn sàn</div><div class="state-body">Chọn sàn để xem danh sách mã.</div><div class="state-code">exchange = null</div></div><div class="state" data-state="error"><div class="state-title"><span aria-hidden="true">!</span>Mã trùng nhiều sàn</div><div class="state-body">Mã này có ở nhiều sàn; hãy chọn sàn trước.</div><div class="state-code">HTTP 422 · ambiguous_symbol</div></div><div class="state" data-state="missing"><div class="state-title"><span aria-hidden="true">—</span>Không tải được danh mục mã</div><div class="state-body">Giữ lựa chọn đã nhập, thử lại sau.</div><div class="state-code">HTTP 503</div><div><button type="button" class="btn sm">Thử lại</button></div></div></div></section></div>
+<div class="page-head"><div><h1>Đặt giao dịch</h1><div class="meta" style="margin-top:6px"><span>Sàn trước mã</span><span>Chốt 27/11/2026</span></div></div><div class="row"></div></div><div class="stack"><div class="grid-2"><section class="card modal"><div class="card-head"><h2>Thêm giao dịch</h2><span class="meta">Mẫu POST /api/v1/portfolios/{portfolio_id}/transactions · HTTP 409 khi thiếu số dư</span></div><div class="form-grid"><div class="field"><label for="fld7">Loại giao dịch</label><select id="fld7"><option selected>Mua</option><option>Bán</option><option>Nạp tiền</option><option>Rút tiền</option><option>Cổ tức tiền mặt</option><option>Cổ tức cổ phiếu</option><option>Đổi tiền</option><option>Phí</option></select></div><div class="field"><label for="fld8">Ngày giao dịch</label><input id="fld8" aria-describedby="hlp8" type="date" value="2026-11-26"><span class="help" id="hlp8">Phiên Mỹ; mua/bán phải đúng phiên</span></div><div class="field"><label for="fld9">Sàn</label><select id="fld9" aria-describedby="hlp9" data-role="san"><option value="">Chọn sàn</option><option value="XSTC">XSTC · HOSE</option><option value="XNAS" selected>XNAS · NASDAQ</option></select><span class="help" id="hlp9">Chọn sàn trước, mã chỉ hiện theo sàn</span></div><div class="field"><label for="fld10">Mã</label><select id="fld10" data-role="ma"><option value="">Chọn mã của sàn</option><option value="AAPL" selected>AAPL · XNAS</option></select><span class="help" id="ma-help-set">Lưu theo asset_id, không theo ký hiệu</span><span class="help" id="ma-help-none" hidden>Chọn sàn trước để xem mã</span></div><div class="field"><label for="fld11">Số lượng</label><input id="fld11" aria-describedby="hlp11 err11" type="text" value="5" placeholder="cổ phần"><span class="help" id="hlp11">Chỉ cảnh báo lô, không chặn</span><span class="err-text" id="err11">Thiếu 504,00 USD cho lệnh mua này</span></div><div class="field"><label for="fld12">Giá</label><input id="fld12" type="text" value="104.00" placeholder="USD / cổ phần"></div><div class="field"><div class="label">Phí dự kiến</div><div class="mono">1,00 USD</div><span class="help" id="hlp13">Theo biểu phí sàn</span></div><div class="field"><div class="label">Thuế dự kiến</div><div class="mono">0,00 USD</div><span class="help" id="hlp14">Theo biểu thuế</span></div><div class="full"><div class="banner warn" role="status"><span class="glyph">!</span><div>Số lượng 5 chưa đủ lô 100 của sàn này. Lệnh vẫn được ghi.</div></div></div><div class="full"><div class="banner err" role="status"><span class="glyph">×</span><div><strong>Số dư tiền mặt không đủ.</strong> Thiếu 504,00 USD. Dòng ngày 14/10/2026 (giao dịch #tx-0182, thứ tự 7) bị âm nếu ghi lệnh này.</div></div></div><div class="full"><div class="banner neutral" role="status"><span class="glyph">i</span><div><strong>Phản hồi thiếu đơn vị tiền</strong>: hiện thông báo chung “Số dư tiền mặt không đủ cho lệnh này.”</div></div></div></div><div class="modal-foot" style="margin-top:16px"><button type="button" class="btn ghost">Hủy</button><button type="button" class="btn primary">Lưu giao dịch</button></div></section><div class="stack"><section class="card"><div class="card-head"><h2>Đổi tiền (fx_exchange)</h2><span class="meta">Đổi tiền nằm trong danh mục đa tiền</span></div><div class="form-grid"><div class="field"><label for="fld1">Tiền nguồn</label><select id="fld1" aria-describedby="hlp1"><option selected>USD</option><option>VND</option></select><span class="help" id="hlp1">Tiền trừ đi: số tiền + phí</span></div><div class="field"><label for="fld2">Tiền đích</label><select id="fld2" aria-describedby="hlp2"><option selected>VND</option><option>USD</option></select><span class="help" id="hlp2">Khác tiền nguồn</span></div><div class="field"><label for="fld3">Tỷ giá</label><input id="fld3" aria-describedby="hlp3" type="text" value="25400" placeholder="VND cho 1 USD"><span class="help" id="hlp3">VND → USD chia; USD → VND nhân</span></div><div class="field"><label for="fld4">Số tiền nguồn</label><input id="fld4" aria-describedby="hlp4" type="text" value="50.00" placeholder="USD"><span class="help" id="hlp4">USD: 2 chữ số lẻ</span></div><div class="field"><label for="fld5">Phí (tiền nguồn)</label><input id="fld5" aria-describedby="hlp5" type="text" value="0.50" placeholder="USD"><span class="help" id="hlp5">Không âm</span></div><div class="field"><div class="label">Tiền đích dự kiến</div><div class="mono">1.270.000 ₫</div><span class="help" id="hlp6">Làm tròn một lần, VND 0 lẻ</span></div></div></section></div></div><section class="card span-2"><div class="card-head"><h2>Trạng thái</h2><span class="meta">Đang tải · rỗng · lỗi · thiếu dữ liệu · quyền · hạn mức</span></div><div class="grid-states"><div class="state" data-state="loading"><div class="state-title"><span aria-hidden="true">◌</span>Đang tải mã theo sàn</div><div class="state-body"><div class="skeleton w60"></div></div><div class="state-code">GET assets?exchange · đang chờ</div></div><div class="state" data-state="empty"><div class="state-title"><span aria-hidden="true">○</span>Chưa chọn sàn</div><div class="state-body">Chọn sàn để xem danh sách mã.</div><div class="state-code">exchange = null</div></div><div class="state" data-state="error"><div class="state-title"><span aria-hidden="true">!</span>Mã trùng nhiều sàn</div><div class="state-body">Mã này có ở nhiều sàn; hãy chọn sàn trước.</div><div class="state-code">HTTP 422 · ambiguous_symbol</div></div><div class="state" data-state="missing"><div class="state-title"><span aria-hidden="true">—</span>Không tải được danh mục mã</div><div class="state-body">Giữ lựa chọn đã nhập, thử lại sau.</div><div class="state-code">HTTP 503</div><div><button type="button" class="btn sm">Thử lại</button></div></div></div></section></div>
 </main>
 </div>
 </div>
+<script>
+(function () {
+  var MA = {"XSTC": [["VCB", "VCB · XSTC"], ["FPT", "FPT · XSTC"]], "XNAS": [["AAPL", "AAPL · XNAS"]]};
+  var san = document.querySelector('select[data-role="san"]');
+  var ma = document.querySelector('select[data-role="ma"]');
+  var helpSet = document.getElementById('ma-help-set');
+  var helpNone = document.getElementById('ma-help-none');
+  function opt(value, text) {
+    var o = document.createElement('option');
+    o.value = value;
+    o.textContent = text;
+    return o;
+  }
+  function syncMa() {
+    var ex = san.value;
+    var prev = ma.value;
+    ma.innerHTML = '';
+    if (!ex) {
+      ma.appendChild(opt('', 'Chọn sàn trước'));
+      ma.value = '';
+      ma.disabled = true;
+    } else {
+      ma.disabled = false;
+      ma.appendChild(opt('', 'Chọn mã của sàn'));
+      var list = MA[ex] || [];
+      list.forEach(function (p) { ma.appendChild(opt(p[0], p[1])); });
+      var keep = list.some(function (p) { return p[0] === prev; });
+      ma.value = keep ? prev : '';
+    }
+    if (helpSet) helpSet.hidden = !ex;
+    if (helpNone) helpNone.hidden = !!ex;
+  }
+  if (san && ma) san.addEventListener('change', syncMa);
+
+  document.querySelectorAll('[role="tablist"]').forEach(function (list) {
+    var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]'));
+    function show(tab) {
+      tabs.forEach(function (t) {
+        var on = t === tab;
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+        t.tabIndex = on ? 0 : -1;
+        var p = document.getElementById(t.getAttribute('aria-controls'));
+        if (p) p.hidden = !on;
+      });
+    }
+    tabs.forEach(function (t, i) {
+      t.addEventListener('click', function () { show(t); });
+      t.addEventListener('keydown', function (e) {
+        var j = null;
+        if (e.key === 'ArrowRight') j = (i + 1) % tabs.length;
+        else if (e.key === 'ArrowLeft') j = (i - 1 + tabs.length) % tabs.length;
+        else if (e.key === 'Home') j = 0;
+        else if (e.key === 'End') j = tabs.length - 1;
+        if (j === null) return;
+        e.preventDefault();
+        show(tabs[j]);
+        tabs[j].focus();
+      });
+    });
+  });
+
+  document.querySelectorAll('[role="switch"]').forEach(function (s) {
+    s.addEventListener('click', function () {
+      var on = s.getAttribute('aria-checked') !== 'true';
+      s.setAttribute('aria-checked', on ? 'true' : 'false');
+      s.classList.toggle('on', on);
+      s.querySelector('.state-txt').textContent = on ? 'Bật' : 'Tắt';
+    });
+  });
+})();
+</script>
 </body>
 </html>

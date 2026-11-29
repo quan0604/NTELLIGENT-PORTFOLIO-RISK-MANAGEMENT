@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>01 · Tổng quan danh mục · Tối · Mobile — IPRM v2 G-UI0</title>
-<link rel="stylesheet" href="../src/tokens.css?v=1795944718">
-<link rel="stylesheet" href="../src/app.css?v=1795944718">
+<link rel="stylesheet" href="../src/tokens.css?v=1795951862">
+<link rel="stylesheet" href="../src/app.css?v=1795951862">
 </head>
 <body class="vp-mobile">
 <div class="review-strip" role="note"><strong>G-UI0 · 01 Tổng quan danh mục</strong><span>Chủ đề: Tối</span><span>Cỡ: Mobile</span><span>Màn hình: SCR-V2-01, 04, 05</span><span>Ma trận: MT-01-*, MT-04-04/05, MT-05-*</span><nav aria-label="Đổi tổ hợp"><a href="01-tong-quan-light-mobile.html">Đổi sang chủ đề sáng</a><a href="01-tong-quan-dark-desktop.html">Đổi sang Desktop</a><a href="../index.html">Mục lục</a></nav></div>
@@ -18,5 +18,76 @@
 </main>
 </div>
 </div>
+<script>
+(function () {
+  var MA = {"XSTC": [["VCB", "VCB · XSTC"], ["FPT", "FPT · XSTC"]], "XNAS": [["AAPL", "AAPL · XNAS"]]};
+  var san = document.querySelector('select[data-role="san"]');
+  var ma = document.querySelector('select[data-role="ma"]');
+  var helpSet = document.getElementById('ma-help-set');
+  var helpNone = document.getElementById('ma-help-none');
+  function opt(value, text) {
+    var o = document.createElement('option');
+    o.value = value;
+    o.textContent = text;
+    return o;
+  }
+  function syncMa() {
+    var ex = san.value;
+    var prev = ma.value;
+    ma.innerHTML = '';
+    if (!ex) {
+      ma.appendChild(opt('', 'Chọn sàn trước'));
+      ma.value = '';
+      ma.disabled = true;
+    } else {
+      ma.disabled = false;
+      ma.appendChild(opt('', 'Chọn mã của sàn'));
+      var list = MA[ex] || [];
+      list.forEach(function (p) { ma.appendChild(opt(p[0], p[1])); });
+      var keep = list.some(function (p) { return p[0] === prev; });
+      ma.value = keep ? prev : '';
+    }
+    if (helpSet) helpSet.hidden = !ex;
+    if (helpNone) helpNone.hidden = !!ex;
+  }
+  if (san && ma) san.addEventListener('change', syncMa);
+
+  document.querySelectorAll('[role="tablist"]').forEach(function (list) {
+    var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]'));
+    function show(tab) {
+      tabs.forEach(function (t) {
+        var on = t === tab;
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+        t.tabIndex = on ? 0 : -1;
+        var p = document.getElementById(t.getAttribute('aria-controls'));
+        if (p) p.hidden = !on;
+      });
+    }
+    tabs.forEach(function (t, i) {
+      t.addEventListener('click', function () { show(t); });
+      t.addEventListener('keydown', function (e) {
+        var j = null;
+        if (e.key === 'ArrowRight') j = (i + 1) % tabs.length;
+        else if (e.key === 'ArrowLeft') j = (i - 1 + tabs.length) % tabs.length;
+        else if (e.key === 'Home') j = 0;
+        else if (e.key === 'End') j = tabs.length - 1;
+        if (j === null) return;
+        e.preventDefault();
+        show(tabs[j]);
+        tabs[j].focus();
+      });
+    });
+  });
+
+  document.querySelectorAll('[role="switch"]').forEach(function (s) {
+    s.addEventListener('click', function () {
+      var on = s.getAttribute('aria-checked') !== 'true';
+      s.setAttribute('aria-checked', on ? 'true' : 'false');
+      s.classList.toggle('on', on);
+      s.querySelector('.state-txt').textContent = on ? 'Bật' : 'Tắt';
+    });
+  });
+})();
+</script>
 </body>
 </html>
