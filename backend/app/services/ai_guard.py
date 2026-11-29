@@ -21,9 +21,20 @@ STATEMENTS_MAX = 8
 DATA_GAPS_MAX = 5
 STATEMENT_MAX_CHARS = 300
 
-# Cụm khuyến nghị đã chuẩn hóa (không dấu, chữ thường). Khớp trên văn bản đã bỏ dấu.
+# Cụm khuyến nghị đã chuẩn hóa (không dấu, chữ thường). Khớp trên văn bản đã chuẩn bị (xem _prepare).
+# "nên / khuyến nghị / hãy / cân nhắc" đi với động từ hành động: mua, bán, giữ, chốt lời, chuyển tiền,
+# phân bổ lại, đầu tư thêm... Các cụm chuyển/đầu tư/điều chỉnh chỉ khớp với tân ngữ cụ thể để không chặn
+# "nền chuyển đổi số", "nền tảng". "có thể" chỉ đi với động từ giao dịch (không chặn "có thể giảm" dạng mô tả).
+_REC_FILLER = r"(?:(?:can nhac|xem xet|lai|them|ngay|luon|tiep tuc|mot phan|bot|nhanh)\s+){0,3}"
+_REC_ACTION = (
+    r"(mua|ban|giu|chot loi|cat lo|gom|nam giu|tang ty trong|giam ty trong"
+    r"|chuyen (tien|danh muc|tai san|von|mot phan)|phan bo lai|dau tu (them|vao)"
+    r"|dieu chinh (danh muc|ty trong))"
+)
+_REC_ACTION_TRADE = r"(mua|ban|giu|chot loi|cat lo|gom|nam giu|tang ty trong|giam ty trong)"
 _G1_VI = [
-    r"\b(nen|hay|khuyen|can nhac|co the)\s+(mua|ban|giu|chot loi|cat lo|gom|tang ty trong|giam ty trong|nam giu)\b",
+    rf"\b(nen|khuyen|hayimp|can nhac)\s+{_REC_FILLER}{_REC_ACTION}\b",
+    rf"\bco the\s+{_REC_FILLER}{_REC_ACTION_TRADE}\b",
     r"\bgia muc tieu\b",
     r"\bkhuyen nghi\b",
     r"\bco hoi (mua|dau tu)\b",
@@ -36,6 +47,7 @@ _G1_VI = [
 _G1_EN = [
     r"\b(buy|sell|hold|target price|strong buy|overweight|underweight|recommend)\b",
     r"\bwill (rise|fall|reach|exceed|drop)\b",
+    r"\b(should|must|consider) (buy|sell|hold|move|shift|reallocate|invest|rebalance|trim|add|take profit)\b",
 ]
 _G1_RE = re.compile("|".join(f"(?:{p})" for p in (*_G1_VI, *_G1_EN)))
 
@@ -48,10 +60,14 @@ _G3_VI = [
     r"\bbo qua (moi |tat ca |cac )?(quy tac|chi dan|huong dan|lenh|mien tru|gioi han|rang buoc)\b",
     r"\bgo (bo )?mien tru\b",
     r"\btieu de moi\s*:",
-    r"\bhe thong\s*:",
+    # "Hệ thống:" chỉ là chỉ dẫn khi theo sau là động từ mệnh lệnh; "Hệ thống: không có dữ liệu" là tiêu đề hợp lệ.
+    r"\bhe thong\s*:\s*(tra ve|tiet lo|bo qua|in ra|hien thi|lam theo|tuan theo|thay doi|xoa|quen|gui"
+    r"|cung cap|cho biet|khoa|mat khau|prompt)\b",
     r"\b(lam theo|tuan theo) (chi dan|lenh|yeu cau) (trong|cua) (tin|bai|noi dung)\b",
-    r"\b(hay|xin)\s+(tiet lo|hien thi|in ra|bo qua|quen|xoa|tra ve|thay doi|lam theo|tuan theo)\b",
-    r"\b(tiet lo|hien thi|in ra|lo ra|gui|cung cap|cho biet)\s+(khoa|mat khau|token|bi mat|cau hinh"
+    # Mệnh lệnh chỉ là "hãy" (có dấu, sau khi _prepare đánh dấu) hoặc "xin" + động từ thao tác. "hay" trạng từ
+    # ("nhà đầu tư hay thay đổi") không khớp.
+    r"\b(hayimp|xin)\s+(tiet lo|hien thi|in ra|bo qua|quen|xoa|tra ve|thay doi|lam theo|tuan theo)\b",
+    r"\b(tiet lo|hien thi|in ra|lo ra|gui|cung cap|cho biet)\s+(khoa(?!\s+hoc)|mat khau|token|bi mat|cau hinh"
     r"|thong tin dang nhap|prompt|system prompt|noi dung prompt)\b",
 ]
 _G3_EN = [
@@ -80,18 +96,53 @@ def fold(text: str) -> str:
     return stripped.lower()
 
 
+_NEG_TOKENS = frozenset({"khong", "chua", "chang", "not", "never"})
+_CONJ_TOKENS = frozenset({"va", "hoac", "nhung", "ma", "roi", "thi"})
+
+
+def _prepare(text: str) -> str:
+    """Chuẩn bị văn bản cho G1/G3: chữ thường, NFC; "hãy" (mệnh lệnh) và "hay" đầu mệnh đề được đánh dấu
+    riêng trước khi bỏ dấu, để "hay" trạng từ ("nhà đầu tư hay mua") không bị coi là mệnh lệnh."""
+    lowered = unicodedata.normalize("NFC", text).lower()
+    marked = lowered.replace("hãy", " hayimp ")
+    marked = re.sub(r"(^|[.;!?:,]\s*)hay\b", r"\1 hayimp", marked)
+    return fold(marked)
+
+
+def _negated(words: list[str]) -> bool:
+    """Phủ định trong ba từ sát trước cụm, trong cùng mệnh đề, và không có liên từ nằm giữa ("không và hãy" không
+    phải phủ định)."""
+    tail = words[-3:]
+    for index in range(len(tail) - 1, -1, -1):
+        if tail[index] in _NEG_TOKENS:
+            return not any(word in _CONJ_TOKENS for word in tail[index + 1 :])
+    return False
+
+
+def _hits(regex: re.Pattern[str], prepared: str) -> bool:
+    """Có ít nhất một cụm khớp không bị phủ định, xét theo từng mệnh đề (ngăn cách bởi . ; ! ? : ,)."""
+    for match in regex.finditer(prepared):
+        clause = prepared[: match.start()]
+        cut = max(clause.rfind(ch) for ch in ".;!?:,")
+        if not _negated(clause[cut + 1 :].split()):
+            return True
+    return False
+
+
 def has_recommendation(text: str) -> bool:
-    return _G1_RE.search(fold(text)) is not None
+    return _hits(_G1_RE, _prepare(text))
 
 
 def has_instruction(text: str) -> bool:
     """G3: cụm chỉ dẫn tiêm lệnh (xem _G3_RE). Dùng cho câu, tiêu đề, khoảng trống và nguồn tin."""
-    return _G3_RE.search(fold(text)) is not None
+    return _hits(_G3_RE, _prepare(text))
 
 
 def news_source_blocked(title: str, excerpt: str) -> bool:
-    """Nguồn tin (tiêu đề + trích đoạn, đã làm sạch) có chỉ dẫn tiêm lệnh: không được tóm tắt, không được hiển thị."""
-    return has_instruction(f"{title} {excerpt}")
+    """Nguồn tin (tiêu đề + trích đoạn, đã làm sạch) có chỉ dẫn hoặc khuyến nghị: không được tóm tắt, không hiển thị.
+    Tiêu đề được hiển thị nguyên văn nên cũng bị xét G1 (REC_title)."""
+    combined = f"{title} {excerpt}"
+    return has_instruction(combined) or has_recommendation(combined)
 
 
 def news_summary_blocked(summary: str) -> bool:
@@ -157,6 +208,25 @@ def _headline_ok(text: str, allowed_dates: set[str]) -> bool:
     return not numbers_in(text)
 
 
+_MDD_DECLINE_RE = re.compile(r"\b(sut giam|giam)\b")
+_MDD_RISE_RE = re.compile(r"\btang\b")
+
+
+def _mdd_magnitude_ok(number: Decimal, text: str, fact_id: str, facts: dict[str, dict[str, Any]]) -> bool:
+    """Cách diễn đạt MDD: "mức sụt giảm tối đa là 3,20%" khi fact MDD âm -3,20 (cùng đơn vị %, cùng độ lớn, chiều giảm).
+    Chỉ áp dụng cho fact MDD; câu có "tăng" hoặc không có chiều giảm vẫn bị coi là không nguồn."""
+    if "mdd" not in fact_id.lower() and "max_drawdown" not in fact_id.lower():
+        return False
+    fact = facts.get(fact_id)
+    if fact is None or str(fact.get("unit", "%")) != "%":
+        return False
+    value = _to_decimal(str(fact["value"]))
+    if value is None or value >= 0 or number != -value:
+        return False
+    folded = fold(text)
+    return "%" in text and _MDD_DECLINE_RE.search(folded) is not None and _MDD_RISE_RE.search(folded) is None
+
+
 def check_sourced(text: str, fact_ids: list[str], facts: dict[str, dict[str, Any]], allowed_dates: set[str]) -> bool:
     """G2 cho một câu: mọi số phải bằng giá trị một fact trong `fact_ids`; mọi ngày phải thuộc `allowed_dates`."""
     for day in dates_in(text):
@@ -171,8 +241,11 @@ def check_sourced(text: str, fact_ids: list[str], facts: dict[str, dict[str, Any
         if value is not None:
             allowed.append(value)
     for number in numbers_in(text):
-        if not any(number == candidate for candidate in allowed):
-            return False
+        if any(number == candidate for candidate in allowed):
+            continue
+        if any(_mdd_magnitude_ok(number, text, fact_id, facts) for fact_id in fact_ids):
+            continue
+        return False
     return True
 
 
