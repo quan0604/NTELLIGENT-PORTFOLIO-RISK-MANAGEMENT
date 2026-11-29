@@ -249,6 +249,78 @@ def check_ticket_rules() -> list[str]:
         issues.append("màn 08: còn phí 45.000 ₫ không có nguồn")
     if "14.175 ₫" not in p08:
         issues.append("màn 08: phí minh họa không khớp 150 × 94.500 × 0,001")
+
+    # G-UI0-IMP-12 · ca A2 FX-6 trên màn 08 khớp fixture gốc (docs/tv3/v2/fixtures/fx6_paper.json).
+    import json as _json
+
+    from build import ASSET_FIXTURE as AF
+
+    src = _json.loads((ROOT.parents[1] / "tv3/v2/fixtures/fx6_paper.json").read_text(encoding="utf-8"))
+    mine = AF["paper_fx6"]
+    close_src = {x["date"]: x["close"] for x in src["prices"]}
+    a2_src = next(o for o in src["users"]["A"] if o["id"] == "A2")
+    a2 = next(o for o in mine["orders"] if o["id"] == "A2")
+    for key in ("date", "time", "side", "quantity"):
+        if a2_src[key] != a2[key]:
+            issues.append(f"FX-6 A2: {key} không khớp fixture gốc")
+    if "A2:insufficient_cash" not in src["expect"]["rejected"]["A"] or a2["status"] != "rejected" or a2["reject_reason"] != "insufficient_cash":
+        issues.append("FX-6 A2: trạng thái không khớp expect.rejected")
+    if a2["close_price"] != close_src.get(a2["date"]):
+        issues.append("FX-6 A2: giá đóng cửa không khớp fixture gốc")
+    if mine["fee_buy_rate"] != src["fee_schedule"]["buy_rate"] or mine["fee_min"] != src["fee_schedule"]["min_fee"]:
+        issues.append("FX-6: biểu phí không khớp fixture gốc")
+    if AF["paper_session"]["date"] != a2["date"]:
+        issues.append("màn 08: ngày phiên không phải ngày của ca A2")
+    for o in mine["orders"]:
+        src_o = next(x for x in src["users"]["A"] if x["id"] == o["id"])
+        if (src_o["date"], src_o["time"], src_o["side"], src_o["quantity"]) != (o["date"], o["time"], o["side"], o["quantity"]):
+            issues.append(f"FX-6 {o['id']}: dòng lệnh không khớp fixture gốc")
+        if o["cutoff_rule"] != ("current_session" if src_o["time"] < "14:45" else "next_session"):
+            issues.append(f"FX-6 {o['id']}: cutoff_rule không theo mốc 14:45")
+        if o["status"] == "filled":
+            if o["fill_price"] != close_src.get(o["fill_session"]):
+                issues.append(f"FX-6 {o['id']}: giá khớp không khớp giá đóng cửa phiên khớp")
+            expect_session = src_o["date"] if src_o["time"] < "14:45" else next(s for s in src["sessions"] if s > src_o["date"])
+            if o["fill_session"] != expect_session:
+                issues.append(f"FX-6 {o['id']}: phiên khớp không theo cutoff 14:45")
+    if sum(1 for o in mine["orders"] if o["status"] == "filled") != src["expect"]["filled_counts"]["A"]:
+        issues.append("FX-6: số lệnh khớp của A không khớp expect.filled_counts")
+    if "3.090.000 ₫" not in p08:
+        issues.append("màn 08: phí A2 không hiển thị 3.090.000 ₫ (200.000 × 10.300 × 0,0015)")
+    for stale in ("27/11/2026", "45.000 ₫", "HTTP 422 · insufficient_cash"):
+        if stale in p08:
+            issues.append(f"màn 08: còn chuỗi cũ “{stale}”")
+    if "Ca minh họa riêng" not in p08:
+        issues.append("màn 08: thiếu nhãn ca minh họa riêng cho VCB 150")
+
+    # G-UI0-IMP-12 · giá USD: "1.500" là 1,5; "1.500,00" là 1500; hiển thị khi rời ô (bản mirror của parsePrice/displayPrice).
+    def usd_price(s: str):
+        if re.fullmatch(r"\d{1,3}(\.\d{3})+,\d{1,4}", s):
+            return s.replace(".", "").replace(",", ".")
+        if re.fullmatch(r"\d{1,12},\d{1,4}", s):
+            return s.replace(",", ".")
+        if re.fullmatch(r"\d{1,12}(\.\d{1,4})?", s):
+            return s
+        return None
+
+    def usd_display(s: str) -> str:
+        if re.fullmatch(r"\d{1,3}(\.\d{3})+,\d{1,4}", s):
+            return s.replace(".", "")
+        return s.replace(".", ",", 1)
+
+    cases = [("1.500", "1.5", "1,500"), ("1,500", "1.5", "1,500"), ("1.500,00", "1500.00", "1500,00"),
+             ("104.125", "104.125", "104,125"), ("104,125", "104.125", "104,125"), ("1500", "1500", "1500")]
+    for raw, value, shown in cases:
+        got = usd_price(raw)
+        if got is None or Decimal(got) != Decimal(value) or usd_display(raw) != shown:
+            issues.append(f"giá USD: “{raw}” phải là {value} và hiển thị {shown}")
+    for bad in ("104.12345", "1.500.000"):
+        if usd_price(bad) is not None:
+            issues.append(f"giá USD: “{bad}” phải báo lỗi")
+    if "1.500 USD được hiểu là 1,5 USD" not in p04 or "1500 hoặc 1.500,00" not in p04:
+        issues.append("màn 04: thiếu gợi ý cách nhập 1.500 USD")
+    if "function displayPrice" not in p04 or "addEventListener('blur'" not in p04:
+        issues.append("màn 04: thiếu hiển thị khi rời ô giá")
     return issues
 
 
@@ -274,12 +346,12 @@ def main() -> int:
         "",
         f"Kết quả: {len(PAIRS) * 2 - len(failures)}/{len(PAIRS) * 2} cặp đạt.",
     ]
-    report.write_text("\n".join(body) + "\n", encoding="utf-8")
+    report.write_bytes(("\n".join(body) + "\n").replace("\r\n", "\n").encode("utf-8"))
 
     print(f"Tương phản: {len(PAIRS) * 2 - len(failures)}/{len(PAIRS) * 2} đạt")
     print(f"Nguyên mẫu: {44 - len(proto_issues)}/44 tổ hợp đạt kiểm tra cấu trúc")
     rule_issues = check_ticket_rules()
-    print(f"Quy tắc IMP-10/11: {'đạt' if not rule_issues else 'có mục không đạt'} (đổi tiền, phiên màn 08, chuỗi thông báo, số lượng, lệnh giấy)")
+    print(f"Quy tắc IMP-10/11/12: {'đạt' if not rule_issues else 'có mục không đạt'} (đổi tiền, phiên màn 08, chuỗi thông báo, số lượng, lệnh giấy)")
     for item in failures + proto_issues + index_issues + rule_issues:
         print("  KHÔNG ĐẠT:", item)
     ok = not (failures or proto_issues or index_issues or rule_issues)

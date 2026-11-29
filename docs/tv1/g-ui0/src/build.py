@@ -48,11 +48,16 @@ def reset_ids() -> None:
 # ---------------------------------------------------------------- định dạng
 def css_version() -> str:
     """Tham số phiên bản theo nội dung tệp CSS (SHA-256 rút gọn): không phụ thuộc thời gian sửa tệp,
-    nên hai lần sinh trên cùng nội dung cho cùng đầu ra từng byte (F-07)."""
+    và chuẩn hóa xuống dòng CRLF → LF trước khi băm nên Windows và Linux cho cùng giá trị (F-07)."""
     h = hashlib.sha256()
     for name in ("tokens.css", "app.css"):
-        h.update((SRC / name).read_bytes())
+        h.update((SRC / name).read_bytes().replace(b"\r\n", b"\n"))
     return h.hexdigest()[:12]
+
+
+def write_lf(path: Path, text: str) -> None:
+    """Ghi đầu ra với LF cố định, không phụ thuộc hệ điều hành (write_text trên Windows ghi CRLF)."""
+    path.write_bytes(text.replace("\r\n", "\n").encode("utf-8"))
 
 
 def esc(value) -> str:
@@ -643,11 +648,12 @@ def body_04(ctx) -> str:
         + '<div class="field"><label for="px-input">Giá (<span data-role="px-unit">'
         + esc(EXCHANGES[DEFAULT_SAN]["currency"])
         + '</span>)</label>'
-        + f'<input id="px-input" type="text" inputmode="decimal" data-role="px" value="{esc(asset_price_text(DEFAULT_MA))}" aria-describedby="px-help px-err">'
+        + f'<input id="px-input" type="text" inputmode="decimal" data-role="px" value="{esc(asset_price_text(DEFAULT_MA))}" aria-describedby="px-help px-hint px-err">'
         + '<span class="help" id="px-help">'
         + esc(f"{EXCHANGES[DEFAULT_SAN]['currency']} / cổ phần · sàn {EXCHANGES[DEFAULT_SAN]['name']}")
         + "</span>"
-        + '<span class="err-text" id="px-err" hidden></span></div>'
+        + '<span class="err-text" id="px-err" hidden></span>'
+        + '<span class="help" id="px-hint">1.500 USD được hiểu là 1,5 USD. Một nghìn năm trăm USD nhập 1500 hoặc 1.500,00.</span></div>'
         + '<div class="field"><div class="label">Phí dự kiến</div>'
         + f'<div class="mono" id="fee-out">{asset_amounts(DEFAULT_MA)[0]}</div>'
         + '<span class="help">Theo biểu phí sàn, tối thiểu theo đơn vị tiền của sàn</span></div>'
@@ -905,7 +911,7 @@ def body_07(ctx) -> str:
 
 
 PAPER = ASSET_FIXTURE["paper_session"]
-LOT_QTY_EXAMPLE = "150"  # lệnh giấy sai lô 100 (FX-6, B2 trong fixture xem trước)
+LOT_QTY_EXAMPLE = "150"  # cùng số lượng với B2 (FX-6, sai lô), nhưng ca VCB này không thuộc fixture FX-6
 CUTOFF_HELP = "cutoff_rule: current_session trước 14:45; next_session từ 14:45 trở đi (schema đơn lệnh giấy, readOnly)"
 
 
@@ -915,20 +921,29 @@ def paper_session_text() -> str:
     return f"Phiên {d:%d/%m/%Y} · close_time {PAPER['close_time']} ({PAPER['timezone']})"
 
 
-def paper_fee_text() -> str:
-    """Phí minh họa của ca VCB 150 cổ phần: cùng mã, giá và biểu phí trong ui-preview-assets.json."""
+FX6 = ASSET_FIXTURE["paper_fx6"]
+A2 = next(o for o in FX6["orders"] if o["id"] == "A2")
+
+
+def a2_fee() -> Decimal:
+    """Phí mua của ca A2: quantity × giá đóng cửa của phiên khớp × buy_rate, tối thiểu fee_min (FX-6, cùng fixture)."""
+    gross = Decimal(A2["quantity"]) * Decimal(A2["close_price"])
+    return max(gross * Decimal(FX6["fee_buy_rate"]), Decimal(FX6["fee_min"]))
+
+
+def vcb_fee_text() -> str:
+    """Phí của ca minh họa riêng VCB 150 cổ phần: dùng biểu phí trong ui-preview-assets.json, không phải FX-6."""
     a = ASSETS["VCB"]
     gross = Decimal(LOT_QTY_EXAMPLE) * Decimal(a["price"])
-    fee = max(gross * Decimal(FEE_RULE["rate"]), Decimal(FEE_RULE["min"]["VND"]))
-    return vnd(fee)
+    return vnd(max(gross * Decimal(FEE_RULE["rate"]), Decimal(FEE_RULE["min"]["VND"])))
 
 
-def paper_fee_help() -> str:
-    a = ASSETS["VCB"]
-    return (
-        f"Minh họa: {LOT_QTY_EXAMPLE} × {fmt_dec(a['price'], 0)} ₫ × {FEE_RULE['rate']}, "
-        f"tối thiểu {fmt_dec(FEE_RULE['min']['VND'], 0)} ₫ (ui-preview-assets.json)"
-    )
+def a2_row_reason(o: dict) -> str:
+    if o["status"] == "rejected":
+        return f"reject_reason = {o['reject_reason']} · không phát sinh khớp lệnh"
+    if o["cutoff_rule"] == "next_session":
+        return f"{o['time']} ≥ 14:45 → next_session · khớp phiên {o['fill_session'][8:]}/{o['fill_session'][5:7]} giá {vnd(Decimal(o['fill_price']))}"
+    return f"Giá khớp {vnd(Decimal(o['fill_price']))} · phiên {o['fill_session'][8:]}/{o['fill_session'][5:7]} ({o['cutoff_rule']})"
 
 
 def body_08(ctx) -> str:
@@ -942,24 +957,31 @@ def body_08(ctx) -> str:
         meta="Tiền giấy",
     )
     order = card(
-        "Đặt lệnh giấy",
+        "Đặt lệnh giấy · ca A2 FX-6",
         '<div class="form-grid">'
-        + field("Mã", select(["VCB · XSTC", "FPT · XSTC"]))
+        + field("Mã", select(["ABC · XSTC", "VCB · XSTC", "FPT · XSTC"]))
         + field("Loại", select(["Mua", "Bán"]))
-        + field("Số lượng", text_input("150", "cổ phần"), "Lô 100. Sai lô: lệnh được lưu ở trạng thái Từ chối, không khớp")
-        + field("Thời điểm khớp (minh họa)", '<div class="mono">' + esc(paper_session_text()) + "</div>", CUTOFF_HELP + ". Ngày 27/11/2026 là ngày chốt của nguyên mẫu, không có trong fixture FX-6 (02–13/11).")
-        + field("Phí dự kiến (minh họa)", '<div class="mono">' + esc(paper_fee_text()) + "</div>", paper_fee_help())
-        + field("Thuế dự kiến", '<div class="mono">0 ₫</div>', "Theo biểu thuế")
-        + '<div class="full">' + banner("err", "×", "150 cổ phần không đủ lô 100. Lệnh được lưu với trạng thái Từ chối, reject_reason = invalid_lot_size, số lượng giữ nguyên 150.") + "</div>"
+        + field("Số lượng", text_input(A2["quantity"], "cổ phần"), "Lô 100. 200.000 là bội của 100, nên lỗi của ca này là số dư tiền giấy")
+        + field("Thời điểm khớp", '<div class="mono">' + esc(paper_session_text()) + "</div>", f"Đặt {A2['time']} trước cutoff 14:45 → {A2['cutoff_rule']}")
+        + field("Phí dự kiến", '<div class="mono">' + vnd(a2_fee()) + "</div>", f"{fmt_dec(A2['quantity'], 0)} × {fmt_dec(A2['close_price'], 0)} ₫ × {FX6['fee_buy_rate']} (buy_rate FX-6), tối thiểu {fmt_dec(FX6['fee_min'], 0)} ₫")
+        + field("Thuế dự kiến", '<div class="mono">0 ₫</div>', "Lệnh mua không có thuế bán")
+        + '<div class="full">' + banner("err", "×", "Số dư tiền giấy không đủ. Lệnh được lưu với trạng thái Từ chối, reject_reason = insufficient_cash, không phát sinh khớp lệnh.") + "</div>"
+        + '<div class="full">' + banner("sim", "◫", "Ca minh họa riêng, không lấy từ fixture FX-6: VCB 150 cổ phần sai lô 100 → Từ chối, reject_reason = invalid_lot_size, số lượng giữ nguyên 150. Phí " + vcb_fee_text() + " = 150 × 94.500 ₫ × 0,001, tối thiểu 1.000 ₫ (ui-preview-assets.json).") + "</div>"
         + "</div>"
         + '<div class="row" style="margin-top:16px">' + btn("Đặt lệnh giấy", "primary") + "</div>",
     )
     orders = table(
         ["Thời điểm", "Mã", "Loại", "Số lượng", "Trạng thái", "Lý do"],
         [
-            ["27/11 14:44", "VCB", "Mua", "100", chip("Đã khớp", "ok"), "—"],
-            ["27/11 14:46", "FPT", "Mua", "100", chip("Chờ phiên sau", "outline"), "Từ 14:45: cutoff_rule = next_session"],
-            ["26/11 10:20", "AAPL", "Mua", "5", chip("Từ chối", "err"), "reject_reason = insufficient_cash · thiếu 504,00 USD"],
+            [
+                f"{o['date'][8:]}/{o['date'][5:7]} {o['time']}",
+                "ABC",
+                "Mua" if o["side"] == "buy" else "Bán",
+                fmt_dec(o["quantity"], 0),
+                chip("Đã khớp", "ok") if o["status"] == "filled" else chip("Từ chối", "err"),
+                a2_row_reason(o),
+            ]
+            for o in FX6["orders"]
         ],
         num=(3,),
     )
@@ -1145,6 +1167,7 @@ _SCRIPT = r"""
   var pxErr = document.getElementById('px-err');
   var pxUnit = document.querySelector('[data-role="px-unit"]');
   var pxHelp = document.getElementById('px-help');
+  var pxHint = document.getElementById('px-hint');
   var sessHelp = document.getElementById('session-help');
   var lotWarn = document.getElementById('lot-warn');
   var lotQty = document.querySelector('[data-role="lot-qty"]');
@@ -1178,9 +1201,20 @@ _SCRIPT = r"""
       var v = Number(s.replace(/\./g, ''));
       return v > 0 ? { ok: true, value: v } : { ok: false, msg: 'Giá phải lớn hơn 0' };
     }
-    if (!/^\d+([.,]\d{1,4})?$/.test(s)) return { ok: false, msg: 'Giá USD tối đa 4 chữ số thập phân, ví dụ 104,125' };
-    var u = Number(s.replace(',', '.'));
+    // USD: "," hoặc "." là dấu thập phân (tối đa 4 chữ số); "1.500" là 1,5 USD; "1.500,00" là 1500 USD.
+    var u;
+    if (/^\d{1,3}(\.\d{3})+,\d{1,4}$/.test(s)) u = Number(s.replace(/\./g, '').replace(',', '.'));
+    else if (/^\d{1,12},\d{1,4}$/.test(s)) u = Number(s.replace(',', '.'));
+    else if (/^\d{1,12}(\.\d{1,4})?$/.test(s)) u = Number(s);
+    else return { ok: false, msg: 'Giá USD tối đa 4 chữ số thập phân, ví dụ 104,125' };
     return u > 0 ? { ok: true, value: u } : { ok: false, msg: 'Giá phải lớn hơn 0' };
+  }
+
+  // Khi rời ô giá USD: hiện dấu phẩy thập phân rõ ràng, không nhóm nghìn (1.500 → 1,500; 1.500,00 → 1500,00).
+  function displayPrice(text) {
+    var s = String(text).trim();
+    if (/^\d{1,3}(\.\d{3})+,\d{1,4}$/.test(s)) return s.replace(/\./g, '');
+    return s.replace('.', ',');
   }
   // Số lượng theo hợp đồng (quantity): số dương, phần nguyên tối đa 12 chữ số, tối đa 6 chữ số thập phân.
   // Chấp nhận "," hoặc "." làm dấu thập phân.
@@ -1229,11 +1263,13 @@ _SCRIPT = r"""
     if (!a) {
       pxHelp.textContent = 'Chọn mã để xem giá';
       px.placeholder = 'Chọn mã trước';
+      pxHint.hidden = true;
       setErr(pxErr, px, '');
       feeOut.textContent = '—';
       taxOut.textContent = '—';
       return;
     }
+    pxHint.hidden = cur !== 'USD';
     pxHelp.textContent = cur + ' / cổ phần · sàn ' + EX[a.exchange].name
       + (cur === 'USD' ? ' · tối đa 4 chữ số thập phân' : ' · số nguyên');
     if (a.price === null) {
@@ -1288,6 +1324,13 @@ _SCRIPT = r"""
     ma.addEventListener('change', fillPrice);
     qty.addEventListener('input', refresh);
     px.addEventListener('input', refresh);
+    px.addEventListener('blur', function () {
+      var a = AS[ma.value];
+      if (!a) return;
+      var cur = EX[a.exchange].currency;
+      if (cur === 'USD' && parsePrice(px.value, cur).ok) px.value = displayPrice(px.value);
+      refresh();
+    });
   }
 
   document.querySelectorAll('[role="tablist"]').forEach(function (list) {
@@ -1550,13 +1593,11 @@ def build_all() -> int:
     for idx, screen in enumerate(SCREENS, start=1):
         for theme, _ in THEMES:
             for vp, _ in VIEWPORTS:
-                (PROTO / page_name(idx, screen, theme, vp)).write_text(
-                    with_version(page_html(idx, screen, theme, vp)), encoding="utf-8"
-                )
+                write_lf(PROTO / page_name(idx, screen, theme, vp), with_version(page_html(idx, screen, theme, vp)))
                 count += 1
-    (ROOT / "index.html").write_text(with_version(index_html()), encoding="utf-8")
+    write_lf(ROOT / "index.html", with_version(index_html()))
     tokens = check.parse_tokens((SRC / "tokens.css").read_text(encoding="utf-8"))
-    (ROOT / "thanh-phan.html").write_text(with_version(components_html(tokens)), encoding="utf-8")
+    write_lf(ROOT / "thanh-phan.html", with_version(components_html(tokens)))
     return count
 
 

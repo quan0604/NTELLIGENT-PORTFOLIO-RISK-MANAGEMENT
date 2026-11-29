@@ -98,14 +98,14 @@ Mục này ghi kết quả của phiếu G-UI0-IMP-10. Nguồn kiểm: `src/buil
 ### 5.5 Build · F-07 (phiên bản CSS và tính tái lập)
 
 - Phiên bản CSS = SHA-256 của `tokens.css` + `app.css`, lấy 12 ký tự đầu. Không dùng ngày giờ build.
-- Hai lần build liên tiếp cho ra 59 tệp (44 nguyên mẫu, `index.html`, `thanh-phan.html`, fixture, tài liệu G-UI0) giống hệt nhau từng byte, so SHA-256 từng tệp.
+- Phạm vi so sánh: `build.py` sinh 46 tệp HTML (44 nguyên mẫu, `index.html`, `thanh-phan.html`); `check.py` ghi thêm 1 báo cáo (`kiem-tuong-phan.md`). Tổng 47 tệp. Hai lần build liên tiếp cho ra 47 tệp giống hệt nhau từng byte. (Số 59 ở bản IMP-10 tính cả fixture và tài liệu viết tay, không thuộc đầu ra build; đã sửa ở IMP-12.)
 
 ### 5.6 Việc còn mở
 
 - MT-06-10: thông báo `insufficient_cash` theo `details[].field` đã đối chiếu ở mục 5.7. TV2 xác nhận hành vi backend.
 - Lệnh giấy `reject_reason = insufficient_cash` trên màn 08: nguồn là fixture FX-6 (`expect.rejected`, ca A2). Hợp đồng chưa liệt kê giá trị này cho lệnh giấy (dòng 8454: “các lỗi nghiệp vụ khác giữ theo hợp đồng hiện hành”). TV2 xác nhận.
 - Biểu phí lệnh giấy: màn 08 dùng biểu phí xem trước 0,001 (`ui-preview-assets.json`), còn FX-6 dùng `buy_rate` 0,0015 (`fx6_paper.json`). TV2 và TV3 xác nhận biểu phí nào áp cho lệnh giấy.
-- Phiên 27/11/2026 trên màn 08 không có trong fixture FX-6 (chỉ 02–13/11). Đây là dữ liệu minh họa, ghi rõ trên màn. Leader xác nhận.
+- Phiên 27/11/2026 đã bỏ khỏi màn 08 ở IMP-12. Màn 08 dùng ca A2 của FX-6 (phiên 05/11/2026).
 - CI hiện không chạy kiểm g-ui0 (`.github/workflows/ci.yml`), nên CI xanh không chứng minh gói này đạt. Kiểm g-ui0 chạy tại máy QA bằng `check.py`.
 
 ### 5.7 IMP-11 · Số lượng lẻ và đối chiếu ca giao dịch giấy
@@ -134,4 +134,28 @@ Nguyên mẫu ghi rõ ô nhận lỗi trên từng ca minh họa. Ca đổi ti�
 
 **Ví dụ minh họa VCB 150 cổ phần (màn 08).** Ghi nhãn “minh họa”. Phí `14.175 ₫` = 150 × 94.500 ₫ × 0,001, tối thiểu 1.000 ₫. Đầu vào lấy từ `ui-preview-assets.json`. Phiên 27/11/2026 ghi là ngày chốt của nguyên mẫu, không lấy từ FX-6.
 
-**Kiểm chứng.** Hai lần build sạch cho 59 tệp giống hệt từng byte. `check.py` đạt. Chrome bốn biến thể 04: số lượng `1,5`, `1.5`, `0.000001` hợp lệ; `1.0000001`, `0`, trống, `-1`, `abc`, 13 chữ số báo lỗi; sàn đổi thì mã và phí cập nhật đúng; giá USD 4 chữ số và lỗi giá vẫn đạt. Ảnh: `anh-kiem-imp11/`.
+**Kiểm chứng.** Hai lần build sạch cho 47 tệp (46 HTML của build, 1 báo cáo của check) giống hệt từng byte. `check.py` đạt. Chrome bốn biến thể 04: số lượng `1,5`, `1.5`, `0.000001` hợp lệ; `1.0000001`, `0`, trống, `-1`, `abc`, 13 chữ số báo lỗi; sàn đổi thì mã và phí cập nhật đúng; giá USD 4 chữ số và lỗi giá vẫn đạt. Ảnh: `anh-kiem-imp11/`.
+
+### 5.8 IMP-12 · Đồng bộ ca FX-6 và cách nhập giá USD
+
+**Màn 08, ca A2 trọn bộ.** Lấy từ `docs/tv3/v2/fixtures/fx6_paper.json` và lưu trong `ui-preview-assets.json` (`paper_fx6`). `check.py` đối chiếu lại với file gốc.
+- Mã `ABC` trên `XSTC`, mua `200000`, đặt 05/11/2026 14:30, phiên khớp 05/11/2026 (`current_session`, `close_time` 14:45, `Asia/Ho_Chi_Minh`).
+- Phí = 200.000 × 10.300 ₫ × 0,0015 = **3.090.000 ₫** (`buy_rate` FX-6, `min_fee` 0).
+- Kết quả: **Từ chối**, `reject_reason = insufficient_cash`, không phát sinh khớp lệnh.
+- Không dùng 21.263 ₫ làm kết quả của A2.
+- Bảng lệnh giấy có đủ A1 đến A4 từ cùng fixture: A1 và A3 đã khớp, A2 từ chối, A4 đặt 15:01 chuyển sang phiên 10/11 (`next_session`). `expect.filled_counts` của A là 3.
+- Ca VCB 150 cổ phần sai lô được ghi là **ca minh họa riêng**, không thuộc FX-6. Phí 14.175 ₫ lấy từ biểu phí của `ui-preview-assets.json`.
+
+**Màn 04, giá USD.** Chốt cách hiểu:
+- `1.500` = 1,5 USD (dấu chấm là thập phân).
+- `1,500` = 1,5 USD.
+- `1.500,00` = 1500 USD (chấm là nhóm nghìn, phẩy là thập phân).
+- `1500` = 1500 USD.
+- Khi rời ô, `1.500` hiện `1,500`, `104.125` hiện `104,125`, `1.500,00` hiện `1500,00`.
+- Gợi ý cạnh ô: “1.500 USD được hiểu là 1,5 USD. Một nghìn năm trăm USD nhập 1500 hoặc 1.500,00.”
+- Kiểm bằng gõ phím thật trên bốn biến thể, rời ô bằng Tab: đúng cả bốn biến thể cho `1.500`, `1500`, `1.500,00`, `104.125`. Ảnh: `anh-kiem-imp12/`.
+
+**Build và hồ sơ (hai phát hiện Low).**
+- Băm CSS sau khi chuẩn hóa CRLF → LF, nên `css_version` không đổi giữa Windows và Linux.
+- Đầu ra ghi bằng LF cố định (`write_lf`), không dùng `write_text` (trên Windows ghi CRLF).
+- Kiểm thử: build với đầu vào CRLF và LF cho cùng 47 tệp giống hệt nhau từng byte.

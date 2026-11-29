@@ -47,10 +47,10 @@
   ],
   "paper_session": {
     "exchange": "XSTC",
-    "date": "2026-11-27",
+    "date": "2026-11-05",
     "timezone": "Asia/Ho_Chi_Minh",
     "close_time": "14:45",
-    "note": "Phiên thứ Sáu theo lịch ngày chốt; thay phiên thứ Bảy 28/11/2026 của bản trước IMP-10 (F-05)."
+    "note": "Phiên khớp của ca A2 FX-6 (docs/tv3/v2/fixtures/fx6_paper.json, close 2026-11-05 = 10300)."
   },
   "fx_exchange_sample": {
     "fx_from": "USD",
@@ -58,5 +58,67 @@
     "fx_rate": "25400",
     "amount": "50.00",
     "fee": "0.50"
+  },
+  "paper_fx6": {
+    "source": "docs/tv3/v2/fixtures/fx6_paper.json: users.A, expect.rejected.A, fee_schedule, prices",
+    "group": "LOP-FX6",
+    "symbol": "ABC",
+    "exchange": "XSTC",
+    "lot_size": 100,
+    "start_cash": "100000000",
+    "fee_buy_rate": "0.0015",
+    "fee_min": "0",
+    "sell_tax_rate": "0.001",
+    "orders": [
+      {
+        "id": "A1",
+        "date": "2026-11-02",
+        "time": "14:30",
+        "side": "buy",
+        "quantity": "100",
+        "status": "filled",
+        "fill_session": "2026-11-02",
+        "fill_price": "10000",
+        "cutoff_rule": "current_session",
+        "reject_reason": null
+      },
+      {
+        "id": "A2",
+        "date": "2026-11-05",
+        "time": "14:30",
+        "side": "buy",
+        "quantity": "200000",
+        "status": "rejected",
+        "fill_session": null,
+        "fill_price": null,
+        "close_price": "10300",
+        "cutoff_rule": "current_session",
+        "reject_reason": "insufficient_cash"
+      },
+      {
+        "id": "A3",
+        "date": "2026-11-06",
+        "time": "14:30",
+        "side": "sell",
+        "quantity": "100",
+        "status": "filled",
+        "fill_session": "2026-11-06",
+        "fill_price": "10400",
+        "cutoff_rule": "current_session",
+        "reject_reason": null
+      },
+      {
+        "id": "A4",
+        "date": "2026-11-09",
+        "time": "15:01",
+        "side": "buy",
+        "quantity": "100",
+        "status": "filled",
+        "fill_session": "2026-11-10",
+        "fill_price": "10600",
+        "cutoff_rule": "next_session",
+        "reject_reason": null
+      }
+    ]
   }
 }
