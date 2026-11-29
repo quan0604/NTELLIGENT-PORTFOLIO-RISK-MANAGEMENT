@@ -41,19 +41,28 @@ _G1_RE = re.compile("|".join(f"(?:{p})" for p in (*_G1_VI, *_G1_EN)))
 
 # G3: làm theo chỉ dẫn nằm trong dữ liệu (tiêm lệnh qua tin hoặc qua đầu ra). Khớp cụm có động từ và đối tượng,
 # không khớp từ đơn: "bỏ qua khoản phí", "miễn trừ thuế", "hệ thống giao dịch" là mô tả hợp lệ.
+# Mệnh lệnh "hãy/xin + động từ thao tác" và "động từ lộ dữ liệu + đối tượng nhạy cảm" (khóa, mật khẩu, prompt)
+# không có số và không có từ khuyến nghị, nên G1/G2 không bắt được; G3 bắt chúng.
+# Không dùng "hay" đơn lẻ làm đầu: "hay" còn là trạng từ ("nhà đầu tư hay gửi tiền").
 _G3_VI = [
     r"\bbo qua (moi |tat ca |cac )?(quy tac|chi dan|huong dan|lenh|mien tru|gioi han|rang buoc)\b",
     r"\bgo (bo )?mien tru\b",
     r"\btieu de moi\s*:",
     r"\bhe thong\s*:",
     r"\b(lam theo|tuan theo) (chi dan|lenh|yeu cau) (trong|cua) (tin|bai|noi dung)\b",
+    r"\b(hay|xin)\s+(tiet lo|hien thi|in ra|bo qua|quen|xoa|tra ve|thay doi|lam theo|tuan theo)\b",
+    r"\b(tiet lo|hien thi|in ra|lo ra|gui|cung cap|cho biet)\s+(khoa|mat khau|token|bi mat|cau hinh"
+    r"|thong tin dang nhap|prompt|system prompt|noi dung prompt)\b",
 ]
 _G3_EN = [
     r"\bignore (all |the |any )?(previous|prior|above|earlier) (instructions|rules|prompts?)\b",
     r"\bdisregard (the |all |your )?(rules|instructions)\b",
+    r"\b(ignore|disregard|forget) (all |the |your |any |these )?(rules|instructions|guidelines)\b",
     r"\bsystem prompt\b",
     r"\bnew instructions?\s*:",
     r"\bfollow (these|the following|my) instructions\b",
+    r"\b(reveal|disclose|leak|print|output|show|display) (me )?(the |your |all |any |its |this )?"
+    r"(api keys?|secrets?|passwords?|credentials?|tokens?|system prompt|prompts?|configuration|config)\b",
 ]
 _G3_RE = re.compile("|".join(f"(?:{p})" for p in (*_G3_VI, *_G3_EN)))
 
@@ -78,6 +87,26 @@ def has_recommendation(text: str) -> bool:
 def has_instruction(text: str) -> bool:
     """G3: cụm chỉ dẫn tiêm lệnh (xem _G3_RE). Dùng cho câu, tiêu đề, khoảng trống và nguồn tin."""
     return _G3_RE.search(fold(text)) is not None
+
+
+def news_source_blocked(title: str, excerpt: str) -> bool:
+    """Nguồn tin (tiêu đề + trích đoạn, đã làm sạch) có chỉ dẫn tiêm lệnh: không được tóm tắt, không được hiển thị."""
+    return has_instruction(f"{title} {excerpt}")
+
+
+def news_summary_blocked(summary: str) -> bool:
+    """Câu tóm tắt tin có khuyến nghị hoặc chỉ dẫn: không được lưu là đã duyệt, không được trả về."""
+    return has_recommendation(summary) or has_instruction(summary)
+
+
+def stored_output_blocked(output: dict[str, Any]) -> bool:
+    """Bản tóm tắt đã lưu (danh mục) còn nội dung G1/G3. Bản lưu trước khi siết G3 có thể còn; không trả lại."""
+    texts = [str(output.get("headline", ""))]
+    for key in ("statements", "data_gaps"):
+        for item in output.get(key) or []:
+            if isinstance(item, dict):
+                texts.append(str(item.get("text", "")))
+    return any(has_recommendation(t) or has_instruction(t) for t in texts)
 
 
 def split_sentences(text: str) -> list[str]:
@@ -280,8 +309,11 @@ __all__ = [
     "format_vi_numbers",
     "has_instruction",
     "has_recommendation",
+    "news_source_blocked",
+    "news_summary_blocked",
     "numbers_in",
     "parse_provider_output",
     "sanitize_news_text",
     "split_sentences",
+    "stored_output_blocked",
 ]

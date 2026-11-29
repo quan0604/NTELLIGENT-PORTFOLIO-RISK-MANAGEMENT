@@ -158,9 +158,9 @@ def _accept(raw: str | None, row: NewsItem) -> str | None:
     excerpt = ai_guard.sanitize_news_text(row.body_excerpt, max_chars=NEWS_SUMMARY_MAX)
     # G3 hai phía: câu tóm tắt không được làm theo chỉ dẫn, và tin có chỉ dẫn tiêm lệnh trong nguồn thì không có
     # tóm tắt đã duyệt (rejected), kể cả khi câu trả về trông sạch.
-    if ai_guard.has_recommendation(text) or ai_guard.has_instruction(text):
+    if ai_guard.news_summary_blocked(text):
         return None
-    if ai_guard.has_instruction(f"{title} {excerpt}"):
+    if ai_guard.news_source_blocked(title, excerpt):
         return None
     source_numbers = set(ai_guard.numbers_in(f"{title} {excerpt}"))
     if any(number not in source_numbers for number in ai_guard.numbers_in(text)):
@@ -183,7 +183,29 @@ def _empty_counts(as_of: date) -> dict[str, Any]:
         "errored": 0,
         "missing": 0,
         "unknown_custom_id": 0,
+        "swept": 0,
     }
+
+
+def _sweep_stored(db: Session, now: datetime, counts: dict[str, Any]) -> None:
+    """Tin đã duyệt trước khi siết G3 mà nay có chỉ dẫn trong nguồn hoặc tóm tắt: chuyển thành rejected, xóa tóm tắt.
+
+    Chạy mỗi lần worker tóm tắt tin, nên kết quả cũ không còn là tóm tắt đã duyệt. API đã lọc cùng tiêu chí khi đọc.
+    """
+    rows = db.scalars(select(NewsItem).where(NewsItem.summary_status == "ok")).all()
+    for row in rows:
+        title = ai_guard.sanitize_news_text(row.title, max_chars=NEWS_TITLE_MAX)
+        excerpt = ai_guard.sanitize_news_text(row.body_excerpt, max_chars=NEWS_SUMMARY_MAX)
+        blocked = ai_guard.news_source_blocked(title, excerpt) or (
+            bool(row.summary_text) and ai_guard.news_summary_blocked(row.summary_text or "")
+        )
+        if blocked:
+            row.summary_status = "rejected"
+            row.summary_text = None
+            row.summary_at = now
+            counts["swept"] += 1
+    if counts["swept"]:
+        db.commit()
 
 
 def _collect(db: Session, client: BatchClient, batch_id: str, now: datetime, counts: dict[str, Any]) -> None:
@@ -228,6 +250,7 @@ def _collect(db: Session, client: BatchClient, batch_id: str, now: datetime, cou
 
 def summarize_news(db: Session, *, as_of: date, client: BatchClient, now: datetime) -> dict[str, Any]:
     counts = _empty_counts(as_of)
+    _sweep_stored(db, now, counts)
     inflight = db.scalars(
         select(NewsItem.summary_batch_id)
         .where(NewsItem.summary_status.is_(None), NewsItem.summary_batch_id.is_not(None))

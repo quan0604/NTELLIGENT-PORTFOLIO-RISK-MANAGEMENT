@@ -320,8 +320,13 @@ def summarize(
     digest = pack.digest(period)
 
     cached = _find_cached(db, portfolio_id=portfolio.id, digest=digest)
+    stale: AiSummary | None = None
     if cached is not None:
-        return cached, True
+        if not ai_guard.stored_output_blocked(cached.output):
+            return cached, True
+        # Bản lưu cũ còn nội dung bị chặn (trước khi siết G3): không trả lại. Tạo lại và ghi đè đúng dòng này,
+        # vì khóa cache (portfolio, kind, facts_sha256, prompt_version) là duy nhất.
+        stale = cached
 
     if not _reserve_call(db, user_id=user_id, day=day, limit=daily_limit):
         raise ApiError(429, "ai_quota_exceeded", "Bạn đã dùng hết lượt trợ lý AI trong ngày.")
@@ -358,6 +363,23 @@ def summarize(
         "data_gaps": gaps,
         "is_simulated": pack.is_simulated,
     }
+    if stale is not None:
+        row = stale
+        row.as_of = target
+        row.model = result.model
+        row.output = output
+        row.guard_status = "filtered" if filtered else "ok"
+        row.input_tokens = result.input_tokens
+        row.output_tokens = result.output_tokens
+        row.created_by = user_id
+        row.created_at = now
+        # Nội dung đã đổi, nên phản hồi cũ không còn áp dụng.
+        row.feedback_rating = None
+        row.feedback_reason = None
+        row.feedback_at = None
+        db.commit()
+        _add_tokens(db, user_id=user_id, day=day, input_tokens=result.input_tokens, output_tokens=result.output_tokens)
+        return row, False
     row = AiSummary(
         id=uuid.uuid4(),
         portfolio_id=portfolio.id,
@@ -449,11 +471,18 @@ def news_for(db: Session, *, portfolio: Portfolio, as_of: date, days: int) -> li
             continue
         if not row.source_url or not row.source_url.startswith("https://"):
             continue
-        # `summary` chỉ là câu đã qua G1/G2 (summary_status = ok). Tin chưa xử lý trả chuỗi rỗng, không dùng đoạn trích.
+        title = ai_guard.sanitize_news_text(row.title, max_chars=NEWS_TITLE_MAX)
+        excerpt = ai_guard.sanitize_news_text(row.body_excerpt, max_chars=NEWS_SUMMARY_MAX)
+        # Tin có chỉ dẫn tiêm lệnh trong tiêu đề hoặc trích đoạn không được hiển thị, kể cả khi lưu trước khi siết G3.
+        if ai_guard.news_source_blocked(title, excerpt):
+            continue
+        # `summary` chỉ là câu đã qua G1/G2/G3 (summary_status = ok). Tin chưa xử lý trả chuỗi rỗng, không dùng đoạn trích.
         verified = row.summary_text if row.summary_status == "ok" and row.summary_text else ""
+        if verified and ai_guard.news_summary_blocked(verified):
+            continue
         out.append(
             {
-                "title": ai_guard.sanitize_news_text(row.title, max_chars=NEWS_TITLE_MAX),
+                "title": title,
                 "summary": verified,
                 "symbols": [s for s in row.symbols if s in symbols],
                 "source": row.source,
