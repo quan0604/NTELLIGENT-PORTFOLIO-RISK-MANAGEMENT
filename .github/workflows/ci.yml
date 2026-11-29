@@ -48,6 +48,30 @@ jobs:
       - name: Pytest backend
         working-directory: backend
         run: uv run --locked pytest
+      # FX-1…7: engine đối chiếu fixture v2 (fees/tax, dividend, NAV/FX, import, benchmark, paper, alerts).
+      - name: FX-1…7 · engine fixtures v2
+        working-directory: backend
+        run: uv run --locked pytest -q tests/test_v2_engine_fx.py
+      # FX-8 stub: chốt chặn đầu ra trợ lý AI (schema, G1/G2/G3) + G1-GAP-01 (khuyến nghị ngầm, mệnh lệnh mua/bán).
+      - name: FX-8 stub · guard đầu ra trợ lý (G1-GAP-01)
+        working-directory: backend
+        env:
+          IPRM_FX8_GAP01_OUT: ${{ github.workspace }}/fx8-gap01-matrix.json
+        run: >
+          uv run --locked pytest -q
+          tests/test_assistant_fx8_gap01.py
+          tests/test_assistant_fx8_temp.py
+          tests/test_assistant_fx8_matrix_temp.py
+          tests/test_assistant_fx8_injection_temp.py
+          tests/test_assistant_fx8_positions_temp.py
+          tests/test_ai_guard_qac2.py
+          tests/test_ai_guard_qac3.py
+      - name: Lưu ma trận FX-8 GAP-01
+        uses: actions/upload-artifact@v4
+        with:
+          name: fx8-gap01-matrix
+          path: fx8-gap01-matrix.json
+          if-no-files-found: warn
       - name: T18 oracle
         run: python docs/tv3/t18/oracle.py
       - name: Worker smoke — thành công

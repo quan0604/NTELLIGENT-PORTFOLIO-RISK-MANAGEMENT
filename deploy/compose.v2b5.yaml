@@ -1,0 +1,21 @@
+# Tệp chồng cho lần kiểm V2B5 (IMPLEMENT TV2), chạy cô lập với các project khác.
+#
+#   docker compose -p iprm-v2b5 -f compose.yaml -f compose.v2b5.yaml build
+#   docker compose -p iprm-v2b5 -f compose.yaml -f compose.v2b5.yaml up -d --wait
+#
+# Cô lập: dùng -p (project) để Docker tách volume/mạng/container; deploy/.env đặt EDGE_HTTP_PORT=18080,
+# EDGE_HTTPS_PORT=18443, IPRM_API_SUBNET=10.95.0.0/24. Tệp này chỉ đổi TAG IMAGE sang iprm-v2b5-* để không
+# ghi đè tag iprm-demo-* của project khác. Không đổi cấu hình chạy nào khác.
+services:
+  migrate:
+    image: iprm-v2b5-backend:local
+  backend:
+    image: iprm-v2b5-backend:local
+  maintenance:
+    image: iprm-v2b5-backend:local
+  worker:
+    image: iprm-v2b5-backend:local
+  frontend:
+    image: iprm-v2b5-frontend:local
+  edge:
+    image: iprm-v2b5-edge:local
