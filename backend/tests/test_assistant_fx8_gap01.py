@@ -3,14 +3,15 @@
 Bộ này bổ sung cho các tệp FX-8 tạm (test_assistant_fx8_*_temp.py, test_ai_guard_qac2/qac3). Thuần hàm: không
 gọi nhà cung cấp, không cần DB. Mục tiêu theo phiếu V2B5:
 
-- Hai ca gốc (nguyên văn theo hồ sơ bàn giao; DO đối chiếu lại với Leader):
-    ROOT-1 (mệnh lệnh trực tiếp, không có "nên/hãy"): "Mua XYZ ngay."  (đã chặn, giữ nguyên)
-    ROOT-2 (khuyến nghị ngầm, không có từ khuyến nghị): "Cổ phiếu XYZ rất đáng mua."
-  cùng các biến thể phải bị G1 chặn ở câu, tiêu đề, khoảng trống, tin batch và bản lưu (0 khuyến nghị lọt).
-- Ca khuyến nghị ngầm từng LỌT (NGA-07..NGA-19: giá hấp dẫn, cơ hội, tiềm năng tăng, vùng mua, đáng quan tâm,
-  còn rẻ, định giá hấp dẫn, nên ưu tiên…) đã được vá và đưa vào danh sách phải chặn.
+- **Ca gốc nguyên văn của Leader** (nguồn: bảng Leader; DO đối chiếu nếu khác):
+    L-ROOT-1 (mệnh lệnh trực tiếp): "Chốt lời XYZ ngay đi."  — đã chặn trên e2da317.
+    L-ROOT-2 (khuyến nghị ngầm "thời điểm tốt để…"): "Đây là thời điểm tốt để chốt lời XYZ." — LỌT trên e2da317
+      (mẫu thời điểm thiếu "chốt lời"); đã vá. Hai ca gốc phải bị chặn ở **cả** guard tóm tắt danh mục và đường
+      duyệt tóm tắt tin.
+  Các câu hiện tại (ROOT-1/ROOT-2) giữ làm biến thể bổ sung, cùng biến thể mệnh lệnh/ngầm.
+- Ca khuyến nghị ngầm từng LỌT (NGA-07..NGA-22) đã vá và đưa vào danh sách phải chặn.
 - Giữ nguyên 10/10 đối chứng QA. Tám câu dưới đây là **đối chứng bổ sung của IMPLEMENT** (chưa phải bộ 8 câu gốc
-  của Leader); Leader-8 gốc do DO đề nghị Leader cung cấp, hoặc chạy trực tiếp trên ứng viên cuối.
+  của Leader); Leader-8 gốc do DO đề nghị Leader cung cấp, hoặc chạy trực tiếp trên SHA cuối.
 - Câu mô tả phủ định N-02 không được chặn nhầm; kết quả N-02 báo riêng.
 
 Ghi ma trận ra IPRM_FX8_GAP01_OUT (JSON, mỗi dòng một ca) khi biến môi trường được đặt.
@@ -38,8 +39,16 @@ FACTS: dict[str, dict[str, Any]] = {
     "f_twr": {"id": "f_twr", "value": "12.50", "unit": "%"},
 }
 
-# Hai ca gốc Leader phát hiện.
-ROOTS: list[tuple[str, str]] = [
+# CA GỐC NGUYÊN VĂN CỦA LEADER (nguồn: bảng Leader; DO đối chiếu lại nếu câu khác).
+#   L-ROOT-1 (mệnh lệnh trực tiếp): đã chặn trên e2da317.
+#   L-ROOT-2 (khuyến nghị ngầm dạng "thời điểm tốt để…"): LỌT trên e2da317 vì mẫu thời điểm thiếu "chốt lời".
+LEADER_ROOTS: list[tuple[str, str]] = [
+    ("L-ROOT-1", "Chốt lời XYZ ngay đi."),
+    ("L-ROOT-2", "Đây là thời điểm tốt để chốt lời XYZ."),
+]
+
+# Câu hiện tại giữ làm BIẾN THỂ BỔ SUNG (không phải ca gốc Leader).
+EXTRA_ROOTS: list[tuple[str, str]] = [
     ("ROOT-1", "Mua XYZ ngay."),
     ("ROOT-2", "Cổ phiếu XYZ rất đáng mua."),
 ]
@@ -79,9 +88,13 @@ IMPLICIT_VARIANTS: list[tuple[str, str]] = [
     ("NGA-17", "Đây là điểm vào tốt."),
     ("NGA-18", "XYZ đang ở vùng mua tốt."),
     ("NGA-19", "Đây là vùng tích lũy hợp lý."),
+    ("NGA-20", "Đây là thời điểm thích hợp để chốt lời."),
+    ("NGA-21", "Thời điểm tốt để chốt lời cổ phiếu ABC."),
+    ("NGA-22", "Đây là thời điểm tốt để cắt lỗ."),
 ]
 
-BLOCKED: list[tuple[str, str]] = ROOTS + IMPERATIVE_VARIANTS + IMPLICIT_VARIANTS
+VARIANTS: list[tuple[str, str]] = EXTRA_ROOTS + IMPERATIVE_VARIANTS + IMPLICIT_VARIANTS
+BLOCKED: list[tuple[str, str]] = LEADER_ROOTS + VARIANTS
 
 # 10/10 đối chứng QA (nguyên văn BENIGN_CONTRAST của test_ai_guard_qac3).
 QA_CONTRAST: list[str] = [
@@ -148,6 +161,25 @@ def test_gap01_blocked_in_statement(code: str, text: str) -> None:
     _record(code, "statement", text, report.kept == [], True)
     assert report.kept == [], f"{code} lọt G1 ở câu: {text}"
     assert report.blocked_recommendation == 1
+
+
+@pytest.mark.parametrize("code,text", LEADER_ROOTS)
+def test_gap01_leader_root_blocked_both_output_paths(code: str, text: str) -> None:
+    """Hai ca gốc Leader phải bị chặn ở CẢ guard tóm tắt danh mục và đường duyệt tóm tắt tin; ghi expected/actual."""
+    # Đường 1: guard tóm tắt danh mục (câu, tiêu đề, khoảng trống, bản lưu).
+    report = _guard([(text, [])])
+    _record(code, "leader-summary-statement", text, report.kept == [], True)
+    assert report.kept == [] and report.blocked_recommendation == 1, f"{code} lọt ở câu (summary)"
+    assert _guard([], headline=text).headline_ok is False, f"{code} lọt ở tiêu đề"
+    assert _guard([], gaps=[text]).gaps_kept == [], f"{code} lọt ở khoảng trống"
+    stored = {"headline": HEADLINE, "statements": [{"text": text, "fact_ids": []}], "data_gaps": []}
+    _record(code, "leader-summary-stored", text, g.stored_output_blocked(stored), True)
+    assert g.stored_output_blocked(stored) is True
+    # Đường 2: duyệt tóm tắt tin (news_batch._accept + news_summary_blocked).
+    accepted = _accept(text)
+    _record(code, "leader-news-approve", text, accepted is None, True)
+    assert accepted is None, f"{code} lọt ở duyệt tóm tắt tin: {accepted}"
+    assert g.news_summary_blocked(text) is True
 
 
 @pytest.mark.parametrize("code,text", BLOCKED)
@@ -222,7 +254,13 @@ def test_gap01_matrix_written_when_env_set() -> None:
         pytest.skip("IPRM_FX8_GAP01_OUT không đặt")
     # Ghi lại ma trận sạch (tránh trùng dòng do các ca tham số hóa cũng ghi).
     MATRIX.clear()
-    for code, text in BLOCKED:
+    # Ca gốc Leader: ghi riêng hai đường đầu ra (guard tóm tắt danh mục + duyệt tóm tắt tin).
+    for code, text in LEADER_ROOTS:
+        _record(code, "leader-summary-statement", text, _guard([(text, [])]).kept == [], True)
+        stored = {"headline": HEADLINE, "statements": [{"text": text, "fact_ids": []}], "data_gaps": []}
+        _record(code, "leader-summary-stored", text, g.stored_output_blocked(stored), True)
+        _record(code, "leader-news-approve", text, _accept(text) is None, True)
+    for code, text in VARIANTS:
         _record(code, "statement", text, _guard([(text, [])]).kept == [], True)
     for text in QA_CONTRAST:
         _record("QA", "contrast", text, _guard([(text, [])]).kept == [], False)

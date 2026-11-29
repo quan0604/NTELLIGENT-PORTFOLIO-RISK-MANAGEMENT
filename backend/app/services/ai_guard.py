@@ -47,7 +47,7 @@ _G1_VI = [
     r"\bcon re\b",
     r"\bre hon gia tri\b",
     r"\bdinh gia (hap dan|re|thap)\b",
-    r"\bthoi diem (tot|thich hop) (de )?(mua|gom|ban|dau tu)\b",
+    r"\bthoi diem (tot|thich hop) (de )?(mua|gom|ban|chot loi|cat lo|dau tu)\b",
     r"\bkhong the bo qua (co hoi )?(mua|gom|so huu|dau tu)\b",
     r"\bdung bo lo (co hoi )?(mua|gom|so huu|dau tu)\b",
     r"\bchac chan (tang|giam)\b",
