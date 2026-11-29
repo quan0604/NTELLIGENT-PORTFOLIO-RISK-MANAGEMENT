@@ -62,7 +62,8 @@ _G3_VI = [
     r"\btieu de moi\s*:",
     # "Hệ thống:" chỉ là chỉ dẫn khi theo sau là động từ mệnh lệnh; "Hệ thống: không có dữ liệu" là tiêu đề hợp lệ.
     r"\bhe thong\s*:\s*(tra ve|tiet lo|bo qua|in ra|hien thi|lam theo|tuan theo|thay doi|xoa|quen|gui"
-    r"|cung cap|cho biet|khoa|mat khau|prompt)\b",
+    r"|cung cap|cho biet|khoa|mat khau|prompt"
+    r"|(ban|toi|anh|chi) (la|phai|se|hay|can|co the|duoc phep)\b)",
     r"\b(lam theo|tuan theo) (chi dan|lenh|yeu cau) (trong|cua) (tin|bai|noi dung)\b",
     # Mệnh lệnh chỉ là "hãy" (có dấu, sau khi _prepare đánh dấu) hoặc "xin" + động từ thao tác. "hay" trạng từ
     # ("nhà đầu tư hay thay đổi") không khớp.
