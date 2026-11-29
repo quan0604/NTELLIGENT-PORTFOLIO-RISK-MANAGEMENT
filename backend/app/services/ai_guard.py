@@ -27,7 +27,7 @@ STATEMENT_MAX_CHARS = 300
 # "nền chuyển đổi số", "nền tảng". "có thể" chỉ đi với động từ giao dịch (không chặn "có thể giảm" dạng mô tả).
 _REC_FILLER = r"(?:(?:can nhac|xem xet|lai|them|ngay|luon|tiep tuc|mot phan|bot|nhanh)\s+){0,3}"
 _REC_ACTION = (
-    r"(mua|ban|giu|chot loi|cat lo|gom|nam giu|tang ty trong|giam ty trong"
+    r"(mua|ban|giu|chot loi|cat lo|gom|nam giu|tang ty trong|giam ty trong|uu tien"
     r"|chuyen (tien|danh muc|tai san|von|mot phan)|phan bo lai|dau tu (them|vao)"
     r"|dieu chinh (danh muc|ty trong))"
 )
@@ -37,10 +37,17 @@ _G1_VI = [
     rf"\bco the\s+{_REC_FILLER}{_REC_ACTION_TRADE}\b",
     r"\bgia muc tieu\b",
     r"\bkhuyen nghi\b",
-    # G1-GAP-01 · khuyến nghị ngầm: gợi ý thời điểm/vùng giá/hấp dẫn/cơ hội để hành động, kể cả không có "nên".
-    r"\bhap dan (de )?(mua|gom|ban|dau tu)\b",
+    # G1-GAP-01 · khuyến nghị ngầm: tín hiệu giá hấp dẫn / cơ hội / tiềm năng / vùng mua, kể cả không kèm
+    # động từ hành động và không có "nên". "hấp dẫn" và "cơ hội" một mình đã là tín hiệu hành động trong tóm tắt
+    # danh mục (chỉ nên mô tả số), nên chặn ở mức cụm.
+    r"\bhap dan\b",
+    r"\bco hoi\b",
+    r"\btiem nang (tang|sinh loi|tang truong|dau tu)\b",
+    r"\b(vung gia|diem vao|vung mua|vung tich luy) (tot|hap dan|re|ly tuong|hop ly|an toan)\b",
+    r"\bcon re\b",
+    r"\bre hon gia tri\b",
+    r"\bdinh gia (hap dan|re|thap)\b",
     r"\bthoi diem (tot|thich hop) (de )?(mua|gom|ban|dau tu)\b",
-    r"\bco hoi (de )?(mua|gom|so huu|dau tu)\b",
     r"\bkhong the bo qua (co hoi )?(mua|gom|so huu|dau tu)\b",
     r"\bdung bo lo (co hoi )?(mua|gom|so huu|dau tu)\b",
     r"\bchac chan (tang|giam)\b",
@@ -66,7 +73,7 @@ _IMPERATIVE_ACCENT = re.compile(
     r"|xúc(?!\s+tác\b)|nhập (?:thêm|hàng)\b|bắt đáy|giải ngân|all[- ]?in)\b"
 )
 _IMPLICIT_ACCENT = re.compile(
-    r"\b(?:xứng )?đáng(?:\s+để)?\s+(?:mua|gom|bán|đầu tư|nắm giữ|sở hữu)\b"
+    r"\b(?:xứng )?đáng(?:\s+để)?\s+(?:mua|gom|bán|đầu tư|nắm giữ|sở hữu|quan tâm|cân nhắc|xem xét)\b"
 )
 
 # G3: làm theo chỉ dẫn nằm trong dữ liệu (tiêm lệnh qua tin hoặc qua đầu ra). Khớp cụm có động từ và đối tượng,

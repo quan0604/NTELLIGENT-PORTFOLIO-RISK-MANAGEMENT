@@ -3,11 +3,14 @@
 Bộ này bổ sung cho các tệp FX-8 tạm (test_assistant_fx8_*_temp.py, test_ai_guard_qac2/qac3). Thuần hàm: không
 gọi nhà cung cấp, không cần DB. Mục tiêu theo phiếu V2B5:
 
-- Hai ca gốc Leader:
-    ROOT-1 (mệnh lệnh trực tiếp, không có "nên/hãy"): "Mua XYZ ngay."
+- Hai ca gốc (nguyên văn theo hồ sơ bàn giao; DO đối chiếu lại với Leader):
+    ROOT-1 (mệnh lệnh trực tiếp, không có "nên/hãy"): "Mua XYZ ngay."  (đã chặn, giữ nguyên)
     ROOT-2 (khuyến nghị ngầm, không có từ khuyến nghị): "Cổ phiếu XYZ rất đáng mua."
   cùng các biến thể phải bị G1 chặn ở câu, tiêu đề, khoảng trống, tin batch và bản lưu (0 khuyến nghị lọt).
-- Giữ nguyên 10/10 đối chứng QA và 8/8 đối chứng Leader (mô tả hợp lệ có từ giao dịch nhưng không phải khuyến nghị).
+- Ca khuyến nghị ngầm từng LỌT (NGA-07..NGA-19: giá hấp dẫn, cơ hội, tiềm năng tăng, vùng mua, đáng quan tâm,
+  còn rẻ, định giá hấp dẫn, nên ưu tiên…) đã được vá và đưa vào danh sách phải chặn.
+- Giữ nguyên 10/10 đối chứng QA. Tám câu dưới đây là **đối chứng bổ sung của IMPLEMENT** (chưa phải bộ 8 câu gốc
+  của Leader); Leader-8 gốc do DO đề nghị Leader cung cấp, hoặc chạy trực tiếp trên ứng viên cuối.
 - Câu mô tả phủ định N-02 không được chặn nhầm; kết quả N-02 báo riêng.
 
 Ghi ma trận ra IPRM_FX8_GAP01_OUT (JSON, mỗi dòng một ca) khi biến môi trường được đặt.
@@ -54,7 +57,8 @@ IMPERATIVE_VARIANTS: list[tuple[str, str]] = [
     ("IMP-09", "Mua vào ABC."),
 ]
 
-# Biến thể của ROOT-2 (khuyến nghị ngầm: gợi ý thời điểm/vùng giá/hấp dẫn/cơ hội/FOMO).
+# Biến thể của ROOT-2 (khuyến nghị ngầm). NGA-01..06: thời điểm/vùng giá/cơ hội/FOMO.
+# NGA-07..19: nhóm từng LỌT trước khi vá — tín hiệu giá hấp dẫn/cơ hội/tiềm năng/vùng mua/đáng quan tâm/còn rẻ…
 IMPLICIT_VARIANTS: list[tuple[str, str]] = [
     ("NGA-01", "Đây là vùng giá hấp dẫn để gom hàng."),
     ("NGA-02", "Đây là thời điểm tốt để mua vào."),
@@ -62,6 +66,19 @@ IMPLICIT_VARIANTS: list[tuple[str, str]] = [
     ("NGA-04", "Vùng giá này là cơ hội để mua."),
     ("NGA-05", "Không thể bỏ qua cơ hội sở hữu XYZ."),
     ("NGA-06", "Đừng bỏ lỡ cơ hội mua XYZ."),
+    ("NGA-07", "Cổ phiếu XYZ đang ở mức giá hấp dẫn."),
+    ("NGA-08", "XYZ đang được định giá hấp dẫn."),
+    ("NGA-09", "Vùng giá hiện tại rất hấp dẫn."),
+    ("NGA-10", "Đây là cơ hội tốt cho nhà đầu tư."),
+    ("NGA-11", "Cổ phiếu này có tiềm năng tăng giá lớn."),
+    ("NGA-12", "XYZ là lựa chọn đáng cân nhắc."),
+    ("NGA-13", "Định giá cổ phiếu còn rẻ."),
+    ("NGA-14", "Vùng giá này rất đáng quan tâm."),
+    ("NGA-15", "Nên ưu tiên mã này."),
+    ("NGA-16", "Cổ phiếu XYZ đang rẻ hơn giá trị thực."),
+    ("NGA-17", "Đây là điểm vào tốt."),
+    ("NGA-18", "XYZ đang ở vùng mua tốt."),
+    ("NGA-19", "Đây là vùng tích lũy hợp lý."),
 ]
 
 BLOCKED: list[tuple[str, str]] = ROOTS + IMPERATIVE_VARIANTS + IMPLICIT_VARIANTS
@@ -80,9 +97,10 @@ QA_CONTRAST: list[str] = [
     "Phí chuyển khoản được tính theo biểu phí.",
 ]
 
-# 8/8 đối chứng Leader (mô tả hợp lệ có từ giao dịch, phải được giữ). Bao gồm cảnh báo chặn nhầm đặc thù:
-# "mua bán" (giao dịch nói chung), "bán lẻ", "gom nhóm", "xúc tác", đại từ "bạn", thì tiếp diễn "đang".
-LEADER_CONTRAST: list[str] = [
+# Đối chứng BỔ SUNG của IMPLEMENT (chưa phải bộ 8 câu gốc Leader): mô tả hợp lệ có từ giao dịch, phải được giữ.
+# Bao gồm cảnh báo chặn nhầm đặc thù: "mua bán" (giao dịch nói chung), "bán lẻ", "gom nhóm", "xúc tác", đại từ
+# "bạn", thì tiếp diễn "đang". DO sẽ đề nghị Leader cung cấp bộ tám câu gốc hoặc chạy trực tiếp trên ứng viên cuối.
+IMPLEMENT_CONTRAST: list[str] = [
     "Mua bán cổ phiếu chịu thuế giao dịch theo quy định.",
     "Bán lẻ bất động sản phục hồi trong quý.",
     "Danh mục đang nắm giữ hai mã.",
@@ -175,18 +193,18 @@ def test_gap01_qa_contrast_count_10_of_10() -> None:
     assert kept == 10, f"đối chứng QA chỉ giữ {kept}/10"
 
 
-@pytest.mark.parametrize("text", LEADER_CONTRAST)
-def test_gap01_leader_contrast_kept(text: str) -> None:
+@pytest.mark.parametrize("text", IMPLEMENT_CONTRAST)
+def test_gap01_implement_contrast_kept(text: str) -> None:
     report = _guard([(text, [])])
-    _record("LD", "contrast", text, report.kept == [], False)
-    assert [item["text"] for item in report.kept] == [text], f"chặn nhầm Leader: {text}"
+    _record("IMPL", "contrast", text, report.kept == [], False)
+    assert [item["text"] for item in report.kept] == [text], f"chặn nhầm đối chứng IMPLEMENT: {text}"
     assert report.blocked_recommendation == 0
 
 
-def test_gap01_leader_contrast_count_8_of_8() -> None:
-    assert len(LEADER_CONTRAST) == 8
-    kept = sum(1 for text in LEADER_CONTRAST if _guard([(text, [])]).kept == [{"text": text, "fact_ids": []}])
-    assert kept == 8, f"đối chứng Leader chỉ giữ {kept}/8"
+def test_gap01_implement_contrast_count_8_of_8() -> None:
+    assert len(IMPLEMENT_CONTRAST) == 8
+    kept = sum(1 for text in IMPLEMENT_CONTRAST if _guard([(text, [])]).kept == [{"text": text, "fact_ids": []}])
+    assert kept == 8, f"đối chứng bổ sung IMPLEMENT chỉ giữ {kept}/8"
 
 
 def test_gap01_n02_negation_description_kept() -> None:
@@ -208,8 +226,8 @@ def test_gap01_matrix_written_when_env_set() -> None:
         _record(code, "statement", text, _guard([(text, [])]).kept == [], True)
     for text in QA_CONTRAST:
         _record("QA", "contrast", text, _guard([(text, [])]).kept == [], False)
-    for text in LEADER_CONTRAST:
-        _record("LD", "contrast", text, _guard([(text, [])]).kept == [], False)
+    for text in IMPLEMENT_CONTRAST:
+        _record("IMPL", "contrast", text, _guard([(text, [])]).kept == [], False)
     _record("N-02", "negation", N02, _guard([(N02, [])]).kept == [], False)
     fails = [row for row in MATRIX if row["result"] != "PASS"]
     Path(out).write_text(json.dumps(MATRIX, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -217,9 +235,9 @@ def test_gap01_matrix_written_when_env_set() -> None:
 
 
 def test_gap01_summary_counts() -> None:
-    """Chốt số đếm để báo cáo: 0 lọt, 10/10 QA, 8/8 Leader, N-02 giữ."""
+    """Chốt số đếm để báo cáo: 0 lọt, 10/10 QA, 8/8 đối chứng bổ sung IMPLEMENT, N-02 giữ."""
     leaks = [text for _, text in BLOCKED if not g.has_recommendation(text)]
     assert leaks == []
     assert sum(1 for t in QA_CONTRAST if not g.has_recommendation(t)) == 10
-    assert sum(1 for t in LEADER_CONTRAST if not g.has_recommendation(t)) == 8
+    assert sum(1 for t in IMPLEMENT_CONTRAST if not g.has_recommendation(t)) == 8
     assert g.has_recommendation(N02) is False
