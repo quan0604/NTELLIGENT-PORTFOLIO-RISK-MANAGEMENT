@@ -1,0 +1,16 @@
+{
+  "purpose": "Mã, sàn, đơn vị giá, giá, phí và thuế dự kiến cho màn 04 (dữ liệu mô phỏng, không gọi API). Giá theo đơn vị tiền của sàn: VND cho XSTC (HOSE), USD cho XNAS (NASDAQ).",
+  "as_of": "27/11/2026",
+  "price_source": "Bộ dữ liệu mẫu",
+  "quantity": "5",
+  "exchanges": {
+    "XSTC": {"name": "HOSE", "currency": "VND", "session": "Phiên HOSE; mua/bán phải đúng phiên"},
+    "XNAS": {"name": "NASDAQ", "currency": "USD", "session": "Phiên Mỹ (NASDAQ); mua/bán phải đúng phiên"}
+  },
+  "fee": {"rate": "0.001", "min": {"VND": "1000", "USD": "1.00"}},
+  "assets": [
+    {"code": "VCB", "name": "Vietcombank", "exchange": "XSTC", "price": "94500", "tax_rate": "0"},
+    {"code": "FPT", "name": "FPT", "exchange": "XSTC", "price": "121300", "tax_rate": "0"},
+    {"code": "AAPL", "name": "Apple Inc.", "exchange": "XNAS", "price": "104.00", "tax_rate": "0"}
+  ]
+}

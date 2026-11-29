@@ -14,43 +14,112 @@
 <div class="shell">
 <aside class="sidebar" aria-label="Điều hướng chính"><div class="group-label">Danh mục</div><a class="nav-link" href="01-tong-quan-dark-desktop.html"><span class="nav-glyph" aria-hidden="true">TQ</span>Tổng quan</a><a class="nav-link" href="02-chi-tiet-danh-muc-dark-desktop.html"><span class="nav-glyph" aria-hidden="true">DM</span>Danh mục</a><a class="nav-link" href="03-bang-gia-theo-doi-dark-desktop.html"><span class="nav-glyph" aria-hidden="true">BG</span>Bảng giá</a><a class="nav-link" href="04-dat-giao-dich-dark-desktop.html" aria-current="page"><span class="nav-glyph" aria-hidden="true">GD</span>Giao dịch</a><a class="nav-link" href="05-nhap-sao-ke-dark-desktop.html"><span class="nav-glyph" aria-hidden="true">SK</span>Nhập sao kê</a><a class="nav-link" href="06-so-sanh-chi-so-dark-desktop.html"><span class="nav-glyph" aria-hidden="true">SS</span>So sánh chỉ số</a><a class="nav-link" href="07-canh-bao-thong-bao-dark-desktop.html"><span class="nav-glyph" aria-hidden="true">CB</span>Cảnh báo</a><a class="nav-link" href="08-giao-dich-giay-xep-hang-dark-desktop.html"><span class="nav-glyph" aria-hidden="true">GG</span>Giao dịch giấy</a><a class="nav-link" href="09-bao-cao-dark-desktop.html"><span class="nav-glyph" aria-hidden="true">BC</span>Báo cáo</a><a class="nav-link" href="10-tro-ly-ai-tin-tuc-dark-desktop.html"><span class="nav-glyph" aria-hidden="true">AI</span>Trợ lý AI</a><div class="group-label">Tài khoản</div><a class="nav-link" href="11-dang-nhap-dark-desktop.html"><span class="nav-glyph" aria-hidden="true">DN</span>Đăng nhập</a></aside><nav class="bottomnav" aria-label="Điều hướng nhanh"><a href="01-tong-quan-dark-desktop.html"><span class="nav-glyph" aria-hidden="true">TQ</span>Tổng quan</a><a href="03-bang-gia-theo-doi-dark-desktop.html"><span class="nav-glyph" aria-hidden="true">BG</span>Bảng giá</a><a href="04-dat-giao-dich-dark-desktop.html" aria-current="page"><span class="nav-glyph" aria-hidden="true">GD</span>Giao dịch</a><a href="07-canh-bao-thong-bao-dark-desktop.html"><span class="nav-glyph" aria-hidden="true">CB</span>Cảnh báo</a><a href="10-tro-ly-ai-tin-tuc-dark-desktop.html"><span class="nav-glyph" aria-hidden="true">AI</span>Trợ lý</a></nav>
 <main id="main" class="content">
-<div class="page-head"><div><h1>Đặt giao dịch</h1><div class="meta" style="margin-top:6px"><span>Sàn trước mã</span><span>Chốt 27/11/2026</span></div></div><div class="row"></div></div><div class="stack"><div class="grid-2"><section class="card modal"><div class="card-head"><h2>Thêm giao dịch</h2><span class="meta">Mẫu POST /api/v1/portfolios/{portfolio_id}/transactions</span></div><div class="form-grid"><div class="field"><label for="fld7">Loại giao dịch</label><select id="fld7"><option selected>Mua</option><option>Bán</option><option>Nạp tiền</option><option>Rút tiền</option><option>Cổ tức tiền mặt</option><option>Cổ tức cổ phiếu</option><option>Đổi tiền</option><option>Phí</option></select></div><div class="field"><label for="fld8">Ngày giao dịch</label><input id="fld8" aria-describedby="hlp8" type="date" value="2026-11-26"><span class="help" id="hlp8">Phiên Mỹ; mua/bán phải đúng phiên</span></div><div class="field"><label for="fld9">Sàn</label><select id="fld9" aria-describedby="hlp9" data-role="san"><option value="">Chọn sàn</option><option value="XSTC">XSTC · HOSE</option><option value="XNAS" selected>XNAS · NASDAQ</option></select><span class="help" id="hlp9">Chọn sàn trước, mã chỉ hiện theo sàn</span></div><div class="field"><label for="fld10">Mã</label><select id="fld10" data-role="ma"><option value="">Chọn mã của sàn</option><option value="AAPL" selected>AAPL · XNAS</option></select><span class="help" id="ma-help-set">Lưu theo asset_id, không theo ký hiệu</span><span class="help" id="ma-help-none" hidden>Chọn sàn trước để xem mã</span></div><div class="field"><label for="fld11">Số lượng</label><input id="fld11" aria-describedby="hlp11" type="text" value="5" placeholder="cổ phần"><span class="help" id="hlp11">Chỉ cảnh báo lô, không chặn</span></div><div class="field"><label for="fld12">Giá</label><input id="fld12" type="text" value="104.00" placeholder="USD / cổ phần"></div><div class="field"><div class="label">Phí dự kiến</div><div class="mono">1,00 USD</div><span class="help" id="hlp13">Theo biểu phí sàn</span></div><div class="field"><div class="label">Thuế dự kiến</div><div class="mono">0,00 USD</div><span class="help" id="hlp14">Theo biểu thuế</span></div><div class="full"><div class="banner warn" role="status"><span class="glyph">!</span><div>Số lượng 5 chưa đủ lô 100 của sàn này. Lệnh vẫn được ghi.</div></div></div></div><div class="modal-foot" style="margin-top:16px"><button type="button" class="btn ghost">Hủy</button><button type="button" class="btn primary">Lưu giao dịch</button></div></section><div class="stack"><section class="card"><div class="card-head"><h2>Đổi tiền (fx_exchange)</h2><span class="meta">Đổi tiền nằm trong danh mục đa tiền</span></div><div class="form-grid"><div class="field"><label for="fld1">Tiền nguồn</label><select id="fld1" aria-describedby="hlp1"><option selected>USD</option><option>VND</option></select><span class="help" id="hlp1">Tiền trừ đi: số tiền + phí</span></div><div class="field"><label for="fld2">Tiền đích</label><select id="fld2" aria-describedby="hlp2"><option selected>VND</option><option>USD</option></select><span class="help" id="hlp2">Khác tiền nguồn</span></div><div class="field"><label for="fld3">Tỷ giá</label><input id="fld3" aria-describedby="hlp3" type="text" value="25400" placeholder="VND cho 1 USD"><span class="help" id="hlp3">VND → USD chia; USD → VND nhân</span></div><div class="field"><label for="fld4">Số tiền nguồn</label><input id="fld4" aria-describedby="hlp4" type="text" value="50.00" placeholder="USD"><span class="help" id="hlp4">USD: 2 chữ số lẻ</span></div><div class="field"><label for="fld5">Phí (tiền nguồn)</label><input id="fld5" aria-describedby="hlp5" type="text" value="0.50" placeholder="USD"><span class="help" id="hlp5">Không âm</span></div><div class="field"><div class="label">Tiền đích dự kiến</div><div class="mono">1.270.000 ₫</div><span class="help" id="hlp6">Làm tròn một lần, VND 0 lẻ</span></div></div></section></div></div><section class="card"><div class="card-head"><h2>Tình huống minh họa · lệnh AAPL · XNAS 5 cổ phần</h2><span class="meta">HTTP 409 · mẫu cho TV3 đối chiếu MT-06-10</span></div><div class="stack"><div class="banner err" role="status"><span class="glyph">×</span><div><strong>409 insufficient_cash · Số dư tiền mặt không đủ.</strong> Thiếu 504,00 USD cho lệnh mua AAPL · XNAS. Dòng ngày 14/10/2026 (giao dịch #tx-0182, thứ tự 7) bị âm nếu ghi lệnh này.</div></div><div class="banner neutral" role="status"><span class="glyph">i</span><div><strong>Phản hồi thiếu đơn vị tiền</strong> (runtime v1): hiện thông báo chung “Số dư tiền mặt không đủ cho lệnh này.”, không đoán số tiền.</div></div><p class="small muted">Khối này chỉ minh họa cách hiển thị lỗi POST /api/v1/portfolios/{portfolio_id}/transactions khi thiếu số dư (MT-06-10). Lệnh đang nhập ở trên không mang cảnh báo này; nó chỉ xuất hiện sau khi máy chủ trả lỗi.</p></div></section><section class="card span-2"><div class="card-head"><h2>Trạng thái</h2><span class="meta">Đang tải · rỗng · lỗi · thiếu dữ liệu · quyền · hạn mức</span></div><div class="grid-states"><div class="state" data-state="loading"><div class="state-title"><span aria-hidden="true">◌</span>Đang tải mã theo sàn</div><div class="state-body"><div class="skeleton w60"></div></div><div class="state-code">GET assets?exchange · đang chờ</div></div><div class="state" data-state="empty"><div class="state-title"><span aria-hidden="true">○</span>Chưa chọn sàn</div><div class="state-body">Chọn sàn để xem danh sách mã.</div><div class="state-code">exchange = null</div></div><div class="state" data-state="error"><div class="state-title"><span aria-hidden="true">!</span>Mã trùng nhiều sàn</div><div class="state-body">Mã này có ở nhiều sàn; hãy chọn sàn trước.</div><div class="state-code">HTTP 422 · ambiguous_symbol</div></div><div class="state" data-state="missing"><div class="state-title"><span aria-hidden="true">—</span>Không tải được danh mục mã</div><div class="state-body">Giữ lựa chọn đã nhập, thử lại sau.</div><div class="state-code">HTTP 503</div><div><button type="button" class="btn sm">Thử lại</button></div></div></div></section></div>
+<div class="page-head"><div><h1>Đặt giao dịch</h1><div class="meta" style="margin-top:6px"><span>Sàn trước mã</span><span>Chốt 27/11/2026</span></div></div><div class="row"></div></div><div class="stack"><div class="grid-2"><section class="card modal"><div class="card-head"><h2>Thêm giao dịch</h2><span class="meta">Mẫu POST /api/v1/portfolios/{portfolio_id}/transactions</span></div><div class="form-grid"><div class="field"><label for="fld7">Loại giao dịch</label><select id="fld7"><option selected>Mua</option><option>Bán</option><option>Nạp tiền</option><option>Rút tiền</option><option>Cổ tức tiền mặt</option><option>Cổ tức cổ phiếu</option><option>Đổi tiền</option><option>Phí</option></select></div><div class="field"><label for="date-input">Ngày giao dịch</label><input id="date-input" type="date" value="2026-11-26" aria-describedby="session-help"><span class="help" id="session-help">Phiên Mỹ (NASDAQ); mua/bán phải đúng phiên</span></div><div class="field"><label for="fld8">Sàn</label><select id="fld8" aria-describedby="hlp8" data-role="san"><option value="">Chọn sàn</option><option value="XSTC">XSTC · HOSE</option><option value="XNAS" selected>XNAS · NASDAQ</option></select><span class="help" id="hlp8">Chọn sàn trước, mã chỉ hiện theo sàn</span></div><div class="field"><label for="fld9">Mã</label><select id="fld9" data-role="ma"><option value="">Chọn mã của sàn</option><option value="AAPL" selected>AAPL · XNAS</option></select><span class="help" id="ma-help-set">Lưu theo asset_id, không theo ký hiệu</span><span class="help" id="ma-help-none" hidden>Chọn sàn trước để xem mã</span></div><div class="field"><label for="qty-input">Số lượng</label><input id="qty-input" type="text" value="5" placeholder="cổ phần" aria-describedby="qty-help"><span class="help" id="qty-help">Chỉ cảnh báo lô, không chặn</span></div><div class="field"><label for="px-input">Giá (<span data-role="px-unit">USD</span>)</label><input id="px-input" type="text" inputmode="decimal" data-role="px" value="104,00" aria-describedby="px-help"><span class="help" id="px-help">USD / cổ phần · sàn NASDAQ</span></div><div class="field"><div class="label">Phí dự kiến</div><div class="mono" id="fee-out">1,00 USD</div><span class="help">Theo biểu phí sàn, tối thiểu theo đơn vị tiền của sàn</span></div><div class="field"><div class="label">Thuế dự kiến</div><div class="mono" id="tax-out">0,00 USD</div><span class="help">Theo biểu thuế</span></div><div class="full"><div class="banner warn" role="status"><span class="glyph">!</span><div>Số lượng 5 chưa đủ lô 100 của sàn này. Lệnh vẫn được ghi.</div></div></div></div><div class="modal-foot" style="margin-top:16px"><button type="button" class="btn ghost">Hủy</button><button type="button" class="btn primary">Lưu giao dịch</button></div></section><div class="stack"><section class="card"><div class="card-head"><h2>Đổi tiền (fx_exchange)</h2><span class="meta">Đổi tiền nằm trong danh mục đa tiền</span></div><div class="form-grid"><div class="field"><label for="fld1">Tiền nguồn</label><select id="fld1" aria-describedby="hlp1"><option selected>USD</option><option>VND</option></select><span class="help" id="hlp1">Tiền trừ đi: số tiền + phí</span></div><div class="field"><label for="fld2">Tiền đích</label><select id="fld2" aria-describedby="hlp2"><option selected>VND</option><option>USD</option></select><span class="help" id="hlp2">Khác tiền nguồn</span></div><div class="field"><label for="fld3">Tỷ giá</label><input id="fld3" aria-describedby="hlp3" type="text" value="25400" placeholder="VND cho 1 USD"><span class="help" id="hlp3">VND → USD chia; USD → VND nhân</span></div><div class="field"><label for="fld4">Số tiền nguồn</label><input id="fld4" aria-describedby="hlp4" type="text" value="50.00" placeholder="USD"><span class="help" id="hlp4">USD: 2 chữ số lẻ</span></div><div class="field"><label for="fld5">Phí (tiền nguồn)</label><input id="fld5" aria-describedby="hlp5" type="text" value="0.50" placeholder="USD"><span class="help" id="hlp5">Không âm</span></div><div class="field"><div class="label">Tiền đích dự kiến</div><div class="mono">1.270.000 ₫</div><span class="help" id="hlp6">Làm tròn một lần, VND 0 lẻ</span></div></div></section></div></div><section class="card"><div class="card-head"><h2>Tình huống minh họa · lệnh AAPL · XNAS 5 cổ phần</h2><span class="meta">HTTP 409 · mẫu cho TV3 đối chiếu MT-06-10</span></div><div class="stack"><div class="banner err" role="status"><span class="glyph">×</span><div><strong>409 insufficient_cash · Số dư tiền mặt không đủ.</strong> Thiếu 504,00 USD cho lệnh mua AAPL · XNAS. Dòng ngày 14/10/2026 (giao dịch #tx-0182, thứ tự 7) bị âm nếu ghi lệnh này.</div></div><div class="banner neutral" role="status"><span class="glyph">i</span><div><strong>Phản hồi thiếu đơn vị tiền</strong> (runtime v1): hiện thông báo chung “Số dư tiền mặt không đủ cho lệnh này.”, không đoán số tiền.</div></div><p class="small muted">Khối này chỉ minh họa cách hiển thị lỗi POST /api/v1/portfolios/{portfolio_id}/transactions khi thiếu số dư (MT-06-10). Lệnh đang nhập ở trên không mang cảnh báo này; nó chỉ xuất hiện sau khi máy chủ trả lỗi.</p></div></section><section class="card span-2"><div class="card-head"><h2>Trạng thái</h2><span class="meta">Đang tải · rỗng · lỗi · thiếu dữ liệu · quyền · hạn mức</span></div><div class="grid-states"><div class="state" data-state="loading"><div class="state-title"><span aria-hidden="true">◌</span>Đang tải mã theo sàn</div><div class="state-body"><div class="skeleton w60"></div></div><div class="state-code">GET assets?exchange · đang chờ</div></div><div class="state" data-state="empty"><div class="state-title"><span aria-hidden="true">○</span>Chưa chọn sàn</div><div class="state-body">Chọn sàn để xem danh sách mã.</div><div class="state-code">exchange = null</div></div><div class="state" data-state="error"><div class="state-title"><span aria-hidden="true">!</span>Mã trùng nhiều sàn</div><div class="state-body">Mã này có ở nhiều sàn; hãy chọn sàn trước.</div><div class="state-code">HTTP 422 · ambiguous_symbol</div></div><div class="state" data-state="missing"><div class="state-title"><span aria-hidden="true">—</span>Không tải được danh mục mã</div><div class="state-body">Giữ lựa chọn đã nhập, thử lại sau.</div><div class="state-code">HTTP 503</div><div><button type="button" class="btn sm">Thử lại</button></div></div></div></section></div>
 </main>
 </div>
 </div>
 <script>
 (function () {
   var MA = {"XSTC": [["VCB", "VCB · XSTC"], ["FPT", "FPT · XSTC"]], "XNAS": [["AAPL", "AAPL · XNAS"]]};
+  var DATA = {"exchanges": {"XSTC": {"name": "HOSE", "currency": "VND", "session": "Phiên HOSE; mua/bán phải đúng phiên"}, "XNAS": {"name": "NASDAQ", "currency": "USD", "session": "Phiên Mỹ (NASDAQ); mua/bán phải đúng phiên"}}, "fee": {"rate": "0.001", "min": {"VND": "1000", "USD": "1.00"}}, "assets": {"VCB": {"code": "VCB", "name": "Vietcombank", "exchange": "XSTC", "price": "94500", "tax_rate": "0"}, "FPT": {"code": "FPT", "name": "FPT", "exchange": "XSTC", "price": "121300", "tax_rate": "0"}, "AAPL": {"code": "AAPL", "name": "Apple Inc.", "exchange": "XNAS", "price": "104.00", "tax_rate": "0"}}};
+  var EX = DATA.exchanges, AS = DATA.assets, FEE = DATA.fee;
   var san = document.querySelector('select[data-role="san"]');
   var ma = document.querySelector('select[data-role="ma"]');
+  var qty = document.getElementById('qty-input');
+  var px = document.getElementById('px-input');
+  var pxUnit = document.querySelector('[data-role="px-unit"]');
+  var pxHelp = document.getElementById('px-help');
+  var sessHelp = document.getElementById('session-help');
+  var feeOut = document.getElementById('fee-out');
+  var taxOut = document.getElementById('tax-out');
   var helpSet = document.getElementById('ma-help-set');
   var helpNone = document.getElementById('ma-help-none');
+
   function opt(value, text) {
     var o = document.createElement('option');
     o.value = value;
     o.textContent = text;
     return o;
   }
+  // Số kiểu Việt Nam: VND 0 lẻ, chấm nghìn; USD 2 lẻ, phẩy thập phân.
+  function dpOf(cur) { return cur === 'VND' ? 0 : 2; }
+  function fmt(v, dp) {
+    var p = Math.abs(v).toFixed(dp).split('.');
+    p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return (v < 0 ? '−' : '') + p.join(',');
+  }
+  function money(v, cur) { return fmt(v, dpOf(cur)) + (cur === 'VND' ? ' ₫' : ' USD'); }
+  function roundTo(v, cur) { var k = cur === 'VND' ? 1 : 100; return Math.round(v * k) / k; }
+  function parseMoney(text, cur) {
+    var s = String(text).replace(/\s/g, '');
+    if (cur === 'VND') s = s.replace(/[.,]/g, '');
+    else if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+    var n = parseFloat(s);
+    return isNaN(n) ? 0 : n;
+  }
+
+  // Làm mới nhãn đơn vị, gợi ý phiên, và phí/thuế dự kiến theo mã đang chọn.
+  function refresh() {
+    var a = AS[ma.value];
+    var sanCur = EX[san.value] ? EX[san.value].currency : '';
+    var cur = a ? EX[a.exchange].currency : sanCur;
+    if (pxUnit) pxUnit.textContent = cur || '—';
+    sessHelp.textContent = EX[san.value] ? EX[san.value].session : 'Chọn sàn để xác định phiên giao dịch';
+    if (!a) {
+      pxHelp.textContent = 'Chọn mã để xem giá';
+      px.placeholder = 'Chọn mã trước';
+      feeOut.textContent = '—';
+      taxOut.textContent = '—';
+      return;
+    }
+    pxHelp.textContent = cur + ' / cổ phần · sàn ' + EX[a.exchange].name;
+    if (a.price === null) {
+      px.value = '';
+      px.placeholder = 'Chưa có giá mô phỏng';
+      feeOut.textContent = '—';
+      taxOut.textContent = '—';
+      return;
+    }
+    px.placeholder = '';
+    var p = parseMoney(px.value, cur);
+    var q = parseFloat(String(qty.value).replace(',', '.')) || 0;
+    var gross = q * p;
+    var fee = Math.max(gross * Number(FEE.rate), Number(FEE.min[cur]));
+    feeOut.textContent = money(roundTo(fee, cur), cur);
+    taxOut.textContent = money(roundTo(gross * Number(a.tax_rate), cur), cur);
+  }
+
+  // Đổi mã: điền giá của đúng mã đó từ fixture (không giữ giá của mã cũ).
+  function fillPrice() {
+    var a = AS[ma.value];
+    if (a && a.price !== null) px.value = fmt(Number(a.price), dpOf(EX[a.exchange].currency));
+    else px.value = '';
+    refresh();
+  }
+
+  // Đổi sàn: mã của sàn cũ không còn hợp lệ, nên trở về trạng thái chưa chọn mã.
   function syncMa() {
     var ex = san.value;
-    var prev = ma.value;
     ma.innerHTML = '';
     if (!ex) {
       ma.appendChild(opt('', 'Chọn sàn trước'));
-      ma.value = '';
       ma.disabled = true;
     } else {
       ma.disabled = false;
       ma.appendChild(opt('', 'Chọn mã của sàn'));
-      var list = MA[ex] || [];
-      list.forEach(function (p) { ma.appendChild(opt(p[0], p[1])); });
-      var keep = list.some(function (p) { return p[0] === prev; });
-      ma.value = keep ? prev : '';
+      (MA[ex] || []).forEach(function (p) { ma.appendChild(opt(p[0], p[1])); });
     }
+    ma.value = '';
     if (helpSet) helpSet.hidden = !ex;
     if (helpNone) helpNone.hidden = !!ex;
+    fillPrice();
   }
-  if (san && ma) san.addEventListener('change', syncMa);
+  if (san && ma) {
+    san.addEventListener('change', syncMa);
+    ma.addEventListener('change', fillPrice);
+    qty.addEventListener('input', refresh);
+    px.addEventListener('input', refresh);
+  }
 
   document.querySelectorAll('[role="tablist"]').forEach(function (list) {
     var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]'));

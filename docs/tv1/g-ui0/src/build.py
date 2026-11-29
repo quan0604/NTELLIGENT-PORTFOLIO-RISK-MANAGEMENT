@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PROTO = ROOT / "proto"
 SRC = ROOT / "src"
 PREVIEW_CASES = json.loads((ROOT / "fixtures/ui-preview-cases.json").read_text(encoding="utf-8"))
+ASSET_FIXTURE = json.loads((ROOT / "fixtures/ui-preview-assets.json").read_text(encoding="utf-8"))
 
 THEMES = [("dark", "Tối"), ("light", "Sáng")]
 VIEWPORTS = [("desktop", "Desktop"), ("mobile", "Mobile")]
@@ -548,15 +549,38 @@ def body_03(ctx) -> str:
     return page_head("Bảng giá, theo dõi và bộ lọc", meta_asof()) + f'<div class="stack">{grid}{states}</div>'
 
 
-# Mã theo sàn: nguồn duy nhất cho cả HTML tĩnh và script chọn sàn (mã không thuộc sàn không được hiện).
-MA_BY_SAN = {
-    "XSTC": [("VCB", "VCB · XSTC"), ("FPT", "FPT · XSTC")],
-    "XNAS": [("AAPL", "AAPL · XNAS")],
-}
+# Sàn, mã, giá, phí và thuế lấy từ fixtures/ui-preview-assets.json: nguồn duy nhất cho HTML tĩnh và script.
+EXCHANGES = ASSET_FIXTURE["exchanges"]
+FEE_RULE = ASSET_FIXTURE["fee"]
+QTY = ASSET_FIXTURE["quantity"]
+ASSETS = {a["code"]: a for a in ASSET_FIXTURE["assets"]}
+DEFAULT_SAN, DEFAULT_MA = "XNAS", "AAPL"
+MA_BY_SAN: dict[str, list[tuple[str, str]]] = {}
+for _a in ASSET_FIXTURE["assets"]:
+    MA_BY_SAN.setdefault(_a["exchange"], []).append((_a["code"], f"{_a['code']} · {_a['exchange']}"))
+SAN_OPTIONS = [("", "Chọn sàn")] + [(k, f"{k} · {v['name']}") for k, v in EXCHANGES.items()]
+ASSET_DATA = {"exchanges": EXCHANGES, "fee": FEE_RULE, "assets": ASSETS}
 MA_HELP = (
     '<span class="help" id="ma-help-set">Lưu theo asset_id, không theo ký hiệu</span>'
     '<span class="help" id="ma-help-none" hidden>Chọn sàn trước để xem mã</span>'
 )
+
+
+def asset_amounts(code: str) -> tuple[str, str]:
+    """Phí và thuế dự kiến của số lượng mặc định, cùng công thức với script (đơn vị theo sàn của mã)."""
+    a = ASSETS[code]
+    cur = EXCHANGES[a["exchange"]]["currency"]
+    gross = Decimal(QTY) * Decimal(a["price"])
+    fee = max(gross * Decimal(FEE_RULE["rate"]), Decimal(FEE_RULE["min"][cur]))
+    tax = gross * Decimal(a["tax_rate"])
+    money = vnd if cur == "VND" else usd
+    return money(fee), money(tax)
+
+
+def asset_price_text(code: str) -> str:
+    a = ASSETS[code]
+    cur = EXCHANGES[a["exchange"]]["currency"]
+    return fmt_dec(a["price"], 0 if cur == "VND" else 2)
 
 
 def body_04(ctx) -> str:
@@ -576,21 +600,35 @@ def body_04(ctx) -> str:
         "Thêm giao dịch",
         '<div class="form-grid">'
         + field("Loại giao dịch", select(["Mua", "Bán", "Nạp tiền", "Rút tiền", "Cổ tức tiền mặt", "Cổ tức cổ phiếu", "Đổi tiền", "Phí"]))
-        + field("Ngày giao dịch", text_input("2026-11-26", kind="date"), "Phiên Mỹ; mua/bán phải đúng phiên")
+        + '<div class="field"><label for="date-input">Ngày giao dịch</label>'
+        + '<input id="date-input" type="date" value="2026-11-26" aria-describedby="session-help">'
+        + '<span class="help" id="session-help">' + esc(EXCHANGES[DEFAULT_SAN]["session"]) + "</span></div>"
         + field(
             "Sàn",
-            select_kv([("", "Chọn sàn"), ("XSTC", "XSTC · HOSE"), ("XNAS", "XNAS · NASDAQ")], "XNAS", attrs=' data-role="san"'),
+            select_kv(SAN_OPTIONS, DEFAULT_SAN, attrs=' data-role="san"'),
             "Chọn sàn trước, mã chỉ hiện theo sàn",
         )
         + field(
             "Mã",
-            select_kv([("", "Chọn mã của sàn")] + MA_BY_SAN["XNAS"], "AAPL", attrs=' data-role="ma"'),
+            select_kv([("", "Chọn mã của sàn")] + MA_BY_SAN[DEFAULT_SAN], DEFAULT_MA, attrs=' data-role="ma"'),
             help_raw=MA_HELP,
         )
-        + field("Số lượng", text_input("5", "cổ phần"), "Chỉ cảnh báo lô, không chặn")
-        + field("Giá", text_input("104.00", "USD / cổ phần"))
-        + field("Phí dự kiến", '<div class="mono">1,00 USD</div>', "Theo biểu phí sàn")
-        + field("Thuế dự kiến", '<div class="mono">0,00 USD</div>', "Theo biểu thuế")
+        + '<div class="field"><label for="qty-input">Số lượng</label>'
+        + f'<input id="qty-input" type="text" value="{esc(QTY)}" placeholder="cổ phần" aria-describedby="qty-help">'
+        + '<span class="help" id="qty-help">Chỉ cảnh báo lô, không chặn</span></div>'
+        + '<div class="field"><label for="px-input">Giá (<span data-role="px-unit">'
+        + esc(EXCHANGES[DEFAULT_SAN]["currency"])
+        + '</span>)</label>'
+        + f'<input id="px-input" type="text" inputmode="decimal" data-role="px" value="{esc(asset_price_text(DEFAULT_MA))}" aria-describedby="px-help">'
+        + '<span class="help" id="px-help">'
+        + esc(f"{EXCHANGES[DEFAULT_SAN]['currency']} / cổ phần · sàn {EXCHANGES[DEFAULT_SAN]['name']}")
+        + "</span></div>"
+        + '<div class="field"><div class="label">Phí dự kiến</div>'
+        + f'<div class="mono" id="fee-out">{asset_amounts(DEFAULT_MA)[0]}</div>'
+        + '<span class="help">Theo biểu phí sàn, tối thiểu theo đơn vị tiền của sàn</span></div>'
+        + '<div class="field"><div class="label">Thuế dự kiến</div>'
+        + f'<div class="mono" id="tax-out">{asset_amounts(DEFAULT_MA)[1]}</div>'
+        + '<span class="help">Theo biểu thuế</span></div>'
         + '<div class="full">' + banner("warn", "!", "Số lượng 5 chưa đủ lô 100 của sàn này. Lệnh vẫn được ghi.") + "</div>"
         + "</div>"
         + '<div class="modal-foot" style="margin-top:16px">' + btn("Hủy", "ghost") + btn("Lưu giao dịch", "primary") + "</div>",
@@ -1031,36 +1069,105 @@ BOTTOM_ITEMS = [1, 3, 4, 7, 10]
 _SCRIPT = r"""
 (function () {
   var MA = __MA__;
+  var DATA = __DATA__;
+  var EX = DATA.exchanges, AS = DATA.assets, FEE = DATA.fee;
   var san = document.querySelector('select[data-role="san"]');
   var ma = document.querySelector('select[data-role="ma"]');
+  var qty = document.getElementById('qty-input');
+  var px = document.getElementById('px-input');
+  var pxUnit = document.querySelector('[data-role="px-unit"]');
+  var pxHelp = document.getElementById('px-help');
+  var sessHelp = document.getElementById('session-help');
+  var feeOut = document.getElementById('fee-out');
+  var taxOut = document.getElementById('tax-out');
   var helpSet = document.getElementById('ma-help-set');
   var helpNone = document.getElementById('ma-help-none');
+
   function opt(value, text) {
     var o = document.createElement('option');
     o.value = value;
     o.textContent = text;
     return o;
   }
+  // Số kiểu Việt Nam: VND 0 lẻ, chấm nghìn; USD 2 lẻ, phẩy thập phân.
+  function dpOf(cur) { return cur === 'VND' ? 0 : 2; }
+  function fmt(v, dp) {
+    var p = Math.abs(v).toFixed(dp).split('.');
+    p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return (v < 0 ? '−' : '') + p.join(',');
+  }
+  function money(v, cur) { return fmt(v, dpOf(cur)) + (cur === 'VND' ? ' ₫' : ' USD'); }
+  function roundTo(v, cur) { var k = cur === 'VND' ? 1 : 100; return Math.round(v * k) / k; }
+  function parseMoney(text, cur) {
+    var s = String(text).replace(/\s/g, '');
+    if (cur === 'VND') s = s.replace(/[.,]/g, '');
+    else if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+    var n = parseFloat(s);
+    return isNaN(n) ? 0 : n;
+  }
+
+  // Làm mới nhãn đơn vị, gợi ý phiên, và phí/thuế dự kiến theo mã đang chọn.
+  function refresh() {
+    var a = AS[ma.value];
+    var sanCur = EX[san.value] ? EX[san.value].currency : '';
+    var cur = a ? EX[a.exchange].currency : sanCur;
+    if (pxUnit) pxUnit.textContent = cur || '—';
+    sessHelp.textContent = EX[san.value] ? EX[san.value].session : 'Chọn sàn để xác định phiên giao dịch';
+    if (!a) {
+      pxHelp.textContent = 'Chọn mã để xem giá';
+      px.placeholder = 'Chọn mã trước';
+      feeOut.textContent = '—';
+      taxOut.textContent = '—';
+      return;
+    }
+    pxHelp.textContent = cur + ' / cổ phần · sàn ' + EX[a.exchange].name;
+    if (a.price === null) {
+      px.value = '';
+      px.placeholder = 'Chưa có giá mô phỏng';
+      feeOut.textContent = '—';
+      taxOut.textContent = '—';
+      return;
+    }
+    px.placeholder = '';
+    var p = parseMoney(px.value, cur);
+    var q = parseFloat(String(qty.value).replace(',', '.')) || 0;
+    var gross = q * p;
+    var fee = Math.max(gross * Number(FEE.rate), Number(FEE.min[cur]));
+    feeOut.textContent = money(roundTo(fee, cur), cur);
+    taxOut.textContent = money(roundTo(gross * Number(a.tax_rate), cur), cur);
+  }
+
+  // Đổi mã: điền giá của đúng mã đó từ fixture (không giữ giá của mã cũ).
+  function fillPrice() {
+    var a = AS[ma.value];
+    if (a && a.price !== null) px.value = fmt(Number(a.price), dpOf(EX[a.exchange].currency));
+    else px.value = '';
+    refresh();
+  }
+
+  // Đổi sàn: mã của sàn cũ không còn hợp lệ, nên trở về trạng thái chưa chọn mã.
   function syncMa() {
     var ex = san.value;
-    var prev = ma.value;
     ma.innerHTML = '';
     if (!ex) {
       ma.appendChild(opt('', 'Chọn sàn trước'));
-      ma.value = '';
       ma.disabled = true;
     } else {
       ma.disabled = false;
       ma.appendChild(opt('', 'Chọn mã của sàn'));
-      var list = MA[ex] || [];
-      list.forEach(function (p) { ma.appendChild(opt(p[0], p[1])); });
-      var keep = list.some(function (p) { return p[0] === prev; });
-      ma.value = keep ? prev : '';
+      (MA[ex] || []).forEach(function (p) { ma.appendChild(opt(p[0], p[1])); });
     }
+    ma.value = '';
     if (helpSet) helpSet.hidden = !ex;
     if (helpNone) helpNone.hidden = !!ex;
+    fillPrice();
   }
-  if (san && ma) san.addEventListener('change', syncMa);
+  if (san && ma) {
+    san.addEventListener('change', syncMa);
+    ma.addEventListener('change', fillPrice);
+    qty.addEventListener('input', refresh);
+    px.addEventListener('input', refresh);
+  }
 
   document.querySelectorAll('[role="tablist"]').forEach(function (list) {
     var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]'));
@@ -1102,7 +1209,9 @@ _SCRIPT = r"""
 
 
 def script_tag() -> str:
-    js = _SCRIPT.replace("__MA__", json.dumps(MA_BY_SAN, ensure_ascii=False))
+    js = _SCRIPT.replace("__MA__", json.dumps(MA_BY_SAN, ensure_ascii=False)).replace(
+        "__DATA__", json.dumps(ASSET_DATA, ensure_ascii=False)
+    )
     return f"<script>{js}</script>\n"
 
 

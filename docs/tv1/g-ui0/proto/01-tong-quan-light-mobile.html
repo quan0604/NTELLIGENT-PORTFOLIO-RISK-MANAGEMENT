@@ -21,36 +21,105 @@
 <script>
 (function () {
   var MA = {"XSTC": [["VCB", "VCB · XSTC"], ["FPT", "FPT · XSTC"]], "XNAS": [["AAPL", "AAPL · XNAS"]]};
+  var DATA = {"exchanges": {"XSTC": {"name": "HOSE", "currency": "VND", "session": "Phiên HOSE; mua/bán phải đúng phiên"}, "XNAS": {"name": "NASDAQ", "currency": "USD", "session": "Phiên Mỹ (NASDAQ); mua/bán phải đúng phiên"}}, "fee": {"rate": "0.001", "min": {"VND": "1000", "USD": "1.00"}}, "assets": {"VCB": {"code": "VCB", "name": "Vietcombank", "exchange": "XSTC", "price": "94500", "tax_rate": "0"}, "FPT": {"code": "FPT", "name": "FPT", "exchange": "XSTC", "price": "121300", "tax_rate": "0"}, "AAPL": {"code": "AAPL", "name": "Apple Inc.", "exchange": "XNAS", "price": "104.00", "tax_rate": "0"}}};
+  var EX = DATA.exchanges, AS = DATA.assets, FEE = DATA.fee;
   var san = document.querySelector('select[data-role="san"]');
   var ma = document.querySelector('select[data-role="ma"]');
+  var qty = document.getElementById('qty-input');
+  var px = document.getElementById('px-input');
+  var pxUnit = document.querySelector('[data-role="px-unit"]');
+  var pxHelp = document.getElementById('px-help');
+  var sessHelp = document.getElementById('session-help');
+  var feeOut = document.getElementById('fee-out');
+  var taxOut = document.getElementById('tax-out');
   var helpSet = document.getElementById('ma-help-set');
   var helpNone = document.getElementById('ma-help-none');
+
   function opt(value, text) {
     var o = document.createElement('option');
     o.value = value;
     o.textContent = text;
     return o;
   }
+  // Số kiểu Việt Nam: VND 0 lẻ, chấm nghìn; USD 2 lẻ, phẩy thập phân.
+  function dpOf(cur) { return cur === 'VND' ? 0 : 2; }
+  function fmt(v, dp) {
+    var p = Math.abs(v).toFixed(dp).split('.');
+    p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return (v < 0 ? '−' : '') + p.join(',');
+  }
+  function money(v, cur) { return fmt(v, dpOf(cur)) + (cur === 'VND' ? ' ₫' : ' USD'); }
+  function roundTo(v, cur) { var k = cur === 'VND' ? 1 : 100; return Math.round(v * k) / k; }
+  function parseMoney(text, cur) {
+    var s = String(text).replace(/\s/g, '');
+    if (cur === 'VND') s = s.replace(/[.,]/g, '');
+    else if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+    var n = parseFloat(s);
+    return isNaN(n) ? 0 : n;
+  }
+
+  // Làm mới nhãn đơn vị, gợi ý phiên, và phí/thuế dự kiến theo mã đang chọn.
+  function refresh() {
+    var a = AS[ma.value];
+    var sanCur = EX[san.value] ? EX[san.value].currency : '';
+    var cur = a ? EX[a.exchange].currency : sanCur;
+    if (pxUnit) pxUnit.textContent = cur || '—';
+    sessHelp.textContent = EX[san.value] ? EX[san.value].session : 'Chọn sàn để xác định phiên giao dịch';
+    if (!a) {
+      pxHelp.textContent = 'Chọn mã để xem giá';
+      px.placeholder = 'Chọn mã trước';
+      feeOut.textContent = '—';
+      taxOut.textContent = '—';
+      return;
+    }
+    pxHelp.textContent = cur + ' / cổ phần · sàn ' + EX[a.exchange].name;
+    if (a.price === null) {
+      px.value = '';
+      px.placeholder = 'Chưa có giá mô phỏng';
+      feeOut.textContent = '—';
+      taxOut.textContent = '—';
+      return;
+    }
+    px.placeholder = '';
+    var p = parseMoney(px.value, cur);
+    var q = parseFloat(String(qty.value).replace(',', '.')) || 0;
+    var gross = q * p;
+    var fee = Math.max(gross * Number(FEE.rate), Number(FEE.min[cur]));
+    feeOut.textContent = money(roundTo(fee, cur), cur);
+    taxOut.textContent = money(roundTo(gross * Number(a.tax_rate), cur), cur);
+  }
+
+  // Đổi mã: điền giá của đúng mã đó từ fixture (không giữ giá của mã cũ).
+  function fillPrice() {
+    var a = AS[ma.value];
+    if (a && a.price !== null) px.value = fmt(Number(a.price), dpOf(EX[a.exchange].currency));
+    else px.value = '';
+    refresh();
+  }
+
+  // Đổi sàn: mã của sàn cũ không còn hợp lệ, nên trở về trạng thái chưa chọn mã.
   function syncMa() {
     var ex = san.value;
-    var prev = ma.value;
     ma.innerHTML = '';
     if (!ex) {
       ma.appendChild(opt('', 'Chọn sàn trước'));
-      ma.value = '';
       ma.disabled = true;
     } else {
       ma.disabled = false;
       ma.appendChild(opt('', 'Chọn mã của sàn'));
-      var list = MA[ex] || [];
-      list.forEach(function (p) { ma.appendChild(opt(p[0], p[1])); });
-      var keep = list.some(function (p) { return p[0] === prev; });
-      ma.value = keep ? prev : '';
+      (MA[ex] || []).forEach(function (p) { ma.appendChild(opt(p[0], p[1])); });
     }
+    ma.value = '';
     if (helpSet) helpSet.hidden = !ex;
     if (helpNone) helpNone.hidden = !!ex;
+    fillPrice();
   }
-  if (san && ma) san.addEventListener('change', syncMa);
+  if (san && ma) {
+    san.addEventListener('change', syncMa);
+    ma.addEventListener('change', fillPrice);
+    qty.addEventListener('input', refresh);
+    px.addEventListener('input', refresh);
+  }
 
   document.querySelectorAll('[role="tablist"]').forEach(function (list) {
     var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]'));
