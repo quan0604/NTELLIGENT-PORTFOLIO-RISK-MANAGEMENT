@@ -1,4 +1,4 @@
-# Phiếu G-UI0-IMP-10 · Phiếu chuyển giao
+# Phiếu G-UI0-IMP-10 và IMP-11 · Phiếu chuyển giao
 
 **Nguồn:** phiếu G-UI0-IMP-10 "Sửa các phát hiện QA trên nguyên mẫu" · **Nhánh:** `tv1/g-ui0-imp05-sua-qa` → push `refs/heads/tv1/g-ui0-imp04-ung-vien-qa` · **PR:** #47 (Draft, giữ nguyên)
 **Kết quả kiểm tĩnh:** `check.py` exit 0 · **SHA phát hành:** `<điền SHA sau khi push>`
@@ -7,7 +7,7 @@ Tệp này gồm hai phần. Phần A là phiếu tái kiểm cho TV3, chỉ ph�
 
 ---
 
-## Phần A · Phiếu tái kiểm cho TV3
+## Phần A · Phiếu tái kiểm IMP-10/11 cho TV3
 
 **Trạng thái:** CHƯA PHÁT. Điều kiện phát: CI xanh trên đúng SHA ở đầu tệp. Lưu ý: `.github/workflows/ci.yml` không chạy kiểm g-ui0, nên CI xanh không chứng minh gói nguyên mẫu đạt. TV3 chạy `check.py` và kiểm Chrome như dưới đây.
 
@@ -27,6 +27,9 @@ Tệp này gồm hai phần. Phần A là phiếu tái kiểm cho TV3, chỉ ph�
    - Chuỗi thông báo UI khớp `ma-tran-ui-api-g-ui0.md` mục 5.4.
    - Build hai lần sạch cho cùng 47 tệp giống hệt từng byte; phiên bản CSS = hash của `tokens.css` + `app.css`.
 4. **Đổi tiền · F-04, kết quả A** (kiểm tĩnh, không thuộc phiếu này khi chưa có kết quả B)
+5. **IMP-11 · màn 04 số lượng:** `1,5`, `1.5`, `0.000001` hợp lệ; `1.0000001`, `0`, trống, `-1`, `abc`, phần nguyên 13 chữ số báo lỗi cạnh ô, phí và thuế `—`; nhập lại tính lại.
+6. **IMP-11 · màn 04 thiếu số dư:** ca mua gắn vào ô Số lượng (`details[0].field = quantity`); ca đổi tiền gắn vào ô Số tiền nguồn (`details[0].field = amount`).
+7. **IMP-11 · màn 08 lệnh giấy:** trạng thái Từ chối, `reject_reason = insufficient_cash`; phí minh họa `14.175 ₫`, ghi là dữ liệu minh họa.
 
 **Lệnh kiểm**
 
@@ -45,7 +48,7 @@ Kết quả kỳ vọng: `check.py` exit 0; 64/64 độ tương phản; 44/44 c�
 | 2 | Sáng, mobile | Như ca 1 |
 | 3 | Tối, desktop | Như ca 1 |
 | 4 | Tối, mobile | Như ca 1 |
-| 5 | Tối, desktop, màn 08 | Ngày phiên 27/11/2026; lô 150 báo “không đủ lô 100” |
+| 5 | Tối, desktop, màn 08 | Ngày phiên 27/11/2026; lô 150 báo “không đủ lô 100”; lệnh giấy Từ chối |
 
 **Cách báo kết quả:** mỗi dòng ghi PASS/FAIL, SHA, biến thể, và đính kèm ảnh chụp vào `docs/tv1/g-ui0/anh-kiem-imp10/`.
 
