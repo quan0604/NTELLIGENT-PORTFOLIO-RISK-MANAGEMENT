@@ -18,6 +18,10 @@ from app.schemas.common import Rfc3339, check_text_characters
 
 AssetType = Literal["stock", "etf", "gold_etf"]
 TransactionType = Literal["deposit", "withdrawal", "buy", "sell", "fee", "dividend"]
+# Đầu ra bám enum TransactionType của openapi (gồm loại v2). Đầu vào v1 vẫn dùng TransactionType ở trên.
+TransactionOutType = Literal[
+    "deposit", "withdrawal", "buy", "sell", "fee", "dividend", "stock_dividend", "fx_exchange"
+]
 
 _PLAIN_DECIMAL = re.compile(r"[0-9]+(\.[0-9]+)?", re.ASCII)
 # Ngày YYYY-MM-DD bằng chữ số ASCII. Kiểm trước khi parse, vì date.fromisoformat cũng nhận 20261014 và 2026-W42-3.
@@ -94,7 +98,7 @@ class AssetOut(BaseModel):
     name: str
     asset_type: AssetType
     sector: str | None
-    currency: Literal["USD"]
+    currency: Literal["USD", "VND"]
     exchange: str
 
 
@@ -120,7 +124,7 @@ class TransactionOut(BaseModel):
     id: str
     sequence: int
     trade_date: date
-    type: TransactionType
+    type: TransactionOutType
     symbol: str | None
     quantity: str | None
     price: str | None

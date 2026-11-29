@@ -74,7 +74,13 @@ def list_transactions(
     db: DbSession,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     offset: Annotated[int, Query(ge=0, le=100000000)] = 0,
-) -> TransactionListOut:
+) -> TransactionListOut | JSONResponse:
+    if analytics_v2.uses_v2_read(db, portfolio):
+        # Danh mục đa tiền tệ: mỗi dòng theo bộ định dạng v2 (tiền theo đồng tiền, fx_exchange, stock_dividend), như
+        # đường tạo giao dịch v2 và báo cáo. Schema v1 không biểu diễn được các loại này.
+        total, rows = transaction_service.list_transaction_rows(db, portfolio_id=portfolio.id, limit=limit, offset=offset)
+        items = [portfolio_v2.to_out(db, row).model_dump(mode="json") for row in rows]
+        return JSONResponse(content={"total": total, "limit": limit, "offset": offset, "items": items})
     total, items = transaction_service.list_transactions(db, portfolio_id=portfolio.id, limit=limit, offset=offset)
     return TransactionListOut(total=total, limit=limit, offset=offset, items=items)
 

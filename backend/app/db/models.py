@@ -57,6 +57,8 @@ class User(Base):
     failed_login_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     locked_until: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
     last_login_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
+    assistant_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    assistant_enabled_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
     created_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
     updated_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
 
@@ -718,3 +720,116 @@ class JobRun(Base):
     finished_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
     status: Mapped[str] = mapped_column(Text, nullable=False)
     detail: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict, server_default="{}")
+
+
+class ReportJob(Base):
+    """Báo cáo định kỳ (V2B4 · E6). Bảng thuộc 0009. `file_sha256` có khi `status = done`."""
+
+    __tablename__ = "report_jobs"
+    __table_args__ = (
+        CheckConstraint("period_kind IN ('month', 'quarter', 'year', 'custom')", name="ck_report_jobs_period_kind"),
+        CheckConstraint("format IN ('pdf', 'xlsx')", name="ck_report_jobs_format"),
+        CheckConstraint("status IN ('queued', 'running', 'done', 'failed')", name="ck_report_jobs_status"),
+        CheckConstraint("period_end >= period_start", name="ck_report_jobs_period_order"),
+        CheckConstraint(
+            "status <> 'done' OR (file_path IS NOT NULL AND file_sha256 IS NOT NULL)",
+            name="ck_report_jobs_done_has_file",
+        ),
+        Index("ix_report_jobs_portfolio_created", "portfolio_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    portfolio_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("portfolios.id", ondelete="RESTRICT"), nullable=False
+    )
+    period_kind: Mapped[str] = mapped_column(Text, nullable=False)
+    period_start: Mapped[date] = mapped_column(Date, nullable=False)
+    period_end: Mapped[date] = mapped_column(Date, nullable=False)
+    format: Mapped[str] = mapped_column(Text, nullable=False)
+    include_ai_summary: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    file_path: Mapped[str | None] = mapped_column(Text, nullable=True)
+    file_sha256: Mapped[str | None] = mapped_column(CHAR(64), nullable=True)
+    error_code: Mapped[str | None] = mapped_column(Text, nullable=True)
+    iprm_version: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+    finished_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
+
+
+class NewsItem(Base):
+    """Tin tức đã làm sạch (V2B4 · E9). Tin mô phỏng có `is_simulated = true`."""
+
+    __tablename__ = "news_items"
+    __table_args__ = (
+        CheckConstraint(
+            "summary_status IS NULL OR summary_status IN ('ok', 'rejected')", name="ck_news_items_summary_status"
+        ),
+        CheckConstraint(
+            "summary_status IS NULL OR summary_text IS NOT NULL OR summary_status = 'rejected'",
+            name="ck_news_items_summary_text",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    source: Mapped[str] = mapped_column(Text, nullable=False)
+    source_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    published_at: Mapped[datetime] = mapped_column(_TZ, nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    body_excerpt: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    symbols: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default=list, server_default="{}")
+    language: Mapped[str] = mapped_column(Text, nullable=False, default="vi", server_default="vi")
+    is_simulated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
+    content_sha256: Mapped[str] = mapped_column(CHAR(64), nullable=False, unique=True)
+    summary_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    summary_status: Mapped[str | None] = mapped_column(Text, nullable=True)
+    summary_batch_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    summary_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
+
+
+class AiSummary(Base):
+    """Kết quả tóm tắt AI đã qua G1/G2 (V2B4 · E9). Khóa cache: (portfolio, kind, facts_sha256, prompt_version)."""
+
+    __tablename__ = "ai_summaries"
+    __table_args__ = (
+        CheckConstraint("kind IN ('portfolio', 'news')", name="ck_ai_summaries_kind"),
+        CheckConstraint("guard_status IN ('ok', 'filtered', 'failed')", name="ck_ai_summaries_guard_status"),
+        CheckConstraint(
+            "feedback_rating IS NULL OR feedback_rating IN ('up', 'down')", name="ck_ai_summaries_feedback_rating"
+        ),
+        UniqueConstraint(
+            "portfolio_id", "kind", "facts_sha256", "prompt_version", name="uq_ai_summaries_cache_key"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    portfolio_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("portfolios.id", ondelete="RESTRICT"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    as_of: Mapped[date] = mapped_column(Date, nullable=False)
+    facts_sha256: Mapped[str] = mapped_column(CHAR(64), nullable=False)
+    model: Mapped[str] = mapped_column(Text, nullable=False)
+    prompt_version: Mapped[str] = mapped_column(Text, nullable=False)
+    output: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    guard_status: Mapped[str] = mapped_column(Text, nullable=False)
+    input_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    output_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    feedback_rating: Mapped[str | None] = mapped_column(Text, nullable=True)
+    feedback_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    feedback_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
+    created_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+
+
+class AiUsage(Base):
+    """Hạn mức AI theo người và ngày (V2B4 · E9)."""
+
+    __tablename__ = "ai_usage"
+    __table_args__ = (CheckConstraint("calls >= 0", name="ck_ai_usage_calls_nonneg"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), primary_key=True)
+    usage_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    calls: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    input_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    output_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")

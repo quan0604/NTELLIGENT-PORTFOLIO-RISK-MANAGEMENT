@@ -58,7 +58,8 @@ class TransactionV2(BaseModel):
     fee: str
     tax: str
     fx_rate: str | None
-    fx_to_currency: Currency | None
+    # Tên trường theo hợp đồng Transaction (openapi: fx_to, fx_to_amount). Lưu trong DB vẫn là fx_to_currency.
+    fx_to: Currency | None
     fx_to_amount: str | None
     note: str | None
     created_at: Rfc3339

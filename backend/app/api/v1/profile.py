@@ -15,6 +15,7 @@ from app.core.errors import ApiError
 from app.core.request_id import request_id_of
 from app.db.models import RiskProfile
 from app.db.session import get_db
+from app.schemas.assistant import AssistantSettingsOut, AssistantSettingsUpdate
 from app.schemas.profile import RiskProfileInput, RiskProfileOut
 from app.services import risk_profile as risk_service
 from app.services.risk_profile import RiskProfileData
@@ -71,3 +72,15 @@ def put_risk_profile(
         request_id=request_id_of(request),
     )
     return _risk_out(profile)
+
+
+@router.patch("", response_model=AssistantSettingsOut, operation_id="updateAssistantSettings")
+def patch_profile(body: AssistantSettingsUpdate, auth: CsrfAuth, db: DbSession, now: Now) -> AssistantSettingsOut:
+    """Bật hoặc tắt trợ lý AI. Bật ghi thời điểm bật; tắt xóa thời điểm (V2B4 · E9, CA-02)."""
+    user = auth.user
+    user.assistant_enabled = body.assistant_enabled
+    user.assistant_enabled_at = now if body.assistant_enabled else None
+    db.commit()
+    return AssistantSettingsOut(
+        assistant_enabled=user.assistant_enabled, assistant_enabled_at=user.assistant_enabled_at
+    )

@@ -91,6 +91,9 @@ services:
     networks:
       - iprm_data
       - iprm_api
+    # Chỉ đọc tệp báo cáo; worker là bên ghi (V2B4 · E6).
+    volumes:
+      - iprm_reports:/data/reports:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -123,6 +126,31 @@ services:
         limits:
           cpus: "1.50"
           memory: 128M
+
+  # Worker V2B4 (E6, E9): tạo tệp báo cáo đang queued và gửi lô tóm tắt tin. Ghi tệp vào volume iprm_reports
+  # dùng chung với backend (đọc). Mỗi vòng chạy idempotent theo ngày; chu kỳ 300 giây.
+  worker:
+    <<: *backend-build
+    command:
+      - sh
+      - -c
+      - "while true; do python -m app.worker --once --job build-reports; python -m app.worker --once --job summarize-news; sleep 300; done"
+    environment: *backend-env
+    restart: unless-stopped
+    networks:
+      - iprm_data
+    volumes:
+      - iprm_reports:/data/reports
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    deploy:
+      resources:
+        limits:
+          cpus: "1.50"
+          memory: 512M
 
   frontend:
     build:
@@ -193,3 +221,4 @@ networks:
 volumes:
   iprm_demo_pgdata:
   edge_tls:
+  iprm_reports:

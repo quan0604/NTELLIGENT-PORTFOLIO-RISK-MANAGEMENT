@@ -3899,7 +3899,7 @@ paths:
       - reports
       operationId: createReport
       summary: Tạo báo cáo định kỳ
-      x-status: planned
+      x-status: implemented
       x-task: T35
       x-v2: true
       security:
@@ -3954,7 +3954,7 @@ paths:
       - reports
       operationId: listReports
       summary: Danh sách báo cáo
-      x-status: planned
+      x-status: implemented
       x-task: T35
       x-v2: true
       security:
@@ -3980,7 +3980,7 @@ paths:
       - reports
       operationId: getReport
       summary: Trạng thái báo cáo
-      x-status: planned
+      x-status: implemented
       x-task: T35
       x-v2: true
       security:
@@ -4017,7 +4017,7 @@ paths:
       - reports
       operationId: downloadReport
       summary: Tải tệp báo cáo
-      x-status: planned
+      x-status: implemented
       x-task: T35
       x-v2: true
       security:
@@ -4055,7 +4055,7 @@ paths:
       - assistant
       operationId: createAiSummary
       summary: Tóm tắt danh mục bằng AI
-      x-status: planned
+      x-status: implemented
       x-task: T35
       x-v2: true
       security:
@@ -4120,7 +4120,7 @@ paths:
       - assistant
       operationId: getAiNews
       summary: Tóm tắt tin của mã đang nắm
-      x-status: planned
+      x-status: implemented
       x-task: T35
       x-v2: true
       security:
@@ -4176,7 +4176,7 @@ paths:
       - assistant
       operationId: sendAiFeedback
       summary: Phản hồi tóm tắt AI
-      x-status: planned
+      x-status: implemented
       x-task: T35
       x-v2: true
       security:
@@ -4228,7 +4228,7 @@ paths:
       - assistant
       operationId: getAiUsage
       summary: Hạn mức AI trong ngày
-      x-status: planned
+      x-status: implemented
       x-task: T35
       x-v2: true
       security:
@@ -4252,7 +4252,7 @@ paths:
       - profile
       operationId: updateAssistantSettings
       summary: Bật/tắt trợ lý AI trong hồ sơ
-      x-status: planned
+      x-status: implemented
       x-task: T23
       x-v2: true
       security:

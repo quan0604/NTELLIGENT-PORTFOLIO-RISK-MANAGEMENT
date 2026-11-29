@@ -103,7 +103,8 @@ def test_fx_exchange_usd_to_vnd_is_source_amount_times_rate(client_a: tuple[Test
     assert body["type"] == "fx_exchange"
     assert body["currency"] == "USD"
     assert body["amount"] == "10000.00"
-    assert body["fx_to_currency"] == "VND"
+    assert body["fx_to"] == "VND"
+    assert "fx_to_currency" not in body
     assert body["fx_to_amount"] == "254000000"
     assert body["fx_rate"] == "25400.00000000"
 

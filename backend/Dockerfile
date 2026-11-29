@@ -37,6 +37,10 @@ RUN chmod 0755 /usr/local/bin/docker-entrypoint.sh \
  && chown -R root:root /app \
  && chmod -R go-w /app
 
+# Thư mục tệp báo cáo (V2B4 · E6): volume iprm_reports dùng chung giữa backend (đọc) và worker (ghi).
+# Tạo sẵn cho uid 10001 để volume mới kế thừa đúng quyền ghi.
+RUN mkdir -p /data/reports && chown 10001:10001 /data/reports && chmod 0755 /data/reports
+
 USER 10001:10001
 
 EXPOSE 8000

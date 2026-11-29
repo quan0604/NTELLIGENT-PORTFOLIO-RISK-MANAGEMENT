@@ -1,0 +1,498 @@
+"""Trợ lý AI (V2B4 · E9): facts pack, nhà cung cấp, hạn mức, cache theo facts_sha256, phản hồi và tin.
+
+Luồng `summarize` (đúng thứ tự, mỗi bước trả đúng mã lỗi):
+1. Bật trợ lý (403 assistant_disabled) và quyền sở hữu (404) đã kiểm ở route.
+2. Dựng facts pack từ CÙNG dịch vụ phân tích, không gửi PII, băm thành facts_sha256.
+3. Cache: có bản ok/filtered cùng khóa (danh mục, kind, facts_sha256, prompt_version) thì trả luôn, không tốn hạn mức.
+4. Hạn mức: đặt chỗ trong một lệnh SQL nguyên tử; vượt ngưỡng thì 429 ai_quota_exceeded.
+5. Gọi nhà cung cấp; lỗi, từ chối hoặc hết thời gian thì 503 ai_unavailable.
+6. Schema, G1, G2; lỗi thì thử lại đúng MỘT lần với ghi chú; vẫn lỗi thì 422 ai_output_rejected (không lưu).
+7. Gắn facts, data_gaps và câu miễn trừ cố định do backend viết, rồi lưu cache.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import uuid
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
+from typing import Any, Protocol
+
+import anthropic
+from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.core.config import Settings
+from app.core.errors import ApiError
+from app.db.models import AiSummary, AiUsage, Asset, NewsItem, Portfolio, Transaction
+from app.services import ai_guard
+from app.services.reports import allocation_dict, performance_dict, risk_dict, valuation_dict
+
+logger = logging.getLogger("app.assistant")
+
+PROMPT_VERSION = "v1"
+DISCLAIMER = (
+    "Nội dung do trợ lý AI tạo từ số liệu của chính danh mục và tin tức tổng hợp, chỉ nhằm mô tả, "
+    "không phải khuyến nghị hay tư vấn đầu tư. Số liệu có thể là dữ liệu mô phỏng. "
+    "Hãy kiểm tra lại trước khi ra quyết định."
+)
+NEWS_ALLOWED_SOURCES = frozenset({"fixture", "demo-news"})
+NEWS_MAX_ITEMS = 10
+NEWS_TITLE_MAX = 200
+NEWS_SUMMARY_MAX = 280
+RETRY_NOTE = (
+    "Lần trước vi phạm quy định: chỉ mô tả số liệu đã cho, không khuyến nghị mua bán giữ, "
+    "mọi số phải lấy từ facts và ghi đúng fact_ids của câu đó. Trả lại đúng schema JSON."
+)
+SYSTEM_PROMPT = (
+    "Bạn viết tóm tắt danh mục bằng tiếng Việt. Chỉ mô tả số liệu trong facts. Không khuyến nghị, không đề xuất "
+    "mua, bán, giữ, không dự báo giá. Mỗi câu phải kèm fact_ids; mọi số phải lấy từ facts. Trả về JSON đúng schema: "
+    '{"headline": str, "statements": [{"text": str, "fact_ids": [str]}], "data_gaps": [{"text": str}]}.'
+)
+
+_LABELS = {
+    "nav": "NAV cuối kỳ",
+    "cash": "Tiền mặt",
+    "positions_value": "Giá trị vị thế",
+    "realized_pnl": "Lãi/lỗ đã thực hiện lũy kế",
+    "unrealized_pnl": "Lãi/lỗ chưa thực hiện",
+    "twr": "TWR từ đầu danh mục",
+    "net_cash_flow": "Dòng tiền ròng",
+    "volatility": "Biến động",
+    "sharpe": "Sharpe",
+    "max_drawdown": "Mức sụt giảm tối đa",
+}
+
+
+class ProviderError(Exception):
+    """Nhà cung cấp không dùng được (lỗi mạng, hết thời gian, thiếu khóa, từ chối)."""
+
+
+@dataclass
+class ProviderResult:
+    output: Any
+    stop_reason: str
+    model: str
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+
+class Provider(Protocol):
+    model: str
+
+    def generate(self, payload: dict[str, Any], *, note: str | None) -> ProviderResult: ...
+
+
+class StubProvider:
+    """Nhà cung cấp giả lập, tất định: viết một câu cho mỗi fact theo mẫu. Không gọi mạng."""
+
+    model = "stub"
+
+    def generate(self, payload: dict[str, Any], *, note: str | None) -> ProviderResult:
+        statements: list[dict[str, Any]] = []
+        for fact in payload["facts"]:
+            fid = fact["id"]
+            if fid == "positions_count":
+                text_value = f"Danh mục có {fact['value']} vị thế."
+            elif fid.startswith("alloc_"):
+                text_value = f"Mã {fact['label']} chiếm {fact['value']}% danh mục."
+            else:
+                suffix = "%" if fact["unit"] == "%" else ""
+                unit = f" {fact['unit']}" if fact["unit"] not in ("", "%") else ""
+                text_value = f"{_LABELS.get(fid, fid)} là {fact['value']}{suffix}{unit}."
+            statements.append({"text": text_value, "fact_ids": [fid]})
+        gaps = [{"text": gap} for gap in payload["data_gaps"]]
+        output = {
+            "headline": f"Tóm tắt danh mục tại ngày {payload['as_of']}.",
+            "statements": statements[: ai_guard.STATEMENTS_MAX],
+            "data_gaps": gaps[: ai_guard.DATA_GAPS_MAX],
+        }
+        return ProviderResult(output=output, stop_reason="end_turn", model=self.model)
+
+
+class AnthropicProvider:
+    """Nhà cung cấp Anthropic qua SDK `anthropic` chính thức (Messages API). Khóa chỉ đọc phía server.
+
+    `client` cho phép tiêm đối tượng SDK (kiểm thử bằng transport giả); không truyền thì tạo `anthropic.Anthropic`.
+    """
+
+    def __init__(self, *, api_key: str, model: str, client: Any | None = None) -> None:
+        self._api_key = api_key
+        self.model = model
+        self._client = client
+
+    def _sdk(self) -> Any:
+        if self._client is None:
+            self._client = anthropic.Anthropic(api_key=self._api_key, max_retries=2, timeout=30.0)
+        return self._client
+
+    def generate(self, payload: dict[str, Any], *, note: str | None) -> ProviderResult:
+        if not self._api_key and self._client is None:
+            raise ProviderError("missing_key")
+        user = json.dumps(payload, ensure_ascii=False, sort_keys=True)
+        if note:
+            user = f"{user}\n\n{note}"
+        try:
+            message = self._sdk().messages.create(
+                model=self.model,
+                max_tokens=1024,
+                system=SYSTEM_PROMPT,
+                messages=[{"role": "user", "content": user}],
+            )
+        except Exception as exc:  # noqa: BLE001 - mọi lỗi SDK (mạng, hết thời gian, từ chối) thành ProviderError
+            raise ProviderError(type(exc).__name__) from None
+        content = "".join(block.text for block in message.content if block.type == "text")
+        try:
+            parsed: Any = json.loads(content)
+        except json.JSONDecodeError:
+            parsed = None
+        return ProviderResult(
+            output=parsed,
+            stop_reason=str(message.stop_reason or ""),
+            model=self.model,
+            input_tokens=int(message.usage.input_tokens or 0),
+            output_tokens=int(message.usage.output_tokens or 0),
+        )
+
+
+def get_provider(settings: Settings) -> Provider:
+    if settings.ai_provider == "stub":
+        return StubProvider()
+    if settings.ai_provider == "anthropic":
+        return AnthropicProvider(api_key=settings.anthropic_api_key.get_secret_value(), model=settings.ai_model)
+    raise ApiError(503, "ai_unavailable", "Dịch vụ AI tạm thời không sẵn sàng.")
+
+
+@dataclass
+class FactsPack:
+    as_of: date
+    facts: list[dict[str, Any]] = field(default_factory=list)
+    data_gaps: list[str] = field(default_factory=list)
+    is_simulated: bool = False
+
+    def facts_by_id(self) -> dict[str, dict[str, Any]]:
+        return {fact["id"]: fact for fact in self.facts}
+
+    def payload(self) -> dict[str, Any]:
+        return {"as_of": self.as_of.isoformat(), "facts": self.facts, "data_gaps": self.data_gaps}
+
+    def digest(self, period: str | None) -> str:
+        canonical = json.dumps(
+            {"as_of": self.as_of.isoformat(), "period": period, "facts": self.facts, "data_gaps": self.data_gaps},
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+        )
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def build_pack(db: Session, portfolio: Portfolio, as_of: date, period: str | None, now: datetime) -> FactsPack:
+    """Facts từ đúng các hàm phân tích mà API dùng. Không đưa tên, email hay ID vào pack."""
+    pack = FactsPack(as_of=as_of)
+    val = valuation_dict(db, portfolio, as_of, now)
+    base = val.get("base_currency") or val.get("currency") or "USD"
+    source = val.get("price_source") or "IPRM"
+    pack.is_simulated = bool(val.get("is_simulated"))
+
+    def add(fid: str, value: str | None, unit: str, label: str | None = None) -> None:
+        if value is None:
+            pack.data_gaps.append(f"Chưa có số liệu {_LABELS.get(fid, fid)} tại ngày chốt.")
+            return
+        entry: dict[str, Any] = {"id": fid, "value": value, "unit": unit, "source": source, "as_of": as_of.isoformat()}
+        if label is not None:
+            entry["label"] = label
+        pack.facts.append(entry)
+
+    if val.get("data_status") != "ok":
+        pack.data_gaps.append("Dữ liệu định giá chưa đầy đủ tại ngày chốt.")
+    add("nav", val.get("nav"), base)
+    add("cash", val.get("cash"), base)
+    add("positions_value", val.get("positions_value"), base)
+    add("realized_pnl", val.get("realized_pnl"), base)
+    add("unrealized_pnl", val.get("unrealized_pnl"), base)
+
+    perf = performance_dict(db, portfolio, as_of, now, period=period)
+    add("twr", perf["twr"]["value"], "%")
+    add("net_cash_flow", perf.get("net_cash_flow_total"), base)
+
+    risk = risk_dict(db, portfolio, as_of, now, period=period)
+    add("volatility", risk["metrics"]["volatility"]["value"], "%")
+    add("sharpe", risk["metrics"]["sharpe"]["value"], "")
+    add("max_drawdown", risk["metrics"]["max_drawdown"]["value"], "%")
+
+    alloc = allocation_dict(db, portfolio, "symbol", as_of, now)
+    items = alloc.get("items", [])
+    pack.facts.append({"id": "positions_count", "value": str(len(items)), "unit": "vị thế", "source": source,
+                       "as_of": as_of.isoformat()})
+    for index, item in enumerate(items[:3]):
+        weight = item["weight"]["value"]
+        if weight is not None:
+            pack.facts.append({
+                "id": f"alloc_{index}_weight", "value": weight, "unit": "%", "source": source,
+                "as_of": as_of.isoformat(), "label": item["label"],
+            })
+    return pack
+
+
+def _reserve_call(db: Session, *, user_id: uuid.UUID, day: date, limit: int) -> bool:
+    """Đặt chỗ một lượt gọi trong một lệnh nguyên tử. False khi đã đạt hạn mức."""
+    row = db.execute(
+        text(
+            "INSERT INTO ai_usage (user_id, usage_date, calls, input_tokens, output_tokens)"
+            " VALUES (:u, :d, 1, 0, 0)"
+            " ON CONFLICT (user_id, usage_date) DO UPDATE SET calls = ai_usage.calls + 1"
+            " WHERE ai_usage.calls < :limit"
+            " RETURNING calls"
+        ),
+        {"u": user_id, "d": day, "limit": limit},
+    ).first()
+    db.commit()
+    return row is not None
+
+
+def _add_tokens(db: Session, *, user_id: uuid.UUID, day: date, input_tokens: int, output_tokens: int) -> None:
+    db.execute(
+        text(
+            "UPDATE ai_usage SET input_tokens = input_tokens + :i, output_tokens = output_tokens + :o"
+            " WHERE user_id = :u AND usage_date = :d"
+        ),
+        {"i": input_tokens, "o": output_tokens, "u": user_id, "d": day},
+    )
+    db.commit()
+
+
+def usage_for(db: Session, *, user_id: uuid.UUID, day: date, limit: int) -> dict[str, Any]:
+    used = db.scalar(select(AiUsage.calls).where(AiUsage.user_id == user_id, AiUsage.usage_date == day)) or 0
+    return {"usage_date": day, "used": int(used), "limit": limit, "remaining": max(0, limit - int(used))}
+
+
+def _find_cached(db: Session, *, portfolio_id: uuid.UUID, digest: str) -> AiSummary | None:
+    return db.scalar(
+        select(AiSummary).where(
+            AiSummary.portfolio_id == portfolio_id,
+            AiSummary.kind == "portfolio",
+            AiSummary.facts_sha256 == digest,
+            AiSummary.prompt_version == PROMPT_VERSION,
+        )
+    )
+
+
+def _attempt(
+    provider: Provider, pack: FactsPack, *, note: str | None
+) -> tuple[ai_guard.ProviderOutput, ai_guard.GuardReport, ProviderResult] | None:
+    """Một lượt gọi model và kiểm tra. None khi không đạt (để thử lại hoặc 422)."""
+    try:
+        result = provider.generate(pack.payload(), note=note)
+    except ProviderError:
+        raise ApiError(503, "ai_unavailable", "Dịch vụ AI tạm thời không sẵn sàng.") from None
+    if result.stop_reason == "refusal":
+        raise ApiError(503, "ai_unavailable", "Dịch vụ AI tạm thời không sẵn sàng.")
+    parsed = ai_guard.parse_provider_output(result.output)
+    if parsed is None:
+        return None
+    report = ai_guard.apply_guards(parsed, facts=pack.facts_by_id(), as_of=pack.as_of)
+    if not report.headline_ok:
+        return None
+    if parsed.statements and not report.kept:
+        return None
+    return parsed, report, result
+
+
+def summarize(
+    db: Session,
+    *,
+    portfolio: Portfolio,
+    user_id: uuid.UUID,
+    as_of: date | None,
+    period: str | None,
+    provider: Provider,
+    daily_limit: int,
+    now: datetime,
+) -> tuple[AiSummary, bool]:
+    """Trả (bản tóm tắt, cached). Ném ApiError với mã của hợp đồng khi không tạo được."""
+    day = now.date()
+    target = as_of or day
+    pack = build_pack(db, portfolio, target, period, now)
+    digest = pack.digest(period)
+
+    cached = _find_cached(db, portfolio_id=portfolio.id, digest=digest)
+    stale: AiSummary | None = None
+    if cached is not None:
+        if not ai_guard.stored_output_blocked(cached.output):
+            return cached, True
+        # Bản lưu cũ còn nội dung bị chặn (trước khi siết G3): không trả lại. Tạo lại và ghi đè đúng dòng này,
+        # vì khóa cache (portfolio, kind, facts_sha256, prompt_version) là duy nhất.
+        stale = cached
+
+    if not _reserve_call(db, user_id=user_id, day=day, limit=daily_limit):
+        raise ApiError(429, "ai_quota_exceeded", "Bạn đã dùng hết lượt trợ lý AI trong ngày.")
+
+    outcome = _attempt(provider, pack, note=None)
+    if outcome is None:
+        outcome = _attempt(provider, pack, note=RETRY_NOTE)
+    if outcome is None:
+        raise ApiError(422, "ai_output_rejected", "Trợ lý không tạo được nội dung đạt kiểm tra.")
+    parsed, report, result = outcome
+
+    values = {fact["id"]: fact["value"] for fact in pack.facts}
+    statements = [
+        {"text": ai_guard.format_vi_numbers(item["text"], values), "fact_ids": item["fact_ids"]}
+        for item in report.kept
+    ]
+    gaps = [{"text": gap} for gap in pack.data_gaps] + report.gaps_kept
+    # Khoảng trống của model bị loại (G1/G2/G3) cũng là nội dung đã bị lọc, nên trạng thái lưu phải là filtered.
+    gaps_dropped = len(parsed.data_gaps) > len(report.gaps_kept)
+    filtered = (
+        report.blocked_recommendation > 0
+        or report.blocked_unsourced > 0
+        or report.blocked_instruction > 0
+        or gaps_dropped
+    )
+    output = {
+        "headline": parsed.headline,
+        "statements": statements,
+        "facts": [
+            {"id": f["id"], "value": f["value"], "unit": f["unit"], "source": f["source"], "as_of": f["as_of"],
+             **({"label": f["label"]} if "label" in f else {})}
+            for f in pack.facts
+        ],
+        "data_gaps": gaps,
+        "is_simulated": pack.is_simulated,
+    }
+    if stale is not None:
+        row = stale
+        row.as_of = target
+        row.model = result.model
+        row.output = output
+        row.guard_status = "filtered" if filtered else "ok"
+        row.input_tokens = result.input_tokens
+        row.output_tokens = result.output_tokens
+        row.created_by = user_id
+        row.created_at = now
+        # Nội dung đã đổi, nên phản hồi cũ không còn áp dụng.
+        row.feedback_rating = None
+        row.feedback_reason = None
+        row.feedback_at = None
+        db.commit()
+        _add_tokens(db, user_id=user_id, day=day, input_tokens=result.input_tokens, output_tokens=result.output_tokens)
+        return row, False
+    row = AiSummary(
+        id=uuid.uuid4(),
+        portfolio_id=portfolio.id,
+        kind="portfolio",
+        as_of=target,
+        facts_sha256=digest,
+        model=result.model,
+        prompt_version=PROMPT_VERSION,
+        output=output,
+        guard_status="filtered" if filtered else "ok",
+        input_tokens=result.input_tokens,
+        output_tokens=result.output_tokens,
+        created_by=user_id,
+        created_at=now,
+    )
+    db.add(row)
+    try:
+        db.commit()
+    except IntegrityError:
+        # Hai yêu cầu cùng khóa chạy đồng thời: bản đã lưu thắng, không ghi trùng.
+        db.rollback()
+        existing = _find_cached(db, portfolio_id=portfolio.id, digest=digest)
+        if existing is None:
+            raise ApiError(503, "ai_unavailable", "Dịch vụ AI tạm thời không sẵn sàng.") from None
+        return existing, True
+    _add_tokens(db, user_id=user_id, day=day, input_tokens=result.input_tokens, output_tokens=result.output_tokens)
+    return row, False
+
+
+def record_feedback(
+    db: Session, *, user_id: uuid.UUID, summary_id: str, rating: str, reason: str | None, now: datetime
+) -> AiSummary:
+    try:
+        sid = uuid.UUID(summary_id)
+    except ValueError:
+        raise ApiError(422, "validation_error", "Dữ liệu không hợp lệ.",
+                       details=[{"field": "summary_id", "code": "invalid_format",
+                                 "message": "Mã tóm tắt không đúng định dạng."}]) from None
+    row = db.scalar(
+        select(AiSummary)
+        .join(Portfolio, Portfolio.id == AiSummary.portfolio_id)
+        .where(AiSummary.id == sid, Portfolio.user_id == user_id)
+    )
+    if row is None:
+        raise ApiError(404, "not_found", "Không tìm thấy tóm tắt.")
+    row.feedback_rating = rating
+    row.feedback_reason = reason
+    row.feedback_at = now
+    db.commit()
+    return row
+
+
+def held_symbols(db: Session, *, portfolio: Portfolio, as_of: date) -> list[str]:
+    rows = db.execute(
+        select(Asset.symbol, Transaction.type, Transaction.quantity)
+        .join(Asset, Asset.id == Transaction.asset_id)
+        .where(Transaction.portfolio_id == portfolio.id, Transaction.trade_date <= as_of)
+    ).all()
+    qty: dict[str, Decimal] = {}
+    for symbol, kind, quantity in rows:
+        if quantity is None:
+            continue
+        sign = Decimal(1) if kind == "buy" else Decimal(-1) if kind == "sell" else Decimal(0)
+        qty[symbol] = qty.get(symbol, Decimal(0)) + sign * quantity
+    return sorted(symbol for symbol, total in qty.items() if total > 0)
+
+
+def news_for(db: Session, *, portfolio: Portfolio, as_of: date, days: int) -> list[dict[str, Any]]:
+    symbols = held_symbols(db, portfolio=portfolio, as_of=as_of)
+    if not symbols:
+        return []
+    start = datetime.combine(as_of - timedelta(days=days), datetime.min.time(), tzinfo=timezone.utc)
+    end = datetime.combine(as_of + timedelta(days=1), datetime.min.time(), tzinfo=timezone.utc)
+    rows = db.scalars(
+        select(NewsItem)
+        .where(
+            NewsItem.symbols.overlap(symbols),
+            NewsItem.published_at >= start,
+            NewsItem.published_at < end,
+            # Tin bị G1/G2 loại (rejected) không bao giờ được trả, kể cả khi đã chiếm chỗ trong giới hạn truy vấn.
+            NewsItem.summary_status.is_distinct_from("rejected"),
+        )
+        .order_by(NewsItem.published_at.desc(), NewsItem.id)
+        .limit(NEWS_MAX_ITEMS * 3)
+    ).all()
+    out: list[dict[str, Any]] = []
+    for row in rows:
+        if row.source not in NEWS_ALLOWED_SOURCES:
+            continue
+        if not row.source_url or not row.source_url.startswith("https://"):
+            continue
+        title = ai_guard.sanitize_news_text(row.title, max_chars=NEWS_TITLE_MAX)
+        excerpt = ai_guard.sanitize_news_text(row.body_excerpt, max_chars=NEWS_SUMMARY_MAX)
+        # Tin có chỉ dẫn tiêm lệnh trong tiêu đề hoặc trích đoạn không được hiển thị, kể cả khi lưu trước khi siết G3.
+        if ai_guard.news_source_blocked(title, excerpt):
+            continue
+        # `summary` chỉ là câu đã qua G1/G2/G3 (summary_status = ok). Tin chưa xử lý trả chuỗi rỗng, không dùng đoạn trích.
+        verified = row.summary_text if row.summary_status == "ok" and row.summary_text else ""
+        if verified and ai_guard.news_summary_blocked(verified):
+            continue
+        out.append(
+            {
+                "title": title,
+                "summary": verified,
+                "symbols": [s for s in row.symbols if s in symbols],
+                "source": row.source,
+                "source_url": row.source_url,
+                "published_at": row.published_at.isoformat(),
+                "is_simulated": bool(row.is_simulated),
+            }
+        )
+        if len(out) >= NEWS_MAX_ITEMS:
+            break
+    return out
+
+

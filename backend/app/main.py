@@ -9,14 +9,13 @@ from app.api.v1.router import api_router
 from app.core.config import Settings, check_startup_configuration, get_settings
 from app.core.errors import UnhandledErrorMiddleware, register_exception_handlers
 from app.core.request_id import RequestIdMiddleware
+from app.core.version import API_VERSION
 
 
 class HealthResponse(BaseModel):
     status: Literal["ok"]
 
 
-# Khớp info.version của docs/hop-dong/openapi.yaml (hợp đồng hiện hành). Đổi khi hợp đồng đổi.
-API_VERSION = "2.0.0"
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

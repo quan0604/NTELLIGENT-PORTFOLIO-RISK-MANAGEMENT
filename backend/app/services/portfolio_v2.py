@@ -438,7 +438,7 @@ def to_out(db: Session, row: Transaction) -> TransactionV2:
         fee=_money(row.fee, row.currency),
         tax=_money(row.tax, row.currency),
         fx_rate=None if row.fx_rate is None else fmt_rate(row.fx_rate),
-        fx_to_currency=row.fx_to_currency,  # type: ignore[arg-type]
+        fx_to=row.fx_to_currency,  # type: ignore[arg-type]
         fx_to_amount=None if row.fx_to_amount is None else _money(row.fx_to_amount, row.fx_to_currency or "USD"),
         note=row.note,
         created_at=row.created_at,  # type: ignore[arg-type]
