@@ -19,6 +19,62 @@ SRC = ROOT / "src"
 PROTO = ROOT / "proto"
 sys.path.insert(0, str(SRC))
 
+from decimal import Decimal  # noqa: E402
+
+# G-UI0-IMP-14 · bản mirror của parseVi trong _SCRIPT (build.py), quy ước vi-VN (LĐ-UI-08):
+# "." là nhóm nghìn (đúng ba chữ số mỗi nhóm), "," là phần thập phân, dp là số chữ số lẻ tối đa của trường.
+VI_GROUP = "Dùng dấu phẩy cho phần thập phân, ví dụ 1,5"
+
+
+def parse_vi(text: str, dp: int, allow_zero: bool = False):
+    """Trả (giá trị, None) khi hợp lệ, (None, thông báo) khi sai. Cùng thứ tự kiểm với parseVi."""
+    s = text.strip()
+    if s == "":
+        return None, "trống"
+    if s.startswith("-"):
+        return None, "âm"
+    if not re.fullmatch(r"[0-9.,]+", s):
+        return None, "ký tự"
+    parts = s.split(",")
+    if len(parts) > 2:
+        return None, "hai dấu phẩy"
+    ip = parts[0]
+    dec = parts[1] if len(parts) == 2 else ""
+    if "." in ip and not re.fullmatch(r"\d{1,3}(\.\d{3})+", ip):
+        return None, VI_GROUP
+    if "." in dec:
+        return None, VI_GROUP
+    digits = ip.replace(".", "")
+    if digits == "":
+        return None, "thiếu phần nguyên"
+    if len(digits) > 12:
+        return None, "quá 12 chữ số nguyên"
+    if len(parts) == 2 and dec == "":
+        return None, "thiếu chữ số lẻ"
+    if len(dec) > dp:
+        return None, ("số nguyên" if dp == 0 else f"quá {dp} chữ số lẻ")
+    value = Decimal(digits + ("." + dec if dec else ""))
+    if value == 0 and not allow_zero:
+        return None, "bằng 0"
+    return value, None
+
+
+# (chuỗi nhập, giá trị kỳ vọng hoặc None nếu phải báo lỗi, số chữ số lẻ tối đa, cho phép 0)
+VI_CASES_QTY = [
+    ("1,5", Decimal("1.5"), 6, False), ("1.500", Decimal("1500"), 6, False), ("0,000001", Decimal("0.000001"), 6, False),
+    ("0,0000001", None, 6, False), ("1.5", None, 6, False), ("0", None, 6, False), ("-1", None, 6, False),
+    ("abc", None, 6, False), ("", None, 6, False), ("1" * 13, None, 6, False),
+]
+VI_CASES_PRICE_USD = [
+    ("1.500", Decimal("1500"), 4, False), ("1.500,00", Decimal("1500"), 4, False), ("1,5", Decimal("1.5"), 4, False),
+    ("1,500", Decimal("1.5"), 4, False), ("104.125", Decimal("104125"), 4, False), ("104,125", Decimal("104.125"), 4, False),
+    ("1.500.000,25", Decimal("1500000.25"), 4, False), ("1.5", None, 4, False), ("104.12345", None, 4, False),
+    ("104,12345", None, 4, False), ("-1", None, 4, False), ("0", None, 4, False),
+]
+VI_CASES_FX_AMOUNT = [
+    ("50,00", Decimal("50"), 2, False), ("50.00", None, 2, False), ("50,001", None, 2, False), ("0,50", Decimal("0.5"), 2, True),
+]
+
 
 def parse_tokens(css_text: str) -> dict[str, dict[str, str]]:
     blocks: dict[str, dict[str, str]] = {}
@@ -225,16 +281,17 @@ def check_ticket_rules() -> list[str]:
     if "Mã này có ở nhiều sàn" in p04:
         issues.append("màn 04: chuỗi ambiguous_symbol chưa khớp ma trận")
 
-    # G-UI0-IMP-11 · số lượng theo hợp đồng quantity: ^(?!0+(\.0*)?$)\d{1,12}(\.\d{1,6})?$ (openapi.yaml).
-    qty_pat = re.compile(r"^(?!0+(\.0*)?$)\d{1,12}(\.\d{1,6})?$")
-    qty_cases = [("1.5", True), ("1,5", True), ("0.000001", True), ("1.0000001", False), ("0", False),
-                 ("-1", False), ("abc", False), ("", False), ("1" * 13, False)]
-    for raw, expect in qty_cases:
-        if bool(qty_pat.match(raw.replace(",", "."))) != expect:
-            issues.append(f"số lượng: quy tắc hợp đồng sai với “{raw}”")
-    for msg in ("Số lượng tối đa 6 chữ số thập phân", "Số lượng tối đa 12 chữ số phần nguyên", "Số lượng phải lớn hơn 0"):
+    # G-UI0-IMP-11 / IMP-14 · số lượng theo quy ước vi-VN (LĐ-UI-08) và giới hạn của hợp đồng quantity:
+    # phần nguyên tối đa 12 chữ số, tối đa 6 chữ số lẻ, số dương. Bản mirror của parseVi trong _SCRIPT.
+    for raw, value, dp, allow_zero in VI_CASES_QTY:
+        got, msg = parse_vi(raw, dp, allow_zero)
+        if value is None and got is not None:
+            issues.append(f"số lượng: “{raw}” phải báo lỗi")
+        elif value is not None and (got is None or got != value):
+            issues.append(f"số lượng: “{raw}” phải là {value}, nhận {got} ({msg})")
+    for msg in ("Dùng dấu phẩy cho phần thập phân, ví dụ 1,5", "chữ số lẻ", "chữ số phần nguyên", "phải lớn hơn 0"):
         if msg not in p04:
-            issues.append(f"màn 04: thiếu thông báo số lượng “{msg}”")
+            issues.append(f"màn 04: thiếu thông báo “{msg}”")
     # Thiếu số dư gắn đúng ô theo details[].field (mua: quantity; đổi tiền: amount).
     for tag in ("details[0].field = quantity", "details[0].field = amount"):
         if tag not in p04:
@@ -293,34 +350,55 @@ def check_ticket_rules() -> list[str]:
     if "Ca minh họa riêng" not in p08:
         issues.append("màn 08: thiếu nhãn ca minh họa riêng cho VCB 150")
 
-    # G-UI0-IMP-12 · giá USD: "1.500" là 1,5; "1.500,00" là 1500; hiển thị khi rời ô (bản mirror của parsePrice/displayPrice).
-    def usd_price(s: str):
-        if re.fullmatch(r"\d{1,3}(\.\d{3})+,\d{1,4}", s):
-            return s.replace(".", "").replace(",", ".")
-        if re.fullmatch(r"\d{1,12},\d{1,4}", s):
-            return s.replace(",", ".")
-        if re.fullmatch(r"\d{1,12}(\.\d{1,4})?", s):
-            return s
-        return None
+    # G-UI0-IMP-14 · giá USD theo vi-VN (LĐ-UI-08): "." là nhóm nghìn, "," là thập phân; giá tối đa 4 chữ số lẻ.
+    for raw, value, dp, allow_zero in VI_CASES_PRICE_USD:
+        got, msg = parse_vi(raw, dp, allow_zero)
+        if value is None and got is not None:
+            issues.append(f"giá USD: “{raw}” phải báo lỗi")
+        elif value is not None and (got is None or got != value):
+            issues.append(f"giá USD: “{raw}” phải là {value}, nhận {got} ({msg})")
+    if "1.500 USD được hiểu là 1,5 USD" in p04 or "1500 hoặc 1.500,00" in p04 or 'id="px-hint"' in p04:
+        issues.append("màn 04: còn gợi ý cũ về 1.500 USD (IMP-12)")
+    for needle in ("function parseVi", "addEventListener('blur'", "Xem trước:", 'id="px-prev"', 'id="fx-amt-prev"'):
+        if needle not in p04:
+            issues.append(f"màn 04 IMP-14: thiếu “{needle}”")
+    if "function displayPrice" in p04:
+        issues.append("màn 04: còn hàm displayPrice của IMP-12")
+    # Số tiền, phí, tỷ giá mặc định theo vi-VN; tiền đích tính từ số hợp lệ.
+    for needle in ("50,00", "0,50", "25.400"):
+        if f'value="{needle}"' not in p04:
+            issues.append(f"màn 04: ô đổi tiền thiếu giá trị vi-VN “{needle}”")
+    for raw, value, dp, allow_zero in VI_CASES_FX_AMOUNT:
+        got, msg = parse_vi(raw, dp, allow_zero)
+        if value is None and got is not None:
+            issues.append(f"số tiền USD: “{raw}” phải báo lỗi")
+        elif value is not None and (got is None or got != value):
+            issues.append(f"số tiền USD: “{raw}” phải là {value}, nhận {got} ({msg})")
 
-    def usd_display(s: str) -> str:
-        if re.fullmatch(r"\d{1,3}(\.\d{3})+,\d{1,4}", s):
-            return s.replace(".", "")
-        return s.replace(".", ",", 1)
+    # G-UI0-IMP-14 · màn 05: 413 file_too_large ghi 2 MB (2.097.152 byte); ngưỡng 3 MB ghi riêng cho Nginx.
+    p05 = next(P.glob("05-*-dark-desktop.html")).read_text(encoding="utf-8")
+    for needle in ("Tệp vượt 2 MB (2.097.152 byte)", "HTTP 413 · file_too_large", "HTTP 413 · payload_too_large", "ngưỡng 3 MB của Nginx"):
+        if needle not in p05:
+            issues.append(f"màn 05: thiếu “{needle}”")
+    if "Tệp vượt 3 MB" in p05:
+        issues.append("màn 05: còn ghi giới hạn 3 MB cho file_too_large")
 
-    cases = [("1.500", "1.5", "1,500"), ("1,500", "1.5", "1,500"), ("1.500,00", "1500.00", "1500,00"),
-             ("104.125", "104.125", "104,125"), ("104,125", "104.125", "104,125"), ("1500", "1500", "1500")]
-    for raw, value, shown in cases:
-        got = usd_price(raw)
-        if got is None or Decimal(got) != Decimal(value) or usd_display(raw) != shown:
-            issues.append(f"giá USD: “{raw}” phải là {value} và hiển thị {shown}")
-    for bad in ("104.12345", "1.500.000"):
-        if usd_price(bad) is not None:
-            issues.append(f"giá USD: “{bad}” phải báo lỗi")
-    if "1.500 USD được hiểu là 1,5 USD" not in p04 or "1500 hoặc 1.500,00" not in p04:
-        issues.append("màn 04: thiếu gợi ý cách nhập 1.500 USD")
-    if "function displayPrice" not in p04 or "addEventListener('blur'" not in p04:
-        issues.append("màn 04: thiếu hiển thị khi rời ô giá")
+    # G-UI0-IMP-14 · miễn trừ AI: câu trên màn 09, 10 và trang thành phần khớp nguyên văn với backend (openapi.yaml)
+    # và ví dụ trong docs/hop-dong/mau/v2.json (bản trên nhánh; v2.json không có trên main).
+    from build import DISCLAIMER as DIS
+
+    openapi_text = (ROOT.parents[1] / "hop-dong/openapi.yaml").read_text(encoding="utf-8")
+    v2_text = (ROOT.parents[1] / "hop-dong/mau/v2.json").read_text(encoding="utf-8")
+    if DIS not in openapi_text:
+        issues.append("miễn trừ AI: không khớp nguyên văn openapi.yaml")
+    if DIS not in v2_text:
+        issues.append("miễn trừ AI: không khớp ví dụ docs/hop-dong/mau/v2.json")
+    for glob_pat in ("09-*-dark-desktop.html", "10-*-dark-desktop.html"):
+        page = next(P.glob(glob_pat)).read_text(encoding="utf-8")
+        if DIS not in page:
+            issues.append(f"miễn trừ AI: {glob_pat} không hiển thị nguyên văn")
+    if DIS not in (P.parent / "thanh-phan.html").read_text(encoding="utf-8"):
+        issues.append("miễn trừ AI: trang thành phần không hiển thị nguyên văn")
 
     # G-UI0-IMP-13 · màn 08: nhãn phiên dự kiến, trạng thái Từ chối, phí "nếu khớp", bảng xếp hạng FX-6 B → C → A.
     for text in ("Phiên dự kiến", "Phí dự kiến nếu khớp", "05/11/2026", "Từ chối — thiếu số dư (reject_reason = insufficient_cash)",

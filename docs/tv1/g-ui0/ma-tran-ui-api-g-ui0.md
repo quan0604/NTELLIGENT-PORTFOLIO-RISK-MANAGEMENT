@@ -110,7 +110,7 @@ Mục này ghi kết quả của phiếu G-UI0-IMP-10. Nguồn kiểm: `src/buil
 
 ### 5.7 IMP-11 · Số lượng lẻ và đối chiếu ca giao dịch giấy
 
-**Số lượng (màn 04).** Theo `quantity` trong `openapi.yaml` (dòng 5164–5171): số dương, phần nguyên tối đa 12 chữ số, tối đa 6 chữ số thập phân. Nhận `1,5` và `1.5`. Các giá trị sau báo lỗi cạnh ô và phí, thuế hiện `—`:
+**Số lượng (màn 04).** Theo `quantity` trong `openapi.yaml` (dòng 5164–5171): số dương, phần nguyên tối đa 12 chữ số, tối đa 6 chữ số thập phân. Ghi chú IMP-14: quy ước nhập là vi-VN (mục 5.9), nên `1,5` và `1.500` hợp lệ, còn `1.5` báo lỗi. Bảng dưới là kết quả IMP-11. Các giá trị sau báo lỗi cạnh ô và phí, thuế hiện `—`:
 
 | Nhập | Thông báo | Mã lỗi hợp đồng |
 |---|---|---|
@@ -134,7 +134,7 @@ Nguyên mẫu ghi rõ ô nhận lỗi trên từng ca minh họa. Ca đổi ti�
 
 **Ví dụ minh họa VCB 150 cổ phần (màn 08).** Ghi nhãn “minh họa”. Phí `14.175 ₫` = 150 × 94.500 ₫ × 0,001, tối thiểu 1.000 ₫. Đầu vào lấy từ `ui-preview-assets.json`. Phiên 27/11/2026 ghi là ngày chốt của nguyên mẫu, không lấy từ FX-6.
 
-**Kiểm chứng.** Hai lần build sạch cho 47 tệp (46 HTML của build, 1 báo cáo của check) giống hệt từng byte. `check.py` đạt. Chrome bốn biến thể 04: số lượng `1,5`, `1.5`, `0.000001` hợp lệ; `1.0000001`, `0`, trống, `-1`, `abc`, 13 chữ số báo lỗi; sàn đổi thì mã và phí cập nhật đúng; giá USD 4 chữ số và lỗi giá vẫn đạt. Ảnh: `anh-kiem-imp11/`.
+**Kiểm chứng.** Hai lần build sạch cho 47 tệp (46 HTML của build, 1 báo cáo của check) giống hệt từng byte. `check.py` đạt. Chrome bốn biến thể 04: số lượng `1,5`, `0.000001` hợp lệ (IMP-11, quy ước cũ; IMP-14 đổi thành `1,5`, `1.500`, `0,000001`); `1.0000001`, `0`, trống, `-1`, `abc`, 13 chữ số báo lỗi; sàn đổi thì mã và phí cập nhật đúng; giá USD 4 chữ số và lỗi giá vẫn đạt. Ảnh: `anh-kiem-imp11/`.
 
 ### 5.8 IMP-12 · Đồng bộ ca FX-6 và cách nhập giá USD
 
@@ -146,16 +146,34 @@ Nguyên mẫu ghi rõ ô nhận lỗi trên từng ca minh họa. Ca đổi ti�
 - Bảng lệnh giấy có đủ A1 đến A4 từ cùng fixture: A1 và A3 đã khớp, A2 từ chối, A4 đặt 15:01 chuyển sang phiên 10/11 (`next_session`). `expect.filled_counts` của A là 3.
 - Ca VCB 150 cổ phần sai lô được ghi là **ca minh họa riêng**, không thuộc FX-6. Phí 14.175 ₫ lấy từ biểu phí của `ui-preview-assets.json`.
 
-**Màn 04, giá USD.** Chốt cách hiểu:
-- `1.500` = 1,5 USD (dấu chấm là thập phân).
-- `1,500` = 1,5 USD.
-- `1.500,00` = 1500 USD (chấm là nhóm nghìn, phẩy là thập phân).
-- `1500` = 1500 USD.
-- Khi rời ô, `1.500` hiện `1,500`, `104.125` hiện `104,125`, `1.500,00` hiện `1500,00`.
-- Gợi ý cạnh ô: “1.500 USD được hiểu là 1,5 USD. Một nghìn năm trăm USD nhập 1500 hoặc 1.500,00.”
-- Kiểm bằng gõ phím thật trên bốn biến thể, rời ô bằng Tab: đúng cả bốn biến thể cho `1.500`, `1500`, `1.500,00`, `104.125`. Ảnh: `anh-kiem-imp12/`.
+**Màn 04, giá USD · đã thay ở IMP-14.** Cách hiểu IMP-12 (`1.500` = 1,5 USD) là đề xuất của TV1, không phải chỉ đạo của Leader. Cách hiểu này bị thay bằng quy ước vi-VN LĐ-UI-08 (mục 5.9). Ảnh `anh-kiem-imp12/` ghi lại trạng thái IMP-12, không còn là kết quả đúng.
 
 **Build và hồ sơ (hai phát hiện Low).**
 - Băm CSS sau khi chuẩn hóa CRLF → LF, nên `css_version` không đổi giữa Windows và Linux.
 - Đầu ra ghi bằng LF cố định (`write_lf`), không dùng `write_text` (trên Windows ghi CRLF).
 - Kiểm thử: build với đầu vào CRLF và LF cho cùng 47 tệp giống hệt nhau từng byte.
+
+### 5.9 IMP-14 · Quy ước vi-VN cho ô số (LĐ-UI-08), màn 05 và miễn trừ AI
+
+**Quy ước.** LĐ-UI-08 là chỉ đạo của Leader, trong hồ sơ 50. Hồ sơ đó không nằm trong repo, nên nội dung dưới đây lấy từ ticket IMP-14. Dấu chấm là nhóm nghìn, dấu phẩy là phần thập phân, dùng chung cho mọi ô số. Giới hạn theo trường: giá USD tối đa 4 chữ số lẻ; số tiền USD tối đa 2 chữ số lẻ; số lượng tối đa 6 chữ số lẻ; phần nguyên tối đa 12 chữ số.
+
+| Nhập | Giá trị hiểu | Kết quả |
+|---|---|---|
+| `1.500`, `1.500,00` | 1500 | hợp lệ |
+| `1,5`, `1,500` | 1,5 | hợp lệ |
+| `104.125` | 104125 | hợp lệ |
+| `104,125` | 104,125 | hợp lệ |
+| `1.500.000,25` | 1500000,25 | hợp lệ |
+| `1.5` | — | lỗi cạnh ô: “Dùng dấu phẩy cho phần thập phân, ví dụ 1,5” |
+| `104.12345` | — | lỗi cạnh ô: sai nhóm nghìn, cùng gợi ý |
+| `104,12345` | — | lỗi cạnh ô: tối đa 4 chữ số lẻ |
+
+**Xem trước và chuẩn hóa.** Khi rời ô hợp lệ, số được chuẩn hóa theo trường (giá USD tối thiểu 2 chữ số lẻ, số tiền USD luôn 2 chữ số lẻ). Dòng “Xem trước” ngay bên dưới hiện đúng số dùng để tính phí và thuế. Lỗi giá hoặc số lượng: phí và thuế hiện `—`.
+
+**Gợi ý cũ bị gỡ.** Gợi ý “1.500 USD được hiểu là 1,5 USD…” của IMP-12 không còn trong nguyên mẫu. `check.py` kiểm điều này.
+
+**Đổi tiền (màn 04).** Số tiền nguồn `50,00`, phí `0,50`, tỷ giá `25.400`; tiền đích `1.270.000 ₫` tính từ đúng các số đã hợp lệ. `50.00` báo lỗi.
+
+**Màn 05, nhập tệp.** `413 · file_too_large` ghi giới hạn 2 MB (2.097.152 byte). `413 · payload_too_large` là ngưỡng 3 MB của Nginx, ghi riêng.
+
+**Miễn trừ AI (màn 09, 10 và trang thành phần).** Câu miễn trừ trong nguyên mẫu khớp nguyên văn với `docs/hop-dong/openapi.yaml` và ví dụ trong `docs/hop-dong/mau/v2.json`. `v2.json` có trên nhánh `tv1/g-ui0-imp04-ung-vien-qa` nhưng không có trên `main`, nên đối chiếu dùng bản trên nhánh. Không sửa chữ nào; hợp đồng API giữ nguyên.

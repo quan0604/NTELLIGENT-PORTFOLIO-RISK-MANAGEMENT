@@ -14,7 +14,7 @@
 <div class="shell">
 <aside class="sidebar" aria-label="Điều hướng chính"><div class="group-label">Danh mục</div><a class="nav-link" href="01-tong-quan-light-desktop.html"><span class="nav-glyph" aria-hidden="true">TQ</span>Tổng quan</a><a class="nav-link" href="02-chi-tiet-danh-muc-light-desktop.html"><span class="nav-glyph" aria-hidden="true">DM</span>Danh mục</a><a class="nav-link" href="03-bang-gia-theo-doi-light-desktop.html"><span class="nav-glyph" aria-hidden="true">BG</span>Bảng giá</a><a class="nav-link" href="04-dat-giao-dich-light-desktop.html" aria-current="page"><span class="nav-glyph" aria-hidden="true">GD</span>Giao dịch</a><a class="nav-link" href="05-nhap-sao-ke-light-desktop.html"><span class="nav-glyph" aria-hidden="true">SK</span>Nhập sao kê</a><a class="nav-link" href="06-so-sanh-chi-so-light-desktop.html"><span class="nav-glyph" aria-hidden="true">SS</span>So sánh chỉ số</a><a class="nav-link" href="07-canh-bao-thong-bao-light-desktop.html"><span class="nav-glyph" aria-hidden="true">CB</span>Cảnh báo</a><a class="nav-link" href="08-giao-dich-giay-xep-hang-light-desktop.html"><span class="nav-glyph" aria-hidden="true">GG</span>Giao dịch giấy</a><a class="nav-link" href="09-bao-cao-light-desktop.html"><span class="nav-glyph" aria-hidden="true">BC</span>Báo cáo</a><a class="nav-link" href="10-tro-ly-ai-tin-tuc-light-desktop.html"><span class="nav-glyph" aria-hidden="true">AI</span>Trợ lý AI</a><div class="group-label">Tài khoản</div><a class="nav-link" href="11-dang-nhap-light-desktop.html"><span class="nav-glyph" aria-hidden="true">DN</span>Đăng nhập</a></aside><nav class="bottomnav" aria-label="Điều hướng nhanh"><a href="01-tong-quan-light-desktop.html"><span class="nav-glyph" aria-hidden="true">TQ</span>Tổng quan</a><a href="03-bang-gia-theo-doi-light-desktop.html"><span class="nav-glyph" aria-hidden="true">BG</span>Bảng giá</a><a href="04-dat-giao-dich-light-desktop.html" aria-current="page"><span class="nav-glyph" aria-hidden="true">GD</span>Giao dịch</a><a href="07-canh-bao-thong-bao-light-desktop.html"><span class="nav-glyph" aria-hidden="true">CB</span>Cảnh báo</a><a href="10-tro-ly-ai-tin-tuc-light-desktop.html"><span class="nav-glyph" aria-hidden="true">AI</span>Trợ lý</a></nav>
 <main id="main" class="content">
-<div class="page-head"><div><h1>Đặt giao dịch</h1><div class="meta" style="margin-top:6px"><span>Sàn trước mã</span><span>Chốt 27/11/2026</span></div></div><div class="row"></div></div><div class="stack"><div class="grid-2"><section class="card modal"><div class="card-head"><h2>Thêm giao dịch</h2><span class="meta">Mẫu tạo giao dịch</span></div><div class="form-grid"><div class="field"><label for="fld6">Loại giao dịch</label><select id="fld6"><option selected>Mua</option><option>Bán</option><option>Nạp tiền</option><option>Rút tiền</option><option>Cổ tức tiền mặt</option><option>Cổ tức cổ phiếu</option><option>Đổi tiền</option><option>Phí</option></select></div><div class="field"><label for="date-input">Ngày giao dịch</label><input id="date-input" type="date" value="2026-11-26" aria-describedby="session-help"><span class="help" id="session-help">Phiên Mỹ (NASDAQ); mua/bán phải đúng phiên</span></div><div class="field"><label for="fld7">Sàn</label><select id="fld7" aria-describedby="hlp7" data-role="san"><option value="">Chọn sàn</option><option value="XSTC">XSTC · HOSE</option><option value="XNAS" selected>XNAS · NASDAQ</option></select><span class="help" id="hlp7">Chọn sàn trước, mã chỉ hiện theo sàn</span></div><div class="field"><label for="fld8">Mã</label><select id="fld8" data-role="ma"><option value="">Chọn mã của sàn</option><option value="AAPL" selected>AAPL · XNAS</option></select><span class="help" id="ma-help-set">Lưu theo asset_id, không theo ký hiệu</span><span class="help" id="ma-help-none" hidden>Chọn sàn trước để xem mã</span></div><div class="field"><label for="qty-input">Số lượng</label><input id="qty-input" type="text" inputmode="decimal" value="5" placeholder="cổ phần" aria-describedby="qty-help qty-err"><span class="help" id="qty-help">Chỉ cảnh báo lô, không chặn</span><span class="err-text" id="qty-err" hidden></span></div><div class="field"><label for="px-input">Giá (<span data-role="px-unit">USD</span>)</label><input id="px-input" type="text" inputmode="decimal" data-role="px" value="104,00" aria-describedby="px-help px-hint px-err"><span class="help" id="px-help">USD / cổ phần · sàn NASDAQ</span><span class="err-text" id="px-err" hidden></span><span class="help" id="px-hint">1.500 USD được hiểu là 1,5 USD. Một nghìn năm trăm USD nhập 1500 hoặc 1.500,00.</span></div><div class="field"><div class="label">Phí dự kiến</div><div class="mono" id="fee-out">1,00 USD</div><span class="help">Theo biểu phí sàn, tối thiểu theo đơn vị tiền của sàn</span></div><div class="field"><div class="label">Thuế dự kiến</div><div class="mono" id="tax-out">0,00 USD</div><span class="help">Theo biểu thuế</span></div><div class="full" id="lot-warn"><div class="banner warn" role="status"><span class="glyph">!</span><div>Số lượng <span data-role="lot-qty">5</span> chưa đủ lô 100 của sàn này. Lệnh vẫn được ghi.</div></div></div></div><div class="modal-foot" style="margin-top:16px"><button type="button" class="btn ghost">Hủy</button><button type="button" class="btn primary">Lưu giao dịch</button></div></section><div class="stack"><section class="card"><div class="card-head"><h2>Đổi tiền (fx_exchange)</h2><span class="meta">Đổi tiền nằm trong danh mục đa tiền</span></div><div class="form-grid"><div class="field"><label for="fld1">Tiền nguồn</label><select id="fld1" aria-describedby="hlp1"><option selected>USD</option><option>VND</option></select><span class="help" id="hlp1">Tiền trừ đi: số tiền + phí</span></div><div class="field"><label for="fld2">Tiền đích</label><select id="fld2" aria-describedby="hlp2"><option selected>VND</option><option>USD</option></select><span class="help" id="hlp2">Khác tiền nguồn</span></div><div class="field"><label for="fld3">Tỷ giá</label><input id="fld3" aria-describedby="hlp3" type="text" value="25400" placeholder="VND cho 1 USD"><span class="help" id="hlp3">VND → USD chia; USD → VND nhân</span></div><div class="field"><label for="fld4">Số tiền nguồn</label><input id="fld4" aria-describedby="hlp4" type="text" value="50.00" placeholder="USD"><span class="help" id="hlp4">Đơn vị theo tiền nguồn; USD: 2 chữ số lẻ</span></div><div class="field"><label for="fld5">Phí (tiền nguồn)</label><input id="fld5" aria-describedby="hlp5" type="text" value="0.50" placeholder="USD"><span class="help" id="hlp5">Đơn vị USD (tiền nguồn); không âm</span></div><div class="field"><div class="label">Tiền đích dự kiến</div><div class="mono">1.270.000 ₫</div><span class="help">Làm tròn một lần, VND 0 lẻ, USD 2 lẻ</span></div></div></section></div></div><section class="card"><div class="card-head"><h2>Tình huống minh họa · lệnh AAPL · XNAS 5 cổ phần</h2><span class="meta">HTTP 409 · mẫu cho TV3 đối chiếu MT-06-10</span></div><div class="stack"><div class="banner err" role="status"><span class="glyph">×</span><div><strong>409 insufficient_cash · Số dư tiền mặt không đủ.</strong> Thiếu 504,00 USD cho lệnh mua AAPL · XNAS. Dòng ngày 14/10/2026 (giao dịch #tx-0182, thứ tự 7) bị âm nếu ghi lệnh này. Gắn vào ô <strong>Số lượng</strong> (details[0].field = quantity; lệnh mua thiếu tiền theo ví dụ hợp đồng).</div></div><div class="banner err" role="status"><span class="glyph">×</span><div><strong>409 insufficient_cash · Đổi tiền thiếu tiền nguồn.</strong> Thiếu 120,00 USD cho lệnh đổi tiền USD → VND. Gắn vào ô <strong>Số tiền nguồn</strong> (details[0].field = amount; theo ví dụ rút tiền của hợp đồng).</div></div><div class="banner neutral" role="status"><span class="glyph">i</span><div><strong>Phản hồi thiếu đơn vị tiền</strong> (runtime v1): hiện thông báo chung “Số dư tiền mặt không đủ cho lệnh này.”, không đoán số tiền.</div></div><div class="banner err" role="status"><span class="glyph">×</span><div><strong>409 insufficient_quantity · Số lượng không đủ.</strong> Thiếu 10 cổ phần AAPL cho lệnh bán. Không có đơn vị tiền.</div></div><p class="small muted">Khối này chỉ minh họa cách hiển thị lỗi POST /api/v1/portfolios/{portfolio_id}/transactions khi thiếu số dư (MT-06-10). Lệnh đang nhập ở trên không mang cảnh báo này; nó chỉ xuất hiện sau khi máy chủ trả lỗi.</p></div></section><section class="card span-2"><div class="card-head"><h2>Trạng thái</h2><span class="meta">Đang tải · rỗng · lỗi · thiếu dữ liệu · quyền · hạn mức</span></div><div class="grid-states"><div class="state" data-state="loading"><div class="state-title"><span aria-hidden="true">◌</span>Đang tải mã theo sàn</div><div class="state-body"><div class="skeleton w60"></div></div><div class="state-code">GET assets?exchange · đang chờ</div></div><div class="state" data-state="empty"><div class="state-title"><span aria-hidden="true">○</span>Chưa chọn sàn</div><div class="state-body">Chọn sàn để xem danh sách mã.</div><div class="state-code">exchange = null</div></div><div class="state" data-state="error"><div class="state-title"><span aria-hidden="true">!</span>Mã trùng nhiều sàn</div><div class="state-body">Mã có ở nhiều sàn, hãy chọn sàn trước.</div><div class="state-code">HTTP 422 · ambiguous_symbol</div></div><div class="state" data-state="missing"><div class="state-title"><span aria-hidden="true">—</span>Không tải được danh mục mã</div><div class="state-body">Giữ lựa chọn đã nhập, thử lại sau.</div><div class="state-code">HTTP 503</div><div><button type="button" class="btn sm">Thử lại</button></div></div></div></section></div>
+<div class="page-head"><div><h1>Đặt giao dịch</h1><div class="meta" style="margin-top:6px"><span>Sàn trước mã</span><span>Chốt 27/11/2026</span></div></div><div class="row"></div></div><div class="stack"><div class="grid-2"><section class="card modal"><div class="card-head"><h2>Thêm giao dịch</h2><span class="meta">Mẫu tạo giao dịch</span></div><div class="form-grid"><div class="field"><label for="fld3">Loại giao dịch</label><select id="fld3"><option selected>Mua</option><option>Bán</option><option>Nạp tiền</option><option>Rút tiền</option><option>Cổ tức tiền mặt</option><option>Cổ tức cổ phiếu</option><option>Đổi tiền</option><option>Phí</option></select></div><div class="field"><label for="date-input">Ngày giao dịch</label><input id="date-input" type="date" value="2026-11-26" aria-describedby="session-help"><span class="help" id="session-help">Phiên Mỹ (NASDAQ); mua/bán phải đúng phiên</span></div><div class="field"><label for="fld4">Sàn</label><select id="fld4" aria-describedby="hlp4" data-role="san"><option value="">Chọn sàn</option><option value="XSTC">XSTC · HOSE</option><option value="XNAS" selected>XNAS · NASDAQ</option></select><span class="help" id="hlp4">Chọn sàn trước, mã chỉ hiện theo sàn</span></div><div class="field"><label for="fld5">Mã</label><select id="fld5" data-role="ma"><option value="">Chọn mã của sàn</option><option value="AAPL" selected>AAPL · XNAS</option></select><span class="help" id="ma-help-set">Lưu theo asset_id, không theo ký hiệu</span><span class="help" id="ma-help-none" hidden>Chọn sàn trước để xem mã</span></div><div class="field"><label for="qty-input">Số lượng</label><input id="qty-input" type="text" inputmode="decimal" value="5" placeholder="cổ phần" aria-describedby="qty-help qty-prev qty-err"><span class="help" id="qty-help">Chỉ cảnh báo lô, không chặn. Dấu phẩy cho phần lẻ, tối đa 6 chữ số lẻ</span><span class="help" id="qty-prev" hidden></span><span class="err-text" id="qty-err" hidden></span></div><div class="field"><label for="px-input">Giá (<span data-role="px-unit">USD</span>)</label><input id="px-input" type="text" inputmode="decimal" data-role="px" value="104,00" aria-describedby="px-help px-prev px-err"><span class="help" id="px-help">USD / cổ phần · sàn NASDAQ</span><span class="help" id="px-prev" hidden></span><span class="err-text" id="px-err" hidden></span></div><div class="field"><div class="label">Phí dự kiến</div><div class="mono" id="fee-out">1,00 USD</div><span class="help">Theo biểu phí sàn, tối thiểu theo đơn vị tiền của sàn</span></div><div class="field"><div class="label">Thuế dự kiến</div><div class="mono" id="tax-out">0,00 USD</div><span class="help">Theo biểu thuế</span></div><div class="full" id="lot-warn"><div class="banner warn" role="status"><span class="glyph">!</span><div>Số lượng <span data-role="lot-qty">5</span> chưa đủ lô 100 của sàn này. Lệnh vẫn được ghi.</div></div></div></div><div class="modal-foot" style="margin-top:16px"><button type="button" class="btn ghost">Hủy</button><button type="button" class="btn primary">Lưu giao dịch</button></div></section><div class="stack"><section class="card"><div class="card-head"><h2>Đổi tiền (fx_exchange)</h2><span class="meta">Đổi tiền nằm trong danh mục đa tiền</span></div><div class="form-grid"><div class="field"><label for="fld1">Tiền nguồn</label><select id="fld1" aria-describedby="hlp1"><option selected>USD</option><option>VND</option></select><span class="help" id="hlp1">Tiền trừ đi: số tiền + phí</span></div><div class="field"><label for="fld2">Tiền đích</label><select id="fld2" aria-describedby="hlp2"><option selected>VND</option><option>USD</option></select><span class="help" id="hlp2">Khác tiền nguồn</span></div><div class="field"><label for="fx-rate-input">Tỷ giá</label><input id="fx-rate-input" type="text" inputmode="decimal" value="25.400" aria-describedby="fx-rate-help fx-rate-prev fx-rate-err"><span class="help" id="fx-rate-help">VND cho 1 USD. VND → USD chia; USD → VND nhân</span><span class="help" id="fx-rate-prev" hidden></span><span class="err-text" id="fx-rate-err" hidden></span></div><div class="field"><label for="fx-amt-input">Số tiền nguồn</label><input id="fx-amt-input" type="text" inputmode="decimal" value="50,00" aria-describedby="fx-amt-help fx-amt-prev fx-amt-err"><span class="help" id="fx-amt-help">Đơn vị theo tiền nguồn; USD tối đa 2 chữ số lẻ</span><span class="help" id="fx-amt-prev" hidden></span><span class="err-text" id="fx-amt-err" hidden></span></div><div class="field"><label for="fx-fee-input">Phí (tiền nguồn)</label><input id="fx-fee-input" type="text" inputmode="decimal" value="0,50" aria-describedby="fx-fee-help fx-fee-prev fx-fee-err"><span class="help" id="fx-fee-help">Đơn vị USD (tiền nguồn); không âm</span><span class="help" id="fx-fee-prev" hidden></span><span class="err-text" id="fx-fee-err" hidden></span></div><div class="field"><div class="label">Tiền đích dự kiến</div><div class="mono" id="fx-target">1.270.000 ₫</div><span class="help">Làm tròn một lần, VND 0 lẻ, USD 2 lẻ</span></div></div></section></div></div><section class="card"><div class="card-head"><h2>Tình huống minh họa · lệnh AAPL · XNAS 5 cổ phần</h2><span class="meta">HTTP 409 · mẫu cho TV3 đối chiếu MT-06-10</span></div><div class="stack"><div class="banner err" role="status"><span class="glyph">×</span><div><strong>409 insufficient_cash · Số dư tiền mặt không đủ.</strong> Thiếu 504,00 USD cho lệnh mua AAPL · XNAS. Dòng ngày 14/10/2026 (giao dịch #tx-0182, thứ tự 7) bị âm nếu ghi lệnh này. Gắn vào ô <strong>Số lượng</strong> (details[0].field = quantity; lệnh mua thiếu tiền theo ví dụ hợp đồng).</div></div><div class="banner err" role="status"><span class="glyph">×</span><div><strong>409 insufficient_cash · Đổi tiền thiếu tiền nguồn.</strong> Thiếu 120,00 USD cho lệnh đổi tiền USD → VND. Gắn vào ô <strong>Số tiền nguồn</strong> (details[0].field = amount; theo ví dụ rút tiền của hợp đồng).</div></div><div class="banner neutral" role="status"><span class="glyph">i</span><div><strong>Phản hồi thiếu đơn vị tiền</strong> (runtime v1): hiện thông báo chung “Số dư tiền mặt không đủ cho lệnh này.”, không đoán số tiền.</div></div><div class="banner err" role="status"><span class="glyph">×</span><div><strong>409 insufficient_quantity · Số lượng không đủ.</strong> Thiếu 10 cổ phần AAPL cho lệnh bán. Không có đơn vị tiền.</div></div><p class="small muted">Khối này chỉ minh họa cách hiển thị lỗi POST /api/v1/portfolios/{portfolio_id}/transactions khi thiếu số dư (MT-06-10). Lệnh đang nhập ở trên không mang cảnh báo này; nó chỉ xuất hiện sau khi máy chủ trả lỗi.</p></div></section><section class="card span-2"><div class="card-head"><h2>Trạng thái</h2><span class="meta">Đang tải · rỗng · lỗi · thiếu dữ liệu · quyền · hạn mức</span></div><div class="grid-states"><div class="state" data-state="loading"><div class="state-title"><span aria-hidden="true">◌</span>Đang tải mã theo sàn</div><div class="state-body"><div class="skeleton w60"></div></div><div class="state-code">GET assets?exchange · đang chờ</div></div><div class="state" data-state="empty"><div class="state-title"><span aria-hidden="true">○</span>Chưa chọn sàn</div><div class="state-body">Chọn sàn để xem danh sách mã.</div><div class="state-code">exchange = null</div></div><div class="state" data-state="error"><div class="state-title"><span aria-hidden="true">!</span>Mã trùng nhiều sàn</div><div class="state-body">Mã có ở nhiều sàn, hãy chọn sàn trước.</div><div class="state-code">HTTP 422 · ambiguous_symbol</div></div><div class="state" data-state="missing"><div class="state-title"><span aria-hidden="true">—</span>Không tải được danh mục mã</div><div class="state-body">Giữ lựa chọn đã nhập, thử lại sau.</div><div class="state-code">HTTP 503</div><div><button type="button" class="btn sm">Thử lại</button></div></div></div></section></div>
 </main>
 </div>
 </div>
@@ -31,7 +31,16 @@
   var pxErr = document.getElementById('px-err');
   var pxUnit = document.querySelector('[data-role="px-unit"]');
   var pxHelp = document.getElementById('px-help');
-  var pxHint = document.getElementById('px-hint');
+  var pxPrev = document.getElementById('px-prev');
+  var qtyPrev = document.getElementById('qty-prev');
+  var fxAmt = document.getElementById('fx-amt-input');
+  var fxAmtErr = document.getElementById('fx-amt-err');
+  var fxAmtPrev = document.getElementById('fx-amt-prev');
+  var fxFee = document.getElementById('fx-fee-input');
+  var fxFeeErr = document.getElementById('fx-fee-err');
+  var fxRate = document.getElementById('fx-rate-input');
+  var fxRateErr = document.getElementById('fx-rate-err');
+  var fxTarget = document.getElementById('fx-target');
   var sessHelp = document.getElementById('session-help');
   var lotWarn = document.getElementById('lot-warn');
   var lotQty = document.querySelector('[data-role="lot-qty"]');
@@ -55,48 +64,50 @@
   }
   function money(v, cur) { return fmt(v, dpOf(cur)) + (cur === 'VND' ? ' ₫' : ' USD'); }
   function roundTo(v, cur) { var k = cur === 'VND' ? 1 : 100; return Math.round(v * k) / k; }
-  // Giá USD: tối đa 4 chữ số thập phân, dấu thập phân "," hoặc "."; giá VND: số nguyên, có thể có dấu chấm nghìn.
+  // Quy ước vi-VN (LĐ-UI-08) cho mọi ô số: "." là nhóm nghìn, "," là phần thập phân.
+  // dp là số chữ số lẻ tối đa của trường; allowZero cho phép 0 (phí).
+  var GROUP_MSG = 'Dùng dấu phẩy cho phần thập phân, ví dụ 1,5';
+  function parseVi(text, dp, label, allowZero) {
+    var s = String(text).trim();
+    var low = label.charAt(0).toLowerCase() + label.slice(1);
+    if (s === '') return { ok: false, msg: 'Nhập ' + low };
+    if (s.charAt(0) === '-') return { ok: false, msg: label + ' không được âm' };
+    if (!/^[0-9.,]+$/.test(s)) return { ok: false, msg: label + ' chỉ gồm chữ số, dấu chấm nhóm nghìn và dấu phẩy' };
+    var parts = s.split(',');
+    if (parts.length > 2) return { ok: false, msg: 'Chỉ dùng một dấu phẩy thập phân' };
+    var ip = parts[0];
+    var dec = parts.length === 2 ? parts[1] : '';
+    if (ip.indexOf('.') >= 0 && !/^\d{1,3}(\.\d{3})+$/.test(ip)) return { ok: false, msg: GROUP_MSG };
+    if (dec.indexOf('.') >= 0) return { ok: false, msg: GROUP_MSG };
+    var digits = ip.replace(/\./g, '');
+    if (digits === '') return { ok: false, msg: 'Thêm chữ số trước dấu phẩy, ví dụ 0,5' };
+    if (digits.length > 12) return { ok: false, msg: label + ' tối đa 12 chữ số phần nguyên' };
+    if (parts.length === 2 && dec === '') return { ok: false, msg: 'Nhập chữ số sau dấu phẩy hoặc bỏ dấu' };
+    if (dec.length > dp) return { ok: false, msg: dp === 0 ? label + ' là số nguyên' : label + ' tối đa ' + dp + ' chữ số lẻ' };
+    var v = Number(digits + (dec ? '.' + dec : ''));
+    if (v === 0 && !allowZero) return { ok: false, msg: label + ' phải lớn hơn 0' };
+    return { ok: true, value: v };
+  }
+  // Số chữ số lẻ theo tiền: VND 0 lẻ; USD giá tối đa 4 lẻ, hiển thị tối thiểu 2 lẻ.
+  function priceDp(cur) { return cur === 'VND' ? { max: 0, min: 0, dp: 0 } : { max: 4, min: 2, dp: 4 }; }
   function parsePrice(text, cur) {
-    var s = String(text).trim();
-    if (s === '') return { ok: false, msg: 'Nhập giá để tính phí và thuế' };
-    if (s.charAt(0) === '-') return { ok: false, msg: 'Giá không được âm' };
-    if (cur === 'VND') {
-      if (!/^\d{1,3}(\.\d{3})+$|^\d+$/.test(s)) return { ok: false, msg: 'Giá VND là số nguyên, ví dụ 94.500' };
-      var v = Number(s.replace(/\./g, ''));
-      return v > 0 ? { ok: true, value: v } : { ok: false, msg: 'Giá phải lớn hơn 0' };
-    }
-    // USD: "," hoặc "." là dấu thập phân (tối đa 4 chữ số); "1.500" là 1,5 USD; "1.500,00" là 1500 USD.
-    var u;
-    if (/^\d{1,3}(\.\d{3})+,\d{1,4}$/.test(s)) u = Number(s.replace(/\./g, '').replace(',', '.'));
-    else if (/^\d{1,12},\d{1,4}$/.test(s)) u = Number(s.replace(',', '.'));
-    else if (/^\d{1,12}(\.\d{1,4})?$/.test(s)) u = Number(s);
-    else return { ok: false, msg: 'Giá USD tối đa 4 chữ số thập phân, ví dụ 104,125' };
-    return u > 0 ? { ok: true, value: u } : { ok: false, msg: 'Giá phải lớn hơn 0' };
+    return parseVi(text, priceDp(cur).dp, cur === 'VND' ? 'Giá VND' : 'Giá USD', false);
   }
-
-  // Khi rời ô giá USD: hiện dấu phẩy thập phân rõ ràng, không nhóm nghìn (1.500 → 1,500; 1.500,00 → 1500,00).
-  function displayPrice(text) {
-    var s = String(text).trim();
-    if (/^\d{1,3}(\.\d{3})+,\d{1,4}$/.test(s)) return s.replace(/\./g, '');
-    return s.replace('.', ',');
+  // Hiển thị theo trường: nhóm nghìn bằng dấu chấm, phần lẻ bằng dấu phẩy, từ minDp đến maxDp chữ số lẻ.
+  function fmtMin(v, maxDp, minDp) {
+    var p = v.toFixed(maxDp).split('.');
+    var dec = p[1] || '';
+    while (dec.length > minDp && dec.charAt(dec.length - 1) === '0') dec = dec.slice(0, -1);
+    p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return dec.length ? p[0] + ',' + dec : p[0];
   }
-  // Số lượng theo hợp đồng (quantity): số dương, phần nguyên tối đa 12 chữ số, tối đa 6 chữ số thập phân.
-  // Chấp nhận "," hoặc "." làm dấu thập phân.
-  function parseQty(text) {
-    var s = String(text).trim();
-    if (s === '') return { ok: false, msg: 'Nhập số lượng' };
-    if (s.charAt(0) === '-') return { ok: false, msg: 'Số lượng không được âm' };
-    if (!/^[0-9.,]+$/.test(s)) return { ok: false, msg: 'Số lượng chỉ gồm chữ số và dấu thập phân, ví dụ 1,5' };
-    var t = s.replace(',', '.');
-    var parts = t.split('.');
-    if (parts.length > 2) return { ok: false, msg: 'Số lượng chỉ có một dấu thập phân' };
-    if (parts[0] === '') return { ok: false, msg: 'Thêm chữ số trước dấu thập phân, ví dụ 0,5' };
-    if (parts[0].length > 12) return { ok: false, msg: 'Số lượng tối đa 12 chữ số phần nguyên' };
-    if (parts.length === 2 && parts[1] === '') return { ok: false, msg: 'Nhập chữ số sau dấu thập phân hoặc bỏ dấu' };
-    if (parts.length === 2 && parts[1].length > 6) return { ok: false, msg: 'Số lượng tối đa 6 chữ số thập phân' };
-    var n = Number(t);
-    return n > 0 ? { ok: true, value: n } : { ok: false, msg: 'Số lượng phải lớn hơn 0' };
+  // Dòng xem trước dưới ô: số được hiển thị là đúng số dùng để tính phí và thuế.
+  function setPrev(el, text) {
+    el.textContent = text;
+    el.hidden = !text;
   }
+  // Số lượng theo hợp đồng (quantity): số dương, phần nguyên tối đa 12 chữ số, tối đa 6 chữ số lẻ (vi-VN).
+  function parseQty(text) { return parseVi(text, 6, 'Số lượng', false); }
   // Thông báo lỗi nằm ngay cạnh ô nhập; ô sai có aria-invalid để đọc màn hình báo đúng.
   function setErr(el, input, msg) {
     if (msg) {
@@ -122,24 +133,26 @@
     sessHelp.textContent = EX[san.value] ? EX[san.value].session : 'Chọn sàn để xác định phiên giao dịch';
     var q = parseQty(qty.value);
     setErr(qtyErr, qty, q.ok ? '' : q.msg);
+    setPrev(qtyPrev, q.ok ? 'Xem trước: ' + fmtMin(q.value, 6, 0) + ' cổ phần · số dùng để tính phí và thuế' : '');
     lotWarn.hidden = !(q.ok && q.value % 100 !== 0);
     if (lotQty) lotQty.textContent = qty.value.trim();
     if (!a) {
       pxHelp.textContent = 'Chọn mã để xem giá';
       px.placeholder = 'Chọn mã trước';
-      pxHint.hidden = true;
       setErr(pxErr, px, '');
+      setPrev(pxPrev, '');
       feeOut.textContent = '—';
       taxOut.textContent = '—';
       return;
     }
-    pxHint.hidden = cur !== 'USD';
+    var pd = priceDp(cur);
     pxHelp.textContent = cur + ' / cổ phần · sàn ' + EX[a.exchange].name
-      + (cur === 'USD' ? ' · tối đa 4 chữ số thập phân' : ' · số nguyên');
+      + (cur === 'USD' ? ' · dấu phẩy thập phân, tối đa 4 chữ số lẻ' : ' · số nguyên');
     if (a.price === null) {
       px.value = '';
       px.placeholder = 'Chưa có giá mô phỏng';
       setErr(pxErr, px, '');
+      setPrev(pxPrev, '');
       feeOut.textContent = '—';
       taxOut.textContent = '—';
       return;
@@ -147,6 +160,7 @@
     px.placeholder = '';
     var p = parsePrice(px.value, cur);
     setErr(pxErr, px, p.ok ? '' : p.msg);
+    setPrev(pxPrev, p.ok ? 'Xem trước: ' + fmtMin(p.value, pd.max, pd.min) + ' ' + cur + ' / cổ phần · số dùng để tính phí và thuế' : '');
     if (!p.ok || !q.ok) {
       feeOut.textContent = '—';
       taxOut.textContent = '—';
@@ -161,8 +175,12 @@
   // Đổi mã: điền giá của đúng mã đó từ fixture (không giữ giá của mã cũ).
   function fillPrice() {
     var a = AS[ma.value];
-    if (a && a.price !== null) px.value = fmt(Number(a.price), dpOf(EX[a.exchange].currency));
-    else px.value = '';
+    if (a && a.price !== null) {
+      var pd = priceDp(EX[a.exchange].currency);
+      px.value = fmtMin(Number(a.price), pd.max, pd.min);
+    } else {
+      px.value = '';
+    }
     refresh();
   }
 
@@ -183,19 +201,59 @@
     if (helpNone) helpNone.hidden = !!ex;
     fillPrice();
   }
+  // Đổi tiền: số tiền, phí và tỷ giá theo vi-VN; tiền đích tính từ đúng các số đã hợp lệ (USD → VND, nhân).
+  function refreshFx() {
+    var a = parseVi(fxAmt.value, 2, 'Số tiền nguồn', false);
+    setErr(fxAmtErr, fxAmt, a.ok ? '' : a.msg);
+    setPrev(fxAmtPrev, a.ok ? 'Xem trước: ' + fmtMin(a.value, 2, 2) + ' USD · số dùng để tính tiền đích' : '');
+    var f = parseVi(fxFee.value, 2, 'Phí', true);
+    setErr(fxFeeErr, fxFee, f.ok ? '' : f.msg);
+    var r = parseVi(fxRate.value, 8, 'Tỷ giá', false);
+    setErr(fxRateErr, fxRate, r.ok ? '' : r.msg);
+    fxTarget.textContent = a.ok && r.ok ? money(roundTo(a.value * r.value, 'VND'), 'VND') : '—';
+  }
+
   if (san && ma) {
     san.addEventListener('change', syncMa);
     ma.addEventListener('change', fillPrice);
     qty.addEventListener('input', refresh);
+    qty.addEventListener('blur', function () {
+      var q = parseQty(qty.value);
+      if (q.ok) qty.value = fmtMin(q.value, 6, 0);
+      refresh();
+    });
     px.addEventListener('input', refresh);
     px.addEventListener('blur', function () {
       var a = AS[ma.value];
-      if (!a) return;
-      var cur = EX[a.exchange].currency;
-      if (cur === 'USD' && parsePrice(px.value, cur).ok) px.value = displayPrice(px.value);
+      if (a) {
+        var cur = EX[a.exchange].currency;
+        var pd = priceDp(cur);
+        var p = parsePrice(px.value, cur);
+        if (p.ok) px.value = fmtMin(p.value, pd.max, pd.min);
+      }
       refresh();
     });
   }
+  fxAmt.addEventListener('input', refreshFx);
+  fxAmt.addEventListener('blur', function () {
+    var a = parseVi(fxAmt.value, 2, 'Số tiền nguồn', false);
+    if (a.ok) fxAmt.value = fmtMin(a.value, 2, 2);
+    refreshFx();
+  });
+  fxFee.addEventListener('input', refreshFx);
+  fxFee.addEventListener('blur', function () {
+    var f = parseVi(fxFee.value, 2, 'Phí', true);
+    if (f.ok) fxFee.value = fmtMin(f.value, 2, 2);
+    refreshFx();
+  });
+  fxRate.addEventListener('input', refreshFx);
+  fxRate.addEventListener('blur', function () {
+    var r = parseVi(fxRate.value, 8, 'Tỷ giá', false);
+    if (r.ok) fxRate.value = fmtMin(r.value, 8, 0);
+    refreshFx();
+  });
+  refresh();
+  refreshFx();
 
   document.querySelectorAll('[role="tablist"]').forEach(function (list) {
     var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]'));
