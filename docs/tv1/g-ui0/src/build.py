@@ -587,19 +587,37 @@ def body_04(ctx) -> str:
             select_kv([("", "Chọn mã của sàn")] + MA_BY_SAN["XNAS"], "AAPL", attrs=' data-role="ma"'),
             help_raw=MA_HELP,
         )
-        + field("Số lượng", text_input("5", "cổ phần"), "Chỉ cảnh báo lô, không chặn", error="Thiếu 504,00 USD cho lệnh mua này")
+        + field("Số lượng", text_input("5", "cổ phần"), "Chỉ cảnh báo lô, không chặn")
         + field("Giá", text_input("104.00", "USD / cổ phần"))
         + field("Phí dự kiến", '<div class="mono">1,00 USD</div>', "Theo biểu phí sàn")
         + field("Thuế dự kiến", '<div class="mono">0,00 USD</div>', "Theo biểu thuế")
         + '<div class="full">' + banner("warn", "!", "Số lượng 5 chưa đủ lô 100 của sàn này. Lệnh vẫn được ghi.") + "</div>"
-        + '<div class="full">' + banner("err", "×", "<strong>Số dư tiền mặt không đủ.</strong> Thiếu 504,00 USD. Dòng ngày 14/10/2026 (giao dịch #tx-0182, thứ tự 7) bị âm nếu ghi lệnh này.") + "</div>"
-        + '<div class="full">' + banner("neutral", "i", "<strong>Phản hồi thiếu đơn vị tiền</strong>: hiện thông báo chung “Số dư tiền mặt không đủ cho lệnh này.”") + "</div>"
         + "</div>"
         + '<div class="modal-foot" style="margin-top:16px">' + btn("Hủy", "ghost") + btn("Lưu giao dịch", "primary") + "</div>",
-        meta="Mẫu POST /api/v1/portfolios/{portfolio_id}/transactions · HTTP 409 khi thiếu số dư",
+        meta="Mẫu POST /api/v1/portfolios/{portfolio_id}/transactions",
         extra_class="modal",
     )
     grid = f'<div class="grid-2">{form}<div class="stack">{fx_block}</div></div>'
+    # Cảnh báo số dư là ví dụ của lệnh AAPL · XNAS, tách khỏi form để không gắn vào lệnh đang nhập.
+    example = card(
+        "Tình huống minh họa · lệnh AAPL · XNAS 5 cổ phần",
+        '<div class="stack">'
+        + banner(
+            "err",
+            "×",
+            "<strong>409 insufficient_cash · Số dư tiền mặt không đủ.</strong> Thiếu 504,00 USD cho lệnh mua AAPL · XNAS. "
+            "Dòng ngày 14/10/2026 (giao dịch #tx-0182, thứ tự 7) bị âm nếu ghi lệnh này.",
+        )
+        + banner(
+            "neutral",
+            "i",
+            "<strong>Phản hồi thiếu đơn vị tiền</strong> (runtime v1): hiện thông báo chung “Số dư tiền mặt không đủ cho lệnh này.”, không đoán số tiền.",
+        )
+        + '<p class="small muted">Khối này chỉ minh họa cách hiển thị lỗi POST /api/v1/portfolios/{portfolio_id}/transactions khi thiếu số dư (MT-06-10). '
+        "Lệnh đang nhập ở trên không mang cảnh báo này; nó chỉ xuất hiện sau khi máy chủ trả lỗi.</p>"
+        + "</div>",
+        meta="HTTP 409 · mẫu cho TV3 đối chiếu MT-06-10",
+    )
     states = gallery(
         [
             state("loading", "◌", "Đang tải mã theo sàn", skeleton(("w60",)), "GET assets?exchange · đang chờ"),
@@ -608,7 +626,7 @@ def body_04(ctx) -> str:
             state("missing", "—", "Không tải được danh mục mã", "Giữ lựa chọn đã nhập, thử lại sau.", "HTTP 503", btn("Thử lại", "sm")),
         ]
     )
-    return page_head("Đặt giao dịch", ["<span>Sàn trước mã</span>", "<span>Chốt " + esc(ASOF) + "</span>"]) + f'<div class="stack">{grid}{states}</div>'
+    return page_head("Đặt giao dịch", ["<span>Sàn trước mã</span>", "<span>Chốt " + esc(ASOF) + "</span>"]) + f'<div class="stack">{grid}{example}{states}</div>'
 
 
 def body_05(ctx) -> str:
