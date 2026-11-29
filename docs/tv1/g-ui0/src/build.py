@@ -17,6 +17,7 @@ import html
 import itertools
 import json
 import re
+import hashlib
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
@@ -46,8 +47,12 @@ def reset_ids() -> None:
 
 # ---------------------------------------------------------------- định dạng
 def css_version() -> str:
-    """Tham số phiên bản theo thời điểm sửa tệp CSS, để trình duyệt không dùng bản cũ."""
-    return str(int(max((SRC / "app.css").stat().st_mtime, (SRC / "tokens.css").stat().st_mtime)))
+    """Tham số phiên bản theo nội dung tệp CSS (SHA-256 rút gọn): không phụ thuộc thời gian sửa tệp,
+    nên hai lần sinh trên cùng nội dung cho cùng đầu ra từng byte (F-07)."""
+    h = hashlib.sha256()
+    for name in ("tokens.css", "app.css"):
+        h.update((SRC / name).read_bytes())
+    return h.hexdigest()[:12]
 
 
 def esc(value) -> str:
@@ -298,7 +303,7 @@ def switch(on: bool, label: str) -> str:
 def vn_ts(iso: str | None, tz: str = "Asia/Ho_Chi_Minh") -> str:
     """Thời điểm theo múi giờ hiển thị kèm độ lệch; None nghĩa là chưa ghi."""
     if iso is None:
-        return "Chưa ghi"
+        return '<span class="dash">—</span> Chưa ghi'
     dt = datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone(ZoneInfo(tz))
     off = dt.strftime("%z")
     return f"{dt:%d/%m/%Y %H:%M} (UTC{off[:3]}:{off[3:]})"
@@ -583,16 +588,34 @@ def asset_price_text(code: str) -> str:
     return fmt_dec(a["price"], 0 if cur == "VND" else 2)
 
 
+FX = ASSET_FIXTURE["fx_exchange_sample"]
+
+
+def fx_target(amount: str, rate: str, src: str, dst: str) -> Decimal:
+    """Tiền đích làm tròn một lần, ROUND_HALF_UP: VND 0 lẻ, USD 2 lẻ. USD → VND nhân; VND → USD chia (MT-06-09)."""
+    a, r = Decimal(amount), Decimal(rate)
+    raw = a * r if (src == "USD" and dst == "VND") else a / r
+    places = 0 if dst == "VND" else 2
+    return raw.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
+
+
+def fx_target_text() -> str:
+    target = fx_target(FX["amount"], FX["fx_rate"], FX["fx_from"], FX["fx_to"])
+    return vnd(target) if FX["fx_to"] == "VND" else usd(target)
+
+
 def body_04(ctx) -> str:
     fx_block = card(
         "Đổi tiền (fx_exchange)",
         '<div class="form-grid">'
         + field("Tiền nguồn", select(["USD", "VND"]), "Tiền trừ đi: số tiền + phí")
         + field("Tiền đích", select(["VND", "USD"]), "Khác tiền nguồn")
-        + field("Tỷ giá", text_input("25400", "VND cho 1 USD"), "VND → USD chia; USD → VND nhân")
-        + field("Số tiền nguồn", text_input("50.00", "USD"), "USD: 2 chữ số lẻ")
-        + field("Phí (tiền nguồn)", text_input("0.50", "USD"), "Không âm")
-        + field("Tiền đích dự kiến", '<div class="mono">1.270.000 ₫</div>', "Làm tròn một lần, VND 0 lẻ")
+        + field("Tỷ giá", text_input(FX["fx_rate"], "VND cho 1 USD"), "VND → USD chia; USD → VND nhân")
+        + field("Số tiền nguồn", text_input(FX["amount"], FX["fx_from"]), "Đơn vị theo tiền nguồn; USD: 2 chữ số lẻ")
+        + field("Phí (tiền nguồn)", text_input(FX["fee"], FX["fx_from"]), f"Đơn vị {FX['fx_from']} (tiền nguồn); không âm")
+        + '<div class="field"><div class="label">Tiền đích dự kiến</div>'
+        + f'<div class="mono">{esc(fx_target_text())}</div>'
+        + '<span class="help">Làm tròn một lần, VND 0 lẻ, USD 2 lẻ</span></div>'
         + "</div>",
         meta="Đổi tiền nằm trong danh mục đa tiền",
     )
@@ -614,22 +637,26 @@ def body_04(ctx) -> str:
             help_raw=MA_HELP,
         )
         + '<div class="field"><label for="qty-input">Số lượng</label>'
-        + f'<input id="qty-input" type="text" value="{esc(QTY)}" placeholder="cổ phần" aria-describedby="qty-help">'
-        + '<span class="help" id="qty-help">Chỉ cảnh báo lô, không chặn</span></div>'
+        + f'<input id="qty-input" type="text" inputmode="numeric" value="{esc(QTY)}" placeholder="cổ phần" aria-describedby="qty-help qty-err">'
+        + '<span class="help" id="qty-help">Chỉ cảnh báo lô, không chặn</span>'
+        + '<span class="err-text" id="qty-err" hidden></span></div>'
         + '<div class="field"><label for="px-input">Giá (<span data-role="px-unit">'
         + esc(EXCHANGES[DEFAULT_SAN]["currency"])
         + '</span>)</label>'
-        + f'<input id="px-input" type="text" inputmode="decimal" data-role="px" value="{esc(asset_price_text(DEFAULT_MA))}" aria-describedby="px-help">'
+        + f'<input id="px-input" type="text" inputmode="decimal" data-role="px" value="{esc(asset_price_text(DEFAULT_MA))}" aria-describedby="px-help px-err">'
         + '<span class="help" id="px-help">'
         + esc(f"{EXCHANGES[DEFAULT_SAN]['currency']} / cổ phần · sàn {EXCHANGES[DEFAULT_SAN]['name']}")
-        + "</span></div>"
+        + "</span>"
+        + '<span class="err-text" id="px-err" hidden></span></div>'
         + '<div class="field"><div class="label">Phí dự kiến</div>'
         + f'<div class="mono" id="fee-out">{asset_amounts(DEFAULT_MA)[0]}</div>'
         + '<span class="help">Theo biểu phí sàn, tối thiểu theo đơn vị tiền của sàn</span></div>'
         + '<div class="field"><div class="label">Thuế dự kiến</div>'
         + f'<div class="mono" id="tax-out">{asset_amounts(DEFAULT_MA)[1]}</div>'
         + '<span class="help">Theo biểu thuế</span></div>'
-        + '<div class="full">' + banner("warn", "!", "Số lượng 5 chưa đủ lô 100 của sàn này. Lệnh vẫn được ghi.") + "</div>"
+        + '<div class="full" id="lot-warn">'
+        + banner("warn", "!", 'Số lượng <span data-role="lot-qty">' + esc(QTY) + '</span> chưa đủ lô 100 của sàn này. Lệnh vẫn được ghi.')
+        + "</div>"
         + "</div>"
         + '<div class="modal-foot" style="margin-top:16px">' + btn("Hủy", "ghost") + btn("Lưu giao dịch", "primary") + "</div>",
         meta="Mẫu tạo giao dịch",
@@ -651,6 +678,11 @@ def body_04(ctx) -> str:
             "i",
             "<strong>Phản hồi thiếu đơn vị tiền</strong> (runtime v1): hiện thông báo chung “Số dư tiền mặt không đủ cho lệnh này.”, không đoán số tiền.",
         )
+        + banner(
+            "err",
+            "×",
+            "<strong>409 insufficient_quantity · Số lượng không đủ.</strong> Thiếu 10 cổ phần AAPL cho lệnh bán. Không có đơn vị tiền.",
+        )
         + '<p class="small muted">Khối này chỉ minh họa cách hiển thị lỗi POST /api/v1/portfolios/{portfolio_id}/transactions khi thiếu số dư (MT-06-10). '
         "Lệnh đang nhập ở trên không mang cảnh báo này; nó chỉ xuất hiện sau khi máy chủ trả lỗi.</p>"
         + "</div>",
@@ -660,7 +692,7 @@ def body_04(ctx) -> str:
         [
             state("loading", "◌", "Đang tải mã theo sàn", skeleton(("w60",)), "GET assets?exchange · đang chờ"),
             state("empty", "○", "Chưa chọn sàn", "Chọn sàn để xem danh sách mã.", "exchange = null", None),
-            state("error", "!", "Mã trùng nhiều sàn", "Mã này có ở nhiều sàn; hãy chọn sàn trước.", "HTTP 422 · ambiguous_symbol"),
+            state("error", "!", "Mã trùng nhiều sàn", "Mã có ở nhiều sàn, hãy chọn sàn trước.", "HTTP 422 · ambiguous_symbol"),
             state("missing", "—", "Không tải được danh mục mã", "Giữ lựa chọn đã nhập, thử lại sau.", "HTTP 503", btn("Thử lại", "sm")),
         ]
     )
@@ -865,6 +897,16 @@ def body_07(ctx) -> str:
     return page_head("Cảnh báo và thông báo", meta_asof()) + f'<div class="stack">{grid}{states}</div>'
 
 
+PAPER = ASSET_FIXTURE["paper_session"]
+CUTOFF_HELP = "cutoff_rule: current_session trước 14:45; next_session từ 14:45 trở đi (schema đơn lệnh giấy, readOnly)"
+
+
+def paper_session_text() -> str:
+    """Phiên khớp lấy từ fixture (F-05): ngày phải là ngày giao dịch, không phải thứ Bảy hay Chủ nhật."""
+    d = datetime.fromisoformat(PAPER["date"]).date()
+    return f"Phiên {d:%d/%m/%Y} · close_time {PAPER['close_time']} ({PAPER['timezone']})"
+
+
 def body_08(ctx) -> str:
     group = card(
         "Nhóm lớp · FX-6",
@@ -880,11 +922,11 @@ def body_08(ctx) -> str:
         '<div class="form-grid">'
         + field("Mã", select(["VCB · XSTC", "FPT · XSTC"]))
         + field("Loại", select(["Mua", "Bán"]))
-        + field("Số lượng", text_input("150", "cổ phần"), "Lô 100. Sai lô chỉ cảnh báo", error="")
-        + field("Thời điểm khớp", '<div class="mono">Phiên 28/11/2026 · cutoff 14:45 (Asia/Ho_Chi_Minh)</div>', "Chờ bản vá cutoff trong hợp đồng")
+        + field("Số lượng", text_input("150", "cổ phần"), "Lô 100. Sai lô: lệnh được lưu ở trạng thái Từ chối, không khớp")
+        + field("Thời điểm khớp", '<div class="mono">' + esc(paper_session_text()) + "</div>", CUTOFF_HELP)
         + field("Phí dự kiến", '<div class="mono">45.000 ₫</div>', "Theo biểu phí")
         + field("Thuế dự kiến", '<div class="mono">0 ₫</div>', "Theo biểu thuế")
-        + '<div class="full">' + banner("warn", "!", "150 cổ phần không đủ lô 100 của sàn. Lệnh vẫn được gửi; sàn có thể từ chối khi khớp.") + "</div>"
+        + '<div class="full">' + banner("err", "×", "150 cổ phần không đủ lô 100. Lệnh được lưu với trạng thái Từ chối, reject_reason = invalid_lot_size, số lượng giữ nguyên 150.") + "</div>"
         + "</div>"
         + '<div class="row" style="margin-top:16px">' + btn("Đặt lệnh giấy", "primary") + "</div>",
     )
@@ -892,7 +934,7 @@ def body_08(ctx) -> str:
         ["Thời điểm", "Mã", "Loại", "Số lượng", "Trạng thái", "Lý do"],
         [
             ["27/11 14:44", "VCB", "Mua", "100", chip("Đã khớp", "ok"), "—"],
-            ["27/11 14:46", "FPT", "Mua", "100", chip("Chờ phiên sau", "outline"), "Sau cutoff 14:45"],
+            ["27/11 14:46", "FPT", "Mua", "100", chip("Chờ phiên sau", "outline"), "Từ 14:45: cutoff_rule = next_session"],
             ["26/11 10:20", "AAPL", "Mua", "5", chip("Từ chối", "err"), "Thiếu tiền giấy: 504,00 USD"],
         ],
         num=(3,),
@@ -912,7 +954,7 @@ def body_08(ctx) -> str:
         [
             state("empty", "○", "Chưa tham gia nhóm nào", "Nhập mã nhóm hoặc tạo nhóm mới để đặt lệnh giấy.", "paper-groups = []", btn("Tham gia bằng mã", "primary")),
             state("forbidden", "⊘", "Không tìm thấy nhóm", "Nhóm này không tồn tại hoặc bạn không phải thành viên.", "HTTP 404 · người ngoài nhóm"),
-            state("missing", "—", "Phiên đã đóng", "Lệnh sau cutoff sẽ khớp phiên sau.", "cutoff_rule = next_session"),
+            state("missing", "—", "Phiên đã đóng", "Lệnh đặt từ 14:45 trở đi (bằng hoặc sau cutoff) khớp phiên kế tiếp.", "cutoff_rule = next_session"),
             state("error", "!", "Không đủ tiền giấy", "Số dư tiền giấy không đủ cho lệnh này.", "HTTP 422 · insufficient_cash"),
         ]
     )
@@ -1074,10 +1116,14 @@ _SCRIPT = r"""
   var san = document.querySelector('select[data-role="san"]');
   var ma = document.querySelector('select[data-role="ma"]');
   var qty = document.getElementById('qty-input');
+  var qtyErr = document.getElementById('qty-err');
   var px = document.getElementById('px-input');
+  var pxErr = document.getElementById('px-err');
   var pxUnit = document.querySelector('[data-role="px-unit"]');
   var pxHelp = document.getElementById('px-help');
   var sessHelp = document.getElementById('session-help');
+  var lotWarn = document.getElementById('lot-warn');
+  var lotQty = document.querySelector('[data-role="lot-qty"]');
   var feeOut = document.getElementById('fee-out');
   var taxOut = document.getElementById('tax-out');
   var helpSet = document.getElementById('ma-help-set');
@@ -1098,51 +1144,82 @@ _SCRIPT = r"""
   }
   function money(v, cur) { return fmt(v, dpOf(cur)) + (cur === 'VND' ? ' ₫' : ' USD'); }
   function roundTo(v, cur) { var k = cur === 'VND' ? 1 : 100; return Math.round(v * k) / k; }
+  // Giá USD: tối đa 4 chữ số thập phân, dấu thập phân "," hoặc "."; giá VND: số nguyên, có thể có dấu chấm nghìn.
   function parsePrice(text, cur) {
-    var s = text.trim();
-    if (cur === 'VND' && /^(?:\d+|\d{1,3}(?:\.\d{3})+)$/.test(s)) {
-      return Number(s.replace(/\./g, ''));
+    var s = String(text).trim();
+    if (s === '') return { ok: false, msg: 'Nhập giá để tính phí và thuế' };
+    if (s.charAt(0) === '-') return { ok: false, msg: 'Giá không được âm' };
+    if (cur === 'VND') {
+      if (!/^\d{1,3}(\.\d{3})+$|^\d+$/.test(s)) return { ok: false, msg: 'Giá VND là số nguyên, ví dụ 94.500' };
+      var v = Number(s.replace(/\./g, ''));
+      return v > 0 ? { ok: true, value: v } : { ok: false, msg: 'Giá phải lớn hơn 0' };
     }
-    if (cur === 'USD' && /^(?:\d+|\d{1,3}(?:\.\d{3})+),\d{1,2}$/.test(s)) {
-      return Number(s.replace(/\./g, '').replace(',', '.'));
+    if (!/^\d+([.,]\d{1,4})?$/.test(s)) return { ok: false, msg: 'Giá USD tối đa 4 chữ số thập phân, ví dụ 104,125' };
+    var u = Number(s.replace(',', '.'));
+    return u > 0 ? { ok: true, value: u } : { ok: false, msg: 'Giá phải lớn hơn 0' };
+  }
+  function parseQty(text) {
+    var s = String(text).trim();
+    if (s === '') return { ok: false, msg: 'Nhập số lượng' };
+    if (s.charAt(0) === '-') return { ok: false, msg: 'Số lượng không được âm' };
+    if (!/^\d+$/.test(s)) return { ok: false, msg: 'Số lượng là số nguyên cổ phần, ví dụ 150' };
+    var n = Number(s);
+    return n > 0 ? { ok: true, value: n } : { ok: false, msg: 'Số lượng phải lớn hơn 0' };
+  }
+  // Thông báo lỗi nằm ngay cạnh ô nhập; ô sai có aria-invalid để đọc màn hình báo đúng.
+  function setErr(el, input, msg) {
+    if (msg) {
+      el.textContent = msg;
+      el.hidden = false;
+      input.classList.add('is-invalid');
+      input.setAttribute('aria-invalid', 'true');
+    } else {
+      el.textContent = '';
+      el.hidden = true;
+      input.classList.remove('is-invalid');
+      input.removeAttribute('aria-invalid');
     }
-    if (cur === 'USD' && /^\d+(?:\.\d{1,2})?$/.test(s)) {
-      return Number(s);
-    }
-    return NaN;
   }
 
-  // Làm mới nhãn đơn vị, gợi ý phiên, và phí/thuế dự kiến theo mã đang chọn.
+  // Làm mới nhãn đơn vị, gợi ý phiên, lỗi và phí/thuế dự kiến theo mã đang chọn.
+  // Phí và thuế dùng giá và số lượng đủ độ chính xác đã nhập; chỉ làm tròn khi hiển thị.
   function refresh() {
     var a = AS[ma.value];
     var sanCur = EX[san.value] ? EX[san.value].currency : '';
     var cur = a ? EX[a.exchange].currency : sanCur;
     if (pxUnit) pxUnit.textContent = cur || '—';
     sessHelp.textContent = EX[san.value] ? EX[san.value].session : 'Chọn sàn để xác định phiên giao dịch';
+    var q = parseQty(qty.value);
+    setErr(qtyErr, qty, q.ok ? '' : q.msg);
+    lotWarn.hidden = !(q.ok && q.value % 100 !== 0);
+    if (lotQty) lotQty.textContent = qty.value.trim();
     if (!a) {
       pxHelp.textContent = 'Chọn mã để xem giá';
       px.placeholder = 'Chọn mã trước';
+      setErr(pxErr, px, '');
       feeOut.textContent = '—';
       taxOut.textContent = '—';
       return;
     }
-    pxHelp.textContent = cur + ' / cổ phần · sàn ' + EX[a.exchange].name;
+    pxHelp.textContent = cur + ' / cổ phần · sàn ' + EX[a.exchange].name
+      + (cur === 'USD' ? ' · tối đa 4 chữ số thập phân' : ' · số nguyên');
     if (a.price === null) {
       px.value = '';
       px.placeholder = 'Chưa có giá mô phỏng';
+      setErr(pxErr, px, '');
       feeOut.textContent = '—';
       taxOut.textContent = '—';
       return;
     }
     px.placeholder = '';
     var p = parsePrice(px.value, cur);
-    if (!Number.isFinite(p) || p <= 0) {
+    setErr(pxErr, px, p.ok ? '' : p.msg);
+    if (!p.ok || !q.ok) {
       feeOut.textContent = '—';
       taxOut.textContent = '—';
       return;
     }
-    var q = parseFloat(String(qty.value).replace(',', '.')) || 0;
-    var gross = q * p;
+    var gross = q.value * p.value;
     var fee = Math.max(gross * Number(FEE.rate), Number(FEE.min[cur]));
     feeOut.textContent = money(roundTo(fee, cur), cur);
     taxOut.textContent = money(roundTo(gross * Number(a.tax_rate), cur), cur);

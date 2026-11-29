@@ -183,6 +183,50 @@ def check_index_and_components() -> list[str]:
     return issues
 
 
+def check_ticket_rules() -> list[str]:
+    """Kiểm tĩnh cho G-UI0-IMP-10: đổi tiền (F-04), phiên màn 08 (F-05), chuỗi thông báo (F-06)."""
+    from decimal import Decimal
+
+    from build import FX, PAPER, PROTO as P, fx_target, fx_target_text
+
+    issues: list[str] = []
+    # F-04 · MT-06-09 (kiểm tĩnh trong G-UI0; kiểm tương tác và API nằm ở T27/G-UI2).
+    if FX["fx_from"] == FX["fx_to"]:
+        issues.append("fx: tiền đích trùng tiền nguồn")
+    rate = Decimal(FX["fx_rate"])
+    if rate <= 0 or -rate.as_tuple().exponent > 8:
+        issues.append("fx: fx_rate phải dương, tối đa 8 chữ số thập phân")
+    if FX["fx_from"] == "USD" and -Decimal(FX["amount"]).as_tuple().exponent > 2:
+        issues.append("fx: số tiền USD tối đa 2 chữ số lẻ")
+    if fx_target("1000", "25400", "VND", "USD") != Decimal("0.04"):
+        issues.append("fx: làm tròn VND→USD sai (1000 / 25400 phải là 0,04 USD)")
+    if fx_target("50.00", "25400", "USD", "VND") != Decimal("1270000"):
+        issues.append("fx: làm tròn USD→VND sai (50 × 25400 phải là 1.270.000 VND)")
+    p04 =(P / "04-dat-giao-dich-dark-desktop.html").read_text(encoding="utf-8")
+    if fx_target_text() not in p04:
+        issues.append(f"fx: tiền đích hiển thị không khớp kết quả tính ({fx_target_text()})")
+    if 'Đơn vị ' + FX["fx_from"] + " (tiền nguồn)" not in p04:
+        issues.append("fx: phí không ghi đơn vị theo tiền nguồn")
+
+    # F-05 · màn 08: phiên khớp theo fixture, không rơi vào thứ Bảy hay Chủ nhật.
+    from datetime import date
+
+    d = date.fromisoformat(PAPER["date"])
+    if d.weekday() >= 5:
+        issues.append(f"màn 08: phiên {d:%d/%m/%Y} là cuối tuần")
+    p08 = (P / "08-giao-dich-giay-xep-hang-dark-desktop.html").read_text(encoding="utf-8")
+    if f"{d:%d/%m/%Y}" not in p08 or "28/11/2026" in p08:
+        issues.append("màn 08: ngày phiên không khớp fixture hoặc còn 28/11/2026")
+
+    # F-06 · chuỗi thông báo lệch ma trận hoặc hợp đồng đã sửa.
+    for stale in ("Lệnh vẫn được gửi", "Sai lô chỉ cảnh báo"):
+        if stale in p08:
+            issues.append(f"màn 08: còn chuỗi lệch hợp đồng “{stale}”")
+    if "Mã này có ở nhiều sàn" in p04:
+        issues.append("màn 04: chuỗi ambiguous_symbol chưa khớp ma trận")
+    return issues
+
+
 def main() -> int:
     # Console Windows có thể là cp1258 (không mã hóa được mọi ký tự tiếng Việt và ký hiệu ▲▼◆):
     # in UTF-8 để không lỗi UnicodeEncodeError khi chạy với cấu hình mặc định.
@@ -209,9 +253,11 @@ def main() -> int:
 
     print(f"Tương phản: {len(PAIRS) * 2 - len(failures)}/{len(PAIRS) * 2} đạt")
     print(f"Nguyên mẫu: {44 - len(proto_issues)}/44 tổ hợp đạt kiểm tra cấu trúc")
-    for item in failures + proto_issues + index_issues:
+    rule_issues = check_ticket_rules()
+    print(f"Quy tắc IMP-10: {'đạt' if not rule_issues else 'có mục không đạt'} (đổi tiền, phiên màn 08, chuỗi thông báo)")
+    for item in failures + proto_issues + index_issues + rule_issues:
         print("  KHÔNG ĐẠT:", item)
-    ok = not (failures or proto_issues or index_issues)
+    ok = not (failures or proto_issues or index_issues or rule_issues)
     print("KẾT QUẢ:", "ĐẠT" if ok else "KHÔNG ĐẠT")
     return 0 if ok else 1
 

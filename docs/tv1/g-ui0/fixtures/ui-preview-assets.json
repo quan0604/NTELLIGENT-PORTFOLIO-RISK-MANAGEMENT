@@ -4,13 +4,59 @@
   "price_source": "Bộ dữ liệu mẫu",
   "quantity": "5",
   "exchanges": {
-    "XSTC": {"name": "HOSE", "currency": "VND", "session": "Phiên HOSE; mua/bán phải đúng phiên"},
-    "XNAS": {"name": "NASDAQ", "currency": "USD", "session": "Phiên Mỹ (NASDAQ); mua/bán phải đúng phiên"}
+    "XSTC": {
+      "name": "HOSE",
+      "currency": "VND",
+      "session": "Phiên HOSE; mua/bán phải đúng phiên"
+    },
+    "XNAS": {
+      "name": "NASDAQ",
+      "currency": "USD",
+      "session": "Phiên Mỹ (NASDAQ); mua/bán phải đúng phiên"
+    }
   },
-  "fee": {"rate": "0.001", "min": {"VND": "1000", "USD": "1.00"}},
+  "fee": {
+    "rate": "0.001",
+    "min": {
+      "VND": "1000",
+      "USD": "1.00"
+    }
+  },
   "assets": [
-    {"code": "VCB", "name": "Vietcombank", "exchange": "XSTC", "price": "94500", "tax_rate": "0"},
-    {"code": "FPT", "name": "FPT", "exchange": "XSTC", "price": "121300", "tax_rate": "0"},
-    {"code": "AAPL", "name": "Apple Inc.", "exchange": "XNAS", "price": "104.00", "tax_rate": "0"}
-  ]
+    {
+      "code": "VCB",
+      "name": "Vietcombank",
+      "exchange": "XSTC",
+      "price": "94500",
+      "tax_rate": "0"
+    },
+    {
+      "code": "FPT",
+      "name": "FPT",
+      "exchange": "XSTC",
+      "price": "121300",
+      "tax_rate": "0"
+    },
+    {
+      "code": "AAPL",
+      "name": "Apple Inc.",
+      "exchange": "XNAS",
+      "price": "104.00",
+      "tax_rate": "0"
+    }
+  ],
+  "paper_session": {
+    "exchange": "XSTC",
+    "date": "2026-11-27",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "close_time": "14:45",
+    "note": "Phiên thứ Sáu theo lịch ngày chốt; thay phiên thứ Bảy 28/11/2026 của bản trước IMP-10 (F-05)."
+  },
+  "fx_exchange_sample": {
+    "fx_from": "USD",
+    "fx_to": "VND",
+    "fx_rate": "25400",
+    "amount": "50.00",
+    "fee": "0.50"
+  }
 }
