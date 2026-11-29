@@ -97,16 +97,16 @@ $env:WSLENV = if ($previousWslEnv) { "$previousWslEnv`:ADMIN_PASSWORD" } else { 
 $previousOutputEncoding = [Console]::OutputEncoding
 
 try {
-    Write-Output "== Bước 1/4: nạp danh mục tài sản (project $ProjectName) =="
+    Write-Output "== Bước 1/5: nạp danh mục tài sản (project $ProjectName) =="
     Invoke-ComposeRun "backend python -m app.cli seed-assets --file app/market_data/data/asset_catalog.json"
 
-    Write-Output "== Bước 2/4: nạp giá mẫu (--simulated) =="
+    Write-Output "== Bước 2/5: nạp giá mẫu (--simulated) =="
     Invoke-ComposeRun "backend python -m app.cli import-prices --file app/market_data/data/price_history_demo.csv --simulated"
 
-    Write-Output "== Bước 3/4: nạp lịch và biểu phí demo (seed-markets; lịch XNAS mô phỏng 2026-01-02..2027-12-31) =="
+    Write-Output "== Bước 3/5: nạp lịch và biểu phí demo (seed-markets; lịch XNAS mô phỏng 2026-01-02..2027-12-31) =="
     Invoke-ComposeRun "backend python -m app.cli seed-markets"
 
-    Write-Output "== Bước 4/4: tạo tài khoản quản trị viên =="
+    Write-Output "== Bước 4/5: tạo tài khoản quản trị viên =="
     [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
     if ($script:Engine -eq "windows") {
         # -e ADMIN_PASSWORD (chỉ tên biến) lấy giá trị từ môi trường của tiến trình này, không lộ trên dòng lệnh.
@@ -135,6 +135,9 @@ try {
             throw "Tạo tài khoản quản trị thất bại (mã $status)."
         }
     }
+
+    Write-Output "== Bước 5/5: seed bộ v2 (tỷ giá USD/VND, danh mục VN, danh mục đa tiền, nhóm lớp, quy tắc cảnh báo; idempotent) =="
+    Invoke-ComposeRun "backend python -m app.cli seed-demo-v2 --email $Email"
 
     Write-Output "Đã nạp dữ liệu demo."
 } finally {

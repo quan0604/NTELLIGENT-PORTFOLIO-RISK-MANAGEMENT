@@ -319,6 +319,180 @@ def build_report(
     return 0 if result["status"] == "done" else 1
 
 
+def seed_demo_v2(email: str) -> int:
+    """Seed bộ v2 cho bàn giao (idempotent): tỷ giá USD/VND, danh mục VN, danh mục đa tiền, nhóm lớp giấy, quy tắc cảnh báo.
+
+    Chạy lại không nhân đôi: danh mục/nhóm/quy tắc tìm theo tên hoặc khóa nghiệp vụ; tỷ giá dùng ON CONFLICT.
+    Mã thoát: 0 thành công, 2 cấu hình/đầu vào.
+    """
+    import hashlib
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy import text
+
+    from app.db.models import (
+        AlertRule,
+        Asset,
+        PaperGroup,
+        PaperGroupMember,
+        Portfolio,
+        PriceHistory,
+        Transaction,
+    )
+
+    try:
+        url = get_settings().require_database_url()
+    except ConfigurationError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    factory = session_factory_for(url)
+    now = datetime.now(UTC)
+    normalized = normalize_email(email)
+    first_day, last_day = date(2026, 10, 12), date(2026, 10, 23)
+    trade_day = date(2026, 10, 13)
+    fx_rate = 25400
+
+    with factory() as db:
+        user = db.scalar(select(User).where(func.lower(User.email) == normalized))
+        if user is None:
+            print(f"Không tìm thấy người dùng {normalized}. Chạy create-admin trước.", file=sys.stderr)
+            return 2
+        user_id = user.id
+
+        # Tỷ giá USD/VND cho cửa sổ demo (idempotent).
+        day = first_day
+        while day <= last_day:
+            db.execute(
+                text("INSERT INTO fx_rates (base, quote, rate_date, rate) VALUES ('USD','VND',:d,:r)"
+                     " ON CONFLICT DO NOTHING"),
+                {"d": day, "r": fx_rate},
+            )
+            day += timedelta(days=1)
+        db.commit()
+
+        def asset_id(symbol: str) -> int | None:
+            return db.scalar(select(Asset.id).where(Asset.symbol == symbol))
+
+        def close_on(symbol: str, day: date) -> object:
+            aid = asset_id(symbol)
+            if aid is None:
+                return None
+            return db.scalar(
+                select(PriceHistory.close).where(PriceHistory.asset_id == aid, PriceHistory.session_date == day)
+            ) or db.scalar(
+                select(PriceHistory.close).where(PriceHistory.asset_id == aid).order_by(PriceHistory.session_date).limit(1)
+            )
+
+        msa, aapl = asset_id("MSA"), asset_id("AAPL")
+        if msa is None or aapl is None:
+            print("Thiếu asset MSA/AAPL. Chạy seed-markets/seed-assets trước.", file=sys.stderr)
+            return 2
+        msa_price = close_on("MSA", trade_day)
+        if msa_price is None:
+            print("Thiếu giá MSA cho ngày demo.", file=sys.stderr)
+            return 2
+
+        def find_portfolio(name: str) -> Portfolio | None:
+            return db.scalar(
+                select(Portfolio).where(Portfolio.user_id == user_id, func.lower(Portfolio.name) == name.lower())
+            )
+
+        def make_portfolio(name: str, currency: str, txns: list[dict]) -> tuple[Portfolio, bool]:
+            existing = find_portfolio(name)
+            if existing is not None:
+                return existing, False
+            portfolio = Portfolio(
+                id=uuid.uuid4(), user_id=user_id, name=name, description="Seed v2 demo (idempotent)",
+                base_currency=currency, last_sequence=len(txns), kind="real", created_at=now, updated_at=now,
+            )
+            db.add(portfolio)
+            db.flush()
+            for seq, body in enumerate(txns, start=1):
+                db.add(Transaction(
+                    id=uuid.uuid4(), portfolio_id=portfolio.id, sequence=seq, trade_date=body["trade_date"],
+                    type=body["type"], asset_id=body.get("asset_id"), quantity=body.get("quantity"),
+                    price=body.get("price"), amount=body.get("amount"), fee=body.get("fee", 0),
+                    currency=body.get("currency", currency), fx_rate=body.get("fx_rate"),
+                    fx_to_currency=body.get("fx_to_currency"), fx_to_amount=body.get("fx_to_amount"),
+                    tax=0, created_by=user_id, source="manual",
+                ))
+            db.commit()
+            return portfolio, True
+
+        vn, vn_new = make_portfolio("Danh mục VN mẫu 2026", "VND", [
+            {"type": "deposit", "trade_date": first_day, "amount": 500_000_000, "currency": "VND"},
+            {"type": "buy", "trade_date": trade_day, "asset_id": msa, "quantity": 1000, "price": msa_price, "currency": "VND"},
+        ])
+        multi, multi_new = make_portfolio("Danh mục đa tiền mẫu 2026", "VND", [
+            {"type": "deposit", "trade_date": first_day, "amount": 300_000_000, "currency": "VND"},
+            {"type": "fx_exchange", "trade_date": trade_day, "amount": 25_400_000, "currency": "VND",
+             "fx_rate": fx_rate, "fx_to_currency": "USD", "fx_to_amount": 1000},
+            {"type": "buy", "trade_date": trade_day, "asset_id": aapl, "quantity": 5, "price": 100, "currency": "USD"},
+        ])
+
+        # Nhóm lớp học (giao dịch giấy) + danh mục giấy của chủ nhóm + tiền khởi điểm (idempotent theo tên).
+        group_name = "Nhóm lớp V2B5 2026"
+        group = db.scalar(select(PaperGroup).where(PaperGroup.owner_user_id == user_id, PaperGroup.name == group_name))
+        group_new = False
+        if group is None:
+            digest = hashlib.sha256(group_name.encode("utf-8")).hexdigest().upper()
+            join_code = "".join(ch for ch in digest if ch.isalnum())[:8]
+            group = PaperGroup(
+                id=uuid.uuid4(), name=group_name, owner_user_id=user_id, join_code=join_code,
+                start_cash=100_000_000, currency="VND", start_date=first_day, end_date=date(2026, 11, 30),
+                created_at=now,
+            )
+            db.add(group)
+            db.flush()
+            paper_portfolio = Portfolio(
+                id=uuid.uuid4(), user_id=user_id, name=f"{group_name} — danh mục giấy",
+                description="Seed v2 demo (idempotent)", base_currency="VND", last_sequence=1, kind="paper",
+                paper_group_id=group.id, created_at=now, updated_at=now,
+            )
+            db.add(paper_portfolio)
+            db.flush()
+            db.add(PaperGroupMember(group_id=group.id, user_id=user_id, portfolio_id=paper_portfolio.id, joined_at=now))
+            db.add(Transaction(
+                id=uuid.uuid4(), portfolio_id=paper_portfolio.id, sequence=1, trade_date=first_day,
+                type="deposit", amount=100_000_000, fee=0, currency="VND", tax=0, created_by=user_id, source="paper",
+            ))
+            db.commit()
+            group_new = True
+
+        # Quy tắc cảnh báo (idempotent theo user + danh mục + kind + asset).
+        rule = db.scalar(select(AlertRule).where(
+            AlertRule.user_id == user_id, AlertRule.portfolio_id == vn.id,
+            AlertRule.kind == "price_change", AlertRule.asset_id == msa,
+        ))
+        rule_new = False
+        if rule is None:
+            db.add(AlertRule(
+                user_id=user_id, portfolio_id=vn.id, asset_id=msa, kind="price_change", threshold=5,
+                window_days=1, channels=["in_app"], is_active=True, cooldown_hours=24, armed=True,
+                created_at=now, updated_at=now,
+            ))
+            db.commit()
+            rule_new = True
+
+        # Số liệu tổng hợp để đối chứng hai lần chạy.
+        totals = {
+            "portfolios": db.scalar(select(func.count()).select_from(Portfolio).where(Portfolio.user_id == user_id)),
+            "transactions_vn": db.scalar(select(func.count()).select_from(Transaction).where(Transaction.portfolio_id == vn.id)),
+            "transactions_multi": db.scalar(select(func.count()).select_from(Transaction).where(Transaction.portfolio_id == multi.id)),
+            "paper_groups": db.scalar(select(func.count()).select_from(PaperGroup).where(PaperGroup.owner_user_id == user_id)),
+            "alert_rules": db.scalar(select(func.count()).select_from(AlertRule).where(AlertRule.user_id == user_id)),
+            "fx_usdvnd": db.execute(text("select count(*) from fx_rates where base='USD' and quote='VND'")).scalar(),
+        }
+        result = {
+            "email": normalized,
+            "created": {"vn_portfolio": vn_new, "multi_portfolio": multi_new, "paper_group": group_new, "alert_rule": rule_new},
+            "ids": {"vn": str(vn.id), "multi": str(multi.id), "paper_group": str(group.id)},
+            "totals": totals,
+        }
+    print(json.dumps(result, ensure_ascii=False, default=str))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="Lệnh quản trị ứng dụng.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -333,6 +507,11 @@ def main(argv: list[str] | None = None) -> int:
         "seed-markets",
         help="Nạp lịch VN, biểu phí, 20 mã VN, giá fixture, mẫu nhập và chỉ số mô phỏng (mô phỏng, idempotent).",
     )
+    seed_v2 = commands.add_parser(
+        "seed-demo-v2",
+        help="Seed bộ v2 (idempotent): tỷ giá USD/VND, danh mục VN, danh mục đa tiền, nhóm lớp giấy, quy tắc cảnh báo.",
+    )
+    seed_v2.add_argument("--email", required=True, help="Email người dùng sở hữu dữ liệu seed (thường là admin).")
     fx = commands.add_parser("sync-fx", help="Đồng bộ tỷ giá một lượt từ fixture (mô phỏng).")
     fx.add_argument("--file", default=None, help="Tệp JSON fixture tỷ giá (mặc định: tệp demo trong app).")
     fx.add_argument("--as-of", type=date.fromisoformat, default=None, help="Ngày chốt YYYY-MM-DD (mặc định: hôm nay UTC).")
@@ -362,6 +541,8 @@ def main(argv: list[str] | None = None) -> int:
         return seed_assets(Path(args.file))
     if args.command == "seed-markets":
         return seed_markets()
+    if args.command == "seed-demo-v2":
+        return seed_demo_v2(args.email)
     if args.command == "sync-fx":
         return sync_fx(Path(args.file) if args.file else None, args.as_of)
     if args.command == "match-paper-orders":

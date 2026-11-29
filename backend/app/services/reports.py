@@ -409,11 +409,21 @@ def render_xlsx(doc: ReportDoc) -> bytes:
     return buf.getvalue()
 
 
+_FORMULA_PREFIX = ("=", "+", "-", "@", "\t", "\r")
+
+
 def _cell(value: str) -> Any:
-    """Chuỗi số thập phân thành số để Excel tính được; chuỗi khác (ngày, chú thích) giữ nguyên."""
+    """Chuỗi số thập phân thành số để Excel tính được; chuỗi khác (ngày, chú thích) giữ nguyên.
+
+    Chống formula injection (CSV/XLSX injection): openpyxl coi chuỗi bắt đầu bằng "=, +, -, @" là công thức, nên
+    dữ liệu người dùng (tên, ghi chú) có thể thành công thức khi mở tệp. Tiền tố nháy đơn để Excel lưu là văn bản.
+    Số thật đã được chuyển thành float ở nhánh dưới nên không bị ảnh hưởng.
+    """
     try:
         number = Decimal(value)
     except (InvalidOperation, TypeError, ValueError):
+        if isinstance(value, str) and value.startswith(_FORMULA_PREFIX):
+            return "'" + value
         return value
     if not number.is_finite():
         return value

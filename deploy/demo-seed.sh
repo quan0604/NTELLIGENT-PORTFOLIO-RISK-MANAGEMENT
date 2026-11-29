@@ -76,19 +76,19 @@ compose() {
     docker compose -p "$project" -f compose.yaml "$@"
 }
 
-echo "== Bước 1/4: nạp danh mục tài sản (project $project) =="
+echo "== Bước 1/5: nạp danh mục tài sản (project $project) =="
 compose run --rm --no-deps -T backend \
     python -m app.cli seed-assets --file app/market_data/data/asset_catalog.json
 
-echo "== Bước 2/4: nạp giá mẫu (--simulated) =="
+echo "== Bước 2/5: nạp giá mẫu (--simulated) =="
 compose run --rm --no-deps -T backend \
     python -m app.cli import-prices --file app/market_data/data/price_history_demo.csv --simulated
 
-echo "== Bước 3/4: nạp lịch và biểu phí demo (seed-markets; lịch XNAS mô phỏng 2026-01-02..2027-12-31) =="
+echo "== Bước 3/5: nạp lịch và biểu phí demo (seed-markets; lịch XNAS mô phỏng 2026-01-02..2027-12-31) =="
 compose run --rm --no-deps -T backend \
     python -m app.cli seed-markets
 
-echo "== Bước 4/4: tạo tài khoản quản trị viên =="
+echo "== Bước 4/5: tạo tài khoản quản trị viên =="
 set +e
 output=$(compose run --rm --no-deps -T -e ADMIN_PASSWORD backend \
     python -m app.cli create-admin --email "$email" 2>&1)
@@ -103,5 +103,8 @@ if [ "$status" -ne 0 ]; then
         exit "$status"
     fi
 fi
+
+echo "== Bước 5/5: seed bộ v2 (tỷ giá USD/VND, danh mục VN, danh mục đa tiền, nhóm lớp, quy tắc cảnh báo; idempotent) =="
+compose run --rm --no-deps -T backend python -m app.cli seed-demo-v2 --email "$email"
 
 echo "Đã nạp dữ liệu demo."

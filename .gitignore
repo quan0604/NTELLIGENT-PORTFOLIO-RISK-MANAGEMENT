@@ -17,3 +17,7 @@ coverage/
 # Sao lưu PostgreSQL của bản demo (T17-IMP-2): có thể chứa dữ liệu người dùng, không commit.
 deploy/backups/
 backups/
+
+# Bằng chứng cục bộ và basetemp pytest của lần kiểm V2B5 (không phải mã nguồn).
+.evidence/
+.pytesttmp/

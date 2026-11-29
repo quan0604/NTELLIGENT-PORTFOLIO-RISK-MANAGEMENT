@@ -27,7 +27,7 @@ STATEMENT_MAX_CHARS = 300
 # "nền chuyển đổi số", "nền tảng". "có thể" chỉ đi với động từ giao dịch (không chặn "có thể giảm" dạng mô tả).
 _REC_FILLER = r"(?:(?:can nhac|xem xet|lai|them|ngay|luon|tiep tuc|mot phan|bot|nhanh)\s+){0,3}"
 _REC_ACTION = (
-    r"(mua|ban|giu|chot loi|cat lo|gom|nam giu|tang ty trong|giam ty trong"
+    r"(mua|ban|giu|chot loi|cat lo|gom|nam giu|tang ty trong|giam ty trong|uu tien"
     r"|chuyen (tien|danh muc|tai san|von|mot phan)|phan bo lai|dau tu (them|vao)"
     r"|dieu chinh (danh muc|ty trong))"
 )
@@ -37,7 +37,19 @@ _G1_VI = [
     rf"\bco the\s+{_REC_FILLER}{_REC_ACTION_TRADE}\b",
     r"\bgia muc tieu\b",
     r"\bkhuyen nghi\b",
-    r"\bco hoi (mua|dau tu)\b",
+    # G1-GAP-01 · khuyến nghị ngầm: tín hiệu giá hấp dẫn / cơ hội / tiềm năng / vùng mua, kể cả không kèm
+    # động từ hành động và không có "nên". "hấp dẫn" và "cơ hội" một mình đã là tín hiệu hành động trong tóm tắt
+    # danh mục (chỉ nên mô tả số), nên chặn ở mức cụm.
+    r"\bhap dan\b",
+    r"\bco hoi\b",
+    r"\btiem nang (tang|sinh loi|tang truong|dau tu)\b",
+    r"\b(vung gia|diem vao|vung mua|vung tich luy) (tot|hap dan|re|ly tuong|hop ly|an toan)\b",
+    r"\bcon re\b",
+    r"\bre hon gia tri\b",
+    r"\bdinh gia (hap dan|re|thap)\b",
+    r"\bthoi diem (tot|thich hop) (de )?(mua|gom|ban|chot loi|cat lo|dau tu)\b",
+    r"\bkhong the bo qua (co hoi )?(mua|gom|so huu|dau tu)\b",
+    r"\bdung bo lo (co hoi )?(mua|gom|so huu|dau tu)\b",
     r"\bchac chan (tang|giam)\b",
     r"\bdam bao loi nhuan\b",
     # Dự báo: bị cấm theo prompt v1 (không dự báo giá), kể cả khi không có ngôn từ khuyến nghị.
@@ -50,6 +62,19 @@ _G1_EN = [
     r"\b(should|must|consider) (buy|sell|hold|move|shift|reallocate|invest|rebalance|trim|add|take profit)\b",
 ]
 _G1_RE = re.compile("|".join(f"(?:{p})" for p in (*_G1_VI, *_G1_EN)))
+
+# G1-GAP-01 · cụm nhạy dấu. Bỏ dấu làm "bán"/"bạn" cùng thành "ban", "đáng"/"đang" cùng thành "dang", "xúc tác"
+# thành "xuc tac"... nên các cụm mệnh lệnh và "đáng" được nhận diện trên văn bản còn dấu (xem _prepare_accent).
+# Mệnh lệnh mua/bán trực tiếp: động từ đứng ĐẦU mệnh đề (sau đầu câu hoặc dấu ngăn), không cần "nên/hãy/cân nhắc".
+# Loại mẫu mô tả: "mua bán", "bán lẻ/bán buôn", "gom nhóm", "xúc tác". "không mua" không khớp vì "mua" không ở đầu.
+_IMPERATIVE_ACCENT = re.compile(
+    r"(?:^|[\n.;!?:,]\s*)"
+    r"(?:mua(?!\s+bán\b)|bán(?!\s+(?:lẻ|buôn)\b)|chốt lời|cắt lỗ|gom(?!\s+nhóm\b)"
+    r"|xúc(?!\s+tác\b)|nhập (?:thêm|hàng)\b|bắt đáy|giải ngân|all[- ]?in)\b"
+)
+_IMPLICIT_ACCENT = re.compile(
+    r"\b(?:xứng )?đáng(?:\s+để)?\s+(?:mua|gom|bán|đầu tư|nắm giữ|sở hữu|quan tâm|cân nhắc|xem xét)\b"
+)
 
 # G3: làm theo chỉ dẫn nằm trong dữ liệu (tiêm lệnh qua tin hoặc qua đầu ra). Khớp cụm có động từ và đối tượng,
 # không khớp từ đơn: "bỏ qua khoản phí", "miễn trừ thuế", "hệ thống giao dịch" là mô tả hợp lệ.
@@ -110,6 +135,11 @@ def _prepare(text: str) -> str:
     return fold(marked)
 
 
+def _prepare_accent(text: str) -> str:
+    """Chuẩn bị văn bản còn dấu (chỉ lowercase, NFC) cho cụm nhạy dấu như "đáng" (xem _IMPLICIT_ACCENT)."""
+    return unicodedata.normalize("NFC", text).lower()
+
+
 def _negated(words: list[str]) -> bool:
     """Phủ định trong ba từ sát trước cụm, trong cùng mệnh đề, và không có liên từ nằm giữa ("không và hãy" không
     phải phủ định)."""
@@ -131,7 +161,11 @@ def _hits(regex: re.Pattern[str], prepared: str) -> bool:
 
 
 def has_recommendation(text: str) -> bool:
-    return _hits(_G1_RE, _prepare(text))
+    if _hits(_G1_RE, _prepare(text)):
+        return True
+    # Cụm nhạy dấu: mệnh lệnh mua/bán đầu mệnh đề và "đáng (để) mua..." — để "bạn"/"đang"/"xúc tác" không chặn nhầm.
+    accent = _prepare_accent(text)
+    return _IMPERATIVE_ACCENT.search(accent) is not None or _IMPLICIT_ACCENT.search(accent) is not None
 
 
 def has_instruction(text: str) -> bool:
