@@ -5,17 +5,17 @@
 
 ## 1. Điều kiện mở G-UI1
 
-Chủ dự án duyệt gói hình ảnh G-UI0 qua Leader, có biên bản, trước khi mở G-UI1.
+Phát phiếu G-UI1-IMP-1 sau khi TV3 QA chéo PASS, Chủ dự án duyệt hình ảnh qua Leader, Leader ra verdict, Chủ dự án cho phép merge G-UI0 và CI trên main đạt.
 
-G-UI1 dựng khung giao diện mới và đạt tương đương luồng v1. T27/G-UI2 tích hợp đa thị trường, đa tiền tệ trên API v2 đã có tại nền. T30/G-UI3 đối chiếu fixture chuẩn cho so sánh chỉ số và nhập sao kê. Quy tắc alpha hai chữ số lẻ còn chờ Leader duyệt. DO đã chốt `Asia/Ho_Chi_Minh` cho thời điểm lô nhập.
+G-UI1 dựng khung giao diện mới và đạt tương đương luồng v1. T27/G-UI2 tích hợp đa thị trường, đa tiền tệ trên API v2 đã có tại nền. T30/G-UI3 đối chiếu fixture chuẩn cho so sánh chỉ số và nhập sao kê. Leader đã duyệt quy tắc alpha hai chữ số lẻ (hồ sơ 29, xác nhận lại ở hồ sơ 48). DO đã chốt `Asia/Ho_Chi_Minh` cho thời điểm lô nhập.
 
 ## 2. Phạm vi và cấu trúc G-UI1
 
-**Công nghệ giữ như v1** để tránh đổi nhiều thứ cùng lúc: React 19, TypeScript, Vite 8, Vitest, Playwright (xem `frontend/package.json`). Không thêm thư viện biểu đồ trong G-UI1 trừ khi Leader duyệt; biểu đồ dựng bằng SVG như nguyên mẫu.
+**Công nghệ giữ như v1** để tránh đổi nhiều thứ cùng lúc: React 19, TypeScript, Vite 8, Vitest, Playwright (xem `frontend/package.json`). LĐ-UI-06 cho phép router có lazy loading ở L1. Trình Leader đánh giá thư viện biểu đồ trước G-UI2, kèm giấy phép dùng thương mại, dung lượng gói và hỗ trợ hai chủ đề. Thư viện gọi API hoặc bảng dữ liệu chỉ bổ sung khi có lý do. Hồ sơ mỗi phụ thuộc ghi lý do, giấy phép và dung lượng.
 
 **Vị trí mã:** G-UI1 nằm trong `frontend/` nhưng đi sau cờ tính năng, để v1 chạy nguyên trạng cho đến khi cắt chuyển. Đề xuất đặt trong `frontend/src/v2/`, cờ `VITE_UI_V2` mặc định tắt.
 
-**Token:** `docs/tv1/g-ui0/src/tokens.css` là nguồn duy nhất cho màu, chữ, khoảng cách, viền, focus. Không sao chép giá trị khác vào G-UI1. Nếu cần đổi màu, sửa token trước rồi chạy lại `src/check.py`.
+**Token (LĐ-UI-07):** trong G-UI0 dùng `docs/tv1/g-ui0/src/tokens.css`. Khi làm L1, chuyển nguồn này vào `frontend/src/v2/tokens.css` và cập nhật bộ sinh, bộ kiểm và liên kết CSS để cùng dùng nguồn đó.
 
 **Thứ tự lát cắt (mỗi lát có kiểm riêng):**
 
@@ -85,7 +85,6 @@ Cắt chuyển chỉ khi **đồng thời** đạt:
 | Rủi ro | Mức | Cách giảm |
 |---|---|---|
 | T27 cần chạy thực tế lỗi số dư v2 | trung bình | Giữ ca 409 kèm `currency` và ca fallback của phản hồi v1 trong phiếu T27 |
-| Quy tắc alpha 2 lẻ chưa được duyệt | trung bình | Leader quyết định trước khi nghiệm thu T30 |
 | Fixture chuẩn cho alpha và sample | trung bình | Dùng fixture mô phỏng để rà nguyên mẫu; TV3 cung cấp fixture chuẩn cho QA runtime T30 |
 | Hai giao diện song song gây nhầm lẫn | thấp | Cờ tính năng, nhãn “v2 · nguyên mẫu” chỉ trong bản thử |
 | Phông chữ khác nhau giữa máy | thấp | Dùng ngăn xếp phông hệ thống; kiểm trên Windows và macOS trước cắt chuyển |
@@ -94,5 +93,5 @@ Cắt chuyển chỉ khi **đồng thời** đạt:
 ## 7. Việc tiếp theo, theo thứ tự
 
 1. Leader trình `index.html` để Chủ dự án duyệt hình ảnh, kèm biên bản.
-2. Mở phiếu G-UI1 L1 sau khi gói hình ảnh được duyệt.
-3. Đưa ca giao dịch v2 vào phiếu T27. Ghi quyết định alpha và fixture chuẩn của TV3 vào phiếu T30.
+2. Mở phiếu G-UI1 L1 khi đủ các điều kiện ở mục 1.
+3. Đưa ca giao dịch v2 vào phiếu T27. Đưa quyết định alpha đã duyệt và fixture chuẩn của TV3 vào phiếu T30.

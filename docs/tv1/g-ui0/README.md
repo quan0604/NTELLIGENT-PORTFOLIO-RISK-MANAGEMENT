@@ -21,6 +21,7 @@ Sau đó mở `http://localhost:8765/index.html`.
 
 | Tệp | Nội dung |
 |---|---|
+| [Hồ sơ bàn giao IMP-01](ho-so-do/01_G-UI0-IMP-01_Nhan_ban_giao.md) | Khảo sát frontend v1 và đầu vào thiết kế G-UI0 |
 | [bao-cao-ban-giao.md](bao-cao-ban-giao.md) | Báo cáo bàn giao: SHA, đường dẫn, kiểm đã chạy, mục còn vướng |
 | [ma-tran-ui-api-g-ui0.md](ma-tran-ui-api-g-ui0.md) | Cập nhật sáu mục T22 (MT-06-04, 06-09, 06-10, 09-01, 05-07, 08-06) và ánh xạ màn |
 | [ke-hoach-g-ui1-cat-chuyen-v1.md](ke-hoach-g-ui1-cat-chuyen-v1.md) | Kế hoạch G-UI1 theo lát, luồng v1 phải hồi quy, PR cắt chuyển |

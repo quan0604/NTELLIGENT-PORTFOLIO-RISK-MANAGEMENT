@@ -24,9 +24,9 @@
 | Kế hoạch G-UI1 và phương án cắt chuyển v1 | Có, kèm 14 ca hồi quy v1 và PR cắt chuyển riêng | `ke-hoach-g-ui1-cat-chuyen-v1.md` |
 | Nguồn thiết kế chỉnh sửa được | Có: token, CSS, bộ sinh HTML, bộ kiểm | `src/` |
 
-## 2. Quyết định hiển thị đã áp dụng (cần DO và Leader xem)
+## 2. Quyết định hiển thị
 
-1. **Alpha (MT-05-07):** `0.00504000` → **0,50%**; `"0.00000000"` → **0,00%** (0 là giá trị thật, không “—”); `null` → “—” kèm nhãn `alpha_status`. Ba ca này nằm ở màn 06. Quy đổi ×100 đúng một lần, 2 chữ số lẻ. Quy tắc 2 lẻ **chưa được Leader phê duyệt** (T22 mục 10).
+1. **Alpha (MT-05-07):** `0.00504000` → **0,50%**; `"0.00000000"` → **0,00%** (0 là giá trị thật, không “—”); `null` → “—” kèm nhãn `alpha_status`. Ba ca này nằm ở màn 06. Quy đổi ×100 đúng một lần, 2 chữ số lẻ. Leader đã duyệt hai chữ số lẻ trong hồ sơ 29 và xác nhận lại ở hồ sơ 48. TV3 đối chiếu fixture chuẩn khi nghiệm thu.
 2. **Sample nhập sao kê (MT-08-06):** `[]` → “Không có dòng mẫu” (rỗng hợp lệ); `null` hoặc thiếu → lỗi hợp đồng, không hiện như rỗng; hiện tối đa 20 dòng và ghi “20 trên N”.
 3. **Lỗi thiếu tiền (MT-06-10):** khi có cả `shortfall` và `currency`, hiện “Thiếu {shortfall} {currency}”. Với phản hồi thiếu `currency`, dùng thông báo chung “Số dư tiền mặt không đủ cho lệnh này”. Trên sổ giao dịch thật, vi phạm số dư là HTTP 409. HTTP 422 xử lý lỗi đầu vào theo mã chi tiết.
 4. **Đổi tiền (MT-06-09):** tiền đích làm tròn đúng một lần (USD 2 lẻ, VND 0 lẻ); phí tính theo tiền nguồn.
@@ -49,12 +49,12 @@ WCAG AA cho toàn giao diện, thứ tự Tab và hiển thị thực tế ở 4
 
 ## 4. Mục còn vướng
 
+[Hồ sơ bàn giao IMP-01](ho-so-do/01_G-UI0-IMP-01_Nhan_ban_giao.md) đã được bổ sung vào hồ sơ DO trong IMP-09.
+
 | Mục | Ảnh hưởng | Người xử lý |
 |---|---|---|
-| Hồ sơ G-UI0-IMP-01 nằm ngoài repo | Bản bàn giao cục bộ tại `C:\workspace\iprm-tv1-gui0-imp01\ho-so-dieu-phoi\do-tv1\01_G-UI0-IMP-01_Nhan_ban_giao.md` | DO TV1 |
 | Ảnh tham chiếu lịch sử v1 | [Chi tiết danh mục](../hinh-anh/chi-tiet-danh-muc.png), [Dashboard](../hinh-anh/dashboard-api.png), [rủi ro](../hinh-anh/g4-risk-1510.png). G-UI0-IMP-01 chưa chụp ảnh mới của SHA nền vì cài phụ thuộc npm thất bại. | DO TV1 |
 | API giao dịch v2 đã có trên nền `main` | Đã xác minh tĩnh nhánh `TransactionCreateV2` nhận `asset_id`, `fx_exchange` và đường lỗi số dư v2 chứa `currency`. Ca runtime kiểm ở T27/G-UI2. G-UI1 kiểm tương đương luồng v1. | TV1 · TV2 |
-| Quy tắc alpha 2 lẻ chưa được Leader phê duyệt | Thẻ alpha màn 06 | Leader |
 | [Fixture mô phỏng G-UI0](fixtures/ui-preview-cases.json) | Có ca alpha dương, 0, null, sample rỗng/null/thiếu/trên 20 và UTC qua ngày Việt Nam. TV3 vẫn giữ trách nhiệm fixture chuẩn cho QA runtime. | TV3 |
 | Cutoff phiên giấy (MT-17-06…08) chưa đối chiếu với SHA đóng băng | Màn 08 | TV2 · TV3 |
 | Chưa kiểm ARIA và thứ tự Tab trên 44 trang | Chưa đạt chuẩn tiếp cận đầy đủ | QA TESTER (phiếu riêng) |

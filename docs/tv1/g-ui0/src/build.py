@@ -77,9 +77,9 @@ def signed_pct(ratio_text: str) -> str:
     value = Decimal(ratio_text) * 100
     body = fmt_dec(abs(value), 2) + "%"
     if value > 0:
-        return f'<span class="up">▲ +{body}</span>'
+        return f'<span class="up">▲ Tăng +{body}</span>'
     if value < 0:
-        return f'<span class="down">▼ −{body}</span>'
+        return f'<span class="down">▼ Giảm −{body}</span>'
     return f'<span class="dash">■ {body}</span>'
 
 
@@ -346,8 +346,8 @@ LABELS_12 = ["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "T10", "T11",
 # ---------------------------------------------------------------- nội dung từng màn
 def body_01(ctx) -> str:
     kpis = (
-        kpi("Tổng tài sản quy đổi", vnd(78180000), "Danh mục đa tiền · VND cơ sở")
-        + kpi("Tiền mặt quy đổi", vnd(37700000), "USD 500,00 + VND 25.000.000")
+        kpi("Tổng tài sản quy đổi", "—", "Thiếu tỷ giá · Danh mục đa tiền", missing=True)
+        + kpi("Tiền mặt quy đổi", "—", "Thiếu tỷ giá · VND 25.000.000 vẫn hiển thị riêng", missing=True)
         + kpi("TWR kỳ Tất cả", "+1,80%", "Danh mục USD · " + ASOF)
         + kpi("Lãi/lỗ đã thực hiện", "—", "Thiếu lịch sử bán kỳ này", missing=True)
     )
@@ -376,7 +376,7 @@ def body_01(ctx) -> str:
         "Phân bổ theo sàn",
         bars([("XSTC · HOSE", 62, "62,1%"), ("XNAS · NASDAQ", 24, "24,3%"), ("Tiền mặt", 14, "13,6%")])
         + f'<p class="small muted" style="margin-top:10px">Phân bổ theo tiền: VND 58,2% · USD 41,8%. Số liệu chốt {esc(ASOF)}.</p>',
-        meta="Dashboard · đa thị trường",
+        meta="Ví dụ riêng · Đủ tỷ giá",
     )
     notes = card(
         "Thông báo gần đây",
@@ -432,7 +432,7 @@ def body_02(ctx) -> str:
                 esc(h[4]),
                 esc(h[5]),
                 esc(h[6]),
-                f'<span class="up">▲ {esc(h[7])}</span>' if h[7].startswith("+") else esc(h[7]),
+                f'<span class="up">▲ Tăng {esc(h[7])}</span>' if h[7].startswith("+") else esc(h[7]),
                 esc(h[8]),
                 esc(h[9]),
             ]
@@ -632,7 +632,7 @@ def body_04(ctx) -> str:
         + '<div class="full">' + banner("warn", "!", "Số lượng 5 chưa đủ lô 100 của sàn này. Lệnh vẫn được ghi.") + "</div>"
         + "</div>"
         + '<div class="modal-foot" style="margin-top:16px">' + btn("Hủy", "ghost") + btn("Lưu giao dịch", "primary") + "</div>",
-        meta="Mẫu POST /api/v1/portfolios/{portfolio_id}/transactions",
+        meta="Mẫu tạo giao dịch",
         extra_class="modal",
     )
     grid = f'<div class="grid-2">{form}<div class="stack">{fx_block}</div></div>'
@@ -1367,7 +1367,7 @@ def components_html(tokens: dict) -> str:
             f'<h2>{esc(theme_label(theme))}</h2>'
             '<div class="stack" style="margin-top:12px">'
             '<div class="row">' + btn("Thêm giao dịch", "primary") + btn("Tùy chọn", "") + btn("Xóa", "danger") + btn("Vô hiệu", "", disabled=True) + "</div>"
-            '<div class="row"><span class="up">▲ +2,27%</span><span class="down">▼ −0,61%</span><span class="ref">◆ 27.150 ₫ Tham chiếu</span>'
+            '<div class="row"><span class="up">▲ Tăng +2,27%</span><span class="down">▼ Giảm −0,61%</span><span class="ref">◆ 27.150 ₫ Tham chiếu</span>'
             '<span class="ceil">T Trần 52.000 ₫</span><span class="floor">S Sàn 61.000 ₫</span></div>'
             '<div class="row">' + chip("Dữ liệu mô phỏng", "sim") + chip("Đủ dữ liệu", "ok") + chip("Thiếu tỷ giá", "warn") + chip("Lỗi", "err") + "</div>"
             '<div class="grid-2">'
@@ -1415,8 +1415,8 @@ def components_html(tokens: dict) -> str:
         + card("Quy ước tăng/giảm và ký hiệu", table(
             ["Trạng thái", "Ký hiệu", "Màu", "Đọc được khi không có màu"],
             [
-                ["Tăng", '<span class="up">▲</span>', "xanh lá", "▲ và dấu +"],
-                ["Giảm", '<span class="down">▼</span>', "đỏ", "▼ và dấu −"],
+                ["Tăng", '<span class="up">▲</span>', "xanh lá", "▲ Tăng và dấu +"],
+                ["Giảm", '<span class="down">▼</span>', "đỏ", "▼ Giảm và dấu −"],
                 ["Tham chiếu", '<span class="ref">◆</span>', "vàng", "◆ Tham chiếu"],
                 ["Trần", '<span class="ceil">T</span>', "tím", "T Trần"],
                 ["Sàn", '<span class="floor">S</span>', "xanh lơ", "S Sàn"],
