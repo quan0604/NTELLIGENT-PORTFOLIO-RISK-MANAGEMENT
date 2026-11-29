@@ -14,13 +14,17 @@ Số tiền theo quy ước 0.2 của SRS: VND 0 lẻ, chấm nghìn; USD 2 lẻ
 from __future__ import annotations
 
 import html
+import json
 import re
+from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 PROTO = ROOT / "proto"
 SRC = ROOT / "src"
+PREVIEW_CASES = json.loads((ROOT / "fixtures/ui-preview-cases.json").read_text(encoding="utf-8"))
 
 THEMES = [("dark", "Tối"), ("light", "Sáng")]
 VIEWPORTS = [("desktop", "Desktop"), ("mobile", "Mobile")]
@@ -483,10 +487,10 @@ def body_04(ctx) -> str:
         + field("Thuế dự kiến", '<div class="mono">0,00 USD</div>', "Theo biểu thuế")
         + '<div class="full">' + banner("warn", "!", "Số lượng 5 chưa đủ lô 100 của sàn này. Lệnh vẫn được ghi.") + "</div>"
         + '<div class="full">' + banner("err", "×", "<strong>Số dư tiền mặt không đủ.</strong> Thiếu 504,00 USD. Dòng ngày 14/10/2026 (giao dịch #tx-0182, thứ tự 7) bị âm nếu ghi lệnh này.") + "</div>"
-        + '<div class="full">' + banner("neutral", "i", "<strong>Máy chủ không trả số tiền thiếu</strong> (runtime v1 chưa có currency): hiện thông báo chung “Số dư tiền mặt không đủ cho lệnh này.”") + "</div>"
+        + '<div class="full">' + banner("neutral", "i", "<strong>Phản hồi thiếu đơn vị tiền</strong>: hiện thông báo chung “Số dư tiền mặt không đủ cho lệnh này.”") + "</div>"
         + "</div>"
         + '<div class="modal-foot" style="margin-top:16px">' + btn("Hủy", "ghost") + btn("Lưu giao dịch", "primary") + "</div>",
-        meta="Mẫu hợp đồng POST transactions",
+        meta="Mẫu POST /api/v1/portfolios/{portfolio_id}/transactions · HTTP 409 khi thiếu số dư",
         extra_class="modal",
     )
     grid = f'<div class="grid-2">{form}<div class="stack">{fx_block}</div></div>'
@@ -503,7 +507,9 @@ def body_04(ctx) -> str:
 
 def body_05(ctx) -> str:
     sample_rows = []
-    for i in range(1, 21):
+    sample_preview = PREVIEW_CASES["sample"][-1]["input"]["sample"]
+    for row in sample_preview[:20]:
+        i = row["row"]
         sample_rows.append(
             [
                 str(i),
@@ -530,6 +536,10 @@ def body_05(ctx) -> str:
         ],
         num=(0,),
     )
+    timestamp_case = PREVIEW_CASES["import_timestamp"]
+    created_at = datetime.fromisoformat(timestamp_case["input"]).astimezone(ZoneInfo(timestamp_case["timezone"]))
+    utc_offset = created_at.strftime("%z")
+    created_at_label = f'{created_at:%d/%m/%Y %H:%M} (UTC{utc_offset[:3]}:{utc_offset[3:]})'
     upload = card(
         "Bước 1–2 · Tệp và xem trước",
         '<div class="form-grid">'
@@ -537,7 +547,7 @@ def body_05(ctx) -> str:
         + field("Tệp", '<div class="row"><span class="chip outline">sao-ke-2026-10.csv</span><span class="small muted">Tên đã làm sạch, 120 ký tự tối đa</span></div>', "Chỉ đường dẫn tên tệp; không hiện đường dẫn máy")
         + "</div>"
         + '<div class="grid-3" style="margin-top:16px">'
-        + kpi("Tổng dòng", "30", "Tạo lúc 15/10/2026 16:00 (UTC+07:00)")
+        + kpi("Tổng dòng", "30", "Tạo lúc " + created_at_label)
         + kpi("Dòng hợp lệ", "25", "Sẽ ghi nếu xác nhận")
         + kpi("Dòng lỗi", "5", "Không ghi các dòng này")
         + "</div>"
@@ -546,7 +556,7 @@ def body_05(ctx) -> str:
     )
     ok_sample = card(
         "Dòng mẫu (tối đa 20)",
-        sample + '<p class="small muted" style="margin-top:8px">Hiển thị 20 trên 25 dòng mẫu. Không có dòng mẫu: “Không có dòng mẫu”.</p>',
+        sample + f'<p class="small muted" style="margin-top:8px">Hiển thị {len(sample_rows)} trên {len(sample_preview)} dòng mẫu. Không có dòng mẫu: “Không có dòng mẫu”.</p>',
         meta="sample là mảng, không nullable",
     )
     err_card = card("Dòng lỗi", errors, meta="ImportRowError · không phải lỗi HTTP")
@@ -563,7 +573,7 @@ def body_05(ctx) -> str:
         table(
             ["Tệp", "Tạo lúc", "Người tạo", "Trạng thái", "Hợp lệ / lỗi", "Ghi lúc"],
             [
-                ["sao-ke-2026-10.csv", "15/10/2026 16:00", "Người dùng demo", chip("Xem trước", "warn"), "25 / 5", "—"],
+                ["sao-ke-2026-10.csv", created_at_label, "Người dùng demo", chip("Xem trước", "warn"), "25 / 5", "—"],
                 ["sao-ke-2026-09.csv", "14/10/2026 16:10", "Người dùng demo", chip("Đã ghi", "ok"), "30 / 0", "14/10/2026 16:12"],
                 ["so-cu-loi.xlsx", "12/10/2026 09:02", "Người dùng demo", chip("Lỗi", "err"), "0 / 0", "—"],
             ],
@@ -589,10 +599,11 @@ def body_05(ctx) -> str:
 
 
 def body_06(ctx) -> str:
+    positive, zero, missing = (case["input"] for case in PREVIEW_CASES["alpha"])
     cards = (
         '<div class="grid-3">'
         + kpi("Beta", "1,20", "Tỷ lệ · 25 quan sát · đủ dữ liệu")
-        + kpi("Alpha (năm)", ratio_to_pct("0.00504000"), "Thẻ alpha · alpha_status = ok")
+        + kpi("Alpha (năm)", ratio_to_pct(positive["alpha"]), "Thẻ alpha · alpha_status = ok")
         + kpi("Tracking error", ratio_to_pct("0.03549648"), "Tỷ lệ năm")
         + kpi("Information ratio", "0,14", "Tỷ lệ")
         + kpi("Lợi suất vượt", "1,25%", "TWR danh mục − chỉ số")
@@ -602,9 +613,9 @@ def body_06(ctx) -> str:
     alpha_cases = table(
         ["Ca", "alpha (JSON)", "alpha_status", "Hiển thị", "Quy tắc"],
         [
-            ["Có alpha dương", '<span class="mono">"0.00504000"</span>', chip("ok", "ok"), "<strong>0,50%</strong>", "×100 một lần, 2 lẻ"],
-            ["Alpha bằng 0 thật", '<span class="mono">"0.00000000"</span>', chip("ok", "ok"), "<strong>0,00%</strong>", "0 là giá trị hợp lệ, không “—”"],
-            ["Thiếu giá", '<span class="mono">null</span>', chip("missing_prices", "warn"), '<span class="dash">—</span> Thiếu giá', "Không có số; kèm lý do"],
+            ["Có alpha dương", '<span class="mono">' + esc(json.dumps(positive["alpha"])) + '</span>', chip(positive["alpha_status"], "ok"), "<strong>" + ratio_to_pct(positive["alpha"]) + "</strong>", "×100 một lần, 2 lẻ"],
+            ["Alpha bằng 0 thật", '<span class="mono">' + esc(json.dumps(zero["alpha"])) + '</span>', chip(zero["alpha_status"], "ok"), "<strong>" + ratio_to_pct(zero["alpha"]) + "</strong>", "0 là giá trị hợp lệ"],
+            ["Thiếu giá", '<span class="mono">' + esc(json.dumps(missing["alpha"])) + '</span>', chip(missing["alpha_status"], "warn"), '<span class="dash">—</span> Thiếu giá', "Hiện lý do theo alpha_status"],
         ],
     )
     chart = card(
@@ -634,7 +645,7 @@ def body_06(ctx) -> str:
         "So sánh với chỉ số tham chiếu",
         ["<span>Chỉ số: VN-Index mô phỏng</span>", SIM, "<span>Chốt " + esc(ASOF) + "</span>"],
         select(["VN-Index · mô phỏng", "Chỉ số khác"]) + select(["1 năm", "3 tháng", "Tất cả"]),
-    ) + f'<div class="stack">{note}{cards}{chart}{card("Ca kiểm alpha", alpha_cases, meta="Đổi sang % đúng một lần")}{states}</div>'
+    ) + f'<div class="stack">{note}{cards}{chart}{card("Ca kiểm alpha", alpha_cases, meta="Hai chữ số lẻ trong bản xem trước")}{states}</div>'
 
 
 def body_07(ctx) -> str:
