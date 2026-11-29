@@ -1,0 +1,1110 @@
+"""G-UI0-IMP-02 · Bộ sinh nguyên mẫu IPRM v2 (độc lập với frontend v1).
+
+Chạy từ thư mục gốc repo:
+    python docs/tv1/g-ui0/src/build.py
+Sinh:
+    proto/NN-<màn>-<tối|sáng>-<desktop|mobile>.html   (44 tệp)
+    index.html                                         (mục lục 44 tổ hợp)
+    thanh-phan.html                                    (token, thành phần, focus bàn phím)
+
+Dữ liệu là mô phỏng; mọi số ghi rõ nguồn/as_of và nhãn "Dữ liệu mô phỏng".
+Số tiền theo quy ước 0.2 của SRS: VND 0 lẻ, chấm nghìn; USD 2 lẻ; % 2 lẻ.
+"""
+
+from __future__ import annotations
+
+import html
+import re
+from decimal import ROUND_HALF_UP, Decimal
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PROTO = ROOT / "proto"
+SRC = ROOT / "src"
+
+THEMES = [("dark", "Tối"), ("light", "Sáng")]
+VIEWPORTS = [("desktop", "Desktop"), ("mobile", "Mobile")]
+
+ASOF = "27/11/2026"
+ASOF_ISO = "2026-11-27"
+PRICE_SRC = "Bộ dữ liệu mẫu"
+
+
+# ---------------------------------------------------------------- định dạng
+def css_version() -> str:
+    """Tham số phiên bản theo thời điểm sửa tệp CSS, để trình duyệt không dùng bản cũ."""
+    return str(int(max((SRC / "app.css").stat().st_mtime, (SRC / "tokens.css").stat().st_mtime)))
+
+
+def esc(value) -> str:
+    return html.escape(str(value), quote=True)
+
+
+def fmt_dec(value, places: int) -> str:
+    d = Decimal(str(value)).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
+    text = f"{abs(d):,.{places}f}".replace(",", "\x00").replace(".", ",").replace("\x00", ".")
+    return ("−" if d < 0 else "") + text
+
+
+def vnd(value) -> str:
+    return fmt_dec(value, 0) + " ₫"
+
+
+def usd(value) -> str:
+    return fmt_dec(value, 2) + " USD"
+
+
+def ratio_to_pct(ratio_text: str) -> str:
+    """Quy đổi tỷ lệ thập phân sang phần trăm đúng một lần, 2 chữ số lẻ."""
+    return fmt_dec(Decimal(ratio_text) * 100, 2) + "%"
+
+
+def signed_pct(ratio_text: str) -> str:
+    value = Decimal(ratio_text) * 100
+    body = fmt_dec(abs(value), 2) + "%"
+    if value > 0:
+        return f'<span class="up">▲ +{body}</span>'
+    if value < 0:
+        return f'<span class="down">▼ −{body}</span>'
+    return f'<span class="dash">■ {body}</span>'
+
+
+def chip(text: str, kind: str = "") -> str:
+    return f'<span class="chip {kind}">{esc(text)}</span>'
+
+
+SIM = chip("Dữ liệu mô phỏng", "sim")
+
+
+def btn(label: str, kind: str = "", disabled: bool = False) -> str:
+    dis = " disabled" if disabled else ""
+    return f'<button type="button" class="btn {kind}"{dis}>{esc(label)}</button>'
+
+
+def kpi(label: str, value: str, sub: str = "", missing: bool = False) -> str:
+    cls = "card kpi is-missing" if missing else "card kpi"
+    sub_html = f'<div class="sub">{esc(sub)}</div>' if sub else ""
+    return f'<div class="{cls}"><div class="label">{esc(label)}</div><div class="value">{value}</div>{sub_html}</div>'
+
+
+def card(title: str, body: str, meta: str = "", extra_class: str = "") -> str:
+    meta_html = f'<span class="meta">{esc(meta)}</span>' if meta else ""
+    cls = f"card {extra_class}".strip()
+    return (
+        f'<section class="{cls}"><div class="card-head"><h2>{esc(title)}</h2>{meta_html}</div>'
+        f"{body}</section>"
+    )
+
+
+def banner(kind: str, glyph: str, text_html: str) -> str:
+    return f'<div class="banner {kind}" role="status"><span class="glyph">{esc(glyph)}</span><div>{text_html}</div></div>'
+
+
+def table(headers, rows, num=(), highlight_rows=()) -> str:
+    head = "".join(
+        f'<th scope="col"{" class=\"num\"" if i in num else ""}>{esc(h)}</th>' for i, h in enumerate(headers)
+    )
+    body_rows = []
+    for r_idx, row in enumerate(rows):
+        cls = ' class="is-row-highlight"' if r_idx in highlight_rows else ""
+        cells = []
+        for i, cell in enumerate(row):
+            klass = ' class="num"' if i in num else ""
+            label = esc(headers[i]) if i < len(headers) else ""
+            cells.append(f'<td{klass} data-label="{label}">{cell}</td>')
+        body_rows.append(f"<tr{cls}>{''.join(cells)}</tr>")
+    return (
+        f'<div class="table-wrap"><table><thead><tr>{head}</tr></thead>'
+        f"<tbody>{''.join(body_rows)}</tbody></table></div>"
+    )
+
+
+def bars(items) -> str:
+    rows = []
+    for i, (label, pct, value) in enumerate(items):
+        cls = ["", "c2", "c3", "c4", "c5"][i % 5]
+        rows.append(
+            f'<div class="bar-row"><span>{esc(label)}</span>'
+            f'<span class="bar-track"><span class="bar-fill {cls}" style="width:{pct}%"></span></span>'
+            f'<span class="num">{esc(value)}</span></div>'
+        )
+    return f'<div class="bars">{"".join(rows)}</div>'
+
+
+def line_chart(series, labels, label_text: str) -> str:
+    w, h = 640, 200
+    values = [v for _, _, vals in series for v in vals]
+    lo, hi = min(values), max(values)
+    pad = (hi - lo) * 0.08 or 1.0
+    lo, hi = lo - pad, hi + pad
+    n = len(labels)
+
+    def xs(i):
+        return 40 + i * (w - 56) / (n - 1)
+
+    def ys(v):
+        return 12 + (h - 40) * (1 - (v - lo) / (hi - lo))
+
+    parts = [f'<svg class="chart" viewBox="0 0 {w} {h}" role="img" aria-label="{esc(label_text)}">']
+    for k in range(5):
+        y = 12 + (h - 40) * k / 4
+        parts.append(f'<line class="grid" x1="40" x2="{w - 16}" y1="{y:.1f}" y2="{y:.1f}"/>')
+    step = max(1, n // 6)
+    for i, lab in enumerate(labels):
+        if i % step == 0 or i == n - 1:
+            parts.append(f'<text class="axis-label" x="{xs(i):.1f}" y="{h - 10}" text-anchor="middle">{esc(lab)}</text>')
+    for _, color, vals in series:
+        pts = " ".join(f"{xs(i):.1f},{ys(v):.1f}" for i, v in enumerate(vals))
+        parts.append(f'<polyline class="series" style="stroke:var({color})" points="{pts}"/>')
+    parts.append("</svg>")
+    legend = "".join(
+        f'<span><i style="background:var({color})"></i>{esc(name)}</span>' for name, color, _ in series
+    )
+    return "".join(parts) + f'<div class="legend" style="margin-top:8px">{legend}</div>'
+
+
+def skeleton(widths=("w80", "w60", "w40")) -> str:
+    return "".join(f'<div class="skeleton {w}"></div>' for w in widths)
+
+
+def state(kind: str, glyph: str, title: str, body: str, code: str = "", action: str = "") -> str:
+    code_html = f'<div class="state-code">{esc(code)}</div>' if code else ""
+    action_html = f'<div>{action}</div>' if action else ""
+    return (
+        f'<div class="state" data-state="{esc(kind)}"><div class="state-title"><span aria-hidden="true">{esc(glyph)}</span>'
+        f"{esc(title)}</div><div class=\"state-body\">{body}</div>{code_html}{action_html}</div>"
+    )
+
+
+def gallery(items) -> str:
+    return card(
+        "Trạng thái",
+        f'<div class="grid-states">{"".join(items)}</div>',
+        meta="Đang tải · rỗng · lỗi · thiếu dữ liệu · quyền · hạn mức",
+        extra_class="span-2",
+    )
+
+
+def stepper(current: int) -> str:
+    labels = ["Chọn mẫu và tải tệp", "Xem trước", "Chế độ ghi", "Kết quả"]
+    out = []
+    for i, lab in enumerate(labels, start=1):
+        if i < current:
+            cls, cur, done = "step done", "", True
+        elif i == current:
+            cls, cur, done = "step", ' aria-current="step"', False
+        else:
+            cls, cur, done = "step", "", False
+        mark = "✓" if done else str(i)
+        out.append(f'<div class="{cls}"{cur}><span class="n">{mark}</span>{esc(lab)}</div>')
+    return f'<div class="stepper" aria-label="Bước nhập sao kê">{"".join(out)}</div>'
+
+
+def tabs(labels, active: int) -> str:
+    items = []
+    for i, lab in enumerate(labels):
+        sel = "true" if i == active else "false"
+        items.append(f'<span class="tab" role="tab" aria-selected="{sel}">{esc(lab)}</span>')
+    return f'<div class="tabs" role="tablist">{"".join(items)}</div>'
+
+
+def field(label: str, control: str, help_text: str = "", error: str = "") -> str:
+    help_html = f'<span class="help">{esc(help_text)}</span>' if help_text else ""
+    err_html = f'<span class="err-text">{esc(error)}</span>' if error else ""
+    return f'<div class="field"><label>{esc(label)}</label>{control}{help_html}{err_html}</div>'
+
+
+def select(options, selected: int = 0, invalid: bool = False) -> str:
+    cls = ' class="is-invalid"' if invalid else ""
+    opts = "".join(
+        f'<option{" selected" if i == selected else ""}>{esc(o)}</option>' for i, o in enumerate(options)
+    )
+    return f"<select{cls}>{opts}</select>"
+
+
+def text_input(value: str = "", placeholder: str = "", invalid: bool = False, kind: str = "text") -> str:
+    cls = ' class="is-invalid"' if invalid else ""
+    val = f' value="{esc(value)}"' if value else ""
+    ph = f' placeholder="{esc(placeholder)}"' if placeholder else ""
+    return f'<input type="{kind}"{cls}{val}{ph}>'
+
+
+def switch(on: bool, label: str) -> str:
+    cls = "switch on" if on else "switch"
+    state_txt = "Bật" if on else "Tắt"
+    return f'<span class="{cls}" role="switch" aria-checked="{"true" if on else "false"}" aria-label="{esc(label)}"><span class="track"></span>{state_txt}</span>'
+
+
+DISCLAIMER = (
+    "Nội dung do trợ lý AI tạo từ số liệu của chính danh mục và tin tức tổng hợp, chỉ nhằm mô tả, "
+    "không phải khuyến nghị hay tư vấn đầu tư. Số liệu có thể là dữ liệu mô phỏng. Hãy kiểm tra lại "
+    "trước khi ra quyết định."
+)
+
+
+def disclaimer() -> str:
+    return f'<p class="disclaimer">{esc(DISCLAIMER)}</p>'
+
+
+def page_head(title: str, meta_items, actions: str = "") -> str:
+    meta = "".join(meta_items)
+    return (
+        f'<div class="page-head"><div><h1>{esc(title)}</h1>'
+        f'<div class="meta" style="margin-top:6px">{meta}</div></div>'
+        f'<div class="row">{actions}</div></div>'
+    )
+
+
+def meta_asof() -> list[str]:
+    return [f"<span>Chốt {esc(ASOF)}</span>", f"<span>Nguồn giá: {esc(PRICE_SRC)}</span>", SIM]
+
+
+# ---------------------------------------------------------------- dữ liệu mô phỏng
+HOLDINGS_VND = [
+    # mã, sàn, tiền, số lượng, giá vốn, giá thị trường, giá trị quy đổi, lãi giá, lãi tỷ giá, tỷ trọng
+    ("VCB", "XSTC", "VND", "300", "92.400 ₫", "94.500 ₫", "28.350.000 ₫", "+630.000 ₫", "0 ₫", "36,3%"),
+    ("FPT", "XSTC", "VND", "100", "118.000 ₫", "121.300 ₫", "12.130.000 ₫", "+330.000 ₫", "0 ₫", "15,5%"),
+    ("AAPL", "XNAS", "USD", "5", "100,40 USD", "104,00 USD", "13.208.000 ₫", "+18,00 USD", "—", "16,9%"),
+]
+
+SERIES_NAV = [52.1, 52.8, 53.0, 52.6, 53.9, 54.4, 54.1, 55.2, 55.9, 56.3, 56.0, 57.1]
+SERIES_PORT = [100.0, 100.4, 100.9, 100.6, 101.3, 101.9, 101.7, 102.6, 103.1, 103.4, 103.2, 104.1]
+SERIES_BENCH = [100.0, 100.2, 100.5, 100.1, 100.9, 101.1, 100.8, 101.4, 101.8, 101.9, 101.6, 101.9]
+MONTHS = ["06/26", "07", "08", "09", "10", "11", "12", "01", "02", "03", "04", "05"]
+LABELS_12 = ["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "T10", "T11", "T12"]
+
+
+# ---------------------------------------------------------------- nội dung từng màn
+def body_01(ctx) -> str:
+    kpis = (
+        kpi("Tổng tài sản quy đổi", vnd(78180000), "Danh mục đa tiền · VND cơ sở")
+        + kpi("Tiền mặt quy đổi", vnd(37700000), "USD 500,00 + VND 25.000.000")
+        + kpi("TWR kỳ Tất cả", "+1,80%", "Danh mục USD · " + ASOF)
+        + kpi("Lãi/lỗ đã thực hiện", "—", "Thiếu lịch sử bán kỳ này", missing=True)
+    )
+    portfolios = table(
+        ["Danh mục", "Tiền cơ sở", "NAV", "TWR (Tất cả)", "Trạng thái dữ liệu"],
+        [
+            [
+                "Danh mục đa tiền",
+                "VND (khóa)",
+                "—",
+                "—",
+                chip("Thiếu tỷ giá", "warn") + ' <span class="small muted">USD/VND 15/10/2026</span>',
+            ],
+            ["Danh mục USD", "USD (khóa)", usd(1018), signed_pct("0.0180"), chip("Đủ dữ liệu", "ok")],
+            [
+                "Lớp giao dịch giấy · FX-6",
+                "VND",
+                vnd(101200000),
+                signed_pct("0.0120"),
+                chip("Mô phỏng · tách khỏi danh mục thật", "sim"),
+            ],
+        ],
+        num=(2, 3),
+    )
+    alloc = card(
+        "Phân bổ theo sàn",
+        bars([("XSTC · HOSE", 62, "62,1%"), ("XNAS · NASDAQ", 24, "24,3%"), ("Tiền mặt", 14, "13,6%")])
+        + f'<p class="small muted" style="margin-top:10px">Phân bổ theo tiền: VND 58,2% · USD 41,8%. Số liệu chốt {esc(ASOF)}.</p>',
+        meta="Dashboard · đa thị trường",
+    )
+    notes = card(
+        "Thông báo gần đây",
+        table(
+            ["Thông báo", "Thời điểm", "Trạng thái"],
+            [
+                ["Giá VCB chạm 95.000 ₫", "27/11 09:31", chip("Chưa đọc", "warn")],
+                ["Báo cáo tháng 10 đã sẵn sàng", "26/11 18:02", chip("Đã đọc")],
+                ["Email cảnh báo chưa gửi được", "26/11 10:15", chip("Email lỗi", "err")],
+            ],
+        ),
+        meta="Chuông: 2 chưa đọc",
+    )
+    missing = banner(
+        "warn",
+        "!",
+        "<strong>Thiếu tỷ giá USD/VND ngày 15/10/2026.</strong> Tổng quy đổi của Danh mục đa tiền hiện “—”; "
+        "các dòng VND vẫn hiện đầy đủ. Số liệu chốt " + esc(ASOF) + ".",
+    )
+    grid = (
+        '<div class="grid-2">'
+        f'<div class="stack">{card("Danh mục của tôi", portfolios, meta="Chốt " + ASOF)}{alloc}</div>'
+        f'<div class="stack">{notes}</div></div>'
+    )
+    states = gallery(
+        [
+            state("loading", "◌", "Đang tải", skeleton(), "GET valuation · đang chờ"),
+            state("empty", "○", "Chưa có danh mục", "Tạo danh mục đầu tiên để bắt đầu ghi giao dịch.", "Chưa có portfolio", btn("Tạo danh mục", "primary")),
+            state("error", "!", "Không tải được tổng quan", "Giữ dữ liệu đã có. Thử lại sau.", "HTTP 500", btn("Thử lại", "sm")),
+            state("missing", "—", "Thiếu dữ liệu", "Thiếu tỷ giá; ô quy đổi hiện “—” kèm ngày thiếu.", "data_status = missing_fx"),
+        ]
+    )
+    return page_head("Tổng quan danh mục", meta_asof(), btn("Tạo danh mục", "primary")) + (
+        f'<div class="stack">{missing}<div class="grid-kpi">{kpis}</div>{grid}{states}</div>'
+    )
+
+
+def body_02(ctx) -> str:
+    cash = table(
+        ["Loại tiền", "Số dư", "Quy đổi VND"],
+        [["USD", usd(500), vnd(12700000)], ["VND", vnd(25000000), vnd(25000000)], ["Tổng", "—", vnd(37700000)]],
+        num=(1, 2),
+        highlight_rows=(2,),
+    )
+    holdings = table(
+        ["Mã", "Sàn", "Tiền", "Số lượng", "Giá vốn", "Giá", "Giá trị quy đổi", "Lãi do giá", "Lãi do tỷ giá", "Tỷ trọng"],
+        [
+            [
+                f"<strong>{esc(h[0])}</strong>",
+                f'<span class="mono">{esc(h[1])}</span>',
+                esc(h[2]),
+                esc(h[3]),
+                esc(h[4]),
+                esc(h[5]),
+                esc(h[6]),
+                f'<span class="up">▲ {esc(h[7])}</span>' if h[7].startswith("+") else esc(h[7]),
+                esc(h[8]),
+                esc(h[9]),
+            ]
+            for h in HOLDINGS_VND
+        ],
+        num=(3, 4, 5, 6, 7, 8, 9),
+    )
+    chart = card(
+        "Giá trị danh mục theo tháng",
+        line_chart([("NAV (triệu ₫)", "--chart-1", SERIES_NAV)], MONTHS, "Biểu đồ NAV 12 tháng"),
+        meta="Số liệu chốt " + ASOF,
+    )
+    risk = (
+        '<div class="grid-3">'
+        + kpi("Sụt giảm tối đa", "—", "Thiếu 17 ngày giá (cần 20 để tính)", missing=True)
+        + kpi("Tỷ trọng tiền mặt", "48,2%", "Theo giá trị quy đổi")
+        + kpi("Beta so với VN-Index", "1,20", "Chỉ số mô phỏng · 25 quan sát")
+        + "</div>"
+    )
+    tabs_html = tabs(["Nắm giữ", "Biểu đồ", "Phân bổ", "Rủi ro", "Lịch sử giao dịch"], 0)
+    states = gallery(
+        [
+            state("loading", "◌", "Đang tải nắm giữ", skeleton(("w60", "w80")), "GET holdings · đang chờ"),
+            state("empty", "○", "Chưa có vị thế", "Danh mục chưa có giao dịch. Thêm giao dịch để thấy nắm giữ.", "holdings = []", btn("Thêm giao dịch", "primary")),
+            state("error", "!", "Không tải được nắm giữ", "Giữ bảng tiền mặt đã tải. Thử lại.", "HTTP 500", btn("Thử lại", "sm")),
+            state("missing", "—", "Lãi tỷ giá thiếu", "Mã AAPL thiếu tỷ giá mốc ngày mua; ô hiện “—”.", "missing_fx · USD/VND"),
+        ]
+    )
+    return page_head(
+        "Danh mục đa tiền · VND",
+        ["<span>Tiền cơ sở VND (đã khóa)</span>", "<span>Chốt " + esc(ASOF) + "</span>", SIM],
+        btn("Thêm giao dịch", "primary") + btn("Xuất báo cáo", "ghost"),
+    ) + (
+        f'<div class="stack">{tabs_html}'
+        f'{card("Tiền mặt theo loại tiền", cash, meta="Không lấy tiền mặt làm tổng")}'
+        f'{card("Nắm giữ", holdings, meta="Sàn, tiền, tỷ giá · ▲ tăng  ▼ giảm")}'
+        f'<div class="grid-2">{chart}{card("Rủi ro", risk, meta="Thiếu dữ liệu hiện —")}</div>'
+        f"{states}</div>"
+    )
+
+
+def body_03(ctx) -> str:
+    filters = card(
+        "Bộ lọc mã",
+        '<div class="stack">'
+        + field("Sàn", select(["Tất cả sàn", "XSTC · HOSE", "XNAS · NASDAQ"]), "Lọc trước khi chọn mã")
+        + field("Loại tài sản", select(["Cổ phiếu", "ETF", "Tất cả"]))
+        + field("Khoảng giá", '<div class="row">' + text_input("", "Từ") + text_input("", "Đến") + "</div>")
+        + field("Mức thay đổi", select(["Bất kỳ", "Tăng trên 3%", "Giảm trên 3%"]))
+        + '<p class="small muted">Bộ lọc không có cột điểm hoặc khuyến nghị.</p>'
+        + '<div class="row">' + btn("Áp dụng", "primary") + btn("Xóa bộ lọc", "ghost") + "</div>"
+        + "</div>",
+    )
+    quotes = table(
+        ["Mã", "Tên", "Sàn", "Giá", "Thay đổi", "Trạng thái giá", "Chốt"],
+        [
+            ["<strong>VCB</strong>", "Vietcombank", "XSTC", "94.500 ₫", signed_pct("0.0227"), "—", ASOF],
+            ["<strong>FPT</strong>", "FPT", "XSTC", "121.300 ₫", signed_pct("-0.0061"), "—", ASOF],
+            ["<strong>MWG</strong>", "Thế Giới Di Động", "XSTC", '<span class="ceil">T Trần 52.000 ₫</span>', signed_pct("0.0695"), chip("Trần", "outline"), ASOF],
+            ["<strong>HPG</strong>", "Hòa Phát", "XSTC", '<span class="ref">◆ Tham chiếu 27.150 ₫</span>', signed_pct("0.0000"), chip("Tham chiếu", "outline"), ASOF],
+            ["<strong>SAB</strong>", "Sabeco", "XSTC", '<span class="floor">S Sàn 61.000 ₫</span>', signed_pct("-0.0695"), chip("Sàn", "outline"), ASOF],
+            ["<strong>AAPL</strong>", "Apple Inc.", "XNAS", "104,00 USD", signed_pct("0.0038"), chip("Giá chậm", "warn"), ASOF],
+        ],
+        num=(3, 4),
+    )
+    watch = (
+        '<div class="row" style="justify-content:space-between">'
+        + '<div class="field" style="min-width:260px">'
+        + select(["Theo dõi ngân hàng · 7/100 mã", "Theo dõi VN30 · 30/100 mã", "Danh sách trống"])
+        + "</div>"
+        + '<div class="row">' + btn("Thêm mã", "primary") + btn("Sửa danh sách", "ghost") + "</div></div>"
+    )
+    list_card = card(
+        "Bảng giá theo dõi",
+        watch + '<div style="height:12px"></div>' + quotes
+        + '<div class="table-foot"><span>Trang 1 / 3 · 25 dòng mỗi trang</span><span class="row">'
+        + btn("Trước", "sm", disabled=True)
+        + btn("Sau", "sm")
+        + "</span></div>",
+        meta="Có ngày chốt và nguồn giá",
+    )
+    grid = f'<div class="grid-2">{list_card}<div class="stack">{filters}</div></div>'
+    states = gallery(
+        [
+            state("loading", "◌", "Đang tải bảng giá", skeleton(), "GET watchlists/quotes · đang chờ"),
+            state("empty", "○", "Chưa có danh sách theo dõi", "Tạo danh sách để theo dõi giá các mã bạn quan tâm.", "watchlists = []", btn("Tạo danh sách", "primary")),
+            state("error", "!", "Không có kết quả lọc", "Không mã nào khớp bộ lọc. Đổi tiêu chí hoặc xóa bộ lọc.", "screener · total = 0"),
+            state("missing", "—", "Giá chưa có ngày chốt", "Mã này chưa có giá; hiện “—” kèm lý do.", "price_status = missing_prices", btn("Đã đủ 100 mã", "sm", disabled=True)),
+        ]
+    )
+    return page_head("Bảng giá, theo dõi và bộ lọc", meta_asof()) + f'<div class="stack">{grid}{states}</div>'
+
+
+def body_04(ctx) -> str:
+    fx_block = card(
+        "Đổi tiền (fx_exchange)",
+        '<div class="form-grid">'
+        + field("Tiền nguồn", select(["USD", "VND"]), "Tiền trừ đi: số tiền + phí")
+        + field("Tiền đích", select(["VND", "USD"]), "Khác tiền nguồn")
+        + field("Tỷ giá", text_input("25400", "VND cho 1 USD"), "VND → USD chia; USD → VND nhân")
+        + field("Số tiền nguồn", text_input("50.00", "USD"), "USD: 2 chữ số lẻ")
+        + field("Phí (tiền nguồn)", text_input("0.50", "USD"), "Không âm")
+        + field("Tiền đích dự kiến", '<div class="mono">1.270.000 ₫</div>', "Làm tròn một lần, VND 0 lẻ")
+        + "</div>",
+        meta="Đổi tiền nằm trong danh mục đa tiền",
+    )
+    form = card(
+        "Thêm giao dịch",
+        '<div class="form-grid">'
+        + field("Loại giao dịch", select(["Mua", "Bán", "Nạp tiền", "Rút tiền", "Cổ tức tiền mặt", "Cổ tức cổ phiếu", "Đổi tiền", "Phí"]))
+        + field("Ngày giao dịch", text_input("2026-11-26", kind="date"), "Phiên Mỹ; mua/bán phải đúng phiên")
+        + field("Sàn", select(["XSTC · HOSE", "XNAS · NASDAQ"]), "Chọn sàn trước, mã chỉ hiện theo sàn")
+        + field("Mã", select(["AAPL · XNAS", "Chọn sàn trước"]), "Lưu theo asset_id, không theo ký hiệu")
+        + field("Số lượng", text_input("5", "cổ phần"), "Chỉ cảnh báo lô, không chặn", error="Thiếu 504,00 USD cho lệnh mua này")
+        + field("Giá", text_input("104.00", "USD / cổ phần"))
+        + field("Phí dự kiến", '<div class="mono">1,00 USD</div>', "Theo biểu phí sàn")
+        + field("Thuế dự kiến", '<div class="mono">0,00 USD</div>', "Theo biểu thuế")
+        + '<div class="full">' + banner("warn", "!", "Số lượng 5 chưa đủ lô 100 của sàn này. Lệnh vẫn được ghi.") + "</div>"
+        + '<div class="full">' + banner("err", "×", "<strong>Số dư tiền mặt không đủ.</strong> Thiếu 504,00 USD. Dòng ngày 14/10/2026 (giao dịch #tx-0182, thứ tự 7) bị âm nếu ghi lệnh này.") + "</div>"
+        + '<div class="full">' + banner("neutral", "i", "<strong>Máy chủ không trả số tiền thiếu</strong> (runtime v1 chưa có currency): hiện thông báo chung “Số dư tiền mặt không đủ cho lệnh này.”") + "</div>"
+        + "</div>"
+        + '<div class="modal-foot" style="margin-top:16px">' + btn("Hủy", "ghost") + btn("Lưu giao dịch", "primary") + "</div>",
+        meta="Mẫu hợp đồng POST transactions",
+        extra_class="modal",
+    )
+    grid = f'<div class="grid-2">{form}<div class="stack">{fx_block}</div></div>'
+    states = gallery(
+        [
+            state("loading", "◌", "Đang tải mã theo sàn", skeleton(("w60",)), "GET assets?exchange · đang chờ"),
+            state("empty", "○", "Chưa chọn sàn", "Chọn sàn để xem danh sách mã.", "exchange = null", None),
+            state("error", "!", "Mã trùng nhiều sàn", "Mã này có ở nhiều sàn; hãy chọn sàn trước.", "HTTP 422 · ambiguous_symbol"),
+            state("missing", "—", "Không tải được danh mục mã", "Giữ lựa chọn đã nhập, thử lại sau.", "HTTP 503", btn("Thử lại", "sm")),
+        ]
+    )
+    return page_head("Đặt giao dịch", ["<span>Sàn trước mã</span>", "<span>Chốt " + esc(ASOF) + "</span>"]) + f'<div class="stack">{grid}{states}</div>'
+
+
+def body_05(ctx) -> str:
+    sample_rows = []
+    for i in range(1, 21):
+        sample_rows.append(
+            [
+                str(i),
+                f"2026-10-{(i % 28) + 1:02d}",
+                ["AAPL", "VCB", "FPT", "MWG"][i % 4],
+                ["buy", "sell", "dividend", "deposit"][i % 4],
+                str(i + 1),
+                vnd(94500) if i % 4 == 1 else usd(104),
+            ]
+        )
+    sample = table(
+        ["Dòng", "Ngày", "Mã", "Loại", "Số lượng", "Giá"],
+        sample_rows,
+        num=(0, 4, 5),
+    )
+    errors = table(
+        ["Dòng", "Trường", "Mã lỗi", "Lý do"],
+        [
+            ["4", "symbol", "unknown_symbol", "Mã không tồn tại"],
+            ["9", "quantity", "out_of_range", "Số lượng bằng 0"],
+            ["13", "trade_date", "non_trading_session", "Ngày không phải phiên"],
+            ["21", "fee", "too_many_decimals", "Quá số chữ số lẻ"],
+            ["27", "type", "invalid_choice", "Loại không hợp lệ"],
+        ],
+        num=(0,),
+    )
+    upload = card(
+        "Bước 1–2 · Tệp và xem trước",
+        '<div class="form-grid">'
+        + field("Mẫu ánh xạ", select(["IPRM_STANDARD · Chuẩn IPRM"]), "Mẫu đã dùng: IPRM_STANDARD")
+        + field("Tệp", '<div class="row"><span class="chip outline">sao-ke-2026-10.csv</span><span class="small muted">Tên đã làm sạch, 120 ký tự tối đa</span></div>', "Chỉ đường dẫn tên tệp; không hiện đường dẫn máy")
+        + "</div>"
+        + '<div class="grid-3" style="margin-top:16px">'
+        + kpi("Tổng dòng", "30", "Tạo lúc 15/10/2026 16:00 (UTC+07:00)")
+        + kpi("Dòng hợp lệ", "25", "Sẽ ghi nếu xác nhận")
+        + kpi("Dòng lỗi", "5", "Không ghi các dòng này")
+        + "</div>"
+        + '<p class="small muted" style="margin-top:12px">Lô xem trước · người tạo: Người dùng demo · SHA-256 tệp: aaaaaaaa… (rút gọn)</p>',
+        meta="Trạng thái: xem trước",
+    )
+    ok_sample = card(
+        "Dòng mẫu (tối đa 20)",
+        sample + '<p class="small muted" style="margin-top:8px">Hiển thị 20 trên 25 dòng mẫu. Không có dòng mẫu: “Không có dòng mẫu”.</p>',
+        meta="sample là mảng, không nullable",
+    )
+    err_card = card("Dòng lỗi", errors, meta="ImportRowError · không phải lỗi HTTP")
+    mode = card(
+        "Bước 3–4 · Chế độ ghi",
+        '<div class="stack">'
+        + '<label class="checkline"><input type="radio" name="mode" checked> Ghi 25 dòng hợp lệ, bỏ 5 dòng lỗi (valid_only)</label>'
+        + '<label class="checkline"><input type="radio" name="mode" disabled> Chỉ ghi khi không còn dòng lỗi (all_or_nothing) · không khả dụng: còn 5 dòng lỗi</label>'
+        + '<div class="row">' + btn("Xác nhận ghi 25 dòng", "primary") + btn("Quay lại", "ghost") + "</div>"
+        + "</div>",
+    )
+    history = card(
+        "Lịch sử nhập",
+        table(
+            ["Tệp", "Tạo lúc", "Người tạo", "Trạng thái", "Hợp lệ / lỗi", "Ghi lúc"],
+            [
+                ["sao-ke-2026-10.csv", "15/10/2026 16:00", "Người dùng demo", chip("Xem trước", "warn"), "25 / 5", "—"],
+                ["sao-ke-2026-09.csv", "14/10/2026 16:10", "Người dùng demo", chip("Đã ghi", "ok"), "30 / 0", "14/10/2026 16:12"],
+                ["so-cu-loi.xlsx", "12/10/2026 09:02", "Người dùng demo", chip("Lỗi", "err"), "0 / 0", "—"],
+            ],
+            num=(4,),
+        ),
+        meta="Tên tệp đã làm sạch · không đường dẫn",
+    )
+    states = gallery(
+        [
+            state("loading", "◌", "Đang phân tích tệp", skeleton(), "POST imports · đang chờ"),
+            state("empty", "○", "Không có dòng mẫu", "Tệp không có dòng hợp lệ để xem trước. Đây là trạng thái hợp lệ, không phải lỗi.", "sample = []"),
+            state("error", "!", "Phản hồi không đúng hợp đồng", "Thiếu trường sample. Không hiện như danh sách rỗng; báo lỗi và thử lại.", "sample null/thiếu"),
+            state("error", "⊘", "Tệp quá lớn", "Tệp vượt 3 MB. Chia nhỏ rồi tải lại.", "HTTP 413 · file_too_large"),
+            state("missing", "◷", "Đã đạt giới hạn nhập", "Chờ vài phút rồi thử lại.", "HTTP 429 · rate_limited", btn("Thử lại", "sm", disabled=True)),
+            state("forbidden", "⊘", "Không có quyền nhập tệp", "Danh mục này không thuộc tài khoản bạn.", "HTTP 403"),
+        ]
+    )
+    return page_head("Nhập sao kê", meta_asof(), btn("Tải tệp mới", "primary")) + (
+        f'<div class="stack">{stepper(2)}{upload}'
+        f'<div class="grid-2"><div class="stack">{ok_sample}</div><div class="stack">{err_card}{mode}</div></div>'
+        f"{history}{states}</div>"
+    )
+
+
+def body_06(ctx) -> str:
+    cards = (
+        '<div class="grid-3">'
+        + kpi("Beta", "1,20", "Tỷ lệ · 25 quan sát · đủ dữ liệu")
+        + kpi("Alpha (năm)", ratio_to_pct("0.00504000"), "Thẻ alpha · alpha_status = ok")
+        + kpi("Tracking error", ratio_to_pct("0.03549648"), "Tỷ lệ năm")
+        + kpi("Information ratio", "0,14", "Tỷ lệ")
+        + kpi("Lợi suất vượt", "1,25%", "TWR danh mục − chỉ số")
+        + kpi("TWR danh mục / chỉ số", "+1,80% / +1,20%", "Kỳ Tất cả")
+        + "</div>"
+    )
+    alpha_cases = table(
+        ["Ca", "alpha (JSON)", "alpha_status", "Hiển thị", "Quy tắc"],
+        [
+            ["Có alpha dương", '<span class="mono">"0.00504000"</span>', chip("ok", "ok"), "<strong>0,50%</strong>", "×100 một lần, 2 lẻ"],
+            ["Alpha bằng 0 thật", '<span class="mono">"0.00000000"</span>', chip("ok", "ok"), "<strong>0,00%</strong>", "0 là giá trị hợp lệ, không “—”"],
+            ["Thiếu giá", '<span class="mono">null</span>', chip("missing_prices", "warn"), '<span class="dash">—</span> Thiếu giá', "Không có số; kèm lý do"],
+        ],
+    )
+    chart = card(
+        "Danh mục so với chỉ số",
+        line_chart(
+            [("Danh mục (chỉ số)", "--chart-1", SERIES_PORT), ("VN-Index mô phỏng", "--chart-3", SERIES_BENCH)],
+            MONTHS,
+            "Biểu đồ danh mục và chỉ số",
+        ),
+        meta="Chỉ số mô phỏng · " + ASOF,
+    )
+    note = banner(
+        "neutral",
+        "i",
+        "Alpha đọc từ <span class=\"mono\">alpha_status</span>, không đọc <span class=\"mono\">status</span> hay <span class=\"mono\">reason</span> tổng của phân tích. "
+        "Ghi chú quy đổi: số liệu quy đổi về VND theo tỷ giá ngày " + esc(ASOF) + ".",
+    )
+    states = gallery(
+        [
+            state("loading", "◌", "Đang tính chỉ số", skeleton(), "GET benchmark · đang chờ"),
+            state("missing", "—", "Chưa đủ 20 cặp ngày", "Hiện 14 cặp; beta, alpha để “—” kèm lý do.", "observations = 14"),
+            state("error", "!", "Chỉ số phẳng", "Phương sai bằng 0: không tính beta và IR.", "reason = zero_variance"),
+            state("empty", "○", "Chưa chọn chỉ số", "Chọn một chỉ số tham chiếu để so sánh.", "benchmark = null"),
+        ]
+    )
+    return page_head(
+        "So sánh với chỉ số tham chiếu",
+        ["<span>Chỉ số: VN-Index mô phỏng</span>", SIM, "<span>Chốt " + esc(ASOF) + "</span>"],
+        select(["VN-Index · mô phỏng", "Chỉ số khác"]) + select(["1 năm", "3 tháng", "Tất cả"]),
+    ) + f'<div class="stack">{note}{cards}{chart}{card("Ca kiểm alpha", alpha_cases, meta="Đổi sang % đúng một lần")}{states}</div>'
+
+
+def body_07(ctx) -> str:
+    rules = table(
+        ["Mã", "Điều kiện", "Ngưỡng", "Kênh", "Trạng thái"],
+        [
+            ["<strong>VCB</strong>", "Giá vượt ngưỡng", "95.000 ₫", chip("In-app") + " " + chip("Email"), switch(True, "Bật quy tắc VCB")],
+            ["<strong>FPT</strong>", "Tỷ trọng vượt", "35,00%", chip("In-app"), switch(False, "Bật quy tắc FPT")],
+            ["Danh mục USD", "Đồng bộ giá lỗi", "—", chip("Email"), switch(True, "Bật cảnh báo đồng bộ")],
+        ],
+    )
+    events = table(
+        ["Thời điểm", "Quy tắc", "Thực tế / ngưỡng", "Giao"],
+        [
+            ["27/11 09:31", "VCB · giá", "95.200 ₫ / 95.000 ₫", chip("In-app", "ok")],
+            ["26/11 10:15", "Danh mục USD · đồng bộ", "Lỗi / —", chip("Email không gửi được", "err") + ' <span class="small muted">vẫn có trong thông báo</span>'],
+            ["25/11 14:02", "FPT · tỷ trọng", "35,00% / 35,00%", chip("Trong thời gian chờ · không kích hoạt lại", "outline")],
+        ],
+    )
+    notifications = card(
+        "Thông báo",
+        '<div class="row" style="justify-content:space-between"><span class="chip warn">2 chưa đọc</span>'
+        + btn("Đánh dấu đã đọc", "sm")
+        + "</div>"
+        + '<div class="stack" style="margin-top:12px">'
+        + banner("neutral", "●", "<strong>Giá VCB chạm 95.200 ₫</strong> · 27/11 09:31")
+        + banner("neutral", "●", "Báo cáo tháng 10 đã sẵn sàng · 26/11 18:02 · đã đọc")
+        + "</div>",
+    )
+    form = card(
+        "Đặt quy tắc mới",
+        '<div class="form-grid">'
+        + field("Loại", select(["Giá vượt ngưỡng", "Tỷ trọng vượt", "Đồng bộ giá lỗi"]))
+        + field("Mã", select(["VCB · XSTC", "FPT · XSTC"]))
+        + field("Ngưỡng", text_input("95000", "₫"), "Bằng ngưỡng không kích hoạt", error="Ngưỡng phải lớn hơn 0")
+        + field("Kênh nhận", select(["In-app + Email", "Chỉ In-app"]))
+        + "</div>"
+        + '<div class="row" style="margin-top:16px">' + btn("Lưu quy tắc", "primary") + btn("Hủy", "ghost") + "</div>",
+    )
+    grid = f'<div class="grid-2"><div class="stack">{card("Quy tắc cảnh báo", rules)}{card("Lịch sử kích hoạt", events, meta="AlertEvent · giá trị và ngưỡng")}</div><div class="stack">{form}{notifications}</div></div>'
+    states = gallery(
+        [
+            state("loading", "◌", "Đang tải quy tắc", skeleton(), "GET alert-rules · đang chờ"),
+            state("empty", "○", "Chưa có quy tắc", "Tạo quy tắc để nhận thông báo khi giá hoặc tỷ trọng vượt ngưỡng.", "alert-rules = []", btn("Tạo quy tắc", "primary")),
+            state("error", "!", "Không gửi được email", "Thông báo vẫn lưu trong ứng dụng. Thử lại sau.", "delivery = email_failed"),
+            state("missing", "—", "Thiếu giá", "Không đánh giá được quy tắc khi giá thiếu.", "missing_prices", None),
+        ]
+    )
+    return page_head("Cảnh báo và thông báo", meta_asof()) + f'<div class="stack">{grid}{states}</div>'
+
+
+def body_08(ctx) -> str:
+    group = card(
+        "Nhóm lớp · FX-6",
+        '<div class="row" style="justify-content:space-between">'
+        + '<div><div class="small muted">Mã tham gia</div><div class="mono" style="font-size:18px">LOP-FX6</div></div>'
+        + '<div class="row">' + btn("Tham gia bằng mã", "ghost") + btn("Chia sẻ mã", "sm") + "</div></div>"
+        + '<p class="small muted" style="margin-top:10px">3 thành viên · Danh mục giấy có nhãn “Mô phỏng”, tách khỏi danh mục thật.</p>'
+        + '<div style="margin-top:12px">' + banner("sim", "◫", "Giao dịch giấy: không phải lệnh thật. Phiên khớp theo lịch XSTC mô phỏng.") + "</div>",
+        meta="Tiền giấy",
+    )
+    order = card(
+        "Đặt lệnh giấy",
+        '<div class="form-grid">'
+        + field("Mã", select(["VCB · XSTC", "FPT · XSTC"]))
+        + field("Loại", select(["Mua", "Bán"]))
+        + field("Số lượng", text_input("150", "cổ phần"), "Lô 100. Sai lô chỉ cảnh báo", error="")
+        + field("Thời điểm khớp", '<div class="mono">Phiên 28/11/2026 · cutoff 14:45 (Asia/Ho_Chi_Minh)</div>', "Chờ bản vá cutoff trong hợp đồng")
+        + field("Phí dự kiến", '<div class="mono">45.000 ₫</div>', "Theo biểu phí")
+        + field("Thuế dự kiến", '<div class="mono">0 ₫</div>', "Theo biểu thuế")
+        + '<div class="full">' + banner("warn", "!", "150 cổ phần không đủ lô 100 của sàn. Lệnh vẫn được gửi; sàn có thể từ chối khi khớp.") + "</div>"
+        + "</div>"
+        + '<div class="row" style="margin-top:16px">' + btn("Đặt lệnh giấy", "primary") + "</div>",
+    )
+    orders = table(
+        ["Thời điểm", "Mã", "Loại", "Số lượng", "Trạng thái", "Lý do"],
+        [
+            ["27/11 14:44", "VCB", "Mua", "100", chip("Đã khớp", "ok"), "—"],
+            ["27/11 14:46", "FPT", "Mua", "100", chip("Chờ phiên sau", "outline"), "Sau cutoff 14:45"],
+            ["26/11 10:20", "AAPL", "Mua", "5", chip("Từ chối", "err"), "Thiếu tiền giấy: 504,00 USD"],
+        ],
+        num=(3,),
+    )
+    board = table(
+        ["Hạng", "Tên hiển thị", "TWR", "MDD", "Số giao dịch"],
+        [
+            ["1", "Nhóm A", signed_pct("0.0412"), "−3,10%", "12"],
+            ["2", "Bạn", signed_pct("0.0180"), "−2,05%", "9"],
+            ["3", "Nhóm C", signed_pct("0.0051"), "−6,40%", "7"],
+        ],
+        num=(0, 2, 3, 4),
+        highlight_rows=(1,),
+    )
+    board_card = card("Bảng xếp hạng", board, meta="Không hiện nắm giữ của thành viên khác")
+    states = gallery(
+        [
+            state("empty", "○", "Chưa tham gia nhóm nào", "Nhập mã nhóm hoặc tạo nhóm mới để đặt lệnh giấy.", "paper-groups = []", btn("Tham gia bằng mã", "primary")),
+            state("forbidden", "⊘", "Không tìm thấy nhóm", "Nhóm này không tồn tại hoặc bạn không phải thành viên.", "HTTP 404 · người ngoài nhóm"),
+            state("missing", "—", "Phiên đã đóng", "Lệnh sau cutoff sẽ khớp phiên sau.", "cutoff_rule = next_session"),
+            state("error", "!", "Không đủ tiền giấy", "Số dư tiền giấy không đủ cho lệnh này.", "HTTP 422 · insufficient_cash"),
+        ]
+    )
+    return page_head("Giao dịch giấy và xếp hạng", ["<span>Mô phỏng</span>", SIM]) + (
+        f'<div class="stack">{group}<div class="grid-2"><div class="stack">{order}{card("Lệnh giấy", orders)}</div>'
+        f'<div class="stack">{board_card}</div></div>{states}</div>'
+    )
+
+
+def body_09(ctx) -> str:
+    create = card(
+        "Tạo báo cáo",
+        '<div class="form-grid">'
+        + field("Kỳ", select(["Tháng 10/2026", "Tháng 11/2026 (đến 27/11)", "Tùy chọn"]))
+        + field("Định dạng", '<div class="row"><label class="checkline"><input type="radio" name="fmt" checked> PDF</label><label class="checkline"><input type="radio" name="fmt"> XLSX</label></div>')
+        + '<div class="full"><label class="checkline"><input type="checkbox" checked> Kèm tóm tắt AI (nội dung có câu miễn trừ)</label></div>'
+        + "</div>"
+        + '<div class="stack" style="margin-top:12px">' + disclaimer() + "</div>"
+        + '<div class="row" style="margin-top:16px">' + btn("Tạo báo cáo", "primary") + "</div>",
+    )
+    jobs = table(
+        ["Mã job", "Kỳ", "Định dạng", "Trạng thái", "Dung lượng", "SHA-256 tệp", "Hành động"],
+        [
+            ["rpt-2041", "10/2026", "PDF", chip("Sẵn sàng", "ok"), "1,2 MB", "7f3a9c…e21b", btn("Tải về", "sm")],
+            ["rpt-2042", "11/2026", "XLSX", chip("Đang chạy", "warn"), "—", "—", btn("Đang tạo", "sm", disabled=True)],
+            ["rpt-2039", "09/2026", "PDF", chip("Lỗi", "err"), "—", "—", btn("Thử lại", "sm")],
+        ],
+        num=(4,),
+    )
+    failure = banner("err", "×", "<strong>rpt-2039 không tạo được.</strong> Lý do: dữ liệu giá kỳ 09/2026 thiếu 2 ngày. Tạo lại sau khi có đủ giá.")
+    states = gallery(
+        [
+            state("loading", "◌", "Đang xếp hàng", skeleton(("w60", "w40")), "ReportJob · queued"),
+            state("empty", "○", "Chưa có báo cáo", "Tạo báo cáo đầu tiên để xem tại đây.", "reports = []"),
+            state("error", "!", "Dịch vụ báo cáo tạm ngưng", "Thử lại sau ít phút. Các báo cáo đã tạo vẫn tải được.", "HTTP 503"),
+            state("forbidden", "⊘", "Không có quyền", "Báo cáo của danh mục này không thuộc tài khoản bạn.", "HTTP 403"),
+        ]
+    )
+    return page_head("Báo cáo và tải tệp", meta_asof()) + (
+        f'<div class="stack">{failure}<div class="grid-2">{create}<div class="stack">{card("Danh sách báo cáo", jobs, meta="SHA-256 để kiểm tệp")}</div></div>{states}</div>'
+    )
+
+
+def body_10(ctx) -> str:
+    toggle = card(
+        "Hồ sơ · Trợ lý AI",
+        '<div class="stack">'
+        + '<div class="row" style="justify-content:space-between">' + switch(False, "Bật trợ lý AI") + chip("Mặc định tắt", "outline") + "</div>"
+        + '<p class="small muted">Khi bật, trợ lý gửi số liệu đã tổng hợp của danh mục và tin tức mô phỏng. Không gửi mật khẩu, email hay số tài khoản.</p>'
+        + '<div class="small muted">Còn 14/20 lượt hôm nay · đặt lại lúc 00:00</div>'
+        + "</div>",
+    )
+    summary = card(
+        "Tóm tắt AI · Dashboard",
+        '<div class="stack">'
+        + '<h3>Danh mục USD tăng 1,80% kỳ Tất cả, phần lớn từ AAPL</h3>'
+        + '<ul class="small" style="margin:0;padding-left:18px;display:grid;gap:8px">'
+        + '<li>Danh mục tăng 1,80% kỳ Tất cả. <span class="chip outline">Dữ kiện 1: TWR 1,80% · 27/11/2026</span></li>'
+        + '<li>Lãi do giá 18,00 USD từ AAPL. <span class="chip outline">Dữ kiện 2: lãi giá · 27/11/2026</span></li>'
+        + "</ul>"
+        + '<div class="banner warn"><span class="glyph">!</span><div><strong>Dữ liệu còn thiếu:</strong> 3 ngày giá AAPL trong kỳ; không tính được beta.</div></div>'
+        + disclaimer()
+        + '<div class="row">' + btn("Tạo tóm tắt", "primary") + btn("Hữu ích", "ghost") + btn("Chưa hữu ích", "ghost") + "</div>"
+        + '<div class="small muted">Còn 14/20 lượt hôm nay</div>'
+        + "</div>",
+        meta="Mỗi câu có dữ kiện dẫn",
+    )
+    news = card(
+        "Tin tức",
+        table(
+            ["Tiêu đề", "Nguồn", "Thời điểm", "Mã", "Nhãn"],
+            [
+                ["Tin mẫu về nhóm ngân hàng", "fixture", "26/11 08:00", "VCB", chip("Mô phỏng", "sim")],
+                ["Tin mẫu về nhóm công nghệ", "fixture", "25/11 15:30", "FPT, AAPL", chip("Mô phỏng", "sim")],
+            ],
+        )
+        + '<div style="margin-top:12px">' + disclaimer() + "</div>",
+        meta="Tab Tin tức · nguồn và link",
+    )
+    states = gallery(
+        [
+            state("empty", "○", "Chưa bật trợ lý", "Bật trợ lý để tạo tóm tắt và xem tin.", "assistant_disabled · 403", btn("Bật trợ lý AI", "primary")),
+            state("missing", "◷", "Đã dùng đủ 20 lượt hôm nay", "Thử lại vào ngày mai. Nút tạo tóm tắt đã ẩn.", "HTTP 429 · remaining = 0", None),
+            state("error", "⊘", "Trợ lý tạm ngưng", "Tính năng AI đang bảo trì. Phần còn lại của ứng dụng vẫn dùng được.", "HTTP 503"),
+            state("error", "!", "Tóm tắt không đạt kiểm tra", "Nội dung không được hiển thị. Thử tạo lại.", "HTTP 422 · ai_output_rejected"),
+        ]
+    )
+    return page_head("Trợ lý AI, dữ kiện và tin tức", meta_asof()) + (
+        f'<div class="stack"><div class="grid-2"><div class="stack">{toggle}</div><div class="stack">{summary}</div></div>'
+        f'{news}{states}</div>'
+    )
+
+
+def body_11(ctx) -> str:
+    login = card(
+        "Đăng nhập",
+        '<div class="stack">'
+        + banner("warn", "!", "Email hoặc mật khẩu chưa đúng. Hãy kiểm tra lại.")
+        + field("Email", text_input("", "ten@vi-du.vn", kind="email"))
+        + field("Mật khẩu", text_input("", "Nhập mật khẩu", kind="password"))
+        + '<div class="row" style="justify-content:space-between"><label class="checkline"><input type="checkbox"> Ghi nhớ thiết bị này</label><span class="small"><a href="#">Quên mật khẩu?</a></span></div>'
+        + btn("Đăng nhập", "primary")
+        + '<p class="small muted" style="text-align:center">Chưa có tài khoản? <a href="#">Tạo tài khoản</a></p>'
+        + "</div>",
+    )
+    states_html = gallery(
+        [
+            state("loading", "◌", "Đang đăng nhập", skeleton(("w60",)), "POST auth/login · đang chờ"),
+            state("error", "!", "Đăng nhập sai nhiều lần", "Thử lại sau ít phút.", "HTTP 429 · too_many_attempts"),
+            state("missing", "◷", "Phiên đã hết hạn", "Hãy đăng nhập lại để tiếp tục.", "HTTP 401 · session_expired"),
+        ]
+    )
+    return (
+        f'<div class="login-wrap"><div class="stack login-card">'
+        f'<div class="brand" style="justify-content:center;margin-bottom:8px"><span class="brand-mark">IP</span>'
+        f'<span>IPRM <small>v2 · nguyên mẫu</small></span></div>{login}</div></div>{states_html}'
+    )
+
+
+# ---------------------------------------------------------------- khung trang
+SCREENS = [
+    dict(n=1, slug="tong-quan", title="Tổng quan danh mục", nav="TQ", ids="SCR-V2-01, 04, 05",
+         mt="MT-01-*, MT-04-04/05, MT-05-*", body=body_01, bottom=True, nav_label="Tổng quan"),
+    dict(n=2, slug="chi-tiet-danh-muc", title="Chi tiết danh mục, nắm giữ và biểu đồ", nav="DM",
+         ids="SCR-V2-03, 05", mt="MT-03-*, MT-04-*, MT-05-06/07", body=body_02, bottom=False, nav_label="Danh mục"),
+    dict(n=3, slug="bang-gia-theo-doi", title="Bảng giá, theo dõi và bộ lọc", nav="BG",
+         ids="SCR-V2-10, 11", mt="MT-10-*, MT-11-*", body=body_03, bottom=True, nav_label="Bảng giá"),
+    dict(n=4, slug="dat-giao-dich", title="Đặt giao dịch", nav="GD", ids="SCR-V2-06",
+         mt="MT-06-04, MT-06-09, MT-06-10", body=body_04, bottom=True, nav_label="Giao dịch"),
+    dict(n=5, slug="nhap-sao-ke", title="Nhập sao kê và xem trước dòng lỗi", nav="SK",
+         ids="SCR-V2-08, 09", mt="MT-08-05/06, MT-09-01", body=body_05, bottom=False, nav_label="Nhập sao kê"),
+    dict(n=6, slug="so-sanh-chi-so", title="So sánh với chỉ số tham chiếu", nav="SS",
+         ids="SCR-V2-12", mt="MT-12-*, MT-05-07", body=body_06, bottom=False, nav_label="So sánh chỉ số"),
+    dict(n=7, slug="canh-bao-thong-bao", title="Cảnh báo và thông báo", nav="CB",
+         ids="SCR-V2-13, 14, 15", mt="MT-13-*, MT-14-*, MT-15-*", body=body_07, bottom=True, nav_label="Cảnh báo"),
+    dict(n=8, slug="giao-dich-giay-xep-hang", title="Giao dịch giấy và bảng xếp hạng", nav="GG",
+         ids="SCR-V2-16, 17, 18", mt="MT-16-*, MT-17-*, MT-18-*", body=body_08, bottom=False, nav_label="Giao dịch giấy"),
+    dict(n=9, slug="bao-cao", title="Báo cáo và tải tệp", nav="BC", ids="SCR-V2-19",
+         mt="MT-19-*", body=body_09, bottom=False, nav_label="Báo cáo"),
+    dict(n=10, slug="tro-ly-ai-tin-tuc", title="Trợ lý AI, dữ kiện và tin tức", nav="AI",
+         ids="SCR-V2-07, 20, 21", mt="MT-07-*, MT-20-*, MT-21-*", body=body_10, bottom=True, nav_label="Trợ lý AI"),
+    dict(n=11, slug="dang-nhap", title="Đăng nhập", nav="DN", ids="Màn đăng nhập v1 (vẽ lại)",
+         mt="Không có dòng trường riêng", body=body_11, bottom=False, nav_label="Đăng nhập"),
+]
+
+SIDEBAR_ITEMS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+BOTTOM_ITEMS = [1, 3, 4, 7, 10]
+
+
+def page_name(idx: int, screen: dict, theme: str, vp: str) -> str:
+    return f"{idx:02d}-{screen['slug']}-{theme}-{vp}.html"
+
+
+def theme_label(theme: str) -> str:
+    return dict(THEMES)[theme]
+
+
+def vp_label(vp: str) -> str:
+    return dict(VIEWPORTS)[vp]
+
+
+def nav_html(active_idx: int, theme: str, vp: str) -> str:
+    def link(i: int, label: str) -> str:
+        scr = SCREENS[i - 1]
+        cur = ' aria-current="page"' if i == active_idx else ""
+        href = page_name(i, scr, theme, vp)
+        return f'<a class="nav-link" href="{href}"{cur}><span class="nav-glyph" aria-hidden="true">{esc(scr["nav"])}</span>{esc(label)}</a>'
+
+    side = ['<aside class="sidebar" aria-label="Điều hướng chính">', '<div class="group-label">Danh mục</div>']
+    for i in SIDEBAR_ITEMS:
+        side.append(link(i, SCREENS[i - 1]["nav_label"]))
+    side.append('<div class="group-label">Tài khoản</div>')
+    side.append(link(11, "Đăng nhập"))
+    side.append("</aside>")
+
+    bottom = ['<nav class="bottomnav" aria-label="Điều hướng nhanh">']
+    for i in BOTTOM_ITEMS:
+        scr = SCREENS[i - 1]
+        cur = ' aria-current="page"' if i == active_idx else ""
+        href = page_name(i, scr, theme, vp)
+        short = {1: "Tổng quan", 3: "Bảng giá", 4: "Giao dịch", 7: "Cảnh báo", 10: "Trợ lý"}[i]
+        bottom.append(
+            f'<a href="{href}"{cur}><span class="nav-glyph" aria-hidden="true">{esc(scr["nav"])}</span>{esc(short)}</a>'
+        )
+    bottom.append("</nav>")
+    return "".join(side) + "".join(bottom)
+
+
+def page_html(idx: int, screen: dict, theme: str, vp: str) -> str:
+    ctx = {"theme": theme, "vp": vp}
+    main_html = screen["body"](ctx)
+    name = page_name(idx, screen, theme, vp)
+    other_theme = "light" if theme == "dark" else "dark"
+    other_vp = "mobile" if vp == "desktop" else "desktop"
+    swap_theme = page_name(idx, screen, other_theme, vp)
+    swap_vp = page_name(idx, screen, theme, other_vp)
+    strip = (
+        f'<div class="review-strip" role="note"><strong>G-UI0 · {idx:02d} {esc(screen["title"])}</strong>'
+        f'<span>Chủ đề: {esc(theme_label(theme))}</span><span>Cỡ: {esc(vp_label(vp))}</span>'
+        f'<span>Màn hình: {esc(screen["ids"])}</span><span>Ma trận: {esc(screen["mt"])}</span>'
+        f'<nav aria-label="Đổi tổ hợp"><a href="{swap_theme}">Đổi sang chủ đề {esc(theme_label(other_theme).lower())}</a>'
+        f'<a href="{swap_vp}">Đổi sang {esc(vp_label(other_vp))}</a><a href="../index.html">Mục lục</a></nav></div>'
+    )
+    topbar = (
+        '<header class="topbar"><div class="brand"><span class="brand-mark">IP</span>'
+        '<span>IPRM <small>v2 · nguyên mẫu</small></span></div>'
+        '<label class="search"><span class="sr-only" style="position:absolute;left:-9999px">Tìm mã hoặc danh mục</span>'
+        '<input type="text" placeholder="Tìm mã, danh mục…" aria-label="Tìm mã hoặc danh mục"></label>'
+        '<div class="topbar-end"><span class="chip sim">Mô phỏng</span>'
+        '<button type="button" class="btn ghost sm" aria-label="Thông báo, 2 chưa đọc">Chuông · 2</button>'
+        '<span class="avatar" aria-hidden="true">N</span></div></header>'
+    )
+    return (
+        "<!doctype html>\n"
+        f'<html lang="vi" data-theme="{theme}">\n<head>\n<meta charset="utf-8">\n'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        f"<title>{idx:02d} · {esc(screen['title'])} · {esc(theme_label(theme))} · {esc(vp_label(vp))} — IPRM v2 G-UI0</title>\n"
+        '<link rel="stylesheet" href="../src/tokens.css">\n<link rel="stylesheet" href="../src/app.css">\n'
+        "</head>\n"
+        f'<body class="vp-{vp}">\n{strip}\n<div class="app">\n{topbar}\n<div class="shell">\n'
+        f'{nav_html(idx, theme, vp)}\n<main id="main" class="content">\n{main_html}\n</main>\n'
+        "</div>\n</div>\n</body>\n</html>\n"
+    )
+
+
+def index_html() -> str:
+    rows = []
+    for idx, screen in enumerate(SCREENS, start=1):
+        links = []
+        for theme, t_label in THEMES:
+            for vp, v_label in VIEWPORTS:
+                href = f"proto/{page_name(idx, screen, theme, vp)}"
+                links.append(f'<a class="btn sm" href="{href}">{esc(t_label)} · {esc(v_label)}</a>')
+        rows.append(
+            f"<tr><td><strong>{idx:02d}</strong></td><td>{esc(screen['title'])}</td>"
+            f'<td class="mono">{esc(screen["ids"])}</td><td class="mono">{esc(screen["mt"])}</td>'
+            f'<td><div class="row">{"".join(links)}</div></td></tr>'
+        )
+    table_html = (
+        '<div class="table-wrap"><table><thead><tr><th>Số</th><th>Màn hình</th><th>Màn hình v2</th>'
+        "<th>Dòng ma trận</th><th>Mở đúng tổ hợp (44)</th></tr></thead><tbody>"
+        + "".join(rows)
+        + "</tbody></table></div>"
+    )
+    return (
+        "<!doctype html>\n"
+        '<html lang="vi" data-theme="light">\n<head>\n<meta charset="utf-8">\n'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        "<title>G-UI0 · Mục lục nguyên mẫu IPRM v2 (44 tổ hợp)</title>\n"
+        '<link rel="stylesheet" href="src/tokens.css">\n<link rel="stylesheet" href="src/app.css">\n'
+        "</head>\n<body class=\"vp-desktop\">\n"
+        '<div class="review-strip"><strong>G-UI0-IMP-02 · Mục lục</strong><span>Dữ liệu mô phỏng · không kết nối API</span>'
+        '<nav><a href="thanh-phan.html">Token và thành phần</a><a href="README.md">README</a></nav></div>\n'
+        '<main class="content" style="max-width:1280px;margin:0 auto">\n'
+        '<div class="page-head"><div><h1>Nguyên mẫu IPRM v2 · 11 màn × tối/sáng × desktop/mobile</h1>'
+        '<p class="muted" style="margin-top:6px">44 tổ hợp. Mở một liên kết để xem đúng màn hình, chủ đề và cỡ màn. '
+        'Mỗi trang có nhãn rà soát ở đầu để đối chiếu với ma trận UI ↔ API.</p></div></div>\n'
+        + banner("neutral", "i", "Nguyên mẫu độc lập: không thay đổi ứng dụng v1 và không gọi API. Số liệu và trạng thái là mô phỏng để rà soát thiết kế.")
+        + '\n<div class="stack" style="margin-top:16px">'
+        + card("Danh sách 11 màn hình", table_html, meta="Mỗi màn 4 tổ hợp")
+        + "</div>\n</main>\n</body>\n</html>\n"
+    )
+
+
+def components_html(tokens: dict) -> str:
+    def swatches(theme: str) -> str:
+        vals = tokens[theme]
+        keys = [
+            "bg", "surface", "surface-2", "surface-3", "text", "text-2", "text-3", "accent", "up", "down", "ref",
+            "ceil", "floor", "focus", "warn-bg", "err-bg", "ok-bg", "sim-bg",
+        ]
+        rows = []
+        for k in keys:
+            v = vals.get(f"--{k}", "")
+            rows.append(
+                f'<tr><td class="mono">--{esc(k)}</td><td><span style="display:inline-block;width:28px;height:16px;'
+                f'border-radius:4px;border:1px solid var(--line-strong);background:{esc(v)};vertical-align:middle"></span>'
+                f' <span class="mono">{esc(v)}</span></td></tr>'
+            )
+        return "<table><thead><tr><th>Token</th><th>Giá trị</th></tr></thead><tbody>" + "".join(rows) + "</tbody></table>"
+
+    def sample_block(theme: str) -> str:
+        return (
+            f'<section data-theme="{theme}" style="background:var(--bg);color:var(--text);padding:16px;border-radius:12px">'
+            f'<h2>{esc(theme_label(theme))}</h2>'
+            '<div class="stack" style="margin-top:12px">'
+            '<div class="row">' + btn("Thêm giao dịch", "primary") + btn("Tùy chọn", "") + btn("Xóa", "danger") + btn("Vô hiệu", "", disabled=True) + "</div>"
+            '<div class="row"><span class="up">▲ +2,27%</span><span class="down">▼ −0,61%</span><span class="ref">◆ 27.150 ₫ Tham chiếu</span>'
+            '<span class="ceil">T Trần 52.000 ₫</span><span class="floor">S Sàn 61.000 ₫</span></div>'
+            '<div class="row">' + chip("Dữ liệu mô phỏng", "sim") + chip("Đủ dữ liệu", "ok") + chip("Thiếu tỷ giá", "warn") + chip("Lỗi", "err") + "</div>"
+            '<div class="grid-2"><div class="field"><label>Số lượng</label>' + text_input("5", "cổ phần") + '<span class="help">Chỉ cảnh báo lô</span></div>'
+            '<div class="field"><label>Mã lỗi</label>' + text_input("", "", invalid=True) + '<span class="err-text">Thiếu 504,00 USD</span></div></div>'
+            '<div class="row"><button type="button" class="btn" style="outline:3px solid var(--focus);outline-offset:2px">Focus minh họa (outline)</button>'
+            '<button type="button" class="btn">Nhấn Tab để xem vòng focus thật</button>' + switch(True, "Bật") + "</div>"
+            + banner("warn", "!", "Cảnh báo: số lượng chưa đủ lô.")
+            + banner("err", "×", "Lỗi: số dư tiền mặt không đủ.")
+            + '<p class="disclaimer">' + esc(DISCLAIMER) + "</p>"
+            + gallery_small()
+            + "</div></section>"
+        )
+
+    def gallery_small() -> str:
+        return (
+            '<div class="grid-states">'
+            + state("loading", "◌", "Đang tải", skeleton(("w60",)), "")
+            + state("empty", "○", "Rỗng", "Chưa có dữ liệu.", "")
+            + state("error", "!", "Lỗi", "Thử lại.", "")
+            + "</div>"
+        )
+
+    return (
+        "<!doctype html>\n"
+        '<html lang="vi" data-theme="light">\n<head>\n<meta charset="utf-8">\n'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        "<title>G-UI0 · Token, thành phần và focus bàn phím</title>\n"
+        '<link rel="stylesheet" href="src/tokens.css">\n<link rel="stylesheet" href="src/app.css">\n'
+        "</head>\n<body class=\"vp-desktop\">\n"
+        '<div class="review-strip"><strong>G-UI0-IMP-02 · Token và thành phần</strong><span>Kiểm tương phản: kiem-tuong-phan.md</span>'
+        '<nav><a href="index.html">Mục lục 44 tổ hợp</a></nav></div>\n'
+        '<main class="content" style="max-width:1280px;margin:0 auto">\n'
+        '<div class="page-head"><div><h1>Token, thành phần và focus bàn phím</h1>'
+        '<p class="muted" style="margin-top:6px">Hai chủ đề dùng chung một bộ tên token. Nhấn Tab để kiểm vòng focus; '
+        'vòng focus vàng ở chủ đề tối, xanh ở chủ đề sáng.</p></div></div>\n'
+        '<div class="grid-2">'
+        + card("Token · chủ đề tối", swatches("dark"))
+        + card("Token · chủ đề sáng", swatches("light"))
+        + "</div>\n"
+        '<div class="stack" style="margin-top:16px">'
+        + card("Thành phần · chủ đề tối", sample_block("dark"))
+        + card("Thành phần · chủ đề sáng", sample_block("light"))
+        + card("Quy ước tăng/giảm và ký hiệu", table(
+            ["Trạng thái", "Ký hiệu", "Màu", "Đọc được khi không có màu"],
+            [
+                ["Tăng", '<span class="up">▲</span>', "xanh lá", "▲ và dấu +"],
+                ["Giảm", '<span class="down">▼</span>', "đỏ", "▼ và dấu −"],
+                ["Tham chiếu", '<span class="ref">◆</span>', "vàng", "◆ Tham chiếu"],
+                ["Trần", '<span class="ceil">T</span>', "tím", "T Trần"],
+                ["Sàn", '<span class="floor">S</span>', "xanh lơ", "S Sàn"],
+            ],
+        ))
+        + "</div>\n</main>\n</body>\n</html>\n"
+    )
+
+
+def with_version(text: str) -> str:
+    """Gắn tham số phiên bản cho liên kết CSS cục bộ để trình duyệt tải bản mới."""
+    ver = css_version()
+    return re.sub(r'href="((?:\.\./|)src/(?:tokens|app)\.css)"', lambda m: f'href="{m.group(1)}?v={ver}"', text)
+
+
+def build_all() -> int:
+    import check  # noqa: E402  (cùng thư mục src)
+
+    PROTO.mkdir(parents=True, exist_ok=True)
+    count = 0
+    for idx, screen in enumerate(SCREENS, start=1):
+        for theme, _ in THEMES:
+            for vp, _ in VIEWPORTS:
+                (PROTO / page_name(idx, screen, theme, vp)).write_text(
+                    with_version(page_html(idx, screen, theme, vp)), encoding="utf-8"
+                )
+                count += 1
+    (ROOT / "index.html").write_text(with_version(index_html()), encoding="utf-8")
+    tokens = check.parse_tokens((SRC / "tokens.css").read_text(encoding="utf-8"))
+    (ROOT / "thanh-phan.html").write_text(with_version(components_html(tokens)), encoding="utf-8")
+    return count
+
+
+if __name__ == "__main__":
+    import sys
+
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.path.insert(0, str(SRC))
+    print(f"Đã sinh {build_all()} nguyên mẫu + index.html + thanh-phan.html")
