@@ -1,0 +1,9 @@
+
+ RUN  v4.1.12 C:/iprm-w/gui1/l3-danh-muc/frontend
+
+
+ Test Files  16 passed (16)
+      Tests  170 passed (170)
+   Start at  21:41:49
+   Duration  1.41s (transform 3.45s, setup 0ms, import 5.16s, tests 1.10s, environment 3ms)
+

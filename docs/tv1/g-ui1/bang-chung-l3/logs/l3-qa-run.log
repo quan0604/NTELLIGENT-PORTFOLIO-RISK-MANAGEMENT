@@ -1,0 +1,59 @@
+PASS api: login admin
+PASS api: tạo danh mục L3 danh mục USD 145002
+PASS api: giao dịch deposit
+PASS api: giao dịch buy
+PASS api: tạo danh mục L3 danh mục trống 145002
+PASS api: prices/status có expected_session_date
+PASS light-desktop: topbar select enabled and shows portfolios
+PASS light-desktop: NAV 1.018,00 USD
+PASS light-desktop: tiền mặt 498,00 USD
+PASS light-desktop: T10 thông báo đúng ngày API
+PASS light-desktop: TWR +1,80 % ở kỳ Tất cả
+PASS light-desktop: phân bổ AAPL 520,00 USD
+PASS light-desktop: nắm giữ AAPL 5,00, giá vốn 100,40 USD (gồm phí), chi phí gốc 502,00 USD
+PASS light-desktop: không hiện mô phỏng cho danh mục thật
+PASS light-desktop: không cuộn ngang
+PASS light-desktop: danh mục trống hiện Chưa có vị thế
+PASS light-desktop: danh mục trống NAV hiện lý do
+PASS light-desktop: danh mục trống vẫn hiện T10 từ API
+PASS light-desktop: không có lỗi trang
+PASS light-mobile: topbar select enabled and shows portfolios
+PASS light-mobile: NAV 1.018,00 USD
+PASS light-mobile: tiền mặt 498,00 USD
+PASS light-mobile: T10 thông báo đúng ngày API
+PASS light-mobile: TWR +1,80 % ở kỳ Tất cả
+PASS light-mobile: phân bổ AAPL 520,00 USD
+PASS light-mobile: nắm giữ AAPL 5,00, giá vốn 100,40 USD (gồm phí), chi phí gốc 502,00 USD
+PASS light-mobile: không hiện mô phỏng cho danh mục thật
+PASS light-mobile: không cuộn ngang
+PASS light-mobile: danh mục trống hiện Chưa có vị thế
+PASS light-mobile: danh mục trống NAV hiện lý do
+PASS light-mobile: danh mục trống vẫn hiện T10 từ API
+PASS light-mobile: không có lỗi trang
+PASS dark-desktop: topbar select enabled and shows portfolios
+PASS dark-desktop: NAV 1.018,00 USD
+PASS dark-desktop: tiền mặt 498,00 USD
+PASS dark-desktop: T10 thông báo đúng ngày API
+PASS dark-desktop: TWR +1,80 % ở kỳ Tất cả
+PASS dark-desktop: phân bổ AAPL 520,00 USD
+PASS dark-desktop: nắm giữ AAPL 5,00, giá vốn 100,40 USD (gồm phí), chi phí gốc 502,00 USD
+PASS dark-desktop: không hiện mô phỏng cho danh mục thật
+PASS dark-desktop: không cuộn ngang
+PASS dark-desktop: danh mục trống hiện Chưa có vị thế
+PASS dark-desktop: danh mục trống NAV hiện lý do
+PASS dark-desktop: danh mục trống vẫn hiện T10 từ API
+PASS dark-desktop: không có lỗi trang
+PASS dark-mobile: topbar select enabled and shows portfolios
+PASS dark-mobile: NAV 1.018,00 USD
+PASS dark-mobile: tiền mặt 498,00 USD
+PASS dark-mobile: T10 thông báo đúng ngày API
+PASS dark-mobile: TWR +1,80 % ở kỳ Tất cả
+PASS dark-mobile: phân bổ AAPL 520,00 USD
+PASS dark-mobile: nắm giữ AAPL 5,00, giá vốn 100,40 USD (gồm phí), chi phí gốc 502,00 USD
+PASS dark-mobile: không hiện mô phỏng cho danh mục thật
+PASS dark-mobile: không cuộn ngang
+PASS dark-mobile: danh mục trống hiện Chưa có vị thế
+PASS dark-mobile: danh mục trống NAV hiện lý do
+PASS dark-mobile: danh mục trống vẫn hiện T10 từ API
+PASS dark-mobile: không có lỗi trang
+checks=58 failed=0
