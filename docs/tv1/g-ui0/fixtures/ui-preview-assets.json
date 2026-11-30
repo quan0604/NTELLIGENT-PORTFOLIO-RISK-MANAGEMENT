@@ -1,0 +1,134 @@
+{
+  "purpose": "Mã, sàn, đơn vị giá, giá, phí và thuế dự kiến cho màn 04 (dữ liệu mô phỏng, không gọi API). Giá theo đơn vị tiền của sàn: VND cho XSTC (HOSE), USD cho XNAS (NASDAQ).",
+  "as_of": "27/11/2026",
+  "price_source": "Bộ dữ liệu mẫu",
+  "quantity": "5",
+  "exchanges": {
+    "XSTC": {
+      "name": "HOSE",
+      "currency": "VND",
+      "session": "Phiên HOSE; mua/bán phải đúng phiên"
+    },
+    "XNAS": {
+      "name": "NASDAQ",
+      "currency": "USD",
+      "session": "Phiên Mỹ (NASDAQ); mua/bán phải đúng phiên"
+    }
+  },
+  "fee": {
+    "rate": "0.001",
+    "min": {
+      "VND": "1000",
+      "USD": "1.00"
+    }
+  },
+  "assets": [
+    {
+      "code": "VCB",
+      "name": "Vietcombank",
+      "exchange": "XSTC",
+      "price": "94500",
+      "tax_rate": "0"
+    },
+    {
+      "code": "FPT",
+      "name": "FPT",
+      "exchange": "XSTC",
+      "price": "121300",
+      "tax_rate": "0"
+    },
+    {
+      "code": "AAPL",
+      "name": "Apple Inc.",
+      "exchange": "XNAS",
+      "price": "104.00",
+      "tax_rate": "0"
+    }
+  ],
+  "paper_session": {
+    "exchange": "XSTC",
+    "date": "2026-11-05",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "close_time": "14:45",
+    "note": "Phiên khớp của ca A2 FX-6 (docs/tv3/v2/fixtures/fx6_paper.json, close 2026-11-05 = 10300)."
+  },
+  "fx_exchange_sample": {
+    "fx_from": "USD",
+    "fx_to": "VND",
+    "fx_rate": "25400",
+    "amount": "50.00",
+    "fee": "0.50"
+  },
+  "paper_fx6": {
+    "source": "docs/tv3/v2/fixtures/fx6_paper.json: users.A, expect.rejected.A, fee_schedule, prices",
+    "group": "LOP-FX6",
+    "symbol": "ABC",
+    "exchange": "XSTC",
+    "lot_size": 100,
+    "start_cash": "100000000",
+    "fee_buy_rate": "0.0015",
+    "fee_min": "0",
+    "sell_tax_rate": "0.001",
+    "orders": [
+      {
+        "id": "A1",
+        "date": "2026-11-02",
+        "time": "14:30",
+        "side": "buy",
+        "quantity": "100",
+        "status": "filled",
+        "fill_session": "2026-11-02",
+        "fill_price": "10000",
+        "cutoff_rule": "current_session",
+        "reject_reason": null
+      },
+      {
+        "id": "A2",
+        "date": "2026-11-05",
+        "time": "14:30",
+        "side": "buy",
+        "quantity": "200000",
+        "status": "rejected",
+        "fill_session": null,
+        "fill_price": null,
+        "close_price": "10300",
+        "cutoff_rule": "current_session",
+        "reject_reason": "insufficient_cash"
+      },
+      {
+        "id": "A3",
+        "date": "2026-11-06",
+        "time": "14:30",
+        "side": "sell",
+        "quantity": "100",
+        "status": "filled",
+        "fill_session": "2026-11-06",
+        "fill_price": "10400",
+        "cutoff_rule": "current_session",
+        "reject_reason": null
+      },
+      {
+        "id": "A4",
+        "date": "2026-11-09",
+        "time": "15:01",
+        "side": "buy",
+        "quantity": "100",
+        "status": "filled",
+        "fill_session": "2026-11-10",
+        "fill_price": "10600",
+        "cutoff_rule": "next_session",
+        "reject_reason": null
+      }
+    ]
+  },
+  "paper_rank": {
+    "source": "docs/tv3/v2/fixtures/fx6_paper.json: expect.rank_order, expect.filled_counts",
+    "rank_order": ["B", "C", "A"],
+    "members": {
+      "B": {"filled_count": "3", "twr": null, "mdd": null},
+      "C": {"filled_count": "4", "twr": null, "mdd": null},
+      "A": {"filled_count": "3", "twr": null, "mdd": null}
+    },
+    "missing_note": "TWR và MDD không có trong fixture FX-6: hiển thị —"
+  }
+}

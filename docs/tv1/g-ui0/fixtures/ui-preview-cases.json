@@ -1,0 +1,142 @@
+{
+  "purpose": "Dữ liệu mô phỏng kiểm nguyên mẫu G-UI0, do TV1 soạn. TV3 quản lý fixture chuẩn dùng kiểm API.",
+  "alpha": [
+    {
+      "input": {
+        "alpha": "0.00504000",
+        "alpha_status": "ok"
+      },
+      "expected": "0,50%"
+    },
+    {
+      "input": {
+        "alpha": "0.00000000",
+        "alpha_status": "ok"
+      },
+      "expected": "0,00%"
+    },
+    {
+      "input": {
+        "alpha": null,
+        "alpha_status": "missing_prices"
+      },
+      "expected": "— Thiếu giá"
+    }
+  ],
+  "sample": [
+    {
+      "input": {
+        "sample": []
+      },
+      "expected": {
+        "rows_shown": 0,
+        "message": "Không có dòng mẫu"
+      }
+    },
+    {
+      "input": {
+        "sample": null
+      },
+      "expected": {
+        "message": "Phản hồi không đúng hợp đồng"
+      }
+    },
+    {
+      "input": {},
+      "expected": {
+        "message": "Phản hồi không đúng hợp đồng"
+      }
+    },
+    {
+      "input": {
+        "sample": [
+          {
+            "row": 1
+          },
+          {
+            "row": 2
+          },
+          {
+            "row": 3
+          },
+          {
+            "row": 4
+          },
+          {
+            "row": 5
+          },
+          {
+            "row": 6
+          },
+          {
+            "row": 7
+          },
+          {
+            "row": 8
+          },
+          {
+            "row": 9
+          },
+          {
+            "row": 10
+          },
+          {
+            "row": 11
+          },
+          {
+            "row": 12
+          },
+          {
+            "row": 13
+          },
+          {
+            "row": 14
+          },
+          {
+            "row": 15
+          },
+          {
+            "row": 16
+          },
+          {
+            "row": 17
+          },
+          {
+            "row": 18
+          },
+          {
+            "row": 19
+          },
+          {
+            "row": 20
+          },
+          {
+            "row": 21
+          },
+          {
+            "row": 22
+          },
+          {
+            "row": 23
+          },
+          {
+            "row": 24
+          },
+          {
+            "row": 25
+          }
+        ]
+      },
+      "expected": {
+        "rows_shown": 20,
+        "last_row": 20,
+        "message": "Hiển thị 20 trên 25 dòng mẫu."
+      }
+    }
+  ],
+  "import_timestamp": {
+    "input": "2026-10-14T18:30:00Z",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "expected": "15/10/2026 01:30 (UTC+07:00)"
+  }
+}
