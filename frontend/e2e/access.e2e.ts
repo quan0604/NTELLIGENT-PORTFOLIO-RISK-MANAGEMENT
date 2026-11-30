@@ -1,5 +1,7 @@
 import { expect } from "@playwright/test";
-import { apiResponse, attachSafeScreenshot, signIn, test, trackBrowserErrors } from "./fixtures";
+import { apiResponse, attachSafeScreenshot, captureCase, signIn, test, trackBrowserErrors } from "./fixtures";
+
+test.afterEach(async ({ page }, testInfo) => captureCase(page, testInfo));
 
 test("T17-13c · người dùng thường vào quản trị rồi đăng xuất", async ({ investor: page }, testInfo) => {
   await expect(page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("button", { name: "Quản trị" })).toHaveCount(0);
