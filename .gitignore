@@ -21,3 +21,7 @@ backups/
 # Bằng chứng cục bộ và basetemp pytest của lần kiểm V2B5 (không phải mã nguồn).
 .evidence/
 .pytesttmp/
+
+# G-UI1: cờ bật v2 cho bản build có thể commit; dist-v2 là đầu ra build.
+!frontend/.env.v2
+dist-v2/

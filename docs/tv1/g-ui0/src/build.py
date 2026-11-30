@@ -26,6 +26,9 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parents[1]
 PROTO = ROOT / "proto"
 SRC = ROOT / "src"
+# G-UI1-IMP-1 (LĐ-UI-07): nguồn token duy nhất nằm ở frontend/src/v2/tokens.css.
+# Bộ sinh sao chép nguồn đó vào src/tokens.css trước khi sinh; check.py kiểm hai tệp giống hệt nhau.
+TOKEN_SOURCE = ROOT.parents[2] / "frontend" / "src" / "v2" / "tokens.css"
 PREVIEW_CASES = json.loads((ROOT / "fixtures/ui-preview-cases.json").read_text(encoding="utf-8"))
 ASSET_FIXTURE = json.loads((ROOT / "fixtures/ui-preview-assets.json").read_text(encoding="utf-8"))
 
@@ -1664,9 +1667,15 @@ def with_version(text: str) -> str:
     return re.sub(r'href="((?:\.\./|)src/(?:tokens|app)\.css)"', lambda m: f'href="{m.group(1)}?v={ver}"', text)
 
 
+def sync_tokens() -> None:
+    """Sao chép token từ nguồn của frontend (LĐ-UI-07) vào src/tokens.css, LF cố định."""
+    write_lf(SRC / "tokens.css", TOKEN_SOURCE.read_bytes().decode("utf-8"))
+
+
 def build_all() -> int:
     import check  # noqa: E402  (cùng thư mục src)
 
+    sync_tokens()
     PROTO.mkdir(parents=True, exist_ok=True)
     count = 0
     for idx, screen in enumerate(SCREENS, start=1):

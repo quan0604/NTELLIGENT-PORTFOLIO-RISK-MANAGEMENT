@@ -439,6 +439,20 @@ def check_ticket_rules() -> list[str]:
     return issues
 
 
+TOKEN_SOURCE = ROOT.parents[2] / "frontend" / "src" / "v2" / "tokens.css"
+
+
+def token_sync_issues() -> list[str]:
+    """G-UI1 (LĐ-UI-07): src/tokens.css phải giống hệt nguồn chung của frontend sau khi chuẩn hóa LF."""
+    if not TOKEN_SOURCE.exists():
+        return [f"Thiếu nguồn token: {TOKEN_SOURCE}"]
+    want = TOKEN_SOURCE.read_bytes().replace(b"\r\n", b"\n")
+    have = (SRC / "tokens.css").read_bytes().replace(b"\r\n", b"\n")
+    if want != have:
+        return ["src/tokens.css khác frontend/src/v2/tokens.css; chạy build.py để đồng bộ"]
+    return []
+
+
 def main() -> int:
     # Console Windows có thể là cp1258 (không mã hóa được mọi ký tự tiếng Việt và ký hiệu ▲▼◆):
     # in UTF-8 để không lỗi UnicodeEncodeError khi chạy với cấu hình mặc định.
@@ -449,6 +463,8 @@ def main() -> int:
     contrast_rows, failures = check_contrast(tokens)
     proto_issues = check_proto()
     index_issues = check_index_and_components()
+    sync_issues = token_sync_issues()
+    print(f"Token đồng bộ với frontend/src/v2/tokens.css: {'đạt' if not sync_issues else 'không đạt'}")
 
     report = ROOT / "kiem-tuong-phan.md"
     body = [
@@ -467,9 +483,9 @@ def main() -> int:
     print(f"Nguyên mẫu: {44 - len(proto_issues)}/44 tổ hợp đạt kiểm tra cấu trúc")
     rule_issues = check_ticket_rules()
     print(f"Quy tắc IMP-10/11/12/13: {'đạt' if not rule_issues else 'có mục không đạt'} (đổi tiền, phiên màn 08, chuỗi thông báo, số lượng, lệnh giấy)")
-    for item in failures + proto_issues + index_issues + rule_issues:
+    for item in failures + proto_issues + index_issues + rule_issues + sync_issues:
         print("  KHÔNG ĐẠT:", item)
-    ok = not (failures or proto_issues or index_issues or rule_issues)
+    ok = not (failures or proto_issues or index_issues or rule_issues or sync_issues)
     print("KẾT QUẢ:", "ĐẠT" if ok else "KHÔNG ĐẠT")
     return 0 if ok else 1
 
