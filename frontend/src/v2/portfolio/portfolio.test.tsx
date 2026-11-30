@@ -1,0 +1,273 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { ApiError } from "../../api/client";
+import type { Holdings, Portfolio } from "../../api/types";
+import type { DashboardData } from "../../features/dashboard/dashboard-data";
+import { PortfolioPage } from "../pages/PortfolioPage";
+import { portfolioIdFromHash, pageIdFromHash } from "./hash";
+import { formatPercent, formatQuantity, formatUsd } from "./format";
+import { priceNotice } from "./priceNotice";
+import { ErrorView, HoldingsSection, OverviewSection, PerformanceSection, AllocationSection } from "./sections";
+import type { PortfolioListState } from "./hooks";
+
+/** renderToStaticMarkup chèn <!-- --> giữa các chuỗi; bỏ đi để so chuỗi hiển thị. */
+function text(markup: string): string {
+  return markup.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+describe("định dạng số L3 (vi-VN)", () => {
+  it("tiền USD nhóm nghìn bằng dấu chấm và thập phân bằng dấu phẩy", () => {
+    expect(formatUsd("1018.00")).toBe("1.018,00 USD");
+    expect(formatUsd("498.00")).toBe("498,00 USD");
+    expect(formatUsd("-1234.50")).toBe("-1.234,50 USD");
+  });
+
+  it("số 0 thực vẫn hiện là 0, không thành thiếu dữ liệu", () => {
+    expect(formatUsd("0.00")).toBe("0,00 USD");
+    expect(formatPercent("0.00")).toBe("0,00 %");
+  });
+
+  it("null hoặc chuỗi sai định dạng trả về null để hiện dấu —", () => {
+    expect(formatUsd(null)).toBeNull();
+    expect(formatUsd(undefined)).toBeNull();
+    expect(formatUsd("abc")).toBeNull();
+  });
+
+  it("dấu cộng cho giá trị dương khi yêu cầu có dấu", () => {
+    expect(formatPercent("1.80", true)).toBe("+1,80 %");
+    expect(formatUsd("0.00", true)).toBe("0,00 USD");
+    expect(formatUsd("-5.00", true)).toBe("-5,00 USD");
+  });
+
+  it("số lượng giữ nguyên phần thập phân của API", () => {
+    expect(formatQuantity("12.500000")).toBe("12,500000");
+    expect(formatQuantity("1500000")).toBe("1.500.000,00");
+  });
+});
+
+describe("T10: thông báo kho giá so với phiên kỳ vọng", () => {
+  it("kho giá cũ hiện cả ngày giá mới nhất và phiên kỳ vọng từ API", () => {
+    expect(
+      priceNotice({ latest_session_date: "2026-10-23", expected_session_date: "2026-11-27", is_stale: true }),
+    ).toBe("Kho giá mới có đến 2026-10-23. Phiên kỳ vọng là 2026-11-27.");
+  });
+
+  it("chưa có giá nào thì nói rõ và vẫn dẫn phiên kỳ vọng", () => {
+    expect(
+      priceNotice({ latest_session_date: null, expected_session_date: "2026-11-27", is_stale: true }),
+    ).toBe("Kho giá chưa có dữ liệu. Phiên kỳ vọng là 2026-11-27.");
+  });
+
+  it("kho giá đã đủ thì không có thông báo", () => {
+    expect(
+      priceNotice({ latest_session_date: "2026-11-27", expected_session_date: "2026-11-27", is_stale: false }),
+    ).toBeNull();
+  });
+});
+
+describe("hash của trang Danh mục", () => {
+  it("đọc mã danh mục từ ?p= và bỏ qua phần truy vấn khi đọc trang", () => {
+    expect(portfolioIdFromHash("#/danh-muc?p=abc-123")).toBe("abc-123");
+    expect(portfolioIdFromHash("#/danh-muc")).toBeNull();
+    expect(portfolioIdFromHash("#/danh-muc?p=")).toBeNull();
+    expect(pageIdFromHash("#/danh-muc?p=abc-123")).toBe("danh-muc");
+  });
+});
+
+/** Số liệu đã nghiệm thu của T17 tại 23/10: tiền mặt 498,00, NAV 1.018,00, TWR 1,80 %. */
+const fixturePortfolio: Portfolio = {
+  id: "p-usd-1",
+  name: "Danh mục USD",
+  description: "Kiểm thử L3",
+  base_currency: "USD",
+  transaction_count: 2,
+  created_at: "2026-10-01T00:00:00Z",
+  updated_at: "2026-10-23T00:00:00Z",
+};
+
+const fixtureDashboard: DashboardData = {
+  valuation: {
+    portfolio_id: "p-usd-1",
+    currency: "USD",
+    as_of: "2026-10-23",
+    price_source: "fixture",
+    is_simulated: true,
+    data_status: "ok",
+    data_reason: null,
+    missing_prices: [{ symbol: "AAPL", date: "2026-10-12" }],
+    missing_prices_total: 1,
+    nav: "1018.00",
+    cash: "498.00",
+    realized_pnl: "38.20",
+    unrealized_pnl: "0.00",
+    positions_value: "520.00",
+    positions: [],
+  },
+  performance: {
+    portfolio_id: "p-usd-1",
+    currency: "USD",
+    as_of: "2026-10-23",
+    price_source: "fixture",
+    is_simulated: true,
+    data_status: "ok",
+    data_reason: null,
+    missing_prices: [],
+    missing_prices_total: 0,
+    period: { type: "ALL", start: "2026-10-01", end: "2026-10-23" },
+    twr: { value: "1.80", unit: "percent", status: "ok", reason: null, observations: 4 },
+    net_cash_flow_total: "1000.00",
+    baseline: { date: "2026-10-01", nav: "1000.00" },
+    series: [{ date: "2026-10-23", nav: "1018.00", net_cash_flow: "0.00", daily_return: "0.50" }],
+  },
+  allocation: {
+    portfolio_id: "p-usd-1",
+    currency: "USD",
+    as_of: "2026-10-23",
+    price_source: "fixture",
+    is_simulated: true,
+    data_status: "ok",
+    data_reason: null,
+    missing_prices: [],
+    missing_prices_total: 0,
+    dimension: "symbol",
+    nav: "1018.00",
+    items: [{ key: "AAPL", label: "AAPL", value: "520.00", weight: { value: "51.08", unit: "percent" } }],
+    cash: { value: "498.00", weight: { value: "48.92", unit: "percent" } },
+  },
+  priceStatus: {
+    latest_session_date: "2026-10-23",
+    expected_session_date: "2026-11-27",
+    is_stale: true,
+    price_source: "fixture",
+    last_sync: null,
+  },
+};
+
+const fixtureHoldings: Holdings = {
+  portfolio_id: "p-usd-1",
+  currency: "USD",
+  as_of: "2026-10-23",
+  cash: "498.00",
+  realized_pnl: "38.20",
+  positions: [
+    { symbol: "AAPL", quantity: "5", average_cost: "100.00", cost_basis: "500.00", realized_pnl: "0.00" },
+  ],
+};
+
+describe("khung số liệu danh mục (L3)", () => {
+  it("tổng quan hiện NAV, tiền mặt và thông báo T10 từ dữ liệu API", () => {
+    const html = renderToStaticMarkup(
+      <OverviewSection valuation={fixtureDashboard.valuation} priceStatus={fixtureDashboard.priceStatus} />,
+    );
+    const shown = text(html);
+    expect(shown).toContain("1.018,00 USD");
+    expect(shown).toContain("498,00 USD");
+    expect(shown).toContain("Kho giá mới có đến 2026-10-23. Phiên kỳ vọng là 2026-11-27.");
+    expect(html).toContain('role="status"');
+  });
+
+  it("thiếu NAV hiện dấu — kèm lý do; NAV 0 hiện 0,00 USD", () => {
+    const missing = renderToStaticMarkup(
+      <OverviewSection
+        valuation={{ ...fixtureDashboard.valuation, nav: null, data_reason: "no_transactions" }}
+        priceStatus={fixtureDashboard.priceStatus}
+      />,
+    );
+    expect(text(missing)).toContain("—");
+    expect(text(missing)).toContain("Chưa có giao dịch tính đến ngày chốt.");
+
+    const zero = renderToStaticMarkup(
+      <OverviewSection valuation={{ ...fixtureDashboard.valuation, nav: "0.00" }} priceStatus={fixtureDashboard.priceStatus} />,
+    );
+    expect(text(zero)).toContain("0,00 USD");
+  });
+
+  it("hiệu suất hiện TWR 1,80 % và dòng tiền", () => {
+    const html = renderToStaticMarkup(
+      <PerformanceSection performance={fixtureDashboard.performance} period="ALL" />,
+    );
+    expect(text(html)).toContain("+1,80 %");
+    expect(text(html)).toContain("1.000,00 USD");
+  });
+
+  it("phân bổ hiện từng nhóm và tiền mặt, mỗi dòng có tỷ trọng", () => {
+    const html = renderToStaticMarkup(
+      <AllocationSection allocation={fixtureDashboard.allocation} dimension="symbol" onDimensionChange={() => undefined} />,
+    );
+    const shown = text(html);
+    expect(shown).toContain("AAPL");
+    expect(shown).toContain("520,00 USD");
+    expect(shown).toContain("51,08 %");
+    expect(shown).toContain("Tiền mặt");
+  });
+
+  it("nắm giữ hiện vị thế với số lượng và giá vốn", () => {
+    const html = renderToStaticMarkup(<HoldingsSection holdings={fixtureHoldings} />);
+    const shown = text(html);
+    expect(shown).toContain("AAPL");
+    expect(shown).toContain("5,00");
+    expect(shown).toContain("100,00 USD");
+  });
+
+  it("nắm giữ rỗng hiện trạng thái rỗng, không hiện bảng trống", () => {
+    const html = renderToStaticMarkup(<HoldingsSection holdings={{ ...fixtureHoldings, positions: [] }} />);
+    expect(text(html)).toContain("Chưa có vị thế");
+    expect(html).not.toContain("<table");
+  });
+});
+
+describe("lỗi và trạng thái tải của Danh mục", () => {
+  it("lỗi 401 dùng nội dung L2 và không có nút thử lại", () => {
+    const html = renderToStaticMarkup(
+      <ErrorView error={new ApiError(401, { code: "unauthorized", message: "x" })} onRetry={() => undefined} />,
+    );
+    expect(html).toContain("HTTP 401");
+    expect(text(html)).toContain("Đăng nhập lại để tiếp tục.");
+    expect(html).not.toContain("<button");
+  });
+
+  it("lỗi 503 có nút thử lại", () => {
+    const html = renderToStaticMarkup(
+      <ErrorView error={new ApiError(503, { code: "unavailable", message: "x" })} onRetry={() => undefined} />,
+    );
+    expect(html).toContain("HTTP 503");
+    expect(html).toContain("<button");
+  });
+
+  it("lỗi khác hiện thông điệp chung", () => {
+    const html = renderToStaticMarkup(<ErrorView error={new Error("boom")} onRetry={() => undefined} />);
+    expect(text(html)).toContain("Không tải được dữ liệu");
+  });
+
+  function list(state: Partial<PortfolioListState>): PortfolioListState {
+    return { loading: false, items: [], error: null, retry: () => undefined, ...state };
+  }
+
+  it("đang tải danh mục hiện khung xương", () => {
+    const html = renderToStaticMarkup(
+      <PortfolioPage portfolios={list({ loading: true })} selectedId={null} csrfToken="t" onCreated={() => undefined} />,
+    );
+    expect(html).toContain('aria-busy="true"');
+    expect(text(html)).toContain("Đang tải danh mục…");
+  });
+
+  it("chưa có danh mục hiện trạng thái rỗng kèm form tạo", () => {
+    const html = renderToStaticMarkup(
+      <PortfolioPage portfolios={list({})} selectedId={null} csrfToken="t" onCreated={() => undefined} />,
+    );
+    expect(text(html)).toContain("Chưa có danh mục");
+    expect(html).toContain("Tạo danh mục mới");
+  });
+
+  it("lỗi tải danh sách hiện lỗi kèm nút thử lại", () => {
+    const html = renderToStaticMarkup(
+      <PortfolioPage
+        portfolios={list({ error: new ApiError(403, { code: "forbidden", message: "x" }) })}
+        selectedId={null}
+        csrfToken="t"
+        onCreated={() => undefined}
+      />,
+    );
+    expect(html).toContain("HTTP 403");
+  });
+});

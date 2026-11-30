@@ -4,7 +4,10 @@ import { FoundationPage } from "./pages/FoundationPage";
 import { PendingPage } from "./pages/PendingPage";
 import { THEME_LABELS, THEME_PREFERENCES, type ThemePreference } from "./theme";
 import { ThemeProvider, useTheme } from "./ThemeProvider";
-import { type SessionRole, useSessionRole } from "./session";
+import { type SessionRole, useCurrentSession } from "./session";
+import { PortfolioPage } from "./pages/PortfolioPage";
+import { usePortfolioList, type PortfolioListState } from "./portfolio/hooks";
+import { pageIdFromHash, portfolioIdFromHash } from "./portfolio/hash";
 
 export interface NavItem {
   id: string;
@@ -30,9 +33,9 @@ const DEFAULT_PAGE = "khung";
 /** Số mục hiện trực tiếp trên thanh dưới mobile; phần còn lại vào mục "Thêm". */
 const BOTTOM_PRIMARY_COUNT = 4;
 
-/** Đọc trang từ hash (#/danh-muc). Hash không khớp thì về trang khung. */
+/** Đọc trang từ hash (#/danh-muc hoặc #/danh-muc?p=<id>). Hash không khớp thì về trang khung. */
 export function pageFromHash(hash: string): string {
-  const id = hash.replace(/^#\/?/, "");
+  const id = pageIdFromHash(hash);
   return NAV_ITEMS.some((item) => item.id === id) ? id : DEFAULT_PAGE;
 }
 
@@ -77,7 +80,28 @@ function ThemeMenu() {
   );
 }
 
-function Topbar() {
+function portfolioOptionsText(portfolios: PortfolioListState): { placeholder: string; help: string } {
+  if (portfolios.loading) return { placeholder: "Đang tải danh mục…", help: "Đang tải danh sách danh mục." };
+  if (portfolios.error !== null) {
+    return { placeholder: "Chưa tải được danh mục", help: "Không tải được danh sách danh mục. Mở mục Danh mục để thử lại." };
+  }
+  if (portfolios.items.length === 0) {
+    return { placeholder: "Chưa có danh mục", help: "Chưa có danh mục. Tạo danh mục ở mục Danh mục." };
+  }
+  return { placeholder: "", help: "Chọn danh mục để xem số liệu ở mọi mục." };
+}
+
+function Topbar({
+  portfolios,
+  selectedId,
+  onSelect,
+}: {
+  portfolios: PortfolioListState;
+  selectedId: string | null;
+  onSelect: (portfolioId: string) => void;
+}) {
+  const options = portfolioOptionsText(portfolios);
+  const disabled = portfolios.loading || portfolios.error !== null || portfolios.items.length === 0;
   return (
     <header className="v2-topbar">
       <a className="v2-brand" href="#/khung">
@@ -94,11 +118,21 @@ function Topbar() {
       <label className="v2-visually-hidden" htmlFor="v2-portfolio">
         Chọn danh mục
       </label>
-      <select id="v2-portfolio" className="v2-select" disabled aria-describedby="v2-portfolio-help">
-        <option>Chưa tải danh mục</option>
+      <select
+        id="v2-portfolio"
+        className="v2-select"
+        disabled={disabled}
+        value={selectedId ?? ""}
+        onChange={(event) => onSelect(event.currentTarget.value)}
+        aria-describedby="v2-portfolio-help"
+      >
+        {disabled ? <option value="">{options.placeholder}</option> : null}
+        {portfolios.items.map((item) => (
+          <option key={item.id} value={item.id}>{item.name}</option>
+        ))}
       </select>
       <span id="v2-portfolio-help" className="v2-visually-hidden">
-        Danh sách danh mục sẽ nối vào ở lát L3.
+        {options.help}
       </span>
       <button type="button" className="v2-icon-button" aria-label="Thông báo, chưa có thông báo mới">
         <Icon name="bell" />
@@ -193,16 +227,25 @@ export function BottomNav({ page, items }: { page: string; items: readonly NavIt
 }
 
 function Shell() {
-  const [page, setPage] = useState(() => (typeof window === "undefined" ? DEFAULT_PAGE : pageFromHash(window.location.hash)));
+  const [hash, setHash] = useState(() => (typeof window === "undefined" ? "" : window.location.hash));
   const [collapsed, setCollapsed] = useState(false);
-  const role = useSessionRole();
+  const { role, csrfToken } = useCurrentSession();
   const items = visibleNavItems(role);
+  const portfolios = usePortfolioList();
+  const page = pageFromHash(hash);
 
   useEffect(() => {
-    const onHash = () => setPage(pageFromHash(window.location.hash));
+    const onHash = () => setHash(window.location.hash);
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
+
+  // Danh mục đang chọn lấy từ ?p= trên hash; không có hoặc không thuộc người dùng thì dùng danh mục đầu tiên.
+  const requestedId = portfolioIdFromHash(hash);
+  const selectedId = portfolios.items.find((item) => item.id === requestedId)?.id ?? portfolios.items[0]?.id ?? null;
+  const selectPortfolio = (portfolioId: string) => {
+    window.location.hash = `#/${page}?p=${encodeURIComponent(portfolioId)}`;
+  };
 
   // Trang không nằm trong danh sách của vai trò này (ví dụ Quản trị với tài khoản thường) rơi về trang khung.
   const current = items.find((item) => item.id === page) ?? items[0];
@@ -212,7 +255,7 @@ function Shell() {
       <a className="v2-skip-link" href="#v2-main">
         Chuyển tới nội dung chính
       </a>
-      <Topbar />
+      <Topbar portfolios={portfolios} selectedId={selectedId} onSelect={selectPortfolio} />
       <div className={collapsed ? "v2-body is-collapsed" : "v2-body"}>
         <aside className="v2-sidebar" aria-label="Menu">
           <button
@@ -230,7 +273,21 @@ function Shell() {
           </div>
         </aside>
         <main id="v2-main" className="v2-main" tabIndex={-1}>
-          {current.id === "khung" ? <FoundationPage /> : <PendingPage title={current.label} slice={current.slice} />}
+          {current.id === "khung" ? <FoundationPage /> : null}
+          {current.id === "danh-muc" ? (
+            <PortfolioPage
+              portfolios={portfolios}
+              selectedId={selectedId}
+              csrfToken={csrfToken}
+              onCreated={(portfolioId) => {
+                portfolios.retry();
+                window.location.hash = `#/danh-muc?p=${encodeURIComponent(portfolioId)}`;
+              }}
+            />
+          ) : null}
+          {current.id !== "khung" && current.id !== "danh-muc" ? (
+            <PendingPage title={current.label} slice={current.slice} />
+          ) : null}
         </main>
       </div>
       <BottomNav page={page} items={items} />
