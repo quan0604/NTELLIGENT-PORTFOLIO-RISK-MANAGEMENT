@@ -1,81 +1,89 @@
 # G-UI1-IMP-1 · Bằng chứng khung L1 và trạng thái dùng chung L2
 
 - Phiếu: GitHub Issue #48 · IMPLEMENT TV1 · PR Draft [#49](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/pull/49)
-- Nền: `17bcae93af2da7d7fe1c1f23ff9becf14b5e4271` (merge PR #47), tree `e85a2fc090be292c0a670ce8a6f4dc7178fabdd3`
-- Ứng viên: `0e1e3457169a3c76fa48aa66f83e1fa6deb32bb6`, tree `b4dde8043872fe2c5d0c831dd7705ed3ef1a7168`, cờ `VITE_UI_V2` tắt
+- Nền: `17bcae93af2da7d7fe1c1f23ff9becf14b5e4271`, tree `e85a2fc090be292c0a670ce8a6f4dc7178fabdd3` (merge PR #47)
+- Ứng viên (mã app): `0e1e3457169a3c76fa48aa66f83e1fa6deb32bb6`, tree `b4dde8043872fe2c5d0c831dd7705ed3ef1a7168`, cờ `VITE_UI_V2` tắt
+- Ứng viên cuối đã kiểm (G-UI1-E2E-2): `b8aaaaf3f3e6a76bc9c19f9fd94cbc8f55e22ada`, tree `2d219d5d98a3e3b1f6d1ec2126e3119ebf8f0b93`. So với `0e1e345`, không đổi `frontend/src`, `backend`, `deploy`; chỉ thêm bản vá test (`frontend/e2e/`).
 - Nhánh: `tv1/g-ui1-khung-ung-dung`
 
-## 1. Bằng chứng Playwright v1 (14 ca, cùng fixture, cùng điều kiện)
+## 1. Bằng chứng Playwright v1 (14 ca, cùng bản vá test, cờ tắt)
 
 ### 1.1 Điều kiện chạy
 
-- Mỗi SHA: `docker compose -p iprm-g-ui1-base down -v` rồi `up -d --build` và `demo-seed.sh` từ đầu. DB mới cho mỗi lượt.
-- Cổng: `EDGE_HTTP_PORT=38080`, `EDGE_HTTPS_PORT=38443`, `IPRM_API_SUBNET=10.201.0.0/24` (biến môi trường, không đổi repo). Không dùng 5432–5435.
-- Trình duyệt: Playwright `Desktop Chrome` (viewport mặc định, 1280×720). Không trace (`IPRM_E2E_TRACE=off`). Ảnh chụp mọi ca bằng `playwright.shot.config.ts` (tệp tạm, không commit): `screenshot: "on"`.
-- Spec: giữ nguyên `frontend/e2e/*.e2e.ts` của nhánh cho cả hai SHA. Ca `risk` dùng `provision.ts` qua WSL.
+- Mỗi lượt: reset project Compose thử nghiệm (`down -v --remove-orphans`), `up -d --build`, `wait-healthy.sh`, `demo-seed.sh`, rồi nạp dữ liệu bổ sung. DB mới cho mỗi lượt.
+  - Nền: project `iprm-g-ui1-base`, mã từ `17bcae9`.
+  - Ứng viên: project `iprm-g-ui1-final`, mã từ `b8aaaaf`.
+- Build không đặt `VITE_UI_V2` và không dùng `--mode v2`, nên cờ tắt. `frontend/.env.v2` chỉ dùng cho `build:v2`.
+- Nạp dữ liệu qua Docker của máy Windows (`IPRM_E2E_PROVISION_VIA=host`). Chỉ nạp vào project được đặt tên rõ (`iprm-…`); thiếu tên thì lỗi, không đoán tên mặc định.
+  - `provision-risk.py`: 21 mã M01–M21 giá 100,00 ngày 13/10; MSFT 29 phiên 01/09–12/10.
+  - `provision-portfolio.py`: AAPL giữ giá 104,00 cho 20–23/10, `source = fixture`, `is_simulated = true`.
+- Cổng `EDGE_HTTP_PORT=38080`, `EDGE_HTTPS_PORT=38443`, `IPRM_API_SUBNET=10.201.0.0/24` (biến môi trường).
+- Playwright, Desktop Chrome 1280×720, không trace (`IPRM_E2E_TRACE=off`). Ảnh nền chụp bằng `captureCase` (che sẵn), bật bằng `IPRM_E2E_CAPTURE=1`.
 - Nghỉ 75 s giữa các tệp spec (giới hạn đăng nhập 5/phút/IP).
 
 ### 1.2 Kết quả từng ca
 
-| Ca | Spec:dòng | Nền `17bcae9` | Ứng viên `0e1e345` | Ảnh (nền / ứng viên) | Căn cứ |
-|---|---|---|---|---|---|
-| T17-13c · người dùng thường vào quản trị rồi đăng xuất | access:4 | PASS | PASS | `anh-nen-v1/base-17bcae9/T17-13c.png` / `candidate-0e1e345/…` | Lượt chạy |
-| T17-13b/d/e · quản trị xem đủ ba phần qua HTTPS và tải lại | access:22 | PASS | PASS | `T17-13bde.png` | Lượt chạy |
-| T17-13a/d/e · tạo danh mục, nạp, mua, Dashboard rồi bán | portfolio:16 | **FAIL** | **FAIL** | `T17-13ade-loi.png` | Mục 1.3 |
-| T07 · mất phản hồi sau khi API ghi và gửi lại | portfolio:95 | PASS | PASS | `T07-mat-phan-hoi.png` | Lượt chạy |
-| T07 · danh mục trống, form lỗi và mua ngoài phiên | portfolio:147 | PASS | PASS | `T07-danh-muc-trong.png` | Lượt chạy; không tái hiện lỗi strict mode của lượt trước |
-| T10 · Dashboard hiển thị vị thế có phiên thiếu giá | portfolio:180 | **FAIL** | **FAIL** | `T10-loi.png` | Mục 1.4 |
-| T13 · mở Rủi ro từ chi tiết danh mục | risk:70 | PASS | PASS | `T13-chi-tiet-danh-muc.png` | Lượt chạy |
-| T13 · mở Rủi ro từ Dashboard, đối chiếu cùng kỳ | risk:91 | PASS | PASS | `T13-dashboard.png` | Lượt chạy |
-| T13 · chỉ số đủ 20 lợi suất khớp getRisk | risk:109 | **BLOCKED** | **BLOCKED** | không có | Mục 1.5 |
-| T13 · lịch sử ngắn hiện, kèm lý do | risk:125 | PASS | PASS | `T13-lich-su-ngan.png` | Lượt chạy |
-| T13 · thiếu giá hiện, kèm cặp mã/phiên | risk:141 | PASS | PASS | `T13-thieu-gia.png` | Lượt chạy |
-| T13 · NAV bằng 0 hiện bảng rỗng và lý do | risk:160 | PASS | PASS | `T13-nav-0.png` | Lượt chạy |
-| T13 · 21 mã, heatmap 20 mã, ngành Chưa phân loại | risk:175 | **BLOCKED** | **BLOCKED** | không có | Mục 1.5 |
-| T13 · lỗi 404 khi mở danh mục không tồn tại | risk:200 | PASS | PASS | `T13-404.png` | Lượt chạy |
+Ảnh nền của lượt nền nằm trong `docs/tv1/g-ui1/anh-nen-v1/base-17bcae9-e2e1/` (14 ảnh, đặt theo mã ca, đã che).
+
+| Ca | Spec:dòng (ứng viên) | Nền `17bcae9` | Ứng viên `b8aaaaf` | Ảnh nền (lượt nền) |
+|---|---|---|---|---|
+| T17-13c · người dùng thường vào quản trị rồi đăng xuất | access:6 | PASS | PASS | `T17-13c.png` |
+| T17-13b/d/e · quản trị xem đủ ba phần qua HTTPS và tải lại | access:24 | PASS | PASS | `T17-13b-d-e.png` |
+| T17-13a/d/e · tạo danh mục USD, nạp, mua, Dashboard rồi bán | portfolio:19 | PASS | PASS | `T17-13a-d-e.png` |
+| T07 · mất phản hồi sau khi API ghi và gửi lại | portfolio:98 | PASS | PASS | `T07-mat-phan-hoi.png` |
+| T07 · danh mục trống, form lỗi và mua ngoài phiên | portfolio:150 | PASS | PASS | `T07-danh-muc-trong.png` |
+| T10 · Dashboard hiển thị vị thế có phiên thiếu giá | portfolio:184 | PASS | PASS | `T10-dashboard-thieu-gia.png` |
+| T13 · mở Rủi ro từ chi tiết danh mục | risk:73 | PASS | PASS | `T13-chi-tiet-danh-muc.png` |
+| T13 · mở Rủi ro từ Dashboard, đối chiếu cùng kỳ | risk:94 | PASS | PASS | `T13-dashboard.png` |
+| T13 · chỉ số đủ 20 lợi suất khớp getRisk | risk:112 | PASS | PASS | `T13-20-quan-sat.png` |
+| T13 · lịch sử ngắn hiện, kèm lý do | risk:128 | PASS | PASS | `T13-lich-su-ngan.png` |
+| T13 · thiếu giá hiện, kèm cặp mã/phiên | risk:144 | PASS | PASS | `T13-thieu-gia.png` |
+| T13 · NAV bằng 0 hiện bảng rỗng và lý do | risk:163 | PASS | PASS | `T13-nav-0.png` |
+| T13 · 21 mã, heatmap 20 mã, ngành Chưa phân loại | risk:178 | PASS | PASS | `T13-21-ma.png` |
+| T13 · lỗi 404 khi mở danh mục không tồn tại | risk:203 | PASS | PASS | `T13-404.png` |
 
 Tổng kết:
 
-| SHA | PASS | FAIL | BLOCKED | Lệnh | Log |
+| Lượt | Access | Portfolio | Risk | Kết quả | Log |
 |---|---|---|---|---|---|
-| Nền `17bcae9` | 10 | 2 | 2 | `run-shot` ×3 | `scratchpad/g-ui1/r2-base-*/run.log` |
-| Ứng viên `0e1e345` | 10 | 2 | 2 | `run-shot` ×3 | `scratchpad/g-ui1/r2-cand-*/run.log` |
+| Nền `17bcae9` | 2/2 | 4/4 | 8/8 | **14/14 PASS**, 0 skip | `bang-chung-e2e-2/logs/r6-base-*.log` |
+| Ứng viên `b8aaaaf` | 2/2 | 4/4 | 8/8 | **14/14 PASS**, 0 skip | `bang-chung-e2e-2/logs/r6-final-*.log` |
 
-Hai SHA cho cùng kết quả theo từng ca. **Chưa đạt 14/14 PASS** ở cả hai lượt, vì hai ca FAIL (T17, T10) là lỗi dữ liệu/kỳ vọng và hai ca BLOCKED cần quyền Docker WSL (mục 1.3–1.5).
+### 1.3 Nạp dữ liệu bổ sung (dòng fixture dự kiến)
 
-### 1.3 T17-13a/d/e: tiền mặt `0,00` thay vì `498,00`
+| Lượt | `provision-risk.py` | `provision-portfolio.py` |
+|---|---|---|
+| Nền | `symbols 21`, `symbol_prices_inserted 21`, MSFT `history_inserted 29` (01/09–12/10) | AAPL `carry_sessions 4`, `carry_inserted 4` (20–23/10, giá 104,00) |
+| Ứng viên | `symbols 21`, `symbol_prices_inserted 21`, MSFT `history_inserted 29` | AAPL `carry_sessions 4`, `carry_inserted 4` |
 
-Đã tái hiện trên ứng viên (`r2-cand-portfolio`) và cả nền.
+Cả hai lượt đều nạp đầy đủ trên DB vừa reset. Log: `logs/r6-*-prov-*.log`.
 
-- Danh mục tạo ở giao diện mặc định có **đồng tiền cơ sở VND** (ảnh `T17-13ade-loi.png` hiện "Đồng tiền cơ sở VND").
-- Giao dịch nạp 1.000 USD (ngày 13/10) và mua 5 AAPL (14/10, phí 2) đã được ghi.
-- Lưới tổng hợp gọi `GET /holdings` không có `as_of`, nên ngày chốt là **hôm nay (2026-11-30)**.
-- Với danh mục VND, đường đọc là engine v2. Phản hồi (chẩn đoán tạm, không commit): `currency: VND`, `cash: "0"`, `cash_by_currency: [{USD, 1000.00}]`, `data_status: missing_fx`, `missing_fx: [{USD→VND, 2026-11-30}]`.
-- Bảng tỷ giá USD/VND trong DB chỉ đến **2026-10-23** (12 dòng), nên không quy đổi được và tiền mặt hiện 0.
-- Đính chính: probe trước đó gọi `transaction_service.holdings` (đường v1, không quy đổi) và cho `498`. Đó không phải đường mà giao diện dùng cho danh mục VND.
-- Kết luận: không phải lỗi nhánh. Nguyên nhân là kỳ vọng của spec (danh mục USD, ngày chốt 2026-10-19) không khớp với mặc định VND của tạo danh mục và với ngày chốt hôm nay của lưới tổng hợp, cộng với tỷ giá chỉ có đến 2026-10-23.
+### 1.4 T17: danh mục USD, tiền mặt và NAV 23/10
 
-### 1.4 T10: hết thời gian chờ 45 s
+- Ca tạo danh mục qua API với `base_currency = USD`, xác minh `base_currency` trên phản hồi và trên màn hình trước khi dùng (`createUsdPortfolio`). Lý do: danh mục VND mặc định đọc qua engine v2, không quy đổi được vì bảng tỷ giá dừng ở 23/10, nên tiền mặt báo 0 (`missing_fx`).
+- Các giá trị được assert và đều qua trên cả hai SHA:
+  - Ngày chốt mặc định của valuation: `2026-10-23` (`seed.latestPricedSession`, phiên giá mới nhất toàn kho).
+  - Valuation tại 23/10: `cash = "498.00"`, `nav = "1018.00"` (498 + 5 × 104,00). UI hiện `1.018,00 USD`, tiền mặt `498,00 USD`.
+  - Performance `period=ALL` tại 23/10: `twr = 1.80 %`.
+  - Ca demo tại 15/10: `cash 498.00`, `nav 1003.00`, `twr 0.30 %`. Holdings tại 19/10: `cash 737.00`, `realized_pnl 38.20`.
+- Ảnh nền `T10-dashboard-thieu-gia.png` cũng cho thấy NAV và tiền mặt đúng ở 23/10.
 
-- Spec chờ phản hồi `GET …/performance?as_of=2026-10-19`.
-- Dashboard gọi `valuation` trước, rồi gọi `performance` với `as_of = valuation.as_of`. Backend chọn ngày giá mới nhất **toàn kho**, tức `max(price_history.session_date) = 2026-10-23` (các mã MS* có giá đến 23/10).
-- Vì không có yêu cầu với `as_of=2026-10-19`, `waitForResponse` hết 45 s.
-- Căn cứ: mã backend (`resolve_as_of`, `latest_price_session`), truy vấn DB và lỗi `page.waitForResponse: Test timeout`. Chưa tái hiện bằng yêu cầu HTTP trực tiếp.
-- Không liên quan đến đồng hồ máy: ngày chốt phụ thuộc dữ liệu giá, không phụ thuộc giờ hệ thống.
+### 1.5 T10: Dashboard có phiên thiếu giá
 
-### 1.5 Hai ca BLOCKED (risk: 109 và 175)
+- Ca đọc `as_of` từ phản hồi `valuation` (23/10), rồi chờ đúng request `performance?period=ALL&as_of=2026-10-23`. Lỗi cũ chờ `as_of=2026-10-19` cố định, nên hết 45 s.
+- Kết quả: `twr.value = null`, `reason = missing_prices`; `missing_prices` chứa `AAPL · 2026-10-12`; UI hiện "—" kèm lý do.
+- Quan sát chưa xử lý: Dashboard hiện dòng "Kho giá mới có đến 2026-10-23. Phiên kỳ vọng là 2026-11-27." Spec không assert dòng này. Đây là hành vi của ứng dụng, cần DO quyết định có giữ không.
 
-- `risk.e2e.ts` gọi `provisionRiskFixtures()` trong `beforeAll`. Hàm này chạy `wsl -- bash -lc "docker compose … exec backend …"`.
-- Distro mặc định của WSL là Ubuntu, không có socket Docker (`/var/run/docker.sock` không tồn tại). Docker Desktop có distro `docker-desktop` đang chạy nhưng chưa bật tích hợp với Ubuntu.
-- Ca 109 và 175 gọi `needsProvisionedData()` nên bị `skip`. Các ca còn lại không cần dữ liệu bổ sung và đều đạt.
-- **Để chạy được cần:** Docker Desktop → Settings → Resources → WSL integration → bật Ubuntu. Đây là thay đổi cài đặt hệ thống, cần người dùng cho phép.
+### 1.6 Ca risk và cờ tắt
 
-### 1.6 Ảnh v1
+- Ca risk chạy đủ 8/8 với dữ liệu nạp qua Docker của máy Windows. Không còn ca skip; ca thiếu dữ liệu bổ sung bây giờ đỏ (`expect(...).not.toBeNull()`).
+- Ảnh và log: không có email thật, mật khẩu, cookie, CSRF hay token. Log seed đã che email admin demo. Ảnh nền đã che email, tên hiển thị, avatar, ô nhập và bảng tài khoản.
 
-- Thư mục: `docs/tv1/g-ui1/anh-nen-v1/base-17bcae9/` và `candidate-0e1e345/`, 12 ảnh mỗi SHA, đặt tên theo mã ca.
-- Không có ảnh cho hai ca BLOCKED.
-- Ảnh có email tài khoản thử nghiệm ngẫu nhiên (`t16-…@example.com`, bị cắt bớt), không có mật khẩu hay mã phiên.
-- Trace bị tắt, không có trace cần làm sạch. Log HTML và `error-context.md` không đưa vào repo vì chứa chuỗi mật khẩu thử nghiệm.
+### 1.7 Ảnh nền và an toàn dữ liệu
+
+- `docs/tv1/g-ui1/anh-nen-v1/base-17bcae9-e2e1/`: 14 ảnh lượt nền đã che, đặt theo mã ca. Thay thế hoàn toàn các ảnh chưa che của lượt trước.
+- Thư mục `anh-nen-v1/base-17bcae9/` và `candidate-0e1e345/` của lượt trước **đã cũ**, không dùng làm bằng chứng. Chúng vẫn nằm trên nhánh để đối chiếu.
+- Ảnh lượt ứng viên không commit; chỉ có ảnh nền theo yêu cầu.
 
 ## 2. Ảnh giao diện v2 (L1, token từ `frontend/src/v2/tokens.css`)
 
@@ -92,35 +100,43 @@ Bốn ảnh cùng trang mặc định "Khung và trạng thái dùng chung" (`#/
 
 Token v2 là một file (`frontend/src/v2/tokens.css`), G-UI0 sinh từ file này. `docs/tv1/g-ui0/kiem-tuong-phan.md`: **64/64 cặp đạt** WCAG 2.2 AA (chạy lại ở mục 4).
 
-## 4. Lệnh đã chạy và kết quả
+## 4. Lệnh đã chạy và kết quả (ứng viên `b8aaaaf`)
 
 | Lệnh | Kết quả |
 |---|---|
-| `npm ci` | Thành công |
-| `npm run build` | Thành công |
-| `npm test` | 15 tệp, 144 ca đạt |
-| `npm run test:e2e:typecheck` | Thành công |
-| `npm run build:v2` | Thành công |
-| `npm run check:offline` | 0 tham chiếu ngoài bị cấm |
-| `python docs/tv1/g-ui0/src/build.py` | Thành công |
-| `python docs/tv1/g-ui0/src/check.py` | ĐẠT: token đồng bộ, tương phản 64/64, cấu trúc 44/44, IMP-10/11/12/13 |
-| `docker compose … down -v` + `up -d --build` + `wait-healthy.sh` + `demo-seed.sh -p iprm-g-ui1-base` | Thành công, cho cả hai SHA |
-| `npx playwright test --config playwright.shot.config.ts <spec>` (access, portfolio, risk) | Kết quả như mục 1.2 |
+| `npm run build` (gồm `tsc --noEmit` và `vite build`) | Thành công (exit 0) |
+| `npm test` | 15 tệp, **144/144 ca đạt** |
+| `npm run test:e2e:typecheck` | Thành công (exit 0) |
+| `npm ci` | Thành công (lượt trước) |
+| `npm run build:v2` | Thành công (lượt trước) |
+| `npm run check:offline` | 0 tham chiếu ngoài bị cấm (lượt trước) |
+| `python docs/tv1/g-ui0/src/build.py` | Thành công (lượt trước) |
+| `python docs/tv1/g-ui0/src/check.py` | ĐẠT: token đồng bộ, tương phản 64/64, cấu trúc 44/44, IMP-10/11/12/13 (lượt trước) |
+| `reset-run3.sh` (reset, `up -d --build`, `wait-healthy.sh`, `demo-seed.sh`, `provision-risk.py`, `provision-portfolio.py`) | Thành công, cho cả hai lượt |
+| `npx playwright test <spec>` (access, portfolio, risk), `IPRM_E2E_PROVISION_VIA=host` | Nền 14/14, ứng viên 14/14 (mục 1.2) |
 
-Kiểm tài nguyên mạng ngoài:
+Kiểm tài nguyên mạng ngoài (lượt trước, `0e1e345`):
 - `check:offline`: 0 URL bị cấm trong HTML/CSS. Một URL nằm trong chú thích bản quyền Tailwind của CSS v1 (không tải lúc chạy). Các chuỗi URL trong JS là namespace SVG/MathML/XML và liên kết lỗi React.
 - Trình duyệt: yêu cầu mạng lúc chạy chỉ đến cùng origin; font Inter đóng gói cục bộ.
 
 ## 5. Ràng buộc phạm vi
 
-- Không đổi backend, không đổi hợp đồng API, không làm L3–L6.
+- Không đổi backend, không đổi hợp đồng API, không làm L3–L6. Lượt G-UI1-E2E-2 chỉ đổi `frontend/e2e/` và tài liệu.
 - Không gỡ giao diện v1. `main.tsx` chỉ rẽ nhánh theo `VITE_UI_V2`, mặc định tắt.
+- Giữ VND là mặc định tạo danh mục. Ca T17 tạo danh mục USD qua API để kiểm.
 - Không dùng nhánh T22, không dùng PR #7.
-- PR #49 ở trạng thái Draft.
+- PR #49 ở trạng thái Draft. Không ready, không merge vào `main`.
 
 ## 6. Còn lại, chưa hoàn tất
 
-1. **T17 và T10 không đạt cả trên nền**, do kỳ vọng của spec (ngày chốt 2026-10-19, danh mục USD) không khớp với dữ liệu seed (giá và tỷ giá đến 2026-10-23) và mặc định VND. Sửa cần quyết định: đổi kỳ vọng spec, đổi fixture hoặc đổi mặc định tạo danh mục. Việc này thay đổi tiêu chí kiểm nên cần người dùng quyết định. Không sửa trong lượt này.
-2. **Hai ca risk BLOCKED** do WSL chưa tích hợp Docker Desktop (mục 1.5). Cần người dùng bật.
-3. CI chưa chạy trên SHA ứng viên tại thời điểm viết. QAC-1 chỉ giao TV3 sau khi ứng viên đóng băng và CI xanh đúng SHA.
-4. Stack Compose `iprm-g-ui1-base` đang chạy lượt nền `17bcae9`. Chưa gỡ.
+1. **Phản hồi JSON thô của T17/T10 không được lưu.** Giá trị được kiểm bằng assertion. Nếu cần bản ghi thô, phải thêm log phản hồi ở lượt sau.
+2. **CI** trên `HEAD` mới của PR chưa được xác minh tại thời điểm viết (xem mục 7).
+3. **Quan sát về dòng "Phiên kỳ vọng là 2026-11-27"** trên Dashboard (mục 1.5). Cần DO xác nhận đây là hành vi đúng.
+4. **QAC-1 chưa phát.** DO đóng băng SHA và phát sau khi CI xanh đúng SHA.
+5. Stack Compose `iprm-g-ui1-final` đang chạy lượt ứng viên `b8aaaaf`. Stack `iprm-g-ui1-base` đã dừng.
+
+## 7. Bàn giao cho DO
+
+- SHA ứng viên đóng băng đề xuất: `b8aaaaf3f3e6a76bc9c19f9fd94cbc8f55e22ada` (tree `2d219d5d98a3e3b1f6d1ec2126e3119ebf8f0b93`). Commit tài liệu sau đó không đổi mã app.
+- Đầu PR sau khi đẩy: xem commit `HEAD` của `tv1/g-ui1-khung-ung-dung`.
+- Bằng chứng: `docs/tv1/g-ui1/anh-nen-v1/base-17bcae9-e2e1/` (14 ảnh nền), `docs/tv1/g-ui1/bang-chung-e2e-2/logs/` (log hai lượt và provisioning).
