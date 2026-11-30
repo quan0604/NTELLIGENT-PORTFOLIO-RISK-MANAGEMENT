@@ -63,7 +63,7 @@ def main() -> int:
                     is_active=True,
                 )
                 .on_conflict_do_update(
-                    index_elements=[Asset.symbol],
+                    index_elements=[Asset.symbol, Asset.exchange],
                     set_={"name": f"Synthetic {symbol}", "sector": sector, "is_active": True},
                 )
             )

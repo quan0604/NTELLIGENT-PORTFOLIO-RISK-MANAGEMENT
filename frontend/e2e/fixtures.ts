@@ -13,6 +13,9 @@ export const seed = {
   demoAsOf: "2026-10-15",
   sellDate: "2026-10-16",
   latestSeedDate: "2026-10-19",
+  // Phiên giá mới nhất trong toàn kho (mã MS* có giá đến 23/10). Ngày chốt mặc định của API lấy theo kho,
+  // không theo danh mục, nên Dashboard dùng 23/10. Đã xác minh bằng SQL price_history và phản hồi valuation.
+  latestPricedSession: "2026-10-23",
   unpricedSession: "2026-10-12",
   nonTradingDay: "2026-10-17",
   deposit: "1000.00",
@@ -74,6 +77,30 @@ export async function createPortfolio(page: Page, name: string) {
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/portfolios\/[^/]+$/);
   return new URL(page.url()).pathname;
+}
+
+/**
+ * Tạo danh mục USD qua API (giao diện mặc định tạo VND, giữ nguyên trong ứng dụng), rồi mở đúng danh mục
+ * đó và xác minh base_currency = USD trên cả phản hồi API lẫn màn hình trước khi dùng cho ca kiểm.
+ */
+export async function createUsdPortfolio(page: Page, name: string) {
+  const origin = new URL(page.url()).origin;
+  const session = await page.request.get("/api/v1/auth/me");
+  expect(session.ok()).toBe(true);
+  const { csrf_token: csrf } = await session.json() as { csrf_token: string };
+  const reply = await page.request.post("/api/v1/portfolios", {
+    headers: { "X-CSRF-Token": csrf, "Idempotency-Key": `t16-usd-${randomUUID()}`, Origin: origin },
+    data: { name, base_currency: "USD" },
+  });
+  expect(reply.status(), `POST danh mục USD: ${await reply.text()}`).toBe(201);
+  const created = await reply.json() as { id: string; base_currency: string };
+  expect(created.base_currency, "API phải trả base_currency = USD").toBe("USD");
+  const path = `/portfolios/${created.id}`;
+  await page.goto(path);
+  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  await expect(page.locator(".meta-card").filter({ hasText: "Đồng tiền cơ sở" }).locator("strong"))
+    .toHaveText("USD");
+  return path;
 }
 
 type Trade =

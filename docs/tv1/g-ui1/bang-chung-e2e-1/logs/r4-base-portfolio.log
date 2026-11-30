@@ -1,0 +1,9 @@
+
+Running 4 tests using 1 worker
+
+  ok 1 e2e\portfolio.e2e.ts:17:1 › T17-13a/d/e · tạo danh mục, nạp, mua, Dashboard rồi bán (2.7s)
+  ok 2 e2e\portfolio.e2e.ts:96:1 › T07 · mất phản hồi sau khi API ghi và gửi lại cùng yêu cầu (1.4s)
+  ok 3 e2e\portfolio.e2e.ts:148:1 › T07 · danh mục trống, form lỗi và mua ngoài phiên (1.8s)
+  ok 4 e2e\portfolio.e2e.ts:182:1 › T10 · Dashboard hiển thị vị thế có phiên thiếu giá (1.6s)
+
+  4 passed (8.3s)
