@@ -1,0 +1,13 @@
+
+> portfolio-risk-frontend@0.1.0 test
+> node ./node_modules/vitest/vitest.mjs run
+
+
+ RUN  v4.1.12 C:/iprm-w/gui1/impl-17bcae9/frontend
+
+
+ Test Files  15 passed (15)
+      Tests  149 passed (149)
+   Start at  18:30:40
+   Duration  1.89s (transform 1.90s, setup 0ms, import 3.57s, tests 1.27s, environment 3ms)
+

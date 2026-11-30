@@ -1,0 +1,144 @@
+{
+  "checks": [
+    {
+      "name": "light: anon primary 4 items + Thêm",
+      "ok": true,
+      "detail": "[\"Khung và trạng thái\",\"Danh mục\",\"Giao dịch\",\"Rủi ro\",\"Thêm\"]"
+    },
+    {
+      "name": "light: anon panel has Hồ sơ rủi ro",
+      "ok": true,
+      "detail": "[\"Hồ sơ rủi ro\"]"
+    },
+    {
+      "name": "light: anon has no Quản trị",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "light: no horizontal scroll at 390",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "light: panel closed initially",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "light: Thêm opens panel",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "light: Escape closes and returns focus to Thêm",
+      "ok": true,
+      "detail": "Thêm"
+    },
+    {
+      "name": "light: Enter opens panel",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "light: Tab moves into panel link",
+      "ok": true,
+      "detail": "Hồ sơ rủi ro"
+    },
+    {
+      "name": "light: selected page inside Thêm marks Thêm active",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "light: after navigation Thêm shows active state",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark: anon primary 4 items + Thêm",
+      "ok": true,
+      "detail": "[\"Khung và trạng thái\",\"Danh mục\",\"Giao dịch\",\"Rủi ro\",\"Thêm\"]"
+    },
+    {
+      "name": "dark: anon panel has Hồ sơ rủi ro",
+      "ok": true,
+      "detail": "[\"Hồ sơ rủi ro\"]"
+    },
+    {
+      "name": "dark: anon has no Quản trị",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark: no horizontal scroll at 390",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "dark: panel closed initially",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark: Thêm opens panel",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark: Escape closes and returns focus to Thêm",
+      "ok": true,
+      "detail": "Thêm"
+    },
+    {
+      "name": "dark: Enter opens panel",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark: Tab moves into panel link",
+      "ok": true,
+      "detail": "Hồ sơ rủi ro"
+    },
+    {
+      "name": "dark: selected page inside Thêm marks Thêm active",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark: after navigation Thêm shows active state",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "admin-light: login status",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "admin-light: Quản trị visible? expected true",
+      "ok": true,
+      "detail": "[\"Hồ sơ rủi ro\",\"Quản trị\"]"
+    },
+    {
+      "name": "admin-light: admin page opens",
+      "ok": true,
+      "detail": "Quản trị"
+    },
+    {
+      "name": "admin-dark: login status",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "admin-dark: Quản trị visible? expected true",
+      "ok": true,
+      "detail": "[\"Hồ sơ rủi ro\",\"Quản trị\"]"
+    },
+    {
+      "name": "admin-dark: admin page opens",
+      "ok": true,
+      "detail": "Quản trị"
+    }
+  ]
+}

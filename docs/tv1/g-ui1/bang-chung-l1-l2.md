@@ -140,3 +140,46 @@ Kiểm tài nguyên mạng ngoài (lượt trước, `0e1e345`):
 - SHA ứng viên đóng băng đề xuất: `b8aaaaf3f3e6a76bc9c19f9fd94cbc8f55e22ada` (tree `2d219d5d98a3e3b1f6d1ec2126e3119ebf8f0b93`). Commit tài liệu sau đó không đổi mã app.
 - Đầu PR sau khi đẩy: xem commit `HEAD` của `tv1/g-ui1-khung-ung-dung`.
 - Bằng chứng: `docs/tv1/g-ui1/anh-nen-v1/base-17bcae9-e2e1/` (14 ảnh nền), `docs/tv1/g-ui1/bang-chung-e2e-2/logs/` (log hai lượt và provisioning).
+
+## 8. Lượt R1 (G-UI1-IMP-1-R1)
+
+- Mã ứng viên R1: `748af24c5a400ea5c7bb2ebaa7e2de553e1d4d26`, tree `1564127a8658758650a4ed6cd711d7da25ace128` (commit `fix(g-ui1): điều hướng mobile …`, nằm trên `84c34e8`).
+- Commit tài liệu này nằm sau `748af24` và không đổi mã app. SHA đẩy lên `HEAD` của `tv1/g-ui1-khung-ung-dung` là SHA dùng để bàn giao; xem commit `HEAD` trên PR #49.
+
+### 8.1 Thay đổi
+
+- Điều hướng mobile 390 px: thanh dưới hiện bốn mục đầu, mục "Thêm" mở khối chứa Hồ sơ rủi ro và Quản trị (chỉ admin). Mục đang chọn có `aria-current`, nút "Thêm" có `is-active` khi trang đang chọn nằm trong khối. Esc đóng và trả focus về "Thêm".
+- Quản trị ẩn với tài khoản thường ở cả sidebar desktop và thanh dưới, dùng cùng quy tắc `visibleNavItems(role)` và vai trò lấy từ `/auth/me`. Trực tiếp vào `#/quan-tri` với tài khoản thường rơi về trang khung.
+- Docker: `frontend/Dockerfile` nhận `ARG VITE_UI_V2=false`; `deploy/compose.yaml` truyền `build.args.VITE_UI_V2: ${VITE_UI_V2:-false}`. `.dockerignore` vẫn loại `.env` và `.env.*` khỏi build context.
+- Cách chạy hai chế độ:
+  - Cờ tắt (mặc định, v1): `docker compose -p <project> -f deploy/compose.yaml up -d --build`
+  - Cờ bật (v2): `VITE_UI_V2=true docker compose -p <project> -f deploy/compose.yaml up -d --build`
+- T10, dòng "Phiên kỳ vọng là 2026-11-27": giữ nguyên trong lượt này. Nguyên nhân hiển thị chưa được điều tra trong lượt này. DO/Leader quyết định giữ hay sửa; lượt này không đổi.
+
+### 8.2 Kiểm mobile 390 px (cờ bật, stack `iprm-g-ui1-v2r1`)
+
+- Lý do chạy với cờ bật: thanh dưới và khối "Thêm" chỉ tồn tại trong shell v2, chỉ render khi `VITE_UI_V2=true`.
+- Kết quả: **28/28 đạt** ở sáng và tối (`anh-r1-mobile/r1-390-ket-qua.json`). Gồm: bốn mục đầu và "Thêm", khối có Hồ sơ rủi ro, không có Quản trị với tài khoản thường, không cuộn ngang, khối đóng mặc định, mở bằng tap và Enter, Esc trả focus, Tab vào liên kết trong khối, mục đang chọn trong khối làm "Thêm" active, sau điều hướng "Thêm" vẫn active; admin thấy Quản trị và mở được trang.
+- Ảnh (đã kiểm không có email hay thông tin tài khoản): `anh-r1-mobile/r1-390-sang-anon.png`, `r1-390-toi-anon.png`, `r1-390-sang-admin.png`, `r1-390-toi-admin.png`.
+- Lần đầu có 2 kiểm "sau điều hướng Thêm active" bị đỏ do đọc class trước khi React render lại. Đã thêm chờ 500 ms trước khi đọc; không đổi mã app.
+
+### 8.3 Playwright v1, 14 ca, cờ tắt (ứng viên `748af24`)
+
+- Stack: project `iprm-g-ui1-r1-off`, cổng `38080`/`38443`, `IPRM_API_SUBNET=10.201.0.0/24`; build không đặt `VITE_UI_V2`. Reset `down -v`, `up -d --build`, `wait-healthy`, `demo-seed`, `provision-risk.py` (21 mã, MSFT 29 phiên), `provision-portfolio.py` (AAPL 104,00 cho 20–23/10). Đều exit 0.
+- Kết quả: access **2/2**, portfolio **4/4**, risk **8/8** → **14/14 PASS, 0 skip, 0 flaky**.
+- Log: `bang-chung-r1/logs/r8-off-*.log`. Log seed đã che email admin demo.
+
+### 8.4 Lệnh trên ứng viên 748af24
+
+| Lệnh | Kết quả |
+|---|---|
+| `npm run build` (gồm `tsc --noEmit`, `vite build`) | exit 0 |
+| `npm test` | 15 tệp, **149/149 ca đạt** |
+| `npm run test:e2e:typecheck` | exit 0 |
+| Playwright v1, cờ tắt | 14/14 (mục 8.3) |
+| Kiểm mobile 390 px, cờ bật | 28/28 (mục 8.2) |
+
+### 8.5 Trạng thái
+
+- Chưa đẩy lên remote tại thời điểm viết tài liệu này. Sau khi đẩy, CI trên SHA `HEAD` mới phải xanh trước khi phát `G-UI1-QAC-2` cho TV3.
+- PR #49 giữ Draft. Ready và merge chờ Chủ dự án.
