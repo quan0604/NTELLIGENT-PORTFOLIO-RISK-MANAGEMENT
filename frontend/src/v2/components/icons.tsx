@@ -1,6 +1,6 @@
 /** Biểu tượng nội tuyến (SVG) để không tải tài nguyên ngoài lúc chạy. Trang trí: luôn kèm nhãn văn bản. */
 
-type IconName = "portfolio" | "trade" | "risk" | "profile" | "admin" | "bell" | "search" | "collapse" | "system" | "sun" | "moon" | "account";
+type IconName = "portfolio" | "trade" | "risk" | "profile" | "admin" | "bell" | "search" | "collapse" | "system" | "sun" | "moon" | "account" | "more";
 
 const PATHS: Record<IconName, string> = {
   portfolio: "M4 7h16v12H4z M9 7V5h6v2",
@@ -15,6 +15,7 @@ const PATHS: Record<IconName, string> = {
   sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M12 2v2 M12 20v2 M2 12h2 M20 12h2",
   moon: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z",
   account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6",
+  more: "M5 12h.01 M12 12h.01 M19 12h.01",
 };
 
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {

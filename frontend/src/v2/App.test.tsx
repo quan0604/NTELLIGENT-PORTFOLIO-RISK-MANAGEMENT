@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { NAV_ITEMS, V2App, pageFromHash } from "./App";
+import { BottomNav, NAV_ITEMS, V2App, pageFromHash, visibleNavItems } from "./App";
 import { THEME_LABELS } from "./theme";
 
 function render(): string {
@@ -71,5 +71,43 @@ describe("chọn trang theo hash", () => {
   it("hash lạ hoặc rỗng về trang khung", () => {
     expect(pageFromHash("")).toBe("khung");
     expect(pageFromHash("#/khong-co")).toBe("khung");
+  });
+});
+
+describe("quyền Quản trị và điều hướng mobile (G-UI1-IMP-1-R1)", () => {
+  it("tài khoản thường và chưa có phiên không thấy Quản trị; admin thấy đủ sáu mục", () => {
+    expect(visibleNavItems("user").map((item) => item.id)).not.toContain("quan-tri");
+    expect(visibleNavItems(null).map((item) => item.id)).not.toContain("quan-tri");
+    expect(visibleNavItems("admin").map((item) => item.id)).toContain("quan-tri");
+    expect(visibleNavItems("admin")).toHaveLength(NAV_ITEMS.length);
+  });
+
+  it("giao diện mặc định không đưa Quản trị vào bất kỳ thanh nào khi chưa có phiên admin", () => {
+    expect(render()).not.toContain("Quản trị");
+  });
+
+  it("thanh dưới hiện bốn mục đầu và nút Thêm; Hồ sơ rủi ro nằm trong Thêm", () => {
+    const html = renderToStaticMarkup(<BottomNav page="khung" items={visibleNavItems("user")} />);
+    expect(html).toContain('aria-controls="v2-bottom-more-panel"');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain("<span>Thêm</span>");
+    expect(html).toMatch(/<div id="v2-bottom-more-panel" class="v2-bottom-more-panel" hidden=""/);
+    const panel = html.slice(html.indexOf('id="v2-bottom-more-panel"'));
+    expect(panel).toContain("Hồ sơ rủi ro");
+    expect(panel).not.toContain("Quản trị");
+  });
+
+  it("admin có Quản trị trong Thêm; trang đang mở trong Thêm được đánh dấu và có aria-current", () => {
+    const html = renderToStaticMarkup(<BottomNav page="quan-tri" items={visibleNavItems("admin")} />);
+    const panel = html.slice(html.indexOf('id="v2-bottom-more-panel"'));
+    expect(panel).toContain("Quản trị");
+    expect(panel).toMatch(/class="v2-bottom-more-link is-active" aria-current="page"[^>]*>/);
+    expect(html).toMatch(/class="v2-bottom-link is-active"[^>]*aria-controls="v2-bottom-more-panel"/);
+  });
+
+  it("mục chính không có aria-current khi trang đang mở nằm trong Thêm", () => {
+    const html = renderToStaticMarkup(<BottomNav page="ho-so-rui-ro" items={visibleNavItems("user")} />);
+    const primary = html.slice(0, html.indexOf('id="v2-bottom-more-panel"'));
+    expect(primary).not.toContain('aria-current="page"');
   });
 });

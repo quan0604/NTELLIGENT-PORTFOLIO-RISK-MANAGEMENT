@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "./components/icons";
 import { FoundationPage } from "./pages/FoundationPage";
 import { PendingPage } from "./pages/PendingPage";
 import { THEME_LABELS, THEME_PREFERENCES, type ThemePreference } from "./theme";
 import { ThemeProvider, useTheme } from "./ThemeProvider";
+import { type SessionRole, useSessionRole } from "./session";
 
 export interface NavItem {
   id: string;
@@ -11,6 +12,8 @@ export interface NavItem {
   icon: IconName;
   /** Lát G-UI1 phụ trách nội dung. "L1" là khung hiện tại. */
   slice: "L1" | "L3" | "L4" | "L5" | "L6";
+  /** Chỉ vai trò admin mới thấy (cùng quy tắc với v1). */
+  adminOnly?: boolean;
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
@@ -19,15 +22,23 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { id: "giao-dich", label: "Giao dịch", icon: "trade", slice: "L4" },
   { id: "rui-ro", label: "Rủi ro", icon: "risk", slice: "L5" },
   { id: "ho-so-rui-ro", label: "Hồ sơ rủi ro", icon: "profile", slice: "L5" },
-  { id: "quan-tri", label: "Quản trị", icon: "admin", slice: "L6" },
+  { id: "quan-tri", label: "Quản trị", icon: "admin", slice: "L6", adminOnly: true },
 ];
 
 const DEFAULT_PAGE = "khung";
+
+/** Số mục hiện trực tiếp trên thanh dưới mobile; phần còn lại vào mục "Thêm". */
+const BOTTOM_PRIMARY_COUNT = 4;
 
 /** Đọc trang từ hash (#/danh-muc). Hash không khớp thì về trang khung. */
 export function pageFromHash(hash: string): string {
   const id = hash.replace(/^#\/?/, "");
   return NAV_ITEMS.some((item) => item.id === id) ? id : DEFAULT_PAGE;
+}
+
+/** Mục điều hướng mà vai trò này được thấy. Dùng chung cho sidebar desktop và thanh dưới mobile. */
+export function visibleNavItems(role: SessionRole): readonly NavItem[] {
+  return NAV_ITEMS.filter((item) => !item.adminOnly || role === "admin");
 }
 
 const NEXT_PREFERENCE: Record<ThemePreference, ThemePreference> = { system: "light", light: "dark", dark: "system" };
@@ -100,10 +111,10 @@ function Topbar() {
   );
 }
 
-function SidebarNav({ page, collapsed }: { page: string; collapsed: boolean }) {
+function SidebarNav({ page, collapsed, items }: { page: string; collapsed: boolean; items: readonly NavItem[] }) {
   return (
     <nav className="v2-sidebar-nav" aria-label="Điều hướng chính">
-      {NAV_ITEMS.map((item) => (
+      {items.map((item) => (
         <a
           key={item.id}
           href={`#/${item.id}`}
@@ -119,10 +130,29 @@ function SidebarNav({ page, collapsed }: { page: string; collapsed: boolean }) {
   );
 }
 
-function BottomNav({ page }: { page: string }) {
+/**
+ * Thanh dưới mobile: bốn mục đầu hiện trực tiếp, các mục còn lại nằm trong "Thêm".
+ * "Thêm" là nút có aria-expanded và điều khiển một khối đóng/mở, Enter/Space mở, Esc đóng và trả focus về nút.
+ */
+export function BottomNav({ page, items }: { page: string; items: readonly NavItem[] }) {
+  const [open, setOpen] = useState(false);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const primary = items.slice(0, BOTTOM_PRIMARY_COUNT);
+  const overflow = items.slice(BOTTOM_PRIMARY_COUNT);
+  const overflowActive = overflow.some((item) => item.id === page);
+
   return (
-    <nav className="v2-bottom-nav" aria-label="Điều hướng dưới">
-      {NAV_ITEMS.slice(0, 4).map((item) => (
+    <nav
+      className="v2-bottom-nav"
+      aria-label="Điều hướng dưới"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && open) {
+          setOpen(false);
+          moreButton.current?.focus();
+        }
+      }}
+    >
+      {primary.map((item) => (
         <a
           key={item.id}
           href={`#/${item.id}`}
@@ -133,6 +163,31 @@ function BottomNav({ page }: { page: string }) {
           <span>{item.label}</span>
         </a>
       ))}
+      <button
+        ref={moreButton}
+        type="button"
+        className={overflowActive ? "v2-bottom-link is-active" : "v2-bottom-link"}
+        aria-expanded={open}
+        aria-controls="v2-bottom-more-panel"
+        onClick={() => setOpen((value) => !value)}
+      >
+        <Icon name="more" size={20} />
+        <span>Thêm</span>
+      </button>
+      <div id="v2-bottom-more-panel" className="v2-bottom-more-panel" hidden={!open}>
+        {overflow.map((item) => (
+          <a
+            key={item.id}
+            href={`#/${item.id}`}
+            className={item.id === page ? "v2-bottom-more-link is-active" : "v2-bottom-more-link"}
+            aria-current={item.id === page ? "page" : undefined}
+            onClick={() => setOpen(false)}
+          >
+            <Icon name={item.icon} size={18} />
+            <span>{item.label}</span>
+          </a>
+        ))}
+      </div>
     </nav>
   );
 }
@@ -140,6 +195,8 @@ function BottomNav({ page }: { page: string }) {
 function Shell() {
   const [page, setPage] = useState(() => (typeof window === "undefined" ? DEFAULT_PAGE : pageFromHash(window.location.hash)));
   const [collapsed, setCollapsed] = useState(false);
+  const role = useSessionRole();
+  const items = visibleNavItems(role);
 
   useEffect(() => {
     const onHash = () => setPage(pageFromHash(window.location.hash));
@@ -147,7 +204,8 @@ function Shell() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  const current = NAV_ITEMS.find((item) => item.id === page) ?? NAV_ITEMS[0];
+  // Trang không nằm trong danh sách của vai trò này (ví dụ Quản trị với tài khoản thường) rơi về trang khung.
+  const current = items.find((item) => item.id === page) ?? items[0];
 
   return (
     <div className="v2-app">
@@ -168,14 +226,14 @@ function Shell() {
             <span className={collapsed ? "v2-visually-hidden" : undefined}>{collapsed ? "Mở menu" : "Thu gọn menu"}</span>
           </button>
           <div id="v2-sidebar-nav">
-            <SidebarNav page={page} collapsed={collapsed} />
+            <SidebarNav page={page} collapsed={collapsed} items={items} />
           </div>
         </aside>
         <main id="v2-main" className="v2-main" tabIndex={-1}>
           {current.id === "khung" ? <FoundationPage /> : <PendingPage title={current.label} slice={current.slice} />}
         </main>
       </div>
-      <BottomNav page={page} />
+      <BottomNav page={page} items={items} />
     </div>
   );
 }

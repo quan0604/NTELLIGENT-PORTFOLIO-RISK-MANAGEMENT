@@ -6,6 +6,9 @@ WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
+# Cờ giao diện v2 (G-UI1). Mặc định tắt; QA bật bằng VITE_UI_V2=true khi chạy compose.
+ARG VITE_UI_V2=false
+ENV VITE_UI_V2=${VITE_UI_V2}
 RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:1.27-alpine
