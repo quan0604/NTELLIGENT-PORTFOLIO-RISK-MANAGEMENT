@@ -1,0 +1,248 @@
+import { useEffect, useRef, useState } from "react";
+import { Icon, type IconName } from "./components/icons";
+import { FoundationPage } from "./pages/FoundationPage";
+import { PendingPage } from "./pages/PendingPage";
+import { THEME_LABELS, THEME_PREFERENCES, type ThemePreference } from "./theme";
+import { ThemeProvider, useTheme } from "./ThemeProvider";
+import { type SessionRole, useSessionRole } from "./session";
+
+export interface NavItem {
+  id: string;
+  label: string;
+  icon: IconName;
+  /** Lát G-UI1 phụ trách nội dung. "L1" là khung hiện tại. */
+  slice: "L1" | "L3" | "L4" | "L5" | "L6";
+  /** Chỉ vai trò admin mới thấy (cùng quy tắc với v1). */
+  adminOnly?: boolean;
+}
+
+export const NAV_ITEMS: readonly NavItem[] = [
+  { id: "khung", label: "Khung và trạng thái", icon: "system", slice: "L1" },
+  { id: "danh-muc", label: "Danh mục", icon: "portfolio", slice: "L3" },
+  { id: "giao-dich", label: "Giao dịch", icon: "trade", slice: "L4" },
+  { id: "rui-ro", label: "Rủi ro", icon: "risk", slice: "L5" },
+  { id: "ho-so-rui-ro", label: "Hồ sơ rủi ro", icon: "profile", slice: "L5" },
+  { id: "quan-tri", label: "Quản trị", icon: "admin", slice: "L6", adminOnly: true },
+];
+
+const DEFAULT_PAGE = "khung";
+
+/** Số mục hiện trực tiếp trên thanh dưới mobile; phần còn lại vào mục "Thêm". */
+const BOTTOM_PRIMARY_COUNT = 4;
+
+/** Đọc trang từ hash (#/danh-muc). Hash không khớp thì về trang khung. */
+export function pageFromHash(hash: string): string {
+  const id = hash.replace(/^#\/?/, "");
+  return NAV_ITEMS.some((item) => item.id === id) ? id : DEFAULT_PAGE;
+}
+
+/** Mục điều hướng mà vai trò này được thấy. Dùng chung cho sidebar desktop và thanh dưới mobile. */
+export function visibleNavItems(role: SessionRole): readonly NavItem[] {
+  return NAV_ITEMS.filter((item) => !item.adminOnly || role === "admin");
+}
+
+const NEXT_PREFERENCE: Record<ThemePreference, ThemePreference> = { system: "light", light: "dark", dark: "system" };
+
+function ThemeMenu() {
+  const { preference, remembered, setPreference } = useTheme();
+  return (
+    <details className="v2-menu">
+      <summary className="v2-icon-button" aria-label={`Chủ đề: ${THEME_LABELS[preference]}`}>
+        <Icon name={preference === "dark" ? "moon" : preference === "light" ? "sun" : "system"} />
+        <span className="v2-visually-hidden">Chủ đề</span>
+      </summary>
+      <div className="v2-menu-panel" role="radiogroup" aria-label="Chọn chủ đề">
+        {THEME_PREFERENCES.map((option) => (
+          <label key={option} className="v2-radio">
+            <input
+              type="radio"
+              name="v2-theme"
+              value={option}
+              checked={preference === option}
+              onChange={() => setPreference(option)}
+            />
+            {THEME_LABELS[option]}
+          </label>
+        ))}
+        {!remembered ? (
+          <p className="v2-field-help" role="status">
+            Trình duyệt không cho lưu lựa chọn. Chủ đề vẫn áp dụng cho phiên này.
+          </p>
+        ) : null}
+        <button type="button" className="v2-button v2-button-quiet" onClick={() => setPreference(NEXT_PREFERENCE[preference])}>
+          Đổi vòng tiếp theo
+        </button>
+      </div>
+    </details>
+  );
+}
+
+function Topbar() {
+  return (
+    <header className="v2-topbar">
+      <a className="v2-brand" href="#/khung">
+        <span className="v2-brand-mark" aria-hidden="true">IP</span>
+        <span className="v2-brand-text">
+          <strong>IPRM</strong>
+          <small>Không gian đầu tư</small>
+        </span>
+      </a>
+      <form className="v2-search" role="search" onSubmit={(event) => event.preventDefault()}>
+        <Icon name="search" size={16} />
+        <input type="search" aria-label="Tìm mã nhanh" placeholder="Tìm mã, ví dụ AAPL" className="v2-input" />
+      </form>
+      <label className="v2-visually-hidden" htmlFor="v2-portfolio">
+        Chọn danh mục
+      </label>
+      <select id="v2-portfolio" className="v2-select" disabled aria-describedby="v2-portfolio-help">
+        <option>Chưa tải danh mục</option>
+      </select>
+      <span id="v2-portfolio-help" className="v2-visually-hidden">
+        Danh sách danh mục sẽ nối vào ở lát L3.
+      </span>
+      <button type="button" className="v2-icon-button" aria-label="Thông báo, chưa có thông báo mới">
+        <Icon name="bell" />
+      </button>
+      <ThemeMenu />
+      <button type="button" className="v2-icon-button" aria-label="Tài khoản">
+        <Icon name="account" />
+      </button>
+    </header>
+  );
+}
+
+function SidebarNav({ page, collapsed, items }: { page: string; collapsed: boolean; items: readonly NavItem[] }) {
+  return (
+    <nav className="v2-sidebar-nav" aria-label="Điều hướng chính">
+      {items.map((item) => (
+        <a
+          key={item.id}
+          href={`#/${item.id}`}
+          className={item.id === page ? "v2-nav-link is-active" : "v2-nav-link"}
+          aria-current={item.id === page ? "page" : undefined}
+          title={collapsed ? item.label : undefined}
+        >
+          <Icon name={item.icon} />
+          <span className={collapsed ? "v2-visually-hidden" : undefined}>{item.label}</span>
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+/**
+ * Thanh dưới mobile: bốn mục đầu hiện trực tiếp, các mục còn lại nằm trong "Thêm".
+ * "Thêm" là nút có aria-expanded và điều khiển một khối đóng/mở, Enter/Space mở, Esc đóng và trả focus về nút.
+ */
+export function BottomNav({ page, items }: { page: string; items: readonly NavItem[] }) {
+  const [open, setOpen] = useState(false);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const primary = items.slice(0, BOTTOM_PRIMARY_COUNT);
+  const overflow = items.slice(BOTTOM_PRIMARY_COUNT);
+  const overflowActive = overflow.some((item) => item.id === page);
+
+  return (
+    <nav
+      className="v2-bottom-nav"
+      aria-label="Điều hướng dưới"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && open) {
+          setOpen(false);
+          moreButton.current?.focus();
+        }
+      }}
+    >
+      {primary.map((item) => (
+        <a
+          key={item.id}
+          href={`#/${item.id}`}
+          className={item.id === page ? "v2-bottom-link is-active" : "v2-bottom-link"}
+          aria-current={item.id === page ? "page" : undefined}
+        >
+          <Icon name={item.icon} size={20} />
+          <span>{item.label}</span>
+        </a>
+      ))}
+      <button
+        ref={moreButton}
+        type="button"
+        className={overflowActive ? "v2-bottom-link is-active" : "v2-bottom-link"}
+        aria-expanded={open}
+        aria-controls="v2-bottom-more-panel"
+        onClick={() => setOpen((value) => !value)}
+      >
+        <Icon name="more" size={20} />
+        <span>Thêm</span>
+      </button>
+      <div id="v2-bottom-more-panel" className="v2-bottom-more-panel" hidden={!open}>
+        {overflow.map((item) => (
+          <a
+            key={item.id}
+            href={`#/${item.id}`}
+            className={item.id === page ? "v2-bottom-more-link is-active" : "v2-bottom-more-link"}
+            aria-current={item.id === page ? "page" : undefined}
+            onClick={() => setOpen(false)}
+          >
+            <Icon name={item.icon} size={18} />
+            <span>{item.label}</span>
+          </a>
+        ))}
+      </div>
+    </nav>
+  );
+}
+
+function Shell() {
+  const [page, setPage] = useState(() => (typeof window === "undefined" ? DEFAULT_PAGE : pageFromHash(window.location.hash)));
+  const [collapsed, setCollapsed] = useState(false);
+  const role = useSessionRole();
+  const items = visibleNavItems(role);
+
+  useEffect(() => {
+    const onHash = () => setPage(pageFromHash(window.location.hash));
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  // Trang không nằm trong danh sách của vai trò này (ví dụ Quản trị với tài khoản thường) rơi về trang khung.
+  const current = items.find((item) => item.id === page) ?? items[0];
+
+  return (
+    <div className="v2-app">
+      <a className="v2-skip-link" href="#v2-main">
+        Chuyển tới nội dung chính
+      </a>
+      <Topbar />
+      <div className={collapsed ? "v2-body is-collapsed" : "v2-body"}>
+        <aside className="v2-sidebar" aria-label="Menu">
+          <button
+            type="button"
+            className="v2-collapse"
+            aria-expanded={!collapsed}
+            aria-controls="v2-sidebar-nav"
+            onClick={() => setCollapsed((value) => !value)}
+          >
+            <Icon name="collapse" size={16} />
+            <span className={collapsed ? "v2-visually-hidden" : undefined}>{collapsed ? "Mở menu" : "Thu gọn menu"}</span>
+          </button>
+          <div id="v2-sidebar-nav">
+            <SidebarNav page={page} collapsed={collapsed} items={items} />
+          </div>
+        </aside>
+        <main id="v2-main" className="v2-main" tabIndex={-1}>
+          {current.id === "khung" ? <FoundationPage /> : <PendingPage title={current.label} slice={current.slice} />}
+        </main>
+      </div>
+      <BottomNav page={page} items={items} />
+    </div>
+  );
+}
+
+/** Lớp vỏ v2. Chỉ được gắn khi cờ VITE_UI_V2 bật; cờ tắt thì v1 chạy như cũ. */
+export function V2App() {
+  return (
+    <ThemeProvider>
+      <Shell />
+    </ThemeProvider>
+  );
+}

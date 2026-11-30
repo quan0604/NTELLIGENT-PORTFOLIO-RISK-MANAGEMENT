@@ -1,0 +1,17 @@
+
+> portfolio-risk-frontend@0.1.0 build
+> node ./node_modules/typescript/bin/tsc --noEmit && node ./node_modules/vite/bin/vite.js build
+
+[36mvite v8.3.8 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 41 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                        0.73 kB │ gzip:  0.48 kB
+dist/assets/App-Bbpn6JU5.css          12.07 kB │ gzip:  3.01 kB
+dist/assets/styles-riHKYKYR.css       22.18 kB │ gzip:  5.98 kB
+dist/assets/RiskSamples-BbeqxV2H.js   19.57 kB │ gzip:  2.03 kB
+dist/assets/App-CZt6CbSw.js           97.06 kB │ gzip: 24.43 kB
+dist/assets/index-C5wyNYpY.js        221.69 kB │ gzip: 69.52 kB
+
+[32m✓ built in 327ms[39m

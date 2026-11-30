@@ -2,7 +2,8 @@ import { expect } from "@playwright/test";
 import type { Holdings, Transaction, TransactionList } from "../src/api/types";
 import type { Allocation, Performance, Valuation } from "../src/features/dashboard/dashboard-data";
 import {
-  apiResponse, attachSafeScreenshot, createPortfolio, fillTrade, json, saveTrade, seed, test, trackBrowserErrors,
+  apiResponse, attachSafeScreenshot, captureCase, createPortfolio, createUsdPortfolio, fillTrade, json, saveTrade, seed, test,
+  trackBrowserErrors,
 } from "./fixtures";
 
 const deposit = { type: "deposit", date: seed.depositDate, amount: seed.deposit } as const;
@@ -13,9 +14,11 @@ const sell = {
   type: "sell", date: seed.sellDate, quantity: seed.sellQuantity, price: seed.sellPrice, fee: seed.sellFee,
 } as const;
 
+test.afterEach(async ({ page }, testInfo) => captureCase(page, testInfo));
+
 test("T17-13a/d/e · tạo danh mục, nạp, mua, Dashboard rồi bán", async ({ investor: page }, testInfo) => {
   const errors = trackBrowserErrors(page);
-  const path = await createPortfolio(page, "T16 luồng giao dịch");
+  const path = await createUsdPortfolio(page, "T16 luồng giao dịch");
   await saveTrade(page, deposit);
   await saveTrade(page, buy);
 
@@ -48,7 +51,7 @@ test("T17-13a/d/e · tạo danh mục, nạp, mua, Dashboard rồi bán", async 
   await expect(page.getByText("Số liệu mẫu không lấy từ sổ giao dịch của danh mục này."),
     "Dashboard phải lấy số liệu từ API của danh mục đang kiểm").toHaveCount(0);
   const valuation = await json<Valuation>(await valuationReply);
-  expect(valuation).toMatchObject({ as_of: seed.latestSeedDate, cash: "498.00", nav: "1018.00" });
+  expect(valuation).toMatchObject({ as_of: seed.latestPricedSession, cash: "498.00", nav: "1018.00" });
 
   const performanceReply = apiResponse(page, `${path}/performance`, "GET", {
     period: "ALL", as_of: valuation.as_of,
@@ -154,7 +157,8 @@ test("T07 · danh mục trống, form lỗi và mua ngoài phiên", async ({ inv
   await page.getByRole("button", { name: "Hủy", exact: true }).click();
 
   const path = await createPortfolio(page, "T16 dữ liệu trống và lỗi nhập");
-  await expect(page.getByText("Danh mục chưa có giao dịch", { exact: true })).toBeVisible();
+  const transactionArea = page.getByRole("region", { name: "Giao dịch và nắm giữ" });
+  await expect(transactionArea.getByText("Danh mục chưa có giao dịch", { exact: true })).toBeVisible();
   await expect(page.getByText("Chưa có cổ phần đang nắm giữ", { exact: true })).toBeVisible();
   await fillTrade(page, { ...deposit, amount: "" });
   await page.getByRole("button", { name: "Lưu giao dịch", exact: true }).click();
@@ -178,16 +182,21 @@ test("T07 · danh mục trống, form lỗi và mua ngoài phiên", async ({ inv
 });
 
 test("T10 · Dashboard hiển thị vị thế có phiên thiếu giá", async ({ investor: page }) => {
-  const path = await createPortfolio(page, "T16 phiên thiếu giá");
+  const path = await createUsdPortfolio(page, "T16 phiên thiếu giá");
   // XNYS was open on Oct 12, but the packaged fixture has closes only from Oct 13 onward.
   await saveTrade(page, { ...deposit, date: seed.unpricedSession });
   await saveTrade(page, { ...buy, date: seed.unpricedSession });
+  // Bắt phản hồi valuation trước khi bấm để biết ngày chốt API thực sự dùng cho Dashboard.
+  const valuationReply = apiResponse(page, `${path}/valuation`);
   await page.getByRole("button", { name: "Xem Dashboard" }).click();
+  const valuation = await json<Valuation>(await valuationReply);
+  expect(valuation.as_of, "ngày chốt mặc định là phiên giá mới nhất trong kho").toBe(seed.latestPricedSession);
   await expect(page.getByRole("group", { name: "Kỳ hiệu suất" })).toBeVisible();
   await expect(page.getByText("Số liệu mẫu không lấy từ sổ giao dịch của danh mục này."),
     "Dashboard phải lấy số liệu từ API của danh mục đang kiểm").toHaveCount(0);
+  // Chờ đúng request performance với as_of lấy từ phản hồi valuation ở trên, không dùng ngày cứng.
   const performanceReply = apiResponse(page, `${path}/performance`, "GET", {
-    period: "ALL", as_of: seed.latestSeedDate,
+    period: "ALL", as_of: valuation.as_of,
   });
   await page.getByRole("group", { name: "Kỳ hiệu suất" }).getByRole("button", { name: "Tất cả", exact: true }).click();
   const performance = await json<Performance>(await performanceReply);

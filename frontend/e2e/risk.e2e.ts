@@ -2,7 +2,7 @@
 import { expect, type BrowserContext, type Page } from "@playwright/test";
 import type { RiskAnalytics } from "../src/features/risk/risk-data";
 import {
-  apiResponse, attachSafeScreenshot, createPortfolio, newInvestor, saveTrade, seed, test as base, trackBrowserErrors,
+  apiResponse, attachSafeScreenshot, captureCase, createPortfolio, newInvestor, saveTrade, seed, test as base, trackBrowserErrors,
 } from "./fixtures";
 import { provisionRiskFixtures, type ProvisionSummary } from "./provision";
 import { applyRiskFilter, expectRiskScreenMatchesApi, fetchRisk, formatValue, postTransaction, reasonLabels } from "./risk";
@@ -40,6 +40,8 @@ const test = base.extend<{ investor: Page }>({
   },
 });
 
+test.afterEach(async ({ investor }, testInfo) => captureCase(investor, testInfo));
+
 test.beforeAll(() => {
   try {
     provision = provisionRiskFixtures();
@@ -48,11 +50,12 @@ test.beforeAll(() => {
   }
 });
 
+// Không skip: thiếu dữ liệu bổ sung là lỗi của lượt chạy, ca phải đỏ thay vì bị bỏ qua.
 function needsProvisionedData() {
-  test.skip(
-    provision === null,
-    provisionError ?? "Chưa cấu hình IPRM_E2E_COMPOSE_PROJECT/IPRM_E2E_WSL_ROOT nên chưa nạp dữ liệu bổ sung.",
-  );
+  expect(
+    provision,
+    provisionError ?? "Chưa nạp dữ liệu bổ sung: cần IPRM_E2E_COMPOSE_PROJECT (và IPRM_E2E_PROVISION_VIA=host hoặc IPRM_E2E_WSL_ROOT).",
+  ).not.toBeNull();
 }
 
 async function openRiskFromDetail(page: import("@playwright/test").Page, portfolioPath: string) {

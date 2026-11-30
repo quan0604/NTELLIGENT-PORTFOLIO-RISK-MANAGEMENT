@@ -1,0 +1,4 @@
+
+> portfolio-risk-frontend@0.1.0 test:e2e:typecheck
+> node ./node_modules/typescript/bin/tsc --project tsconfig.e2e.json
+

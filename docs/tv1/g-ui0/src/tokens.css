@@ -1,11 +1,12 @@
 /* G-UI0-IMP-02 · Token thiết kế IPRM v2 (chủ đề tối và sáng).
- * Nguồn chỉnh sửa. Mọi cặp màu chữ/nền được kiểm WCAG AA bằng src/check.py.
+ * Nguồn duy nhất (LĐ-UI-07): frontend/src/v2/tokens.css. Bộ sinh G-UI0 sao chép tệp này vào
+ * docs/tv1/g-ui0/src/tokens.css; check.py kiểm hai tệp giống hệt nhau. Mọi cặp màu chữ/nền được kiểm WCAG AA.
  * Quy ước tăng/giảm: tăng ▲ xanh lá, giảm ▼ đỏ, tham chiếu ◆ vàng,
  * trần T tím, sàn S xanh lơ. Luôn kèm ký hiệu và chữ, không chỉ dựa vào màu.
  */
 
 :root {
-  --font-sans: "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-serif;
+  --font-sans: "Inter Variable", "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
 
   --fs-xs: 12px;

@@ -1,0 +1,113 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { BottomNav, NAV_ITEMS, V2App, pageFromHash, visibleNavItems } from "./App";
+import { THEME_LABELS } from "./theme";
+
+function render(): string {
+  return renderToStaticMarkup(<V2App />).replace(/<!-- -->/g, "");
+}
+
+describe("khung v2 (L1)", () => {
+  it("có thanh trên với logo, tìm mã, chọn danh mục, thông báo và tài khoản", () => {
+    const html = render();
+    expect(html).toContain('<header class="v2-topbar"');
+    expect(html).toContain("IPRM");
+    expect(html).toContain('aria-label="Tìm mã nhanh"');
+    expect(html).toContain('for="v2-portfolio"');
+    expect(html).toContain("Chọn danh mục");
+    expect(html).toContain('aria-label="Thông báo, chưa có thông báo mới"');
+    expect(html).toContain('aria-label="Tài khoản"');
+  });
+
+  it("chọn danh mục còn vô hiệu cho tới L3, và nói rõ điều đó", () => {
+    const html = render();
+    expect(html).toMatch(/<select[^>]*disabled/);
+    expect(html).toContain("Danh sách danh mục sẽ nối vào ở lát L3.");
+  });
+
+  it("có sidebar thu gọn và thanh điều hướng dưới", () => {
+    const html = render();
+    expect(html).toContain('class="v2-sidebar"');
+    expect(html).toContain('aria-expanded="true"');
+    expect(html).toContain('class="v2-bottom-nav"');
+    expect(html).toContain('aria-label="Điều hướng chính"');
+  });
+
+  it("chủ đề có ba lựa chọn đúng nhãn, mặc định theo hệ điều hành", () => {
+    const html = render();
+    expect(html).toContain(THEME_LABELS.system);
+    expect(html).toContain(THEME_LABELS.light);
+    expect(html).toContain(THEME_LABELS.dark);
+    const systemInput = html.match(/<input[^>]*value="system"[^>]*>/)?.[0] ?? "";
+    expect(systemInput).toContain('checked=""');
+  });
+
+  it("mỗi mục điều hướng có nhãn tiếng Việt và lát phụ trách", () => {
+    expect(NAV_ITEMS.map((item) => item.label)).toEqual([
+      "Khung và trạng thái",
+      "Danh mục",
+      "Giao dịch",
+      "Rủi ro",
+      "Hồ sơ rủi ro",
+      "Quản trị",
+    ]);
+    expect(NAV_ITEMS.map((item) => item.slice)).toEqual(["L1", "L3", "L4", "L5", "L5", "L6"]);
+  });
+
+  it("mặc định mở trang khung và có khối trạng thái dùng chung", () => {
+    const html = render();
+    expect(html).toContain("Khung và trạng thái dùng chung");
+    expect(html).toContain("Tệp vượt 2 MB (2.097.152 byte)");
+    expect(html).toContain("Quá nhiều yêu cầu");
+  });
+});
+
+describe("chọn trang theo hash", () => {
+  it("hash hợp lệ chọn đúng trang", () => {
+    expect(pageFromHash("#/giao-dich")).toBe("giao-dich");
+    expect(pageFromHash("#danh-muc")).toBe("danh-muc");
+  });
+
+  it("hash lạ hoặc rỗng về trang khung", () => {
+    expect(pageFromHash("")).toBe("khung");
+    expect(pageFromHash("#/khong-co")).toBe("khung");
+  });
+});
+
+describe("quyền Quản trị và điều hướng mobile (G-UI1-IMP-1-R1)", () => {
+  it("tài khoản thường và chưa có phiên không thấy Quản trị; admin thấy đủ sáu mục", () => {
+    expect(visibleNavItems("user").map((item) => item.id)).not.toContain("quan-tri");
+    expect(visibleNavItems(null).map((item) => item.id)).not.toContain("quan-tri");
+    expect(visibleNavItems("admin").map((item) => item.id)).toContain("quan-tri");
+    expect(visibleNavItems("admin")).toHaveLength(NAV_ITEMS.length);
+  });
+
+  it("giao diện mặc định không đưa Quản trị vào bất kỳ thanh nào khi chưa có phiên admin", () => {
+    expect(render()).not.toContain("Quản trị");
+  });
+
+  it("thanh dưới hiện bốn mục đầu và nút Thêm; Hồ sơ rủi ro nằm trong Thêm", () => {
+    const html = renderToStaticMarkup(<BottomNav page="khung" items={visibleNavItems("user")} />);
+    expect(html).toContain('aria-controls="v2-bottom-more-panel"');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain("<span>Thêm</span>");
+    expect(html).toMatch(/<div id="v2-bottom-more-panel" class="v2-bottom-more-panel" hidden=""/);
+    const panel = html.slice(html.indexOf('id="v2-bottom-more-panel"'));
+    expect(panel).toContain("Hồ sơ rủi ro");
+    expect(panel).not.toContain("Quản trị");
+  });
+
+  it("admin có Quản trị trong Thêm; trang đang mở trong Thêm được đánh dấu và có aria-current", () => {
+    const html = renderToStaticMarkup(<BottomNav page="quan-tri" items={visibleNavItems("admin")} />);
+    const panel = html.slice(html.indexOf('id="v2-bottom-more-panel"'));
+    expect(panel).toContain("Quản trị");
+    expect(panel).toMatch(/class="v2-bottom-more-link is-active" aria-current="page"[^>]*>/);
+    expect(html).toMatch(/class="v2-bottom-link is-active"[^>]*aria-controls="v2-bottom-more-panel"/);
+  });
+
+  it("mục chính không có aria-current khi trang đang mở nằm trong Thêm", () => {
+    const html = renderToStaticMarkup(<BottomNav page="ho-so-rui-ro" items={visibleNavItems("user")} />);
+    const primary = html.slice(0, html.indexOf('id="v2-bottom-more-panel"'));
+    expect(primary).not.toContain('aria-current="page"');
+  });
+});

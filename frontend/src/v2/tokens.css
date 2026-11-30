@@ -1,0 +1,118 @@
+/* G-UI0-IMP-02 · Token thiết kế IPRM v2 (chủ đề tối và sáng).
+ * Nguồn duy nhất (LĐ-UI-07): frontend/src/v2/tokens.css. Bộ sinh G-UI0 sao chép tệp này vào
+ * docs/tv1/g-ui0/src/tokens.css; check.py kiểm hai tệp giống hệt nhau. Mọi cặp màu chữ/nền được kiểm WCAG AA.
+ * Quy ước tăng/giảm: tăng ▲ xanh lá, giảm ▼ đỏ, tham chiếu ◆ vàng,
+ * trần T tím, sàn S xanh lơ. Luôn kèm ký hiệu và chữ, không chỉ dựa vào màu.
+ */
+
+:root {
+  --font-sans: "Inter Variable", "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 15px;
+  --fs-lg: 18px;
+  --fs-xl: 24px;
+  --fs-2xl: 32px;
+  --lh: 1.45;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --radius-sm: 6px;
+  --radius: 12px;
+  --radius-lg: 18px;
+  --border-w: 1px;
+  --focus-w: 3px;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #0b1220;
+  --surface: #111b2e;
+  --surface-2: #18243b;
+  --surface-3: #20304d;
+  --line: #2b3a57;
+  --line-strong: #5a6d8f;
+
+  --text: #e8eef8;
+  --text-2: #b4c0d6;
+  --text-3: #9aa8c2;
+
+  --accent: #7fb2ff;
+  --accent-strong: #2f6feb;
+  --on-accent: #ffffff;
+
+  --up: #3ddc97;
+  --down: #ff7a86;
+  --ref: #ffc857;
+  --ceil: #c9a7ff;
+  --floor: #5fe0f0;
+
+  --focus: #ffe066;
+
+  --warn-bg: #3a2c0b;
+  --warn-text: #ffd98a;
+  --err-bg: #3b1520;
+  --err-text: #ffb3bd;
+  --ok-bg: #0f3328;
+  --ok-text: #9bf0c9;
+  --sim-bg: #2a2446;
+  --sim-text: #d6c8ff;
+
+  --chart-1: #7fb2ff;
+  --chart-2: #3ddc97;
+  --chart-3: #ffc857;
+  --chart-4: #c9a7ff;
+  --chart-5: #5fe0f0;
+  --chart-grid: #2b3a57;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #f4f6fa;
+  --surface: #ffffff;
+  --surface-2: #edf1f7;
+  --surface-3: #e2e8f2;
+  --line: #cbd5e3;
+  --line-strong: #6f7f99;
+
+  --text: #0e1a2e;
+  --text-2: #3f4f69;
+  --text-3: #55657f;
+
+  --accent: #1d4ed8;
+  --accent-strong: #1d4ed8;
+  --on-accent: #ffffff;
+
+  --up: #04704d;
+  --down: #b42318;
+  --ref: #8a5a00;
+  --ceil: #6b21a8;
+  --floor: #0e7490;
+
+  --focus: #1d4ed8;
+
+  --warn-bg: #fef3c7;
+  --warn-text: #6b4300;
+  --err-bg: #fee4e2;
+  --err-text: #912018;
+  --ok-bg: #d1fae5;
+  --ok-text: #05603a;
+  --sim-bg: #ede9fe;
+  --sim-text: #5b21b6;
+
+  --chart-1: #1d4ed8;
+  --chart-2: #04704d;
+  --chart-3: #8a5a00;
+  --chart-4: #6b21a8;
+  --chart-5: #0e7490;
+  --chart-grid: #cbd5e3;
+}

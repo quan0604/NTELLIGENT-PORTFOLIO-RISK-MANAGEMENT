@@ -10,6 +10,8 @@
  * - IPRM_E2E_COMPOSE_FILE: đường dẫn compose trong WSL (mặc định deploy/compose.yaml).
  */
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 export interface ProvisionSummary {
   symbols: number;
@@ -37,10 +39,35 @@ export function provisioningCommand(): string[] | null {
   return ["--", "bash", "-lc", command];
 }
 
+/**
+ * Chế độ mặc định chạy qua WSL (IPRM_E2E_WSL_ROOT). Đặt IPRM_E2E_PROVISION_VIA=host để chạy cùng lệnh
+ * docker compose exec trên Docker của máy Windows (Docker Desktop), không cần tích hợp WSL. Script được
+ * đưa vào stdin, không qua shell, nên không đổi nội dung nạp dữ liệu.
+ */
 export function provisionRiskFixtures(): ProvisionSummary | null {
+  if (process.env.IPRM_E2E_PROVISION_VIA === "host") return provisionOnHost();
   const args = provisioningCommand();
   if (!args) return null;
   const output = execFileSync("wsl", args, { encoding: "utf8", timeout: 120_000 });
+  const lastLine = output.trim().split("\n").filter(Boolean).at(-1) ?? "{}";
+  return JSON.parse(lastLine) as ProvisionSummary;
+}
+
+function provisionOnHost(): ProvisionSummary | null {
+  const project = process.env.IPRM_E2E_COMPOSE_PROJECT;
+  // Chỉ nạp vào Compose project thử nghiệm được chỉ định rõ, không đoán tên mặc định.
+  if (!project) return null;
+  if (!/^iprm-[a-z0-9-]+$/.test(project)) {
+    throw new Error(`IPRM_E2E_COMPOSE_PROJECT không hợp lệ: "${project}" (cần dạng iprm-…).`);
+  }
+  const compose = process.env.IPRM_E2E_COMPOSE_FILE ?? "deploy/compose.yaml";
+  const repoRoot = process.env.IPRM_E2E_REPO_ROOT ?? resolve(process.cwd(), "..");
+  const script = readFileSync(resolve(repoRoot, "frontend", "e2e", "provision-risk.py"));
+  const output = execFileSync(
+    "docker",
+    ["compose", "-p", project, "-f", compose, "exec", "-T", "backend", "python", "-"],
+    { cwd: repoRoot, input: script, encoding: "utf8", timeout: 120_000 },
+  );
   const lastLine = output.trim().split("\n").filter(Boolean).at(-1) ?? "{}";
   return JSON.parse(lastLine) as ProvisionSummary;
 }
