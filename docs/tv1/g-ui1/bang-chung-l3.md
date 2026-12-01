@@ -56,7 +56,7 @@ Log: `bang-chung-l3/logs/`.
   - Phân bổ: AAPL `520,00 USD`.
   - Nắm giữ: số lượng `5,00`, giá vốn bình quân `100,40 USD` (gồm phí), chi phí gốc `502,00 USD`.
   - Không hiện "Dữ liệu mô phỏng" cho danh mục thật; không cuộn ngang ở 390 px.
-  - Danh mục trống: "Chưa có vị thế", NAV có lý do, T10 vẫn hiện từ API.
+  - Danh mục trống: "Chưa có vị thế"; NAV và tiền mặt hiện `0,00 USD` vì API trả `0.00` (`data_reason = no_transactions` không hiện kèm, vì lý do chỉ hiện khi giá trị thiếu); T10 vẫn hiện từ API.
   - Không có lỗi JavaScript trên trang.
 - Kết quả đầy đủ: `bang-chung-l3/logs/l3-qa-results.json`.
 
@@ -81,3 +81,36 @@ Trong `bang-chung-l3/anh-l3/`:
 - Đã đẩy nhánh, mở PR Draft: xem PR.
 - CI: chưa có kết quả tại thời điểm viết; DO phát QA chéo cho TV3 chỉ khi CI xanh đúng SHA.
 - Ready và merge: chờ Chủ dự án.
+
+## 9. Sửa R1 · G-UI1-IMP-2-R1: giữ danh mục đã chọn khi điều hướng v2
+
+- Ứng viên R1: `ab1c90f68cee65b8e6e16da122ef5f0de4898429`, tree `27f6aa05e215f1c46eec7a5240909b0e59935d3d`.
+- Ứng viên phát hiện lỗi: `85722c0832b8fa2c8b6ee276c9b2a12c989c5425`, tree `02771ba4c05ce2b51f66b95eb455bbb7a6d4650f`.
+- Lỗi: lựa chọn chỉ đọc từ `?p=` trên hash, còn liên kết thanh bên và thanh dưới bỏ `?p=`. Chọn T17 (không đứng đầu), mở Khung và trạng thái rồi quay lại Danh mục thì về danh mục đầu.
+- Sửa: Shell giữ lựa chọn trong bộ nhớ phiên, các liên kết điều hướng mang `?p=`. `resolveSelectedId` giữ lựa chọn khi danh sách đang tải lại hoặc lỗi; chỉ khi đã tải xong và lựa chọn không còn trong danh sách mới dùng danh mục đầu, không còn danh mục thì trạng thái rỗng. Đổi hoặc đăng xuất tài khoản bỏ lựa chọn cũ. Không lưu qua tải lại trang.
+- Giữ nguyên: API, backend và hành vi v1. Số 0 thật vẫn hiện `0,00 USD`; chỉ giá trị thiếu mới hiện `—`.
+- Mục 5 đã sửa dòng danh mục trống: API trả `nav = "0.00"` nên hiện `0,00 USD`, không có lý do kèm theo.
+
+### Kết quả trên `ab1c90f`
+
+| Lệnh hoặc bộ kiểm | Kết quả |
+|---|---|
+| `npm test` (Vitest) | 17 tệp, **178/178 ca đạt** (170 cũ + 8 ca chọn danh mục) |
+| `npm run build` (tsc và vite v1) | exit 0 |
+| `npm run build:v2` | exit 0 |
+| `npm run check:offline` | **0** tham chiếu ngoài bị cấm |
+| `npm run test:e2e:typecheck` | exit 0 |
+| Playwright v1, cờ tắt, stack `iprm-g-ui1-l3-off` (reset fixture, seed và nạp đủ dữ liệu AAPL trước khi chạy) | **14/14 PASS**, 0 skip: access 2/2, portfolio 4/4, risk 8/8 |
+| Hồi quy v2 `v2-danh-muc-giu-lua-chon.e2e.ts`, cờ bật, stack `iprm-g-ui1-l3-on` | **4/4 PASS**: sáng và tối, desktop 1280×720 và mobile 390×844 |
+| Kiểm L3 lại trên `iprm-g-ui1-l3-on` (`bang-chung-l3/logs/r1-l3-qa-results.json`) | **58/58 PASS**, cùng bộ ca với mục 5 |
+
+Ca hồi quy: chọn T17 ở ô thanh trên (T17 có vị trí lớn hơn 0 trong danh sách) → Khung và trạng thái → Danh mục. Ở mỗi bước, ô chọn vẫn là T17, tiêu đề là T17, số liệu tiền mặt `498,00 USD` là của T17 (danh mục đầu là `0,00 USD`), và không có lỗi trang.
+
+T10 (2026-10-23 và 2026-11-27) và số liệu nắm giữ đã được kiểm lại trong bộ 58 ca; bảng mobile cuộn ngang trong thẻ, trang không cuộn ngang.
+
+### Chưa làm hoặc chưa kiểm
+
+- Ca hồi quy chưa được chạy trên bản lỗi `85722c0` nên chưa xác nhận được nó đỏ trước khi sửa. Nguyên nhân lỗi được xác định khi đọc mã (mục 9, phần Lỗi); lần chạy trên `ab1c90f` là xanh.
+- Đăng xuất hoặc đổi tài khoản chưa có ca e2e. v2 không có nút đăng xuất; v1 đăng xuất thì v2 không còn hiển thị. Phần xóa lựa chọn theo tài khoản được xử lý trong mã (`session.ts` trả `userId`, `App.tsx` xóa lựa chọn khi `userId` đổi).
+- Ảnh trong `bang-chung-l3/anh-l3/` vẫn là bản trước R1. Giao diện không đổi, chỉ thay đổi hành vi chọn.
+- Nhãn "Tại ngày chốt" của Nắm giữ và các điểm ở mục 7 không đổi.
