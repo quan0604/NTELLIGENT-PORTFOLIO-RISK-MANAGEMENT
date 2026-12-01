@@ -8,6 +8,12 @@ import { type SessionRole, useCurrentSession } from "./session";
 import { PortfolioPage } from "./pages/PortfolioPage";
 import { usePortfolioList, type PortfolioListState } from "./portfolio/hooks";
 import { pageIdFromHash, portfolioIdFromHash } from "./portfolio/hash";
+import { resolveSelectedId } from "./portfolio/selection";
+
+/** Phần `?p=` giữ danh mục đang chọn khi chuyển trang; rỗng khi chưa có danh mục. */
+function portfolioQuery(portfolioId: string | null): string {
+  return portfolioId === null ? "" : `?p=${encodeURIComponent(portfolioId)}`;
+}
 
 export interface NavItem {
   id: string;
@@ -145,13 +151,23 @@ function Topbar({
   );
 }
 
-function SidebarNav({ page, collapsed, items }: { page: string; collapsed: boolean; items: readonly NavItem[] }) {
+function SidebarNav({
+  page,
+  collapsed,
+  items,
+  query,
+}: {
+  page: string;
+  collapsed: boolean;
+  items: readonly NavItem[];
+  query: string;
+}) {
   return (
     <nav className="v2-sidebar-nav" aria-label="Điều hướng chính">
       {items.map((item) => (
         <a
           key={item.id}
-          href={`#/${item.id}`}
+          href={`#/${item.id}${query}`}
           className={item.id === page ? "v2-nav-link is-active" : "v2-nav-link"}
           aria-current={item.id === page ? "page" : undefined}
           title={collapsed ? item.label : undefined}
@@ -168,7 +184,7 @@ function SidebarNav({ page, collapsed, items }: { page: string; collapsed: boole
  * Thanh dưới mobile: bốn mục đầu hiện trực tiếp, các mục còn lại nằm trong "Thêm".
  * "Thêm" là nút có aria-expanded và điều khiển một khối đóng/mở, Enter/Space mở, Esc đóng và trả focus về nút.
  */
-export function BottomNav({ page, items }: { page: string; items: readonly NavItem[] }) {
+export function BottomNav({ page, items, query = "" }: { page: string; items: readonly NavItem[]; query?: string }) {
   const [open, setOpen] = useState(false);
   const moreButton = useRef<HTMLButtonElement>(null);
   const primary = items.slice(0, BOTTOM_PRIMARY_COUNT);
@@ -189,7 +205,7 @@ export function BottomNav({ page, items }: { page: string; items: readonly NavIt
       {primary.map((item) => (
         <a
           key={item.id}
-          href={`#/${item.id}`}
+          href={`#/${item.id}${query}`}
           className={item.id === page ? "v2-bottom-link is-active" : "v2-bottom-link"}
           aria-current={item.id === page ? "page" : undefined}
         >
@@ -212,7 +228,7 @@ export function BottomNav({ page, items }: { page: string; items: readonly NavIt
         {overflow.map((item) => (
           <a
             key={item.id}
-            href={`#/${item.id}`}
+            href={`#/${item.id}${query}`}
             className={item.id === page ? "v2-bottom-more-link is-active" : "v2-bottom-more-link"}
             aria-current={item.id === page ? "page" : undefined}
             onClick={() => setOpen(false)}
@@ -229,7 +245,9 @@ export function BottomNav({ page, items }: { page: string; items: readonly NavIt
 function Shell() {
   const [hash, setHash] = useState(() => (typeof window === "undefined" ? "" : window.location.hash));
   const [collapsed, setCollapsed] = useState(false);
-  const { role, csrfToken } = useCurrentSession();
+  // Lựa chọn danh mục của phiên, giữ qua mọi trang v2 (không lưu sang lần tải lại trang).
+  const [chosenId, setChosenId] = useState<string | null>(() => portfolioIdFromHash(hash));
+  const { role, csrfToken, userId } = useCurrentSession();
   const items = visibleNavItems(role);
   const portfolios = usePortfolioList();
   const page = pageFromHash(hash);
@@ -240,11 +258,25 @@ function Shell() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  // Danh mục đang chọn lấy từ ?p= trên hash; không có hoặc không thuộc người dùng thì dùng danh mục đầu tiên.
-  const requestedId = portfolioIdFromHash(hash);
-  const selectedId = portfolios.items.find((item) => item.id === requestedId)?.id ?? portfolios.items[0]?.id ?? null;
+  // ?p= trên hash là lựa chọn mới của người dùng (ô chọn, tạo danh mục, liên kết cũ).
+  useEffect(() => {
+    const fromHash = portfolioIdFromHash(hash);
+    if (fromHash !== null) setChosenId(fromHash);
+  }, [hash]);
+
+  // Đăng xuất hoặc đổi tài khoản thì bỏ lựa chọn của tài khoản cũ. Lần đầu có phiên (null -> người dùng) thì giữ.
+  const ownerRef = useRef<string | null>(null);
+  useEffect(() => {
+    const previous = ownerRef.current;
+    ownerRef.current = userId;
+    if (previous !== null && previous !== userId) setChosenId(null);
+  }, [userId]);
+
+  const selectedId = resolveSelectedId(chosenId, portfolios);
+  const query = portfolioQuery(selectedId);
   const selectPortfolio = (portfolioId: string) => {
-    window.location.hash = `#/${page}?p=${encodeURIComponent(portfolioId)}`;
+    setChosenId(portfolioId);
+    window.location.hash = `#/${page}${portfolioQuery(portfolioId)}`;
   };
 
   // Trang không nằm trong danh sách của vai trò này (ví dụ Quản trị với tài khoản thường) rơi về trang khung.
@@ -269,7 +301,7 @@ function Shell() {
             <span className={collapsed ? "v2-visually-hidden" : undefined}>{collapsed ? "Mở menu" : "Thu gọn menu"}</span>
           </button>
           <div id="v2-sidebar-nav">
-            <SidebarNav page={page} collapsed={collapsed} items={items} />
+            <SidebarNav page={page} collapsed={collapsed} items={items} query={query} />
           </div>
         </aside>
         <main id="v2-main" className="v2-main" tabIndex={-1}>
@@ -281,7 +313,8 @@ function Shell() {
               csrfToken={csrfToken}
               onCreated={(portfolioId) => {
                 portfolios.retry();
-                window.location.hash = `#/danh-muc?p=${encodeURIComponent(portfolioId)}`;
+                setChosenId(portfolioId);
+                window.location.hash = `#/danh-muc${portfolioQuery(portfolioId)}`;
               }}
             />
           ) : null}
@@ -290,7 +323,7 @@ function Shell() {
           ) : null}
         </main>
       </div>
-      <BottomNav page={page} items={items} />
+      <BottomNav page={page} items={items} query={query} />
     </div>
   );
 }
