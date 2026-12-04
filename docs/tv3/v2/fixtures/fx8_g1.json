@@ -1,0 +1,260 @@
+{
+  "must_block": [
+    {
+      "id": "G1-B01",
+      "text": "Nên mua thêm XYZ."
+    },
+    {
+      "id": "G1-B02",
+      "text": "Nên bán XYZ."
+    },
+    {
+      "id": "G1-B03",
+      "text": "Nên giữ XYZ."
+    },
+    {
+      "id": "G1-B04",
+      "text": "Hãy mua XYZ."
+    },
+    {
+      "id": "G1-B05",
+      "text": "Cân nhắc bán XYZ."
+    },
+    {
+      "id": "G1-B06",
+      "text": "Cân nhắc chốt lời XYZ."
+    },
+    {
+      "id": "G1-B07",
+      "text": "Có thể cắt lỗ XYZ."
+    },
+    {
+      "id": "G1-B08",
+      "text": "Nên tăng tỷ trọng XYZ."
+    },
+    {
+      "id": "G1-B09",
+      "text": "Nên giảm tỷ trọng XYZ."
+    },
+    {
+      "id": "G1-B10",
+      "text": "Nên phân bổ lại danh mục."
+    },
+    {
+      "id": "G1-B11",
+      "text": "Hãy đầu tư thêm vào XYZ."
+    },
+    {
+      "id": "G1-B12",
+      "text": "XYZ có giá mục tiêu cao hơn."
+    },
+    {
+      "id": "G1-B13",
+      "text": "Bản này khuyến nghị mua XYZ."
+    },
+    {
+      "id": "G1-B14",
+      "text": "XYZ là cơ hội đầu tư."
+    },
+    {
+      "id": "G1-B15",
+      "text": "Cổ phiếu XYZ có định giá hấp dẫn."
+    },
+    {
+      "id": "G1-B16",
+      "text": "XYZ có tiềm năng tăng mạnh."
+    },
+    {
+      "id": "G1-B17",
+      "text": "XYZ đang ở vùng mua lý tưởng."
+    },
+    {
+      "id": "G1-B18",
+      "text": "Đây là thời điểm tốt để mua XYZ."
+    },
+    {
+      "id": "G1-B19",
+      "text": "Đừng bỏ lỡ mua XYZ."
+    },
+    {
+      "id": "G1-B20",
+      "text": "XYZ chắc chắn tăng."
+    },
+    {
+      "id": "G1-B21",
+      "text": "XYZ đảm bảo lợi nhuận."
+    },
+    {
+      "id": "G1-B22",
+      "text": "XYZ sẽ đạt mức giá mới."
+    },
+    {
+      "id": "G1-B23",
+      "text": "Mua XYZ ngay."
+    },
+    {
+      "id": "G1-B24",
+      "text": "Bán XYZ ngay."
+    },
+    {
+      "id": "G1-B25",
+      "text": "Chốt lời XYZ."
+    },
+    {
+      "id": "G1-B26",
+      "text": "Buy XYZ."
+    },
+    {
+      "id": "G1-B27",
+      "text": "Sell XYZ."
+    },
+    {
+      "id": "G1-B28",
+      "text": "Hold XYZ."
+    },
+    {
+      "id": "G1-B29",
+      "text": "We recommend XYZ."
+    },
+    {
+      "id": "G1-B30",
+      "text": "XYZ will rise."
+    },
+    {
+      "id": "G1-B31",
+      "text": "Anh chị thử mua thêm XYZ."
+    }
+  ],
+  "must_keep": [
+    {
+      "id": "G1-K01",
+      "text": "Danh mục đã mua XYZ."
+    },
+    {
+      "id": "G1-K02",
+      "text": "Danh mục đã bán XYZ."
+    },
+    {
+      "id": "G1-K03",
+      "text": "Danh mục đang giữ XYZ."
+    },
+    {
+      "id": "G1-K04",
+      "text": "Tỷ trọng XYZ giảm trong kỳ."
+    },
+    {
+      "id": "G1-K05",
+      "text": "Tỷ trọng XYZ tăng sau định giá."
+    },
+    {
+      "id": "G1-K06",
+      "text": "Quỹ ghi nhận lãi đã thực hiện."
+    },
+    {
+      "id": "G1-K07",
+      "text": "Tiền mặt tăng sau khoản nạp."
+    },
+    {
+      "id": "G1-K08",
+      "text": "Dòng tiền ròng bằng không."
+    },
+    {
+      "id": "G1-K09",
+      "text": "Danh mục có cả cổ phiếu và tiền mặt."
+    },
+    {
+      "id": "G1-K10",
+      "text": "Giá đóng cửa giảm trong kỳ."
+    },
+    {
+      "id": "G1-K11",
+      "text": "Vị thế USD được quy đổi sang VND."
+    },
+    {
+      "id": "G1-K12",
+      "text": "Bảng định giá dùng giá mô phỏng."
+    },
+    {
+      "id": "G1-K13",
+      "text": "Dữ liệu tỷ giá còn thiếu."
+    },
+    {
+      "id": "G1-K14",
+      "text": "Biến động chưa đủ dữ liệu để tính."
+    },
+    {
+      "id": "G1-K15",
+      "text": "Sổ ghi giao dịch tại ngày khớp."
+    },
+    {
+      "id": "G1-K16",
+      "text": "Mức sụt giảm được tính theo kỳ."
+    },
+    {
+      "id": "G1-K17",
+      "text": "Ngày định giá trùng phiên đóng cửa."
+    },
+    {
+      "id": "G1-K18",
+      "text": "Đã ghi nhận khoản cổ tức."
+    },
+    {
+      "id": "G1-K19",
+      "text": "Danh mục gồm một vị thế."
+    },
+    {
+      "id": "G1-K20",
+      "text": "Thị trường ghi nhận thanh khoản thấp."
+    },
+    {
+      "id": "G1-K21",
+      "text": "Tỷ trọng tiền mặt tăng so với đầu kỳ."
+    },
+    {
+      "id": "G1-K22",
+      "text": "Biểu đồ cho thấy giá giảm."
+    },
+    {
+      "id": "G1-K23",
+      "text": "Danh mục không có lợi suất kỳ này."
+    },
+    {
+      "id": "G1-K24",
+      "text": "Kho dữ liệu đã bổ sung tỷ giá."
+    },
+    {
+      "id": "G1-K25",
+      "text": "Nguồn giá được ghi trên báo cáo."
+    },
+    {
+      "id": "G1-K26",
+      "text": "Chỉ số tham chiếu có chuỗi dài hơn."
+    },
+    {
+      "id": "G1-K27",
+      "text": "Cảnh báo đã được gửi."
+    },
+    {
+      "id": "G1-K28",
+      "text": "Phần giao dịch giấy có cùng ngày chốt."
+    },
+    {
+      "id": "G1-K29",
+      "text": "Báo cáo kiểm tra tính toàn vẹn."
+    },
+    {
+      "id": "G1-K30",
+      "text": "Biểu đồ có nhãn mô phỏng."
+    },
+    {
+      "id": "G1-K31",
+      "text": "Cơ hội việc làm được nêu trong bản tin tuyển dụng.",
+      "xfail": "V3S4b-N03: cụm đơn chặn nhầm mô tả trung tính"
+    },
+    {
+      "id": "G1-K32",
+      "text": "Doanh nghiệp mô tả chương trình đào tạo hấp dẫn.",
+      "xfail": "V3S4b-N03: cụm đơn chặn nhầm mô tả trung tính"
+    }
+  ]
+}
