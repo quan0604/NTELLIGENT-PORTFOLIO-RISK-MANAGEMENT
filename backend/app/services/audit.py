@@ -36,6 +36,7 @@ AUDIT_ACTIONS = frozenset(
         "paper_group.created",
         "paper_group.joined",
         "paper_order.created",
+        "report.create_attempt",
     }
 )
 

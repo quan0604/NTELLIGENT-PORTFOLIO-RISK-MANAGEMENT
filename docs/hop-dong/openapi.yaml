@@ -3949,6 +3949,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Quá 20 lần tạo báo cáo trong cửa sổ trượt 10 phút cho mỗi người dùng. Chỉ lần qua được kiểm thân (422 không tính) mới đếm; lần bị 429 không được tính và không kéo dài cửa sổ. `code` là `rate_limited`.'
+          headers:
+            Retry-After:
+              description: Số giây phải chờ, bằng `retry_after_seconds`.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
     get:
       tags:
       - reports
