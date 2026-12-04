@@ -123,6 +123,18 @@ jobs:
       - name: Test frontend
         working-directory: frontend
         run: npm test
+      - name: Build frontend (v1)
+        working-directory: frontend
+        run: npm run build
+      - name: Build frontend (v2)
+        working-directory: frontend
+        run: npm run build:v2
+      - name: Kiểm offline (dist và dist-v2)
+        working-directory: frontend
+        run: npm run check:offline
+      - name: Kiểm kiểu E2E
+        working-directory: frontend
+        run: npm run test:e2e:typecheck
 
   fx0-demo-flow:
     name: FX-0 · demo-flow 67/67
