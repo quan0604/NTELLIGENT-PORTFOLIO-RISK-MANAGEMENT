@@ -143,6 +143,24 @@ def test_valuation_gains_are_null_when_price_missing(client_a: tuple[TestClient,
     assert body["positions"][0]["market_value"] is None
 
 
+def test_allocation_cash_is_reported_when_price_missing(client_a: tuple[TestClient, str], fx3: str, world: Session) -> None:
+    """6a: thiếu giá làm NAV rỗng, nhưng tiền mặt vẫn là số dư thật (5000 USD × 25900), không về 0."""
+    world.execute(text("DELETE FROM price_history WHERE session_date = :d"), {"d": date.fromisoformat(D2)})
+    world.commit()
+    body = _get(client_a, fx3, "allocation?dimension=symbol&as_of=" + D2).json()
+    assert body["nav"] is None
+    assert body["cash"]["value"] == "129500000"
+    assert body["cash"]["weight"]["value"] is None
+
+
+def test_allocation_cash_is_null_when_fx_missing(client_a: tuple[TestClient, str], fx3: str) -> None:
+    """6a: thiếu tỷ giá của tiền mặt còn số dư thì tiền mặt quy đổi là null, không đoán."""
+    body = _get(client_a, fx3, "allocation?dimension=symbol&as_of=" + D8).json()
+    assert body["nav"] is None
+    assert body["cash"]["value"] is None
+    assert body["cash"]["weight"]["value"] is None
+
+
 # ----------------------------------------------------------------- hiệu suất: TWR chuỗi theo phiên
 def test_performance_twr_d2_matches_fixture(client_a: tuple[TestClient, str], fx3: str) -> None:
     body = _get(client_a, fx3, "performance?as_of=" + D2 + "&period=ALL").json()

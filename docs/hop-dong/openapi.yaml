@@ -6457,12 +6457,13 @@ components:
             $ref: '#/components/schemas/AllocationItem'
         cash:
           type: object
+          description: Tiền mặt quy đổi tiền cơ sở, cộng từ số dư từng đồng tiền (không phụ thuộc giá). `value` là `null` khi thiếu tỷ giá của một đồng tiền còn số dư; khi đó `weight` cũng `null`.
           required:
           - value
           - weight
           properties:
             value:
-              $ref: '#/components/schemas/MoneyV2'
+              $ref: '#/components/schemas/MoneyV2OrNull'
             weight:
               $ref: '#/components/schemas/Weight'
         missing_prices:

@@ -299,8 +299,25 @@ def _positions_out(
     return out
 
 
+def _cash_base_total(ledger: _Ledger, value: Valuation, day: date) -> Decimal | None:
+    """Tổng tiền mặt quy đổi tiền cơ sở, cộng từ số dư từng đồng tiền (không phụ thuộc giá).
+
+    Không dùng NAV − giá trị vị thế: khi thiếu giá, NAV và giá trị vị thế đều thiếu nên tiền mặt bị báo 0.
+    None chỉ khi thiếu tỷ giá của một đồng tiền còn số dư.
+    """
+    total = ZERO
+    for currency, units in value.cash_by_currency.items():
+        if units == ZERO:
+            continue
+        rate = _rate(ledger, currency, day)
+        if rate is None:
+            return None
+        total += units * rate
+    return total
+
+
 def _cash_breakdown(ledger: _Ledger, value: Valuation, day: date) -> tuple[list[CashByCurrencyOut], str | None]:
-    """Tiền mặt theo đồng tiền (lô đã rút hết bỏ qua) và tổng quy đổi = NAV − giá trị vị thế, khi NAV tính được."""
+    """Tiền mặt theo đồng tiền (lô đã rút hết bỏ qua) và tổng quy đổi tiền cơ sở, None khi thiếu tỷ giá."""
     base = ledger.base
     rows: list[CashByCurrencyOut] = []
     for currency, units in value.cash_by_currency.items():
@@ -314,10 +331,8 @@ def _cash_breakdown(ledger: _Ledger, value: Valuation, day: date) -> tuple[list[
                 amount_base=None if rate is None else amount_text(units * rate, base),
             )
         )
-    total = None
-    if value.nav is not None and value.positions_value is not None:
-        total = amount_text(value.nav - value.positions_value, base)
-    return rows, total
+    total = _cash_base_total(ledger, value, day)
+    return rows, None if total is None else amount_text(total, base)
 
 
 def _missing_fx_422(fn: Any) -> Any:
@@ -602,9 +617,7 @@ def allocation(db: Session, *, portfolio: Portfolio, dimension: str, as_of: str 
         )
     items.sort(key=lambda item: (item.value is None, -_as_decimal(item.value), item.key))
 
-    cash_total = None
-    if nav is not None and value.positions_value is not None:
-        cash_total = nav - value.positions_value
+    cash_total = _cash_base_total(ledger, value, day)
     cash_weight = cash_total / nav if cash_total is not None and nav is not None and nav > ZERO else None
     used = {
         (key, day)
@@ -627,7 +640,7 @@ def allocation(db: Session, *, portfolio: Portfolio, dimension: str, as_of: str 
         nav=amount_or_none(nav, base),
         items=items,
         cash=CashOut(
-            value=amount_text(cash_total if cash_total is not None else ZERO, base),
+            value=None if cash_total is None else amount_text(cash_total, base),
             weight=WeightOut(value=analytics_service.percent_or_none(cash_weight)),
         ),
         missing_prices=missing,
@@ -698,7 +711,7 @@ def risk(db: Session, *, portfolio: Portfolio, period: str | None, as_of: str | 
     nav = value.nav
     by_symbol = _weights_by(ledger, value, nav, "symbol")
     by_sector = _weights_by(ledger, value, nav, "sector")
-    cash_total = (nav - value.positions_value) if nav is not None and value.positions_value is not None else None
+    cash_total = _cash_base_total(ledger, value, day)
     cash_weight = cash_total / nav if cash_total is not None and nav is not None and nav > ZERO else None
     allocation_like = SimpleNamespace(
         as_of=day,
