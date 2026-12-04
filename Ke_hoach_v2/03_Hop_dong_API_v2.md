@@ -21,7 +21,7 @@
 | 401 | Chưa đăng nhập | |
 | 403 | Không có quyền thao tác | `csrf_failed`, `forbidden` |
 | 404 | Tài nguyên không tồn tại, hoặc thuộc người khác | |
-| 409 | Xung đột trạng thái | `sync_already_running`, `idempotency_conflict` |
+| 409 | Xung đột trạng thái | `sync_already_running`, `idempotency_key_reused` |
 | 422 | Dữ liệu không hợp lệ | `validation_error`, `non_trading_session`, `insufficient_cash`, `insufficient_quantity` |
 | 429 | Vượt hạn mức | `rate_limited`, `ai_quota_exceeded` |
 
@@ -110,7 +110,7 @@
 | POST | `/portfolios/{id}/paper-orders` | Đặt lệnh `{asset_id, side, quantity}`. Chỉ cho danh mục `paper`. Trả lệnh `pending` hoặc `filled` |
 | GET | `/portfolios/{id}/paper-orders` | Danh sách lệnh và trạng thái |
 
-**Lỗi riêng:** sai lô trả `201` với `status=rejected`, `reject_reason=invalid_lot_size`; `422 not_paper_portfolio`; `409 group_closed`.
+**Lỗi riêng:** sai lô trả `201` với `status=rejected`, `reject_reason=invalid_lot_size`; danh mục không phải `paper` hoặc không thuộc người gọi trả `404 not_found` (runtime không có mã `not_paper_portfolio`); nhóm đã kết thúc trả `409 group_ended` khi tham gia nhóm (`POST /paper-groups/join`) và `422 validation_error` với `details[].code=group_ended` khi đặt lệnh (runtime không có mã `group_closed`). Đối chiếu: `backend/app/services/paper_trading.py`, `paper_groups.py`, `backend/tests/test_paper_fx6_pg.py`, `test_paper_groups_pg.py`.
 
 ### 2.7 Báo cáo (E6)
 

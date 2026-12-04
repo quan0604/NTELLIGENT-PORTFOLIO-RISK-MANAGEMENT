@@ -38,4 +38,4 @@ Mỗi phản hồi lỗi có `error.code` cho cả yêu cầu và `error.request
 ## Điểm cần đồng bộ tài liệu hợp đồng
 
 - Mô tả [`Error.error.code` trong OpenAPI](../hop-dong/openapi.yaml#L4707) nêu `watchlist_limit_reached` và `watchlist_symbol_limit_reached`. [Dịch vụ đang chạy](../../backend/app/services/watchlists.py#L99) và [ca kiểm](../../backend/tests/test_watchlists_pg.py) dùng HTTP 422, `error.code=validation_error` và `error.details[].code=limit_reached`. TV2 chuyển sai lệch này cho Leader quyết việc đồng bộ OpenAPI.
-- [Khung API v2](../../Ke_hoach_v2/03_Hop_dong_API_v2.md) còn nêu `idempotency_conflict`, `not_paper_portfolio` và `group_closed` trong phần tổng quan. Khi tích hợp, dùng mã đã đối chiếu runtime trong bảng này. Phần xác nhận ghi sao kê và tải sao kê tham chiếu nhật ký LĐ-V2-13 và LĐ-V2-15.
+- [Khung API v2](../../Ke_hoach_v2/03_Hop_dong_API_v2.md) đã đồng bộ với runtime ở V2S0: `idempotency_key_reused` (409), danh mục không phải giấy trả 404 `not_found`, nhóm kết thúc trả `group_ended` (409 khi tham gia, 422 `details[].code` khi đặt lệnh). Phần xác nhận ghi sao kê và tải sao kê tham chiếu nhật ký LĐ-V2-13 và LĐ-V2-15.

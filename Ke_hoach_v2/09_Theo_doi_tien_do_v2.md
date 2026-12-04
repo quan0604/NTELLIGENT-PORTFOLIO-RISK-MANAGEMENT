@@ -40,5 +40,5 @@ Bảng này chỉ được cập nhật bằng PR chốt riêng ở cuối mỗi
 
 ## Nhật ký đợt V2S0
 
-- PR #51 (V2S1A-IMP-1, không giữ kết nối pool khi băm mật khẩu lúc đăng nhập) đã merge vào `main` tại `60343686d43a4b484e78bc46a4ff409c8a407334`. Kết quả QA PASS do DO TV2 báo cáo; hồ sơ QA chưa có trong repo.
+- PR #51 (V2S1A-IMP-1, không giữ kết nối pool khi băm mật khẩu lúc đăng nhập) đã merge vào `main` tại `60343686d43a4b484e78bc46a4ff409c8a407334`. Biên bản QA chéo V2S1A-QAC-1 verdict PASS tại `f3f48f269c3462f5a756861bbec5269bcc2dfe1d`, nằm ở commit [`38bfd48`](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/commit/38bfd486464538fa8c8dab5529107bcd6ca633fb) trên nhánh `tv1/qa-v2s1a`, tệp `docs/tv1/qa/V2S1A-QAC-1/BIEN_BAN.md`; chưa vào `main`.
 - T25, T28, T31, T34 giữ **Chờ kiểm tra**, chờ TV3 nghiệm thu.
