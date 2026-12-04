@@ -321,6 +321,23 @@ def login(
         select(User).where(User.id == user_id).with_for_update().execution_options(populate_existing=True)
     )
 
+    # Trong lúc băm, yêu cầu khác có thể vô hiệu hóa tài khoản hoặc đổi mật khẩu (F1). Khi đó không
+    # cấp phiên dựa trên lần verify cũ: vô hiệu hóa đi cùng nhánh bộ đếm như trước khi băm; đổi mật
+    # khẩu thì tính là sai mật khẩu.
+    if not user.is_active:
+        _tracked_login_attempt(
+            db,
+            settings=settings,
+            email_normalized=email_normalized,
+            now=now,
+            actor_user_id=user.id,
+            failure_reason="inactive",
+            ip_address=ip_address,
+            request_id=request_id,
+        )
+    credentials_changed = user.password_hash != password_hash
+    password_ok = password_ok and not credentials_changed
+
     # Hết thời gian khóa thì reset bộ đếm trước khi xét tiếp.
     if user.locked_until is not None and user.locked_until <= now:
         user.locked_until = None
@@ -348,7 +365,10 @@ def login(
             action="auth.login_failed",
             now=now,
             actor_user_id=user.id,
-            details={"reason": "wrong_password", "failed_count": user.failed_login_count},
+            details={
+                "reason": "credentials_changed" if credentials_changed else "wrong_password",
+                "failed_count": user.failed_login_count,
+            },
             ip_address=ip_address,
             request_id=request_id,
         )
