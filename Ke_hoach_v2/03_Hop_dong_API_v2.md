@@ -67,9 +67,10 @@
 
 | Mã | Mã lỗi | Khi nào |
 |---|---|---|
-| 413 | `file_too_large` | Tệp vượt giới hạn kích thước |
-| 422 | `unsupported_file`, `too_many_rows`, `template_mismatch` | Tệp sai loại, quá nhiều dòng, hoặc không khớp mẫu |
-| 409 | `batch_not_preview` | Commit một batch không còn ở trạng thái preview |
+| 409 | `already_committed` | Lô đã được ghi |
+| 413 | `file_too_large` (ứng dụng), `payload_too_large` (Nginx) | Tệp vượt 2.097.152 byte hoặc thân multipart vượt 3.145.728 byte |
+| 422 | `validation_error` | Chi tiết theo trường, ví dụ `invalid_file_type`, `too_many_rows`, `missing_column`, `unknown_template` |
+| 429 | `rate_limited` | Quá 20 lần tải lên theo người dùng trong cửa sổ trượt 10 phút. Có `Retry-After`. |
 
 ### 2.3 Chỉ số tham chiếu (E4)
 
@@ -144,3 +145,13 @@
 3. TV1 kiểm: đủ trường để dựng wireframe T22.
 4. `kiem_tra_mau.py` mở rộng để kiểm mọi ví dụ theo schema. Thoát 0 là điều kiện PASS.
 5. Sau V1, **mọi thay đổi hợp đồng** phải qua một PR riêng có QA chéo, giống quy trình T11-IMP-doc của v1.
+
+## 4. Nhật ký hợp đồng backend B1–B5
+
+Các mục dưới đây ghi hành vi đã triển khai trên main. Xem [bảng mã lỗi dành cho giao diện](../docs/tv2/ma-loi-ui.md) để phân biệt mã lỗi HTTP và mã chi tiết theo trường.
+
+| Quyết định | Hành vi đã triển khai | Minh chứng |
+|---|---|---|
+| LĐ-V2-12 | Khi thiếu tỷ giá khiến sổ không thể phát lại, thao tác ghi hoặc đường đọc phải phát lại sổ trả HTTP 422, `error.code=validation_error`. `error.details[0]` có `code=missing_fx`, `field`, `message`, `base`, `quote` và `date` (YYYY-MM-DD). Nếu sổ vẫn đọc được mà chỉ thiếu tỷ giá tại mốc định giá, phản hồi có thể là HTTP 200 với `data_status=missing_fx` và danh sách `missing_fx`. | [PR #42](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/pull/42), [tạo lỗi](../backend/app/services/portfolio_v2.py#L229), [ca ghi và định giá](../backend/tests/test_missing_fx_pg.py), [ca đọc dữ liệu cũ](../backend/tests/test_missing_fx_replay_pg.py). |
+| LĐ-V2-13 | Khi tải sao kê, ứng dụng trả 413 `file_too_large` nếu riêng tệp vượt 2.097.152 byte. Nginx trả 413 `payload_too_large` nếu thân multipart vượt 3.145.728 byte. 422 `validation_error` mang mã chi tiết (ví dụ `invalid_file_type`, `too_many_rows`, `missing_column`, `unknown_template`). Giới hạn ứng dụng là 20 lần mỗi người dùng trong cửa sổ trượt 10 phút. Mã 429 `rate_limited` có `Retry-After` bằng `error.retry_after_seconds`. Lần tới được bước kiểm tệp và bị 413/422 vẫn tính. Lần bị chặn trước bước đó hoặc bị 429 không tính. | [PR #43](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/pull/43), [đối chiếu hai lớp](../docs/tv2/b2-doi-chieu-hop-dong-runtime.md#1-nhập-sao-kê-e3), [ca hạn mức](../backend/tests/test_imports_quota_pg.py). |
+| LĐ-V2-15 | Người dùng sở hữu danh mục giấy của nhóm nhận HTTP 403 `forbidden` khi ghi tay qua `POST /portfolios/{id}/transactions` hoặc xác nhận ghi sao kê qua `POST /portfolios/{id}/imports/{batch_id}/commit`. Yêu cầu bị từ chối không ghi giao dịch, lô nhập vẫn `preview`. Truy cập danh mục của người khác nhận 404 `not_found` theo quy tắc quyền sở hữu. | [PR #44](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/pull/44), [kiểm ghi tay và xác nhận sao kê](../backend/tests/test_paper_write_guard_pg.py). |
