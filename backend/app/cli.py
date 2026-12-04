@@ -49,6 +49,7 @@ from app.market_data.catalog import load_demo_catalog
 from app.market_data.service import run_csv_import
 from app.market_data.types import PriceKey
 from app.services import assets as assets_service
+from app.services import demo_benchmark_seed
 from app.services import markets as markets_service
 from app.services.auth import default_display_name, normalize_email, password_policy_details
 
@@ -185,10 +186,12 @@ def seed_markets(now_override: object | None = None) -> int:
         return 2
     try:
         with session_factory_for(url)() as db:
-            counts = markets_service.seed_market_demo(db, now=now_override or get_now())
+            now = now_override or get_now()
+            counts = markets_service.seed_market_demo(db, now=now)
             db.commit()
             templates = import_service.seed_import_templates(db)
             benchmarks = benchmark_service.seed_demo_benchmarks(db)
+            benchmark_prices = demo_benchmark_seed.seed_benchmark_prices(db, now=now)
             db.commit()
     except (SQLAlchemyError, ValueError, LookupError):
         print("Không nạp được dữ liệu thị trường demo. Kiểm tra DATABASE_URL và trạng thái PostgreSQL.", file=sys.stderr)
@@ -197,7 +200,7 @@ def seed_markets(now_override: object | None = None) -> int:
         f"Đã nạp lịch {counts['trading_calendars']} dòng, biểu phí {counts['fee_schedules']} dòng, "
         f"{counts['assets']} mã, giá {counts['price_inserted']} thêm mới, {counts['price_updated']} cập nhật, "
         f"{counts['price_unchanged']} không đổi; mẫu nhập {templates['templates']} thêm mới; "
-        f"chỉ số mô phỏng {benchmarks['benchmarks']} thêm mới."
+        f"chỉ số mô phỏng {benchmarks['benchmarks']} thêm mới, {benchmark_prices} giá chỉ số thêm mới."
     )
     return 0
 
@@ -430,6 +433,19 @@ def seed_demo_v2(email: str) -> int:
             {"type": "buy", "trade_date": trade_day, "asset_id": aapl, "quantity": 5, "price": 100, "currency": "USD"},
         ])
 
+        try:
+            comparison_close = demo_benchmark_seed.seed_comparison_inputs(db, msa, now=now)
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+        comparison_start = demo_benchmark_seed.DEMO_START
+        comparison, comparison_new = make_portfolio(demo_benchmark_seed.DEMO_NAME, "VND", [
+            {"type": "deposit", "trade_date": comparison_start, "amount": 100_000_000, "currency": "VND"},
+            {"type": "buy", "trade_date": comparison_start, "asset_id": msa, "quantity": 1000,
+             "price": comparison_close, "currency": "VND"},
+        ])
+        db.commit()
+
         # Nhóm lớp học (giao dịch giấy) + danh mục giấy của chủ nhóm + tiền khởi điểm (idempotent theo tên).
         group_name = "Nhóm lớp V2B5 2026"
         group = db.scalar(select(PaperGroup).where(PaperGroup.owner_user_id == user_id, PaperGroup.name == group_name))
@@ -485,8 +501,14 @@ def seed_demo_v2(email: str) -> int:
         }
         result = {
             "email": normalized,
-            "created": {"vn_portfolio": vn_new, "multi_portfolio": multi_new, "paper_group": group_new, "alert_rule": rule_new},
-            "ids": {"vn": str(vn.id), "multi": str(multi.id), "paper_group": str(group.id)},
+            "created": {
+                "vn_portfolio": vn_new, "multi_portfolio": multi_new, "benchmark_portfolio": comparison_new,
+                "paper_group": group_new, "alert_rule": rule_new,
+            },
+            "ids": {
+                "vn": str(vn.id), "multi": str(multi.id), "benchmark": str(comparison.id),
+                "paper_group": str(group.id),
+            },
             "totals": totals,
         }
     print(json.dumps(result, ensure_ascii=False, default=str))
