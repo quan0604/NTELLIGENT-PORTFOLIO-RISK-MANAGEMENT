@@ -270,10 +270,14 @@ def login(
 ) -> LoginOutcome:
     email_normalized = normalize_email(email)
     user = _find_user_by_email(db, email_normalized)
+    # Không giữ kết nối khi băm (V2S1A-IMP-1): truy vấn đầu tiên đã mượn kết nối của pool, và
+    # giao dịch chỉ kết thúc ở commit/rollback. Nên mọi lần băm đều chạy sau rollback, để một yêu
+    # cầu đang băm không chiếm kết nối duy nhất và làm yêu cầu khác hết pool_timeout.
 
     if user is None:
         # Email chưa đăng ký: vẫn chạy verify để thời gian gần với sai mật khẩu, rồi ghi bộ đếm
         # HMAC của email. Ba loại tài khoản cùng ngưỡng, cùng thời gian khóa và cùng phản hồi.
+        db.rollback()
         burn_password_check(password)
         _tracked_login_attempt(
             db,
@@ -289,23 +293,32 @@ def login(
 
     if not user.is_active:
         # Tài khoản bị vô hiệu hóa: vẫn chạy một lần verify, dùng chung bộ đếm login_attempts.
+        actor_user_id = user.id
+        db.rollback()
         burn_password_check(password)
         _tracked_login_attempt(
             db,
             settings=settings,
             email_normalized=email_normalized,
             now=now,
-            actor_user_id=user.id,
+            actor_user_id=actor_user_id,
             failure_reason="inactive",
             ip_address=ip_address,
             request_id=request_id,
         )
         raise AssertionError("unreachable")
 
+    # Băm trước, khi chưa giữ khóa hàng và chưa giữ kết nối: đọc hash, kết thúc giao dịch đọc, rồi
+    # mới verify. Khóa hàng ở bước dưới vẫn lấy trước khi xét bộ đếm, nên QA-001 giữ nguyên.
+    user_id = user.id
+    password_hash = user.password_hash
+    db.rollback()
+    password_ok = verify_password(password_hash, password)
+
     # Khóa hàng người dùng cho đến khi commit hoặc rollback (QA-001). Các yêu cầu cùng email
     # xếp hàng ở đây, nên mỗi yêu cầu đọc bộ đếm và locked_until mới nhất, không ghi đè nhau.
     user = db.scalar(
-        select(User).where(User.id == user.id).with_for_update().execution_options(populate_existing=True)
+        select(User).where(User.id == user_id).with_for_update().execution_options(populate_existing=True)
     )
 
     # Hết thời gian khóa thì reset bộ đếm trước khi xét tiếp.
@@ -327,7 +340,7 @@ def login(
         db.commit()
         raise _too_many_attempts(user.locked_until, now)
 
-    if not verify_password(user.password_hash, password):
+    if not password_ok:
         user.failed_login_count += 1
         user.updated_at = now
         audit.record(
