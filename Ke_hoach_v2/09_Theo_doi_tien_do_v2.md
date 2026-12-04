@@ -37,3 +37,8 @@ Bảng này chỉ được cập nhật bằng PR chốt riêng ở cuối mỗi
 | V4 · Giao dịch giấy, cảnh báo | 8 | T31, T32, T33 | Chưa bắt đầu |
 | V5 · Báo cáo, trợ lý AI | 10 | T34, T35, T36 | Chưa bắt đầu |
 | V6 · Bản nộp v2.0 | 12 | T37, T38, T39 | Chưa bắt đầu |
+
+## Nhật ký đợt V2S0
+
+- PR #51 (V2S1A-IMP-1, không giữ kết nối pool khi băm mật khẩu lúc đăng nhập) đã merge vào `main` tại `60343686d43a4b484e78bc46a4ff409c8a407334`. Kết quả QA PASS do DO TV2 báo cáo; hồ sơ QA chưa có trong repo.
+- T25, T28, T31, T34 giữ **Chờ kiểm tra**, chờ TV3 nghiệm thu.
