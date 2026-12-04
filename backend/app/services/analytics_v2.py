@@ -390,6 +390,7 @@ def valuation(db: Session, *, portfolio: Portfolio, as_of: str | None, now: date
         unrealized_pnl=amount_or_none(value.unrealized_total, base),
         unrealized_price_gain_base=amount_or_none(value.price_gain, base),
         unrealized_fx_gain_base=amount_or_none(value.fx_gain_position, base),
+        cash_fx_gain_base=amount_or_none(value.fx_gain_cash, base),
         positions=_positions_out(ledger, book, value, prices, day, base),
         missing_prices=missing,
         missing_prices_total=total,

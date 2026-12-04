@@ -36,10 +36,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.errors import ApiError
-from app.db.models import Asset, AuditLog, Portfolio, ReportJob, Transaction, User
+from app.db.models import Asset, Portfolio, ReportJob, Transaction, User
 from app.services import analytics as analytics_service
 from app.services import analytics_v2
-from app.services import audit as audit_service
 from app.services import portfolio_v2, risk as risk_service
 from app.services.transactions import to_transaction_out
 
@@ -436,32 +435,27 @@ def sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-# Giới hạn tạo báo cáo theo người dùng: đếm lần tạo hợp lệ trong cửa sổ trượt; vượt thì 429 rate_limited.
+# Giới hạn tạo báo cáo theo người dùng: đếm báo cáo đã xếp hàng trong report_jobs trong cửa sổ trượt; vượt thì 429.
 REPORT_RATE_LIMIT = 20
 REPORT_RATE_WINDOW = timedelta(minutes=10)
 
 
-def enforce_create_rate(db: Session, *, user_id: uuid.UUID, portfolio_id: uuid.UUID, now: datetime) -> None:
-    """Tối đa 20 lần tạo báo cáo mỗi người dùng trong 10 phút, cùng khuôn với quota tải lên nhập liệu.
+def enforce_create_rate(db: Session, *, user_id: uuid.UUID, now: datetime) -> None:
+    """Tối đa 20 báo cáo xếp hàng mỗi người dùng trong 10 phút. Đếm trực tiếp report_jobs, không cần migration.
 
-    Chỉ tính yêu cầu đã qua xác thực, CSRF, quyền sở hữu và kiểm thân (422 không tính). Mỗi lần tới đây ghi một dòng
-    `report.create_attempt` trong cùng giao dịch với lệnh tạo. Lần bị 429 bị rollback nên không được ghi và không
-    kéo dài cửa sổ. Khóa dòng người dùng để các yêu cầu song song xếp hàng.
+    Chỉ báo cáo đã được tạo (202) mới là dòng trong report_jobs, nên 422 và 429 không được tính. Khóa dòng người dùng
+    để các yêu cầu song song xếp hàng; lệnh tạo ngay sau đó nằm trong cùng giao dịch và commit, nên lượt đếm và lượt
+    ghi không xen kẽ. Vượt ngưỡng thì 429 kèm retry_after_seconds, tính đến khi lần cũ nhất trong số vượt hết hạn.
     """
     db.execute(select(User.id).where(User.id == user_id).with_for_update())
     recent = list(
         db.scalars(
-            select(AuditLog.occurred_at)
-            .where(
-                AuditLog.actor_user_id == user_id,
-                AuditLog.action == "report.create_attempt",
-                AuditLog.occurred_at > now - REPORT_RATE_WINDOW,
-            )
-            .order_by(AuditLog.occurred_at)
+            select(ReportJob.created_at)
+            .where(ReportJob.created_by == user_id, ReportJob.created_at > now - REPORT_RATE_WINDOW)
+            .order_by(ReportJob.created_at)
         )
     )
     if len(recent) >= REPORT_RATE_LIMIT:
-        # Phải chờ lần cũ nhất trong số vượt ngưỡng hết hạn khỏi cửa sổ.
         expires_at = recent[len(recent) - REPORT_RATE_LIMIT] + REPORT_RATE_WINDOW
         retry_after = max(1, math.ceil((expires_at - now).total_seconds()))
         db.rollback()
@@ -471,15 +465,6 @@ def enforce_create_rate(db: Session, *, user_id: uuid.UUID, portfolio_id: uuid.U
             "Bạn tạo quá nhiều báo cáo. Thử lại sau.",
             retry_after_seconds=retry_after,
         )
-    audit_service.record(
-        db,
-        action="report.create_attempt",
-        now=now,
-        actor_user_id=user_id,
-        entity_type="portfolio",
-        entity_id=str(portfolio_id),
-    )
-    db.flush()
 
 
 def create_job(

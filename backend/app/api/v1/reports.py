@@ -106,7 +106,7 @@ def create_report(
         # Phần AI của báo cáo cần trợ lý đã bật (E9); chưa bật thì 403 đúng hợp đồng.
         if not auth.user.assistant_enabled:
             raise ApiError(403, "assistant_disabled", "Bạn chưa bật trợ lý AI trong hồ sơ.")
-    report_service.enforce_create_rate(db, user_id=auth.user.id, portfolio_id=portfolio.id, now=now)
+    report_service.enforce_create_rate(db, user_id=auth.user.id, now=now)
     job = report_service.create_job(
         db,
         portfolio=portfolio,

@@ -45,19 +45,6 @@ def _post(client: TestClient, token: str, pid: str, body: dict[str, Any] | None 
     )
 
 
-def _attempts_of(db: Session, email: str) -> int:
-    db.rollback()
-    return int(
-        db.execute(
-            text(
-                "select count(*) from audit_logs al join users u on u.id = al.actor_user_id "
-                "where u.email = :e and al.action = 'report.create_attempt'"
-            ),
-            {"e": email},
-        ).scalar_one()
-    )
-
-
 def _jobs_of(db: Session, email: str) -> int:
     db.rollback()
     return int(
@@ -80,8 +67,7 @@ def test_twenty_creates_pass_then_429_with_retry_after(new_client: Callable[...,
     assert error["code"] == "rate_limited"
     assert error["retry_after_seconds"] >= 1
     assert blocked.headers["Retry-After"] == str(error["retry_after_seconds"])
-    # Lần 429 bị rollback: không thêm dòng audit và không thêm báo cáo.
-    assert _attempts_of(db_session, email) == REPORT_RATE_LIMIT
+    # Lần 429 không tạo báo cáo nào.
     assert _jobs_of(db_session, email) == REPORT_RATE_LIMIT
 
 
@@ -90,10 +76,10 @@ def test_invalid_bodies_do_not_count_toward_the_limit(new_client: Callable[..., 
     client, token, pid = _login(new_client, email)
     for _ in range(REPORT_RATE_LIMIT + 5):
         assert _post(client, token, pid, BAD_FORMAT).status_code == 422
-    assert _attempts_of(db_session, email) == 0
+    assert _jobs_of(db_session, email) == 0
     for _ in range(REPORT_RATE_LIMIT):
         assert _post(client, token, pid).status_code == 202
-    assert _attempts_of(db_session, email) == REPORT_RATE_LIMIT
+    assert _jobs_of(db_session, email) == REPORT_RATE_LIMIT
 
 
 def test_other_user_is_not_blocked_by_my_quota(new_client: Callable[..., TestClient]) -> None:
@@ -147,7 +133,6 @@ def test_concurrent_creates_never_exceed_the_limit(
         thread.join(timeout=120)
     assert not errors, errors
     assert sorted(statuses) == [202] * REPORT_RATE_LIMIT + [429] * 5
-    assert _attempts_of(db_session, email) == REPORT_RATE_LIMIT
     assert _jobs_of(db_session, email) == REPORT_RATE_LIMIT
 
 

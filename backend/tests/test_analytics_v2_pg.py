@@ -117,6 +117,8 @@ def test_valuation_d2_nav_and_pnl_split(client_a: tuple[TestClient, str], fx3: s
     # Hai trường cấp response (V2B1-IMP-4 D2): lãi giá và lãi FX trên vị thế, không gồm tiền mặt.
     assert body["unrealized_price_gain_base"] == "12950000"
     assert body["unrealized_fx_gain_base"] == "2500000"
+    # Lãi FX tiền mặt tách riêng (contract): 5000 USD × (25900 − 25400) = 2500000; không cộng vào lãi FX vị thế.
+    assert body["cash_fx_gain_base"] == "2500000"
     assert body["positions"][0]["symbol"] == "XYZ" and body["positions"][0]["currency"] == "USD"
     assert body["positions"][0]["market_value"] == "142450000"
     # F2: vị thế theo tiền cơ sở VND, chuỗi số nguyên (không có phần thập phân).
@@ -128,6 +130,7 @@ def test_valuation_d8_is_missing_fx_with_no_nav(client_a: tuple[TestClient, str]
     body = _get(client_a, fx3, "valuation?as_of=" + D8).json()
     assert body["data_status"] == "missing_fx" and body["data_reason"] == "missing_fx"
     assert body["nav"] is None and body["cash_total_base"] is None
+    assert body["cash_fx_gain_base"] is None
     assert body["unrealized_price_gain_base"] is None and body["unrealized_fx_gain_base"] is None
     assert body["missing_fx"] == [{"base": "USD", "quote": "VND", "date": D8}]
 
