@@ -1,6 +1,6 @@
 # T34 · Đặc tả báo cáo định kỳ
 
-PDF và XLSX lấy từ cùng tài liệu trung gian và cùng `as_of`. Lệnh tạo báo cáo trả tác vụ, worker dựng tệp, và API tải về kiểm SHA-256 của đúng byte đã lưu. `VERSION` xuất hiện trong nội dung và trong metadata của tác vụ. Hash của tệp hoàn chỉnh nằm ở `file_sha256` trong metadata; nếu cần in hash, dùng bản kê tách rời để giữ phép kiểm trên đúng byte đã tải.
+PDF và XLSX lấy từ cùng tài liệu trung gian và cùng `as_of`. Lệnh tạo báo cáo trả tác vụ, worker dựng tệp, và API tải về kiểm SHA-256 của đúng byte đã lưu. Phiên bản IPRM xuất hiện trong nội dung và trong metadata của tác vụ. Khi phát hành theo T38, kiểm riêng commit/ngày của `VERSION` trong gói so với SHA bản dựng. Hash của tệp hoàn chỉnh nằm ở `file_sha256` trong metadata; nếu cần in hash, dùng bản kê tách rời để giữ phép kiểm trên đúng byte đã tải.
 
 | Mục | Nguồn số |
 | --- | --- |
