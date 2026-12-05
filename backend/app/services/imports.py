@@ -32,6 +32,7 @@ from app.analytics.multicurrency import Book, Event, MissingFxError, MultiCcyInp
 from app.core.errors import ApiError, field_detail
 from app.db.models import Asset, AuditLog, ImportBatch, ImportTemplate, Portfolio, Transaction, User
 from app.services import analytics_v2
+from app.services.assets import TRADABLE
 from app.services import audit as audit_service
 from app.services.portfolio_v2 import _build_book, _event_of, engine_key
 
@@ -473,7 +474,7 @@ class Validation:
 
 
 def _resolve_asset(db: Session, staged: StagedRow) -> tuple[Asset | None, RowError | None]:
-    query = select(Asset).where(Asset.symbol == staged.symbol, Asset.is_active.is_(True))
+    query = select(Asset).where(Asset.symbol == staged.symbol, Asset.is_active.is_(True), TRADABLE)
     if staged.exchange:
         query = query.where(Asset.exchange == staged.exchange)
     matches = list(db.execute(query).scalars())

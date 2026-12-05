@@ -48,6 +48,7 @@ from app.db.models import (
 )
 from app.services import audit
 from app.services import portfolio as portfolio_service
+from app.services.assets import is_tradable
 from app.services.markets import get_exchange, list_fee_schedules, list_sessions
 
 PAPER_EXCHANGE = "XSTC"
@@ -100,7 +101,7 @@ def create_order(
     except (TypeError, ValueError):
         raise _invalid("asset_id", "invalid_format", "asset_id phải là mã số của mã chứng khoán.") from None
     asset = db.get(Asset, asset_key)
-    if asset is None or not asset.is_active:
+    if not is_tradable(asset):
         raise _invalid("asset_id", "unknown_asset", "Mã chứng khoán không tồn tại hoặc đã ngừng giao dịch.")
     cutoff, _calendar = _exchange_context(db, asset.exchange)
     if side not in ORDER_SIDES:
