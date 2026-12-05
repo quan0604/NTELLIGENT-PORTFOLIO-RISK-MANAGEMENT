@@ -18,7 +18,7 @@ import logging
 import uuid
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Any, Protocol
 
 import anthropic
@@ -28,13 +28,16 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.errors import ApiError
-from app.db.models import AiSummary, AiUsage, Asset, NewsItem, Portfolio, Transaction
-from app.services import ai_guard
+from app.db.models import AiSummary, AiUsage, Asset, Benchmark, NewsItem, Portfolio, Transaction
+from app.services import ai_guard, benchmark
 from app.services.reports import allocation_dict, performance_dict, risk_dict, valuation_dict
 
 logger = logging.getLogger("app.assistant")
 
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v2"
+FACTS_VERSION = "1"
+MAX_HOLDINGS_SYMBOLS = 30
+MAX_FACTS = 60
 DISCLAIMER = (
     "Nội dung do trợ lý AI tạo từ số liệu của chính danh mục và tin tức tổng hợp, chỉ nhằm mô tả, "
     "không phải khuyến nghị hay tư vấn đầu tư. Số liệu có thể là dữ liệu mô phỏng. "
@@ -65,6 +68,10 @@ _LABELS = {
     "volatility": "Biến động",
     "sharpe": "Sharpe",
     "max_drawdown": "Mức sụt giảm tối đa",
+    "top_weight": "Tỷ trọng lớn nhất",
+    "benchmark_excess": "Chênh lệch lợi suất so với chỉ số",
+    "fx_gain": "Lãi tỷ giá chưa thực hiện",
+    "missing_prices": "Số mã thiếu giá",
 }
 
 
@@ -94,7 +101,10 @@ class StubProvider:
 
     def generate(self, payload: dict[str, Any], *, note: str | None) -> ProviderResult:
         statements: list[dict[str, Any]] = []
-        for fact in payload["facts"]:
+        priority = {"nav": 0, "twr": 1, "top_weight": 2}
+        for fact in sorted(payload["facts"], key=lambda item: priority.get(item["id"], 3)):
+            if fact["value"] is None:
+                continue
             fid = fact["id"]
             if fid == "positions_count":
                 text_value = f"Danh mục có {fact['value']} vị thế."
@@ -102,7 +112,9 @@ class StubProvider:
                 text_value = f"Mã {fact['label']} chiếm {fact['value']}% danh mục."
             else:
                 suffix = "%" if fact["unit"] == "%" else ""
-                unit = f" {fact['unit']}" if fact["unit"] not in ("", "%") else ""
+                unit = {"percent_point": " điểm phần trăm", "count": ""}.get(
+                    fact["unit"], f" {fact['unit']}" if fact["unit"] not in ("", "%") else "",
+                )
                 text_value = f"{_LABELS.get(fid, fid)} là {fact['value']}{suffix}{unit}."
             statements.append({"text": text_value, "fact_ids": [fid]})
         gaps = [{"text": gap} for gap in payload["data_gaps"]]
@@ -127,7 +139,7 @@ class AnthropicProvider:
 
     def _sdk(self) -> Any:
         if self._client is None:
-            self._client = anthropic.Anthropic(api_key=self._api_key, max_retries=2, timeout=30.0)
+            self._client = anthropic.Anthropic(api_key=self._api_key, max_retries=2, timeout=60.0)
         return self._client
 
     def generate(self, payload: dict[str, Any], *, note: str | None) -> ProviderResult:
@@ -177,12 +189,27 @@ class FactsPack:
     def facts_by_id(self) -> dict[str, dict[str, Any]]:
         return {fact["id"]: fact for fact in self.facts}
 
+    base_currency: str = "USD"
+    period: str = "ALL"
+    holdings_symbols: list[str] = field(default_factory=list)
+
     def payload(self) -> dict[str, Any]:
-        return {"as_of": self.as_of.isoformat(), "facts": self.facts, "data_gaps": self.data_gaps}
+        return {
+            "facts_version": FACTS_VERSION,
+            "portfolio_label": "Danh mục A",
+            "base_currency": self.base_currency,
+            "as_of": self.as_of.isoformat(),
+            "period": self.period,
+            "facts": sorted(self.facts, key=lambda fact: fact["id"]),
+            "data_gaps": self.data_gaps,
+            "holdings_symbols": self.holdings_symbols,
+            "holdings_symbols_count": len(self.holdings_symbols),
+            "is_simulated": self.is_simulated,
+        }
 
     def digest(self, period: str | None) -> str:
         canonical = json.dumps(
-            {"as_of": self.as_of.isoformat(), "period": period, "facts": self.facts, "data_gaps": self.data_gaps},
+            {**self.payload(), "period": period or self.period},
             sort_keys=True,
             separators=(",", ":"),
             ensure_ascii=False,
@@ -191,56 +218,92 @@ class FactsPack:
 
 
 def build_pack(db: Session, portfolio: Portfolio, as_of: date, period: str | None, now: datetime) -> FactsPack:
-    """Facts từ đúng các hàm phân tích mà API dùng. Không đưa tên, email hay ID vào pack."""
-    pack = FactsPack(as_of=as_of)
+    """Dựng gói từ các phép tính API, giữ lý do khi một dữ kiện không có giá trị."""
     val = valuation_dict(db, portfolio, as_of, now)
+    resolved = date.fromisoformat(val["as_of"])
     base = val.get("base_currency") or val.get("currency") or "USD"
     source = val.get("price_source") or "IPRM"
-    pack.is_simulated = bool(val.get("is_simulated"))
+    pack = FactsPack(
+        as_of=resolved, base_currency=base, is_simulated=bool(val.get("is_simulated")),
+    )
 
-    def add(fid: str, value: str | None, unit: str, label: str | None = None) -> None:
-        if value is None:
-            pack.data_gaps.append(f"Chưa có số liệu {_LABELS.get(fid, fid)} tại ngày chốt.")
-            return
-        entry: dict[str, Any] = {"id": fid, "value": value, "unit": unit, "source": source, "as_of": as_of.isoformat()}
+    def add(
+        fid: str, value: str | None, unit: str, *, status: str | None = None,
+        reason: str | None = None, label: str | None = None, gap: str | None = None, **details: Any,
+    ) -> None:
+        entry: dict[str, Any] = {
+            "id": fid, "value": value, "unit": unit, "source": source, "as_of": resolved.isoformat(),
+            "status": "ok" if value is not None else status or "no_data", **details,
+        }
         if label is not None:
             entry["label"] = label
+        if value is None:
+            entry["reason"] = reason or "value_unavailable"
+            pack.data_gaps.append(gap or f"Chưa có số liệu {_LABELS.get(fid, fid)} tại ngày chốt.")
         pack.facts.append(entry)
 
-    if val.get("data_status") != "ok":
-        pack.data_gaps.append("Dữ liệu định giá chưa đầy đủ tại ngày chốt.")
-    add("nav", val.get("nav"), base)
-    if "cash_total_base" not in val:
-        add("cash", val.get("cash"), base)
-    elif val["cash_total_base"] is None:
-        # Danh mục đa tiền: tổng quy đổi chỉ thiếu khi một đồng tiền còn số dư không có tỷ giá.
-        pack.data_gaps.append(f"Chưa có số liệu {_LABELS['cash']} tại ngày chốt: thiếu tỷ giá.")
+    for fid in ("nav", "positions_value", "realized_pnl", "unrealized_pnl"):
+        add(fid, val.get(fid), base, status=val.get("data_status"), reason=val.get("data_reason"))
+    if "cash_total_base" in val and val["cash_total_base"] is None:
+        # Danh mục đa tiền: tổng quy đổi chỉ thiếu khi một đồng tiền còn số dư không có tỷ giá, kể cả khi
+        # trạng thái định giá chung đang báo thiếu giá.
+        add("cash", None, base, status="missing_fx", reason="missing_fx",
+            gap=f"Chưa có số liệu {_LABELS['cash']} tại ngày chốt: thiếu tỷ giá.")
     else:
-        add("cash", val["cash_total_base"], base)
-    add("positions_value", val.get("positions_value"), base)
-    add("realized_pnl", val.get("realized_pnl"), base)
-    add("unrealized_pnl", val.get("unrealized_pnl"), base)
+        # Danh mục đa tiền dùng tổng quy đổi; danh mục USD v1 giữ trường cash.
+        cash_key = "cash_total_base" if "cash_total_base" in val else "cash"
+        add("cash", val.get(cash_key), base, status=val.get("data_status"), reason=val.get("data_reason"))
 
-    perf = performance_dict(db, portfolio, as_of, now, period=period)
-    add("twr", perf["twr"]["value"], "%")
+    perf = performance_dict(db, portfolio, resolved, now, period=period)
+    pack.period = perf["period"]["type"]
+    twr = perf["twr"]
+    add("twr", twr["value"], "%", status=twr["status"], reason=twr["reason"], observations=twr["observations"])
     add("net_cash_flow", perf.get("net_cash_flow_total"), base)
 
-    risk = risk_dict(db, portfolio, as_of, now, period=period)
-    add("volatility", risk["metrics"]["volatility"]["value"], "%")
-    add("sharpe", risk["metrics"]["sharpe"]["value"], "")
-    add("max_drawdown", risk["metrics"]["max_drawdown"]["value"], "%")
+    risk = risk_dict(db, portfolio, resolved, now, period=period)
+    for fid, unit in (("volatility", "%"), ("sharpe", ""), ("max_drawdown", "%")):
+        metric = risk["metrics"][fid]
+        add(fid, metric["value"], unit, status=metric["status"], reason=metric["reason"],
+            observations=metric["observations"])
 
-    alloc = allocation_dict(db, portfolio, "symbol", as_of, now)
+    alloc = allocation_dict(db, portfolio, "symbol", resolved, now)
     items = alloc.get("items", [])
-    pack.facts.append({"id": "positions_count", "value": str(len(items)), "unit": "vị thế", "source": source,
-                       "as_of": as_of.isoformat()})
-    for index, item in enumerate(items[:3]):
-        weight = item["weight"]["value"]
-        if weight is not None:
-            pack.facts.append({
-                "id": f"alloc_{index}_weight", "value": weight, "unit": "%", "source": source,
-                "as_of": as_of.isoformat(), "label": item["label"],
-            })
+    add("positions_count", str(len(items)), "vị thế")
+    holdings = items[:MAX_HOLDINGS_SYMBOLS]
+    pack.holdings_symbols = list(dict.fromkeys(item["label"] for item in holdings))
+    for index, item in enumerate(holdings):
+        add(f"alloc_{index}_weight", item["weight"]["value"], "%", label=item["label"],
+            status=alloc.get("data_status"), reason=alloc.get("data_reason"))
+    largest = holdings[0] if holdings else None
+    add("top_weight", largest["weight"]["value"] if largest else None, "%",
+        status=alloc.get("data_status") if alloc.get("data_status") != "ok" else "undefined",
+        reason=alloc.get("data_reason") or ("non_positive_nav" if largest else "no_positions"),
+        **({"symbol": largest["label"]} if largest else {}))
+
+    position_fx = val.get("unrealized_fx_gain_base")
+    cash_fx = val.get("cash_fx_gain_base")
+    fx_total = None
+    if position_fx is not None and cash_fx is not None:
+        fx_total = str(Decimal(position_fx) + Decimal(cash_fx))
+    add("fx_gain", fx_total, base, status=val.get("data_status") if val.get("data_status") != "ok" else "no_data",
+        reason=val.get("data_reason") or "cash_fx_gain_unavailable")
+
+    missing = val.get("missing_prices", [])
+    details = [f"{item['symbol']} {item['date']}" for item in missing]
+    add("missing_prices", str(val.get("missing_prices_total", len(missing))), "count", detail=details[:20])
+    code = benchmark.DEFAULT_CODE_BY_BASE[base]
+    if db.scalar(select(Benchmark.id).where(Benchmark.code == code)) is None:
+        add("benchmark_excess", None, "percent_point", reason="benchmark_unavailable")
+    else:
+        comp = benchmark.benchmark_analytics(db, portfolio=portfolio, code=code, period=period,
+                                             as_of=resolved.isoformat(), now=now)
+        excess = comp["excess_return"]
+        excess_pp = None if excess is None else str(
+            (Decimal(excess) * 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        )
+        add("benchmark_excess", excess_pp, "percent_point", status=comp["status"], reason=comp["reason"],
+            observations=comp["observations"])
+    pack.facts = pack.facts[:MAX_FACTS]
     return pack
 
 
@@ -344,7 +407,7 @@ def summarize(
         raise ApiError(422, "ai_output_rejected", "Trợ lý không tạo được nội dung đạt kiểm tra.")
     parsed, report, result = outcome
 
-    values = {fact["id"]: fact["value"] for fact in pack.facts}
+    values = {fact["id"]: fact["value"] for fact in pack.facts if fact["value"] is not None}
     statements = [
         {"text": ai_guard.format_vi_numbers(item["text"], values), "fact_ids": item["fact_ids"]}
         for item in report.kept
@@ -364,7 +427,7 @@ def summarize(
         "facts": [
             {"id": f["id"], "value": f["value"], "unit": f["unit"], "source": f["source"], "as_of": f["as_of"],
              **({"label": f["label"]} if "label" in f else {})}
-            for f in pack.facts
+            for f in pack.facts if f["value"] is not None
         ],
         "data_gaps": gaps,
         "is_simulated": pack.is_simulated,

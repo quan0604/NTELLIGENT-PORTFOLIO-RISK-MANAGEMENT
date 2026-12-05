@@ -88,7 +88,9 @@ def test_facts_pack_records_missing_fx_for_cash(vnd_portfolio: str, world: Sessi
 
     pack = _pack(world, vnd_portfolio)
 
-    assert "cash" not in {fact["id"] for fact in pack.facts}
+    # Gói dữ kiện V3S4b giữ dữ kiện null kèm trạng thái và lý do.
+    cash = next(fact for fact in pack.facts if fact["id"] == "cash")
+    assert (cash["value"], cash["status"], cash["reason"]) == (None, "missing_fx", "missing_fx")
     assert "Chưa có số liệu Tiền mặt tại ngày chốt: thiếu tỷ giá." in pack.data_gaps
 
 
