@@ -266,3 +266,51 @@ So sánh chỉ bỏ qua `portfolio_id`, `id`, `request_id`. Ghép theo ca test c
 - Container `iprm-qa-v2c-pg17` được khởi động lại (cổng `127.0.0.1:55620`) và sẽ được dừng và xóa sau khi xong.
 - Plugin ghi phản hồi và script so sánh nằm ngoài repo. Không sửa repo, không commit mã, không merge, không sửa PR.
 - Bản clone tạm dùng cho lượt 2: `603bd68` (SHA) và `597c658` (nền, kèm tệp test của SHA).
+
+## 9. Lượt 3 (05/12/2026, theo yêu cầu của TV2): sửa khóa chéo F1
+
+### 9.1 Định danh
+
+- SHA đo: `6fc2e0df70395517fd2c3f20c8a52f34e540d532`, tree `fb6c8df193d72dfd132df0a5753ef427ec8468f0`, đã gộp `main` `7a7d71137f9e7261904014aab36dd0437e482e5c`.
+- So sánh với `603bd68` (bản sao tạm của `auth.py` khi đo R2).
+- CI run `47515894947`: attempt 1 và attempt 2 đều `success`, đủ 3 job. Attempt 3 không tồn tại (API trả 404).
+
+### 9.2 Kết quả theo tiêu chí
+
+| Mã | Kết quả | Ghi chú |
+|---|---|---|
+| R1 | PASS | Diff ngoài phần gộp `main` đúng hai tệp; không `skip`, `xfail`, tự chạy lại |
+| R2 | PASS (có CHƯA KIỂM) | 10/10 xanh trên SHA; 3/3 đỏ trên `603bd68`. Dòng `deadlock detected` của PostgreSQL không có trong log đã lưu |
+| R3 | PASS | Hai ca ngưỡng xanh 10/10 lượt trên SHA. Từng khẳng định (sessions, bộ đếm, audit) không tách log riêng |
+| R4 | PASS | Rà thứ tự khóa và so thân phản hồi 401 (xem 9.3) |
+| R5 | PASS (có CHƯA KIỂM) | 59 passed trên sáu tệp đăng nhập; merge-tree exit 0. Thiếu lượt CI thứ ba và cây test-merge CI |
+
+**Verdict lượt 3: PASS (có CHƯA KIỂM).**
+
+### 9.3 Chi tiết
+
+- **R1.** Diff của SHA so với `603bd68`, trừ phần gộp `main`, chỉ có `backend/app/services/auth.py` và `backend/tests/test_tv2_login_race_pg.py`. Không thấy `skip`, `xfail` hay tự chạy lại trong hai tệp này.
+- **R2.** Trên SHA, ca `test_deactivation_race_between_both_inactive_paths_does_not_deadlock` (hai tham số `duoi-nguong` và `cham-nguong`) chạy 10 lượt, mỗi lượt `2 passed, 3 deselected`, cả 10 lượt rc=0 (`logs/l3_r2_sha_run1` đến `run10`, từ 12:06:16 đến 12:10:31 theo `logs/index.txt`).
+  - Trên `603bd68`: chạy 3 lượt, cả 3 đỏ rc=1 với `2 failed`. Ca `cham-nguong` báo `assert (401, 500) == (401, 429)`.
+  - Log pytest ghi `OperationalError` trên `POST /api/v1/auth/login` (một `request_id`), đúng với một yêu cầu trả 500.
+  - Dòng `deadlock detected` từ PostgreSQL không có trong log đã lưu, nên không khẳng định được thông điệp đó. Xem mục 9.4.
+- **R3.** Ca `duoi-nguong`: 0 lần thất bại trước đó, hai yêu cầu 401. Ca `cham-nguong`: 4 lần trước đó, 401 rồi 429, tổng 5 lần. Cả hai xanh 10/10 lượt trên SHA.
+- **R4.** Rà `services/auth.py`: `users` được khóa `FOR UPDATE`; `_tracked_login_attempt` ghi `login_attempts` bằng `INSERT ... ON CONFLICT DO NOTHING` rồi `SELECT ... FOR UPDATE`; bảng audit có FK nên giữ `KEY SHARE`. Không tìm thấy đường thứ hai lấy hai khóa này ngược thứ tự. Thân phản hồi 401 của F1 khớp ca vô hiệu hóa thường (so sánh qua probe).
+- **R5.**
+  - Sáu tệp đăng nhập: `59 passed, 4 warnings`, rc=0, 95.99 giây (`logs/l3_r5_login_files.log`).
+  - `git merge-tree` của SHA với `main` `7a7d711`: exit 0, tree `fb6c8df193d72dfd132df0a5753ef427ec8468f0`.
+  - CI attempt 1: job FX-0 ghi `Tổng hợp: 67/67 bước PASS.` (`logs/l3_ci_fx0_att1.log`).
+  - CI attempt 2: ba job `success` theo API. Log FX-0 của attempt 2 không lưu, nên dòng 67/67 chưa được đọc.
+
+### 9.4 CHƯA KIỂM (lượt 3)
+
+- CI attempt 3 của run `47515894947`: không tồn tại (404). Không suy ra kết quả.
+- Dòng `deadlock detected` của PostgreSQL trong log lỗi của `603bd68`: không có trong log đã lưu.
+- Dòng `67/67` của FX-0 ở CI attempt 2: chỉ đọc được trạng thái job.
+- Cây test-merge CI `a97c408` (Merge 6fc2e0d vào 7a7d711): không tải được cây, không đối chiếu tree.
+
+### 9.5 Môi trường lượt 3
+
+- PostgreSQL 17 riêng: container `iprm-qa-l3-pg17`, cổng `127.0.0.1:55630`. Dừng và xóa sau khi xong lượt này.
+- Checkout tách rời tại SHA; bản sao `auth.py` của `603bd68` chỉ dùng cho R2 và không commit.
+- QA không sửa PR, không merge, không commit mã sản phẩm hay mã test.
