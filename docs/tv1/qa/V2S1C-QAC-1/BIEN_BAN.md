@@ -159,3 +159,110 @@
 - Mọi thay đổi thử nghiệm (mutant) chỉ làm trên bản sao tạm, không commit, không đẩy lên.
 - Biên bản không chứa mật khẩu, cookie, `.env`, email hay đường dẫn cá nhân.
 - Container `iprm-qa-v2c-pg17` là của phiên QA này, sẽ được dừng sau khi push.
+
+## 8. Lượt 2 (05/12/2026, theo yêu cầu của TV2)
+
+Lượt 2 đo nốt các mục CHƯA KIỂM của Q4 và Q7, và đối chiếu lại Q2, Q5, Q6 theo assertion. Cùng SHA `603bd68ddf87b40f6fccc3c9ac27766a000721bc`, tree `d241ac3f2876a051a0bdcedcae5da17ee0aaa0ed`, nền `597c658fce917b080091957a9feeed83fe755a67`. Mục 1–7 (lượt 1) giữ nguyên.
+
+**Đính chính:** mục 1 lượt 1 ghi Q2, Q5, Q6 "đo đầy đủ", trong khi mục 6 còn ghi một số khẳng định chưa đối chiếu. Mục 8.4 làm rõ phần đã đối chiếu và phần còn lại.
+
+**Verdict lượt 2: PASS.** Không tiêu chí nào FAIL. Mục 8.5 liệt kê phần vẫn CHƯA KIỂM.
+
+### 8.1 Cách đo
+
+- Ghi lại mọi phản hồi HTTP của cùng một bộ tệp test trên hai phía, bằng plugin pytest ghi JSON đặt ngoài repo:
+  - SHA `603bd68`: tests của SHA.
+  - Nền `597c658`: cùng tệp test của SHA, chép sang bản clone tạm (các ca dùng tính năng mới bị lỗi thu thập, kỳ vọng).
+- Mỗi phía một DB PostgreSQL 17 riêng, cùng fixture (FakeClock) trong test, cùng dữ liệu.
+- Tệp test: `test_analytics_v2_pg`, `test_analytics_v2_keys_pg`, `test_analytics_t11_pg`, `test_analytics_t11_params_pg`, `test_portfolio_analytics`, `test_risk_t14_pg`, `test_reports_pg`, `test_reports_quota_pg`, `test_assistant_pg`, `test_watchlists_pg`, `test_openapi_runtime_t11`.
+- Lượt SHA: 233 passed (`logs/q4_dump_sha.log`, 10:10:31–10:16:29 UTC), 1618 phản hồi.
+- Lượt nền: 218 passed, 9 failed, 1 lỗi thu thập (`logs/q4_dump_base.log`, 10:45:24–10:50:29 UTC). Cả 9 ca lỗi là ca mới của SHA trong `test_analytics_v2_pg.py` (assert hành vi 6a và CA-T24-01, kỳ vọng đỏ trên nền); tệp `test_reports_quota_pg.py` lỗi thu thập vì import hằng số mới (kỳ vọng). 1464 phản hồi.
+- So từng trường của 1464 cặp phản hồi (`qa_q4_compare.py`, log `logs/q4_compare.txt`). Loại trừ `csrf_token` (ngẫu nhiên mỗi lần đăng nhập). Kết quả: 1439 cặp giống hệt; 25 cặp khác, liệt kê ở 8.2.
+- Báo cáo: chạy lại `test_reports_pg.py` và `test_reports_quota_pg.py` trên hai phía để ghi nội dung file (10:52–11:02 UTC).
+
+### 8.2 Q4: so từng giá trị
+
+**Giống hệt từng trường:**
+
+- Toàn bộ phản hồi danh mục USD v1: valuation, allocation, performance. Gồm mọi ca example 0–25 và 37–38 trong `test_analytics_t11_pg.py`, và các ca trong `test_analytics_t11_params_pg.py`.
+- Toàn bộ phản hồi risk: 23 phản hồi có `concentration.cash_weight` đều giống hệt giữa hai phía. Trong đó có danh mục VND FX-3 đủ NAV, `cash_weight` = `45.45` percent.
+- Phản hồi tóm tắt trợ lý (`test_assistant_pg.py`, dựng từ FactsPack): giống hệt.
+- Watchlists: giống hệt ngoài phần csrf.
+
+**Khác (danh mục đa tiền, v2). Ghi cả hai số:**
+
+| Trường | Nền `597c658` | SHA `603bd68` | Nhận xét |
+|---|---|---|---|
+| `valuation.cash_fx_gain_base` | không có trường | `0` (FX-3 D1 2026-11-02), `2500000` (D2 2026-11-03), `null` (D8 2026-11-11, thiếu tỷ giá), `0` (không có ngoại tệ), `250000` (seed 2026-11-03, tỷ giá 25900) | Trường mới, cộng thêm (CA-T24-01). Với NAV đầy đủ, các trường khác không đổi |
+| `valuation.cash_total_base` khi thiếu giá | `null` | `287300000` (seed 2026-11-02), `287550000` (seed 2026-11-03, tỷ giá 25900), `274600000` (chỉ VND, 2026-11-02 và 2026-11-11), `129500000` (FX-3 2026-11-03, thiếu giá) | Thay đổi có chủ đích (6a): tiền mặt đủ tỷ giá vẫn có số. `nav` và lãi vị thế vẫn `null` |
+| `allocation.cash.value` | `"0"` | `129500000` (thiếu giá, đủ tỷ giá, 2026-11-03); `null` (thiếu tỷ giá, 2026-11-11) | Thay đổi có chủ đích (6a): `null` chỉ khi thiếu tỷ giá |
+
+Ghi chú về số đo:
+
+- Các số tiền mặt được đối chiếu với seed đã ghi trong biên bản (8.1 lượt 1, `logs/seed_603bd68_*.json`).
+- Ở ca FX-3 có NAV, `cash_total_base` không đổi giữa hai phía. Chỉ `cash_fx_gain_base` là trường mới.
+
+**Báo cáo (xlsx và pdf):**
+
+- Xlsx: 4 cặp (danh mục USD và VND). Kích thước và hash khác nhau 1–2 byte giữa các lượt chạy, nên không dùng hash làm bằng chứng. Nội dung các phần XML (sharedStrings, worksheets, styles, theme), sau khi bỏ dấu thời gian trong `docProps`, **giống hệt**. Đọc được 77 ô văn bản và số.
+- Pdf: 5 phản hồi, **byte giống hệt** giữa hai phía.
+
+**Kết luận Q4 (trong phạm vi đo):** danh mục USD v1 giữ nguyên từng giá trị. Danh mục đa tiền có NAV giữ nguyên, trừ trường mới `cash_fx_gain_base`. Thay đổi ở ca thiếu giá hoặc thiếu tỷ giá là có chủ đích theo 6a và CA-T24-01. Báo cáo và facts pack giống hệt trong các ca đo. `cash_weight` của risk khi có NAV giống hệt.
+
+### 8.3 Q7: ví dụ mới, giới hạn danh sách, ma-loi-ui
+
+**Bốn ví dụ mới trong `docs/hop-dong/mau/v2.json` khớp phản hồi runtime (0 trường khác):**
+
+| Ví dụ | Ca runtime tương ứng | Kết quả |
+|---|---|---|
+| getAllocation · thiếu tỷ giá, tiền mặt null (2026-11-11) | `test_allocation_cash_is_null_when_fx_missing` | 0 trường khác |
+| getAllocation · thiếu giá nhưng đủ tỷ giá (2026-11-03) | `test_allocation_cash_is_reported_when_price_missing` | 0 trường khác |
+| createReport · vượt 20 yêu cầu trong 10 phút (429) | `test_twenty_creates_pass_then_429_with_retry_after` | 0 trường khác, kể cả `retry_after_seconds` = 600 |
+| getValuation · thiếu giá, đủ tỷ giá, lãi tiền mặt (2026-11-03) | `test_cash_fx_gain_is_reported_when_price_missing[2026-11-03-287550000-250000]` | 0 trường khác |
+
+So sánh chỉ bỏ qua `portfolio_id`, `id`, `request_id`. Ghép theo ca test có cùng ngày và cùng giá trị. Không gọi lại API với dữ liệu mẫu, nên đây là đối chiếu với phản hồi đã ghi trong ca test.
+
+**Giới hạn danh sách theo dõi:**
+
+- Runtime (`test_at_most_ten_watchlists`, `test_items_are_limited_to_one_hundred`): HTTP 422, `error.code` = `validation_error`, `details[0].code` = `limit_reached`, `field` = `name` (danh sách) hoặc `asset_id` (mã).
+- OpenAPI (dòng 4733 của `openapi.yaml`): "trả 422 `validation_error` với `details[].code` là `limit_reached`; không có mã lỗi riêng cho giới hạn này". Khớp runtime.
+
+**`docs/tv2/ma-loi-ui.md`:** đối chiếu các dòng mới với runtime:
+
+- 429 `rate_limited` kèm `retry_after_seconds` (runtime: 600): khớp.
+- 422 `limit_reached`: khớp.
+- Dòng tiền mặt phân bổ (`null` chỉ khi thiếu tỷ giá, có số khi thiếu giá): khớp với 8.2.
+- Chưa mở từng liên kết trong bảng để kiểm đích đến.
+
+### 8.4 Q2, Q5, Q6: đối chiếu lại theo assertion
+
+- **Q2.** Hai ca `test_deactivated_during_hashing_is_401_without_session` và `test_password_changed_during_hashing_is_401_without_session` assert: HTTP 401, `error.code` = `invalid_credentials`, 0 dòng `sessions`, và audit `reason` = `inactive` (vô hiệu hóa) hoặc `credentials_changed` (đổi mật khẩu). Chạy xanh trên SHA.
+  - Chưa đối chiếu: bộ đếm khóa có tính lần đó hay không; thân phản hồi có giống hệt phản hồi của tài khoản vô hiệu hóa thường không.
+- **Q5.** D2 `2500000`: tính tay là 5000 USD tiền mặt còn lại (10000 − 50 × 100) × (25900 − 25400) = 2 500 000. Khớp đáp án trong `docs/tv3/v2/hand-calculations.md` và khớp runtime. D8 `null` (`missing_fx`): khớp đáp án.
+  - Chưa kiểm: ca "đã dùng hết tiền mặt và thiếu tỷ giá 6 ngày" (`cash_total_base` = `"0"`, `cash_fx_gain_base` = `"0"`). Không có ca này trong bộ test đã ghi; ca D8 có tiền mặt chưa hết nên không thay thế được.
+- **Q6.** Assert trong `test_reports_quota_pg.py`: 20 lần đầu 202; lần 21 là 429 `rate_limited`, `retry_after_seconds` ≥ 1 và bằng header `Retry-After`; yêu cầu 422 không tính; người dùng khác không bị chặn; cửa sổ trượt nhả từng lượt; 25 yêu cầu song song cho `[202]*20 + [429]*5`. Toàn bộ xanh trên SHA (`logs/q4_dump_sha.log`). Lượt 1 đã đo kiểm âm (bỏ khóa hàng → đỏ 3/3).
+
+### 8.5 Tổng hợp lượt 2
+
+| Mã | Lượt 2 | Ghi chú |
+|---|---|---|
+| Q2 | PASS | Đối chiếu assertion; còn CHƯA KIỂM bộ đếm khóa và so thân phản hồi |
+| Q4 | PASS (trong phạm vi đo) | Từng giá trị đã so; thay đổi có chủ đích 6a/CA-T24-01 ghi rõ |
+| Q5 | PASS | D2, D8 đối chiếu tay; còn CHƯA KIỂM ca hết tiền mặt + thiếu tỷ giá 6 ngày |
+| Q6 | PASS | Đối chiếu assertion; xanh trên SHA; kiểm âm lượt 1 |
+| Q7 | PASS | Bốn ví dụ khớp runtime; giới hạn danh sách khớp OpenAPI; ma-loi-ui đối chiếu các dòng mới |
+
+### 8.6 Vẫn CHƯA KIỂM
+
+- **Q2:** bộ đếm khóa; so thân phản hồi với tài khoản vô hiệu hóa thường.
+- **Q4:** ca báo cáo có NAV và tiền mặt đổi do thiếu giá (chưa có ca); facts pack ngoài các ca `test_assistant_pg.py`; số trên dữ liệu khác seed.
+- **Q5:** ca đã dùng hết tiền mặt và thiếu tỷ giá 6 ngày.
+- **Q7:** ghép ví dụ với ca test, không gọi lại API; chưa mở từng liên kết trong `ma-loi-ui.md`.
+- **Q8:** không chạy lại trong lượt 2 (không yêu cầu).
+- **Q1, Q3, Q9, Q10, Q11:** không đo lại trong lượt 2; kết quả lượt 1 giữ nguyên.
+
+### 8.7 Môi trường lượt 2
+
+- Container `iprm-qa-v2c-pg17` được khởi động lại (cổng `127.0.0.1:55620`) và sẽ được dừng và xóa sau khi xong.
+- Plugin ghi phản hồi và script so sánh nằm ngoài repo. Không sửa repo, không commit mã, không merge, không sửa PR.
+- Bản clone tạm dùng cho lượt 2: `603bd68` (SHA) và `597c658` (nền, kèm tệp test của SHA).
