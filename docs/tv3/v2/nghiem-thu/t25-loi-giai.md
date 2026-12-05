@@ -23,3 +23,7 @@ Dữ liệu đầu vào từ [fixture T24](../fixtures/). Các phép tính dư�
 - Đổi 300 VND tại 20.000 VND/USD, phí nguồn 2 VND. Ghi nợ 302 VND, tiền đích 0,02 USD từ 0,015 USD. Đổi 1,01 USD tại 25.450 VND/USD, phí nguồn 0,01 USD. Ghi nợ 1,02 USD, tiền đích 25.705 VND từ 25.704,50 VND.
 - Mua lô lẻ 17 XYZ ở 10.000 VND, không phí, từ số dư 200.000 VND. Còn 30.000 VND và 17 cổ phiếu. Mua cùng mã vào ngày không có phiên phải báo non_trading_session.
 - Tài khoản còn 60 USD, mua 1 cổ phiếu Mỹ ở 100 USD. Báo insufficient_cash, currency USD, shortfall 40 USD dù có đủ tiền VND.
+
+## Danh mục đa tiền mẫu · 23/10/2026
+
+Nạp 300.000.000 VND rồi đổi 25.400.000 VND thành 1.000 USD tại tỷ giá 25.400. Mua 5 AAPL ở 100 USD, còn 274.600.000 VND và 500 USD với giá vốn 12.700.000 VND. Tỷ giá ngày chốt 25.400 cho tiền mặt quy đổi 287.300.000 VND và lãi FX tiền mặt 0. Đổi riêng tỷ giá ngày chốt trong DB thử thành 25.900, tiền mặt là 287.550.000 VND, lãi FX là 250.000 VND. Cả hai ca vẫn thiếu giá AAPL ngày 23/10 nên NAV, tỷ trọng tiền mặt, lãi giá, lãi FX vị thế và tổng lãi chưa thực hiện đều `null`.

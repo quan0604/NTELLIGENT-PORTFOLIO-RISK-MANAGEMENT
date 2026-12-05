@@ -1,10 +1,10 @@
 {
-  "base": "60343686d43a4b484e78bc46a4ff409c8a407334",
+  "base": "597c658fce917b080091957a9feeed83fe755a67",
   "status": "blocked_pending_contract_resolution",
   "tests": {
     "passed": 42,
     "failed": 0,
-    "seconds": "34.60"
+    "seconds": "47.52"
   },
   "results": {
     "FX-1": {
@@ -36,7 +36,18 @@
       "field": "cash_fx_gain_base",
       "d2_expected": "2500000",
       "d8_expected": null,
-      "actual": "absent"
+      "actual": "absent",
+      "pr57_head": "7e8baa5e151c4b7daf38f82b9408cde640bc3a49",
+      "d2_pr57": "2500000",
+      "d8_pr57": null,
+      "demo_cash_total": "287300000",
+      "demo_cash_gain_expected": "0",
+      "demo_cash_gain_actual": null,
+      "demo_changed_fx_cash_total": "287550000",
+      "demo_changed_fx_cash_gain_expected": "250000",
+      "demo_changed_fx_cash_gain_actual": null,
+      "demo_status": "missing_prices",
+      "demo_reason": "missing_prices"
     },
     {
       "case": "D-T24-02",
@@ -46,7 +57,11 @@
         "/valuation",
         "/performance"
       ],
-      "actual": "HTTP 200 identical to default, fields absent"
+      "actual": "HTTP 200 identical to default, fields absent",
+      "expected_calendar": "primary",
+      "expected_primary_exchange": "XNYS",
+      "missing_exchange_expected_http": 422,
+      "missing_exchange_expected_code": "primary_exchange_required"
     }
   ],
   "parity": {
