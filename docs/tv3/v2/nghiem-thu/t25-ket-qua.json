@@ -1,10 +1,24 @@
 {
-  "base": "597c658fce917b080091957a9feeed83fe755a67",
+  "base": "955e49d685cec9f65b19cc5704e655b086fa32f6",
+  "base_branch": "tv2/v2-tich-hop",
+  "previous_base": "597c658fce917b080091957a9feeed83fe755a67",
   "status": "blocked_pending_contract_resolution",
   "tests": {
-    "passed": 42,
+    "passed": 68,
     "failed": 0,
-    "seconds": "47.52"
+    "red_outside_commit": 3,
+    "red_outside_commit_ids": [
+      "test_tv3_t25_calendar_primary_days_match_answers[multi_exchange-multi]",
+      "test_tv3_t25_calendar_primary_carry_forward_matches_answers[multi_exchange-multi]",
+      "test_tv3_t25_calendar_primary_missing_prices_match_answers[multi_exchange-multi]"
+    ],
+    "files": [
+      "backend/tests/test_tv3_t25_nghiem_thu.py",
+      "backend/tests/test_analytics_v2_pg.py",
+      "backend/tests/test_v2_engine_fx.py",
+      "backend/tests/test_v2_calendar_primary_pg.py"
+    ],
+    "seconds": "48.49"
   },
   "results": {
     "FX-1": {
@@ -25,6 +39,8 @@
       "price_gain_d2": "12950000",
       "fx_gain_position_d2": "2500000",
       "fx_gain_cash_engine": "2500000",
+      "fx_gain_cash_api_d2": "2500000",
+      "fx_gain_cash_api_d8": null,
       "api_d8_status": "missing_fx",
       "api_d8_reason": "missing_fx"
     }
@@ -32,43 +48,83 @@
   "deviations": [
     {
       "case": "CA-T24-01",
-      "classification": "implementation",
+      "status": "pass_on_measured_tree",
+      "measured_on": "955e49d685cec9f65b19cc5704e655b086fa32f6",
+      "history": {
+        "597c658": "cash_fx_gain_base absent",
+        "pr57_head": "7e8baa5e151c4b7daf38f82b9408cde640bc3a49",
+        "pr57_d2": "2500000",
+        "pr57_d8": null,
+        "pr57_gap": "missing key on cases with full FX cash but missing price"
+      },
       "field": "cash_fx_gain_base",
       "d2_expected": "2500000",
       "d8_expected": null,
-      "actual": "absent",
-      "pr57_head": "7e8baa5e151c4b7daf38f82b9408cde640bc3a49",
-      "d2_pr57": "2500000",
-      "d8_pr57": null,
-      "demo_cash_total": "287300000",
+      "d2_actual": "2500000",
+      "d8_actual": null,
+      "demo_cash_total_expected": "287300000",
       "demo_cash_gain_expected": "0",
-      "demo_cash_gain_actual": null,
-      "demo_changed_fx_cash_total": "287550000",
+      "demo_changed_fx_cash_total_expected": "287550000",
       "demo_changed_fx_cash_gain_expected": "250000",
-      "demo_changed_fx_cash_gain_actual": null,
-      "demo_status": "missing_prices",
-      "demo_reason": "missing_prices"
+      "demo_seed_date_in_spec": "2026-10-23",
+      "demo_seed_dates_used_in_tests": ["2026-11-02", "2026-11-03"],
+      "tests": [
+        "test_tv3_t25_fx3_api_matches_supported_answer_fields",
+        "test_tv3_t25_cash_fx_gain_when_stock_price_missing (2 parametrized cases)"
+      ],
+      "awaiting": "independent QA"
     },
     {
       "case": "D-T24-02",
-      "classification": "implementation",
-      "query": "calendar=primary&primary_exchange=XNYS",
-      "paths": [
-        "/valuation",
-        "/performance"
+      "status": "open_multi_exchange",
+      "measured_on": "955e49d685cec9f65b19cc5704e655b086fa32f6",
+      "classification": "needs_decision_do_tv3",
+      "query": "calendar=primary&primary_exchange=XSTC",
+      "passing": [
+        "missing primary_exchange -> 422 primary_exchange_required, empty portfolio, valuation and performance",
+        "one_exchange (XSTC): days, carry_forward, missing_prices match answers_v2.json"
       ],
-      "actual": "HTTP 200 identical to default, fields absent",
-      "expected_calendar": "primary",
-      "expected_primary_exchange": "XNYS",
+      "red": {
+        "case": "multi_exchange",
+        "holdings": "ABC on XSTC qty 100; XYZ on XNYS qty 50",
+        "expected_days": {"2026-11-02": "ok", "2026-11-03": "ok", "2026-11-04": "missing_prices"},
+        "actual_days_first_mismatch": {"2026-11-03": "missing_prices"},
+        "expected_carry_forward": [
+          {"symbol": "XYZ", "exchange": "XNYS", "date": "2026-11-03", "price_date": "2026-11-02", "close": "100.0000"}
+        ],
+        "actual_carry_forward": [],
+        "expected_missing_prices": [
+          {"symbol": "XYZ", "exchange": "XNYS", "date": "2026-11-04", "reason": "missing_prices"}
+        ],
+        "actual_missing_prices": [
+          {"symbol": "XYZ", "date": "2026-11-03"},
+          {"symbol": "XYZ", "date": "2026-11-04"}
+        ],
+        "cause": "app/services/portfolio_v2.py _sessions_for: XNYS sessions come from exchange_calendars (real NYSE). 2026-11-03 is an open NYSE session; the simulated XNYS closure of the fixture cannot be set through the API."
+      },
+      "missing_item_shape": {
+        "expected_fields": ["symbol", "exchange", "date", "reason"],
+        "api_fields": ["symbol", "date"],
+        "evidence": "backend/tests/test_v2_calendar_primary_pg.py (existing assertion), not measured on multi_exchange"
+      },
       "missing_exchange_expected_http": 422,
-      "missing_exchange_expected_code": "primary_exchange_required"
+      "missing_exchange_expected_code": "primary_exchange_required",
+      "missing_exchange_measured": "HTTP 422 primary_exchange_required"
     }
   ],
   "parity": {
     "tag": "5320257ffcadb5c5d1d1511de2316f3ba500fd96",
     "t03_stdout_sha256": "71d98a82cde89b1d76331c9e06e9ffe07769efe779a5e470a10a343ce212dcc3",
+    "t03_measured_on_955e49d": "71d98a82cde89b1d76331c9e06e9ffe07769efe779a5e470a10a343ce212dcc3",
     "t18_stdout_sha256": "80efee0b801723149f02f5f890b47f3c726b64baa902f5f2731cc3bbf6f1c7e7",
+    "t18_measured_on_955e49d": "80efee0b801723149f02f5f890b47f3c726b64baa902f5f2731cc3bbf6f1c7e7",
     "engine_scenarios": 13,
-    "engine_json_sha256": "0d7f3133ab27d0311506d69551b35953b291e961ee58bf624687e309f0619f0c"
+    "engine_json_sha256": "0d7f3133ab27d0311506d69551b35953b291e961ee58bf624687e309f0619f0c",
+    "engine_json_reproduced": false,
+    "engine_json_note": "no generator for the 13-scenario serialization found in the repo"
+  },
+  "oracles": {
+    "docs/tv3/v2/oracle.py": "PASS FX-1..FX-7, PASS file hashes",
+    "docs/tv3/t18/oracle.py": "PASS"
   }
 }

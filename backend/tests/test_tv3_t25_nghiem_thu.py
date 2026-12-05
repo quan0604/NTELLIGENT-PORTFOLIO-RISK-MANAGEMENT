@@ -1,17 +1,24 @@
 """Nghiệm thu độc lập T25 trên các điểm tính tay đã ghi trước trong t25-loi-giai.md."""
 
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal as D
 import json
 
 import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from app.analytics.accounting import calculate_accounting
 from app.analytics.fees_vn import broker_fee, round_api, sell_tax
 from app.analytics.fx_convert import FxRate, lookup
 from app.analytics.multicurrency import Book, Event, Listing, MultiCcyInputError, Violation, percent_display, twr_between
-from tests.test_analytics_v2_pg import _get, client_a, fx3, world
+from app.db.models import FxRate as FxRateRow
+from tests.conftest import PASSWORD_A
+from tests.helpers import csrf_headers, register_and_login
+from tests.test_analytics_v2_pg import D1, D2, _drop_prices, _get, _seed_case, client_a, fx3, world
 from tests.test_v2_engine_fx import FIXTURES, _events, _prices, _rates, _schedule, load
 
 DAY = date(2026, 11, 2)
@@ -133,10 +140,184 @@ def test_tv3_t25_fx3_api_matches_supported_answer_fields(client_a, fx3):
     assert d2["unrealized_price_gain_base"] == expected["d2"]["price_gain"]
     assert d2["unrealized_fx_gain_base"] == expected["d2"]["fx_gain_position"]
     assert d2["unrealized_pnl"] == expected["d2"]["unrealized_total"]
+    # CA-T24-01: lãi FX tiền mặt = 5000 USD × (25900 − 25400) = 2500000 ở D2; D8 thiếu tỷ giá nên null.
+    assert d2["cash_fx_gain_base"] == expected["d2"]["fx_gain_cash"] == "2500000"
     d8 = snapshots["2026-11-11"]
+    assert d8["cash_fx_gain_base"] is None
     assert d8["data_status"] == expected["d8"]["status"]
     assert d8["data_reason"] == expected["d8"]["reason"]
     assert d8["missing_fx"] == expected["d8"]["missing_fx"]
     twr = _get(client_a, fx3, "performance?as_of=2026-11-03&period=ALL")
     assert twr.status_code == 200
     assert twr.json()["twr"]["value"] == expected["twr_d2_display"]
+
+
+# ----------------------------------------------------------------- CA-T24-01: danh mục đa tiền thiếu giá, đủ tỷ giá
+@pytest.mark.postgres
+@pytest.mark.parametrize(
+    ("day", "cash_total", "cash_gain"),
+    [
+        (D1, "287300000", "0"),  # tỷ giá ngày chốt 25400 bằng giá vốn: lãi FX tiền 0
+        (D2, "287550000", "250000"),  # tỷ giá 25900: 500 USD × (25900 − 25400)
+    ],
+)
+def test_tv3_t25_cash_fx_gain_when_stock_price_missing(
+    client_a: tuple[TestClient, str], world: Session, day: str, cash_total: str, cash_gain: str
+) -> None:
+    client, token = client_a
+    pid = _seed_case(client, token, world)
+    _drop_prices(world, day)
+    body = _get(client_a, pid, f"valuation?as_of={day}").json()
+    assert body["data_status"] == "missing_prices"
+    assert body["missing_fx"] == []
+    assert body["cash_total_base"] == cash_total
+    assert body["cash_fx_gain_base"] == cash_gain
+    assert body["nav"] is None
+    assert body["unrealized_price_gain_base"] is None and body["unrealized_fx_gain_base"] is None
+
+
+# ----------------------------------------------------------------- D-T24-02: calendar_primary_cases của FX-3
+CAL_D2, CAL_D3, CAL_D4 = "2026-11-02", "2026-11-03", "2026-11-04"
+
+
+def _calendar_expected(case_id: str) -> dict:
+    cases = json.loads((FIXTURES / "answers_v2.json").read_text(encoding="utf-8"))["cases"]["FX-3"]["calendar_primary"]
+    return next(case for case in cases if case["id"] == case_id)
+
+
+def _asset_id(db_session: Session, symbol: str) -> int:
+    return int(db_session.execute(text("SELECT id FROM assets WHERE symbol = :s"), {"s": symbol}).scalar_one())
+
+
+@pytest.fixture
+def calendar_world(db_session: Session) -> Session:
+    """Lịch mô phỏng của calendar_primary_cases: XSTC mở 11-02..11-04, XNYS mở 11-02 và 11-04 (không mở 11-03).
+
+    ABC (XSTC, VND) giá 10000/10100/10200; XYZ (XNYS, USD) giá 100 ngày 11-02; tỷ giá USD/VND 25400 (11-02), 25900 (11-03).
+    """
+    for mic, days in (("XSTC", (CAL_D2, CAL_D3, CAL_D4)), ("XNYS", (CAL_D2, CAL_D4))):
+        for day in days:
+            db_session.execute(
+                text("INSERT INTO trading_calendars (calendar_id, session_date, is_half_day) VALUES (:c, :d, false)"),
+                {"c": mic, "d": date.fromisoformat(day)},
+            )
+    db_session.execute(
+        text(
+            "INSERT INTO assets (symbol, name, asset_type, currency, exchange, is_active, lot_size) VALUES"
+            " ('ABC', 'Demo ABC', 'stock', 'VND', 'XSTC', true, 1),"
+            " ('XYZ', 'Demo XYZ', 'stock', 'USD', 'XNYS', true, 1)"
+        )
+    )
+    prices = {"ABC": {CAL_D2: "10000", CAL_D3: "10100", CAL_D4: "10200"}, "XYZ": {CAL_D2: "100"}}
+    for symbol, by_day in prices.items():
+        for day, close in by_day.items():
+            db_session.execute(
+                text(
+                    "INSERT INTO price_history (asset_id, session_date, close, source, is_simulated)"
+                    " VALUES (:a, :d, :c, 'fixture', true)"
+                ),
+                {"a": _asset_id(db_session, symbol), "d": date.fromisoformat(day), "c": close},
+            )
+    db_session.add(FxRateRow(base="USD", quote="VND", rate_date=date(2026, 11, 2), rate=D("25400")))
+    db_session.add(FxRateRow(base="USD", quote="VND", rate_date=date(2026, 11, 3), rate=D("25900")))
+    db_session.commit()
+    return db_session
+
+
+@pytest.fixture
+def calendar_client(new_client: Callable[..., TestClient], calendar_world: Session) -> tuple[TestClient, str]:
+    client = new_client()
+    return client, register_and_login(client, "t25.lich@example.com", PASSWORD_A)
+
+
+def _calendar_post(client: TestClient, pid: str, token: str, body: dict) -> None:
+    response = client.post(f"/api/v1/portfolios/{pid}/transactions", json=body, headers=csrf_headers(token))
+    assert response.status_code == 201, response.text
+
+
+def _calendar_portfolio(client: TestClient, token: str, db_session: Session, holdings: str) -> str:
+    """holdings: 'empty' (chưa có vị thế), 'one' (chỉ ABC trên XSTC), 'multi' (ABC trên XSTC và XYZ trên XNYS)."""
+    created = client.post(
+        "/api/v1/portfolios", json={"name": f"T25 lich {holdings}", "base_currency": "VND"}, headers=csrf_headers(token)
+    )
+    assert created.status_code == 201, created.text
+    pid = str(created.json()["id"])
+    if holdings == "empty":
+        return pid
+    _calendar_post(client, pid, token, {"type": "deposit", "trade_date": CAL_D2, "currency": "VND", "amount": "130000000"})
+    abc = {"type": "buy", "trade_date": CAL_D2, "asset_id": str(_asset_id(db_session, "ABC")), "quantity": "100", "price": "10000"}
+    _calendar_post(client, pid, token, abc)
+    if holdings == "multi":
+        _calendar_post(
+            client,
+            pid,
+            token,
+            {"type": "fx_exchange", "trade_date": CAL_D2, "fx_from": "VND", "fx_to": "USD", "amount": "127000000", "fx_rate": "25400"},
+        )
+        xyz = {"type": "buy", "trade_date": CAL_D2, "asset_id": str(_asset_id(db_session, "XYZ")), "quantity": "50", "price": "100"}
+        _calendar_post(client, pid, token, xyz)
+    return pid
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize(("case_id", "holdings"), [("one_exchange", "one")])
+def test_tv3_t25_calendar_primary_days_match_answers(
+    calendar_client: tuple[TestClient, str], calendar_world: Session, case_id: str, holdings: str
+) -> None:
+    client, token = calendar_client
+    pid = _calendar_portfolio(client, token, calendar_world, holdings)
+    for day in _calendar_expected(case_id)["days"]:
+        response = _get(calendar_client, pid, f"valuation?as_of={day['date']}&calendar=primary&primary_exchange=XSTC")
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["as_of"] == day["date"]
+        assert body["calendar"] == "primary" and body["primary_exchange"] == "XSTC"
+        assert body["data_status"] == day["status"]
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize(("case_id", "holdings"), [("one_exchange", "one")])
+def test_tv3_t25_calendar_primary_carry_forward_matches_answers(
+    calendar_client: tuple[TestClient, str], calendar_world: Session, case_id: str, holdings: str
+) -> None:
+    client, token = calendar_client
+    expected = _calendar_expected(case_id)
+    pid = _calendar_portfolio(client, token, calendar_world, holdings)
+    carried = []
+    for day in expected["valuation_dates"]:
+        carried.extend(_get(calendar_client, pid, f"valuation?as_of={day}&calendar=primary&primary_exchange=XSTC").json()["carry_forward"])
+    assert [(c["symbol"], c["exchange"], c["date"], c["price_date"], D(c["close"])) for c in carried] == [
+        (c["symbol"], c["exchange"], c["date"], c["price_date"], D(c["close"])) for c in expected["carry_forward"]
+    ]
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize(("case_id", "holdings"), [("one_exchange", "one")])
+def test_tv3_t25_calendar_primary_missing_prices_match_answers(
+    calendar_client: tuple[TestClient, str], calendar_world: Session, case_id: str, holdings: str
+) -> None:
+    client, token = calendar_client
+    expected = _calendar_expected(case_id)
+    pid = _calendar_portfolio(client, token, calendar_world, holdings)
+    missing = []
+    for day in expected["valuation_dates"]:
+        missing.extend(_get(calendar_client, pid, f"valuation?as_of={day}&calendar=primary&primary_exchange=XSTC").json()["missing_prices"])
+    assert [(m["symbol"], m["date"]) for m in missing] == [(m["symbol"], m["date"]) for m in expected["missing_prices"]]
+    for got, want in zip(missing, expected["missing_prices"], strict=True):
+        assert got.get("exchange") == want["exchange"]
+        assert got.get("reason") == want["reason"]
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize(
+    "path",
+    [f"valuation?as_of={CAL_D3}&calendar=primary", f"performance?period=ALL&as_of={CAL_D3}&calendar=primary"],
+)
+def test_tv3_t25_calendar_primary_without_exchange_is_422_with_no_holdings(
+    calendar_client: tuple[TestClient, str], calendar_world: Session, path: str
+) -> None:
+    client, token = calendar_client
+    pid = _calendar_portfolio(client, token, calendar_world, "empty")
+    response = _get(calendar_client, pid, path)
+    assert response.status_code == 422, response.text
+    assert response.json()["error"]["code"] == "primary_exchange_required"
