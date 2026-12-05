@@ -166,3 +166,23 @@ def test_second_run_keeps_counts_ids_and_admin_hash(seeded: SimpleNamespace) -> 
     _seed_once()
     second = _snapshot(seeded.factory)
     assert second == first
+
+
+def test_seeded_price_change_rules_respect_the_service_scope_and_fix_legacy_rows(seeded: SimpleNamespace) -> None:
+    """price_change chỉ nhận asset_id (services/alerts). Dòng seed cũ còn portfolio_id thì được đưa về đúng phạm vi,
+    giữ nguyên ID."""
+    _seed_once()
+    with seeded.factory() as db:
+        rule = db.scalar(select(AlertRule).where(AlertRule.kind == "price_change", AlertRule.channels == ["in_app"]))
+        assert rule is not None and rule.portfolio_id is None and rule.asset_id is not None
+        rule_id = rule.id
+        # Dựng lại đúng dòng do bản seed cũ ghi.
+        rule.portfolio_id = db.scalar(select(Portfolio.id).where(Portfolio.name == VN_NAME))
+        db.commit()
+
+    _seed_once()
+
+    with seeded.factory() as db:
+        rules = db.scalars(select(AlertRule).where(AlertRule.kind == "price_change")).all()
+        assert all(item.portfolio_id is None for item in rules)
+        assert rule_id in {item.id for item in rules} and len(rules) == 2

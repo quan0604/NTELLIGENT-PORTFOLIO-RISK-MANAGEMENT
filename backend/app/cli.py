@@ -532,15 +532,25 @@ def seed_demo_v2(email: str) -> int:
             db.commit()
             group_new = True
 
-        # Quy tắc cảnh báo (idempotent theo user + danh mục + kind + asset).
-        rule = db.scalar(select(AlertRule).where(
-            AlertRule.user_id == user_id, AlertRule.portfolio_id == vn.id,
-            AlertRule.kind == "price_change", AlertRule.asset_id == msa,
-        ))
+        # Quy tắc cảnh báo in_app cho MSA (idempotent theo user + kind + asset + kênh). price_change chỉ có asset_id.
+        rule = next(
+            (
+                item
+                for item in db.scalars(select(AlertRule).where(
+                    AlertRule.user_id == user_id, AlertRule.kind == "price_change", AlertRule.asset_id == msa,
+                ))
+                if list(item.channels) == ["in_app"]
+            ),
+            None,
+        )
         rule_new = False
+        if rule is not None and rule.portfolio_id is not None:
+            # Dòng do bản seed cũ ghi kèm portfolio_id, trái phạm vi của services/alerts: sửa tại chỗ, giữ ID.
+            rule.portfolio_id = None
+            db.commit()
         if rule is None:
             db.add(AlertRule(
-                user_id=user_id, portfolio_id=vn.id, asset_id=msa, kind="price_change", threshold=5,
+                user_id=user_id, portfolio_id=None, asset_id=msa, kind="price_change", threshold=5,
                 window_days=1, channels=["in_app"], is_active=True, cooldown_hours=24, armed=True,
                 created_at=now, updated_at=now,
             ))
