@@ -16,7 +16,7 @@ from sqlalchemy import select
 
 from app.core.version import API_VERSION
 from app.db.models import Asset, Portfolio, PriceHistory
-from app.services.assistant import build_pack
+from app.services.assistant import DISCLAIMER, build_pack
 from app.services.markets import seed_market_demo
 from app.services.reports import build_document, render_xlsx
 from tests.conftest import START
@@ -157,3 +157,25 @@ def test_tv3_t34_current_fx3_facts_match_shared_api(owner, world, vnd_portfolio)
         (Path(path) / "fx3-facts-runtime.json").write_text(
             json.dumps(pack.payload(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
+
+
+@pytest.mark.parametrize("fmt", ["pdf", "xlsx"])
+def test_tv3_t34_report_ai_choice_preserves_exact_disclaimer(fmt, owner, vnd_portfolio, drain):
+    client, token = owner
+    enabled = client.patch("/api/v1/profile", json={"assistant_enabled": True}, headers=csrf_headers(token))
+    assert enabled.status_code == 200
+
+    heading = "Tóm tắt trợ lý AI (tham khảo)"
+    for include_summary in (False, True):
+        job = _create_done(client, token, vnd_portfolio, fmt, drain, include_ai_summary=include_summary)
+        response = client.get(f"/api/v1/portfolios/{vnd_portfolio}/reports/{job['id']}/file")
+        assert response.status_code == 200
+        if fmt == "pdf":
+            text = " ".join(" ".join(_pdf_pages(response.content)).split())
+            assert (heading in text) is include_summary
+            assert (DISCLAIMER in text) is include_summary
+        else:
+            book = load_workbook(BytesIO(response.content), data_only=True)
+            values = [cell for sheet in book for row in sheet.values for cell in row]
+            assert (heading in values) is include_summary
+            assert (DISCLAIMER in values) is include_summary
