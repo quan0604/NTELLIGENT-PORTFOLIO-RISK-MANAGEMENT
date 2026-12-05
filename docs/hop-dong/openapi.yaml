@@ -3949,6 +3949,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Quá 20 báo cáo được tạo trong cửa sổ trượt 10 phút cho mỗi người dùng (đếm dòng trong `report_jobs`). Yêu cầu 422 không tạo báo cáo nên không tính; lần bị 429 không được tính và không kéo dài cửa sổ. `code` là `rate_limited`.'
+          headers:
+            Retry-After:
+              description: Số giây phải chờ, bằng `retry_after_seconds`.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
     get:
       tags:
       - reports
@@ -4719,7 +4730,7 @@ components:
           properties:
             code:
               type: string
-              description: "Mã ổn định. Hiện có: `unauthenticated`, `session_expired`, `invalid_credentials`,\n`too_many_attempts`, `csrf_failed`, `forbidden`, `not_found`, `validation_error`,\n`email_already_registered`, `risk_profile_not_set`, `portfolio_name_taken`,\n`insufficient_cash`, `insufficient_quantity`, `ambiguous_symbol`, `idempotency_key_reused`, `sync_already_running`, `price_provider_not_configured`.\n Các mã v2 mới: \assistant_disabled, \ai_output_rejected, \base_currency_locked, watchlist_limit_reached, watchlist_symbol_limit_reached, primary_exchange_required, rate_limited (429 nhập sao kê), file_too_large (413 nhập sao kê, từ ứng dụng), payload_too_large (413 từ Nginx: đường nhập tối đa 3 MB, các đường khác 64 KB), already_committed (409 ghi nhập sao kê)."
+              description: "Mã ổn định. Hiện có: `unauthenticated`, `session_expired`, `invalid_credentials`,\n`too_many_attempts`, `csrf_failed`, `forbidden`, `not_found`, `validation_error`,\n`email_already_registered`, `risk_profile_not_set`, `portfolio_name_taken`,\n`insufficient_cash`, `insufficient_quantity`, `ambiguous_symbol`, `idempotency_key_reused`, `sync_already_running`, `price_provider_not_configured`.\n Các mã v2 mới: `assistant_disabled`, `ai_output_rejected`, `base_currency_locked`, `primary_exchange_required`, `rate_limited` (429 nhập sao kê và tạo báo cáo), file_too_large (413 nhập sao kê, từ ứng dụng), payload_too_large (413 từ Nginx: đường nhập tối đa 3 MB, các đường khác 64 KB), already_committed (409 ghi nhập sao kê). Giới hạn danh sách theo dõi (10 danh sách mỗi người dùng, 100 mã mỗi danh sách) trả 422 `validation_error` với `details[].code` là `limit_reached`; không có mã lỗi riêng cho giới hạn này."
             message:
               type: string
               description: Câu hiển thị cho người dùng.
@@ -5972,6 +5983,7 @@ components:
                 $ref: '#/components/schemas/Decimal'
         cash_fx_gain_base:
           $ref: '#/components/schemas/MoneyV2OrNull'
+          description: 'Lãi/lỗ tỷ giá của tiền mặt ngoại tệ: tổng số dư ngoại tệ × tỷ giá ngày chốt trừ giá vốn quy đổi của số dư còn lại. Độc lập với giá cổ phiếu và FX trên vị thế, nên vẫn có số khi `data_status=missing_prices`. `0` khi giá trị tính được bằng 0, kể cả khi không còn số dư ngoại tệ. `null` khi một số dư ngoại tệ còn lại thiếu tỷ giá.'
         fx_rate_date:
           type:
           - string
@@ -6457,12 +6469,13 @@ components:
             $ref: '#/components/schemas/AllocationItem'
         cash:
           type: object
+          description: Tiền mặt quy đổi tiền cơ sở, cộng từ số dư từng đồng tiền (không phụ thuộc giá). `value` là `null` khi thiếu tỷ giá của một đồng tiền còn số dư; khi đó `weight` cũng `null`.
           required:
           - value
           - weight
           properties:
             value:
-              $ref: '#/components/schemas/MoneyV2'
+              $ref: '#/components/schemas/MoneyV2OrNull'
             weight:
               $ref: '#/components/schemas/Weight'
         missing_prices:

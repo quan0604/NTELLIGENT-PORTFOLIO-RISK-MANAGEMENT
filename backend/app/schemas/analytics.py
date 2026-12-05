@@ -101,7 +101,7 @@ class AllocationItemOut(BaseModel):
 
 
 class CashOut(BaseModel):
-    value: str
+    value: str | None
     weight: WeightOut
 
 

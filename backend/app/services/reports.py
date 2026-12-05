@@ -14,9 +14,10 @@ from __future__ import annotations
 import hashlib
 import html
 import logging
+import math
 import uuid
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
 from pathlib import Path
@@ -35,7 +36,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.errors import ApiError
-from app.db.models import Asset, Portfolio, ReportJob, Transaction
+from app.db.models import Asset, Portfolio, ReportJob, Transaction, User
 from app.services import analytics as analytics_service
 from app.services import analytics_v2
 from app.services import portfolio_v2, risk as risk_service
@@ -432,6 +433,38 @@ def _cell(value: str) -> Any:
 
 def sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+# Giới hạn tạo báo cáo theo người dùng: đếm báo cáo đã xếp hàng trong report_jobs trong cửa sổ trượt; vượt thì 429.
+REPORT_RATE_LIMIT = 20
+REPORT_RATE_WINDOW = timedelta(minutes=10)
+
+
+def enforce_create_rate(db: Session, *, user_id: uuid.UUID, now: datetime) -> None:
+    """Tối đa 20 báo cáo xếp hàng mỗi người dùng trong 10 phút. Đếm trực tiếp report_jobs, không cần migration.
+
+    Chỉ báo cáo đã được tạo (202) mới là dòng trong report_jobs, nên 422 và 429 không được tính. Khóa dòng người dùng
+    để các yêu cầu song song xếp hàng; lệnh tạo ngay sau đó nằm trong cùng giao dịch và commit, nên lượt đếm và lượt
+    ghi không xen kẽ. Vượt ngưỡng thì 429 kèm retry_after_seconds, tính đến khi lần cũ nhất trong số vượt hết hạn.
+    """
+    db.execute(select(User.id).where(User.id == user_id).with_for_update())
+    recent = list(
+        db.scalars(
+            select(ReportJob.created_at)
+            .where(ReportJob.created_by == user_id, ReportJob.created_at > now - REPORT_RATE_WINDOW)
+            .order_by(ReportJob.created_at)
+        )
+    )
+    if len(recent) >= REPORT_RATE_LIMIT:
+        expires_at = recent[len(recent) - REPORT_RATE_LIMIT] + REPORT_RATE_WINDOW
+        retry_after = max(1, math.ceil((expires_at - now).total_seconds()))
+        db.rollback()
+        raise ApiError(
+            429,
+            "rate_limited",
+            "Bạn tạo quá nhiều báo cáo. Thử lại sau.",
+            retry_after_seconds=retry_after,
+        )
 
 
 def create_job(

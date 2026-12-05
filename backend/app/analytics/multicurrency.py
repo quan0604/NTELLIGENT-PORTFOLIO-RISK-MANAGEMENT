@@ -536,10 +536,15 @@ class Book:
 
         cash_base_total = ZERO
         fx_cash_total = ZERO
+        # Lãi tỷ giá tiền mặt độc lập với giá cổ phiếu và FX của vị thế (CA-T24-01): chỉ không tính được
+        # khi một số dư ngoại tệ còn lại thiếu tỷ giá.
+        cash_fx_known = True
         for ccy, lot in sorted(self.cash.items()):
             rate = cash_rates[ccy]
             if rate is None:
                 complete = False
+                if ccy != base and lot.units != ZERO:
+                    cash_fx_known = False
                 continue
             cash_base_total += lot.units * rate
             if ccy != base:
@@ -556,7 +561,8 @@ class Book:
         if status != "ok" or not complete:
             return Valuation(
                 as_of=as_of, status=status, reason=reason, cash_by_currency=cash_by_currency, nav=None,
-                positions_value=None, price_gain=None, fx_gain_position=None, fx_gain_cash=None,
+                positions_value=None, price_gain=None, fx_gain_position=None,
+                fx_gain_cash=fx_cash_total if cash_fx_known else None,
                 missing_fx=tuple(ordered_missing_fx), missing_prices=tuple(missing_prices), positions=position_values,
             )
         return Valuation(

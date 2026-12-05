@@ -66,6 +66,8 @@ class ValuationV2Out(BaseModel):
     # Lãi/lỗ giá và lãi/lỗ tỷ giá trên vị thế (theo tiền cơ sở, không gồm tiền mặt). Null khi thiếu giá hoặc tỷ giá.
     unrealized_price_gain_base: str | None
     unrealized_fx_gain_base: str | None
+    # Lãi/lỗ tỷ giá của tiền mặt ngoại tệ (quy đổi hiện tại trừ giá vốn quy đổi). Null khi thiếu tỷ giá.
+    cash_fx_gain_base: str | None
     positions: list[ValuedPositionV2Out]
     missing_prices: list[MissingPriceOut]
     missing_prices_total: int
