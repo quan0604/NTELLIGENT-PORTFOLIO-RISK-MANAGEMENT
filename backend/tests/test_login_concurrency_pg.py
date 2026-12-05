@@ -25,7 +25,8 @@ import time
 import uuid
 from collections import Counter
 from collections.abc import Callable, Iterator
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import wait as wait_futures
 from contextlib import contextmanager
 from typing import Any
 
@@ -58,6 +59,8 @@ BURST = 20
 HASH_LIMIT = 2
 # Trần cho mọi lần chờ tín hiệu, để một ca hỏng kết thúc bằng lỗi thay vì treo.
 WAIT_TIMEOUT = 20.0
+# T1b: giao dịch bị bỏ dở bởi một yêu cầu treo được PostgreSQL ngắt, để việc xóa schema sau ca không bị khóa.
+IDLE_TRANSACTION_TIMEOUT_MS = 30_000
 
 # T1a: tên ca -> (mã trả về, hàm băm phải được gọi đúng một lần).
 HASH_CASES = {
@@ -126,22 +129,41 @@ def _burst(calls: list[Callable[[], Any]]) -> list[Any]:
         return [future.result() for future in futures]
 
 
+def _start_daemon(call: Callable[[], Any]) -> Future[Any]:
+    """Chạy call trên luồng daemon. Khác ThreadPoolExecutor, một lời gọi không bao giờ trả về không
+    chặn ca kiểm thử lúc thoát, cũng không chặn tiến trình pytest lúc kết thúc."""
+    future: Future[Any] = Future()
+
+    def run() -> None:
+        try:
+            future.set_result(call())
+        except BaseException as exc:  # chuyển mọi lỗi về luồng kiểm thử
+            future.set_exception(exc)
+
+    threading.Thread(target=run, daemon=True).start()
+    return future
+
+
 def _app_with_tiny_pool(
     schema: str,
     settings: Settings,
     clock: Callable[[], Any],
     *,
     pool_size: int = TINY_POOL_SIZE,
+    idle_transaction_timeout_ms: int | None = None,
 ) -> tuple[Any, Engine]:
     """App dùng engine riêng có pool cố định (mặc định một kết nối, không overflow)."""
     assert PG_URL is not None
+    options = f"-csearch_path={schema}"
+    if idle_transaction_timeout_ms is not None:
+        options += f" -cidle_in_transaction_session_timeout={idle_transaction_timeout_ms}"
     engine = create_engine(
         PG_URL,
         pool_size=pool_size,
         max_overflow=0,
         pool_timeout=TINY_POOL_TIMEOUT,
         pool_pre_ping=True,
-        connect_args={"options": f"-csearch_path={schema}"},
+        connect_args={"options": options},
     )
     factory = sessionmaker(bind=engine, expire_on_commit=False)
 
@@ -235,9 +257,13 @@ def test_requests_waiting_for_a_hash_slot_hold_no_connection(
     _engine, schema = pg_schema
     settings = settings_factory(login_hash_concurrency=HASH_LIMIT)
     # Pool đủ chỗ cho mọi yêu cầu: nếu yêu cầu đang chờ có giữ kết nối thì thấy ngay ở số đang mượn.
-    app, engine = _app_with_tiny_pool(schema, settings, clock, pool_size=BURST)
+    app, engine = _app_with_tiny_pool(
+        schema, settings, clock, pool_size=BURST, idle_transaction_timeout_ms=IDLE_TRANSACTION_TIMEOUT_MS
+    )
     probe = PoolProbe(engine)
     email = f"cho-bam-{uuid.uuid4().hex[:8]}@example.com"
+    # Chỗ băm riêng cho ca này: nếu một yêu cầu treo khi đang giữ chỗ, các ca sau không bị cạn chỗ.
+    monkeypatch.setattr(deps, "_hash_slots", {})
 
     gate = threading.Condition()
     state = {"arrived": 0, "hashing": 0}
@@ -272,24 +298,25 @@ def test_requests_waiting_for_a_hash_slot_hold_no_connection(
         for name in ("verify_password", "burn_password_check"):
             monkeypatch.setattr(auth_service, name, blocked(getattr(auth_service, name)))
 
-        with ThreadPoolExecutor(max_workers=BURST) as pool:
-            futures = [
-                pool.submit(login, client, email, WRONG_PASSWORD, origin=TEST_ORIGIN) for client in clients
-            ]
-            try:
-                with gate:
-                    ready = gate.wait_for(
-                        lambda: state["arrived"] == BURST and state["hashing"] >= HASH_LIMIT,
-                        timeout=WAIT_TIMEOUT,
-                    )
-                    snapshot = dict(state)
-                held = engine.pool.checkedout()
-            finally:
-                release.set()
-            responses = [future.result(timeout=WAIT_TIMEOUT) for future in futures]
+        futures = [
+            _start_daemon(lambda client=client: login(client, email, WRONG_PASSWORD, origin=TEST_ORIGIN))
+            for client in clients
+        ]
+        try:
+            with gate:
+                ready = gate.wait_for(
+                    lambda: state["arrived"] == BURST and state["hashing"] >= HASH_LIMIT,
+                    timeout=WAIT_TIMEOUT,
+                )
+                snapshot = dict(state)
+            held = engine.pool.checkedout()
+        finally:
+            release.set()
+        done, pending = wait_futures(futures, timeout=WAIT_TIMEOUT)
 
-        counted = Counter(response.status_code for response in responses)
+        counted = Counter(future.result().status_code for future in done)
         report = f"{kind}: {snapshot}, đang mượn {held}, {counted}, {probe.summary()}"
+        assert not pending, f"{len(pending)} yêu cầu không trả về sau {WAIT_TIMEOUT:.0f} s; {report}"
         assert ready, f"chưa đủ yêu cầu tới login_slot hoặc chỗ băm chưa đầy; {report}"
         assert snapshot["hashing"] == HASH_LIMIT, report
         assert held == 0, f"yêu cầu đang băm hoặc đang chờ chỗ băm còn giữ kết nối; {report}"
