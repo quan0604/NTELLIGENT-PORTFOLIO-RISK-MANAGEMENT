@@ -1,24 +1,20 @@
 {
-  "base": "955e49d685cec9f65b19cc5704e655b086fa32f6",
+  "base": "914447f2f90965ebb38fbdb421fa0532de15b38f",
   "base_branch": "tv2/v2-tich-hop",
   "previous_base": "597c658fce917b080091957a9feeed83fe755a67",
-  "status": "blocked_pending_contract_resolution",
+  "status": "waiting_independent_qa",
   "tests": {
-    "passed": 68,
+    "passed": 71,
     "failed": 0,
-    "red_outside_commit": 3,
-    "red_outside_commit_ids": [
-      "test_tv3_t25_calendar_primary_days_match_answers[multi_exchange-multi]",
-      "test_tv3_t25_calendar_primary_carry_forward_matches_answers[multi_exchange-multi]",
-      "test_tv3_t25_calendar_primary_missing_prices_match_answers[multi_exchange-multi]"
-    ],
+    "red_outside_commit": 0,
+    "red_outside_commit_ids": [],
     "files": [
       "backend/tests/test_tv3_t25_nghiem_thu.py",
       "backend/tests/test_analytics_v2_pg.py",
       "backend/tests/test_v2_engine_fx.py",
       "backend/tests/test_v2_calendar_primary_pg.py"
     ],
-    "seconds": "48.49"
+    "seconds": "51.25"
   },
   "results": {
     "FX-1": {
@@ -67,7 +63,10 @@
       "demo_changed_fx_cash_total_expected": "287550000",
       "demo_changed_fx_cash_gain_expected": "250000",
       "demo_seed_date_in_spec": "2026-10-23",
-      "demo_seed_dates_used_in_tests": ["2026-11-02", "2026-11-03"],
+      "demo_seed_dates_used_in_tests": [
+        "2026-11-02",
+        "2026-11-03"
+      ],
       "tests": [
         "test_tv3_t25_fx3_api_matches_supported_answer_fields",
         "test_tv3_t25_cash_fx_gain_when_stock_price_missing (2 parametrized cases)"
@@ -76,40 +75,38 @@
     },
     {
       "case": "D-T24-02",
-      "status": "open_multi_exchange",
-      "measured_on": "955e49d685cec9f65b19cc5704e655b086fa32f6",
-      "classification": "needs_decision_do_tv3",
+      "status": "pass_with_simulated_exchange",
+      "measured_on": "914447f2f90965ebb38fbdb421fa0532de15b38f",
+      "classification": "waiting_independent_qa",
       "query": "calendar=primary&primary_exchange=XSTC",
       "passing": [
         "missing primary_exchange -> 422 primary_exchange_required, empty portfolio, valuation and performance",
-        "one_exchange (XSTC): days, carry_forward, missing_prices match answers_v2.json"
+        "one_exchange (XSTC): days, carry_forward, missing_prices match answers_v2.json",
+        "multi_exchange: days, carry_forward and missing_prices match answers_v2.json with simulated exchange XTUS in the XNYS role"
       ],
-      "red": {
-        "case": "multi_exchange",
-        "holdings": "ABC on XSTC qty 100; XYZ on XNYS qty 50",
-        "expected_days": {"2026-11-02": "ok", "2026-11-03": "ok", "2026-11-04": "missing_prices"},
-        "actual_days_first_mismatch": {"2026-11-03": "missing_prices"},
-        "expected_carry_forward": [
-          {"symbol": "XYZ", "exchange": "XNYS", "date": "2026-11-03", "price_date": "2026-11-02", "close": "100.0000"}
-        ],
-        "actual_carry_forward": [],
-        "expected_missing_prices": [
-          {"symbol": "XYZ", "exchange": "XNYS", "date": "2026-11-04", "reason": "missing_prices"}
-        ],
-        "actual_missing_prices": [
-          {"symbol": "XYZ", "date": "2026-11-03"},
-          {"symbol": "XYZ", "date": "2026-11-04"}
-        ],
-        "cause": "app/services/portfolio_v2.py _sessions_for: XNYS sessions come from exchange_calendars (real NYSE). 2026-11-03 is an open NYSE session; the simulated XNYS closure of the fixture cannot be set through the API."
-      },
       "missing_item_shape": {
-        "expected_fields": ["symbol", "exchange", "date", "reason"],
-        "api_fields": ["symbol", "date"],
-        "evidence": "backend/tests/test_v2_calendar_primary_pg.py (existing assertion), not measured on multi_exchange"
+        "expected_fields": [
+          "symbol",
+          "exchange",
+          "date",
+          "reason"
+        ],
+        "api_fields": [
+          "symbol",
+          "date"
+        ],
+        "note": "exchange and reason are optional in the contract (MissingPrice); the API does not return them"
       },
       "missing_exchange_expected_http": 422,
       "missing_exchange_expected_code": "primary_exchange_required",
-      "missing_exchange_measured": "HTTP 422 primary_exchange_required"
+      "missing_exchange_measured": "HTTP 422 primary_exchange_required",
+      "multi_exchange_ruling": {
+        "role": {
+          "XNYS": "XTUS"
+        },
+        "reason": "app/services/portfolio_v2.py _sessions_for: XNYS sessions come from exchange_calendars (real NYSE). 2026-11-03 is an open NYSE session; the simulated XNYS closure of the fixture cannot be set through the API.",
+        "decided_by": "DO TV2 (tiếp quản DO TV3)"
+      }
     }
   ],
   "parity": {

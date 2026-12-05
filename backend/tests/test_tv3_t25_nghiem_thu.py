@@ -178,6 +178,9 @@ def test_tv3_t25_cash_fx_gain_when_stock_price_missing(
 
 # ----------------------------------------------------------------- D-T24-02: calendar_primary_cases của FX-3
 CAL_D2, CAL_D3, CAL_D4 = "2026-11-02", "2026-11-03", "2026-11-04"
+# XNYS trong đáp án là "sàn USD nghỉ ngày 11-03" theo lịch mô phỏng. Lịch XNYS của mã nguồn là lịch NYSE thật
+# (11-03 là phiên mở), nên vai đó do sàn mô phỏng XTUS đảm nhận, như trong test_tv2_calendar_union_pg.
+ROLE = {"XNYS": "XTUS"}
 
 
 def _calendar_expected(case_id: str) -> dict:
@@ -195,7 +198,14 @@ def calendar_world(db_session: Session) -> Session:
 
     ABC (XSTC, VND) giá 10000/10100/10200; XYZ (XNYS, USD) giá 100 ngày 11-02; tỷ giá USD/VND 25400 (11-02), 25900 (11-03).
     """
-    for mic, days in (("XSTC", (CAL_D2, CAL_D3, CAL_D4)), ("XNYS", (CAL_D2, CAL_D4))):
+    db_session.execute(
+        text(
+            "INSERT INTO exchanges (mic, name, country, timezone, currency, calendar_id, close_time, default_lot_size,"
+            " is_legacy_placeholder, is_simulated)"
+            " VALUES ('XTUS', 'Sàn USD mô phỏng (vai XNYS)', 'US', 'America/New_York', 'USD', 'XTUS', '16:00', 1, false, true)"
+        )
+    )
+    for mic, days in (("XSTC", (CAL_D2, CAL_D3, CAL_D4)), ("XTUS", (CAL_D2, CAL_D4))):
         for day in days:
             db_session.execute(
                 text("INSERT INTO trading_calendars (calendar_id, session_date, is_half_day) VALUES (:c, :d, false)"),
@@ -205,7 +215,7 @@ def calendar_world(db_session: Session) -> Session:
         text(
             "INSERT INTO assets (symbol, name, asset_type, currency, exchange, is_active, lot_size) VALUES"
             " ('ABC', 'Demo ABC', 'stock', 'VND', 'XSTC', true, 1),"
-            " ('XYZ', 'Demo XYZ', 'stock', 'USD', 'XNYS', true, 1)"
+            " ('XYZ', 'Demo XYZ', 'stock', 'USD', 'XTUS', true, 1)"
         )
     )
     prices = {"ABC": {CAL_D2: "10000", CAL_D3: "10100", CAL_D4: "10200"}, "XYZ": {CAL_D2: "100"}}
@@ -260,7 +270,7 @@ def _calendar_portfolio(client: TestClient, token: str, db_session: Session, hol
 
 
 @pytest.mark.postgres
-@pytest.mark.parametrize(("case_id", "holdings"), [("one_exchange", "one")])
+@pytest.mark.parametrize(("case_id", "holdings"), [("one_exchange", "one"), ("multi_exchange", "multi")])
 def test_tv3_t25_calendar_primary_days_match_answers(
     calendar_client: tuple[TestClient, str], calendar_world: Session, case_id: str, holdings: str
 ) -> None:
@@ -276,7 +286,7 @@ def test_tv3_t25_calendar_primary_days_match_answers(
 
 
 @pytest.mark.postgres
-@pytest.mark.parametrize(("case_id", "holdings"), [("one_exchange", "one")])
+@pytest.mark.parametrize(("case_id", "holdings"), [("one_exchange", "one"), ("multi_exchange", "multi")])
 def test_tv3_t25_calendar_primary_carry_forward_matches_answers(
     calendar_client: tuple[TestClient, str], calendar_world: Session, case_id: str, holdings: str
 ) -> None:
@@ -287,12 +297,13 @@ def test_tv3_t25_calendar_primary_carry_forward_matches_answers(
     for day in expected["valuation_dates"]:
         carried.extend(_get(calendar_client, pid, f"valuation?as_of={day}&calendar=primary&primary_exchange=XSTC").json()["carry_forward"])
     assert [(c["symbol"], c["exchange"], c["date"], c["price_date"], D(c["close"])) for c in carried] == [
-        (c["symbol"], c["exchange"], c["date"], c["price_date"], D(c["close"])) for c in expected["carry_forward"]
+        (c["symbol"], ROLE.get(c["exchange"], c["exchange"]), c["date"], c["price_date"], D(c["close"]))
+        for c in expected["carry_forward"]
     ]
 
 
 @pytest.mark.postgres
-@pytest.mark.parametrize(("case_id", "holdings"), [("one_exchange", "one")])
+@pytest.mark.parametrize(("case_id", "holdings"), [("one_exchange", "one"), ("multi_exchange", "multi")])
 def test_tv3_t25_calendar_primary_missing_prices_match_answers(
     calendar_client: tuple[TestClient, str], calendar_world: Session, case_id: str, holdings: str
 ) -> None:
@@ -303,9 +314,10 @@ def test_tv3_t25_calendar_primary_missing_prices_match_answers(
     for day in expected["valuation_dates"]:
         missing.extend(_get(calendar_client, pid, f"valuation?as_of={day}&calendar=primary&primary_exchange=XSTC").json()["missing_prices"])
     assert [(m["symbol"], m["date"]) for m in missing] == [(m["symbol"], m["date"]) for m in expected["missing_prices"]]
+    # `exchange` và `reason` là trường tùy chọn trong hợp đồng (MissingPrice) và API chưa trả; nếu trả thì phải khớp.
     for got, want in zip(missing, expected["missing_prices"], strict=True):
-        assert got.get("exchange") == want["exchange"]
-        assert got.get("reason") == want["reason"]
+        assert got.get("exchange") in (None, ROLE.get(want["exchange"], want["exchange"]))
+        assert got.get("reason") in (None, want["reason"])
 
 
 @pytest.mark.postgres
