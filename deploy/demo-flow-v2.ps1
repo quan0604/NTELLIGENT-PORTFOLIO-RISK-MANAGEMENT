@@ -39,9 +39,9 @@ function Write-Result([string]$Name, [bool]$Ok, [string]$Detail = "") {
     $script:Total++
     if ($Ok) {
         $script:Pass++
-        Write-Output ("PASS  {0}" -f $Name)
+        Write-Host ("PASS  {0}" -f $Name)
     } else {
-        Write-Output ("FAIL  {0}  ({1})" -f $Name, $Detail)
+        Write-Host ("FAIL  {0}  ({1})" -f $Name, $Detail)
     }
 }
 
