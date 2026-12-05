@@ -5983,6 +5983,7 @@ components:
                 $ref: '#/components/schemas/Decimal'
         cash_fx_gain_base:
           $ref: '#/components/schemas/MoneyV2OrNull'
+          description: 'Lãi/lỗ tỷ giá của tiền mặt ngoại tệ: tổng số dư ngoại tệ × tỷ giá ngày chốt trừ giá vốn quy đổi của số dư còn lại. Độc lập với giá cổ phiếu và FX trên vị thế, nên vẫn có số khi `data_status=missing_prices`. `0` khi giá trị tính được bằng 0, kể cả khi không còn số dư ngoại tệ. `null` khi một số dư ngoại tệ còn lại thiếu tỷ giá.'
         fx_rate_date:
           type:
           - string

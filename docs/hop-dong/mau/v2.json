@@ -2524,13 +2524,13 @@
         "nav": null,
         "cash": "0",
         "cash_by_currency": [],
-        "cash_total_base": null,
+        "cash_total_base": "0",
         "positions_value": null,
         "realized_pnl": "0",
         "unrealized_pnl": null,
         "unrealized_price_gain_base": null,
         "unrealized_fx_gain_base": null,
-        "cash_fx_gain_base": null,
+        "cash_fx_gain_base": "0",
         "fx_rate_date": "2026-11-03",
         "fx_age_days": 6,
         "usd_vnd": null,
@@ -3420,6 +3420,63 @@
           "request_id": "req_v2_429_report",
           "retry_after_seconds": 600
         }
+      }
+    },
+    {
+      "name": "getValuation · thiếu giá, đủ tỷ giá, lãi tỷ giá tiền mặt vẫn có số",
+      "operationId": "getValuation",
+      "status": 200,
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "currency": "VND",
+        "base_currency": "VND",
+        "as_of": "2026-11-03",
+        "data_status": "missing_prices",
+        "data_reason": "missing_prices",
+        "price_source": null,
+        "is_simulated": false,
+        "nav": null,
+        "cash": "274600000",
+        "cash_by_currency": [
+          {
+            "currency": "USD",
+            "amount": "500.00",
+            "amount_base": "12950000"
+          },
+          {
+            "currency": "VND",
+            "amount": "274600000",
+            "amount_base": "274600000"
+          }
+        ],
+        "cash_total_base": "287550000",
+        "positions_value": null,
+        "realized_pnl": "0",
+        "unrealized_pnl": null,
+        "unrealized_price_gain_base": null,
+        "unrealized_fx_gain_base": null,
+        "cash_fx_gain_base": "250000",
+        "positions": [
+          {
+            "symbol": "XYZ",
+            "quantity": "5",
+            "price": null,
+            "price_date": null,
+            "market_value": null,
+            "cost_basis": "12700000",
+            "unrealized_pnl": null,
+            "currency": "USD",
+            "exchange": "XNYS"
+          }
+        ],
+        "missing_prices": [
+          {
+            "symbol": "XYZ",
+            "date": "2026-11-03"
+          }
+        ],
+        "missing_prices_total": 1,
+        "missing_fx": []
       }
     }
   ]
