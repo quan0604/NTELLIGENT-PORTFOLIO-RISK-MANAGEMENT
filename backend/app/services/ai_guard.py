@@ -70,7 +70,8 @@ _G1_RE = re.compile("|".join(f"(?:{p})" for p in (*_G1_VI, *_G1_EN)))
 _IMPERATIVE_ACCENT = re.compile(
     r"(?:^|[\n.;!?:,]\s*)"
     r"(?:mua(?!\s+bán\b)|bán(?!\s+(?:lẻ|buôn)\b)|chốt lời|cắt lỗ|gom(?!\s+nhóm\b)"
-    r"|xúc(?!\s+tác\b)|nhập (?:thêm|hàng)\b|bắt đáy|giải ngân|all[- ]?in)\b"
+    r"|xúc(?!\s+tác\b)|nhập (?:thêm|hàng)\b|bắt đáy|giải ngân|all[- ]?in"
+    r"|(?:anh chị |quý vị |bạn )?thử\s+(?:mua|bán|giữ|chốt lời|cắt lỗ))\b"
 )
 _IMPLICIT_ACCENT = re.compile(
     r"\b(?:xứng )?đáng(?:\s+để)?\s+(?:mua|gom|bán|đầu tư|nắm giữ|sở hữu|quan tâm|cân nhắc|xem xét)\b"
