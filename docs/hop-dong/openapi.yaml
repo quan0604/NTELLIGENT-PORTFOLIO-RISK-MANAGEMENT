@@ -1102,26 +1102,8 @@ paths:
       - cookieAuth: []
       parameters:
       - $ref: '#/components/parameters/AsOf'
-      - name: calendar
-        in: query
-        required: false
-        schema:
-          type: string
-          enum:
-          - union
-          - primary
-          default: union
-        x-status: planned
-        x-v2: true
-        description: Hợp đồng v2; runtime v1 chưa nhận tham số này (chờ T25/T26).
-      - name: primary_exchange
-        in: query
-        required: false
-        schema:
-          type: string
-        x-status: planned
-        x-v2: true
-        description: Hợp đồng v2; runtime v1 chưa nhận tham số này (chờ T25/T26).
+      - $ref: '#/components/parameters/Calendar'
+      - $ref: '#/components/parameters/PrimaryExchange'
       responses:
         '200':
           description: Định giá tại ngày chốt.
@@ -1313,6 +1295,8 @@ paths:
       parameters:
       - $ref: '#/components/parameters/Period'
       - $ref: '#/components/parameters/AsOf'
+      - $ref: '#/components/parameters/Calendar'
+      - $ref: '#/components/parameters/PrimaryExchange'
       responses:
         '200':
           description: Hiệu suất của kỳ.
@@ -4391,6 +4375,28 @@ components:
       schema:
         type: string
         format: date
+    Calendar:
+      name: calendar
+      in: query
+      required: false
+      description: 'Lịch định giá và hiệu suất (D-T24-02). `union` (mặc định): hợp các phiên của sàn đang nắm. `primary`: chỉ phiên của sàn chính `primary_exchange`; mã sàn khác nghỉ thì lấy close gần nhất trước đó (`carry_forward`), sàn đó mở mà thiếu giá thì trả `missing_prices`. Dùng được cho danh mục đa tiền tệ và cả danh mục USD khi gọi với `primary`.'
+      schema:
+        type: string
+        enum:
+        - union
+        - primary
+        default: union
+      x-status: implemented
+      x-v2: true
+    PrimaryExchange:
+      name: primary_exchange
+      in: query
+      required: false
+      description: 'MIC sàn chính, ví dụ `XSTC` (HOSE) hoặc `XNYS`. Bắt buộc khi `calendar=primary`; thiếu thì trả 422 `primary_exchange_required`. Bỏ qua khi `calendar=union`.'
+      schema:
+        type: string
+      x-status: implemented
+      x-v2: true
     Period:
       name: period
       in: query
@@ -6255,6 +6261,39 @@ components:
                 type: string
               date:
                 $ref: '#/components/schemas/Date'
+        calendar:
+          type: string
+          enum:
+          - union
+          - primary
+          default: union
+          description: 'union: hợp các phiên của sàn đang nắm; primary: chỉ phiên của sàn chính (D-T24-02).'
+        primary_exchange:
+          type:
+          - string
+          - 'null'
+        carry_forward:
+          type: array
+          description: Vị thế của sàn đã nghỉ trong một phiên của chuỗi, dùng close gần nhất trước đó. Chỉ có khi calendar=primary.
+          items:
+            type: object
+            required:
+            - symbol
+            - exchange
+            - date
+            - price_date
+            - close
+            properties:
+              symbol:
+                type: string
+              exchange:
+                type: string
+              date:
+                $ref: '#/components/schemas/Date'
+              price_date:
+                $ref: '#/components/schemas/Date'
+              close:
+                $ref: '#/components/schemas/Decimal'
       allOf:
       - if:
           required:
