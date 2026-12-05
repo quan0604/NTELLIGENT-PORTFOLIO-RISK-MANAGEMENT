@@ -4379,7 +4379,7 @@ components:
       name: calendar
       in: query
       required: false
-      description: 'Lịch định giá và hiệu suất (D-T24-02). `union` (mặc định): hợp các phiên của sàn đang nắm. `primary`: chỉ phiên của sàn chính `primary_exchange`; mã sàn khác nghỉ thì lấy close gần nhất trước đó (`carry_forward`), sàn đó mở mà thiếu giá thì trả `missing_prices`. Dùng được cho danh mục đa tiền tệ và cả danh mục USD khi gọi với `primary`.'
+      description: 'Lịch định giá và hiệu suất (D-T24-02). `union` (mặc định): hợp các phiên của sàn đang nắm; sàn của mã nghỉ mà sàn khác mở thì lấy close gần nhất trước đó (`carry_forward`), sàn đó mở mà thiếu giá thì trả `missing_prices`. `primary`: chỉ phiên của sàn chính `primary_exchange`; mã sàn khác nghỉ cũng carry-forward như union. Dùng được cho danh mục đa tiền tệ và cả danh mục USD khi gọi với `primary`.'
       schema:
         type: string
         enum:
@@ -5961,7 +5961,7 @@ components:
           - union
           - primary
           default: union
-          description: 'union: hợp các phiên của sàn đang nắm; primary: chỉ phiên của sàn chính.'
+          description: 'union (mặc định): hợp các phiên của sàn đang nắm, mã sàn nghỉ carry-forward close gần nhất trước đó; primary: chỉ phiên của sàn chính.'
         primary_exchange:
           type:
           - string
@@ -6267,7 +6267,7 @@ components:
           - union
           - primary
           default: union
-          description: 'union: hợp các phiên của sàn đang nắm; primary: chỉ phiên của sàn chính (D-T24-02).'
+          description: 'union (mặc định): hợp các phiên của sàn đang nắm, mã sàn nghỉ carry-forward close gần nhất trước đó (D-T24-02); primary: chỉ phiên của sàn chính.'
         primary_exchange:
           type:
           - string

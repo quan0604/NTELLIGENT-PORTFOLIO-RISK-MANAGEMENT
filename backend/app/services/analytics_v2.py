@@ -12,9 +12,10 @@ Phân công:
 - Hiệu suất: TWR chuỗi theo phiên từ mốc đầu tiên có NAV dương; dòng tiền ngoài (nạp, rút) quy về tiền cơ sở tại
   ngày phát sinh. Thiếu tỷ giá hoặc giá làm đứt chuỗi thì TWR là null kèm trạng thái.
 - Lịch: hợp các phiên của sàn mà danh mục đang giữ (calendar union, FX-3). Không có mã nào thì dùng XNYS.
-- calendar=primary (D-T24-02): chỉ phiên của sàn chính; mã sàn khác nghỉ thì lấy close gần nhất trước đó
-  (carry_forward), sàn đó mở mà thiếu giá thì để missing_prices. Chỉ chọn lịch và chuẩn bị giá đầu vào; công thức
-  engine không đổi. Union giữ đường cũ, không carry-forward.
+- calendar=union (mặc định, D-T24-02): sàn của mã nghỉ mà sàn khác trong danh mục mở thì lấy close gần nhất trước
+  đó (carry_forward); sàn đó mở mà thiếu giá thì để missing_prices.
+- calendar=primary (D-T24-02): chỉ phiên của sàn chính; mã sàn khác nghỉ thì carry-forward như union. Chỉ chọn lịch
+  và chuẩn bị giá đầu vào; công thức engine không đổi.
 - Làm tròn một lần ở biên: VND 0 chữ số, USD 2 chữ số.
 
 Khác v1: giá tra theo symbol (kho giá T06), nên hai mã trùng symbol ở hai sàn dùng chung giá. Ghi nhận như giới hạn.
@@ -238,21 +239,24 @@ def resolve_calendar(
 def primary_carry_fills(
     *,
     days: Sequence[date],
-    primary: str,
+    primary: str | None,
     held: Mapping[str, str],
     sessions: Mapping[str, frozenset[date]],
     history: Mapping[str, Sequence[tuple[date, Decimal]]],
     real: Collection[tuple[str, date]],
 ) -> dict[tuple[str, date], tuple[date, Decimal]]:
-    """Carry-forward khi calendar=primary: mã của sàn khác nghỉ trong ngày thì lấy close gần nhất trước đó.
+    """Carry-forward: mã của sàn nghỉ trong ngày (khi sàn khác trong danh mục mở) thì lấy close gần nhất trước đó.
 
+    primary None là calendar=union (D-T24-02, Đặc tả §mục lịch định giá): mọi sàn đều được carry khi nghỉ.
+    primary là MIC sàn chính: sàn chính không carry, mã sàn khác carry khi nghỉ.
     held: khóa tài sản -> MIC sàn. sessions: MIC -> phiên của sàn. history: khóa -> (ngày, close) tăng dần.
     real: cặp (khóa, ngày) đã có giá thật, không carry. Sàn mở mà thiếu giá không vào kết quả: đó là missing_prices.
+    Không có close trước ngày đó thì không carry: giá vẫn thiếu, không lấy giá tương lai và không điền 0.
     Trả về (khóa, ngày) -> (ngày của close dùng, close).
     """
     fills: dict[tuple[str, date], tuple[date, Decimal]] = {}
     for key, mic in held.items():
-        if mic == primary:
+        if primary is not None and mic == primary:
             continue
         own = sessions.get(mic, frozenset())
         series = history.get(key, ())
@@ -277,16 +281,14 @@ def _history(prices: Mapping[tuple[str, date], Decimal]) -> dict[str, list[tuple
     return out
 
 
-def _fill_primary(
+def _fill_carry(
     ledger: _Ledger,
     choice: Calendar,
     days: Sequence[date],
     prices: dict[tuple[str, date], Decimal],
     index: dict[tuple[str, date], AssetPriceRow],
 ) -> dict[tuple[str, date], tuple[date, Decimal]]:
-    """Điền carry-forward vào giá đầu vào của engine. Union không làm gì. Trả về các ô đã điền."""
-    if choice.primary is None:
-        return {}
+    """Điền carry-forward vào giá đầu vào của engine, cho cả union và primary. Trả về các ô đã điền."""
     fills = primary_carry_fills(
         days=days,
         primary=choice.primary,
@@ -518,11 +520,9 @@ def valuation(
         db, calendar=calendar, primary_exchange=primary_exchange, xnys_day=xnys_day, now=now
     )
     ledger = _load_ledger(db, portfolio, through=day, now=now)
-    if choice.primary is None:
-        prices, index = _prices(db, ledger, day, day)
-    else:
-        prices, index = _prices(db, ledger, CARRY_FLOOR, day)
-    fills = _fill_primary(ledger, choice, [day], prices, index)
+    # Carry-forward cần close trước ngày định giá ở mọi lịch (union và primary).
+    prices, index = _prices(db, ledger, CARRY_FLOOR, day)
+    fills = _fill_carry(ledger, choice, [day], prices, index)
     book = ledger.book_on(day)
     value = book.valuate(day, prices)
     status, reason = _no_transactions_or(ledger, value)
@@ -633,13 +633,13 @@ def _core(
 
     if choice.primary is None:
         dates = [item for item in _calendar(ledger, day, now) if start <= item <= day]
-        prices, index = _prices(db, ledger, start, day)
     else:
         dates = sorted(item for item in primary_sessions if start <= item <= day)
-        prices, index = _prices(db, ledger, CARRY_FLOOR, day)
+    # Carry-forward cần close trước start ở mọi lịch: lấy từ CARRY_FLOOR.
+    prices, index = _prices(db, ledger, CARRY_FLOOR, day)
     if not dates or dates[-1] != day:
         dates.append(day)
-    fills = _fill_primary(ledger, choice, dates, prices, index)
+    fills = _fill_carry(ledger, choice, dates, prices, index)
 
     points: list[_Point] = []
     previous: date | None = None

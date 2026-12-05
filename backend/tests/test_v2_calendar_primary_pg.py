@@ -103,12 +103,15 @@ def test_default_union_keeps_numbers_and_reports_calendar(client_a, portfolio: s
     assert body["carry_forward"] == []
 
 
-def test_default_union_still_reports_closed_exchange_as_missing(client_a, portfolio: str) -> None:
-    """Hành vi union hiện tại (không đổi trong ca này): HSTC nghỉ 11-03 nhưng union chưa carry-forward."""
+def test_default_union_carries_closed_exchange_close(client_a, portfolio: str) -> None:
+    """D-T24-02 (TV2, V2S-D-T24-02-UNION): HSTC nghỉ 11-03 trong khi XSTC mở thì union carry-forward DEF từ 11-02."""
     body = _get(client_a, portfolio, f"valuation?as_of={D3}").json()
-    assert body["data_status"] == "missing_prices"
-    assert {"symbol": "DEF", "date": D3} in body["missing_prices"]
-    assert body["carry_forward"] == []
+    assert body["data_status"] == "ok"
+    assert body["missing_prices"] == []
+    assert body["carry_forward"] == [
+        {"symbol": "DEF", "exchange": "HSTC", "date": D3, "price_date": D2, "close": "1000.00"}
+    ]
+    assert body["nav"] == "10010000"
 
 
 def test_default_union_performance_keeps_union_dates(client_a, portfolio: str) -> None:
