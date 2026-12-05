@@ -3307,6 +3307,120 @@
         }
       },
       "v1_compat": true
+    },
+    {
+      "name": "getAllocation · thiếu tỷ giá, tiền mặt null",
+      "operationId": "getAllocation",
+      "status": 200,
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "currency": "VND",
+        "base_currency": "VND",
+        "as_of": "2026-11-11",
+        "dimension": "symbol",
+        "price_source": null,
+        "is_simulated": false,
+        "data_status": "missing_fx",
+        "data_reason": "missing_fx",
+        "nav": null,
+        "items": [
+          {
+            "key": "XYZ",
+            "label": "XYZ",
+            "value": null,
+            "weight": {
+              "value": null,
+              "unit": "percent"
+            }
+          }
+        ],
+        "cash": {
+          "value": null,
+          "weight": {
+            "value": null,
+            "unit": "percent"
+          }
+        },
+        "missing_prices": [],
+        "missing_prices_total": 0,
+        "missing_fx": [
+          {
+            "base": "USD",
+            "quote": "VND",
+            "date": "2026-11-11"
+          }
+        ]
+      },
+      "tham_so": {
+        "dimension": "symbol"
+      }
+    },
+    {
+      "name": "getAllocation · thiếu giá nhưng đủ tỷ giá, tiền mặt vẫn có số",
+      "operationId": "getAllocation",
+      "status": 200,
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "currency": "VND",
+        "base_currency": "VND",
+        "as_of": "2026-11-03",
+        "dimension": "symbol",
+        "price_source": null,
+        "is_simulated": false,
+        "data_status": "missing_prices",
+        "data_reason": "missing_prices",
+        "nav": null,
+        "items": [
+          {
+            "key": "XYZ",
+            "label": "XYZ",
+            "value": null,
+            "weight": {
+              "value": null,
+              "unit": "percent"
+            }
+          }
+        ],
+        "cash": {
+          "value": "129500000",
+          "weight": {
+            "value": null,
+            "unit": "percent"
+          }
+        },
+        "missing_prices": [
+          {
+            "symbol": "XYZ",
+            "date": "2026-11-03"
+          }
+        ],
+        "missing_prices_total": 1,
+        "missing_fx": []
+      },
+      "tham_so": {
+        "dimension": "symbol"
+      }
+    },
+    {
+      "name": "createReport · vượt 20 yêu cầu trong 10 phút",
+      "operationId": "createReport",
+      "status": 429,
+      "request": {
+        "period_kind": "month",
+        "period_start": "2026-10-01",
+        "period_end": "2026-10-31",
+        "format": "pdf",
+        "include_ai_summary": false
+      },
+      "response": {
+        "error": {
+          "code": "rate_limited",
+          "message": "Bạn tạo quá nhiều báo cáo. Thử lại sau.",
+          "details": [],
+          "request_id": "req_v2_429_report",
+          "retry_after_seconds": 600
+        }
+      }
     }
   ]
 }
