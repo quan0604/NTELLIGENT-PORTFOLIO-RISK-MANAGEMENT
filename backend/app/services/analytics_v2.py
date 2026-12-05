@@ -801,7 +801,9 @@ def allocation(db: Session, *, portfolio: Portfolio, dimension: str, as_of: str 
     base = portfolio.base_currency
     day = analytics_service.resolve_as_of(db, as_of, now=now)
     ledger = _load_ledger(db, portfolio, through=day, now=now)
-    prices, index = _prices(db, ledger, day, day)
+    # Cùng lịch mặc định với định giá: sàn của mã nghỉ thì dùng close gần nhất trước đó (D-T24-02).
+    prices, index = _prices(db, ledger, CARRY_FLOOR, day)
+    _fill_carry(ledger, UNION_CALENDAR, [day], prices, index)
     book = ledger.book_on(day)
     value = book.valuate(day, prices)
     status, reason = _no_transactions_or(ledger, value)
@@ -1053,7 +1055,8 @@ def holdings(db: Session, *, portfolio: Portfolio, as_of: date, now: datetime) -
     """
     base = portfolio.base_currency
     ledger = _load_ledger(db, portfolio, through=as_of, now=now)
-    prices, _index = _prices(db, ledger, as_of, as_of)
+    prices, index = _prices(db, ledger, CARRY_FLOOR, as_of)
+    _fill_carry(ledger, UNION_CALENDAR, [as_of], prices, index)
     book = ledger.book_on(as_of)
     value = book.valuate(as_of, prices)
     status, _reason = _no_transactions_or(ledger, value)
