@@ -30,10 +30,21 @@ def test_tv3_t31_missing_close_is_pending_then_rejected():
     order = case["orders"][0]
     args = dict(sessions=case["sessions"], closes={}, lot_size=case["lot"], fee=case["schedule"],
                 cutoff=case["cutoff"], start_cash=case["start_cash"])
-    pending = match([order], as_of=case["sessions"][1], **args).fills[0]
-    stopped = match([order], as_of=case["sessions"][2], **args).fills[0]
-    assert (pending.status, pending.reason) == ("pending", None)
-    assert (stopped.status, stopped.reason) == ("rejected", "missing_prices")
+    first, second, third = case["sessions"][:3]
+    for as_of in (first, second):
+        pending = match([order], as_of=as_of, **args).fills[0]
+        assert (pending.status, pending.reason, pending.target_session) == ("pending", None, first)
+
+    stopped = match([order], as_of=third, **args).fills[0]
+    assert (stopped.status, stopped.reason, stopped.target_session) == ("rejected", "missing_prices", first)
+
+    args["closes"] = {(order.asset, third): D("10300")}
+    wrong_session = match([order], as_of=third, **args).fills[0]
+    assert (wrong_session.status, wrong_session.reason) == ("rejected", "missing_prices")
+
+    args["closes"][(order.asset, first)] = D("10000")
+    recovered = match([order], as_of=third, **args).fills[0]
+    assert (recovered.status, recovered.fill_session, recovered.fill_price) == ("filled", first, D("10000"))
 
 
 def test_tv3_t31_equal_twr_breaks_ties_by_drawdown_and_join_time():
