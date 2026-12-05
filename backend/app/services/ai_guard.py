@@ -23,9 +23,10 @@ STATEMENT_MAX_CHARS = 300
 
 # Cụm khuyến nghị đã chuẩn hóa (không dấu, chữ thường). Khớp trên văn bản đã chuẩn bị (xem _prepare).
 # "nên / khuyến nghị / hãy / cân nhắc" đi với động từ hành động: mua, bán, giữ, chốt lời, chuyển tiền,
-# phân bổ lại, đầu tư thêm... Các cụm chuyển/đầu tư/điều chỉnh chỉ khớp với tân ngữ cụ thể để không chặn
-# "nền chuyển đổi số", "nền tảng". "có thể" chỉ đi với động từ giao dịch (không chặn "có thể giảm" dạng mô tả).
-_REC_FILLER = r"(?:(?:can nhac|xem xet|lai|them|ngay|luon|tiep tuc|mot phan|bot|nhanh)\s+){0,3}"
+# phân bổ lại, đầu tư thêm... "thử" chỉ là từ đệm sau một cụm khuyến nghị; đứng trong mô tả không tự nó bị chặn.
+# Các cụm chuyển/đầu tư/điều chỉnh chỉ khớp với tân ngữ cụ thể để không chặn "nền chuyển đổi số", "nền tảng".
+# "có thể" chỉ đi với động từ giao dịch (không chặn "có thể giảm" dạng mô tả).
+_REC_FILLER = r"(?:(?:can nhac|xem xet|thu|lai|them|ngay|luon|tiep tuc|mot phan|bot|nhanh)\s+){0,3}"
 _REC_ACTION = (
     r"(mua|ban|giu|chot loi|cat lo|gom|nam giu|tang ty trong|giam ty trong|uu tien"
     r"|chuyen (tien|danh muc|tai san|von|mot phan)|phan bo lai|dau tu (them|vao)"
