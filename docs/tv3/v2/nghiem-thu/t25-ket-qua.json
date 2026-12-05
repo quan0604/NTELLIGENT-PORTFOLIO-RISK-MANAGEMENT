@@ -1,0 +1,74 @@
+{
+  "base": "597c658fce917b080091957a9feeed83fe755a67",
+  "status": "blocked_pending_contract_resolution",
+  "tests": {
+    "passed": 42,
+    "failed": 0,
+    "seconds": "47.52"
+  },
+  "results": {
+    "FX-1": {
+      "cash": "86932500",
+      "realized": "1955000",
+      "nav": "104932500",
+      "average_cost": "25037.5000"
+    },
+    "FX-2": {
+      "quantity": "1000",
+      "basis": "16024000",
+      "realized": "1480250"
+    },
+    "FX-3": {
+      "nav_d1": "254000000",
+      "nav_d2": "271950000",
+      "twr": "7.07",
+      "price_gain_d2": "12950000",
+      "fx_gain_position_d2": "2500000",
+      "fx_gain_cash_engine": "2500000",
+      "api_d8_status": "missing_fx",
+      "api_d8_reason": "missing_fx"
+    }
+  },
+  "deviations": [
+    {
+      "case": "CA-T24-01",
+      "classification": "implementation",
+      "field": "cash_fx_gain_base",
+      "d2_expected": "2500000",
+      "d8_expected": null,
+      "actual": "absent",
+      "pr57_head": "7e8baa5e151c4b7daf38f82b9408cde640bc3a49",
+      "d2_pr57": "2500000",
+      "d8_pr57": null,
+      "demo_cash_total": "287300000",
+      "demo_cash_gain_expected": "0",
+      "demo_cash_gain_actual": null,
+      "demo_changed_fx_cash_total": "287550000",
+      "demo_changed_fx_cash_gain_expected": "250000",
+      "demo_changed_fx_cash_gain_actual": null,
+      "demo_status": "missing_prices",
+      "demo_reason": "missing_prices"
+    },
+    {
+      "case": "D-T24-02",
+      "classification": "implementation",
+      "query": "calendar=primary&primary_exchange=XNYS",
+      "paths": [
+        "/valuation",
+        "/performance"
+      ],
+      "actual": "HTTP 200 identical to default, fields absent",
+      "expected_calendar": "primary",
+      "expected_primary_exchange": "XNYS",
+      "missing_exchange_expected_http": 422,
+      "missing_exchange_expected_code": "primary_exchange_required"
+    }
+  ],
+  "parity": {
+    "tag": "5320257ffcadb5c5d1d1511de2316f3ba500fd96",
+    "t03_stdout_sha256": "71d98a82cde89b1d76331c9e06e9ffe07769efe779a5e470a10a343ce212dcc3",
+    "t18_stdout_sha256": "80efee0b801723149f02f5f890b47f3c726b64baa902f5f2731cc3bbf6f1c7e7",
+    "engine_scenarios": 13,
+    "engine_json_sha256": "0d7f3133ab27d0311506d69551b35953b291e961ee58bf624687e309f0619f0c"
+  }
+}
