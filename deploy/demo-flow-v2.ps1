@@ -81,7 +81,7 @@ function Invoke-Api {
             $p["ContentType"] = "application/json; charset=utf-8"
         }
     }
-    if ($OutFile) { $p["OutFile"] = $OutFile }
+    if ($OutFile) { $p["OutFile"] = $OutFile; $p["PassThru"] = $true }
     try {
         $r = Invoke-WebRequest @p
         return [pscustomobject]@{ Status = [int]$r.StatusCode; Content = [string]$r.Content }
@@ -419,8 +419,11 @@ try {
     Test-Value "E9 câu miễn trừ nguyên văn" $sum.Json.disclaimer $disclaimerExpected
     Test-Value "E9 guard_status = ok" $sum.Json.guard_status "ok"
     $news = Invoke-Check "E9 tin đã duyệt, as_of 2026-11-27 (200)" "GET" "/api/v1/portfolios/$vn/assistant/news?as_of=2026-11-27" $owner
+    # Tin fixture e9-a (tăng 5%) được hiển thị; tin e9-b ("Nên mua ...") là khuyến nghị nên bị G1 loại, không được trả.
     $nItems = @(@($news.Json.items) | Where-Object { @($_.symbols) -contains "MSA" })
-    Write-Result "E9 có ≥ 2 tin về MSA" ($nItems.Count -ge 2) ("tin=" + $nItems.Count)
+    Test-Num "E9 tin về MSA đã duyệt: đúng 1 tin" $nItems.Count "1"
+    Write-Result "E9 tin hiển thị là tin tăng 5% sau báo cáo quý" (@($nItems | Where-Object { $_.title -like "*tăng 5%*" }).Count -eq 1) "tiêu đề không khớp"
+    Write-Result "E9 tin khuyến nghị 'Nên mua' bị loại" (@(@($news.Json.items) | Where-Object { $_.title -like "*Nên mua*" }).Count -eq 0) "tin khuyến nghị còn hiển thị"
 } catch {
     Write-Result "E9 · lỗi thực thi" $false $_.Exception.Message
 }
