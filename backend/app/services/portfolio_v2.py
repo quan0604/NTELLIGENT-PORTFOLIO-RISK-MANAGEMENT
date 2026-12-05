@@ -32,6 +32,7 @@ from app.db.models import Asset, Exchange, FeeSchedule, FxRate, Portfolio, Trans
 from app.schemas.markets import fmt_rate
 from app.schemas.transaction_v2 import TransactionCreateV2, TransactionV2
 from app.services import audit
+from app.services.assets import is_tradable
 from app.services.calendar import CalendarRangeError, xnys_sessions_through
 from app.services.transactions import CreateResult, _check_idempotency_key, _price, _quantity, _replay_or_conflict
 
@@ -337,7 +338,7 @@ def create_transaction_v2(
     asset: Asset | None = None
     if body.asset_id is not None:
         asset = db.get(Asset, int(body.asset_id))
-        if asset is None or not asset.is_active:
+        if not is_tradable(asset):
             raise _invalid("asset_id", "unknown_asset", "Tài sản không có trong danh mục.")
     fingerprint = _fingerprint(body)
 

@@ -48,6 +48,7 @@ from app.db.models import (
 )
 from app.services import audit
 from app.services import portfolio as portfolio_service
+from app.services.assets import TRADABLE, is_tradable
 from app.services.markets import get_exchange, list_fee_schedules, list_sessions
 
 PAPER_EXCHANGE = "XSTC"
@@ -55,6 +56,7 @@ PAPER_CUTOFF_CLOSE: dict[str, time] = {PAPER_EXCHANGE: time(14, 45)}
 ORDER_SIDES = ("buy", "sell")
 QUANTITY_PATTERN = re.compile(r"^[0-9]+(\.[0-9]{1,6})?$")
 ADVISORY_KEY = "iprm:match-paper-orders"
+REJECT_NOT_TRADABLE = "unknown_asset"
 
 
 def _invalid(field: str, code: str, message: str) -> ApiError:
@@ -100,7 +102,7 @@ def create_order(
     except (TypeError, ValueError):
         raise _invalid("asset_id", "invalid_format", "asset_id phải là mã số của mã chứng khoán.") from None
     asset = db.get(Asset, asset_key)
-    if asset is None or not asset.is_active:
+    if not is_tradable(asset):
         raise _invalid("asset_id", "unknown_asset", "Mã chứng khoán không tồn tại hoặc đã ngừng giao dịch.")
     cutoff, _calendar = _exchange_context(db, asset.exchange)
     if side not in ORDER_SIDES:
@@ -252,6 +254,15 @@ def match_pending_orders(db: Session, *, as_of: date, now: datetime) -> dict[str
     )
     summary: dict[str, Any] = {"as_of": as_of.isoformat(), "pending_seen": len(pending), "filled": 0, "rejected": 0,
                                "still_pending": 0}
+    # Lệnh chờ trỏ tới chỉ số tham chiếu (đặt trước khi chặn lúc đặt lệnh) không bao giờ thành giao dịch.
+    blocked = set(
+        db.scalars(select(Asset.id).where(Asset.id.in_({order.asset_id for order in pending}), ~TRADABLE))
+    )
+    for order in [item for item in pending if item.asset_id in blocked]:
+        order.status = "rejected"
+        order.reject_reason = REJECT_NOT_TRADABLE
+        summary["rejected"] += 1
+    pending = [item for item in pending if item.asset_id not in blocked]
     if pending:
         cutoff, calendar_id = _exchange_context(db, PAPER_EXCHANGE)
         start = min(order.order_date for order in pending)
