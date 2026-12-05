@@ -99,17 +99,18 @@ uv run --locked python -m app.cli create-admin --email quan.tri@example.com
 
 Lệnh từ chối email đã tồn tại và mật khẩu không đạt chính sách (tối thiểu 10 ký tự, tối đa 128, không trùng email).
 
-**Nạp danh mục mã.** Lệnh idempotent: chạy lại nhiều lần vẫn an toàn. Tệp mẫu dưới đây chỉ dùng để thử nghiệm, không phải dữ liệu thị trường:
+**Nạp danh mục mã demo (DEV-SEED-01).** Dùng [catalog demo](../../backend/app/market_data/data/asset_catalog.json) cho luồng nạp giá bên dưới. Đây là tệp mà [demo-seed.ps1](../../deploy/demo-seed.ps1) và [demo-seed.sh](../../deploy/demo-seed.sh) cùng nạp, gồm bốn mã AAPL, MSFT, SPY và GLD. Chạy lại lệnh giữ nguyên các mã đã nạp.
 
 ```powershell
 cd backend
-uv run --locked python -m app.cli seed-assets --file tests/data/asset_catalog_t08.json
+uv run --locked python -m app.cli seed-assets --file app/market_data/data/asset_catalog.json
 ```
 
-**Nạp giá mẫu (T06, dùng để thử T11).** Tệp CSV trong `app/market_data/data/` là dữ liệu giả, chỉ để thử nghiệm. Khi nạp tệp mẫu, dùng cờ `--simulated`. Nạp danh mục mã ở trên trước, để các mã trong tệp đã có:
+[Test catalog T08](../../backend/tests/data/asset_catalog_t08.json) dành cho ca kiểm thử T08. Tệp đó có sáu mã AAA, BBB, DEMO, AAPL, SPY và GLD. Dùng tệp này khi ca kiểm gọi đích danh fixture T08. CSV demo có năm phiên giá MSFT nên cần catalog demo. Trên hai cơ sở PostgreSQL 17 sạch, catalog demo nạp đủ 20 dòng (thoát 0). Dùng riêng catalog T08 với CSV này thì CLI trả AmbiguousSymbolError (thoát 3) và không ghi dòng giá.
+
+**Nạp giá mẫu (T06, dùng để thử T11).** Tệp CSV trong `app/market_data/data/` chứa giá mô phỏng. Từ thư mục `backend`, sau khi nạp catalog demo, chạy:
 
 ```powershell
-cd backend
 $env:PYTHONUTF8 = "1"
 uv run --locked python -m app.cli import-prices --file app/market_data/data/price_history_demo.csv --simulated
 ```
