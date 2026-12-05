@@ -12,7 +12,7 @@ import pytest
 from app.services import ai_guard, news_batch
 from app.services.assistant import ProviderResult
 
-FIXTURES = Path(__file__).resolve().parents[2] / "docs" / "tv3" / "v2" / "fixtures"
+FIXTURES = Path(__file__).resolve().parents[2] / "docs" / "tv3" / "v2" / "fixtures" / "fx8"
 
 
 def load(name):
