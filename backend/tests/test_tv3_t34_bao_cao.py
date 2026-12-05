@@ -70,6 +70,11 @@ def _read_expected(client, pid, start, end):
         "performance.net_cash_flow_total": perf["net_cash_flow_total"],
         **{f"risk.{key}.value": risk[key]["value"] for key in ("volatility", "sharpe", "max_drawdown")},
     }
+    # Danh mục đa tiền: báo cáo ghi tổng tiền mặt quy đổi và số dư từng đồng tiền (V2S-G).
+    if "cash_total_base" in last:
+        values["valuation.cash_total_base.end"] = last["cash_total_base"]
+        for item in last["cash_by_currency"]:
+            values[f"valuation.cash_by_currency[{item['currency']}].end"] = item["amount"]
     for dimension in ("symbol", "sector"):
         for row in _api(client, pid, "allocation", as_of=end, dimension=dimension)["items"]:
             prefix = f"allocation.{dimension}[{row['label']}]"
