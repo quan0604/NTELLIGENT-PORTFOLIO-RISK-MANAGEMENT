@@ -28,3 +28,9 @@ Dữ kiện mang `id`, nhãn, giá trị, đơn vị và trạng thái. Giá tr�
 ```
 
 Định giá thật trên fixture D2 xác nhận NAV 271.950.000, tiền mặt quy đổi 129.500.000, TWR 7,07%, lãi giá 12.950.000 và lãi FX vị thế 2.500.000. Gói mẫu dùng 5.000.000 lãi FX từ hai khoản 2.500.000 trong phép tính độc lập FX-3. Runtime thiếu `cash_fx_gain_base`, nên cần giải quyết CA-T24-01 trước khi coi dữ kiện tổng FX là khớp API. Gói runtime đang đẩy số thiếu vào `data_gaps`, thiếu các khóa phiên bản/nhãn/tiền/kỳ và thiếu dữ kiện benchmark, lãi FX, giá thiếu, danh sách mã nắm giữ. Phần phân bổ lấy ba mục đầu. Đây là các mục cần tái kiểm tại V3S4b.
+
+## Kiểm lại facts pack V3S4a · 05/12/2026
+
+Trên FX-3 D2, `test_tv3_t34_current_fx3_facts_match_shared_api` đạt các trường NAV `271.950.000`, unrealized P&L `17.950.000` và TWR `7,07%`. Facts pack runtime có 10 fact và data gaps cho volatility/Sharpe. Giá trị `cash` hiện là `0 VND`; pack chưa có `cash_total_base` hoặc `cash_fx_gain_base`, trong khi đối chiếu tiền quy đổi là `129.500.000 VND` và lãi FX tiền mặt là `2.500.000 VND`.
+
+PR #57 V2S-C (head `603bd68ddf87b40f6fccc3c9ac27766a000721bc`) chứa thay đổi `cash_fx_gain_base` nhưng vẫn open và chưa vào `main`. Cần Leader chốt phụ thuộc; TV2 rà `backend/app/services/assistant.py` cùng service/schema valuation để facts pack bám contract đã chốt. Dữ kiện runtime: [fx3-facts-runtime.json](nghiem-thu/v3s4a-2026-12-05/fx3-facts-runtime.json). Kết quả PASS ba trường không đồng nghĩa toàn bộ facts pack đã nghiệm thu.

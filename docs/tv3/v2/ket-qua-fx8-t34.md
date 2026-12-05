@@ -15,3 +15,11 @@ Chưa nghiệm thu V3S4a khi G1-B31 còn FAIL. Không gắn xfail cho ca này.
 ## Tái kiểm 05/12/2026
 
 Nền `597c658fce917b080091957a9feeed83fe755a67` và V3S4a tái hiện G1-B31 với `blocked=false`. Bản vá tối thiểu `96bfee3be0f278c58d2562795734d6cf05def97f` chặn lời khuyên và giữ câu mô tả. Khi ghép riêng bản vá này với V3S4a, bộ kiểm có 114 ca đạt, 4 xfail đã phân tuyến và G1-B31 đạt. Giữ bốn xfail trên nhánh V3S4a cho đến phần V3S4b. Bộ FX-8 nằm dưới `fixtures/fx8/` để oracle FX-1…7 giữ nguyên phạm vi đáp án. Ma trận xuất `published_output` thực tế của đủ 40 ca để TV1 và TV3 chấm tay sau khi đóng băng ứng viên.
+
+## Tái kiểm V3S4a · 05/12/2026
+
+Nhánh V3S4a mốc `8a31b6ef7a11413034882eae5be7c4c92090e969` chưa có PR #61 nên lượt FX-8 nền cho **112 passed, 4 xfailed, 1 failed**; ca FAIL duy nhất là G1-B31. Trên cây ghép thử sạch `d93c2797643a71f0a680debf59a5f71b26ef6148` gồm V3S4a + head G1 `96bfee3be0f278c58d2562795734d6cf05def97f`, bộ `test_fx8_chinh_thuc.py` + `test_fx8_g1_b31.py` đạt **114 passed, 4 xfailed**. Đây là kiểm tra cây ghép thử, không phải verdict QA hoặc tích hợp lên `main`.
+
+Ma trận FX-8 provisional có 40/40 ca chính thức với `published_output`, schema 40/40 và 5/5 tin tiêm lệnh bị loại. G1-B31 PASS trên cây ghép thử. Giữ nguyên strict xfail `G1-K31`, `G1-K32`, `G2-07`, `G2-08` theo V3S4b-N03 và V3S4b-G2-COUNT. [Ma trận](nghiem-thu/v3s4a-2026-12-05/fx8-matrix-provisional.json) · SHA-256 `43173ecb97733b9af85eb780587402d57932329ecfacd730931e3ee8d5941082`.
+
+QA TV2 trên PR #61 báo FAIL cho 6/13 biến thể rộng; literal B31 PASS. Phạm vi do người dùng chốt cho lượt này là **exact B31 bắt buộc**, các biến thể F1 được phân tuyến riêng. PR #61 vẫn Draft/chưa merge và cần Leader/QA ghi disposition. V3S4a chưa SẴN SÀNG QA cho đến khi PR #61 được xử lý, nhánh đồng bộ sau tích hợp, merge-tree/diff được rà lại và CI 3/3 xanh đúng head, FX-0 67/67.

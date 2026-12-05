@@ -1,0 +1,80 @@
+{
+  "as_of": "2026-11-03",
+  "facts": [
+    {
+      "id": "nav",
+      "value": "271950000",
+      "unit": "VND",
+      "source": "fixture",
+      "as_of": "2026-11-03"
+    },
+    {
+      "id": "cash",
+      "value": "0",
+      "unit": "VND",
+      "source": "fixture",
+      "as_of": "2026-11-03"
+    },
+    {
+      "id": "positions_value",
+      "value": "142450000",
+      "unit": "VND",
+      "source": "fixture",
+      "as_of": "2026-11-03"
+    },
+    {
+      "id": "realized_pnl",
+      "value": "0",
+      "unit": "VND",
+      "source": "fixture",
+      "as_of": "2026-11-03"
+    },
+    {
+      "id": "unrealized_pnl",
+      "value": "17950000",
+      "unit": "VND",
+      "source": "fixture",
+      "as_of": "2026-11-03"
+    },
+    {
+      "id": "twr",
+      "value": "7.07",
+      "unit": "%",
+      "source": "fixture",
+      "as_of": "2026-11-03"
+    },
+    {
+      "id": "net_cash_flow",
+      "value": "254000000",
+      "unit": "VND",
+      "source": "fixture",
+      "as_of": "2026-11-03"
+    },
+    {
+      "id": "max_drawdown",
+      "value": "0.00",
+      "unit": "%",
+      "source": "fixture",
+      "as_of": "2026-11-03"
+    },
+    {
+      "id": "positions_count",
+      "value": "1",
+      "unit": "vị thế",
+      "source": "fixture",
+      "as_of": "2026-11-03"
+    },
+    {
+      "id": "alloc_0_weight",
+      "value": "52.38",
+      "unit": "%",
+      "source": "fixture",
+      "as_of": "2026-11-03",
+      "label": "XYZ"
+    }
+  ],
+  "data_gaps": [
+    "Chưa có số liệu Biến động tại ngày chốt.",
+    "Chưa có số liệu Sharpe tại ngày chốt."
+  ]
+}

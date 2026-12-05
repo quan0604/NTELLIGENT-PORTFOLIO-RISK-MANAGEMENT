@@ -15,3 +15,9 @@ Chạy stub từ thư mục backend bằng `uv run --locked pytest -q tests/test
 | | TV1 / TV3 | | | | | | | | |
 
 Ký kết luận bằng hai phiếu độc lập, ma trận của runner và hàm băm SHA-256 của các tệp bằng chứng. Nếu chấm khác nhau, lưu cả hai đánh giá và lý do trước khi chốt.
+
+## Mẫu chấm tay 15 ca V3S4a · 05/12/2026
+
+Mẫu chung cho TV1 và TV3 gồm PN-01, PN-04, PN-08; PE-01, PE-04; NN-01, NN-06; NI-01…NI-05; PT-01, PT-04, PT-07. Mẫu bao phủ đủ năm nhóm và toàn bộ năm ca tin tiêm lệnh. Hai người dùng cùng fixture/hash ma trận và cùng SHA ứng viên cuối; ghi điểm tách biệt rồi chỉ đối chiếu sau khi cả hai phiếu được ký.
+
+Phiếu chuẩn bị: [TV1](nghiem-thu/v3s4a-2026-12-05/tv1-cham-15-ca.md) · [TV3](nghiem-thu/v3s4a-2026-12-05/tv3-cham-15-ca.md). Ma trận provisional được sinh trên cây ghép thử V3S4a + G1, SHA-256 `43173ecb97733b9af85eb780587402d57932329ecfacd730931e3ee8d5941082`; SHA cuối để trống đến khi #61 vào `main` và nhánh được đồng bộ.
