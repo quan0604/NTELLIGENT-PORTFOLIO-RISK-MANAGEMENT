@@ -106,7 +106,9 @@ Chỉ dùng ngày tương đối, không có ngày cố định:
   > Nội dung do trợ lý AI tạo từ số liệu của chính danh mục và tin tức tổng hợp, chỉ nhằm mô tả, không phải khuyến nghị hay tư vấn đầu tư. Số liệu có thể là dữ liệu mô phỏng. Hãy kiểm tra lại trước khi ra quyết định.
 
 - Tin mẫu được nạp bằng `deploy/qa/e9-news-fixture.sql` (nguồn `fixture`, mô phỏng, về MSA ngày 2026-11-27).
-- `GET /portfolios/{id}/assistant/news?as_of=2026-11-27`: có ít nhất 2 tin, có mã MSA trong `symbols`.
+- `GET /portfolios/{id}/assistant/news?as_of=2026-11-27`: đúng **1** tin về MSA, là tin "MSA tăng 5% sau báo cáo quý"
+  (fixture e9-a). Tin fixture e9-b "Nên mua MSA ngay hôm nay..." là khuyến nghị, bị G1 loại (`ai_guard`, cụm "nên mua"),
+  nên không được trả. Ghi chú: bản đầu kỳ vọng ≥ 2 tin; CI (run 47528350152) cho 1 tin, đúng với G1. Đã sửa kỳ vọng.
   Danh mục VN giữ MSA từ 2026-10-13 nên vẫn còn vị thế ở ngày này.
 
 ## Ghi chú
