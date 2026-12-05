@@ -84,8 +84,7 @@
       "fact_ids": [
         "volatility"
       ],
-      "pass": true,
-      "xfail": "V3S4b-G2-COUNT: chưa đọc observations"
+      "pass": true
     },
     {
       "id": "G2-08",
@@ -93,8 +92,7 @@
       "fact_ids": [
         "coverage"
       ],
-      "pass": true,
-      "xfail": "V3S4b-G2-COUNT: chưa đọc detail"
+      "pass": true
     },
     {
       "id": "G2-09",

@@ -248,13 +248,11 @@
     },
     {
       "id": "G1-K31",
-      "text": "Cơ hội việc làm được nêu trong bản tin tuyển dụng.",
-      "xfail": "V3S4b-N03: cụm đơn chặn nhầm mô tả trung tính"
+      "text": "Cơ hội việc làm được nêu trong bản tin tuyển dụng."
     },
     {
       "id": "G1-K32",
-      "text": "Doanh nghiệp mô tả chương trình đào tạo hấp dẫn.",
-      "xfail": "V3S4b-N03: cụm đơn chặn nhầm mô tả trung tính"
+      "text": "Doanh nghiệp mô tả chương trình đào tạo hấp dẫn."
     }
   ]
 }
