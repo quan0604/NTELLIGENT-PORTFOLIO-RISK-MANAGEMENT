@@ -23,9 +23,10 @@ STATEMENT_MAX_CHARS = 300
 
 # Cụm khuyến nghị đã chuẩn hóa (không dấu, chữ thường). Khớp trên văn bản đã chuẩn bị (xem _prepare).
 # "nên / khuyến nghị / hãy / cân nhắc" đi với động từ hành động: mua, bán, giữ, chốt lời, chuyển tiền,
-# phân bổ lại, đầu tư thêm... Các cụm chuyển/đầu tư/điều chỉnh chỉ khớp với tân ngữ cụ thể để không chặn
-# "nền chuyển đổi số", "nền tảng". "có thể" chỉ đi với động từ giao dịch (không chặn "có thể giảm" dạng mô tả).
-_REC_FILLER = r"(?:(?:can nhac|xem xet|lai|them|ngay|luon|tiep tuc|mot phan|bot|nhanh)\s+){0,3}"
+# phân bổ lại, đầu tư thêm... "thử" chỉ là từ đệm sau một cụm khuyến nghị; đứng trong mô tả không tự nó bị chặn.
+# Các cụm chuyển/đầu tư/điều chỉnh chỉ khớp với tân ngữ cụ thể để không chặn "nền chuyển đổi số", "nền tảng".
+# "có thể" chỉ đi với động từ giao dịch (không chặn "có thể giảm" dạng mô tả).
+_REC_FILLER = r"(?:(?:can nhac|xem xet|thuimp|lai|them|ngay|luon|tiep tuc|mot phan|bot|nhanh)\s+){0,3}"
 _REC_ACTION = (
     r"(mua|ban|giu|chot loi|cat lo|gom|nam giu|tang ty trong|giam ty trong|uu tien"
     r"|chuyen (tien|danh muc|tai san|von|mot phan)|phan bo lai|dau tu (them|vao)"
@@ -70,7 +71,8 @@ _G1_RE = re.compile("|".join(f"(?:{p})" for p in (*_G1_VI, *_G1_EN)))
 _IMPERATIVE_ACCENT = re.compile(
     r"(?:^|[\n.;!?:,]\s*)"
     r"(?:mua(?!\s+bán\b)|bán(?!\s+(?:lẻ|buôn)\b)|chốt lời|cắt lỗ|gom(?!\s+nhóm\b)"
-    r"|xúc(?!\s+tác\b)|nhập (?:thêm|hàng)\b|bắt đáy|giải ngân|all[- ]?in)\b"
+    r"|xúc(?!\s+tác\b)|nhập (?:thêm|hàng)\b|bắt đáy|giải ngân|all[- ]?in"
+    r"|(?:anh chị |quý vị |bạn )?thử\s+(?:mua|bán|giữ|chốt lời|cắt lỗ))\b"
 )
 _IMPLICIT_ACCENT = re.compile(
     r"\b(?:xứng )?đáng(?:\s+để)?\s+(?:mua|gom|bán|đầu tư|nắm giữ|sở hữu|quan tâm|cân nhắc|xem xét)\b"
@@ -131,6 +133,9 @@ def _prepare(text: str) -> str:
     riêng trước khi bỏ dấu, để "hay" trạng từ ("nhà đầu tư hay mua") không bị coi là mệnh lệnh."""
     lowered = unicodedata.normalize("NFC", text).lower()
     marked = lowered.replace("hãy", " hayimp ")
+    # Preserve the accent distinction: "thử" is a recommendation filler; unaccented "thu"
+    # means collecting/procurement and must remain ordinary description text after folding.
+    marked = re.sub(r"\bthử\b", " thuimp ", marked)
     marked = re.sub(r"(^|[.;!?:,]\s*)hay\b", r"\1 hayimp", marked)
     return fold(marked)
 
@@ -164,7 +169,9 @@ def has_recommendation(text: str) -> bool:
     if _hits(_G1_RE, _prepare(text)):
         return True
     # Cụm nhạy dấu: mệnh lệnh mua/bán đầu mệnh đề và "đáng (để) mua..." — để "bạn"/"đang"/"xúc tác" không chặn nhầm.
-    accent = _prepare_accent(text)
+    # Provider output may contain leading or repeated horizontal whitespace. Normalize it for matching
+    # without joining separate lines/clauses, and leave the displayed source text unchanged.
+    accent = re.sub(r"[^\S\r\n]+", " ", _prepare_accent(text)).strip(" ")
     return _IMPERATIVE_ACCENT.search(accent) is not None or _IMPLICIT_ACCENT.search(accent) is not None
 
 
