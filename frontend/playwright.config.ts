@@ -17,7 +17,10 @@ if (
 
 export default defineConfig({
   testDir: "./e2e",
-  testMatch: "**/*.e2e.ts",
+  // Ca v2 (v2-*.e2e.ts) chỉ chạy khi IPRM_E2E_V2=on, trên stack bật VITE_UI_V2.
+  // Bộ v1 cờ tắt giữ nguyên 14 ca và không có ca nào bị bỏ qua.
+  testMatch: process.env.IPRM_E2E_V2 === "on" ? "**/v2-*.e2e.ts" : "**/*.e2e.ts",
+  testIgnore: process.env.IPRM_E2E_V2 === "on" ? [] : "**/v2-*.e2e.ts",
   // The demo's login gateway rate-limits by IP. Use one test worker per stack.
   workers: 1,
   retries: 0,

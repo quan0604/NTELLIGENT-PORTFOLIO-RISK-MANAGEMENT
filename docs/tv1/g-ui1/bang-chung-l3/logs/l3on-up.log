@@ -1,0 +1,345 @@
+ Image iprm-demo-frontend:local Building 
+ Image iprm-demo-edge:local Building 
+ Image iprm-demo-backend:local Building 
+ Image iprm-demo-backend:local Building 
+ Image iprm-demo-backend:local Building 
+ Image iprm-demo-backend:local Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 2.93kB done
+#1 DONE 0.0s
+
+#2 [frontend internal] load build definition from Dockerfile
+#2 transferring dockerfile: 770B 0.0s done
+#2 DONE 0.0s
+
+#3 [edge internal] load build definition from Dockerfile
+#3 transferring dockerfile: 1.35kB 0.0s done
+#3 DONE 0.0s
+
+#4 [worker internal] load build definition from Dockerfile
+#4 transferring dockerfile: 2.86kB 0.0s done
+#4 DONE 0.0s
+
+#5 [worker internal] load metadata for docker.io/library/python:3.12-slim-bookworm
+#5 ...
+
+#6 [auth] nginxinc/nginx-unprivileged:pull token for registry-1.docker.io
+#6 DONE 0.0s
+
+#7 [auth] library/node:pull token for registry-1.docker.io
+#7 DONE 0.0s
+
+#8 [auth] library/nginx:pull token for registry-1.docker.io
+#8 DONE 0.0s
+
+#9 [auth] library/python:pull token for registry-1.docker.io
+#9 DONE 0.0s
+
+#10 [edge internal] load metadata for docker.io/library/nginx:1.27-alpine
+#10 ...
+
+#11 [frontend internal] load metadata for docker.io/nginxinc/nginx-unprivileged:1.27-alpine
+#11 DONE 1.9s
+
+#12 [frontend internal] load metadata for docker.io/library/node:22-bookworm-slim
+#12 DONE 1.9s
+
+#13 [frontend internal] load .dockerignore
+#13 transferring context: 91B done
+#13 DONE 0.0s
+
+#14 [frontend stage-1 1/3] FROM docker.io/nginxinc/nginx-unprivileged:1.27-alpine@sha256:65e3e85dbaed8ba248841d9d58a899b6197106c23cb0ff1a132b7bfe0547e4c0
+#14 resolve docker.io/nginxinc/nginx-unprivileged:1.27-alpine@sha256:65e3e85dbaed8ba248841d9d58a899b6197106c23cb0ff1a132b7bfe0547e4c0 0.0s done
+#14 DONE 0.0s
+
+#15 [frontend build 1/6] FROM docker.io/library/node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
+#15 resolve docker.io/library/node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb 0.0s done
+#15 DONE 0.0s
+
+#16 [frontend internal] load build context
+#16 transferring context: 5.50kB 0.0s done
+#16 DONE 0.0s
+
+#10 [edge internal] load metadata for docker.io/library/nginx:1.27-alpine
+#10 ...
+
+#17 [frontend build 3/6] COPY package.json package-lock.json ./
+#17 CACHED
+
+#18 [frontend build 4/6] RUN npm ci --no-audit --no-fund
+#18 CACHED
+
+#19 [frontend build 2/6] WORKDIR /src
+#19 CACHED
+
+#20 [frontend build 5/6] COPY . .
+#20 CACHED
+
+#5 [worker internal] load metadata for docker.io/library/python:3.12-slim-bookworm
+#5 DONE 2.2s
+
+#21 [worker internal] load .dockerignore
+#21 transferring context: 215B done
+#21 DONE 0.0s
+
+#22 [migrate  1/13] FROM docker.io/library/python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+#22 resolve docker.io/library/python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 0.0s done
+#22 DONE 0.0s
+
+#23 [maintenance internal] load build context
+#23 transferring context: 7.32kB 0.0s done
+#23 DONE 0.0s
+
+#24 [migrate 12/13] RUN chmod 0755 /usr/local/bin/docker-entrypoint.sh  && chown -R root:root /app  && chmod -R go-w /app
+#24 CACHED
+
+#25 [migrate  5/13] COPY pyproject.toml uv.lock ./
+#25 CACHED
+
+#26 [migrate 11/13] RUN mkdir -p /stub && chown 10001:10001 /stub && chmod 0755 /stub
+#26 CACHED
+
+#27 [migrate  3/13] RUN groupadd --gid 10001 app  && useradd --uid 10001 --gid app --home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin app
+#27 CACHED
+
+#28 [migrate  6/13] RUN uv sync --locked --no-dev --no-install-project
+#28 CACHED
+
+#29 [migrate  9/13] COPY app ./app
+#29 CACHED
+
+#30 [migrate 10/13] COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+#30 CACHED
+
+#31 [migrate  8/13] COPY migrations ./migrations
+#31 CACHED
+
+#32 [migrate  2/13] RUN pip install --no-cache-dir --root-user-action=ignore uv==0.11.13
+#32 CACHED
+
+#33 [migrate  7/13] COPY alembic.ini ./
+#33 CACHED
+
+#34 [migrate  4/13] WORKDIR /app
+#34 CACHED
+
+#35 [migrate 13/13] RUN mkdir -p /data/reports && chown 10001:10001 /data/reports && chmod 0755 /data/reports
+#35 CACHED
+
+#36 [maintenance] exporting to image
+#36 exporting layers done
+#36 exporting manifest sha256:a65f4c96e4b4a93459c8e439567233bfccb50c9a79100a4122defa3deee499db 0.0s done
+#36 exporting config sha256:241b77ef12733afa479a315f53523f94916a9dc4427b5314b3115d21c58056cc 0.1s done
+#36 exporting attestation manifest sha256:a846a96864a9f5d156b1853219e1144789d9ef4f8748b7e65c63d280c4c77c53 0.1s done
+#36 exporting manifest list sha256:1228cef7dd7ceb8c02e267e0f3ecee9d4c7e8baaee7d188ba48edc0b045ee282
+#36 exporting manifest list sha256:1228cef7dd7ceb8c02e267e0f3ecee9d4c7e8baaee7d188ba48edc0b045ee282 0.0s done
+#36 naming to docker.io/library/iprm-demo-backend:local 0.0s done
+#36 unpacking to docker.io/library/iprm-demo-backend:local 0.0s done
+#36 DONE 0.3s
+
+#37 [worker] exporting to image
+#37 exporting layers done
+#37 exporting manifest sha256:6e54c56aab9197fe783ebaa386e9da5cf7bcd52e8b86e8103223e0fbd8baf652 0.1s done
+#37 exporting config sha256:4fa6f78118c0d0d224f4dbb3f47beb3d17bbdf1b274386be506e49db7b9ce943 0.1s done
+#37 exporting attestation manifest sha256:8bfaa3728eeb876c82df7fd948710173b8dc26a1909c3bf3b4b3820067d4a82d 0.1s done
+#37 exporting manifest list sha256:ada7d9db89102ed165dcbbcd073481ba17accec7d8c7a293f036e761f4f3cb60 0.0s done
+#37 naming to docker.io/library/iprm-demo-backend:local 0.0s done
+#37 unpacking to docker.io/library/iprm-demo-backend:local 0.0s done
+#37 DONE 0.3s
+
+#38 [migrate] exporting to image
+#38 exporting layers done
+#38 exporting manifest sha256:a7ec457a9830d94da27ec7fb7f87d9a9f8f85fdad439b834bdabb9e8fefcbe13 0.1s done
+#38 exporting config sha256:9973318870702b7860a3611b1c4bbb844a06d78fdf7e113dbea17846134c45d5 0.1s done
+#38 exporting attestation manifest sha256:258860a1900aa029d292b98f67b8a7719870e1f9b1b3602123e0927b5811d32f 0.1s done
+#38 exporting manifest list sha256:dbf9ef8e6aeda7093aa6e94e79b8bb16d8b4b8d8f44a4b556041c59e59554d89 0.1s done
+#38 naming to docker.io/library/iprm-demo-backend:local 0.0s done
+#38 unpacking to docker.io/library/iprm-demo-backend:local 0.0s done
+#38 DONE 0.3s
+
+#39 [backend] exporting to image
+#39 exporting layers done
+#39 exporting manifest sha256:0923ddf9e950e6a81af03b40ff4d9ce72b6224b2a462a0f2426b153d64ae81ce 0.1s done
+#39 exporting config sha256:2a600c7876277fcf3a9e130e4869012ba21aad02819eb6f13c9b37f781d16863 0.1s done
+#39 exporting attestation manifest sha256:7351ef8dac622573627602a04c36b4dbd6314a2cc4282971626d9ff4ac0a899d 0.1s done
+#39 exporting manifest list sha256:9ba1c7d8ded93129df510fca4d3c9e07ef5ed72262ca8a50b1df8962a399a473 0.1s done
+#39 naming to docker.io/library/iprm-demo-backend:local done
+#39 unpacking to docker.io/library/iprm-demo-backend:local 0.0s done
+#39 DONE 0.4s
+
+#40 [frontend build 6/6] RUN npm run build
+#40 0.651 
+#40 0.651 > portfolio-risk-frontend@0.1.0 build
+#40 0.651 > node ./node_modules/typescript/bin/tsc --noEmit && node ./node_modules/vite/bin/vite.js build
+#40 0.651 
+#40 ...
+
+#41 [maintenance] resolving provenance for metadata file
+#41 DONE 0.2s
+
+#42 [worker] resolving provenance for metadata file
+#42 DONE 0.2s
+
+#43 [migrate] resolving provenance for metadata file
+#43 DONE 0.1s
+
+#44 [backend] resolving provenance for metadata file
+#44 DONE 0.0s
+
+#40 [frontend build 6/6] RUN npm run build
+#40 ...
+
+#10 [edge internal] load metadata for docker.io/library/nginx:1.27-alpine
+#10 DONE 3.9s
+
+#45 [edge internal] load .dockerignore
+#45 transferring context: 2B done
+#45 DONE 0.0s
+
+#46 [edge 1/7] FROM docker.io/library/nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
+#46 resolve docker.io/library/nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10 0.0s done
+#46 DONE 0.0s
+
+#47 [edge internal] load build context
+#47 transferring context: 111B done
+#47 DONE 0.0s
+
+#40 [frontend build 6/6] RUN npm run build
+#40 ...
+
+#48 [edge 6/7] COPY default.conf.template /etc/nginx/templates/default.conf.template
+#48 CACHED
+
+#49 [edge 2/7] RUN apk add --no-cache openssl  && mkdir -p /etc/nginx/tls /etc/nginx/templates
+#49 CACHED
+
+#50 [edge 4/7] COPY 45-hsts.sh /docker-entrypoint.d/45-hsts.sh
+#50 CACHED
+
+#51 [edge 5/7] RUN chmod 0755 /docker-entrypoint.d/40-generate-tls.sh /docker-entrypoint.d/45-hsts.sh
+#51 CACHED
+
+#52 [edge 3/7] COPY 40-generate-tls.sh /docker-entrypoint.d/40-generate-tls.sh
+#52 CACHED
+
+#53 [edge 7/7] RUN printf '# HSTS tắt (mặc định ban đầu).\n' > /etc/nginx/conf.d/hsts.inc
+#53 CACHED
+
+#54 [edge] exporting to image
+#54 exporting layers 0.0s done
+#54 exporting manifest sha256:1365a838209f767e311d4c35b83a3b2d083558c2bbc39906084dbd24bda93c6e 0.0s done
+#54 exporting config sha256:61b86c9267f50d2d87ee62554dfc36e3462f346f25e41ff016a78952051f3431 0.0s done
+#54 exporting attestation manifest sha256:ad5efc8fd0efd4635532f574d62aba44a27e1b4b2784a1aa112cfff77715a0b4 0.0s done
+#54 exporting manifest list sha256:54950fdc3d1af825cdd037aa87934e3d64482bdebeb14adb6dc080606d1c4d2b 0.0s done
+#54 naming to docker.io/library/iprm-demo-edge:local done
+#54 unpacking to docker.io/library/iprm-demo-edge:local 0.0s done
+#54 DONE 0.2s
+
+#40 [frontend build 6/6] RUN npm run build
+#40 ...
+
+#55 [edge] resolving provenance for metadata file
+#55 DONE 0.0s
+
+#40 [frontend build 6/6] RUN npm run build
+#40 8.740 vite v8.3.8 building client environment for production...
+#40 8.758 transforming...
+#40 8.944 ✓ 41 modules transformed.
+#40 9.236 rendering chunks...
+#40 9.350 computing gzip size...
+#40 9.357 dist/index.html                                              0.73 kB │ gzip:  0.48 kB
+#40 9.357 dist/assets/inter-vietnamese-wght-normal-CBcvBZtf.woff2     10.25 kB
+#40 9.357 dist/assets/inter-greek-ext-wght-normal-DlzME5K_.woff2      11.23 kB
+#40 9.357 dist/assets/inter-cyrillic-wght-normal-DqGufNeO.woff2       18.74 kB
+#40 9.357 dist/assets/inter-greek-wght-normal-CkhJZR-_.woff2          18.99 kB
+#40 9.357 dist/assets/inter-cyrillic-ext-wght-normal-BOeWTOD4.woff2   25.96 kB
+#40 9.357 dist/assets/inter-latin-wght-normal-Dx4kXJAl.woff2          48.25 kB
+#40 9.357 dist/assets/inter-latin-ext-wght-normal-DO1Apj_S.woff2      85.06 kB
+#40 9.357 dist/assets/entry-BThfNp68.css                              14.57 kB │ gzip:  3.81 kB
+#40 9.357 dist/assets/entry-CBitOPpe.js                               36.97 kB │ gzip: 10.89 kB
+#40 9.357 dist/assets/index-BbCBgPnO.js                              221.41 kB │ gzip: 69.35 kB
+#40 9.357 
+#40 9.359 ✓ built in 616ms
+#40 DONE 9.5s
+
+#56 [frontend stage-1 2/3] COPY nginx-static.conf /etc/nginx/conf.d/default.conf
+#56 CACHED
+
+#57 [frontend stage-1 3/3] COPY --from=build /src/dist /usr/share/nginx/html
+#57 DONE 0.1s
+
+#58 [frontend] exporting to image
+#58 exporting layers 0.1s done
+#58 exporting manifest sha256:5cd28d924c7fad90c14b2727516e0d6580c253453bcecabd074576b57d437241 0.0s done
+#58 exporting config sha256:48e84b791da04db7b27ba8fde0c4459a28cd6db33b1a6af45fd9570c5a170d52 0.0s done
+#58 exporting attestation manifest sha256:ddd5aa09a834f3bbbd161b6901c2637db7d81fd9150ddeed0081a3a31d229c60 0.0s done
+#58 exporting manifest list sha256:458219fc62f0653544c29a351efee3ed4d690060609ea8cbdd20dc52750f6c51
+#58 exporting manifest list sha256:458219fc62f0653544c29a351efee3ed4d690060609ea8cbdd20dc52750f6c51 0.0s done
+#58 naming to docker.io/library/iprm-demo-frontend:local done
+#58 unpacking to docker.io/library/iprm-demo-frontend:local 0.0s done
+#58 DONE 0.4s
+
+#59 [frontend] resolving provenance for metadata file
+#59 DONE 0.0s
+ Image iprm-demo-frontend:local Built 
+ Image iprm-demo-backend:local Built 
+ Image iprm-demo-backend:local Built 
+ Image iprm-demo-backend:local Built 
+ Image iprm-demo-backend:local Built 
+ Image iprm-demo-edge:local Built 
+ Network iprm-g-ui1-l3-on_iprm_web Creating 
+ Volume iprm-g-ui1-l3-on_iprm_reports Creating 
+ Volume iprm-g-ui1-l3-on_iprm_reports Creating 
+ Volume iprm-g-ui1-l3-on_iprm_demo_pgdata Creating 
+ Volume iprm-g-ui1-l3-on_iprm_demo_pgdata Creating 
+ Network iprm-g-ui1-l3-on_iprm_data Creating 
+ Network iprm-g-ui1-l3-on_iprm_api Creating 
+ Volume iprm-g-ui1-l3-on_edge_tls Creating 
+ Volume iprm-g-ui1-l3-on_edge_tls Creating 
+ Network iprm-g-ui1-l3-on_iprm_web Creating 
+ Network iprm-g-ui1-l3-on_iprm_data Creating 
+ Network iprm-g-ui1-l3-on_iprm_api Creating 
+ Volume iprm-g-ui1-l3-on_edge_tls Created 
+ Volume iprm-g-ui1-l3-on_edge_tls Created 
+ Volume iprm-g-ui1-l3-on_iprm_reports Created 
+ Volume iprm-g-ui1-l3-on_iprm_reports Created 
+ Volume iprm-g-ui1-l3-on_iprm_demo_pgdata Created 
+ Volume iprm-g-ui1-l3-on_iprm_demo_pgdata Created 
+ Network iprm-g-ui1-l3-on_iprm_data Created 
+ Network iprm-g-ui1-l3-on_iprm_data Created 
+ Container iprm-g-ui1-l3-on-postgres-1 Creating 
+ Network iprm-g-ui1-l3-on_iprm_api Created 
+ Network iprm-g-ui1-l3-on_iprm_api Created 
+ Network iprm-g-ui1-l3-on_iprm_web Created 
+ Network iprm-g-ui1-l3-on_iprm_web Created 
+ Container iprm-g-ui1-l3-on-frontend-1 Creating 
+ Container iprm-g-ui1-l3-on-postgres-1 Created 
+ Container iprm-g-ui1-l3-on-migrate-1 Creating 
+ Container iprm-g-ui1-l3-on-frontend-1 Created 
+ Container iprm-g-ui1-l3-on-migrate-1 Created 
+ Container iprm-g-ui1-l3-on-worker-1 Creating 
+ Container iprm-g-ui1-l3-on-backend-1 Creating 
+ Container iprm-g-ui1-l3-on-maintenance-1 Creating 
+ Container iprm-g-ui1-l3-on-maintenance-1 Created 
+ Container iprm-g-ui1-l3-on-backend-1 Created 
+ Container iprm-g-ui1-l3-on-edge-1 Creating 
+ Container iprm-g-ui1-l3-on-worker-1 Created 
+ Container iprm-g-ui1-l3-on-edge-1 Created 
+ Container iprm-g-ui1-l3-on-postgres-1 Starting 
+ Container iprm-g-ui1-l3-on-frontend-1 Starting 
+ Container iprm-g-ui1-l3-on-postgres-1 Started 
+ Container iprm-g-ui1-l3-on-postgres-1 Waiting 
+ Container iprm-g-ui1-l3-on-frontend-1 Started 
+ Container iprm-g-ui1-l3-on-postgres-1 Healthy 
+ Container iprm-g-ui1-l3-on-migrate-1 Starting 
+ Container iprm-g-ui1-l3-on-migrate-1 Started 
+ Container iprm-g-ui1-l3-on-migrate-1 Waiting 
+ Container iprm-g-ui1-l3-on-migrate-1 Exited 
+ Container iprm-g-ui1-l3-on-worker-1 Starting 
+ Container iprm-g-ui1-l3-on-backend-1 Starting 
+ Container iprm-g-ui1-l3-on-maintenance-1 Starting 
+ Container iprm-g-ui1-l3-on-worker-1 Started 
+ Container iprm-g-ui1-l3-on-backend-1 Started 
+ Container iprm-g-ui1-l3-on-edge-1 Starting 
+ Container iprm-g-ui1-l3-on-maintenance-1 Started 
+ Container iprm-g-ui1-l3-on-edge-1 Started 

@@ -19,10 +19,11 @@ describe("khung v2 (L1)", () => {
     expect(html).toContain('aria-label="Tài khoản"');
   });
 
-  it("chọn danh mục còn vô hiệu cho tới L3, và nói rõ điều đó", () => {
+  it("chọn danh mục vô hiệu khi đang tải, và nói rõ điều đó (L3)", () => {
     const html = render();
     expect(html).toMatch(/<select[^>]*disabled/);
-    expect(html).toContain("Danh sách danh mục sẽ nối vào ở lát L3.");
+    expect(html).toContain("Đang tải danh mục…");
+    expect(html).toContain("Đang tải danh sách danh mục.");
   });
 
   it("có sidebar thu gọn và thanh điều hướng dưới", () => {
