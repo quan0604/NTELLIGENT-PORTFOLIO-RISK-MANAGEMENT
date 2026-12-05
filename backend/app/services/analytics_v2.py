@@ -12,6 +12,10 @@ Phân công:
 - Hiệu suất: TWR chuỗi theo phiên từ mốc đầu tiên có NAV dương; dòng tiền ngoài (nạp, rút) quy về tiền cơ sở tại
   ngày phát sinh. Thiếu tỷ giá hoặc giá làm đứt chuỗi thì TWR là null kèm trạng thái.
 - Lịch: hợp các phiên của sàn mà danh mục đang giữ (calendar union, FX-3). Không có mã nào thì dùng XNYS.
+- calendar=union (mặc định, D-T24-02): sàn của mã nghỉ mà sàn khác trong danh mục mở thì lấy close gần nhất trước
+  đó (carry_forward); sàn đó mở mà thiếu giá thì để missing_prices.
+- calendar=primary (D-T24-02): chỉ phiên của sàn chính; mã sàn khác nghỉ thì carry-forward như union. Chỉ chọn lịch
+  và chuẩn bị giá đầu vào; công thức engine không đổi.
 - Làm tròn một lần ở biên: VND 0 chữ số, USD 2 chữ số.
 
 Khác v1: giá tra theo symbol (kho giá T06), nên hai mã trùng symbol ở hai sàn dùng chung giá. Ghi nhận như giới hạn.
@@ -20,6 +24,8 @@ Khác v1: giá tra theo symbol (kho giá T06), nên hai mã trùng symbol ở ha
 from __future__ import annotations
 
 import functools
+from bisect import bisect_left
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal, localcontext
@@ -33,9 +39,11 @@ from app.analytics import calculate_pearson, calculate_concentration, calculate_
 from app.analytics.fx_convert import MAX_STALE_DAYS, lookup
 from app.analytics.multicurrency import Book, Event, Listing, MissingFxError, Valuation
 from app.analytics.performance import PerformanceMetric
-from app.db.models import Asset, Portfolio, Transaction
+from app.core.errors import ApiError
+from app.db.models import Asset, Exchange, Portfolio, Transaction
 from app.schemas.analytics import BaselineOut, CashOut, MetricOut, MissingPriceOut, PeriodOut, SeriesPointOut, WeightOut
 from app.schemas.analytics_v2 import (
+    CarryForwardOut,
     HoldingPositionV2Out,
     HoldingsV2Out,
     AllocationV2ItemOut,
@@ -183,6 +191,141 @@ def _calendar(ledger: _Ledger, day: date, now: datetime) -> list[date]:
     return sorted(days)
 
 
+# ----------------------------------------------------------------- lịch sàn chính (D-T24-02)
+UNION = "union"
+PRIMARY = "primary"
+# Cận dưới khi tìm close gần nhất trước ngày định giá: đúng mốc đầu của lịch (validate_as_of, T08).
+CARRY_FLOOR = date(2015, 1, 1)
+
+
+@dataclass(frozen=True, slots=True)
+class Calendar:
+    """Lịch đã chọn. `primary` là MIC sàn chính khi calendar=primary; None là union."""
+
+    primary: str | None = None
+
+    @property
+    def mode(self) -> str:
+        return UNION if self.primary is None else PRIMARY
+
+
+UNION_CALENDAR = Calendar()
+
+
+def resolve_calendar(
+    db: Session, *, calendar: str | None, primary_exchange: str | None, xnys_day: date, now: datetime
+) -> tuple[Calendar, date, frozenset[date]]:
+    """Lịch đã chọn, ngày định giá và phiên của sàn chính (rỗng khi union).
+
+    Ngày định giá là phiên XNYS đã lùi (resolve_as_of). Với calendar=primary, lùi tiếp về phiên gần nhất của sàn chính.
+    """
+    if calendar in (None, UNION):
+        return UNION_CALENDAR, xnys_day, frozenset()
+    if calendar != PRIMARY:
+        raise analytics_service._invalid_choice("calendar", "Lịch phải là union hoặc primary.")
+    mic = (primary_exchange or "").strip().upper()
+    if not mic:
+        raise ApiError(422, "primary_exchange_required", "Cần chỉ định sàn chính khi calendar=primary.")
+    exchange = db.get(Exchange, mic)
+    if exchange is None:
+        raise analytics_service._invalid_choice("primary_exchange", "Sàn chính không có trong danh mục sàn.")
+    sessions = portfolio_v2._sessions_for(db, exchange, xnys_day, now)
+    candidates = [item for item in sessions if item <= xnys_day]
+    if not candidates:
+        raise analytics_service._out_of_range("as_of", "Sàn chính không có phiên trước hoặc vào ngày này.")
+    return Calendar(mic), max(candidates), sessions
+
+
+def primary_carry_fills(
+    *,
+    days: Sequence[date],
+    primary: str | None,
+    held: Mapping[str, str],
+    sessions: Mapping[str, frozenset[date]],
+    history: Mapping[str, Sequence[tuple[date, Decimal]]],
+    real: Collection[tuple[str, date]],
+) -> dict[tuple[str, date], tuple[date, Decimal]]:
+    """Carry-forward: mã của sàn nghỉ trong ngày (khi sàn khác trong danh mục mở) thì lấy close gần nhất trước đó.
+
+    primary None là calendar=union (D-T24-02, Đặc tả §mục lịch định giá): mọi sàn đều được carry khi nghỉ.
+    primary là MIC sàn chính: sàn chính không carry, mã sàn khác carry khi nghỉ.
+    held: khóa tài sản -> MIC sàn. sessions: MIC -> phiên của sàn. history: khóa -> (ngày, close) tăng dần.
+    real: cặp (khóa, ngày) đã có giá thật, không carry. Sàn mở mà thiếu giá không vào kết quả: đó là missing_prices.
+    Không có close trước ngày đó thì không carry: giá vẫn thiếu, không lấy giá tương lai và không điền 0.
+    Trả về (khóa, ngày) -> (ngày của close dùng, close).
+    """
+    fills: dict[tuple[str, date], tuple[date, Decimal]] = {}
+    for key, mic in held.items():
+        if primary is not None and mic == primary:
+            continue
+        own = sessions.get(mic, frozenset())
+        series = history.get(key, ())
+        if not own or not series:
+            continue
+        dates = [day for day, _close in series]
+        for day in days:
+            if day in own or (key, day) in real:
+                continue
+            position = bisect_left(dates, day) - 1
+            if position >= 0:
+                fills[(key, day)] = series[position]
+    return fills
+
+
+def _history(prices: Mapping[tuple[str, date], Decimal]) -> dict[str, list[tuple[date, Decimal]]]:
+    out: dict[str, list[tuple[date, Decimal]]] = {}
+    for (key, day), close in prices.items():
+        out.setdefault(key, []).append((day, close))
+    for series in out.values():
+        series.sort()
+    return out
+
+
+def _fill_carry(
+    ledger: _Ledger,
+    choice: Calendar,
+    days: Sequence[date],
+    prices: dict[tuple[str, date], Decimal],
+    index: dict[tuple[str, date], AssetPriceRow],
+) -> dict[tuple[str, date], tuple[date, Decimal]]:
+    """Điền carry-forward vào giá đầu vào của engine, cho cả union và primary. Trả về các ô đã điền."""
+    fills = primary_carry_fills(
+        days=days,
+        primary=choice.primary,
+        held={key: asset.exchange for key, asset in ledger.assets.items()},
+        sessions=ledger.sessions,
+        history=_history(prices),
+        real=prices.keys(),
+    )
+    for (key, day), (price_day, close) in fills.items():
+        prices[(key, day)] = close
+        index[(key, day)] = index[(key, price_day)]
+    return fills
+
+
+def _carry_rows(
+    ledger: _Ledger, fills: Mapping[tuple[str, date], tuple[date, Decimal]], days: Iterable[tuple[date, Iterable[str]]]
+) -> list[CarryForwardOut]:
+    """carry_forward của phản hồi: chỉ các vị thế đang giữ tại ngày đã carry."""
+    out: list[CarryForwardOut] = []
+    for day, keys in days:
+        for key in sorted(keys, key=lambda item: (ledger.symbol(item), ledger.assets[item].exchange)):
+            fill = fills.get((key, day))
+            if fill is None:
+                continue
+            price_day, close = fill
+            out.append(
+                CarryForwardOut(
+                    symbol=ledger.symbol(key),
+                    exchange=ledger.assets[key].exchange,
+                    date=day,
+                    price_date=price_day,
+                    close=analytics_service.price_text(close),
+                )
+            )
+    return out
+
+
 def _prices(
     db: Session, ledger: _Ledger, start: date, end: date
 ) -> tuple[dict[tuple[str, date], Decimal], dict[tuple[str, date], AssetPriceRow]]:
@@ -272,9 +415,16 @@ def _no_transactions_or(ledger: _Ledger, valuation: Valuation) -> tuple[str, str
 
 
 def _positions_out(
-    ledger: _Ledger, book: Book, valuation: Valuation, prices: dict[tuple[str, date], Decimal], day: date, base: str
+    ledger: _Ledger,
+    book: Book,
+    valuation: Valuation,
+    prices: dict[tuple[str, date], Decimal],
+    day: date,
+    base: str,
+    fills: Mapping[tuple[str, date], tuple[date, Decimal]] | None = None,
 ) -> list[ValuedPositionV2Out]:
     out: list[ValuedPositionV2Out] = []
+    fills = fills or {}
     # Hai listing trùng symbol: thứ tự theo (symbol, sàn) để phản hồi ổn định giữa các lần gọi.
     for key in sorted(valuation.positions, key=lambda item: (ledger.symbol(item), ledger.assets[item].exchange)):
         position = book.position(key)
@@ -283,6 +433,8 @@ def _positions_out(
         values = valuation.positions[key]
         market = values["market_value_base"]
         close = prices.get((key, day))
+        # Vị thế carry-forward: giá là close của ngày trước, price_date ghi ngày đó.
+        price_day = fills[(key, day)][0] if (key, day) in fills else day
         out.append(
             ValuedPositionV2Out(
                 symbol=ledger.symbol(key),
@@ -290,7 +442,7 @@ def _positions_out(
                 exchange=ledger.assets[key].exchange,
                 quantity=analytics_service.quantity_text(position.quantity),
                 price=analytics_service.price_text(close) if close is not None else None,
-                price_date=day if close is not None else None,
+                price_date=price_day if close is not None else None,
                 market_value=amount_or_none(market, base),
                 cost_basis=amount_text(position.cost_basis_base, base),
                 unrealized_pnl=amount_or_none(None if market is None else market - position.cost_basis_base, base),
@@ -353,11 +505,24 @@ def _missing_fx_422(fn: Any) -> Any:
 
 
 @_missing_fx_422
-def valuation(db: Session, *, portfolio: Portfolio, as_of: str | None, now: datetime) -> ValuationV2Out:
+def valuation(
+    db: Session,
+    *,
+    portfolio: Portfolio,
+    as_of: str | None,
+    now: datetime,
+    calendar: str | None = None,
+    primary_exchange: str | None = None,
+) -> ValuationV2Out:
     base = portfolio.base_currency
-    day = analytics_service.resolve_as_of(db, as_of, now=now)
+    xnys_day = analytics_service.resolve_as_of(db, as_of, now=now)
+    choice, day, _primary_sessions = resolve_calendar(
+        db, calendar=calendar, primary_exchange=primary_exchange, xnys_day=xnys_day, now=now
+    )
     ledger = _load_ledger(db, portfolio, through=day, now=now)
-    prices, index = _prices(db, ledger, day, day)
+    # Carry-forward cần close trước ngày định giá ở mọi lịch (union và primary).
+    prices, index = _prices(db, ledger, CARRY_FLOOR, day)
+    fills = _fill_carry(ledger, choice, [day], prices, index)
     book = ledger.book_on(day)
     value = book.valuate(day, prices)
     status, reason = _no_transactions_or(ledger, value)
@@ -391,10 +556,13 @@ def valuation(db: Session, *, portfolio: Portfolio, as_of: str | None, now: date
         unrealized_price_gain_base=amount_or_none(value.price_gain, base),
         unrealized_fx_gain_base=amount_or_none(value.fx_gain_position, base),
         cash_fx_gain_base=amount_or_none(value.fx_gain_cash, base),
-        positions=_positions_out(ledger, book, value, prices, day, base),
+        positions=_positions_out(ledger, book, value, prices, day, base, fills),
         missing_prices=missing,
         missing_prices_total=total,
         missing_fx=[MissingFxOut(**item) for item in missing_fx],
+        calendar=choice.mode,
+        primary_exchange=choice.primary,
+        carry_forward=_carry_rows(ledger, fills, [(day, value.positions.keys())]),
     )
 
 
@@ -433,6 +601,8 @@ class _Core:
     data_reason: str | None
     missing_pairs: list[tuple[str, date]]
     missing_fx: list[dict[str, Any]]
+    calendar: Calendar
+    fills: dict[tuple[str, date], tuple[date, Decimal]]
 
 
 def _break_reason(prev: _Point, cur: _Point) -> tuple[str, str]:
@@ -441,18 +611,35 @@ def _break_reason(prev: _Point, cur: _Point) -> tuple[str, str]:
     return "missing_prices", "missing_prices"
 
 
-def _core(db: Session, *, portfolio: Portfolio, period: str | None, as_of: str | None, now: datetime) -> _Core:
+def _core(
+    db: Session,
+    *,
+    portfolio: Portfolio,
+    period: str | None,
+    as_of: str | None,
+    now: datetime,
+    calendar: str | None = None,
+    primary_exchange: str | None = None,
+) -> _Core:
     base = portfolio.base_currency
     period_code = analytics_service._period_code(period)
-    day = analytics_service.resolve_as_of(db, as_of, now=now)
+    xnys_day = analytics_service.resolve_as_of(db, as_of, now=now)
+    choice, day, primary_sessions = resolve_calendar(
+        db, calendar=calendar, primary_exchange=primary_exchange, xnys_day=xnys_day, now=now
+    )
     ledger = _load_ledger(db, portfolio, through=day, now=now)
     first_trade = ledger.events[0].trade_date if ledger.events else None
     start = analytics_service.effective_start(period_code, day, first_trade)
 
-    dates = [item for item in _calendar(ledger, day, now) if start <= item <= day]
+    if choice.primary is None:
+        dates = [item for item in _calendar(ledger, day, now) if start <= item <= day]
+    else:
+        dates = sorted(item for item in primary_sessions if start <= item <= day)
+    # Carry-forward cần close trước start ở mọi lịch: lấy từ CARRY_FLOOR.
+    prices, index = _prices(db, ledger, CARRY_FLOOR, day)
     if not dates or dates[-1] != day:
         dates.append(day)
-    prices, index = _prices(db, ledger, start, day)
+    fills = _fill_carry(ledger, choice, dates, prices, index)
 
     points: list[_Point] = []
     previous: date | None = None
@@ -528,6 +715,8 @@ def _core(db: Session, *, portfolio: Portfolio, period: str | None, as_of: str |
         data_reason=data_reason,
         missing_pairs=sorted(missing_pairs, key=lambda pair: (pair[1], pair[0])),
         missing_fx=[missing_fx_keys[key] for key in sorted(missing_fx_keys)],
+        calendar=choice,
+        fills=fills,
     )
 
 
@@ -542,8 +731,19 @@ def _used_pairs(core: _Core) -> set[tuple[str, date]]:
 
 
 @_missing_fx_422
-def performance(db: Session, *, portfolio: Portfolio, period: str | None, as_of: str | None, now: datetime) -> PerformanceV2Out:
-    core = _core(db, portfolio=portfolio, period=period, as_of=as_of, now=now)
+def performance(
+    db: Session,
+    *,
+    portfolio: Portfolio,
+    period: str | None,
+    as_of: str | None,
+    now: datetime,
+    calendar: str | None = None,
+    primary_exchange: str | None = None,
+) -> PerformanceV2Out:
+    core = _core(
+        db, portfolio=portfolio, period=period, as_of=as_of, now=now, calendar=calendar, primary_exchange=primary_exchange
+    )
     base = core.base
     baseline = None
     if core.baseline_index is not None:
@@ -583,6 +783,11 @@ def performance(db: Session, *, portfolio: Portfolio, period: str | None, as_of:
         missing_prices=missing,
         missing_prices_total=total,
         missing_fx=[MissingFxOut(**item) for item in core.missing_fx],
+        calendar=core.calendar.mode,
+        primary_exchange=core.calendar.primary,
+        carry_forward=_carry_rows(
+            core.ledger, core.fills, [(point.day, point.valuation.positions.keys()) for point in core.points]
+        ),
     )
 
 
