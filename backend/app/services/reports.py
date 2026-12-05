@@ -139,11 +139,12 @@ def valuation_dict(db: Session, portfolio: Portfolio, as_of: date, now: datetime
 
 
 def performance_dict(
-    db: Session, portfolio: Portfolio, as_of: date, now: datetime, period: str | None = None
+    db: Session, portfolio: Portfolio, as_of: date, now: datetime, period: str | None = None, since: date | None = None
 ) -> dict[str, Any]:
-    if analytics_v2.uses_v2_read(db, portfolio):
-        return _dump(analytics_v2.performance(db, portfolio=portfolio, period=period, as_of=as_of.isoformat(), now=now))
-    return _dump(analytics_service.performance(db, portfolio=portfolio, period=period, as_of=as_of.isoformat(), now=now))
+    service = analytics_v2 if analytics_v2.uses_v2_read(db, portfolio) else analytics_service
+    return _dump(
+        service.performance(db, portfolio=portfolio, period=period, as_of=as_of.isoformat(), now=now, since=since)
+    )
 
 
 def allocation_dict(db: Session, portfolio: Portfolio, dimension: str, as_of: date, now: datetime) -> dict[str, Any]:
@@ -152,10 +153,11 @@ def allocation_dict(db: Session, portfolio: Portfolio, dimension: str, as_of: da
     return _dump(analytics_service.allocation(db, portfolio=portfolio, dimension=dimension, as_of=as_of.isoformat(), now=now))
 
 
-def risk_dict(db: Session, portfolio: Portfolio, as_of: date, now: datetime, period: str | None = None) -> dict[str, Any]:
-    if analytics_v2.uses_v2_read(db, portfolio):
-        return _dump(analytics_v2.risk(db, portfolio=portfolio, period=period, as_of=as_of.isoformat(), now=now))
-    return _dump(risk_service.risk(db, portfolio=portfolio, period=period, as_of=as_of.isoformat(), now=now))
+def risk_dict(
+    db: Session, portfolio: Portfolio, as_of: date, now: datetime, period: str | None = None, since: date | None = None
+) -> dict[str, Any]:
+    service = analytics_v2 if analytics_v2.uses_v2_read(db, portfolio) else risk_service
+    return _dump(service.risk(db, portfolio=portfolio, period=period, as_of=as_of.isoformat(), now=now, since=since))
 
 
 def _dec(text: str | None) -> Decimal | None:
@@ -214,6 +216,7 @@ def _txn_rows(
                 api.price or "",
                 api.amount or "",
                 api.fee,
+                getattr(api, "tax", None) or "",
             ]
         )
         fields.append(
@@ -225,6 +228,7 @@ def _txn_rows(
                 f"transactions[{index}].price",
                 f"transactions[{index}].amount",
                 f"transactions[{index}].fee",
+                f"transactions[{index}].tax" if getattr(api, "tax", None) else None,
             ]
         )
     return out, fields
@@ -244,8 +248,8 @@ def build_document(
     """Dựng nội dung báo cáo. Ném ApiError nếu một mục phân tích không tính được (để tác vụ ghi failed với mã đó)."""
     end_v = valuation_dict(db, portfolio, period_end, now)
     start_v = valuation_dict(db, portfolio, period_start, now)
-    perf = performance_dict(db, portfolio, period_end, now)
-    risk = risk_dict(db, portfolio, period_end, now)
+    perf = performance_dict(db, portfolio, period_end, now, since=period_start)
+    risk = risk_dict(db, portfolio, period_end, now, since=period_start)
     symbol_alloc = allocation_dict(db, portfolio, "symbol", period_end, now)
     sector_alloc = allocation_dict(db, portfolio, "sector", period_end, now)
 
@@ -305,10 +309,10 @@ def build_document(
     txn_rows, txn_fields = _txn_rows(db, portfolio, period_start, period_end)
     txn_table = ReportTable(
         "Giao dịch trong kỳ",
-        ["Ngày", "Loại", "Mã", "Số lượng", "Giá", "Số tiền", "Phí"],
+        ["Ngày", "Loại", "Mã", "Số lượng", "Giá", "Số tiền", "Phí", "Thuế"],
         txn_rows,
         txn_fields,
-        col_widths=[72, 72, 50, 72, 72, 100, 70],
+        col_widths=[66, 70, 50, 56, 66, 91, 58, 58],
     )
     doc = ReportDoc(
         title=f"Báo cáo định kỳ {PERIOD_LABELS[period_kind].lower()} {period_start.isoformat()} – {period_end.isoformat()}",
@@ -382,6 +386,9 @@ def _grid(rows: list[list[str]], style: ParagraphStyle, *, col_widths: list[int]
         ("GRID", (0, 0), (-1, -1), 0.25, colors.grey),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
     ]
+    if len(col_widths) >= 8:
+        # Bảng nhiều cột: thu lề ô để ngày, loại, mã và số không bị ngắt dòng trên trang A4.
+        commands += [("LEFTPADDING", (0, 0), (-1, -1), 3), ("RIGHTPADDING", (0, 0), (-1, -1), 3)]
     if header:
         commands.append(("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E8EEF5")))
     table.setStyle(TableStyle(commands))

@@ -84,8 +84,8 @@ def _read_expected(client, pid, start, end):
     rows = sorted((row for row in rows if start <= row["trade_date"] <= end),
                   key=lambda row: (row["trade_date"], row["sequence"]))
     for index, row in enumerate(rows):
-        for key in ("quantity", "price", "amount", "fee"):
-            values[f"transactions[{index}].{key}"] = row[key]
+        for key in ("quantity", "price", "amount", "fee", "tax"):
+            values[f"transactions[{index}].{key}"] = row.get(key)
     return values
 
 

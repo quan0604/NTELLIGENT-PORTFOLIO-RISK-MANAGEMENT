@@ -367,7 +367,7 @@ def _api_value(client: TestClient, pid: str, field_id: str, cache: dict[str, Any
         dim, key, kind = match.groups()
         item = next(i for i in cache["alloc"][dim]["items"] if i["label"] == key)
         return item["value"] if kind == "value" else item["weight"]["value"]
-    match = re.fullmatch(r"transactions\[(\d+)\]\.(quantity|price|amount|fee)", field_id)
+    match = re.fullmatch(r"transactions\[(\d+)\]\.(quantity|price|amount|fee|tax)", field_id)
     if match:
         index, column = int(match.group(1)), match.group(2)
         return cache["txns"][index][column]

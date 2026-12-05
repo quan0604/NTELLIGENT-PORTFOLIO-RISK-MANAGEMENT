@@ -620,6 +620,7 @@ def _core(
     now: datetime,
     calendar: str | None = None,
     primary_exchange: str | None = None,
+    since: date | None = None,
 ) -> _Core:
     base = portfolio.base_currency
     period_code = analytics_service._period_code(period)
@@ -630,6 +631,10 @@ def _core(
     ledger = _load_ledger(db, portfolio, through=day, now=now)
     first_trade = ledger.events[0].trade_date if ledger.events else None
     start = analytics_service.effective_start(period_code, day, first_trade)
+    if since is not None and first_trade is not None:
+        # Kỳ tự chọn của báo cáo: mốc đầu là cuối phiên của ngày đầu kỳ, cùng ngày với "NAV đầu kỳ".
+        anchor = analytics_service.resolve_as_of(db, since.isoformat(), now=now)
+        start = min(max(anchor, first_trade), day)
 
     if choice.primary is None:
         dates = [item for item in _calendar(ledger, day, now) if start <= item <= day]
@@ -740,9 +745,11 @@ def performance(
     now: datetime,
     calendar: str | None = None,
     primary_exchange: str | None = None,
+    since: date | None = None,
 ) -> PerformanceV2Out:
     core = _core(
-        db, portfolio=portfolio, period=period, as_of=as_of, now=now, calendar=calendar, primary_exchange=primary_exchange
+        db, portfolio=portfolio, period=period, as_of=as_of, now=now, calendar=calendar,
+        primary_exchange=primary_exchange, since=since,
     )
     base = core.base
     baseline = None
@@ -887,8 +894,10 @@ def _group_values(ledger: _Ledger, value: Valuation, dimension: str) -> dict[str
 
 # ----------------------------------------------------------------- rủi ro
 @_missing_fx_422
-def risk(db: Session, *, portfolio: Portfolio, period: str | None, as_of: str | None, now: datetime) -> RiskAnalyticsOut:
-    core = _core(db, portfolio=portfolio, period=period, as_of=as_of, now=now)
+def risk(
+    db: Session, *, portfolio: Portfolio, period: str | None, as_of: str | None, now: datetime, since: date | None = None
+) -> RiskAnalyticsOut:
+    core = _core(db, portfolio=portfolio, period=period, as_of=as_of, now=now, since=since)
     ledger, day, base = core.ledger, core.day, core.base
     no_transactions = not ledger.events
     period_start = day if no_transactions else core.start
