@@ -50,10 +50,10 @@ Kiểm cục bộ không cần stack: `uv run --locked pytest` (ca `postgres` b�
 | `ANTHROPIC_API_KEY` | (trống) | **Chỉ qua biến môi trường**; không commit, không log |
 | `IPRM_AI_DAILY_LIMIT` | `20` | Hạn mức lượt gọi/người/ngày (429 khi vượt) |
 | `IPRM_REPORT_DIR` | `/data/reports` | Volume backend đọc (`:ro`), worker ghi |
-| `IPRM_SMTP_URL` | (trống) | Ví dụ `smtp://mailhog:1025`; trống thì không gửi email (thông báo in-app vẫn ghi) |
+| `IPRM_SMTP_URL` | (trống) | Ví dụ `smtp://mailpit:1025`; trống thì không gửi email (thông báo in-app vẫn ghi) |
 | `IPRM_SMTP_FROM` | `iprm-demo@localhost` | Địa chỉ gửi |
 
-## 4. Worker và MailHog
+## 4. Worker và hộp thư thử
 
 Worker `app/worker.py` chạy hai job idempotent mỗi chu kỳ 300 giây (xem `deploy/compose.yaml` service `worker`):
 
@@ -61,11 +61,12 @@ Worker `app/worker.py` chạy hai job idempotent mỗi chu kỳ 300 giây (xem `
   `file_sha256`, `file_size`; chạy lại không sinh trùng.
 - `summarize-news`: gom `news_items` chưa xử lý, gọi nhà cung cấp theo lô, lưu `summary_text` đã qua G1/G2/G3.
 
-Bật MailHog để bắt email cục bộ (MailHog **không** có trong compose mặc định). Thêm một service MailHog
-(`mailhog/mailhog`, cổng 1025 SMTP và 8025 giao diện), rồi đặt trong `deploy/.env`:
+Bắt email cục bộ bằng Mailpit (không có trong compose mặc định): thêm tệp chồng
+`deploy/compose.mail.yaml` khi dựng stack. Tệp này đặt `IPRM_SMTP_URL=smtp://mailpit:1025` cho backend và worker,
+giao diện web chỉ mở trên `127.0.0.1`.
 
 ```
-IPRM_SMTP_URL=smtp://mailhog:1025
+docker compose -f compose.yaml -f compose.mail.yaml up -d --wait
 ```
 
 Backend gửi qua SMTP không xác thực; SMTP có xác thực chưa được hỗ trợ (xem `app/core/config.py`).

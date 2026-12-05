@@ -1,4 +1,4 @@
-"""Gửi email thông báo qua SMTP (V2B3 · E5). Demo dùng MailHog qua `IPRM_SMTP_URL=smtp://mailhog:1025`.
+"""Gửi email thông báo qua SMTP (V2B3 · E5). Demo dùng Mailpit (`deploy/compose.mail.yaml`) qua `IPRM_SMTP_URL=smtp://mailpit:1025`.
 
 - Lỗi tạm (mất kết nối, timeout, SMTP 4xx) được thử lại tối đa MAX_ATTEMPTS lần, có chờ giữa các lần.
 - Lỗi vĩnh viễn (SMTP 5xx, ví dụ người nhận bị từ chối) dừng ngay, không thử lại.

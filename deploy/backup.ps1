@@ -7,6 +7,7 @@
 # bằng -p cho mọi lệnh compose trong backup.sh.
 #
 # Dùng pg_dump -Fc trong container postgres, ghi ra deploy/backups/iprm_<UTC>.dump.
+# Kèm tar volume báo cáo (V2B4 · E6) ra deploy/backups/reports_<UTC>.tar.
 # Thư mục backups/ nằm trong .gitignore và không được đưa vào image.
 # Khôi phục: xem README.md (mục "Sao lưu và khôi phục").
 
