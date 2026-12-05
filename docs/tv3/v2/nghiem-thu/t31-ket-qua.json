@@ -1,0 +1,89 @@
+{
+  "base": "597c658fce917b080091957a9feeed83fe755a67",
+  "fx6": {
+    "rank": [
+      "B",
+      "C",
+      "A"
+    ],
+    "filled": {
+      "A": 3,
+      "B": 3,
+      "C": 4
+    },
+    "cutoff_fills": {
+      "14:44": [
+        "2026-11-03",
+        "10100"
+      ],
+      "14:45": [
+        "2026-11-04",
+        "10200"
+      ],
+      "14:46": [
+        "2026-11-04",
+        "10200"
+      ]
+    },
+    "rejections": {
+      "A2": "insufficient_cash",
+      "B2": "invalid_lot_size"
+    },
+    "result": {
+      "A": {
+        "nav": "100064310",
+        "twr": "0.00065811",
+        "mdd": "0.00001589"
+      },
+      "B": {
+        "nav": "100121595",
+        "twr": "0.00121595",
+        "mdd": "0.00003030"
+      },
+      "C": {
+        "nav": "100071480",
+        "twr": "0.00071480",
+        "mdd": "0.00001530"
+      }
+    },
+    "outside_tick_or_band": [
+      {
+        "price": "10101",
+        "status": "filled"
+      },
+      {
+        "price": "11000",
+        "status": "filled"
+      }
+    ],
+    "missing_price_deadline": {
+      "target_counts_as": 1,
+      "status_after_first_and_second_sessions": "pending",
+      "status_after_third_session": "rejected",
+      "reason": "missing_prices",
+      "target_close_recovered_at_boundary": "filled",
+      "later_session_close_substitutes_target_price": false
+    },
+    "price_rule_fixture": {
+      "exchange": "XSTC",
+      "reference": "10000",
+      "tick_at_reference": "50",
+      "floor": "9300",
+      "ceiling": "10700",
+      "applies_to_fixture_only": true
+    }
+  },
+  "fx7": {
+    "fired_first_pass": 8,
+    "fired_including_rearm": 9,
+    "cooldown": "24h",
+    "duplicate_notification_on_repeat": false
+  },
+  "status": "blocked_pending_price_rule_integration",
+  "tests": {
+    "passed": 38,
+    "failed": 0,
+    "postgres_major": 17,
+    "seconds": "76.35"
+  }
+}
