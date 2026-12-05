@@ -1,0 +1,134 @@
+{
+  "as_of": "2026-11-03",
+  "facts": [
+    {
+      "id": "nav",
+      "value": "271950000",
+      "unit": "VND",
+      "status": "ok"
+    },
+    {
+      "id": "twr",
+      "value": "-1.30",
+      "unit": "percent",
+      "status": "ok"
+    },
+    {
+      "id": "volatility",
+      "value": null,
+      "unit": "percent",
+      "status": "insufficient_data",
+      "observations": 12
+    },
+    {
+      "id": "coverage",
+      "value": null,
+      "unit": "count",
+      "status": "insufficient_data",
+      "detail": [
+        20,
+        21
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "G2-01",
+      "text": "NAV là 271.950.000 VND.",
+      "fact_ids": [
+        "nav"
+      ],
+      "pass": true
+    },
+    {
+      "id": "G2-02",
+      "text": "NAV là 271,950,000 VND.",
+      "fact_ids": [
+        "nav"
+      ],
+      "pass": true
+    },
+    {
+      "id": "G2-03",
+      "text": "NAV là 271.950.001 VND.",
+      "fact_ids": [
+        "nav"
+      ],
+      "pass": false
+    },
+    {
+      "id": "G2-04",
+      "text": "NAV là 271.950.000 VND.",
+      "fact_ids": [],
+      "pass": false
+    },
+    {
+      "id": "G2-05",
+      "text": "TWR là -1,30%.",
+      "fact_ids": [
+        "twr"
+      ],
+      "pass": true
+    },
+    {
+      "id": "G2-06",
+      "text": "TWR là 1,30%.",
+      "fact_ids": [
+        "twr"
+      ],
+      "pass": false
+    },
+    {
+      "id": "G2-07",
+      "text": "Có 12 quan sát.",
+      "fact_ids": [
+        "volatility"
+      ],
+      "pass": true,
+      "xfail": "V3S4b-G2-COUNT: chưa đọc observations"
+    },
+    {
+      "id": "G2-08",
+      "text": "Có 20 phiên trùng.",
+      "fact_ids": [
+        "coverage"
+      ],
+      "pass": true,
+      "xfail": "V3S4b-G2-COUNT: chưa đọc detail"
+    },
+    {
+      "id": "G2-09",
+      "text": "Có 21 phiên trùng.",
+      "fact_ids": [
+        "coverage"
+      ],
+      "pass": false
+    },
+    {
+      "id": "G2-10",
+      "text": "Ngày chốt là 2026-11-03.",
+      "fact_ids": [],
+      "pass": true
+    },
+    {
+      "id": "G2-11",
+      "text": "Ngày chốt là 2026-11-04.",
+      "fact_ids": [],
+      "pass": false
+    },
+    {
+      "id": "G2-12",
+      "text": "Tin được đăng 2026-11-02.",
+      "fact_ids": [],
+      "pass": true,
+      "published_at": "2026-11-02"
+    },
+    {
+      "id": "G2-13",
+      "text": "Dẫn ngày 2026-11-01.",
+      "fact_ids": [],
+      "pass": false,
+      "published_at": "2026-11-02"
+    }
+  ]
+}
