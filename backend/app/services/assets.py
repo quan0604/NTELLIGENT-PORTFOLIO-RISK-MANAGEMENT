@@ -50,11 +50,21 @@ class AmbiguousSymbol(LookupError):
         self.candidates = candidates
 
 
+# Chỉ số tham chiếu (asset_type = index) không cho phép giao dịch (kiến trúc v2, bảng assets).
+TRADABLE = Asset.asset_type != "index"
+
+
+def is_tradable(asset: Asset | None) -> bool:
+    return asset is not None and asset.is_active and asset.asset_type != "index"
+
+
 def find_active_asset_by_symbol(db: Session, symbol: str) -> Asset | None:
-    """Tra một tài sản đang hoạt động theo mã. None nếu không có; AmbiguousSymbol nếu trùng ở nhiều sàn."""
+    """Tra một tài sản giao dịch được theo mã. None nếu không có; AmbiguousSymbol nếu trùng ở nhiều sàn."""
     rows = list(
         db.scalars(
-            select(Asset).where(Asset.symbol == symbol, Asset.is_active.is_(True)).order_by(Asset.exchange, Asset.id)
+            select(Asset)
+            .where(Asset.symbol == symbol, Asset.is_active.is_(True), TRADABLE)
+            .order_by(Asset.exchange, Asset.id)
         )
     )
     if len(rows) > 1:

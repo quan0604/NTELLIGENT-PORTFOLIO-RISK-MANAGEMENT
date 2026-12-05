@@ -8479,7 +8479,8 @@ components:
           - string
           - 'null'
           description: '`invalid_lot_size` cho ca sai lô đã được duyệt: quantity giữ nguyên (ví dụ
-            150 với lô 100) và không được làm tròn thành 100 hay 200. Các giá trị khác giữ theo hợp
+            150 với lô 100) và không được làm tròn thành 100 hay 200. `unknown_asset` khi khớp lệnh gặp
+            lệnh chờ trỏ tới chỉ số tham chiếu (`asset_type=index`). Các giá trị khác giữ theo hợp
             đồng hiện hành.'
         transaction_id:
           type:
