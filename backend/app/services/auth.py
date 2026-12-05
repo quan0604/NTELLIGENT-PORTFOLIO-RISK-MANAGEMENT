@@ -325,12 +325,15 @@ def login(
     # cấp phiên dựa trên lần verify cũ: vô hiệu hóa đi cùng nhánh bộ đếm như trước khi băm; đổi mật
     # khẩu thì tính là sai mật khẩu.
     if not user.is_active:
+        # Nhả khóa hàng người dùng trước khi lấy khóa bộ đếm. Đường vô hiệu hóa từ đầu khóa login_attempts
+        # rồi mới chạm hàng users (khóa ngoại của audit_logs), nên giữ khóa users ở đây sẽ khóa chéo.
+        db.rollback()
         _tracked_login_attempt(
             db,
             settings=settings,
             email_normalized=email_normalized,
             now=now,
-            actor_user_id=user.id,
+            actor_user_id=user_id,
             failure_reason="inactive",
             ip_address=ip_address,
             request_id=request_id,
