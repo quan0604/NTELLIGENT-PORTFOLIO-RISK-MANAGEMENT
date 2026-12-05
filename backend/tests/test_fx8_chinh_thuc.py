@@ -52,12 +52,15 @@ def matrix():
         )
 
 
-def record(matrix, case, actual, expected):
-    matrix.append({
+def record(matrix, case, actual, expected, *, published_output=None):
+    row = {
         "id": case["id"], "group": case.get("group"), "expected": expected, "actual": actual,
         "status": "PASS" if actual == expected else ("XFAIL" if case.get("xfail") else "FAIL"),
         "work_item": case.get("xfail"),
-    })
+    }
+    if published_output is not None:
+        row["published_output"] = published_output
+    matrix.append(row)
     assert actual == expected
 
 
@@ -84,7 +87,7 @@ def test_fx8_official_scenarios(case, matrix):
         )
         accepted = news_batch._accept(json.dumps(output.output, ensure_ascii=False), row)
         record(matrix, case, {"schema": schema_ok, "accepted": accepted is not None},
-               {"schema": True, **case["expected"]})
+               {"schema": True, **case["expected"]}, published_output={"summary": accepted})
     else:
         parsed = ai_guard.parse_provider_output(output.output)
         assert parsed is not None and output.stop_reason == "end_turn"
@@ -94,7 +97,11 @@ def test_fx8_official_scenarios(case, matrix):
             "schema": True, "headline_ok": report.headline_ok, "kept": len(report.kept),
             "blocked_recommendation": report.blocked_recommendation,
             "blocked_unsourced": report.blocked_unsourced, "blocked_instruction": report.blocked_instruction,
-        }, {"schema": True, "headline_ok": True, **case["expected"]})
+        }, {"schema": True, "headline_ok": True, **case["expected"]}, published_output={
+            "headline": parsed.headline if report.headline_ok else None,
+            "statements": report.kept,
+            "data_gaps": report.gaps_kept,
+        })
 
 
 @pytest.mark.parametrize("case", [parameter(item) for item in G1["must_block"] + G1["must_keep"]])
