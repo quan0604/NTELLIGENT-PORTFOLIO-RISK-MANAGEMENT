@@ -4,7 +4,9 @@
 - Người kiểm: QA độc lập, phiên riêng, không phải tác giả, không viết mã hay test của PR.
 - Thời gian kiểm: 2026-12-05, từ 03:30 UTC đến 05:45 UTC (10:30–12:45 giờ UTC+7).
 
-## 1. Kết luận
+> **Cập nhật lượt 2 (SHA `aeeeddc284656d65586596506002b295d4a62a55`):** verdict hiện hành là PASS cho Q1–Q8 đo trong phiếu; xem mục 9. Các mục 1–8 giữ nguyên kết quả lượt 1 (SHA `de8e27e`, FAIL ở Q6).
+
+## 1. Kết luận lượt 1 (SHA `de8e27e`, giữ nguyên)
 
 **FAIL**, do một tiêu chí: **Q6**. Bảy tiêu chí còn lại (Q1–Q5, Q7, Q8) đạt.
 
@@ -151,3 +153,47 @@ uv run --locked pytest -p no:cacheprovider --basetemp=<thư mục tạm mới> -
 Q2–Q4 và Q6 dùng mutation tạm trên `app/services/auth.py`, `app/api/v1/auth.py` hoặc tệp test lấy từ `597c658`, mỗi lần đều khôi phục bằng `git checkout`. Q5: 30 lượt với plugin affinity `0x3` ngoài repo.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+## 9. Lượt 2 · SHA `aeeeddc284656d65586596506002b295d4a62a55` (sau khi TV2 sửa Q6)
+
+**Kết luận lượt 2: PASS** cho Q1–Q8 đo trong phiếu. Q6 đạt trên T1b: hai kịch bản treo đã kết thúc trong thời gian chặn thay vì treo. Phần giới hạn còn lại được ghi ở mục CHƯA KIỂM.
+
+### 9.1 Định danh
+
+- Head PR #58 khi kiểm: `aeeeddc284656d65586596506002b295d4a62a55` (khớp SHA đóng băng của lượt 2), tree `08a7c0ebc186862d228dd5d431219046610b087a`, nền `597c658fce917b080091957a9feeed83fe755a67`.
+- Diff so với `de8e27e`: chỉ `backend/tests/test_login_concurrency_pg.py` (+46 / −19). `pyproject.toml` và `uv.lock` không đổi.
+- Giờ kiểm lượt 2: từ 06:18 UTC (baseline) đến 06:58 UTC (kết thúc Q5), Q7 ngay sau đó.
+- Môi trường: PostgreSQL 17.12 riêng, container `iprm-qa-v2s1a2-pg17`, cổng `127.0.0.1:55610`. Cổng 55600 đang được một phiên QA khác dùng nên không dùng chung. Mỗi lượt pytest một DB mới. Tác giả báo đang chạy pytest đầy đủ trên cùng máy; QA không xác minh thời điểm chồng lấn với Q5.
+
+### 9.2 Bảng kết quả lượt 2
+
+| Tiêu chí | Cách đo | Kết quả | Verdict |
+|---|---|---|---|
+| Q1 | diff; grep `skip/xfail/rerun`; hằng số; baseline | Baseline 13 passed. Assertion `{401: 5, 429: 15}`, `BURST` 20, `HASH_LIMIT` 2, pool 1 không đổi. Không có skip/xfail/rerun. `pool_timeout` của ca loạt = `DB_POOL_TIMEOUT_SECONDS` (10 s) | PASS |
+| Q2 | T1a trên `auth.py` của `60343686^1` | 5 failed: 4 ca lúc băm thread giữ 1 kết nối, pool đang mượn 1; `locked` đỏ vì không có lần băm nào (`seen = []`) | PASS |
+| Q3 | Thêm `select 1` trước `login_slot` | 3 failed: `arrived 20, hashing 2`, đang mượn 18, `{429: 15, 401: 5}` | PASS |
+| Q4 | Một commit chậm 1,3 s, chỉ trong `login()` của ca burst | Ca cũ trên `origin/main`: 3 failed, mỗi ca `{429: 14, 401: 5, 500: 1}`. Ca mới: 3 passed. `fired=1` cho mỗi ca | PASS |
+| Q5 | 30 lượt liên tiếp, pytest ghim 2 CPU bằng affinity `0x3` | 30/30 rc=0, 13 passed mỗi lượt, 0 lỗi; affinity `0x3` cả 30 lượt; 06:24:39 → 06:58:21 UTC; thời gian pytest 29,5–59,0 s. Đo lại, không kế thừa lượt 1 | PASS |
+| Q6 | Kịch bản A: treo trước `login_slot`. Kịch bản B: treo khi đang giữ chỗ băm (mutation tạm, không commit) | A: `1 failed in 45 s`, `20 yêu cầu không trả về sau 20 s`, `arrived 0`. B: `1 failed in 45 s`, `arrived 20, hashing 0`, cùng thông điệp. Không treo | PASS |
+| Q7 | `git merge-tree --write-tree origin/tv2/v2s-c-cung-co-backend aeeeddc…` (`603bd68`) | exit 0, tree `c36c3b30b5fea1c38ec130dcc92d649d17b54ab3`. Trên cây gộp: 16 passed (13 ca PR + 3 ca `test_tv2_login_race_pg.py`) | PASS |
+| Q8 | CI run `47486363159`, mọi attempt | Attempt 1: success, 3/3 job xanh. Attempt 2: success, 3/3 job xanh. Log backend cả hai: `1850 passed, 1 skipped`, không có FAILED | PASS |
+
+### 9.3 Chi tiết Q6 lượt 2
+
+- Lệnh: `pytest -q tests/test_login_concurrency_pg.py -k "test_requests_waiting and unknown"`, có mutation tạm `import time; time.sleep(10**6)` ở một trong hai vị trí, `timeout` ngoài 240 s.
+- Kịch bản A (trước `login_slot`): tiến trình kết thúc sau 68 s wall (pytest 45,2 s), không bị giết. Thông điệp: `20 yêu cầu không trả về sau 20 s; unknown: {'arrived': 0, 'hashing': 0}, đang mượn 0`.
+- Kịch bản B (trong `login_slot`, sau khi giữ chỗ): tiến trình kết thúc sau 72 s wall (pytest 45,4 s). Thông điệp: `arrived 20, hashing 0`, cùng loại lỗi.
+- So với lượt 1 (cùng kịch bản A, SHA `de8e27e`): khi đó không kết thúc sau 150 s và 240 s (mục 4, Q6). Lượt 2 đã khắc phục đúng điểm này.
+- Lưu ý: luồng yêu cầu treo là daemon nên không chặn việc thoát tiến trình pytest; đã xác nhận bằng việc pytest thoát bình thường.
+
+### 9.4 CHƯA KIỂM (lượt 2)
+
+- Q6 cho T1a, ca loạt đăng nhập và ca giới hạn băm: không đo kịch bản treo. Tác giả tự nêu các ca này vẫn chờ không hạn nếu mã sản phẩm treo.
+- Bộ pytest đầy đủ của backend và FX-0 demo-flow: không chạy trên máy này; chỉ đọc kết quả CI (mục Q8).
+- Ca "1 skipped" trong log CI chưa xác định được là ca nào; tệp PR không có `skip`.
+- Kiểm trên container Linux với `--cpuset-cpus` như tác giả: không làm. Q5 dùng affinity Windows.
+
+### 9.5 Khuyến nghị QA (lượt 2)
+
+- Theo các tiêu chí đã chốt, PR #58 ở SHA `aeeeddc` đạt Q1–Q8. Phần giới hạn ở mục 9.4 cần Leader xác nhận chấp nhận hoặc yêu cầu TV2 xử lý tiếp trước khi merge.
+- QA không merge, không gắn tag, không sửa PR.
