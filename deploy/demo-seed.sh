@@ -18,6 +18,9 @@
 #
 # Cả bốn lệnh chạy trong container một lần của image backend, dùng DATABASE_URL của compose.
 # Chạy lần hai không lỗi và không nhân đôi dữ liệu.
+#
+# IPRM_COMPOSE_EXTRA (tùy chọn): tệp compose chồng thêm vào sau compose.yaml, đường dẫn tương đối với deploy/
+# (ví dụ compose.mail.yaml). Không đặt thì chỉ dùng compose.yaml, như trước.
 set -eu
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -73,7 +76,11 @@ if [ -z "$ADMIN_PASSWORD" ]; then
 fi
 
 compose() {
-    docker compose -p "$project" -f compose.yaml "$@"
+    if [ -n "${IPRM_COMPOSE_EXTRA:-}" ]; then
+        docker compose -p "$project" -f compose.yaml -f "$IPRM_COMPOSE_EXTRA" "$@"
+    else
+        docker compose -p "$project" -f compose.yaml "$@"
+    fi
 }
 
 echo "== Bước 1/5: nạp danh mục tài sản (project $project) =="

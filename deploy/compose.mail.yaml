@@ -1,0 +1,37 @@
+# Tệp chồng tùy chọn: hộp thư thử Mailpit cho bản demo (V2B3 · E5). Không bật thì stack không có hộp thư.
+#
+#   docker compose -p iprm-demo -f compose.yaml -f compose.mail.yaml up -d --wait
+#
+# Mailpit là máy chủ SMTP thử nghiệm: nhận thư và hiển thị trên giao diện web, không chuyển thư ra internet.
+# Giấy phép: MIT (kiểm trên https://github.com/axllent/mailpit ngày 2026-12-05).
+# Phiên bản ghim: axllent/mailpit:v1.34.1 (kiểm tra tag tồn tại trên Docker Hub ngày 2026-12-05).
+#
+# Cổng: chỉ giao diện web (8025 trong container) được publish, và chỉ trên 127.0.0.1. Cổng SMTP 1025 chỉ đi
+# trong mạng compose, nên không mở ra máy host. Đổi cổng host bằng MAILPIT_UI_PORT trong deploy/.env.
+#
+# Backend và worker gửi thư tới smtp://mailpit:1025. Nếu deploy/.env đã đặt IPRM_SMTP_URL, giá trị đó được
+# giữ nguyên thay cho mặc định của tệp này.
+
+services:
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+    networks:
+      # iprm_data: để backend và worker gửi SMTP. iprm_web: để có đường publish cổng web (mạng này không internal).
+      - iprm_data
+      - iprm_web
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+
+  backend:
+    environment:
+      IPRM_SMTP_URL: ${IPRM_SMTP_URL:-smtp://mailpit:1025}
+
+  worker:
+    environment:
+      IPRM_SMTP_URL: ${IPRM_SMTP_URL:-smtp://mailpit:1025}

@@ -38,6 +38,16 @@ AsOfQuery = Annotated[
     Query(description="Ngày chốt YYYY-MM-DD. Bỏ qua thì là phiên có giá mới nhất."),
     WithJsonSchema({"type": "string", "format": "date", "pattern": r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}),
 ]
+# calendar=union (mặc định) hoặc primary (D-T24-02). Kiểm giá trị trong service để lỗi đi theo mẫu 422 chung.
+CalendarQuery = Annotated[
+    str | None,
+    Query(description="union (mặc định): hợp các phiên của sàn đang nắm. primary: chỉ phiên của sàn chính, cần primary_exchange."),
+    WithJsonSchema({"type": "string", "enum": ["union", "primary"], "default": "union"}),
+]
+PrimaryExchangeQuery = Annotated[
+    str | None,
+    Query(description="MIC sàn chính, ví dụ XSTC. Bắt buộc khi calendar=primary (422 primary_exchange_required nếu thiếu)."),
+]
 
 
 @router.get(
@@ -46,10 +56,22 @@ AsOfQuery = Annotated[
     operation_id="getValuation",
     responses={401: UNAUTHENTICATED, 404: NOT_FOUND, 422: VALIDATION_ERROR},
 )
-def get_valuation(portfolio: OwnedPortfolio, db: DbSession, now: Now, as_of: AsOfQuery = None):
-    if analytics_v2.uses_v2_read(db, portfolio):
+def get_valuation(
+    portfolio: OwnedPortfolio,
+    db: DbSession,
+    now: Now,
+    as_of: AsOfQuery = None,
+    calendar: CalendarQuery = None,
+    primary_exchange: PrimaryExchangeQuery = None,
+):
+    if calendar == "primary" or analytics_v2.uses_v2_read(db, portfolio):
         # Đường đa tiền tệ (B1 V2): schema ValuationV2Out theo tiền cơ sở, không đi qua ValuationOut (USD).
-        return JSONResponse(analytics_v2.valuation(db, portfolio=portfolio, as_of=as_of, now=now).model_dump(mode="json"))
+        # calendar=primary luôn đi đường v2, kể cả danh mục USD thuần (đường v1 chưa nhận tham số lịch).
+        return JSONResponse(
+            analytics_v2.valuation(
+                db, portfolio=portfolio, as_of=as_of, now=now, calendar=calendar, primary_exchange=primary_exchange
+            ).model_dump(mode="json")
+        )
     return analytics_service.valuation(db, portfolio=portfolio, as_of=as_of, now=now)
 
 
@@ -65,10 +87,20 @@ def get_performance(
     now: Now,
     as_of: AsOfQuery = None,
     period: Annotated[str | None, Query(description="1M, 3M, 6M, YTD, 1Y hoặc ALL (mặc định).")] = None,
+    calendar: CalendarQuery = None,
+    primary_exchange: PrimaryExchangeQuery = None,
 ):
-    if analytics_v2.uses_v2_read(db, portfolio):
+    if calendar == "primary" or analytics_v2.uses_v2_read(db, portfolio):
         return JSONResponse(
-            analytics_v2.performance(db, portfolio=portfolio, period=period, as_of=as_of, now=now).model_dump(mode="json")
+            analytics_v2.performance(
+                db,
+                portfolio=portfolio,
+                period=period,
+                as_of=as_of,
+                now=now,
+                calendar=calendar,
+                primary_exchange=primary_exchange,
+            ).model_dump(mode="json")
         )
     return analytics_service.performance(db, portfolio=portfolio, period=period, as_of=as_of, now=now)
 

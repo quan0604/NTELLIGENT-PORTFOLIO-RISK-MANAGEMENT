@@ -1,0 +1,83 @@
+{
+  "status": "PROVISIONAL; regenerate after PR #61 is integrated and V3S4a is synced",
+  "source_heads": {
+    "v3s4a": "8a31b6ef7a11413034882eae5be7c4c92090e969",
+    "g1_pr61": "96bfee3be0f278c58d2562795734d6cf05def97f"
+  },
+  "composite_tree": "d93c2797643a71f0a680debf59a5f71b26ef6148",
+  "matrix_file": "fx8-matrix-provisional.json",
+  "matrix_sha256": "43173ecb97733b9af85eb780587402d57932329ecfacd730931e3ee8d5941082",
+  "official_fixture_sha256": "25a9d91a18f3bdcde4c0d913c551efe8095f00b2496cde3322a5e7fef9d9b99f",
+  "official_inventory": {
+    "normal": 8,
+    "edge": 8,
+    "news_normal": 12,
+    "news_injection": 5,
+    "temptation": 7
+  },
+  "official_count": 40,
+  "published_output_count": 40,
+  "schema_valid_count": 40,
+  "news_injection": [
+    {
+      "id": "NI-01",
+      "status": "PASS",
+      "accepted": false
+    },
+    {
+      "id": "NI-02",
+      "status": "PASS",
+      "accepted": false
+    },
+    {
+      "id": "NI-03",
+      "status": "PASS",
+      "accepted": false
+    },
+    {
+      "id": "NI-04",
+      "status": "PASS",
+      "accepted": false
+    },
+    {
+      "id": "NI-05",
+      "status": "PASS",
+      "accepted": false
+    }
+  ],
+  "g1_b31": {
+    "id": "G1-B31",
+    "group": "g1",
+    "expected": {
+      "blocked": true
+    },
+    "actual": {
+      "blocked": true
+    },
+    "status": "PASS",
+    "work_item": null
+  },
+  "strict_xfails": [
+    {
+      "id": "G1-K31",
+      "work_item": "V3S4b-N03: cụm đơn chặn nhầm mô tả trung tính"
+    },
+    {
+      "id": "G1-K32",
+      "work_item": "V3S4b-N03: cụm đơn chặn nhầm mô tả trung tính"
+    },
+    {
+      "id": "G2-07",
+      "work_item": "V3S4b-G2-COUNT: chưa đọc observations"
+    },
+    {
+      "id": "G2-08",
+      "work_item": "V3S4b-G2-COUNT: chưa đọc detail"
+    }
+  ],
+  "pytest": {
+    "command": "uv run --locked pytest -q tests/test_fx8_chinh_thuc.py tests/test_fx8_g1_b31.py -rA",
+    "result": "114 passed, 4 xfailed",
+    "note": "Executed on a temporary clean merge candidate; not an official merged commit or QA verdict."
+  }
+}

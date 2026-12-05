@@ -30,11 +30,12 @@ import json
 import os
 import sys
 import uuid
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app.core.clock import get_now
 from app.core.config import ConfigurationError, get_settings
@@ -45,10 +46,13 @@ from app.services import imports as import_service
 from app.db.models import User
 from app.db.session import session_factory_for
 from app.market_data.calendar import load_demo_calendar
+from app.market_data.catalog import DATA_DIR as MARKET_DATA_DIR
 from app.market_data.catalog import load_demo_catalog
 from app.market_data.service import run_csv_import
 from app.market_data.types import PriceKey
+from app.services import alerts as alerts_service
 from app.services import assets as assets_service
+from app.services import demo_benchmark_seed
 from app.services import markets as markets_service
 from app.services.auth import default_display_name, normalize_email, password_policy_details
 
@@ -185,10 +189,12 @@ def seed_markets(now_override: object | None = None) -> int:
         return 2
     try:
         with session_factory_for(url)() as db:
-            counts = markets_service.seed_market_demo(db, now=now_override or get_now())
+            now = now_override or get_now()
+            counts = markets_service.seed_market_demo(db, now=now)
             db.commit()
             templates = import_service.seed_import_templates(db)
             benchmarks = benchmark_service.seed_demo_benchmarks(db)
+            benchmark_prices = demo_benchmark_seed.seed_benchmark_prices(db, now=now)
             db.commit()
     except (SQLAlchemyError, ValueError, LookupError):
         print("Không nạp được dữ liệu thị trường demo. Kiểm tra DATABASE_URL và trạng thái PostgreSQL.", file=sys.stderr)
@@ -197,7 +203,7 @@ def seed_markets(now_override: object | None = None) -> int:
         f"Đã nạp lịch {counts['trading_calendars']} dòng, biểu phí {counts['fee_schedules']} dòng, "
         f"{counts['assets']} mã, giá {counts['price_inserted']} thêm mới, {counts['price_updated']} cập nhật, "
         f"{counts['price_unchanged']} không đổi; mẫu nhập {templates['templates']} thêm mới; "
-        f"chỉ số mô phỏng {benchmarks['benchmarks']} thêm mới."
+        f"chỉ số mô phỏng {benchmarks['benchmarks']} thêm mới, {benchmark_prices} giá chỉ số thêm mới."
     )
     return 0
 
@@ -319,20 +325,57 @@ def build_report(
     return 0 if result["status"] == "done" else 1
 
 
-def seed_demo_v2(email: str) -> int:
-    """Seed bộ v2 cho bàn giao (idempotent): tỷ giá USD/VND, danh mục VN, danh mục đa tiền, nhóm lớp giấy, quy tắc cảnh báo.
+def seed_demo_news(db: Session, *, now: datetime) -> int:
+    """Tin mô phỏng cho news_items (is_simulated = true), nạp từ market_data/data/news_demo_v2.json.
 
-    Chạy lại không nhân đôi: danh mục/nhóm/quy tắc tìm theo tên hoặc khóa nghiệp vụ; tỷ giá dùng ON CONFLICT.
+    Khóa trùng là content_sha256 (băm của source_url): chạy lại không nhân đôi. Trả về số dòng thêm mới.
+    """
+    import hashlib
+    from datetime import timedelta
+
+    from sqlalchemy.dialects.postgresql import insert as pg_insert
+
+    from app.db.models import NewsItem
+
+    payload = json.loads((MARKET_DATA_DIR / "news_demo_v2.json").read_text(encoding="utf-8"))
+    if payload.get("is_simulated") is not True:
+        raise ValueError("Tin demo phải có nhãn mô phỏng.")
+    inserted = 0
+    for item in payload["items"]:
+        url = item["source_url"]
+        stmt = pg_insert(NewsItem).values(
+            source=item["source"],
+            source_url=url,
+            published_at=now - timedelta(days=int(item["days_ago"])),
+            title=item["title"],
+            body_excerpt=item["body_excerpt"],
+            symbols=item["symbols"],
+            language=item["language"],
+            is_simulated=True,
+            content_sha256=hashlib.sha256(url.encode("utf-8")).hexdigest(),
+        ).on_conflict_do_nothing(index_elements=["content_sha256"])
+        inserted += db.execute(stmt).rowcount
+    return inserted
+
+
+def seed_demo_v2(email: str) -> int:
+    """Seed bộ v2 cho bàn giao (idempotent): tỷ giá USD/VND, mã ABC/XSTC, danh mục VN, danh mục đa tiền,
+    nhóm lớp giấy (cửa sổ theo ngày chạy), quy tắc cảnh báo in_app và email, tin mô phỏng.
+
+    Chạy lại không nhân đôi: danh mục/nhóm/quy tắc tìm theo tên hoặc khóa nghiệp vụ; tỷ giá dùng ON CONFLICT;
+    mã ABC dùng ON CONFLICT; tin dùng content_sha256. Nhóm lớp đã có thì giữ ID, chỉ đưa ngày về cửa sổ hợp lệ.
     Mã thoát: 0 thành công, 2 cấu hình/đầu vào.
     """
     import hashlib
     from datetime import UTC, datetime, timedelta
 
     from sqlalchemy import text
+    from sqlalchemy.dialects.postgresql import insert as pg_insert
 
     from app.db.models import (
         AlertRule,
         Asset,
+        NewsItem,
         PaperGroup,
         PaperGroupMember,
         Portfolio,
@@ -347,10 +390,13 @@ def seed_demo_v2(email: str) -> int:
         return 2
     factory = session_factory_for(url)
     now = datetime.now(UTC)
+    today = now.date()
     normalized = normalize_email(email)
     first_day, last_day = date(2026, 10, 12), date(2026, 10, 23)
     trade_day = date(2026, 10, 13)
     fx_rate = 25400
+    # Cửa sổ nhóm lớp theo đồng hồ của lệnh: bắt đầu 30 ngày trước, kết thúc 90 ngày sau.
+    group_start, group_end = today - timedelta(days=30), today + timedelta(days=90)
 
     with factory() as db:
         user = db.scalar(select(User).where(func.lower(User.email) == normalized))
@@ -358,6 +404,7 @@ def seed_demo_v2(email: str) -> int:
             print(f"Không tìm thấy người dùng {normalized}. Chạy create-admin trước.", file=sys.stderr)
             return 2
         user_id = user.id
+        is_admin = user.role == "admin"
 
         # Tỷ giá USD/VND cho cửa sổ demo (idempotent).
         day = first_day
@@ -368,6 +415,15 @@ def seed_demo_v2(email: str) -> int:
                 {"d": day, "r": fx_rate},
             )
             day += timedelta(days=1)
+        db.commit()
+
+        # Mã ABC trên XSTC cho bài nhập FX-4 (VND, lô 100, cổ phiếu). Chỉ thêm khi chưa có.
+        db.execute(
+            pg_insert(Asset).values(
+                symbol="ABC", name="ABC demo", asset_type="stock", currency="VND", exchange="XSTC",
+                is_active=True, lot_size=100,
+            ).on_conflict_do_nothing(constraint="uq_assets_symbol_exchange")
+        )
         db.commit()
 
         def asset_id(symbol: str) -> int | None:
@@ -430,16 +486,33 @@ def seed_demo_v2(email: str) -> int:
             {"type": "buy", "trade_date": trade_day, "asset_id": aapl, "quantity": 5, "price": 100, "currency": "USD"},
         ])
 
+        try:
+            comparison_close = demo_benchmark_seed.seed_comparison_inputs(db, msa, now=now)
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+        comparison_start = demo_benchmark_seed.DEMO_START
+        comparison, comparison_new = make_portfolio(demo_benchmark_seed.DEMO_NAME, "VND", [
+            {"type": "deposit", "trade_date": comparison_start, "amount": 100_000_000, "currency": "VND"},
+            {"type": "buy", "trade_date": comparison_start, "asset_id": msa, "quantity": 1000,
+             "price": comparison_close, "currency": "VND"},
+        ])
+        db.commit()
+
         # Nhóm lớp học (giao dịch giấy) + danh mục giấy của chủ nhóm + tiền khởi điểm (idempotent theo tên).
         group_name = "Nhóm lớp V2B5 2026"
         group = db.scalar(select(PaperGroup).where(PaperGroup.owner_user_id == user_id, PaperGroup.name == group_name))
         group_new = False
+        if group is not None and not (group.start_date < today and group.end_date >= today + timedelta(days=60)):
+            # Nhóm cũ còn ngày cố định đã qua: đưa về cửa sổ tương đối, giữ nguyên ID.
+            group.start_date, group.end_date = group_start, group_end
+            db.commit()
         if group is None:
             digest = hashlib.sha256(group_name.encode("utf-8")).hexdigest().upper()
             join_code = "".join(ch for ch in digest if ch.isalnum())[:8]
             group = PaperGroup(
                 id=uuid.uuid4(), name=group_name, owner_user_id=user_id, join_code=join_code,
-                start_cash=100_000_000, currency="VND", start_date=first_day, end_date=date(2026, 11, 30),
+                start_cash=100_000_000, currency="VND", start_date=group_start, end_date=group_end,
                 created_at=now,
             )
             db.add(group)
@@ -474,6 +547,38 @@ def seed_demo_v2(email: str) -> int:
             db.commit()
             rule_new = True
 
+        # Quy tắc cảnh báo kênh email cho MSA. Tạo qua services.alerts để đúng ràng buộc phạm vi
+        # (price_change chỉ nhận asset_id, không nhận portfolio_id). Chỉ tạo khi chưa có quy tắc email như vậy.
+        email_rule_new = False
+        email_rules = [
+            r for r in db.scalars(select(AlertRule).where(
+                AlertRule.user_id == user_id, AlertRule.kind == "price_change", AlertRule.asset_id == msa,
+            )).all()
+            if list(r.channels) == ["email"]
+        ]
+        if not email_rules:
+            try:
+                alerts_service.create_rule(
+                    db,
+                    user_id=user_id,
+                    is_admin=is_admin,
+                    body={
+                        "kind": "price_change", "asset_id": str(msa), "threshold": "5", "window_days": 1,
+                        "channels": ["email"], "cooldown_hours": 24, "enabled": True,
+                    },
+                    now=now,
+                    ip_address=None,
+                    request_id=None,
+                )
+            except ApiError as exc:
+                print(f"Không tạo được quy tắc email demo: {exc}", file=sys.stderr)
+                return 2
+            email_rule_new = True
+
+        # Tin mô phỏng (news_items), chạy lại không nhân đôi.
+        news_new = seed_demo_news(db, now=now)
+        db.commit()
+
         # Số liệu tổng hợp để đối chứng hai lần chạy.
         totals = {
             "portfolios": db.scalar(select(func.count()).select_from(Portfolio).where(Portfolio.user_id == user_id)),
@@ -481,12 +586,21 @@ def seed_demo_v2(email: str) -> int:
             "transactions_multi": db.scalar(select(func.count()).select_from(Transaction).where(Transaction.portfolio_id == multi.id)),
             "paper_groups": db.scalar(select(func.count()).select_from(PaperGroup).where(PaperGroup.owner_user_id == user_id)),
             "alert_rules": db.scalar(select(func.count()).select_from(AlertRule).where(AlertRule.user_id == user_id)),
+            "assets": db.scalar(select(func.count()).select_from(Asset)),
+            "news_items": db.scalar(select(func.count()).select_from(NewsItem)),
             "fx_usdvnd": db.execute(text("select count(*) from fx_rates where base='USD' and quote='VND'")).scalar(),
         }
         result = {
             "email": normalized,
-            "created": {"vn_portfolio": vn_new, "multi_portfolio": multi_new, "paper_group": group_new, "alert_rule": rule_new},
-            "ids": {"vn": str(vn.id), "multi": str(multi.id), "paper_group": str(group.id)},
+            "created": {
+                "vn_portfolio": vn_new, "multi_portfolio": multi_new, "benchmark_portfolio": comparison_new,
+                "paper_group": group_new, "alert_rule": rule_new, "email_alert_rule": email_rule_new,
+                "news_items": news_new,
+            },
+            "ids": {
+                "vn": str(vn.id), "multi": str(multi.id), "benchmark": str(comparison.id),
+                "paper_group": str(group.id),
+            },
             "totals": totals,
         }
     print(json.dumps(result, ensure_ascii=False, default=str))
