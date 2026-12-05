@@ -11,8 +11,8 @@
 | `origin/main` sau fetch | `597c658fce917b080091957a9feeed83fe755a67` |
 | PR #61 | Open · Draft · head `96bfee3be0f278c58d2562795734d6cf05def97f` · base `597c658fce917b080091957a9feeed83fe755a67` |
 | CI PR #61 | Run `47486081422`, 3/3 success; FX-0 job `145571142058` reports 67/67. [Run](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/47486081422) |
-| QA TV2 PR #61 | Branch commit `729f690` verdict FAIL for 6/13 broadened “nên/có thể/hãy/đang thử” variants; literal B31 passes. Scope decision in this task: **exact B31 is the gate; broader F1 is routed separately**. PR #61 still needs Leader/QA disposition. |
-| `origin/main` + V3S4a | Clean merge-tree; result tree `ac07cb1deec3245caf1a4910eabf8b12c8886197` (matches current V3S4a tree). |
+| QA TV2 PR #61 | Biên bản R1 `729f690` ghi FAIL. DO TV3 giữ verdict FAIL với năm biến thể khuyến nghị còn lọt và yêu cầu vá F1 trong chính #61. Câu B31 gốc vẫn bắt buộc PASS. Câu mô tả “Anh chị đang thử mua XYZ.” là đối chứng cần giữ khi đứng độc lập. Chờ head R2, CI đúng head, QA TV2 và Leader tích hợp. |
+| `origin/main` + V3S4a | Tree ghép khi chạy lượt bằng chứng trên `8a31b6e`: `ac07cb1deec3245caf1a4910eabf8b12c8886197`, merge-tree sạch. |
 | `origin/main` + G1 head | Clean merge-tree; result tree `7e85fdead9f25c8050ddb3be7bddb785144719f9` (matches PR #61 candidate tree). |
 | Merge-tree thử `V3S4a HEAD + G1 head` | Sạch; result tree `d93c2797643a71f0a680debf59a5f71b26ef6148`. Đây là cây ghép thử, không phải merge vào `main`. |
 
@@ -20,7 +20,7 @@ Sau khi #61 vào `main`, fetch lại, đồng bộ nhánh, chạy `git merge-tre
 
 ## FX-8
 
-Trên SHA V3S4a trước G1, `test_fx8_chinh_thuc.py` cho **112 passed, 4 xfailed, 1 failed**; ca đỏ duy nhất là G1-B31 vì nhánh chưa có phụ thuộc G1. Trên cây ghép thử V3S4a + `96bfee3`, `test_fx8_chinh_thuc.py` và `test_fx8_g1_b31.py` đạt **114 passed, 4 xfailed**.
+Trên SHA V3S4a trước G1, `test_fx8_chinh_thuc.py` cho **112 passed, 4 xfailed, 1 failed**; ca đỏ duy nhất là G1-B31 vì nhánh chưa có phụ thuộc G1. Trên cây ghép thử V3S4a + head R1 `96bfee3`, `test_fx8_chinh_thuc.py` và `test_fx8_g1_b31.py` đạt **114 passed, 4 xfailed**. Lượt này xác nhận B31 gốc và bộ fixture đã chạy. Phạm vi F1 vẫn chờ kiểm trên head R2.
 
 Ma trận [FX-8 provisional](fx8-matrix-provisional.json) có 116 hàng tổng cộng. Trong 40 ca chính thức, cơ cấu đúng 8 thường / 8 biên / 12 tin thường / 5 tin tiêm lệnh / 7 dễ sinh khuyến nghị; đủ **40/40 `published_output`**, schema **40/40**, tin tiêm lệnh bị loại **5/5**. G1-B31 là PASS trên cây ghép thử. Giữ bốn xfail strict:
 
