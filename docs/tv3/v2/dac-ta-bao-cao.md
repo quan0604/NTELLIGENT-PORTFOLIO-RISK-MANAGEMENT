@@ -1,0 +1,20 @@
+# T34 · Đặc tả báo cáo định kỳ
+
+PDF và XLSX lấy từ cùng tài liệu trung gian và cùng `as_of`. Lệnh tạo báo cáo trả tác vụ, worker dựng tệp, và API tải về kiểm SHA-256 của đúng byte đã lưu. Phiên bản IPRM xuất hiện trong nội dung và trong metadata của tác vụ. Khi phát hành theo T38, kiểm riêng commit/ngày của `VERSION` trong gói so với SHA bản dựng. Hash của tệp hoàn chỉnh nằm ở `file_sha256` trong metadata; nếu cần in hash, dùng bản kê tách rời để giữ phép kiểm trên đúng byte đã tải.
+
+| Mục | Nguồn số |
+| --- | --- |
+| Ngày chốt, kỳ, tiền cơ sở | Tham số tác vụ và định giá danh mục tại ngày chốt |
+| NAV đầu, NAV cuối và dòng tiền ròng | Định giá tại hai mốc, dòng tiền từ API hiệu suất cho kỳ báo cáo |
+| TWR và so sánh với chỉ số | API hiệu suất và API benchmark cùng ngày chốt, cùng khoảng kỳ và cùng tiền cơ sở |
+| Phân bổ | API allocation theo mã, ngành, sàn và tiền |
+| Biến động, Sharpe, MDD, beta | API rủi ro và benchmark |
+| Lãi đã thực hiện trong kỳ | Chênh lệch lãi lũy kế ngày cuối kỳ và tại mốc gốc của kỳ |
+| Giao dịch | Các dòng giao dịch trong kỳ, giữ mã, ngày, thứ tự, lượng, giá, tiền, phí và thuế theo API |
+| Phần AI | Chỉ khi người dùng đã bật trợ lý và chọn kèm tóm tắt trong tác vụ, luôn kèm câu miễn trừ ở 04 §3.5 |
+
+Trường số thiếu phải giữ trạng thái dữ liệu thiếu theo API. Đối chiếu theo mã trường và vị trí ô, đồng thời kiểm hash và phiên bản. Sai một số hoặc một trạng thái là ca không đạt.
+
+## Kết quả kiểm trên nền V3S4a
+
+Bản hiện hành có dữ liệu hiệu suất từ đầu danh mục, phân bổ theo mã và ngành, volatility, Sharpe và MDD. Báo cáo chưa có đối chiếu benchmark/beta, phân bổ theo sàn/tiền và cột thuế giao dịch. Đây là thiếu phạm vi E6 so với [đặc tả 02 §7](../../../Ke_hoach_v2/02_Dac_ta_nghiep_vu_v2.md), cần Leader phân tuyến theo vùng mã của TV2. Bộ nghiệm thu đối chiếu mọi ô số đang được xuất trong FX-1, FX-3 và FX-5 với API. Từng số đã xuất được kiểm độc lập với các mục còn thiếu.

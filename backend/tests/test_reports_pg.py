@@ -288,7 +288,7 @@ def test_build_failure_marks_job_failed_without_leaking_detail(
     new_client: Callable[..., TestClient], world: Session, vnd_portfolio: str, tmp_path: Any, drain: Callable[..., Any]
 ) -> None:
     blocker = tmp_path / "not-a-dir"
-    blocker.write_text("chặn")
+    blocker.write_text("chặn", encoding="utf-8")
     client = new_client(report_dir=str(blocker))
     login_response = login(client, EMAIL, PASSWORD_A, origin=TEST_ORIGIN)
     assert login_response.status_code == 200, login_response.text
