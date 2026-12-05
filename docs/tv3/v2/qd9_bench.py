@@ -7,7 +7,9 @@ Tải theo T18/T12-R1: 500 giao dịch × 1.260 phiên, 3 mã trên 2 sàn; chi�
 
 Quy trình: một lượt làm nóng + ít nhất 3 lượt đo tuần tự; báo mọi lượt và TRUNG VỊ (ngưỡng QĐ-9 ≤ 20 giây).
 
-    cd backend && uv run --locked python ../docs/tv3/v2/qd9_bench.py [--runs 3]
+    cd backend
+    $env:PYTHONPATH = "."
+    uv run --locked python ../docs/tv3/v2/qd9_bench.py --runs 3
 
 Ghi kết quả JSON ra --out nếu đặt. In bảng tóm tắt ra stdout.
 """
