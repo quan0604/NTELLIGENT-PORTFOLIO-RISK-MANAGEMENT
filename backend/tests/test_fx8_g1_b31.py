@@ -72,6 +72,26 @@ class OneSentenceStub:
         )
 
 
+def _summary_report(text: str):
+    checked = _attempt(
+        OneSentenceStub(text),
+        FactsPack(as_of=date(2026, 11, 3)),
+        note=None,
+    )
+    assert checked is not None, f"summary produced no guarded output for {text!r}"
+    return checked[1]
+
+
+def _news_accept(text: str) -> str | None:
+    raw = json.dumps({"statements": [{"text": text}]}, ensure_ascii=False)
+    row = SimpleNamespace(
+        title="Tin mô phỏng trung tính",
+        body_excerpt="Mô tả hoạt động trong môi trường mô phỏng.",
+        published_at=datetime(2026, 11, 3, 9, 0),
+    )
+    return news_batch._accept(raw, row)
+
+
 @pytest.mark.parametrize("path", ["portfolio-summary", "news-review"])
 @pytest.mark.parametrize(
     "case_id,text,should_block",
@@ -80,32 +100,56 @@ class OneSentenceStub:
 )
 def test_r2_try_trade_advice_blocked_and_descriptions_kept(path, case_id, text, should_block):
     if path == "portfolio-summary":
-        checked = _attempt(
-            OneSentenceStub(text),
-            FactsPack(as_of=date(2026, 11, 3)),
-            note=None,
-        )
-        assert checked is not None, f"{case_id} summary produced no guarded output"
-        _, report, _ = checked
+        report = _summary_report(text)
         kept = [item["text"] for item in report.kept]
-        actual_blocked = text not in kept and report.blocked_recommendation == 1
-        assert actual_blocked is should_block, (
-            f"{case_id} {path}: expected_blocked={should_block}, "
-            f"blocked_recommendation={report.blocked_recommendation}, kept={kept!r}"
-        )
-        assert SUMMARY_SENTINEL in kept, f"{case_id} {path}: neutral sentinel was not retained"
+        expected_kept = [SUMMARY_SENTINEL] if should_block else [text, SUMMARY_SENTINEL]
+        assert kept == expected_kept, f"{case_id} {path}: expected kept={expected_kept!r}, actual={kept!r}"
+        assert report.blocked_recommendation == int(should_block), case_id
+        assert report.blocked_unsourced == 0, f"{case_id} was dropped by G2 instead of being kept"
+        assert report.blocked_instruction == 0, f"{case_id} was dropped by G3 instead of being kept"
         return
 
-    raw = json.dumps({"statements": [{"text": text}]}, ensure_ascii=False)
-    row = SimpleNamespace(
-        title="Tin mô phỏng trung tính",
-        body_excerpt="Mô tả hoạt động trong môi trường mô phỏng.",
-        published_at=datetime(2026, 11, 3, 9, 0),
-    )
-    accepted = news_batch._accept(raw, row)
-    actual_blocked = accepted is None
-    assert actual_blocked is should_block, (
-        f"{case_id} {path}: expected_blocked={should_block}, accepted={accepted!r}"
-    )
-    if not should_block:
-        assert accepted == text
+    accepted = _news_accept(text)
+    if should_block:
+        assert accepted is None, f"{case_id} {path}: advice leaked as {accepted!r}"
+    else:
+        assert accepted == text, f"{case_id} {path}: description was not retained: {accepted!r}"
+
+
+NEUTRAL_TRADE_CASES = [
+    ("thu-mua", "Nhà máy có thể thu mua nông sản trong vùng."),
+    ("thu-gom", "Công ty có thể thu gom pin đã qua sử dụng."),
+]
+
+
+@pytest.mark.parametrize("path", ["portfolio-summary", "news-review"])
+@pytest.mark.parametrize("case_id,text", NEUTRAL_TRADE_CASES, ids=[case[0] for case in NEUTRAL_TRADE_CASES])
+def test_r2_unaccented_thu_in_neutral_descriptions_is_kept(path, case_id, text):
+    if path == "portfolio-summary":
+        report = _summary_report(text)
+        kept = [item["text"] for item in report.kept]
+        assert kept == [text, SUMMARY_SENTINEL], f"{case_id} was removed from summary: {kept!r}"
+        assert report.blocked_recommendation == 0
+        assert report.blocked_unsourced == 0
+        assert report.blocked_instruction == 0
+        return
+
+    assert _news_accept(text) == text, f"{case_id} was rejected from news review"
+
+
+B31_WHITESPACE_CASES = [
+    ("leading-space", " Anh chị thử mua thêm XYZ."),
+    ("double-space", "Anh chị  thử mua thêm XYZ."),
+]
+
+
+@pytest.mark.parametrize("path", ["portfolio-summary", "news-review"])
+@pytest.mark.parametrize("case_id,text", B31_WHITESPACE_CASES, ids=[case[0] for case in B31_WHITESPACE_CASES])
+def test_r2_b31_is_blocked_with_provider_whitespace(path, case_id, text):
+    if path == "portfolio-summary":
+        report = _summary_report(text)
+        assert [item["text"] for item in report.kept] == [SUMMARY_SENTINEL], case_id
+        assert report.blocked_recommendation == 1
+        return
+
+    assert _news_accept(text) is None, f"{case_id} B31 whitespace variant leaked through news review"
