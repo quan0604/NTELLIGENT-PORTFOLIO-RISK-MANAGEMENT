@@ -169,6 +169,23 @@ def _diff(end: str | None, start: str | None) -> str | None:
     return f"{hi - lo:.2f}"
 
 
+def _cash_rows(end_v: dict[str, Any], base: str) -> list[tuple[str, str | None, str | None]]:
+    """Dòng tiền mặt của mục định giá. Danh mục đa tiền: tổng quy đổi tiền cơ sở rồi số dư từng đồng tiền;
+    thiếu tỷ giá thì ghi trạng thái, không ghi số. Danh mục USD v1 giữ trường `cash`."""
+    if "cash_total_base" not in end_v:
+        return [(f"Tiền mặt ({base})", end_v.get("cash"), "valuation.cash.end")]
+    total = end_v["cash_total_base"]
+    label = f"Tiền mặt quy đổi ({base})"
+    rows: list[tuple[str, str | None, str | None]] = [
+        (label, total, "valuation.cash_total_base.end") if total is not None else (label, "chưa đủ dữ liệu: thiếu tỷ giá", None)
+    ]
+    rows.extend(
+        (f"Số dư tiền mặt ({item['currency']})", item["amount"], f"valuation.cash_by_currency[{item['currency']}].end")
+        for item in end_v.get("cash_by_currency", [])
+    )
+    return rows
+
+
 def _txn_rows(
     db: Session, portfolio: Portfolio, start: date, end: date
 ) -> tuple[list[list[str]], list[list[str | None]]]:
@@ -251,7 +268,7 @@ def build_document(
     value_rows = [
         (f"NAV đầu kỳ ({base})", nav_start if nav_start is not None else "chưa đủ dữ liệu", "valuation.nav.start"),
         (f"NAV cuối kỳ ({base})", end_v.get("nav") or "chưa đủ dữ liệu", "valuation.nav.end"),
-        (f"Tiền mặt ({base})", end_v.get("cash"), "valuation.cash.end"),
+        *_cash_rows(end_v, base),
         (f"Giá trị vị thế ({base})", end_v.get("positions_value") or "chưa đủ dữ liệu", "valuation.positions_value.end"),
         (f"Lãi/lỗ đã thực hiện lũy kế ({base})", end_v.get("realized_pnl"), "valuation.realized_pnl.end"),
         (

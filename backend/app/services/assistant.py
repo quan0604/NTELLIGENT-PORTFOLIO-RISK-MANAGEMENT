@@ -210,7 +210,13 @@ def build_pack(db: Session, portfolio: Portfolio, as_of: date, period: str | Non
     if val.get("data_status") != "ok":
         pack.data_gaps.append("Dữ liệu định giá chưa đầy đủ tại ngày chốt.")
     add("nav", val.get("nav"), base)
-    add("cash", val.get("cash"), base)
+    if "cash_total_base" not in val:
+        add("cash", val.get("cash"), base)
+    elif val["cash_total_base"] is None:
+        # Danh mục đa tiền: tổng quy đổi chỉ thiếu khi một đồng tiền còn số dư không có tỷ giá.
+        pack.data_gaps.append(f"Chưa có số liệu {_LABELS['cash']} tại ngày chốt: thiếu tỷ giá.")
+    else:
+        add("cash", val["cash_total_base"], base)
     add("positions_value", val.get("positions_value"), base)
     add("realized_pnl", val.get("realized_pnl"), base)
     add("unrealized_pnl", val.get("unrealized_pnl"), base)
