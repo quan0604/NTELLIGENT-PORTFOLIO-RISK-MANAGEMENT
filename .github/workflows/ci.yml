@@ -3,7 +3,7 @@ name: ci
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'tv2/v2-goi-*']
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -187,3 +187,115 @@ jobs:
         if: always()
         working-directory: deploy
         run: docker compose -p iprm-ci -f compose.yaml down -v
+
+  demo-v2:
+    name: Demo v2 · E1–E9 (seed hai lần, hai vòng)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ADMIN_PASSWORD: ci-only-admin-password-10
+      QA_PASSWORD: ci-only-qa-password-10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tạo .env cho stack demo v2
+        working-directory: deploy
+        run: sh gen-secrets.sh
+      - name: Vòng 1 · dựng stack demo v2
+        working-directory: deploy
+        run: |
+          docker compose -p iprm-v2ci -f compose.yaml -f compose.mail.yaml build
+          docker compose -p iprm-v2ci -f compose.yaml -f compose.mail.yaml up -d --wait
+      - name: Vòng 1 · seed hai lần và so ids/totals
+        working-directory: deploy
+        shell: bash
+        run: |
+          set -euo pipefail
+          IPRM_COMPOSE_EXTRA=compose.mail.yaml sh demo-seed.sh -p iprm-v2ci admin@example.com | tee seed-vong1-lan1.log
+          IPRM_COMPOSE_EXTRA=compose.mail.yaml sh demo-seed.sh -p iprm-v2ci admin@example.com | tee seed-vong1-lan2.log
+          python3 - <<'PY'
+          import json
+          def load(path):
+              lines = [line for line in open(path, encoding="utf-8") if line.startswith('{"email"')]
+              data = json.loads(lines[-1])
+              return data["ids"], data["totals"]
+          first, second = load("seed-vong1-lan1.log"), load("seed-vong1-lan2.log")
+          assert first == second, (first, second)
+          print("ids và totals giống nhau giữa hai lần seed:", first)
+          PY
+      - name: Vòng 1 · tin cậy chứng chỉ edge, demo-flow v2, FailOnPurpose, security-v2
+        working-directory: deploy
+        shell: bash
+        run: |
+          set -euo pipefail
+          trust_dir="$(mktemp -d)"
+          trap 'rm -f "$trust_dir/demo.pem"; rmdir "$trust_dir"' EXIT
+          docker compose -p iprm-v2ci -f compose.yaml -f compose.mail.yaml cp edge:/etc/nginx/tls/cert.pem "$trust_dir/demo.pem"
+
+          # Cùng kiểu với job FX-0: chứng chỉ không tin cậy và sai tên máy phải bị từ chối khi xác thực.
+          if untrusted="$(openssl s_client -connect 127.0.0.1:8443 -servername localhost \
+              -verify_hostname localhost -verify_return_error -no-CAfile -no-CApath -no-CAstore </dev/null 2>&1)"; then
+            echo "Expected the untrusted certificate to be rejected"
+            exit 1
+          fi
+          grep -qi 'self-signed certificate' <<<"$untrusted"
+          echo "Untrusted certificate rejected"
+
+          if mismatch="$(openssl s_client -connect 127.0.0.1:8443 -servername localhost \
+              -verify_hostname iprm-v2ci.invalid -verify_return_error -CAfile "$trust_dir/demo.pem" </dev/null 2>&1)"; then
+            echo "Expected the hostname mismatch to be rejected"
+            exit 1
+          fi
+          grep -qi 'hostname mismatch' <<<"$mismatch"
+          echo "Hostname mismatch rejected"
+
+          export SSL_CERT_FILE="$trust_dir/demo.pem" SSL_CERT_DIR="$trust_dir"
+          pwsh -NoProfile -File ./demo-flow-v2.ps1 -BaseUrl https://localhost:8443 -ProjectName iprm-v2ci
+
+          set +e
+          pwsh -NoProfile -File ./demo-flow-v2.ps1 -BaseUrl https://localhost:8443 -ProjectName iprm-v2ci -FailOnPurpose
+          purpose_code=$?
+          set -e
+          test "$purpose_code" -eq 1
+          echo "FailOnPurpose thoát $purpose_code (đúng: 1)"
+
+          python3 qa/security-v2.py --help > /dev/null
+          python3 qa/security-v2.py --base-url https://localhost:8443 --project iprm-v2ci \
+            --compose-file compose.yaml --compose-file compose.mail.yaml
+      - name: Vòng 1 · dừng stack
+        if: always()
+        working-directory: deploy
+        run: docker compose -p iprm-v2ci -f compose.yaml -f compose.mail.yaml down -v
+      - name: Vòng 2 · dựng stack sạch
+        working-directory: deploy
+        run: docker compose -p iprm-v2ci -f compose.yaml -f compose.mail.yaml up -d --wait
+      - name: Vòng 2 · seed hai lần và so ids/totals
+        working-directory: deploy
+        shell: bash
+        run: |
+          set -euo pipefail
+          IPRM_COMPOSE_EXTRA=compose.mail.yaml sh demo-seed.sh -p iprm-v2ci admin@example.com | tee seed-vong2-lan1.log
+          IPRM_COMPOSE_EXTRA=compose.mail.yaml sh demo-seed.sh -p iprm-v2ci admin@example.com | tee seed-vong2-lan2.log
+          python3 - <<'PY'
+          import json
+          def load(path):
+              lines = [line for line in open(path, encoding="utf-8") if line.startswith('{"email"')]
+              data = json.loads(lines[-1])
+              return data["ids"], data["totals"]
+          first, second = load("seed-vong2-lan1.log"), load("seed-vong2-lan2.log")
+          assert first == second, (first, second)
+          print("ids và totals giống nhau giữa hai lần seed (vòng 2):", first)
+          PY
+      - name: Vòng 2 · tin cậy chứng chỉ edge và demo-flow v2
+        working-directory: deploy
+        shell: bash
+        run: |
+          set -euo pipefail
+          trust_dir="$(mktemp -d)"
+          trap 'rm -f "$trust_dir/demo.pem"; rmdir "$trust_dir"' EXIT
+          docker compose -p iprm-v2ci -f compose.yaml -f compose.mail.yaml cp edge:/etc/nginx/tls/cert.pem "$trust_dir/demo.pem"
+          SSL_CERT_FILE="$trust_dir/demo.pem" SSL_CERT_DIR="$trust_dir" \
+            pwsh -NoProfile -File ./demo-flow-v2.ps1 -BaseUrl https://localhost:8443 -ProjectName iprm-v2ci
+      - name: Vòng 2 · dừng stack
+        if: always()
+        working-directory: deploy
+        run: docker compose -p iprm-v2ci -f compose.yaml -f compose.mail.yaml down -v
