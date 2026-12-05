@@ -402,7 +402,7 @@ try {
     Test-Num "E8 xếp hạng có 2 thành viên" $items.Count "2"
     Write-Result "E8 mỗi thành viên có 1 giao dịch" (@($items | Where-Object { $_.trades -eq 1 }).Count -eq 2) "số giao dịch không khớp"
     $outsider = New-Session $outsiderEmail $password
-    $null = Invoke-Check "E8 người ngoài nhóm đọc bảng xếp hạng: 404" "GET" "/api/v1/paper-groups/$gid/leaderboard" $outsider 404
+    $null = Invoke-Check -Name "E8 người ngoài nhóm đọc bảng xếp hạng: 404" -Method "GET" -Path "/api/v1/paper-groups/$gid/leaderboard" -Who $outsider -Body $null -Expect 404
 } catch {
     Write-Result "E8 · lỗi thực thi" $false $_.Exception.Message
 }
