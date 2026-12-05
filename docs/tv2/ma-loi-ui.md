@@ -33,6 +33,7 @@ Mỗi phản hồi lỗi có `error.code` cho cả yêu cầu và `error.request
 
 - Xem trước sao kê trả 202. Lỗi từng dòng nằm trong `errors[]` của lô, ví dụ `non_trading_session`, `duplicate_external_id`. Xác nhận `all_or_nothing` khi còn lỗi dòng có thể trả 200 với `status=failed`. [Kiểm hợp đồng lỗi dòng](../../backend/tests/test_imports_contract_pg.py).
 - Lệnh giấy sai lô trả 201 với `status=rejected` và `reject_reason=invalid_lot_size`. [Kiểm lệnh sai lô](../../backend/tests/test_paper_fx6_pg.py#L148).
+- Lệnh giấy đang chờ trỏ tới chỉ số tham chiếu (đặt trước khi chặn) chuyển `status=rejected`, `reject_reason=unknown_asset` khi khớp lệnh; không sinh giao dịch. [Ca khớp lệnh](../../backend/tests/test_tv2_index_pending_order_pg.py).
 - Thiếu dữ liệu phân tích có thể trả 200 với mã trạng thái trong thân, ví dụ `data_status=missing_fx` hoặc kết quả chỉ số tham chiếu `status=insufficient_data`. [Ca thiếu tỷ giá](../../backend/tests/test_missing_fx_pg.py#L91), [ca chỉ số tham chiếu](../../backend/tests/test_benchmark_pg.py).
 
 ## Điểm cần đồng bộ tài liệu hợp đồng
