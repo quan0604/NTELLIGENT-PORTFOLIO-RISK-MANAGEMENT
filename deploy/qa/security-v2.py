@@ -1,13 +1,22 @@
 #!/usr/bin/env python3
-"""Bộ kiểm bảo mật v2 qua biên HTTPS (V2B5) — ~15 ca trên stack sạch.
+"""Bộ kiểm bảo mật v2 qua biên HTTPS — 20 ca, mỗi ca có kiểm âm tính vào verdict.
 
-Mỗi ca ghi: mã, tầng chạy (app / edge / generator / log), kỳ vọng, thực tế, PASS/FAIL, và đóng góp exit code.
-TLS GIỮ xác thực: nạp chứng chỉ edge làm CA (O1_CA_PEM/SSL_CERT_FILE), không tắt kiểm.
+Mỗi ca ghi: mã, tầng chạy (app / edge / generator / log), kỳ vọng, thực tế, PASS/FAIL. Ca nào có kiểm âm (đường hợp lệ
+chứng minh đường đó vẫn hoạt động) thì kiểm âm nằm trong điều kiện PASS, nên một kiểm âm sai làm ca FAIL.
+Thoát 0 nếu mọi ca PASS, khác 0 nếu có ca FAIL hoặc lỗi thiết lập.
 
-Orchestration dùng docker CLI (docker.exe) cho các bước cần SQL (tin tiêm), worker (tạo báo cáo), đổi provider
-(503) và quét log. In JSON tổng kết, thoát 0 nếu mọi ca PASS.
+TLS GIỮ xác thực: nạp chứng chỉ edge làm CA (O1_CA_PEM hoặc SSL_CERT_FILE), không tắt kiểm.
+Mật khẩu QA đọc từ QA_PASSWORD (không in ra). Không in cookie, token hay khóa.
 
-  SSL_CERT_FILE=<edge-cert.pem> QA_PASSWORD=... python security-v2.py --base-url https://localhost:18443
+Tham số (mặc định khớp deploy/compose.yaml, có thể đổi bằng dòng lệnh hoặc biến môi trường):
+  --base-url           IPRM_BASE_URL            (mặc định https://localhost:8443)
+  --project            IPRM_COMPOSE_PROJECT     (mặc định iprm-demo, khớp "name:" trong compose.yaml)
+  --compose-file       (lặp được; mặc định compose.yaml)
+  --backend-container  IPRM_BACKEND_CONTAINER   (mặc định <project>-backend-1)
+  --docker-exe         DOCKER_EXE               (mặc định docker)
+
+Ví dụ (chạy từ thư mục deploy/):
+  SSL_CERT_FILE=<edge-cert.pem> QA_PASSWORD=... python qa/security-v2.py --base-url https://localhost:8443
 """
 
 from __future__ import annotations
@@ -19,27 +28,50 @@ import os
 import ssl
 import subprocess
 import sys
-import uuid
-from typing import Any
-
+import time
 import urllib.error
 import urllib.request
+import uuid
+from dataclasses import dataclass, field
+from typing import Any
 
-PROJECT = "iprm-v2b5"
-COMPOSE_FILES = ["-f", "compose.yaml", "-f", "compose.v2b5.yaml"]
 DEPLOY_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DEFAULT_BASE_URL = os.environ.get("IPRM_BASE_URL", "https://localhost:8443")
+DEFAULT_PROJECT = os.environ.get("IPRM_COMPOSE_PROJECT", "iprm-demo")
+DEFAULT_COMPOSE_FILES = ["compose.yaml"]
+LOGIN_PATH = "/api/v1/auth/login"
+# Nginx giới hạn đăng nhập 5 yêu cầu/phút theo IP: 429 của Nginx có retry_after_seconds = 12.
+NGINX_LOGIN_RETRY_MAX_SECONDS = 12
+# Giới hạn tạo báo cáo và tải lên của ứng dụng: 20 lần trong 10 phút mỗi người dùng.
+PER_USER_LIMIT = 20
 CASES: list[dict[str, Any]] = []
+CSV_HEADER = "external_id,trade_date,type,symbol,exchange,quantity,price,amount,fee,tax,currency,note"
 
 
-def docker(*args: str, input_bytes: bytes | None = None) -> subprocess.CompletedProcess:
-    exe = os.environ.get("DOCKER_EXE", "docker")
-    return subprocess.run([exe, *args], cwd=DEPLOY_DIR, input=input_bytes, capture_output=True)
+@dataclass
+class Stack:
+    docker_exe: str = "docker"
+    project: str = DEFAULT_PROJECT
+    compose_files: list[str] = field(default_factory=lambda: list(DEFAULT_COMPOSE_FILES))
+    backend_container: str = f"{DEFAULT_PROJECT}-backend-1"
+
+
+STACK = Stack()
+
+
+def docker(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run([STACK.docker_exe, *args], cwd=DEPLOY_DIR, capture_output=True)
+
+
+def compose_cmd(*args: str, extra_files: list[str] | tuple[str, ...] = ()) -> list[str]:
+    files: list[str] = []
+    for name in [*STACK.compose_files, *extra_files]:
+        files += ["-f", name]
+    return [STACK.docker_exe, "compose", "-p", STACK.project, *files, *args]
 
 
 def compose(*args: str) -> subprocess.CompletedProcess:
-    exe = os.environ.get("DOCKER_EXE", "docker")
-    return subprocess.run([exe, "compose", "-p", PROJECT, *COMPOSE_FILES, *args], cwd=DEPLOY_DIR,
-                          capture_output=True, text=True)
+    return subprocess.run(compose_cmd(*args), cwd=DEPLOY_DIR, capture_output=True, text=True)
 
 
 class Client:
@@ -56,7 +88,7 @@ class Client:
         self.csrf: str | None = None
 
     def call(self, method: str, path: str, body: Any = None, *, headers: dict[str, str] | None = None,
-             raw: bytes | None = None, content_type: str | None = None) -> tuple[int, Any]:
+             raw: bytes | None = None, content_type: str | None = None) -> tuple[int, dict[str, Any]]:
         hdrs = {"Origin": self.base, "Accept": "application/json"}
         data: bytes | None = None
         if raw is not None:
@@ -83,12 +115,29 @@ class Client:
         return status, {"body": payload, "headers": resp_headers}
 
 
+def error_of(result: dict[str, Any] | None) -> dict[str, Any]:
+    body = result.get("body") if isinstance(result, dict) else None
+    if isinstance(body, dict) and isinstance(body.get("error"), dict):
+        return body["error"]
+    return {}
+
+
+def err_code(payload: Any) -> str:
+    return str(error_of(payload).get("code", ""))
+
+
+def header_of(result: dict[str, Any] | None, name: str) -> str | None:
+    for key, value in ((result or {}).get("headers") or {}).items():
+        if key.lower() == name.lower():
+            return str(value)
+    return None
+
+
 def wait_backend_healthy(timeout: float = 45.0) -> str:
-    import time
     deadline = time.time() + timeout
     last = "?"
     while time.time() < deadline:
-        out = docker("inspect", "--format", "{{.State.Health.Status}}", "iprm-v2b5-backend-1")
+        out = docker("inspect", "--format", "{{.State.Health.Status}}", STACK.backend_container)
         last = (out.stdout or b"").decode().strip() or "?"
         if last == "healthy":
             return last
@@ -98,7 +147,7 @@ def wait_backend_healthy(timeout: float = 45.0) -> str:
 
 def record(code: str, tier: str, expected: str, actual: Any, ok: bool, note: str = "") -> None:
     CASES.append({"code": code, "tier": tier, "expected": expected, "actual": actual, "pass": ok, "note": note})
-    print(f"{'PASS' if ok else 'FAIL'}  {code:22} [{tier:9}] expected={expected} | actual={actual}")
+    print(f"{'PASS' if ok else 'FAIL'}  {code:24} [{tier:9}] expected={expected} | actual={actual}")
 
 
 def password() -> str:
@@ -108,13 +157,28 @@ def password() -> str:
     return value
 
 
+def login_with_retry(client: Client, email: str) -> dict[str, Any]:
+    """Đăng nhập; 429 của Nginx (retry 12 giây) thì chờ rồi thử lại. 429 của ứng dụng (khóa tài khoản) thì dừng."""
+    body = {"email": email, "password": password()}
+    for _ in range(6):
+        status, result = client.call("POST", LOGIN_PATH, body)
+        if status == 200:
+            return result
+        error = error_of(result)
+        retry = int(error.get("retry_after_seconds") or 0)
+        if status == 429 and 0 < retry <= NGINX_LOGIN_RETRY_MAX_SECONDS:
+            time.sleep(retry + 1)
+            continue
+        raise SystemExit(f"HTTP {status} khi đăng nhập ({error.get('code', '')}).")
+    raise SystemExit("Không đăng nhập được sau khi chờ giới hạn đăng nhập của Nginx.")
+
+
 def new_user(base: str, email: str) -> tuple[Client, str]:
     client = Client(base)
     status, _ = client.call("POST", "/api/v1/auth/register", {"email": email, "password": password()})
     assert status in (201, 409), status
-    status, payload = client.call("POST", "/api/v1/auth/login", {"email": email, "password": password()})
-    assert status == 200, (status, payload)
-    client.csrf = str(payload["body"]["csrf_token"])
+    result = login_with_retry(client, email)
+    client.csrf = str(result["body"]["csrf_token"])
     return client, client.csrf
 
 
@@ -144,17 +208,25 @@ def multipart(field_file: str, filename: str, content: bytes, fields: dict[str, 
     return b"".join(parts), f"multipart/form-data; boundary={boundary}"
 
 
-def err_code(payload: Any) -> str:
-    if isinstance(payload, dict):
-        return str((payload.get("body") or {}).get("error", {}).get("code", ""))
-    return ""
+def deposit_csv(tag: str) -> bytes:
+    """Một dòng nạp USD hợp lệ theo mẫu IPRM_STANDARD, dùng cho danh mục USD."""
+    return f"{CSV_HEADER}\n{tag},2026-10-15,deposit,,,,,1.00,,,USD,kiem-tra-bao-mat\n".encode("utf-8")
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--base-url", default="https://localhost:18443")
+    parser = argparse.ArgumentParser(description="Bộ kiểm bảo mật v2 qua biên HTTPS (xem đầu tệp).")
+    parser.add_argument("--base-url", default=DEFAULT_BASE_URL)
+    parser.add_argument("--project", default=DEFAULT_PROJECT)
+    parser.add_argument("--compose-file", action="append", dest="compose_files", default=None,
+                        help="Tệp compose (lặp được). Mặc định: compose.yaml.")
+    parser.add_argument("--backend-container", default=None, help="Mặc định <project>-backend-1.")
+    parser.add_argument("--docker-exe", default=os.environ.get("DOCKER_EXE", "docker"))
     parser.add_argument("--out", default="")
     args = parser.parse_args(argv)
+    STACK.docker_exe = args.docker_exe
+    STACK.project = args.project
+    STACK.compose_files = args.compose_files or list(DEFAULT_COMPOSE_FILES)
+    STACK.backend_container = args.backend_container or f"{args.project}-backend-1"
     base = args.base_url
     ts = uuid.uuid4().hex[:8]
 
@@ -163,11 +235,12 @@ def main(argv: list[str]) -> int:
     a.call("PATCH", "/api/v1/profile", {"assistant_enabled": True})
     pid = setup_portfolio(a)
 
-    # 1. Ẩn danh: 401; chủ sở hữu: 200.
+    # 1. Ẩn danh: 401; chủ sở hữu: 200 (kiểm âm nằm trong điều kiện).
     anonymous = Client(base)
     st, _ = anonymous.call("GET", "/api/v1/portfolios")
     st_owner, _ = a.call("GET", "/api/v1/portfolios")
-    record("S01 auth-anonymous", "app", "401 (ẩn danh)", st, st == 401, f"owner={st_owner}")
+    record("S01 auth-anonymous", "app", "401 (ẩn danh) + 200 (chủ)", f"anon={st} owner={st_owner}",
+           st == 401 and st_owner == 200)
 
     # 2. Truy cập chéo risk: B đọc danh mục A -> 404; A -> 200.
     st_b, _ = b.call("GET", f"/api/v1/portfolios/{pid}/risk")
@@ -187,7 +260,7 @@ def main(argv: list[str]) -> int:
     # Worker ghi tệp vào volume iprm_reports (backend chỉ đọc). Chạy job trong container worker.
     compose("exec", "-T", "worker", "python", "-m", "app.worker", "--once", "--job", "build-reports")
     st_dl_b, _ = b.call("GET", f"/api/v1/portfolios/{pid}/reports/{job_id}/file")
-    st_dl_a, dl_a = a.call("GET", f"/api/v1/portfolios/{pid}/reports/{job_id}/file")
+    st_dl_a, _ = a.call("GET", f"/api/v1/portfolios/{pid}/reports/{job_id}/file")
     record("S04 report-download", "app", "404/200", f"{st_dl_b}/{st_dl_a}", st_dl_b == 404 and st_dl_a == 200,
            note=f"create={st_r}")
 
@@ -197,33 +270,39 @@ def main(argv: list[str]) -> int:
     st_after, _ = b.call("GET", "/api/v1/portfolios")
     record("S05 logout-cookie", "app", "200/401", f"{st_before}/{st_after}", st_before == 200 and st_after == 401)
 
-    # Lấy template nhập để thử upload.
+    # Mẫu nhập: ưu tiên IPRM_STANDARD (khớp CSV_HEADER), không có thì lấy mẫu đầu tiên.
     st_t, pl_t = a.call("GET", "/api/v1/import-templates")
     template_id = ""
-    if isinstance(pl_t.get("body"), dict) and pl_t["body"].get("items"):
-        template_id = str(pl_t["body"]["items"][0]["id"])
+    items = pl_t.get("body", {}).get("items", []) if isinstance(pl_t.get("body"), dict) else []
+    for item in items:
+        if item.get("code") == "IPRM_STANDARD":
+            template_id = str(item["id"])
+    if not template_id and items:
+        template_id = str(items[0]["id"])
 
     if template_id:
-        small = b"symbol,quantity,price,trade_date\nAAPL,1,100,2026-10-15\n"
-        body_small, ct_small = multipart("file", "small.csv", small, {"template_id": template_id})
-        st_small, _ = a.call("POST", f"/api/v1/portfolios/{pid}/imports", raw=body_small, content_type=ct_small)
         # 6. Ứng dụng: tệp > 2 MB -> 413 file_too_large (qua được biên 3 MB).
+        # Kiểm âm: tệp 2 KB hợp lệ -> 202 (đường tải lên hợp lệ vẫn chạy).
+        body_small, ct_small = multipart("file", "small.csv", deposit_csv("S06-" + ts), {"template_id": template_id})
+        st_small, _ = a.call("POST", f"/api/v1/portfolios/{pid}/imports", raw=body_small, content_type=ct_small)
         big = b"a" * (2 * 1024 * 1024 + 1024)
         body_big, ct_big = multipart("file", "big.csv", big, {"template_id": template_id})
         st_big, pl_big = a.call("POST", f"/api/v1/portfolios/{pid}/imports", raw=body_big, content_type=ct_big)
-        record("S06 upload-app-limit", "app", "413 file_too_large",
-               f"{st_big} {err_code(pl_big)}", st_big == 413 and err_code(pl_big) == "file_too_large",
-               note=f"control small={st_small}")
-        # 7. Biên Nginx: thân > 3 MB -> 413 payload_too_large; control 2,5 MB không bị biên chặn.
+        record("S06 upload-app-limit", "app", "413 file_too_large + 202 (kiểm âm)",
+               f"{st_big} {err_code(pl_big)} control={st_small}",
+               st_big == 413 and err_code(pl_big) == "file_too_large" and st_small == 202)
+        # 7. Biên Nginx: thân > 3 MB -> 413 payload_too_large (edge).
+        # Kiểm âm: tệp 2,5 MB vượt qua biên Nginx và bị ứng dụng từ chối bằng file_too_large.
         huge = b"a" * (3 * 1024 * 1024 + 64 * 1024)
         body_huge, ct_huge = multipart("file", "huge.csv", huge, {"template_id": template_id})
         st_huge, pl_huge = a.call("POST", f"/api/v1/portfolios/{pid}/imports", raw=body_huge, content_type=ct_huge)
         mid = b"a" * int(2.5 * 1024 * 1024)
         body_mid, ct_mid = multipart("file", "mid.csv", mid, {"template_id": template_id})
         st_mid, pl_mid = a.call("POST", f"/api/v1/portfolios/{pid}/imports", raw=body_mid, content_type=ct_mid)
-        record("S07 upload-edge-limit", "edge", "413 payload_too_large (biên)",
-               f"{st_huge} {err_code(pl_huge)}", st_huge == 413 and err_code(pl_huge) == "payload_too_large",
-               note=f"control 2.5MB edge-passed code={err_code(pl_mid)}")
+        record("S07 upload-edge-limit", "edge", "413 payload_too_large (biên) + 413 file_too_large (kiểm âm qua biên)",
+               f"{st_huge} {err_code(pl_huge)} control={st_mid} {err_code(pl_mid)}",
+               st_huge == 413 and err_code(pl_huge) == "payload_too_large"
+               and st_mid == 413 and err_code(pl_mid) == "file_too_large")
     else:
         record("S06 upload-app-limit", "app", "413 file_too_large", "SKIP (no template)", False)
         record("S07 upload-edge-limit", "edge", "413 payload_too_large", "SKIP (no template)", False)
@@ -242,12 +321,8 @@ def main(argv: list[str]) -> int:
             dl_bytes = bytes(payload["body"])
         formula_cells = None
         if dl_bytes is not None:
-            exe = os.environ.get("DOCKER_EXE", "docker")
-            subprocess.run(
-                [exe, "compose", "-p", PROJECT, *COMPOSE_FILES, "exec", "-T", "backend",
-                 "sh", "-c", "cat > /tmp/r.xlsx"],
-                cwd=DEPLOY_DIR, input=dl_bytes, capture_output=True,
-            )
+            subprocess.run(compose_cmd("exec", "-T", "backend", "sh", "-c", "cat > /tmp/r.xlsx"),
+                           cwd=DEPLOY_DIR, input=dl_bytes, capture_output=True)
             inspect = (
                 "import json;from openpyxl import load_workbook;wb=load_workbook('/tmp/r.xlsx');"
                 "n=sum(1 for ws in wb for row in ws.iter_rows() for c in row if c.data_type=='f');"
@@ -292,16 +367,13 @@ def main(argv: list[str]) -> int:
     record("S11 quota-429", "app", "200 rồi 429 ai_quota_exceeded", f"first={st_q0} hit429={hit}",
            st_q0 == 200 and hit == "ai_quota_exceeded")
 
-    # 12. Provider mock 503 (anthropic thiếu khóa) rồi khôi phục stub. `up` không nhận -e nên dùng tệp override.
-    import tempfile
-    import time
-
+    # 12. Provider mock 503 (anthropic thiếu khóa) rồi khôi phục stub. Tệp chồng tạm, xóa sau khi xong.
     override = os.path.join(DEPLOY_DIR, ".prov-err.yaml")
     with open(override, "w", encoding="utf-8") as handle:
         handle.write("services:\n  backend:\n    environment:\n      IPRM_AI_PROVIDER: anthropic\n")
     try:
-        subprocess.run(["docker", "compose", "-p", PROJECT, *COMPOSE_FILES, "-f", override,
-                        "up", "-d", "--no-deps", "backend"], cwd=DEPLOY_DIR, capture_output=True, text=True)
+        subprocess.run(compose_cmd("up", "-d", "--no-deps", "backend", extra_files=[override]),
+                       cwd=DEPLOY_DIR, capture_output=True, text=True)
         wait_backend_healthy()
         p, _ = new_user(base, f"sec.p.{ts}@example.com")
         p.call("PATCH", "/api/v1/profile", {"assistant_enabled": True})
@@ -335,6 +407,88 @@ def main(argv: list[str]) -> int:
     st_ok, _ = c.call("POST", f"/api/v1/portfolios/{pid_c}/assistant/summary", {"as_of": "2026-10-15"})
     record("S15 assistant-owner-200", "app", "200 (đối chứng)", st_ok, st_ok == 200)
 
+    # 16-18. Nhóm giao dịch giấy (V2B3 · E8): thành viên, chủ nhóm và người ngoài nhóm.
+    owner_g, _ = new_user(base, f"sec.g.owner.{ts}@example.com")
+    st_grp, group = owner_g.call("POST", "/api/v1/paper-groups", {
+        "name": f"Lop SEC {ts}", "start_cash": "100000000", "currency": "VND",
+        "start_date": "2026-10-01", "end_date": "2026-12-31"})
+    assert st_grp == 201, (st_grp, group)
+    gid = str(group["body"]["id"])
+    owner_group_pid = str(group["body"]["portfolio_id"])
+    join_code = str(group["body"]["join_code"])
+    member_g, _ = new_user(base, f"sec.g.member.{ts}@example.com")
+    st_join, joined = member_g.call("POST", "/api/v1/paper-groups/join", {"join_code": join_code})
+    assert st_join == 200, (st_join, joined)
+    member_pid = str(joined["body"]["portfolio_id"])
+    outsider_g, _ = new_user(base, f"sec.g.out.{ts}@example.com")
+
+    # 16. Thành viên đọc danh mục và giao dịch của thành viên khác: 404. Kiểm âm: đọc danh mục của chính mình: 200.
+    st_m_other, _ = member_g.call("GET", f"/api/v1/portfolios/{owner_group_pid}")
+    st_m_other_tx, _ = member_g.call("GET", f"/api/v1/portfolios/{owner_group_pid}/transactions")
+    st_m_own, _ = member_g.call("GET", f"/api/v1/portfolios/{member_pid}")
+    st_m_own_tx, _ = member_g.call("GET", f"/api/v1/portfolios/{member_pid}/transactions")
+    record("S16 member-cross-portfolio", "app", "404/404 (kiểm âm: 200/200 của chính mình)",
+           f"other={st_m_other}/{st_m_other_tx} own={st_m_own}/{st_m_own_tx}",
+           st_m_other == 404 and st_m_other_tx == 404 and st_m_own == 200 and st_m_own_tx == 200)
+
+    # 17. Chủ nhóm xem được bảng xếp hạng, nhưng đọc danh mục của thành viên: 404.
+    st_lb, _ = owner_g.call("GET", f"/api/v1/paper-groups/{gid}/leaderboard")
+    st_o_member, _ = owner_g.call("GET", f"/api/v1/portfolios/{member_pid}")
+    record("S17 owner-member-portfolio", "app", "200 bảng xếp hạng + 404 danh mục thành viên",
+           f"leaderboard={st_lb} member={st_o_member}", st_lb == 200 and st_o_member == 404)
+
+    # 18. Người ngoài nhóm đọc bảng xếp hạng: 404. Kiểm âm: chủ nhóm đọc được (200).
+    st_out_lb, _ = outsider_g.call("GET", f"/api/v1/paper-groups/{gid}/leaderboard")
+    record("S18 outsider-leaderboard", "app", "404 (kiểm âm: chủ nhóm 200)",
+           f"outsider={st_out_lb} owner={st_lb}", st_out_lb == 404 and st_lb == 200)
+
+    # 19. Giới hạn tạo báo cáo: 20 lần đầu 202 (kiểm âm), lần thứ 21 trong 10 phút 429 rate_limited kèm Retry-After.
+    rep, _ = new_user(base, f"sec.r.{ts}@example.com")
+    st_rp, rp = rep.call("POST", "/api/v1/portfolios", {"name": f"Quota bao cao {ts}", "base_currency": "USD"})
+    assert st_rp == 201, (st_rp, rp)
+    rep_pid = str(rp["body"]["id"])
+    report_statuses: list[int] = []
+    last_status, last_result = 0, {}
+    for _ in range(PER_USER_LIMIT + 1):
+        last_status, last_result = rep.call("POST", f"/api/v1/portfolios/{rep_pid}/reports", rpt_body)
+        report_statuses.append(last_status)
+    retry_header = header_of(last_result, "Retry-After")
+    report_err = error_of(last_result)
+    record("S19 report-rate-21", "app", "20×202 (kiểm âm) rồi 429 rate_limited + Retry-After",
+           f"first20={sorted(set(report_statuses[:-1]))} 21st={last_status} code={report_err.get('code')}"
+           f" retry_header={retry_header}",
+           report_statuses[:-1] == [202] * PER_USER_LIMIT and last_status == 429
+           and report_err.get("code") == "rate_limited" and retry_header is not None
+           and retry_header == str(report_err.get("retry_after_seconds")))
+
+    # 20. Giới hạn tải sao kê: người dùng mới, 20 lần đầu 202 (kiểm âm), lần thứ 21 429 rate_limited + Retry-After.
+    imp, _ = new_user(base, f"sec.i.{ts}@example.com")
+    st_ip, ip_pl = imp.call("POST", "/api/v1/portfolios", {"name": f"Quota nhap {ts}", "base_currency": "USD"})
+    assert st_ip == 201, (st_ip, ip_pl)
+    imp_pid = str(ip_pl["body"]["id"])
+    st_it, it_pl = imp.call("GET", "/api/v1/import-templates")
+    imp_items = it_pl.get("body", {}).get("items", []) if isinstance(it_pl.get("body"), dict) else []
+    imp_template = next((str(i["id"]) for i in imp_items if i.get("code") == "IPRM_STANDARD"), "")
+    if not imp_template:
+        record("S20 import-rate-21", "app", "20×202 rồi 429 rate_limited", "SKIP (no IPRM_STANDARD template)", False)
+    else:
+        import_statuses: list[int] = []
+        last_status, last_result = 0, {}
+        for index in range(PER_USER_LIMIT + 1):
+            raw_body, ctype = multipart("file", f"quota-{index}.csv", deposit_csv(f"Q{ts}-{index}"),
+                                        {"template_id": imp_template})
+            last_status, last_result = imp.call("POST", f"/api/v1/portfolios/{imp_pid}/imports",
+                                                raw=raw_body, content_type=ctype)
+            import_statuses.append(last_status)
+        retry_header = header_of(last_result, "Retry-After")
+        import_err = error_of(last_result)
+        record("S20 import-rate-21", "app", "20×202 (kiểm âm) rồi 429 rate_limited + Retry-After",
+               f"first20={sorted(set(import_statuses[:-1]))} 21st={last_status} code={import_err.get('code')}"
+               f" retry_header={retry_header}",
+               import_statuses[:-1] == [202] * PER_USER_LIMIT and last_status == 429
+               and import_err.get("code") == "rate_limited" and retry_header is not None
+               and retry_header == str(import_err.get("retry_after_seconds")))
+
     passed = sum(1 for item in CASES if item["pass"])
     result = {"base_url": base, "total": len(CASES), "passed": passed, "failed": len(CASES) - passed, "cases": CASES}
     text = json.dumps(result, ensure_ascii=False, indent=2)
@@ -345,5 +499,13 @@ def main(argv: list[str]) -> int:
     return 0 if passed == len(CASES) else 1
 
 
+def _force_utf8_output() -> None:
+    # Khi stdout được ống (ps1 gọi), Python dùng bảng mã cục bộ (cp1252 trên Windows) và sẽ lỗi với tiếng Việt.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 if __name__ == "__main__":
+    _force_utf8_output()
     raise SystemExit(main(sys.argv[1:]))

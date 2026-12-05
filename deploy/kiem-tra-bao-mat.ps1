@@ -1,9 +1,11 @@
-﻿# Kịch bản kiểm bảo mật chạy lại được qua biên HTTPS (T17-IMP-2, mục 7).
+﻿# Kịch bản kiểm bảo mật chạy lại được qua biên HTTPS (T17-IMP-2, mục 7) gồm hai phần:
+#   v1: bảy ca cố định dưới đây;
+#   v2: deploy\qa\security-v2.py (cần Python 3 trên máy chạy), 20 ca, mỗi ca có kiểm âm.
 #
 #   .\kiem-tra-bao-mat.ps1
-#   .\kiem-tra-bao-mat.ps1 -BaseUrl https://localhost:9443
+#   .\kiem-tra-bao-mat.ps1 -BaseUrl https://localhost:9443 -CaPem C:\duong-dan\edge-cert.pem
 #
-# Bảy ca, mỗi ca có kiểm âm (phải phân biệt được với trường hợp bị chặn):
+# Bảy ca v1, mỗi ca có kiểm âm (phải phân biệt được với trường hợp bị chặn):
 #   (a) Dùng lại cookie sau khi đăng xuất phải nhận 401. Kiểm âm: cùng cookie trước khi đăng xuất nhận 200.
 #   (b) Người dùng B đọc danh mục của A phải nhận 404. Kiểm âm: A đọc danh mục của mình nhận 200.
 #   (c) POST thiếu X-CSRF-Token phải nhận 403. Kiểm âm: cùng yêu cầu có CSRF nhận 201.
@@ -13,16 +15,27 @@
 #   (f) Người dùng khác gọi GET /risk của danh mục không phải của mình nhận 404. Kiểm âm: chủ danh mục nhận 200.
 #   (g) Người dùng thường gọi GET /admin/users nhận 403. Kiểm âm: quản trị viên nhận 200.
 #
-# In PASS/FAIL từng bước, thoát khác 0 nếu có bước FAIL. Không in cookie hay mật khẩu.
-# Chạy được với Windows PowerShell 5.1. Ghi chú: giới hạn đăng nhập của Nginx tính theo IP mà Nginx thấy.
-# Dưới Docker Desktop/WSL, địa chỉ này là cổng bridge, nên mọi lần chạy từ máy host dùng chung một "bucket";
-# kịch bản chờ bucket nạp lại trước ca (d) và trước lần đăng nhập quản trị để chạy lại được.
-# Ca (g) cần tài khoản quản trị do demo-seed tạo: đặt ADMIN_PASSWORD (và tùy chọn -AdminEmail).
+# In PASS/FAIL từng bước. Thoát khác 0 nếu có bước FAIL ở v1 HOẶC ở v2 (security-v2.py).
+# Không in cookie, mật khẩu hay token.
+# Chạy được với Windows PowerShell 5.1 và pwsh (pwsh bỏ qua kiểm chứng chỉ bằng -SkipCertificateCheck).
+#
+# Ghi chú: giới hạn đăng nhập của Nginx tính theo IP mà Nginx thấy. Dưới Docker Desktop/WSL, địa chỉ này là cổng
+# bridge, nên mọi lần chạy từ máy host dùng chung một "bucket"; kịch bản chờ bucket nạp lại trước ca (d) và trước
+# lần đăng nhập quản trị để chạy lại được.
+#
+# Đầu vào:
+#   -AdminPassword / ADMIN_PASSWORD: ca (g) cần tài khoản quản trị do demo-seed tạo.
+#   -QaPassword / QA_PASSWORD: mật khẩu cho phần v2 (không có thì phần v2 báo FAIL).
+#   -CaPem / SSL_CERT_FILE: chứng chỉ edge (tự ký) để Python tin cậy; TLS của phần v2 vẫn được kiểm.
+#   -Python: đường dẫn python.exe (mặc định tự tìm python, rồi py -3).
 
 param(
     [string]$BaseUrl = "https://localhost:8443",
     [string]$AdminEmail = "admin@example.com",
-    [string]$AdminPassword = $env:ADMIN_PASSWORD
+    [string]$AdminPassword = $env:ADMIN_PASSWORD,
+    [string]$QaPassword = $env:QA_PASSWORD,
+    [string]$CaPem = "",
+    [string]$Python = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -62,6 +75,10 @@ function Invoke-Http([string]$Method, [string]$Path, [object]$Body, [hashtable]$
         UseBasicParsing = $true
         ErrorAction     = "Stop"
     }
+    if ($PSVersionTable.PSEdition -eq "Core") {
+        # pwsh không dùng ServicePointManager; bỏ kiểm chứng chỉ cho chứng chỉ tự ký của edge.
+        $parameters.SkipCertificateCheck = $true
+    }
     if ($null -ne $Body) {
         $parameters.ContentType = "application/json"
         $parameters.Body = $Body
@@ -77,15 +94,23 @@ function Invoke-Http([string]$Method, [string]$Path, [object]$Body, [hashtable]$
         # PowerShell 5.1 đặt thân phản hồi lỗi trong ErrorDetails; stream có thể đã bị đọc hết.
         $content = $_.ErrorDetails.Message
         if (-not $content) {
-            $stream = $response.GetResponseStream()
-            if ($null -ne $stream) {
-                $reader = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::UTF8)
-                $content = $reader.ReadToEnd()
-                $reader.Close()
+            try {
+                $stream = $response.GetResponseStream()
+                if ($null -ne $stream) {
+                    $reader = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::UTF8)
+                    $content = $reader.ReadToEnd()
+                    $reader.Close()
+                }
+            } catch {
+                $content = ""
             }
         }
         $headers = @{}
-        foreach ($key in $response.Headers.AllKeys) { $headers[$key] = $response.Headers[$key] }
+        try {
+            foreach ($key in $response.Headers.AllKeys) { $headers[$key] = $response.Headers[$key] }
+        } catch {
+            # pwsh dùng HttpResponseHeaders (không có AllKeys); phần v1 không đọc header nên bỏ qua.
+        }
         return [pscustomobject]@{
             StatusCode = [int]$response.StatusCode
             Content    = $content
@@ -270,12 +295,88 @@ if (-not $AdminPassword) {
     Write-Result "g. danh sách tài khoản có items" ($null -ne $adminJson.items) "không có items"
 }
 
-# ================================================================ tổng hợp
+# ================================================================ tổng hợp phần v1
 Write-Output ""
-Write-Output "Tổng hợp: $($script:Steps - $script:Failures)/$($script:Steps) bước PASS."
-if ($script:Failures -gt 0) {
-    Write-Output "Có $($script:Failures) bước FAIL."
+Write-Output "Tổng hợp v1: $($script:Steps - $script:Failures)/$($script:Steps) bước PASS."
+$v1Failed = $script:Failures -gt 0
+
+# ================================================================ phần v2 (security-v2.py)
+function Find-Python {
+    # Trả về đối tượng có Exe và Pre (đối số đứng trước), hoặc $null nếu không có Python 3 chạy được.
+    $candidates = @(
+        @{ Exe = "python"; Pre = @() },
+        @{ Exe = "py"; Pre = @("-3") },
+        @{ Exe = "python3"; Pre = @() }
+    )
+    foreach ($candidate in $candidates) {
+        if (-not (Get-Command $candidate.Exe -ErrorAction SilentlyContinue)) { continue }
+        $previous = $ErrorActionPreference
+        $ErrorActionPreference = "Continue"
+        $version = ""
+        $probeExit = 1
+        try {
+            $version = & $candidate.Exe @($candidate.Pre) -c "import sys; print(sys.version_info[0])" 2>$null
+            $probeExit = $LASTEXITCODE
+        } catch {
+            $probeExit = 1
+        } finally {
+            $ErrorActionPreference = $previous
+        }
+        if ($probeExit -eq 0 -and "$version".Trim() -eq "3") { return $candidate }
+    }
+    return $null
+}
+
+function Invoke-SecurityV2 {
+    # Kết quả đặt vào $script:V2Exit, không trả qua pipeline: output của Python không lẫn vào giá trị trả về.
+    $script:V2Exit = 1
+    $pyScript = Join-Path (Join-Path $PSScriptRoot "qa") "security-v2.py"
+    if (-not (Test-Path -LiteralPath $pyScript)) {
+        Write-Output "FAIL  v2. thiếu tệp $pyScript"
+        return
+    }
+    if ($Python) {
+        $python = @{ Exe = $Python; Pre = @() }
+    } else {
+        $python = Find-Python
+    }
+    if ($null -eq $python) {
+        Write-Output "FAIL  v2. không tìm thấy Python 3 (cài Python 3 hoặc truyền -Python)"
+        return
+    }
+    if (-not $QaPassword) {
+        Write-Output "FAIL  v2. thiếu QA_PASSWORD (đặt biến môi trường hoặc truyền -QaPassword)"
+        return
+    }
+    if (-not $CaPem -and -not $env:SSL_CERT_FILE -and -not $env:O1_CA_PEM) {
+        Write-Output "FAIL  v2. thiếu chứng chỉ CA của edge (truyền -CaPem hoặc đặt SSL_CERT_FILE)"
+        return
+    }
+
+    $savedPassword = $env:QA_PASSWORD
+    $savedCa = $env:SSL_CERT_FILE
+    $env:QA_PASSWORD = $QaPassword
+    if ($CaPem) { $env:SSL_CERT_FILE = $CaPem }
+    $env:PYTHONIOENCODING = "utf-8"
+    try {
+        Write-Output "v2. chạy security-v2.py qua $origin"
+        & $python.Exe @($python.Pre) $pyScript "--base-url" $origin
+        $exitCode = $LASTEXITCODE
+    } finally {
+        # Trả biến môi trường về như cũ; không ghi mật khẩu ra đâu.
+        $env:QA_PASSWORD = $savedPassword
+        $env:SSL_CERT_FILE = $savedCa
+        Remove-Item Env:PYTHONIOENCODING -ErrorAction SilentlyContinue
+    }
+    $script:V2Exit = $exitCode
+}
+
+Invoke-SecurityV2
+$v2Exit = $script:V2Exit
+Write-Output ""
+if ($v1Failed -or $v2Exit -ne 0) {
+    Write-Output ("Kết quả: có lỗi (v1 FAIL {0} bước; v2 mã thoát {1})." -f $script:Failures, $v2Exit)
     exit 1
 }
-Write-Output "Kịch bản bảo mật hoàn tất."
+Write-Output "Kịch bản bảo mật hoàn tất (v1 và v2)."
 exit 0
