@@ -11,6 +11,7 @@
 #
 # Tên biến mới (T17-IMP-2): WEB_CONCURRENCY, FORWARDED_ALLOW_IPS, EDGE_HSTS_MAX_AGE, EDGE_HTTP_PORT,
 # EDGE_HTTPS_PORT, IPRM_API_SUBNET, IPRM_PROVIDER_STUB (chỉ tệp chồng), IPRM_PROVIDER_STUB_LOG (chỉ tệp chồng).
+# Hộp thư thử Mailpit (tùy chọn): thêm -f compose.mail.yaml. Biến SMTP và AI xem x-backend-notify-ai-env bên dưới.
 
 name: iprm-demo
 
@@ -39,6 +40,17 @@ x-backend-env: &backend-env
   FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-${IPRM_API_SUBNET:-10.88.0.0/24}}
   # Khóa nhà cung cấp giá thật (tùy chọn). Trống thì POST /admin/price-sync trả 503 price_provider_not_configured.
   TWELVE_DATA_API_KEY: ${TWELVE_DATA_API_KEY:-}
+
+# Thông báo email và trợ lý AI: chỉ backend và worker đọc (V2B3 · E5, V2B4 · E9). Mặc định: IPRM_SMTP_URL trống
+# (không gửi email), IPRM_AI_PROVIDER=stub, không có khóa Anthropic. Ba biến có giá trị mặc định khác rỗng
+# (IPRM_SMTP_FROM, IPRM_AI_MODEL, IPRM_AI_DAILY_LIMIT) vì config.py không chấp nhận chuỗi rỗng cho chúng.
+x-backend-notify-ai-env: &backend-notify-ai-env
+  IPRM_SMTP_URL: ${IPRM_SMTP_URL:-}
+  IPRM_SMTP_FROM: ${IPRM_SMTP_FROM:-iprm-demo@localhost}
+  IPRM_AI_PROVIDER: ${IPRM_AI_PROVIDER:-stub}
+  IPRM_AI_MODEL: ${IPRM_AI_MODEL:-claude-opus-5-5}
+  IPRM_AI_DAILY_LIMIT: ${IPRM_AI_DAILY_LIMIT:-20}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
 
 # Giới hạn tài nguyên (T17-IMP-2, mục 5b): đỉnh đo bằng docker stats khi chạy luồng demo, nhân 1,5 rồi làm tròn lên.
 # Trần bộ nhớ backend 1024M (nâng từ 768M) theo số đo đỉnh khi 300 lần đăng nhập sai đồng thời với email chưa đăng ký; cách đo và chọn trần nằm trong docs/tv2/trien-khai.md mục 8.14.
@@ -86,7 +98,8 @@ services:
 
   backend:
     <<: *backend-build
-    environment: *backend-env
+    environment:
+      <<: [*backend-env, *backend-notify-ai-env]
     restart: unless-stopped
     networks:
       - iprm_data
@@ -129,13 +142,17 @@ services:
 
   # Worker V2B4 (E6, E9): tạo tệp báo cáo đang queued và gửi lô tóm tắt tin. Ghi tệp vào volume iprm_reports
   # dùng chung với backend (đọc). Mỗi vòng chạy idempotent theo ngày; chu kỳ 300 giây.
+  # Worker V2B3: match-paper-orders và evaluate-alerts (cli.py có sẵn, không cần tham số bắt buộc, chạy lại
+  # không ghi trùng lệnh, sổ hay thư). Chạy sau khi seed-markets đã nạp lịch; trước đó mỗi vòng ghi một dòng
+  # job_runs failed và tiếp tục vòng sau.
   worker:
     <<: *backend-build
     command:
       - sh
       - -c
-      - "while true; do python -m app.worker --once --job build-reports; python -m app.worker --once --job summarize-news; sleep 300; done"
-    environment: *backend-env
+      - "while true; do python -m app.worker --once --job build-reports; python -m app.worker --once --job summarize-news; python -m app.worker --once --job match-paper-orders; python -m app.worker --once --job evaluate-alerts; sleep 300; done"
+    environment:
+      <<: [*backend-env, *backend-notify-ai-env]
     restart: unless-stopped
     networks:
       - iprm_data
