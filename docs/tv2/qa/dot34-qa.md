@@ -392,6 +392,7 @@ Không có FAIL Critical/Important/Minor. Chỉ có 1 quan sát môi trường (
 
 ## 7. SHA
 
-- Nhánh push: `tv2/qa-v2-dot34`.
-- Commit chứa biên bản này và commit ghi chú SHA được ghi ở bước commit/push kế tiếp (xem thông báo push kèm theo).
+- Nhánh push: `tv2/qa-v2-dot34` (`git push origin HEAD:refs/heads/tv2/qa-v2-dot34`).
+- **Commit nội dung biên bản (đã push): `eb3d26e3d72aeeb8a57fdb3ba70f95a4e18b4f59`** — commit tạo `docs/tv2/qa/dot34-qa.md`.
+- Commit kế tiếp trên cùng nhánh chỉ sửa mục 7 này để ghi SHA; HEAD của nhánh sau lần push cuối là commit đó (SHA lấy từ `git rev-parse HEAD` sau push).
 - Mã đã kiểm: `4262a15`; mốc so sánh: `26b455d`.
