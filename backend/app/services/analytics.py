@@ -126,7 +126,7 @@ def _period_code(raw: str | None) -> str:
 
 def check_dimension(raw: str) -> str:
     if raw not in DIMENSIONS:
-        raise _invalid_choice("dimension", "Phân bổ phải là symbol, asset_type hoặc sector.")
+        raise _invalid_choice("dimension", "Phân bổ phải là symbol, asset_type, sector, exchange hoặc currency.")
     return raw
 
 
