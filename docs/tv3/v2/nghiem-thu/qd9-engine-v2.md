@@ -83,4 +83,5 @@ Hai số đo **không cùng đường tính**: v2 replay sổ và định giá t
 ## Tệp thô
 
 - `docs/tv3/v2/nghiem-thu/qd9-engine-v2-raw.json`
-- SHA-256: `8352F9AEE27798455477ADDBF28E1CFE436DFFD20CC2C26E901BFB79C1768EC9`
+- SHA-256 (tệp đã commit, kết thúc dòng LF): `de5e4c9ab48fa589c6028a2abf1fbcb560c63fcafc7bdd48289739ed34c27ae0`
+- Ghi chú: script ghi JSON với CRLF trên Windows; tệp được chuyển sang LF trước khi commit để hash trên nhánh khớp với bản đo. Nội dung số liệu không đổi.
