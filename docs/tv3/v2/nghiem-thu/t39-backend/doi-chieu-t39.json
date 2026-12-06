@@ -1,0 +1,1722 @@
+[
+  {
+    "api": "74962500",
+    "case": "FX-1",
+    "check": "buy.cash",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "74962500",
+    "expected": "74962500",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "25037500",
+    "case": "FX-1",
+    "check": "buy.cost_basis",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "25037500",
+    "expected": "25037500",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "37500",
+    "case": "FX-1",
+    "check": "buy.fee",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "37500",
+    "expected": "37500",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "chua_do",
+    "case": "FX-1",
+    "check": "buy.gross",
+    "checks": {
+      "api": null,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "25000000",
+    "expected": "25000000",
+    "ly_do": {
+      "api": "API không trả tiền gộp theo lệnh"
+    },
+    "numeric": true,
+    "passed": false,
+    "status": "chua_do",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "1000",
+    "case": "FX-1",
+    "check": "buy.quantity_after",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "1000",
+    "expected": "1000.000000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "0",
+    "case": "FX-1",
+    "check": "buy.tax",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "0",
+    "expected": "0",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "25037.50",
+    "case": "FX-1",
+    "check": "final.average_cost.ABC",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "25037.5",
+    "expected": "25037.5000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "86932500",
+    "case": "FX-1",
+    "check": "final.cash",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "86932500",
+    "expected": "86932500",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "15022500",
+    "case": "FX-1",
+    "check": "final.cost_basis.ABC",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "15022500.0",
+    "expected": "15022500",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "55500",
+    "case": "FX-1",
+    "check": "final.fee_total",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "55500",
+    "expected": "55500",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "18000000",
+    "case": "FX-1",
+    "check": "final.last_positions_value",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "18000000",
+    "expected": "18000000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "104932500",
+    "case": "FX-1",
+    "check": "final.nav",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "104932500",
+    "expected": "104932500",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "18000000",
+    "case": "FX-1",
+    "check": "final.positions_value",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "18000000",
+    "expected": "18000000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "600",
+    "case": "FX-1",
+    "check": "final.quantity.ABC",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "600",
+    "expected": "600.000000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "1955000",
+    "case": "FX-1",
+    "check": "final.realized_pnl",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "1955000.0",
+    "expected": "1955000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "12000",
+    "case": "FX-1",
+    "check": "final.tax_total",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "12000",
+    "expected": "12000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "2977500",
+    "case": "FX-1",
+    "check": "final.unrealized_pnl",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "2977500.0",
+    "expected": "2977500",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "86932500",
+    "case": "FX-1",
+    "check": "sell.cash",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "86932500",
+    "expected": "86932500",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "15022500",
+    "case": "FX-1",
+    "check": "sell.cost_basis",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "15022500.0",
+    "expected": "15022500",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "18000",
+    "case": "FX-1",
+    "check": "sell.fee",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "18000",
+    "expected": "18000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "chua_do",
+    "case": "FX-1",
+    "check": "sell.gross",
+    "checks": {
+      "api": null,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "12000000",
+    "expected": "12000000",
+    "ly_do": {
+      "api": "API không trả tiền gộp theo lệnh"
+    },
+    "numeric": true,
+    "passed": false,
+    "status": "chua_do",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "chua_do",
+    "case": "FX-1",
+    "check": "sell.net",
+    "checks": {
+      "api": null,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "11970000",
+    "expected": "11970000",
+    "ly_do": {
+      "api": "API không trả tiền thuần theo lệnh"
+    },
+    "numeric": true,
+    "passed": false,
+    "status": "chua_do",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "600",
+    "case": "FX-1",
+    "check": "sell.quantity_after",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "600",
+    "expected": "600.000000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "chua_do",
+    "case": "FX-1",
+    "check": "sell.realized",
+    "checks": {
+      "api": null,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "1955000.0",
+    "expected": "1955000",
+    "ly_do": {
+      "api": "API chỉ trả lãi/lỗ đã thực hiện lũy kế, không trả theo từng lệnh"
+    },
+    "numeric": true,
+    "passed": false,
+    "status": "chua_do",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "chua_do",
+    "case": "FX-1",
+    "check": "sell.released_basis",
+    "checks": {
+      "api": null,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "10015000.0",
+    "expected": "10015000",
+    "ly_do": {
+      "api": "API không trả giá vốn được giải phóng theo lệnh"
+    },
+    "numeric": true,
+    "passed": false,
+    "status": "chua_do",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "12000",
+    "case": "FX-1",
+    "check": "sell.tax",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "12000",
+    "expected": "12000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "29970000",
+    "case": "FX-2",
+    "check": "after_buy.cash",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "29970000",
+    "expected": "29970000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "20030000",
+    "case": "FX-2",
+    "check": "after_buy.cost_basis",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "20030000",
+    "expected": "20030000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "1000",
+    "case": "FX-2",
+    "check": "after_buy.quantity_after",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "1000",
+    "expected": "1000.000000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "chua_do",
+    "case": "FX-2",
+    "check": "after_dividend.cash",
+    "checks": {
+      "api": null,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "29970000",
+    "expected": "29970000",
+    "ly_do": {
+      "api": "API không có trạng thái sau cổ tức riêng: chỉ có số theo ngày, và ngày 11-04 đã gồm cả lệnh bán"
+    },
+    "numeric": true,
+    "passed": false,
+    "status": "chua_do",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "chua_do",
+    "case": "FX-2",
+    "check": "after_dividend.cost_basis",
+    "checks": {
+      "api": null,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "20030000",
+    "expected": "20030000",
+    "ly_do": {
+      "api": "API không có trạng thái sau cổ tức riêng: chỉ có số theo ngày, và ngày 11-04 đã gồm cả lệnh bán"
+    },
+    "numeric": true,
+    "passed": false,
+    "status": "chua_do",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "chua_do",
+    "case": "FX-2",
+    "check": "after_dividend.quantity",
+    "checks": {
+      "api": null,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "1250",
+    "expected": "1250.000000",
+    "ly_do": {
+      "api": "API không có trạng thái sau cổ tức riêng: chỉ có số theo ngày, và ngày 11-04 đã gồm cả lệnh bán"
+    },
+    "numeric": true,
+    "passed": false,
+    "status": "chua_do",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "chua_do",
+    "case": "FX-2",
+    "check": "after_dividend.quantity_added",
+    "checks": {
+      "api": null,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "250",
+    "expected": "250.000000",
+    "ly_do": {
+      "api": "API không có trạng thái sau cổ tức riêng: chỉ có số theo ngày, và ngày 11-04 đã gồm cả lệnh bán"
+    },
+    "numeric": true,
+    "passed": false,
+    "status": "chua_do",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "35456250",
+    "case": "FX-2",
+    "check": "after_sell.cash",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "35456250",
+    "expected": "35456250",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "16024000",
+    "case": "FX-2",
+    "check": "after_sell.cost_basis",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "16024000.0",
+    "expected": "16024000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "8250",
+    "case": "FX-2",
+    "check": "after_sell.fee",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "8250",
+    "expected": "8250",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "chua_do",
+    "case": "FX-2",
+    "check": "after_sell.gross",
+    "checks": {
+      "api": null,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "5500000",
+    "expected": "5500000",
+    "ly_do": {
+      "api": "API không trả tiền gộp theo lệnh"
+    },
+    "numeric": true,
+    "passed": false,
+    "status": "chua_do",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "chua_do",
+    "case": "FX-2",
+    "check": "after_sell.net",
+    "checks": {
+      "api": null,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "5486250",
+    "expected": "5486250",
+    "ly_do": {
+      "api": "API không trả tiền thuần theo lệnh"
+    },
+    "numeric": true,
+    "passed": false,
+    "status": "chua_do",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "250",
+    "case": "FX-2",
+    "check": "after_sell.quantity",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "250",
+    "expected": "250.000000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "1000",
+    "case": "FX-2",
+    "check": "after_sell.quantity_after",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "1000",
+    "expected": "1000.000000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "chua_do",
+    "case": "FX-2",
+    "check": "after_sell.realized",
+    "checks": {
+      "api": null,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "1480250.0",
+    "expected": "1480250",
+    "ly_do": {
+      "api": "API chỉ trả lãi/lỗ đã thực hiện lũy kế, không trả theo từng lệnh"
+    },
+    "numeric": true,
+    "passed": false,
+    "status": "chua_do",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "chua_do",
+    "case": "FX-2",
+    "check": "after_sell.released_basis",
+    "checks": {
+      "api": null,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "4006000.0",
+    "expected": "4006000",
+    "ly_do": {
+      "api": "API không trả giá vốn được giải phóng theo lệnh"
+    },
+    "numeric": true,
+    "passed": false,
+    "status": "chua_do",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "5500",
+    "case": "FX-2",
+    "check": "after_sell.tax",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "5500",
+    "expected": "5500",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "35456250",
+    "case": "FX-2",
+    "check": "final.cash",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "35456250",
+    "expected": "35456250",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "16024000",
+    "case": "FX-2",
+    "check": "final.cost_basis.XYZ",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "16024000.0",
+    "expected": "16024000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "38250",
+    "case": "FX-2",
+    "check": "final.fee_total",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "38250",
+    "expected": "38250",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "22000000",
+    "case": "FX-2",
+    "check": "final.last_positions_value",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "22000000",
+    "expected": "22000000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "57456250",
+    "case": "FX-2",
+    "check": "final.nav",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "57456250",
+    "expected": "57456250",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "22000000",
+    "case": "FX-2",
+    "check": "final.positions_value",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "22000000",
+    "expected": "22000000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "1000",
+    "case": "FX-2",
+    "check": "final.quantity.XYZ",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "1000",
+    "expected": "1000.000000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "1480250",
+    "case": "FX-2",
+    "check": "final.realized_pnl",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "1480250.0",
+    "expected": "1480250",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "5500",
+    "case": "FX-2",
+    "check": "final.tax_total",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "5500",
+    "expected": "5500",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "5976000",
+    "case": "FX-2",
+    "check": "final.unrealized_pnl",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "5976000.0",
+    "expected": "5976000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "chua_do",
+    "case": "FX-2",
+    "check": "unit_basis_after_dividend",
+    "checks": {
+      "api": null,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "16024",
+    "expected": "16024.0000",
+    "ly_do": {
+      "api": "API không có trạng thái sau cổ tức riêng: chỉ có số theo ngày, và ngày 11-04 đã gồm cả lệnh bán"
+    },
+    "numeric": true,
+    "passed": false,
+    "status": "chua_do",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "chua_do",
+    "case": "FX-3",
+    "check": "calendar_primary",
+    "checks": {
+      "api": null,
+      "engine": null,
+      "ui": null
+    },
+    "engine": "chua_do",
+    "expected": [
+      "one_exchange",
+      "multi_exchange",
+      "no_positions"
+    ],
+    "ly_do": {
+      "api": "ca calendar=primary (D-T24-02) do test T25 đo, chưa đưa vào bộ hàng T39 backend này",
+      "engine": "ca calendar=primary (D-T24-02) do test T25 đo, chưa đưa vào bộ hàng T39 backend này"
+    },
+    "numeric": false,
+    "passed": false,
+    "status": "chua_do",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "2500000",
+    "case": "FX-3",
+    "check": "d2.fx_gain_cash",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "2500000.00",
+    "expected": "2500000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "2500000",
+    "case": "FX-3",
+    "check": "d2.fx_gain_position",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "2500000",
+    "expected": "2500000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "12950000",
+    "case": "FX-3",
+    "check": "d2.price_gain",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "12950000",
+    "expected": "12950000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "17950000",
+    "case": "FX-3",
+    "check": "d2.unrealized_total",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "17950000.00",
+    "expected": "17950000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": [
+      {
+        "base": "USD",
+        "date": "2026-11-11",
+        "quote": "VND"
+      }
+    ],
+    "case": "FX-3",
+    "check": "d8.missing_fx",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": [
+      {
+        "base": "USD",
+        "date": "2026-11-11",
+        "quote": "VND"
+      }
+    ],
+    "expected": [
+      {
+        "base": "USD",
+        "date": "2026-11-11",
+        "quote": "VND"
+      }
+    ],
+    "numeric": false,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "missing_fx",
+    "case": "FX-3",
+    "check": "d8.reason",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "missing_fx",
+    "expected": "missing_fx",
+    "numeric": false,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "missing_fx",
+    "case": "FX-3",
+    "check": "d8.status",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "missing_fx",
+    "expected": "missing_fx",
+    "numeric": false,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "chua_do",
+    "case": "FX-3",
+    "check": "fx_staleness.age_5_days.age_days",
+    "checks": {
+      "api": null,
+      "engine": true,
+      "ui": null
+    },
+    "engine": 5,
+    "expected": 5,
+    "ly_do": {
+      "api": "API không có trường tuổi tỷ giá (age_days) trong valuation hay holdings"
+    },
+    "numeric": true,
+    "passed": false,
+    "status": "chua_do",
+    "ui": "cho TV1"
+  },
+  {
+    "api": [],
+    "case": "FX-3",
+    "check": "fx_staleness.age_5_days.missing_fx",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": [],
+    "expected": [],
+    "numeric": false,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "chua_do",
+    "case": "FX-3",
+    "check": "fx_staleness.age_5_days.rate_date",
+    "checks": {
+      "api": null,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "2026-11-03",
+    "expected": "2026-11-03",
+    "ly_do": {
+      "api": "API không có trường ngày tỷ giá (rate_date) trong valuation hay holdings"
+    },
+    "numeric": false,
+    "passed": false,
+    "status": "chua_do",
+    "ui": "cho TV1"
+  },
+  {
+    "api": null,
+    "case": "FX-3",
+    "check": "fx_staleness.age_5_days.reason",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": null,
+    "expected": null,
+    "numeric": false,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "ok",
+    "case": "FX-3",
+    "check": "fx_staleness.age_5_days.status",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "ok",
+    "expected": "ok",
+    "numeric": false,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "25900.00",
+    "case": "FX-3",
+    "check": "fx_staleness.age_5_days.usd_vnd",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "25900",
+    "expected": "25900.0000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "chua_do",
+    "case": "FX-3",
+    "check": "fx_staleness.age_6_days.age_days",
+    "checks": {
+      "api": null,
+      "engine": true,
+      "ui": null
+    },
+    "engine": 6,
+    "expected": 6,
+    "ly_do": {
+      "api": "API không có trường tuổi tỷ giá (age_days) trong valuation hay holdings"
+    },
+    "numeric": true,
+    "passed": false,
+    "status": "chua_do",
+    "ui": "cho TV1"
+  },
+  {
+    "api": [
+      {
+        "base": "USD",
+        "date": "2026-11-09",
+        "quote": "VND"
+      }
+    ],
+    "case": "FX-3",
+    "check": "fx_staleness.age_6_days.missing_fx",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": [
+      {
+        "base": "USD",
+        "date": "2026-11-09",
+        "quote": "VND"
+      }
+    ],
+    "expected": [
+      {
+        "base": "USD",
+        "date": "2026-11-09",
+        "quote": "VND"
+      }
+    ],
+    "numeric": false,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "chua_do",
+    "case": "FX-3",
+    "check": "fx_staleness.age_6_days.rate_date",
+    "checks": {
+      "api": null,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "2026-11-03",
+    "expected": "2026-11-03",
+    "ly_do": {
+      "api": "API không có trường ngày tỷ giá (rate_date) trong valuation hay holdings"
+    },
+    "numeric": false,
+    "passed": false,
+    "status": "chua_do",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "missing_fx",
+    "case": "FX-3",
+    "check": "fx_staleness.age_6_days.reason",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "missing_fx",
+    "expected": "missing_fx",
+    "numeric": false,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "missing_fx",
+    "case": "FX-3",
+    "check": "fx_staleness.age_6_days.status",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "missing_fx",
+    "expected": "missing_fx",
+    "numeric": false,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": null,
+    "case": "FX-3",
+    "check": "fx_staleness.age_6_days.usd_vnd",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": null,
+    "expected": null,
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "5000.00",
+    "case": "FX-3",
+    "check": "navs.2026-11-02.cash_usd",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "5000.00",
+    "expected": "5000.00",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "0",
+    "case": "FX-3",
+    "check": "navs.2026-11-02.cash_vnd",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "0",
+    "expected": "0",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "254000000",
+    "case": "FX-3",
+    "check": "navs.2026-11-02.nav",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "254000000.00",
+    "expected": "254000000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "100.00",
+    "case": "FX-3",
+    "check": "navs.2026-11-02.price",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "100",
+    "expected": "100.0000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "50",
+    "case": "FX-3",
+    "check": "navs.2026-11-02.quantity",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "50",
+    "expected": "50.000000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "25400.00",
+    "case": "FX-3",
+    "check": "navs.2026-11-02.usd_vnd",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "25400",
+    "expected": "25400.0000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "5000.00",
+    "case": "FX-3",
+    "check": "navs.2026-11-03.cash_usd",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "5000.00",
+    "expected": "5000.00",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "0",
+    "case": "FX-3",
+    "check": "navs.2026-11-03.cash_vnd",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "0",
+    "expected": "0",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "271950000",
+    "case": "FX-3",
+    "check": "navs.2026-11-03.nav",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "271950000.00",
+    "expected": "271950000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "110.00",
+    "case": "FX-3",
+    "check": "navs.2026-11-03.price",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "110",
+    "expected": "110.0000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "50",
+    "case": "FX-3",
+    "check": "navs.2026-11-03.quantity",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "50",
+    "expected": "50.000000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "25900.00",
+    "case": "FX-3",
+    "check": "navs.2026-11-03.usd_vnd",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "25900",
+    "expected": "25900.0000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "5000.00",
+    "case": "FX-3",
+    "check": "navs.2026-11-11.cash_usd",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "5000.00",
+    "expected": "5000.00",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "0",
+    "case": "FX-3",
+    "check": "navs.2026-11-11.cash_vnd",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "0",
+    "expected": "0",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": null,
+    "case": "FX-3",
+    "check": "navs.2026-11-11.nav",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": null,
+    "expected": null,
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "120.00",
+    "case": "FX-3",
+    "check": "navs.2026-11-11.price",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "120",
+    "expected": "120.0000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "50",
+    "case": "FX-3",
+    "check": "navs.2026-11-11.quantity",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "50",
+    "expected": "50.000000",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": null,
+    "case": "FX-3",
+    "check": "navs.2026-11-11.usd_vnd",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": null,
+    "expected": null,
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "chua_do",
+    "case": "FX-3",
+    "check": "twr_d2",
+    "checks": {
+      "api": null,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "0.07066929",
+    "engine_tho": "0.07066929133858267716535433071",
+    "expected": "0.07066929",
+    "ly_do": {
+      "api": "API chỉ trả TWR làm tròn hai chữ số (xem twr_d2_display)"
+    },
+    "numeric": true,
+    "passed": false,
+    "status": "chua_do",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "7.07",
+    "case": "FX-3",
+    "check": "twr_d2_display",
+    "checks": {
+      "api": true,
+      "engine": true,
+      "ui": null
+    },
+    "engine": "7.07",
+    "expected": "7.07",
+    "numeric": true,
+    "passed": true,
+    "status": "pass",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "chua_do",
+    "case": "FX-4",
+    "check": "toan_ca",
+    "checks": {
+      "api": null,
+      "engine": null,
+      "ui": null
+    },
+    "engine": "chua_do",
+    "expected": {
+      "khoa_dap_an": [
+        "errors",
+        "final_cash",
+        "final_quantity",
+        "reimport_new",
+        "rows_error",
+        "rows_ok",
+        "rows_total",
+        "valid_sample"
+      ],
+      "nguon": "answers_v2.json"
+    },
+    "ly_do": {
+      "api": "chưa đo trong lượt này: nhập sao kê (CSV) là luồng import qua API và DB, cần bộ nạp riêng",
+      "engine": "chưa đo trong lượt này: nhập sao kê (CSV) là luồng import qua API và DB, cần bộ nạp riêng"
+    },
+    "numeric": false,
+    "passed": false,
+    "status": "chua_do",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "chua_do",
+    "case": "FX-5",
+    "check": "toan_ca",
+    "checks": {
+      "api": null,
+      "engine": null,
+      "ui": null
+    },
+    "engine": "chua_do",
+    "expected": {
+      "khoa_dap_an": [
+        "flat",
+        "main",
+        "short"
+      ],
+      "nguon": "answers_v2.json"
+    },
+    "ly_do": {
+      "api": "chưa đo trong lượt này: cần đọc chuỗi chỉ số và tính beta/alpha/TE/IR theo fixture FX-5",
+      "engine": "chưa đo trong lượt này: cần đọc chuỗi chỉ số và tính beta/alpha/TE/IR theo fixture FX-5"
+    },
+    "numeric": false,
+    "passed": false,
+    "status": "chua_do",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "chua_do",
+    "case": "FX-6",
+    "check": "toan_ca",
+    "checks": {
+      "api": null,
+      "engine": null,
+      "ui": null
+    },
+    "engine": "chua_do",
+    "expected": {
+      "khoa_dap_an": [
+        "boundary_cases",
+        "cutoff_rule",
+        "filled_counts",
+        "lot_rule",
+        "ranking",
+        "users"
+      ],
+      "nguon": "answers_v2.json"
+    },
+    "ly_do": {
+      "api": "chưa đo trong lượt này: khớp lệnh giấy cần nạp sổ lệnh và lịch phiên; chưa dựng",
+      "engine": "chưa đo trong lượt này: khớp lệnh giấy cần nạp sổ lệnh và lịch phiên; chưa dựng"
+    },
+    "numeric": false,
+    "passed": false,
+    "status": "chua_do",
+    "ui": "cho TV1"
+  },
+  {
+    "api": "chua_do",
+    "case": "FX-7",
+    "check": "toan_ca",
+    "checks": {
+      "api": null,
+      "engine": null,
+      "ui": null
+    },
+    "engine": "chua_do",
+    "expected": {
+      "khoa_dap_an": [
+        "events"
+      ],
+      "nguon": "answers_v2.json"
+    },
+    "ly_do": {
+      "api": "chưa đo trong lượt này: cần dựng quy tắc, quan sát và trạng thái theo fixture FX-7",
+      "engine": "chưa đo trong lượt này: cần dựng quy tắc, quan sát và trạng thái theo fixture FX-7"
+    },
+    "numeric": false,
+    "passed": false,
+    "status": "chua_do",
+    "ui": "cho TV1"
+  }
+]

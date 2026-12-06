@@ -104,7 +104,10 @@ def api_get(case: str, name: str) -> Any:
         raise Chua(API_ERR[case])
     if name not in API.get(case, {}):
         raise Chua(f"không có số đo API '{name}'")
-    return API[case][name]
+    value = API[case][name]
+    if isinstance(value, dict) and "__http__" in value:  # API trả mã lỗi: ghi mã, không điền số
+        raise Chua(f"API trả HTTP {value['__http__']} cho '{name}': {value['__chi_tiet__']}")
+    return value
 
 
 # ----------------------------------------------------------------- dựng PostgreSQL và gọi API
@@ -244,6 +247,14 @@ def _get(client: Any, pid: str, path: str) -> Any:
     return response.json()
 
 
+def _get_any(client: Any, pid: str, path: str) -> dict[str, Any]:
+    """Như _get nhưng không ném lỗi: mã HTTP khác 200 được giữ để hàng ghi đúng mã."""
+    response = client.get(f"/api/v1/portfolios/{pid}/{path}")
+    if response.status_code != 200:
+        return {"__http__": response.status_code, "__chi_tiet__": response.text[:120]}
+    return response.json()
+
+
 def _xstc_steps(case: str, symbol: str, trades: list[dict[str, Any]], asset_id_ref: dict[str, int]) -> Callable[[Any, str, Any], dict[str, Any]]:
     def run(client: Any, token: str, db: Any) -> dict[str, Any]:
         pid = _vnd_portfolio(client, token)
@@ -295,7 +306,7 @@ def fx1() -> None:
          api="API không trả tiền gộp theo lệnh")
     emit("FX-1", "buy.fee", exp["buy"]["fee"], numeric=True, engine=lambda: buy.fee, api=api_buy_fee)
     emit("FX-1", "buy.tax", exp["buy"]["tax"], numeric=True, engine=lambda: buy.tax,
-         api="API không trả thuế theo lệnh")
+         api=lambda: next(t for t in api_get("FX-1", "transactions") if t["type"] == "buy")["tax"])
     emit("FX-1", "buy.cash", exp["buy"]["cash"], numeric=True, engine=lambda: buy.cash_after["VND"],
          api=lambda: api_get("FX-1", "holdings_1103")["cash"])
     emit("FX-1", "buy.cost_basis", exp["buy"]["cost_basis"], numeric=True,
@@ -308,7 +319,7 @@ def fx1() -> None:
          api="API không trả tiền gộp theo lệnh")
     emit("FX-1", "sell.fee", exp["sell"]["fee"], numeric=True, engine=lambda: sell.fee, api=api_sell_fee)
     emit("FX-1", "sell.tax", exp["sell"]["tax"], numeric=True, engine=lambda: sell.tax,
-         api="API không trả thuế theo lệnh")
+         api=lambda: next(t for t in api_get("FX-1", "transactions") if t["type"] == "sell")["tax"])
     emit("FX-1", "sell.net", exp["sell"]["net"], numeric=True, engine=lambda: sell.net,
          api="API không trả tiền thuần theo lệnh")
     emit("FX-1", "sell.cash", exp["sell"]["cash"], numeric=True, engine=lambda: sell.cash_after["VND"],
@@ -341,7 +352,7 @@ def fx1() -> None:
     emit("FX-1", "final.realized_pnl", exp["final"]["realized_pnl"], numeric=True, engine=lambda: full.realized_base,
          api=lambda: api_get("FX-1", "valuation_1104")["realized_pnl"])
     emit("FX-1", "final.tax_total", exp["final"]["tax_total"], numeric=True, engine=lambda: full.taxes["VND"],
-         api="API không trả tổng thuế")
+         api=lambda: str(sum(Decimal(t["tax"]) for t in api_get("FX-1", "transactions"))))
     emit("FX-1", "final.unrealized_pnl", exp["final"]["unrealized_pnl"], numeric=True, engine=lambda: val.unrealized_total,
          api=lambda: api_get("FX-1", "valuation_1104")["unrealized_pnl"])
 
@@ -421,7 +432,7 @@ def fx2() -> None:
          engine=lambda: before_sell.position("XYZ").cost_basis_listing - pos.cost_basis_listing,
          api="API không trả giá vốn được giải phóng theo lệnh")
     emit("FX-2", "after_sell.tax", exp["after_sell"]["tax"], numeric=True, engine=lambda: sell.tax,
-         api="API không trả thuế theo lệnh")
+         api=lambda: next(t for t in api_get("FX-2", "transactions") if t["type"] == "sell")["tax"])
 
     emit("FX-2", "final.cash", exp["final"]["cash"], numeric=True, engine=lambda: full.cash_units()["VND"],
          api=lambda: api_get("FX-2", "valuation_1104")["cash"])
@@ -440,7 +451,7 @@ def fx2() -> None:
     emit("FX-2", "final.realized_pnl", exp["final"]["realized_pnl"], numeric=True, engine=lambda: full.realized_base,
          api=lambda: api_get("FX-2", "valuation_1104")["realized_pnl"])
     emit("FX-2", "final.tax_total", exp["final"]["tax_total"], numeric=True, engine=lambda: full.taxes["VND"],
-         api="API không trả tổng thuế")
+         api=lambda: str(sum(Decimal(t["tax"]) for t in api_get("FX-2", "transactions"))))
     emit("FX-2", "final.unrealized_pnl", exp["final"]["unrealized_pnl"], numeric=True, engine=lambda: val.unrealized_total,
          api=lambda: api_get("FX-2", "valuation_1104")["unrealized_pnl"])
     emit("FX-2", "unit_basis_after_dividend", exp["unit_basis_after_dividend"], numeric=True,
@@ -484,6 +495,10 @@ def fx3() -> None:
     def api_usd(day: str) -> Any:
         return next(c["amount"] for c in api_val(day)["cash_by_currency"] if c["currency"] == "USD")
 
+    def api_usd_rate(day: str) -> Any:
+        # holdings có fx_rate theo vị thế USD (đã kiểm khóa phản hồi); valuation không có tỷ giá.
+        return next(p for p in api_get("FX-3", f"holdings_{day}")["positions"] if p["symbol"] == "XYZ")["fx_rate"]
+
     for day_text, day in (("2026-11-02", d1), ("2026-11-03", d2), ("2026-11-11", d8)):
         node = exp["navs"][day_text]
         emit("FX-3", f"navs.{day_text}.nav", node["nav"], numeric=True, engine=lambda day=day: v[day].nav,
@@ -498,7 +513,7 @@ def fx3() -> None:
              engine=lambda: book.position("XYZ").quantity, api=lambda day_text=day_text: api_xyz(day_text, "quantity"))
         emit("FX-3", f"navs.{day_text}.usd_vnd", node["usd_vnd"], numeric=True,
              engine=lambda day=day: lookup(rates, "USD", "VND", day).rate,
-             api="API không trả tỷ giá theo ngày trong valuation")
+             api=lambda day_text=day_text: api_usd_rate(day_text))
 
     emit("FX-3", "d2.price_gain", exp["d2"]["price_gain"], numeric=True, engine=lambda: v[d2].price_gain,
          api=lambda: api_val("2026-11-03")["unrealized_price_gain_base"])
@@ -528,22 +543,26 @@ def fx3() -> None:
 
     for node in exp["fx_staleness"]:
         day = date.fromisoformat(node["valuation_date"])
+        vd = node["valuation_date"]
         prefix = f"fx_staleness.{node['id']}"
         look = lambda day=day: lookup(rates, "USD", "VND", day)  # noqa: E731
-        api_stale = "API không có điểm định giá ở ngày tuổi tỷ giá này trong ca FX-3"
+        # Khóa phản hồi valuation/holdings không có tuổi và ngày của tỷ giá: hai ô đó chua_do, ghi đúng lý do.
+        api_tuoi = "API không có trường tuổi tỷ giá (age_days) trong valuation hay holdings"
+        api_ngay = "API không có trường ngày tỷ giá (rate_date) trong valuation hay holdings"
         emit("FX-3", f"{prefix}.age_days", node["age_days"], numeric=True, engine=lambda look=look: look().age_days,
-             api=api_stale)
+             api=api_tuoi)
         emit("FX-3", f"{prefix}.rate_date", node["rate_date"], numeric=False,
-             engine=lambda look=look: look().rate_date, api=api_stale)
+             engine=lambda look=look: look().rate_date, api=api_ngay)
         emit("FX-3", f"{prefix}.status", node["status"], numeric=False, engine=lambda look=look: look().status,
-             api=api_stale)
+             api=lambda vd=vd: api_val(vd)["data_status"])
         emit("FX-3", f"{prefix}.reason", node["reason"], numeric=False,
-             engine=lambda look=look: None if look().status == "ok" else look().status, api=api_stale)
+             engine=lambda look=look: None if look().status == "ok" else look().status,
+             api=lambda vd=vd: api_val(vd)["data_reason"])
         emit("FX-3", f"{prefix}.usd_vnd", node["usd_vnd"], numeric=True, engine=lambda look=look: look().rate,
-             api=api_stale)
+             api=lambda vd=vd: api_usd_rate(vd))
         emit("FX-3", f"{prefix}.missing_fx", node["missing_fx"], numeric=False,
              engine=lambda look=look, day=day: [] if look().status == "ok" else [look().missing_entry()],
-             api=api_stale)
+             api=lambda vd=vd: api_val(vd)["missing_fx"])
 
     chua_cp = "ca calendar=primary (D-T24-02) do test T25 đo, chưa đưa vào bộ hàng T39 backend này"
     emit("FX-3", "calendar_primary", [c["id"] for c in exp["calendar_primary"]], numeric=False,
@@ -552,6 +571,11 @@ def fx3() -> None:
 
 def _get_twr(body: dict[str, Any]) -> Any:
     return body["twr"]["value"]
+
+
+# Ngày lấy từ đáp án (không gõ tay): ngày định giá của fx_staleness và ngày của navs.
+FX3_NGAY_GIA_TRI = tuple(node["valuation_date"] for node in ANSWERS["FX-3"]["fx_staleness"])
+FX3_NGAY_VI_THE = tuple(sorted({*ANSWERS["FX-3"]["navs"].keys(), *FX3_NGAY_GIA_TRI}))
 
 
 def fx3_api_world() -> None:
@@ -575,12 +599,17 @@ def fx3_api_world() -> None:
                                    "amount": "254000000", "fx_rate": "25400"})
         _post(client, pid, token, {"type": "buy", "trade_date": "2026-11-02", "asset_id": str(ref["XYZ"]), "quantity": "50",
                                    "price": "100"})
-        return {
+        out = {
             "valuation_2026-11-02": _get(client, pid, "valuation?as_of=2026-11-02"),
             "valuation_2026-11-03": _get(client, pid, "valuation?as_of=2026-11-03"),
             "valuation_2026-11-11": _get(client, pid, "valuation?as_of=2026-11-11"),
             "performance_1103": _get(client, pid, "performance?as_of=2026-11-03&period=ALL"),
         }
+        for day in FX3_NGAY_GIA_TRI:
+            out[f"valuation_{day}"] = _get_any(client, pid, f"valuation?as_of={day}")
+        for day in FX3_NGAY_VI_THE:
+            out[f"holdings_{day}"] = _get_any(client, pid, f"holdings?as_of={day}")
+        return out
 
     pg_run("FX-3", EMAIL, seed, steps)
 
