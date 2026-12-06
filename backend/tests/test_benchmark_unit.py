@@ -74,3 +74,18 @@ def test_short_series_is_insufficient_data(fx5: dict) -> None:
 def test_mismatched_lengths_are_rejected() -> None:
     with pytest.raises(ValueError):
         compute_metrics([Decimal("0.01")], [Decimal("0.01"), Decimal("0.02")])
+
+
+def test_reason_fields_expose_each_metric_reason(fx5: dict) -> None:
+    from app.services.benchmark import reason_fields
+
+    main = compute_metrics(_dec(fx5["benchmark"]["returns"]), _dec(fx5["portfolio_returns"]))
+    assert reason_fields(main) == {"beta_reason": None, "alpha_reason": None, "tracking_error_reason": None,
+                                   "information_ratio_reason": None, "excess_return_reason": None}
+    flat = fx5["flat"]
+    flat_fields = reason_fields(compute_metrics(_dec(flat["benchmark_returns"]), _dec(flat["portfolio_returns"])))
+    assert flat_fields["beta_reason"] == flat_fields["information_ratio_reason"] == "zero_variance"
+    assert flat_fields["tracking_error_reason"] is None
+    short = fx5["short"]
+    short_fields = reason_fields(compute_metrics(_dec(short["benchmark_returns"]), _dec(short["portfolio_returns"])))
+    assert set(short_fields.values()) == {"insufficient_observations"}

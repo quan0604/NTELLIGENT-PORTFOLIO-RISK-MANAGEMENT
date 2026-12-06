@@ -51,6 +51,11 @@ class BenchmarkAnalyticsOut(BaseModel):
     tracking_error: str | None
     information_ratio: str | None
     excess_return: str | None
+    beta_reason: Reason | None
+    alpha_reason: Reason | None
+    tracking_error_reason: Reason | None
+    information_ratio_reason: Reason | None
+    excess_return_reason: Reason | None
     twr_portfolio: str | None
     twr_benchmark: str | None
     series: list[SeriesPointOut]

@@ -264,6 +264,14 @@ def _bench_returns(levels: dict[date, Decimal]) -> dict[date, Decimal]:
     return out
 
 
+REASON_METRICS = ("beta", "alpha", "tracking_error", "information_ratio", "excess_return")
+
+
+def reason_fields(metrics: BenchmarkMetrics) -> dict[str, str | None]:
+    """Lý do theo từng chỉ số (khóa `<chỉ số>_reason`), lấy từ `metrics.reasons`. None khi chỉ số tính được."""
+    return {f"{key}_reason": metrics.reasons.get(key) for key in REASON_METRICS}
+
+
 def benchmark_analytics(
     db: Session,
     *,
@@ -303,6 +311,7 @@ def benchmark_analytics(
         "reason": metrics.reason,
         "observations": metrics.observations,
         **formatted,
+        **reason_fields(metrics),
         "series": series,
         "converted_currency": bench.currency if bench.currency != core.base else None,
         "is_simulated": simulated,
