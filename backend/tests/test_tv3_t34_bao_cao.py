@@ -80,6 +80,16 @@ def _read_expected(client, pid, start, end):
             prefix = f"allocation.{dimension}[{row['label']}]"
             values[f"{prefix}.value"] = row["value"]
             values[f"{prefix}.weight"] = row["weight"]["value"]
+    # Mục so sánh chỉ số (V2 đợt 2): chỉ số chuẩn mặc định theo tiền cơ sở, cùng kỳ; ô không tính được không có số.
+    # Danh mục chưa có chỉ số chuẩn trong dữ liệu (FX-1, FX-3 không nạp VNINDEX) thì API 422, báo cáo chỉ ghi trạng thái.
+    bench_response = client.get(f"/api/v1/portfolios/{pid}/benchmark", params={"as_of": end, "period": "ALL"})
+    if bench_response.status_code == 200:
+        bench = bench_response.json()
+        values["benchmark.observations"] = str(bench["observations"])
+        for key in ("twr_portfolio", "twr_benchmark", "excess_return", "beta", "alpha", "tracking_error",
+                    "information_ratio"):
+            if bench[key] is not None:
+                values[f"benchmark.{key}"] = bench[key]
     rows = _api(client, pid, "transactions", limit=500)["items"]
     rows = sorted((row for row in rows if start <= row["trade_date"] <= end),
                   key=lambda row: (row["trade_date"], row["sequence"]))

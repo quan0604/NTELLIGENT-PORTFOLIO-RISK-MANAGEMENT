@@ -32,3 +32,15 @@ Trên nhánh V3S4a tại mốc `8a31b6ef7a11413034882eae5be7c4c92090e969`, Postg
 Tái hiện FX-1 kỳ 03–04/11/2026: NAV đầu `99.962.500 VND`, NAV cuối `104.932.500 VND`; TWR kỳ `4,97%`. API toàn lịch sử và PDF/XLSX đều cho `4,93%`. Chủ sở hữu sai lệch là `backend/app/services/reports.py`; chờ Leader phân tuyến TV2. [JSON tái hiện](nghiem-thu/v3s4a-2026-12-05/t34-report-custom-period.json).
 
 ZIP T38 chính thức chưa có trong hồ sơ chạy. Chưa xác minh SHA/ngày trong `VERSION` của ZIP; `VERSION` trong cây nguồn có `export-subst` nhưng không thay cho việc kiểm gói đã phát hành.
+
+## Mục so sánh chỉ số (V2 đợt 2 · E6)
+
+Mục "So sánh chỉ số" nằm ngay sau "Rủi ro" trong cả PDF và XLSX, lấy từ cùng `ReportDoc`. Chỉ số chuẩn mặc định theo tiền cơ sở: VNINDEX cho VND, SPX cho USD (`benchmark.DEFAULT_CODE_BY_BASE`). Tiền cơ sở khác thì ghi "không có chỉ số chuẩn mặc định", không đoán.
+
+- Kỳ của báo cáo `period_start`..`period_end`, chốt tại `period_end`, dựng bằng `analytics_v2._core(..., since=period_start)` như mục Hiệu suất.
+- Các hàm tính gọi lại đúng `compute_metrics`, `_format_metrics`, `_bench_returns`, `_benchmark_levels` của `benchmark.py`. Công thức không đổi. Luồng ghép cặp được lặp lại trong `backend/app/services/report_benchmark.py` vì API `getBenchmarkAnalytics` chưa có tham số mốc đầu kỳ tùy chọn; khi kỳ báo cáo bắt đầu từ ngày đầu danh mục, kết quả trùng API `period=ALL`.
+- Mỗi số ghi nguyên văn chuỗi API (tỷ lệ thập phân, không phải phần trăm): số cặp quan sát, TWR danh mục, lợi suất chỉ số, lợi suất vượt kỳ, beta, alpha, sai số theo dõi, tỷ lệ thông tin.
+- Ô không tính được ghi `không tính được (<trạng thái>, <lý do>)`, không có số trong sổ đối chiếu. Dưới 20 cặp thì trạng thái là `insufficient_data`, đúng với API.
+- Mã trường trong sổ: `benchmark.observations`, `benchmark.twr_portfolio`, `benchmark.twr_benchmark`, `benchmark.excess_return`, `benchmark.beta`, `benchmark.alpha`, `benchmark.tracking_error`, `benchmark.information_ratio`.
+
+Kiểm: `backend/tests/test_tv2_report_benchmark_pg.py` (5 test PostgreSQL: VND/VNINDEX, USD/SPX, chưa đủ cặp, danh mục trống, tiền cơ sở không có chỉ số chuẩn). Chạy cùng nhóm báo cáo và chỉ số trên PostgreSQL 17 (dữ liệu mô phỏng): 62 passed. Mục phân bổ theo sàn/tiền (E2-A) và cột thuế của T34 chưa thuộc phạm vi mục này.
