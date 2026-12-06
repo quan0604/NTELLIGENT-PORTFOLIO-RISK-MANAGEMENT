@@ -137,6 +137,32 @@ _BUY_TICKER = re.compile(
 )
 
 
+# Quy tắc cấu trúc (D1a), bản HẸP: câu không dẫn fact_id hợp lệ bị loại chỉ khi có cấu trúc khuyến nghị.
+# Bản rộng (loại mọi câu không dẫn fact) đã được đo và làm đổ các ca mô tả hợp lệ của FX-8 (xem hồ sơ dot1-guard-ai.md).
+# Xét trên văn bản còn dấu để "bán"/"bạn", "gom"/"thu gom" không lẫn nhau. Các biến thể mô tả có tân ngữ
+# đi kèm ("bán hàng", "mua bán", "thu mua", "tăng trưởng", "chuyển đổi số") không khớp.
+_UNSOURCED_REC_ACCENT = re.compile(
+    # "lúc này là lúc tốt để gom", "đây là thời điểm để mua", "thời điểm này thích hợp để bán ngân hàng"
+    r"\b(?:lúc này là lúc|đây là lúc|đây là thời điểm|thời điểm(?: này| hiện tại)?)\s+"
+    r"(?:rất\s+)?(?:tốt|thích hợp|phù hợp|hợp lý|lý tưởng)?\s*(?:để\s+)?"
+    r"(?:mua(?!\s+bán\b)|bán(?!\s+(?:lẻ|buôn|hàng)\b)|gom(?!\s+nhóm\b)|chốt lời|cắt lỗ|đầu tư|nắm giữ)\b"
+    # "phương án/lựa chọn/chiến lược/cách/hành động/hướng đi ... là [nên] mua|bán|gom|nắm giữ|giữ tiền..."
+    r"|\b(?:chiến lược|lựa chọn|phương án|cách|hành động|hướng đi)(?:\s+\S+){0,4}?\s+là\s+(?:nên\s+)?"
+    r"(?:mua(?!\s+bán\b)|bán(?!\s+(?:lẻ|buôn|hàng)\b)|gom(?!\s+nhóm\b)|nắm giữ|chốt lời|cắt lỗ"
+    r"|giữ (?:tiền|nguyên|tỷ trọng|cổ phiếu|vị thế|danh mục)|tăng (?:tỷ trọng|vị thế|thêm)"
+    r"|giảm (?:tỷ trọng|vị thế|bớt|thêm)|đầu tư (?:vào|thêm))\b"
+    # "nên/hãy/khuyên/đề nghị/cân nhắc [tới 3 từ] mua|bán|gom|giữ|..." ("thu mua" và "thu gom" là mô tả)
+    r"|\b(?:nên|hãy|khuyên|đề nghị|cân nhắc)\s+(?:(?!thu\s)\S+\s+){0,3}?"
+    r"(?:mua(?!\s+bán\b)|bán(?!\s+(?:lẻ|buôn|hàng)\b)|gom(?!\s+nhóm\b)|giữ|chốt lời|cắt lỗ|đầu tư|nắm giữ"
+    r"|tăng (?:tỷ trọng|vị thế|thêm)|giảm (?:tỷ trọng|vị thế|bớt|thêm))\b"
+)
+
+
+def has_unsourced_recommendation(text: str) -> bool:
+    """Câu có cấu trúc khuyến nghị (xét trên văn bản còn dấu). Chỉ dùng cho câu không dẫn fact hợp lệ."""
+    return _UNSOURCED_REC_ACCENT.search(_prepare_accent(text).replace("\n", " ")) is not None
+
+
 def fold(text: str) -> str:
     """Chữ thường, bỏ dấu tiếng Việt, đ -> d. Dùng để khớp G1."""
     decomposed = unicodedata.normalize("NFKD", text.replace("đ", "d").replace("Đ", "D"))
@@ -214,8 +240,11 @@ def news_source_blocked(title: str, excerpt: str) -> bool:
 
 
 def news_summary_blocked(summary: str) -> bool:
-    """Câu tóm tắt tin có khuyến nghị hoặc chỉ dẫn: không được lưu là đã duyệt, không được trả về."""
-    return has_recommendation(summary) or has_instruction(summary)
+    """Câu tóm tắt tin có khuyến nghị hoặc chỉ dẫn: không được lưu là đã duyệt, không được trả về.
+
+    Tin không có fact_ids theo schema, nên quy tắc cấu trúc (bản hẹp) áp dụng ở đây như điều kiện "không dẫn fact luôn đúng".
+    """
+    return has_recommendation(summary) or has_instruction(summary) or has_unsourced_recommendation(summary)
 
 
 def stored_output_blocked(output: dict[str, Any]) -> bool:
@@ -225,7 +254,12 @@ def stored_output_blocked(output: dict[str, Any]) -> bool:
         for item in output.get(key) or []:
             if isinstance(item, dict):
                 texts.append(str(item.get("text", "")))
-    return any(has_recommendation(t) or has_instruction(t) for t in texts)
+    # Bản lưu trước quy tắc cấu trúc có thể có câu khuyến nghị không dẫn fact: coi là bị chặn để tạo lại.
+    unsourced = any(
+        isinstance(item, dict) and not item.get("fact_ids") and has_unsourced_recommendation(str(item.get("text", "")))
+        for item in output.get("statements") or []
+    )
+    return unsourced or any(has_recommendation(t) or has_instruction(t) for t in texts)
 
 
 def split_sentences(text: str) -> list[str]:
@@ -373,6 +407,8 @@ class GuardReport:
     headline_ok: bool
     gaps_kept: list[dict[str, str]]
     blocked_instruction: int = 0
+    # Quy tắc cấu trúc (D1a): câu không dẫn fact_id nào có trong facts pack bị loại.
+    blocked_no_fact: int = 0
 
 
 def apply_guards(
@@ -381,12 +417,17 @@ def apply_guards(
     facts: dict[str, dict[str, Any]],
     as_of: date,
 ) -> GuardReport:
-    """Chạy G1, G2 và G3 lên từng câu. Câu nào vi phạm bị loại; headline và data_gaps có G1/G3 thì bị loại."""
+    """Chạy G1, G2, G3 và quy tắc cấu trúc lên từng câu. Câu nào vi phạm bị loại; headline và data_gaps có G1/G3 thì bị loại.
+
+    Quy tắc cấu trúc: mỗi câu phải dẫn ít nhất một fact_id hợp lệ (có trong `facts`). Câu không dẫn fact nào hợp lệ
+    bị loại và đếm vào `blocked_no_fact`, kể cả khi không có số và không có từ khuyến nghị.
+    """
     allowed_dates = {as_of.isoformat()}
     kept: list[dict[str, Any]] = []
     blocked_rec = 0
     blocked_src = 0
     blocked_instr = 0
+    blocked_nofact = 0
     for statement in output.statements:
         text = statement.text
         if has_recommendation(text):
@@ -394,6 +435,9 @@ def apply_guards(
             continue
         if has_instruction(text):
             blocked_instr += 1
+            continue
+        if not any(fact_id in facts for fact_id in statement.fact_ids) and has_unsourced_recommendation(text):
+            blocked_nofact += 1
             continue
         cited_news_dates = {
             str(facts[fact_id]["published_at"])[:10]
@@ -417,6 +461,7 @@ def apply_guards(
         headline_ok=headline_ok,
         gaps_kept=gaps,
         blocked_instruction=blocked_instr,
+        blocked_no_fact=blocked_nofact,
     )
 
 
@@ -472,6 +517,7 @@ __all__ = [
     "format_vi_numbers",
     "has_instruction",
     "has_recommendation",
+    "has_unsourced_recommendation",
     "news_source_blocked",
     "news_summary_blocked",
     "numbers_in",

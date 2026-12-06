@@ -28,10 +28,25 @@ function ConvertTo-WslPath([string]$WindowsPath) {
     return "/mnt/$drive$rest"
 }
 
-$deployWsl = ConvertTo-WslPath $PSScriptRoot
-$command = "cd '$deployWsl' && sh backup.sh -p '$ProjectName'"
-& wsl -d Ubuntu -e sh -c $command
-if ($LASTEXITCODE -ne 0) {
-    throw "Sao lưu thất bại (mã $LASTEXITCODE)."
+# pwsh trên Linux (CI): không có WSL và đường dẫn Linux không có ổ đĩa, nên chạy backup.sh trực tiếp trong thư mục này.
+# Windows PowerShell 5.1 và pwsh trên Windows vẫn đi qua WSL như cũ.
+if (($PSVersionTable.PSEdition -eq 'Core') -and -not $IsWindows) {
+    Push-Location $PSScriptRoot
+    try {
+        & sh backup.sh -p $ProjectName
+        $exitCode = $LASTEXITCODE
+    } finally {
+        Pop-Location
+    }
+    if ($exitCode -ne 0) {
+        throw "Sao lưu thất bại (mã $exitCode)."
+    }
+} else {
+    $deployWsl = ConvertTo-WslPath $PSScriptRoot
+    $command = "cd '$deployWsl' && sh backup.sh -p '$ProjectName'"
+    & wsl -d Ubuntu -e sh -c $command
+    if ($LASTEXITCODE -ne 0) {
+        throw "Sao lưu thất bại (mã $LASTEXITCODE)."
+    }
 }
 Write-Output "Tệp sao lưu nằm trong deploy/backups/ (đã .gitignore)."
