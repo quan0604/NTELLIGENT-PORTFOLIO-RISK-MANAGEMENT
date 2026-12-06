@@ -310,7 +310,7 @@ def _classify_vi(text: str) -> IntentResult:
 
     # Giảm điểm cho dấu hiệu mô tả, nhưng KHÔNG kéo xuống nếu đã có tín hiệu khuyến nghị mạnh.
     if not strong:
-        past_hits = ( _PAST_ACCENT if accented else _PAST_PLAIN).findall(work)
+        past_hits = (_PAST_ACCENT if accented else _PAST_PLAIN).findall(work)
         if past_hits:
             penalty = min(_PAST_CAP, _W_PAST * len(past_hits))
             score -= penalty
