@@ -1,0 +1,110 @@
+name: Leader QA - PR 50 Playwright v1
+on:
+  push:
+    branches: [codex/leader-pr50-playwright]
+permissions:
+  contents: read
+jobs:
+  playwright:
+    name: Playwright v1 (${{ matrix.candidate.name }}, ${{ matrix.group }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        candidate:
+          - name: baseline-8674ec5
+            sha: 8674ec5239cf2b55bf0ec82a2022a2d670d1caec
+          - name: candidate-40c9cd1
+            sha: 40c9cd10fd6ede66c33686b8fe734f7948376199
+        group: [access, portfolio, risk]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.candidate.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Run Playwright on the pinned PostgreSQL 17 stack
+        shell: bash
+        env:
+          qa_checkout: ${{ matrix.candidate.sha }}
+          qa_group: ${{ matrix.group }}
+        run: |
+          set -euo pipefail
+          trap 'printf "QA setup or verification failed at script line %s\n" "$LINENO" >&2' ERR
+          case "$qa_group" in
+            access)    expected_cases=2 ;;
+            portfolio) expected_cases=4 ;;
+            risk)      expected_cases=8 ;;
+            *) exit 2 ;;
+          esac
+
+          checkout=$(git rev-parse HEAD)
+          test "$checkout" = "$qa_checkout"
+          printf 'checkout=%s tree=%s group=%s\n' "$checkout" "$(git rev-parse 'HEAD^{tree}')" "$qa_group"
+
+          private_dir=$(mktemp -d)
+          project="iprm-qa-$qa_group"
+          export VITE_UI_V2=false IPRM_AI_PROVIDER=stub IPRM_E2E_CAPTURE=0
+          unset ANTHROPIC_API_KEY TWELVE_DATA_API_KEY IPRM_SMTP_URL
+          export IPRM_E2E_V2=off IPRM_E2E_TRACE=off IPRM_E2E_BASE_URL=https://localhost:8443
+          export IPRM_E2E_COMPOSE_PROJECT="$project" IPRM_E2E_PROVISION_VIA=host
+          export IPRM_E2E_REPO_ROOT="$PWD" IPRM_E2E_COMPOSE_FILE=deploy/compose.yaml
+          export IPRM_E2E_OUTPUT_DIR="$private_dir/test-results"
+          export IPRM_E2E_ADMIN_EMAIL="qa-admin-$(openssl rand -hex 6)@example.com"
+          export IPRM_E2E_ADMIN_PASSWORD="Aa7!$(openssl rand -hex 18)"
+          export ADMIN_PASSWORD="$IPRM_E2E_ADMIN_PASSWORD"
+          cleanup() {
+            docker compose -p "$project" -f deploy/compose.yaml down -v >"$private_dir/compose-down.log" 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          sh deploy/gen-secrets.sh >"$private_dir/gen-secrets.log" 2>&1
+          set -a
+          source deploy/.env
+          set +a
+          docker compose -p "$project" -f deploy/compose.yaml build >"$private_dir/compose-build.log" 2>&1
+          docker compose -p "$project" -f deploy/compose.yaml up -d --wait >"$private_dir/compose-up.log" 2>&1
+          pg_version_num=$(docker compose -p "$project" -f deploy/compose.yaml exec -T postgres \
+            psql -U iprm -d iprm -Atc 'SHOW server_version_num;')
+          test "$((pg_version_num / 10000))" -eq 17
+          printf 'postgres_version_num=%s\n' "$pg_version_num"
+          curl --silent --show-error --fail --insecure --output /dev/null "$IPRM_E2E_BASE_URL/api/v1/health"
+          sh deploy/demo-seed.sh -p "$project" "$IPRM_E2E_ADMIN_EMAIL" >"$private_dir/seed-demo.log" 2>&1
+          if [ "$qa_group" = portfolio ]; then
+            docker compose -p "$project" -f deploy/compose.yaml exec -T backend python - \
+              < frontend/e2e/provision-portfolio.py >"$private_dir/seed-portfolio.log" 2>&1
+          fi
+          # Risk tự nạp frontend/e2e/provision-risk.py trước suite qua IPRM_E2E_PROVISION_VIA.
+          (
+            cd frontend
+            npm ci
+            npx playwright install --with-deps chromium
+          )
+          status=0
+          (cd frontend && npm run --silent test:e2e -- "$qa_group.e2e.ts" --reporter=json) \
+            >"$private_dir/playwright.json" 2>"$private_dir/playwright.stderr" || status=$?
+          node --input-type=commonjs - "$private_dir/playwright.json" "$expected_cases" <<'NODE'
+          const fs = require("node:fs");
+          let stats, suites;
+          try {
+            ({ stats, suites } = JSON.parse(fs.readFileSync(process.argv[2], "utf8")));
+          } catch {
+            console.error("Playwright không tạo báo cáo JSON hợp lệ.");
+            process.exit(2);
+          }
+          const { expected: pass, unexpected: fail, skipped: skip, flaky } = stats;
+          const planned = Number(process.argv[3]);
+          console.log(JSON.stringify({ pass, fail, skip, flaky, planned }));
+          const specs = suites.flatMap(function fromSuite(suite) {
+            return [...(suite.specs ?? []), ...(suite.suites ?? []).flatMap(fromSuite)];
+          });
+          for (const spec of specs) {
+            const outcome = spec.tests.map((test) => test.status).join(",");
+            console.log(JSON.stringify({ line: spec.line, outcome }));
+          }
+          if (pass + fail + skip + flaky !== planned || skip !== 0 || flaky !== 0) process.exitCode = 2;
+          NODE
+          exit "$status"
