@@ -2943,89 +2943,83 @@
     "ui": "cho TV1"
   },
   {
-    "api": "chua_do",
+    "api": "1500",
     "case": "FX-6",
     "check": "A.A1.fee",
     "checks": {
-      "api": null,
+      "api": true,
       "engine": true,
       "ui": null
     },
     "engine": "1500.0000",
     "expected": "1500",
-    "ly_do": {
-      "api": "lỗi khi đo: KeyError: None"
-    },
     "numeric": true,
-    "passed": false,
-    "status": "chua_do",
+    "passed": true,
+    "status": "pass",
     "ui": "cho TV1"
   },
   {
-    "api": null,
+    "api": "10000",
     "case": "FX-6",
     "check": "A.A1.fill_price",
     "checks": {
-      "api": false,
+      "api": true,
       "engine": true,
       "ui": null
     },
     "engine": "10000",
     "expected": "10000",
     "numeric": true,
-    "passed": false,
-    "status": "fail",
+    "passed": true,
+    "status": "pass",
     "ui": "cho TV1"
   },
   {
-    "api": null,
+    "api": "2026-11-02",
     "case": "FX-6",
     "check": "A.A1.fill_session",
     "checks": {
-      "api": false,
+      "api": true,
       "engine": true,
       "ui": null
     },
     "engine": "2026-11-02",
     "expected": "2026-11-02",
     "numeric": false,
-    "passed": false,
-    "status": "fail",
+    "passed": true,
+    "status": "pass",
     "ui": "cho TV1"
   },
   {
-    "api": "rejected",
+    "api": "filled",
     "case": "FX-6",
     "check": "A.A1.status",
     "checks": {
-      "api": false,
+      "api": true,
       "engine": true,
       "ui": null
     },
     "engine": "filled",
     "expected": "filled",
     "numeric": false,
-    "passed": false,
-    "status": "fail",
+    "passed": true,
+    "status": "pass",
     "ui": "cho TV1"
   },
   {
-    "api": "chua_do",
+    "api": "0",
     "case": "FX-6",
     "check": "A.A1.tax",
     "checks": {
-      "api": null,
+      "api": true,
       "engine": true,
       "ui": null
     },
     "engine": "0",
     "expected": "0",
-    "ly_do": {
-      "api": "lỗi khi đo: KeyError: None"
-    },
     "numeric": true,
-    "passed": false,
-    "status": "chua_do",
+    "passed": true,
+    "status": "pass",
     "ui": "cho TV1"
   },
   {
@@ -3061,89 +3055,83 @@
     "ui": "cho TV1"
   },
   {
-    "api": "chua_do",
+    "api": "1560",
     "case": "FX-6",
     "check": "A.A3.fee",
     "checks": {
-      "api": null,
+      "api": true,
       "engine": true,
       "ui": null
     },
     "engine": "1560.0000",
     "expected": "1560",
-    "ly_do": {
-      "api": "lỗi khi đo: KeyError: None"
-    },
     "numeric": true,
-    "passed": false,
-    "status": "chua_do",
+    "passed": true,
+    "status": "pass",
     "ui": "cho TV1"
   },
   {
-    "api": null,
+    "api": "10400",
     "case": "FX-6",
     "check": "A.A3.fill_price",
     "checks": {
-      "api": false,
+      "api": true,
       "engine": true,
       "ui": null
     },
     "engine": "10400",
     "expected": "10400",
     "numeric": true,
-    "passed": false,
-    "status": "fail",
+    "passed": true,
+    "status": "pass",
     "ui": "cho TV1"
   },
   {
-    "api": null,
+    "api": "2026-11-06",
     "case": "FX-6",
     "check": "A.A3.fill_session",
     "checks": {
-      "api": false,
+      "api": true,
       "engine": true,
       "ui": null
     },
     "engine": "2026-11-06",
     "expected": "2026-11-06",
     "numeric": false,
-    "passed": false,
-    "status": "fail",
+    "passed": true,
+    "status": "pass",
     "ui": "cho TV1"
   },
   {
-    "api": "rejected",
+    "api": "filled",
     "case": "FX-6",
     "check": "A.A3.status",
     "checks": {
-      "api": false,
+      "api": true,
       "engine": true,
       "ui": null
     },
     "engine": "filled",
     "expected": "filled",
     "numeric": false,
-    "passed": false,
-    "status": "fail",
+    "passed": true,
+    "status": "pass",
     "ui": "cho TV1"
   },
   {
-    "api": "chua_do",
+    "api": "1040",
     "case": "FX-6",
     "check": "A.A3.tax",
     "checks": {
-      "api": null,
+      "api": true,
       "engine": true,
       "ui": null
     },
     "engine": "1040.000",
     "expected": "1040",
-    "ly_do": {
-      "api": "lỗi khi đo: KeyError: None"
-    },
     "numeric": true,
-    "passed": false,
-    "status": "chua_do",
+    "passed": true,
+    "status": "pass",
     "ui": "cho TV1"
   },
   {
@@ -3227,19 +3215,19 @@
     "ui": "cho TV1"
   },
   {
-    "api": 1,
+    "api": 3,
     "case": "FX-6",
     "check": "A.filled_count",
     "checks": {
-      "api": false,
+      "api": true,
       "engine": true,
       "ui": null
     },
     "engine": 3,
     "expected": 3,
     "numeric": true,
-    "passed": false,
-    "status": "fail",
+    "passed": true,
+    "status": "pass",
     "ui": "cho TV1"
   },
   {
@@ -3487,19 +3475,19 @@
     "ui": "cho TV1"
   },
   {
-    "api": "0.03",
+    "api": "0.07",
     "case": "FX-6",
     "check": "A.twr_display",
     "checks": {
-      "api": false,
+      "api": true,
       "engine": true,
       "ui": null
     },
     "engine": "0.07",
     "expected": "0.07",
     "numeric": true,
-    "passed": false,
-    "status": "fail",
+    "passed": true,
+    "status": "pass",
     "ui": "cho TV1"
   },
   {

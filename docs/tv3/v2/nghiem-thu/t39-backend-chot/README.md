@@ -9,25 +9,42 @@ Tiếp nối `../t39-backend-dot1b/` (không ghi đè). Sinh bằng `docs/tv3/v2
 - Kỳ vọng: `fixtures/answers_v2.json`. Fixture và số liệu mô phỏng không đổi.
 - SHA-256 tính trên nội dung LF như lưu trong Git (`SHA256SUMS`).
 
-## Số liệu (388 hàng)
+## Số liệu cuối (388 hàng)
 
 | Lớp | Đạt | Lệch | Chưa đo |
 |---|---|---|---|
 | Engine | 367 | 1 | 20 |
-| API | 235 | 9 | 144 |
-| Cả hai (đạt) | 219 | 9 | 160 |
+| API | 247 | 1 | 140 |
+| Cả hai (đạt) | 231 | 1 | 156 |
 
 Đợt 1b: engine 365/1/22, API 233/1/154, cả hai 220/1/167.
 
-So với đợt 1b, API đạt thêm 14 hàng (5 FX-4, 9 FX-5), nhưng 8 hàng FX-6 từ đạt chuyển thành lệch và 4 hàng FX-6 (phí, thuế A1/A3) chuyển thành chưa đo (xem "Hàng lệch"). Số lệch tổng tăng từ 1 lên 9.
+So với đợt 1b: API đạt thêm 14 hàng (5 FX-4 `external_id`, 9 FX-5 `*_reason`); FX-6 trở lại như đợt 1b sau khi có giá tham chiếu. Số hàng API chưa đo giảm từ 154 xuống 140.
 
-## Hàng lệch (9)
+**Lần chạy này (sau khi thêm giá tham chiếu cho bộ đo API)**: lệch còn 1 hàng, đúng hàng FX-4 đã phân loại ở đợt 1b.
 
-- `FX-4 valid_sample[2].quantity` (S001, bán 100): **lệch ngữ nghĩa trường, không phải lỗi API**, như đã phân loại ở đợt 1b. Đáp án ghi số dư sau dòng (0), hai lớp đo số lượng của chính dòng (100). Ghi nguyên trạng, không sửa đáp án.
-- **FX-6 A1, A3 (7 hàng) và A.filled_count, A.twr_display (2 hàng): hồi quy so với đợt 1b, không phải do thay đổi của đợt chốt.** Engine (`match`) vẫn khớp fixture (A1 khớp 02-11 giá 10 000; A3 khớp 06-11 giá 10 400). API trả `rejected` cho A1 và A3, nên không có giá khớp, phí và thuế; `filled_count` API là 1 (đáp án 3) và `twr_display` là 0,03 (đáp án 0,07).
-  - Nguyên nhân đã xác định theo lịch sử: đợt 1b dựng trên `35d153b`, trước khi merge quy tắc bước giá T31 (`b74adca`, và `ec8be14` thêm giá phiên trước của ABC làm giá tham chiếu). Lệnh giấy nay đi qua kiểm bước giá/biên độ T31; engine đối chiếu trong script không đi qua lớp đó.
-  - **Chưa xác minh** mã từ chối cụ thể của A1/A3 (có thể `missing_reference_price` hoặc kiểm bước giá/biên độ). Cần đọc `reject_reason` của hai lệnh trong một lượt riêng.
-  - Không sửa fixture hay đáp án để khớp. Cần chủ dự án quyết: đây là khác biệt giữa fixture FX-6 và hành vi T31 đã merge, hay fixture cần cập nhật.
+## Hàng lệch (1)
+
+- `FX-4 valid_sample[2].quantity` (S001, bán 100): **lệch ngữ nghĩa trường, không phải lỗi API.** Đáp án ghi số dư sau dòng (0), hai lớp đo số lượng của chính dòng (100). Ghi nguyên trạng, không sửa đáp án.
+
+## Nguyên nhân lệch FX-6 A1/A3 (đã xác minh, không còn "chưa xác minh")
+
+Lần chạy trước (bản chốt đầu, không thêm giá tham chiếu) API từ chối hai lệnh. `diagnostico-fx6-truoc.json` ghi lý do thật của API:
+
+| Lệnh | Phiên mục tiêu | API `reject_reason` (trước) | Kiểm tay (T31, ABC/XSTC, ±7%, lô 100, bước 10/50/100 theo mức giá) |
+|---|---|---|---|
+| A1 mua 100 | 02/11 (phiên đầu fixture) | **`missing_reference_price`** | Thiếu giá phiên liền trước (30/10 không có trong fixture). Nếu có giá tham chiếu 10 000: bước 50 (10 000 chia hết), sàn 9 300, trần 10 700; giá 10 000 hợp lệ. |
+| A3 bán 100 | 06/11 | `insufficient_quantity` | Thứ tự (nguyên nhân gốc là A1): A1 không khớp nên A không nắm 100 cp để bán. Nếu có position, giá 10 400 (tham chiếu 10 300, bước 50, sàn 9 580, trần 11 000) hợp lệ. |
+
+- **Không phải `invalid_price_tick` hay `price_out_of_band`**: với giá tham chiếu hợp lệ, cả A1 và A3 đều nằm trong bước và biên độ. Nên đây không phải chênh lệch quy tắc giá.
+- A2 (mua 200 000 ngày 05/11) bị `insufficient_cash` cả trong API lẫn đáp án, nên không liên quan.
+- Engine không chạy kiểm T31 (không truyền `price_rules` trong script), nên engine vẫn khớp fixture. Hàng engine FX-6 "khớp" không chứng minh được tuân thủ T31.
+
+**Cách khắc phục trong bộ đo (không đổi fixture, đáp án, hay mã ứng dụng)**: `fx6_api_world` thêm giá phiên trước 20/10–01/11 bằng giá phiên đầu của fixture (10 000), giống `backend/tests/test_paper_fx6_pg.py` (`PRIOR_REFERENCE_DAYS`). Các dòng này chỉ có trong schema của bộ đo API.
+
+Kết quả sau khắc phục (`diagnostico-fx6.json`): A1 `filled` 02/11 giá 10 000, A3 `filled` 06/11 giá 10 400, A2 vẫn `rejected insufficient_cash`. Toàn bộ 8 hàng FX-6 (A1/A3 trạng thái, phiên, giá; `filled_count`; `A.twr_display`; và phí/thuế A1/A3) khớp lại đáp án.
+
+**Lưu ý về đáp án FX-6 gốc**: đáp án trong `answers_v2.json` ngầm giả định không cần giá tham chiếu cho phiên đầu (và giá phiên trước không có trong fixture). Theo QĐ 22 Điều 33 khoản 2, T31 yêu cầu giá phiên liền trước. Vì vậy đáp án FX-6 chỉ khớp với API khi bộ đo thêm giá tham chiếu. Đây là giả định của đáp án, không phải lỗi API. Chủ dự án cần ghi nhận giả định này vào đáp án nếu muốn giữ nguyên fixture.
 
 ## Phân loại 154 hàng API chưa đo (đợt 1b)
 
@@ -60,15 +77,17 @@ Hai hàng `FX-4 errors[3]` (E029) và `errors[4]` (D001) nay đo được ở en
 
 ## Chưa làm / hạn chế
 
-- FX-3 `rate_date`/`age_days` (1, để đợt sau); calendar_primary và 19 hàng engine DB (2, để đợt sau).
-- FX-6 A1/A3 bị từ chối ở API (xem hàng lệch). Chưa xác minh mã từ chối.
-- 40 hàng FX-6 API `chua_do` gồm 36 hàng thuộc nhóm (3) ở trên và 4 hàng phí/thuế A1/A3 không đo được vì lệnh không có giao dịch (`KeyError`), không phải "không áp dụng".
+- FX-3 `rate_date`/`age_days` (1, để đợt sau); `calendar_primary` và 18 hàng engine FX-4 cần DB (2, để đợt sau).
+- Giả định của đáp án FX-6 gốc: không cần giá tham chiếu phiên đầu. Bộ đo API thêm giá phiên trước để khớp T31 (xem trên). Đây là khác biệt giữa fixture và quy tắc đã merge, cần chủ dự án ghi nhận.
+- Engine FX-6 không kiểm T31 (không truyền `price_rules`); khớp engine không chứng minh tuân thủ T31.
+- 36 hàng FX-6 API `chua_do` còn lại là NAV theo phiên (30) và TWR/MDD 8 chữ số (6), thuộc nhóm (3).
 - Không chạy bộ pytest đầy đủ (chỉ nhóm liên quan; xem bên dưới).
 
 ## Lệnh đã chạy
 
-- `git archive 7d17760… > GOI.zip` (ngoài repo), SHA-256 gói ở trên.
-- `uv run python ../docs/tv3/v2/xuat_hang_t39.py --package GOI.zip --sha 7d17760ba5e726a42fc9f811439ff038be815424 --out hang-doi-chieu.json` với `DATABASE_URL_TEST` trỏ tới container tạm.
+- `git archive 7d17760ba5e726a42fc9f811439ff038be815424` ra `GOI.zip` ngoài repo; SHA-256 gói `309aec5f…2f2a`. Mã ứng dụng không đổi từ `7d17760`. Script xuất có thêm giá tham chiếu và chẩn đoán FX-6 (commit này).
+- `uv run python ../docs/tv3/v2/xuat_hang_t39.py --package GOI.zip --sha 7d17760ba5e726a42fc9f811439ff038be815424 --out hang-doi-chieu.json` với `DATABASE_URL_TEST` trỏ tới container tạm. Ghi kèm `diagnostico-fx6.json`.
 - `python docs/tv3/v2/doi_chieu_t39.py --rows hang-doi-chieu.json --package GOI.zip --sha 7d17760… --out docs/tv3/v2/nghiem-thu/t39-backend-chot --backend`.
-- Nhóm test trên PG17 (kết quả: 386 passed): `tests/test_imports*.py`, `test_benchmark*.py`, `test_alert*.py`, `test_paper*.py`, `test_report*.py`, `test_contract_pg.py`, `test_health.py`, `test_deploy_config.py`.
+- Lượt trước (không giá tham chiếu, `diagnostico-fx6-truoc.json`): 219 đạt, 9 lệch, 160 chưa đo.
+- Nhóm test trên PG17 (386 passed, ở bản `7d17760`, chạy trước khi sửa script): `tests/test_imports*.py`, `test_benchmark*.py`, `test_alert*.py`, `test_paper*.py`, `test_report*.py`, `test_contract_pg.py`, `test_health.py`, `test_deploy_config.py`.
 - `uv run python ../docs/hop-dong/kiem_tra_mau.py`: 57/57 ca tự kiểm, hợp đồng và JSON mẫu khớp.

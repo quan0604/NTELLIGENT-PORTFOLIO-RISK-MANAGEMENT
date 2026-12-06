@@ -775,6 +775,16 @@ def fx6_api_world() -> None:
                 "INSERT INTO price_history (asset_id, session_date, close, source, is_simulated, currency)"
                 " VALUES (:asset, :day, :close, 'fixture', true, 'VND') ON CONFLICT (asset_id, session_date) DO NOTHING"),
                 {"asset": asset_id, "day": date.fromisoformat(price["date"]), "close": Decimal(price["close"])})
+        # Giá tham chiếu phiên liền trước (QĐ 22 Điều 33 khoản 2, T31): fixture bắt đầu 02/11 nên A1 (phiên đầu)
+        # bị từ chối missing_reference_price. Giống test_paper_fx6_pg.py: thêm giá phiên trước bằng giá phiên đầu của
+        # fixture, chỉ trong schema của bộ đo API. Fixture và đáp án không đổi; engine không đọc các dòng này.
+        first_close = Decimal(fixture["prices"][0]["close"])
+        prior_days = [date(2026, 10, d) for d in range(20, 32)] + [date(2026, 11, 1)]
+        for day in prior_days:
+            db.execute(text(
+                "INSERT INTO price_history (asset_id, session_date, close, source, is_simulated, currency)"
+                " VALUES (:asset, :day, :close, 'fixture', true, 'VND') ON CONFLICT (asset_id, session_date) DO NOTHING"),
+                {"asset": asset_id, "day": day, "close": first_close})
         db.commit()
         ref["asset_id"] = asset_id
 
@@ -858,11 +868,16 @@ def fx6_api_world() -> None:
     pg_run("FX-6", EMAIL, seed, steps)
 
 
+FX6_DIAG: dict[str, dict[str, Any]] = {}
+
+
 def _fx6_order(user: str, fid: str) -> dict[str, Any]:
     api = api_get("FX-6", "fixture_ids")
     wanted = api.get(fid)
     for item in api_get("FX-6", "orders")[user]:
         if item["id"] == wanted:
+            # Chẩn đoán (không vào hàng đối chiếu): trạng thái và lý do từ chối thật của API, để truy nguyên lệnh lệch.
+            FX6_DIAG[f"{user}.{fid}"] = {k: item.get(k) for k in ("status", "reject_reason", "fill_session", "fill_price")}
             return item
     raise KeyError(f"không thấy lệnh {fid} của {user} trong API")
 
@@ -1278,6 +1293,9 @@ def main() -> int:
     args.out.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     measured_engine = sum(1 for r in ROWS if r["engine"] != CHUA_DO)
     measured_api = sum(1 for r in ROWS if r["api"] != CHUA_DO)
+    if FX6_DIAG:
+        diag = args.out.parent / "diagnostico-fx6.json"
+        diag.write_text(json.dumps(FX6_DIAG, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(f"hang={len(ROWS)} engine_do={measured_engine} api_do={measured_api} api_err={sorted(API_ERR)}")
     return 0
 

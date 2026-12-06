@@ -1355,7 +1355,7 @@
       "numeric": false,
       "ui": "cho TV1",
       "engine": "filled",
-      "api": "rejected"
+      "api": "filled"
     },
     {
       "case": "FX-6",
@@ -1364,7 +1364,7 @@
       "numeric": false,
       "ui": "cho TV1",
       "engine": "2026-11-02",
-      "api": null
+      "api": "2026-11-02"
     },
     {
       "case": "FX-6",
@@ -1373,7 +1373,7 @@
       "numeric": true,
       "ui": "cho TV1",
       "engine": "10000",
-      "api": null
+      "api": "10000"
     },
     {
       "case": "FX-6",
@@ -1382,10 +1382,7 @@
       "numeric": true,
       "ui": "cho TV1",
       "engine": "1500.0000",
-      "api": "chua_do",
-      "ly_do": {
-        "api": "lỗi khi đo: KeyError: None"
-      }
+      "api": "1500"
     },
     {
       "case": "FX-6",
@@ -1394,10 +1391,7 @@
       "numeric": true,
       "ui": "cho TV1",
       "engine": "0",
-      "api": "chua_do",
-      "ly_do": {
-        "api": "lỗi khi đo: KeyError: None"
-      }
+      "api": "0"
     },
     {
       "case": "FX-6",
@@ -1424,7 +1418,7 @@
       "numeric": false,
       "ui": "cho TV1",
       "engine": "filled",
-      "api": "rejected"
+      "api": "filled"
     },
     {
       "case": "FX-6",
@@ -1433,7 +1427,7 @@
       "numeric": false,
       "ui": "cho TV1",
       "engine": "2026-11-06",
-      "api": null
+      "api": "2026-11-06"
     },
     {
       "case": "FX-6",
@@ -1442,7 +1436,7 @@
       "numeric": true,
       "ui": "cho TV1",
       "engine": "10400",
-      "api": null
+      "api": "10400"
     },
     {
       "case": "FX-6",
@@ -1451,10 +1445,7 @@
       "numeric": true,
       "ui": "cho TV1",
       "engine": "1560.0000",
-      "api": "chua_do",
-      "ly_do": {
-        "api": "lỗi khi đo: KeyError: None"
-      }
+      "api": "1560"
     },
     {
       "case": "FX-6",
@@ -1463,10 +1454,7 @@
       "numeric": true,
       "ui": "cho TV1",
       "engine": "1040.000",
-      "api": "chua_do",
-      "ly_do": {
-        "api": "lỗi khi đo: KeyError: None"
-      }
+      "api": "1040"
     },
     {
       "case": "FX-6",
@@ -1520,7 +1508,7 @@
       "numeric": true,
       "ui": "cho TV1",
       "engine": 3,
-      "api": 1
+      "api": 3
     },
     {
       "case": "FX-6",
@@ -1673,7 +1661,7 @@
       "numeric": true,
       "ui": "cho TV1",
       "engine": "0.07",
-      "api": "0.03"
+      "api": "0.07"
     },
     {
       "case": "FX-6",
