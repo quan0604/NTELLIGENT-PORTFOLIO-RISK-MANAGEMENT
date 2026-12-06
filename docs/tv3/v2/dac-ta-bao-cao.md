@@ -17,7 +17,29 @@ Trường số thiếu phải giữ trạng thái dữ liệu thiếu theo API. 
 
 ## Kết quả kiểm trên nền V3S4a
 
-Bản hiện hành có dữ liệu hiệu suất từ đầu danh mục, phân bổ theo mã và ngành, volatility, Sharpe và MDD. Báo cáo chưa có đối chiếu benchmark/beta và cột thuế giao dịch; phân bổ theo sàn và theo tiền tệ đã có trong PDF/XLSX (E2-A, đối chiếu với API trong `test_reports_alloc_exchange_currency_pg.py`). Đây là thiếu phạm vi E6 so với [đặc tả 02 §7](../../../Ke_hoach_v2/02_Dac_ta_nghiep_vu_v2.md), cần Leader phân tuyến theo vùng mã của TV2. Bộ nghiệm thu đối chiếu mọi ô số đang được xuất trong FX-1, FX-3 và FX-5 với API. Từng số đã xuất được kiểm độc lập với các mục còn thiếu.
+Bản hiện hành có dữ liệu hiệu suất từ đầu danh mục, phân bổ theo mã và ngành, volatility, Sharpe và MDD. Ghi chú này đo trên nhánh V3S4a, trước khi các mục E2 và E6 vào `main`. Trạng thái trên `main` sau #68 nằm ở mục ngay sau đây; mục đó thay thế các câu "chưa có" của đoạn này.
+
+## Trạng thái trên main sau #68 · 06/12/2026
+
+Đo trên `origin/main` `26b455d`, PostgreSQL 17.12, dữ liệu mô phỏng. Nhóm test báo cáo, chỉ số và phân bổ: **127 passed** (`docs/tv2/qa/dot3-don-nho.md`). Mã đã đọc để xác nhận từng dòng dưới đây.
+
+Đã có trong PDF/XLSX:
+
+- **Phân bổ theo sàn và theo tiền tệ niêm yết**: hai bảng riêng, cùng nguồn với API allocation (`exchange`, `currency`), E2-A `8a28140`, merge `28acf1f`.
+- **So sánh chỉ số** đặt ngay sau "Rủi ro": TWR danh mục, lợi suất chỉ số, lợi suất vượt kỳ, beta, alpha, sai số theo dõi, tỷ lệ thông tin. Chỉ số mặc định theo tiền cơ sở: VNINDEX cho VND, SPX cho USD (E6 đợt 2, `b5d0144`, merge `a747e6c`; PR #68 là `26b455d`).
+- **Cột Thuế** trong bảng giao dịch, lấy từ API v2 (`2ef4743`).
+- **Tiền mặt quy đổi** theo tiền cơ sở và số dư từng đồng tiền. Thiếu tỷ giá thì ghi "chưa đủ dữ liệu: thiếu tỷ giá", không ghi số (`test_tv2_report_cash_base_pg.py`).
+- **TWR và rủi ro theo kỳ đã chọn** (`2ef4743`). FX-1 03–04/11/2026 cho 4,97%, khớp đáp án trong `test_tv2_report_period_pg.py`.
+- Nhãn "TWR trong kỳ" và "Dòng tiền ròng trong kỳ" đã đúng với giá trị theo kỳ.
+
+Còn thiếu hoặc khác với đặc tả, ghi trung thực:
+
+- **Cột Thuế trên danh mục USD thường (đường v1)** luôn trống: `TransactionOut` v1 không có trường `tax`, đọc từ mã. Chưa có test cho ca này.
+- **Chỉ số chuẩn cố định**: chỉ VNINDEX và SPX mặc định. Người dùng không chọn được chỉ số khác. Tiền cơ sở khác không có chỉ số mặc định thì báo thông điệp, không đoán.
+- **Ô thiếu dữ liệu** vẫn là chuỗi cố định "chưa đủ dữ liệu", không mang `data_status` hay lý do của API. Đã ghi ở mục 6 của `t34-tich-hop/README.md`.
+- **Đối chiếu từng ô số** FX-1/FX-3/FX-5 (22/21/21 ô) chỉ đo trên V3S4a. Trên `main` chưa đo lại.
+- **Bố cục PDF** của hai khối mới: xem biên bản `dot3-don-nho.md`, mục việc 3.
+- **ZIP T38 chính thức** chưa có, nên SHA và ngày trong `VERSION` chưa kiểm.
 
 ## Tái kiểm 05/12/2026
 
@@ -43,4 +65,4 @@ Mục "So sánh chỉ số" nằm ngay sau "Rủi ro" trong cả PDF và XLSX, l
 - Ô không tính được ghi `không tính được (<trạng thái>, <lý do>)`, không có số trong sổ đối chiếu. Dưới 20 cặp thì trạng thái là `insufficient_data`, đúng với API.
 - Mã trường trong sổ: `benchmark.observations`, `benchmark.twr_portfolio`, `benchmark.twr_benchmark`, `benchmark.excess_return`, `benchmark.beta`, `benchmark.alpha`, `benchmark.tracking_error`, `benchmark.information_ratio`.
 
-Kiểm: `backend/tests/test_tv2_report_benchmark_pg.py` (5 test PostgreSQL: VND/VNINDEX, USD/SPX, chưa đủ cặp, danh mục trống, tiền cơ sở không có chỉ số chuẩn). Chạy cùng nhóm báo cáo và chỉ số trên PostgreSQL 17 (dữ liệu mô phỏng): 62 passed. Mục phân bổ theo sàn/tiền (E2-A) và cột thuế của T34 chưa thuộc phạm vi mục này.
+Kiểm: `backend/tests/test_tv2_report_benchmark_pg.py` (5 test PostgreSQL: VND/VNINDEX, USD/SPX, chưa đủ cặp, danh mục trống, tiền cơ sở không có chỉ số chuẩn). Đo lại 06/12/2026 trên `main` cùng nhóm báo cáo: 127 passed, gồm 5 ca này. Phân bổ theo sàn/tiền và cột thuế nằm ở mục "Trạng thái trên main sau #68" phía trên.
