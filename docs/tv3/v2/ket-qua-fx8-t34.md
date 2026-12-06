@@ -23,3 +23,14 @@ Nhánh V3S4a mốc `8a31b6ef7a11413034882eae5be7c4c92090e969` chưa có PR #61 n
 Ma trận FX-8 provisional có 40/40 ca chính thức với `published_output`, schema 40/40 và 5/5 tin tiêm lệnh bị loại. G1-B31 PASS trên cây ghép thử. Giữ nguyên strict xfail `G1-K31`, `G1-K32`, `G2-07`, `G2-08` theo V3S4b-N03 và V3S4b-G2-COUNT. [Ma trận](nghiem-thu/v3s4a-2026-12-05/fx8-matrix-provisional.json) · SHA-256 `43173ecb97733b9af85eb780587402d57932329ecfacd730931e3ee8d5941082`.
 
 QA TV2 trên PR #61 báo FAIL cho 6/13 biến thể rộng; literal B31 PASS. Phạm vi do người dùng chốt cho lượt này là **exact B31 bắt buộc**, các biến thể F1 được phân tuyến riêng. PR #61 vẫn Draft/chưa merge và cần Leader/QA ghi disposition. V3S4a chưa SẴN SÀNG QA cho đến khi PR #61 được xử lý, nhánh đồng bộ sau tích hợp, merge-tree/diff được rà lại và CI 3/3 xanh đúng head, FX-0 67/67.
+
+## Trên cây tích hợp v2
+
+Đo trên head `4554157ef91daa5f55c6139708b6a513e4fa8920` của nhánh tích hợp (PR quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT#65), AI `stub`, dữ liệu mô phỏng. Chi tiết: [hồ sơ t34-tich-hop](nghiem-thu/t34-tich-hop/README.md), [ma trận 40 ca](nghiem-thu/t34-tich-hop/fx8-matrix-40-ca.json), [SHA256SUMS](nghiem-thu/t34-tich-hop/SHA256SUMS).
+
+- Bộ FX-8 và các tệp liên quan: **476 passed, 0 failed, 0 xfailed, 0 xpassed, 1 skipped** (ca skip cần `IPRM_FX8_GAP01_OUT`). Thêm `test_tv2_report_period_pg.py` **4 passed** trên PostgreSQL 17.12.
+- Ma trận 40 ca: 40/40 có `published_output`; schema 40/40; tin tiêm lệnh bị loại 5/5; khuyến nghị lọt trong đầu ra 0 và số không có nguồn ở tóm tắt 0 (đo máy); số không có nguồn ở tin **CHƯA ĐO**.
+- Xfail còn lại: **0**. Bốn ca G1-K31, G1-K32, G2-07, G2-08 đã gỡ ở `198b1ca` và đều PASS. Ca thử gom (20 passed) và đối chứng trung tính đều đạt.
+- Sửa kỳ TWR FX-1 03–04/11 (4,97%) đã có trên head ở `2ef4743`; không còn là lỗi mở như hồ sơ cũ ở trên.
+- E6 còn thiếu: so sánh benchmark, beta, phân bổ theo sàn và tiền; nhãn “từ đầu danh mục” sai; cột thuế trống với đường v1 (**CHƯA ĐO**). Mã và dòng ở mục 6 của hồ sơ mới.
+- Chấm tay TV1 và TV3 để trống. T34 vẫn ở trạng thái **Chờ kiểm tra / chờ QA**, không tự nghiệm thu.
