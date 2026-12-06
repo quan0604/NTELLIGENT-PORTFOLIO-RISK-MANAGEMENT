@@ -396,3 +396,9 @@ Không có FAIL Critical/Important/Minor. Chỉ có 1 quan sát môi trường (
 - **Commit nội dung biên bản (đã push): `eb3d26e3d72aeeb8a57fdb3ba70f95a4e18b4f59`** — commit tạo `docs/tv2/qa/dot34-qa.md`.
 - Commit kế tiếp trên cùng nhánh chỉ sửa mục 7 này để ghi SHA; HEAD của nhánh sau lần push cuối là commit đó (SHA lấy từ `git rev-parse HEAD` sau push).
 - Mã đã kiểm: `4262a15`; mốc so sánh: `26b455d`.
+
+## Kết luận cuối
+
+- **Kết luận tổng: PASS.**
+- **Số FAIL theo mức độ: Critical 0 · Important 0 · Minor 0.** (Một ca pytest đỏ ở C1 là lỗi môi trường Windows, tái hiện y hệt tại mốc `26b455d`, không quy cho PR #69/#70; CI Linux xanh 6/6.)
+- **SHA đã push:** nhánh `tv2/qa-v2-dot34`; HEAD tại thời điểm ghi mục này: `bd51091d0c840af8570690f5370f3530dd8527c7` (commit nội dung biên bản gốc `eb3d26e`; các commit sau chỉ ghi SHA và bỏ nguyên văn email fixture). Commit chứa đúng mục kết luận này là commit kế tiếp trên cùng nhánh.
