@@ -75,7 +75,7 @@ def _read_expected(client, pid, start, end):
         values["valuation.cash_total_base.end"] = last["cash_total_base"]
         for item in last["cash_by_currency"]:
             values[f"valuation.cash_by_currency[{item['currency']}].end"] = item["amount"]
-    for dimension in ("symbol", "sector"):
+    for dimension in ("symbol", "sector", "exchange", "currency"):
         for row in _api(client, pid, "allocation", as_of=end, dimension=dimension)["items"]:
             prefix = f"allocation.{dimension}[{row['label']}]"
             values[f"{prefix}.value"] = row["value"]
