@@ -13,9 +13,12 @@ TV1 xác nhận đã đọc [bình luận thông báo calendar=union trên PR #6
 - Đã đo [42/98 hàng T39](t39-ui-sau-pr65.json) qua DOM và ghi lý do cho 56 hàng chưa đo. Bộ dữ liệu dùng seed demo và các ca FX-1 đến FX-3 trên cơ sở dữ liệu cô lập. AI chạy ở chế độ stub. FX-4 đến FX-7 chờ các màn tương ứng. FX-8 chấm tay chưa được phân công.
 - `npm ci`, `npm test` (183/183), `npm run build`, `npm run build:v2`, `npm run test:e2e:typecheck` và `npm run check:offline` đã qua.
 
+- Playwright v2 trên Compose đạt 4/4 ca giữ danh mục, ở desktop và mobile, giao diện sáng và tối.
+- Playwright v1 theo từng nhóm đạt 13/14 ca. Bổ sung đúng bốn dòng giá AAPL ngày 20–23/10 theo fixture L3, ca `T17-13a/d/e` đã qua. Chạy tách nhóm tránh hạn mức đăng nhập trên Nginx.
+
 ## Việc cần xử lý trước khi duyệt
 
-- Playwright v1 trên Compose có một ca lỗi `T17-13a/d/e`. Bước Dashboard nhận `nav: null` tại ngày chốt mặc định 2026-10-23 trong khi fixture kỳ vọng `1018.00`. Yêu cầu có ngày chốt cố định trong cùng ca đã qua trước điểm lỗi. Cần TV2 và Leader xác minh dữ liệu seed và quy tắc chọn phiên mặc định cho danh mục USD v1. Giữ nguyên kỳ vọng E2E để lệch số còn được phát hiện.
+- Ca Playwright v1 `T13 · thiếu giá hiện` còn lỗi. API `getRisk` trả `data_status=missing_prices` và cặp AAPL/2026-10-12. UI hiển thị MDD `0,50%` khớp API, trong khi tiêu chí E2E hiện hành yêu cầu `—` và lý do thiếu giá. Leader giữ Draft để TV2 xác nhận hợp đồng MDD khi chuỗi thiếu phiên.
 - Leader và TV2 cần chốt hợp đồng nếu muốn phân bổ và nắm giữ dùng cùng lịch `primary` với định giá và hiệu suất.
 - Màn nhập sao kê, lệnh giấy, benchmark, báo cáo PDF/XLSX và AI v2 đang chờ các task giao diện tương ứng. Chưa đo hiển thị mã lỗi chỉ số, bảng báo cáo, chuỗi chỉ số mẫu hay câu miễn trừ AI qua các màn đó.
 - Khi chạy seed demo v2 cho tài khoản tổng hợp thứ hai trong cùng cơ sở dữ liệu thử, phát sinh ràng buộc `uq_paper_groups_join_code`. Lượt đo dùng tài khoản tổng hợp thứ nhất, đã seed thành công.
