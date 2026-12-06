@@ -1527,8 +1527,8 @@ paths:
       tags:
       - analytics
       operationId: getAllocation
-      summary: Phân bổ theo mã, loại tài sản hoặc ngành
-      description: Runtime v1 hỗ trợ symbol/asset_type/sector. exchange/currency là hợp đồng v2 planned; ví dụ dùng tham_so.dimension tương ứng.
+      summary: Phân bổ theo mã, loại tài sản, ngành, sàn hoặc tiền tệ
+      description: Runtime v1 và v2 đều hỗ trợ symbol, asset_type, sector, exchange và currency. Quy ước exchange nhóm theo MIC sàn của tài sản (assets.exchange); currency nhóm theo tiền niêm yết của tài sản (assets.currency), giá trị quy về tiền cơ sở của danh mục ở đường v2 (danh mục USD thường ở v1 dùng USD). Mã thiếu giá làm nhóm có value null, không điền 0. Tiền mặt là mục cash riêng, không thuộc nhóm nào; tỷ trọng của mọi nhóm và tiền mặt theo cùng NAV, tổng bằng 100%. Giá trị dimension khác trả 422 validation_error.
       x-status: implemented
       x-task: T11
       security:
@@ -1545,7 +1545,7 @@ paths:
           - sector
           - exchange
           - currency
-        description: symbol/asset_type/sector dùng runtime v1; exchange/currency là hợp đồng v2 planned, ví dụ có tham_so.dimension tương ứng.
+        description: symbol, asset_type, sector, exchange (MIC sàn của tài sản) và currency (tiền niêm yết của tài sản). Đã triển khai trên cả runtime v1 và v2; ví dụ có tham_so.dimension tương ứng.
         x-v2: true
       - $ref: '#/components/parameters/AsOf'
       responses:

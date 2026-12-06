@@ -890,6 +890,10 @@ def _group_values(ledger: _Ledger, value: Valuation, dimension: str) -> dict[str
             group, label = asset.symbol, asset.symbol
         elif dimension == "asset_type":
             group, label = asset.asset_type, _LABELS.get(asset.asset_type, asset.asset_type)
+        elif dimension == "exchange":
+            group, label = asset.exchange, asset.exchange
+        elif dimension == "currency":
+            group, label = asset.currency, asset.currency
         else:
             sector = asset.sector or analytics_service.UNCLASSIFIED_KEY
             group = sector

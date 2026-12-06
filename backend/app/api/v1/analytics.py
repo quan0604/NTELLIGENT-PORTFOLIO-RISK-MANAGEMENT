@@ -126,7 +126,7 @@ def get_allocation(
     portfolio: OwnedPortfolio,
     db: DbSession,
     now: Now,
-    dimension: Annotated[str, Query(description="symbol, asset_type hoặc sector.")],
+    dimension: Annotated[str, Query(description="symbol, asset_type, sector, exchange (MIC sàn) hoặc currency (tiền niêm yết).")],
     as_of: AsOfQuery = None,
 ):
     if analytics_v2.uses_v2_read(db, portfolio):

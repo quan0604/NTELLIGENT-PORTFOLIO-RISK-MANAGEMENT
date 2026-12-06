@@ -323,7 +323,8 @@ def _api_value(client: TestClient, pid: str, field_id: str, cache: dict[str, Any
         cache["perf"] = _api(client, pid, "performance", as_of=AS_OF)
         cache["risk"] = _api(client, pid, "risk", as_of=AS_OF)
         cache["alloc"] = {
-            dim: _api(client, pid, "allocation", dimension=dim, as_of=AS_OF) for dim in ("symbol", "sector")
+            dim: _api(client, pid, "allocation", dimension=dim, as_of=AS_OF)
+            for dim in ("symbol", "sector", "exchange", "currency")
         }
         # Dòng giao dịch lấy từ HTTP 200 thật, không qua hàm nội bộ (V2B4-IMP-2, FX-3).
         txn_resp = client.get(f"/api/v1/portfolios/{pid}/transactions", params={"limit": 500})
@@ -362,7 +363,7 @@ def _api_value(client: TestClient, pid: str, field_id: str, cache: dict[str, Any
         return risk["metrics"]["sharpe"]["value"]
     if field_id == "risk.max_drawdown.value":
         return risk["metrics"]["max_drawdown"]["value"]
-    match = re.fullmatch(r"allocation\.(symbol|sector)\[(.+)\]\.(value|weight)", field_id)
+    match = re.fullmatch(r"allocation\.(symbol|sector|exchange|currency)\[(.+)\]\.(value|weight)", field_id)
     if match:
         dim, key, kind = match.groups()
         item = next(i for i in cache["alloc"][dim]["items"] if i["label"] == key)

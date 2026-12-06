@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import calendar
 from bisect import bisect_left
+from collections import defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal, localcontext
@@ -53,7 +55,8 @@ from app.services.prices import PriceRow, latest_price_session, last_sync_run, l
 
 PERIODS = ("1M", "3M", "6M", "YTD", "1Y", "ALL")
 PERIOD_MONTHS = {"1M": 1, "3M": 3, "6M": 6, "1Y": 12}
-DIMENSIONS = ("symbol", "asset_type", "sector")
+DIMENSIONS = ("symbol", "asset_type", "sector", "exchange", "currency")
+LISTING_DIMENSIONS = ("exchange", "currency")
 ASSET_TYPE_LABELS = {"stock": "Cổ phiếu", "etf": "ETF", "gold_etf": "ETF vàng"}
 UNCLASSIFIED_KEY = "unclassified"
 UNCLASSIFIED_LABEL = "Chưa phân loại"
@@ -210,6 +213,15 @@ def _asset_metadata(db: Session, ledger: list[dict[str, Any]]) -> dict[str, dict
         return {}
     rows = db.execute(select(Asset.symbol, Asset.asset_type, Asset.sector).where(Asset.id.in_(asset_ids))).all()
     return {row.symbol: {"asset_type": row.asset_type, "sector": row.sector} for row in rows}
+
+
+def _asset_listing(db: Session, ledger: list[dict[str, Any]]) -> dict[str, tuple[str, str]]:
+    """(sàn MIC, tiền niêm yết) của đúng các tài sản đã giữ, theo symbol. Dùng cho chiều exchange và currency."""
+    asset_ids = _held_asset_ids(ledger)
+    if not asset_ids:
+        return {}
+    rows = db.execute(select(Asset.symbol, Asset.exchange, Asset.currency).where(Asset.id.in_(asset_ids))).all()
+    return {row.symbol: (row.exchange, row.currency) for row in rows}
 
 
 def _price_index(rows: list[PriceRow]) -> dict[tuple[str, date], PriceRow]:
@@ -468,6 +480,19 @@ class _RawItem:
     weight: Decimal | None
 
 
+def _listing_items(by_symbol: Mapping[str, Any], nav: Decimal | None, key_of: dict[str, str]) -> list[_RawItem]:
+    """Gộp vị thế theo sàn hoặc tiền tệ niêm yết. Một mã thiếu giá làm nhóm có value null, không điền 0."""
+    groups: dict[str, list[Decimal | None]] = defaultdict(list)
+    for symbol, item in by_symbol.items():
+        groups[key_of[symbol]].append(item.value)
+    raw: list[_RawItem] = []
+    for key, values in sorted(groups.items()):
+        total = None if any(value is None for value in values) else sum((value for value in values if value is not None), Decimal("0"))
+        weight = None if total is None or nav is None or nav == 0 else total / nav
+        raw.append(_RawItem(key=key, label=key, value=total, weight=weight))
+    return raw
+
+
 def _sorted_items(raw: list[_RawItem]) -> list[AllocationItemOut]:
     """value giảm dần, hòa thì key tăng dần. Mục thiếu giá (value null) xếp sau, theo key."""
     ordered = sorted(raw, key=lambda item: (item.value is None, -(item.value or Decimal("0")), item.key))
@@ -498,6 +523,10 @@ def allocation(db: Session, *, portfolio: Portfolio, dimension: str, as_of: str 
             _RawItem(key=symbol, label=symbol, value=item.value, weight=item.weight)
             for symbol, item in result.by_symbol.items()
         ]
+    elif dimension in LISTING_DIMENSIONS:
+        position = 0 if dimension == "exchange" else 1
+        listing = _asset_listing(db, ledger)
+        raw = _listing_items(result.by_symbol, result.nav, {symbol: pair[position] for symbol, pair in listing.items()})
     elif dimension == "asset_type":
         raw = [
             _RawItem(key=item.key, label=ASSET_TYPE_LABELS.get(item.key, item.key), value=item.value, weight=item.weight)
