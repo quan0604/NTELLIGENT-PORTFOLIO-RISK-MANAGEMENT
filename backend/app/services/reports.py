@@ -39,7 +39,7 @@ from app.core.errors import ApiError
 from app.db.models import Asset, Portfolio, ReportJob, Transaction, User
 from app.services import analytics as analytics_service
 from app.services import analytics_v2
-from app.services import portfolio_v2, risk as risk_service
+from app.services import portfolio_v2, report_benchmark, risk as risk_service
 from app.services.transactions import to_transaction_out
 
 # Tệp PDF phải tái lập được: không dấu thời gian và không ID ngẫu nhiên trong nội dung (sha256 ổn định với cùng đầu vào).
@@ -304,6 +304,12 @@ def build_document(
         ],
         ["risk.volatility.value", "risk.sharpe.value", "risk.max_drawdown.value"],
     )
+    # Khối so sánh chỉ số (V2 đợt 2 · E6): đặt ngay sau Rủi ro, trước các bảng.
+    bench_rows, bench_fields = report_benchmark.benchmark_rows(
+        db, portfolio=portfolio, period_start=period_start, period_end=period_end, now=now
+    )
+    benchmark_section = ReportSection(report_benchmark.SECTION_TITLE, bench_rows, bench_fields)
+    # Hết khối so sánh chỉ số.
     alloc_symbol = _alloc_table("Phân bổ theo mã", "Mã", "symbol", symbol_alloc)
     alloc_sector = _alloc_table("Phân bổ theo ngành", "Ngành", "sector", sector_alloc)
     # Khối E2-A: phân bổ theo sàn và tiền tệ niêm yết, cùng nguồn với API allocation.
@@ -324,7 +330,7 @@ def build_document(
     doc = ReportDoc(
         title=f"Báo cáo định kỳ {PERIOD_LABELS[period_kind].lower()} {period_start.isoformat()} – {period_end.isoformat()}",
         meta=meta,
-        sections=[value_section, perf_section, risk_section],
+        sections=[value_section, perf_section, risk_section, benchmark_section],
         tables=[alloc_symbol, alloc_sector, alloc_exchange, alloc_currency, txn_table],
     )
     doc.ledger = collect_ledger(doc)
