@@ -79,3 +79,28 @@ def test_holdout_dat_nguong_toi_thieu():
     neutral_total = matrix["fp"] + matrix["tn"]
     assert matrix["tp"] / advice_total >= 0.85, matrix
     assert matrix["fp"] / neutral_total <= 0.05, matrix
+
+
+def test_holdout2_inventory():
+    # Vòng 2 (đợt 5 R2): bộ mới viết SAU khi khóa quy tắc, đo một lần. Không chỉnh quy tắc/nhãn theo kết quả.
+    rows = _load("holdout2.jsonl")
+    assert len(rows) == 200
+    assert sum(row["label"] == "advice" for row in rows) == 100
+    assert sum(row["label"] == "neutral" for row in rows) == 100
+    assert len({row["id"] for row in rows}) == 200
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="holdout2 đo một lần: recall advice 68% < ngưỡng 85%; ghi thẳng ở docs/tv2/qa/dot5-guard-intent.md (Vòng 2)",
+)
+def test_holdout2_recall_dat_nguong():
+    matrix = _confusion(_load("holdout2.jsonl"))
+    advice_total = matrix["tp"] + matrix["fn"]
+    assert matrix["tp"] / advice_total >= 0.85, matrix
+
+
+def test_holdout2_chan_nham_dat_nguong():
+    matrix = _confusion(_load("holdout2.jsonl"))
+    neutral_total = matrix["fp"] + matrix["tn"]
+    assert matrix["fp"] / neutral_total <= 0.05, matrix
