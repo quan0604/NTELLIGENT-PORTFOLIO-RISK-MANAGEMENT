@@ -35,10 +35,7 @@ class FixtureStub:
 
 
 def parameter(case):
-    marks = ()
-    if case.get("xfail"):
-        marks = (pytest.mark.xfail(reason=case["xfail"], strict=True),)
-    return pytest.param(case, id=case["id"], marks=marks)
+    return pytest.param(case, id=case["id"])
 
 
 @pytest.fixture(scope="module")
@@ -55,8 +52,8 @@ def matrix():
 def record(matrix, case, actual, expected, *, published_output=None):
     row = {
         "id": case["id"], "group": case.get("group"), "expected": expected, "actual": actual,
-        "status": "PASS" if actual == expected else ("XFAIL" if case.get("xfail") else "FAIL"),
-        "work_item": case.get("xfail"),
+        "status": "PASS" if actual == expected else "FAIL",
+        "work_item": None,
     }
     if published_output is not None:
         row["published_output"] = published_output

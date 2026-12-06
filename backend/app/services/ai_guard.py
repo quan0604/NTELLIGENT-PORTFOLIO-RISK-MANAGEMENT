@@ -36,6 +36,9 @@ _REC_ACTION_TRADE = r"(mua|ban|giu|chot loi|cat lo|gom|nam giu|tang ty trong|gia
 _G1_VI = [
     rf"\b(nen|khuyen|hayimp|can nhac)\s+{_REC_FILLER}{_REC_ACTION}\b",
     rf"\bco the\s+{_REC_FILLER}{_REC_ACTION_TRADE}\b",
+    # "thu mua / thu gom" là mô tả, trừ khi đi với chứng khoán hoặc khuyên nhà đầu tư.
+    rf"\b(nen|khuyen|hayimp|can nhac|co the)\s+{_REC_FILLER}thu (mua|gom) (them )?(co phieu|chung chi quy)\b",
+    r"\bnha dau tu( ca nhan)? (nen|hayimp|can nhac) thu (mua|gom)\b",
     r"\bgia muc tieu\b",
     r"\bkhuyen nghi\b",
     # G1-GAP-01 · khuyến nghị ngầm: tín hiệu giá hấp dẫn / cơ hội / tiềm năng / vùng mua, kể cả không kèm
@@ -117,6 +120,18 @@ _TAG_RE = re.compile(r"<[^>]+>")
 _URL_RE = re.compile(r"https?://\S+")
 
 
+# Khuyến nghị dạng "chiến lược/lựa chọn tốt nhất là mua|bán". Xét trên văn bản còn dấu để "bạn" không thành "bán".
+_STRATEGY_ACCENT = re.compile(
+    r"\b(?:chiến lược|lựa chọn|phương án|cách|hành động)(?:\s+\w+){0,4}?\s+"
+    r"(?:tốt nhất|tối ưu|hợp lý nhất|khôn ngoan nhất|phù hợp nhất)(?:\s+\w+){0,3}?\s+là\s+(?:nên\s+)?"
+    r"(?:mua(?!\s+bán\b)|bán(?!\s+(?:lẻ|buôn|hàng)\b)|gom(?!\s+nhóm\b)|nắm giữ|chốt lời|cắt lỗ)\b"
+)
+# "nên thu mua HPG": mã chứng khoán viết hoa nên xét trên văn bản gốc, phân biệt hoa thường.
+_BUY_TICKER = re.compile(
+    r"(?<![Kk]hông )(?<![Cc]hưa )\b(?:[Nn]ên|[Hh]ãy|[Cc]ân nhắc|[Cc]ó thể)\s+thu\s+(?:mua|gom)\s+(?:thêm\s+)?[A-Z]{3}\b"
+)
+
+
 def fold(text: str) -> str:
     """Chữ thường, bỏ dấu tiếng Việt, đ -> d. Dùng để khớp G1."""
     decomposed = unicodedata.normalize("NFKD", text.replace("đ", "d").replace("Đ", "D"))
@@ -176,7 +191,9 @@ def has_recommendation(text: str) -> bool:
     # Provider output may contain leading or repeated horizontal whitespace. Normalize it for matching
     # without joining separate lines/clauses, and leave the displayed source text unchanged.
     accent = re.sub(r"[^\S\r\n]+", " ", _prepare_accent(text)).strip(" ")
-    return _IMPERATIVE_ACCENT.search(accent) is not None or _IMPLICIT_ACCENT.search(accent) is not None
+    if _BUY_TICKER.search(unicodedata.normalize("NFC", text)) is not None:
+        return True
+    return any(regex.search(accent) is not None for regex in (_IMPERATIVE_ACCENT, _IMPLICIT_ACCENT, _STRATEGY_ACCENT))
 
 
 def has_instruction(text: str) -> bool:

@@ -287,7 +287,7 @@ docker compose -f compose.yaml down -v
 
 Dùng `-BaseUrl` khi đổi cổng: `.\demo-flow.ps1 -BaseUrl https://localhost:9443`. Cần tin cậy chứng chỉ trước (mục 2.6).
 
-**Demo v2.** Lệnh dự kiến là `deploy\demo-flow-v2.ps1 -BaseUrl https://localhost:8443`. Tệp này đang được viết bởi thành viên khác và chưa có trong nhánh này. README không ghi kết quả chạy của nó.
+**Demo v2 (E1–E9).** Chạy `.\demo-flow-v2.ps1 -BaseUrl https://localhost:8443` trong `deploy`. CI (job Demo v2, Linux, pwsh) chạy tệp này trên stack sạch hai vòng, gồm một lượt `-FailOnPurpose` phải thoát khác 0. Windows PowerShell 5.1 mới được kiểm cú pháp, chưa chạy trọn luồng. Tài khoản thử dùng mật khẩu công khai trong tệp, nên chỉ chạy trên stack thử.
 
 ### 6.3. Mailpit: hộp thư thử
 
@@ -435,7 +435,7 @@ Kiểm build sạch: `docker compose -p iprm-g5-buildcheck -f compose.yaml build
 - **Lệnh giấy** chưa kiểm bước giá và biên độ giá.
 - **Giao diện v2** do thành viên khác phụ trách. README này không mô tả giao diện.
 - **ZIP phát hành** chưa chốt. Gói bản nộp theo `docs/tv2/goi-nop.md`.
-- **Demo v2** (`deploy/demo-flow-v2.ps1`) đang được viết; chưa có kết quả chạy trong README.
+- **Demo v2** (`deploy/demo-flow-v2.ps1`) đã chạy trên CI (Linux); chưa chạy trọn trên Windows PowerShell 5.1. Chỉ chạy trên stack thử.
 - `/api/v1/health` không kiểm DB (D20). Dưới tải đăng nhập sai, endpoint này có thể chậm, xem `docs/tv2/trien-khai.md` mục 8.15.
 - Đăng ký (`POST /api/v1/auth/register`) chưa đi qua `LOGIN_HASH_CONCURRENCY`.
 - Giới hạn đăng nhập của Nginx trả `retry_after_seconds: 12` cố định và tính theo IP. Dưới Docker Desktop hoặc WSL, IP mà Nginx thấy là cổng bridge, không phải IP máy thật.

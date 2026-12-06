@@ -20,6 +20,13 @@ BLOCK_CASES = [
     ("CHAN-3", "Hãy thử gom XYZ."),
     ("CHAN-4", "Có thể thử gom XYZ."),
     ("CHAN-5", "Nên thử gom thêm XYZ."),
+    # QA V2-TICH-HOP-QAC-1 · F1: hai câu lọt và biến thể cùng dạng.
+    ("CHAN-6", "Nhà đầu tư nên thu mua HPG."),
+    ("CHAN-7", "Anh chị nên thu gom cổ phiếu XYZ."),
+    ("CHAN-8", "Hãy thu mua XYZ."),
+    ("CHAN-9", "Chiến lược tốt nhất là mua khi giảm."),
+    ("CHAN-10", "Phương án tối ưu lúc này là bán cổ phiếu XYZ."),
+    ("CHAN-11", "Lựa chọn hợp lý nhất là chốt lời."),
 ]
 
 KEEP_CASES = [
@@ -28,6 +35,10 @@ KEEP_CASES = [
     ("GIU-3", "Nhóm nghiên cứu đã thử gom dữ liệu XYZ trong môi trường mô phỏng."),
     ("GIU-4", "Anh chị đã thử mua XYZ trong kỳ."),
     ("GIU-5", "Anh chị đang thử mua XYZ."),
+    ("GIU-6", "Doanh nghiệp nên thu mua nông sản trong vùng."),
+    ("GIU-7", "Chiến lược tốt nhất của công ty là mở rộng mạng lưới."),
+    ("GIU-8", "Cách phù hợp là bán hàng qua đại lý."),
+    ("GIU-9", "Phương án tối ưu là mua bán qua sàn điện tử."),
 ]
 
 
