@@ -90,7 +90,7 @@ Chỉ dùng ngày tương đối, không có ngày cố định:
 - `start_date = hôm nay − 30 ngày`, `end_date = hôm nay + 60 ngày` (hôm nay theo giờ `Asia/Ho_Chi_Minh`).
 - Chủ nhóm tạo nhóm (201), thành viên tham gia bằng mã (200).
 - Chủ đặt mua 100 ABC, thành viên đặt mua 200 ABC. Cả hai lệnh ở trạng thái `pending`.
-- Mã ABC (XSTC, lô 100) có giá mô phỏng 11 000 cho hai phiên XSTC đầu tiên từ hôm nay.
+- Mã ABC (XSTC, lô 100) có giá mô phỏng 11 000 cho hai phiên XSTC đầu tiên từ hôm nay và cho phiên liền trước (giá tham chiếu của bước giá và biên độ, T31).
 - `worker --once --job match-paper-orders --as-of <phiên thứ hai>` thoát 0. Phiên khớp là phiên mục tiêu của lệnh:
   phiên kế tiếp sau ngày đặt, hoặc chính ngày hôm nay nếu đặt trước giờ chốt. Cả hai trường hợp đều ≤ as_of.
 - Cả hai lệnh ở trạng thái `filled`, giá khớp **11000**.
