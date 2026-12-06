@@ -1752,6 +1752,94 @@
       }
     },
     {
+      "name": "getValuation · calendar union carry-forward (FX-3 11-03)",
+      "operationId": "getValuation",
+      "status": 200,
+      "response": {
+        "as_of": "2026-11-03",
+        "base_currency": "VND",
+        "calendar": "union",
+        "carry_forward": [
+          {
+            "close": "1000.00",
+            "date": "2026-11-03",
+            "exchange": "HSTC",
+            "price_date": "2026-11-02",
+            "symbol": "DEF"
+          },
+          {
+            "close": "100.00",
+            "date": "2026-11-03",
+            "exchange": "XTUS",
+            "price_date": "2026-11-02",
+            "symbol": "XYZ"
+          }
+        ],
+        "cash": "86200000",
+        "cash_by_currency": [
+          {
+            "amount": "86200000",
+            "amount_base": "86200000",
+            "currency": "VND"
+          }
+        ],
+        "cash_fx_gain_base": "0",
+        "cash_total_base": "86200000",
+        "currency": "VND",
+        "data_reason": null,
+        "data_status": "ok",
+        "is_simulated": true,
+        "missing_fx": [],
+        "missing_prices": [],
+        "missing_prices_total": 0,
+        "nav": "100260000",
+        "portfolio_id": "38dce7d2-6e3a-490c-9b67-88aa17b39de2",
+        "positions": [
+          {
+            "cost_basis": "1000000",
+            "currency": "VND",
+            "exchange": "XSTC",
+            "market_value": "1010000",
+            "price": "10100.00",
+            "price_date": "2026-11-03",
+            "quantity": "100",
+            "symbol": "ABC",
+            "unrealized_pnl": "10000"
+          },
+          {
+            "cost_basis": "100000",
+            "currency": "VND",
+            "exchange": "HSTC",
+            "market_value": "100000",
+            "price": "1000.00",
+            "price_date": "2026-11-02",
+            "quantity": "100",
+            "symbol": "DEF",
+            "unrealized_pnl": "0"
+          },
+          {
+            "cost_basis": "12700000",
+            "currency": "USD",
+            "exchange": "XTUS",
+            "market_value": "12950000",
+            "price": "100.00",
+            "price_date": "2026-11-02",
+            "quantity": "5",
+            "symbol": "XYZ",
+            "unrealized_pnl": "250000"
+          }
+        ],
+        "positions_value": "14060000",
+        "price_source": "fixture",
+        "primary_exchange": null,
+        "realized_pnl": "0",
+        "unrealized_fx_gain_base": "250000",
+        "unrealized_pnl": "260000",
+        "unrealized_price_gain_base": "10000"
+      },
+      "nghiep_vu": true
+    },
+    {
       "name": "getValuation · thiếu sàn chính",
       "operationId": "getValuation",
       "status": 422,

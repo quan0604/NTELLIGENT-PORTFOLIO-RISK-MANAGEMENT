@@ -1,0 +1,49 @@
+{
+  "test": "backend/tests/test_tv3_t34_bao_cao.py",
+  "run": "uv run --locked pytest -q --basetemp=<unique> tests/test_tv3_t34_bao_cao.py -rA",
+  "result": "6 passed; 4 Pandas4Warning timezone deprecation warnings",
+  "cases": [
+    {
+      "case": "FX-1",
+      "format": "pdf",
+      "size_bytes": 48582,
+      "sha256": "ce4024eb1003728b219a244761b248e2f81a66e0c9cb155e0682d0806a0197c7",
+      "matches_download_metadata": true
+    },
+    {
+      "case": "FX-1",
+      "format": "xlsx",
+      "size_bytes": 7533,
+      "sha256": "c262a14deba02f409b11da47117534f86a284355db1e17821a60ec6a74406c6f",
+      "matches_download_metadata": true
+    },
+    {
+      "case": "FX-3",
+      "format": "pdf",
+      "size_bytes": 48579,
+      "sha256": "191d45f3673e0fd91b28f27b170180f4e2d486d91ed8d67da85f8c6f777a5b02",
+      "matches_download_metadata": true
+    },
+    {
+      "case": "FX-3",
+      "format": "xlsx",
+      "size_bytes": 7523,
+      "sha256": "85925a4648e1f62edfdda27c2b94e7ebabaa3f66c382f9146f56e24b7bec5936",
+      "matches_download_metadata": true
+    },
+    {
+      "case": "FX-5",
+      "format": "pdf",
+      "size_bytes": 48517,
+      "sha256": "bf06e27e6369be8611bec2f1ae07e8e14332b6554a3d190207bf4465d2fe5502",
+      "matches_download_metadata": true
+    },
+    {
+      "case": "FX-5",
+      "format": "xlsx",
+      "size_bytes": 7482,
+      "sha256": "d89e67bb0c369dceb4f8d9aed955109c670f0009a699906d7c5070f29352c012",
+      "matches_download_metadata": true
+    }
+  ]
+}

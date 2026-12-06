@@ -359,14 +359,20 @@ class PerformanceWindow:
 
 
 def performance_window(
-    db: Session, *, portfolio: Portfolio, period: str | None, as_of: str | None, now: datetime
+    db: Session, *, portfolio: Portfolio, period: str | None, as_of: str | None, now: datetime, since: date | None = None
 ) -> PerformanceWindow:
     """Chọn kỳ, đọc sổ và giá, gọi engine hiệu suất; trả cả đầu vào cho lớp rủi ro."""
     period_code = _period_code(period)
     day = resolve_as_of(db, as_of, now=now)
     ledger = _ledger(db, portfolio.id)
     sessions = _sessions_through(day, now)
-    start = effective_start(period_code, day, _first_trade_date(ledger))
+    first_trade = _first_trade_date(ledger)
+    start = effective_start(period_code, day, first_trade)
+    if since is not None and first_trade is not None:
+        # Kỳ tự chọn của báo cáo: mốc đầu là cuối phiên của ngày đầu kỳ, cùng ngày với "NAV đầu kỳ".
+        anchor = resolve_as_of(db, since.isoformat(), now=now)
+        if anchor > first_trade:
+            start = next((item for item in sessions if anchor < item <= day), day)
     baseline_day = _previous_session(sessions, start)
     rows = _held_prices(db, ledger, baseline_day or start, day)
     index = _price_index(rows)
@@ -411,8 +417,10 @@ def performance_window(
     )
 
 
-def performance(db: Session, *, portfolio: Portfolio, period: str | None, as_of: str | None, now: datetime) -> PerformanceOut:
-    window = performance_window(db, portfolio=portfolio, period=period, as_of=as_of, now=now)
+def performance(
+    db: Session, *, portfolio: Portfolio, period: str | None, as_of: str | None, now: datetime, since: date | None = None
+) -> PerformanceOut:
+    window = performance_window(db, portfolio=portfolio, period=period, as_of=as_of, now=now, since=since)
     result = window.result
     period_code = window.period_code
     price_source, is_simulated = _source_summary(window.used, window.index)

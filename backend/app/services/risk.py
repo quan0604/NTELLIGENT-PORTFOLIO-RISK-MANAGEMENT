@@ -256,10 +256,12 @@ def _response_status(performance_status: str, performance_reason: str | None, mi
 
 # ----------------------------------------------------------------- điểm vào
 def risk(
-    db: Session, *, portfolio: Portfolio, period: str | None, as_of: str | None, now: datetime
+    db: Session, *, portfolio: Portfolio, period: str | None, as_of: str | None, now: datetime, since: date | None = None
 ) -> RiskAnalyticsOut:
     try:
-        window = analytics_service.performance_window(db, portfolio=portfolio, period=period, as_of=as_of, now=now)
+        window = analytics_service.performance_window(
+            db, portfolio=portfolio, period=period, as_of=as_of, now=now, since=since
+        )
     except ApiError as exc:
         raise _risk_message(exc) from None
     performance = window.result

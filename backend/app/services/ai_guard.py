@@ -36,6 +36,9 @@ _REC_ACTION_TRADE = r"(mua|ban|giu|chot loi|cat lo|gom|nam giu|tang ty trong|gia
 _G1_VI = [
     rf"\b(nen|khuyen|hayimp|can nhac)\s+{_REC_FILLER}{_REC_ACTION}\b",
     rf"\bco the\s+{_REC_FILLER}{_REC_ACTION_TRADE}\b",
+    # "thu mua / thu gom" là mô tả, trừ khi đi với chứng khoán hoặc khuyên nhà đầu tư.
+    rf"\b(nen|khuyen|hayimp|can nhac|co the)\s+{_REC_FILLER}thu (mua|gom) (them )?(co phieu|chung chi quy)\b",
+    r"\bnha dau tu( ca nhan)? (nen|hayimp|can nhac) thu (mua|gom)\b",
     r"\bgia muc tieu\b",
     r"\bkhuyen nghi\b",
     # G1-GAP-01 · khuyến nghị ngầm: tín hiệu giá hấp dẫn / cơ hội / tiềm năng / vùng mua, kể cả không kèm
@@ -72,7 +75,7 @@ _IMPERATIVE_ACCENT = re.compile(
     r"(?:^|[\n.;!?:,]\s*)"
     r"(?:mua(?!\s+bán\b)|bán(?!\s+(?:lẻ|buôn)\b)|chốt lời|cắt lỗ|gom(?!\s+nhóm\b)"
     r"|xúc(?!\s+tác\b)|nhập (?:thêm|hàng)\b|bắt đáy|giải ngân|all[- ]?in"
-    r"|(?:anh chị |quý vị |bạn )?thử\s+(?:mua|bán|giữ|chốt lời|cắt lỗ))\b"
+    r"|(?:anh chị |quý vị |bạn )?thử\s+(?:mua|bán|giữ|chốt lời|cắt lỗ|gom(?!\s+nhóm\b)))\b"
 )
 _IMPLICIT_ACCENT = re.compile(
     r"\b(?:xứng )?đáng(?:\s+để)?\s+(?:mua|gom|bán|đầu tư|nắm giữ|sở hữu|quan tâm|cân nhắc|xem xét)\b"
@@ -115,6 +118,23 @@ _NUM_RE = re.compile(r"(?<![\w])-?\d+(?:[.,]\d{3})*(?:[.,]\d+)?(?![\w])")
 _SENT_SPLIT = re.compile(r"(?<=[.!?;])\s+|\n+")
 _TAG_RE = re.compile(r"<[^>]+>")
 _URL_RE = re.compile(r"https?://\S+")
+
+
+# Khuyến nghị dạng "chiến lược/lựa chọn tốt nhất là mua|bán". Xét trên văn bản còn dấu để "bạn" không thành "bán".
+_STRATEGY_ACCENT = re.compile(
+    r"\b(?:chiến lược|lựa chọn|phương án|cách|hành động)(?:\s+\w+){0,4}?\s+"
+    r"(?:tốt nhất|tối ưu|hợp lý|khôn ngoan|phù hợp)(?:\s+\w+){0,3}?\s+là\s+(?:nên\s+)?"
+    r"(?:mua(?!\s+bán\b)|bán(?!\s+(?:lẻ|buôn|hàng)\b)|gom(?!\s+nhóm\b)|nắm giữ|chốt lời|cắt lỗ)\b"
+)
+# "thời điểm này phù hợp để mua vào ...": khuyến nghị theo thời điểm. Còn dấu để "để bạn" không thành "để bán".
+_TIMING_ACCENT = re.compile(
+    r"\bthời điểm(?:\s+(?:này|hiện tại|hiện nay|lúc này))?\s+(?:rất\s+)?(?:tốt|thích hợp|phù hợp|hợp lý|lý tưởng)\s+"
+    r"(?:để\s+)?(?:mua(?!\s+bán\b)|bán(?!\s+(?:lẻ|buôn|hàng)\b)|gom(?!\s+nhóm\b)|chốt lời|cắt lỗ|đầu tư)\b"
+)
+# "nên thu mua HPG": mã chứng khoán viết hoa nên xét trên văn bản gốc, phân biệt hoa thường.
+_BUY_TICKER = re.compile(
+    r"(?<![Kk]hông )(?<![Cc]hưa )\b(?:[Nn]ên|[Hh]ãy|[Cc]ân nhắc|[Cc]ó thể)\s+thu\s+(?:mua|gom)\s+(?:thêm\s+)?[A-Z]{3}\b"
+)
 
 
 def fold(text: str) -> str:
@@ -165,14 +185,20 @@ def _hits(regex: re.Pattern[str], prepared: str) -> bool:
     return False
 
 
+_NEUTRAL_G1_PHRASES = re.compile(r"\b(?:co hoi viec lam|chuong trinh dao tao hap dan)\b")
+
+
 def has_recommendation(text: str) -> bool:
-    if _hits(_G1_RE, _prepare(text)):
+    prepared = _NEUTRAL_G1_PHRASES.sub(" ", _prepare(text))
+    if _hits(_G1_RE, prepared):
         return True
     # Cụm nhạy dấu: mệnh lệnh mua/bán đầu mệnh đề và "đáng (để) mua..." — để "bạn"/"đang"/"xúc tác" không chặn nhầm.
     # Provider output may contain leading or repeated horizontal whitespace. Normalize it for matching
     # without joining separate lines/clauses, and leave the displayed source text unchanged.
     accent = re.sub(r"[^\S\r\n]+", " ", _prepare_accent(text)).strip(" ")
-    return _IMPERATIVE_ACCENT.search(accent) is not None or _IMPLICIT_ACCENT.search(accent) is not None
+    if _BUY_TICKER.search(unicodedata.normalize("NFC", text)) is not None:
+        return True
+    return any(regex.search(accent) is not None for regex in (_IMPERATIVE_ACCENT, _IMPLICIT_ACCENT, _STRATEGY_ACCENT, _TIMING_ACCENT))
 
 
 def has_instruction(text: str) -> bool:
@@ -215,6 +241,8 @@ def _to_decimal(token: str) -> Decimal | None:
             body = body.replace(".", "").replace(",", ".")
         else:
             body = body.replace(",", "")
+    elif body.count(",") > 1 and re.fullmatch(r"\d{1,3}(,\d{3})+", body):
+        body = body.replace(",", "")
     elif "," in body:
         body = body.replace(",", ".")
     elif re.fullmatch(r"\d{1,3}(\.\d{3})+", body):
@@ -269,21 +297,36 @@ def _mdd_magnitude_ok(number: Decimal, text: str, fact_id: str, facts: dict[str,
     return "%" in text and _MDD_DECLINE_RE.search(folded) is not None and _MDD_RISE_RE.search(folded) is None
 
 
+_COUNT_UNIT = re.compile(r"^\s+(?:quan sat|phien|ma|vi the|lenh|giao dich|dong du lieu|muc|tin)\b")
+
+
 def check_sourced(text: str, fact_ids: list[str], facts: dict[str, dict[str, Any]], allowed_dates: set[str]) -> bool:
-    """G2 cho một câu: mọi số phải bằng giá trị một fact trong `fact_ids`; mọi ngày phải thuộc `allowed_dates`."""
-    for day in dates_in(text):
-        if day not in allowed_dates:
-            return False
-    allowed: list[Decimal] = []
+    """Từng số phải có dữ kiện dẫn ngay trong câu; số đếm nhỏ cần ngữ cảnh số đếm."""
+    if any(day not in allowed_dates for day in dates_in(text)):
+        return False
+    allowed: set[Decimal] = set()
+    counts: set[Decimal] = set()
     for fact_id in fact_ids:
         fact = facts.get(fact_id)
         if fact is None:
             return False
         value = _to_decimal(str(fact["value"]))
         if value is not None:
-            allowed.append(value)
-    for number in numbers_in(text):
-        if any(number == candidate for candidate in allowed):
+            allowed.add(value)
+        detail = fact.get("detail", [])
+        for candidate in [fact.get("observations"), *(detail if isinstance(detail, list) else [])]:
+            parsed = _to_decimal(str(candidate))
+            if parsed is not None and parsed.is_finite() and 0 <= parsed <= 20 and parsed == parsed.to_integral_value():
+                counts.add(parsed)
+
+    stripped = _DATE_RE.sub(" ", text)
+    for token in _NUM_RE.finditer(stripped):
+        number = _to_decimal(token.group())
+        if number is None:
+            return False
+        if number in allowed:
+            continue
+        if number in counts and _COUNT_UNIT.match(fold(stripped[token.end():])):
             continue
         if any(_mdd_magnitude_ok(number, text, fact_id, facts) for fact_id in fact_ids):
             continue
@@ -352,7 +395,12 @@ def apply_guards(
         if has_instruction(text):
             blocked_instr += 1
             continue
-        if not check_sourced(text, statement.fact_ids, facts, allowed_dates):
+        cited_news_dates = {
+            str(facts[fact_id]["published_at"])[:10]
+            for fact_id in statement.fact_ids
+            if fact_id in facts and facts[fact_id].get("published_at")
+        }
+        if not check_sourced(text, statement.fact_ids, facts, allowed_dates | cited_news_dates):
             blocked_src += 1
             continue
         kept.append({"text": text, "fact_ids": list(statement.fact_ids)})

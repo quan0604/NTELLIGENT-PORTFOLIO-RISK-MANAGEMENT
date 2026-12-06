@@ -38,7 +38,7 @@
 - `AiSummary.disclaimer` dùng **nguyên văn** 04 §3.5: “Nội dung do trợ lý AI tạo từ số liệu của chính danh mục và tin tức tổng hợp, chỉ nhằm mô tả, không phải khuyến nghị hay tư vấn đầu tư. Số liệu có thể là dữ liệu mô phỏng. Hãy kiểm tra lại trước khi ra quyết định.”
 - `createAiSummary` có 422 `ai_output_rejected` (guardrail thất bại), 429/503, 403 `assistant_disabled`.
 - `getRisk · thiếu dữ liệu` có null/status/reason (`no_data`, `no_transactions`).
-- `updatePortfolio` nhận `base_currency` để trả 422 `base_currency_locked` khi đã có giao dịch (hợp đồng v2, `x-status: planned`; runtime v1 chỉ sửa tên/mô tả).
+- `updatePortfolio` nhận `base_currency` để trả 422 `base_currency_locked` khi đã có giao dịch (hành vi dự kiến; runtime chưa có kiểm, hiện chỉ sửa tên/mô tả).
 - `createWatchlist` 422 `watchlist_limit_reached` (10 danh sách); `addWatchlistItem` 422 `watchlist_symbol_limit_reached` (100 mã).
 - `PATCH /profile` bật/tắt AI, mặc định tắt; 403 `assistant_disabled` khi chưa bật.
 
@@ -46,13 +46,13 @@
 
 | Trường | Quy tắc |
 |---|---|
-| `calendar=union` | Hợp phiên các sàn đang nắm; carry-forward khi sàn nghỉ; missing khi sàn mở thiếu close |
+| `calendar=union` | Hợp phiên các sàn đang nắm; đặc tả yêu cầu carry-forward khi sàn nghỉ, nhưng runtime hiện chưa carry-forward (báo `missing_prices`): mục mở, PR riêng sau #57, chờ DO TV3/Leader |
 | `calendar=primary` | Chỉ phiên của `primary_exchange`; mã sàn khác carry-forward khi sàn nghỉ; missing khi sàn mở thiếu close |
-| `primary_exchange` null | 422 `primary_exchange_required` nếu cần dựng chuỗi NAV mà không có vị trí/sàn chính |
+| `primary_exchange` thiếu | 422 `primary_exchange_required` mọi trạng thái (danh mục trống, chỉ tiền, một sàn); không suy sàn từ vị thế (DO TV3) |
 | `carry_forward[]` | `symbol`, `exchange`, `date`, `price_date`, `close` |
 | `missing_prices[]` | `symbol`, `exchange`, `date`, `reason` (`missing_prices`/`missing_close`) |
 
-Tham số `calendar`/`primary_exchange` giữ trong OpenAPI v2 với `x-status: planned`; **runtime v1 đã gỡ** phần nhận tham số, giữ hành vi cũ. Mã `primary_exchange_required` là hợp đồng v2 chờ T25/T26.
+Tham số `calendar`/`primary_exchange` đã triển khai (`x-status: implemented`) trên đường v2; `calendar=primary` luôn đi đường v2. Mã `primary_exchange_required` đã có runtime. `union` chưa carry-forward: mục mở.
 
 ## 5. F5-05 · FX-6 thiếu `timezone`/`close_time`
 

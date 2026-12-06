@@ -8,6 +8,8 @@
 # được ưu tiên cao nhất. Tên này được truyền bằng -p cho mọi lệnh compose.
 #
 # Dùng pg_dump -Fc trong container postgres, ghi ra deploy/backups/iprm_<UTC>.dump.
+# Volume báo cáo (V2B4 · E6): tar thư mục /data/reports ra deploy/backups/reports_<UTC>.tar. Tên volume không
+# ghi cứng: compose đặt tên <project>_iprm_reports và gắn vào service backend, script chỉ đi qua service đó.
 # Thư mục backups/ nằm trong .gitignore và không được đưa vào image.
 # Khôi phục: xem README.md (mục "Sao lưu và khôi phục").
 set -eu
@@ -62,3 +64,26 @@ mv "$temporary" "$target"
 size=$(wc -c < "$target" | tr -d ' ')
 echo "Đã tạo $target ($size byte)."
 echo "Khôi phục: docker compose -p $project -f compose.yaml exec -T postgres pg_restore -U iprm -d iprm --clean --if-exists < $target"
+
+# Volume báo cáo: run --no-deps tạo container tạm từ service backend (iprm_reports gắn :ro ở /data/reports),
+# nên không phụ thuộc backend đang chạy và không khởi động postgres. Lỗi ở đây vẫn giữ dump đã ghi ở trên.
+reports="backups/reports_${stamp}.tar"
+reports_temporary="${reports}.tmp"
+
+echo "Đang sao lưu volume báo cáo của project $project vào $reports ..."
+if ! docker compose -p "$project" -f compose.yaml run --rm --no-deps -T backend tar -C /data/reports -cf - . > "$reports_temporary"; then
+    rm -f "$reports_temporary"
+    echo "Sao lưu volume báo cáo thất bại. Dump PostgreSQL $target vẫn được giữ." >&2
+    exit 1
+fi
+
+if ! tar -tf "$reports_temporary" > /dev/null 2>&1; then
+    rm -f "$reports_temporary"
+    echo "Tệp tar báo cáo không đọc được; không giữ lại. Dump PostgreSQL $target vẫn được giữ." >&2
+    exit 1
+fi
+
+mv "$reports_temporary" "$reports"
+reports_size=$(wc -c < "$reports" | tr -d ' ')
+echo "Đã tạo $reports ($reports_size byte)."
+echo "Khôi phục báo cáo: xem README.md, mục Sao lưu và khôi phục (dùng service worker, vì backend chỉ đọc)."

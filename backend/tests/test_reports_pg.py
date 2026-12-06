@@ -339,6 +339,11 @@ def _api_value(client: TestClient, pid: str, field_id: str, cache: dict[str, Any
         return start["nav"] if start["data_status"] == "ok" else None
     if field_id == "valuation.cash.end":
         return end["cash"]
+    if field_id == "valuation.cash_total_base.end":
+        return end["cash_total_base"]
+    balance = re.fullmatch(r"valuation\.cash_by_currency\[([A-Z]{3})\]\.end", field_id)
+    if balance:
+        return next(item["amount"] for item in end["cash_by_currency"] if item["currency"] == balance.group(1))
     if field_id == "valuation.positions_value.end":
         return end["positions_value"]
     if field_id == "valuation.realized_pnl.end":
@@ -362,7 +367,7 @@ def _api_value(client: TestClient, pid: str, field_id: str, cache: dict[str, Any
         dim, key, kind = match.groups()
         item = next(i for i in cache["alloc"][dim]["items"] if i["label"] == key)
         return item["value"] if kind == "value" else item["weight"]["value"]
-    match = re.fullmatch(r"transactions\[(\d+)\]\.(quantity|price|amount|fee)", field_id)
+    match = re.fullmatch(r"transactions\[(\d+)\]\.(quantity|price|amount|fee|tax)", field_id)
     if match:
         index, column = int(match.group(1)), match.group(2)
         return cache["txns"][index][column]
@@ -476,7 +481,9 @@ def test_fx3_every_numeric_field_reconciles_api_pdf_xlsx(
                 handle.write(json.dumps(row, ensure_ascii=False) + "\n")
 
     # Sharpe và các chỉ số cần đủ quan sát: kỳ một tuần của fixture ghi "chưa đủ dữ liệu", nên không có ô số.
-    required = {"valuation.nav.end", "valuation.cash.end", "performance.twr.value", "allocation.symbol[XYZ].value"}
+    # Danh mục đa tiền ghi tổng quy đổi (cash_total_base); danh mục USD v1 giữ trường cash.
+    cash_field = "valuation.cash_total_base.end" if fixture_name == "vnd_portfolio" else "valuation.cash.end"
+    required = {"valuation.nav.end", cash_field, "performance.twr.value", "allocation.symbol[XYZ].value"}
     assert required <= {e.field for e in doc.ledger}, "thiếu trường bắt buộc trong sổ"
     assert not failures, f"trường không khớp: {failures}"
     assert len(rows_out) >= 10
