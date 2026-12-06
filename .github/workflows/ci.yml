@@ -3,7 +3,7 @@ name: ci
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, tv2/v2-d1-nho]
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -420,6 +420,37 @@ jobs:
               sys.exit("SHA-256 tệp tải qua API không khớp file_sha256 trong DB")
           print("Tải báo cáo qua API: HTTP 200, %d byte, SHA-256 khớp file_sha256 trong DB." % len(data))
           PY
+      - name: Vòng 2 · sao lưu bằng backup.ps1 (pwsh trên Linux) và kiểm tệp mới
+        working-directory: deploy
+        shell: bash
+        run: |
+          set -euo pipefail
+          dumps_before="$(ls backups/iprm_*.dump | wc -l)"
+          tars_before="$(ls backups/reports_*.tar | wc -l)"
+          pwsh -NoProfile -File ./backup.ps1 -ProjectName iprm-v2ci
+          test "$(ls backups/iprm_*.dump | wc -l)" -eq "$((dumps_before + 1))"
+          test "$(ls backups/reports_*.tar | wc -l)" -eq "$((tars_before + 1))"
+          # Tên có dấu thời gian UTC nên sắp xếp theo tên là theo thời gian; lấy cặp mới nhất.
+          dump="$(ls backups/iprm_*.dump | sort | tail -n 1)"
+          tarball="$(ls backups/reports_*.tar | sort | tail -n 1)"
+          test -s "$dump"
+          test -s "$tarball"
+          # Dump đọc được bằng pg_restore -l (chỉ kiểm, đầu ra bỏ đi, không in nội dung).
+          docker compose -p iprm-v2ci -f compose.yaml exec -T postgres pg_restore -l < "$dump" > /dev/null
+          # Tar liệt kê được và có ít nhất một tệp báo cáo.
+          files_in_tar="$(tar -tf "$tarball" | grep -cv '/$' || true)"
+          test "$files_in_tar" -gt 0
+          tmp_x="$RUNNER_TEMP/ps1-tar-x"
+          rm -rf "$tmp_x"
+          mkdir -p "$tmp_x"
+          tar -C "$tmp_x" -xf "$tarball"
+          (cd "$tmp_x" && find . -type f | LC_ALL=C sort | xargs sha256sum) | sed 's|  \./|  |' | LC_ALL=C sort > "$RUNNER_TEMP/ps1-tar.txt"
+          docker compose -p iprm-v2ci -f compose.yaml run --rm --no-deps -T worker \
+            sh -c 'cd /data/reports && find . -type f | LC_ALL=C sort | xargs -r sha256sum' \
+            | sed 's|  \./|  |' | LC_ALL=C sort > "$RUNNER_TEMP/ps1-vol.txt"
+          test -s "$RUNNER_TEMP/ps1-vol.txt"
+          diff "$RUNNER_TEMP/ps1-tar.txt" "$RUNNER_TEMP/ps1-vol.txt"
+          echo "backup.ps1: tar khớp volume đang chạy ($(wc -l < "$RUNNER_TEMP/ps1-vol.txt") tệp báo cáo); dump đọc được bằng pg_restore -l."
       - name: Vòng 2 · dừng stack
         if: always()
         working-directory: deploy
