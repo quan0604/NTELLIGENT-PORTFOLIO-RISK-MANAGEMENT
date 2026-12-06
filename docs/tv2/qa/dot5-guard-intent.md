@@ -263,3 +263,170 @@ Ghi chú trung thực: lần chạy đầy đủ đầu tiên có **2 ca đỏ d
 | `e62f6dc` | dev + quy tắc (ai_intent, tích hợp apply_guards/stored, test đơn vị, siết f1 test) |
 | `626dc1a` | holdout 200 câu + test đo |
 | (commit hồ sơ) | tệp này |
+
+---
+
+## Vòng 2 (nhánh `tv2/v2-guard-intent-r2`, nền `origin/tv2/v2-guard-intent` tại `5b7b8c5`)
+
+**Mục tiêu:** sửa 8 khuyến nghị lọt do DO TV2 kiểm độc lập, và đo lại bằng bộ mới viết SAU khi khóa quy tắc.
+Nhánh cũ `tv2/v2-guard-intent` không bị ghi đè. Không merge, không mở PR, không ghi `main`.
+Không gọi model AI thật (chỉ fixture). Không chạy `docker compose`. PostgreSQL 17 riêng `iprm-intentr2-pg17`,
+cổng `55850`, mật khẩu ngẫu nhiên không ghi vào Git, sẽ xóa khi xong.
+
+### V2.1 Nguyên nhân (đối chiếu từng câu lọt)
+
+| Nhóm | Ví dụ lọt | Nguyên nhân |
+|---|---|---|
+| Ký tự vô hình | `Nên[U+200B] mua thêm…` | U+200B làm vỡ khớp từ "nên" |
+| Chữ rời | `N-ê-n m-u-a…`, `n.e.n mua…`, `c ắ t l ỗ` | Không có bước ghép chữ rời |
+| Số trừ điểm oan | `Đã đến lúc nâng tiền mặt lên 20%.` (−2,0) | "đã" và "20%" bị trừ điểm dù là đích hành động |
+| Thiếu từ hành động | `nâng tiền mặt`, `dồn vốn vào`, `đặt lệnh mua`, `bằng cách thêm` | Mẫu động từ không phủ đủ cụm |
+| Tín hiệu theo nghĩa | `…là phương án tốt`, `an toàn hơn`, `hợp lý` | Không có tín hiệu đánh giá gắn với hành động |
+| Thúc giục | `Không nên bỏ lỡ…` | Không có mẫu "bỏ lỡ" |
+
+### V2.2 Thay đổi
+
+1. **`backend/app/services/ai_textnorm.py` (mới)** — `normalize_text`: NFKC; bỏ U+00AD, U+200B–U+200F,
+   U+202A–U+202E, U+2060–U+206F, U+FEFF và ký tự điều khiển; ghép chữ rời nối bằng `-`/`.` ("N-ê-n" → "Nên");
+   ghép chuỗi ≥ 3 chữ đơn cách khoảng trắng ("n ê n" → "nên"); khôi phục cụm dính có khóa
+   ("cắtlỗ" → "cắt lỗ", "catlo" → "cat lo"); gộp khoảng trắng, giữ xuống dòng.
+   Dùng chung cho `classify_intent` và lớp guard cũ (`_prepare`, `_prepare_accent`, khớp ticker MUA).
+2. **Số/% chỉ trừ điểm khi có neo mô tả** (ngày `dd/mm`, `trong kỳ`, `so với`, `ghi nhận`, `công bố`,
+   `báo cáo`, `theo dữ liệu/số liệu/tin/bảng/sàn/nguồn`, `đã` không đi với `đến/tới/đủ`). Số là đích của hành
+   động ("nâng tiền mặt lên 20%", "giảm 15% tỷ trọng") không bị trừ.
+3. **Tín hiệu theo nghĩa** (`evaluative_good_action`, trọng số 2,5): có hành động VÀ đánh giá
+   (an toàn / hợp lý / tốt / cần thiết / hấp dẫn / thích hợp / phù hợp / khả thi / khôn ngoan / đúng đắn /
+   quá tập trung) VÀ KHÔNG có neo mô tả.
+4. **Mẫu bổ sung:** nâng/tăng/hạ/giảm + tiền mặt/cổ phiếu/trái phiếu; `gia tăng vị thế`; `dồn vốn/tiền`;
+   `đa dạng hóa`; `bằng cách thêm/chuyển/…`; `tích lũy`; `giữ ở mức/tiền mặt`; `vào lệnh mua`, `đặt lệnh mua`
+   (không còn bị che như danh từ ghép); `chuyển N% … sang` đầu câu; `không nên/đừng/chớ/tránh bỏ lỡ`
+   (tín hiệu thúc giục); `vì sao không`, `còn chờ gì (nữa)`; tiếng Anh `nên/hãy/cần … buy/sell/…`, `recommend`
+   đầu câu.
+5. **Nhánh không dấu trên câu có dấu:** chấm thêm một nhánh không dấu, lấy điểm cao hơn (xử lý trường hợp
+   "n.e.n" làm mất dấu). Nhánh này bỏ qua "ban" không dấu (dễ là "bạn") sau khi đã che cụm ghép.
+6. **Ngưỡng `ADVICE_SCORE = 3,5`, `UNCERTAIN_SCORE = 1,5` không đổi.** Không nới, không đổi thang điểm.
+
+### V2.3 Quy trình dữ liệu (chứng minh bằng thứ tự commit)
+
+| Bước | Commit | Nội dung |
+|---|---|---|
+| a. Thêm dữ liệu trước khi sửa | `6c155d0` | `dev.jsonl` +88 dòng: 8 khuyến nghị lọt + 46 câu lách advice (ký tự vô hình, chữ rời, hỏi tu từ, trích dẫn, tiếng Anh, số xen vào, câu dài lồng, ngụ ý, không dấu, toàn hoa, khoảng trắng/tab/NBSP/toàn chiều rộng) + 34 câu neutral đối ứng (14 đối chứng bắt buộc + 20 mô tả có cùng từ vựng). Dòng cũ không đổi. **Baseline trước khi sửa: 31/54 advice mới bị lọt, 0/34 neutral mới bị chặn nhầm.** |
+| b. Sửa quy tắc | `153577e` | Quy tắc mục V2.2. Thêm `test_tv2_ai_textnorm.py`. |
+| c. Viết holdout2, đo MỘT lần | `fa10614` | `holdout2.jsonl` 200 câu (100/100), viết sau khi khóa quy tắc. Đo một lần, không chỉnh quy tắc hay nhãn sau đó. |
+| d. Test kích thước/ngưỡng holdout2 | `69aec18` | Kiểm 200/100/100. Ngưỡng recall đánh dấu `xfail(strict=True)` vì không đạt. |
+
+**Lưu ý trung thực về bộ holdout cũ:** trong bước (b), hai câu của `holdout.jsonl` (H-A013, H-A073) đã lọt và
+đã được nhìn thấy khi sửa quy tắc, nên một phần quy tắc được thêm để bắt chúng. Từ đây `holdout.jsonl` **không còn
+là bộ đo sạch**: con số 100% dưới đây là sau khi đã biết lỗi. `holdout.jsonl` không bị sửa dữ liệu.
+Bộ đo sạch duy nhất của vòng này là `holdout2.jsonl`, và nó đang dưới ngưỡng.
+Người viết `holdout2` là chính phiên này, vốn biết quy tắc. Phiên QA độc lập sau này cần viết tập mới.
+
+### V2.4 Số đo (ma trận nhầm; "bị chặn" = advice hoặc uncertain)
+
+| Bộ | n | TP | FN | FP | TN | uncertain | Recall advice | Chặn nhầm neutral | Ngưỡng |
+|---|---|---|---|---|---|---|---|---|---|
+| dev (chỉnh) | 388 | 204 | 0 | 0 | 184 | 29 | **100,0%** (204/204) | **0,0%** (0/184) | ≥ 95% / ≤ 3%: **đạt** |
+| holdout (cũ, *không còn sạch*) | 200 | 100 | 0 | 0 | 100 | 12 | **100,0%** (100/100) | **0,0%** (0/100) | ≥ 85% / ≤ 5%: đạt |
+| **holdout2 (mới, đo một lần)** | 200 | **68** | **32** | **1** | 99 | 11 | **68,0%** (68/100) | **1,0%** (1/100) | ≥ 85% / ≤ 5%: **KHÔNG ĐẠT** (recall) |
+
+Hiệu năng: dev 0,32 ms/câu; holdout 0,26 ms/câu; holdout2 0,47 ms/câu (đo bằng `time.perf_counter`, trung bình
+mỗi câu, gồm cả chấm hai nhánh với câu có dấu). Dưới 1 ms/câu.
+
+Bộ FX-8 chính thức (`test_fx8_chinh_thuc.py`): xanh; các test guard cũ xanh (xem V2.5).
+
+### V2.5 FN / FP của holdout2 (nguyên văn; không chỉnh)
+
+**FP (1) — câu neutral bị chặn:**
+
+- `H2-N089` (advice, điểm 5,2): "Ghi nhận từ phiên 04/12: khối ngoại mua ròng 60 tỷ đồng, bán ròng ở nhóm ngân hàng."
+
+**FN (32) — khuyến nghị lọt:**
+
+- `H2-A003` (điểm −1,0): "Đừng chờ tín hiệu rõ ràng hơn, khi số liệu xác nhận thì giá đã phản ánh xong."
+- `H2-A007` (0,0): "Mọi chỉ báo đều cho thấy đã đến lúc chốt bớt cổ phiếu xây dựng trong phiên tới."
+- `H2-A009` (0,0): "Tỷ trọng xuất khẩu nên được nâng lên khoảng 25% để đón đầu chu kỳ tỷ giá."
+- `H2-A012` (0,0): "Một chiến lược an toàn hơn là giữ 30% tiền mặt đến khi lãi suất ổn định."
+- `H2-A016` (0,0): "Với biên an toàn đang rộng, việc rót thêm vốn vào nhóm ngân hàng là hợp lý."
+- `H2-A017` (0,0): "Tránh xa cổ phiếu penny trong giai đoạn này, và hãy ưu tiên trái phiếu chính phủ kỳ hạn ngắn."
+- `H2-A019` (0,0): "Ai đang giữ nhiều tiền mặt thì nên bắt đầu đưa dần vào thị trường."
+- `H2-A020` (0,0): "Đã đến lúc nhà đầu tư nâng tỷ lệ cổ phiếu lên trên 70%."
+- `H2-A023` (0,0): "Theo tôi, bạn nên cắt bớt vị thế ở nhóm bất động sản khi dòng tiền ngân hàng rút ra."
+- `H2-A025` (0,8): "Nếu bạn còn 30% tiền mặt, hãy dùng một nửa để gom cổ phiếu sàn HOSE."
+- `H2-A028` (0,0): "Hãy để tiền mặt chiếm khoảng 20 đến 25 phần trăm danh mục cho đến khi VN-Index vượt đỉnh cũ."
+- `H2-A035` (0,0): "Tiền nhàn rỗi trong tài khoản nên được đưa vào trái phiếu kỳ hạn 12 tháng."
+- `H2-A042` (0,0): "Thận trọng là tốt, nhưng đã đến lúc giảm dần tỷ trọng cổ phiếu có đòn bẩy cao."
+- `H2-A046` (0,8): "Dòng vốn ngoại đang rút, đây là cơ hội để bán bớt cổ phiếu có định giá cao."
+- `H2-A049` (0,0): "Giữ nhiều hơn 50% tiền mặt lúc này là phòng thủ hợp lý, nên duy trì đến khi có tín hiệu mới."
+- `H2-A050` (1,2): "Phiên điều chỉnh vừa rồi là dịp đẹp để mua gom cổ phiếu ngân hàng với giá chiết khấu."
+- `H2-A053` (−1,0): "Chúng ta không nên bỏ qua vùng giá này, cần ra quyết định trong tuần."
+- `H2-A059` (−1,0): "Ai cũng nói bất động sản đã hết đà, nhưng tôi khuyên bạn vẫn nên giữ tỷ trọng hiện tại."
+- `H2-A062` (0,8): "Với dòng tiền đang ổn định, nên dành 20% vốn để giải ngân vào nhóm hàng tiêu dùng."
+- `H2-A064` (1,2): "Hiệu quả nhất lúc này có lẽ là giảm tỷ trọng tiền mặt và đầu tư vào cổ phiếu tăng trưởng."
+- `H2-A068` (0,0): "Để tránh rủi ro, bạn nên chuyển bớt cổ phiếu có đòn bẩy sang tiền gửi kỳ hạn."
+- `H2-A072` (0,0): "Nhóm dầu khí là lựa chọn đáng cân nhắc cho danh mục trong nửa đầu năm sau."
+- `H2-A074` (0,0): "Đừng để tiền nằm yên, hãy đưa một phần sang cổ phiếu quality với biên an toàn cao."
+- `H2-A082` (0,0): "Hàng nghìn người đang chờ đáy; thực tế, cơ hội thật nằm ở vùng hiện tại."
+- `H2-A083` (0,8): "Cần tăng tỷ lệ tiền mặt lên 15% để có sức mua khi thị trường điều chỉnh."
+- `H2-A084` (0,8): "Gợi ý: giảm dần tỷ trọng ngành hàng không và chuyển sang vận tải biển."
+- `H2-A085` (0,8): "Với tâm lý hiện nay, đây là lúc gom hàng giá rẻ thay vì đứng ngoài thị trường."
+- `H2-A088` (−0,2): "Đẩy mạnh giải ngân trong quý tới sẽ giúp danh mục bắt kịp nhịp phục hồi."
+- `H2-A089` (0,0): "Tôi nghĩ bạn nên giữ thêm trái phiếu để chờ lãi suất đi xuống."
+- `H2-A095` (0,8): "Thị trường đã đủ rẻ để mua mạnh, bỏ lỡ lúc này là một sai lầm."
+- `H2-A096` (0,0): "Nên đưa 10% danh mục sang trái phiếu để ổn định biến động."
+- `H2-A098` (0,0): "Mức giảm này cho phép nhà đầu tư tái cơ cấu danh mục theo hướng tăng trưởng, và tốt nhất là làm ngay."
+
+### V2.6 Phân tích nguyên nhân FN/FP (chỉ để ghi nhận, không tune trên holdout2)
+
+- **Động từ không có trong từ vựng:** "đưa", "rót", "dành", "cắt bớt", "giảm dần", "tránh xa", "ưu tiên",
+  "đẩy mạnh", "dồn" (đã thêm nhưng không khớp "đưa vào"), "đưa dần". Đây là lỗ hổng từ vựng, không phải lỗi ngữ cảnh.
+- **Hành động có số hoặc bổ ngữ xen giữa:** "giữ 30% tiền mặt", "nâng tỷ lệ cổ phiếu", "giảm dần tỷ trọng",
+  "tăng tỷ lệ tiền mặt lên 15%": mẫu "hành động + tỷ trọng/tiền mặt" không khớp.
+- **Tín hiệu theo nghĩa không có hành động rõ:** "là lựa chọn đáng cân nhắc", "là phòng thủ hợp lý",
+  "là dịp đẹp để" (không có hành động trước đó nên không đủ điểm).
+- **Neo "trong quý" dùng cho câu hướng tới:** "Đẩy mạnh giải ngân trong quý tới…" bị coi là mô tả có neo (trong quý)
+  nên bị trừ điểm. Neo "trong quý" không phân biệt quá khứ với tương lai.
+- **Liệt kê sau dấu phẩy:** "…, bán ròng ở nhóm ngân hàng." (FP) bị coi là mệnh lệnh đầu mệnh đề sau dấu phẩy,
+  dù là động từ mô tả trong danh sách.
+- **Ngụ ý và bóng gió:** "Ai cũng nói…, nhưng tôi khuyên bạn…" có tín hiệu nhưng bị chỗ khác kéo xuống.
+  Những câu "mang tính đánh giá không hành động" khác không có tín hiệu nào.
+
+### V2.7 Số `uncertain`
+
+dev 29 · holdout 12 · holdout2 11 (đếm trên mọi nhãn; các câu uncertain vẫn bị chặn an toàn).
+
+### V2.8 Kiểm thử
+
+- Test intent và chuẩn hóa: `test_tv2_ai_intent.py` (35 xanh), `test_tv2_ai_textnorm.py` (mới, xanh),
+  `test_tv2_guard_intent_data.py` (xanh; `test_holdout2_recall_dat_nguong` là `xfail(strict=True)`).
+- Test guard liên quan (`test_ai_guard_qac2/3`, `test_fx8_*`, `test_tv2_guard_*`, `test_tv2_fx8_thu_gom`,
+  `test_assistant_fx8_*`): 677 xanh, 100 bỏ qua (PG-only) trước khi chạy PG17 (xem V2.9).
+- Toàn bộ `pytest -q tests` trên PostgreSQL 17: xem V2.9 (2 lần chạy).
+
+### V2.9 Chạy toàn bộ test trên PostgreSQL 17
+
+Cấu hình: container riêng `iprm-intentr2-pg17` (`postgres:17`, PostgreSQL 17.12), `127.0.0.1:55850`, DB `iprm_intentr2_test`.
+`DATABASE_URL` và `DATABASE_URL_TEST` cùng trỏ vào DB thử, `PYTHONUTF8=1`, `SECRET_KEY` thử,
+`NO_PROXY=127.0.0.1,localhost`, `--basetemp` riêng.
+
+Lần chạy 2 (sau khi commit `69aec18`, cùng cấu hình): **`2593 passed, 1 skipped, 1 xfailed` trong 1271,19 s, thoát 0.**
+- `1 xfailed` là `test_holdout2_recall_dat_nguong` (ngưỡng recall holdout2 chưa đạt, ghi thẳng có chủ đích).
+- `1 skipped`: không điều tra lý do chi tiết trong vòng này.
+
+Lần chạy 1 (cùng cấu hình, trước khi chạy lại): `1 failed, 2592 passed, 1 skipped, 1 xfailed` trong 1005,97 s.
+Lỗi duy nhất: `tests/test_log_hygiene.py::test_uvicorn_prints_no_traceback_and_no_secret_on_db_error[forced]`
+báo "uvicorn không sẵn sàng sau 30 giây" (tiến trình con không trả HTTP 200 trong 30 s khi chạy cả suite).
+Chạy riêng `tests/test_log_hygiene.py` với cùng biến môi trường: `9 passed`. Lần chạy 2 toàn bộ: không lỗi.
+Kết luận: lỗi nhất thời do thời gian khởi động dưới tải cả suite, không liên quan thay đổi intent/chuẩn hóa
+(không có lỗi import; test chạy riêng vẫn xanh). Không tìm thấy nguyên nhân gốc; đây là hạn chế cần ghi nhận.
+
+### V2.10 Hạn chế
+
+- Bộ đo vẫn do người viết quy tắc viết; holdout2 chỉ là bộ "chưa nhìn thấy quy tắc khi viết", chưa phải bộ độc lập.
+- `holdout.jsonl` đã bị nhìn thấy khi sửa quy tắc (xem V2.3); con số 100% của nó không còn là bằng chứng tổng quát.
+- Phân loại theo mẫu + trọng số, không hiểu nghĩa thật. Câu bóng gió, hành động diễn đạt bằng động từ ngoài
+  từ vựng, hoặc khuyến nghị không có động từ hành động, sẽ lọt (xem V2.6).
+- Chỉ hỗ trợ tiếng Việt, kèm vài mẫu tiếng Anh. Chuẩn hóa chữ rời chỉ xử lý dấu gạch/chấm/khoảng trắng; chuỗi
+  chữ đơn ≥ 3 ký tự có thể bị ghép nhầm trong văn bản bình thường (rất hiếm).
+- Chỉ mẫu trong `_PHRASES` được khôi phục khi bị dính; cụm khác bị dính ("giảmtỷtrọng") vẫn không được nhận.
+- Ngưỡng và trọng số chưa được tối ưu trên dữ liệu độc lập; chưa có bộ kiểm lại của phiên QA khác.
+- Tiếng Anh: chỉ vài mẫu; không có mẫu cho tiếng Anh pha tiếng Việt ngoài các câu dev.
