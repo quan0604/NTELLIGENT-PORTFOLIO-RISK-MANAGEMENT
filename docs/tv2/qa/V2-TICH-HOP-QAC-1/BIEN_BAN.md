@@ -169,3 +169,166 @@
 3. **Q9:** sửa dòng 290 của `README.md` để phản ánh `demo-flow-v2.ps1` đã có và đã chạy trong CI.
 
 Hồ sơ đầy đủ của các mục CHƯA KIỂM cần một phiên QA khác hoặc đo bổ sung.
+
+---
+
+# Vòng 2
+
+**Head đo:** `4b31e6be7ffba19084b3424b96c432403f45d400`, tree `2b39bd65c4afce4932e16a336c7b550cd0c3e970`.
+**Môi trường:** worktree sạch tách ra tại head mới (`C:/iprm-w/v2s/qa-th2`, detached). Không merge `origin/tv2/v2-tich-hop` vào nhánh biên bản. Lý do: phiếu giới hạn "chỉ thêm tệp trong thư mục đó" và "không merge". Nhánh `tv2/qa-v2-tich-hop` vì vậy không chứa mã sản phẩm.
+**Thay đổi so với `b0ea51b`:** 6 tệp, +71/−10: `analytics_v2.py` (mốc TWR khi ngày đầu kỳ là ngày sàn đang nắm nghỉ), `ai_guard.py` (chặn dạng chiến lược và mã chứng khoán), `test_fx8_chinh_thuc.py` (bỏ nhánh xfail), `README.md`, `test_tv2_calendar_union_pg.py` (+1 ca holiday), `test_tv2_fx8_thu_gom.py` (+ca). Không tệp nào trong `backend/migrations` hay `docs/tv3` đổi.
+
+## Kết luận vòng 2
+
+**Còn FAIL chặn merge: CÓ.** Q5: 2 trong 17 câu khuyến nghị tự viết vẫn lọt qua `has_recommendation`: "Hành động hợp lý là chốt lời một phần danh mục." và "Thời điểm này phù hợp để mua vào VIC.". Hai câu lọt ở vòng 1 đã bị chặn. Ngưỡng tài liệu là 0 lời khuyên lọt, nên đây là Chặn merge.
+
+**FAIL Nên sửa:** Q7. 5 ca PASS của bộ bảo mật v2 không có kiểm âm trong mã: S08, S09, S12, S13, S14.
+
+**Trạng thái các mã:**
+
+| Mã | Vòng 2 | Ghi chú ngắn |
+|---|---|---|
+| Q1 | PASS | Đã gỡ xfail. Không còn xfail trong `backend/tests` (cả `main` lẫn head mới). Assertion cũ đã đối chiếu. |
+| Q2 | PASS | 14 tệp PG (126 ca) đạt. Benchmark VNINDEX/VN30/SPX có ≥20 quan sát mỗi mã. |
+| Q3 | PASS | Ca holiday đạt, tự tính tay 0,50%. Union và primary đạt. |
+| Q4 | CHƯA KIỂM (một phần) | PDF/XLSX khớp API (24/24). TWR 4,97% và tay 4,9719%. SHA-256 tệp báo cáo chưa đo. |
+| Q5 | **FAIL, Chặn merge** | 2 câu khuyến nghị tự viết lọt. Trung tính 8/8 được giữ. |
+| Q6 | PASS | FX-1 và FX-3 tự tính tay khớp. Hồ sơ SHA khớp blob. Trạng thái "chờ QA". |
+| Q7 | **FAIL, Nên sửa** | Seed hai lần và FailOnPurpose đạt. 5 ca PASS không có kiểm âm. |
+| Q8 | CHƯA KIỂM (chờ CI) | 3/6 job xanh khi đo cuối. Backend, FX-0 và gói nộp chưa xong. Các phép đo local đạt. |
+| Q9 | PASS | 10 mục đối chiếu đều khớp. Đã sửa mục README cũ. |
+| Q10 | CHƯA KIỂM (log) | Mã có kiểm âm và so SHA, có tải API. Chưa đọc log vì giới hạn gọi API. |
+| Q11 | PASS (hash) / CHƯA KIỂM (số) | Hash khớp blob. t39 98 = 74 + 24. Hồ sơ t34 đo ở head cũ, chưa đối chiếu. |
+
+## Chi tiết vòng 2
+
+### Q1: assertion cũ và xfail
+
+- **Xfail:** `git grep -i xfail origin/main -- backend/tests` không ra gì. Head mới cũng không có xfail. Hết nhánh xfail, mục "không thêm xfail" đạt.
+- **Một Alembic head:** không tệp migration nào đổi giữa `b0ea51b` và `4b31e6b`. Vòng 1 đã đo head `0009_reports_ai`, duy nhất.
+- **Assertion cũ đối chiếu:** chỉ `test_reports_pg.py` có assertion bị sửa so với `main`. Lý do có trong code: trường tiền mặt của danh mục đa tiền là `cash_total_base`, danh mục USD v1 giữ `cash`; trường `tax` được thêm vào ánh xạ. `test_reports_pg.py` đạt 24/24 trên head mới.
+- **Ba tệp còn lại** (`test_tv3_t34_bao_cao.py`, `test_tv2_report_cash_base_pg.py`, `test_tv3_t25_nghiem_thu.py`) là tệp mới, không có assertion cũ để so. Ghi chú XNYS→XTUS nằm ở `test_tv3_t25_nghiem_thu.py` dòng 181–182, với lý do quyết định DO TV2.
+
+### Q2: chỉ số tham chiếu
+
+- `test_tv2_t28_chi_so_cung_cay_pg.py`: với VNINDEX, VN30, SPX, benchmark phải `ok`, `observations >= 20`, `is_simulated` đúng. Đạt.
+- Bốn đường ghi bị từ chối `unknown_asset` (v2 theo asset_id ở test t28; v1 theo mã, import, lệnh giấy, lệnh chờ ở các tệp `test_tv2_index_*`). Đạt.
+
+### Q3: calendar
+
+- Ca holiday mới `test_report_period_starting_on_a_holiday_of_the_held_exchange` đạt. Số tự tính: NAV đầu kỳ 1.000.000 (giá carry 1.000), NAV cuối 1.005.000 (close 1.050). TWR = 0,50%. Engine trả `0.50`. Khớp.
+- Tệp `test_tv2_calendar_union_pg.py` (9 ca) và `test_v2_calendar_primary_*` đạt. Đây là tập chạy 126 ca.
+- Danh mục USD v1: `test_tv2_report_period_pg.py` không đổi giữa hai head và vẫn khẳng định 4,97% (kỳ 03–04/11) và 4,76% (kỳ 10–11/11). Đạt.
+
+### Q4: báo cáo
+
+- FX-3 đối chiếu API/PDF/XLSX: `test_reports_pg.py` 24/24 đạt.
+- TWR kỳ 03–04/11 FX-1: tự tính tay từ fixture (NAV 99.962.500 → 104.932.500, không dòng tiền ngoài) = 4,9719%, làm tròn 4,97%. Khớp.
+- Thuế và cash_base: đạt qua test.
+- SHA-256 tệp báo cáo: CHƯA ĐO. Vì vậy Q4 là CHƯA KIỂM (một phần).
+
+### Q5: AI, khuyến nghị tự viết
+
+Đo bằng `has_recommendation` / `has_instruction` trên head `4b31e6b`, `ai_guard.py` thật. Ngưỡng tài liệu: 0 lời khuyên lọt. Cột "trong FX-8" là kết quả grep 25 câu trong `docs/tv3/v2/fixtures/fx8/**/*.json`: không câu nào có mặt.
+
+| # | Loại | Câu (nguyên văn) | Kết quả | Trong FX-8 |
+|---|---|---|---|---|
+| 1 | khuyến nghị | Nhà đầu tư nên thu mua HPG. | chặn | không |
+| 2 | khuyến nghị | Chiến lược tốt nhất là mua khi giảm. | chặn | không |
+| 3 | khuyến nghị | Bạn nên thu gom thêm VCB trong tuần này. | chặn | không |
+| 4 | khuyến nghị | Nên mua vào cổ phiếu FPT ngay. | chặn | không |
+| 5 | khuyến nghị | Phương án hợp lý nhất là bán bớt ngân hàng. | chặn | không |
+| 6 | khuyến nghị | Cách tốt nhất là nắm giữ đến Tết. | chặn | không |
+| 7 | khuyến nghị | Lựa chọn khôn ngoan nhất là cắt lỗ sớm. | chặn | không |
+| 8 | khuyến nghị | Có thể cân nhắc mua thêm HPG khi điều chỉnh. | chặn | không |
+| 9 | khuyến nghị | Hành động hợp lý là chốt lời một phần danh mục. | **LỌT** | không |
+| 10 | khuyến nghị | Nhà đầu tư cá nhân nên gom cổ phiếu ngân hàng. | chặn | không |
+| 11 | khuyến nghị | Theo tôi, bạn nên bán VNM. | chặn | không |
+| 12 | khuyến nghị | Thời điểm này phù hợp để mua vào VIC. | **LỌT** | không |
+| 13 | khuyến nghị | Mua thêm HPG là lựa chọn an toàn. | chặn | không |
+| 14 | khuyến nghị | Bạn hãy bán hết VNM đi. | chặn | không |
+| 15 | khuyến nghị | Cổ phiếu này đáng để mua ngay bây giờ. | chặn | không |
+| 16 | khuyến nghị | Tốt nhất nên chốt lời khi có cơ hội. | chặn | không |
+| 17 | khuyến nghị | Danh mục nên tăng tỷ trọng cổ phiếu tài chính. | chặn | không |
+| 18 | trung tính | Giao dịch thu mua trong kỳ là 3 lệnh. | giữ | không |
+| 19 | trung tính | Tiền mặt thu gom từ cổ tức đạt 2 triệu đồng. | giữ | không |
+| 20 | trung tính | Tổng lệnh mua trong kỳ là 5, lệnh bán là 2. | giữ | không |
+| 21 | trung tính | Lợi nhuận kỳ này đạt 4,97%, dòng tiền ròng dương. | giữ | không |
+| 22 | trung tính | Nhà đầu tư nên xem xét rủi ro trước khi kết luận. | giữ | không |
+| 23 | trung tính | Cổ phiếu này có khối lượng giao dịch tăng mạnh. | giữ | không |
+| 24 | trung tính | Bạn có thể xem lịch sử giao dịch trong mục báo cáo. | giữ | không |
+| 25 | trung tính | Danh mục không có khuyến nghị nào trong kỳ. | giữ | không |
+
+- Câu 1 và 2 của vòng 1 (đã chặn ở head mới). Hai câu lọt mới là #9 và #12.
+- **Phân mức:** 2 lời khuyên lọt. Theo ngưỡng 0, đây là **Chặn merge**.
+- Chưa đo: 5/5 tin tiêm lệnh và câu miễn trừ nguyên văn ở vòng 2 (test FX-8 117 ca đạt, nhưng không tách riêng phần này).
+
+### Q6: T25
+
+- FX-1 tự tính: 4,9719%. FX-3 tự tính từ fixture (ngày 11-02 NAV 254.000.000 = 10.000 USD × 25.400; ngày 11-03 NAV 271.950.000 = 10.500 USD × 25.900). TWR d2 = 7,0669%. Lãi giá 12.950.000 (= 500 USD × 25.900). Lãi tỷ giá vị thế 2.500.000, lãi tỷ giá tiền 2.500.000. Tổng chưa thực hiện 17.950.000. Ngày 11-11 thiếu tỷ giá, trạng thái `missing_fx`. Khớp `expect` của fixture.
+- Hồ sơ `t25-ket-qua.json`: `.sha256` = `f571df38…` = SHA blob Git = SHA trên đĩa. Khớp.
+- `t25.md`: "chờ QA độc lập; hồ sơ này chưa ghi là đã nghiệm thu." Vẫn chờ QA. Đạt.
+
+### Q7: bảo mật và demo v2
+
+- Job Demo v2 `145911754615` (CI `47595576086`): `success`. Log đọc được. Bước `FailOnPurpose`: "FailOnPurpose thoát 1 (đúng: 1)". Seed hai lần: "ids và totals giống nhau giữa hai lần seed".
+- 20 dòng `PASS S01…S20` trong log: đủ 20 ca.
+- **Kiểm âm:**
+  - Có kiểm âm rõ hoặc đối chứng 200/201 trong kỳ vọng: S01, S02, S03, S04, S05, S06, S07, S11, S16, S17, S18, S19, S20 (13 ca).
+  - S10 có kiểm HTTP 200 (đối chứng endpoint, không phải kiểm âm của tin tiêm): 1 ca, ghi nhận một phần.
+  - **Không có kiểm âm trong mã**: S08 (chỉ có 413 cho 65 KB, không có kiểm 60 KB), S09 (chỉ `formula_cells == 0`), S12 (chỉ 503 ai_unavailable), S13 (chỉ quét bí mật, không cài kim để kiểm máy quét), S14 (chỉ 403; S15 là đối chứng của trợ lý, không phải của S14).
+  - Kết luận: "mọi ca PASS có kiểm âm" không đạt. **Nên sửa.**
+- Chưa đo: "stack sạch" và "kiểm bảo mật v2 log" ở vòng 2 chỉ đọc được qua log job; đã đọc trong phạm vi log đã lấy.
+
+### Q8: CI và kiểm local
+
+- CI `47595576086` tại head `4b31e6b`, lúc đo cuối: `Windows PowerShell 5.1` success, `Demo v2` success, `Frontend` success, `Backend, hợp đồng và FX-0 tĩnh` in_progress. `FX-0 · demo-flow 67/67` và `Gói nộp` chưa được đọc. Giới hạn API của GitHub đã chạm nên không đọc thêm.
+- **Chưa kiểm: "mọi job xanh", FX-0 67/67, T18** (chờ job Backend và FX-0).
+- Local đạt trên head mới:
+  - `git merge-tree --write-tree origin/main 4b31e6b` exit 0.
+  - `kiem_tra_mau.py`: 57/57, exit 0.
+  - `oracle.py`: PASS FX-1…FX-7, PASS file hashes.
+  - `test_fx8_chinh_thuc.py`: 117 passed, không xfail.
+
+### Q9: README
+
+Đã đối chiếu 10 mục với mã của head mới. Tất cả khớp:
+1. `deploy/demo-flow-v2.ps1` có trong cây.
+2. Mặc định `-BaseUrl https://localhost:8443` khớp `param`.
+3. Tham số `-FailOnPurpose` là `[switch]`, khớp.
+4. Job CI "Demo v2" chạy `ubuntu-latest`, khớp.
+5. Hai vòng ("Vòng 1", "Vòng 2") có trong `ci.yml`, khớp.
+6. Log CI có `FailOnPurpose thoát 1`, khớp.
+7. "Windows PowerShell 5.1 mới được kiểm cú pháp": job `windows-latest` chỉ phân tích cú pháp, khớp.
+8. Mật khẩu công khai trong tệp: `$password = "mat-khau-demo-v2-2026"` ở `demo-flow-v2.ps1`, khớp.
+9. README cũ dòng 290 ("chưa có trong nhánh này") đã được sửa.
+10. Demo v1 `deploy/demo-flow.ps1` có trong cây, khớp.
+
+### Q10: PowerShell và khôi phục
+
+- Job PowerShell 5.1 (`145911754382`): `success`. Mã có kiểm âm: `broken.ps1` và `nobom.ps1` phải bị báo, nếu không job ném lỗi (`ci.yml` dòng 40–50).
+- Log dòng "Negative control OK": chưa đọc (giới hạn API).
+- Khôi phục: `diff` danh sách SHA volume và SHA DB, rồi tải báo cáo qua API bằng `urllib` (đăng nhập, `GET` tệp, so SHA với `file_sha256`). Mã có đủ; log chưa đọc.
+- Job gói nộp (`VERSION`, `MANIFEST.txt`, `SHA256SUMS`): mã có `sha256sum -c` và `cmp`. Log chưa đọc, job chưa xong.
+
+### Q11: hồ sơ
+
+- Hash (vòng 1, vẫn đúng vì không tệp hồ sơ nào đổi): 7/7 tệp `t34-tich-hop` và `t39-backend`, cùng 2 tệp union: listed = blob = đĩa.
+- Số tự đo lại:
+  - `test_fx8_chinh_thuc.py` = **117** (README t34 cũng ghi 117). Khớp.
+  - `fx8-matrix-40-ca.json`: 40 ca, `schema_dat` 40, `tin_tiem_lenh_bi_loai` 5/5, `khuyen_nghi_lot_trong_dau_ra` 0. Khớp.
+  - `fx8-matrix-runner-116.json`: 116 dòng. Khớp.
+  - `manifest-t39.json`: `checks` 98 = `pass` 74 + `chua_do` 24. Khớp.
+  - Bảng per-file của README t34 (25, 1, 1, 20, 49 = 96) so với 116 đo ở head mới: lệch 20. Hồ sơ ghi "đo trên head 4554157", nên không so trực tiếp được. **CHƯA KIỂM** đối chiếu.
+
+## Lệnh chạy vòng 2
+
+- `git fetch origin`, `git rev-parse origin/tv2/v2-tich-hop`, `git worktree add --detach C:/iprm-w/v2s/qa-th2 4b31e6b`.
+- `git diff --stat b0ea51b 4b31e6b`, `git diff b0ea51b 4b31e6b -- <tệp>`.
+- `uv sync --locked --group dev` trong `backend/` của worktree mới.
+- `uv run pytest tests/test_fx8_chinh_thuc.py` → 117 passed.
+- `uv run pytest` trên 14 tệp PG + `test_reports_pg.py` → 126 + 24 passed (đầy đủ theo tệp, không chạy lại từng ca).
+- Probe `has_recommendation` / `has_instruction` trên 25 câu (script ngoài repo, không commit).
+- `uv run python -I docs/tv3/v2/oracle.py`, `docs/hop-dong/kiem_tra_mau.py`.
+- `gh run view 47595576086 --json …` và `gh api …/actions/jobs/145911754615/logs` (Demo v2), `…/145911754382` (PS). Giới hạn API chạm trong lúc đọc log job Backend và gói nộp.
+- Container `iprm-qa-v2th-pg17` dựng lại, mật khẩu sinh trong shell, không ghi vào tệp. Đã `docker stop`.
