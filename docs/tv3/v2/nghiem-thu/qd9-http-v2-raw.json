@@ -1,0 +1,739 @@
+{
+  "scope": "qd9_v2_http",
+  "measurement": {
+    "endpoints_run": "run1 (sáu lượt tuần tự: 1 làm nóng + 5 đo)",
+    "reports_run": "run2 (làm nóng + 5 lượt mỗi định dạng, sau cửa sổ 10 phút; run1 báo cáo không hợp lệ do thiếu IPRM_REPORT_DIR)"
+  },
+  "base": "http://127.0.0.1:18811",
+  "portfolio_id": "b38033dd-098d-47b8-ada5-52cc492c5018",
+  "as_of": "2025-10-31",
+  "period": {
+    "kind": "custom",
+    "start": "2021-01-04",
+    "end": "2025-10-31"
+  },
+  "runs": 5,
+  "threshold_s": 20.0,
+  "endpoints": {
+    "warmup": "1 lÆ°á»£t, khĂ´ng tĂ­nh",
+    "runs": [
+      {
+        "total_s": 10.365829,
+        "endpoints": {
+          "valuation": {
+            "seconds": 0.05231,
+            "status": 200,
+            "bytes": 1131
+          },
+          "performance_ALL": {
+            "seconds": 2.984449,
+            "status": 200,
+            "bytes": 105240
+          },
+          "risk_ALL": {
+            "seconds": 3.144768,
+            "status": 200,
+            "bytes": 2821
+          },
+          "allocation_symbol": {
+            "seconds": 0.197835,
+            "status": 200,
+            "bytes": 575
+          },
+          "allocation_exchange": {
+            "seconds": 0.158765,
+            "status": 200,
+            "bytes": 573
+          },
+          "allocation_currency": {
+            "seconds": 0.057695,
+            "status": 200,
+            "bytes": 569
+          },
+          "benchmark_ALL": {
+            "seconds": 3.769938,
+            "status": 200,
+            "bytes": 18896
+          }
+        }
+      },
+      {
+        "total_s": 11.422728,
+        "endpoints": {
+          "valuation": {
+            "seconds": 0.073135,
+            "status": 200,
+            "bytes": 1131
+          },
+          "performance_ALL": {
+            "seconds": 4.100143,
+            "status": 200,
+            "bytes": 105240
+          },
+          "risk_ALL": {
+            "seconds": 3.644911,
+            "status": 200,
+            "bytes": 2821
+          },
+          "allocation_symbol": {
+            "seconds": 0.058478,
+            "status": 200,
+            "bytes": 575
+          },
+          "allocation_exchange": {
+            "seconds": 0.055578,
+            "status": 200,
+            "bytes": 573
+          },
+          "allocation_currency": {
+            "seconds": 0.062659,
+            "status": 200,
+            "bytes": 569
+          },
+          "benchmark_ALL": {
+            "seconds": 3.427758,
+            "status": 200,
+            "bytes": 18896
+          }
+        }
+      },
+      {
+        "total_s": 10.008272,
+        "endpoints": {
+          "valuation": {
+            "seconds": 0.049014,
+            "status": 200,
+            "bytes": 1131
+          },
+          "performance_ALL": {
+            "seconds": 3.2725,
+            "status": 200,
+            "bytes": 105240
+          },
+          "risk_ALL": {
+            "seconds": 3.285985,
+            "status": 200,
+            "bytes": 2821
+          },
+          "allocation_symbol": {
+            "seconds": 0.054644,
+            "status": 200,
+            "bytes": 575
+          },
+          "allocation_exchange": {
+            "seconds": 0.053996,
+            "status": 200,
+            "bytes": 573
+          },
+          "allocation_currency": {
+            "seconds": 0.056059,
+            "status": 200,
+            "bytes": 569
+          },
+          "benchmark_ALL": {
+            "seconds": 3.236006,
+            "status": 200,
+            "bytes": 18896
+          }
+        }
+      },
+      {
+        "total_s": 9.396938,
+        "endpoints": {
+          "valuation": {
+            "seconds": 0.054744,
+            "status": 200,
+            "bytes": 1131
+          },
+          "performance_ALL": {
+            "seconds": 3.174746,
+            "status": 200,
+            "bytes": 105240
+          },
+          "risk_ALL": {
+            "seconds": 3.148129,
+            "status": 200,
+            "bytes": 2821
+          },
+          "allocation_symbol": {
+            "seconds": 0.050972,
+            "status": 200,
+            "bytes": 575
+          },
+          "allocation_exchange": {
+            "seconds": 0.047056,
+            "status": 200,
+            "bytes": 573
+          },
+          "allocation_currency": {
+            "seconds": 0.044406,
+            "status": 200,
+            "bytes": 569
+          },
+          "benchmark_ALL": {
+            "seconds": 2.876825,
+            "status": 200,
+            "bytes": 18896
+          }
+        }
+      },
+      {
+        "total_s": 9.320759,
+        "endpoints": {
+          "valuation": {
+            "seconds": 0.053847,
+            "status": 200,
+            "bytes": 1131
+          },
+          "performance_ALL": {
+            "seconds": 3.063089,
+            "status": 200,
+            "bytes": 105240
+          },
+          "risk_ALL": {
+            "seconds": 2.890823,
+            "status": 200,
+            "bytes": 2821
+          },
+          "allocation_symbol": {
+            "seconds": 0.169697,
+            "status": 200,
+            "bytes": 575
+          },
+          "allocation_exchange": {
+            "seconds": 0.0472,
+            "status": 200,
+            "bytes": 573
+          },
+          "allocation_currency": {
+            "seconds": 0.046134,
+            "status": 200,
+            "bytes": 569
+          },
+          "benchmark_ALL": {
+            "seconds": 3.049908,
+            "status": 200,
+            "bytes": 18896
+          }
+        }
+      }
+    ],
+    "endpoints": {
+      "valuation": {
+        "median_s": 0.053847,
+        "runs_s": [
+          0.05231,
+          0.073135,
+          0.049014,
+          0.054744,
+          0.053847
+        ],
+        "statuses": [
+          200
+        ],
+        "bytes": 1131
+      },
+      "performance_ALL": {
+        "median_s": 3.174746,
+        "runs_s": [
+          2.984449,
+          4.100143,
+          3.2725,
+          3.174746,
+          3.063089
+        ],
+        "statuses": [
+          200
+        ],
+        "bytes": 105240
+      },
+      "risk_ALL": {
+        "median_s": 3.148129,
+        "runs_s": [
+          3.144768,
+          3.644911,
+          3.285985,
+          3.148129,
+          2.890823
+        ],
+        "statuses": [
+          200
+        ],
+        "bytes": 2821
+      },
+      "allocation_symbol": {
+        "median_s": 0.058478,
+        "runs_s": [
+          0.197835,
+          0.058478,
+          0.054644,
+          0.050972,
+          0.169697
+        ],
+        "statuses": [
+          200
+        ],
+        "bytes": 575
+      },
+      "allocation_exchange": {
+        "median_s": 0.053996,
+        "runs_s": [
+          0.158765,
+          0.055578,
+          0.053996,
+          0.047056,
+          0.0472
+        ],
+        "statuses": [
+          200
+        ],
+        "bytes": 573
+      },
+      "allocation_currency": {
+        "median_s": 0.056059,
+        "runs_s": [
+          0.057695,
+          0.062659,
+          0.056059,
+          0.044406,
+          0.046134
+        ],
+        "statuses": [
+          200
+        ],
+        "bytes": 569
+      },
+      "benchmark_ALL": {
+        "median_s": 3.236006,
+        "runs_s": [
+          3.769938,
+          3.427758,
+          3.236006,
+          2.876825,
+          3.049908
+        ],
+        "statuses": [
+          200
+        ],
+        "bytes": 18896
+      }
+    },
+    "total_median_s": 10.008272,
+    "total_runs_s": [
+      10.365829,
+      11.422728,
+      10.008272,
+      9.396938,
+      9.320759
+    ],
+    "endpoint_sum_of_medians_s": 9.781261
+  },
+  "state_endpoints": [
+    {
+      "label": "trÆ°á»›c chuá»—i Ä‘o",
+      "at": "2026-12-06T19:44:39+0700",
+      "free_gb": 1.31,
+      "cpu_pct": 3.8,
+      "top": [
+        {
+          "name": "vmmemWSL",
+          "mb": 2993
+        },
+        {
+          "name": "claude",
+          "mb": 590
+        },
+        {
+          "name": "MsMpEng",
+          "mb": 451
+        },
+        {
+          "name": "python",
+          "mb": 389
+        },
+        {
+          "name": "claude",
+          "mb": 302
+        },
+        {
+          "name": "claude",
+          "mb": 259
+        }
+      ],
+      "busy": false
+    },
+    {
+      "label": "sau Ä‘o endpoint, trÆ°á»›c bĂ¡o cĂ¡o",
+      "at": "2026-12-06T19:45:43+0700",
+      "free_gb": 1.1,
+      "cpu_pct": 9.6,
+      "top": [
+        {
+          "name": "vmmemWSL",
+          "mb": 2995
+        },
+        {
+          "name": "claude",
+          "mb": 622
+        },
+        {
+          "name": "python",
+          "mb": 455
+        },
+        {
+          "name": "MsMpEng",
+          "mb": 442
+        },
+        {
+          "name": "claude",
+          "mb": 299
+        },
+        {
+          "name": "claude",
+          "mb": 260
+        }
+      ],
+      "busy": false
+    },
+    {
+      "label": "sau chuá»—i Ä‘o",
+      "at": "2026-12-06T19:49:28+0700",
+      "free_gb": 1.21,
+      "cpu_pct": 9.9,
+      "top": [
+        {
+          "name": "vmmemWSL",
+          "mb": 3014
+        },
+        {
+          "name": "claude",
+          "mb": 622
+        },
+        {
+          "name": "MsMpEng",
+          "mb": 455
+        },
+        {
+          "name": "python",
+          "mb": 452
+        },
+        {
+          "name": "claude",
+          "mb": 281
+        },
+        {
+          "name": "claude",
+          "mb": 250
+        }
+      ],
+      "busy": false
+    }
+  ],
+  "reports": {
+    "pdf": {
+      "runs": [
+        {
+          "index": 0,
+          "warmup": true,
+          "post_s": 0.013613,
+          "worker_wall_s": 17.223734,
+          "worker_exit": 0,
+          "status_get_s": 0.020902,
+          "download_s": 0.009659,
+          "time_to_file_s": 17.258249,
+          "job_status": "done",
+          "file_status": 200,
+          "file_bytes": 85651,
+          "file_size_api": 85651,
+          "server_created_to_finished_s": 6.764356
+        },
+        {
+          "index": 1,
+          "warmup": false,
+          "post_s": 0.012,
+          "worker_wall_s": 17.848419,
+          "worker_exit": 0,
+          "status_get_s": 0.018974,
+          "download_s": 0.008927,
+          "time_to_file_s": 17.879393,
+          "job_status": "done",
+          "file_status": 200,
+          "file_bytes": 85651,
+          "file_size_api": 85651,
+          "server_created_to_finished_s": 6.660053
+        },
+        {
+          "index": 2,
+          "warmup": false,
+          "post_s": 0.011112,
+          "worker_wall_s": 17.646519,
+          "worker_exit": 0,
+          "status_get_s": 0.018966,
+          "download_s": 0.009362,
+          "time_to_file_s": 17.676597,
+          "job_status": "done",
+          "file_status": 200,
+          "file_bytes": 85651,
+          "file_size_api": 85651,
+          "server_created_to_finished_s": 6.813975
+        },
+        {
+          "index": 3,
+          "warmup": false,
+          "post_s": 0.011093,
+          "worker_wall_s": 17.92922,
+          "worker_exit": 0,
+          "status_get_s": 0.038368,
+          "download_s": 0.009837,
+          "time_to_file_s": 17.978682,
+          "job_status": "done",
+          "file_status": 200,
+          "file_bytes": 85651,
+          "file_size_api": 85651,
+          "server_created_to_finished_s": 6.905468
+        },
+        {
+          "index": 4,
+          "warmup": false,
+          "post_s": 0.010793,
+          "worker_wall_s": 17.627312,
+          "worker_exit": 0,
+          "status_get_s": 0.043431,
+          "download_s": 0.009738,
+          "time_to_file_s": 17.681536,
+          "job_status": "done",
+          "file_status": 200,
+          "file_bytes": 85651,
+          "file_size_api": 85651,
+          "server_created_to_finished_s": 6.957857
+        },
+        {
+          "index": 5,
+          "warmup": false,
+          "post_s": 0.010996,
+          "worker_wall_s": 17.074894,
+          "worker_exit": 0,
+          "status_get_s": 0.031193,
+          "download_s": 0.009577,
+          "time_to_file_s": 17.117083,
+          "job_status": "done",
+          "file_status": 200,
+          "file_bytes": 85651,
+          "file_size_api": 85651,
+          "server_created_to_finished_s": 6.608049
+        }
+      ],
+      "median_time_to_file_s": 17.681536,
+      "median_post_s": 0.011093,
+      "median_worker_wall_s": 17.646519,
+      "median_download_s": 0.009577,
+      "median_server_created_to_finished_s": 6.813975,
+      "file_bytes": 85651,
+      "all_ok": true
+    },
+    "xlsx": {
+      "runs": [
+        {
+          "index": 0,
+          "warmup": true,
+          "post_s": 0.012019,
+          "worker_wall_s": 17.083044,
+          "worker_exit": 0,
+          "status_get_s": 0.042001,
+          "download_s": 0.009852,
+          "time_to_file_s": 17.137064,
+          "job_status": "done",
+          "file_status": 200,
+          "file_bytes": 25855,
+          "file_size_api": 25855,
+          "server_created_to_finished_s": 6.650077
+        },
+        {
+          "index": 1,
+          "warmup": false,
+          "post_s": 0.011039,
+          "worker_wall_s": 17.203332,
+          "worker_exit": 0,
+          "status_get_s": 0.038934,
+          "download_s": 0.010455,
+          "time_to_file_s": 17.253305,
+          "job_status": "done",
+          "file_status": 200,
+          "file_bytes": 25856,
+          "file_size_api": 25856,
+          "server_created_to_finished_s": 6.621756
+        },
+        {
+          "index": 2,
+          "warmup": false,
+          "post_s": 0.011136,
+          "worker_wall_s": 17.697056,
+          "worker_exit": 0,
+          "status_get_s": 0.041887,
+          "download_s": 0.009241,
+          "time_to_file_s": 17.750079,
+          "job_status": "done",
+          "file_status": 200,
+          "file_bytes": 25855,
+          "file_size_api": 25855,
+          "server_created_to_finished_s": 6.819513
+        },
+        {
+          "index": 3,
+          "warmup": false,
+          "post_s": 0.011095,
+          "worker_wall_s": 17.485401,
+          "worker_exit": 0,
+          "status_get_s": 0.035868,
+          "download_s": 0.008681,
+          "time_to_file_s": 17.532364,
+          "job_status": "done",
+          "file_status": 200,
+          "file_bytes": 25855,
+          "file_size_api": 25855,
+          "server_created_to_finished_s": 6.525662
+        },
+        {
+          "index": 4,
+          "warmup": false,
+          "post_s": 0.011789,
+          "worker_wall_s": 17.308641,
+          "worker_exit": 0,
+          "status_get_s": 0.019908,
+          "download_s": 0.010746,
+          "time_to_file_s": 17.340338,
+          "job_status": "done",
+          "file_status": 200,
+          "file_bytes": 25856,
+          "file_size_api": 25856,
+          "server_created_to_finished_s": 6.621072
+        },
+        {
+          "index": 5,
+          "warmup": false,
+          "post_s": 0.013022,
+          "worker_wall_s": 17.329128,
+          "worker_exit": 0,
+          "status_get_s": 0.033352,
+          "download_s": 0.009264,
+          "time_to_file_s": 17.375502,
+          "job_status": "done",
+          "file_status": 200,
+          "file_bytes": 25856,
+          "file_size_api": 25856,
+          "server_created_to_finished_s": 6.738045
+        }
+      ],
+      "median_time_to_file_s": 17.375502,
+      "median_post_s": 0.011136,
+      "median_worker_wall_s": 17.329128,
+      "median_download_s": 0.009264,
+      "median_server_created_to_finished_s": 6.621756,
+      "file_bytes": 25856,
+      "all_ok": true
+    }
+  },
+  "state_reports": [
+    {
+      "label": "trÆ°á»›c chuá»—i Ä‘o",
+      "at": "2026-12-06T20:01:23+0700",
+      "free_gb": 1.63,
+      "cpu_pct": 2.4,
+      "top": [
+        {
+          "name": "vmmemWSL",
+          "mb": 2894
+        },
+        {
+          "name": "claude",
+          "mb": 626
+        },
+        {
+          "name": "python",
+          "mb": 452
+        },
+        {
+          "name": "MsMpEng",
+          "mb": 433
+        },
+        {
+          "name": "claude",
+          "mb": 274
+        },
+        {
+          "name": "claude",
+          "mb": 262
+        }
+      ],
+      "busy": false
+    },
+    {
+      "label": "sau Ä‘o endpoint, trÆ°á»›c bĂ¡o cĂ¡o",
+      "at": "2026-12-06T20:01:27+0700",
+      "free_gb": 1.62,
+      "cpu_pct": 1.3,
+      "top": [
+        {
+          "name": "vmmemWSL",
+          "mb": 2894
+        },
+        {
+          "name": "claude",
+          "mb": 626
+        },
+        {
+          "name": "python",
+          "mb": 452
+        },
+        {
+          "name": "MsMpEng",
+          "mb": 433
+        },
+        {
+          "name": "claude",
+          "mb": 274
+        },
+        {
+          "name": "claude",
+          "mb": 262
+        }
+      ],
+      "busy": false
+    },
+    {
+      "label": "sau chuá»—i Ä‘o",
+      "at": "2026-12-06T20:05:01+0700",
+      "free_gb": 1.42,
+      "cpu_pct": 1.7,
+      "top": [
+        {
+          "name": "vmmemWSL",
+          "mb": 2902
+        },
+        {
+          "name": "claude",
+          "mb": 613
+        },
+        {
+          "name": "python",
+          "mb": 452
+        },
+        {
+          "name": "MsMpEng",
+          "mb": 430
+        },
+        {
+          "name": "claude",
+          "mb": 274
+        },
+        {
+          "name": "claude",
+          "mb": 264
+        }
+      ],
+      "busy": false
+    }
+  ],
+  "busy_condition": false,
+  "python": "3.13.1"
+}
