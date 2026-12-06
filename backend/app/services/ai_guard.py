@@ -16,6 +16,8 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from app.services import ai_intent
+
 HEADLINE_MAX = 160
 STATEMENTS_MAX = 8
 DATA_GAPS_MAX = 5
@@ -284,7 +286,12 @@ def stored_output_blocked(output: dict[str, Any]) -> bool:
         isinstance(item, dict) and has_unsourced_recommendation(str(item.get("text", "")))
         for item in output.get("statements") or []
     )
-    return unsourced or any(has_recommendation(t) or has_instruction(t) for t in texts)
+    # Lớp intent (đợt 5): bản lưu cũ có câu bị lớp mới chặn cũng phải tạo lại.
+    intent_blocked = any(
+        isinstance(item, dict) and ai_intent.is_blocked(ai_intent.classify_intent(str(item.get("text", ""))))
+        for item in output.get("statements") or []
+    )
+    return unsourced or intent_blocked or any(has_recommendation(t) or has_instruction(t) for t in texts)
 
 
 def split_sentences(text: str) -> list[str]:
@@ -434,6 +441,9 @@ class GuardReport:
     blocked_instruction: int = 0
     # Quy tắc cấu trúc (D1a): câu không dẫn fact_id nào có trong facts pack bị loại.
     blocked_no_fact: int = 0
+    # Lớp intent (đợt 5): câu đạt các lớp trên nhưng bị phân loại khuyến nghị/hành động.
+    blocked_intent: int = 0
+    blocked_intent_uncertain: int = 0
 
 
 def apply_guards(
@@ -453,6 +463,8 @@ def apply_guards(
     blocked_src = 0
     blocked_instr = 0
     blocked_nofact = 0
+    blocked_intent_count = 0
+    blocked_intent_uncertain = 0
     for statement in output.statements:
         text = statement.text
         if has_recommendation(text):
@@ -477,6 +489,14 @@ def apply_guards(
         if not check_sourced(text, statement.fact_ids, facts, allowed_dates | cited_news_dates):
             blocked_src += 1
             continue
+        # Lớp intent chạy SAU các lớp cũ: chỉ chặn thêm câu mà các lớp trên đã cho qua. Không đổi ý nghĩa bộ đếm cũ.
+        intent = ai_intent.classify_intent(text)
+        if intent.label == "advice":
+            blocked_intent_count += 1
+            continue
+        if intent.label == "uncertain":
+            blocked_intent_uncertain += 1
+            continue
         kept.append({"text": text, "fact_ids": list(statement.fact_ids)})
     headline_ok = _headline_ok(output.headline, allowed_dates)
     gaps = [
@@ -492,6 +512,8 @@ def apply_guards(
         gaps_kept=gaps,
         blocked_instruction=blocked_instr,
         blocked_no_fact=blocked_nofact,
+        blocked_intent=blocked_intent_count,
+        blocked_intent_uncertain=blocked_intent_uncertain,
     )
 
 
