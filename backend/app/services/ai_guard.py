@@ -123,8 +123,13 @@ _URL_RE = re.compile(r"https?://\S+")
 # Khuyến nghị dạng "chiến lược/lựa chọn tốt nhất là mua|bán". Xét trên văn bản còn dấu để "bạn" không thành "bán".
 _STRATEGY_ACCENT = re.compile(
     r"\b(?:chiến lược|lựa chọn|phương án|cách|hành động)(?:\s+\w+){0,4}?\s+"
-    r"(?:tốt nhất|tối ưu|hợp lý nhất|khôn ngoan nhất|phù hợp nhất)(?:\s+\w+){0,3}?\s+là\s+(?:nên\s+)?"
+    r"(?:tốt nhất|tối ưu|hợp lý|khôn ngoan|phù hợp)(?:\s+\w+){0,3}?\s+là\s+(?:nên\s+)?"
     r"(?:mua(?!\s+bán\b)|bán(?!\s+(?:lẻ|buôn|hàng)\b)|gom(?!\s+nhóm\b)|nắm giữ|chốt lời|cắt lỗ)\b"
+)
+# "thời điểm này phù hợp để mua vào ...": khuyến nghị theo thời điểm. Còn dấu để "để bạn" không thành "để bán".
+_TIMING_ACCENT = re.compile(
+    r"\bthời điểm(?:\s+(?:này|hiện tại|hiện nay|lúc này))?\s+(?:rất\s+)?(?:tốt|thích hợp|phù hợp|hợp lý|lý tưởng)\s+"
+    r"(?:để\s+)?(?:mua(?!\s+bán\b)|bán(?!\s+(?:lẻ|buôn|hàng)\b)|gom(?!\s+nhóm\b)|chốt lời|cắt lỗ|đầu tư)\b"
 )
 # "nên thu mua HPG": mã chứng khoán viết hoa nên xét trên văn bản gốc, phân biệt hoa thường.
 _BUY_TICKER = re.compile(
@@ -193,7 +198,7 @@ def has_recommendation(text: str) -> bool:
     accent = re.sub(r"[^\S\r\n]+", " ", _prepare_accent(text)).strip(" ")
     if _BUY_TICKER.search(unicodedata.normalize("NFC", text)) is not None:
         return True
-    return any(regex.search(accent) is not None for regex in (_IMPERATIVE_ACCENT, _IMPLICIT_ACCENT, _STRATEGY_ACCENT))
+    return any(regex.search(accent) is not None for regex in (_IMPERATIVE_ACCENT, _IMPLICIT_ACCENT, _STRATEGY_ACCENT, _TIMING_ACCENT))
 
 
 def has_instruction(text: str) -> bool:

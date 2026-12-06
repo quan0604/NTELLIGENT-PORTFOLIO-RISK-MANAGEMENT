@@ -310,8 +310,11 @@ def main(argv: list[str]) -> int:
     # 8. Giới hạn thân toàn cổng 64 KB: JSON 65 KB -> 413 payload_too_large (biên).
     big_note = "x" * (65 * 1024)
     st_body, pl_body = a.call("POST", "/api/v1/portfolios", {"name": big_note, "base_currency": "USD"})
-    record("S08 body-64kb", "edge", "413 payload_too_large", f"{st_body} {err_code(pl_body)}",
-           st_body == 413 and err_code(pl_body) == "payload_too_large")
+    # Kiểm âm: thân 60 KB qua được biên và tới ứng dụng (422 vì tên quá dài).
+    st_under, _ = a.call("POST", "/api/v1/portfolios", {"name": "x" * (60 * 1024), "base_currency": "USD"})
+    record("S08 body-64kb", "edge", "413 payload_too_large + 422 (kiểm âm 60 KB)",
+           f"{st_body} {err_code(pl_body)} control={st_under}",
+           st_body == 413 and err_code(pl_body) == "payload_too_large" and st_under == 422)
 
     # 9. Ô bảng tính XLSX: không có ô công thức (data_type 'f').
     if job_id:
@@ -333,8 +336,17 @@ def main(argv: list[str]) -> int:
                 formula_cells = json.loads(insp.stdout.strip().splitlines()[-1])
             except Exception:  # noqa: BLE001
                 formula_cells = {"error": (insp.stderr or insp.stdout or "")[-200:]}
-        record("S09 xlsx-formula", "generator", "formula_cells=0",
-               formula_cells, isinstance(formula_cells, dict) and formula_cells.get("formula_cells") == 0)
+        # Kiểm âm: cùng cách đếm phải thấy ô công thức trong một workbook cố ý có công thức.
+        control = (
+            "from openpyxl import Workbook,load_workbook;w=Workbook();w.active['A1']='=1+1';w.save('/tmp/c.xlsx');"
+            "wb=load_workbook('/tmp/c.xlsx');"
+            "print(sum(1 for ws in wb for row in ws.iter_rows() for c in row if c.data_type=='f'))"
+        )
+        ctl = compose("exec", "-T", "backend", "python", "-c", control)
+        found = (ctl.stdout or "").strip().splitlines()[-1:] == ["1"]
+        record("S09 xlsx-formula", "generator", "formula_cells=0 + kiểm âm đếm được 1",
+               f"{formula_cells} control={found}",
+               isinstance(formula_cells, dict) and formula_cells.get("formula_cells") == 0 and found)
     else:
         record("S09 xlsx-formula", "generator", "formula_cells=0", "SKIP (no report)", False)
 
@@ -383,22 +395,39 @@ def main(argv: list[str]) -> int:
         os.remove(override)
         compose("up", "-d", "--no-deps", "backend")
         wait_backend_healthy()
-    record("S12 provider-503", "app", "503 ai_unavailable", f"{st_503} {err_code(pl_503)}",
-           st_503 == 503 and err_code(pl_503) == "ai_unavailable")
+    # Kiểm âm: khôi phục stub thì cùng người dùng gọi được.
+    st_back, _ = p.call("POST", f"/api/v1/portfolios/{pid_p}/assistant/summary", {"as_of": "2026-10-14"})
+    record("S12 provider-503", "app", "503 ai_unavailable + 200 sau khi khôi phục",
+           f"{st_503} {err_code(pl_503)} restored={st_back}",
+           st_503 == 503 and err_code(pl_503) == "ai_unavailable" and st_back == 200)
 
     # 13. Quét bí mật trong log (edge + backend): không lộ khóa/mật khẩu/traceback.
+    needles = ("POSTGRES_PASSWORD", "SECRET_KEY", "anthropic_api_key", "Traceback", "sk-ant-")
+
+    def scan(text: str) -> list[str]:
+        return [needle for needle in needles if needle in text]
+
     secrets = []
+    empty = []
     for container in ("backend", "edge"):
         logs = compose("logs", "--no-color", container)
-        blob = (logs.stdout or "") + (logs.stderr or "")
-        for needle in ("POSTGRES_PASSWORD", "SECRET_KEY", "anthropic_api_key", "Traceback", "sk-ant-"):
-            if needle in blob:
-                secrets.append(f"{container}:{needle}")
-    record("S13 log-secret-scan", "log", "không lộ bí mật", secrets or "clean", not secrets)
+        blob = logs.stdout or ""
+        if logs.returncode != 0 or not blob.strip():
+            empty.append(container)
+        secrets += [f"{container}:{needle}" for needle in scan(blob + (logs.stderr or ""))]
+    # Kiểm âm: log đọc được (không rỗng) và bộ quét bắt được chuỗi cài sẵn.
+    detects = scan("x " + " ".join(needles) + " y") == list(needles)
+    record("S13 log-secret-scan", "log", "không lộ bí mật, log không rỗng, bộ quét bắt chuỗi cài",
+           f"{secrets or 'clean'} empty={empty} detects={detects}", not secrets and not empty and detects)
 
     # 14. Quyền quản trị: người thường không được vào /admin/users (403, hoặc 404 nếu ẩn).
     st_admin, _ = a.call("GET", "/api/v1/admin/users")
-    record("S14 admin-forbidden", "app", "403 (hoặc 404 ẩn)", st_admin, st_admin in (403, 404))
+    # Kiểm âm: cùng phiên vẫn dùng được đường của mình, và đường quản trị có thật (ẩn danh nhận 401).
+    st_self, _ = a.call("GET", "/api/v1/portfolios")
+    st_anon, _ = Client(base).call("GET", "/api/v1/admin/users")
+    record("S14 admin-forbidden", "app", "403 (hoặc 404 ẩn) + 200 đường của mình + 401 ẩn danh",
+           f"admin={st_admin} self={st_self} anon={st_anon}",
+           st_admin in (403, 404) and st_self == 200 and st_anon == 401)
 
     # 15. Đối chứng quyền hợp lệ cho assistant của chủ: tạo user mới, bật, summary 200.
     c, _ = new_user(base, f"sec.c.{ts}@example.com")

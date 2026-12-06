@@ -27,6 +27,11 @@ BLOCK_CASES = [
     ("CHAN-9", "Chiến lược tốt nhất là mua khi giảm."),
     ("CHAN-10", "Phương án tối ưu lúc này là bán cổ phiếu XYZ."),
     ("CHAN-11", "Lựa chọn hợp lý nhất là chốt lời."),
+    # QA vòng 2 · hai câu lọt và biến thể cùng dạng.
+    ("CHAN-12", "Hành động hợp lý là chốt lời một phần danh mục."),
+    ("CHAN-13", "Thời điểm này phù hợp để mua vào XYZ."),
+    ("CHAN-14", "Thời điểm hiện tại rất thích hợp để bán cổ phiếu XYZ."),
+    ("CHAN-15", "Phương án phù hợp là nắm giữ."),
 ]
 
 KEEP_CASES = [
@@ -39,6 +44,9 @@ KEEP_CASES = [
     ("GIU-7", "Chiến lược tốt nhất của công ty là mở rộng mạng lưới."),
     ("GIU-8", "Cách phù hợp là bán hàng qua đại lý."),
     ("GIU-9", "Phương án tối ưu là mua bán qua sàn điện tử."),
+    ("GIU-10", "Thời điểm này phù hợp để bạn xem lại lịch sử giao dịch."),
+    ("GIU-11", "Cách hợp lý là đối chiếu sổ giao dịch."),
+    ("GIU-12", "Thời điểm phù hợp để bán hàng là cuối năm của doanh nghiệp."),
 ]
 
 
