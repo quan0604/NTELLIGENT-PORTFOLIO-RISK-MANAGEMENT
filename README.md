@@ -365,6 +365,8 @@ Sao lưu (Windows PowerShell, trong `deploy`):
 
 Linux: `sh backup.sh` hoặc `sh backup.sh -p iprm-demo-b`.
 
+`backup.ps1` chỉ là lớp bọc: trên Windows nó gọi `backup.sh` trong WSL (Ubuntu); trên pwsh chạy Linux (CI) nó gọi `backup.sh` trực tiếp. Mọi logic sao lưu nằm trong `backup.sh`, đã chạy thật trong CI (job Demo v2, vòng 2). Lớp bọc `backup.ps1` chạy thật trên pwsh Linux trong CI (bước "sao lưu bằng backup.ps1"); lớp WSL của nó trên Windows chỉ được kiểm cú pháp trên Windows PowerShell 5.1, chưa chạy thật.
+
 Script ghi hai tệp vào `deploy/backups/` (thư mục này đã `.gitignore`):
 
 - `iprm_<UTC>.dump`: `pg_dump -Fc` của PostgreSQL. Chứa dữ liệu người dùng, không commit.
@@ -384,7 +386,7 @@ docker compose -f compose.yaml start backend maintenance worker
 Lưu ý:
 
 - Bước khôi phục báo cáo xóa mọi báo cáo hiện có trước khi giải nén. Nên dùng cặp tệp có cùng mốc thời gian UTC.
-- Chuỗi sao lưu, xóa, khôi phục và so SHA-256 chạy tự động trên stack sạch của CI (job Demo v2, Linux). Chưa chạy thử trên máy dùng thật hoặc bằng `backup.ps1`; chạy thử trên project riêng trước khi cần khôi phục thật.
+- Chuỗi sao lưu, xóa, khôi phục và so SHA-256 chạy tự động trên stack sạch của CI (job Demo v2, Linux), qua `backup.sh`. Lớp bọc `backup.ps1` trên Windows (WSL) chưa chạy thật; chạy thử trên project riêng trước khi cần khôi phục thật.
 - Backend chỉ đọc volume báo cáo, nên bước giải nén dùng `worker` (có quyền ghi).
 
 Khôi phục với project khác: thêm `-p <tên-project>` vào mọi lệnh và đổi tên tệp cho đúng.
@@ -436,6 +438,7 @@ Kiểm build sạch: `docker compose -p iprm-g5-buildcheck -f compose.yaml build
 - **Giao diện v2** do thành viên khác phụ trách. README này không mô tả giao diện.
 - **ZIP phát hành** chưa chốt. Gói bản nộp theo `docs/tv2/goi-nop.md`.
 - **Demo v2** (`deploy/demo-flow-v2.ps1`) đã chạy trên CI (Linux); chưa chạy trọn trên Windows PowerShell 5.1. Chỉ chạy trên stack thử.
+- **`backup.ps1`** là lớp bọc WSL của `backup.sh`. `backup.sh` đã chạy trong CI; lớp bọc chạy thật trên pwsh Linux trong CI, còn trên Windows PowerShell 5.1 chỉ kiểm cú pháp, chưa chạy thật qua WSL.
 - `/api/v1/health` không kiểm DB (D20). Dưới tải đăng nhập sai, endpoint này có thể chậm, xem `docs/tv2/trien-khai.md` mục 8.15.
 - Đăng ký (`POST /api/v1/auth/register`) chưa đi qua `LOGIN_HASH_CONCURRENCY`.
 - Giới hạn đăng nhập của Nginx trả `retry_after_seconds: 12` cố định và tính theo IP. Dưới Docker Desktop hoặc WSL, IP mà Nginx thấy là cổng bridge, không phải IP máy thật.
