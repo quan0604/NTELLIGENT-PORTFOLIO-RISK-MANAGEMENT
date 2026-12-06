@@ -243,8 +243,17 @@ class FactsPack:
 _IDENTIFIER_KEYS = frozenset({"label", "symbol", "detail"})
 
 
+# Ngưỡng số vị thế tối thiểu của một nhóm loại tài sản gửi nhà cung cấp AI. Nhóm dưới ngưỡng bị gộp vào "khac";
+# nếu "khac" vẫn dưới ngưỡng thì bỏ tỷ trọng. Nhóm 1-2 mã với tỷ trọng là định danh gần như trực tiếp.
+ASSET_GROUP_MIN_POSITIONS = 3
+
+
 def asset_groups(items: list[dict[str, Any]], asset_types: dict[str, str]) -> list[dict[str, Any]]:
-    """Tổng hợp tỷ trọng theo loại tài sản. Không có tên mã trong kết quả; mã không có loại vào nhóm "khac"."""
+    """Tổng hợp tỷ trọng theo loại tài sản. Không có tên mã trong kết quả; mã không có loại vào nhóm "khac".
+
+    Nhóm có ít hơn ASSET_GROUP_MIN_POSITIONS vị thế được gộp vào "khac". Nhóm "khac" có dưới ngưỡng thì không có
+    trường "weight" (chỉ còn số lượng), để một mã đứng riêng không lộ tỷ trọng.
+    """
     totals: dict[str, list[Any]] = {}
     for item in items:
         value = item.get("weight", {}).get("value")
@@ -254,10 +263,19 @@ def asset_groups(items: list[dict[str, Any]], asset_types: dict[str, str]) -> li
         entry = totals.setdefault(kind, [0, Decimal(0)])
         entry[0] += 1
         entry[1] += Decimal(str(value))
-    return [
-        {"asset_type": kind, "positions": count, "weight": str(weight.quantize(Decimal("0.01"), ROUND_HALF_UP))}
-        for kind, (count, weight) in sorted(totals.items())
-    ]
+    small = [kind for kind, (count, _) in totals.items() if kind != "khac" and count < ASSET_GROUP_MIN_POSITIONS]
+    for kind in small:
+        count, weight = totals.pop(kind)
+        merged = totals.setdefault("khac", [0, Decimal(0)])
+        merged[0] += count
+        merged[1] += weight
+    out: list[dict[str, Any]] = []
+    for kind, (count, weight) in sorted(totals.items()):
+        group: dict[str, Any] = {"asset_type": kind, "positions": count}
+        if count >= ASSET_GROUP_MIN_POSITIONS:
+            group["weight"] = str(weight.quantize(Decimal("0.01"), ROUND_HALF_UP))
+        out.append(group)
+    return out
 
 
 def build_pack(db: Session, portfolio: Portfolio, as_of: date, period: str | None, now: datetime) -> FactsPack:
