@@ -21,7 +21,7 @@ import os
 import sys
 from collections.abc import Callable
 from datetime import date
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
@@ -564,7 +564,7 @@ def fx3() -> None:
              engine=lambda look=look, day=day: [] if look().status == "ok" else [look().missing_entry()],
              api=lambda vd=vd: api_val(vd)["missing_fx"])
 
-    chua_cp = "ca calendar=primary (D-T24-02) do test T25 đo, chưa đưa vào bộ hàng T39 backend này"
+    chua_cp = ("chưa đo trong lượt này: API có calendar=primary&primary_exchange, nhưng chưa dựng dữ liệu lịch sàn ""như test_tv3_t25 (D-T24-02) trong bộ này")
     emit("FX-3", "calendar_primary", [c["id"] for c in exp["calendar_primary"]], numeric=False,
          engine=chua_cp, api=chua_cp)
 
@@ -614,12 +614,359 @@ def fx3_api_world() -> None:
     pg_run("FX-3", EMAIL, seed, steps)
 
 
-# ----------------------------------------------------------------- FX-4…FX-7: chưa đo trong lượt này
-def chua_case(case: str, reason: str) -> None:
-    keys = sorted(ANSWERS[case].keys())
-    emit(case, "toan_ca", {"nguon": "answers_v2.json", "khoa_dap_an": keys}, numeric=False,
-         engine=reason, api=reason)
+# ----------------------------------------------------------------- FX-5: chỉ số (engine; API chưa đo)
+API_FX5 = "API chưa đo trong lượt này: getBenchmarkAnalytics cần chuỗi NAV danh mục và mốc chỉ số trong PG khớp fixture; chưa dựng"
+API_FX6 = "API chưa đo trong lượt này: lệnh giấy qua API (createPaperOrder, match) chưa dựng trong lượt này; engine đã đo"
+API_FX7 = "API chưa đo trong lượt này: đường service evaluate_alerts trong PG chưa dựng trong lượt này; engine đã đo"
+FX5_KEY_FORMATTED = {"alpha_annualized": "alpha", "tracking_error_annualized": "tracking_error"}
 
+
+def _fx5_value(metrics: Any, formatted: dict[str, Any], key: str) -> Any:
+    if key == "status":
+        return metrics.status
+    if key == "reason":
+        return metrics.reason
+    if key == "observations":
+        return metrics.observations
+    if key.endswith("_status"):
+        return metrics.statuses[key[: -len("_status")]]
+    if key.endswith("_reason"):
+        return metrics.reasons[key[: -len("_reason")]]
+    return formatted[FX5_KEY_FORMATTED.get(key, key)]
+
+
+def fx5() -> None:
+    from app.services.benchmark import _format_metrics, compute_metrics
+
+    case_json = load("fx5_benchmark.json")
+    exp = ANSWERS["FX-5"]
+    scenarios = {
+        "main": (case_json["benchmark"]["returns"], case_json["portfolio_returns"]),
+        "flat": (case_json["flat"]["benchmark_returns"], case_json["flat"]["portfolio_returns"]),
+        "short": (case_json["short"]["benchmark_returns"], case_json["short"]["portfolio_returns"]),
+    }
+    for name, (bench, port) in scenarios.items():
+        metrics = compute_metrics([Decimal(v) for v in bench], [Decimal(v) for v in port])
+        formatted = _format_metrics(metrics)
+        for key, want in exp[name].items():
+            numeric = not (key in ("status", "reason") or key.endswith(("_status", "_reason")))
+            emit("FX-5", f"{name}.{key}", want, numeric=numeric,
+                 engine=lambda m=metrics, f=formatted, k=key: _fx5_value(m, f, k), api=API_FX5)
+
+
+# ----------------------------------------------------------------- FX-6: giao dịch giấy (engine; API chưa đo)
+def fx6() -> None:
+    from datetime import datetime
+    from datetime import time as dtime
+    from zoneinfo import ZoneInfo
+
+    from app.analytics.fees_vn import FeeSchedule
+    from app.analytics.paper_matching import (
+        Cutoff, OrderIn, Standing, cutoff_rule, match, nav_series, performance, rank, to_api_percent,
+    )
+
+    fixture = load("fx6_paper.json")
+    exp = ANSWERS["FX-6"]
+    sessions = [date.fromisoformat(s) for s in fixture["sessions"]]
+    fs = fixture["fee_schedule"]
+    schedule = FeeSchedule(
+        exchange_mic="XSTC", broker_code="FX6", buy_rate=Decimal(fs["buy_rate"]), sell_rate=Decimal(fs["sell_rate"]),
+        min_fee=Decimal(fs["min_fee"]), sell_tax_rate=Decimal(fs["sell_tax_rate"]),
+        effective_from=date.fromisoformat(fs["effective_from"]),
+    )
+    asset = fixture["asset"]
+    cutoff = Cutoff(timezone=ZoneInfo(asset["timezone"]), close=dtime.fromisoformat(asset["close_time"]))
+    closes = {(asset["symbol"], date.fromisoformat(p["date"])): Decimal(p["close"]) for p in fixture["prices"]}
+    orders: list[OrderIn] = []
+    seq = 0
+    for user, items in fixture["users"].items():
+        for item in items:
+            seq += 1
+            placed = datetime.combine(date.fromisoformat(item["date"]), dtime.fromisoformat(item["time"]),
+                                      tzinfo=cutoff.timezone)
+            orders.append(OrderIn(item["id"], user, asset["symbol"], item["side"], Decimal(item["quantity"]), placed, seq))
+    as_of = sessions[-1]
+    result = match(orders, sessions=sessions, closes=closes, lot_size={asset["symbol"]: asset["lot_size"]},
+                   fee=schedule, cutoff=cutoff, start_cash=Decimal(fixture["start_cash"]), as_of=as_of)
+    by_id = {fill.order_id: fill for fill in result.fills}
+    standings: list[Standing] = []
+    for index, (user, rows) in enumerate(exp["users"].items()):
+        ufills = [fill for fill in result.fills if fill.user == user]
+        for want in rows["orders"]:
+            fill = by_id[want["id"]]
+            base = f"{user}.{want['id']}"
+            emit("FX-6", f"{base}.status", want["status"], numeric=False, engine=lambda f=fill: f.status, api=API_FX6)
+            if want["status"] == "rejected":
+                emit("FX-6", f"{base}.reason", want["reason"], numeric=False, engine=lambda f=fill: f.reason, api=API_FX6)
+                continue
+            emit("FX-6", f"{base}.fill_session", want["fill_session"], numeric=False,
+                 engine=lambda f=fill: f.fill_session, api=API_FX6)
+            for field in ("fill_price", "fee", "tax"):
+                emit("FX-6", f"{base}.{field}", want[field], numeric=True,
+                     engine=lambda f=fill, a=field: getattr(f, a), api=API_FX6)
+        emit("FX-6", f"{user}.filled_count", exp["filled_counts"][user], numeric=True,
+             engine=lambda uf=ufills: sum(1 for f in uf if f.status == "filled"), api=API_FX6)
+        navs = nav_series(sessions=sessions, closes=closes, fills=ufills, start_cash=Decimal(fixture["start_cash"]),
+                          start_session=sessions[0], as_of=as_of)
+        nav_by_day = dict(navs)
+        for want in rows["navs"]:
+            day = date.fromisoformat(want["date"])
+            emit("FX-6", f"{user}.navs.{want['date']}", want["nav"], numeric=True,
+                 engine=lambda d=day, n=nav_by_day: n[d], api=API_FX6)
+        twr, mdd = performance(navs)
+        emit("FX-6", f"{user}.twr", rows["twr"], numeric=True,
+             engine=lambda t=twr: t.quantize(Decimal("0.00000001"), rounding=ROUND_HALF_UP), api=API_FX6)
+        emit("FX-6", f"{user}.mdd", rows["mdd"], numeric=True,
+             engine=lambda m=mdd: m.quantize(Decimal("0.00000001"), rounding=ROUND_HALF_UP), api=API_FX6)
+        emit("FX-6", f"{user}.twr_display", rows["twr_display"], numeric=True,
+             engine=lambda t=twr: to_api_percent(t), api=API_FX6)
+        emit("FX-6", f"{user}.mdd_display", rows["mdd_display"], numeric=True,
+             engine=lambda m=mdd: to_api_percent(m), api=API_FX6)
+        trades = sum(1 for f in ufills if f.status == "filled")
+        standings.append(Standing(user, twr, mdd, trades, datetime(2026, 11, 2, 9, index, tzinfo=ZoneInfo("UTC"))))
+    emit("FX-6", "ranking", exp["ranking"], numeric=False,
+         engine=lambda: [item.user for _pos, item in rank(standings)], api=API_FX6)
+
+    inputs = {item["id"]: item for item in fixture["boundary_cases"]}
+    for want in exp["boundary_cases"]:
+        given = inputs[want["id"]]
+        placed = datetime.combine(date.fromisoformat(given["date"]), dtime.fromisoformat(given["time"]),
+                                  tzinfo=cutoff.timezone)
+        single = match(
+            [OrderIn(given["id"], "boundary", asset["symbol"], given["side"], Decimal(given["quantity"]), placed, 1)],
+            sessions=sessions, closes=closes, lot_size={asset["symbol"]: asset["lot_size"]}, fee=schedule,
+            cutoff=cutoff, start_cash=Decimal("100000000"), as_of=as_of,
+        )
+        fill = single.fills[0]
+        base = f"boundary.{want['id']}"
+        emit("FX-6", f"{base}.status", want["status"], numeric=False, engine=lambda f=fill: f.status, api=API_FX6)
+        emit("FX-6", f"{base}.fill_session", want["fill_session"], numeric=False,
+             engine=lambda f=fill: f.fill_session, api=API_FX6)
+        emit("FX-6", f"{base}.fill_price", want["fill_price"], numeric=True,
+             engine=lambda f=fill: f.fill_price, api=API_FX6)
+        emit("FX-6", f"{base}.rule", want["rule"], numeric=False,
+             engine=lambda p=placed: cutoff_rule(p, sessions, cutoff), api=API_FX6)
+
+
+# ----------------------------------------------------------------- FX-7: cảnh báo (engine + tầng dịch vụ trên PG)
+def _is_number(text_value: str) -> bool:
+    try:
+        return Decimal(text_value).is_finite()
+    except InvalidOperation:
+        return False
+
+
+def _fx7_db(key: str, field: str) -> Any:
+    db_events = api_get("FX-7", "db_events")
+    if key not in db_events:
+        return "ausente"  # không có bản ghi alert_events cho khóa này: đối chiếu thất bại, ghi nguyên trạng
+    return db_events[key][field]
+
+
+def fx7_api_world() -> None:
+    from datetime import UTC, datetime
+    from tempfile import TemporaryDirectory
+
+    from sqlalchemy import text
+
+    from app.db.models import AlertRule
+    from app.services import alert_evaluation
+    from app.services.markets import seed_market_demo
+    from tests.conftest import START
+
+    fixture = load("fx7_alerts.json")
+    sessions = [date.fromisoformat(day) for day in fixture["sessions"]]
+    now = datetime(2026, 11, 4, 18, 0, tzinfo=UTC)
+
+    def steps(client: Any, token: str, db: Any) -> dict[str, Any]:
+        seed_market_demo(db, now=START)
+        user_id = str(db.execute(text("SELECT id FROM users WHERE email = :e"), {"e": EMAIL}).scalar_one())
+        ids: dict[str, int] = {}
+        for rule in fixture["rules"]:
+            channels = ["in_app", "email"] if rule["id"] in ("M-YES", "S-FAIL") else ["in_app"]
+            row = AlertRule(user_id=user_id, kind=rule["kind"], threshold=Decimal(rule["threshold"]), channels=channels,
+                            is_active=True, cooldown_hours=fixture["cooldown_hours"], armed=True, last_fired_on=None)
+            db.add(row)
+            db.flush()
+            ids[rule["id"]] = row.id
+        db.commit()
+        name_of = {value: key for key, value in ids.items()}
+        with TemporaryDirectory() as tmp:
+            feed_path = Path(tmp) / "feed.json"
+            feed_path.write_text(json.dumps([
+                {"rule_id": ids[item["rule_id"]], "date": item["date"], "value": item["value"]}
+                for item in fixture["observations"]
+            ]), encoding="utf-8")
+            feed = alert_evaluation.load_simulated_feed(feed_path)
+            summaries = [
+                alert_evaluation.evaluate_alerts(db, as_of=day, now=now, feed=feed, smtp_url="", smtp_from="iprm-demo@localhost")
+                for day in sessions
+            ]
+        rows = db.execute(text("SELECT e.dedupe_key, e.status, e.observed_value FROM alert_events e ORDER BY e.id")).all()
+        db_events: dict[str, dict[str, Any]] = {}
+        for dedupe_key, status, observed in rows:
+            rule_db_id, day = dedupe_key.split(":")
+            name = f"{name_of[int(rule_db_id)]}:{day}"
+            db_events[name] = {"status": "fired" if status in ("fired", "sent") else status,
+                               "observed_value": None if observed is None else str(observed)}
+        reasons: dict[str, int] = {}
+        for summary in summaries:
+            for reason, count in summary["suppressed_reasons"].items():
+                reasons[reason] = reasons.get(reason, 0) + count
+        return {
+            "fired_total": sum(s["fired"] for s in summaries),
+            "suppressed_total": sum(s["suppressed"] for s in summaries),
+            "suppressed_reasons": reasons,
+            "db_events": db_events,
+        }
+
+    pg_run("FX-7", EMAIL, lambda db: None, steps)
+
+
+def fx7() -> None:
+    from collections import Counter
+
+    from app.analytics.alert_eval import Observation, Rule, evaluate
+
+    fixture = load("fx7_alerts.json")
+    exp = ANSWERS["FX-7"]
+    rules = [Rule(item["id"], item["kind"], Decimal(item["threshold"])) for item in fixture["rules"]]
+    observations = [Observation(item["rule_id"], date.fromisoformat(item["date"]), item["value"])
+                    for item in fixture["observations"]]
+    events, _states = evaluate(rules, observations, {}, cooldown_hours=fixture["cooldown_hours"])
+    wants = exp["events"]
+    fired_expected = sum(1 for e in wants if e["status"] == "fired")
+    suppressed_expected = sum(1 for e in wants if e["status"] == "suppressed")
+    reasons_expected = dict(Counter(e["reason"] for e in wants if e["status"] == "suppressed"))
+    API_NOT_STORED = ("API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; "
+                      "chỉ có số đếm theo lý do (tong.suppressed_reasons)")
+    emit("FX-7", "events.count", len(wants), numeric=True, engine=lambda: len(events), api=API_NOT_STORED)
+    emit("FX-7", "tong.fired", fired_expected, numeric=True,
+         engine=lambda: sum(1 for e in events if e.status == "fired"), api=lambda: api_get("FX-7", "fired_total"))
+    emit("FX-7", "tong.suppressed", suppressed_expected, numeric=True,
+         engine=lambda: sum(1 for e in events if e.status == "suppressed"),
+         api=lambda: api_get("FX-7", "suppressed_total"))
+    emit("FX-7", "tong.suppressed_reasons", reasons_expected, numeric=False,
+         engine=lambda: dict(Counter(e.reason for e in events if e.status == "suppressed")),
+         api=lambda: api_get("FX-7", "suppressed_reasons"))
+    for index, want in enumerate(wants):
+        ev = events[index]
+        base = f"events[{index}]"
+        key = f"{want['rule_id']}:{want['date']}"
+        emit("FX-7", f"{base}.rule_id", want["rule_id"], numeric=False, engine=lambda e=ev: e.rule_id, api=API_NOT_STORED)
+        emit("FX-7", f"{base}.date", want["date"], numeric=False, engine=lambda e=ev: e.session.isoformat(), api=API_NOT_STORED)
+        emit("FX-7", f"{base}.status", want["status"], numeric=False, engine=lambda e=ev: e.status,
+             api=(lambda k=key: _fx7_db(k, "status")) if want["status"] == "fired" else API_NOT_STORED)
+        emit("FX-7", f"{base}.value", want["value"], numeric=_is_number(want["value"]), engine=lambda e=ev: e.value,
+             api=(lambda k=key: _fx7_db(k, "observed_value")) if (want["status"] == "fired" and _is_number(want["value"]))
+             else "observed_value chỉ lưu số; giá trị văn bản hoặc bool không được ghi ở DB (không đối chiếu được)"
+             if want["status"] == "fired" else API_NOT_STORED)
+        emit("FX-7", f"{base}.reason", want["reason"], numeric=False, engine=lambda e=ev: e.reason, api=API_NOT_STORED)
+
+
+# ----------------------------------------------------------------- FX-4: sao kê (API trên PG; engine chưa tách được)
+FX4_ENGINE = ("engine: kiểm dòng sao kê chạy trong services.imports._validate, cần lịch phiên, tài sản và số dư trong DB; "
+              "chưa có engine thuần để đo trong lượt này")
+
+
+def _http_or_json(response: Any) -> Any:
+    if response.status_code != 200 and response.status_code != 202:
+        return {"__http__": response.status_code, "__chi_tiet__": response.text[:120]}
+    return response.json()
+
+
+def fx4_api_world() -> None:
+    from sqlalchemy import text
+
+    from app.services.imports import seed_import_templates
+    from app.services.markets import seed_market_demo
+    from tests.conftest import START
+    from tests.helpers import csrf_headers
+
+    content = (FIXTURES / "fx4_import.csv").read_bytes()
+    ref: dict[str, int] = {}
+
+    def seed(db: Any) -> None:
+        seed_market_demo(db, now=START)
+        seed_import_templates(db)
+        db.execute(
+            text(
+                "INSERT INTO assets (symbol, name, asset_type, currency, exchange, is_active, lot_size)"
+                " SELECT 'ABC', 'ABC demo', 'stock', 'VND', 'XSTC', true, 100"
+                " WHERE NOT EXISTS (SELECT 1 FROM assets WHERE symbol = 'ABC' AND exchange = 'XSTC')"
+            )
+        )
+        db.commit()
+        ref["tid"] = int(db.execute(text("SELECT id FROM import_templates WHERE code = 'IPRM_STANDARD'")).scalar_one())
+
+    def upload(client: Any, token: str, pid: str) -> Any:
+        return client.post(
+            f"/api/v1/portfolios/{pid}/imports",
+            files={"file": ("fx4_import.csv", content, "text/csv")},
+            data={"template_id": str(ref["tid"])},
+            headers=csrf_headers(token),
+        )
+
+    def commit(client: Any, token: str, pid: str, batch_id: str) -> Any:
+        return client.post(
+            f"/api/v1/portfolios/{pid}/imports/{batch_id}/commit",
+            json={"mode": "valid_only"},
+            headers=csrf_headers(token),
+        )
+
+    def steps(client: Any, token: str, db: Any) -> dict[str, Any]:
+        pid = _vnd_portfolio(client, token)
+        preview = _http_or_json(upload(client, token, pid))
+        if "__http__" in preview:
+            return {"preview": preview}
+        result = _http_or_json(commit(client, token, pid, preview["id"]))
+        second = _http_or_json(upload(client, token, pid))
+        reimport = _http_or_json(commit(client, token, pid, second["id"])) if "id" in second else second
+        holdings = _get_any(client, pid, "holdings")
+        return {"preview": preview, "commit": result, "reimport": reimport, "holdings": holdings}
+
+    pg_run("FX-4", EMAIL, seed, steps)
+
+
+def fx4() -> None:
+    exp = ANSWERS["FX-4"]
+    emit("FX-4", "preview.rows_total", exp["rows_total"], numeric=True, engine=FX4_ENGINE,
+         api=lambda: api_get("FX-4", "preview")["rows_total"])
+    emit("FX-4", "preview.rows_ok", exp["rows_ok"], numeric=True, engine=FX4_ENGINE,
+         api=lambda: api_get("FX-4", "preview")["rows_ok"])
+    emit("FX-4", "preview.rows_error", exp["rows_error"], numeric=True, engine=FX4_ENGINE,
+         api=lambda: api_get("FX-4", "preview")["rows_error"])
+    API_ERRORS_NO_EXT = "errors[] của API chỉ có row, code, field, message; không có trường external_id"
+    for index, want in enumerate(exp["errors"]):
+        emit("FX-4", f"errors[{index}].row", want["row"], numeric=True, engine=FX4_ENGINE,
+             api=lambda i=index: api_get("FX-4", "preview")["errors"][i]["row"])
+        emit("FX-4", f"errors[{index}].code", want["code"], numeric=False, engine=FX4_ENGINE,
+             api=lambda i=index: api_get("FX-4", "preview")["errors"][i]["code"])
+        emit("FX-4", f"errors[{index}].external_id", want["external_id"], numeric=False, engine=FX4_ENGINE,
+             api=API_ERRORS_NO_EXT)
+    for index, want in enumerate(exp["valid_sample"]):
+        # API đặt số dòng ở trường `row` của mẫu; `line` là tên trong đáp án, ánh xạ đúng một-một.
+        emit("FX-4", f"valid_sample[{index}].line", want["line"], numeric=True, engine=FX4_ENGINE,
+             api=lambda i=index: api_get("FX-4", "preview")["sample"][i]["row"])
+        emit("FX-4", f"valid_sample[{index}].type", want["type"], numeric=False, engine=FX4_ENGINE,
+             api=lambda i=index: api_get("FX-4", "preview")["sample"][i]["type"])
+        emit("FX-4", f"valid_sample[{index}].external_id", want["external_id"], numeric=False, engine=FX4_ENGINE,
+             api=lambda i=index: api_get("FX-4", "preview")["sample"][i]["external_id"])
+        emit("FX-4", f"valid_sample[{index}].cash", want["cash"], numeric=True, engine=FX4_ENGINE,
+             api="API không trả số dư lũy kế theo từng dòng sao kê (mẫu chỉ có dòng đã chuẩn hóa)")
+        # Đáp án ghi số dư sau dòng (0 sau khi bán hết); API trả số lượng của chính dòng. Ghi nguyên trạng.
+        if "quantity" in want:
+            emit("FX-4", f"valid_sample[{index}].quantity", want["quantity"], numeric=True, engine=FX4_ENGINE,
+                 api=lambda i=index: api_get("FX-4", "preview")["sample"][i]["quantity"])
+    emit("FX-4", "commit.final_cash", exp["final_cash"], numeric=True, engine=FX4_ENGINE,
+         api=lambda: api_get("FX-4", "commit")["final_cash"])
+    emit("FX-4", "commit.errors_count", len(exp["errors"]), numeric=True, engine=FX4_ENGINE,
+         api=lambda: len(api_get("FX-4", "commit")["errors"]))
+    emit("FX-4", "reimport.reimport_new", exp["reimport_new"], numeric=True, engine=FX4_ENGINE,
+         api=lambda: api_get("FX-4", "reimport")["reimport_new"])
+    emit("FX-4", "final_quantity.ABC", exp["final_quantity"], numeric=True, engine=FX4_ENGINE,
+         api=lambda: sum((Decimal(p["quantity"]) for p in api_get("FX-4", "holdings")["positions"] if p["symbol"] == "ABC"),
+                         Decimal("0")))
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -631,10 +978,10 @@ def main() -> int:
         parser.error("--sha phải là SHA đầy đủ ở dạng hex chữ thường")
 
     if PG_URL is None:
-        for case in ("FX-1", "FX-2", "FX-3"):
+        for case in ("FX-1", "FX-2", "FX-3", "FX-4", "FX-7"):
             API_ERR[case] = "thiếu DATABASE_URL_TEST: không đo API"
     else:
-        for name, runner in (("FX-1", fx1_api_world), ("FX-2", fx2_api_world), ("FX-3", fx3_api_world)):
+        for name, runner in (("FX-1", fx1_api_world), ("FX-2", fx2_api_world), ("FX-3", fx3_api_world), ("FX-7", fx7_api_world), ("FX-4", fx4_api_world)):
             try:
                 runner()
             except Exception as exc:  # ghi lỗi đo, không điền số
@@ -643,10 +990,10 @@ def main() -> int:
     fx1()
     fx2()
     fx3()
-    chua_case("FX-4", "chưa đo trong lượt này: nhập sao kê (CSV) là luồng import qua API và DB, cần bộ nạp riêng")
-    chua_case("FX-5", "chưa đo trong lượt này: cần đọc chuỗi chỉ số và tính beta/alpha/TE/IR theo fixture FX-5")
-    chua_case("FX-6", "chưa đo trong lượt này: khớp lệnh giấy cần nạp sổ lệnh và lịch phiên; chưa dựng")
-    chua_case("FX-7", "chưa đo trong lượt này: cần dựng quy tắc, quan sát và trạng thái theo fixture FX-7")
+    fx5()
+    fx6()
+    fx7()
+    fx4()
 
     package_digest = sha256(args.package)
     payload = {
