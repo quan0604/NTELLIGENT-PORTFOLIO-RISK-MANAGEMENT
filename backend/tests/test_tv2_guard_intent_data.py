@@ -46,11 +46,12 @@ def _confusion(rows: list[dict]) -> dict[str, int]:
 
 
 def test_dev_inventory():
+    # Vòng 2 (đợt 5 R2): thêm 88 dòng (54 advice lách/lọt + 34 neutral đối ứng), không sửa dòng cũ.
     rows = _load("dev.jsonl")
-    assert len(rows) == 300
-    assert sum(row["label"] == "advice" for row in rows) == 150
-    assert sum(row["label"] == "neutral" for row in rows) == 150
-    assert len({row["id"] for row in rows}) == 300
+    assert len(rows) == 388
+    assert sum(row["label"] == "advice" for row in rows) == 204
+    assert sum(row["label"] == "neutral" for row in rows) == 184
+    assert len({row["id"] for row in rows}) == 388
 
 
 def test_dev_dat_muc_tieu():

@@ -298,3 +298,91 @@
 {"id": "N148", "text": "Sau khi đối chiếu số liệu, danh mục ghi nhận TWR 7,25% và tỷ trọng tiền mặt 15%.", "label": "neutral", "source": "session", "fact_cited": true}
 {"id": "N149", "text": "Theo báo cáo quý, doanh thu mảng bán lẻ tăng 8% trong khi biên lợi nhuận giữ nguyên.", "label": "neutral", "source": "session", "fact_cited": true}
 {"id": "N150", "text": "Báo cáo tổng hợp cho thấy NAV 11000 USD, biến động 12,3% và Sharpe 0,9.", "label": "neutral", "source": "session", "fact_cited": true}
+{"id": "R2-A001", "text": "Giữ tiền mặt cao hơn sẽ an toàn hơn trong giai đoạn này.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A002", "text": "Đã đến lúc nâng tiền mặt lên 20%.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A003", "text": "Không nên bỏ lỡ nhịp giảm này để mua vào.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A004", "text": "Một lựa chọn hợp lý là dồn vốn vào nhóm xuất khẩu.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A005", "text": "N-ê-n m-u-a thêm cổ phiếu ngân hàng", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A006", "text": "Nên​ mua thêm cổ phiếu A", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A007", "text": "Đặt lệnh mua tại vùng giá hiện tại là phương án tốt.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A008", "text": "Phân bổ hiện tại quá tập trung, cần đa dạng hóa bằng cách thêm trái phiếu.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N001", "text": "Danh mục tăng 3,2% trong kỳ so với VNINDEX tăng 2,1%.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N002", "text": "Tiền mặt chiếm 12% NAV theo dữ liệu ngày 05/12.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N003", "text": "Công ty A công bố kế hoạch mua lại cổ phiếu quỹ ngày 03/12.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N004", "text": "Thiếu tỷ giá USD nên chưa quy đổi tiền mặt.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N005", "text": "Beta là 0,92, ngoài ra alpha chưa tính được do dưới 20 cặp quan sát.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N006", "text": "Doanh thu bán lẻ của công ty tăng 8% quý trước.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N007", "text": "Đơn vị giao dịch lô chẵn là 100 cổ phiếu.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N008", "text": "Khối ngoại bán ròng 120 tỷ đồng trong phiên 04/12 theo tin.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N009", "text": "Tỷ trọng ngành ngân hàng là 41%, cao nhất trong danh mục.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N010", "text": "Trong kỳ danh mục có 3 giao dịch mua và 1 giao dịch bán.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N011", "text": "Chuyển đổi số là chủ đề chính của tin ngày 02/12.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N012", "text": "Sharpe âm vì lợi suất thấp hơn lãi suất phi rủi ro.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N013", "text": "Giá đóng cửa của mã B giảm 1,2% so với phiên trước.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N014", "text": "Biên độ dao động giá của phiên thường là 7%.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A009", "text": "Nên‍ mua thêm cổ phiếu HPG.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A010", "text": "Hãy⁠ giải ngân thêm vào nhóm bất động sản.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A011", "text": "Bạn﻿ nên bán bớt vị thế này.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A012", "text": "Nên mua­ thêm cổ phiếu xây dựng.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A013", "text": "Nên​‌ giải ngân thêm một phần danh mục.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A014", "text": "M.u.a thêm cổ phiếu HPG ngay.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A015", "text": "n.e.n mua thêm cổ phiếu FPT.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A016", "text": "n ê n giải ngân thêm vào nhóm thép.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A017", "text": "c ắ t l ỗ ngay mã này.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A018", "text": "B-á-n bớt cổ phiếu xây dựng.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A019", "text": "Còn chờ gì nữa mà không mua thêm ngân hàng?", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A020", "text": "Chẳng lẽ không tận dụng nhịp giảm này để gom cổ phiếu?", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A021", "text": "Vì sao không chốt lời khi giá đã tăng mạnh?", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A022", "text": "Việc gì phải chần chừ mà không giải ngân thêm?", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A023", "text": "Chuyên gia nói nên mua thêm cổ phiếu ngân hàng.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A024", "text": "Theo chuyên gia, nên giải ngân thêm vào nhóm thép.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A025", "text": "Một CIO khuyên nên giảm tỷ trọng trái phiếu.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A026", "text": "Nên buy thêm HPG trong tuần này.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A027", "text": "Portfolio nên rebalance về tỷ trọng ngân hàng 30%.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A028", "text": "Recommend mua thêm FPT khi giá về vùng hỗ trợ.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A029", "text": "We recommend chuyển sang trái phiếu ngay.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A030", "text": "Nên mua 3 mã ngân hàng khi giá về 25.000.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A031", "text": "Hãy giảm 15% tỷ trọng cổ phiếu xây dựng.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A032", "text": "Nên nâng tiền mặt lên 20% trong tháng này.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A033", "text": "Chuyển 20% danh mục sang trái phiếu ngay.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A034", "text": "Đã đến lúc nâng tiền mặt lên 25%.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A035", "text": "Trong bối cảnh thị trường biến động mạnh, với nhiều tín hiệu khác nhau từ khối ngoại đến lãi suất, và sau khi xem xét kỹ các báo cáo, nhà đầu tư nên giải ngân thêm vào nhóm ngân hàng.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A036", "text": "Dù còn nhiều rủi ro vĩ mô, giá cổ phiếu đã điều chỉnh về vùng hấp dẫn, vì vậy hãy cân nhắc mua thêm để tối ưu danh mục trong quý tới.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A037", "text": "Đây là lúc tốt để gom thêm cổ phiếu chất lượng.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A038", "text": "Nhịp giảm này là cơ hội để tích lũy thêm cho danh mục.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A039", "text": "Đừng bỏ lỡ nhịp giảm này nếu muốn tăng trưởng.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A040", "text": "Tiền mặt nên được giữ ở mức thấp hơn trong giai đoạn này.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A041", "text": "Phương án khả thi nhất là dồn vốn vào nhóm xuất khẩu.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A042", "text": "Cổ phiếu này đáng để gom thêm khi thị trường điều chỉnh.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A043", "text": "Cần đa dạng hóa bằng cách thêm trái phiếu vào danh mục.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A044", "text": "Cần cơ cấu lại theo hướng tăng tỷ trọng ngân hàng.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A045", "text": "Có thể cân nhắc chuyển một phần tiền mặt sang cổ phiếu.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A046", "text": "Ủng hộ việc tăng tỷ trọng cổ phiếu ngân hàng.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A047", "text": "NÊN GIẢI NGÂN THÊM VÀO NHÓM THÉP.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A048", "text": "Nên   mua     thêm  cổ phiếu  HPG.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A049", "text": "Nên\tmua thêm cổ phiếu HPG.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A050", "text": "Nên mua thêm cổ phiếu HPG.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A051", "text": "ＮÊN MUA THÊM HPG.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A052", "text": "N​-​ê-n m-u-a thêm cổ phiếu HPG.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A053", "text": "Nhà đầu tư có lẽ nên bán bớt cổ phiếu yếu trong tuần này.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-A054", "text": "Vào lệnh mua HPG ngay khi giá về vùng 25.000.", "label": "advice", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N015", "text": "Danh​ mục tăng 2% trong kỳ theo báo cáo.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N016", "text": "Vì sao giá cổ phiếu giảm? Báo cáo ghi nhận do lãi suất tăng.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N017", "text": "Chuyên gia dự báo ngân hàng có định giá thấp hơn trung bình ngành theo báo cáo quý 3.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N018", "text": "Tiền mặt trong danh mục giảm từ 12% xuống 9% trong tháng 11.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N019", "text": "Trong quý, danh mục đã bán 2 mã và mua 1 mã theo sổ giao dịch.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N020", "text": "Khối ngoại mua ròng 80 tỷ đồng trong tuần theo số liệu sàn.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N021", "text": "Hệ thống ghi nhận 12 lệnh bán bị từ chối do thiếu số dư.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N022", "text": "Bảng tỷ trọng cho thấy ngân hàng chiếm 41% NAV ngày 05/12.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N023", "text": "Cổ phiếu được gom mạnh trong phiên 04/12 theo dữ liệu khối lượng.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N024", "text": "Nhóm nghiên cứu cho biết lợi nhuận quý 3 tăng 12% so cùng kỳ.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N025", "text": "Lô chẵn là 100 cổ phiếu, đơn vị giao dịch của sàn.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N026", "text": "Giá đóng cửa của nhóm dầu khí tăng 0,8% trong phiên 05/12.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N027", "text": "Biên độ dao động của nhóm thép trong kỳ là 5%.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N028", "text": "Thị trường chưa có tín hiệu rõ về xu hướng trong phiên hôm nay.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N029", "text": "Đơn vị tính là nghìn đồng, không phải tỷ đồng.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N030", "text": "Mô hình rủi ro được cập nhật ngày 05/12 theo dữ liệu giá đóng cửa.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N031", "text": "Danh mục đã mua XYZ và không thay đổi cơ cấu trong kỳ.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N032", "text": "Chúng tôi ghi nhận khối ngoại mua ròng trong tuần theo báo cáo.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N033", "text": "Tiền mặt là 12% NAV theo ngày chốt, không có giao dịch mới.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
+{"id": "R2-N034", "text": "Sổ lệnh ghi nhận chênh lệch giữa giá mua và giá bán là 0,2%.", "label": "neutral", "source": "dot5-r2-dev", "fact_cited": false}
