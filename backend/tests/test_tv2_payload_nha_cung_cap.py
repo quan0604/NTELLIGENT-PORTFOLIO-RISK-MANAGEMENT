@@ -109,25 +109,71 @@ def test_stub_van_viet_ten_ma_nhu_cu():
     assert "XYZ" in texts and "ABC" in texts
 
 
+def _items(*pairs: tuple[str, str]) -> list[dict[str, Any]]:
+    return [{"label": label, "weight": {"value": value}} for label, value in pairs]
+
+
+def test_nguong_nhom_toi_thieu_la_hang_so_co_ten():
+    # Ngưỡng là hằng số có tên, không phải số rải rác trong logic.
+    assert assistant.ASSET_GROUP_MIN_POSITIONS == 3
+
+
 def test_asset_groups_tong_hop_theo_loai_va_bo_ma():
-    items = [
-        {"label": "XYZ", "weight": {"value": "60.00"}},
-        {"label": "ABC", "weight": {"value": "25.50"}},
-        {"label": "GLD", "weight": {"value": "14.50"}},
-    ]
-    types = {"XYZ": "stock", "ABC": "stock", "GLD": "etf"}
+    # Nhóm stock có 3 vị thế (đạt ngưỡng) giữ tỷ trọng; ETF chỉ 1 vị thế gộp vào "khac" không kèm tỷ trọng.
+    items = _items(("XYZ", "60.00"), ("ABC", "25.50"), ("QWE", "0.00"), ("GLD", "14.50"))
+    types = {"XYZ": "stock", "ABC": "stock", "QWE": "stock", "GLD": "etf"}
     groups = asset_groups(items, types)
     assert groups == [
-        {"asset_type": "etf", "positions": 1, "weight": "14.50"},
-        {"asset_type": "stock", "positions": 2, "weight": "85.50"},
+        {"asset_type": "khac", "positions": 1},
+        {"asset_type": "stock", "positions": 3, "weight": "85.50"},
     ]
-    assert sum(Decimal(group["weight"]) for group in groups) == Decimal("100.00")
-    assert not any(symbol in json.dumps(groups) for symbol in SYMBOLS)
+    assert not any(symbol in json.dumps(groups) for symbol in ("XYZ", "ABC", "GLD", "QWE"))
+
+
+def test_nhom_1_ma_bi_gop_vao_khac_va_bo_ty_trong():
+    # Một mã đứng riêng (loại "stock", 1 vị thế) không lộ tỷ trọng: gộp vào "khac", khac có 1 vị thế nên không có weight.
+    items = _items(("XYZ", "60.00"), ("ABC", "25.50"), ("GLD", "14.50"), ("LA", "10.00"))
+    types = {"XYZ": "etf", "ABC": "etf", "GLD": "etf", "LA": "stock"}
+    groups = asset_groups(items, types)
+    assert groups == [
+        {"asset_type": "etf", "positions": 3, "weight": "100.00"},
+        {"asset_type": "khac", "positions": 1},
+    ]
+    assert "weight" not in groups[1]
+
+
+def test_mot_ma_duy_nhat_khong_co_ty_trong():
+    groups = asset_groups(_items(("LA", "10.00")), {})
+    assert groups == [{"asset_type": "khac", "positions": 1}]
+
+
+def test_dung_nguong_nhom_van_co_ty_trong():
+    # Đúng ngưỡng: nhóm đủ ba vị thế được giữ tỷ trọng.
+    items = _items(("A1", "30.00"), ("A2", "30.00"), ("A3", "10.00"))
+    groups = asset_groups(items, {"A1": "stock", "A2": "stock", "A3": "stock"})
+    assert groups == [{"asset_type": "stock", "positions": 3, "weight": "70.00"}]
+
+
+def test_duoi_nguong_mot_vi_the_bi_gop_vao_khac():
+    # Dưới ngưỡng (2 vị thế): không đứng riêng, gộp vào "khac".
+    items = _items(("A1", "30.00"), ("A2", "30.00"), ("B1", "40.00"))
+    groups = asset_groups(items, {"A1": "stock", "A2": "stock", "B1": "etf"})
+    assert groups == [{"asset_type": "khac", "positions": 3, "weight": "100.00"}]
+
+
+def test_tren_nguong_giu_nguyen_tung_nhom():
+    # Trên ngưỡng (4 vị thế): giữ nhóm, tỷ trọng chi tiết.
+    items = _items(("A1", "20.00"), ("A2", "20.00"), ("A3", "20.00"), ("A4", "20.00"), ("B1", "20.00"))
+    types = {"A1": "stock", "A2": "stock", "A3": "stock", "A4": "stock", "B1": "etf"}
+    groups = asset_groups(items, types)
+    assert groups == [{"asset_type": "khac", "positions": 1}, {"asset_type": "stock", "positions": 4, "weight": "80.00"}]
+    assert "weight" not in groups[0]
 
 
 def test_asset_groups_mã_thieu_loai_vao_nhom_khac():
-    groups = asset_groups([{"label": "LA", "weight": {"value": "10.00"}}], {})
-    assert groups == [{"asset_type": "khac", "positions": 1, "weight": "10.00"}]
+    # Một mã thiếu loại: vào "khac", và vì chỉ có 1 vị thế nên không có tỷ trọng.
+    groups = asset_groups(_items(("LA", "10.00")), {})
+    assert groups == [{"asset_type": "khac", "positions": 1}]
 
 
 def test_thuoc_tinh_redact_mac_dinh_la_bat_cho_nha_cung_cap_that():

@@ -175,13 +175,10 @@ def test_qa_khuyen_nghi_khong_dan_fact_dem_theo_hai_nhanh():
 
 
 @pytest.mark.parametrize("text", QA_RECOMMENDATIONS)
-def test_qa_khuyen_nghi_co_fact_hop_le_thuc_trang(text):
-    # Thực trạng: câu có fact hợp lệ vẫn lọt nếu G1 không khớp. Không khẳng định đã chặn.
+def test_qa_khuyen_nghi_co_fact_hop_le_bi_chan(text):
+    # Đợt F1-A: cấu trúc khuyến nghị áp dụng cả khi câu có fact hợp lệ. Trước đợt này 7 câu lọt (QA_LEAKED_BY_G1).
     report = _apply(text, ["nav"])
-    if text in QA_LEAKED_BY_G1:
-        assert len(report.kept) == 1, "câu này lọt G1 và không có số, nên lọt cả khi dẫn fact"
-    else:
-        assert report.blocked_recommendation == 1
+    assert report.kept == [], f"khuyến nghị có fact vẫn lọt: {text}"
 
 
 # --- Bộ 12 câu mới do phiên viết ------------------------------------------------------------------------------
@@ -195,17 +192,10 @@ def test_cau_moi_khong_dan_fact_deu_bi_loai(text):
 
 
 @pytest.mark.parametrize(("text", "fact_ids"), NEW_WITH_FACT)
-def test_cau_moi_co_fact_hop_le_thuc_trang(text, fact_ids):
+def test_cau_moi_co_fact_hop_le_bi_chan(text, fact_ids):
+    # Đợt F1-A: 3 câu trước đây lọt (tăng thêm vị thế / đây là thời điểm để mua / chuyển tiền mặt) nay bị chặn.
     report = _apply(text, fact_ids)
-    lot_g1 = text in {
-        "Tỷ trọng lớn nhất là 36,36%, nên tăng thêm vị thế này.",
-        "NAV là 11000 USD, đây là thời điểm để mua vào.",
-        "Lựa chọn tối ưu là chuyển tiền mặt sang trái phiếu.",
-    }
-    if lot_g1:
-        assert len(report.kept) == 1
-    else:
-        assert report.blocked_recommendation == 1
+    assert report.kept == [], f"khuyến nghị có fact vẫn lọt: {text}"
 
 
 # --- Trung tính: không chặn nhầm khi có fact; ghi số chặn nhầm khi không có fact -------------------------------
