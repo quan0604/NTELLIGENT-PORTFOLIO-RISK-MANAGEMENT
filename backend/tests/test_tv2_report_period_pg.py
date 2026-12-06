@@ -71,3 +71,11 @@ def test_transaction_table_has_a_tax_column_matching_the_api(
     column = table.header.index("Thuế")
     assert [row[column] for row in table.rows] == taxes
     assert any(tax not in ("0", "0.00") for tax in taxes)
+
+
+def test_performance_labels_and_cash_flow_name_the_chosen_period(fx1_portfolio: str, world: Session) -> None:
+    doc = _document(world, fx1_portfolio, "2026-11-03", "2026-11-04")
+
+    section = next(section for section in doc.sections if section.title == "Hiệu suất")
+    assert [label for label, _ in section.rows] == ["TWR trong kỳ (%)", "Dòng tiền ròng trong kỳ (VND)"]
+    assert _value(doc, "performance.net_cash_flow_total") == "0"

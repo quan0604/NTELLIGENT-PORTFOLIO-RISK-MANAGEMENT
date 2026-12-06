@@ -290,8 +290,8 @@ def build_document(
     perf_section = ReportSection(
         "Hiệu suất",
         [
-            ("TWR từ đầu danh mục đến ngày chốt (%)", perf["twr"]["value"] or "chưa đủ dữ liệu"),
-            (f"Dòng tiền ròng từ đầu danh mục đến ngày chốt ({base})", perf["net_cash_flow_total"]),
+            ("TWR trong kỳ (%)", perf["twr"]["value"] or "chưa đủ dữ liệu"),
+            (f"Dòng tiền ròng trong kỳ ({base})", perf["net_cash_flow_total"]),
         ],
         ["performance.twr.value", "performance.net_cash_flow_total"],
     )
