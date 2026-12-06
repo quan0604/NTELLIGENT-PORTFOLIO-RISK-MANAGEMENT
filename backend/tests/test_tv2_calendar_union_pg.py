@@ -15,15 +15,20 @@ từ bảng trading_calendars), nên ca này dùng sàn USD mô phỏng XTUS v�
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Callable
 from datetime import date
+from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from tests.conftest import PASSWORD_A
+from app.db.models import Portfolio
+from app.services import analytics as analytics_service
+from app.services import analytics_v2
+from tests.conftest import PASSWORD_A, START
 from tests.helpers import csrf_headers, register_and_login
 
 pytestmark = pytest.mark.postgres
@@ -216,3 +221,29 @@ def test_omitted_calendar_equals_calendar_union(client_a, portfolio: str, path: 
     explicit = _get(client_a, portfolio, f"{path}&calendar=union")
     assert omitted.status_code == explicit.status_code == 200
     assert omitted.json() == explicit.json()
+
+
+def test_report_period_starting_on_a_holiday_of_the_held_exchange(
+    client_a: tuple[TestClient, str], world: Session
+) -> None:
+    """Kỳ tự chọn bắt đầu 11-03 (XNYS mở, HSTC nghỉ): mốc TWR là cuối ngày 11-03, giá carry, cùng "NAV đầu kỳ".
+
+    Nạp 1.000.000, mua 100 DEF giá 1.000 ngày 11-02; close 11-04 là 1.050.
+    """
+    pid = _new_portfolio(client_a, "Chỉ HSTC")
+    client, token = client_a
+    _post(client, pid, token, {"type": "deposit", "trade_date": D2, "currency": "VND", "amount": "1000000"})
+    _post(client, pid, token, {"type": "buy", "trade_date": D2, "asset_id": _asset_id(world, "DEF"), "quantity": "100", "price": "1000"})
+    start = _get(client_a, pid, f"valuation?as_of={D3}").json()
+    end = _get(client_a, pid, f"valuation?as_of={D4}").json()
+    expected = analytics_service.percent_or_none((Decimal(end["nav"]) - Decimal(start["nav"])) / Decimal(start["nav"]))
+
+    world.expire_all()
+    result = analytics_v2.performance(
+        world, portfolio=world.get(Portfolio, uuid.UUID(pid)), period="ALL", as_of=D4, now=START,
+        since=date.fromisoformat(D3),
+    )
+
+    assert (result.period.start, result.series[0].date) == (date.fromisoformat(D3), date.fromisoformat(D3))
+    assert result.series[0].nav == start["nav"]
+    assert (result.twr.status, result.twr.value, result.twr.observations) == ("ok", expected, 1)

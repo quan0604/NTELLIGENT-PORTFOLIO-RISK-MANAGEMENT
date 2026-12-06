@@ -631,9 +631,11 @@ def _core(
     ledger = _load_ledger(db, portfolio, through=day, now=now)
     first_trade = ledger.events[0].trade_date if ledger.events else None
     start = analytics_service.effective_start(period_code, day, first_trade)
+    anchored = False
     if since is not None and first_trade is not None:
         # Kỳ tự chọn của báo cáo: mốc đầu là cuối phiên của ngày đầu kỳ, cùng ngày với "NAV đầu kỳ".
         anchor = analytics_service.resolve_as_of(db, since.isoformat(), now=now)
+        anchored = anchor > first_trade
         start = min(max(anchor, first_trade), day)
 
     if choice.primary is None:
@@ -644,6 +646,9 @@ def _core(
     prices, index = _prices(db, ledger, CARRY_FLOOR, day)
     if not dates or dates[-1] != day:
         dates.append(day)
+    if anchored and choice.primary is None and dates[0] != start:
+        # Ngày mốc là ngày mọi sàn đang nắm nghỉ: vẫn định giá (carry) để không mất lợi suất của phiên kế tiếp.
+        dates.insert(0, start)
     fills = _fill_carry(ledger, choice, dates, prices, index)
 
     points: list[_Point] = []
