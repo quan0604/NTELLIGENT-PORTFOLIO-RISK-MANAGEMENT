@@ -1,0 +1,11 @@
+{
+  "scope": "qd9_v2_worker_once_startup_only",
+  "queue": "empty",
+  "note": "python -m app.worker --once --job build-reports khi không có báo cáo queued; đo bằng đồng hồ shell (gồm khởi động tiến trình)",
+  "runs_wall_s": [
+    10.166,
+    8.087,
+    8.448
+  ],
+  "median_wall_s": 8.448
+}

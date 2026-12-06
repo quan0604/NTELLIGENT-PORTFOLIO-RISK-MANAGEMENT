@@ -1,0 +1,378 @@
+{
+  "scope": "qd9_v2_report_resident_worker",
+  "worker": "resident (qd9_chot_worker.py)",
+  "pdf": {
+    "runs": [
+      {
+        "valid": true,
+        "job_status": "done",
+        "post_s": 0.057048,
+        "time_to_done_s": 20.377474,
+        "polls": 78,
+        "server_created_to_finished_s": 4.914565,
+        "file_status": 200,
+        "file_bytes": 85651,
+        "file_sha256": "5f7495cdb2febc4f976e3b961ac196aa7355d60af32b1304ded594ce0b411f22",
+        "file_sha256_api": "5f7495cdb2febc4f976e3b961ac196aa7355d60af32b1304ded594ce0b411f22",
+        "sha256_matches_api": true,
+        "rate_limit_retries": 0,
+        "index": 0,
+        "warmup": true
+      },
+      {
+        "valid": true,
+        "job_status": "done",
+        "post_s": 0.012344,
+        "time_to_done_s": 14.02933,
+        "polls": 54,
+        "server_created_to_finished_s": 0.031904,
+        "file_status": 200,
+        "file_bytes": 85651,
+        "file_sha256": "5f7495cdb2febc4f976e3b961ac196aa7355d60af32b1304ded594ce0b411f22",
+        "file_sha256_api": "5f7495cdb2febc4f976e3b961ac196aa7355d60af32b1304ded594ce0b411f22",
+        "sha256_matches_api": true,
+        "rate_limit_retries": 0,
+        "index": 1,
+        "warmup": false
+      },
+      {
+        "valid": true,
+        "job_status": "done",
+        "post_s": 0.019721,
+        "time_to_done_s": 13.221509,
+        "polls": 51,
+        "server_created_to_finished_s": 0.070243,
+        "file_status": 200,
+        "file_bytes": 85651,
+        "file_sha256": "5f7495cdb2febc4f976e3b961ac196aa7355d60af32b1304ded594ce0b411f22",
+        "file_sha256_api": "5f7495cdb2febc4f976e3b961ac196aa7355d60af32b1304ded594ce0b411f22",
+        "sha256_matches_api": true,
+        "rate_limit_retries": 0,
+        "index": 2,
+        "warmup": false
+      },
+      {
+        "valid": true,
+        "job_status": "done",
+        "post_s": 0.011821,
+        "time_to_done_s": 13.917978,
+        "polls": 54,
+        "server_created_to_finished_s": 0.085645,
+        "file_status": 200,
+        "file_bytes": 85651,
+        "file_sha256": "5f7495cdb2febc4f976e3b961ac196aa7355d60af32b1304ded594ce0b411f22",
+        "file_sha256_api": "5f7495cdb2febc4f976e3b961ac196aa7355d60af32b1304ded594ce0b411f22",
+        "sha256_matches_api": true,
+        "rate_limit_retries": 0,
+        "index": 3,
+        "warmup": false
+      },
+      {
+        "valid": true,
+        "job_status": "done",
+        "post_s": 0.012552,
+        "time_to_done_s": 16.171604,
+        "polls": 62,
+        "server_created_to_finished_s": 0.050888,
+        "file_status": 200,
+        "file_bytes": 85651,
+        "file_sha256": "5f7495cdb2febc4f976e3b961ac196aa7355d60af32b1304ded594ce0b411f22",
+        "file_sha256_api": "5f7495cdb2febc4f976e3b961ac196aa7355d60af32b1304ded594ce0b411f22",
+        "sha256_matches_api": true,
+        "rate_limit_retries": 0,
+        "index": 4,
+        "warmup": false
+      },
+      {
+        "valid": true,
+        "job_status": "done",
+        "post_s": 0.01316,
+        "time_to_done_s": 14.595505,
+        "polls": 56,
+        "server_created_to_finished_s": 0.11487,
+        "file_status": 200,
+        "file_bytes": 85651,
+        "file_sha256": "5f7495cdb2febc4f976e3b961ac196aa7355d60af32b1304ded594ce0b411f22",
+        "file_sha256_api": "5f7495cdb2febc4f976e3b961ac196aa7355d60af32b1304ded594ce0b411f22",
+        "sha256_matches_api": true,
+        "rate_limit_retries": 0,
+        "index": 5,
+        "warmup": false
+      }
+    ],
+    "measured_valid": 5,
+    "measured_expected": 5,
+    "runs_time_to_done_s": [
+      14.02933,
+      13.221509,
+      13.917978,
+      16.171604,
+      14.595505
+    ],
+    "median_time_to_done_s": 14.02933,
+    "median_post_s": 0.012552,
+    "median_server_created_to_finished_s": 0.070243,
+    "file_bytes": 85651,
+    "file_sha256_all_equal": true,
+    "sha256_matches_api_all": true
+  },
+  "xlsx": {
+    "runs": [
+      {
+        "valid": true,
+        "job_status": "done",
+        "post_s": 0.053192,
+        "time_to_done_s": 14.204354,
+        "polls": 55,
+        "server_created_to_finished_s": 0.095991,
+        "file_status": 200,
+        "file_bytes": 25856,
+        "file_sha256": "0c9efb7dfc4d1f482d1b01b4c22cc8e6bea1b94ca4a462e9d60eb899382a9623",
+        "file_sha256_api": "0c9efb7dfc4d1f482d1b01b4c22cc8e6bea1b94ca4a462e9d60eb899382a9623",
+        "sha256_matches_api": true,
+        "rate_limit_retries": 0,
+        "index": 0,
+        "warmup": true
+      },
+      {
+        "valid": true,
+        "job_status": "done",
+        "post_s": 0.011773,
+        "time_to_done_s": 14.023481,
+        "polls": 54,
+        "server_created_to_finished_s": 0.110422,
+        "file_status": 200,
+        "file_bytes": 25856,
+        "file_sha256": "640d25a78d48d24e2d1155f42e8536fbc917fa448246ab7e5c1a0fa2201f4e75",
+        "file_sha256_api": "640d25a78d48d24e2d1155f42e8536fbc917fa448246ab7e5c1a0fa2201f4e75",
+        "sha256_matches_api": true,
+        "rate_limit_retries": 0,
+        "index": 1,
+        "warmup": false
+      },
+      {
+        "valid": true,
+        "job_status": "done",
+        "post_s": 0.01249,
+        "time_to_done_s": 13.359705,
+        "polls": 51,
+        "server_created_to_finished_s": 0.109981,
+        "file_status": 200,
+        "file_bytes": 25855,
+        "file_sha256": "d4d01fbda23c3bfaafba080963c4305b55d79be7bcdd2846825bc330912143f1",
+        "file_sha256_api": "d4d01fbda23c3bfaafba080963c4305b55d79be7bcdd2846825bc330912143f1",
+        "sha256_matches_api": true,
+        "rate_limit_retries": 0,
+        "index": 2,
+        "warmup": false
+      },
+      {
+        "valid": true,
+        "job_status": "done",
+        "post_s": 0.013083,
+        "time_to_done_s": 14.118843,
+        "polls": 53,
+        "server_created_to_finished_s": 0.035735,
+        "file_status": 200,
+        "file_bytes": 25856,
+        "file_sha256": "24ac9853cbeb5a28b1a92ea0afed07241aaef1b45a6d0a4c54200aecf99bbc78",
+        "file_sha256_api": "24ac9853cbeb5a28b1a92ea0afed07241aaef1b45a6d0a4c54200aecf99bbc78",
+        "sha256_matches_api": true,
+        "rate_limit_retries": 0,
+        "index": 3,
+        "warmup": false
+      },
+      {
+        "valid": true,
+        "job_status": "done",
+        "post_s": 0.013069,
+        "time_to_done_s": 14.806423,
+        "polls": 57,
+        "server_created_to_finished_s": 0.032157,
+        "file_status": 200,
+        "file_bytes": 25861,
+        "file_sha256": "f16489c97812f57ff4c7c733e14eab6d4c25f85f76f64d94208445849ad0d15a",
+        "file_sha256_api": "f16489c97812f57ff4c7c733e14eab6d4c25f85f76f64d94208445849ad0d15a",
+        "sha256_matches_api": true,
+        "rate_limit_retries": 0,
+        "index": 4,
+        "warmup": false
+      },
+      {
+        "valid": true,
+        "job_status": "done",
+        "post_s": 0.013818,
+        "time_to_done_s": 14.512034,
+        "polls": 56,
+        "server_created_to_finished_s": 0.039826,
+        "file_status": 200,
+        "file_bytes": 25855,
+        "file_sha256": "44ffd570b2b0c768ffc9c626122a569b18ef2e42e8958507df0c98ad8d990dc4",
+        "file_sha256_api": "44ffd570b2b0c768ffc9c626122a569b18ef2e42e8958507df0c98ad8d990dc4",
+        "sha256_matches_api": true,
+        "rate_limit_retries": 0,
+        "index": 5,
+        "warmup": false
+      }
+    ],
+    "measured_valid": 5,
+    "measured_expected": 5,
+    "runs_time_to_done_s": [
+      14.023481,
+      13.359705,
+      14.118843,
+      14.806423,
+      14.512034
+    ],
+    "median_time_to_done_s": 14.118843,
+    "median_post_s": 0.013069,
+    "median_server_created_to_finished_s": 0.039826,
+    "file_bytes": 25855,
+    "file_sha256_all_equal": false,
+    "sha256_matches_api_all": true
+  },
+  "poll_s": 0.25,
+  "period": {
+    "kind": "custom",
+    "start": "2021-01-04",
+    "end": "2025-10-31"
+  },
+  "busy_condition": true,
+  "busy_rule": "CPU trung bình > 50.0 % hoặc RAM trống < 1.0 GB",
+  "state": [
+    {
+      "label": "trước chuỗi pdf",
+      "at": "2026-12-06T20:52:09+0700",
+      "free_gb": 0.44,
+      "cpu_pct": 10.3,
+      "top": [
+        {
+          "name": "vmmemWSL",
+          "mb": 1594
+        },
+        {
+          "name": "claude",
+          "mb": 596
+        },
+        {
+          "name": "MsMpEng",
+          "mb": 544
+        },
+        {
+          "name": "ChatGPT",
+          "mb": 442
+        },
+        {
+          "name": "python",
+          "mb": 418
+        },
+        {
+          "name": "ChatGPT",
+          "mb": 416
+        }
+      ],
+      "busy": true
+    },
+    {
+      "label": "sau chuỗi pdf",
+      "at": "2026-12-06T20:53:45+0700",
+      "free_gb": 0.32,
+      "cpu_pct": 11.8,
+      "top": [
+        {
+          "name": "vmmemWSL",
+          "mb": 1523
+        },
+        {
+          "name": "claude",
+          "mb": 588
+        },
+        {
+          "name": "MsMpEng",
+          "mb": 516
+        },
+        {
+          "name": "ChatGPT",
+          "mb": 442
+        },
+        {
+          "name": "python",
+          "mb": 417
+        },
+        {
+          "name": "ChatGPT",
+          "mb": 416
+        }
+      ],
+      "busy": true
+    },
+    {
+      "label": "trước chuỗi xlsx",
+      "at": "2026-12-06T20:53:49+0700",
+      "free_gb": 0.32,
+      "cpu_pct": 9.8,
+      "top": [
+        {
+          "name": "vmmemWSL",
+          "mb": 1523
+        },
+        {
+          "name": "claude",
+          "mb": 588
+        },
+        {
+          "name": "MsMpEng",
+          "mb": 520
+        },
+        {
+          "name": "ChatGPT",
+          "mb": 442
+        },
+        {
+          "name": "ChatGPT",
+          "mb": 416
+        },
+        {
+          "name": "python",
+          "mb": 415
+        }
+      ],
+      "busy": true
+    },
+    {
+      "label": "sau chuỗi xlsx",
+      "at": "2026-12-06T20:55:18+0700",
+      "free_gb": 0.46,
+      "cpu_pct": 9.5,
+      "top": [
+        {
+          "name": "vmmemWSL",
+          "mb": 1503
+        },
+        {
+          "name": "claude",
+          "mb": 585
+        },
+        {
+          "name": "MsMpEng",
+          "mb": 516
+        },
+        {
+          "name": "ChatGPT",
+          "mb": 443
+        },
+        {
+          "name": "python",
+          "mb": 416
+        },
+        {
+          "name": "ChatGPT",
+          "mb": 409
+        }
+      ],
+      "busy": true
+    }
+  ],
+  "python": "3.12.13",
+  "generated_at": "2026-12-06T20:55:18+07:00"
+}
