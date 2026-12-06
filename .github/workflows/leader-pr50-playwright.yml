@@ -1,4 +1,4 @@
-name: Leader QA - PR 50 Playwright v1
+name: Leader QA - PR 50 integration Playwright
 on:
   push:
     branches: [codex/leader-pr50-playwright]
@@ -6,18 +6,16 @@ permissions:
   contents: read
 jobs:
   playwright:
-    name: Playwright v1 (${{ matrix.candidate.name }}, ${{ matrix.group }})
+    name: Playwright integration (${{ matrix.candidate.name }}, ${{ matrix.group }})
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         candidate:
-          - name: baseline-8674ec5
-            sha: 8674ec5239cf2b55bf0ec82a2022a2d670d1caec
-          - name: candidate-40c9cd1
-            sha: 40c9cd10fd6ede66c33686b8fe734f7948376199
-        group: [access, portfolio, risk]
+          - name: integrated-37bc652
+            sha: 37bc65221f5a2fb4cf351cf4bc28a695d25009a6
+        group: [access, portfolio, risk, v2-selection]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,10 +32,12 @@ jobs:
         run: |
           set -euo pipefail
           trap 'printf "QA setup or verification failed at script line %s\n" "$LINENO" >&2' ERR
+          spec="$qa_group.e2e.ts"
           case "$qa_group" in
             access)    expected_cases=2 ;;
             portfolio) expected_cases=4 ;;
             risk)      expected_cases=8 ;;
+            v2-selection) expected_cases=4; spec=v2-danh-muc-giu-lua-chon.e2e.ts ;;
             *) exit 2 ;;
           esac
 
@@ -50,6 +50,9 @@ jobs:
           export VITE_UI_V2=false IPRM_AI_PROVIDER=stub IPRM_E2E_CAPTURE=0
           unset ANTHROPIC_API_KEY TWELVE_DATA_API_KEY IPRM_SMTP_URL
           export IPRM_E2E_V2=off IPRM_E2E_TRACE=off IPRM_E2E_BASE_URL=https://localhost:8443
+          if [ "$qa_group" = v2-selection ]; then
+            export VITE_UI_V2=true IPRM_E2E_V2=on
+          fi
           export IPRM_E2E_COMPOSE_PROJECT="$project" IPRM_E2E_PROVISION_VIA=host
           export IPRM_E2E_REPO_ROOT="$PWD" IPRM_E2E_COMPOSE_FILE=deploy/compose.yaml
           export IPRM_E2E_OUTPUT_DIR="$private_dir/test-results"
@@ -73,7 +76,7 @@ jobs:
           printf 'postgres_version_num=%s\n' "$pg_version_num"
           curl --silent --show-error --fail --insecure --output /dev/null "$IPRM_E2E_BASE_URL/api/v1/health"
           sh deploy/demo-seed.sh -p "$project" "$IPRM_E2E_ADMIN_EMAIL" >"$private_dir/seed-demo.log" 2>&1
-          if [ "$qa_group" = portfolio ]; then
+          if [ "$qa_group" = portfolio ] || [ "$qa_group" = v2-selection ]; then
             docker compose -p "$project" -f deploy/compose.yaml exec -T backend python - \
               < frontend/e2e/provision-portfolio.py >"$private_dir/seed-portfolio.log" 2>&1
           fi
@@ -84,7 +87,7 @@ jobs:
             npx playwright install --with-deps chromium
           )
           status=0
-          (cd frontend && npm run --silent test:e2e -- "$qa_group.e2e.ts" --reporter=json) \
+          (cd frontend && npm run --silent test:e2e -- "$spec" --reporter=json) \
             >"$private_dir/playwright.json" 2>"$private_dir/playwright.stderr" || status=$?
           node --input-type=commonjs - "$private_dir/playwright.json" "$expected_cases" <<'NODE'
           const fs = require("node:fs");
