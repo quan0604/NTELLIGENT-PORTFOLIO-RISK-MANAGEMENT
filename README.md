@@ -384,7 +384,7 @@ docker compose -f compose.yaml start backend maintenance worker
 Lưu ý:
 
 - Bước khôi phục báo cáo xóa mọi báo cáo hiện có trước khi giải nén. Nên dùng cặp tệp có cùng mốc thời gian UTC.
-- Bước khôi phục báo cáo chưa được chạy thử trên stack thật. Chạy thử trên project riêng trước khi cần khôi phục thật.
+- Bước khôi phục báo cáo đã được chạy thử trên stack CI (job Demo v2, vòng 2, project `iprm-v2ci`): sao lưu, xóa tệp báo cáo, khôi phục bằng các lệnh trên (thêm `-p`), SHA-256 sau khôi phục khớp trước khi xóa. Khi khôi phục thật, vẫn nên chạy thử trên project riêng trước.
 - Backend chỉ đọc volume báo cáo, nên bước giải nén dùng `worker` (có quyền ghi).
 
 Khôi phục với project khác: thêm `-p <tên-project>` vào mọi lệnh và đổi tên tệp cho đúng.
