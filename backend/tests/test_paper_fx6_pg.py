@@ -33,6 +33,7 @@ ANSWERS = json.loads((FIXTURES / "answers_v2.json").read_text(encoding="utf-8"))
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
 GROUPS = "/api/v1/paper-groups"
 MATCH_DAY = date(2026, 11, 13)
+PRIOR_REFERENCE_DAYS = [date(2026, 10, d) for d in range(20, 32)] + [date(2026, 11, 1)]
 SIDE_BY_ID = {item["id"]: item["side"] for items in FIXTURE["users"].values() for item in items}
 
 
@@ -58,6 +59,18 @@ def _seed_asset(db: Session) -> int:
                 " ON CONFLICT (asset_id, session_date) DO NOTHING"
             ),
             {"asset": asset_id, "day": date.fromisoformat(price["date"]), "close": Decimal(price["close"])},
+        )
+    # Giá tham chiếu của phiên khớp đầu tiên (QĐ 22 Điều 33 khoản 2) không có trong fixture. Ca thêm giá trước phiên
+    # đầu bằng giá phiên đầu của fixture để có mốc tham chiếu. Fixture và đáp án không đổi.
+    first_close = Decimal(FIXTURE["prices"][0]["close"])
+    for day in PRIOR_REFERENCE_DAYS:
+        db.execute(
+            text(
+                "INSERT INTO price_history (asset_id, session_date, close, source, is_simulated, currency)"
+                " VALUES (:asset, :day, :close, 'fixture', true, 'VND')"
+                " ON CONFLICT (asset_id, session_date) DO NOTHING"
+            ),
+            {"asset": asset_id, "day": day, "close": first_close},
         )
     db.commit()
     return asset_id

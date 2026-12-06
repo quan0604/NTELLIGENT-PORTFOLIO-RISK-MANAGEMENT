@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 import uuid
 from collections import defaultdict
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -25,7 +25,9 @@ from app.analytics.paper_matching import (
     Cutoff,
     Fill,
     OrderIn,
+    PriceRule,
     Standing,
+    TickBand,
     UserState,
     cutoff_rule,
     match,
@@ -43,6 +45,8 @@ from app.db.models import (
     PaperGroupMember,
     PaperOrder,
     PriceHistory,
+    PriceRuleSet,
+    PriceTickBand,
     Portfolio,
     Transaction,
 )
@@ -57,6 +61,10 @@ ORDER_SIDES = ("buy", "sell")
 QUANTITY_PATTERN = re.compile(r"^[0-9]+(\.[0-9]{1,6})?$")
 ADVISORY_KEY = "iprm:match-paper-orders"
 REJECT_NOT_TRADABLE = "unknown_asset"
+# Loại tài sản có quy tắc giá XSTC (migration 0010). Tài sản khác của sàn giấy giữ hành vi cũ, không kiểm bước giá.
+PRICE_RULE_ASSET_TYPES = ("stock", "etf")
+# Lùi đủ để lấy được phiên trước ngày khớp đầu tiên (giá tham chiếu, QĐ 22 Điều 33 khoản 2).
+REFERENCE_LOOKBACK_DAYS = 14
 
 
 def _invalid(field: str, code: str, message: str) -> ApiError:
@@ -240,6 +248,47 @@ def _closes(db: Session, asset_ids: set[int], start: date, end: date) -> dict[tu
     return {(str(asset_id), session): close for asset_id, session, close in rows}
 
 
+def _price_rules_for(db: Session, assets: dict[int, Asset]) -> dict[str, list[PriceRule]]:
+    """Quy tắc giá cho cổ phiếu và ETF của sàn giấy, theo khóa là id tài sản dạng chuỗi. Tài sản khác không có
+    khóa trong kết quả, nên khớp lệnh không kiểm bước giá cho chúng."""
+    checked = {
+        asset_id: asset
+        for asset_id, asset in assets.items()
+        if asset.exchange == PAPER_EXCHANGE and asset.asset_type in PRICE_RULE_ASSET_TYPES
+    }
+    if not checked:
+        return {}
+    sets = list(
+        db.scalars(
+            select(PriceRuleSet).where(
+                PriceRuleSet.exchange_mic == PAPER_EXCHANGE,
+                PriceRuleSet.session_kind == "regular",
+                PriceRuleSet.asset_type.in_(PRICE_RULE_ASSET_TYPES),
+            )
+        )
+    )
+    bands_by_set: dict[int, list[TickBand]] = defaultdict(list)
+    for band in db.scalars(
+        select(PriceTickBand).where(PriceTickBand.rule_set_id.in_({row.id for row in sets})).order_by(
+            PriceTickBand.rule_set_id, PriceTickBand.min_price
+        )
+    ):
+        bands_by_set[band.rule_set_id].append(TickBand(min_price=band.min_price, tick=band.tick))
+    by_type: dict[str, list[PriceRule]] = defaultdict(list)
+    for row in sets:
+        by_type[row.asset_type].append(
+            PriceRule(
+                asset_type=row.asset_type,
+                lot_size=row.lot_size,
+                band_pct=row.band_pct,
+                bands=tuple(bands_by_set[row.id]),
+                effective_from=row.effective_from,
+                effective_to=row.effective_to,
+            )
+        )
+    return {str(asset_id): list(by_type.get(asset.asset_type, [])) for asset_id, asset in checked.items()}
+
+
 def match_pending_orders(db: Session, *, as_of: date, now: datetime) -> dict[str, Any]:
     """Khớp các lệnh chờ có phiên mục tiêu không sau `as_of`. Chạy lặp không ghi trùng: lệnh đã quyết định bị bỏ qua."""
     db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": ADVISORY_KEY})
@@ -265,11 +314,12 @@ def match_pending_orders(db: Session, *, as_of: date, now: datetime) -> dict[str
     pending = [item for item in pending if item.asset_id not in blocked]
     if pending:
         cutoff, calendar_id = _exchange_context(db, PAPER_EXCHANGE)
-        start = min(order.order_date for order in pending)
+        start = min(order.order_date for order in pending) - timedelta(days=REFERENCE_LOOKBACK_DAYS)
         sessions = [row.session_date for row in list_sessions(db, calendar_id=calendar_id, start=start, end=as_of)]
         asset_ids = {order.asset_id for order in pending}
         assets = {asset.id: asset for asset in db.scalars(select(Asset).where(Asset.id.in_(asset_ids)))}
         closes = _closes(db, asset_ids, start, as_of)
+        price_rules = _price_rules_for(db, assets)
         fee = _fee_for(db, as_of)
         portfolio_ids = {order.portfolio_id for order in pending}
         portfolios = {p.id: p for p in db.scalars(select(Portfolio).where(Portfolio.id.in_(portfolio_ids)))}
@@ -296,6 +346,7 @@ def match_pending_orders(db: Session, *, as_of: date, now: datetime) -> dict[str
             start_cash=Decimal("0"),
             as_of=as_of,
             states=states,
+            price_rules=price_rules,
         )
         by_id = {str(order.id): order for order in pending}
         sequence = {pid: portfolios[pid].last_sequence for pid in portfolio_ids}

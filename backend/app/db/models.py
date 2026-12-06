@@ -354,6 +354,54 @@ class PriceHistory(Base):
     currency: Mapped[str] = mapped_column(CHAR(3), nullable=False, default="USD", server_default="USD")
 
 
+class PriceRuleSet(Base):
+    """Quy tắc giá có hiệu lực (V2-T31, migration 0010). Theo sàn, loại tài sản và loại phiên, không hard-code.
+
+    Mỗi dòng là một quy tắc từ `effective_from` (gồm) đến `effective_to` (không gồm; NULL là chưa hết hạn). Các vùng
+    bước giá nằm ở `price_tick_bands`. `source_ref` ghi điều khoản nguồn.
+    """
+
+    __tablename__ = "price_rule_sets"
+    __table_args__ = (
+        UniqueConstraint("exchange_mic", "asset_type", "session_kind", "effective_from",
+                         name="uq_price_rule_sets_scope_from"),
+        CheckConstraint("asset_type IN ('stock', 'etf')", name="ck_price_rule_sets_asset_type"),
+        CheckConstraint("session_kind IN ('regular')", name="ck_price_rule_sets_session_kind"),
+        CheckConstraint("lot_size > 0", name="ck_price_rule_sets_lot_size_positive"),
+        CheckConstraint("band_pct > 0 AND band_pct < 1", name="ck_price_rule_sets_band_pct_range"),
+        CheckConstraint("effective_to IS NULL OR effective_to > effective_from",
+                        name="ck_price_rule_sets_effective_order"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    exchange_mic: Mapped[str] = mapped_column(Text, ForeignKey("exchanges.mic", ondelete="RESTRICT"), nullable=False)
+    asset_type: Mapped[str] = mapped_column(Text, nullable=False)
+    session_kind: Mapped[str] = mapped_column(Text, nullable=False, default="regular", server_default="regular")
+    effective_from: Mapped[date] = mapped_column(Date, nullable=False)
+    effective_to: Mapped[date | None] = mapped_column(Date, nullable=True)
+    lot_size: Mapped[int] = mapped_column(Integer, nullable=False)
+    band_pct: Mapped[Decimal] = mapped_column(Numeric(6, 4), nullable=False)
+    source_ref: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class PriceTickBand(Base):
+    """Vùng bước giá của một quy tắc: từ `min_price` (gồm) dùng bước `tick` (V2-T31, migration 0010)."""
+
+    __tablename__ = "price_tick_bands"
+    __table_args__ = (
+        UniqueConstraint("rule_set_id", "min_price", name="uq_price_tick_bands_rule_min"),
+        CheckConstraint("min_price >= 0", name="ck_price_tick_bands_min_nonnegative"),
+        CheckConstraint("tick > 0", name="ck_price_tick_bands_tick_positive"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    rule_set_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("price_rule_sets.id", ondelete="CASCADE"), nullable=False
+    )
+    min_price: Mapped[Decimal] = mapped_column(Numeric(24, 8), nullable=False)
+    tick: Mapped[Decimal] = mapped_column(Numeric(24, 8), nullable=False)
+
+
 class Exchange(Base):
     """Sàn niêm yết (T26, migration 0006). Khóa là MIC theo ISO 10383: XSTC = HOSE, HSTC = HNX/UPCoM."""
 
