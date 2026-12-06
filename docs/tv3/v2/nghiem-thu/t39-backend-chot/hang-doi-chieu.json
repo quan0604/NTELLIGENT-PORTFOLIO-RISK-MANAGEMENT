@@ -1,0 +1,4074 @@
+{
+  "package_git_sha": "7d17760ba5e726a42fc9f811439ff038be815424",
+  "package_sha256": "309aec5f41b856652652d7e460266e41d4e1ca78df22c07d9ffabdcea5672f2a",
+  "generator": "docs/tv3/v2/xuat_hang_t39.py",
+  "api_err": {},
+  "rows": [
+    {
+      "case": "FX-1",
+      "check": "buy.gross",
+      "expected": "25000000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "25000000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả tiền gộp theo lệnh"
+      }
+    },
+    {
+      "case": "FX-1",
+      "check": "buy.fee",
+      "expected": "37500",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "37500",
+      "api": "37500"
+    },
+    {
+      "case": "FX-1",
+      "check": "buy.tax",
+      "expected": "0",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "0",
+      "api": "0"
+    },
+    {
+      "case": "FX-1",
+      "check": "buy.cash",
+      "expected": "74962500",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "74962500",
+      "api": "74962500"
+    },
+    {
+      "case": "FX-1",
+      "check": "buy.cost_basis",
+      "expected": "25037500",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "25037500",
+      "api": "25037500"
+    },
+    {
+      "case": "FX-1",
+      "check": "buy.quantity_after",
+      "expected": "1000.000000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "1000",
+      "api": "1000"
+    },
+    {
+      "case": "FX-1",
+      "check": "sell.gross",
+      "expected": "12000000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "12000000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả tiền gộp theo lệnh"
+      }
+    },
+    {
+      "case": "FX-1",
+      "check": "sell.fee",
+      "expected": "18000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "18000",
+      "api": "18000"
+    },
+    {
+      "case": "FX-1",
+      "check": "sell.tax",
+      "expected": "12000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "12000",
+      "api": "12000"
+    },
+    {
+      "case": "FX-1",
+      "check": "sell.net",
+      "expected": "11970000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "11970000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả tiền thuần theo lệnh"
+      }
+    },
+    {
+      "case": "FX-1",
+      "check": "sell.cash",
+      "expected": "86932500",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "86932500",
+      "api": "86932500"
+    },
+    {
+      "case": "FX-1",
+      "check": "sell.cost_basis",
+      "expected": "15022500",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "15022500.0",
+      "api": "15022500"
+    },
+    {
+      "case": "FX-1",
+      "check": "sell.quantity_after",
+      "expected": "600.000000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "600",
+      "api": "600"
+    },
+    {
+      "case": "FX-1",
+      "check": "sell.realized",
+      "expected": "1955000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "1955000.0",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API chỉ trả lãi/lỗ đã thực hiện lũy kế, không trả theo từng lệnh"
+      }
+    },
+    {
+      "case": "FX-1",
+      "check": "sell.released_basis",
+      "expected": "10015000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "10015000.0",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả giá vốn được giải phóng theo lệnh"
+      }
+    },
+    {
+      "case": "FX-1",
+      "check": "final.average_cost.ABC",
+      "expected": "25037.5000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "25037.5",
+      "api": "25037.50"
+    },
+    {
+      "case": "FX-1",
+      "check": "final.cash",
+      "expected": "86932500",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "86932500",
+      "api": "86932500"
+    },
+    {
+      "case": "FX-1",
+      "check": "final.cost_basis.ABC",
+      "expected": "15022500",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "15022500.0",
+      "api": "15022500"
+    },
+    {
+      "case": "FX-1",
+      "check": "final.fee_total",
+      "expected": "55500",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "55500",
+      "api": "55500"
+    },
+    {
+      "case": "FX-1",
+      "check": "final.last_positions_value",
+      "expected": "18000000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "18000000",
+      "api": "18000000"
+    },
+    {
+      "case": "FX-1",
+      "check": "final.nav",
+      "expected": "104932500",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "104932500",
+      "api": "104932500"
+    },
+    {
+      "case": "FX-1",
+      "check": "final.positions_value",
+      "expected": "18000000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "18000000",
+      "api": "18000000"
+    },
+    {
+      "case": "FX-1",
+      "check": "final.quantity.ABC",
+      "expected": "600.000000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "600",
+      "api": "600"
+    },
+    {
+      "case": "FX-1",
+      "check": "final.realized_pnl",
+      "expected": "1955000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "1955000.0",
+      "api": "1955000"
+    },
+    {
+      "case": "FX-1",
+      "check": "final.tax_total",
+      "expected": "12000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "12000",
+      "api": "12000"
+    },
+    {
+      "case": "FX-1",
+      "check": "final.unrealized_pnl",
+      "expected": "2977500",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "2977500.0",
+      "api": "2977500"
+    },
+    {
+      "case": "FX-2",
+      "check": "after_buy.cash",
+      "expected": "29970000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "29970000",
+      "api": "29970000"
+    },
+    {
+      "case": "FX-2",
+      "check": "after_buy.cost_basis",
+      "expected": "20030000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "20030000",
+      "api": "20030000"
+    },
+    {
+      "case": "FX-2",
+      "check": "after_buy.quantity_after",
+      "expected": "1000.000000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "1000",
+      "api": "1000"
+    },
+    {
+      "case": "FX-2",
+      "check": "after_dividend.cash",
+      "expected": "29970000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "29970000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không có trạng thái sau cổ tức riêng: chỉ có số theo ngày, và ngày 11-04 đã gồm cả lệnh bán"
+      }
+    },
+    {
+      "case": "FX-2",
+      "check": "after_dividend.cost_basis",
+      "expected": "20030000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "20030000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không có trạng thái sau cổ tức riêng: chỉ có số theo ngày, và ngày 11-04 đã gồm cả lệnh bán"
+      }
+    },
+    {
+      "case": "FX-2",
+      "check": "after_dividend.quantity",
+      "expected": "1250.000000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "1250",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không có trạng thái sau cổ tức riêng: chỉ có số theo ngày, và ngày 11-04 đã gồm cả lệnh bán"
+      }
+    },
+    {
+      "case": "FX-2",
+      "check": "after_dividend.quantity_added",
+      "expected": "250.000000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "250",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không có trạng thái sau cổ tức riêng: chỉ có số theo ngày, và ngày 11-04 đã gồm cả lệnh bán"
+      }
+    },
+    {
+      "case": "FX-2",
+      "check": "after_sell.cash",
+      "expected": "35456250",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "35456250",
+      "api": "35456250"
+    },
+    {
+      "case": "FX-2",
+      "check": "after_sell.cost_basis",
+      "expected": "16024000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "16024000.0",
+      "api": "16024000"
+    },
+    {
+      "case": "FX-2",
+      "check": "after_sell.fee",
+      "expected": "8250",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "8250",
+      "api": "8250"
+    },
+    {
+      "case": "FX-2",
+      "check": "after_sell.gross",
+      "expected": "5500000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "5500000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả tiền gộp theo lệnh"
+      }
+    },
+    {
+      "case": "FX-2",
+      "check": "after_sell.net",
+      "expected": "5486250",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "5486250",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả tiền thuần theo lệnh"
+      }
+    },
+    {
+      "case": "FX-2",
+      "check": "after_sell.quantity",
+      "expected": "250.000000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "250",
+      "api": "250"
+    },
+    {
+      "case": "FX-2",
+      "check": "after_sell.quantity_after",
+      "expected": "1000.000000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "1000",
+      "api": "1000"
+    },
+    {
+      "case": "FX-2",
+      "check": "after_sell.realized",
+      "expected": "1480250",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "1480250.0",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API chỉ trả lãi/lỗ đã thực hiện lũy kế, không trả theo từng lệnh"
+      }
+    },
+    {
+      "case": "FX-2",
+      "check": "after_sell.released_basis",
+      "expected": "4006000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "4006000.0",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả giá vốn được giải phóng theo lệnh"
+      }
+    },
+    {
+      "case": "FX-2",
+      "check": "after_sell.tax",
+      "expected": "5500",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "5500",
+      "api": "5500"
+    },
+    {
+      "case": "FX-2",
+      "check": "final.cash",
+      "expected": "35456250",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "35456250",
+      "api": "35456250"
+    },
+    {
+      "case": "FX-2",
+      "check": "final.cost_basis.XYZ",
+      "expected": "16024000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "16024000.0",
+      "api": "16024000"
+    },
+    {
+      "case": "FX-2",
+      "check": "final.fee_total",
+      "expected": "38250",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "38250",
+      "api": "38250"
+    },
+    {
+      "case": "FX-2",
+      "check": "final.last_positions_value",
+      "expected": "22000000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "22000000",
+      "api": "22000000"
+    },
+    {
+      "case": "FX-2",
+      "check": "final.nav",
+      "expected": "57456250",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "57456250",
+      "api": "57456250"
+    },
+    {
+      "case": "FX-2",
+      "check": "final.positions_value",
+      "expected": "22000000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "22000000",
+      "api": "22000000"
+    },
+    {
+      "case": "FX-2",
+      "check": "final.quantity.XYZ",
+      "expected": "1000.000000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "1000",
+      "api": "1000"
+    },
+    {
+      "case": "FX-2",
+      "check": "final.realized_pnl",
+      "expected": "1480250",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "1480250.0",
+      "api": "1480250"
+    },
+    {
+      "case": "FX-2",
+      "check": "final.tax_total",
+      "expected": "5500",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "5500",
+      "api": "5500"
+    },
+    {
+      "case": "FX-2",
+      "check": "final.unrealized_pnl",
+      "expected": "5976000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "5976000.0",
+      "api": "5976000"
+    },
+    {
+      "case": "FX-2",
+      "check": "unit_basis_after_dividend",
+      "expected": "16024.0000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "16024",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không có trạng thái sau cổ tức riêng: chỉ có số theo ngày, và ngày 11-04 đã gồm cả lệnh bán"
+      }
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-02.nav",
+      "expected": "254000000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "254000000.00",
+      "api": "254000000"
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-02.cash_vnd",
+      "expected": "0",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "0",
+      "api": "0"
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-02.cash_usd",
+      "expected": "5000.00",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "5000.00",
+      "api": "5000.00"
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-02.price",
+      "expected": "100.0000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100",
+      "api": "100.00"
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-02.quantity",
+      "expected": "50.000000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "50",
+      "api": "50"
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-02.usd_vnd",
+      "expected": "25400.0000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "25400",
+      "api": "25400.00"
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-03.nav",
+      "expected": "271950000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "271950000.00",
+      "api": "271950000"
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-03.cash_vnd",
+      "expected": "0",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "0",
+      "api": "0"
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-03.cash_usd",
+      "expected": "5000.00",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "5000.00",
+      "api": "5000.00"
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-03.price",
+      "expected": "110.0000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "110",
+      "api": "110.00"
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-03.quantity",
+      "expected": "50.000000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "50",
+      "api": "50"
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-03.usd_vnd",
+      "expected": "25900.0000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "25900",
+      "api": "25900.00"
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-11.nav",
+      "expected": null,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": null,
+      "api": null
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-11.cash_vnd",
+      "expected": "0",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "0",
+      "api": "0"
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-11.cash_usd",
+      "expected": "5000.00",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "5000.00",
+      "api": "5000.00"
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-11.price",
+      "expected": "120.0000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "120",
+      "api": "120.00"
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-11.quantity",
+      "expected": "50.000000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "50",
+      "api": "50"
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-11.usd_vnd",
+      "expected": null,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": null,
+      "api": null
+    },
+    {
+      "case": "FX-3",
+      "check": "d2.price_gain",
+      "expected": "12950000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "12950000",
+      "api": "12950000"
+    },
+    {
+      "case": "FX-3",
+      "check": "d2.fx_gain_position",
+      "expected": "2500000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "2500000",
+      "api": "2500000"
+    },
+    {
+      "case": "FX-3",
+      "check": "d2.fx_gain_cash",
+      "expected": "2500000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "2500000.00",
+      "api": "2500000"
+    },
+    {
+      "case": "FX-3",
+      "check": "d2.unrealized_total",
+      "expected": "17950000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "17950000.00",
+      "api": "17950000"
+    },
+    {
+      "case": "FX-3",
+      "check": "d8.missing_fx",
+      "expected": [
+        {
+          "base": "USD",
+          "date": "2026-11-11",
+          "quote": "VND"
+        }
+      ],
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": [
+        {
+          "base": "USD",
+          "quote": "VND",
+          "date": "2026-11-11"
+        }
+      ],
+      "api": [
+        {
+          "base": "USD",
+          "quote": "VND",
+          "date": "2026-11-11"
+        }
+      ]
+    },
+    {
+      "case": "FX-3",
+      "check": "d8.reason",
+      "expected": "missing_fx",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "missing_fx",
+      "api": "missing_fx"
+    },
+    {
+      "case": "FX-3",
+      "check": "d8.status",
+      "expected": "missing_fx",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "missing_fx",
+      "api": "missing_fx"
+    },
+    {
+      "case": "FX-3",
+      "check": "twr_d2",
+      "expected": "0.07066929",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "0.07066929",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API chỉ trả TWR làm tròn hai chữ số (xem twr_d2_display)"
+      },
+      "engine_tho": "0.07066929133858267716535433071"
+    },
+    {
+      "case": "FX-3",
+      "check": "twr_d2_display",
+      "expected": "7.07",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "7.07",
+      "api": "7.07"
+    },
+    {
+      "case": "FX-3",
+      "check": "fx_staleness.age_5_days.age_days",
+      "expected": 5,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": 5,
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không có trường tuổi tỷ giá (age_days) trong valuation hay holdings"
+      }
+    },
+    {
+      "case": "FX-3",
+      "check": "fx_staleness.age_5_days.rate_date",
+      "expected": "2026-11-03",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-03",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không có trường ngày tỷ giá (rate_date) trong valuation hay holdings"
+      }
+    },
+    {
+      "case": "FX-3",
+      "check": "fx_staleness.age_5_days.status",
+      "expected": "ok",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "ok",
+      "api": "ok"
+    },
+    {
+      "case": "FX-3",
+      "check": "fx_staleness.age_5_days.reason",
+      "expected": null,
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": null,
+      "api": null
+    },
+    {
+      "case": "FX-3",
+      "check": "fx_staleness.age_5_days.usd_vnd",
+      "expected": "25900.0000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "25900",
+      "api": "25900.00"
+    },
+    {
+      "case": "FX-3",
+      "check": "fx_staleness.age_5_days.missing_fx",
+      "expected": [],
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": [],
+      "api": []
+    },
+    {
+      "case": "FX-3",
+      "check": "fx_staleness.age_6_days.age_days",
+      "expected": 6,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": 6,
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không có trường tuổi tỷ giá (age_days) trong valuation hay holdings"
+      }
+    },
+    {
+      "case": "FX-3",
+      "check": "fx_staleness.age_6_days.rate_date",
+      "expected": "2026-11-03",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-03",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không có trường ngày tỷ giá (rate_date) trong valuation hay holdings"
+      }
+    },
+    {
+      "case": "FX-3",
+      "check": "fx_staleness.age_6_days.status",
+      "expected": "missing_fx",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "missing_fx",
+      "api": "missing_fx"
+    },
+    {
+      "case": "FX-3",
+      "check": "fx_staleness.age_6_days.reason",
+      "expected": "missing_fx",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "missing_fx",
+      "api": "missing_fx"
+    },
+    {
+      "case": "FX-3",
+      "check": "fx_staleness.age_6_days.usd_vnd",
+      "expected": null,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": null,
+      "api": null
+    },
+    {
+      "case": "FX-3",
+      "check": "fx_staleness.age_6_days.missing_fx",
+      "expected": [
+        {
+          "base": "USD",
+          "date": "2026-11-09",
+          "quote": "VND"
+        }
+      ],
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": [
+        {
+          "base": "USD",
+          "quote": "VND",
+          "date": "2026-11-09"
+        }
+      ],
+      "api": [
+        {
+          "base": "USD",
+          "quote": "VND",
+          "date": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "case": "FX-3",
+      "check": "calendar_primary",
+      "expected": [
+        "one_exchange",
+        "multi_exchange",
+        "no_positions"
+      ],
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "chua_do",
+      "api": "chua_do",
+      "ly_do": {
+        "engine": "chưa đo trong lượt này: API có calendar=primary&primary_exchange, nhưng chưa dựng dữ liệu lịch sàn như test_tv3_t25 (D-T24-02) trong bộ này",
+        "api": "chưa đo trong lượt này: API có calendar=primary&primary_exchange, nhưng chưa dựng dữ liệu lịch sàn như test_tv3_t25 (D-T24-02) trong bộ này"
+      }
+    },
+    {
+      "case": "FX-5",
+      "check": "main.alpha_annualized",
+      "expected": "0.00504000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "0.00504000",
+      "api": "0.00504000"
+    },
+    {
+      "case": "FX-5",
+      "check": "main.beta",
+      "expected": "1.20000000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "1.20000000",
+      "api": "1.20000000"
+    },
+    {
+      "case": "FX-5",
+      "check": "main.beta_reason",
+      "expected": null,
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": null,
+      "api": null
+    },
+    {
+      "case": "FX-5",
+      "check": "main.beta_status",
+      "expected": "ok",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "ok",
+      "api": "ok"
+    },
+    {
+      "case": "FX-5",
+      "check": "main.excess_return",
+      "expected": "-0.00003996",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "-0.00003996",
+      "api": "-0.00003996"
+    },
+    {
+      "case": "FX-5",
+      "check": "main.information_ratio",
+      "expected": "0.14198591",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "0.14198591",
+      "api": "0.14198591"
+    },
+    {
+      "case": "FX-5",
+      "check": "main.information_ratio_reason",
+      "expected": null,
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": null,
+      "api": null
+    },
+    {
+      "case": "FX-5",
+      "check": "main.information_ratio_status",
+      "expected": "ok",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "ok",
+      "api": "ok"
+    },
+    {
+      "case": "FX-5",
+      "check": "main.observations",
+      "expected": 25,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": 25,
+      "api": 25
+    },
+    {
+      "case": "FX-5",
+      "check": "main.reason",
+      "expected": null,
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": null,
+      "api": null
+    },
+    {
+      "case": "FX-5",
+      "check": "main.status",
+      "expected": "ok",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "ok",
+      "api": "ok"
+    },
+    {
+      "case": "FX-5",
+      "check": "main.tracking_error_annualized",
+      "expected": "0.03549648",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "0.03549648",
+      "api": "0.03549648"
+    },
+    {
+      "case": "FX-5",
+      "check": "main.tracking_error_reason",
+      "expected": null,
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": null,
+      "api": null
+    },
+    {
+      "case": "FX-5",
+      "check": "main.tracking_error_status",
+      "expected": "ok",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "ok",
+      "api": "ok"
+    },
+    {
+      "case": "FX-5",
+      "check": "main.twr_benchmark",
+      "expected": "-0.00119934",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "-0.00119934",
+      "api": "-0.00119934"
+    },
+    {
+      "case": "FX-5",
+      "check": "main.twr_portfolio",
+      "expected": "-0.00123930",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "-0.00123930",
+      "api": "-0.00123930"
+    },
+    {
+      "case": "FX-5",
+      "check": "flat.alpha_annualized",
+      "expected": null,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": null,
+      "api": null
+    },
+    {
+      "case": "FX-5",
+      "check": "flat.beta",
+      "expected": null,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": null,
+      "api": null
+    },
+    {
+      "case": "FX-5",
+      "check": "flat.beta_reason",
+      "expected": "zero_variance",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "zero_variance",
+      "api": "zero_variance"
+    },
+    {
+      "case": "FX-5",
+      "check": "flat.beta_status",
+      "expected": "undefined",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "undefined",
+      "api": "undefined"
+    },
+    {
+      "case": "FX-5",
+      "check": "flat.excess_return",
+      "expected": "0.00000000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "0.00000000",
+      "api": "0.00000000"
+    },
+    {
+      "case": "FX-5",
+      "check": "flat.information_ratio",
+      "expected": null,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": null,
+      "api": null
+    },
+    {
+      "case": "FX-5",
+      "check": "flat.information_ratio_reason",
+      "expected": "zero_variance",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "zero_variance",
+      "api": "zero_variance"
+    },
+    {
+      "case": "FX-5",
+      "check": "flat.information_ratio_status",
+      "expected": "undefined",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "undefined",
+      "api": "undefined"
+    },
+    {
+      "case": "FX-5",
+      "check": "flat.observations",
+      "expected": 25,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": 25,
+      "api": 25
+    },
+    {
+      "case": "FX-5",
+      "check": "flat.reason",
+      "expected": null,
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": null,
+      "api": null
+    },
+    {
+      "case": "FX-5",
+      "check": "flat.status",
+      "expected": "ok",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "ok",
+      "api": "ok"
+    },
+    {
+      "case": "FX-5",
+      "check": "flat.tracking_error_annualized",
+      "expected": "0.00000000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "0.00000000",
+      "api": "0.00000000"
+    },
+    {
+      "case": "FX-5",
+      "check": "flat.tracking_error_reason",
+      "expected": null,
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": null,
+      "api": null
+    },
+    {
+      "case": "FX-5",
+      "check": "flat.tracking_error_status",
+      "expected": "ok",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "ok",
+      "api": "ok"
+    },
+    {
+      "case": "FX-5",
+      "check": "short.alpha_annualized",
+      "expected": null,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": null,
+      "api": null
+    },
+    {
+      "case": "FX-5",
+      "check": "short.beta",
+      "expected": null,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": null,
+      "api": null
+    },
+    {
+      "case": "FX-5",
+      "check": "short.beta_reason",
+      "expected": "insufficient_observations",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "insufficient_observations",
+      "api": "insufficient_observations"
+    },
+    {
+      "case": "FX-5",
+      "check": "short.beta_status",
+      "expected": "insufficient_data",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "insufficient_data",
+      "api": "insufficient_data"
+    },
+    {
+      "case": "FX-5",
+      "check": "short.excess_return",
+      "expected": null,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": null,
+      "api": null
+    },
+    {
+      "case": "FX-5",
+      "check": "short.information_ratio",
+      "expected": null,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": null,
+      "api": null
+    },
+    {
+      "case": "FX-5",
+      "check": "short.information_ratio_reason",
+      "expected": "insufficient_observations",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "insufficient_observations",
+      "api": "insufficient_observations"
+    },
+    {
+      "case": "FX-5",
+      "check": "short.information_ratio_status",
+      "expected": "insufficient_data",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "insufficient_data",
+      "api": "insufficient_data"
+    },
+    {
+      "case": "FX-5",
+      "check": "short.observations",
+      "expected": 19,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": 19,
+      "api": 19
+    },
+    {
+      "case": "FX-5",
+      "check": "short.reason",
+      "expected": "insufficient_observations",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "insufficient_observations",
+      "api": "insufficient_observations"
+    },
+    {
+      "case": "FX-5",
+      "check": "short.status",
+      "expected": "insufficient_data",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "insufficient_data",
+      "api": "insufficient_data"
+    },
+    {
+      "case": "FX-5",
+      "check": "short.tracking_error_annualized",
+      "expected": null,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": null,
+      "api": null
+    },
+    {
+      "case": "FX-5",
+      "check": "short.tracking_error_reason",
+      "expected": "insufficient_observations",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "insufficient_observations",
+      "api": "insufficient_observations"
+    },
+    {
+      "case": "FX-5",
+      "check": "short.tracking_error_status",
+      "expected": "insufficient_data",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "insufficient_data",
+      "api": "insufficient_data"
+    },
+    {
+      "case": "FX-6",
+      "check": "A.A1.status",
+      "expected": "filled",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "filled",
+      "api": "rejected"
+    },
+    {
+      "case": "FX-6",
+      "check": "A.A1.fill_session",
+      "expected": "2026-11-02",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-02",
+      "api": null
+    },
+    {
+      "case": "FX-6",
+      "check": "A.A1.fill_price",
+      "expected": "10000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "10000",
+      "api": null
+    },
+    {
+      "case": "FX-6",
+      "check": "A.A1.fee",
+      "expected": "1500",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "1500.0000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "lỗi khi đo: KeyError: None"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "A.A1.tax",
+      "expected": "0",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "0",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "lỗi khi đo: KeyError: None"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "A.A2.status",
+      "expected": "rejected",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "rejected",
+      "api": "rejected"
+    },
+    {
+      "case": "FX-6",
+      "check": "A.A2.reason",
+      "expected": "insufficient_cash",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "insufficient_cash",
+      "api": "insufficient_cash"
+    },
+    {
+      "case": "FX-6",
+      "check": "A.A3.status",
+      "expected": "filled",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "filled",
+      "api": "rejected"
+    },
+    {
+      "case": "FX-6",
+      "check": "A.A3.fill_session",
+      "expected": "2026-11-06",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-06",
+      "api": null
+    },
+    {
+      "case": "FX-6",
+      "check": "A.A3.fill_price",
+      "expected": "10400",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "10400",
+      "api": null
+    },
+    {
+      "case": "FX-6",
+      "check": "A.A3.fee",
+      "expected": "1560",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "1560.0000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "lỗi khi đo: KeyError: None"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "A.A3.tax",
+      "expected": "1040",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "1040.000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "lỗi khi đo: KeyError: None"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "A.A4.status",
+      "expected": "filled",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "filled",
+      "api": "filled"
+    },
+    {
+      "case": "FX-6",
+      "check": "A.A4.fill_session",
+      "expected": "2026-11-10",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-10",
+      "api": "2026-11-10"
+    },
+    {
+      "case": "FX-6",
+      "check": "A.A4.fill_price",
+      "expected": "10600",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "10600",
+      "api": "10600"
+    },
+    {
+      "case": "FX-6",
+      "check": "A.A4.fee",
+      "expected": "1590",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "1590.0000",
+      "api": "1590"
+    },
+    {
+      "case": "FX-6",
+      "check": "A.A4.tax",
+      "expected": "0",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "0",
+      "api": "0"
+    },
+    {
+      "case": "FX-6",
+      "check": "A.filled_count",
+      "expected": 3,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": 3,
+      "api": 1
+    },
+    {
+      "case": "FX-6",
+      "check": "A.navs.2026-11-02",
+      "expected": "99998500",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "99998500.0000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "A.navs.2026-11-03",
+      "expected": "100008500",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100008500.0000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "A.navs.2026-11-04",
+      "expected": "100018500",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100018500.0000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "A.navs.2026-11-05",
+      "expected": "100028500",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100028500.0000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "A.navs.2026-11-06",
+      "expected": "100035900",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100035900.0000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "A.navs.2026-11-09",
+      "expected": "100035900",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100035900.0000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "A.navs.2026-11-10",
+      "expected": "100034310",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100034310.0000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "A.navs.2026-11-11",
+      "expected": "100044310",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100044310.0000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "A.navs.2026-11-12",
+      "expected": "100054310",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100054310.0000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "A.navs.2026-11-13",
+      "expected": "100064310",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100064310.0000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "A.twr",
+      "expected": "0.00065811",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "0.00065811",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "A.mdd",
+      "expected": "0.00001589",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "0.00001589",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "A.twr_display",
+      "expected": "0.07",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "0.07",
+      "api": "0.03"
+    },
+    {
+      "case": "FX-6",
+      "check": "A.mdd_display",
+      "expected": "0.00",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "0.00",
+      "api": "0.00"
+    },
+    {
+      "case": "FX-6",
+      "check": "B.B1.status",
+      "expected": "filled",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "filled",
+      "api": "filled"
+    },
+    {
+      "case": "FX-6",
+      "check": "B.B1.fill_session",
+      "expected": "2026-11-03",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-03",
+      "api": "2026-11-03"
+    },
+    {
+      "case": "FX-6",
+      "check": "B.B1.fill_price",
+      "expected": "10100",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "10100",
+      "api": "10100"
+    },
+    {
+      "case": "FX-6",
+      "check": "B.B1.fee",
+      "expected": "3030",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "3030.0000",
+      "api": "3030"
+    },
+    {
+      "case": "FX-6",
+      "check": "B.B1.tax",
+      "expected": "0",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "0",
+      "api": "0"
+    },
+    {
+      "case": "FX-6",
+      "check": "B.B2.status",
+      "expected": "rejected",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "rejected",
+      "api": "rejected"
+    },
+    {
+      "case": "FX-6",
+      "check": "B.B2.reason",
+      "expected": "invalid_lot_size",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "invalid_lot_size",
+      "api": "invalid_lot_size"
+    },
+    {
+      "case": "FX-6",
+      "check": "B.B3.status",
+      "expected": "filled",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "filled",
+      "api": "filled"
+    },
+    {
+      "case": "FX-6",
+      "check": "B.B3.fill_session",
+      "expected": "2026-11-10",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-10",
+      "api": "2026-11-10"
+    },
+    {
+      "case": "FX-6",
+      "check": "B.B3.fill_price",
+      "expected": "10600",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "10600",
+      "api": "10600"
+    },
+    {
+      "case": "FX-6",
+      "check": "B.B3.fee",
+      "expected": "1590",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "1590.0000",
+      "api": "1590"
+    },
+    {
+      "case": "FX-6",
+      "check": "B.B3.tax",
+      "expected": "1060",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "1060.000",
+      "api": "1060"
+    },
+    {
+      "case": "FX-6",
+      "check": "B.B4.status",
+      "expected": "filled",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "filled",
+      "api": "filled"
+    },
+    {
+      "case": "FX-6",
+      "check": "B.B4.fill_session",
+      "expected": "2026-11-13",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-13",
+      "api": "2026-11-13"
+    },
+    {
+      "case": "FX-6",
+      "check": "B.B4.fill_price",
+      "expected": "10900",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "10900",
+      "api": "10900"
+    },
+    {
+      "case": "FX-6",
+      "check": "B.B4.fee",
+      "expected": "1635",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "1635.0000",
+      "api": "1635"
+    },
+    {
+      "case": "FX-6",
+      "check": "B.B4.tax",
+      "expected": "1090",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "1090.000",
+      "api": "1090"
+    },
+    {
+      "case": "FX-6",
+      "check": "B.filled_count",
+      "expected": 3,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": 3,
+      "api": 3
+    },
+    {
+      "case": "FX-6",
+      "check": "B.navs.2026-11-02",
+      "expected": "100000000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100000000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "B.navs.2026-11-03",
+      "expected": "99996970",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "99996970.0000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "B.navs.2026-11-04",
+      "expected": "100016970",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100016970.0000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "B.navs.2026-11-05",
+      "expected": "100036970",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100036970.0000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "B.navs.2026-11-06",
+      "expected": "100056970",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100056970.0000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "B.navs.2026-11-09",
+      "expected": "100076970",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100076970.0000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "B.navs.2026-11-10",
+      "expected": "100094320",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100094320.0000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "B.navs.2026-11-11",
+      "expected": "100104320",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100104320.0000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "B.navs.2026-11-12",
+      "expected": "100114320",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100114320.0000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "B.navs.2026-11-13",
+      "expected": "100121595",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100121595.0000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "B.twr",
+      "expected": "0.00121595",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "0.00121595",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "B.mdd",
+      "expected": "0.00003030",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "0.00003030",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "B.twr_display",
+      "expected": "0.12",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "0.12",
+      "api": "0.12"
+    },
+    {
+      "case": "FX-6",
+      "check": "B.mdd_display",
+      "expected": "0.00",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "0.00",
+      "api": "0.00"
+    },
+    {
+      "case": "FX-6",
+      "check": "C.C1.status",
+      "expected": "filled",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "filled",
+      "api": "filled"
+    },
+    {
+      "case": "FX-6",
+      "check": "C.C1.fill_session",
+      "expected": "2026-11-04",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-04",
+      "api": "2026-11-04"
+    },
+    {
+      "case": "FX-6",
+      "check": "C.C1.fill_price",
+      "expected": "10200",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "10200",
+      "api": "10200"
+    },
+    {
+      "case": "FX-6",
+      "check": "C.C1.fee",
+      "expected": "1530",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "1530.0000",
+      "api": "1530"
+    },
+    {
+      "case": "FX-6",
+      "check": "C.C1.tax",
+      "expected": "0",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "0",
+      "api": "0"
+    },
+    {
+      "case": "FX-6",
+      "check": "C.C2.status",
+      "expected": "filled",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "filled",
+      "api": "filled"
+    },
+    {
+      "case": "FX-6",
+      "check": "C.C2.fill_session",
+      "expected": "2026-11-10",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-10",
+      "api": "2026-11-10"
+    },
+    {
+      "case": "FX-6",
+      "check": "C.C2.fill_price",
+      "expected": "10600",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "10600",
+      "api": "10600"
+    },
+    {
+      "case": "FX-6",
+      "check": "C.C2.fee",
+      "expected": "1590",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "1590.0000",
+      "api": "1590"
+    },
+    {
+      "case": "FX-6",
+      "check": "C.C2.tax",
+      "expected": "0",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "0",
+      "api": "0"
+    },
+    {
+      "case": "FX-6",
+      "check": "C.C3.status",
+      "expected": "filled",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "filled",
+      "api": "filled"
+    },
+    {
+      "case": "FX-6",
+      "check": "C.C3.fill_session",
+      "expected": "2026-11-11",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-11",
+      "api": "2026-11-11"
+    },
+    {
+      "case": "FX-6",
+      "check": "C.C3.fill_price",
+      "expected": "10700",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "10700",
+      "api": "10700"
+    },
+    {
+      "case": "FX-6",
+      "check": "C.C3.fee",
+      "expected": "1605",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "1605.0000",
+      "api": "1605"
+    },
+    {
+      "case": "FX-6",
+      "check": "C.C3.tax",
+      "expected": "1070",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "1070.000",
+      "api": "1070"
+    },
+    {
+      "case": "FX-6",
+      "check": "C.C4.status",
+      "expected": "filled",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "filled",
+      "api": "filled"
+    },
+    {
+      "case": "FX-6",
+      "check": "C.C4.fill_session",
+      "expected": "2026-11-13",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-13",
+      "api": "2026-11-13"
+    },
+    {
+      "case": "FX-6",
+      "check": "C.C4.fill_price",
+      "expected": "10900",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "10900",
+      "api": "10900"
+    },
+    {
+      "case": "FX-6",
+      "check": "C.C4.fee",
+      "expected": "1635",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "1635.0000",
+      "api": "1635"
+    },
+    {
+      "case": "FX-6",
+      "check": "C.C4.tax",
+      "expected": "1090",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "1090.000",
+      "api": "1090"
+    },
+    {
+      "case": "FX-6",
+      "check": "C.filled_count",
+      "expected": 4,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": 4,
+      "api": 4
+    },
+    {
+      "case": "FX-6",
+      "check": "C.navs.2026-11-02",
+      "expected": "100000000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100000000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "C.navs.2026-11-03",
+      "expected": "100000000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100000000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "C.navs.2026-11-04",
+      "expected": "99998470",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "99998470.0000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "C.navs.2026-11-05",
+      "expected": "100008470",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100008470.0000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "C.navs.2026-11-06",
+      "expected": "100018470",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100018470.0000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "C.navs.2026-11-09",
+      "expected": "100028470",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100028470.0000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "C.navs.2026-11-10",
+      "expected": "100036880",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100036880.0000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "C.navs.2026-11-11",
+      "expected": "100054205",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100054205.0000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "C.navs.2026-11-12",
+      "expected": "100064205",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100064205.0000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "C.navs.2026-11-13",
+      "expected": "100071480",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100071480.0000",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "C.twr",
+      "expected": "0.00071480",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "0.00071480",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "C.mdd",
+      "expected": "0.00001530",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "0.00001530",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API không trả NAV theo phiên; bảng xếp hạng chỉ có twr/mdd dạng phần trăm làm tròn 2 chữ số"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "C.twr_display",
+      "expected": "0.07",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "0.07",
+      "api": "0.07"
+    },
+    {
+      "case": "FX-6",
+      "check": "C.mdd_display",
+      "expected": "0.00",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "0.00",
+      "api": "0.00"
+    },
+    {
+      "case": "FX-6",
+      "check": "ranking",
+      "expected": [
+        "B",
+        "C",
+        "A"
+      ],
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": [
+        "B",
+        "C",
+        "A"
+      ],
+      "api": [
+        "B",
+        "C",
+        "A"
+      ]
+    },
+    {
+      "case": "FX-6",
+      "check": "ranking_rank_positions",
+      "expected": [
+        1,
+        2,
+        3
+      ],
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": [
+        1,
+        2,
+        3
+      ],
+      "api": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "case": "FX-6",
+      "check": "ranking_main_excludes_boundary",
+      "expected": [
+        "B",
+        "C",
+        "A"
+      ],
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": [
+        "B",
+        "C",
+        "A"
+      ],
+      "api": [
+        "B",
+        "C",
+        "A"
+      ]
+    },
+    {
+      "case": "FX-6",
+      "check": "boundary_group_names",
+      "expected": [
+        "A"
+      ],
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "chua_do",
+      "api": [
+        "A"
+      ],
+      "ly_do": {
+        "engine": "engine: nhóm mốc cutoff là khái niệm của DB (nhóm và thành viên); engine thuần không có"
+      }
+    },
+    {
+      "case": "FX-6",
+      "check": "boundary.at_14_44.status",
+      "expected": "filled",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "filled",
+      "api": "filled"
+    },
+    {
+      "case": "FX-6",
+      "check": "boundary.at_14_44.fill_session",
+      "expected": "2026-11-03",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-03",
+      "api": "2026-11-03"
+    },
+    {
+      "case": "FX-6",
+      "check": "boundary.at_14_44.fill_price",
+      "expected": "10100",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "10100",
+      "api": "10100"
+    },
+    {
+      "case": "FX-6",
+      "check": "boundary.at_14_44.rule",
+      "expected": "current_session",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "current_session",
+      "api": "current_session"
+    },
+    {
+      "case": "FX-6",
+      "check": "boundary.at_14_45.status",
+      "expected": "filled",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "filled",
+      "api": "filled"
+    },
+    {
+      "case": "FX-6",
+      "check": "boundary.at_14_45.fill_session",
+      "expected": "2026-11-04",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-04",
+      "api": "2026-11-04"
+    },
+    {
+      "case": "FX-6",
+      "check": "boundary.at_14_45.fill_price",
+      "expected": "10200",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "10200",
+      "api": "10200"
+    },
+    {
+      "case": "FX-6",
+      "check": "boundary.at_14_45.rule",
+      "expected": "next_session",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "next_session",
+      "api": "next_session"
+    },
+    {
+      "case": "FX-6",
+      "check": "boundary.at_14_46.status",
+      "expected": "filled",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "filled",
+      "api": "filled"
+    },
+    {
+      "case": "FX-6",
+      "check": "boundary.at_14_46.fill_session",
+      "expected": "2026-11-04",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-04",
+      "api": "2026-11-04"
+    },
+    {
+      "case": "FX-6",
+      "check": "boundary.at_14_46.fill_price",
+      "expected": "10200",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "10200",
+      "api": "10200"
+    },
+    {
+      "case": "FX-6",
+      "check": "boundary.at_14_46.rule",
+      "expected": "next_session",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "next_session",
+      "api": "next_session"
+    },
+    {
+      "case": "FX-7",
+      "check": "events.count",
+      "expected": 19,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": 19,
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "tong.fired",
+      "expected": 9,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": 9,
+      "api": 9
+    },
+    {
+      "case": "FX-7",
+      "check": "tong.suppressed",
+      "expected": 2,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": 2,
+      "api": 2
+    },
+    {
+      "case": "FX-7",
+      "check": "tong.suppressed_reasons",
+      "expected": {
+        "duplicate_dedupe_key": 1,
+        "cooldown": 1
+      },
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": {
+        "duplicate_dedupe_key": 1,
+        "cooldown": 1
+      },
+      "api": {
+        "duplicate_dedupe_key": 1,
+        "cooldown": 1
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[0].rule_id",
+      "expected": "W-EQ",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "W-EQ",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[0].date",
+      "expected": "2026-11-02",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-02",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[0].status",
+      "expected": "not_fired",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "not_fired",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[0].value",
+      "expected": "20.00",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "20.00",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[0].reason",
+      "expected": "condition_false",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "condition_false",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[1].rule_id",
+      "expected": "W-UNDER",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "W-UNDER",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[1].date",
+      "expected": "2026-11-02",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-02",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[1].status",
+      "expected": "not_fired",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "not_fired",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[1].value",
+      "expected": "19.99",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "19.99",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[1].reason",
+      "expected": "condition_false",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "condition_false",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[2].rule_id",
+      "expected": "W-OVER",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "W-OVER",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[2].date",
+      "expected": "2026-11-02",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-02",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[2].status",
+      "expected": "fired",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "fired",
+      "api": "fired"
+    },
+    {
+      "case": "FX-7",
+      "check": "events[2].value",
+      "expected": "20.01",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "20.01",
+      "api": "20.01000000"
+    },
+    {
+      "case": "FX-7",
+      "check": "events[2].reason",
+      "expected": null,
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": null,
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[3].rule_id",
+      "expected": "DD-EQ",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "DD-EQ",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[3].date",
+      "expected": "2026-11-02",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-02",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[3].status",
+      "expected": "fired",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "fired",
+      "api": "fired"
+    },
+    {
+      "case": "FX-7",
+      "check": "events[3].value",
+      "expected": "5.00",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "5.00",
+      "api": "5.00000000"
+    },
+    {
+      "case": "FX-7",
+      "check": "events[3].reason",
+      "expected": null,
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": null,
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[4].rule_id",
+      "expected": "DD-UNDER",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "DD-UNDER",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[4].date",
+      "expected": "2026-11-02",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-02",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[4].status",
+      "expected": "not_fired",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "not_fired",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[4].value",
+      "expected": "4.99",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "4.99",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[4].reason",
+      "expected": "condition_false",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "condition_false",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[5].rule_id",
+      "expected": "DD-OVER",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "DD-OVER",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[5].date",
+      "expected": "2026-11-02",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-02",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[5].status",
+      "expected": "fired",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "fired",
+      "api": "fired"
+    },
+    {
+      "case": "FX-7",
+      "check": "events[5].value",
+      "expected": "5.01",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "5.01",
+      "api": "5.01000000"
+    },
+    {
+      "case": "FX-7",
+      "check": "events[5].reason",
+      "expected": null,
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": null,
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[6].rule_id",
+      "expected": "P-EQ",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "P-EQ",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[6].date",
+      "expected": "2026-11-02",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-02",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[6].status",
+      "expected": "fired",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "fired",
+      "api": "fired"
+    },
+    {
+      "case": "FX-7",
+      "check": "events[6].value",
+      "expected": "3.00",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "3.00",
+      "api": "3.00000000"
+    },
+    {
+      "case": "FX-7",
+      "check": "events[6].reason",
+      "expected": null,
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": null,
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[7].rule_id",
+      "expected": "P-UNDER",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "P-UNDER",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[7].date",
+      "expected": "2026-11-02",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-02",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[7].status",
+      "expected": "not_fired",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "not_fired",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[7].value",
+      "expected": "2.99",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "2.99",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[7].reason",
+      "expected": "condition_false",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "condition_false",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[8].rule_id",
+      "expected": "P-OVER",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "P-OVER",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[8].date",
+      "expected": "2026-11-02",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-02",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[8].status",
+      "expected": "fired",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "fired",
+      "api": "fired"
+    },
+    {
+      "case": "FX-7",
+      "check": "events[8].value",
+      "expected": "-3.01",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "-3.01",
+      "api": "-3.01000000"
+    },
+    {
+      "case": "FX-7",
+      "check": "events[8].reason",
+      "expected": null,
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": null,
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[9].rule_id",
+      "expected": "M-NO",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "M-NO",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[9].date",
+      "expected": "2026-11-02",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-02",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[9].status",
+      "expected": "not_fired",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "not_fired",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[9].value",
+      "expected": "false",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "false",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[9].reason",
+      "expected": "condition_false",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "condition_false",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[10].rule_id",
+      "expected": "M-NO2",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "M-NO2",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[10].date",
+      "expected": "2026-11-02",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-02",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[10].status",
+      "expected": "not_fired",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "not_fired",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[10].value",
+      "expected": "false",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "false",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[10].reason",
+      "expected": "condition_false",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "condition_false",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[11].rule_id",
+      "expected": "M-YES",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "M-YES",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[11].date",
+      "expected": "2026-11-02",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-02",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[11].status",
+      "expected": "fired",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "fired",
+      "api": "fired"
+    },
+    {
+      "case": "FX-7",
+      "check": "events[11].value",
+      "expected": "true",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "true",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "observed_value chỉ lưu số; giá trị văn bản hoặc bool không được ghi ở DB (không đối chiếu được)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[11].reason",
+      "expected": null,
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": null,
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[12].rule_id",
+      "expected": "S-OK",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "S-OK",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[12].date",
+      "expected": "2026-11-02",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-02",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[12].status",
+      "expected": "not_fired",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "not_fired",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[12].value",
+      "expected": "success",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "success",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[12].reason",
+      "expected": "condition_false",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "condition_false",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[13].rule_id",
+      "expected": "S-PART",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "S-PART",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[13].date",
+      "expected": "2026-11-02",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-02",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[13].status",
+      "expected": "fired",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "fired",
+      "api": "fired"
+    },
+    {
+      "case": "FX-7",
+      "check": "events[13].value",
+      "expected": "partial",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "partial",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "observed_value chỉ lưu số; giá trị văn bản hoặc bool không được ghi ở DB (không đối chiếu được)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[13].reason",
+      "expected": null,
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": null,
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[14].rule_id",
+      "expected": "S-FAIL",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "S-FAIL",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[14].date",
+      "expected": "2026-11-02",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-02",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[14].status",
+      "expected": "fired",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "fired",
+      "api": "fired"
+    },
+    {
+      "case": "FX-7",
+      "check": "events[14].value",
+      "expected": "failed",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "failed",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "observed_value chỉ lưu số; giá trị văn bản hoặc bool không được ghi ở DB (không đối chiếu được)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[14].reason",
+      "expected": null,
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": null,
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[15].rule_id",
+      "expected": "W-OVER",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "W-OVER",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[15].date",
+      "expected": "2026-11-02",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-02",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[15].status",
+      "expected": "suppressed",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "suppressed",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[15].value",
+      "expected": "20.01",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "20.01",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[15].reason",
+      "expected": "duplicate_dedupe_key",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "duplicate_dedupe_key",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[16].rule_id",
+      "expected": "W-OVER",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "W-OVER",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[16].date",
+      "expected": "2026-11-03",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-03",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[16].status",
+      "expected": "suppressed",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "suppressed",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[16].value",
+      "expected": "20.02",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "20.02",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[16].reason",
+      "expected": "cooldown",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "cooldown",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[17].rule_id",
+      "expected": "W-OVER",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "W-OVER",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[17].date",
+      "expected": "2026-11-03",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-03",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[17].status",
+      "expected": "not_fired",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "not_fired",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[17].value",
+      "expected": "19.00",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "19.00",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[17].reason",
+      "expected": "condition_false",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "condition_false",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[18].rule_id",
+      "expected": "W-OVER",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "W-OVER",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[18].date",
+      "expected": "2026-11-04",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "2026-11-04",
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-7",
+      "check": "events[18].status",
+      "expected": "fired",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "fired",
+      "api": "fired"
+    },
+    {
+      "case": "FX-7",
+      "check": "events[18].value",
+      "expected": "20.02",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "20.02",
+      "api": "20.02000000"
+    },
+    {
+      "case": "FX-7",
+      "check": "events[18].reason",
+      "expected": null,
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": null,
+      "api": "chua_do",
+      "ly_do": {
+        "api": "API/DB không lưu sự kiện bị chặn hoặc không kích hoạt theo từng dòng; chỉ có số đếm theo lý do (tong.suppressed_reasons)"
+      }
+    },
+    {
+      "case": "FX-4",
+      "check": "preview.rows_total",
+      "expected": 30,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": 30,
+      "api": 30
+    },
+    {
+      "case": "FX-4",
+      "check": "preview.rows_ok",
+      "expected": 25,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "chua_do",
+      "api": 25,
+      "ly_do": {
+        "engine": "engine: kiểm nghiệp vụ (lịch phiên, tài sản, số dư) nằm trong services.imports._validate và cần DB; engine parse (parse_csv) chỉ đo được rows_total và lỗi trùng mã"
+      }
+    },
+    {
+      "case": "FX-4",
+      "check": "preview.rows_error",
+      "expected": 5,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "chua_do",
+      "api": 5,
+      "ly_do": {
+        "engine": "engine: kiểm nghiệp vụ (lịch phiên, tài sản, số dư) nằm trong services.imports._validate và cần DB; engine parse (parse_csv) chỉ đo được rows_total và lỗi trùng mã"
+      }
+    },
+    {
+      "case": "FX-4",
+      "check": "errors[0].row",
+      "expected": 26,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "chua_do",
+      "api": 26,
+      "ly_do": {
+        "engine": "engine: kiểm nghiệp vụ (lịch phiên, tài sản, số dư) nằm trong services.imports._validate và cần DB; engine parse (parse_csv) chỉ đo được rows_total và lỗi trùng mã"
+      }
+    },
+    {
+      "case": "FX-4",
+      "check": "errors[0].code",
+      "expected": "non_trading_session",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "chua_do",
+      "api": "non_trading_session",
+      "ly_do": {
+        "engine": "engine: kiểm nghiệp vụ (lịch phiên, tài sản, số dư) nằm trong services.imports._validate và cần DB; engine parse (parse_csv) chỉ đo được rows_total và lỗi trùng mã"
+      }
+    },
+    {
+      "case": "FX-4",
+      "check": "errors[0].external_id",
+      "expected": "E026",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "chua_do",
+      "api": "E026",
+      "ly_do": {
+        "engine": "engine: kiểm nghiệp vụ (lịch phiên, tài sản, số dư) nằm trong services.imports._validate và cần DB; engine parse (parse_csv) chỉ đo được rows_total và lỗi trùng mã"
+      }
+    },
+    {
+      "case": "FX-4",
+      "check": "errors[1].row",
+      "expected": 27,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "chua_do",
+      "api": 27,
+      "ly_do": {
+        "engine": "engine: kiểm nghiệp vụ (lịch phiên, tài sản, số dư) nằm trong services.imports._validate và cần DB; engine parse (parse_csv) chỉ đo được rows_total và lỗi trùng mã"
+      }
+    },
+    {
+      "case": "FX-4",
+      "check": "errors[1].code",
+      "expected": "unknown_symbol",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "chua_do",
+      "api": "unknown_symbol",
+      "ly_do": {
+        "engine": "engine: kiểm nghiệp vụ (lịch phiên, tài sản, số dư) nằm trong services.imports._validate và cần DB; engine parse (parse_csv) chỉ đo được rows_total và lỗi trùng mã"
+      }
+    },
+    {
+      "case": "FX-4",
+      "check": "errors[1].external_id",
+      "expected": "E027",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "chua_do",
+      "api": "E027",
+      "ly_do": {
+        "engine": "engine: kiểm nghiệp vụ (lịch phiên, tài sản, số dư) nằm trong services.imports._validate và cần DB; engine parse (parse_csv) chỉ đo được rows_total và lỗi trùng mã"
+      }
+    },
+    {
+      "case": "FX-4",
+      "check": "errors[2].row",
+      "expected": 28,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "chua_do",
+      "api": 28,
+      "ly_do": {
+        "engine": "engine: kiểm nghiệp vụ (lịch phiên, tài sản, số dư) nằm trong services.imports._validate và cần DB; engine parse (parse_csv) chỉ đo được rows_total và lỗi trùng mã"
+      }
+    },
+    {
+      "case": "FX-4",
+      "check": "errors[2].code",
+      "expected": "insufficient_quantity",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "chua_do",
+      "api": "insufficient_quantity",
+      "ly_do": {
+        "engine": "engine: kiểm nghiệp vụ (lịch phiên, tài sản, số dư) nằm trong services.imports._validate và cần DB; engine parse (parse_csv) chỉ đo được rows_total và lỗi trùng mã"
+      }
+    },
+    {
+      "case": "FX-4",
+      "check": "errors[2].external_id",
+      "expected": "E028",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "chua_do",
+      "api": "E028",
+      "ly_do": {
+        "engine": "engine: kiểm nghiệp vụ (lịch phiên, tài sản, số dư) nằm trong services.imports._validate và cần DB; engine parse (parse_csv) chỉ đo được rows_total và lỗi trùng mã"
+      }
+    },
+    {
+      "case": "FX-4",
+      "check": "errors[3].row",
+      "expected": 29,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": 29,
+      "api": 29
+    },
+    {
+      "case": "FX-4",
+      "check": "errors[3].code",
+      "expected": "invalid_quantity",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "invalid_quantity",
+      "api": "invalid_quantity"
+    },
+    {
+      "case": "FX-4",
+      "check": "errors[3].external_id",
+      "expected": "E029",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "E029",
+      "api": "E029"
+    },
+    {
+      "case": "FX-4",
+      "check": "errors[4].row",
+      "expected": 30,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": 30,
+      "api": 30
+    },
+    {
+      "case": "FX-4",
+      "check": "errors[4].code",
+      "expected": "duplicate_external_id",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "duplicate_external_id",
+      "api": "duplicate_external_id"
+    },
+    {
+      "case": "FX-4",
+      "check": "errors[4].external_id",
+      "expected": "D001",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "D001",
+      "api": "D001"
+    },
+    {
+      "case": "FX-4",
+      "check": "valid_sample[0].line",
+      "expected": 1,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": 1,
+      "api": 1
+    },
+    {
+      "case": "FX-4",
+      "check": "valid_sample[0].type",
+      "expected": "deposit",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "deposit",
+      "api": "deposit"
+    },
+    {
+      "case": "FX-4",
+      "check": "valid_sample[0].external_id",
+      "expected": "D001",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "D001",
+      "api": "D001"
+    },
+    {
+      "case": "FX-4",
+      "check": "valid_sample[0].cash",
+      "expected": "500000000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "chua_do",
+      "api": "chua_do",
+      "ly_do": {
+        "engine": "engine: kiểm nghiệp vụ (lịch phiên, tài sản, số dư) nằm trong services.imports._validate và cần DB; engine parse (parse_csv) chỉ đo được rows_total và lỗi trùng mã",
+        "api": "API không trả số dư lũy kế theo từng dòng sao kê (mẫu chỉ có dòng đã chuẩn hóa)"
+      }
+    },
+    {
+      "case": "FX-4",
+      "check": "valid_sample[1].line",
+      "expected": 2,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": 2,
+      "api": 2
+    },
+    {
+      "case": "FX-4",
+      "check": "valid_sample[1].type",
+      "expected": "buy",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "buy",
+      "api": "buy"
+    },
+    {
+      "case": "FX-4",
+      "check": "valid_sample[1].external_id",
+      "expected": "B001",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "B001",
+      "api": "B001"
+    },
+    {
+      "case": "FX-4",
+      "check": "valid_sample[1].cash",
+      "expected": "498988485",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "chua_do",
+      "api": "chua_do",
+      "ly_do": {
+        "engine": "engine: kiểm nghiệp vụ (lịch phiên, tài sản, số dư) nằm trong services.imports._validate và cần DB; engine parse (parse_csv) chỉ đo được rows_total và lỗi trùng mã",
+        "api": "API không trả số dư lũy kế theo từng dòng sao kê (mẫu chỉ có dòng đã chuẩn hóa)"
+      }
+    },
+    {
+      "case": "FX-4",
+      "check": "valid_sample[1].quantity",
+      "expected": "100.000000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100",
+      "api": "100"
+    },
+    {
+      "case": "FX-4",
+      "check": "valid_sample[2].line",
+      "expected": 3,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": 3,
+      "api": 3
+    },
+    {
+      "case": "FX-4",
+      "check": "valid_sample[2].type",
+      "expected": "sell",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "sell",
+      "api": "sell"
+    },
+    {
+      "case": "FX-4",
+      "check": "valid_sample[2].external_id",
+      "expected": "S001",
+      "numeric": false,
+      "ui": "cho TV1",
+      "engine": "S001",
+      "api": "S001"
+    },
+    {
+      "case": "FX-4",
+      "check": "valid_sample[2].cash",
+      "expected": "500005935",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "chua_do",
+      "api": "chua_do",
+      "ly_do": {
+        "engine": "engine: kiểm nghiệp vụ (lịch phiên, tài sản, số dư) nằm trong services.imports._validate và cần DB; engine parse (parse_csv) chỉ đo được rows_total và lỗi trùng mã",
+        "api": "API không trả số dư lũy kế theo từng dòng sao kê (mẫu chỉ có dòng đã chuẩn hóa)"
+      }
+    },
+    {
+      "case": "FX-4",
+      "check": "valid_sample[2].quantity",
+      "expected": "0.000000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "100",
+      "api": "100"
+    },
+    {
+      "case": "FX-4",
+      "check": "commit.final_cash",
+      "expected": "500068580",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "chua_do",
+      "api": "500068580",
+      "ly_do": {
+        "engine": "engine: kiểm nghiệp vụ (lịch phiên, tài sản, số dư) nằm trong services.imports._validate và cần DB; engine parse (parse_csv) chỉ đo được rows_total và lỗi trùng mã"
+      }
+    },
+    {
+      "case": "FX-4",
+      "check": "commit.errors_count",
+      "expected": 5,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "chua_do",
+      "api": 5,
+      "ly_do": {
+        "engine": "engine: kiểm nghiệp vụ (lịch phiên, tài sản, số dư) nằm trong services.imports._validate và cần DB; engine parse (parse_csv) chỉ đo được rows_total và lỗi trùng mã"
+      }
+    },
+    {
+      "case": "FX-4",
+      "check": "reimport.reimport_new",
+      "expected": 0,
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "chua_do",
+      "api": 0,
+      "ly_do": {
+        "engine": "engine: nhập lại cần lô đã ghi và khóa idempotency trong DB"
+      }
+    },
+    {
+      "case": "FX-4",
+      "check": "final_quantity.ABC",
+      "expected": "0.000000",
+      "numeric": true,
+      "ui": "cho TV1",
+      "engine": "chua_do",
+      "api": "0",
+      "ly_do": {
+        "engine": "engine: số dư vị thế sau ghi cần sổ đã ghi trong DB"
+      }
+    }
+  ]
+}
