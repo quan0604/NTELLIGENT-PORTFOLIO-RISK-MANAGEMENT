@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { EmptyState, Skeleton } from "../components/States";
 import type { Portfolio } from "../../api/types";
-import type { Dimension, PeriodChoice } from "../../features/dashboard/dashboard-data";
+import type { CalendarOptions, Dimension, PeriodChoice } from "../../features/dashboard/dashboard-data";
 import { usePortfolioData, type PortfolioListState } from "../portfolio/hooks";
 import {
   CreatePortfolioForm,
@@ -53,7 +53,7 @@ export function PortfolioPage({ portfolios, selectedId, csrfToken, onCreated }: 
   const selected = portfolios.items.find((item) => item.id === selectedId) ?? portfolios.items[0];
   return (
     <div className="v2-page">
-      <PortfolioDetail portfolio={selected} />
+      <PortfolioDetail key={selected.id} portfolio={selected} />
       <details className="v2-disclosure">
         <summary>Tạo danh mục mới</summary>
         <CreatePortfolioForm csrfToken={csrfToken} onCreated={onCreated} />
@@ -65,7 +65,23 @@ export function PortfolioPage({ portfolios, selectedId, csrfToken, onCreated }: 
 function PortfolioDetail({ portfolio }: { portfolio: Portfolio }) {
   const [period, setPeriod] = useState<PeriodChoice>("1M");
   const [dimension, setDimension] = useState<Dimension>("symbol");
-  const data = usePortfolioData(portfolio.id, period, dimension);
+  const [calendar, setCalendar] = useState<CalendarOptions>({ calendar: "union" });
+  const [mode, setMode] = useState<CalendarOptions["calendar"]>("union");
+  const [exchange, setExchange] = useState("");
+  const [asOf, setAsOf] = useState("");
+  const [calendarError, setCalendarError] = useState(false);
+  const data = usePortfolioData(portfolio.id, period, dimension, calendar);
+
+  function applyCalendar(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const primaryExchange = exchange.trim().toUpperCase();
+    if (mode === "primary" && primaryExchange === "") {
+      setCalendarError(true);
+      return;
+    }
+    setCalendarError(false);
+    setCalendar(mode === "primary" ? { calendar: mode, primaryExchange, asOf } : { calendar: mode, asOf });
+  }
 
   return (
     <>
@@ -73,6 +89,33 @@ function PortfolioDetail({ portfolio }: { portfolio: Portfolio }) {
       <div className="v2-controls">
         <PeriodControl period={period} onChange={setPeriod} />
       </div>
+      <form className="v2-controls" onSubmit={applyCalendar}>
+        <label className="v2-field">
+          <span>Ngày chốt</span>
+          <input className="v2-input" type="date" value={asOf}
+            onChange={(event) => setAsOf(event.currentTarget.value)} />
+        </label>
+        <label className="v2-field">
+          <span>Lịch định giá và hiệu suất</span>
+          <select className="v2-input" value={mode} onChange={(event) => {
+            setMode(event.currentTarget.value === "primary" ? "primary" : "union");
+            setCalendarError(false);
+          }}>
+            <option value="union">Lịch hợp nhất</option>
+            <option value="primary">Theo sàn chính</option>
+          </select>
+        </label>
+        {mode === "primary" ? (
+          <label className="v2-field">
+            <span>Mã sàn chính (MIC)</span>
+            <input className="v2-input" placeholder="XSTC hoặc XNYS" value={exchange}
+              aria-invalid={calendarError} aria-describedby={calendarError ? "v2-calendar-error" : undefined}
+              onChange={(event) => { setExchange(event.currentTarget.value); setCalendarError(false); }} />
+            {calendarError ? <small id="v2-calendar-error" role="alert">Nhập mã sàn chính.</small> : null}
+          </label>
+        ) : null}
+        <button type="submit" className="v2-button">Áp dụng</button>
+      </form>
       {data.loading ? (
         <Skeleton label="Đang tải số liệu danh mục" />
       ) : data.error !== null ? (

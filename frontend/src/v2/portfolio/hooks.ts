@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { getHoldings, getPortfolios } from "../../api/resources";
-import { getDashboard, type Dimension, type DashboardData, type PeriodChoice } from "../../features/dashboard/dashboard-data";
+import { getDashboard, type Dimension, type DashboardData, type CalendarOptions, type PeriodChoice } from "../../features/dashboard/dashboard-data";
 import type { Holdings, Portfolio } from "../../api/types";
 
 export interface PortfolioListState {
@@ -48,7 +48,7 @@ export interface PortfolioDataState {
  * Số liệu một danh mục: Dashboard (định giá, hiệu suất, phân bổ, trạng thái giá) và nắm giữ.
  * Đổi kỳ hoặc chiều phân bổ thì tải lại; nắm giữ không phụ thuộc hai lựa chọn đó.
  */
-export function usePortfolioData(portfolioId: string, period: PeriodChoice, dimension: Dimension): PortfolioDataState {
+export function usePortfolioData(portfolioId: string, period: PeriodChoice, dimension: Dimension, calendar: CalendarOptions): PortfolioDataState {
   const [state, setState] = useState<{ loading: boolean; error: unknown; dashboard: DashboardData | null; holdings: Holdings | null }>({
     loading: true,
     error: null,
@@ -60,10 +60,10 @@ export function usePortfolioData(portfolioId: string, period: PeriodChoice, dime
   useEffect(() => {
     const controller = new AbortController();
     setState((previous) => ({ ...previous, loading: true, error: null }));
-    Promise.all([
-      getDashboard(portfolioId, period, dimension, controller.signal),
-      getHoldings(portfolioId, controller.signal),
-    ]).then(
+    getDashboard(portfolioId, period, dimension, controller.signal, calendar).then(async (dashboard) => {
+      const holdings = await getHoldings(portfolioId, controller.signal, dashboard.valuation.as_of);
+      return [dashboard, holdings] as const;
+    }).then(
       ([dashboard, holdings]) => {
         if (!controller.signal.aborted) setState({ loading: false, error: null, dashboard, holdings });
       },
@@ -72,7 +72,7 @@ export function usePortfolioData(portfolioId: string, period: PeriodChoice, dime
       },
     );
     return () => controller.abort();
-  }, [portfolioId, period, dimension, attempt]);
+  }, [portfolioId, period, dimension, calendar, attempt]);
 
   return { ...state, retry: () => setAttempt((value) => value + 1) };
 }

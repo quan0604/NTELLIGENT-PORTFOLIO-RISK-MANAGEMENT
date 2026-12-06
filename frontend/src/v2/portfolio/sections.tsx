@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { ApiError, messageWithRequestId } from "../../api/client";
 import { createPortfolio } from "../../api/resources";
-import type { Holdings, Portfolio } from "../../api/types";
+import type { CashBalance, Holdings, Portfolio } from "../../api/types";
 import {
   dimensions,
   periods,
   type Allocation,
+  type CarriedPrice,
   type DashboardData,
   type Dimension,
   type MissingPrice,
@@ -16,7 +17,7 @@ import {
 import { getPerformanceView, reasonText } from "../../features/dashboard/dashboard-view";
 import { isSharedStatus } from "../status";
 import { EmptyState, ErrorState, HttpStatusState, MetricValue } from "../components/States";
-import { formatPercent, formatQuantity, formatUsd } from "./format";
+import { formatMoney, formatPercent, formatQuantity, formatUnitPrice } from "./format";
 import { priceNotice, type PriceStatusView } from "./priceNotice";
 
 export const periodLabels: Record<PeriodChoice, string> = {
@@ -39,6 +40,12 @@ export function sourceLabel(source: string | null): string {
 
 /** Lỗi tải: mã HTTP chuẩn dùng nội dung của L2; lỗi khác hiện thông điệp kèm mã yêu cầu. */
 export function ErrorView({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  if (error instanceof ApiError && error.status === 422) {
+    const detail = error.details.find((item) => item.field === "primary_exchange");
+    if (detail || error.code === "primary_exchange_required") {
+      return <ErrorState title="Kiểm tra sàn chính" body={detail?.message ?? error.message} />;
+    }
+  }
   if (error instanceof ApiError && isSharedStatus(error.status)) {
     const retryAfter = error.retryAfterSeconds === undefined ? null : String(error.retryAfterSeconds);
     return <HttpStatusState status={error.status} retryAfter={retryAfter} onRetry={onRetry} />;
@@ -126,6 +133,42 @@ function MissingPrices({ prices, total }: { prices: MissingPrice[]; total: numbe
   );
 }
 
+const missingFx = "Thiếu tỷ giá để quy đổi tiền mặt";
+
+function CashBreakdown({ balances }: { balances?: CashBalance[] }) {
+  if (!balances?.length) return null;
+  return (
+    <ul aria-label="Số dư theo đồng tiền" className="v2-list">
+      {balances.map(({ currency, amount }) => <li key={currency}>{formatMoney(amount, currency)}</li>)}
+    </ul>
+  );
+}
+
+function CarriedPrices({ prices, positions }: { prices?: CarriedPrice[]; positions: Valuation["positions"] }) {
+  if (!prices?.length) return null;
+  return (
+    <details className="v2-disclosure">
+      <summary>Giá phiên trước ({prices.length})</summary>
+      <ul className="v2-list">
+        {prices.map(({ symbol, exchange, date, price_date, close }) => {
+          const currency = positions.find((position) => position.symbol === symbol && position.exchange === exchange)?.currency;
+          const displayPrice = currency ? formatMoney(close, currency) : (formatQuantity(close) ?? close);
+          return (
+            <li key={`${symbol}:${exchange}:${date}`}>
+              {symbol} ({exchange}) · Phiên {date}: {displayPrice} · <time dateTime={price_date}>{price_date}</time>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
+  );
+}
+
+function CalendarLabel({ calendar, primaryExchange }: { calendar?: "union" | "primary"; primaryExchange?: string | null }) {
+  if (calendar === undefined) return null;
+  return <p className="v2-muted">Lịch: {calendar === "primary" ? primaryExchange : "Hợp nhất"}</p>;
+}
+
 export function OverviewSection({ valuation, priceStatus }: { valuation: Valuation; priceStatus: PriceStatusView }) {
   const reason = valuation.data_reason ? reasonText[valuation.data_reason] : "Chưa có dữ liệu định giá";
   return (
@@ -141,25 +184,31 @@ export function OverviewSection({ valuation, priceStatus }: { valuation: Valuati
           <dd>{sourceLabel(valuation.price_source)}</dd>
         </div>
       </dl>
+      <CalendarLabel calendar={valuation.calendar} primaryExchange={valuation.primary_exchange} />
       <PriceStatusBlock status={priceStatus} />
+      <CarriedPrices prices={valuation.carry_forward} positions={valuation.positions} />
       <MissingPrices prices={valuation.missing_prices} total={valuation.missing_prices_total} />
       <div className="v2-metric-grid">
         <div className="v2-metric-card">
           <p>Giá trị tài sản ròng (NAV)</p>
-          <MetricValue value={formatUsd(valuation.nav)} missingReason={reason} />
+          <MetricValue value={formatMoney(valuation.nav, valuation.currency)} missingReason={reason} />
         </div>
         <div className="v2-metric-card">
-          <p>Tiền mặt</p>
-          <MetricValue value={formatUsd(valuation.cash)} missingReason="Chưa có số dư tiền" />
+          <p>{valuation.cash_total_base === undefined ? "Tiền mặt" : "Tiền mặt quy đổi"}</p>
+          <MetricValue
+            value={formatMoney(valuation.cash_total_base === undefined ? valuation.cash : valuation.cash_total_base, valuation.currency)}
+            missingReason={valuation.cash_total_base === null ? missingFx : "Chưa có số dư tiền"}
+          />
+          <CashBreakdown balances={valuation.cash_by_currency} />
         </div>
         <div className="v2-metric-card">
           <p>Lãi/lỗ đã thực hiện</p>
-          <MetricValue value={formatUsd(valuation.realized_pnl, true)} missingReason="Chưa có dữ liệu" />
+          <MetricValue value={formatMoney(valuation.realized_pnl, valuation.currency, true)} missingReason="Chưa có dữ liệu" />
         </div>
         <div className="v2-metric-card">
           <p>Lãi/lỗ chưa thực hiện</p>
           <MetricValue
-            value={formatUsd(valuation.unrealized_pnl, true)}
+            value={formatMoney(valuation.unrealized_pnl, valuation.currency, true)}
             missingReason={valuation.unrealized_pnl === null ? reason : "Chưa có dữ liệu"}
           />
         </div>
@@ -168,13 +217,17 @@ export function OverviewSection({ valuation, priceStatus }: { valuation: Valuati
   );
 }
 
-export function PerformanceSection({ performance, period }: { performance: Performance; period: PeriodChoice }) {
+export function PerformanceSection({
+  performance, period, positions = [],
+}: { performance: Performance; period: PeriodChoice; positions?: Valuation["positions"] }) {
   const view = getPerformanceView(performance, period);
   const periodText = view.start === view.end ? view.end : `${view.start} – ${view.end}`;
   return (
     <section className="v2-card v2-section" aria-labelledby="v2-performance-title">
       <h2 id="v2-performance-title">Hiệu suất</h2>
       <p className="v2-muted">Kỳ {periodText} · Nguồn giá: {sourceLabel(performance.price_source)}</p>
+      <CalendarLabel calendar={performance.calendar} primaryExchange={performance.primary_exchange} />
+      <CarriedPrices prices={performance.carry_forward} positions={positions} />
       <div className="v2-metric-grid">
         <div className="v2-metric-card">
           <p>{period === "1D" ? "Lợi suất ngày" : "Lợi suất theo thời gian (TWR)"}</p>
@@ -182,11 +235,11 @@ export function PerformanceSection({ performance, period }: { performance: Perfo
         </div>
         <div className="v2-metric-card">
           <p>Nạp/rút ròng</p>
-          <MetricValue value={formatUsd(view.flow, true)} missingReason="Chưa có dữ liệu dòng tiền" />
+          <MetricValue value={formatMoney(view.flow, performance.currency, true)} missingReason="Chưa có dữ liệu dòng tiền" />
         </div>
         <div className="v2-metric-card">
           <p>NAV đầu kỳ</p>
-          <MetricValue value={formatUsd(performance.baseline?.nav ?? null)} missingReason="Chưa có NAV đầu kỳ" />
+          <MetricValue value={formatMoney(performance.baseline?.nav, performance.currency)} missingReason="Chưa có NAV đầu kỳ" />
         </div>
       </div>
       {view.points.length === 0 ? (
@@ -202,7 +255,7 @@ export function PerformanceSection({ performance, period }: { performance: Perfo
               {view.points.map((point) => (
                 <tr key={point.date}>
                   <th scope="row">{point.date}</th>
-                  <td><MetricValue value={formatUsd(point.nav)} missingReason="Thiếu giá" /></td>
+                  <td><MetricValue value={formatMoney(point.nav, performance.currency)} missingReason={performance.data_reason === "missing_fx" ? reasonText.missing_fx : "Thiếu giá"} /></td>
                   <td><MetricValue value={formatPercent(point.daily_return, true)} missingReason="Thiếu giá hoặc NAV đầu kỳ" /></td>
                 </tr>
               ))}
@@ -230,32 +283,28 @@ export function AllocationSection({
         <DimensionControl dimension={dimension} onChange={onDimensionChange} />
       </div>
       <p className="v2-muted">Theo {dimensionLabels[dimension].toLowerCase()} · tại {allocation.as_of}</p>
-      {allocation.items.length === 0 && allocation.cash.value === null ? (
-        <EmptyState title="Chưa có vị thế để phân bổ" body="Danh mục chưa có giá trị để chia theo chiều này." />
-      ) : (
-        <div className="v2-table-wrap">
-          <table className="v2-table">
-            <caption className="v2-visually-hidden">Giá trị và tỷ trọng theo {dimensionLabels[dimension].toLowerCase()}</caption>
-            <thead>
-              <tr><th scope="col">{dimensionLabels[dimension]}</th><th scope="col">Giá trị</th><th scope="col">Tỷ trọng</th></tr>
-            </thead>
-            <tbody>
-              {allocation.items.map((item) => (
-                <tr key={item.key}>
-                  <th scope="row">{item.label}</th>
-                  <td><MetricValue value={formatUsd(item.value)} missingReason="Thiếu giá đóng cửa" /></td>
-                  <td><MetricValue value={formatPercent(item.weight.value)} missingReason="Chưa tính được" /></td>
-                </tr>
-              ))}
-              <tr>
-                <th scope="row">Tiền mặt</th>
-                <td><MetricValue value={formatUsd(allocation.cash.value)} missingReason="Chưa có số dư tiền" /></td>
-                <td><MetricValue value={formatPercent(allocation.cash.weight.value)} missingReason="Chưa tính được" /></td>
+      <div className="v2-table-wrap">
+        <table className="v2-table">
+          <caption className="v2-visually-hidden">Giá trị và tỷ trọng theo {dimensionLabels[dimension].toLowerCase()}</caption>
+          <thead>
+            <tr><th scope="col">{dimensionLabels[dimension]}</th><th scope="col">Giá trị</th><th scope="col">Tỷ trọng</th></tr>
+          </thead>
+          <tbody>
+            {allocation.items.map((item) => (
+              <tr key={item.key}>
+                <th scope="row">{item.label}</th>
+                <td><MetricValue value={formatMoney(item.value, allocation.currency)} missingReason={allocation.data_reason === "missing_fx" ? reasonText.missing_fx : "Thiếu giá đóng cửa"} /></td>
+                <td><MetricValue value={formatPercent(item.weight.value)} missingReason="Chưa tính được" /></td>
               </tr>
-            </tbody>
-          </table>
-        </div>
-      )}
+            ))}
+            <tr>
+              <th scope="row">Tiền mặt</th>
+              <td><MetricValue value={formatMoney(allocation.cash.value, allocation.currency)} missingReason={missingFx} /></td>
+              <td><MetricValue value={formatPercent(allocation.cash.weight.value)} missingReason="Chưa tính được" /></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
@@ -267,12 +316,16 @@ export function HoldingsSection({ holdings }: { holdings: Holdings }) {
       <p className="v2-muted">Tại ngày chốt {holdings.as_of}</p>
       <div className="v2-metric-grid">
         <div className="v2-metric-card">
-          <p>Tiền mặt</p>
-          <MetricValue value={formatUsd(holdings.cash)} missingReason="Chưa có số dư tiền" />
+          <p>{holdings.cash_total_base === undefined ? "Tiền mặt" : "Tiền mặt quy đổi"}</p>
+          <MetricValue
+            value={formatMoney(holdings.cash_total_base === undefined ? holdings.cash : holdings.cash_total_base, holdings.currency)}
+            missingReason={holdings.cash_total_base === null ? missingFx : "Chưa có số dư tiền"}
+          />
+          <CashBreakdown balances={holdings.cash_by_currency} />
         </div>
         <div className="v2-metric-card">
           <p>Lãi/lỗ đã thực hiện</p>
-          <MetricValue value={formatUsd(holdings.realized_pnl, true)} missingReason="Chưa có dữ liệu" />
+          <MetricValue value={formatMoney(holdings.realized_pnl, holdings.currency, true)} missingReason="Chưa có dữ liệu" />
         </div>
       </div>
       {holdings.positions.length === 0 ? (
@@ -292,12 +345,12 @@ export function HoldingsSection({ holdings }: { holdings: Holdings }) {
             </thead>
             <tbody>
               {holdings.positions.map((position) => (
-                <tr key={position.symbol}>
-                  <th scope="row">{position.symbol}</th>
+                <tr key={`${position.symbol}:${position.exchange ?? ""}`}>
+                  <th scope="row">{position.symbol}{position.exchange ? <small className="v2-muted"> · {position.exchange}</small> : null}</th>
                   <td><MetricValue value={formatQuantity(position.quantity)} missingReason="Chưa có số lượng" /></td>
-                  <td><MetricValue value={formatUsd(position.average_cost)} missingReason="Chưa có giá vốn" /></td>
-                  <td><MetricValue value={formatUsd(position.cost_basis)} missingReason="Chưa có chi phí" /></td>
-                  <td><MetricValue value={formatUsd(position.realized_pnl, true)} missingReason="Chưa có dữ liệu" /></td>
+                  <td><MetricValue value={formatUnitPrice(position.average_cost, position.currency ?? holdings.currency)} missingReason="Chưa có giá vốn" /></td>
+                  <td><MetricValue value={formatMoney(position.cost_basis, position.currency ?? holdings.currency)} missingReason="Chưa có chi phí" /></td>
+                  <td><MetricValue value={formatMoney(position.realized_pnl, holdings.currency, true)} missingReason="Chưa có dữ liệu" /></td>
                 </tr>
               ))}
             </tbody>
@@ -325,7 +378,10 @@ export function PortfolioNumbers({
   return (
     <>
       <OverviewSection valuation={data.valuation} priceStatus={data.priceStatus} />
-      <PerformanceSection performance={data.performance} period={period} />
+      <PerformanceSection performance={data.performance} period={period} positions={data.valuation.positions} />
+      {data.valuation.calendar === "primary" ? (
+        <p className="v2-muted">Phân bổ và nắm giữ dùng lịch mặc định của API tại ngày chốt hiển thị ở từng mục.</p>
+      ) : null}
       <AllocationSection allocation={data.allocation} dimension={dimension} onDimensionChange={onDimensionChange} />
       <HoldingsSection holdings={holdings} />
     </>

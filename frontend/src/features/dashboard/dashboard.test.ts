@@ -66,11 +66,12 @@ describe("T11 API adapter", () => {
 
   const sample = getDashboardSample("flat", "1M", "sector");
   const { portfolio_id: id, as_of: asOf } = sample.valuation;
-  const mockApi = (mismatch = false) => {
+  const mockApi = (mismatch = false, primary = false) => {
+    const calendar = primary ? { calendar: "primary", primary_exchange: "XSTC" } : {};
     const fetch = vi.fn(async (url: string) => {
       const pathname = new URL(url, "http://localhost").pathname;
-      if (pathname.endsWith("/valuation")) return Response.json(sample.valuation);
-      if (pathname.endsWith("/performance")) return Response.json(sample.performance);
+      if (pathname.endsWith("/valuation")) return Response.json({ ...sample.valuation, ...calendar });
+      if (pathname.endsWith("/performance")) return Response.json({ ...sample.performance, ...calendar });
       if (pathname.endsWith("/allocation")) {
         return Response.json(mismatch ? { ...sample.allocation, as_of: "2026-10-14" } : sample.allocation);
       }
@@ -93,6 +94,22 @@ describe("T11 API adapter", () => {
     ]);
     expect(fetch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ signal, credentials: "include" }));
     expect(result).toEqual(sample);
+  });
+
+  it("sends the primary MIC only to endpoints supporting the primary calendar", async () => {
+    const fetch = mockApi(false, true);
+    const result = await getDashboard(id, "1M", "sector", new AbortController().signal, {
+      calendar: "primary", primaryExchange: "XSTC", asOf: "2026-10-25",
+    });
+    const queries = fetch.mock.calls.map(([url]) => new URL(url, "http://localhost").searchParams);
+    expect(Object.fromEntries(queries[0])).toEqual({
+      as_of: "2026-10-25", calendar: "primary", primary_exchange: "XSTC",
+    });
+    expect(Object.fromEntries(queries[1])).toEqual({
+      period: "1M", as_of: asOf, calendar: "primary", primary_exchange: "XSTC",
+    });
+    expect(Object.fromEntries(queries[2])).toEqual({ dimension: "sector", as_of: asOf });
+    expect(result.performance.primary_exchange).toBe("XSTC");
   });
 
   it("rejects mismatched snapshot dates instead of displaying mixed balances and weights", async () => {

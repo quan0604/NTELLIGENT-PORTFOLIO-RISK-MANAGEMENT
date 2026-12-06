@@ -96,3 +96,15 @@ describe("apiRequest", () => {
     expect(onExpired).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("hạn mức tạo báo cáo", () => {
+  it("giữ thời gian chờ từ Retry-After khi thân lỗi không có số giây", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
+      Response.json({ error: { code: "rate_limited" } }, {
+        status: 429, headers: { "Retry-After": "60" },
+      }),
+    ));
+    await expect(apiRequest("/portfolios/p1/reports", { method: "POST" }))
+      .rejects.toMatchObject({ status: 429, code: "rate_limited", retryAfterSeconds: 60 });
+  });
+});

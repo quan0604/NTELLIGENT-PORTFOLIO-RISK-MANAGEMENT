@@ -31,6 +31,14 @@ export interface RiskProfile extends RiskProfileFields {
   updated_at: string;
 }
 
+export type Currency = "USD" | "VND";
+
+export interface CashBalance {
+  currency: Currency;
+  amount: string;
+  amount_base: string | null;
+}
+
 export interface PortfolioInput {
   name: string;
   description?: string | null;
@@ -40,7 +48,7 @@ export interface Portfolio {
   id: string;
   name: string;
   description: string | null;
-  base_currency: "USD";
+  base_currency: Currency;
   transaction_count: number;
   created_at: string;
   updated_at: string;
@@ -180,6 +188,8 @@ export interface TransactionList {
 
 export interface Position {
   symbol: string;
+  exchange?: string;
+  currency?: Currency;
   quantity: string;
   average_cost: string;
   cost_basis: string;
@@ -188,7 +198,9 @@ export interface Position {
 
 export interface Holdings {
   portfolio_id: string;
-  currency: "USD";
+  currency: Currency;
+  cash_total_base?: string | null;
+  cash_by_currency?: CashBalance[];
   as_of: string;
   cash: string;
   realized_pnl: string;

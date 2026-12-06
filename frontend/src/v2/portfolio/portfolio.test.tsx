@@ -5,7 +5,7 @@ import type { Holdings, Portfolio } from "../../api/types";
 import type { DashboardData } from "../../features/dashboard/dashboard-data";
 import { PortfolioPage } from "../pages/PortfolioPage";
 import { portfolioIdFromHash, pageIdFromHash } from "./hash";
-import { formatPercent, formatQuantity, formatUsd } from "./format";
+import { formatMoney, formatPercent, formatQuantity } from "./format";
 import { priceNotice } from "./priceNotice";
 import { ErrorView, HoldingsSection, OverviewSection, PerformanceSection, AllocationSection } from "./sections";
 import type { PortfolioListState } from "./hooks";
@@ -17,26 +17,26 @@ function text(markup: string): string {
 
 describe("định dạng số L3 (vi-VN)", () => {
   it("tiền USD nhóm nghìn bằng dấu chấm và thập phân bằng dấu phẩy", () => {
-    expect(formatUsd("1018.00")).toBe("1.018,00 USD");
-    expect(formatUsd("498.00")).toBe("498,00 USD");
-    expect(formatUsd("-1234.50")).toBe("-1.234,50 USD");
+    expect(formatMoney("1018.00", "USD")).toBe("1.018,00 USD");
+    expect(formatMoney("498.00", "USD")).toBe("498,00 USD");
+    expect(formatMoney("-1234.50", "USD")).toBe("-1.234,50 USD");
   });
 
   it("số 0 thực vẫn hiện là 0, không thành thiếu dữ liệu", () => {
-    expect(formatUsd("0.00")).toBe("0,00 USD");
+    expect(formatMoney("0.00", "USD")).toBe("0,00 USD");
     expect(formatPercent("0.00")).toBe("0,00 %");
   });
 
   it("null hoặc chuỗi sai định dạng trả về null để hiện dấu —", () => {
-    expect(formatUsd(null)).toBeNull();
-    expect(formatUsd(undefined)).toBeNull();
-    expect(formatUsd("abc")).toBeNull();
+    expect(formatMoney(null, "USD")).toBeNull();
+    expect(formatMoney(undefined, "USD")).toBeNull();
+    expect(formatMoney("abc", "USD")).toBeNull();
   });
 
   it("dấu cộng cho giá trị dương khi yêu cầu có dấu", () => {
     expect(formatPercent("1.80", true)).toBe("+1,80 %");
-    expect(formatUsd("0.00", true)).toBe("0,00 USD");
-    expect(formatUsd("-5.00", true)).toBe("-5,00 USD");
+    expect(formatMoney("0.00", "USD", true)).toBe("0,00 USD");
+    expect(formatMoney("-5.00", "USD", true)).toBe("-5,00 USD");
   });
 
   it("số lượng giữ nguyên phần thập phân của API", () => {
@@ -269,5 +269,61 @@ describe("lỗi và trạng thái tải của Danh mục", () => {
       />,
     );
     expect(html).toContain("HTTP 403");
+  });
+});
+
+describe("hợp đồng v2 trên trang Danh mục", () => {
+  it("hiển thị tiền VND, giá phiên trước và số dư theo từng đồng tiền", () => {
+    const valuation = {
+      ...fixtureDashboard.valuation,
+      currency: "VND" as const,
+      nav: "120000",
+      cash: "0",
+      cash_total_base: "100000",
+      cash_by_currency: [{ currency: "USD" as const, amount: "4.00", amount_base: "100000" }],
+      calendar: "union" as const,
+      missing_prices: [],
+      missing_prices_total: 0,
+      positions: [{
+        symbol: "AAPL", exchange: "XNYS", currency: "USD" as const, quantity: "1",
+        price: "100.00", price_date: "2026-10-22", market_value: "2500000", cost_basis: "2000000",
+        unrealized_pnl: "500000",
+      }],
+      carry_forward: [{ symbol: "AAPL", exchange: "XNYS", date: "2026-10-23", price_date: "2026-10-22", close: "100.00" }],
+    };
+    const html = text(renderToStaticMarkup(
+      <OverviewSection valuation={valuation} priceStatus={fixtureDashboard.priceStatus} />,
+    ));
+    expect(html).toContain("120.000 VND");
+    expect(html).toContain("100.000 VND");
+    expect(html).toContain("4,00 USD");
+    expect(html).toMatch(/100,00 USD\s*·\s*2026-10-22/);
+    expect(html).not.toContain("Giá thiếu tại ngày chốt");
+  });
+
+  it("phân biệt thiếu tỷ giá với thiếu giá trong bảng phân bổ", () => {
+    const allocation = {
+      ...fixtureDashboard.allocation,
+      data_status: "missing_fx" as const,
+      data_reason: "missing_fx" as const,
+      items: [{ key: "AAPL", label: "AAPL", value: null, weight: { value: null, unit: "percent" as const } }],
+    };
+    const html = text(renderToStaticMarkup(
+      <AllocationSection allocation={allocation} dimension="symbol" onDimensionChange={() => undefined} />,
+    ));
+    expect(html).toContain("AAPL — Thiếu tỷ giá để quy đổi kết quả.");
+    expect(html).not.toContain("Thiếu giá đóng cửa");
+  });
+
+  it("giữ null do thiếu tỷ giá thay cho số dư đồng cơ sở trong tổng tiền mặt", () => {
+    const holdings = { ...fixtureHoldings, currency: "VND" as const, cash: "0", cash_total_base: null };
+    const allocation = { ...fixtureDashboard.allocation, currency: "VND" as const, items: [],
+      cash: { value: null, weight: { value: null, unit: "percent" as const } } };
+    const html = text(renderToStaticMarkup(
+      <><HoldingsSection holdings={holdings} />
+        <AllocationSection allocation={allocation} dimension="symbol" onDimensionChange={() => undefined} /></>,
+    ));
+    expect(html).toContain("Thiếu tỷ giá");
+    expect(html.match(/Tiền mặt(?: quy đổi)? — Thiếu tỷ giá để quy đổi tiền mặt/g)).toHaveLength(2);
   });
 });

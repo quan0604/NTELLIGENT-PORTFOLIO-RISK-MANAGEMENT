@@ -1,0 +1,784 @@
+{
+  "nguon_hang": "docs/tv3/v2/nghiem-thu/t39-backend/hang-doi-chieu.json",
+  "moi_truong": "PostgreSQL 17, API cục bộ và Playwright, AI stub",
+  "rows": [
+    {
+      "case": "FX-1",
+      "check": "buy.gross",
+      "expected": "25000000",
+      "ui": "chưa đo",
+      "ly_do": "L3 chưa hiển thị chi tiết tiền, thuế, phí hoặc giá vốn giải phóng theo từng lệnh."
+    },
+    {
+      "case": "FX-1",
+      "check": "buy.fee",
+      "expected": "37500",
+      "ui": "chưa đo",
+      "ly_do": "L3 chưa hiển thị chi tiết tiền, thuế, phí hoặc giá vốn giải phóng theo từng lệnh."
+    },
+    {
+      "case": "FX-1",
+      "check": "buy.tax",
+      "expected": "0",
+      "ui": "chưa đo",
+      "ly_do": "L3 chưa hiển thị chi tiết tiền, thuế, phí hoặc giá vốn giải phóng theo từng lệnh."
+    },
+    {
+      "case": "FX-1",
+      "check": "buy.cash",
+      "expected": "74962500",
+      "ui": "74.962.500 VND",
+      "as_of": "2026-11-03",
+      "ngay_hien_thi": "2026-11-03"
+    },
+    {
+      "case": "FX-1",
+      "check": "buy.cost_basis",
+      "expected": "25037500",
+      "ui": "25.037.500 VND",
+      "as_of": "2026-11-03",
+      "ngay_hien_thi": "2026-11-03"
+    },
+    {
+      "case": "FX-1",
+      "check": "buy.quantity_after",
+      "expected": "1000.000000",
+      "ui": "1.000,00",
+      "as_of": "2026-11-03",
+      "ngay_hien_thi": "2026-11-03"
+    },
+    {
+      "case": "FX-1",
+      "check": "sell.gross",
+      "expected": "12000000",
+      "ui": "chưa đo",
+      "ly_do": "L3 chưa hiển thị chi tiết tiền, thuế, phí hoặc giá vốn giải phóng theo từng lệnh."
+    },
+    {
+      "case": "FX-1",
+      "check": "sell.fee",
+      "expected": "18000",
+      "ui": "chưa đo",
+      "ly_do": "L3 chưa hiển thị chi tiết tiền, thuế, phí hoặc giá vốn giải phóng theo từng lệnh."
+    },
+    {
+      "case": "FX-1",
+      "check": "sell.tax",
+      "expected": "12000",
+      "ui": "chưa đo",
+      "ly_do": "L3 chưa hiển thị chi tiết tiền, thuế, phí hoặc giá vốn giải phóng theo từng lệnh."
+    },
+    {
+      "case": "FX-1",
+      "check": "sell.net",
+      "expected": "11970000",
+      "ui": "chưa đo",
+      "ly_do": "L3 chưa hiển thị chi tiết tiền, thuế, phí hoặc giá vốn giải phóng theo từng lệnh."
+    },
+    {
+      "case": "FX-1",
+      "check": "sell.cash",
+      "expected": "86932500",
+      "ui": "86.932.500 VND",
+      "as_of": "2026-11-04",
+      "ngay_hien_thi": "2026-11-04"
+    },
+    {
+      "case": "FX-1",
+      "check": "sell.cost_basis",
+      "expected": "15022500",
+      "ui": "15.022.500 VND",
+      "as_of": "2026-11-04",
+      "ngay_hien_thi": "2026-11-04"
+    },
+    {
+      "case": "FX-1",
+      "check": "sell.quantity_after",
+      "expected": "600.000000",
+      "ui": "600,00",
+      "as_of": "2026-11-04",
+      "ngay_hien_thi": "2026-11-04"
+    },
+    {
+      "case": "FX-1",
+      "check": "sell.realized",
+      "expected": "1955000",
+      "ui": "+1.955.000 VND",
+      "as_of": "2026-11-04",
+      "ngay_hien_thi": "2026-11-04"
+    },
+    {
+      "case": "FX-1",
+      "check": "sell.released_basis",
+      "expected": "10015000",
+      "ui": "chưa đo",
+      "ly_do": "L3 chưa hiển thị chi tiết tiền, thuế, phí hoặc giá vốn giải phóng theo từng lệnh."
+    },
+    {
+      "case": "FX-1",
+      "check": "final.average_cost.ABC",
+      "expected": "25037.5000",
+      "ui": "25.037,50 VND",
+      "as_of": "2026-11-04",
+      "ngay_hien_thi": "2026-11-04"
+    },
+    {
+      "case": "FX-1",
+      "check": "final.cash",
+      "expected": "86932500",
+      "ui": "86.932.500 VND",
+      "as_of": "2026-11-04",
+      "ngay_hien_thi": "2026-11-04"
+    },
+    {
+      "case": "FX-1",
+      "check": "final.cost_basis.ABC",
+      "expected": "15022500",
+      "ui": "15.022.500 VND",
+      "as_of": "2026-11-04",
+      "ngay_hien_thi": "2026-11-04"
+    },
+    {
+      "case": "FX-1",
+      "check": "final.fee_total",
+      "expected": "55500",
+      "ui": "chưa đo",
+      "ly_do": "L3 chưa hiển thị chi tiết tiền, thuế, phí hoặc giá vốn giải phóng theo từng lệnh."
+    },
+    {
+      "case": "FX-1",
+      "check": "final.last_positions_value",
+      "expected": "18000000",
+      "ui": "chưa đo",
+      "ly_do": "Giao diện hiển thị phân bổ ngày đang xem, chưa có chỉ tiêu last_positions_value riêng."
+    },
+    {
+      "case": "FX-1",
+      "check": "final.nav",
+      "expected": "104932500",
+      "ui": "104.932.500 VND",
+      "as_of": "2026-11-04",
+      "ngay_hien_thi": "2026-11-04"
+    },
+    {
+      "case": "FX-1",
+      "check": "final.positions_value",
+      "expected": "18000000",
+      "ui": "18.000.000 VND",
+      "as_of": "2026-11-04",
+      "ngay_hien_thi": "2026-11-04"
+    },
+    {
+      "case": "FX-1",
+      "check": "final.quantity.ABC",
+      "expected": "600.000000",
+      "ui": "600,00",
+      "as_of": "2026-11-04",
+      "ngay_hien_thi": "2026-11-04"
+    },
+    {
+      "case": "FX-1",
+      "check": "final.realized_pnl",
+      "expected": "1955000",
+      "ui": "+1.955.000 VND",
+      "as_of": "2026-11-04",
+      "ngay_hien_thi": "2026-11-04"
+    },
+    {
+      "case": "FX-1",
+      "check": "final.tax_total",
+      "expected": "12000",
+      "ui": "chưa đo",
+      "ly_do": "L3 chưa hiển thị chi tiết tiền, thuế, phí hoặc giá vốn giải phóng theo từng lệnh."
+    },
+    {
+      "case": "FX-1",
+      "check": "final.unrealized_pnl",
+      "expected": "2977500",
+      "ui": "+2.977.500 VND",
+      "as_of": "2026-11-04",
+      "ngay_hien_thi": "2026-11-04"
+    },
+    {
+      "case": "FX-2",
+      "check": "after_buy.cash",
+      "expected": "29970000",
+      "ui": "29.970.000 VND",
+      "as_of": "2026-11-03",
+      "ngay_hien_thi": "2026-11-03"
+    },
+    {
+      "case": "FX-2",
+      "check": "after_buy.cost_basis",
+      "expected": "20030000",
+      "ui": "20.030.000 VND",
+      "as_of": "2026-11-03",
+      "ngay_hien_thi": "2026-11-03"
+    },
+    {
+      "case": "FX-2",
+      "check": "after_buy.quantity_after",
+      "expected": "1000.000000",
+      "ui": "1.000,00",
+      "as_of": "2026-11-03",
+      "ngay_hien_thi": "2026-11-03"
+    },
+    {
+      "case": "FX-2",
+      "check": "after_dividend.cash",
+      "expected": "29970000",
+      "ui": "chưa đo",
+      "ly_do": "Chọn ngày chỉ cho ảnh chụp cuối ngày; không có trạng thái ngay sau cổ tức."
+    },
+    {
+      "case": "FX-2",
+      "check": "after_dividend.cost_basis",
+      "expected": "20030000",
+      "ui": "chưa đo",
+      "ly_do": "Chọn ngày chỉ cho ảnh chụp cuối ngày; không có trạng thái ngay sau cổ tức."
+    },
+    {
+      "case": "FX-2",
+      "check": "after_dividend.quantity",
+      "expected": "1250.000000",
+      "ui": "chưa đo",
+      "ly_do": "Chọn ngày chỉ cho ảnh chụp cuối ngày; không có trạng thái ngay sau cổ tức."
+    },
+    {
+      "case": "FX-2",
+      "check": "after_dividend.quantity_added",
+      "expected": "250.000000",
+      "ui": "chưa đo",
+      "ly_do": "Chọn ngày chỉ cho ảnh chụp cuối ngày; không có trạng thái ngay sau cổ tức."
+    },
+    {
+      "case": "FX-2",
+      "check": "after_sell.cash",
+      "expected": "35456250",
+      "ui": "35.456.250 VND",
+      "as_of": "2026-11-04",
+      "ngay_hien_thi": "2026-11-04"
+    },
+    {
+      "case": "FX-2",
+      "check": "after_sell.cost_basis",
+      "expected": "16024000",
+      "ui": "16.024.000 VND",
+      "as_of": "2026-11-04",
+      "ngay_hien_thi": "2026-11-04"
+    },
+    {
+      "case": "FX-2",
+      "check": "after_sell.fee",
+      "expected": "8250",
+      "ui": "chưa đo",
+      "ly_do": "L3 chưa hiển thị chi tiết tiền, thuế, phí hoặc giá vốn giải phóng theo từng lệnh."
+    },
+    {
+      "case": "FX-2",
+      "check": "after_sell.gross",
+      "expected": "5500000",
+      "ui": "chưa đo",
+      "ly_do": "L3 chưa hiển thị chi tiết tiền, thuế, phí hoặc giá vốn giải phóng theo từng lệnh."
+    },
+    {
+      "case": "FX-2",
+      "check": "after_sell.net",
+      "expected": "5486250",
+      "ui": "chưa đo",
+      "ly_do": "L3 chưa hiển thị chi tiết tiền, thuế, phí hoặc giá vốn giải phóng theo từng lệnh."
+    },
+    {
+      "case": "FX-2",
+      "check": "after_sell.quantity",
+      "expected": "250.000000",
+      "ui": "chưa đo",
+      "ly_do": "L3 chưa hiển thị chi tiết tiền, thuế, phí hoặc giá vốn giải phóng theo từng lệnh."
+    },
+    {
+      "case": "FX-2",
+      "check": "after_sell.quantity_after",
+      "expected": "1000.000000",
+      "ui": "1.000,00",
+      "as_of": "2026-11-04",
+      "ngay_hien_thi": "2026-11-04"
+    },
+    {
+      "case": "FX-2",
+      "check": "after_sell.realized",
+      "expected": "1480250",
+      "ui": "+1.480.250 VND",
+      "as_of": "2026-11-04",
+      "ngay_hien_thi": "2026-11-04"
+    },
+    {
+      "case": "FX-2",
+      "check": "after_sell.released_basis",
+      "expected": "4006000",
+      "ui": "chưa đo",
+      "ly_do": "L3 chưa hiển thị chi tiết tiền, thuế, phí hoặc giá vốn giải phóng theo từng lệnh."
+    },
+    {
+      "case": "FX-2",
+      "check": "after_sell.tax",
+      "expected": "5500",
+      "ui": "chưa đo",
+      "ly_do": "L3 chưa hiển thị chi tiết tiền, thuế, phí hoặc giá vốn giải phóng theo từng lệnh."
+    },
+    {
+      "case": "FX-2",
+      "check": "final.cash",
+      "expected": "35456250",
+      "ui": "35.456.250 VND",
+      "as_of": "2026-11-04",
+      "ngay_hien_thi": "2026-11-04"
+    },
+    {
+      "case": "FX-2",
+      "check": "final.cost_basis.XYZ",
+      "expected": "16024000",
+      "ui": "16.024.000 VND",
+      "as_of": "2026-11-04",
+      "ngay_hien_thi": "2026-11-04"
+    },
+    {
+      "case": "FX-2",
+      "check": "final.fee_total",
+      "expected": "38250",
+      "ui": "chưa đo",
+      "ly_do": "L3 chưa hiển thị chi tiết tiền, thuế, phí hoặc giá vốn giải phóng theo từng lệnh."
+    },
+    {
+      "case": "FX-2",
+      "check": "final.last_positions_value",
+      "expected": "22000000",
+      "ui": "chưa đo",
+      "ly_do": "Giao diện hiển thị phân bổ ngày đang xem, chưa có chỉ tiêu last_positions_value riêng."
+    },
+    {
+      "case": "FX-2",
+      "check": "final.nav",
+      "expected": "57456250",
+      "ui": "57.456.250 VND",
+      "as_of": "2026-11-04",
+      "ngay_hien_thi": "2026-11-04"
+    },
+    {
+      "case": "FX-2",
+      "check": "final.positions_value",
+      "expected": "22000000",
+      "ui": "22.000.000 VND",
+      "as_of": "2026-11-04",
+      "ngay_hien_thi": "2026-11-04"
+    },
+    {
+      "case": "FX-2",
+      "check": "final.quantity.XYZ",
+      "expected": "1000.000000",
+      "ui": "1.000,00",
+      "as_of": "2026-11-04",
+      "ngay_hien_thi": "2026-11-04"
+    },
+    {
+      "case": "FX-2",
+      "check": "final.realized_pnl",
+      "expected": "1480250",
+      "ui": "+1.480.250 VND",
+      "as_of": "2026-11-04",
+      "ngay_hien_thi": "2026-11-04"
+    },
+    {
+      "case": "FX-2",
+      "check": "final.tax_total",
+      "expected": "5500",
+      "ui": "chưa đo",
+      "ly_do": "L3 chưa hiển thị chi tiết tiền, thuế, phí hoặc giá vốn giải phóng theo từng lệnh."
+    },
+    {
+      "case": "FX-2",
+      "check": "final.unrealized_pnl",
+      "expected": "5976000",
+      "ui": "+5.976.000 VND",
+      "as_of": "2026-11-04",
+      "ngay_hien_thi": "2026-11-04"
+    },
+    {
+      "case": "FX-2",
+      "check": "unit_basis_after_dividend",
+      "expected": "16024.0000",
+      "ui": "chưa đo",
+      "ly_do": "Chọn ngày chỉ cho ảnh chụp cuối ngày; không có trạng thái ngay sau cổ tức."
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-02.nav",
+      "expected": "254000000",
+      "ui": "254.000.000 VND",
+      "as_of": "2026-11-02",
+      "ngay_hien_thi": "2026-11-02"
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-02.cash_vnd",
+      "expected": "0",
+      "ui": "chưa đo",
+      "ly_do": "Danh sách số dư theo đồng tiền chỉ hiện các số dư khác 0."
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-02.cash_usd",
+      "expected": "5000.00",
+      "ui": "5.000,00 USD",
+      "as_of": "2026-11-02",
+      "ngay_hien_thi": "2026-11-02"
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-02.price",
+      "expected": "100.0000",
+      "ui": "chưa đo",
+      "ly_do": "Bảng nắm giữ L3 chưa có giá đóng cửa theo ngày cho vị thế này."
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-02.quantity",
+      "expected": "50.000000",
+      "ui": "50,00",
+      "as_of": "2026-11-02",
+      "ngay_hien_thi": "2026-11-02"
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-02.usd_vnd",
+      "expected": "25400.0000",
+      "ui": "chưa đo",
+      "ly_do": "Chưa có dòng UI cho tỷ giá, tuổi tỷ giá, dữ liệu thiếu chi tiết hoặc phần lãi tách riêng này."
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-03.nav",
+      "expected": "271950000",
+      "ui": "271.950.000 VND",
+      "as_of": "2026-11-03",
+      "ngay_hien_thi": "2026-11-03"
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-03.cash_vnd",
+      "expected": "0",
+      "ui": "chưa đo",
+      "ly_do": "Danh sách số dư theo đồng tiền chỉ hiện các số dư khác 0."
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-03.cash_usd",
+      "expected": "5000.00",
+      "ui": "5.000,00 USD",
+      "as_of": "2026-11-03",
+      "ngay_hien_thi": "2026-11-03"
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-03.price",
+      "expected": "110.0000",
+      "ui": "chưa đo",
+      "ly_do": "Bảng nắm giữ L3 chưa có giá đóng cửa theo ngày cho vị thế này."
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-03.quantity",
+      "expected": "50.000000",
+      "ui": "50,00",
+      "as_of": "2026-11-03",
+      "ngay_hien_thi": "2026-11-03"
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-03.usd_vnd",
+      "expected": "25900.0000",
+      "ui": "chưa đo",
+      "ly_do": "Chưa có dòng UI cho tỷ giá, tuổi tỷ giá, dữ liệu thiếu chi tiết hoặc phần lãi tách riêng này."
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-11.nav",
+      "expected": null,
+      "ui": "—\nThiếu tỷ giá để quy đổi kết quả.",
+      "as_of": "2026-11-11",
+      "ngay_hien_thi": "2026-11-11"
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-11.cash_vnd",
+      "expected": "0",
+      "ui": "chưa đo",
+      "ly_do": "Danh sách số dư theo đồng tiền chỉ hiện các số dư khác 0."
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-11.cash_usd",
+      "expected": "5000.00",
+      "ui": "5.000,00 USD",
+      "as_of": "2026-11-11",
+      "ngay_hien_thi": "2026-11-11"
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-11.price",
+      "expected": "120.0000",
+      "ui": "chưa đo",
+      "ly_do": "Bảng nắm giữ L3 chưa có giá đóng cửa theo ngày cho vị thế này."
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-11.quantity",
+      "expected": "50.000000",
+      "ui": "50,00",
+      "as_of": "2026-11-11",
+      "ngay_hien_thi": "2026-11-11"
+    },
+    {
+      "case": "FX-3",
+      "check": "navs.2026-11-11.usd_vnd",
+      "expected": null,
+      "ui": "chưa đo",
+      "ly_do": "Chưa có dòng UI cho tỷ giá, tuổi tỷ giá, dữ liệu thiếu chi tiết hoặc phần lãi tách riêng này."
+    },
+    {
+      "case": "FX-3",
+      "check": "d2.price_gain",
+      "expected": "12950000",
+      "ui": "chưa đo",
+      "ly_do": "Chưa có dòng UI cho tỷ giá, tuổi tỷ giá, dữ liệu thiếu chi tiết hoặc phần lãi tách riêng này."
+    },
+    {
+      "case": "FX-3",
+      "check": "d2.fx_gain_position",
+      "expected": "2500000",
+      "ui": "chưa đo",
+      "ly_do": "Chưa có dòng UI cho tỷ giá, tuổi tỷ giá, dữ liệu thiếu chi tiết hoặc phần lãi tách riêng này."
+    },
+    {
+      "case": "FX-3",
+      "check": "d2.fx_gain_cash",
+      "expected": "2500000",
+      "ui": "chưa đo",
+      "ly_do": "Chưa có dòng UI cho tỷ giá, tuổi tỷ giá, dữ liệu thiếu chi tiết hoặc phần lãi tách riêng này."
+    },
+    {
+      "case": "FX-3",
+      "check": "d2.unrealized_total",
+      "expected": "17950000",
+      "ui": "+17.950.000 VND",
+      "as_of": "2026-11-03",
+      "ngay_hien_thi": "2026-11-03"
+    },
+    {
+      "case": "FX-3",
+      "check": "d8.missing_fx",
+      "expected": [
+        {
+          "base": "USD",
+          "date": "2026-11-11",
+          "quote": "VND"
+        }
+      ],
+      "ui": "chưa đo",
+      "ly_do": "Chưa có dòng UI cho tỷ giá, tuổi tỷ giá, dữ liệu thiếu chi tiết hoặc phần lãi tách riêng này."
+    },
+    {
+      "case": "FX-3",
+      "check": "d8.reason",
+      "expected": "missing_fx",
+      "ui": "—\nThiếu tỷ giá để quy đổi kết quả.",
+      "as_of": "2026-11-11",
+      "ngay_hien_thi": "2026-11-11"
+    },
+    {
+      "case": "FX-3",
+      "check": "d8.status",
+      "expected": "missing_fx",
+      "ui": "chưa đo",
+      "ly_do": "UI dùng thông báo tiếng Việt; mã trạng thái máy không hiển thị."
+    },
+    {
+      "case": "FX-3",
+      "check": "twr_d2",
+      "expected": "0.07066929",
+      "ui": "chưa đo",
+      "ly_do": "Màn hình hiển thị TWR đã định dạng phần trăm; độ chính xác gốc chưa thấy trên UI."
+    },
+    {
+      "case": "FX-3",
+      "check": "twr_d2_display",
+      "expected": "7.07",
+      "ui": "+7,07 %",
+      "as_of": "2026-11-03",
+      "ngay_hien_thi": "2026-11-03"
+    },
+    {
+      "case": "FX-3",
+      "check": "fx_staleness.age_5_days.age_days",
+      "expected": 5,
+      "ui": "chưa đo",
+      "ly_do": "Yêu cầu 08/11 nhưng UI ghi ngày dữ liệu 06/11; không gán kết quả cho mốc FX 5 ngày."
+    },
+    {
+      "case": "FX-3",
+      "check": "fx_staleness.age_5_days.rate_date",
+      "expected": "2026-11-03",
+      "ui": "chưa đo",
+      "ly_do": "Yêu cầu 08/11 nhưng UI ghi ngày dữ liệu 06/11; không gán kết quả cho mốc FX 5 ngày."
+    },
+    {
+      "case": "FX-3",
+      "check": "fx_staleness.age_5_days.status",
+      "expected": "ok",
+      "ui": "chưa đo",
+      "ly_do": "Yêu cầu 08/11 nhưng UI ghi ngày dữ liệu 06/11; không gán kết quả cho mốc FX 5 ngày."
+    },
+    {
+      "case": "FX-3",
+      "check": "fx_staleness.age_5_days.reason",
+      "expected": null,
+      "ui": "chưa đo",
+      "ly_do": "Yêu cầu 08/11 nhưng UI ghi ngày dữ liệu 06/11; không gán kết quả cho mốc FX 5 ngày."
+    },
+    {
+      "case": "FX-3",
+      "check": "fx_staleness.age_5_days.usd_vnd",
+      "expected": "25900.0000",
+      "ui": "chưa đo",
+      "ly_do": "Yêu cầu 08/11 nhưng UI ghi ngày dữ liệu 06/11; không gán kết quả cho mốc FX 5 ngày."
+    },
+    {
+      "case": "FX-3",
+      "check": "fx_staleness.age_5_days.missing_fx",
+      "expected": [],
+      "ui": "chưa đo",
+      "ly_do": "Yêu cầu 08/11 nhưng UI ghi ngày dữ liệu 06/11; không gán kết quả cho mốc FX 5 ngày."
+    },
+    {
+      "case": "FX-3",
+      "check": "fx_staleness.age_6_days.age_days",
+      "expected": 6,
+      "ui": "chưa đo",
+      "ly_do": "Chưa có dòng UI cho tỷ giá, tuổi tỷ giá, dữ liệu thiếu chi tiết hoặc phần lãi tách riêng này."
+    },
+    {
+      "case": "FX-3",
+      "check": "fx_staleness.age_6_days.rate_date",
+      "expected": "2026-11-03",
+      "ui": "chưa đo",
+      "ly_do": "Chưa có dòng UI cho tỷ giá, tuổi tỷ giá, dữ liệu thiếu chi tiết hoặc phần lãi tách riêng này."
+    },
+    {
+      "case": "FX-3",
+      "check": "fx_staleness.age_6_days.status",
+      "expected": "missing_fx",
+      "ui": "chưa đo",
+      "ly_do": "UI dùng thông báo tiếng Việt; mã trạng thái máy không hiển thị."
+    },
+    {
+      "case": "FX-3",
+      "check": "fx_staleness.age_6_days.reason",
+      "expected": "missing_fx",
+      "ui": "—\nThiếu tỷ giá để quy đổi kết quả.",
+      "as_of": "2026-11-09",
+      "ngay_hien_thi": "2026-11-09"
+    },
+    {
+      "case": "FX-3",
+      "check": "fx_staleness.age_6_days.usd_vnd",
+      "expected": null,
+      "ui": "chưa đo",
+      "ly_do": "Chưa có dòng UI cho tỷ giá, tuổi tỷ giá, dữ liệu thiếu chi tiết hoặc phần lãi tách riêng này."
+    },
+    {
+      "case": "FX-3",
+      "check": "fx_staleness.age_6_days.missing_fx",
+      "expected": [
+        {
+          "base": "USD",
+          "date": "2026-11-09",
+          "quote": "VND"
+        }
+      ],
+      "ui": "chưa đo",
+      "ly_do": "Chưa có dòng UI cho tỷ giá, tuổi tỷ giá, dữ liệu thiếu chi tiết hoặc phần lãi tách riêng này."
+    },
+    {
+      "case": "FX-3",
+      "check": "calendar_primary",
+      "expected": [
+        "one_exchange",
+        "multi_exchange",
+        "no_positions"
+      ],
+      "ui": "chưa đo",
+      "ly_do": "Đã kiểm một danh mục và lỗi thiếu sàn trong biểu mẫu; chưa đối chiếu đủ danh mục nhiều sàn và không có vị thế theo hàng này."
+    },
+    {
+      "case": "FX-4",
+      "check": "toan_ca",
+      "expected": {
+        "nguon": "answers_v2.json",
+        "khoa_dap_an": [
+          "errors",
+          "final_cash",
+          "final_quantity",
+          "reimport_new",
+          "rows_error",
+          "rows_ok",
+          "rows_total",
+          "valid_sample"
+        ]
+      },
+      "ui": "chưa đo",
+      "ly_do": "Nhánh L3 chưa có màn nhập sao kê và kết quả đối chiếu của ca."
+    },
+    {
+      "case": "FX-5",
+      "check": "toan_ca",
+      "expected": {
+        "nguon": "answers_v2.json",
+        "khoa_dap_an": [
+          "flat",
+          "main",
+          "short"
+        ]
+      },
+      "ui": "chưa đo",
+      "ly_do": "Nhánh L3 chưa có màn hình rủi ro cho bộ chỉ số của ca."
+    },
+    {
+      "case": "FX-6",
+      "check": "toan_ca",
+      "expected": {
+        "nguon": "answers_v2.json",
+        "khoa_dap_an": [
+          "boundary_cases",
+          "cutoff_rule",
+          "filled_counts",
+          "lot_rule",
+          "ranking",
+          "users"
+        ]
+      },
+      "ui": "chưa đo",
+      "ly_do": "Nhánh L3 chưa có màn lệnh giấy và bảng xếp hạng của ca."
+    },
+    {
+      "case": "FX-7",
+      "check": "toan_ca",
+      "expected": {
+        "nguon": "answers_v2.json",
+        "khoa_dap_an": [
+          "events"
+        ]
+      },
+      "ui": "chưa đo",
+      "ly_do": "Nhánh L3 chưa có màn đối chiếu dòng sự kiện theo ca FX-7."
+    }
+  ]
+}
