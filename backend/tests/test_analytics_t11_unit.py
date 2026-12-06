@@ -188,7 +188,7 @@ def test_check_dimension_rejects_unknown_values_with_invalid_choice() -> None:
         svc.check_dimension("color")
     assert caught.value.status_code == 422
     assert caught.value.details == [
-        {"field": "dimension", "code": "invalid_choice", "message": "Phân bổ phải là symbol, asset_type hoặc sector."}
+        {"field": "dimension", "code": "invalid_choice", "message": "Phân bổ phải là symbol, asset_type, sector, exchange hoặc currency."}
     ]
 
 

@@ -11,7 +11,7 @@
 - Đầu ra 40 ca: khuyến nghị lọt **0**, số không có nguồn ở tóm tắt danh mục **0** (đo máy, xem mục 3). Số không có nguồn ở tin: **CHƯA ĐO**.
 - Xfail còn lại trên head: **0**. Bốn xfail của hồ sơ cũ (G1-K31, G1-K32, G2-07, G2-08) đã gỡ ở commit `198b1ca` và cả bốn đều PASS.
 - Sửa kỳ báo cáo (TWR FX-1 03–04/11 là 4,97%, không phải 4,93%) đã có trên head ở `2ef4743`. Bốn ca `test_tv2_report_period_pg.py` đạt trên PostgreSQL 17.12.
-- Thiếu phạm vi E6 còn lại: so sánh benchmark, beta, phân bổ theo sàn và tiền. Có thêm một nhãn sai và một chỗ chưa đo (mục 6).
+- Cập nhật 06/12/2026 sau #68 (mục 6): so sánh chỉ số, beta, phân bổ theo sàn và theo tiền đã có trên `main`, nhãn kỳ đã sửa. Số đo ở các mục trên là của head `4554157`, chưa đo lại. Còn thiếu: cột thuế đường v1 trống (chưa có test), ô thiếu dữ liệu chưa mang lý do từ API, chỉ số chuẩn cố định (VNINDEX/SPX).
 
 ## 1. Nền và môi trường
 
@@ -108,12 +108,12 @@ Ca skip `test_gap01_matrix_written_when_env_set` không phải xfail. Nó chỉ 
 
 | # | Mục theo đặc tả | Hiện trạng trên head | Mã | Ghi chú |
 | --- | --- | --- | --- | --- |
-| 1 | So sánh TWR với chỉ số (dòng 9) | Chưa có. Mục Hiệu suất chỉ có TWR và dòng tiền ròng | `backend/app/services/reports.py:290-297` | API benchmark có sẵn: `backend/app/services/benchmark.py:39-41` (VNINDEX, VN30, SPX). Test T34 đã gọi API này: `backend/tests/test_tv3_t34_bao_cao.py:123` |
-| 2 | Beta (dòng 11) | Chưa có. Mục Rủi ro chỉ có volatility, Sharpe, MDD | `backend/app/services/reports.py:298-306` | Benchmark API trả `beta`: `backend/tests/test_tv3_t34_bao_cao.py:124` |
-| 3 | Phân bổ theo sàn (dòng 10) | Chưa có. Chỉ có phân bổ theo mã và ngành | `backend/app/services/reports.py:253-254`, `307-308` | API cũng chưa có chiều sàn: `DIMENSIONS = ("symbol", "asset_type", "sector")` tại `backend/app/services/analytics.py:56`, `check_dimension` tại `analytics.py:124-127`, dùng chung bởi `analytics_v2.py:806-808` |
-| 4 | Phân bổ theo tiền (dòng 10) | Chưa có | như mục 3 | Như mục 3 |
-| 5 | Cột thuế giao dịch (dòng 13) | Có cột “Thuế” và lấy `tax` từ API, `reports.py:219, 231, 312`. Với danh mục đi đường v1 cột luôn trống, vì `TransactionOut` v1 không có `tax` | `backend/app/services/transactions.py:267`, `backend/app/schemas/transaction_v2.py:23, 39` | **CHƯA ĐO** trên dữ liệu thật của đường v1. Test `test_tv2_report_period_pg.py:62-73` dùng danh mục VND (đường v2) |
-| 6 | Nhãn “từ đầu danh mục” (dòng 9, mục TWR và dòng tiền) | Nhãn sai: giá trị đã theo kỳ từ `2ef4743`, nhưng nhãn vẫn ghi “từ đầu danh mục đến ngày chốt” | `backend/app/services/reports.py:293-294` (giá trị: `251-252`) | Lỗi nhãn, không lỗi số |
+| 1 | So sánh TWR với chỉ số (dòng 9) | **Đã có trên main** (`b5d0144`): mục “So sánh chỉ số” đặt sau Rủi ro, chỉ số mặc định VNINDEX (VND) hoặc SPX (USD) | `backend/app/services/reports.py` (`benchmark_section`), `backend/app/services/report_benchmark.py` (`benchmark_rows`) | `test_tv2_report_benchmark_pg.py`, 5 ca. Không chọn được chỉ số khác, VN30 không có trong báo cáo |
+| 2 | Beta (dòng 11) | **Đã có trên main** (`b5d0144`): beta, alpha, sai số theo dõi, tỷ lệ thông tin nằm trong cùng mục so sánh | `backend/app/services/report_benchmark.py` | Như hàng 1 |
+| 3 | Phân bổ theo sàn (dòng 10) | **Đã có trên main** (`8a28140`): bảng “Phân bổ theo sàn” cùng nguồn API `allocation` với `dimension=exchange` | `backend/app/services/reports.py` (`alloc_exchange`) | `test_reports_alloc_exchange_currency_pg.py`, `test_tv2_allocation_exchange_currency_pg.py` |
+| 4 | Phân bổ theo tiền (dòng 10) | **Đã có trên main** (`8a28140`): bảng “Phân bổ theo tiền tệ” với `dimension=currency` | `backend/app/services/reports.py` (`alloc_currency`) | Như hàng 3 |
+| 5 | Cột thuế giao dịch (dòng 13) | **Đã có** (`2ef4743`): cột “Thuế” lấy `tax` từ API v2. Đường v1 (USD thường) cột luôn trống, vì `TransactionOut` v1 không có trường `tax` | `backend/app/services/reports.py` (`_txn_rows`), `backend/app/schemas/transaction_v2.py` | Đường v2 có test `test_tv2_report_period_pg.py:62-73`. Đường v1: trống theo schema, đã đọc mã, **chưa có test** |
+| 6 | Nhãn “từ đầu danh mục” (dòng 9, mục TWR và dòng tiền) | **Đã sửa** (`2ef4743`): nhãn là “TWR trong kỳ (%)” và “Dòng tiền ròng trong kỳ”, khớp giá trị theo kỳ | `backend/app/services/reports.py` (`perf_section`) | `test_performance_labels_and_cash_flow_name_the_chosen_period` trong `test_tv2_report_period_pg.py` |
 | 7 | Giữ trạng thái thiếu theo API (dòng 16) | Một phần. Các ô dùng chuỗi cố định “chưa đủ dữ liệu”, không mang `data_status`/lý do của API (chỉ NAV đầu có kiểm `data_status`) | `backend/app/services/reports.py:271-303` | **CHƯA ĐO** với dữ liệu thiếu thật |
 | — | Sửa kỳ TWR FX-1 03–04/11 (đã đóng) | Đã sửa: báo cáo truyền `since=period_start`, TWR kỳ là 4,97% | `reports.py:251-252`; `analytics.py:371-375` | `2ef4743`. `test_tv2_report_period_pg.py` 4 passed trên PG 17.12 |
 
@@ -122,9 +122,9 @@ Ca skip `test_gap01_matrix_written_when_env_set` không phải xfail. Nó chỉ 
 - Số không có nguồn trong tin: **CHƯA ĐO** (đầu ra tin không có `fact_ids`).
 - Chấm tay TV1 và TV3, cùng với điểm tiếng Việt 1–5 của mẫu 15 ca: **chưa làm, để trống**.
 - Đối chiếu SHA và ngày `VERSION` của ZIP T38: **chưa làm**, ZIP chính thức chưa có.
-- Chiều phân bổ sàn và tiền, benchmark, beta: **không triển khai** (mục 6, theo yêu cầu).
+- Chiều phân bổ sàn và tiền, benchmark, beta: **đã có trên main** (mục 6, hàng 1–4); còn lại chỉ chọn được chỉ số khác (chưa làm).
 - Ca skip `test_gap01_matrix_written_when_env_set`: **chưa chạy có biến môi trường**.
-- Đường v1 của cột thuế: **CHƯA ĐO** (mục 6, dòng 5).
+- Đường v1 của cột thuế: **trống theo schema** (đã đọc `TransactionOut` v1 không có `tax`), chưa có test cho ca này.
 
 ## 8. Tệp và SHA-256
 

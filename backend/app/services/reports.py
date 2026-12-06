@@ -54,6 +54,8 @@ logger = logging.getLogger("app.reports")
 
 PERIOD_LABELS = {"month": "Tháng", "quarter": "Quý", "year": "Năm", "custom": "Tùy chọn"}
 FORMAT_LABELS = {"pdf": "PDF", "xlsx": "XLSX"}
+# Độ rộng 8 cột của bảng giao dịch trong PDF (pt). Tổng 510 = bề rộng nội dung, như ReportTable.col_widths.
+TXN_COL_WIDTHS = [66, 70, 50, 56, 66, 86, 58, 58]
 
 
 @dataclass
@@ -325,7 +327,7 @@ def build_document(
         ["Ngày", "Loại", "Mã", "Số lượng", "Giá", "Số tiền", "Phí", "Thuế"],
         txn_rows,
         txn_fields,
-        col_widths=[66, 70, 50, 56, 66, 91, 58, 58],
+        col_widths=TXN_COL_WIDTHS,
     )
     doc = ReportDoc(
         title=f"Báo cáo định kỳ {PERIOD_LABELS[period_kind].lower()} {period_start.isoformat()} – {period_end.isoformat()}",
@@ -360,7 +362,10 @@ def render_pdf(doc: ReportDoc) -> bytes:
     _ensure_fonts()
     body = ParagraphStyle("body", fontName=FONT, fontSize=9, leading=12)
     title = ParagraphStyle("title", fontName=FONT_BOLD, fontSize=14, leading=18, spaceAfter=8)
-    heading = ParagraphStyle("heading", fontName=FONT_BOLD, fontSize=11, leading=14, spaceBefore=10, spaceAfter=4)
+    # keepWithNext: tiêu đề không nằm lại cuối trang trong khi bảng sang trang sau.
+    heading = ParagraphStyle(
+        "heading", fontName=FONT_BOLD, fontSize=11, leading=14, spaceBefore=10, spaceAfter=4, keepWithNext=1
+    )
     buf = BytesIO()
     pdf = SimpleDocTemplate(
         buf,

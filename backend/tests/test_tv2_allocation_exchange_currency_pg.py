@@ -234,6 +234,22 @@ def test_unknown_dimension_is_still_422(client_a, vnd_portfolio: str, dimension:
     assert response.json()["error"]["details"][0]["field"] == "dimension"
 
 
+DIMENSION_MESSAGE = "Phân bổ phải là symbol, asset_type, sector, exchange hoặc currency."
+
+
+@pytest.mark.parametrize("portfolio_fixture", ["usd_portfolio", "vnd_portfolio"])
+def test_unknown_dimension_message_lists_all_five_on_both_engines(client_a, request, portfolio_fixture: str) -> None:
+    # usd_portfolio chạy đường v1, vnd_portfolio (đa tiền tệ) chạy đường v2; cả hai dùng chung check_dimension.
+    pid = request.getfixturevalue(portfolio_fixture)
+    response = _allocation(client_a, pid, "ticker")
+
+    assert response.status_code == 422, response.text
+    assert response.json()["error"]["code"] == "validation_error"
+    detail = response.json()["error"]["details"][0]
+    assert detail["field"] == "dimension" and detail["code"] == "invalid_choice"
+    assert detail["message"] == DIMENSION_MESSAGE
+
+
 def test_existing_dimensions_keep_their_keys(client_a, vnd_portfolio: str) -> None:
     body = _allocation(client_a, vnd_portfolio, "symbol").json()
 
