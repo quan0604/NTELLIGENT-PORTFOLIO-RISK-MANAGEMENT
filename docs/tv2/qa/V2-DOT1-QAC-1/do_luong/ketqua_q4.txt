@@ -1,0 +1,7 @@
+[PASS] nhà cung cấp ngoài: mã lọt vào thân = không; độ dài thân = 779 ký tự; _attempt trả kết quả = True
+[PASS] khóa mang tên mã trong thân = không; holdings_symbols_count = 4; asset_groups = [{'asset_type': 'stock', 'positions': 3, 'weight': '84.36'}, {'asset_type': 'stock_other', 'positions': 1, 'weight': '15.64'}]
+[PASS] id fact giữ nguyên: ['alloc_0_weight', 'alloc_1_weight', 'missing_prices', 'nav', 'top_weight']
+[PASS] stub (redact=False) nhận payload() nguyên, có đủ 4 mã: True
+[PASS] StubProvider.redact_identifiers = False
+[PASS] mã thiếu giá MSN không có trong thân ngoài: True
+TỔNG: 0 lỗi trên 6 kiểm
