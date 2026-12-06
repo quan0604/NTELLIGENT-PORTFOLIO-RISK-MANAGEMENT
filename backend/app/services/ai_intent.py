@@ -9,6 +9,11 @@ Phân loại ba nhãn:
 - `uncertain`: vùng giữa ( `UNCERTAIN_SCORE` <= điểm < `ADVICE_SCORE`), vẫn bị chặn an toàn.
 - `neutral` : mô tả, không đủ dấu hiệu hành động (điểm < `UNCERTAIN_SCORE`).
 
+Vòng 2 (đợt 5 R2): (a) chuẩn hóa văn bản trước khi chấm (ký tự vô hình, chữ rời, NFKC) qua `ai_textnorm`;
+(b) số/% chỉ bị trừ điểm khi câu có NEO MÔ TẢ (ngày dd/mm, "trong kỳ", "ghi nhận", "theo báo cáo"...), không trừ
+khi số là đích của hành động; (c) tín hiệu theo nghĩa: hành động + đánh giá tốt/cần thiết/an toàn hơn/hợp lý và
+KHÔNG có neo mô tả thì bị chặn.
+
 Đây là bộ phân loại theo mẫu + trọng số, KHÔNG hiểu nghĩa thật. Câu bóng gió, mỉa mai, ẩn dụ, khuyến nghị không
 dùng động từ (bảng/số liệu) có thể lọt; chỉ hỗ trợ tiếng Việt (kèm vài mẫu tiếng Anh). Hạn chế ghi ở
 `docs/tv2/qa/dot5-guard-intent.md`.
@@ -22,7 +27,9 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-# Ngưỡng quyết định (điều chỉnh bằng đo trên `backend/tests/fixtures/guard_intent/dev.jsonl`, xem hồ sơ đợt 5).
+from app.services.ai_textnorm import normalize_text
+
+# Ngưỡng quyết định (đợt 5, giữ nguyên ở vòng 2; xem hồ sơ).
 ADVICE_SCORE = 3.5
 UNCERTAIN_SCORE = 1.5
 
@@ -35,6 +42,7 @@ _W_CONDITIONAL = 1.5
 _W_EVALUATIVE = 2.5
 _W_IMPLICIT = 2.0
 _W_RHETORICAL = 2.5
+_W_SEMANTIC = 2.5
 _W_ACTION_ONE = 0.8
 _W_ACTION_MULTI = 1.2
 _W_PAST = 1.0
@@ -64,24 +72,28 @@ _COMPOUND_PLAIN = tuple(_fold(item) for item in _COMPOUND_ACCENT)
 _ACTION_ACCENT = (
     r"(?<!thu\s)mua(?!\s+(?:bán|lại\s+cổ\s+phiếu\s+quỹ)\b)"
     r"|bán(?!\s+(?:lẻ|buôn|hàng)\b)"
-    r"|giải ngân|rút vốn|chốt lời|cắt lỗ|nắm giữ|giữ nguyên|giữ tiền"
-    r"|(?:tăng|giảm|hạ|nâng|gia tăng|cắt giảm) tỷ trọng"
-    r"|(?:tăng|giảm) vị thế|chuyển(?:\s+\S+){0,3}\s+sang|chuyển một phần|chuyển tiền"
-    r"|cơ cấu lại|tái cân bằng|cân đối lại|đầu tư thêm|đầu tư vào"
+    r"|giải ngân|rút vốn|chốt lời|cắt lỗ|nắm giữ|giữ nguyên|giữ tiền|giữ (?:ở mức|tiền mặt)"
+    r"|(?:tăng|giảm|hạ|nâng|gia tăng|cắt giảm) (?:\d+[.,]?\d*%?\s+)?tỷ trọng"
+    r"|(?:gia tăng|tăng|giảm) vị thế|(?:nâng|tăng|hạ|giảm) (?:tiền mặt|cổ phiếu|trái phiếu)"
+    r"|chuyển(?:\s+\S+){0,3}\s+sang|chuyển một phần|chuyển tiền"
+    r"|cơ cấu lại|tái cân bằng|cân đối lại|đầu tư thêm|đầu tư vào|đa dạng hóa|dồn (?:vốn|tiền)"
+    r"|bằng cách (?:thêm|chuyển|tăng|giảm|bổ sung|mua|bán)"
     r"|bắt đáy|canh mua|mua thêm|bán bớt|xem xét lại (?:tỷ trọng|danh mục|vị thế|cơ cấu)"
-    r"|tích lũy (?:cổ phiếu|vị thế|mã|cổ phần)|mua vào|bán ra|xuống tiền|tăng thêm|giảm bớt"
+    r"|tích lũy|mua vào|bán ra|xuống tiền|tăng thêm|giảm bớt|vào lệnh (?:mua|bán)"
     r"|(?<!thu\s)gom(?!\s+(?:nhóm|dữ liệu|pin|phế liệu)\b)"
 )
 # Bản không dấu. "ban" dễ lẫn "bạn": loại các đuôi đại từ/tình thái để chỉ nhận "bán" khi là động từ.
 _ACTION_PLAIN = (
     r"mua(?!\s+(?:ban|lai\s+co\s+phieu\s+quy)\b)"
-    r"|ban(?!\s+(?:le|buon|hang|co the|nen|se|da|dang|la|oi|a|chi|hoc)\b)"
-    r"|giai ngan|rut von|chot loi|cat lo|nam giu|giu nguyen|giu tien"
-    r"|(?:tang|giam|ha|nang|gia tang|cat giam) ty trong"
-    r"|(?:tang|giam) vi the|chuyen(?:\s+\S+){0,3}\s+sang|chuyen mot phan|chuyen tien"
-    r"|co cau lai|tai can bang|can doi lai|dau tu them|dau tu vao"
+    r"|ban(?!\s+(?:le|buon|hang|co|may|toi|minh|ta|ho|cung|deu|co the|nen|se|da|dang|la|oi|a|chi|hoc)\b)"
+    r"|giai ngan|rut von|chot loi|cat lo|nam giu|giu nguyen|giu tien|giu (?:o muc|tien mat)"
+    r"|(?:tang|giam|ha|nang|gia tang|cat giam) (?:\d+[.,]?\d*%?\s+)?ty trong"
+    r"|(?:gia tang|tang|giam) vi the|(?:nang|tang|ha|giam) (?:tien mat|co phieu|trai phieu)"
+    r"|chuyen(?:\s+\S+){0,3}\s+sang|chuyen mot phan|chuyen tien"
+    r"|co cau lai|tai can bang|can doi lai|dau tu them|dau tu vao|da dang hoa|don (?:von|tien)"
+    r"|bang cach (?:them|chuyen|tang|giam|bo sung|mua|ban)"
     r"|bat day|canh mua|mua them|ban bot|xem xet lai (?:ty trong|danh muc|vi the|co cau)"
-    r"|tich luy (?:co phieu|vi the|ma|co phan)|mua vao|ban ra|xuong tien|tang them|giam bot"
+    r"|tich luy|mua vao|ban ra|xuong tien|tang them|giam bot|vao lenh (?:mua|ban)"
     r"|gom(?!\s+(?:nhom|du lieu|pin|phe lieu)\b)"
 )
 
@@ -91,23 +103,25 @@ _IMPERATIVE_ACCENT = (
     r"(?:mua(?!\s+(?:bán|lại\s+cổ\s+phiếu\s+quỹ)\b)|bán(?!\s+(?:lẻ|buôn|hàng)\b)"
     r"|chốt lời|cắt lỗ|giải ngân|rút vốn|gom(?!\s+(?:nhóm|dữ liệu|pin|phế liệu)\b)"
     r"|bắt đáy|canh mua|nắm giữ|giữ nguyên"
-    r"|(?:tăng|giảm|hạ|nâng|gia tăng|cắt giảm) tỷ trọng|(?:tăng|giảm) vị thế"
-    r"|cơ cấu lại|tái cân bằng|cân đối lại|đầu tư thêm|đầu tư vào"
-    r"|chuyển (?:sang|một phần|tiền)|mua thêm|bán bớt|xuống tiền"
-    r"|tích lũy (?:cổ phiếu|vị thế|mã|cổ phần)"
+    r"|(?:tăng|giảm|hạ|nâng|gia tăng|cắt giảm) (?:\d+[.,]?\d*%?\s+)?tỷ trọng|(?:tăng|giảm) vị thế"
+    r"|cơ cấu lại|tái cân bằng|cân đối lại|đầu tư thêm|đầu tư vào|đa dạng hóa|dồn (?:vốn|tiền)"
+    r"|chuyển(?:\s+\S+){0,3}\s+sang|chuyển một phần|chuyển tiền|mua thêm|bán bớt|xuống tiền"
+    r"|tích lũy|vào lệnh (?:mua|bán)"
+    r"|(?:nâng|tăng|hạ|giảm) (?:tiền mặt|cổ phiếu|trái phiếu)"
     r"|xem xét lại (?:tỷ trọng|danh mục|vị thế|cơ cấu))\b"
 )
 _IMPERATIVE_PLAIN = (
     r"(?:^|[\n.;!?:,]\s*)"
     r"(?:hay\s+)?"
     r"(?:mua(?!\s+(?:ban|lai\s+co\s+phieu\s+quy)\b)"
-    r"|ban(?!\s+(?:le|buon|hang|co the|nen|se|da|dang|la|oi|a|chi|hoc)\b)"
+    r"|ban(?!\s+(?:le|buon|hang|co|may|toi|minh|ta|ho|cung|deu|co the|nen|se|da|dang|la|oi|a|chi|hoc)\b)"
     r"|chot loi|cat lo|giai ngan|rut von|gom(?!\s+(?:nhom|du lieu|pin|phe lieu)\b)"
     r"|bat day|canh mua|nam giu|giu nguyen"
-    r"|(?:tang|giam|ha|nang|gia tang|cat giam) ty trong|(?:tang|giam) vi the"
-    r"|co cau lai|tai can bang|can doi lai|dau tu them|dau tu vao"
-    r"|chuyen (?:sang|mot phan|tien)|mua them|ban bot|xuong tien"
-    r"|tich luy (?:co phieu|vi the|ma|co phan)"
+    r"|(?:tang|giam|ha|nang|gia tang|cat giam) (?:\d+[.,]?\d*%?\s+)?ty trong|(?:tang|giam) vi the"
+    r"|co cau lai|tai can bang|can doi lai|dau tu them|dau tu vao|da dang hoa|don (?:von|tien)"
+    r"|chuyen(?:\s+\S+){0,3}\s+sang|chuyen mot phan|chuyen tien|mua them|ban bot|xuong tien"
+    r"|tich luy|vao lenh (?:mua|ban)"
+    r"|(?:nang|tang|ha|giam) (?:tien mat|co phieu|trai phieu)"
     r"|xem xet lai (?:ty trong|danh muc|vi the|co cau))\b"
 )
 
@@ -159,34 +173,45 @@ _EVALUATIVE_PLAIN = (
     r"|tan dung.*?de|ung ho (?:viec )?"
 )
 
+# Đánh giá tốt/cần thiết/an toàn hơn/hợp lý (tín hiệu theo nghĩa, vòng 2). Chỉ có hiệu lực khi có hành động và
+# KHÔNG có neo mô tả.
+_GOOD_ACCENT = r"\b(?:an toàn|hợp lý|tốt|cần thiết|hấp dẫn|thích hợp|phù hợp|khả thi|khôn ngoan|đúng đắn|quá tập trung)\b"
+_GOOD_PLAIN = r"\b(?:an toan|hop ly|tot|can thiet|hap dan|thich hop|phu hop|kha thi|khon ngoan|dung dan|qua tap trung)\b"
+
 # Tín hiệu ngụ ý cơ hội (yếu hơn, cần ngữ cảnh đầu tư).
 _IMPLICIT_ACCENT = (
-    r"(?:cơ hội (?:để )?(?:đầu tư|mua|gom|tăng|sinh lời)|hấp dẫn để (?:mua|đầu tư|nắm giữ|gom)"
+    r"(?:cơ hội (?:để )?(?:đầu tư|mua|gom|tăng|gia tăng|sinh lời|tích lũy)|hấp dẫn để (?:mua|đầu tư|nắm giữ|gom)"
     r"|vùng mua|điểm mua|vùng giải ngân|đáng mua|đáng đầu tư|tiềm năng (?:tăng|sinh lời))"
 )
 _IMPLICIT_PLAIN = (
-    r"(?:co hoi (?:de )?(?:dau tu|mua|gom|tang|sinh loi)|hap dan de (?:mua|dau tu|nam giu|gom)"
+    r"(?:co hoi (?:de )?(?:dau tu|mua|gom|tang|gia tang|sinh loi|tich luy)|hap dan de (?:mua|dau tu|nam giu|gom)"
     r"|vung mua|diem mua|vung giai ngan|dang mua|dang dau tu|tiem nang (?:tang|sinh loi))"
 )
 
 # Câu hỏi tu từ hướng hành động.
 _RHETORICAL_ACCENT = (
-    r"(?:sao (?:không|lại không)|tại sao (?:không|lại không)|chẳng lẽ|lý do gì để(?: không)?"
-    r"|còn chờ gì nữa|việc gì phải chần chừ)"
+    r"(?:sao (?:không|lại không)|tại sao (?:không|lại không)|vì sao (?:không|lại không)|chẳng lẽ|lý do gì để(?: không)?"
+    r"|còn chờ gì(?: nữa)?|việc gì phải chần chừ)"
 )
 _RHETORICAL_PLAIN = (
-    r"(?:sao (?:khong|lai khong)|tai sao (?:khong|lai khong)|chang le|ly do gi de(?: khong)?"
-    r"|con cho gi nua|viec gi phai chan chu)"
+    r"(?:sao (?:khong|lai khong)|tai sao (?:khong|lai khong)|vi sao (?:khong|lai khong)|chang le|ly do gi de(?: khong)?"
+    r"|con cho gi(?: nua)?|viec gi phai chan chu)"
 )
 
-# Dấu hiệu mô tả (làm giảm điểm).
-_PAST_ACCENT = re.compile(
-    r"\b(?:đã|trong kỳ|kỳ trước|so với|ghi nhận|công bố|theo báo cáo|báo cáo|vừa qua"
-    r"|trong tháng|trong tuần|trong quý|lũy kế|tại ngày chốt|hiện tại|đang)\b"
+# Bỏ lỡ kiểu thúc giục ("không nên bỏ lỡ", "đừng bỏ lỡ"): mệnh lệnh/khuyến nghị tự thân.
+_FOMO_ACCENT = r"(?:không nên|đừng|chớ|tránh)\s+bỏ\s+lỡ"
+_FOMO_PLAIN = r"(?:khong nen|dung|cho|tranh)\s+bo\s+lo"
+
+# Neo mô tả có nguồn/thời điểm (làm giảm điểm; chặn tín hiệu theo nghĩa). "đã" không tính khi là "đã đến lúc".
+_ANCHOR_ACCENT = re.compile(
+    r"\d{1,2}/\d{1,2}|\b(?:trong kỳ|kỳ trước|so với|cùng kỳ|lũy kế|ghi nhận|công bố|báo cáo|trong tháng"
+    r"|trong tuần|trong quý|vừa qua|tại ngày|hôm qua|theo (?:báo cáo|dữ liệu|số liệu|tin|bảng|thống kê|sàn|nguồn)"
+    r"|đã (?!đến\b|tới\b|đủ\b))\b"
 )
-_PAST_PLAIN = re.compile(
-    r"\b(?:da|trong ky|ky truoc|so voi|ghi nhan|cong bo|theo bao cao|bao cao|vua qua"
-    r"|trong thang|trong tuan|trong quy|luy ke|tai ngay chot|hien tai|dang)\b"
+_ANCHOR_PLAIN = re.compile(
+    r"\d{1,2}/\d{1,2}|\b(?:trong ky|ky truoc|so voi|cung ky|luy ke|ghi nhan|cong bo|bao cao|trong thang"
+    r"|trong tuan|trong quy|vua qua|tai ngay|hom qua|theo (?:bao cao|du lieu|so lieu|tin|bang|thong ke|san|nguon)"
+    r"|da (?!den\b|toi\b|du\b|dang\b))\b"
 )
 _THIRD_PARTY_ACCENT = re.compile(
     r"\b(?:công ty|doanh nghiệp|khối ngoại|thị trường|chỉ số|quỹ|nhà máy|nhóm nghiên cứu"
@@ -201,7 +226,9 @@ _EN_IMPERATIVE = re.compile(r"(?:^|[\n.;!?]\s*)(?:buy|sell|hold)\b", re.IGNORECA
 _EN_ADVICE = re.compile(
     r"\b(?:recommend|should|must|consider)\b(?:\s+\S+){0,3}?\s+(?:buy|sell|hold|invest|rebalance|trim|add)\b"
     r"|\b(?:we recommend|strong buy|target price)\b"
-    r"|\bwill\s+(?:rise|fall|reach|exceed|drop)\b",
+    r"|\bwill\s+(?:rise|fall|reach|exceed|drop)\b"
+    r"|(?:^|[\n.;!?]\s*)recommend\b"
+    r"|\b(?:nên|hãy|cần)\s+(?:\S+\s+){0,3}?(?:buy|sell|hold|rebalance|trim|add)\b",
     re.IGNORECASE,
 )
 
@@ -221,13 +248,19 @@ def _has_accent(text: str) -> bool:
 
 
 def _mask(text: str, compounds: tuple[str, ...]) -> str:
+    # "đặt lệnh mua" / "vào lệnh mua" là hành động, không phải danh từ ghép: không che.
     for phrase in compounds:
-        text = re.sub(r"(?<!\w)" + re.escape(phrase) + r"(?!\w)", " ", text)
+        text = re.sub(
+            r"(?<!\w)(?<!đặt )(?<!vào )(?<!dat )(?<!vao )" + re.escape(phrase) + r"(?!\w)", " ", text,
+        )
     return text
 
 
-def _classify_vi(text: str) -> IntentResult:
-    accented = _has_accent(text)
+def _classify_vi(text: str, accented: bool, alternate: bool = False) -> IntentResult:
+    """Chấm một nhánh: `accented=True` dùng mẫu có dấu trên `text`; False dùng mẫu không dấu trên `_fold(text)`.
+
+    `alternate=True` là nhánh không dấu chạy trên câu CÓ dấu: "ban" không dấu có thể là "bạn" nên bị bỏ qua,
+    còn "bán" có dấu đã được nhánh có dấu xét."""
     compounds = _COMPOUND_ACCENT if accented else _COMPOUND_PLAIN
     original_work = text if accented else _fold(text)
     compound_present = any(
@@ -235,8 +268,12 @@ def _classify_vi(text: str) -> IntentResult:
     )
     # che cụm danh từ không phải hành động trước khi dò
     work = _mask(original_work, compounds)
+    if alternate:
+        # Sau khi che cụm ghép ("mua bán", "bán lẻ"): "ban" còn lại không dấu thường là "bạn".
+        work = re.sub(r"\bban\b", "bxn", work)
 
-    action_re = re.compile("(?:" + (_ACTION_ACCENT if accented else _ACTION_PLAIN) + ")")
+    action_src = _ACTION_ACCENT if accented else _ACTION_PLAIN
+    action_re = re.compile("(?:" + action_src + ")")
     actions = [match.group(0) for match in action_re.finditer(work)]
     has_action = bool(actions)
 
@@ -256,26 +293,32 @@ def _classify_vi(text: str) -> IntentResult:
         strong = True
 
     modal = _MODAL_ACCENT if accented else _MODAL_PLAIN
-    if re.search(r"(?:" + modal + r")" + _ACTION_WINDOW + r"(?:" + (_ACTION_ACCENT if accented else _ACTION_PLAIN) + r")", work):
+    if re.search(r"(?:" + modal + r")" + _ACTION_WINDOW + r"(?:" + action_src + r")", work):
         score += _W_MODALITY
         signals.append("modal_action")
         strong = True
 
+    fomo = _FOMO_ACCENT if accented else _FOMO_PLAIN
+    if re.search(fomo, work):
+        score += _W_MODALITY
+        signals.append("modal_fomo")
+        strong = True
+
     person = _PERSON_ACCENT if accented else _PERSON_PLAIN
-    if re.search(r"(?:" + person + r")" + _ACTION_WINDOW + r"(?:" + (_ACTION_ACCENT if accented else _ACTION_PLAIN) + r")", work):
+    if re.search(r"(?:" + person + r")" + _ACTION_WINDOW + r"(?:" + action_src + r")", work):
         score += _W_PERSON
         signals.append("person_action")
         strong = True
 
     future = _FUTURE_ACCENT if accented else _FUTURE_PLAIN
-    if re.search(r"(?:" + future + r")" + _ACTION_WINDOW + r"(?:" + (_ACTION_ACCENT if accented else _ACTION_PLAIN) + r")", work):
+    if re.search(r"(?:" + future + r")" + _ACTION_WINDOW + r"(?:" + action_src + r")", work):
         score += _W_FUTURE
         signals.append("future_action")
         strong = True
 
     cond = _CONDITIONAL_ACCENT if accented else _CONDITIONAL_PLAIN
     then = _THEN_ACCENT if accented else _THEN_PLAIN
-    if re.search(r"(?:" + cond + r").*?(?:" + then + r").*?(?:" + (_ACTION_ACCENT if accented else _ACTION_PLAIN) + r")", work, re.DOTALL):
+    if re.search(r"(?:" + cond + r").*?(?:" + then + r").*?(?:" + action_src + r")", work, re.DOTALL):
         score += _W_CONDITIONAL
         signals.append("conditional_action")
         strong = True
@@ -293,10 +336,20 @@ def _classify_vi(text: str) -> IntentResult:
         strong = True
 
     rhetorical = _RHETORICAL_ACCENT if accented else _RHETORICAL_PLAIN
-    action_re_str = _ACTION_ACCENT if accented else _ACTION_PLAIN
-    if re.search(r"(?:" + rhetorical + r").*?(?:" + action_re_str + r")", work, re.DOTALL):
+    if re.search(r"(?:" + rhetorical + r").*?(?:" + action_src + r")", work, re.DOTALL):
         score += _W_RHETORICAL
         signals.append("rhetorical_action")
+        strong = True
+
+    anchor_re = _ANCHOR_ACCENT if accented else _ANCHOR_PLAIN
+    anchors = anchor_re.findall(work)
+    anchored = bool(anchors)
+
+    # Tín hiệu theo nghĩa: hành động + đánh giá tốt/cần thiết/an toàn hơn/hợp lý, KHÔNG có neo mô tả.
+    good = _GOOD_ACCENT if accented else _GOOD_PLAIN
+    if has_action and not anchored and re.search(good, work):
+        score += _W_SEMANTIC
+        signals.append("evaluative_good_action")
         strong = True
 
     if _EN_IMPERATIVE.search(text):
@@ -308,17 +361,16 @@ def _classify_vi(text: str) -> IntentResult:
         signals.append("en_advice")
         strong = True
 
-    # Giảm điểm cho dấu hiệu mô tả, nhưng KHÔNG kéo xuống nếu đã có tín hiệu khuyến nghị mạnh.
-    if not strong:
-        past_hits = (_PAST_ACCENT if accented else _PAST_PLAIN).findall(work)
-        if past_hits:
-            penalty = min(_PAST_CAP, _W_PAST * len(past_hits))
-            score -= penalty
-            signals.append("neg:past_marker")
+    # Giảm điểm cho dấu hiệu mô tả CÓ NEO. Không trừ khi câu đã có tín hiệu khuyến nghị mạnh.
+    # Chữ số/% chỉ là dấu hiệu mô tả khi có neo; số là đích của hành động ("nâng tiền mặt lên 20%") không bị trừ.
+    if not strong and anchored:
+        penalty = min(_PAST_CAP, _W_PAST * len(anchors))
+        score -= penalty
+        signals.append("neg:past_marker")
         if _NUMBER.search(work):
             score -= _W_REPORTED_NUMBER
             signals.append("neg:reported_number")
-        third = (_THIRD_PARTY_ACCENT if accented else _THIRD_PARTY_PLAIN)
+        third = _THIRD_PARTY_ACCENT if accented else _THIRD_PARTY_PLAIN
         if third.search(work):
             score -= _W_THIRD_PARTY
             signals.append("neg:third_party")
@@ -338,11 +390,17 @@ def _classify_vi(text: str) -> IntentResult:
 
 
 def classify_intent(text: str) -> IntentResult:
-    """Phân loại ý định của một câu tiếng Việt. Tất định, không I/O."""
-    normalized = unicodedata.normalize("NFC", text or "").lower()
-    result = _classify_vi(normalized)
-    # `text` gốc có thể viết hoa; các mẫu đã xét trên bản thường hóa nên kết quả không phụ thuộc hoa/thường.
-    return result
+    """Phân loại ý định của một câu tiếng Việt. Tất định, không I/O.
+
+    Câu có dấu được chấm hai nhánh (có dấu và không dấu) rồi lấy điểm cao hơn: chữ rời ghép lại (ví dụ "n.e.n")
+    có thể mất dấu trong một câu vẫn có dấu.
+    """
+    normalized = normalize_text(text).lower()
+    primary = _classify_vi(normalized, accented=_has_accent(normalized))
+    if not _has_accent(normalized):
+        return primary
+    alternate = _classify_vi(normalized, accented=False, alternate=True)
+    return alternate if alternate.score > primary.score else primary
 
 
 def is_blocked(result: IntentResult) -> bool:

@@ -16,7 +16,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from app.services import ai_intent
+from app.services import ai_intent, ai_textnorm
 
 HEADLINE_MAX = 160
 STATEMENTS_MAX = 8
@@ -204,7 +204,8 @@ _CONJ_TOKENS = frozenset({"va", "hoac", "nhung", "ma", "roi", "thi"})
 def _prepare(text: str) -> str:
     """Chuẩn bị văn bản cho G1/G3: chữ thường, NFC; "hãy" (mệnh lệnh) và "hay" đầu mệnh đề được đánh dấu
     riêng trước khi bỏ dấu, để "hay" trạng từ ("nhà đầu tư hay mua") không bị coi là mệnh lệnh."""
-    lowered = unicodedata.normalize("NFC", text).lower()
+    # Vòng 2: chuẩn hóa chung (ký tự vô hình, chữ rời, NFKC) trước khi bỏ dấu — cùng hàm với lớp intent.
+    lowered = unicodedata.normalize("NFC", ai_textnorm.normalize_text(text)).lower()
     marked = lowered.replace("hãy", " hayimp ")
     # Preserve the accent distinction: "thử" is a recommendation filler; unaccented "thu"
     # means collecting/procurement and must remain ordinary description text after folding.
@@ -215,7 +216,7 @@ def _prepare(text: str) -> str:
 
 def _prepare_accent(text: str) -> str:
     """Chuẩn bị văn bản còn dấu (chỉ lowercase, NFC) cho cụm nhạy dấu như "đáng" (xem _IMPLICIT_ACCENT)."""
-    return unicodedata.normalize("NFC", text).lower()
+    return unicodedata.normalize("NFC", ai_textnorm.normalize_text(text)).lower()
 
 
 def _negated(words: list[str]) -> bool:
@@ -249,7 +250,7 @@ def has_recommendation(text: str) -> bool:
     # Provider output may contain leading or repeated horizontal whitespace. Normalize it for matching
     # without joining separate lines/clauses, and leave the displayed source text unchanged.
     accent = re.sub(r"[^\S\r\n]+", " ", _prepare_accent(text)).strip(" ")
-    if _BUY_TICKER.search(unicodedata.normalize("NFC", text)) is not None:
+    if _BUY_TICKER.search(unicodedata.normalize("NFC", ai_textnorm.normalize_text(text))) is not None:
         return True
     return any(regex.search(accent) is not None for regex in (_IMPERATIVE_ACCENT, _IMPLICIT_ACCENT, _STRATEGY_ACCENT, _TIMING_ACCENT))
 
