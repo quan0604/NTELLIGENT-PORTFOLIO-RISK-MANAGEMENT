@@ -53,6 +53,8 @@ FX4_ROW_ERRORS = [
     (29, "invalid_quantity"),
     (30, "duplicate_external_id"),
 ]
+# T39 FX-4: lỗi của dòng có mã mang external_id; khóa không có ở lỗi dòng không có mã.
+FX4_ROW_EXTERNAL_IDS = {26: "E026", 27: "E027", 28: "E028", 29: "E029", 30: "D001"}
 
 
 @pytest.fixture
@@ -254,7 +256,7 @@ def test_fx4_preview_payload_matches_the_contract_example(
     assert body["sample"] == example["sample"]
     for item in body["errors"]:
         _validate(spec, "ImportRowError", item)
-        assert "external_id" not in item
+    assert {item["row"]: item.get("external_id") for item in body["errors"]} == FX4_ROW_EXTERNAL_IDS
     assert (example["rows_total"], example["rows_ok"], example["rows_error"]) == (30, 25, 5)
 
 

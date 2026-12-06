@@ -278,7 +278,12 @@
         "alpha_status": "ok",
         "tracking_error_status": "ok",
         "information_ratio_status": "ok",
-        "excess_return_status": "ok"
+        "excess_return_status": "ok",
+        "beta_reason": null,
+        "alpha_reason": null,
+        "tracking_error_reason": null,
+        "information_ratio_reason": null,
+        "excess_return_reason": null
       }
     },
     {
@@ -2126,31 +2131,36 @@
             "row": 26,
             "code": "non_trading_session",
             "field": "trade_date",
-            "message": "2026-11-15 is not a session of XSTC."
+            "message": "2026-11-15 is not a session of XSTC.",
+            "external_id": "E026"
           },
           {
             "row": 27,
             "code": "unknown_symbol",
             "field": "symbol",
-            "message": "Mã không có trên sàn đã chọn."
+            "message": "Mã không có trên sàn đã chọn.",
+            "external_id": "E027"
           },
           {
             "row": 28,
             "code": "insufficient_quantity",
             "field": "quantity",
-            "message": "insufficient_quantity"
+            "message": "insufficient_quantity",
+            "external_id": "E028"
           },
           {
             "row": 29,
             "code": "invalid_quantity",
             "field": "quantity",
-            "message": "Số lượng phải lớn hơn 0."
+            "message": "Số lượng phải lớn hơn 0.",
+            "external_id": "E029"
           },
           {
             "row": 30,
             "code": "duplicate_external_id",
             "field": "external_id",
-            "message": "Trùng mã giao dịch trong tệp."
+            "message": "Trùng mã giao dịch trong tệp.",
+            "external_id": "D001"
           }
         ],
         "sample": [
@@ -2878,31 +2888,36 @@
             "row": 26,
             "code": "non_trading_session",
             "field": "trade_date",
-            "message": "2026-11-15 is not a session of XSTC."
+            "message": "2026-11-15 is not a session of XSTC.",
+            "external_id": "E026"
           },
           {
             "row": 27,
             "code": "unknown_symbol",
             "field": "symbol",
-            "message": "Mã không có trên sàn đã chọn."
+            "message": "Mã không có trên sàn đã chọn.",
+            "external_id": "E027"
           },
           {
             "row": 28,
             "code": "insufficient_quantity",
             "field": "quantity",
-            "message": "insufficient_quantity"
+            "message": "insufficient_quantity",
+            "external_id": "E028"
           },
           {
             "row": 29,
             "code": "invalid_quantity",
             "field": "quantity",
-            "message": "Số lượng phải lớn hơn 0."
+            "message": "Số lượng phải lớn hơn 0.",
+            "external_id": "E029"
           },
           {
             "row": 30,
             "code": "duplicate_external_id",
             "field": "external_id",
-            "message": "Trùng mã giao dịch trong tệp."
+            "message": "Trùng mã giao dịch trong tệp.",
+            "external_id": "D001"
           }
         ],
         "sample": [

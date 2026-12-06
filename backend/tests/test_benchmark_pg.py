@@ -148,6 +148,7 @@ def test_fx5_benchmark_endpoint_matches_the_fixture_exactly(
     assert body["twr_portfolio"] == "-0.00123930"
     assert body["twr_benchmark"] == "-0.00119934"
     assert body["beta_status"] == body["alpha_status"] == body["tracking_error_status"] == "ok"
+    assert body["beta_reason"] is None and body["excess_return_reason"] is None
     assert len(body["series"]) == 25
     assert body["series"][0]["date"] == fx5_market["sessions"][1].isoformat()
     assert body["period"]["end"] == as_of
@@ -213,6 +214,9 @@ def test_flat_benchmark_with_25_pairs_is_ok_with_null_beta(
     assert body["observations"] == 25
     assert body["status"] == "ok" and body["reason"] is None
     assert body["beta"] is None and body["beta_status"] == "undefined"
+    # Chỉ số phẳng làm beta không xác định; sai số theo dõi và tỷ lệ thông tin vẫn tính được (TE khác 0).
+    assert body["beta_reason"] == "zero_variance" and body["information_ratio_reason"] is None
+    assert body["tracking_error_reason"] is None
     assert body["alpha"] is None
     # Sai số theo dõi là độ lệch chuẩn của chênh lệch lợi suất, vẫn xác định khi chỉ số phẳng.
     assert body["tracking_error"] == "0.19115439" and body["tracking_error_status"] == "ok"
@@ -233,5 +237,6 @@ def test_short_benchmark_with_19_pairs_is_insufficient_data(
     body = response.json()
     assert body["observations"] == 19
     assert body["status"] == "insufficient_data" and body["reason"] == "insufficient_observations"
+    assert body["beta_reason"] == "insufficient_observations" and body["tracking_error_reason"] == "insufficient_observations"
     assert body["beta"] is None and body["alpha"] is None
     assert body["beta_status"] == "insufficient_data"

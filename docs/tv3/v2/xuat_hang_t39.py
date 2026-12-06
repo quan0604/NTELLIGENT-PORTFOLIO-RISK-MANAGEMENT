@@ -650,10 +650,7 @@ def fx5() -> None:
         formatted = _format_metrics(metrics)
         for key, want in exp[name].items():
             numeric = not (key in ("status", "reason") or key.endswith(("_status", "_reason")))
-            if key.endswith("_reason"):
-                api_src: Any = f"API không trả {key} (chỉ có {key[: -len('_reason')]}_status và reason tổng)"
-            else:
-                api_src = lambda sc=name, k=key: _fx5_api(sc, k)  # noqa: E731
+            api_src: Any = lambda sc=name, k=key: _fx5_api(sc, k)  # noqa: E731
             emit("FX-5", f"{name}.{key}", want, numeric=numeric,
                  engine=lambda m=metrics, f=formatted, k=key: _fx5_value(m, f, k), api=api_src)
 
@@ -731,7 +728,7 @@ def _fx5_api(scenario: str, key: str) -> Any:
     body = api_get(f"FX-5-{scenario}", "benchmark")
     if key in ("status", "reason", "observations"):
         return body[key]
-    if key.endswith("_status"):
+    if key.endswith(("_status", "_reason")):
         return body[key]
     return body[FX5_KEY_FORMATTED.get(key, key)]
 
@@ -1172,7 +1169,6 @@ def fx4_api_world() -> None:
 _FX4_PARSE_CACHE: dict[str, Any] = {}
 FX4_DB_VALIDATE = ("engine: kiểm nghiệp vụ (lịch phiên, tài sản, số dư) nằm trong services.imports._validate và cần DB; "
                    "engine parse (parse_csv) chỉ đo được rows_total và lỗi trùng mã")
-FX4_ERR_NO_EXT = "RowError chỉ có row, code, field, message; engine không có external_id cho lỗi"
 FX4_CASH_API = "API không trả số dư lũy kế theo từng dòng sao kê (mẫu chỉ có dòng đã chuẩn hóa)"
 
 
@@ -1199,7 +1195,6 @@ def fx4() -> None:
          api=lambda: api_get("FX-4", "preview")["rows_ok"])
     emit("FX-4", "preview.rows_error", exp["rows_error"], numeric=True, engine=FX4_DB_VALIDATE,
          api=lambda: api_get("FX-4", "preview")["rows_error"])
-    API_ERRORS_NO_EXT = "errors[] của API chỉ có row, code, field, message; không có trường external_id"
     for index, want in enumerate(exp["errors"]):
         # Dòng 29 (số lượng âm) và 30 (trùng mã) là lỗi parse, đo được ở engine theo số dòng;
         # bốn dòng còn lại (26–28, và số lượng) do _validate đánh giá trong DB.
@@ -1210,8 +1205,10 @@ def fx4() -> None:
         emit("FX-4", f"errors[{index}].code", want["code"], numeric=False,
              engine=(lambda r=want["row"]: parse_by_row[r].code) if hit else FX4_DB_VALIDATE,
              api=lambda i=index: api_get("FX-4", "preview")["errors"][i]["code"])
-        emit("FX-4", f"errors[{index}].external_id", want["external_id"], numeric=False, engine=FX4_ERR_NO_EXT,
-             api=API_ERRORS_NO_EXT)
+        # external_id của lỗi: engine đo được ở lỗi parse (dòng có trong parse_by_row); lỗi nghiệp vụ DB thì chua_do.
+        emit("FX-4", f"errors[{index}].external_id", want["external_id"], numeric=False,
+             engine=(lambda r=want["row"]: parse_by_row[r].external_id) if hit else FX4_DB_VALIDATE,
+             api=lambda i=index: api_get("FX-4", "preview")["errors"][i].get("external_id"))
     for index, want in enumerate(exp["valid_sample"]):
         # API đặt số dòng ở trường `row` của mẫu; `line` là tên trong đáp án, ánh xạ một-một.
         emit("FX-4", f"valid_sample[{index}].line", want["line"], numeric=True,

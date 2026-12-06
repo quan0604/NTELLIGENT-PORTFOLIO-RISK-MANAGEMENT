@@ -121,9 +121,14 @@ class RowError:
     code: str
     field: str
     message: str
+    external_id: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
-        return {"row": self.row, "code": self.code, "field": self.field, "message": self.message}
+        out: dict[str, Any] = {"row": self.row, "code": self.code, "field": self.field, "message": self.message}
+        # Khóa external_id chỉ có khi dòng có mã giao dịch: lỗi không có mã giữ đúng bốn khóa cũ.
+        if self.external_id:
+            out["external_id"] = self.external_id
+        return out
 
 
 @dataclass
@@ -306,16 +311,19 @@ def _parse_header_and_records(header: list[str], records: list[dict[str, str]], 
     for number, record in enumerate(records, start=1):
         result = _normalize(record, number, columns, type_map, template)
         if isinstance(result, RowError):
+            result.external_id = result.external_id or (_mapped(record, columns, "external_id") or None)
             errors.append(result)
             continue
         if result.external_id:
             if result.external_id in seen_external:
-                errors.append(RowError(number, "duplicate_external_id", "external_id", "Trùng mã giao dịch trong tệp."))
+                errors.append(RowError(number, "duplicate_external_id", "external_id", "Trùng mã giao dịch trong tệp.",
+                                       external_id=result.external_id))
                 continue
             seen_external.add(result.external_id)
         key = result.key()
         if key in seen_keys:
-            errors.append(RowError(number, "duplicate_row", "row", "Dòng trùng hoàn toàn với dòng trước trong tệp."))
+            errors.append(RowError(number, "duplicate_row", "row", "Dòng trùng hoàn toàn với dòng trước trong tệp.",
+                                   external_id=result.external_id))
             continue
         seen_keys.add(key)
         staged.append(result)
@@ -473,6 +481,14 @@ class Validation:
     cash_base: Decimal
 
 
+def _attach_external_ids(errors: list[RowError], staged_rows: list[StagedRow]) -> None:
+    """Gắn external_id của dòng vào lỗi kiểm nghiệp vụ (chỉ khi lỗi chưa có mã và dòng có mã)."""
+    ext_by_row = {staged.row: staged.external_id for staged in staged_rows if staged.external_id}
+    for error in errors:
+        if error.external_id is None and error.row in ext_by_row:
+            error.external_id = ext_by_row[error.row]
+
+
 def _resolve_asset(db: Session, staged: StagedRow) -> tuple[Asset | None, RowError | None]:
     query = select(Asset).where(Asset.symbol == staged.symbol, Asset.is_active.is_(True), TRADABLE)
     if staged.exchange:
@@ -549,6 +565,7 @@ def _validate(db: Session, *, portfolio: Portfolio, staged_rows: list[StagedRow]
             errors.append(RowError(candidate.staged.row, exc.code, exc.field, exc.code))
         except MultiCcyInputError as exc:
             errors.append(RowError(candidate.staged.row, exc.code, exc.field, exc.message))
+    _attach_external_ids(errors, staged_rows)
     return Validation(
         errors=sorted(errors, key=lambda item: item.row),
         accepted=sorted(accepted, key=lambda item: item.staged.row),

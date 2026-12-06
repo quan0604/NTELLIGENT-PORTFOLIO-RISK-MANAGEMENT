@@ -31,7 +31,7 @@ Mỗi phản hồi lỗi có `error.code` cho cả yêu cầu và `error.request
 
 ## Trạng thái nghiệp vụ trong phản hồi thành công
 
-- Xem trước sao kê trả 202. Lỗi từng dòng nằm trong `errors[]` của lô, ví dụ `non_trading_session`, `duplicate_external_id`. Xác nhận `all_or_nothing` khi còn lỗi dòng có thể trả 200 với `status=failed`. [Kiểm hợp đồng lỗi dòng](../../backend/tests/test_imports_contract_pg.py).
+- Xem trước sao kê trả 202. Lỗi từng dòng nằm trong `errors[]` của lô, ví dụ `non_trading_session`, `duplicate_external_id`. Lỗi của dòng có mã giao dịch mang thêm `external_id` (khóa chỉ có khi dòng có mã); UI nên hiển thị mã này để người dùng tìm đúng dòng. Xác nhận `all_or_nothing` khi còn lỗi dòng có thể trả 200 với `status=failed`. [Kiểm hợp đồng lỗi dòng](../../backend/tests/test_imports_contract_pg.py).
 - Lệnh giấy sai lô trả 201 với `status=rejected` và `reject_reason=invalid_lot_size`. [Kiểm lệnh sai lô](../../backend/tests/test_paper_fx6_pg.py#L148).
 - Lệnh giấy cổ phiếu và ETF của XSTC (phiên thường) bị kiểm bước giá khi khớp. `reject_reason` gồm `invalid_price_tick` (sai bước giá), `price_out_of_band` (ngoài sàn, trần theo QĐ 22 ngày 16/03/2026), `missing_reference_price` (thiếu giá phiên trước, không đoán) và `missing_price_rule` (chưa có quy tắc hiệu lực). Trạng thái `rejected`, không sinh giao dịch; giao diện hiển thị lý do cạnh lệnh. [Ca kiểm bước giá](../../backend/tests/test_paper_price_rules_pg.py), [quy tắc thuần](../../backend/tests/test_paper_price_rules.py).
 - Lệnh giấy đang chờ trỏ tới chỉ số tham chiếu (đặt trước khi chặn) chuyển `status=rejected`, `reject_reason=unknown_asset` khi khớp lệnh; không sinh giao dịch. [Ca khớp lệnh](../../backend/tests/test_tv2_index_pending_order_pg.py).
