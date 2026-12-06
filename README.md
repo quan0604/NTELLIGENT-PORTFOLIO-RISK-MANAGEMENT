@@ -1,114 +1,349 @@
-# Intelligent Portfolio & Risk Management
+# Intelligent Portfolio & Risk Management (IPRM) · bản 2.0
 
-Đồ án quản lý danh mục đầu tư và phân tích rủi ro. Backend FastAPI + PostgreSQL 17, giao diện React/TypeScript được build tĩnh, đóng gói bằng Docker Compose sau một cổng Nginx HTTPS.
+Đồ án quản lý danh mục đầu tư và phân tích rủi ro. Phiên bản API: **2.0.0** (`backend/app/core/version.py`).
 
-**Bản này (T17, T13/T16) có:** đăng ký/đăng nhập và quản lý phiên, danh mục, giao dịch và nắm giữ, dashboard hiệu suất, định giá – hiệu suất – phân bổ, rủi ro (`getRisk`: volatility, Sharpe, MDD, tập trung, tương quan), quản trị viên với trang quản trị (tài khoản, nhật ký, trạng thái giá), danh mục mã và đồng bộ giá Twelve Data. Giao diện giao dịch/dashboard và trang quản trị chạy trong cùng stack 5 dịch vụ.
+Bản 2.0 gồm backend FastAPI + PostgreSQL 17, frontend React/TypeScript build tĩnh, đóng gói bằng Docker Compose sau một cổng Nginx HTTPS. Nội dung README này mô tả bản 2.0. Lệnh v1 chỉ còn giữ để kiểm luồng v1 (mục 6.2).
 
-**Bổ sung T13/T16:** trang Rủi ro danh mục cho nhà đầu tư tại `/portfolios/<id>/risk`, gồm heatmap tương quan, tập trung vốn và danh sách thiếu giá; bộ kiểm Playwright cho các luồng chính. Hướng dẫn thao tác và ảnh chụp: [docs/tv1/huong-dan-su-dung.md](docs/tv1/huong-dan-su-dung.md).
+Tính năng backend (theo `backend/app/api/v1/`): tài khoản và phiên đăng nhập; danh mục, giao dịch, nắm giữ; định giá, hiệu suất, phân bổ, rủi ro; đa tiền tệ USD/VND; lịch sàn và mã tài sản; nhập sao kê CSV; cảnh báo giá (trong ứng dụng và email); lệnh giấy và nhóm lớp; danh mục theo dõi; so sánh với chỉ số; báo cáo định kỳ PDF/XLSX; tóm tắt tin và trợ lý AI (mặc định `stub`).
 
-Dashboard mặc định đọc API thật. Chỉ khi chạy `npm run dev` hoặc build với `VITE_DASHBOARD_DATA_SOURCE=sample`, Dashboard mới dùng dữ liệu mẫu của frontend. API vẫn có thể trả `price_source=fixture` và `is_simulated=true` (ví dụ kho giá mẫu), nên nhãn **Dữ liệu mô phỏng** vẫn có thể xuất hiện khi Dashboard đang đọc API; nhãn này không đồng nghĩa với việc đang bật chế độ `sample`.
+Giao diện v2 do thành viên khác phụ trách và không được mô tả ở đây. Cờ `VITE_UI_V2` mặc định `false` (mục 3).
+
+**Dữ liệu trong bản demo là dữ liệu mô phỏng.** Giá, chỉ số, tỷ giá và tin trong bộ seed không phải dữ liệu thị trường thật (mục 2.4).
 
 ## 1. Thành phần
 
+`deploy/compose.yaml` có 7 dịch vụ:
+
 | Dịch vụ | Vai trò | Cổng ra máy host |
 |---|---|---|
-| `edge` | Nginx 1.27, HTTPS tự ký tạo lúc khởi động, chặn `/docs` | **127.0.0.1:8080** (chuyển hướng) và **127.0.0.1:8443** (HTTPS) |
-| `frontend` | Nginx không root phục vụ file tĩnh (Vite build) | Không |
-| `backend` | FastAPI/uvicorn, 2 worker mặc định, healthcheck kiểm tra PostgreSQL | Không |
+| `edge` | Nginx 1.27, HTTPS tự ký tạo khi khởi động. Trả 404 cho `/docs`, `/redoc`, `/openapi.json`. Giới hạn đăng nhập theo IP. | **127.0.0.1:8080** (chuyển hướng sang HTTPS) và **127.0.0.1:8443** (HTTPS) |
+| `frontend` | Nginx không root, phục vụ file tĩnh (Vite build) | Không |
+| `backend` | FastAPI/uvicorn, số tiến trình theo `WEB_CONCURRENCY` (mặc định 2). Đọc volume báo cáo (chỉ đọc). | Không |
 | `migrate` | `alembic upgrade head`, chạy một lần rồi thoát 0 | Không |
-| `maintenance` | Dọn phiên hết hạn và bộ đếm đăng nhập sai mỗi giờ | Không |
+| `maintenance` | Mỗi giờ: dọn phiên hết hạn và bộ đếm đăng nhập sai | Không |
+| `worker` | Mỗi 300 giây: dựng báo cáo, tóm tắt tin, khớp lệnh giấy, đánh giá cảnh báo (mục 4). Ghi volume báo cáo. | Không |
 | `postgres` | PostgreSQL 17, volume `iprm-demo_iprm_demo_pgdata` | Không |
 
-Chỉ `edge` publish cổng, và chỉ trên `127.0.0.1`. Mọi lệnh Docker dưới đây chạy trong **WSL Ubuntu** (Docker Compose v2). Đường dẫn dự án không được chứa ký tự `&`.
+Tệp chồng tùy chọn `deploy/compose.mail.yaml` thêm dịch vụ `mailpit` (mục 6.3). Chỉ `edge` (và `mailpit` khi bật tệp chồng) mở cổng ra máy host, và chỉ trên `127.0.0.1`.
 
-## 2. Chạy bản demo từ đầu
+## 2. Dựng sạch từ đầu
 
-> **Trước khi chạy.** `<thư-mục-dự-án>` là thư mục gốc có `README.md` và `deploy/`. Với gói bản nộp, đó là thư mục `iprm-submission-<7 ký tự SHA>/` nằm bên trong thư mục bạn đã giải nén (đường dẫn không được chứa ký tự `&`). Các lệnh dưới đây dùng tên project mặc định `iprm-demo`. Nếu máy đã có stack khác chạy hoặc bạn muốn tên riêng, thêm `-p <tên-project>` vào **mọi** lệnh `docker compose` ở mục 2.2 và 3.1, và `-ProjectName <tên-project>` cho `demo-seed.ps1`, `wait-healthy.ps1`, `backup.ps1` (xem mục 3.2). Tên image `iprm-demo-*:local` đặt cứng, nên lệnh build luôn ghi đè image cùng tên của stack khác.
+### 2.0. Chuẩn bị
 
-### 2.1. Tạo bí mật
+- Docker Engine và Docker Compose v2. Trên Windows, bản đã dùng trong repo chạy Docker trong **WSL Ubuntu**; các lệnh `wsl -d Ubuntu -e sh -c "..."` dưới đây gọi Docker trong WSL. Trên Linux, chạy trực tiếp trong thư mục `deploy/`.
+- Mã nguồn đặt ở đường dẫn **không chứa ký tự `&`**. Đường dẫn có `&` làm lệnh trong script lỗi, nên chọn thư mục khác. Trong WSL, đường dẫn là `/mnt/c/<thư-mục-dự-án>`.
+- Lần build đầu cần Internet để tải base image và gói phụ thuộc.
+- Linux: `openssl` cho `gen-secrets.sh`. Windows: `gen-secrets.ps1` không cần openssl.
+- Python 3 chỉ cần cho bộ kiểm `deploy/qa/security-v2.py` (mục 6.4).
+
+Kiểm Docker: `docker compose version` (trong WSL hoặc trên Linux).
+
+### 2.1. Tạo bí mật trong `deploy/.env`
+
+Windows PowerShell:
 
 ```powershell
-wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && sh gen-secrets.sh"
+cd <thư-mục-dự-án>\deploy
+.\gen-secrets.ps1
 ```
 
-Lệnh tạo `deploy/.env` với `SECRET_KEY` và `POSTGRES_PASSWORD` ngẫu nhiên, quyền `600`, không in giá trị. Lệnh **không ghi đè** `.env` có sẵn; dùng `--force` (PowerShell: `-Force`) chỉ khi muốn tạo lại (xem mục 3.6). File `.env` đã nằm trong `.gitignore`.
+Linux:
+
+```sh
+cd <thư-mục-dự-án>/deploy
+sh gen-secrets.sh
+```
+
+Lệnh tạo `SECRET_KEY` và `POSTGRES_PASSWORD` ngẫu nhiên, không in giá trị. Lệnh không ghi đè `.env` có sẵn. Dùng `-Force` (PowerShell) hoặc `--force` (Linux) chỉ khi muốn tạo lại: lệnh này đổi mật khẩu PostgreSQL, nên không dùng khi volume còn dữ liệu (mục 6.6). `.env` đã nằm trong `.gitignore`.
 
 ### 2.2. Build và chạy
+
+Windows PowerShell:
 
 ```powershell
 wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -f compose.yaml build && docker compose -f compose.yaml up -d --wait"
 ```
 
-`--wait` trả về khi mọi dịch vụ có healthcheck đã `healthy` (và `migrate` thoát 0); đây là cách đo thời gian tới healthy chính thức:
+Linux:
+
+```sh
+cd <thư-mục-dự-án>/deploy
+docker compose -f compose.yaml build
+docker compose -f compose.yaml up -d --wait
+```
+
+`--wait` trả về khi các dịch vụ có healthcheck đã `healthy` và `migrate` đã thoát 0.
+
+### 2.3. Chờ healthy và kiểm trạng thái
+
+Windows PowerShell (chạy trong `deploy`):
 
 ```powershell
-# Đo bằng --wait (một dòng, in số giây)
-wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && time docker compose -f compose.yaml up -d --wait"
-
-# Hoặc dùng script có sẵn: in số giây đã chờ, thoát khác 0 khi quá hạn (mặc định 300 giây)
-cd deploy
 .\wait-healthy.ps1
 ```
 
-Bản WSL: `sh wait-healthy.sh [tên-project]`. Script nhận tên project qua tham số hoặc biến `COMPOSE_PROJECT_NAME` (mặc định `iprm-demo`).
+Tham số: `-ProjectName` (mặc định `iprm-demo`) và `-TimeoutSeconds` (mặc định 300). Script in số giây đã chờ, thoát khác 0 khi quá hạn.
 
-Lần build đầu cần Internet để tải base image và gói phụ thuộc. Kiểm tra trạng thái (kỳ vọng 5 dịch vụ lâu dài `healthy`, `migrate` `exited 0`):
+Linux:
+
+```sh
+sh wait-healthy.sh
+```
+
+Tham số: tên project (mặc định `iprm-demo`). Biến `WAIT_HEALTHY_TIMEOUT_SECONDS` đặt thời gian chờ, mặc định 300.
+
+Kỳ vọng: sáu dịch vụ chạy lâu dài (`postgres`, `backend`, `maintenance`, `worker`, `frontend`, `edge`) ở trạng thái `healthy`, và `migrate` ở trạng thái `exited 0`.
+
+Xem trạng thái chi tiết (Windows PowerShell, qua WSL):
 
 ```powershell
 wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -f compose.yaml ps -a"
 ```
 
-Mở `https://localhost:8443` và chấp nhận chứng chỉ tự ký.
+Linux: `docker compose -f compose.yaml ps -a` trong `deploy/`.
 
-### 2.3. Nạp dữ liệu mẫu và tạo quản trị viên
+Mở `https://localhost:8443` và chấp nhận chứng chỉ tự ký (mục 2.6 nếu cần tin cậy chứng chỉ).
+
+### 2.4. Nạp dữ liệu demo và tạo quản trị viên
+
+Windows PowerShell (trong `deploy`):
 
 ```powershell
-cd deploy
 .\demo-seed.ps1 -Email admin@example.com
 ```
 
-Script hỏi mật khẩu quản trị (không hiển thị) nếu biến môi trường `ADMIN_PASSWORD` chưa có. Nó nạp 4 mã trong `asset_catalog.json`, 20 dòng giá mẫu từ `price_history_demo.csv` (đánh dấu `--simulated`) và tạo tài khoản quản trị. Chạy lần hai **không lỗi và không nhân đôi dữ liệu**. Nếu chạy lại với **cùng email**, tài khoản quản trị được giữ nguyên và **mật khẩu cũ không đổi**; `create-admin` chỉ tạo tài khoản khi email chưa tồn tại.
+Linux (trong `deploy`):
 
-Bản WSL/Linux: `wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && ADMIN_PASSWORD='...' sh demo-seed.sh admin@example.com"`.
-
-### 2.4. Chạy luồng demo
-
-```powershell
-.\demo-flow.ps1
+```sh
+sh demo-seed.sh admin@example.com
 ```
 
-Qua `https://localhost:8443`, script đăng ký một người dùng mới, đăng nhập **một lần**, tạo danh mục, gửi giao dịch nạp tiền và mua AAPL (có `Idempotency-Key`), đọc `/holdings`, `/valuation`, `/performance`, `/allocation`, `/risk`, gửi lại giao dịch để thấy replay và đăng xuất. Mỗi bước in `PASS`/`FAIL`; thoát khác 0 nếu có bước FAIL. Nếu đã đổi `EDGE_HTTPS_PORT`, truyền địa chỉ tương ứng, ví dụ `.\demo-flow.ps1 -BaseUrl https://localhost:9443`; `kiem-tra-bao-mat.ps1` có cùng tham số `-BaseUrl`.
+Nếu chưa đặt `ADMIN_PASSWORD`, script hỏi mật khẩu quản trị và không hiển thị. Không nên đặt mật khẩu trong dòng lệnh vì nó vào lịch sử shell.
 
-Số kỳ vọng (giá mẫu 13–19/10/2026, lấy từ [thu-api-t11.md](docs/tv2/thu-api-t11.md)):
+Script chạy 5 bước, mỗi bước là một lệnh `python -m app.cli` trong image backend:
 
-| Chỉ tiêu | Giá trị |
-|---|---|
-| `holdings.cash` | `498.00` |
-| `holdings.positions[0]` | `AAPL`, số lượng `5`, `average_cost = 100.40`, `cost_basis = 502.00` |
-| `valuation.nav` | `1003.00` |
-| `valuation.cash` / `positions_value` / `unrealized_pnl` | `498.00` / `505.00` / `3.00` |
-| Giá AAPL ngày 15/10 | `101.00`, `price_source = fixture`, `is_simulated = true` |
-| `performance.twr` | `0.30` (`percent`), 2 quan sát |
-| `performance.net_cash_flow_total` | `1000.00` |
-| `allocation` AAPL / tiền mặt | `505.00` (50,35%) / `498.00` (49,65%) |
-| `risk` (cùng `as_of=2026-10-15`) | Volatility và Sharpe `insufficient_data` / `insufficient_observations` / 2 quan sát; MDD `0.50` với 3 điểm; tập trung AAPL 50,35%, tiền mặt 49,65% |
+1. `seed-assets`: nạp danh mục tài sản từ `asset_catalog.json`.
+2. `import-prices --simulated`: nạp giá mẫu từ `price_history_demo.csv`.
+3. `seed-markets`: nạp lịch, biểu phí và dữ liệu thị trường demo.
+4. `create-admin`: tạo tài khoản quản trị viên.
+5. `seed-demo-v2`: nạp bộ dữ liệu v2 (mục bên dưới).
 
-## 3. Vận hành
+Chạy lại không lỗi và không nhân đôi dữ liệu. Nếu chạy lại với **cùng email**, tài khoản quản trị được giữ nguyên và **mật khẩu cũ không đổi**: `create-admin` chỉ tạo tài khoản khi email chưa tồn tại.
 
-### 3.1. Lệnh thường dùng
+**Dữ liệu seed hiện hành (mô phỏng):**
+
+- Danh mục tài sản: `AAPL`, `MSFT`, `SPY`, `GLD`. Giá mẫu: 20 dòng, 5 ngày cho mỗi mã (13–19/10/2026), nạp với `--simulated`.
+- `seed-markets`: lịch sàn XNAS mô phỏng từ 2026-01-02 đến 2027-12-31, lịch và biểu phí VN, 20 mã VN với giá mô phỏng, mẫu nhập, và chỉ số mô phỏng VNINDEX, VN30, SPX.
+- Tỷ giá USD/VND 25400 mỗi ngày từ 2026-10-12 đến 2026-10-23.
+- Mã `ABC` trên sàn XSTC (lô 100).
+- Ba danh mục của người dùng có email truyền vào `--email`:
+  - "Danh mục VN mẫu 2026": VND, nạp 500 000 000, mua 1 000 `MSA`.
+  - "Danh mục đa tiền mẫu 2026": VND, nạp 300 000 000, đổi 25 400 000 VND lấy 1 000 USD, mua 5 `AAPL` giá 100 USD.
+  - "Danh mục so sánh chỉ số mẫu 2026": nạp 100 000 000 VND từ 2026-09-21, mua 1 000 `MSA`.
+- Nhóm lớp "Nhóm lớp V2B5 2026" với tiền khởi điểm 100 000 000 VND và danh mục giấy của chủ nhóm. Cửa sổ ngày tính từ ngày chạy: 30 ngày trước đến 90 ngày sau.
+- Hai quy tắc cảnh báo cho `MSA` với ngưỡng 5, kênh `in_app` và kênh `email`, thời gian chờ 24 giờ.
+- Tin mô phỏng từ `news_demo_v2.json`, đánh dấu `is_simulated`.
+
+Khi đã bật tệp chồng Mailpit (mục 6.3), đặt `IPRM_COMPOSE_EXTRA=compose.mail.yaml` trước khi chạy `demo-seed` (Linux: `IPRM_COMPOSE_EXTRA=compose.mail.yaml sh demo-seed.sh ...`; PowerShell: `$env:IPRM_COMPOSE_EXTRA = "compose.mail.yaml"` trước khi chạy script).
+
+### 2.5. Chạy luồng kiểm
+
+Xem mục 6.2 (demo-flow v1 và v2).
+
+### 2.6. Tin cậy chứng chỉ tự ký (Windows PowerShell 5.1)
+
+Chứng chỉ của `edge` là tự ký, có hiệu lực 90 ngày, SAN gồm `localhost` và `127.0.0.1`. `demo-flow.ps1` không tắt kiểm chứng chỉ, nên cần tin cậy chứng chỉ trước khi chạy script này. Chỉ làm trên máy phát triển.
+
+1. Xuất chứng chỉ ra thư mục **ngoài repo** (không lưu trong repo):
 
 ```powershell
-wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -f compose.yaml ps -a"
-wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -f compose.yaml logs --tail 100 edge"
-wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -f compose.yaml down"
-wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -f compose.yaml down -v"
+wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -f compose.yaml cp edge:/etc/nginx/tls/cert.pem /mnt/c/<thư-mục-ngoài-repo>/iprm-edge-cert.pem"
 ```
 
-`down` giữ volume dữ liệu và chứng chỉ. `down -v` xóa cả hai.
+2. Thêm vào kho tin cậy của người dùng hiện tại:
 
-### 3.2. Hai project chạy song song
+```powershell
+certutil -user -addstore Root C:\<thư-mục-ngoài-repo>\iprm-edge-cert.pem
+```
 
-Mỗi project dùng một thư mục `deploy/` (và `.env`) riêng. Project B đặt cổng và dải mạng riêng trong `deploy/.env`:
+Gỡ khi không cần nữa bằng `certmgr.msc` (Trusted Root Certification Authorities). Chứng chỉ đổi khi volume `edge_tls` bị xóa (`down -v`) hoặc khi hết hạn, khi đó phải làm lại.
+
+Linux: thêm chứng chỉ vào kho CA của hệ điều hành, hoặc chỉ truyền đường dẫn qua `SSL_CERT_FILE` cho công cụ dòng lệnh.
+
+## 3. Biến môi trường
+
+Đặt trong `deploy/.env` (mẫu: `deploy/.env.example`). Không ghi khóa thật vào repo; `.env` đã nằm trong `.gitignore`.
+
+**Bắt buộc và bảo mật**
+
+| Biến | Mặc định | Ý nghĩa |
+|---|---|---|
+| `SECRET_KEY` | sinh bởi `gen-secrets` | Ký phiên và CSRF. Ít nhất 32 ký tự; container từ chối giá trị mẫu. |
+| `POSTGRES_PASSWORD` | sinh bởi `gen-secrets` | Mật khẩu PostgreSQL, chỉ dùng trong mạng compose. |
+| `TWELVE_DATA_API_KEY` | trống | Khóa giá thật. Trống thì `POST /admin/price-sync` trả 503 `price_provider_not_configured`. |
+
+**Cổng, mạng, HTTPS**
+
+| Biến | Mặc định | Ý nghĩa |
+|---|---|---|
+| `EDGE_HTTP_PORT`, `EDGE_HTTPS_PORT` | `8080`, `8443` | Cổng trên máy host, luôn gắn `127.0.0.1`. |
+| `ALLOWED_ORIGINS` | `https://localhost:<EDGE_HTTPS_PORT>` | Origin trình duyệt được chấp nhận. Đặt riêng khi dùng tên miền. |
+| `EDGE_HSTS_MAX_AGE` | `0` (tắt) | Bật khi có tên miền và chứng chỉ tin cậy, ví dụ `31536000`. Sau khi đổi, chạy `docker compose -f compose.yaml up -d edge` (không dùng `restart`). |
+| `IPRM_API_SUBNET`, `FORWARDED_ALLOW_IPS` | `10.88.0.0/24` | Dải mạng `iprm_api` (chỉ edge và backend). Backend chỉ tin `X-Forwarded-For` từ dải này. |
+
+**Ứng dụng**
+
+| Biến | Mặc định | Ý nghĩa |
+|---|---|---|
+| `WEB_CONCURRENCY` | `2` | Số tiến trình uvicorn trong backend. |
+| `LOGIN_HASH_CONCURRENCY` | `1` | Số lần băm mật khẩu đồng thời trong một tiến trình. Đỉnh bộ nhớ xấp xỉ `WEB_CONCURRENCY` × giá trị này × 64 MiB. Chỉ tăng khi đã đo lại và nâng trần bộ nhớ (mục 6.5). |
+| `VITE_UI_V2` | `false` | Build-arg của frontend. Đặt `true` rồi build lại để bật giao diện v2. |
+
+**Email (SMTP)**
+
+| Biến | Mặc định | Ý nghĩa |
+|---|---|---|
+| `IPRM_SMTP_URL` | trống (không gửi email) | Ví dụ `smtp://host:1025`. Chỉ backend và worker đọc. Thông báo trong ứng dụng vẫn được ghi. |
+| `IPRM_SMTP_FROM` | `iprm-demo@localhost` | Địa chỉ gửi. |
+
+SMTP **không hỗ trợ xác thực**. Không đưa tên người dùng hoặc mật khẩu vào URL. Khi bật `compose.mail.yaml`, `IPRM_SMTP_URL` mặc định là `smtp://mailpit:1025`; đặt biến này trong `.env` để ghi đè.
+
+**Trợ lý AI và báo cáo**
+
+| Biến | Mặc định | Ý nghĩa |
+|---|---|---|
+| `IPRM_AI_PROVIDER` | `stub` | `stub` không gọi mạng và không cần khóa. `anthropic` gọi Anthropic. |
+| `IPRM_AI_MODEL` | `claude-opus-5-5` | Model khi provider là `anthropic`. |
+| `IPRM_AI_DAILY_LIMIT` | `20` | Số lượt mỗi người mỗi ngày. Vượt thì `429 ai_quota_exceeded`. |
+| `ANTHROPIC_API_KEY` | trống | Khóa chỉ đọc phía server. Không commit, không ghi vào log. |
+
+Mặc định là `stub`, nên CI và phát triển không gọi nhà cung cấp thật. Bật `anthropic` cần khóa riêng do chủ dự án cấp, đặt trong `deploy/.env`, và chi phí phải được duyệt. Theo `backend/README.md` mục 6, lượt Anthropic thật chỉ xét sau khi G1-GAP-01 đạt QA chéo và chủ dự án cấp khóa.
+
+`IPRM_REPORT_DIR` mặc định `/data/reports` trong container. Không cần đổi.
+
+**Mailpit và script**
+
+| Biến | Mặc định | Ý nghĩa |
+|---|---|---|
+| `MAILPIT_UI_PORT` | `8025` | Cổng giao diện web Mailpit, gắn `127.0.0.1`. Chỉ dùng khi bật `compose.mail.yaml`. |
+| `COMPOSE_PROJECT_NAME` | `iprm-demo` | Tên project mặc định của các script. |
+| `IPRM_COMPOSE_EXTRA` | trống | Tệp compose chồng thêm cho `demo-seed` (ví dụ `compose.mail.yaml`). |
+| `WAIT_HEALTHY_TIMEOUT_SECONDS` | `300` | Thời gian chờ của `wait-healthy.sh`. |
+| `ADMIN_PASSWORD`, `QA_PASSWORD` | không có | Mật khẩu dùng cho script. Chỉ đặt trong phiên shell hiện tại, không ghi vào tệp. |
+
+## 4. Worker và tác vụ nền
+
+Service `worker` chạy vòng lặp trong `compose.yaml`. Mỗi vòng cách nhau 300 giây và chạy theo thứ tự:
+
+1. `build-reports`: lấy báo cáo ở trạng thái `queued`, tạo tệp PDF/XLSX trong volume báo cáo, ghi `file_sha256` và `file_size`. Chạy lại không tạo trùng.
+2. `summarize-news`: tóm tắt tin theo lô. Mặc định dùng nhà cung cấp `stub`.
+3. `match-paper-orders`: khớp lệnh giấy đang chờ đến ngày chốt. Chạy lại không ghi trùng.
+4. `evaluate-alerts`: đánh giá cảnh báo. Không gửi trùng thư. Gửi email khi `IPRM_SMTP_URL` có giá trị.
+
+Mỗi lượt của job ghi một dòng trong `job_runs`. Job lỗi ghi trạng thái `failed` và vòng lặp tiếp tục. Trước khi `seed-markets` chạy, hai job nghiệp vụ (`match-paper-orders`, `evaluate-alerts`) ghi `failed` ở mỗi vòng.
+
+Chạy tay một job (Linux hoặc trong WSL):
+
+```sh
+docker compose -f compose.yaml run --rm --no-deps -T worker python -m app.worker --once --job build-reports
+```
+
+Thay `build-reports` bằng `summarize-news`, `match-paper-orders` hoặc `evaluate-alerts`. Mã thoát: 0 khi thành công, 1 khi job ghi `failed`, 2 khi sai cấu hình hoặc tham số, 3 khi lỗi khác.
+
+Xem log: `docker compose -f compose.yaml logs --tail 100 worker`.
+
+## 5. Báo cáo định kỳ và volume báo cáo
+
+- Tạo báo cáo: `POST /api/v1/portfolios/{id}/reports` trả `202` và xếp hàng. Worker là bên ghi tệp.
+- Tải báo cáo: `GET /api/v1/portfolios/{id}/reports/{job_id}/download` khi `status=done`. Trước đó trả `404 report_not_ready`. Nếu tệp bị sửa, trả `409 integrity_error` (kiểm theo `file_sha256`).
+- Volume: `iprm-demo_iprm_reports` (tên đặt theo project `iprm-demo`, gồm tên project và `_iprm_reports`). Volume gắn ở `/data/reports`: `worker` ghi, `backend` chỉ đọc.
+- Nginx không phục vụ thư mục này. Tải về đi qua API có kiểm quyền sở hữu.
+- Xem nội dung volume (Linux, hoặc trong WSL):
+
+```sh
+docker compose -f compose.yaml run --rm --no-deps -T backend ls -l /data/reports
+```
+
+- Xuất XLSX chống formula injection: ô bắt đầu bằng `=`, `+`, `-` hoặc `@` được lưu là văn bản.
+
+## 6. Vận hành
+
+### 6.1. Lệnh thường dùng
+
+Trong `deploy/` (Linux) hoặc qua `wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && ..."` (Windows):
+
+```sh
+docker compose -f compose.yaml ps -a
+docker compose -f compose.yaml logs --tail 100 edge
+docker compose -f compose.yaml down
+docker compose -f compose.yaml down -v
+```
+
+`down` giữ volume dữ liệu, báo cáo và chứng chỉ. `down -v` xóa cả ba.
+
+### 6.2. Luồng demo
+
+**Demo v1 (67 bước).** Chạy `deploy\demo-flow.ps1` trong `deploy` bằng Windows PowerShell 5.1 hoặc pwsh. Script đăng ký một người dùng mới, đăng nhập một lần, tạo danh mục, gửi giao dịch có `Idempotency-Key`, đọc holdings, valuation, performance, allocation và risk, rồi gửi lại giao dịch để kiểm replay. Mỗi bước in `PASS` hoặc `FAIL` và script thoát khác 0 nếu có bước `FAIL`. Số kỳ vọng nằm trong đầu tệp và trong `docs/tv2/thu-api-t11.md`.
+
+Dùng `-BaseUrl` khi đổi cổng: `.\demo-flow.ps1 -BaseUrl https://localhost:9443`. Cần tin cậy chứng chỉ trước (mục 2.6).
+
+**Demo v2 (E1–E9).** Chạy `.\demo-flow-v2.ps1 -BaseUrl https://localhost:8443` trong `deploy`. CI (job Demo v2, Linux, pwsh) chạy tệp này trên stack sạch hai vòng, gồm một lượt `-FailOnPurpose` phải thoát khác 0. Windows PowerShell 5.1 mới được kiểm cú pháp, chưa chạy trọn luồng. Tài khoản thử dùng mật khẩu công khai trong tệp, nên chỉ chạy trên stack thử.
+
+### 6.3. Mailpit: hộp thư thử
+
+Mailpit nhận thư SMTP cục bộ và hiển thị trên giao diện web. Không gửi thư ra internet. Cổng SMTP 1025 chỉ trong mạng compose, không mở ra máy host. Giao diện web chỉ gắn `127.0.0.1`.
+
+Windows PowerShell:
+
+```powershell
+wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -p iprm-demo -f compose.yaml -f compose.mail.yaml up -d --wait"
+```
+
+Linux:
+
+```sh
+docker compose -p iprm-demo -f compose.yaml -f compose.mail.yaml up -d --wait
+```
+
+Mở `http://127.0.0.1:8025`. Khi đã bật tệp chồng, mọi lệnh `docker compose` của project phải truyền thêm `-f compose.mail.yaml`. Image là `axllent/mailpit:v1.34.1`.
+
+### 6.4. Kiểm bảo mật
+
+Windows PowerShell (trong `deploy`):
+
+```powershell
+$env:ADMIN_PASSWORD = "<mật khẩu quản trị đã dùng khi seed>"
+$env:QA_PASSWORD = "<mật khẩu cho tài khoản thử phần v2>"
+.\kiem-tra-bao-mat.ps1 -CaPem "C:\<thư-mục-ngoài-repo>\iprm-edge-cert.pem"
+```
+
+Script chạy 7 ca v1, mỗi ca có kiểm âm, rồi chạy `qa/security-v2.py` (20 ca, cần Python 3). Thiếu `-CaPem` (hoặc `SSL_CERT_FILE`) thì phần v2 báo `FAIL`. Thoát khác 0 nếu có ca `FAIL`.
+
+Chạy trực tiếp bộ v2 (trong `deploy`):
+
+```sh
+SSL_CERT_FILE=<đường-dẫn-cert.pem> QA_PASSWORD=... python qa/security-v2.py --base-url https://localhost:8443
+python qa/security-v2.py --help
+```
+
+Tham số: `--base-url`, `--project`, `--compose-file` (lặp được), `--backend-container`, `--docker-exe`, `--out`.
+
+### 6.5. Worker, số tiến trình và băm mật khẩu
+
+- `WEB_CONCURRENCY` (mặc định 2): hai worker dùng chung khóa tư vấn PostgreSQL của lượt đồng bộ giá, nên hai yêu cầu đồng thời chỉ cho một `202` và một `409 sync_already_running`.
+- `LOGIN_HASH_CONCURRENCY` (mặc định 1): giới hạn băm Argon2id đồng thời. Giữ 1 với trần bộ nhớ backend 1024M. Muốn tăng thì đo lại đỉnh bộ nhớ và nâng trần theo `docs/tv2/trien-khai.md` mục 8.14.
+- `POST /api/v1/auth/register` băm mật khẩu nhưng chưa đi qua giới hạn `LOGIN_HASH_CONCURRENCY`. Giữ tải đăng ký trong giới hạn.
+
+### 6.6. Nơi lưu `deploy/.env`, quyền truy cập, xoay khóa
+
+- Vị trí: `deploy/.env`, đã `.gitignore`, mỗi worktree một tệp. Không nằm trong image (`backend/.dockerignore`) và không nằm trong bản sao lưu.
+- Trên Windows, kiểm ACL bằng `icacls deploy\.env`. Chỉ giữ tài khoản đang chạy và nhóm quản trị cần thiết; bỏ `Users` hoặc `Everyone` nếu có. Trên WSL, `chmod 600` không thay ACL của NTFS (`/mnt/c/...`). Kiểm cả hai phía: `icacls` trên Windows và `stat -c '%a %U:%G' deploy/.env` trong WSL.
+- Xoay `SECRET_KEY`: sửa `deploy/.env`, rồi `docker compose -f compose.yaml up -d backend maintenance worker edge`. Mọi phiên đang đăng nhập bị vô hiệu. **Không** chạy `gen-secrets --force` khi volume còn dữ liệu, vì lệnh này đổi cả `POSTGRES_PASSWORD`.
+- Xoay mật khẩu PostgreSQL: `docker compose exec postgres psql -U iprm -d iprm`, rồi `\password iprm`; cập nhật `POSTGRES_PASSWORD` trong `.env` và chạy `docker compose up -d`. Không dùng `\password` trên máy có người khác đang dùng lịch sử lệnh.
+
+### 6.7. Hai project chạy song song
+
+Mỗi project có thư mục `deploy/` và `.env` riêng. Project thứ hai đặt cổng và dải mạng khác:
 
 ```dotenv
 EDGE_HTTP_PORT=8081
@@ -117,149 +352,102 @@ IPRM_API_SUBNET=10.91.0.0/24
 ALLOWED_ORIGINS=https://localhost:8444
 ```
 
-Rồi chạy `docker compose -p iprm-demo-b -f compose.yaml up -d` (thêm `-p` cho mọi lệnh sau). `ALLOWED_ORIGINS` bỏ trống thì mặc định `https://localhost:<EDGE_HTTPS_PORT>`. Hai project không dùng chung volume vì tên project khác nhau.
-Hai commit khác nhau không chạy cạnh nhau được, vì tên image đặt cứng `iprm-demo-*:local`: lệnh build cho project này ghi đè image của project kia.
+Thêm `-p iprm-demo-b` vào mọi lệnh `docker compose`. Script Windows nhận `-ProjectName iprm-demo-b`. Script Linux: `sh backup.sh -p iprm-demo-b`, `sh demo-seed.sh -p iprm-demo-b <email>`, `sh wait-healthy.sh iprm-demo-b`. Hai commit khác nhau không chạy cạnh nhau được, vì tên image `iprm-demo-*:local` cố định: build của project này ghi đè image của project kia.
 
-Các script vận hành nhận tên project để không tác động nhầm project mặc định:
+### 6.8. Sao lưu và khôi phục
 
-```powershell
-.\demo-seed.ps1 -ProjectName iprm-demo-b -Email admin@example.com
-.\backup.ps1 -ProjectName iprm-demo-b
-.\wait-healthy.ps1 -ProjectName iprm-demo-b
-```
-
-Bản WSL tương đương: `sh demo-seed.sh -p iprm-demo-b admin@example.com`, `sh backup.sh -p iprm-demo-b`, `sh wait-healthy.sh iprm-demo-b`. Bỏ tham số thì mặc định `iprm-demo`; đặt biến `COMPOSE_PROJECT_NAME` để đổi mặc định cho mọi script.
-
-### 3.3. Số worker và số lần băm đồng thời
-
-`WEB_CONCURRENCY` (mặc định `2`) là số tiến trình uvicorn. Hai worker dùng chung khóa tư vấn PostgreSQL của lượt đồng bộ giá, nên hai yêu cầu đồng thời vẫn cho đúng một `202` và một `409 sync_already_running`.
-
-`LOGIN_HASH_CONCURRENCY` (mặc định `1`) là số lần băm mật khẩu chạy đồng thời **trong một tiến trình**; cả container là `WEB_CONCURRENCY` × giá trị này. Mỗi lần băm Argon2id giữ khoảng 64 MiB và đốt CPU, nên giới hạn này chặn đỉnh bộ nhớ khi nhiều người đăng nhập sai cùng lúc. Yêu cầu đang chờ giữ chỗ băm trước khi mở kết nối cơ sở dữ liệu. Số đo và cách chọn: [trien-khai.md](docs/tv2/trien-khai.md) mục 8.
-Giữ `LOGIN_HASH_CONCURRENCY=1` với trần 1024M ([trien-khai.md](docs/tv2/trien-khai.md) mục 8.14). Muốn tăng thì đo lại đỉnh bộ nhớ và nâng trần theo quy tắc ở mục đó. Giá trị lớn (ví dụ 64) làm một worker bị thay khi tải đăng nhập sai đồng thời.
-
-`POST /api/v1/auth/register` cũng băm Argon2id nhưng **chưa** đi qua `login_slot`/`LOGIN_HASH_CONCURRENCY`; giới hạn hiện tại chỉ bảo vệ đường đăng nhập. Một đợt đăng ký đồng thời rất lớn vẫn có thể chạm trần bộ nhớ, nên giữ tải đăng ký trong giới hạn và đo lại nếu tăng.
-
-### 3.4. HSTS
-
-Mặc định **không** gửi `Strict-Transport-Security` (bản demo `localhost`). Khi có tên miền và chứng chỉ tin cậy, đặt `EDGE_HSTS_MAX_AGE=31536000` trong `deploy/.env` rồi **tạo lại** container: `docker compose -f compose.yaml up -d edge`. Không dùng `docker compose restart`: lệnh đó giữ nguyên biến môi trường của container cũ nên header không đổi. Kiểm bằng `curl -kI https://localhost:8443/api/v1/health`. `0` là tắt.
-
-### 3.5. Sao lưu và khôi phục
+Sao lưu (Windows PowerShell, trong `deploy`):
 
 ```powershell
-cd deploy
 .\backup.ps1
-# Project thứ hai: .\backup.ps1 -ProjectName iprm-demo-b
+# Project khác: .\backup.ps1 -ProjectName iprm-demo-b
 ```
 
-Tệp `deploy/backups/iprm_<UTC>.dump` được tạo bằng `pg_dump -Fc` trong container `postgres` của đúng project được chọn. Thư mục `deploy/backups/` đã nằm trong `.gitignore`, không nằm trong image.
+Linux: `sh backup.sh` hoặc `sh backup.sh -p iprm-demo-b`.
 
-Khôi phục (thêm `-p <tên-project>` khi không dùng project mặc định):
+Script ghi hai tệp vào `deploy/backups/` (thư mục này đã `.gitignore`):
 
-```powershell
-wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -f compose.yaml stop backend maintenance"
-wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -f compose.yaml exec -T postgres pg_restore -U iprm -d iprm --clean --if-exists < backups/iprm_<UTC>.dump"
-wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -f compose.yaml start backend maintenance"
+- `iprm_<UTC>.dump`: `pg_dump -Fc` của PostgreSQL. Chứa dữ liệu người dùng, không commit.
+- `reports_<UTC>.tar`: nội dung volume báo cáo, tar từ service `backend`.
+
+Nếu bước báo cáo lỗi, script thoát 1 và giữ nguyên dump đã ghi.
+
+Khôi phục (các lệnh chạy trong WSL hoặc trên Linux, trong `deploy/`):
+
+```sh
+docker compose -f compose.yaml stop backend maintenance worker
+docker compose -f compose.yaml exec -T postgres pg_restore -U iprm -d iprm --clean --if-exists < backups/iprm_<UTC>.dump
+docker compose -f compose.yaml run --rm --no-deps -T worker sh -c 'find /data/reports -mindepth 1 -delete && tar -C /data/reports -xf -' < backups/reports_<UTC>.tar
+docker compose -f compose.yaml start backend maintenance worker
 ```
 
-### 3.6. Nơi lưu `deploy/.env`, quyền truy cập, xoay khóa
+Lưu ý:
 
-- Vị trí: `deploy/.env`, đã `.gitignore`, mỗi worktree một file. Không nằm trong image (xem `backend/.dockerignore`) và không nằm trong dump (dump chỉ chứa dữ liệu PostgreSQL).
-- Quyền: trên WSL/Linux `600` (chỉ chủ sở hữu đọc/ghi). Trên Windows, kiểm ACL của `deploy\.env` bằng `icacls deploy\.env`; chỉ giữ tài khoản đang chạy (và nhóm quản trị cần thiết), bỏ `Users`/`Everyone` nếu có. `icacls` không hiển thị quyền POSIX. Khi dùng WSL trên NTFS (`/mnt/c/...`), `chmod 600` không tự thay ACL Windows; quyền truy cập thực tế vẫn do ACL Windows quyết định, còn WSL có thể hiển thị quyền tổng hợp. Kiểm cả `icacls deploy\.env` trên Windows và `stat -c '%a %U:%G' deploy/.env` trong WSL từ gốc repo; đừng coi `600` trong WSL là đủ nếu ACL Windows còn mở.
-- Xoay `SECRET_KEY`: sửa `deploy/.env`, rồi `docker compose -f compose.yaml up -d backend maintenance edge`. Mọi phiên đang đăng nhập bị vô hiệu. **Không** chạy `gen-secrets --force` trên volume còn dữ liệu vì lệnh này đổi cả `POSTGRES_PASSWORD`.
-- Xoay mật khẩu PostgreSQL: `docker compose exec postgres psql -U iprm -d iprm` rồi `\password iprm`; cập nhật `POSTGRES_PASSWORD` trong `.env` và `docker compose up -d`. Không dùng `\password` trong lịch sử lệnh nếu máy có người khác.
-- `gen-secrets` chỉ ghi đè khi có `--force`/`-Force`.
+- Bước khôi phục báo cáo xóa mọi báo cáo hiện có trước khi giải nén. Nên dùng cặp tệp có cùng mốc thời gian UTC.
+- Chuỗi sao lưu, xóa, khôi phục và so SHA-256 chạy tự động trên stack sạch của CI (job Demo v2, Linux). Chưa chạy thử trên máy dùng thật hoặc bằng `backup.ps1`; chạy thử trên project riêng trước khi cần khôi phục thật.
+- Backend chỉ đọc volume báo cáo, nên bước giải nén dùng `worker` (có quyền ghi).
 
-## 4. Khi gặp lỗi
+Khôi phục với project khác: thêm `-p <tên-project>` vào mọi lệnh và đổi tên tệp cho đúng.
 
-| Tình huống | Dấu hiệu | Xử lý |
-|---|---|---|
-| **Một dịch vụ chết** (ví dụ `frontend` hoặc `edge`) | `docker compose ps` thấy `restarting`/`unhealthy`; `https://localhost:8443` lỗi 502 hoặc không kết nối | `docker compose logs --tail 100 <dịch vụ>`; sửa nguyên nhân rồi `docker compose up -d <dịch vụ>`. `edge` phụ thuộc `backend` và `frontend`, nên sửa dịch vụ gốc trước. |
-| **PostgreSQL chết** | `backend` và `maintenance` chuyển `unhealthy` sau ~30 giây; `docker compose exec backend python -m app.maintenance db-check` trả mã 3 và in "Chưa kết nối được PostgreSQL." | `docker compose start postgres`; sau ~10 giây `backend` tự `healthy` trở lại. Nếu volume hỏng: sao lưu/khôi phục (mục 3.5). `GET /api/v1/health` vẫn trả 200 khi DB chết (hợp đồng D20), nên **dùng trạng thái `healthy` của `backend`**, không dùng `/api/v1/health`. |
-| **Nguồn giá lỗi** | `POST /api/v1/admin/price-sync` trả **503 `price_provider_not_configured`** khi thiếu `TWELVE_DATA_API_KEY`; lượt đồng bộ có `status = failed` (không ghi giá nào) hoặc `partial` (một phần giá ghi được), `last_error` mô tả lỗi nhưng không chứa thân phản hồi nhà cung cấp | Đặt khóa thật trong `deploy/.env` (`TWELVE_DATA_API_KEY=...`) và `docker compose up -d backend`; kiểm lịch sử bằng `GET /api/v1/admin/price-sync-runs`. Với dữ liệu mẫu, giá chỉ đến 19/10/2026 nên trạng thái giá báo "cũ" là bình thường. |
+### 6.9. HSTS và chứng chỉ
 
-### 4.1. Giới hạn đã biết
+Mặc định không gửi `Strict-Transport-Security`. Khi có tên miền và chứng chỉ tin cậy, đặt `EDGE_HSTS_MAX_AGE=31536000` và chạy `docker compose -f compose.yaml up -d edge`. Kiểm bằng `curl -kI https://localhost:8443/api/v1/health`.
 
-- **`/api/v1/health` dưới tải.** Endpoint không kiểm tra DB (hợp đồng D20) và vẫn trả 200 khi PostgreSQL dừng. Trong lượt đo tải hỗn hợp 200 yêu cầu đăng nhập sai, thời gian phản hồi lên tới 18,1 giây (4 mẫu, trung vị 3,3 giây; lần đo trước 2,6 giây); một healthcheck Docker quá hạn 8 giây rồi tự khỏi, trạng thái cuối `healthy`, `FailingStreak` 0. Nguyên nhân dự kiến: luồng chờ giới hạn đăng nhập chiếm threadpool. Không dùng độ trễ `/api/v1/health` làm chỉ báo sức khỏe DB; đọc trạng thái `healthy` của `backend`.
-- **`/api/v1/auth/me` dưới tải.** Chưa có số đo riêng; không suy ra từ `/api/v1/health`.
-- **Đăng ký đồng thời.** `POST /api/v1/auth/register` băm mật khẩu nhưng chưa qua `login_slot`; đợt đăng ký lớn có thể chạm trần bộ nhớ. Giữ tải đăng ký trong giới hạn và đo lại nếu tăng (xem mục 3.3).
-- **Ca âm `[inactive]`.** Khi tạm bỏ `login_slot` để kiểm thử tải, hai ca `[active]` và `[inactive]` vẫn xanh; ca `[inactive]` không bắt được mutant trong lần kiểm đó và nguyên nhân chưa xác minh. Test được giữ nguyên; đây là giới hạn của phép kiểm, không phải kết luận luồng `[inactive]` an toàn.
+## 7. Kiểm thử (mã nguồn)
 
-## 5. Nguồn giá giả lập (chỉ để kiểm thử)
-
-Harness T18 chạy backend bằng `app.testing.stub_app:app` và trả ba kịch bản cố định, **không mở kết nối mạng**. Chỉ bật bằng tệp chồng; stack thường không bị ảnh hưởng. Stack chồng dùng chung tên image `iprm-demo-*:local` với stack thường, nên không build/chạy đồng thời hai bản khác commit.
+Backend (cần PostgreSQL 17 và `DATABASE_URL_TEST` trỏ tới database riêng):
 
 ```powershell
-# Dựng stack chồng (project riêng, cổng riêng nếu cần)
-wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -p iprm-t18 -f compose.yaml -f compose.t18-stub.yaml up -d"
-
-# Chọn kịch bản: P-01 (thiếu một phiên), P-02 (nhà cung cấp lỗi), P-03 (đủ ba phiên)
-wsl -d Ubuntu -e sh -c "docker compose -p iprm-t18 -f /mnt/c/<thư-mục-dự-án>/deploy/compose.yaml -f /mnt/c/<thư-mục-dự-án>/deploy/compose.t18-stub.yaml exec -T backend sh -c 'printf P-01 > /stub/scenario'"
-
-# Lấy nhật ký lời gọi
-wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -p iprm-t18 -f compose.yaml -f compose.t18-stub.yaml cp backend:/stub/requests.jsonl ."
-```
-
-**Dùng cùng tệp chồng cho mọi lệnh.** Tệp chồng đổi mạng `iprm_api` và `iprm_data` thành `internal`, nên mọi lệnh `docker compose` trên project đã dựng với tệp chồng phải truyền đủ `-f compose.yaml -f compose.t18-stub.yaml`. `demo-seed.ps1` và `demo-seed.sh` chỉ dùng `compose.yaml` nên không chạy được trên stack này (lỗi `container <project>-edge-1 is not connected to network <project>_iprm_data`). Nạp dữ liệu mẫu bằng ba lệnh sau (cùng thư mục `deploy/`, cùng tên project):
-
-```powershell
-wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -p iprm-t18 -f compose.yaml -f compose.t18-stub.yaml run --rm --no-deps -T backend python -m app.cli seed-assets --file app/market_data/data/asset_catalog.json"
-wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && docker compose -p iprm-t18 -f compose.yaml -f compose.t18-stub.yaml run --rm --no-deps -T backend python -m app.cli import-prices --file app/market_data/data/price_history_demo.csv --simulated"
-wsl -d Ubuntu -e sh -c "cd /mnt/c/<thư-mục-dự-án>/deploy && ADMIN_PASSWORD='...' docker compose -p iprm-t18 -f compose.yaml -f compose.t18-stub.yaml run --rm --no-deps -T -e ADMIN_PASSWORD backend python -m app.cli create-admin --email <email>"
-```
-
-Với `create-admin`, `...` là chỗ đặt mật khẩu quản trị. `ADMIN_PASSWORD` được truyền vào lệnh qua `-e ADMIN_PASSWORD`, như `demo-seed.sh` và `demo-seed.ps1` làm; đừng ghi mật khẩu thật vào tệp hay lịch sử lệnh.
-
-**Hai POST đồng thời.** Lượt đồng bộ được commit ở trạng thái `running` trước khi gọi nhà cung cấp; khóa tư vấn PostgreSQL chỉ giữ lúc kiểm tra và ghi lượt mới. Vì vậy hai POST chồng lấp cho đúng một `202` và một `409 sync_already_running`. Stub giữ 0,25 giây mỗi lời gọi, nên hai POST cách nhau lâu hơn một lượt thì cả hai nhận `202`. Muốn kiểm khóa, gửi hai POST gần như cùng lúc.
-
-- Mỗi lời gọi ghi một dòng JSON vào `/stub/requests.jsonl` (đổi bằng `IPRM_PROVIDER_STUB_LOG`): số thứ tự, thời điểm UTC, URL đã che khóa, symbol, `start_date`, `end_date`, kịch bản, trạng thái trả. Với 429, 500, 502, 503 và 504, adapter gọi tối đa **3 lần cho mỗi mã** (lần đầu + tối đa 2 lần thử lại), tính riêng cho từng symbol; `stub_no_scenario` và `stub_unexpected_request` đều là HTTP 500 nên một symbol lỗi có thể ghi 3 dòng. Lỗi 4xx (trừ 429) và 5xx khác chỉ gọi một lần.
-- Thiếu tệp hoặc kịch bản lạ: HTTP 500 `stub_no_scenario`. Yêu cầu sai đường dẫn/tham số/khóa: HTTP 500 `stub_unexpected_request`.
-- Backend trong stack chồng chỉ nằm trên mạng `internal`, nên không phân giải được tên miền ngoài. `/stub` là volume tên riêng (`stub_state`) để `docker compose cp` đọc được; xóa bằng `down -v` khi muốn nhật ký sạch.
-- Kịch bản được đọc lại ở **mỗi** lời gọi; đổi tệp rồi gọi lại `POST /api/v1/admin/price-sync` là đủ.
-- **Không bật trên môi trường thật.** Khóa trong tệp chồng là khóa giả bắt đầu bằng `stub-`; `stub_app` từ chối khởi động nếu thiếu `IPRM_PROVIDER_STUB=t18` hoặc khóa không bắt đầu bằng `stub-`.
-- P-02 trả HTTP 200 với thân `{"status":"error","code":400,…}` (cách Twelve Data báo lỗi), nên `requests.jsonl` ghi `status` 200. Mã 400 không được thử lại, nên mỗi symbol chỉ có một dòng; lượt đồng bộ báo `failed` khi không ghi được giá nào, và `last_error` chỉ ghi tên symbol, số lần thử và mã lỗi (ví dụ `AAPL: nhà cung cấp lỗi sau 1 lần thử (400)`), không ghi thân phản hồi.
-
-## 6. Kiểm thử
-
-```powershell
-# Backend: cần PostgreSQL 17 và DATABASE_URL_TEST trỏ database riêng
 cd backend
 uv sync --locked --group dev
-$env:DATABASE_URL_TEST = "postgresql+psycopg://iprm:<mật-khẩu>@127.0.0.1:5433/<db-riêng>"
+$env:DATABASE_URL_TEST = "postgresql+psycopg://iprm:<mật-khẩu>@127.0.0.1:<cổng>/<db-riêng>"
 uv run --locked pytest
+```
 
-# Giao diện
+Ca cần PostgreSQL đánh dấu `postgres` và được bỏ qua khi thiếu `DATABASE_URL_TEST`.
+
+Frontend:
+
+```sh
 npm --prefix frontend ci
 npm --prefix frontend run build
 npm --prefix frontend test
 ```
 
-Trên Windows, các test chạy tiến trình con đã chỉ định `encoding="utf-8"` nên không cần `PYTHONUTF8`. Cờ `PYTHONUTF8=1` chỉ là dự phòng khi console hoặc môi trường dùng bảng mã khác.
+Playwright: xem mục **Chạy Playwright** trong [hướng dẫn sử dụng](docs/tv1/huong-dan-su-dung.md). Bộ kiểm cần project Compose và volume thử nghiệm riêng đã seed dữ liệu mẫu.
 
-Kịch bản kiểm bảo mật qua biên (7 ca, có kiểm âm):
+Kiểm build sạch: `docker compose -p iprm-g5-buildcheck -f compose.yaml build --no-cache` trong `deploy/`. Ghi lại SHA nguồn, SHA-256 của ZIP, phiên bản Docker và Compose, thời lượng và mã thoát.
 
-```powershell
-cd deploy
-$env:ADMIN_PASSWORD = "<mật khẩu quản trị đã dùng cho demo-seed>"
-.\kiem-tra-bao-mat.ps1
-```
+## 8. Khi gặp lỗi
 
-Playwright dùng bộ kiểm trong `frontend/e2e/`; xem mục **Chạy Playwright** trong [hướng dẫn sử dụng](docs/tv1/huong-dan-su-dung.md). Bộ kiểm cần một project Compose và volume thử nghiệm riêng đã seed dữ liệu mẫu.
+| Tình huống | Dấu hiệu | Xử lý |
+|---|---|---|
+| **Một dịch vụ chết** (ví dụ `frontend`, `edge`, `worker`) | `ps` thấy `restarting` hoặc `unhealthy`; `https://localhost:8443` trả 502 hoặc không kết nối | `docker compose -f compose.yaml logs --tail 100 <dịch vụ>`; sửa nguyên nhân rồi `docker compose -f compose.yaml up -d <dịch vụ>`. `edge` phụ thuộc `backend` và `frontend`, nên sửa dịch vụ gốc trước. |
+| **PostgreSQL chết** | `backend` và `maintenance` chuyển `unhealthy` sau khoảng 30 giây; `docker compose exec backend python -m app.maintenance db-check` trả mã 3 | `docker compose -f compose.yaml start postgres`. Nếu volume hỏng, khôi phục theo mục 6.8. `GET /api/v1/health` vẫn trả 200 khi DB chết (hợp đồng D20). Đọc trạng thái `healthy` của `backend`, không dùng `/api/v1/health`. |
+| **Nguồn giá lỗi** | `POST /api/v1/admin/price-sync` trả 503 `price_provider_not_configured` khi thiếu `TWELVE_DATA_API_KEY`; lượt đồng bộ có `status = failed` hoặc `partial` | Đặt khóa trong `deploy/.env` rồi `docker compose -f compose.yaml up -d backend`. Xem lịch sử: `GET /api/v1/admin/price-sync-runs`. |
+| **Job worker lỗi** | Dòng `failed` trong `job_runs`; `logs worker` có lỗi | Xem log, sửa nguyên nhân, chạy tay job bằng lệnh ở mục 4. |
+| **Trình duyệt hoặc script báo lỗi chứng chỉ** | `demo-flow.ps1` hoặc công cụ dòng lệnh báo lỗi TLS | Tin cậy chứng chỉ (mục 2.6) hoặc truyền `SSL_CERT_FILE`. |
 
-### 6.1. Kiểm build sạch gói G5
+## 9. Hạn chế đã biết
 
-Khi có ZIP G5, giải nén sạch vào thư mục riêng. Trong WSL Ubuntu, mở `deploy/` và chạy:
+- **SMTP không hỗ trợ xác thực.** Không đưa thông tin đăng nhập vào URL.
+- **Dữ liệu mô phỏng.** Giá, chỉ số, tỷ giá, lịch, biểu phí và tin trong bộ seed là dữ liệu mô phỏng, không phải số liệu thị trường thật.
+- **Lệnh giấy** chưa kiểm bước giá và biên độ giá.
+- **Giao diện v2** do thành viên khác phụ trách. README này không mô tả giao diện.
+- **ZIP phát hành** chưa chốt. Gói bản nộp theo `docs/tv2/goi-nop.md`.
+- **Demo v2** (`deploy/demo-flow-v2.ps1`) đã chạy trên CI (Linux); chưa chạy trọn trên Windows PowerShell 5.1. Chỉ chạy trên stack thử.
+- `/api/v1/health` không kiểm DB (D20). Dưới tải đăng nhập sai, endpoint này có thể chậm, xem `docs/tv2/trien-khai.md` mục 8.15.
+- Đăng ký (`POST /api/v1/auth/register`) chưa đi qua `LOGIN_HASH_CONCURRENCY`.
+- Giới hạn đăng nhập của Nginx trả `retry_after_seconds: 12` cố định và tính theo IP. Dưới Docker Desktop hoặc WSL, IP mà Nginx thấy là cổng bridge, không phải IP máy thật.
+- Chứng chỉ `edge` là tự ký. Trình duyệt và công cụ cần được cấu hình tin cậy (mục 2.6).
 
-```sh
-docker compose -p iprm-g5-buildcheck -f compose.yaml build --no-cache
-```
-
-Ghi lại SHA nguồn của gói, SHA-256 ZIP, phiên bản Docker/Compose, thời lượng và mã thoát. Nếu PyPI timeout, dừng ở bước lỗi, lưu log đã che thông tin nhạy cảm và ghi cách thử lại (mạng ổn định, tăng timeout, chạy lại một lần).
-
-## 7. Tài liệu
+## 10. Tài liệu
 
 - [Hướng dẫn sử dụng bản demo (T13/T16)](docs/tv1/huong-dan-su-dung.md)
 - [Triển khai chi tiết, giới hạn đã biết và số đo](docs/tv2/trien-khai.md)
-- [Gói bản nộp (git archive, SHA256SUMS, MANIFEST)](docs/tv2/goi-nop.md)
+- [Kiến trúc v2](docs/tv2/architecture-v2.md) và [ERD v2](docs/tv2/erd-v2.md)
+- [Gói bản nộp](docs/tv2/goi-nop.md)
 - [Hướng dẫn chạy dev](docs/tv2/huong-dan-chay-dev.md)
+- [Backend](backend/README.md)
 - [Hợp đồng API](docs/hop-dong/openapi.yaml), [thử API T08](docs/tv2/thu-api-t08.md), [thử API T11](docs/tv2/thu-api-t11.md)
 - [Cách làm việc trên GitHub](Ke_hoach_phan_cong/08_Workflow_GitHub.md)

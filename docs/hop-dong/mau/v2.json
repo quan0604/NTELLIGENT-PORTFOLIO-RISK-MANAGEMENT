@@ -1752,6 +1752,94 @@
       }
     },
     {
+      "name": "getValuation · calendar union carry-forward (FX-3 11-03)",
+      "operationId": "getValuation",
+      "status": 200,
+      "response": {
+        "as_of": "2026-11-03",
+        "base_currency": "VND",
+        "calendar": "union",
+        "carry_forward": [
+          {
+            "close": "1000.00",
+            "date": "2026-11-03",
+            "exchange": "HSTC",
+            "price_date": "2026-11-02",
+            "symbol": "DEF"
+          },
+          {
+            "close": "100.00",
+            "date": "2026-11-03",
+            "exchange": "XTUS",
+            "price_date": "2026-11-02",
+            "symbol": "XYZ"
+          }
+        ],
+        "cash": "86200000",
+        "cash_by_currency": [
+          {
+            "amount": "86200000",
+            "amount_base": "86200000",
+            "currency": "VND"
+          }
+        ],
+        "cash_fx_gain_base": "0",
+        "cash_total_base": "86200000",
+        "currency": "VND",
+        "data_reason": null,
+        "data_status": "ok",
+        "is_simulated": true,
+        "missing_fx": [],
+        "missing_prices": [],
+        "missing_prices_total": 0,
+        "nav": "100260000",
+        "portfolio_id": "38dce7d2-6e3a-490c-9b67-88aa17b39de2",
+        "positions": [
+          {
+            "cost_basis": "1000000",
+            "currency": "VND",
+            "exchange": "XSTC",
+            "market_value": "1010000",
+            "price": "10100.00",
+            "price_date": "2026-11-03",
+            "quantity": "100",
+            "symbol": "ABC",
+            "unrealized_pnl": "10000"
+          },
+          {
+            "cost_basis": "100000",
+            "currency": "VND",
+            "exchange": "HSTC",
+            "market_value": "100000",
+            "price": "1000.00",
+            "price_date": "2026-11-02",
+            "quantity": "100",
+            "symbol": "DEF",
+            "unrealized_pnl": "0"
+          },
+          {
+            "cost_basis": "12700000",
+            "currency": "USD",
+            "exchange": "XTUS",
+            "market_value": "12950000",
+            "price": "100.00",
+            "price_date": "2026-11-02",
+            "quantity": "5",
+            "symbol": "XYZ",
+            "unrealized_pnl": "250000"
+          }
+        ],
+        "positions_value": "14060000",
+        "price_source": "fixture",
+        "primary_exchange": null,
+        "realized_pnl": "0",
+        "unrealized_fx_gain_base": "250000",
+        "unrealized_pnl": "260000",
+        "unrealized_price_gain_base": "10000"
+      },
+      "nghiep_vu": true
+    },
+    {
       "name": "getValuation · thiếu sàn chính",
       "operationId": "getValuation",
       "status": 422,
@@ -2524,13 +2612,13 @@
         "nav": null,
         "cash": "0",
         "cash_by_currency": [],
-        "cash_total_base": null,
+        "cash_total_base": "0",
         "positions_value": null,
         "realized_pnl": "0",
         "unrealized_pnl": null,
         "unrealized_price_gain_base": null,
         "unrealized_fx_gain_base": null,
-        "cash_fx_gain_base": null,
+        "cash_fx_gain_base": "0",
         "fx_rate_date": "2026-11-03",
         "fx_age_days": 6,
         "usd_vnd": null,
@@ -3307,6 +3395,177 @@
         }
       },
       "v1_compat": true
+    },
+    {
+      "name": "getAllocation · thiếu tỷ giá, tiền mặt null",
+      "operationId": "getAllocation",
+      "status": 200,
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "currency": "VND",
+        "base_currency": "VND",
+        "as_of": "2026-11-11",
+        "dimension": "symbol",
+        "price_source": null,
+        "is_simulated": false,
+        "data_status": "missing_fx",
+        "data_reason": "missing_fx",
+        "nav": null,
+        "items": [
+          {
+            "key": "XYZ",
+            "label": "XYZ",
+            "value": null,
+            "weight": {
+              "value": null,
+              "unit": "percent"
+            }
+          }
+        ],
+        "cash": {
+          "value": null,
+          "weight": {
+            "value": null,
+            "unit": "percent"
+          }
+        },
+        "missing_prices": [],
+        "missing_prices_total": 0,
+        "missing_fx": [
+          {
+            "base": "USD",
+            "quote": "VND",
+            "date": "2026-11-11"
+          }
+        ]
+      },
+      "tham_so": {
+        "dimension": "symbol"
+      }
+    },
+    {
+      "name": "getAllocation · thiếu giá nhưng đủ tỷ giá, tiền mặt vẫn có số",
+      "operationId": "getAllocation",
+      "status": 200,
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "currency": "VND",
+        "base_currency": "VND",
+        "as_of": "2026-11-03",
+        "dimension": "symbol",
+        "price_source": null,
+        "is_simulated": false,
+        "data_status": "missing_prices",
+        "data_reason": "missing_prices",
+        "nav": null,
+        "items": [
+          {
+            "key": "XYZ",
+            "label": "XYZ",
+            "value": null,
+            "weight": {
+              "value": null,
+              "unit": "percent"
+            }
+          }
+        ],
+        "cash": {
+          "value": "129500000",
+          "weight": {
+            "value": null,
+            "unit": "percent"
+          }
+        },
+        "missing_prices": [
+          {
+            "symbol": "XYZ",
+            "date": "2026-11-03"
+          }
+        ],
+        "missing_prices_total": 1,
+        "missing_fx": []
+      },
+      "tham_so": {
+        "dimension": "symbol"
+      }
+    },
+    {
+      "name": "createReport · vượt 20 yêu cầu trong 10 phút",
+      "operationId": "createReport",
+      "status": 429,
+      "request": {
+        "period_kind": "month",
+        "period_start": "2026-10-01",
+        "period_end": "2026-10-31",
+        "format": "pdf",
+        "include_ai_summary": false
+      },
+      "response": {
+        "error": {
+          "code": "rate_limited",
+          "message": "Bạn tạo quá nhiều báo cáo. Thử lại sau.",
+          "details": [],
+          "request_id": "req_v2_429_report",
+          "retry_after_seconds": 600
+        }
+      }
+    },
+    {
+      "name": "getValuation · thiếu giá, đủ tỷ giá, lãi tỷ giá tiền mặt vẫn có số",
+      "operationId": "getValuation",
+      "status": 200,
+      "response": {
+        "portfolio_id": "0d6f2b0a-4a7e-4d0c-8f77-5e6a2c1b9e11",
+        "currency": "VND",
+        "base_currency": "VND",
+        "as_of": "2026-11-03",
+        "data_status": "missing_prices",
+        "data_reason": "missing_prices",
+        "price_source": null,
+        "is_simulated": false,
+        "nav": null,
+        "cash": "274600000",
+        "cash_by_currency": [
+          {
+            "currency": "USD",
+            "amount": "500.00",
+            "amount_base": "12950000"
+          },
+          {
+            "currency": "VND",
+            "amount": "274600000",
+            "amount_base": "274600000"
+          }
+        ],
+        "cash_total_base": "287550000",
+        "positions_value": null,
+        "realized_pnl": "0",
+        "unrealized_pnl": null,
+        "unrealized_price_gain_base": null,
+        "unrealized_fx_gain_base": null,
+        "cash_fx_gain_base": "250000",
+        "positions": [
+          {
+            "symbol": "XYZ",
+            "quantity": "5",
+            "price": null,
+            "price_date": null,
+            "market_value": null,
+            "cost_basis": "12700000",
+            "unrealized_pnl": null,
+            "currency": "USD",
+            "exchange": "XNYS"
+          }
+        ],
+        "missing_prices": [
+          {
+            "symbol": "XYZ",
+            "date": "2026-11-03"
+          }
+        ],
+        "missing_prices_total": 1,
+        "missing_fx": []
+      }
     }
   ]
 }

@@ -117,6 +117,8 @@ def test_valuation_d2_nav_and_pnl_split(client_a: tuple[TestClient, str], fx3: s
     # Hai trường cấp response (V2B1-IMP-4 D2): lãi giá và lãi FX trên vị thế, không gồm tiền mặt.
     assert body["unrealized_price_gain_base"] == "12950000"
     assert body["unrealized_fx_gain_base"] == "2500000"
+    # Lãi FX tiền mặt tách riêng (contract): 5000 USD × (25900 − 25400) = 2500000; không cộng vào lãi FX vị thế.
+    assert body["cash_fx_gain_base"] == "2500000"
     assert body["positions"][0]["symbol"] == "XYZ" and body["positions"][0]["currency"] == "USD"
     assert body["positions"][0]["market_value"] == "142450000"
     # F2: vị thế theo tiền cơ sở VND, chuỗi số nguyên (không có phần thập phân).
@@ -128,6 +130,7 @@ def test_valuation_d8_is_missing_fx_with_no_nav(client_a: tuple[TestClient, str]
     body = _get(client_a, fx3, "valuation?as_of=" + D8).json()
     assert body["data_status"] == "missing_fx" and body["data_reason"] == "missing_fx"
     assert body["nav"] is None and body["cash_total_base"] is None
+    assert body["cash_fx_gain_base"] is None
     assert body["unrealized_price_gain_base"] is None and body["unrealized_fx_gain_base"] is None
     assert body["missing_fx"] == [{"base": "USD", "quote": "VND", "date": D8}]
 
@@ -141,6 +144,83 @@ def test_valuation_gains_are_null_when_price_missing(client_a: tuple[TestClient,
     assert body["missing_prices_total"] == 1
     assert body["unrealized_price_gain_base"] is None and body["unrealized_fx_gain_base"] is None
     assert body["positions"][0]["market_value"] is None
+    assert body["cash_fx_gain_base"] == "2500000"  # đủ tỷ giá: 5000 USD × (25900 − 25400)
+
+
+def test_allocation_cash_is_reported_when_price_missing(client_a: tuple[TestClient, str], fx3: str, world: Session) -> None:
+    """6a: thiếu giá làm NAV rỗng, nhưng tiền mặt vẫn là số dư thật (5000 USD × 25900), không về 0."""
+    world.execute(text("DELETE FROM price_history WHERE session_date = :d"), {"d": date.fromisoformat(D2)})
+    world.commit()
+    body = _get(client_a, fx3, "allocation?dimension=symbol&as_of=" + D2).json()
+    assert body["nav"] is None
+    assert body["cash"]["value"] == "129500000"
+    assert body["cash"]["weight"]["value"] is None
+
+
+def test_allocation_cash_is_null_when_fx_missing(client_a: tuple[TestClient, str], fx3: str) -> None:
+    """6a: thiếu tỷ giá của tiền mặt còn số dư thì tiền mặt quy đổi là null, không đoán."""
+    body = _get(client_a, fx3, "allocation?dimension=symbol&as_of=" + D8).json()
+    assert body["nav"] is None
+    assert body["cash"]["value"] is None
+    assert body["cash"]["weight"]["value"] is None
+
+
+# ----------------------------------------------------------------- CA-T24-01: lãi FX tiền mặt khi thiếu giá
+def _seed_case(client: TestClient, token: str, world: Session, *, bought: str = "5") -> str:
+    """Số liệu ca seed đa tiền của DO TV3: nạp 300000000 VND, đổi 25400000 VND sang 1000 USD, mua cổ phiếu giá 100."""
+    pid = _vnd_portfolio(client, token)
+    xyz = int(world.execute(text("SELECT id FROM assets WHERE symbol = 'XYZ'")).scalar_one())
+    _post(client, pid, token, {"type": "deposit", "trade_date": D1, "currency": "VND", "amount": "300000000"})
+    _post(
+        client,
+        pid,
+        token,
+        {"type": "fx_exchange", "trade_date": D1, "fx_from": "VND", "fx_to": "USD", "amount": "25400000", "fx_rate": "25400"},
+    )
+    _post(client, pid, token, {"type": "buy", "trade_date": D1, "asset_id": str(xyz), "quantity": bought, "price": "100"})
+    return pid
+
+
+def _drop_prices(world: Session, day: str) -> None:
+    world.execute(text("DELETE FROM price_history WHERE session_date = :d"), {"d": date.fromisoformat(day)})
+    world.commit()
+
+
+@pytest.mark.parametrize(
+    ("day", "cash_total", "cash_gain"),
+    [
+        (D1, "287300000", "0"),  # tỷ giá ngày chốt bằng giá vốn 25400
+        (D2, "287550000", "250000"),  # 500 USD × (25900 − 25400)
+    ],
+)
+def test_cash_fx_gain_is_reported_when_price_missing(
+    client_a: tuple[TestClient, str], world: Session, day: str, cash_total: str, cash_gain: str
+) -> None:
+    client, token = client_a
+    pid = _seed_case(client, token, world)
+    _drop_prices(world, day)
+    body = _get(client_a, pid, "valuation?as_of=" + day).json()
+    assert body["data_status"] == "missing_prices" and body["data_reason"] == "missing_prices"
+    assert body["missing_fx"] == [] and body["missing_prices_total"] == 1
+    assert body["cash_total_base"] == cash_total
+    assert body["cash_fx_gain_base"] == cash_gain
+    assert body["nav"] is None and body["unrealized_pnl"] is None
+    assert body["unrealized_price_gain_base"] is None and body["unrealized_fx_gain_base"] is None
+
+
+@pytest.mark.parametrize("day", [D1, D8])
+def test_cash_fx_gain_is_zero_without_a_foreign_balance(
+    client_a: tuple[TestClient, str], world: Session, day: str
+) -> None:
+    """Không còn số dư USD: lãi FX tiền mặt là 0, kể cả khi thiếu giá (D1) hoặc thiếu tỷ giá cho vị thế (D8)."""
+    client, token = client_a
+    pid = _seed_case(client, token, world, bought="10")
+    if day == D1:
+        _drop_prices(world, day)
+    body = _get(client_a, pid, "valuation?as_of=" + day).json()
+    assert body["data_status"] == ("missing_prices" if day == D1 else "missing_fx")
+    assert body["cash_fx_gain_base"] == "0"
+    assert body["nav"] is None and body["unrealized_fx_gain_base"] is None
 
 
 # ----------------------------------------------------------------- hiệu suất: TWR chuỗi theo phiên

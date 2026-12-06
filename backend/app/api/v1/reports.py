@@ -1,6 +1,6 @@
 """Báo cáo định kỳ (V2B4 · E6): tạo, danh sách, trạng thái và tải tệp.
 
-Thứ tự kiểm: phiên (401), CSRF khi ghi (403), quyền sở hữu danh mục (404), rồi thân yêu cầu (422). Thân được nhận
+Thứ tự kiểm: phiên (401), CSRF khi ghi (403), quyền sở hữu danh mục (404), rồi thân yêu cầu (422), rồi quota tạo (429). Thân được nhận
 thô và kiểm sau bước sở hữu để danh mục của người khác luôn trả 404 trước 422, cùng quy ước với analytics.
 """
 
@@ -39,6 +39,7 @@ MEDIA_TYPES = {
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 }
 REPORT_RESPONSES = {401: UNAUTHENTICATED, 403: NOT_FOUND, 404: NOT_FOUND, 422: VALIDATION_ERROR}
+REPORT_RATE_LIMITED = error_response("Quá 20 lần tạo báo cáo trong 10 phút (`rate_limited`). Có `Retry-After`.")
 
 
 def _job_out(job: ReportJob, report_dir: str) -> ReportJobOut:
@@ -84,7 +85,11 @@ def _body_or_422(payload: Any) -> ReportCreate:
     status_code=202,
     response_model=ReportJobOut,
     operation_id="createReport",
-    responses={**REPORT_RESPONSES, 403: error_response("Thiếu hoặc sai `X-CSRF-Token` (`csrf_failed`).")},
+    responses={
+        **REPORT_RESPONSES,
+        403: error_response("Thiếu hoặc sai `X-CSRF-Token` (`csrf_failed`)."),
+        429: REPORT_RATE_LIMITED,
+    },
 )
 def create_report(
     auth: CsrfAuth,
@@ -101,6 +106,7 @@ def create_report(
         # Phần AI của báo cáo cần trợ lý đã bật (E9); chưa bật thì 403 đúng hợp đồng.
         if not auth.user.assistant_enabled:
             raise ApiError(403, "assistant_disabled", "Bạn chưa bật trợ lý AI trong hồ sơ.")
+    report_service.enforce_create_rate(db, user_id=auth.user.id, now=now)
     job = report_service.create_job(
         db,
         portfolio=portfolio,

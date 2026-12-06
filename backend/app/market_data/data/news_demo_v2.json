@@ -1,0 +1,33 @@
+{
+  "is_simulated": true,
+  "note": "Tin mô phỏng cho bản demo v2. Không phải thông tin thị trường thật. published_at = thời điểm chạy seed - days_ago.",
+  "items": [
+    {
+      "source": "fixture",
+      "source_url": "https://news.example.test/v2-demo-msa-1",
+      "days_ago": 3,
+      "title": "[Mô phỏng] MSA báo doanh thu quý tăng 5% so với cùng kỳ",
+      "body_excerpt": "Tin mô phỏng để demo. Nội dung không phản ánh báo cáo thật của doanh nghiệp.",
+      "symbols": ["MSA"],
+      "language": "vi"
+    },
+    {
+      "source": "fixture",
+      "source_url": "https://news.example.test/v2-demo-msa-2",
+      "days_ago": 2,
+      "title": "[Mô phỏng] Thanh khoản nhóm cổ phiếu tiêu dùng cải thiện trong phiên",
+      "body_excerpt": "Tin mô phỏng để demo. Không dùng làm căn cứ đầu tư.",
+      "symbols": ["MSA"],
+      "language": "vi"
+    },
+    {
+      "source": "fixture",
+      "source_url": "https://news.example.test/v2-demo-aapl-1",
+      "days_ago": 1,
+      "title": "[Mô phỏng] AAPL tăng nhẹ sau phiên giao dịch",
+      "body_excerpt": "Tin mô phỏng để demo bộ tin v2. Không phải tin thật.",
+      "symbols": ["AAPL"],
+      "language": "vi"
+    }
+  ]
+}

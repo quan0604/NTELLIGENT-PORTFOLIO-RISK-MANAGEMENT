@@ -14,9 +14,10 @@ from __future__ import annotations
 import hashlib
 import html
 import logging
+import math
 import uuid
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
 from pathlib import Path
@@ -35,7 +36,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.errors import ApiError
-from app.db.models import Asset, Portfolio, ReportJob, Transaction
+from app.db.models import Asset, Portfolio, ReportJob, Transaction, User
 from app.services import analytics as analytics_service
 from app.services import analytics_v2
 from app.services import portfolio_v2, risk as risk_service
@@ -138,11 +139,12 @@ def valuation_dict(db: Session, portfolio: Portfolio, as_of: date, now: datetime
 
 
 def performance_dict(
-    db: Session, portfolio: Portfolio, as_of: date, now: datetime, period: str | None = None
+    db: Session, portfolio: Portfolio, as_of: date, now: datetime, period: str | None = None, since: date | None = None
 ) -> dict[str, Any]:
-    if analytics_v2.uses_v2_read(db, portfolio):
-        return _dump(analytics_v2.performance(db, portfolio=portfolio, period=period, as_of=as_of.isoformat(), now=now))
-    return _dump(analytics_service.performance(db, portfolio=portfolio, period=period, as_of=as_of.isoformat(), now=now))
+    service = analytics_v2 if analytics_v2.uses_v2_read(db, portfolio) else analytics_service
+    return _dump(
+        service.performance(db, portfolio=portfolio, period=period, as_of=as_of.isoformat(), now=now, since=since)
+    )
 
 
 def allocation_dict(db: Session, portfolio: Portfolio, dimension: str, as_of: date, now: datetime) -> dict[str, Any]:
@@ -151,10 +153,11 @@ def allocation_dict(db: Session, portfolio: Portfolio, dimension: str, as_of: da
     return _dump(analytics_service.allocation(db, portfolio=portfolio, dimension=dimension, as_of=as_of.isoformat(), now=now))
 
 
-def risk_dict(db: Session, portfolio: Portfolio, as_of: date, now: datetime, period: str | None = None) -> dict[str, Any]:
-    if analytics_v2.uses_v2_read(db, portfolio):
-        return _dump(analytics_v2.risk(db, portfolio=portfolio, period=period, as_of=as_of.isoformat(), now=now))
-    return _dump(risk_service.risk(db, portfolio=portfolio, period=period, as_of=as_of.isoformat(), now=now))
+def risk_dict(
+    db: Session, portfolio: Portfolio, as_of: date, now: datetime, period: str | None = None, since: date | None = None
+) -> dict[str, Any]:
+    service = analytics_v2 if analytics_v2.uses_v2_read(db, portfolio) else risk_service
+    return _dump(service.risk(db, portfolio=portfolio, period=period, as_of=as_of.isoformat(), now=now, since=since))
 
 
 def _dec(text: str | None) -> Decimal | None:
@@ -166,6 +169,23 @@ def _diff(end: str | None, start: str | None) -> str | None:
     if lo is None or hi is None:
         return None
     return f"{hi - lo:.2f}"
+
+
+def _cash_rows(end_v: dict[str, Any], base: str) -> list[tuple[str, str | None, str | None]]:
+    """Dòng tiền mặt của mục định giá. Danh mục đa tiền: tổng quy đổi tiền cơ sở rồi số dư từng đồng tiền;
+    thiếu tỷ giá thì ghi trạng thái, không ghi số. Danh mục USD v1 giữ trường `cash`."""
+    if "cash_total_base" not in end_v:
+        return [(f"Tiền mặt ({base})", end_v.get("cash"), "valuation.cash.end")]
+    total = end_v["cash_total_base"]
+    label = f"Tiền mặt quy đổi ({base})"
+    rows: list[tuple[str, str | None, str | None]] = [
+        (label, total, "valuation.cash_total_base.end") if total is not None else (label, "chưa đủ dữ liệu: thiếu tỷ giá", None)
+    ]
+    rows.extend(
+        (f"Số dư tiền mặt ({item['currency']})", item["amount"], f"valuation.cash_by_currency[{item['currency']}].end")
+        for item in end_v.get("cash_by_currency", [])
+    )
+    return rows
 
 
 def _txn_rows(
@@ -196,6 +216,7 @@ def _txn_rows(
                 api.price or "",
                 api.amount or "",
                 api.fee,
+                getattr(api, "tax", None) or "",
             ]
         )
         fields.append(
@@ -207,6 +228,7 @@ def _txn_rows(
                 f"transactions[{index}].price",
                 f"transactions[{index}].amount",
                 f"transactions[{index}].fee",
+                f"transactions[{index}].tax" if getattr(api, "tax", None) else None,
             ]
         )
     return out, fields
@@ -226,8 +248,8 @@ def build_document(
     """Dựng nội dung báo cáo. Ném ApiError nếu một mục phân tích không tính được (để tác vụ ghi failed với mã đó)."""
     end_v = valuation_dict(db, portfolio, period_end, now)
     start_v = valuation_dict(db, portfolio, period_start, now)
-    perf = performance_dict(db, portfolio, period_end, now)
-    risk = risk_dict(db, portfolio, period_end, now)
+    perf = performance_dict(db, portfolio, period_end, now, since=period_start)
+    risk = risk_dict(db, portfolio, period_end, now, since=period_start)
     symbol_alloc = allocation_dict(db, portfolio, "symbol", period_end, now)
     sector_alloc = allocation_dict(db, portfolio, "sector", period_end, now)
 
@@ -250,7 +272,7 @@ def build_document(
     value_rows = [
         (f"NAV đầu kỳ ({base})", nav_start if nav_start is not None else "chưa đủ dữ liệu", "valuation.nav.start"),
         (f"NAV cuối kỳ ({base})", end_v.get("nav") or "chưa đủ dữ liệu", "valuation.nav.end"),
-        (f"Tiền mặt ({base})", end_v.get("cash"), "valuation.cash.end"),
+        *_cash_rows(end_v, base),
         (f"Giá trị vị thế ({base})", end_v.get("positions_value") or "chưa đủ dữ liệu", "valuation.positions_value.end"),
         (f"Lãi/lỗ đã thực hiện lũy kế ({base})", end_v.get("realized_pnl"), "valuation.realized_pnl.end"),
         (
@@ -268,8 +290,8 @@ def build_document(
     perf_section = ReportSection(
         "Hiệu suất",
         [
-            ("TWR từ đầu danh mục đến ngày chốt (%)", perf["twr"]["value"] or "chưa đủ dữ liệu"),
-            (f"Dòng tiền ròng từ đầu danh mục đến ngày chốt ({base})", perf["net_cash_flow_total"]),
+            ("TWR trong kỳ (%)", perf["twr"]["value"] or "chưa đủ dữ liệu"),
+            (f"Dòng tiền ròng trong kỳ ({base})", perf["net_cash_flow_total"]),
         ],
         ["performance.twr.value", "performance.net_cash_flow_total"],
     )
@@ -287,10 +309,10 @@ def build_document(
     txn_rows, txn_fields = _txn_rows(db, portfolio, period_start, period_end)
     txn_table = ReportTable(
         "Giao dịch trong kỳ",
-        ["Ngày", "Loại", "Mã", "Số lượng", "Giá", "Số tiền", "Phí"],
+        ["Ngày", "Loại", "Mã", "Số lượng", "Giá", "Số tiền", "Phí", "Thuế"],
         txn_rows,
         txn_fields,
-        col_widths=[72, 72, 50, 72, 72, 100, 70],
+        col_widths=[66, 70, 50, 56, 66, 91, 58, 58],
     )
     doc = ReportDoc(
         title=f"Báo cáo định kỳ {PERIOD_LABELS[period_kind].lower()} {period_start.isoformat()} – {period_end.isoformat()}",
@@ -364,6 +386,9 @@ def _grid(rows: list[list[str]], style: ParagraphStyle, *, col_widths: list[int]
         ("GRID", (0, 0), (-1, -1), 0.25, colors.grey),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
     ]
+    if len(col_widths) >= 8:
+        # Bảng nhiều cột: thu lề ô để ngày, loại, mã và số không bị ngắt dòng trên trang A4.
+        commands += [("LEFTPADDING", (0, 0), (-1, -1), 3), ("RIGHTPADDING", (0, 0), (-1, -1), 3)]
     if header:
         commands.append(("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E8EEF5")))
     table.setStyle(TableStyle(commands))
@@ -432,6 +457,38 @@ def _cell(value: str) -> Any:
 
 def sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+# Giới hạn tạo báo cáo theo người dùng: đếm báo cáo đã xếp hàng trong report_jobs trong cửa sổ trượt; vượt thì 429.
+REPORT_RATE_LIMIT = 20
+REPORT_RATE_WINDOW = timedelta(minutes=10)
+
+
+def enforce_create_rate(db: Session, *, user_id: uuid.UUID, now: datetime) -> None:
+    """Tối đa 20 báo cáo xếp hàng mỗi người dùng trong 10 phút. Đếm trực tiếp report_jobs, không cần migration.
+
+    Chỉ báo cáo đã được tạo (202) mới là dòng trong report_jobs, nên 422 và 429 không được tính. Khóa dòng người dùng
+    để các yêu cầu song song xếp hàng; lệnh tạo ngay sau đó nằm trong cùng giao dịch và commit, nên lượt đếm và lượt
+    ghi không xen kẽ. Vượt ngưỡng thì 429 kèm retry_after_seconds, tính đến khi lần cũ nhất trong số vượt hết hạn.
+    """
+    db.execute(select(User.id).where(User.id == user_id).with_for_update())
+    recent = list(
+        db.scalars(
+            select(ReportJob.created_at)
+            .where(ReportJob.created_by == user_id, ReportJob.created_at > now - REPORT_RATE_WINDOW)
+            .order_by(ReportJob.created_at)
+        )
+    )
+    if len(recent) >= REPORT_RATE_LIMIT:
+        expires_at = recent[len(recent) - REPORT_RATE_LIMIT] + REPORT_RATE_WINDOW
+        retry_after = max(1, math.ceil((expires_at - now).total_seconds()))
+        db.rollback()
+        raise ApiError(
+            429,
+            "rate_limited",
+            "Bạn tạo quá nhiều báo cáo. Thử lại sau.",
+            retry_after_seconds=retry_after,
+        )
 
 
 def create_job(
