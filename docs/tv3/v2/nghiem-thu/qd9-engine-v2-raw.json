@@ -1,0 +1,29 @@
+{
+  "scope": "qd9_v2_engine",
+  "sessions": 1260,
+  "transactions": 500,
+  "exchanges": [
+    "XSTC",
+    "XNYS"
+  ],
+  "currencies": [
+    "VND",
+    "USD"
+  ],
+  "warmup_s": 2.659563,
+  "runs_s": [
+    2.787025,
+    2.678726,
+    2.572191,
+    2.507499,
+    2.555569
+  ],
+  "median_s": 2.572191,
+  "threshold_s": 20,
+  "passed": true,
+  "checkpoints": {
+    "nav_close": "3564026833",
+    "twr": "0.018294384604464824401041195",
+    "mdd": "0.03259185057734694209926605630"
+  }
+}
