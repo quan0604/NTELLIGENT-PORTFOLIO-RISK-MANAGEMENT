@@ -1,10 +1,10 @@
-import { apiRequest } from "../../api/client";
+import { ApiError, apiRequest } from "../../api/client";
 import type { CashBalance, Currency } from "../../api/types";
 
 export const periods = ["1D", "1M", "3M", "6M", "YTD", "1Y", "ALL"] as const;
 export type PeriodChoice = typeof periods[number];
 type ApiPeriod = Exclude<PeriodChoice, "1D">;
-export const dimensions = ["symbol", "asset_type", "sector"] as const;
+export const dimensions = ["symbol", "asset_type", "sector", "exchange", "currency"] as const;
 export type Dimension = typeof dimensions[number];
 
 export type DataReason = "no_transactions" | "no_nav_baseline" | "missing_prices" | "missing_fx";
@@ -116,6 +116,17 @@ export interface DashboardData {
 
 export const apiPeriod = (period: PeriodChoice): ApiPeriod => period === "1D" ? "1M" : period;
 
+export class AllocationValidationError extends ApiError {
+  constructor(error: ApiError) {
+    super(error.status, {
+      code: error.code,
+      message: "Cách nhóm phân bổ không hợp lệ.",
+      details: error.details,
+      request_id: error.requestId,
+    });
+  }
+}
+
 export async function getDashboard(
   portfolioId: string,
   period: PeriodChoice,
@@ -140,7 +151,12 @@ export async function getDashboard(
 
   const [performance, allocation, priceStatus] = await Promise.all([
     apiRequest<Performance>(`${path}/performance?${performanceQuery}`, { signal }),
-    apiRequest<Allocation>(`${path}/allocation?${allocationQuery}`, { signal }),
+    apiRequest<Allocation>(`${path}/allocation?${allocationQuery}`, { signal }).catch((error: unknown) => {
+      if (error instanceof ApiError && error.status === 422 && error.code === "validation_error") {
+        throw new AllocationValidationError(error);
+      }
+      throw error;
+    }),
     apiRequest<PriceStatus>("/prices/status", { signal }),
   ]);
 

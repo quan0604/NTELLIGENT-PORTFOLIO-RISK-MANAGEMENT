@@ -1,8 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api/client";
 import type { Holdings, Portfolio } from "../../api/types";
-import type { DashboardData } from "../../features/dashboard/dashboard-data";
+import { getDashboard, type DashboardData } from "../../features/dashboard/dashboard-data";
+import { getDashboardSample } from "../../features/dashboard/dashboard-samples";
 import { PortfolioPage } from "../pages/PortfolioPage";
 import { portfolioIdFromHash, pageIdFromHash } from "./hash";
 import { formatMoney, formatPercent, formatQuantity } from "./format";
@@ -301,6 +302,33 @@ describe("hợp đồng v2 trên trang Danh mục", () => {
     expect(html).not.toContain("Giá thiếu tại ngày chốt");
   });
 
+  it("hiện thiếu giá tại ngày chốt khi phiên mở mà không có giá", () => {
+    const valuation = {
+      ...fixtureDashboard.valuation,
+      as_of: "2026-10-23",
+      calendar: "union" as const,
+      nav: null,
+      data_status: "missing_prices" as const,
+      data_reason: "missing_prices" as const,
+      missing_prices: [{ symbol: "AAPL", date: "2026-10-23" }],
+      missing_prices_total: 1,
+      carry_forward: [],
+    };
+    const html = text(renderToStaticMarkup(
+      <OverviewSection valuation={valuation} priceStatus={fixtureDashboard.priceStatus} />,
+    ));
+    expect(html).toContain("Giá thiếu tại ngày chốt");
+    expect(html).toContain("AAPL · 2026-10-23");
+    expect(html).toContain("Giá trị tài sản ròng (NAV) — Thiếu giá đóng cửa để tính kết quả.");
+  });
+
+  it("hiện TWR và lý do từ API khi chuỗi trong kỳ bị đứt", () => {
+    const performance = getDashboardSample("missing", "ALL", "symbol").performance;
+    const html = text(renderToStaticMarkup(<PerformanceSection performance={performance} period="ALL" />));
+    expect(html).toContain("Lợi suất theo thời gian (TWR) — Thiếu giá đóng cửa để tính kết quả.");
+    expect(html).toContain("2026-10-15 — Thiếu giá");
+  });
+
   it("phân biệt thiếu tỷ giá với thiếu giá trong bảng phân bổ", () => {
     const allocation = {
       ...fixtureDashboard.allocation,
@@ -313,6 +341,68 @@ describe("hợp đồng v2 trên trang Danh mục", () => {
     ));
     expect(html).toContain("AAPL — Thiếu tỷ giá để quy đổi kết quả.");
     expect(html).not.toContain("Thiếu giá đóng cửa");
+  });
+
+  it("hiện nhóm theo tiền niêm yết, giá trị theo tiền cơ sở và tiền mặt riêng", () => {
+    const allocation = {
+      ...fixtureDashboard.allocation,
+      dimension: "currency" as const,
+      currency: "VND" as const,
+      items: [
+        { key: "USD", label: "USD", value: "350000", weight: { value: "35.00", unit: "percent" as const } },
+        { key: "VND", label: "VND", value: "0", weight: { value: "0.00", unit: "percent" as const } },
+      ],
+      cash: { value: "650000", weight: { value: "65.00", unit: "percent" as const } },
+    };
+    const markup = renderToStaticMarkup(
+      <AllocationSection allocation={allocation} dimension="currency" onDimensionChange={() => undefined} />,
+    );
+    expect(markup).toMatch(/aria-pressed="true"[^>]*>Tiền tệ<\/button>/);
+    const html = text(markup);
+    expect(html).toContain("USD 350.000 VND 35,00 %");
+    expect(html).toContain("VND 0 VND 0,00 %");
+    expect(html).toContain("Tiền mặt 650.000 VND 65,00 %");
+    const weights = [...html.matchAll(/(\d+),00 %/g)];
+    expect(weights.reduce((total, match) => total + Number(match[1]), 0)).toBe(100);
+  });
+
+  it("hiện Thiếu dữ liệu cho nhóm sàn có cả giá trị và tỷ trọng null", () => {
+    const allocation = {
+      ...fixtureDashboard.allocation,
+      dimension: "exchange" as const,
+      data_status: "missing_prices" as const,
+      data_reason: "missing_prices" as const,
+      items: [{ key: "XNAS", label: "XNAS", value: null, weight: { value: null, unit: "percent" as const } }],
+    };
+    const html = text(renderToStaticMarkup(
+      <AllocationSection allocation={allocation} dimension="exchange" onDimensionChange={() => undefined} />,
+    ));
+    expect(html).toMatch(/XNAS.*Thiếu dữ liệu/);
+    expect(html).toContain("Thiếu giá đóng cửa");
+  });
+
+  it("hiện câu tiếng Việt riêng cho HTTP 422 của yêu cầu phân bổ", async () => {
+    const serverMessage = "Synthetic server validation message";
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const path = new URL(String(input), "http://localhost").pathname;
+      if (path.endsWith("/valuation")) return Response.json(fixtureDashboard.valuation);
+      if (path.endsWith("/performance")) return Response.json(fixtureDashboard.performance);
+      if (path.endsWith("/prices/status")) return Response.json(fixtureDashboard.priceStatus);
+      if (path.endsWith("/allocation")) return Response.json(
+        { error: { code: "validation_error", message: serverMessage } }, { status: 422 },
+      );
+      throw new Error(`Unexpected request: ${path}`);
+    });
+    try {
+      const html = await getDashboard(fixturePortfolio.id, "ALL", "currency", new AbortController().signal).then(
+        () => { throw new Error("Expected allocation to return HTTP 422"); },
+        (error: unknown) => text(renderToStaticMarkup(<ErrorView error={error} onRetry={() => undefined} />)),
+      );
+      expect(html).toContain("Cách nhóm phân bổ không hợp lệ.");
+      expect(html).not.toContain(serverMessage);
+    } finally {
+      fetch.mockRestore();
+    }
   });
 
   it("giữ null do thiếu tỷ giá thay cho số dư đồng cơ sở trong tổng tiền mặt", () => {

@@ -1,5 +1,9 @@
 import type { Currency } from "../../api/types";
-import type { DataReason, Performance, PeriodChoice, SeriesPoint } from "./dashboard-data";
+import type { DataReason, Dimension, Performance, PeriodChoice, SeriesPoint } from "./dashboard-data";
+
+export const dimensionLabels: Record<Dimension, string> = {
+  symbol: "Mã", asset_type: "Loại", sector: "Ngành", exchange: "Sàn", currency: "Tiền tệ",
+};
 
 export const reasonText: Record<DataReason, string> = {
   no_transactions: "Chưa có giao dịch tính đến ngày chốt.",

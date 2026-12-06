@@ -3,6 +3,7 @@ import { ApiError, messageWithRequestId } from "../../api/client";
 import { createPortfolio } from "../../api/resources";
 import type { CashBalance, Holdings, Portfolio } from "../../api/types";
 import {
+  AllocationValidationError,
   dimensions,
   periods,
   type Allocation,
@@ -14,7 +15,7 @@ import {
   type Performance,
   type Valuation,
 } from "../../features/dashboard/dashboard-data";
-import { getPerformanceView, reasonText } from "../../features/dashboard/dashboard-view";
+import { dimensionLabels, getPerformanceView, reasonText } from "../../features/dashboard/dashboard-view";
 import { isSharedStatus } from "../status";
 import { EmptyState, ErrorState, HttpStatusState, MetricValue } from "../components/States";
 import { formatMoney, formatPercent, formatQuantity, formatUnitPrice } from "./format";
@@ -24,7 +25,6 @@ export const periodLabels: Record<PeriodChoice, string> = {
   "1D": "Ngày", "1M": "1 tháng", "3M": "3 tháng", "6M": "6 tháng",
   "YTD": "Từ đầu năm", "1Y": "1 năm", "ALL": "Tất cả",
 };
-export const dimensionLabels: Record<Dimension, string> = { symbol: "Mã", asset_type: "Loại", sector: "Ngành" };
 
 const sourceLabels: Record<string, string> = {
   mixed: "Nhiều nguồn",
@@ -40,6 +40,9 @@ export function sourceLabel(source: string | null): string {
 
 /** Lỗi tải: mã HTTP chuẩn dùng nội dung của L2; lỗi khác hiện thông điệp kèm mã yêu cầu. */
 export function ErrorView({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  if (error instanceof AllocationValidationError) {
+    return <ErrorState title="Không tải được phân bổ" body={messageWithRequestId(error, error.message)} onRetry={onRetry} />;
+  }
   if (error instanceof ApiError && error.status === 422) {
     const detail = error.details.find((item) => item.field === "primary_exchange");
     if (detail || error.code === "primary_exchange_required") {
@@ -294,7 +297,7 @@ export function AllocationSection({
               <tr key={item.key}>
                 <th scope="row">{item.label}</th>
                 <td><MetricValue value={formatMoney(item.value, allocation.currency)} missingReason={allocation.data_reason === "missing_fx" ? reasonText.missing_fx : "Thiếu giá đóng cửa"} /></td>
-                <td><MetricValue value={formatPercent(item.weight.value)} missingReason="Chưa tính được" /></td>
+                <td><MetricValue value={formatPercent(item.weight.value)} missingReason={item.value === null ? "Thiếu dữ liệu" : "Chưa tính được"} /></td>
               </tr>
             ))}
             <tr>

@@ -116,4 +116,26 @@ describe("T11 API adapter", () => {
     mockApi(true);
     await expect(getDashboard(id, "1M", "sector", new AbortController().signal)).rejects.toThrow("không khớp");
   });
+
+  it.each([
+    ["exchange", "valuation", "Thông báo thử cho yêu cầu định giá"],
+    ["currency", "allocation", "Cách nhóm phân bổ không hợp lệ."],
+  ] as const)("localizes only the allocation 422 (%s, %s)", async (dimension, endpoint, message) => {
+    vi.stubGlobal("fetch", async (url: string) => {
+      const path = new URL(url, "http://localhost").pathname;
+      if (path.endsWith(`/${endpoint}`)) {
+        return Response.json(
+          { error: { code: "validation_error", message: `Thông báo thử cho yêu cầu ${endpoint === "allocation" ? "phân bổ" : "định giá"}` } },
+          { status: 422 },
+        );
+      }
+      if (path.endsWith("/valuation")) return Response.json(sample.valuation);
+      if (path.endsWith("/performance")) return Response.json(sample.performance);
+      if (path.endsWith("/prices/status")) return Response.json(sample.priceStatus);
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    await expect(getDashboard(id, "1M", dimension, new AbortController().signal)).rejects.toMatchObject({
+      status: 422, code: "validation_error", message,
+    });
+  });
 });
