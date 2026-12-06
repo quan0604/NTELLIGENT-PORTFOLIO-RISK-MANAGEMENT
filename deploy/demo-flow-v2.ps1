@@ -375,8 +375,8 @@ try {
     $base = [DateTime]::ParseExact($today, "yyyy-MM-dd", [Globalization.CultureInfo]::InvariantCulture)
     $gStart = $base.AddDays(-30).ToString("yyyy-MM-dd", [Globalization.CultureInfo]::InvariantCulture)
     $gEnd = $base.AddDays(60).ToString("yyyy-MM-dd", [Globalization.CultureInfo]::InvariantCulture)
-    # Giá mục tiêu: hai phiên XSTC từ hôm nay trở đi (mã ABC, 11000). Khớp ở phiên mục tiêu, kiểm bằng as_of = phiên thứ hai.
-    $null = Invoke-Sql ("INSERT INTO price_history (asset_id, session_date, close, source, is_simulated, currency) SELECT a.id, t.session_date, 11000.00000000, 'fixture', true, 'VND' FROM assets a CROSS JOIN (SELECT session_date FROM trading_calendars WHERE calendar_id = 'XSTC' AND session_date >= '" + $today + "' ORDER BY session_date LIMIT 2) t WHERE a.symbol = 'ABC' AND a.exchange = 'XSTC' ON CONFLICT DO NOTHING;")
+    # Giá mục tiêu: hai phiên XSTC từ hôm nay trở đi (mã ABC, 11000), thêm phiên liền trước làm giá tham chiếu (QĐ 22 Điều 33 khoản 2, T31). Khớp ở phiên mục tiêu, kiểm bằng as_of = phiên thứ hai.
+    $null = Invoke-Sql ("INSERT INTO price_history (asset_id, session_date, close, source, is_simulated, currency) SELECT a.id, t.session_date, 11000.00000000, 'fixture', true, 'VND' FROM assets a CROSS JOIN ((SELECT session_date FROM trading_calendars WHERE calendar_id = 'XSTC' AND session_date < '" + $today + "' ORDER BY session_date DESC LIMIT 1) UNION ALL (SELECT session_date FROM trading_calendars WHERE calendar_id = 'XSTC' AND session_date >= '" + $today + "' ORDER BY session_date LIMIT 2)) t WHERE a.symbol = 'ABC' AND a.exchange = 'XSTC' ON CONFLICT DO NOTHING;")
     $s1 = (Invoke-Sql ("SELECT session_date FROM trading_calendars WHERE calendar_id = 'XSTC' AND session_date >= '" + $today + "' ORDER BY session_date LIMIT 1 OFFSET 1;")).Trim()
     $grp = Invoke-Check "E8 tạo nhóm lớp, ngày tương đối (201)" "POST" "/api/v1/paper-groups" $owner ('{"name":"Lớp E8 ' + $ts + '","start_cash":"100000000","currency":"VND","start_date":"' + $gStart + '","end_date":"' + $gEnd + '"}') 201
     $gid = [string]$grp.Json.id

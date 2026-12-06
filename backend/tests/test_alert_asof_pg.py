@@ -126,8 +126,10 @@ def _pct(part: Decimal, total: Decimal) -> Decimal:
 
 
 def _paper_world(people: dict[str, dict[str, Any]], db: Session, clock: FakeClock) -> dict[str, Any]:
-    asset = _asset(db, "ABC", "XSTC", "VND", 100, [
-        ("2026-11-02", "10000"), ("2026-11-03", "10000"), ("2026-11-04", "10000"), ("2026-11-05", "10000"),
+    # Giá trước phiên đầu chỉ để có giá tham chiếu (QĐ 22 Điều 33 khoản 2); cùng mức với phiên đầu, không ảnh hưởng tỷ trọng.
+    asset = _asset(db, "ABC", "XSTC", "VND", 100, [(f"2026-10-{d:02d}", "10000") for d in range(20, 32)] + [
+        ("2026-11-01", "10000"), ("2026-11-02", "10000"), ("2026-11-03", "10000"), ("2026-11-04", "10000"),
+        ("2026-11-05", "10000"),
     ])
     owner = people["owner"]
     clock.now = _at("2026-11-02", "09:00")
