@@ -349,7 +349,7 @@ Quét các dòng thêm với mẫu: email, đường dẫn `C:\Users`/`/c/Users`
 
 Kết quả thật:
 
-- Email: **1** — `t31.price@example.com` trong `tests/test_paper_price_rules_pg.py`, là **hằng test** trên miền `example.com`, không phải email thật.
+- Email: **1** — một địa chỉ dạng fixture trên miền `example.com` trong `tests/test_paper_price_rules_pg.py`; là **hằng test**, không phải email thật. Không chép nguyên văn địa chỉ theo quy tắc biên bản.
 - Đường dẫn người dùng cục bộ / PEM / token GitHub / `sk-` / chuỗi kết nối có mật khẩu / gán mật khẩu: **0**.
 - 3 dòng khớp "base64 ≥32" là **văn xuôi tiếng Việt** trong bảng nguồn tài liệu (`nguon-t31.md`), không phải khóa.
 
