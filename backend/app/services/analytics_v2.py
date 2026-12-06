@@ -675,6 +675,14 @@ def _core(
                 continue
             returns[i] = (cur.nav - prev.nav - cur.flow) / prev.nav
 
+    # Hợp đồng getPerformance: phiên thiếu giá hay thiếu tỷ giá ở bất kỳ chỗ nào trong kỳ (kể cả ngày đầu kỳ) làm
+    # TWR và MDD `null`, dù giá trở lại sau đó. Giống engine v1.
+    if broken is None:
+        if any(point.valuation.status == "missing_fx" or point.flow is None for point in points):
+            broken = ("missing_fx", "missing_fx")
+        elif any(point.valuation.status == "missing_prices" for point in points):
+            broken = ("missing_prices", "missing_prices")
+
     observations = sum(1 for item in returns if item is not None)
     twr: Decimal | None = None
     if baseline_index is None or (observations == 0 and broken is None):
@@ -1015,6 +1023,8 @@ def _weights_by(ledger: _Ledger, value: Valuation, nav: Decimal | None, dimensio
 
 def _max_drawdown(core: _Core) -> PerformanceMetric:
     """Mức sụt giảm lớn nhất của chỉ số NAV từ các lợi suất ngày liên tiếp (cùng công thức B4 của engine hiệu suất)."""
+    if core.twr_status in ("missing_prices", "missing_fx"):
+        return PerformanceMetric(None, "ratio", core.twr_status, core.twr_reason, None)
     if core.baseline_index is None:
         return PerformanceMetric(None, "ratio", "no_data", "no_nav_baseline", 0)
     index = peak = ONE
