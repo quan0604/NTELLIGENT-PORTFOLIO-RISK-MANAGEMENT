@@ -306,6 +306,13 @@ def build_document(
     )
     alloc_symbol = _alloc_table("Phân bổ theo mã", "Mã", "symbol", symbol_alloc)
     alloc_sector = _alloc_table("Phân bổ theo ngành", "Ngành", "sector", sector_alloc)
+    # Khối E2-A: phân bổ theo sàn và tiền tệ niêm yết, cùng nguồn với API allocation.
+    alloc_exchange = _alloc_table(
+        "Phân bổ theo sàn", "Sàn", "exchange", allocation_dict(db, portfolio, "exchange", period_end, now)
+    )
+    alloc_currency = _alloc_table(
+        "Phân bổ theo tiền tệ", "Tiền tệ", "currency", allocation_dict(db, portfolio, "currency", period_end, now)
+    )
     txn_rows, txn_fields = _txn_rows(db, portfolio, period_start, period_end)
     txn_table = ReportTable(
         "Giao dịch trong kỳ",
@@ -318,7 +325,7 @@ def build_document(
         title=f"Báo cáo định kỳ {PERIOD_LABELS[period_kind].lower()} {period_start.isoformat()} – {period_end.isoformat()}",
         meta=meta,
         sections=[value_section, perf_section, risk_section],
-        tables=[alloc_symbol, alloc_sector, txn_table],
+        tables=[alloc_symbol, alloc_sector, alloc_exchange, alloc_currency, txn_table],
     )
     doc.ledger = collect_ledger(doc)
     return doc

@@ -17,7 +17,7 @@ Trường số thiếu phải giữ trạng thái dữ liệu thiếu theo API. 
 
 ## Kết quả kiểm trên nền V3S4a
 
-Bản hiện hành có dữ liệu hiệu suất từ đầu danh mục, phân bổ theo mã và ngành, volatility, Sharpe và MDD. Báo cáo chưa có đối chiếu benchmark/beta, phân bổ theo sàn/tiền và cột thuế giao dịch. Đây là thiếu phạm vi E6 so với [đặc tả 02 §7](../../../Ke_hoach_v2/02_Dac_ta_nghiep_vu_v2.md), cần Leader phân tuyến theo vùng mã của TV2. Bộ nghiệm thu đối chiếu mọi ô số đang được xuất trong FX-1, FX-3 và FX-5 với API. Từng số đã xuất được kiểm độc lập với các mục còn thiếu.
+Bản hiện hành có dữ liệu hiệu suất từ đầu danh mục, phân bổ theo mã và ngành, volatility, Sharpe và MDD. Báo cáo chưa có đối chiếu benchmark/beta và cột thuế giao dịch; phân bổ theo sàn và theo tiền tệ đã có trong PDF/XLSX (E2-A, đối chiếu với API trong `test_reports_alloc_exchange_currency_pg.py`). Đây là thiếu phạm vi E6 so với [đặc tả 02 §7](../../../Ke_hoach_v2/02_Dac_ta_nghiep_vu_v2.md), cần Leader phân tuyến theo vùng mã của TV2. Bộ nghiệm thu đối chiếu mọi ô số đang được xuất trong FX-1, FX-3 và FX-5 với API. Từng số đã xuất được kiểm độc lập với các mục còn thiếu.
 
 ## Tái kiểm 05/12/2026
 
