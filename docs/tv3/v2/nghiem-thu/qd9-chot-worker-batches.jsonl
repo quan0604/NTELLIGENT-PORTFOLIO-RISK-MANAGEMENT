@@ -1,0 +1,14 @@
+{"event": "ready", "pid": 9904, "at": "2026-12-06T13:52:02.690325+00:00"}
+{"event": "batch", "queued_seen": 1, "started_at": "2026-12-06T13:52:09.434683+00:00", "elapsed_s": 20.070739, "status": "success", "processed": 1, "done": 1, "failed": 0}
+{"event": "batch", "queued_seen": 1, "started_at": "2026-12-06T13:52:29.714620+00:00", "elapsed_s": 13.765186, "status": "success", "processed": 1, "done": 1, "failed": 0}
+{"event": "batch", "queued_seen": 1, "started_at": "2026-12-06T13:52:43.794396+00:00", "elapsed_s": 13.036421, "status": "success", "processed": 1, "done": 1, "failed": 0}
+{"event": "batch", "queued_seen": 1, "started_at": "2026-12-06T13:52:57.040318+00:00", "elapsed_s": 13.682482, "status": "success", "processed": 1, "done": 1, "failed": 0}
+{"event": "batch", "queued_seen": 1, "started_at": "2026-12-06T13:53:10.934342+00:00", "elapsed_s": 16.036685, "status": "success", "processed": 1, "done": 1, "failed": 0}
+{"event": "batch", "queued_seen": 1, "started_at": "2026-12-06T13:53:27.180358+00:00", "elapsed_s": 14.240217, "status": "success", "processed": 1, "done": 1, "failed": 0}
+{"event": "batch", "queued_seen": 1, "started_at": "2026-12-06T13:53:49.792638+00:00", "elapsed_s": 14.018837, "status": "success", "processed": 1, "done": 1, "failed": 0}
+{"event": "batch", "queued_seen": 1, "started_at": "2026-12-06T13:54:04.019978+00:00", "elapsed_s": 13.704005, "status": "success", "processed": 1, "done": 1, "failed": 0}
+{"event": "batch", "queued_seen": 1, "started_at": "2026-12-06T13:54:18.056812+00:00", "elapsed_s": 13.19206, "status": "success", "processed": 1, "done": 1, "failed": 0}
+{"event": "batch", "queued_seen": 1, "started_at": "2026-12-06T13:54:31.354572+00:00", "elapsed_s": 14.020854, "status": "success", "processed": 1, "done": 1, "failed": 0}
+{"event": "batch", "queued_seen": 1, "started_at": "2026-12-06T13:54:45.479775+00:00", "elapsed_s": 14.620465, "status": "success", "processed": 1, "done": 1, "failed": 0}
+{"event": "batch", "queued_seen": 1, "started_at": "2026-12-06T13:55:00.317785+00:00", "elapsed_s": 14.365113, "status": "success", "processed": 1, "done": 1, "failed": 0}
+{"event": "stop", "at": "2026-12-06T13:55:44.329275+00:00"}

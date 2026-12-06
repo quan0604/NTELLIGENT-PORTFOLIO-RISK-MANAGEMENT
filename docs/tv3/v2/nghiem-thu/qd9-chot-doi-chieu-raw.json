@@ -1,0 +1,127 @@
+{
+  "scope": "qd9_v2_chot_doi_chieu",
+  "as_of": "2025-10-31",
+  "first_day": "2021-01-04",
+  "is_simulated": true,
+  "db_events": {
+    "transactions": 500,
+    "buys": 498,
+    "stored_fee_sum": "862367.00000000"
+  },
+  "calendar_days": {
+    "union": 1260,
+    "xstc": 1260,
+    "xnys": 1214,
+    "weekday": 1260
+  },
+  "run_a_db_union": {
+    "nav_close": "3564026833.0000000000",
+    "twr": "0.018294384604464824401041195",
+    "mdd_path": "0.03259185057734694209926605630",
+    "mdd_chain": "0.03259185057734694209926605684",
+    "valuation_days": 1260
+  },
+  "run_b_db_weekday": {
+    "nav_close": "3564026833.0000000000",
+    "twr": "0.018294384604464824401041195",
+    "mdd_path": "0.03259185057734694209926605630",
+    "mdd_chain": "0.03259185057734694209926605684",
+    "valuation_days": 1260
+  },
+  "run_c_checkpoint_builder": {
+    "nav_close": "3564026833",
+    "twr": "0.018294384604464824401041195",
+    "mdd_path": "0.03259185057734694209926605630",
+    "mdd_chain": "0.03259185057734694209926605684",
+    "valuation_days": 1260
+  },
+  "daily_diff_db_vs_checkpoint": {
+    "moved_buys": [
+      {
+        "sequence": 110,
+        "symbol": "UMOCK",
+        "checkpoint_date": "2022-01-17",
+        "db_date": "2022-01-18",
+        "price": "105.00"
+      },
+      {
+        "sequence": 120,
+        "symbol": "UMOCK",
+        "checkpoint_date": "2022-02-21",
+        "db_date": "2022-02-22",
+        "price": "110.00"
+      },
+      {
+        "sequence": 236,
+        "symbol": "UMOCK",
+        "checkpoint_date": "2023-04-07",
+        "db_date": "2023-04-10",
+        "price": "104.00"
+      },
+      {
+        "sequence": 278,
+        "symbol": "UMOCK",
+        "checkpoint_date": "2023-09-04",
+        "db_date": "2023-09-05",
+        "price": "110.00"
+      },
+      {
+        "sequence": 360,
+        "symbol": "UMOCK",
+        "checkpoint_date": "2024-06-19",
+        "db_date": "2024-06-20",
+        "price": "97.00"
+      },
+      {
+        "sequence": 406,
+        "symbol": "UMOCK",
+        "checkpoint_date": "2024-11-28",
+        "db_date": "2024-11-29",
+        "price": "113.00"
+      },
+      {
+        "sequence": 446,
+        "symbol": "UMOCK",
+        "checkpoint_date": "2025-04-18",
+        "db_date": "2025-04-21",
+        "price": "114.00"
+      },
+      {
+        "sequence": 456,
+        "symbol": "UMOCK",
+        "checkpoint_date": "2025-05-26",
+        "db_date": "2025-05-27",
+        "price": "100.00"
+      }
+    ],
+    "days_compared": 1260,
+    "days_with_nav_diff": 0,
+    "first_diff_day": null,
+    "last_diff_day": null,
+    "max_abs_diff_vnd": "0",
+    "nav_first_db": "3499996550.0000000000",
+    "nav_first_checkpoint": "3499996550"
+  },
+  "checkpoint_run_engine": {
+    "nav_close": "3564026833",
+    "twr": "0.018294384604464824401041195",
+    "mdd": "0.03259185057734694209926605630"
+  },
+  "compare_to_http": {
+    "http": {
+      "nav_close": "3564026833",
+      "twr_percent": "1.83",
+      "mdd_percent": "3.26"
+    },
+    "run_a_db_union": {
+      "nav_close_rounded_vnd": "3564026833",
+      "nav_diff_vnd": "0",
+      "twr_percent_2dp": "1.83",
+      "mdd_percent_2dp": "3.26",
+      "mdd_chain_percent_2dp": "3.26",
+      "twr_diff_percent_2dp": "0.00",
+      "mdd_diff_percent_2dp": "0.00"
+    }
+  },
+  "generated_at": "2026-12-06T13:49:45+00:00"
+}
