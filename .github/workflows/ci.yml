@@ -3,7 +3,7 @@ name: ci
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, tv2/v2-goi-c6]
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -295,7 +295,228 @@ jobs:
           docker compose -p iprm-v2ci -f compose.yaml -f compose.mail.yaml cp edge:/etc/nginx/tls/cert.pem "$trust_dir/demo.pem"
           SSL_CERT_FILE="$trust_dir/demo.pem" SSL_CERT_DIR="$trust_dir" \
             pwsh -NoProfile -File ./demo-flow-v2.ps1 -BaseUrl https://localhost:8443 -ProjectName iprm-v2ci
+      - name: Vòng 2 · sao lưu PostgreSQL và volume báo cáo (backup.sh)
+        working-directory: deploy
+        shell: bash
+        run: |
+          set -euo pipefail
+          sh backup.sh -p iprm-v2ci
+          test "$(ls backups/iprm_*.dump | wc -l)" -eq 1
+          test "$(ls backups/reports_*.tar | wc -l)" -eq 1
+          tarball="$(ls backups/reports_*.tar)"
+          # Ba nguồn phải khớp: tar (giải nén vào thư mục tạm), volume đang chạy, và file_sha256 trong DB.
+          # Không in nội dung dump hay tar; chỉ ghi danh sách "SHA-256  đường dẫn tương đối" vào RUNNER_TEMP.
+          tmp_x="$RUNNER_TEMP/tar-x"
+          rm -rf "$tmp_x"
+          mkdir -p "$tmp_x"
+          tar -C "$tmp_x" -xf "$tarball"
+          (cd "$tmp_x" && find . -type f | LC_ALL=C sort | xargs sha256sum) | sed 's|  \./|  |' | LC_ALL=C sort > "$RUNNER_TEMP/tar-truoc.txt"
+          docker compose -p iprm-v2ci -f compose.yaml run --rm --no-deps -T worker \
+            sh -c 'cd /data/reports && find . -type f | LC_ALL=C sort | xargs -r sha256sum' \
+            | sed 's|  \./|  |' | LC_ALL=C sort > "$RUNNER_TEMP/vol-truoc.txt"
+          docker compose -p iprm-v2ci -f compose.yaml exec -T postgres psql -U iprm -d iprm -At \
+            -c "select file_sha256 || '  ' || file_path from report_jobs where status = 'done' order by file_path" \
+            | LC_ALL=C sort > "$RUNNER_TEMP/db-truoc.txt"
+          test -s "$RUNNER_TEMP/vol-truoc.txt"
+          echo "Số tệp báo cáo trong volume: $(wc -l < "$RUNNER_TEMP/vol-truoc.txt")"
+          diff "$RUNNER_TEMP/tar-truoc.txt" "$RUNNER_TEMP/vol-truoc.txt"
+          diff "$RUNNER_TEMP/db-truoc.txt" "$RUNNER_TEMP/vol-truoc.txt"
+          echo "Tar khớp volume; file_sha256 trong DB khớp từng tệp."
+      - name: Vòng 2 · xóa tệp báo cáo trong volume (chuẩn bị khôi phục)
+        working-directory: deploy
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose -p iprm-v2ci -f compose.yaml run --rm --no-deps -T worker sh -c 'find /data/reports -mindepth 1 -delete'
+          left="$(docker compose -p iprm-v2ci -f compose.yaml run --rm --no-deps -T worker sh -c 'find /data/reports -type f | wc -l' | tr -d '[:space:]')"
+          echo "Tệp còn lại trong volume sau khi xóa: $left"
+          test "$left" -eq 0
+      - name: Vòng 2 · khôi phục theo README (PostgreSQL và volume báo cáo)
+        working-directory: deploy
+        shell: bash
+        run: |
+          set -euo pipefail
+          dump="$(ls backups/iprm_*.dump)"
+          tarball="$(ls backups/reports_*.tar)"
+          # Cùng lệnh với README.md mục "Sao lưu và khôi phục", thêm -p iprm-v2ci như README quy định cho project khác.
+          docker compose -p iprm-v2ci -f compose.yaml stop backend maintenance worker
+          docker compose -p iprm-v2ci -f compose.yaml exec -T postgres pg_restore -U iprm -d iprm --clean --if-exists < "$dump"
+          docker compose -p iprm-v2ci -f compose.yaml run --rm --no-deps -T worker sh -c 'find /data/reports -mindepth 1 -delete && tar -C /data/reports -xf -' < "$tarball"
+          docker compose -p iprm-v2ci -f compose.yaml start backend maintenance worker
+      - name: Vòng 2 · so SHA-256 sau khôi phục và tải báo cáo qua API
+        working-directory: deploy
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Mật khẩu demo của chủ tài khoản đã nằm trong demo-flow-v2.ps1; đọc từ đó, không lặp lại trong workflow.
+          OWNER_PASSWORD="$(sed -n 's/^\$password = "\(.*\)"\r\{0,1\}$/\1/p' demo-flow-v2.ps1)"
+          test -n "$OWNER_PASSWORD"
+          trust_dir="$(mktemp -d)"
+          trap 'rm -f "$trust_dir/demo.pem"; rmdir "$trust_dir"' EXIT
+          docker compose -p iprm-v2ci -f compose.yaml cp edge:/etc/nginx/tls/cert.pem "$trust_dir/demo.pem"
+          docker compose -p iprm-v2ci -f compose.yaml run --rm --no-deps -T worker sh -c 'cd /data/reports && find . -type f | LC_ALL=C sort | xargs -r sha256sum' \
+            | sed 's|  \./|  |' | LC_ALL=C sort > "$RUNNER_TEMP/vol-sau.txt"
+          docker compose -p iprm-v2ci -f compose.yaml exec -T postgres psql -U iprm -d iprm -At \
+            -c "select file_sha256 || '  ' || file_path from report_jobs where status = 'done' order by file_path" \
+            | LC_ALL=C sort > "$RUNNER_TEMP/db-sau.txt"
+          diff "$RUNNER_TEMP/vol-truoc.txt" "$RUNNER_TEMP/vol-sau.txt"
+          diff "$RUNNER_TEMP/db-truoc.txt" "$RUNNER_TEMP/db-sau.txt"
+          echo "SHA-256 sau khôi phục khớp trước khi xóa: $(wc -l < "$RUNNER_TEMP/vol-sau.txt") tệp báo cáo."
+          row="$(docker compose -p iprm-v2ci -f compose.yaml exec -T postgres psql -U iprm -d iprm -At -F "$(printf '\t')" \
+            -c "select r.portfolio_id, r.id, u.email, r.file_sha256 from report_jobs r join users u on u.id = r.created_by where r.status = 'done' order by r.created_at desc limit 1")"
+          IFS=$'\t' read -r PID JID OWNER_EMAIL EXPECT_SHA <<< "$row"
+          export PID JID OWNER_EMAIL EXPECT_SHA OWNER_PASSWORD
+          export TRUST_PEM="$trust_dir/demo.pem"
+          python3 - <<'PY'
+          import hashlib, http.cookiejar, json, os, ssl, sys, time
+          import urllib.error, urllib.request
+
+          base = "https://localhost:8443"
+          ctx = ssl.create_default_context(cafile=os.environ["TRUST_PEM"])
+          jar = http.cookiejar.CookieJar()
+          opener = urllib.request.build_opener(
+              urllib.request.HTTPCookieProcessor(jar), urllib.request.HTTPSHandler(context=ctx))
+
+          def call(method, path, body=None):
+              headers = {"Origin": base}
+              data = None
+              if body is not None:
+                  data = json.dumps(body).encode("utf-8")
+                  headers["Content-Type"] = "application/json; charset=utf-8"
+              req = urllib.request.Request(base + path, data=data, method=method, headers=headers)
+              try:
+                  with opener.open(req, timeout=60) as resp:
+                      return resp.status, resp.read()
+              except urllib.error.HTTPError as err:
+                  return err.code, err.read()
+
+          ready = False
+          for _ in range(60):
+              try:
+                  if call("GET", "/api/v1/health")[0] == 200:
+                      ready = True
+                      break
+              except OSError:
+                  pass
+              time.sleep(2)
+          if not ready:
+              sys.exit("backend chưa sẵn sàng sau khôi phục")
+
+          status, body = 0, b""
+          for _ in range(6):
+              status, body = call("POST", "/api/v1/auth/login",
+                                  {"email": os.environ["OWNER_EMAIL"], "password": os.environ["OWNER_PASSWORD"]})
+              if status != 429:
+                  break
+              time.sleep(20)
+          if status != 200:
+              sys.exit("đăng nhập thất bại, HTTP %d" % status)
+
+          status, data = call("GET", "/api/v1/portfolios/%s/reports/%s/file" % (os.environ["PID"], os.environ["JID"]))
+          if status != 200:
+              sys.exit("tải báo cáo qua API thất bại, HTTP %d" % status)
+          digest = hashlib.sha256(data).hexdigest()
+          if digest != os.environ["EXPECT_SHA"]:
+              sys.exit("SHA-256 tệp tải qua API không khớp file_sha256 trong DB")
+          print("Tải báo cáo qua API: HTTP 200, %d byte, SHA-256 khớp file_sha256 trong DB." % len(data))
+          PY
       - name: Vòng 2 · dừng stack
         if: always()
         working-directory: deploy
         run: docker compose -p iprm-v2ci -f compose.yaml -f compose.mail.yaml down -v
+
+  ps1-windows:
+    name: Windows PowerShell 5.1 · cú pháp deploy/**/*.ps1
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kiểm âm rồi phân tích cú pháp deploy/**/*.ps1
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          # Each file is parsed with Parser::ParseFile. Windows PowerShell 5.1 reads a file without a
+          # UTF-8 BOM as ANSI, so non-ASCII bytes without a BOM are reported as findings.
+          function Test-Ps1Syntax {
+              param([string]$Dir, [string]$Base)
+              $root = [System.IO.Path]::GetFullPath($Base).TrimEnd('\')
+              $findings = New-Object System.Collections.Generic.List[object]
+              $files = @(Get-ChildItem -LiteralPath $Dir -Filter '*.ps1' -File -Recurse)
+              $script:ScannedCount = $files.Count
+              foreach ($f in $files) {
+                  if (-not $f.FullName.StartsWith($root + '\', [StringComparison]::OrdinalIgnoreCase)) {
+                      throw "Path $($f.FullName) is not under $root"
+                  }
+                  $rel = $f.FullName.Substring($root.Length + 1).Replace('\', '/')
+                  $bytes = [System.IO.File]::ReadAllBytes($f.FullName)
+                  $hasBom = ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)
+                  $nonAscii = $false
+                  foreach ($b in $bytes) { if ($b -ge 0x80) { $nonAscii = $true; break } }
+                  if ($nonAscii -and -not $hasBom) {
+                      $findings.Add([pscustomobject]@{ File = $rel; Line = 1; Message = 'non-ASCII bytes without UTF-8 BOM (PowerShell 5.1 reads this file as ANSI)' })
+                  }
+                  $tokens = $null
+                  $errors = $null
+                  [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tokens, [ref]$errors)
+                  foreach ($e in @($errors)) {
+                      $findings.Add([pscustomobject]@{ File = $rel; Line = $e.Extent.StartLineNumber; Message = $e.Message })
+                  }
+              }
+              return $findings.ToArray()
+          }
+
+          # Negative control: a broken file and a BOM-less file with non-ASCII text must both be reported.
+          $neg = Join-Path $env:RUNNER_TEMP 'ps1-negative'
+          if (Test-Path -LiteralPath $neg) { Remove-Item -LiteralPath $neg -Recurse -Force }
+          New-Item -ItemType Directory -Path $neg | Out-Null
+          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+          [System.IO.File]::WriteAllText((Join-Path $neg 'broken.ps1'), "if (`$x) {`r`n", $utf8NoBom)
+          [System.IO.File]::WriteAllText((Join-Path $neg 'nobom.ps1'), ("Write-Output '" + [char]0x0111 + "a'") + "`r`n", $utf8NoBom)
+          $negFindings = @(Test-Ps1Syntax -Dir $neg -Base $neg)
+          if (@($negFindings | Where-Object { $_.File -eq 'broken.ps1' }).Count -eq 0) { throw 'Negative control failed: broken.ps1 was not reported.' }
+          if (@($negFindings | Where-Object { $_.File -eq 'nobom.ps1' -and $_.Message -match 'BOM' }).Count -eq 0) { throw 'Negative control failed: nobom.ps1 was not reported.' }
+          Write-Output 'Negative control OK: syntax error and missing BOM were both reported.'
+
+          $findings = @(Test-Ps1Syntax -Dir (Join-Path $env:GITHUB_WORKSPACE 'deploy') -Base $env:GITHUB_WORKSPACE)
+          Write-Output ("Scanned {0} .ps1 file(s) under deploy/" -f $script:ScannedCount)
+          if ($script:ScannedCount -lt 1) { throw 'No .ps1 files found under deploy/.' }
+          foreach ($x in $findings) {
+              Write-Output ("{0}:{1}: {2}" -f $x.File, $x.Line, $x.Message)
+              Write-Output ("::error file={0},line={1}::{2}" -f $x.File, $x.Line, $x.Message)
+          }
+          $count = @($findings).Count
+          if ($count -gt 0) { throw ("{0} problem(s) in deploy/**/*.ps1" -f $count) }
+          Write-Output 'All deploy/**/*.ps1 files parse under Windows PowerShell 5.1.'
+
+  goi-nop:
+    name: Gói nộp · make-package.sh và SHA256SUMS
+    runs-on: ubuntu-latest
+    needs: [backend, frontend, fx0-demo-flow, demo-v2, ps1-windows]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tạo gói từ commit, kiểm ZIP và SHA256SUMS
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha="$(git rev-parse HEAD)"
+          pref="iprm-submission-${sha:0:7}"
+          out="$RUNNER_TEMP/ban-nop"
+          out2="$RUNNER_TEMP/ban-nop-lan2"
+          sh deploy/make-package.sh -o "$out" HEAD
+          sh deploy/make-package.sh -o "$out2" HEAD
+          for f in "$pref.zip" MANIFEST.txt SHA256SUMS; do test -s "$out/$f"; done
+          python3 - "$out/$pref.zip" "$pref" <<'PY'
+          import sys, zipfile
+          path, pref = sys.argv[1], sys.argv[2]
+          with zipfile.ZipFile(path) as zf:
+              assert zf.testzip() is None, "ZIP hỏng"
+              names = zf.namelist()
+              assert pref + "/VERSION" in names, "thiếu VERSION trong gói"
+              print("VERSION:", zf.read(pref + "/VERSION").decode("utf-8").strip())
+              print("Số mục trong ZIP:", len(names))
+          PY
+          grep -qx 'VERSION' "$out/MANIFEST.txt"
+          (cd "$out" && sha256sum -c SHA256SUMS)
+          cmp "$out/SHA256SUMS" "$out2/SHA256SUMS"
+          cmp "$out/$pref.zip" "$out2/$pref.zip"
+          echo "Hai lần tạo cùng commit cho cùng SHA-256."
