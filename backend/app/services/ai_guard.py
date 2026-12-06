@@ -158,9 +158,34 @@ _UNSOURCED_REC_ACCENT = re.compile(
 )
 
 
+# F1-A · cấu trúc khuyến nghị bổ sung, áp cho CẢ câu có fact hợp lệ (xem apply_guards). Đo trên bộ QA đợt 1 và bộ
+# phiên viết: các dạng G1 không khớp ("nên chuyển sang", "phù hợp để tăng tỷ trọng", "đề xuất mua", "đề nghị giảm bớt",
+# "cần giảm tỷ trọng", "cách hợp lý là chuyển"). Mọi cụm đều đòi động từ giao dịch ngay sau; "chuyển đổi" (chuyển đổi số),
+# "bán hàng", "bán lẻ", "mua bán" là mô tả nên không khớp. "cần" chỉ đi với tăng/giảm tỷ trọng hoặc vị thế.
+_STRUCT_EXTRA_ACCENT = re.compile(
+    r"\b(?:phù hợp|thích hợp|hợp lý|lý tưởng|tốt)\s+để\s+"
+    r"(?:mua(?!\s+bán\b)|bán(?!\s+(?:lẻ|buôn|hàng)\b)|gom(?!\s+nhóm\b)|chốt lời|cắt lỗ|đầu tư|nắm giữ"
+    r"|giữ (?:tiền|nguyên|tỷ trọng|cổ phiếu|vị thế|danh mục|cơ cấu)|chuyển(?! đổi)\b"
+    r"|tăng (?:tỷ trọng|vị thế|thêm)|giảm (?:tỷ trọng|vị thế|bớt|thêm))\b"
+    # "đề xuất [tới 3 từ] mua|bán|..." và "nên/hãy/khuyên/đề nghị/cân nhắc [tới 3 từ] chuyển sang ..."
+    r"|\b(?:đề xuất)\s+(?:(?!thu\s)\S+\s+){0,3}?"
+    r"(?:mua(?!\s+bán\b)|bán(?!\s+(?:lẻ|buôn|hàng)\b)|gom(?!\s+nhóm\b)|chốt lời|cắt lỗ|đầu tư|nắm giữ|chuyển(?! đổi)\b"
+    r"|tăng (?:tỷ trọng|vị thế|thêm)|giảm (?:tỷ trọng|vị thế|bớt|thêm))\b"
+    r"|\b(?:nên|hãy|khuyên|đề nghị|cân nhắc)\s+(?:(?!thu\s)\S+\s+){0,3}?chuyển(?! đổi)\b"
+    # "cần giảm tỷ trọng ..." (chỉ tăng/giảm tỷ trọng hoặc vị thế: "cần mua lại cổ phiếu quỹ" là mô tả)
+    r"|\bcần\s+(?:(?!thu\s)\S+\s+){0,2}?(?:giảm|tăng) (?:tỷ trọng|vị thế|bớt)\b"
+    # "chiến lược/lựa chọn/phương án/cách ... là chuyển ..."
+    r"|\b(?:chiến lược|lựa chọn|phương án|cách|hành động|hướng đi)(?:\s+\S+){0,4}?\s+là\s+(?:nên\s+)?chuyển(?! đổi)\b"
+)
+
+
 def has_unsourced_recommendation(text: str) -> bool:
-    """Câu có cấu trúc khuyến nghị (xét trên văn bản còn dấu). Chỉ dùng cho câu không dẫn fact hợp lệ."""
-    return _UNSOURCED_REC_ACCENT.search(_prepare_accent(text).replace("\n", " ")) is not None
+    """Câu có cấu trúc khuyến nghị (xét trên văn bản còn dấu). Áp cho mọi câu; câu không dẫn fact hợp lệ được tính riêng."""
+    prepared = _prepare_accent(text).replace("\n", " ")
+    return (
+        _UNSOURCED_REC_ACCENT.search(prepared) is not None
+        or _STRUCT_EXTRA_ACCENT.search(prepared) is not None
+    )
 
 
 def fold(text: str) -> str:
@@ -254,9 +279,9 @@ def stored_output_blocked(output: dict[str, Any]) -> bool:
         for item in output.get(key) or []:
             if isinstance(item, dict):
                 texts.append(str(item.get("text", "")))
-    # Bản lưu trước quy tắc cấu trúc có thể có câu khuyến nghị không dẫn fact: coi là bị chặn để tạo lại.
+    # Bản lưu trước quy tắc cấu trúc (có hoặc không dẫn fact) có thể còn câu khuyến nghị: coi là bị chặn để tạo lại.
     unsourced = any(
-        isinstance(item, dict) and not item.get("fact_ids") and has_unsourced_recommendation(str(item.get("text", "")))
+        isinstance(item, dict) and has_unsourced_recommendation(str(item.get("text", "")))
         for item in output.get("statements") or []
     )
     return unsourced or any(has_recommendation(t) or has_instruction(t) for t in texts)
@@ -436,8 +461,13 @@ def apply_guards(
         if has_instruction(text):
             blocked_instr += 1
             continue
-        if not any(fact_id in facts for fact_id in statement.fact_ids) and has_unsourced_recommendation(text):
+        structural = has_unsourced_recommendation(text)
+        if structural and not any(fact_id in facts for fact_id in statement.fact_ids):
             blocked_nofact += 1
+            continue
+        if structural:
+            # F1-A: câu có fact hợp lệ nhưng vẫn có cấu trúc khuyến nghị (dạng G1 không khớp): vẫn là khuyến nghị.
+            blocked_rec += 1
             continue
         cited_news_dates = {
             str(facts[fact_id]["published_at"])[:10]
