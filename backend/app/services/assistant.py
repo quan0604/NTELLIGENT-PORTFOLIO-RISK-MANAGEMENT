@@ -90,6 +90,8 @@ class ProviderResult:
 
 class Provider(Protocol):
     model: str
+    # True: nhận payload đã bỏ tên mã (mặc định khi thiếu thuộc tính). Chỉ stub nội bộ nhận payload đầy đủ.
+    redact_identifiers: bool
 
     def generate(self, payload: dict[str, Any], *, note: str | None) -> ProviderResult: ...
 
@@ -98,6 +100,8 @@ class StubProvider:
     """Nhà cung cấp giả lập, tất định: viết một câu cho mỗi fact theo mẫu. Không gọi mạng."""
 
     model = "stub"
+    # Stub không gửi dữ liệu ra ngoài nên nhận đúng payload nội bộ (FX-8 và nhãn mã của stub không đổi).
+    redact_identifiers = False
 
     def generate(self, payload: dict[str, Any], *, note: str | None) -> ProviderResult:
         statements: list[dict[str, Any]] = []
@@ -131,6 +135,9 @@ class AnthropicProvider:
 
     `client` cho phép tiêm đối tượng SDK (kiểm thử bằng transport giả); không truyền thì tạo `anthropic.Anthropic`.
     """
+
+    # Nhà cung cấp ngoài: payload không có tên mã (xem FactsPack.provider_payload).
+    redact_identifiers = True
 
     def __init__(self, *, api_key: str, model: str, client: Any | None = None) -> None:
         self._api_key = api_key
@@ -192,6 +199,21 @@ class FactsPack:
     base_currency: str = "USD"
     period: str = "ALL"
     holdings_symbols: list[str] = field(default_factory=list)
+    # Tổng hợp theo loại tài sản (không có tên mã): [{"asset_type", "positions", "weight"}]. Chỉ đi vào payload nhà cung cấp.
+    asset_groups: list[dict[str, Any]] = field(default_factory=list)
+
+    def provider_payload(self) -> dict[str, Any]:
+        """Payload gửi nhà cung cấp thật: bỏ mọi trường mang tên mã (label, symbol, detail, holdings_symbols).
+
+        Id fact giữ nguyên để model dẫn fact_ids đúng. Payload nội bộ (`payload`) không đổi, nên băm và stub không đổi.
+        """
+        payload = self.payload()
+        payload.pop("holdings_symbols", None)
+        payload["facts"] = [
+            {key: value for key, value in fact.items() if key not in _IDENTIFIER_KEYS} for fact in payload["facts"]
+        ]
+        payload["asset_groups"] = list(self.asset_groups)
+        return payload
 
     def payload(self) -> dict[str, Any]:
         return {
@@ -215,6 +237,27 @@ class FactsPack:
             ensure_ascii=False,
         )
         return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+# Khóa của fact mang tên mã hoặc chi tiết theo mã: không đi vào payload nhà cung cấp thật.
+_IDENTIFIER_KEYS = frozenset({"label", "symbol", "detail"})
+
+
+def asset_groups(items: list[dict[str, Any]], asset_types: dict[str, str]) -> list[dict[str, Any]]:
+    """Tổng hợp tỷ trọng theo loại tài sản. Không có tên mã trong kết quả; mã không có loại vào nhóm "khac"."""
+    totals: dict[str, list[Any]] = {}
+    for item in items:
+        value = item.get("weight", {}).get("value")
+        if value is None:
+            continue
+        kind = asset_types.get(item.get("label", ""), "khac")
+        entry = totals.setdefault(kind, [0, Decimal(0)])
+        entry[0] += 1
+        entry[1] += Decimal(str(value))
+    return [
+        {"asset_type": kind, "positions": count, "weight": str(weight.quantize(Decimal("0.01"), ROUND_HALF_UP))}
+        for kind, (count, weight) in sorted(totals.items())
+    ]
 
 
 def build_pack(db: Session, portfolio: Portfolio, as_of: date, period: str | None, now: datetime) -> FactsPack:
@@ -271,6 +314,10 @@ def build_pack(db: Session, portfolio: Portfolio, as_of: date, period: str | Non
     add("positions_count", str(len(items)), "vị thế")
     holdings = items[:MAX_HOLDINGS_SYMBOLS]
     pack.holdings_symbols = list(dict.fromkeys(item["label"] for item in holdings))
+    # Loại tài sản theo mã, chỉ để tổng hợp cho nhà cung cấp thật (toàn bộ vị thế, không chỉ 30 mã đầu).
+    labels = list(dict.fromkeys(item["label"] for item in items))
+    asset_types = dict(db.execute(select(Asset.symbol, Asset.asset_type).where(Asset.symbol.in_(labels))).all())
+    pack.asset_groups = asset_groups(items, asset_types)
     for index, item in enumerate(holdings):
         add(f"alloc_{index}_weight", item["weight"]["value"], "%", label=item["label"],
             status=alloc.get("data_status"), reason=alloc.get("data_reason"))
@@ -354,8 +401,10 @@ def _attempt(
     provider: Provider, pack: FactsPack, *, note: str | None
 ) -> tuple[ai_guard.ProviderOutput, ai_guard.GuardReport, ProviderResult] | None:
     """Một lượt gọi model và kiểm tra. None khi không đạt (để thử lại hoặc 422)."""
+    # Mặc định là nhà cung cấp ngoài (không khai báo thì vẫn bỏ tên mã); chỉ stub nội bộ được nhận payload đầy đủ.
+    body = pack.payload() if getattr(provider, "redact_identifiers", True) is False else pack.provider_payload()
     try:
-        result = provider.generate(pack.payload(), note=note)
+        result = provider.generate(body, note=note)
     except ProviderError:
         raise ApiError(503, "ai_unavailable", "Dịch vụ AI tạm thời không sẵn sàng.") from None
     if result.stop_reason == "refusal":
@@ -419,6 +468,7 @@ def summarize(
         report.blocked_recommendation > 0
         or report.blocked_unsourced > 0
         or report.blocked_instruction > 0
+        or report.blocked_no_fact > 0
         or gaps_dropped
     )
     output = {

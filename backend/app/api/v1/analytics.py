@@ -44,6 +44,15 @@ CalendarQuery = Annotated[
     Query(description="union (mặc định): hợp các phiên của sàn đang nắm. primary: chỉ phiên của sàn chính, cần primary_exchange."),
     WithJsonSchema({"type": "string", "enum": ["union", "primary"], "default": "union"}),
 ]
+CALENDAR_VALUES = ("union", "primary")
+
+
+def _check_calendar_v1(calendar: str | None) -> None:
+    """Đường v1 không dùng lịch, nhưng giá trị lạ vẫn phải 422 như đường v2 (hợp đồng chỉ cho union, primary)."""
+    if calendar is not None and calendar not in CALENDAR_VALUES:
+        raise analytics_service._invalid_choice("calendar", "Lịch phải là union hoặc primary.")
+
+
 PrimaryExchangeQuery = Annotated[
     str | None,
     Query(description="MIC sàn chính, ví dụ XSTC. Bắt buộc khi calendar=primary (422 primary_exchange_required nếu thiếu)."),
@@ -72,6 +81,7 @@ def get_valuation(
                 db, portfolio=portfolio, as_of=as_of, now=now, calendar=calendar, primary_exchange=primary_exchange
             ).model_dump(mode="json")
         )
+    _check_calendar_v1(calendar)
     return analytics_service.valuation(db, portfolio=portfolio, as_of=as_of, now=now)
 
 
@@ -102,6 +112,7 @@ def get_performance(
                 primary_exchange=primary_exchange,
             ).model_dump(mode="json")
         )
+    _check_calendar_v1(calendar)
     return analytics_service.performance(db, portfolio=portfolio, period=period, as_of=as_of, now=now)
 
 
@@ -115,7 +126,7 @@ def get_allocation(
     portfolio: OwnedPortfolio,
     db: DbSession,
     now: Now,
-    dimension: Annotated[str, Query(description="symbol, asset_type hoặc sector.")],
+    dimension: Annotated[str, Query(description="symbol, asset_type, sector, exchange (MIC sàn) hoặc currency (tiền niêm yết).")],
     as_of: AsOfQuery = None,
 ):
     if analytics_v2.uses_v2_read(db, portfolio):
