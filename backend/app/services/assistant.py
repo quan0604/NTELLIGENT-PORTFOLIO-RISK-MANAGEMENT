@@ -487,6 +487,8 @@ def summarize(
         or report.blocked_unsourced > 0
         or report.blocked_instruction > 0
         or report.blocked_no_fact > 0
+        or report.blocked_intent > 0
+        or report.blocked_intent_uncertain > 0
         or gaps_dropped
     )
     output = {
