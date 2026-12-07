@@ -128,3 +128,29 @@ dùng `IPRM_API_SUBNET=10.99.0.0/24`; không thay đổi tệp compose. Stack đ
 - QA_TESTER chạy trên head nhánh (`git rev-parse HEAD`); mã nguồn cần kiểm là `ee29feb` trở lên, chỉ khác
   tài liệu ở commit sau.
 
+
+## 7. Sửa F4 theo QA lượt 1–2
+
+- Nguyên nhân: sau đăng xuất, hash và `?p=` của tài khoản A còn nguyên; `SignedInShell` của tài khoản B
+  khởi tạo `chosenId` từ hash cũ nên B thừa hưởng tuyến `#/ho-so-rui-ro?p=<X>` của A.
+- Sửa trong `frontend/src/v2/App.tsx`:
+  - `resetToDefaultRoute()` dùng `history.replaceState` đưa hash về `#/khung`, bỏ `?p=`.
+  - Gọi sau khi `session.signOut()` thành công, khi `userId` đổi từ tài khoản này sang tài khoản khác, và khi
+    đăng nhập mới; tải lại trong cùng phiên admin không đi qua các nhánh này nên vẫn giữ `#/quan-tri`.
+- Ca hồi quy mới trong `frontend/e2e/v2-truy-cap-l6.e2e.ts` (F4): A chọn danh mục X, mở
+  `#/ho-so-rui-ro?p=X`, đăng xuất; B đăng nhập trong cùng trình duyệt. Kiểm: URL không còn X và `p=`,
+  B về "Khung và trạng thái dùng chung", ô chọn là danh mục Y của B, không chứa tên X, và không có request
+  nào chạm X sau khi B đăng nhập.
+
+Bằng chứng đỏ → xanh trên stack HTTPS `VITE_UI_V2=true`, `IPRM_E2E_V2=on`:
+
+| Lượt | Head | Lệnh | Kết quả |
+| --- | --- | --- | --- |
+| Đỏ (trước sửa) | `fad04a9688aa1fe65609f6a42984a359573231bd` | `npx playwright test e2e/v2-truy-cap-l6.e2e.ts -g "F4"` | **1 FAIL** tại assertion URL: B vẫn ở `#/ho-so-rui-ro?p=<X>` |
+| Xanh (sau sửa) | `955e7d6c6cba58a19f93f74fce2f0ade27257048` | `npx playwright test e2e/v2-truy-cap-l6.e2e.ts` | **3/3 PASS**: admin reload `#/quan-tri`, người dùng thường bị chặn, F4 |
+| Hồi quy L3 | `955e7d6…` | `npx playwright test e2e/v2-danh-muc-giu-lua-chon.e2e.ts` | **4/4 PASS** |
+
+Cổng tĩnh trên head sửa: `npm test` **206/206 PASS** (19 tệp), `npm run build` exit 0, `npm run build:v2`
+exit 0, `npm run check:offline` 0 URL ngoài, `npm run test:e2e:typecheck` exit 0.
+
+Head mã nguồn: `955e7d6c6cba58a19f93f74fce2f0ade27257048`; commit cập nhật tài liệu này nằm ngay sau đó.
