@@ -1,67 +1,110 @@
-# TV1-B3 · WIP — chưa sẵn sàng QA
+# TV1-B3 · T33 / G-UI4 — bàn giao QA
 
-- Nền `origin/main`: `f0fc70e9972fc8955db34ed23c06124f2649a79d`; head xem bằng `git rev-parse HEAD` và trên PR #84. Thay đổi vẫn là WIP.
-- Đã bổ sung các tuyến nhóm, lệnh giấy, cảnh báo và chuông. Chưa kết luận FX-6/FX-7 hay cho phép merge.
-- Stack riêng `iprm-tv1-b3`: HTTPS 29443, `VITE_UI_V2=true`, seed bằng `deploy/demo-seed.ps1`. Stack riêng `iprm-tv1-b3-v1`: HTTPS 29543, v2 tắt. Không lưu mật khẩu, cookie hay CSRF trong hồ sơ.
+**Trạng thái:** FX-6 và FX-7 có bằng chứng trên stack thật; hồi quy v1/v2 sạch trên head cuối; cổng frontend và CI của head kế thừa đều đạt. PR #84 giữ Draft/WIP. Leader quyết định tích hợp.
 
-## Bằng chứng đã có
+## 1. Mốc mã nguồn
 
-`frontend/e2e/v2-b3-paper.e2e.ts` chạy API thật: **1 PASS / 0 FAIL / 0 SKIP**, hai tài khoản. Đây chưa phải toàn bộ FX-6.
+| Mục | Giá trị |
+|---|---|
+| Nền `origin/main` | `f0fc70e9972fc8955db34ed23c06124f2649a79d` (đã có B2/T30) |
+| Head mã kiểm thử | `aa635f42894c5768f67f326274c8b1b323900bd4` |
+| Tree | `34076df8b252dd112a89d8bf0ee1adab3182b61a` |
+| Nhánh / PR | `tv1/g-ui4-giay-canh-bao` · #84 |
+| CI head kế thừa `8580715` | Run [47848416563](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/47848416563): 6/6 job success, gồm FX-0 67/67 |
 
-| Kỳ vọng | API thực tế | UI thực tế |
+Commit bàn giao chỉ sửa `frontend/**` và `docs/tv1/**`; backend, deploy và v1 `App.tsx` không đổi.
+
+## 2. Stack và cách tái hiện
+
+- **v2:** project `iprm-tv1-b3`, HTTPS `https://localhost:29443`, `VITE_UI_V2=true`, image `iprm-tv1-b3-{backend,frontend,edge}:local` dựng từ head.
+- **v1:** project `iprm-tv1-b3-v1clean`, HTTPS `https://localhost:29743`, `VITE_UI_V2=false`, database giữ fixture T17 (AAPL 104 cho 20–23/10, `max(session_date)=2026-10-23`). Image frontend v1 dựng lại từ head.
+- Seed v2: `seed-markets`, `seed-assets` (asset_catalog), `import-prices` (price_history_demo), `create-admin`, `seed-demo-v2`.
+- Biến chạy Playwright: `IPRM_E2E_BASE_URL`, `IPRM_E2E_V2=on` (v2), `IPRM_E2E_PROVISION_VIA=host`, `IPRM_E2E_COMPOSE_PROJECT`, `IPRM_E2E_COMPOSE_FILE=deploy/compose.yaml`, `IPRM_E2E_ADMIN_EMAIL/PASSWORD`.
+- **Tách fixture:** FX-6/FX-7 chạy trên database B3, **không** dùng chung database hồi quy. Trước mỗi lượt hồi quy, database được dựng lại (`down -v`, `up`, seed). Lượt đầu chạy lẫn đã làm nhiễu fixture B1 (NAV lệch); tách database thì 32/32 v2 đạt.
+
+### Điều khiển đồng hồ (chỉ môi trường kiểm thử)
+
+`create_order` dùng giờ thật của máy chủ, nên spec FX-6 đặt lệnh qua UI/API thật rồi chỉnh `paper_orders.order_date/order_time` về mốc fixture bằng SQL, sau đó chạy worker thật `match-paper-orders --as-of 2026-11-13`. Không sửa mã ứng dụng. Dịch vụ worker nền được dừng để kiểm soát thời điểm; lệnh một lượt chạy đúng module `app.worker` trong container backend (cùng biến môi trường, cùng `DATABASE_URL`).
+
+- Spec FX-6: `frontend/e2e/v2-b3-fx6.e2e.ts` (helper `frontend/e2e/v2-b3-stack.ts`).
+- Spec FX-7: `frontend/e2e/v2-b3-fx7.e2e.ts`.
+- Worker FX-7: `python -m app.worker --once --job evaluate-alerts --as-of <D> --observations /tmp/fx7_observations.json`, tệp quan sát ánh xạ id quy tắc thật.
+
+## 3. FX-6 · Giao dịch giấy ba tài khoản và bảng xếp hạng
+
+Fixture `docs/tv3/v2/fixtures/fx6_paper.json`, đáp án `answers_v2.json` (`cases.FX-6`). Ngày chốt **2026-11-13**; phiên dữ liệu 02–13/11/2026; ABC/XSTC, lô 100, phí 0,15%/chiều, thuế bán 0,1%.
+
+| Kỳ vọng (fixture) | API thực tế | UI thực tế |
 |---|---|---|
-| Chủ tạo nhóm và nhận mã | 201, có `id`, `portfolio_id`, `join_code` | Tạo nhóm và hiện mã |
-| Người ngoài không xem bảng | GET leaderboard 404 trước khi tham gia | Chưa kiểm trực tiếp màn 404 |
-| Tham gia, lặp lại cùng nhóm | 200, cùng `id` nhóm và `portfolio_id` của thành viên, khác của chủ; join lại trả cùng portfolio | Form tham gia và mở lệnh giấy |
-| Lệnh sai lô 150 không tạo giao dịch | POST 201, `rejected`, `invalid_lot_size`, số lượng 150, `transaction_id=null` | Hiện bị từ chối và mã lý do |
+| A tạo nhóm | POST 201, `id`, `portfolio_id`, `join_code` | Hiện tên nhóm và mã mời |
+| Người ngoài xem bảng | GET leaderboard 404 `not_found` | Thu hồi thành viên phía máy chủ: UI nhận 404 và hiện “Không tìm thấy nhóm.” |
+| B, C tham gia; tham gia lặp khi có nhiều danh mục | 200, cùng `id` nhóm, `portfolio_id` riêng của người gọi; join lặp trả cùng portfolio giấy | Mở “danh mục mô phỏng” đúng, không mở danh mục thật mới |
+| A1 mua 100 @ 10.000 (02/11) | filled, phiên 02/11, giá 10.000, phí 1.500, thuế 0 | “Đã khớp”, phiên/giá hiển thị |
+| A2 mua 200.000 (05/11) | matched → rejected `insufficient_cash`, không giao dịch | Hiện “Không đủ tiền (insufficient_cash)” |
+| A3 bán 100 @ 10.400 (06/11) | filled, phí 1.560, thuế 1.040 | “Đã khớp” |
+| A4 mua 100 15:01 (09/11) | filled phiên 10/11, giá 10.600, phí 1.590 | “Đã khớp” |
+| B1 mua 200 @ 10.100 (03/11) | filled, phí 3.030 | “Đã khớp” |
+| B2 mua 150 (04/11) | 201 rejected `invalid_lot_size`, `transaction_id=null` | Hiện lý do cạnh lệnh |
+| B3 bán 100 @ 10.600 (10/11) | filled, phí 1.590, thuế 1.060 | “Đã khớp” |
+| B4 bán 100 @ 10.900 (13/11) | filled, phí 1.635, thuế 1.090 | “Đã khớp” |
+| C1–C4 | filled: 04/11 @10.200 (1.530); 10/11 @10.600 (1.590); 11/11 @10.700 (1.605/1.070); 13/11 @10.900 (1.635/1.090) | “Đã khớp” |
+| Sổ trước/sau | 0/0/0 → **3/3/4** dòng `source='paper'`; mỗi lệnh khớp đúng một giao dịch; lệnh bị từ chối không thêm dòng | — |
+| Chạy lại cùng `as_of` | Không thêm giao dịch (3/3/4 giữ nguyên) | — |
+| Xếp hạng @ 13/11 | B 0,12% / C 0,07% / A 0,07%; MDD 0,00%; giao dịch 3/4/3; hạng 1/2/3 | Bảng Hạng–Tên–TWR–MDD–Giao dịch, **không** có cột nắm giữ/NAV |
 
-Chưa đối chiếu độc lập bảng giao dịch ghi sổ, trường hợp nhiều danh mục, khớp lệnh, ngày/giá, TWR và thứ hạng. Chưa có dữ liệu ba tài khoản FX-6.
+Bằng chứng DB chi tiết (id nhóm, ba danh mục, từng lệnh, phí/thuế) ở `C:/tmp/b3/b3-evidence.json` trên máy chạy; không chứa mật khẩu/cookie/CSRF/email.
 
-| FX-7 kỳ vọng | API | UI |
+Ba ca biên cutoff (14:44 / 14:45 / 14:46) đã có trong `backend/tests/test_paper_fx6_pg.py` và `hand-calculations.md`; lượt này **không** chạy lại ba ca đó trên UI.
+
+## 4. FX-7 · Cảnh báo và chuông thông báo
+
+Fixture `fx7_alerts.json`, đáp án `answers_v2.json` (`cases.FX-7`). 15 quy tắc ánh xạ id thật; `sync_failed` do tài khoản admin sở hữu (API chỉ cho admin đặt). Ba lượt worker lịch sử 02–04/11/2026.
+
+| Kỳ vọng (đáp án) | API thực tế | UI thực tế |
 |---|---|---|
-| Ngưỡng bằng/dưới/trên, lịch sử, chống trùng, thông báo và đánh dấu đã đọc | Chưa chạy | Chưa kiểm |
+| D1: 8 kích hoạt, 1 chặn trùng | `fired=8`, `suppressed=1` (`duplicate_dedupe_key`) | — |
+| D2: 0 kích hoạt, 1 chặn cooldown | `fired=0`, `suppressed=1` (`cooldown`); 19,00 không kích hoạt | — |
+| D3: 1 kích hoạt | `fired=1` | — |
+| Tổng sự kiện | 9 `dedupe_key` duy nhất: W-OVER 02/11 & 04/11, DD-EQ, DD-OVER, P-EQ, P-OVER, M-YES, S-PART, S-FAIL 02/11; M-YES/S-FAIL `email_failed`, còn lại `sent`/`in_app` | — |
+| Lịch sử W-OVER | `/alert-rules/{id}/events`: 2 dòng (02/11, 04/11) | “Lịch sử” hiện **Phiên 2026-11-02** và **Phiên 2026-11-04**; sự kiện bị chặn không lưu nên không hiện |
+| Thông báo | `/notifications`: 9 chưa đọc | Chuông “9 chưa đọc”, mở thấy 9 mục; đánh dấu 1 → **8**; tải lại vẫn 8 |
+| Chạy lại ba phiên | Không thêm sự kiện/thông báo | Số chưa đọc giữ 8 |
 
-FX-6 theo hồ sơ T39 cần giá tham chiếu ABC/XSTC 10.000 cho phiên trước 02/11/2026 (bộ đo dùng các ngày 20/10–01/11). Chưa nạp vào stack B3, chưa chọn ngày chốt FX-6 để đối chiếu.
+### Endpoint admin (ngày backend hiện tại)
 
-## Kiểm tra đã chạy
+- `POST /admin/alerts/evaluate` bằng tài khoản admin → **202**; `as_of=2026-12-07`; tài khoản D (2 quy tắc `price_change` ngưỡng 1 trên ABC, giá 04/12=10.000 → 07/12=10.200, +2,00%) nhận **2** thông báo.
+- UI D: chuông “2 chưa đọc”; đánh dấu 1 → “1 chưa đọc”; `/notifications` `unread_count=1`.
 
-- `npm ci`, `npm test`: 315/315 test hiện có; build v1, build v2, `check:offline`, `test:e2e:typecheck` đạt. Không có test thành phần chuyên biệt cho các trang B3.
-- `playwright test --list`: trước khi thêm ca B3 là 14 v1, 32 v2. Sau đó thêm một ca B3.
-- Hồi quy v2 thực tế: **31 PASS / 1 FAIL / 0 SKIP**. Theo spec: B1 FX 4/4, B1 đa tiền 3/3, giữ lựa chọn 5/5, giao dịch L4 4/4, rủi ro L5 8/8, sao kê B2 5/5, truy cập L6 2/3. Ca F4 thất bại ở đăng nhập B sau timeout; một ca B3 khác chạy đồng thời bị HTTP 429, chưa xác định chắc nguyên nhân ca F4. Cần chạy lại tuần tự.
-- Hồi quy v1 trên database riêng: **13 PASS / 1 FAIL / 0 SKIP**. `access` 2/2, `portfolio` 3/4, `risk` 8/8. Ca T17 dashboard kỳ vọng NAV `1018.00` ngày `2026-10-23`, API trả `null`; seed đã chạy cả dữ liệu v2, cần dựng lại database v1 chỉ seed phù hợp và điều tra.
-- Lượt v2 đầu cấu hình sai `IPRM_E2E_PROVISION_VIA` và email test không hợp lệ: 7 PASS / 9 FAIL / 16 không chạy. Lượt sau dùng `host` và email hợp lệ như kết quả 31/32 ở trên. Hai stack có database riêng nhưng seed v1 vẫn nạp bộ v2, nên chưa đáp ứng hoàn toàn yêu cầu tách fixture.
+### Đổi tài khoản A → B với phản hồi tới muộn
 
-## Việc còn lại
+A có 1 chưa đọc; giữ phản hồi GET `/notifications` **thật** của A ở lớp trình duyệt, đăng xuất A, đăng nhập B (0 thông báo), rồi thả phản hồi A. UI B vẫn “0 chưa đọc” và mở chuông thấy “Chưa có thông báo.” **Mức kiểm:** UI + API thật, độ trễ được tiêm ở lớp mạng trình duyệt (không phải kiểm race phía máy chủ).
 
-- Hoàn thiện ước tính phí/thuế và phiên dự kiến dựa trên dữ liệu hợp lệ; kiểm lỗi theo trường và trạng thái pending → filled/rejected. Các trang chưa được QA về giao diện hay khả năng truy cập.
-- Bổ sung test chuông tải/rỗng/lỗi, bàn phím, đánh dấu đã đọc, phản hồi trễ và đổi tài khoản; chạy FX-7 thật bằng admin.
-- Chạy FX-6 đầy đủ với ba tài khoản, giá tham chiếu T39, so sánh fixture, xác nhận không sinh giao dịch, ngoài nhóm 404 và join lặp khi có nhiều danh mục.
-- `GET /api/v1/paper-groups` chưa có trong OpenAPI tại nền trên. Tái hiện: tạo/tham gia nhóm, tải lại trang: mất cặp nhóm–danh mục trong bộ nhớ UI; tham gia lại bằng mã để phục hồi. Cần API liệt kê nhóm với ít nhất `id`, `name`, `portfolio_id` của người gọi và khả năng truy cập/mã mời phù hợp. Chưa có response thực tế của endpoint này.
-- Chạy lại toàn bộ 14 v1 và 32 v2 tuần tự với dữ liệu tách biệt, cùng các ca B3; chốt CI trên head cuối. Không chuyển QA cho tới khi hoàn tất.
+## 5. Kết quả PASS/FAIL/SKIP
 
-## Điều tra bổ sung
+| Bộ | Kết quả | Ghi chú |
+|---|---|---|
+| v1 `access` / `portfolio` / `risk` | **2/2 · 4/4 · 8/8 = 14/14 PASS** | Stack v1 head, T17 `2026-10-23` |
+| v2 hồi quy (32) | **32/32 PASS** | B1 FX 4, B1 đa tiền 3, giữ lựa chọn 5, giao dịch L4 4, rủi ro L5 8, sao kê B2 5, truy cập L6 3 |
+| B3 (5 ca) | **5/5 PASS** | `v2-b3-bell-mock` (mock UI) 1, `v2-b3-fx6` 1, `v2-b3-fx7` 2, `v2-b3-paper` 1 |
+| SKIP | 0 | Hai spec FX-6/FX-7 tự skip nếu thiếu biến stack (theo thiết kế) |
 
-- Run CI `47841985657`, job Demo v2, bước vòng 1 `demo-flow v2, FailOnPurpose, security-v2`: `security-v2.py` dòng 401 gọi `new_user`; request đăng ký nhận HTTP 502, assertion tại dòng 179 yêu cầu 201 hoặc 409 và dừng job. Dòng FAIL E1 trước đó thuộc `FailOnPurpose` được workflow chủ ý chạy; chưa kết luận đó là nguyên nhân lỗi job. Link: https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/47841985657/job/146707959259. Bằng chứng không quy nguồn 502 cho frontend; cần Leader/DO TV2 điều tra backend/edge sau khi tái hiện.
-- F4 chạy riêng trên stack mới `iprm-tv1-b3-f4`, database mới, không chạy ca đăng nhập khác đồng thời: PASS 1/1; đăng nhập API B HTTP 200, đăng nhập UI A và B đều HTTP 200. Không có bằng chứng 429 của lượt F4 cũ; chưa thể kết luận nguyên nhân lượt cũ.
-- Đề xuất hợp đồng khôi phục nhóm: xem `docs/tv1/b3-yeu-cau-hop-dong-nhom-giay.md`.
-- T17 trên database v1 mới: chỉ chạy `seed-assets` và `import-prices` từ `price_history_demo.csv`. SQL `max(session_date)` trả `2026-10-19`; test gốc FAIL vì đòi `2026-10-23`, nhưng response đối chiếu có cash `498.00`, NAV `1018.00`. Không thể dùng lượt này để khẳng định kết quả ngày 23/10. `git diff` từ nền tới head không thay đổi backend, deploy, v1 `App.tsx` hay `frontend/src/features`; chưa chạy thực tế cùng fixture trên nền. Cần một fixture v1 độc lập có phiên 23/10 và đối chiếu response hai head, giữ kỳ vọng test.
-- Giao diện đã thêm ước tính phí/thuế từ biểu phí hiệu lực và giá giả định nhập tay; giá giả định không được gửi trong lệnh. Phiên dự kiến vẫn chưa xác định vì chưa nối phép tính theo lịch và cutoff.
-- Tái hiện trên stack HTTPS riêng chạy image của head `d9e2c4d2c27d549c84d6bf53c4197a0cabcdf853`: `python qa/security-v2.py --base-url https://localhost:29643 --project iprm-tv1-b3-f4 --compose-file compose.yaml --compose-file <override riêng>` đạt 20/20; S12 trả 503 `ai_unavailable`, khôi phục trả 200. Không tái hiện 502 trong lượt này. Lượt này không chạy `compose.mail.yaml` hay toàn bộ demo-flow của CI, không chứng minh lỗi CI đã hết. Cần Leader/DO TV2 tiếp tục đối chiếu môi trường CI/edge.
+- Giới hạn đăng nhập Nginx 5r/m burst 5 theo IP: chạy theo lô, cách 55–60 giây. Một lượt gộp 5 ca B3 từng gặp 429 ở bước đăng nhập; chạy lại theo hai lô thì đạt. Không còn ca đỏ ở lượt cuối.
+- `playwright test --list`: v1 **14**, v2 **37** (32 hồi quy + 5 B3).
 
-## Fixture T17 theo chỉ dẫn tiếp quản
+### Cổng frontend
 
-Trên stack v1 `iprm-tv1-b3-v1clean`, sau seed tài sản/giá/lịch demo đã chạy `frontend/e2e/provision-portfolio.py` bên trong backend: 4 giá mô phỏng AAPL 104.00 cho 20–23/10/2026. Chạy thêm `provision-risk.py` (21 mã và 29 phiên lịch sử). SQL `max(session_date)` là `2026-10-23`; không nạp fixture B3 vào database này.
+`npm ci` · `npm test` **317/317** · `npm run build` · `npm run build:v2` · `npm run check:offline` · `npm run test:e2e:typecheck` — tất cả đạt (mã thoát 0).
 
-T17 trên frontend head kế thừa `42bae5a8a9e68ba2ef1c1e713921916838efec0f`: PASS 1/1 với assertion gốc `as_of=2026-10-23`, `cash=498.00`, `nav=1018.00`. Đổi riêng image frontend sang bản build từ nền `f0fc70e9972fc8955db34ed23c06124f2649a79d`, giữ database: lượt đầu vượt assertion valuation nhưng FAIL sau đó do Playwright không đọc được response sau điều hướng; lượt chạy lại PASS 1/1. Không thay kỳ vọng.
+### CI
 
-Quyết định Leader: chấp nhận hướng dẫn tham gia lại bằng mã sau reload trong phạm vi B3; yêu cầu liệt kê nhóm vẫn theo dõi riêng cho DO TV2.
+Head kế thừa `8580715` đạt 6/6 (run 47848416563). Run của head bàn giao được liên kết trong báo cáo gửi QA/Leader sau khi push; commit bàn giao chỉ thêm tài liệu và spec v2 sau head đó.
 
-Phiên dự kiến XSTC: lấy danh sách từ `GET /api/v1/exchanges/XSTC/sessions`, cutoff 14:45 theo hợp đồng; dùng đồng hồ thiết bị và đánh dấu là dự kiến, trả chưa xác định nếu không có phiên phù hợp hoặc sàn không được hỗ trợ. Giá và phiên thực tế vẫn lấy từ phản hồi lệnh. Test đơn vị bao phủ trước/đúng cutoff và thiếu lịch.
+## 6. Giới hạn và điểm cần theo dõi
 
-## Kết quả bổ sung trên lượt tiếp quản
-
-- Sau khi nạp thêm seed demo có tỷ giá, lượt v1 đầy đủ: **12 PASS / 2 FAIL / 0 SKIP** (`access` 2/2; `portfolio` 2/4; `risk` 8/8). Hai ca T07 mất phản hồi và T10 đều timeout ở bước đăng nhập; chưa ghi HTTP status nên không kết luận 429. Chạy riêng tuần tự hai ca này: mỗi ca **1 PASS**. Các lượt này không phải một lượt 14/14 xanh trên head cuối.
-- Chuông: test Playwright `v2-b3-bell-mock.e2e.ts` dùng HTTP giả lập **1 PASS** cho tải/rỗng/lỗi, mở bằng bàn phím, đánh dấu đọc, bộ đếm và Escape. Phát hiện và sửa focus trở về chuông sau khi nút đánh dấu đọc biến mất. Đây không phải bằng chứng API thật FX-7; phản hồi đến muộn và đổi tài khoản A/B chưa được test.
-- `v2-b3-paper.e2e.ts` chạy lại trên build v2 mới: **1 PASS**. Giới hạn bằng chứng hai tài khoản và không có đối chiếu sổ giữ nguyên như bảng trên.
-- Unit 317/317, build v1/v2, offline, typecheck E2E đạt; `--list` thu thập 34 ca v2 (32 cũ và 2 B3). Chưa chạy 32 ca v2 trên head cuối. Workflow đầy đủ của head trước `42bae5a8a9e68ba2ef1c1e713921916838efec0f`: Demo v2 PASS tại https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/47845875612 ; backend còn chạy tại lần kiểm tra. Không suy ra trạng thái CI của head mới.
-- FX-6 ba tài khoản, sổ trước/sau, TWR/xếp hạng và FX-7 thực chưa chạy; giữ PR WIP và chưa bàn giao QA.
+- `GET /api/v1/paper-groups` vẫn chưa có; khôi phục nhóm sau tải lại tiếp tục bằng tham gia lại mã (Leader đã chấp nhận trong phạm vi B3). Yêu cầu hợp đồng giữ ở `docs/tv1/b3-yeu-cau-hop-dong-nhom-giay.md` cho DO TV2.
+- `GET /assets` trên head này **có** trả `id` (ABC=24, MSA=1), khác ghi chú cũ trong `FX6-REPRO.md`; UI dùng id này làm `asset_id`.
+- Ba ca biên cutoff FX-6 mới kiểm ở mức backend test, chưa chạy UI.
+- Sự kiện cảnh báo bị chặn không lưu (thiết kế); lịch sử UI chỉ có kích hoạt/đã gửi.
+- Đổi tài khoản A→B mới kiểm ở UI với độ trễ tiêm; chưa kiểm race phía máy chủ.
+- Chỉnh thời gian đặt lệnh bằng SQL là thao tác của môi trường kiểm thử, không có trong mã ứng dụng.
+- Không lưu mật khẩu, cookie, CSRF hay dữ liệu cá nhân trong hồ sơ này.
