@@ -1,8 +1,40 @@
-# TV1-B3 · bản nháp chưa sẵn sàng QA
+# TV1-B3 · WIP — chưa sẵn sàng QA
 
-- Nền `origin/main`: `f0fc70e9972fc8955db34ed23c06124f2649a79d`.
-- Mới nối chuông thông báo: danh sách, số chưa đọc và đánh dấu đã đọc qua API, dùng phiên và CSRF của shell. Chưa có kiểm thử hành vi riêng hoặc bằng chứng trình duyệt cho phần này.
-- Chưa triển khai nhóm giấy, lệnh giấy, bảng xếp hạng, quy tắc cảnh báo và lịch sử. Chưa có bằng chứng FX-6 hoặc FX-7, chưa sẵn sàng QA độc lập hay merge.
-- `npm ci`, `npm test` (315/315 test hiện có), `npm run build`, `npm run build:v2`, `npm run check:offline`, `npm run test:e2e:typecheck` đã chạy đạt. Danh sách Playwright có 14 ca v1 và 32 ca v2; **chưa chạy** các ca này trên stack B3. Chưa có ca B3.
-- FX-6: hồ sơ T39 yêu cầu nạp giá ABC/XSTC 10.000 cho phiên trước 02/11/2026; thiếu giá này A1 trả `missing_reference_price` và A3 có thể trả `insufficient_quantity`. Chưa nạp hay chạy fixture ở nhánh này.
-- Cần stack HTTPS riêng, tài khoản thử nghiệm riêng và chứng cứ UI/API đối chiếu fixture; không dùng kết quả test thành phần làm bằng chứng stack thật.
+- Nền `origin/main`: `f0fc70e9972fc8955db34ed23c06124f2649a79d`; head xem bằng `git rev-parse HEAD` và trên PR #84. Thay đổi vẫn là WIP.
+- Đã bổ sung các tuyến nhóm, lệnh giấy, cảnh báo và chuông. Chưa kết luận FX-6/FX-7 hay cho phép merge.
+- Stack riêng `iprm-tv1-b3`: HTTPS 29443, `VITE_UI_V2=true`, seed bằng `deploy/demo-seed.ps1`. Stack riêng `iprm-tv1-b3-v1`: HTTPS 29543, v2 tắt. Không lưu mật khẩu, cookie hay CSRF trong hồ sơ.
+
+## Bằng chứng đã có
+
+`frontend/e2e/v2-b3-paper.e2e.ts` chạy API thật: **1 PASS / 0 FAIL / 0 SKIP**, hai tài khoản. Đây chưa phải toàn bộ FX-6.
+
+| Kỳ vọng | API thực tế | UI thực tế |
+|---|---|---|
+| Chủ tạo nhóm và nhận mã | 201, có `id`, `portfolio_id`, `join_code` | Tạo nhóm và hiện mã |
+| Người ngoài không xem bảng | GET leaderboard 404 trước khi tham gia | Chưa kiểm trực tiếp màn 404 |
+| Tham gia, lặp lại cùng nhóm | 200, cùng `id` nhóm và `portfolio_id` của thành viên, khác của chủ; join lại trả cùng portfolio | Form tham gia và mở lệnh giấy |
+| Lệnh sai lô 150 không tạo giao dịch | POST 201, `rejected`, `invalid_lot_size`, số lượng 150, `transaction_id=null` | Hiện bị từ chối và mã lý do |
+
+Chưa đối chiếu độc lập bảng giao dịch ghi sổ, trường hợp nhiều danh mục, khớp lệnh, ngày/giá, TWR và thứ hạng. Chưa có dữ liệu ba tài khoản FX-6.
+
+| FX-7 kỳ vọng | API | UI |
+|---|---|---|
+| Ngưỡng bằng/dưới/trên, lịch sử, chống trùng, thông báo và đánh dấu đã đọc | Chưa chạy | Chưa kiểm |
+
+FX-6 theo hồ sơ T39 cần giá tham chiếu ABC/XSTC 10.000 cho phiên trước 02/11/2026 (bộ đo dùng các ngày 20/10–01/11). Chưa nạp vào stack B3, chưa chọn ngày chốt FX-6 để đối chiếu.
+
+## Kiểm tra đã chạy
+
+- `npm ci`, `npm test`: 315/315 test hiện có; build v1, build v2, `check:offline`, `test:e2e:typecheck` đạt. Không có test thành phần chuyên biệt cho các trang B3.
+- `playwright test --list`: trước khi thêm ca B3 là 14 v1, 32 v2. Sau đó thêm một ca B3.
+- Hồi quy v2 thực tế: **31 PASS / 1 FAIL / 0 SKIP**. Theo spec: B1 FX 4/4, B1 đa tiền 3/3, giữ lựa chọn 5/5, giao dịch L4 4/4, rủi ro L5 8/8, sao kê B2 5/5, truy cập L6 2/3. Ca F4 thất bại ở đăng nhập B sau timeout; một ca B3 khác chạy đồng thời bị HTTP 429, chưa xác định chắc nguyên nhân ca F4. Cần chạy lại tuần tự.
+- Hồi quy v1 trên database riêng: **13 PASS / 1 FAIL / 0 SKIP**. `access` 2/2, `portfolio` 3/4, `risk` 8/8. Ca T17 dashboard kỳ vọng NAV `1018.00` ngày `2026-10-23`, API trả `null`; seed đã chạy cả dữ liệu v2, cần dựng lại database v1 chỉ seed phù hợp và điều tra.
+- Lượt v2 đầu cấu hình sai `IPRM_E2E_PROVISION_VIA` và email test không hợp lệ: 7 PASS / 9 FAIL / 16 không chạy. Lượt sau dùng `host` và email hợp lệ như kết quả 31/32 ở trên. Hai stack có database riêng nhưng seed v1 vẫn nạp bộ v2, nên chưa đáp ứng hoàn toàn yêu cầu tách fixture.
+
+## Việc còn lại
+
+- Hoàn thiện ước tính phí/thuế và phiên dự kiến dựa trên dữ liệu hợp lệ; kiểm lỗi theo trường và trạng thái pending → filled/rejected. Các trang chưa được QA về giao diện hay khả năng truy cập.
+- Bổ sung test chuông tải/rỗng/lỗi, bàn phím, đánh dấu đã đọc, phản hồi trễ và đổi tài khoản; chạy FX-7 thật bằng admin.
+- Chạy FX-6 đầy đủ với ba tài khoản, giá tham chiếu T39, so sánh fixture, xác nhận không sinh giao dịch, ngoài nhóm 404 và join lặp khi có nhiều danh mục.
+- `GET /api/v1/paper-groups` chưa có trong OpenAPI tại nền trên. Tái hiện: tạo/tham gia nhóm, tải lại trang: mất cặp nhóm–danh mục trong bộ nhớ UI; tham gia lại bằng mã để phục hồi. Cần API liệt kê nhóm với ít nhất `id`, `name`, `portfolio_id` của người gọi và khả năng truy cập/mã mời phù hợp. Chưa có response thực tế của endpoint này.
+- Chạy lại toàn bộ 14 v1 và 32 v2 tuần tự với dữ liệu tách biệt, cùng các ca B3; chốt CI trên head cuối. Không chuyển QA cho tới khi hoàn tất.
