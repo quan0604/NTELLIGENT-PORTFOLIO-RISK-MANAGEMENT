@@ -78,10 +78,14 @@ describe("khung v2 (L1)", () => {
       "Danh mục",
       "Giao dịch",
       "Rủi ro",
+      "Nhập sao kê",
+      "Danh sách theo dõi",
+      "Bộ lọc mã",
+      "So sánh chỉ số",
       "Hồ sơ rủi ro",
       "Quản trị",
     ]);
-    expect(NAV_ITEMS.map((item) => item.slice)).toEqual(["L1", "L3", "L4", "L5", "L5", "L6"]);
+    expect(NAV_ITEMS.map((item) => item.slice)).toEqual(["L1", "L3", "L4", "L5", "B2", "B2", "B2", "B2", "L5", "L6"]);
   });
 
   it("mặc định mở trang khung và có khối trạng thái dùng chung", () => {
