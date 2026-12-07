@@ -1,0 +1,18 @@
+
+Running 4 tests using 1 worker
+
+[B1-QA] FX-1 valuation={"as_of":"2026-11-04","nav":"104932500","cash":"86932500","realized_pnl":"1955000","unrealized_pnl":"2977500"}
+[B1-QA] FX-1 position={"symbol":"ABC","quantity":"600","average_cost":"25037.50","cost_basis":"15022500","realized_pnl":"1955000","currency":"VND","exchange":"XSTC","fx_rate":"1.00","market_value_base":"18000000","unrealized_price_gain_base":"2977500","unrealized_fx_gain_base":"0"}
+  ok 1 e2e\v2-qa-b1-api-doi-chieu.e2e.ts:86:1 › B1 QA · FX-1 mua bán VND: phí/thuế, tiền mặt, giá vốn, lãi và NAV khớp lời giải tay (159ms)
+[B1-QA] FX-2 dividend={"id":"22e29a82-93a6-422f-ac27-c4e037051bad","sequence":3,"trade_date":"2026-11-04","type":"stock_dividend","asset_id":"34","symbol":"DIV","exchange_mic":"XSTC","currency":"VND","quantity":"250","price":null,"amount":null,"fee":"0","tax":"0","fx_rate":null,"fx_to":null,"fx_to_amount":null,"note":null,"created_at":"2026-12-07T11:16:46Z"}
+[B1-QA] FX-2 valuation={"as_of":"2026-11-04","nav":"57456250","cash":"35456250","realized_pnl":"1480250","unrealized_pnl":"5976000"}
+[B1-QA] FX-2 position={"symbol":"DIV","quantity":"1000","average_cost":"16024.00","cost_basis":"16024000","realized_pnl":"1480250","currency":"VND","exchange":"XSTC","fx_rate":"1.00","market_value_base":"22000000","unrealized_price_gain_base":"5976000","unrealized_fx_gain_base":"0"}
+  ok 2 e2e\v2-qa-b1-api-doi-chieu.e2e.ts:103:1 › B1 QA · FX-2 cổ tức cổ phiếu DIV: asset_id, nắm giữ, giá vốn, lãi và NAV khớp lời giải tay (206ms)
+[B1-QA] FX-3 D1={"as_of":"2026-11-02","nav":"254000000","cash_total_base":"127000000"}
+[B1-QA] FX-3 D2={"as_of":"2026-11-03","nav":"271950000","cash_by_currency":[{"currency":"USD","amount":"5000.00","amount_base":"129500000"}],"cash_total_base":"129500000","price_gain":"12950000","fx_gain":"2500000","cash_fx_gain":"2500000"}
+[B1-QA] FX-3 D8={"as_of":"2026-11-11","data_status":"missing_fx","nav":null,"cash_total_base":null,"missing_fx":[{"base":"USD","quote":"VND","date":"2026-11-11"}]}
+  ok 3 e2e\v2-qa-b1-api-doi-chieu.e2e.ts:130:1 › B1 QA · FX-3 đổi ngoại tệ: số dư theo đồng tiền, cash_total_base, NAV, lãi giá/FX, missing_fx 11-11 (174ms)
+[B1-QA] DUP ids={"nyse":"36","nasdaq":"37"} rows=[{"id":"f66ed127-1e94-41a3-bc77-c6797e5adac3","sequence":2,"trade_date":"2026-10-14","type":"buy","asset_id":"36","symbol":"DUP","exchange_mic":"XNYS","currency":"USD","quantity":"1","price":"100.00","amount":null,"fee":"0.00","tax":"0.00","fx_rate":null,"fx_to":null,"fx_to_amount":null,"note":null,"created_at":"2026-12-07T11:16:47Z"},{"id":"4437ee72-23dc-4149-a380-7aabf6a0ac60","sequence":3,"trade_date":"2026-10-14","type":"buy","asset_id":"37","symbol":"DUP","exchange_mic":"XNAS","currency":"USD","quantity":"1","price":"100.00","amount":null,"fee":"0.00","tax":"0.00","fx_rate":null,"fx_to":null,"fx_to_amount":null,"note":null,"created_at":"2026-12-07T11:16:47Z"}]
+  ok 4 e2e\v2-qa-b1-api-doi-chieu.e2e.ts:160:1 › B1 QA · cùng symbol hai sàn: hai asset_id từ /assets, payload đúng id, lịch sử tách sàn (122ms)
+
+  4 passed (1.5s)

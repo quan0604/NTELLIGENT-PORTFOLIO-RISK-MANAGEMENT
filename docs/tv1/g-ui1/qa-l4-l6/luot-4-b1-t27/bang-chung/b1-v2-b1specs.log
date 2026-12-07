@@ -1,0 +1,12 @@
+
+Running 7 tests using 1 worker
+
+  ok 1 e2e\v2-da-tien-te-fx.e2e.ts:125:1 › B1/FX-1 · mua bán VND qua form khớp phí, thuế, tiền mặt, giá vốn, lãi và NAV (2.3s)
+  ok 2 e2e\v2-da-tien-te-fx.e2e.ts:170:1 › B1/FX-2 · ghi stock_dividend qua form, đúng asset_id/sàn và nắm giữ sau ghi (1.7s)
+  ok 3 e2e\v2-da-tien-te-fx.e2e.ts:231:1 › B1/FX-3 · đổi ngoại tệ, số dư từng đồng tiền, NAV/lãi và missing_fx (1.8s)
+  ok 4 e2e\v2-da-tien-te-fx.e2e.ts:284:1 › B1 · cùng symbol hai sàn gửi đúng asset_id và lịch sử phân biệt sàn (1.2s)
+  ok 5 e2e\v2-da-tien-te.e2e.ts:50:1 › B1 · tạo danh mục VND, ghi nạp và đổi ngoại tệ qua form v2 (887ms)
+  ok 6 e2e\v2-da-tien-te.e2e.ts:104:1 › B1 · form chọn sàn trước, lọc mã và hiện phí dự kiến theo biểu phí (475ms)
+  ok 7 e2e\v2-da-tien-te.e2e.ts:141:1 › B1 · danh mục đa tiền seed hiện tiền theo đồng tiền, lãi giá/lãi tỷ giá và phân bổ Sàn/Tiền tệ (629ms)
+
+  7 passed (13.1s)
