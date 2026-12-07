@@ -13,8 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         candidate:
-          - name: integrated-37bc652
-            sha: 37bc65221f5a2fb4cf351cf4bc28a695d25009a6
+          - name: integrated-1e6e0fa
+            sha: 1e6e0fa16309385119495178d768a06590e87f04
         group: [access, portfolio, risk, v2-selection]
     steps:
       - uses: actions/checkout@v4
