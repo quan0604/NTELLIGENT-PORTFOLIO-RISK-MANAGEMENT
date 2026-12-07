@@ -132,3 +132,9 @@ export function rateReferenceText(rate: { rate_date: string; rate: string } | nu
   if (!Number.isFinite(value)) return null;
   return `1 USD = ${value.toLocaleString("vi-VN", { maximumFractionDigits: 8 })} VND · ngày ${rate.rate_date}`;
 }
+
+/** Bỏ số 0 thừa của chuỗi Decimal API khi điền vào ô nhập (25400.00000000 → 25400). */
+export function compactDecimal(value: string): string {
+  if (!value.includes(".")) return value;
+  return value.replace(/0+$/, "").replace(/\.$/, "");
+}

@@ -94,8 +94,15 @@ async function fillTrade(page: Page, trade: UiTrade): Promise<void> {
   await page.locator("#transaction-type").selectOption(trade.type);
   await page.locator("#transaction-date").fill(trade.date);
   if (trade.type === "buy" || trade.type === "sell") {
-    await expect(page.locator('#transaction-asset option[value="AAPL"]')).toHaveCount(1, { timeout: 15_000 });
-    await page.locator("#transaction-asset").selectOption(trade.symbol ?? "AAPL");
+    const symbol = trade.symbol ?? "AAPL";
+    await page.locator("#transaction-exchange").selectOption("XNAS");
+    await expect(page.locator("#transaction-asset option").filter({ hasText: symbol }).first()).toBeAttached({ timeout: 15_000 });
+    const value = await page.locator("#transaction-asset option").evaluateAll((nodes, wanted) => {
+      const match = nodes.find((node) => (node.textContent ?? "").split(" · ")[0].trim() === wanted);
+      return match ? (match as HTMLOptionElement).value : "";
+    }, symbol);
+    expect(value, `có option ${symbol}`).not.toBe("");
+    await page.locator("#transaction-asset").selectOption(value);
     await page.locator("#transaction-quantity").fill(trade.quantity ?? "");
     await page.locator("#transaction-price").fill(trade.price ?? "");
     await page.locator("#transaction-fee").fill(trade.fee ?? "");

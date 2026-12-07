@@ -1,14 +1,37 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
 /**
  * B1/T27 trên v2: tạo danh mục có tiền cơ sở, form chọn sàn + biểu phí, đổi ngoại tệ, và hiển thị
  * tiền mặt/nắm giữ theo đồng tiền. Chỉ chạy khi stack bật VITE_UI_V2 và đặt IPRM_E2E_V2=on.
+ * Fixture FX-1/FX-2/FX-3 nạp bằng frontend/e2e/provision-b1.py (IPRM_E2E_COMPOSE_PROJECT + PROVISION_VIA=host).
  */
 
 const origin = new URL(process.env.IPRM_E2E_BASE_URL ?? "https://localhost:8443").origin;
 let storageState: Awaited<ReturnType<APIRequestContext["storageState"]>>;
 
+function provisionB1(): void {
+  const project = process.env.IPRM_E2E_COMPOSE_PROJECT;
+  if (!project || process.env.IPRM_E2E_PROVISION_VIA !== "host") {
+    throw new Error(
+      "Đặt IPRM_E2E_COMPOSE_PROJECT và IPRM_E2E_PROVISION_VIA=host để nạp fixture FX-1/FX-2/FX-3.",
+    );
+  }
+  const compose = process.env.IPRM_E2E_COMPOSE_FILE ?? "deploy/compose.yaml";
+  const repoRoot = process.env.IPRM_E2E_REPO_ROOT ?? resolve(process.cwd(), "..");
+  const script = readFileSync(resolve(repoRoot, "frontend", "e2e", "provision-b1.py"));
+  execFileSync("docker", ["compose", "-p", project, "-f", compose, "exec", "-T", "backend", "python", "-"], {
+    cwd: repoRoot,
+    input: script,
+    encoding: "utf8",
+    timeout: 120_000,
+  });
+}
+
 test.beforeAll(async ({ playwright }) => {
+  provisionB1();
   const email = process.env.IPRM_E2E_ADMIN_EMAIL;
   const password = process.env.IPRM_E2E_ADMIN_PASSWORD;
   if (!email || !password) {
@@ -29,7 +52,7 @@ test("B1 · tạo danh mục VND, ghi nạp và đổi ngoại tệ qua form v2"
   const page = await context.newPage();
   try {
     await page.goto("/#/danh-muc");
-    await expect(page.getByRole("heading", { name: "Danh mục", exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator("#v2-portfolio")).toBeEnabled({ timeout: 20_000 });
     await page.locator("details.v2-disclosure > summary").click();
     const name = `B1 VND ${Date.now().toString(36)}`;
     await page.locator("#v2-create-name").fill(name);

@@ -23,7 +23,7 @@ import {
   type TransactionDraft,
   type TransactionSubmission,
 } from "../../features/transactions/transaction-model";
-import { assetsForExchange, fxTargetAmount, latestRateOnOrBefore, previewFees, rateReferenceText, selectFeeSchedule } from "./markets";
+import { assetsForExchange, compactDecimal, fxTargetAmount, latestRateOnOrBefore, previewFees, rateReferenceText, selectFeeSchedule } from "./markets";
 import { formFieldErrors, insufficientIssue } from "./errors";
 
 /** Các loại giao dịch của B1/T27. */
@@ -165,7 +165,7 @@ export function TransactionForm({ portfolioCurrency, csrfToken, onCancel, onSubm
         const latest = latestRateOnOrBefore(result.items, draft.tradeDate);
         if (latest && suggestedRateDate.current !== draft.tradeDate) {
           suggestedRateDate.current = draft.tradeDate;
-          setDraft((current) => (current.fxRate === "" ? { ...current, fxRate: latest.rate } : current));
+          setDraft((current) => (current.fxRate === "" ? { ...current, fxRate: compactDecimal(latest.rate) } : current));
         }
       },
       () => {

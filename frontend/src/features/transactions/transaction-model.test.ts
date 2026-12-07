@@ -246,3 +246,27 @@ describe("B1 · payload v2 và đơn vị tiền", () => {
     })).toBe("12,30 USD");
   });
 });
+
+describe("B1 · kiểm tra cổ tức cổ phiếu và tỷ giá", () => {
+  it("stock_dividend chỉ cần asset_id và số lượng, không đòi amount", () => {
+    const errors = validateTransactionDraft(
+      { ...draft, type: "stock_dividend", exchange: "XSTC", assetId: "42", quantity: "250", amount: "" },
+      "2026-10-15",
+      "VND",
+      true,
+    );
+    expect(errors).toEqual({});
+  });
+
+  it("fx_exchange đòi tiền nguồn, tỷ giá và hai tiền khác nhau", () => {
+    const errors = validateTransactionDraft(
+      { ...draft, type: "fx_exchange", fxFrom: "VND", fxTo: "VND", amount: "", fxRate: "" },
+      "2026-10-15",
+      "VND",
+      true,
+    );
+    expect(errors.fx_to).toContain("khác nhau");
+    expect(errors.amount).toBeTruthy();
+    expect(errors.fx_rate).toBeTruthy();
+  });
+});

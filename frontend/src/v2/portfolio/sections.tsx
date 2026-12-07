@@ -438,6 +438,7 @@ export function HoldingsSection({ holdings }: { holdings: Holdings }) {
                 <th scope="col">Tiền</th>
                 <th scope="col">Tỷ giá</th>
                 <th scope="col">Giá vốn bình quân</th>
+                <th scope="col">Chi phí gốc</th>
                 <th scope="col">Giá trị quy đổi</th>
                 <th scope="col">Lãi do giá</th>
                 <th scope="col">Lãi do tỷ giá</th>
@@ -462,6 +463,7 @@ export function HoldingsSection({ holdings }: { holdings: Holdings }) {
                       />
                     </td>
                     <td><MetricValue value={formatUnitPrice(position.average_cost, position.currency ?? holdings.currency)} missingReason="Chưa có giá vốn" /></td>
+                    <td><MetricValue value={formatMoney(position.cost_basis, position.currency ?? holdings.currency)} missingReason="Chưa có chi phí" /></td>
                     <td><MetricValue value={formatMoney(position.market_value_base, base)} missingReason={holdings.data_status === "missing_fx" ? reasonText.missing_fx : "Thiếu giá đóng cửa"} /></td>
                     <td><MetricValue value={formatMoney(position.unrealized_price_gain_base, base, true)} missingReason={holdings.data_status === "missing_fx" ? reasonText.missing_fx : "Thiếu giá đóng cửa"} /></td>
                     <td><MetricValue value={formatMoney(position.unrealized_fx_gain_base, base, true)} missingReason={reasonText.missing_fx} /></td>

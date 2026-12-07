@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Asset, FeeSchedule } from "../../api/types";
 import {
   assetsForExchange,
+  compactDecimal,
   exchangeMicOf,
   fxTargetAmount,
   latestRateOnOrBefore,
@@ -79,5 +80,13 @@ describe("B1 · lọc tài sản theo sàn", () => {
     expect(exchangeMicOf("XSTC")).toBe("XSTC");
     expect(assetsForExchange(assets, "XNAS").map((asset) => asset.symbol)).toEqual(["AAPL"]);
     expect(assetsForExchange(assets, "XSTC").map((asset) => asset.symbol)).toEqual(["ABC"]);
+  });
+});
+
+describe("B1 · chuỗi Decimal điền vào ô nhập", () => {
+  it("bỏ số 0 thừa của tỷ giá API", () => {
+    expect(compactDecimal("25400.00000000")).toBe("25400");
+    expect(compactDecimal("25900.50000000")).toBe("25900.5");
+    expect(compactDecimal("25400")).toBe("25400");
   });
 });

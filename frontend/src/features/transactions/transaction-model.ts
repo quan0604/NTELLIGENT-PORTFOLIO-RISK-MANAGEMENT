@@ -138,6 +138,8 @@ export function validateTransactionDraft(
       const feeError = decimalError(draft.fee, "Phí", 2, false);
       if (feeError) errors.fee = feeError;
     }
+  } else if (draft.type === "stock_dividend") {
+    // Chỉ số lượng; không có tiền, giá hay phí.
   } else if (draft.type === "fx_exchange") {
     if (draft.fxFrom === draft.fxTo) errors.fx_to = "Tiền nguồn và tiền đích phải khác nhau.";
     const sourceDecimals = currencyDecimals(draft.fxFrom);
