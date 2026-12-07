@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "./components/icons";
+import { ErrorState } from "./components/States";
 import { FoundationPage } from "./pages/FoundationPage";
+import { LoginPage } from "./pages/LoginPage";
+import { AdminPage } from "./pages/AdminPage";
 import { PendingPage } from "./pages/PendingPage";
 import { RiskPage } from "./pages/RiskPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { THEME_LABELS, THEME_PREFERENCES, type ThemePreference } from "./theme";
 import { ThemeProvider, useTheme } from "./ThemeProvider";
-import { type SessionRole, useCurrentSession } from "./session";
+import { SessionProvider, useSession, type SessionContextValue, type SessionRole } from "./session";
 import { PortfolioPage } from "./pages/PortfolioPage";
 import { TransactionsPage } from "./pages/TransactionsPage";
 import { usePortfolioList, type PortfolioListState } from "./portfolio/hooks";
@@ -39,6 +42,13 @@ export const NAV_ITEMS: readonly NavItem[] = [
 ];
 
 const DEFAULT_PAGE = "khung";
+
+/** Phiên mới (hoặc sau đăng xuất) mở tuyến mặc định; bỏ hash và ?p= của tài khoản trước. */
+function resetToDefaultRoute(): void {
+  if (typeof window === "undefined") return;
+  const { pathname, search } = window.location;
+  window.history.replaceState(window.history.state, "", `${pathname}${search}#/${DEFAULT_PAGE}`);
+}
 
 /** Số mục hiện trực tiếp trên thanh dưới mobile; phần còn lại vào mục "Thêm". */
 const BOTTOM_PRIMARY_COUNT = 4;
@@ -105,10 +115,14 @@ function Topbar({
   portfolios,
   selectedId,
   onSelect,
+  signingOut,
+  onSignOut,
 }: {
   portfolios: PortfolioListState;
   selectedId: string | null;
   onSelect: (portfolioId: string) => void;
+  signingOut: boolean;
+  onSignOut: () => void;
 }) {
   const options = portfolioOptionsText(portfolios);
   const disabled = portfolios.loading || portfolios.error !== null || portfolios.items.length === 0;
@@ -148,8 +162,11 @@ function Topbar({
         <Icon name="bell" />
       </button>
       <ThemeMenu />
-      <button type="button" className="v2-icon-button" aria-label="Tài khoản">
+      <button type="button" className="v2-icon-button v2-topbar-account" aria-label="Tài khoản">
         <Icon name="account" />
+      </button>
+      <button type="button" className="v2-button v2-button-quiet" onClick={onSignOut} disabled={signingOut}>
+        {signingOut ? "Đang đăng xuất…" : "Đăng xuất"}
       </button>
     </header>
   );
@@ -246,12 +263,13 @@ export function BottomNav({ page, items, query = "" }: { page: string; items: re
   );
 }
 
-function Shell() {
+export function SignedInShell({ session }: { session: SessionContextValue }) {
   const [hash, setHash] = useState(() => (typeof window === "undefined" ? "" : window.location.hash));
   const [collapsed, setCollapsed] = useState(false);
   // Lựa chọn danh mục của phiên, giữ qua mọi trang v2 (không lưu sang lần tải lại trang).
   const [chosenId, setChosenId] = useState<string | null>(() => portfolioIdFromHash(hash));
-  const { role, csrfToken, userId } = useCurrentSession();
+  const [signingOut, setSigningOut] = useState(false);
+  const { role, csrfToken, userId } = session;
   const items = visibleNavItems(role);
   const portfolios = usePortfolioList();
   const page = pageFromHash(hash);
@@ -268,12 +286,15 @@ function Shell() {
     if (fromHash !== null) setChosenId(fromHash);
   }, [hash]);
 
-  // Đăng xuất hoặc đổi tài khoản thì bỏ lựa chọn của tài khoản cũ. Lần đầu có phiên (null -> người dùng) thì giữ.
+  // Đăng xuất hoặc đổi tài khoản thì bỏ lựa chọn và tuyến của tài khoản cũ. Lần đầu có phiên (null -> người dùng) thì giữ.
   const ownerRef = useRef<string | null>(null);
   useEffect(() => {
     const previous = ownerRef.current;
     ownerRef.current = userId;
-    if (previous !== null && previous !== userId) setChosenId(null);
+    if (previous !== null && previous !== userId) {
+      setChosenId(null);
+      resetToDefaultRoute();
+    }
   }, [userId]);
 
   const selectedId = resolveSelectedId(chosenId, portfolios);
@@ -283,15 +304,35 @@ function Shell() {
     window.location.hash = `#/${page}${portfolioQuery(portfolioId)}`;
   };
 
-  // Trang không nằm trong danh sách của vai trò này (ví dụ Quản trị với tài khoản thường) rơi về trang khung.
-  const current = items.find((item) => item.id === page) ?? items[0];
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await session.signOut();
+      setChosenId(null);
+      resetToDefaultRoute();
+    } catch {
+      // Giữ nguyên màn hiện tại; thông báo lỗi nằm ở session.notice.
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
+  // Trang Quản trị do người dùng mở thẳng vẫn giữ tuyến để hiện đúng màn không có quyền, không rơi về trang khung.
+  const adminRoute = page === "quan-tri";
+  const current = adminRoute ? null : items.find((item) => item.id === page) ?? items[0];
 
   return (
     <div className="v2-app">
       <a className="v2-skip-link" href="#v2-main">
         Chuyển tới nội dung chính
       </a>
-      <Topbar portfolios={portfolios} selectedId={selectedId} onSelect={selectPortfolio} />
+      <Topbar
+        portfolios={portfolios}
+        selectedId={selectedId}
+        onSelect={selectPortfolio}
+        signingOut={signingOut}
+        onSignOut={() => { void handleSignOut(); }}
+      />
       <div className={collapsed ? "v2-body is-collapsed" : "v2-body"}>
         <aside className="v2-sidebar" aria-label="Menu">
           <button
@@ -309,8 +350,12 @@ function Shell() {
           </div>
         </aside>
         <main id="v2-main" className="v2-main" tabIndex={-1}>
-          {current.id === "khung" ? <FoundationPage /> : null}
-          {current.id === "danh-muc" ? (
+          {session.notice ? (
+            <div className="v2-notice v2-notice-warn" role="status">{session.notice}</div>
+          ) : null}
+          {adminRoute ? <AdminPage role={role} csrfToken={csrfToken} /> : null}
+          {!adminRoute && current?.id === "khung" ? <FoundationPage /> : null}
+          {!adminRoute && current?.id === "danh-muc" ? (
             <PortfolioPage
               portfolios={portfolios}
               selectedId={selectedId}
@@ -322,7 +367,7 @@ function Shell() {
               }}
             />
           ) : null}
-          {current.id === "giao-dich" ? (
+          {!adminRoute && current?.id === "giao-dich" ? (
             <TransactionsPage
               portfolios={portfolios}
               selectedId={selectedId}
@@ -330,15 +375,15 @@ function Shell() {
               onWritten={() => portfolios.retry()}
             />
           ) : null}
-          {current.id === "rui-ro" ? (
+          {!adminRoute && current?.id === "rui-ro" ? (
             <RiskPage
               portfolioId={portfolioIdFromHash(hash) ?? selectedId}
               portfoliosLoading={portfolios.loading}
               initialPeriod={riskPeriodFromHash(hash)}
             />
           ) : null}
-          {current.id === "ho-so-rui-ro" ? <ProfilePage csrfToken={csrfToken} /> : null}
-          {current.id !== "khung" && current.id !== "danh-muc" && current.id !== "giao-dich" && current.id !== "rui-ro" && current.id !== "ho-so-rui-ro" ? (
+          {!adminRoute && current?.id === "ho-so-rui-ro" ? <ProfilePage csrfToken={csrfToken} /> : null}
+          {!adminRoute && current && current.id !== "khung" && current.id !== "danh-muc" && current.id !== "giao-dich" && current.id !== "rui-ro" && current.id !== "ho-so-rui-ro" ? (
             <PendingPage title={current.label} slice={current.slice} />
           ) : null}
         </main>
@@ -348,11 +393,56 @@ function Shell() {
   );
 }
 
+/** Cổng phiên: phân biệt đang kiểm phiên, lỗi tải phiên có thể thử lại và chưa đăng nhập. */
+function Shell() {
+  const session = useSession();
+
+  if (session.status === "checking") {
+    return (
+      <main className="v2-auth-gate">
+        <span className="v2-brand-mark" aria-hidden="true">IP</span>
+        <p role="status">Đang kiểm tra phiên đăng nhập…</p>
+      </main>
+    );
+  }
+
+  if (session.status === "error") {
+    return (
+      <main className="v2-auth-gate">
+        <div className="v2-auth-gate-panel">
+          <ErrorState
+            title="Không kiểm tra được phiên đăng nhập"
+            body={session.error ?? "Kiểm tra kết nối rồi thử lại."}
+            onRetry={session.retry}
+          />
+        </div>
+      </main>
+    );
+  }
+
+  if (session.status === "signed-out") {
+    return (
+      <LoginPage
+        onSignedIn={(authSession) => {
+          resetToDefaultRoute();
+          session.signIn(authSession);
+        }}
+        notice={session.notice}
+        onClearNotice={session.clearNotice}
+      />
+    );
+  }
+
+  return <SignedInShell session={session} />;
+}
+
 /** Lớp vỏ v2. Chỉ được gắn khi cờ VITE_UI_V2 bật; cờ tắt thì v1 chạy như cũ. */
 export function V2App() {
   return (
     <ThemeProvider>
-      <Shell />
+      <SessionProvider>
+        <Shell />
+      </SessionProvider>
     </ThemeProvider>
   );
 }

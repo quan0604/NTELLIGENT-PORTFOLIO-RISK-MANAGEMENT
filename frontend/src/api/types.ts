@@ -124,6 +124,29 @@ export interface PriceSyncRunList {
   items: PriceSyncRun[];
 }
 
+export interface FxRate {
+  base: string;
+  quote: string;
+  rate_date: string;
+  rate: string;
+  source: string;
+  is_simulated: boolean;
+}
+
+export interface FxRateList {
+  items: FxRate[];
+}
+
+export interface FxSyncResult {
+  run_id: string;
+  status: "success" | "partial" | "failed";
+  as_of: string;
+  inserted: number;
+  updated: number;
+  unchanged: number;
+  rejected: number;
+}
+
 export interface Asset {
   symbol: string;
   name: string;

@@ -1,14 +1,42 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { BottomNav, NAV_ITEMS, V2App, pageFromHash, visibleNavItems } from "./App";
+import {
+  BottomNav,
+  NAV_ITEMS,
+  SignedInShell,
+  V2App,
+  pageFromHash,
+  visibleNavItems,
+} from "./App";
+import type { SessionContextValue, SessionRole } from "./session";
+import { ThemeProvider } from "./ThemeProvider";
 import { THEME_LABELS } from "./theme";
 
-function render(): string {
-  return renderToStaticMarkup(<V2App />).replace(/<!-- -->/g, "");
+function sessionValue(role: SessionRole): SessionContextValue {
+  return {
+    status: "signed-in",
+    role,
+    csrfToken: "csrf-test",
+    userId: "user-test",
+    error: null,
+    notice: null,
+    signIn: () => undefined,
+    signOut: async () => undefined,
+    retry: () => undefined,
+    clearNotice: () => undefined,
+  };
+}
+
+function render(role: SessionRole = "user"): string {
+  return renderToStaticMarkup(
+    <ThemeProvider>
+      <SignedInShell session={sessionValue(role)} />
+    </ThemeProvider>,
+  ).replace(/<!-- -->/g, "");
 }
 
 describe("khung v2 (L1)", () => {
-  it("có thanh trên với logo, tìm mã, chọn danh mục, thông báo và tài khoản", () => {
+  it("có thanh trên với logo, tìm mã, chọn danh mục, thông báo, tài khoản và đăng xuất", () => {
     const html = render();
     expect(html).toContain('<header class="v2-topbar"');
     expect(html).toContain("IPRM");
@@ -17,6 +45,7 @@ describe("khung v2 (L1)", () => {
     expect(html).toContain("Chọn danh mục");
     expect(html).toContain('aria-label="Thông báo, chưa có thông báo mới"');
     expect(html).toContain('aria-label="Tài khoản"');
+    expect(html).toContain("Đăng xuất");
   });
 
   it("chọn danh mục vô hiệu khi đang tải, và nói rõ điều đó (L3)", () => {
@@ -63,6 +92,20 @@ describe("khung v2 (L1)", () => {
   });
 });
 
+describe("cổng phiên v2 (L6)", () => {
+  it("trong lúc chờ /auth/me, chỉ hiện trạng thái đang kiểm phiên, chưa lộ khung", () => {
+    const html = renderToStaticMarkup(<V2App />).replace(/<!-- -->/g, "");
+    expect(html).toContain("Đang kiểm tra phiên đăng nhập…");
+    expect(html).not.toContain('class="v2-topbar"');
+    expect(html).not.toContain("Chào mừng trở lại");
+  });
+
+  it("không có phiên thì không hiện thanh điều hướng yêu cầu đăng nhập", () => {
+    expect(render("user")).not.toContain("Quản trị");
+    expect(render(null)).not.toContain("Quản trị");
+  });
+});
+
 describe("chọn trang theo hash", () => {
   it("hash hợp lệ chọn đúng trang", () => {
     expect(pageFromHash("#/giao-dich")).toBe("giao-dich");
@@ -84,7 +127,13 @@ describe("quyền Quản trị và điều hướng mobile (G-UI1-IMP-1-R1)", ()
   });
 
   it("giao diện mặc định không đưa Quản trị vào bất kỳ thanh nào khi chưa có phiên admin", () => {
-    expect(render()).not.toContain("Quản trị");
+    expect(render("user")).not.toContain("Quản trị");
+  });
+
+  it("admin có mục Quản trị trong sidebar", () => {
+    const html = render("admin");
+    expect(html).toContain('href="#/quan-tri"');
+    expect(html).toContain("Quản trị");
   });
 
   it("thanh dưới hiện bốn mục đầu và nút Thêm; Hồ sơ rủi ro nằm trong Thêm", () => {
