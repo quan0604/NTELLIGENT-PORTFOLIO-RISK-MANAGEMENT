@@ -1,0 +1,74 @@
+{
+  "A.A1": {
+    "fill_price": null,
+    "fill_session": null,
+    "reject_reason": "missing_reference_price",
+    "status": "rejected"
+  },
+  "A.A2": {
+    "fill_price": null,
+    "fill_session": null,
+    "reject_reason": "insufficient_cash",
+    "status": "rejected"
+  },
+  "A.A3": {
+    "fill_price": null,
+    "fill_session": null,
+    "reject_reason": "insufficient_quantity",
+    "status": "rejected"
+  },
+  "A.A4": {
+    "fill_price": "10600",
+    "fill_session": "2026-11-10",
+    "reject_reason": null,
+    "status": "filled"
+  },
+  "B.B1": {
+    "fill_price": "10100",
+    "fill_session": "2026-11-03",
+    "reject_reason": null,
+    "status": "filled"
+  },
+  "B.B2": {
+    "fill_price": null,
+    "fill_session": null,
+    "reject_reason": "invalid_lot_size",
+    "status": "rejected"
+  },
+  "B.B3": {
+    "fill_price": "10600",
+    "fill_session": "2026-11-10",
+    "reject_reason": null,
+    "status": "filled"
+  },
+  "B.B4": {
+    "fill_price": "10900",
+    "fill_session": "2026-11-13",
+    "reject_reason": null,
+    "status": "filled"
+  },
+  "C.C1": {
+    "fill_price": "10200",
+    "fill_session": "2026-11-04",
+    "reject_reason": null,
+    "status": "filled"
+  },
+  "C.C2": {
+    "fill_price": "10600",
+    "fill_session": "2026-11-10",
+    "reject_reason": null,
+    "status": "filled"
+  },
+  "C.C3": {
+    "fill_price": "10700",
+    "fill_session": "2026-11-11",
+    "reject_reason": null,
+    "status": "filled"
+  },
+  "C.C4": {
+    "fill_price": "10900",
+    "fill_session": "2026-11-13",
+    "reject_reason": null,
+    "status": "filled"
+  }
+}

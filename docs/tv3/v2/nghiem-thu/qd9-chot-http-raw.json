@@ -1,0 +1,7880 @@
+{
+ "valuation": {
+  "portfolio_id": "a3ee57eb-1f24-425f-9c9c-e3d5503382fa",
+  "currency": "VND",
+  "base_currency": "VND",
+  "as_of": "2025-10-31",
+  "data_status": "ok",
+  "data_reason": null,
+  "price_source": "fixture",
+  "is_simulated": true,
+  "nav": "3564026833",
+  "cash": "424230433",
+  "cash_by_currency": [
+   {
+    "currency": "USD",
+    "amount": "73964.00",
+    "amount_base": "1851910632"
+   },
+   {
+    "currency": "VND",
+    "amount": "424230433",
+    "amount_base": "424230433"
+   }
+  ],
+  "cash_total_base": "2276141065",
+  "positions_value": "1287885768",
+  "realized_pnl": "0",
+  "unrealized_pnl": "64026833",
+  "unrealized_price_gain_base": "60226833",
+  "unrealized_fx_gain_base": "989368",
+  "cash_fx_gain_base": "2810632",
+  "positions": [
+   {
+    "symbol": "UMOCK",
+    "quantity": "249",
+    "price": "114.00",
+    "price_date": "2025-10-31",
+    "market_value": "710728668",
+    "cost_basis": "650900000",
+    "unrealized_pnl": "59828668",
+    "currency": "USD",
+    "exchange": "XNYS"
+   },
+   {
+    "symbol": "VMOCK",
+    "quantity": "24900",
+    "price": "23179.00",
+    "price_date": "2025-10-31",
+    "market_value": "577157100",
+    "cost_basis": "575769567",
+    "unrealized_pnl": "1387533",
+    "currency": "VND",
+    "exchange": "XSTC"
+   }
+  ],
+  "missing_prices": [],
+  "missing_prices_total": 0,
+  "missing_fx": [],
+  "calendar": "union",
+  "primary_exchange": null,
+  "carry_forward": []
+ },
+ "performance": {
+  "portfolio_id": "a3ee57eb-1f24-425f-9c9c-e3d5503382fa",
+  "currency": "VND",
+  "base_currency": "VND",
+  "as_of": "2025-10-31",
+  "period": {
+   "type": "ALL",
+   "start": "2021-01-04",
+   "end": "2025-10-31"
+  },
+  "price_source": "fixture",
+  "is_simulated": true,
+  "data_status": "ok",
+  "data_reason": null,
+  "twr": {
+   "value": "1.83",
+   "unit": "percent",
+   "status": "ok",
+   "reason": null,
+   "observations": 1259
+  },
+  "net_cash_flow_total": "3500000000",
+  "baseline": {
+   "date": "2021-01-04",
+   "nav": "3499996550"
+  },
+  "series": [
+   {
+    "date": "2021-01-04",
+    "nav": "3499996550",
+    "net_cash_flow": "3500000000",
+    "daily_return": null
+   },
+   {
+    "date": "2021-01-05",
+    "nav": "3499996650",
+    "net_cash_flow": "0",
+    "daily_return": "0.00"
+   },
+   {
+    "date": "2021-01-06",
+    "nav": "3499996750",
+    "net_cash_flow": "0",
+    "daily_return": "0.00"
+   },
+   {
+    "date": "2021-01-07",
+    "nav": "3500021850",
+    "net_cash_flow": "0",
+    "daily_return": "0.00"
+   },
+   {
+    "date": "2021-01-08",
+    "nav": "3500046950",
+    "net_cash_flow": "0",
+    "daily_return": "0.00"
+   },
+   {
+    "date": "2021-01-11",
+    "nav": "3500568614",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-01-12",
+    "nav": "3500593819",
+    "net_cash_flow": "0",
+    "daily_return": "0.00"
+   },
+   {
+    "date": "2021-01-13",
+    "nav": "3500619024",
+    "net_cash_flow": "0",
+    "daily_return": "0.00"
+   },
+   {
+    "date": "2021-01-14",
+    "nav": "3501169269",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-01-15",
+    "nav": "3501219489",
+    "net_cash_flow": "0",
+    "daily_return": "0.00"
+   },
+   {
+    "date": "2021-01-18",
+    "nav": "3501266257",
+    "net_cash_flow": "0",
+    "daily_return": "0.00"
+   },
+   {
+    "date": "2021-01-19",
+    "nav": "3501816642",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-01-20",
+    "nav": "3501866972",
+    "net_cash_flow": "0",
+    "daily_return": "0.00"
+   },
+   {
+    "date": "2021-01-21",
+    "nav": "3501942317",
+    "net_cash_flow": "0",
+    "daily_return": "0.00"
+   },
+   {
+    "date": "2021-01-22",
+    "nav": "3502017662",
+    "net_cash_flow": "0",
+    "daily_return": "0.00"
+   },
+   {
+    "date": "2021-01-25",
+    "nav": "3502589675",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-01-26",
+    "nav": "3502665135",
+    "net_cash_flow": "0",
+    "daily_return": "0.00"
+   },
+   {
+    "date": "2021-01-27",
+    "nav": "3502740595",
+    "net_cash_flow": "0",
+    "daily_return": "0.00"
+   },
+   {
+    "date": "2021-01-28",
+    "nav": "3502841075",
+    "net_cash_flow": "0",
+    "daily_return": "0.00"
+   },
+   {
+    "date": "2021-01-29",
+    "nav": "3503441745",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-02-01",
+    "nav": "3501536792",
+    "net_cash_flow": "0",
+    "daily_return": "-0.05"
+   },
+   {
+    "date": "2021-02-02",
+    "nav": "3501637392",
+    "net_cash_flow": "0",
+    "daily_return": "0.00"
+   },
+   {
+    "date": "2021-02-03",
+    "nav": "3502237842",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-02-04",
+    "nav": "3502363492",
+    "net_cash_flow": "0",
+    "daily_return": "0.00"
+   },
+   {
+    "date": "2021-02-05",
+    "nav": "3502489142",
+    "net_cash_flow": "0",
+    "daily_return": "0.00"
+   },
+   {
+    "date": "2021-02-08",
+    "nav": "3503111263",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-02-09",
+    "nav": "3503237038",
+    "net_cash_flow": "0",
+    "daily_return": "0.00"
+   },
+   {
+    "date": "2021-02-10",
+    "nav": "3503362813",
+    "net_cash_flow": "0",
+    "daily_return": "0.00"
+   },
+   {
+    "date": "2021-02-11",
+    "nav": "3503513623",
+    "net_cash_flow": "0",
+    "daily_return": "0.00"
+   },
+   {
+    "date": "2021-02-12",
+    "nav": "3503664433",
+    "net_cash_flow": "0",
+    "daily_return": "0.00"
+   },
+   {
+    "date": "2021-02-15",
+    "nav": "3504311853",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-02-16",
+    "nav": "3504462793",
+    "net_cash_flow": "0",
+    "daily_return": "0.00"
+   },
+   {
+    "date": "2021-02-17",
+    "nav": "3504613733",
+    "net_cash_flow": "0",
+    "daily_return": "0.00"
+   },
+   {
+    "date": "2021-02-18",
+    "nav": "3501188561",
+    "net_cash_flow": "0",
+    "daily_return": "-0.10"
+   },
+   {
+    "date": "2021-02-19",
+    "nav": "3501364289",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-02-22",
+    "nav": "3501536562",
+    "net_cash_flow": "0",
+    "daily_return": "0.00"
+   },
+   {
+    "date": "2021-02-23",
+    "nav": "3502212655",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-02-24",
+    "nav": "3502388518",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-02-25",
+    "nav": "3502589390",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-02-26",
+    "nav": "3502790262",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-03-01",
+    "nav": "3499485858",
+    "net_cash_flow": "0",
+    "daily_return": "-0.09"
+   },
+   {
+    "date": "2021-03-02",
+    "nav": "3499686870",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-03-03",
+    "nav": "3499887882",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-03-04",
+    "nav": "3500113908",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-03-05",
+    "nav": "3500839724",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-03-08",
+    "nav": "3501062338",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-03-09",
+    "nav": "3501288509",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-03-10",
+    "nav": "3502014605",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-03-11",
+    "nav": "3502240821",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-03-12",
+    "nav": "3502492061",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-03-15",
+    "nav": "3503239913",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-03-16",
+    "nav": "3503491303",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-03-17",
+    "nav": "3503742693",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-03-18",
+    "nav": "3503994083",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-03-19",
+    "nav": "3504270502",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-03-22",
+    "nav": "3505043793",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-03-23",
+    "nav": "3505320367",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-03-24",
+    "nav": "3505596941",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-03-25",
+    "nav": "3506374010",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-03-26",
+    "nav": "3506675678",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-03-29",
+    "nav": "3500964527",
+    "net_cash_flow": "0",
+    "daily_return": "-0.16"
+   },
+   {
+    "date": "2021-03-30",
+    "nav": "3497670075",
+    "net_cash_flow": "0",
+    "daily_return": "-0.09"
+   },
+   {
+    "date": "2021-03-31",
+    "nav": "3497971411",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-04-01",
+    "nav": "3498272747",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-04-02",
+    "nav": "3498599086",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-04-05",
+    "nav": "3499421690",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-04-06",
+    "nav": "3499748194",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-04-07",
+    "nav": "3500074698",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-04-08",
+    "nav": "3500401202",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-04-09",
+    "nav": "3501252704",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-04-12",
+    "nav": "3501600825",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-04-13",
+    "nav": "3501952507",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-04-14",
+    "nav": "3502804389",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-04-15",
+    "nav": "3503156141",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-04-16",
+    "nav": "3503532911",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-04-19",
+    "nav": "3504406640",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-04-20",
+    "nav": "3504783585",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-04-21",
+    "nav": "3505160530",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-04-22",
+    "nav": "3505537475",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-04-23",
+    "nav": "3505939443",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-04-26",
+    "nav": "3498829794",
+    "net_cash_flow": "0",
+    "daily_return": "-0.20"
+   },
+   {
+    "date": "2021-04-27",
+    "nav": "3499231942",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-04-28",
+    "nav": "3499634090",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-04-29",
+    "nav": "3500535683",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-04-30",
+    "nav": "3500962944",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-05-03",
+    "nav": "3501386742",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-05-04",
+    "nav": "3502313803",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-05-05",
+    "nav": "3502741249",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-05-06",
+    "nav": "3503168695",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-05-07",
+    "nav": "3503621179",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-05-10",
+    "nav": "3500473303",
+    "net_cash_flow": "0",
+    "daily_return": "-0.09"
+   },
+   {
+    "date": "2021-05-11",
+    "nav": "3500921675",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-05-12",
+    "nav": "3501373611",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-05-13",
+    "nav": "3501825547",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-05-14",
+    "nav": "3502802900",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-05-17",
+    "nav": "3503279933",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-05-18",
+    "nav": "3503753502",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-05-19",
+    "nav": "3504731335",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-05-20",
+    "nav": "3505208563",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-05-21",
+    "nav": "3505710803",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-05-24",
+    "nav": "3496707238",
+    "net_cash_flow": "0",
+    "daily_return": "-0.26"
+   },
+   {
+    "date": "2021-05-25",
+    "nav": "3497206113",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-05-26",
+    "nav": "3497708553",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-05-27",
+    "nav": "3498210993",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-05-28",
+    "nav": "3498738450",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-05-31",
+    "nav": "3499765412",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-06-01",
+    "nav": "3500289508",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2021-06-02",
+    "nav": "3500817170",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-06-03",
+    "nav": "3501844652",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-06-04",
+    "nav": "3502397446",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-06-07",
+    "nav": "3502950240",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-06-08",
+    "nav": "3503999717",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-06-09",
+    "nav": "3504552721",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-06-10",
+    "nav": "3505105725",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-06-11",
+    "nav": "3505683761",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-06-14",
+    "nav": "3506762397",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-06-15",
+    "nav": "3507337081",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-06-16",
+    "nav": "3507915332",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-06-17",
+    "nav": "3508493583",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-06-18",
+    "nav": "3505489203",
+    "net_cash_flow": "0",
+    "daily_return": "-0.09"
+   },
+   {
+    "date": "2021-06-21",
+    "nav": "3494091147",
+    "net_cash_flow": "0",
+    "daily_return": "-0.33"
+   },
+   {
+    "date": "2021-06-22",
+    "nav": "3494690103",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-06-23",
+    "nav": "3495791652",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-06-24",
+    "nav": "3496394296",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-06-25",
+    "nav": "3497021946",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-06-28",
+    "nav": "3498148991",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-06-29",
+    "nav": "3498773297",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-06-30",
+    "nav": "3499401172",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-07-01",
+    "nav": "3500029047",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-07-02",
+    "nav": "3500681933",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-07-05",
+    "nav": "3501834849",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-07-06",
+    "nav": "3502484395",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-07-07",
+    "nav": "3503137511",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-07-08",
+    "nav": "3504291047",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-07-09",
+    "nav": "3504969314",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-07-12",
+    "nav": "3505647581",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-07-13",
+    "nav": "3506823203",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-07-14",
+    "nav": "3507501705",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-07-15",
+    "nav": "3508180207",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-07-16",
+    "nav": "3508858709",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-07-19",
+    "nav": "3496046247",
+    "net_cash_flow": "0",
+    "daily_return": "-0.37"
+   },
+   {
+    "date": "2021-07-20",
+    "nav": "3496746444",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-07-21",
+    "nav": "3497450212",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-07-22",
+    "nav": "3498153980",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-07-23",
+    "nav": "3499356878",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-07-26",
+    "nav": "3500085822",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-07-27",
+    "nav": "3500811294",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-07-28",
+    "nav": "3497943470",
+    "net_cash_flow": "0",
+    "daily_return": "-0.08"
+   },
+   {
+    "date": "2021-07-29",
+    "nav": "3498671470",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-07-30",
+    "nav": "3499399470",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-08-02",
+    "nav": "3500652475",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2021-08-03",
+    "nav": "3501402152",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-08-04",
+    "nav": "3502155402",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-08-05",
+    "nav": "3502908652",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-08-06",
+    "nav": "3503661902",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-08-09",
+    "nav": "3504940917",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2021-08-10",
+    "nav": "3505715854",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-08-11",
+    "nav": "3506494364",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-08-12",
+    "nav": "3507774099",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2021-08-13",
+    "nav": "3508552764",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-08-16",
+    "nav": "3493346844",
+    "net_cash_flow": "0",
+    "daily_return": "-0.43"
+   },
+   {
+    "date": "2021-08-17",
+    "nav": "3494645550",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2021-08-18",
+    "nav": "3495449490",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-08-19",
+    "nav": "3496253430",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-08-20",
+    "nav": "3497057370",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-08-23",
+    "nav": "3498385475",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2021-08-24",
+    "nav": "3499211125",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-08-25",
+    "nav": "3500040350",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-08-26",
+    "nav": "3500869575",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-08-27",
+    "nav": "3502198605",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2021-08-30",
+    "nav": "3503053025",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-08-31",
+    "nav": "3503903969",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-09-01",
+    "nav": "3505258804",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2021-09-02",
+    "nav": "3506113494",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-09-03",
+    "nav": "3506968184",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-09-06",
+    "nav": "3508348739",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2021-09-07",
+    "nav": "3509225163",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2021-09-08",
+    "nav": "3510105163",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-09-09",
+    "nav": "3510985163",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-09-10",
+    "nav": "3511865163",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-09-13",
+    "nav": "3490507011",
+    "net_cash_flow": "0",
+    "daily_return": "-0.61"
+   },
+   {
+    "date": "2021-09-14",
+    "nav": "3491410755",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-09-15",
+    "nav": "3492311049",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-09-16",
+    "nav": "3493713543",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2021-09-17",
+    "nav": "3494617567",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-09-20",
+    "nav": "3495546600",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-09-21",
+    "nav": "3496974833",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2021-09-22",
+    "nav": "3497900600",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-09-23",
+    "nav": "3498829918",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-09-24",
+    "nav": "3499759236",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-09-27",
+    "nav": "3501213513",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2021-09-28",
+    "nav": "3502168035",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-09-29",
+    "nav": "3503119105",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-09-30",
+    "nav": "3504073727",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-10-01",
+    "nav": "3505529054",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2021-10-04",
+    "nav": "3506508890",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-10-05",
+    "nav": "3507488726",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-10-06",
+    "nav": "3508966399",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2021-10-07",
+    "nav": "3509946530",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-10-08",
+    "nav": "3510926661",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-10-11",
+    "nav": "3492406501",
+    "net_cash_flow": "0",
+    "daily_return": "-0.53"
+   },
+   {
+    "date": "2021-10-12",
+    "nav": "3493411861",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-10-13",
+    "nav": "3494413768",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-10-14",
+    "nav": "3495419228",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-10-15",
+    "nav": "3496424688",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-10-18",
+    "nav": "3497954067",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2021-10-19",
+    "nav": "3498984766",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-10-20",
+    "nav": "3500012011",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-10-21",
+    "nav": "3497446410",
+    "net_cash_flow": "0",
+    "daily_return": "-0.07"
+   },
+   {
+    "date": "2021-10-22",
+    "nav": "3498475733",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-10-25",
+    "nav": "3499530059",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-10-26",
+    "nav": "3501084510",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2021-10-27",
+    "nav": "3502135591",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-10-28",
+    "nav": "3503190227",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-10-29",
+    "nav": "3504244863",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-11-01",
+    "nav": "3505825477",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2021-11-02",
+    "nav": "3506905336",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-11-03",
+    "nav": "3507981739",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-11-04",
+    "nav": "3509061698",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-11-05",
+    "nav": "3510643487",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2021-11-08",
+    "nav": "3489732839",
+    "net_cash_flow": "0",
+    "daily_return": "-0.60"
+   },
+   {
+    "date": "2021-11-09",
+    "nav": "3490838031",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-11-10",
+    "nav": "3492437857",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2021-11-11",
+    "nav": "3493543369",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-11-12",
+    "nav": "3494648881",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-11-15",
+    "nav": "3496253143",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2021-11-16",
+    "nav": "3497383903",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-11-17",
+    "nav": "3498511206",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-11-18",
+    "nav": "3499642066",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-11-19",
+    "nav": "3500772926",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-11-22",
+    "nav": "3502403661",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2021-11-23",
+    "nav": "3503559779",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-11-24",
+    "nav": "3504712439",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-11-25",
+    "nav": "3506369222",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2021-11-26",
+    "nav": "3507525670",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-11-29",
+    "nav": "3508682118",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-11-30",
+    "nav": "3506254532",
+    "net_cash_flow": "0",
+    "daily_return": "-0.07"
+   },
+   {
+    "date": "2021-12-01",
+    "nav": "3507430867",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-12-02",
+    "nav": "3508610761",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-12-03",
+    "nav": "3509790655",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-12-06",
+    "nav": "3487966169",
+    "net_cash_flow": "0",
+    "daily_return": "-0.62"
+   },
+   {
+    "date": "2021-12-07",
+    "nav": "3489171305",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-12-08",
+    "nav": "3490372982",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-12-09",
+    "nav": "3491578218",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-12-10",
+    "nav": "3493281914",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2021-12-13",
+    "nav": "3494487390",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2021-12-14",
+    "nav": "3495717878",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2021-12-15",
+    "nav": "3497444096",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2021-12-16",
+    "nav": "3498674929",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2021-12-17",
+    "nav": "3499905762",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2021-12-20",
+    "nav": "3501636520",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2021-12-21",
+    "nav": "3502892620",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2021-12-22",
+    "nav": "3504145259",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2021-12-23",
+    "nav": "3505401459",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2021-12-24",
+    "nav": "3506657659",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2021-12-27",
+    "nav": "3508415034",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2021-12-28",
+    "nav": "3509696511",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2021-12-29",
+    "nav": "3510974526",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2021-12-30",
+    "nav": "3512758043",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2021-12-31",
+    "nav": "3514039875",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-01-03",
+    "nav": "3489789067",
+    "net_cash_flow": "0",
+    "daily_return": "-0.69"
+   },
+   {
+    "date": "2022-01-04",
+    "nav": "3491593541",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-01-05",
+    "nav": "3492897203",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-01-06",
+    "nav": "3494204427",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-01-07",
+    "nav": "3495511651",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-01-10",
+    "nav": "3493228595",
+    "net_cash_flow": "0",
+    "daily_return": "-0.07"
+   },
+   {
+    "date": "2022-01-11",
+    "nav": "3494558948",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-01-12",
+    "nav": "3495885838",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-01-13",
+    "nav": "3497216291",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-01-14",
+    "nav": "3499046454",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-01-17",
+    "nav": "3500377172",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-01-18",
+    "nav": "3501732896",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-01-19",
+    "nav": "3503589135",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-01-20",
+    "nav": "3504941665",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-01-21",
+    "nav": "3506297759",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-01-24",
+    "nav": "3508155178",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-01-25",
+    "nav": "3509536558",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-01-26",
+    "nav": "3510917938",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-01-27",
+    "nav": "3512295853",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-01-28",
+    "nav": "3513677333",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-01-31",
+    "nav": "3488038413",
+    "net_cash_flow": "0",
+    "daily_return": "-0.73"
+   },
+   {
+    "date": "2022-02-01",
+    "nav": "3489445189",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-02-02",
+    "nav": "3490851965",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-02-03",
+    "nav": "3492753316",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-02-04",
+    "nav": "3494160472",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-02-07",
+    "nav": "3495567628",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-02-08",
+    "nav": "3497498695",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-02-09",
+    "nav": "3498931162",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-02-10",
+    "nav": "3500360163",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-02-11",
+    "nav": "3501792730",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-02-14",
+    "nav": "3503725322",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-02-15",
+    "nav": "3505183210",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-02-16",
+    "nav": "3506641098",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-02-17",
+    "nav": "3508095519",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-02-18",
+    "nav": "3505944975",
+    "net_cash_flow": "0",
+    "daily_return": "-0.06"
+   },
+   {
+    "date": "2022-02-21",
+    "nav": "3507400875",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-02-22",
+    "nav": "3508881775",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-02-23",
+    "nav": "3510864740",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-02-24",
+    "nav": "3512342467",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-02-25",
+    "nav": "3513823762",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-02-28",
+    "nav": "3486296207",
+    "net_cash_flow": "0",
+    "daily_return": "-0.78"
+   },
+   {
+    "date": "2022-03-01",
+    "nav": "3487802807",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-03-02",
+    "nav": "3489309407",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-03-03",
+    "nav": "3490812539",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-03-04",
+    "nav": "3492319239",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-03-07",
+    "nav": "3494324489",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-03-08",
+    "nav": "3495856504",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-03-09",
+    "nav": "3497388519",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-03-10",
+    "nav": "3499416530",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-03-11",
+    "nav": "3500948950",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-03-14",
+    "nav": "3502481370",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-03-15",
+    "nav": "3504539195",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-03-16",
+    "nav": "3506096945",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-03-17",
+    "nav": "3507651225",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-03-18",
+    "nav": "3509209075",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-03-21",
+    "nav": "3511268550",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-03-22",
+    "nav": "3512826710",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-03-23",
+    "nav": "3514409900",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-03-24",
+    "nav": "3515989619",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2022-03-25",
+    "nav": "3518075789",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-03-28",
+    "nav": "3488115294",
+    "net_cash_flow": "0",
+    "daily_return": "-0.85"
+   },
+   {
+    "date": "2022-03-29",
+    "nav": "3489698899",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-03-30",
+    "nav": "3491805069",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-03-31",
+    "nav": "3493410558",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-04-01",
+    "nav": "3495019618",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-04-04",
+    "nav": "3493039550",
+    "net_cash_flow": "0",
+    "daily_return": "-0.06"
+   },
+   {
+    "date": "2022-04-05",
+    "nav": "3494646306",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-04-06",
+    "nav": "3496278066",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-04-07",
+    "nav": "3497906354",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-04-08",
+    "nav": "3499538214",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-04-11",
+    "nav": "3501670184",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-04-12",
+    "nav": "3503302369",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-04-13",
+    "nav": "3504959563",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-04-14",
+    "nav": "3507114379",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-04-15",
+    "nav": "3508772003",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-04-18",
+    "nav": "3510429627",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-04-19",
+    "nav": "3512589336",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-04-20",
+    "nav": "3514272309",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-04-21",
+    "nav": "3515951808",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-04-22",
+    "nav": "3517634881",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-04-25",
+    "nav": "3486289219",
+    "net_cash_flow": "0",
+    "daily_return": "-0.89"
+   },
+   {
+    "date": "2022-04-26",
+    "nav": "3487972627",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-04-27",
+    "nav": "3489681059",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-04-28",
+    "nav": "3491386017",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-04-29",
+    "nav": "3493592629",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-05-02",
+    "nav": "3495301501",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-05-03",
+    "nav": "3497010373",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-05-04",
+    "nav": "3499243379",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-05-05",
+    "nav": "3500974150",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-05-06",
+    "nav": "3502708496",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-05-09",
+    "nav": "3504942982",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-05-10",
+    "nav": "3506677673",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-05-11",
+    "nav": "3508437403",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-05-12",
+    "nav": "3510193657",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-05-13",
+    "nav": "3511953487",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-05-16",
+    "nav": "3510099745",
+    "net_cash_flow": "0",
+    "daily_return": "-0.05"
+   },
+   {
+    "date": "2022-05-17",
+    "nav": "3511857055",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-05-18",
+    "nav": "3513639368",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-05-19",
+    "nav": "3515921149",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-05-20",
+    "nav": "3517703917",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-05-23",
+    "nav": "3482679325",
+    "net_cash_flow": "0",
+    "daily_return": "-1.00"
+   },
+   {
+    "date": "2022-05-24",
+    "nav": "3484959003",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-05-25",
+    "nav": "3486767139",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-05-26",
+    "nav": "3488575275",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-05-27",
+    "nav": "3490379960",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-05-30",
+    "nav": "3492686546",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-05-31",
+    "nav": "3494495142",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-06-01",
+    "nav": "3496328756",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-06-02",
+    "nav": "3498162370",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-06-03",
+    "nav": "3500492338",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-06-06",
+    "nav": "3502326417",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-06-07",
+    "nav": "3504160496",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-06-08",
+    "nav": "3506520503",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-06-09",
+    "nav": "3508379975",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-06-10",
+    "nav": "3510235995",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-06-13",
+    "nav": "3512597582",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-06-14",
+    "nav": "3514457524",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-06-15",
+    "nav": "3516342499",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-06-16",
+    "nav": "3518227474",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-06-17",
+    "nav": "3520108996",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-06-20",
+    "nav": "3484940956",
+    "net_cash_flow": "0",
+    "daily_return": "-1.00"
+   },
+   {
+    "date": "2022-06-21",
+    "nav": "3486826406",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-06-22",
+    "nav": "3488736894",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-06-23",
+    "nav": "3487065238",
+    "net_cash_flow": "0",
+    "daily_return": "-0.05"
+   },
+   {
+    "date": "2022-06-24",
+    "nav": "3488969536",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-06-27",
+    "nav": "3490877388",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2022-06-28",
+    "nav": "3493283900",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-06-29",
+    "nav": "3495217139",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-06-30",
+    "nav": "3497150378",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-07-01",
+    "nav": "3499080163",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-07-04",
+    "nav": "3501513702",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-07-05",
+    "nav": "3503447426",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-07-06",
+    "nav": "3505406162",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-07-07",
+    "nav": "3507364898",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-07-08",
+    "nav": "3509821934",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-07-11",
+    "nav": "3511781160",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-07-12",
+    "nav": "3513740386",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-07-13",
+    "nav": "3516227559",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-07-14",
+    "nav": "3518212197",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-07-15",
+    "nav": "3520193379",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-07-18",
+    "nav": "3483139572",
+    "net_cash_flow": "0",
+    "daily_return": "-1.05"
+   },
+   {
+    "date": "2022-07-19",
+    "nav": "3485124705",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-07-20",
+    "nav": "3487134865",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-07-21",
+    "nav": "3489145025",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-07-22",
+    "nav": "3491151728",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-07-25",
+    "nav": "3493660198",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-07-26",
+    "nav": "3495670858",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-07-27",
+    "nav": "3497681518",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-07-28",
+    "nav": "3500216625",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-07-29",
+    "nav": "3502249265",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-08-01",
+    "nav": "3504285462",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-08-02",
+    "nav": "3502717123",
+    "net_cash_flow": "0",
+    "daily_return": "-0.04"
+   },
+   {
+    "date": "2022-08-03",
+    "nav": "3504750404",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-08-04",
+    "nav": "3506808686",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-08-05",
+    "nav": "3508863510",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-08-08",
+    "nav": "3511424157",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-08-09",
+    "nav": "3513482949",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-08-10",
+    "nav": "3515541741",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-08-11",
+    "nav": "3517625539",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-08-12",
+    "nav": "3520209793",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-08-15",
+    "nav": "3480775846",
+    "net_cash_flow": "0",
+    "daily_return": "-1.12"
+   },
+   {
+    "date": "2022-08-16",
+    "nav": "3482860159",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-08-17",
+    "nav": "3485441332",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-08-18",
+    "nav": "3487551076",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-08-19",
+    "nav": "3489657360",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-08-22",
+    "nav": "3492265324",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-08-23",
+    "nav": "3494375588",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-08-24",
+    "nav": "3496485852",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-08-25",
+    "nav": "3498621137",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-08-26",
+    "nav": "3500752962",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-08-29",
+    "nav": "3503388582",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2022-08-30",
+    "nav": "3505524392",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-08-31",
+    "nav": "3507660202",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-09-01",
+    "nav": "3510322553",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2022-09-02",
+    "nav": "3512480358",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-09-05",
+    "nav": "3514641724",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-09-06",
+    "nav": "3517305895",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2022-09-07",
+    "nav": "3519467691",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-09-08",
+    "nav": "3521654523",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-09-09",
+    "nav": "3523837893",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-09-12",
+    "nav": "3478892137",
+    "net_cash_flow": "0",
+    "daily_return": "-1.28"
+   },
+   {
+    "date": "2022-09-13",
+    "nav": "3481075937",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-09-14",
+    "nav": "3483259737",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-09-15",
+    "nav": "3485468537",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-09-16",
+    "nav": "3488171464",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2022-09-19",
+    "nav": "3490380804",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-09-20",
+    "nav": "3492590144",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-09-21",
+    "nav": "3495298394",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2022-09-22",
+    "nav": "3497533184",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-09-23",
+    "nav": "3499767974",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-09-26",
+    "nav": "3502499545",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2022-09-27",
+    "nav": "3504734880",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-09-28",
+    "nav": "3506970215",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-09-29",
+    "nav": "3509230565",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-09-30",
+    "nav": "3511490915",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-10-03",
+    "nav": "3514250286",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2022-10-04",
+    "nav": "3516511186",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-10-05",
+    "nav": "3518772086",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-10-06",
+    "nav": "3521561846",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2022-10-07",
+    "nav": "3523848221",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2022-10-10",
+    "nav": "3480585631",
+    "net_cash_flow": "0",
+    "daily_return": "-1.23"
+   },
+   {
+    "date": "2022-10-11",
+    "nav": "3483368211",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2022-10-12",
+    "nav": "3485655141",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-10-13",
+    "nav": "3487967101",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-10-14",
+    "nav": "3490279061",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-10-17",
+    "nav": "3493085495",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2022-10-18",
+    "nav": "3495398015",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-10-19",
+    "nav": "3497710535",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-10-20",
+    "nav": "3500048090",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-10-21",
+    "nav": "3502885435",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2022-10-24",
+    "nav": "3505219988",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-10-25",
+    "nav": "3507558108",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-10-26",
+    "nav": "3506287696",
+    "net_cash_flow": "0",
+    "daily_return": "-0.04"
+   },
+   {
+    "date": "2022-10-27",
+    "nav": "3508647472",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-10-28",
+    "nav": "3511007248",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-10-31",
+    "nav": "3513866152",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2022-11-01",
+    "nav": "3516226498",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-11-02",
+    "nav": "3518586844",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-11-03",
+    "nav": "3520972199",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-11-04",
+    "nav": "3523357554",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-11-07",
+    "nav": "3478717801",
+    "net_cash_flow": "0",
+    "daily_return": "-1.27"
+   },
+   {
+    "date": "2022-11-08",
+    "nav": "3481103731",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-11-09",
+    "nav": "3483489661",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-11-10",
+    "nav": "3486397495",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2022-11-11",
+    "nav": "3488808919",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-11-14",
+    "nav": "3491216874",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-11-15",
+    "nav": "3494126728",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2022-11-16",
+    "nav": "3496538732",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-11-17",
+    "nav": "3498975760",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-11-18",
+    "nav": "3501412788",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-11-21",
+    "nav": "3504346611",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2022-11-22",
+    "nav": "3506784224",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-11-23",
+    "nav": "3509221837",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-11-24",
+    "nav": "3511684479",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-11-25",
+    "nav": "3514649336",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2022-11-28",
+    "nav": "3517108998",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-11-29",
+    "nav": "3519572230",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-11-30",
+    "nav": "3522539147",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2022-12-01",
+    "nav": "3525002869",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-12-02",
+    "nav": "3527491630",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-12-05",
+    "nav": "3476833792",
+    "net_cash_flow": "0",
+    "daily_return": "-1.44"
+   },
+   {
+    "date": "2022-12-06",
+    "nav": "3479319089",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-12-07",
+    "nav": "3481804386",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-12-08",
+    "nav": "3484289683",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-12-09",
+    "nav": "3486799983",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-12-12",
+    "nav": "3489804561",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2022-12-13",
+    "nav": "3492315461",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-12-14",
+    "nav": "3494826361",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-12-15",
+    "nav": "3497836511",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2022-12-16",
+    "nav": "3500372924",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-12-19",
+    "nav": "3502905864",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-12-20",
+    "nav": "3505943142",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2022-12-21",
+    "nav": "3508480160",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-12-22",
+    "nav": "3511017178",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-12-23",
+    "nav": "3513579214",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-12-26",
+    "nav": "3516640572",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2022-12-27",
+    "nav": "3519203218",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-12-28",
+    "nav": "3521765864",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-12-29",
+    "nav": "3524328510",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2022-12-30",
+    "nav": "3527421019",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-01-02",
+    "nav": "3478448049",
+    "net_cash_flow": "0",
+    "daily_return": "-1.39"
+   },
+   {
+    "date": "2023-01-03",
+    "nav": "3481036333",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2023-01-04",
+    "nav": "3484120702",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-01-05",
+    "nav": "3486709501",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2023-01-06",
+    "nav": "3489323333",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2023-01-09",
+    "nav": "3492431330",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-01-10",
+    "nav": "3495045782",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2023-01-11",
+    "nav": "3497660234",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2023-01-12",
+    "nav": "3500274686",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2023-01-13",
+    "nav": "3502914176",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-01-16",
+    "nav": "3501948390",
+    "net_cash_flow": "0",
+    "daily_return": "-0.03"
+   },
+   {
+    "date": "2023-01-17",
+    "nav": "3504584200",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-01-18",
+    "nav": "3507220010",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-01-19",
+    "nav": "3510357645",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-01-20",
+    "nav": "3513018987",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-01-23",
+    "nav": "3515676853",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-01-24",
+    "nav": "3518841710",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-01-25",
+    "nav": "3521503682",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-01-26",
+    "nav": "3524165654",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-01-27",
+    "nav": "3526852638",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-01-30",
+    "nav": "3474582787",
+    "net_cash_flow": "0",
+    "daily_return": "-1.48"
+   },
+   {
+    "date": "2023-01-31",
+    "nav": "3477266856",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-02-01",
+    "nav": "3479954475",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-02-02",
+    "nav": "3482642094",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-02-03",
+    "nav": "3485851720",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-02-06",
+    "nav": "3488564896",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-02-07",
+    "nav": "3491274621",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-02-08",
+    "nav": "3494486507",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-02-09",
+    "nav": "3497200323",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-02-10",
+    "nav": "3499939166",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-02-13",
+    "nav": "3503178249",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-02-14",
+    "nav": "3505914185",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-02-15",
+    "nav": "3508653673",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-02-16",
+    "nav": "3511393161",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-02-17",
+    "nav": "3514157681",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-02-20",
+    "nav": "3517425176",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-02-21",
+    "nav": "3520186794",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-02-22",
+    "nav": "3522951964",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-02-23",
+    "nav": "3522083834",
+    "net_cash_flow": "0",
+    "daily_return": "-0.02"
+   },
+   {
+    "date": "2023-02-24",
+    "nav": "3524870045",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-02-27",
+    "nav": "3472154036",
+    "net_cash_flow": "0",
+    "daily_return": "-1.50"
+   },
+   {
+    "date": "2023-02-28",
+    "nav": "3475431984",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-03-01",
+    "nav": "3478218850",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-03-02",
+    "nav": "3481005716",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-03-03",
+    "nav": "3483817588",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-03-06",
+    "nav": "3487126880",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-03-07",
+    "nav": "3489935858",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-03-08",
+    "nav": "3492748390",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-03-09",
+    "nav": "3495560922",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-03-10",
+    "nav": "3498898130",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-03-13",
+    "nav": "3501736238",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-03-14",
+    "nav": "3504570891",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-03-15",
+    "nav": "3507910459",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-03-16",
+    "nav": "3510749232",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-03-17",
+    "nav": "3513613026",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-03-20",
+    "nav": "3516979885",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-03-21",
+    "nav": "3519840794",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-03-22",
+    "nav": "3522705258",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-03-23",
+    "nav": "3525569722",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-03-24",
+    "nav": "3528459212",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-03-27",
+    "nav": "3474283327",
+    "net_cash_flow": "0",
+    "daily_return": "-1.54"
+   },
+   {
+    "date": "2023-03-28",
+    "nav": "3477169936",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-03-29",
+    "nav": "3480060101",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-03-30",
+    "nav": "3483446416",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-03-31",
+    "nav": "3486362192",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-04-03",
+    "nav": "3489277968",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-04-04",
+    "nav": "3488605479",
+    "net_cash_flow": "0",
+    "daily_return": "-0.02"
+   },
+   {
+    "date": "2023-04-05",
+    "nav": "3491517179",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-04-06",
+    "nav": "3494428879",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-04-07",
+    "nav": "3497340579",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-04-10",
+    "nav": "3500777494",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-04-11",
+    "nav": "3503711321",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-04-12",
+    "nav": "3506648706",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-04-13",
+    "nav": "3509586091",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-04-14",
+    "nav": "3513026031",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-04-17",
+    "nav": "3515989011",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-04-18",
+    "nav": "3518948533",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-04-19",
+    "nav": "3522415938",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-04-20",
+    "nav": "3525379608",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-04-21",
+    "nav": "3528343278",
+    "net_cash_flow": "0",
+    "daily_return": "0.08"
+   },
+   {
+    "date": "2023-04-24",
+    "nav": "3472290463",
+    "net_cash_flow": "0",
+    "daily_return": "-1.59"
+   },
+   {
+    "date": "2023-04-25",
+    "nav": "3475276284",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-04-26",
+    "nav": "3478265664",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-04-27",
+    "nav": "3481255044",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-04-28",
+    "nav": "3484244424",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-05-01",
+    "nav": "3487756004",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-05-02",
+    "nav": "3490767544",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-05-03",
+    "nav": "3493782644",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-05-04",
+    "nav": "3497296724",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-05-05",
+    "nav": "3500312424",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-05-08",
+    "nav": "3503353154",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-05-09",
+    "nav": "3506891213",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-05-10",
+    "nav": "3509932648",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-05-11",
+    "nav": "3512974083",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-05-12",
+    "nav": "3516015518",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-05-15",
+    "nav": "3519585203",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-05-16",
+    "nav": "3522648822",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-05-17",
+    "nav": "3525716002",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-05-18",
+    "nav": "3528783182",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-05-19",
+    "nav": "3528209646",
+    "net_cash_flow": "0",
+    "daily_return": "-0.02"
+   },
+   {
+    "date": "2023-05-22",
+    "nav": "3469787598",
+    "net_cash_flow": "0",
+    "daily_return": "-1.66"
+   },
+   {
+    "date": "2023-05-23",
+    "nav": "3472871928",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-05-24",
+    "nav": "3476455020",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-05-25",
+    "nav": "3479543527",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-05-26",
+    "nav": "3482632034",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-05-29",
+    "nav": "3486242600",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-05-30",
+    "nav": "3489353273",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-05-31",
+    "nav": "3492467509",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-06-01",
+    "nav": "3495581745",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-06-02",
+    "nav": "3498695981",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-06-05",
+    "nav": "3502335386",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-06-06",
+    "nav": "3505475261",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-06-07",
+    "nav": "3508611672",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-06-08",
+    "nav": "3512253677",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-06-09",
+    "nav": "3515394277",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-06-12",
+    "nav": "3518559901",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-06-13",
+    "nav": "3522229440",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-06-14",
+    "nav": "3525392229",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-06-15",
+    "nav": "3528558583",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-06-16",
+    "nav": "3531724937",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-06-19",
+    "nav": "3471836400",
+    "net_cash_flow": "0",
+    "daily_return": "-1.70"
+   },
+   {
+    "date": "2023-06-20",
+    "nav": "3475028418",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-06-21",
+    "nav": "3478216971",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-06-22",
+    "nav": "3481409089",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-06-23",
+    "nav": "3485097487",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-06-26",
+    "nav": "3488315279",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-06-27",
+    "nav": "3491533071",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-06-28",
+    "nav": "3491160357",
+    "net_cash_flow": "0",
+    "daily_return": "-0.01"
+   },
+   {
+    "date": "2023-06-29",
+    "nav": "3494373641",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-06-30",
+    "nav": "3497586925",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-07-03",
+    "nav": "3501325337",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-07-04",
+    "nav": "3504564269",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-07-05",
+    "nav": "3507799734",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-07-06",
+    "nav": "3511038766",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-07-07",
+    "nav": "3514277798",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-07-10",
+    "nav": "3518045193",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-07-11",
+    "nav": "3521309883",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-07-12",
+    "nav": "3524571105",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-07-13",
+    "nav": "3528341200",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-07-14",
+    "nav": "3531606640",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-07-17",
+    "nav": "3469349938",
+    "net_cash_flow": "0",
+    "daily_return": "-1.76"
+   },
+   {
+    "date": "2023-07-18",
+    "nav": "3473134561",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-07-19",
+    "nav": "3476422206",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-07-20",
+    "nav": "3479713419",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-07-21",
+    "nav": "3483004632",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-07-24",
+    "nav": "3486817658",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-07-25",
+    "nav": "3490134554",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-07-26",
+    "nav": "3493447981",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-07-27",
+    "nav": "3496764977",
+    "net_cash_flow": "0",
+    "daily_return": "0.09"
+   },
+   {
+    "date": "2023-07-28",
+    "nav": "3500581403",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-07-31",
+    "nav": "3503924092",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-08-01",
+    "nav": "3507266781",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-08-02",
+    "nav": "3511107425",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-08-03",
+    "nav": "3514450879",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-08-04",
+    "nav": "3517794333",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-08-07",
+    "nav": "3517513163",
+    "net_cash_flow": "0",
+    "daily_return": "-0.01"
+   },
+   {
+    "date": "2023-08-08",
+    "nav": "3520876831",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-08-09",
+    "nav": "3524237028",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-08-10",
+    "nav": "3527600796",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-08-11",
+    "nav": "3530964564",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-08-14",
+    "nav": "3467816342",
+    "net_cash_flow": "0",
+    "daily_return": "-1.79"
+   },
+   {
+    "date": "2023-08-15",
+    "nav": "3471205787",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-08-16",
+    "nav": "3474591761",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-08-17",
+    "nav": "3478476701",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-08-18",
+    "nav": "3481866921",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-08-21",
+    "nav": "3485257141",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-08-22",
+    "nav": "3489169798",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-08-23",
+    "nav": "3492582238",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-08-24",
+    "nav": "3495998250",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-08-25",
+    "nav": "3499414262",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-08-28",
+    "nav": "3503330419",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-08-29",
+    "nav": "3506772133",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-08-30",
+    "nav": "3510210374",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-08-31",
+    "nav": "3513652188",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-09-01",
+    "nav": "3517596887",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-09-04",
+    "nav": "3521039386",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-09-05",
+    "nav": "3524506912",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-09-06",
+    "nav": "3528475914",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-09-07",
+    "nav": "3531944230",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-09-08",
+    "nav": "3535412546",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-09-11",
+    "nav": "3470285762",
+    "net_cash_flow": "0",
+    "daily_return": "-1.84"
+   },
+   {
+    "date": "2023-09-12",
+    "nav": "3473779805",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-09-13",
+    "nav": "3477270374",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-09-14",
+    "nav": "3480764517",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-09-15",
+    "nav": "3484258660",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-09-18",
+    "nav": "3484176599",
+    "net_cash_flow": "0",
+    "daily_return": "0.00"
+   },
+   {
+    "date": "2023-09-19",
+    "nav": "3487690739",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-09-20",
+    "nav": "3491201404",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-09-21",
+    "nav": "3495214439",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-09-22",
+    "nav": "3498729379",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-09-25",
+    "nav": "3502244319",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-09-26",
+    "nav": "3506285165",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2023-09-27",
+    "nav": "3509822340",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-09-28",
+    "nav": "3513363091",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-09-29",
+    "nav": "3516903842",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-10-02",
+    "nav": "3520948313",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2023-10-03",
+    "nav": "3524514785",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-10-04",
+    "nav": "3528077780",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-10-05",
+    "nav": "3531644352",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-10-06",
+    "nav": "3535717484",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2023-10-09",
+    "nav": "3465651126",
+    "net_cash_flow": "0",
+    "daily_return": "-1.98"
+   },
+   {
+    "date": "2023-10-10",
+    "nav": "3469243429",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-10-11",
+    "nav": "3473330232",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2023-10-12",
+    "nav": "3476919800",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-10-13",
+    "nav": "3480512918",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-10-16",
+    "nav": "3484602681",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2023-10-17",
+    "nav": "3488221545",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-10-18",
+    "nav": "3491840409",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-10-19",
+    "nav": "3495455822",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-10-20",
+    "nav": "3499074786",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-10-23",
+    "nav": "3503193995",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2023-10-24",
+    "nav": "3506838715",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-10-25",
+    "nav": "3510483435",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-10-26",
+    "nav": "3510507279",
+    "net_cash_flow": "0",
+    "daily_return": "0.00"
+   },
+   {
+    "date": "2023-10-27",
+    "nav": "3514146879",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-10-30",
+    "nav": "3517786479",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-10-31",
+    "nav": "3521955679",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2023-11-01",
+    "nav": "3525621009",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-11-02",
+    "nav": "3529282886",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-11-03",
+    "nav": "3532948316",
+    "net_cash_flow": "0",
+    "daily_return": "0.10"
+   },
+   {
+    "date": "2023-11-06",
+    "nav": "3464092066",
+    "net_cash_flow": "0",
+    "daily_return": "-1.95"
+   },
+   {
+    "date": "2023-11-07",
+    "nav": "3467783236",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-11-08",
+    "nav": "3471474406",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-11-09",
+    "nav": "3475162123",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-11-10",
+    "nav": "3479349253",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2023-11-13",
+    "nav": "3483041258",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-11-14",
+    "nav": "3486758278",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-11-15",
+    "nav": "3490973373",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2023-11-16",
+    "nav": "3494687679",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-11-17",
+    "nav": "3498405539",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-11-20",
+    "nav": "3502623694",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2023-11-21",
+    "nav": "3506367319",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-11-22",
+    "nav": "3510110944",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-11-23",
+    "nav": "3513851114",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-11-24",
+    "nav": "3517594839",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-11-27",
+    "nav": "3521842584",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2023-11-28",
+    "nav": "3525612084",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-11-29",
+    "nav": "3529381584",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-11-30",
+    "nav": "3533653898",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2023-12-01",
+    "nav": "3537424248",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-12-04",
+    "nav": "3466089598",
+    "net_cash_flow": "0",
+    "daily_return": "-2.02"
+   },
+   {
+    "date": "2023-12-05",
+    "nav": "3470378508",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2023-12-06",
+    "nav": "3474174648",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-12-07",
+    "nav": "3477967332",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-12-08",
+    "nav": "3481763572",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-12-11",
+    "nav": "3481984688",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2023-12-12",
+    "nav": "3485775492",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-12-13",
+    "nav": "3489591300",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-12-14",
+    "nav": "3493403651",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-12-15",
+    "nav": "3497719139",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2023-12-18",
+    "nav": "3501535807",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-12-19",
+    "nav": "3505352475",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-12-20",
+    "nav": "3509696017",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2023-12-21",
+    "nav": "3513535001",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-12-22",
+    "nav": "3517377543",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-12-25",
+    "nav": "3521724245",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2023-12-26",
+    "nav": "3525567552",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-12-27",
+    "nav": "3529435878",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-12-28",
+    "nav": "3533300745",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2023-12-29",
+    "nav": "3537169171",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2024-01-01",
+    "nav": "3464471682",
+    "net_cash_flow": "0",
+    "daily_return": "-2.06"
+   },
+   {
+    "date": "2024-01-02",
+    "nav": "3468340878",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2024-01-03",
+    "nav": "3472235098",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2024-01-04",
+    "nav": "3476620784",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-01-05",
+    "nav": "3480515879",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2024-01-08",
+    "nav": "3484410974",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2024-01-09",
+    "nav": "3488803319",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-01-10",
+    "nav": "3492724223",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2024-01-11",
+    "nav": "3496641667",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2024-01-12",
+    "nav": "3500562671",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2024-01-15",
+    "nav": "3504984045",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-01-16",
+    "nav": "3508905829",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2024-01-17",
+    "nav": "3512852652",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2024-01-18",
+    "nav": "3516796014",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2024-01-19",
+    "nav": "3517117701",
+    "net_cash_flow": "0",
+    "daily_return": "0.01"
+   },
+   {
+    "date": "2024-01-22",
+    "nav": "3521058972",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2024-01-23",
+    "nav": "3525000243",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2024-01-24",
+    "nav": "3529472382",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-01-25",
+    "nav": "3533435984",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2024-01-26",
+    "nav": "3537403148",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2024-01-29",
+    "nav": "3462837467",
+    "net_cash_flow": "0",
+    "daily_return": "-2.11"
+   },
+   {
+    "date": "2024-01-30",
+    "nav": "3466805421",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2024-01-31",
+    "nav": "3470798388",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-02-01",
+    "nav": "3474787893",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2024-02-02",
+    "nav": "3478780960",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2024-02-05",
+    "nav": "3483270432",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-02-06",
+    "nav": "3487264294",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2024-02-07",
+    "nav": "3491283174",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-02-08",
+    "nav": "3495797391",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-02-09",
+    "nav": "3499817171",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2024-02-12",
+    "nav": "3503836951",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2024-02-13",
+    "nav": "3508357931",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-02-14",
+    "nav": "3512403539",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-02-15",
+    "nav": "3516449147",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-02-16",
+    "nav": "3520491291",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2024-02-19",
+    "nav": "3525041419",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-02-20",
+    "nav": "3529087932",
+    "net_cash_flow": "0",
+    "daily_return": "0.11"
+   },
+   {
+    "date": "2024-02-21",
+    "nav": "3533159478",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-02-22",
+    "nav": "3537231024",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-02-23",
+    "nav": "3541806760",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-02-26",
+    "nav": "3464756096",
+    "net_cash_flow": "0",
+    "daily_return": "-2.18"
+   },
+   {
+    "date": "2024-02-27",
+    "nav": "3468828552",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-02-28",
+    "nav": "3469370038",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2024-02-29",
+    "nav": "3473461664",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-03-01",
+    "nav": "3477549824",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-03-04",
+    "nav": "3482137885",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-03-05",
+    "nav": "3486230426",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-03-06",
+    "nav": "3490347974",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-03-07",
+    "nav": "3494465522",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-03-08",
+    "nav": "3498579604",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-03-11",
+    "nav": "3503197682",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-03-12",
+    "nav": "3507316150",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-03-13",
+    "nav": "3511459630",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-03-14",
+    "nav": "3516106010",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-03-15",
+    "nav": "3520246848",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-03-18",
+    "nav": "3524391253",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-03-19",
+    "nav": "3529041033",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-03-20",
+    "nav": "3533211285",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-03-21",
+    "nav": "3537381537",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-03-22",
+    "nav": "3541548321",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-03-25",
+    "nav": "3463137728",
+    "net_cash_flow": "0",
+    "daily_return": "-2.21"
+   },
+   {
+    "date": "2024-03-26",
+    "nav": "3467308910",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-03-27",
+    "nav": "3471505119",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-03-28",
+    "nav": "3475701328",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-03-29",
+    "nav": "3480389498",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-04-01",
+    "nav": "3484586642",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-04-02",
+    "nav": "3488783786",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-04-03",
+    "nav": "3493503902",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-04-04",
+    "nav": "3497726918",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-04-05",
+    "nav": "3501946465",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-04-08",
+    "nav": "3502566269",
+    "net_cash_flow": "0",
+    "daily_return": "0.02"
+   },
+   {
+    "date": "2024-04-09",
+    "nav": "3506783337",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-04-10",
+    "nav": "3511025406",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-04-11",
+    "nav": "3515267475",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-04-12",
+    "nav": "3519506074",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-04-15",
+    "nav": "3524252923",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-04-16",
+    "nav": "3528495937",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-04-17",
+    "nav": "3532738951",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-04-18",
+    "nav": "3537514191",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-04-19",
+    "nav": "3541779590",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-04-22",
+    "nav": "3461011160",
+    "net_cash_flow": "0",
+    "daily_return": "-2.28"
+   },
+   {
+    "date": "2024-04-23",
+    "nav": "3465772900",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-04-24",
+    "nav": "3470042720",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-04-25",
+    "nav": "3474337556",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-04-26",
+    "nav": "3478628920",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-04-29",
+    "nav": "3483420041",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-04-30",
+    "nav": "3487715832",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-05-01",
+    "nav": "3492011623",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-05-02",
+    "nav": "3496332435",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-05-03",
+    "nav": "3501149390",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-05-06",
+    "nav": "3505471162",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-05-07",
+    "nav": "3509792934",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-05-08",
+    "nav": "3514616901",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-05-09",
+    "nav": "3518964564",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-05-10",
+    "nav": "3523308754",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-05-13",
+    "nav": "3528161307",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-05-14",
+    "nav": "3532509935",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-05-15",
+    "nav": "3536858563",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-05-16",
+    "nav": "3541232227",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-05-17",
+    "nav": "3545602417",
+    "net_cash_flow": "0",
+    "daily_return": "0.12"
+   },
+   {
+    "date": "2024-05-20",
+    "nav": "3459310445",
+    "net_cash_flow": "0",
+    "daily_return": "-2.43"
+   },
+   {
+    "date": "2024-05-21",
+    "nav": "3463677945",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-05-22",
+    "nav": "3468045445",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-05-23",
+    "nav": "3472932290",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-05-24",
+    "nav": "3477322190",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-05-27",
+    "nav": "3481715665",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-05-28",
+    "nav": "3486606110",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-05-29",
+    "nav": "3491000460",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-05-30",
+    "nav": "3495419820",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-05-31",
+    "nav": "3499835705",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-06-03",
+    "nav": "3504755650",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-06-04",
+    "nav": "3509175990",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-06-05",
+    "nav": "3513596330",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-06-06",
+    "nav": "3518041685",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-06-07",
+    "nav": "3522987579",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-06-10",
+    "nav": "3527433919",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-06-11",
+    "nav": "3531880259",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-06-12",
+    "nav": "3536833269",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-06-13",
+    "nav": "3541305519",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-06-14",
+    "nav": "3545777769",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-06-17",
+    "nav": "3458445109",
+    "net_cash_flow": "0",
+    "daily_return": "-2.46"
+   },
+   {
+    "date": "2024-06-18",
+    "nav": "3462918349",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-06-19",
+    "nav": "3467391589",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-06-20",
+    "nav": "3471889859",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-06-21",
+    "nav": "3476388129",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-06-24",
+    "nav": "3481378953",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-06-25",
+    "nav": "3485878218",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-06-26",
+    "nav": "3490377483",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-06-27",
+    "nav": "3495400478",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-06-28",
+    "nav": "3499925678",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-07-01",
+    "nav": "3504447426",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-07-02",
+    "nav": "3505362682",
+    "net_cash_flow": "0",
+    "daily_return": "0.03"
+   },
+   {
+    "date": "2024-07-03",
+    "nav": "3509881502",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-07-04",
+    "nav": "3514425326",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-07-05",
+    "nav": "3518969150",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-07-08",
+    "nav": "3524014532",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-07-09",
+    "nav": "3528559361",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-07-10",
+    "nav": "3533104190",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-07-11",
+    "nav": "3537674028",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-07-12",
+    "nav": "3542752506",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-07-15",
+    "nav": "3456268841",
+    "net_cash_flow": "0",
+    "daily_return": "-2.44"
+   },
+   {
+    "date": "2024-07-16",
+    "nav": "3460839689",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-07-17",
+    "nav": "3465903707",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-07-18",
+    "nav": "3470500484",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-07-19",
+    "nav": "3475097261",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-07-22",
+    "nav": "3480186499",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-07-23",
+    "nav": "3484784291",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-07-24",
+    "nav": "3489382083",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-07-25",
+    "nav": "3494004899",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-07-26",
+    "nav": "3498627715",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-07-29",
+    "nav": "3503747581",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-07-30",
+    "nav": "3508371417",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-07-31",
+    "nav": "3512995253",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-08-01",
+    "nav": "3518147388",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-08-02",
+    "nav": "3522797178",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-08-05",
+    "nav": "3527443513",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-08-06",
+    "nav": "3532599448",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-08-07",
+    "nav": "3537250263",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-08-08",
+    "nav": "3541926117",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-08-09",
+    "nav": "3546601971",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-08-12",
+    "nav": "3454592937",
+    "net_cash_flow": "0",
+    "daily_return": "-2.59"
+   },
+   {
+    "date": "2024-08-13",
+    "nav": "3459262195",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-08-14",
+    "nav": "3463931453",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-08-15",
+    "nav": "3468625714",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-08-16",
+    "nav": "3473814865",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-08-19",
+    "nav": "3478506604",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-08-20",
+    "nav": "3483201900",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-08-21",
+    "nav": "3488394891",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-08-22",
+    "nav": "3493091122",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-08-23",
+    "nav": "3497812366",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-08-26",
+    "nav": "3503030662",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-08-27",
+    "nav": "3507752946",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-08-28",
+    "nav": "3512475230",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-08-29",
+    "nav": "3517197514",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-08-30",
+    "nav": "3521944816",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-09-02",
+    "nav": "3527193880",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-09-03",
+    "nav": "3531942227",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-09-04",
+    "nav": "3536690574",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-09-05",
+    "nav": "3541946976",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-09-06",
+    "nav": "3546721296",
+    "net_cash_flow": "0",
+    "daily_return": "0.13"
+   },
+   {
+    "date": "2024-09-09",
+    "nav": "3456385757",
+    "net_cash_flow": "0",
+    "daily_return": "-2.55"
+   },
+   {
+    "date": "2024-09-10",
+    "nav": "3461652082",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-09-11",
+    "nav": "3466427452",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-09-12",
+    "nav": "3471202822",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-09-13",
+    "nav": "3476003225",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-09-16",
+    "nav": "3481295883",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-09-17",
+    "nav": "3486097341",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-09-18",
+    "nav": "3490898799",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-09-19",
+    "nav": "3495700257",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-09-20",
+    "nav": "3496930065",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2024-09-23",
+    "nav": "3501746188",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-09-24",
+    "nav": "3506565872",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-09-25",
+    "nav": "3511887976",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-09-26",
+    "nav": "3516708620",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-09-27",
+    "nav": "3521554271",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-09-30",
+    "nav": "3526901771",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-10-01",
+    "nav": "3531748487",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-10-02",
+    "nav": "3536595203",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-10-03",
+    "nav": "3541441919",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-10-04",
+    "nav": "3546313647",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-10-07",
+    "nav": "3454626098",
+    "net_cash_flow": "0",
+    "daily_return": "-2.59"
+   },
+   {
+    "date": "2024-10-08",
+    "nav": "3459498896",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-10-09",
+    "nav": "3464371694",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-10-10",
+    "nav": "3469738147",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-10-11",
+    "nav": "3474636937",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-10-14",
+    "nav": "3479532264",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-10-15",
+    "nav": "3484927734",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2024-10-16",
+    "nav": "3489827599",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-10-17",
+    "nav": "3494727464",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-10-18",
+    "nav": "3499652356",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-10-21",
+    "nav": "3505077738",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2024-10-22",
+    "nav": "3510000146",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-10-23",
+    "nav": "3514926118",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-10-24",
+    "nav": "3519852090",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-10-25",
+    "nav": "3525307509",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-10-28",
+    "nav": "3530259498",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-10-29",
+    "nav": "3535208023",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-10-30",
+    "nav": "3536507048",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2024-10-31",
+    "nav": "3541452045",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-11-01",
+    "nav": "3546422043",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-11-04",
+    "nav": "3452878616",
+    "net_cash_flow": "0",
+    "daily_return": "-2.64"
+   },
+   {
+    "date": "2024-11-05",
+    "nav": "3457846139",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-11-06",
+    "nav": "3462817227",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-11-07",
+    "nav": "3467788315",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-11-08",
+    "nav": "3472784409",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-11-11",
+    "nav": "3478275998",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2024-11-12",
+    "nav": "3483269621",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-11-13",
+    "nav": "3488266810",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-11-14",
+    "nav": "3493762479",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2024-11-15",
+    "nav": "3498785679",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-11-18",
+    "nav": "3503808879",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-11-19",
+    "nav": "3509330092",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2024-11-20",
+    "nav": "3514354392",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-11-21",
+    "nav": "3519378692",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-11-22",
+    "nav": "3524428013",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-11-25",
+    "nav": "3529982824",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2024-11-26",
+    "nav": "3535029683",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-11-27",
+    "nav": "3540080109",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-11-28",
+    "nav": "3545130535",
+    "net_cash_flow": "0",
+    "daily_return": "0.14"
+   },
+   {
+    "date": "2024-11-29",
+    "nav": "3550715502",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2024-12-02",
+    "nav": "3454666724",
+    "net_cash_flow": "0",
+    "daily_return": "-2.71"
+   },
+   {
+    "date": "2024-12-03",
+    "nav": "3459739718",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-12-04",
+    "nav": "3465308625",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2024-12-05",
+    "nav": "3470386197",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-12-06",
+    "nav": "3475488805",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-12-09",
+    "nav": "3477024641",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2024-12-10",
+    "nav": "3482116472",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-12-11",
+    "nav": "3487211872",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-12-12",
+    "nav": "3492307272",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-12-13",
+    "nav": "3497427672",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-12-16",
+    "nav": "3503048542",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2024-12-17",
+    "nav": "3508166492",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-12-18",
+    "nav": "3513288012",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-12-19",
+    "nav": "3518913062",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2024-12-20",
+    "nav": "3524060612",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-12-23",
+    "nav": "3529208162",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-12-24",
+    "nav": "3534858847",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2024-12-25",
+    "nav": "3540007522",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-12-26",
+    "nav": "3545156197",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-12-27",
+    "nav": "3550304872",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2024-12-30",
+    "nav": "3452906872",
+    "net_cash_flow": "0",
+    "daily_return": "-2.74"
+   },
+   {
+    "date": "2024-12-31",
+    "nav": "3458078121",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-01-01",
+    "nav": "3463252941",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-01-02",
+    "nav": "3468427761",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-01-03",
+    "nav": "3474096811",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-01-06",
+    "nav": "3479297686",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-01-07",
+    "nav": "3484495089",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-01-08",
+    "nav": "3490193399",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-01-09",
+    "nav": "3495395409",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-01-10",
+    "nav": "3500597419",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-01-13",
+    "nav": "3506324904",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-01-14",
+    "nav": "3511549511",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-01-15",
+    "nav": "3516777691",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-01-16",
+    "nav": "3522005871",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-01-17",
+    "nav": "3527234051",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-01-20",
+    "nav": "3532992916",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-01-21",
+    "nav": "3538243703",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-01-22",
+    "nav": "3543498063",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-01-23",
+    "nav": "3545089171",
+    "net_cash_flow": "0",
+    "daily_return": "0.04"
+   },
+   {
+    "date": "2025-01-24",
+    "nav": "3550336007",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-01-27",
+    "nav": "3450591047",
+    "net_cash_flow": "0",
+    "daily_return": "-2.81"
+   },
+   {
+    "date": "2025-01-28",
+    "nav": "3456350343",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-01-29",
+    "nav": "3461623333",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-01-30",
+    "nav": "3466896323",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-01-31",
+    "nav": "3472169313",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-02-03",
+    "nav": "3477962447",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-02-04",
+    "nav": "3483258026",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-02-05",
+    "nav": "3488557180",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-02-06",
+    "nav": "3493856334",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-02-07",
+    "nav": "3499654843",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-02-10",
+    "nav": "3504980071",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-02-11",
+    "nav": "3510301823",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-02-12",
+    "nav": "3516129686",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-02-13",
+    "nav": "3521456074",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-02-14",
+    "nav": "3526782462",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-02-17",
+    "nav": "3532639594",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-02-18",
+    "nav": "3537988595",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-02-19",
+    "nav": "3543341172",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-02-20",
+    "nav": "3548693749",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-02-21",
+    "nav": "3554046326",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-02-24",
+    "nav": "3448937462",
+    "net_cash_flow": "0",
+    "daily_return": "-2.96"
+   },
+   {
+    "date": "2025-02-25",
+    "nav": "3454316138",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-02-26",
+    "nav": "3459691364",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-02-27",
+    "nav": "3465563000",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-02-28",
+    "nav": "3470942846",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-03-03",
+    "nav": "3476347731",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-03-04",
+    "nav": "3478180840",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2025-03-05",
+    "nav": "3483574534",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-03-06",
+    "nav": "3488971779",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-03-07",
+    "nav": "3494369024",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-03-10",
+    "nav": "3500291657",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-03-11",
+    "nav": "3505714985",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-03-12",
+    "nav": "3511134861",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-03-13",
+    "nav": "3516558289",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-03-14",
+    "nav": "3522486422",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-03-17",
+    "nav": "3527935943",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-03-18",
+    "nav": "3533385464",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-03-19",
+    "nav": "3539339492",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-03-20",
+    "nav": "3544790198",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-03-21",
+    "nav": "3550240904",
+    "net_cash_flow": "0",
+    "daily_return": "0.15"
+   },
+   {
+    "date": "2025-03-24",
+    "nav": "3447127568",
+    "net_cash_flow": "0",
+    "daily_return": "-2.90"
+   },
+   {
+    "date": "2025-03-25",
+    "nav": "3452604382",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-03-26",
+    "nav": "3458077743",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-03-27",
+    "nav": "3463554657",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-03-28",
+    "nav": "3469031571",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-03-31",
+    "nav": "3475028383",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-04-01",
+    "nav": "3480531415",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-04-02",
+    "nav": "3486030993",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-04-03",
+    "nav": "3492032285",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-04-04",
+    "nav": "3497536512",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-04-07",
+    "nav": "3503065772",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-04-08",
+    "nav": "3509096487",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-04-09",
+    "nav": "3514623392",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-04-10",
+    "nav": "3520153852",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-04-11",
+    "nav": "3525684312",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-04-14",
+    "nav": "3527597618",
+    "net_cash_flow": "0",
+    "daily_return": "0.05"
+   },
+   {
+    "date": "2025-04-15",
+    "nav": "3533145160",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-04-16",
+    "nav": "3538689246",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-04-17",
+    "nav": "3544236888",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-04-18",
+    "nav": "3550294810",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-04-21",
+    "nav": "3444837484",
+    "net_cash_flow": "0",
+    "daily_return": "-2.97"
+   },
+   {
+    "date": "2025-04-22",
+    "nav": "3450411238",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-04-23",
+    "nav": "3456472946",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-04-24",
+    "nav": "3462047910",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-04-25",
+    "nav": "3467622874",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-04-28",
+    "nav": "3473692578",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-04-29",
+    "nav": "3479293669",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-04-30",
+    "nav": "3484891303",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-05-01",
+    "nav": "3490492494",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-05-02",
+    "nav": "3496093685",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-05-05",
+    "nav": "3502195191",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-05-06",
+    "nav": "3507822519",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-05-07",
+    "nav": "3513446389",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-05-08",
+    "nav": "3519577492",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-05-09",
+    "nav": "3525206040",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-05-12",
+    "nav": "3530834588",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-05-13",
+    "nav": "3536995203",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-05-14",
+    "nav": "3542646444",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-05-15",
+    "nav": "3548301244",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-05-16",
+    "nav": "3553956044",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-05-19",
+    "nav": "3447455884",
+    "net_cash_flow": "0",
+    "daily_return": "-3.00"
+   },
+   {
+    "date": "2025-05-20",
+    "nav": "3453136846",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-05-21",
+    "nav": "3458814349",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-05-22",
+    "nav": "3464495411",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-05-23",
+    "nav": "3466622841",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2025-05-26",
+    "nav": "3472295767",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-05-27",
+    "nav": "3477993694",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-05-28",
+    "nav": "3484185121",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-05-29",
+    "nav": "3489884283",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-05-30",
+    "nav": "3495583445",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-06-02",
+    "nav": "3501782972",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-06-03",
+    "nav": "3507508280",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-06-04",
+    "nav": "3513230127",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-06-05",
+    "nav": "3518955535",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-06-06",
+    "nav": "3524680943",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-06-09",
+    "nav": "3530912416",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-06-10",
+    "nav": "3536663980",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-06-11",
+    "nav": "3542412082",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-06-12",
+    "nav": "3548673246",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-06-13",
+    "nav": "3554426055",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-06-16",
+    "nav": "3445582684",
+    "net_cash_flow": "0",
+    "daily_return": "-3.06"
+   },
+   {
+    "date": "2025-06-17",
+    "nav": "3451850554",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-06-18",
+    "nav": "3457626072",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-06-19",
+    "nav": "3463405152",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-06-20",
+    "nav": "3469184232",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-06-23",
+    "nav": "3475457952",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-06-24",
+    "nav": "3481263213",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-06-25",
+    "nav": "3487065011",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-06-26",
+    "nav": "3492870372",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-06-27",
+    "nav": "3499174993",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-06-30",
+    "nav": "3504981509",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-07-01",
+    "nav": "3510813061",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-07-02",
+    "nav": "3513024921",
+    "net_cash_flow": "0",
+    "daily_return": "0.06"
+   },
+   {
+    "date": "2025-07-03",
+    "nav": "3518844657",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-07-04",
+    "nav": "3524667957",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-07-07",
+    "nav": "3530997472",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-07-08",
+    "nav": "3536846937",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-07-09",
+    "nav": "3542696402",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-07-10",
+    "nav": "3548542402",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-07-11",
+    "nav": "3554391967",
+    "net_cash_flow": "0",
+    "daily_return": "0.16"
+   },
+   {
+    "date": "2025-07-14",
+    "nav": "3444206972",
+    "net_cash_flow": "0",
+    "daily_return": "-3.10"
+   },
+   {
+    "date": "2025-07-15",
+    "nav": "3450082712",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-07-16",
+    "nav": "3455958452",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-07-17",
+    "nav": "3462322977",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-07-18",
+    "nav": "3468199987",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-07-21",
+    "nav": "3474076997",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-07-22",
+    "nav": "3480474787",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-07-23",
+    "nav": "3486377987",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-07-24",
+    "nav": "3492277721",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-07-25",
+    "nav": "3498181021",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-07-28",
+    "nav": "3504584786",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-07-29",
+    "nav": "3510514286",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-07-30",
+    "nav": "3516443786",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-07-31",
+    "nav": "3522369819",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-08-01",
+    "nav": "3528804604",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-08-04",
+    "nav": "3534735384",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-08-05",
+    "nav": "3540691194",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-08-06",
+    "nav": "3547155739",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-08-07",
+    "nav": "3553109266",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-08-08",
+    "nav": "3559066361",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-08-11",
+    "nav": "3446846146",
+    "net_cash_flow": "0",
+    "daily_return": "-3.15"
+   },
+   {
+    "date": "2025-08-12",
+    "nav": "3452829466",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-08-13",
+    "nav": "3458812786",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-08-14",
+    "nav": "3464792638",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-08-15",
+    "nav": "3470776058",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-08-18",
+    "nav": "3473198790",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2025-08-19",
+    "nav": "3479198646",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-08-20",
+    "nav": "3485198502",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-08-21",
+    "nav": "3491693014",
+    "net_cash_flow": "0",
+    "daily_return": "0.19"
+   },
+   {
+    "date": "2025-08-22",
+    "nav": "3497694165",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-08-25",
+    "nav": "3503695316",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-08-26",
+    "nav": "3510223191",
+    "net_cash_flow": "0",
+    "daily_return": "0.19"
+   },
+   {
+    "date": "2025-08-27",
+    "nav": "3516250551",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-08-28",
+    "nav": "3522274441",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-08-29",
+    "nav": "3528301901",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-09-01",
+    "nav": "3534835876",
+    "net_cash_flow": "0",
+    "daily_return": "0.19"
+   },
+   {
+    "date": "2025-09-02",
+    "nav": "3540864536",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-09-03",
+    "nav": "3546918215",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-09-04",
+    "nav": "3552968423",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-09-05",
+    "nav": "3559533532",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-09-08",
+    "nav": "3444972836",
+    "net_cash_flow": "0",
+    "daily_return": "-3.22"
+   },
+   {
+    "date": "2025-09-09",
+    "nav": "3451027820",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-09-10",
+    "nav": "3457598678",
+    "net_cash_flow": "0",
+    "daily_return": "0.19"
+   },
+   {
+    "date": "2025-09-11",
+    "nav": "3463676425",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-09-12",
+    "nav": "3469757743",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-09-15",
+    "nav": "3476333541",
+    "net_cash_flow": "0",
+    "daily_return": "0.19"
+   },
+   {
+    "date": "2025-09-16",
+    "nav": "3482416069",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-09-17",
+    "nav": "3488523631",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-09-18",
+    "nav": "3494627721",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-09-19",
+    "nav": "3500735383",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-09-22",
+    "nav": "3507343595",
+    "net_cash_flow": "0",
+    "daily_return": "0.19"
+   },
+   {
+    "date": "2025-09-23",
+    "nav": "3513452472",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-09-24",
+    "nav": "3519586388",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-09-25",
+    "nav": "3522086555",
+    "net_cash_flow": "0",
+    "daily_return": "0.07"
+   },
+   {
+    "date": "2025-09-26",
+    "nav": "3528211787",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-09-29",
+    "nav": "3534337019",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-09-30",
+    "nav": "3540970116",
+    "net_cash_flow": "0",
+    "daily_return": "0.19"
+   },
+   {
+    "date": "2025-10-01",
+    "nav": "3547121576",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-10-02",
+    "nav": "3553269562",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-10-03",
+    "nav": "3559421122",
+    "net_cash_flow": "0",
+    "daily_return": "0.17"
+   },
+   {
+    "date": "2025-10-06",
+    "nav": "3443521747",
+    "net_cash_flow": "0",
+    "daily_return": "-3.26"
+   },
+   {
+    "date": "2025-10-07",
+    "nav": "3449674532",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-10-08",
+    "nav": "3455852330",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-10-09",
+    "nav": "3462026654",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-10-10",
+    "nav": "3468697732",
+    "net_cash_flow": "0",
+    "daily_return": "0.19"
+   },
+   {
+    "date": "2025-10-13",
+    "nav": "3474876860",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-10-14",
+    "nav": "3481055988",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-10-15",
+    "nav": "3487757009",
+    "net_cash_flow": "0",
+    "daily_return": "0.19"
+   },
+   {
+    "date": "2025-10-16",
+    "nav": "3493958915",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-10-17",
+    "nav": "3500164396",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-10-20",
+    "nav": "3506870457",
+    "net_cash_flow": "0",
+    "daily_return": "0.19"
+   },
+   {
+    "date": "2025-10-21",
+    "nav": "3513077173",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-10-22",
+    "nav": "3519308917",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-10-23",
+    "nav": "3525537185",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-10-24",
+    "nav": "3531769029",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-10-27",
+    "nav": "3538507648",
+    "net_cash_flow": "0",
+    "daily_return": "0.19"
+   },
+   {
+    "date": "2025-10-28",
+    "nav": "3544740732",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-10-29",
+    "nav": "3550998849",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   },
+   {
+    "date": "2025-10-30",
+    "nav": "3557767471",
+    "net_cash_flow": "0",
+    "daily_return": "0.19"
+   },
+   {
+    "date": "2025-10-31",
+    "nav": "3564026833",
+    "net_cash_flow": "0",
+    "daily_return": "0.18"
+   }
+  ],
+  "missing_prices": [],
+  "missing_prices_total": 0,
+  "missing_fx": [],
+  "calendar": "union",
+  "primary_exchange": null,
+  "carry_forward": []
+ },
+ "risk": {
+  "portfolio_id": "a3ee57eb-1f24-425f-9c9c-e3d5503382fa",
+  "as_of": "2025-10-31",
+  "period": {
+   "type": "ALL",
+   "start": "2021-01-04",
+   "end": "2025-10-31"
+  },
+  "price_source": "fixture",
+  "is_simulated": true,
+  "data_status": "ok",
+  "data_reason": null,
+  "parameters": {
+   "annualization_days": 252,
+   "risk_free_rate": "0.00"
+  },
+  "metrics": {
+   "volatility": {
+    "value": "6.99",
+    "unit": "percent",
+    "as_of": "2025-10-31",
+    "period": {
+     "type": "ALL",
+     "start": "2021-01-04",
+     "end": "2025-10-31"
+    },
+    "status": "ok",
+    "reason": null,
+    "observations": 1259
+   },
+   "sharpe": {
+    "value": "0.09",
+    "unit": "ratio",
+    "as_of": "2025-10-31",
+    "period": {
+     "type": "ALL",
+     "start": "2021-01-04",
+     "end": "2025-10-31"
+    },
+    "status": "ok",
+    "reason": null,
+    "observations": 1259
+   },
+   "max_drawdown": {
+    "value": "3.26",
+    "unit": "percent",
+    "as_of": "2025-10-31",
+    "period": {
+     "type": "ALL",
+     "start": "2021-01-04",
+     "end": "2025-10-31"
+    },
+    "status": "ok",
+    "reason": null,
+    "observations": 1260
+   }
+  },
+  "concentration": {
+   "largest_position": {
+    "value": "19.94",
+    "unit": "percent",
+    "as_of": "2025-10-31",
+    "period": {
+     "type": "ALL",
+     "start": "2021-01-04",
+     "end": "2025-10-31"
+    },
+    "status": "ok",
+    "reason": null,
+    "observations": 1
+   },
+   "cash_weight": {
+    "value": "63.86",
+    "unit": "percent",
+    "as_of": "2025-10-31",
+    "period": {
+     "type": "ALL",
+     "start": "2021-01-04",
+     "end": "2025-10-31"
+    },
+    "status": "ok",
+    "reason": null,
+    "observations": 1
+   },
+   "largest_position_symbol": "UMOCK",
+   "by_symbol": [
+    {
+     "value": "19.94",
+     "unit": "percent",
+     "as_of": "2025-10-31",
+     "period": {
+      "type": "ALL",
+      "start": "2021-01-04",
+      "end": "2025-10-31"
+     },
+     "status": "ok",
+     "reason": null,
+     "observations": 1,
+     "symbol": "UMOCK"
+    },
+    {
+     "value": "16.19",
+     "unit": "percent",
+     "as_of": "2025-10-31",
+     "period": {
+      "type": "ALL",
+      "start": "2021-01-04",
+      "end": "2025-10-31"
+     },
+     "status": "ok",
+     "reason": null,
+     "observations": 1,
+     "symbol": "VMOCK"
+    }
+   ],
+   "by_sector": [
+    {
+     "value": "36.14",
+     "unit": "percent",
+     "as_of": "2025-10-31",
+     "period": {
+      "type": "ALL",
+      "start": "2021-01-04",
+      "end": "2025-10-31"
+     },
+     "status": "ok",
+     "reason": null,
+     "observations": 1,
+     "sector": "unclassified"
+    }
+   ]
+  },
+  "correlation": {
+   "symbols": [
+    "UMOCK",
+    "VMOCK"
+   ],
+   "symbols_total": 2,
+   "status": "ok",
+   "reason": null,
+   "matrix": [
+    [
+     {
+      "value": "1.00",
+      "unit": "ratio",
+      "as_of": "2025-10-31",
+      "period": {
+       "type": "ALL",
+       "start": "2021-01-04",
+       "end": "2025-10-31"
+      },
+      "status": "ok",
+      "reason": null,
+      "observations": 1259,
+      "pair": [
+       "UMOCK",
+       "UMOCK"
+      ],
+      "missing_prices": []
+     },
+     {
+      "value": "0.30",
+      "unit": "ratio",
+      "as_of": "2025-10-31",
+      "period": {
+       "type": "ALL",
+       "start": "2021-01-04",
+       "end": "2025-10-31"
+      },
+      "status": "ok",
+      "reason": null,
+      "observations": 1259,
+      "pair": [
+       "UMOCK",
+       "VMOCK"
+      ],
+      "missing_prices": []
+     }
+    ],
+    [
+     {
+      "value": "0.30",
+      "unit": "ratio",
+      "as_of": "2025-10-31",
+      "period": {
+       "type": "ALL",
+       "start": "2021-01-04",
+       "end": "2025-10-31"
+      },
+      "status": "ok",
+      "reason": null,
+      "observations": 1259,
+      "pair": [
+       "VMOCK",
+       "UMOCK"
+      ],
+      "missing_prices": []
+     },
+     {
+      "value": "1.00",
+      "unit": "ratio",
+      "as_of": "2025-10-31",
+      "period": {
+       "type": "ALL",
+       "start": "2021-01-04",
+       "end": "2025-10-31"
+      },
+      "status": "ok",
+      "reason": null,
+      "observations": 1259,
+      "pair": [
+       "VMOCK",
+       "VMOCK"
+      ],
+      "missing_prices": []
+     }
+    ]
+   ]
+  },
+  "missing_prices": [],
+  "missing_prices_total": 0
+ }
+}

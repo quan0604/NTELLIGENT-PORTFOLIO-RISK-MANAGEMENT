@@ -1,0 +1,11 @@
+{
+  "checks": 388,
+  "chua_do": 156,
+  "failed": 1,
+  "input_sha256": "4155c436b8f844b214fc4de6cc5f52397db1f656cb8cba0df53143bfa4379b8b",
+  "mode": "backend",
+  "package_git_sha": "7d17760ba5e726a42fc9f811439ff038be815424",
+  "package_sha256": "309aec5f41b856652652d7e460266e41d4e1ca78df22c07d9ffabdcea5672f2a",
+  "pass": 231,
+  "result_sha256": "593d6d904aae9f596db2786eed7cad3d13dedbf471cf5dfb74fd306b1c83e319"
+}
