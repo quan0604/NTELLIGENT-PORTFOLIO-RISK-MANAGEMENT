@@ -1,0 +1,8 @@
+
+Running 3 tests using 1 worker
+
+  ok 1 e2e\v2-truy-cap-l6.e2e.ts:52:1 › T17-13b/d/e · quản trị viên xem đủ vùng quản trị qua HTTPS và tải lại (v2) (703ms)
+  ok 2 e2e\v2-truy-cap-l6.e2e.ts:88:1 › T17-13c · người dùng thường mở thẳng quản trị, đăng xuất rồi tải lại (v2) (778ms)
+  ok 3 e2e\v2-truy-cap-l6.e2e.ts:129:1 › F4 · A chọn ?p=X, đăng xuất; B đăng nhập về mặc định và không chạm X (2.0s)
+
+  3 passed (4.2s)

@@ -1,0 +1,21 @@
+
+Running 16 tests using 1 worker
+
+  ok  1 e2e\v2-danh-muc-giu-lua-chon.e2e.ts:64:5 › giữ T17 qua Khung và trạng thái → Danh mục (desktop, light) (1.5s)
+  ok  2 e2e\v2-danh-muc-giu-lua-chon.e2e.ts:64:5 › giữ T17 qua Khung và trạng thái → Danh mục (mobile-390, light) (542ms)
+  ok  3 e2e\v2-danh-muc-giu-lua-chon.e2e.ts:64:5 › giữ T17 qua Khung và trạng thái → Danh mục (desktop, dark) (572ms)
+  ok  4 e2e\v2-danh-muc-giu-lua-chon.e2e.ts:64:5 › giữ T17 qua Khung và trạng thái → Danh mục (mobile-390, dark) (550ms)
+  ok  5 e2e\v2-giao-dich-l4.e2e.ts:129:1 › T17-13a/d/e · nạp, mua, đối chiếu Danh mục, bán và tải lại sổ (1.3s)
+  ok  6 e2e\v2-giao-dich-l4.e2e.ts:161:1 › T07(a) · mất phản hồi sau khi API ghi và gửi lại cùng yêu cầu (608ms)
+  ok  7 e2e\v2-giao-dich-l4.e2e.ts:220:1 › T07(b) · danh mục trống, lỗi form và mua ngoài phiên (775ms)
+  ok  8 e2e\v2-giao-dich-l4.e2e.ts:248:1 › bổ sung L4 · rút tiền, 409 thiếu số dư, phân trang và đổi danh mục (1.8s)
+  ok  9 e2e\v2-rui-ro-l5.e2e.ts:110:1 › T13 · mở Rủi ro từ chi tiết danh mục và đối chiếu getRisk (838ms)
+  ok 10 e2e\v2-rui-ro-l5.e2e.ts:137:1 › T13 · mở Rủi ro từ Danh mục giữ kỳ đang xem và đối chiếu cùng kỳ, as_of (880ms)
+  ok 11 e2e\v2-rui-ro-l5.e2e.ts:158:1 › T13 · chỉ số đủ 20 lợi suất khớp getRisk (913ms)
+  ok 12 e2e\v2-rui-ro-l5.e2e.ts:176:1 › T13 · lịch sử ngắn hiện — kèm lý do và khớp getRisk (617ms)
+  ok 13 e2e\v2-rui-ro-l5.e2e.ts:192:1 › T13 · thiếu giá hiện — kèm cặp mã/phiên và khớp getRisk (741ms)
+  ok 14 e2e\v2-rui-ro-l5.e2e.ts:215:1 › T13 · NAV bằng 0 hiện bảng rỗng và lý do (607ms)
+  ok 15 e2e\v2-rui-ro-l5.e2e.ts:230:1 › T13 · 21 mã, heatmap 20 mã và ngành Chưa phân loại (1.5s)
+  ok 16 e2e\v2-rui-ro-l5.e2e.ts:256:1 › T13 · lỗi 404 khi mở danh mục không tồn tại (279ms)
+
+  16 passed (18.1s)

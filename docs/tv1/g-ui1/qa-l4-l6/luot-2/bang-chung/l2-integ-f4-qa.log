@@ -1,0 +1,8 @@
+
+Running 1 test using 1 worker
+
+[F4] URL sau khi B đăng nhập: https://localhost:8443/#/khung
+[F4] URL sau khi đăng nhập mới từ hash cũ: https://localhost:8443/#/khung
+  ok 1 e2e\v2-qa-doi-tai-khoan.e2e.ts:46:1 › F4 · A chọn ?p=X, đăng xuất; B đăng nhập về mặc định, không chạm X (3.2s)
+
+  1 passed (3.9s)

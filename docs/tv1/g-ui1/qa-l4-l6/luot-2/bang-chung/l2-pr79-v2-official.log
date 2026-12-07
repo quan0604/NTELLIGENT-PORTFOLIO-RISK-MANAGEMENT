@@ -1,0 +1,12 @@
+
+Running 7 tests using 1 worker
+
+  ok 1 e2e\v2-danh-muc-giu-lua-chon.e2e.ts:64:5 › giữ T17 qua Khung và trạng thái → Danh mục (desktop, light) (1.1s)
+  ok 2 e2e\v2-danh-muc-giu-lua-chon.e2e.ts:64:5 › giữ T17 qua Khung và trạng thái → Danh mục (mobile-390, light) (889ms)
+  ok 3 e2e\v2-danh-muc-giu-lua-chon.e2e.ts:64:5 › giữ T17 qua Khung và trạng thái → Danh mục (desktop, dark) (822ms)
+  ok 4 e2e\v2-danh-muc-giu-lua-chon.e2e.ts:64:5 › giữ T17 qua Khung và trạng thái → Danh mục (mobile-390, dark) (921ms)
+  ok 5 e2e\v2-truy-cap-l6.e2e.ts:52:1 › T17-13b/d/e · quản trị viên xem đủ vùng quản trị qua HTTPS và tải lại (v2) (806ms)
+  ok 6 e2e\v2-truy-cap-l6.e2e.ts:88:1 › T17-13c · người dùng thường mở thẳng quản trị, đăng xuất rồi tải lại (v2) (631ms)
+  ok 7 e2e\v2-truy-cap-l6.e2e.ts:129:1 › F4 · A chọn ?p=X, đăng xuất; B đăng nhập về mặc định và không chạm X (2.1s)
+
+  7 passed (9.0s)

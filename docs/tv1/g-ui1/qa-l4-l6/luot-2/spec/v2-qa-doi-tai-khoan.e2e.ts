@@ -118,4 +118,30 @@ test("F4 · A chọn ?p=X, đăng xuất; B đăng nhập về mặc định, kh
   await expect(bSelect.locator(`option[value="${yId}"]`)).toHaveText(yName);
   await expect(bSelect).not.toContainText(xName);
   expect(touchesX, "không có request nào chạm danh mục X sau khi B đăng nhập").toEqual([]);
+
+  // Luồng phiên thứ hai: phiên mới mở thẳng URL còn hash cũ (không có phiên), rồi đăng nhập.
+  // Bản sửa phải cập nhật điều hướng ở cả đăng xuất lẫn đăng nhập mới.
+  const logoutB = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/v1/auth/logout" && response.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+  expect((await logoutB).status()).toBe(204);
+  await expect(page.getByRole("heading", { name: "Chào mừng trở lại" })).toBeVisible();
+
+  touchesX.length = 0;
+  await page.goto(`/#/ho-so-rui-ro?p=${xId}`);
+  const sessionProbe = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/auth/me");
+  await page.reload();
+  expect((await sessionProbe).status()).toBe(401);
+  await expect(page.getByRole("heading", { name: "Chào mừng trở lại" })).toBeVisible();
+  expect(page.url(), "URL mở đầu vẫn còn hash cũ trước khi đăng nhập").toContain(xId);
+
+  await signInV2(page, emailB, passwordB);
+  await page.waitForTimeout(800);
+  console.log(`[F4] URL sau khi đăng nhập mới từ hash cũ: ${page.url()}`);
+  expect(page.url(), "Đăng nhập mới từ hash cũ phải bỏ danh mục của phiên trước").not.toContain(xId);
+  expect(page.url(), "Đăng nhập mới từ hash cũ không còn ?p=").not.toContain("p=");
+  await expect(page.getByRole("heading", { name: "Khung và trạng thái dùng chung" })).toBeVisible();
+  await expect(page.locator("#v2-portfolio")).toHaveValue(yId);
+  expect(touchesX, "không có request nào chạm X khi đăng nhập mới từ hash cũ").toEqual([]);
 });

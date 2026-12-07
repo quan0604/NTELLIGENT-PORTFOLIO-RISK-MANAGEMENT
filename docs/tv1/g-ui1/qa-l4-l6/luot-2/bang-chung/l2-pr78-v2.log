@@ -1,0 +1,17 @@
+
+Running 12 tests using 1 worker
+
+  ok  1 e2e\v2-danh-muc-giu-lua-chon.e2e.ts:64:5 › giữ T17 qua Khung và trạng thái → Danh mục (desktop, light) (1.5s)
+  ok  2 e2e\v2-danh-muc-giu-lua-chon.e2e.ts:64:5 › giữ T17 qua Khung và trạng thái → Danh mục (mobile-390, light) (744ms)
+  ok  3 e2e\v2-danh-muc-giu-lua-chon.e2e.ts:64:5 › giữ T17 qua Khung và trạng thái → Danh mục (desktop, dark) (660ms)
+  ok  4 e2e\v2-danh-muc-giu-lua-chon.e2e.ts:64:5 › giữ T17 qua Khung và trạng thái → Danh mục (mobile-390, dark) (585ms)
+  ok  5 e2e\v2-rui-ro-l5.e2e.ts:110:1 › T13 · mở Rủi ro từ chi tiết danh mục và đối chiếu getRisk (701ms)
+  ok  6 e2e\v2-rui-ro-l5.e2e.ts:137:1 › T13 · mở Rủi ro từ Danh mục giữ kỳ đang xem và đối chiếu cùng kỳ, as_of (846ms)
+  ok  7 e2e\v2-rui-ro-l5.e2e.ts:158:1 › T13 · chỉ số đủ 20 lợi suất khớp getRisk (936ms)
+  ok  8 e2e\v2-rui-ro-l5.e2e.ts:176:1 › T13 · lịch sử ngắn hiện — kèm lý do và khớp getRisk (533ms)
+  ok  9 e2e\v2-rui-ro-l5.e2e.ts:192:1 › T13 · thiếu giá hiện — kèm cặp mã/phiên và khớp getRisk (705ms)
+  ok 10 e2e\v2-rui-ro-l5.e2e.ts:215:1 › T13 · NAV bằng 0 hiện bảng rỗng và lý do (583ms)
+  ok 11 e2e\v2-rui-ro-l5.e2e.ts:230:1 › T13 · 21 mã, heatmap 20 mã và ngành Chưa phân loại (1.5s)
+  ok 12 e2e\v2-rui-ro-l5.e2e.ts:256:1 › T13 · lỗi 404 khi mở danh mục không tồn tại (252ms)
+
+  12 passed (13.2s)
