@@ -59,7 +59,7 @@ Unit và contract (`frontend/tests/risk-contract.test.tsx`) hiện render giao d
   **ca lưu thất bại 422** lấy lỗi theo trường, không tải lại và giữ bản nháp; lỗi 500 báo thông điệp kèm mã yêu cầu;
   đã lưu nhưng tải lại lỗi vẫn báo thành công và đánh dấu chưa tải lại.
 
-Lưu ý: bản v1 `RiskContent` không còn được kiểm bằng file này. Hồi quy v1 vẫn do bộ Playwright v1 14/14 phụ trách.
+Lưu ý: bộ v1 `RiskContent` được khôi phục riêng tại `frontend/tests/risk-contract-v1.test.tsx` (F3, QA lượt 1–2), cùng chạy trong `npm test`; bộ v2 giữ nguyên tại `risk-contract.test.tsx`.
 
 ## Spec e2e v2 (8 ca T13)
 
@@ -79,3 +79,15 @@ và đỏ nếu thiếu cấu hình, như bộ v1.
 - Chưa có ca e2e cho Hồ sơ rủi ro. Phạm vi T13 chỉ có 8 ca Rủi ro; luồng lưu hồ sơ được kiểm trong contract test.
 - Dashboard v2 chưa tách màn riêng. Đường vào hiện nằm trong chi tiết danh mục; nếu L3 tách Dashboard, cần thêm liên kết tương ứng.
 - Chưa có QA độc lập. Theo hướng dẫn, A2 chuyển cho `QA_TESTER` trên đúng SHA head; Leader xử lý merge sau QA và CI 6/6.
+
+## Sửa F3 theo QA lượt 1–2
+
+- Thêm `frontend/tests/risk-contract-v1.test.tsx` khôi phục đúng bộ hợp đồng v1 `RiskContent`/`RiskError` từ `origin/main`
+  (18 ca 200, 4 ca lỗi, nhãn ngành, 2 ca tải rủi ro), giữ nguyên bộ v2 `frontend/tests/risk-contract.test.tsx`.
+- Kiểm riêng: `npx vitest run tests/risk-contract-v1.test.tsx` → **26/26 PASS**;
+  `npx vitest run tests/risk-contract.test.tsx` → **34/34 PASS**; `npm test` → **231/231 PASS** (19 tệp).
+- `npm run build`, `npm run build:v2`, `npm run check:offline`, `npm run test:e2e:typecheck` đều exit 0.
+- Playwright v2 trên HTTPS (`VITE_UI_V2=true`, `IPRM_E2E_V2=on`, seed + provision portfolio/risk):
+  `v2-danh-muc-giu-lua-chon` 4/4 + `v2-rui-ro-l5` 8/8 = **12/12 PASS**.
+- Các assertion thiếu giá, lý do MDD và cặp mã/phiên vẫn giữ trong cả hai bộ; luồng lưu hồ sơ lỗi còn giữ bản nháp nằm ở bộ v2.
+- Head sửa F3 ghi trong Draft PR #78 và bảng bàn giao gửi QA; QA chạy lại trên đúng head này.
