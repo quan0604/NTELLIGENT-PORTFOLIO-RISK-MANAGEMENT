@@ -6,6 +6,7 @@ import { THEME_LABELS, THEME_PREFERENCES, type ThemePreference } from "./theme";
 import { ThemeProvider, useTheme } from "./ThemeProvider";
 import { type SessionRole, useCurrentSession } from "./session";
 import { PortfolioPage } from "./pages/PortfolioPage";
+import { TransactionsPage } from "./pages/TransactionsPage";
 import { usePortfolioList, type PortfolioListState } from "./portfolio/hooks";
 import { pageIdFromHash, portfolioIdFromHash } from "./portfolio/hash";
 import { resolveSelectedId } from "./portfolio/selection";
@@ -318,7 +319,15 @@ function Shell() {
               }}
             />
           ) : null}
-          {current.id !== "khung" && current.id !== "danh-muc" ? (
+          {current.id === "giao-dich" ? (
+            <TransactionsPage
+              portfolios={portfolios}
+              selectedId={selectedId}
+              csrfToken={csrfToken}
+              onWritten={() => portfolios.retry()}
+            />
+          ) : null}
+          {current.id !== "khung" && current.id !== "danh-muc" && current.id !== "giao-dich" ? (
             <PendingPage title={current.label} slice={current.slice} />
           ) : null}
         </main>

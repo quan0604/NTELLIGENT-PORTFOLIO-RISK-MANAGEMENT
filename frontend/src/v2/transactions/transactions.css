@@ -1,0 +1,135 @@
+/* G-UI1 · L4 Giao dịch sổ thật. Chỉ dùng token của tokens.css, không màu cứng. */
+
+.v2-tx-area {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.v2-tx-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.v2-tx-area .v2-notice-error {
+  color: var(--err-text);
+  background: var(--err-bg);
+}
+
+.v2-tx-area .v2-notice-ok {
+  color: var(--ok-text);
+  background: var(--ok-bg);
+}
+
+.v2-req {
+  color: var(--down);
+}
+
+.v2-link-button {
+  padding: 0;
+  font: inherit;
+  color: var(--accent-strong);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+/* Form */
+.v2-tx-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.v2-tx-form-head {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.v2-tx-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-4);
+}
+
+.v2-tx-asset-field {
+  grid-column: span 2;
+}
+
+.v2-tx-form-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.v2-tx-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.v2-tx-ack {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.v2-tx-ledger-check {
+  justify-self: start;
+}
+
+/* Bảng lịch sử */
+.v2-tx-area .v2-table th,
+.v2-tx-area .v2-table td {
+  text-align: left;
+}
+
+.v2-tx-count {
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.v2-tx-type-tag {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text);
+  font-size: var(--fs-xs);
+}
+
+.v2-tx-row-affected {
+  background: var(--warn-bg);
+}
+
+.v2-tx-row-flag {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--warn-text);
+}
+
+.v2-tx-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--fs-sm);
+}
+
+.v2-tx-pagination-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+@media (max-width: 520px) {
+  .v2-tx-asset-field {
+    grid-column: auto;
+  }
+}
