@@ -84,3 +84,25 @@ IPRM_E2E_ADMIN_EMAIL=admin@example.com IPRM_E2E_ADMIN_PASSWORD=... \
 - Mở PR riêng cho TV1-A1 (nhánh → `main`, base `245b54f`). Head SHA ghi trong PR và báo Leader.
 - QA_TESTER độc lập kiểm trên **đúng SHA head đã chốt** (không kiểm trên nhánh đang trôi).
 - Các mục **chưa kiểm** ở mục 5 phải được chạy trước khi coi L4 đạt điều kiện cắt chuyển.
+
+## 7. Sửa F1/F2 theo QA lượt 1–2
+
+- **F1:** dòng AAPL trong "Nắm giữ" của ca T17-13a/d/e đổi kỳ vọng thành `100,40 USD` (giá vốn bình quân
+  `(5×100 + 2)/5`), khớp fixture, `holdings.average_cost` và kỳ vọng `100,40 USD` của v1.
+- **F2:** bốn assertion cảnh báo form dùng `page.locator('div.v2-notice[role="alert"]')`, tách khỏi
+  `span.v2-field-error`; ca 422 `non_trading_session` và 409 thiếu tiền mặt vẫn kiểm cả thông báo form lẫn
+  `aria-invalid`/câu lỗi đúng ô.
+- Giữ nguyên T07(a): mất phản hồi sau 201, khóa gửi lại, gửi lại đúng khóa + payload, `Idempotent-Replayed: true`,
+  cùng id, lịch sử `total=1`; số dư chỉ đổi một lần.
+
+Kết quả trên head sửa (stack HTTPS `VITE_UI_V2=true`, seed + provision portfolio/risk):
+
+| Lệnh | Kết quả |
+| --- | --- |
+| `npm ci` / `npm test` | exit 0 · 202/202 PASS (18 tệp) |
+| `npm run build` / `build:v2` | exit 0 |
+| `npm run check:offline` / `test:e2e:typecheck` | exit 0 |
+| `npx playwright test e2e/v2-danh-muc-giu-lua-chon.e2e.ts e2e/v2-giao-dich-l4.e2e.ts` | **8/8 PASS** (L4 4/4 gồm T07(a), L3 4/4) |
+
+Head mã nguồn đã push: `eaa6e0d1d07beaa96c089538def244c0975dca27`; commit cập nhật tài liệu này nằm ngay sau đó
+trên cùng nhánh. QA chạy lại trên head nhánh mới nhất.
