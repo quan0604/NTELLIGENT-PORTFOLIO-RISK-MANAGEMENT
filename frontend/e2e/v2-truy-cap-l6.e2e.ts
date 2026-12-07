@@ -125,3 +125,89 @@ test("T17-13c · người dùng thường mở thẳng quản trị, đăng xu�
   await expect(page.getByRole("heading", { name: "Chào mừng trở lại" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Điều hướng chính" })).toHaveCount(0);
 });
+
+test("F4 · A chọn ?p=X, đăng xuất; B đăng nhập về mặc định và không chạm X", async ({ page, playwright }) => {
+  const tag = `${Date.now().toString(36)}${randomUUID().slice(0, 4)}`;
+  const emailA = `l6-f4-a-${randomUUID()}@example.com`;
+  const passwordA = `Aa7!${randomBytes(18).toString("hex")}`;
+  const emailB = `l6-f4-b-${randomUUID()}@example.com`;
+  const passwordB = `Aa7!${randomBytes(18).toString("hex")}`;
+
+  for (const [email, password] of [[emailA, passwordA], [emailB, passwordB]] as const) {
+    const created = await page.request.post("/api/v1/auth/register", {
+      headers: { Origin: origin },
+      data: { email, password },
+    });
+    expect(created.status(), `đăng ký ${email}: ${await created.text()}`).toBe(201);
+  }
+
+  // B có sẵn danh mục Y qua phiên API riêng, để kiểm lựa chọn sau đăng nhập thuộc tài khoản B.
+  const apiB = await playwright.request.newContext({ baseURL: origin, ignoreHTTPSErrors: true });
+  const yName = `F4 B ${tag}`;
+  let yId = "";
+  try {
+    const login = await apiB.post("/api/v1/auth/login", {
+      data: { email: emailB, password: passwordB },
+      headers: { Origin: origin },
+    });
+    expect(login.status(), "đăng nhập API của B").toBe(200);
+    const { csrf_token: csrf } = (await (await apiB.get("/api/v1/auth/me")).json()) as { csrf_token: string };
+    const created = await apiB.post("/api/v1/portfolios", {
+      headers: { "X-CSRF-Token": csrf, "Idempotency-Key": randomUUID(), Origin: origin },
+      data: { name: yName, base_currency: "USD" },
+    });
+    expect(created.status(), `tạo danh mục B: ${await created.text()}`).toBe(201);
+    yId = ((await created.json()) as { id: string }).id;
+  } finally {
+    await apiB.dispose();
+  }
+
+  // A đăng nhập, tạo X, chọn X từ thanh trên rồi mở tuyến có ?p=X.
+  await page.goto("/");
+  await signInV2(page, emailA, passwordA);
+  const { csrf_token: csrfA } = (await (await page.request.get("/api/v1/auth/me")).json()) as { csrf_token: string };
+  const xName = `F4 A ${tag}`;
+  const createdX = await page.request.post("/api/v1/portfolios", {
+    headers: { "X-CSRF-Token": csrfA, "Idempotency-Key": randomUUID(), Origin: origin },
+    data: { name: xName, base_currency: "USD" },
+  });
+  expect(createdX.status(), `tạo danh mục A: ${await createdX.text()}`).toBe(201);
+  const xId = ((await createdX.json()) as { id: string }).id;
+
+  await page.reload();
+  const select = page.locator("#v2-portfolio");
+  await expect(select.locator(`option[value="${xId}"]`)).toHaveCount(1, { timeout: 20_000 });
+  await select.selectOption(xId);
+  await expect(page).toHaveURL(new RegExp(`p=${xId}`));
+  await page
+    .getByRole("navigation", { name: "Điều hướng chính" })
+    .getByRole("link", { name: "Hồ sơ rủi ro", exact: true })
+    .filter({ visible: true })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`#/ho-so-rui-ro\\?p=${xId}`));
+  await expect(select).toHaveValue(xId);
+
+  const touchesX: string[] = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.includes(xId)) touchesX.push(`${request.method()} ${path}`);
+  });
+
+  const logoutReply = apiResponse(page, "/auth/logout", "POST");
+  await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+  expect((await logoutReply).status()).toBe(204);
+  await expect(page.getByRole("heading", { name: "Chào mừng trở lại" })).toBeVisible();
+
+  touchesX.length = 0;
+  await signInV2(page, emailB, passwordB);
+  await page.waitForTimeout(800);
+
+  expect(page.url(), "B phải về tuyến mặc định, không còn danh mục của A").not.toContain(xId);
+  expect(page.url(), "URL không còn tham số ?p=").not.toContain("p=");
+  await expect(page.getByRole("heading", { name: "Khung và trạng thái dùng chung" })).toBeVisible();
+  const selectB = page.locator("#v2-portfolio");
+  await expect(selectB).toHaveValue(yId, { timeout: 20_000 });
+  await expect(selectB.locator(`option[value="${yId}"]`)).toHaveText(yName);
+  await expect(selectB).not.toContainText(xName);
+  expect(touchesX, "không có request nào chạm danh mục X sau khi B đăng nhập").toEqual([]);
+});

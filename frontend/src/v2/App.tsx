@@ -39,6 +39,13 @@ export const NAV_ITEMS: readonly NavItem[] = [
 
 const DEFAULT_PAGE = "khung";
 
+/** Phiên mới (hoặc sau đăng xuất) mở tuyến mặc định; bỏ hash và ?p= của tài khoản trước. */
+function resetToDefaultRoute(): void {
+  if (typeof window === "undefined") return;
+  const { pathname, search } = window.location;
+  window.history.replaceState(window.history.state, "", `${pathname}${search}#/${DEFAULT_PAGE}`);
+}
+
 /** Số mục hiện trực tiếp trên thanh dưới mobile; phần còn lại vào mục "Thêm". */
 const BOTTOM_PRIMARY_COUNT = 4;
 
@@ -275,12 +282,15 @@ export function SignedInShell({ session }: { session: SessionContextValue }) {
     if (fromHash !== null) setChosenId(fromHash);
   }, [hash]);
 
-  // Đăng xuất hoặc đổi tài khoản thì bỏ lựa chọn của tài khoản cũ. Lần đầu có phiên (null -> người dùng) thì giữ.
+  // Đăng xuất hoặc đổi tài khoản thì bỏ lựa chọn và tuyến của tài khoản cũ. Lần đầu có phiên (null -> người dùng) thì giữ.
   const ownerRef = useRef<string | null>(null);
   useEffect(() => {
     const previous = ownerRef.current;
     ownerRef.current = userId;
-    if (previous !== null && previous !== userId) setChosenId(null);
+    if (previous !== null && previous !== userId) {
+      setChosenId(null);
+      resetToDefaultRoute();
+    }
   }, [userId]);
 
   const selectedId = resolveSelectedId(chosenId, portfolios);
@@ -294,6 +304,8 @@ export function SignedInShell({ session }: { session: SessionContextValue }) {
     setSigningOut(true);
     try {
       await session.signOut();
+      setChosenId(null);
+      resetToDefaultRoute();
     } catch {
       // Giữ nguyên màn hiện tại; thông báo lỗi nằm ở session.notice.
     } finally {
@@ -391,7 +403,10 @@ function Shell() {
   if (session.status === "signed-out") {
     return (
       <LoginPage
-        onSignedIn={session.signIn}
+        onSignedIn={(authSession) => {
+          resetToDefaultRoute();
+          session.signIn(authSession);
+        }}
         notice={session.notice}
         onClearNotice={session.clearNotice}
       />
