@@ -121,11 +121,18 @@ export function PriceStatusBlock({ status }: { status: PriceStatusView }) {
   );
 }
 
-function MissingPrices({ prices, total }: { prices: MissingPrice[]; total: number }) {
+function MissingPrices({
+  prices, total, title, titleId,
+}: {
+  prices: MissingPrice[];
+  total: number;
+  title: string;
+  titleId: string;
+}) {
   if (total === 0) return null;
   return (
-    <section className="v2-card" aria-labelledby="v2-missing-prices-title">
-      <h3 id="v2-missing-prices-title">Giá thiếu tại ngày chốt</h3>
+    <section className="v2-card" aria-labelledby={titleId}>
+      <h3 id={titleId}>{title}</h3>
       <ul className="v2-list">
         {prices.map((price) => (
           <li key={`${price.symbol}:${price.date}`}>{price.symbol} · {price.date}</li>
@@ -190,7 +197,12 @@ export function OverviewSection({ valuation, priceStatus }: { valuation: Valuati
       <CalendarLabel calendar={valuation.calendar} primaryExchange={valuation.primary_exchange} />
       <PriceStatusBlock status={priceStatus} />
       <CarriedPrices prices={valuation.carry_forward} positions={valuation.positions} />
-      <MissingPrices prices={valuation.missing_prices} total={valuation.missing_prices_total} />
+      <MissingPrices
+        prices={valuation.missing_prices}
+        total={valuation.missing_prices_total}
+        title="Giá thiếu tại ngày chốt"
+        titleId="v2-valuation-missing-prices-title"
+      />
       <div className="v2-metric-grid">
         <div className="v2-metric-card">
           <p>Giá trị tài sản ròng (NAV)</p>
@@ -245,6 +257,12 @@ export function PerformanceSection({
           <MetricValue value={formatMoney(performance.baseline?.nav, performance.currency)} missingReason="Chưa có NAV đầu kỳ" />
         </div>
       </div>
+      <MissingPrices
+        prices={performance.missing_prices}
+        total={performance.missing_prices_total}
+        title="Giá thiếu trong kỳ hiệu suất"
+        titleId="v2-performance-missing-prices-title"
+      />
       {view.points.length === 0 ? (
         <EmptyState title="Chưa có chuỗi theo ngày" body="Kỳ này chưa có phiên nào được định giá." />
       ) : (

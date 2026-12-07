@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type APIRequestContext, type Browser } from "@playwright/test";
+import { seed } from "./fixtures";
 
 /**
  * Hồi quy G-UI1-IMP-2-R1: chọn danh mục không đứng đầu (T17) rồi mở Khung và trạng thái, quay lại Danh mục.
@@ -115,3 +116,98 @@ async function openContext(
     hasTouch: variant.isMobile,
   });
 }
+
+async function csrfOf(page: import("@playwright/test").Page): Promise<string> {
+  const reply = await page.request.get("/api/v1/auth/me");
+  expect(reply.ok()).toBe(true);
+  return ((await reply.json()) as { csrf_token: string }).csrf_token;
+}
+
+function writeHeaders(token: string): Record<string, string> {
+  return { "X-CSRF-Token": token, "Idempotency-Key": randomUUID(), Origin: origin };
+}
+
+test("T10 · Hiệu suất Danh mục v2 hiện thiếu giá của phiên mua với TWR —", async ({ browser }) => {
+  const context = await browser.newContext({ baseURL: origin, ignoreHTTPSErrors: true, storageState });
+  const page = await context.newPage();
+  try {
+    const csrf = await csrfOf(page);
+    const portfolioId = await (async () => {
+      const created = await page.request.post("/api/v1/portfolios", {
+        headers: writeHeaders(csrf),
+        data: { name: `T10 v2 ${Date.now().toString(36)}`, base_currency: "USD" },
+      });
+      expect(created.status(), `tạo danh mục T10: ${await created.text()}`).toBe(201);
+      const body = (await created.json()) as { id: string; base_currency: string };
+      expect(body.base_currency).toBe("USD");
+      return body.id;
+    })();
+    for (const trade of [
+      { type: "deposit", trade_date: seed.unpricedSession, amount: seed.deposit },
+      {
+        type: "buy", trade_date: seed.unpricedSession, symbol: seed.symbol,
+        quantity: seed.buyQuantity, price: seed.buyPrice, fee: seed.buyFee,
+      },
+    ]) {
+      const reply = await page.request.post(`/api/v1/portfolios/${portfolioId}/transactions`, {
+        headers: writeHeaders(csrf),
+        data: trade,
+      });
+      expect(reply.status(), `ghi ${trade.type}: ${await reply.text()}`).toBe(201);
+    }
+
+    // Fixture v1 T10: mua AAPL tại 2026-10-12, phiên mở cửa nhưng chưa có close trong gói giá.
+    const firstValuation = page.waitForResponse((response) =>
+      new URL(response.url()).pathname === `/api/v1/portfolios/${portfolioId}/valuation` &&
+      response.request().method() === "GET",
+    );
+    await page.goto(`/#/danh-muc?p=${portfolioId}`);
+    await expect(page.getByRole("heading", { name: "Hiệu suất", exact: true })).toBeVisible({ timeout: 20_000 });
+    const firstAsOf = ((await (await firstValuation).json()) as { as_of: string }).as_of;
+
+    const secondValuation = page.waitForResponse((response) =>
+      new URL(response.url()).pathname === `/api/v1/portfolios/${portfolioId}/valuation` &&
+      response.request().method() === "GET",
+    );
+    const performanceReply = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return url.pathname === `/api/v1/portfolios/${portfolioId}/performance` &&
+        url.searchParams.get("period") === "ALL" &&
+        response.request().method() === "GET";
+    });
+    await page.getByRole("group", { name: "Kỳ hiệu suất" }).getByRole("button", { name: "Tất cả", exact: true }).click();
+    const valuationAfter = ((await (await secondValuation).json()) as { as_of: string }).as_of;
+    const performanceResponse = await performanceReply;
+    const performanceRequest = new URL(performanceResponse.request().url());
+    const performance = (await performanceResponse.json()) as {
+      portfolio_id: string;
+      as_of: string;
+      twr: { value: string | null; reason?: string };
+      missing_prices: { symbol: string; date: string }[];
+      period: { type: string; start: string; end: string };
+    };
+
+    expect(firstAsOf, "as_of định giá lần đầu").toBeTruthy();
+    expect(performanceRequest.pathname, "đúng danh mục").toBe(`/api/v1/portfolios/${portfolioId}/performance`);
+    expect(performanceRequest.searchParams.get("period")).toBe("ALL");
+    expect(performanceRequest.searchParams.get("as_of"), "as_of lấy từ định giá").toBe(valuationAfter);
+    expect(performance.as_of).toBe(valuationAfter);
+    expect(performance.portfolio_id).toBe(portfolioId);
+    expect(performance.period.type).toBe("ALL");
+    expect(performance.twr).toMatchObject({ value: null, reason: "missing_prices" });
+    expect(performance.missing_prices).toContainEqual({ symbol: seed.symbol, date: seed.unpricedSession });
+
+    const performanceSection = page.getByRole("region", { name: "Hiệu suất", exact: true });
+    await expect(performanceSection).toContainText(`Kỳ ${performance.period.start} – ${performance.period.end}`, { timeout: 15_000 });
+    const twrCard = performanceSection.locator(".v2-metric-card").filter({ hasText: "Lợi suất theo thời gian (TWR)" });
+    await expect(twrCard).toContainText("—");
+    await expect(twrCard).toContainText("Thiếu giá đóng cửa để tính kết quả.");
+    await expect(
+      performanceSection.getByText(`${seed.symbol} · ${seed.unpricedSession}`, { exact: true }),
+      "khối Hiệu suất phải nêu đúng cặp thiếu giá của phiên mua",
+    ).toBeVisible();
+    await expect(performanceSection.getByText("Giá thiếu trong kỳ hiệu suất", { exact: true })).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
