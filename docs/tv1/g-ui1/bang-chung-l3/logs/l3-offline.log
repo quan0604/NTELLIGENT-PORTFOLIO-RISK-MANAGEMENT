@@ -1,0 +1,14 @@
+
+> portfolio-risk-frontend@0.1.0 check:offline
+> node ./scripts/check-offline.mjs dist dist-v2
+
+Đã quét 10 tệp HTML/CSS/JS trong: dist, dist-v2
+Tham chiếu URL ngoài trong HTML/CSS (cấm): 0
+URL trong chú thích HTML/CSS (không tải lúc chạy): 1
+  · dist\assets\styles-riHKYKYR.css: https://tailwindcss.com
+Chuỗi URL trong JS (không phải yêu cầu lúc chạy): 5 giá trị khác nhau
+  · https://react.dev/errors/
+  · http://www.w3.org/2000/svg
+  · http://www.w3.org/1998/Math/MathML
+  · http://www.w3.org/1999/xlink
+  · http://www.w3.org/XML/1998/namespace

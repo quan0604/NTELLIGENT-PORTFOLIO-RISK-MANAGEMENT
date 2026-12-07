@@ -167,6 +167,8 @@ export async function getAllTransactions(
 export function getHoldings(
   portfolioId: string,
   signal?: AbortSignal,
+  asOf?: string,
 ): Promise<Holdings> {
-  return apiRequest(`/portfolios/${encodeURIComponent(portfolioId)}/holdings`, { signal });
+  const query = asOf ? "?" + new URLSearchParams({ as_of: asOf }) : "";
+  return apiRequest(`/portfolios/${encodeURIComponent(portfolioId)}/holdings${query}`, { signal });
 }

@@ -76,6 +76,27 @@ test("T17-13a/d/e · tạo danh mục, nạp, mua, Dashboard rồi bán", async 
   await expect(weights.getByRole("listitem").filter({ hasText: seed.symbol })).toContainText("51,08%");
   await expect(weights.getByRole("listitem").filter({ hasText: "Tiền mặt" })).toContainText("48,92%");
 
+  const dimensions = page.getByRole("group", { name: "Nhóm phân bổ" });
+  // Fixture demo giữ mã sàn NASDAQ trong danh mục tài sản. UI giữ khóa API để phân biệt các nhóm.
+  for (const [name, dimension, key] of [["Sàn", "exchange", "NASDAQ"], ["Tiền tệ", "currency", "USD"]]) {
+    const reply = apiResponse(page, `${path}/allocation`, "GET", { dimension, as_of: valuation.as_of });
+    void reply.catch(() => undefined);
+    const button = dimensions.getByRole("button", { name, exact: true });
+    await button.click();
+    const grouped = await json<Allocation>(await reply);
+    expect(grouped).toMatchObject({
+      dimension, currency: "USD",
+      items: [{ key, value: "520.00", weight: { value: "51.08" } }],
+      cash: { value: "498.00", weight: { value: "48.92" } },
+    });
+    expect(grouped.items.reduce((total, item) => total + Number(item.weight.value), Number(grouped.cash.weight.value)))
+      .toBeCloseTo(100, 2);
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await expect(weights.getByRole("listitem").filter({ has: page.getByText(key, { exact: true }) }))
+      .toContainText("520,00 USD");
+    await expect(weights.getByRole("listitem").filter({ hasText: "Tiền mặt" })).toContainText("498,00 USD");
+  }
+
   expect((await page.reload())?.status()).toBe(200);
   await expect(page).toHaveURL(`${path}/dashboard`);
   await expect(page.locator(".dashboard-nav-card strong")).toHaveText("1.018,00 USD");

@@ -1,0 +1,22 @@
+
+> portfolio-risk-frontend@0.1.0 build:v2
+> node ./node_modules/typescript/bin/tsc --noEmit && node ./node_modules/vite/bin/vite.js build --mode v2 --outDir dist-v2 --emptyOutDir
+
+[36mvite v8.3.8 [32mbuilding client environment for v2...[36m[39m
+transforming...
+✓ 41 modules transformed.
+rendering chunks...
+computing gzip size...
+dist-v2/index.html                                              0.73 kB │ gzip:  0.48 kB
+dist-v2/assets/inter-vietnamese-wght-normal-CBcvBZtf.woff2     10.25 kB
+dist-v2/assets/inter-greek-ext-wght-normal-DlzME5K_.woff2      11.23 kB
+dist-v2/assets/inter-cyrillic-wght-normal-DqGufNeO.woff2       18.74 kB
+dist-v2/assets/inter-greek-wght-normal-CkhJZR-_.woff2          18.99 kB
+dist-v2/assets/inter-cyrillic-ext-wght-normal-BOeWTOD4.woff2   25.96 kB
+dist-v2/assets/inter-latin-wght-normal-Dx4kXJAl.woff2          48.25 kB
+dist-v2/assets/inter-latin-ext-wght-normal-DO1Apj_S.woff2      85.06 kB
+dist-v2/assets/entry-BThfNp68.css                              14.57 kB │ gzip:  3.81 kB
+dist-v2/assets/entry-CBitOPpe.js                               36.97 kB │ gzip: 10.89 kB
+dist-v2/assets/index-BbCBgPnO.js                              221.41 kB │ gzip: 69.35 kB
+
+[32m✓ built in 321ms[39m

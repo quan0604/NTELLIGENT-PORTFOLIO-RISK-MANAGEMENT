@@ -11,6 +11,7 @@ export type Sample = keyof typeof sampleNames;
 
 const holding = {
   symbol: "DEMO", quantity: "5", price: "100.00", price_date: "2026-10-15",
+  exchange: "XNYS", currency: "USD",
   market_value: "500.00", cost_basis: "500.00", unrealized_pnl: "0.00",
 } satisfies Valuation["positions"][number];
 
@@ -49,6 +50,8 @@ const dimensionsForDemo = {
   symbol: { key: "DEMO", label: "DEMO" },
   asset_type: { key: "stock", label: "Cổ phiếu" },
   sector: { key: "unclassified", label: "Chưa phân loại" },
+  exchange: { key: holding.exchange, label: holding.exchange },
+  currency: { key: holding.currency, label: holding.currency },
 } satisfies Record<Dimension, { key: string; label: string }>;
 
 type SampleData = {

@@ -64,7 +64,13 @@ async function readError(response: Response): Promise<ApiError> {
   } catch {
     payload = undefined;
   }
-  return new ApiError(response.status, payload?.error);
+  const error = payload?.error;
+  const header = response.headers.get("Retry-After");
+  const seconds = header !== null && /^\d+$/.test(header) ? Number(header) : undefined;
+  if (error?.retry_after_seconds === undefined && seconds !== undefined && Number.isSafeInteger(seconds)) {
+    return new ApiError(response.status, { ...error, retry_after_seconds: seconds });
+  }
+  return new ApiError(response.status, error);
 }
 
 export async function apiRequestWithMetadata<T>(

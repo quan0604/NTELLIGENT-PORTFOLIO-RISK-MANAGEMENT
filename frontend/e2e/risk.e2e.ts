@@ -1,5 +1,7 @@
 /** Ca Playwright màn hình rủi ro T13 trên stack HTTPS thử nghiệm (T16-IMP-2). */
 import { expect, type BrowserContext, type Page } from "@playwright/test";
+import type { Asset, Holdings, Portfolio } from "../src/api/types";
+import type { Performance } from "../src/features/dashboard/dashboard-data";
 import type { RiskAnalytics } from "../src/features/risk/risk-data";
 import {
   apiResponse, attachSafeScreenshot, captureCase, createPortfolio, newInvestor, saveTrade, seed, test as base, trackBrowserErrors,
@@ -149,10 +151,46 @@ test("T13 · thiếu giá hiện — kèm cặp mã/phiên và khớp getRisk", 
   await openRiskFromDetail(page, path);
   await applyRiskFilter(page, "ALL", LAST_SEED_SESSION);
   const api = await fetchRisk(page, path, "ALL", LAST_SEED_SESSION);
+  const query = new URLSearchParams({ period: "ALL", as_of: LAST_SEED_SESSION });
+  const [performanceReply, portfolioReply, holdingsReply, assetsReply] = await Promise.all([
+    page.request.get(`/api/v1${path}/performance?${query}`),
+    page.request.get(`/api/v1${path}`),
+    page.request.get(`/api/v1${path}/holdings?as_of=${LAST_SEED_SESSION}`),
+    page.request.get(`/api/v1/assets?q=${seed.symbol}`),
+  ]);
+  const performance = performanceReply.ok() ? await performanceReply.json() as Performance : null;
+  const portfolio = portfolioReply.ok() ? await portfolioReply.json() as Portfolio & { kind: "real" | "paper" } : null;
+  const holdings = holdingsReply.ok() ? await holdingsReply.json() as Holdings : null;
+  const assets = assetsReply.ok() ? await assetsReply.json() as { items: Asset[] } : null;
+  const listings = assets?.items.filter(({ symbol }) => symbol === seed.symbol)
+    .map(({ symbol, exchange }) => ({ symbol, exchange }));
+  const mdd = page.locator("article.risk-metric").filter({ has: page.getByRole("heading", { name: "Mức sụt giảm tối đa (MDD)" }) });
+  // Chỉ nộp các trường phân tích tổng hợp cần để đối chiếu ca CI công khai.
+  await testInfo.attach("t13-missing-prices-comparison", {
+    contentType: "application/json",
+    body: JSON.stringify({
+      requested: { period: "ALL", as_of: LAST_SEED_SESSION },
+      portfolio: { base_currency: portfolio?.base_currency, kind: portfolio?.kind },
+      positions: holdings?.positions.map(({ symbol, exchange }) => ({ symbol, exchange })),
+      listings,
+      duplicate_symbol: listings === undefined ? null : new Set(listings.map(({ exchange }) => exchange)).size > 1,
+      getRisk: {
+        as_of: api.as_of, period: api.period, data_status: api.data_status, data_reason: api.data_reason,
+        max_drawdown: api.metrics.max_drawdown,
+        missing_prices: api.missing_prices.map(({ symbol, date }) => ({ symbol, date })),
+      },
+      getPerformance: {
+        http_status: performanceReply.status(), as_of: performance?.as_of, period: performance?.period,
+        data_status: performance?.data_status, data_reason: performance?.data_reason, twr: performance?.twr,
+        missing_prices: performance?.missing_prices.map(({ symbol, date }) => ({ symbol, date })),
+        series: performance?.series.map(({ date, nav, daily_return }) => ({ date, nav, daily_return })),
+      },
+      ui_mdd: await mdd.allTextContents(),
+    }, null, 2),
+  });
   expect(api.data_status).toBe("missing_prices");
   expect(api.missing_prices).toContainEqual({ symbol: seed.symbol, date: seed.unpricedSession });
   await expectRiskScreenMatchesApi(page, api);
-  const mdd = page.locator("article.risk-metric").filter({ has: page.getByRole("heading", { name: "Mức sụt giảm tối đa (MDD)" }) });
   await expect(mdd.locator("strong")).toHaveText("—");
   await expect(mdd).toContainText(reasonLabels.missing_prices);
   await page.locator(".risk-missing summary").click();

@@ -7,14 +7,13 @@ import type { Allocation, DashboardData, Dimension, MissingPrice, PeriodChoice, 
 import { getDashboardSample, sampleNames } from "./dashboard-samples";
 import { sampleDataSourceEnabled } from "./dashboard-source";
 import type { Sample } from "./dashboard-samples";
-import { formatDecimal, getPerformanceView, reasonText } from "./dashboard-view";
+import { dimensionLabels, formatDecimal, getPerformanceView, reasonText } from "./dashboard-view";
 import "./dashboard.css";
 
 const periodLabels: Record<PeriodChoice, string> = {
   "1D": "Ngày", "1M": "1 tháng", "3M": "3 tháng", "6M": "6 tháng",
   "YTD": "Từ đầu năm", "1Y": "1 năm", "ALL": "Tất cả",
 };
-const dimensionLabels: Record<Dimension, string> = { symbol: "Mã", asset_type: "Loại", sector: "Ngành" };
 
 export function DashboardPage({ portfolioId, navigate }: {
   portfolioId: string;
@@ -319,7 +318,9 @@ function AllocationPanel({ allocation, setDimension }: { allocation: Allocation;
                 <span className={index % 2 ? "secondary" : undefined} style={{ width: `${row.weight.value}%` }} />
               </div>
             )}
-            <p>{formatDecimal(row.value, allocation.currency)}</p>
+            <p>{row.key !== "__cash" && row.value === null && row.weight.value === null
+              ? "Thiếu dữ liệu"
+              : formatDecimal(row.value, allocation.currency)}</p>
           </li>
         ))}
       </ul>

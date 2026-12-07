@@ -1,0 +1,187 @@
+/* L3 Danh mục. Chỉ dùng token của L1 (tokens.css), không thêm màu cứng. */
+
+.v2-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.v2-segment {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.v2-segment button {
+  min-height: 36px;
+  padding: var(--space-1) var(--space-3);
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  background: var(--surface);
+  border: var(--border-w) solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.v2-segment button[aria-pressed="true"] {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.v2-segment button:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: 2px;
+}
+
+.v2-eyebrow {
+  margin: 0;
+  font-size: var(--fs-xs);
+  letter-spacing: 0.04em;
+  color: var(--text-3);
+}
+
+.v2-muted {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+
+.v2-card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--surface);
+  border: var(--border-w) solid var(--line);
+  border-radius: var(--radius);
+}
+
+.v2-section {
+  min-width: 0;
+}
+
+.v2-card h2,
+.v2-card h3 {
+  margin: 0;
+  font-size: var(--fs-lg);
+}
+
+.v2-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.v2-kv {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+
+.v2-kv div {
+  display: grid;
+  gap: 2px;
+}
+
+.v2-kv dt {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.v2-kv dd {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+
+.v2-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-3);
+}
+
+.v2-metric-card {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+}
+
+.v2-metric-card p {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.v2-notice {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--fs-sm);
+  border-radius: var(--radius-sm);
+}
+
+.v2-notice-warn {
+  color: var(--warn-text);
+  background: var(--warn-bg);
+}
+
+.v2-list {
+  margin: 0;
+  padding-left: var(--space-4);
+  font-size: var(--fs-sm);
+}
+
+.v2-table-wrap {
+  overflow-x: auto;
+}
+
+.v2-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+
+.v2-table th,
+.v2-table td {
+  padding: var(--space-2);
+  text-align: right;
+  border-bottom: var(--border-w) solid var(--line);
+  white-space: nowrap;
+}
+
+.v2-table th[scope="row"],
+.v2-table thead th:first-child {
+  text-align: left;
+}
+
+.v2-form {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 480px;
+}
+
+.v2-form h2 {
+  margin: 0;
+  font-size: var(--fs-lg);
+}
+
+.v2-disclosure {
+  margin-top: var(--space-4);
+}
+
+.v2-disclosure summary {
+  cursor: pointer;
+  font-size: var(--fs-sm);
+  color: var(--accent-strong);
+}
+
+.v2-price-status {
+  display: grid;
+  gap: var(--space-2);
+}

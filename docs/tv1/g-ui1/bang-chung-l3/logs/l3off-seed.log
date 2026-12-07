@@ -1,0 +1,21 @@
+== Bước 1/5: nạp danh mục tài sản (project iprm-g-ui1-l3-off) ==
+ Container iprm-g-ui1-l3-off-backend-run-1b3f456ccc7c Creating 
+ Container iprm-g-ui1-l3-off-backend-run-1b3f456ccc7c Created 
+Đã nạp 4 mã vào danh mục tài sản.
+== Bước 2/5: nạp giá mẫu (--simulated) ==
+ Container iprm-g-ui1-l3-off-backend-run-1ddea9345710 Creating 
+ Container iprm-g-ui1-l3-off-backend-run-1ddea9345710 Created 
+run_id=ed0d5271-7451-4158-b4f8-e30a225cde4f status=success inserted=20 updated=0 unchanged=0 rejected_lines=0 missing=0
+== Bước 3/5: nạp lịch và biểu phí demo (seed-markets; lịch XNAS mô phỏng 2026-01-02..2027-12-31) ==
+ Container iprm-g-ui1-l3-off-backend-run-3493ea953cf7 Creating 
+ Container iprm-g-ui1-l3-off-backend-run-3493ea953cf7 Created 
+Đã nạp lịch 1508 dòng, biểu phí 2 dòng, 20 mã, giá 200 thêm mới, 0 cập nhật, 0 không đổi; mẫu nhập 4 thêm mới; chỉ số mô phỏng 3 thêm mới.
+== Bước 4/5: tạo tài khoản quản trị viên ==
+ Container iprm-g-ui1-l3-off-backend-run-f18104ee1dd6 Creating 
+ Container iprm-g-ui1-l3-off-backend-run-f18104ee1dd6 Created 
+Đã tạo tài khoản quản trị viên: [email-admin-demo-da-che]
+== Bước 5/5: seed bộ v2 (tỷ giá USD/VND, danh mục VN, danh mục đa tiền, nhóm lớp, quy tắc cảnh báo; idempotent) ==
+ Container iprm-g-ui1-l3-off-backend-run-0e25ad5e68c0 Creating 
+ Container iprm-g-ui1-l3-off-backend-run-0e25ad5e68c0 Created 
+{"email": "[email-admin-demo-da-che]", "created": {"vn_portfolio": true, "multi_portfolio": true, "paper_group": true, "alert_rule": true}, "ids": {"vn": "2384dbce-87d9-4371-b92d-9677aba10753", "multi": "90491d90-3e5e-4434-a37a-954f6fccd6f5", "paper_group": "de7997fc-ba56-4a31-8eab-fae6019ccf63"}, "totals": {"portfolios": 3, "transactions_vn": 2, "transactions_multi": 3, "paper_groups": 1, "alert_rules": 1, "fx_usdvnd": 12}}
+Đã nạp dữ liệu demo.
