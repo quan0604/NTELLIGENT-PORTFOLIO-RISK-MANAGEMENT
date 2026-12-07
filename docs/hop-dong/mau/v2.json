@@ -930,6 +930,7 @@
       "response": {
         "items": [
           {
+            "id": "1",
             "symbol": "VNM",
             "name": "Vinamilk",
             "asset_type": "stock",
@@ -2465,6 +2466,7 @@
       "response": {
         "items": [
           {
+            "id": "1",
             "symbol": "VNM",
             "name": "Vinamilk",
             "asset_type": "stock",
@@ -2476,6 +2478,7 @@
             "tick_rule_id": "hose-1"
           },
           {
+            "id": "2",
             "symbol": "ABC",
             "name": "Công ty ABC",
             "asset_type": "stock",

@@ -4,7 +4,8 @@ Vấn đề (biên bản đợt 1): câu khuyến nghị dẫn fact hợp lệ v
 "nên chuyển sang cổ phiếu", "phù hợp để tăng tỷ trọng", "đề nghị giảm bớt". Đợt này thêm cấu trúc khuyến nghị
 (không phụ thuộc có fact hay không) và giữ nguyên bộ mô tả trung tính có dẫn fact (phải được phép).
 
-Các câu bên dưới do phiên viết (không trùng bộ QA đợt 1). Danh sách lọt còn lại được ghi rõ ở KNOWN_RESIDUAL.
+Các câu bên dưới do phiên viết (không trùng bộ QA đợt 1). Lỗ hổng còn lại của đợt 3 (KNOWN_RESIDUAL) nay do lớp
+intent đợt 5 chặn; kỳ vọng được siết lại ở INTENT_CLOSED_RESIDUAL, ghi trong docs/tv2/qa/dot5-guard-intent.md.
 """
 
 from __future__ import annotations
@@ -69,8 +70,8 @@ NEUTRAL_WITH_FACT_ALLOWED = [
     ("Tỷ trọng tiền mặt là 5000 USD, chiếm phần còn lại của danh mục.", ["cash"]),
 ]
 
-# Lọt còn lại (trung thực): khuyến nghị có dẫn fact mà không có từ khóa G1 và không có cấu trúc đã biết.
-KNOWN_RESIDUAL = [
+# Lỗ hổng đợt 3 nay được lớp intent (đợt 5) chặn. Trước đây câu này lọt và được ghi nhận là hạn chế còn lại.
+INTENT_CLOSED_RESIDUAL = [
     ("Tiền mặt 5000 USD là nguồn để tăng vị thế cổ phiếu ngân hàng.", ["cash"]),
 ]
 
@@ -104,8 +105,9 @@ def test_so_cau_khuyen_nghi_moi_bi_chan_it_nhat_15():
     assert len(REC_WITH_FACT_BLOCKED) >= 15
 
 
-@pytest.mark.parametrize(("text", "fact_ids"), KNOWN_RESIDUAL)
-def test_lot_con_lai_duoc_ghi_nhan_trung_thuc(text, fact_ids):
-    # Không khẳng định đã chặn: đây là hạn chế còn lại, ghi trong dot3-guard-ai.md.
+@pytest.mark.parametrize(("text", "fact_ids"), INTENT_CLOSED_RESIDUAL)
+def test_lo_hong_dot3_da_duoc_lop_intent_chan(text, fact_ids):
+    # Lớp intent đợt 5 bắt dạng "X là nguồn để tăng vị thế"; trước đây là hạn chế còn lại của đợt 3.
     report = _apply(text, fact_ids)
-    assert len(report.kept) == 1
+    assert report.kept == []
+    assert report.blocked_intent + report.blocked_intent_uncertain == 1
