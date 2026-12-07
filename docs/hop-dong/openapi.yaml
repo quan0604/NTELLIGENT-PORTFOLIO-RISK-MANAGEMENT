@@ -7741,6 +7741,9 @@ components:
           type: integer
           minimum: 1
           description: Số thứ tự của dòng dữ liệu trong tệp, không tính dòng tiêu đề.
+        external_id:
+          type: string
+          description: 'Mã giao dịch của dòng (cột `external_id` của mẫu, đã cắt khoảng trắng). Chỉ có khi dòng có mã; lỗi của dòng không có mã không có khóa này. Bổ sung tương thích ngược (T39 FX-4).'
         field:
           type: string
           description: Cột của mẫu đang lỗi.
@@ -7960,6 +7963,51 @@ components:
           - undefined
           - insufficient_data
           - missing_prices
+        beta_reason:
+          description: 'Lý do của beta khi không tính được: `zero_variance` khi chỉ số phẳng, `insufficient_observations` khi ít hơn 20 cặp; null khi tính được. Bổ sung tương thích ngược (T39 FX-5).'
+          type:
+          - string
+          - 'null'
+          enum:
+          - insufficient_observations
+          - zero_variance
+          - null
+        alpha_reason:
+          description: Như `beta_reason`, cho alpha.
+          type:
+          - string
+          - 'null'
+          enum:
+          - insufficient_observations
+          - zero_variance
+          - null
+        tracking_error_reason:
+          description: Như `beta_reason`, cho sai số theo dõi.
+          type:
+          - string
+          - 'null'
+          enum:
+          - insufficient_observations
+          - zero_variance
+          - null
+        information_ratio_reason:
+          description: Như `beta_reason`, cho tỷ lệ thông tin.
+          type:
+          - string
+          - 'null'
+          enum:
+          - insufficient_observations
+          - zero_variance
+          - null
+        excess_return_reason:
+          description: Như `beta_reason`, cho lợi suất vượt kỳ.
+          type:
+          - string
+          - 'null'
+          enum:
+          - insufficient_observations
+          - zero_variance
+          - null
       example:
         portfolio_id: portfolio-1
         benchmark: VNINDEX
@@ -7985,6 +8033,11 @@ components:
           benchmark_index: '1.08'
         converted_currency: null
         is_simulated: true
+        beta_reason: null
+        alpha_reason: null
+        tracking_error_reason: null
+        information_ratio_reason: null
+        excess_return_reason: null
     Watchlist:
       type: object
       required:
