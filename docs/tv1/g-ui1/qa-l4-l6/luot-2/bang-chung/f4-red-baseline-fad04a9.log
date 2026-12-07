@@ -1,0 +1,29 @@
+
+Running 1 test using 1 worker
+
+[F4] URL sau khi B đăng nhập: https://localhost:8443/#/ho-so-rui-ro?p=bda7b12a-a62d-4256-b776-bffa3e95b664
+  x  1 e2e\v2-qa-doi-tai-khoan.e2e.ts:46:1 › F4 · A chọn ?p=X, đăng xuất; B đăng nhập về mặc định, không chạm X (3.2s)
+
+
+  1) e2e\v2-qa-doi-tai-khoan.e2e.ts:46:1 › F4 · A chọn ?p=X, đăng xuất; B đăng nhập về mặc định, không chạm X 
+
+    Error: B phải về tuyến mặc định, không còn danh mục của A
+
+    expect(received).not.toContain(expected) // indexOf
+
+    Expected substring: not "bda7b12a-a62d-4256-b776-bffa3e95b664"
+    Received string:        "https://localhost:8443/#/ho-so-rui-ro?p=bda7b12a-a62d-4256-b776-bffa3e95b664"
+
+      111 |
+      112 |   console.log(`[F4] URL sau khi B đăng nhập: ${page.url()}`);
+    > 113 |   expect(page.url(), "B phải về tuyến mặc định, không còn danh mục của A").not.toContain(xId);
+          |                                                                                ^
+      114 |   expect(page.url(), "URL không còn tham số ?p=").not.toContain("p=");
+      115 |   await expect(page.getByRole("heading", { name: "Khung và trạng thái dùng chung" })).toBeVisible();
+      116 |   const bSelect = page.locator("#v2-portfolio");
+        at C:\iprm-qa-l4l6\pr79\frontend\e2e\v2-qa-doi-tai-khoan.e2e.ts:113:80
+
+    Error Context: test-results\v2-qa-doi-tai-khoan.e2e.ts-acb97-ập-về-mặc-định-không-chạm-X\error-context.md
+
+  1 failed
+    e2e\v2-qa-doi-tai-khoan.e2e.ts:46:1 › F4 · A chọn ?p=X, đăng xuất; B đăng nhập về mặc định, không chạm X 
