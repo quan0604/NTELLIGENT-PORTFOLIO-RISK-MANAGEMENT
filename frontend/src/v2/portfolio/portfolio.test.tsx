@@ -327,6 +327,45 @@ describe("hợp đồng v2 trên trang Danh mục", () => {
     const html = text(renderToStaticMarkup(<PerformanceSection performance={performance} period="ALL" />));
     expect(html).toContain("Lợi suất theo thời gian (TWR) — Thiếu giá đóng cửa để tính kết quả.");
     expect(html).toContain("2026-10-15 — Thiếu giá");
+    expect(html).toContain("Giá thiếu trong kỳ hiệu suất");
+    expect(html).toContain("DEMO · 2026-10-15");
+  });
+
+  it("không hiện khối giá thiếu trong kỳ khi danh sách rỗng", () => {
+    const html = text(renderToStaticMarkup(
+      <PerformanceSection performance={fixtureDashboard.performance} period="ALL" />,
+    ));
+    expect(html).toContain("Lợi suất theo thời gian (TWR)");
+    expect(html).not.toContain("Giá thiếu trong kỳ hiệu suất");
+  });
+
+  it("khối thiếu giá của Định giá và Hiệu suất có tiêu đề, ID truy cập riêng", () => {
+    const valuation = {
+      ...fixtureDashboard.valuation,
+      missing_prices: [{ symbol: "MSFT", date: "2026-10-23" }],
+      missing_prices_total: 1,
+    };
+    const performance = {
+      ...fixtureDashboard.performance,
+      missing_prices: [{ symbol: "AAPL", date: "2026-10-12" }],
+      missing_prices_total: 1,
+      twr: { ...fixtureDashboard.performance.twr, value: null, status: "missing_prices" as const, reason: "missing_prices" as const },
+    };
+    const html = renderToStaticMarkup(
+      <>
+        <OverviewSection valuation={valuation} priceStatus={fixtureDashboard.priceStatus} />
+        <PerformanceSection performance={performance} period="ALL" />
+      </>,
+    );
+    expect(html).toContain('id="v2-valuation-missing-prices-title"');
+    expect(html).toContain('aria-labelledby="v2-valuation-missing-prices-title"');
+    expect(html).toContain('id="v2-performance-missing-prices-title"');
+    expect(html).toContain('aria-labelledby="v2-performance-missing-prices-title"');
+    expect(html).toContain("Giá thiếu tại ngày chốt");
+    expect(html).toContain("Giá thiếu trong kỳ hiệu suất");
+    expect(html).toContain("MSFT · 2026-10-23");
+    expect(html).toContain("AAPL · 2026-10-12");
+    expect(text(html)).toContain("— Thiếu giá đóng cửa để tính kết quả.");
   });
 
   it("phân biệt thiếu tỷ giá với thiếu giá trong bảng phân bổ", () => {
