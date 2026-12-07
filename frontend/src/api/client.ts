@@ -40,8 +40,10 @@ export const SESSION_EXPIRED_EVENT = "iprm:session-expired";
 export const CSRF_FAILED_EVENT = "iprm:csrf-failed";
 
 export interface ApiRequestOptions {
-  method?: "GET" | "POST" | "PUT" | "PATCH";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
+  /** Gửi multipart; trình duyệt tự đặt `Content-Type` kèm boundary, nên không gửi JSON. */
+  formData?: FormData;
   csrfToken?: string | null;
   signal?: AbortSignal;
   idempotencyKey?: string;
@@ -80,7 +82,7 @@ export async function apiRequestWithMetadata<T>(
 ): Promise<ApiResponseMetadata<T>> {
   const method = options.method ?? "GET";
   const headers = new Headers();
-  if (options.body !== undefined) {
+  if (options.body !== undefined && options.formData === undefined) {
     headers.set("Content-Type", "application/json; charset=utf-8");
   }
   if (options.csrfToken) {
@@ -94,7 +96,12 @@ export async function apiRequestWithMetadata<T>(
     method,
     headers,
     credentials: "include",
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    body:
+      options.formData !== undefined
+        ? options.formData
+        : options.body === undefined
+          ? undefined
+          : JSON.stringify(options.body),
     signal: options.signal,
   });
 

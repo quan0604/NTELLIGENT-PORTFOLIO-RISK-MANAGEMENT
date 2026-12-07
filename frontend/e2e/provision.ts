@@ -71,3 +71,64 @@ function provisionOnHost(): ProvisionSummary | null {
   const lastLine = output.trim().split("\n").filter(Boolean).at(-1) ?? "{}";
   return JSON.parse(lastLine) as ProvisionSummary;
 }
+
+export interface B2ProvisionSummary {
+  stage: "main" | "flat" | "short";
+  sessions: string[];
+  bmkfx5_id?: string;
+  synthetic?: number;
+}
+
+export interface B2FixtureReturns {
+  portfolio_returns: string[];
+  benchmark_returns: string[];
+}
+
+/**
+ * Nạp dữ liệu B2 vào stack thử nghiệm bằng Docker của máy Windows (IPRM_E2E_PROVISION_VIA=host).
+ * Ba giai đoạn đổi giá SPX giữa các ca FX-5; workers=1 nên không chồng lấn.
+ * Không dùng shell: tệp script đi qua stdin, lợi suất fixture đi qua biến môi trường.
+ */
+export function provisionB2(
+  stage: "main" | "flat" | "short",
+  email: string,
+  returns: B2FixtureReturns,
+): B2ProvisionSummary {
+  if (process.env.IPRM_E2E_PROVISION_VIA !== "host") {
+    throw new Error("Nạp B2 yêu cầu IPRM_E2E_PROVISION_VIA=host (Docker của máy chạy Playwright).");
+  }
+  const project = process.env.IPRM_E2E_COMPOSE_PROJECT;
+  if (!project) throw new Error("Thiếu IPRM_E2E_COMPOSE_PROJECT cho stack thử nghiệm.");
+  if (!/^iprm-[a-z0-9-]+$/.test(project)) {
+    throw new Error(`IPRM_E2E_COMPOSE_PROJECT không hợp lệ: "${project}" (cần dạng iprm-…).`);
+  }
+  const compose = process.env.IPRM_E2E_COMPOSE_FILE ?? "deploy/compose.yaml";
+  const repoRoot = process.env.IPRM_E2E_REPO_ROOT ?? resolve(process.cwd(), "..");
+  const script = readFileSync(resolve(repoRoot, "frontend", "e2e", "provision-b2.py"));
+  const output = execFileSync(
+    "docker",
+    [
+      "compose",
+      "-p",
+      project,
+      "-f",
+      compose,
+      "exec",
+      "-T",
+      "-e",
+      `B2_STAGE=${stage}`,
+      "-e",
+      `B2_EMAIL=${email}`,
+      "-e",
+      `B2_PORTFOLIO_RETURNS=${JSON.stringify(returns.portfolio_returns)}`,
+      "-e",
+      `B2_BENCHMARK_RETURNS=${JSON.stringify(returns.benchmark_returns)}`,
+      "backend",
+      "python",
+      "-",
+    ],
+    { cwd: repoRoot, input: script, encoding: "utf8", timeout: 120_000 },
+  );
+  const lastLine = output.trim().split("\n").filter(Boolean).at(-1) ?? "{}";
+  return JSON.parse(lastLine) as B2ProvisionSummary;
+}

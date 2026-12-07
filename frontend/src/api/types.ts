@@ -352,3 +352,190 @@ export interface Holdings {
   realized_pnl: string;
   positions: Position[];
 }
+
+// ---------------------------------------------------------------- nhập sao kê (T30 · B2)
+
+export interface ImportTemplate {
+  id: string;
+  code: string;
+  name: string;
+  file_kind: "csv" | "xlsx";
+  column_map: Record<string, unknown>;
+  date_format?: string;
+  decimal_sep?: string;
+  owner_user_id: string | null;
+}
+
+export interface ImportTemplateList {
+  items: ImportTemplate[];
+}
+
+/** Lỗi của MỘT dòng trong tệp nhập (nằm trong phản hồi 202/200, không phải lỗi HTTP). */
+export interface ImportRowError {
+  row: number;
+  external_id?: string;
+  field?: string;
+  code: string;
+  message?: string;
+}
+
+export type ImportBatchStatus = "preview" | "committed" | "failed";
+
+/** Lô nhập. `id` của lô chính là `batch_id` khi xác nhận ghi. */
+export interface ImportBatch {
+  id: string;
+  portfolio_id: string;
+  status: ImportBatchStatus;
+  rows_total: number;
+  rows_ok: number;
+  rows_error: number;
+  errors: ImportRowError[];
+  /** Chỉ là mẫu tối đa 5 dòng; số dòng hợp lệ thật là `rows_ok`. */
+  sample: Record<string, unknown>[];
+  file_sha256?: string;
+  file_name?: string;
+  template_code?: string;
+  created_at: string;
+  committed_at?: string | null;
+  created_by_display?: string;
+  is_simulated?: boolean;
+}
+
+export interface ImportBatchList {
+  items: ImportBatch[];
+}
+
+export type ImportCommitMode = "all_or_nothing" | "valid_only";
+
+export interface ImportCommitResult {
+  batch_id: string;
+  status: "committed" | "failed";
+  created: number;
+  existing: number;
+  errors?: ImportRowError[];
+  reimport_new: number;
+  final_cash: string | null;
+}
+
+// ---------------------------------------------------------------- chỉ số tham chiếu (T30 · B2)
+
+export interface Benchmark {
+  id: string;
+  code: string;
+  name: string;
+  currency: Currency;
+  asset_id?: string;
+  is_simulated: boolean;
+}
+
+export interface BenchmarkList {
+  items: Benchmark[];
+}
+
+export type BenchmarkStatus = "ok" | "undefined" | "insufficient_data" | "missing_prices";
+export type BenchmarkReason = "insufficient_observations" | "zero_variance";
+
+export interface BenchmarkSeriesPoint {
+  date: string;
+  portfolio_index: string;
+  benchmark_index: string;
+}
+
+export interface PeriodRange {
+  type: string;
+  start: string;
+  end: string;
+}
+
+export interface BenchmarkAnalytics {
+  portfolio_id: string;
+  benchmark: string;
+  as_of: string;
+  period: PeriodRange;
+  base_currency: Currency;
+  status: BenchmarkStatus;
+  reason: BenchmarkReason | null;
+  observations: number;
+  beta: string | null;
+  alpha: string | null;
+  tracking_error: string | null;
+  information_ratio: string | null;
+  excess_return: string | null;
+  twr_portfolio: string | null;
+  twr_benchmark: string | null;
+  series: BenchmarkSeriesPoint[];
+  converted_currency: Currency | null;
+  is_simulated: boolean;
+  beta_status: BenchmarkStatus;
+  alpha_status: BenchmarkStatus;
+  tracking_error_status: BenchmarkStatus;
+  information_ratio_status: BenchmarkStatus;
+  excess_return_status: BenchmarkStatus;
+  beta_reason: BenchmarkReason | null;
+  alpha_reason: BenchmarkReason | null;
+  tracking_error_reason: BenchmarkReason | null;
+  information_ratio_reason: BenchmarkReason | null;
+  excess_return_reason: BenchmarkReason | null;
+}
+
+// ---------------------------------------------------------------- danh sách theo dõi (T30 · B2)
+
+export interface WatchlistItem {
+  asset_id: string;
+  symbol: string;
+  exchange?: string;
+  added_at?: string;
+}
+
+export interface Watchlist {
+  id: string;
+  name: string;
+  items: WatchlistItem[];
+  symbols_count?: number;
+}
+
+export interface WatchlistList {
+  items: Watchlist[];
+}
+
+export interface Quote {
+  symbol: string;
+  exchange?: string;
+  as_of: string;
+  close: string | null;
+  change_percent: string | null;
+  price_source: string;
+  is_simulated: boolean;
+  currency?: Currency;
+}
+
+export interface QuoteList {
+  quotes: Quote[];
+}
+
+// ---------------------------------------------------------------- bộ lọc mã (T30 · B2)
+
+export type ScreenerAssetType = "stock" | "etf" | "gold_etf";
+
+export interface ScreenerItem {
+  symbol: string;
+  name: string;
+  exchange: string;
+  asset_type: string;
+  sector: string | null;
+  close: string | null;
+  change_pct: string | null;
+  currency: Currency;
+  price?: string | null;
+  change_percent?: string | null;
+  as_of?: string;
+  price_source?: string;
+  is_simulated?: boolean;
+}
+
+export interface ScreenerResult {
+  items: ScreenerItem[];
+  total: number;
+  page: number;
+  page_size: number;
+}

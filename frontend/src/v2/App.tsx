@@ -12,6 +12,10 @@ import { ThemeProvider, useTheme } from "./ThemeProvider";
 import { SessionProvider, useSession, type SessionContextValue, type SessionRole } from "./session";
 import { PortfolioPage } from "./pages/PortfolioPage";
 import { TransactionsPage } from "./pages/TransactionsPage";
+import { ImportPage } from "./pages/ImportPage";
+import { WatchlistPage } from "./pages/WatchlistPage";
+import { ScreenerPage } from "./pages/ScreenerPage";
+import { BenchmarkPage } from "./pages/BenchmarkPage";
 import { usePortfolioList, type PortfolioListState } from "./portfolio/hooks";
 import { pageIdFromHash, portfolioIdFromHash } from "./portfolio/hash";
 import { riskPeriodFromHash } from "./risk/riskQuery";
@@ -26,8 +30,8 @@ export interface NavItem {
   id: string;
   label: string;
   icon: IconName;
-  /** Lát G-UI1 phụ trách nội dung. "L1" là khung hiện tại. */
-  slice: "L1" | "L3" | "L4" | "L5" | "L6";
+  /** Lát G-UI1 phụ trách nội dung. "L1" là khung hiện tại; "B2" là bốn màn hình T30. */
+  slice: "L1" | "L3" | "L4" | "L5" | "L6" | "B2";
   /** Chỉ vai trò admin mới thấy (cùng quy tắc với v1). */
   adminOnly?: boolean;
 }
@@ -37,6 +41,10 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { id: "danh-muc", label: "Danh mục", icon: "portfolio", slice: "L3" },
   { id: "giao-dich", label: "Giao dịch", icon: "trade", slice: "L4" },
   { id: "rui-ro", label: "Rủi ro", icon: "risk", slice: "L5" },
+  { id: "nhap-sao-ke", label: "Nhập sao kê", icon: "import", slice: "B2" },
+  { id: "theo-doi", label: "Danh sách theo dõi", icon: "watchlist", slice: "B2" },
+  { id: "bo-loc", label: "Bộ lọc mã", icon: "filter", slice: "B2" },
+  { id: "so-sanh-chi-so", label: "So sánh chỉ số", icon: "benchmark", slice: "B2" },
   { id: "ho-so-rui-ro", label: "Hồ sơ rủi ro", icon: "profile", slice: "L5" },
   { id: "quan-tri", label: "Quản trị", icon: "admin", slice: "L6", adminOnly: true },
 ];
@@ -375,6 +383,29 @@ export function SignedInShell({ session }: { session: SessionContextValue }) {
               onWritten={() => portfolios.retry()}
             />
           ) : null}
+          {!adminRoute && current?.id === "nhap-sao-ke" ? (
+            <ImportPage
+              portfolios={portfolios}
+              selectedId={selectedId}
+              csrfToken={csrfToken}
+              onWritten={() => portfolios.retry()}
+            />
+          ) : null}
+          {!adminRoute && current?.id === "theo-doi" ? <WatchlistPage csrfToken={csrfToken} /> : null}
+          {!adminRoute && current?.id === "bo-loc" ? <ScreenerPage /> : null}
+          {!adminRoute && current?.id === "so-sanh-chi-so" ? (
+            <BenchmarkPage
+              portfolios={portfolios}
+              selectedId={selectedId}
+              csrfToken={csrfToken}
+              onCreated={(portfolioId) => {
+                portfolios.retry();
+                setChosenId(portfolioId);
+                window.location.hash = `#/so-sanh-chi-so${portfolioQuery(portfolioId)}`;
+              }}
+              onPortfolioRetry={() => portfolios.retry()}
+            />
+          ) : null}
           {!adminRoute && current?.id === "rui-ro" ? (
             <RiskPage
               portfolioId={portfolioIdFromHash(hash) ?? selectedId}
@@ -383,7 +414,7 @@ export function SignedInShell({ session }: { session: SessionContextValue }) {
             />
           ) : null}
           {!adminRoute && current?.id === "ho-so-rui-ro" ? <ProfilePage csrfToken={csrfToken} /> : null}
-          {!adminRoute && current && current.id !== "khung" && current.id !== "danh-muc" && current.id !== "giao-dich" && current.id !== "rui-ro" && current.id !== "ho-so-rui-ro" ? (
+          {!adminRoute && current && !["khung", "danh-muc", "giao-dich", "rui-ro", "nhap-sao-ke", "theo-doi", "bo-loc", "so-sanh-chi-so", "ho-so-rui-ro"].includes(current.id) ? (
             <PendingPage title={current.label} slice={current.slice} />
           ) : null}
         </main>
