@@ -41,6 +41,8 @@ export function NotificationsBell({ csrfToken }: { csrfToken: string | null }) {
         items: previous.items.map((item) => item.id === id ? updated : item),
         unread_count: previous.unread_count === undefined ? undefined : Math.max(0, previous.unread_count - (previous.items.some((item) => item.id === id && !item.read_at) && updated.read_at ? 1 : 0)),
       } : previous);
+      // The action button disappears once read; keep keyboard focus inside the bell.
+      button.current?.focus();
       setVersion((value) => value + 1);
     } catch (reason) {
       if (alive.current) setError(messageWithRequestId(reason, "Không đánh dấu được thông báo."));
