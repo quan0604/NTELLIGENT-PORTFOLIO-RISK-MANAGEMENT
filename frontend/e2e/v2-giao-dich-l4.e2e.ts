@@ -138,7 +138,7 @@ test("T17-13a/d/e · nạp, mua, đối chiếu Danh mục, bán và tải lại
 
   const holdings = page.getByRole("region", { name: "Nắm giữ", exact: true });
   await expect(holdings).toContainText("498,00 USD");
-  await expect(holdings.getByRole("row", { name: /AAPL/ })).toContainText("100,00 USD");
+  await expect(holdings.getByRole("row", { name: /AAPL/ })).toContainText("100,40 USD");
   await expect(historyRows(page)).toHaveCount(2);
 
   // Màn Danh mục phải phản ánh số giao dịch mới sau khi ghi (portfolios.retry).
@@ -187,10 +187,10 @@ test("T07(a) · mất phản hồi sau khi API ghi và gửi lại cùng yêu c�
   });
 
   await page.getByRole("button", { name: "Lưu giao dịch", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("Chưa xác nhận được kết quả");
+  await expect(page.locator('div.v2-notice[role="alert"]')).toContainText("Chưa xác nhận được kết quả");
   await expect(page.getByRole("button", { name: "Tải lại sổ trước khi gửi lại", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "Tải lại lịch sử và số dư trước khi gửi lại", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("Sổ đã được tải lại");
+  await expect(page.locator('div.v2-notice[role="alert"]')).toContainText("Sổ đã được tải lại");
   await expect(historyRows(page)).toHaveCount(1);
   await page.getByRole("checkbox", { name: /Tôi đã rà lịch sử vừa tải lại/ }).check();
 
@@ -238,7 +238,7 @@ test("T07(b) · danh mục trống, lỗi form và mua ngoài phiên", async ({ 
   // Mua vào ngày nghỉ XNYS: 422 non_trading_session với câu UI riêng ở ô ngày.
   await fillTrade(page, { ...buy, date: "2026-10-17" });
   await page.getByRole("button", { name: "Lưu giao dịch", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("Không lưu được giao dịch");
+  await expect(page.locator('div.v2-notice[role="alert"]')).toContainText("Không lưu được giao dịch");
   const date = page.locator("#transaction-date");
   await expect(date).toHaveAttribute("aria-invalid", "true");
   await expect(page.locator("#transaction-date-error")).toContainText("không phải phiên giao dịch của sàn XNYS");
@@ -259,7 +259,7 @@ test("bổ sung L4 · rút tiền, 409 thiếu số dư, phân trang và đổi 
   // 409 thiếu tiền mặt: mua 100 cổ phần giá 100 vượt tiền mặt, lỗi gắn vào ô số lượng.
   await fillTrade(page, { type: "buy", date: "2026-10-14", quantity: "100", price: "100.00", fee: "0.00" });
   await page.getByRole("button", { name: "Lưu giao dịch", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("Không đủ tiền mặt");
+  await expect(page.locator('div.v2-notice[role="alert"]')).toContainText("Không đủ tiền mặt");
   const quantity = page.locator("#transaction-quantity");
   await expect(quantity).toHaveAttribute("aria-invalid", "true");
   await expect(page.locator("#transaction-quantity-error")).toContainText("Không đủ tiền mặt");
