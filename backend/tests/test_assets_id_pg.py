@@ -24,6 +24,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.services.markets import seed_xnas_calendar_demo
 from tests.conftest import PASSWORD_A
 from tests.contract import assert_matches_contract
 from tests.helpers import csrf_headers, register_and_login
@@ -47,6 +48,8 @@ def world(db_session: Session) -> Session:
             " ('GLDX', 'Gold ETF test', 'gold_etf', NULL, 'USD', 'XNYS', true, 1)"
         )
     )
+    # Lịch phiên XNAS (mô phỏng) để lệnh mua AAPL ở XNAS trong ngày DAY được chấp nhận.
+    seed_xnas_calendar_demo(db_session)
     db_session.commit()
     return db_session
 
