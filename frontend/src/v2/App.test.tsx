@@ -43,7 +43,7 @@ describe("khung v2 (L1)", () => {
     expect(html).toContain('aria-label="Tìm mã nhanh"');
     expect(html).toContain('for="v2-portfolio"');
     expect(html).toContain("Chọn danh mục");
-    expect(html).toContain('aria-label="Thông báo, chưa có thông báo mới"');
+    expect(html).toContain('aria-label="Thông báo"');
     expect(html).toContain('aria-label="Tài khoản"');
     expect(html).toContain("Đăng xuất");
   });

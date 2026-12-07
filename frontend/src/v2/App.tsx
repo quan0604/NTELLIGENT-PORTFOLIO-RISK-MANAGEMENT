@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "./components/icons";
+import { NotificationsBell } from "./components/NotificationsBell";
 import { ErrorState } from "./components/States";
 import { FoundationPage } from "./pages/FoundationPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -125,12 +126,16 @@ function Topbar({
   onSelect,
   signingOut,
   onSignOut,
+  userId,
+  csrfToken,
 }: {
   portfolios: PortfolioListState;
   selectedId: string | null;
   onSelect: (portfolioId: string) => void;
   signingOut: boolean;
   onSignOut: () => void;
+  userId: string | null;
+  csrfToken: string | null;
 }) {
   const options = portfolioOptionsText(portfolios);
   const disabled = portfolios.loading || portfolios.error !== null || portfolios.items.length === 0;
@@ -166,9 +171,7 @@ function Topbar({
       <span id="v2-portfolio-help" className="v2-visually-hidden">
         {options.help}
       </span>
-      <button type="button" className="v2-icon-button" aria-label="Thông báo, chưa có thông báo mới">
-        <Icon name="bell" />
-      </button>
+      <NotificationsBell key={userId} csrfToken={csrfToken} />
       <ThemeMenu />
       <button type="button" className="v2-icon-button v2-topbar-account" aria-label="Tài khoản">
         <Icon name="account" />
@@ -335,6 +338,8 @@ export function SignedInShell({ session }: { session: SessionContextValue }) {
         Chuyển tới nội dung chính
       </a>
       <Topbar
+        userId={userId}
+        csrfToken={csrfToken}
         portfolios={portfolios}
         selectedId={selectedId}
         onSelect={selectPortfolio}
