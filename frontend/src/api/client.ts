@@ -2,6 +2,7 @@ export interface ApiErrorDetail {
   field?: string;
   code: string;
   message: string;
+  currency?: string;
   transaction_id?: string | null;
   sequence?: number | null;
   trade_date?: string;

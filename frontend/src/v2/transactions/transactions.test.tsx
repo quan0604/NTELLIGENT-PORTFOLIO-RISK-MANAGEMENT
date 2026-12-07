@@ -194,10 +194,11 @@ describe("L4 · danh sách lịch sử", () => {
   });
 });
 
-describe("L4 · form chỉ có bốn loại giao dịch", () => {
-  it("hiện nạp, rút, mua, bán và các ô theo hợp đồng", () => {
+describe("B1 · form có đủ loại giao dịch v2", () => {
+  it("hiện nạp, rút, mua, bán, cổ tức, cổ tức cổ phiếu, đổi ngoại tệ và phí", () => {
     const html = renderToStaticMarkup(
       <TransactionForm
+        portfolioCurrency="USD"
         csrfToken="csrf"
         onCancel={() => undefined}
         onSubmit={async () => undefined}
@@ -206,12 +207,9 @@ describe("L4 · form chỉ có bốn loại giao dịch", () => {
       />,
     );
     const shown = text(html);
-    expect(shown).toContain("Nạp tiền");
-    expect(shown).toContain("Rút tiền");
-    expect(shown).toContain("Mua");
-    expect(shown).toContain("Bán");
-    expect(shown).not.toContain("Phí riêng");
-    expect(shown).not.toContain("Cổ tức tiền mặt");
+    for (const label of ["Nạp tiền", "Rút tiền", "Mua", "Bán", "Phí riêng", "Cổ tức tiền mặt", "Cổ tức cổ phiếu", "Đổi ngoại tệ"]) {
+      expect(shown).toContain(label);
+    }
     expect(html).toContain('id="transaction-type"');
     expect(html).toContain('id="transaction-date"');
     expect(html).toContain('id="transaction-amount"');

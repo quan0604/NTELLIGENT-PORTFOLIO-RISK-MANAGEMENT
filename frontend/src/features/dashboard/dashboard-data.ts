@@ -25,11 +25,20 @@ export interface CarriedPrice {
 export interface MissingPrice {
   symbol: string;
   date: string;
+  exchange?: string;
+  reason?: string;
+}
+
+export interface MissingFx {
+  base: string;
+  quote: string;
+  date: string;
 }
 
 interface AnalyticsResponse {
   portfolio_id: string;
   currency: Currency;
+  base_currency?: Currency;
   as_of: string;
   price_source: string | null;
   is_simulated: boolean;
@@ -37,6 +46,7 @@ interface AnalyticsResponse {
   data_reason: DataReason | null;
   missing_prices: MissingPrice[];
   missing_prices_total: number;
+  missing_fx?: MissingFx[];
 }
 
 export interface Valuation extends AnalyticsResponse {
@@ -49,6 +59,9 @@ export interface Valuation extends AnalyticsResponse {
   carry_forward?: CarriedPrice[];
   realized_pnl: string;
   unrealized_pnl: string | null;
+  unrealized_price_gain_base?: string | null;
+  unrealized_fx_gain_base?: string | null;
+  cash_fx_gain_base?: string | null;
   positions_value: string | null;
   positions: {
     symbol: string;

@@ -1,12 +1,19 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { ApiError, messageWithRequestId, type ApiErrorDetail } from "../../api/client";
-import { getAssets } from "../../api/resources";
-import type { Asset, TransactionType } from "../../api/types";
+import {
+  getAssets,
+  getExchangeSessions,
+  getExchanges,
+  getFeeSchedules,
+  getFxRateRange,
+} from "../../api/resources";
+import type { Asset, Currency, Exchange, ExchangeSession, FeeSchedule, TransactionType } from "../../api/types";
 import { focusFirstInvalid } from "../../features/shared/forms";
 import {
   buildTransactionPayload,
   createIdempotencyKey,
   createEmptyTransactionDraft,
+  formatMoney,
   formatShortfall,
   MIN_TRANSACTION_DATE,
   newYorkDateInputValue,
@@ -16,12 +23,16 @@ import {
   type TransactionDraft,
   type TransactionSubmission,
 } from "../../features/transactions/transaction-model";
+import { assetsForExchange, fxTargetAmount, latestRateOnOrBefore, previewFees, rateReferenceText, selectFeeSchedule } from "./markets";
 import { formFieldErrors, insufficientIssue } from "./errors";
 
-/** Bốn loại giao dịch của lát L4. Chọn sàn nâng cao, cổ tức cổ phiếu và đổi ngoại tệ thuộc B1/T27. */
-export const L4_TRANSACTION_TYPES: readonly TransactionType[] = ["deposit", "withdrawal", "buy", "sell"];
+/** Các loại giao dịch của B1/T27. */
+export const TRANSACTION_TYPES: readonly TransactionType[] = [
+  "deposit", "withdrawal", "buy", "sell", "dividend", "stock_dividend", "fx_exchange", "fee",
+];
 
 interface TransactionFormProps {
+  portfolioCurrency: Currency;
   csrfToken: string | null;
   onCancel: () => void;
   onSubmit: (submission: TransactionSubmission) => Promise<void>;
@@ -37,7 +48,7 @@ interface FormAlert {
   issue?: ApiErrorDetail | null;
 }
 
-export function TransactionForm({ csrfToken, onCancel, onSubmit, onAffectedIssue, onCheckLedger }: TransactionFormProps) {
+export function TransactionForm({ portfolioCurrency, csrfToken, onCancel, onSubmit, onAffectedIssue, onCheckLedger }: TransactionFormProps) {
   const [draft, setDraft] = useState<TransactionDraft>(() => createEmptyTransactionDraft());
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [alert, setAlert] = useState<FormAlert | null>(null);
@@ -54,13 +65,117 @@ export function TransactionForm({ csrfToken, onCancel, onSubmit, onAffectedIssue
   const [assetsLoading, setAssetsLoading] = useState(false);
   const [assetsError, setAssetsError] = useState<string | null>(null);
   const [assetRetry, setAssetRetry] = useState(0);
+  const [exchanges, setExchanges] = useState<Exchange[]>([]);
+  const [exchangesError, setExchangesError] = useState<string | null>(null);
+  const [schedules, setSchedules] = useState<FeeSchedule[]>([]);
+  const [sessions, setSessions] = useState<ExchangeSession[]>([]);
+  const [fxRates, setFxRates] = useState<{ base: string; quote: string; rate_date: string; rate: string }[]>([]);
   const submissionInFlight = useRef(false);
+  const suggestedRateDate = useRef<string | null>(null);
 
   const todayNewYork = newYorkDateInputValue();
   const locked = saving || uncertain || keyConflict;
-  const requiresAsset = draft.type === "buy" || draft.type === "sell";
+  const requiresAsset = draft.type === "buy" || draft.type === "sell" || draft.type === "stock_dividend";
+  const isFx = draft.type === "fx_exchange";
+  const selectedAsset = assets.find((asset) => (asset.id ?? asset.symbol) === (draft.assetId || draft.symbol));
+  const exchangeAssets = assetsForExchange(assets, draft.exchange);
+  const schedule = selectFeeSchedule(schedules, draft.exchange, draft.tradeDate);
+  const feePreview = draft.type === "buy" || draft.type === "sell"
+    ? previewFees({
+        side: draft.type,
+        quantity: draft.quantity,
+        price: draft.price,
+        currency: selectedAsset?.currency ?? portfolioCurrency,
+        schedule,
+      })
+    : null;
+  const sessionKnown = draft.exchange !== "" && sessions.length > 0;
+  const sessionMissing = sessionKnown && !sessions.some((session) => session.session_date === draft.tradeDate);
+  const fxReference = isFx ? latestRateOnOrBefore(fxRates, draft.tradeDate) : null;
+  const fxPreview = isFx ? fxTargetAmount(draft.amount, draft.fxFrom, draft.fxTo, draft.fxRate) : null;
+  const fxDebit = isFx && /^\d+(?:\.\d+)?$/.test(draft.amount)
+    ? (Number(draft.amount) + (draft.fee === "" ? 0 : Number(draft.fee) || 0)).toFixed(draft.fxFrom === "VND" ? 0 : 2)
+    : null;
 
-  // Danh mục mã tài sản dùng chung với v1; chỉ tải khi cần chọn mã cho lệnh mua/bán.
+  useEffect(() => {
+    const controller = new AbortController();
+    getExchanges(controller.signal).then(
+      (result) => {
+        if (!controller.signal.aborted) setExchanges(result.items);
+      },
+      (error: unknown) => {
+        if (!controller.signal.aborted) setExchangesError(messageWithRequestId(error, "Không tải được danh sách sàn."));
+      },
+    );
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (draft.exchange === "") {
+      setSchedules([]);
+      return;
+    }
+    const controller = new AbortController();
+    getFeeSchedules(draft.exchange, controller.signal).then(
+      (result) => {
+        if (!controller.signal.aborted) setSchedules(result.items);
+      },
+      () => {
+        if (!controller.signal.aborted) setSchedules([]);
+      },
+    );
+    return () => controller.abort();
+  }, [draft.exchange]);
+
+  useEffect(() => {
+    if (draft.exchange === "" || !requiresAsset) {
+      setSessions([]);
+      return;
+    }
+    const controller = new AbortController();
+    const to = new Date(`${draft.tradeDate}T00:00:00Z`);
+    if (Number.isNaN(to.getTime())) return;
+    const from = new Date(to);
+    from.setUTCDate(from.getUTCDate() - 180);
+    getExchangeSessions(draft.exchange, { from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) }, controller.signal).then(
+      (result) => {
+        if (!controller.signal.aborted) setSessions(result.items);
+      },
+      () => {
+        if (!controller.signal.aborted) setSessions([]);
+      },
+    );
+    return () => controller.abort();
+  }, [draft.exchange, draft.tradeDate, requiresAsset]);
+
+  useEffect(() => {
+    if (!isFx) {
+      setFxRates([]);
+      return;
+    }
+    const controller = new AbortController();
+    const to = new Date(`${draft.tradeDate}T00:00:00Z`);
+    if (Number.isNaN(to.getTime())) return;
+    const from = new Date(to);
+    from.setUTCDate(from.getUTCDate() - 10);
+    getFxRateRange({ base: "USD", quote: "VND", from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) }, controller.signal).then(
+      (result) => {
+        if (controller.signal.aborted) return;
+        setFxRates(result.items);
+        const latest = latestRateOnOrBefore(result.items, draft.tradeDate);
+        if (latest && suggestedRateDate.current !== draft.tradeDate) {
+          suggestedRateDate.current = draft.tradeDate;
+          setDraft((current) => (current.fxRate === "" ? { ...current, fxRate: latest.rate } : current));
+        }
+      },
+      () => {
+        if (!controller.signal.aborted) setFxRates([]);
+      },
+    );
+    return () => controller.abort();
+  }, [draft.tradeDate, isFx]);
+
+  // Danh mục mã tài sản dùng chung với v1; chỉ tải khi cần chọn mã cho lệnh tài sản.
   useEffect(() => {
     if (!requiresAsset) return;
     const controller = new AbortController();
@@ -86,15 +201,49 @@ export function TransactionForm({ csrfToken, onCancel, onSubmit, onAffectedIssue
     };
   }, [assetQuery, assetRetry, requiresAsset]);
 
+  const fieldKeyOf = (key: keyof TransactionDraft): string =>
+    key === "tradeDate" ? "trade_date"
+      : key === "assetId" ? "symbol"
+        : key === "fxRate" ? "fx_rate"
+          : key === "fxTo" ? "fx_to"
+            : key;
+
   const setField = <K extends keyof TransactionDraft>(key: K, value: TransactionDraft[K]) => {
     setDraft((current) => ({ ...current, [key]: value }));
-    setFieldErrors((current) => ({ ...current, [key === "tradeDate" ? "trade_date" : key]: "" }));
+    setFieldErrors((current) => ({ ...current, [fieldKeyOf(key)]: "" }));
     setAlert(null);
   };
 
   const changeType = (type: TransactionType) => {
-    setDraft((current) => ({ ...current, type, symbol: "" }));
+    setDraft((current) => ({
+      ...current,
+      type,
+      assetId: "",
+      symbol: "",
+      amount: "",
+      quantity: "",
+      price: "",
+      fee: "",
+      fxRate: "",
+    }));
     setFieldErrors({});
+    setAlert(null);
+  };
+
+  const changeExchange = (exchange: string) => {
+    setDraft((current) => ({ ...current, exchange, assetId: "", symbol: "" }));
+    setFieldErrors((current) => ({ ...current, exchange: "", symbol: "" }));
+    setAlert(null);
+  };
+
+  const changeAsset = (value: string) => {
+    const asset = assets.find((item) => (item.id ?? item.symbol) === value);
+    setDraft((current) => ({
+      ...current,
+      assetId: asset?.id ?? "",
+      symbol: asset?.symbol ?? "",
+    }));
+    setFieldErrors((current) => ({ ...current, symbol: "" }));
     setAlert(null);
   };
 
@@ -116,7 +265,7 @@ export function TransactionForm({ csrfToken, onCancel, onSubmit, onAffectedIssue
 
     let attempt = pendingAttempt;
     if (!attempt) {
-      const errors = validateTransactionDraft(draft, todayNewYork);
+      const errors = validateTransactionDraft(draft, todayNewYork, portfolioCurrency, true);
       if (Object.keys(errors).length > 0) {
         setFieldErrors(errors);
         focusFirstInvalid();
@@ -125,7 +274,7 @@ export function TransactionForm({ csrfToken, onCancel, onSubmit, onAffectedIssue
       try {
         const key = idempotencyKey ?? createIdempotencyKey();
         if (!idempotencyKey) setIdempotencyKey(key);
-        attempt = snapshotTransactionSubmission(key, buildTransactionPayload(draft));
+        attempt = snapshotTransactionSubmission(key, buildTransactionPayload(draft, portfolioCurrency, selectedAsset?.currency ?? portfolioCurrency));
         setPendingAttempt(attempt);
       } catch (error) {
         setAlert({
@@ -288,7 +437,7 @@ export function TransactionForm({ csrfToken, onCancel, onSubmit, onAffectedIssue
             onChange={(event) => changeType(event.target.value as TransactionType)}
             disabled={locked}
           >
-            {L4_TRANSACTION_TYPES.map((value) => (
+            {TRANSACTION_TYPES.map((value) => (
               <option key={value} value={value}>{transactionTypeLabels[value]}</option>
             ))}
           </select>
@@ -311,54 +460,95 @@ export function TransactionForm({ csrfToken, onCancel, onSubmit, onAffectedIssue
         />
 
         {requiresAsset ? (
-          <div className="v2-field v2-tx-asset-field">
-            <label className="v2-label" htmlFor="transaction-asset-search">
-              Mã tài sản <span className="v2-req" aria-hidden="true">*</span>
+          <>
+            <label className="v2-field" htmlFor="transaction-exchange">
+              <span className="v2-label">Sàn giao dịch <span className="v2-req" aria-hidden="true">*</span></span>
+              <select
+                id="transaction-exchange"
+                className="v2-input"
+                value={draft.exchange}
+                disabled={locked}
+                aria-invalid={Boolean(fieldErrors.exchange)}
+                aria-describedby={fieldErrors.exchange ? "transaction-exchange-error" : undefined}
+                onChange={(event) => changeExchange(event.currentTarget.value)}
+              >
+                <option value="">{exchanges.length === 0 ? "Đang tải sàn…" : "Chọn sàn…"}</option>
+                {exchanges.map((exchange) => (
+                  <option key={exchange.mic} value={exchange.mic}>
+                    {exchange.mic} · {exchange.name} ({exchange.currency})
+                  </option>
+                ))}
+              </select>
+              {fieldErrors.exchange ? (
+                <span className="v2-field-error" id="transaction-exchange-error" role="alert">{fieldErrors.exchange}</span>
+              ) : (
+                <span className="v2-field-help">Chọn sàn trước; danh sách mã bên dưới lọc theo sàn.</span>
+              )}
+              {exchangesError ? <span className="v2-field-error" role="alert">{exchangesError}</span> : null}
             </label>
-            <input
-              id="transaction-asset-search"
-              type="search"
-              className="v2-input"
-              value={assetQuery}
-              disabled={locked}
-              placeholder="Tìm theo mã hoặc tên"
-              aria-label="Tìm mã tài sản"
-              onChange={(event) => {
-                setAssetQuery(event.target.value);
-                setDraft((current) => ({ ...current, symbol: "" }));
-                setFieldErrors((current) => ({ ...current, symbol: "" }));
-              }}
-            />
-            <select
-              id="transaction-asset"
-              className="v2-input"
-              value={draft.symbol}
-              disabled={locked || assetsLoading || Boolean(assetsError)}
-              aria-invalid={Boolean(fieldErrors.symbol)}
-              aria-describedby={fieldErrors.symbol ? "transaction-symbol-error" : "transaction-symbol-hint"}
-              onChange={(event) => setField("symbol", event.target.value)}
-            >
-              <option value="">{assetsLoading ? "Đang tải mã tài sản…" : "Chọn mã tài sản…"}</option>
-              {assets.map((asset) => (
-                <option key={asset.symbol} value={asset.symbol}>{asset.symbol} · {asset.name}</option>
-              ))}
-            </select>
-            {fieldErrors.symbol ? (
-              <span className="v2-field-error" id="transaction-symbol-error" role="alert">{fieldErrors.symbol}</span>
-            ) : (
-              <span className="v2-field-help" id="transaction-symbol-hint">Chỉ chọn mã đang có trong danh mục tài sản.</span>
-            )}
-            {assetsLoading ? <span className="v2-field-help" role="status">Đang tải danh mục mã…</span> : null}
-            {assetsError ? (
-              <span className="v2-field-error" role="alert">
-                {assetsError}{" "}
-                <button className="v2-link-button" type="button" onClick={() => setAssetRetry((count) => count + 1)}>Thử tải lại</button>
-              </span>
+
+            <div className="v2-field v2-tx-asset-field">
+              <label className="v2-label" htmlFor="transaction-asset-search">
+                Mã tài sản <span className="v2-req" aria-hidden="true">*</span>
+              </label>
+              <input
+                id="transaction-asset-search"
+                type="search"
+                className="v2-input"
+                value={assetQuery}
+                disabled={locked}
+                placeholder="Tìm theo mã hoặc tên"
+                aria-label="Tìm mã tài sản"
+                onChange={(event) => {
+                  setAssetQuery(event.target.value);
+                  changeAsset("");
+                }}
+              />
+              <select
+                id="transaction-asset"
+                className="v2-input"
+                value={draft.assetId || draft.symbol}
+                disabled={locked || draft.exchange === "" || assetsLoading || Boolean(assetsError)}
+                aria-invalid={Boolean(fieldErrors.symbol)}
+                aria-describedby={fieldErrors.symbol ? "transaction-symbol-error" : "transaction-symbol-hint"}
+                onChange={(event) => changeAsset(event.currentTarget.value)}
+              >
+                <option value="">{assetsLoading ? "Đang tải mã tài sản…" : "Chọn mã tài sản…"}</option>
+                {exchangeAssets.map((asset) => (
+                  <option key={asset.id ?? `${asset.symbol}:${asset.exchange}`} value={asset.id ?? asset.symbol}>
+                    {asset.symbol} · {asset.name} · {asset.currency}
+                  </option>
+                ))}
+              </select>
+              {fieldErrors.symbol ? (
+                <span className="v2-field-error" id="transaction-symbol-error" role="alert">{fieldErrors.symbol}</span>
+              ) : (
+                <span className="v2-field-help" id="transaction-symbol-hint">Chỉ chọn mã thuộc sàn đã chọn.</span>
+              )}
+              {assetsLoading ? <span className="v2-field-help" role="status">Đang tải danh mục mã…</span> : null}
+              {assetsError ? (
+                <span className="v2-field-error" role="alert">
+                  {assetsError}{" "}
+                  <button className="v2-link-button" type="button" onClick={() => setAssetRetry((count) => count + 1)}>Thử tải lại</button>
+                </span>
+              ) : null}
+              {!assetsLoading && !assetsError && draft.exchange !== "" && exchangeAssets.length === 0 ? (
+                <span className="v2-field-help">Sàn này chưa có mã phù hợp. Chọn sàn khác hoặc xóa từ khóa tìm kiếm.</span>
+              ) : null}
+              {selectedAsset ? (
+                <span className="v2-field-help">
+                  Sàn {selectedAsset.exchange} · tiền niêm yết {selectedAsset.currency}
+                  {selectedAsset.id ? "" : " · API chưa trả asset_id cho mã này"}
+                </span>
+              ) : null}
+            </div>
+
+            {sessionMissing ? (
+              <p className="v2-notice v2-notice-warn" role="status">
+                Ngày {draft.tradeDate} không phải phiên của sàn {draft.exchange}. Kiểm tra lại ngày giao dịch.
+              </p>
             ) : null}
-            {!assetsLoading && !assetsError && assets.length === 0 ? (
-              <span className="v2-field-help">Không tìm thấy mã. Kiểm tra từ khóa hoặc xóa nội dung tìm kiếm.</span>
-            ) : null}
-          </div>
+          </>
         ) : null}
 
         {draft.type === "buy" || draft.type === "sell" ? (
@@ -379,7 +569,7 @@ export function TransactionForm({ csrfToken, onCancel, onSubmit, onAffectedIssue
             <FieldInput
               id="transaction-price"
               name="price"
-              label="Đơn giá (USD/cổ phần)"
+              label={`Đơn giá (${selectedAsset?.currency ?? portfolioCurrency}/cổ phần)`}
               value={draft.price}
               required
               inputMode="decimal"
@@ -387,36 +577,164 @@ export function TransactionForm({ csrfToken, onCancel, onSubmit, onAffectedIssue
               error={fieldErrors.price}
               disabled={locked}
               onChange={(value) => setField("price", value)}
-              hint="USD/cổ phần; phần nguyên tối đa 12 chữ số, tối đa 4 chữ số thập phân."
+              hint="Phần nguyên tối đa 12 chữ số, tối đa 4 chữ số thập phân."
             />
             <FieldInput
               id="transaction-fee"
               name="fee"
-              label="Phí mua/bán (USD)"
+              label={`Phí mua/bán (${selectedAsset?.currency ?? portfolioCurrency})`}
               value={draft.fee}
               inputMode="decimal"
-              placeholder="Để trống nếu không có phí"
+              placeholder="Để trống để máy chủ tính theo biểu phí"
               error={fieldErrors.fee}
               disabled={locked}
               onChange={(value) => setField("fee", value)}
-              hint="USD; phần nguyên tối đa 12 chữ số, tối đa 2 chữ số thập phân. Có thể để trống."
+              hint="Tối đa 12 chữ số nguyên; VND không có số lẻ, USD tối đa 2 chữ số."
             />
+            {feePreview ? (
+              feePreview.status === "ok" ? (
+                <p className="v2-field-help" role="status">
+                  Phí dự kiến {formatMoney(feePreview.fee ?? "0", feePreview.currency)}
+                  {draft.type === "sell" ? ` · Thuế bán dự kiến ${formatMoney(feePreview.tax ?? "0", feePreview.currency)}` : ""}
+                  {" "}· theo biểu phí {schedule?.broker_code ?? ""} hiệu lực {schedule?.effective_from ?? ""}.
+                </p>
+              ) : (
+                <p className={feePreview.status === "missing_schedule" ? "v2-field-error" : "v2-field-help"} role="status">
+                  {feePreview.message}
+                </p>
+              )
+            ) : null}
+          </>
+        ) : draft.type === "stock_dividend" ? (
+          <FieldInput
+            id="transaction-quantity"
+            name="quantity"
+            label="Số cổ phiếu thưởng"
+            value={draft.quantity}
+            required
+            inputMode="decimal"
+            placeholder="Ví dụ: 250"
+            error={fieldErrors.quantity}
+            disabled={locked}
+            onChange={(value) => setField("quantity", value)}
+            hint="Số lượng nhận thêm; giá vốn tổng không đổi, không tạo dòng tiền."
+          />
+        ) : draft.type === "fx_exchange" ? (
+          <>
+            <label className="v2-field" htmlFor="transaction-fx-from">
+              <span className="v2-label">Tiền nguồn <span className="v2-req" aria-hidden="true">*</span></span>
+              <select
+                id="transaction-fx-from"
+                className="v2-input"
+                value={draft.fxFrom}
+                disabled={locked}
+                onChange={(event) => {
+                  const fxFrom = event.currentTarget.value as Currency;
+                  setDraft((current) => ({
+                    ...current,
+                    fxFrom,
+                    fxTo: current.fxTo === fxFrom ? (fxFrom === "USD" ? "VND" : "USD") : current.fxTo,
+                  }));
+                }}
+              >
+                <option value="VND">VND</option>
+                <option value="USD">USD</option>
+              </select>
+            </label>
+            <label className="v2-field" htmlFor="transaction-fx-to">
+              <span className="v2-label">Tiền đích <span className="v2-req" aria-hidden="true">*</span></span>
+              <select
+                id="transaction-fx-to"
+                className="v2-input"
+                value={draft.fxTo}
+                disabled={locked}
+                aria-invalid={Boolean(fieldErrors.fx_to)}
+                aria-describedby={fieldErrors.fx_to ? "transaction-fx-to-error" : undefined}
+                onChange={(event) => {
+                  const fxTo = event.currentTarget.value as Currency;
+                  setDraft((current) => ({
+                    ...current,
+                    fxTo,
+                    fxFrom: current.fxFrom === fxTo ? (fxTo === "USD" ? "VND" : "USD") : current.fxFrom,
+                  }));
+                }}
+              >
+                <option value="USD">USD</option>
+                <option value="VND">VND</option>
+              </select>
+              {fieldErrors.fx_to ? (
+                <span className="v2-field-error" id="transaction-fx-to-error" role="alert">{fieldErrors.fx_to}</span>
+              ) : null}
+            </label>
+            <FieldInput
+              id="transaction-amount"
+              name="amount"
+              label={`Số tiền nguồn (${draft.fxFrom})`}
+              value={draft.amount}
+              required
+              inputMode="decimal"
+              placeholder={draft.fxFrom === "VND" ? "Ví dụ: 25400000" : "Ví dụ: 1000.00"}
+              error={fieldErrors.amount}
+              disabled={locked}
+              onChange={(value) => setField("amount", value)}
+              hint={draft.fxFrom === "VND" ? "VND: số nguyên, không có chữ số lẻ." : "USD: tối đa 2 chữ số lẻ."}
+            />
+            <FieldInput
+              id="transaction-fee"
+              name="fee"
+              label={`Phí đổi (${draft.fxFrom})`}
+              value={draft.fee}
+              inputMode="decimal"
+              placeholder={draft.fxFrom === "VND" ? "Ví dụ: 0" : "Ví dụ: 0.00"}
+              error={fieldErrors.fee}
+              disabled={locked}
+              onChange={(value) => setField("fee", value)}
+              hint={`Phí tính theo tiền nguồn ${draft.fxFrom}; cộng vào số tiền nguồn bị ghi nợ.`}
+            />
+            <FieldInput
+              id="transaction-fx-rate"
+              name="fx_rate"
+              label="Tỷ giá VND cho 1 USD"
+              value={draft.fxRate}
+              required
+              inputMode="decimal"
+              placeholder="Ví dụ: 25400"
+              error={fieldErrors.fx_rate}
+              disabled={locked}
+              onChange={(value) => setField("fxRate", value)}
+              hint="Dương, tối đa 8 chữ số thập phân. VND→USD chia; USD→VND nhân."
+            />
+            {fxReference ? (
+              <p className="v2-field-help" role="status">
+                Tỷ giá tham chiếu: {rateReferenceText(fxReference) ?? "—"}.
+              </p>
+            ) : (
+              <p className="v2-field-help" role="status">
+                Không có tỷ giá tham chiếu trong 5 ngày trước ngày giao dịch.
+              </p>
+            )}
+            {fxPreview !== null && fxDebit !== null ? (
+              <p className="v2-field-help" role="status">
+                Ghi nợ {formatMoney(fxDebit, draft.fxFrom)} (gồm phí); nhận khoảng {formatMoney(fxPreview, draft.fxTo)}.
+                Số tiền đích cuối cùng do API trả trong `fx_to_amount`.
+              </p>
+            ) : null}
           </>
         ) : (
           <FieldInput
             id="transaction-amount"
             name="amount"
-            label="Số tiền (USD)"
+            label={`Số tiền (${portfolioCurrency})`}
             value={draft.amount}
             required
             inputMode="decimal"
-            placeholder="Ví dụ: 1000.00"
+            placeholder={portfolioCurrency === "VND" ? "Ví dụ: 100000000" : "Ví dụ: 1000.00"}
             error={fieldErrors.amount}
             disabled={locked}
             onChange={(value) => setField("amount", value)}
             hint={draft.type === "withdrawal"
-              ? "USD; tối đa 12 chữ số nguyên và 2 chữ số thập phân. Số tiền rút không được vượt tiền mặt tại ngày bị ảnh hưởng."
-              : "USD; tối đa 12 chữ số nguyên và 2 chữ số thập phân."}
+              ? `${portfolioCurrency}: tối đa 12 chữ số nguyên; số tiền rút không được vượt tiền mặt tại ngày bị ảnh hưởng.`
+              : `${portfolioCurrency}: tối đa 12 chữ số nguyên${portfolioCurrency === "USD" ? " và 2 chữ số thập phân" : ", không có chữ số lẻ"}.`}
           />
         )}
 

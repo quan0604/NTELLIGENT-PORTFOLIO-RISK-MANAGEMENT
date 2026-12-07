@@ -21,11 +21,16 @@ import type { ApiErrorDetail } from "../../api/client";
 const draft: TransactionDraft = {
   type: "buy",
   tradeDate: "2026-10-14",
+  exchange: "",
+  assetId: "",
   symbol: "DEMO",
   amount: "1000.00",
   quantity: "5.25",
   price: "100.00",
   fee: "2.00",
+  fxFrom: "VND",
+  fxTo: "USD",
+  fxRate: "",
   note: "test",
 };
 
@@ -172,5 +177,72 @@ describe("transaction validation and display", () => {
       "same-day-second",
       "later",
     ]);
+  });
+});
+
+describe("B1 · payload v2 và đơn vị tiền", () => {
+  it("gửi asset_id khi tài sản có định danh", () => {
+    expect(buildTransactionPayload({ ...draft, assetId: "42" })).toEqual({
+      type: "buy",
+      trade_date: "2026-10-14",
+      asset_id: "42",
+      quantity: "5.25",
+      price: "100.00",
+      fee: "2.00",
+      note: "test",
+    });
+  });
+
+  it("cổ tức cổ phiếu gửi asset_id và số lượng", () => {
+    expect(buildTransactionPayload({ ...draft, type: "stock_dividend", assetId: "42", quantity: "250" })).toEqual({
+      type: "stock_dividend",
+      trade_date: "2026-10-14",
+      asset_id: "42",
+      quantity: "250",
+      note: "test",
+    });
+  });
+
+  it("đổi ngoại tệ gửi tiền nguồn, tiền đích, số tiền và tỷ giá VND/USD", () => {
+    expect(buildTransactionPayload({
+      ...draft,
+      type: "fx_exchange",
+      fxFrom: "VND",
+      fxTo: "USD",
+      amount: "25400000",
+      fxRate: "25400",
+      fee: "0",
+    })).toEqual({
+      type: "fx_exchange",
+      trade_date: "2026-10-14",
+      fx_from: "VND",
+      fx_to: "USD",
+      amount: "25400000",
+      fx_rate: "25400",
+      fee: "0",
+      note: "test",
+    });
+  });
+
+  it("danh mục VND gửi currency cho giao dịch tiền; mua không asset_id bị chặn", () => {
+    expect(buildTransactionPayload({ ...draft, type: "deposit", amount: "254000000" }, "VND")).toEqual({
+      type: "deposit",
+      trade_date: "2026-10-14",
+      amount: "254000000",
+      currency: "VND",
+      note: "test",
+    });
+    expect(() => buildTransactionPayload({ ...draft, assetId: "" }, "VND")).toThrow(/asset_id/);
+  });
+
+  it("thiếu tiền mặt hiện đúng đơn vị VND/USD từ details.currency", () => {
+    expect(formatShortfall({
+      code: "insufficient_cash", message: "x", currency: "VND",
+      shortfall: "1200000", field: "amount",
+    })).toBe("1.200.000 VND");
+    expect(formatShortfall({
+      code: "insufficient_cash", message: "x", currency: "USD",
+      shortfall: "12.30", field: "quantity",
+    })).toBe("12,30 USD");
   });
 });
