@@ -4,11 +4,14 @@ import type {
   AdminUserList,
   AuthSession,
   Asset,
+  FxRateList,
+  FxSyncResult,
   Holdings,
   Portfolio,
   PortfolioInput,
   PortfolioList,
   PriceStatus,
+  PriceSyncRun,
   PriceSyncRunList,
   RegisterInput,
   RiskProfile,
@@ -107,6 +110,18 @@ export function getPriceStatus(signal?: AbortSignal): Promise<PriceStatus> {
 
 export function getAdminPriceSyncRuns(limit: number, signal?: AbortSignal): Promise<PriceSyncRunList> {
   return apiRequest(`/admin/price-sync-runs${queryString({ limit })}`, { signal });
+}
+
+export function startPriceSync(csrfToken: string): Promise<PriceSyncRun> {
+  return apiRequest("/admin/price-sync", { method: "POST", body: {}, csrfToken });
+}
+
+export function getFxRates(signal?: AbortSignal): Promise<FxRateList> {
+  return apiRequest("/fx-rates", { signal });
+}
+
+export function syncFxRates(csrfToken: string): Promise<FxSyncResult> {
+  return apiRequest("/admin/fx-sync", { method: "POST", csrfToken });
 }
 
 export function getAssets(query = "", signal?: AbortSignal): Promise<{ items: Asset[] }> {
