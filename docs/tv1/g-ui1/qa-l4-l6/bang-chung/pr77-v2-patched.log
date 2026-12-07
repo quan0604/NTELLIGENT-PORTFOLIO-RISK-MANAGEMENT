@@ -1,0 +1,9 @@
+
+Running 4 tests using 1 worker
+
+  ok 1 e2e\v2-qa-giao-dich-l4-patched.e2e.ts:129:1 › T17-13a/d/e · nạp, mua, đối chiếu Danh mục, bán và tải lại sổ (1.9s)
+  ok 2 e2e\v2-qa-giao-dich-l4-patched.e2e.ts:161:1 › T07(a) · mất phản hồi sau khi API ghi và gửi lại cùng yêu cầu (751ms)
+  ok 3 e2e\v2-qa-giao-dich-l4-patched.e2e.ts:220:1 › T07(b) · danh mục trống, lỗi form và mua ngoài phiên (884ms)
+  ok 4 e2e\v2-qa-giao-dich-l4-patched.e2e.ts:248:1 › bổ sung L4 · rút tiền, 409 thiếu số dư, phân trang và đổi danh mục (2.0s)
+
+  4 passed (6.5s)

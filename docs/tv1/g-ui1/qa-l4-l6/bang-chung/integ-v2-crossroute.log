@@ -1,0 +1,30 @@
+
+Running 1 test using 1 worker
+
+[QA] Sau đăng nhập tài khoản mới, URL còn giữ: https://localhost:8443/#/ho-so-rui-ro?p=9b841d61-1257-4088-be22-033f26637d90
+[QA] Số yêu cầu chạm danh mục của tài khoản cũ sau khi đăng nhập tài khoản mới: 0
+  x  1 e2e\v2-qa-lien-tuyen.e2e.ts:42:1 › QA liên tuyến · SessionProvider, danh mục xuyên tuyến, CSRF, hồ sơ và đăng xuất (2.0s)
+
+
+  1) e2e\v2-qa-lien-tuyen.e2e.ts:42:1 › QA liên tuyến · SessionProvider, danh mục xuyên tuyến, CSRF, hồ sơ và đăng xuất 
+
+    Error: URL còn giữ danh mục của tài khoản cũ
+
+    expect(received).not.toContain(expected) // indexOf
+
+    Expected substring: not "9b841d61-1257-4088-be22-033f26637d90"
+    Received string:        "https://localhost:8443/#/ho-so-rui-ro?p=9b841d61-1257-4088-be22-033f26637d90"
+
+      173 |   console.log(`[QA] Sau đăng nhập tài khoản mới, URL còn giữ: ${page.url()}`);
+      174 |   // Yêu cầu: trạng thái tài khoản cũ phải bị xóa sau đăng xuất; URL còn p=<id cũ> là trạng thái còn sót.
+    > 175 |   expect.soft(page.url(), "URL còn giữ danh mục của tài khoản cũ").not.toContain(targetId);
+          |                                                                        ^
+      176 |   await expect(page.locator("#v2-portfolio")).not.toContainText(targetName);
+      177 |   await expect(page.locator("#v2-portfolio")).not.toContainText(fillerName);
+      178 |   await navLink(page, "Hồ sơ rủi ro").click();
+        at C:\iprm-qa-l4l6\integ\frontend\e2e\v2-qa-lien-tuyen.e2e.ts:175:72
+
+    Error Context: test-results\v2-qa-lien-tuyen.e2e.ts-QA-aec18-yến-CSRF-hồ-sơ-và-đăng-xuất\error-context.md
+
+  1 failed
+    e2e\v2-qa-lien-tuyen.e2e.ts:42:1 › QA liên tuyến · SessionProvider, danh mục xuyên tuyến, CSRF, hồ sơ và đăng xuất 

@@ -1,0 +1,99 @@
+=== npm test ===
+
+> portfolio-risk-frontend@0.1.0 test
+> node ./node_modules/vitest/vitest.mjs run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mC:/iprm-qa-l4l6/pr79/frontend[39m
+
+ [32m✓[39m src/api/transactions.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 102[2mms[22m[39m
+ [32m✓[39m src/api/client.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 74[2mms[22m[39m
+ [32m✓[39m src/v2/format/vi-number.test.ts [2m([22m[2m24 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m src/features/transactions/transaction-model.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 66[2mms[22m[39m
+ [32m✓[39m src/features/admin/AdminPage.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[32m 65[2mms[22m[39m
+ [32m✓[39m src/v2/theme.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+ [32m✓[39m src/features/dashboard/dashboard.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 91[2mms[22m[39m
+ [32m✓[39m src/v2/status.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m src/features/transactions/portfolio-ledger.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 85[2mms[22m[39m
+ [32m✓[39m src/v2/components/components.test.tsx [2m([22m[2m12 tests[22m[2m)[22m[32m 30[2mms[22m[39m
+ [32m✓[39m src/v2/pages/LoginPage.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[32m 23[2mms[22m[39m
+ [32m✓[39m tests/risk-contract.test.tsx [2m([22m[2m26 tests[22m[2m)[22m[33m 504[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/selection.test.tsx [2m([22m[2m8 tests[22m[2m)[22m[32m 33[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx [2m([22m[2m29 tests[22m[2m)[22m[32m 163[2mms[22m[39m
+ [32m✓[39m src/v2/pages/AdminPage.test.tsx [2m([22m[2m10 tests[22m[2m)[22m[32m 66[2mms[22m[39m
+ [32m✓[39m src/v2/App.test.tsx [2m([22m[2m16 tests[22m[2m)[22m[32m 234[2mms[22m[39m
+ [32m✓[39m src/App.shell.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[32m 36[2mms[22m[39m
+ [32m✓[39m src/features/dashboard/dashboard-source.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+ [32m✓[39m src/api/health.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 52[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m19 passed[39m[22m[90m (19)[39m
+[2m      Tests [22m [1m[32m206 passed[39m[22m[90m (206)[39m
+[2m   Start at [22m 11:41:53
+[2m   Duration [22m 2.94s[2m (transform 9.27s, setup 0ms, import 13.60s, tests 1.67s, environment 6ms)[22m
+
+TEST_EXIT=0
+=== build v1 ===
+
+> portfolio-risk-frontend@0.1.0 build
+> node ./node_modules/typescript/bin/tsc --noEmit && node ./node_modules/vite/bin/vite.js build
+
+[36mvite v8.3.8 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 41 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                        0.73 kB │ gzip:  0.48 kB
+dist/assets/App-Bbpn6JU5.css          12.07 kB │ gzip:  3.01 kB
+dist/assets/styles-BMW7YfOZ.css       22.20 kB │ gzip:  5.98 kB
+dist/assets/RiskSamples-BqmskrFS.js   19.57 kB │ gzip:  2.02 kB
+dist/assets/App-i6BkgknM.js           98.26 kB │ gzip: 24.87 kB
+dist/assets/index-DcCdagr1.js        221.69 kB │ gzip: 69.52 kB
+
+[32m✓ built in 231ms[39m
+BUILD_EXIT=0
+=== build v2 ===
+
+> portfolio-risk-frontend@0.1.0 build:v2
+> node ./node_modules/typescript/bin/tsc --noEmit && node ./node_modules/vite/bin/vite.js build --mode v2 --outDir dist-v2 --emptyOutDir
+
+[36mvite v8.3.8 [32mbuilding client environment for v2...[36m[39m
+transforming...
+✓ 46 modules transformed.
+rendering chunks...
+computing gzip size...
+dist-v2/index.html                                              0.73 kB │ gzip:  0.48 kB
+dist-v2/assets/inter-vietnamese-wght-normal-CBcvBZtf.woff2     10.25 kB
+dist-v2/assets/inter-greek-ext-wght-normal-DlzME5K_.woff2      11.23 kB
+dist-v2/assets/inter-cyrillic-wght-normal-DqGufNeO.woff2       18.74 kB
+dist-v2/assets/inter-greek-wght-normal-CkhJZR-_.woff2          18.99 kB
+dist-v2/assets/inter-cyrillic-ext-wght-normal-BOeWTOD4.woff2   25.96 kB
+dist-v2/assets/inter-latin-wght-normal-Dx4kXJAl.woff2          48.25 kB
+dist-v2/assets/inter-latin-ext-wght-normal-DO1Apj_S.woff2      85.06 kB
+dist-v2/assets/entry-DXtuIsyC.css                              18.50 kB │ gzip:  4.49 kB
+dist-v2/assets/entry--CI0aKQG.js                               65.83 kB │ gzip: 17.32 kB
+dist-v2/assets/index-hNZEkY1w.js                              221.41 kB │ gzip: 69.35 kB
+
+[32m✓ built in 236ms[39m
+BUILDV2_EXIT=0
+=== check offline ===
+
+> portfolio-risk-frontend@0.1.0 check:offline
+> node ./scripts/check-offline.mjs dist dist-v2
+
+Đã quét 10 tệp HTML/CSS/JS trong: dist, dist-v2
+Tham chiếu URL ngoài trong HTML/CSS (cấm): 0
+URL trong chú thích HTML/CSS (không tải lúc chạy): 1
+  · dist\assets\styles-BMW7YfOZ.css: https://tailwindcss.com
+Chuỗi URL trong JS (không phải yêu cầu lúc chạy): 5 giá trị khác nhau
+  · https://react.dev/errors/
+  · http://www.w3.org/2000/svg
+  · http://www.w3.org/1998/Math/MathML
+  · http://www.w3.org/1999/xlink
+  · http://www.w3.org/XML/1998/namespace
+OFFLINE_EXIT=0
+=== e2e typecheck ===
+
+> portfolio-risk-frontend@0.1.0 test:e2e:typecheck
+> node ./node_modules/typescript/bin/tsc --project tsconfig.e2e.json
+
+TYPECHECK_EXIT=0

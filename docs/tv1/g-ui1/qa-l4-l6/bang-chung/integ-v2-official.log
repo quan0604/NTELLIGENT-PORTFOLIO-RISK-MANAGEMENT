@@ -1,0 +1,107 @@
+
+Running 18 tests using 1 worker
+
+  ok  1 e2e\v2-danh-muc-giu-lua-chon.e2e.ts:64:5 › giữ T17 qua Khung và trạng thái → Danh mục (desktop, light) (1.3s)
+  ok  2 e2e\v2-danh-muc-giu-lua-chon.e2e.ts:64:5 › giữ T17 qua Khung và trạng thái → Danh mục (mobile-390, light) (643ms)
+  ok  3 e2e\v2-danh-muc-giu-lua-chon.e2e.ts:64:5 › giữ T17 qua Khung và trạng thái → Danh mục (desktop, dark) (628ms)
+  ok  4 e2e\v2-danh-muc-giu-lua-chon.e2e.ts:64:5 › giữ T17 qua Khung và trạng thái → Danh mục (mobile-390, dark) (662ms)
+  x   5 e2e\v2-giao-dich-l4.e2e.ts:129:1 › T17-13a/d/e · nạp, mua, đối chiếu Danh mục, bán và tải lại sổ (5.9s)
+  ok  6 e2e\v2-giao-dich-l4.e2e.ts:161:1 › T07(a) · mất phản hồi sau khi API ghi và gửi lại cùng yêu cầu (1.1s)
+  x   7 e2e\v2-giao-dich-l4.e2e.ts:220:1 › T07(b) · danh mục trống, lỗi form và mua ngoài phiên (1.0s)
+  x   8 e2e\v2-giao-dich-l4.e2e.ts:248:1 › bổ sung L4 · rút tiền, 409 thiếu số dư, phân trang và đổi danh mục (1.1s)
+  ok  9 e2e\v2-rui-ro-l5.e2e.ts:110:1 › T13 · mở Rủi ro từ chi tiết danh mục và đối chiếu getRisk (902ms)
+  ok 10 e2e\v2-rui-ro-l5.e2e.ts:137:1 › T13 · mở Rủi ro từ Danh mục giữ kỳ đang xem và đối chiếu cùng kỳ, as_of (727ms)
+  ok 11 e2e\v2-rui-ro-l5.e2e.ts:158:1 › T13 · chỉ số đủ 20 lợi suất khớp getRisk (740ms)
+  ok 12 e2e\v2-rui-ro-l5.e2e.ts:176:1 › T13 · lịch sử ngắn hiện — kèm lý do và khớp getRisk (628ms)
+  ok 13 e2e\v2-rui-ro-l5.e2e.ts:192:1 › T13 · thiếu giá hiện — kèm cặp mã/phiên và khớp getRisk (748ms)
+  ok 14 e2e\v2-rui-ro-l5.e2e.ts:215:1 › T13 · NAV bằng 0 hiện bảng rỗng và lý do (601ms)
+  ok 15 e2e\v2-rui-ro-l5.e2e.ts:230:1 › T13 · 21 mã, heatmap 20 mã và ngành Chưa phân loại (2.1s)
+  ok 16 e2e\v2-rui-ro-l5.e2e.ts:256:1 › T13 · lỗi 404 khi mở danh mục không tồn tại (271ms)
+  ok 17 e2e\v2-truy-cap-l6.e2e.ts:52:1 › T17-13b/d/e · quản trị viên xem đủ vùng quản trị qua HTTPS và tải lại (v2) (782ms)
+  ok 18 e2e\v2-truy-cap-l6.e2e.ts:88:1 › T17-13c · người dùng thường mở thẳng quản trị, đăng xuất rồi tải lại (v2) (687ms)
+
+
+  1) e2e\v2-giao-dich-l4.e2e.ts:129:1 › T17-13a/d/e · nạp, mua, đối chiếu Danh mục, bán và tải lại sổ 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('region', { name: 'Nắm giữ', exact: true }).getByRole('row', { name: /AAPL/ })
+    Expected substring: "100,00 USD"
+    Received string:    "AAPL5,00100,40 USD502,00 USD0,00 USD"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" getByRole('region', { name: 'Nắm giữ', exact: true }).getByRole('row', { name: /AAPL/ }) with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Nắm giữ', exact: true }).getByRole('row', { name: /AAPL/ })
+        14 × locator resolved to <tr>…</tr>
+           - unexpected value "AAPL5,00100,40 USD502,00 USD0,00 USD"
+
+
+      139 |   const holdings = page.getByRole("region", { name: "Nắm giữ", exact: true });
+      140 |   await expect(holdings).toContainText("498,00 USD");
+    > 141 |   await expect(holdings.getByRole("row", { name: /AAPL/ })).toContainText("100,00 USD");
+          |                                                             ^
+      142 |   await expect(historyRows(page)).toHaveCount(2);
+      143 |
+      144 |   // Màn Danh mục phải phản ánh số giao dịch mới sau khi ghi (portfolios.retry).
+        at C:\iprm-qa-l4l6\integ\frontend\e2e\v2-giao-dich-l4.e2e.ts:141:61
+
+    Error Context: test-results\v2-giao-dich-l4.e2e.ts-T17-d5d47--Danh-mục-bán-và-tải-lại-sổ\error-context.md
+
+  2) e2e\v2-giao-dich-l4.e2e.ts:220:1 › T07(b) · danh mục trống, lỗi form và mua ngoài phiên ───────
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('alert')
+    Expected substring: "Không lưu được giao dịch"
+    Error: strict mode violation: getByRole('alert') resolved to 2 elements:
+        1) <div role="alert" class="v2-notice v2-notice-error">…</div> aka getByText('Không lưu được giao dịchDữ li')
+        2) <span role="alert" class="v2-field-error" id="transaction-date-error">Ngày đã chọn không phải phiên giao dịch của sàn X…</span> aka getByText('Ngày đã chọn không phải phiên')
+
+    Call log:
+      - Expect "toContainText" getByRole('alert') with timeout 5000ms
+      - waiting for getByRole('alert')
+
+
+      239 |   await fillTrade(page, { ...buy, date: "2026-10-17" });
+      240 |   await page.getByRole("button", { name: "Lưu giao dịch", exact: true }).click();
+    > 241 |   await expect(page.getByRole("alert")).toContainText("Không lưu được giao dịch");
+          |                                         ^
+      242 |   const date = page.locator("#transaction-date");
+      243 |   await expect(date).toHaveAttribute("aria-invalid", "true");
+      244 |   await expect(page.locator("#transaction-date-error")).toContainText("không phải phiên giao dịch của sàn XNYS");
+        at C:\iprm-qa-l4l6\integ\frontend\e2e\v2-giao-dich-l4.e2e.ts:241:41
+
+    Error Context: test-results\v2-giao-dich-l4.e2e.ts-T07-c8010-lỗi-form-và-mua-ngoài-phiên\error-context.md
+
+  3) e2e\v2-giao-dich-l4.e2e.ts:248:1 › bổ sung L4 · rút tiền, 409 thiếu số dư, phân trang và đổi danh mục 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('alert')
+    Expected substring: "Không đủ tiền mặt"
+    Error: strict mode violation: getByRole('alert') resolved to 2 elements:
+        1) <div role="alert" class="v2-notice v2-notice-error">…</div> aka getByText('Giao dịch bị từ chốiKhông đủ')
+        2) <span role="alert" class="v2-field-error" id="transaction-quantity-error">Không đủ tiền mặt cho giao dịch này. Còn thiếu 9.…</span> aka locator('#transaction-quantity-error')
+
+    Call log:
+      - Expect "toContainText" getByRole('alert') with timeout 5000ms
+      - waiting for getByRole('alert')
+
+
+      260 |   await fillTrade(page, { type: "buy", date: "2026-10-14", quantity: "100", price: "100.00", fee: "0.00" });
+      261 |   await page.getByRole("button", { name: "Lưu giao dịch", exact: true }).click();
+    > 262 |   await expect(page.getByRole("alert")).toContainText("Không đủ tiền mặt");
+          |                                         ^
+      263 |   const quantity = page.locator("#transaction-quantity");
+      264 |   await expect(quantity).toHaveAttribute("aria-invalid", "true");
+      265 |   await expect(page.locator("#transaction-quantity-error")).toContainText("Không đủ tiền mặt");
+        at C:\iprm-qa-l4l6\integ\frontend\e2e\v2-giao-dich-l4.e2e.ts:262:41
+
+    Error Context: test-results\v2-giao-dich-l4.e2e.ts-bổ--884ac--phân-trang-và-đổi-danh-mục\error-context.md
+
+  3 failed
+    e2e\v2-giao-dich-l4.e2e.ts:129:1 › T17-13a/d/e · nạp, mua, đối chiếu Danh mục, bán và tải lại sổ 
+    e2e\v2-giao-dich-l4.e2e.ts:220:1 › T07(b) · danh mục trống, lỗi form và mua ngoài phiên ────────
+    e2e\v2-giao-dich-l4.e2e.ts:248:1 › bổ sung L4 · rút tiền, 409 thiếu số dư, phân trang và đổi danh mục 
+  15 passed (27.5s)

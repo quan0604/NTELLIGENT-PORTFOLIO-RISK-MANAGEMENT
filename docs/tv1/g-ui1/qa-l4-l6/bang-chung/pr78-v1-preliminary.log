@@ -1,0 +1,32 @@
+
+Running 2 tests using 1 worker
+
+  ok 1 e2e\access.e2e.ts:6:1 › T17-13c · người dùng thường vào quản trị rồi đăng xuất (1.5s)
+  ok 2 e2e\access.e2e.ts:24:1 › T17-13b/d/e · quản trị viên xem đủ ba phần qua HTTPS và tải lại (721ms)
+
+  2 passed (3.1s)
+ACCESS_EXIT=0
+
+Running 4 tests using 1 worker
+
+  ok 1 e2e\portfolio.e2e.ts:19:1 › T17-13a/d/e · tạo danh mục, nạp, mua, Dashboard rồi bán (2.6s)
+  ok 2 e2e\portfolio.e2e.ts:119:1 › T07 · mất phản hồi sau khi API ghi và gửi lại cùng yêu cầu (1.3s)
+  ok 3 e2e\portfolio.e2e.ts:171:1 › T07 · danh mục trống, form lỗi và mua ngoài phiên (1.5s)
+  ok 4 e2e\portfolio.e2e.ts:205:1 › T10 · Dashboard hiển thị vị thế có phiên thiếu giá (1.4s)
+
+  4 passed (7.7s)
+PORTFOLIO_EXIT=0
+
+Running 8 tests using 1 worker
+
+  ok 1 e2e\risk.e2e.ts:75:1 › T13 · mở Rủi ro từ chi tiết danh mục và đối chiếu getRisk (1.9s)
+  ok 2 e2e\risk.e2e.ts:96:1 › T13 · mở Rủi ro từ Dashboard và đối chiếu cùng kỳ, as_of (1.3s)
+  ok 3 e2e\risk.e2e.ts:114:1 › T13 · chỉ số đủ 20 lợi suất khớp getRisk (1.7s)
+  ok 4 e2e\risk.e2e.ts:130:1 › T13 · lịch sử ngắn hiện — kèm lý do và khớp getRisk (1.4s)
+  ok 5 e2e\risk.e2e.ts:146:1 › T13 · thiếu giá hiện — kèm cặp mã/phiên và khớp getRisk (1.6s)
+  ok 6 e2e\risk.e2e.ts:201:1 › T13 · NAV bằng 0 hiện bảng rỗng và lý do (1.3s)
+  ok 7 e2e\risk.e2e.ts:216:1 › T13 · 21 mã, heatmap 20 mã và ngành Chưa phân loại (2.0s)
+  ok 8 e2e\risk.e2e.ts:241:1 › T13 · lỗi 404 khi mở danh mục không tồn tại (282ms)
+
+  8 passed (14.4s)
+RISK_EXIT=0
