@@ -4,6 +4,7 @@
 - Biên bản lượt 1 (giữ nguyên): [`../../qa-l4-l6-bao-cao.md`](../../qa-l4-l6-bao-cao.md) · commit `c57242ef9bd9e2ca7d67a347fd3b94b2137794f9`.
 - Môi trường: Docker 29.9.3 · Compose v5.7.0 · Node 24.14.0 · Playwright 1.65.0 (Chromium). Stack HTTPS `https://localhost:8443`, seed `deploy/demo-seed.sh` + `provision-portfolio.py` + `provision-risk.py`. Không dùng API giả lập ở bất kỳ ca Playwright nào.
 - Nguyên tắc: nghiệm thu trên **spec của chính head PR**; bằng chứng cũ giữ theo đúng SHA/tree đã chạy; mọi kết quả dưới đây gắn với các SHA ở mục 1. Lượt 2a (trước khi có head sửa) chỉ chuẩn bị fixture và chạy đỏ có kiểm soát; các log đó giữ nguyên làm lịch sử.
+- Bổ sung sau lượt 2: đúng một ca **T10** chạy trên cây ghép không đổi (`8309425`/tree `4a6260b`) — kết quả ở mục 3.1; spec gốc L4–L6 không có ca T10.
 
 ## 0. Verdict lượt 2
 
@@ -12,7 +13,7 @@
 | L4 · #77 | `0b8c35c981d3d0e3afb7f16c2cfad791670b643e` · tree `227b5b863470440390edf31e06c5a8a6985260a8` | PASS 6/6 (run [47757489456](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/47757489456)) | **14/14 PASS** (0 FAIL, 0 SKIP) | **8/8 PASS** (L3 4 + L4 4; 0 FAIL, 0 SKIP) | **PASS** |
 | L5 · #78 | `7139a784d9b1c6d7767a35002550b9a345c62404` · tree `584d995d1d1b917b43d62f0da567eb5d00d9d787` | PASS 6/6 (run [47757108539](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/47757108539)) | **14/14 PASS** | **12/12 PASS** (L3 4 + L5 8) + hợp đồng v1 26/26, v2 34/34 | **PASS** |
 | L6 · #79 | `3f23e9d1d8aeaad1f61752a7ef9ec94e2c9864c3` · tree `4ffcabc347d3bba3a7cba52ed13af39ea2dbbd62` | PASS 6/6 (run [47757534110](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/47757534110)) | **14/14 PASS** | **7/7 official** (L3 4 + L6 2 + F4 1) + ca F4 QA 1/1 | **PASS** |
-| Cây ghép L4–L6 | merge `8309425ce334a09ebc750a8a6282c981ebeda890` · tree `4a6260b125872ee2d0f3901b1dc6280f43f9d726` (nền `245b54f1…`) | CHƯA KIỂM TRÊN CI (merge cục bộ, chưa push); tương đương Frontend cục bộ: 259/259 test, build/offline/typecheck đạt | **14/14 PASS** | **19/19 PASS** (18 gốc + F4 tác giả) + F4 QA 1/1 + liên tuyến 1/1 | **PASS** (kèm ghi chú CI) |
+| Cây ghép L4–L6 | merge `8309425ce334a09ebc750a8a6282c981ebeda890` · tree `4a6260b125872ee2d0f3901b1dc6280f43f9d726` (nền `245b54f1…`) | CHƯA KIỂM TRÊN CI (merge cục bộ, chưa push); tương đương Frontend cục bộ: 259/259 test, build/offline/typecheck đạt | **14/14 PASS** | **19/19 PASS** (18 gốc + F4 tác giả) + F4 QA 1/1 + liên tuyến 1/1; ca bổ sung **T10 0/1 (đỏ)** | **FAIL** — các hạng mục L4–L6 giữ PASS; ca T10 bổ sung đỏ vì UI không nêu cặp mã/phiên thiếu giá (API đúng) |
 
 Không có SKIP ở bất kỳ lượt nào. Bảng đối chiếu 14 kịch bản v1↔v2 cập nhật ở mục 5.
 
@@ -106,7 +107,42 @@ Bản sửa (`955e7d6`) thêm `resetToDefaultRoute()` và gọi ở **cả hai l
 | v1 hồi quy (build v1 cùng cây) | **14/14 PASS** | [`bang-chung/l2-integ-v1.log`](bang-chung/l2-integ-v1.log) |
 | CI của cây ghép | **CHƯA KIỂM TRÊN CI** — cây merge cục bộ chưa push; đã chạy tương đương job Frontend cục bộ; backend không đổi so với main | — |
 
-**Verdict cây ghép: PASS** (kèm ghi chú CI nêu trên).
+### 3.1 T10 bổ sung · Hiệu suất màn Danh mục v2 (vị thế mua vào phiên mở cửa thiếu giá)
+
+- Điều kiện chạy: fetch lại xác nhận `main` = `245b54f1…` và ba head `0b8c35c`/`7139a78`/`3f23e9d` không đổi → dùng lại cây ghép đã QA: **checkout `8309425` · tree `4a6260b125872ee2d0f3901b1dc6280f43f9d726`**.
+- Spec: [`spec/v2-qa-t10-hieu-suat.e2e.ts`](spec/v2-qa-t10-hieu-suat.e2e.ts) (chạy `VITE_UI_V2=true`, `IPRM_E2E_V2=on`). Fixture giữ như `frontend/e2e/portfolio.e2e.ts:205` (v1 T10): danh mục USD, nạp `1000.00` và mua `AAPL` 5 @ 100,00 phí 2,00 tại **2026-10-12** (phiên XNYS mở cửa nhưng gói giá chỉ có close từ 13/10); `as_of` lấy từ phản hồi định giá; chọn kỳ **Tất cả**. Ca chạy trên phần Hiệu suất của màn Danh mục v2, không mở màn Rủi ro (ca thiếu giá ở Rủi ro thuộc T13, đã có bằng chứng riêng).
+
+**Request (đạt):** `GET /api/v1/portfolios/<id>/performance?period=ALL&as_of=2026-10-23` — đúng danh mục, `period=ALL`, `as_of` lấy từ phản hồi định giá (định giá lần đầu và lần đổi kỳ đều `as_of=2026-10-23`).
+
+**Phản hồi (đạt hợp đồng):**
+
+```
+portfolio_id = <đúng danh mục>, as_of = "2026-10-23", period = {type:"ALL", start:"2026-10-12", end:"2026-10-23"}
+data_status = "missing_prices"
+twr = {value:null, unit:"percent", status:"missing_prices", reason:"missing_prices", observations:8}
+missing_prices = [{symbol:"AAPL", date:"2026-10-12"}], missing_prices_total = 1
+```
+
+**UI (chụp từ accessibility snapshot tại lúc đỏ):**
+
+```
+region "Hiệu suất"
+  paragraph: "Kỳ 2026-10-12 – 2026-10-23 · Nguồn giá: Bộ dữ liệu mẫu"
+  paragraph: "Lợi suất theo thời gian (TWR)"
+  text: "— Thiếu giá đóng cửa để tính kết quả."
+  bảng ngày: row "2026-10-12 ... Thiếu dữ liệu: Thiếu giá ..."
+```
+
+- **Đạt:** TWR hiện `—` kèm lý do chung.
+- **Không đạt:** không nơi nào trên màn hiện cặp `AAPL · 2026-10-12` (0 kết quả khớp toàn trang); `role=status` chỉ có thông báo kho giá ("Kho giá mới có đến 2026-10-23…"); khối "Giá thiếu tại ngày chốt" không liệt kê cặp này vì định giá tại 10-23 có giá carry của AAPL — cặp thiếu nằm trong phản hồi `performance` và **không được render**.
+
+**Verdict T10: FAIL** — API đúng hoàn toàn; UI đạt "TWR —" nhưng thiếu thông báo mang đúng mã/phiên (`AAPL · 2026-10-12`).
+
+- **API trả gì / UI hiện gì:** API trả `missing_prices: [{symbol:"AAPL", date:"2026-10-12"}]`; UI chỉ hiện lý do chung "Thiếu giá đóng cửa để tính kết quả." và dòng ngày "Thiếu dữ liệu: Thiếu giá", không có mã/phiên.
+- **Chỗ sửa (để Leader giao):** phần Hiệu suất của màn Danh mục v2 — `frontend/src/v2/portfolio/sections.tsx` (`PerformanceSection`, phạm vi L3/PR #50 đã merge; cần thay đổi mới), ví dụ render `performance.missing_prices` bằng khối kiểu `MissingPrices` hoặc thông báo "Giá thiếu trong kỳ hiệu suất" như v1. **Không** sửa ở màn Rủi ro (T13 đã có bằng chứng riêng).
+- Bằng chứng: [`bang-chung/l2-integ-t10.log`](bang-chung/l2-integ-t10.log) (log Playwright + request/response), [`bang-chung/l2-integ-t10-snapshot.md`](bang-chung/l2-integ-t10-snapshot.md) (accessibility snapshot tại lúc đỏ; không chứa token/cookie/PII).
+
+**Verdict cây ghép sau bổ sung: FAIL** — các hạng mục L4–L6 giữ PASS; riêng ca T10 bổ sung đỏ như trên (kèm ghi chú CI cục bộ).
 
 ## 4. Trạng thái các mục F
 
@@ -128,7 +164,7 @@ Bảng này cập nhật kết quả của bảng ở biên bản lượt 1; bi�
 | 3 | T17-13a/d/e · tạo danh mục, nạp, mua, Dashboard rồi bán | `v2-giao-dich-l4.e2e.ts:129` — số dư 498; AAPL giá vốn `100,40`; 2 giao dịch; Danh mục "2 giao dịch"; bán → 737; 3 dòng | PASS (official, hết F1) |
 | 4 | T07 · mất phản hồi sau khi API ghi và gửi lại | `v2-giao-dich-l4.e2e.ts:161` — abort sau 201; khoá gửi lại; tải lại sổ; cùng khoá + payload; `Idempotent-Replayed: true`; cùng id; total 1 (+ script API) | PASS |
 | 5 | T07 · danh mục trống, form lỗi và mua ngoài phiên | `v2-giao-dich-l4.e2e.ts:220` — trạng thái rỗng; lỗi thiếu tiền đúng ô; 422 `non_trading_session` đúng ô ngày; lịch sử 1 | PASS (official, hết F2) |
-| 6 | T10 · Dashboard hiển thị vị thế có phiên thiếu giá | Không có ca v2 tương ứng | **CHƯA KIỂM** — v2 chưa có màn Dashboard tách riêng; L5 v2 chỉ kiểm thiếu giá trong ngữ cảnh Rủi ro |
+| 6 | T10 · Dashboard hiển thị vị thế có phiên thiếu giá | Spec QA bổ sung `v2-qa-t10-hieu-suat.e2e.ts` (chạy trên phần Hiệu suất của màn Danh mục v2; bộ gốc L4–L6 không có ca T10) | **FAIL** — API đúng (`twr.value=null`, `reason=missing_prices`, cặp `AAPL · 2026-10-12`); UI hiện TWR `—` nhưng không nêu cặp mã/phiên (xem mục 3.1) |
 | 7 | T13 · mở Rủi ro từ chi tiết danh mục và đối chiếu getRisk | `v2-rui-ro-l5.e2e.ts:110` | PASS |
 | 8 | T13 · mở Rủi ro từ Dashboard và đối chiếu cùng kỳ, as_of | `v2-rui-ro-l5.e2e.ts:137` — màn Danh mục hợp nhất với Dashboard ở v2, giữ kỳ, `as_of` khớp API | PASS (đường vào hợp nhất; màn Dashboard v2 riêng không tồn tại) |
 | 9 | T13 · chỉ số đủ 20 lợi suất khớp getRisk | `v2-rui-ro-l5.e2e.ts:158` | PASS |
@@ -146,6 +182,7 @@ Bảng này cập nhật kết quả của bảng ở biên bản lượt 1; bi�
 - CI cây ghép: nếu Leader muốn có CI 6/6 cho cây tích hợp, cần push nhánh tích hợp (hiện chỉ có kiểm cục bộ).
 - Ghi chú #77: CI run `47757489456` kết thúc **success 6/6** (FX-0 pass sau khi lượt E2E kết thúc); dùng chính run này để đối chiếu.
 - F5 (flake `response.json()` sau điều hướng ở `portfolio.e2e.ts:64`) không tái xuất trong các lượt v1 của đợt này.
+- Ca T10 bổ sung chỉ chạy khi cây không đổi; kết quả gắn với checkout `8309425`/tree `4a6260b`. Nếu cây ghép đổi, phải chạy lại T10 trên cây mới cùng bộ 19 ca v2 + F4 + v1 14.
 
 ## 7. Phụ lục bằng chứng lượt 2
 
@@ -170,5 +207,8 @@ Bảng này cập nhật kết quả của bảng ở biên bản lượt 1; bi�
 | [`bang-chung/l2-integ-crossroute.log`](bang-chung/l2-integ-crossroute.log) | Cây ghép: liên tuyến 1/1, F4 hết |
 | [`bang-chung/l2-integ-v1.log`](bang-chung/l2-integ-v1.log) | Cây ghép: v1 14/14 |
 | [`spec/v2-qa-doi-tai-khoan.e2e.ts`](spec/v2-qa-doi-tai-khoan.e2e.ts) | Ca F4 độc lập của QA (hai luồng phiên) |
+| [`spec/v2-qa-t10-hieu-suat.e2e.ts`](spec/v2-qa-t10-hieu-suat.e2e.ts) | Ca T10 bổ sung: Hiệu suất màn Danh mục v2 với phiên mở cửa thiếu giá |
+| [`bang-chung/l2-integ-t10.log`](bang-chung/l2-integ-t10.log) | T10: request/response API và UI lúc đỏ |
+| [`bang-chung/l2-integ-t10-snapshot.md`](bang-chung/l2-integ-t10-snapshot.md) | Accessibility snapshot màn Danh mục tại lúc T10 đỏ (đã kiểm không có token/cookie/PII) |
 | [`spec/qa-t07a-check.sh`](spec/qa-t07a-check.sh) | Kiểm T07(a) mức API |
 | [`bang-chung/f4-red-baseline-fad04a9.log`](bang-chung/f4-red-baseline-fad04a9.log), [`…-lan2.log`](bang-chung/f4-red-baseline-fad04a9-lan2.log), [`f4-probe-fixed.log`](bang-chung/f4-probe-fixed.log) | Lịch sử lượt 2a: đỏ có kiểm soát trên head cũ và hiệu chuẩn ca F4 (trước khi head sửa về) |
