@@ -1,0 +1,28 @@
+
+Running 5 tests using 1 worker
+
+[B2-QA] FX-4 preview={"rows_total":30,"rows_ok":25,"rows_error":5,"sample":5}
+[B2-QA] FX-4 errors=[{"row":26,"external_id":"E026","field":"trade_date","code":"non_trading_session"},{"row":27,"external_id":"E027","field":"symbol","code":"unknown_symbol"},{"row":28,"external_id":"E028","field":"quantity","code":"insufficient_quantity"},{"row":29,"external_id":"E029","field":"quantity","code":"invalid_quantity"},{"row":30,"external_id":"D001","field":"external_id","code":"duplicate_external_id"}]
+[B2-QA] FX-4 commit1={"status":"committed","created":25,"existing":0,"reimport_new":0,"final_cash":"500068580"}
+[B2-QA] FX-4 commit2={"status":"committed","created":0,"existing":25,"final_cash":"500068580"}
+[B2-QA] FX-4 all_or_nothing={"status":"failed","created":0,"errors":5,"before":0,"after":0}
+[B2-QA] 404 ngoài quyền: list=404 commit=404
+  ok 1 e2e\v2-qa-b2-bo-sung.e2e.ts:104:1 › B2 QA · FX-4 API: lỗi 26–30, valid_only, nhập lại, all_or_nothing giữ sổ, 404 ngoài quyền (507ms)
+[B2-QA] FX-5 main={"beta":"1.20000000","alpha":"0.00504000","observations":25,"status":"ok","converted_currency":null,"is_simulated":true,"series":25}
+[B2-QA] FX-5 flat={"beta":null,"beta_reason":"zero_variance","observations":25,"status":"ok"}
+[B2-QA] FX-5 short={"beta":null,"beta_reason":"insufficient_observations","alpha":null,"alpha_reason":"insufficient_observations","observations":19,"status":"insufficient_data"}
+  ok 2 e2e\v2-qa-b2-bo-sung.e2e.ts:181:1 › B2 QA · FX-5 API: chuẩn, phẳng, 19 cặp — in số liệu và lý do (9.6s)
+  ok 3 e2e\v2-qa-b2-bo-sung.e2e.ts:220:1 › B2 QA · theo dõi: phản hồi giá cũ không ghi đè danh sách mới (2.3s)
+[B2-QA] screener vi-VN={"price_min":"20000","price_max":"50000","change_min":"-1.5","change_max":"1.5","page":"1"}
+[B2-QA] screener headers=["Mã","Tên","Sàn","Loại","Ngành","Giá","Tiền","Thay đổi","Ngày chốt"]
+[B2-QA] screener reset page=1 price_min=21000
+[B2-QA] screener 422=Không tải được kết quả bộ lọc
+
+Bộ lọc chưa hợp lệ: price_min không được lớn hơn price_max. (out_of_range · price_min)
+
+Thử lại
+  ok 4 e2e\v2-qa-b2-bo-sung.e2e.ts:266:1 › B2 QA · bộ lọc: chuẩn hóa vi-VN, về trang 1, lỗi đúng trường, cột dữ liệu thị trường (672ms)
+[B2-QA] all_or_nothing UI: sổ sau khi báo thất bại = 0
+  ok 5 e2e\v2-qa-b2-bo-sung.e2e.ts:316:1 › B2 QA · FX-4 UI all_or_nothing: lô có dòng lỗi báo thất bại, sổ giữ nguyên (610ms)
+
+  5 passed (14.7s)

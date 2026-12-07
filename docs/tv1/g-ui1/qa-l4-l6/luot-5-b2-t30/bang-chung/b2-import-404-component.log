@@ -1,0 +1,18 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mC:/iprm-qa-l4l6/pr83/frontend[39m
+
+ [32m✓[39m src/v2/imports/import-model.test.ts[2m > [22mmẫu xem trước sao kê[2m > [22mxếp cột quen thuộc trước, cột lạ sau[32m 2[2mms[22m[39m
+ [32m✓[39m src/v2/imports/import-model.test.ts[2m > [22mmẫu xem trước sao kê[2m > [22mô trống hiện —, số 0 vẫn hiện 0[32m 0[2mms[22m[39m
+ [32m✓[39m src/v2/imports/import-model.test.ts[2m > [22mlý do lỗi dòng FX-4[2m > [22mdiễn giải đúng năm mã của fixture[32m 0[2mms[22m[39m
+ [32m✓[39m src/v2/imports/import-model.test.ts[2m > [22mlý do lỗi dòng FX-4[2m > [22mưu tiên câu của API khi mã lạ[32m 0[2mms[22m[39m
+ [32m✓[39m src/v2/imports/import-model.test.ts[2m > [22mlỗi yêu cầu nhập[2m > [22m403 forbidden nói rõ danh mục giấy, 404 nói ngoài quyền[32m 0[2mms[22m[39m
+ [32m✓[39m src/v2/imports/import-model.test.ts[2m > [22mlỗi yêu cầu nhập[2m > [22m429 dùng retry_after_seconds và 413 phân biệt ứng dụng với biên[32m 0[2mms[22m[39m
+ [32m✓[39m src/v2/imports/import-model.test.ts[2m > [22mlỗi yêu cầu nhập[2m > [22m422 hiện chi tiết mẫu/tệp[32m 0[2mms[22m[39m
+ [32m✓[39m src/v2/imports/import-model.test.ts[2m > [22mnhãn trạng thái và thời gian[2m > [22mdịch trạng thái lô[32m 0[2mms[22m[39m
+ [32m✓[39m src/v2/imports/import-model.test.ts[2m > [22mnhãn trạng thái và thời gian[2m > [22mđổi thời điểm sang giờ Việt Nam[32m 24[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m9 passed[39m[22m[90m (9)[39m
+[2m   Start at [22m 20:38:13
+[2m   Duration [22m 395ms[2m (transform 58ms, setup 0ms, import 83ms, tests 30ms, environment 0ms)[22m
+

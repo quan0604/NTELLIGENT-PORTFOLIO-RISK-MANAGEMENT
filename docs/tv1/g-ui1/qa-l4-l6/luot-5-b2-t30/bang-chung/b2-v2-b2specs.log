@@ -1,0 +1,10 @@
+
+Running 5 tests using 1 worker
+
+  ok 1 e2e\v2-sao-ke-theo-doi.e2e.ts:128:1 › FX-4 · nhập fx4_import.csv qua form, xem trước 25/5, ghi valid_only và nhập lại 0 dòng (1.5s)
+  ok 2 e2e\v2-sao-ke-theo-doi.e2e.ts:203:1 › FX-4 · danh mục giấy báo 403 forbidden khi xác nhận ghi (484ms)
+  ok 3 e2e\v2-sao-ke-theo-doi.e2e.ts:222:1 › theo dõi · tạo, đổi tên, thêm/bỏ mã, giá có as_of, xóa danh sách (987ms)
+  ok 4 e2e\v2-sao-ke-theo-doi.e2e.ts:266:1 › bộ lọc · lọc kết hợp đúng tham số và phân trang (565ms)
+  ok 5 e2e\v2-sao-ke-theo-doi.e2e.ts:310:1 › FX-5 · beta 1,20; ca phẳng và dưới 20 cặp hiện đúng lý do (6.9s)
+
+  5 passed (14.4s)
