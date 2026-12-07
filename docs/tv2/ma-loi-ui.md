@@ -2,6 +2,8 @@
 
 Phạm vi là các luồng giao diện dùng tiền tố `/api/v1`, đối chiếu trên main `60343686d43a4b484e78bc46a4ff409c8a407334` (sau PR #51), bổ sung tạo báo cáo 429, tiền mặt phân bổ và danh sách theo dõi theo V2S-C (PR #57). Xem [OpenAPI](../hop-dong/openapi.yaml), [ví dụ v2](../hop-dong/mau/v2.json) và [bộ xử lý lỗi chung](../../backend/app/core/errors.py).
 
+Mỗi mục của `GET /api/v1/assets` có `id` (chuỗi số dương, khớp `^[1-9][0-9]{0,17}$`). Khi cùng một mã có ở nhiều sàn, gửi `id` của đúng sàn làm `asset_id` của giao dịch v2, để tránh lỗi `ambiguous_symbol` ở dòng 422 bên dưới. Ca kiểm: [test_assets_id_pg.py](../../backend/tests/test_assets_id_pg.py).
+
 Mỗi phản hồi lỗi có `error.code` cho cả yêu cầu và `error.request_id` để tra cứu. Nếu có `error.details[]`, dùng `field`, `code` và `message` của từng phần tử để gắn lỗi vào trường hoặc dòng liên quan. Một mã chi tiết có thể xuất hiện cùng nhiều mã ngoài hoặc trong một phản hồi thành công tùy luồng.
 
 | HTTP | `error.code` | `error.details[].code` hoặc dữ liệu kèm theo | Cách xử lý và căn cứ |
