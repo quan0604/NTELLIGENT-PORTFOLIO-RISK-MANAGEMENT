@@ -94,6 +94,8 @@ def _fee(value: Any) -> Any:
 
 
 class AssetOut(BaseModel):
+    # Khóa tài sản (chuỗi số dương, str(Asset.id)). Là asset_id của giao dịch v2, phân biệt mã trùng ở nhiều sàn.
+    id: str = Field(pattern=r"^[1-9][0-9]{0,17}$")
     symbol: str
     name: str
     asset_type: AssetType

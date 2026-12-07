@@ -644,7 +644,8 @@ paths:
                       $ref: '#/components/schemas/Asset'
               example:
                 items:
-                - symbol: SPY
+                - id: '1'
+                  symbol: SPY
                   name: SPDR S&P 500 ETF Trust
                   asset_type: etf
                   sector: null
@@ -5110,6 +5111,7 @@ components:
     Asset:
       type: object
       required:
+      - id
       - symbol
       - name
       - asset_type
@@ -5117,6 +5119,10 @@ components:
       - currency
       - exchange
       properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]{0,17}$
+          description: 'Khóa tài sản (str(Asset.id)). Là asset_id của giao dịch v2; phân biệt mã trùng ở nhiều sàn.'
         symbol:
           type: string
         name:
