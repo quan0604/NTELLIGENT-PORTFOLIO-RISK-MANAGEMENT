@@ -121,5 +121,10 @@ dùng `IPRM_API_SUBNET=10.99.0.0/24`; không thay đổi tệp compose. Stack đ
 ## 6. Trạng thái bàn giao
 
 - SHA nền: `245b54f1c19312a587918915a6a88e1afb7afb5a`
-- SHA head đã push: cập nhật ở bình luận/Draft PR sau khi đẩy nhánh (`git rev-parse HEAD`).
+- SHA head mã nguồn đã push: `ee29feb6e20c8f9a3717196b3c9dc98c894015e6`
+  (`feat(tv1): L6 v2 đăng nhập, phiên, đăng xuất và trang quản trị`). Commit cập nhật tài liệu này nằm
+  ngay sau đó trên cùng nhánh; head nhánh khi mở Draft PR là commit tài liệu.
 - Draft PR: xem liên kết trong thông báo bàn giao.
+- QA_TESTER chạy trên head nhánh (`git rev-parse HEAD`); mã nguồn cần kiểm là `ee29feb` trở lên, chỉ khác
+  tài liệu ở commit sau.
+
