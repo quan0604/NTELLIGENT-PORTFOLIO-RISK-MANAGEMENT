@@ -1,0 +1,100 @@
+/* Màn Rủi ro (L5). Dùng token của v2 để giữ sáng/tối đồng bộ với khung. */
+.risk-report {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.risk-section {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.risk-value {
+  font-size: var(--fs-xl);
+}
+
+.risk-footnote {
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.risk-missing summary {
+  cursor: pointer;
+}
+
+.risk-weight-tables {
+  display: grid;
+  gap: var(--space-4);
+}
+
+@media (min-width: 900px) {
+  .risk-weight-tables {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.risk-weight-table caption {
+  text-align: left;
+  font-weight: 600;
+  padding-bottom: var(--space-2);
+}
+
+.risk-weight-table td small {
+  display: block;
+  text-align: right;
+}
+
+.risk-legend {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.risk-gradient {
+  width: 160px;
+  height: 10px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(to right, #ecab9a, var(--surface), #80c7ad);
+}
+
+.risk-heatmap th,
+.risk-heatmap td {
+  text-align: center;
+}
+
+.risk-cell {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  width: 100%;
+  min-width: 72px;
+  min-height: 44px;
+  padding: var(--space-1);
+  border: var(--border-w) solid var(--line);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.risk-cell small {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
+.risk-cell[aria-pressed="true"] {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: 2px;
+}
+
+.risk-cell:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: 2px;
+}
+
+.risk-cell-detail {
+  margin-top: var(--space-3);
+}

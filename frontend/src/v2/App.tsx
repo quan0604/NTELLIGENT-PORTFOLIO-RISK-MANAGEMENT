@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "./components/icons";
 import { FoundationPage } from "./pages/FoundationPage";
 import { PendingPage } from "./pages/PendingPage";
+import { RiskPage } from "./pages/RiskPage";
+import { ProfilePage } from "./pages/ProfilePage";
 import { THEME_LABELS, THEME_PREFERENCES, type ThemePreference } from "./theme";
 import { ThemeProvider, useTheme } from "./ThemeProvider";
 import { type SessionRole, useCurrentSession } from "./session";
 import { PortfolioPage } from "./pages/PortfolioPage";
 import { usePortfolioList, type PortfolioListState } from "./portfolio/hooks";
 import { pageIdFromHash, portfolioIdFromHash } from "./portfolio/hash";
+import { riskPeriodFromHash } from "./risk/riskQuery";
 import { resolveSelectedId } from "./portfolio/selection";
 
 /** Phần `?p=` giữ danh mục đang chọn khi chuyển trang; rỗng khi chưa có danh mục. */
@@ -318,7 +321,15 @@ function Shell() {
               }}
             />
           ) : null}
-          {current.id !== "khung" && current.id !== "danh-muc" ? (
+          {current.id === "rui-ro" ? (
+            <RiskPage
+              portfolioId={portfolioIdFromHash(hash) ?? selectedId}
+              portfoliosLoading={portfolios.loading}
+              initialPeriod={riskPeriodFromHash(hash)}
+            />
+          ) : null}
+          {current.id === "ho-so-rui-ro" ? <ProfilePage csrfToken={csrfToken} /> : null}
+          {current.id !== "khung" && current.id !== "danh-muc" && current.id !== "rui-ro" && current.id !== "ho-so-rui-ro" ? (
             <PendingPage title={current.label} slice={current.slice} />
           ) : null}
         </main>

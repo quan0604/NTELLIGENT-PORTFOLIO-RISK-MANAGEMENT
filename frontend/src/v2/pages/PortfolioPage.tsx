@@ -3,6 +3,7 @@ import { EmptyState, Skeleton } from "../components/States";
 import type { Portfolio } from "../../api/types";
 import type { CalendarOptions, Dimension, PeriodChoice } from "../../features/dashboard/dashboard-data";
 import { usePortfolioData, type PortfolioListState } from "../portfolio/hooks";
+import { riskHref } from "../risk/riskQuery";
 import {
   CreatePortfolioForm,
   ErrorView,
@@ -88,6 +89,8 @@ function PortfolioDetail({ portfolio }: { portfolio: Portfolio }) {
       <PortfolioHeader portfolio={portfolio} />
       <div className="v2-controls">
         <PeriodControl period={period} onChange={setPeriod} />
+        {/* Đường vào Rủi ro (T13): giữ ID danh mục và kỳ đang xem ở đây. */}
+        <a className="v2-button v2-button-quiet" href={riskHref(portfolio.id, period)}>Xem rủi ro</a>
       </div>
       <form className="v2-controls" onSubmit={applyCalendar}>
         <label className="v2-field">
