@@ -38,3 +38,11 @@ FX-6 theo hồ sơ T39 cần giá tham chiếu ABC/XSTC 10.000 cho phiên trư�
 - Chạy FX-6 đầy đủ với ba tài khoản, giá tham chiếu T39, so sánh fixture, xác nhận không sinh giao dịch, ngoài nhóm 404 và join lặp khi có nhiều danh mục.
 - `GET /api/v1/paper-groups` chưa có trong OpenAPI tại nền trên. Tái hiện: tạo/tham gia nhóm, tải lại trang: mất cặp nhóm–danh mục trong bộ nhớ UI; tham gia lại bằng mã để phục hồi. Cần API liệt kê nhóm với ít nhất `id`, `name`, `portfolio_id` của người gọi và khả năng truy cập/mã mời phù hợp. Chưa có response thực tế của endpoint này.
 - Chạy lại toàn bộ 14 v1 và 32 v2 tuần tự với dữ liệu tách biệt, cùng các ca B3; chốt CI trên head cuối. Không chuyển QA cho tới khi hoàn tất.
+
+## Điều tra bổ sung
+
+- Run CI `47841985657`, job Demo v2, bước vòng 1 `demo-flow v2, FailOnPurpose, security-v2`: `security-v2.py` dòng 401 gọi `new_user`; request đăng ký nhận HTTP 502, assertion tại dòng 179 yêu cầu 201 hoặc 409 và dừng job. Dòng FAIL E1 trước đó thuộc `FailOnPurpose` được workflow chủ ý chạy; chưa kết luận đó là nguyên nhân lỗi job. Link: https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/47841985657/job/146707959259. Bằng chứng không quy nguồn 502 cho frontend; cần Leader/DO TV2 điều tra backend/edge sau khi tái hiện.
+- F4 chạy riêng trên stack mới `iprm-tv1-b3-f4`, database mới, không chạy ca đăng nhập khác đồng thời: PASS 1/1; đăng nhập API B HTTP 200, đăng nhập UI A và B đều HTTP 200. Không có bằng chứng 429 của lượt F4 cũ; chưa thể kết luận nguyên nhân lượt cũ.
+- Đề xuất hợp đồng khôi phục nhóm: xem `docs/tv1/b3-yeu-cau-hop-dong-nhom-giay.md`.
+- T17 trên database v1 mới: chỉ chạy `seed-assets` và `import-prices` từ `price_history_demo.csv`. SQL `max(session_date)` trả `2026-10-19`; test gốc FAIL vì đòi `2026-10-23`, nhưng response đối chiếu có cash `498.00`, NAV `1018.00`. Không thể dùng lượt này để khẳng định kết quả ngày 23/10. `git diff` từ nền tới head không thay đổi backend, deploy, v1 `App.tsx` hay `frontend/src/features`; chưa chạy thực tế cùng fixture trên nền. Cần một fixture v1 độc lập có phiên 23/10 và đối chiếu response hai head, giữ kỳ vọng test.
+- Giao diện đã thêm ước tính phí/thuế từ biểu phí hiệu lực và giá giả định nhập tay; giá giả định không được gửi trong lệnh. Phiên dự kiến vẫn chưa xác định vì chưa nối phép tính theo lịch và cutoff.

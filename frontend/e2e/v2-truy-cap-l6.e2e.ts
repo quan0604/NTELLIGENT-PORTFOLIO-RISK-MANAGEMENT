@@ -127,6 +127,9 @@ test("T17-13c · người dùng thường mở thẳng quản trị, đăng xu�
 });
 
 test("F4 · A chọn ?p=X, đăng xuất; B đăng nhập về mặc định và không chạm X", async ({ page, playwright }) => {
+  page.on("response", (response) => {
+    if (new URL(response.url()).pathname === "/api/v1/auth/login") console.log(`F4 đăng nhập UI: HTTP ${response.status()}`);
+  });
   const tag = `${Date.now().toString(36)}${randomUUID().slice(0, 4)}`;
   const emailA = `l6-f4-a-${randomUUID()}@example.com`;
   const passwordA = `Aa7!${randomBytes(18).toString("hex")}`;
@@ -150,6 +153,7 @@ test("F4 · A chọn ?p=X, đăng xuất; B đăng nhập về mặc định và
       data: { email: emailB, password: passwordB },
       headers: { Origin: origin },
     });
+    console.log(`F4 đăng nhập API B: HTTP ${login.status()}`);
     expect(login.status(), "đăng nhập API của B").toBe(200);
     const { csrf_token: csrf } = (await (await apiB.get("/api/v1/auth/me")).json()) as { csrf_token: string };
     const created = await apiB.post("/api/v1/portfolios", {
