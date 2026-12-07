@@ -1,0 +1,40 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mC:/iprm-qa-l4l6/pr80/frontend[39m
+
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mđịnh dạng số L3 (vi-VN)[2m > [22mtiền USD nhóm nghìn bằng dấu chấm và thập phân bằng dấu phẩy[32m 2[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mđịnh dạng số L3 (vi-VN)[2m > [22msố 0 thực vẫn hiện là 0, không thành thiếu dữ liệu[32m 0[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mđịnh dạng số L3 (vi-VN)[2m > [22mnull hoặc chuỗi sai định dạng trả về null để hiện dấu —[32m 0[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mđịnh dạng số L3 (vi-VN)[2m > [22mdấu cộng cho giá trị dương khi yêu cầu có dấu[32m 0[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mđịnh dạng số L3 (vi-VN)[2m > [22msố lượng giữ nguyên phần thập phân của API[32m 0[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mT10: thông báo kho giá so với phiên kỳ vọng[2m > [22mkho giá cũ hiện cả ngày giá mới nhất và phiên kỳ vọng từ API[32m 0[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mT10: thông báo kho giá so với phiên kỳ vọng[2m > [22mchưa có giá nào thì nói rõ và vẫn dẫn phiên kỳ vọng[32m 0[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mT10: thông báo kho giá so với phiên kỳ vọng[2m > [22mkho giá đã đủ thì không có thông báo[32m 0[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mhash của trang Danh mục[2m > [22mđọc mã danh mục từ ?p= và bỏ qua phần truy vấn khi đọc trang[32m 1[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mkhung số liệu danh mục (L3)[2m > [22mtổng quan hiện NAV, tiền mặt và thông báo T10 từ dữ liệu API[32m 11[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mkhung số liệu danh mục (L3)[2m > [22mthiếu NAV hiện dấu — kèm lý do; NAV 0 hiện 0,00 USD[32m 3[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mkhung số liệu danh mục (L3)[2m > [22mhiệu suất hiện TWR 1,80 % và dòng tiền[32m 3[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mkhung số liệu danh mục (L3)[2m > [22mphân bổ hiện từng nhóm và tiền mặt, mỗi dòng có tỷ trọng[32m 2[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mkhung số liệu danh mục (L3)[2m > [22mnắm giữ hiện vị thế với số lượng và giá vốn[32m 2[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mkhung số liệu danh mục (L3)[2m > [22mnắm giữ rỗng hiện trạng thái rỗng, không hiện bảng trống[32m 1[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mlỗi và trạng thái tải của Danh mục[2m > [22mlỗi 401 dùng nội dung L2 và không có nút thử lại[32m 1[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mlỗi và trạng thái tải của Danh mục[2m > [22mlỗi 503 có nút thử lại[32m 1[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mlỗi và trạng thái tải của Danh mục[2m > [22mlỗi khác hiện thông điệp chung[32m 1[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mlỗi và trạng thái tải của Danh mục[2m > [22mđang tải danh mục hiện khung xương[32m 1[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mlỗi và trạng thái tải của Danh mục[2m > [22mchưa có danh mục hiện trạng thái rỗng kèm form tạo[32m 1[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mlỗi và trạng thái tải của Danh mục[2m > [22mlỗi tải danh sách hiện lỗi kèm nút thử lại[32m 0[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mhợp đồng v2 trên trang Danh mục[2m > [22mhiển thị tiền VND, giá phiên trước và số dư theo từng đồng tiền[32m 2[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mhợp đồng v2 trên trang Danh mục[2m > [22mhiện thiếu giá tại ngày chốt khi phiên mở mà không có giá[32m 2[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mhợp đồng v2 trên trang Danh mục[2m > [22mhiện TWR và lý do từ API khi chuỗi trong kỳ bị đứt[32m 10[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mhợp đồng v2 trên trang Danh mục[2m > [22mkhông hiện khối giá thiếu trong kỳ khi danh sách rỗng[32m 1[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mhợp đồng v2 trên trang Danh mục[2m > [22mkhối thiếu giá của Định giá và Hiệu suất có tiêu đề, ID truy cập riêng[32m 3[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mhợp đồng v2 trên trang Danh mục[2m > [22mphân biệt thiếu tỷ giá với thiếu giá trong bảng phân bổ[32m 1[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mhợp đồng v2 trên trang Danh mục[2m > [22mhiện nhóm theo tiền niêm yết, giá trị theo tiền cơ sở và tiền mặt riêng[32m 2[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mhợp đồng v2 trên trang Danh mục[2m > [22mhiện Thiếu dữ liệu cho nhóm sàn có cả giá trị và tỷ trọng null[32m 1[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mhợp đồng v2 trên trang Danh mục[2m > [22mhiện câu tiếng Việt riêng cho HTTP 422 của yêu cầu phân bổ[32m 22[2mms[22m[39m
+ [32m✓[39m src/v2/portfolio/portfolio.test.tsx[2m > [22mhợp đồng v2 trên trang Danh mục[2m > [22mgiữ null do thiếu tỷ giá thay cho số dư đồng cơ sở trong tổng tiền mặt[32m 3[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m31 passed[39m[22m[90m (31)[39m
+[2m   Start at [22m 13:14:33
+[2m   Duration [22m 571ms[2m (transform 171ms, setup 0ms, import 256ms, tests 79ms, environment 0ms)[22m
+

@@ -1,0 +1,10 @@
+
+Running 5 tests using 1 worker
+
+  ok 1 e2e\v2-danh-muc-giu-lua-chon.e2e.ts:65:5 › giữ T17 qua Khung và trạng thái → Danh mục (desktop, light) (1.2s)
+  ok 2 e2e\v2-danh-muc-giu-lua-chon.e2e.ts:65:5 › giữ T17 qua Khung và trạng thái → Danh mục (mobile-390, light) (590ms)
+  ok 3 e2e\v2-danh-muc-giu-lua-chon.e2e.ts:65:5 › giữ T17 qua Khung và trạng thái → Danh mục (desktop, dark) (558ms)
+  ok 4 e2e\v2-danh-muc-giu-lua-chon.e2e.ts:65:5 › giữ T17 qua Khung và trạng thái → Danh mục (mobile-390, dark) (732ms)
+  ok 5 e2e\v2-danh-muc-giu-lua-chon.e2e.ts:130:1 › T10 · Hiệu suất Danh mục v2 hiện thiếu giá của phiên mua với TWR — (561ms)
+
+  5 passed (5.2s)

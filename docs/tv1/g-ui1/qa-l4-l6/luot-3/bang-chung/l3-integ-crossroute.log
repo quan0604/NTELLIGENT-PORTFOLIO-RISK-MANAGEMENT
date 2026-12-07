@@ -1,0 +1,8 @@
+
+Running 1 test using 1 worker
+
+[QA] Sau đăng nhập tài khoản mới, URL còn giữ: https://localhost:8443/#/khung
+[QA] Số yêu cầu chạm danh mục của tài khoản cũ sau khi đăng nhập tài khoản mới: 0
+  ok 1 e2e\v2-qa-lien-tuyen.e2e.ts:42:1 › QA liên tuyến · SessionProvider, danh mục xuyên tuyến, CSRF, hồ sơ và đăng xuất (2.1s)
+
+  1 passed (2.7s)

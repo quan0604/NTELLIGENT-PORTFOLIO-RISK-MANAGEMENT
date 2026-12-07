@@ -126,7 +126,7 @@ test("T10 · Hiệu suất Danh mục v2 hiện thiếu giá của phiên mua v�
   expect(performance.missing_prices).toContainEqual({ symbol: seed.symbol, date: seed.unpricedSession });
 
   // 3) UI phần Hiệu suất: chờ đúng dữ liệu kỳ ALL đã render, rồi kiểm TWR — và thông báo cặp thiếu giá.
-  const performanceSection = page.getByRole("region", { name: "Hiệu suất" });
+  const performanceSection = page.getByRole("region", { name: "Hiệu suất", exact: true });
   const periodStart = (performance as unknown as { period: { start: string } }).period.start;
   const periodEnd = (performance as unknown as { period: { end: string } }).period.end;
   await expect(performanceSection).toContainText(`Kỳ ${periodStart} – ${periodEnd}`, { timeout: 15_000 });
