@@ -3,10 +3,11 @@ import type { Currency, Holdings, Transaction } from "../../api/types";
 import {
   describeTransaction,
   isTransactionIncludedAtCutoff,
+  transactionAmountLabel,
   transactionIssueMatches,
   transactionTypeLabels,
 } from "../../features/transactions/transaction-model";
-import { formatMoney, formatQuantity } from "../portfolio/format";
+import { formatMoney } from "../portfolio/format";
 import { EmptyState } from "../components/States";
 import { pageWindow } from "./ledger";
 
@@ -25,14 +26,9 @@ interface HistoryProps {
   onNext: () => void;
 }
 
-/** Nhãn số tiền/chi tiết của một dòng, định dạng theo đồng tiền của danh mục. */
+/** Nhãn số tiền/chi tiết của một dòng, định dạng theo đồng tiền của giao dịch (mặc định đồng tiền danh mục). */
 export function amountOrDetailLabel(transaction: Transaction, currency: Currency): string {
-  if (transaction.type === "buy" || transaction.type === "sell") {
-    const quantity = transaction.quantity === null ? "—" : formatQuantity(transaction.quantity) ?? "—";
-    const price = transaction.price ? formatMoney(transaction.price, currency) ?? "—" : "—";
-    return `${quantity} × ${price}/cổ phần`;
-  }
-  return transaction.amount === null ? "—" : formatMoney(transaction.amount, currency) ?? "—";
+  return transactionAmountLabel(transaction, currency);
 }
 
 /** Lịch sử giao dịch phân trang theo hợp đồng GET transactions (limit/offset, tăng dần theo ngày rồi thứ tự). */
@@ -87,9 +83,11 @@ export function TransactionHistory({
                   <th scope="col">Ngày</th>
                   <th scope="col">Thứ tự</th>
                   <th scope="col">Loại</th>
-                  <th scope="col">Mã</th>
+                  <th scope="col">Mã / Sàn</th>
+                  <th scope="col">Tiền</th>
                   <th scope="col">Số tiền hoặc chi tiết</th>
                   <th scope="col">Phí</th>
+                  <th scope="col">Thuế</th>
                   <th scope="col">Ghi chú</th>
                 </tr>
               </thead>
@@ -106,9 +104,14 @@ export function TransactionHistory({
                       </td>
                       <td>#{transaction.sequence}</td>
                       <td><span className="v2-tx-type-tag">{transactionTypeLabels[transaction.type]}</span></td>
-                      <td>{transaction.symbol ?? "—"}</td>
+                      <td>
+                        {transaction.symbol ?? "—"}
+                        {transaction.exchange_mic ? <small className="v2-tx-row-flag"> · {transaction.exchange_mic}</small> : null}
+                      </td>
+                      <td>{transaction.currency ?? (transaction.type === "fx_exchange" ? transaction.fx_from ?? "—" : currency)}</td>
                       <td>{amountOrDetailLabel(transaction, currency)}</td>
-                      <td>{formatMoney(transaction.fee, currency) ?? "—"}</td>
+                      <td>{formatMoney(transaction.fee, transaction.currency ?? currency) ?? "—"}</td>
+                      <td>{formatMoney(transaction.tax ?? "0", transaction.currency ?? currency) ?? "—"}</td>
                       <td>{describeTransaction(transaction)}</td>
                     </tr>
                   );

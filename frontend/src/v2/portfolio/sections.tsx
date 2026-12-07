@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { ApiError, messageWithRequestId } from "../../api/client";
 import { createPortfolio } from "../../api/resources";
-import type { CashBalance, Holdings, Portfolio } from "../../api/types";
+import type { CashBalance, Currency, Holdings, Portfolio } from "../../api/types";
 import {
   AllocationValidationError,
   dimensions,
@@ -145,11 +145,45 @@ function MissingPrices({
 
 const missingFx = "Thiếu tỷ giá để quy đổi tiền mặt";
 
-function CashBreakdown({ balances }: { balances?: CashBalance[] }) {
+function MissingFxBlock({
+  items,
+  title,
+  titleId,
+}: {
+  items: { base: string; quote: string; date: string }[];
+  title: string;
+  titleId: string;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <section className="v2-card" aria-labelledby={titleId}>
+      <h3 id={titleId}>{title}</h3>
+      <ul className="v2-list">
+        {items.map((item) => (
+          <li key={`${item.base}:${item.quote}:${item.date}`}>
+            {item.base}/{item.quote} · <time dateTime={item.date}>{item.date}</time>
+          </li>
+        ))}
+      </ul>
+      <p className="v2-muted">Các giá trị quy đổi liên quan hiển thị — cho đến khi có tỷ giá.</p>
+    </section>
+  );
+}
+
+function CashBreakdown({ balances, baseCurrency }: { balances?: CashBalance[]; baseCurrency: Currency }) {
   if (!balances?.length) return null;
   return (
     <ul aria-label="Số dư theo đồng tiền" className="v2-list">
-      {balances.map(({ currency, amount }) => <li key={currency}>{formatMoney(amount, currency)}</li>)}
+      {balances.map(({ currency, amount, amount_base }) => (
+        <li key={currency}>
+          {formatMoney(amount, currency)}
+          {amount_base === null
+            ? ` · — ${missingFx.toLowerCase()}`
+            : amount_base === undefined
+              ? ""
+              : ` · ${formatMoney(amount_base, baseCurrency)} quy đổi`}
+        </li>
+      ))}
     </ul>
   );
 }
@@ -203,6 +237,11 @@ export function OverviewSection({ valuation, priceStatus }: { valuation: Valuati
         title="Giá thiếu tại ngày chốt"
         titleId="v2-valuation-missing-prices-title"
       />
+      <MissingFxBlock
+        items={valuation.missing_fx ?? []}
+        title="Thiếu tỷ giá tại ngày chốt"
+        titleId="v2-valuation-missing-fx-title"
+      />
       <div className="v2-metric-grid">
         <div className="v2-metric-card">
           <p>Giá trị tài sản ròng (NAV)</p>
@@ -214,7 +253,7 @@ export function OverviewSection({ valuation, priceStatus }: { valuation: Valuati
             value={formatMoney(valuation.cash_total_base === undefined ? valuation.cash : valuation.cash_total_base, valuation.currency)}
             missingReason={valuation.cash_total_base === null ? missingFx : "Chưa có số dư tiền"}
           />
-          <CashBreakdown balances={valuation.cash_by_currency} />
+          <CashBreakdown balances={valuation.cash_by_currency} baseCurrency={valuation.base_currency ?? valuation.currency} />
         </div>
         <div className="v2-metric-card">
           <p>Lãi/lỗ đã thực hiện</p>
@@ -227,6 +266,33 @@ export function OverviewSection({ valuation, priceStatus }: { valuation: Valuati
             missingReason={valuation.unrealized_pnl === null ? reason : "Chưa có dữ liệu"}
           />
         </div>
+        {valuation.unrealized_price_gain_base !== undefined ? (
+          <div className="v2-metric-card">
+            <p>Lãi do giá (quy đổi)</p>
+            <MetricValue
+              value={formatMoney(valuation.unrealized_price_gain_base, valuation.base_currency ?? valuation.currency, true)}
+              missingReason={valuation.data_reason === "missing_fx" ? reasonText.missing_fx : "Thiếu giá đóng cửa"}
+            />
+          </div>
+        ) : null}
+        {valuation.unrealized_fx_gain_base !== undefined ? (
+          <div className="v2-metric-card">
+            <p>Lãi do tỷ giá vị thế</p>
+            <MetricValue
+              value={formatMoney(valuation.unrealized_fx_gain_base, valuation.base_currency ?? valuation.currency, true)}
+              missingReason={reasonText.missing_fx}
+            />
+          </div>
+        ) : null}
+        {valuation.cash_fx_gain_base !== undefined ? (
+          <div className="v2-metric-card">
+            <p>Lãi tỷ giá tiền mặt</p>
+            <MetricValue
+              value={formatMoney(valuation.cash_fx_gain_base, valuation.base_currency ?? valuation.currency, true)}
+              missingReason={reasonText.missing_fx}
+            />
+          </div>
+        ) : null}
       </div>
     </section>
   );
@@ -326,6 +392,11 @@ export function AllocationSection({
           </tbody>
         </table>
       </div>
+      <MissingFxBlock
+        items={allocation.missing_fx ?? []}
+        title="Thiếu tỷ giá trong phân bổ"
+        titleId="v2-allocation-missing-fx-title"
+      />
     </section>
   );
 }
@@ -342,13 +413,18 @@ export function HoldingsSection({ holdings }: { holdings: Holdings }) {
             value={formatMoney(holdings.cash_total_base === undefined ? holdings.cash : holdings.cash_total_base, holdings.currency)}
             missingReason={holdings.cash_total_base === null ? missingFx : "Chưa có số dư tiền"}
           />
-          <CashBreakdown balances={holdings.cash_by_currency} />
+          <CashBreakdown balances={holdings.cash_by_currency} baseCurrency={holdings.base_currency ?? holdings.currency} />
         </div>
         <div className="v2-metric-card">
           <p>Lãi/lỗ đã thực hiện</p>
           <MetricValue value={formatMoney(holdings.realized_pnl, holdings.currency, true)} missingReason="Chưa có dữ liệu" />
         </div>
       </div>
+      <MissingFxBlock
+        items={holdings.missing_fx ?? []}
+        title="Thiếu tỷ giá tại ngày chốt"
+        titleId="v2-holdings-missing-fx-title"
+      />
       {holdings.positions.length === 0 ? (
         <EmptyState title="Chưa có vị thế" body="Danh mục chưa có mã nào còn số lượng nắm giữ." />
       ) : (
@@ -357,23 +433,44 @@ export function HoldingsSection({ holdings }: { holdings: Holdings }) {
             <caption className="v2-visually-hidden">Vị thế đang nắm giữ</caption>
             <thead>
               <tr>
-                <th scope="col">Mã</th>
+                <th scope="col">Mã / Sàn</th>
                 <th scope="col">Số lượng</th>
+                <th scope="col">Tiền</th>
+                <th scope="col">Tỷ giá</th>
                 <th scope="col">Giá vốn bình quân</th>
                 <th scope="col">Chi phí gốc</th>
+                <th scope="col">Giá trị quy đổi</th>
+                <th scope="col">Lãi do giá</th>
+                <th scope="col">Lãi do tỷ giá</th>
                 <th scope="col">Lãi/lỗ đã thực hiện</th>
               </tr>
             </thead>
             <tbody>
-              {holdings.positions.map((position) => (
-                <tr key={`${position.symbol}:${position.exchange ?? ""}`}>
-                  <th scope="row">{position.symbol}{position.exchange ? <small className="v2-muted"> · {position.exchange}</small> : null}</th>
-                  <td><MetricValue value={formatQuantity(position.quantity)} missingReason="Chưa có số lượng" /></td>
-                  <td><MetricValue value={formatUnitPrice(position.average_cost, position.currency ?? holdings.currency)} missingReason="Chưa có giá vốn" /></td>
-                  <td><MetricValue value={formatMoney(position.cost_basis, position.currency ?? holdings.currency)} missingReason="Chưa có chi phí" /></td>
-                  <td><MetricValue value={formatMoney(position.realized_pnl, holdings.currency, true)} missingReason="Chưa có dữ liệu" /></td>
-                </tr>
-              ))}
+              {holdings.positions.map((position) => {
+                const base = holdings.base_currency ?? holdings.currency;
+                return (
+                  <tr key={`${position.symbol}:${position.exchange ?? ""}`}>
+                    <th scope="row">
+                      {position.symbol}
+                      {position.exchange ? <small className="v2-muted"> · {position.exchange}</small> : null}
+                    </th>
+                    <td><MetricValue value={formatQuantity(position.quantity)} missingReason="Chưa có số lượng" /></td>
+                    <td>{position.currency ?? holdings.currency}</td>
+                    <td>
+                      <MetricValue
+                        value={position.fx_rate ? formatQuantity(position.fx_rate) : null}
+                        missingReason="Không dùng tỷ giá"
+                      />
+                    </td>
+                    <td><MetricValue value={formatUnitPrice(position.average_cost, position.currency ?? holdings.currency)} missingReason="Chưa có giá vốn" /></td>
+                    <td><MetricValue value={formatMoney(position.cost_basis, position.currency ?? holdings.currency)} missingReason="Chưa có chi phí" /></td>
+                    <td><MetricValue value={formatMoney(position.market_value_base, base)} missingReason={holdings.data_status === "missing_fx" ? reasonText.missing_fx : "Thiếu giá đóng cửa"} /></td>
+                    <td><MetricValue value={formatMoney(position.unrealized_price_gain_base, base, true)} missingReason={holdings.data_status === "missing_fx" ? reasonText.missing_fx : "Thiếu giá đóng cửa"} /></td>
+                    <td><MetricValue value={formatMoney(position.unrealized_fx_gain_base, base, true)} missingReason={reasonText.missing_fx} /></td>
+                    <td><MetricValue value={formatMoney(position.realized_pnl, base, true)} missingReason="Chưa có dữ liệu" /></td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -419,6 +516,7 @@ export function CreatePortfolioForm({
 }) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [baseCurrency, setBaseCurrency] = useState<"USD" | "VND">("USD");
   const [nameError, setNameError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -438,7 +536,10 @@ export function CreatePortfolioForm({
     setSubmitError(null);
     setSubmitting(true);
     try {
-      const created = await createPortfolio({ name: trimmed, description: description.trim() || null }, csrfToken);
+      const created = await createPortfolio(
+        { name: trimmed, description: description.trim() || null, base_currency: baseCurrency },
+        csrfToken,
+      );
       setName("");
       setDescription("");
       onCreated(created.id);
@@ -455,6 +556,7 @@ export function CreatePortfolioForm({
       <label className="v2-field">
         <span>Tên danh mục</span>
         <input
+          id="v2-create-name"
           className="v2-input"
           value={name}
           onChange={(event) => setName(event.currentTarget.value)}
@@ -463,6 +565,21 @@ export function CreatePortfolioForm({
         />
       </label>
       {nameError !== null ? <p id="v2-create-name-error" className="v2-field-error">{nameError}</p> : null}
+      <label className="v2-field">
+        <span>Tiền cơ sở</span>
+        <select
+          id="v2-create-base-currency"
+          className="v2-input"
+          value={baseCurrency}
+          onChange={(event) => setBaseCurrency(event.currentTarget.value === "VND" ? "VND" : "USD")}
+        >
+          <option value="USD">USD · đô la Mỹ</option>
+          <option value="VND">VND · đồng Việt Nam</option>
+        </select>
+        <small className="v2-field-help">
+          Tiền cơ sở cố định cho danh mục mới. Giá trị quy đổi, NAV và lãi/lỗ hiển thị theo tiền này.
+        </small>
+      </label>
       <label className="v2-field">
         <span>Mô tả (không bắt buộc)</span>
         <textarea className="v2-input" value={description} onChange={(event) => setDescription(event.currentTarget.value)} rows={3} />

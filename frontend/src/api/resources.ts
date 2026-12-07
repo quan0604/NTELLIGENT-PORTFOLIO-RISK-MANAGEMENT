@@ -7,6 +7,9 @@ import type {
   FxRateList,
   FxSyncResult,
   Holdings,
+  ExchangeList,
+  FeeScheduleList,
+  SessionList,
   Portfolio,
   PortfolioInput,
   PortfolioList,
@@ -17,7 +20,7 @@ import type {
   RiskProfile,
   RiskProfileFields,
   Transaction,
-  TransactionCreate,
+  TransactionInput,
   TransactionList,
   User,
 } from "./types";
@@ -120,6 +123,32 @@ export function getFxRates(signal?: AbortSignal): Promise<FxRateList> {
   return apiRequest("/fx-rates", { signal });
 }
 
+export function getExchanges(signal?: AbortSignal): Promise<ExchangeList> {
+  return apiRequest("/exchanges", { signal });
+}
+
+export function getExchangeSessions(
+  mic: string,
+  range: { from?: string; to?: string } = {},
+  signal?: AbortSignal,
+): Promise<SessionList> {
+  return apiRequest(
+    `/exchanges/${encodeURIComponent(mic)}/sessions${queryString(range)}`,
+    { signal },
+  );
+}
+
+export function getFeeSchedules(exchange?: string, signal?: AbortSignal): Promise<FeeScheduleList> {
+  return apiRequest(`/fee-schedules${queryString({ exchange })}`, { signal });
+}
+
+export function getFxRateRange(
+  params: { base?: string; quote?: string; from?: string; to?: string } = {},
+  signal?: AbortSignal,
+): Promise<FxRateList> {
+  return apiRequest(`/fx-rates${queryString(params)}`, { signal });
+}
+
 export function syncFxRates(csrfToken: string): Promise<FxSyncResult> {
   return apiRequest("/admin/fx-sync", { method: "POST", csrfToken });
 }
@@ -133,7 +162,7 @@ export function getAssets(query = "", signal?: AbortSignal): Promise<{ items: As
 
 export function createTransaction(
   portfolioId: string,
-  input: TransactionCreate,
+  input: TransactionInput,
   csrfToken: string,
   idempotencyKey: string,
 ): Promise<{ transaction: Transaction; replayed: boolean }> {

@@ -8,7 +8,7 @@ import { PortfolioPage } from "../pages/PortfolioPage";
 import { portfolioIdFromHash, pageIdFromHash } from "./hash";
 import { formatMoney, formatPercent, formatQuantity } from "./format";
 import { priceNotice } from "./priceNotice";
-import { ErrorView, HoldingsSection, OverviewSection, PerformanceSection, AllocationSection } from "./sections";
+import { CreatePortfolioForm, ErrorView, HoldingsSection, OverviewSection, PerformanceSection, AllocationSection } from "./sections";
 import type { PortfolioListState } from "./hooks";
 
 /** renderToStaticMarkup chèn <!-- --> giữa các chuỗi; bỏ đi để so chuỗi hiển thị. */
@@ -454,5 +454,95 @@ describe("hợp đồng v2 trên trang Danh mục", () => {
     ));
     expect(html).toContain("Thiếu tỷ giá");
     expect(html.match(/Tiền mặt(?: quy đổi)? — Thiếu tỷ giá để quy đổi tiền mặt/g)).toHaveLength(2);
+  });
+});
+
+describe("B1 · tiền cơ sở và nắm giữ đa tiền tệ", () => {
+  it("form tạo danh mục mặc định USD và cho chọn VND", () => {
+    const html = renderToStaticMarkup(<CreatePortfolioForm csrfToken="csrf" onCreated={() => undefined} />);
+    expect(html).toContain("Tiền cơ sở");
+    expect(html).toContain('<option value="USD" selected="">USD · đô la Mỹ</option>');
+    expect(html).toContain('<option value="VND">VND · đồng Việt Nam</option>');
+  });
+
+  it("FX-3: hiện số dư từng đồng tiền, quy đổi, lãi giá và lãi tỷ giá", () => {
+    const holdings: Holdings = {
+      portfolio_id: "p-fx3",
+      currency: "VND",
+      base_currency: "VND",
+      as_of: "2026-11-03",
+      cash: "0",
+      realized_pnl: "0",
+      cash_total_base: "127000000",
+      cash_by_currency: [{ currency: "USD", amount: "5000.00", amount_base: "127000000" }],
+      missing_fx: [],
+      positions: [{
+        symbol: "XYZ", exchange: "XNYS", currency: "USD", quantity: "50", average_cost: "100.00",
+        cost_basis: "127000000", realized_pnl: "0", fx_rate: "25400",
+        market_value_base: "142450000", unrealized_price_gain_base: "12950000", unrealized_fx_gain_base: "2500000",
+      }],
+    };
+    const html = text(renderToStaticMarkup(<HoldingsSection holdings={holdings} />));
+    expect(html).toContain("127.000.000 VND");
+    expect(html).toContain("5.000,00 USD");
+    expect(html).toContain("142.450.000 VND");
+    expect(html).toContain("12.950.000 VND");
+    expect(html).toContain("2.500.000 VND");
+    expect(html).toContain("XNYS");
+    expect(html).toContain("Lãi do giá");
+    expect(html).toContain("Lãi do tỷ giá");
+  });
+
+  it("FX-3 ngày 11-11: thiếu tỷ giá hiện cặp tiền/ngày và quy đổi —", () => {
+    const holdings: Holdings = {
+      portfolio_id: "p-fx3",
+      currency: "VND",
+      base_currency: "VND",
+      as_of: "2026-11-11",
+      cash: "0",
+      realized_pnl: "0",
+      cash_total_base: null,
+      cash_by_currency: [{ currency: "USD", amount: "5000.00", amount_base: null }],
+      missing_fx: [{ base: "USD", quote: "VND", date: "2026-11-11" }],
+      data_status: "missing_fx",
+      positions: [{
+        symbol: "XYZ", exchange: "XNYS", currency: "USD", quantity: "50", average_cost: "100.00",
+        cost_basis: "127000000", realized_pnl: "0", fx_rate: null,
+        market_value_base: null, unrealized_price_gain_base: null, unrealized_fx_gain_base: null,
+      }],
+    };
+    const html = text(renderToStaticMarkup(<HoldingsSection holdings={holdings} />));
+    expect(html).toContain("Thiếu tỷ giá tại ngày chốt");
+    expect(html).toContain("USD/VND · 2026-11-11");
+    expect(html).toContain("Thiếu tỷ giá để quy đổi tiền mặt");
+    expect(html).toContain("—");
+  });
+});
+
+describe("B1 · đối chiếu FX-1 trên giao diện (fixture, không cần ghi)", () => {
+  it("hiện tiền mặt, giá vốn, lãi đã thực hiện và NAV theo lời giải FX-1", () => {
+    const holdings: Holdings = {
+      portfolio_id: "p-fx1",
+      currency: "VND",
+      base_currency: "VND",
+      as_of: "2026-11-04",
+      cash: "86932500",
+      realized_pnl: "1955000",
+      cash_total_base: "86932500",
+      cash_by_currency: [{ currency: "VND", amount: "86932500", amount_base: "86932500" }],
+      missing_fx: [],
+      positions: [{
+        symbol: "ABC", exchange: "XSTC", currency: "VND", quantity: "600",
+        average_cost: "25037.5000", cost_basis: "15022500", realized_pnl: "0",
+        fx_rate: null, market_value_base: "18000000",
+        unrealized_price_gain_base: "2977500", unrealized_fx_gain_base: null,
+      }],
+    };
+    const html = text(renderToStaticMarkup(<HoldingsSection holdings={holdings} />));
+    expect(html).toContain("86.932.500 VND");
+    expect(html).toContain("600,00");
+    expect(html).toContain("25.037,5000 VND");
+    expect(html).toContain("1.955.000 VND");
+    expect(html).toContain("2.977.500 VND");
   });
 });

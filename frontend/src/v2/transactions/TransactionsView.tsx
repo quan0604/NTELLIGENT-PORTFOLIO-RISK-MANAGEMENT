@@ -239,6 +239,7 @@ export function TransactionsView({ portfolioId, currency, csrfToken, onWritten }
 
         {formOpen ? (
           <TransactionForm
+            portfolioCurrency={currency}
             csrfToken={csrfToken}
             onCancel={() => setFormOpen(false)}
             onSubmit={save}
