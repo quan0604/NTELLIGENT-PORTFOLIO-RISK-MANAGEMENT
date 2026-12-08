@@ -1,7 +1,14 @@
 {
-  "portfolioId": "6badfbd5-ca3c-45a4-b8ce-d01c46e14d9d",
+  "portfolioId": "aadde6a9-104f-4865-870f-fcbb05e77240",
+  "period": {
+    "period_kind": "month",
+    "period_start": "2026-11-01",
+    "period_end": "2026-11-30",
+    "as_of": "2026-11-30",
+    "base_currency": "VND"
+  },
   "opening": {
-    "portfolio_id": "6badfbd5-ca3c-45a4-b8ce-d01c46e14d9d",
+    "portfolio_id": "aadde6a9-104f-4865-870f-fcbb05e77240",
     "currency": "VND",
     "base_currency": "VND",
     "as_of": "2026-10-30",
@@ -27,349 +34,8 @@
     "primary_exchange": null,
     "carry_forward": []
   },
-  "month": {
-    "period_start": "2026-11-01",
-    "period_end": "2026-11-30",
-    "as_of": "2026-11-30",
-    "valuation": {
-      "portfolio_id": "6badfbd5-ca3c-45a4-b8ce-d01c46e14d9d",
-      "currency": "VND",
-      "base_currency": "VND",
-      "as_of": "2026-11-30",
-      "data_status": "missing_fx",
-      "data_reason": "missing_fx",
-      "price_source": null,
-      "is_simulated": false,
-      "nav": null,
-      "cash": "0",
-      "cash_by_currency": [
-        {
-          "currency": "USD",
-          "amount": "5000.00",
-          "amount_base": null
-        }
-      ],
-      "cash_total_base": null,
-      "positions_value": null,
-      "realized_pnl": "0",
-      "unrealized_pnl": null,
-      "unrealized_price_gain_base": null,
-      "unrealized_fx_gain_base": null,
-      "cash_fx_gain_base": null,
-      "positions": [
-        {
-          "symbol": "XYZ",
-          "quantity": "50",
-          "price": null,
-          "price_date": null,
-          "market_value": null,
-          "cost_basis": "127000000",
-          "unrealized_pnl": null,
-          "currency": "USD",
-          "exchange": "XNYS"
-        }
-      ],
-      "missing_prices": [
-        {
-          "symbol": "XYZ",
-          "date": "2026-11-30"
-        }
-      ],
-      "missing_prices_total": 1,
-      "missing_fx": [
-        {
-          "base": "USD",
-          "quote": "VND",
-          "date": "2026-11-30"
-        }
-      ],
-      "calendar": "union",
-      "primary_exchange": null,
-      "carry_forward": []
-    },
-    "performance": {
-      "portfolio_id": "6badfbd5-ca3c-45a4-b8ce-d01c46e14d9d",
-      "currency": "VND",
-      "base_currency": "VND",
-      "as_of": "2026-11-30",
-      "period": {
-        "type": "1M",
-        "start": "2026-11-02",
-        "end": "2026-11-30"
-      },
-      "price_source": "fixture",
-      "is_simulated": true,
-      "data_status": "missing_fx",
-      "data_reason": "missing_fx",
-      "twr": {
-        "value": null,
-        "unit": "percent",
-        "status": "missing_fx",
-        "reason": "missing_fx",
-        "observations": 4
-      },
-      "net_cash_flow_total": "254000000",
-      "baseline": {
-        "date": "2026-11-02",
-        "nav": "254000000"
-      },
-      "series": [
-        {
-          "date": "2026-11-02",
-          "nav": "254000000",
-          "net_cash_flow": "254000000",
-          "daily_return": null
-        },
-        {
-          "date": "2026-11-03",
-          "nav": "271950000",
-          "net_cash_flow": "0",
-          "daily_return": "7.07"
-        },
-        {
-          "date": "2026-11-04",
-          "nav": "271950000",
-          "net_cash_flow": "0",
-          "daily_return": "0.00"
-        },
-        {
-          "date": "2026-11-05",
-          "nav": "271950000",
-          "net_cash_flow": "0",
-          "daily_return": "0.00"
-        },
-        {
-          "date": "2026-11-06",
-          "nav": "271950000",
-          "net_cash_flow": "0",
-          "daily_return": "0.00"
-        },
-        {
-          "date": "2026-11-09",
-          "nav": null,
-          "net_cash_flow": "0",
-          "daily_return": null
-        },
-        {
-          "date": "2026-11-10",
-          "nav": null,
-          "net_cash_flow": "0",
-          "daily_return": null
-        },
-        {
-          "date": "2026-11-11",
-          "nav": null,
-          "net_cash_flow": "0",
-          "daily_return": null
-        },
-        {
-          "date": "2026-11-12",
-          "nav": null,
-          "net_cash_flow": "0",
-          "daily_return": null
-        },
-        {
-          "date": "2026-11-13",
-          "nav": null,
-          "net_cash_flow": "0",
-          "daily_return": null
-        },
-        {
-          "date": "2026-11-16",
-          "nav": null,
-          "net_cash_flow": "0",
-          "daily_return": null
-        },
-        {
-          "date": "2026-11-17",
-          "nav": null,
-          "net_cash_flow": "0",
-          "daily_return": null
-        },
-        {
-          "date": "2026-11-18",
-          "nav": null,
-          "net_cash_flow": "0",
-          "daily_return": null
-        },
-        {
-          "date": "2026-11-19",
-          "nav": null,
-          "net_cash_flow": "0",
-          "daily_return": null
-        },
-        {
-          "date": "2026-11-20",
-          "nav": null,
-          "net_cash_flow": "0",
-          "daily_return": null
-        },
-        {
-          "date": "2026-11-23",
-          "nav": null,
-          "net_cash_flow": "0",
-          "daily_return": null
-        },
-        {
-          "date": "2026-11-24",
-          "nav": null,
-          "net_cash_flow": "0",
-          "daily_return": null
-        },
-        {
-          "date": "2026-11-25",
-          "nav": null,
-          "net_cash_flow": "0",
-          "daily_return": null
-        },
-        {
-          "date": "2026-11-27",
-          "nav": null,
-          "net_cash_flow": "0",
-          "daily_return": null
-        },
-        {
-          "date": "2026-11-30",
-          "nav": null,
-          "net_cash_flow": "0",
-          "daily_return": null
-        }
-      ],
-      "missing_prices": [
-        {
-          "symbol": "XYZ",
-          "date": "2026-11-12"
-        },
-        {
-          "symbol": "XYZ",
-          "date": "2026-11-13"
-        },
-        {
-          "symbol": "XYZ",
-          "date": "2026-11-16"
-        },
-        {
-          "symbol": "XYZ",
-          "date": "2026-11-17"
-        },
-        {
-          "symbol": "XYZ",
-          "date": "2026-11-18"
-        },
-        {
-          "symbol": "XYZ",
-          "date": "2026-11-19"
-        },
-        {
-          "symbol": "XYZ",
-          "date": "2026-11-20"
-        },
-        {
-          "symbol": "XYZ",
-          "date": "2026-11-23"
-        },
-        {
-          "symbol": "XYZ",
-          "date": "2026-11-24"
-        },
-        {
-          "symbol": "XYZ",
-          "date": "2026-11-25"
-        },
-        {
-          "symbol": "XYZ",
-          "date": "2026-11-27"
-        },
-        {
-          "symbol": "XYZ",
-          "date": "2026-11-30"
-        }
-      ],
-      "missing_prices_total": 12,
-      "missing_fx": [
-        {
-          "base": "USD",
-          "quote": "VND",
-          "date": "2026-11-09"
-        },
-        {
-          "base": "USD",
-          "quote": "VND",
-          "date": "2026-11-10"
-        },
-        {
-          "base": "USD",
-          "quote": "VND",
-          "date": "2026-11-11"
-        },
-        {
-          "base": "USD",
-          "quote": "VND",
-          "date": "2026-11-12"
-        },
-        {
-          "base": "USD",
-          "quote": "VND",
-          "date": "2026-11-13"
-        },
-        {
-          "base": "USD",
-          "quote": "VND",
-          "date": "2026-11-16"
-        },
-        {
-          "base": "USD",
-          "quote": "VND",
-          "date": "2026-11-17"
-        },
-        {
-          "base": "USD",
-          "quote": "VND",
-          "date": "2026-11-18"
-        },
-        {
-          "base": "USD",
-          "quote": "VND",
-          "date": "2026-11-19"
-        },
-        {
-          "base": "USD",
-          "quote": "VND",
-          "date": "2026-11-20"
-        },
-        {
-          "base": "USD",
-          "quote": "VND",
-          "date": "2026-11-23"
-        },
-        {
-          "base": "USD",
-          "quote": "VND",
-          "date": "2026-11-24"
-        },
-        {
-          "base": "USD",
-          "quote": "VND",
-          "date": "2026-11-25"
-        },
-        {
-          "base": "USD",
-          "quote": "VND",
-          "date": "2026-11-27"
-        },
-        {
-          "base": "USD",
-          "quote": "VND",
-          "date": "2026-11-30"
-        }
-      ],
-      "calendar": "union",
-      "primary_exchange": null,
-      "carry_forward": []
-    }
-  },
-  "fixtureD1": {
-    "portfolio_id": "6badfbd5-ca3c-45a4-b8ce-d01c46e14d9d",
+  "monthStart": {
+    "portfolio_id": "aadde6a9-104f-4865-870f-fcbb05e77240",
     "currency": "VND",
     "base_currency": "VND",
     "as_of": "2026-11-02",
@@ -413,62 +79,567 @@
     "primary_exchange": null,
     "carry_forward": []
   },
-  "fixtureD2": {
-    "valuation": {
-      "portfolio_id": "6badfbd5-ca3c-45a4-b8ce-d01c46e14d9d",
+  "fixtureDayTwo": {
+    "portfolio_id": "aadde6a9-104f-4865-870f-fcbb05e77240",
+    "currency": "VND",
+    "base_currency": "VND",
+    "as_of": "2026-11-03",
+    "data_status": "ok",
+    "data_reason": null,
+    "price_source": "fixture",
+    "is_simulated": true,
+    "nav": "271950000",
+    "cash": "0",
+    "cash_by_currency": [
+      {
+        "currency": "USD",
+        "amount": "5000.00",
+        "amount_base": "129500000"
+      }
+    ],
+    "cash_total_base": "129500000",
+    "positions_value": "142450000",
+    "realized_pnl": "0",
+    "unrealized_pnl": "17950000",
+    "unrealized_price_gain_base": "12950000",
+    "unrealized_fx_gain_base": "2500000",
+    "cash_fx_gain_base": "2500000",
+    "positions": [
+      {
+        "symbol": "XYZ",
+        "quantity": "50",
+        "price": "110.00",
+        "price_date": "2026-11-03",
+        "market_value": "142450000",
+        "cost_basis": "127000000",
+        "unrealized_pnl": "15450000",
+        "currency": "USD",
+        "exchange": "XNYS"
+      }
+    ],
+    "missing_prices": [],
+    "missing_prices_total": 0,
+    "missing_fx": [],
+    "calendar": "union",
+    "primary_exchange": null,
+    "carry_forward": []
+  },
+  "monthEnd": {
+    "portfolio_id": "aadde6a9-104f-4865-870f-fcbb05e77240",
+    "currency": "VND",
+    "base_currency": "VND",
+    "as_of": "2026-11-30",
+    "data_status": "missing_fx",
+    "data_reason": "missing_fx",
+    "price_source": null,
+    "is_simulated": false,
+    "nav": null,
+    "cash": "0",
+    "cash_by_currency": [
+      {
+        "currency": "USD",
+        "amount": "5000.00",
+        "amount_base": null
+      }
+    ],
+    "cash_total_base": null,
+    "positions_value": null,
+    "realized_pnl": "0",
+    "unrealized_pnl": null,
+    "unrealized_price_gain_base": null,
+    "unrealized_fx_gain_base": null,
+    "cash_fx_gain_base": null,
+    "positions": [
+      {
+        "symbol": "XYZ",
+        "quantity": "50",
+        "price": null,
+        "price_date": null,
+        "market_value": null,
+        "cost_basis": "127000000",
+        "unrealized_pnl": null,
+        "currency": "USD",
+        "exchange": "XNYS"
+      }
+    ],
+    "missing_prices": [
+      {
+        "symbol": "XYZ",
+        "date": "2026-11-30"
+      }
+    ],
+    "missing_prices_total": 1,
+    "missing_fx": [
+      {
+        "base": "USD",
+        "quote": "VND",
+        "date": "2026-11-30"
+      }
+    ],
+    "calendar": "union",
+    "primary_exchange": null,
+    "carry_forward": []
+  },
+  "monthPerformance": {
+    "portfolio_id": "aadde6a9-104f-4865-870f-fcbb05e77240",
+    "currency": "VND",
+    "base_currency": "VND",
+    "as_of": "2026-11-30",
+    "period": {
+      "type": "1M",
+      "start": "2026-11-02",
+      "end": "2026-11-30"
+    },
+    "price_source": "fixture",
+    "is_simulated": true,
+    "data_status": "missing_fx",
+    "data_reason": "missing_fx",
+    "twr": {
+      "value": null,
+      "unit": "percent",
+      "status": "missing_fx",
+      "reason": "missing_fx",
+      "observations": 4
+    },
+    "net_cash_flow_total": "254000000",
+    "baseline": {
+      "date": "2026-11-02",
+      "nav": "254000000"
+    },
+    "series": [
+      {
+        "date": "2026-11-02",
+        "nav": "254000000",
+        "net_cash_flow": "254000000",
+        "daily_return": null
+      },
+      {
+        "date": "2026-11-03",
+        "nav": "271950000",
+        "net_cash_flow": "0",
+        "daily_return": "7.07"
+      },
+      {
+        "date": "2026-11-04",
+        "nav": "271950000",
+        "net_cash_flow": "0",
+        "daily_return": "0.00"
+      },
+      {
+        "date": "2026-11-05",
+        "nav": "271950000",
+        "net_cash_flow": "0",
+        "daily_return": "0.00"
+      },
+      {
+        "date": "2026-11-06",
+        "nav": "271950000",
+        "net_cash_flow": "0",
+        "daily_return": "0.00"
+      },
+      {
+        "date": "2026-11-09",
+        "nav": null,
+        "net_cash_flow": "0",
+        "daily_return": null
+      },
+      {
+        "date": "2026-11-10",
+        "nav": null,
+        "net_cash_flow": "0",
+        "daily_return": null
+      },
+      {
+        "date": "2026-11-11",
+        "nav": null,
+        "net_cash_flow": "0",
+        "daily_return": null
+      },
+      {
+        "date": "2026-11-12",
+        "nav": null,
+        "net_cash_flow": "0",
+        "daily_return": null
+      },
+      {
+        "date": "2026-11-13",
+        "nav": null,
+        "net_cash_flow": "0",
+        "daily_return": null
+      },
+      {
+        "date": "2026-11-16",
+        "nav": null,
+        "net_cash_flow": "0",
+        "daily_return": null
+      },
+      {
+        "date": "2026-11-17",
+        "nav": null,
+        "net_cash_flow": "0",
+        "daily_return": null
+      },
+      {
+        "date": "2026-11-18",
+        "nav": null,
+        "net_cash_flow": "0",
+        "daily_return": null
+      },
+      {
+        "date": "2026-11-19",
+        "nav": null,
+        "net_cash_flow": "0",
+        "daily_return": null
+      },
+      {
+        "date": "2026-11-20",
+        "nav": null,
+        "net_cash_flow": "0",
+        "daily_return": null
+      },
+      {
+        "date": "2026-11-23",
+        "nav": null,
+        "net_cash_flow": "0",
+        "daily_return": null
+      },
+      {
+        "date": "2026-11-24",
+        "nav": null,
+        "net_cash_flow": "0",
+        "daily_return": null
+      },
+      {
+        "date": "2026-11-25",
+        "nav": null,
+        "net_cash_flow": "0",
+        "daily_return": null
+      },
+      {
+        "date": "2026-11-27",
+        "nav": null,
+        "net_cash_flow": "0",
+        "daily_return": null
+      },
+      {
+        "date": "2026-11-30",
+        "nav": null,
+        "net_cash_flow": "0",
+        "daily_return": null
+      }
+    ],
+    "missing_prices": [
+      {
+        "symbol": "XYZ",
+        "date": "2026-11-12"
+      },
+      {
+        "symbol": "XYZ",
+        "date": "2026-11-13"
+      },
+      {
+        "symbol": "XYZ",
+        "date": "2026-11-16"
+      },
+      {
+        "symbol": "XYZ",
+        "date": "2026-11-17"
+      },
+      {
+        "symbol": "XYZ",
+        "date": "2026-11-18"
+      },
+      {
+        "symbol": "XYZ",
+        "date": "2026-11-19"
+      },
+      {
+        "symbol": "XYZ",
+        "date": "2026-11-20"
+      },
+      {
+        "symbol": "XYZ",
+        "date": "2026-11-23"
+      },
+      {
+        "symbol": "XYZ",
+        "date": "2026-11-24"
+      },
+      {
+        "symbol": "XYZ",
+        "date": "2026-11-25"
+      },
+      {
+        "symbol": "XYZ",
+        "date": "2026-11-27"
+      },
+      {
+        "symbol": "XYZ",
+        "date": "2026-11-30"
+      }
+    ],
+    "missing_prices_total": 12,
+    "missing_fx": [
+      {
+        "base": "USD",
+        "quote": "VND",
+        "date": "2026-11-09"
+      },
+      {
+        "base": "USD",
+        "quote": "VND",
+        "date": "2026-11-10"
+      },
+      {
+        "base": "USD",
+        "quote": "VND",
+        "date": "2026-11-11"
+      },
+      {
+        "base": "USD",
+        "quote": "VND",
+        "date": "2026-11-12"
+      },
+      {
+        "base": "USD",
+        "quote": "VND",
+        "date": "2026-11-13"
+      },
+      {
+        "base": "USD",
+        "quote": "VND",
+        "date": "2026-11-16"
+      },
+      {
+        "base": "USD",
+        "quote": "VND",
+        "date": "2026-11-17"
+      },
+      {
+        "base": "USD",
+        "quote": "VND",
+        "date": "2026-11-18"
+      },
+      {
+        "base": "USD",
+        "quote": "VND",
+        "date": "2026-11-19"
+      },
+      {
+        "base": "USD",
+        "quote": "VND",
+        "date": "2026-11-20"
+      },
+      {
+        "base": "USD",
+        "quote": "VND",
+        "date": "2026-11-23"
+      },
+      {
+        "base": "USD",
+        "quote": "VND",
+        "date": "2026-11-24"
+      },
+      {
+        "base": "USD",
+        "quote": "VND",
+        "date": "2026-11-25"
+      },
+      {
+        "base": "USD",
+        "quote": "VND",
+        "date": "2026-11-27"
+      },
+      {
+        "base": "USD",
+        "quote": "VND",
+        "date": "2026-11-30"
+      }
+    ],
+    "calendar": "union",
+    "primary_exchange": null,
+    "carry_forward": []
+  },
+  "allocations": {
+    "symbol": {
+      "portfolio_id": "aadde6a9-104f-4865-870f-fcbb05e77240",
       "currency": "VND",
       "base_currency": "VND",
-      "as_of": "2026-11-03",
-      "data_status": "ok",
-      "data_reason": null,
-      "price_source": "fixture",
-      "is_simulated": true,
-      "nav": "271950000",
-      "cash": "0",
-      "cash_by_currency": [
+      "as_of": "2026-11-30",
+      "dimension": "symbol",
+      "price_source": null,
+      "is_simulated": false,
+      "data_status": "missing_fx",
+      "data_reason": "missing_fx",
+      "nav": null,
+      "items": [
         {
-          "currency": "USD",
-          "amount": "5000.00",
-          "amount_base": "129500000"
+          "key": "XYZ",
+          "label": "XYZ",
+          "value": null,
+          "weight": {
+            "value": null,
+            "unit": "percent"
+          }
         }
       ],
-      "cash_total_base": "129500000",
-      "positions_value": "142450000",
-      "realized_pnl": "0",
-      "unrealized_pnl": "17950000",
-      "unrealized_price_gain_base": "12950000",
-      "unrealized_fx_gain_base": "2500000",
-      "cash_fx_gain_base": "2500000",
-      "positions": [
+      "cash": {
+        "value": null,
+        "weight": {
+          "value": null,
+          "unit": "percent"
+        }
+      },
+      "missing_prices": [
         {
           "symbol": "XYZ",
-          "quantity": "50",
-          "price": "110.00",
-          "price_date": "2026-11-03",
-          "market_value": "142450000",
-          "cost_basis": "127000000",
-          "unrealized_pnl": "15450000",
-          "currency": "USD",
-          "exchange": "XNYS"
+          "date": "2026-11-30"
         }
       ],
-      "missing_prices": [],
-      "missing_prices_total": 0,
-      "missing_fx": [],
-      "calendar": "union",
-      "primary_exchange": null,
-      "carry_forward": []
+      "missing_prices_total": 1,
+      "missing_fx": [
+        {
+          "base": "USD",
+          "quote": "VND",
+          "date": "2026-11-30"
+        }
+      ]
     },
-    "performance": {
-      "value": "7.07",
-      "unit": "percent",
-      "status": "ok",
-      "reason": null,
-      "observations": 1
+    "sector": {
+      "portfolio_id": "aadde6a9-104f-4865-870f-fcbb05e77240",
+      "currency": "VND",
+      "base_currency": "VND",
+      "as_of": "2026-11-30",
+      "dimension": "sector",
+      "price_source": null,
+      "is_simulated": false,
+      "data_status": "missing_fx",
+      "data_reason": "missing_fx",
+      "nav": null,
+      "items": [
+        {
+          "key": "Technology",
+          "label": "Technology",
+          "value": null,
+          "weight": {
+            "value": null,
+            "unit": "percent"
+          }
+        }
+      ],
+      "cash": {
+        "value": null,
+        "weight": {
+          "value": null,
+          "unit": "percent"
+        }
+      },
+      "missing_prices": [
+        {
+          "symbol": "XYZ",
+          "date": "2026-11-30"
+        }
+      ],
+      "missing_prices_total": 1,
+      "missing_fx": [
+        {
+          "base": "USD",
+          "quote": "VND",
+          "date": "2026-11-30"
+        }
+      ]
+    },
+    "exchange": {
+      "portfolio_id": "aadde6a9-104f-4865-870f-fcbb05e77240",
+      "currency": "VND",
+      "base_currency": "VND",
+      "as_of": "2026-11-30",
+      "dimension": "exchange",
+      "price_source": null,
+      "is_simulated": false,
+      "data_status": "missing_fx",
+      "data_reason": "missing_fx",
+      "nav": null,
+      "items": [
+        {
+          "key": "XNYS",
+          "label": "XNYS",
+          "value": null,
+          "weight": {
+            "value": null,
+            "unit": "percent"
+          }
+        }
+      ],
+      "cash": {
+        "value": null,
+        "weight": {
+          "value": null,
+          "unit": "percent"
+        }
+      },
+      "missing_prices": [
+        {
+          "symbol": "XYZ",
+          "date": "2026-11-30"
+        }
+      ],
+      "missing_prices_total": 1,
+      "missing_fx": [
+        {
+          "base": "USD",
+          "quote": "VND",
+          "date": "2026-11-30"
+        }
+      ]
+    },
+    "currency": {
+      "portfolio_id": "aadde6a9-104f-4865-870f-fcbb05e77240",
+      "currency": "VND",
+      "base_currency": "VND",
+      "as_of": "2026-11-30",
+      "dimension": "currency",
+      "price_source": null,
+      "is_simulated": false,
+      "data_status": "missing_fx",
+      "data_reason": "missing_fx",
+      "nav": null,
+      "items": [
+        {
+          "key": "USD",
+          "label": "USD",
+          "value": null,
+          "weight": {
+            "value": null,
+            "unit": "percent"
+          }
+        }
+      ],
+      "cash": {
+        "value": null,
+        "weight": {
+          "value": null,
+          "unit": "percent"
+        }
+      },
+      "missing_prices": [
+        {
+          "symbol": "XYZ",
+          "date": "2026-11-30"
+        }
+      ],
+      "missing_prices_total": 1,
+      "missing_fx": [
+        {
+          "base": "USD",
+          "quote": "VND",
+          "date": "2026-11-30"
+        }
+      ]
     }
   },
   "benchmark": {
-    "portfolio_id": "6badfbd5-ca3c-45a4-b8ce-d01c46e14d9d",
+    "portfolio_id": "aadde6a9-104f-4865-870f-fcbb05e77240",
     "benchmark": "VNINDEX",
     "as_of": "2026-11-30",
     "period": {
@@ -507,7 +678,7 @@
     "offset": 0,
     "items": [
       {
-        "id": "7e06a8e2-767f-4eff-9846-52b6da4c82e7",
+        "id": "c0996b72-30c3-48aa-99c9-43a635a322fd",
         "sequence": 1,
         "trade_date": "2026-11-02",
         "type": "deposit",
@@ -524,10 +695,10 @@
         "fx_to": null,
         "fx_to_amount": null,
         "note": null,
-        "created_at": "2026-12-08T06:32:56Z"
+        "created_at": "2026-12-08T15:42:33Z"
       },
       {
-        "id": "571e8606-be5f-46d0-b56f-8f795607507a",
+        "id": "dfc386cc-c294-4681-8b7b-3dfb6d778219",
         "sequence": 2,
         "trade_date": "2026-11-02",
         "type": "fx_exchange",
@@ -544,10 +715,10 @@
         "fx_to": "USD",
         "fx_to_amount": "10000.00",
         "note": null,
-        "created_at": "2026-12-08T06:32:56Z"
+        "created_at": "2026-12-08T15:42:33Z"
       },
       {
-        "id": "9af98620-32f2-43c5-b877-33d3bcec6f35",
+        "id": "0ce107c2-393e-4982-ba0c-d7a694109cef",
         "sequence": 3,
         "trade_date": "2026-11-02",
         "type": "buy",
@@ -564,49 +735,49 @@
         "fx_to": null,
         "fx_to_amount": null,
         "note": null,
-        "created_at": "2026-12-08T06:32:56Z"
+        "created_at": "2026-12-08T15:42:33Z"
       }
     ]
   },
   "reports": {
     "pdf": {
       "job": {
-        "id": "1107ea40-73e1-4d1b-81f7-f9ab458d5d1d",
-        "portfolio_id": "6badfbd5-ca3c-45a4-b8ce-d01c46e14d9d",
+        "id": "6997443c-bfcb-4b06-a3ec-b8da63e00a52",
+        "portfolio_id": "aadde6a9-104f-4865-870f-fcbb05e77240",
         "period_kind": "month",
         "period_start": "2026-11-01",
         "period_end": "2026-11-30",
         "format": "pdf",
         "status": "done",
-        "created_at": "2026-12-08T06:32:56.594318Z",
-        "finished_at": "2026-12-08T06:33:02.568521Z",
-        "file_sha256": "556b89b24d760f0c6d7dfb89f12a2ae93b07298344d1fb83225835ee6f40720e",
-        "file_size": 50058,
+        "created_at": "2026-12-08T15:42:34.302089Z",
+        "finished_at": "2026-12-08T15:42:40.629348Z",
+        "file_sha256": "e4e4df6529e75bae703a5e92bb3891e87b0270a766001975e1b7e2c838c7b45a",
+        "file_size": 50065,
         "error_code": null,
         "iprm_version": "2.0.0"
       },
-      "sha256": "556b89b24d760f0c6d7dfb89f12a2ae93b07298344d1fb83225835ee6f40720e",
-      "byteLength": 50058,
+      "sha256": "e4e4df6529e75bae703a5e92bb3891e87b0270a766001975e1b7e2c838c7b45a",
+      "byteLength": 50065,
       "initialStatus": "queued"
     },
     "xlsx": {
       "job": {
-        "id": "75baf9d1-be3a-4e35-8370-83c32b840109",
-        "portfolio_id": "6badfbd5-ca3c-45a4-b8ce-d01c46e14d9d",
+        "id": "cc4dbf46-e83b-45a3-a0f5-5bd9c030304f",
+        "portfolio_id": "aadde6a9-104f-4865-870f-fcbb05e77240",
         "period_kind": "month",
         "period_start": "2026-11-01",
         "period_end": "2026-11-30",
         "format": "xlsx",
         "status": "done",
-        "created_at": "2026-12-08T06:33:05.342435Z",
-        "finished_at": "2026-12-08T06:33:10.921573Z",
-        "file_sha256": "353887fb80f43b4b6980fc13ac88e448d20876c824fb5a21ee9386b3c0046382",
-        "file_size": 8909,
+        "created_at": "2026-12-08T15:42:43.119228Z",
+        "finished_at": "2026-12-08T15:42:50.299846Z",
+        "file_sha256": "1e67b39e04f69e1fed1ff07fc6cd483b85d4802997830783c6eb1ec8cdf9ca42",
+        "file_size": 8912,
         "error_code": null,
         "iprm_version": "2.0.0"
       },
-      "sha256": "353887fb80f43b4b6980fc13ac88e448d20876c824fb5a21ee9386b3c0046382",
-      "byteLength": 8909,
+      "sha256": "1e67b39e04f69e1fed1ff07fc6cd483b85d4802997830783c6eb1ec8cdf9ca42",
+      "byteLength": 8912,
       "initialStatus": "queued"
     }
   }

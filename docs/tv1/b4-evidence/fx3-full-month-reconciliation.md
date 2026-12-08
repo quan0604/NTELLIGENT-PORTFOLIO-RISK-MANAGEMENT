@@ -1,8 +1,96 @@
-# FX-3 · Báo cáo tháng đủ dữ liệu · đối chiếu PDF/XLSX/API
+# FX-3 · Đối chiếu báo cáo tháng PDF/XLSX/API
 
-## Cách tái lập
+**Lượt cuối:** 2026-12-08, UI v2 qua HTTPS `https://localhost:28843`, `IPRM_AI_PROVIDER=stub`. Cả fixture FX-3 gốc thiếu dữ liệu và fixture riêng đủ dữ liệu được chạy lại qua UI; POST nhận `202`/`queued`, worker báo cáo thật hoàn tất `done`, UI tải tệp. API `file_sha256`, SHA-256 byte tải và tệp đã lưu khớp.
 
-Chạy trên stack HTTPS B4 riêng với UI v2 và `IPRM_AI_PROVIDER=stub`. Tỷ giá nằm ở bảng dùng chung trong từng cơ sở dữ liệu, vì vậy không dùng DB của v1 hoặc DB đang phục vụ người dùng; cấu hình Playwright của repo chạy `workers=1` để không chồng lấn các ca trong stack. Ca tự nạp fixture, tạo tài khoản/danh mục thử nghiệm, ghi ba giao dịch qua API đang xác thực từ UI, tạo hai báo cáo qua UI, chờ worker thật hoàn tất, tải tệp từ UI rồi so SHA-256 tải xuống với API. Seeder từ chối ghi đè giá XYZ/XNAS hoặc tỷ giá ngoài fixture đã có. Ca dọn các dòng giá/FX đã thêm sau khi chụp bằng chứng; hai tỷ giá B1 dùng chung ngày 02–03/11 được giữ nguyên và kiểm lại sau cleanup.
+## Fixture đủ dữ liệu có thể tái lập
+
+Ca gốc FX-3 không bị sửa. Fixture đủ dữ liệu ở [provision-b4-fx3-full.py](../../../frontend/e2e/provision-b4-fx3-full.py) dùng tài sản riêng `XYZ/XNAS` (Technology, USD), `source=fixture`, `is_simulated=true`. Ca chạy `workers=1` trên DB B4 riêng vì tỷ giá là dữ liệu dùng chung trong một DB. Seeder từ chối ghi đè dòng giá/tỷ giá có sẵn và ca xóa các dòng riêng sau khi chụp evidence; hai tỷ giá B1 02–03/11 được giữ nguyên.
+
+| Phiên XNYS trong tháng 11/2026 | Giá đóng XYZ (USD) | USD/VND |
+|---|---:|---:|
+| 02/11 | 100 | 25.400 |
+| 03, 04, 05, 06, 09, 10/11 | 110 | 25.900 |
+| 11, 12, 13, 16, 17, 18, 19, 20, 23, 24, 25, 27, 30/11 | 120 | 25.900 |
+
+Đủ 20 phiên; 26/11 nghỉ Thanksgiving và 27/11 giao dịch. Giá/FX của 02–03/11 tái sử dụng nguyên trạng từ B1; FX bổ sung 25.900 cho 18 phiên còn lại. Giao dịch 02/11: nạp 254.000.000 VND; đổi 254.000.000 VND thành 10.000 USD ở 25.400; mua 50 XYZ × 100 USD.
+
+## Ca đủ dữ liệu · 30 ô số
+
+Kỳ `month`, `2026-11-01`–`2026-11-30`, ngày chốt `2026-11-30`, cơ sở VND. API đầu kỳ `as_of=2026-11-01` chuẩn hóa về 30/10, NAV 0. Snapshot còn lại ở [fx3-full-month-api.json](fx3-full-month-api.json). Bảng dưới ghi giá trị đúng theo tệp hiện tại; PDF in số nguyên không phân nhóm hàng nghìn, XLSX lưu số thô.
+
+### Tổng quan, hiệu suất và rủi ro · 12 ô số
+
+| Sheet/ô XLSX | Trường, đơn vị và ngày | API | PDF | XLSX | Kết quả |
+|---|---|---:|---:|---:|---|
+| Tổng quan B14 | NAV đầu kỳ, VND; 30/10 | 0 | 0 | 0 | PASS |
+| Tổng quan B15 | NAV cuối kỳ, VND; 30/11 | 284900000 | 284900000 | 284900000 | PASS |
+| Tổng quan B16 | Tiền mặt quy đổi, VND; 30/11 | 129500000 | 129500000 | 129500000 | PASS |
+| Tổng quan B17 | Số dư tiền mặt, USD; 30/11 | 5000.00 | 5000.00 | 5000 | PASS |
+| Tổng quan B18 | Giá trị vị thế, VND; 30/11 | 155400000 | 155400000 | 155400000 | PASS |
+| Tổng quan B19 | Lãi/lỗ đã thực hiện lũy kế, VND; 30/11 | 0 | 0 | 0 | PASS |
+| Tổng quan B20 | Lãi/lỗ đã thực hiện trong kỳ, VND | 0 | 0.00 | 0 | PASS |
+| Tổng quan B21 | Lãi/lỗ chưa thực hiện, VND; 30/11 | 30900000 | 30900000 | 30900000 | PASS |
+| Tổng quan B24 | TWR, %; 01–30/11 | 12.17 | 12.17 | 12.17 | PASS; 19 quan sát lợi suất |
+| Tổng quan B25 | Dòng tiền ròng, VND; 01–30/11 | 254000000 | 254000000 | 254000000 | PASS |
+| Tổng quan B30 | Max drawdown, %; 30/11 | 0.00 | 0.00 | 0 | PASS |
+| Tổng quan B35 | Số cặp benchmark; 30/11 | 0 | 0 | 0 | PASS; `insufficient_data` |
+
+### Phân bổ · 8 ô số
+
+| Sheet/ô XLSX | Chiều, nhãn, đơn vị và ngày | API | PDF | XLSX | Kết quả |
+|---|---|---:|---:|---:|---|
+| Theo mã B2/C2 | XYZ; VND / %; 30/11 | 155400000 / 54.55 | 155400000 / 54.55 | 155400000 / 54.55 | PASS |
+| Theo ngành B2/C2 | Technology; VND / %; 30/11 | 155400000 / 54.55 | 155400000 / 54.55 | 155400000 / 54.55 | PASS |
+| Theo sàn B2/C2 | XNAS; VND / %; 30/11 | 155400000 / 54.55 | 155400000 / 54.55 | 155400000 / 54.55 | PASS |
+| Theo tiền tệ B2/C2 | USD; VND / %; 30/11 | 155400000 / 54.55 | 155400000 / 54.55 | 155400000 / 54.55 | PASS |
+
+### Giao dịch · 10 ô số
+
+| Sheet/ô XLSX | Trường và đơn vị | API | PDF | XLSX | Kết quả |
+|---|---|---:|---:|---:|---|
+| Giao dịch F2/G2/H2 | Nạp 02/11; số tiền/phí/thuế VND | 254000000 / 0 / 0 | 254000000 / 0 / 0 | 254000000 / 0 / 0 | PASS |
+| Giao dịch F3/G3/H3 | Đổi VND→USD 02/11; số tiền/phí/thuế VND | 254000000 / 0 / 0 | 254000000 / 0 / 0 | 254000000 / 0 / 0 | PASS |
+| Giao dịch D4/E4/G4/H4 | Mua 02/11; số lượng XYZ / USD trên cổ phiếu / phí USD / thuế USD | 50 / 100.00 / 0.00 / 0.00 | 50 / 100.00 / 0 / 0 | 50 / 100 / 0 / 0 | PASS; `amount=null`, ô số tiền để trống đúng API |
+
+Tổng cộng `12 + 8 + 10 = 30` ô số. API volatility và Sharpe là `null`/`insufficient_data` với 19 quan sát; báo cáo giữ “chưa đủ dữ liệu”. Benchmark có 0 cặp (`insufficient_data`); các số liệu không có không bị biến thành 0. Cả hai PDF đủ 2 trang, bảng đọc được, không cắt/chồng; phân bổ và giao dịch ở trang 2.
+
+## Ca FX-3 gốc · thiếu dữ liệu cuối kỳ
+
+Fixture [fx3_nav_fx.json](../../../docs/tv3/v2/fixtures/fx3_nav_fx.json) được giữ nguyên. Cùng kỳ tháng/cơ sở VND và cùng luồng job qua UI. API snapshot đã lược danh tính: [fx3-month-api.json](fx3-month-api.json).
+
+| Trường ngày 30/11 hoặc trong kỳ | API | PDF/XLSX | Kết quả |
+|---|---|---|---|
+| NAV cuối kỳ | `data_status=missing_fx`, `nav=null` | “chưa đủ dữ liệu” | PASS; giữ null |
+| USD/VND cuối kỳ | `missing_fx` có USD/VND 30/11; USD 5.000.00, `amount_base=null` | Tiền mặt quy đổi “chưa đủ dữ liệu: thiếu tỷ giá”; số dư USD 5000 | PASS |
+| XYZ cuối kỳ | `missing_prices` có XYZ 30/11; `positions_value=null` | Giá trị vị thế “chưa đủ dữ liệu” | PASS |
+| Lãi/lỗ chưa thực hiện | `null` do thiếu giá/FX | “chưa đủ dữ liệu” | PASS |
+| TWR tháng | `value=null`, `status=missing_fx` | “chưa đủ dữ liệu” | PASS |
+| Dòng tiền ròng | 254000000 VND | 254000000 | PASS |
+| Mua XYZ 02/11 | 50 cổ phiếu × 100 USD; phí/thuế 0 | 50 / 100.00 / 0 / 0 | PASS |
+
+### Trạng thái các ô thiếu dữ liệu
+
+Ở cả bốn API allocation (`symbol`, `sector`, `exchange`, `currency`), ngày chốt 30/11 trả `data_status=missing_fx`, `data_reason=missing_fx`, `nav=null`; giá trị và tỷ trọng của vị thế, tiền mặt đều `null`. API nêu thiếu giá XYZ và thiếu tỷ giá USD/VND ngày 30/11. PDF và XLSX giữ nhãn XYZ/Technology/XNYS/USD nhưng để trống ô Giá trị và Tỷ trọng tương ứng; các ô này không bị đổi thành số 0. Phần tổng quan của hai tệp ghi rõ “chưa đủ dữ liệu”. Snapshot đủ bốn phản hồi allocation nằm trong `fx3-month-api.json`.
+
+## Metadata theo quy tắc #86
+
+Mã báo cáo ở [reports.py](../../../backend/app/services/reports.py) tổng hợp nguồn từ valuation đầu kỳ, valuation cuối kỳ và performance: không có nguồn → `không có`; đúng một nguồn → nguồn đó; nhiều nguồn → `mixed`. Dữ liệu mô phỏng là “Có (dữ liệu mô phỏng)” nếu bất kỳ snapshot nào trong ba snapshot có `is_simulated=true`.
+
+| Ca | Snapshot cuối kỳ | Performance tháng | Metadata trong PDF và XLSX | Kết quả |
+|---|---|---|---|---|
+| FX-3 thiếu dữ liệu | `price_source=null`, `is_simulated=false`, `missing_fx` | `price_source=fixture`, `is_simulated=true` | `Nguồn giá=fixture`; `Dữ liệu mô phỏng=Có (dữ liệu mô phỏng)` | PASS theo quy tắc tổng hợp |
+| FX-3 đủ dữ liệu | `price_source=fixture`, `is_simulated=true`, `data_status=ok` | `price_source=fixture`, `is_simulated=true` | `Nguồn giá=fixture`; `Dữ liệu mô phỏng=Có (dữ liệu mô phỏng)` | PASS |
+
+## Job và SHA-256 của các tệp cuối
+
+| Ca/tệp | Job | Trạng thái | Kích thước | API `file_sha256` | SHA-256 tệp tải |
+|---|---|---|---:|---|---|
+| Thiếu · [PDF](fx3-month-pdf.pdf) | `6997443c-bfcb-4b06-a3ec-b8da63e00a52` | `202 accepted → queued → done` | 50065 bytes | `e4e4df6529e75bae703a5e92bb3891e87b0270a766001975e1b7e2c838c7b45a` | Trùng API |
+| Thiếu · [XLSX](fx3-month-xlsx.xlsx) | `cc4dbf46-e83b-45a3-a0f5-5bd9c030304f` | `202 accepted → queued → done` | 8912 bytes | `1e67b39e04f69e1fed1ff07fc6cd483b85d4802997830783c6eb1ec8cdf9ca42` | Trùng API |
+| Đủ · [PDF](fx3-full-month-pdf.pdf) | `d095576d-07e4-44bb-99ea-74a22d7d2292` | `202 accepted → queued → done` | 50102 bytes | `ad6b8a505867fe739052503241edbf2aacc35641c67eed27a6c4575537e427e6` | Trùng API |
+| Đủ · [XLSX](fx3-full-month-xlsx.xlsx) | `55314342-e703-4029-8bb9-464e6beffc24` | `202 accepted → queued → done` | 9001 bytes | `f80093ac57004a9fc4dc6a31a5c19d6bec8bb79faa0a20a72ed88ac46328fbdc` | Trùng API |
+
+## Lệnh tái lập
 
 ```powershell
 $env:IPRM_E2E_BASE_URL = 'https://localhost:28843'
@@ -11,70 +99,7 @@ $env:IPRM_E2E_PROVISION_VIA = 'host'
 $env:IPRM_E2E_COMPOSE_PROJECT = 'iprm-gui5-b4'
 $env:IPRM_E2E_COMPOSE_FILE = 'deploy/compose.yaml'
 $env:IPRM_AI_PROVIDER = 'stub'
-npm run test:e2e -- e2e/v2-b4.e2e.ts --grep 'đủ dữ liệu PDF'
+npm run test:e2e -- e2e/v2-b4.e2e.ts
 ```
 
-Không ghi mật khẩu, cookie hay CSRF vào log. Fixture có thể xem và chạy lại tại [provision-b4-fx3-full.py](../../../frontend/e2e/provision-b4-fx3-full.py); kiểm tra UI và tải báo cáo nằm trong [v2-b4.e2e.ts](../../../frontend/e2e/v2-b4.e2e.ts).
-
-## Dữ liệu bổ sung
-
-Danh mục dùng cơ sở VND. Tài sản riêng `XYZ/XNAS` có `sector=Technology`, tiền niêm yết USD. Dữ liệu giá có `source=fixture`, `is_simulated=true`. Tỷ giá USD/VND cũng có `source=fixture`, `is_simulated=true`.
-
-| Phiên XNYS | Giá đóng cửa XYZ (USD) | USD/VND |
-|---|---:|---:|
-| 2026-11-02 | 100 | 25.400 |
-| 2026-11-03, 04, 05, 06, 09, 10 | 110 | 25.900 |
-| 2026-11-11, 12, 13, 16, 17, 18, 19, 20, 23, 24, 25, 27, 30 | 120 | 25.900 |
-
-Đây là đủ 20 phiên XNYS trong tháng; 26/11 nghỉ Thanksgiving, 27/11 là phiên giao dịch. Tỷ giá 25.400 ngày 02/11 và 25.900 ngày 03/11 được tái sử dụng nguyên trạng từ B1. Fixture chỉ bổ sung tỷ giá 25.900 cho 18 phiên còn lại, không sửa dữ liệu XYZ/XNYS hoặc đáp án B1. Seeder dừng nếu phát hiện dòng tỷ giá khác đã tồn tại trong khoảng cần bổ sung, thay vì ghi đè.
-
-Giao dịch ngày 02/11 trên tài sản riêng `XYZ/XNAS`:
-
-| Thứ tự | Loại | Đầu vào |
-|---:|---|---|
-| 1 | Nạp | 254.000.000 VND |
-| 2 | Đổi ngoại tệ | 254.000.000 VND → 10.000 USD, tỷ giá 25.400 |
-| 3 | Mua | 50 XYZ × 100 USD |
-
-## Giá trị kỳ vọng và đối chiếu
-
-Kỳ báo cáo `2026-11-01`–`2026-11-30`, `period_kind=month`, ngày chốt `2026-11-30`, tiền cơ sở VND. API đầu kỳ dùng `as_of=2026-11-01`, được chuẩn hóa về 30/10 và NAV bằng 0. API cuối kỳ, hiệu suất, rủi ro, benchmark, phân bổ và giao dịch nằm trong [fx3-full-month-api.json](fx3-full-month-api.json). Cả PDF hai trang và các ô số XLSX được đọc lại; 30 ô số được đối chiếu với API.
-
-| Sheet / ô XLSX | Trường, đơn vị và ngày | API đối chiếu | PDF | XLSX | Kết quả |
-|---|---|---|---:|---:|---|
-| Tổng quan B14 | NAV đầu kỳ, VND; 30/10 | `valuation(as_of=2026-11-01).nav=0` | 0 | 0 | PASS |
-| Tổng quan B15 | NAV cuối kỳ, VND; 30/11 | `valuation.nav=284900000` | 284.900.000 | 284900000 | PASS |
-| Tổng quan B16 | Tiền mặt quy đổi, VND; 30/11 | `valuation.cash_total_base=129500000` | 129.500.000 | 129500000 | PASS |
-| Tổng quan B17 | Số dư tiền mặt USD; 30/11 | `cash_by_currency[USD].amount=5000.00` | 5.000,00 | 5000 | PASS |
-| Tổng quan B18 | Giá trị vị thế, VND; 30/11 | `valuation.positions_value=155400000` | 155.400.000 | 155400000 | PASS |
-| Tổng quan B19 | Lãi/lỗ đã thực hiện lũy kế, VND; 30/11 | `valuation.realized_pnl=0` | 0 | 0 | PASS |
-| Tổng quan B20 | Lãi/lỗ đã thực hiện trong kỳ, VND | Cuối kỳ 0 trừ đầu kỳ 0 = 0 | 0,00 | 0 | PASS |
-| Tổng quan B21 | Lãi/lỗ chưa thực hiện, VND; 30/11 | `valuation.unrealized_pnl=30900000` | 30.900.000 | 30900000 | PASS |
-| Tổng quan B24 | TWR, %; 01–30/11 | `performance.twr.value=12.17`, `status=ok`, 19 quan sát lợi suất | 12,17 | 12.17 | PASS |
-| Tổng quan B25 | Dòng tiền ròng, VND; 01–30/11 | `performance.net_cash_flow_total=254000000` | 254.000.000 | 254000000 | PASS |
-| Tổng quan B30 | Sụt giảm tối đa, %; 30/11 | `risk.metrics.max_drawdown.value=0.00` | 0,00 | 0 | PASS |
-| Tổng quan B35 | Số cặp benchmark; 30/11 | `benchmark.observations=0`, `status=insufficient_data` | 0 | 0 | PASS |
-| Phân bổ theo mã B2/C2 | XYZ; VND / %; 30/11 | `allocation.symbol.items[XYZ]=155400000`, tỷ trọng `54.55` | 155400000 / 54,55 | 155400000 / 54.55 | PASS |
-| Phân bổ theo ngành B2/C2 | Technology; VND / %; 30/11 | `allocation.sector.items[Technology]=155400000`, tỷ trọng `54.55` | 155400000 / 54,55 | 155400000 / 54.55 | PASS |
-| Phân bổ theo sàn B2/C2 | XNAS; VND / %; 30/11 | `allocation.exchange.items[XNAS]=155400000`, tỷ trọng `54.55` | 155400000 / 54,55 | 155400000 / 54.55 | PASS |
-| Phân bổ theo tiền tệ B2/C2 | USD; VND / %; 30/11 | `allocation.currency.items[USD]=155400000`, tỷ trọng `54.55` | 155400000 / 54,55 | 155400000 / 54.55 | PASS |
-| Giao dịch F2/G2/H2 | Nạp; VND / phí / thuế | `transactions[0]=254000000 / 0 / 0` | 254000000 / 0 / 0 | 254000000 / 0 / 0 | PASS |
-| Giao dịch F3/G3/H3 | Đổi VND→USD; VND / phí / thuế | `transactions[1]=254000000 / 0 / 0` | 254000000 / 0 / 0 | 254000000 / 0 / 0 | PASS |
-| Giao dịch D4/E4/G4/H4 | Mua XYZ; cổ phiếu / USD trên cổ phiếu / phí / thuế | `transactions[2]=50 / 100.00 / 0.00 / 0.00`; API `amount=null` | 50 / 100,00 / 0 / 0 | 50 / 100 / 0 / 0 | PASS; ô số tiền để trống đúng API |
-
-Mỗi trong bốn sheet phân bổ có hai ô số, tổng cộng 8; giao dịch có 10 ô số; các dòng tổng quan ở trên có 12 ô số. Tổng cộng 30 ô số khớp API. Các ô không có giá trị số cũng được kiểm: volatility và Sharpe hiển thị “chưa đủ dữ liệu” đúng API (`value=null`, `status=insufficient_data`, 19 quan sát); benchmark metrics khác hiển thị không tính được đúng API (`null`, 0 cặp). Những trạng thái này không được đổi thành số 0.
-
-## Log job và SHA-256
-
-Test Playwright tạo từng báo cáo từ màn Báo cáo. Cả hai POST nhận `202`/`queued`, job sau đó `done`, UI tải tệp và SHA byte tải khớp `file_sha256` lẫn tệp lưu tại đây.
-
-| Định dạng | Job | Trạng thái | Kích thước | API SHA-256 | SHA-256 tệp đã tải | Tệp |
-|---|---|---|---:|---|---|---|
-| PDF | `73afb07f-04d3-4881-b8a9-d228fc3128bf` | `queued → done` | 50.101 bytes | `0c2a6274a5bebf42a3bcd8bf0dcce82ac448c6793ec26fd547c92294f25463b7` | `0c2a6274a5bebf42a3bcd8bf0dcce82ac448c6793ec26fd547c92294f25463b7` | [fx3-full-month-pdf.pdf](fx3-full-month-pdf.pdf) |
-| XLSX | `70bebe42-b8c1-4182-949a-9b6fd68cd315` | `queued → done` | 9.000 bytes | `7d8cba582419d6d906774b9bd7a3c5d089a4984db790088bf60ae412c18ba406` | `7d8cba582419d6d906774b9bd7a3c5d089a4984db790088bf60ae412c18ba406` | [fx3-full-month-xlsx.xlsx](fx3-full-month-xlsx.xlsx) |
-
-Log Playwright trên stack HTTPS stub, sau khi seeder được siết để từ chối ghi đè giá XYZ/XNAS đã có: `FX-3 · báo cáo tháng đủ dữ liệu PDF/XLSX đối chiếu API và SHA qua UI` — **PASS 1/1**; `FX-3 · báo cáo tháng PDF/XLSX nhận job, hoàn tất và SHA khớp tệp tải qua UI` (ca thiếu dữ liệu gốc) — **PASS 1/1**; `npm run test:e2e:typecheck` — **PASS**. Ca FX-3 gốc sau cleanup vẫn trả `missing_fx` và cho báo cáo hiện thiếu dữ liệu. Ca đủ dữ liệu tự xác nhận sau cleanup: XYZ/XNYS giữ 8 giá; FX USD/VND chỉ còn hai dòng B1 02/11=25.400 và 03/11=25.900; không còn giá XYZ/XNAS của lượt test. PDF đã render và kiểm tra bằng mắt ở 150 dpi: đủ hai trang, chữ/bảng rõ, không có phần bị cắt hoặc chồng.
-
-## Giới hạn còn mở
-
-Ở báo cáo full-coverage, metadata `Nguồn giá=fixture` và `Dữ liệu mô phỏng=Có` khớp API. Cổng metadata vẫn **BLOCKED** vì ca FX-3 thiếu dữ liệu gốc tại [fx3-month-api.json](fx3-month-api.json) có valuation cuối kỳ `missing_fx`/`price_source=null`/`is_simulated=false`, trong khi hiệu suất tháng dùng `fixture`/`true`, và PDF/XLSX gốc hiện “không có”/“Không”. Quy tắc nguồn tổng hợp cần Leader/DO TV2 chốt; không đổi backend trong nhánh TV1.
+Playwright dùng một worker; worker báo cáo thật chạy theo job ID của từng POST. Không ghi thông tin đăng nhập, cookie hoặc CSRF vào tệp bằng chứng. Tám ca B4 cuối cùng PASS; chi tiết phân biệt API thật/phản hồi kiểm soát tại [final-run-log.md](final-run-log.md).

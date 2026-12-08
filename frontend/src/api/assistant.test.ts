@@ -1,9 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createAssistantSummary, getAssistantNews, getAssistantUsage, sendAssistantFeedback, updateAssistantSettings } from "./assistant";
+import { createAssistantSummary, getAssistantNews, getAssistantSettings, getAssistantUsage, sendAssistantFeedback, updateAssistantSettings } from "./assistant";
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("API trợ lý AI", () => {
+  it("đọc lựa chọn trợ lý đã lưu của tài khoản hiện tại bằng GET", async () => {
+    const signal = new AbortController().signal;
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ assistant_enabled: true, assistant_enabled_at: "2026-12-08T01:00:00Z" })));
+    const result = await getAssistantSettings(signal);
+    const [url, options] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit];
+
+    expect(url).toBe("/api/v1/profile");
+    expect(options.method).toBe("GET");
+    expect(new Headers(options.headers).has("X-CSRF-Token")).toBe(false);
+    expect(options.signal).toBe(signal);
+    expect(result).toEqual({ assistant_enabled: true, assistant_enabled_at: "2026-12-08T01:00:00Z" });
+  });
+
   it("lưu lựa chọn trợ lý bằng PATCH với CSRF và trả trạng thái server", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ assistant_enabled: true, assistant_enabled_at: "2026-12-08T01:00:00Z" })));
     const result = await updateAssistantSettings(true, "csrf-2");

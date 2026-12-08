@@ -1,5 +1,5 @@
 {
-  "portfolioId": "75002c45-1d26-4dd5-9e1f-17bb0f54cb4c",
+  "portfolioId": "75cb8608-4c64-4bab-ae7b-a8dede46c6ef",
   "period": {
     "period_kind": "month",
     "period_start": "2026-11-01",
@@ -17,7 +17,7 @@
     "is_simulated": true
   },
   "opening": {
-    "portfolio_id": "75002c45-1d26-4dd5-9e1f-17bb0f54cb4c",
+    "portfolio_id": "75cb8608-4c64-4bab-ae7b-a8dede46c6ef",
     "currency": "VND",
     "base_currency": "VND",
     "as_of": "2026-10-30",
@@ -44,7 +44,7 @@
     "carry_forward": []
   },
   "monthEnd": {
-    "portfolio_id": "75002c45-1d26-4dd5-9e1f-17bb0f54cb4c",
+    "portfolio_id": "75cb8608-4c64-4bab-ae7b-a8dede46c6ef",
     "currency": "VND",
     "base_currency": "VND",
     "as_of": "2026-11-30",
@@ -89,7 +89,7 @@
     "carry_forward": []
   },
   "performance": {
-    "portfolio_id": "75002c45-1d26-4dd5-9e1f-17bb0f54cb4c",
+    "portfolio_id": "75cb8608-4c64-4bab-ae7b-a8dede46c6ef",
     "currency": "VND",
     "base_currency": "VND",
     "as_of": "2026-11-30",
@@ -244,7 +244,7 @@
     "carry_forward": []
   },
   "risk": {
-    "portfolio_id": "75002c45-1d26-4dd5-9e1f-17bb0f54cb4c",
+    "portfolio_id": "75cb8608-4c64-4bab-ae7b-a8dede46c6ef",
     "as_of": "2026-11-30",
     "period": {
       "type": "1M",
@@ -396,7 +396,7 @@
   },
   "allocations": {
     "symbol": {
-      "portfolio_id": "75002c45-1d26-4dd5-9e1f-17bb0f54cb4c",
+      "portfolio_id": "75cb8608-4c64-4bab-ae7b-a8dede46c6ef",
       "currency": "VND",
       "base_currency": "VND",
       "as_of": "2026-11-30",
@@ -429,7 +429,7 @@
       "missing_fx": []
     },
     "sector": {
-      "portfolio_id": "75002c45-1d26-4dd5-9e1f-17bb0f54cb4c",
+      "portfolio_id": "75cb8608-4c64-4bab-ae7b-a8dede46c6ef",
       "currency": "VND",
       "base_currency": "VND",
       "as_of": "2026-11-30",
@@ -462,7 +462,7 @@
       "missing_fx": []
     },
     "exchange": {
-      "portfolio_id": "75002c45-1d26-4dd5-9e1f-17bb0f54cb4c",
+      "portfolio_id": "75cb8608-4c64-4bab-ae7b-a8dede46c6ef",
       "currency": "VND",
       "base_currency": "VND",
       "as_of": "2026-11-30",
@@ -495,7 +495,7 @@
       "missing_fx": []
     },
     "currency": {
-      "portfolio_id": "75002c45-1d26-4dd5-9e1f-17bb0f54cb4c",
+      "portfolio_id": "75cb8608-4c64-4bab-ae7b-a8dede46c6ef",
       "currency": "VND",
       "base_currency": "VND",
       "as_of": "2026-11-30",
@@ -529,7 +529,7 @@
     }
   },
   "benchmark": {
-    "portfolio_id": "75002c45-1d26-4dd5-9e1f-17bb0f54cb4c",
+    "portfolio_id": "75cb8608-4c64-4bab-ae7b-a8dede46c6ef",
     "benchmark": "VNINDEX",
     "as_of": "2026-11-30",
     "period": {
@@ -568,7 +568,7 @@
     "offset": 0,
     "items": [
       {
-        "id": "2059c471-fd3a-4aec-b16e-d36e542b0d6e",
+        "id": "be98f5bd-c139-426b-a6a6-0aff3bdffdb3",
         "sequence": 1,
         "trade_date": "2026-11-02",
         "type": "deposit",
@@ -585,10 +585,10 @@
         "fx_to": null,
         "fx_to_amount": null,
         "note": null,
-        "created_at": "2026-12-08T09:07:14Z"
+        "created_at": "2026-12-08T15:42:06Z"
       },
       {
-        "id": "b5beb592-6a07-4ee7-8b16-596df9e0c5fc",
+        "id": "59c59670-2069-48c1-9d03-c3d275904cde",
         "sequence": 2,
         "trade_date": "2026-11-02",
         "type": "fx_exchange",
@@ -605,10 +605,10 @@
         "fx_to": "USD",
         "fx_to_amount": "10000.00",
         "note": null,
-        "created_at": "2026-12-08T09:07:14Z"
+        "created_at": "2026-12-08T15:42:06Z"
       },
       {
-        "id": "1ace5940-c8ea-4da1-b361-456c940892d9",
+        "id": "7279bdc0-88b6-4fb7-a269-991c2ee9cd2d",
         "sequence": 3,
         "trade_date": "2026-11-02",
         "type": "buy",
@@ -625,49 +625,49 @@
         "fx_to": null,
         "fx_to_amount": null,
         "note": null,
-        "created_at": "2026-12-08T09:07:14Z"
+        "created_at": "2026-12-08T15:42:06Z"
       }
     ]
   },
   "reports": {
     "pdf": {
       "job": {
-        "id": "73afb07f-04d3-4881-b8a9-d228fc3128bf",
-        "portfolio_id": "75002c45-1d26-4dd5-9e1f-17bb0f54cb4c",
+        "id": "d095576d-07e4-44bb-99ea-74a22d7d2292",
+        "portfolio_id": "75cb8608-4c64-4bab-ae7b-a8dede46c6ef",
         "period_kind": "month",
         "period_start": "2026-11-01",
         "period_end": "2026-11-30",
         "format": "pdf",
         "status": "done",
-        "created_at": "2026-12-08T09:07:15.027897Z",
-        "finished_at": "2026-12-08T09:07:20.670918Z",
-        "file_sha256": "0c2a6274a5bebf42a3bcd8bf0dcce82ac448c6793ec26fd547c92294f25463b7",
-        "file_size": 50101,
+        "created_at": "2026-12-08T15:42:07.391877Z",
+        "finished_at": "2026-12-08T15:42:16.159295Z",
+        "file_sha256": "ad6b8a505867fe739052503241edbf2aacc35641c67eed27a6c4575537e427e6",
+        "file_size": 50102,
         "error_code": null,
         "iprm_version": "2.0.0"
       },
-      "sha256": "0c2a6274a5bebf42a3bcd8bf0dcce82ac448c6793ec26fd547c92294f25463b7",
-      "byteLength": 50101,
+      "sha256": "ad6b8a505867fe739052503241edbf2aacc35641c67eed27a6c4575537e427e6",
+      "byteLength": 50102,
       "initialStatus": "queued"
     },
     "xlsx": {
       "job": {
-        "id": "70bebe42-b8c1-4182-949a-9b6fd68cd315",
-        "portfolio_id": "75002c45-1d26-4dd5-9e1f-17bb0f54cb4c",
+        "id": "55314342-e703-4029-8bb9-464e6beffc24",
+        "portfolio_id": "75cb8608-4c64-4bab-ae7b-a8dede46c6ef",
         "period_kind": "month",
         "period_start": "2026-11-01",
         "period_end": "2026-11-30",
         "format": "xlsx",
         "status": "done",
-        "created_at": "2026-12-08T09:07:23.926257Z",
-        "finished_at": "2026-12-08T09:07:28.633161Z",
-        "file_sha256": "7d8cba582419d6d906774b9bd7a3c5d089a4984db790088bf60ae412c18ba406",
-        "file_size": 9000,
+        "created_at": "2026-12-08T15:42:19.301615Z",
+        "finished_at": "2026-12-08T15:42:27.334334Z",
+        "file_sha256": "f80093ac57004a9fc4dc6a31a5c19d6bec8bb79faa0a20a72ed88ac46328fbdc",
+        "file_size": 9001,
         "error_code": null,
         "iprm_version": "2.0.0"
       },
-      "sha256": "7d8cba582419d6d906774b9bd7a3c5d089a4984db790088bf60ae412c18ba406",
-      "byteLength": 9000,
+      "sha256": "f80093ac57004a9fc4dc6a31a5c19d6bec8bb79faa0a20a72ed88ac46328fbdc",
+      "byteLength": 9001,
       "initialStatus": "queued"
     }
   }

@@ -16,12 +16,13 @@ import { AssistantConsentCard } from "../profile/AssistantConsentCard";
 
 export interface ProfilePageProps {
   csrfToken: string | null;
+  userId: string | null;
 }
 
 const loadApi = { load: () => getRiskProfile() };
 
 /** Trang Hồ sơ rủi ro (L5). Tải hồ sơ, sửa bản nháp, lưu qua PUT rồi tải lại từ máy chủ. */
-export function ProfilePage({ csrfToken }: ProfilePageProps) {
+export function ProfilePage({ csrfToken, userId }: ProfilePageProps) {
   const [draft, setDraft] = useState<RiskDraft>(EMPTY_DRAFT);
   const [profile, setProfile] = useState<RiskProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -116,7 +117,7 @@ export function ProfilePage({ csrfToken }: ProfilePageProps) {
       onSubmit={onSubmit}
       onRetryLoad={() => setAttempt((value) => value + 1)}
     />
-    <AssistantConsentCard csrfToken={csrfToken} />
+    <AssistantConsentCard key={userId ?? "anonymous"} csrfToken={csrfToken} />
     </div>
   );
 }
