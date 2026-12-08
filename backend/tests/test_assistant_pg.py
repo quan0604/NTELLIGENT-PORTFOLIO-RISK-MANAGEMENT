@@ -113,6 +113,32 @@ def test_profile_patch_requires_auth_and_csrf_and_sets_timestamp(
     assert off.json() == {"assistant_enabled": False, "assistant_enabled_at": None}
 
 
+def test_profile_get_reads_saved_settings_for_current_account(
+    new_client: Callable[..., TestClient], owner: tuple[TestClient, str]
+) -> None:
+    client_a, token_a = owner
+    client_b = new_client()
+    register_and_login(client_b, "assistant-profile-b@example.com", PASSWORD_A)
+    default = {"assistant_enabled": False, "assistant_enabled_at": None}
+
+    assert new_client().get(PROFILE).status_code == 401
+    for client in (client_a, client_b):
+        response = client.get(PROFILE)
+        assert response.status_code == 200
+        assert response.json() == default
+
+    enabled = _enable(client_a, token_a, True)
+    assert enabled.status_code == 200
+    assert enabled.json()["assistant_enabled_at"] is not None
+    assert client_a.get(PROFILE).json() == enabled.json()
+    assert client_b.get(PROFILE).json() == default
+
+    disabled = _enable(client_a, token_a, False)
+    assert disabled.status_code == 200
+    assert client_a.get(PROFILE).json() == disabled.json() == default
+    assert client_b.get(PROFILE).json() == default
+
+
 def test_profile_patch_rejects_unknown_or_wrong_type_fields(owner: tuple[TestClient, str]) -> None:
     client, token = owner
     assert client.patch(PROFILE, json={"assistant_enabled": "yes"}, headers=csrf_headers(token)).status_code == 422
