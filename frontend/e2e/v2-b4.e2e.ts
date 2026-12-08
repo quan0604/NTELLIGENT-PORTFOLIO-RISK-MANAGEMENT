@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { psql, stackConfig } from "./v2-b3-stack";
@@ -57,6 +57,21 @@ function provisionB4(): void {
     ["compose", "-p", config.project, "-f", config.composeFile, "exec", "-T", "backend", "python", "-"],
     { cwd: config.repoRoot, input: script, encoding: "utf8", timeout: 120_000 },
   );
+}
+
+function provisionB4Fx3Full(cleanup = false): void {
+  const config = stackConfig();
+  if (!config) throw new Error("Cần IPRM_E2E_PROVISION_VIA=host và một project Docker cô lập cho B4.");
+  const script = readFileSync(resolve(config.repoRoot, "frontend", "e2e", "provision-b4-fx3-full.py"));
+  const args = ["compose", "-p", config.project, "-f", config.composeFile, "exec", "-T"];
+  if (cleanup) args.push("-e", "B4_FX3_FULL_CLEANUP=1");
+  args.push("backend", "python", "-");
+  execFileSync("docker", args, {
+    cwd: config.repoRoot,
+    input: script,
+    encoding: "utf8",
+    timeout: 120_000,
+  });
 }
 
 function runB4WorkerOnce(job: string): void {
@@ -121,15 +136,15 @@ async function createVndPortfolio(page: Page, prefix: string): Promise<string> {
   return decodeURIComponent(id!);
 }
 
-async function createFx3Ledger(page: Page, portfolioId: string): Promise<void> {
+async function createFx3Ledger(page: Page, portfolioId: string, exchange: "XNYS" | "XNAS" = "XNYS"): Promise<void> {
   const session = await page.request.get("/api/v1/auth/me");
   expect(session.ok()).toBe(true);
   const me = await session.json() as { csrf_token: string };
   const assetsReply = await page.request.get("/api/v1/assets?q=XYZ");
   expect(assetsReply.ok()).toBe(true);
   const assets = await assetsReply.json() as { items: Array<{ id: string; symbol: string; exchange: string }> };
-  const xyz = assets.items.find((item) => item.symbol === "XYZ" && item.exchange === "XNYS");
-  expect(xyz, "fixture FX-3 yêu cầu XYZ trên XNYS").toBeTruthy();
+  const xyz = assets.items.find((item) => item.symbol === "XYZ" && item.exchange === exchange);
+  expect(xyz, `fixture FX-3 yêu cầu XYZ trên ${exchange}`).toBeTruthy();
 
   const headers = { "X-CSRF-Token": me.csrf_token, Origin: origin };
   const path = `/api/v1/portfolios/${portfolioId}/transactions`;
@@ -143,7 +158,12 @@ async function createFx3Ledger(page: Page, portfolioId: string): Promise<void> {
   }
 }
 
-async function createAndDownloadMonthReport(page: Page, portfolioId: string, format: "pdf" | "xlsx") {
+async function createAndDownloadMonthReport(
+  page: Page,
+  portfolioId: string,
+  format: "pdf" | "xlsx",
+  evidencePrefix?: string,
+) {
   await page.goto(`/#/bao-cao?p=${encodeURIComponent(portfolioId)}`);
   await expect(page.getByRole("heading", { name: "Báo cáo", exact: true })).toBeVisible({ timeout: 20_000 });
   await page.locator("form.v2-report-form input[type=month]").fill("2026-11");
@@ -198,12 +218,178 @@ async function createAndDownloadMonthReport(page: Page, portfolioId: string, for
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   expect(sha256).toBe(job.file_sha256);
   expect(bytes.length).toBe(job.file_size);
+  if (evidencePrefix) {
+    const config = stackConfig();
+    if (!config) throw new Error("Thiếu stack fixture để lưu tệp báo cáo làm bằng chứng.");
+    const evidenceDir = resolve(config.repoRoot, "docs", "tv1", "b4-evidence");
+    mkdirSync(evidenceDir, { recursive: true });
+    writeFileSync(resolve(evidenceDir, `${evidencePrefix}-${format}.${format}`), bytes);
+  }
   await test.info().attach(`FX3-month-${format}`, {
     body: bytes,
     contentType: format === "pdf" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });
   return { job, sha256, byteLength: bytes.length, initialStatus: initial.status };
 }
+
+test("FX-3 · báo cáo tháng đủ dữ liệu PDF/XLSX đối chiếu API và SHA qua UI", async ({ page }) => {
+  provisionB4Fx3Full();
+  try {
+    const fixtureConfig = stackConfig();
+    if (!fixtureConfig) throw new Error("Thiếu stack fixture để kiểm số dòng giá và FX.");
+    const fixtureCounts = psql(fixtureConfig, `SELECT
+      (SELECT count(*) FROM price_history p JOIN assets a ON a.id=p.asset_id
+       WHERE a.symbol='XYZ' AND a.exchange='XNAS' AND p.session_date BETWEEN '2026-11-01' AND '2026-11-30'
+       AND p.source='fixture' AND p.is_simulated IS TRUE)
+      || '|' ||
+      (SELECT count(*) FROM fx_rates f WHERE f.base='USD' AND f.quote='VND'
+       AND f.rate_date BETWEEN '2026-11-01' AND '2026-11-30' AND f.source='fixture' AND f.is_simulated IS TRUE)`);
+    expect(fixtureCounts, "fixture phải có giá và FX trên đủ 20 phiên").toEqual(["20|20"]);
+    const b1Rates = psql(fixtureConfig, `SELECT string_agg(to_char(rate_date,'YYYY-MM-DD') || '=' || rate::numeric(12,0)::text, ',' ORDER BY rate_date)
+      FROM fx_rates WHERE base='USD' AND quote='VND' AND rate_date IN ('2026-11-02','2026-11-03')`);
+    expect(b1Rates, "giữ nguyên hai tỷ giá dùng chung của B1").toEqual(["2026-11-02=25400,2026-11-03=25900"]);
+
+    await newV2Investor(page);
+    const portfolioId = await createVndPortfolio(page, "B4 FX3 full");
+    await createFx3Ledger(page, portfolioId, "XNAS");
+
+    const openingReply = await page.request.get(`/api/v1/portfolios/${portfolioId}/valuation?as_of=2026-11-01`);
+    expect(openingReply.ok()).toBe(true);
+    const opening = await openingReply.json() as Record<string, unknown>;
+    expect(opening).toMatchObject({ as_of: "2026-10-30", base_currency: "VND", nav: "0" });
+
+    const monthEndReply = await page.request.get(`/api/v1/portfolios/${portfolioId}/valuation?as_of=2026-11-30`);
+    expect(monthEndReply.ok()).toBe(true);
+    const monthEnd = await monthEndReply.json() as Record<string, unknown>;
+    expect(monthEnd).toMatchObject({
+      as_of: "2026-11-30",
+      base_currency: "VND",
+      data_status: "ok",
+      nav: "284900000",
+      cash_total_base: "129500000",
+      cash_by_currency: [{ currency: "USD", amount: "5000.00", amount_base: "129500000" }],
+      positions_value: "155400000",
+      realized_pnl: "0",
+      unrealized_pnl: "30900000",
+      unrealized_price_gain_base: "25900000",
+      unrealized_fx_gain_base: "2500000",
+      cash_fx_gain_base: "2500000",
+    });
+
+    const performanceReply = await page.request.get(`/api/v1/portfolios/${portfolioId}/performance?as_of=2026-11-30&period=1M`);
+    expect(performanceReply.ok()).toBe(true);
+    const performance = await performanceReply.json() as Record<string, unknown>;
+    expect(performance).toMatchObject({
+      data_status: "ok",
+      twr: { value: "12.17", unit: "percent", status: "ok", observations: 19 },
+      net_cash_flow_total: "254000000",
+    });
+
+    const riskReply = await page.request.get(`/api/v1/portfolios/${portfolioId}/risk?as_of=2026-11-30&period=1M`);
+    expect(riskReply.ok()).toBe(true);
+    const risk = await riskReply.json() as Record<string, unknown>;
+    expect(risk).toMatchObject({
+      data_status: "ok",
+      metrics: {
+        volatility: { value: null, status: "insufficient_data", observations: 19 },
+        sharpe: { value: null, status: "insufficient_data", observations: 19 },
+        max_drawdown: { value: "0.00", status: "ok", observations: 20 },
+      },
+    });
+
+    const allocationReplies = await Promise.all(
+      ["symbol", "sector", "exchange", "currency"].map(async (dimension) => {
+        const response = await page.request.get(`/api/v1/portfolios/${portfolioId}/allocation?dimension=${dimension}&as_of=2026-11-30`);
+        expect(response.ok(), `allocation ${dimension}`).toBe(true);
+        return [dimension, await response.json()] as const;
+      }),
+    );
+    const allocations = Object.fromEntries(allocationReplies);
+    const allocationLabels: Record<string, string> = {
+      symbol: "XYZ",
+      sector: "Technology",
+      exchange: "XNAS",
+      currency: "USD",
+    };
+    for (const [dimension, label] of Object.entries(allocationLabels)) {
+      expect(allocations[dimension]).toMatchObject({
+        nav: "284900000",
+        items: [{ label, value: "155400000", weight: { value: "54.55", unit: "percent" } }],
+        cash: { value: "129500000", weight: { value: "45.45", unit: "percent" } },
+      });
+    }
+
+    const benchmarkReply = await page.request.get(`/api/v1/portfolios/${portfolioId}/benchmark?code=VNINDEX&period=1M&as_of=2026-11-30`);
+    expect(benchmarkReply.ok()).toBe(true);
+    const benchmark = await benchmarkReply.json() as Record<string, unknown>;
+    expect(benchmark).toMatchObject({ benchmark: "VNINDEX", as_of: "2026-11-30", status: "insufficient_data", observations: 0 });
+
+    const transactionsReply = await page.request.get(`/api/v1/portfolios/${portfolioId}/transactions?limit=500`);
+    expect(transactionsReply.ok()).toBe(true);
+    const transactions = await transactionsReply.json() as {
+      items: Array<{
+        trade_date: string;
+        type: string;
+        symbol: string | null;
+        quantity: string | null;
+        price: string | null;
+        amount: string | null;
+        fee: string;
+        tax: string;
+        fx_rate: string | null;
+        fx_to: string | null;
+        fx_to_amount: string | null;
+      }>;
+    };
+    expect(transactions.items.map(({ trade_date, type, symbol, quantity, price, amount, fee, tax, fx_rate, fx_to, fx_to_amount }) => ({
+      trade_date, type, symbol, quantity, price, amount, fee, tax, fx_rate, fx_to, fx_to_amount,
+    }))).toEqual([
+      { trade_date: "2026-11-02", type: "deposit", symbol: null, quantity: null, price: null, amount: "254000000", fee: "0", tax: "0", fx_rate: null, fx_to: null, fx_to_amount: null },
+      { trade_date: "2026-11-02", type: "fx_exchange", symbol: null, quantity: null, price: null, amount: "254000000", fee: "0", tax: "0", fx_rate: "25400.00000000", fx_to: "USD", fx_to_amount: "10000.00" },
+      { trade_date: "2026-11-02", type: "buy", symbol: "XYZ", quantity: "50", price: "100.00", amount: null, fee: "0.00", tax: "0.00", fx_rate: null, fx_to: null, fx_to_amount: null },
+    ]);
+
+    const pdf = await createAndDownloadMonthReport(page, portfolioId, "pdf", "fx3-full-month");
+    const xlsx = await createAndDownloadMonthReport(page, portfolioId, "xlsx", "fx3-full-month");
+    expect(pdf.initialStatus).toBe("queued");
+    expect(xlsx.initialStatus).toBe("queued");
+
+    const evidence = {
+      portfolioId,
+      period: { period_kind: "month", period_start: "2026-11-01", period_end: "2026-11-30", as_of: "2026-11-30", base_currency: "VND" },
+      fixture: { symbol: "XYZ", exchange: "XNAS", session_count: 20, price_count: 20, fx_count: 20, source: "fixture", is_simulated: true },
+      opening,
+      monthEnd,
+      performance,
+      risk,
+      allocations,
+      benchmark,
+      transactions,
+      reports: { pdf, xlsx },
+    };
+    const config = stackConfig();
+    if (!config) throw new Error("Thiếu stack fixture để lưu snapshot API.");
+    const evidenceDir = resolve(config.repoRoot, "docs", "tv1", "b4-evidence");
+    mkdirSync(evidenceDir, { recursive: true });
+    const evidenceJson = JSON.stringify(evidence, null, 2);
+    writeFileSync(resolve(evidenceDir, "fx3-full-month-api.json"), evidenceJson);
+    test.info().annotations.push({ type: "FX-3 full", description: evidenceJson });
+    await test.info().attach("fx3-full-month-api.json", { body: evidenceJson, contentType: "application/json" });
+  } finally {
+    provisionB4Fx3Full(true);
+    const fixtureConfig = stackConfig();
+    if (!fixtureConfig) throw new Error("Thiếu stack fixture để xác nhận đã dọn dữ liệu FX-3 full.");
+    const cleanupCounts = psql(fixtureConfig, `SELECT
+      (SELECT count(*) FROM price_history p JOIN assets a ON a.id=p.asset_id
+       WHERE a.symbol='XYZ' AND a.exchange='XNAS' AND p.session_date BETWEEN '2026-11-01' AND '2026-11-30')
+      || '|' ||
+      (SELECT count(*) FROM price_history p JOIN assets a ON a.id=p.asset_id
+       WHERE a.symbol='XYZ' AND a.exchange='XNYS' AND p.session_date BETWEEN '2026-11-01' AND '2026-11-30')
+      || '|' ||
+      (SELECT count(*) FROM fx_rates f WHERE f.base='USD' AND f.quote='VND' AND f.rate_date BETWEEN '2026-11-01' AND '2026-11-30')`);
+    expect(cleanupCounts, "cleanup phải giữ nguyên ca gốc và B1").toEqual(["0|8|2"]);
+  }
+});
 
 test("FX-3 · báo cáo tháng PDF/XLSX nhận job, hoàn tất và SHA khớp tệp tải qua UI", async ({ page }) => {
   await newV2Investor(page);
