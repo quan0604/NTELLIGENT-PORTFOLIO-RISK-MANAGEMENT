@@ -7,8 +7,8 @@
 | Mục | Giá trị |
 |---|---|
 | Nền `origin/main` | `f0fc70e9972fc8955db34ed23c06124f2649a79d` (đã có B2/T30) |
-| Head mã kiểm thử | `aa635f42894c5768f67f326274c8b1b323900bd4` |
-| Tree | `34076df8b252dd112a89d8bf0ee1adab3182b61a` |
+| Head mã kiểm thử | `266613b0e6bcf74a1b6ebe3b712a18d9cd14788f` |
+| Tree | `50f0ac7ae7ddf244eaa51bce722ab7660e91e624` |
 | Nhánh / PR | `tv1/g-ui4-giay-canh-bao` · #84 |
 | CI head kế thừa `8580715` | Run [47848416563](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/47848416563): 6/6 job success, gồm FX-0 67/67 |
 
@@ -70,10 +70,11 @@ Fixture `fx7_alerts.json`, đáp án `answers_v2.json` (`cases.FX-7`). 15 quy t�
 | Thông báo | `/notifications`: 9 chưa đọc | Chuông “9 chưa đọc”, mở thấy 9 mục; đánh dấu 1 → **8**; tải lại vẫn 8 |
 | Chạy lại ba phiên | Không thêm sự kiện/thông báo | Số chưa đọc giữ 8 |
 
-### Endpoint admin (ngày backend hiện tại)
+### Endpoint admin (theo phiên đánh giá thực tế của backend)
 
-- `POST /admin/alerts/evaluate` bằng tài khoản admin → **202**; `as_of=2026-12-07`; tài khoản D (2 quy tắc `price_change` ngưỡng 1 trên ABC, giá 04/12=10.000 → 07/12=10.200, +2,00%) nhận **2** thông báo.
-- UI D: chuông “2 chưa đọc”; đánh dấu 1 → “1 chưa đọc”; `/notifications` `unread_count=1`.
+- Endpoint lấy ngày theo múi giờ XSTC rồi chọn phiên gần nhất không sau ngày đó. Spec lấy **cặp phiên từ `trading_calendars`** (xử lý cuối tuần/nghỉ), không dùng ngày cố định và không dựa vào đồng hồ máy chạy Playwright.
+- Lượt xanh trên stack sạch: phiên đánh giá **2026-12-08**, phiên liền trước **2026-12-07**; nạp ABC/XSTC **10.000** (12-07) và **10.200** (12-08). `POST /admin/alerts/evaluate` → **202**, `as_of=2026-12-08`, `fired=2`; A nhận **2** thông báo, đánh dấu 1 → còn **1** chưa đọc.
+- F-B3-1 (đỏ → xanh): với giá cố định 04/12 và 07/12, ngày 08/12 phiên đánh giá là 08/12 (không có giá) nên phản hồi `fired=0` — ca đỏ. Bản sửa nạp đúng cặp phiên, ca xanh 2/2. Ca cũng tự kiểm chọn phiên cho ngày không giao dịch: ngày ngay sau phiên trước một khoảng cuối tuần/nghỉ phải chọn về đúng phiên trước khoảng trống đó.
 
 ### Đổi tài khoản A → B với phản hồi tới muộn
 
@@ -85,11 +86,12 @@ A có 1 chưa đọc; giữ phản hồi GET `/notifications` **thật** của A
 |---|---|---|
 | v1 `access` / `portfolio` / `risk` | **2/2 · 4/4 · 8/8 = 14/14 PASS** | Stack v1 head, T17 `2026-10-23` |
 | v2 hồi quy (32) | **32/32 PASS** | B1 FX 4, B1 đa tiền 3, giữ lựa chọn 5, giao dịch L4 4, rủi ro L5 8, sao kê B2 5, truy cập L6 3 |
-| B3 (5 ca) | **5/5 PASS** | `v2-b3-bell-mock` (mock UI) 1, `v2-b3-fx6` 1, `v2-b3-fx7` 2, `v2-b3-paper` 1 |
+| B3 (5 ca) | **5/5 PASS** | `v2-b3-bell-mock` (mock UI) 1, `v2-b3-fx6` 1, `v2-b3-fx7` **2/2 sau sửa F-B3-1**, `v2-b3-paper` 1 |
 | SKIP | 0 | Hai spec FX-6/FX-7 tự skip nếu thiếu biến stack (theo thiết kế) |
 
 - Giới hạn đăng nhập Nginx 5r/m burst 5 theo IP: chạy theo lô, cách 55–60 giây. Một lượt gộp 5 ca B3 từng gặp 429 ở bước đăng nhập; chạy lại theo hai lô thì đạt. Không còn ca đỏ ở lượt cuối.
 - `playwright test --list`: v1 **14**, v2 **37** (32 hồi quy + 5 B3).
+- Bằng chứng F-B3-1 trên máy chạy: `C:/tmp/b3/fx7-red.log` (đỏ, `fired=0` ngày 08/12), `C:/tmp/b3/fx7-green-clean.log` (xanh 2/2 trên stack sạch), `C:/tmp/b3/b3-specs-fix.log` (B3 5/5). `npm run test:e2e:typecheck` sau sửa: mã thoát 0.
 
 ### Cổng frontend
 
