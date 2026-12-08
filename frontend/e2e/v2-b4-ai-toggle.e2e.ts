@@ -1,0 +1,176 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { expect, test, type Page } from "@playwright/test";
+import { seed } from "./fixtures";
+
+/**
+ * B4 · kịch bản 13 của T37: trạng thái bật/tắt trợ lý AI thuộc từng tài khoản.
+ * A bật rồi tải lại (tóm tắt chạy được), tắt rồi tải lại (bị chặn), sau đó B đăng nhập
+ * ở phiên riêng và chỉ thấy trạng thái của B. Trạng thái đã lưu đối chiếu thêm qua GET /profile.
+ *
+ * Chỉ chạy trên stack HTTPS v2 với IPRM_AI_PROVIDER=stub và IPRM_E2E_V2=on.
+ */
+
+const origin = new URL(process.env.IPRM_E2E_BASE_URL ?? "https://localhost:8443").origin;
+const DISABLED_TEXT = "Trợ lý AI đang tắt.";
+
+async function fillSecret(page: Page, selector: string, value: string): Promise<void> {
+  await page.locator(selector).evaluate((element, secret) => {
+    const input = element as HTMLInputElement;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    if (!setter) throw new Error("Không tìm thấy setter cho ô mật khẩu.");
+    setter.call(input, secret);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }, value);
+}
+
+/** Đăng ký rồi đăng nhập bằng form v2 thật; trả email để đối chiếu nếu cần. */
+async function registerAndSignIn(page: Page): Promise<{ email: string; password: string }> {
+  const account = { email: `t37-${randomUUID()}@example.com`, password: `Aa7!${randomBytes(18).toString("hex")}` };
+  await page.goto("/");
+  await page.getByRole("button", { name: "Đăng ký", exact: true }).click();
+  await page.getByLabel("Email", { exact: true }).fill(account.email);
+  await fillSecret(page, "#v2-auth-password", account.password);
+  await fillSecret(page, "#v2-auth-confirmation", account.password);
+  await page.getByRole("button", { name: "Tạo tài khoản", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Tạo tài khoản thành công." })).toBeVisible();
+  await fillSecret(page, "#v2-auth-password", account.password);
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await expect(page.getByRole("navigation", { name: "Điều hướng chính" })).toBeVisible({ timeout: 20_000 });
+  return account;
+}
+
+interface AssistantSettings {
+  assistant_enabled: boolean;
+  assistant_enabled_at: string | null;
+}
+
+async function savedSettings(page: Page): Promise<AssistantSettings> {
+  const reply = await page.request.get("/api/v1/profile");
+  expect(reply.status(), "GET /profile đọc trạng thái đã lưu").toBe(200);
+  return await reply.json() as AssistantSettings;
+}
+
+async function csrfToken(page: Page): Promise<string> {
+  const reply = await page.request.get("/api/v1/auth/me");
+  expect(reply.ok()).toBe(true);
+  return ((await reply.json()) as { csrf_token: string }).csrf_token;
+}
+
+/** Danh mục USD có sổ tối thiểu theo fixture seed để tóm tắt AI (stub) có dữ kiện. */
+async function createSeededPortfolio(page: Page, name: string): Promise<string> {
+  const csrf = await csrfToken(page);
+  const created = await page.request.post("/api/v1/portfolios", {
+    headers: { "X-CSRF-Token": csrf, "Idempotency-Key": randomUUID(), Origin: origin },
+    data: { name, base_currency: "USD" },
+  });
+  expect(created.status(), `tạo danh mục: ${await created.text()}`).toBe(201);
+  const portfolioId = ((await created.json()) as { id: string }).id;
+  for (const trade of [
+    { type: "deposit", trade_date: seed.depositDate, amount: seed.deposit },
+    {
+      type: "buy", trade_date: seed.buyDate, symbol: seed.symbol,
+      quantity: seed.buyQuantity, price: seed.buyPrice, fee: seed.buyFee,
+    },
+  ]) {
+    const reply = await page.request.post(`/api/v1/portfolios/${portfolioId}/transactions`, {
+      headers: { "X-CSRF-Token": await csrfToken(page), "Idempotency-Key": randomUUID(), Origin: origin },
+      data: trade,
+    });
+    expect(reply.status(), `ghi ${trade.type}: ${await reply.text()}`).toBe(201);
+  }
+  return portfolioId;
+}
+
+/** Mở Danh mục và đặt ngày chốt để thẻ Tóm tắt AI sẵn sàng gọi API. */
+async function openAssistant(page: Page, portfolioId: string, asOf: string): Promise<void> {
+  await page.goto(`/#/danh-muc?p=${encodeURIComponent(portfolioId)}`);
+  await expect(page.getByRole("heading", { name: "Tóm tắt AI", exact: true })).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel("Ngày chốt", { exact: true }).fill(asOf);
+  await page.getByRole("button", { name: "Áp dụng", exact: true }).click();
+  await expect(page.locator(".v2-assistant-card .v2-section-head").getByText(`Ngày chốt ${asOf}`, { exact: false }))
+    .toBeVisible({ timeout: 20_000 });
+}
+
+async function expectSummaryBlocked(page: Page, portfolioId: string): Promise<void> {
+  const reply = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === `/api/v1/portfolios/${portfolioId}/assistant/summary` &&
+    response.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Tạo tóm tắt", exact: true }).click();
+  expect((await reply).status(), "tài khoản đang tắt phải bị chặn").toBe(403);
+  await expect(page.getByRole("alert").filter({ hasText: DISABLED_TEXT })).toBeVisible();
+}
+
+async function expectSummaryWorks(page: Page, portfolioId: string): Promise<void> {
+  const reply = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === `/api/v1/portfolios/${portfolioId}/assistant/summary` &&
+    response.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Tạo tóm tắt", exact: true }).click();
+  const response = await reply;
+  expect(response.status(), "tài khoản đang bật phải tạo được tóm tắt").toBe(200);
+  const summary = (await response.json()) as { output: { headline: string } };
+  await expect(page.getByRole("heading", { name: summary.output.headline, exact: true })).toBeVisible();
+}
+
+/** Bật/tắt qua Hồ sơ, chờ PATCH thật rồi đối chiếu thông báo xác nhận. */
+async function setAssistant(page: Page, enabled: boolean): Promise<void> {
+  await page.goto("/#/ho-so-rui-ro");
+  await expect(page.getByRole("heading", { name: "Hồ sơ rủi ro", exact: true })).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel(enabled ? "Bật trợ lý AI" : "Tắt trợ lý AI").check();
+  const reply = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/v1/profile" && response.request().method() === "PATCH",
+  );
+  await page.getByRole("button", { name: "Lưu lựa chọn", exact: true }).click();
+  const response = await reply;
+  expect(response.status()).toBe(200);
+  expect(((await response.json()) as AssistantSettings).assistant_enabled).toBe(enabled);
+  await expect(
+    page.getByRole("status").filter({ hasText: `Máy chủ xác nhận đã lưu: trợ lý AI ${enabled ? "đang bật." : "đang tắt."}` }),
+  ).toBeVisible();
+}
+
+test("B4 FX-8 · A bật/tắt trợ lý AI qua tải lại; B đăng nhập thấy đúng trạng thái của B", async ({ page, browser }) => {
+  const portfolioA = await createSeededPortfolio(page, `T37 AI A ${Date.now().toString(36)}`);
+  expect((await savedSettings(page)).assistant_enabled, "tài khoản mới mặc định tắt").toBe(false);
+  await openAssistant(page, portfolioA, seed.demoAsOf);
+  await expectSummaryBlocked(page, portfolioA);
+
+  // A bật, tải lại trang: trạng thái đã lưu ở máy chủ và tóm tắt chạy được sau tải lại.
+  await setAssistant(page, true);
+  expect((await savedSettings(page)).assistant_enabled).toBe(true);
+  await page.reload();
+  await openAssistant(page, portfolioA, seed.demoAsOf);
+  await expectSummaryWorks(page, portfolioA);
+
+  // A tắt, tải lại trang: trạng thái đã tắt vẫn giữ và tóm tắt bị chặn.
+  await setAssistant(page, false);
+  expect((await savedSettings(page)).assistant_enabled).toBe(false);
+  await page.reload();
+  await openAssistant(page, portfolioA, seed.demoAsOf);
+  await expectSummaryBlocked(page, portfolioA);
+
+  // B ở phiên riêng: mặc định tắt, bật thì chạy; A vẫn tắt, B tải lại vẫn bật.
+  const contextB = await browser.newContext({ baseURL: origin, ignoreHTTPSErrors: true });
+  const pageB = await contextB.newPage();
+  try {
+    await registerAndSignIn(pageB);
+    const portfolioB = await createSeededPortfolio(pageB, `T37 AI B ${Date.now().toString(36)}`);
+    expect((await savedSettings(pageB)).assistant_enabled, "B mặc định tắt").toBe(false);
+    await openAssistant(pageB, portfolioB, seed.demoAsOf);
+    await expectSummaryBlocked(pageB, portfolioB);
+
+    await setAssistant(pageB, true);
+    expect((await savedSettings(pageB)).assistant_enabled).toBe(true);
+    await openAssistant(pageB, portfolioB, seed.demoAsOf);
+    await expectSummaryWorks(pageB, portfolioB);
+
+    expect((await savedSettings(page)).assistant_enabled, "bật của B không đổi trạng thái của A").toBe(false);
+
+    await pageB.reload();
+    await openAssistant(pageB, portfolioB, seed.demoAsOf);
+    await expectSummaryWorks(pageB, portfolioB);
+  } finally {
+    await contextB.close();
+  }
+});

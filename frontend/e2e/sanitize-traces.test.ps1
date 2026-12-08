@@ -12,7 +12,9 @@
 #   - ZIP giữ nguyên danh sách mục và đọc được sau khi sửa;
 #   - chạy lần hai không làm thay đổi tệp nào.
 param(
-    [string]$Sanitizer = (Join-Path $PSScriptRoot "sanitize-traces.ps1")
+    [string]$Sanitizer = (Join-Path $PSScriptRoot "sanitize-traces.ps1"),
+    # Tùy chọn: bản script cũ (trước bản sửa T37) để chứng minh nó còn sót bí mật mới.
+    [string]$LegacySanitizer = ""
 )
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.IO.Compression | Out-Null
@@ -36,9 +38,20 @@ $secretLines = @(
     "Set-Cookie: ipr_session=SECRET-SETCOOKIE-0004",
     "X-Idempotency-Key: SECRET-IDEM-0005",
     '{"x-csrf-token":"SECRET-JSON-0006"}',
-    '{"cookies":[{"name":"ipr_session","value":"SECRET-TRACE-SESSION-0007"},{"name":"display","value":"visible"}],"headers":[{"name":"x-csrf-token","value":"SECRET-TRACE-CSRF-0008"}]}'
+    '{"cookies":[{"name":"ipr_session","value":"SECRET-TRACE-SESSION-0007"},{"name":"display","value":"visible"}],"headers":[{"name":"x-csrf-token","value":"SECRET-TRACE-CSRF-0008"}]}',
+    # QAC2-F1: mảng cookies dạng chuỗi và dạng đối tượng có "value" đứng trước "name".
+    '{"cookies":["theme=SECRET-ARR-0011; lang=vi"]}',
+    '{"cookies":[{"value":"SECRET-ORDER-0012","name":"ipr_session"},{"name":"display","value":"visible"}]}',
+    # Khóa API kiểu Anthropic ở trường JSON và dòng header.
+    '{"api_keys":[{"label":"prod","value":"sk-ant-SECRET-0013"}]}',
+    "X-Api-Key: sk-ant-SECRET-0014"
 )
-$networkLine = '{"headers":[{"name":"idempotency-key","value":"SECRET-NETWORK-IDEM-0009"},{"name":"x-idempotency-key","value":"SECRET-NETWORK-IDEM-0010"}]}'
+# Bước chẩn đoán trong trace phải còn sau khi che.
+$traceStepLines = @(
+    '{"type":"before","apiName":"Frame.goto","params":{"url":"/danh-muc"}}',
+    '{"type":"after","apiName":"Frame.goto","result":{"status":200}}'
+)
+$networkLine = '{"headers":[{"name":"idempotency-key","value":"SECRET-NETWORK-IDEM-0009"},{"name":"x-idempotency-key","value":"SECRET-NETWORK-IDEM-0010"}],"cookies":[{"name":"ipr_session","value":"SECRET-NET-COOKIE-0015"},{"value":"SECRET-NET-COOKIE-0016","name":"x-csrf-token"},{"name":"display","value":"visible"}]}'
 $emptyHeaderLines = @(
     "X-CSRF-Token:",
     "status=200",
@@ -55,7 +68,7 @@ $emptyHeaderLines = @(
 )
 
 function New-LogText([string]$newline) {
-    return (($emptyHeaderLines + $secretLines) -join $newline) + $newline
+    return (($emptyHeaderLines + $secretLines + $traceStepLines) -join $newline) + $newline
 }
 
 function Get-Lines([string]$path) {
@@ -64,7 +77,7 @@ function Get-Lines([string]$path) {
 }
 
 function Test-Content([string]$label, [string[]]$lines) {
-    foreach ($secret in @("SECRET-CSRF-0001", "SECRET-SESSION-0002", "SECRET-BEARER-0003", "SECRET-SETCOOKIE-0004", "SECRET-IDEM-0005", "SECRET-JSON-0006", "SECRET-TRACE-SESSION-0007", "SECRET-TRACE-CSRF-0008")) {
+    foreach ($secret in @("SECRET-CSRF-0001", "SECRET-SESSION-0002", "SECRET-BEARER-0003", "SECRET-SETCOOKIE-0004", "SECRET-IDEM-0005", "SECRET-JSON-0006", "SECRET-TRACE-SESSION-0007", "SECRET-TRACE-CSRF-0008", "SECRET-ARR-0011", "SECRET-ORDER-0012", "SECRET-0013", "SECRET-0014")) {
         Check (-not ($lines -join "`n").Contains($secret)) "$label · đã che $secret"
     }
     Check (($lines -join [char]10).Contains('"name":"display","value":"visible"')) "$label · giữ cookie không nhạy cảm"
@@ -74,6 +87,10 @@ function Test-Content([string]$label, [string[]]$lines) {
     foreach ($header in @("X-CSRF-Token:", "Cookie:", "Authorization:", "Set-Cookie:", "X-Idempotency-Key:", "X-CSRF-Token:   ")) {
         Check (@($lines | Where-Object { $_ -eq $header }).Count -ge 1) "$label · giữ header rỗng '$header'"
     }
+    # Bước chẩn đoán và tên header (giá trị đã che) phải còn.
+    Check (($lines -join [char]10).Contains('"apiName":"Frame.goto"')) "$label · giữ bước Frame.goto"
+    Check (@($lines | Where-Object { $_ -eq $traceStepLines[1] }).Count -ge 1) "$label · giữ kết quả bước Frame.goto"
+    Check (@($lines | Where-Object { $_ -like 'X-Api-Key: *' }).Count -ge 1) "$label · giữ tên header X-Api-Key"
 }
 
 function Get-TreeHash([string]$path) {
@@ -131,10 +148,17 @@ try {
                     $reader2 = New-Object System.IO.StreamReader($payloadEntry.Open())
                     try { $payloadText = $reader2.ReadToEnd() } finally { $reader2.Dispose() }
                     $networkReader = New-Object System.IO.StreamReader($archive.GetEntry("1-trace.network").Open())
-                    try { $network = $networkReader.ReadToEnd() | ConvertFrom-Json } finally { $networkReader.Dispose() }
+                    try { $networkReaderText = $networkReader.ReadToEnd() } finally { $networkReader.Dispose() }
+                    $network = $networkReaderText | ConvertFrom-Json
                     $headers = $network.headers
                     Check ($headers[0].name -ceq "idempotency-key" -and $headers[0].value -ceq "[REDACTED]") "$label · che idempotency-key trong .network"
                     Check ($headers[1].name -ceq "x-idempotency-key" -and $headers[1].value -ceq "[REDACTED]") "$label · che x-idempotency-key trong .network"
+                    # QAC2-F1: mảng cookies của .network — name-first, value-first và cookie đối chứng.
+                    $cookies = $network.cookies
+                    Check ($cookies[0].name -ceq "ipr_session" -and $cookies[0].value -ceq "[REDACTED]") "$label · che ipr_session trong cookies .network"
+                    Check ($cookies[1].name -ceq "x-csrf-token" -and $cookies[1].value -ceq "[REDACTED]") "$label · che x-csrf-token (value trước name) trong .network"
+                    Check ($cookies[2].name -ceq "display" -and $cookies[2].value -ceq "visible") "$label · giữ cookie display trong .network"
+                    Check (-not ($networkReaderText.Contains("SECRET-NET-COOKIE-0015")) -and -not ($networkReaderText.Contains("SECRET-NET-COOKIE-0016"))) "$label · .network không còn bí mật cookie"
                     Test-Content $label @($traceText -split "\r?\n")
                     Check (-not $payloadText.Contains("SECRET-JSON-0006")) "$label · đã che JSON trong ZIP"
                 } finally { $archive.Dispose() }
@@ -156,6 +180,29 @@ try {
             $after = Get-TreeHash $caseRoot
             Check (($before -join "|") -eq ($after -join "|")) "$label · chạy lần hai không đổi nội dung"
         }
+    }
+
+    # Chứng minh bản cũ còn sót và bản sửa loại được (chỉ chạy khi truyền -LegacySanitizer).
+    if ($LegacySanitizer) {
+        if (-not (Test-Path -LiteralPath $LegacySanitizer)) { throw "Không thấy script legacy: $LegacySanitizer" }
+        $legacyRoot = Join-Path $root "legacy"
+        New-Item -ItemType Directory -Path $legacyRoot | Out-Null
+        $legacyLog = Join-Path $legacyRoot "legacy.log"
+        [System.IO.File]::WriteAllText($legacyLog, (New-LogText "`n"), (New-Object System.Text.UTF8Encoding($false)))
+        $leaks = @("SECRET-ARR-0011", "SECRET-ORDER-0012", "SECRET-0013", "SECRET-0014")
+
+        & $LegacySanitizer -Root $legacyRoot | Out-Null
+        $legacyText = [System.IO.File]::ReadAllText($legacyLog)
+        foreach ($leak in $leaks) {
+            Check ($legacyText.Contains($leak)) "legacy · còn sót $leak (chứng minh lỗ hổng)"
+        }
+
+        & $Sanitizer -Root $legacyRoot | Out-Null
+        $fixedText = [System.IO.File]::ReadAllText($legacyLog)
+        foreach ($leak in $leaks) {
+            Check (-not $fixedText.Contains($leak)) "bản sửa · đã che $leak"
+        }
+        Check ($fixedText.Contains('"apiName":"Frame.goto"')) "bản sửa · giữ bước chẩn đoán Frame.goto"
     }
 } finally {
     Remove-Item -Path $root -Recurse -Force -ErrorAction SilentlyContinue

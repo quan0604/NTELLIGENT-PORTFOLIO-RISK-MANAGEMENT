@@ -1,0 +1,61 @@
+# T37 · Inventory bộ kiểm trình duyệt v2 và mapping 14 kịch bản v1
+
+- Nhánh: `tv1/t37-playwright-v2`
+- Nền: `origin/main` = `eb8b4bd` (B1–B3). B4 (báo cáo/trợ lý AI/tin tức) ghép từ `tv1/g-ui5-bao-cao-ai` = `1009e32` theo chốt của Leader, rồi đồng bộ `origin/main`.
+- Lệnh lấy danh sách (chạy trong `frontend/`):
+  - v1: `node ./node_modules/@playwright/test/cli.js test --list` → **14 ca / 3 tệp**
+  - v2: `IPRM_E2E_V2=on node ./node_modules/@playwright/test/cli.js test --list` → **46 ca / 13 tệp**
+- Ghi chú môi trường: đường dẫn repo có `&` nên shim `npx playwright`/`npm run test:e2e` bị cmd cắt; dùng CLI qua `node` như trên (hoặc PowerShell có trích dẫn).
+
+## 1. Bảng 16 kịch bản v2
+
+| # | Kịch bản | Spec hiện có | Loại | Fixture | Điều kiện PASS |
+|---|---|---|---|---|---|
+| 1 | Danh mục VND | `v2-da-tien-te.e2e.ts` · “B1 · tạo danh mục VND, ghi nạp và đổi ngoại tệ qua form v2” | Kế thừa B1 | demo seed + `provision-b1.py` (FX-1) | Mở đúng danh mục mới; nhãn `Danh mục · VND`; số theo định dạng vi-VN; dòng đổi ngoại tệ `25.400.000 VND` ↔ `1.000,00 USD`; nắm giữ hiện “Tiền mặt quy đổi” |
+| 2 | Danh mục đa tiền | `v2-da-tien-te.e2e.ts` · “B1 · danh mục đa tiền seed …”; `v2-da-tien-te-fx.e2e.ts` · “B1/FX-3 … missing_fx” | Kế thừa B1 | FX-2, FX-3 (`provision-b1.py`) | Tiền theo từng đồng, tổng quy đổi, lãi giá/lãi tỷ giá, phân bổ Sàn/Tiền tệ; khi thiếu tỷ giá hiện `Thiếu tỷ giá tại ngày chốt` + `USD/VND · 2026-11-11` + `—` |
+| 3 | Nhập sao kê | `v2-sao-ke-theo-doi.e2e.ts` · “FX-4 · nhập fx4_import.csv … nhập lại 0 dòng” | Kế thừa B2 | `docs/tv3/v2/fixtures/fx4_import.csv` + `provision-b2.py` | Xem trước 30/25/5 đúng mã lỗi từng dòng; ghi 25 dòng `500.068.580 VND`; nhập lại báo `0 dòng mới`/`25 dòng đã có` |
+| 4 | Danh sách theo dõi | `v2-sao-ke-theo-doi.e2e.ts` · “theo dõi · tạo, đổi tên, thêm/bỏ mã …” | Kế thừa B2 | `provision-b2.py` (B2NP, MSA) | Thêm B2NP/MSA; MSA có giá `66.610 VND` ngày `2026-10-23`; B2NP “Thiếu giá”; bỏ B2NP cập nhật ngay |
+| 5 | Bộ lọc | `v2-sao-ke-theo-doi.e2e.ts` · “bộ lọc · lọc kết hợp đúng tham số và phân trang” | Kế thừa B2 | 25 mã từ `provision-b2.py` | Query gửi đủ 8 tham số + `page=1&page_size=20`; trang 1 = 20 dòng, trang 2 = 5 dòng; nút sau bị khóa |
+| 6 | So sánh chỉ số | `v2-sao-ke-theo-doi.e2e.ts` · “FX-5 · beta 1,20; ca phẳng và dưới 20 cặp …” | Kế thừa B2 | `fx5_benchmark.json` | Beta `1,20`, Alpha `0,50%`, TE `3,55%`, IR `0,14`; lý do `zero_variance` (phương sai 0) và `insufficient_observations` (19 cặp) |
+| 7 | Giao dịch giấy khớp | `v2-b3-fx6.e2e.ts` · “FX-6 · ba tài khoản, khớp lệnh bằng worker thật …” | Kế thừa B3 | `fx6_paper.json`, `answers_v2.json` | Worker thật khớp; mỗi lệnh filled đúng `fill_session`/`fill_price`; sổ `source='paper'` đúng phí/thuế; chạy lại không thêm dòng |
+| 8 | Giao dịch giấy bị từ chối | `v2-b3-paper.e2e.ts`; `v2-b3-fx6.e2e.ts` (lệnh B2) | Kế thừa B3 | như trên | `status=rejected`, `reject_reason=invalid_lot_size`, `transaction_id=null`; UI hiện lý do; số dòng sổ trước/sau giữ nguyên |
+| 9 | Xếp hạng | `v2-b3-fx6.e2e.ts` | Kế thừa B3 | `answers_v2.json` (FX-6) | 3 dòng B→C→A; hạng, TWR, MDD, số giao dịch khớp đáp án; không có cột “Nắm giữ” |
+| 10 | Cảnh báo | `v2-b3-fx7.e2e.ts` (2 ca) | Kế thừa B3 | `fx7_alerts.json` | 15 quy tắc; fired `8/0/1`, suppressed `1/1/0` đúng lý do; 9 sự kiện; lịch sử W-OVER; chạy lại 3 phiên không thêm sự kiện |
+| 11 | Thông báo | `v2-b3-fx7.e2e.ts`; `v2-b3-bell-mock.e2e.ts` | Kế thừa B3 | `fx7_alerts.json` | Chuông 9 chưa đọc → đánh dấu 1 còn 8, tải lại vẫn 8; B 0 chưa đọc; phản hồi muộn của A không ghi đè B; ca mock kiểm tải/rỗng/lỗi/bàn phím |
+| 12 | Báo cáo | `v2-b4.e2e.ts` · 2 ca FX-3 | Kế thừa B4 | `provision-b4.py`, `provision-b4-fx3-full.py` | POST 202 → queued → worker → done; tải tệp qua UI; **SHA-256 tệp = `file_sha256` API**, kích thước khớp; PDF/XLSX; ca lỗi 422/429 và poll queued→running→done/failed |
+| 13 | Bật trợ lý AI | `v2-b4-ai-toggle.e2e.ts` · “B4 FX-8 · A bật/tắt … B thấy trạng thái của B” | **Mới** | demo seed (AAPL) + `IPRM_AI_PROVIDER=stub` | A: mặc định `GET /profile.assistant_enabled=false`, tóm tắt 403; bật → reload → tóm tắt 200; tắt → reload → 403; B phiên riêng thấy trạng thái của B, A không đổi |
+| 14 | Tóm tắt AI ở stub | `v2-b4.e2e.ts` · “FX-8 · mặc định tắt, lưu bật qua Hồ sơ …” | Kế thừa B4 | `fx8`, stub | Câu miễn trừ **nguyên văn**; mỗi `statements[].fact_ids` dẫn đúng dữ kiện (giá trị/đơn vị/nguồn/ngày); usage, feedback `{summary_id, rating:up}` |
+| 15 | Tin tức | `v2-b4.e2e.ts` · FX-8 (tab Tin tức) | Kế thừa B4 | `fx8`, stub | Mỗi bài: tóm tắt, nguồn, `href=source_url`, `rel=noopener noreferrer`; bài `is_simulated` có nhãn “Mô phỏng”; tab có miễn trừ |
+| 16 | Quyền truy cập nhóm | `v2-b3-fx6.e2e.ts`; `v2-b3-paper.e2e.ts` | Kế thừa B3 | `fx6_paper.json` | Tài khoản ngoài nhóm: `GET /paper-groups/{id}/leaderboard` = 404 `not_found`; sau thu hồi thành viên UI hiện “Không tìm thấy nhóm.”; join lặp trả cùng portfolio giấy |
+
+**Tổng hợp:** bộ v2 = **46 ca**; trong 16 kịch bản yêu cầu có **15 kịch bản dùng ca kế thừa B1–B4** và **1 kịch bản mới** (#13). Không nhân bản ca đã có để đủ số; phần mới tập trung vào khoảng trống bằng chứng.
+
+## 2. Setup/fixture tái dùng theo gói B
+
+| Gói | Ca | Setup dùng lại |
+|---|---|---|
+| B1 | `v2-da-tien-te*` | `provision-b1.py` nạp FX-1/FX-2/FX-3; đăng nhập admin 1 lần lấy `storageState` |
+| B2 | `v2-sao-ke-theo-doi` | `provision.ts` → `provision-b2.py` (FX-4/FX-5, 25 mã); mỗi ca tự tạo danh mục/danh sách |
+| B3 | `v2-b3-*` | `v2-b3-stack.ts`: `psql`, `psqlScript`, `workerOnce`, `createAdmin`, `writeBackendFile` |
+| B4 | `v2-b4*` | `provision-b4.py` + `provision-b4-fx3-full.py`; `stackConfig()`; AI luôn `IPRM_AI_PROVIDER=stub` |
+
+## 3. Mapping 14 kịch bản v1 sang v2 (dùng tiếp ở C4)
+
+| # | v1 (`*.e2e.ts`) | v2 tương ứng | Ghi chú hành vi |
+|---|---|---|---|
+| 1 | `access` T17-13c người dùng thường vào quản trị rồi đăng xuất | `v2-truy-cap-l6` “T17-13c … mở thẳng quản trị, đăng xuất rồi tải lại (v2)” | Cùng kết quả: ẩn link, báo “Không có quyền truy cập”, logout 204, tải lại 401 |
+| 2 | `access` T17-13b/d/e quản trị viên xem ba phần + tải lại | `v2-truy-cap-l6` “T17-13b/d/e … vùng quản trị … (v2)” | v2 gộp “Trạng thái đồng bộ” vào ba vùng; cùng 5 endpoint 200 trước/sau reload |
+| 3 | `portfolio` T17-13a/d/e tạo danh mục, nạp, mua, Dashboard, bán | `v2-giao-dich-l4` “T17-13a/d/e · nạp, mua, đối chiếu Danh mục, bán …” | v2 tách Danh mục/Giao dịch; cùng số dư 498→737, giá vốn 100,40, 3 dòng sổ |
+| 4 | `portfolio` T07 mất phản hồi, gửi lại cùng yêu cầu | `v2-giao-dich-l4` “T07(a) …” | Cùng idempotency-key + payload, `idempotent-replayed=true`, cùng id, 1 dòng |
+| 5 | `portfolio` T07 danh mục trống, lỗi form, mua ngoài phiên | `v2-giao-dich-l4` “T07(b) …” | Cùng trạng thái rỗng, `aria-invalid`, 422 `non_trading_session` |
+| 6 | `portfolio` T10 Dashboard có phiên thiếu giá | `v2-danh-muc-giu-lua-chon` “T10 · Hiệu suất Danh mục v2 … TWR —” | v2 dùng khối Hiệu suất + `missing_prices`; cùng cặp AAPL · 2026-10-12 |
+| 7 | `risk` T13 mở từ chi tiết danh mục | `v2-rui-ro-l5` ca 1 | Cùng đối chiếu `getRisk` + “Dữ liệu mô phỏng” |
+| 8 | `risk` T13 mở từ Dashboard, giữ kỳ/as_of | `v2-rui-ro-l5` ca 2 | v2 giữ kỳ 3M qua liên kết, cùng đối chiếu API |
+| 9 | `risk` T13 đủ 20 lợi suất | `v2-rui-ro-l5` ca 3 | Cùng MSFT history, volatility `ok`, ≥20 quan sát |
+| 10 | `risk` T13 lịch sử ngắn hiện — + lý do | `v2-rui-ro-l5` ca 4 | Cùng `insufficient_data`/`insufficient_observations` |
+| 11 | `risk` T13 thiếu giá hiện cặp mã/phiên | `v2-rui-ro-l5` ca 5 | Cùng `missing_prices` + MDD `—` |
+| 12 | `risk` T13 NAV bằng 0 | `v2-rui-ro-l5` ca 6 | Cùng bảng rỗng + “NAV bằng 0 tại ngày chốt.” |
+| 13 | `risk` T13 21 mã, heatmap 20 | `v2-rui-ro-l5` ca 7 | Cùng “Hiển thị 20 / 21 mã”, ngành “Chưa phân loại” 4,76% |
+| 14 | `risk` T13 404 danh mục không tồn tại | `v2-rui-ro-l5` ca 8 | Cùng “Không tải được dữ liệu rủi ro”, không nút Thử lại |
+
+Kết luận mapping: giữ nguyên fixture và kỳ vọng nghiệp vụ; khác biệt chỉ ở tuyến/bố cục v2 (tách màn, khối Hiệu suất, thẻ Tóm tắt AI), đã ánh xạ theo hành vi người dùng và kết quả cuối.

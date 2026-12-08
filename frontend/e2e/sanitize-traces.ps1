@@ -44,12 +44,49 @@ function Invoke-Redact([string]$text) {
     # nhờ vậy chạy lại script không đổi thêm nội dung.
     $text = [regex]::Replace($text, 'ipr_session=[A-Za-z0-9_\-%]+', 'ipr_session=[REDACTED]')
     $text = [regex]::Replace($text, 'Aa7![A-Za-z0-9!]{8,64}', '[REDACTED]')
+    # Khóa API dạng Anthropic (sk-ant-...) ở bất kỳ trường JSON, dòng header hay URL nào.
+    $beforeApiKey = $text
+    $text = [regex]::Replace($text, 'sk-ant-[A-Za-z0-9_\-]{8,}', '[REDACTED]')
+    if ($text -ne $beforeApiKey) { $script:redactions++ }
     foreach ($secret in $secrets) { $text = [regex]::Replace($text, $secret, '[REDACTED]') }
     # Dạng 1: trường JSON.
     $text = [regex]::Replace($text, '(?i)("(?:cookie|set-cookie|authorization|x-csrf-token|idempotency-key)"\s*:\s*")[^"]*(")', '$1[REDACTED]$2')
     $text = [regex]::Replace($text, '(?i)("(?:csrf_token|password|confirmation|new_password)"\s*:\s*")[^"]*(")', '$1[REDACTED]$2')
     # Dạng 1b: mảng header dạng {"name":"cookie","value":"..."}.
     $text = [regex]::Replace($text, '(?i)("name"\s*:\s*"(?:ipr_session|cookie|set-cookie|authorization|x-csrf-token|(?:x-)?idempotency-key)"\s*,\s*"value"\s*:\s*")[^"]*(")', '$1[REDACTED]$2')
+    # Dạng 1c (QAC2-F1): mảng "cookies" trong tệp .network. Hai hình dạng thực tế:
+    #   - mảng chuỗi:    "cookies":["ipr_session=...; theme=dark"]  → che toàn bộ chuỗi;
+    #   - mảng đối tượng: "cookies":[{"name":"ipr_session","value":"..."}] → che "value" của cookie
+    #     nhạy cảm bất kể thứ tự khóa; cookie có tên khác (vd. "display") hoặc không có "value" giữ nguyên.
+    # Danh sách tên nhạy cảm nằm inline trong scriptblock vì delegate của [regex]::Replace trên Windows
+    # PowerShell 5.1 không thấy biến ở phạm vi script; bộ đếm cũng cập nhật ở ngoài.
+    $beforeCookieArrays = $text
+    $text = [regex]::Replace($text, '(?is)("cookies"\s*:\s*\[)((?:"(?:[^"\\]|\\.)*"|[^\]"])*)(\])', {
+        param($cookiesMatch)
+        $body = $cookiesMatch.Groups[2].Value
+        if ($body -match '\{') {
+            # Đối tượng cookie không lồng ngoặc; chỉ dừng ở "}" ngoài chuỗi để giữ nguyên [REDACTED].
+            $body = [regex]::Replace($body, '\{(?:"(?:[^"\\]|\\.)*"|[^{}])*\}', {
+                param($objectMatch)
+                $object = $objectMatch.Value
+                $nameMatch = [regex]::Match($object, '(?i)"name"\s*:\s*"([^"]*)"')
+                $sensitive = $true
+                if ($nameMatch.Success) {
+                    $sensitive = @(
+                        'ipr_session', 'csrf', 'csrf_token', 'x-csrf-token', 'session', 'sessionid', 'sid',
+                        'token', 'auth', 'authorization', 'api_key', 'x-api-key', 'apikey',
+                        'idempotency-key', 'x-idempotency-key', 'set-cookie', 'cookie'
+                    ) -contains $nameMatch.Groups[1].Value.ToLowerInvariant()
+                }
+                if (-not $sensitive) { return $object }
+                return [regex]::Replace($object, '(?i)("value"\s*:\s*")[^"]*(")', '$1[REDACTED]$2')
+            })
+        } else {
+            $body = [regex]::Replace($body, '"[^"]*"', '"[REDACTED]"')
+        }
+        return $cookiesMatch.Groups[1].Value + $body + $cookiesMatch.Groups[3].Value
+    })
+    if ($text -ne $beforeCookieArrays) { $script:redactions++ }
     # Dạng 2: dòng header trong log/trace.
     foreach ($entry in $headerPatterns) {
         $before = $text
