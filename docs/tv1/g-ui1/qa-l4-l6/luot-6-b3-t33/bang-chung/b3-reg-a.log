@@ -1,0 +1,17 @@
+
+Running 12 tests using 1 worker
+
+  ok  1 e2e\v2-da-tien-te-fx.e2e.ts:125:1 › B1/FX-1 · mua bán VND qua form khớp phí, thuế, tiền mặt, giá vốn, lãi và NAV (2.8s)
+  ok  2 e2e\v2-da-tien-te-fx.e2e.ts:170:1 › B1/FX-2 · ghi stock_dividend qua form, đúng asset_id/sàn và nắm giữ sau ghi (1.7s)
+  ok  3 e2e\v2-da-tien-te-fx.e2e.ts:231:1 › B1/FX-3 · đổi ngoại tệ, số dư từng đồng tiền, NAV/lãi và missing_fx (1.7s)
+  ok  4 e2e\v2-da-tien-te-fx.e2e.ts:284:1 › B1 · cùng symbol hai sàn gửi đúng asset_id và lịch sử phân biệt sàn (1.5s)
+  ok  5 e2e\v2-da-tien-te.e2e.ts:50:1 › B1 · tạo danh mục VND, ghi nạp và đổi ngoại tệ qua form v2 (1.3s)
+  ok  6 e2e\v2-da-tien-te.e2e.ts:104:1 › B1 · form chọn sàn trước, lọc mã và hiện phí dự kiến theo biểu phí (834ms)
+  ok  7 e2e\v2-da-tien-te.e2e.ts:141:1 › B1 · danh mục đa tiền seed hiện tiền theo đồng tiền, lãi giá/lãi tỷ giá và phân bổ Sàn/Tiền tệ (2.0s)
+  ok  8 e2e\v2-danh-muc-giu-lua-chon.e2e.ts:65:5 › giữ T17 qua Khung và trạng thái → Danh mục (desktop, light) (819ms)
+  ok  9 e2e\v2-danh-muc-giu-lua-chon.e2e.ts:65:5 › giữ T17 qua Khung và trạng thái → Danh mục (mobile-390, light) (805ms)
+  ok 10 e2e\v2-danh-muc-giu-lua-chon.e2e.ts:65:5 › giữ T17 qua Khung và trạng thái → Danh mục (desktop, dark) (906ms)
+  ok 11 e2e\v2-danh-muc-giu-lua-chon.e2e.ts:65:5 › giữ T17 qua Khung và trạng thái → Danh mục (mobile-390, dark) (812ms)
+  ok 12 e2e\v2-danh-muc-giu-lua-chon.e2e.ts:130:1 › T10 · Hiệu suất Danh mục v2 hiện thiếu giá của phiên mua với TWR — (771ms)
+
+  12 passed (22.1s)

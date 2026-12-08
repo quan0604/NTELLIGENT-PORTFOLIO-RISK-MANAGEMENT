@@ -1,0 +1,17 @@
+
+Running 12 tests using 1 worker
+
+  ok  1 e2e\v2-giao-dich-l4.e2e.ts:136:1 › T17-13a/d/e · nạp, mua, đối chiếu Danh mục, bán và tải lại sổ (1.8s)
+  ok  2 e2e\v2-giao-dich-l4.e2e.ts:168:1 › T07(a) · mất phản hồi sau khi API ghi và gửi lại cùng yêu cầu (1.0s)
+  ok  3 e2e\v2-giao-dich-l4.e2e.ts:227:1 › T07(b) · danh mục trống, lỗi form và mua ngoài phiên (1.4s)
+  ok  4 e2e\v2-giao-dich-l4.e2e.ts:255:1 › bổ sung L4 · rút tiền, 409 thiếu số dư, phân trang và đổi danh mục (3.5s)
+  ok  5 e2e\v2-rui-ro-l5.e2e.ts:110:1 › T13 · mở Rủi ro từ chi tiết danh mục và đối chiếu getRisk (1.0s)
+  ok  6 e2e\v2-rui-ro-l5.e2e.ts:137:1 › T13 · mở Rủi ro từ Danh mục giữ kỳ đang xem và đối chiếu cùng kỳ, as_of (1.2s)
+  ok  7 e2e\v2-rui-ro-l5.e2e.ts:158:1 › T13 · chỉ số đủ 20 lợi suất khớp getRisk (1.5s)
+  ok  8 e2e\v2-rui-ro-l5.e2e.ts:176:1 › T13 · lịch sử ngắn hiện — kèm lý do và khớp getRisk (1.1s)
+  ok  9 e2e\v2-rui-ro-l5.e2e.ts:192:1 › T13 · thiếu giá hiện — kèm cặp mã/phiên và khớp getRisk (1.3s)
+  ok 10 e2e\v2-rui-ro-l5.e2e.ts:215:1 › T13 · NAV bằng 0 hiện bảng rỗng và lý do (992ms)
+  ok 11 e2e\v2-rui-ro-l5.e2e.ts:230:1 › T13 · 21 mã, heatmap 20 mã và ngành Chưa phân loại (2.2s)
+  ok 12 e2e\v2-rui-ro-l5.e2e.ts:256:1 › T13 · lỗi 404 khi mở danh mục không tồn tại (293ms)
+
+  12 passed (21.9s)

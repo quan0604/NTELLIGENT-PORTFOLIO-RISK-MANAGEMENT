@@ -1,0 +1,39 @@
+Listing tests:
+  v2-b3-bell-mock.e2e.ts:4:1 › B3 chuông · tải, rỗng, lỗi, bàn phím và đánh dấu đã đọc
+  v2-b3-fx6.e2e.ts:106:1 › FX-6 · ba tài khoản, khớp lệnh bằng worker thật và đối chiếu đáp án
+  v2-b3-fx7.e2e.ts:61:1 › FX-7 · worker lịch sử khớp đáp án, lịch sử quy tắc và chuông qua API thật
+  v2-b3-fx7.e2e.ts:154:1 › FX-7 · endpoint admin, đánh dấu đã đọc và đổi tài khoản A→B với phản hồi tới muộn
+  v2-b3-paper.e2e.ts:6:1 › B3 · tạo nhóm, tham gia và giữ nguyên lệnh sai lô trên API thật
+  v2-da-tien-te-fx.e2e.ts:125:1 › B1/FX-1 · mua bán VND qua form khớp phí, thuế, tiền mặt, giá vốn, lãi và NAV
+  v2-da-tien-te-fx.e2e.ts:170:1 › B1/FX-2 · ghi stock_dividend qua form, đúng asset_id/sàn và nắm giữ sau ghi
+  v2-da-tien-te-fx.e2e.ts:231:1 › B1/FX-3 · đổi ngoại tệ, số dư từng đồng tiền, NAV/lãi và missing_fx
+  v2-da-tien-te-fx.e2e.ts:284:1 › B1 · cùng symbol hai sàn gửi đúng asset_id và lịch sử phân biệt sàn
+  v2-da-tien-te.e2e.ts:50:1 › B1 · tạo danh mục VND, ghi nạp và đổi ngoại tệ qua form v2
+  v2-da-tien-te.e2e.ts:104:1 › B1 · form chọn sàn trước, lọc mã và hiện phí dự kiến theo biểu phí
+  v2-da-tien-te.e2e.ts:141:1 › B1 · danh mục đa tiền seed hiện tiền theo đồng tiền, lãi giá/lãi tỷ giá và phân bổ Sàn/Tiền tệ
+  v2-danh-muc-giu-lua-chon.e2e.ts:65:5 › giữ T17 qua Khung và trạng thái → Danh mục (desktop, light)
+  v2-danh-muc-giu-lua-chon.e2e.ts:65:5 › giữ T17 qua Khung và trạng thái → Danh mục (mobile-390, light)
+  v2-danh-muc-giu-lua-chon.e2e.ts:65:5 › giữ T17 qua Khung và trạng thái → Danh mục (desktop, dark)
+  v2-danh-muc-giu-lua-chon.e2e.ts:65:5 › giữ T17 qua Khung và trạng thái → Danh mục (mobile-390, dark)
+  v2-danh-muc-giu-lua-chon.e2e.ts:130:1 › T10 · Hiệu suất Danh mục v2 hiện thiếu giá của phiên mua với TWR —
+  v2-giao-dich-l4.e2e.ts:136:1 › T17-13a/d/e · nạp, mua, đối chiếu Danh mục, bán và tải lại sổ
+  v2-giao-dich-l4.e2e.ts:168:1 › T07(a) · mất phản hồi sau khi API ghi và gửi lại cùng yêu cầu
+  v2-giao-dich-l4.e2e.ts:227:1 › T07(b) · danh mục trống, lỗi form và mua ngoài phiên
+  v2-giao-dich-l4.e2e.ts:255:1 › bổ sung L4 · rút tiền, 409 thiếu số dư, phân trang và đổi danh mục
+  v2-rui-ro-l5.e2e.ts:110:1 › T13 · mở Rủi ro từ chi tiết danh mục và đối chiếu getRisk
+  v2-rui-ro-l5.e2e.ts:137:1 › T13 · mở Rủi ro từ Danh mục giữ kỳ đang xem và đối chiếu cùng kỳ, as_of
+  v2-rui-ro-l5.e2e.ts:158:1 › T13 · chỉ số đủ 20 lợi suất khớp getRisk
+  v2-rui-ro-l5.e2e.ts:176:1 › T13 · lịch sử ngắn hiện — kèm lý do và khớp getRisk
+  v2-rui-ro-l5.e2e.ts:192:1 › T13 · thiếu giá hiện — kèm cặp mã/phiên và khớp getRisk
+  v2-rui-ro-l5.e2e.ts:215:1 › T13 · NAV bằng 0 hiện bảng rỗng và lý do
+  v2-rui-ro-l5.e2e.ts:230:1 › T13 · 21 mã, heatmap 20 mã và ngành Chưa phân loại
+  v2-rui-ro-l5.e2e.ts:256:1 › T13 · lỗi 404 khi mở danh mục không tồn tại
+  v2-sao-ke-theo-doi.e2e.ts:128:1 › FX-4 · nhập fx4_import.csv qua form, xem trước 25/5, ghi valid_only và nhập lại 0 dòng
+  v2-sao-ke-theo-doi.e2e.ts:203:1 › FX-4 · danh mục giấy báo 403 forbidden khi xác nhận ghi
+  v2-sao-ke-theo-doi.e2e.ts:222:1 › theo dõi · tạo, đổi tên, thêm/bỏ mã, giá có as_of, xóa danh sách
+  v2-sao-ke-theo-doi.e2e.ts:266:1 › bộ lọc · lọc kết hợp đúng tham số và phân trang
+  v2-sao-ke-theo-doi.e2e.ts:310:1 › FX-5 · beta 1,20; ca phẳng và dưới 20 cặp hiện đúng lý do
+  v2-truy-cap-l6.e2e.ts:52:1 › T17-13b/d/e · quản trị viên xem đủ vùng quản trị qua HTTPS và tải lại (v2)
+  v2-truy-cap-l6.e2e.ts:88:1 › T17-13c · người dùng thường mở thẳng quản trị, đăng xuất rồi tải lại (v2)
+  v2-truy-cap-l6.e2e.ts:129:1 › F4 · A chọn ?p=X, đăng xuất; B đăng nhập về mặc định và không chạm X
+Total: 37 tests in 11 files

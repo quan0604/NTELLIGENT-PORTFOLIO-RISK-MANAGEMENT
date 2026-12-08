@@ -1,0 +1,31 @@
+
+Running 4 tests using 1 worker
+
+  x  1 e2e\portfolio.e2e.ts:19:1 › T17-13a/d/e · tạo danh mục, nạp, mua, Dashboard rồi bán (1.9s)
+  ok 2 e2e\portfolio.e2e.ts:119:1 › T07 · mất phản hồi sau khi API ghi và gửi lại cùng yêu cầu (1.4s)
+  ok 3 e2e\portfolio.e2e.ts:171:1 › T07 · danh mục trống, form lỗi và mua ngoài phiên (2.1s)
+  ok 4 e2e\portfolio.e2e.ts:205:1 › T10 · Dashboard hiển thị vị thế có phiên thiếu giá (2.0s)
+
+
+  1) e2e\portfolio.e2e.ts:19:1 › T17-13a/d/e · tạo danh mục, nạp, mua, Dashboard rồi bán ───────────
+
+    Error: response.json: Protocol error (Network.getResponseBody): No data found for resource with given identifier
+    Response body is not available for a response that was navigated away from. Read response.body() before triggering any navigation.
+
+       at fixtures.ts:144
+
+      142 | export async function json<T>(response: Response) {
+      143 |   expect(response.ok(), `API trả HTTP ${response.status()}`).toBe(true);
+    > 144 |   return await response.json() as T;
+          |                         ^
+      145 | }
+      146 |
+      147 | export function trackBrowserErrors(page: Page) {
+        at json (C:\iprm-qa-l4l6\pr84\frontend\e2e\fixtures.ts:144:25)
+        at C:\iprm-qa-l4l6\pr84\frontend\e2e\portfolio.e2e.ts:64:28
+
+    Error Context: test-results\portfolio.e2e.ts-T17-13a-d-d1820-c-nạp-mua-Dashboard-rồi-bán\error-context.md
+
+  1 failed
+    e2e\portfolio.e2e.ts:19:1 › T17-13a/d/e · tạo danh mục, nạp, mua, Dashboard rồi bán ────────────
+  3 passed (8.9s)

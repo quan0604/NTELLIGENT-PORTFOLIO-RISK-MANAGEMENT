@@ -1,0 +1,16 @@
+
+Running 8 tests using 1 worker
+
+  ok 1 e2e\v2-sao-ke-theo-doi.e2e.ts:128:1 › FX-4 · nhập fx4_import.csv qua form, xem trước 25/5, ghi valid_only và nhập lại 0 dòng (1.2s)
+  ok 2 e2e\v2-sao-ke-theo-doi.e2e.ts:203:1 › FX-4 · danh mục giấy báo 403 forbidden khi xác nhận ghi (680ms)
+  ok 3 e2e\v2-sao-ke-theo-doi.e2e.ts:222:1 › theo dõi · tạo, đổi tên, thêm/bỏ mã, giá có as_of, xóa danh sách (1.2s)
+  ok 4 e2e\v2-sao-ke-theo-doi.e2e.ts:266:1 › bộ lọc · lọc kết hợp đúng tham số và phân trang (738ms)
+  ok 5 e2e\v2-sao-ke-theo-doi.e2e.ts:310:1 › FX-5 · beta 1,20; ca phẳng và dưới 20 cặp hiện đúng lý do (6.9s)
+  ok 6 e2e\v2-truy-cap-l6.e2e.ts:52:1 › T17-13b/d/e · quản trị viên xem đủ vùng quản trị qua HTTPS và tải lại (v2) (896ms)
+  ok 7 e2e\v2-truy-cap-l6.e2e.ts:88:1 › T17-13c · người dùng thường mở thẳng quản trị, đăng xuất rồi tải lại (v2) (751ms)
+F4 đăng nhập API B: HTTP 200
+F4 đăng nhập UI: HTTP 200
+F4 đăng nhập UI: HTTP 200
+  ok 8 e2e\v2-truy-cap-l6.e2e.ts:129:1 › F4 · A chọn ?p=X, đăng xuất; B đăng nhập về mặc định và không chạm X (2.3s)
+
+  8 passed (18.6s)

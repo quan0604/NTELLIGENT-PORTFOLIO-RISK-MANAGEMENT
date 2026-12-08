@@ -1,0 +1,6 @@
+<account>@example.com|9|9|email_failed,in_app
+<account>@example.com|9|9|email_failed,in_app
+<account>@example.com|2|1
+<account>@example.com|2|2
+<account>@example.com|9|8
+<account>@example.com|9|8

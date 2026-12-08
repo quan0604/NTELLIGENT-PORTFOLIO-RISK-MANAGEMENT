@@ -1,0 +1,28 @@
+
+Running 2 tests using 1 worker
+
+  ok 1 e2e\v2-b3-fx7.e2e.ts:61:1 › FX-7 · worker lịch sử khớp đáp án, lịch sử quy tắc và chuông qua API thật (22.2s)
+  x  2 e2e\v2-b3-fx7.e2e.ts:154:1 › FX-7 · endpoint admin, đánh dấu đã đọc và đổi tài khoản A→B với phản hồi tới muộn (1.5s)
+
+
+  1) e2e\v2-b3-fx7.e2e.ts:154:1 › FX-7 · endpoint admin, đánh dấu đã đọc và đổi tài khoản A→B với phản hồi tới muộn 
+
+    Error: expect(received).toBeGreaterThanOrEqual(expected)
+
+    Expected: >= 2
+    Received:    0
+
+      190 |     const evaluated = await adminContext.request.post("/api/v1/admin/alerts/evaluate", { headers: { Origin: origin, "X-CSRF-Token": adminCsrf } });
+      191 |     expect(evaluated.status()).toBe(202);
+    > 192 |     expect((((await evaluated.json()) as { fired: number }).fired)).toBeGreaterThanOrEqual(2);
+          |                                                                     ^
+      193 |
+      194 |     // Chuông của A: 2 chưa đọc, đánh dấu 1 còn 1.
+      195 |     await page.reload();
+        at C:\iprm-qa-l4l6\pr84\frontend\e2e\v2-b3-fx7.e2e.ts:192:69
+
+    Error Context: test-results\v2-b3-fx7.e2e.ts-FX-7-·-en-a9d8a-n-A→B-với-phản-hồi-tới-muộn\error-context.md
+
+  1 failed
+    e2e\v2-b3-fx7.e2e.ts:154:1 › FX-7 · endpoint admin, đánh dấu đã đọc và đổi tài khoản A→B với phản hồi tới muộn 
+  1 passed (24.5s)
