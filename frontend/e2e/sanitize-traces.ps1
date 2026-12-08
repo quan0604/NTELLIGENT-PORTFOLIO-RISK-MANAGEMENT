@@ -58,8 +58,7 @@ function Invoke-Redact([string]$text) {
     #   - mảng chuỗi:    "cookies":["ipr_session=...; theme=dark"]  → che toàn bộ chuỗi;
     #   - mảng đối tượng: "cookies":[{"name":"ipr_session","value":"..."}] → che "value" của cookie
     #     nhạy cảm bất kể thứ tự khóa; cookie có tên khác (vd. "display") hoặc không có "value" giữ nguyên.
-    # Danh sách tên nhạy cảm nằm inline trong scriptblock vì delegate của [regex]::Replace trên Windows
-    # PowerShell 5.1 không thấy biến ở phạm vi script; bộ đếm cũng cập nhật ở ngoài.
+    # Mẫu chỉ dừng ở "]" NGOÀI chuỗi: giá trị đã che chứa "[REDACTED]" (có "]") nên không thể dùng (.*?).
     $beforeCookieArrays = $text
     $text = [regex]::Replace($text, '(?is)("cookies"\s*:\s*\[)((?:"(?:[^"\\]|\\.)*"|[^\]"])*)(\])', {
         param($cookiesMatch)
