@@ -148,3 +148,29 @@ export function messageWithRequestId(error: unknown, fallback: string): string {
   }
   return error.requestId ? `${error.message} (Mã yêu cầu: ${error.requestId})` : error.message;
 }
+
+/** Tải blob đã xác thực qua cookie phiên; dùng cho tệp riêng tư như báo cáo. */
+export async function apiDownloadBlob(path: string, signal?: AbortSignal): Promise<Blob> {
+  const response = await fetch("/api/v1" + path, {
+    method: "GET",
+    credentials: "include",
+    signal,
+  });
+
+  if (!response.ok) {
+    const error = await readError(response);
+    if (
+      response.status === 401 &&
+      (error.code === "session_expired" ||
+        (error.code === "unauthenticated" && path !== "/auth/me"))
+    ) {
+      dispatch(SESSION_EXPIRED_EVENT, error);
+    }
+    if (response.status === 403 && error.code === "csrf_failed") {
+      dispatch(CSRF_FAILED_EVENT, error);
+    }
+    throw error;
+  }
+
+  return response.blob();
+}

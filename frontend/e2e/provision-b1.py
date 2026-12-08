@@ -71,24 +71,29 @@ def main() -> int:
         for asset in rows:
             ids[f"{asset.symbol}:{asset.exchange}"] = str(asset.id)
 
-        inserted = 0
+        prices_set = 0
         for (symbol, exchange), points in PRICES.items():
             asset = db.scalar(select(Asset).where(Asset.symbol == symbol, Asset.exchange == exchange))
             if asset is None:
                 continue
             for day, close in points:
-                exists = db.scalar(
-                    select(PriceHistory.id).where(
+                session_date = date.fromisoformat(day)
+                existing = db.scalar(
+                    select(PriceHistory).where(
                         PriceHistory.asset_id == asset.id,
-                        PriceHistory.session_date == date.fromisoformat(day),
+                        PriceHistory.session_date == session_date,
                     )
                 )
-                if exists is None:
+                if existing is None:
                     db.add(PriceHistory(
-                        asset_id=asset.id, session_date=date.fromisoformat(day),
+                        asset_id=asset.id, session_date=session_date,
                         close=Decimal(close), source="fixture", is_simulated=True,
                     ))
-                    inserted += 1
+                else:
+                    existing.close = Decimal(close)
+                    existing.source = "fixture"
+                    existing.is_simulated = True
+                prices_set += 1
 
         for mic, effective in FEE_SCHEDULES:
             exists = db.scalar(
@@ -111,7 +116,7 @@ def main() -> int:
                 db.add(FxRate(base="USD", quote="VND", rate_date=date.fromisoformat(day), rate=Decimal(rate)))
         db.commit()
 
-    summary.update({"asset_ids": ids, "prices_inserted": inserted, "fx_rates": len(FX_RATES)})
+    summary.update({"asset_ids": ids, "prices_set": prices_set, "fx_rates": len(FX_RATES)})
     print(json.dumps(summary, ensure_ascii=False))
     return 0
 
