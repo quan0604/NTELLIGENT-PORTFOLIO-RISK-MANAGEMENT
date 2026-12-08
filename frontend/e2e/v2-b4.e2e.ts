@@ -832,3 +832,96 @@ test("B4 trợ lý lỗi · tóm tắt xử lý 429, 503 và 422 từ phản h�
     await expect(page.getByRole("alert")).toHaveText(expected);
   }
 });
+
+test("C1 · báo cáo thuộc tài khoản khác trả 404 cho cả danh sách và tệp", async ({ page, browser }) => {
+  await newV2Investor(page);
+  const portfolioId = await createVndPortfolio(page, "C1 report owner");
+  const me = (await (await page.request.get("/api/v1/auth/me")).json()) as { csrf_token: string };
+  const created = await page.request.post(`/api/v1/portfolios/${portfolioId}/reports`, {
+    headers: { Origin: origin, "X-CSRF-Token": me.csrf_token },
+    data: { period_kind: "month", period_start: "2026-11-01", period_end: "2026-11-30", format: "pdf", include_ai_summary: false },
+  });
+  expect(created.status(), `tạo job: ${await created.text()}`).toBe(202);
+  const job = (await created.json()) as ReportJob;
+
+  const contextB = await browser.newContext({ baseURL: origin, ignoreHTTPSErrors: true });
+  const pageB = await contextB.newPage();
+  try {
+    const account = { email: `c1-report-b-${randomUUID()}@example.com`, password: `Aa7!${randomBytes(18).toString("hex")}` };
+    expect((await pageB.request.post("/api/v1/auth/register", { data: account, headers: { Origin: origin } })).status()).toBe(201);
+    expect((await pageB.request.post("/api/v1/auth/login", { data: account, headers: { Origin: origin } })).status()).toBe(200);
+
+    const list = await pageB.request.get(`/api/v1/portfolios/${portfolioId}/reports`);
+    expect(list.status(), "danh sách báo cáo của danh mục người khác phải 404").toBe(404);
+    const file = await pageB.request.get(`/api/v1/portfolios/${portfolioId}/reports/${job.id}/file`);
+    expect(file.status(), "tải tệp báo cáo của người khác phải 404").toBe(404);
+    expect(((await file.json()) as { error: { code: string } }).error.code).toBe("not_found");
+  } finally {
+    await contextB.close();
+  }
+});
+
+test("C1 · tóm tắt AI khi thiếu dữ liệu nêu dữ liệu còn thiếu, giữ câu miễn trừ", async ({ page }) => {
+  await newV2Investor(page);
+  const portfolioId = await createVndPortfolio(page, "C1 AI gaps");
+  await createFx3Ledger(page, portfolioId);
+  const me = (await (await page.request.get("/api/v1/auth/me")).json()) as { csrf_token: string };
+  const enabled = await page.request.patch("/api/v1/profile", {
+    headers: { Origin: origin, "X-CSRF-Token": me.csrf_token },
+    data: { assistant_enabled: true },
+  });
+  expect(enabled.status()).toBe(200);
+
+  await page.goto(`/#/danh-muc?p=${encodeURIComponent(portfolioId)}`);
+  await expect(page.getByRole("heading", { name: "Tóm tắt AI", exact: true })).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel("Ngày chốt", { exact: true }).fill("2026-11-30");
+  await page.getByRole("button", { name: "Áp dụng", exact: true }).click();
+  await expect(page.locator(".v2-assistant-card .v2-section-head").getByText("Ngày chốt 2026-11-30", { exact: false }))
+    .toBeVisible({ timeout: 20_000 });
+
+  const reply = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === `/api/v1/portfolios/${portfolioId}/assistant/summary` &&
+    response.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Tạo tóm tắt", exact: true }).click();
+  const response = await reply;
+  expect(response.status(), "thiếu dữ liệu vẫn trả tóm tắt kèm khoảng trống").toBe(200);
+  const summary = (await response.json()) as AssistantSummary;
+  expect(summary.output.data_gaps.length, "phải nêu ít nhất một khoảng trống dữ liệu").toBeGreaterThan(0);
+
+  await expect(page.getByRole("heading", { name: "Dữ liệu còn thiếu" })).toBeVisible();
+  for (const gap of summary.output.data_gaps.slice(0, 3)) {
+    await expect(page.getByText(gap.text, { exact: true })).toBeVisible();
+  }
+  await expect(page.getByText(DISCLAIMER, { exact: true })).toBeVisible();
+});
+
+test("C1 · tin tức từ chối days ngoài 1..30 và tab vẫn tải được với days hợp lệ", async ({ page }) => {
+  await newV2Investor(page);
+  const portfolioId = await createVndPortfolio(page, "C1 news bounds");
+  const me = (await (await page.request.get("/api/v1/auth/me")).json()) as { csrf_token: string };
+  expect((await page.request.patch("/api/v1/profile", {
+    headers: { Origin: origin, "X-CSRF-Token": me.csrf_token },
+    data: { assistant_enabled: true },
+  })).status()).toBe(200);
+
+  for (const days of [0, 31]) {
+    const bad = await page.request.get(`/api/v1/portfolios/${portfolioId}/assistant/news?as_of=2026-11-03&days=${days}`);
+    expect(bad.status(), `days=${days} phải 422`).toBe(422);
+    expect(((await bad.json()) as { error: { code: string } }).error.code).toBe("validation_error");
+  }
+  const good = await page.request.get(`/api/v1/portfolios/${portfolioId}/assistant/news?as_of=2026-11-03&days=30`);
+  expect(good.status()).toBe(200);
+  expect(Array.isArray(((await good.json()) as { items: unknown[] }).items)).toBe(true);
+
+  await page.goto(`/#/danh-muc?p=${encodeURIComponent(portfolioId)}`);
+  await expect(page.getByRole("heading", { name: "Tóm tắt AI", exact: true })).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel("Ngày chốt", { exact: true }).fill("2026-11-03");
+  await page.getByRole("button", { name: "Áp dụng", exact: true }).click();
+  await expect(page.locator(".v2-assistant-card .v2-section-head").getByText("Ngày chốt 2026-11-03", { exact: false }))
+    .toBeVisible({ timeout: 20_000 });
+  await page.getByRole("tab", { name: "Tin tức", exact: true }).click();
+  await expect(page.getByRole("tabpanel", { name: "Tin tức" })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByRole("tabpanel", { name: "Tin tức" }).getByText(DISCLAIMER, { exact: true })).toBeVisible();
+});

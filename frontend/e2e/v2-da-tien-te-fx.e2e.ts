@@ -333,3 +333,67 @@ test("B1 · cùng symbol hai sàn gửi đúng asset_id và lịch sử phân bi
     await context.close();
   }
 });
+
+test("C1 · danh mục tên trống bị chặn tại form, không gửi yêu cầu tạo", async ({ browser }) => {
+  const context = await browser.newContext({ baseURL: origin, ignoreHTTPSErrors: true, storageState });
+  const page = await context.newPage();
+  try {
+    await page.goto("/#/danh-muc");
+    await expect(page.locator("#v2-portfolio")).toBeEnabled({ timeout: 20_000 });
+    await page.locator("details.v2-disclosure > summary").click();
+    await expect(page.locator("#v2-create-name")).toBeVisible({ timeout: 20_000 });
+
+    const before = await (await page.request.get("/api/v1/portfolios")).json() as { items: unknown[] };
+    let posted = 0;
+    page.on("request", (request) => {
+      if (request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/portfolios") posted += 1;
+    });
+
+    await page.locator("#v2-create-name").fill("   ");
+    await page.getByRole("button", { name: "Tạo danh mục", exact: true }).click();
+    await expect(page.locator("#v2-create-name"), "ô tên phải báo lỗi").toHaveAttribute("aria-invalid", "true");
+    await expect(page.locator("#v2-create-name-error")).toHaveText("Nhập tên danh mục.");
+    expect(posted, "không được gửi POST khi tên trống").toBe(0);
+
+    const after = await (await page.request.get("/api/v1/portfolios")).json() as { items: unknown[] };
+    expect(after.items.length, "số danh mục không đổi").toBe(before.items.length);
+  } finally {
+    await context.close();
+  }
+});
+
+test("C1 · đổi ngoại tệ với tỷ giá không phải số bị 422, sổ không thêm dòng", async ({ browser }) => {
+  const context = await browser.newContext({ baseURL: origin, ignoreHTTPSErrors: true, storageState });
+  const page = await context.newPage();
+  try {
+    const id = await createPortfolioUi(page, "VND", "C1 FX rate");
+    await openTransactions(page, id);
+    await openTradeForm(page);
+    await chooseType(page, "deposit");
+    await page.locator("#transaction-date").fill("2026-11-02");
+    await page.locator("#transaction-amount").fill("1000000");
+    await saveTrade(page);
+
+    await openTradeForm(page);
+    await chooseType(page, "fx_exchange");
+    await page.locator("#transaction-date").fill("2026-11-02");
+    await page.locator("#transaction-amount").fill("100000");
+    await page.locator("#transaction-fee").fill("0");
+    await expect(page.locator("#transaction-fx-rate")).not.toHaveValue("", { timeout: 10_000 });
+    await page.locator("#transaction-fx-rate").fill("abc");
+
+    const submitted = page.waitForResponse((response) =>
+      response.request().method() === "POST" && new URL(response.url()).pathname.endsWith("/transactions"),
+    );
+    await page.getByRole("button", { name: "Lưu giao dịch", exact: true }).click();
+    expect((await submitted).status(), "API từ chối tỷ giá không phải số").toBe(422);
+    await expect(page.locator('div.v2-notice[role="alert"]').filter({ hasText: "Không lưu được giao dịch" })).toBeVisible();
+    await expect(page.locator("#transaction-fx-rate")).toHaveAttribute("aria-invalid", "true");
+
+    await expect(page.getByRole("table", { name: "Lịch sử giao dịch" }).locator("tbody tr")).toHaveCount(1);
+    const ledger = await (await page.request.get(`/api/v1/portfolios/${id}/transactions`)).json() as { total: number };
+    expect(ledger.total, "chỉ còn giao dịch nạp tiền").toBe(1);
+  } finally {
+    await context.close();
+  }
+});

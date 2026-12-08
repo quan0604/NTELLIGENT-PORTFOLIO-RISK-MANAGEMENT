@@ -28,7 +28,7 @@
 | 15 | Tin tức | `v2-b4.e2e.ts` · FX-8 (tab Tin tức) | Kế thừa B4 | `fx8`, stub | Mỗi bài: tóm tắt, nguồn, `href=source_url`, `rel=noopener noreferrer`; bài `is_simulated` có nhãn “Mô phỏng”; tab có miễn trừ |
 | 16 | Quyền truy cập nhóm | `v2-b3-fx6.e2e.ts`; `v2-b3-paper.e2e.ts` | Kế thừa B3 | `fx6_paper.json` | Tài khoản ngoài nhóm: `GET /paper-groups/{id}/leaderboard` = 404 `not_found`; sau thu hồi thành viên UI hiện “Không tìm thấy nhóm.”; join lặp trả cùng portfolio giấy |
 
-**Tổng hợp:** bộ v2 = **46 ca**; trong 16 kịch bản yêu cầu có **15 kịch bản dùng ca kế thừa B1–B4** và **1 kịch bản mới** (#13). Không nhân bản ca đã có để đủ số; phần mới tập trung vào khoảng trống bằng chứng.
+**Tổng hợp (C1):** bộ v2 = **62 ca / 15 tệp**, gồm **45 ca kế thừa B1–B4** + **1 ca T37** (kịch bản 13) + **15 ca C1** + **1 ca công tắc Hồ sơ** chờ B4 nạp trạng thái. Cả 16 kịch bản đều có ca; phần C1 tập trung luồng lỗi, quyền truy cập, thiếu dữ liệu và thao tác lặp (mục 4).
 
 ## 2. Setup/fixture tái dùng theo gói B
 
@@ -59,3 +59,28 @@
 | 14 | `risk` T13 404 danh mục không tồn tại | `v2-rui-ro-l5` ca 8 | Cùng “Không tải được dữ liệu rủi ro”, không nút Thử lại |
 
 Kết luận mapping: giữ nguyên fixture và kỳ vọng nghiệp vụ; khác biệt chỉ ở tuyến/bố cục v2 (tách màn, khối Hiệu suất, thẻ Tóm tắt AI), đã ánh xạ theo hành vi người dùng và kết quả cuối.
+
+## 4. Ca C1 bổ sung (15 ca + 1 ca công tắc)
+
+Cột “Loại” theo nhóm ưu tiên: **Lỗi** (dữ liệu/HTTP sai), **Quyền** (truy cập/đối tượng), **Thiếu** (thiếu dữ liệu/Quan sát), **Lặp** (thao tác lặp/idempotent).
+
+| # | Kịch bản | Spec · tên ca | Loại | Assertion riêng |
+|---|---|---|---|---|
+| C1-1 | 1 Danh mục VND | `v2-da-tien-te-fx` · “C1 · danh mục tên trống bị chặn tại form…” | Lỗi | `aria-invalid` + câu “Nhập tên danh mục.”; **0** POST `/portfolios`; số danh mục API không đổi |
+| C1-2 | 2 Đa tiền | `v2-da-tien-te-fx` · “C1 · đổi ngoại tệ với tỷ giá không phải số…” | Lỗi | POST 422; `#transaction-fx-rate` `aria-invalid`; sổ còn 1 dòng; API `total=1` |
+| C1-3 | 3 Nhập sao kê | `v2-sao-ke-theo-doi` · “C1 · nhập sao kê chế độ tất cả hoặc không gì…” | Lỗi | Báo “Không ghi dòng nào.” + 5 dòng lỗi; lô `failed` `rows_ok=0`; sổ 0 dòng |
+| C1-4 | 3 Nhập sao kê | `v2-sao-ke-theo-doi` · “C1 · xác nhận ghi cùng lô lần hai…” | Lặp | Lần hai 409 `already_committed`; API `total=25` (không nhân đôi) |
+| C1-5 | 4 Theo dõi | `v2-sao-ke-theo-doi` · “C1 · theo dõi: thêm cùng mã lần hai…” | Lặp | Thêm MSA hai lần vẫn **1 dòng**; đổi tên rỗng thì nút “Lưu tên” bị khóa |
+| C1-6 | 6 So sánh | `v2-sao-ke-theo-doi` · “C1 · so sánh chỉ số trước khi đủ 20 cặp…” | Thiếu | API `insufficient_data`, `observations<20`, `beta=null`; UI nêu đúng số cặp và “—” + “tối thiểu 20 cặp” |
+| C1-7 | 7 Giấy khớp | `v2-c1-paper-access` · “C1 · lệnh giấy số lượng không hợp lệ…” | Lỗi | POST 422; cảnh báo hiện; API danh sách lệnh **rỗng** |
+| C1-8 | 8/16 Giấy · quyền nhóm | `v2-c1-paper-access` · “C1 · người ngoài nhóm đọc/đặt lệnh…” | Quyền | POST lệnh, GET lệnh, GET sổ đều **404 `not_found`**; sổ chủ nhóm không đổi |
+| C1-9 | 10 Cảnh báo | `v2-c1-alerts-access` · “C1 · ngưỡng cảnh báo không phải số…” | Lỗi | POST 422; cảnh báo nêu `invalid_number`; 0 quy tắc được tạo |
+| C1-10 | 10 Cảnh báo | `v2-c1-alerts-access` · “C1 · người dùng thường không đặt được `sync_failed`…” | Quyền | POST 403 `forbidden` + câu UI; `/admin/alerts/evaluate` cũng 403; 0 quy tắc |
+| C1-11 | 10 Cảnh báo | `v2-c1-alerts-access` · “C1 · tắt rồi bật lại quy tắc…” | Lặp | Sau Tắt→Bật còn **1** quy tắc, `enabled=true` qua API |
+| C1-12 | 11 Thông báo | `v2-c1-alerts-access` · “C1 · chưa đăng nhập không đọc được…” | Quyền | `/notifications` và `/alert-rules` trả **401**; UI chỉ hiện cổng đăng nhập, không thanh điều hướng/chuông |
+| C1-13 | 12 Báo cáo | `v2-b4` · “C1 · báo cáo thuộc tài khoản khác…” | Quyền | B đọc danh sách và tải tệp của A đều **404 `not_found`** |
+| C1-14 | 14 Tóm tắt AI | `v2-b4` · “C1 · tóm tắt AI khi thiếu dữ liệu…” | Thiếu | Tóm tắt 200; `data_gaps.length>0`; UI hiện “Dữ liệu còn thiếu” đúng câu và giữ miễn trừ nguyên văn |
+| C1-15 | 15 Tin tức | `v2-b4` · “C1 · tin tức từ chối days ngoài 1..30…” | Lỗi | `days=0/31` → 422 `validation_error`; `days=30` → 200; tab Tin tức tải được, không cảnh báo, còn miễn trừ |
+| C1-16 | 13 Trợ lý AI | `v2-b4-ai-toggle` · “công tắc Hồ sơ hiện đúng sau tải lại và sau khi đổi tài khoản” | Quyền/Thiếu | Chờ B4 nạp `GET /profile`: radio Bật/Tắt đúng sau reload; đổi sang B thấy trạng thái của B. Hiện **SKIP có lý do** tới khi #85 sửa xong |
+
+`C1-16` dùng `test.skip` có điều kiện: nếu thẻ Hồ sơ chưa nạp trạng thái đã lưu thì báo SKIP kèm lý do; khi B4 sửa, ca tự bật và kiểm radio trực tiếp.

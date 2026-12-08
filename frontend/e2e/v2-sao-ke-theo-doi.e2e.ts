@@ -389,3 +389,105 @@ test("FX-5 · beta 1,20; ca phẳng và dưới 20 cặp hiện đúng lý do", 
 
   expect(errors, "không có lỗi JavaScript trên trang").toEqual([]);
 });
+
+test("C1 · nhập sao kê chế độ tất cả hoặc không gì: có dòng lỗi thì ghi 0 dòng", async ({ appPage: page }) => {
+  const portfolioId = await createPortfolio(page, `C1 all-or-nothing ${Date.now().toString(36)}`, "VND");
+  await page.goto(`/#/nhap-sao-ke?p=${portfolioId}`);
+  await expect(page.getByRole("heading", { name: "Nhập sao kê", exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator("#b2-import-template option")).not.toHaveCount(0);
+
+  await page.locator("#b2-import-file").setInputFiles(fx4Csv);
+  await page.getByRole("button", { name: "Xem trước tệp", exact: true }).click();
+  const preview = page.locator('section[aria-labelledby="b2-import-preview"]');
+  await expect(preview).toBeVisible({ timeout: 20_000 });
+  await expect(preview.locator("dl.v2-metrics").getByText("Dòng lỗi").locator("..")).toContainText("5");
+
+  await page.getByRole("radio", { name: /Tất cả hoặc không gì/ }).check();
+  await page.getByRole("button", { name: "Xác nhận ghi", exact: true }).click();
+  const outcome = page.locator('[aria-label="Kết quả ghi"]');
+  await expect(outcome).toContainText("Không ghi dòng nào.");
+  await expect(outcome.locator("li")).toHaveCount(5);
+
+  const history = page.getByRole("table", { name: "Lịch sử nhập sao kê" });
+  await expect(history.locator("tbody tr").first()).toContainText("Thất bại");
+
+  const batches = await (await page.request.get(`/api/v1/portfolios/${portfolioId}/imports`)).json() as {
+    items: { status: string; rows_ok: number; rows_error: number }[];
+  };
+  expect(batches.items[0]).toMatchObject({ status: "failed", rows_ok: 0, rows_error: 5 });
+  const ledger = await (await page.request.get(`/api/v1/portfolios/${portfolioId}/transactions`)).json() as { total: number };
+  expect(ledger.total, "không có dòng nào được ghi").toBe(0);
+});
+
+test("C1 · xác nhận ghi cùng lô lần hai trả 409 và không nhân đôi giao dịch", async ({ appPage: page }) => {
+  const portfolioId = await createPortfolio(page, `C1 commit-twice ${Date.now().toString(36)}`, "VND");
+  await page.goto(`/#/nhap-sao-ke?p=${portfolioId}`);
+  await expect(page.getByRole("heading", { name: "Nhập sao kê", exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator("#b2-import-template option")).not.toHaveCount(0);
+
+  await page.locator("#b2-import-file").setInputFiles(fx4Csv);
+  await page.getByRole("button", { name: "Xem trước tệp", exact: true }).click();
+  await expect(page.locator('section[aria-labelledby="b2-import-preview"]')).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Xác nhận ghi", exact: true }).click();
+  const outcome = page.locator('[aria-label="Kết quả ghi"]');
+  await expect(outcome).toContainText("Đã ghi", { timeout: 20_000 });
+  await expect(outcome).toContainText("25");
+
+  const repeated = page.waitForResponse((response) =>
+    response.request().method() === "POST" && new URL(response.url()).pathname.endsWith("/commit"),
+  );
+  await page.getByRole("button", { name: "Xác nhận ghi", exact: true }).click();
+  expect((await repeated).status(), "lô đã ghi phải trả 409").toBe(409);
+  await expect(
+    page.locator('[aria-label="Lỗi xác nhận ghi"]'),
+    "UI nêu lô đã được ghi trước đó",
+  ).toContainText("already_committed");
+
+  const ledger = await (await page.request.get(`/api/v1/portfolios/${portfolioId}/transactions?limit=500`)).json() as {
+    total: number;
+  };
+  expect(ledger.total, "không nhân đôi 25 giao dịch").toBe(25);
+});
+
+test("C1 · theo dõi: thêm cùng mã lần hai không nhân bản, đổi tên rỗng bị khóa", async ({ appPage: page }) => {
+  const name = `C1 theo dõi ${Date.now().toString(36)}`;
+  await page.goto("/#/theo-doi");
+  await expect(page.getByRole("heading", { name: "Danh sách theo dõi", exact: true })).toBeVisible({ timeout: 20_000 });
+  await page.locator("#b2-watchlist-new-name").fill(name);
+  await page.getByRole("button", { name: "Tạo danh sách", exact: true }).click();
+  await expect(page.getByRole("heading", { name, level: 2 })).toBeVisible({ timeout: 15_000 });
+
+  await page.locator("#b2-watchlist-exchange").selectOption("XSTC");
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    await pickAsset(page, "#b2-watchlist-asset", "MSA");
+    await page.getByRole("button", { name: "Thêm mã", exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Đã thêm MSA" })).toBeVisible({ timeout: 15_000 });
+  }
+  const quotes = page.getByRole("table", { name: "Giá các mã theo dõi" });
+  await expect(quotes.getByRole("row", { name: /MSA/ }), "chỉ một dòng MSA").toHaveCount(1);
+
+  await page.locator("#b2-watchlist-rename").fill("   ");
+  await expect(page.getByRole("button", { name: "Lưu tên", exact: true })).toBeDisabled();
+  await expect(page.getByRole("heading", { name, level: 2 })).toBeVisible();
+});
+
+test("C1 · so sánh chỉ số trước khi đủ 20 cặp hiện lý do, không bịa số", async ({ appPage: page }) => {
+  const portfolioId = await createFx5Portfolio(page, provision.sessions[0]);
+  const asOf = provision.sessions[5];
+  expect(asOf, "có phiên giữa chuỗi FX-5").toBeTruthy();
+
+  const reply = await page.request.get(
+    `/api/v1/portfolios/${portfolioId}/benchmark?code=SPX&period=ALL&as_of=${asOf}`,
+  );
+  expect(reply.ok()).toBe(true);
+  const data = (await reply.json()) as { status: string; observations: number; beta: string | null };
+  expect(data.status).toBe("insufficient_data");
+  expect(data.observations).toBeLessThan(20);
+  expect(data.beta).toBeNull();
+
+  benchmarkPortfolioId = portfolioId;
+  await openBenchmark(page, asOf as string);
+  await expect(page.getByText(`Chưa đủ 20 cặp quan sát (hiện có ${data.observations} cặp)`)).toBeVisible({ timeout: 20_000 });
+  await expect(metricCard(page, "Beta")).toContainText("—");
+  await expect(metricCard(page, "Beta")).toContainText("tối thiểu 20 cặp");
+});
