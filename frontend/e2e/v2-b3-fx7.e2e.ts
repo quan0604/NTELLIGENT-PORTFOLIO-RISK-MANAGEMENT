@@ -49,13 +49,43 @@ async function csrfOf(page: Page): Promise<string> {
   return ((await (await page.request.get("/api/v1/auth/me")).json()) as { csrf_token: string }).csrf_token;
 }
 
-function ensureAdminCasePrices(stack: StackConfig): void {
+interface SessionPair { evaluation: string; previous: string }
+
+/** Ngày theo múi giờ sàn XSTC (giống `local_today` của backend), không dựa vào đồng hồ của máy chạy Playwright. */
+function exchangeLocalDate(stack: StackConfig): string {
+  return psql(stack, "WITH e AS (SELECT timezone tz FROM exchanges WHERE mic='XSTC') SELECT (now() AT TIME ZONE e.tz)::date::text FROM e")[0];
+}
+
+/** Hai phiên cuối không sau `localDate` theo đúng lịch XSTC: [phiên đánh giá, phiên liền trước]. */
+function sessionsUpTo(stack: StackConfig, localDate: string): SessionPair {
+  const rows = psql(stack, `WITH e AS (SELECT calendar_id cal FROM exchanges WHERE mic='XSTC') SELECT tc.session_date::text FROM trading_calendars tc, e WHERE tc.calendar_id=e.cal AND tc.session_date <= DATE '${localDate}' ORDER BY tc.session_date DESC LIMIT 2`);
+  expect(rows.length, `lịch XSTC phải có ít nhất hai phiên không sau ${localDate}`).toBe(2);
+  return { evaluation: rows[0], previous: rows[1] };
+}
+
+/** Nạp ABC/XSTC ở phiên liền trước 10.000 và phiên đánh giá 10.200; trả cặp phiên đã nạp. */
+function ensureAdminCasePrices(stack: StackConfig): SessionPair {
+  const pair = sessionsUpTo(stack, exchangeLocalDate(stack));
   const abc = psql(stack, "SELECT id FROM assets WHERE symbol='ABC' AND exchange='XSTC' AND is_active");
   expect(abc.length).toBe(1);
   psqlScript(stack, [
-    `INSERT INTO price_history (asset_id, session_date, close, source, is_simulated, currency) VALUES (${abc[0]}, DATE '2026-12-04', 10000, 'fixture', true, 'VND') ON CONFLICT (asset_id, session_date) DO UPDATE SET close=excluded.close;`,
-    `INSERT INTO price_history (asset_id, session_date, close, source, is_simulated, currency) VALUES (${abc[0]}, DATE '2026-12-07', 10200, 'fixture', true, 'VND') ON CONFLICT (asset_id, session_date) DO UPDATE SET close=excluded.close;`,
+    `INSERT INTO price_history (asset_id, session_date, close, source, is_simulated, currency) VALUES (${abc[0]}, DATE '${pair.previous}', 10000, 'fixture', true, 'VND') ON CONFLICT (asset_id, session_date) DO UPDATE SET close=excluded.close;`,
+    `INSERT INTO price_history (asset_id, session_date, close, source, is_simulated, currency) VALUES (${abc[0]}, DATE '${pair.evaluation}', 10200, 'fixture', true, 'VND') ON CONFLICT (asset_id, session_date) DO UPDATE SET close=excluded.close;`,
   ].join("\n"));
+  return pair;
+}
+
+/** Khoảng trống gần nhất trên lịch (cuối tuần/nghỉ) trong 20 phiên gần đây. */
+function nearestGapProbe(stack: StackConfig): { before: string; nonTradingDay: string } {
+  const row = psql(stack, [
+    "WITH e AS (SELECT timezone tz, calendar_id cal FROM exchanges WHERE mic='XSTC'),",
+    "s AS (SELECT session_date, LAG(session_date) OVER (ORDER BY session_date) AS prev FROM trading_calendars, e WHERE calendar_id=cal AND session_date <= (now() AT TIME ZONE tz)::date)",
+    "SELECT session_date::text, prev::text, (prev + INTERVAL '1 day')::date::text FROM s",
+    "WHERE prev IS NOT NULL AND session_date - prev > 1 ORDER BY session_date DESC LIMIT 1",
+  ].join(" "))[0];
+  expect(row, "lịch phải có ít nhất một khoảng cuối tuần/nghỉ gần đây").toBeTruthy();
+  const [, before, nonTradingDay] = row.split("|");
+  return { before, nonTradingDay };
 }
 
 test("FX-7 · worker lịch sử khớp đáp án, lịch sử quy tắc và chuông qua API thật", async ({ browser, baseURL }) => {
@@ -160,7 +190,12 @@ test("FX-7 · endpoint admin, đánh dấu đã đọc và đổi tài khoản A
   const origin = new URL(baseURL ?? "https://localhost:8443").origin;
   const contexts: BrowserContext[] = [];
   try {
-    ensureAdminCasePrices(stack);
+    const pair = ensureAdminCasePrices(stack);
+    // Ngày không giao dịch (cuối tuần/nghỉ) chọn về phiên trước khoảng trống, không phải chính ngày đó.
+    const gap = nearestGapProbe(stack);
+    const snapped = sessionsUpTo(stack, gap.nonTradingDay);
+    expect(snapped.evaluation).toBe(gap.before);
+    expect(snapped.evaluation).not.toBe(gap.nonTradingDay);
     const context = await browser.newContext({ baseURL: origin, ignoreHTTPSErrors: true });
     contexts.push(context);
 
@@ -189,7 +224,10 @@ test("FX-7 · endpoint admin, đánh dấu đã đọc và đổi tài khoản A
     const adminCsrf = ((await login.json()) as { csrf_token: string }).csrf_token;
     const evaluated = await adminContext.request.post("/api/v1/admin/alerts/evaluate", { headers: { Origin: origin, "X-CSRF-Token": adminCsrf } });
     expect(evaluated.status()).toBe(202);
-    expect((((await evaluated.json()) as { fired: number }).fired)).toBeGreaterThanOrEqual(2);
+    const summary = (await evaluated.json()) as { fired: number; as_of: string };
+    // as_of phải đúng phiên đã nạp giá 10.200 (phiên gần nhất không sau ngày backend).
+    expect(summary.as_of).toBe(pair.evaluation);
+    expect(summary.fired).toBeGreaterThanOrEqual(2);
 
     // Chuông của A: 2 chưa đọc, đánh dấu 1 còn 1.
     await page.reload();

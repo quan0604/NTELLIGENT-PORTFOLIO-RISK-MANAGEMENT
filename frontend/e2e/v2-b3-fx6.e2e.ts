@@ -49,8 +49,6 @@ function priceScript(): string {
   for (let d = 20; d <= 31; d += 1) rows.push([`2026-10-${d}`, 10000]);
   rows.push(["2026-11-01", 10000]);
   for (const price of [["2026-11-02", 10000], ["2026-11-03", 10100], ["2026-11-04", 10200], ["2026-11-05", 10300], ["2026-11-06", 10400], ["2026-11-09", 10500], ["2026-11-10", 10600], ["2026-11-11", 10700], ["2026-11-12", 10800], ["2026-11-13", 10900]] as Array<[string, number]>) rows.push(price);
-  // Hai mốc cho ca endpoint admin của FX-7 (giá hôm nay so với phiên trước, dùng ABC thật của stack).
-  rows.push(["2026-12-04", 10000], ["2026-12-07", 10200]);
   const lines = ["BEGIN;"];
   for (const [day, close] of rows) {
     lines.push(
