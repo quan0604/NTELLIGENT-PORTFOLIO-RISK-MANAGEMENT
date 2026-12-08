@@ -1,0 +1,65 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { expect, test } from "@playwright/test";
+
+const origin = new URL(process.env.IPRM_E2E_BASE_URL ?? "https://localhost:8443").origin;
+
+test("B3 · tạo nhóm, tham gia và giữ nguyên lệnh sai lô trên API thật", async ({ page, browser }) => {
+  const email = `b3-${randomUUID()}@example.com`;
+  const password = `Aa7!${randomBytes(18).toString("hex")}`;
+  const registered = await page.request.post("/api/v1/auth/register", { data: { email, password }, headers: { Origin: origin } });
+  expect(registered.status()).toBe(201);
+  const login = await page.request.post("/api/v1/auth/login", { data: { email, password }, headers: { Origin: origin } });
+  expect(login.status()).toBe(200);
+  await page.goto("/#/nhom-giay");
+  await expect(page.getByRole("heading", { name: "Nhóm giao dịch giấy" })).toBeVisible();
+  await page.getByLabel("Tên nhóm").fill(`B3 ${Date.now()}`);
+  await page.getByLabel("Ngày bắt đầu").fill("2026-01-01");
+  await page.getByLabel("Ngày kết thúc").fill("2027-12-31");
+  const creating = page.waitForResponse((r) => r.url().endsWith("/paper-groups") && r.request().method() === "POST");
+  await page.getByRole("button", { name: "Tạo nhóm", exact: true }).click();
+  const created = await creating;
+  expect(created.status()).toBe(201);
+  const group = await created.json() as { id: string; portfolio_id: string; join_code: string };
+  await expect(page.getByText(group.join_code)).toBeVisible();
+  await page.getByRole("link", { name: "Đặt lệnh giấy" }).click();
+  const asset = page.getByLabel("Tài sản");
+  const option = asset.locator("option").filter({ hasText: "MSA · XSTC" }).first();
+  await expect(option).toHaveCount(1);
+  await asset.selectOption(await option.getAttribute("value") ?? "");
+  await page.getByLabel("Số lượng").fill("150");
+  const placing = page.waitForResponse((r) => r.url().includes(`/portfolios/${group.portfolio_id}/paper-orders`) && r.request().method() === "POST");
+  await page.getByRole("button", { name: "Đặt lệnh giấy" }).click();
+  const placed = await placing;
+  expect(placed.status()).toBe(201);
+  const order = await placed.json() as { status: string; quantity: string; reject_reason: string; transaction_id: string | null };
+  expect(order.status).toBe("rejected");
+  expect(Number(order.quantity)).toBe(150);
+  expect(order.reject_reason).toBe("invalid_lot_size");
+  expect(order.transaction_id).toBeNull();
+  await expect(page.getByText(/Bị từ chối.*invalid_lot_size/)).toBeVisible();
+  const other = await browser.newContext({ baseURL: origin, ignoreHTTPSErrors: true });
+  try {
+    const emailB = `b3-${randomUUID()}@example.com`;
+    const passwordB = `Aa7!${randomBytes(18).toString("hex")}`;
+    expect((await other.request.post("/api/v1/auth/register", { data: { email: emailB, password: passwordB }, headers: { Origin: origin } })).status()).toBe(201);
+    expect((await other.request.post("/api/v1/auth/login", { data: { email: emailB, password: passwordB }, headers: { Origin: origin } })).status()).toBe(200);
+    expect((await other.request.get(`/api/v1/paper-groups/${group.id}/leaderboard`)).status()).toBe(404);
+    const pageB = await other.newPage();
+    await pageB.goto("/#/nhom-giay");
+    await pageB.getByLabel("Mã tham gia").fill(group.join_code);
+    const joining = pageB.waitForResponse((r) => r.url().endsWith("/paper-groups/join") && r.request().method() === "POST");
+    await pageB.getByRole("button", { name: "Tham gia", exact: true }).click();
+    const joined = await joining;
+    expect(joined.status()).toBe(200);
+    const member = await joined.json() as { id: string; portfolio_id: string };
+    expect(member.id).toBe(group.id);
+    expect(member.portfolio_id).not.toBe(group.portfolio_id);
+    const again = pageB.waitForResponse((r) => r.url().endsWith("/paper-groups/join") && r.request().method() === "POST");
+    await pageB.getByRole("button", { name: "Tham gia", exact: true }).click();
+    expect((await (await again).json() as { portfolio_id: string }).portfolio_id).toBe(member.portfolio_id);
+    await pageB.getByRole("link", { name: "Đặt lệnh giấy" }).click();
+    const list = await pageB.request.get(`/api/v1/portfolios/${member.portfolio_id}/paper-orders`);
+    expect(list.status()).toBe(200);
+    await expect(pageB.getByText("danh mục mô phỏng")).toBeVisible();
+  } finally { await other.close(); }
+});

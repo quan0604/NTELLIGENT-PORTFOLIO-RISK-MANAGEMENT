@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "./components/icons";
+import { NotificationsBell } from "./components/NotificationsBell";
 import { ErrorState } from "./components/States";
 import { FoundationPage } from "./pages/FoundationPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -16,6 +17,9 @@ import { ImportPage } from "./pages/ImportPage";
 import { WatchlistPage } from "./pages/WatchlistPage";
 import { ScreenerPage } from "./pages/ScreenerPage";
 import { BenchmarkPage } from "./pages/BenchmarkPage";
+import { PaperGroupsPage, type PaperGroup } from "./pages/PaperGroupsPage";
+import { PaperOrdersPage } from "./pages/PaperOrdersPage";
+import { AlertsPage } from "./pages/AlertsPage";
 import { usePortfolioList, type PortfolioListState } from "./portfolio/hooks";
 import { pageIdFromHash, portfolioIdFromHash } from "./portfolio/hash";
 import { riskPeriodFromHash } from "./risk/riskQuery";
@@ -31,7 +35,7 @@ export interface NavItem {
   label: string;
   icon: IconName;
   /** Lát G-UI1 phụ trách nội dung. "L1" là khung hiện tại; "B2" là bốn màn hình T30. */
-  slice: "L1" | "L3" | "L4" | "L5" | "L6" | "B2";
+  slice: "L1" | "L3" | "L4" | "L5" | "L6" | "B2" | "B3";
   /** Chỉ vai trò admin mới thấy (cùng quy tắc với v1). */
   adminOnly?: boolean;
 }
@@ -45,6 +49,9 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { id: "theo-doi", label: "Danh sách theo dõi", icon: "watchlist", slice: "B2" },
   { id: "bo-loc", label: "Bộ lọc mã", icon: "filter", slice: "B2" },
   { id: "so-sanh-chi-so", label: "So sánh chỉ số", icon: "benchmark", slice: "B2" },
+  { id: "nhom-giay", label: "Nhóm giấy", icon: "portfolio", slice: "B3" },
+  { id: "lenh-giay", label: "Lệnh giấy", icon: "trade", slice: "B3" },
+  { id: "canh-bao", label: "Cảnh báo", icon: "bell", slice: "B3" },
   { id: "ho-so-rui-ro", label: "Hồ sơ rủi ro", icon: "profile", slice: "L5" },
   { id: "quan-tri", label: "Quản trị", icon: "admin", slice: "L6", adminOnly: true },
 ];
@@ -125,12 +132,16 @@ function Topbar({
   onSelect,
   signingOut,
   onSignOut,
+  userId,
+  csrfToken,
 }: {
   portfolios: PortfolioListState;
   selectedId: string | null;
   onSelect: (portfolioId: string) => void;
   signingOut: boolean;
   onSignOut: () => void;
+  userId: string | null;
+  csrfToken: string | null;
 }) {
   const options = portfolioOptionsText(portfolios);
   const disabled = portfolios.loading || portfolios.error !== null || portfolios.items.length === 0;
@@ -166,9 +177,7 @@ function Topbar({
       <span id="v2-portfolio-help" className="v2-visually-hidden">
         {options.help}
       </span>
-      <button type="button" className="v2-icon-button" aria-label="Thông báo, chưa có thông báo mới">
-        <Icon name="bell" />
-      </button>
+      <NotificationsBell key={userId} csrfToken={csrfToken} />
       <ThemeMenu />
       <button type="button" className="v2-icon-button v2-topbar-account" aria-label="Tài khoản">
         <Icon name="account" />
@@ -277,6 +286,7 @@ export function SignedInShell({ session }: { session: SessionContextValue }) {
   // Lựa chọn danh mục của phiên, giữ qua mọi trang v2 (không lưu sang lần tải lại trang).
   const [chosenId, setChosenId] = useState<string | null>(() => portfolioIdFromHash(hash));
   const [signingOut, setSigningOut] = useState(false);
+  const [paperGroup, setPaperGroup] = useState<{ owner: string | null; group: PaperGroup } | null>(null);
   const { role, csrfToken, userId } = session;
   const items = visibleNavItems(role);
   const portfolios = usePortfolioList();
@@ -306,6 +316,7 @@ export function SignedInShell({ session }: { session: SessionContextValue }) {
   }, [userId]);
 
   const selectedId = resolveSelectedId(chosenId, portfolios);
+  const currentGroup = paperGroup?.owner === userId ? paperGroup.group : null;
   const query = portfolioQuery(selectedId);
   const selectPortfolio = (portfolioId: string) => {
     setChosenId(portfolioId);
@@ -335,6 +346,8 @@ export function SignedInShell({ session }: { session: SessionContextValue }) {
         Chuyển tới nội dung chính
       </a>
       <Topbar
+        userId={userId}
+        csrfToken={csrfToken}
         portfolios={portfolios}
         selectedId={selectedId}
         onSelect={selectPortfolio}
@@ -393,6 +406,9 @@ export function SignedInShell({ session }: { session: SessionContextValue }) {
           ) : null}
           {!adminRoute && current?.id === "theo-doi" ? <WatchlistPage csrfToken={csrfToken} /> : null}
           {!adminRoute && current?.id === "bo-loc" ? <ScreenerPage /> : null}
+          {!adminRoute && current?.id === "nhom-giay" ? <PaperGroupsPage key={userId} csrfToken={csrfToken} group={currentGroup} onGroup={(group) => setPaperGroup({ owner: userId, group })} /> : null}
+          {!adminRoute && current?.id === "lenh-giay" ? <PaperOrdersPage key={userId} csrfToken={csrfToken} group={currentGroup} /> : null}
+          {!adminRoute && current?.id === "canh-bao" ? <AlertsPage key={userId} csrfToken={csrfToken} portfolioId={selectedId} /> : null}
           {!adminRoute && current?.id === "so-sanh-chi-so" ? (
             <BenchmarkPage
               portfolios={portfolios}
@@ -414,7 +430,7 @@ export function SignedInShell({ session }: { session: SessionContextValue }) {
             />
           ) : null}
           {!adminRoute && current?.id === "ho-so-rui-ro" ? <ProfilePage csrfToken={csrfToken} /> : null}
-          {!adminRoute && current && !["khung", "danh-muc", "giao-dich", "rui-ro", "nhap-sao-ke", "theo-doi", "bo-loc", "so-sanh-chi-so", "ho-so-rui-ro"].includes(current.id) ? (
+          {!adminRoute && current && !["khung", "danh-muc", "giao-dich", "rui-ro", "nhap-sao-ke", "theo-doi", "bo-loc", "so-sanh-chi-so", "ho-so-rui-ro", "nhom-giay", "lenh-giay", "canh-bao"].includes(current.id) ? (
             <PendingPage title={current.label} slice={current.slice} />
           ) : null}
         </main>
