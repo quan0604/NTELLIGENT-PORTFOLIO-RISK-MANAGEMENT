@@ -14,7 +14,7 @@ import os
 import re
 import uuid
 from collections.abc import Callable
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
 from typing import Any
@@ -30,7 +30,7 @@ from app.core.version import API_VERSION
 from app.db.models import FxRate, Portfolio, PriceHistory
 from app.services import reports as report_service
 from app.worker import run_b4_job
-from tests.conftest import PASSWORD_A, PASSWORD_B, START, TEST_ORIGIN
+from tests.conftest import PASSWORD_A, PASSWORD_B, START, TEST_ORIGIN, FakeClock
 from tests.helpers import csrf_headers, login, register_and_login
 
 pytestmark = pytest.mark.postgres
@@ -561,3 +561,67 @@ def test_file_size_is_null_when_stored_file_no_longer_matches_its_hash(
     detail = client.get(f"/api/v1/portfolios/{vnd_portfolio}/reports/{job['id']}").json()
     assert detail["file_size"] is None
     assert detail["file_sha256"] == job["file_sha256"]
+
+
+@pytest.mark.parametrize("complete_end", [False, True], ids=["missing-close-and-fx", "complete-month"])
+def test_fx3_month_report_metadata_tracks_prices_used_in_period(
+    owner: tuple[TestClient, str], vnd_portfolio: str, world: Session, report_dir: Any,
+    clock: FakeClock, complete_end: bool,
+) -> None:
+    clock.now = datetime(2026, 12, 1, 12, tzinfo=UTC)
+    end = "2026-11-30"
+    if complete_end:
+        xyz = world.execute(text("SELECT id FROM assets WHERE symbol = 'XYZ'")).scalar_one()
+        for day in (12, 13, 16, 17, 18, 19, 20, 23, 24, 25, 27, 30):
+            session_date = date(2026, 11, day)
+            world.add(PriceHistory(asset_id=xyz, session_date=session_date, close=Decimal("120"),
+                                   source="fixture", is_simulated=True))
+            world.add(FxRate(base="USD", quote="VND", rate_date=session_date, rate=Decimal("25900")))
+    else:
+        world.execute(text("DELETE FROM fx_rates WHERE rate_date > '2026-11-03'"))
+    world.commit()
+
+    client, _ = owner
+    session = login(client, EMAIL, PASSWORD_A, origin=TEST_ORIGIN)
+    assert session.status_code == 200, session.text
+    token = session.json()["csrf_token"]
+    path = f"{PORTFOLIOS}/{vnd_portfolio}"
+    valuation_response = client.get(f"{path}/valuation", params={"as_of": end})
+    performance_response = client.get(f"{path}/performance", params={"as_of": end, "period": "1M"})
+    assert valuation_response.status_code == 200, valuation_response.text
+    assert performance_response.status_code == 200, performance_response.text
+    valuation = valuation_response.json()
+    performance = performance_response.json()
+    assert (performance["price_source"], performance["is_simulated"]) == ("fixture", True)
+    if complete_end:
+        assert valuation["nav"] == "284900000"
+        assert performance["twr"]["value"] is not None
+    else:
+        assert valuation["data_status"] == "missing_fx"
+        assert valuation["nav"] is None
+        assert valuation["price_source"] is None and valuation["is_simulated"] is False
+        assert performance["twr"]["value"] is None
+
+    for fmt in ("pdf", "xlsx"):
+        job = _create_done(
+            client, token, vnd_portfolio, fmt,
+            lambda: report_service.process_queued(
+                world.get_bind(), report_dir=str(report_dir), now=clock.now, iprm_version=API_VERSION,
+            ),
+            period_kind="month", period_start="2026-11-01", period_end=end,
+        )
+        assert job["status"] == "done", job
+        download = client.get(f"{path}/reports/{job['id']}/file")
+        assert download.status_code == 200
+        assert hashlib.sha256(download.content).hexdigest() == job["file_sha256"]
+        if fmt == "pdf":
+            report = " ".join(" ".join(_pdf_pages(download.content)).split())
+            assert "Nguồn giá fixture" in report
+            assert "Dữ liệu mô phỏng Có (dữ liệu mô phỏng)" in report
+        else:
+            with BytesIO(download.content) as data:
+                book = load_workbook(data, data_only=True)
+                rows = {row[0]: row[1] for row in book.worksheets[0].values if row[0]}
+                assert rows["Nguồn giá"] == "fixture"
+                assert rows["Dữ liệu mô phỏng"] == "Có (dữ liệu mô phỏng)"
+                book.close()

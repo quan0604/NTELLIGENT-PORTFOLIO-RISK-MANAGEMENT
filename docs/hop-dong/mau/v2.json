@@ -1575,6 +1575,15 @@
       }
     },
     {
+      "name": "getAssistantSettings · mặc định tắt",
+      "operationId": "getAssistantSettings",
+      "status": 200,
+      "response": {
+        "assistant_enabled": false,
+        "assistant_enabled_at": null
+      }
+    },
+    {
       "name": "updateAssistantSettings · bật AI",
       "operationId": "updateAssistantSettings",
       "status": 200,

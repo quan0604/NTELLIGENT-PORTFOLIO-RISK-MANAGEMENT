@@ -256,7 +256,11 @@ def build_document(
     sector_alloc = allocation_dict(db, portfolio, "sector", period_end, now)
 
     base = end_v.get("base_currency") or end_v.get("currency") or "USD"
-    simulated = "Có (dữ liệu mô phỏng)" if end_v.get("is_simulated") else "Không"
+    # Ngày cuối kỳ có thể thiếu giá hoặc FX dù hiệu suất trong kỳ đã dùng giá.
+    price_snapshots = (start_v, end_v, perf)
+    sources = {snapshot["price_source"] for snapshot in price_snapshots if snapshot.get("price_source")}
+    price_source = "mixed" if len(sources) > 1 else next(iter(sources), "không có")
+    simulated = "Có (dữ liệu mô phỏng)" if any(snapshot.get("is_simulated") for snapshot in price_snapshots) else "Không"
     meta = [
         ("Danh mục", portfolio.name),
         ("Loại kỳ", PERIOD_LABELS[period_kind]),
@@ -264,7 +268,7 @@ def build_document(
         ("Đến ngày", period_end.isoformat()),
         ("Ngày chốt số liệu", period_end.isoformat()),
         ("Tiền cơ sở", base),
-        ("Nguồn giá", end_v.get("price_source") or "không có"),
+        ("Nguồn giá", price_source),
         ("Dữ liệu mô phỏng", simulated),
         ("Phiên bản IPRM", iprm_version),
         ("Định dạng", FORMAT_LABELS[fmt]),

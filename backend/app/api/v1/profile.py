@@ -1,4 +1,4 @@
-"""Hồ sơ rủi ro của chính người dùng đăng nhập (getRiskProfile, putRiskProfile)."""
+"""Hồ sơ rủi ro và tùy chọn trợ lý của chính người dùng đăng nhập."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from app.core.request_id import request_id_of
 from app.db.models import RiskProfile
 from app.db.session import get_db
 from app.schemas.assistant import AssistantSettingsOut, AssistantSettingsUpdate
+from app.schemas.errors import error_response
 from app.schemas.profile import RiskProfileInput, RiskProfileOut
 from app.services import risk_profile as risk_service
 from app.services.risk_profile import RiskProfileData
@@ -72,6 +73,18 @@ def put_risk_profile(
         request_id=request_id_of(request),
     )
     return _risk_out(profile)
+
+
+@router.get(
+    "",
+    response_model=AssistantSettingsOut,
+    operation_id="getAssistantSettings",
+    responses={401: error_response("Chưa đăng nhập hoặc phiên đã hết hạn.")},
+)
+def get_profile(auth: CurrentAuth) -> AssistantSettingsOut:
+    return AssistantSettingsOut(
+        assistant_enabled=auth.user.assistant_enabled, assistant_enabled_at=auth.user.assistant_enabled_at
+    )
 
 
 @router.patch("", response_model=AssistantSettingsOut, operation_id="updateAssistantSettings")

@@ -3884,6 +3884,11 @@ paths:
       - reports
       operationId: createReport
       summary: Tạo báo cáo định kỳ
+      description: >-
+        Trong PDF và XLSX, Nguồn giá tổng hợp price_source từ định giá đầu kỳ, định giá cuối kỳ và hiệu suất
+        giới hạn theo kỳ báo cáo. Một nguồn được ghi theo tên, nhiều nguồn ghi mixed, không ghi nhận nguồn nào
+        thì ghi "không có". Dữ liệu mô phỏng ghi Có khi ít nhất một trong ba kết quả có is_simulated=true.
+        Thiếu giá hoặc tỷ giá cuối kỳ vẫn giữ dấu nguồn đã ghi nhận từ các phần còn lại.
       x-status: implemented
       x-task: T35
       x-v2: true
@@ -4243,6 +4248,29 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
   /api/v1/profile:
+    get:
+      tags:
+      - profile
+      operationId: getAssistantSettings
+      summary: Đọc tùy chọn trợ lý AI của tài khoản hiện tại
+      x-status: implemented
+      x-task: T23
+      x-v2: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Tùy chọn trợ lý đã lưu. Mặc định tắt và thời điểm bật là null.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantSettings'
+        '401':
+          description: Chưa đăng nhập hoặc phiên đã hết hạn.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
     patch:
       tags:
       - profile
