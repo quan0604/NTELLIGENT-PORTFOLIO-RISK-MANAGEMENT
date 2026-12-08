@@ -1,0 +1,15 @@
+719d539f-1643-4fde-8f9a-b5878d4ce856|3
+b5d58e47-2201-4f57-8538-26eaeb2caa6e|4
+f6ddf688-bbc1-4b36-b748-91d0f3266b4d|3
+buy|filled|
+buy|filled|
+buy|filled|
+buy|filled|
+buy|filled|
+buy|rejected|invalid_lot_size
+buy|rejected|insufficient_cash
+sell|filled|
+sell|filled|
+sell|filled|
+sell|filled|
+sell|filled|

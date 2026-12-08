@@ -1,0 +1,6 @@
+
+Running 1 test using 1 worker
+
+  ok 1 e2e\v2-b3-bell-mock.e2e.ts:4:1 › B3 chuông · tải, rỗng, lỗi, bàn phím và đánh dấu đã đọc (678ms)
+
+  1 passed (1.4s)

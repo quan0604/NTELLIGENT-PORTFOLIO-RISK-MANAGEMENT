@@ -1,0 +1,7 @@
+
+Running 2 tests using 1 worker
+
+  ok 1 e2e\v2-b3-fx7.e2e.ts:91:1 › FX-7 · worker lịch sử khớp đáp án, lịch sử quy tắc và chuông qua API thật (23.2s)
+  ok 2 e2e\v2-b3-fx7.e2e.ts:184:1 › FX-7 · endpoint admin, đánh dấu đã đọc và đổi tài khoản A→B với phản hồi tới muộn (5.1s)
+
+  2 passed (30.3s)

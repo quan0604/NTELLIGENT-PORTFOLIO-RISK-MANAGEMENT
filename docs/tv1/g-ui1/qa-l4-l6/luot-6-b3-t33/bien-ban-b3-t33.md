@@ -3,6 +3,7 @@
 - Người kiểm: QA_TESTER độc lập (TV1).
 - Biên bản trước (giữ nguyên): các lượt 1–5 trong [`..`](..) (`qa-l4-l6-bao-cao.md`, `luot-2/` … `luot-5-b2-t30/`).
 - Hồ sơ tác giả: `docs/tv1/b3-wip.md` tại chính head được kiểm.
+> **Cập nhật lượt kiểm lại (2026-12-08):** F-B3-1 đã được sửa trên head `81177ad462b9f9ab3e1faabd93f9b597aa6eb054`; verdict B3/T33 trên head này là **PASS** — chi tiết mục 0.1. Bảng verdict dưới đây giữ nguyên làm lịch sử cho head `673cd9b`.
 - Môi trường: Docker 29.9.3 · Compose v5.7.0 · Node 24.14.0 · Playwright 1.65.0 (Chromium). Stack HTTPS `https://localhost:8443`, project `iprm-b3-qa`, seed demo; worker nền dừng để kiểm soát thời điểm khớp lệnh.
 
 ## 0. Verdict
@@ -13,6 +14,21 @@
 
 - **Bảng tree trong hồ sơ:** dòng “Tree” `34076df8b252dd112a89d8bf0ee1adab3182b61a` khớp head mã kiểm thử `aa635f42894c5768f67f326274c8b1b323900bd4`. Head #84 hiện tại là commit tài liệu `673cd9b`, tree **`fa7da6d`**; `git diff aa635f4..673cd9b` **chỉ** đổi `docs/tv1/b3-wip.md` — mã và spec trùng.
 - Head đã chứa `origin/main` (merge-base `f0fc70e`); không cần dựng cây ghép.
+
+## 0.1 Kiểm lại F-B3-1 trên head `81177ad` — verdict B3/T33: PASS
+
+| Hạng mục | SHA checkout | SHA nền | Tree | CI chuẩn | Kết quả | Verdict |
+|---|---|---|---|---|---|---|
+| B3/T33 · PR #84 (head sửa) | `81177ad462b9f9ab3e1faabd93f9b597aa6eb054` | `f0fc70e9972fc8955db34ed23c06124f2649a79d` (không đổi; head chứa nền) | `dff1b3e902bb316cef0a2a815f1d3783a96383ab` | **PASS 6/6** (run [47964303790](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/47964303790)) | **B3 5/5 PASS, 0 SKIP**; FX-7 **2/2**; cổng frontend **317/317** | **PASS** |
+
+- **Delta so với head lượt 1 `673cd9b`:** chỉ `frontend/e2e/v2-b3-fx6.e2e.ts`, `frontend/e2e/v2-b3-fx7.e2e.ts`, `docs/tv1/b3-wip.md` — **không** đổi mã ứng dụng hay spec hồi quy. Căn cứ kế thừa 32/32 v2 và 14/14 v1 từ lượt đầu (các log ở mục 6, head `673cd9b`).
+- **Logic sửa (F-B3-1):** `ensureAdminCasePrices` lấy ngày theo **múi giờ sàn XSTC** (`exchanges.timezone = Asia/Ho_Chi_Minh`), chọn **hai phiên XSTC cuối không sau ngày đó** từ `trading_calendars`, nạp ABC/XSTC **phiên liền trước = 10.000**, **phiên đánh giá = 10.200**; ca admin khẳng định `as_of` trả về **đúng phiên đã nạp** và thêm probe chọn phiên khi ngày đầu vào là cuối tuần/nghỉ.
+- **Số liệu môi trường (QA đo trên stack sạch):** ngày backend theo `Asia/Ho_Chi_Minh` = **2026-12-08**; **phiên đánh giá 2026-12-08**, **phiên liền trước 2026-12-07**; giá ABC đã nạp **12-07=10.000 → 12-08=10.200**; khoảng trống gần nhất trên lịch **12-05** (cuối tuần 12-05/06) và `sessionsUpTo(12-05)` chọn về **12-04** — đúng assertion của spec. Log: [`bang-chung/b3b-calendar-facts.txt`](bang-chung/b3b-calendar-facts.txt).
+- **FX-7 (2/2 PASS):** [`bang-chung/b3b-fx7.log`](bang-chung/b3b-fx7.log). Ca endpoint admin: `202`, `as_of = 2026-12-08` (bằng phiên đã nạp); tài khoản A nhận **2** thông báo; đánh dấu một → **2 → 1** chưa đọc (DB: 2 tổng/1 chưa đọc; sự kiện trên phiên 12-08 = 2 — [`bang-chung/b3b-fx7-postrun.txt`](bang-chung/b3b-fx7-postrun.txt)); phản hồi **thật** của A tới muộn vẫn giữ chuông B ở **0** (mức UI + độ trễ tiêm).
+- **Toàn bộ B3 (5/5, 0 SKIP):** paper 1/1, chuông mock 1/1 (phạm vi UI cô lập), FX-6 1/1 (chạy lại vì fixture đổi), FX-7 2/2 — [`b3b-paper.log`](bang-chung/b3b-paper.log), [`b3b-bell.log`](bang-chung/b3b-bell.log), [`b3b-fx6.log`](bang-chung/b3b-fx6.log), [`b3b-fx7-full.log`](bang-chung/b3b-fx7-full.log).
+- **FX-6 chạy lại:** sổ giấy **3/3/4** dòng `source='paper'` trên ba danh mục (DB: 3, 4, 3 — [`bang-chung/b3b-fx6-ledger.txt`](bang-chung/b3b-fx6-ledger.txt)); 8 lệnh mua khớp, 4 lệnh bán khớp, 2 lệnh bị từ chối (`insufficient_cash`, `invalid_lot_size`); xếp hạng **B → C → A** và TWR/MDD khớp đáp án theo assertion của spec.
+- **Cổng/CI:** `npm test` **317/317** (29 tệp), build v1/v2, offline, typecheck exit 0 — [`bang-chung/b3b-static.log`](bang-chung/b3b-static.log); `--list` v2 **37** ca — [`bang-chung/b3b-list-v2.log`](bang-chung/b3b-list-v2.log). CI 6/6 run 47964303790 đúng head.
+- **Trạng thái F-B3-1: ĐÓNG.** Verdict B3/T33 trên head `81177ad`/tree `dff1b3e`: **PASS**. Theo chỉ đạo, khi QA xác nhận bộ B3 chính thức xanh trên tree này, Leader trình duyệt merge #84; quyết định merge thuộc Leader.
 
 ## 1. Lỗi chặn (F-B3-1): ca FX-7 “endpoint admin” phụ thuộc ngày chạy
 
@@ -118,8 +134,11 @@ Dữ liệu fixture `fx6_paper.json`, đáp án `answers_v2.json`; ngày chốt 
 | [`bang-chung/b3-fx7-db-masked.txt`](bang-chung/b3-fx7-db-masked.txt) | Sự kiện/thông báo từ DB QA (đã che tài khoản) |
 | [`bang-chung/b3-reg-a.log`](bang-chung/b3-reg-a.log), [`b3-reg-b.log`](bang-chung/b3-reg-b.log), [`b3-reg-c.log`](bang-chung/b3-reg-c.log) | 32 ca hồi quy |
 | [`bang-chung/b3-v1-lan1-f5.log`](bang-chung/b3-v1-lan1-f5.log), [`b3-v1-portfolio-rerun.log`](bang-chung/b3-v1-portfolio-rerun.log), [`b3-v1-t17-lan3.log`](bang-chung/b3-v1-t17-lan3.log), [`b3-v1-portfolio-lan4.log`](bang-chung/b3-v1-portfolio-lan4.log) | v1 14/14 + chuỗi F5 |
+| [`bang-chung/b3b-static.log`](bang-chung/b3b-static.log), [`b3b-list-v2.log`](bang-chung/b3b-list-v2.log) | Head `81177ad`: cổng 317/317; danh sách 37 v2 |
+| [`bang-chung/b3b-calendar-facts.txt`](bang-chung/b3b-calendar-facts.txt), [`b3b-fx7.log`](bang-chung/b3b-fx7.log), [`b3b-fx7-postrun.txt`](bang-chung/b3b-fx7-postrun.txt) | Lượt kiểm lại F-B3-1: phiên đánh giá/liền trước, giá 10.000→10.200, FX-7 2/2 |
+| [`bang-chung/b3b-paper.log`](bang-chung/b3b-paper.log), [`b3b-bell.log`](bang-chung/b3b-bell.log), [`b3b-fx6.log`](bang-chung/b3b-fx6.log), [`b3b-fx6-ledger.txt`](bang-chung/b3b-fx6-ledger.txt), [`b3b-fx7-full.log`](bang-chung/b3b-fx7-full.log) | B3 5/5 trên head `81177ad` |
 
 ## 9. Điều kiện áp dụng
 
 - Kết quả gắn với head `673cd9b`/tree `fa7da6d` và nền `f0fc70e`. Nếu head hoặc `origin/main` đổi, phải chạy lại `--list` và các bộ ca tương ứng; F-B3-1 cần được sửa và chạy lại FX-7 trên head mới.
-- Verdict hiện tại: **FAIL** do F-B3-1 (một ca chính thức đỏ trên ngày QA); sản phẩm FX-6/FX-7 đạt trên API thật khi dữ liệu ngày phù hợp. Quyết định merge thuộc Leader.
+- Verdict theo head: `673cd9b` = **FAIL** (F-B3-1, lịch sử); `81177ad` = **PASS** sau khi F-B3-1 đóng (mục 0.1). Quyết định merge thuộc Leader.
