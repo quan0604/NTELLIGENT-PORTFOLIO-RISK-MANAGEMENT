@@ -12,6 +12,7 @@ import {
   type RiskDraft,
 } from "../profile/profile-logic";
 import { Skeleton } from "../components/States";
+import { AssistantConsentCard } from "../profile/AssistantConsentCard";
 
 export interface ProfilePageProps {
   csrfToken: string | null;
@@ -101,6 +102,7 @@ export function ProfilePage({ csrfToken }: ProfilePageProps) {
   };
 
   return (
+    <div className="v2-profile-page">
     <ProfileForm
       draft={draft}
       profile={profile}
@@ -114,5 +116,7 @@ export function ProfilePage({ csrfToken }: ProfilePageProps) {
       onSubmit={onSubmit}
       onRetryLoad={() => setAttempt((value) => value + 1)}
     />
+    <AssistantConsentCard csrfToken={csrfToken} />
+    </div>
   );
 }
