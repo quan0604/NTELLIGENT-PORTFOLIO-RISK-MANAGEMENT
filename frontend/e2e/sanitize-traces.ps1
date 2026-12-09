@@ -33,6 +33,8 @@ if ($env:IPRM_E2E_SECRET_KEY) { $secrets += [regex]::Escape($env:IPRM_E2E_SECRET
 # tên scheme (Bearer/Basic/Token). Lookahead giữ cho lần chạy thứ hai không đổi nội dung.
 $headerPatterns = @(
     @{ Pattern = '(?i)(X-CSRF-Token[ \t]*:[ \t]*)(?!\[REDACTED\])([^\s"\\,}\]]+)'; Replacement = '$1[REDACTED]' },
+    @{ Pattern = '(?i)(\bX-Api-Key[ \t]*:[ \t]*)(?!\[REDACTED\])([^\s"\\,}\]]+)'; Replacement = '$1[REDACTED]' },
+    @{ Pattern = '(?i)(\bX-Api-Key[ \t]*:[ \t]*")(?:[^"\\\r\n]|\\.)*(")'; Replacement = '$1[REDACTED]$2' },
     @{ Pattern = '(?i)(X-Idempotency-Key[ \t]*:[ \t]*)(?!\[REDACTED\])([^\s"\\,}\]]+)'; Replacement = '$1[REDACTED]' },
     @{ Pattern = '(?i)(\bAuthorization[ \t]*:[ \t]*)(?!\[REDACTED\])(?:(?:Bearer|Basic|Token)[ \t]+)?([^\s"\\,}\]]+)'; Replacement = '$1[REDACTED]' },
     @{ Pattern = '(?i)(\bSet-Cookie[ \t]*:[ \t]*)(?!\[REDACTED\])(\S[^\\"\r\n]*)'; Replacement = '$1[REDACTED]' },
@@ -50,10 +52,12 @@ function Invoke-Redact([string]$text) {
     if ($text -ne $beforeApiKey) { $script:redactions++ }
     foreach ($secret in $secrets) { $text = [regex]::Replace($text, $secret, '[REDACTED]') }
     # Dạng 1: trường JSON.
-    $text = [regex]::Replace($text, '(?i)("(?:cookie|set-cookie|authorization|x-csrf-token|idempotency-key)"\s*:\s*")[^"]*(")', '$1[REDACTED]$2')
+    $text = [regex]::Replace($text, '(?i)("(?:cookie|set-cookie|authorization|x-csrf-token|x-api-key|idempotency-key)"\s*:\s*")(?:[^"\\]|\\.)*(")', '$1[REDACTED]$2')
     $text = [regex]::Replace($text, '(?i)("(?:csrf_token|password|confirmation|new_password)"\s*:\s*")[^"]*(")', '$1[REDACTED]$2')
-    # Dạng 1b: mảng header dạng {"name":"cookie","value":"..."}.
-    $text = [regex]::Replace($text, '(?i)("name"\s*:\s*"(?:ipr_session|cookie|set-cookie|authorization|x-csrf-token|(?:x-)?idempotency-key)"\s*,\s*"value"\s*:\s*")[^"]*(")', '$1[REDACTED]$2')
+    # Dạng 1b: cặp name/value của header, kể cả khi đứng ngoài mảng.
+    $headerNames = 'ipr_session|cookie|set-cookie|authorization|x-csrf-token|x-api-key|(?:x-)?idempotency-key'
+    $text = [regex]::Replace($text, ('(?i)("name"\s*:\s*"(?:' + $headerNames + ')"\s*,\s*"value"\s*:\s*")(?:[^"\\]|\\.)*(")'), '$1[REDACTED]$2')
+    $text = [regex]::Replace($text, ('(?i)("value"\s*:\s*")(?:[^"\\]|\\.)*("\s*,\s*"name"\s*:\s*"(?:' + $headerNames + ')")'), '$1[REDACTED]$2')
     # Dạng 1c (QAC2-F1): mảng "cookies" trong tệp .network. Hai hình dạng thực tế:
     #   - mảng chuỗi:    "cookies":["ipr_session=...; theme=dark"]  → che toàn bộ chuỗi;
     #   - mảng đối tượng: "cookies":[{"name":"ipr_session","value":"..."}] → che "value" của cookie

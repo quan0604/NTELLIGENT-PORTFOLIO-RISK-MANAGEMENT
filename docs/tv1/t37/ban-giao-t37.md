@@ -62,3 +62,12 @@ Không có trace, tệp .network hoặc error-context.md mới do Playwright liv
 Sau khi push, CI phải xanh 6/6 trên đúng head; link run và SHA/tree cuối được ghi trong mô tả PR #87. CI hiện không có job Playwright, nên 6/6 không thay thế các lượt live chưa chạy.
 
 PR giữ Draft, không merge. Bàn giao QA_TESTER độc lập với trạng thái rõ ràng: cổng tĩnh PASS; v1 14, v2 62 và đối chiếu 14 đều CHƯA CHẠY do RAM dưới 3.072 MB; C1-16 đã unskip/typecheck nhưng chưa có kết quả live. Không có live trace hoặc error-context mới; chỉ bàn giao các danh sách ca và ma trận CHƯA CHẠY hiện có.
+
+## 6. Tái kiểm sau QA lần 1
+
+- Ca đổi tài khoản ở thẻ trợ lý đăng nhập tài khoản A trước khi tạo danh mục. Ca phân quyền báo cáo đăng nhập cả hai tài khoản qua cùng trợ giúp đăng nhập có hỗ trợ `Retry-After` từ edge. Vẫn restart edge **giữa các tệp** theo quy trình chạy tuần tự.
+- Câu miễn trừ có hai bản trong DOM: kết quả ở tab Tóm tắt và tab Tin tức đang ẩn. Kiểm tra bản trong kết quả. Các mục thiếu dữ liệu được kiểm tra trong vùng **Dữ liệu còn thiếu**.
+- Trạng thái `failed` của lịch sử sao kê hiện **Ghi thất bại** theo mô hình hiển thị và kiểm thử đơn vị.
+- B4 đính kèm snapshot JSON và tệp xuất vào kết quả Playwright. Dùng `IPRM_E2E_OUTPUT_DIR` và `IPRM_E2E_HTML_REPORT` để đặt kết quả ở vùng làm việc dành cho QA. Các tệp bằng chứng đã theo dõi trong Git không phải đích ghi của bộ kiểm.
+- Khi đủ 3.072 MB RAM, dựng stack v2 riêng với stub, seed theo hướng dẫn ở trên, rồi bật `IPRM_E2E_V2=on` và `IPRM_E2E_TRACE=on`. Trong `frontend/`, chạy riêng `npm run test:e2e -- v2-da-tien-te-fx.e2e.ts -g "tỷ giá không phải số"`. Ghi bước cuối, HTTP method/path, payload đã che, status/body đã che và thời gian. Kiểm tra liệu UI dừng tại `validateTransactionDraft` trước POST và hiển thị lỗi trường. Nếu không có POST, ghi rõ điều đó và kiểm hợp đồng 422 bằng request API trực tiếp trên fixture. Che trace và kết quả trước khi chia sẻ. Ca hiện vẫn giữ assert 422 và **chưa chạy lại**.
+- Ba lượt C1 trên SHA sửa vẫn **chưa chạy** do RAM dưới ngưỡng. Các số ở phần lịch sử bên dưới hoặc ở biên bản QA lần 1 không được dùng làm verdict cho SHA sửa.

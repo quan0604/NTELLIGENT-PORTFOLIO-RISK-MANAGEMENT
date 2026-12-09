@@ -150,6 +150,7 @@ async function setAssistant(page: Page, enabled: boolean): Promise<void> {
 }
 
 test("B4 FX-8 · A bật/tắt trợ lý AI qua tải lại; B đăng nhập thấy đúng trạng thái của B", async ({ page, browser }) => {
+  await registerAndSignIn(page);
   const portfolioA = await createSeededPortfolio(page, `T37 AI A ${Date.now().toString(36)}`);
   expect((await savedSettings(page)).assistant_enabled, "tài khoản mới mặc định tắt").toBe(false);
   await openAssistant(page, portfolioA, seed.demoAsOf);

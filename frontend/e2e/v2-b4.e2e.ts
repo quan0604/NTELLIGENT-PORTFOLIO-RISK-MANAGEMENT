@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { psql, stackConfig } from "./v2-b3-stack";
@@ -84,14 +84,9 @@ function runB4WorkerOnce(job: string): void {
   );
 }
 
-function writeB4Evidence(filename: string, evidence: unknown): string {
-  const config = stackConfig();
-  if (!config) throw new Error("Thiếu stack fixture để lưu evidence B4.");
-  const evidencePath = resolve(config.repoRoot, "docs", "tv1", "b4-evidence", filename);
-  mkdirSync(resolve(config.repoRoot, "docs", "tv1", "b4-evidence"), { recursive: true });
+async function attachB4Evidence(filename: string, evidence: unknown): Promise<string> {
   const body = JSON.stringify(evidence, null, 2);
-  writeFileSync(evidencePath, body);
-  test.info().attach(filename, { body, contentType: "application/json" });
+  await test.info().attach(filename, { body, contentType: "application/json" });
   return body;
 }
 
@@ -209,7 +204,7 @@ async function createAndDownloadMonthReport(
   page: Page,
   portfolioId: string,
   format: "pdf" | "xlsx",
-  evidencePrefix?: string,
+  evidencePrefix: string,
 ) {
   await page.goto(`/#/bao-cao?p=${encodeURIComponent(portfolioId)}`);
   await expect(page.getByRole("heading", { name: "Báo cáo", exact: true })).toBeVisible({ timeout: 20_000 });
@@ -259,20 +254,13 @@ async function createAndDownloadMonthReport(
   const download = await downloadPromise;
   const localPath = await download.path();
   expect(localPath).toBeTruthy();
-  const artifactPath = test.info().outputPath(`fx3-month-${format}.${format}`);
+  const artifactPath = test.info().outputPath(`${evidencePrefix}-${format}.${format}`);
   await download.saveAs(artifactPath);
   const bytes = readFileSync(artifactPath);
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   expect(sha256).toBe(job.file_sha256);
   expect(bytes.length).toBe(job.file_size);
-  if (evidencePrefix) {
-    const config = stackConfig();
-    if (!config) throw new Error("Thiếu stack fixture để lưu tệp báo cáo làm bằng chứng.");
-    const evidenceDir = resolve(config.repoRoot, "docs", "tv1", "b4-evidence");
-    mkdirSync(evidenceDir, { recursive: true });
-    writeFileSync(resolve(evidenceDir, `${evidencePrefix}-${format}.${format}`), bytes);
-  }
-  await test.info().attach(`FX3-month-${format}`, {
+  await test.info().attach(`${evidencePrefix}-${format}`, {
     body: bytes,
     contentType: format === "pdf" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });
@@ -416,14 +404,8 @@ test("FX-3 · báo cáo tháng đủ dữ liệu PDF/XLSX đối chiếu API và
       transactions,
       reports: { pdf, xlsx },
     };
-    const config = stackConfig();
-    if (!config) throw new Error("Thiếu stack fixture để lưu snapshot API.");
-    const evidenceDir = resolve(config.repoRoot, "docs", "tv1", "b4-evidence");
-    mkdirSync(evidenceDir, { recursive: true });
-    const evidenceJson = JSON.stringify(evidence, null, 2);
-    writeFileSync(resolve(evidenceDir, "fx3-full-month-api.json"), evidenceJson);
+    const evidenceJson = await attachB4Evidence("fx3-full-month-api.json", evidence);
     test.info().annotations.push({ type: "FX-3 full", description: evidenceJson });
-    await test.info().attach("fx3-full-month-api.json", { body: evidenceJson, contentType: "application/json" });
   } finally {
     provisionB4Fx3Full(true);
     const fixtureConfig = stackConfig();
@@ -550,19 +532,10 @@ test("FX-3 · báo cáo tháng PDF/XLSX nhận job, hoàn tất và SHA khớp t
     transactions,
     reports: { pdf, xlsx },
   };
-  const config = stackConfig();
-  if (!config) throw new Error("Thiếu stack fixture để lưu snapshot API FX-3 gốc.");
-  const evidenceDir = resolve(config.repoRoot, "docs", "tv1", "b4-evidence");
-  mkdirSync(evidenceDir, { recursive: true });
-  const evidenceJson = JSON.stringify(evidence, null, 2);
-  writeFileSync(resolve(evidenceDir, "fx3-month-api.json"), evidenceJson);
+  const evidenceJson = await attachB4Evidence("fx3-month-api.json", evidence);
   test.info().annotations.push({
     type: "FX-3",
     description: evidenceJson,
-  });
-  await test.info().attach("fx3-month-api.json", {
-    body: evidenceJson,
-    contentType: "application/json",
   });
 });
 
@@ -800,7 +773,7 @@ test("FX-8 · mặc định tắt, lưu bật qua Hồ sơ, tóm tắt có dữ 
       items: news.items.map(({ title, source, source_url, is_simulated }) => ({ title, source, source_url, is_simulated })),
     },
   };
-  const evidenceJson = writeB4Evidence("fx8-api.json", fx8Evidence);
+  const evidenceJson = await attachB4Evidence("fx8-api.json", fx8Evidence);
   test.info().annotations.push({
     type: "FX-8",
     description: evidenceJson,
@@ -965,7 +938,7 @@ test("B4 đổi phiên · phản hồi GET tài khoản cũ không ghi đè tr�
       confirmedStatus: "Máy chủ xác nhận: trợ lý AI đang bật.",
     },
   };
-  writeB4Evidence("fx8-account-switch.json", sessionEvidence);
+  await attachB4Evidence("fx8-account-switch.json", sessionEvidence);
 });
 
 test("B4 lỗi báo cáo · 422 gắn trường, 429 khóa nút theo Retry-After", async ({ page }) => {
@@ -1105,9 +1078,8 @@ test("C1 · báo cáo thuộc tài khoản khác trả 404 cho cả danh sách v
   const contextB = await browser.newContext({ baseURL: origin, ignoreHTTPSErrors: true });
   const pageB = await contextB.newPage();
   try {
-    const account = { email: `c1-report-b-${randomUUID()}@example.com`, password: `Aa7!${randomBytes(18).toString("hex")}` };
-    expect((await pageB.request.post("/api/v1/auth/register", { data: account, headers: { Origin: origin } })).status()).toBe(201);
-    expect((await pageB.request.post("/api/v1/auth/login", { data: account, headers: { Origin: origin } })).status()).toBe(200);
+    // Dùng cùng luồng login có xử lý Retry-After của edge cho cả hai phiên.
+    await newV2Investor(pageB);
 
     const list = await pageB.request.get(`/api/v1/portfolios/${portfolioId}/reports`);
     expect(list.status(), "danh sách báo cáo của danh mục người khác phải 404").toBe(404);
@@ -1147,11 +1119,14 @@ test("C1 · tóm tắt AI khi thiếu dữ liệu nêu dữ liệu còn thiếu,
   const summary = (await response.json()) as AssistantSummary;
   expect(summary.output.data_gaps.length, "phải nêu ít nhất một khoảng trống dữ liệu").toBeGreaterThan(0);
 
-  await expect(page.getByRole("heading", { name: "Dữ liệu còn thiếu" })).toBeVisible();
+  const renderedSummary = page.locator(".v2-assistant-summary");
+  const dataGaps = renderedSummary.getByRole("region", { name: "Dữ liệu còn thiếu" });
+  await expect(dataGaps.getByRole("heading", { name: "Dữ liệu còn thiếu" })).toBeVisible();
   for (const gap of summary.output.data_gaps.slice(0, 3)) {
-    await expect(page.getByText(gap.text, { exact: true })).toBeVisible();
+    await expect(dataGaps.getByText(gap.text, { exact: true })).toBeVisible();
   }
-  await expect(page.getByText(DISCLAIMER, { exact: true })).toBeVisible();
+  // Câu miễn trừ xuất hiện trong kết quả vừa tạo và trong tab Tin tức đang ẩn.
+  await expect(renderedSummary.getByText(DISCLAIMER, { exact: true })).toBeVisible();
 });
 
 test("C1 · tin tức từ chối days ngoài 1..30 và tab vẫn tải được với days hợp lệ", async ({ page }) => {

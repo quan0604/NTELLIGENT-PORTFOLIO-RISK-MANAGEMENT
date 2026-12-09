@@ -409,7 +409,7 @@ test("C1 · nhập sao kê chế độ tất cả hoặc không gì: có dòng l
   await expect(outcome.locator("li")).toHaveCount(5);
 
   const history = page.getByRole("table", { name: "Lịch sử nhập sao kê" });
-  await expect(history.locator("tbody tr").first()).toContainText("Thất bại");
+  await expect(history.locator("tbody tr").first()).toContainText("Ghi thất bại");
 
   const batches = await (await page.request.get(`/api/v1/portfolios/${portfolioId}/imports`)).json() as {
     items: { status: string; rows_ok: number; rows_error: number }[];

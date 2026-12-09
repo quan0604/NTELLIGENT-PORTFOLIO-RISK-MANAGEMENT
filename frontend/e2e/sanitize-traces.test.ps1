@@ -44,7 +44,13 @@ $secretLines = @(
     '{"cookies":[{"value":"SECRET-ORDER-0012","name":"ipr_session"},{"name":"display","value":"visible"}]}',
     # Khóa API kiểu Anthropic ở trường JSON và dòng header.
     '{"api_keys":[{"label":"prod","value":"sk-ant-SECRET-0013"}]}',
-    "X-Api-Key: sk-ant-SECRET-0014"
+    "X-Api-Key: sk-ant-SECRET-0014",
+    "x-aPi-kEy: SECRET-HEADER-0017",
+    '{"X-Api-Key":"SECRET-JSON-0018-with-\"quote"}',
+    '{"name":"X-Api-Key","value":"SECRET-PAIR-0019"}',
+    '{"value":"SECRET-PAIR-0020","name":"x-api-key"}',
+    '{"value":"SECRET-PAIR-0021","name":"x-csrf-token"}',
+    'X-Api-Key: "SECRET-QUOTED-0022"'
 )
 # Bước chẩn đoán trong trace phải còn sau khi che.
 $traceStepLines = @(
@@ -77,6 +83,16 @@ function Get-Lines([string]$path) {
 }
 
 function Test-Content([string]$label, [string[]]$lines) {
+    foreach ($expected in @(
+        'x-aPi-kEy: [REDACTED]',
+        '{"X-Api-Key":"[REDACTED]"}',
+        '{"name":"X-Api-Key","value":"[REDACTED]"}',
+        '{"value":"[REDACTED]","name":"x-api-key"}',
+        '{"value":"[REDACTED]","name":"x-csrf-token"}',
+        'X-Api-Key: "[REDACTED]"'
+    )) {
+        Check ($lines -ccontains $expected) "$label · che và giữ định dạng $expected"
+    }
     foreach ($secret in @("SECRET-CSRF-0001", "SECRET-SESSION-0002", "SECRET-BEARER-0003", "SECRET-SETCOOKIE-0004", "SECRET-IDEM-0005", "SECRET-JSON-0006", "SECRET-TRACE-SESSION-0007", "SECRET-TRACE-CSRF-0008", "SECRET-ARR-0011", "SECRET-ORDER-0012", "SECRET-0013", "SECRET-0014")) {
         Check (-not ($lines -join "`n").Contains($secret)) "$label · đã che $secret"
     }
