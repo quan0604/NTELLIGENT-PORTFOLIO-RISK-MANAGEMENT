@@ -12,7 +12,7 @@
 | 06 | `#/giao-dich` | Danh mục → loại/ngày → sàn → mã/tiền niêm yết → trường theo loại → phí/thuế dự kiến → ghi → lịch sử. Với đổi tiền hiện nguồn, đích, tỷ giá, số tiền, phí và tiền đích dự kiến. | [04](../g-ui0/proto/04-dat-giao-dich-light-desktop.html) |
 | 07 | `#/ho-so-rui-ro` | Form hồ sơ rủi ro → thẻ Quyền riêng tư/Trợ lý AI → giải thích dữ liệu dùng → trạng thái đã tải → Bật/Tắt → Lưu lựa chọn → xác nhận hoặc thử lại. | [10](../g-ui0/proto/10-tro-ly-ai-tin-tuc-light-desktop.html) |
 | 08 | `#/nhap-sao-ke` · nhập | 1 Mẫu → 2 Tệp → 3 Xem trước và chọn chế độ ghi → 4 Kết quả. Bảng lỗi gồm dòng, mã giao dịch, trường, lý do. | [05](../g-ui0/proto/05-nhap-sao-ke-light-desktop.html) |
-| 09 | `#/nhap-sao-ke` · lịch sử | Nút tải lại → bảng tệp, thời điểm, tình trạng, số dòng → mở chi tiết lô. | [05](../g-ui0/proto/05-nhap-sao-ke-light-desktop.html) |
+| 09 | `#/nhap-sao-ke` · lịch sử | Nút tải lại → bảng lịch sử chỉ đọc với thời điểm, tệp, mẫu, tình trạng, số dòng, số dòng hợp lệ, số dòng lỗi và thời điểm ghi. | [05](../g-ui0/proto/05-nhap-sao-ke-light-desktop.html) |
 | 10 | `#/theo-doi` | Chọn/tạo danh sách → chọn sàn và mã → thêm → bảng giá/ngày chốt → bỏ từng mã. | [03](../g-ui0/proto/03-bang-gia-theo-doi-light-desktop.html) |
 | 11 | `#/bo-loc` | Bộ lọc → tìm/xóa lọc → bảng mã, sàn, thông tin giá, tiền và phân trang. | [03](../g-ui0/proto/03-bang-gia-theo-doi-light-desktop.html) |
 | 12 | `#/so-sanh-chi-so` | Chọn mã chỉ số/kỳ/ngày → ghi chú quy đổi → biểu đồ hai đường → chỉ số và lý do theo thẻ. | [06](../g-ui0/proto/06-so-sanh-chi-so-light-desktop.html) |

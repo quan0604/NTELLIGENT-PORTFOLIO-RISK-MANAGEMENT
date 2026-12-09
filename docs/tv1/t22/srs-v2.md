@@ -1,6 +1,6 @@
 # T22 · SRS v2
 
-Mốc nguồn: xem [hồ sơ T22](README.md). Mã màn trong [wireframe](wireframe-v2.md) và [ma trận](ma-tran-truong-ui-api.md) giữ cùng số thứ tự với G-UI0.
+Mốc nguồn: xem [hồ sơ T22](README.md). Mã màn trong [wireframe](wireframe-v2.md) và [ma trận](ma-tran-truong-ui-api.md) ánh xạ sang các màn nguyên mẫu G-UI0.
 
 ## Phạm vi và quy tắc chung
 
