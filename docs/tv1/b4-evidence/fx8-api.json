@@ -1,11 +1,83 @@
 {
-  "settings": {
-    "patch_assistant_enabled": true,
-    "saved_after_reload_db": true,
-    "get_profile_status": 405
+  "profile": {
+    "endpoint": "GET /api/v1/profile",
+    "initialResponseStatus": 200,
+    "accountAInitial": {
+      "response": {
+        "assistant_enabled": false,
+        "assistant_enabled_at": null
+      },
+      "ui": {
+        "assistantEnabledChecked": false,
+        "assistantDisabledChecked": true
+      }
+    },
+    "accountAAfterEnableReload": {
+      "httpStatus": 200,
+      "response": {
+        "assistant_enabled": true,
+        "assistant_enabled_at": "2026-12-08T15:42:55.383803Z"
+      },
+      "ui": {
+        "assistantEnabledChecked": true,
+        "assistantDisabledChecked": false
+      }
+    },
+    "accountAAfterEnablePatch": {
+      "httpStatus": 200,
+      "response": {
+        "assistant_enabled": true,
+        "assistant_enabled_at": "2026-12-08T15:42:55.383803Z"
+      },
+      "ui": {
+        "assistantEnabledChecked": true,
+        "assistantDisabledChecked": false
+      }
+    },
+    "accountAAfterDisablePatch": {
+      "httpStatus": 200,
+      "response": {
+        "assistant_enabled": false,
+        "assistant_enabled_at": null
+      },
+      "ui": {
+        "assistantEnabledChecked": false,
+        "assistantDisabledChecked": true
+      }
+    },
+    "accountAAfterDisableReload": {
+      "httpStatus": 200,
+      "response": {
+        "assistant_enabled": false,
+        "assistant_enabled_at": null
+      },
+      "ui": {
+        "assistantEnabledChecked": false,
+        "assistantDisabledChecked": true
+      }
+    },
+    "accountBAfterLogin": {
+      "httpStatus": 200,
+      "response": {
+        "assistant_enabled": false,
+        "assistant_enabled_at": null
+      },
+      "ui": {
+        "assistantEnabledChecked": false,
+        "assistantDisabledChecked": true
+      }
+    },
+    "accountAEnabledPatchResponse": {
+      "assistant_enabled": true,
+      "assistant_enabled_at": "2026-12-08T15:42:55.383803Z"
+    },
+    "accountADisabledPatchResponse": {
+      "assistant_enabled": false,
+      "assistant_enabled_at": null
+    }
   },
   "summary": {
-    "id": "909e0a97-5f63-474f-acbb-08420b25c1cf",
+    "id": "99cdc0eb-44d6-4e6e-ab74-4b7291fded78",
     "as_of": "2026-11-03",
     "guard_status": "ok",
     "cached": false,
@@ -188,7 +260,7 @@
     "status": 201,
     "accepted": true,
     "request": {
-      "summary_id": "909e0a97-5f63-474f-acbb-08420b25c1cf",
+      "summary_id": "99cdc0eb-44d6-4e6e-ab74-4b7291fded78",
       "rating": "up"
     }
   },
@@ -202,6 +274,5 @@
         "is_simulated": true
       }
     ]
-  },
-  "portfolioId": "30e458c4-7e41-4878-a750-174d0e8a351d"
+  }
 }

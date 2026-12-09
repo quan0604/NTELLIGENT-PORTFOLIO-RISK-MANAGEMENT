@@ -140,13 +140,16 @@ def _sessions_through(day: date, now: datetime) -> list[date]:
 def resolve_as_of(db: Session, raw: str | None, *, now: datetime) -> date:
     """Ngày chốt là phiên XNYS.
 
-    Bỏ qua thì là phiên có giá mới nhất trong kho (toàn cục). Kho trống thì là phiên XNYS gần nhất không sau
+    Bỏ qua thì là phiên có giá mới nhất trong kho (toàn cục), nhưng không sau hôm nay theo giờ New York: giá XSTC
+    có thể đã sang ngày mới trong khi New York còn ở ngày trước, và ngày mặc định phải dùng lại được làm `as_of`
+    tường minh (validate_as_of chặn ngày sau hôm nay New York). Kho trống thì là phiên XNYS gần nhất không sau
     hôm nay theo giờ New York. Ngày gửi lên được lùi về phiên gần nhất không sau ngày đó (422 cho định dạng,
     tương lai, trước 2015-01-01 theo validate_as_of của T08).
     """
     if raw is None:
+        today = new_york_today(now)
         latest = latest_price_session(db)
-        anchor = latest if latest is not None else new_york_today(now)
+        anchor = min(latest, today) if latest is not None else today
     else:
         anchor = transaction_service.validate_as_of(raw, now=now)
     sessions = _sessions_through(anchor, now)

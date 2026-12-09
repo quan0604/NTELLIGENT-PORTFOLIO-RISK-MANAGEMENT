@@ -2,7 +2,10 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { createAdmin, psql, psqlScript, stackConfig, workerOnce, writeBackendFile, type StackConfig } from "./v2-b3-stack";
+import {
+  createAdmin, psql, psqlScript, restorePrices, snapshotPrices, stackConfig, workerOnce, writeBackendFile,
+  type PriceSnapshot, type StackConfig,
+} from "./v2-b3-stack";
 
 /**
  * FX-7 trên stack HTTPS thật: worker `evaluate-alerts` với `--as-of`/`--observations` cho ba phiên lịch sử,
@@ -64,16 +67,29 @@ function sessionsUpTo(stack: StackConfig, localDate: string): SessionPair {
 }
 
 /** Nạp ABC/XSTC ở phiên liền trước 10.000 và phiên đánh giá 10.200; trả cặp phiên đã nạp. */
+/** Ảnh chụp giá ABC hai phiên FX-7 trước khi ghi đè; khôi phục khi xong file (không xóa giá của lượt khác). */
+let casePriceSnapshot: PriceSnapshot | null = null;
+
 function ensureAdminCasePrices(stack: StackConfig): SessionPair {
   const pair = sessionsUpTo(stack, exchangeLocalDate(stack));
   const abc = psql(stack, "SELECT id FROM assets WHERE symbol='ABC' AND exchange='XSTC' AND is_active");
   expect(abc.length).toBe(1);
+  casePriceSnapshot = snapshotPrices(stack, abc[0], pair.previous, pair.evaluation);
   psqlScript(stack, [
     `INSERT INTO price_history (asset_id, session_date, close, source, is_simulated, currency) VALUES (${abc[0]}, DATE '${pair.previous}', 10000, 'fixture', true, 'VND') ON CONFLICT (asset_id, session_date) DO UPDATE SET close=excluded.close;`,
     `INSERT INTO price_history (asset_id, session_date, close, source, is_simulated, currency) VALUES (${abc[0]}, DATE '${pair.evaluation}', 10200, 'fixture', true, 'VND') ON CONFLICT (asset_id, session_date) DO UPDATE SET close=excluded.close;`,
   ].join("\n"));
   return pair;
 }
+
+/**
+ * Lý do: ngày "phiên đánh giá" theo giờ sàn VN có thể sau ngày New York trong khoảng 00:00–05:00 UTC; mặc định
+ * định giá (phiên có giá mới nhất toàn kho) sẽ chọn ngày đó và các ca chạy sau (B1, T10, giữ T17) gặp 422
+ * `in_future` ở allocation. Khôi phục chỉ đụng dòng của hai phiên này: xóa dòng ca tạo, trả giá gốc cho dòng đã có.
+ */
+test.afterAll(() => {
+  if (cfg && casePriceSnapshot) restorePrices(cfg, casePriceSnapshot);
+});
 
 /** Khoảng trống gần nhất trên lịch (cuối tuần/nghỉ) trong 20 phiên gần đây. */
 function nearestGapProbe(stack: StackConfig): { before: string; nonTradingDay: string } {
@@ -89,6 +105,8 @@ function nearestGapProbe(stack: StackConfig): { before: string; nonTradingDay: s
 }
 
 test("FX-7 · worker lịch sử khớp đáp án, lịch sử quy tắc và chuông qua API thật", async ({ browser, baseURL }) => {
+  // Ca này chạy `evaluate-alerts` qua exec cho từng phiên (mỗi lần 3–5 s) rồi đếm DB; log đã vượt 45 s ở bước cuối.
+  test.setTimeout(120_000);
   test.skip(!cfg, "Cần IPRM_E2E_PROVISION_VIA=host và IPRM_E2E_COMPOSE_PROJECT cho stack thử nghiệm.");
   const stack = cfg as StackConfig;
   const origin = new URL(baseURL ?? "https://localhost:8443").origin;

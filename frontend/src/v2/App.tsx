@@ -432,7 +432,7 @@ export function SignedInShell({ session }: { session: SessionContextValue }) {
               initialPeriod={riskPeriodFromHash(hash)}
             />
           ) : null}
-          {!adminRoute && current?.id === "ho-so-rui-ro" ? <ProfilePage key={userId ?? "anonymous"} csrfToken={csrfToken} /> : null}
+          {!adminRoute && current?.id === "ho-so-rui-ro" ? <ProfilePage key={userId ?? "anonymous"} userId={userId} csrfToken={csrfToken} /> : null}
           {!adminRoute && current?.id === "bao-cao" ? (
             <ReportsPage
               key={(userId ?? "anonymous") + ":" + (selectedId ?? "none")}

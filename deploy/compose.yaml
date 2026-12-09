@@ -38,6 +38,9 @@ x-backend-env: &backend-env
   LOGIN_HASH_CONCURRENCY: ${LOGIN_HASH_CONCURRENCY:-1}
   # Chỉ tin proxy nằm trong mạng iprm_api (edge và backend). Xem deploy/nginx/default.conf.template.
   FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-${IPRM_API_SUBNET:-10.88.0.0/24}}
+  # Giây supervisor của uvicorn chờ worker trả lời ping trước khi giết (mặc định 30, uvicorn mặc định 5).
+  # Xem docs/tv2/qa/dot7-worker-healthcheck.md. Tăng nếu worker vẫn bị giết khi tải nặng; giảm làm phát hiện treo nhanh hơn.
+  UVICORN_TIMEOUT_WORKER_HEALTHCHECK: ${UVICORN_TIMEOUT_WORKER_HEALTHCHECK:-30}
   # Khóa nhà cung cấp giá thật (tùy chọn). Trống thì POST /admin/price-sync trả 503 price_provider_not_configured.
   TWELVE_DATA_API_KEY: ${TWELVE_DATA_API_KEY:-}
 

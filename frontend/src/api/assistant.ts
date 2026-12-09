@@ -73,6 +73,10 @@ export interface AssistantFeedback extends AssistantFeedbackInput {
 const portfolioAssistantPath = (portfolioId: string): string =>
   "/portfolios/" + encodeURIComponent(portfolioId) + "/assistant";
 
+export function getAssistantSettings(signal?: AbortSignal): Promise<AssistantSettings> {
+  return apiRequest("/profile", { signal });
+}
+
 export function updateAssistantSettings(
   assistantEnabled: boolean,
   csrfToken: string,

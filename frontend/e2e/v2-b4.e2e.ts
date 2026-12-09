@@ -84,34 +84,81 @@ function runB4WorkerOnce(job: string): void {
   );
 }
 
+function writeB4Evidence(filename: string, evidence: unknown): string {
+  const config = stackConfig();
+  if (!config) throw new Error("Thiếu stack fixture để lưu evidence B4.");
+  const evidencePath = resolve(config.repoRoot, "docs", "tv1", "b4-evidence", filename);
+  mkdirSync(resolve(config.repoRoot, "docs", "tv1", "b4-evidence"), { recursive: true });
+  const body = JSON.stringify(evidence, null, 2);
+  writeFileSync(evidencePath, body);
+  test.info().attach(filename, { body, contentType: "application/json" });
+  return body;
+}
+
 test.beforeAll(() => provisionB4());
 
-async function newV2Investor(page: Page): Promise<void> {
+type InvestorCredentials = { email: string; password: string };
+
+async function fillV2Secret(page: Page, selector: string, password: string): Promise<void> {
+  await page.locator(selector).evaluate((element, value) => {
+    const input = element as HTMLInputElement;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    if (!setter) throw new Error("Không tìm thấy setter cho ô mật khẩu.");
+    setter.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }, password);
+}
+
+async function submitV2Login(page: Page, password: string) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const loginPromise = page.waitForResponse((response) =>
+      new URL(response.url()).pathname === "/api/v1/auth/login" && response.request().method() === "POST",
+    );
+    await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+    const login = await loginPromise;
+    if (login.status() !== 429) return login;
+
+    let errorCode: string | undefined;
+    let bodyRetrySeconds: number | undefined;
+    try {
+      const body = await login.json() as { error?: { code?: string; retry_after_seconds?: number } };
+      errorCode = body.error?.code;
+      bodyRetrySeconds = body.error?.retry_after_seconds;
+    } catch { /* phản hồi không phải JSON: giữ lỗi 429 để assertion báo ra */ }
+    const headerRetrySeconds = Number(login.headers()["retry-after"]);
+    const retrySeconds = Number.isFinite(headerRetrySeconds) && headerRetrySeconds > 0
+      ? headerRetrySeconds
+      : bodyRetrySeconds;
+    if (errorCode !== "too_many_attempts" || !retrySeconds || retrySeconds > 12 || attempt === 2) return login;
+    await page.waitForTimeout(retrySeconds * 1000 + 250);
+    await fillV2Secret(page, "#v2-auth-password", password);
+  }
+  throw new Error("Luồng đăng nhập không trả phản hồi sau retry giới hạn Nginx.");
+}
+
+async function newV2Investor(page: Page): Promise<InvestorCredentials> {
   const email = `b4-${randomUUID()}@example.com`;
   const password = `Aa7!${randomBytes(18).toString("hex")}`;
-  const fillSecret = async (selector: string) => {
-    await page.locator(selector).evaluate((element, value) => {
-      const input = element as HTMLInputElement;
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-      if (!setter) throw new Error("Không tìm thấy setter cho ô mật khẩu.");
-      setter.call(input, value);
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    }, password);
-  };
 
   await page.goto("/");
   await page.getByRole("button", { name: "Đăng ký", exact: true }).click();
   await page.getByLabel("Email", { exact: true }).fill(email);
-  await fillSecret("#v2-auth-password");
-  await fillSecret("#v2-auth-confirmation");
+  await fillV2Secret(page, "#v2-auth-password", password);
+  await fillV2Secret(page, "#v2-auth-confirmation", password);
   await page.getByRole("button", { name: "Tạo tài khoản", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Tạo tài khoản thành công." })).toBeVisible();
-  await fillSecret("#v2-auth-password");
-  const loginPromise = page.waitForResponse((response) =>
-    new URL(response.url()).pathname === "/api/v1/auth/login" && response.request().method() === "POST",
-  );
-  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-  const login = await loginPromise;
+  await fillV2Secret(page, "#v2-auth-password", password);
+  const login = await submitV2Login(page, password);
+  expect(login.status(), `Đăng nhập UI trả HTTP ${login.status()}`).toBe(200);
+  await expect(page.getByRole("navigation", { name: "Điều hướng chính" })).toBeVisible({ timeout: 20_000 });
+  return { email, password };
+}
+
+async function loginV2Investor(page: Page, credentials: InvestorCredentials): Promise<void> {
+  await page.goto("/");
+  await page.getByLabel("Email", { exact: true }).fill(credentials.email);
+  await fillV2Secret(page, "#v2-auth-password", credentials.password);
+  const login = await submitV2Login(page, credentials.password);
   expect(login.status(), `Đăng nhập UI trả HTTP ${login.status()}`).toBe(200);
   await expect(page.getByRole("navigation", { name: "Điều hướng chính" })).toBeVisible({ timeout: 20_000 });
 }
@@ -266,6 +313,8 @@ test("FX-3 · báo cáo tháng đủ dữ liệu PDF/XLSX đối chiếu API và
       base_currency: "VND",
       data_status: "ok",
       nav: "284900000",
+      price_source: "fixture",
+      is_simulated: true,
       cash_total_base: "129500000",
       cash_by_currency: [{ currency: "USD", amount: "5000.00", amount_base: "129500000" }],
       positions_value: "155400000",
@@ -419,7 +468,13 @@ test("FX-3 · báo cáo tháng PDF/XLSX nhận job, hoàn tất và SHA khớp t
   const monthEndReply = await page.request.get(`/api/v1/portfolios/${portfolioId}/valuation?as_of=2026-11-30`);
   expect(monthEndReply.ok()).toBe(true);
   const valuationMonthEnd = await monthEndReply.json() as Record<string, unknown>;
-  expect(valuationMonthEnd).toMatchObject({ as_of: "2026-11-30", data_status: "missing_fx", nav: null });
+  expect(valuationMonthEnd).toMatchObject({
+    as_of: "2026-11-30",
+    data_status: "missing_fx",
+    nav: null,
+    price_source: null,
+    is_simulated: false,
+  });
   const performanceReply = await page.request.get(`/api/v1/portfolios/${portfolioId}/performance?as_of=2026-11-03&period=ALL`);
   expect(performanceReply.ok()).toBe(true);
   const performance = await performanceReply.json() as { as_of: string; twr: { value: string | null } };
@@ -428,6 +483,30 @@ test("FX-3 · báo cáo tháng PDF/XLSX nhận job, hoàn tất và SHA khớp t
   const monthPerformanceReply = await page.request.get(`/api/v1/portfolios/${portfolioId}/performance?as_of=2026-11-30&period=1M`);
   expect(monthPerformanceReply.ok()).toBe(true);
   const monthPerformance = await monthPerformanceReply.json() as Record<string, unknown>;
+  expect(monthPerformance).toMatchObject({
+    price_source: "fixture",
+    is_simulated: true,
+    twr: { value: null },
+  });
+  const missingAllocationReplies = await Promise.all(
+    ["symbol", "sector", "exchange", "currency"].map(async (dimension) => {
+      const response = await page.request.get(`/api/v1/portfolios/${portfolioId}/allocation?dimension=${dimension}&as_of=2026-11-30`);
+      expect(response.ok(), `allocation ${dimension} with missing month-end data`).toBe(true);
+      return [dimension, await response.json()] as const;
+    }),
+  );
+  const missingAllocations = Object.fromEntries(missingAllocationReplies);
+  for (const [dimension, allocation] of Object.entries(missingAllocations)) {
+    expect(allocation, `allocation ${dimension} must preserve nulls and missing-data status`).toMatchObject({
+      data_status: "missing_fx",
+      data_reason: "missing_fx",
+      nav: null,
+      items: [{ value: null, weight: { value: null } }],
+      cash: { value: null, weight: { value: null } },
+      missing_prices: [{ symbol: "XYZ", date: "2026-11-30" }],
+      missing_fx: [{ base: "USD", quote: "VND", date: "2026-11-30" }],
+    });
+  }
   const benchmarkReply = await page.request.get(`/api/v1/portfolios/${portfolioId}/benchmark?code=VNINDEX&period=1M&as_of=2026-11-30`);
   expect(benchmarkReply.ok()).toBe(true);
   const benchmark = await benchmarkReply.json() as Record<string, unknown>;
@@ -454,25 +533,35 @@ test("FX-3 · báo cáo tháng PDF/XLSX nhận job, hoàn tất và SHA khớp t
     { trade_date: "2026-11-02", type: "buy", symbol: "XYZ", quantity: "50", price: "100.00", amount: null, fee: "0.00", tax: "0.00" },
   ]);
 
-  const pdf = await createAndDownloadMonthReport(page, portfolioId, "pdf");
-  const xlsx = await createAndDownloadMonthReport(page, portfolioId, "xlsx");
+  const pdf = await createAndDownloadMonthReport(page, portfolioId, "pdf", "fx3-month");
+  const xlsx = await createAndDownloadMonthReport(page, portfolioId, "xlsx", "fx3-month");
   expect(pdf.initialStatus).toBe("queued");
   expect(xlsx.initialStatus).toBe("queued");
+  const evidence = {
+    portfolioId,
+    period: { period_kind: "month", period_start: "2026-11-01", period_end: "2026-11-30", as_of: "2026-11-30", base_currency: "VND" },
+    opening,
+    monthStart: valuationStart,
+    fixtureDayTwo: valuation,
+    monthEnd: valuationMonthEnd,
+    monthPerformance,
+    allocations: missingAllocations,
+    benchmark,
+    transactions,
+    reports: { pdf, xlsx },
+  };
+  const config = stackConfig();
+  if (!config) throw new Error("Thiếu stack fixture để lưu snapshot API FX-3 gốc.");
+  const evidenceDir = resolve(config.repoRoot, "docs", "tv1", "b4-evidence");
+  mkdirSync(evidenceDir, { recursive: true });
+  const evidenceJson = JSON.stringify(evidence, null, 2);
+  writeFileSync(resolve(evidenceDir, "fx3-month-api.json"), evidenceJson);
   test.info().annotations.push({
     type: "FX-3",
-    description: JSON.stringify({ portfolioId, opening, monthStart: valuationStart, fixtureD2: valuation, d2Twr: performance.twr.value, monthEnd: valuationMonthEnd, monthPerformance, benchmark, transactions, pdf, xlsx }),
+    description: evidenceJson,
   });
   await test.info().attach("fx3-month-api.json", {
-    body: JSON.stringify({
-      portfolioId,
-      opening,
-      month: { period_start: "2026-11-01", period_end: "2026-11-30", as_of: "2026-11-30", valuation: valuationMonthEnd, performance: monthPerformance },
-      fixtureD1: valuationStart,
-      fixtureD2: { valuation, performance: performance.twr },
-      benchmark,
-      transactions,
-      reports: { pdf, xlsx },
-    }, null, 2),
+    body: evidenceJson,
     contentType: "application/json",
   });
 });
@@ -507,9 +596,19 @@ test("FX-8 · mặc định tắt, lưu bật qua Hồ sơ, tóm tắt có dữ 
   await expect(summaryTab).toHaveAttribute("aria-selected", "true");
   await expect(summaryTab).toBeFocused();
 
+  const initialProfileReadPromise = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === "/api/v1/profile" && response.request().method() === "GET",
+    { timeout: 5_000 },
+  );
   await page.goto("/#/ho-so-rui-ro");
   await expect(page.getByRole("heading", { name: "Hồ sơ rủi ro", exact: true })).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole("status").filter({ hasText: "Trạng thái đã lưu chưa được tải từ máy chủ." })).toBeVisible();
+  const initialProfileReadResponse = await initialProfileReadPromise;
+  expect(initialProfileReadResponse.status()).toBe(200);
+  const initialProfileRead = await initialProfileReadResponse.json() as { assistant_enabled: boolean; assistant_enabled_at: string | null };
+  expect(initialProfileRead).toMatchObject({ assistant_enabled: false, assistant_enabled_at: null });
+  await expect(page.getByLabel("Bật trợ lý AI")).not.toBeChecked();
+  await expect(page.getByLabel("Tắt trợ lý AI")).toBeChecked();
+  await expect(page.getByRole("status").filter({ hasText: "Máy chủ xác nhận: trợ lý AI đang tắt." })).toBeVisible();
   await page.getByLabel("Bật trợ lý AI").check();
   const settingPromise = page.waitForResponse((response) =>
     new URL(response.url()).pathname === "/api/v1/profile" && response.request().method() === "PATCH",
@@ -521,12 +620,18 @@ test("FX-8 · mặc định tắt, lưu bật qua Hồ sơ, tóm tắt có dữ 
   expect(setting.assistant_enabled).toBe(true);
   await expect(page.getByRole("status").filter({ hasText: "Máy chủ xác nhận đã lưu: trợ lý AI đang bật." })).toBeVisible();
 
+  const profileReadPromise = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/v1/profile" && response.request().method() === "GET",
+  );
   await page.reload();
-  await expect(page.getByRole("status").filter({ hasText: "Trạng thái đã lưu chưa được tải từ máy chủ." })).toBeVisible();
-  await expect(page.getByLabel("Bật trợ lý AI")).not.toBeChecked();
+  const profileReadResponse = await profileReadPromise;
+  expect(profileReadResponse.status()).toBe(200);
+  const profileRead = await profileReadResponse.json() as { assistant_enabled: boolean; assistant_enabled_at: string | null };
+  expect(profileRead.assistant_enabled).toBe(true);
+  await expect(page.getByLabel("Bật trợ lý AI")).toBeChecked();
+  await expect(page.getByLabel("Tắt trợ lý AI")).not.toBeChecked();
+  await expect(page.getByRole("status").filter({ hasText: "Máy chủ xác nhận: trợ lý AI đang bật." })).toBeVisible();
   expect(psql(config, `SELECT assistant_enabled FROM users WHERE id='${me.user.id}'`)[0]).toBe("t");
-  const profileRead = await page.request.get("/api/v1/profile");
-  expect([404, 405]).toContain(profileRead.status());
 
   await page.goto(`/#/danh-muc?p=${encodeURIComponent(portfolioId)}`);
   await expect(page.getByRole("heading", { name: "Tóm tắt AI", exact: true })).toBeVisible({ timeout: 20_000 });
@@ -598,28 +703,107 @@ test("FX-8 · mặc định tắt, lưu bật qua Hồ sơ, tóm tắt có dữ 
   }
   await expect(page.getByRole("tabpanel", { name: "Tin tức" }).getByText(DISCLAIMER, { exact: true })).toBeVisible();
 
+  const enabledProfileReadPromise = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/v1/profile" && response.request().method() === "GET",
+  );
+  await page.goto("/#/ho-so-rui-ro");
+  const enabledProfileReadResponse = await enabledProfileReadPromise;
+  const enabledProfileRead = await enabledProfileReadResponse.json() as { assistant_enabled: boolean; assistant_enabled_at: string | null };
+  expect(enabledProfileRead.assistant_enabled).toBe(true);
+  await expect(page.getByLabel("Bật trợ lý AI")).toBeChecked();
+
+  await page.getByLabel("Tắt trợ lý AI").check();
+  const disabledSettingPromise = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/v1/profile" && response.request().method() === "PATCH",
+  );
+  await page.getByRole("button", { name: "Lưu lựa chọn", exact: true }).click();
+  const disabledSettingResponse = await disabledSettingPromise;
+  expect(disabledSettingResponse.status()).toBe(200);
+  const disabledSetting = await disabledSettingResponse.json() as { assistant_enabled: boolean; assistant_enabled_at: string | null };
+  expect(disabledSetting).toMatchObject({ assistant_enabled: false, assistant_enabled_at: null });
+  await expect(page.getByLabel("Tắt trợ lý AI")).toBeChecked();
+
+  const disabledProfileReadPromise = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/v1/profile" && response.request().method() === "GET",
+  );
+  await page.reload();
+  const disabledProfileReadResponse = await disabledProfileReadPromise;
+  expect(disabledProfileReadResponse.status()).toBe(200);
+  const disabledProfileRead = await disabledProfileReadResponse.json() as { assistant_enabled: boolean; assistant_enabled_at: string | null };
+  expect(disabledProfileRead).toMatchObject({ assistant_enabled: false, assistant_enabled_at: null });
+  await expect(page.getByLabel("Tắt trợ lý AI")).toBeChecked();
+  await expect(page.getByLabel("Bật trợ lý AI")).not.toBeChecked();
+  await expect(page.getByRole("status").filter({ hasText: "Máy chủ xác nhận: trợ lý AI đang tắt." })).toBeVisible();
+
+  await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Chào mừng trở lại" })).toBeVisible({ timeout: 20_000 });
+  await newV2Investor(page);
+  const accountBReadPromise = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/v1/profile" && response.request().method() === "GET",
+  );
+  await page.goto("/#/ho-so-rui-ro");
+  const accountBReadResponse = await accountBReadPromise;
+  expect(accountBReadResponse.status()).toBe(200);
+  const accountBRead = await accountBReadResponse.json() as { assistant_enabled: boolean; assistant_enabled_at: string | null };
+  expect(accountBRead).toMatchObject({ assistant_enabled: false, assistant_enabled_at: null });
+  await expect(page.getByLabel("Tắt trợ lý AI")).toBeChecked();
+  await expect(page.getByLabel("Bật trợ lý AI")).not.toBeChecked();
+
+  const fx8Evidence = {
+    profile: {
+      endpoint: "GET /api/v1/profile",
+      initialResponseStatus: initialProfileReadResponse.status(),
+      accountAInitial: {
+        response: initialProfileRead,
+        ui: { assistantEnabledChecked: false, assistantDisabledChecked: true },
+      },
+      accountAAfterEnableReload: {
+        httpStatus: profileReadResponse.status(),
+        response: profileRead,
+        ui: { assistantEnabledChecked: true, assistantDisabledChecked: false },
+      },
+      accountAAfterEnablePatch: {
+        httpStatus: settingResponse.status(),
+        response: setting,
+        ui: { assistantEnabledChecked: true, assistantDisabledChecked: false },
+      },
+      accountAAfterDisablePatch: {
+        httpStatus: disabledSettingResponse.status(),
+        response: disabledSetting,
+        ui: { assistantEnabledChecked: false, assistantDisabledChecked: true },
+      },
+      accountAAfterDisableReload: {
+        httpStatus: disabledProfileReadResponse.status(),
+        response: disabledProfileRead,
+        ui: { assistantEnabledChecked: false, assistantDisabledChecked: true },
+      },
+      accountBAfterLogin: {
+        httpStatus: accountBReadResponse.status(),
+        response: accountBRead,
+        ui: { assistantEnabledChecked: false, assistantDisabledChecked: true },
+      },
+      accountAEnabledPatchResponse: setting,
+      accountADisabledPatchResponse: disabledSetting,
+    },
+    summary: {
+      id: summary.id,
+      as_of: summary.as_of,
+      guard_status: summary.guard_status,
+      cached: summary.cached,
+      disclaimer: summary.disclaimer,
+      output: summary.output,
+    },
+    usage,
+    feedback: { status: feedbackResponse.status(), accepted: feedbackBody.accepted, request: feedbackResponse.request().postDataJSON() },
+    news: {
+      count: news.items.length,
+      items: news.items.map(({ title, source, source_url, is_simulated }) => ({ title, source, source_url, is_simulated })),
+    },
+  };
+  const evidenceJson = writeB4Evidence("fx8-api.json", fx8Evidence);
   test.info().annotations.push({
     type: "FX-8",
-    description: JSON.stringify({
-      portfolioId,
-      assistantEnabledResponse: setting.assistant_enabled,
-      reloadDbState: "true",
-      profileReadStatus: profileRead.status(),
-      summary: {
-        id: summary.id,
-        as_of: summary.as_of,
-        guard_status: summary.guard_status,
-        cached: summary.cached,
-        disclaimer: summary.disclaimer,
-        output: summary.output,
-      },
-      usage,
-      feedback: { status: feedbackResponse.status(), accepted: feedbackBody.accepted, request: feedbackResponse.request().postDataJSON() },
-      news: {
-        count: news.items.length,
-        items: news.items.map(({ title, source, source_url, is_simulated }) => ({ title, source, source_url, is_simulated })),
-      },
-    }),
+    description: evidenceJson,
   });
 });
 
@@ -668,10 +852,19 @@ test("B4 đổi danh mục · phản hồi Tin tức đến muộn của danh m�
   await expect(page.locator("article.v2-news-item")).toHaveCount(0);
 });
 
-test("B4 đổi phiên · lỗi lưu và phản hồi hồ sơ cũ không ghi đè tài khoản mới", async ({ page }) => {
+test("B4 đổi phiên · phản hồi GET tài khoản cũ không ghi đè trạng thái tài khoản mới", async ({ page }) => {
   await newV2Investor(page);
+  const initialReadPromise = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/v1/profile" && response.request().method() === "GET",
+  );
   await page.goto("/#/ho-so-rui-ro");
   await expect(page.getByRole("heading", { name: "Hồ sơ rủi ro", exact: true })).toBeVisible({ timeout: 20_000 });
+  const initialRead = await initialReadPromise;
+  expect(initialRead.status()).toBe(200);
+  const initialState = await initialRead.json() as { assistant_enabled: boolean };
+  expect(initialState.assistant_enabled).toBe(false);
+  await expect(page.getByLabel("Tắt trợ lý AI")).toBeChecked();
+
   await page.getByLabel("Bật trợ lý AI").check();
   await page.route("**/api/v1/profile", async (route) => {
     if (route.request().method() !== "PATCH") return route.continue();
@@ -685,29 +878,94 @@ test("B4 đổi phiên · lỗi lưu và phản hồi hồ sơ cũ không ghi đ
   await expect(page.getByRole("alert")).toHaveText("Không lưu được lựa chọn.");
   await page.unroute("**/api/v1/profile");
 
-  let fetchedResponse: () => void = () => {};
-  const fetched = new Promise<void>((resolve) => { fetchedResponse = resolve; });
+  let capturedResponse: (state: { assistant_enabled: boolean; httpStatus: number }) => void = () => {};
+  const captured = new Promise<{ assistant_enabled: boolean; httpStatus: number }>((resolve) => { capturedResponse = resolve; });
   let releaseResponse: () => void = () => {};
   const gate = new Promise<void>((resolve) => { releaseResponse = resolve; });
+  let held = false;
   await page.route("**/api/v1/profile", async (route) => {
-    if (route.request().method() !== "PATCH") return route.continue();
+    if (route.request().method() !== "GET" || held) return route.continue();
+    held = true;
     const response = await route.fetch();
-    fetchedResponse();
+    capturedResponse({ ...(await response.json() as { assistant_enabled: boolean }), httpStatus: response.status() });
     await gate;
     try { await route.fulfill({ response }); } catch { /* phiên A đã rời trang */ }
   });
-  await page.getByRole("button", { name: "Lưu lựa chọn", exact: true }).click();
-  await fetched;
+  await page.reload();
+  const staleState = await captured;
+  expect(staleState.assistant_enabled).toBe(false);
   await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Chào mừng trở lại" })).toBeVisible({ timeout: 20_000 });
 
-  await newV2Investor(page);
+  const accountB = await newV2Investor(page);
+  const accountBInitialReadPromise = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/v1/profile" && response.request().method() === "GET",
+  );
   await page.goto("/#/ho-so-rui-ro");
-  await expect(page.getByRole("status").filter({ hasText: "Trạng thái đã lưu chưa được tải từ máy chủ." })).toBeVisible({ timeout: 20_000 });
+  const accountBInitialRead = await accountBInitialReadPromise;
+  expect(accountBInitialRead.status()).toBe(200);
+  const accountBInitial = await accountBInitialRead.json() as { assistant_enabled: boolean };
+  expect(accountBInitial.assistant_enabled).toBe(false);
+  await expect(page.getByLabel("Tắt trợ lý AI")).toBeChecked();
+  await page.getByLabel("Bật trợ lý AI").check();
+  const accountBPatchPromise = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/v1/profile" && response.request().method() === "PATCH",
+  );
+  await page.getByRole("button", { name: "Lưu lựa chọn", exact: true }).click();
+  const accountBPatch = await accountBPatchPromise;
+  expect(accountBPatch.status()).toBe(200);
+  const accountBPatchBody = await accountBPatch.json() as { assistant_enabled: boolean };
+  expect(accountBPatchBody.assistant_enabled).toBe(true);
+  await expect(page.getByLabel("Bật trợ lý AI")).toBeChecked();
+
+  await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Chào mừng trở lại" })).toBeVisible({ timeout: 20_000 });
+  await loginV2Investor(page, accountB);
+  const accountBReloadReadPromise = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/v1/profile" && response.request().method() === "GET",
+  );
+  await page.goto("/#/ho-so-rui-ro");
+  const accountBReloadRead = await accountBReloadReadPromise;
+  const accountBReload = await accountBReloadRead.json() as { assistant_enabled: boolean };
+  expect(accountBReloadRead.status()).toBe(200);
+  expect(accountBReload.assistant_enabled).toBe(true);
+  await expect(page.getByLabel("Bật trợ lý AI")).toBeChecked();
+
   releaseResponse();
   await page.waitForTimeout(250);
-  await expect(page.getByRole("status").filter({ hasText: "Trạng thái đã lưu chưa được tải từ máy chủ." })).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: "Máy chủ xác nhận" })).toHaveCount(0);
+  await expect(page.getByLabel("Bật trợ lý AI")).toBeChecked();
+  await expect(page.getByRole("status").filter({ hasText: "Máy chủ xác nhận: trợ lý AI đang bật." })).toBeVisible();
+  test.info().annotations.push({
+    type: "B4 session",
+    description: JSON.stringify({ accountAStaleRead: staleState, accountBInitial, accountBAfterLogin: accountBReload }),
+  });
+  const sessionEvidence = {
+    accountAStaleGet: {
+      httpStatus: staleState.httpStatus,
+      response: { assistant_enabled: staleState.assistant_enabled },
+      observedAfterSwitch: "discarded",
+    },
+    accountBInitialGet: {
+      httpStatus: accountBInitialRead.status(),
+      response: accountBInitial,
+      ui: { assistantEnabledChecked: false, assistantDisabledChecked: true },
+    },
+    accountBEnabledPatch: {
+      httpStatus: accountBPatch.status(),
+      response: accountBPatchBody,
+      ui: { assistantEnabledChecked: true, assistantDisabledChecked: false },
+    },
+    accountBAfterReloginGet: {
+      httpStatus: accountBReloadRead.status(),
+      response: accountBReload,
+      ui: { assistantEnabledChecked: true, assistantDisabledChecked: false },
+    },
+    afterStaleAccountAResponseReleased: {
+      ui: { assistantEnabledChecked: true, assistantDisabledChecked: false },
+      confirmedStatus: "Máy chủ xác nhận: trợ lý AI đang bật.",
+    },
+  };
+  writeB4Evidence("fx8-account-switch.json", sessionEvidence);
 });
 
 test("B4 lỗi báo cáo · 422 gắn trường, 429 khóa nút theo Retry-After", async ({ page }) => {
