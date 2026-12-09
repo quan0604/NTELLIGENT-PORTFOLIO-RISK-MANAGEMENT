@@ -4,6 +4,8 @@ import type { Portfolio } from "../../api/types";
 import type { CalendarOptions, Dimension, PeriodChoice } from "../../features/dashboard/dashboard-data";
 import { usePortfolioData, type PortfolioListState } from "../portfolio/hooks";
 import { riskHref } from "../risk/riskQuery";
+import { apiPeriod } from "../../features/dashboard/dashboard-data";
+import { AssistantCard } from "../assistant/AssistantCard";
 import {
   CreatePortfolioForm,
   ErrorView,
@@ -17,11 +19,12 @@ export interface PortfolioPageProps {
   portfolios: PortfolioListState;
   selectedId: string | null;
   csrfToken: string | null;
+  userId?: string | null;
   onCreated: (portfolioId: string) => void;
 }
 
 /** Trang Danh mục (L3). Danh sách và ô chọn dùng chung với thanh trên; số liệu lấy theo danh mục đang chọn. */
-export function PortfolioPage({ portfolios, selectedId, csrfToken, onCreated }: PortfolioPageProps) {
+export function PortfolioPage({ portfolios, selectedId, csrfToken, userId, onCreated }: PortfolioPageProps) {
   if (portfolios.loading) {
     return (
       <div className="v2-page">
@@ -54,7 +57,7 @@ export function PortfolioPage({ portfolios, selectedId, csrfToken, onCreated }: 
   const selected = portfolios.items.find((item) => item.id === selectedId) ?? portfolios.items[0];
   return (
     <div className="v2-page">
-      <PortfolioDetail key={selected.id} portfolio={selected} />
+      <PortfolioDetail key={(userId ?? "anonymous") + ":" + selected.id} portfolio={selected} userId={userId ?? null} csrfToken={csrfToken} />
       <details className="v2-disclosure">
         <summary>Tạo danh mục mới</summary>
         <CreatePortfolioForm csrfToken={csrfToken} onCreated={onCreated} />
@@ -63,7 +66,7 @@ export function PortfolioPage({ portfolios, selectedId, csrfToken, onCreated }: 
   );
 }
 
-function PortfolioDetail({ portfolio }: { portfolio: Portfolio }) {
+function PortfolioDetail({ portfolio, userId, csrfToken }: { portfolio: Portfolio; userId: string | null; csrfToken: string | null }) {
   const [period, setPeriod] = useState<PeriodChoice>("1M");
   const [dimension, setDimension] = useState<Dimension>("symbol");
   const [calendar, setCalendar] = useState<CalendarOptions>({ calendar: "union" });
@@ -132,6 +135,8 @@ function PortfolioDetail({ portfolio }: { portfolio: Portfolio }) {
           onDimensionChange={setDimension}
         />
       ) : null}
+      <AssistantCard key={(userId ?? "anonymous") + ":" + portfolio.id} portfolioId={portfolio.id}
+        period={apiPeriod(period)} asOf={data.dashboard?.valuation.as_of ?? asOf} csrfToken={csrfToken} />
     </>
   );
 }

@@ -85,10 +85,11 @@ describe("khung v2 (L1)", () => {
       "Nhóm giấy",
       "Lệnh giấy",
       "Cảnh báo",
+      "Báo cáo",
       "Hồ sơ rủi ro",
       "Quản trị",
     ]);
-    expect(NAV_ITEMS.map((item) => item.slice)).toEqual(["L1", "L3", "L4", "L5", "B2", "B2", "B2", "B2", "B3", "B3", "B3", "L5", "L6"]);
+    expect(NAV_ITEMS.map((item) => item.slice)).toEqual(["L1", "L3", "L4", "L5", "B2", "B2", "B2", "B2", "B3", "B3", "B3", "B4", "L5", "L6"]);
   });
 
   it("mặc định mở trang khung và có khối trạng thái dùng chung", () => {
@@ -125,6 +126,12 @@ describe("chọn trang theo hash", () => {
   });
 });
 
+describe("T36 điều hướng báo cáo", () => {
+  it("có đường vào trang báo cáo định kỳ", () => {
+    expect(NAV_ITEMS.map((item) => item.id)).toContain("bao-cao");
+    expect(pageFromHash("#/bao-cao")).toBe("bao-cao");
+  });
+});
 describe("quyền Quản trị và điều hướng mobile (G-UI1-IMP-1-R1)", () => {
   it("tài khoản thường và chưa có phiên không thấy Quản trị; admin thấy đủ sáu mục", () => {
     expect(visibleNavItems("user").map((item) => item.id)).not.toContain("quan-tri");

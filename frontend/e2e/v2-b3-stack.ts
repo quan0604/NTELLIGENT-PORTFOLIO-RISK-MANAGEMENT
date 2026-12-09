@@ -62,6 +62,45 @@ export function psqlScript(cfg: StackConfig, script: string): void {
   ], script);
 }
 
+/** Dòng giá của một mã trong khoảng ngày, chụp trước khi ca ghi đè (ON CONFLICT DO UPDATE). */
+export interface PriceSnapshot {
+  assetId: string;
+  from: string;
+  to: string;
+  rows: string;
+}
+
+/**
+ * Chụp id và giá hiện có của mã trong [from, to]. Dùng trước khi fixture ghi đè: khôi phục đúng dòng đã có
+ * (giữ id) và chỉ xóa dòng do ca này tạo, không xóa giá của lượt khác trong cùng stack.
+ */
+export function snapshotPrices(cfg: StackConfig, assetId: string, from: string, to: string): PriceSnapshot {
+  const [rows] = psql(cfg, [
+    "SELECT COALESCE(json_agg(json_build_object(",
+    "'id', id, 'close', close, 'source', source, 'is_simulated', is_simulated, 'currency', currency",
+    ") ORDER BY id), '[]'::json)::text",
+    `FROM price_history WHERE asset_id=${Number(assetId)} AND session_date BETWEEN DATE '${from}' AND DATE '${to}'`,
+  ].join(" "));
+  return { assetId, from, to, rows: rows ?? "[]" };
+}
+
+/**
+ * Khôi phục giá về trước ca: xóa dòng trong khoảng do ca tạo (id không có trong ảnh chụp), rồi trả giá gốc
+ * cho dòng đã tồn tại. Không đụng dòng ngoài khoảng hoặc của mã khác.
+ */
+export function restorePrices(cfg: StackConfig, snapshot: PriceSnapshot): void {
+  const json = `$snap$${snapshot.rows}$snap$::json`;
+  const record = `json_to_recordset(${json}) AS x(id bigint, close numeric, source text, is_simulated boolean, currency text)`;
+  psqlScript(cfg, [
+    "BEGIN;",
+    `DELETE FROM price_history WHERE asset_id=${Number(snapshot.assetId)} AND session_date BETWEEN DATE '${snapshot.from}' AND DATE '${snapshot.to}'`,
+    `  AND id NOT IN (SELECT x.id FROM ${record});`,
+    `UPDATE price_history p SET close=x.close, source=x.source, is_simulated=x.is_simulated, currency=x.currency`,
+    `  FROM ${record} WHERE p.id=x.id;`,
+    "COMMIT;",
+  ].join("\n"));
+}
+
 /** Ghi tệp vào container backend (dùng cho tệp quan sát FX-7). */
 export function writeBackendFile(cfg: StackConfig, path: string, content: string): void {
   execute(cfg, ["exec", "-T", "backend", "sh", "-c", `cat > ${path}`], content);

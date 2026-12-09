@@ -138,4 +138,33 @@ describe("T11 API adapter", () => {
       status: 422, code: "validation_error", message,
     });
   });
+
+  it.each([
+    ["in_future date", "as_of", "in_future", "Ngày chốt không được sau hôm nay theo giờ New York."],
+    ["malformed date", "as_of", "invalid_format", "Ngày chốt không hợp lệ."],
+    ["unknown dimension", "dimension", "invalid_choice", "Cách nhóm phân bổ không hợp lệ."],
+  ] as const)("maps the allocation 422 by detail code, not the server text (%s)", async (_label, field, code, uiMessage) => {
+    vi.stubGlobal("fetch", async (url: string) => {
+      const path = new URL(url, "http://localhost").pathname;
+      if (path.endsWith("/allocation")) {
+        return Response.json(
+          {
+            error: {
+              code: "validation_error",
+              message: "Dữ liệu không hợp lệ.",
+              details: [{ field, code, message: "Thông điệp thô của máy chủ." }],
+            },
+          },
+          { status: 422 },
+        );
+      }
+      if (path.endsWith("/valuation")) return Response.json(sample.valuation);
+      if (path.endsWith("/performance")) return Response.json(sample.performance);
+      if (path.endsWith("/prices/status")) return Response.json(sample.priceStatus);
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    await expect(getDashboard(id, "1M", "currency", new AbortController().signal)).rejects.toMatchObject({
+      status: 422, code: "validation_error", message: uiMessage,
+    });
+  });
 });

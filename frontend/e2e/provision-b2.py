@@ -19,8 +19,9 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -31,6 +32,7 @@ from app.db.session import session_factory_for
 from app.services.benchmark import seed_demo_benchmarks
 from app.services.calendar import xnys_sessions_through
 
+NEW_YORK = ZoneInfo("America/New_York")
 BASE_LEVEL = Decimal("1000")
 SESSIONS_NEEDED = 26
 SYNTHETIC_COUNT = 25
@@ -46,7 +48,9 @@ def level_series(returns: list[str]) -> list[Decimal]:
 
 
 def sessions() -> list[date]:
-    now = datetime.now(timezone.utc)
+    # Mốc "hôm nay" theo giờ New York, đúng quy tắc backend (`in_future`). Không dùng UTC: từ 00:00 đến 05:00 UTC
+    # ngày UTC đã sang ngày mới trong khi New York còn ngày cũ.
+    now = datetime.now(NEW_YORK)
     through = xnys_sessions_through(date(2026, 12, 31), now)
     picked = [day for day in through if day >= date(2026, 10, 1)][:SESSIONS_NEEDED]
     if len(picked) != SESSIONS_NEEDED:

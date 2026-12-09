@@ -129,11 +129,23 @@ export interface DashboardData {
 
 export const apiPeriod = (period: PeriodChoice): ApiPeriod => period === "1D" ? "1M" : period;
 
+// Quy ước lỗi UI TV1: ánh xạ theo details[].code (hoặc field) sang chuỗi của giao diện, không hiển thị câu thô của máy chủ.
+// Backend vẫn kiểm ngày chốt theo giờ New York; ở đây chỉ chọn thông báo đúng cho từng loại lỗi.
+const allocationFutureDateMessage = "Ngày chốt không được sau hôm nay theo giờ New York.";
+const allocationDateMessage = "Ngày chốt không hợp lệ.";
+const allocationGroupingMessage = "Cách nhóm phân bổ không hợp lệ.";
+
+export function allocationErrorMessage(details: ApiError["details"]): string {
+  if (details.some((item) => item.code === "in_future")) return allocationFutureDateMessage;
+  if (details.some((item) => item.field === "as_of")) return allocationDateMessage;
+  return allocationGroupingMessage;
+}
+
 export class AllocationValidationError extends ApiError {
   constructor(error: ApiError) {
     super(error.status, {
       code: error.code,
-      message: "Cách nhóm phân bổ không hợp lệ.",
+      message: allocationErrorMessage(error.details),
       details: error.details,
       request_id: error.requestId,
     });
