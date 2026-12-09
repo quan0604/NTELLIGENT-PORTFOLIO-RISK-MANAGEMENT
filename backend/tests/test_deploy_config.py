@@ -280,9 +280,13 @@ def test_backend_runs_multiple_workers_with_trusted_proxy_flags() -> None:
     assert "--workers" in cmd and "${WEB_CONCURRENCY:-2}" in cmd
     assert "--proxy-headers" in cmd
     assert "--forwarded-allow-ips" in cmd and "${FORWARDED_ALLOW_IPS:-127.0.0.1}" in cmd
+    # (DOT7) supervisor uvicorn giết worker sau 5 giây mặc định khi worker giữ GIL lâu; đặt 30 giây có biến cấu hình.
+    assert "--timeout-worker-healthcheck" in cmd
+    assert "${UVICORN_TIMEOUT_WORKER_HEALTHCHECK:-30}" in cmd
     backend_env = _compose()["services"]["backend"]["environment"]
     assert backend_env["WEB_CONCURRENCY"] == "${WEB_CONCURRENCY:-2}"
     assert backend_env["FORWARDED_ALLOW_IPS"] == "${FORWARDED_ALLOW_IPS:-${IPRM_API_SUBNET:-10.88.0.0/24}}"
+    assert backend_env["UVICORN_TIMEOUT_WORKER_HEALTHCHECK"] == "${UVICORN_TIMEOUT_WORKER_HEALTHCHECK:-30}"
 
 
 def test_trusted_proxy_network_contains_only_edge_and_backend() -> None:
@@ -330,6 +334,7 @@ def test_env_example_documents_new_operational_variables() -> None:
     text = (DEPLOY / ".env.example").read_text(encoding="utf-8")
     for name in (
         "WEB_CONCURRENCY",
+        "UVICORN_TIMEOUT_WORKER_HEALTHCHECK",
         "LOGIN_HASH_CONCURRENCY",
         "FORWARDED_ALLOW_IPS",
         "EDGE_HSTS_MAX_AGE",

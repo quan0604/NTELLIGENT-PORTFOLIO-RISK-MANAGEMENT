@@ -176,6 +176,7 @@ T17-IMP-4 thêm giới hạn số lần băm chạy đồng thời (`LOGIN_HASH_
 - `WEB_CONCURRENCY` (mặc định **2**) truyền vào `uvicorn --workers`. Dùng chung image, cùng khóa tư vấn PostgreSQL của lượt đồng bộ giá.
 - Luồng demo (có giao dịch, dashboard, rủi ro) chạy thành công với 2 worker: **67/67 bước PASS**.
 - Hai `POST /api/v1/admin/price-sync` đồng thời (harness T18, `WEB_CONCURRENCY=2`): **10/10 lần** đúng một `202` và một `409 sync_already_running`.
+- Supervisor của uvicorn giết worker không trả lời ping trong `UVICORN_TIMEOUT_WORKER_HEALTHCHECK` giây (mặc định **30**; uvicorn mặc định 5). Với 5 giây, một đoạn tính toán giữ GIL trên 5 giây làm worker bị giết (log `Child process [N] died`), các request đang chạy trên worker đó thành 502 ở edge. Đánh đổi: worker treo thật được phát hiện chậm hơn. Biên bản đo và hạn chế: [docs/tv2/qa/dot7-worker-healthcheck.md](qa/dot7-worker-healthcheck.md). Nếu thấy `Child process ... died` khi tải nặng, đo lại trước khi đổi giá trị.
 
 ### 8.2. IP người dùng trong audit qua proxy tin cậy
 

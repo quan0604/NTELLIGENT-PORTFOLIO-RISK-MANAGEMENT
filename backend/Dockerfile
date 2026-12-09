@@ -53,4 +53,8 @@ ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 
 # T17-IMP-2: số worker theo WEB_CONCURRENCY (mặc định 2). --proxy-headers + --forwarded-allow-ips chỉ tin
 # proxy trong mạng iprm_api (edge), nhờ đó audit ghi IP người dùng thay vì IP container edge.
-CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers \"${WEB_CONCURRENCY:-2}\" --proxy-headers --forwarded-allow-ips \"${FORWARDED_ALLOW_IPS:-127.0.0.1}\""]
+# DOT7: --timeout-worker-healthcheck mặc định 30 giây (uvicorn mặc định 5). Với 5 giây, một đoạn tính toán
+# giữ GIL trên 5 giây làm supervisor giết worker (log "Child process died") và các request đang chạy trên
+# worker đó thành 502 ở edge. Đánh đổi: worker treo thật được phát hiện chậm hơn (tối đa ~30 giây).
+# Biên bản đo: docs/tv2/qa/dot7-worker-healthcheck.md.
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers \"${WEB_CONCURRENCY:-2}\" --proxy-headers --forwarded-allow-ips \"${FORWARDED_ALLOW_IPS:-127.0.0.1}\" --timeout-worker-healthcheck \"${UVICORN_TIMEOUT_WORKER_HEALTHCHECK:-30}\""]
