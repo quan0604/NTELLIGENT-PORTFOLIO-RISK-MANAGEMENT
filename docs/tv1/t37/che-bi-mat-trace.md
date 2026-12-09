@@ -46,3 +46,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "frontend\e2e\sanitize-trace
 - Chỉ lưu hoặc upload trace/báo cáo **sau** khi chạy `sanitize-traces.ps1` trên thư mục kết quả.
 - Bước rà lại: mở ZIP sau xử lý và tìm các chuỗi phiên/khóa; nếu bước che thất bại (`exit 1` do lỗi ZIP) thì giữ artifact ngoài hồ sơ bàn giao và ghi lỗi.
 - Bằng chứng trong hồ sơ này chỉ dùng bí mật giả; không chứa cookie/CSRF/mật khẩu hay PII của tài khoản thật.
+
+## 5. Tái kiểm sau đồng bộ #85/#89/#90 · 2026-12-09
+
+- Chạy bằng `powershell.exe` (Windows PowerShell 5.1): `sanitize-traces.test.ps1` với script hiện tại và legacy sanitizer lấy từ `eb8b4bd`.
+- Kết quả cuối: **147 PASS / 0 FAIL / 0 SKIP**, gồm cookie mảng JSON dạng chuỗi, cookie có `value` trước `name`, các khóa `sk-ant-...` trong JSON/header, giữ cookie thường và chạy idempotent.
+- Ở lần kiểm ngay sau khi dừng stack B4, RAM là 1.743 MB, dưới ngưỡng 3.072 MB. Sau đó có lần đọc 3.198 MB, nhưng preflight ngay trước khi định dựng R1 lại chỉ còn 864 MB. Vì vậy không có trace hay `error-context.md` mới từ lượt C1; rà thư mục frontend/e2e và các thư mục test-results/playwright-report không tìm thấy artifact trace hoặc error-context nào.
+
+## 6. Preflight live cuối · 2026-12-09
+
+- Đo RAM khả dụng: 864 MB ngay trước R1, sau đó 886 MB và 1.792 MB; tất cả dưới 3.072 MB. Docker không có container đang chạy. `vmmemWSL` dùng khoảng 1.921 MB.
+- Không gọi `docker compose` và không khởi chạy Playwright. Không dừng WSL/Docker Desktop dùng chung để giải phóng RAM.
+- Vì không phát sinh trace hoặc `error-context.md`, không có live artifact nào cần sanitizer; trạng thái các ca ghi `CHƯA CHẠY` trong `live-run-results-2026-12-09.md`.

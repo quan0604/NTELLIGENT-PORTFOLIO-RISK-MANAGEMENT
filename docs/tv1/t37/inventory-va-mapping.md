@@ -1,11 +1,13 @@
 # T37 · Inventory bộ kiểm trình duyệt v2 và mapping 14 kịch bản v1
 
 - Nhánh: `tv1/t37-playwright-v2`
-- Nền: `origin/main` = `eb8b4bd` (B1–B3). B4 (báo cáo/trợ lý AI/tin tức) ghép từ `tv1/g-ui5-bao-cao-ai` = `1009e32` theo chốt của Leader, rồi đồng bộ `origin/main`.
+- Nền sau đồng bộ: `origin/main` = `f7f4cb7e1284cbd9a32fabf2285fe92e3cb0de2e`, đã có #85/#89/#90; merge commit vào nhánh C1 là `7994ffb54fa9bf5a2aeea71abd0d595f4532ee11`.
+- Head PR #87 trước lượt C1: `88cbfa72415992a51d2e8e2e83efe1fa7093d77f`.
 - Lệnh lấy danh sách (chạy trong `frontend/`):
   - v1: `node ./node_modules/@playwright/test/cli.js test --list` → **14 ca / 3 tệp**
-  - v2: `IPRM_E2E_V2=on node ./node_modules/@playwright/test/cli.js test --list` → **46 ca / 13 tệp**
+  - v2: `IPRM_E2E_V2=on node ./node_modules/@playwright/test/cli.js test --list` → **62 ca / 15 tệp** (xác nhận lại sau merge #85/#89/#90).
 - Ghi chú môi trường: đường dẫn repo có `&` nên shim `npx playwright`/`npm run test:e2e` bị cmd cắt; dùng CLI qua `node` như trên (hoặc PowerShell có trích dẫn).
+- Kiểm ngày theo #89: `as_of` mặc định là phiên XNYS không sau `min(giá mới nhất, hôm nay New York)`. Fixture `latestPricedSession` ngày 2026-10-23; test Dashboard/T10 đối chiếu thêm ngày API không vượt hôm nay New York (2026-12-09). Các ngày kỳ 2026-11 và ngày giấy 2026-12/2027 được truyền tường minh hoặc là ngày kết thúc nhóm, không kỳ vọng `as_of` mặc định tương lai.
 
 ## 1. Bảng 16 kịch bản v2
 
@@ -28,7 +30,7 @@
 | 15 | Tin tức | `v2-b4.e2e.ts` · FX-8 (tab Tin tức) | Kế thừa B4 | `fx8`, stub | Mỗi bài: tóm tắt, nguồn, `href=source_url`, `rel=noopener noreferrer`; bài `is_simulated` có nhãn “Mô phỏng”; tab có miễn trừ |
 | 16 | Quyền truy cập nhóm | `v2-b3-fx6.e2e.ts`; `v2-b3-paper.e2e.ts` | Kế thừa B3 | `fx6_paper.json` | Tài khoản ngoài nhóm: `GET /paper-groups/{id}/leaderboard` = 404 `not_found`; sau thu hồi thành viên UI hiện “Không tìm thấy nhóm.”; join lặp trả cùng portfolio giấy |
 
-**Tổng hợp (C1):** bộ v2 = **62 ca / 15 tệp**, gồm **45 ca kế thừa B1–B4** + **1 ca T37** (kịch bản 13) + **15 ca C1** + **1 ca công tắc Hồ sơ** chờ B4 nạp trạng thái. Cả 16 kịch bản đều có ca; phần C1 tập trung luồng lỗi, quyền truy cập, thiếu dữ liệu và thao tác lặp (mục 4).
+**Tổng hợp (C1):** bộ v2 = **62 ca / 15 tệp**, gồm **45 ca kế thừa B1–B4** + **1 ca T37** (kịch bản 13) + **16 ca C1**. Cả 16 kịch bản đều có ca; C1 bổ sung đủ 16 ca lỗi/quyền/thiếu dữ liệu/lặp ở mục 4, trong đó C1-16 kiểm trạng thái trợ lý theo GET `/api/v1/profile`.
 
 ## 2. Setup/fixture tái dùng theo gói B
 
@@ -60,7 +62,7 @@
 
 Kết luận mapping: giữ nguyên fixture và kỳ vọng nghiệp vụ; khác biệt chỉ ở tuyến/bố cục v2 (tách màn, khối Hiệu suất, thẻ Tóm tắt AI), đã ánh xạ theo hành vi người dùng và kết quả cuối.
 
-## 4. Ca C1 bổ sung (15 ca + 1 ca công tắc)
+## 4. Ca C1 bổ sung (16 ca)
 
 Cột “Loại” theo nhóm ưu tiên: **Lỗi** (dữ liệu/HTTP sai), **Quyền** (truy cập/đối tượng), **Thiếu** (thiếu dữ liệu/Quan sát), **Lặp** (thao tác lặp/idempotent).
 
@@ -81,6 +83,6 @@ Cột “Loại” theo nhóm ưu tiên: **Lỗi** (dữ liệu/HTTP sai), **Quy
 | C1-13 | 12 Báo cáo | `v2-b4` · “C1 · báo cáo thuộc tài khoản khác…” | Quyền | B đọc danh sách và tải tệp của A đều **404 `not_found`** |
 | C1-14 | 14 Tóm tắt AI | `v2-b4` · “C1 · tóm tắt AI khi thiếu dữ liệu…” | Thiếu | Tóm tắt 200; `data_gaps.length>0`; UI hiện “Dữ liệu còn thiếu” đúng câu và giữ miễn trừ nguyên văn |
 | C1-15 | 15 Tin tức | `v2-b4` · “C1 · tin tức từ chối days ngoài 1..30…” | Lỗi | `days=0/31` → 422 `validation_error`; `days=30` → 200; tab Tin tức tải được, không cảnh báo, còn miễn trừ |
-| C1-16 | 13 Trợ lý AI | `v2-b4-ai-toggle` · “công tắc Hồ sơ hiện đúng sau tải lại và sau khi đổi tài khoản” | Quyền/Thiếu | Chờ B4 nạp `GET /profile`: radio Bật/Tắt đúng sau reload; đổi sang B thấy trạng thái của B. Hiện **SKIP có lý do** tới khi #85 sửa xong |
+| C1-16 | 13 Trợ lý AI | `v2-b4-ai-toggle` · “GET /profile giữ công tắc sau reload và đổi tài khoản” | Quyền/Thiếu | A: GET/UI false → PATCH bật → reload GET/UI true → PATCH tắt → reload GET/UI false; cùng trình duyệt đăng nhập B, GET/UI phản ánh false của B. Ca **đã bật**, không còn điều kiện SKIP. |
 
-`C1-16` dùng `test.skip` có điều kiện: nếu thẻ Hồ sơ chưa nạp trạng thái đã lưu thì báo SKIP kèm lý do; khi B4 sửa, ca tự bật và kiểm radio trực tiếp.
+`C1-16` chờ trực tiếp GET `/api/v1/profile` do UI phát ra ở mỗi lần tải lại/chuyển tài khoản, đối chiếu `assistant_enabled` trong response với radio đang chọn. Kết quả live chưa chạy: preflight RAM ngay trước R1 là 864 MB, dưới ngưỡng 3.072 MB; chi tiết ở `live-run-results-2026-12-09.md`.

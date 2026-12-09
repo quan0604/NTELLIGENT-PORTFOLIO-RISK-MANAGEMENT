@@ -1,105 +1,64 @@
-# Bàn giao T37 / C1 · Playwright v2, 15 ca lỗi–quyền–thiếu–lặp và che bí mật trace
+# Bàn giao TV1-C1 / T37 · Playwright v2
 
-- Phiếu: **TV1-C1 / T37** · Nhánh: `tv1/t37-playwright-v2`
-- Draft PR: **#87** — https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/pull/87
-- Người thực hiện: agent IMPLEMENT TV1 · Cập nhật: 2026-12-08
+**Trạng thái:** nhánh đã đồng bộ main, bỏ SKIP của C1-16, cổng cục bộ và sanitizer đạt. Playwright live chưa chạy: kiểm RAM ngay trước khi dựng stack chỉ còn 864 MB, dưới ngưỡng 3.072 MB. PR #87 vẫn Draft; chờ push/CI và QA_TESTER độc lập chạy live.
 
-## 1. Git và SHA
+## 1. Git, phạm vi và nền
 
 | Mục | Giá trị |
 |---|---|
-| SHA nền (`origin/main` đầu lượt) | `eb8b4bda717b9d9a524f617f81929b125f352fd5` |
-| Head B4 ghép vào (theo chốt Leader) | `1009e328980f6de6371f507c19e7b52ad882a00c` (`tv1/g-ui5-bao-cao-ai`, vẫn là head #85) |
-| Merge B4 vào nhánh | `0200562e49d2d6a056f0a75b9fcf2b506dc6cb22` · tree `40b47977d4f0b6084117a5522299d0972fc7cf09` |
-| Head T37 trước C1 | `33b0280d905e1576977f12fcf49a7b43dd4ad2ed` · tree `791265c52e377051f91c4a3715947ec28c110676` |
-| **SHA head đã kiểm (C1)** | `78e0e238617d5b05fbc76aa33d9e5c23afe4db87` |
-| **Tree đã kiểm (C1)** | `f8bcf48d09234644d8d5901bb4cba8a50243165e` |
-| Commit hồ sơ (tệp này) | commit ngay sau `78e0e23`, chỉ thêm/cập nhật `docs/tv1/t37/` |
+| Repository | quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT |
+| Nhánh | tv1/t37-playwright-v2 |
+| PR | [#87](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/pull/87), giữ Draft |
+| Head #87 trước lượt này | 88cbfa72415992a51d2e8e2e83efe1fa7093d77f |
+| origin/main sau fetch | f7f4cb7e1284cbd9a32fabf2285fe92e3cb0de2e |
+| Merge origin/main | 7994ffb54fa9bf5a2aeea71abd0d595f4532ee11 |
+| Kiểm tra ancestry | git merge-base --is-ancestor f7f4cb7e1284cbd9a32fabf2285fe92e3cb0de2e HEAD: PASS |
 
-- `git diff --stat 33b0280..78e0e23` chỉ có 7 tệp: 6 tệp `frontend/e2e/**` + 1 tệp `docs/tv1/t37/inventory-va-mapping.md`; không sửa mã ứng dụng.
-- **Chưa thể resync sang main mới:** #85 (B4 UI) vẫn OPEN draft, head `1009e32`, chưa qua QA/merge; `origin/main` vẫn `eb8b4bd` (đã gồm #86). Khi #85 vào main và CI main xanh, chỉ cần `git merge origin/main` và lặp lại `git diff` để xác nhận chỉ còn thay đổi C1.
+origin/main tại SHA trên đã chứa #85 (B4, QA lần 2 PASS), #89 (kẹp as_of mặc định theo ngày New York) và #90 (worker healthcheck timeout). Không rebase. Merge không conflict. Sau khi push, mô tả PR #87 là nguồn ghi SHA head 40 ký tự, tree SHA, trạng thái CI và link run của final head.
 
-## 2. Phạm vi đã làm
+Thay đổi trong lượt C1 chỉ ở frontend/e2e/** và docs/tv1/t37/**. Không sửa frontend ứng dụng, backend, hợp đồng, deploy hoặc workflow CI. So sánh PR với origin/main và phạm vi cuối cùng được ghi sau push.
 
-- Giữ nguyên **14 ca v1** (`access`, `portfolio`, `risk`).
-- Bộ v2: **62 ca / 15 tệp** = 45 ca kế thừa B1–B4 + 1 ca T37 (kịch bản 13) + **15 ca C1** + 1 ca công tắc Hồ sơ chờ B4.
-- 15 ca C1 ưu tiên lỗi/quyền/thiếu dữ liệu/lặp, trải trên B1, B2, giao dịch giấy, cảnh báo/thông báo và B4; bảng đầy đủ ở mục 4 của `docs/tv1/t37/inventory-va-mapping.md`.
-- Ca công tắc Hồ sơ (`v2-b4-ai-toggle.e2e.ts`): kiểm radio Bật/Tắt trực tiếp sau reload và sau đổi tài khoản; hiện **SKIP có lý do** nếu UI chưa nạp `GET /profile`; tự bật khi #85 sửa xong.
-- Giữ nguyên phần sửa sanitizer và bằng chứng 147 PASS: `sanitize-traces.ps1` che cookie mảng JSON (mảng chuỗi, `value` trước `name`, chỉ dừng ở `]` ngoài chuỗi) và khóa `sk-ant-`.
+## 2. C1-16 và giả định ngày
 
-## 3. Lệnh đã chạy và kết quả
+C1-16 không còn dùng test.skip. Ca kiểm tra A bật → reload, chờ trực tiếp GET /api/v1/profile và đối chiếu assistant_enabled=true với radio Bật; A tắt → reload, GET=false với radio Tắt; đăng xuất rồi đăng nhập B trên cùng trình duyệt, GET và radio phản ánh trạng thái của B. C1-16 đã typecheck nhưng chưa chạy live.
 
-Chạy trong `frontend/` (máy Windows; đường dẫn repo có `&` nên dùng CLI Playwright qua `node`).
+Helper newYorkToday() và assertions trong portfolio.e2e.ts xác nhận as_of mặc định không vượt ngày hiện tại theo America/New_York. Giá fixture gần nhất là 2026-10-23, trước ngày New York 2026-12-09 tại thời điểm kiểm tra. Các ca FX-3 dùng as_of tháng 11/2026 tường minh; ngày cuối 2026-12/2027 trong test nhóm giấy là ngày kết thúc nhóm, không phải kỳ vọng as_of mặc định. Rà soát không thấy ca nào kỳ vọng giá mới nhất nằm sau hôm nay New York.
 
-| Lệnh | Kết quả |
+Bộ mapping hiện có đủ 16 ca C1 và 16 kịch bản theo kế hoạch; ca công tắc Hồ sơ hoạt động trong danh sách Playwright, không còn là SKIP.
+
+## 3. Cổng cục bộ
+
+| Cổng | Kết quả cuối |
 |---|---|
-| `npm ci` | 82 gói, 0 lỗ hổng |
-| `npm test` | **38 tệp / 344 test PASS** |
-| `npm run build` | PASS (dist) |
-| `npm run build:v2` | PASS (dist-v2) |
-| `npm run check:offline` | 0 URL ngoài bị cấm; chỉ chú thích/JS literal |
-| `npm run test:e2e:typecheck` | PASS |
-| `playwright test --list` (v1) | **14 ca / 3 tệp** |
-| `IPRM_E2E_V2=on playwright test --list` | **62 ca / 15 tệp** |
-| `sanitize-traces.test.ps1` (PowerShell 5.1) | **147 PASS / 0 FAIL / 0 SKIP** |
-| `sanitize-traces.test.ps1 -LegacySanitizer <bản nền>` | PASS: bản cũ sót 4 giá trị giả, bản sửa loại hết, giữ bước `Frame.goto` |
-| Playwright live (v1, v2, đối chiếu) | **CHƯA KIỂM** — chờ slot CI/máy đủ RAM (mục 4) |
-| CI trên PR #87 | chạy lại khi push head `78e0e23`; kết quả ở PR #87 (CI không có job Playwright) |
+| npm test | PASS · 38 files / 348 tests |
+| npm run build | PASS · v1 |
+| npm run build:v2 | PASS |
+| npm run check:offline | PASS · 0 URL ngoài bị cấm trong HTML/CSS |
+| npm run test:e2e:typecheck | PASS |
+| sanitize-traces.test.ps1 trên Windows PowerShell 5.1, kèm đối chiếu legacy | PASS · 147 PASS / 0 FAIL / 0 SKIP |
+| Playwright --list v1 | PASS · 14 ca / 3 tệp |
+| Playwright --list v2 | PASS · 62 ca / 15 tệp |
 
-### 3b. Gói, cờ build, fixture và số ca
+Lượt typecheck đầu sau khi thêm assertion ngày phát hiện dùng matcher số với chuỗi ngày ISO. Đã đổi sang so sánh thứ tự chuỗi YYYY-MM-DD và chạy lại toàn bộ cổng; kết quả cuối ở bảng trên đều PASS.
 
-- Phiên bản frontend: `0.1.0` (`frontend/package.json`); Playwright `1.65.0`.
-- Dựng: `npm run build` (v1 → `dist`) và `npm run build:v2` (`vite build --mode v2 --outDir dist-v2 --emptyOutDir`).
-- Stack khi chạy E2E: `VITE_UI_V2=true`, `IPRM_E2E_V2=on`, backend `IPRM_AI_PROVIDER=stub`.
-- Fixture theo kịch bản: xem cột “Fixture” trong `docs/tv1/t37/inventory-va-mapping.md` (FX-1…FX-8, `fx4_import.csv`, `fx5_benchmark.json`, `fx6_paper.json`, `fx7_alerts.json`, `answers_v2.json`).
-- Số ca: v1 **14**; v2 **62** (45 kế thừa B1–B4 + 1 T37 + 15 C1 + 1 chờ B4). Tĩnh: unit **344 PASS**; che trace **147 PASS / 0 FAIL / 0 SKIP**. Live E2E: **CHƯA KIỂM** (mục 4).
+Sanitizer được kiểm với cookie mảng JSON (mảng chuỗi, cả hai thứ tự name/value) và khóa sk-ant- trong JSON/header; dữ liệu giả chỉ nằm trong thư mục tạm của script. Xem [che-bi-mat-trace.md](che-bi-mat-trace.md).
 
-## 4. Lượt nghiệm thu live — CHƯA KIỂM (chờ slot CI/máy đủ RAM)
+## 4. Playwright live và RAM
 
-Máy hiện còn ~1.0 GB RAM trống; 4 stack đang chạy thuộc phiên khác nên không dựng/không dừng. Theo chốt: **chờ Leader/QA cấp slot CI hoặc máy đủ RAM**. Ghi riêng từng lượt:
+Đã dừng hai container của stack iprm-gui5-b4 để chỉ giữ một stack tại một thời điểm. RAM sau đó dao động: 3.198 MB ở lần kiểm tra sớm, rồi 864 MB ngay trước khi dựng R1; các lần kiểm tra kế tiếp là 886 MB và 1.792 MB. Docker không có container chạy. Ngưỡng an toàn là 3.072 MB, vì vậy không có lệnh compose hay Playwright live nào được chạy. Tại lúc kiểm tra, `vmmemWSL` dùng khoảng 1.921 MB; không dừng WSL/Docker Desktop vì đây là dịch vụ dùng chung trên máy.
 
-| Lượt | PASS | FAIL | SKIP | Trạng thái |
-|---|---|---|---|---|
-| v1 · 14 ca trên `dist` | — | — | — | **CHƯA KIỂM** |
-| v2 · 62 ca trên `dist-v2` | — | — | — | **CHƯA KIỂM** |
-| Đối chiếu 14 kịch bản v1→v2 (cùng fixture) | — | — | — | **CHƯA KIỂM** |
-| `sanitize-traces.test.ps1` | 147 | 0 | 0 | PASS (local, PowerShell 5.1) |
+| Lượt | v1 | v2 | Đối chiếu v1→v2 | Kết quả |
+|---|---:|---:|---:|---|
+| R1 | 14 ca | 62 ca | 14 cặp | CHƯA CHẠY |
+| R2 | 14 ca | 62 ca | 14 cặp | CHƯA CHẠY |
+| R3 | 14 ca | 62 ca | 14 cặp | CHƯA CHẠY |
 
-Trình tự chạy (dùng đúng `dist`/`dist-v2` của head `78e0e23`; kiểm dấu v1/v2 sau khi dựng):
+R1 bị chặn ở bước preflight RAM nên R2/R3 cũng chưa khởi chạy. Không ghi PASS/FAIL/SKIP cho ca chưa khởi chạy. Trạng thái từng ca R1–R3 ở [live-run-results-2026-12-09.md](live-run-results-2026-12-09.md); danh sách Playwright đầy đủ ở [v1](playwright-list-v1-2026-12-09.txt) và [v2](playwright-list-v2-2026-12-09.txt). Cần cấp máy/slot có ít nhất 3 GB RAM khả dụng để chạy tuần tự từng stack, restart edge giữa các tệp đăng nhập, mỗi stack dùng tag frontend riêng và provider stub; sau đó chạy đủ 14 v1, 62 v2 và 14 đối chiếu trong ba lượt liên tiếp.
 
-```bash
-# 1) Stack HTTPS + seed; backend IPRM_AI_PROVIDER=stub
-cd deploy && sh demo-seed.sh -p <project> <admin-email>
-# 2) v1: chạy THEO TỆP, restart edge giữa các tệp (login 5/phút/IP)
-cd ../frontend
-export IPRM_E2E_BASE_URL=https://localhost:8443
-for f in access portfolio risk; do
-  node ./node_modules/@playwright/test/cli.js test e2e/$f.e2e.ts || exit 1
-  docker compose -p <project> -f ../deploy/compose.yaml restart edge
-done
-# 3) v2 đầy đủ (62 ca)
-IPRM_E2E_V2=on IPRM_E2E_ADMIN_EMAIL=<email> IPRM_E2E_ADMIN_PASSWORD=<pass> \
-IPRM_E2E_PROVISION_VIA=host IPRM_E2E_COMPOSE_PROJECT=<project> \
-IPRM_E2E_COMPOSE_FILE=../deploy/compose.yaml IPRM_E2E_REPO_ROOT=.. \
-IPRM_E2E_TRACE=on node ./node_modules/@playwright/test/cli.js test
-# 4) Chỉ lưu/upload trace SAU khi che và rà lại
-powershell -NoProfile -ExecutionPolicy Bypass -File e2e/sanitize-traces.ps1 -Root <kết-quả>
-```
+Không có trace, tệp .network hoặc error-context.md mới do Playwright live chưa chạy. Rà frontend/e2e, test-results và playwright-report không thấy artifact trace/error-context. Không có secret hoặc PII thật được tạo/ghi vào evidence.
 
-Lưu ý khi ghi kết quả:
-- Ca `C1-16` (công tắc Hồ sơ) dự kiến **SKIP có lý do** cho tới khi #85 sửa xong; ghi SKIP riêng, không tính FAIL.
-- Không dùng stack sẵn có làm nghiệm thu nếu bundle không phải `78e0e23` (stack B4 hiện tại trả `GET /profile` = 405, tức thiếu bản main).
-- Chỉ đính kèm trace đã che; bí mật/PII thật không vào hồ sơ.
+## 5. CI, Draft và bàn giao
 
-## 5. Mục còn chờ / cần Leader
+Sau khi push, CI phải xanh 6/6 trên đúng head; link run và SHA/tree cuối được ghi trong mô tả PR #87. CI hiện không có job Playwright, nên 6/6 không thay thế các lượt live chưa chạy.
 
-1. **Slot chạy live** cho 4 lượt ở mục 4 (CI hoặc máy đủ RAM).
-2. **Resync #87 với main** sau khi #85 qua QA, vào main và CI main xanh; sau đó xác nhận diff chỉ còn `frontend/e2e/**` + `docs/tv1/t37/**`.
-3. **CI:** chưa có job Playwright; job `ps1-windows` chỉ quét `deploy/**`. Đề xuất thêm bước chạy `frontend/e2e/sanitize-traces.test.ps1` (ngoài phạm vi C1, cần Leader duyệt).
-4. **B4 UI:** thẻ Hồ sơ chưa nạp trạng thái từ `GET /profile`; `C1-16` sẽ tự kiểm radio khi #85 sửa. Nếu QA yêu cầu radio hiển thị lại ngay, chuyển chủ B4 UI.
-
-## 6. Bằng chứng kèm theo
-
-- `docs/tv1/t37/inventory-va-mapping.md` — 16 kịch bản, mapping 14 v1→v2, bảng 15 ca C1 + ca công tắc, số ca kế thừa/bổ sung.
-- `docs/tv1/t37/che-bi-mat-trace.md` — lỗ hổng, lệnh, 147 PASS/0 FAIL, chứng minh legacy sót/bản sửa loại, quy tắc lưu trace.
-- Không có bí mật/PII thật trong hồ sơ; mọi secret trong test là giá trị giả.
+PR giữ Draft, không merge. Bàn giao QA_TESTER độc lập với trạng thái rõ ràng: cổng tĩnh PASS; v1 14, v2 62 và đối chiếu 14 đều CHƯA CHẠY do RAM dưới 3.072 MB; C1-16 đã unskip/typecheck nhưng chưa có kết quả live. Không có live trace hoặc error-context mới; chỉ bàn giao các danh sách ca và ma trận CHƯA CHẠY hiện có.
