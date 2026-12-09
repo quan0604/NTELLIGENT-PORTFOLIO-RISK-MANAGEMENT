@@ -101,7 +101,18 @@ async function csrfOf(page: Page): Promise<string> {
   return ((await me.json()) as { csrf_token: string }).csrf_token;
 }
 
+/**
+ * Xóa giá ABC FX-6 đã nạp (10/20–13/11) khi xong file. Lý do: provision-b1 chỉ nạp ngày chưa có giá, nên giá FX-6
+ * ở 03/11 và 04/11 chặn giá 25.000/30.000 của B1; ca B1/FX-1 khi chạy sau FX-6 đọc sai NAV (đã xác minh trên stack).
+ */
+test.afterAll(() => {
+  if (!cfg) return;
+  psqlScript(cfg, "DELETE FROM price_history WHERE source='fixture' AND is_simulated AND asset_id=(SELECT id FROM assets WHERE symbol='ABC' AND exchange='XSTC' AND is_active) AND session_date BETWEEN DATE '2026-10-20' AND DATE '2026-11-13';");
+});
+
 test("FX-6 · ba tài khoản, khớp lệnh bằng worker thật và đối chiếu đáp án", async ({ browser, baseURL }) => {
+  // Ca gọi nhiều `docker compose exec` (mỗi lần 3–5 s) cộng với UI ba tài khoản; log QA ghi 38–45 s ở mức trần 45 s.
+  test.setTimeout(120_000);
   test.skip(!cfg, "Cần IPRM_E2E_PROVISION_VIA=host và IPRM_E2E_COMPOSE_PROJECT cho stack thử nghiệm.");
   const stack = cfg as StackConfig;
   const origin = new URL(baseURL ?? "https://localhost:8443").origin;

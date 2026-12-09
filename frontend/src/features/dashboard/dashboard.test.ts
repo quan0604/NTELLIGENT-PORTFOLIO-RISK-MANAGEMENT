@@ -138,4 +138,30 @@ describe("T11 API adapter", () => {
       status: 422, code: "validation_error", message,
     });
   });
+
+  it("keeps the server's date message when the allocation 422 is in_future (not a grouping error)", async () => {
+    const dateMessage = "Ngày chốt không được sau hôm nay theo giờ New York.";
+    vi.stubGlobal("fetch", async (url: string) => {
+      const path = new URL(url, "http://localhost").pathname;
+      if (path.endsWith("/allocation")) {
+        return Response.json(
+          {
+            error: {
+              code: "validation_error",
+              message: "Dữ liệu không hợp lệ.",
+              details: [{ field: "as_of", code: "in_future", message: dateMessage }],
+            },
+          },
+          { status: 422 },
+        );
+      }
+      if (path.endsWith("/valuation")) return Response.json(sample.valuation);
+      if (path.endsWith("/performance")) return Response.json(sample.performance);
+      if (path.endsWith("/prices/status")) return Response.json(sample.priceStatus);
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    await expect(getDashboard(id, "1M", "currency", new AbortController().signal)).rejects.toMatchObject({
+      status: 422, code: "validation_error", message: dateMessage,
+    });
+  });
 });

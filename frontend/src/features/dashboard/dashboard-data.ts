@@ -131,9 +131,11 @@ export const apiPeriod = (period: PeriodChoice): ApiPeriod => period === "1D" ? 
 
 export class AllocationValidationError extends ApiError {
   constructor(error: ApiError) {
+    // `in_future` là lỗi ngày chốt (backend kiểm theo giờ New York), không phải lỗi cách nhóm: giữ câu của máy chủ.
+    const dateDetail = error.details.find((item) => item.code === "in_future");
     super(error.status, {
       code: error.code,
-      message: "Cách nhóm phân bổ không hợp lệ.",
+      message: dateDetail?.message ?? "Cách nhóm phân bổ không hợp lệ.",
       details: error.details,
       request_id: error.requestId,
     });
