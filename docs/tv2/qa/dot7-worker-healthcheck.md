@@ -1,6 +1,6 @@
 # DOT7 · Worker uvicorn bị giết khi tải nặng (healthcheck của supervisor)
 
-Trạng thái: **đo lần 1 xong** (tái hiện bằng ứng dụng giả lập). Mục "Kết luận" cập nhật khi hoàn tất.
+Trạng thái: **đo xong, đã sửa** (timeout healthcheck 30 giây). Tái hiện bằng ứng dụng giả lập; chưa đo trên stack backend thật có tải.
 
 ## 1. Vấn đề
 
@@ -81,6 +81,29 @@ Log: không có dòng `Child process ... died`. Bốn yêu cầu đều 200.
 trong khoảng 20,6–20,9 giây, không có dòng `died`. Vòng lặp Python có nhả GIL định kỳ nên thread ping
 vẫn chạy. Vì vậy mấu chốt là **một đoạn tính toán giữ GIL liên tục trên 5 giây**, không phải tải CPU nói chung.
 
+### Lượt C, sau sửa: `--timeout-worker-healthcheck 30`
+
+Cùng tải như lượt A (4 yêu cầu `GET /chog`):
+
+| Yêu cầu | HTTP | Thời gian (s) |
+|---|---|---|
+| 1 | 200 | 18,48 |
+| 2 | 200 | 18,39 |
+| 3 | 200 | 18,32 |
+| 4 | 200 | 18,26 |
+
+Log: 0 dòng `died`. Thời gian 18 giây vì mỗi worker xử lý tuần tự hai yêu cầu.
+
+### Kiểm tra backend thật sau sửa
+
+`uvicorn app.main:app --workers 2 --proxy-headers --forwarded-allow-ips 127.0.0.1 --timeout-worker-healthcheck 30`
+với `DATABASE_URL` trỏ tới `iprm-w12-pg17`: khởi động được (hai `Application startup complete`),
+`GET /api/v1/health` trả `200 {"status":"ok"}`. Chưa chạy tải lên backend thật.
+
+### Kiểm tra tĩnh
+
+`backend/tests/test_deploy_config.py`: 49 test passed (gồm kiểm cờ trong CMD, biến compose, mục `.env.example`).
+
 ## 5. Endpoint GET /portfolios/{id}/reports/{job_id}
 
 Chưa đo: cần dữ liệu báo cáo thật trên stack đầy đủ, mà máy không đủ RAM để chạy. Không có kết luận về
@@ -96,4 +119,8 @@ việc treo 45 giây ở ca FX-3.
   có `async def` trong `app/api`), nên chúng chạy trong threadpool; nguyên nhân thật trên máy QA có thể
   là giữ GIL trong C (pandas/Decimal/json lớn) hoặc tranh chấp tài nguyên ở cấp container. Cần đo trên
   stack thật có tải tương đương để khẳng định.
-- Đánh đổi của sửa đổi: worker treo thật được phát hiện chậm hơn (tối đa 30 giây thay vì 5 giây).
+- **Sửa đã áp dụng**: `UVICORN_TIMEOUT_WORKER_HEALTHCHECK` mặc định 30 (Dockerfile, compose, `.env.example`).
+  Với tải giữ GIL khoảng 8 giây thì 30 giây đủ; đoạn giữ GIL trên 30 giây vẫn bị giết.
+- Cần đo lại trên QA: tải `risk`/`valuation`/`audit-logs` trên stack thật, rồi tìm `Child process ... died` trong log backend và 502 ở edge.
+- Đánh đổi: worker treo thật được phát hiện chậm hơn (tối đa khoảng 30 giây thay vì 5 giây).
+- Chưa làm: tái hiện trên stack backend thật; đo endpoint `GET /portfolios/{id}/reports/{job_id}` (ca FX-3 treo 45 giây). Chưa rõ nguyên nhân, không được chứng minh ở đây.
