@@ -6,6 +6,20 @@
 
 Tệp này không thay thế ma trận T22. Nó cập nhật sáu mục T22 nêu trong phiếu (MT-06-04, MT-06-09, MT-06-10, MT-09-01, MT-05-07, MT-08-06), chỉ rõ dòng hợp đồng và quy tắc hiển thị mà nguyên mẫu đã áp dụng, và ánh xạ 11 màn của nguyên mẫu sang màn SCR-V2 và dòng ma trận.
 
+## Đối chiếu với ứng dụng v2 ở mốc C3
+
+[Ma trận T22](../t22/ma-tran-truong-ui-api.md) ghim `main` tại `f7f4cb7e1284cbd9a32fabf2285fe92e3cb0de2e`. Dùng các quy tắc hiện tại khi kiểm ứng dụng hoặc hợp đồng. Phần phiếu IMP bên dưới ghi quyết định và bằng chứng ở thời điểm thiết kế nguyên mẫu.
+
+| Màn G-UI0 | Khi đối chiếu ứng dụng hiện tại |
+| --- | --- |
+| 01–02 · Tổng quan/Chi tiết | #89 giới hạn mốc `as_of` phân tích theo hôm nay New York rồi chọn phiên XNYS. Ngày giá mới nhất toàn kho có thể khác ngày chốt trả về. |
+| 03–04 · Theo dõi/Giao dịch | #82 có `Asset.id` bắt buộc, dùng làm `asset_id`. Sàn/mã/tiền hiện theo `exchange`, `symbol`, `currency` của tài sản. |
+| 05 · Nhập sao kê | #74 bổ sung `errors[].external_id` tùy dòng. Ứng dụng hỗ trợ cả `valid_only` và `all_or_nothing`; lô thất bại của chế độ thứ hai có nhãn lịch sử “Ghi thất bại”. |
+| 06 · So sánh | #74 bổ sung năm trường `*_reason` cho từng chỉ số. Alpha dùng `alpha_reason` cùng `alpha_status`; giá trị có đơn vị phần trăm 2 chữ số lẻ. |
+| 08 · Giao dịch giấy | T31 kiểm phiên thường XSTC. Bảng hạng đọc các cột theo hợp đồng hiện hành. Quyền công khai NAV theo phiên chờ Chủ dự án quyết định. |
+| 09 · Báo cáo | #86 lấy nguồn giá và nhãn mô phỏng từ định giá hai đầu kỳ và hiệu suất để ghi trong tệp. Tùy chọn kèm AI tác động nội dung tệp; vị trí câu miễn trừ theo wireframe T22. |
+| 10 · AI | #86 dùng `GET /profile` để tải trạng thái đã lưu. Trong [wireframe T22](../t22/wireframe-v2.md#câu-miễn-trừ-và-hạn-mức), xem vị trí hạn mức từ API và câu miễn trừ theo từng vùng thực tế. |
+
 ## 1. Sáu mục cập nhật
 
 Cột **Trạng thái cũ** lấy từ ma trận T22 (`494c577`). Cột **Trạng thái G-UI0** là kết luận đối chiếu với hợp đồng tại nền `4f72a2c`. Mọi dòng dưới đây cần QA đối chiếu lại trước khi đổi sang `đã khớp` trong ma trận chính thức.
