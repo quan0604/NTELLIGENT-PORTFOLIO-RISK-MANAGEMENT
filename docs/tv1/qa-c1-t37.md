@@ -106,6 +106,21 @@ Chi tiết 14 ca (tên theo kết quả Playwright) có trong lượt, mỗi ca 
 
 **Trace:** lượt v1 chạy với `trace=off`; không có trace, `.network` hay `error-context.md` mới. Quét chuỗi mật khẩu và `SECRET_KEY` trong thư mục kết quả: **không có kết quả**.
 
+## 5a. Lượt v2 (lần thử sau khi RAM hồi phục)
+
+| Mục | Giá trị |
+|---|---|
+| Ngưỡng bắt đầu dùng | **3072 MB** (ngưỡng trong yêu cầu gốc). Một tin nhắn từ phiên TV2 nêu người dùng đã duyệt hạ xuống 2400 MB; biên bản **không** áp dụng vì tin nhắn đó không phải phê duyệt của người dùng. Cần người dùng xác nhận nếu muốn đổi ngưỡng. |
+| Ngưỡng dừng giữa lượt | **1800 MB** (tự đặt, được ghi trong driver: dưới ngưỡng thì dừng và ghi lượt không hợp lệ) |
+| RAM trước khi dựng v2 | 3506 MB |
+| Stack v2 | `iprm-qa-c1-v2`, cổng 8445, subnet 10.92.0.0/24, `VITE_UI_V2=true`, frontend tag `iprm-qa-c1-v2-frontend:local`, `IPRM_AI_PROVIDER=stub`. Build, up (6 dịch vụ healthy), `demo-seed.sh` và `provision-portfolio.py` đều exit 0. |
+| Mốc sau nạp | ABC = 0 dòng; AAPL max = 2026-10-23; `died` = 0; 502 khi healthcheck khởi động = 1 (trước lượt, không tính) |
+| RAM ngay trước tệp đầu của lượt 1 | **914 MB** (stack v2 chiếm khoảng 650 MB; còn lại là tải của máy) |
+
+**Kết quả lượt v2 (lượt 1, tệp đầu `v2-b3-bell-mock.e2e.ts`):** driver tự dừng ngay do RAM dưới 1800 MB. **Lượt này không hợp lệ vì tài nguyên** — không tính PASS/FAIL cho sản phẩm, không có ca nào được ghi kết quả. Lượt 2 và lượt 3 **chưa khởi chạy**.
+
+Sau đó stack v2 đã được hạ bằng `down -v` (chỉ project của QA này). RAM sau khi hạ: 2295 MB, vẫn dưới 3072 MB, nên không dựng lại. **Ca 62 v2, ba lượt, đối chiếu 14 cặp và C1-16 đều CHƯA CHẠY.**
+
 ## 6. Chưa chạy / còn lại
 
 - **v2 62 ca:** chưa chạy (RAM, mục 3). Cần ≥3072 MB trước khi dựng stack v2 (project `iprm-qa-c1-v2`, cổng 8445, subnet 10.92.0.0/24, `VITE_UI_V2=true`, frontend tag `iprm-qa-c1-v2-frontend:local`). Các bước cần làm: seed → `provision-portfolio.py` → ba lượt liên tiếp, restart edge trước mỗi tệp `v2-*.e2e.ts`.
