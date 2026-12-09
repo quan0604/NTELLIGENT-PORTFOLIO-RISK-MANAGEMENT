@@ -50,7 +50,11 @@ $secretLines = @(
     '{"name":"X-Api-Key","value":"SECRET-PAIR-0019"}',
     '{"value":"SECRET-PAIR-0020","name":"x-api-key"}',
     '{"value":"SECRET-PAIR-0021","name":"x-csrf-token"}',
-    'X-Api-Key: "SECRET-QUOTED-0022"'
+    'X-Api-Key: "SECRET-QUOTED-0022"',
+    'X-Api-Key: SECRET-RAW-0023 further-value,second-value',
+    '{"message":"{\"X-Api-Key\":\"SECRET-ESCAPED-0024\"}"}',
+    '{"value":"SECRET-PAIR-0025","context":"visible","name":"x-csrf-token"}',
+    '{"name":"X-Api-Key","context":"visible","value":"SECRET-PAIR-0026"}'
 )
 # Bước chẩn đoán trong trace phải còn sau khi che.
 $traceStepLines = @(
@@ -89,10 +93,15 @@ function Test-Content([string]$label, [string[]]$lines) {
         '{"name":"X-Api-Key","value":"[REDACTED]"}',
         '{"value":"[REDACTED]","name":"x-api-key"}',
         '{"value":"[REDACTED]","name":"x-csrf-token"}',
-        'X-Api-Key: "[REDACTED]"'
+        'X-Api-Key: "[REDACTED]"',
+        'X-Api-Key: [REDACTED]',
+        '{"message":"{\"X-Api-Key\":\"[REDACTED]\"}"}',
+        '{"value":"[REDACTED]","context":"visible","name":"x-csrf-token"}',
+        '{"name":"X-Api-Key","context":"visible","value":"[REDACTED]"}'
     )) {
         Check ($lines -ccontains $expected) "$label · che và giữ định dạng $expected"
     }
+    Check (-not (($lines -join [char]10).Contains('further-value,second-value'))) "$label · che toàn bộ giá trị X-Api-Key nhiều phần"
     foreach ($secret in @("SECRET-CSRF-0001", "SECRET-SESSION-0002", "SECRET-BEARER-0003", "SECRET-SETCOOKIE-0004", "SECRET-IDEM-0005", "SECRET-JSON-0006", "SECRET-TRACE-SESSION-0007", "SECRET-TRACE-CSRF-0008", "SECRET-ARR-0011", "SECRET-ORDER-0012", "SECRET-0013", "SECRET-0014")) {
         Check (-not ($lines -join "`n").Contains($secret)) "$label · đã che $secret"
     }

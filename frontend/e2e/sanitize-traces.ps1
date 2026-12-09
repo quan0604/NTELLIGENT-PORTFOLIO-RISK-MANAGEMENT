@@ -33,7 +33,8 @@ if ($env:IPRM_E2E_SECRET_KEY) { $secrets += [regex]::Escape($env:IPRM_E2E_SECRET
 # tên scheme (Bearer/Basic/Token). Lookahead giữ cho lần chạy thứ hai không đổi nội dung.
 $headerPatterns = @(
     @{ Pattern = '(?i)(X-CSRF-Token[ \t]*:[ \t]*)(?!\[REDACTED\])([^\s"\\,}\]]+)'; Replacement = '$1[REDACTED]' },
-    @{ Pattern = '(?i)(\bX-Api-Key[ \t]*:[ \t]*)(?!\[REDACTED\])([^\s"\\,}\]]+)'; Replacement = '$1[REDACTED]' },
+    @{ Pattern = '(?im)(^[ \t]*X-Api-Key[ \t]*:[ \t]*)(?=[^ \t"\r\n])[^\r\n]+'; Replacement = '$1[REDACTED]' },
+    @{ Pattern = '(?i)(\bX-Api-Key[ \t]*:[ \t]*)(?=[^ \t"\\\r\n])[^"\\\r\n]+'; Replacement = '$1[REDACTED]' },
     @{ Pattern = '(?i)(\bX-Api-Key[ \t]*:[ \t]*")(?:[^"\\\r\n]|\\.)*(")'; Replacement = '$1[REDACTED]$2' },
     @{ Pattern = '(?i)(X-Idempotency-Key[ \t]*:[ \t]*)(?!\[REDACTED\])([^\s"\\,}\]]+)'; Replacement = '$1[REDACTED]' },
     @{ Pattern = '(?i)(\bAuthorization[ \t]*:[ \t]*)(?!\[REDACTED\])(?:(?:Bearer|Basic|Token)[ \t]+)?([^\s"\\,}\]]+)'; Replacement = '$1[REDACTED]' },
@@ -54,10 +55,28 @@ function Invoke-Redact([string]$text) {
     # Dạng 1: trường JSON.
     $text = [regex]::Replace($text, '(?i)("(?:cookie|set-cookie|authorization|x-csrf-token|x-api-key|idempotency-key)"\s*:\s*")(?:[^"\\]|\\.)*(")', '$1[REDACTED]$2')
     $text = [regex]::Replace($text, '(?i)("(?:csrf_token|password|confirmation|new_password)"\s*:\s*")[^"]*(")', '$1[REDACTED]$2')
-    # Dạng 1b: cặp name/value của header, kể cả khi đứng ngoài mảng.
+    # Dạng 1b: cặp name/value của header. Chỉ thay value của cùng đối tượng JSON.
     $headerNames = 'ipr_session|cookie|set-cookie|authorization|x-csrf-token|x-api-key|(?:x-)?idempotency-key'
-    $text = [regex]::Replace($text, ('(?i)("name"\s*:\s*"(?:' + $headerNames + ')"\s*,\s*"value"\s*:\s*")(?:[^"\\]|\\.)*(")'), '$1[REDACTED]$2')
-    $text = [regex]::Replace($text, ('(?i)("value"\s*:\s*")(?:[^"\\]|\\.)*("\s*,\s*"name"\s*:\s*"(?:' + $headerNames + ')")'), '$1[REDACTED]$2')
+    $objectToken = '"(?:[^"\\]|\\.)*"|[^{}"]'
+    $headerObject = '(?i)\{(?=(?:' + $objectToken + ')*?"name"\s*:\s*"(?:' + $headerNames + ')")(?:' + $objectToken + ')*\}'
+    $text = [regex]::Replace($text, $headerObject, {
+        param($headerMatch)
+        return [regex]::Replace($headerMatch.Value, '(?i)("value"\s*:\s*")(?:[^"\\]|\\.)*(")', '$1[REDACTED]$2')
+    })
+    # Một trường log có thể chứa JSON đã tuần tự hóa. Giải mã đúng chuỗi đó trước khi che.
+    $escapedHeader = '\\+"(?:x-api-key|x-csrf-token)\\+"'
+    if ($text -match $escapedHeader) {
+        $text = [regex]::Replace($text, '"(?:[^"\\\r\n]|\\.)*"', {
+            param($stringMatch)
+            if ($stringMatch.Value -notmatch $escapedHeader) { return $stringMatch.Value }
+            try {
+                $decoded = ConvertFrom-Json -InputObject $stringMatch.Value -ErrorAction Stop
+            } catch { return $stringMatch.Value }
+            $redacted = Invoke-Redact $decoded
+            if ($redacted -ceq $decoded) { return $stringMatch.Value }
+            return (ConvertTo-Json -InputObject $redacted -Compress)
+        })
+    }
     # Dạng 1c (QAC2-F1): mảng "cookies" trong tệp .network. Hai hình dạng thực tế:
     #   - mảng chuỗi:    "cookies":["ipr_session=...; theme=dark"]  → che toàn bộ chuỗi;
     #   - mảng đối tượng: "cookies":[{"name":"ipr_session","value":"..."}] → che "value" của cookie
