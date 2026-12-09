@@ -63,8 +63,13 @@ Cột "main" lấy từ biên bản QA (control `main`, 11:05 và lượt v1). C
 - Rerun `v2-b3-fx6 → v2-b3-fx7 → v2-da-tien-te-fx` trên stack sạch: **4/4 + 2/2 + 1/1 PASS**; ABC sau chạy chỉ còn 25.000/30.000 của B1 (không còn 10.100/10.200 hay 12/08–12/09).
 - B4 8 ca từ spec candidate trên stack sạch: **8/8 PASS**.
 
+**Kiểm `in_future` đã làm (lúc 06:21 UTC 9/12, stack B4 ứng viên):**
+- `allocation?as_of=10/12` (sau ngày New York hôm nay) → HTTP 422, `details[0].code = in_future`, thông điệp máy chủ "Ngày chốt không được sau hôm nay theo giờ New York.". Backend giữ nguyên.
+- `allocation?as_of=9/12` (ngày New York hôm nay) → HTTP 200.
+- Đường lỗi UI (`AllocationValidationError`) được khóa bằng vitest (ca `in_future`), chưa kiểm trên giao diện đã build.
+
 **Chưa kiểm:**
-- Ca `in_future` trong cửa sổ UTC 00:00–05:00 qua HTTP và trên UI. Cần chạy lại vào 10/12 UTC 00:00–05:00 hoặc dùng mốc giả.
+- Ca lệch ngày trong cửa sổ UTC 00:00–05:00 (định giá mặc định là phiên VN chưa tới ngày New York) qua HTTP và trên UI. Đã chạy tái hiện ở mức hàm với mốc UTC 02:00; ca HTTP trong cửa sổ đã được đặt lịch nhưng hủy theo yêu cầu đóng task, chưa có kết quả.
 - Thông báo UI mới chưa được build lại trong image frontend; mới được kiểm bằng vitest.
 - CI #85 chưa xác minh.
 
