@@ -64,6 +64,9 @@ function sessionsUpTo(stack: StackConfig, localDate: string): SessionPair {
 }
 
 /** Nạp ABC/XSTC ở phiên liền trước 10.000 và phiên đánh giá 10.200; trả cặp phiên đã nạp. */
+/** Cặp phiên FX-7 đã nạp giá; xóa khi xong file để không để lại giá ABC ở phiên VN hôm nay. */
+let casePairs: SessionPair | null = null;
+
 function ensureAdminCasePrices(stack: StackConfig): SessionPair {
   const pair = sessionsUpTo(stack, exchangeLocalDate(stack));
   const abc = psql(stack, "SELECT id FROM assets WHERE symbol='ABC' AND exchange='XSTC' AND is_active");
@@ -72,8 +75,22 @@ function ensureAdminCasePrices(stack: StackConfig): SessionPair {
     `INSERT INTO price_history (asset_id, session_date, close, source, is_simulated, currency) VALUES (${abc[0]}, DATE '${pair.previous}', 10000, 'fixture', true, 'VND') ON CONFLICT (asset_id, session_date) DO UPDATE SET close=excluded.close;`,
     `INSERT INTO price_history (asset_id, session_date, close, source, is_simulated, currency) VALUES (${abc[0]}, DATE '${pair.evaluation}', 10200, 'fixture', true, 'VND') ON CONFLICT (asset_id, session_date) DO UPDATE SET close=excluded.close;`,
   ].join("\n"));
+  casePairs = pair;
   return pair;
 }
+
+/**
+ * Xóa hai dòng giá FX-7 đã nạp. Lý do: ngày "phiên đánh giá" theo giờ sàn VN có thể sau ngày New York
+ * trong khoảng 00:00–05:00 UTC; mặc định định giá (phiên có giá mới nhất toàn kho) sẽ chọn ngày đó và các
+ * ca chạy sau (B1, T10, giữ T17) gặp 422 `in_future` ở allocation. Chỉ xóa dòng fixture do ca này nạp.
+ */
+function removeAdminCasePrices(stack: StackConfig, pair: SessionPair): void {
+  psqlScript(stack, `DELETE FROM price_history WHERE source='fixture' AND is_simulated AND asset_id=(SELECT id FROM assets WHERE symbol='ABC' AND exchange='XSTC' AND is_active) AND session_date IN (DATE '${pair.previous}', DATE '${pair.evaluation}');`);
+}
+
+test.afterAll(() => {
+  if (cfg && casePairs) removeAdminCasePrices(cfg, casePairs);
+});
 
 /** Khoảng trống gần nhất trên lịch (cuối tuần/nghỉ) trong 20 phiên gần đây. */
 function nearestGapProbe(stack: StackConfig): { before: string; nonTradingDay: string } {
@@ -89,6 +106,8 @@ function nearestGapProbe(stack: StackConfig): { before: string; nonTradingDay: s
 }
 
 test("FX-7 · worker lịch sử khớp đáp án, lịch sử quy tắc và chuông qua API thật", async ({ browser, baseURL }) => {
+  // Ca này chạy `evaluate-alerts` qua exec cho từng phiên (mỗi lần 3–5 s) rồi đếm DB; log đã vượt 45 s ở bước cuối.
+  test.setTimeout(120_000);
   test.skip(!cfg, "Cần IPRM_E2E_PROVISION_VIA=host và IPRM_E2E_COMPOSE_PROJECT cho stack thử nghiệm.");
   const stack = cfg as StackConfig;
   const origin = new URL(baseURL ?? "https://localhost:8443").origin;
