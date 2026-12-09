@@ -1,0 +1,13 @@
+
+Running 8 tests using 1 worker
+
+  ok 1 e2e\risk.e2e.ts:73:1 › T13 · mở Rủi ro từ chi tiết danh mục và đối chiếu getRisk (3.6s)
+  ok 2 e2e\risk.e2e.ts:94:1 › T13 · mở Rủi ro từ Dashboard và đối chiếu cùng kỳ, as_of (2.1s)
+  ok 3 e2e\risk.e2e.ts:112:1 › T13 · chỉ số đủ 20 lợi suất khớp getRisk (2.5s)
+  ok 4 e2e\risk.e2e.ts:128:1 › T13 · lịch sử ngắn hiện — kèm lý do và khớp getRisk (1.9s)
+  ok 5 e2e\risk.e2e.ts:144:1 › T13 · thiếu giá hiện — kèm cặp mã/phiên và khớp getRisk (2.5s)
+  ok 6 e2e\risk.e2e.ts:163:1 › T13 · NAV bằng 0 hiện bảng rỗng và lý do (2.0s)
+  ok 7 e2e\risk.e2e.ts:178:1 › T13 · 21 mã, heatmap 20 mã và ngành Chưa phân loại (3.5s)
+  ok 8 e2e\risk.e2e.ts:203:1 › T13 · lỗi 404 khi mở danh mục không tồn tại (448ms)
+
+  8 passed (24.5s)

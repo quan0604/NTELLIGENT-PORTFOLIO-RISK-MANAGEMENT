@@ -1,0 +1,72 @@
+/* T36 · Báo cáo PDF/XLSX. */
+.v2-reports-page {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.v2-page-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.v2-report-form {
+  max-width: 760px;
+}
+
+.v2-report-period-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-3);
+}
+
+.v2-report-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.v2-report-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+.v2-report-list {
+  min-width: 0;
+}
+
+.v2-report-job {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border-top: var(--border-w) solid var(--line);
+}
+
+.v2-report-job code {
+  overflow-wrap: anywhere;
+}
+
+.v2-report-status {
+  font-weight: 600;
+}
+
+.v2-report-file {
+  display: grid;
+  gap: var(--space-2);
+}
+
+@media (min-width: 760px) {
+  .v2-report-job {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .v2-report-file {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+}

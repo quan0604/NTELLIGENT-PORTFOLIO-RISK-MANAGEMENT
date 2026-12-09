@@ -1,0 +1,278 @@
+{
+  "profile": {
+    "endpoint": "GET /api/v1/profile",
+    "initialResponseStatus": 200,
+    "accountAInitial": {
+      "response": {
+        "assistant_enabled": false,
+        "assistant_enabled_at": null
+      },
+      "ui": {
+        "assistantEnabledChecked": false,
+        "assistantDisabledChecked": true
+      }
+    },
+    "accountAAfterEnableReload": {
+      "httpStatus": 200,
+      "response": {
+        "assistant_enabled": true,
+        "assistant_enabled_at": "2026-12-08T15:42:55.383803Z"
+      },
+      "ui": {
+        "assistantEnabledChecked": true,
+        "assistantDisabledChecked": false
+      }
+    },
+    "accountAAfterEnablePatch": {
+      "httpStatus": 200,
+      "response": {
+        "assistant_enabled": true,
+        "assistant_enabled_at": "2026-12-08T15:42:55.383803Z"
+      },
+      "ui": {
+        "assistantEnabledChecked": true,
+        "assistantDisabledChecked": false
+      }
+    },
+    "accountAAfterDisablePatch": {
+      "httpStatus": 200,
+      "response": {
+        "assistant_enabled": false,
+        "assistant_enabled_at": null
+      },
+      "ui": {
+        "assistantEnabledChecked": false,
+        "assistantDisabledChecked": true
+      }
+    },
+    "accountAAfterDisableReload": {
+      "httpStatus": 200,
+      "response": {
+        "assistant_enabled": false,
+        "assistant_enabled_at": null
+      },
+      "ui": {
+        "assistantEnabledChecked": false,
+        "assistantDisabledChecked": true
+      }
+    },
+    "accountBAfterLogin": {
+      "httpStatus": 200,
+      "response": {
+        "assistant_enabled": false,
+        "assistant_enabled_at": null
+      },
+      "ui": {
+        "assistantEnabledChecked": false,
+        "assistantDisabledChecked": true
+      }
+    },
+    "accountAEnabledPatchResponse": {
+      "assistant_enabled": true,
+      "assistant_enabled_at": "2026-12-08T15:42:55.383803Z"
+    },
+    "accountADisabledPatchResponse": {
+      "assistant_enabled": false,
+      "assistant_enabled_at": null
+    }
+  },
+  "summary": {
+    "id": "99cdc0eb-44d6-4e6e-ab74-4b7291fded78",
+    "as_of": "2026-11-03",
+    "guard_status": "ok",
+    "cached": false,
+    "disclaimer": "Nội dung do trợ lý AI tạo từ số liệu của chính danh mục và tin tức tổng hợp, chỉ nhằm mô tả, không phải khuyến nghị hay tư vấn đầu tư. Số liệu có thể là dữ liệu mô phỏng. Hãy kiểm tra lại trước khi ra quyết định.",
+    "output": {
+      "headline": "Tóm tắt danh mục tại ngày 2026-11-03.",
+      "statements": [
+        {
+          "text": "NAV cuối kỳ là 271.950.000 VND.",
+          "fact_ids": [
+            "nav"
+          ]
+        },
+        {
+          "text": "TWR từ đầu danh mục là 7,07%.",
+          "fact_ids": [
+            "twr"
+          ]
+        },
+        {
+          "text": "Tỷ trọng lớn nhất là 52,38%.",
+          "fact_ids": [
+            "top_weight"
+          ]
+        },
+        {
+          "text": "Mã XYZ chiếm 52,38% danh mục.",
+          "fact_ids": [
+            "alloc_0_weight"
+          ]
+        },
+        {
+          "text": "Tiền mặt là 129.500.000 VND.",
+          "fact_ids": [
+            "cash"
+          ]
+        },
+        {
+          "text": "Lãi tỷ giá chưa thực hiện là 5.000.000 VND.",
+          "fact_ids": [
+            "fx_gain"
+          ]
+        },
+        {
+          "text": "Mức sụt giảm tối đa là 0%.",
+          "fact_ids": [
+            "max_drawdown"
+          ]
+        },
+        {
+          "text": "Số mã thiếu giá là 0.",
+          "fact_ids": [
+            "missing_prices"
+          ]
+        }
+      ],
+      "facts": [
+        {
+          "id": "nav",
+          "value": "271950000",
+          "unit": "VND",
+          "source": "fixture",
+          "as_of": "2026-11-03"
+        },
+        {
+          "id": "positions_value",
+          "value": "142450000",
+          "unit": "VND",
+          "source": "fixture",
+          "as_of": "2026-11-03"
+        },
+        {
+          "id": "realized_pnl",
+          "value": "0",
+          "unit": "VND",
+          "source": "fixture",
+          "as_of": "2026-11-03"
+        },
+        {
+          "id": "unrealized_pnl",
+          "value": "17950000",
+          "unit": "VND",
+          "source": "fixture",
+          "as_of": "2026-11-03"
+        },
+        {
+          "id": "cash",
+          "value": "129500000",
+          "unit": "VND",
+          "source": "fixture",
+          "as_of": "2026-11-03"
+        },
+        {
+          "id": "twr",
+          "value": "7.07",
+          "unit": "%",
+          "source": "fixture",
+          "as_of": "2026-11-03"
+        },
+        {
+          "id": "net_cash_flow",
+          "value": "254000000",
+          "unit": "VND",
+          "source": "fixture",
+          "as_of": "2026-11-03"
+        },
+        {
+          "id": "max_drawdown",
+          "value": "0.00",
+          "unit": "%",
+          "source": "fixture",
+          "as_of": "2026-11-03"
+        },
+        {
+          "id": "positions_count",
+          "value": "1",
+          "unit": "vị thế",
+          "source": "fixture",
+          "as_of": "2026-11-03"
+        },
+        {
+          "id": "alloc_0_weight",
+          "value": "52.38",
+          "unit": "%",
+          "source": "fixture",
+          "as_of": "2026-11-03",
+          "label": "XYZ"
+        },
+        {
+          "id": "top_weight",
+          "value": "52.38",
+          "unit": "%",
+          "source": "fixture",
+          "as_of": "2026-11-03"
+        },
+        {
+          "id": "fx_gain",
+          "value": "5000000",
+          "unit": "VND",
+          "source": "fixture",
+          "as_of": "2026-11-03"
+        },
+        {
+          "id": "missing_prices",
+          "value": "0",
+          "unit": "count",
+          "source": "fixture",
+          "as_of": "2026-11-03"
+        }
+      ],
+      "data_gaps": [
+        {
+          "text": "Chưa có số liệu Biến động tại ngày chốt."
+        },
+        {
+          "text": "Chưa có số liệu Sharpe tại ngày chốt."
+        },
+        {
+          "text": "Chưa có số liệu Chênh lệch lợi suất so với chỉ số tại ngày chốt."
+        },
+        {
+          "text": "Chưa có số liệu Biến động tại ngày chốt."
+        },
+        {
+          "text": "Chưa có số liệu Sharpe tại ngày chốt."
+        },
+        {
+          "text": "Chưa có số liệu Chênh lệch lợi suất so với chỉ số tại ngày chốt."
+        }
+      ]
+    }
+  },
+  "usage": {
+    "usage_date": "2026-12-08",
+    "used": 1,
+    "limit": 20,
+    "remaining": 19
+  },
+  "feedback": {
+    "status": 201,
+    "accepted": true,
+    "request": {
+      "summary_id": "99cdc0eb-44d6-4e6e-ab74-4b7291fded78",
+      "rating": "up"
+    }
+  },
+  "news": {
+    "count": 1,
+    "items": [
+      {
+        "title": "XYZ công bố kết quả kinh doanh mô phỏng",
+        "source": "fixture",
+        "source_url": "https://example.invalid/fixture/fx8-news",
+        "is_simulated": true
+      }
+    ]
+  }
+}

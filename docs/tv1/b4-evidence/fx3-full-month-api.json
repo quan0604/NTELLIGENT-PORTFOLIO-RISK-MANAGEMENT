@@ -1,0 +1,674 @@
+{
+  "portfolioId": "75cb8608-4c64-4bab-ae7b-a8dede46c6ef",
+  "period": {
+    "period_kind": "month",
+    "period_start": "2026-11-01",
+    "period_end": "2026-11-30",
+    "as_of": "2026-11-30",
+    "base_currency": "VND"
+  },
+  "fixture": {
+    "symbol": "XYZ",
+    "exchange": "XNAS",
+    "session_count": 20,
+    "price_count": 20,
+    "fx_count": 20,
+    "source": "fixture",
+    "is_simulated": true
+  },
+  "opening": {
+    "portfolio_id": "75cb8608-4c64-4bab-ae7b-a8dede46c6ef",
+    "currency": "VND",
+    "base_currency": "VND",
+    "as_of": "2026-10-30",
+    "data_status": "ok",
+    "data_reason": null,
+    "price_source": null,
+    "is_simulated": false,
+    "nav": "0",
+    "cash": "0",
+    "cash_by_currency": [],
+    "cash_total_base": "0",
+    "positions_value": "0",
+    "realized_pnl": "0",
+    "unrealized_pnl": "0",
+    "unrealized_price_gain_base": "0",
+    "unrealized_fx_gain_base": "0",
+    "cash_fx_gain_base": "0",
+    "positions": [],
+    "missing_prices": [],
+    "missing_prices_total": 0,
+    "missing_fx": [],
+    "calendar": "union",
+    "primary_exchange": null,
+    "carry_forward": []
+  },
+  "monthEnd": {
+    "portfolio_id": "75cb8608-4c64-4bab-ae7b-a8dede46c6ef",
+    "currency": "VND",
+    "base_currency": "VND",
+    "as_of": "2026-11-30",
+    "data_status": "ok",
+    "data_reason": null,
+    "price_source": "fixture",
+    "is_simulated": true,
+    "nav": "284900000",
+    "cash": "0",
+    "cash_by_currency": [
+      {
+        "currency": "USD",
+        "amount": "5000.00",
+        "amount_base": "129500000"
+      }
+    ],
+    "cash_total_base": "129500000",
+    "positions_value": "155400000",
+    "realized_pnl": "0",
+    "unrealized_pnl": "30900000",
+    "unrealized_price_gain_base": "25900000",
+    "unrealized_fx_gain_base": "2500000",
+    "cash_fx_gain_base": "2500000",
+    "positions": [
+      {
+        "symbol": "XYZ",
+        "quantity": "50",
+        "price": "120.00",
+        "price_date": "2026-11-30",
+        "market_value": "155400000",
+        "cost_basis": "127000000",
+        "unrealized_pnl": "28400000",
+        "currency": "USD",
+        "exchange": "XNAS"
+      }
+    ],
+    "missing_prices": [],
+    "missing_prices_total": 0,
+    "missing_fx": [],
+    "calendar": "union",
+    "primary_exchange": null,
+    "carry_forward": []
+  },
+  "performance": {
+    "portfolio_id": "75cb8608-4c64-4bab-ae7b-a8dede46c6ef",
+    "currency": "VND",
+    "base_currency": "VND",
+    "as_of": "2026-11-30",
+    "period": {
+      "type": "1M",
+      "start": "2026-11-02",
+      "end": "2026-11-30"
+    },
+    "price_source": "fixture",
+    "is_simulated": true,
+    "data_status": "ok",
+    "data_reason": null,
+    "twr": {
+      "value": "12.17",
+      "unit": "percent",
+      "status": "ok",
+      "reason": null,
+      "observations": 19
+    },
+    "net_cash_flow_total": "254000000",
+    "baseline": {
+      "date": "2026-11-02",
+      "nav": "254000000"
+    },
+    "series": [
+      {
+        "date": "2026-11-02",
+        "nav": "254000000",
+        "net_cash_flow": "254000000",
+        "daily_return": null
+      },
+      {
+        "date": "2026-11-03",
+        "nav": "271950000",
+        "net_cash_flow": "0",
+        "daily_return": "7.07"
+      },
+      {
+        "date": "2026-11-04",
+        "nav": "271950000",
+        "net_cash_flow": "0",
+        "daily_return": "0.00"
+      },
+      {
+        "date": "2026-11-05",
+        "nav": "271950000",
+        "net_cash_flow": "0",
+        "daily_return": "0.00"
+      },
+      {
+        "date": "2026-11-06",
+        "nav": "271950000",
+        "net_cash_flow": "0",
+        "daily_return": "0.00"
+      },
+      {
+        "date": "2026-11-09",
+        "nav": "271950000",
+        "net_cash_flow": "0",
+        "daily_return": "0.00"
+      },
+      {
+        "date": "2026-11-10",
+        "nav": "271950000",
+        "net_cash_flow": "0",
+        "daily_return": "0.00"
+      },
+      {
+        "date": "2026-11-11",
+        "nav": "284900000",
+        "net_cash_flow": "0",
+        "daily_return": "4.76"
+      },
+      {
+        "date": "2026-11-12",
+        "nav": "284900000",
+        "net_cash_flow": "0",
+        "daily_return": "0.00"
+      },
+      {
+        "date": "2026-11-13",
+        "nav": "284900000",
+        "net_cash_flow": "0",
+        "daily_return": "0.00"
+      },
+      {
+        "date": "2026-11-16",
+        "nav": "284900000",
+        "net_cash_flow": "0",
+        "daily_return": "0.00"
+      },
+      {
+        "date": "2026-11-17",
+        "nav": "284900000",
+        "net_cash_flow": "0",
+        "daily_return": "0.00"
+      },
+      {
+        "date": "2026-11-18",
+        "nav": "284900000",
+        "net_cash_flow": "0",
+        "daily_return": "0.00"
+      },
+      {
+        "date": "2026-11-19",
+        "nav": "284900000",
+        "net_cash_flow": "0",
+        "daily_return": "0.00"
+      },
+      {
+        "date": "2026-11-20",
+        "nav": "284900000",
+        "net_cash_flow": "0",
+        "daily_return": "0.00"
+      },
+      {
+        "date": "2026-11-23",
+        "nav": "284900000",
+        "net_cash_flow": "0",
+        "daily_return": "0.00"
+      },
+      {
+        "date": "2026-11-24",
+        "nav": "284900000",
+        "net_cash_flow": "0",
+        "daily_return": "0.00"
+      },
+      {
+        "date": "2026-11-25",
+        "nav": "284900000",
+        "net_cash_flow": "0",
+        "daily_return": "0.00"
+      },
+      {
+        "date": "2026-11-27",
+        "nav": "284900000",
+        "net_cash_flow": "0",
+        "daily_return": "0.00"
+      },
+      {
+        "date": "2026-11-30",
+        "nav": "284900000",
+        "net_cash_flow": "0",
+        "daily_return": "0.00"
+      }
+    ],
+    "missing_prices": [],
+    "missing_prices_total": 0,
+    "missing_fx": [],
+    "calendar": "union",
+    "primary_exchange": null,
+    "carry_forward": []
+  },
+  "risk": {
+    "portfolio_id": "75cb8608-4c64-4bab-ae7b-a8dede46c6ef",
+    "as_of": "2026-11-30",
+    "period": {
+      "type": "1M",
+      "start": "2026-11-02",
+      "end": "2026-11-30"
+    },
+    "price_source": "fixture",
+    "is_simulated": true,
+    "data_status": "ok",
+    "data_reason": null,
+    "parameters": {
+      "annualization_days": 252,
+      "risk_free_rate": "0.00"
+    },
+    "metrics": {
+      "volatility": {
+        "value": null,
+        "unit": "percent",
+        "as_of": "2026-11-30",
+        "period": {
+          "type": "1M",
+          "start": "2026-11-02",
+          "end": "2026-11-30"
+        },
+        "status": "insufficient_data",
+        "reason": "insufficient_observations",
+        "observations": 19
+      },
+      "sharpe": {
+        "value": null,
+        "unit": "ratio",
+        "as_of": "2026-11-30",
+        "period": {
+          "type": "1M",
+          "start": "2026-11-02",
+          "end": "2026-11-30"
+        },
+        "status": "insufficient_data",
+        "reason": "insufficient_observations",
+        "observations": 19
+      },
+      "max_drawdown": {
+        "value": "0.00",
+        "unit": "percent",
+        "as_of": "2026-11-30",
+        "period": {
+          "type": "1M",
+          "start": "2026-11-02",
+          "end": "2026-11-30"
+        },
+        "status": "ok",
+        "reason": null,
+        "observations": 20
+      }
+    },
+    "concentration": {
+      "largest_position": {
+        "value": "54.55",
+        "unit": "percent",
+        "as_of": "2026-11-30",
+        "period": {
+          "type": "1M",
+          "start": "2026-11-02",
+          "end": "2026-11-30"
+        },
+        "status": "ok",
+        "reason": null,
+        "observations": 1
+      },
+      "cash_weight": {
+        "value": "45.45",
+        "unit": "percent",
+        "as_of": "2026-11-30",
+        "period": {
+          "type": "1M",
+          "start": "2026-11-02",
+          "end": "2026-11-30"
+        },
+        "status": "ok",
+        "reason": null,
+        "observations": 1
+      },
+      "largest_position_symbol": "XYZ",
+      "by_symbol": [
+        {
+          "value": "54.55",
+          "unit": "percent",
+          "as_of": "2026-11-30",
+          "period": {
+            "type": "1M",
+            "start": "2026-11-02",
+            "end": "2026-11-30"
+          },
+          "status": "ok",
+          "reason": null,
+          "observations": 1,
+          "symbol": "XYZ"
+        }
+      ],
+      "by_sector": [
+        {
+          "value": "54.55",
+          "unit": "percent",
+          "as_of": "2026-11-30",
+          "period": {
+            "type": "1M",
+            "start": "2026-11-02",
+            "end": "2026-11-30"
+          },
+          "status": "ok",
+          "reason": null,
+          "observations": 1,
+          "sector": "Technology"
+        }
+      ]
+    },
+    "correlation": {
+      "symbols": [
+        "XYZ"
+      ],
+      "symbols_total": 1,
+      "status": "insufficient_data",
+      "reason": "insufficient_observations",
+      "matrix": [
+        [
+          {
+            "value": null,
+            "unit": "ratio",
+            "as_of": "2026-11-30",
+            "period": {
+              "type": "1M",
+              "start": "2026-11-02",
+              "end": "2026-11-30"
+            },
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 19,
+            "pair": [
+              "XYZ",
+              "XYZ"
+            ],
+            "missing_prices": []
+          }
+        ]
+      ]
+    },
+    "missing_prices": [],
+    "missing_prices_total": 0
+  },
+  "allocations": {
+    "symbol": {
+      "portfolio_id": "75cb8608-4c64-4bab-ae7b-a8dede46c6ef",
+      "currency": "VND",
+      "base_currency": "VND",
+      "as_of": "2026-11-30",
+      "dimension": "symbol",
+      "price_source": "fixture",
+      "is_simulated": true,
+      "data_status": "ok",
+      "data_reason": null,
+      "nav": "284900000",
+      "items": [
+        {
+          "key": "XYZ",
+          "label": "XYZ",
+          "value": "155400000",
+          "weight": {
+            "value": "54.55",
+            "unit": "percent"
+          }
+        }
+      ],
+      "cash": {
+        "value": "129500000",
+        "weight": {
+          "value": "45.45",
+          "unit": "percent"
+        }
+      },
+      "missing_prices": [],
+      "missing_prices_total": 0,
+      "missing_fx": []
+    },
+    "sector": {
+      "portfolio_id": "75cb8608-4c64-4bab-ae7b-a8dede46c6ef",
+      "currency": "VND",
+      "base_currency": "VND",
+      "as_of": "2026-11-30",
+      "dimension": "sector",
+      "price_source": "fixture",
+      "is_simulated": true,
+      "data_status": "ok",
+      "data_reason": null,
+      "nav": "284900000",
+      "items": [
+        {
+          "key": "Technology",
+          "label": "Technology",
+          "value": "155400000",
+          "weight": {
+            "value": "54.55",
+            "unit": "percent"
+          }
+        }
+      ],
+      "cash": {
+        "value": "129500000",
+        "weight": {
+          "value": "45.45",
+          "unit": "percent"
+        }
+      },
+      "missing_prices": [],
+      "missing_prices_total": 0,
+      "missing_fx": []
+    },
+    "exchange": {
+      "portfolio_id": "75cb8608-4c64-4bab-ae7b-a8dede46c6ef",
+      "currency": "VND",
+      "base_currency": "VND",
+      "as_of": "2026-11-30",
+      "dimension": "exchange",
+      "price_source": "fixture",
+      "is_simulated": true,
+      "data_status": "ok",
+      "data_reason": null,
+      "nav": "284900000",
+      "items": [
+        {
+          "key": "XNAS",
+          "label": "XNAS",
+          "value": "155400000",
+          "weight": {
+            "value": "54.55",
+            "unit": "percent"
+          }
+        }
+      ],
+      "cash": {
+        "value": "129500000",
+        "weight": {
+          "value": "45.45",
+          "unit": "percent"
+        }
+      },
+      "missing_prices": [],
+      "missing_prices_total": 0,
+      "missing_fx": []
+    },
+    "currency": {
+      "portfolio_id": "75cb8608-4c64-4bab-ae7b-a8dede46c6ef",
+      "currency": "VND",
+      "base_currency": "VND",
+      "as_of": "2026-11-30",
+      "dimension": "currency",
+      "price_source": "fixture",
+      "is_simulated": true,
+      "data_status": "ok",
+      "data_reason": null,
+      "nav": "284900000",
+      "items": [
+        {
+          "key": "USD",
+          "label": "USD",
+          "value": "155400000",
+          "weight": {
+            "value": "54.55",
+            "unit": "percent"
+          }
+        }
+      ],
+      "cash": {
+        "value": "129500000",
+        "weight": {
+          "value": "45.45",
+          "unit": "percent"
+        }
+      },
+      "missing_prices": [],
+      "missing_prices_total": 0,
+      "missing_fx": []
+    }
+  },
+  "benchmark": {
+    "portfolio_id": "75cb8608-4c64-4bab-ae7b-a8dede46c6ef",
+    "benchmark": "VNINDEX",
+    "as_of": "2026-11-30",
+    "period": {
+      "type": "1M",
+      "start": "2026-11-02",
+      "end": "2026-11-30"
+    },
+    "base_currency": "VND",
+    "status": "insufficient_data",
+    "reason": "insufficient_observations",
+    "observations": 0,
+    "beta": null,
+    "alpha": null,
+    "tracking_error": null,
+    "information_ratio": null,
+    "excess_return": null,
+    "beta_reason": "insufficient_observations",
+    "alpha_reason": "insufficient_observations",
+    "tracking_error_reason": "insufficient_observations",
+    "information_ratio_reason": "insufficient_observations",
+    "excess_return_reason": "insufficient_observations",
+    "twr_portfolio": null,
+    "twr_benchmark": null,
+    "series": [],
+    "converted_currency": null,
+    "is_simulated": true,
+    "beta_status": "insufficient_data",
+    "alpha_status": "insufficient_data",
+    "tracking_error_status": "insufficient_data",
+    "information_ratio_status": "insufficient_data",
+    "excess_return_status": "insufficient_data"
+  },
+  "transactions": {
+    "total": 3,
+    "limit": 500,
+    "offset": 0,
+    "items": [
+      {
+        "id": "be98f5bd-c139-426b-a6a6-0aff3bdffdb3",
+        "sequence": 1,
+        "trade_date": "2026-11-02",
+        "type": "deposit",
+        "asset_id": null,
+        "symbol": null,
+        "exchange_mic": null,
+        "currency": "VND",
+        "quantity": null,
+        "price": null,
+        "amount": "254000000",
+        "fee": "0",
+        "tax": "0",
+        "fx_rate": null,
+        "fx_to": null,
+        "fx_to_amount": null,
+        "note": null,
+        "created_at": "2026-12-08T15:42:06Z"
+      },
+      {
+        "id": "59c59670-2069-48c1-9d03-c3d275904cde",
+        "sequence": 2,
+        "trade_date": "2026-11-02",
+        "type": "fx_exchange",
+        "asset_id": null,
+        "symbol": null,
+        "exchange_mic": null,
+        "currency": "VND",
+        "quantity": null,
+        "price": null,
+        "amount": "254000000",
+        "fee": "0",
+        "tax": "0",
+        "fx_rate": "25400.00000000",
+        "fx_to": "USD",
+        "fx_to_amount": "10000.00",
+        "note": null,
+        "created_at": "2026-12-08T15:42:06Z"
+      },
+      {
+        "id": "7279bdc0-88b6-4fb7-a269-991c2ee9cd2d",
+        "sequence": 3,
+        "trade_date": "2026-11-02",
+        "type": "buy",
+        "asset_id": "216",
+        "symbol": "XYZ",
+        "exchange_mic": "XNAS",
+        "currency": "USD",
+        "quantity": "50",
+        "price": "100.00",
+        "amount": null,
+        "fee": "0.00",
+        "tax": "0.00",
+        "fx_rate": null,
+        "fx_to": null,
+        "fx_to_amount": null,
+        "note": null,
+        "created_at": "2026-12-08T15:42:06Z"
+      }
+    ]
+  },
+  "reports": {
+    "pdf": {
+      "job": {
+        "id": "d095576d-07e4-44bb-99ea-74a22d7d2292",
+        "portfolio_id": "75cb8608-4c64-4bab-ae7b-a8dede46c6ef",
+        "period_kind": "month",
+        "period_start": "2026-11-01",
+        "period_end": "2026-11-30",
+        "format": "pdf",
+        "status": "done",
+        "created_at": "2026-12-08T15:42:07.391877Z",
+        "finished_at": "2026-12-08T15:42:16.159295Z",
+        "file_sha256": "ad6b8a505867fe739052503241edbf2aacc35641c67eed27a6c4575537e427e6",
+        "file_size": 50102,
+        "error_code": null,
+        "iprm_version": "2.0.0"
+      },
+      "sha256": "ad6b8a505867fe739052503241edbf2aacc35641c67eed27a6c4575537e427e6",
+      "byteLength": 50102,
+      "initialStatus": "queued"
+    },
+    "xlsx": {
+      "job": {
+        "id": "55314342-e703-4029-8bb9-464e6beffc24",
+        "portfolio_id": "75cb8608-4c64-4bab-ae7b-a8dede46c6ef",
+        "period_kind": "month",
+        "period_start": "2026-11-01",
+        "period_end": "2026-11-30",
+        "format": "xlsx",
+        "status": "done",
+        "created_at": "2026-12-08T15:42:19.301615Z",
+        "finished_at": "2026-12-08T15:42:27.334334Z",
+        "file_sha256": "f80093ac57004a9fc4dc6a31a5c19d6bec8bb79faa0a20a72ed88ac46328fbdc",
+        "file_size": 9001,
+        "error_code": null,
+        "iprm_version": "2.0.0"
+      },
+      "sha256": "f80093ac57004a9fc4dc6a31a5c19d6bec8bb79faa0a20a72ed88ac46328fbdc",
+      "byteLength": 9001,
+      "initialStatus": "queued"
+    }
+  }
+}

@@ -930,6 +930,7 @@
       "response": {
         "items": [
           {
+            "id": "1",
             "symbol": "VNM",
             "name": "Vinamilk",
             "asset_type": "stock",
@@ -1571,6 +1572,15 @@
         "transaction_count": 0,
         "created_at": "2026-10-13T09:00:00Z",
         "updated_at": "2026-10-13T09:00:00Z"
+      }
+    },
+    {
+      "name": "getAssistantSettings · mặc định tắt",
+      "operationId": "getAssistantSettings",
+      "status": 200,
+      "response": {
+        "assistant_enabled": false,
+        "assistant_enabled_at": null
       }
     },
     {
@@ -2465,6 +2475,7 @@
       "response": {
         "items": [
           {
+            "id": "1",
             "symbol": "VNM",
             "name": "Vinamilk",
             "asset_type": "stock",
@@ -2476,6 +2487,7 @@
             "tick_rule_id": "hose-1"
           },
           {
+            "id": "2",
             "symbol": "ABC",
             "name": "Công ty ABC",
             "asset_type": "stock",

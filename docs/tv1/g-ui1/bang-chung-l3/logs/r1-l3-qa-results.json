@@ -1,0 +1,318 @@
+{
+  "checks": [
+    {
+      "name": "api: login admin",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "api: tạo danh mục L3 danh mục USD 004515",
+      "ok": true,
+      "detail": "HTTP 201"
+    },
+    {
+      "name": "api: giao dịch deposit",
+      "ok": true,
+      "detail": "HTTP 201"
+    },
+    {
+      "name": "api: giao dịch buy",
+      "ok": true,
+      "detail": "HTTP 201"
+    },
+    {
+      "name": "api: tạo danh mục L3 danh mục trống 004515",
+      "ok": true,
+      "detail": "HTTP 201"
+    },
+    {
+      "name": "api: prices/status có expected_session_date",
+      "ok": true,
+      "detail": "{\"latest_session_date\":\"2026-10-23\",\"expected_session_date\":\"2026-11-27\",\"is_stale\":true,\"price_source\":\"fixture\",\"last_sync\":{\"status\":\"success\",\"finished_at\":\"2026-12-01T00:43:47Z\"}}"
+    },
+    {
+      "name": "light-desktop: topbar select enabled and shows portfolios",
+      "ok": true,
+      "detail": "{\"disabled\":false,\"value\":\"6d126de1-03fe-443f-99b3-a899b3824d73\",\"options\":[\"Danh mục VN mẫu 2026\",\"Nhóm lớp V2B5 2026 — danh mục giấy\",\"Danh mục đa tiền mẫu 2026\",\"0 Danh mục đầu mx3z5ayl\",\"R1 T17 mx3z5ayl\",\"L3 danh mục USD 004515\",\"L3 danh mục trống 004515\"]}"
+    },
+    {
+      "name": "light-desktop: NAV 1.018,00 USD",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "light-desktop: tiền mặt 498,00 USD",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "light-desktop: T10 thông báo đúng ngày API",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "light-desktop: TWR +1,80 % ở kỳ Tất cả",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "light-desktop: phân bổ AAPL 520,00 USD",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "light-desktop: nắm giữ AAPL 5,00, giá vốn 100,40 USD (gồm phí), chi phí gốc 502,00 USD",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "light-desktop: không hiện mô phỏng cho danh mục thật",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "light-desktop: không cuộn ngang",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "light-desktop: danh mục trống hiện Chưa có vị thế",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "light-desktop: danh mục trống NAV hiện lý do",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "light-desktop: danh mục trống vẫn hiện T10 từ API",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "light-desktop: không có lỗi trang",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "light-mobile: topbar select enabled and shows portfolios",
+      "ok": true,
+      "detail": "{\"disabled\":false,\"value\":\"6d126de1-03fe-443f-99b3-a899b3824d73\",\"options\":[\"Danh mục VN mẫu 2026\",\"Nhóm lớp V2B5 2026 — danh mục giấy\",\"Danh mục đa tiền mẫu 2026\",\"0 Danh mục đầu mx3z5ayl\",\"R1 T17 mx3z5ayl\",\"L3 danh mục USD 004515\",\"L3 danh mục trống 004515\"]}"
+    },
+    {
+      "name": "light-mobile: NAV 1.018,00 USD",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "light-mobile: tiền mặt 498,00 USD",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "light-mobile: T10 thông báo đúng ngày API",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "light-mobile: TWR +1,80 % ở kỳ Tất cả",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "light-mobile: phân bổ AAPL 520,00 USD",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "light-mobile: nắm giữ AAPL 5,00, giá vốn 100,40 USD (gồm phí), chi phí gốc 502,00 USD",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "light-mobile: không hiện mô phỏng cho danh mục thật",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "light-mobile: không cuộn ngang",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "light-mobile: danh mục trống hiện Chưa có vị thế",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "light-mobile: danh mục trống NAV hiện lý do",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "light-mobile: danh mục trống vẫn hiện T10 từ API",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "light-mobile: không có lỗi trang",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark-desktop: topbar select enabled and shows portfolios",
+      "ok": true,
+      "detail": "{\"disabled\":false,\"value\":\"6d126de1-03fe-443f-99b3-a899b3824d73\",\"options\":[\"Danh mục VN mẫu 2026\",\"Nhóm lớp V2B5 2026 — danh mục giấy\",\"Danh mục đa tiền mẫu 2026\",\"0 Danh mục đầu mx3z5ayl\",\"R1 T17 mx3z5ayl\",\"L3 danh mục USD 004515\",\"L3 danh mục trống 004515\"]}"
+    },
+    {
+      "name": "dark-desktop: NAV 1.018,00 USD",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark-desktop: tiền mặt 498,00 USD",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark-desktop: T10 thông báo đúng ngày API",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark-desktop: TWR +1,80 % ở kỳ Tất cả",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark-desktop: phân bổ AAPL 520,00 USD",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark-desktop: nắm giữ AAPL 5,00, giá vốn 100,40 USD (gồm phí), chi phí gốc 502,00 USD",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark-desktop: không hiện mô phỏng cho danh mục thật",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark-desktop: không cuộn ngang",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "dark-desktop: danh mục trống hiện Chưa có vị thế",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark-desktop: danh mục trống NAV hiện lý do",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark-desktop: danh mục trống vẫn hiện T10 từ API",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark-desktop: không có lỗi trang",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark-mobile: topbar select enabled and shows portfolios",
+      "ok": true,
+      "detail": "{\"disabled\":false,\"value\":\"6d126de1-03fe-443f-99b3-a899b3824d73\",\"options\":[\"Danh mục VN mẫu 2026\",\"Nhóm lớp V2B5 2026 — danh mục giấy\",\"Danh mục đa tiền mẫu 2026\",\"0 Danh mục đầu mx3z5ayl\",\"R1 T17 mx3z5ayl\",\"L3 danh mục USD 004515\",\"L3 danh mục trống 004515\"]}"
+    },
+    {
+      "name": "dark-mobile: NAV 1.018,00 USD",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark-mobile: tiền mặt 498,00 USD",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark-mobile: T10 thông báo đúng ngày API",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark-mobile: TWR +1,80 % ở kỳ Tất cả",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark-mobile: phân bổ AAPL 520,00 USD",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark-mobile: nắm giữ AAPL 5,00, giá vốn 100,40 USD (gồm phí), chi phí gốc 502,00 USD",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark-mobile: không hiện mô phỏng cho danh mục thật",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark-mobile: không cuộn ngang",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "dark-mobile: danh mục trống hiện Chưa có vị thế",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark-mobile: danh mục trống NAV hiện lý do",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark-mobile: danh mục trống vẫn hiện T10 từ API",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark-mobile: không có lỗi trang",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "portfolios": {
+    "mainId": "6d126de1-03fe-443f-99b3-a899b3824d73",
+    "emptyId": "43339a73-d931-4e0e-be65-c1afc251089e"
+  },
+  "priceStatus": {
+    "latest_session_date": "2026-10-23",
+    "expected_session_date": "2026-11-27",
+    "is_stale": true,
+    "price_source": "fixture",
+    "last_sync": {
+      "status": "success",
+      "finished_at": "2026-12-01T00:43:47Z"
+    }
+  },
+  "screenshots": [
+    "C:/Users/THANHT~1/AppData/Local/Temp/claude/3733caeb80d8e51c/ad926287-2aad-4711-91c0-a2bfb88b09c6/scratchpad/g-ui1/l3-light-desktop.png",
+    "C:/Users/THANHT~1/AppData/Local/Temp/claude/3733caeb80d8e51c/ad926287-2aad-4711-91c0-a2bfb88b09c6/scratchpad/g-ui1/l3-light-mobile.png",
+    "C:/Users/THANHT~1/AppData/Local/Temp/claude/3733caeb80d8e51c/ad926287-2aad-4711-91c0-a2bfb88b09c6/scratchpad/g-ui1/l3-dark-desktop.png",
+    "C:/Users/THANHT~1/AppData/Local/Temp/claude/3733caeb80d8e51c/ad926287-2aad-4711-91c0-a2bfb88b09c6/scratchpad/g-ui1/l3-dark-mobile.png"
+  ],
+  "summary": {
+    "total": 58,
+    "failed": 0
+  }
+}

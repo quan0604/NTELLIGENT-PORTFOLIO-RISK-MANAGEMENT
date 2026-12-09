@@ -1,17 +1,42 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "./components/icons";
+import { NotificationsBell } from "./components/NotificationsBell";
+import { ErrorState } from "./components/States";
 import { FoundationPage } from "./pages/FoundationPage";
+import { LoginPage } from "./pages/LoginPage";
+import { AdminPage } from "./pages/AdminPage";
 import { PendingPage } from "./pages/PendingPage";
+import { RiskPage } from "./pages/RiskPage";
+import { ProfilePage } from "./pages/ProfilePage";
+import { ReportsPage } from "./reports/ReportsPage";
 import { THEME_LABELS, THEME_PREFERENCES, type ThemePreference } from "./theme";
 import { ThemeProvider, useTheme } from "./ThemeProvider";
-import { type SessionRole, useSessionRole } from "./session";
+import { SessionProvider, useSession, type SessionContextValue, type SessionRole } from "./session";
+import { PortfolioPage } from "./pages/PortfolioPage";
+import { TransactionsPage } from "./pages/TransactionsPage";
+import { ImportPage } from "./pages/ImportPage";
+import { WatchlistPage } from "./pages/WatchlistPage";
+import { ScreenerPage } from "./pages/ScreenerPage";
+import { BenchmarkPage } from "./pages/BenchmarkPage";
+import { PaperGroupsPage, type PaperGroup } from "./pages/PaperGroupsPage";
+import { PaperOrdersPage } from "./pages/PaperOrdersPage";
+import { AlertsPage } from "./pages/AlertsPage";
+import { usePortfolioList, type PortfolioListState } from "./portfolio/hooks";
+import { pageIdFromHash, portfolioIdFromHash } from "./portfolio/hash";
+import { riskPeriodFromHash } from "./risk/riskQuery";
+import { resolveSelectedId } from "./portfolio/selection";
+
+/** Phần `?p=` giữ danh mục đang chọn khi chuyển trang; rỗng khi chưa có danh mục. */
+function portfolioQuery(portfolioId: string | null): string {
+  return portfolioId === null ? "" : `?p=${encodeURIComponent(portfolioId)}`;
+}
 
 export interface NavItem {
   id: string;
   label: string;
   icon: IconName;
-  /** Lát G-UI1 phụ trách nội dung. "L1" là khung hiện tại. */
-  slice: "L1" | "L3" | "L4" | "L5" | "L6";
+  /** Lát G-UI1 phụ trách nội dung. "L1" là khung hiện tại; "B2" là bốn màn hình T30. */
+  slice: "L1" | "L3" | "L4" | "L5" | "L6" | "B2" | "B3" | "B4";
   /** Chỉ vai trò admin mới thấy (cùng quy tắc với v1). */
   adminOnly?: boolean;
 }
@@ -21,18 +46,33 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { id: "danh-muc", label: "Danh mục", icon: "portfolio", slice: "L3" },
   { id: "giao-dich", label: "Giao dịch", icon: "trade", slice: "L4" },
   { id: "rui-ro", label: "Rủi ro", icon: "risk", slice: "L5" },
+  { id: "nhap-sao-ke", label: "Nhập sao kê", icon: "import", slice: "B2" },
+  { id: "theo-doi", label: "Danh sách theo dõi", icon: "watchlist", slice: "B2" },
+  { id: "bo-loc", label: "Bộ lọc mã", icon: "filter", slice: "B2" },
+  { id: "so-sanh-chi-so", label: "So sánh chỉ số", icon: "benchmark", slice: "B2" },
+  { id: "nhom-giay", label: "Nhóm giấy", icon: "portfolio", slice: "B3" },
+  { id: "lenh-giay", label: "Lệnh giấy", icon: "trade", slice: "B3" },
+  { id: "canh-bao", label: "Cảnh báo", icon: "bell", slice: "B3" },
+  { id: "bao-cao", label: "Báo cáo", icon: "report", slice: "B4" },
   { id: "ho-so-rui-ro", label: "Hồ sơ rủi ro", icon: "profile", slice: "L5" },
   { id: "quan-tri", label: "Quản trị", icon: "admin", slice: "L6", adminOnly: true },
 ];
 
 const DEFAULT_PAGE = "khung";
 
+/** Phiên mới (hoặc sau đăng xuất) mở tuyến mặc định; bỏ hash và ?p= của tài khoản trước. */
+function resetToDefaultRoute(): void {
+  if (typeof window === "undefined") return;
+  const { pathname, search } = window.location;
+  window.history.replaceState(window.history.state, "", `${pathname}${search}#/${DEFAULT_PAGE}`);
+}
+
 /** Số mục hiện trực tiếp trên thanh dưới mobile; phần còn lại vào mục "Thêm". */
 const BOTTOM_PRIMARY_COUNT = 4;
 
-/** Đọc trang từ hash (#/danh-muc). Hash không khớp thì về trang khung. */
+/** Đọc trang từ hash (#/danh-muc hoặc #/danh-muc?p=<id>). Hash không khớp thì về trang khung. */
 export function pageFromHash(hash: string): string {
-  const id = hash.replace(/^#\/?/, "");
+  const id = pageIdFromHash(hash);
   return NAV_ITEMS.some((item) => item.id === id) ? id : DEFAULT_PAGE;
 }
 
@@ -77,7 +117,36 @@ function ThemeMenu() {
   );
 }
 
-function Topbar() {
+function portfolioOptionsText(portfolios: PortfolioListState): { placeholder: string; help: string } {
+  if (portfolios.loading) return { placeholder: "Đang tải danh mục…", help: "Đang tải danh sách danh mục." };
+  if (portfolios.error !== null) {
+    return { placeholder: "Chưa tải được danh mục", help: "Không tải được danh sách danh mục. Mở mục Danh mục để thử lại." };
+  }
+  if (portfolios.items.length === 0) {
+    return { placeholder: "Chưa có danh mục", help: "Chưa có danh mục. Tạo danh mục ở mục Danh mục." };
+  }
+  return { placeholder: "", help: "Chọn danh mục để xem số liệu ở mọi mục." };
+}
+
+function Topbar({
+  portfolios,
+  selectedId,
+  onSelect,
+  signingOut,
+  onSignOut,
+  userId,
+  csrfToken,
+}: {
+  portfolios: PortfolioListState;
+  selectedId: string | null;
+  onSelect: (portfolioId: string) => void;
+  signingOut: boolean;
+  onSignOut: () => void;
+  userId: string | null;
+  csrfToken: string | null;
+}) {
+  const options = portfolioOptionsText(portfolios);
+  const disabled = portfolios.loading || portfolios.error !== null || portfolios.items.length === 0;
   return (
     <header className="v2-topbar">
       <a className="v2-brand" href="#/khung">
@@ -94,30 +163,51 @@ function Topbar() {
       <label className="v2-visually-hidden" htmlFor="v2-portfolio">
         Chọn danh mục
       </label>
-      <select id="v2-portfolio" className="v2-select" disabled aria-describedby="v2-portfolio-help">
-        <option>Chưa tải danh mục</option>
+      <select
+        id="v2-portfolio"
+        className="v2-select"
+        disabled={disabled}
+        value={selectedId ?? ""}
+        onChange={(event) => onSelect(event.currentTarget.value)}
+        aria-describedby="v2-portfolio-help"
+      >
+        {disabled ? <option value="">{options.placeholder}</option> : null}
+        {portfolios.items.map((item) => (
+          <option key={item.id} value={item.id}>{item.name}</option>
+        ))}
       </select>
       <span id="v2-portfolio-help" className="v2-visually-hidden">
-        Danh sách danh mục sẽ nối vào ở lát L3.
+        {options.help}
       </span>
-      <button type="button" className="v2-icon-button" aria-label="Thông báo, chưa có thông báo mới">
-        <Icon name="bell" />
-      </button>
+      <NotificationsBell key={userId} csrfToken={csrfToken} />
       <ThemeMenu />
-      <button type="button" className="v2-icon-button" aria-label="Tài khoản">
+      <button type="button" className="v2-icon-button v2-topbar-account" aria-label="Tài khoản">
         <Icon name="account" />
+      </button>
+      <button type="button" className="v2-button v2-button-quiet" onClick={onSignOut} disabled={signingOut}>
+        {signingOut ? "Đang đăng xuất…" : "Đăng xuất"}
       </button>
     </header>
   );
 }
 
-function SidebarNav({ page, collapsed, items }: { page: string; collapsed: boolean; items: readonly NavItem[] }) {
+function SidebarNav({
+  page,
+  collapsed,
+  items,
+  query,
+}: {
+  page: string;
+  collapsed: boolean;
+  items: readonly NavItem[];
+  query: string;
+}) {
   return (
     <nav className="v2-sidebar-nav" aria-label="Điều hướng chính">
       {items.map((item) => (
         <a
           key={item.id}
-          href={`#/${item.id}`}
+          href={`#/${item.id}${query}`}
           className={item.id === page ? "v2-nav-link is-active" : "v2-nav-link"}
           aria-current={item.id === page ? "page" : undefined}
           title={collapsed ? item.label : undefined}
@@ -134,7 +224,7 @@ function SidebarNav({ page, collapsed, items }: { page: string; collapsed: boole
  * Thanh dưới mobile: bốn mục đầu hiện trực tiếp, các mục còn lại nằm trong "Thêm".
  * "Thêm" là nút có aria-expanded và điều khiển một khối đóng/mở, Enter/Space mở, Esc đóng và trả focus về nút.
  */
-export function BottomNav({ page, items }: { page: string; items: readonly NavItem[] }) {
+export function BottomNav({ page, items, query = "" }: { page: string; items: readonly NavItem[]; query?: string }) {
   const [open, setOpen] = useState(false);
   const moreButton = useRef<HTMLButtonElement>(null);
   const primary = items.slice(0, BOTTOM_PRIMARY_COUNT);
@@ -155,7 +245,7 @@ export function BottomNav({ page, items }: { page: string; items: readonly NavIt
       {primary.map((item) => (
         <a
           key={item.id}
-          href={`#/${item.id}`}
+          href={`#/${item.id}${query}`}
           className={item.id === page ? "v2-bottom-link is-active" : "v2-bottom-link"}
           aria-current={item.id === page ? "page" : undefined}
         >
@@ -178,7 +268,7 @@ export function BottomNav({ page, items }: { page: string; items: readonly NavIt
         {overflow.map((item) => (
           <a
             key={item.id}
-            href={`#/${item.id}`}
+            href={`#/${item.id}${query}`}
             className={item.id === page ? "v2-bottom-more-link is-active" : "v2-bottom-more-link"}
             aria-current={item.id === page ? "page" : undefined}
             onClick={() => setOpen(false)}
@@ -192,27 +282,80 @@ export function BottomNav({ page, items }: { page: string; items: readonly NavIt
   );
 }
 
-function Shell() {
-  const [page, setPage] = useState(() => (typeof window === "undefined" ? DEFAULT_PAGE : pageFromHash(window.location.hash)));
+export function SignedInShell({ session }: { session: SessionContextValue }) {
+  const [hash, setHash] = useState(() => (typeof window === "undefined" ? "" : window.location.hash));
   const [collapsed, setCollapsed] = useState(false);
-  const role = useSessionRole();
+  // Lựa chọn danh mục của phiên, giữ qua mọi trang v2 (không lưu sang lần tải lại trang).
+  const [chosenId, setChosenId] = useState<string | null>(() => portfolioIdFromHash(hash));
+  const [signingOut, setSigningOut] = useState(false);
+  const [paperGroup, setPaperGroup] = useState<{ owner: string | null; group: PaperGroup } | null>(null);
+  const { role, csrfToken, userId } = session;
   const items = visibleNavItems(role);
+  const portfolios = usePortfolioList();
+  const page = pageFromHash(hash);
 
   useEffect(() => {
-    const onHash = () => setPage(pageFromHash(window.location.hash));
+    const onHash = () => setHash(window.location.hash);
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  // Trang không nằm trong danh sách của vai trò này (ví dụ Quản trị với tài khoản thường) rơi về trang khung.
-  const current = items.find((item) => item.id === page) ?? items[0];
+  // ?p= trên hash là lựa chọn mới của người dùng (ô chọn, tạo danh mục, liên kết cũ).
+  useEffect(() => {
+    const fromHash = portfolioIdFromHash(hash);
+    if (fromHash !== null) setChosenId(fromHash);
+  }, [hash]);
+
+  // Đăng xuất hoặc đổi tài khoản thì bỏ lựa chọn và tuyến của tài khoản cũ. Lần đầu có phiên (null -> người dùng) thì giữ.
+  const ownerRef = useRef<string | null>(null);
+  useEffect(() => {
+    const previous = ownerRef.current;
+    ownerRef.current = userId;
+    if (previous !== null && previous !== userId) {
+      setChosenId(null);
+      resetToDefaultRoute();
+    }
+  }, [userId]);
+
+  const selectedId = resolveSelectedId(chosenId, portfolios);
+  const currentGroup = paperGroup?.owner === userId ? paperGroup.group : null;
+  const query = portfolioQuery(selectedId);
+  const selectPortfolio = (portfolioId: string) => {
+    setChosenId(portfolioId);
+    window.location.hash = `#/${page}${portfolioQuery(portfolioId)}`;
+  };
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await session.signOut();
+      setChosenId(null);
+      resetToDefaultRoute();
+    } catch {
+      // Giữ nguyên màn hiện tại; thông báo lỗi nằm ở session.notice.
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
+  // Trang Quản trị do người dùng mở thẳng vẫn giữ tuyến để hiện đúng màn không có quyền, không rơi về trang khung.
+  const adminRoute = page === "quan-tri";
+  const current = adminRoute ? null : items.find((item) => item.id === page) ?? items[0];
 
   return (
     <div className="v2-app">
       <a className="v2-skip-link" href="#v2-main">
         Chuyển tới nội dung chính
       </a>
-      <Topbar />
+      <Topbar
+        userId={userId}
+        csrfToken={csrfToken}
+        portfolios={portfolios}
+        selectedId={selectedId}
+        onSelect={selectPortfolio}
+        signingOut={signingOut}
+        onSignOut={() => { void handleSignOut(); }}
+      />
       <div className={collapsed ? "v2-body is-collapsed" : "v2-body"}>
         <aside className="v2-sidebar" aria-label="Menu">
           <button
@@ -226,23 +369,138 @@ function Shell() {
             <span className={collapsed ? "v2-visually-hidden" : undefined}>{collapsed ? "Mở menu" : "Thu gọn menu"}</span>
           </button>
           <div id="v2-sidebar-nav">
-            <SidebarNav page={page} collapsed={collapsed} items={items} />
+            <SidebarNav page={page} collapsed={collapsed} items={items} query={query} />
           </div>
         </aside>
         <main id="v2-main" className="v2-main" tabIndex={-1}>
-          {current.id === "khung" ? <FoundationPage /> : <PendingPage title={current.label} slice={current.slice} />}
+          {session.notice ? (
+            <div className="v2-notice v2-notice-warn" role="status">{session.notice}</div>
+          ) : null}
+          {adminRoute ? <AdminPage role={role} csrfToken={csrfToken} /> : null}
+          {!adminRoute && current?.id === "khung" ? <FoundationPage /> : null}
+          {!adminRoute && current?.id === "danh-muc" ? (
+            <PortfolioPage
+              portfolios={portfolios}
+              selectedId={selectedId}
+              userId={userId}
+              csrfToken={csrfToken}
+              onCreated={(portfolioId) => {
+                portfolios.retry();
+                setChosenId(portfolioId);
+                window.location.hash = `#/danh-muc${portfolioQuery(portfolioId)}`;
+              }}
+            />
+          ) : null}
+          {!adminRoute && current?.id === "giao-dich" ? (
+            <TransactionsPage
+              portfolios={portfolios}
+              selectedId={selectedId}
+              csrfToken={csrfToken}
+              onWritten={() => portfolios.retry()}
+            />
+          ) : null}
+          {!adminRoute && current?.id === "nhap-sao-ke" ? (
+            <ImportPage
+              portfolios={portfolios}
+              selectedId={selectedId}
+              csrfToken={csrfToken}
+              onWritten={() => portfolios.retry()}
+            />
+          ) : null}
+          {!adminRoute && current?.id === "theo-doi" ? <WatchlistPage csrfToken={csrfToken} /> : null}
+          {!adminRoute && current?.id === "bo-loc" ? <ScreenerPage /> : null}
+          {!adminRoute && current?.id === "nhom-giay" ? <PaperGroupsPage key={userId} csrfToken={csrfToken} group={currentGroup} onGroup={(group) => setPaperGroup({ owner: userId, group })} /> : null}
+          {!adminRoute && current?.id === "lenh-giay" ? <PaperOrdersPage key={userId} csrfToken={csrfToken} group={currentGroup} /> : null}
+          {!adminRoute && current?.id === "canh-bao" ? <AlertsPage key={userId} csrfToken={csrfToken} portfolioId={selectedId} /> : null}
+          {!adminRoute && current?.id === "so-sanh-chi-so" ? (
+            <BenchmarkPage
+              portfolios={portfolios}
+              selectedId={selectedId}
+              csrfToken={csrfToken}
+              onCreated={(portfolioId) => {
+                portfolios.retry();
+                setChosenId(portfolioId);
+                window.location.hash = `#/so-sanh-chi-so${portfolioQuery(portfolioId)}`;
+              }}
+              onPortfolioRetry={() => portfolios.retry()}
+            />
+          ) : null}
+          {!adminRoute && current?.id === "rui-ro" ? (
+            <RiskPage
+              portfolioId={portfolioIdFromHash(hash) ?? selectedId}
+              portfoliosLoading={portfolios.loading}
+              initialPeriod={riskPeriodFromHash(hash)}
+            />
+          ) : null}
+          {!adminRoute && current?.id === "ho-so-rui-ro" ? <ProfilePage key={userId ?? "anonymous"} userId={userId} csrfToken={csrfToken} /> : null}
+          {!adminRoute && current?.id === "bao-cao" ? (
+            <ReportsPage
+              key={(userId ?? "anonymous") + ":" + (selectedId ?? "none")}
+              portfolioId={selectedId}
+              portfolioName={portfolios.items.find((item) => item.id === selectedId)?.name ?? null}
+              csrfToken={csrfToken}
+            />
+          ) : null}
+          {!adminRoute && current && !["khung", "danh-muc", "giao-dich", "rui-ro", "nhap-sao-ke", "theo-doi", "bo-loc", "so-sanh-chi-so", "ho-so-rui-ro", "bao-cao", "nhom-giay", "lenh-giay", "canh-bao"].includes(current.id) ? (
+            <PendingPage title={current.label} slice={current.slice} />
+          ) : null}
         </main>
       </div>
-      <BottomNav page={page} items={items} />
+      <BottomNav page={page} items={items} query={query} />
     </div>
   );
+}
+
+/** Cổng phiên: phân biệt đang kiểm phiên, lỗi tải phiên có thể thử lại và chưa đăng nhập. */
+function Shell() {
+  const session = useSession();
+
+  if (session.status === "checking") {
+    return (
+      <main className="v2-auth-gate">
+        <span className="v2-brand-mark" aria-hidden="true">IP</span>
+        <p role="status">Đang kiểm tra phiên đăng nhập…</p>
+      </main>
+    );
+  }
+
+  if (session.status === "error") {
+    return (
+      <main className="v2-auth-gate">
+        <div className="v2-auth-gate-panel">
+          <ErrorState
+            title="Không kiểm tra được phiên đăng nhập"
+            body={session.error ?? "Kiểm tra kết nối rồi thử lại."}
+            onRetry={session.retry}
+          />
+        </div>
+      </main>
+    );
+  }
+
+  if (session.status === "signed-out") {
+    return (
+      <LoginPage
+        onSignedIn={(authSession) => {
+          resetToDefaultRoute();
+          session.signIn(authSession);
+        }}
+        notice={session.notice}
+        onClearNotice={session.clearNotice}
+      />
+    );
+  }
+
+  return <SignedInShell session={session} />;
 }
 
 /** Lớp vỏ v2. Chỉ được gắn khi cờ VITE_UI_V2 bật; cờ tắt thì v1 chạy như cũ. */
 export function V2App() {
   return (
     <ThemeProvider>
-      <Shell />
+      <SessionProvider>
+        <Shell />
+      </SessionProvider>
     </ThemeProvider>
   );
 }

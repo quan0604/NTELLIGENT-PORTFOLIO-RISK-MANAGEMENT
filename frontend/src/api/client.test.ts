@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { apiRequest, apiRequestWithMetadata, ApiError, fieldErrorsFrom, SESSION_EXPIRED_EVENT } from "./client";
+import { apiRequest, apiRequestWithMetadata, apiDownloadBlob, ApiError, fieldErrorsFrom, SESSION_EXPIRED_EVENT } from "./client";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -94,5 +94,36 @@ describe("apiRequest", () => {
 
     await expect(apiRequest("/portfolios")).rejects.toMatchObject({ code: "session_expired" });
     expect(onExpired).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("apiDownloadBlob", () => {
+
+  it("downloads private report files with the session cookie", async () => {
+    const request = vi.fn().mockResolvedValue(new Response("report-bytes", {
+      status: 200,
+      headers: { "Content-Type": "application/pdf" },
+    }));
+    vi.stubGlobal("fetch", request);
+
+    const blob = await apiDownloadBlob("/portfolios/p1/reports/j1/file");
+    const options = request.mock.calls[0][1] as RequestInit;
+
+    expect(request).toHaveBeenCalledWith("/api/v1/portfolios/p1/reports/j1/file", expect.any(Object));
+    expect(options.credentials).toBe("include");
+    await expect(blob.text()).resolves.toBe("report-bytes");
+  });
+
+});
+
+describe("hạn mức tạo báo cáo", () => {
+  it("giữ thời gian chờ từ Retry-After khi thân lỗi không có số giây", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
+      Response.json({ error: { code: "rate_limited" } }, {
+        status: 429, headers: { "Retry-After": "60" },
+      }),
+    ));
+    await expect(apiRequest("/portfolios/p1/reports", { method: "POST" }))
+      .rejects.toMatchObject({ status: 429, code: "rate_limited", retryAfterSeconds: 60 });
   });
 });

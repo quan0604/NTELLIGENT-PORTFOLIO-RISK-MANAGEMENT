@@ -644,7 +644,8 @@ paths:
                       $ref: '#/components/schemas/Asset'
               example:
                 items:
-                - symbol: SPY
+                - id: '1'
+                  symbol: SPY
                   name: SPDR S&P 500 ETF Trust
                   asset_type: etf
                   sector: null
@@ -1784,7 +1785,7 @@ paths:
 
         Ngày chốt `as_of` của getRisk chọn phiên theo cùng quy tắc với `AsOf`. Có bốn trường hợp:
 
-        1. `as_of` bỏ trống: lấy `latest_session_date` của `/prices/status`, tức phiên mới nhất có giá. Nếu kho giá rỗng, lấy phiên XNYS gần nhất không sau hôm nay theo giờ New York. Ví dụ "as_of bỏ trống: lấy phiên mới nhất có giá".
+        1. `as_of` bỏ trống: lấy `latest_session_date` của `/prices/status`, tức phiên mới nhất có giá, nhưng không sau hôm nay theo giờ New York. Nếu kho giá rỗng, lấy phiên XNYS gần nhất không sau hôm nay theo giờ New York. Ví dụ "as_of bỏ trống: lấy phiên mới nhất có giá".
 
         2. `as_of` là phiên XNYS: dùng đúng ngày đó, kể cả khi chưa có giá. Ví dụ "as_of trước giao dịch đầu: sổ rỗng tại ngày chốt" (12/10, sổ chưa có giao dịch).
 
@@ -1968,7 +1969,7 @@ paths:
         Hai khái niệm, trả lời hai câu hỏi khác nhau:
 
 
-        - **Phiên mới nhất** (`latest_session_date`) là phiên có giá mới nhất trong `price_history`. Trả lời: kho đã có giá đến ngày nào. Đây cũng là mặc định của `as_of` khi `as_of` bỏ trống (xem `AsOf`).
+        - **Phiên mới nhất** (`latest_session_date`) là phiên có giá mới nhất trong `price_history`. Trả lời: kho đã có giá đến ngày nào. Đây cũng là mặc định của `as_of` khi `as_of` bỏ trống, kẹp không sau hôm nay theo giờ New York (xem `AsOf`); vì vậy `latest_session_date` có thể lớn hơn `as_of` mặc định của các thao tác phân tích.
 
         - **Phiên đã hoàn tất** (`expected_session_date`) là phiên XNYS gần nhất trước hôm nay theo giờ New York. Trả lời: giá đáng lẽ phải có đến ngày nào.
 
@@ -3883,6 +3884,11 @@ paths:
       - reports
       operationId: createReport
       summary: Tạo báo cáo định kỳ
+      description: >-
+        Trong PDF và XLSX, Nguồn giá tổng hợp price_source từ định giá đầu kỳ, định giá cuối kỳ và hiệu suất
+        giới hạn theo kỳ báo cáo. Một nguồn được ghi theo tên, nhiều nguồn ghi mixed, không ghi nhận nguồn nào
+        thì ghi "không có". Dữ liệu mô phỏng ghi Có khi ít nhất một trong ba kết quả có is_simulated=true.
+        Thiếu giá hoặc tỷ giá cuối kỳ vẫn giữ dấu nguồn đã ghi nhận từ các phần còn lại.
       x-status: implemented
       x-task: T35
       x-v2: true
@@ -4242,6 +4248,29 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
   /api/v1/profile:
+    get:
+      tags:
+      - profile
+      operationId: getAssistantSettings
+      summary: Đọc tùy chọn trợ lý AI của tài khoản hiện tại
+      x-status: implemented
+      x-task: T23
+      x-v2: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Tùy chọn trợ lý đã lưu. Mặc định tắt và thời điểm bật là null.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantSettings'
+        '401':
+          description: Chưa đăng nhập hoặc phiên đã hết hạn.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
     patch:
       tags:
       - profile
@@ -4338,7 +4367,7 @@ components:
 
         Quy tắc:
 
-        - **Bỏ trống:** dùng `latest_session_date` của `/prices/status`, tức phiên mới nhất trong kho đã có dữ liệu giá. Phiên đó có thể là hôm nay nếu hôm nay là phiên XNYS và kho đã có giá của hôm nay. Kho chưa có dữ liệu giá thì dùng phiên XNYS gần nhất không sau hôm nay theo giờ New York.
+        - **Bỏ trống:** dùng `latest_session_date` của `/prices/status`, tức phiên mới nhất trong kho đã có dữ liệu giá, **nhưng không sau hôm nay theo giờ New York**. Phiên đó có thể là hôm nay nếu hôm nay là phiên XNYS và kho đã có giá của hôm nay. Khi giá của một sàn đã sang ngày mới trong khi New York còn ở ngày trước (ví dụ XSTC), `as_of` mặc định vẫn là phiên XNYS không sau hôm nay New York, nên giá trị `as_of` trong phản hồi luôn gửi lại được làm `as_of` tường minh. Kho chưa có dữ liệu giá thì dùng phiên XNYS gần nhất không sau hôm nay theo giờ New York.
 
         - **Ngày tường minh là phiên XNYS:** giữ đúng ngày đó, kể cả khi kho chưa có giá của một phần hay toàn bộ mã đang nắm giữ. Khi đó định giá, hiệu suất và phân bổ trả `data_status` là `missing_prices` và liệt kê từng cặp (mã, ngày) thiếu; không lùi sang phiên khác.
 
@@ -5110,6 +5139,7 @@ components:
     Asset:
       type: object
       required:
+      - id
       - symbol
       - name
       - asset_type
@@ -5117,6 +5147,10 @@ components:
       - currency
       - exchange
       properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]{0,17}$
+          description: 'Khóa tài sản (str(Asset.id)). Là asset_id của giao dịch v2; phân biệt mã trùng ở nhiều sàn.'
         symbol:
           type: string
         name:

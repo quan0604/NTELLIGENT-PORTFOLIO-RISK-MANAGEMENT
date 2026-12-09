@@ -37,6 +37,7 @@ def list_assets(
     return AssetListOut(
         items=[
             AssetOut(
+                id=str(row.id),
                 symbol=row.symbol,
                 name=row.name,
                 asset_type=row.asset_type,  # type: ignore[arg-type]

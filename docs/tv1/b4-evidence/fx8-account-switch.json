@@ -1,0 +1,49 @@
+{
+  "accountAStaleGet": {
+    "httpStatus": 200,
+    "response": {
+      "assistant_enabled": false
+    },
+    "observedAfterSwitch": "discarded"
+  },
+  "accountBInitialGet": {
+    "httpStatus": 200,
+    "response": {
+      "assistant_enabled": false,
+      "assistant_enabled_at": null
+    },
+    "ui": {
+      "assistantEnabledChecked": false,
+      "assistantDisabledChecked": true
+    }
+  },
+  "accountBEnabledPatch": {
+    "httpStatus": 200,
+    "response": {
+      "assistant_enabled": true,
+      "assistant_enabled_at": "2026-12-08T15:43:03.617784Z"
+    },
+    "ui": {
+      "assistantEnabledChecked": true,
+      "assistantDisabledChecked": false
+    }
+  },
+  "accountBAfterReloginGet": {
+    "httpStatus": 200,
+    "response": {
+      "assistant_enabled": true,
+      "assistant_enabled_at": "2026-12-08T15:43:03.617784Z"
+    },
+    "ui": {
+      "assistantEnabledChecked": true,
+      "assistantDisabledChecked": false
+    }
+  },
+  "afterStaleAccountAResponseReleased": {
+    "ui": {
+      "assistantEnabledChecked": true,
+      "assistantDisabledChecked": false
+    },
+    "confirmedStatus": "Máy chủ xác nhận: trợ lý AI đang bật."
+  }
+}

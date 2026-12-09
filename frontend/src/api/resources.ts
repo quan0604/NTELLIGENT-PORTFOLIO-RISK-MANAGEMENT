@@ -4,19 +4,36 @@ import type {
   AdminUserList,
   AuthSession,
   Asset,
+  BenchmarkAnalytics,
+  BenchmarkList,
+  FxRateList,
+  FxSyncResult,
   Holdings,
+  ExchangeList,
+  FeeScheduleList,
+  ImportBatch,
+  ImportBatchList,
+  ImportCommitMode,
+  ImportCommitResult,
+  ImportTemplateList,
+  QuoteList,
+  ScreenerResult,
+  SessionList,
   Portfolio,
   PortfolioInput,
   PortfolioList,
   PriceStatus,
+  PriceSyncRun,
   PriceSyncRunList,
   RegisterInput,
   RiskProfile,
   RiskProfileFields,
   Transaction,
-  TransactionCreate,
+  TransactionInput,
   TransactionList,
   User,
+  Watchlist,
+  WatchlistList,
 } from "./types";
 
 export function registerUser(input: RegisterInput): Promise<{ user: User }> {
@@ -109,6 +126,44 @@ export function getAdminPriceSyncRuns(limit: number, signal?: AbortSignal): Prom
   return apiRequest(`/admin/price-sync-runs${queryString({ limit })}`, { signal });
 }
 
+export function startPriceSync(csrfToken: string): Promise<PriceSyncRun> {
+  return apiRequest("/admin/price-sync", { method: "POST", body: {}, csrfToken });
+}
+
+export function getFxRates(signal?: AbortSignal): Promise<FxRateList> {
+  return apiRequest("/fx-rates", { signal });
+}
+
+export function getExchanges(signal?: AbortSignal): Promise<ExchangeList> {
+  return apiRequest("/exchanges", { signal });
+}
+
+export function getExchangeSessions(
+  mic: string,
+  range: { from?: string; to?: string } = {},
+  signal?: AbortSignal,
+): Promise<SessionList> {
+  return apiRequest(
+    `/exchanges/${encodeURIComponent(mic)}/sessions${queryString(range)}`,
+    { signal },
+  );
+}
+
+export function getFeeSchedules(exchange?: string, signal?: AbortSignal): Promise<FeeScheduleList> {
+  return apiRequest(`/fee-schedules${queryString({ exchange })}`, { signal });
+}
+
+export function getFxRateRange(
+  params: { base?: string; quote?: string; from?: string; to?: string } = {},
+  signal?: AbortSignal,
+): Promise<FxRateList> {
+  return apiRequest(`/fx-rates${queryString(params)}`, { signal });
+}
+
+export function syncFxRates(csrfToken: string): Promise<FxSyncResult> {
+  return apiRequest("/admin/fx-sync", { method: "POST", csrfToken });
+}
+
 export function getAssets(query = "", signal?: AbortSignal): Promise<{ items: Asset[] }> {
   const params = new URLSearchParams();
   if (query.trim()) params.set("q", query.trim());
@@ -118,7 +173,7 @@ export function getAssets(query = "", signal?: AbortSignal): Promise<{ items: As
 
 export function createTransaction(
   portfolioId: string,
-  input: TransactionCreate,
+  input: TransactionInput,
   csrfToken: string,
   idempotencyKey: string,
 ): Promise<{ transaction: Transaction; replayed: boolean }> {
@@ -167,6 +222,139 @@ export async function getAllTransactions(
 export function getHoldings(
   portfolioId: string,
   signal?: AbortSignal,
+  asOf?: string,
 ): Promise<Holdings> {
-  return apiRequest(`/portfolios/${encodeURIComponent(portfolioId)}/holdings`, { signal });
+  const query = asOf ? "?" + new URLSearchParams({ as_of: asOf }) : "";
+  return apiRequest(`/portfolios/${encodeURIComponent(portfolioId)}/holdings${query}`, { signal });
+}
+
+// ---------------------------------------------------------------- B2 · T30 (nhập, theo dõi, lọc, chỉ số)
+
+export function getImportTemplates(signal?: AbortSignal): Promise<ImportTemplateList> {
+  return apiRequest("/import-templates", { signal });
+}
+
+export function uploadImport(
+  portfolioId: string,
+  file: File,
+  templateId: string,
+  csrfToken: string,
+  signal?: AbortSignal,
+): Promise<ImportBatch> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("template_id", templateId);
+  return apiRequest(`/portfolios/${encodeURIComponent(portfolioId)}/imports`, {
+    method: "POST",
+    formData: form,
+    csrfToken,
+    signal,
+  });
+}
+
+export function commitImport(
+  portfolioId: string,
+  batchId: string,
+  mode: ImportCommitMode,
+  csrfToken: string,
+): Promise<ImportCommitResult> {
+  return apiRequest(
+    `/portfolios/${encodeURIComponent(portfolioId)}/imports/${encodeURIComponent(batchId)}/commit`,
+    { method: "POST", body: { mode }, csrfToken },
+  );
+}
+
+export function getImports(portfolioId: string, signal?: AbortSignal): Promise<ImportBatchList> {
+  return apiRequest(`/portfolios/${encodeURIComponent(portfolioId)}/imports`, { signal });
+}
+
+export function getBenchmarks(signal?: AbortSignal): Promise<BenchmarkList> {
+  return apiRequest("/benchmarks", { signal });
+}
+
+export function getBenchmarkAnalytics(
+  portfolioId: string,
+  options: { code?: string; period?: string; asOf?: string } = {},
+  signal?: AbortSignal,
+): Promise<BenchmarkAnalytics> {
+  const params: Record<string, string | undefined> = {
+    code: options.code,
+    period: options.period,
+    as_of: options.asOf,
+  };
+  return apiRequest(
+    `/portfolios/${encodeURIComponent(portfolioId)}/benchmark${queryString(params)}`,
+    { signal },
+  );
+}
+
+export function getWatchlists(signal?: AbortSignal): Promise<WatchlistList> {
+  return apiRequest("/watchlists", { signal });
+}
+
+export function createWatchlist(name: string, csrfToken: string): Promise<Watchlist> {
+  return apiRequest("/watchlists", { method: "POST", body: { name }, csrfToken });
+}
+
+export function updateWatchlist(id: string, name: string, csrfToken: string): Promise<Watchlist> {
+  return apiRequest(`/watchlists/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: { name },
+    csrfToken,
+  });
+}
+
+export function deleteWatchlist(id: string, csrfToken: string): Promise<void> {
+  return apiRequest(`/watchlists/${encodeURIComponent(id)}`, { method: "DELETE", csrfToken });
+}
+
+export function addWatchlistItem(
+  watchlistId: string,
+  assetId: string,
+  csrfToken: string,
+): Promise<{ asset_id: string; symbol: string; exchange?: string; added_at?: string }> {
+  return apiRequest(`/watchlists/${encodeURIComponent(watchlistId)}/items`, {
+    method: "POST",
+    body: { asset_id: assetId },
+    csrfToken,
+  });
+}
+
+export function removeWatchlistItem(
+  watchlistId: string,
+  assetId: string,
+  csrfToken: string,
+): Promise<void> {
+  return apiRequest(
+    `/watchlists/${encodeURIComponent(watchlistId)}/items${queryString({ asset_id: assetId })}`,
+    { method: "DELETE", csrfToken },
+  );
+}
+
+export function getWatchlistQuotes(
+  watchlistId: string,
+  asOf?: string,
+  signal?: AbortSignal,
+): Promise<QuoteList> {
+  return apiRequest(
+    `/watchlists/${encodeURIComponent(watchlistId)}/quotes${queryString({ as_of: asOf })}`,
+    { signal },
+  );
+}
+
+export interface ScreenerFilters {
+  exchange?: string;
+  asset_type?: string;
+  sector?: string;
+  price_min?: string;
+  price_max?: string;
+  change_days?: string;
+  change_min?: string;
+  change_max?: string;
+  page?: string;
+  page_size?: string;
+}
+
+export function getScreener(filters: ScreenerFilters, signal?: AbortSignal): Promise<ScreenerResult> {
+  return apiRequest(`/screener${queryString(filters as Record<string, string | undefined>)}`, { signal });
 }

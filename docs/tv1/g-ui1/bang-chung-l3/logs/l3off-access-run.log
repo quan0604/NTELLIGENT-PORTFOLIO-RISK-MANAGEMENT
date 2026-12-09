@@ -1,0 +1,7 @@
+
+Running 2 tests using 1 worker
+
+  ok 1 e2e\access.e2e.ts:6:1 › T17-13c · người dùng thường vào quản trị rồi đăng xuất (2.8s)
+  ok 2 e2e\access.e2e.ts:24:1 › T17-13b/d/e · quản trị viên xem đủ ba phần qua HTTPS và tải lại (1.4s)
+
+  2 passed (5.8s)
