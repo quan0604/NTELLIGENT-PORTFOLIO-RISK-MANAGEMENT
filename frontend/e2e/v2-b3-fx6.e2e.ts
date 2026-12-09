@@ -2,7 +2,10 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { paperTransactionCount, psql, psqlScript, stackConfig, workerOnce, type StackConfig } from "./v2-b3-stack";
+import {
+  paperTransactionCount, psql, psqlScript, restorePrices, snapshotPrices, stackConfig, workerOnce,
+  type PriceSnapshot, type StackConfig,
+} from "./v2-b3-stack";
 
 /**
  * FX-6 trên stack HTTPS thật: ba tài khoản tạo/tham gia nhóm qua UI, đặt lệnh qua UI, worker thật khớp lệnh,
@@ -101,13 +104,15 @@ async function csrfOf(page: Page): Promise<string> {
   return ((await me.json()) as { csrf_token: string }).csrf_token;
 }
 
+/** Ảnh chụp giá ABC 20/10–13/11 trước khi FX-6 ghi đè; khôi phục khi xong file. */
+let priceSnapshot: PriceSnapshot | null = null;
+
 /**
- * Xóa giá ABC FX-6 đã nạp (10/20–13/11) khi xong file. Lý do: provision-b1 chỉ nạp ngày chưa có giá, nên giá FX-6
- * ở 03/11 và 04/11 chặn giá 25.000/30.000 của B1; ca B1/FX-1 khi chạy sau FX-6 đọc sai NAV (đã xác minh trên stack).
+ * Lý do: provision-b1 chỉ nạp ngày chưa có giá, nên giá FX-6 ở 03/11 và 04/11 chặn giá 25.000/30.000 của B1
+ * (đã xác minh trên stack). Khôi phục chỉ đụng dòng trong khoảng FX-6: xóa dòng FX-6 tạo, trả giá gốc cho dòng đã có.
  */
 test.afterAll(() => {
-  if (!cfg) return;
-  psqlScript(cfg, "DELETE FROM price_history WHERE source='fixture' AND is_simulated AND asset_id=(SELECT id FROM assets WHERE symbol='ABC' AND exchange='XSTC' AND is_active) AND session_date BETWEEN DATE '2026-10-20' AND DATE '2026-11-13';");
+  if (cfg && priceSnapshot) restorePrices(cfg, priceSnapshot);
 });
 
 test("FX-6 · ba tài khoản, khớp lệnh bằng worker thật và đối chiếu đáp án", async ({ browser, baseURL }) => {
@@ -123,10 +128,11 @@ test("FX-6 · ba tài khoản, khớp lệnh bằng worker thật và đối chi
     return context;
   };
   try {
-    psqlScript(stack, priceScript());
     const assetRows = psql(stack, `SELECT id FROM assets WHERE symbol='${FIX.asset.symbol}' AND exchange='${FIX.asset.exchange}' AND is_active`);
     expect(assetRows.length).toBe(1);
     const assetId = assetRows[0];
+    priceSnapshot = snapshotPrices(stack, assetId, "2026-10-20", "2026-11-13");
+    psqlScript(stack, priceScript());
 
     const people: Record<string, { page: Page; email: string; password: string; portfolioId?: string }> = {};
     for (const name of ["A", "B", "C", "E"]) {
