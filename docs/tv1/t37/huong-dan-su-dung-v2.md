@@ -430,7 +430,7 @@ Nếu ngày chốt không có giá, mục "Giá thiếu tại ngày chốt" ho�
 
 **Kết quả mong đợi:** dòng "Đổi ngoại tệ" trong bảng lịch sử hiện "25.400.000 VND" và "1.000,00 USD". Mục Nắm giữ hiện "Tiền mặt quy đổi" và "1.000,00 USD" (đã kiểm trong ca e2e `v2-da-tien-te`).
 
-**Đã kiểm 2026-12-10 (lệch về ngày chốt):** với ngày chốt mặc định (hôm nay, 2026-12-10), mục Nắm giữ hiện "Tiền mặt quy đổi" là "—" kèm "Thiếu tỷ giá để quy đổi tiền mặt", vì seed chỉ có tỷ giá đến 2026-10-23. Đặt **Ngày chốt 2026-10-13** trong mục Danh mục thì hiện "1.000,00 USD · 25.400.000 VND quy đổi". Đã kiểm thêm: nạp 30.000.000 VND và nạp 100.000.000 VND ghi được (thông báo "Giao dịch đã ghi"); mua 1.000 MSA sàn XSTC giá 66.820 VND ghi được với phí **100.230 VND** (0,15 %) trong cột Phí của lịch sử. Form không có nhãn "Phí dự kiến" và không có dòng xem trước phí; phí chỉ thấy sau khi ghi.
+**Đã kiểm 2026-12-10 (lệch về ngày chốt):** với ngày chốt mặc định (hôm nay, 2026-12-10), mục Nắm giữ hiện "Tiền mặt quy đổi" là "—" kèm "Thiếu tỷ giá để quy đổi tiền mặt", vì seed chỉ có tỷ giá đến 2026-10-23. Đặt **Ngày chốt 2026-10-13** trong mục Danh mục thì hiện "1.000,00 USD · 25.400.000 VND quy đổi". Đã kiểm thêm: nạp 30.000.000 VND và nạp 100.000.000 VND ghi được (thông báo "Giao dịch đã được ghi"); mua 1.000 MSA sàn XSTC giá 66.820 VND ghi được với phí **100.230 VND** (0,15 %) trong cột Phí của lịch sử. Form không có nhãn "Phí dự kiến" và không có dòng xem trước phí; phí chỉ thấy sau khi ghi.
 
 **Thao tác: mua cổ phiếu sàn VN**
 
@@ -510,7 +510,7 @@ Danh mục USD: tạo khi chọn "Tiền cơ sở" là USD. NAV và lãi/lỗ hi
 **Kết quả mong đợi (đã kiểm trong e2e `v2-sao-ke-theo-doi`)**
 
 - "Đã tạo danh sách “<tên>”", sau đó danh sách có tiêu đề đúng tên.
-- Sau khi thêm MSA: "Đã thêm MSA". Bảng "Giá các mã theo dõi" có dòng MSA với ngày `2026-10-23`, giá `66.610 VND`, sàn `XSTC`.
+- Sau khi thêm MSA: "Đã thêm MSA". Bảng "Giá theo danh sách" có dòng MSA với ngày `2026-10-23`, giá `66.610 VND`, sàn `XSTC`.
 - Mã không có giá hiện "Thiếu giá".
 - Sau khi xóa: "Đã xóa danh sách “<tên>”".
 
