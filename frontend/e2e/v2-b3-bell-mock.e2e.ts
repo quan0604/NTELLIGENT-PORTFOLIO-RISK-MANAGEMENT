@@ -21,6 +21,8 @@ test("B3 chuông · tải, rỗng, lỗi, bàn phím và đánh dấu đã đọ
   });
   await page.goto("/#/khung");
   const bell = page.getByRole("button", { name: "Thông báo", exact: true });
+  // Mặc định hộp thông báo đóng (L1); chỉ mở khi bấm chuông.
+  await expect(page.locator("#v2-notifications")).toBeHidden();
   await bell.focus(); await page.keyboard.press("Enter");
   await expect(page.getByText("Đang tải thông báo…")).toBeVisible();
   release?.(); await expect(page.locator("#v2-notifications").getByRole("alert")).toContainText("Không tải được");

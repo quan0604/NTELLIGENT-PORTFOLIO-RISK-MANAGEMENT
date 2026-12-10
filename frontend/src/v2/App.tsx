@@ -41,8 +41,8 @@ export interface NavItem {
   adminOnly?: boolean;
 }
 
+/** Mục hiện trong menu desktop và thanh dưới mobile. */
 export const NAV_ITEMS: readonly NavItem[] = [
-  { id: "khung", label: "Khung và trạng thái", icon: "system", slice: "L1" },
   { id: "danh-muc", label: "Danh mục", icon: "portfolio", slice: "L3" },
   { id: "giao-dich", label: "Giao dịch", icon: "trade", slice: "L4" },
   { id: "rui-ro", label: "Rủi ro", icon: "risk", slice: "L5" },
@@ -58,9 +58,18 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { id: "quan-tri", label: "Quản trị", icon: "admin", slice: "L6", adminOnly: true },
 ];
 
-const DEFAULT_PAGE = "khung";
+/** Trang mở sau đăng nhập và khi hash rỗng. */
+const DEFAULT_PAGE = "danh-muc";
 
-/** Phiên mới (hoặc sau đăng xuất) mở tuyến mặc định; bỏ hash và ?p= của tài khoản trước. */
+/**
+ * Tuyến truy cập trực tiếp nhưng không nằm trong menu: trang khung và trạng thái dùng chung (mẫu kiểm khung).
+ * Giữ để QA và e2e mở được #/khung; người dùng thường không có liên kết tới nó.
+ */
+const DIRECT_ROUTES: readonly NavItem[] = [
+  { id: "khung", label: "Khung và trạng thái", icon: "system", slice: "L1" },
+];
+
+/** Phiên mới (hoặc sau đăng nhập, đăng xuất) mở tuyến mặc định; bỏ hash và ?p= của tài khoản trước. */
 function resetToDefaultRoute(): void {
   if (typeof window === "undefined") return;
   const { pathname, search } = window.location;
@@ -70,10 +79,10 @@ function resetToDefaultRoute(): void {
 /** Số mục hiện trực tiếp trên thanh dưới mobile; phần còn lại vào mục "Thêm". */
 const BOTTOM_PRIMARY_COUNT = 4;
 
-/** Đọc trang từ hash (#/danh-muc hoặc #/danh-muc?p=<id>). Hash không khớp thì về trang khung. */
+/** Đọc trang từ hash (#/danh-muc hoặc #/danh-muc?p=<id>). Hash rỗng hoặc không khớp thì về Danh mục. */
 export function pageFromHash(hash: string): string {
   const id = pageIdFromHash(hash);
-  return NAV_ITEMS.some((item) => item.id === id) ? id : DEFAULT_PAGE;
+  return [...NAV_ITEMS, ...DIRECT_ROUTES].some((item) => item.id === id) ? id : DEFAULT_PAGE;
 }
 
 /** Mục điều hướng mà vai trò này được thấy. Dùng chung cho sidebar desktop và thanh dưới mobile. */
@@ -149,7 +158,7 @@ function Topbar({
   const disabled = portfolios.loading || portfolios.error !== null || portfolios.items.length === 0;
   return (
     <header className="v2-topbar">
-      <a className="v2-brand" href="#/khung">
+      <a className="v2-brand" href="#/danh-muc">
         <span className="v2-brand-mark" aria-hidden="true">IP</span>
         <span className="v2-brand-text">
           <strong>IPRM</strong>
@@ -340,7 +349,7 @@ export function SignedInShell({ session }: { session: SessionContextValue }) {
 
   // Trang Quản trị do người dùng mở thẳng vẫn giữ tuyến để hiện đúng màn không có quyền, không rơi về trang khung.
   const adminRoute = page === "quan-tri";
-  const current = adminRoute ? null : items.find((item) => item.id === page) ?? items[0];
+  const current = adminRoute ? null : [...items, ...DIRECT_ROUTES].find((item) => item.id === page) ?? items[0];
 
   return (
     <div className="v2-app">
