@@ -113,14 +113,16 @@ Ca tái kiểm tách hai bước trong cùng fixture. UI phải hiện lỗi ở
 
 ## 11. Giai đoạn 1 · C1 (chẩn đoán, sửa, tái kiểm hẹp)
 
-Trạng thái: **chưa có kết quả live**. Stack iprm-c1-final chưa dựng vì RAM đo được dưới ngưỡng 3.072 MB. Mọi kết quả trong mục này là kiểm tĩnh hoặc tái hiện không cần Docker.
+Trạng thái: **đã có kết quả live trên `da521b3`** (ngày chạy 2026-12-10, ba lượt đầy đủ 62 ca). Mỗi lượt: 60 PASS, 2 FAIL, và hai ca đỏ là đúng hai lỗi đã biết (C1-14 và FX-4 `rows_ok`). Chi tiết: [live-run-results-2026-12-10-c1-final.md](live-run-results-2026-12-10-c1-final.md). Lượt đầu bị chặn hai lần bởi ngưỡng RAM và một lần vì biến môi trường thiếu ở bước reset; các lần chặn này không chạy ca nào và được ghi trong báo cáo.
 
 ### 11.1 Phiếu DO TV2 · C1-14 · khoảng trống trùng và mã kỹ thuật trong tóm tắt AI
 
 - **Loại:** lỗi backend. TV1 không sửa `backend/**`.
 - **SHA:** mã backend tại `412c0b1` (không đổi so với `59c45b9`).
 - **Endpoint:** `POST /api/v1/portfolios/{id}/assistant/summary`.
-- **Request đã che:** `as_of` `2026-11-30` (ngày chốt UI đặt). Mã danh mục, cookie và CSRF đã che. Chưa ghi lại thân request thật từ bằng chứng, nên chưa có request live đầy đủ.
+- **Request đã che (live, head `da521b3`, lượt tái hiện 2026-12-10):** `POST /api/v1/portfolios/{id}/assistant/summary`, header `Origin` và `X-CSRF-Token` (đã che), thân `{"as_of": "2026-11-30"}`. Thân request không có trường `kind`. `kind: "portfolio"` nằm trong phản hồi. Mã danh mục là ID danh mục VN đã seed (đã che). Trước đó bật trợ lý qua `PATCH /api/v1/profile` với `{"assistant_enabled": true}`.
+- **Phản hồi live (đã che):** HTTP 200, `kind: "portfolio"`, `as_of: "2026-11-30"`, `guard_status: "ok"`, `cached: false`. `output.data_gaps`: 16 phần tử, 11 nội dung khác nhau, 5 nội dung lặp, có một phần tử chứa `alloc_0_weight` ("Chưa có số liệu alloc_0_weight tại ngày chốt."). Danh mục này là seed, không phải danh mục trong ca C1-14 nên số phần tử khác với DOM.
+- **Ca C1-14 trong `v2-b4` (live, ba lượt):** đỏ ở cùng điểm. Trong ca, hiển thị 17 dòng, 12 nội dung khác nhau. Lỗi: "không dòng nào lặp trong khối Dữ liệu còn thiếu" (`Expected: 17`, `Received: 12`), `frontend/e2e/v2-b4.e2e.ts:1094`.
 - **Phản hồi thực tế:** HTTP 200. `output.data_gaps` có 17 phần tử, 12 nội dung khác nhau (nguồn: DOM của ca lượt 1, `runs/run1/test-results/v2-b4/…/error-context.md` dòng 525-541). Năm nội dung lặp:
   - "Chưa có số liệu NAV cuối kỳ tại ngày chốt."
   - "Chưa có số liệu Giá trị vị thế tại ngày chốt."
@@ -147,6 +149,7 @@ Trạng thái: **chưa có kết quả live**. Stack iprm-c1-final chưa dựng 
 - **Endpoint:** `GET /api/v1/portfolios/{id}/imports` (mục `items`), sau `POST /api/v1/portfolios/{id}/imports/{batch_id}/commit` với `mode: all_or_nothing`.
 - **Request đã che:** tệp `fx4_import.csv` (30 dòng, 25 hợp lệ, 5 lỗi). Thân commit `{"mode":"all_or_nothing"}`. Cookie, CSRF và `Idempotency-Key` đã che.
 - **Phản hồi thực tế:** commit trả 200 với `status: failed`, `created: 0`, 5 lỗi. Lịch sử: `{"status":"failed","rows_total":30,"rows_ok":25,"rows_error":5}`. Sổ không thêm giao dịch.
+- **Đo live trên `da521b3` (2026-12-10, ba lượt):** lô `all_or_nothing` thất bại có `status: failed`, `rows_total: 30`, `rows_ok: 25`, `rows_error: 5`, và nhãn "Ghi thất bại" hiện đúng. Sổ giao dịch trước và sau batch đều bằng 0 (hai kiểm bằng nhau đều PASS). Ca `v2-sao-ke-theo-doi` đỏ đúng ở kỳ vọng mềm `rows_ok` 0 (nhận 25), và chỉ kỳ vọng này đỏ. Kiểm hai bất biến chạy trước và đều PASS.
 - **Phản hồi mong đợi (TV1 đang giữ):** `rows_ok` là 0.
 - **Căn cứ:**
   - Hợp đồng **không định nghĩa** `rows_ok` cho lô `failed`. `openapi.yaml:7687-7689` (`ImportBatch.rows_ok`) không có mô tả. Số 25 chỉ xuất hiện trong ví dụ có `status: preview` (`openapi.yaml:7737-7738`).
@@ -190,4 +193,10 @@ Hệ quả cho hạ tầng:
 
 - Typecheck E2E: PASS sau thay đổi.
 - `git diff --check`: PASS.
-- Live: **chưa chạy** (RAM dưới ngưỡng). Kết quả FX-4, C1-14, sổ, nhãn và `fx_rate` trên stack mới chưa có.
+- Live (ngày 2026-12-10, head `da521b3`): ba lượt đủ 62 ca, mỗi lượt 60 PASS và 2 FAIL (C1-14 trong `v2-b4`, FX-4 `rows_ok` trong `v2-sao-ke-theo-doi`). Ca `fx_rate` không phải số PASS ở cả ba lượt. Không có HTTP 502 và không có "Child process … died" trong log của cả ba lượt. Chi tiết và số đo RAM: [live-run-results-2026-12-10-c1-final.md](live-run-results-2026-12-10-c1-final.md).
+- Chưa chạy: v1 (14 ca) và đối chiếu 14 cặp, vì QA độc lập làm sau.
+
+### 11.6 Điểm treo nhỏ (ghi nhận, chưa sửa trong commit này)
+
+- **JSDoc retry của `gotoStable` (`frontend/e2e/v2-da-tien-te-fx.e2e.ts:19`) ghi tổng 40 s, nhưng cửa sổ hiệu dụng ngắn hơn.** `GOTO_RETRY_DELAYS_MS = [2000, 4000, 8000, 12000, 14000]` (`:22`) cộng 40 s. `GOTO_RESERVE_MS = 10000` (`:23`), nên với timeout ca 45 s, ngân sách chờ là 35 s. Lần chờ 14 s không vừa (26 s + 14 s > 35 s), nên thực tế chỉ chờ tối đa 2+4+8+12 = 26 s. Sửa JSDoc hoặc hằng số sẽ là thay đổi `frontend/**`, chưa làm trong commit này.
+- **Ca C1-14 (`frontend/e2e/v2-b4.e2e.ts:1128`) nên thêm `toHaveCount` trước `allTextContents()`.** Hiện tại ca đọc danh sách rồi so sánh nội dung. Thêm `expect(dataGaps.locator("li")).toHaveCount(summary.output.data_gaps.length)` sẽ làm đếm số dòng được chờ đúng cách trước khi đọc nội dung. Chưa làm vì thay đổi này nằm trong `frontend/**` và commit này giữ SHA mã được kiểm `da521b3`.
