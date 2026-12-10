@@ -506,6 +506,16 @@ def test_operational_scripts_pass_project_name_to_compose() -> None:
     assert "-ProjectName" in (REPO / "README.md").read_text(encoding="utf-8")
 
 
+def test_security_script_takes_project_name_and_passes_it_to_v2_checks() -> None:
+    # Phần v2 (security-v2.py) phải trỏ đúng stack: -ProjectName mặc định giữ iprm-demo, truyền xuống --project.
+    raw = (DEPLOY / "kiem-tra-bao-mat.ps1").read_bytes()
+    assert raw.startswith(b"\xef\xbb\xbf"), "tệp .ps1 có tiếng Việt phải giữ UTF-8 có BOM"
+    text = raw.decode("utf-8-sig")
+    assert '[string]$ProjectName = "iprm-demo"' in text
+    assert '"--project" $ProjectName' in text
+    assert '"--base-url" $origin' in text
+
+
 def test_scripts_wait_for_healthy_and_report_duration() -> None:
     # Thời gian tới healthy có cách đo chính thức: in số giây, thoát khác 0 khi quá hạn.
     sh_script = (DEPLOY / "wait-healthy.sh").read_text(encoding="utf-8")

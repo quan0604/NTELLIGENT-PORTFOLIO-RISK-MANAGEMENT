@@ -28,6 +28,8 @@
 #   -QaPassword / QA_PASSWORD: mật khẩu cho phần v2 (không có thì phần v2 báo FAIL).
 #   -CaPem / SSL_CERT_FILE: chứng chỉ edge (tự ký) để Python tin cậy; TLS của phần v2 vẫn được kiểm.
 #   -Python: đường dẫn python.exe (mặc định tự tìm python, rồi py -3).
+#   -ProjectName: tên compose project của stack cần kiểm (mặc định iprm-demo). Phần v2 truyền xuống --project,
+#    nên chạy trên project khác (ví dụ iprm-v2ci) thì phải truyền đúng tên đó.
 
 param(
     [string]$BaseUrl = "https://localhost:8443",
@@ -35,7 +37,8 @@ param(
     [string]$AdminPassword = $env:ADMIN_PASSWORD,
     [string]$QaPassword = $env:QA_PASSWORD,
     [string]$CaPem = "",
-    [string]$Python = ""
+    [string]$Python = "",
+    [string]$ProjectName = "iprm-demo"
 )
 
 $ErrorActionPreference = "Stop"
@@ -359,8 +362,8 @@ function Invoke-SecurityV2 {
     if ($CaPem) { $env:SSL_CERT_FILE = $CaPem }
     $env:PYTHONIOENCODING = "utf-8"
     try {
-        Write-Output "v2. chạy security-v2.py qua $origin"
-        & $python.Exe @($python.Pre) $pyScript "--base-url" $origin
+        Write-Output "v2. chạy security-v2.py qua $origin (project $ProjectName)"
+        & $python.Exe @($python.Pre) $pyScript "--base-url" $origin "--project" $ProjectName
         $exitCode = $LASTEXITCODE
     } finally {
         # Trả biến môi trường về như cũ; không ghi mật khẩu ra đâu.
