@@ -102,6 +102,8 @@ def create_report(
     """Chỉ xếp hàng (queued). Worker `build-reports` (volume dùng chung) tạo tệp; API không chạy tác vụ nền."""
     portfolio = portfolio_service.get_portfolio(db, user_id=auth.user.id, portfolio_id=portfolio_id)
     body = _body_or_422(payload)
+    # Kỳ chưa bắt đầu (sau hôm nay New York) bị từ chối ngay, không xếp hàng rồi thất bại trong worker.
+    report_service.check_period_not_future(body.period_start, now=now)
     if body.include_ai_summary:
         # Phần AI của báo cáo cần trợ lý đã bật (E9); chưa bật thì 403 đúng hợp đồng.
         if not auth.user.assistant_enabled:
