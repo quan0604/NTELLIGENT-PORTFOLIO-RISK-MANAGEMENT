@@ -103,6 +103,9 @@ async function createSeededPortfolio(page: Page, name: string): Promise<string> 
 /** Mở Danh mục và đặt ngày chốt để thẻ Tóm tắt AI sẵn sàng gọi API. */
 async function openAssistant(page: Page, portfolioId: string, asOf: string): Promise<void> {
   await page.goto(`/#/danh-muc?p=${encodeURIComponent(portfolioId)}`);
+  // Danh sách danh mục được tải khi ứng dụng khởi động; danh mục tạo qua API sau đó chưa có trong danh sách
+  // đang nằm trong bộ nhớ. Tải lại để đọc lại danh sách, không đổi điều kiện của ca.
+  await page.reload();
   await expect(page.getByRole("heading", { name: "Tóm tắt AI", exact: true })).toBeVisible({ timeout: 20_000 });
   await page.getByLabel("Ngày chốt", { exact: true }).fill(asOf);
   await page.getByRole("button", { name: "Áp dụng", exact: true }).click();
