@@ -172,7 +172,8 @@ test("FX-7 · worker lịch sử khớp đáp án, lịch sử quy tắc và chu
     await expect(ruleItems).toHaveCount(15);
     const wOver = ruleItems.filter({ hasText: "Tỷ trọng vượt ngưỡng · 20.00" }).nth(2);
     await wOver.getByRole("button", { name: "Lịch sử" }).click();
-    const history = page.getByRole("heading", { name: `Lịch sử quy tắc ${idmap["W-OVER"]}` }).locator("..");
+    const history = page.getByRole("heading", { name: "Lịch sử quy tắc", exact: true }).locator("..");
+    await expect(history).toContainText("Tỷ trọng vượt ngưỡng · 20.00");
     await expect(history).toContainText("Phiên 2026-11-02");
     await expect(history).toContainText("Phiên 2026-11-04");
     await expect(history).not.toContainText("Phiên 2026-11-03");
