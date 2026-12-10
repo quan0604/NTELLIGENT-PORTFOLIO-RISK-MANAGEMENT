@@ -43,3 +43,20 @@
 | 19 · trong phần tóm tắt AI của tệp | Câu cố định nằm trong khối tóm tắt được xuất khi có tóm tắt. Màn tạo hiện có nhãn tùy chọn và ghi chú chế độ không kèm AI. |
 
 Các vùng AI đối chiếu [đặc tả mục 3.5 và 7](../../../Ke_hoach_v2/04_Tro_ly_AI.md) và [ma trận](ma-tran-truong-ui-api.md).
+
+## Chênh lệch wireframe và UI thực tế
+
+Đối chiếu tĩnh tại `542cd1d`. Chưa chạy trình duyệt, nên mỗi dòng là chênh lệch trong mã, chưa kiểm runtime. Đường dẫn file tính từ gốc repo.
+
+| Mục | Hồ sơ yêu cầu | UI thực tế (file:dòng) | Trạng thái |
+| --- | --- | --- | --- |
+| Banner dữ liệu thiếu, màn 04 | Wireframe dòng 10: “Banner dữ liệu thiếu và nhãn nguồn giá cạnh số liệu”. | Không có banner cấp phản hồi trong `frontend/src/v2/portfolio/`. Có danh sách thiếu giá `MissingPrices` (`sections.tsx:124-141`, dùng ở :234 và :326) và nhãn nguồn `sourceLabel` (`sections.tsx:36`, dùng ở :228 và :309). | LỆCH |
+| Lời nhắc chọn quy tắc, màn 14 | Wireframe dòng 20: “Hiện lời nhắc chọn khi chưa có quy tắc”. | `frontend/src/v2/pages/AlertsPage.tsx:18` chỉ hiện khu vực lịch sử khi `eventRule` có giá trị. Khi đã có quy tắc nhưng chưa chọn, không có lời nhắc. Khi chưa có quy tắc, dòng 18 hiện “Chưa có quy tắc.”. | LỆCH |
+| Thông báo `ambiguous_symbol`, màn 06 | G-UI0 MT-06-04 (`g-ui0/ma-tran-ui-api-g-ui0.md`, dòng 29): ô Mã “Chọn sàn trước”, thông báo “Mã có ở nhiều sàn, hãy chọn sàn trước”. | Ô Mã hiện “Chọn mã tài sản…” (`TransactionForm.tsx:516`) và gợi ý “Chỉ chọn mã thuộc sàn đã chọn.” (:526). “Chọn sàn trước” nằm ở ô Sàn (:485). Không có nhánh riêng cho `ambiguous_symbol` trong `frontend/src/v2/transactions/`; chuỗi chỉ có ở `frontend/src/v2/imports/import-model.ts:27`. Lỗi 422 đi qua `fieldErrorsFrom` (`frontend/src/api/client.ts:137-143`), nên hiện nguyên `detail.message`. | LỆCH |
+| Nhãn chế độ nhập, màn 08 | SRS UC-V2-02 (`srs-v2.md:19`): “Tất cả hoặc không”. | `frontend/src/v2/imports/import-model.ts:147`: “Tất cả hoặc không gì”. Cũng xuất hiện ở `ImportView.tsx:355`. Cần chốt một nhãn, xem [việc chờ quyết định](README.md#việc-chờ-quyết-định). | LỆCH |
+| Câu miễn trừ, màn 07 | G-UI0 mục 3 (`g-ui0/ma-tran-ui-api-g-ui0.md:61`) và wireframe dòng 40: có câu miễn trừ tại điểm đồng ý. | `frontend/src/v2/profile/AssistantConsentCard.tsx` không có câu miễn trừ, chỉ có đoạn quyền riêng tư (dòng 81). Phạm vi chưa chốt, xem [việc chờ quyết định](README.md#việc-chờ-quyết-định). | LỆCH |
+| Câu miễn trừ, màn 20 | Wireframe dòng 41: dưới nội dung tóm tắt. Nguồn 04 mục 3.5 (`Ke_hoach_v2/04_Tro_ly_AI.md:167-169`): “UI luôn hiển thị”. | `frontend/src/v2/assistant/AssistantCard.tsx:70` nằm trong `AssistantSummaryBody`, chỉ hiện khi có tóm tắt (`:220`). Khác với “UI luôn hiển thị”. | Chờ quyết định |
+| Số dòng mẫu, màn 08 | G-UI0 nguyên mẫu: 20 dòng đầu (`docs/tv1/g-ui0/src/build.py:734, 780`). | Ứng dụng cắt 5 dòng (`backend/app/services/imports.py:588`, caption `ImportView.tsx:61`). Hợp đồng không giới hạn số phần tử (`openapi.yaml:7698`). | LỆCH giữa nguyên mẫu và ứng dụng |
+| Lý do thiếu giá, màn 04 và 05 | Wireframe dòng 31: khi thiếu một phần, “giữ dòng hoặc thẻ, hiện “—” và lý do phù hợp”. | `MissingPrice.reason` (`openapi.yaml:5673`) không được hiện. Danh sách chỉ có `symbol · date` (`sections.tsx:124-141`; `frontend/src/v2/risk/RiskView.tsx:144-155`). | LỆCH |
+
+Các dòng ghi “Chờ quyết định” và nhãn chế độ nhập cần Leader chốt trước khi sửa UI hoặc hồ sơ. Các dòng còn lại là lệch trong mã, cần kiểm runtime trước khi đóng.
