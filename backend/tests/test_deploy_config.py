@@ -108,6 +108,36 @@ def test_session_cleanup_is_scheduled_in_compose() -> None:
     assert "sleep 3600" in command
 
 
+def _worker_command() -> str:
+    command = _compose()["services"]["worker"]["command"]
+    assert command[:2] == ["sh", "-c"], command
+    return command[2]
+
+
+def test_worker_build_reports_runs_every_interval_from_environment() -> None:
+    # Báo cáo queued được xử lý trong khoảng 10 giây (WORKER_REPORT_INTERVAL, mặc định 10), không chờ 300 giây.
+    worker = _compose()["services"]["worker"]
+    assert worker["environment"]["WORKER_REPORT_INTERVAL"] == "${WORKER_REPORT_INTERVAL:-10}"
+    command = _worker_command()
+    # Giá trị rỗng, không phải số hoặc 0 thì dùng 10 giây; không để sleep lỗi làm vòng lặp chạy không nghỉ.
+    assert "iv=$${WORKER_REPORT_INTERVAL:-10}" in command
+    assert "case $$iv in ''|*[!0-9]*|0) iv=10;; esac" in command
+    assert "sleep $$iv" in command
+    before_gate = command[: command.index("if [")]
+    assert "--job build-reports" in before_gate
+
+
+def test_worker_other_jobs_keep_300_second_cadence_and_build_reports_is_not_gated() -> None:
+    # Ba job còn lại chỉ chạy khi đã qua 300 giây kể từ lần chạy nhóm trước.
+    command = _worker_command()
+    assert "-ge 300" in command
+    gated = command[command.index("then") : command.index("fi;")]
+    for job in ("summarize-news", "match-paper-orders", "evaluate-alerts"):
+        assert f"--job {job}" in gated, job
+    assert "--job build-reports" not in gated
+    assert "sleep 300" not in command
+
+
 def test_nginx_limits_body_size_to_64k_with_json_413() -> None:
     conf = _nginx_template()
     assert re.search(r"client_max_body_size\s+64k;", conf)
@@ -343,6 +373,7 @@ def test_env_example_documents_new_operational_variables() -> None:
         "IPRM_PROVIDER_STUB",
         "IPRM_PROVIDER_STUB_LOG",
         "IPRM_API_SUBNET",
+        "WORKER_REPORT_INTERVAL",
     ):
         assert name in text, name
 

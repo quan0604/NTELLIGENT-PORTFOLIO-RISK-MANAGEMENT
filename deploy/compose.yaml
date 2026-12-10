@@ -143,19 +143,22 @@ services:
           cpus: "1.50"
           memory: 128M
 
-  # Worker V2B4 (E6, E9): tạo tệp báo cáo đang queued và gửi lô tóm tắt tin. Ghi tệp vào volume iprm_reports
-  # dùng chung với backend (đọc). Mỗi vòng chạy idempotent theo ngày; chu kỳ 300 giây.
-  # Worker V2B3: match-paper-orders và evaluate-alerts (cli.py có sẵn, không cần tham số bắt buộc, chạy lại
-  # không ghi trùng lệnh, sổ hay thư). Chạy sau khi seed-markets đã nạp lịch; trước đó mỗi vòng ghi một dòng
+  # Worker V2B4 (E6): build-reports tạo tệp báo cáo đang queued, ghi tệp vào volume iprm_reports dùng chung với
+  # backend (đọc). Chạy mỗi WORKER_REPORT_INTERVAL giây (mặc định 10); hàng đợi rỗng không ghi job_runs.
+  # Worker V2B4 (E9): summarize-news gửi lô tóm tắt tin. Worker V2B3: match-paper-orders và evaluate-alerts
+  # (cli.py có sẵn, không cần tham số bắt buộc, chạy lại không ghi trùng lệnh, sổ hay thư). Ba job này chạy theo
+  # nhóm, không quá một lần mỗi 300 giây. Chạy sau khi seed-markets đã nạp lịch; trước đó mỗi vòng ghi một dòng
   # job_runs failed và tiếp tục vòng sau.
   worker:
     <<: *backend-build
     command:
       - sh
       - -c
-      - "while true; do python -m app.worker --once --job build-reports; python -m app.worker --once --job summarize-news; python -m app.worker --once --job match-paper-orders; python -m app.worker --once --job evaluate-alerts; sleep 300; done"
+      - "last=0; while true; do python -m app.worker --once --job build-reports; now=$$(date +%s); if [ $$((now - last)) -ge 300 ]; then python -m app.worker --once --job summarize-news; python -m app.worker --once --job match-paper-orders; python -m app.worker --once --job evaluate-alerts; last=$$now; fi; iv=$${WORKER_REPORT_INTERVAL:-10}; case $$iv in ''|*[!0-9]*|0) iv=10;; esac; sleep $$iv; done"
     environment:
       <<: [*backend-env, *backend-notify-ai-env]
+      # Giây giữa hai lần build-reports (số nguyên dương). Biến này chỉ dùng trong vòng lặp của service worker.
+      WORKER_REPORT_INTERVAL: ${WORKER_REPORT_INTERVAL:-10}
     restart: unless-stopped
     networks:
       - iprm_data

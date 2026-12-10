@@ -55,11 +55,13 @@ Kiểm cục bộ không cần stack: `uv run --locked pytest` (ca `postgres` b�
 
 ## 4. Worker và hộp thư thử
 
-Worker `app/worker.py` chạy hai job idempotent mỗi chu kỳ 300 giây (xem `deploy/compose.yaml` service `worker`):
+Service `worker` (xem `deploy/compose.yaml`) chạy các job idempotent theo hai nhịp:
 
-- `build-reports`: lấy `report_jobs` trạng thái `queued`, tạo tệp PDF/XLSX vào volume `iprm_reports`, ghi
-  `file_sha256`, `file_size`; chạy lại không sinh trùng.
-- `summarize-news`: gom `news_items` chưa xử lý, gọi nhà cung cấp theo lô, lưu `summary_text` đã qua G1/G2/G3.
+- `build-reports` mỗi `WORKER_REPORT_INTERVAL` giây (mặc định 10): lấy `report_jobs` trạng thái `queued`, tạo tệp
+  PDF/XLSX vào volume `iprm_reports`, ghi `file_sha256`, `file_size`; chạy lại không sinh trùng. Lượt không có báo
+  cáo queued không ghi dòng `job_runs`.
+- `summarize-news`, `match-paper-orders`, `evaluate-alerts`: tối đa mỗi 300 giây một lần. `summarize-news` gom
+  `news_items` chưa xử lý, gọi nhà cung cấp theo lô, lưu `summary_text` đã qua G1/G2/G3.
 
 Bắt email cục bộ bằng Mailpit (không có trong compose mặc định): thêm tệp chồng
 `deploy/compose.mail.yaml` khi dựng stack. Tệp này đặt `IPRM_SMTP_URL=smtp://mailpit:1025` cho backend và worker,

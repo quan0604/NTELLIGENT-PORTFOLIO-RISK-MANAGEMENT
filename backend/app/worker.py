@@ -219,6 +219,8 @@ def run_b4_job(
 
     Ghi một dòng job_runs khi xong: `success`, hoặc `failed` (chỉ mã lỗi) rồi ném lại lỗi cho CLI. Có báo cáo
     failed thì build-reports ghi `failed` để CLI thoát 1, còn tin bị từ chối là kết quả bình thường.
+    `build-reports` không có báo cáo queued thì trả `success` với `run_id` None và không ghi dòng nào (worker chạy
+    mỗi 10 giây; xem deploy/compose.yaml).
     """
     from app.services import assistant as assistant_service
     from app.services import news_batch
@@ -256,6 +258,9 @@ def run_b4_job(
         )
         session.commit()
         raise
+    if job == "build-reports" and detail["processed"] == 0:
+        # Hàng đợi rỗng là lượt không có việc: không ghi job_runs, để worker chạy mỗi vài giây không làm phình bảng.
+        return {"job": job, "as_of": day.isoformat(), "status": status, "run_id": None, "detail": detail}
     session.add(JobRun(job=job, as_of=day, started_at=clock, finished_at=get_now(), status=status, detail=detail))
     session.commit()
     run_id = session.scalar(select(JobRun.id).where(JobRun.job == job).order_by(JobRun.id.desc()).limit(1))
