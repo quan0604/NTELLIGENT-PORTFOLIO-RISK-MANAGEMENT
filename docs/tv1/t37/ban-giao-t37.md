@@ -1,6 +1,6 @@
 # Bàn giao TV1-C1 / T37 · Playwright v2
 
-**Trạng thái:** nhánh đã đồng bộ main, bỏ SKIP của C1-16, cổng cục bộ và sanitizer đạt. Playwright live chưa chạy: kiểm RAM ngay trước khi dựng stack chỉ còn 864 MB, dưới ngưỡng 3.072 MB. PR #87 vẫn Draft; chờ push/CI và QA_TESTER độc lập chạy live.
+**Trạng thái:** ba lượt live v2 đã chạy đủ trên cùng head `59c45b9`, nhưng **không lượt nào sạch 62/62**. Hai lỗi sản phẩm đỏ đúng và lặp lại: C1-14 (`data_gaps` trùng) và FX-4 (`rows_ok` 25 trên batch thất bại). Lượt 2 và lượt 3 có ca không chạy hoặc đỏ do hạ tầng (`docker compose exec` treo, `ERR_NETWORK_CHANGED`). Ca tỷ giá không phải số PASS ở lượt 1, lượt 2 và khi chạy riêng; ở lượt 3 đỏ do hạ tầng trước bước UI. v1 (14 ca) và đối chiếu 14 cặp **chưa chạy**. PR #87 giữ Draft. Chi tiết từng ca: [live-run-results-2026-12-10.md](live-run-results-2026-12-10.md).
 
 ## 1. Git, phạm vi và nền
 
@@ -9,66 +9,104 @@
 | Repository | quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT |
 | Nhánh | tv1/t37-playwright-v2 |
 | PR | [#87](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/pull/87), giữ Draft |
-| Head #87 trước lượt này | 88cbfa72415992a51d2e8e2e83efe1fa7093d77f |
-| origin/main sau fetch | f7f4cb7e1284cbd9a32fabf2285fe92e3cb0de2e |
-| Merge origin/main | 7994ffb54fa9bf5a2aeea71abd0d595f4532ee11 |
-| Kiểm tra ancestry | git merge-base --is-ancestor f7f4cb7e1284cbd9a32fabf2285fe92e3cb0de2e HEAD: PASS |
+| Head ứng viên kiểm thử (test) | `59c45b9d168c2303db0566aafa057e932f57efed` |
+| Tree của head ứng viên | `09560505e3a09c053c6b199cdae060e239657340` |
+| Nền: origin/main đã merge | `542cd1df036a9d6c7919a6a3fef9978fbc11b65c` (merge `48416e8` có hai cha: `a85b542…` là head PR trước đó, `542cd1d…` là main) |
+| Commit trên head ứng viên | `054bd96` (tách ca tỷ giá), `055220d` (tải lại Danh mục trong ca AI), `59c45b9` (khóa khối data_gaps) |
+| Mã sản phẩm | `backend`, `frontend/src`, `deploy` không đổi từ `48416e8` đến `59c45b9` |
 
-origin/main tại SHA trên đã chứa #85 (B4, QA lần 2 PASS), #89 (kẹp as_of mặc định theo ngày New York) và #90 (worker healthcheck timeout). Không rebase. Merge không conflict. Sau khi push, mô tả PR #87 là nguồn ghi SHA head 40 ký tự, tree SHA, trạng thái CI và link run của final head.
+Phạm vi thay đổi của lượt: `frontend/e2e/**` và `docs/tv1/t37/**`. Không sửa frontend ứng dụng, backend, hợp đồng, deploy hoặc workflow CI.
 
-Thay đổi trong lượt C1 chỉ ở frontend/e2e/** và docs/tv1/t37/**. Không sửa frontend ứng dụng, backend, hợp đồng, deploy hoặc workflow CI. So sánh PR với origin/main và phạm vi cuối cùng được ghi sau push.
+**Đính chính commit `59c45b9`:** commit message ghi nguyên nhân là tab Tin tức ẩn. Đó là sai. Trace cho thấy lỗi nằm ở API: `data_gaps` trùng (xem D1 bên dưới). Không sửa được message nếu không viết lại lịch sử, nên đính chính tại đây và trong mô tả PR.
 
 ## 2. C1-16 và giả định ngày
 
-C1-16 không còn dùng test.skip. Ca kiểm tra A bật → reload, chờ trực tiếp GET /api/v1/profile và đối chiếu assistant_enabled=true với radio Bật; A tắt → reload, GET=false với radio Tắt; đăng xuất rồi đăng nhập B trên cùng trình duyệt, GET và radio phản ánh trạng thái của B. C1-16 đã typecheck nhưng chưa chạy live.
+C1-16 là ca `v2-b4-ai-toggle` · "B4 FX-8 · GET /profile giữ công tắc sau reload và đổi tài khoản". Ca kiểm: A bật → reload, chờ trực tiếp `GET /api/v1/profile` và đối chiếu `assistant_enabled=true` với radio Bật; A tắt → reload, GET=false với radio Tắt; đăng xuất rồi đăng nhập B, GET và radio phản ánh trạng thái của B. **Ca chạy thật và PASS ở cả ba lượt (1.697 ms, 2.234 ms, 1.972 ms); không bị `test.skip`.**
 
-Helper newYorkToday() và assertions trong portfolio.e2e.ts xác nhận as_of mặc định không vượt ngày hiện tại theo America/New_York. Giá fixture gần nhất là 2026-10-23, trước ngày New York 2026-12-09 tại thời điểm kiểm tra. Các ca FX-3 dùng as_of tháng 11/2026 tường minh; ngày cuối 2026-12/2027 trong test nhóm giấy là ngày kết thúc nhóm, không phải kỳ vọng as_of mặc định. Rà soát không thấy ca nào kỳ vọng giá mới nhất nằm sau hôm nay New York.
-
-Bộ mapping hiện có đủ 16 ca C1 và 16 kịch bản theo kế hoạch; ca công tắc Hồ sơ hoạt động trong danh sách Playwright, không còn là SKIP.
+`newYorkToday()` và các assertion trong `portfolio.e2e.ts` kiểm as_of mặc định không vượt ngày hiện tại theo America/New_York. Các ca FX-3 dùng as_of tháng 11/2026 tường minh.
 
 ## 3. Cổng cục bộ
 
-| Cổng | Kết quả cuối |
+Các cổng dưới đây được chạy lại hôm nay trên `59c45b9`:
+
+| Cổng | Kết quả |
 |---|---|
-| npm test | PASS · 38 files / 348 tests |
-| npm run build | PASS · v1 |
-| npm run build:v2 | PASS |
-| npm run check:offline | PASS · 0 URL ngoài bị cấm trong HTML/CSS |
-| npm run test:e2e:typecheck | PASS |
-| sanitize-traces.test.ps1 trên Windows PowerShell 5.1, kèm đối chiếu legacy | PASS · 147 PASS / 0 FAIL / 0 SKIP |
-| Playwright --list v1 | PASS · 14 ca / 3 tệp |
-| Playwright --list v2 | PASS · 62 ca / 15 tệp |
+| `npm run test:e2e:typecheck` (`node ./node_modules/typescript/bin/tsc --project tsconfig.e2e.json`) | PASS, rc 0 |
+| `git diff --check` | PASS, không có lỗi khoảng trắng |
+| `git status --short` sau ba lượt live | Rỗng: bộ B4 không làm đổi tệp đã theo dõi |
+| `Playwright --list` v2 | PASS · 62 ca / 15 tệp |
+| `Playwright --list` v1 | PASS · 14 ca / 3 tệp (chỉ xác nhận số ca) |
+| `sanitize-traces.test.ps1` trên Windows PowerShell 5.1 (5.1.26100.9818) | PASS |
 
-Lượt typecheck đầu sau khi thêm assertion ngày phát hiện dùng matcher số với chuỗi ngày ISO. Đã đổi sang so sánh thứ tự chuỗi YYYY-MM-DD và chạy lại toàn bộ cổng; kết quả cuối ở bảng trên đều PASS.
+Các cổng khác (`npm test`, `npm run build`, `npm run build:v2`, `npm run check:offline`) là kết quả của lượt trước trên SHA `88cbfa7`; **chưa chạy lại trên `59c45b9`**.
 
-Sanitizer được kiểm với cookie mảng JSON (mảng chuỗi, cả hai thứ tự name/value) và khóa sk-ant- trong JSON/header; dữ liệu giả chỉ nằm trong thư mục tạm của script. Xem [che-bi-mat-trace.md](che-bi-mat-trace.md).
+Sanitizer được kiểm với cookie mảng JSON, khóa sk-ant- trong JSON/header và các trường xen giữa `name`/`value`. Xem [che-bi-mat-trace.md](che-bi-mat-trace.md).
 
-## 4. Playwright live và RAM
+## 4. Playwright live: ba lượt trên `59c45b9`
 
-Đã dừng hai container của stack iprm-gui5-b4 để chỉ giữ một stack tại một thời điểm. RAM sau đó dao động: 3.198 MB ở lần kiểm tra sớm, rồi 864 MB ngay trước khi dựng R1; các lần kiểm tra kế tiếp là 886 MB và 1.792 MB. Docker không có container chạy. Ngưỡng an toàn là 3.072 MB, vì vậy không có lệnh compose hay Playwright live nào được chạy. Tại lúc kiểm tra, `vmmemWSL` dùng khoảng 1.921 MB; không dừng WSL/Docker Desktop vì đây là dịch vụ dùng chung trên máy.
+**Đo RAM:** `\Memory\Available MBytes` trước khi dựng = **3.976 MB** (ngưỡng 3.072 MB), nên đã dựng một lần với tag `iprm-c1-t37-*:local`, `VITE_UI_V2=true`, `IPRM_AI_PROVIDER=stub`, seed demo rồi `provision-portfolio.py`. Ba lượt sau chỉ reset (`down -v`, `up -d --wait`) trên cùng image, không đo lại RAM trước mỗi lượt.
 
-| Lượt | v1 | v2 | Đối chiếu v1→v2 | Kết quả |
-|---|---:|---:|---:|---|
-| R1 | 14 ca | 62 ca | 14 cặp | CHƯA CHẠY |
-| R2 | 14 ca | 62 ca | 14 cặp | CHƯA CHẠY |
-| R3 | 14 ca | 62 ca | 14 cặp | CHƯA CHẠY |
+| Lượt | v2 PASS | FAIL sản phẩm | FAIL hạ tầng | KHÔNG CHẠY | 502 khi khởi động | `Child process … died` |
+|---|---:|---:|---:|---:|---:|---:|
+| Lượt 1 | 60 / 62 | 2 (D1, D2) | 0 | 0 | 1 | 0 |
+| Lượt 2 | 52 / 62 | 1 (D1) | 1 (I1) | 8 | 0 | 0 |
+| Lượt 3 | 56 / 62 | 2 (D1, D2) | 4 (I2) | 0 | 1 | 0 |
+| v1 | — | — | — | — | — | **CHƯA CHẠY** |
+| Đối chiếu 14 cặp v1→v2 | — | — | — | — | — | **CHƯA CHẠY** |
 
-R1 bị chặn ở bước preflight RAM nên R2/R3 cũng chưa khởi chạy. Không ghi PASS/FAIL/SKIP cho ca chưa khởi chạy. Trạng thái từng ca R1–R3 ở [live-run-results-2026-12-09.md](live-run-results-2026-12-09.md); danh sách Playwright đầy đủ ở [v1](playwright-list-v1-2026-12-09.txt) và [v2](playwright-list-v2-2026-12-09.txt). Cần cấp máy/slot có ít nhất 3 GB RAM khả dụng để chạy tuần tự từng stack, restart edge giữa các tệp đăng nhập, mỗi stack dùng tag frontend riêng và provider stub; sau đó chạy đủ 14 v1, 62 v2 và 14 đối chiếu trong ba lượt liên tiếp.
+Số `502` đều là healthcheck `Wget` của compose trong lúc khởi động, không phải lưu lượng của bộ kiểm. Trong lượt kiểm không có `502` nào. Không có `Child process … died` trong cả ba lượt.
 
-Không có trace, tệp .network hoặc error-context.md mới do Playwright live chưa chạy. Rà frontend/e2e, test-results và playwright-report không thấy artifact trace/error-context. Không có secret hoặc PII thật được tạo/ghi vào evidence.
+Lỗi hạ tầng:
+- **I1 (lượt 2, `v2-sao-ke-theo-doi`):** `spawnSync docker ETIMEDOUT` sau khoảng 11 phút; tám ca còn lại trong tệp không chạy.
+- **I2 (lượt 3, `v2-da-tien-te-fx`):** `ERR_NETWORK_CHANGED` ở FX-1 và ca tên trống; FX-2 hết 45 s; ca tỷ giá không phải số báo `docker ETIMEDOUT` trong `provisionB1` trước khi chạy UI. Tệp chạy gần 1 giờ 6 phút. Nguyên nhân gốc **chưa xác nhận**. `execFileSync` của `provisionB1` không có timeout.
 
-## 5. CI, Draft và bàn giao
+Không có lượt nào được chọn lọc: cả ba lượt đều được báo cáo đầy đủ ở [live-run-results-2026-12-10.md](live-run-results-2026-12-10.md).
 
-Sau khi push, CI phải xanh 6/6 trên đúng head; link run và SHA/tree cuối được ghi trong mô tả PR #87. CI hiện không có job Playwright, nên 6/6 không thay thế các lượt live chưa chạy.
+## 5. Lỗi sản phẩm cần DO TV2
 
-PR giữ Draft, không merge. Bàn giao QA_TESTER độc lập với trạng thái rõ ràng: cổng tĩnh PASS; v1 14, v2 62 và đối chiếu 14 đều CHƯA CHẠY do RAM dưới 3.072 MB; C1-16 đã unskip/typecheck nhưng chưa có kết quả live. Không có live trace hoặc error-context mới; chỉ bàn giao các danh sách ca và ma trận CHƯA CHẠY hiện có.
+Hai lỗi này do kiểm thử phát hiện, bằng phản hồi thật, và đỏ đúng. Chi tiết endpoint, request, phản hồi thực tế, phản hồi mong đợi và SHA nằm ở [live-run-results-2026-12-10.md](live-run-results-2026-12-10.md), mục "Lỗi sản phẩm đã xác nhận".
 
-## 6. Tái kiểm sau QA lần 1
+- **D1 · C1-14 · `POST /api/v1/portfolios/{id}/assistant/summary`:** HTTP 200 với 17 `data_gaps`, chỉ có 12 nội dung khác nhau (năm nội dung trùng), và một mã kỹ thuật `alloc_0_weight` hiện trong văn bản. Nguyên nhân đã đọc trong `backend/app/services/assistant.py`, dòng ghép `data_gaps` không khử trùng.
+- **D2 · FX-4 · `GET /api/v1/portfolios/{id}/imports`:** batch `all_or_nothing` có 5 lỗi trả `status: failed` nhưng `rows_ok: 25`; mong đợi là 0. Nguyên nhân đã đọc trong `backend/app/services/imports.py`: bước xác nhận không đặt lại `rows_ok`.
 
-- Ca đổi tài khoản ở thẻ trợ lý đăng nhập tài khoản A trước khi tạo danh mục. Ca phân quyền báo cáo đăng nhập cả hai tài khoản qua cùng trợ giúp đăng nhập có hỗ trợ `Retry-After` từ edge. Vẫn restart edge **giữa các tệp** theo quy trình chạy tuần tự.
-- Câu miễn trừ có hai bản trong DOM: kết quả ở tab Tóm tắt và tab Tin tức đang ẩn. Kiểm tra bản trong kết quả. Các mục thiếu dữ liệu được kiểm tra trong vùng **Dữ liệu còn thiếu**.
+Chưa tái hiện D1 và D2 bằng request mới trên stack; bằng chứng là phản hồi thật trong trace và json của lượt chạy.
+
+## 6. Ca tỷ giá không phải số (`fx_rate`)
+
+Ca `v2-da-tien-te-fx` · "C1 · đổi ngoại tệ với tỷ giá không phải số bị 422, sổ không thêm dòng" PASS khi chạy riêng (1.595 ms), và PASS ở lượt 1 (1.054 ms) và lượt 2 (1.225 ms). Phản hồi API thực tế: `POST /api/v1/portfolios/{id}/transactions` với `fx_rate: "abc"` trả **422**, `validation_error`, và `details` có `field: "fx_rate"`, `code: "invalid_format"`. Sổ chỉ có giao dịch nạp tiền. UI có `aria-invalid` và thông báo "Tỷ giá VND/USD phải là chuỗi số thập phân hợp lệ.", và không có POST đổi ngoại tệ. **Không có lỗi sản phẩm ở ca này.** Lượt 3 không chạy tới UI do I2.
+
+## 7. Bàn giao cho QA độc lập
+
+Trạng thái để QA đọc: ba lượt đã chạy trên `59c45b9`, kết quả không sạch (xem mục 4). Lỗi sản phẩm D1 và D2 đã xác định; lỗi hạ tầng I1 và I2 chưa xác nhận nguyên nhân gốc. v1 và đối chiếu 14 cặp **chưa chạy**. CI 6/6 là cổng riêng, không chạy Playwright, nên không thay thế kết quả live.
+
+Việc còn lại trước khi coi là hoàn tất:
+- Quyết định về I2: thêm timeout và thử lại cho `provisionB1` là thay đổi test, nên đổi SHA ứng viên và buộc chạy lại ba lượt.
+- Stack v1 riêng để chạy 14 ca v1 và đối chiếu 14 cặp.
+
+## 8. Bằng chứng và che bí mật
+
+- Bằng chứng gốc (trace, json, log, timeline) nằm **ngoài Git** tại `C:\iprm-c1-t37-evidence\runs\`.
+- Bản sao chia sẻ: `C:\iprm-c1-t37-evidence\share\` (286 MB, 178 tệp ZIP). Đã chạy `frontend/e2e/sanitize-traces.ps1` trên bản sao: 301 lượt thay, 936 mục, toàn vẹn CRC đạt, 0 tệp rời.
+- Kiểm sau che: không còn giá trị `SECRET_KEY`, `POSTGRES_PASSWORD` hay `ADMIN_PASSWORD` trong tệp rời hoặc ZIP; không còn cookie `ipr_session` chưa che trong tệp rời.
+- Không có bí mật nào được đưa vào tài liệu này.
+
+## 9. Lịch sử: tái kiểm sau QA lần 1 (trước lượt 2026-12-10)
+
+Các mục dưới đây là ghi chú của lượt trước, trên SHA `88cbfa7`. Không dùng làm verdict cho `59c45b9`.
+
+- Ca đổi tài khoản ở thẻ trợ lý đăng nhập tài khoản A trước khi tạo danh mục. Ca phân quyền báo cáo đăng nhập cả hai tài khoản qua trợ giúp đăng nhập có hỗ trợ `Retry-After` từ edge. Restart edge **giữa các tệp**.
+- Câu miễn trừ có hai bản trong DOM: tab Tóm tắt và tab Tin tức đang ẩn. Kiểm tra bản trong kết quả.
 - Trạng thái `failed` của lịch sử sao kê hiện **Ghi thất bại** theo mô hình hiển thị và kiểm thử đơn vị.
-- B4 đính kèm snapshot JSON và tệp xuất vào kết quả Playwright. Dùng `IPRM_E2E_OUTPUT_DIR` và `IPRM_E2E_HTML_REPORT` để đặt kết quả ở vùng làm việc dành cho QA. Các tệp bằng chứng đã theo dõi trong Git không phải đích ghi của bộ kiểm.
-- Bộ che đã đạt 182 kiểm tra trên Windows PowerShell 5.1. Bộ kiểm thêm giá trị `X-Api-Key` có khoảng trắng hoặc dấu phẩy, JSON lồng trong chuỗi log và đối tượng header có trường xen giữa `name` và `value`.
-- Khi đủ 3.072 MB RAM, dựng stack v2 riêng với stub, seed theo hướng dẫn ở trên, rồi bật `IPRM_E2E_V2=on` và `IPRM_E2E_TRACE=on`. Trong `frontend/`, chạy riêng `npm run test:e2e -- v2-da-tien-te-fx.e2e.ts -g "tỷ giá không phải số"`. Ghi bước cuối, HTTP method/path, payload đã che, status/body đã che và thời gian. Kiểm tra liệu UI dừng tại `validateTransactionDraft` trước POST và hiển thị lỗi trường. Nếu không có POST, ghi rõ điều đó và kiểm hợp đồng 422 bằng request API trực tiếp trên fixture. Che trace và kết quả trước khi chia sẻ. Ca hiện vẫn giữ assert 422 và **chưa chạy lại**.
-- Ba lượt C1 trên SHA sửa vẫn **chưa chạy** do RAM dưới ngưỡng. Các số ở phần lịch sử bên dưới hoặc ở biên bản QA lần 1 không được dùng làm verdict cho SHA sửa.
+- B4 đính kèm snapshot JSON và tệp xuất. Dùng `IPRM_E2E_OUTPUT_DIR` và `IPRM_E2E_HTML_REPORT` để đặt kết quả ngoài thư mục đã theo dõi.
+
+## 10. Trace ca tỷ giá ngày 10/12/2026 (ghi của người dùng, giữ nguyên)
+
+Chạy riêng trên head `a85b542be5b87f1c94f1df255b0ff3ae3b1dccea`, tree `1b30e24b5aee24eed38807cc583100674ca69f70`, nền `a11700992c5ff4b6f27853b01909318c2657f0b0`. Stack HTTPS v2 riêng dùng AI stub. RAM trước build 5.006 MB, trước up 4.297 MB. Seed demo và provision AAPL thành công. Không có worker chết hay 502 trong lượt.
+
+| Bước | Request | Phản hồi và thời gian |
+|---|---|---|
+| Nạp tiền tạo dữ liệu trước khi đổi ngoại tệ | `POST /api/v1/portfolios/{id}/transactions` | HTTP 201, 20 ms |
+| Nhập `abc` vào ô tỷ giá và bấm Lưu | 0 POST đổi ngoại tệ | Click 40 ms. Ảnh DOM trong trace ghi lỗi “Tỷ giá VND/USD phải là chuỗi số thập phân hợp lệ.” |
+| Test cũ chờ HTTP 422 từ UI | Không có request nên không có HTTP response | Hết hạn 45.000 ms |
+
+Ca tái kiểm tách hai bước trong cùng fixture. UI phải hiện lỗi ở trường và chặn POST. API nhận trực tiếp payload sai phải trả 422 với lỗi ở `fx_rate`. Sổ vẫn chỉ có giao dịch nạp tiền. Bằng chứng API đính kèm ghi đường dẫn đã thay ID, payload mẫu, status, chi tiết lỗi và độ trễ.
