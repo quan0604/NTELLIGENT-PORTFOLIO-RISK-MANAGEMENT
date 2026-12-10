@@ -629,6 +629,35 @@
       }
     },
     {
+      "name": "listPaperGroups · chủ nhóm và thành viên",
+      "operationId": "listPaperGroups",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "group-1",
+            "name": "Lớp học",
+            "join_code": "ABC12345",
+            "portfolio_id": "portfolio-paper-owner",
+            "start_cash": "100000000",
+            "currency": "VND",
+            "start_date": "2026-10-01",
+            "end_date": "2026-12-31"
+          },
+          {
+            "id": "group-2",
+            "name": "Nhóm B",
+            "join_code": null,
+            "portfolio_id": "portfolio-paper-member-B",
+            "start_cash": "50000000",
+            "currency": "VND",
+            "start_date": "2026-10-01",
+            "end_date": "2026-12-31"
+          }
+        ]
+      }
+    },
+    {
       "name": "getPaperLeaderboard · người ngoài 404",
       "operationId": "getPaperLeaderboard",
       "status": 404,

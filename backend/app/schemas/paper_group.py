@@ -26,9 +26,14 @@ class PaperGroupJoinIn(BaseModel):
 class PaperGroupOut(BaseModel):
     id: str
     name: str
-    join_code: str
+    # Chỉ chủ nhóm thấy mã tham gia trong GET /paper-groups; thành viên nhận null.
+    join_code: str | None
     portfolio_id: str
     start_cash: str
     currency: str
     start_date: date
     end_date: date
+
+
+class PaperGroupListOut(BaseModel):
+    items: list[PaperGroupOut]

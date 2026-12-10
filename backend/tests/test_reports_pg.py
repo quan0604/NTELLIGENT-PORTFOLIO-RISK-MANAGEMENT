@@ -187,10 +187,25 @@ def test_worker_build_reports_job_run_row_and_idempotent_second_run(
     assert first["status"] == "success" and first["detail"]["done"] == 1
     second = run_b4_job(world, job="build-reports", now=START, settings=settings)
     assert second["status"] == "success" and second["detail"]["processed"] == 0
+    assert second["run_id"] is None
+    # Lượt có việc ghi đúng một dòng; lượt rỗng (lần 2) không ghi dòng nào.
     rows = world.execute(text("SELECT job, status FROM job_runs WHERE job = 'build-reports' ORDER BY id")).all()
-    assert [tuple(row) for row in rows] == [("build-reports", "success"), ("build-reports", "success")]
+    assert [tuple(row) for row in rows] == [("build-reports", "success")]
     job = client.get(f"/api/v1/portfolios/{vnd_portfolio}/reports/{created.json()['id']}").json()
     assert job["status"] == "done"
+
+
+def test_idle_build_reports_runs_write_no_job_run_rows(
+    world: Session, report_dir: Any, settings_factory: Callable[..., Any]
+) -> None:
+    # Worker build-reports chạy mỗi 10 giây: hàng đợi rỗng không được làm phình job_runs.
+    settings = settings_factory(report_dir=str(report_dir))
+    for _ in range(5):
+        result = run_b4_job(world, job="build-reports", now=START, settings=settings)
+        assert result["status"] == "success" and result["detail"]["processed"] == 0
+        assert result["run_id"] is None
+    count = world.execute(text("SELECT count(*) FROM job_runs WHERE job = 'build-reports'")).scalar_one()
+    assert count == 0
 
 
 def test_xlsx_download_and_list(owner: tuple[TestClient, str], usd_portfolio: str, drain: Callable[..., Any]) -> None:
