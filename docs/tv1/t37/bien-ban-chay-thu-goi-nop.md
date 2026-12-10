@@ -64,7 +64,7 @@ Ký hiệu: **ĐẠT**; **SAI** (thực tế khác, đã sửa tài liệu); **K
 | 4.2 Đăng ký | ĐẠT | Thông báo đúng; tài khoản mới: "Chưa có danh mục"; không có "Quản trị". |
 | 4.3 Đăng xuất / khóa đăng nhập | ĐẠT (khóa khác guide) | Đăng xuất về màn hình đăng nhập. Sáu lần sai → "Thử lại sau 15 phút." (guide ghi 12 giây). Khởi động lại `edge` không xóa khóa. |
 | 4.4 Danh mục | ĐẠT | NAV, tiền mặt, chốt phiên đúng; mở mặc định là danh mục đầu tiên ("so sánh chỉ số"); tạo danh mục VND được. |
-| 4.5 Giao dịch | ĐẠT (sửa tài liệu) | Nạp, đổi ngoại tệ 25.400.000 → 1.000,00 USD, mua 1000 MSA: phí 100.230 VND. Nắm giữ với ngày chốt mặc định (hôm nay) hiện "—" do thiếu tỷ giá; với 13-10 hiện đúng. Không thấy nhãn "Phí dự kiến". |
+| 4.5 Giao dịch | ĐẠT (sửa tài liệu) | Nạp, đổi ngoại tệ 25.400.000 → 1.000,00 USD, mua 1000 MSA: phí 100.230 VND. Nắm giữ với ngày chốt mặc định (hôm nay) hiện "—" do thiếu tỷ giá; với 13-10 hiện đúng. Không thấy nhãn "Phí dự kiến" ở lượt này (đính chính sau: mã `TransactionForm.tsx:597` có hiện nhãn khi đủ số lượng và đơn giá). |
 | 4.6 Đa tiền | ĐẠT | 287.300.000 tại 13-10; "Theo sàn" và "Theo tiền tệ" hiện đúng. |
 | 4.7 Nhập sao kê | ĐẠT (sửa tài liệu D2) | Xem trước 30/25/5; bảng 5 dòng lỗi đúng mã lý do. "Chỉ ghi dòng hợp lệ": "Đã ghi", 25 dòng. Ghi lại: "0 dòng mới", "25 dòng đã có". "Tất cả hoặc không gì": "Không ghi dòng nào", `created` 0, `rows_ok` 25 (đúng theo hợp đồng sau PR #93). |
 | 4.7 Số dư sau ghi (500.068.580 theo guide) | ĐẠT | 500.068.580 VND tại ngày chốt 2026-12-10 (0 tại 2026-10-23, vì dòng sao kê có ngày từ 2026-11-02). |

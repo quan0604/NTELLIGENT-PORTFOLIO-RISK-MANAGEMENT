@@ -430,7 +430,7 @@ Nếu ngày chốt không có giá, mục "Giá thiếu tại ngày chốt" ho�
 
 **Kết quả mong đợi:** dòng "Đổi ngoại tệ" trong bảng lịch sử hiện "25.400.000 VND" và "1.000,00 USD". Mục Nắm giữ hiện "Tiền mặt quy đổi" và "1.000,00 USD" (đã kiểm trong ca e2e `v2-da-tien-te`).
 
-**Đã kiểm 2026-12-10 (lệch về ngày chốt):** với ngày chốt mặc định (hôm nay, 2026-12-10), mục Nắm giữ hiện "Tiền mặt quy đổi" là "—" kèm "Thiếu tỷ giá để quy đổi tiền mặt", vì seed chỉ có tỷ giá đến 2026-10-23. Đặt **Ngày chốt 2026-10-13** trong mục Danh mục thì hiện "1.000,00 USD · 25.400.000 VND quy đổi". Đã kiểm thêm: nạp 30.000.000 VND và nạp 100.000.000 VND ghi được (thông báo "Giao dịch đã được ghi"); mua 1.000 MSA sàn XSTC giá 66.820 VND ghi được với phí **100.230 VND** (0,15 %) trong cột Phí của lịch sử. Form không có nhãn "Phí dự kiến" và không có dòng xem trước phí; phí chỉ thấy sau khi ghi.
+**Đã kiểm 2026-12-10 (lệch về ngày chốt):** với ngày chốt mặc định (hôm nay, 2026-12-10), mục Nắm giữ hiện "Tiền mặt quy đổi" là "—" kèm "Thiếu tỷ giá để quy đổi tiền mặt", vì seed chỉ có tỷ giá đến 2026-10-23. Đặt **Ngày chốt 2026-10-13** trong mục Danh mục thì hiện "1.000,00 USD · 25.400.000 VND quy đổi". Đã kiểm thêm: nạp 30.000.000 VND và nạp 100.000.000 VND ghi được (thông báo "Giao dịch đã được ghi"); mua 1.000 MSA sàn XSTC giá 66.820 VND ghi được với phí **100.230 VND** (0,15 %) trong cột Phí của lịch sử. Form hiện dòng xem trước "Phí dự kiến" khi đã nhập số lượng và đơn giá; phí thực tế hiện trong cột Phí sau khi ghi.
 
 **Thao tác: mua cổ phiếu sàn VN**
 
@@ -441,7 +441,7 @@ Trước khi mua, danh mục phải có tiền mặt vào ngày mua. Nạp tiề
 3. Ở "Mã tài sản", gõ "MSA" ở ô tìm rồi chọn mã.
 4. Ở "Ngày giao dịch", nhập ngày là phiên giao dịch sau hoặc bằng ngày của khoản nạp. Ví dụ đã nạp 30.000.000 VND ngày `2026-10-13` thì mua ngày `2026-10-13`.
 5. Nhập "Số lượng cổ phần" (ví dụ `100`) và "Đơn giá (VND/cổ phần)" (ví dụ `66820`). Với 100 cổ phần, tổng tiền kèm phí là 6.692.023 VND, nên khoản nạp 30.000.000 VND là đủ.
-6. Form không có dòng xem trước phí. Với XSTC, phí mua theo biểu phí demo là 0,15%; phí hiện trong cột Phí sau khi ghi.
+6. Để trống ô "Phí mua/bán" để máy chủ tính theo biểu phí. Form hiện dòng "Phí dự kiến …" bên dưới ô này. Với XSTC, phí mua theo biểu phí demo là 0,15%; sau khi ghi, phí hiện trong cột Phí.
 7. Bấm **Lưu giao dịch**.
 
 **Kết quả mong đợi:** sau khi ghi, giao dịch mua có phí theo biểu phí (đã kiểm: 1.000 MSA giá 66.820 VND, phí 100.230 VND). Lưu ý: giao dịch mua do seed tạo có phí 0, nên số của seed khác số của giao dịch bạn tự nhập. Đây là hành vi của dữ liệu mẫu, không phải lỗi.
