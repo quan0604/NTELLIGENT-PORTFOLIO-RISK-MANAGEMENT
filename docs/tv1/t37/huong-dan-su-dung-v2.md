@@ -434,12 +434,15 @@ Nếu ngày chốt không có giá, mục "Giá thiếu tại ngày chốt" ho�
 
 **Thao tác: mua cổ phiếu sàn VN**
 
+Trước khi mua, danh mục phải có tiền mặt vào ngày mua. Nạp tiền trước (thao tác "nạp tiền VND" ở trên) với ngày không sau ngày mua. Nếu mua trước khi có khoản nạp, hệ thống từ chối với "Không đủ tiền mặt vào ngày …". Dòng nạp của sao kê (mục 4.7) có ngày 2026-11-02, nên không cấp tiền cho giao dịch trước ngày đó.
+
 1. Bấm **＋ Thêm giao dịch**, chọn "Loại giao dịch" là **Mua**.
 2. Chọn "Sàn giao dịch" là `XSTC`.
 3. Ở "Mã tài sản", gõ "MSA" ở ô tìm rồi chọn mã.
-4. Nhập "Số lượng cổ phần" (ví dụ `1000`) và "Đơn giá (VND/cổ phần)" (ví dụ `66820`).
-5. Form không có dòng xem trước phí. Với XSTC, phí mua theo biểu phí demo là 0,15%; phí hiện trong cột Phí sau khi ghi.
-6. Bấm **Lưu giao dịch**.
+4. Ở "Ngày giao dịch", nhập ngày là phiên giao dịch sau hoặc bằng ngày của khoản nạp. Ví dụ đã nạp 30.000.000 VND ngày `2026-10-13` thì mua ngày `2026-10-13`.
+5. Nhập "Số lượng cổ phần" (ví dụ `100`) và "Đơn giá (VND/cổ phần)" (ví dụ `66820`). Với 100 cổ phần, tổng tiền kèm phí là 6.692.023 VND, nên khoản nạp 30.000.000 VND là đủ.
+6. Form không có dòng xem trước phí. Với XSTC, phí mua theo biểu phí demo là 0,15%; phí hiện trong cột Phí sau khi ghi.
+7. Bấm **Lưu giao dịch**.
 
 **Kết quả mong đợi:** sau khi ghi, giao dịch mua có phí theo biểu phí (đã kiểm: 1.000 MSA giá 66.820 VND, phí 100.230 VND). Lưu ý: giao dịch mua do seed tạo có phí 0, nên số của seed khác số của giao dịch bạn tự nhập. Đây là hành vi của dữ liệu mẫu, không phải lỗi.
 
@@ -486,7 +489,7 @@ Danh mục USD: tạo khi chọn "Tiền cơ sở" là USD. NAV và lãi/lỗ hi
   - Dòng 28, mã E028, lý do `insufficient_quantity` (bán quá số lượng).
   - Dòng 29, mã E029, lý do `invalid_quantity` (số lượng âm).
   - Dòng 30, mã D001, lý do `duplicate_external_id` (mã trùng).
-- Sau khi ghi "Chỉ ghi dòng hợp lệ": thông báo "Đã ghi" với 25 dòng. Số dư tiền VND sau ghi kỳ vọng **500.068.580 VND** (theo e2e). **Đã kiểm 2026-12-10:** số dư tiền VND sau ghi tại ngày chốt 2026-12-10 là **500.068.580 VND** (khớp kỳ vọng). Lưu ý: các dòng sao kê có ngày từ 2026-11-02, nên với ngày chốt 2026-10-23 số dư là 0. Chọn ngày chốt đủ mới khi kiểm số dư sau nhập.
+- Sau khi ghi "Chỉ ghi dòng hợp lệ": thông báo "Đã ghi" với 25 dòng. Số dư tiền VND sau ghi kỳ vọng **500.068.580 VND** (theo e2e). **Đã kiểm 2026-12-10:** số dư tiền VND sau ghi tại ngày chốt 2026-12-10 là **500.068.580 VND** (khớp kỳ vọng). Lưu ý: các dòng sao kê có ngày từ 2026-11-02, nên với ngày chốt 2026-10-23 số dư là 0. Chọn ngày chốt đủ mới khi kiểm số dư sau nhập. Vì vậy, giao dịch mua hoặc bán có ngày trước 2026-11-02 trong cùng danh mục không có tiền từ sao kê: nạp tiền riêng với ngày trước hoặc bằng ngày mua (mục 4.5) trước khi mua.
 - Lần ghi lại cùng tệp: "0 dòng mới" và "25 dòng đã có". Bảng "Lịch sử nhập sao kê" có hai dòng.
 - Trạng thái lô: "Chờ xác nhận" (trước khi ghi), "Đã ghi" (sau khi ghi), "Ghi thất bại" (nếu lỗi).
 
@@ -518,7 +521,7 @@ Danh mục USD: tạo khi chọn "Tiền cơ sở" là USD. NAV và lãi/lỗ hi
 3. Có thể nhập "Giá từ", "Giá đến", "Ngành", "Số phiên tính thay đổi", "Thay đổi từ (%)", "Thay đổi đến (%)".
 4. Bấm **Trang sau** để xem trang kế tiếp. Bấm **Xóa bộ lọc** để đặt lại.
 
-**Kết quả mong đợi:** bảng "Kết quả bộ lọc mã" chỉ có mã thuộc sàn XSTC (theo kỳ vọng E7). Số dòng và số trang phụ thuộc bộ lọc. Hiện có dòng "N mã · trang x / y". **Đã kiểm 2026-12-10:** với sàn XSTC và loại Cổ phiếu, có 10 mã trên một trang ("10 mã phù hợp; trang 1 trên 1"); mọi dòng thuộc XSTC. Khi chỉ có một trang, nút "Trang sau" bị vô hiệu. Trong danh sách theo dõi (đã kiểm): tạo danh sách, thêm MSA ("Đã thêm MSA", giá 66.610 VND ngày 2026-10-23), đổi tên, bỏ mã ("Đã bỏ MSA khỏi danh sách."), xóa danh sách ("Đã xóa danh sách"), đều đạt.
+**Kết quả mong đợi:** bảng dưới tiêu đề "Kết quả" chỉ có mã thuộc sàn XSTC (theo kỳ vọng E7). Số dòng và số trang phụ thuộc bộ lọc. Hiện có dòng "N mã · trang x / y". **Đã kiểm 2026-12-10:** với sàn XSTC và loại Cổ phiếu, có 10 mã trên một trang ("10 mã phù hợp; trang 1 trên 1"); mọi dòng thuộc XSTC. Khi chỉ có một trang, nút "Trang sau" bị vô hiệu. Trong danh sách theo dõi (đã kiểm): tạo danh sách, thêm MSA ("Đã thêm MSA", giá 66.610 VND ngày 2026-10-23), đổi tên, bỏ mã ("Đã bỏ MSA khỏi danh sách."), xóa danh sách ("Đã xóa danh sách"), đều đạt.
 
 ### 4.9. So sánh chỉ số
 

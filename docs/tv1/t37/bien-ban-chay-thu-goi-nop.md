@@ -136,3 +136,12 @@ Gói chạy thử ở mục 1 là `98d72a8`, chưa chứa sáu tài liệu này.
 - Tác giả và người sửa cuối của pptx: "TV1". Quét tệp văn bản và XML của pptx (kể cả ghi chú người trình bày): không có đường dẫn cá nhân, email thật hay bí mật.
 - Gói thuộc commit `c728ced`. Hai commit sau đó chỉ sửa tài liệu và không nằm trong gói: `2036e46` (mục 8 của biên bản) và commit sửa một dòng ở hướng dẫn mục 4.14 (nút phản hồi AI là biểu tượng). Đóng gói lại từ commit đã merge trước khi dùng làm bản nộp.
 - Chưa chạy: dựng stack từ gói mới, `demo-flow-v2.ps1`, `certutil`, `backup.ps1` theo WSL, diễn tập kịch bản đủ 15 phút (kịch bản ở trạng thái "Chờ diễn tập").
+
+## 9. QA độc lập trên gói 0d6ad54
+
+- QA độc lập C2 (không phải tác giả) đã chạy gói từ commit `0d6ad54` (SHA-256 `c24ec3214b2e37cd9e9977575f9bc5e0bf43553b6157610b5385c9c0417acead`).
+- Kết quả: 3 lỗi tài liệu, không có lỗi sản phẩm:
+  1. `kich-ban-demo.md`, dòng 0:40: nhãn "Dữ liệu mô phỏng" không có trên trang Danh mục (chỉ có ở Rủi ro và So sánh chỉ số).
+  2. `huong-dan-su-dung-v2.md`, mục 4.5 và ghi chú mục 4.7: mua trước khi nạp tiền bị từ chối, vì dòng nạp của sao kê có ngày 2026-11-02. Đã thêm thứ tự nạp trước, mua sau, và đổi ví dụ mua còn 100 cổ phần (1.000 cổ phần cần 66.920.230 VND kèm phí).
+  3. `kich-ban-demo.md`, dòng 3:00: tiêu đề đúng là "Kết quả", không phải "Kết quả bộ lọc mã". Cùng lỗi ở `huong-dan-su-dung-v2.md`, mục 4.8, đã sửa.
+- Sửa ở commit này. Không đổi nội dung khác. Sửa theo đối chiếu mã frontend/src/v2 và backend (không chạy lại stack sau khi sửa).
