@@ -19,6 +19,8 @@ Sau đó mở `http://localhost:8765/index.html`.
 
 ## Tài liệu bàn giao
 
+Dùng [hồ sơ T22 sau các PR #68–#90](../t22/README.md) khi đối chiếu ứng dụng hiện tại. Các nguyên mẫu HTML dùng dữ liệu thiết kế ở mốc G-UI0.
+
 | Tệp | Nội dung |
 |---|---|
 | [Hồ sơ bàn giao IMP-01](ho-so-do/01_G-UI0-IMP-01_Nhan_ban_giao.md) | Khảo sát frontend v1 và đầu vào thiết kế G-UI0 |
