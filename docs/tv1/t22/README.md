@@ -33,6 +33,8 @@ Phương án để Leader chọn:
 
 Người quyết: Leader.
 
+Quyết định về vị trí hiển thị câu miễn trừ (thêm vào màn 07, hoặc hiện ở màn 20 cả khi chưa có tóm tắt) phải được Leader ghi thành quyết định riêng, nêu phương án và ngày, trước khi TV1 sửa `frontend/`. Chưa có quyết định đó thì không đổi vị trí câu miễn trừ trong sản phẩm.
+
 ### 2. Ghép giá watchlist khi cùng mã ở hai sàn (W-1, tiềm ẩn)
 
 Trạng thái: chưa xác nhận bằng fixture hai sàn. Chưa chạy.
@@ -63,17 +65,17 @@ Phiếu này chưa gửi. Chỉ gửi nếu Leader chọn cách sửa hợp đ�
 - Phản hồi mong đợi: `WatchlistItem` khai `exchange` (string, sàn của tài sản), khớp phản hồi thực tế. Nếu hợp đồng cố ý bỏ trường này thì ghi rõ và TV1 sẽ lấy sàn từ `Asset`.
 - Căn cứ hợp đồng: `docs/hop-dong/openapi.yaml:8115-8130` (`WatchlistItem` không khai `exchange`). Mẫu cùng kiểu: `openapi.yaml:8239` (`ScreenerItem.exchange`).
 
+## Đã ghi nhận
+
+Hai mục dưới đây đã được ghi nhận, không còn chờ chọn. Hồ sơ mô tả theo trạng thái này.
+
 ### 4. Nhãn chế độ nhập
 
-Chọn một nhãn và sửa cả hai phía:
-
-- SRS UC-V2-02 (`srs-v2.md:19`) và wireframe: “Tất cả hoặc không”.
-- UI (`frontend/src/v2/imports/import-model.ts:147`, `ImportView.tsx:355`): “Tất cả hoặc không gì”.
-
-Người quyết: Leader.
+- Mô tả UI hiện hành ghi nhãn “Tất cả hoặc không gì” (`frontend/src/v2/imports/import-model.ts:147`, `frontend/src/v2/imports/ImportView.tsx:355`).
+- SRS UC-V2-02 (`docs/tv1/t22/srs-v2.md:19`) ghi “Tất cả hoặc không”, lệch một chữ so với nhãn UI.
 
 ### 5. Số dòng mẫu
 
-Nguyên mẫu G-UI0 hiện 20 dòng (`docs/tv1/g-ui0/src/build.py:734, 780`). Ứng dụng hiện 5 dòng (`backend/app/services/imports.py:588`, `frontend/src/v2/imports/ImportView.tsx:61`). Hợp đồng không giới hạn số phần tử (`openapi.yaml:7698`).
-
-Chọn một trong hai: ứng dụng tăng lên 20 dòng, hoặc nguyên mẫu và hồ sơ ghi 5 dòng. Người quyết: Leader.
+- Nguyên mẫu G-UI0 hiện 20 dòng đầu (`docs/tv1/g-ui0/src/build.py:734`, chú thích `:780`).
+- Ứng dụng hiện 5 dòng đầu (`backend/app/services/imports.py:588`, chú thích `frontend/src/v2/imports/ImportView.tsx:61`).
+- Hợp đồng không giới hạn số phần tử (`docs/hop-dong/openapi.yaml:7698`).
