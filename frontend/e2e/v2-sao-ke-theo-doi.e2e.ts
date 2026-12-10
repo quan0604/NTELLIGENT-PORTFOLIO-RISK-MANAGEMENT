@@ -402,11 +402,16 @@ test("C1 · nhập sao kê chế độ tất cả hoặc không gì: có dòng l
   await expect(preview).toBeVisible({ timeout: 20_000 });
   await expect(preview.locator("dl.v2-metrics").getByText("Dòng lỗi").locator("..")).toContainText("5");
 
+  // Đọc tổng sổ: phải HTTP 200 và có trường total kiểu số, nếu không thì so sánh vô nghĩa.
   const ledgerTotal = async (): Promise<number> => {
-    const body = await (await page.request.get(`/api/v1/portfolios/${portfolioId}/transactions`)).json() as { total: number };
-    return body.total;
+    const reply = await page.request.get(`/api/v1/portfolios/${portfolioId}/transactions`);
+    expect(reply.ok(), "đọc sổ giao dịch thành công").toBe(true);
+    const body = await reply.json() as { total?: unknown };
+    expect(typeof body.total, "sổ có trường total kiểu số").toBe("number");
+    return body.total as number;
   };
   const before = await ledgerTotal();
+  expect(before, "danh mục mới chưa có giao dịch").toBe(0);
 
   await page.getByRole("radio", { name: /Tất cả hoặc không gì/ }).check();
   await page.getByRole("button", { name: "Xác nhận ghi", exact: true }).click();
@@ -414,17 +419,20 @@ test("C1 · nhập sao kê chế độ tất cả hoặc không gì: có dòng l
   await expect(outcome).toContainText("Không ghi dòng nào.");
   await expect(outcome.locator("li")).toHaveCount(5);
 
+  // Hai kiểm bất biến chạy TRƯỚC rows_ok: nhãn lịch sử và sổ không đổi.
   const history = page.getByRole("table", { name: "Lịch sử nhập sao kê" });
   await expect(history.locator("tbody tr").first()).toContainText("Ghi thất bại");
+  expect(await ledgerTotal(), "sổ không thêm giao dịch nào khi batch all_or_nothing thất bại").toBe(before);
 
-  // rows_ok là số dòng hợp lệ khi kiểm, không phải số dòng đã ghi: cùng nghĩa với "Dòng hợp lệ" của xem trước
-  // (docs/hop-dong/openapi.yaml, ImportBatch: ví dụ preview rows_ok 25/rows_error 5). Số dòng đã ghi là
-  // created = 0 trong ImportCommitResult (openapi.yaml, mục ImportCommitResult). Căn cứ: docs/tv1/t37/live-run-results-2026-12-10.md.
-  const batches = await (await page.request.get(`/api/v1/portfolios/${portfolioId}/imports`)).json() as {
+  const batchesReply = await page.request.get(`/api/v1/portfolios/${portfolioId}/imports`);
+  expect(batchesReply.ok(), "đọc lịch sử nhập thành công").toBe(true);
+  const batches = await batchesReply.json() as {
     items: { status: string; rows_ok: number; rows_error: number }[];
   };
-  expect(batches.items[0]).toMatchObject({ status: "failed", rows_ok: 25, rows_error: 5 });
-  expect(await ledgerTotal(), "sổ không thêm giao dịch nào khi batch all_or_nothing thất bại").toBe(before);
+  expect(batches.items[0]).toMatchObject({ status: "failed", rows_error: 5 });
+  // rows_ok của lô failed: hợp đồng chưa định nghĩa (chỉ có ví dụ preview, rows_ok 25). Kỳ vọng giữ 0 như cũ
+  // và chờ DO TV2 chốt nghĩa, xem docs/tv1/t37/ban-giao-t37.md mục 11.2. Dùng expect.soft để không che hai kiểm trên.
+  expect.soft(batches.items[0].rows_ok, "rows_ok của lô failed (chờ DO TV2 chốt, mục 11.2)").toBe(0);
 });
 
 test("C1 · xác nhận ghi cùng lô lần hai trả 409 và không nhân đôi giao dịch", async ({ appPage: page }) => {

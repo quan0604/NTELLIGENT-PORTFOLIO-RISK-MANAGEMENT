@@ -14,17 +14,34 @@ const origin = new URL(process.env.IPRM_E2E_BASE_URL ?? "https://localhost:8443"
 let storageState: Awaited<ReturnType<APIRequestContext["storageState"]>>;
 
 /**
- * Tải trang với thử lại khi gặp net::ERR_NETWORK_CHANGED: lỗi tạm khi Wi-Fi đổi trạng thái quanh lúc máy ngủ
- * (docs/tv1/t37/live-run-results-2026-12-10.md, mục I2). Chỉ thử lại thao tác GET điều hướng, chạy lại an toàn.
+ * Tải trang với thử lại khi gặp net::ERR_NETWORK_CHANGED (lỗi tạm khi mạng đổi trạng thái; xem
+ * docs/tv1/t37/ban-giao-t37.md mục 11.3). Chỉ thử lại thao tác GET điều hướng, chạy lại an toàn.
+ * Tổng thời gian chờ thử lại tối đa 40 s, nhưng không vượt timeout của ca trừ phần dự trữ cho các bước còn lại.
+ * Mỗi lần thử lại được ghi vào annotations của ca để báo cáo không che hạ tầng.
  */
+const GOTO_RETRY_DELAYS_MS = [2_000, 4_000, 8_000, 12_000, 14_000]; // tổng 40 s
+const GOTO_RESERVE_MS = 10_000;
+const testStartedAt = new Map<string, number>();
+
 async function gotoStable(page: Page, url: string): Promise<void> {
-  for (let attempt = 1; ; attempt += 1) {
+  const info = test.info();
+  if (!testStartedAt.has(info.testId)) testStartedAt.set(info.testId, Date.now());
+  const started = testStartedAt.get(info.testId)!;
+  for (let attempt = 0; ; attempt += 1) {
     try {
       await page.goto(url);
       return;
     } catch (error) {
-      if (attempt >= 3 || !String(error).includes("net::ERR_NETWORK_CHANGED")) throw error;
-      await page.waitForTimeout(2_000);
+      const message = String(error);
+      const delay = GOTO_RETRY_DELAYS_MS[attempt];
+      const elapsed = Date.now() - started;
+      const fits = delay !== undefined && elapsed + delay <= info.timeout - GOTO_RESERVE_MS;
+      if (!message.includes("net::ERR_NETWORK_CHANGED") || !fits) throw error;
+      info.annotations.push({
+        type: "goto-retry",
+        description: `${url} · lần thử ${attempt + 1} · net::ERR_NETWORK_CHANGED · chờ ${delay} ms`,
+      });
+      await page.waitForTimeout(delay);
     }
   }
 }

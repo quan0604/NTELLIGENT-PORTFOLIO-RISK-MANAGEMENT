@@ -1123,9 +1123,14 @@ test("C1 · tóm tắt AI khi thiếu dữ liệu nêu dữ liệu còn thiếu,
   const renderedSummary = page.locator(".v2-assistant-summary").filter({ visible: true });
   const dataGaps = renderedSummary.getByRole("region", { name: "Dữ liệu còn thiếu" });
   await expect(dataGaps.getByRole("heading", { name: "Dữ liệu còn thiếu" })).toBeVisible();
-  for (const gap of summary.output.data_gaps.slice(0, 3)) {
-    await expect(dataGaps.getByText(gap.text, { exact: true })).toBeVisible();
-  }
+  // Kiểm trên nội dung người dùng nhìn thấy, toàn bộ dòng (không chỉ vài dòng đầu):
+  // (1) hiển thị đúng danh sách API theo thứ tự; (2) không dòng nào lặp; (3) không có mã kỹ thuật như alloc_0_weight.
+  const shown = await dataGaps.locator("li").allTextContents();
+  expect(shown, "hiển thị đúng danh sách khoảng trống của API, theo thứ tự")
+    .toEqual(summary.output.data_gaps.map((gap) => gap.text));
+  expect(new Set(shown).size, "không dòng nào lặp trong khối Dữ liệu còn thiếu").toBe(shown.length);
+  const technical = shown.filter((text) => /\b[a-z]+_[0-9a-z_]+\b/.test(text));
+  expect(technical, "văn bản người dùng không chứa mã kỹ thuật").toEqual([]);
   // Câu miễn trừ xuất hiện trong kết quả vừa tạo và trong tab Tin tức đang ẩn.
   await expect(renderedSummary.getByText(DISCLAIMER, { exact: true })).toBeVisible();
 });
