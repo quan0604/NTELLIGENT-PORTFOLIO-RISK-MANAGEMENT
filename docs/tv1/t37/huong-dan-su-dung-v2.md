@@ -688,7 +688,7 @@ Trợ lý là `stub`: nội dung tạo từ số liệu của chính danh mục 
 
 - Khối hiện dòng "Ngày chốt 2026-10-23 · Kỳ <kỳ>" (kỳ hiển thị theo mã kỳ của danh mục). Khi chưa chọn ngày chốt, khối hiện "Chọn ngày chốt ở trên để tạo tóm tắt."
 - Tóm tắt xuất hiện kèm đoạn miễn trừ, nguyên văn theo kỳ vọng E9: "Nội dung do trợ lý AI tạo từ số liệu của chính danh mục và tin tức tổng hợp, chỉ nhằm mô tả, không phải khuyến nghị hay tư vấn đầu tư. Số liệu có thể là dữ liệu mô phỏng. Hãy kiểm tra lại trước khi ra quyết định."
-- Hai nút **Hữu ích** và **Chưa hữu ích** để phản hồi tóm tắt.
+- Hai nút phản hồi tóm tắt là biểu tượng 👍 và 👎 (không có chữ trên màn hình).
 
 **Tab Tin tức:** bấm tab "Tin tức" để xem tin mô phỏng theo danh mục. Tin hiển thị theo ngày chốt, nên có thể trống với một ngày chốt không có tin (đã kiểm: trống với 2026-10-23). Kịch bản E9 của `demo-flow-v2` nạp tin mẫu về MSA ngày 2026-11-27 (`deploy/qa/e9-news-fixture.sql`).
 

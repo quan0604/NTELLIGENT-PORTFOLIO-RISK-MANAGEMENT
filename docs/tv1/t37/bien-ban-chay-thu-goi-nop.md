@@ -134,5 +134,5 @@ Gói chạy thử ở mục 1 là `98d72a8`, chưa chứa sáu tài liệu này.
 - Sáu tệp (`huong-dan-su-dung-v2.md`, `bien-ban-chay-thu-goi-nop.md`, `so-lieu-bao-ve.md`, `bao-cao-bao-ve.md`, `kich-ban-demo.md`, `slide-bao-ve.pptx`) có trong gói và trùng từng byte với bản trong commit `c728ced`.
 - `slide-bao-ve.pptx` trong gói mở được bằng PowerPoint COM: 14 slide; xuất lại 14 ảnh trùng từng điểm ảnh với bản render từ repo. Đã xem từng ảnh, không tràn hay chồng chữ.
 - Tác giả và người sửa cuối của pptx: "TV1". Quét tệp văn bản và XML của pptx (kể cả ghi chú người trình bày): không có đường dẫn cá nhân, email thật hay bí mật.
-- Commit bổ sung sau `c728ced` chỉ sửa mục 8 của biên bản này. Gói thuộc commit `c728ced`, không thuộc commit bổ sung.
+- Gói thuộc commit `c728ced`. Hai commit sau đó chỉ sửa tài liệu và không nằm trong gói: `2036e46` (mục 8 của biên bản) và commit sửa một dòng ở hướng dẫn mục 4.14 (nút phản hồi AI là biểu tượng). Đóng gói lại từ commit đã merge trước khi dùng làm bản nộp.
 - Chưa chạy: dựng stack từ gói mới, `demo-flow-v2.ps1`, `certutil`, `backup.ps1` theo WSL, diễn tập kịch bản đủ 15 phút (kịch bản ở trạng thái "Chờ diễn tập").
