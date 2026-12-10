@@ -2,7 +2,8 @@
 
 **Phiếu:** G-UI0-IMP-02 và IMP-03 · **Nền:** `4f72a2c3ab6e715a4137b09df22adef56e1d12bb` (`main`)
 **Hợp đồng đối chiếu:** `docs/hop-dong/openapi.yaml` tại nền (dòng trích dẫn bên dưới).
-**Ma trận gốc:** `docs/tv1/v2/ma-tran-truong-ui-api.md` của T22, commit `494c5774270ab42631187c7819d87c5f7f9a35fa` (148 dòng).
+**Dòng trích dẫn:** số dòng trong mục 1 và mục 5 đo theo `openapi.yaml` tại `4f72a2c` (9119 dòng). Tại `542cd1d`, file có 9265 dòng. Bảng ánh xạ sang dòng hiện tại ở mục 1.1.
+**Ma trận gốc:** `docs/tv1/v2/ma-tran-truong-ui-api.md` tại commit `494c5774270ab42631187c7819d87c5f7f9a35fa` (148 dòng). Nay nằm ở `docs/tv1/t22/ma-tran-truong-ui-api.md`.
 
 Tệp này không thay thế ma trận T22. Nó cập nhật sáu mục T22 nêu trong phiếu (MT-06-04, MT-06-09, MT-06-10, MT-09-01, MT-05-07, MT-08-06), chỉ rõ dòng hợp đồng và quy tắc hiển thị mà nguyên mẫu đã áp dụng, và ánh xạ 11 màn của nguyên mẫu sang màn SCR-V2 và dòng ma trận.
 
@@ -31,7 +32,56 @@ Cột **Trạng thái cũ** lấy từ ma trận T22 (`494c577`). Cột **Trạn
 | **MT-06-10** | Sổ thật `POST /api/v1/portfolios/{portfolio_id}/transactions` · lỗi `409 insufficient_cash` · `details[].shortfall`, `details[].currency` | chờ | `ErrorDetailV2.currency` dòng 4785: với `insufficient_cash` là đồng tiền âm; với `insufficient_quantity` là null. `shortfall` dòng 4764: chuỗi dương, đơn vị theo `currency` (USD 2 lẻ, VND 0 lẻ), dòng 4764–4770. `field` luôn là trường đã gửi (dòng 811). `409` còn có `insufficient_quantity` hoặc xung đột idempotency. `422` là lỗi đầu vào như `ambiguous_symbol` hoặc chi tiết `missing_fx`. LĐ-V2-03. | Khi có cả `shortfall` và `currency`: “Thiếu {shortfall} {currency}” gắn vào `field`. Khi thiếu `currency` (ví dụ phản hồi v1): thông báo chung “Số dư tiền mặt không đủ cho lệnh này”, không đoán số tiền. Với `insufficient_quantity`: “Thiếu {shortfall} cổ phần {symbol}”. | Đã đối chiếu mã nguồn `portfolio_v2._violation_error` và `Violation.to_error_detail`. Chờ kiểm runtime T27. Đã đối chiếu IMP-11 (mục 5.7): `details[].field` là `quantity` cho lệnh mua và `amount` cho rút, đổi tiền. Hợp đồng ghi `field` chỉ cho biết ô nhập nào hiện lỗi. TV2 xác nhận hành vi backend. | 04 |
 | **MT-09-01** | `GET /portfolios/{id}/imports` · `ImportBatch.file_name`, `created_at` | chờ | `ImportBatchList.items[]` là `ImportBatch` (dòng 7670–7676). `file_name`: tối đa 120 ký tự, không chứa đường dẫn, server bỏ phần đường dẫn (dòng 7618–7625). `created_at`: bắt buộc, `date-time` (dòng 7626). `committed_at` nullable. `created_by_display` là tên hiển thị, không phải mã người dùng. LĐ-V2-04. | Cột **Tệp** hiện `file_name` (không hiện đường dẫn). Cột **Tạo lúc** chuyển timestamp sang `Asia/Ho_Chi_Minh`, ghi `UTC+07:00`. Ca qua ngày: `2026-10-14T18:30:00Z` → `15/10/2026 01:30 (UTC+07:00)`. `committed_at` null hiện “—” và “Chưa ghi” trong cùng ô (`vn_ts(None)` trong `build.py`). | Đã đối chiếu LĐ-V2-04. Leader xác nhận múi giờ hiển thị trong hồ sơ 48. | 05 |
 | **MT-05-07** | `GET /portfolios/{id}/benchmark` · `BenchmarkAnalytics.alpha`, `alpha_status` | FAIL (QAC-3, QAC-4); IMP-18 sửa về 2 lẻ | `alpha`: chuỗi thập phân hoặc null, là tỷ lệ, không phải phần trăm (dòng 7842). `alpha_status` ∈ `ok`, `undefined`, `insufficient_data`, `missing_prices` (dòng 7883). Ví dụ `alpha: '0.00504000'` (dòng 7924). `status`/`reason` tổng có enum không chứa mọi giá trị đã gặp (F7-11). | Phân biệt ba ca: (a) `alpha` = `"0.00504000"` và `alpha_status = ok` → **0,50%**; (b) `alpha` = `"0.00000000"` và `alpha_status = ok` → **0,00%** (0 là giá trị thật, không “—”); (c) `alpha` = null → **“—”** kèm nhãn theo `alpha_status`. Quy đổi ×100 đúng một lần, làm tròn ROUND_HALF_UP còn 2 chữ số lẻ. Không đọc `status`/`reason` tổng cho alpha. | **đã khớp theo hợp đồng và quy tắc 2 lẻ (IMP-18)**. Leader đã duyệt quy tắc 2 lẻ (hồ sơ 29, xác nhận lại ở hồ sơ 48). TV3 kiểm bằng fixture chuẩn (F7-11) trước verdict. [Fixture xem trước](fixtures/ui-preview-cases.json) có đủ ba ca. | 06 |
-| **MT-08-06** | `POST /portfolios/{id}/imports` (202, xem trước) và `GET /portfolios/{id}/imports` (items) · `ImportBatch.sample` | FAIL (QAC-3): nullable sai | `sample` nằm trong danh sách bắt buộc (dòng 7581), `type: array`, không nullable (dòng 7612–7617). Không có `maxItems`. | `sample = []` → “Không có dòng mẫu” (trạng thái rỗng hợp lệ). `sample` null hoặc thiếu → **lỗi hợp đồng**: màn báo “Phản hồi không đúng hợp đồng”, không hiện như danh sách rỗng. Hiện tối đa 20 dòng đầu và ghi “Hiển thị 20 trên N dòng mẫu”. | **đã khớp theo hợp đồng** (không nullable). [Fixture xem trước](fixtures/ui-preview-cases.json) có `[]`, `null`, thiếu trường và 25 phần tử. TV3 vẫn phụ trách kiểm fixture chuẩn (F7-12). | 05 |
+| **MT-08-06** | `POST /portfolios/{id}/imports` (202, xem trước) và `GET /portfolios/{id}/imports` (items) · `ImportBatch.sample` | FAIL (QAC-3): nullable sai | `sample` nằm trong danh sách bắt buộc (dòng 7581), `type: array`, không nullable (dòng 7612–7617). Không có `maxItems`. | `sample = []` → “Không có dòng mẫu” (trạng thái rỗng hợp lệ). `sample` null hoặc thiếu → **lỗi hợp đồng**: màn báo “Phản hồi không đúng hợp đồng”, không hiện như danh sách rỗng. Nguyên mẫu hiện tối đa 20 dòng đầu và ghi “Hiển thị 20 trên N dòng mẫu” (`src/build.py:734, 780`). **Ứng dụng hiện 5 dòng** (`backend/app/services/imports.py:588`, `frontend/src/v2/imports/ImportView.tsx:61`). Chênh lệch nằm trong [wireframe T22](../t22/wireframe-v2.md#chênh-lệch-wireframe-và-ui-thực-tế) và [việc chờ quyết định](../t22/README.md#việc-chờ-quyết-định). | **đã khớp theo hợp đồng** (không nullable). Số dòng hiển thị là quy tắc của nguyên mẫu, khác ứng dụng (5). [Fixture xem trước](fixtures/ui-preview-cases.json) có `[]`, `null`, thiếu trường và 25 phần tử. TV3 vẫn phụ trách kiểm fixture chuẩn (F7-12). | 05 |
+
+### 1.1 Dòng trích dẫn sau khi hợp đồng đổi
+
+Các số dòng trong mục 1 và mục 5 trỏ vào `openapi.yaml` tại `4f72a2c`. Bảng dưới ánh xạ từng số sang dòng ở `542cd1d` bằng so khớp khối dòng giữa hai phiên bản. Cột “nội dung đổi nhẹ” nghĩa là dòng đã đổi chữ, cần đọc lại trước khi trích. Các số hồ sơ như “hồ sơ 29” không nằm trong bảng.
+
+| Dòng cũ (`4f72a2c`) | Dòng hiện tại (`542cd1d`) | Nội dung tại dòng hiện tại |
+| --- | --- | --- |
+| 609 | 609 | /api/v1/assets: |
+| 811 | 812 | description: "Giao dịch không được ghi vì một trong hai lý do (nội dung đổi nhẹ) |
+| 820 | 821 | insufficient_cash_buy: |
+| 845 | 846 | transaction_id: null |
+| 3839 | 3824 | với lot size 100 trả 201, status: rejected, reject_reason: i (nội dung đổi nhẹ) |
+| 4764 | 4810 | shortfall: |
+| 4770 | 4816 | description: Mã chứng khoán liên quan, dùng cho insufficient (nội dung đổi nhẹ) |
+| 4785 | 4831 | description: 'Với insufficient_cash, đồng tiền bị âm; đơn vị (nội dung đổi nhẹ) |
+| 5093 | 5139 | Asset: |
+| 5125 | 5176 | type: |
+| 5133 | 5184 | TransactionCreate: |
+| 5146 | 5197 | symbol: |
+| 5149 | 5200 | asset_id: |
+| 5150 | 5201 | type: string |
+| 5152 | 5203 | fx_from: |
+| 5158 | 5209 | fx_to: |
+| 5163 | 5214 | description: 'Hợp đồng v2 (LĐ-V2-02): đồng tiền đích của fx_ (nội dung đổi nhẹ) |
+| 5164 | 5215 | quantity: |
+| 5171 | 5222 | description: USD trên một đơn vị, lớn hơn 0, phần nguyên tối (nội dung đổi nhẹ) |
+| 5175 | 5226 | description: 'USD, lớn hơn 0, phần nguyên tối đa 12 chữ số, (nội dung đổi nhẹ) |
+| 5179 | 5230 | description: 'USD, từ 0, phần nguyên tối đa 12 chữ số, tối đ (nội dung đổi nhẹ) |
+| 5190 | 5241 | fx_rate: |
+| 7581 | 7667 | - sample |
+| 7612 | 7698 | sample: |
+| 7617 | 7703 | type: string |
+| 7618 | 7704 | file_name: |
+| 7625 | 7711 | description: 'Hợp đồng v2 (LĐ-V2-04): mã mẫu nhập đã dùng, k (nội dung đổi nhẹ) |
+| 7626 | 7712 | created_at: |
+| 7670 | 7756 | - items |
+| 7676 | 7762 | $ref: '#/components/schemas/ImportBatch' |
+| 7842 | 7931 | alpha: |
+| 7883 | 7972 | alpha_status: |
+| 7924 | 8058 | alpha: '0.00504000' |
+| 8420 | 8559 | enum: |
+| 8454 | 8593 | reject_reason: invalid_lot_size; quantity giữ nguyên. Các lỗ (nội dung đổi nhẹ) |
+| 8456 | 8595 | fill_session: |
+| 8610 | 8756 | file_size: |
+| 8618 | 8764 | - string |
+| 8967 | 9113 | ImportCommitRequest: |
+| 8979 | 9125 | AssistantSettings: |
+
+Khoảng dòng trong mục 1 đổi theo hai đầu mút trong bảng. Ví dụ `5093–5125` nay là `5139–5176`, `7612–7617` nay là `7698–7703`.
 
 **Ghi chú về trạng thái.** Trạng thái ghi kết quả đối chiếu tài liệu và mã nguồn ở SHA nền. Nguyên mẫu dùng dữ liệu mô phỏng. Tại nền, `transactions.py` chọn nhánh v2 theo trường hoặc loại giao dịch, `transaction_v2.py` khai báo `asset_id` và `fx_exchange`, `portfolio_v2.py` trả HTTP 409 cho lỗi số dư và giữ `currency` từ chi tiết nghiệp vụ. Kiểm tương đương luồng v1 thuộc G-UI1. T27/G-UI2 kiểm tích hợp giao dịch v2 qua API thật.
 
@@ -58,7 +108,7 @@ Cột **Trạng thái cũ** lấy từ ma trận T22 (`494c577`). Cột **Trạn
 - **Giá trị không xác định:** “—” kèm lý do. **0 là giá trị thật**, hiện `0` hoặc `0,00` kèm đơn vị.
 - **as_of:** mọi số phân tích và bảng giá ghi ngày chốt. Thiếu thì ghi “chưa có ngày chốt”.
 - **Nhãn mô phỏng:** theo `is_simulated` trong dữ liệu API, không theo chế độ build (bài học F4).
-- **Trợ lý AI:** chỉ có luồng tóm tắt theo mẫu. Câu miễn trừ hiển thị nguyên văn từ `04` mục 3.5 ở SCR-V2-07, 19, 20, 21.
+- **Trợ lý AI:** chỉ có luồng tóm tắt theo mẫu. Câu miễn trừ hiển thị nguyên văn từ `04` mục 3.5 ở SCR-V2-07, 19, 20, 21. Phạm vi này mâu thuẫn với SRS UC-V2-08 và đang chờ Leader quyết định (xem [việc chờ quyết định](../t22/README.md#việc-chờ-quyết-định), mục 1).
 - **Giao dịch giấy:** luôn có nhãn “Mô phỏng”, tách khỏi danh mục thật.
 
 ## 4. Điểm cần xác minh tiếp theo
