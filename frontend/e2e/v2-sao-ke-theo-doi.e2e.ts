@@ -414,7 +414,15 @@ test("C1 · nhập sao kê chế độ tất cả hoặc không gì: có dòng l
   expect(before, "danh mục mới chưa có giao dịch").toBe(0);
 
   await page.getByRole("radio", { name: /Tất cả hoặc không gì/ }).check();
+  const commitReply = page.waitForResponse((response) =>
+    new URL(response.url()).pathname.endsWith("/commit") && response.request().method() === "POST",
+  );
   await page.getByRole("button", { name: "Xác nhận ghi", exact: true }).click();
+  const commitBody = await (await commitReply).json() as { created?: unknown };
+  // Hợp đồng ImportCommitResult (docs/hop-dong/openapi.yaml:7793-7812): lô failed không ghi dòng nào, nên created = 0.
+  if (commitBody.created !== undefined) {
+    expect(commitBody.created, "lô all_or_nothing thất bại không ghi dòng nào: created = 0").toBe(0);
+  }
   const outcome = page.locator('[aria-label="Kết quả ghi"]');
   await expect(outcome).toContainText("Không ghi dòng nào.");
   await expect(outcome.locator("li")).toHaveCount(5);
@@ -430,9 +438,9 @@ test("C1 · nhập sao kê chế độ tất cả hoặc không gì: có dòng l
     items: { status: string; rows_ok: number; rows_error: number }[];
   };
   expect(batches.items[0]).toMatchObject({ status: "failed", rows_error: 5 });
-  // rows_ok của lô failed: hợp đồng chưa định nghĩa (chỉ có ví dụ preview, rows_ok 25). Kỳ vọng giữ 0 như cũ
-  // và chờ DO TV2 chốt nghĩa, xem docs/tv1/t37/ban-giao-t37.md mục 11.2. Dùng expect.soft để không che hai kiểm trên.
-  expect.soft(batches.items[0].rows_ok, "rows_ok của lô failed (chờ DO TV2 chốt, mục 11.2)").toBe(0);
+  // rows_ok là số dòng hợp lệ theo lần kiểm gần nhất, không phải số dòng đã ghi (docs/hop-dong/openapi.yaml:7687-7692).
+  // Lô failed vẫn có 25 dòng hợp lệ; ví dụ hợp đồng rows_ok: 25 ở openapi.yaml:7740.
+  expect(batches.items[0].rows_ok, "rows_ok của lô failed là số dòng hợp lệ theo lần kiểm (hợp đồng openapi.yaml:7687)").toBe(25);
 });
 
 test("C1 · xác nhận ghi cùng lô lần hai trả 409 và không nhân đôi giao dịch", async ({ appPage: page }) => {

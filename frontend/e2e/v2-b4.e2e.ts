@@ -1123,6 +1123,7 @@ test("C1 · tóm tắt AI khi thiếu dữ liệu nêu dữ liệu còn thiếu,
   const renderedSummary = page.locator(".v2-assistant-summary").filter({ visible: true });
   const dataGaps = renderedSummary.getByRole("region", { name: "Dữ liệu còn thiếu" });
   await expect(dataGaps.getByRole("heading", { name: "Dữ liệu còn thiếu" })).toBeVisible();
+  // Hợp đồng data_gaps (docs/hop-dong/openapi.yaml:9219-9221): mỗi nội dung xuất hiện một lần, không chứa mã fact nội bộ.
   // Kiểm trên nội dung người dùng nhìn thấy, toàn bộ dòng (không chỉ vài dòng đầu):
   // (1) hiển thị đúng danh sách API theo thứ tự; (2) không dòng nào lặp; (3) không có mã kỹ thuật như alloc_0_weight.
   // Chờ đủ số dòng render trước khi đọc, tránh đọc khi danh sách còn đang hiển thị dở.

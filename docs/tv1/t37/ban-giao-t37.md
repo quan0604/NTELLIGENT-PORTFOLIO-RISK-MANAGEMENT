@@ -117,6 +117,7 @@ Trạng thái: **đã có kết quả live trên `da521b3`** (ngày chạy 2026-
 
 ### 11.1 Phiếu DO TV2 · C1-14 · khoảng trống trùng và mã kỹ thuật trong tóm tắt AI
 
+- **Trạng thái: ĐÃ ĐÓNG** bởi PR #93 (`c82d72bb469d3db498af972594cb6202d09ff743`, commit `e5fe1e6`): `data_gaps` khử trùng khi ghép, và nhãn `alloc_*_weight` không còn mã kỹ thuật. Hợp đồng `data_gaps` (`docs/hop-dong/openapi.yaml:9219-9221`) nêu rõ mỗi nội dung một lần, không chứa mã fact nội bộ. Xác nhận live nằm ở lượt kiểm ứng viên, ghi ở hồ sơ QA.
 - **Loại:** lỗi backend. TV1 không sửa `backend/**`.
 - **SHA:** mã backend tại `412c0b1` (không đổi so với `59c45b9`).
 - **Endpoint:** `POST /api/v1/portfolios/{id}/assistant/summary`.
@@ -144,13 +145,14 @@ Trạng thái: **đã có kết quả live trên `da521b3`** (ngày chạy 2026-
 
 ### 11.2 Phiếu DO TV2 · FX-4 · chốt nghĩa `rows_ok` của lô `failed`
 
+- **Trạng thái: ĐÃ ĐÓNG** bởi PR #93 (`c82d72bb469d3db498af972594cb6202d09ff743`), **quyết định (a)**: `rows_ok` là số dòng hợp lệ theo lần kiểm gần nhất, không phải số dòng đã ghi. Lô `failed` giữ `rows_ok` 25 (`docs/hop-dong/openapi.yaml:7687-7692`, ví dụ `rows_ok: 25` ở dòng 7740). Phần đếm lại nằm ở `backend/app/services/imports.py:773-776` (`rows_ok = len(validation.accepted) + existing`, khi `all_or_nothing` thất bại). Ca `v2-sao-ke-theo-doi` đổi kỳ vọng thành `rows_ok` 25 bằng `expect` thường, và kiểm `created` = 0 trong phản hồi commit.
 - **Loại:** câu hỏi về hợp đồng. Chưa kết luận lỗi backend.
 - **SHA:** mã backend tại `412c0b1`. Kết quả live tại `59c45b9` (lượt 1 và lượt 3).
 - **Endpoint:** `GET /api/v1/portfolios/{id}/imports` (mục `items`), sau `POST /api/v1/portfolios/{id}/imports/{batch_id}/commit` với `mode: all_or_nothing`.
 - **Request đã che:** tệp `fx4_import.csv` (30 dòng, 25 hợp lệ, 5 lỗi). Thân commit `{"mode":"all_or_nothing"}`. Cookie, CSRF và `Idempotency-Key` đã che.
 - **Phản hồi thực tế:** commit trả 200 với `status: failed`, `created: 0`, 5 lỗi. Lịch sử: `{"status":"failed","rows_total":30,"rows_ok":25,"rows_error":5}`. Sổ không thêm giao dịch.
 - **Đo live trên `da521b3` (2026-12-10, ba lượt):** lô `all_or_nothing` thất bại có `status: failed`, `rows_total: 30`, `rows_ok: 25`, `rows_error: 5`, và nhãn "Ghi thất bại" hiện đúng. Sổ giao dịch trước và sau batch đều bằng 0 (hai kiểm bằng nhau đều PASS). Ca `v2-sao-ke-theo-doi` đỏ đúng ở kỳ vọng mềm `rows_ok` 0 (nhận 25), và chỉ kỳ vọng này đỏ. Kiểm hai bất biến chạy trước và đều PASS.
-- **Phản hồi mong đợi (TV1 đang giữ):** `rows_ok` là 0.
+- **Phản hồi mong đợi (đã chốt theo hợp đồng, quyết định (a)):** `rows_ok` là 25 (số dòng hợp lệ theo lần kiểm gần nhất).
 - **Căn cứ:**
   - Hợp đồng **không định nghĩa** `rows_ok` cho lô `failed`. `openapi.yaml:7687-7689` (`ImportBatch.rows_ok`) không có mô tả. Số 25 chỉ xuất hiện trong ví dụ có `status: preview` (`openapi.yaml:7737-7738`).
   - `ImportCommitResult` (`openapi.yaml:7790-7829`) không có `rows_ok`. Số dòng đã ghi là `created`.
@@ -158,7 +160,7 @@ Trạng thái: **đã có kết quả live trên `da521b3`** (ngày chạy 2026-
   - Code: `backend/app/services/imports.py:681` đặt `rows_ok` ở preview. Nhánh `all_or_nothing` thất bại (`:770-775`) trả về trước khi ghi nên giữ 25. Nhánh thành công (`:789`) đặt `rows_ok = created + existing` cho cả hai chế độ.
 - **Câu hỏi cho DO TV2:** `rows_ok` của lô `failed` là (a) số dòng hợp lệ khi kiểm (25) hay (b) số dòng đã ghi (0)? Cần ghi vào `openapi.yaml` (`ImportBatch`). Đồng thời: lô `failed` đang hiện "Hợp lệ 25" (`frontend/src/v2/imports/ImportView.tsx:436`) cùng nhãn "Ghi thất bại". PO/DO cần xác nhận cách hiển thị này.
 - **Sau khi có quyết định:** nếu (a), đổi kỳ vọng sang 25 và dẫn dòng hợp đồng mới. Nếu (b), backend đặt lại `rows_ok` khi `failed` (`imports.py:770`), và test giữ 0.
-- **Trạng thái test hiện tại:** ca giữ `rows_ok` 0 ở `expect.soft`, sau hai kiểm bất biến (nhãn "Ghi thất bại" và sổ không đổi), để hai kiểm này luôn chạy.
+- **Trạng thái test hiện tại:** ca kỳ vọng `rows_ok` 25 bằng `expect` thường (bỏ `expect.soft`), sau hai kiểm bất biến (nhãn "Ghi thất bại" và sổ không đổi), để hai kiểm này luôn chạy.
 
 ### 11.3 I1 và I2: khớp thời gian với các khoảng ngủ, nguyên nhân chưa tái hiện
 
