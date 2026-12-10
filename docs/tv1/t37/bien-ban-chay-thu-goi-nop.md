@@ -118,3 +118,21 @@ Thêm ghi chú "Đã kiểm 2026-12-10" và số đo ở các mục 1, 2.1, 2.5,
 ĐẠT: đa số mục 1–2, 3.1–3.2, 4.1–4.16 (chi tiết ở mục 3). SAI tài liệu đã sửa: WSL docker, tỷ giá, D2, nhãn "Phí dự kiến", bộ lọc ngày chốt, quota, nhãn nút phản hồi, khóa đăng nhập. CHƯA CHẠY: certutil, demo-flow-v2, E5, E8, bảng xếp hạng (nếu chưa xong), các sự cố cố ý.
 
 Stack đã `down -v` (project `iprm-c2-goi`), không đụng project khác.
+
+## 8. Gói kiểm mức file sau khi rà hồ sơ T37 (không Docker)
+
+Gói chạy thử ở mục 1 là `98d72a8`, chưa chứa sáu tài liệu này. Gói mới dưới đây dùng để kiểm tệp, chưa chạy lại stack.
+
+| Mục | Giá trị |
+|---|---|
+| Commit tài liệu (nhánh `tv1/t37-ho-so`) | `c728cede6285a61b9b7032be396949b6fc7533df` (tree `c1b2404cae138f66a1f537df99b85dbf354a0b5f`) |
+| Tạo gói | `deploy/make-package.ps1 -OutDir C:\iprm-c2-ban-nop-moi -Ref c728cede6285a61b9b7032be396949b6fc7533df` |
+| Tên tệp | `iprm-submission-c728ced.zip`, 15 108 246 byte, 1137 tệp |
+| SHA-256 gói | `e443612d068051168e5267e68d1819226ac6515fab37f8fda121ca2a2b99adbd` (khớp `Get-FileHash` và dòng đầu `SHA256SUMS`) |
+| Giải nén | `C:\iprm-c2-goi-moi\iprm-submission-c728ced\` |
+
+- Sáu tệp (`huong-dan-su-dung-v2.md`, `bien-ban-chay-thu-goi-nop.md`, `so-lieu-bao-ve.md`, `bao-cao-bao-ve.md`, `kich-ban-demo.md`, `slide-bao-ve.pptx`) có trong gói và trùng từng byte với bản trong commit `c728ced`.
+- `slide-bao-ve.pptx` trong gói mở được bằng PowerPoint COM: 14 slide; xuất lại 14 ảnh trùng từng điểm ảnh với bản render từ repo. Đã xem từng ảnh, không tràn hay chồng chữ.
+- Tác giả và người sửa cuối của pptx: "TV1". Quét tệp văn bản và XML của pptx (kể cả ghi chú người trình bày): không có đường dẫn cá nhân, email thật hay bí mật.
+- Commit bổ sung sau `c728ced` chỉ sửa mục 8 của biên bản này. Gói thuộc commit `c728ced`, không thuộc commit bổ sung.
+- Chưa chạy: dựng stack từ gói mới, `demo-flow-v2.ps1`, `certutil`, `backup.ps1` theo WSL, diễn tập kịch bản đủ 15 phút (kịch bản ở trạng thái "Chờ diễn tập").
