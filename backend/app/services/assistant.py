@@ -300,7 +300,11 @@ def build_pack(db: Session, portfolio: Portfolio, as_of: date, period: str | Non
             entry["label"] = label
         if value is None:
             entry["reason"] = reason or "value_unavailable"
-            pack.data_gaps.append(gap or f"Chưa có số liệu {_LABELS.get(fid, fid)} tại ngày chốt.")
+            # Tỷ trọng từng mã dùng chung một câu, không nêu tên mã: data_gaps đi vào payload nhà cung cấp thật.
+            label_text = "tỷ trọng từng mã" if fid.startswith("alloc_") else _LABELS.get(fid, fid)
+            message = gap or f"Chưa có số liệu {label_text} tại ngày chốt."
+            if message not in pack.data_gaps:
+                pack.data_gaps.append(message)
         pack.facts.append(entry)
 
     for fid in ("nav", "positions_value", "realized_pnl", "unrealized_pnl"):
@@ -479,7 +483,9 @@ def summarize(
         {"text": ai_guard.format_vi_numbers(item["text"], values), "fact_ids": item["fact_ids"]}
         for item in report.kept
     ]
-    gaps = [{"text": gap} for gap in pack.data_gaps] + report.gaps_kept
+    # Mỗi khoảng trống hiện một lần: model (và stub) thường nhắc lại khoảng trống backend đã ghi.
+    unique_gaps = dict.fromkeys([*pack.data_gaps, *(item["text"] for item in report.gaps_kept)])
+    gaps = [{"text": gap} for gap in unique_gaps]
     # Khoảng trống của model bị loại (G1/G2/G3) cũng là nội dung đã bị lọc, nên trạng thái lưu phải là filtered.
     gaps_dropped = len(parsed.data_gaps) > len(report.gaps_kept)
     filtered = (

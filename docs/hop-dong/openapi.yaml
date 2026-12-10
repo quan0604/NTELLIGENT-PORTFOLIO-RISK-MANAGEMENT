@@ -7687,6 +7687,9 @@ components:
         rows_ok:
           type: integer
           minimum: 0
+          description: 'Số dòng hợp lệ theo lần kiểm gần nhất (xem trước hoặc ghi), gồm dòng đã có sẵn trong sổ. Không phải
+            số dòng đã ghi: khi `status` là `failed` thì không dòng nào được ghi dù `rows_ok` lớn hơn 0. Số dòng vừa ghi xem
+            `created` trong phản hồi của thao tác ghi.'
         rows_error:
           type: integer
           minimum: 0
@@ -9214,6 +9217,7 @@ components:
                 $ref: '#/components/schemas/Date'
         data_gaps:
           type: array
+          description: Khoảng trống dữ liệu, mỗi nội dung xuất hiện một lần, không chứa mã fact nội bộ.
           items:
             type: object
             required:

@@ -770,6 +770,9 @@ def commit_batch(
     if mode == "all_or_nothing" and errors:
         batch.status = "failed"
         batch.errors = [item.as_dict() for item in errors]
+        # rows_ok là số dòng hợp lệ theo lần kiểm gần nhất (không phải số dòng đã ghi). Phải đếm lại cùng rows_error:
+        # sổ đổi sau khi xem trước làm thêm dòng lỗi, giữ rows_ok cũ sẽ vi phạm rows_ok + rows_error <= rows_total.
+        batch.rows_ok = len(validation.accepted) + existing
         batch.rows_error = len(errors)
         db.commit()
         return _commit_result(batch, created=0, existing=existing, errors=errors, reimport_new=0, cash=validation.cash_base, base=locked.base_currency)
