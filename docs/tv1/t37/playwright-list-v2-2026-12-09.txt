@@ -1,0 +1,64 @@
+Listing tests:
+  v2-b3-bell-mock.e2e.ts:4:1 › B3 chuông · tải, rỗng, lỗi, bàn phím và đánh dấu đã đọc
+  v2-b3-fx6.e2e.ts:118:1 › FX-6 · ba tài khoản, khớp lệnh bằng worker thật và đối chiếu đáp án
+  v2-b3-fx7.e2e.ts:107:1 › FX-7 · worker lịch sử khớp đáp án, lịch sử quy tắc và chuông qua API thật
+  v2-b3-fx7.e2e.ts:202:1 › FX-7 · endpoint admin, đánh dấu đã đọc và đổi tài khoản A→B với phản hồi tới muộn
+  v2-b3-paper.e2e.ts:6:1 › B3 · tạo nhóm, tham gia và giữ nguyên lệnh sai lô trên API thật
+  v2-b4-ai-toggle.e2e.ts:152:1 › B4 FX-8 · A bật/tắt trợ lý AI qua tải lại; B đăng nhập thấy đúng trạng thái của B
+  v2-b4-ai-toggle.e2e.ts:197:1 › B4 FX-8 · GET /profile giữ công tắc sau reload và đổi tài khoản
+  v2-b4.e2e.ts:282:1 › FX-3 · báo cáo tháng đủ dữ liệu PDF/XLSX đối chiếu API và SHA qua UI
+  v2-b4.e2e.ts:443:1 › FX-3 · báo cáo tháng PDF/XLSX nhận job, hoàn tất và SHA khớp tệp tải qua UI
+  v2-b4.e2e.ts:569:1 › FX-8 · mặc định tắt, lưu bật qua Hồ sơ, tóm tắt có dữ kiện, feedback và tin mô phỏng
+  v2-b4.e2e.ts:810:1 › B4 đổi danh mục · phản hồi Tin tức đến muộn của danh mục cũ không ghi đè
+  v2-b4.e2e.ts:855:1 › B4 đổi phiên · phản hồi GET tài khoản cũ không ghi đè trạng thái tài khoản mới
+  v2-b4.e2e.ts:971:1 › B4 lỗi báo cáo · 422 gắn trường, 429 khóa nút theo Retry-After
+  v2-b4.e2e.ts:1008:1 › B4 poll · queued → running → done và failed qua phản hồi kiểm soát
+  v2-b4.e2e.ts:1057:1 › B4 trợ lý lỗi · tóm tắt xử lý 429, 503 và 422 từ phản hồi kiểm soát
+  v2-b4.e2e.ts:1094:1 › C1 · báo cáo thuộc tài khoản khác trả 404 cho cả danh sách và tệp
+  v2-b4.e2e.ts:1122:1 › C1 · tóm tắt AI khi thiếu dữ liệu nêu dữ liệu còn thiếu, giữ câu miễn trừ
+  v2-b4.e2e.ts:1157:1 › C1 · tin tức từ chối days ngoài 1..30 và tab vẫn tải được với days hợp lệ
+  v2-c1-alerts-access.e2e.ts:37:1 › C1 · ngưỡng cảnh báo không phải số bị 422, không tạo quy tắc
+  v2-c1-alerts-access.e2e.ts:58:1 › C1 · người dùng thường không đặt được quy tắc sync_failed và không gọi được admin
+  v2-c1-alerts-access.e2e.ts:86:1 › C1 · tắt rồi bật lại quy tắc giữ đúng một quy tắc và trạng thái cuối
+  v2-c1-alerts-access.e2e.ts:116:1 › C1 · chưa đăng nhập không đọc được thông báo/quy tắc và không thấy điều hướng
+  v2-c1-paper-access.e2e.ts:46:1 › C1 · lệnh giấy số lượng không hợp lệ bị 422, không thêm lệnh
+  v2-c1-paper-access.e2e.ts:79:1 › C1 · người ngoài nhóm đọc/đặt lệnh trên danh mục giấy nhận 404
+  v2-da-tien-te-fx.e2e.ts:125:1 › B1/FX-1 · mua bán VND qua form khớp phí, thuế, tiền mặt, giá vốn, lãi và NAV
+  v2-da-tien-te-fx.e2e.ts:170:1 › B1/FX-2 · ghi stock_dividend qua form, đúng asset_id/sàn và nắm giữ sau ghi
+  v2-da-tien-te-fx.e2e.ts:231:1 › B1/FX-3 · đổi ngoại tệ, số dư từng đồng tiền, NAV/lãi và missing_fx
+  v2-da-tien-te-fx.e2e.ts:284:1 › B1 · cùng symbol hai sàn gửi đúng asset_id và lịch sử phân biệt sàn
+  v2-da-tien-te-fx.e2e.ts:337:1 › C1 · danh mục tên trống bị chặn tại form, không gửi yêu cầu tạo
+  v2-da-tien-te-fx.e2e.ts:365:1 › C1 · đổi ngoại tệ với tỷ giá không phải số bị 422, sổ không thêm dòng
+  v2-da-tien-te.e2e.ts:50:1 › B1 · tạo danh mục VND, ghi nạp và đổi ngoại tệ qua form v2
+  v2-da-tien-te.e2e.ts:104:1 › B1 · form chọn sàn trước, lọc mã và hiện phí dự kiến theo biểu phí
+  v2-da-tien-te.e2e.ts:141:1 › B1 · danh mục đa tiền seed hiện tiền theo đồng tiền, lãi giá/lãi tỷ giá và phân bổ Sàn/Tiền tệ
+  v2-danh-muc-giu-lua-chon.e2e.ts:65:5 › giữ T17 qua Khung và trạng thái → Danh mục (desktop, light)
+  v2-danh-muc-giu-lua-chon.e2e.ts:65:5 › giữ T17 qua Khung và trạng thái → Danh mục (mobile-390, light)
+  v2-danh-muc-giu-lua-chon.e2e.ts:65:5 › giữ T17 qua Khung và trạng thái → Danh mục (desktop, dark)
+  v2-danh-muc-giu-lua-chon.e2e.ts:65:5 › giữ T17 qua Khung và trạng thái → Danh mục (mobile-390, dark)
+  v2-danh-muc-giu-lua-chon.e2e.ts:130:1 › T10 · Hiệu suất Danh mục v2 hiện thiếu giá của phiên mua với TWR —
+  v2-giao-dich-l4.e2e.ts:136:1 › T17-13a/d/e · nạp, mua, đối chiếu Danh mục, bán và tải lại sổ
+  v2-giao-dich-l4.e2e.ts:168:1 › T07(a) · mất phản hồi sau khi API ghi và gửi lại cùng yêu cầu
+  v2-giao-dich-l4.e2e.ts:227:1 › T07(b) · danh mục trống, lỗi form và mua ngoài phiên
+  v2-giao-dich-l4.e2e.ts:255:1 › bổ sung L4 · rút tiền, 409 thiếu số dư, phân trang và đổi danh mục
+  v2-rui-ro-l5.e2e.ts:110:1 › T13 · mở Rủi ro từ chi tiết danh mục và đối chiếu getRisk
+  v2-rui-ro-l5.e2e.ts:137:1 › T13 · mở Rủi ro từ Danh mục giữ kỳ đang xem và đối chiếu cùng kỳ, as_of
+  v2-rui-ro-l5.e2e.ts:158:1 › T13 · chỉ số đủ 20 lợi suất khớp getRisk
+  v2-rui-ro-l5.e2e.ts:176:1 › T13 · lịch sử ngắn hiện — kèm lý do và khớp getRisk
+  v2-rui-ro-l5.e2e.ts:192:1 › T13 · thiếu giá hiện — kèm cặp mã/phiên và khớp getRisk
+  v2-rui-ro-l5.e2e.ts:215:1 › T13 · NAV bằng 0 hiện bảng rỗng và lý do
+  v2-rui-ro-l5.e2e.ts:230:1 › T13 · 21 mã, heatmap 20 mã và ngành Chưa phân loại
+  v2-rui-ro-l5.e2e.ts:256:1 › T13 · lỗi 404 khi mở danh mục không tồn tại
+  v2-sao-ke-theo-doi.e2e.ts:128:1 › FX-4 · nhập fx4_import.csv qua form, xem trước 25/5, ghi valid_only và nhập lại 0 dòng
+  v2-sao-ke-theo-doi.e2e.ts:203:1 › FX-4 · danh mục giấy báo 403 forbidden khi xác nhận ghi
+  v2-sao-ke-theo-doi.e2e.ts:222:1 › theo dõi · tạo, đổi tên, thêm/bỏ mã, giá có as_of, xóa danh sách
+  v2-sao-ke-theo-doi.e2e.ts:266:1 › bộ lọc · lọc kết hợp đúng tham số và phân trang
+  v2-sao-ke-theo-doi.e2e.ts:310:1 › FX-5 · beta 1,20; ca phẳng và dưới 20 cặp hiện đúng lý do
+  v2-sao-ke-theo-doi.e2e.ts:393:1 › C1 · nhập sao kê chế độ tất cả hoặc không gì: có dòng lỗi thì ghi 0 dòng
+  v2-sao-ke-theo-doi.e2e.ts:422:1 › C1 · xác nhận ghi cùng lô lần hai trả 409 và không nhân đôi giao dịch
+  v2-sao-ke-theo-doi.e2e.ts:452:1 › C1 · theo dõi: thêm cùng mã lần hai không nhân bản, đổi tên rỗng bị khóa
+  v2-sao-ke-theo-doi.e2e.ts:474:1 › C1 · so sánh chỉ số trước khi đủ 20 cặp hiện lý do, không bịa số
+  v2-truy-cap-l6.e2e.ts:52:1 › T17-13b/d/e · quản trị viên xem đủ vùng quản trị qua HTTPS và tải lại (v2)
+  v2-truy-cap-l6.e2e.ts:88:1 › T17-13c · người dùng thường mở thẳng quản trị, đăng xuất rồi tải lại (v2)
+  v2-truy-cap-l6.e2e.ts:129:1 › F4 · A chọn ?p=X, đăng xuất; B đăng nhập về mặc định và không chạm X
+Total: 62 tests in 15 files
