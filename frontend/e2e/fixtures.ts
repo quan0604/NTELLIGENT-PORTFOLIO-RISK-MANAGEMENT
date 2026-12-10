@@ -13,8 +13,7 @@ export const seed = {
   demoAsOf: "2026-10-15",
   sellDate: "2026-10-16",
   latestSeedDate: "2026-10-19",
-  // Phiên giá mới nhất trong toàn kho (mã MS* có giá đến 23/10). Ngày chốt mặc định của API lấy theo kho,
-  // không theo danh mục, nên Dashboard dùng 23/10. Đã xác minh bằng SQL price_history và phản hồi valuation.
+  // Phiên giá mới nhất được seed là 23/10/2026. API kẹp ngày mặc định vào hôm nay theo giờ New York.
   latestPricedSession: "2026-10-23",
   unpricedSession: "2026-10-12",
   nonTradingDay: "2026-10-17",
@@ -26,6 +25,18 @@ export const seed = {
   sellPrice: "120.00",
   sellFee: "1.00",
 };
+
+/** Ngày hiện tại theo New York, cùng múi giờ giới hạn `as_of` mặc định của API. */
+export function newYorkToday(now = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  const value = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${value("year")}-${value("month")}-${value("day")}`;
+}
 
 export const test = base.extend<{ investor: Page }>({
   investor: async ({ page }, use) => {

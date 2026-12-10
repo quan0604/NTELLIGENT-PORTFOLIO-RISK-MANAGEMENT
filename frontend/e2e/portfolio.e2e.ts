@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import type { Holdings, Transaction, TransactionList } from "../src/api/types";
 import type { Allocation, Performance, Valuation } from "../src/features/dashboard/dashboard-data";
 import {
-  apiResponse, attachSafeScreenshot, captureCase, createPortfolio, createUsdPortfolio, fillTrade, json, saveTrade, seed, test,
+  apiResponse, attachSafeScreenshot, captureCase, createPortfolio, createUsdPortfolio, fillTrade, json, newYorkToday, saveTrade, seed, test,
   trackBrowserErrors,
 } from "./fixtures";
 
@@ -51,6 +51,7 @@ test("T17-13a/d/e · tạo danh mục, nạp, mua, Dashboard rồi bán", async 
   await expect(page.getByText("Số liệu mẫu không lấy từ sổ giao dịch của danh mục này."),
     "Dashboard phải lấy số liệu từ API của danh mục đang kiểm").toHaveCount(0);
   const valuation = await json<Valuation>(await valuationReply);
+  expect(valuation.as_of <= newYorkToday(), "ngày chốt mặc định không vượt hôm nay theo giờ New York").toBe(true);
   expect(valuation).toMatchObject({ as_of: seed.latestPricedSession, cash: "498.00", nav: "1018.00" });
 
   const performanceReply = apiResponse(page, `${path}/performance`, "GET", {
@@ -211,7 +212,9 @@ test("T10 · Dashboard hiển thị vị thế có phiên thiếu giá", async (
   const valuationReply = apiResponse(page, `${path}/valuation`);
   await page.getByRole("button", { name: "Xem Dashboard" }).click();
   const valuation = await json<Valuation>(await valuationReply);
-  expect(valuation.as_of, "ngày chốt mặc định là phiên giá mới nhất trong kho").toBe(seed.latestPricedSession);
+  expect(valuation.as_of <= newYorkToday(), "ngày chốt mặc định không vượt hôm nay theo giờ New York").toBe(true);
+  expect(valuation.as_of <= seed.latestPricedSession, "dữ liệu fixture mới nhất không vượt ngày chốt mặc định").toBe(true);
+  expect(valuation.as_of, "fixture này có phiên XNYS seed ngày 23/10/2026").toBe(seed.latestPricedSession);
   await expect(page.getByRole("group", { name: "Kỳ hiệu suất" })).toBeVisible();
   await expect(page.getByText("Số liệu mẫu không lấy từ sổ giao dịch của danh mục này."),
     "Dashboard phải lấy số liệu từ API của danh mục đang kiểm").toHaveCount(0);
