@@ -157,8 +157,21 @@ p {
   padding-left: 32px;
 }
 
+/* min-width: 0 cho phép ô chọn co lại thay vì bị đẩy tràn khỏi thanh trên; nút trên thanh không xuống dòng. */
 .v2-topbar > .v2-select {
   margin-left: auto;
+  min-width: 0;
+}
+
+.v2-topbar > .v2-brand,
+.v2-topbar > .v2-menu,
+.v2-topbar > .v2-button,
+.v2-topbar > .v2-icon-button {
+  flex-shrink: 0;
+}
+
+.v2-topbar > .v2-button {
+  white-space: nowrap;
 }
 
 /* Ô nhập và nút */
@@ -238,6 +251,11 @@ p {
   background: var(--surface);
   border: var(--border-w) solid var(--line);
   border-radius: var(--radius);
+}
+
+/* display: grid ở trên ghi đè thuộc tính hidden của trình duyệt, nên phải khai báo lại để panel đóng được. */
+.v2-menu-panel[hidden] {
+  display: none;
 }
 
 .v2-radio {
@@ -582,6 +600,21 @@ p {
 
   .v2-topbar > .v2-select {
     max-width: 150px;
+  }
+
+  .v2-topbar > .v2-button {
+    padding-inline: var(--space-3);
+  }
+
+  /* Hộp thông báo và chọn chủ đề mở thành khối rộng dưới thanh trên, không tràn ra mép màn hình. */
+  .v2-topbar .v2-menu-panel {
+    position: fixed;
+    top: calc(56px + var(--space-2));
+    left: var(--space-3);
+    right: var(--space-3);
+    min-width: 0;
+    max-height: calc(100vh - 72px);
+    overflow-y: auto;
   }
 
   .v2-body,

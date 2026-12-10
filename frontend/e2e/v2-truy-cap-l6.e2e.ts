@@ -208,10 +208,12 @@ test("F4 · A chọn ?p=X, đăng xuất; B đăng nhập về mặc định và
 
   expect(page.url(), "B phải về tuyến mặc định, không còn danh mục của A").not.toContain(xId);
   expect(page.url(), "URL không còn tham số ?p=").not.toContain("p=");
-  await expect(page.getByRole("heading", { name: "Khung và trạng thái dùng chung" })).toBeVisible();
+  // Sau đăng nhập, trang mặc định là Danh mục (L4), không phải trang khung.
+  await expect(page).toHaveURL(/#\/danh-muc$/);
   const selectB = page.locator("#v2-portfolio");
   await expect(selectB).toHaveValue(yId, { timeout: 20_000 });
   await expect(selectB.locator(`option[value="${yId}"]`)).toHaveText(yName);
   await expect(selectB).not.toContainText(xName);
+  await expect(page.getByRole("heading", { name: yName, level: 1 })).toBeVisible({ timeout: 20_000 });
   expect(touchesX, "không có request nào chạm danh mục X sau khi B đăng nhập").toEqual([]);
 });
