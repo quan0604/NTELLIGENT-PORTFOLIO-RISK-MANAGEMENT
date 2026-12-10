@@ -1119,7 +1119,8 @@ test("C1 · tóm tắt AI khi thiếu dữ liệu nêu dữ liệu còn thiếu,
   const summary = (await response.json()) as AssistantSummary;
   expect(summary.output.data_gaps.length, "phải nêu ít nhất một khoảng trống dữ liệu").toBeGreaterThan(0);
 
-  const renderedSummary = page.locator(".v2-assistant-summary");
+  // Tab Tin tức đang ẩn có bản sao của khối tóm tắt; chỉ đọc bản đang hiển thị trong kết quả.
+  const renderedSummary = page.locator(".v2-assistant-summary").filter({ visible: true });
   const dataGaps = renderedSummary.getByRole("region", { name: "Dữ liệu còn thiếu" });
   await expect(dataGaps.getByRole("heading", { name: "Dữ liệu còn thiếu" })).toBeVisible();
   for (const gap of summary.output.data_gaps.slice(0, 3)) {
