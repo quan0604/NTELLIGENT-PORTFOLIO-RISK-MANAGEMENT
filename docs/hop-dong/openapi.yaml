@@ -3929,6 +3929,12 @@ paths:
         giới hạn theo kỳ báo cáo. Một nguồn được ghi theo tên, nhiều nguồn ghi mixed, không ghi nhận nguồn nào
         thì ghi "không có". Dữ liệu mô phỏng ghi Có khi ít nhất một trong ba kết quả có is_simulated=true.
         Thiếu giá hoặc tỷ giá cuối kỳ vẫn giữ dấu nguồn đã ghi nhận từ các phần còn lại.
+        Kỳ đang diễn ra (period_start không sau hôm nay theo giờ New York, và period_end sau hôm nay) vẫn được nhận và
+        hoàn tất. Mọi số liệu (định giá, hiệu suất, phân bổ, rủi ro, so sánh chỉ số, bảng giao dịch và tóm tắt AI nếu
+        bật) chốt tại min(period_end, hôm nay theo giờ New York). Khi ngày chốt sớm hơn cuối kỳ, PDF và XLSX ghi
+        "số liệu tính đến ngày YYYY-MM-DD" trong phần thông tin báo cáo. Kỳ đã kết thúc giữ nguyên đầu ra.
+        Kỳ bắt đầu sau hôm nay theo giờ New York bị 422 validation_error ngay lúc POST, với details có field
+        period_start và code in_future. Không tạo báo cáo và không tính vào giới hạn tạo báo cáo.
       x-status: implemented
       x-task: T35
       x-v2: true
@@ -3974,7 +3980,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '422':
-          description: Dữ liệu không hợp lệ.
+          description: 'Dữ liệu không hợp lệ. Kỳ bắt đầu sau hôm nay theo giờ New York trả `validation_error` với `details[].field` là `period_start` và `code` là `in_future`.'
           content:
             application/json:
               schema:

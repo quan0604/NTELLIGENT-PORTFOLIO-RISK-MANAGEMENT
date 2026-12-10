@@ -1,8 +1,9 @@
 """Báo cáo định kỳ PDF/XLSX (V2B4 · E6).
 
-Số liệu lấy từ CÙNG hàm dịch vụ mà API phân tích dùng, với `as_of = period_end`, nên mọi ô số trong tệp khớp với
-`GET valuation / performance / allocation / risk` tại cùng ngày. Chuỗi số được giữ nguyên như API trả về (không
-định dạng lại), để đối chiếu FX-3 không sai lệch do làm tròn.
+Số liệu lấy từ CÙNG hàm dịch vụ mà API phân tích dùng, với `as_of = min(period_end, hôm nay theo giờ New York)`, nên mọi
+ô số trong tệp khớp với `GET valuation / performance / allocation / risk` tại cùng ngày. Kỳ đang diễn ra (chưa hết kỳ)
+chốt số liệu tại hôm nay và ghi rõ "số liệu tính đến ngày YYYY-MM-DD"; kỳ bắt đầu sau hôm nay bị 422 ngay lúc POST.
+Chuỗi số được giữ nguyên như API trả về (không định dạng lại), để đối chiếu FX-3 không sai lệch do làm tròn.
 
 Vòng đời: POST tạo `report_jobs` ở trạng thái queued. Worker `build-reports` (`process_queued`) chuyển sang running rồi
 done (có `file_sha256`) hoặc failed (có `error_code`). API không tự chạy tác vụ nền. Tệp nằm dưới `IPRM_REPORT_DIR`
@@ -35,11 +36,12 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, Tabl
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.errors import ApiError
+from app.core.errors import ApiError, field_detail
 from app.db.models import Asset, Portfolio, ReportJob, Transaction, User
 from app.services import analytics as analytics_service
 from app.services import analytics_v2
 from app.services import portfolio_v2, report_benchmark, risk as risk_service
+from app.services.calendar import new_york_today
 from app.services.transactions import to_transaction_out
 
 # Tệp PDF phải tái lập được: không dấu thời gian và không ID ngẫu nhiên trong nội dung (sha256 ổn định với cùng đầu vào).
@@ -236,6 +238,26 @@ def _txn_rows(
     return out, fields
 
 
+def report_as_of(period_end: date, *, now: datetime) -> date:
+    """Ngày chốt số liệu: cuối kỳ, nhưng không sau hôm nay theo giờ New York (kỳ đang diễn ra)."""
+    return min(period_end, new_york_today(now))
+
+
+def check_period_not_future(period_start: date, *, now: datetime) -> None:
+    """Kỳ bắt đầu sau hôm nay theo giờ New York chưa có số liệu nào để chốt: 422 ngay lúc POST, không tạo tác vụ."""
+    if period_start > new_york_today(now):
+        raise ApiError(
+            422,
+            "validation_error",
+            "Dữ liệu không hợp lệ.",
+            details=[
+                field_detail(
+                    "period_start", "in_future", "Kỳ báo cáo không được bắt đầu sau hôm nay theo giờ New York."
+                )
+            ],
+        )
+
+
 def build_document(
     db: Session,
     *,
@@ -247,13 +269,18 @@ def build_document(
     now: datetime,
     iprm_version: str,
 ) -> ReportDoc:
-    """Dựng nội dung báo cáo. Ném ApiError nếu một mục phân tích không tính được (để tác vụ ghi failed với mã đó)."""
-    end_v = valuation_dict(db, portfolio, period_end, now)
+    """Dựng nội dung báo cáo. Ném ApiError nếu một mục phân tích không tính được (để tác vụ ghi failed với mã đó).
+
+    Mọi số liệu chốt tại `as_of` = min(period_end, hôm nay theo giờ New York). Kỳ đã kết thúc có as_of = period_end nên
+    đầu ra không đổi.
+    """
+    as_of = report_as_of(period_end, now=now)
+    end_v = valuation_dict(db, portfolio, as_of, now)
     start_v = valuation_dict(db, portfolio, period_start, now)
-    perf = performance_dict(db, portfolio, period_end, now, since=period_start)
-    risk = risk_dict(db, portfolio, period_end, now, since=period_start)
-    symbol_alloc = allocation_dict(db, portfolio, "symbol", period_end, now)
-    sector_alloc = allocation_dict(db, portfolio, "sector", period_end, now)
+    perf = performance_dict(db, portfolio, as_of, now, since=period_start)
+    risk = risk_dict(db, portfolio, as_of, now, since=period_start)
+    symbol_alloc = allocation_dict(db, portfolio, "symbol", as_of, now)
+    sector_alloc = allocation_dict(db, portfolio, "sector", as_of, now)
 
     base = end_v.get("base_currency") or end_v.get("currency") or "USD"
     # Ngày cuối kỳ có thể thiếu giá hoặc FX dù hiệu suất trong kỳ đã dùng giá.
@@ -266,7 +293,13 @@ def build_document(
         ("Loại kỳ", PERIOD_LABELS[period_kind]),
         ("Từ ngày", period_start.isoformat()),
         ("Đến ngày", period_end.isoformat()),
-        ("Ngày chốt số liệu", period_end.isoformat()),
+        ("Ngày chốt số liệu", as_of.isoformat()),
+        # Kỳ chưa kết thúc: ghi rõ số liệu chỉ tính đến ngày chốt, không phải cuối kỳ.
+        *(
+            [("Phạm vi số liệu", f"số liệu tính đến ngày {as_of.isoformat()} (kỳ chưa kết thúc)")]
+            if as_of < period_end
+            else []
+        ),
         ("Tiền cơ sở", base),
         ("Nguồn giá", price_source),
         ("Dữ liệu mô phỏng", simulated),
@@ -312,7 +345,7 @@ def build_document(
     )
     # Khối so sánh chỉ số (V2 đợt 2 · E6): đặt ngay sau Rủi ro, trước các bảng.
     bench_rows, bench_fields = report_benchmark.benchmark_rows(
-        db, portfolio=portfolio, period_start=period_start, period_end=period_end, now=now
+        db, portfolio=portfolio, period_start=period_start, period_end=as_of, now=now
     )
     benchmark_section = ReportSection(report_benchmark.SECTION_TITLE, bench_rows, bench_fields)
     # Hết khối so sánh chỉ số.
@@ -320,12 +353,12 @@ def build_document(
     alloc_sector = _alloc_table("Phân bổ theo ngành", "Ngành", "sector", sector_alloc)
     # Khối E2-A: phân bổ theo sàn và tiền tệ niêm yết, cùng nguồn với API allocation.
     alloc_exchange = _alloc_table(
-        "Phân bổ theo sàn", "Sàn", "exchange", allocation_dict(db, portfolio, "exchange", period_end, now)
+        "Phân bổ theo sàn", "Sàn", "exchange", allocation_dict(db, portfolio, "exchange", as_of, now)
     )
     alloc_currency = _alloc_table(
-        "Phân bổ theo tiền tệ", "Tiền tệ", "currency", allocation_dict(db, portfolio, "currency", period_end, now)
+        "Phân bổ theo tiền tệ", "Tiền tệ", "currency", allocation_dict(db, portfolio, "currency", as_of, now)
     )
-    txn_rows, txn_fields = _txn_rows(db, portfolio, period_start, period_end)
+    txn_rows, txn_fields = _txn_rows(db, portfolio, period_start, as_of)
     txn_table = ReportTable(
         "Giao dịch trong kỳ",
         ["Ngày", "Loại", "Mã", "Số lượng", "Giá", "Số tiền", "Phí", "Thuế"],
@@ -585,7 +618,7 @@ def run_job(
                     db,
                     portfolio=portfolio,
                     user_id=job.created_by,
-                    as_of=job.period_end,
+                    as_of=report_as_of(job.period_end, now=now),
                     period=None,
                     provider=provider or assistant_service.StubProvider(),
                     daily_limit=daily_limit,
