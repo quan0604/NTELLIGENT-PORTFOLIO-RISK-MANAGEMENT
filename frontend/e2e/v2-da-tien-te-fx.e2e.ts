@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
@@ -382,13 +383,47 @@ test("C1 · đổi ngoại tệ với tỷ giá không phải số bị 422, s�
     await expect(page.locator("#transaction-fx-rate")).not.toHaveValue("", { timeout: 10_000 });
     await page.locator("#transaction-fx-rate").fill("abc");
 
-    const submitted = page.waitForResponse((response) =>
-      response.request().method() === "POST" && new URL(response.url()).pathname.endsWith("/transactions"),
-    );
-    await page.getByRole("button", { name: "Lưu giao dịch", exact: true }).click();
-    expect((await submitted).status(), "API từ chối tỷ giá không phải số").toBe(422);
-    await expect(page.locator('div.v2-notice[role="alert"]').filter({ hasText: "Không lưu được giao dịch" })).toBeVisible();
-    await expect(page.locator("#transaction-fx-rate")).toHaveAttribute("aria-invalid", "true");
+    const transactionsPath = `/api/v1/portfolios/${id}/transactions`;
+    await test.step("UI chặn tỷ giá sai và báo lỗi tại trường", async () => {
+      let writes = 0;
+      page.on("request", (request) => {
+        if (request.method() === "POST" && new URL(request.url()).pathname === transactionsPath) writes++;
+      });
+      await page.getByRole("button", { name: "Lưu giao dịch", exact: true }).click();
+      await expect(page.locator("#transaction-fx-rate")).toHaveAttribute("aria-invalid", "true");
+      await expect(page.locator("#transaction-fx-rate-error"))
+        .toHaveText("Tỷ giá VND/USD phải là chuỗi số thập phân hợp lệ.");
+      expect(writes, "UI chặn trước POST").toBe(0);
+    });
+
+    await test.step("API trả 422 khi nhận trực tiếp tỷ giá sai", async () => {
+      const session = await page.request.get("/api/v1/auth/me");
+      expect(session.status()).toBe(200);
+      const { csrf_token: csrfToken } = await session.json() as { csrf_token: string };
+      const data = {
+        type: "fx_exchange", trade_date: "2026-11-02",
+        fx_from: "VND", fx_to: "USD", amount: "100000", fee: "0", fx_rate: "abc",
+      };
+      const started = performance.now();
+      const response = await page.request.post(transactionsPath, {
+        headers: { Origin: origin, "X-CSRF-Token": csrfToken, "Idempotency-Key": randomUUID() },
+        data,
+      });
+      const durationMs = Math.round(performance.now() - started);
+      expect(response.status(), "API từ chối tỷ giá không phải số").toBe(422);
+      const { error } = await response.json() as {
+        error: { code: string; message: string; details: Array<{ field: string; code: string; message: string }> };
+      };
+      expect(error.code).toBe("validation_error");
+      expect(error.details).toContainEqual(expect.objectContaining({ field: "fx_rate" }));
+      await test.info().attach("fx-rate-validation.json", {
+        body: JSON.stringify({
+          method: "POST", path: "/api/v1/portfolios/{id}/transactions",
+          data, status: response.status(), durationMs, error: { code: error.code, message: error.message, details: error.details },
+        }, null, 2),
+        contentType: "application/json",
+      });
+    });
 
     await expect(page.getByRole("table", { name: "Lịch sử giao dịch" }).locator("tbody tr")).toHaveCount(1);
     const ledger = await (await page.request.get(`/api/v1/portfolios/${id}/transactions`)).json() as { total: number };
