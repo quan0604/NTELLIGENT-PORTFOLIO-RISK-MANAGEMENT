@@ -21,7 +21,7 @@ Các mục dưới đây chưa được chốt. TV1 không tự chọn phương 
 Ba nguồn nói ba điều khác nhau:
 
 - SRS UC-V2-08 (`srs-v2.md:25`): câu miễn trừ hiện khi có tóm tắt và có tin.
-- G-UI0 mục 3 (`../g-ui0/ma-tran-ui-api-g-ui0.md:61`): hiện ở màn 07, 19, 20 và 21.
+- G-UI0 mục 3 (`../g-ui0/ma-tran-ui-api-g-ui0.md:111`): hiện ở màn 07, 19, 20 và 21.
 - Nguồn nghiệp vụ `Ke_hoach_v2/04_Tro_ly_AI.md:167-169` (mục 3.5): “backend gắn vào, UI luôn hiển thị”.
 
 UI hiện tại: màn 20 chỉ hiện trong khối tóm tắt (`frontend/src/v2/assistant/AssistantCard.tsx:70, 220`); màn 21 luôn hiện (`AssistantCard.tsx:242`); màn 07 không có câu này (`frontend/src/v2/profile/AssistantConsentCard.tsx`).
