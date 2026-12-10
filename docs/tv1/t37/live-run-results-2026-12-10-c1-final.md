@@ -60,7 +60,7 @@
 | 3 | 10:57:49 | 3880 | 0 | 60 / 2 | 0 | 0 | 0 | 10:58 đến 11:04 |
 
 - Số HTTP 502 khởi động và trong lượt được đếm từ log container edge và backend đầy đủ cho từng lượt, có cả giai đoạn khởi động. Log của cả ba lượt không có mã 502.
-- Không ghi nhận sự kiện máy ngủ hay treo trong các khoảng này. Không đối chiếu System log cho các khoảng này.
+- Không đối chiếu System log cho các khoảng này, nên không kết luận được máy có ngủ hay không. Giả thuyết Windows sleep của lượt 2 và 3 trước đó (mục 11.3 của bàn giao) là giả thuyết môi trường, chưa xác nhận nhân quả.
 
 ## 6. Kiểm bổ sung trên stack
 
@@ -143,4 +143,4 @@
 ## 9. Chưa chạy và lý do
 
 - v1 (14 ca) và đối chiếu 14 cặp: chưa chạy. QA độc lập làm sau, theo phân công.
-- Mục 11.6 của bàn giao (JSDoc retry và `toHaveCount` cho C1-14): chỉ ghi nhận, chưa sửa, vì sửa là thay đổi `frontend/**` và làm đổi SHA mã được kiểm.
+- Mục 11.6 của bàn giao (JSDoc retry và `toHaveCount` cho C1-14): đã sửa trong commit sau `bbb0ed8`. Thay đổi này nằm trong `frontend/**`, nên head mới khác `da521b3`. Kết quả của file này không áp cho head mới (mục 11.7 của bàn giao).

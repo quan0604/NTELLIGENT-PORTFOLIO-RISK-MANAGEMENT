@@ -16,10 +16,15 @@ let storageState: Awaited<ReturnType<APIRequestContext["storageState"]>>;
 /**
  * Tải trang với thử lại khi gặp net::ERR_NETWORK_CHANGED (lỗi tạm khi mạng đổi trạng thái; xem
  * docs/tv1/t37/ban-giao-t37.md mục 11.3). Chỉ thử lại thao tác GET điều hướng, chạy lại an toàn.
- * Tổng thời gian chờ thử lại tối đa 40 s, nhưng không vượt timeout của ca trừ phần dự trữ cho các bước còn lại.
+ * Cửa sổ thử lại thật, tính từ hằng số và điều kiện `elapsed + delay <= timeout - dự trữ` (timeout ca 45 s,
+ * playwright.config.ts; dự trữ 10 s; ngân sách chờ 35 s):
+ * - Lũy kế các lần chờ nếu goto tức thời: 2, 6, 14, 26, 40 s.
+ * - Lần chờ 14 s (sau 26 s đã chờ) vượt 35 s nên không bao giờ được dùng, dù mảng có 5 mục.
+ * - Lần chờ 12 s chỉ chạy khi thời gian đã dùng (chờ + goto) không quá 23 s, tức là tổng goto các lần trước không quá 9 s.
+ * Vậy tối đa 4 lần thử lại, tổng chờ tối đa 26 s (2+4+8+12), tổng 5 lần goto; thời gian goto cũng tính vào ngân sách nên cửa sổ có thể ngắn hơn.
  * Mỗi lần thử lại được ghi vào annotations của ca để báo cáo không che hạ tầng.
  */
-const GOTO_RETRY_DELAYS_MS = [2_000, 4_000, 8_000, 12_000, 14_000]; // tổng 40 s
+const GOTO_RETRY_DELAYS_MS = [2_000, 4_000, 8_000, 12_000, 14_000]; // mục 14 s không bao giờ dùng ở timeout 45 s
 const GOTO_RESERVE_MS = 10_000;
 const testStartedAt = new Map<string, number>();
 

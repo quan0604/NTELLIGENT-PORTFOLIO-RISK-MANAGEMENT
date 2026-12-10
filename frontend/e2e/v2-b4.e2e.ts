@@ -1125,6 +1125,8 @@ test("C1 · tóm tắt AI khi thiếu dữ liệu nêu dữ liệu còn thiếu,
   await expect(dataGaps.getByRole("heading", { name: "Dữ liệu còn thiếu" })).toBeVisible();
   // Kiểm trên nội dung người dùng nhìn thấy, toàn bộ dòng (không chỉ vài dòng đầu):
   // (1) hiển thị đúng danh sách API theo thứ tự; (2) không dòng nào lặp; (3) không có mã kỹ thuật như alloc_0_weight.
+  // Chờ đủ số dòng render trước khi đọc, tránh đọc khi danh sách còn đang hiển thị dở.
+  await expect(dataGaps.locator("li")).toHaveCount(summary.output.data_gaps.length);
   const shown = await dataGaps.locator("li").allTextContents();
   expect(shown, "hiển thị đúng danh sách khoảng trống của API, theo thứ tự")
     .toEqual(summary.output.data_gaps.map((gap) => gap.text));

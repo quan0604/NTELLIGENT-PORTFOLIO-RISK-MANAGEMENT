@@ -174,12 +174,13 @@ Trạng thái: **đã có kết quả live trên `da521b3`** (ngày chạy 2026-
 - **Thử nghiệm đã làm:** `execFileSync` với timeout khi tiến trình con giữ pipe trả về đúng hạn (khoảng 2 s). Thử nghiệm chỉ loại được giả thuyết pipe, không kiểm được giả thuyết ngủ.
 - **Thuật ngữ:** ID 42 là vào ngủ; 506/507 là vào và ra Modern Standby. Không dùng lẫn.
 - **Kết luận được phép nêu:** thời gian các lần treo khớp với các khoảng ngủ của máy. Nguyên nhân nhân quả chưa tái hiện. `live-run-results-2026-12-10.md` vẫn ghi "nguyên nhân gốc chưa xác nhận".
+- **Nhãn của phần Windows sleep:** đây là **giả thuyết môi trường**, không phải nguyên nhân đã xác định. Sáu lượt v2 sau đó (ba lượt triển khai, ba lượt QA độc lập, mục 11.7) không có `ETIMEDOUT`, `ERR_NETWORK_CHANGED`, `Child process … died` hay retry `goto`. Nhưng các lượt đó không đối chiếu System log, nên không biết máy có ngủ trong các khoảng chạy hay không. Vì vậy sáu lượt này không bác bỏ giả thuyết ngủ, và quan hệ nhân quả vẫn chưa được xác nhận.
 
 Hệ quả cho hạ tầng:
 
 - Timeout đã có ở mọi lệnh docker/wsl do TV1 gọi: `frontend/e2e/provision.ts:51, 69, 130`; `frontend/e2e/v2-da-tien-te-fx.e2e.ts:61`; `frontend/e2e/v2-da-tien-te.e2e.ts:29`; `frontend/e2e/v2-b4.e2e.ts:58, 73, 83`; `frontend/e2e/v2-b3-stack.ts:34`. Ghi chú cũ nói các lệnh này không có timeout; ghi chú đó sai.
 - Không thêm retry cho lệnh provisioning, vì chưa xác nhận chạy lại an toàn (idempotent).
-- Chỉ thêm retry cho `page.goto` gặp `net::ERR_NETWORK_CHANGED` (`v2-da-tien-te-fx.e2e.ts`, hàm `gotoStable`). Thao tác là GET điều hướng nên chạy lại an toàn. Mỗi lần thử lại được ghi vào `annotations` của ca (type `goto-retry`). Tổng thời gian chờ tối đa 40 s (2+4+8+12+14 s), nhưng không vượt timeout ca (45 s) trừ 10 s dự trữ. Nếu ca đã dùng nhiều thời gian, cửa sổ thu hẹp. Với timeout 45 s, một lần chờ đủ 40 s không để lại thời gian cho các bước còn lại, nên cửa sổ thực tế có thể ngắn hơn 40 s.
+- Chỉ thêm retry cho `page.goto` gặp `net::ERR_NETWORK_CHANGED` (`v2-da-tien-te-fx.e2e.ts`, hàm `gotoStable`). Thao tác là GET điều hướng nên chạy lại an toàn. Mỗi lần thử lại được ghi vào `annotations` của ca (type `goto-retry`). Cửa sổ thực tế tối đa 26 s (2+4+8+12 s, tức 4 lần thử lại và 5 lần goto). Ngân sách chờ là timeout ca 45 s trừ 10 s dự trữ, bằng 35 s. Lũy kế các lần chờ là 2, 6, 14, 26, 40 s, nên lần chờ 14 s không bao giờ vừa. Thời gian của chính các lần goto cũng tính vào ngân sách, nên cửa sổ có thể ngắn hơn 26 s (xem mục 11.6).
 - Khuyến nghị vận hành (chưa thực hiện, cần người dùng chấp thuận vì là thay đổi cài đặt hệ thống): giữ máy không ngủ khi chạy live.
 
 ### 11.4 Thay đổi trong giai đoạn 1 (sau vòng review 1)
@@ -196,7 +197,25 @@ Hệ quả cho hạ tầng:
 - Live (ngày 2026-12-10, head `da521b3`): ba lượt đủ 62 ca, mỗi lượt 60 PASS và 2 FAIL (C1-14 trong `v2-b4`, FX-4 `rows_ok` trong `v2-sao-ke-theo-doi`). Ca `fx_rate` không phải số PASS ở cả ba lượt. Không có HTTP 502 và không có "Child process … died" trong log của cả ba lượt. Chi tiết và số đo RAM: [live-run-results-2026-12-10-c1-final.md](live-run-results-2026-12-10-c1-final.md).
 - Chưa chạy: v1 (14 ca) và đối chiếu 14 cặp, vì QA độc lập làm sau.
 
-### 11.6 Điểm treo nhỏ (ghi nhận, chưa sửa trong commit này)
+### 11.6 Hai điểm treo nhỏ (đã sửa trong commit sau `bbb0ed8`)
 
-- **JSDoc retry của `gotoStable` (`frontend/e2e/v2-da-tien-te-fx.e2e.ts:19`) ghi tổng 40 s, nhưng cửa sổ hiệu dụng ngắn hơn.** `GOTO_RETRY_DELAYS_MS = [2000, 4000, 8000, 12000, 14000]` (`:22`) cộng 40 s. `GOTO_RESERVE_MS = 10000` (`:23`), nên với timeout ca 45 s, ngân sách chờ là 35 s. Lần chờ 14 s không vừa (26 s + 14 s > 35 s), nên thực tế chỉ chờ tối đa 2+4+8+12 = 26 s. Sửa JSDoc hoặc hằng số sẽ là thay đổi `frontend/**`, chưa làm trong commit này.
-- **Ca C1-14 (`frontend/e2e/v2-b4.e2e.ts:1128`) nên thêm `toHaveCount` trước `allTextContents()`.** Hiện tại ca đọc danh sách rồi so sánh nội dung. Thêm `expect(dataGaps.locator("li")).toHaveCount(summary.output.data_gaps.length)` sẽ làm đếm số dòng được chờ đúng cách trước khi đọc nội dung. Chưa làm vì thay đổi này nằm trong `frontend/**` và commit này giữ SHA mã được kiểm `da521b3`.
+- **JSDoc retry của `gotoStable` (`frontend/e2e/v2-da-tien-te-fx.e2e.ts`, chú thích phía trên `GOTO_RETRY_DELAYS_MS`) ghi tổng 40 s, sai.** Đã sửa chú thích để khớp mã. Ngân sách chờ là 35 s (timeout 45 s trừ dự trữ 10 s). Lũy kế các lần chờ là 2, 6, 14, 26, 40 s. Lần chờ 14 s không bao giờ được dùng, dù mảng có 5 mục. Cửa sổ thật là 26 s với 4 lần thử lại, và có thể ngắn hơn vì thời gian goto cũng tính vào ngân sách. Hằng số và hành vi không đổi, chỉ chú thích thay đổi.
+- **Ca C1-14 (`frontend/e2e/v2-b4.e2e.ts`, ngay trước `allTextContents()`):** đã thêm `expect(dataGaps.locator("li")).toHaveCount(summary.output.data_gaps.length)` để chờ đủ số dòng render trước khi đọc nội dung. Không đổi assert nào khác. Lỗi thật của C1-14 vẫn còn: dòng lặp và mã kỹ thuật do backend, chưa sửa (mục 11.1).
+- Hai thay đổi này nằm trong `frontend/**`, nên head mới khác `da521b3` và chưa được chạy live. Bằng chứng ở mục 11.7 không áp cho head mới.
+
+### 11.7 Bằng chứng thuộc SHA nào
+
+| Bằng chứng | Mã được kiểm | Tree | Lượt | Kết quả (62 ca) | Lỗi hạ tầng | RAM trước dựng (MB) |
+|---|---|---|---|---|---|---|
+| Triển khai v2 | `da521b3d164f8f145cdae675621ebd0250af403c` | `bf02c45d7670f4b32eb8e77848ab87dae74edb96` | 1 | 60 PASS, 2 FAIL | 0 skip, 0 Child died, 0 HTTP 502, 0 ETIMEDOUT, 0 ERR_NETWORK_CHANGED, 0 goto-retry | 3269 |
+| Triển khai v2 | như trên | như trên | 2 | 60 PASS, 2 FAIL | như trên | 3208 |
+| Triển khai v2 | như trên | như trên | 3 | 60 PASS, 2 FAIL | như trên | 3880 (sau drop_caches) |
+| QA độc lập v1 (14 ca) | `bbb0ed88eda7cee1d37da0640a48bacee2fa11e4` | `4e601e9ec86bfd1a496ea92c9d37f47bd0b15a09` | 1, 2, 3 | 14/14 mỗi lượt | 0 skip, 0 Child died, 0 HTTP 502 | 3648; 3773 (sau drop_caches); 3399 |
+| QA độc lập v2 (62 ca) | như trên | như trên | 1, 2, 3 | 60 PASS, 2 FAIL mỗi lượt | 0 skip, 0 Child died, 0 HTTP 502 | 3203; 3820 (sau drop_caches); 3390 |
+
+- **Hai lỗi đỏ ở mọi lượt v2:** C1-14 (`v2-b4`) và FX-4 `rows_ok` (`v2-sao-ke-theo-doi`). Các lượt triển khai và QA đều thấy đúng hai ca này.
+- **Nguồn từng con số:** số ca đếm từ dòng `N passed` và `N failed` trong `out.log` của từng tệp. Trạng thái thoát từ `summary.txt`. Lỗi tìm trong `out.log`, `edge.log`, `backend.log`, `up.log`. Bằng chứng gốc nằm ngoài Git, không đưa đường dẫn vào tài liệu này.
+- **Nguồn commit của lượt triển khai:** script dựng đọc từ worktree cục bộ của lượt triển khai, nhưng log không ghi SHA lúc dựng. Mã `da521b3` được lấy từ báo cáo triển khai và mục 1 của `live-run-results-2026-12-10-c1-final.md`. Đây là nguồn gián tiếp, không phải log tự ghi.
+- **Chênh lệch giữa `da521b3` và `bbb0ed8`:** chỉ hai tệp tài liệu (`git diff --stat`). Không có khác biệt trong `frontend/` hay `backend/`.
+- **Phạm vi áp dụng:** bằng chứng trên áp cho `da521b3` và `bbb0ed8`. Không áp cho head mới của commit này, vì commit đổi `frontend/**`. Phải chạy lại trên ứng viên cuối.
+- **Cổng RAM (ngưỡng 3072 MB):** lượt v1-3 và v2-3 bị chặn ở lần đầu bởi `up-qa.sh`, khi đo lại được 3069 MB (v1) và 3066 MB (v2). Biên bản QA độc lập (ngoài Git) ghi 3099 MB là sai: 3099 MB là số của bước đo trước đó (`pass-qa.sh`), số đó đã vượt cổng, không phải số chặn. Số đo trước của v1 là 3082 MB, cũng vượt cổng. Cả hai lượt chạy lại tuần tự đều đạt (v1 3399 MB, v2 3390 MB).
