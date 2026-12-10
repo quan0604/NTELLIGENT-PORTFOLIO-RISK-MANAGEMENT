@@ -19,7 +19,7 @@ from app.core.clock import get_now
 from app.core.request_id import request_id_of
 from app.db.models import PaperGroup
 from app.db.session import get_db
-from app.schemas.paper_group import PaperGroupCreateIn, PaperGroupJoinIn, PaperGroupOut
+from app.schemas.paper_group import PaperGroupCreateIn, PaperGroupJoinIn, PaperGroupListOut, PaperGroupOut
 from app.services import paper_groups as paper_service
 from app.services import paper_trading
 
@@ -46,6 +46,16 @@ def create_paper_group(body: PaperGroupCreateIn, request: Request, auth: CsrfAut
         request_id=request_id_of(request),
     )
     return PaperGroupOut(**row)
+
+
+@router.get(
+    "/paper-groups",
+    response_model=PaperGroupListOut,
+    operation_id="listPaperGroups",
+    responses={401: UNAUTHENTICATED},
+)
+def list_paper_groups(auth: CurrentAuth, db: DbSession) -> dict[str, Any]:
+    return {"items": paper_service.list_groups(db, user_id=auth.user.id)}
 
 
 @router.post(

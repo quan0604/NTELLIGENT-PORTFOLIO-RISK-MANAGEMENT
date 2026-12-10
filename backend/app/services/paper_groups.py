@@ -310,6 +310,24 @@ def join_group(
     return _group_out(group, portfolio.id)
 
 
+def list_groups(db: Session, *, user_id: uuid.UUID) -> list[dict[str, Any]]:
+    """Nhóm người dùng là chủ hoặc thành viên, mới nhất trước. `portfolio_id` là danh mục giấy của chính người gọi;
+    `join_code` chỉ có với chủ nhóm, thành viên nhận null. Người không thuộc nhóm nào nhận danh sách rỗng."""
+    rows = db.execute(
+        select(PaperGroup, PaperGroupMember.portfolio_id)
+        .join(PaperGroupMember, PaperGroupMember.group_id == PaperGroup.id)
+        .where(PaperGroupMember.user_id == user_id)
+        .order_by(PaperGroup.created_at.desc(), PaperGroup.id.desc())
+    ).all()
+    items: list[dict[str, Any]] = []
+    for group, portfolio_id in rows:
+        item = _group_out(group, portfolio_id)
+        if group.owner_user_id != user_id:
+            item["join_code"] = None
+        items.append(item)
+    return items
+
+
 def member_portfolio(db: Session, *, user_id: uuid.UUID, group_id: str) -> uuid.UUID:
     """Danh mục giấy của người gọi trong nhóm. Không phải thành viên thì 404, không phân biệt với nhóm không tồn tại."""
     try:

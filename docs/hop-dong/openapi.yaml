@@ -3655,6 +3655,46 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
   /api/v1/paper-groups:
+    get:
+      tags:
+      - paper
+      operationId: listPaperGroups
+      summary: Danh sách nhóm giao dịch giấy của chính mình
+      description: 'Chỉ trả nhóm mà người dùng là chủ hoặc thành viên, mới nhất trước. Mỗi phần tử cùng hình dạng với `PaperGroup`
+        của `createPaperGroup`: `portfolio_id` là danh mục giấy của chính người gọi, `join_code` chỉ có với chủ nhóm
+        (thành viên nhận `null`). Không thuộc nhóm nào thì `200` với `items: []`.'
+      x-status: implemented
+      x-task: T32
+      x-v2: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Danh sách nhóm.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaperGroupList'
+              example:
+                items:
+                - id: group-1
+                  name: Lớp học
+                  join_code: ABC12345
+                  portfolio_id: portfolio-paper-owner
+                  start_cash: '100000000'
+                  currency: VND
+                  start_date: '2026-10-01'
+                  end_date: '2026-12-31'
+                - id: group-2
+                  name: Nhóm B
+                  join_code: null
+                  portfolio_id: portfolio-paper-member-B
+                  start_cash: '50000000'
+                  currency: VND
+                  start_date: '2026-10-01'
+                  end_date: '2026-12-31'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
     post:
       tags:
       - paper
@@ -8490,6 +8530,15 @@ components:
         fired: 1
         suppressed: 2
         is_simulated: true
+    PaperGroupList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaperGroup'
     PaperGroup:
       type: object
       required:
@@ -8510,9 +8559,12 @@ components:
         name:
           type: string
         join_code:
-          type: string
+          type:
+          - string
+          - 'null'
           description: Mã mời để thành viên tham gia nhóm; UI hiển thị và sao chép. Đây không phải
-            ID danh mục giấy và không dùng làm khóa điều hướng.
+            ID danh mục giấy và không dùng làm khóa điều hướng. Trong `listPaperGroups`, chỉ chủ nhóm
+            thấy mã; thành viên nhận `null`. `createPaperGroup` và `joinPaperGroup` luôn trả mã.
         portfolio_id:
           type: string
           description: 'ID danh mục giấy của chính người gọi, gắn với `id` của nhóm trong cùng phản
