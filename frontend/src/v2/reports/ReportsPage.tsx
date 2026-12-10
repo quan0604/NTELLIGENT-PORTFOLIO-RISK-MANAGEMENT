@@ -11,6 +11,7 @@ import {
   type ReportPeriodKind,
 } from "../../api/reports";
 import { EmptyState } from "../components/States";
+import { reportPeriodLabel } from "../format/vi-labels";
 import { buildReportPeriodPayload, type ReportPeriodSelection } from "./report-model";
 import { reportErrorMessage, reportFailureMessage } from "./report-errors";
 import "./reports.css";
@@ -347,7 +348,7 @@ export function ReportsPage({ portfolioId, portfolioName, csrfToken }: ReportsPa
               <article className="v2-report-job" key={job.id}>
                 <div>
                   <h3>{job.period_start} — {job.period_end} · {job.format.toUpperCase()}</h3>
-                  <p className="v2-muted">Kỳ {job.period_kind} · danh mục {portfolioName ?? job.portfolio_id}</p>
+                  <p className="v2-muted">{reportPeriodLabel(job.period_kind)} · danh mục {portfolioName ?? job.portfolio_id}</p>
                 </div>
                 <p className="v2-report-status" role="status">{STATUS_LABELS[job.status]}</p>
                 {job.status === "failed" ? <p className="v2-field-error">{reportFailureMessage(job.failure_reason)}</p> : null}

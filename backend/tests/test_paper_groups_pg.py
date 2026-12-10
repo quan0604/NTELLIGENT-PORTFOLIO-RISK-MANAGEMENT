@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -17,7 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError
-from app.db.models import Portfolio
+from app.db.models import PaperGroup, Portfolio
 from app.services import paper_groups
 from tests.conftest import PASSWORD_A, PASSWORD_B
 from tests.helpers import csrf_headers, register_and_login
@@ -237,3 +238,80 @@ def test_paper_cash_stays_out_of_real_portfolio_totals(owner: tuple[TestClient, 
     assert listed[real_id]["kind"] == "real"
     assert listed[group["portfolio_id"]]["kind"] == "paper"
     assert listed[real_id]["kind"] != listed[group["portfolio_id"]]["kind"]
+
+
+def _set_created_at(db: Session, group_id: str, when: datetime) -> None:
+    group = db.get(PaperGroup, UUID(group_id))
+    assert group is not None
+    group.created_at = when
+    db.commit()
+
+
+def test_list_requires_session(new_client: Callable[..., TestClient]) -> None:
+    anonymous = new_client()
+    response = anonymous.get(GROUPS)
+    assert response.status_code == 401, response.text
+
+
+def test_owner_lists_own_group_in_the_same_shape_as_create(owner: tuple[TestClient, str]) -> None:
+    client, token = owner
+    created = _create(client, token)
+    response = client.get(GROUPS)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert list(body.keys()) == ["items"]
+    assert body["items"] == [created]
+    assert body["items"][0]["join_code"] == created["join_code"]
+
+
+def test_member_lists_group_with_own_portfolio_and_no_join_code(
+    owner: tuple[TestClient, str], new_client: Callable[..., TestClient]
+) -> None:
+    owner_client, owner_token = owner
+    group = _create(owner_client, owner_token)
+    joiner = new_client()
+    joiner_token = register_and_login(joiner, EMAIL_JOIN, PASSWORD_B)
+    joined = joiner.post(f"{GROUPS}/join", json={"join_code": group["join_code"]}, headers=csrf_headers(joiner_token))
+    assert joined.status_code == 200, joined.text
+
+    response = joiner.get(GROUPS)
+    assert response.status_code == 200, response.text
+    items = response.json()["items"]
+    assert len(items) == 1
+    item = items[0]
+    assert set(item.keys()) == set(group.keys())
+    assert item["id"] == group["id"]
+    assert item["portfolio_id"] == joined.json()["portfolio_id"]
+    assert item["portfolio_id"] != group["portfolio_id"]
+    assert item["join_code"] is None
+    assert group["join_code"] not in response.text
+
+
+def test_outsider_gets_empty_items(owner: tuple[TestClient, str], new_client: Callable[..., TestClient]) -> None:
+    owner_client, owner_token = owner
+    _create(owner_client, owner_token)
+    outsider = new_client()
+    register_and_login(outsider, EMAIL_OUT, PASSWORD_B)
+    response = outsider.get(GROUPS)
+    assert response.status_code == 200, response.text
+    assert response.json() == {"items": []}
+
+
+def test_list_is_newest_first_and_only_member_groups(
+    owner: tuple[TestClient, str], new_client: Callable[..., TestClient], db_session: Session
+) -> None:
+    client, token = owner
+    older = _create(client, token, name="Nhóm cũ")
+    newer = _create(client, token, name="Nhóm mới")
+    _set_created_at(db_session, older["id"], datetime(2026, 10, 1, 9, 0, tzinfo=UTC))
+    _set_created_at(db_session, newer["id"], datetime(2026, 10, 2, 9, 0, tzinfo=UTC))
+
+    owner_items = client.get(GROUPS).json()["items"]
+    assert [item["id"] for item in owner_items] == [newer["id"], older["id"]]
+
+    joiner = new_client()
+    joiner_token = register_and_login(joiner, EMAIL_JOIN, PASSWORD_B)
+    assert joiner.post(f"{GROUPS}/join", json={"join_code": older["join_code"]}, headers=csrf_headers(joiner_token)).status_code == 200
+    joiner_items = joiner.get(GROUPS).json()["items"]
+    assert [item["id"] for item in joiner_items] == [older["id"]]
+    assert joiner_items[0]["join_code"] is None

@@ -72,9 +72,8 @@ describe("khung v2 (L1)", () => {
     expect(systemInput).toContain('checked=""');
   });
 
-  it("mỗi mục điều hướng có nhãn tiếng Việt và lát phụ trách", () => {
+  it("mỗi mục điều hướng có nhãn tiếng Việt và lát phụ trách; Khung và trạng thái không nằm trong menu (L4)", () => {
     expect(NAV_ITEMS.map((item) => item.label)).toEqual([
-      "Khung và trạng thái",
       "Danh mục",
       "Giao dịch",
       "Rủi ro",
@@ -89,14 +88,27 @@ describe("khung v2 (L1)", () => {
       "Hồ sơ rủi ro",
       "Quản trị",
     ]);
-    expect(NAV_ITEMS.map((item) => item.slice)).toEqual(["L1", "L3", "L4", "L5", "B2", "B2", "B2", "B2", "B3", "B3", "B3", "B4", "L5", "L6"]);
+    expect(NAV_ITEMS.map((item) => item.slice)).toEqual(["L3", "L4", "L5", "B2", "B2", "B2", "B2", "B3", "B3", "B3", "B4", "L5", "L6"]);
   });
 
-  it("mặc định mở trang khung và có khối trạng thái dùng chung", () => {
+  it("hash rỗng mở Danh mục, không mở trang khung mẫu (L4)", () => {
     const html = render();
-    expect(html).toContain("Khung và trạng thái dùng chung");
-    expect(html).toContain("Tệp vượt 2 MB (2.097.152 byte)");
-    expect(html).toContain("Quá nhiều yêu cầu");
+    expect(html).toContain('<h1>Danh mục</h1>');
+    expect(html).not.toContain("Khung và trạng thái dùng chung");
+    expect(html).not.toContain("Tệp vượt 2 MB");
+  });
+
+  it("menu desktop và thanh dưới không có liên kết tới trang khung", () => {
+    for (const role of ["user", "admin"] as const) {
+      const html = render(role);
+      expect(html).not.toContain('href="#/khung"');
+      expect(html).not.toContain("Khung và trạng thái");
+    }
+    expect(renderToStaticMarkup(<BottomNav page="danh-muc" items={visibleNavItems("user")} />)).not.toContain("#/khung");
+  });
+
+  it("logo trên thanh trên trỏ về Danh mục", () => {
+    expect(render()).toContain('class="v2-brand" href="#/danh-muc"');
   });
 });
 
@@ -120,9 +132,14 @@ describe("chọn trang theo hash", () => {
     expect(pageFromHash("#danh-muc")).toBe("danh-muc");
   });
 
-  it("hash lạ hoặc rỗng về trang khung", () => {
-    expect(pageFromHash("")).toBe("khung");
-    expect(pageFromHash("#/khong-co")).toBe("khung");
+  it("hash lạ hoặc rỗng về Danh mục (L4)", () => {
+    expect(pageFromHash("")).toBe("danh-muc");
+    expect(pageFromHash("#/khong-co")).toBe("danh-muc");
+  });
+
+  it("tuyến khung vẫn mở trực tiếp được bằng #/khung dù không nằm trong menu", () => {
+    expect(pageFromHash("#/khung")).toBe("khung");
+    expect(NAV_ITEMS.map((item) => item.id)).not.toContain("khung");
   });
 });
 
@@ -151,7 +168,7 @@ describe("quyền Quản trị và điều hướng mobile (G-UI1-IMP-1-R1)", ()
   });
 
   it("thanh dưới hiện bốn mục đầu và nút Thêm; Hồ sơ rủi ro nằm trong Thêm", () => {
-    const html = renderToStaticMarkup(<BottomNav page="khung" items={visibleNavItems("user")} />);
+    const html = renderToStaticMarkup(<BottomNav page="danh-muc" items={visibleNavItems("user")} />);
     expect(html).toContain('aria-controls="v2-bottom-more-panel"');
     expect(html).toContain('aria-expanded="false"');
     expect(html).toContain("<span>Thêm</span>");

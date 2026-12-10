@@ -1,0 +1,132 @@
+/* Trang Cảnh báo, Nhóm giấy và Lệnh giấy (V2 nghiệm thu). Chỉ dùng token trong tokens.css,
+ * nên cùng một bộ quy tắc cho chủ đề sáng và tối. Các lớp v2-*, b2-* dùng chung được giữ nguyên. */
+
+.pa-page .v2-select {
+  width: 100%;
+  max-width: none;
+}
+
+.pa-stack {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  align-content: start;
+}
+
+.pa-form {
+  align-content: start;
+}
+
+.pa-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.pa-form-grid .v2-field,
+.pa-form .v2-field {
+  min-width: 0;
+}
+
+.pa-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+
+.pa-checks legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+}
+
+.pa-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.pa-check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent-strong);
+}
+
+.pa-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.pa-item {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--border-w) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2, var(--surface));
+  font-size: var(--fs-sm);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pa-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.pa-item-title {
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.pa-item-meta {
+  color: var(--text-2);
+}
+
+.pa-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.pa-group-head > p {
+  margin: 0;
+}
+
+.pa-board th:nth-child(2),
+.pa-board td:nth-child(2) {
+  text-align: left;
+  white-space: normal;
+}
+
+@media (max-width: 480px) {
+  .pa-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pa-page .b2-actions .v2-button,
+  .pa-page .b2-section-head .v2-button {
+    width: 100%;
+  }
+
+  .pa-group-head .v2-field {
+    width: 100%;
+  }
+}

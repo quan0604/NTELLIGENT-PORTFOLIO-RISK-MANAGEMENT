@@ -59,6 +59,22 @@ export interface PortfolioList {
   items: Portfolio[];
 }
 
+/** Nhóm giao dịch giấy. `join_code` chỉ có với chủ nhóm; thành viên nhận null. */
+export interface PaperGroup {
+  id: string;
+  name: string;
+  join_code: string | null;
+  portfolio_id: string;
+  start_cash: string;
+  currency: string;
+  start_date: string;
+  end_date: string;
+}
+
+export interface PaperGroupList {
+  items: PaperGroup[];
+}
+
 // ---------------------------------------------------------------- quản trị (T14)
 
 export interface AdminUser {

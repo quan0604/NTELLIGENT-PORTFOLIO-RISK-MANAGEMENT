@@ -21,6 +21,7 @@ import type {
   SessionList,
   Portfolio,
   PortfolioInput,
+  PaperGroupList,
   PortfolioList,
   PriceStatus,
   PriceSyncRun,
@@ -69,6 +70,11 @@ export function getPortfolios(signal?: AbortSignal): Promise<PortfolioList> {
 
 export function getPortfolio(id: string, signal?: AbortSignal): Promise<Portfolio> {
   return apiRequest(`/portfolios/${encodeURIComponent(id)}`, { signal });
+}
+
+/** Các nhóm giấy mà người dùng là chủ hoặc thành viên (GET /paper-groups). */
+export function getPaperGroups(signal?: AbortSignal): Promise<PaperGroupList> {
+  return apiRequest("/paper-groups", { signal });
 }
 
 export function createPortfolio(input: PortfolioInput, csrfToken: string): Promise<Portfolio> {

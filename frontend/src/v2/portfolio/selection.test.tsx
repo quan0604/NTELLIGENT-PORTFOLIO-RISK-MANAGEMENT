@@ -50,14 +50,14 @@ describe("chọn danh mục trong phiên v2", () => {
 describe("liên kết điều hướng giữ danh mục đã chọn", () => {
   it("liên kết thanh dưới mang ?p= để quay lại Danh mục vẫn đúng danh mục", () => {
     const html = renderToStaticMarkup(
-      <BottomNav page="khung" items={NAV_ITEMS} query="?p=p-t17" />,
+      <BottomNav page="danh-muc" items={NAV_ITEMS} query="?p=p-t17" />,
     );
     expect(html).toContain('href="#/danh-muc?p=p-t17"');
-    expect(html).toContain('href="#/khung?p=p-t17"');
+    expect(html).not.toContain("#/khung");
   });
 
   it("không có danh mục thì liên kết không thêm ?p=", () => {
-    const html = renderToStaticMarkup(<BottomNav page="khung" items={NAV_ITEMS} />);
+    const html = renderToStaticMarkup(<BottomNav page="danh-muc" items={NAV_ITEMS} />);
     expect(html).toContain('href="#/danh-muc"');
     expect(html).not.toContain("?p=");
   });

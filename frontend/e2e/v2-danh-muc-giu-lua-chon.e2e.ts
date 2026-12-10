@@ -3,7 +3,8 @@ import { expect, test, type APIRequestContext, type Browser } from "@playwright/
 import { seed } from "./fixtures";
 
 /**
- * Hồi quy G-UI1-IMP-2-R1: chọn danh mục không đứng đầu (T17) rồi mở Khung và trạng thái, quay lại Danh mục.
+ * Hồi quy G-UI1-IMP-2-R1: chọn danh mục không đứng đầu (T17) rồi sang trang khác (Giao dịch), quay lại Danh mục.
+ * Khung và trạng thái không còn trong menu (L4), nên không dùng nó làm trang trung gian.
  * Ô chọn ở thanh trên, số liệu và liên kết điều hướng phải vẫn trỏ đến T17.
  * Chỉ chạy khi stack bật VITE_UI_V2 và đặt IPRM_E2E_V2=on (xem playwright.config.ts).
  */
@@ -62,7 +63,7 @@ const variants = [
 
 for (const scheme of ["light", "dark"] as const) {
   for (const variant of variants) {
-    test(`giữ T17 qua Khung và trạng thái → Danh mục (${variant.device}, ${scheme})`, async ({ browser }) => {
+    test(`giữ T17 qua Giao dịch → Danh mục (${variant.device}, ${scheme})`, async ({ browser }) => {
       const context = await openContext(browser, variant, scheme);
       const page = await context.newPage();
       const errors: string[] = [];
@@ -81,8 +82,8 @@ for (const scheme of ["light", "dark"] as const) {
         await expect(page.getByRole("heading", { name: T17_NAME, level: 1 })).toBeVisible({ timeout: 20_000 });
         await expect(page.locator("main")).toContainText("498,00 USD", { timeout: 20_000 });
 
-        await page.getByRole("link", { name: "Khung và trạng thái" }).filter({ visible: true }).click();
-        await expect(page).toHaveURL(new RegExp(`#/khung\\?p=${t17Id}`));
+        await page.getByRole("link", { name: "Giao dịch", exact: true }).filter({ visible: true }).click();
+        await expect(page).toHaveURL(new RegExp(`#/giao-dich\\?p=${t17Id}`));
         await expect(select).toHaveValue(t17Id);
 
         await page.getByRole("link", { name: "Danh mục", exact: true }).filter({ visible: true }).click();
