@@ -13,6 +13,22 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 const origin = new URL(process.env.IPRM_E2E_BASE_URL ?? "https://localhost:8443").origin;
 let storageState: Awaited<ReturnType<APIRequestContext["storageState"]>>;
 
+/**
+ * Tải trang với thử lại khi gặp net::ERR_NETWORK_CHANGED: lỗi tạm khi Wi-Fi đổi trạng thái quanh lúc máy ngủ
+ * (docs/tv1/t37/live-run-results-2026-12-10.md, mục I2). Chỉ thử lại thao tác GET điều hướng, chạy lại an toàn.
+ */
+async function gotoStable(page: Page, url: string): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await page.goto(url);
+      return;
+    } catch (error) {
+      if (attempt >= 3 || !String(error).includes("net::ERR_NETWORK_CHANGED")) throw error;
+      await page.waitForTimeout(2_000);
+    }
+  }
+}
+
 function provisionB1(): void {
   const project = process.env.IPRM_E2E_COMPOSE_PROJECT;
   if (!project || process.env.IPRM_E2E_PROVISION_VIA !== "host") {
@@ -47,7 +63,7 @@ test.beforeAll(async ({ playwright }) => {
 });
 
 async function createPortfolioUi(page: Page, currency: "USD" | "VND", prefix: string): Promise<string> {
-  await page.goto("/#/danh-muc");
+  await gotoStable(page, "/#/danh-muc");
   await expect(page.locator("#v2-portfolio")).toBeEnabled({ timeout: 20_000 });
   await page.locator("details.v2-disclosure > summary").click();
   const name = `${prefix} ${Date.now().toString(36)}`;
@@ -62,7 +78,7 @@ async function createPortfolioUi(page: Page, currency: "USD" | "VND", prefix: st
 }
 
 async function openTransactions(page: Page, portfolioId: string): Promise<void> {
-  await page.goto(`/#/giao-dich?p=${portfolioId}`);
+  await gotoStable(page, `/#/giao-dich?p=${portfolioId}`);
   await expect(page.getByRole("heading", { name: "Giao dịch", exact: true })).toBeVisible({ timeout: 20_000 });
 }
 
@@ -112,7 +128,7 @@ async function assetIdOf(page: Page, symbol: string, exchange: string): Promise<
 }
 
 async function openPortfolioAt(page: Page, portfolioId: string, asOf: string): Promise<void> {
-  await page.goto(`/#/danh-muc?p=${portfolioId}`);
+  await gotoStable(page, `/#/danh-muc?p=${portfolioId}`);
   await expect(page.getByRole("heading", { name: "Hiệu suất", exact: true })).toBeVisible({ timeout: 20_000 });
   await page.getByLabel("Ngày chốt", { exact: true }).fill(asOf);
   const valuation = page.waitForResponse((response) => {
@@ -339,7 +355,7 @@ test("C1 · danh mục tên trống bị chặn tại form, không gửi yêu c�
   const context = await browser.newContext({ baseURL: origin, ignoreHTTPSErrors: true, storageState });
   const page = await context.newPage();
   try {
-    await page.goto("/#/danh-muc");
+    await gotoStable(page, "/#/danh-muc");
     await expect(page.locator("#v2-portfolio")).toBeEnabled({ timeout: 20_000 });
     await page.locator("details.v2-disclosure > summary").click();
     await expect(page.locator("#v2-create-name")).toBeVisible({ timeout: 20_000 });

@@ -110,3 +110,62 @@ Chạy riêng trên head `a85b542be5b87f1c94f1df255b0ff3ae3b1dccea`, tree `1b30e
 | Test cũ chờ HTTP 422 từ UI | Không có request nên không có HTTP response | Hết hạn 45.000 ms |
 
 Ca tái kiểm tách hai bước trong cùng fixture. UI phải hiện lỗi ở trường và chặn POST. API nhận trực tiếp payload sai phải trả 422 với lỗi ở `fx_rate`. Sổ vẫn chỉ có giao dịch nạp tiền. Bằng chứng API đính kèm ghi đường dẫn đã thay ID, payload mẫu, status, chi tiết lỗi và độ trễ.
+
+## 11. Giai đoạn 1 · C1 (chẩn đoán, sửa, tái kiểm hẹp)
+
+### 11.1 Phiếu DO TV2 · C1-14 · tóm tắt AI có khoảng trống trùng và mã kỹ thuật
+
+Phiếu này là lỗi backend. TV1 không sửa `backend/**`.
+
+- **SHA:** mã backend tại `412c0b1` (không đổi so với `59c45b9`).
+- **Endpoint:** `POST /api/v1/portfolios/{id}/assistant/summary`, `as_of` 2026-11-30, `kind: portfolio`. Mã danh mục, cookie và CSRF đã che.
+- **Phản hồi thực tế:** HTTP 200, `output.data_gaps` có 17 phần tử với 12 nội dung khác nhau. Năm nội dung xuất hiện hai lần: NAV cuối kỳ, giá trị vị thế, lãi/lỗ đã thực hiện, lãi/lỗ chưa thực hiện, tiền mặt (thiếu tỷ giá). Có một nội dung chứa mã kỹ thuật: "Chưa có số liệu alloc_0_weight tại ngày chốt."
+- **Phản hồi mong đợi:** mỗi khoảng trống hiện đúng một lần. Văn bản người dùng không chứa mã kỹ thuật.
+- **Căn cứ mã:**
+  - `backend/app/services/assistant.py:482`: `gaps = [{"text": gap} for gap in pack.data_gaps] + report.gaps_kept`. Phép ghép không khử trùng.
+  - `backend/app/services/assistant.py:124-128` (`StubProvider`): tiếng vọng `payload["data_gaps"]` cắt theo `ai_guard.DATA_GAPS_MAX = 5` (`backend/app/services/ai_guard.py:23`). Đây là lý do có đúng năm bản trùng.
+  - `backend/app/services/assistant.py:60-75` (`_LABELS`) không có khóa `alloc_*_weight`. Dòng 303 rơi về `fid` và đưa mã kỹ thuật vào văn bản.
+- **Căn cứ hợp đồng và giao diện:** `docs/hop-dong/openapi.yaml` (`data_gaps` là mảng `{text}`, không nêu ràng buộc duy nhất). `docs/tv1/t37/inventory-va-mapping.md:84` yêu cầu UI hiện đúng câu. Frontend `frontend/src/v2/assistant/AssistantCard.tsx:64` hiển thị từng phần tử, không thêm và không bớt, nên lỗi không nằm ở frontend.
+- **Tái hiện không cần Docker:** chạy `StubProvider`, `ai_guard.apply_guards` và đúng phép ghép ở dòng 482 với 12 khoảng trống. Kết quả: 17 phần tử, 12 nội dung khác nhau, 5 nội dung trùng, có `alloc_0_weight`. Số liệu khớp với phản hồi thật.
+- **Hệ quả kiểm thử:** `frontend/e2e/v2-b4.e2e.ts` (ca C1-14) đỏ ở cả ba lượt với lỗi `strict mode violation`: locator khớp hai `<li>` cùng nội dung. Ca không bị nới lỏng.
+- **Đề xuất cho DO TV2:** khử trùng khi ghép (hoặc không ghép lại những khoảng trống đã có trong `pack.data_gaps`), và thêm nhãn cho `alloc_*_weight` dựa trên mã hiển thị thay vì `fid`. Cả hai nên có ca hồi quy phía backend.
+
+### 11.2 Phiếu DO TV2 · FX-4 · không mở phiếu
+
+Kết luận: `rows_ok` là số dòng hợp lệ khi kiểm, không phải số dòng đã ghi, nên không có lỗi backend.
+
+- `docs/hop-dong/openapi.yaml` (ImportBatch): ví dụ preview có `rows_ok: 25`, `rows_error: 5`.
+- `docs/hop-dong/openapi.yaml` (ImportCommitResult): không có trường `rows_ok`. Số dòng đã ghi là `created`, bằng 0 khi `all_or_nothing` thất bại.
+- `docs/tv3/v2/fixtures/fx4_import.json` (`expect.rows_ok: 25`) mô tả số dòng hợp lệ khi kiểm.
+- `frontend/src/v2/imports/ImportView.tsx:339, 423`: nhãn "Dòng hợp lệ" và cột "Hợp lệ".
+- `backend/app/services/imports.py:681` (preview) và `:789` (valid_only): `rows_ok` là dòng hợp lệ cộng số dòng đã tồn tại. Nhánh `all_or_nothing` thất bại (`:770`) không đặt lại `rows_ok`, nên giữ giá trị 25 của bước kiểm. Đây là cùng một định nghĩa, không phải lệch hợp đồng.
+- Sổ không đổi: `backend/app/services/imports.py:770-772` trả về trước khi thêm giao dịch.
+
+Ghi chú để DO TV2 xác nhận: hợp đồng nên nêu rõ `rows_ok` của lô `failed` là số dòng hợp lệ khi kiểm.
+
+### 11.3 Nguyên nhân I1 và I2: máy ngủ, không phải Docker treo
+
+Đối chiếu `Get-WinEvent` (System) cho ngày 2026-12-10, giờ địa phương UTC+7:
+
+| Sự kiện | Giờ UTC | Ghi chú |
+|---|---|---|
+| Vào ngủ (sleep) | 01:24:09 | Trùng bắt đầu ca `v2-sao-ke-theo-doi` (01:24:08) |
+| Thức dậy, đồng hồ hệ thống nhảy từ 01:24:11 sang 01:35:04 | 01:35:04 | Khoảng ngủ gần 11 phút, khớp `ETIMEDOUT` ở 01:35:08 |
+| Vào ngủ | 01:39:08 | Trong ca `v2-da-tien-te-fx` (bắt đầu 01:38:02) |
+| Thức dậy, đồng hồ nhảy từ 01:39:09 sang 02:43:53 | 02:43:53 | Khoảng ngủ gần 1 giờ 4 phút, khớp tệp chạy 1 giờ 6 phút |
+
+Trong cùng khoảng, card Wi-Fi (`Netwtw14`) báo lỗi và `WLAN AutoConfig` báo "limited connectivity", nên `ERR_NETWORK_CHANGED` là hệ quả của đổi mạng khi ngủ và thức.
+
+Kiểm tra bổ sung: đã thử riêng `execFileSync` với `timeout` khi một tiến trình con giữ pipe. Lệnh trả về đúng hạn (khoảng 2 giây). Giả thuyết "pipe bị giữ" bị loại.
+
+Hệ quả cho Bước 4:
+- Timeout không thiếu. Các lệnh `execFileSync` đã có `timeout` (`frontend/e2e/provision.ts:51, 70, 108`; `v2-da-tien-te-fx.e2e.ts:29`; `v2-da-tien-te.e2e.ts:29`; `v2-b4.e2e.ts:58, 73, 83`; `v2-b3-stack.ts:35`). Ghi chú trong `live-run-results-2026-12-10.md` nói ngược lại và cần đính chính.
+- Không thêm retry cho lệnh provisioning, vì chưa xác nhận chạy lại an toàn (idempotent).
+- Chỉ thêm retry cho `page.goto` gặp `net::ERR_NETWORK_CHANGED` trong `v2-da-tien-te-fx.e2e.ts` (hàm `gotoStable`, tối đa 3 lần, cách nhau 2 giây). Thao tác này là GET điều hướng, chạy lại an toàn.
+- Biện pháp vận hành (chưa thực hiện, cần người dùng chấp thuận vì là thay đổi cài đặt hệ thống): giữ máy không ngủ trong lúc chạy Playwright live.
+
+### 11.4 Thay đổi đã làm trong giai đoạn 1
+
+- `frontend/e2e/v2-sao-ke-theo-doi.e2e.ts`: ca C1 "tất cả hoặc không gì". Sửa kỳ vọng `rows_ok` của lô `failed` từ 0 thành 25 (theo 11.2). Thêm so sánh sổ trước và sau khi xác nhận ghi, thay cho kiểm tuyệt đối bằng 0. Giữ nguyên `Ghi thất bại`, `Không ghi dòng nào.` và 5 dòng lỗi.
+- `frontend/e2e/v2-da-tien-te-fx.e2e.ts`: thêm `gotoStable` (theo 11.3) và thay bốn `page.goto`.
+- Không đổi backend, hợp đồng, deploy, frontend `src` hay ca C1-14 và ca `fx_rate`.

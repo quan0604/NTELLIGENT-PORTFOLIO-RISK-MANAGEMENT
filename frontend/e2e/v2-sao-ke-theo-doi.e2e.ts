@@ -402,6 +402,12 @@ test("C1 · nhập sao kê chế độ tất cả hoặc không gì: có dòng l
   await expect(preview).toBeVisible({ timeout: 20_000 });
   await expect(preview.locator("dl.v2-metrics").getByText("Dòng lỗi").locator("..")).toContainText("5");
 
+  const ledgerTotal = async (): Promise<number> => {
+    const body = await (await page.request.get(`/api/v1/portfolios/${portfolioId}/transactions`)).json() as { total: number };
+    return body.total;
+  };
+  const before = await ledgerTotal();
+
   await page.getByRole("radio", { name: /Tất cả hoặc không gì/ }).check();
   await page.getByRole("button", { name: "Xác nhận ghi", exact: true }).click();
   const outcome = page.locator('[aria-label="Kết quả ghi"]');
@@ -411,12 +417,14 @@ test("C1 · nhập sao kê chế độ tất cả hoặc không gì: có dòng l
   const history = page.getByRole("table", { name: "Lịch sử nhập sao kê" });
   await expect(history.locator("tbody tr").first()).toContainText("Ghi thất bại");
 
+  // rows_ok là số dòng hợp lệ khi kiểm, không phải số dòng đã ghi: cùng nghĩa với "Dòng hợp lệ" của xem trước
+  // (docs/hop-dong/openapi.yaml, ImportBatch: ví dụ preview rows_ok 25/rows_error 5). Số dòng đã ghi là
+  // created = 0 trong ImportCommitResult (openapi.yaml, mục ImportCommitResult). Căn cứ: docs/tv1/t37/live-run-results-2026-12-10.md.
   const batches = await (await page.request.get(`/api/v1/portfolios/${portfolioId}/imports`)).json() as {
     items: { status: string; rows_ok: number; rows_error: number }[];
   };
-  expect(batches.items[0]).toMatchObject({ status: "failed", rows_ok: 0, rows_error: 5 });
-  const ledger = await (await page.request.get(`/api/v1/portfolios/${portfolioId}/transactions`)).json() as { total: number };
-  expect(ledger.total, "không có dòng nào được ghi").toBe(0);
+  expect(batches.items[0]).toMatchObject({ status: "failed", rows_ok: 25, rows_error: 5 });
+  expect(await ledgerTotal(), "sổ không thêm giao dịch nào khi batch all_or_nothing thất bại").toBe(before);
 });
 
 test("C1 · xác nhận ghi cùng lô lần hai trả 409 và không nhân đôi giao dịch", async ({ appPage: page }) => {
