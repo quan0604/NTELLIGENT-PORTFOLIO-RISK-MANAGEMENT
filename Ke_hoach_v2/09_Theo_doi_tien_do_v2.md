@@ -72,3 +72,9 @@ Mốc ghi nhận là main tại `266874d3a5996a4459e6918fb0f65966426f0ffb`. PR #
 - **#89 và #90.** `34120203387b338880a5dde5e30fec407c3b255e` chặn ngày `as_of` mặc định vượt hôm nay theo New York. `5b1794d2b7bea72a15b7feaa9edd9256d837e557` đặt worker healthcheck uvicorn mặc định 30 giây, có thể cấu hình. [#89](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/pull/89) · [#90](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/pull/90).
 - **C1 · Chưa đủ bằng chứng.** QA lần 1 trên `12e4aaf2d2c3924f7775b2ec4534c3e140027fb7`: v1 14/14 ba lượt, v2 57 PASS / 5 FAIL / 0 SKIP ở lượt hợp lệ, 14/14 cặp v1→v2, hai lượt v2 còn lại thiếu RAM. Cả ba lượt trên ứng viên sửa `c023e97fa897dc2ce71103ba8ca02ad8e0f7b208` chưa chạy do RAM dưới 3.072 MB. [PR #87 Draft](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/pull/87) · [Biên bản QA lần 1](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/blob/2e84dab93c33ff237b0cd9a94920af604bae40cf/docs/tv1/qa-c1-t37.md).
 - **Việc chờ Chủ dự án.** Phê duyệt ảnh và cắt chuyển C4; quyết định công khai NAV theo phiên của thành viên trong xếp hạng, tối ưu báo cáo, tag v2.0, phát hành và bật model AI thật. Tiếp tục dùng stub, với recall bộ guard giữ riêng 68%.
+
+## Đóng nghiệm thu kỹ thuật · 11/12/2026
+
+- Bản nghiệm thu `c6383e3cf112279b69ebeee5eed91788c89dc52c`: CI 6/6, Playwright v1 14/14 và v2 62/62.
+- Mục này thay cho các ghi chú "chưa chạy" về C1 và T38 phía trên về mặt kết quả kiểm tự động. Trạng thái từng task trong bảng giữ nguyên, chờ chủ task và bên kiểm ký.
+- Phần chưa làm, giới hạn và quyết định chờ Chủ dự án: [Biên bản đóng nghiệm thu](../docs/tv2/nghiem-thu-v2/bien-ban-dong-nghiem-thu.md).
