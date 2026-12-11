@@ -38,21 +38,52 @@ class AuthContext:
     csrf_token: str
 
 
+def _auth_context(
+    request: Request,
+    db: Session,
+    settings: Settings,
+    now: datetime,
+    *,
+    touch: bool,
+) -> AuthContext:
+    token = request.cookies.get(SESSION_COOKIE_NAME)
+    if not token:
+        raise ApiError(401, "unauthenticated", UNAUTHENTICATED_MESSAGE)
+    resolved = resolve_session(db, settings=settings, token=token, now=now, touch=touch)
+    csrf = csrf_token_for(settings.require_secret_key(), str(resolved.row.id))
+    return AuthContext(user=resolved.user, session=resolved.row, csrf_token=csrf)
+
+
 def get_current_auth(
     request: Request,
     db: Annotated[Session, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_settings)],
     now: Annotated[datetime, Depends(get_now)],
 ) -> AuthContext:
-    token = request.cookies.get(SESSION_COOKIE_NAME)
-    if not token:
-        raise ApiError(401, "unauthenticated", UNAUTHENTICATED_MESSAGE)
-    resolved = resolve_session(db, settings=settings, token=token, now=now)
-    csrf = csrf_token_for(settings.require_secret_key(), str(resolved.row.id))
-    return AuthContext(user=resolved.user, session=resolved.row, csrf_token=csrf)
+    return _auth_context(request, db, settings, now, touch=True)
 
 
 CurrentAuth = Annotated[AuthContext, Depends(get_current_auth)]
+
+
+def get_read_only_auth(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    now: Annotated[datetime, Depends(get_now)],
+) -> AuthContext:
+    """Xác thực cho route chỉ đọc (What-if): kiểm đầy đủ như get_current_auth nhưng không làm mới last_seen_at."""
+    return _auth_context(request, db, settings, now, touch=False)
+
+
+ReadOnlyAuth = Annotated[AuthContext, Depends(get_read_only_auth)]
+
+
+def _check_csrf(request: Request, auth: AuthContext, settings: Settings) -> AuthContext:
+    presented = request.headers.get(CSRF_HEADER)
+    if not csrf_matches(settings.require_secret_key(), str(auth.session.id), presented):
+        raise ApiError(403, "csrf_failed", CSRF_MESSAGE)
+    return auth
 
 
 def require_csrf(
@@ -61,13 +92,22 @@ def require_csrf(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> AuthContext:
     """Dùng cho POST, PUT, PATCH, DELETE có phiên. Thiếu hoặc sai X-CSRF-Token trả 403."""
-    presented = request.headers.get(CSRF_HEADER)
-    if not csrf_matches(settings.require_secret_key(), str(auth.session.id), presented):
-        raise ApiError(403, "csrf_failed", CSRF_MESSAGE)
-    return auth
+    return _check_csrf(request, auth, settings)
 
 
 CsrfAuth = Annotated[AuthContext, Depends(require_csrf)]
+
+
+def require_csrf_read_only(
+    request: Request,
+    auth: ReadOnlyAuth,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> AuthContext:
+    """Như require_csrf nhưng xác thực chỉ đọc. Cùng một lượt request dùng chung kết quả với ReadOnlyAuth."""
+    return _check_csrf(request, auth, settings)
+
+
+ReadOnlyCsrfAuth = Annotated[AuthContext, Depends(require_csrf_read_only)]
 
 
 def enforce_allowed_origin(

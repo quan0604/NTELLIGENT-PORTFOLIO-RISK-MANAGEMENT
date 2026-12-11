@@ -1,7 +1,8 @@
 """Thử trước khi mua (v3) trên PostgreSQL: POST /api/v1/portfolios/{id}/what-if.
 
-Kiểm: số liệu trước và sau khớp sổ, phí khớp với khi mua thật, không ghi gì vào giao dịch, nhật ký hay danh mục;
-các mã 401, 403, 404, 409, 422. Ca cuối đo phiên vượt ngưỡng làm mới: chỉ last_seen_at đổi (xem docstring ca đó).
+Kiểm: số liệu trước và sau khớp sổ, phí khớp với khi mua thật, không ghi gì vào giao dịch, nhật ký, danh mục hay
+phiên; các mã 401, 403, 404, 409, 422. Các ca sau ngưỡng làm mới theo dõi SQL: không INSERT, UPDATE hay DELETE nào.
+Đối chứng: route cũ vẫn làm mới phiên khi qua ngưỡng.
 
 Dữ liệu mô phỏng (fixture). Không gọi nhà cung cấp thật.
 """
@@ -9,14 +10,16 @@ Dữ liệu mô phỏng (fixture). Không gọi nhà cung cấp thật.
 from __future__ import annotations
 
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select, text
+from sqlalchemy import event, func, select, text
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from app.db.models import Asset, AuditLog, Portfolio, PriceHistory, Transaction, UserSession
@@ -250,22 +253,101 @@ def test_no_session_is_401(owner, new_client, db_session):
 
 
 # ----------------------------------------------------------------- phiên và điều kiện chỉ đọc
-def test_preview_past_touch_interval_only_moves_session_last_seen(owner, db_session, clock: FakeClock):
-    """Phiên còn hợp lệ nhưng đã qua ngưỡng làm mới (1 phút). resolve_session ghi last_seen_at và commit.
+@contextmanager
+def _trace_sql(engine: Engine) -> Iterator[list[str]]:
+    """Ghi lại mọi câu SQL chạy trên engine trong khối `with`. Dùng để chứng minh request không INSERT/UPDATE/DELETE."""
+    statements: list[str] = []
 
-    Đây là ghi duy nhất của luồng xem trước: không có giao dịch, nhật ký hay sequence nào đổi. Điều kiện
-    "không ghi bất cứ gì" theo nghĩa chặt chẽ không đạt ở ca này; sửa cần đổi dependency xác thực ngoài
-    danh sách tệp của Task 11, nên ca này chỉ ghi nhận đúng hành vi hiện có.
+    def on_execute(conn, cursor, statement, parameters, context, executemany) -> None:  # noqa: ANN001
+        statements.append(statement.strip())
+
+    event.listen(engine, "before_cursor_execute", on_execute)
+    try:
+        yield statements
+    finally:
+        event.remove(engine, "before_cursor_execute", on_execute)
+
+
+def _writes(statements: list[str]) -> list[str]:
+    return [statement for statement in statements if statement.upper().startswith(("INSERT", "UPDATE", "DELETE"))]
+
+
+def test_preview_past_touch_interval_writes_nothing(owner, db_session, clock: FakeClock, pg_schema):
+    """Hồi quy (Task 11, lượt sửa 1): phiên còn hợp lệ nhưng đã qua ngưỡng làm mới (1 phút).
+
+    Xem trước là chỉ đọc: không INSERT, UPDATE hay DELETE nào; last_seen_at, giao dịch, sequence, nhật ký và
+    mọi trường phiên khác giữ nguyên. Request hợp lệ vẫn trả 200.
     """
     client, token, pid = owner
+    engine, _ = pg_schema
+    msa_id = str(_msa(db_session).id)
     before_state = _state(db_session, pid)
     clock.advance(minutes=2)
-    response = preview(client, token, pid, asset_id=str(_msa(db_session).id), side="buy", quantity="100")
+    with _trace_sql(engine) as statements:
+        response = preview(client, token, pid, asset_id=msa_id, side="buy", quantity="100")
     assert response.status_code == 200, response.text
-    after_state = _state(db_session, pid)
-    assert after_state["transactions"] == before_state["transactions"]
-    assert after_state["last_sequence"] == before_state["last_sequence"]
-    assert after_state["audit_rows"] == before_state["audit_rows"]
-    assert [row[0] for row in after_state["sessions"]] == [row[0] for row in before_state["sessions"]]
-    assert [row[1] for row in after_state["sessions"]] == [START + timedelta(minutes=2)]
-    assert [row[2:] for row in after_state["sessions"]] == [row[2:] for row in before_state["sessions"]]
+    assert_matches_contract("previewWhatIf", 200, response)
+    assert statements, "không ghi nhận câu SQL nào: trình theo dõi hỏng"
+    assert _writes(statements) == []
+    assert _state(db_session, pid) == before_state
+
+
+def test_rejected_csrf_past_touch_interval_writes_nothing(owner, db_session, clock: FakeClock, pg_schema):
+    """Thiếu CSRF bị 403 sau khi qua ngưỡng làm mới: vẫn không ghi gì."""
+    client, _, pid = owner
+    engine, _ = pg_schema
+    body = {"asset_id": str(_msa(db_session).id), "side": "buy", "quantity": "100"}
+    before_state = _state(db_session, pid)
+    clock.advance(minutes=2)
+    with _trace_sql(engine) as statements:
+        response = client.post(f"/api/v1/portfolios/{pid}/what-if", json=body)
+    assert response.status_code == 403, response.text
+    assert _writes(statements) == []
+    assert _state(db_session, pid) == before_state
+
+
+def test_other_users_portfolio_past_touch_interval_writes_nothing(owner, new_client, db_session, clock: FakeClock, pg_schema):
+    """Danh mục của người khác bị 404 sau khi qua ngưỡng làm mới: không ghi gì, kể cả phiên của người gọi."""
+    _, _, pid = owner
+    engine, _ = pg_schema
+    other = new_client()
+    token = register_and_login(other, EMAIL_B, PASSWORD_A)
+    msa_id = str(_msa(db_session).id)
+    before_state = _state(db_session, pid)
+    clock.advance(minutes=2)
+    with _trace_sql(engine) as statements:
+        response = preview(other, token, pid, asset_id=msa_id, side="buy", quantity="100")
+    assert response.status_code == 404, response.text
+    assert _writes(statements) == []
+    assert _state(db_session, pid) == before_state
+
+
+def test_what_if_alone_does_not_extend_idle_timeout(owner, db_session, clock: FakeClock):
+    """Chỉ dùng What-if không kéo dài thời hạn nhàn rỗi: last_seen_at vẫn là lúc đăng nhập nên 31 phút là hết hạn."""
+    client, token, pid = owner
+    msa_id = str(_msa(db_session).id)
+    clock.advance(minutes=20)
+    assert preview(client, token, pid, asset_id=msa_id, side="buy", quantity="100").status_code == 200
+    clock.advance(minutes=11)
+    response = preview(client, token, pid, asset_id=msa_id, side="buy", quantity="100")
+    assert response.status_code == 401, response.text
+    assert response.json()["error"]["code"] == "session_expired"
+
+
+def test_existing_route_past_touch_interval_still_refreshes_session(owner, db_session, clock: FakeClock):
+    """Đối chứng: route cũ dùng CurrentAuth (danh mục theo chủ sở hữu) vẫn làm mới last_seen_at khi qua ngưỡng."""
+    client, token, pid = owner
+    clock.advance(minutes=2)
+    response = client.get(f"/api/v1/portfolios/{pid}/transactions", headers=csrf_headers(token))
+    assert response.status_code == 200, response.text
+    last_seen = db_session.execute(text("select last_seen_at from sessions")).scalar_one()
+    assert last_seen == START + timedelta(minutes=2)
+
+
+def test_existing_route_keeps_idle_timeout_alive(owner, db_session, clock: FakeClock):
+    """Đối chứng thời hạn nhàn rỗi: route cũ làm mới phiên ở +20 phút nên đến +31 phút vẫn còn hiệu lực."""
+    client, token, pid = owner
+    clock.advance(minutes=20)
+    assert client.get(f"/api/v1/portfolios/{pid}/transactions", headers=csrf_headers(token)).status_code == 200
+    clock.advance(minutes=11)
+    assert client.get(f"/api/v1/portfolios/{pid}/transactions", headers=csrf_headers(token)).status_code == 200

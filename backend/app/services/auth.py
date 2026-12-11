@@ -419,8 +419,14 @@ class ResolvedSession:
     row: UserSession
 
 
-def resolve_session(db: Session, *, settings: Settings, token: str, now: datetime) -> ResolvedSession:
-    """Tra phiên từ mã thô trong cookie. Mọi trường hợp không dùng được đều là session_expired (D6)."""
+def resolve_session(
+    db: Session, *, settings: Settings, token: str, now: datetime, touch: bool = True
+) -> ResolvedSession:
+    """Tra phiên từ mã thô trong cookie. Mọi trường hợp không dùng được đều là session_expired (D6).
+
+    `touch=False` (chỉ đọc, dùng cho What-if) kiểm đầy đủ như bình thường nhưng không làm mới last_seen_at
+    và không commit. Mặc định `touch=True` là hành vi của mọi route hiện có.
+    """
     row = db.scalar(select(UserSession).where(UserSession.token_hash == hash_session_token(token)))
     if row is None:
         raise ApiError(401, "session_expired", SESSION_EXPIRED_MESSAGE)
@@ -433,7 +439,7 @@ def resolve_session(db: Session, *, settings: Settings, token: str, now: datetim
     if user is None or not user.is_active:
         raise ApiError(401, "session_expired", SESSION_EXPIRED_MESSAGE)
 
-    if now - row.last_seen_at >= SESSION_TOUCH_INTERVAL:
+    if touch and now - row.last_seen_at >= SESSION_TOUCH_INTERVAL:
         row.last_seen_at = now
         db.commit()
     return ResolvedSession(user=user, row=row)
