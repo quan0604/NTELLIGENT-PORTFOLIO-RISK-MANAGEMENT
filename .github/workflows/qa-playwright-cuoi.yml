@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: c6383e3cf112279b69ebeee5eed91788c89dc52c
+          ref: f204c7e1dbd35a4004ad814e207312eb2b24d9d0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -33,7 +33,7 @@ jobs:
           export IPRM_AI_PROVIDER=stub IPRM_E2E_CAPTURE=0 IPRM_E2E_TRACE=off
           export IPRM_E2E_BASE_URL=https://localhost:8443
           if [ "$SUITE" = v2 ]; then
-            export VITE_UI_V2=true IPRM_E2E_V2=on
+            unset VITE_UI_V2; export IPRM_E2E_V2=on
           else
             export VITE_UI_V2=false IPRM_E2E_V2=off
           fi
