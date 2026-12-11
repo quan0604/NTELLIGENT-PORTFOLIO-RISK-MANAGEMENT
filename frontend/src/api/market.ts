@@ -1,3 +1,4 @@
+import type { Gauge, Vote } from "../v2/market/analysis-model";
 import type { CandleBar } from "../v2/market/market-model";
 import { apiRequest } from "./client";
 
@@ -37,4 +38,20 @@ export function getCandles(assetId: string, range: CandleRange, interval: Candle
 
 export function getAssetSummary(assetId: string, signal?: AbortSignal) {
   return apiRequest<AssetSummary>(`/assets/${encodeURIComponent(assetId)}/summary`, { signal });
+}
+
+export interface Technicals {
+  asset_id: string;
+  interval: CandleInterval;
+  as_of: string | null;
+  indicators: { key: string; label: string; group: "oscillator" | "moving_average"; value: string | null; vote: Vote | null }[];
+  oscillators: Gauge;
+  moving_averages: Gauge;
+  overall: Gauge;
+  up_volume_share: string | null;
+  is_simulated: boolean;
+}
+
+export function getTechnicals(assetId: string, interval: CandleInterval, signal?: AbortSignal) {
+  return apiRequest<Technicals>(`/assets/${encodeURIComponent(assetId)}/technicals?interval=${interval}`, { signal });
 }

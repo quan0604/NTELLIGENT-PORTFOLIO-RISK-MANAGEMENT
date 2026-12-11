@@ -29,6 +29,33 @@ class CandleSeriesOut(BaseModel):
     bars: list[CandleOut]
 
 
+class IndicatorOut(BaseModel):
+    key: str
+    label: str
+    group: Literal["oscillator", "moving_average"]
+    value: str | None
+    vote: Literal["up", "down", "neutral"] | None
+
+
+class GaugeOut(BaseModel):
+    up: int
+    neutral: int
+    down: int
+    label: str | None
+
+
+class TechnicalsOut(BaseModel):
+    asset_id: str
+    interval: Interval
+    as_of: dt.date | None
+    indicators: list[IndicatorOut]
+    oscillators: GaugeOut
+    moving_averages: GaugeOut
+    overall: GaugeOut
+    up_volume_share: str | None
+    is_simulated: bool
+
+
 class AssetSummaryOut(BaseModel):
     asset_id: str
     symbol: str

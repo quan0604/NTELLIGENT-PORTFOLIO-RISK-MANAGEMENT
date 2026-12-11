@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import CurrentAuth
 from app.db.session import get_db
 from app.schemas.errors import error_response
-from app.schemas.market import AssetSummaryOut, CandleSeriesOut, Interval, Range
+from app.schemas.market import AssetSummaryOut, CandleSeriesOut, Interval, Range, TechnicalsOut
 from app.services import market as market_service
 
 router = APIRouter(prefix="/assets/{asset_id}", tags=["market"])
@@ -37,3 +37,8 @@ def get_candles(
 @router.get("/summary", response_model=AssetSummaryOut, operation_id="getAssetSummary", responses=RESPONSES)
 def get_summary(asset_id: str, auth: CurrentAuth, db: DbSession) -> AssetSummaryOut:
     return market_service.summary(db, market_service.get_asset(db, asset_id))
+
+
+@router.get("/technicals", response_model=TechnicalsOut, operation_id="getAssetTechnicals", responses=RESPONSES)
+def get_technicals(asset_id: str, auth: CurrentAuth, db: DbSession, interval: Interval = "day") -> TechnicalsOut:
+    return market_service.technicals(db, market_service.get_asset(db, asset_id), interval=interval)

@@ -740,6 +740,47 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /api/v1/assets/{asset_id}/technicals:
+    get:
+      tags:
+      - market
+      operationId: getAssetTechnicals
+      summary: Chỉ báo kỹ thuật của một mã
+      description: 'Mười bốn chỉ báo (RSI, Stochastic %K, MACD, Momentum và mười đường trung bình SMA/EMA) gom thành ba đồng hồ. Nhãn chỉ mô tả diễn biến giá (Tăng mạnh … Giảm mạnh), không phải khuyến nghị. Chỉ báo chưa đủ phiên và nhóm có dưới ba phiếu trả `null`. Khối lượng ở phiên tăng là tỷ trọng trên 20 nến cuối. Chỉ đọc.'
+      x-status: implemented
+      x-task: V3
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: asset_id
+        in: path
+        required: true
+        description: Khóa tài sản (`Asset.id`). Sai định dạng trả `404` như mã không tồn tại.
+        schema:
+          type: string
+      - name: interval
+        in: query
+        description: 'Khung nến để tính: ngày, tuần ISO hoặc tháng.'
+        schema:
+          type: string
+          enum:
+          - day
+          - week
+          - month
+          default: day
+      responses:
+        '200':
+          description: Chỉ báo kỹ thuật.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Technicals'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /api/v1/portfolios/{portfolio_id}/transactions:
     parameters:
     - $ref: '#/components/parameters/PortfolioId'
@@ -4889,6 +4930,104 @@ components:
         volume:
           type: [integer, 'null']
           minimum: 0
+    Technicals:
+      type: object
+      required:
+      - asset_id
+      - interval
+      - as_of
+      - indicators
+      - oscillators
+      - moving_averages
+      - overall
+      - up_volume_share
+      - is_simulated
+      properties:
+        asset_id:
+          type: string
+          pattern: ^[1-9][0-9]{0,17}$
+        interval:
+          type: string
+          enum:
+          - day
+          - week
+          - month
+        as_of:
+          type: [string, 'null']
+          format: date
+          description: Ngày của nến cuối trong khung đã tính; `null` khi mã chưa có phiên nào.
+        indicators:
+          type: array
+          description: Mười bốn mục theo thứ tự cố định. `value` và `vote` bằng `null` khi chưa đủ phiên.
+          items:
+            $ref: '#/components/schemas/Indicator'
+        oscillators:
+          $ref: '#/components/schemas/Gauge'
+        moving_averages:
+          $ref: '#/components/schemas/Gauge'
+        overall:
+          $ref: '#/components/schemas/Gauge'
+        up_volume_share:
+          type: [string, 'null']
+          pattern: ^-?\d+(\.\d+)?$
+          description: Tỷ trọng (%) khối lượng ở nến đóng cao hơn mở, trên 20 nến cuối có đủ mở và khối lượng; `null` khi tổng khối lượng bằng 0.
+        is_simulated:
+          type: boolean
+    Indicator:
+      type: object
+      required:
+      - key
+      - label
+      - group
+      - value
+      - vote
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        group:
+          type: string
+          enum:
+          - oscillator
+          - moving_average
+        value:
+          type: [string, 'null']
+          pattern: ^-?\d+(\.\d+)?$
+        vote:
+          type: [string, 'null']
+          enum:
+          - up
+          - down
+          - neutral
+          - null
+    Gauge:
+      type: object
+      description: Số phiếu của một nhóm và nhãn tổng hợp. Nhãn `null` khi nhóm có dưới ba phiếu hợp lệ.
+      required:
+      - up
+      - neutral
+      - down
+      - label
+      properties:
+        up:
+          type: integer
+          minimum: 0
+        neutral:
+          type: integer
+          minimum: 0
+        down:
+          type: integer
+          minimum: 0
+        label:
+          type: [string, 'null']
+          enum:
+          - 'Tăng mạnh'
+          - 'Nghiêng tăng'
+          - 'Trung tính'
+          - 'Nghiêng giảm'
+          - 'Giảm mạnh'
+          - null
     CandleSeries:
       type: object
       required:

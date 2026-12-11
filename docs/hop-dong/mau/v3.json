@@ -22,6 +22,24 @@
         "performance": { "1W": "1.20", "1M": "-0.80", "3M": "4.10", "6M": null, "YTD": null, "1Y": null },
         "is_simulated": true
       }
+    },
+    {
+      "name": "getAssetTechnicals · thành công",
+      "operationId": "getAssetTechnicals",
+      "status": 200,
+      "tham_so": { "interval": "day" },
+      "response": {
+        "asset_id": "1", "interval": "day", "as_of": "2026-10-23",
+        "indicators": [
+          { "key": "rsi14", "label": "RSI (14)", "group": "oscillator", "value": "48.12", "vote": "neutral" },
+          { "key": "sma20", "label": "SMA 20", "group": "moving_average", "value": "65832.65", "vote": "up" }
+        ],
+        "oscillators": { "up": 3, "neutral": 1, "down": 0, "label": "Tăng mạnh" },
+        "moving_averages": { "up": 5, "neutral": 0, "down": 5, "label": "Trung tính" },
+        "overall": { "up": 8, "neutral": 1, "down": 5, "label": "Nghiêng tăng" },
+        "up_volume_share": "75.8",
+        "is_simulated": true
+      }
     }
   ]
 }

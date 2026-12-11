@@ -1,9 +1,10 @@
 from datetime import date
+from decimal import Decimal
 
 import pytest
 from sqlalchemy import select
 
-from app.db.models import Asset
+from app.db.models import Asset, PriceHistory
 from app.market_data.synthetic import seed_market_history
 from app.services.markets import seed_market_demo
 from tests.conftest import PASSWORD_A, START
@@ -85,3 +86,68 @@ def test_close_only_history_has_null_ohlc_and_null_volume(client, db_session):
     body = response.json()
     assert body["bars"] and all(bar["open"] is None and bar["volume"] is None for bar in body["bars"])
     assert_matches_contract("getAssetCandles", 200, response)
+
+
+# ---- Task 7: API chỉ báo kỹ thuật
+
+
+def test_technicals_have_fourteen_indicators_and_no_advice_words(client, msa):
+    response = client.get(f"/api/v1/assets/{msa}/technicals")
+    assert response.status_code == 200
+    assert_matches_contract("getAssetTechnicals", 200, response)
+    assert len(response.json()["indicators"]) == 14
+    assert "Mua" not in response.text and "Bán" not in response.text
+
+
+def test_technicals_bad_interval_is_422(client, msa):
+    response = client.get(f"/api/v1/assets/{msa}/technicals?interval=hour")
+    assert response.status_code == 422
+    assert_matches_contract("getAssetTechnicals", 422, response)
+
+
+def test_technicals_require_login(new_client, msa):
+    response = new_client().get(f"/api/v1/assets/{msa}/technicals")
+    assert response.status_code == 401
+    assert_matches_contract("getAssetTechnicals", 401, response)
+
+
+def test_technicals_unknown_asset_is_404(client, msa):
+    response = client.get("/api/v1/assets/999999/technicals")
+    assert response.status_code == 404
+    assert_matches_contract("getAssetTechnicals", 404, response)
+
+
+def test_technicals_as_of_is_last_bar_of_each_interval(client, msa):
+    for interval in ("day", "week", "month"):
+        response = client.get(f"/api/v1/assets/{msa}/technicals?interval={interval}")
+        assert response.status_code == 200, interval
+        assert_matches_contract("getAssetTechnicals", 200, response)
+        body = response.json()
+        candles = client.get(f"/api/v1/assets/{msa}/candles?range=ALL&interval={interval}").json()
+        assert body["interval"] == interval
+        assert body["as_of"] == candles["bars"][-1]["date"], interval
+        assert body["is_simulated"] is True
+        assert len(body["indicators"]) == 14
+
+
+def test_technicals_thin_history_gives_nulls_not_500(client, db_session, msa):
+    exchange = db_session.scalar(select(Asset.exchange).where(Asset.symbol == "MSA"))
+    asset = Asset(symbol="TSTVN", name="Mã thử ít phiên", asset_type="stock", currency="VND", exchange=exchange)
+    db_session.add(asset)
+    db_session.flush()
+    for day, close in ((date(2026, 1, 5), "10000"), (date(2026, 1, 6), "10100")):
+        db_session.add(
+            PriceHistory(
+                asset_id=asset.id, session_date=day, close=Decimal(close), currency="VND",
+                source="fixture", is_simulated=True,
+            )
+        )
+    db_session.commit()
+    response = client.get(f"/api/v1/assets/{asset.id}/technicals")
+    body = response.json()
+    assert response.status_code == 200
+    assert_matches_contract("getAssetTechnicals", 200, response)
+    assert len(body["indicators"]) == 14
+    assert all(item["value"] is None and item["vote"] is None for item in body["indicators"])
+    assert body["overall"]["label"] is None and body["up_volume_share"] is None
+    assert body["as_of"] == "2026-01-06" and body["is_simulated"] is True

@@ -3,15 +3,23 @@
 from __future__ import annotations
 
 import re
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.analytics.bars import Bar, normalize, percent_change, performance, resample, shift_months
+from app.analytics.indicators import technical_summary
 from app.core.errors import ApiError
 from app.db.models import Asset, PriceHistory
-from app.schemas.market import AssetSummaryOut, CandleOut, CandleSeriesOut
+from app.schemas.market import (
+    AssetSummaryOut,
+    CandleOut,
+    CandleSeriesOut,
+    GaugeOut,
+    IndicatorOut,
+    TechnicalsOut,
+)
 from app.services.analytics import price_text
 
 RANGE_MONTHS = {"1M": 1, "3M": 3, "6M": 6, "1Y": 12}
@@ -64,6 +72,34 @@ def candles(db: Session, asset: Asset, *, range_code: str, interval: str) -> Can
             )
             for bar in resample([_bar(row) for row in rows], interval)
         ],
+    )
+
+
+def _number(value: Decimal | None) -> str | None:
+    return None if value is None else str(value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
+def technicals(db: Session, asset: Asset, *, interval: str) -> TechnicalsOut:
+    rows = _rows(db, asset.id)
+    bars = resample([_bar(row) for row in rows], interval)
+    result = technical_summary(bars)
+
+    def gauge(item) -> GaugeOut:
+        return GaugeOut(up=item.up, neutral=item.neutral, down=item.down, label=item.label)
+
+    return TechnicalsOut(
+        asset_id=str(asset.id),
+        interval=interval,
+        as_of=bars[-1].day if bars else None,
+        indicators=[
+            IndicatorOut(key=i.key, label=i.label, group=i.group, value=_number(i.value), vote=i.vote)
+            for i in result.indicators
+        ],
+        oscillators=gauge(result.oscillators),
+        moving_averages=gauge(result.moving_averages),
+        overall=gauge(result.overall),
+        up_volume_share=None if result.up_volume_share is None else str(result.up_volume_share),
+        is_simulated=any(row.is_simulated for row in rows),
     )
 
 

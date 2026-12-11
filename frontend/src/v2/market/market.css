@@ -246,3 +246,75 @@
 .mk-performance {
   margin-top: var(--space-3);
 }
+
+/* Tab Kỹ thuật: ba đồng hồ, bảng chỉ báo, thanh khối lượng. */
+.mk-gauges {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+@media (max-width: 700px) {
+  .mk-gauges {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.mk-gauge {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  text-align: center;
+  font-size: var(--fs-sm);
+}
+
+.mk-gauge figcaption {
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.mk-gauge svg {
+  width: 100%;
+  max-width: 200px;
+  height: auto;
+  color: var(--text);
+}
+
+.mk-tech-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.mk-tech-table th,
+.mk-tech-table td {
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.mk-tech-table tbody th {
+  font-weight: 600;
+}
+
+.mk-volume-bar {
+  display: flex;
+  height: 10px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--surface-2);
+}
+
+.mk-volume-up {
+  background: var(--up);
+}
+
+.mk-volume-rest {
+  background: var(--line);
+}
