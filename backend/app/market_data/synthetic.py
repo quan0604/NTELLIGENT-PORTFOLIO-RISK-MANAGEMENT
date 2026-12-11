@@ -15,6 +15,7 @@ from app.db.models import Asset, PriceHistory
 
 
 _MIN_STEP = Decimal("0.00000001")  # NUMERIC(24, 8) của price_history
+_MAX_PRICE = Decimal("9999999999999999.99999999")  # trần NUMERIC(24, 8): 16 chữ số nguyên, 8 số lẻ
 
 
 def _step(price: Decimal) -> Decimal:
@@ -31,7 +32,8 @@ def _step(price: Decimal) -> Decimal:
 
 
 def _times(price: Decimal, factor: float, step: Decimal) -> Decimal:
-    return (price * Decimal(str(round(factor, 6)))).quantize(step, rounding=ROUND_HALF_UP)
+    """price × factor làm tròn theo bước, kẹp trong trần cột; không kẹp thì giá gần trần tràn NUMERIC(24, 8)."""
+    return min((price * Decimal(str(round(factor, 6)))).quantize(step, rounding=ROUND_HALF_UP), _MAX_PRICE)
 
 
 def weekdays(start: date, end: date) -> list[date]:
@@ -57,7 +59,8 @@ def walk_closes(symbol: str, days: Sequence[date], anchor: Decimal, *, backward:
     for day in reversed(days) if backward else days:
         rng = random.Random(f"walk:{symbol}:{day.isoformat()}")
         factor = Decimal(str(round(1 + rng.uniform(-0.02, 0.0205), 6)))
-        price = max((price / factor if backward else price * factor).quantize(step, rounding=ROUND_HALF_UP), step)
+        moved = (price / factor if backward else price * factor).quantize(step, rounding=ROUND_HALF_UP)
+        price = min(max(moved, step), _MAX_PRICE)
         out.append(price)
     return out[::-1] if backward else out
 

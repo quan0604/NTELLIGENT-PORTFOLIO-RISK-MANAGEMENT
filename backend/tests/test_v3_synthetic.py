@@ -31,3 +31,18 @@ def test_tiny_positive_close_gives_positive_ohlc():
     for close in (D("0.001"), D("0.0005"), D("0.00000002")):
         o, h, low, v = generate_ohlcv("AAPL", date(2026, 10, 13), close)
         assert o > 0 and low > 0 and low <= min(o, close) and h >= max(o, close) and v > 0
+
+
+MAX_PRICE = D("9999999999999999.99999999")  # trần NUMERIC(24, 8)
+
+
+def test_bar_at_column_limit_stays_within_numeric_range():
+    o, h, low, v = generate_ohlcv("AAPL", date(2026, 10, 13), MAX_PRICE)
+    assert all(0 < p <= MAX_PRICE for p in (o, h, low)) and v > 0
+    assert low <= min(o, MAX_PRICE) and h >= max(o, MAX_PRICE)
+
+
+def test_walk_at_column_limit_stays_within_numeric_range():
+    days = weekdays(date(2026, 10, 12), date(2026, 10, 30))
+    closes = walk_closes("AAPL", days, MAX_PRICE, backward=False)
+    assert all(0 < c <= MAX_PRICE for c in closes)

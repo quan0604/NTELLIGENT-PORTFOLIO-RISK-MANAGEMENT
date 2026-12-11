@@ -88,3 +88,29 @@ def test_tiny_csv_close_seeds_without_violating_ohlc_check(db_session):
     assert all(r.open > 0 and r.low > 0 and r.high >= r.low for r in got.values())
     assert max(got) == date(2026, 10, 13)
     assert (seed_market_history(db_session, start=FROM).inserted, seed_market_history(db_session, start=FROM).filled) == (0, 0)
+
+
+def test_csv_close_at_column_limit_seeds_without_numeric_overflow(db_session):
+    ensure_catalog_assets(db_session, load_demo_catalog())
+    db_session.commit()
+    csv_text = "symbol,session_date,close,source\nAAPL,2026-10-13,9999999999999999.99999999,fixture\n"
+    report = run_csv_import(
+        db_session,
+        csv_text=csv_text,
+        catalog=load_demo_catalog(),
+        calendar=load_demo_calendar(),
+        is_simulated=True,
+    )
+    db_session.commit()
+    assert report.status == "success"
+
+    result = seed_market_history(db_session, start=date(2026, 10, 13))
+    db_session.commit()
+    assert result.inserted == 0 and result.filled == 1
+
+    anchor = rows(db_session, "AAPL")[-1]
+    assert anchor.close == Decimal("9999999999999999.99999999")
+    assert all(p is None or Decimal("0") < p <= Decimal("9999999999999999.99999999") for p in (anchor.open, anchor.high, anchor.low))
+    assert anchor.low <= min(anchor.open, anchor.close) and anchor.high >= max(anchor.open, anchor.close)
+    assert (seed_market_history(db_session, start=date(2026, 10, 13)).inserted,
+            seed_market_history(db_session, start=date(2026, 10, 13)).filled) == (0, 0)
