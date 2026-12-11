@@ -500,3 +500,8 @@
 /* Bảng Mùa vụ: thu gọn ô để đủ T1–T12 ở 1440 px mà không cần cuộn ngang (Task 10C). */
 .mk-season-table th,
 .mk-season-table td { padding: 6px 3px; font-size: 12px; }
+
+.mk-whatif-form { display: grid; gap: 8px; }
+.mk-whatif-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+.mk-whatif-table th, .mk-whatif-table td { padding: 4px 2px; text-align: right; }
+.mk-whatif-table th:first-child { text-align: left; }

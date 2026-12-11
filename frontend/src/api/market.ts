@@ -1,5 +1,6 @@
 import type { Gauge, SeasonPoint, Surprise, Vote } from "../v2/market/analysis-model";
 import type { CandleBar } from "../v2/market/market-model";
+import type { WhatIfSnapshot } from "../v2/market/what-if-model";
 import { apiRequest } from "./client";
 
 export type CandleRange = "1M" | "3M" | "6M" | "1Y" | "ALL";
@@ -103,4 +104,32 @@ export interface EconomicEvent {
 export function getEconomicEvents(minImportance: 1 | 3, signal?: AbortSignal) {
   const query = new URLSearchParams({ min_importance: String(minImportance) });
   return apiRequest<{ items: EconomicEvent[] }>(`/economic-events?${query}`, { signal });
+}
+
+export interface WhatIfResult {
+  as_of: string;
+  trade_date: string;
+  currency: "USD" | "VND";
+  symbol: string;
+  price_currency: "USD" | "VND";
+  price_used: string;
+  estimated_fee: string;
+  estimated_tax: string;
+  before: WhatIfSnapshot;
+  after: WhatIfSnapshot;
+}
+
+/** Xem thử một lệnh giả định. Không ghi gì vào sổ; chỉ gọi endpoint What-if. */
+export function previewWhatIf(
+  portfolioId: string,
+  body: { asset_id: string; side: "buy" | "sell"; quantity: string; price: string | null },
+  csrfToken: string,
+  signal?: AbortSignal,
+) {
+  return apiRequest<WhatIfResult>(`/portfolios/${encodeURIComponent(portfolioId)}/what-if`, {
+    method: "POST",
+    body,
+    csrfToken,
+    signal,
+  });
 }

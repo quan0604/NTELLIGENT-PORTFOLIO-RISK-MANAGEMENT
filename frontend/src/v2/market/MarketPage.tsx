@@ -29,6 +29,7 @@ import { NewsList } from "./NewsList";
 import { PriceChart } from "./PriceChart";
 import { SeasonalsTab } from "./SeasonalsTab";
 import { TechnicalsTab } from "./TechnicalsTab";
+import { WhatIfCard } from "./WhatIfCard";
 import { SymbolPanel, formatCount, formatPercent, formatPrice, percentTone } from "./SymbolPanel";
 import "./market.css";
 
@@ -129,7 +130,15 @@ type TradingState = { trades: Transaction[]; positions: Position[] } | null;
  * Trang Thị trường. Mã và tab nằm trong hash (`#/ma?a=<id>&tab=…&p=<danh mục>`).
  * Thiếu mã thì chọn mã đầu của danh sách theo dõi đầu tiên, rồi mới đến mã đầu của danh sách mã.
  */
-export function MarketPage({ hash, portfolioId }: { hash: string; portfolioId: string | null }) {
+export function MarketPage({
+  hash,
+  portfolioId,
+  csrfToken = null,
+}: {
+  hash: string;
+  portfolioId: string | null;
+  csrfToken?: string | null;
+}) {
   const { assetId, tab } = parseMarketHash(hash);
   const [range, setRange] = useState<CandleRange>("3M");
   const [mode, setMode] = useState<"candle" | "line">("candle");
@@ -422,7 +431,9 @@ export function MarketPage({ hash, portfolioId }: { hash: string; portfolioId: s
           watchError={watch.status === "error"}
           currentId={assetId}
           onPick={selectAsset}
-        />
+        >
+          <WhatIfCard key={`${assetId}:${portfolioId}`} assetId={assetId} portfolioId={portfolioId} csrfToken={csrfToken} />
+        </SymbolPanel>
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { AssetSummary } from "../../api/market";
 
 const PRICE_FORMAT = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
@@ -44,6 +45,7 @@ export function SymbolPanel({
   watchError = false,
   currentId,
   onPick,
+  children,
 }: {
   summary: AssetSummary | null;
   watched: readonly WatchedSymbol[];
@@ -51,6 +53,8 @@ export function SymbolPanel({
   watchError?: boolean;
   currentId: string;
   onPick: (assetId: string) => void;
+  /** Thẻ thêm ở cuối cột phải. */
+  children?: ReactNode;
 }) {
   return (
     <aside className="mk-side" aria-label="Danh sách theo dõi và thông tin mã">
@@ -102,6 +106,7 @@ export function SymbolPanel({
           </dl>
         </section>
       ) : null}
+      {children}
     </aside>
   );
 }
