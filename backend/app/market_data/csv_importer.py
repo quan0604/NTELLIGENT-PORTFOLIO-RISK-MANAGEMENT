@@ -12,9 +12,11 @@ from app.market_data.types import ImportIssue, PriceKey, PriceRecord, UpsertCoun
 
 
 CSV_FIELDS = ("symbol", "session_date", "close", "source")
+OHLCV_FIELDS = ("open", "high", "low", "volume")
 PRICE_SOURCES = frozenset({"csv", "twelvedata", "fixture"})
 MAX_CLOSE_DECIMAL_PLACES = 8
 MAX_CLOSE_VALUE_EXCLUSIVE = Decimal("1E16")
+MAX_VOLUME = 2**63 - 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,6 +31,47 @@ class ImportOutcome:
     batch: ParsedPriceBatch
     counts: UpsertCounts
     status: str
+
+
+def _parse_ohlcv(row, close, add_issue) -> tuple[Decimal | None, Decimal | None, Decimal | None, int | None]:
+    text = {name: str(row.get(name) or "").strip() for name in OHLCV_FIELDS}
+    prices: list[Decimal] = []
+    given = [text[name] for name in ("open", "high", "low")]
+    if any(given) and not all(given):
+        add_issue("incomplete_ohlc", "open, high and low must be given together")
+    elif all(given):
+        try:
+            prices = [Decimal(value) for value in given]
+        except InvalidOperation:
+            add_issue("invalid_ohlc", "open, high and low must be decimal numbers")
+        else:
+            if not all(p.is_finite() and 0 < p < MAX_CLOSE_VALUE_EXCLUSIVE for p in prices):
+                add_issue("invalid_ohlc", "open, high and low must be positive")
+                prices = []
+            elif any(max(0, -p.as_tuple().exponent) > MAX_CLOSE_DECIMAL_PLACES for p in prices):
+                add_issue(
+                    "invalid_ohlc",
+                    f"open, high and low must have at most {MAX_CLOSE_DECIMAL_PLACES} decimal places",
+                )
+                prices = []
+            elif close is not None and (prices[1] < max(prices[0], close) or prices[2] > min(prices[0], close)):
+                add_issue("inconsistent_ohlc", "high must cover open and close, low must not exceed them")
+                prices = []
+    volume = None
+    if text["volume"]:
+        # Bỏ số 0 đầu trước khi đo độ dài, để int() không bao giờ nhận chuỗi quá dài.
+        digits = text["volume"].lstrip("0") or "0"
+        if (
+            text["volume"].isascii()
+            and text["volume"].isdigit()
+            and len(digits) <= len(str(MAX_VOLUME))
+            and int(digits) <= MAX_VOLUME
+        ):
+            volume = int(digits)
+        else:
+            add_issue("invalid_volume", f"volume must be an integer from 0 to {MAX_VOLUME}")
+    open_, high, low = prices if prices else (None, None, None)
+    return open_, high, low, volume
 
 
 def parse_price_csv(
@@ -58,13 +101,17 @@ def parse_price_csv(
     normalized_headers = [
         (field or "").strip().lstrip("\ufeff") for field in reader.fieldnames
     ]
-    if len(set(normalized_headers)) != len(normalized_headers) or set(normalized_headers) != set(CSV_FIELDS):
+    allowed_headers = {frozenset(CSV_FIELDS), frozenset(CSV_FIELDS + OHLCV_FIELDS)}
+    if len(set(normalized_headers)) != len(normalized_headers) or frozenset(normalized_headers) not in allowed_headers:
         issue = ImportIssue(
             line_number=1,
             symbol=None,
             session_date=None,
             code="invalid_header",
-            message=f"CSV header must contain exactly: {', '.join(CSV_FIELDS)}",
+            message=(
+                f"CSV header must contain exactly: {', '.join(CSV_FIELDS)}; "
+                f"optionally also: {', '.join(OHLCV_FIELDS)}"
+            ),
         )
         return ParsedPriceBatch((), (issue,), tuple(sorted(expected)))
     reader.fieldnames = normalized_headers
@@ -96,7 +143,10 @@ def parse_price_csv(
             )
 
         if None in row and any(str(value or "").strip() for value in row[None] or []):
-            add_issue("extra_columns", "row contains more values than the four-column format")
+            add_issue(
+                "extra_columns",
+                f"row has {len(row[None])} value(s) beyond the {len(normalized_headers)} header columns",
+            )
 
         if not symbol:
             add_issue("missing_symbol", "symbol is required")
@@ -146,6 +196,8 @@ def parse_price_csv(
                     )
                     close = None
 
+        open_, high, low, volume = _parse_ohlcv(row, close, add_issue)
+
         source = str(row.get("source") or "").strip().lower()
         if source not in PRICE_SOURCES:
             add_issue("unsupported_source", "source must be csv, twelvedata, or fixture")
@@ -171,6 +223,10 @@ def parse_price_csv(
                 close=close,
                 source=source,
                 is_simulated=is_simulated,
+                open=open_,
+                high=high,
+                low=low,
+                volume=volume,
             )
         )
 

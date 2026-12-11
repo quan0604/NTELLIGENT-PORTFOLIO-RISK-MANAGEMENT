@@ -16,6 +16,10 @@ class PriceRecord:
     close: Decimal
     source: str
     is_simulated: bool
+    open: Decimal | None = None
+    high: Decimal | None = None
+    low: Decimal | None = None
+    volume: int | None = None
 
     @property
     def key(self) -> PriceKey:

@@ -14,7 +14,7 @@ import uuid
 from collections.abc import Iterable, Sequence
 from datetime import datetime
 
-from sqlalchemy import literal_column, or_, select
+from sqlalchemy import func, literal_column, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -64,6 +64,10 @@ class SqlPriceHistoryRepository:
                 is_simulated=record.is_simulated,
                 sync_run_id=self._sync_run_id,
                 updated_at=self._updated_at,
+                open=record.open,
+                high=record.high,
+                low=record.low,
+                volume=record.volume,
             )
             excluded = insert_stmt.excluded
             stmt = (
@@ -75,11 +79,21 @@ class SqlPriceHistoryRepository:
                         "is_simulated": excluded.is_simulated,
                         "sync_run_id": excluded.sync_run_id,
                         "updated_at": excluded.updated_at,
+                        **{
+                            name: func.coalesce(getattr(excluded, name), getattr(PriceHistory, name))
+                            for name in ("open", "high", "low", "volume")
+                        },
                     },
                     where=or_(
                         PriceHistory.close.is_distinct_from(excluded.close),
                         PriceHistory.source.is_distinct_from(excluded.source),
                         PriceHistory.is_simulated.is_distinct_from(excluded.is_simulated),
+                        *[
+                            func.coalesce(getattr(excluded, name), getattr(PriceHistory, name)).is_distinct_from(
+                                getattr(PriceHistory, name)
+                            )
+                            for name in ("open", "high", "low", "volume")
+                        ],
                     ),
                 )
                 .returning(literal_column("(xmax = 0)").label("inserted"))

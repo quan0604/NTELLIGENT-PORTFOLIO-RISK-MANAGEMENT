@@ -337,6 +337,12 @@ class PriceHistory(Base):
         CheckConstraint("source IN ('csv', 'twelvedata', 'fixture')", name="ck_price_history_source"),
         CheckConstraint("source <> 'fixture' OR is_simulated", name="ck_price_history_fixture_simulated"),
         CheckConstraint("currency IN ('USD', 'VND')", name="ck_price_history_currency"),
+        CheckConstraint(
+            "(open IS NULL OR open > 0) AND (high IS NULL OR high > 0) AND (low IS NULL OR low > 0)",
+            name="ck_price_history_ohlc_positive",
+        ),
+        CheckConstraint("high IS NULL OR low IS NULL OR high >= low", name="ck_price_history_high_low"),
+        CheckConstraint("volume IS NULL OR volume >= 0", name="ck_price_history_volume_nonneg"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -352,6 +358,10 @@ class PriceHistory(Base):
     )
     updated_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
     currency: Mapped[str] = mapped_column(CHAR(3), nullable=False, default="USD", server_default="USD")
+    open: Mapped[Decimal | None] = mapped_column(Numeric(24, 8), nullable=True)
+    high: Mapped[Decimal | None] = mapped_column(Numeric(24, 8), nullable=True)
+    low: Mapped[Decimal | None] = mapped_column(Numeric(24, 8), nullable=True)
+    volume: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
 
 class PriceRuleSet(Base):
