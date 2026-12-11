@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, fieldErrorsFrom, messageWithRequestId } from "../../api/client";
 import { previewWhatIf, type WhatIfResult } from "../../api/market";
-import { formatPrice } from "./SymbolPanel";
-import { whatIfRows } from "./what-if-model";
+import { whatIfPriceLine, whatIfRows } from "./what-if-model";
 
 function errorText(reason: unknown): string {
   if (reason instanceof ApiError) {
@@ -68,6 +67,8 @@ export function WhatIfCard({
     }
   }
 
+  const priceLine = result === null ? null : whatIfPriceLine(result);
+
   return (
     <section className="mk-card mk-whatif" aria-labelledby="mk-whatif-title">
       <h2 id="mk-whatif-title" className="mk-card-title">Thử trước khi mua</h2>
@@ -103,7 +104,7 @@ export function WhatIfCard({
         </form>
       )}
       {error !== null ? <p className="v2-notice v2-notice-err" role="alert">{error}</p> : null}
-      {result !== null ? (
+      {result !== null && priceLine !== null ? (
         <>
           <table className="mk-whatif-table">
             <thead>
@@ -124,7 +125,7 @@ export function WhatIfCard({
             </tbody>
           </table>
           <p className="v2-muted mk-legend">
-            Giá {formatPrice(result.price_used)} {result.price_currency} · phí ước tính {formatPrice(result.estimated_fee)} {result.currency}. Không ghi vào sổ.
+            Giá {priceLine.price} · phí ước tính {priceLine.fee}. Không ghi vào sổ.
           </p>
         </>
       ) : null}
