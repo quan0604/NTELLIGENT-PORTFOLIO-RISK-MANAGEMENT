@@ -8,7 +8,7 @@
 
 **Đóng nghiệm thu kỹ thuật: ĐẠT.** Mã sản phẩm đã vào `main` đầy đủ, kiểm tự động đạt toàn bộ. Các mục ở mục 5 chưa làm và không được tính là đạt.
 
-Sau commit này `main` chỉ thêm tài liệu; mã sản phẩm giữ nguyên như bản nghiệm thu.
+Ngày 11/12/2026 Chủ dự án ra lệnh chuyển mặc định sang giao diện v2, gắn tag `v2.0` và phát hành. So với bản nghiệm thu, bản `v2.0` chỉ đổi giá trị mặc định của `VITE_UI_V2`, bước build v1 trong CI và tài liệu. Giao diện v1 vẫn dựng được bằng `VITE_UI_V2=false`.
 
 ## 2. Kết quả kiểm trên bản nghiệm thu
 
@@ -40,16 +40,14 @@ Lượt Playwright chạy trên GitHub Actions bằng workflow tạm ở nhánh 
 | V3 Sao kê, chỉ số, theo dõi | Đạt | Biên bản kiểm chéo T28 chưa được ký |
 | V4 Giao dịch giấy, cảnh báo | Đạt trong phạm vi XSTC phiên thường | Biên bản kiểm chéo T31 chưa được ký |
 | V5 Báo cáo, trợ lý AI | Đạt ở chế độ giả lập | Chấm tay FX-8 của hai người |
-| V6 Bản nộp v2.0 | Gói, demo-flow, bảo mật, Playwright đạt | Hồ sơ diễn tập, tag `v2.0` |
+| V6 Bản nộp v2.0 | Gói, demo-flow, bảo mật, Playwright đạt | Hồ sơ diễn tập |
 
 ## 5. Chưa làm
 
 1. Chấm tay FX-8 bởi hai người độc lập.
 2. Diễn tập và tài liệu báo cáo: Chủ dự án quyết định bỏ diễn tập; nhóm tự viết tài liệu.
-3. Cắt chuyển mặc định sang giao diện v2 (hiện bật bằng `VITE_UI_V2=true`).
-4. Tag `v2.0` và phát hành.
-5. Đo tải và hiệu năng qua nginx/TLS trên bản nghiệm thu. Số đo gần nhất của một báo cáo: PDF 14,2 giây, XLSX 8,2 giây.
-6. Kiểm khôi phục sao lưu thật trên Windows.
+3. Đo tải và hiệu năng qua nginx/TLS trên bản nghiệm thu. Số đo gần nhất của một báo cáo: PDF 14,2 giây, XLSX 8,2 giây.
+4. Kiểm khôi phục sao lưu thật trên Windows.
 
 ## 6. Giới hạn của sản phẩm và quyết định chờ Chủ dự án
 
@@ -62,7 +60,6 @@ Giới hạn:
 Quyết định chờ:
 
 - Mở rộng dự án hay dừng ở bản này.
-- Nếu phát hành: cắt chuyển giao diện v2, tag `v2.0`.
 - Có bật model AI thật hay không (cần duyệt chi phí và bổ sung lớp chặn).
 - Có công khai NAV theo phiên của thành viên trong bảng xếp hạng hay không.
 - Người không phải chủ nhóm có được nhận mã tham gia khi gọi API tham gia nhóm hay không.
@@ -81,9 +78,8 @@ Quyết định chờ:
 Từ thư mục `deploy/` của `main`:
 
 1. Tạo bí mật (một lần): `sh gen-secrets.sh`
-2. Bật giao diện v2: thêm dòng `VITE_UI_V2=true` vào `deploy/.env`
-3. Dựng và chạy: `docker compose -p iprm-demo up -d --build --wait`
-4. Nạp dữ liệu mẫu và tạo quản trị viên: `sh demo-seed.sh -p iprm-demo <email-của-bạn>`
-5. Mở `https://localhost:8443`
+2. Dựng và chạy: `docker compose -p iprm-demo up -d --build --wait`
+3. Nạp dữ liệu mẫu và tạo quản trị viên: `sh demo-seed.sh -p iprm-demo <email-của-bạn>`
+4. Mở `https://localhost:8443`
 
 Dữ liệu mẫu chủ yếu đến tháng 10/2026; để xem đủ số của danh mục đa tiền, chọn ngày chốt 13/10/2026.

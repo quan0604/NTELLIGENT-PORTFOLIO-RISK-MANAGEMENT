@@ -6,7 +6,7 @@ Bản 2.0 gồm backend FastAPI + PostgreSQL 17, frontend React/TypeScript build
 
 Tính năng backend (theo `backend/app/api/v1/`): tài khoản và phiên đăng nhập; danh mục, giao dịch, nắm giữ; định giá, hiệu suất, phân bổ, rủi ro; đa tiền tệ USD/VND; lịch sàn và mã tài sản; nhập sao kê CSV; cảnh báo giá (trong ứng dụng và email); lệnh giấy và nhóm lớp; danh mục theo dõi; so sánh với chỉ số; báo cáo định kỳ PDF/XLSX; tóm tắt tin và trợ lý AI (mặc định `stub`).
 
-Giao diện v2 do thành viên khác phụ trách và không được mô tả ở đây. Cờ `VITE_UI_V2` mặc định `false` (mục 3).
+Giao diện v2 là mặc định. Đặt `VITE_UI_V2=false` rồi build lại nếu cần giao diện v1 (mục 3). README này không mô tả giao diện.
 
 **Dữ liệu trong bản demo là dữ liệu mô phỏng.** Giá, chỉ số, tỷ giá và tin trong bộ seed không phải dữ liệu thị trường thật (mục 2.4).
 
@@ -21,7 +21,7 @@ Giao diện v2 do thành viên khác phụ trách và không được mô tả �
 | `backend` | FastAPI/uvicorn, số tiến trình theo `WEB_CONCURRENCY` (mặc định 2). Đọc volume báo cáo (chỉ đọc). | Không |
 | `migrate` | `alembic upgrade head`, chạy một lần rồi thoát 0 | Không |
 | `maintenance` | Mỗi giờ: dọn phiên hết hạn và bộ đếm đăng nhập sai | Không |
-| `worker` | Mỗi 300 giây: dựng báo cáo, tóm tắt tin, khớp lệnh giấy, đánh giá cảnh báo (mục 4). Ghi volume báo cáo. | Không |
+| `worker` | Dựng báo cáo mỗi 10 giây; tóm tắt tin, khớp lệnh giấy, đánh giá cảnh báo mỗi 300 giây (mục 4). Ghi volume báo cáo. | Không |
 | `postgres` | PostgreSQL 17, volume `iprm-demo_iprm_demo_pgdata` | Không |
 
 Tệp chồng tùy chọn `deploy/compose.mail.yaml` thêm dịch vụ `mailpit` (mục 6.3). Chỉ `edge` (và `mailpit` khi bật tệp chồng) mở cổng ra máy host, và chỉ trên `127.0.0.1`.
@@ -197,7 +197,7 @@ Linux: thêm chứng chỉ vào kho CA của hệ điều hành, hoặc chỉ tr
 |---|---|---|
 | `WEB_CONCURRENCY` | `2` | Số tiến trình uvicorn trong backend. |
 | `LOGIN_HASH_CONCURRENCY` | `1` | Số lần băm mật khẩu đồng thời trong một tiến trình. Đỉnh bộ nhớ xấp xỉ `WEB_CONCURRENCY` × giá trị này × 64 MiB. Chỉ tăng khi đã đo lại và nâng trần bộ nhớ (mục 6.5). |
-| `VITE_UI_V2` | `false` | Build-arg của frontend. Đặt `true` rồi build lại để bật giao diện v2. |
+| `VITE_UI_V2` | `true` | Build-arg của frontend. Đặt `false` rồi build lại để dùng giao diện v1. |
 
 **Email (SMTP)**
 
@@ -233,7 +233,7 @@ Mặc định là `stub`, nên CI và phát triển không gọi nhà cung cấp
 
 ## 4. Worker và tác vụ nền
 
-Service `worker` chạy vòng lặp trong `compose.yaml`. Mỗi vòng cách nhau 300 giây và chạy theo thứ tự:
+Service `worker` chạy vòng lặp trong `compose.yaml`. `build-reports` chạy mỗi `WORKER_REPORT_INTERVAL` giây (mặc định 10); ba job còn lại chạy theo nhóm, không quá một lần mỗi 300 giây. Thứ tự:
 
 1. `build-reports`: lấy báo cáo ở trạng thái `queued`, tạo tệp PDF/XLSX trong volume báo cáo, ghi `file_sha256` và `file_size`. Chạy lại không tạo trùng.
 2. `summarize-news`: tóm tắt tin theo lô. Mặc định dùng nhà cung cấp `stub`.
@@ -434,9 +434,9 @@ Kiểm build sạch: `docker compose -p iprm-g5-buildcheck -f compose.yaml build
 
 - **SMTP không hỗ trợ xác thực.** Không đưa thông tin đăng nhập vào URL.
 - **Dữ liệu mô phỏng.** Giá, chỉ số, tỷ giá, lịch, biểu phí và tin trong bộ seed là dữ liệu mô phỏng, không phải số liệu thị trường thật.
-- **Lệnh giấy** chưa kiểm bước giá và biên độ giá.
-- **Giao diện v2** do thành viên khác phụ trách. README này không mô tả giao diện.
-- **ZIP phát hành** chưa chốt. Gói bản nộp theo `docs/tv2/goi-nop.md`.
+- **Lệnh giấy** chỉ kiểm bước giá, biên độ ±7% và lô 100 cho XSTC phiên thường; chưa có HNX, UPCoM, lô lẻ và ngoại lệ.
+- **Trợ lý AI** chạy `stub`. Lớp chặn khuyến nghị còn lọt, chưa dùng model thật.
+- **Gói phát hành** tạo theo `docs/tv2/goi-nop.md`.
 - **Demo v2** (`deploy/demo-flow-v2.ps1`) đã chạy trên CI (Linux); chưa chạy trọn trên Windows PowerShell 5.1. Chỉ chạy trên stack thử.
 - **`backup.ps1`** là lớp bọc WSL của `backup.sh`. `backup.sh` đã chạy trong CI; lớp bọc chạy thật trên pwsh Linux trong CI, còn trên Windows PowerShell 5.1 chỉ kiểm cú pháp, chưa chạy thật qua WSL.
 - `/api/v1/health` không kiểm DB (D20). Dưới tải đăng nhập sai, endpoint này có thể chậm, xem `docs/tv2/trien-khai.md` mục 8.15.
