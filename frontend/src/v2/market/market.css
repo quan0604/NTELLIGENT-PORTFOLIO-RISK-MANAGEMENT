@@ -32,9 +32,41 @@
   margin-bottom: var(--space-2);
 }
 
-.mk-title {
-  margin: 0;
-  font-size: var(--fs-lg);
+.mk-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-width: 0;
+}
+
+.mk-picker-label {
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.mk-select {
+  /* Chiều rộng tối đa theo khung, không tràn ngang trên điện thoại. */
+  width: min(100%, 240px);
+  max-width: 100%;
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+}
+
+.mk-select:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: 2px;
+}
+
+.mk-picker-note {
+  font-size: var(--fs-xs);
 }
 
 .mk-quote {

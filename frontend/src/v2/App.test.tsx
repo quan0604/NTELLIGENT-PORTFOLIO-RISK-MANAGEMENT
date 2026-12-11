@@ -13,6 +13,7 @@ import {
 import type { SessionContextValue, SessionRole } from "./session";
 import { ThemeProvider } from "./ThemeProvider";
 import { THEME_LABELS } from "./theme";
+import { MarketPage, MarketPicker, pickerOptions } from "./market/MarketPage";
 
 function sessionValue(role: SessionRole): SessionContextValue {
   return {
@@ -220,5 +221,56 @@ describe("quyền Quản trị và điều hướng mobile (G-UI1-IMP-1-R1)", ()
     const html = renderToStaticMarkup(<BottomNav page="ho-so-rui-ro" items={visibleNavItems("user")} />);
     const primary = html.slice(0, html.indexOf('id="v2-bottom-more-panel"'));
     expect(primary).not.toContain('aria-current="page"');
+  });
+});
+
+describe("trang Thị trường: chọn mã", () => {
+  it("khi địa chỉ đã có mã vẫn hiện bộ chọn Chọn mã (không chỉ có chữ trên tiêu đề)", () => {
+    const html = renderToStaticMarkup(<MarketPage hash="#/ma?a=3&tab=tong-quan" portfolioId={null} />).replace(
+      /<!-- -->/g,
+      "",
+    );
+    expect(html).toContain('for="mk-asset-picker"');
+    expect(html).toContain("Chọn mã");
+    expect(html).toContain('<select id="mk-asset-picker"');
+  });
+
+  it("bộ chọn dùng control select gốc, giá trị là asset ID và có sàn để phân biệt mã trùng tên", () => {
+    const html = renderToStaticMarkup(
+      <MarketPicker
+        value="2"
+        catalogError={false}
+        onChange={() => undefined}
+        options={[
+          { id: "1", label: "FPT · HOSE" },
+          { id: "2", label: "MSA · HOSE" },
+          { id: "9", label: "MSA · HNX" },
+        ]}
+      />,
+    ).replace(/<!-- -->/g, "");
+    expect(html).toMatch(/<option value="1">FPT · HOSE<\/option>/);
+    expect(html).toMatch(/<option value="2"[^>]*selected=""[^>]*>MSA · HOSE<\/option>/);
+    expect(html).toMatch(/<option value="9">MSA · HNX<\/option>/);
+  });
+
+  it("chỉ lấy mã có asset ID, giữ mã đang xem khi nó không nằm trong danh mục", () => {
+    const catalog = [
+      { symbol: "FPT", name: "FPT", asset_type: "stock", sector: null, currency: "VND", exchange: "HOSE", id: "1" },
+      { symbol: "BAD", name: "Bỏ qua", asset_type: "stock", sector: null, currency: "VND", exchange: "HOSE" },
+    ] as const;
+    expect(pickerOptions(catalog, "1", "FPT · HOSE")).toEqual([{ id: "1", label: "FPT · HOSE" }]);
+    expect(pickerOptions(catalog, "7", "Mã đang xem")).toEqual([
+      { id: "7", label: "Mã đang xem" },
+      { id: "1", label: "FPT · HOSE" },
+    ]);
+  });
+
+  it("báo lỗi danh mục bằng vùng thông báo, bộ chọn vẫn giữ mã hiện tại", () => {
+    const html = renderToStaticMarkup(
+      <MarketPicker value="3" catalogError onChange={() => undefined} options={[{ id: "3", label: "Mã đang xem" }]} />,
+    );
+    expect(html).toContain('role="status"');
+    expect(html).toContain("Không tải được danh sách mã.");
+    expect(html).toContain('value="3"');
   });
 });

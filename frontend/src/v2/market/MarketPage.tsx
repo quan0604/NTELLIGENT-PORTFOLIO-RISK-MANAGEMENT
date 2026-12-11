@@ -9,7 +9,7 @@ import {
   type CandleSeries,
 } from "../../api/market";
 import { getAllTransactions, getAssets, getHoldings, getWatchlists } from "../../api/resources";
-import type { Position, Transaction, Watchlist } from "../../api/types";
+import type { Asset, Position, Transaction, Watchlist } from "../../api/types";
 import { EmptyState, ErrorState, Skeleton } from "../components/States";
 import {
   MARKET_TABS,
@@ -43,6 +43,7 @@ const TAB_LABELS: Record<MarketTab, string> = {
 };
 
 const NO_MARKERS: TradeMarker[] = [];
+const NO_ITEMS: Asset[] = [];
 
 /** "Tất cả" dùng nến tuần để không vẽ hàng nghìn cột; các khoảng khác dùng nến ngày. */
 function intervalFor(range: CandleRange): CandleInterval {
@@ -56,7 +57,63 @@ type LoadState =
 
 type WatchState = { status: "loading" } | { status: "error" } | { status: "ready"; items: Watchlist[] };
 
-type PickState = { status: "idle" } | { status: "loading" } | { status: "error" } | { status: "empty" };
+type CatalogState = { status: "loading" } | { status: "error" } | { status: "ready"; items: Asset[] };
+
+export interface PickerOption {
+  id: string;
+  label: string;
+}
+
+/**
+ * Các mã cho bộ chọn: lấy từ danh mục mã (chỉ mã có asset ID). Mã đang xem luôn có mặt,
+ * kể cả khi danh mục chưa tải xong hoặc không chứa mã đó.
+ */
+export function pickerOptions(items: readonly Asset[], currentId: string, currentLabel: string): PickerOption[] {
+  const options: PickerOption[] = [];
+  for (const item of items) {
+    if (item.id) options.push({ id: item.id, label: `${item.symbol} · ${item.exchange}` });
+  }
+  if (!options.some((option) => option.id === currentId)) options.unshift({ id: currentId, label: currentLabel });
+  return options;
+}
+
+/** Bộ chọn mã bằng control select gốc. Giá trị là asset ID; nhãn có sàn để phân biệt mã trùng tên. */
+export function MarketPicker({
+  value,
+  options,
+  catalogError,
+  onChange,
+}: {
+  value: string;
+  options: readonly PickerOption[];
+  catalogError: boolean;
+  onChange: (assetId: string) => void;
+}) {
+  return (
+    <div className="mk-picker">
+      <label htmlFor="mk-asset-picker" className="mk-picker-label">
+        Chọn mã
+      </label>
+      <select
+        id="mk-asset-picker"
+        className="mk-select"
+        value={value}
+        onChange={(event) => onChange(event.currentTarget.value)}
+      >
+        {options.map((option) => (
+          <option key={option.id} value={option.id}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      {catalogError ? (
+        <span className="v2-muted mk-picker-note" role="status">
+          Không tải được danh sách mã.
+        </span>
+      ) : null}
+    </div>
+  );
+}
 
 type TradingState = { trades: Transaction[]; positions: Position[] } | null;
 
@@ -71,7 +128,7 @@ export function MarketPage({ hash, portfolioId }: { hash: string; portfolioId: s
   const [showMa, setShowMa] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [watch, setWatch] = useState<WatchState>({ status: "loading" });
-  const [pick, setPick] = useState<PickState>({ status: "idle" });
+  const [catalog, setCatalog] = useState<CatalogState>({ status: "loading" });
   const [load, setLoad] = useState<LoadState>({ status: "loading" });
   const [trading, setTrading] = useState<TradingState>(null);
   const [hoverDate, setHoverDate] = useState<string | null>(null);
@@ -91,29 +148,29 @@ export function MarketPage({ hash, portfolioId }: { hash: string; portfolioId: s
     return () => controller.abort();
   }, [reloadKey]);
 
-  const firstWatched = watch.status === "ready" ? watch.items[0]?.items[0]?.asset_id ?? null : null;
-
-  // Chưa có mã trong địa chỉ: ghi mã mặc định vào hash để địa chỉ luôn đủ thông tin.
+  // Danh mục mã: nguồn của bộ chọn và của mã mặc định. Tải cả khi địa chỉ đã có mã.
   useEffect(() => {
-    if (assetId !== null || watch.status === "loading") return;
-    if (firstWatched !== null) {
-      window.location.hash = marketHash(firstWatched, portfolioId, tab);
-      return;
-    }
     const controller = new AbortController();
-    setPick({ status: "loading" });
+    setCatalog({ status: "loading" });
     getAssets("", controller.signal)
       .then((result) => {
-        if (controller.signal.aborted) return;
-        const id = result.items.find((item) => item.id)?.id;
-        if (id) window.location.hash = marketHash(id, portfolioId, tab);
-        else setPick({ status: "empty" });
+        if (!controller.signal.aborted) setCatalog({ status: "ready", items: result.items });
       })
       .catch(() => {
-        if (!controller.signal.aborted) setPick({ status: "error" });
+        if (!controller.signal.aborted) setCatalog({ status: "error" });
       });
     return () => controller.abort();
-  }, [assetId, watch.status, firstWatched, portfolioId, tab, reloadKey]);
+  }, [reloadKey]);
+
+  const firstWatched = watch.status === "ready" ? watch.items[0]?.items[0]?.asset_id ?? null : null;
+  const firstCatalogId = catalog.status === "ready" ? catalog.items.find((item) => item.id)?.id ?? null : null;
+
+  // Chưa có mã trong địa chỉ: mã đầu danh sách theo dõi, rồi mới đến mã đầu danh mục. Ghi vào hash.
+  useEffect(() => {
+    if (assetId !== null || watch.status === "loading") return;
+    const target = firstWatched ?? firstCatalogId;
+    if (target !== null) window.location.hash = marketHash(target, portfolioId, tab);
+  }, [assetId, watch.status, firstWatched, firstCatalogId, portfolioId, tab]);
 
   // Nến và tóm tắt: đổi mã hoặc khoảng thời gian thì hủy yêu cầu cũ.
   useEffect(() => {
@@ -179,6 +236,15 @@ export function MarketPage({ hash, portfolioId }: { hash: string; portfolioId: s
     window.location.hash = marketHash(id, portfolioId, tab);
   };
 
+  // Bộ chọn: mã đang xem luôn có trong danh sách, kể cả khi danh mục chưa tải xong.
+  const currentLabel =
+    ready && ready.summary.asset_id === assetId ? `${ready.summary.symbol} · ${ready.summary.exchange}` : "Mã đang xem";
+  const catalogItems = catalog.status === "ready" ? catalog.items : NO_ITEMS;
+  const options = useMemo(
+    () => (assetId === null ? [] : pickerOptions(catalogItems, assetId, currentLabel)),
+    [catalogItems, assetId, currentLabel],
+  );
+
   const header = (
     <header className="v2-page-head">
       <h1>Thị trường</h1>
@@ -189,9 +255,9 @@ export function MarketPage({ hash, portfolioId }: { hash: string; portfolioId: s
     return (
       <div className="v2-page mk-page">
         {header}
-        {pick.status === "error" ? (
+        {catalog.status === "error" ? (
           <ErrorState title="Không tải được danh sách mã" body="Kiểm tra kết nối rồi thử lại." onRetry={retry} />
-        ) : pick.status === "empty" ? (
+        ) : catalog.status === "ready" && firstCatalogId === null && firstWatched === null ? (
           <EmptyState title="Chưa có mã để xem" body="Thêm mã vào danh sách theo dõi rồi mở lại mục này." />
         ) : (
           <Skeleton label="Đang chọn mã" />
@@ -206,7 +272,12 @@ export function MarketPage({ hash, portfolioId }: { hash: string; portfolioId: s
       <div className="mk-layout">
         <section className="mk-main" aria-label="Biểu đồ và tóm tắt">
           <div className="mk-head">
-            <h2 className="mk-title">{ready ? `${ready.summary.symbol} · ${ready.summary.exchange}` : "Đang tải mã"}</h2>
+            <MarketPicker
+              value={assetId}
+              options={options}
+              catalogError={catalog.status === "error"}
+              onChange={selectAsset}
+            />
             {ready ? (
               <p className="mk-quote">
                 <strong>{formatPrice(ready.summary.last_close)}</strong>{" "}
