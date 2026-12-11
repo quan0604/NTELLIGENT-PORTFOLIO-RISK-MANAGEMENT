@@ -40,6 +40,48 @@
         "up_volume_share": "75.8",
         "is_simulated": true
       }
+    },
+    {
+      "name": "getAssetSeasonality · thành công",
+      "operationId": "getAssetSeasonality",
+      "status": 200,
+      "tham_so": { "years": 3 },
+      "response": {
+        "asset_id": "1",
+        "years": [
+          {
+            "year": 2026,
+            "points": [
+              { "date": "2026-01-02", "percent": "1.10" },
+              { "date": "2026-10-23", "percent": "8.86" }
+            ],
+            "monthly": ["4.20", "-1.35", "2.10", "0.00", "-3.05", "1.10", "6.40", "-0.75", "2.25", "-2.00", null, null]
+          },
+          {
+            "year": 2025,
+            "points": [
+              { "date": "2025-01-02", "percent": "0.00" },
+              { "date": "2025-12-31", "percent": "8.77" }
+            ],
+            "monthly": ["1.80", "3.10", "-0.90", "2.40", "-1.20", "0.85", "-2.50", "1.60", "0.40", "-4.10", "5.30", "2.05"]
+          }
+        ],
+        "positive": [
+          { "month": 1, "positive": 2, "total": 2 },
+          { "month": 2, "positive": 1, "total": 2 },
+          { "month": 3, "positive": 1, "total": 2 },
+          { "month": 4, "positive": 1, "total": 2 },
+          { "month": 5, "positive": 0, "total": 2 },
+          { "month": 6, "positive": 2, "total": 2 },
+          { "month": 7, "positive": 1, "total": 2 },
+          { "month": 8, "positive": 1, "total": 2 },
+          { "month": 9, "positive": 2, "total": 2 },
+          { "month": 10, "positive": 0, "total": 2 },
+          { "month": 11, "positive": 1, "total": 1 },
+          { "month": 12, "positive": 1, "total": 1 }
+        ],
+        "is_simulated": true
+      }
     }
   ]
 }

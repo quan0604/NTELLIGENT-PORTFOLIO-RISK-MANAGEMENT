@@ -151,3 +151,58 @@ def test_technicals_thin_history_gives_nulls_not_500(client, db_session, msa):
     assert all(item["value"] is None and item["vote"] is None for item in body["indicators"])
     assert body["overall"]["label"] is None and body["up_volume_share"] is None
     assert body["as_of"] == "2026-01-06" and body["is_simulated"] is True
+
+
+def test_seasonality_shape(client, msa):
+    response = client.get(f"/api/v1/assets/{msa}/seasonality?years=3")
+    body = response.json()
+    assert response.status_code == 200
+    assert_matches_contract("getAssetSeasonality", 200, response)
+    assert 1 <= len(body["years"]) <= 3 and len(body["positive"]) == 12
+    assert all(len(year["monthly"]) == 12 for year in body["years"])
+
+
+def test_seasonality_years_out_of_range_is_422(client, msa):
+    assert client.get(f"/api/v1/assets/{msa}/seasonality?years=9").status_code == 422
+
+
+def _asset_with_closes(db_session, symbol: str, closes: tuple[tuple[date, str], ...]) -> int:
+    exchange = db_session.scalar(select(Asset.exchange).where(Asset.symbol == "MSA"))
+    asset = Asset(symbol=symbol, name="Mã thử", asset_type="stock", currency="VND", exchange=exchange)
+    db_session.add(asset)
+    db_session.flush()
+    for day, close in closes:
+        db_session.add(
+            PriceHistory(
+                asset_id=asset.id, session_date=day, close=Decimal(close), currency="VND",
+                source="fixture", is_simulated=True,
+            )
+        )
+    db_session.commit()
+    return asset.id
+
+
+def test_seasonality_without_prices_is_200_not_500(client, db_session, msa):
+    asset_id = _asset_with_closes(db_session, "TSTNOP", ())
+    response = client.get(f"/api/v1/assets/{asset_id}/seasonality")
+    body = response.json()
+    assert response.status_code == 200
+    assert_matches_contract("getAssetSeasonality", 200, response)
+    assert body["years"] == [] and body["is_simulated"] is False
+    assert body["positive"] == [{"month": m, "positive": 0, "total": 0} for m in range(1, 13)]
+
+
+def test_seasonality_two_sessions_is_200_with_null_months(client, db_session, msa):
+    asset_id = _asset_with_closes(
+        db_session, "TSTTWO", ((date(2026, 1, 5), "10000"), (date(2026, 1, 6), "10100"))
+    )
+    response = client.get(f"/api/v1/assets/{asset_id}/seasonality?years=3")
+    body = response.json()
+    assert response.status_code == 200
+    assert_matches_contract("getAssetSeasonality", 200, response)
+    year = body["years"][0]
+    assert year["year"] == 2026 and len(year["points"]) == 2
+    assert isinstance(year["points"][1]["percent"], str)
+    assert year["monthly"][0] == "1.00" and all(value is None for value in year["monthly"][1:])
+    assert body["positive"][0] == {"month": 1, "positive": 1, "total": 1}
+    assert body["positive"][1] == {"month": 2, "positive": 0, "total": 0}

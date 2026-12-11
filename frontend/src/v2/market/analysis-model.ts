@@ -49,6 +49,41 @@ const MEANINGS: Record<string, Record<Vote, string>> = {
   average: { up: "Giá nằm trên đường", down: "Giá nằm dưới đường", neutral: "Giá chạm đường" },
 };
 
+export interface SeasonPoint {
+  date: string;
+  percent: string;
+}
+
+/** Thứ tự ngày trong năm (1 đến 366), tính bằng UTC để không lệch múi giờ. */
+export function dayOfYear(iso: string): number {
+  const [year, month, day] = iso.split("-").map(Number);
+  return Math.round((Date.UTC(year, month - 1, day) - Date.UTC(year, 0, 1)) / 86_400_000) + 1;
+}
+
+/** Biên trục dọc, làm tròn ra bội số của 10 và luôn chứa mốc 0. */
+export function seasonRange(years: readonly { points: readonly SeasonPoint[] }[]): [number, number] {
+  const values = years.flatMap((year) => year.points.map((point) => Number(point.percent)));
+  const low = Math.floor(Math.min(0, ...values) / 10) * 10;
+  const high = Math.ceil(Math.max(0, ...values) / 10) * 10;
+  return low === high ? [low - 10, high + 10] : [low, high];
+}
+
+export function seasonPath(points: readonly SeasonPoint[], range: [number, number], width: number, height: number): string {
+  const [low, high] = range;
+  return points
+    .map((point, i) => {
+      const x = ((dayOfYear(point.date) - 1) / 365) * width;
+      const y = ((high - Number(point.percent)) / (high - low)) * height;
+      return `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`;
+    })
+    .join("");
+}
+
+/** Ngưỡng hiển thị: chỉ vẽ khi có ít nhất một năm có ba điểm giá trở lên. Dưới ngưỡng, giao diện ghi "Chưa đủ dữ liệu". */
+export function seasonEnough(years: readonly { points: readonly SeasonPoint[] }[]): boolean {
+  return years.some((year) => year.points.length >= 3);
+}
+
 export function indicatorMeaning(key: string, vote: Vote | null): string {
   if (vote === null) return "Chưa đủ dữ liệu";
   const group = key === "rsi14" || key === "stoch14" ? "band" : key === "macd" || key === "momentum10" ? key : "average";

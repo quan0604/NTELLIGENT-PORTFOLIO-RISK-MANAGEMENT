@@ -1,4 +1,4 @@
-import type { Gauge, Vote } from "../v2/market/analysis-model";
+import type { Gauge, SeasonPoint, Vote } from "../v2/market/analysis-model";
 import type { CandleBar } from "../v2/market/market-model";
 import { apiRequest } from "./client";
 
@@ -54,4 +54,16 @@ export interface Technicals {
 
 export function getTechnicals(assetId: string, interval: CandleInterval, signal?: AbortSignal) {
   return apiRequest<Technicals>(`/assets/${encodeURIComponent(assetId)}/technicals?interval=${interval}`, { signal });
+}
+
+export interface Seasonality {
+  asset_id: string;
+  years: { year: number; points: SeasonPoint[]; monthly: (string | null)[] }[];
+  positive: { month: number; positive: number; total: number }[];
+  is_simulated: boolean;
+}
+
+export function getSeasonality(assetId: string, years: number, signal?: AbortSignal) {
+  const query = new URLSearchParams({ years: String(years) });
+  return apiRequest<Seasonality>(`/assets/${encodeURIComponent(assetId)}/seasonality?${query}`, { signal });
 }

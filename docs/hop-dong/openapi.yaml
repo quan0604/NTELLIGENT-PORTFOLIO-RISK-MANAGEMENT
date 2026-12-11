@@ -781,6 +781,45 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /api/v1/assets/{asset_id}/seasonality:
+    get:
+      tags:
+      - market
+      operationId: getAssetSeasonality
+      summary: Mùa vụ của một mã
+      description: Với mỗi năm, % biến động của giá đóng so với mốc. Mốc là giá đóng cuối năm trước, hoặc giá đóng đầu tiên của năm nếu chưa có năm trước. Trả tối đa `years` năm có dữ liệu, mới nhất trước. Tháng chưa có giá đóng trả `null`. Chỉ đọc.
+      x-status: implemented
+      x-task: V3
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: asset_id
+        in: path
+        required: true
+        description: Khóa tài sản (`Asset.id`). Sai định dạng trả `404` như mã không tồn tại.
+        schema:
+          type: string
+      - name: years
+        in: query
+        description: 'Số năm cần vẽ, từ 1 đến 5.'
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 5
+          default: 3
+      responses:
+        '200':
+          description: Mùa vụ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Seasonality'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /api/v1/portfolios/{portfolio_id}/transactions:
     parameters:
     - $ref: '#/components/parameters/PortfolioId'
@@ -5028,6 +5067,82 @@ components:
           - 'Nghiêng giảm'
           - 'Giảm mạnh'
           - null
+    SeasonPoint:
+      type: object
+      required:
+      - date
+      - percent
+      properties:
+        date:
+          type: string
+          format: date
+        percent:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+    SeasonYear:
+      type: object
+      required:
+      - year
+      - points
+      - monthly
+      properties:
+        year:
+          type: integer
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/SeasonPoint'
+        monthly:
+          type: array
+          description: Mười hai ô theo tháng 1 đến 12. Mỗi ô là % so với giá đóng cuối tháng trước đó, tháng 1 so với mốc của năm; `null` khi tháng không có giá đóng.
+          minItems: 12
+          maxItems: 12
+          items:
+            type: [string, 'null']
+            pattern: ^-?\d+(\.\d+)?$
+    MonthCount:
+      type: object
+      required:
+      - month
+      - positive
+      - total
+      properties:
+        month:
+          type: integer
+          minimum: 1
+          maximum: 12
+        positive:
+          type: integer
+          minimum: 0
+          description: Số năm có % tháng này lớn hơn 0.
+        total:
+          type: integer
+          minimum: 0
+          description: Số năm có giá trị ở tháng này. Năm thiếu giá không được tính vào mẫu số.
+    Seasonality:
+      type: object
+      required:
+      - asset_id
+      - years
+      - positive
+      - is_simulated
+      properties:
+        asset_id:
+          type: string
+          pattern: ^[1-9][0-9]{0,17}$
+        years:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/SeasonYear'
+        positive:
+          type: array
+          minItems: 12
+          maxItems: 12
+          items:
+            $ref: '#/components/schemas/MonthCount'
+        is_simulated:
+          type: boolean
     CandleSeries:
       type: object
       required:

@@ -318,3 +318,79 @@
 .mk-volume-rest {
   background: var(--line);
 }
+
+.mk-season {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.mk-season-key {
+  vertical-align: middle;
+  margin-right: var(--space-1);
+}
+
+.mk-season-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.mk-season-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.mk-season-zero {
+  stroke: var(--text-2);
+  stroke-width: 1.5;
+}
+
+.mk-season-axis {
+  fill: var(--text-2);
+  font-size: 11px;
+}
+
+/* Khung riêng cho bảng: trên điện thoại bảng cuộn ngang trong khung, trang không tràn ngang. */
+.mk-season-scroll {
+  overflow-x: auto;
+}
+
+.mk-season-table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.mk-season-table th,
+.mk-season-table td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.mk-season-table thead th,
+.mk-season-table tbody th {
+  text-align: left;
+  font-weight: 600;
+}
+
+.mk-season-cell {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.mk-season-table .mk-up.mk-season-cell {
+  background: color-mix(in srgb, var(--up) 14%, transparent);
+}
+
+.mk-season-table .mk-down.mk-season-cell {
+  background: color-mix(in srgb, var(--down) 14%, transparent);
+}
+
+.mk-season-count th,
+.mk-season-count td {
+  border-top: 1px solid var(--text-2);
+  font-weight: 600;
+}

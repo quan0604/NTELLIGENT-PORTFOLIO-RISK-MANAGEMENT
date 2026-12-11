@@ -25,6 +25,7 @@ import {
   type TradeMarker,
 } from "./market-model";
 import { PriceChart } from "./PriceChart";
+import { SeasonalsTab } from "./SeasonalsTab";
 import { TechnicalsTab } from "./TechnicalsTab";
 import { SymbolPanel, formatCount, formatPercent, formatPrice, percentTone } from "./SymbolPanel";
 import "./market.css";
@@ -338,6 +339,8 @@ export function MarketPage({ hash, portfolioId }: { hash: string; portfolioId: s
 
           {tab === "ky-thuat" ? (
             <TechnicalsTab key={assetId} assetId={assetId} />
+          ) : tab === "mua-vu" ? (
+            <SeasonalsTab key={assetId} assetId={assetId} />
           ) : tab !== "tong-quan" ? (
             <EmptyState title="Sắp có" body="Phần này làm ở giai đoạn 2." />
           ) : (

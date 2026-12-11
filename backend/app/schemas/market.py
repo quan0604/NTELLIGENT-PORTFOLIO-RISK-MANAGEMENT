@@ -69,3 +69,27 @@ class AssetSummaryOut(BaseModel):
     avg_volume_30: int | None
     performance: dict[str, str | None]
     is_simulated: bool
+
+
+class SeasonPointOut(BaseModel):
+    date: dt.date
+    percent: str
+
+
+class SeasonYearOut(BaseModel):
+    year: int
+    points: list[SeasonPointOut]
+    monthly: list[str | None]
+
+
+class MonthCountOut(BaseModel):
+    month: int
+    positive: int
+    total: int
+
+
+class SeasonalityOut(BaseModel):
+    asset_id: str
+    years: list[SeasonYearOut]
+    positive: list[MonthCountOut]
+    is_simulated: bool

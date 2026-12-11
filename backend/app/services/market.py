@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.analytics.bars import Bar, normalize, percent_change, performance, resample, shift_months
 from app.analytics.indicators import technical_summary
+from app.analytics.seasonality import seasonality
 from app.core.errors import ApiError
 from app.db.models import Asset, PriceHistory
 from app.schemas.market import (
@@ -18,6 +19,10 @@ from app.schemas.market import (
     CandleSeriesOut,
     GaugeOut,
     IndicatorOut,
+    MonthCountOut,
+    SeasonalityOut,
+    SeasonPointOut,
+    SeasonYearOut,
     TechnicalsOut,
 )
 from app.services.analytics import price_text
@@ -121,5 +126,23 @@ def summary(db: Session, asset: Asset) -> AssetSummaryOut:
         volume=last.volume if last else None,
         avg_volume_30=round(sum(volumes) / len(volumes)) if volumes else None,
         performance={key: None if value is None else str(value) for key, value in performance(bars).items()},
+        is_simulated=any(row.is_simulated for row in rows),
+    )
+
+
+def seasonality_view(db: Session, asset: Asset, *, years: int) -> SeasonalityOut:
+    rows = _rows(db, asset.id)
+    result = seasonality([_bar(row) for row in rows], years)
+    return SeasonalityOut(
+        asset_id=str(asset.id),
+        years=[
+            SeasonYearOut(
+                year=item.year,
+                points=[SeasonPointOut(date=day, percent=str(value)) for day, value in item.points],
+                monthly=[None if value is None else str(value) for value in item.monthly],
+            )
+            for item in result.years
+        ],
+        positive=[MonthCountOut(month=i + 1, positive=p, total=t) for i, (p, t) in enumerate(result.positive)],
         is_simulated=any(row.is_simulated for row in rows),
     )
