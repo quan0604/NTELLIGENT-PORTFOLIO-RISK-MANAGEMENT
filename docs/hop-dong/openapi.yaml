@@ -5094,7 +5094,7 @@ components:
             $ref: '#/components/schemas/SeasonPoint'
         monthly:
           type: array
-          description: Mười hai ô theo tháng 1 đến 12. Mỗi ô là % so với giá đóng cuối tháng trước đó, tháng 1 so với mốc của năm; `null` khi tháng không có giá đóng.
+          description: 'Mười hai ô theo tháng 1 đến 12. Tháng không có giá đóng là `null`. Tháng có giá đóng thì ô là % so với giá đóng cuối tháng gần nhất trước đó có dữ liệu; nếu chưa có tháng nào trước đó thì so với mốc của năm.'
           minItems: 12
           maxItems: 12
           items:

@@ -5,9 +5,11 @@ import {
   dayOfYear,
   indicatorMeaning,
   needleAngle,
+  MAX_SEASON_INTERVALS,
   seasonEnough,
   seasonPath,
   seasonRange,
+  seasonTicks,
   voteText,
 } from "./analysis-model";
 
@@ -50,6 +52,21 @@ describe("tab Mùa vụ", () => {
     expect(seasonRange([])).toEqual([-10, 10]);
   });
   it("đường vẽ", () => expect(seasonPath([{ date: "2026-01-01", percent: "0" }], [-10, 10], 365, 100)).toBe("M0.0 50.0"));
+  it("vạch trục: biên thường giữ bước 10 và chứa mốc 0", () => {
+    expect(seasonTicks(-10, 20)).toEqual([-10, 0, 10, 20]);
+  });
+  it("vạch trục: biên 0 đến 99999900 không quá số vạch tối đa", () => {
+    // Hồi quy: vòng lặp bước 10 cũ tạo 9.999.991 vạch cho biên này.
+    expect(seasonTicks(0, 99999900)).toEqual([0, 1e7, 2e7, 3e7, 4e7, 5e7, 6e7, 7e7, 8e7, 9e7]);
+  });
+  it("vạch trục: biên cỡ 1e18 hữu hạn, tăng dần, không trùng, chứa mốc 0", () => {
+    // Hồi quy: vòng lặp bước 10 cũ bị kẹt khi biên cỡ 1e18 vì value + 10 bằng chính value.
+    const ticks = seasonTicks(-1e18, 1e18);
+    expect(ticks.length).toBeLessThanOrEqual(MAX_SEASON_INTERVALS + 1);
+    expect(ticks.every(Number.isFinite)).toBe(true);
+    expect(ticks).toContain(0);
+    expect(ticks.every((value, i) => i === 0 || value > ticks[i - 1])).toBe(true);
+  });
   it("hai phiên chưa đủ để vẽ, ba phiên thì đủ", () => {
     const point = (date: string) => ({ date, percent: "0" });
     expect(seasonEnough([{ points: [point("2026-01-05"), point("2026-01-06")] }])).toBe(false);

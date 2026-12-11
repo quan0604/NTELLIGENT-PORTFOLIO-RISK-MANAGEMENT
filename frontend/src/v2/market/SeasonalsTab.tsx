@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { messageWithRequestId } from "../../api/client";
 import { getSeasonality, type Seasonality } from "../../api/market";
 import { EmptyState, ErrorState, Skeleton } from "../components/States";
-import { seasonEnough, seasonPath, seasonRange } from "./analysis-model";
+import { seasonEnough, seasonPath, seasonRange, seasonTicks } from "./analysis-model";
 import { formatPercent, percentTone } from "./SymbolPanel";
 
 const YEAR_COUNT = 3;
@@ -68,8 +68,7 @@ export function SeasonalsTab({ assetId }: { assetId: string }) {
 
   const shown = data.years.filter((year) => !hidden.includes(year.year));
   const [low, high] = seasonRange(shown);
-  const ticks: number[] = [];
-  for (let value = low; value <= high; value += 10) ticks.push(value);
+  const ticks = seasonTicks(low, high);
   const y = (value: number) => ((high - value) / (high - low)) * PLOT.height;
 
   return (

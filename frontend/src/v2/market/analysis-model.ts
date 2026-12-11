@@ -68,6 +68,31 @@ export function seasonRange(years: readonly { points: readonly SeasonPoint[] }[]
   return low === high ? [low - 10, high + 10] : [low, high];
 }
 
+/** Số khoảng tối đa giữa hai vạch trên trục. Biên rộng hơn thì bước lớn hơn, nên số vạch luôn bị chặn. */
+export const MAX_SEASON_INTERVALS = 12;
+
+// Dãy bước 10, 20, 50, 100, 200, 500, ... (mỗi cấp 10 lần) để bước luôn là số tròn dễ đọc.
+const SEASON_STEPS: readonly number[] = (() => {
+  const steps: number[] = [];
+  for (let power = 10; power <= 1e300; power *= 10) steps.push(power, 2 * power, 5 * power);
+  return steps;
+})();
+
+/**
+ * Vạch dọc của trục trong [low, high]. Bước nhỏ nhất trong dãy để không quá MAX_SEASON_INTERVALS khoảng,
+ * nên biên thường giữ bước 10 và biên rất lớn không tạo hàng triệu vạch. Vạch là `first + i * step`,
+ * không cộng dồn, nên không bị kẹt khi giá trị lớn. Mốc 0 luôn nằm trong danh sách vì 0 là bội của mọi bước.
+ */
+export function seasonTicks(low: number, high: number): number[] {
+  const span = high - low;
+  if (!Number.isFinite(span) || span < 0) return [];
+  const step = SEASON_STEPS.find((candidate) => span / candidate <= MAX_SEASON_INTERVALS) ?? SEASON_STEPS[SEASON_STEPS.length - 1];
+  const first = Math.ceil(low / step) * step + 0; // + 0 đổi -0 thành 0
+  const last = Math.floor(high / step) * step;
+  const count = Math.max(0, Math.round((last - first) / step) + 1);
+  return Array.from({ length: count }, (_, i) => first + i * step);
+}
+
 export function seasonPath(points: readonly SeasonPoint[], range: [number, number], width: number, height: number): string {
   const [low, high] = range;
   return points
