@@ -11,11 +11,13 @@ import {
 import { getAllTransactions, getAssets, getHoldings, getWatchlists } from "../../api/resources";
 import type { Asset, Position, Transaction, Watchlist } from "../../api/types";
 import { EmptyState, ErrorState, Skeleton } from "../components/States";
+import { averageOnVisible, chartLegend } from "./analysis-model";
 import {
   MARKET_TABS,
   averageCost,
   marketHash,
   parseMarketHash,
+  snapToBars,
   tradeMarkers,
   type CandleBar,
   type MarketAsset,
@@ -44,6 +46,8 @@ const TAB_LABELS: Record<MarketTab, string> = {
 
 const NO_MARKERS: TradeMarker[] = [];
 const NO_ITEMS: Asset[] = [];
+const NO_BARS: CandleBar[] = [];
+const EMPTY_LINE: { time: string; value: number }[] = [];
 
 /** "Tất cả" dùng nến tuần để không vẽ hàng nghìn cột; các khoảng khác dùng nến ngày. */
 function intervalFor(range: CandleRange): CandleInterval {
@@ -133,6 +137,9 @@ export function MarketPage({ hash, portfolioId }: { hash: string; portfolioId: s
   const [trading, setTrading] = useState<TradingState>(null);
   const [hoverDate, setHoverDate] = useState<string | null>(null);
   const interval = intervalFor(range);
+  // Lịch sử ngày để tính MA20 đúng cho các ngày đang xem. Gắn mã sở hữu để không dùng nhầm mã khác.
+  const [history, setHistory] = useState<{ assetId: string; bars: CandleBar[] } | null>(null);
+  const needHistory = showMa && interval === "day";
 
   // Danh sách theo dõi: nguồn mã mặc định và cột phải.
   useEffect(() => {
@@ -191,6 +198,23 @@ export function MarketPage({ hash, portfolioId }: { hash: string; portfolioId: s
     return () => controller.abort();
   }, [assetId, range, interval, reloadKey]);
 
+  // Lịch sử ngày cho MA20: đổi mã thì xóa, bật MA ở khung ngày thì tải. Đổi mã hoặc tắt MA thì hủy yêu cầu cũ.
+  useEffect(() => {
+    setHistory(null);
+    if (assetId === null || !needHistory) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const owner = assetId;
+    getCandles(assetId, "ALL", "day", signal)
+      .then((series) => {
+        if (!signal.aborted) setHistory({ assetId: owner, bars: series.bars });
+      })
+      .catch(() => {
+        if (!signal.aborted) setHistory(null);
+      });
+    return () => controller.abort();
+  }, [assetId, needHistory]);
+
   // Giao dịch và nắm giữ của danh mục. Lỗi chỉ ẩn dấu mua bán và giá vốn, không chặn biểu đồ.
   useEffect(() => {
     if (portfolioId === null) {
@@ -228,7 +252,16 @@ export function MarketPage({ hash, portfolioId }: { hash: string; portfolioId: s
   );
   const onHover = useCallback((date: string | null) => setHoverDate(date), []);
 
-  const bars: CandleBar[] = ready ? ready.series.bars : [];
+  const bars: CandleBar[] = ready ? ready.series.bars : NO_BARS;
+  // MA20 theo khung ngày lấy từ cả lịch sử; khung tuần (hoặc khi chưa có lịch sử) dùng nến đang hiển thị.
+  const maSource = needHistory && history !== null && history.assetId === assetId ? history.bars : bars;
+  const averageLine = useMemo(
+    () => (showMa ? averageOnVisible(maSource, bars, 20) : EMPTY_LINE),
+    [showMa, maSource, bars],
+  );
+  const priceDigits: 0 | 2 = ready?.series.currency === "VND" ? 0 : 2;
+  // Chú thích chỉ nêu dấu mua/bán có trên các nến đang hiển thị và có giá vốn thật.
+  const legend = chartLegend(snapToBars(markers, bars.map((bar) => bar.date)), avgCost !== null);
   const shownBar = bars.find((bar) => bar.date === hoverDate) ?? bars[bars.length - 1];
   const watchedItems = watch.status === "ready" ? watch.items[0]?.items ?? [] : [];
   const retry = () => setReloadKey((value) => value + 1);
@@ -360,18 +393,13 @@ export function MarketPage({ hash, portfolioId }: { hash: string; portfolioId: s
                   <PriceChart
                     bars={bars}
                     mode={mode}
-                    showMa={showMa}
+                    averageLine={averageLine}
+                    priceDigits={priceDigits}
                     markers={markers}
                     avgCost={avgCost}
                     onHover={onHover}
                   />
-                  {markers.length > 0 || avgCost !== null ? (
-                    <p className="v2-muted mk-legend">
-                      {markers.length > 0 ? "▲ Mua · ▼ Bán" : null}
-                      {markers.length > 0 && avgCost !== null ? " · " : null}
-                      {avgCost !== null ? "- - Giá vốn" : null}
-                    </p>
-                  ) : null}
+                  {legend !== "" ? <p className="v2-muted mk-legend">{legend}</p> : null}
                 </>
               ) : null}
             </>
