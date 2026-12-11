@@ -26,13 +26,15 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.analytics import alert_eval
-from app.analytics.alert_eval import AlertInputError, Observation, Rule, RuleState
+from app.analytics.alert_eval import RSI_KINDS, SMA_KINDS, AlertInputError, Observation, Rule, RuleState
+from app.analytics.indicators import rsi, sma
 from app.analytics.paper_matching import Fill, nav_series, performance
 from app.core.config import ConfigurationError
 from app.core.errors import ApiError
 from app.db.models import (
     AlertEvent,
     AlertRule,
+    Asset,
     JobRun,
     Notification,
     PaperGroup,
@@ -44,6 +46,7 @@ from app.db.models import (
 )
 from app.services import analytics_v2, paper_trading
 from app.services.mailer import MailError, send_mail
+from app.services.market import load_bars
 from app.services.markets import list_sessions
 
 ADVISORY_KEY = "iprm:evaluate-alerts"
@@ -104,6 +107,38 @@ def _close(db: Session, asset_id: int, session: date) -> Decimal | None:
     )
 
 
+def _indicator_value(db: Session, rule: AlertRule, as_of: date) -> str | None:
+    """Loại SMA: % giá đóng cách đường trung bình. Loại RSI: RSI 14. None khi không có giá đúng phiên hoặc thiếu lịch sử.
+
+    Chỉ dùng nến đến hết `as_of`. Giữ tám chữ số thập phân (đúng độ chính xác lưu trữ) để so sánh nghiêm ngặt,
+    không làm tròn về hai chữ số trước khi so với ngưỡng.
+    """
+    bars = [bar for bar in load_bars(db, rule.asset_id) if bar.day <= as_of]
+    if not bars or bars[-1].day != as_of:
+        return None
+    closes = [bar.close for bar in bars]
+    if rule.kind in SMA_KINDS:
+        average = sma(closes, rule.window_days) if rule.window_days else None
+        number = None if average is None else (closes[-1] / average - Decimal("1")) * Decimal("100")
+    else:
+        number = rsi(closes)
+    return None if number is None else format(number.quantize(Decimal("0.00000001")), "f")
+
+
+def _alert_message(db: Session, rule: AlertRule, session: date, value: str) -> str:
+    """Câu thông báo. Loại chỉ báo viết bằng tiếng Việt, có mã, ngày và giá trị (hai chữ số); loại cũ giữ nguyên câu."""
+    if rule.kind not in (*SMA_KINDS, *RSI_KINDS):
+        return f"Quy tắc {rule.kind} kích hoạt ngày {session.isoformat()} (giá trị {value})."
+    symbol = db.scalar(select(Asset.symbol).where(Asset.id == rule.asset_id))
+    day = session.strftime("%d/%m/%Y")
+    shown = format(Decimal(value).quantize(Decimal("0.01")), "f")
+    if rule.kind in SMA_KINDS:
+        side = "trên" if rule.kind == "price_above_sma" else "dưới"
+        return f"{symbol} đóng cửa {side} đường trung bình {rule.window_days} phiên ngày {day} (cách đường {shown}%)."
+    side = "vượt" if rule.kind == "rsi_above" else "xuống dưới"
+    return f"RSI 14 của {symbol} là {shown}, {side} mức {format(rule.threshold.normalize(), 'f')} ngày {day}."
+
+
 def _db_observations(
     db: Session, rules: list[AlertRule], as_of: date, now: datetime
 ) -> tuple[list[Observation], list[int]]:
@@ -134,6 +169,12 @@ def _db_observations(
                 continue
             change = (now_close / prev_close - Decimal("1")) * Decimal("100")
             observations.append(Observation(rid, as_of, format(change.quantize(Decimal("0.01")), "f")))
+        elif rule.kind in (*SMA_KINDS, *RSI_KINDS) and rule.asset_id is not None:
+            value = _indicator_value(db, rule, as_of)
+            if value is None:
+                skipped.append(rule.id)
+            else:
+                observations.append(Observation(rid, as_of, value))
         elif rule.kind in ("weight_above", "drawdown_below") and rule.portfolio_id is not None:
             value = _risk_value(db, rule, as_of, now)
             if value is None:
@@ -246,7 +287,7 @@ def _notify_and_deliver(db: Session, *, rule: AlertRule, event_session: date, va
                         now: datetime, smtp_url: str, smtp_from: str) -> str:
     """Tạo thông báo trong ứng dụng và gửi email nếu quy tắc có kênh email. Trả về trường delivery."""
     title = "Cảnh báo danh mục"
-    body = f"Quy tắc {rule.kind} kích hoạt ngày {event_session.isoformat()} (giá trị {value})."
+    body = _alert_message(db, rule, event_session, value)
     delivery = "in_app"
     if "in_app" in rule.channels:
         db.add(Notification(user_id=user.id, kind="alert", title=title, body=body, link=None, created_at=now))

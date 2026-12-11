@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { newRuleBody, ruleDetail, ruleScope } from "./alert-form";
 import { whatIfPriceLine, whatIfRows } from "./what-if-model";
 
 const snap = { nav: "1000", cash: "500", asset_weight: "12.00", sector_weight: "35.00", volatility: "18.40" };
@@ -31,5 +32,22 @@ describe("thử trước khi mua", () => {
     expect(rows[0].before).toBe("12%");
     expect(rows[2].before).toBe("500 VND");
     expect(rows[3].after).toBe("Chưa đủ dữ liệu");
+  });
+});
+
+describe("cảnh báo theo chỉ báo", () => {
+  it("phạm vi theo loại", () => {
+    expect(ruleScope("rsi_above", "9", "p")).toEqual({ asset_id: "9", portfolio_id: null });
+    expect(ruleScope("weight_above", "9", "p")).toEqual({ asset_id: null, portfolio_id: "p" });
+  });
+  it("loại đường trung bình gửi ngưỡng 0 và số phiên", () => {
+    const body = newRuleBody({ kind: "price_below_sma", threshold: "", windowDays: 200, assetId: "9", portfolioId: null, channels: ["in_app"] });
+    expect(body).toMatchObject({ threshold: "0", window_days: 200 });
+    const rsi = newRuleBody({ kind: "rsi_above", threshold: "70", windowDays: 20, assetId: "9", portfolioId: null, channels: ["in_app"] });
+    expect(rsi).not.toHaveProperty("window_days");
+  });
+  it("chữ chi tiết", () => {
+    expect(ruleDetail({ kind: "price_below_sma", threshold: "0", window_days: 200 })).toBe("200 phiên");
+    expect(ruleDetail({ kind: "rsi_above", threshold: "70" })).toBe("70");
   });
 });

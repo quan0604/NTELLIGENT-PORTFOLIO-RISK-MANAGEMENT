@@ -3,13 +3,14 @@ import { apiRequest, ApiError, messageWithRequestId } from "../../api/client";
 import { getAssets, getPortfolios } from "../../api/resources";
 import type { Asset, Portfolio } from "../../api/types";
 import { EmptyState, Skeleton } from "../components/States";
+import { ASSET_KINDS, RSI_KINDS, SMA_KINDS, newRuleBody, ruleDetail } from "../market/alert-form";
 import "../b2.css";
 import "./paper-alerts.css";
 
-export interface Rule { id: string; kind: string; threshold: string; channels: string[]; enabled: boolean; portfolio_id?: string | null; asset_id?: string | null; cooldown_hours: number }
+export interface Rule { id: string; kind: string; threshold: string; channels: string[]; enabled: boolean; portfolio_id?: string | null; asset_id?: string | null; window_days?: number | null; cooldown_hours: number }
 interface Event { id: string; session_date?: string | null; fired_at?: string; created_at?: string; status: string; value?: string | null; observed_value?: string | null }
 
-export const kinds: Record<string, string> = { weight_above: "Tỷ trọng vượt ngưỡng", drawdown_below: "Sụt giảm", price_change: "Biến động giá", missing_price: "Thiếu giá", sync_failed: "Đồng bộ thất bại" };
+export const kinds: Record<string, string> = { weight_above: "Tỷ trọng vượt ngưỡng", drawdown_below: "Sụt giảm", price_change: "Biến động giá", missing_price: "Thiếu giá", sync_failed: "Đồng bộ thất bại", price_above_sma: "Giá trên đường trung bình", price_below_sma: "Giá dưới đường trung bình", rsi_above: "RSI vượt mức", rsi_below: "RSI xuống dưới mức" };
 const channelNames: Record<string, string> = { in_app: "Trong ứng dụng", email: "Email" };
 
 /** Nhãn kênh cho người đọc. Mã kênh lạ không được in ra; hiện "Kênh khác". */
@@ -49,7 +50,7 @@ export function AlertRuleList({ rules, assets, busy, onEdit, onToggle, onHistory
       {rules.map((rule) => (
         <li key={rule.id} className="pa-item">
           <div className="pa-item-head">
-            <strong className="pa-item-title">{`${ruleTitle(rule, assets)} · ${rule.threshold}`}</strong>
+            <strong className="pa-item-title">{`${ruleTitle(rule, assets)} · ${ruleDetail(rule)}`}</strong>
             <span className="b2-badge">{rule.enabled ? "Đang bật" : "Đã tắt"}</span>
           </div>
           <span className="pa-item-meta">{channelText(rule.channels)}</span>
@@ -65,16 +66,16 @@ export function AlertRuleList({ rules, assets, busy, onEdit, onToggle, onHistory
 }
 
 export function AlertsPage({ csrfToken, portfolioId }: { csrfToken: string | null; portfolioId: string | null }) {
-  const [rules, setRules] = useState<Rule[] | null>(null); const [assets, setAssets] = useState<Asset[]>([]); const [portfolios, setPortfolios] = useState<Portfolio[] | null>(null); const [kind, setKind] = useState("weight_above"); const [threshold, setThreshold] = useState(""); const [assetId, setAssetId] = useState(""); const [inApp, setInApp] = useState(true); const [email, setEmail] = useState(false); const [edit, setEdit] = useState<Rule | null>(null); const [events, setEvents] = useState<Event[] | null>(null); const [eventRule, setEventRule] = useState<string | null>(null); const [error, setError] = useState<string | null>(null); const [version, setVersion] = useState(0); const [busy, setBusy] = useState(false);
+  const [rules, setRules] = useState<Rule[] | null>(null); const [assets, setAssets] = useState<Asset[]>([]); const [portfolios, setPortfolios] = useState<Portfolio[] | null>(null); const [kind, setKind] = useState("weight_above"); const [threshold, setThreshold] = useState(""); const [assetId, setAssetId] = useState(""); const [inApp, setInApp] = useState(true); const [email, setEmail] = useState(false); const [edit, setEdit] = useState<Rule | null>(null); const [events, setEvents] = useState<Event[] | null>(null); const [eventRule, setEventRule] = useState<string | null>(null); const [error, setError] = useState<string | null>(null); const [version, setVersion] = useState(0); const [busy, setBusy] = useState(false); const [windowDays, setWindowDays] = useState(200);
   useEffect(() => { const c = new AbortController(); apiRequest<{ items: Rule[] }>("/alert-rules", { signal: c.signal }).then((data) => { if (!c.signal.aborted) setRules(data.items); }, (e: unknown) => { if (!c.signal.aborted) setError(errorText(e)); }); return () => c.abort(); }, [version]);
   useEffect(() => { const c = new AbortController(); getAssets("", c.signal).then((data) => { if (!c.signal.aborted) setAssets(data.items.filter((a) => !!a.id)); }, (e: unknown) => { if (!c.signal.aborted) setError(errorText(e)); }); return () => c.abort(); }, []);
   useEffect(() => { const c = new AbortController(); getPortfolios(c.signal).then((data) => { if (!c.signal.aborted) setPortfolios(data.items); }, () => { if (!c.signal.aborted) setPortfolios([]); }); return () => c.abort(); }, []);
   useEffect(() => { setEvents(null); if (!eventRule) return; const c = new AbortController(); apiRequest<{ items: Event[] }>(`/alert-rules/${encodeURIComponent(eventRule)}/events`, { signal: c.signal }).then((data) => { if (!c.signal.aborted) setEvents(data.items); }, (e: unknown) => { if (!c.signal.aborted) setError(errorText(e)); }); return () => c.abort(); }, [eventRule, version]);
-  async function save(e: FormEvent) { e.preventDefault(); if (!csrfToken || busy) return; setBusy(true); setError(null); const channels = [...(inApp ? ["in_app"] : []), ...(email ? ["email"] : [])]; const scope = kind === "price_change" ? { asset_id: assetId || null, portfolio_id: null } : kind === "sync_failed" ? { portfolio_id: null, asset_id: null } : { portfolio_id: portfolioId, asset_id: null }; try { await apiRequest(edit ? `/alert-rules/${encodeURIComponent(edit.id)}` : "/alert-rules", { method: edit ? "PATCH" : "POST", csrfToken, body: edit ? { threshold, channels } : { kind, threshold, channels, ...scope, enabled: true, cooldown_hours: 24 } }); setEdit(null); setVersion((v) => v + 1); } catch (reason) { setError(errorText(reason)); } finally { setBusy(false); } }
+  async function save(e: FormEvent) { e.preventDefault(); if (!csrfToken || busy) return; setBusy(true); setError(null); const channels = [...(inApp ? ["in_app"] : []), ...(email ? ["email"] : [])]; try { await apiRequest(edit ? `/alert-rules/${encodeURIComponent(edit.id)}` : "/alert-rules", { method: edit ? "PATCH" : "POST", csrfToken, body: edit ? (SMA_KINDS.includes(kind) ? { channels } : { threshold, channels }) : newRuleBody({ kind, threshold, windowDays, assetId, portfolioId, channels }) }); setEdit(null); setVersion((v) => v + 1); } catch (reason) { setError(errorText(reason)); } finally { setBusy(false); } }
   async function toggle(rule: Rule) { if (!csrfToken || busy) return; setBusy(true); setError(null); try { await apiRequest(`/alert-rules/${encodeURIComponent(rule.id)}`, { method: "PATCH", csrfToken, body: { enabled: !rule.enabled } }); setVersion((v) => v + 1); } catch (reason) { setError(errorText(reason)); } finally { setBusy(false); } }
-  function startEdit(rule: Rule) { setEdit(rule); setKind(rule.kind); setThreshold(rule.threshold); setInApp(rule.channels.includes("in_app")); setEmail(rule.channels.includes("email")); }
+  function startEdit(rule: Rule) { setEdit(rule); setKind(rule.kind); setThreshold(rule.threshold); setWindowDays(rule.window_days ?? 200); setInApp(rule.channels.includes("in_app")); setEmail(rule.channels.includes("email")); }
 
-  const needsPortfolio = kind !== "price_change" && kind !== "sync_failed";
+  const needsPortfolio = !ASSET_KINDS.includes(kind) && kind !== "sync_failed";
   const historyRule = eventRule === null ? null : rules?.find((item) => item.id === eventRule) ?? null;
 
   return (
@@ -91,10 +92,19 @@ export function AlertsPage({ csrfToken, portfolioId }: { csrfToken: string | nul
               {Object.entries(kinds).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </select>
           </label>
-          <label className="v2-field">
-            <span className="v2-label">Ngưỡng</span>
-            <input required className="v2-input" value={threshold} onChange={(e) => setThreshold(e.target.value)} />
-          </label>
+          {SMA_KINDS.includes(kind) ? (
+            <label className="v2-field">
+              <span className="v2-label">Số phiên</span>
+              <select className="v2-select" disabled={!!edit} value={windowDays} onChange={(e) => setWindowDays(Number(e.target.value))}>
+                {[20, 50, 200].map((n) => <option key={n} value={n}>{n} phiên</option>)}
+              </select>
+            </label>
+          ) : (
+            <label className="v2-field">
+              <span className="v2-label">{RSI_KINDS.includes(kind) ? "Mức RSI (0–100)" : "Ngưỡng"}</span>
+              <input required className="v2-input" value={threshold} onChange={(e) => setThreshold(e.target.value)} />
+            </label>
+          )}
           <label className="v2-field">
             <span className="v2-label">Tài sản</span>
             <select className="v2-select" disabled={!!edit} value={assetId} onChange={(e) => setAssetId(e.target.value)}>
@@ -134,7 +144,7 @@ export function AlertsPage({ csrfToken, portfolioId }: { csrfToken: string | nul
       {eventRule !== null ? (
         <section className="v2-panel" aria-labelledby="pa-history-title">
           <h2 id="pa-history-title" className="b2-subhead">Lịch sử quy tắc</h2>
-          <p className="b2-note">{historyRule ? `${ruleTitle(historyRule, assets)} · ${historyRule.threshold}` : "Quy tắc đã chọn"}</p>
+          <p className="b2-note">{historyRule ? `${ruleTitle(historyRule, assets)} · ${ruleDetail(historyRule)}` : "Quy tắc đã chọn"}</p>
           {events === null ? <Skeleton label="Đang tải lịch sử" /> : null}
           {events !== null && events.length === 0 ? <EmptyState title="Chưa có sự kiện" body="Quy tắc này chưa phát sinh cảnh báo nào." /> : null}
           {events !== null && events.length > 0 ? (

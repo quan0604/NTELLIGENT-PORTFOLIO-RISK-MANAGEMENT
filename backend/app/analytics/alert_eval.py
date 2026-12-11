@@ -9,6 +9,8 @@ hiện tại của từng quy tắc; đầu ra là danh sách sự kiện theo t
 - `price_change`: |giá trị| ≥ ngưỡng (%).
 - `missing_price`: giá trị là `true`.
 - `sync_failed`: giá trị là `failed` hoặc `partial`.
+- `price_above_sma`, `price_below_sma`: giá trị là % giá đóng cách đường trung bình; > 0 hoặc < 0 (v3 Task 13).
+- `rsi_above`, `rsi_below`: giá trị là RSI 14; > ngưỡng hoặc < ngưỡng (v3 Task 13).
 
 Chống gửi lặp, theo thứ tự kiểm:
 1. `duplicate_dedupe_key`: đã có sự kiện bắn cho cùng `(rule_id, session)`.
@@ -24,7 +26,9 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
-KINDS = ("weight_above", "drawdown_below", "price_change", "missing_price", "sync_failed")
+SMA_KINDS = ("price_above_sma", "price_below_sma")
+RSI_KINDS = ("rsi_above", "rsi_below")
+KINDS = ("weight_above", "drawdown_below", "price_change", "missing_price", "sync_failed", *SMA_KINDS, *RSI_KINDS)
 ACTIVE_SYNC_STATUSES = frozenset({"failed", "partial"})
 
 REASON_CONDITION_FALSE = "condition_false"
@@ -81,6 +85,15 @@ def is_active(kind: str, threshold: Decimal, value: str) -> bool:
     if kind == "sync_failed":
         return value in ACTIVE_SYNC_STATUSES
     number = _decimal(value)
+    # Chỉ báo: so sánh nghiêm ngặt. Bằng đường trung bình hoặc bằng mức RSI thì không kích hoạt.
+    if kind == "price_above_sma":
+        return number > 0
+    if kind == "price_below_sma":
+        return number < 0
+    if kind == "rsi_above":
+        return number > threshold
+    if kind == "rsi_below":
+        return number < threshold
     if kind == "weight_above":
         return number > threshold
     if kind == "drawdown_below":

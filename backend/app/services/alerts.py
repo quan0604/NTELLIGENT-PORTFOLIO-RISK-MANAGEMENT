@@ -7,6 +7,8 @@ Phạm vi theo loại (giả định của TV2, chờ DO xác nhận):
 - weight_above, drawdown_below, missing_price: cần `portfolio_id` của chính người dùng, không có `asset_id`.
 - price_change: cần `asset_id`, không có `portfolio_id`.
 - sync_failed: không có phạm vi.
+- price_above_sma, price_below_sma, rsi_above, rsi_below: cần asset_id, không nhận portfolio_id (v3 Task 13).
+  Cửa sổ SMA chỉ 20, 50 hoặc 200 phiên; ngưỡng RSI từ 0 đến 100, kiểm cả khi sửa.
 
 Giới hạn: MAX_ALERT_RULES quy tắc mỗi người dùng; vượt thì 422 `validation_error` (trường `kind`, mã `limit_reached`).
 Danh mục hoặc tài sản không thuộc về người gọi trả 404, không tiết lộ sự tồn tại.
@@ -22,11 +24,12 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.analytics.alert_eval import KINDS, RSI_KINDS, SMA_KINDS
 from app.core.errors import ApiError, field_detail
 from app.db.models import Asset, AlertEvent, AlertRule, Notification, Portfolio
 from app.services import audit
 
-KINDS = ("weight_above", "drawdown_below", "price_change", "missing_price", "sync_failed")
+SMA_WINDOWS = (20, 50, 200)
 CHANNELS = ("in_app", "email")
 MAX_ALERT_RULES = 20
 COOLDOWN_MIN = 1
@@ -123,9 +126,9 @@ def _scope(
     if kind in ("weight_above", "drawdown_below", "missing_price"):
         if portfolio_id is None or asset_id is not None:
             raise _invalid("portfolio_id", "scope_required", "Loại quy tắc này cần portfolio_id và không nhận asset_id.")
-    elif kind == "price_change":
+    elif kind == "price_change" or kind in SMA_KINDS or kind in RSI_KINDS:
         if asset_id is None or portfolio_id is not None:
-            raise _invalid("asset_id", "scope_required", "Loại price_change cần asset_id và không nhận portfolio_id.")
+            raise _invalid("asset_id", "scope_required", f"Loại {kind} cần asset_id và không nhận portfolio_id.")
     elif portfolio_id is not None or asset_id is not None:
         raise _invalid("kind", "scope_not_allowed", "sync_failed không có phạm vi danh mục hay mã.")
     return portfolio_id, asset_id
@@ -187,6 +190,11 @@ def create_rule(
     threshold = parse_threshold(body.get("threshold"))
     if kind == "weight_above" and threshold > 100:
         raise _invalid("threshold", "out_of_range", "Ngưỡng tỷ trọng từ 0 đến 100.")
+    if kind in RSI_KINDS and threshold > 100:
+        raise _invalid("threshold", "out_of_range", "Mức RSI từ 0 đến 100.")
+    window_days = _clean_window(body.get("window_days"))
+    if kind in SMA_KINDS and window_days not in SMA_WINDOWS:
+        raise _invalid("window_days", "out_of_range", "Đường trung bình nhận 20, 50 hoặc 200 phiên.")
     portfolio_id, asset_id = _scope(db, user_id, kind, body.get("portfolio_id"), body.get("asset_id"))
     row = AlertRule(
         user_id=user_id,
@@ -194,7 +202,7 @@ def create_rule(
         asset_id=asset_id,
         kind=kind,
         threshold=threshold,
-        window_days=_clean_window(body.get("window_days")),
+        window_days=window_days,
         channels=_clean_channels(body.get("channels")),
         is_active=bool(body.get("enabled", True)),
         cooldown_hours=_clean_cooldown(body.get("cooldown_hours", DEFAULT_COOLDOWN_HOURS)),
@@ -235,6 +243,8 @@ def update_rule(
         threshold = parse_threshold(body["threshold"])
         if row.kind == "weight_above" and threshold > 100:
             raise _invalid("threshold", "out_of_range", "Ngưỡng tỷ trọng từ 0 đến 100.")
+        if row.kind in RSI_KINDS and threshold > 100:
+            raise _invalid("threshold", "out_of_range", "Mức RSI từ 0 đến 100.")
         row.threshold = threshold
     if "channels" in body:
         row.channels = _clean_channels(body["channels"])

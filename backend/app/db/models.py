@@ -622,7 +622,8 @@ class AlertRule(Base):
     __tablename__ = "alert_rules"
     __table_args__ = (
         CheckConstraint(
-            "kind IN ('weight_above', 'drawdown_below', 'price_change', 'missing_price', 'sync_failed')",
+            "kind IN ('weight_above', 'drawdown_below', 'price_change', 'missing_price', 'sync_failed', "
+            "'price_above_sma', 'price_below_sma', 'rsi_above', 'rsi_below')",
             name="ck_alert_rules_kind",
         ),
         CheckConstraint("cardinality(channels) >= 1", name="ck_alert_rules_channels_nonempty"),
