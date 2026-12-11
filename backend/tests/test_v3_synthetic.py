@@ -25,3 +25,9 @@ def test_backward_walk_ends_near_anchor_and_stays_positive():
     days = weekdays(date(2022, 1, 3), date(2026, 10, 12))
     closes = walk_closes("AAPL", days, D("100"), backward=True)
     assert len(closes) == len(days) and min(closes) > 0 and abs(closes[-1] - D("100")) < D("3")
+
+
+def test_tiny_positive_close_gives_positive_ohlc():
+    for close in (D("0.001"), D("0.0005"), D("0.00000002")):
+        o, h, low, v = generate_ohlcv("AAPL", date(2026, 10, 13), close)
+        assert o > 0 and low > 0 and low <= min(o, close) and h >= max(o, close) and v > 0

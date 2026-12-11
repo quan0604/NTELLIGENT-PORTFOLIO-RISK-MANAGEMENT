@@ -14,9 +14,20 @@ from sqlalchemy.orm import Session
 from app.db.models import Asset, PriceHistory
 
 
+_MIN_STEP = Decimal("0.00000001")  # NUMERIC(24, 8) của price_history
+
+
 def _step(price: Decimal) -> Decimal:
-    """Giá từ 1.000 trở lên coi là VND (bước 1), còn lại bước 0,01."""
-    return Decimal("1") if price >= 1000 else Decimal("0.01")
+    """Giá từ 1.000 trở lên coi là VND (bước 1); từ 1 đến dưới 1.000 bước 0,01.
+
+    Dưới 1 bước 0,01 làm open/low về 0 (ví dụ 0,001), vi phạm ck_price_history_ohlc_positive.
+    Dưới 1 nên giữ ít nhất 3 chữ số có nghĩa: bước = 10^(số mũ của giá - 2), không nhỏ hơn 1e-8.
+    """
+    if price >= 1000:
+        return Decimal("1")
+    if price >= 1:
+        return Decimal("0.01")
+    return max(Decimal(10) ** (price.adjusted() - 2), _MIN_STEP)
 
 
 def _times(price: Decimal, factor: float, step: Decimal) -> Decimal:

@@ -1,9 +1,13 @@
 from datetime import date
+from decimal import Decimal
 
 import pytest
 from sqlalchemy import func, select
 
 from app.db.models import Asset, PriceHistory
+from app.market_data.calendar import load_demo_calendar
+from app.market_data.catalog import load_demo_catalog
+from app.market_data.service import ensure_catalog_assets, run_csv_import
 from app.market_data.synthetic import seed_market_history
 from app.services.markets import seed_market_demo
 from tests.conftest import START
@@ -58,3 +62,29 @@ def test_asset_with_any_real_price_is_skipped(db):
     count = len(rows(db))
     run(db)
     assert len(rows(db)) == count and rows(db)[0].open is None
+
+
+def test_tiny_csv_close_seeds_without_violating_ohlc_check(db_session):
+    ensure_catalog_assets(db_session, load_demo_catalog())
+    db_session.commit()
+    csv_text = "symbol,session_date,close,source\nAAPL,2026-10-13,0.001,fixture\n"
+    run_csv_import(
+        db_session,
+        csv_text=csv_text,
+        catalog=load_demo_catalog(),
+        calendar=load_demo_calendar(),
+        is_simulated=True,
+    )
+    db_session.commit()
+    assert db_session.scalar(select(func.count()).select_from(PriceHistory)) == 1
+
+    result = seed_market_history(db_session, start=FROM)
+    db_session.commit()
+    assert result.inserted > 0
+
+    got = {r.session_date: r for r in rows(db_session, "AAPL")}
+    anchor = got[date(2026, 10, 13)]
+    assert anchor.close == Decimal("0.001") and anchor.is_simulated
+    assert all(r.open > 0 and r.low > 0 and r.high >= r.low for r in got.values())
+    assert max(got) == date(2026, 10, 13)
+    assert (seed_market_history(db_session, start=FROM).inserted, seed_market_history(db_session, start=FROM).filled) == (0, 0)
