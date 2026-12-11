@@ -146,6 +146,36 @@
           }
         ]
       }
+    },
+    {
+      "name": "previewWhatIf · mua 100 cổ phiếu, thành công",
+      "operationId": "previewWhatIf",
+      "status": 200,
+      "request": { "asset_id": "1", "side": "buy", "quantity": "100" },
+      "response": {
+        "as_of": "2026-10-23",
+        "trade_date": "2026-10-23",
+        "currency": "VND",
+        "symbol": "MSA",
+        "price_currency": "VND",
+        "price_used": "66610.00",
+        "estimated_fee": "9992",
+        "estimated_tax": "0",
+        "before": {
+          "nav": "100000000",
+          "cash": "100000000",
+          "asset_weight": "0.00",
+          "sector_weight": "0.00",
+          "volatility": "0.00"
+        },
+        "after": {
+          "nav": "99990008",
+          "cash": "93329008",
+          "asset_weight": "6.66",
+          "sector_weight": "6.66",
+          "volatility": "1.31"
+        }
+      }
     }
   ]
 }

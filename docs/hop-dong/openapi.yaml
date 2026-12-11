@@ -906,6 +906,47 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /api/v1/portfolios/{portfolio_id}/what-if:
+    parameters:
+    - $ref: '#/components/parameters/PortfolioId'
+    post:
+      tags:
+      - analytics
+      operationId: previewWhatIf
+      summary: Thử trước khi mua
+      description: 'Tính danh mục trước và sau một lệnh giả định (mua hoặc bán) bằng sổ hiện có. Chỉ đọc: không ghi giao dịch, nhật ký hay số thứ tự của danh mục. Kết quả mô tả tác động của lệnh, không khuyến nghị mua hay bán.'
+      x-status: implemented
+      x-task: V3
+      security:
+      - cookieAuth: []
+        csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WhatIfRequest'
+      responses:
+        '200':
+          description: So sánh danh mục trước và sau lệnh giả định.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WhatIfResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: "Lệnh giả định làm số dư âm ở một mốc sự kiện, với cùng mã như khi ghi thật: `insufficient_cash` (mua thiếu tiền, `field` là `quantity`) hoặc `insufficient_quantity` (bán quá số đang giữ, `field` là `quantity`). Không có gì được ghi."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /api/v1/portfolios/{portfolio_id}/transactions:
     parameters:
     - $ref: '#/components/parameters/PortfolioId'
@@ -5219,6 +5260,102 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/EconomicEvent'
+    WhatIfRequest:
+      type: object
+      description: Lệnh giả định. Chỉ dùng để tính, không vào sổ.
+      additionalProperties: false
+      required:
+      - asset_id
+      - side
+      - quantity
+      properties:
+        asset_id:
+          type: string
+          pattern: ^[1-9][0-9]{0,17}$
+          description: Khóa tài sản (`Asset.id`).
+        side:
+          type: string
+          enum:
+          - buy
+          - sell
+        quantity:
+          type: string
+          description: Số cổ phiếu, lớn hơn 0, tối đa 6 chữ số thập phân.
+        price:
+          type: [string, 'null']
+          description: Giá theo đồng tiền của mã, tối đa 4 chữ số thập phân. Bỏ trống thì lấy giá đóng gần nhất không sau ngày tính.
+    WhatIfSnapshot:
+      type: object
+      description: Danh mục tại ngày tính, trước hoặc sau lệnh giả định. Số tiền theo tiền cơ sở của danh mục.
+      required:
+      - nav
+      - cash
+      - asset_weight
+      - sector_weight
+      - volatility
+      properties:
+        nav:
+          type: [string, 'null']
+          description: Giá trị danh mục. Null khi thiếu giá hoặc tỷ giá.
+        cash:
+          type: [string, 'null']
+          description: Tiền mặt quy đổi tiền cơ sở.
+        asset_weight:
+          type: [string, 'null']
+          description: Tỷ trọng của mã được thử, phần trăm NAV.
+        sector_weight:
+          type: [string, 'null']
+          description: Tỷ trọng của ngành của mã được thử, phần trăm NAV.
+        volatility:
+          type: [string, 'null']
+          description: Biến động năm (phần trăm) theo tỷ trọng trên các ngày chung, tối đa 60 lợi suất. Null khi chưa đủ 20 lợi suất chung. Danh mục toàn tiền mặt là 0.00.
+    WhatIfResult:
+      type: object
+      description: Tác động của lệnh giả định lên danh mục. Không khuyến nghị mua hay bán.
+      required:
+      - as_of
+      - trade_date
+      - currency
+      - symbol
+      - price_currency
+      - price_used
+      - estimated_fee
+      - estimated_tax
+      - before
+      - after
+      properties:
+        as_of:
+          type: string
+          format: date
+          description: Ngày tính danh mục (phiên giá mới nhất không sau hôm nay).
+        trade_date:
+          type: string
+          format: date
+          description: Phiên giả định được đặt vào, là phiên gần nhất của sàn của mã không sau ngày tính.
+        currency:
+          type: string
+          enum:
+          - USD
+          - VND
+        symbol:
+          type: string
+        price_currency:
+          type: string
+          enum:
+          - USD
+          - VND
+        price_used:
+          type: string
+        estimated_fee:
+          type: string
+          description: Phí ước tính theo đồng tiền của mã, tính bởi cùng bộ tính phí của sổ.
+        estimated_tax:
+          type: string
+          description: Thuế bán ước tính theo đồng tiền của mã. Bằng 0 khi mua.
+        before:
+          $ref: '#/components/schemas/WhatIfSnapshot'
+        after:
+          $ref: '#/components/schemas/WhatIfSnapshot'
     NewsItem:
       type: object
       required:

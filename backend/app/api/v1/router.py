@@ -22,6 +22,7 @@ from app.api.v1 import (
     risk,
     transactions,
     watchlists,
+    what_if,
 )
 
 api_router = APIRouter(prefix="/api/v1")
@@ -45,3 +46,4 @@ api_router.include_router(paper_groups.router)
 api_router.include_router(paper_orders.router)
 api_router.include_router(reports.router)
 api_router.include_router(assistant.router)
+api_router.include_router(what_if.router)
