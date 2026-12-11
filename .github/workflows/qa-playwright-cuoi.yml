@@ -1,0 +1,72 @@
+name: QA nghiệm thu - Playwright trên main cuối
+on:
+  push:
+    branches: [tv2/qa-playwright-cuoi]
+permissions:
+  contents: read
+jobs:
+  playwright:
+    name: Playwright ${{ matrix.suite }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [v1, v2]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c6383e3cf112279b69ebeee5eed91788c89dc52c
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Chạy từng tệp Playwright trên stack sạch
+        shell: bash
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          set -euo pipefail
+          printf 'checkout=%s\n' "$(git rev-parse HEAD)"
+          private_dir=$(mktemp -d)
+          project="iprm-qa-$SUITE"
+          export IPRM_AI_PROVIDER=stub IPRM_E2E_CAPTURE=0 IPRM_E2E_TRACE=off
+          export IPRM_E2E_BASE_URL=https://localhost:8443
+          if [ "$SUITE" = v2 ]; then
+            export VITE_UI_V2=true IPRM_E2E_V2=on
+          else
+            export VITE_UI_V2=false IPRM_E2E_V2=off
+          fi
+          export IPRM_E2E_COMPOSE_PROJECT="$project" IPRM_E2E_PROVISION_VIA=host
+          export IPRM_E2E_REPO_ROOT="$PWD" IPRM_E2E_COMPOSE_FILE=deploy/compose.yaml
+          export IPRM_E2E_OUTPUT_DIR="$private_dir/test-results"
+          export IPRM_E2E_ADMIN_EMAIL="qa-admin-$(openssl rand -hex 6)@example.com"
+          export IPRM_E2E_ADMIN_PASSWORD="Aa7!$(openssl rand -hex 18)"
+          echo "::add-mask::$IPRM_E2E_ADMIN_PASSWORD"
+          export ADMIN_PASSWORD="$IPRM_E2E_ADMIN_PASSWORD"
+          dc() { docker compose -p "$project" -f deploy/compose.yaml "$@"; }
+          trap 'dc down -v >/dev/null 2>&1 || true' EXIT
+
+          sh deploy/gen-secrets.sh >"$private_dir/gen-secrets.log" 2>&1
+          set -a; source deploy/.env; set +a
+          dc build >"$private_dir/build.log" 2>&1
+          dc up -d --wait >"$private_dir/up.log" 2>&1
+          sh deploy/demo-seed.sh -p "$project" "$IPRM_E2E_ADMIN_EMAIL" >"$private_dir/seed.log" 2>&1
+          dc exec -T backend python - < frontend/e2e/provision-portfolio.py >"$private_dir/seed-portfolio.log" 2>&1
+          (cd frontend && npm ci >/dev/null && npx playwright install --with-deps chromium >/dev/null)
+
+          cd frontend
+          if [ "$SUITE" = v2 ]; then
+            files=$(ls e2e/v2-*.e2e.ts)
+          else
+            files=$(ls e2e/*.e2e.ts | grep -v '/v2-')
+          fi
+          failed=""
+          for f in $files; do
+            (cd .. && dc restart edge >/dev/null 2>&1 && dc up -d --wait >/dev/null 2>&1)
+            echo "::group::$f"
+            npx playwright test "$(basename "$f")" --reporter=list || failed="$failed $(basename "$f")"
+            echo "::endgroup::"
+          done
+          echo "TEP_DO:${failed:- khong co}"
+          test -z "$failed"
