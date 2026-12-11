@@ -120,6 +120,32 @@
           }
         ]
       }
+    },
+    {
+      "name": "getAssetNews · thành công",
+      "operationId": "getAssetNews",
+      "status": 200,
+      "tham_so": { "limit": 2 },
+      "response": {
+        "items": [
+          {
+            "id": "12",
+            "title": "MSA công bố kết quả kinh doanh quý",
+            "source": "Tin mô phỏng",
+            "published_at": "2026-12-10T08:30:00Z",
+            "excerpt": "Doanh thu quý tăng so với cùng kỳ. Dữ liệu mô phỏng.",
+            "is_simulated": true
+          },
+          {
+            "id": "7",
+            "title": "MSA mở rộng mạng lưới phân phối",
+            "source": "Tin mô phỏng",
+            "published_at": "2026-12-03T02:15:00Z",
+            "excerpt": "Công ty thêm hai chi nhánh trong quý. Dữ liệu mô phỏng.",
+            "is_simulated": true
+          }
+        ]
+      }
     }
   ]
 }

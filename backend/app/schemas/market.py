@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from app.schemas.common import Rfc3339
+
 Range = Literal["1M", "3M", "6M", "1Y", "ALL"]
 Interval = Literal["day", "week", "month"]
 
@@ -93,3 +95,16 @@ class SeasonalityOut(BaseModel):
     years: list[SeasonYearOut]
     positive: list[MonthCountOut]
     is_simulated: bool
+
+
+class NewsOut(BaseModel):
+    id: str
+    title: str
+    source: str
+    published_at: Rfc3339
+    excerpt: str
+    is_simulated: bool
+
+
+class AssetNewsOut(BaseModel):
+    items: list[NewsOut]

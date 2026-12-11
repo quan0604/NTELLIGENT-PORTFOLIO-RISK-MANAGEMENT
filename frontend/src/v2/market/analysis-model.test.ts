@@ -3,13 +3,18 @@ import {
   averageOnVisible,
   chartLegend,
   dayOfYear,
+  eventTimeText,
+  importanceText,
   indicatorMeaning,
+  justReleased,
   needleAngle,
   MAX_SEASON_INTERVALS,
   seasonEnough,
   seasonPath,
   seasonRange,
   seasonTicks,
+  surpriseText,
+  upcomingEventId,
   voteText,
 } from "./analysis-model";
 
@@ -71,5 +76,41 @@ describe("tab Mùa vụ", () => {
     const point = (date: string) => ({ date, percent: "0" });
     expect(seasonEnough([{ points: [point("2026-01-05"), point("2026-01-06")] }])).toBe(false);
     expect(seasonEnough([{ points: [point("2026-01-05"), point("2026-01-06"), point("2026-01-07")] }])).toBe(true);
+  });
+});
+
+describe("lịch kinh tế và tin tức", () => {
+  it("chữ so với dự báo", () => {
+    expect(surpriseText("above")).toBe("▲ cao hơn dự báo");
+    expect(surpriseText("below")).toBe("▼ thấp hơn dự báo");
+    expect(surpriseText("inline")).toBe("● đúng dự báo");
+    expect(surpriseText(null)).toBe("");
+  });
+
+  it("giờ Việt Nam: 13:30 UTC là 20:30 cùng ngày", () => {
+    expect(eventTimeText("2026-12-11T13:30:00Z")).toBe("11/12 20:30");
+  });
+
+  it("mức quan trọng có nhãn đọc được", () => {
+    expect(importanceText(1)).toBe("Quan trọng thấp");
+    expect(importanceText(2)).toBe("Quan trọng vừa");
+    expect(importanceText(3)).toBe("Quan trọng cao");
+  });
+
+  it("tô nổi sự kiện công bố trong 10 phút vừa qua", () => {
+    const now = Date.parse("2026-12-11T13:30:00Z");
+    expect(justReleased("2026-12-11T13:25:00Z", now)).toBe(true);
+    expect(justReleased("2026-12-11T13:20:00Z", now)).toBe(false);
+    expect(justReleased("2026-12-11T13:31:00Z", now)).toBe(false);
+  });
+
+  it("“Sắp công bố” là sự kiện chưa công bố đầu tiên, không phải mọi sự kiện chưa công bố", () => {
+    const events = [
+      { id: "1", released: true },
+      { id: "2", released: false },
+      { id: "3", released: false },
+    ];
+    expect(upcomingEventId(events)).toBe("2");
+    expect(upcomingEventId([{ id: "1", released: true }])).toBeNull();
   });
 });

@@ -24,6 +24,8 @@ import {
   type MarketTab,
   type TradeMarker,
 } from "./market-model";
+import { CalendarTab } from "./CalendarTab";
+import { NewsList } from "./NewsList";
 import { PriceChart } from "./PriceChart";
 import { SeasonalsTab } from "./SeasonalsTab";
 import { TechnicalsTab } from "./TechnicalsTab";
@@ -341,8 +343,10 @@ export function MarketPage({ hash, portfolioId }: { hash: string; portfolioId: s
             <TechnicalsTab key={assetId} assetId={assetId} />
           ) : tab === "mua-vu" ? (
             <SeasonalsTab key={assetId} assetId={assetId} />
-          ) : tab !== "tong-quan" ? (
-            <EmptyState title="Sắp có" body="Phần này làm ở giai đoạn 2." />
+          ) : tab === "lich" ? (
+            <CalendarTab />
+          ) : tab === "tin-tuc" ? (
+            <NewsList key={assetId} assetId={assetId} />
           ) : (
             <>
               <div className="mk-toolbar">

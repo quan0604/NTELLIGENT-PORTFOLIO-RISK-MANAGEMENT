@@ -1,10 +1,11 @@
-from datetime import date
+import hashlib
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
 from sqlalchemy import select
 
-from app.db.models import Asset, PriceHistory
+from app.db.models import Asset, NewsItem, PriceHistory
 from app.market_data.synthetic import seed_market_history
 from app.services.markets import seed_market_demo
 from tests.conftest import PASSWORD_A, START
@@ -206,3 +207,54 @@ def test_seasonality_two_sessions_is_200_with_null_months(client, db_session, ms
     assert year["monthly"][0] == "1.00" and all(value is None for value in year["monthly"][1:])
     assert body["positive"][0] == {"month": 1, "positive": 1, "total": 1}
     assert body["positive"][1] == {"month": 2, "positive": 0, "total": 0}
+
+
+# ---- tin tức theo mã (Task 10)
+
+
+def add_news(db, title, symbols, days_ago):
+    db.add(
+        NewsItem(
+            source="Thử", published_at=START - timedelta(days=days_ago), title=title, body_excerpt="",
+            symbols=symbols, language="vi", is_simulated=True,
+            content_sha256=hashlib.sha256(title.encode()).hexdigest(),
+        )
+    )
+    db.commit()
+
+
+def test_news_only_for_this_symbol_newest_first(client, msa, db_session):
+    add_news(db_session, "MSA cũ", ["MSA"], 3)
+    add_news(db_session, "Mã khác", ["FPT"], 1)
+    add_news(db_session, "MSA mới", ["MSA"], 1)
+    response = client.get(f"/api/v1/assets/{msa}/news")
+    assert_matches_contract("getAssetNews", 200, response)
+    assert [item["title"] for item in response.json()["items"]] == ["MSA mới", "MSA cũ"]
+
+
+def test_news_empty_list_when_none(client, msa):
+    assert client.get(f"/api/v1/assets/{msa}/news").json() == {"items": []}
+
+
+def test_news_hides_items_published_in_the_future(client, msa, db_session):
+    add_news(db_session, "MSA sắp đăng", ["MSA"], -1)
+    add_news(db_session, "MSA đã đăng", ["MSA"], 1)
+    response = client.get(f"/api/v1/assets/{msa}/news")
+    assert_matches_contract("getAssetNews", 200, response)
+    assert [item["title"] for item in response.json()["items"]] == ["MSA đã đăng"]
+
+
+def test_news_limit_returns_only_the_newest_n(client, msa, db_session):
+    add_news(db_session, "MSA 1", ["MSA"], 3)
+    add_news(db_session, "MSA 2", ["MSA"], 2)
+    add_news(db_session, "MSA 3", ["MSA"], 1)
+    response = client.get(f"/api/v1/assets/{msa}/news?limit=2")
+    assert_matches_contract("getAssetNews", 200, response)
+    assert [item["title"] for item in response.json()["items"]] == ["MSA 3", "MSA 2"]
+
+
+def test_news_limit_out_of_range_is_422(client, msa):
+    for bad in ("0", "51"):
+        response = client.get(f"/api/v1/assets/{msa}/news?limit={bad}")
+        assert response.status_code == 422, bad
+        assert_matches_contract("getAssetNews", 422, response)

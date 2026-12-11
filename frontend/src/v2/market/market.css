@@ -394,3 +394,105 @@
   border-top: 1px solid var(--text-2);
   font-weight: 600;
 }
+
+/* Lịch kinh tế: bảng cuộn ngang trong khung riêng để trang không tràn trên điện thoại. */
+.mk-cal-scroll {
+  overflow-x: auto;
+}
+
+.mk-cal-table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.mk-cal-table th,
+.mk-cal-table td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+  vertical-align: top;
+}
+
+.mk-cal-table td:nth-child(4),
+.mk-cal-table td:nth-child(5),
+.mk-cal-table td:nth-child(6),
+.mk-cal-table td:nth-child(7) {
+  text-align: right;
+}
+
+.mk-cal-fresh {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.mk-cal-surprise {
+  display: block;
+  font-size: var(--fs-xs, 12px);
+  color: var(--text-2);
+}
+
+.mk-cal-soon {
+  font-weight: 600;
+  color: var(--accent-strong);
+}
+
+.mk-cal-importance {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+
+.mk-cal-bar {
+  width: 4px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--line);
+}
+
+.mk-cal-bar:nth-child(2) {
+  height: 10px;
+}
+
+.mk-cal-bar:nth-child(3) {
+  height: 14px;
+}
+
+.mk-cal-bar.is-on {
+  background: var(--accent-strong);
+}
+
+/* Tin tức của mã: mỗi tin một thẻ. */
+.mk-news-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mk-news-item {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.mk-news-title {
+  margin: 0;
+  font-size: var(--fs-md, 16px);
+}
+
+.mk-news-meta {
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.mk-news-badge {
+  margin-left: var(--space-2);
+}
+
+.mk-news-excerpt {
+  margin: 0;
+}

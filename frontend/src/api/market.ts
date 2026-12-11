@@ -1,4 +1,4 @@
-import type { Gauge, SeasonPoint, Vote } from "../v2/market/analysis-model";
+import type { Gauge, SeasonPoint, Surprise, Vote } from "../v2/market/analysis-model";
 import type { CandleBar } from "../v2/market/market-model";
 import { apiRequest } from "./client";
 
@@ -66,4 +66,41 @@ export interface Seasonality {
 export function getSeasonality(assetId: string, years: number, signal?: AbortSignal) {
   const query = new URLSearchParams({ years: String(years) });
   return apiRequest<Seasonality>(`/assets/${encodeURIComponent(assetId)}/seasonality?${query}`, { signal });
+}
+
+export interface NewsItem {
+  id: string;
+  title: string;
+  source: string;
+  published_at: string;
+  excerpt: string;
+  is_simulated: boolean;
+}
+
+export interface AssetNews {
+  items: NewsItem[];
+}
+
+export function getAssetNews(assetId: string, signal?: AbortSignal) {
+  return apiRequest<AssetNews>(`/assets/${encodeURIComponent(assetId)}/news?limit=20`, { signal });
+}
+
+export interface EconomicEvent {
+  id: string;
+  release_at: string;
+  country: string;
+  title: string;
+  importance: number;
+  unit: string;
+  previous: string | null;
+  forecast: string | null;
+  actual: string | null;
+  released: boolean;
+  surprise: Surprise;
+  is_simulated: boolean;
+}
+
+export function getEconomicEvents(minImportance: 1 | 3, signal?: AbortSignal) {
+  const query = new URLSearchParams({ min_importance: String(minImportance) });
+  return apiRequest<{ items: EconomicEvent[] }>(`/economic-events?${query}`, { signal });
 }

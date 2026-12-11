@@ -3,23 +3,26 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 
-from sqlalchemy import select
+from sqlalchemy import any_, literal, select
 from sqlalchemy.orm import Session
 
 from app.analytics.bars import Bar, normalize, percent_change, performance, resample, shift_months
 from app.analytics.indicators import technical_summary
 from app.analytics.seasonality import seasonality
 from app.core.errors import ApiError
-from app.db.models import Asset, PriceHistory
+from app.db.models import Asset, NewsItem, PriceHistory
 from app.schemas.market import (
+    AssetNewsOut,
     AssetSummaryOut,
     CandleOut,
     CandleSeriesOut,
     GaugeOut,
     IndicatorOut,
     MonthCountOut,
+    NewsOut,
     SeasonalityOut,
     SeasonPointOut,
     SeasonYearOut,
@@ -145,4 +148,27 @@ def seasonality_view(db: Session, asset: Asset, *, years: int) -> SeasonalityOut
         ],
         positive=[MonthCountOut(month=i + 1, positive=p, total=t) for i, (p, t) in enumerate(result.positive)],
         is_simulated=any(row.is_simulated for row in rows),
+    )
+
+
+def news(db: Session, asset: Asset, *, now: datetime, limit: int) -> AssetNewsOut:
+    """Tin của một mã, chỉ tin đã đăng tới `now` (đồng hồ máy chủ), mới nhất trước."""
+    query = (
+        select(NewsItem)
+        .where(literal(asset.symbol) == any_(NewsItem.symbols), NewsItem.published_at <= now)
+        .order_by(NewsItem.published_at.desc(), NewsItem.id.desc())
+        .limit(limit)
+    )
+    return AssetNewsOut(
+        items=[
+            NewsOut(
+                id=str(row.id),
+                title=row.title,
+                source=row.source,
+                published_at=row.published_at,
+                excerpt=row.body_excerpt,
+                is_simulated=row.is_simulated,
+            )
+            for row in db.scalars(query)
+        ]
     )

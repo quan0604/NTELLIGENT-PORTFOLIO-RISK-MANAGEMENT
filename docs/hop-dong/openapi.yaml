@@ -820,6 +820,45 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /api/v1/assets/{asset_id}/news:
+    get:
+      tags:
+      - market
+      operationId: getAssetNews
+      summary: Tin của một mã
+      description: 'Tin đã đăng tới giờ máy chủ có chứa mã này, mới nhất trước. Tin có giờ đăng trong tương lai không được trả. Chỉ đọc.'
+      x-status: implemented
+      x-task: V3
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: asset_id
+        in: path
+        required: true
+        description: Khóa tài sản (`Asset.id`). Sai định dạng trả `404` như mã không tồn tại.
+        schema:
+          type: string
+      - name: limit
+        in: query
+        description: 'Số tin tối đa, từ 1 đến 50.'
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+      responses:
+        '200':
+          description: Danh sách tin của mã.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetNews'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /api/v1/economic-events:
     get:
       tags:
@@ -5180,6 +5219,41 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/EconomicEvent'
+    NewsItem:
+      type: object
+      required:
+      - id
+      - title
+      - source
+      - published_at
+      - excerpt
+      - is_simulated
+      properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]{0,17}$
+        title:
+          type: string
+        source:
+          type: string
+        published_at:
+          type: string
+          format: date-time
+          description: 'Giờ đăng, RFC 3339 UTC. Luôn không muộn hơn giờ máy chủ lúc trả lời.'
+        excerpt:
+          type: string
+        is_simulated:
+          type: boolean
+    AssetNews:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          description: Mới nhất trước. Có thể rỗng khi mã chưa có tin.
+          items:
+            $ref: '#/components/schemas/NewsItem'
     SeasonPoint:
       type: object
       required:

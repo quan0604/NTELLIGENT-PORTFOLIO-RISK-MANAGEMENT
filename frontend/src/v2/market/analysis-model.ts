@@ -114,3 +114,46 @@ export function indicatorMeaning(key: string, vote: Vote | null): string {
   const group = key === "rsi14" || key === "stoch14" ? "band" : key === "macd" || key === "momentum10" ? key : "average";
   return MEANINGS[group][vote];
 }
+
+/** Chữ so với dự báo. Chỉ có khi sự kiện đã công bố đủ số liệu; chưa có thì chuỗi rỗng. */
+export type Surprise = "above" | "below" | "inline" | null;
+
+export function surpriseText(surprise: Surprise): string {
+  if (surprise === "above") return "▲ cao hơn dự báo";
+  if (surprise === "below") return "▼ thấp hơn dự báo";
+  return surprise === "inline" ? "● đúng dự báo" : "";
+}
+
+const EVENT_TIME = new Intl.DateTimeFormat("vi-VN", {
+  day: "2-digit",
+  month: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "Asia/Ho_Chi_Minh",
+});
+
+/** "dd/mm hh:mm" theo giờ Việt Nam. */
+export function eventTimeText(iso: string): string {
+  const parts = Object.fromEntries(EVENT_TIME.formatToParts(new Date(iso)).map((p) => [p.type, p.value]));
+  return `${parts.day}/${parts.month} ${parts.hour}:${parts.minute}`;
+}
+
+/** Nhãn đọc được cho mức quan trọng 1 đến 3 (vạch trên lịch). */
+export function importanceText(level: number): string {
+  if (level >= 3) return "Quan trọng cao";
+  return level === 2 ? "Quan trọng vừa" : "Quan trọng thấp";
+}
+
+const RECENT_RELEASE_MS = 10 * 60 * 1000;
+
+/** Sự kiện công bố trong 10 phút vừa qua theo đồng hồ của trình duyệt. Mốc chưa tới thì không tô nổi. */
+export function justReleased(releaseAt: string, nowMs: number): boolean {
+  const at = Date.parse(releaseAt);
+  return at <= nowMs && nowMs - at < RECENT_RELEASE_MS;
+}
+
+/** Sự kiện chưa công bố đầu tiên (danh sách sắp theo giờ). Chỉ dòng này hiện "Sắp công bố". */
+export function upcomingEventId(events: readonly { id: string; released: boolean }[]): string | null {
+  return events.find((event) => !event.released)?.id ?? null;
+}
