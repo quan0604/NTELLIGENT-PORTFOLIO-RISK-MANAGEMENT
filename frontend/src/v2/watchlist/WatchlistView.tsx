@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError } from "../../api/client";
+import { marketHash } from "../market/market-model";
 import {
   addWatchlistItem,
   createWatchlist,
@@ -403,7 +404,7 @@ export function WatchlistView({ csrfToken }: WatchlistViewProps) {
                             const currency = quoteCurrency(quote, assetsBySymbol.get(item.asset_id)?.currency);
                             return (
                               <tr key={item.asset_id}>
-                                <th scope="row">{item.symbol}</th>
+                                <th scope="row"><a href={marketHash(item.asset_id, null)}>{item.symbol}</a></th>
                                 <td>{item.exchange ?? quote?.exchange ?? "—"}</td>
                                 <td>{quote?.as_of ?? "—"}</td>
                                 <td>{missing ? "—" : priceText(quote?.close ?? null, currency)}</td>

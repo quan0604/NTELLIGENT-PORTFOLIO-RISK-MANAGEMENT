@@ -2,9 +2,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import {
   BottomNav,
+  IMPLEMENTED_PAGE_IDS,
   NAV_ITEMS,
   SignedInShell,
   V2App,
+  hashAfterPortfolioChange,
   pageFromHash,
   visibleNavItems,
 } from "./App";
@@ -78,6 +80,7 @@ describe("khung v2 (L1)", () => {
       "Giao dịch",
       "Rủi ro",
       "Nhập sao kê",
+      "Thị trường",
       "Danh sách theo dõi",
       "Bộ lọc mã",
       "So sánh chỉ số",
@@ -88,7 +91,7 @@ describe("khung v2 (L1)", () => {
       "Hồ sơ rủi ro",
       "Quản trị",
     ]);
-    expect(NAV_ITEMS.map((item) => item.slice)).toEqual(["L3", "L4", "L5", "B2", "B2", "B2", "B2", "B3", "B3", "B3", "B4", "L5", "L6"]);
+    expect(NAV_ITEMS.map((item) => item.slice)).toEqual(["L3", "L4", "L5", "B2", "V3", "B2", "B2", "B2", "B3", "B3", "B3", "B4", "L5", "L6"]);
   });
 
   it("hash rỗng mở Danh mục, không mở trang khung mẫu (L4)", () => {
@@ -140,6 +143,33 @@ describe("chọn trang theo hash", () => {
   it("tuyến khung vẫn mở trực tiếp được bằng #/khung dù không nằm trong menu", () => {
     expect(pageFromHash("#/khung")).toBe("khung");
     expect(NAV_ITEMS.map((item) => item.id)).not.toContain("khung");
+  });
+
+  it("#/ma mở trang Thị trường, có hay không có mã và tab", () => {
+    expect(pageFromHash("#/ma")).toBe("ma");
+    expect(pageFromHash("#/ma?a=3&tab=tong-quan")).toBe("ma");
+    expect(NAV_ITEMS.find((item) => item.id === "ma")).toMatchObject({ label: "Thị trường", slice: "V3" });
+  });
+
+  it("trang Thị trường đã triển khai nên không rơi vào trang chờ", () => {
+    expect(IMPLEMENTED_PAGE_IDS).toContain("ma");
+    expect(IMPLEMENTED_PAGE_IDS).toContain("khung");
+  });
+});
+
+describe("đổi danh mục giữ mã đang xem", () => {
+  it("ở trang Thị trường giữ mã và tab, chỉ đổi tham số danh mục", () => {
+    expect(hashAfterPortfolioChange("#/ma?a=3&tab=ky-thuat", "p2")).toBe("#/ma?a=3&tab=ky-thuat&p=p2");
+    expect(hashAfterPortfolioChange("#/ma?a=3&tab=tong-quan&p=p1", "p2")).toBe("#/ma?a=3&tab=tong-quan&p=p2");
+  });
+
+  it("ở trang Thị trường chưa có mã thì chỉ giữ trang và danh mục", () => {
+    expect(hashAfterPortfolioChange("#/ma", "p2")).toBe("#/ma?p=p2");
+  });
+
+  it("các trang khác giữ hành vi cũ", () => {
+    expect(hashAfterPortfolioChange("#/danh-muc", "p2")).toBe("#/danh-muc?p=p2");
+    expect(hashAfterPortfolioChange("#/rui-ro?p=p1", "p2")).toBe("#/rui-ro?p=p2");
   });
 });
 

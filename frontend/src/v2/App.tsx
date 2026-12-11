@@ -21,6 +21,8 @@ import { BenchmarkPage } from "./pages/BenchmarkPage";
 import { PaperGroupsPage, type PaperGroup } from "./pages/PaperGroupsPage";
 import { PaperOrdersPage } from "./pages/PaperOrdersPage";
 import { AlertsPage } from "./pages/AlertsPage";
+import { MarketPage } from "./market/MarketPage";
+import { marketHash, parseMarketHash } from "./market/market-model";
 import { usePortfolioList, type PortfolioListState } from "./portfolio/hooks";
 import { pageIdFromHash, portfolioIdFromHash } from "./portfolio/hash";
 import { riskPeriodFromHash } from "./risk/riskQuery";
@@ -36,7 +38,7 @@ export interface NavItem {
   label: string;
   icon: IconName;
   /** Lát G-UI1 phụ trách nội dung. "L1" là khung hiện tại; "B2" là bốn màn hình T30. */
-  slice: "L1" | "L3" | "L4" | "L5" | "L6" | "B2" | "B3" | "B4";
+  slice: "L1" | "L3" | "L4" | "L5" | "L6" | "B2" | "B3" | "B4" | "V3";
   /** Chỉ vai trò admin mới thấy (cùng quy tắc với v1). */
   adminOnly?: boolean;
 }
@@ -47,6 +49,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { id: "giao-dich", label: "Giao dịch", icon: "trade", slice: "L4" },
   { id: "rui-ro", label: "Rủi ro", icon: "risk", slice: "L5" },
   { id: "nhap-sao-ke", label: "Nhập sao kê", icon: "import", slice: "B2" },
+  { id: "ma", label: "Thị trường", icon: "market", slice: "V3" },
   { id: "theo-doi", label: "Danh sách theo dõi", icon: "watchlist", slice: "B2" },
   { id: "bo-loc", label: "Bộ lọc mã", icon: "filter", slice: "B2" },
   { id: "so-sanh-chi-so", label: "So sánh chỉ số", icon: "benchmark", slice: "B2" },
@@ -69,6 +72,24 @@ const DIRECT_ROUTES: readonly NavItem[] = [
   { id: "khung", label: "Khung và trạng thái", icon: "system", slice: "L1" },
 ];
 
+/** Trang đã có nội dung. Mục menu nằm ngoài danh sách này sẽ hiện trang chờ. */
+export const IMPLEMENTED_PAGE_IDS: readonly string[] = [
+  "khung",
+  "danh-muc",
+  "giao-dich",
+  "rui-ro",
+  "nhap-sao-ke",
+  "ma",
+  "theo-doi",
+  "bo-loc",
+  "so-sanh-chi-so",
+  "ho-so-rui-ro",
+  "bao-cao",
+  "nhom-giay",
+  "lenh-giay",
+  "canh-bao",
+];
+
 /** Phiên mới (hoặc sau đăng nhập, đăng xuất) mở tuyến mặc định; bỏ hash và ?p= của tài khoản trước. */
 function resetToDefaultRoute(): void {
   if (typeof window === "undefined") return;
@@ -83,6 +104,20 @@ const BOTTOM_PRIMARY_COUNT = 4;
 export function pageFromHash(hash: string): string {
   const id = pageIdFromHash(hash);
   return [...NAV_ITEMS, ...DIRECT_ROUTES].some((item) => item.id === id) ? id : DEFAULT_PAGE;
+}
+
+/**
+ * Địa chỉ sau khi đổi danh mục. Ở trang Thị trường giữ mã và tab đang xem (không đưa người dùng về mã đầu);
+ * các trang khác chỉ đổi tham số `p`.
+ */
+export function hashAfterPortfolioChange(hash: string, portfolioId: string | null): string {
+  const page = pageFromHash(hash);
+  if (page === "ma") {
+    const market = parseMarketHash(hash);
+    if (market.assetId) return marketHash(market.assetId, portfolioId, market.tab);
+    return `#/ma${portfolioQuery(portfolioId)}`;
+  }
+  return `#/${page}${portfolioQuery(portfolioId)}`;
 }
 
 /** Mục điều hướng mà vai trò này được thấy. Dùng chung cho sidebar desktop và thanh dưới mobile. */
@@ -331,7 +366,7 @@ export function SignedInShell({ session }: { session: SessionContextValue }) {
   const query = portfolioQuery(selectedId);
   const selectPortfolio = (portfolioId: string) => {
     setChosenId(portfolioId);
-    window.location.hash = `#/${page}${portfolioQuery(portfolioId)}`;
+    window.location.hash = hashAfterPortfolioChange(hash, portfolioId);
   };
 
   const handleSignOut = async () => {
@@ -416,6 +451,7 @@ export function SignedInShell({ session }: { session: SessionContextValue }) {
               onWritten={() => portfolios.retry()}
             />
           ) : null}
+          {!adminRoute && current?.id === "ma" ? <MarketPage key={userId} hash={hash} portfolioId={selectedId} /> : null}
           {!adminRoute && current?.id === "theo-doi" ? <WatchlistPage csrfToken={csrfToken} /> : null}
           {!adminRoute && current?.id === "bo-loc" ? <ScreenerPage /> : null}
           {!adminRoute && current?.id === "nhom-giay" ? <PaperGroupsPage key={userId} csrfToken={csrfToken} group={currentGroup} onGroup={(group) => setPaperGroup({ owner: userId, group })} /> : null}
@@ -450,7 +486,7 @@ export function SignedInShell({ session }: { session: SessionContextValue }) {
               csrfToken={csrfToken}
             />
           ) : null}
-          {!adminRoute && current && !["khung", "danh-muc", "giao-dich", "rui-ro", "nhap-sao-ke", "theo-doi", "bo-loc", "so-sanh-chi-so", "ho-so-rui-ro", "bao-cao", "nhom-giay", "lenh-giay", "canh-bao"].includes(current.id) ? (
+          {!adminRoute && current && !IMPLEMENTED_PAGE_IDS.includes(current.id) ? (
             <PendingPage title={current.label} slice={current.slice} />
           ) : null}
         </main>
