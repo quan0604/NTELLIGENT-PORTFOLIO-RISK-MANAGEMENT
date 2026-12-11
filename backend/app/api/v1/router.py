@@ -11,6 +11,7 @@ from app.api.v1 import (
     auth,
     benchmarks,
     imports,
+    market,
     markets,
     paper_groups,
     paper_orders,
@@ -33,6 +34,7 @@ api_router.include_router(risk.router)
 api_router.include_router(analytics.prices_router)
 api_router.include_router(admin.router)
 api_router.include_router(markets.router)
+api_router.include_router(market.router)
 api_router.include_router(benchmarks.router)
 api_router.include_router(watchlists.router)
 api_router.include_router(imports.router)

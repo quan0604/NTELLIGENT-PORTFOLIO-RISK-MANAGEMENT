@@ -1,0 +1,27 @@
+{
+  "mo_ta": "Ví dụ JSON cho bản mở rộng v3.",
+  "examples": [
+    {
+      "name": "getAssetCandles · thành công",
+      "operationId": "getAssetCandles",
+      "status": 200,
+      "response": {
+        "asset_id": "5", "symbol": "MSA", "currency": "VND", "interval": "day", "range": "1M",
+        "price_source": "fixture", "is_simulated": true,
+        "bars": [{ "date": "2026-10-13", "open": "9950.00", "high": "10120.00", "low": "9900.00", "close": "10000.00", "volume": 1500000 }]
+      }
+    },
+    {
+      "name": "getAssetSummary · thành công",
+      "operationId": "getAssetSummary",
+      "status": 200,
+      "response": {
+        "asset_id": "5", "symbol": "MSA", "name": "Mã mô phỏng A", "exchange": "XSTC", "currency": "VND",
+        "last_date": "2026-10-13", "last_close": "10000.00", "change_percent": "0.50", "volume": 1500000,
+        "avg_volume_30": 1400000,
+        "performance": { "1W": "1.20", "1M": "-0.80", "3M": "4.10", "6M": null, "YTD": null, "1Y": null },
+        "is_simulated": true
+      }
+    }
+  ]
+}

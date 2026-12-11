@@ -1,0 +1,44 @@
+from __future__ import annotations
+
+import datetime as dt
+from typing import Literal
+
+from pydantic import BaseModel
+
+Range = Literal["1M", "3M", "6M", "1Y", "ALL"]
+Interval = Literal["day", "week", "month"]
+
+
+class CandleOut(BaseModel):
+    date: dt.date
+    open: str | None
+    high: str | None
+    low: str | None
+    close: str
+    volume: int | None
+
+
+class CandleSeriesOut(BaseModel):
+    asset_id: str
+    symbol: str
+    currency: Literal["USD", "VND"]
+    interval: Interval
+    range: Range
+    price_source: str | None
+    is_simulated: bool
+    bars: list[CandleOut]
+
+
+class AssetSummaryOut(BaseModel):
+    asset_id: str
+    symbol: str
+    name: str
+    exchange: str
+    currency: Literal["USD", "VND"]
+    last_date: dt.date | None
+    last_close: str | None
+    change_percent: str | None
+    volume: int | None
+    avg_volume_30: int | None
+    performance: dict[str, str | None]
+    is_simulated: bool

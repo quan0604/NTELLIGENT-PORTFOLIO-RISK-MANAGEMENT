@@ -1,0 +1,39 @@
+"""Dữ liệu thị trường theo mã (v3). Chỉ đọc, mọi người dùng đã đăng nhập đều xem được."""
+
+from __future__ import annotations
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.orm import Session
+
+from app.api.deps import CurrentAuth
+from app.db.session import get_db
+from app.schemas.errors import error_response
+from app.schemas.market import AssetSummaryOut, CandleSeriesOut, Interval, Range
+from app.services import market as market_service
+
+router = APIRouter(prefix="/assets/{asset_id}", tags=["market"])
+DbSession = Annotated[Session, Depends(get_db)]
+RESPONSES = {
+    401: error_response("Chưa đăng nhập hoặc phiên hết hạn."),
+    404: error_response("Không tìm thấy mã."),
+    422: error_response("Tham số không hợp lệ."),
+}
+
+
+@router.get("/candles", response_model=CandleSeriesOut, operation_id="getAssetCandles", responses=RESPONSES)
+def get_candles(
+    asset_id: str,
+    auth: CurrentAuth,
+    db: DbSession,
+    range_code: Annotated[Range, Query(alias="range")] = "3M",
+    interval: Interval = "day",
+) -> CandleSeriesOut:
+    asset = market_service.get_asset(db, asset_id)
+    return market_service.candles(db, asset, range_code=range_code, interval=interval)
+
+
+@router.get("/summary", response_model=AssetSummaryOut, operation_id="getAssetSummary", responses=RESPONSES)
+def get_summary(asset_id: str, auth: CurrentAuth, db: DbSession) -> AssetSummaryOut:
+    return market_service.summary(db, market_service.get_asset(db, asset_id))

@@ -656,6 +656,90 @@ paths:
         '422':
           $ref: '#/components/responses/ValidationError'
       x-v2: true
+  /api/v1/assets/{asset_id}/candles:
+    get:
+      tags:
+      - market
+      operationId: getAssetCandles
+      summary: Chuỗi nến của một mã
+      description: 'Nến tăng dần theo ngày. Dòng chỉ có giá đóng trả `open`, `high`, `low`, `volume` bằng `null`. Chỉ đọc; mọi người dùng đã đăng nhập đều xem được. Dữ liệu mô phỏng có `is_simulated: true`.'
+      x-status: implemented
+      x-task: V3
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: asset_id
+        in: path
+        required: true
+        description: Khóa tài sản (`Asset.id`). Sai định dạng trả `404` như mã không tồn tại.
+        schema:
+          type: string
+      - name: range
+        in: query
+        description: Khoảng thời gian tính từ phiên mới nhất. `ALL` lấy toàn bộ lịch sử.
+        schema:
+          type: string
+          enum:
+          - 1M
+          - 3M
+          - 6M
+          - 1Y
+          - ALL
+          default: 3M
+      - name: interval
+        in: query
+        description: Gộp theo ngày, tuần ISO hoặc tháng.
+        schema:
+          type: string
+          enum:
+          - day
+          - week
+          - month
+          default: day
+      responses:
+        '200':
+          description: Chuỗi nến.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandleSeries'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/v1/assets/{asset_id}/summary:
+    get:
+      tags:
+      - market
+      operationId: getAssetSummary
+      summary: Thẻ thông tin tóm tắt của một mã
+      description: Giá mới nhất, thay đổi so với phiên trước, khối lượng, khối lượng trung bình 30 phiên và hiệu suất theo kỳ. Kỳ thiếu mốc so sánh trả `null`.
+      x-status: implemented
+      x-task: V3
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: asset_id
+        in: path
+        required: true
+        description: Khóa tài sản (`Asset.id`). Sai định dạng trả `404` như mã không tồn tại.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Thẻ thông tin tóm tắt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetSummary'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /api/v1/portfolios/{portfolio_id}/transactions:
     parameters:
     - $ref: '#/components/parameters/PortfolioId'
@@ -4777,6 +4861,154 @@ components:
       - stock
       - etf
       - gold_etf
+    CandleBar:
+      type: object
+      required:
+      - date
+      - open
+      - high
+      - low
+      - close
+      - volume
+      properties:
+        date:
+          type: string
+          format: date
+        open:
+          type: [string, 'null']
+          pattern: ^-?\d+(\.\d+)?$
+        high:
+          type: [string, 'null']
+          pattern: ^-?\d+(\.\d+)?$
+        low:
+          type: [string, 'null']
+          pattern: ^-?\d+(\.\d+)?$
+        close:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+        volume:
+          type: [integer, 'null']
+          minimum: 0
+    CandleSeries:
+      type: object
+      required:
+      - asset_id
+      - symbol
+      - currency
+      - interval
+      - range
+      - price_source
+      - is_simulated
+      - bars
+      properties:
+        asset_id:
+          type: string
+          pattern: ^[1-9][0-9]{0,17}$
+        symbol:
+          type: string
+        currency:
+          type: string
+          enum:
+          - USD
+          - VND
+        interval:
+          type: string
+          enum:
+          - day
+          - week
+          - month
+        range:
+          type: string
+          enum:
+          - 1M
+          - 3M
+          - 6M
+          - 1Y
+          - ALL
+        price_source:
+          type: [string, 'null']
+          description: Nguồn giá (`csv`, `twelvedata`, `fixture`); `mixed` khi khoảng có nhiều nguồn; `null` khi không có dòng nào.
+        is_simulated:
+          type: boolean
+        bars:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandleBar'
+    AssetSummary:
+      type: object
+      required:
+      - asset_id
+      - symbol
+      - name
+      - exchange
+      - currency
+      - last_date
+      - last_close
+      - change_percent
+      - volume
+      - avg_volume_30
+      - performance
+      - is_simulated
+      properties:
+        asset_id:
+          type: string
+          pattern: ^[1-9][0-9]{0,17}$
+        symbol:
+          type: string
+        name:
+          type: string
+        exchange:
+          type: string
+        currency:
+          type: string
+          enum:
+          - USD
+          - VND
+        last_date:
+          type: [string, 'null']
+          format: date
+        last_close:
+          type: [string, 'null']
+          pattern: ^-?\d+(\.\d+)?$
+        change_percent:
+          type: [string, 'null']
+          pattern: ^-?\d+(\.\d+)?$
+        volume:
+          type: [integer, 'null']
+          minimum: 0
+        avg_volume_30:
+          type: [integer, 'null']
+          minimum: 0
+        performance:
+          type: object
+          required:
+          - 1W
+          - 1M
+          - 3M
+          - 6M
+          - YTD
+          - 1Y
+          properties:
+            1W:
+              type: [string, 'null']
+              pattern: ^-?\d+(\.\d+)?$
+            1M:
+              type: [string, 'null']
+              pattern: ^-?\d+(\.\d+)?$
+            3M:
+              type: [string, 'null']
+              pattern: ^-?\d+(\.\d+)?$
+            6M:
+              type: [string, 'null']
+              pattern: ^-?\d+(\.\d+)?$
+            YTD:
+              type: [string, 'null']
+              pattern: ^-?\d+(\.\d+)?$
+            1Y:
+              type: [string, 'null']
+              pattern: ^-?\d+(\.\d+)?$
+        is_simulated:
+          type: boolean
     TransactionType:
       type: string
       enum:
