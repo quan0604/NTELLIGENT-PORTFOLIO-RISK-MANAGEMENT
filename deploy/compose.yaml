@@ -180,7 +180,7 @@ services:
       context: ../frontend
       dockerfile: Dockerfile
       args:
-        VITE_UI_V2: ${VITE_UI_V2:-false}
+        VITE_UI_V2: ${VITE_UI_V2:-true}
     image: iprm-demo-frontend:local
     restart: unless-stopped
     networks:

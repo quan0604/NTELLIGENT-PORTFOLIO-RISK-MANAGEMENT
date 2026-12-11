@@ -125,6 +125,8 @@ jobs:
         run: npm test
       - name: Build frontend (v1)
         working-directory: frontend
+        env:
+          VITE_UI_V2: "false"
         run: npm run build
       - name: Build frontend (v2)
         working-directory: frontend
