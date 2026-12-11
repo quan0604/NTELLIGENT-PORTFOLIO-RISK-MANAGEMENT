@@ -496,3 +496,7 @@
 .mk-news-excerpt {
   margin: 0;
 }
+
+/* Bảng Mùa vụ: thu gọn ô để đủ T1–T12 ở 1440 px mà không cần cuộn ngang (Task 10C). */
+.mk-season-table th,
+.mk-season-table td { padding: 6px 3px; font-size: 12px; }

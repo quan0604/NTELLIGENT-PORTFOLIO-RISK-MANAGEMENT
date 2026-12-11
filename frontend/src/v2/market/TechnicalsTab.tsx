@@ -69,7 +69,6 @@ export function TechnicalsTab({ assetId }: { assetId: string }) {
             </button>
           ))}
         </div>
-        {load.status === "ready" && load.data.is_simulated ? <span className="mk-badge">Dữ liệu mô phỏng</span> : null}
       </div>
 
       {load.status === "loading" ? <Skeleton label="Đang tải chỉ báo" /> : null}

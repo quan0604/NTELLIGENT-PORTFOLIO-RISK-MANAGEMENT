@@ -60,7 +60,6 @@ export function SeasonalsTab({ assetId }: { assetId: string }) {
   if (!seasonEnough(data.years)) {
     return (
       <section className="mk-season" aria-label="Mùa vụ">
-        {data.is_simulated ? <span className="mk-badge">Dữ liệu mô phỏng</span> : null}
         <EmptyState title="Chưa đủ dữ liệu" body="Cần ít nhất ba phiên giá trong một năm để vẽ mùa vụ." />
       </section>
     );
@@ -94,7 +93,6 @@ export function SeasonalsTab({ assetId }: { assetId: string }) {
             );
           })}
         </div>
-        {data.is_simulated ? <span className="mk-badge">Dữ liệu mô phỏng</span> : null}
       </div>
 
       <div className="mk-card">
