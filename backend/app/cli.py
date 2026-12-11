@@ -49,6 +49,7 @@ from app.market_data.calendar import load_demo_calendar
 from app.market_data.catalog import DATA_DIR as MARKET_DATA_DIR
 from app.market_data.catalog import load_demo_catalog
 from app.market_data.service import run_csv_import
+from app.market_data.synthetic import seed_market_history
 from app.market_data.types import PriceKey
 from app.services import alerts as alerts_service
 from app.services import assets as assets_service
@@ -617,6 +618,19 @@ def seed_demo_v2(email: str) -> int:
     return 0
 
 
+def seed_history(start: date, end: date | None) -> int:
+    try:
+        url = get_settings().require_database_url()
+    except ConfigurationError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    with session_factory_for(url)() as db:
+        result = seed_market_history(db, start=start, end=end)
+        db.commit()
+    print(json.dumps({"inserted": result.inserted, "filled": result.filled}))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="Lệnh quản trị ứng dụng.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -656,9 +670,14 @@ def main(argv: list[str] | None = None) -> int:
     report.add_argument("--period-start", type=date.fromisoformat, required=True, help="YYYY-MM-DD.")
     report.add_argument("--period-end", type=date.fromisoformat, required=True, help="YYYY-MM-DD.")
     report.add_argument("--format", required=True, choices=["pdf", "xlsx"])
+    history = commands.add_parser("seed-market-history", help="Sinh lịch sử giá mô phỏng (chạy lại không đổi gì).")
+    history.add_argument("--from", dest="start", type=date.fromisoformat, default=date(2022, 1, 3))
+    history.add_argument("--to", dest="end", type=date.fromisoformat, default=None, help="Mặc định: phiên mới nhất.")
     args = parser.parse_args(argv)
     if args.command == "create-admin":
         return create_admin(args.email)
+    if args.command == "seed-market-history":
+        return seed_history(args.start, args.end)
     if args.command == "import-prices":
         return import_prices(args.file, simulated=args.simulated)
     if args.command == "seed-assets":
