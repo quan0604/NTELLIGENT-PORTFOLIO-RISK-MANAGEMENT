@@ -1,0 +1,24 @@
+# Chồng thêm cho bản v3: ảnh có tên riêng để không ghi đè ảnh của v2.
+services:
+  migrate:
+    image: iprm-v3-backend:local
+  backend:
+    image: iprm-v3-backend:local
+  maintenance:
+    image: iprm-v3-backend:local
+  worker:
+    image: iprm-v3-backend:local
+  frontend:
+    image: iprm-v3-frontend:local
+  edge:
+    image: iprm-v3-edge:local
+
+networks:
+  iprm_data:
+    ipam:
+      config:
+        - subnet: 10.98.1.0/24
+  iprm_web:
+    ipam:
+      config:
+        - subnet: 10.98.2.0/24
