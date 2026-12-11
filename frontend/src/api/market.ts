@@ -1,0 +1,40 @@
+import type { CandleBar } from "../v2/market/market-model";
+import { apiRequest } from "./client";
+
+export type CandleRange = "1M" | "3M" | "6M" | "1Y" | "ALL";
+export type CandleInterval = "day" | "week" | "month";
+
+export interface CandleSeries {
+  asset_id: string;
+  symbol: string;
+  currency: "USD" | "VND";
+  interval: CandleInterval;
+  range: CandleRange;
+  price_source: string | null;
+  is_simulated: boolean;
+  bars: CandleBar[];
+}
+
+export interface AssetSummary {
+  asset_id: string;
+  symbol: string;
+  name: string;
+  exchange: string;
+  currency: "USD" | "VND";
+  last_date: string | null;
+  last_close: string | null;
+  change_percent: string | null;
+  volume: number | null;
+  avg_volume_30: number | null;
+  performance: Record<"1W" | "1M" | "3M" | "6M" | "YTD" | "1Y", string | null>;
+  is_simulated: boolean;
+}
+
+export function getCandles(assetId: string, range: CandleRange, interval: CandleInterval, signal?: AbortSignal) {
+  const query = new URLSearchParams({ range, interval });
+  return apiRequest<CandleSeries>(`/assets/${encodeURIComponent(assetId)}/candles?${query}`, { signal });
+}
+
+export function getAssetSummary(assetId: string, signal?: AbortSignal) {
+  return apiRequest<AssetSummary>(`/assets/${encodeURIComponent(assetId)}/summary`, { signal });
+}
