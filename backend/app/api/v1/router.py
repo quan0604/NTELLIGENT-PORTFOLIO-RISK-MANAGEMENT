@@ -10,6 +10,7 @@ from app.api.v1 import (
     assets,
     auth,
     benchmarks,
+    economic,
     imports,
     market,
     markets,
@@ -35,6 +36,7 @@ api_router.include_router(analytics.prices_router)
 api_router.include_router(admin.router)
 api_router.include_router(markets.router)
 api_router.include_router(market.router)
+api_router.include_router(economic.router)
 api_router.include_router(benchmarks.router)
 api_router.include_router(watchlists.router)
 api_router.include_router(imports.router)

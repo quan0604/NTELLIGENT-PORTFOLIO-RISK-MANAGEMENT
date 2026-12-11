@@ -25,7 +25,7 @@ from tests.test_migration_0006_v1_data_pg import (  # noqa: F401 - schema_engine
 pytestmark = pytest.mark.postgres
 
 PREVIOUS = "0007_imports_watch_benchmarks"
-HEAD = "0011_ohlcv"
+HEAD = "0012_economic_events"
 NEW_TABLES = (
     "alert_rules",
     "alert_events",

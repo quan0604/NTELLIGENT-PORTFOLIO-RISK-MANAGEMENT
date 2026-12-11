@@ -43,6 +43,7 @@ from app.core.errors import ApiError
 from app.core.security import hash_password
 from app.services import benchmark as benchmark_service
 from app.services import imports as import_service
+from app.services.economic_calendar import seed_economic_events
 from app.db.models import User
 from app.db.session import session_factory_for
 from app.market_data.calendar import load_demo_calendar
@@ -631,6 +632,24 @@ def seed_history(start: date, end: date | None) -> int:
     return 0
 
 
+def seed_events() -> int:
+    """Nạp lịch kinh tế mô phỏng; giờ công bố tính từ lúc chạy. Chạy lại không nhân đôi."""
+    try:
+        url = get_settings().require_database_url()
+    except ConfigurationError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    try:
+        with session_factory_for(url)() as db:
+            count = seed_economic_events(db, now=get_now())
+            db.commit()
+    except SQLAlchemyError:
+        print("Không nạp được lịch kinh tế. Kiểm tra DATABASE_URL và trạng thái PostgreSQL.", file=sys.stderr)
+        return 3
+    print(json.dumps({"events": count}))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="Lệnh quản trị ứng dụng.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -673,7 +692,13 @@ def main(argv: list[str] | None = None) -> int:
     history = commands.add_parser("seed-market-history", help="Sinh lịch sử giá mô phỏng (chạy lại không đổi gì).")
     history.add_argument("--from", dest="start", type=date.fromisoformat, default=date(2022, 1, 3))
     history.add_argument("--to", dest="end", type=date.fromisoformat, default=None, help="Mặc định: phiên mới nhất.")
+    commands.add_parser(
+        "seed-economic-events",
+        help="Nạp lịch kinh tế mô phỏng; giờ công bố tính từ lúc chạy (mô phỏng, idempotent).",
+    )
     args = parser.parse_args(argv)
+    if args.command == "seed-economic-events":
+        return seed_events()
     if args.command == "create-admin":
         return create_admin(args.email)
     if args.command == "seed-market-history":

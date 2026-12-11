@@ -820,6 +820,53 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /api/v1/economic-events:
+    get:
+      tags:
+      - market
+      operationId: listEconomicEvents
+      summary: Lịch kinh tế
+      description: 'Sự kiện từ days_back ngày trước đến days_ahead ngày sau, sắp theo giờ công bố rồi theo id. Số thực tế và mức chênh lệch chỉ trả khi đã tới giờ công bố, trước đó luôn là null. Chỉ đọc.'
+      x-status: implemented
+      x-task: V3
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: days_back
+        in: query
+        description: 'Số ngày nhìn lại, từ 0 đến 30.'
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 30
+          default: 7
+      - name: days_ahead
+        in: query
+        description: 'Số ngày nhìn tới, từ 0 đến 60.'
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 60
+          default: 14
+      - name: min_importance
+        in: query
+        description: 'Mức quan trọng tối thiểu, từ 1 đến 3.'
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 3
+          default: 1
+      responses:
+        '200':
+          description: Danh sách sự kiện.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EconomicEventList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /api/v1/portfolios/{portfolio_id}/transactions:
     parameters:
     - $ref: '#/components/parameters/PortfolioId'
@@ -5067,6 +5114,72 @@ components:
           - 'Nghiêng giảm'
           - 'Giảm mạnh'
           - null
+    EconomicEvent:
+      type: object
+      required:
+      - id
+      - release_at
+      - country
+      - title
+      - importance
+      - unit
+      - previous
+      - forecast
+      - actual
+      - released
+      - surprise
+      - is_simulated
+      properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        release_at:
+          type: string
+          format: date-time
+          description: 'Giờ công bố, RFC 3339 UTC, không có phần lẻ giây.'
+        country:
+          type: string
+          pattern: ^[A-Z]{2}$
+        title:
+          type: string
+        importance:
+          type: integer
+          minimum: 1
+          maximum: 3
+        unit:
+          type: string
+        previous:
+          type: [string, 'null']
+          pattern: ^-?\d+(\.\d+)?$
+        forecast:
+          type: [string, 'null']
+          pattern: ^-?\d+(\.\d+)?$
+        actual:
+          type: [string, 'null']
+          pattern: ^-?\d+(\.\d+)?$
+          description: 'Chỉ có khi released là true. Trước giờ công bố luôn là null, kể cả khi dữ liệu đã được lưu.'
+        released:
+          type: boolean
+          description: 'True khi thời điểm hiện tại không trước release_at.'
+        surprise:
+          type: [string, 'null']
+          enum:
+          - above
+          - below
+          - inline
+          - null
+          description: 'So actual với forecast. Null khi thiếu một trong hai, hoặc chưa công bố.'
+        is_simulated:
+          type: boolean
+    EconomicEventList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/EconomicEvent'
     SeasonPoint:
       type: object
       required:

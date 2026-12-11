@@ -1,0 +1,15 @@
+{
+  "is_simulated": true,
+  "events": [
+    {"code": "CA_PERMITS", "country": "CA", "title": "Giấy phép xây dựng (so tháng trước)", "importance": 1, "unit": "%", "offset_minutes": -7200, "previous": "-4.1", "forecast": "1.2", "actual": "2.0"},
+    {"code": "US_CPI", "country": "US", "title": "Lạm phát CPI Mỹ (so cùng kỳ)", "importance": 3, "unit": "%", "offset_minutes": -4320, "previous": "3.1", "forecast": "3.0", "actual": "3.3"},
+    {"code": "VN_CPI", "country": "VN", "title": "Lạm phát CPI Việt Nam (so cùng kỳ)", "importance": 2, "unit": "%", "offset_minutes": -2880, "previous": "3.2", "forecast": "3.4", "actual": "3.4"},
+    {"code": "US_RETAIL", "country": "US", "title": "Doanh số bán lẻ Mỹ (so tháng trước)", "importance": 3, "unit": "%", "offset_minutes": -1440, "previous": "0.2", "forecast": "0.4", "actual": "0.1"},
+    {"code": "US_CONFIDENCE", "country": "US", "title": "Niềm tin người tiêu dùng Mỹ", "importance": 2, "unit": "điểm", "offset_minutes": -60, "previous": "72.2", "forecast": "73.0", "actual": "71.4"},
+    {"code": "US_CLAIMS", "country": "US", "title": "Đơn xin trợ cấp thất nghiệp lần đầu", "importance": 3, "unit": "nghìn", "offset_minutes": 3, "previous": "221", "forecast": "225", "actual": "218"},
+    {"code": "VN_PMI", "country": "VN", "title": "PMI sản xuất Việt Nam", "importance": 2, "unit": "điểm", "offset_minutes": 90, "previous": "50.4", "forecast": "50.8", "actual": "51.1"},
+    {"code": "US_FED", "country": "US", "title": "Quyết định lãi suất của Fed", "importance": 3, "unit": "%", "offset_minutes": 1440, "previous": "4.25", "forecast": "4.00", "actual": "4.00"},
+    {"code": "CA_CPI", "country": "CA", "title": "Lạm phát CPI Canada (so cùng kỳ)", "importance": 3, "unit": "%", "offset_minutes": 4320, "previous": "3.1", "forecast": "3.0", "actual": "2.9"},
+    {"code": "VN_TRADE", "country": "VN", "title": "Cán cân thương mại Việt Nam", "importance": 1, "unit": "tỷ USD", "offset_minutes": 10080, "previous": "2.1", "forecast": "1.8", "actual": "2.4"}
+  ]
+}

@@ -82,6 +82,44 @@
         ],
         "is_simulated": true
       }
+    },
+    {
+      "name": "listEconomicEvents · thành công",
+      "operationId": "listEconomicEvents",
+      "status": 200,
+      "tham_so": { "days_back": 7, "days_ahead": 14, "min_importance": 1 },
+      "response": {
+        "items": [
+          {
+            "id": "1",
+            "release_at": "2026-12-11T06:00:00Z",
+            "country": "US",
+            "title": "Lạm phát CPI Mỹ (so cùng kỳ)",
+            "importance": 3,
+            "unit": "%",
+            "previous": "3.1",
+            "forecast": "3.0",
+            "actual": "3.3",
+            "released": true,
+            "surprise": "above",
+            "is_simulated": true
+          },
+          {
+            "id": "2",
+            "release_at": "2026-12-11T15:00:00Z",
+            "country": "US",
+            "title": "Đơn xin trợ cấp thất nghiệp lần đầu",
+            "importance": 3,
+            "unit": "nghìn",
+            "previous": "221",
+            "forecast": "225",
+            "actual": null,
+            "released": false,
+            "surprise": null,
+            "is_simulated": true
+          }
+        ]
+      }
     }
   ]
 }

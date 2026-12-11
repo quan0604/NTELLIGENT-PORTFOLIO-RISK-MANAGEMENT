@@ -845,6 +845,29 @@ class NewsItem(Base):
     summary_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
 
 
+class EconomicEvent(Base):
+    """Sự kiện lịch kinh tế (v3). `actual` chỉ được trả ra API sau `release_at`."""
+
+    __tablename__ = "economic_events"
+    __table_args__ = (
+        UniqueConstraint("code", "release_at", name="uq_economic_events_code_release"),
+        CheckConstraint("importance BETWEEN 1 AND 3", name="ck_economic_events_importance"),
+        Index("ix_economic_events_release_at", "release_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    code: Mapped[str] = mapped_column(Text, nullable=False)
+    country: Mapped[str] = mapped_column(CHAR(2), nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    importance: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    release_at: Mapped[datetime] = mapped_column(_TZ, nullable=False)
+    unit: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    previous: Mapped[Decimal | None] = mapped_column(Numeric(24, 8), nullable=True)
+    forecast: Mapped[Decimal | None] = mapped_column(Numeric(24, 8), nullable=True)
+    actual: Mapped[Decimal | None] = mapped_column(Numeric(24, 8), nullable=True)
+    is_simulated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
+
+
 class AiSummary(Base):
     """Kết quả tóm tắt AI đã qua G1/G2 (V2B4 · E9). Khóa cache: (portfolio, kind, facts_sha256, prompt_version)."""
 
