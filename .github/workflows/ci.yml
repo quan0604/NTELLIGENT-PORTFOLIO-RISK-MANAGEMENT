@@ -548,6 +548,9 @@ jobs:
           mkdir -p "$private_dir"
           # Project riêng của lượt này. Cleanup dưới đây chỉ nhắm vào đúng project đó.
           project="iprm-qa-$SUITE"
+          # Đường dẫn tuyệt đối tới Compose, lấy trước khi cd frontend: trap EXIT chạy dc từ thư mục khác.
+          repo_root="$PWD"
+          compose_file="$repo_root/deploy/compose.yaml"
           export IPRM_AI_PROVIDER=stub IPRM_E2E_CAPTURE=0 IPRM_E2E_TRACE=off
           export IPRM_E2E_BASE_URL=https://localhost:8443
           if [ "$SUITE" = v2 ]; then
@@ -557,13 +560,13 @@ jobs:
             export VITE_UI_V2=false IPRM_E2E_V2=off
           fi
           export IPRM_E2E_COMPOSE_PROJECT="$project" IPRM_E2E_PROVISION_VIA=host
-          export IPRM_E2E_REPO_ROOT="$PWD" IPRM_E2E_COMPOSE_FILE=deploy/compose.yaml
+          export IPRM_E2E_REPO_ROOT="$repo_root" IPRM_E2E_COMPOSE_FILE=deploy/compose.yaml
           export IPRM_E2E_OUTPUT_DIR="$private_dir/test-results" IPRM_E2E_HTML_REPORT="$private_dir/report"
           export IPRM_E2E_ADMIN_EMAIL="qa-admin-$(openssl rand -hex 6)@example.com"
           export IPRM_E2E_ADMIN_PASSWORD="Aa7!$(openssl rand -hex 18)"
           echo "::add-mask::$IPRM_E2E_ADMIN_PASSWORD"
           export ADMIN_PASSWORD="$IPRM_E2E_ADMIN_PASSWORD"
-          dc() { docker compose -p "$project" -f deploy/compose.yaml "$@"; }
+          dc() { docker compose -p "$project" -f "$compose_file" "$@"; }
           trap 'dc down -v >/dev/null 2>&1 || true' EXIT
 
           sh deploy/gen-secrets.sh >"$private_dir/gen-secrets.log" 2>&1
@@ -575,10 +578,26 @@ jobs:
 
           cd frontend
           # Một tệp một lần, stack được khởi động lại trước mỗi tệp. Ca mới (v2-thi-truong) chạy sau các ca v2 cũ.
+          # Lỗi chuẩn bị stack: nêu tên tệp và bước lỗi, không gọi Playwright cho tệp này.
+          stack_error() {
+            local base="$1" step="$2" msg
+            msg="$base: bước '$step' lỗi (project $project), Playwright không chạy cho tệp này. Chi tiết docker trong stack.log."
+            echo "$msg" | tee -a "$private_dir/$base.log" >&2
+            echo "::error::$msg"
+          }
+          # Caller gọi run_one trong biểu thức `run_one ... ||`, nên set -e không áp dụng bên trong: kiểm từng bước.
           run_one() {
             local file="$1" base status
             base="$(basename "$file")"
-            (cd .. && dc restart edge >/dev/null 2>&1 && dc up -d --wait >/dev/null 2>&1)
+            : >"$private_dir/$base.log"
+            if ! dc restart edge >>"$private_dir/stack.log" 2>&1; then
+              stack_error "$base" "restart edge"
+              return 1
+            fi
+            if ! dc up -d --wait >>"$private_dir/stack.log" 2>&1; then
+              stack_error "$base" "up -d --wait"
+              return 1
+            fi
             echo "::group::$base"
             set +e
             # Lọc mật khẩu khỏi đầu ra trước khi ghi log hay in ra.
@@ -604,23 +623,21 @@ jobs:
             new_files=""
           fi
 
-          old_failed=""; new_failed=""; old_logs=""; new_logs=""
+          old_failed=""; new_failed=""; old_logs=(); new_logs=()
           for f in $old_files; do
-            old_logs="$old_logs $private_dir/$(basename "$f").log"
+            old_logs+=("$private_dir/$(basename "$f").log")
             run_one "$f" || old_failed="$old_failed $(basename "$f")"
           done
           for f in $new_files; do
-            new_logs="$new_logs $private_dir/$(basename "$f").log"
+            new_logs+=("$private_dir/$(basename "$f").log")
             run_one "$f" || new_failed="$new_failed $(basename "$f")"
           done
 
           {
             echo "### Playwright · $SUITE"
-            # shellcheck disable=SC2086
-            tally "Ca cũ" $old_logs
-            if [ -n "$new_logs" ]; then
-              # shellcheck disable=SC2086
-              tally "Ca Thị trường (mới)" $new_logs
+            tally "Ca cũ" "${old_logs[@]}"
+            if [ "${#new_logs[@]}" -gt 0 ]; then
+              tally "Ca Thị trường (mới)" "${new_logs[@]}"
             fi
           } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 
