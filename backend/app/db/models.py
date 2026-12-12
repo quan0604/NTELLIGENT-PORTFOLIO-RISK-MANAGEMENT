@@ -1040,6 +1040,23 @@ class InstrumentFlag(Base):
     created_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
 
 
+class ChartDrawing(Base):
+    """A user's complete drawing document for one instrument (v3 Task 27)."""
+
+    __tablename__ = "chart_drawings"
+    __table_args__ = (CheckConstraint("version >= 1", name="ck_chart_drawings_version_positive"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    instrument_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("instruments.id", ondelete="CASCADE"), primary_key=True
+    )
+    document: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+
+
 class InstrumentCandle(Base):
     """Nến 1m, 1h, 1d đã lưu (v3 Task 15). source là nguồn thực tế; hai nguồn có thể cùng một ô giờ."""
 

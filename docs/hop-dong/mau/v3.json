@@ -450,7 +450,22 @@
       }
     },
     {
-      "name": "getAlertLog · nhật ký của người gọi",
+      "name": "getInstrumentDrawings · nhật ký của người gọi",
+      "operationId": "getInstrumentDrawings",
+      "status": 200,
+      "tham_so": {"instrument_id": "1"},
+      "response": {"version": 0, "drawings": []}
+    },
+    {
+      "name": "putInstrumentDrawings - save",
+      "operationId": "putInstrumentDrawings",
+      "status": 200,
+      "tham_so": {"instrument_id": "1"},
+      "request": {"base_version": 0, "drawings": [{"id": "d1", "tool": "trend", "points": [{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2}], "style": {"color": "#ffffff", "width": 2, "dash": false}, "locked": false, "hidden": false}]},
+      "response": {"version": 1, "drawings": [{"id": "d1", "tool": "trend", "points": [{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2}], "style": {"color": "#ffffff", "width": 2, "dash": false}, "locked": false, "hidden": false}]}
+    },
+    {
+      "name": "getAlertLog - caller history",
       "operationId": "getAlertLog",
       "status": 200,
       "tham_so": {

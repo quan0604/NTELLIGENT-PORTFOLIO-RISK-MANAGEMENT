@@ -2453,6 +2453,68 @@ paths:
           $ref: '#/components/responses/CsrfFailed'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/v1/instruments/{instrument_id}/drawings:
+    get:
+      tags: [drawings]
+      operationId: getInstrumentDrawings
+      summary: Lấy nét vẽ của người gọi cho một mã
+      description: Mỗi tài khoản có tài liệu riêng. Mã chưa có nét vẽ trả version 0 và danh sách rỗng.
+      x-status: implemented
+      x-task: V3
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: instrument_id
+        in: path
+        required: true
+        schema: {type: string, pattern: '^[1-9][0-9]{0,17}$'}
+      responses:
+        '200':
+          description: Tài liệu nét vẽ.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DrawingsDocument'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [drawings]
+      operationId: putInstrumentDrawings
+      summary: Thay tài liệu nét vẽ theo phiên bản
+      description: Cần X-CSRF-Token. Tài liệu tối đa 200 nét, đúng 15 điểm mỗi nét và thân yêu cầu tối đa 48 KiB. Base version cũ trả 409 drawings_conflict; vượt giới hạn byte trả 413 drawings_too_large.
+      x-status: implemented
+      x-task: V3
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: instrument_id
+        in: path
+        required: true
+        schema: {type: string, pattern: '^[1-9][0-9]{0,17}$'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DrawingsPut'}
+      responses:
+        '200':
+          description: Tài liệu mới cùng phiên bản.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DrawingsDocument'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/CsrfFailed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: Phiên bản gốc đã cũ.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '413':
+          description: Thân yêu cầu vượt 48 KiB.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /api/v1/price-alerts:
     get:
       tags:
@@ -5606,6 +5668,57 @@ components:
           - binance_spot
           - binance_futures
           - simulated
+    DrawingPoint:
+      type: object
+      additionalProperties: false
+      required: [t, p]
+      properties:
+        t: {type: integer, description: Epoch milliseconds UTC}
+        p: {type: number}
+    Drawing:
+      type: object
+      additionalProperties: false
+      required: [id, tool, points, style, locked, hidden]
+      properties:
+        id: {type: string, minLength: 1, maxLength: 128}
+        tool:
+          type: string
+          enum: [trend, horizontal, ray, extended, vertical, parallel-channel, regression-channel, pitchfork, schiff-pitchfork, fib-retracement, fib-extension, fib-fan, gann-fan, gann-box, rectangle, ellipse, triangle, text, flag]
+        points:
+          type: array
+          minItems: 15
+          maxItems: 15
+          items: {$ref: '#/components/schemas/DrawingPoint'}
+        style:
+          type: object
+          additionalProperties: false
+          required: [color, width, dash]
+          properties:
+            color: {type: string, minLength: 1, maxLength: 64}
+            width: {type: number, exclusiveMinimum: 0, maximum: 32}
+            dash: {type: boolean}
+        locked: {type: boolean}
+        hidden: {type: boolean}
+        text: {type: string, maxLength: 2000}
+    DrawingsPut:
+      type: object
+      additionalProperties: false
+      required: [base_version, drawings]
+      properties:
+        base_version: {type: integer, minimum: 0}
+        drawings:
+          type: array
+          maxItems: 200
+          items: {$ref: '#/components/schemas/Drawing'}
+    DrawingsDocument:
+      type: object
+      additionalProperties: false
+      required: [version, drawings]
+      properties:
+        version: {type: integer, minimum: 0}
+        drawings:
+          type: array
+          items: {$ref: '#/components/schemas/Drawing'}
     PriceAlertCreate:
       type: object
       required:

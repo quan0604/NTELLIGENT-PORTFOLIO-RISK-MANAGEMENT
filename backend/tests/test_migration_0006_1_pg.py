@@ -26,7 +26,7 @@ from tests.test_migration_0006_v1_data_pg import (  # noqa: F401 - schema_engine
 
 pytestmark = pytest.mark.postgres
 
-HEAD = "0017_google_login"  # head hiện hành sau v3 Task 23 (0016)
+HEAD = "0018_chart_drawings"
 CURRENT = "is_legacy_placeholder"
 
 

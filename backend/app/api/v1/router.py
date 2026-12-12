@@ -11,6 +11,7 @@ from app.api.v1 import (
     auth,
     benchmarks,
     economic,
+    drawings,
     imports,
     instruments,
     price_alerts,
@@ -45,6 +46,7 @@ api_router.include_router(benchmarks.router)
 api_router.include_router(watchlists.router)
 api_router.include_router(imports.router)
 api_router.include_router(instruments.router)
+api_router.include_router(drawings.router)
 api_router.include_router(price_alerts.router)
 api_router.include_router(stream.router)
 api_router.include_router(alerts.router)
