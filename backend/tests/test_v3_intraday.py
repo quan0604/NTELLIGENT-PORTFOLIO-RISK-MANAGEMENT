@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from decimal import Decimal
+from decimal import Decimal, getcontext
 
 import pytest
 
@@ -138,3 +138,39 @@ def test_merge_tick_in_a_new_bucket_starts_a_fresh_bar() -> None:
     fresh = merge_tick(bar, bucket + 300, Decimal("99"), Decimal("1"))
 
     assert fresh == Candle(bucket + 300, Decimal("99"), Decimal("99"), Decimal("99"), Decimal("99"), Decimal("1"))
+
+
+# Khối lượng sát trần NUMERIC(28,8): 20 chữ số nguyên và 8 chữ số lẻ, tức 28 chữ số có nghĩa.
+NEAR_CEILING_VOLUME = "99999999999999999999.99999999"
+
+
+def test_resample_sums_near_ceiling_volumes_without_precision_loss() -> None:
+    start = _epoch(2026, 12, 12, 12, 0)
+    minutes = [_candle(start + i * 60, "1", "1", "1", "1", NEAR_CEILING_VOLUME) for i in range(5)]
+
+    bars = resample_candles(minutes, INTERVAL_SECONDS["5m"])
+
+    assert len(bars) == 1
+    assert format(bars[0].volume, "f") == "499999999999999999999.99999995"
+    assert bars[0].volume == Decimal("499999999999999999999.99999995")
+
+
+def test_merge_tick_adds_near_ceiling_volume_without_precision_loss() -> None:
+    bucket = _epoch(2026, 12, 12, 12, 0)
+    bar = Candle(bucket, Decimal("1"), Decimal("1"), Decimal("1"), Decimal("1"), Decimal(NEAR_CEILING_VOLUME))
+
+    merged = merge_tick(bar, bucket, Decimal("1"), Decimal(NEAR_CEILING_VOLUME))
+
+    assert format(merged.volume, "f") == "199999999999999999999.99999998"
+    assert merged.volume == Decimal("199999999999999999999.99999998")
+
+
+def test_volume_addition_leaves_the_global_decimal_context_unchanged() -> None:
+    start = _epoch(2026, 12, 12, 12, 0)
+    minutes = [_candle(start + i * 60, "1", "1", "1", "1", NEAR_CEILING_VOLUME) for i in range(2)]
+    before = getcontext().prec
+
+    resample_candles(minutes, INTERVAL_SECONDS["5m"])
+    merge_tick(None, start, Decimal("1"), Decimal(NEAR_CEILING_VOLUME))
+
+    assert getcontext().prec == before

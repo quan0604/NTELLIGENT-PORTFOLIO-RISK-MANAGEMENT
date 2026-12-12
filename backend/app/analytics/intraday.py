@@ -5,10 +5,14 @@ Mốc thời gian là epoch giây UTC. Ô của mỗi khung bắt đầu tại b
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from decimal import Decimal
+from collections.abc import Iterable, Sequence
+from decimal import Decimal, localcontext
 
 from app.market_data.intraday_synthetic import Candle
+
+# NUMERIC(28,8) có 28 chữ số có nghĩa. Tổng khối lượng của một ô có thể vượt trần một nến lưu trong DB,
+# và cộng thêm vài chữ số nguyên khi có nhiều nến con, nên dùng độ chính xác rộng hơn cho riêng phép cộng.
+_VOLUME_SUM_PRECISION = 60
 
 INTERVAL_SECONDS: dict[str, int] = {"1m": 60, "5m": 300, "15m": 900, "1h": 3600, "4h": 14400, "1d": 86400}
 
@@ -42,8 +46,18 @@ def _combine(start: int, ordered: list[Candle]) -> Candle:
         high=max(candle.high for candle in ordered),
         low=min(candle.low for candle in ordered),
         close=ordered[-1].close,
-        volume=sum((candle.volume for candle in ordered), Decimal(0)),
+        volume=_sum_volumes(candle.volume for candle in ordered),
     )
+
+
+def _sum_volumes(values: Iterable[Decimal]) -> Decimal:
+    """Cộng khối lượng với độ chính xác cục bộ; context Decimal toàn cục không đổi."""
+    with localcontext() as context:
+        context.prec = _VOLUME_SUM_PRECISION
+        total = Decimal(0)
+        for value in values:
+            total += value
+    return total
 
 
 def merge_tick(bar: Candle | None, bucket_start: int, price: Decimal, volume: Decimal = Decimal(0)) -> Candle:
@@ -63,5 +77,5 @@ def merge_tick(bar: Candle | None, bucket_start: int, price: Decimal, volume: De
         high=max(bar.high, price),
         low=min(bar.low, price),
         close=price,
-        volume=bar.volume + volume,
+        volume=_sum_volumes((bar.volume, volume)),
     )
