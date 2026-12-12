@@ -5,9 +5,11 @@ Người gửi là bản giả: ghi lại đối số và có thể ném MailErr
 
 from __future__ import annotations
 
+import smtplib
 import threading
 import uuid
 from collections.abc import Callable
+from functools import partial
 from datetime import timedelta
 from decimal import Decimal
 from typing import Any
@@ -20,7 +22,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import Settings
 from app.db.models import Instrument, Notification, PriceAlert, User
 from app.market_data.instruments import sync_catalog
-from app.services.mailer import MailError
+from app.services.mailer import MailError, send_mail
 from app.services.price_alert_mail import send_pending
 from app.services.price_alerts import evaluate_price
 from tests.conftest import START
@@ -324,6 +326,97 @@ def test_rows_in_a_final_state_are_never_sent_again(
 
     assert processed == 0
     assert sender.calls == []
+
+
+def _login_script(outcomes: list[BaseException | None]) -> tuple[type, list[str]]:
+    """SMTP giả: mỗi lần đăng nhập lấy một kết quả (None là đăng nhập được). Trả lớp và danh sách các lần mở kết nối."""
+    queue = list(outcomes)
+    opened: list[str] = []
+
+    class LoginScriptSMTP:
+        def __init__(self, host: str, port: int, timeout: float) -> None:
+            opened.append(host)
+
+        def __enter__(self) -> "LoginScriptSMTP":
+            return self
+
+        def __exit__(self, *exc: object) -> bool:
+            return False
+
+        def starttls(self, *, context: Any = None) -> None:
+            return None
+
+        def login(self, user: str, password: str) -> None:
+            outcome = queue.pop(0) if queue else None
+            if outcome is not None:
+                raise outcome
+
+        def send_message(self, message: Any) -> None:
+            return None
+
+    return LoginScriptSMTP, opened
+
+
+def _authenticated(settings_factory: Callable[..., Settings]) -> Settings:
+    return _settings(settings_factory, smtp_user="dich-vu-thu-nghiem", smtp_password=SECRET, smtp_starttls=True)
+
+
+def test_login_454_then_success_is_pending_after_pass_one_and_sent_after_pass_two(
+    db_session: Session, ids: dict[str, int], settings_factory: Callable[..., Settings]
+) -> None:
+    owner = _user(db_session, "dang.nhap.tam@example.test")
+    alert_id = _triggered(db_session, user_id=owner, instrument_id=ids["BTCUSDT"])
+    factory, opened = _login_script([smtplib.SMTPAuthenticationError(454, b"4.7.0 temporary")])
+    sender = partial(send_mail, smtp_factory=factory, sleep=lambda _seconds: None)
+    settings = _authenticated(settings_factory)
+
+    send_pending(db_session, now=START, settings=settings, send=sender)
+    assert _row(db_session, alert_id)[:2] == ("pending", 1)
+
+    send_pending(db_session, now=START, settings=settings, send=sender)
+    assert _row(db_session, alert_id)[:2] == ("sent", 2)
+    assert len(opened) == 2
+
+
+def test_login_454_three_passes_mark_failed_keep_the_notice_and_stop_sending(
+    db_session: Session, ids: dict[str, int], settings_factory: Callable[..., Settings]
+) -> None:
+    owner = _user(db_session, "dang.nhap.ba.lan@example.test")
+    alert_id = _fire(db_session, user_id=owner, instrument_id=ids["BTCUSDT"], source="binance_spot",
+                     target="105", prev="100", price="110")
+    # Lần thứ tư thành công nếu còn bị gọi: phải không xảy ra.
+    factory, opened = _login_script([smtplib.SMTPAuthenticationError(454, b"4.7.0 temporary")] * 3 + [None])
+    sender = partial(send_mail, smtp_factory=factory, sleep=lambda _seconds: None)
+    settings = _authenticated(settings_factory)
+
+    for _ in range(3):
+        send_pending(db_session, now=START, settings=settings, send=sender)
+    assert _row(db_session, alert_id)[:2] == ("failed", 3)
+
+    send_pending(db_session, now=START, settings=settings, send=sender)
+
+    assert len(opened) == 3
+    assert _row(db_session, alert_id)[:2] == ("failed", 3)
+    assert _notes(db_session, owner) == 1
+
+
+def test_login_535_stops_the_pass_marks_that_alert_failed_and_leaves_untried_rows_pending(
+    db_session: Session, ids: dict[str, int], settings_factory: Callable[..., Settings]
+) -> None:
+    owner = _user(db_session, "dang.nhap.sai@example.test")
+    first = _triggered(db_session, user_id=owner, instrument_id=ids["BTCUSDT"], target="50000", seconds=0)
+    second = _triggered(db_session, user_id=owner, instrument_id=ids["BTCUSDT"], target="50001", seconds=1)
+    third = _triggered(db_session, user_id=owner, instrument_id=ids["BTCUSDT"], target="50002", seconds=2)
+    factory, opened = _login_script([smtplib.SMTPAuthenticationError(535, b"5.7.8 rejected")])
+    sender = partial(send_mail, smtp_factory=factory, sleep=lambda _seconds: None)
+
+    processed = send_pending(db_session, now=START, settings=_authenticated(settings_factory), send=sender)
+
+    assert processed == 1
+    assert len(opened) == 1
+    assert _row(db_session, first)[:2] == ("failed", 1)
+    assert _row(db_session, second)[:2] == ("pending", 0)
+    assert _row(db_session, third)[:2] == ("pending", 0)
 
 
 # --- giới hạn lượt và đồng thời ----------------------------------------------------------------

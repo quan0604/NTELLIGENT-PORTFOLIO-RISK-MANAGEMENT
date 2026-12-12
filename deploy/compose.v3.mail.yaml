@@ -1,0 +1,16 @@
+# Chồng thêm cho demo v3 có Mailpit (v3 Task 24, lượt sửa): feed gửi cảnh báo giá tới hộp thư thử.
+#
+#   docker compose -p iprm-v3 -f compose.yaml -f compose.mail.yaml -f compose.v3.yaml -f compose.v3.mail.yaml up -d --build --wait
+#
+# Tệp này chỉ đặt IPRM_SMTP_URL cho feed. Mailpit do compose.mail.yaml khai báo, nên tệp này luôn đi kèm compose.mail.yaml.
+# Không dùng tệp này một mình.
+#
+# Quy tắc: ${IPRM_SMTP_URL-smtp://mailpit:1025} (không có dấu hai chấm) chỉ dùng giá trị mặc định khi biến CHƯA ĐẶT.
+# - Chưa đặt: feed gửi tới Mailpit của demo.
+# - Đặt rỗng (IPRM_SMTP_URL= trong deploy/.env hoặc shell): tắt SMTP có chủ đích, cảnh báo ghi trạng thái skipped.
+# - Đặt địa chỉ khác: giá trị tường minh được giữ nguyên.
+
+services:
+  feed:
+    environment:
+      IPRM_SMTP_URL: ${IPRM_SMTP_URL-smtp://mailpit:1025}

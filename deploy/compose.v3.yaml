@@ -38,7 +38,7 @@ services:
       IPRM_FEED_SPOT_REST: ${IPRM_FEED_SPOT_REST:-https://api.binance.com/api/v3/klines}
       IPRM_FEED_FUTURES_REST: ${IPRM_FEED_FUTURES_REST:-https://fapi.binance.com/fapi/v1/klines}
       # Gửi email cảnh báo giá (Task 24). Feed là dịch vụ duy nhất gửi thư cảnh báo của v3, nên khai biến SMTP tại đây.
-      # Trống IPRM_SMTP_URL thì cảnh báo ghi trạng thái skipped. Mailpit của demo: đặt IPRM_SMTP_URL=smtp://mailpit:1025.
+      # Trống IPRM_SMTP_URL thì cảnh báo ghi trạng thái skipped. Demo có Mailpit: thêm -f compose.v3.mail.yaml (tự đặt smtp://mailpit:1025).
       # Thông tin xác thực chỉ đọc từ deploy/.env; chỉ dùng khi IPRM_SMTP_STARTTLS=true.
       IPRM_SMTP_URL: ${IPRM_SMTP_URL:-}
       IPRM_SMTP_FROM: ${IPRM_SMTP_FROM:-iprm-demo@localhost}

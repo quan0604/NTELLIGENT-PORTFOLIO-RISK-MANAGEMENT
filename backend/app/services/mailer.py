@@ -3,7 +3,7 @@
 - Demo dùng Mailpit (`deploy/compose.mail.yaml`) qua `IPRM_SMTP_URL=smtp://mailpit:1025`, không xác thực.
 - SMTP có xác thực: truyền `username`, `password` và `starttls=True`. STARTTLS (xác minh chứng chỉ bằng SSL context
   mặc định) chạy trước khi đăng nhập. Thông tin xác thực không bao giờ đi qua kết nối chưa mã hóa.
-- Lỗi tạm (mất kết nối, timeout, SMTP 4xx) được thử lại tối đa `max_attempts` lần, có chờ giữa các lần.
+- Lỗi tạm (mất kết nối, timeout, SMTP 4xx, kể cả 454 khi đăng nhập) được thử lại tối đa `max_attempts` lần, có chờ giữa các lần.
 - Lỗi vĩnh viễn dừng ngay, không thử lại: người nhận bị từ chối (5xx), 535 xác thực sai, TLS không đạt hoặc máy chủ
   không hỗ trợ STARTTLS/AUTH.
 - Lỗi cuối cùng ném `MailError` với mã ổn định. Nội dung thư, địa chỉ và mật khẩu không đưa vào thông báo lỗi.
@@ -66,6 +66,12 @@ def _is_permanent(exc: smtplib.SMTPException) -> bool:
     return isinstance(code, int) and 500 <= code <= 599
 
 
+def _is_temporary_auth(exc: smtplib.SMTPAuthenticationError) -> bool:
+    """Đăng nhập bị 4xx (ví dụ 454 xác thực tạm thời) là lỗi tạm. 5xx như 535 là vĩnh viễn; thiếu mã thì coi là vĩnh viễn."""
+    code = getattr(exc, "smtp_code", None)
+    return isinstance(code, int) and 400 <= code <= 499
+
+
 def _check_credentials(username: str | None, password: str | None, starttls: bool) -> None:
     """Kiểm trước khi mở kết nối: không gửi thông tin xác thực khi thiếu một nửa hoặc khi chưa có STARTTLS."""
     if username is None and password is None:
@@ -116,8 +122,9 @@ def send_mail(
                     client.login(username, password or "")
                 client.send_message(message)
             return attempt
-        except smtplib.SMTPAuthenticationError:
-            raise MailError("smtp_auth_failed", attempt) from None
+        except smtplib.SMTPAuthenticationError as exc:
+            if not _is_temporary_auth(exc):
+                raise MailError("smtp_auth_failed", attempt) from None
         except smtplib.SMTPNotSupportedError:
             raise MailError("smtp_auth_unsupported", attempt) from None
         except smtplib.SMTPException as exc:

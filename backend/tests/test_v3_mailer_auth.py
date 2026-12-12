@@ -208,6 +208,46 @@ def test_single_attempt_budget_stops_after_one_transient_failure() -> None:
     assert ScriptedSMTP.opened == 1
 
 
+def test_login_454_is_a_temporary_failure_and_the_next_attempt_can_succeed() -> None:
+    sleeps: list[float] = []
+    ScriptedSMTP.script = [{"login": smtplib.SMTPAuthenticationError(454, b"4.7.0 temporary authentication failure")}, {}]
+
+    assert _send(sleeps, username=USER, password=SECRET, starttls=True) == 2
+
+    assert sleeps == [1.0]
+    assert ScriptedSMTP.opened == 2
+    assert ScriptedSMTP.calls.count("send") == 1
+    assert ScriptedSMTP.logins == [(USER, SECRET), (USER, SECRET)]
+
+
+def test_login_454_with_one_attempt_budget_is_unavailable_and_not_auth_failed() -> None:
+    sleeps: list[float] = []
+    ScriptedSMTP.script = [{"login": smtplib.SMTPAuthenticationError(454, b"4.7.0 temporary authentication failure")}]
+
+    with pytest.raises(MailError) as excinfo:
+        _send(sleeps, username=USER, password=SECRET, starttls=True, max_attempts=1)
+
+    assert excinfo.value.code == "smtp_unavailable"
+    assert excinfo.value.attempts == 1
+    assert "send" not in ScriptedSMTP.calls
+    assert sleeps == []
+    assert SECRET not in str(excinfo.value)
+
+
+def test_login_454_on_every_attempt_ends_unavailable_after_the_budget() -> None:
+    sleeps: list[float] = []
+    ScriptedSMTP.script = [{"login": smtplib.SMTPAuthenticationError(454, b"4.7.0 temporary authentication failure")}] * MAX_ATTEMPTS
+
+    with pytest.raises(MailError) as excinfo:
+        _send(sleeps, username=USER, password=SECRET, starttls=True)
+
+    assert excinfo.value.code == "smtp_unavailable"
+    assert excinfo.value.attempts == MAX_ATTEMPTS
+    assert sleeps == [1.0, 2.0]
+    assert ScriptedSMTP.opened == MAX_ATTEMPTS
+    assert "send" not in ScriptedSMTP.calls
+
+
 def test_settings_read_the_new_smtp_variables_and_keep_the_password_secret() -> None:
     settings = Settings(
         _env_file=None,
