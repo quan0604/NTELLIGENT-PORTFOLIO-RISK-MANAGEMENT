@@ -302,3 +302,196 @@ export function linePoint(bar: InstrumentBar): { time: number; value: number } {
 export function volumePoint(bar: InstrumentBar): { time: number; value: number; up: boolean } {
   return { time: bar.open_time, value: Number(bar.volume), up: Number(bar.close) >= Number(bar.open) };
 }
+
+/** readyState của EventSource theo chuẩn: đang kết nối (0) và đã đóng (2). Không dùng `EventSource.CLOSED` để module chạy được ngoài trình duyệt. */
+const SOURCE_CONNECTING = 0;
+const SOURCE_CLOSED = 2;
+
+/**
+ * Kết quả kiểm URL luồng bằng fetch: `expired` là 401 (phiên hết hiệu lực), `ok` là 2xx,
+ * `retry` là mọi trường hợp khác gồm 502, 503 và lỗi mạng (chưa xác minh được).
+ */
+export type ProbeOutcome = "ok" | "expired" | "retry";
+
+export function classifyProbeStatus(status: number | null): ProbeOutcome {
+  if (status === 401) return "expired";
+  if (status !== null && status >= 200 && status < 300) return "ok";
+  return "retry";
+}
+
+/**
+ * Kiểm URL luồng cùng origin: đọc status rồi hủy body ngay để không giữ kết nối SSE. EventSource không cho biết
+ * mã HTTP nên đây là cách duy nhất phân biệt 401 với 502. Không dùng `/auth/me` vì route đó chạm `last_seen_at`.
+ */
+export async function probeStream(
+  url: string,
+  signal: AbortSignal,
+  fetcher: typeof fetch = fetch,
+): Promise<ProbeOutcome> {
+  let response: Response;
+  try {
+    response = await fetcher(url, {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { Accept: "text/event-stream" },
+      signal,
+    });
+  } catch {
+    return "retry";
+  }
+  void response.body?.cancel().catch(() => undefined);
+  return classifyProbeStatus(response.status);
+}
+
+function parseFrame<T>(event: { data: string }): T | null {
+  try {
+    return JSON.parse(event.data) as T;
+  } catch {
+    return null;
+  }
+}
+
+/** Callback nhận sự kiện của một luồng; hook truyền bản mới nhất qua `getHandlers`. */
+export interface LiveLifecycleHandlers {
+  onStatus: (status: StreamStatus) => void;
+  onQuote: (quote: QuoteEvent) => void;
+  onBar: (bar: BarEvent) => void;
+  onReopened: () => void;
+}
+
+export interface LiveLifecycleOptions {
+  url: string;
+  getHandlers: () => LiveLifecycleHandlers;
+  setConnection: (state: ConnectionState) => void;
+  createSource: (url: string) => EventSource;
+  probe: (url: string, signal: AbortSignal) => Promise<ProbeOutcome>;
+  /** Gọi đúng một lần khi xác nhận 401; ứng dụng đưa người dùng về luồng đăng nhập. */
+  notifyExpired: () => void;
+  /** Nhịp thử lại khi trình duyệt đã bỏ hẳn luồng. Mặc định `RECONNECT_DELAY_MS`. */
+  delayMs?: number;
+}
+
+/**
+ * Vòng đời luồng SSE của một khóa. Một đối tượng cho một lần mở trang/khóa; đổi khóa hoặc unmount thì `dispose`
+ * và tạo đối tượng mới. Mỗi lượt chỉ có tối đa một luồng, một timer thử lại và một lượt kiểm đang chờ.
+ * Khi `expire` hoặc `dispose` đã chạy thì mọi callback và timer còn lại bị bỏ, và không thông báo nữa.
+ */
+export class LiveStreamLifecycle {
+  private readonly options: LiveLifecycleOptions;
+  private readonly gate = new GenerationGate();
+  private source: EventSource | null = null;
+  private retryTimer: ReturnType<typeof setTimeout> | undefined;
+  private probeAbort: AbortController | null = null;
+  private hadError = false;
+  private locked = false;
+
+  constructor(options: LiveLifecycleOptions) {
+    this.options = options;
+  }
+
+  start(): void {
+    if (this.locked) return;
+    this.emit("connecting");
+    this.connect();
+  }
+
+  /** Phiên hết hiệu lực (sự kiện chung của ứng dụng): dừng hẳn. */
+  expire(): void {
+    this.stop();
+  }
+
+  /** Đổi khóa hoặc unmount: dừng hẳn, phản hồi của lượt này bị bỏ. */
+  dispose(): void {
+    this.stop();
+  }
+
+  private stop(): void {
+    this.locked = true;
+    this.gate.invalidate();
+    this.clearRetry();
+    this.probeAbort?.abort();
+    this.probeAbort = null;
+    this.source?.close();
+    this.source = null;
+  }
+
+  private emit(state: ConnectionState): void {
+    if (!this.locked) this.options.setConnection(state);
+  }
+
+  private connect(): void {
+    if (this.locked) return;
+    this.source?.close();
+    const token = this.gate.open();
+    const current = () => !this.locked && this.gate.isCurrent(token);
+    const stream = this.options.createSource(this.options.url);
+    this.source = stream;
+
+    stream.addEventListener("status", (event: MessageEvent<string>) => {
+      if (!current()) return;
+      const payload = parseFrame<StreamStatus>(event);
+      if (payload) this.options.getHandlers().onStatus(payload);
+    });
+    stream.addEventListener("quote", (event: MessageEvent<string>) => {
+      if (!current()) return;
+      const payload = parseFrame<QuoteEvent>(event);
+      if (payload) this.options.getHandlers().onQuote(payload);
+    });
+    stream.addEventListener("bar", (event: MessageEvent<string>) => {
+      if (!current()) return;
+      const payload = parseFrame<BarEvent>(event);
+      if (payload) this.options.getHandlers().onBar(payload);
+    });
+    stream.onopen = () => {
+      if (!current()) return;
+      this.emit("open");
+      if (this.hadError) {
+        this.hadError = false;
+        this.options.getHandlers().onReopened();
+      }
+    };
+    stream.onerror = () => {
+      if (!current()) return;
+      this.hadError = true;
+      this.emit("reconnecting");
+      // CONNECTING: trình duyệt tự nối lại, không tạo luồng hay timer song song.
+      if (stream.readyState !== SOURCE_CLOSED) return;
+      // CLOSED: trình duyệt đã bỏ luồng (401, 502…). Kiểm để biết nên dừng hay thử lại.
+      stream.close();
+      if (this.source === stream) this.source = null;
+      this.verify(token);
+    };
+  }
+
+  private verify(token: number): void {
+    const abort = new AbortController();
+    this.probeAbort = abort;
+    this.options
+      .probe(this.options.url, abort.signal)
+      .catch((): ProbeOutcome => "retry")
+      .then((outcome) => {
+        if (this.probeAbort === abort) this.probeAbort = null;
+        if (abort.signal.aborted || this.locked || !this.gate.isCurrent(token)) return;
+        if (outcome === "expired") {
+          this.stop();
+          this.options.notifyExpired();
+          return;
+        }
+        this.scheduleRetry();
+      });
+  }
+
+  private scheduleRetry(): void {
+    if (this.locked || this.retryTimer !== undefined) return;
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = undefined;
+      this.connect();
+    }, this.options.delayMs ?? RECONNECT_DELAY_MS);
+  }
+
+  private clearRetry(): void {
+    if (this.retryTimer !== undefined) clearTimeout(this.retryTimer);
+    this.retryTimer = undefined;
+  }
+}
