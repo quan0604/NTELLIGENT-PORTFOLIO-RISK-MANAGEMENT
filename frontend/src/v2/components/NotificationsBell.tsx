@@ -27,6 +27,17 @@ export function nextBellState(open: boolean, event: BellEvent): { open: boolean;
   }
 }
 
+/**
+ * Sự kiện do nơi khác phát (bàn biểu đồ khi backend xác nhận cảnh báo mới) để chuông tải lại /notifications.
+ * Chuông chỉ đọc lại từ máy chủ, không tự thêm thông báo phía client.
+ */
+export const NOTIFICATIONS_CHANGED_EVENT = "iprm:notifications-changed";
+
+export function notifyNotificationsChanged(): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT));
+}
+
 /** Mặc định đóng. Component được khóa theo người dùng và hủy các lần đọc còn treo khi unmount. */
 export function NotificationsBell({ csrfToken }: { csrfToken: string | null }) {
   const [open, setOpen] = useState(false);
@@ -41,6 +52,11 @@ export function NotificationsBell({ csrfToken }: { csrfToken: string | null }) {
   useEffect(() => {
     alive.current = true;
     return () => { alive.current = false; };
+  }, []);
+  useEffect(() => {
+    const onChanged = () => setVersion((value) => value + 1);
+    window.addEventListener(NOTIFICATIONS_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(NOTIFICATIONS_CHANGED_EVENT, onChanged);
   }, []);
   useEffect(() => {
     const controller = new AbortController();

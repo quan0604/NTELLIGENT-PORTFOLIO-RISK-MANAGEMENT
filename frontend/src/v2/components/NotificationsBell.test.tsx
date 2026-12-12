@@ -1,8 +1,8 @@
 /// <reference types="node" />
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
-import { NotificationsBell, nextBellState } from "./NotificationsBell";
+import { describe, expect, it, vi } from "vitest";
+import { NOTIFICATIONS_CHANGED_EVENT, NotificationsBell, nextBellState, notifyNotificationsChanged } from "./NotificationsBell";
 
 /** Đọc trực tiếp tệp CSS: vitest không nạp CSS nên không dùng được ?raw. */
 const shellCss = readFileSync(new URL("../v2.css", import.meta.url), "utf8");
@@ -40,5 +40,23 @@ describe("chuông thông báo (L1)", () => {
     // .v2-menu-panel khai báo display: grid; nếu không có quy tắc [hidden] riêng thì hộp luôn hiện.
     expect(shellCss).toMatch(/\.v2-menu-panel\s*\{[^}]*display:\s*grid/);
     expect(shellCss).toMatch(/\.v2-menu-panel\[hidden\]\s*\{\s*display:\s*none;?\s*\}/);
+  });
+
+  it("làm mới chuông: tên sự kiện cố định và phát đi đúng một lần khi có window", () => {
+    expect(NOTIFICATIONS_CHANGED_EVENT).toBe("iprm:notifications-changed");
+    const target = new EventTarget();
+    vi.stubGlobal("window", target);
+    try {
+      const received: string[] = [];
+      target.addEventListener(NOTIFICATIONS_CHANGED_EVENT, () => received.push(NOTIFICATIONS_CHANGED_EVENT));
+      notifyNotificationsChanged();
+      expect(received).toEqual([NOTIFICATIONS_CHANGED_EVENT]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("không có window (kết xuất phía máy chủ) thì làm mới chuông không làm gì và không ném lỗi", () => {
+    expect(() => notifyNotificationsChanged()).not.toThrow();
   });
 });

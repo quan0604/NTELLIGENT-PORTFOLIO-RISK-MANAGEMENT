@@ -7,9 +7,11 @@ import {
   type CandleSeries,
   type InstrumentBar,
   type InstrumentRow,
+  type PriceAlert,
   type WsInterval,
 } from "../../api/workspace";
-import { AlertsPanel } from "./AlertsPanel";
+import { alertsForChart, priceToTargetText } from "./alert-model";
+import { AlertDialog, AlertsPanel, usePriceAlertFeed, type AlertDialogTarget } from "./AlertsPanel";
 import { CalendarPanel } from "./CalendarPanel";
 import { LiveChart, type ChartKind } from "./LiveChart";
 import {
@@ -99,6 +101,12 @@ export function WorkspacePage({
   const loadRef = useRef<PendingLoad | null>(null);
   const lastResyncRef = useRef<number | null>(null);
   const viewedStateRef = useRef<StreamState | null>(null);
+  const [alertDialog, setAlertDialog] = useState<AlertDialogTarget | null>(null);
+  const alertDialogRef = useRef<AlertDialogTarget | null>(null);
+  alertDialogRef.current = alertDialog;
+  const dialogTokenRef = useRef(0);
+  const alertReturnFocusRef = useRef<HTMLElement | null>(null);
+  const alertFeed = usePriceAlertFeed(csrfToken);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -198,6 +206,8 @@ export function WorkspacePage({
     });
     const receivedAt = Date.now();
     setQuotes((previous) => ({ ...previous, [quote.id]: { state: quote.state, source: quote.source, at: receivedAt } }));
+    // Quote của mã có cảnh báo đang chạy: làm mới danh sách sớm (có chặn tần suất) để thấy cảnh báo đã kích hoạt.
+    alertFeed.nudge(quote.id);
     if (streamKey !== null && String(quote.id) === streamKey.id) {
       const before = viewedStateRef.current;
       viewedStateRef.current = quote.state;
@@ -284,6 +294,46 @@ export function WorkspacePage({
   // Chỉ vẽ chuỗi của đúng khóa đang xem; chuỗi của khóa cũ không bao giờ được hiện.
   const shownSeries = loaded !== null && streamKey !== null && sameKey(loaded.key, streamKey) ? loaded.series : null;
   const viewedQuote = instrument === null ? null : (quotes[instrument.id] ?? null);
+  // Đường cảnh báo chỉ của đúng mã và đúng nguồn đang hiển thị. Chưa có nguồn (đang tải) thì không vẽ.
+  const chartAlerts = useMemo(
+    () => alertsForChart(alertFeed.active ?? [], instrumentId, shownSeries?.source ?? null),
+    [alertFeed.active, instrumentId, shownSeries?.source],
+  );
+  const blockedForChart = alertDialog !== null || searchOpen;
+
+  // Đổi mã hoặc khung khi hộp đang mở: hộp của mã cũ đóng, không mở lại trên mã mới.
+  useEffect(() => {
+    setAlertDialog(null);
+  }, [streamKey]);
+
+  function rememberFocus() {
+    const active = document.activeElement;
+    alertReturnFocusRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
+  }
+
+  function openCreate(price: number) {
+    if (instrument === null || alertDialog !== null) return;
+    const initial = priceToTargetText(price, priceDigitsOf(instrument));
+    if (initial === null) return;
+    rememberFocus();
+    dialogTokenRef.current += 1;
+    setAlertDialog({ token: dialogTokenRef.current, mode: "create", instrumentId: instrument.id, symbol: instrument.symbol, initial });
+  }
+
+  function openEdit(alert: PriceAlert) {
+    if (alertDialog !== null) return;
+    rememberFocus();
+    dialogTokenRef.current += 1;
+    setAlertDialog({ token: dialogTokenRef.current, mode: "edit", alert });
+  }
+
+  /** Đóng hộp của đúng `token`. Hộp đã bị thay bởi hộp khác thì không làm gì. */
+  function finishAlertDialog(token: number, restoreFocus: boolean) {
+    if (alertDialogRef.current?.token !== token) return;
+    setAlertDialog(null);
+    if (restoreFocus) alertReturnFocusRef.current?.focus();
+    alertReturnFocusRef.current = null;
+  }
 
   return (
     <div className="ws-page">
@@ -344,6 +394,10 @@ export function WorkspacePage({
             seriesError={seriesError}
             loadingSeries={loadingSeries}
             kind={kind}
+            alerts={chartAlerts}
+            blocked={blockedForChart}
+            onCreateAt={openCreate}
+            onEditAlert={openEdit}
           />
         </section>
 
@@ -358,7 +412,7 @@ export function WorkspacePage({
             onPick={pickSymbol}
             onToggleFlag={toggleFlag}
           />
-          <AlertsPanel />
+          <AlertsPanel feed={alertFeed} canWrite={csrfToken !== null} onEdit={openEdit} />
           <CalendarPanel />
         </aside>
       </div>
@@ -372,6 +426,18 @@ export function WorkspacePage({
         onToggleFlag={toggleFlag}
         onClose={closeSearch}
       />
+      {alertDialog !== null ? (
+        <AlertDialog
+          key={alertDialog.token}
+          target={alertDialog}
+          csrf={csrfToken}
+          onSaved={() => {
+            alertFeed.reload();
+            finishAlertDialog(alertDialog.token, true);
+          }}
+          onClose={() => finishAlertDialog(alertDialog.token, true)}
+        />
+      ) : null}
     </div>
   );
 }
@@ -422,6 +488,10 @@ function ChartBody(props: {
   seriesError: string | null;
   loadingSeries: boolean;
   kind: ChartKind;
+  alerts: PriceAlert[];
+  blocked: boolean;
+  onCreateAt: (price: number) => void;
+  onEditAlert: (alert: PriceAlert) => void;
 }) {
   const { listError, instruments, requested, instrument, interval, series, seriesError, loadingSeries, kind } = props;
   if (listError) return <p className="ws-state ws-state-error" role="alert">{listError}</p>;
@@ -438,6 +508,10 @@ function ChartBody(props: {
       interval={interval}
       priceDigits={priceDigitsOf(instrument)}
       kind={kind}
+      alerts={props.alerts}
+      blocked={props.blocked}
+      onCreateAt={props.onCreateAt}
+      onEditAlert={props.onEditAlert}
     />
   );
 }
