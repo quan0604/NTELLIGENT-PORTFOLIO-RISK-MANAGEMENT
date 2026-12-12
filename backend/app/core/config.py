@@ -7,6 +7,7 @@ diễn ra khi một chức năng cần chúng được gọi, nên GET /api/v1/h
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -72,6 +73,31 @@ class Settings(BaseSettings):
     ai_model: str = Field(default="claude-opus-5-5", validation_alias=AliasChoices("IPRM_AI_MODEL", "ai_model"))
     ai_daily_limit: int = Field(default=20, ge=1, validation_alias=AliasChoices("IPRM_AI_DAILY_LIMIT", "ai_daily_limit"))
     anthropic_api_key: SecretStr = SecretStr("")
+
+    # Tiến trình feed (v3 Task 20). Chỉ dữ liệu công khai của Binance; không có khóa API.
+    # live: nối WebSocket Binance cho spot và futures, mã mô phỏng vẫn chạy. simulated: toàn bộ mã là giả lập.
+    feed_mode: Literal["live", "simulated"] = Field(
+        default="live", validation_alias=AliasChoices("IPRM_FEED_MODE", "feed_mode")
+    )
+    feed_spot_ws: str = Field(
+        default="wss://stream.binance.com:9443/stream?streams=",
+        validation_alias=AliasChoices("IPRM_FEED_SPOT_WS", "feed_spot_ws"),
+    )
+    feed_futures_ws: str = Field(
+        default="wss://fstream.binance.com/market/stream?streams=",
+        validation_alias=AliasChoices("IPRM_FEED_FUTURES_WS", "feed_futures_ws"),
+    )
+    feed_spot_rest: str = Field(
+        default="https://api.binance.com/api/v3/klines",
+        validation_alias=AliasChoices("IPRM_FEED_SPOT_REST", "feed_spot_rest"),
+    )
+    feed_futures_rest: str = Field(
+        default="https://fapi.binance.com/fapi/v1/klines",
+        validation_alias=AliasChoices("IPRM_FEED_FUTURES_REST", "feed_futures_rest"),
+    )
+    feed_stale_seconds: int = Field(
+        default=15, ge=1, validation_alias=AliasChoices("IPRM_FEED_STALE_SECONDS", "feed_stale_seconds")
+    )
 
     @property
     def allowed_origin_set(self) -> frozenset[str]:

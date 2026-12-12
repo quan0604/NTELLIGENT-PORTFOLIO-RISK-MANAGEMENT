@@ -1,0 +1,392 @@
+"""Tiến trình feed: kết nối giả, REST giả, đồng hồ giả, không mạng ngoài (v3 Task 20)."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from datetime import datetime
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+import pytest
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.core.config import Settings
+from app.db.models import InstrumentCandle, LiveQuote
+from app.feed.binance import KlineEvent
+from app.feed.runner import Backoff, FeedRunner, backfill_limits, overall_state
+from app.feed.store import read_feed_status, upsert_candle
+from app.market_data.instruments import sync_catalog
+from tests.conftest import FakeClock
+
+FIXTURES = Path(__file__).parent / "fixtures"
+SPOT_MESSAGES = json.loads((FIXTURES / "binance_kline_spot.json").read_text(encoding="utf-8"))["messages"]
+BASE_MS = 1_797_062_560_000
+
+
+def _pick(messages: list[str], stream: str) -> str:
+    return next(raw for raw in messages if json.loads(raw)["stream"] == stream)
+
+
+def _with_close(raw: str, close: str, event_ms: int) -> str:
+    """Đặt giá đóng và nới low/high để nến vẫn nhất quán (low <= close <= high), như sàn trả về."""
+    doc = json.loads(raw)
+    k = doc["data"]["k"]
+    k["c"] = close
+    k["l"] = str(min(Decimal(k["l"]), Decimal(close)))
+    k["h"] = str(max(Decimal(k["h"]), Decimal(close)))
+    doc["data"]["E"] = event_ms
+    return json.dumps(doc)
+
+
+BTC_1M = _pick(SPOT_MESSAGES, "btcusdt@kline_1m")
+BTC_1H = _pick(SPOT_MESSAGES, "btcusdt@kline_1h")
+
+
+class FakeStream:
+    def __init__(self, messages: list[str]) -> None:
+        self._messages = list(messages)
+
+    def __aiter__(self) -> AsyncIterator[str]:
+        return self
+
+    async def __anext__(self) -> str:
+        if not self._messages:
+            raise StopAsyncIteration
+        return self._messages.pop(0)
+
+
+def fake_connect(script: list[Any]) -> tuple[Callable[[str], Any], list[str]]:
+    """Mỗi lần mở kết nối lấy một bước: Exception thì lỗi khi mở, danh sách thì nhận các thông điệp rồi đóng."""
+    urls: list[str] = []
+
+    @asynccontextmanager
+    async def connect(url: str) -> AsyncIterator[FakeStream]:
+        urls.append(url)
+        step = script.pop(0) if script else ConnectionError("hết kịch bản")
+        if isinstance(step, Exception):
+            raise step
+        yield FakeStream(step)
+
+    return connect, urls
+
+
+class FakeSleep:
+    """Ghi lại mọi lần chờ; đủ `stop_after` lần thì đặt cờ dừng."""
+
+    def __init__(self, stop: asyncio.Event, stop_after: int) -> None:
+        self.delays: list[float] = []
+        self._stop = stop
+        self._stop_after = stop_after
+
+    async def __call__(self, seconds: float) -> None:
+        self.delays.append(seconds)
+        if len(self.delays) >= self._stop_after:
+            self._stop.set()
+        await asyncio.sleep(0)
+
+
+class Recorder(FeedRunner):
+    """Ghi lại lời gọi hook on_price."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.calls: list[tuple[int, Decimal | None, Decimal, datetime]] = []
+
+    def on_price(self, instrument_id: int, prev: Decimal | None, price: Decimal, ts: datetime) -> None:
+        self.calls.append((instrument_id, prev, price, ts))
+
+
+def _no_rest(url: str) -> str:
+    return "[]"
+
+
+def _raise_os(url: str) -> str:
+    raise OSError("REST không tới được")
+
+
+@pytest.fixture
+def catalog(pg_schema: Any) -> Any:
+    """Phiên có danh mục 16 mã đã nạp, dùng để đọc kiểm tra."""
+    engine, _schema = pg_schema
+    session: Session = sessionmaker(bind=engine, expire_on_commit=False)()
+    sync_catalog(session)
+    session.commit()
+    yield session
+    session.close()
+
+
+@pytest.fixture
+def build_runner(
+    pg_schema: Any, settings_factory: Callable[..., Settings], clock: FakeClock
+) -> Callable[..., Recorder]:
+    engine, _schema = pg_schema
+    factory = sessionmaker(bind=engine, expire_on_commit=False)
+
+    def build(
+        *,
+        mode: str = "live",
+        connect: Any = None,
+        rest_get: Callable[[str], str] | None = None,
+        sleep: Any = None,
+    ) -> Recorder:
+        settings = settings_factory(feed_mode=mode, feed_stale_seconds=15)
+        return Recorder(
+            settings,
+            factory,
+            clock,
+            connect=connect,
+            rest_get=rest_get or _no_rest,
+            sleep=sleep,
+            rng_seed=7,
+        )
+
+    return build
+
+
+# ---------- thuần, không cơ sở dữ liệu ----------
+
+
+def test_backoff_grows_1_2_4_8_16_then_stays_at_30_and_resets() -> None:
+    backoff = Backoff()
+
+    assert [backoff.next() for _ in range(8)] == [1, 2, 4, 8, 16, 30, 30, 30]
+    backoff.reset()
+    assert backoff.next() == 1
+
+
+def test_backfill_limits_match_the_startup_plan_and_stay_bounded_on_reconnect() -> None:
+    assert backfill_limits(None) == {"1m": 1000, "1h": 720, "1d": 730}
+
+    short = backfill_limits(60)
+    long = backfill_limits(10 * 365 * 86_400)
+    assert short["1m"] < long["1m"]
+    assert long == {"1m": 1000, "1h": 720, "1d": 730}
+
+
+def test_overall_state_is_stale_when_only_part_of_the_feed_is_lost() -> None:
+    assert overall_state(["live", "live"]) == "live"
+    assert overall_state(["live", "down"]) == "stale"
+    assert overall_state(["down", "down"]) == "down"
+    assert overall_state(["connecting", "connecting"]) == "down"
+
+
+def test_default_settings_match_the_plan() -> None:
+    settings = Settings(_env_file=None)
+
+    assert settings.feed_mode == "live"
+    assert settings.feed_stale_seconds == 15
+    assert settings.feed_spot_ws == "wss://stream.binance.com:9443/stream?streams="
+    assert settings.feed_futures_ws == "wss://fstream.binance.com/market/stream?streams="
+
+
+# ---------- có cơ sở dữ liệu thử ----------
+
+
+@pytest.mark.postgres
+def test_futures_down_while_spot_keeps_running_is_reported_per_source(
+    build_runner: Callable[..., Recorder], catalog: Session, clock: FakeClock
+) -> None:
+    runner = build_runner()
+    runner.prepare()
+    runner.note_down("futures", "không kết nối được")
+
+    assert runner.handle_message("spot", BTC_1M) is True
+
+    status = read_feed_status(catalog)
+    assert status is not None
+    assert status.state == "stale"
+    assert status.detail["spot"]["state"] == "live"
+    assert status.detail["futures"]["state"] == "down"
+
+
+@pytest.mark.postgres
+def test_silence_past_the_threshold_marks_stale_and_a_new_message_recovers(
+    build_runner: Callable[..., Recorder], catalog: Session, clock: FakeClock
+) -> None:
+    runner = build_runner()
+    runner.prepare()
+    runner.handle_message("spot", BTC_1M)
+
+    clock.advance(seconds=14)
+    assert runner.watchdog_once() == []
+    clock.advance(seconds=2)
+    assert runner.watchdog_once() == ["spot"]
+
+    status = read_feed_status(catalog)
+    assert status is not None and status.detail["spot"]["state"] == "stale"
+    btc_id = runner.registered("BTCUSDT").instrument_id
+    assert catalog.get(LiveQuote, btc_id).state == "stale"  # type: ignore[union-attr]
+
+    assert runner.handle_message("spot", BTC_1M) is True
+    status = read_feed_status(catalog)
+    assert status is not None and status.detail["spot"]["state"] == "live"
+
+
+@pytest.mark.postgres
+def test_reconnect_after_a_drop_waits_one_second_and_recovers_with_fresh_data(
+    build_runner: Callable[..., Recorder], catalog: Session
+) -> None:
+    stop = asyncio.Event()
+    sleep = FakeSleep(stop, stop_after=2)
+    connect, urls = fake_connect([ConnectionError("đứt"), [BTC_1M]])
+    runner = build_runner(connect=connect, sleep=sleep)
+    runner.prepare()
+
+    asyncio.run(runner.run_source("spot", stop))
+
+    assert sleep.delays == [1, 1]  # sau khi nhận tin hợp lệ thì lùi nhịp về 1
+    assert len(urls) == 2
+    assert runner.health("spot").state == "down"
+    assert runner.latest_price_of("BTCUSDT") == Decimal(json.loads(BTC_1M)["data"]["k"]["c"])
+
+
+@pytest.mark.postgres
+def test_repeated_failures_back_off_exponentially_up_to_thirty_seconds(
+    build_runner: Callable[..., Recorder], catalog: Session
+) -> None:
+    stop = asyncio.Event()
+    sleep = FakeSleep(stop, stop_after=7)
+    connect, _urls = fake_connect([ConnectionError("x")] * 20)
+    runner = build_runner(connect=connect, sleep=sleep)
+    runner.prepare()
+
+    asyncio.run(runner.run_source("futures", stop))
+
+    assert sleep.delays == [1, 2, 4, 8, 16, 30, 30]
+
+
+@pytest.mark.postgres
+def test_rest_failure_keeps_stored_candles_and_the_source_recovers_with_the_stream(
+    build_runner: Callable[..., Recorder], catalog: Session, clock: FakeClock
+) -> None:
+    runner = build_runner(rest_get=_raise_os)
+    runner.prepare()
+    btc_id = runner.registered("BTCUSDT").instrument_id
+    upsert_candle(
+        catalog,
+        btc_id,
+        "1m",
+        KlineEvent("BTCUSDT", "1m", int(clock().timestamp()) - 600, Decimal("1"), Decimal("2"), Decimal("1"),
+                   Decimal("2"), Decimal("1"), True, 1),
+        source="binance_spot",
+        final=True,
+    )
+    catalog.commit()
+
+    assert runner.backfill("spot", None) == 0
+    assert runner.health("spot").state == "down"
+    assert catalog.scalar(select(func.count()).select_from(InstrumentCandle)) == 1
+
+    assert runner.handle_message("spot", BTC_1M) is True
+    assert runner.health("spot").state == "live"
+
+
+@pytest.mark.postgres
+def test_rest_backfill_never_moves_the_quote_or_calls_the_hook(
+    build_runner: Callable[..., Recorder], catalog: Session, clock: FakeClock
+) -> None:
+    now_ms = int(clock().timestamp() * 1000)
+    rows = [[now_ms - 180_000, "47000", "47010", "46990", "47005", "3", now_ms - 120_001, "0", 1, "0", "0", "0"]]
+    runner = build_runner(rest_get=lambda url: json.dumps(rows))
+    runner.prepare()
+    runner.handle_message("spot", BTC_1M)
+    quote_before = runner.latest_price_of("BTCUSDT")
+    hooks_before = len(runner.calls)
+
+    stored = runner.backfill("spot", None)
+
+    assert stored > 0
+    assert runner.latest_price_of("BTCUSDT") == quote_before
+    assert len(runner.calls) == hooks_before
+
+
+@pytest.mark.postgres
+def test_hourly_packets_never_update_the_quote_or_the_hook(
+    build_runner: Callable[..., Recorder], catalog: Session
+) -> None:
+    runner = build_runner()
+    runner.prepare()
+
+    runner.handle_message("spot", BTC_1H)
+    assert runner.latest_price_of("BTCUSDT") is None
+    assert runner.calls == []
+
+
+@pytest.mark.postgres
+def test_hook_gets_the_previous_price_and_skips_a_repeated_price(
+    build_runner: Callable[..., Recorder], catalog: Session
+) -> None:
+    runner = build_runner()
+    runner.prepare()
+
+    for raw in (
+        _with_close(BTC_1M, "47000", BASE_MS),
+        _with_close(BTC_1M, "47010", BASE_MS + 1000),
+        _with_close(BTC_1M, "47010", BASE_MS + 2000),
+    ):
+        runner.handle_message("spot", raw)
+
+    assert [(prev, price) for _id, prev, price, _ts in runner.calls] == [
+        (None, Decimal("47000")),
+        (Decimal("47000"), Decimal("47010")),
+    ]
+
+
+@pytest.mark.postgres
+def test_late_packet_older_than_the_quote_is_ignored(
+    build_runner: Callable[..., Recorder], catalog: Session
+) -> None:
+    runner = build_runner()
+    runner.prepare()
+    runner.handle_message("spot", _with_close(BTC_1M, "47100", BASE_MS + 5000))
+
+    runner.handle_message("spot", _with_close(BTC_1M, "46000", BASE_MS))
+
+    assert runner.latest_price_of("BTCUSDT") == Decimal("47100")
+    assert len(runner.calls) == 1
+
+
+@pytest.mark.postgres
+def test_simulated_mode_opens_no_connection_and_writes_only_simulated_quotes(
+    build_runner: Callable[..., Recorder], catalog: Session
+) -> None:
+    stop = asyncio.Event()
+    sleep = FakeSleep(stop, stop_after=2)
+
+    def refuse(url: str) -> Any:
+        raise AssertionError("chế độ mô phỏng không được mở WebSocket")
+
+    runner = build_runner(mode="simulated", connect=refuse, rest_get=_raise_os, sleep=sleep)
+
+    asyncio.run(runner.run_simulated(stop))
+
+    status = read_feed_status(catalog)
+    assert status is not None
+    assert status.mode == "simulated"
+    assert status.state == "simulated"
+    assert set(catalog.scalars(select(LiveQuote.state))) == {"simulated"}
+
+
+@pytest.mark.postgres
+def test_live_mode_keeps_simulated_instruments_running_while_both_feeds_fail(
+    build_runner: Callable[..., Recorder], catalog: Session
+) -> None:
+    stop = asyncio.Event()
+    sleep = FakeSleep(stop, stop_after=6)
+    connect, _urls = fake_connect([ConnectionError("a")] * 20)
+    runner = build_runner(connect=connect, sleep=sleep)
+
+    asyncio.run(runner.run_live(stop))
+
+    status = read_feed_status(catalog)
+    assert status is not None
+    assert status.mode == "live"
+    assert status.state == "down"
+    assert status.detail["spot"]["state"] == "down"
+    assert status.detail["futures"]["state"] == "down"
+    assert catalog.scalar(select(func.count()).select_from(LiveQuote).where(LiveQuote.state == "simulated")) > 0

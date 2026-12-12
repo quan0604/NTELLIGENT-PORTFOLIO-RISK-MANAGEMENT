@@ -40,6 +40,7 @@ ALL_TABLES = CORE_TABLES | {
     "price_rule_sets", "price_tick_bands",
     "economic_events",
     "instruments", "instrument_flags", "candles",
+    "live_quotes", "feed_status",
 }
 
 
@@ -100,7 +101,7 @@ def test_login_attempts_migration_single_head_and_downgrade(
         indexes = {idx["name"] for idx in inspect(conn).get_indexes("login_attempts")}
     assert columns == {"key_hash", "failed_count", "locked_until", "updated_at"}
     assert "ix_login_attempts_updated_at" in indexes
-    assert ScriptDirectory.from_config(cfg).get_heads() == ["0014_instruments"]
+    assert ScriptDirectory.from_config(cfg).get_heads() == ["0015_live_quotes"]
     with engine.connect() as conn:  # type: ignore[attr-defined]
         cfg = _alembic_config()
         cfg.attributes["connection"] = conn

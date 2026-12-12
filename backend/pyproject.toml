@@ -17,6 +17,7 @@ dependencies = [
     "reportlab>=4.2",
     "sqlalchemy>=2",
     "uvicorn>=0.35,<1",
+    "websockets>=17.4",
 ]
 
 [dependency-groups]

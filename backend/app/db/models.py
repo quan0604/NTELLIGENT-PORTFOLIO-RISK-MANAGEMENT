@@ -946,6 +946,40 @@ class Instrument(Base):
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
 
 
+class LiveQuote(Base):
+    """Giá mới nhất của mỗi mã, do tiến trình feed ghi (v3 Task 20). Một dòng mỗi mã."""
+
+    __tablename__ = "live_quotes"
+    __table_args__ = (
+        CheckConstraint("price > 0", name="ck_live_quotes_price_positive"),
+        CheckConstraint("state IN ('live', 'stale', 'down', 'simulated')", name="ck_live_quotes_state"),
+    )
+
+    instrument_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("instruments.id", ondelete="CASCADE"), primary_key=True
+    )
+    price: Mapped[Decimal] = mapped_column(Numeric(24, 8), nullable=False)
+    ts: Mapped[datetime] = mapped_column(_TZ, nullable=False)
+    state: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class FeedStatus(Base):
+    """Trạng thái tiến trình feed, đúng một dòng id = 1 (v3 Task 20)."""
+
+    __tablename__ = "feed_status"
+    __table_args__ = (
+        CheckConstraint("id = 1", name="ck_feed_status_singleton"),
+        CheckConstraint("mode IN ('live', 'simulated')", name="ck_feed_status_mode"),
+        CheckConstraint("state IN ('live', 'stale', 'down', 'simulated')", name="ck_feed_status_state"),
+    )
+
+    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    mode: Mapped[str] = mapped_column(Text, nullable=False)
+    state: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+    detail: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
+
+
 class InstrumentFlag(Base):
     """Cờ yêu thích theo người dùng và mã (v3 Task 15). Mỗi người chỉ thấy cờ của chính mình."""
 
