@@ -226,3 +226,29 @@ def test_quote_table_rejects_unknown_states(db_session: Session) -> None:
             {"i": btc},
         )
     db_session.rollback()
+
+
+def test_equal_timestamp_restores_only_a_stale_quote_to_live(db_session: Session) -> None:
+    btc = _btc(db_session)
+    ts = datetime(2026, 12, 10, 0, 5, tzinfo=UTC)
+    write_quote(db_session, btc, Decimal("105"), ts, "stale")
+    db_session.commit()
+
+    assert write_quote(db_session, btc, Decimal("105"), ts, "live") is True
+    db_session.commit()
+
+    quote = db_session.get(LiveQuote, btc)
+    assert quote is not None and quote.state == "live"
+
+
+def test_equal_timestamp_never_relabels_a_simulated_quote(db_session: Session) -> None:
+    btc = _btc(db_session)
+    ts = datetime(2026, 12, 10, 0, 5, tzinfo=UTC)
+    write_quote(db_session, btc, Decimal("105"), ts, "simulated")
+    db_session.commit()
+
+    assert write_quote(db_session, btc, Decimal("105"), ts, "live") is False
+    db_session.commit()
+
+    quote = db_session.get(LiveQuote, btc)
+    assert quote is not None and quote.state == "simulated"

@@ -14,7 +14,7 @@ import urllib.request
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -24,7 +24,14 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings
 from app.db.models import Instrument
-from app.feed.binance import BASE_INTERVALS, INTERVAL_SECONDS, parse_kline_message, parse_rest_klines, stream_url
+from app.feed.binance import (
+    BASE_INTERVALS,
+    INTERVAL_SECONDS,
+    KlineEvent,
+    parse_kline_message,
+    parse_rest_klines,
+    stream_url,
+)
 from app.feed.simulator import SimInstrument, SimulatedFeed
 from app.feed.store import mark_quotes_state, set_feed_status, upsert_candle, write_quote
 from app.market_data.instruments import INSTRUMENT_CATALOG, sync_catalog
@@ -80,6 +87,20 @@ class SourceHealth:
 
 
 @dataclass(frozen=True, slots=True)
+class HistoryResult:
+    events: list[tuple[Registered, str, KlineEvent]]
+    error: str | None
+
+
+_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+
+
+def _at_ms(epoch_ms: int) -> datetime:
+    """Đổi mili giây sang thời điểm không qua số thực, nên hai gói trong cùng một giây vẫn phân biệt được."""
+    return _EPOCH + timedelta(milliseconds=epoch_ms)
+
+
+@dataclass(frozen=True, slots=True)
 class Registered:
     instrument_id: int
     symbol: str
@@ -121,6 +142,8 @@ class FeedRunner:
         self._registry: dict[str, Registered] = {}
         self._by_source: dict[tuple[str, str], Registered] = {}
         self._prices: dict[str, Decimal] = {}
+        self._accepted: dict[str, int] = {"spot": 0, "futures": 0}  # số gói hợp lệ đã nhận, theo nguồn
+        self._series_last_ms: dict[tuple[int, str, str], int] = {}  # (mã, khung, nguồn) -> event_time mới nhất đã nhận
         self._sim: SimulatedFeed | None = None
         self._prepared = False
 
@@ -185,16 +208,24 @@ class FeedRunner:
         health.state = "live"
         health.last_seen = now
         health.error = None
+        self._accepted[name] += 1
 
-        quote_ts = datetime.fromtimestamp(event.event_time / 1000, UTC)
+        # Thứ tự theo từng chuỗi (mã, khung, nguồn): gói có event_time cũ hơn gói đã nhận thì bỏ qua cả nến lẫn quote.
+        series = (reg.instrument_id, event.interval, binance_source)
+        last_ms = self._series_last_ms.get(series)
+        in_order = last_ms is None or event.event_time >= last_ms
+        if in_order:
+            self._series_last_ms[series] = event.event_time
+
+        quote_ts = _at_ms(event.event_time)
         wrote_quote = False
-        with self._factory() as db:
-            upsert_candle(db, reg.instrument_id, event.interval, event, source=binance_source, final=event.is_final)
-            if recovered:
-                mark_quotes_state(db, self._ids_for(binance_source), "live")
-            if event.interval == "1m":
-                wrote_quote = write_quote(db, reg.instrument_id, event.close, quote_ts, "live")
-            db.commit()
+        if in_order:
+            with self._factory() as db:
+                upsert_candle(db, reg.instrument_id, event.interval, event, source=binance_source,
+                              final=event.is_final)
+                if event.interval == "1m":
+                    wrote_quote = write_quote(db, reg.instrument_id, event.close, quote_ts, "live")
+                db.commit()
 
         if wrote_quote:
             prev = self._prices.get(reg.symbol)
@@ -203,14 +234,14 @@ class FeedRunner:
                 self.on_price(reg.instrument_id, prev, event.close, quote_ts)
         if recovered:
             self._publish()
-        return True
+        return in_order
 
     def note_down(self, name: str, error: str) -> None:
         health = self._health[name]
         health.state = "down"
         health.error = error
         with self._factory() as db:
-            mark_quotes_state(db, self._ids_for(SOURCE_BY_NAME[name]), "down")
+            mark_quotes_state(db, self._ids_for(SOURCE_BY_NAME[name]), "down", only_from=("live", "stale"))
             db.commit()
         self._publish()
 
@@ -226,44 +257,64 @@ class FeedRunner:
                 health.state = "stale"
                 stale.append(name)
                 with self._factory() as db:
-                    mark_quotes_state(db, self._ids_for(SOURCE_BY_NAME[name]), "stale")
+                    mark_quotes_state(db, self._ids_for(SOURCE_BY_NAME[name]), "stale", only_from=("live",))
                     db.commit()
         if stale:
             self._publish()
         return stale
 
-    def backfill(self, name: str, gap_seconds: float | None) -> int:
-        """Bù nến đã đóng qua REST. Lỗi thì đánh dấu nguồn down, giữ nguyên dữ liệu đã có, trả 0."""
-        self.prepare()
-        binance_source = SOURCE_BY_NAME[name]
+    def fetch_history(self, name: str, gap_seconds: float | None) -> HistoryResult:
+        """Chạy trong worker thread: chỉ gọi REST và phân tích, không ghi DB, không đổi trạng thái."""
         base = self._settings.feed_spot_rest if name == "spot" else self._settings.feed_futures_rest
         limits = backfill_limits(gap_seconds)
         now_ms = int(self._clock().timestamp() * 1000)
-        regs = [reg for reg in self._registry.values() if reg.source == binance_source]
-
-        fetched: list[tuple[Registered, str, list[Any]]] = []
+        binance_source = SOURCE_BY_NAME[name]
+        events: list[tuple[Registered, str, KlineEvent]] = []
         try:
-            for reg in regs:
+            for reg in list(self._registry.values()):
+                if reg.source != binance_source:
+                    continue
                 symbol = reg.source_symbol or reg.symbol
                 for interval in BASE_INTERVALS:
                     url = f"{base}?symbol={symbol}&interval={interval}&limit={limits[interval]}"
-                    events = parse_rest_klines(self._rest_get(url), source_symbol=symbol, interval=interval,
-                                               now_ms=now_ms)
-                    fetched.append((reg, interval, events))
-        except Exception as exc:  # noqa: BLE001 - mọi lỗi REST đều chỉ đánh dấu nguồn, không làm dừng feed
-            self._health[name].state = "down"
-            self._health[name].error = f"REST bù dữ liệu lỗi: {exc.__class__.__name__}"
-            self._publish()
+                    rows = parse_rest_klines(self._rest_get(url), source_symbol=symbol, interval=interval,
+                                             now_ms=now_ms)
+                    events.extend((reg, interval, row) for row in rows)
+        except Exception as exc:  # noqa: BLE001 - mọi lỗi REST chỉ được báo về luồng chính để xử lý
+            return HistoryResult([], f"REST bù dữ liệu lỗi: {exc.__class__.__name__}")
+        return HistoryResult(events, None)
+
+    def apply_history(self, name: str, result: HistoryResult, accepted_at_start: int) -> int:
+        """Chạy trên luồng chính, nơi duy nhất đổi trạng thái do REST.
+
+        Lỗi chỉ hạ nguồn xuống down khi nguồn không nhận gói nào kể từ lúc lượt bù bắt đầu. Nếu gói
+        mới đã đến, kết quả lỗi là cũ và bị bỏ qua. Nến REST là nến đã đóng nên ghi thẳng, không qua thứ tự chuỗi.
+        """
+        if result.error is not None:
+            if self._accepted[name] == accepted_at_start:
+                self._health[name].state = "down"
+                self._health[name].error = result.error
+                self._publish()
             return 0
 
-        stored = 0
+        binance_source = SOURCE_BY_NAME[name]
         with self._factory() as db:
-            for reg, interval, events in fetched:
-                for event in events:
-                    upsert_candle(db, reg.instrument_id, interval, event, source=binance_source, final=True)
-                    stored += 1
+            for reg, interval, event in result.events:
+                upsert_candle(db, reg.instrument_id, interval, event, source=binance_source, final=True)
             db.commit()
-        return stored
+        return len(result.events)
+
+    def backfill(self, name: str, gap_seconds: float | None) -> int:
+        """Bản đồng bộ: lấy và áp dụng ngay. Dùng trong kiểm thử và khi gọi ngoài vòng lặp."""
+        self.prepare()
+        return self.apply_history(name, self.fetch_history(name, gap_seconds), self._accepted[name])
+
+    async def backfill_async(self, name: str, gap_seconds: float | None) -> int:
+        """Lấy REST trong worker thread, rồi áp dụng trên luồng chính. Trạng thái của nguồn không bị đổi trong lúc chờ."""
+        self.prepare()
+        accepted_at_start = self._accepted[name]
+        result = await asyncio.to_thread(self.fetch_history, name, gap_seconds)
+        return self.apply_history(name, result, accepted_at_start)
 
     # ---------- vòng lặp ----------
 
@@ -274,8 +325,7 @@ class FeedRunner:
         while not stop.is_set():
             try:
                 async with self._connect(url) as stream:
-                    gap = self._gap_seconds(name)
-                    await asyncio.to_thread(self.backfill, name, gap)
+                    await self.backfill_async(name, self._gap_seconds(name))
                     async for raw in stream:
                         if stop.is_set():
                             break

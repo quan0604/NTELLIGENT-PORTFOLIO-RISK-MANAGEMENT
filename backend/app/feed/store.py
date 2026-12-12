@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -70,18 +70,30 @@ def upsert_candle(
 def write_quote(db: Session, instrument_id: int, price: Decimal, ts: datetime, state: str) -> bool:
     """Ghi giá nếu ts mới hơn giá hiện có. Trả True khi dòng được ghi."""
     stmt = pg_insert(_QUOTES).values(instrument_id=instrument_id, price=price, ts=ts, state=state)
+    # ts bằng nhau chỉ đưa quote stale/down về live (gói 1m hợp lệ đến lại). Quote simulated không bao giờ đổi nhãn nhờ ts bằng nhau.
+    fresher = _QUOTES.c.ts < stmt.excluded.ts
+    restored = and_(
+        _QUOTES.c.ts == stmt.excluded.ts,
+        _QUOTES.c.state.in_(("stale", "down")),
+        stmt.excluded.state == "live",
+    )
     stmt = stmt.on_conflict_do_update(
         index_elements=["instrument_id"],
         set_={"price": stmt.excluded.price, "ts": stmt.excluded.ts, "state": stmt.excluded.state},
-        where=_QUOTES.c.ts < stmt.excluded.ts,
+        where=or_(fresher, restored),
     ).returning(_QUOTES.c.instrument_id)
     return db.execute(stmt).first() is not None
 
 
-def mark_quotes_state(db: Session, instrument_ids: Sequence[int], state: str) -> None:
+def mark_quotes_state(db: Session, instrument_ids: Sequence[int], state: str, *, only_from: Sequence[str]) -> None:
+    """Đổi nhãn chỉ với quote đang ở một trong only_from. Quote simulated không nằm trong danh sách nên giữ nguyên."""
     if not instrument_ids:
         return
-    db.execute(update(_QUOTES).where(_QUOTES.c.instrument_id.in_(list(instrument_ids))).values(state=state))
+    db.execute(
+        update(_QUOTES)
+        .where(_QUOTES.c.instrument_id.in_(list(instrument_ids)), _QUOTES.c.state.in_(tuple(only_from)))
+        .values(state=state)
+    )
 
 
 def latest_price(db: Session, instrument_id: int) -> Decimal | None:

@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+import threading
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -19,7 +20,7 @@ from app.core.config import Settings
 from app.db.models import InstrumentCandle, LiveQuote
 from app.feed.binance import KlineEvent
 from app.feed.runner import Backoff, FeedRunner, backfill_limits, overall_state
-from app.feed.store import read_feed_status, upsert_candle
+from app.feed.store import read_feed_status, upsert_candle, write_quote
 from app.market_data.instruments import sync_catalog
 from tests.conftest import FakeClock
 
@@ -390,3 +391,178 @@ def test_live_mode_keeps_simulated_instruments_running_while_both_feeds_fail(
     assert status.detail["spot"]["state"] == "down"
     assert status.detail["futures"]["state"] == "down"
     assert catalog.scalar(select(func.count()).select_from(LiveQuote).where(LiveQuote.state == "simulated")) > 0
+
+
+# ---------- thứ tự gói, nguồn quote và REST bù đồng thời (Task 20 · lượt sửa) ----------
+
+def _candle_rows(db: Session, instrument_id: int, interval: str) -> list[tuple[Any, ...]]:
+    rows = db.execute(
+        select(
+            InstrumentCandle.open_time, InstrumentCandle.source, InstrumentCandle.open, InstrumentCandle.high,
+            InstrumentCandle.low, InstrumentCandle.close, InstrumentCandle.volume, InstrumentCandle.is_final,
+        )
+        .where(InstrumentCandle.instrument_id == instrument_id, InstrumentCandle.interval == interval)
+        .order_by(InstrumentCandle.open_time, InstrumentCandle.source)
+    ).all()
+    return [tuple(row) for row in rows]
+
+
+def _quote(db: Session, instrument_id: int) -> tuple[Any, ...] | None:
+    row = db.execute(
+        select(LiveQuote.price, LiveQuote.ts, LiveQuote.state).where(LiveQuote.instrument_id == instrument_id)
+    ).first()
+    return tuple(row) if row is not None else None
+
+
+def _at(ms: int) -> datetime:
+    return datetime.fromtimestamp(ms / 1000, UTC)
+
+
+@pytest.mark.postgres
+def test_older_minute_packet_in_the_same_second_never_rewrites_the_open_candle_or_quote(
+    build_runner: Callable[..., Recorder], catalog: Session
+) -> None:
+    runner = build_runner()
+    runner.prepare()
+    btc_id = runner.registered("BTCUSDT").instrument_id
+    assert runner.handle_message("spot", _with_close(BTC_1M, "47100", BASE_MS + 5000)) is True
+    before = _candle_rows(catalog, btc_id, "1m")
+
+    assert runner.handle_message("spot", _with_close(BTC_1M, "46000", BASE_MS + 4000)) is False
+
+    assert _candle_rows(catalog, btc_id, "1m") == before
+    assert _quote(catalog, btc_id) == (Decimal("47100"), _at(BASE_MS + 5000), "live")
+    assert runner.latest_price_of("BTCUSDT") == Decimal("47100")
+    assert len(runner.calls) == 1
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize("stream", ["btcusdt@kline_1h", "btcusdt@kline_1d"])
+def test_hourly_and_daily_packets_follow_the_same_order_and_never_touch_the_quote(
+    stream: str, build_runner: Callable[..., Recorder], catalog: Session
+) -> None:
+    runner = build_runner()
+    runner.prepare()
+    btc_id = runner.registered("BTCUSDT").instrument_id
+    interval = stream.rsplit("_", 1)[1]
+    raw_newer = _pick(SPOT_MESSAGES, stream)
+    assert runner.handle_message("spot", _with_close(raw_newer, "47200", BASE_MS + 5000)) is True
+    before = _candle_rows(catalog, btc_id, interval)
+
+    assert runner.handle_message("spot", _with_close(raw_newer, "46000", BASE_MS + 4000)) is False
+    assert _candle_rows(catalog, btc_id, interval) == before
+
+    assert runner.handle_message("spot", _with_close(raw_newer, "47300", BASE_MS + 6000)) is True
+    newest = _candle_rows(catalog, btc_id, interval)
+    assert newest[0][5] == Decimal("47300")
+    assert _quote(catalog, btc_id) is None
+    assert runner.calls == []
+
+
+@pytest.mark.postgres
+def test_simulated_quote_keeps_price_time_and_label_until_a_valid_newer_minute_packet(
+    build_runner: Callable[..., Recorder], catalog: Session
+) -> None:
+    runner = build_runner()
+    runner.prepare()
+    btc_id = runner.registered("BTCUSDT").instrument_id
+    simulated_ts = _at(BASE_MS + 10_000)
+    assert write_quote(catalog, btc_id, Decimal("47000"), simulated_ts, "simulated") is True
+    catalog.commit()
+
+    assert runner.handle_message("spot", BTC_1H) is True
+    assert _quote(catalog, btc_id) == (Decimal("47000"), simulated_ts, "simulated")
+
+    # Gói 1m đến muộn hơn quote mô phỏng: quote và nhãn giữ nguyên, hook không được gọi.
+    runner.handle_message("spot", _with_close(BTC_1M, "46500", BASE_MS))
+    assert _quote(catalog, btc_id) == (Decimal("47000"), simulated_ts, "simulated")
+    assert runner.calls == []
+
+    assert runner.handle_message("spot", _with_close(BTC_1M, "47100", BASE_MS + 20_000)) is True
+    assert _quote(catalog, btc_id) == (Decimal("47100"), _at(BASE_MS + 20_000), "live")
+    assert len(runner.calls) == 1
+
+
+@pytest.mark.postgres
+def test_stale_and_down_transitions_never_relabel_a_simulated_quote(
+    build_runner: Callable[..., Recorder], catalog: Session, clock: FakeClock
+) -> None:
+    runner = build_runner()
+    runner.prepare()
+    btc_id = runner.registered("BTCUSDT").instrument_id
+    simulated_ts = _at(BASE_MS + 10_000)
+    write_quote(catalog, btc_id, Decimal("47000"), simulated_ts, "simulated")
+    catalog.commit()
+    runner.handle_message("spot", BTC_1H)
+
+    clock.advance(seconds=16)
+    assert runner.watchdog_once() == ["spot"]
+    assert _quote(catalog, btc_id) == (Decimal("47000"), simulated_ts, "simulated")
+
+    runner.note_down("spot", "mất kết nối")
+    assert _quote(catalog, btc_id) == (Decimal("47000"), simulated_ts, "simulated")
+
+
+@pytest.mark.postgres
+def test_late_backfill_failure_keeps_the_source_that_is_still_receiving_packets(
+    build_runner: Callable[..., Recorder], catalog: Session, clock: FakeClock
+) -> None:
+    gate = threading.Event()
+
+    def slow_failure(url: str) -> str:
+        gate.wait(5)
+        raise OSError("REST trễ")
+
+    runner = build_runner(rest_get=slow_failure)
+    runner.prepare()
+    btc_id = runner.registered("BTCUSDT").instrument_id
+    runner.handle_message("spot", _with_close(BTC_1M, "47100", BASE_MS + 5000))
+    spot_seen = runner.health("spot").last_seen
+    spot_quote = _quote(catalog, btc_id)
+
+    async def scenario() -> int:
+        task = asyncio.create_task(runner.backfill_async("spot", None))
+        await asyncio.sleep(0)  # để lượt bù chạy tới REST và đang chờ
+        clock.advance(seconds=2)
+        assert runner.handle_message("spot", _with_close(BTC_1M, "47200", BASE_MS + 9000)) is True
+        gate.set()
+        return await task
+
+    assert asyncio.run(scenario()) == 0
+
+    assert runner.health("spot").state == "live"
+    assert runner.health("spot").last_seen != spot_seen
+    assert _quote(catalog, btc_id)[0] == Decimal("47200")  # type: ignore[index]
+    assert spot_quote is not None and spot_quote[0] == Decimal("47100")
+
+
+@pytest.mark.postgres
+def test_late_backfill_failure_marks_only_its_own_source_down(
+    build_runner: Callable[..., Recorder], catalog: Session, clock: FakeClock
+) -> None:
+    gate = threading.Event()
+
+    def slow_failure(url: str) -> str:
+        gate.wait(5)
+        raise OSError("REST trễ")
+
+    runner = build_runner(rest_get=slow_failure)
+    runner.prepare()
+    btc_id = runner.registered("BTCUSDT").instrument_id
+    runner.handle_message("spot", BTC_1M)
+    spot_seen = runner.health("spot").last_seen
+
+    async def scenario() -> int:
+        task = asyncio.create_task(runner.backfill_async("futures", None))
+        await asyncio.sleep(0)
+        clock.advance(seconds=3)
+        assert runner.handle_message("spot", _with_close(BTC_1M, "47300", BASE_MS + 9000)) is True
+        gate.set()
+        return await task
+
+    assert asyncio.run(scenario()) == 0
+
+    assert runner.health("futures").state == "down"
+    assert runner.health("spot").state == "live"
+    assert runner.health("spot").last_seen != spot_seen
+    assert _quote(catalog, btc_id)[0] == Decimal("47300")  # type: ignore[index]
