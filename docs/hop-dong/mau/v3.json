@@ -176,6 +176,70 @@
           "volatility": "1.31"
         }
       }
+    },
+    {
+      "name": "listInstruments · thành công",
+      "operationId": "listInstruments",
+      "status": 200,
+      "tham_so": { "kind": "crypto" },
+      "response": {
+        "items": [
+          {
+            "id": 1, "symbol": "BTCUSDT", "name": "Bitcoin / Tether", "kind": "crypto", "source": "binance_spot",
+            "quote_currency": "USDT", "price_decimals": 2, "sort_order": 1, "asset_id": null, "is_live": false,
+            "last": "47012.50", "day_change_pct": "0.85", "flagged": true
+          },
+          {
+            "id": 2, "symbol": "ETHUSDT", "name": "Ethereum / Tether", "kind": "crypto", "source": "binance_spot",
+            "quote_currency": "USDT", "price_decimals": 2, "sort_order": 2, "asset_id": null, "is_live": false,
+            "last": "2301.10", "day_change_pct": null, "flagged": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "getInstrumentCandles · thành công",
+      "operationId": "getInstrumentCandles",
+      "status": 200,
+      "tham_so": { "instrument_id": "1", "interval": "5m", "limit": 2 },
+      "response": {
+        "instrument_id": 1,
+        "symbol": "BTCUSDT",
+        "interval": "5m",
+        "source": "simulated",
+        "bars": [
+          { "open_time": 1797076800, "open": "47010.00", "high": "47014.50", "low": "47008.00", "close": "47013.25", "volume": "35.00000000", "source": "simulated" },
+          { "open_time": 1797077100, "open": "47013.25", "high": "47020.00", "low": "47011.00", "close": "47018.75", "volume": "38.00000000", "source": "simulated" }
+        ]
+      }
+    },
+    {
+      "name": "getInstrumentCandles · limit ngoài khoảng",
+      "operationId": "getInstrumentCandles",
+      "status": 422,
+      "tham_so": { "instrument_id": "1", "interval": "5m", "limit": 0 },
+      "response": {
+        "error": {
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
+          "details": [
+            { "field": "limit", "code": "out_of_range", "message": "Giới hạn phải từ 1 đến 1500." }
+          ],
+          "request_id": "req_01JCAAAAC1"
+        }
+      }
+    },
+    {
+      "name": "setInstrumentFlag · thành công",
+      "operationId": "setInstrumentFlag",
+      "status": 204,
+      "tham_so": { "instrument_id": "1" }
+    },
+    {
+      "name": "clearInstrumentFlag · thành công",
+      "operationId": "clearInstrumentFlag",
+      "status": 204,
+      "tham_so": { "instrument_id": "1" }
     }
   ]
 }

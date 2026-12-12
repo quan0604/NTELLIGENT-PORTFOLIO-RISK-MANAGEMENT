@@ -1,6 +1,6 @@
-"""Mô hình đọc của danh mục mã và nến (v3 Task 15). Giá là chuỗi thập phân, thời điểm là epoch giây UTC.
+"""Mô hình đọc của danh mục mã và nến (v3 Task 15, hoàn chỉnh ở Task 16). Giá là chuỗi thập phân, thời điểm là epoch giây UTC.
 
-Chưa có route nào trả các mô hình này ở Task 15; Task 16 dùng chúng cho GET /instruments và nến theo khung giờ.
+`source` của danh mục là nguồn dự kiến của mã. Nguồn thực tế của một chuỗi nến nằm ở `CandleSeriesOut.source`.
 """
 
 from __future__ import annotations
@@ -18,7 +18,18 @@ class InstrumentOut(BaseModel):
     source: str
     quote_currency: str
     price_decimals: int
-    flagged: bool = False
+    sort_order: int
+    asset_id: int | None
+    is_live: bool
+    last: str | None
+    day_change_pct: str | None
+    flagged: bool
+
+
+class InstrumentListOut(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    items: list[InstrumentOut]
 
 
 class CandleOut(BaseModel):
@@ -31,3 +42,13 @@ class CandleOut(BaseModel):
     close: str
     volume: str
     source: str
+
+
+class CandleSeriesOut(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    instrument_id: int
+    symbol: str
+    interval: str
+    source: str | None  # None khi mã chưa có nến nào
+    bars: list[CandleOut]

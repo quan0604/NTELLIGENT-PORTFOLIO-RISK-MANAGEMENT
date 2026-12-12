@@ -2248,6 +2248,158 @@ paths:
         '422':
           $ref: '#/components/responses/MissingFxValidationError'
       x-v2: true
+  /api/v1/instruments:
+    get:
+      tags:
+      - instruments
+      operationId: listInstruments
+      summary: Danh mục mã của bàn biểu đồ
+      description: 'Sắp theo `sort_order`. `q` khớp không phân biệt hoa thường theo mã hoặc tên. `source` là nguồn dự kiến của mã; nguồn thực tế của từng chuỗi nến nằm ở `getInstrumentCandles`. `last` là giá đóng của nến 1 phút mới nhất; `day_change_pct` so với nến cách 24 giờ trước và trả `null` khi thiếu mốc. `is_live` là `false` cho đến khi có luồng trực tiếp. `flagged` chỉ phản ánh cờ của người gọi.'
+      x-status: implemented
+      x-task: V3
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: kind
+        in: query
+        required: false
+        description: Lọc theo loại mã.
+        schema:
+          type: string
+          enum:
+          - forex
+          - crypto
+          - commodity
+          - index
+          - stock
+          - etf
+      - name: q
+        in: query
+        required: false
+        description: Khớp một phần mã hoặc tên, không phân biệt hoa thường.
+        schema:
+          type: string
+          maxLength: 64
+      responses:
+        '200':
+          description: Danh mục, đã sắp xếp.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstrumentList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/v1/instruments/{instrument_id}/candles:
+    get:
+      tags:
+      - instruments
+      operationId: getInstrumentCandles
+      summary: Nến của một mã theo khung giờ
+      description: 'Nến tăng dần theo `open_time` (epoch giây UTC). Mỗi chuỗi chỉ dùng một nguồn: nguồn dự kiến của mã khi có nến ở khung gốc, rồi đến `simulated`. Không trộn nguồn và không lấp chỗ trống bằng nguồn khác. Mã chưa có nến trả `source: null` và `bars` rỗng. `limit` áp lên số nến sau khi gộp và lấy các nến gần nhất. Mã không tồn tại hoặc khóa sai định dạng trả `404`.'
+      x-status: implemented
+      x-task: V3
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: instrument_id
+        in: path
+        required: true
+        description: Khóa mã (`Instrument.id`).
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{0,17}$
+      - name: interval
+        in: query
+        required: true
+        description: Khung giờ. `5m`, `15m` gộp từ nến 1 phút; `4h` gộp từ nến 1 giờ.
+        schema:
+          type: string
+          enum:
+          - 1m
+          - 5m
+          - 15m
+          - 1h
+          - 4h
+          - 1d
+      - name: limit
+        in: query
+        required: false
+        description: Số nến tối đa sau khi gộp.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 1500
+          default: 500
+      responses:
+        '200':
+          description: Chuỗi nến.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstrumentCandleSeries'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/v1/instruments/{instrument_id}/flag:
+    put:
+      tags:
+      - instruments
+      operationId: setInstrumentFlag
+      summary: Đặt cờ yêu thích cho một mã
+      description: Chỉ ảnh hưởng cờ của người gọi. Đặt lại khi đã có cờ vẫn chỉ có một cờ và trả `204`. Yêu cầu ghi cần `X-CSRF-Token`.
+      x-status: implemented
+      x-task: V3
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: instrument_id
+        in: path
+        required: true
+        description: Khóa mã (`Instrument.id`). Sai định dạng trả `404`.
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{0,17}$
+      responses:
+        '204':
+          description: Đã đặt cờ.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+      - instruments
+      operationId: clearInstrumentFlag
+      summary: Bỏ cờ yêu thích của một mã
+      description: Chỉ ảnh hưởng cờ của người gọi. Bỏ cờ chưa đặt vẫn trả `204`. Yêu cầu ghi cần `X-CSRF-Token`.
+      x-status: implemented
+      x-task: V3
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: instrument_id
+        in: path
+        required: true
+        description: Khóa mã (`Instrument.id`). Sai định dạng trả `404`.
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{0,17}$
+      responses:
+        '204':
+          description: Đã bỏ cờ hoặc cờ vốn chưa có.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/v1/prices/status:
     get:
       tags:
@@ -5068,6 +5220,150 @@ components:
       - stock
       - etf
       - gold_etf
+    InstrumentItem:
+      type: object
+      required:
+      - id
+      - symbol
+      - name
+      - kind
+      - source
+      - quote_currency
+      - price_decimals
+      - sort_order
+      - asset_id
+      - is_live
+      - last
+      - day_change_pct
+      - flagged
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        symbol:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+          enum:
+          - forex
+          - crypto
+          - commodity
+          - index
+          - stock
+          - etf
+        source:
+          type: string
+          description: Nguồn dự kiến của mã. Nguồn thực tế của chuỗi nến nằm ở `InstrumentCandleSeries.source`.
+          enum:
+          - binance_spot
+          - binance_futures
+          - simulated
+        quote_currency:
+          type: string
+        price_decimals:
+          type: integer
+          minimum: 0
+          maximum: 8
+        sort_order:
+          type: integer
+        asset_id:
+          type: [integer, 'null']
+          description: Khóa tài sản (`Asset.id`) khi mã trùng một tài sản đã có; ngược lại `null`.
+        is_live:
+          type: boolean
+          description: Luôn `false` cho đến khi có luồng trực tiếp.
+        last:
+          type: [string, 'null']
+          pattern: ^-?\d+(\.\d+)?$
+          description: Giá đóng của nến 1 phút mới nhất; `null` khi chưa có nến.
+        day_change_pct:
+          type: [string, 'null']
+          pattern: ^-?\d+(\.\d+)?$
+          description: Phần trăm thay đổi so với nến cách 24 giờ trước; `null` khi thiếu mốc.
+        flagged:
+          type: boolean
+    InstrumentList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/InstrumentItem'
+    InstrumentBar:
+      type: object
+      required:
+      - open_time
+      - open
+      - high
+      - low
+      - close
+      - volume
+      - source
+      properties:
+        open_time:
+          type: integer
+          minimum: 0
+          description: Đầu ô, epoch giây UTC.
+        open:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+        high:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+        low:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+        close:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+        volume:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+        source:
+          type: string
+          enum:
+          - binance_spot
+          - binance_futures
+          - simulated
+    InstrumentCandleSeries:
+      type: object
+      required:
+      - instrument_id
+      - symbol
+      - interval
+      - source
+      - bars
+      properties:
+        instrument_id:
+          type: integer
+          minimum: 1
+        symbol:
+          type: string
+        interval:
+          type: string
+          enum:
+          - 1m
+          - 5m
+          - 15m
+          - 1h
+          - 4h
+          - 1d
+        source:
+          type: [string, 'null']
+          description: Nguồn thực tế của mọi nến trong chuỗi; `null` khi mã chưa có nến.
+          enum:
+          - binance_spot
+          - binance_futures
+          - simulated
+          - null
+        bars:
+          type: array
+          items:
+            $ref: '#/components/schemas/InstrumentBar'
     CandleBar:
       type: object
       required:

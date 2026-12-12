@@ -12,6 +12,7 @@ from app.api.v1 import (
     benchmarks,
     economic,
     imports,
+    instruments,
     market,
     markets,
     paper_groups,
@@ -41,6 +42,7 @@ api_router.include_router(economic.router)
 api_router.include_router(benchmarks.router)
 api_router.include_router(watchlists.router)
 api_router.include_router(imports.router)
+api_router.include_router(instruments.router)
 api_router.include_router(alerts.router)
 api_router.include_router(paper_groups.router)
 api_router.include_router(paper_orders.router)
