@@ -109,6 +109,25 @@ def test_sma_windows_20_50_200_are_accepted(user, msa):
         assert created.json()["window_days"] == window
 
 
+def test_price_change_unknown_asset_returns_404_before_window_check(user, db_session):
+    """Hồi quy: mã không tồn tại trả 404 not_found dù window_days sai, như trước Task 13 (kiểm phạm vi trước)."""
+    client, token = user
+    missing_id = 999999999
+    assert db_session.scalar(select(Asset.id).where(Asset.id == missing_id)) is None
+    response = create(client, token, kind="price_change", threshold="5", window_days=0, asset_id=str(missing_id))
+    assert response.status_code == 404, response.text
+    assert response.json()["error"]["code"] == "not_found"
+
+
+def test_price_change_known_asset_window_zero_is_rejected(user, msa):
+    """Đối chứng: mã tồn tại thì window_days 0 bị từ chối 422 với chi tiết window_days/out_of_range."""
+    client, token = user
+    response = create(client, token, kind="price_change", threshold="5", window_days=0, asset_id=msa)
+    assert response.status_code == 422, response.text
+    detail = response.json()["error"]["details"][0]
+    assert (detail["field"], detail["code"]) == ("window_days", "out_of_range")
+
+
 def test_rsi_threshold_range(user, msa):
     client, token = user
     assert create(client, token, kind="rsi_above", threshold="101", asset_id=msa).status_code == 422

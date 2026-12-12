@@ -192,10 +192,11 @@ def create_rule(
         raise _invalid("threshold", "out_of_range", "Ngưỡng tỷ trọng từ 0 đến 100.")
     if kind in RSI_KINDS and threshold > 100:
         raise _invalid("threshold", "out_of_range", "Mức RSI từ 0 đến 100.")
+    # Phạm vi (danh mục, mã) kiểm trước cửa sổ, như trước Task 13: mã không tồn tại thì 404, không phải 422.
+    portfolio_id, asset_id = _scope(db, user_id, kind, body.get("portfolio_id"), body.get("asset_id"))
     window_days = _clean_window(body.get("window_days"))
     if kind in SMA_KINDS and window_days not in SMA_WINDOWS:
         raise _invalid("window_days", "out_of_range", "Đường trung bình nhận 20, 50 hoặc 200 phiên.")
-    portfolio_id, asset_id = _scope(db, user_id, kind, body.get("portfolio_id"), body.get("asset_id"))
     row = AlertRule(
         user_id=user_id,
         portfolio_id=portfolio_id,
