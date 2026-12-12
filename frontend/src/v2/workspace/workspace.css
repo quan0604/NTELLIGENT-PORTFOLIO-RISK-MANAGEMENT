@@ -1,0 +1,178 @@
+/* Bàn biểu đồ (v3 Task 17). Màu và khoảng cách lấy từ token trong v2/tokens.css. */
+
+.ws-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ws-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.ws-symbol-form {
+  display: flex;
+  gap: 6px;
+}
+
+.ws-symbol-input {
+  width: 200px;
+  padding: 6px 10px;
+  border: var(--border-w, 1px) solid var(--line);
+  border-radius: var(--radius-sm, 4px);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.ws-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ws-button {
+  padding: 5px 10px;
+  border: var(--border-w, 1px) solid var(--line);
+  border-radius: var(--radius-sm, 4px);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ws-button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent-strong, var(--accent));
+  font-weight: 600;
+}
+
+.ws-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.ws-grid {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 360px;
+  gap: 12px;
+  align-items: start;
+  min-width: 0;
+}
+
+.ws-toolbar {
+  min-height: 1px;
+}
+
+.ws-center {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ws-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.ws-name {
+  color: var(--muted, inherit);
+}
+
+.ws-chart-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ws-last {
+  font-family: var(--font-mono, monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: var(--fs-xs, 12px);
+  background: var(--surface);
+  border: var(--border-w, 1px) solid var(--line);
+}
+
+.ws-badge-sim {
+  background: var(--sim-bg);
+  color: var(--sim-text);
+  border-color: transparent;
+}
+
+.ws-source-note {
+  font-size: var(--fs-xs, 12px);
+  color: var(--muted, inherit);
+}
+
+.ws-chart {
+  height: calc(100vh - 210px);
+  min-height: 360px;
+  width: 100%;
+  min-width: 0;
+}
+
+.ws-state {
+  margin: 0;
+  padding: 48px 0;
+  text-align: center;
+  color: var(--muted, inherit);
+}
+
+.ws-state-error {
+  color: var(--err-text);
+}
+
+.ws-right {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ws-panel {
+  border: var(--border-w, 1px) solid var(--line);
+  border-radius: var(--radius, 6px);
+  background: var(--surface);
+  padding: 12px;
+}
+
+.ws-panel-title {
+  margin: 0 0 8px;
+  font-size: var(--fs-md, 14px);
+}
+
+.ws-panel-empty {
+  margin: 0;
+  color: var(--muted, inherit);
+}
+
+@media (max-width: 899px) {
+  .ws-grid {
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+
+  .ws-right {
+    grid-column: 1 / -1;
+  }
+
+  .ws-chart {
+    height: 360px;
+  }
+}

@@ -82,6 +82,7 @@ describe("khung v2 (L1)", () => {
       "Rủi ro",
       "Nhập sao kê",
       "Thị trường",
+      "Bàn biểu đồ",
       "Danh sách theo dõi",
       "Bộ lọc mã",
       "So sánh chỉ số",
@@ -92,7 +93,7 @@ describe("khung v2 (L1)", () => {
       "Hồ sơ rủi ro",
       "Quản trị",
     ]);
-    expect(NAV_ITEMS.map((item) => item.slice)).toEqual(["L3", "L4", "L5", "B2", "V3", "B2", "B2", "B2", "B3", "B3", "B3", "B4", "L5", "L6"]);
+    expect(NAV_ITEMS.map((item) => item.slice)).toEqual(["L3", "L4", "L5", "B2", "V3", "V3", "B2", "B2", "B2", "B3", "B3", "B3", "B4", "L5", "L6"]);
   });
 
   it("hash rỗng mở Danh mục, không mở trang khung mẫu (L4)", () => {
@@ -150,6 +151,9 @@ describe("chọn trang theo hash", () => {
     expect(pageFromHash("#/ma")).toBe("ma");
     expect(pageFromHash("#/ma?a=3&tab=tong-quan")).toBe("ma");
     expect(NAV_ITEMS.find((item) => item.id === "ma")).toMatchObject({ label: "Thị trường", slice: "V3" });
+    expect(NAV_ITEMS.find((item) => item.id === "bieu-do")).toMatchObject({ label: "Bàn biểu đồ", slice: "V3" });
+    expect(pageFromHash("#/bieu-do?s=XAUUSD&i=5m")).toBe("bieu-do");
+    expect(IMPLEMENTED_PAGE_IDS).toContain("bieu-do");
   });
 
   it("trang Thị trường đã triển khai nên không rơi vào trang chờ", () => {

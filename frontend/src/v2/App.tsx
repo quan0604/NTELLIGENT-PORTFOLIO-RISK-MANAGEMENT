@@ -21,6 +21,7 @@ import { BenchmarkPage } from "./pages/BenchmarkPage";
 import { PaperGroupsPage, type PaperGroup } from "./pages/PaperGroupsPage";
 import { PaperOrdersPage } from "./pages/PaperOrdersPage";
 import { AlertsPage } from "./pages/AlertsPage";
+import { WorkspacePage } from "./workspace/WorkspacePage";
 import { MarketPage } from "./market/MarketPage";
 import { marketHash, parseMarketHash } from "./market/market-model";
 import { usePortfolioList, type PortfolioListState } from "./portfolio/hooks";
@@ -50,6 +51,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { id: "rui-ro", label: "Rủi ro", icon: "risk", slice: "L5" },
   { id: "nhap-sao-ke", label: "Nhập sao kê", icon: "import", slice: "B2" },
   { id: "ma", label: "Thị trường", icon: "market", slice: "V3" },
+  { id: "bieu-do", label: "Bàn biểu đồ", icon: "market", slice: "V3" },
   { id: "theo-doi", label: "Danh sách theo dõi", icon: "watchlist", slice: "B2" },
   { id: "bo-loc", label: "Bộ lọc mã", icon: "filter", slice: "B2" },
   { id: "so-sanh-chi-so", label: "So sánh chỉ số", icon: "benchmark", slice: "B2" },
@@ -80,6 +82,7 @@ export const IMPLEMENTED_PAGE_IDS: readonly string[] = [
   "rui-ro",
   "nhap-sao-ke",
   "ma",
+  "bieu-do",
   "theo-doi",
   "bo-loc",
   "so-sanh-chi-so",
@@ -452,6 +455,7 @@ export function SignedInShell({ session }: { session: SessionContextValue }) {
             />
           ) : null}
           {!adminRoute && current?.id === "ma" ? <MarketPage key={userId} hash={hash} portfolioId={selectedId} csrfToken={csrfToken} /> : null}
+          {!adminRoute && current?.id === "bieu-do" ? <WorkspacePage hash={hash} /> : null}
           {!adminRoute && current?.id === "theo-doi" ? <WatchlistPage csrfToken={csrfToken} /> : null}
           {!adminRoute && current?.id === "bo-loc" ? <ScreenerPage /> : null}
           {!adminRoute && current?.id === "nhom-giay" ? <PaperGroupsPage key={userId} csrfToken={csrfToken} group={currentGroup} onGroup={(group) => setPaperGroup({ owner: userId, group })} /> : null}
