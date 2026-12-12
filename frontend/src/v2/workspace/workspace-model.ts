@@ -1,4 +1,4 @@
-import type { WsInterval } from "../../api/workspace";
+import type { InstrumentRow, WsInterval } from "../../api/workspace";
 
 export const WORKSPACE_PAGE_ID = "bieu-do";
 /** Khung khi hash thiếu hoặc không hợp lệ. */
@@ -55,6 +55,88 @@ export function workspaceHash(symbol: string | null, interval: WsInterval): stri
 /** Số chữ số thập phân hiển thị của giá, theo cấu hình của mã. */
 export function priceDigitsOf(instrument: { price_decimals: number }): number {
   return instrument.price_decimals;
+}
+
+export type WatchTab = "all" | "gainers" | "losers";
+
+export interface InstrumentGroup {
+  key: string;
+  label: string;
+  rows: InstrumentRow[];
+}
+
+/** Thứ tự nhóm gốc theo loại mã. Nhóm Yêu thích đứng trước nhóm này khi có mã gắn cờ. */
+const KIND_GROUPS: readonly { kind: string; label: string }[] = [
+  { kind: "crypto", label: "Crypto" },
+  { kind: "commodity", label: "Hàng hóa" },
+  { kind: "forex", label: "Forex" },
+  { kind: "index", label: "Chỉ số" },
+  { kind: "stock", label: "Cổ phiếu" },
+  { kind: "etf", label: "ETF" },
+];
+
+function bySortOrder(a: InstrumentRow, b: InstrumentRow): number {
+  return a.sort_order - b.sort_order;
+}
+
+/** Biến phần trăm trong ngày thành số. Null hoặc không đọc được thì trả null. */
+function changeOf(row: InstrumentRow): number | null {
+  if (row.day_change_pct === null) return null;
+  const value = Number(row.day_change_pct);
+  return Number.isFinite(value) ? value : null;
+}
+
+/**
+ * Nhóm danh mục cho cột Watchlist. Mã gắn cờ xuất hiện ở nhóm Yêu thích (đứng đầu) và vẫn ở nhóm gốc.
+ * Trong mỗi nhóm giữ thứ tự sort_order. Nhóm không có mã thì bỏ.
+ */
+export function groupInstruments(rows: readonly InstrumentRow[]): InstrumentGroup[] {
+  const sorted = [...rows].sort(bySortOrder);
+  const groups: InstrumentGroup[] = [];
+  const flagged = sorted.filter((row) => row.flagged);
+  if (flagged.length > 0) groups.push({ key: "favorite", label: "Yêu thích", rows: flagged });
+  for (const group of KIND_GROUPS) {
+    const members = sorted.filter((row) => row.kind === group.kind);
+    if (members.length > 0) groups.push({ key: group.kind, label: group.label, rows: members });
+  }
+  const known = new Set<string>(KIND_GROUPS.map((group) => group.kind));
+  const others = sorted.filter((row) => !known.has(row.kind));
+  if (others.length > 0) groups.push({ key: "other", label: "Khác", rows: others });
+  return groups;
+}
+
+/**
+ * Lọc theo tab. Tăng: phần trăm > 0, sắp giảm dần. Giảm: < 0, sắp tăng dần.
+ * Mã có phần trăm null hoặc bằng 0 bị bỏ khỏi hai tab này. Tất cả giữ thứ tự sort_order.
+ */
+export function filterByTab(rows: readonly InstrumentRow[], tab: WatchTab): InstrumentRow[] {
+  if (tab === "all") return [...rows].sort(bySortOrder);
+  const moved = rows.flatMap((row) => {
+    const change = changeOf(row);
+    if (change === null || change === 0) return [];
+    if (tab === "gainers" && change > 0) return [{ row, change }];
+    if (tab === "losers" && change < 0) return [{ row, change }];
+    return [];
+  });
+  moved.sort((a, b) => (tab === "gainers" ? b.change - a.change : a.change - b.change));
+  return moved.map((item) => item.row);
+}
+
+/**
+ * Tìm theo mã hoặc tên (không phân biệt hoa thường, không bỏ dấu), lọc theo loại. `kind = "all"` là mọi loại.
+ * Chuỗi tìm rỗng thì trả mọi mã của loại đó. Kết quả giữ thứ tự sort_order.
+ */
+export function searchRows(rows: readonly InstrumentRow[], query: string, kind: string | "all"): InstrumentRow[] {
+  const needle = query.trim().toLowerCase();
+  return [...rows]
+    .sort(bySortOrder)
+    .filter((row) => kind === "all" || row.kind === kind)
+    .filter((row) => needle === "" || row.symbol.toLowerCase().includes(needle) || row.name.toLowerCase().includes(needle));
+}
+
+/** Bản sao danh mục với cờ của đúng một mã đổi. Mảng gốc không bị sửa. */
+export function setFlagInRows(rows: readonly InstrumentRow[], id: number, on: boolean): InstrumentRow[] {
+  return rows.map((row) => (row.id === id ? { ...row, flagged: on } : row));
 }
 
 function dayOfYearUtc(now: Date): number {

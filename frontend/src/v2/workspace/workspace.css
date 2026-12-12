@@ -14,19 +14,26 @@
   gap: 12px;
 }
 
-.ws-symbol-form {
-  display: flex;
-  gap: 6px;
+.ws-symbol-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 160px;
+  justify-content: space-between;
 }
 
-.ws-symbol-input {
-  width: 200px;
-  padding: 6px 10px;
+.ws-kbd {
+  padding: 1px 6px;
   border: var(--border-w, 1px) solid var(--line);
   border-radius: var(--radius-sm, 4px);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
+  font-family: var(--font-mono, monospace);
+  font-size: var(--fs-xs, 12px);
+  color: var(--muted, inherit);
+}
+
+.ws-button-small {
+  padding: 3px 8px;
+  font-size: var(--fs-xs, 12px);
 }
 
 .ws-group {
@@ -175,4 +182,174 @@
   .ws-chart {
     height: 360px;
   }
+}
+
+/* Danh sách theo dõi và hộp tìm mã (Task 18). */
+
+.ws-panel-scroll {
+  max-height: 320px;
+  overflow-y: auto;
+  min-width: 0;
+}
+
+.ws-group-block + .ws-group-block {
+  margin-top: 8px;
+}
+
+.ws-group-title {
+  margin: 0 0 4px;
+  font-size: var(--fs-xs, 12px);
+  font-weight: 600;
+  color: var(--muted, inherit);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.ws-watch-list,
+.ws-search-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ws-watch-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ws-watch-pick {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--radius-sm, 4px);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ws-watch-pick[aria-current="true"] {
+  background: var(--surface-2, rgba(127, 127, 127, 0.12));
+}
+
+.ws-watch-symbol {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ws-watch-last,
+.ws-watch-change {
+  font-family: var(--font-mono, monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-up {
+  color: var(--up);
+}
+
+.ws-down {
+  color: var(--down);
+}
+
+.ws-flag {
+  border: 0;
+  background: transparent;
+  color: var(--muted, inherit);
+  font-size: 16px;
+  line-height: 1;
+  padding: 4px 6px;
+  cursor: pointer;
+}
+
+.ws-flag.is-on {
+  color: var(--err-text);
+}
+
+.ws-flag:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ws-notice {
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm, 4px);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-size: var(--fs-xs, 12px);
+}
+
+.ws-search-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 12vh;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.ws-search {
+  width: min(520px, calc(100vw - 32px));
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: var(--border-w, 1px) solid var(--line);
+  border-radius: var(--radius, 6px);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.ws-search-input {
+  width: 100%;
+  padding: 8px 10px;
+  border: var(--border-w, 1px) solid var(--line);
+  border-radius: var(--radius-sm, 4px);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  box-sizing: border-box;
+}
+
+.ws-search-list {
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.ws-search-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ws-search-option {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm, 4px);
+  cursor: pointer;
+}
+
+.ws-search-option.is-active {
+  background: var(--surface-2, rgba(127, 127, 127, 0.12));
+}
+
+.ws-search-name {
+  color: var(--muted, inherit);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

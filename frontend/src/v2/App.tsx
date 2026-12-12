@@ -455,7 +455,9 @@ export function SignedInShell({ session }: { session: SessionContextValue }) {
             />
           ) : null}
           {!adminRoute && current?.id === "ma" ? <MarketPage key={userId} hash={hash} portfolioId={selectedId} csrfToken={csrfToken} /> : null}
-          {!adminRoute && current?.id === "bieu-do" ? <WorkspacePage hash={hash} /> : null}
+          {!adminRoute && current?.id === "bieu-do" ? (
+            <WorkspacePage key={userId ?? "anonymous"} hash={hash} csrfToken={csrfToken} portfolioId={selectedId} />
+          ) : null}
           {!adminRoute && current?.id === "theo-doi" ? <WatchlistPage csrfToken={csrfToken} /> : null}
           {!adminRoute && current?.id === "bo-loc" ? <ScreenerPage /> : null}
           {!adminRoute && current?.id === "nhom-giay" ? <PaperGroupsPage key={userId} csrfToken={csrfToken} group={currentGroup} onGroup={(group) => setPaperGroup({ owner: userId, group })} /> : null}

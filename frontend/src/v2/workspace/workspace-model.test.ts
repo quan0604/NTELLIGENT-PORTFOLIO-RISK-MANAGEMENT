@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { INTERVAL_OPTIONS, RANGE_PRESETS, parseWorkspaceHash, priceDigitsOf, workspaceHash } from "./workspace-model";
+import type { InstrumentRow } from "../../api/workspace";
+import {
+  INTERVAL_OPTIONS,
+  RANGE_PRESETS,
+  filterByTab,
+  groupInstruments,
+  parseWorkspaceHash,
+  priceDigitsOf,
+  searchRows,
+  setFlagInRows,
+  workspaceHash,
+} from "./workspace-model";
 
 describe("hash và khung của Bàn biểu đồ", () => {
   it("đọc mã và khung từ hash", () => {
@@ -41,5 +52,77 @@ describe("hash và khung của Bàn biểu đồ", () => {
   it("priceDigitsOf lấy số chữ số thập phân của mã", () => {
     expect(priceDigitsOf({ price_decimals: 4 })).toBe(4);
     expect(priceDigitsOf({ price_decimals: 2 })).toBe(2);
+  });
+});
+
+function row(over: Partial<InstrumentRow> & Pick<InstrumentRow, "id" | "symbol" | "kind">): InstrumentRow {
+  return {
+    name: over.symbol,
+    source: "simulated",
+    quote_currency: "USD",
+    price_decimals: 2,
+    sort_order: 0,
+    asset_id: null,
+    is_live: false,
+    last: null,
+    day_change_pct: null,
+    flagged: false,
+    ...over,
+  };
+}
+
+const CATALOG: InstrumentRow[] = [
+  row({ id: 1, symbol: "BTCUSDT", name: "Bitcoin / Tether", kind: "crypto", sort_order: 1, day_change_pct: "2.50", flagged: true }),
+  row({ id: 2, symbol: "ETHUSDT", name: "Ethereum / Tether", kind: "crypto", sort_order: 2, day_change_pct: "-3.00" }),
+  row({ id: 5, symbol: "XAUUSD", name: "Vàng / Mỹ kim", kind: "commodity", sort_order: 5, day_change_pct: "-0.40" }),
+  row({ id: 6, symbol: "EURUSD", name: "Euro / Mỹ kim", kind: "forex", sort_order: 6, day_change_pct: "0.00" }),
+  row({ id: 10, symbol: "SPX", name: "S&P 500", kind: "index", sort_order: 10, day_change_pct: "-1.10" }),
+  row({ id: 13, symbol: "NVDA", name: "NVIDIA", kind: "stock", sort_order: 13, day_change_pct: "1.20" }),
+  row({ id: 16, symbol: "SPY", name: "SPDR S&P 500 ETF", kind: "etf", sort_order: 16, day_change_pct: null }),
+];
+
+describe("danh mục mã: nhóm, tab và tìm kiếm", () => {
+  it("nhóm Yêu thích đứng đầu và mã gắn cờ vẫn nằm trong nhóm gốc", () => {
+    const groups = groupInstruments(CATALOG);
+    expect(groups.map((group) => group.label)).toEqual(["Yêu thích", "Crypto", "Hàng hóa", "Forex", "Chỉ số", "Cổ phiếu", "ETF"]);
+    expect(groups[0].rows.map((item) => item.symbol)).toEqual(["BTCUSDT"]);
+    expect(groups[1].rows.map((item) => item.symbol)).toEqual(["BTCUSDT", "ETHUSDT"]);
+  });
+
+  it("không có mã gắn cờ thì không có nhóm Yêu thích", () => {
+    const none = CATALOG.map((item) => ({ ...item, flagged: false }));
+    expect(groupInstruments(none)[0].label).toBe("Crypto");
+  });
+
+  it("tab Tăng chỉ có mã tăng, sắp từ cao xuống thấp", () => {
+    expect(filterByTab(CATALOG, "gainers").map((item) => item.symbol)).toEqual(["BTCUSDT", "NVDA"]);
+  });
+
+  it("tab Giảm chỉ có mã giảm, sắp từ thấp lên cao; mã 0 và null bị bỏ", () => {
+    expect(filterByTab(CATALOG, "losers").map((item) => item.symbol)).toEqual(["ETHUSDT", "SPX", "XAUUSD"]);
+  });
+
+  it("tab Tất cả giữ thứ tự sort_order", () => {
+    expect(filterByTab(CATALOG, "all").map((item) => item.symbol)).toEqual([
+      "BTCUSDT", "ETHUSDT", "XAUUSD", "EURUSD", "SPX", "NVDA", "SPY",
+    ]);
+  });
+
+  it("tìm 'bít' không khớp; 'btc' khớp BTCUSDT; 'nvidia' khớp NVDA theo tên", () => {
+    expect(searchRows(CATALOG, "bít", "all")).toEqual([]);
+    expect(searchRows(CATALOG, "btc", "all").map((item) => item.symbol)).toEqual(["BTCUSDT"]);
+    expect(searchRows(CATALOG, "nvidia", "all").map((item) => item.symbol)).toEqual(["NVDA"]);
+  });
+
+  it("lọc theo loại khi tìm kiếm", () => {
+    expect(searchRows(CATALOG, "", "crypto").map((item) => item.symbol)).toEqual(["BTCUSDT", "ETHUSDT"]);
+    expect(searchRows(CATALOG, "", "forex").map((item) => item.symbol)).toEqual(["EURUSD"]);
+  });
+
+  it("setFlagInRows đổi cờ đúng mã và không sửa mảng gốc", () => {
+    const updated = setFlagInRows(CATALOG, 5, true);
+    expect(updated.find((item) => item.id === 5)?.flagged).toBe(true);
+    expect(updated.find((item) => item.id === 1)?.flagged).toBe(true);
+    expect(CATALOG.find((item) => item.id === 5)?.flagged).toBe(false);
   });
 });

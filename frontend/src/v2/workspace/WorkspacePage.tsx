@@ -1,25 +1,41 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { messageWithRequestId } from "../../api/client";
 import {
   getInstrumentCandles,
   listInstruments,
+  setFlag,
   type CandleSeries,
   type InstrumentRow,
 } from "../../api/workspace";
 import { LiveChart, type ChartKind } from "./LiveChart";
+import { SymbolSearch } from "./SymbolSearch";
+import { WatchlistPanel } from "./WatchlistPanel";
 import {
   DEFAULT_CANDLE_LIMIT,
   INTERVAL_OPTIONS,
   parseWorkspaceHash,
   priceDigitsOf,
+  setFlagInRows,
   workspaceHash,
 } from "./workspace-model";
 import "./workspace.css";
 
 const SIMULATED = "simulated";
 
-/** Bàn biểu đồ: thanh trên, biểu đồ nến ở giữa, ba khung trống bên phải (Task 18–19 điền nội dung). */
-export function WorkspacePage({ hash }: { hash: string }) {
+/**
+ * Bàn biểu đồ: thanh trên (mã, khung giờ, loại biểu đồ), biểu đồ nến ở giữa, cột phải gồm
+ * danh sách theo dõi và hai khung trống (Task 19 điền nội dung).
+ * `csrfToken` và `portfolioId` lấy từ phiên hiện có. Thiếu CSRF thì thao tác ghi cờ bị chặn.
+ */
+export function WorkspacePage({
+  hash,
+  csrfToken = null,
+  portfolioId = null,
+}: {
+  hash: string;
+  csrfToken?: string | null;
+  portfolioId?: string | null;
+}) {
   const { symbol: requested, interval } = parseWorkspaceHash(hash);
   const [instruments, setInstruments] = useState<InstrumentRow[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
@@ -27,7 +43,10 @@ export function WorkspacePage({ hash }: { hash: string }) {
   const [seriesError, setSeriesError] = useState<string | null>(null);
   const [loadingSeries, setLoadingSeries] = useState(false);
   const [kind, setKind] = useState<ChartKind>("candle");
-  const [draft, setDraft] = useState(requested ?? "");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [flagNotice, setFlagNotice] = useState<string | null>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const flagSequence = useRef(new Map<number, number>());
 
   useEffect(() => {
     const controller = new AbortController();
@@ -68,33 +87,74 @@ export function WorkspacePage({ hash }: { hash: string }) {
     return () => controller.abort();
   }, [instrumentId, interval]);
 
-  function openSymbol(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const next = draft.trim().toUpperCase();
-    if (next !== "") window.location.hash = workspaceHash(next, interval);
+  // Ctrl+K (hoặc Cmd+K) mở hộp tìm mã. Khi đang mở thì phím này không làm gì thêm.
+  useEffect(() => {
+    if (searchOpen) return;
+    function onKey(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        openSearch();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [searchOpen]);
+
+  function openSearch() {
+    const active = document.activeElement;
+    returnFocusRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
+    setSearchOpen(true);
   }
+
+  function closeSearch() {
+    setSearchOpen(false);
+    returnFocusRef.current?.focus();
+    returnFocusRef.current = null;
+  }
+
+  function pickSymbol(row: InstrumentRow) {
+    window.location.hash = workspaceHash(row.symbol, interval);
+    closeSearch();
+  }
+
+  /**
+   * Đổi cờ: cập nhật ngay, lỗi thì hoàn lại. Mỗi mã có số thứ tự yêu cầu; chỉ yêu cầu mới nhất mới được hoàn,
+   * để phản hồi cũ của lần bấm trước không đảo kết quả của lần bấm sau.
+   */
+  function toggleFlag(row: InstrumentRow) {
+    if (csrfToken === null) {
+      setFlagNotice("Chưa có phiên làm việc, chưa đổi được cờ. Tải lại trang rồi thử lại.");
+      return;
+    }
+    const next = !row.flagged;
+    const sequence = (flagSequence.current.get(row.id) ?? 0) + 1;
+    flagSequence.current.set(row.id, sequence);
+    setFlagNotice(null);
+    setInstruments((previous) => (previous === null ? previous : setFlagInRows(previous, row.id, next)));
+    setFlag(String(row.id), next, csrfToken).catch(() => {
+      if (flagSequence.current.get(row.id) === sequence) {
+        setInstruments((previous) => (previous === null ? previous : setFlagInRows(previous, row.id, !next)));
+      }
+      setFlagNotice(`Không đổi được cờ ${row.symbol}. Kiểm tra kết nối rồi thử lại.`);
+    });
+  }
+
+  const flagsEnabled = csrfToken !== null;
+  const rows = instruments ?? [];
 
   return (
     <div className="ws-page">
       <div className="ws-topbar">
-        <form className="ws-symbol-form" role="search" onSubmit={openSymbol}>
-          <label className="ws-visually-hidden" htmlFor="ws-symbol">Mã</label>
-          <input
-            id="ws-symbol"
-            className="ws-symbol-input"
-            list="ws-symbol-options"
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            placeholder="Mã, ví dụ BTCUSDT"
-            autoComplete="off"
-          />
-          <datalist id="ws-symbol-options">
-            {(instruments ?? []).map((row) => (
-              <option key={row.id} value={row.symbol}>{row.name}</option>
-            ))}
-          </datalist>
-          <button type="submit" className="ws-button">Mở</button>
-        </form>
+        <button
+          type="button"
+          className="ws-button ws-symbol-trigger"
+          aria-haspopup="dialog"
+          aria-expanded={searchOpen}
+          onClick={openSearch}
+        >
+          <span className="ws-symbol">{instrument?.symbol ?? requested ?? "Chọn mã"}</span>
+          <kbd className="ws-kbd">Ctrl K</kbd>
+        </button>
 
         <div className="ws-group" role="group" aria-label="Khung giờ">
           {INTERVAL_OPTIONS.map((option) => (
@@ -136,11 +196,28 @@ export function WorkspacePage({ hash }: { hash: string }) {
         </section>
 
         <aside className="ws-right" aria-label="Thông tin bổ sung">
-          <Panel title="Danh sách theo dõi" />
+          <WatchlistPanel
+            rows={instruments}
+            error={listError}
+            activeId={instrument?.id ?? null}
+            flagsEnabled={flagsEnabled}
+            notice={flagNotice}
+            onPick={pickSymbol}
+            onToggleFlag={toggleFlag}
+          />
           <Panel title="Cảnh báo" />
           <Panel title="Lịch kinh tế" />
         </aside>
       </div>
+
+      <SymbolSearch
+        open={searchOpen}
+        rows={rows}
+        flagsEnabled={flagsEnabled}
+        onPick={pickSymbol}
+        onToggleFlag={toggleFlag}
+        onClose={closeSearch}
+      />
     </div>
   );
 }
