@@ -56,6 +56,9 @@ def test_access_log_filter_strips_only_callback_query():
     callback = record('/api/v1/auth/google/callback?code=fake-code&state=fake-state')
     assert filt.filter(callback)
     assert callback.args[2] == '/api/v1/auth/google/callback'
+    trailing = record('/api/v1/auth/google/callback/?code=slash-code&state=slash-state')
+    assert filt.filter(trailing)
+    assert trailing.args[2] == '/api/v1/auth/google/callback/'
     other = record('/api/v1/health?probe=ok')
     assert filt.filter(other)
     assert other.args[2] == '/api/v1/health?probe=ok'

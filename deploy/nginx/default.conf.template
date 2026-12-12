@@ -21,7 +21,12 @@ server {
     location = /api/v1/auth/google/callback {
         access_log off;
         error_log /dev/null crit;
-        return 301 https://$host:${EDGE_HTTPS_PORT}$request_uri;
+        return 404;
+    }
+    location = /api/v1/auth/google/callback/ {
+        access_log off;
+        error_log /dev/null crit;
+        return 404;
     }
     location / {
         return 301 https://$host:${EDGE_HTTPS_PORT}$request_uri;
@@ -152,7 +157,12 @@ server {
         add_header X-Accel-Buffering no always;
     }
 
-    # OAuth callback query contains authorization code and state; do not write access log for this one route.
+    # Query OAuth không được ghi log; đường có dấu / cuối bị từ chối tại biên.
+    location = /api/v1/auth/google/callback/ {
+        access_log off;
+        error_log /dev/null crit;
+        return 404;
+    }
     location = /api/v1/auth/google/callback {
         access_log off;
         error_log /dev/null crit;

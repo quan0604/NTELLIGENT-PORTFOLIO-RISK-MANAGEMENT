@@ -6,6 +6,18 @@ from tests.test_migration_0006_v1_data_pg import schema_engine, _migrate, _downg
 pytestmark = pytest.mark.postgres
 
 
+def test_trailing_slash_callback_is_rejected_without_redirect(new_client, monkeypatch, db_session):
+    from app.services import google_oauth
+    client = new_client(google_client_id='client', google_client_secret='secret')
+    called = []
+    monkeypatch.setattr(google_oauth, 'exchange_code', lambda *args: called.append(True))
+    response = client.get('/api/v1/auth/google/callback/', params={'code': 'fake-code', 'state': 'fake-state'}, follow_redirects=False)
+    assert response.status_code == 404
+    assert 'location' not in response.headers
+    assert not called
+    assert db_session.execute(text('SELECT count(*) FROM sessions')).scalar_one() == 0
+
+
 def test_google_migration_preserves_existing_user(schema_engine):
     _migrate(schema_engine, '0016_price_alerts')
     seed = _seed_v1(schema_engine)
@@ -33,7 +45,9 @@ def test_callback_new_and_existing_sub(new_client, monkeypatch, db_session):
         query = parse_qs(urlsplit(start.headers['location']).query)
         nonce[0] = query['nonce'][0]
         return client.get('/api/v1/auth/google/callback', params={'state':query['state'][0], 'code':'fake'}, follow_redirects=False)
-    assert run().status_code == 302
+    response = run()
+    assert response.status_code == 302
+    assert response.headers['location'] == '/v2/#/bieu-do'
     assert client.get('/api/v1/auth/me').status_code == 200
     assert run().status_code == 302
     assert db_session.execute(text("SELECT count(*) FROM users WHERE google_sub='sub-1'")).scalar_one() == 1

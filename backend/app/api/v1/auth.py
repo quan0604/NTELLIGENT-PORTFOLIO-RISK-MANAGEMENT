@@ -141,6 +141,12 @@ def google_start(settings: AppSettings, now: Now):
     return response
 
 
+@router.get('/google/callback/', include_in_schema=False)
+def reject_google_callback_slash():
+    from app.core.errors import ApiError
+    raise ApiError(404, 'not_found', 'Không tìm thấy.')
+
+
 @router.get('/google/callback')
 def google_callback(request: Request, db: DbSession, settings: AppSettings, now: Now):
     import hmac

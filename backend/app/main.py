@@ -19,7 +19,7 @@ class GoogleCallbackAccessFilter(logging.Filter):
         args = record.args
         if isinstance(args, tuple) and len(args) == 5 and isinstance(args[2], str):
             path = args[2].partition('?')[0]
-            if path == '/api/v1/auth/google/callback':
+            if path in ('/api/v1/auth/google/callback', '/api/v1/auth/google/callback/'):
                 record.args = (args[0], args[1], path, args[3], args[4])
         return True
 
