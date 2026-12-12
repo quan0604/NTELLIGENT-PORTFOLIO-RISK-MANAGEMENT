@@ -48,6 +48,22 @@ def _location_block(conf: str, marker: str) -> str:
     raise AssertionError(f"Không tìm thấy khối đóng cho {marker}")
 
 
+def _server_for_listen(conf: str, listen: str) -> str:
+    blocks = [
+        _location_block(conf[match.start():], "server {")
+        for match in re.finditer(r"(?m)^server\s*\{", conf)
+    ]
+    matching = [block for block in blocks if re.search(rf"(?m)^\s*{re.escape(listen)}\s*$", block)]
+    assert len(matching) == 1, f"Cần đúng một server có {listen}"
+    return matching[0]
+
+
+def _assert_forwarded_for(block: str) -> None:
+    assert re.search(r"(?m)^\s*proxy_pass\s+\S+;", block)
+    assert "proxy_set_header X-Forwarded-For $remote_addr;" in block
+    assert "proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;" not in block
+
+
 def test_only_edge_publishes_host_ports_and_only_on_loopback() -> None:
     services = _compose()["services"]
     published = {name: svc.get("ports", []) for name, svc in services.items() if svc.get("ports")}
@@ -224,11 +240,47 @@ def test_nginx_429_uses_application_error_shape_and_retry_after() -> None:
 
 def test_nginx_forwards_remote_addr_as_x_forwarded_for() -> None:
     # (mục 3) Nginx ghi đè X-Forwarded-For bằng $remote_addr, không nối thêm giá trị người gửi tự khai.
+    https = _server_for_listen(_nginx_template(), "listen 443 ssl;")
+    for marker in ("location /api/", "location = /api/v1/auth/login", IMPORT_LOCATION,
+                   "location / {", "location = /api/v1/auth/google/callback {"):
+        _assert_forwarded_for(_location_block(https, marker))
+
+
+@pytest.mark.parametrize("mutation", ["missing", "append", "both", "no_proxy"])
+def test_forwarded_for_check_rejects_bad_proxy_configuration(mutation: str) -> None:
+    https = _server_for_listen(_nginx_template(), "listen 443 ssl;")
+    block = _location_block(https, "location / {")
+    good = "proxy_set_header X-Forwarded-For $remote_addr;"
+    bad = "proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;"
+    if mutation == "missing":
+        block = block.replace(good, "")
+    elif mutation == "append":
+        block = block.replace(good, bad)
+    elif mutation == "both":
+        block = block.replace(good, good + "\n" + bad)
+    else:
+        block = block.replace("proxy_pass ", "disabled_proxy_pass ")
+    with pytest.raises(AssertionError):
+        _assert_forwarded_for(block)
+
+
+def test_nginx_google_callback_locations_on_http_and_https() -> None:
     conf = _nginx_template()
-    for marker in ("location /api/", "location = /api/v1/auth/login", IMPORT_LOCATION, "location / {"):
-        block = _location_block(conf, marker)
-        assert "proxy_set_header X-Forwarded-For $remote_addr;" in block
-        assert "proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;" not in block
+    http = _server_for_listen(conf, "listen 80;")
+    https = _server_for_listen(conf, "listen 443 ssl;")
+    normal = _location_block(http, "location / {")
+    assert "return 301 https://$host:${EDGE_HTTPS_PORT}$request_uri;" in normal
+    for server in (http, https):
+        for path in ("/api/v1/auth/google/callback", "/api/v1/auth/google/callback/"):
+            block = _location_block(server, f"location = {path} {{")
+            assert "access_log off;" in block
+            assert "error_log /dev/null crit;" in block
+            if server == http or path.endswith("/"):
+                assert "return 404;" in block
+                assert "$request_uri" not in block
+                assert "proxy_pass " not in block
+            else:
+                assert "proxy_pass http://$api_upstream;" in block
 
 
 def test_nginx_sends_no_hsts_by_default_and_has_a_switch() -> None:
