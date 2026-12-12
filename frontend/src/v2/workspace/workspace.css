@@ -384,3 +384,67 @@
   font-family: var(--font-mono, monospace);
   font-variant-numeric: tabular-nums;
 }
+
+/* Huy hiệu trạng thái của mã đang xem (StatusBadge). Màu lấy từ token chung của giao diện v2. */
+.ws-status-live {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+  border-color: transparent;
+}
+
+.ws-status-stale,
+.ws-status-reconnecting {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  border-color: transparent;
+}
+
+.ws-status-down {
+  background: color-mix(in srgb, var(--down) 18%, transparent);
+  color: var(--down);
+  border-color: transparent;
+}
+
+.ws-status-simulated {
+  background: var(--surface);
+  color: var(--muted, inherit);
+  border-style: dashed;
+}
+
+/* Giá trong watchlist nháy đúng một lần theo chiều giá, rồi nền trở về trong suốt. */
+.ws-flash {
+  border-radius: 4px;
+}
+
+.ws-flash-up {
+  animation: ws-flash-up 900ms ease-out;
+}
+
+.ws-flash-down {
+  animation: ws-flash-down 900ms ease-out;
+}
+
+@keyframes ws-flash-up {
+  from {
+    background: color-mix(in srgb, var(--up) 35%, transparent);
+  }
+  to {
+    background: transparent;
+  }
+}
+
+@keyframes ws-flash-down {
+  from {
+    background: color-mix(in srgb, var(--down) 35%, transparent);
+  }
+  to {
+    background: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-flash-up,
+  .ws-flash-down {
+    animation: none;
+  }
+}

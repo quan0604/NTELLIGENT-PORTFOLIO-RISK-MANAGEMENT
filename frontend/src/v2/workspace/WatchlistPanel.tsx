@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { InstrumentRow } from "../../api/workspace";
+import type { WatchRow } from "./live-model";
 import { filterByTab, groupInstruments, type WatchTab } from "./workspace-model";
 
 const TABS: readonly { value: WatchTab; label: string }[] = [
@@ -9,8 +10,8 @@ const TABS: readonly { value: WatchTab; label: string }[] = [
 ];
 
 export interface WatchlistPanelProps {
-  /** Null khi đang tải danh mục. */
-  rows: InstrumentRow[] | null;
+  /** Null khi đang tải danh mục. Dòng có `flash` thì ô giá nháy đúng một lần theo chiều giá. */
+  rows: WatchRow[] | null;
   error: string | null;
   activeId: number | null;
   /** Thao tác ghi cần CSRF; thiếu thì nút cờ bị khóa. */
@@ -80,7 +81,7 @@ function WatchGroups({
   onPick,
   onToggleFlag,
 }: {
-  rows: InstrumentRow[];
+  rows: WatchRow[];
   tab: WatchTab;
   activeId: number | null;
   flagsEnabled: boolean;
@@ -134,7 +135,7 @@ function WatchList({
   onPick,
   onToggleFlag,
 }: {
-  rows: InstrumentRow[];
+  rows: WatchRow[];
   groupKey: string;
   activeId: number | null;
   flagsEnabled: boolean;
@@ -153,7 +154,12 @@ function WatchList({
             onClick={() => onPick(row)}
           >
             <span className="ws-watch-symbol">{row.symbol}</span>
-            <span className="ws-watch-last">{row.last === null ? "—" : formatLast(row.last, row.price_decimals)}</span>
+            <span
+              key={row.flash?.seq ?? 0}
+              className={row.flash ? `ws-watch-last ws-flash ws-flash-${row.flash.dir}` : "ws-watch-last"}
+            >
+              {row.last === null ? "—" : formatLast(row.last, row.price_decimals)}
+            </span>
             <ChangeText value={row.day_change_pct} />
           </button>
           <FlagButton row={row} enabled={flagsEnabled} busy={busyIds.has(row.id)} onToggle={onToggleFlag} />

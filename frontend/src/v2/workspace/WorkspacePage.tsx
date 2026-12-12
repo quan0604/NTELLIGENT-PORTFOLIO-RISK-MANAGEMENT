@@ -5,13 +5,35 @@ import {
   listInstruments,
   setFlag,
   type CandleSeries,
+  type InstrumentBar,
   type InstrumentRow,
+  type WsInterval,
 } from "../../api/workspace";
 import { AlertsPanel } from "./AlertsPanel";
 import { CalendarPanel } from "./CalendarPanel";
 import { LiveChart, type ChartKind } from "./LiveChart";
+import {
+  RESYNC_MIN_GAP_MS,
+  applyBar,
+  applyQuote,
+  canResync,
+  keyMatches,
+  mergeHistory,
+  toBar,
+  withFlash,
+  type BarEvent,
+  type ConnectionState,
+  type QuoteEvent,
+  type StreamKey,
+  type StreamState,
+  type StreamStatus,
+  type ViewedQuote,
+  type WatchRow,
+} from "./live-model";
 import { SymbolSearch } from "./SymbolSearch";
+import { StatusBadge } from "./StatusBadge";
 import { WatchlistPanel } from "./WatchlistPanel";
+import { useLiveStream } from "./useLiveStream";
 import {
   DEFAULT_CANDLE_LIMIT,
   FlagGate,
@@ -27,9 +49,27 @@ import "./workspace.css";
 
 const SIMULATED = "simulated";
 
+/** Chuỗi nến đã tải cho một khóa. Chỉ dùng khi khóa khớp với mã và khung đang xem. */
+interface LoadedSeries {
+  key: StreamKey;
+  series: CandleSeries;
+}
+
+/** Một lượt tải lịch sử. `received` gom nến SSE nhận trong lúc tải để trộn sau khi phản hồi về. */
+interface PendingLoad {
+  key: StreamKey;
+  controller: AbortController;
+  initial: boolean;
+  received: InstrumentBar[];
+}
+
+function sameKey(a: StreamKey, b: StreamKey): boolean {
+  return a.id === b.id && a.interval === b.interval;
+}
+
 /**
  * Bàn biểu đồ: thanh trên (mã, khung giờ, loại biểu đồ), biểu đồ nến ở giữa, cột phải gồm
- * danh sách theo dõi và hai khung trống (Task 19 điền nội dung).
+ * danh sách theo dõi (giá trực tiếp) và hai khung trống (Task 19 điền nội dung).
  * `csrfToken` và `portfolioId` lấy từ phiên hiện có. Thiếu CSRF thì thao tác ghi cờ bị chặn.
  */
 export function WorkspacePage({
@@ -42,17 +82,23 @@ export function WorkspacePage({
   portfolioId?: string | null;
 }) {
   const { symbol: requested, interval } = parseWorkspaceHash(hash);
-  const [instruments, setInstruments] = useState<InstrumentRow[] | null>(null);
+  const [instruments, setInstruments] = useState<WatchRow[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
-  const [series, setSeries] = useState<CandleSeries | null>(null);
+  const [loaded, setLoaded] = useState<LoadedSeries | null>(null);
   const [seriesError, setSeriesError] = useState<string | null>(null);
   const [loadingSeries, setLoadingSeries] = useState(false);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const [quotes, setQuotes] = useState<Record<number, ViewedQuote>>({});
+  const [streamStatus, setStreamStatus] = useState<StreamStatus | null>(null);
   const [kind, setKind] = useState<ChartKind>("candle");
   const [searchOpen, setSearchOpen] = useState(false);
   const [flagNotice, setFlagNotice] = useState<string | null>(null);
   const [flagGate] = useState(() => new FlagGate());
   const [busyIds, setBusyIds] = useState<ReadonlySet<number>>(() => new Set());
   const returnFocusRef = useRef<HTMLElement | null>(null);
+  const loadRef = useRef<PendingLoad | null>(null);
+  const lastResyncRef = useRef<number | null>(null);
+  const viewedStateRef = useRef<StreamState | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -64,34 +110,121 @@ export function WorkspacePage({
     return () => controller.abort();
   }, []);
 
-  const instrument = useMemo<InstrumentRow | null>(() => {
+  const instrument = useMemo<WatchRow | null>(() => {
     if (!instruments || instruments.length === 0) return null;
     if (requested === null) return instruments[0];
     return instruments.find((row) => row.symbol === requested) ?? null;
   }, [instruments, requested]);
 
   const instrumentId = instrument?.id ?? null;
-  useEffect(() => {
-    if (instrumentId === null) {
-      setSeries(null);
-      return;
+  const streamKey = useMemo<StreamKey | null>(
+    () => (instrumentId === null ? null : { id: String(instrumentId), interval }),
+    [instrumentId, interval],
+  );
+
+  function cancelLoad() {
+    loadRef.current?.controller.abort();
+    loadRef.current = null;
+  }
+
+  /**
+   * Tải lịch sử cho đúng khóa. Lần đầu (`initial`) biểu đồ trống và hiện "Đang tải nến…".
+   * Đồng bộ lại thì không xóa gì: biểu đồ giữ nguyên, khi phản hồi về nến SSE nhận trong lúc chờ được trộn vào.
+   * Lượt cũ bị hủy bằng AbortController và bỏ qua khi phản hồi đến muộn (so sánh đúng đối tượng lượt).
+   */
+  function startLoad(key: StreamKey, initial: boolean) {
+    // Nếu đang chờ lượt đầu tiên mà có lượt đồng bộ chen vào, lượt mới vẫn coi là lượt đầu.
+    const isInitial = initial || loadRef.current?.initial === true;
+    cancelLoad();
+    const pending: PendingLoad = { key, controller: new AbortController(), initial: isInitial, received: [] };
+    loadRef.current = pending;
+    if (initial) {
+      setLoaded(null);
+      setSeriesError(null);
+      setLoadingSeries(true);
     }
-    const controller = new AbortController();
-    setSeries(null);
-    setSeriesError(null);
-    setLoadingSeries(true);
-    getInstrumentCandles(String(instrumentId), interval, DEFAULT_CANDLE_LIMIT, controller.signal)
-      .then((loaded) => {
-        setSeries(loaded);
+    getInstrumentCandles(key.id, key.interval, DEFAULT_CANDLE_LIMIT, pending.controller.signal)
+      .then((fetched) => {
+        if (loadRef.current !== pending) return;
+        loadRef.current = null;
+        const live = pending.received.filter((bar) => bar.source === fetched.source);
+        setLoaded({ key, series: { ...fetched, bars: mergeHistory(fetched.bars, live) } });
+        setSeriesError(null);
         setLoadingSeries(false);
+        setSyncNotice(null);
       })
       .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        setSeriesError(messageWithRequestId(error, "Không tải được nến."));
-        setLoadingSeries(false);
+        if (pending.controller.signal.aborted || loadRef.current !== pending) return;
+        loadRef.current = null;
+        if (pending.initial) {
+          setSeriesError(messageWithRequestId(error, "Không tải được nến."));
+          setLoadingSeries(false);
+        } else {
+          setSyncNotice("Không đồng bộ được lịch sử. Biểu đồ vẫn nhận nến trực tiếp.");
+        }
       });
-    return () => controller.abort();
-  }, [instrumentId, interval]);
+  }
+
+  /**
+   * Đồng bộ lại lịch sử. Lệch nguồn hoặc quote vừa trở về live thì giới hạn tần suất để tránh lặp vô hạn.
+   * Luồng vừa nối lại thì `force`: khoảng trống do mất kết nối phải được lấp, không bị chặn bởi lần trước.
+   */
+  function requestResync(force = false) {
+    if (streamKey === null) return;
+    const now = Date.now();
+    if (!force && !canResync(lastResyncRef.current, now, RESYNC_MIN_GAP_MS)) return;
+    lastResyncRef.current = now;
+    startLoad(streamKey, false);
+  }
+
+  // Đổi mã hoặc khung: tải lịch sử của khóa mới; lượt của khóa cũ bị hủy khi effect được dọn.
+  useEffect(() => {
+    if (streamKey === null) {
+      setLoaded(null);
+      return;
+    }
+    viewedStateRef.current = null;
+    lastResyncRef.current = null;
+    startLoad(streamKey, true);
+    return () => cancelLoad();
+  }, [streamKey]);
+
+  function handleQuote(quote: QuoteEvent) {
+    setInstruments((previous) => {
+      if (previous === null) return previous;
+      const result = applyQuote(previous, quote);
+      if (result.rows === previous) return previous;
+      return result.flash === null ? result.rows : withFlash(result.rows, quote.id, result.flash);
+    });
+    const receivedAt = Date.now();
+    setQuotes((previous) => ({ ...previous, [quote.id]: { state: quote.state, source: quote.source, at: receivedAt } }));
+    if (streamKey !== null && String(quote.id) === streamKey.id) {
+      const before = viewedStateRef.current;
+      viewedStateRef.current = quote.state;
+      if (quote.state === "live" && (before === "down" || before === "stale")) requestResync();
+    }
+  }
+
+  function handleBar(event: BarEvent) {
+    const pending = loadRef.current;
+    if (pending !== null && keyMatches(event, pending.key)) pending.received.push(toBar(event));
+    if (loaded === null || !keyMatches(event, loaded.key)) return;
+    if (loaded.series.source !== event.source) {
+      requestResync();
+      return;
+    }
+    setLoaded((previous) => {
+      if (previous === null || !keyMatches(event, previous.key) || previous.series.source !== event.source) return previous;
+      return { ...previous, series: { ...previous.series, bars: applyBar(previous.series.bars, event, previous.key) } };
+    });
+  }
+
+  const connection: ConnectionState = useLiveStream(streamKey, (instruments ?? []).map((row) => String(row.id)), {
+    onStatus: setStreamStatus,
+    onQuote: handleQuote,
+    onBar: handleBar,
+    onReopened: () => requestResync(true),
+  });
 
   // Ctrl+K (hoặc Cmd+K) mở hộp tìm mã. Khi đang mở thì phím này không làm gì thêm.
   useEffect(() => {
@@ -148,6 +281,9 @@ export function WorkspacePage({
 
   const flagsEnabled = csrfToken !== null;
   const rows = instruments ?? [];
+  // Chỉ vẽ chuỗi của đúng khóa đang xem; chuỗi của khóa cũ không bao giờ được hiện.
+  const shownSeries = loaded !== null && streamKey !== null && sameKey(loaded.key, streamKey) ? loaded.series : null;
+  const viewedQuote = instrument === null ? null : (quotes[instrument.id] ?? null);
 
   return (
     <div className="ws-page">
@@ -189,13 +325,22 @@ export function WorkspacePage({
         <div className="ws-toolbar" aria-hidden="true" />
 
         <section className="ws-center" aria-label="Biểu đồ">
-          <ChartHeader instrument={instrument} source={series?.source ?? null} portfolioId={portfolioId} />
+          <ChartHeader
+            instrument={instrument}
+            source={shownSeries?.source ?? null}
+            portfolioId={portfolioId}
+            connection={connection}
+            status={streamStatus}
+            quote={viewedQuote}
+          />
+          {syncNotice ? <p className="ws-notice" role="alert">{syncNotice}</p> : null}
           <ChartBody
             listError={listError}
             instruments={instruments}
             requested={requested}
             instrument={instrument}
-            series={series}
+            interval={interval}
+            series={shownSeries}
             seriesError={seriesError}
             loadingSeries={loadingSeries}
             kind={kind}
@@ -235,10 +380,16 @@ function ChartHeader({
   instrument,
   source,
   portfolioId,
+  connection,
+  status,
+  quote,
 }: {
   instrument: InstrumentRow | null;
   source: string | null;
   portfolioId: string | null;
+  connection: ConnectionState;
+  status: StreamStatus | null;
+  quote: ViewedQuote | null;
 }) {
   if (!instrument) return null;
   const digits = priceDigitsOf(instrument);
@@ -252,7 +403,7 @@ function ChartHeader({
       </div>
       <div className="ws-chart-meta">
         {instrument.last !== null ? <span className="ws-last">{formatPrice(instrument.last, digits)}</span> : null}
-        {source === SIMULATED ? <span className="ws-badge ws-badge-sim">Mô phỏng</span> : null}
+        <StatusBadge connection={connection} status={status} quote={quote} seriesSource={source} />
         {source !== null && source !== SIMULATED ? <span className="ws-badge">Nguồn Binance</span> : null}
         {instrument.symbol === "XAUUSD" ? <span className="ws-source-note">Hợp đồng Binance XAUUSDT</span> : null}
         {analysis !== null ? <a className="ws-link" href={analysis}>Phân tích chi tiết</a> : null}
@@ -266,12 +417,13 @@ function ChartBody(props: {
   instruments: InstrumentRow[] | null;
   requested: string | null;
   instrument: InstrumentRow | null;
+  interval: WsInterval;
   series: CandleSeries | null;
   seriesError: string | null;
   loadingSeries: boolean;
   kind: ChartKind;
 }) {
-  const { listError, instruments, requested, instrument, series, seriesError, loadingSeries, kind } = props;
+  const { listError, instruments, requested, instrument, interval, series, seriesError, loadingSeries, kind } = props;
   if (listError) return <p className="ws-state ws-state-error" role="alert">{listError}</p>;
   if (instruments === null) return <p className="ws-state">Đang tải danh mục mã…</p>;
   if (instruments.length === 0) return <p className="ws-state">Chưa có mã nào trong danh mục.</p>;
@@ -279,7 +431,15 @@ function ChartBody(props: {
   if (seriesError) return <p className="ws-state ws-state-error" role="alert">{seriesError}</p>;
   if (loadingSeries || series === null) return <p className="ws-state">Đang tải nến…</p>;
   if (series.bars.length === 0) return <p className="ws-state">Chưa có nến cho mã này ở khung đã chọn.</p>;
-  return <LiveChart bars={series.bars} priceDigits={priceDigitsOf(instrument)} kind={kind} />;
+  return (
+    <LiveChart
+      bars={series.bars}
+      symbol={instrument.symbol}
+      interval={interval}
+      priceDigits={priceDigitsOf(instrument)}
+      kind={kind}
+    />
+  );
 }
 
 function formatPrice(value: string, digits: number): string {
