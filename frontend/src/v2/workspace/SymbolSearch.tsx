@@ -17,6 +17,8 @@ export interface SymbolSearchProps {
   open: boolean;
   rows: InstrumentRow[];
   flagsEnabled: boolean;
+  /** Mã đang có yêu cầu đổi cờ chưa xong; cùng trạng thái với Watchlist. */
+  busyIds: ReadonlySet<number>;
   onPick: (row: InstrumentRow) => void;
   onToggleFlag: (row: InstrumentRow) => void;
   onClose: () => void;
@@ -26,7 +28,7 @@ export interface SymbolSearchProps {
  * Hộp tìm mã (mở bằng ô mã trên thanh trên hoặc Ctrl+K). ↑ ↓ chọn, Enter chọn mã, Esc đóng.
  * Việc trả focus về nút đã mở do trang Bàn biểu đồ làm, vì nó biết phần tử đó.
  */
-export function SymbolSearch({ open, rows, flagsEnabled, onPick, onToggleFlag, onClose }: SymbolSearchProps) {
+export function SymbolSearch({ open, rows, flagsEnabled, busyIds, onPick, onToggleFlag, onClose }: SymbolSearchProps) {
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("all");
   const [active, setActive] = useState(0);
@@ -116,7 +118,7 @@ export function SymbolSearch({ open, rows, flagsEnabled, onPick, onToggleFlag, o
                 <span className="ws-watch-symbol">{row.symbol}</span>
                 <span className="ws-search-name">{row.name}</span>
               </div>
-              <FlagButton row={row} enabled={flagsEnabled} onToggle={onToggleFlag} />
+              <FlagButton row={row} enabled={flagsEnabled} busy={busyIds.has(row.id)} onToggle={onToggleFlag} />
             </div>
           ))}
           {results.length === 0 ? <p className="ws-panel-empty">Không có mã khớp.</p> : null}

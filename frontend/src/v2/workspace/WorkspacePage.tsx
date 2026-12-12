@@ -14,10 +14,12 @@ import { SymbolSearch } from "./SymbolSearch";
 import { WatchlistPanel } from "./WatchlistPanel";
 import {
   DEFAULT_CANDLE_LIMIT,
+  FlagGate,
   INTERVAL_OPTIONS,
   analysisLinkFor,
   parseWorkspaceHash,
   priceDigitsOf,
+  runFlagWrite,
   setFlagInRows,
   workspaceHash,
 } from "./workspace-model";
@@ -48,8 +50,9 @@ export function WorkspacePage({
   const [kind, setKind] = useState<ChartKind>("candle");
   const [searchOpen, setSearchOpen] = useState(false);
   const [flagNotice, setFlagNotice] = useState<string | null>(null);
+  const [flagGate] = useState(() => new FlagGate());
+  const [busyIds, setBusyIds] = useState<ReadonlySet<number>>(() => new Set());
   const returnFocusRef = useRef<HTMLElement | null>(null);
-  const flagSequence = useRef(new Map<number, number>());
 
   useEffect(() => {
     const controller = new AbortController();
@@ -121,24 +124,25 @@ export function WorkspacePage({
   }
 
   /**
-   * Đổi cờ: cập nhật ngay, lỗi thì hoàn lại. Mỗi mã có số thứ tự yêu cầu; chỉ yêu cầu mới nhất mới được hoàn,
-   * để phản hồi cũ của lần bấm trước không đảo kết quả của lần bấm sau.
+   * Đổi cờ. Mỗi mã chỉ có một yêu cầu đang chạy: bấm lần hai cho cùng mã bị từ chối ngay trong handler,
+   * còn trong lúc chờ mã đó hiện trạng thái bận ở Watchlist, nhóm Yêu thích và hộp tìm kiếm.
+   * Thành công giữ trạng thái mới; lỗi hoàn về trạng thái trước lần bấm, báo lỗi và mở lại nút.
    */
   function toggleFlag(row: InstrumentRow) {
     if (csrfToken === null) {
       setFlagNotice("Chưa có phiên làm việc, chưa đổi được cờ. Tải lại trang rồi thử lại.");
       return;
     }
-    const next = !row.flagged;
-    const sequence = (flagSequence.current.get(row.id) ?? 0) + 1;
-    flagSequence.current.set(row.id, sequence);
+    const on = !row.flagged;
     setFlagNotice(null);
-    setInstruments((previous) => (previous === null ? previous : setFlagInRows(previous, row.id, next)));
-    setFlag(String(row.id), next, csrfToken).catch(() => {
-      if (flagSequence.current.get(row.id) === sequence) {
-        setInstruments((previous) => (previous === null ? previous : setFlagInRows(previous, row.id, !next)));
-      }
-      setFlagNotice(`Không đổi được cờ ${row.symbol}. Kiểm tra kết nối rồi thử lại.`);
+    void runFlagWrite({
+      gate: flagGate,
+      id: row.id,
+      on,
+      write: () => setFlag(String(row.id), on, csrfToken),
+      setLocal: (value) => setInstruments((previous) => (previous === null ? previous : setFlagInRows(previous, row.id, value))),
+      onBusyChange: setBusyIds,
+      onError: () => setFlagNotice(`Không đổi được cờ ${row.symbol}. Kiểm tra kết nối rồi thử lại.`),
     });
   }
 
@@ -204,6 +208,7 @@ export function WorkspacePage({
             error={listError}
             activeId={instrument?.id ?? null}
             flagsEnabled={flagsEnabled}
+            busyIds={busyIds}
             notice={flagNotice}
             onPick={pickSymbol}
             onToggleFlag={toggleFlag}
@@ -217,6 +222,7 @@ export function WorkspacePage({
         open={searchOpen}
         rows={rows}
         flagsEnabled={flagsEnabled}
+        busyIds={busyIds}
         onPick={pickSymbol}
         onToggleFlag={toggleFlag}
         onClose={closeSearch}

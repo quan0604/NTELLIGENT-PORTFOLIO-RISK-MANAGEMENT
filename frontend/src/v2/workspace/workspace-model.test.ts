@@ -16,6 +16,8 @@ import {
   setFlagInRows,
   workspaceHash,
   workspaceLinkForAsset,
+  FlagGate,
+  runFlagWrite,
 } from "./workspace-model";
 
 describe("hash và khung của Bàn biểu đồ", () => {
@@ -187,5 +189,98 @@ describe("liên kết hai chiều giữa Thị trường và Bàn biểu đồ",
 
   it("tài sản không có instrument tương ứng thì không có liên kết sang Bàn biểu đồ", () => {
     expect(workspaceLinkForAsset("99", ROWS)).toBeNull();
+  });
+});
+
+/** Promise điều khiển được: test quyết định lúc nào yêu cầu ghi xong hoặc lỗi. */
+function deferred() {
+  let resolve!: () => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<void>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+/** Bộ giả lập: trạng thái cờ theo mã, danh sách yêu cầu ghi đang giữ, và lịch sử trạng thái chờ. */
+function flagHarness() {
+  const gate = new FlagGate();
+  const flags = new Map<number, boolean>([[1, false], [2, false]]);
+  const writes: { id: number; on: boolean; pending: ReturnType<typeof deferred> }[] = [];
+  const busyHistory: ReadonlySet<number>[] = [];
+  let errors = 0;
+  const start = (id: number, on: boolean) =>
+    runFlagWrite({
+      gate,
+      id,
+      on,
+      write: () => {
+        const pending = deferred();
+        writes.push({ id, on, pending });
+        return pending.promise;
+      },
+      setLocal: (value) => flags.set(id, value),
+      onBusyChange: (ids) => busyHistory.push(ids),
+      onError: () => {
+        errors += 1;
+      },
+    });
+  return {
+    gate,
+    flags,
+    writes,
+    start,
+    errors: () => errors,
+    lastBusy: () => busyHistory[busyHistory.length - 1],
+  };
+}
+
+describe("thao tác cờ theo từng mã", () => {
+  it("bấm cùng mã từ Watchlist và hộp tìm kiếm khi yêu cầu đầu còn chờ chỉ gửi một yêu cầu ghi", async () => {
+    const h = flagHarness();
+    const first = h.start(1, true);
+    const second = h.start(1, false);
+    expect(await second).toBe(false);
+    expect(h.writes).toHaveLength(1);
+    expect(h.lastBusy()?.has(1)).toBe(true);
+    h.writes[0].pending.resolve();
+    expect(await first).toBe(true);
+  });
+
+  it("bấm mã khác trong lúc chờ vẫn gửi được yêu cầu", async () => {
+    const h = flagHarness();
+    const first = h.start(1, true);
+    const other = h.start(2, true);
+    expect(h.writes.map((write) => write.id)).toEqual([1, 2]);
+    h.writes.forEach((write) => write.pending.resolve());
+    await Promise.all([first, other]);
+  });
+
+  it("yêu cầu thành công giữ trạng thái mới và mở lại nút", async () => {
+    const h = flagHarness();
+    const done = h.start(1, true);
+    h.writes[0].pending.resolve();
+    await done;
+    expect(h.flags.get(1)).toBe(true);
+    expect(h.gate.isBusy(1)).toBe(false);
+    expect(h.lastBusy()?.size).toBe(0);
+    expect(h.errors()).toBe(0);
+  });
+
+  it("yêu cầu lỗi hoàn đúng trạng thái, báo lỗi, mở lại nút và cho phép thử lại", async () => {
+    const h = flagHarness();
+    const failed = h.start(1, true);
+    expect(h.flags.get(1)).toBe(true);
+    h.writes[0].pending.reject(new Error("mạng"));
+    await failed;
+    expect(h.flags.get(1)).toBe(false);
+    expect(h.errors()).toBe(1);
+    expect(h.gate.isBusy(1)).toBe(false);
+    const retry = h.start(1, true);
+    expect(h.writes).toHaveLength(2);
+    h.writes[1].pending.resolve();
+    expect(await retry).toBe(true);
+    expect(h.flags.get(1)).toBe(true);
   });
 });

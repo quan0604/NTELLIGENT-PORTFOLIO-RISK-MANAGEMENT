@@ -15,13 +15,24 @@ export interface WatchlistPanelProps {
   activeId: number | null;
   /** Thao tác ghi cần CSRF; thiếu thì nút cờ bị khóa. */
   flagsEnabled: boolean;
+  /** Mã đang có yêu cầu đổi cờ chưa xong; nút cờ của mã đó hiện trạng thái bận. */
+  busyIds: ReadonlySet<number>;
   notice: string | null;
   onPick: (row: InstrumentRow) => void;
   onToggleFlag: (row: InstrumentRow) => void;
 }
 
 /** Danh sách theo dõi: tab Tất cả/Tăng/Giảm, nhóm theo loại, cờ yêu thích trên từng dòng. */
-export function WatchlistPanel({ rows, error, activeId, flagsEnabled, notice, onPick, onToggleFlag }: WatchlistPanelProps) {
+export function WatchlistPanel({
+  rows,
+  error,
+  activeId,
+  flagsEnabled,
+  busyIds,
+  notice,
+  onPick,
+  onToggleFlag,
+}: WatchlistPanelProps) {
   const [tab, setTab] = useState<WatchTab>("all");
 
   return (
@@ -50,6 +61,7 @@ export function WatchlistPanel({ rows, error, activeId, flagsEnabled, notice, on
             tab={tab}
             activeId={activeId}
             flagsEnabled={flagsEnabled}
+            busyIds={busyIds}
             onPick={onPick}
             onToggleFlag={onToggleFlag}
           />
@@ -64,6 +76,7 @@ function WatchGroups({
   tab,
   activeId,
   flagsEnabled,
+  busyIds,
   onPick,
   onToggleFlag,
 }: {
@@ -71,13 +84,24 @@ function WatchGroups({
   tab: WatchTab;
   activeId: number | null;
   flagsEnabled: boolean;
+  busyIds: ReadonlySet<number>;
   onPick: (row: InstrumentRow) => void;
   onToggleFlag: (row: InstrumentRow) => void;
 }) {
   if (tab !== "all") {
     const shown = filterByTab(rows, tab);
     if (shown.length === 0) return <p className="ws-panel-empty">Không có mã nào ở mục này.</p>;
-    return <WatchList rows={shown} groupKey={tab} activeId={activeId} flagsEnabled={flagsEnabled} onPick={onPick} onToggleFlag={onToggleFlag} />;
+    return (
+      <WatchList
+        rows={shown}
+        groupKey={tab}
+        activeId={activeId}
+        flagsEnabled={flagsEnabled}
+        busyIds={busyIds}
+        onPick={onPick}
+        onToggleFlag={onToggleFlag}
+      />
+    );
   }
   const groups = groupInstruments(rows);
   if (groups.length === 0) return <p className="ws-panel-empty">Chưa có mã nào trong danh mục.</p>;
@@ -86,7 +110,15 @@ function WatchGroups({
       {groups.map((group) => (
         <div key={group.key} className="ws-group-block">
           <h3 className="ws-group-title">{group.label}</h3>
-          <WatchList rows={group.rows} groupKey={group.key} activeId={activeId} flagsEnabled={flagsEnabled} onPick={onPick} onToggleFlag={onToggleFlag} />
+          <WatchList
+            rows={group.rows}
+            groupKey={group.key}
+            activeId={activeId}
+            flagsEnabled={flagsEnabled}
+            busyIds={busyIds}
+            onPick={onPick}
+            onToggleFlag={onToggleFlag}
+          />
         </div>
       ))}
     </>
@@ -98,6 +130,7 @@ function WatchList({
   groupKey,
   activeId,
   flagsEnabled,
+  busyIds,
   onPick,
   onToggleFlag,
 }: {
@@ -105,6 +138,7 @@ function WatchList({
   groupKey: string;
   activeId: number | null;
   flagsEnabled: boolean;
+  busyIds: ReadonlySet<number>;
   onPick: (row: InstrumentRow) => void;
   onToggleFlag: (row: InstrumentRow) => void;
 }) {
@@ -122,15 +156,28 @@ function WatchList({
             <span className="ws-watch-last">{row.last === null ? "—" : formatLast(row.last, row.price_decimals)}</span>
             <ChangeText value={row.day_change_pct} />
           </button>
-          <FlagButton row={row} enabled={flagsEnabled} onToggle={onToggleFlag} />
+          <FlagButton row={row} enabled={flagsEnabled} busy={busyIds.has(row.id)} onToggle={onToggleFlag} />
         </li>
       ))}
     </ul>
   );
 }
 
-/** Nút cờ yêu thích. Trạng thái bật/tắt đọc từ `row.flagged` của danh mục dùng chung. */
-export function FlagButton({ row, enabled, onToggle }: { row: InstrumentRow; enabled: boolean; onToggle: (row: InstrumentRow) => void }) {
+/**
+ * Nút cờ yêu thích. Trạng thái bật/tắt đọc từ `row.flagged` của danh mục dùng chung.
+ * Khi mã đang bận (`busy`) nút bị khóa và báo `aria-busy`, nên không gửi thêm yêu cầu cho mã đó.
+ */
+export function FlagButton({
+  row,
+  enabled,
+  busy = false,
+  onToggle,
+}: {
+  row: InstrumentRow;
+  enabled: boolean;
+  busy?: boolean;
+  onToggle: (row: InstrumentRow) => void;
+}) {
   const label = row.flagged ? `Bỏ cờ ${row.symbol}` : `Gắn cờ ${row.symbol}`;
   return (
     <button
@@ -138,8 +185,9 @@ export function FlagButton({ row, enabled, onToggle }: { row: InstrumentRow; ena
       className={row.flagged ? "ws-flag is-on" : "ws-flag"}
       aria-pressed={row.flagged}
       aria-label={label}
-      title={label}
-      disabled={!enabled}
+      aria-busy={busy}
+      title={busy ? `Đang lưu cờ ${row.symbol}…` : label}
+      disabled={!enabled || busy}
       onClick={() => onToggle(row)}
     >
       ★

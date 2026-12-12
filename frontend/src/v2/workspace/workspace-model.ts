@@ -136,6 +136,62 @@ export function searchRows(rows: readonly InstrumentRow[], query: string, kind: 
     .filter((row) => needle === "" || row.symbol.toLowerCase().includes(needle) || row.name.toLowerCase().includes(needle));
 }
 
+/**
+ * Khóa theo từng mã cho thao tác cờ. `claim` đồng bộ nên yêu cầu thứ hai cho cùng mã bị từ chối
+ * ngay trong handler, kể cả khi hai lần bấm xảy ra trước lần render kế tiếp. Mã khác không bị khóa.
+ */
+export class FlagGate {
+  private readonly busy = new Set<number>();
+
+  claim(id: number): boolean {
+    if (this.busy.has(id)) return false;
+    this.busy.add(id);
+    return true;
+  }
+
+  release(id: number): void {
+    this.busy.delete(id);
+  }
+
+  isBusy(id: number): boolean {
+    return this.busy.has(id);
+  }
+
+  snapshot(): ReadonlySet<number> {
+    return new Set(this.busy);
+  }
+}
+
+/**
+ * Một lần đổi cờ: nếu mã không bận thì khóa, đổi trạng thái hiển thị ngay, rồi gọi `write`.
+ * Lỗi thì hoàn về `!on` (trạng thái trước lần bấm, vì mã bị khóa suốt yêu cầu) và báo qua `onError`.
+ * Luôn mở khóa và báo lại trạng thái chờ khi xong. Trả false khi mã đang bận và không gửi gì.
+ */
+export async function runFlagWrite(options: {
+  gate: FlagGate;
+  id: number;
+  on: boolean;
+  write: () => Promise<void>;
+  setLocal: (on: boolean) => void;
+  onBusyChange: (ids: ReadonlySet<number>) => void;
+  onError: () => void;
+}): Promise<boolean> {
+  const { gate, id, on, write, setLocal, onBusyChange, onError } = options;
+  if (!gate.claim(id)) return false;
+  onBusyChange(gate.snapshot());
+  setLocal(on);
+  try {
+    await write();
+  } catch {
+    setLocal(!on);
+    onError();
+  } finally {
+    gate.release(id);
+    onBusyChange(gate.snapshot());
+  }
+  return true;
+}
+
 /** Bản sao danh mục với cờ của đúng một mã đổi. Mảng gốc không bị sửa. */
 export function setFlagInRows(rows: readonly InstrumentRow[], id: number, on: boolean): InstrumentRow[] {
   return rows.map((row) => (row.id === id ? { ...row, flagged: on } : row));
