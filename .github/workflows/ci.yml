@@ -521,6 +521,115 @@ jobs:
           if ($count -gt 0) { throw ("{0} problem(s) in deploy/**/*.ps1" -f $count) }
           Write-Output 'All deploy/**/*.ps1 files parse under Windows PowerShell 5.1.'
 
+  playwright:
+    name: Playwright · ${{ matrix.suite }} (stack sạch)
+    if: github.ref == 'refs/heads/v3/thi-truong'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [v1, v2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Dựng stack thử, seed và chạy từng tệp Playwright
+        shell: bash
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          set -euo pipefail
+          private_dir="$RUNNER_TEMP/playwright-$SUITE"
+          rm -rf "$private_dir"
+          mkdir -p "$private_dir"
+          # Project riêng của lượt này. Cleanup dưới đây chỉ nhắm vào đúng project đó.
+          project="iprm-qa-$SUITE"
+          export IPRM_AI_PROVIDER=stub IPRM_E2E_CAPTURE=0 IPRM_E2E_TRACE=off
+          export IPRM_E2E_BASE_URL=https://localhost:8443
+          if [ "$SUITE" = v2 ]; then
+            unset VITE_UI_V2
+            export IPRM_E2E_V2=on
+          else
+            export VITE_UI_V2=false IPRM_E2E_V2=off
+          fi
+          export IPRM_E2E_COMPOSE_PROJECT="$project" IPRM_E2E_PROVISION_VIA=host
+          export IPRM_E2E_REPO_ROOT="$PWD" IPRM_E2E_COMPOSE_FILE=deploy/compose.yaml
+          export IPRM_E2E_OUTPUT_DIR="$private_dir/test-results" IPRM_E2E_HTML_REPORT="$private_dir/report"
+          export IPRM_E2E_ADMIN_EMAIL="qa-admin-$(openssl rand -hex 6)@example.com"
+          export IPRM_E2E_ADMIN_PASSWORD="Aa7!$(openssl rand -hex 18)"
+          echo "::add-mask::$IPRM_E2E_ADMIN_PASSWORD"
+          export ADMIN_PASSWORD="$IPRM_E2E_ADMIN_PASSWORD"
+          dc() { docker compose -p "$project" -f deploy/compose.yaml "$@"; }
+          trap 'dc down -v >/dev/null 2>&1 || true' EXIT
+
+          sh deploy/gen-secrets.sh >"$private_dir/gen-secrets.log" 2>&1
+          dc build >"$private_dir/build.log" 2>&1
+          dc up -d --wait >"$private_dir/up.log" 2>&1
+          sh deploy/demo-seed.sh -p "$project" "$IPRM_E2E_ADMIN_EMAIL" >"$private_dir/seed.log" 2>&1
+          dc exec -T backend python - < frontend/e2e/provision-portfolio.py >"$private_dir/seed-portfolio.log" 2>&1
+          (cd frontend && npm ci >/dev/null && npx playwright install --with-deps chromium >/dev/null)
+
+          cd frontend
+          # Một tệp một lần, stack được khởi động lại trước mỗi tệp. Ca mới (v2-thi-truong) chạy sau các ca v2 cũ.
+          run_one() {
+            local file="$1" base status
+            base="$(basename "$file")"
+            (cd .. && dc restart edge >/dev/null 2>&1 && dc up -d --wait >/dev/null 2>&1)
+            echo "::group::$base"
+            set +e
+            # Lọc mật khẩu khỏi đầu ra trước khi ghi log hay in ra.
+            npx playwright test "$base" --reporter=list 2>&1 \
+              | sed -e "s#$IPRM_E2E_ADMIN_PASSWORD#[đã ẩn]#g" | tee "$private_dir/$base.log"
+            status=${PIPESTATUS[0]}
+            set -e
+            echo "::endgroup::"
+            return "$status"
+          }
+          tally() {
+            local group="$1"; shift
+            awk -v group="$group" '
+              /^ +[0-9]+ (passed|failed|skipped|flaky|did not run|interrupted)/ { n[$2] += $1 }
+              END { printf "%s:", group; for (k in n) printf " %s=%d", k, n[k]; print "" }' "$@"
+          }
+
+          if [ "$SUITE" = v2 ]; then
+            old_files=$(ls e2e/v2-*.e2e.ts | grep -v 'v2-thi-truong' || true)
+            new_files="e2e/v2-thi-truong.e2e.ts"
+          else
+            old_files=$(ls e2e/*.e2e.ts | grep -v '/v2-' || true)
+            new_files=""
+          fi
+
+          old_failed=""; new_failed=""; old_logs=""; new_logs=""
+          for f in $old_files; do
+            old_logs="$old_logs $private_dir/$(basename "$f").log"
+            run_one "$f" || old_failed="$old_failed $(basename "$f")"
+          done
+          for f in $new_files; do
+            new_logs="$new_logs $private_dir/$(basename "$f").log"
+            run_one "$f" || new_failed="$new_failed $(basename "$f")"
+          done
+
+          {
+            echo "### Playwright · $SUITE"
+            # shellcheck disable=SC2086
+            tally "Ca cũ" $old_logs
+            if [ -n "$new_logs" ]; then
+              # shellcheck disable=SC2086
+              tally "Ca Thị trường (mới)" $new_logs
+            fi
+          } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+
+          if [ -n "$old_failed$new_failed" ]; then
+            echo "::error::Tệp Playwright đỏ ($SUITE): ${old_failed}${new_failed}"
+            exit 1
+          fi
+          echo "Mọi tệp Playwright ($SUITE) đạt."
+
   goi-nop:
     name: Gói nộp · make-package.sh và SHA256SUMS
     runs-on: ubuntu-latest

@@ -454,3 +454,34 @@ Kiểm build sạch: `docker compose -p iprm-g5-buildcheck -f compose.yaml build
 - [Backend](backend/README.md)
 - [Hợp đồng API](docs/hop-dong/openapi.yaml), [thử API T08](docs/tv2/thu-api-t08.md), [thử API T11](docs/tv2/thu-api-t11.md)
 - [Cách làm việc trên GitHub](Ke_hoach_phan_cong/08_Workflow_GitHub.md)
+
+## Bản mở rộng v3: màn hình Thị trường (nhánh `v3/thi-truong`)
+
+Mỗi mã có biểu đồ nến, chỉ báo kỹ thuật (14 chỉ báo, ba đồng hồ), mùa vụ, tin tức và lịch kinh tế. Màn hình nối với danh mục qua ba chỗ:
+
+- dấu mua bán và đường giá vốn trên biểu đồ, lấy từ sổ giao dịch của danh mục;
+- "Thử trước khi mua": gửi một lệnh giả định và so danh mục trước và sau. Không ghi gì vào sổ;
+- cảnh báo theo chỉ báo: giá trên hoặc dưới đường trung bình 20, 50 hoặc 200 phiên; RSI 14 vượt hoặc xuống dưới mức 0–100.
+
+Giá, chỉ số, tin và lịch kinh tế trong bản demo là **dữ liệu mô phỏng**. Màn hình hiện nhãn "Dữ liệu mô phỏng" ở chỗ có dữ liệu như vậy.
+
+### Nạp lịch sử giá và lịch kinh tế
+
+Chạy sau khi đã dựng stack và seed demo (mục 2.4). Trong `deploy/`, dùng đúng bộ tệp compose của stack đang chạy:
+
+```text
+docker compose -p iprm-v3 -f compose.yaml -f compose.mail.yaml -f compose.v3.yaml exec -T backend python -m app.cli seed-market-history
+docker compose -p iprm-v3 -f compose.yaml -f compose.mail.yaml -f compose.v3.yaml exec -T backend python -m app.cli seed-economic-events
+```
+
+- `seed-market-history` lấp lịch sử giá ngày từ 03/01/2022 đến phiên có giá mới nhất. Chạy lại không đổi gì.
+- `seed-economic-events` thay bộ sự kiện kinh tế mô phỏng. Giờ công bố tính từ lúc chạy, nên chạy sát giờ xem. Chạy lại không nhân đôi, và sự kiện thật không bị xóa.
+
+Đánh giá cảnh báo chỉ có kết quả khi `--as-of` trùng một phiên có giá của mã đó. Ví dụ: `python -m app.cli evaluate-alerts --as-of <ngày có giá của mã>`. Cách chọn ngày và ngưỡng xem trong [kịch bản demo](docs/v3/kich-ban-demo.md).
+
+### Giới hạn
+
+- Không có giá thời gian thực và không có nến trong ngày. Nến mới nhất là phiên đã chốt trong bộ dữ liệu.
+- Độ biến động ở "Thử trước khi mua" chưa tính biến động tỷ giá.
+- Số thực tế của lịch kinh tế chỉ hiện sau giờ công bố.
+- Trợ lý AI vẫn ở chế độ `stub`.
