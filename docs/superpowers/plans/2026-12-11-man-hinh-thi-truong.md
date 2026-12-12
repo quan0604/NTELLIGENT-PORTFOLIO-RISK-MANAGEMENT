@@ -342,6 +342,8 @@ it("hash thiếu tab thì về tổng quan", () => expect(parseMarketHash("#/ma?
 
 # Giai đoạn 2 · Phân tích được
 
+**Bản chi tiết:** [2026-12-11-giai-doan-2-chi-tiet.md](2026-12-11-giai-doan-2-chi-tiet.md). Chỗ nào khác với phần tóm tắt dưới đây thì bản chi tiết đúng.
+
 ### Task 6: Bộ tính chỉ báo kỹ thuật
 
 **Diễn giải.** Phần toán: từ chuỗi giá tính ra 14 chỉ báo, mỗi chỉ báo "bỏ phiếu" tăng, giảm hoặc trung tính, rồi gộp thành nhãn. Quy tắc bỏ phiếu và ngưỡng nhãn ở mục 7 của spec.
@@ -473,6 +475,8 @@ def test_no_data_gives_empty_result():
 ---
 
 # Giai đoạn 3 · Khác biệt và chốt
+
+**Bản chi tiết:** [2026-12-11-giai-doan-3-chi-tiet.md](2026-12-11-giai-doan-3-chi-tiet.md). Chỗ nào khác với phần tóm tắt dưới đây thì bản chi tiết đúng.
 
 ### Task 11: Backend "Thử trước khi mua"
 
