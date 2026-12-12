@@ -15,15 +15,18 @@ from typing import Any
 
 import pytest
 from sqlalchemy import func, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings
 from app.db.models import Instrument, InstrumentCandle, LiveQuote, Notification, PriceAlert, User
+from app.feed import runner as feed_runner_module
 from app.feed.binance import KlineEvent
 from app.feed.runner import Backoff, FeedRunner, backfill_limits, overall_state
 from app.feed.simulator import PriceTick
 from app.feed.store import read_feed_status, upsert_candle, write_quote
 from app.market_data.instruments import sync_catalog
+from app.services.mailer import MailError
 from tests.conftest import FakeClock
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -136,8 +139,16 @@ def build_runner(
         connect: Any = None,
         rest_get: Callable[[str], str] | None = None,
         sleep: Any = None,
+        mail_send: Any = None,
+        mail_sleep: Any = None,
+        **settings_overrides: Any,
     ) -> Recorder:
-        settings = settings_factory(feed_mode=mode, feed_stale_seconds=15)
+        settings = settings_factory(feed_mode=mode, feed_stale_seconds=15, **settings_overrides)
+        mail: dict[str, Any] = {}
+        if mail_send is not None:
+            mail["mail_send"] = mail_send
+        if mail_sleep is not None:
+            mail["mail_sleep"] = mail_sleep
         return Recorder(
             settings,
             factory,
@@ -146,6 +157,7 @@ def build_runner(
             rest_get=rest_get or _no_rest,
             sleep=sleep,
             rng_seed=7,
+            **mail,
         )
 
     return build
@@ -622,6 +634,131 @@ def _alert_status(db: Session, alert_id: int) -> str:
 def _notes(db: Session, user_id: uuid.UUID) -> int:
     db.expire_all()
     return len(db.scalars(select(Notification).where(Notification.user_id == user_id)).all())
+
+
+# ---------- vòng gửi email cảnh báo (v3 Task 24) ----------
+
+MAILPIT = "smtp://mailpit:1025"
+
+
+class FakeMailSender:
+    """Người gửi giả cho vòng gửi: ghi lại lần gọi; ném MailError theo kịch bản (None là gửi được)."""
+
+    def __init__(self, outcomes: list[BaseException | None] | None = None) -> None:
+        self.outcomes = list(outcomes or [])
+        self.calls: list[dict[str, Any]] = []
+
+    def __call__(self, **kwargs: Any) -> int:
+        self.calls.append(kwargs)
+        outcome = self.outcomes.pop(0) if self.outcomes else None
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return 1
+
+
+def _triggered_btc(db: Session, user_id: uuid.UUID, *, target: str = "47050") -> int:
+    row = PriceAlert(
+        user_id=user_id,
+        instrument_id=_btc_id(db),
+        source="binance_spot",
+        target_price=Decimal(target),
+        direction="cross_up",
+        status="triggered",
+        triggered_at=datetime(2026, 12, 12, 9, 0, tzinfo=UTC),
+        triggered_price=Decimal("47100"),
+        email_status="pending",
+        email_attempts=0,
+    )
+    db.add(row)
+    db.commit()
+    return row.id
+
+
+def _email_state(db: Session, alert_id: int) -> tuple[str, int]:
+    db.expire_all()
+    row = db.get(PriceAlert, alert_id)
+    assert row is not None
+    return row.email_status, row.email_attempts
+
+
+@pytest.mark.postgres
+def test_mail_loop_sends_pending_alerts_in_simulated_mode(build_runner: Callable[..., Recorder], catalog: Session) -> None:
+    user_id = _user(catalog, "mail.mo.phong@example.com")
+    alert_id = _triggered_btc(catalog, user_id)
+    stop = asyncio.Event()
+    sender = FakeMailSender()
+    runner = build_runner(
+        mode="simulated",
+        rest_get=_raise_os,
+        sleep=FakeSleep(stop, stop_after=10**9),
+        mail_send=sender,
+        mail_sleep=FakeSleep(stop, stop_after=1),
+        smtp_url=MAILPIT,
+    )
+
+    asyncio.run(runner.run_simulated(stop))
+
+    assert len(sender.calls) == 1
+    assert _email_state(catalog, alert_id) == ("sent", 1)
+
+
+@pytest.mark.postgres
+def test_mail_loop_is_wired_into_live_mode(
+    build_runner: Callable[..., Recorder], catalog: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user_id = _user(catalog, "mail.truc.tiep@example.com")
+    alert_id = _triggered_btc(catalog, user_id)
+    stop = asyncio.Event()
+    sender = FakeMailSender()
+    runner = build_runner(mode="live", mail_send=sender, mail_sleep=FakeSleep(stop, stop_after=1), smtp_url=MAILPIT)
+
+    async def idle(*_args: Any) -> None:
+        return None
+
+    monkeypatch.setattr(runner, "run_source", idle)
+    monkeypatch.setattr(runner, "run_watchdog", idle)
+    monkeypatch.setattr(runner, "run_simulator", idle)
+
+    asyncio.run(runner.run_live(stop))
+
+    assert len(sender.calls) == 1
+    assert _email_state(catalog, alert_id) == ("sent", 1)
+
+
+@pytest.mark.postgres
+def test_database_error_in_a_mail_pass_is_logged_without_details_and_the_next_pass_runs(
+    build_runner: Callable[..., Recorder], monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    runner = build_runner(mode="simulated", smtp_url=MAILPIT, mail_send=FakeMailSender())
+    seen: list[int] = []
+
+    def flaky(db: Session, **_kwargs: Any) -> int:
+        seen.append(1)
+        if len(seen) == 1:
+            raise SQLAlchemyError("ket noi bi cat boi may chu")
+        return 0
+
+    monkeypatch.setattr(feed_runner_module, "send_pending", flaky)
+
+    runner._send_mail_once()
+    runner._send_mail_once()
+
+    assert len(seen) == 2
+    assert "SQLAlchemyError" in caplog.text
+    assert "ket noi bi cat boi may chu" not in caplog.text
+
+
+@pytest.mark.postgres
+def test_smtp_failure_is_recorded_on_the_alert_and_never_raises_into_the_feed(
+    build_runner: Callable[..., Recorder], catalog: Session
+) -> None:
+    user_id = _user(catalog, "mail.loi.smtp@example.com")
+    alert_id = _triggered_btc(catalog, user_id)
+    runner = build_runner(mode="simulated", smtp_url=MAILPIT, mail_send=FakeMailSender([MailError("smtp_unavailable", 1)]))
+
+    runner._send_mail_once()
+
+    assert _email_state(catalog, alert_id) == ("pending", 1)
 
 
 @pytest.mark.postgres

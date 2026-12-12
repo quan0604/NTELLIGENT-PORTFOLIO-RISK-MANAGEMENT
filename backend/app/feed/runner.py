@@ -37,6 +37,8 @@ from app.feed.binance import (
 from app.feed.simulator import SimInstrument, SimulatedFeed
 from app.feed.store import mark_quotes_state, set_feed_status, upsert_candle, write_quote
 from app.market_data.instruments import INSTRUMENT_CATALOG, sync_catalog
+from app.services.mailer import send_mail
+from app.services.price_alert_mail import send_pending
 from app.services.price_alerts import evaluate_price
 
 SOURCE_BY_NAME: dict[str, str] = {"spot": "binance_spot", "futures": "binance_futures"}
@@ -134,6 +136,9 @@ class FeedRunner:
         sleep: Callable[[float], Any] | None = None,
         tick_seconds: float = 1.0,
         rng_seed: int = 1,
+        mail_send: Callable[..., int] | None = None,
+        mail_sleep: Callable[[float], Any] | None = None,
+        mail_seconds: float = 5.0,
     ) -> None:
         self._settings = settings
         self._factory = session_factory
@@ -143,6 +148,9 @@ class FeedRunner:
         self._sleep = sleep or asyncio.sleep
         self._tick_seconds = tick_seconds
         self._rng_seed = rng_seed
+        self._mail_send: Callable[..., int] = mail_send or send_mail
+        self._mail_sleep: Callable[[float], Any] = mail_sleep or self._sleep
+        self._mail_seconds = mail_seconds
         self._health: dict[str, SourceHealth] = {"spot": SourceHealth(), "futures": SourceHealth()}
         self._registry: dict[str, Registered] = {}
         self._by_source: dict[tuple[str, str], Registered] = {}
@@ -397,6 +405,12 @@ class FeedRunner:
                 self.on_price(tick.instrument_id, prev, tick.price, tick.ts)
             self._evaluate_alerts(tick.instrument_id, "simulated", tick.price, tick.ts)
 
+    async def run_mailer(self, stop: asyncio.Event) -> None:
+        """Vòng gửi email cảnh báo: mỗi lượt chạy trong worker thread, chờ lượt trước xong rồi mới chờ và chạy lượt sau."""
+        while not stop.is_set():
+            await asyncio.to_thread(self._send_mail_once)
+            await self._mail_sleep(self._mail_seconds)
+
     async def run_live(self, stop: asyncio.Event) -> None:
         self.prepare()
         self._publish()
@@ -405,14 +419,29 @@ class FeedRunner:
             self.run_source("futures", stop),
             self.run_watchdog(stop),
             self.run_simulator(stop),
+            self.run_mailer(stop),
         )
 
     async def run_simulated(self, stop: asyncio.Event) -> None:
         self.prepare()
         self._publish()
-        await self.run_simulator(stop)
+        await asyncio.gather(self.run_simulator(stop), self.run_mailer(stop))
 
     # ---------- nội bộ ----------
+
+    def _send_mail_once(self) -> None:
+        """Một lượt gửi email trong phiên DB riêng. Lỗi chỉ ghi log tên lớp ngoại lệ; không bao giờ làm dừng feed."""
+        db = self._factory()
+        try:
+            send_pending(db, now=self._clock(), settings=self._settings, send=self._mail_send)
+        except SQLAlchemyError as exc:
+            db.rollback()
+            logger.warning("Lượt gửi email cảnh báo lỗi cơ sở dữ liệu (%s); lượt sau sẽ thử lại.", exc.__class__.__name__)
+        except Exception as exc:  # noqa: BLE001 - lỗi lạ trong lượt gửi không được làm dừng luồng nhận giá
+            db.rollback()
+            logger.warning("Lượt gửi email cảnh báo lỗi (%s); lượt sau sẽ thử lại.", exc.__class__.__name__)
+        finally:
+            db.close()
 
     def _ids_for(self, binance_source: str) -> list[int]:
         return [reg.instrument_id for reg in self._registry.values() if reg.source == binance_source]

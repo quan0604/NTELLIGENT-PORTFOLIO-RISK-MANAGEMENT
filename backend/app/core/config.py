@@ -60,9 +60,16 @@ class Settings(BaseSettings):
     twelve_data_api_key: SecretStr = SecretStr("")
 
     # SMTP cho thông báo email (V2B3 · E5). Trống thì không gửi email; thông báo trong app vẫn ghi. Demo dùng Mailpit
-    # (deploy/compose.mail.yaml) qua smtp://mailpit:1025. Không có tên người dùng hay mật khẩu trong URL; SMTP có xác thực chưa được hỗ trợ.
-    smtp_url: str = Field(default="", validation_alias="IPRM_SMTP_URL")
-    smtp_from: str = Field(default="iprm-demo@localhost", validation_alias="IPRM_SMTP_FROM")
+    # (deploy/compose.mail.yaml) qua smtp://mailpit:1025. Không có tên người dùng hay mật khẩu trong URL.
+    smtp_url: str = Field(default="", validation_alias=AliasChoices("IPRM_SMTP_URL", "smtp_url"))
+    smtp_from: str = Field(default="iprm-demo@localhost", validation_alias=AliasChoices("IPRM_SMTP_FROM", "smtp_from"))
+    # SMTP có xác thực (v3 Task 24). Thông tin xác thực chỉ đọc từ môi trường phía server. Chỉ dùng khi bật STARTTLS;
+    # mailer từ chối gửi thông tin xác thực qua kết nối chưa mã hóa.
+    smtp_user: str = Field(default="", validation_alias=AliasChoices("IPRM_SMTP_USER", "smtp_user"))
+    smtp_password: SecretStr = Field(
+        default=SecretStr(""), validation_alias=AliasChoices("IPRM_SMTP_PASSWORD", "smtp_password")
+    )
+    smtp_starttls: bool = Field(default=False, validation_alias=AliasChoices("IPRM_SMTP_STARTTLS", "smtp_starttls"))
 
     # Báo cáo định kỳ (V2B4 · E6). Tệp báo cáo nằm trong volume riêng, KHÔNG được Nginx phục vụ trực tiếp;
     # tải về đi qua API có kiểm quyền sở hữu.

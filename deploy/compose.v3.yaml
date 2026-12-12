@@ -37,6 +37,14 @@ services:
       IPRM_FEED_FUTURES_WS: ${IPRM_FEED_FUTURES_WS:-wss://fstream.binance.com/market/stream?streams=}
       IPRM_FEED_SPOT_REST: ${IPRM_FEED_SPOT_REST:-https://api.binance.com/api/v3/klines}
       IPRM_FEED_FUTURES_REST: ${IPRM_FEED_FUTURES_REST:-https://fapi.binance.com/fapi/v1/klines}
+      # Gửi email cảnh báo giá (Task 24). Feed là dịch vụ duy nhất gửi thư cảnh báo của v3, nên khai biến SMTP tại đây.
+      # Trống IPRM_SMTP_URL thì cảnh báo ghi trạng thái skipped. Mailpit của demo: đặt IPRM_SMTP_URL=smtp://mailpit:1025.
+      # Thông tin xác thực chỉ đọc từ deploy/.env; chỉ dùng khi IPRM_SMTP_STARTTLS=true.
+      IPRM_SMTP_URL: ${IPRM_SMTP_URL:-}
+      IPRM_SMTP_FROM: ${IPRM_SMTP_FROM:-iprm-demo@localhost}
+      IPRM_SMTP_USER: ${IPRM_SMTP_USER:-}
+      IPRM_SMTP_PASSWORD: ${IPRM_SMTP_PASSWORD:-}
+      IPRM_SMTP_STARTTLS: ${IPRM_SMTP_STARTTLS:-false}
     # Thay HEALTHCHECK kế thừa từ image (db-check của backend, không phản ánh feed). Feed không có cổng HTTP, và
     # không ghi heartbeat định kỳ vào DB (feed_status chỉ ghi khi trạng thái đổi), nên kiểm tiến trình: PID 1 là
     # `python -m app.feed` (entrypoint dùng exec). Đây chỉ bắt được tiến trình đã thoát/không chạy, không bắt được
