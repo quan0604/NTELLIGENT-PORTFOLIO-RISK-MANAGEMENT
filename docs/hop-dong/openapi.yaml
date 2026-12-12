@@ -2400,6 +2400,188 @@ paths:
           $ref: '#/components/responses/CsrfFailed'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/v1/price-alerts:
+    get:
+      tags:
+      - price-alerts
+      operationId: listPriceAlerts
+      summary: Danh sách cảnh báo giá của người gọi
+      description: Chỉ trả cảnh báo của người gọi, mới nhất trước. `status` lọc theo trạng thái; bỏ trống thì trả mọi trạng thái.
+      x-status: implemented
+      x-task: V3
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: status
+        in: query
+        required: false
+        description: Lọc theo trạng thái. Giá trị ngoài ba trạng thái này trả `422`.
+        schema:
+          type: string
+          enum:
+          - active
+          - triggered
+          - cancelled
+      responses:
+        '200':
+          description: Danh sách cảnh báo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriceAlertList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    post:
+      tags:
+      - price-alerts
+      operationId: createPriceAlert
+      summary: Tạo cảnh báo giá theo cắt qua mức
+      description: |
+        Nguồn và hướng do server xác định từ quote hiện hành của mã; client không gửi nguồn hay email. Mã Binance chỉ dùng quote `live` của nguồn Binance. Khi feed đang mô phỏng, hoặc với mã mô phỏng, chỉ dùng quote `simulated`. Không có quote phù hợp thì `422 price_unavailable`; giá đích bằng giá hiện tại thì `422 target_equals_price`. Tối đa 50 cảnh báo `active` mỗi người, vượt thì `409 alert_limit`. Yêu cầu ghi cần `X-CSRF-Token`.
+      x-status: implemented
+      x-task: V3
+      security:
+      - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PriceAlertCreate'
+      responses:
+        '201':
+          description: Đã tạo cảnh báo ở trạng thái `active`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriceAlertItem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Đã có 50 cảnh báo đang chạy (`alert_limit`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/v1/price-alerts/log:
+    get:
+      tags:
+      - price-alerts
+      operationId: getAlertLog
+      summary: Nhật ký các cảnh báo đã kích hoạt
+      description: Chỉ cảnh báo của người gọi có trạng thái `triggered`, mới nhất trước. Mỗi dòng có nguồn và `email_status` (`pending`, `sent`, `failed` hoặc `skipped`).
+      x-status: implemented
+      x-task: V3
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        description: Số dòng tối đa, từ 1 đến 200, mặc định 50. Ngoài khoảng trả `422`.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 50
+      responses:
+        '200':
+          description: Nhật ký cảnh báo đã kích hoạt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriceAlertList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/v1/price-alerts/{alert_id}:
+    patch:
+      tags:
+      - price-alerts
+      operationId: updatePriceAlert
+      summary: Sửa giá đích của cảnh báo đang chạy
+      description: Hướng được tính lại từ quote hiện hành của đúng nguồn đã lưu. Khi feed đang dùng nguồn khác cho mã này thì `422 price_unavailable` và bản ghi giữ nguyên. Cảnh báo đã kích hoạt hoặc đã hủy trả `409 not_active`. Cảnh báo của người khác trả `404`. Yêu cầu ghi cần `X-CSRF-Token`.
+      x-status: implemented
+      x-task: V3
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: alert_id
+        in: path
+        required: true
+        description: Khóa cảnh báo (`price_alerts.id`).
+        schema:
+          type: integer
+          minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PriceAlertUpdate'
+      responses:
+        '200':
+          description: Cảnh báo sau khi sửa.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriceAlertItem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Cảnh báo không còn đang chạy (`not_active`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags:
+      - price-alerts
+      operationId: cancelPriceAlert
+      summary: Hủy cảnh báo đang chạy
+      description: Đặt trạng thái `cancelled`; cảnh báo không còn được đánh giá. Cảnh báo đã kích hoạt hoặc đã hủy trả `409 not_active`. Yêu cầu ghi cần `X-CSRF-Token`.
+      x-status: implemented
+      x-task: V3
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: alert_id
+        in: path
+        required: true
+        description: Khóa cảnh báo (`price_alerts.id`).
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '204':
+          description: Đã hủy cảnh báo.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Cảnh báo không còn đang chạy (`not_active`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/stream:
     get:
       tags:
@@ -5371,6 +5553,103 @@ components:
           - binance_spot
           - binance_futures
           - simulated
+    PriceAlertCreate:
+      type: object
+      required:
+      - instrument_id
+      - target_price
+      properties:
+        instrument_id:
+          type: integer
+          minimum: 1
+          description: Khóa mã (`Instrument.id`).
+        target_price:
+          $ref: '#/components/schemas/Decimal'
+          description: Giá đích, lớn hơn 0, tối đa 16 chữ số nguyên và 8 chữ số thập phân. Trường `source` hay `email` nếu gửi thêm sẽ bị bỏ qua.
+    PriceAlertUpdate:
+      type: object
+      required:
+      - target_price
+      properties:
+        target_price:
+          $ref: '#/components/schemas/Decimal'
+          description: Giá đích mới, lớn hơn 0, cùng giới hạn chữ số với khi tạo.
+    PriceAlertItem:
+      type: object
+      required:
+      - id
+      - instrument_id
+      - symbol
+      - source
+      - direction
+      - status
+      - target_price
+      - created_at
+      - triggered_at
+      - triggered_price
+      - email_status
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        instrument_id:
+          type: integer
+          minimum: 1
+        symbol:
+          type: string
+        source:
+          type: string
+          enum:
+          - binance_spot
+          - binance_futures
+          - simulated
+          description: Nguồn của quote lúc tạo; đánh giá chỉ xét tick cùng nguồn.
+        direction:
+          type: string
+          enum:
+          - cross_up
+          - cross_down
+        status:
+          type: string
+          enum:
+          - active
+          - triggered
+          - cancelled
+        target_price:
+          $ref: '#/components/schemas/Decimal'
+        created_at:
+          type: string
+          format: date-time
+        triggered_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        triggered_price:
+          type:
+          - string
+          - 'null'
+          description: Giá đã kích hoạt, chuỗi thập phân.
+        email_status:
+          type:
+          - string
+          - 'null'
+          enum:
+          - pending
+          - sent
+          - failed
+          - skipped
+          - null
+          description: Trạng thái thư cảnh báo; rỗng khi chưa kích hoạt.
+    PriceAlertList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PriceAlertItem'
     StreamStatusEvent:
       description: 'Khung `event: status`. Chưa có dòng feed_status thì mode và updated_at là null và state là down. Khi mode là live mà quote thật mới nhất đã cũ hơn IPRM_FEED_STALE_SECONDS thì state là down.'
       type: object

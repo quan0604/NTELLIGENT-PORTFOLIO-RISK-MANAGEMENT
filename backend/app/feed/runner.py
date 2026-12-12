@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import math
 import urllib.request
 from collections.abc import Callable
@@ -20,6 +21,7 @@ from typing import Any
 
 import websockets
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings
@@ -35,6 +37,7 @@ from app.feed.binance import (
 from app.feed.simulator import SimInstrument, SimulatedFeed
 from app.feed.store import mark_quotes_state, set_feed_status, upsert_candle, write_quote
 from app.market_data.instruments import INSTRUMENT_CATALOG, sync_catalog
+from app.services.price_alerts import evaluate_price
 
 SOURCE_BY_NAME: dict[str, str] = {"spot": "binance_spot", "futures": "binance_futures"}
 REST_MAX_LIMIT: dict[str, int] = {"1m": 1000, "1h": 720, "1d": 730}
@@ -43,6 +46,8 @@ _REST_TIMEOUT_SECONDS = 10
 
 Clock = Callable[[], datetime]
 SessionFactory = sessionmaker[Session]
+
+logger = logging.getLogger(__name__)
 
 
 class Backoff:
@@ -144,6 +149,7 @@ class FeedRunner:
         self._prices: dict[str, Decimal] = {}
         self._accepted: dict[str, int] = {"spot": 0, "futures": 0}  # số gói hợp lệ đã nhận, theo nguồn
         self._series_last_ms: dict[tuple[int, str, str], int] = {}  # (mã, khung, nguồn) -> event_time mới nhất đã nhận
+        self._alert_prev: dict[tuple[int, str], Decimal] = {}  # (mã, nguồn) -> giá tick trước, chỉ trong tiến trình này
         self._sim: SimulatedFeed | None = None
         self._prepared = False
 
@@ -189,6 +195,27 @@ class FeedRunner:
     def on_price(self, instrument_id: int, prev: Decimal | None, price: Decimal, ts: datetime) -> None:
         """Điểm mở rộng khi giá đổi (ví dụ cảnh báo). Mặc định không làm gì."""
 
+    def on_alert_tick(self, instrument_id: int, source: str, prev: Decimal, price: Decimal, ts: datetime) -> None:
+        """Đánh giá cảnh báo giá cho một tick đã ghi vào quote. Dùng phiên DB ngắn; kiểm thử có thể thay."""
+        with self._factory() as db:
+            evaluate_price(db, instrument_id=instrument_id, source=source, prev=prev, price=price, now=ts)
+            db.commit()
+
+    def _evaluate_alerts(self, instrument_id: int, source: str, price: Decimal, ts: datetime) -> None:
+        """Theo dõi giá trước theo (mã, nguồn). Tick đầu của mỗi nguồn trong tiến trình chỉ đặt mốc, không đánh giá.
+
+        Lỗi DB khi đánh giá chỉ được ghi log: quote đã ghi nên giá không lùi, nhưng lượt đánh giá đó bị bỏ.
+        """
+        key = (instrument_id, source)
+        prev = self._alert_prev.get(key)
+        self._alert_prev[key] = price
+        if prev is None:
+            return
+        try:
+            self.on_alert_tick(instrument_id, source, prev, price, ts)
+        except SQLAlchemyError as exc:
+            logger.warning("Đánh giá cảnh báo giá lỗi (%s); tick này không được đánh giá.", exc.__class__.__name__)
+
     # ---------- xử lý thông điệp và trạng thái ----------
 
     def handle_message(self, name: str, raw: str) -> bool:
@@ -232,6 +259,7 @@ class FeedRunner:
             self._prices[reg.symbol] = event.close
             if prev != event.close:
                 self.on_price(reg.instrument_id, prev, event.close, quote_ts)
+            self._evaluate_alerts(reg.instrument_id, binance_source, event.close, quote_ts)
         if recovered:
             self._publish()
         return in_order
@@ -367,6 +395,7 @@ class FeedRunner:
             self._prices[tick.symbol] = tick.price
             if prev != tick.price:
                 self.on_price(tick.instrument_id, prev, tick.price, tick.ts)
+            self._evaluate_alerts(tick.instrument_id, "simulated", tick.price, tick.ts)
 
     async def run_live(self, stop: asyncio.Event) -> None:
         self.prepare()

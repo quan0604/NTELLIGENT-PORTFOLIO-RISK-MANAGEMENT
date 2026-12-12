@@ -980,6 +980,50 @@ class FeedStatus(Base):
     detail: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
 
 
+class PriceAlert(Base):
+    """Cảnh báo giá theo cắt qua mức (v3 Task 23). Nguồn là nguồn của quote lúc tạo; đánh giá chỉ xét đúng nguồn đó."""
+
+    __tablename__ = "price_alerts"
+    __table_args__ = (
+        CheckConstraint(
+            "source IN ('binance_spot', 'binance_futures', 'simulated')", name="ck_price_alerts_source"
+        ),
+        CheckConstraint("target_price > 0", name="ck_price_alerts_target_positive"),
+        CheckConstraint("direction IN ('cross_up', 'cross_down')", name="ck_price_alerts_direction"),
+        CheckConstraint("status IN ('active', 'triggered', 'cancelled')", name="ck_price_alerts_status"),
+        CheckConstraint(
+            "email_status IS NULL OR email_status IN ('pending', 'sent', 'failed', 'skipped')",
+            name="ck_price_alerts_email_status",
+        ),
+        CheckConstraint("email_attempts >= 0", name="ck_price_alerts_email_attempts_nonneg"),
+        CheckConstraint(
+            "status <> 'triggered' OR (triggered_at IS NOT NULL AND triggered_price IS NOT NULL)",
+            name="ck_price_alerts_triggered_fields",
+        ),
+        Index(
+            "ix_price_alerts_active_instrument_source",
+            "instrument_id",
+            "source",
+            postgresql_where=text("status = 'active'"),
+        ),
+        Index("ix_price_alerts_active_user", "user_id", postgresql_where=text("status = 'active'")),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    instrument_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("instruments.id", ondelete="CASCADE"), nullable=False)
+    source: Mapped[str] = mapped_column(Text, nullable=False)
+    target_price: Mapped[Decimal] = mapped_column(Numeric(24, 8), nullable=False)
+    direction: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="active", server_default=text("'active'"))
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+    triggered_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
+    triggered_price: Mapped[Decimal | None] = mapped_column(Numeric(24, 8), nullable=True)
+    email_status: Mapped[str | None] = mapped_column(Text, nullable=True)
+    email_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+
+
 class InstrumentFlag(Base):
     """Cờ yêu thích theo người dùng và mã (v3 Task 15). Mỗi người chỉ thấy cờ của chính mình."""
 

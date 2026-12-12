@@ -26,7 +26,7 @@ from tests.test_migration_0006_v1_data_pg import (  # noqa: F401 - schema_engine
 
 pytestmark = pytest.mark.postgres
 
-HEAD = "0015_live_quotes"  # head hiện hành sau v3 Task 20 (0015)
+HEAD = "0016_price_alerts"  # head hiện hành sau v3 Task 23 (0016)
 CURRENT = "is_legacy_placeholder"
 
 

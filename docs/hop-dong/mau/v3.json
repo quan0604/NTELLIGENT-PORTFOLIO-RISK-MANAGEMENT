@@ -277,6 +277,202 @@
           "close": "67000.12000000", "volume": "12.50000000"
         }
       }
+    },
+    {
+      "name": "listPriceAlerts · đang chạy",
+      "operationId": "listPriceAlerts",
+      "status": 200,
+      "tham_so": {
+        "status": "active"
+      },
+      "response": {
+        "items": [
+          {
+            "id": 1,
+            "instrument_id": 1,
+            "symbol": "BTCUSDT",
+            "source": "binance_spot",
+            "direction": "cross_up",
+            "status": "active",
+            "target_price": "50000",
+            "created_at": "2026-12-12T09:00:00Z",
+            "triggered_at": null,
+            "triggered_price": null,
+            "email_status": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "createPriceAlert · tạo thành công",
+      "operationId": "createPriceAlert",
+      "status": 201,
+      "request": {
+        "instrument_id": 1,
+        "target_price": "50000"
+      },
+      "response": {
+        "id": 1,
+        "instrument_id": 1,
+        "symbol": "BTCUSDT",
+        "source": "binance_spot",
+        "direction": "cross_up",
+        "status": "active",
+        "target_price": "50000",
+        "created_at": "2026-12-12T09:00:00Z",
+        "triggered_at": null,
+        "triggered_price": null,
+        "email_status": null
+      }
+    },
+    {
+      "name": "createPriceAlert · giá đích không hợp lệ",
+      "operationId": "createPriceAlert",
+      "status": 422,
+      "request": {
+        "instrument_id": 1,
+        "target_price": "abc"
+      },
+      "response": {
+        "error": {
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
+          "details": [
+            {
+              "field": "target_price",
+              "code": "invalid",
+              "message": "Giá đích phải là số thập phân dương."
+            }
+          ],
+          "request_id": "req_01JCAAAAC1"
+        }
+      }
+    },
+    {
+      "name": "createPriceAlert · giá đích bằng giá hiện tại",
+      "operationId": "createPriceAlert",
+      "status": 422,
+      "request": {
+        "instrument_id": 1,
+        "target_price": "47000"
+      },
+      "response": {
+        "error": {
+          "code": "target_equals_price",
+          "message": "Giá đích phải khác giá hiện tại.",
+          "details": [],
+          "request_id": "req_01JCAAAAC1"
+        }
+      },
+      "nghiep_vu": true
+    },
+    {
+      "name": "createPriceAlert · chưa có quote phù hợp",
+      "operationId": "createPriceAlert",
+      "status": 422,
+      "request": {
+        "instrument_id": 3,
+        "target_price": "3000"
+      },
+      "response": {
+        "error": {
+          "code": "price_unavailable",
+          "message": "Chưa có giá phù hợp với nguồn của mã này. Thử lại khi giá trực tiếp hoạt động.",
+          "details": [],
+          "request_id": "req_01JCAAAAC1"
+        }
+      },
+      "nghiep_vu": true
+    },
+    {
+      "name": "createPriceAlert · đủ 50 cảnh báo đang chạy",
+      "operationId": "createPriceAlert",
+      "status": 409,
+      "request": {
+        "instrument_id": 1,
+        "target_price": "70000"
+      },
+      "response": {
+        "error": {
+          "code": "alert_limit",
+          "message": "Bạn đã có tối đa 50 cảnh báo đang chạy. Hủy bớt trước khi tạo thêm.",
+          "details": [],
+          "request_id": "req_01JCAAAAC1"
+        }
+      }
+    },
+    {
+      "name": "updatePriceAlert · đổi giá đích",
+      "operationId": "updatePriceAlert",
+      "status": 200,
+      "tham_so": {
+        "alert_id": 1
+      },
+      "request": {
+        "target_price": "40000"
+      },
+      "response": {
+        "id": 1,
+        "instrument_id": 1,
+        "symbol": "BTCUSDT",
+        "source": "binance_spot",
+        "direction": "cross_down",
+        "status": "active",
+        "target_price": "40000",
+        "created_at": "2026-12-12T09:00:00Z",
+        "triggered_at": null,
+        "triggered_price": null,
+        "email_status": null
+      }
+    },
+    {
+      "name": "cancelPriceAlert · hủy cảnh báo đang chạy",
+      "operationId": "cancelPriceAlert",
+      "status": 204,
+      "tham_so": {
+        "alert_id": 1
+      }
+    },
+    {
+      "name": "cancelPriceAlert · cảnh báo đã kích hoạt",
+      "operationId": "cancelPriceAlert",
+      "status": 409,
+      "tham_so": {
+        "alert_id": 1
+      },
+      "response": {
+        "error": {
+          "code": "not_active",
+          "message": "Cảnh báo này không còn đang chạy.",
+          "details": [],
+          "request_id": "req_01JCAAAAC1"
+        }
+      }
+    },
+    {
+      "name": "getAlertLog · nhật ký của người gọi",
+      "operationId": "getAlertLog",
+      "status": 200,
+      "tham_so": {
+        "limit": 50
+      },
+      "response": {
+        "items": [
+          {
+            "id": 1,
+            "instrument_id": 1,
+            "symbol": "BTCUSDT",
+            "source": "binance_spot",
+            "direction": "cross_down",
+            "status": "triggered",
+            "target_price": "40000",
+            "created_at": "2026-12-12T09:00:00Z",
+            "triggered_at": "2026-12-12T09:05:00Z",
+            "triggered_price": "39990",
+            "email_status": "sent"
+          }
+        ]
+      }
     }
   ]
 }

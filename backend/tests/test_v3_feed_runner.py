@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import threading
+import uuid
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -17,9 +18,10 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings
-from app.db.models import InstrumentCandle, LiveQuote
+from app.db.models import Instrument, InstrumentCandle, LiveQuote, Notification, PriceAlert, User
 from app.feed.binance import KlineEvent
 from app.feed.runner import Backoff, FeedRunner, backfill_limits, overall_state
+from app.feed.simulator import PriceTick
 from app.feed.store import read_feed_status, upsert_candle, write_quote
 from app.market_data.instruments import sync_catalog
 from tests.conftest import FakeClock
@@ -566,3 +568,151 @@ def test_late_backfill_failure_marks_only_its_own_source_down(
     assert runner.health("spot").state == "live"
     assert runner.health("spot").last_seen != spot_seen
     assert _quote(catalog, btc_id)[0] == Decimal("47300")  # type: ignore[index]
+
+
+# ---------- cảnh báo giá gắn vào feed (v3 Task 23) ----------
+
+
+class StubSim:
+    """Bộ giả lập giả: mỗi lần tick trả một lô giá đã định trước, để ca kiểm soát đúng giá mô phỏng."""
+
+    def __init__(self, batches: list[list[PriceTick]]) -> None:
+        self._batches = list(batches)
+
+    def tick(self, now: datetime) -> list[PriceTick]:
+        return self._batches.pop(0) if self._batches else []
+
+    def bar_events(self) -> list[Any]:
+        return []
+
+
+def _user(db: Session, email: str) -> uuid.UUID:
+    user_id = uuid.uuid4()
+    db.add(User(id=user_id, email=email, password_hash="khong-dung", display_name="Feed"))
+    db.commit()
+    return user_id
+
+
+def _btc_id(db: Session) -> int:
+    return db.scalar(select(Instrument.id).where(Instrument.symbol == "BTCUSDT"))  # type: ignore[return-value]
+
+
+def _btc_alert(db: Session, user_id: uuid.UUID, *, source: str, target: str, direction: str = "cross_up") -> int:
+    row = PriceAlert(
+        user_id=user_id,
+        instrument_id=_btc_id(db),
+        source=source,
+        target_price=Decimal(target),
+        direction=direction,
+        status="active",
+        email_attempts=0,
+    )
+    db.add(row)
+    db.commit()
+    return row.id
+
+
+def _alert_status(db: Session, alert_id: int) -> str:
+    db.expire_all()
+    row = db.get(PriceAlert, alert_id)
+    assert row is not None
+    return row.status
+
+
+def _notes(db: Session, user_id: uuid.UUID) -> int:
+    db.expire_all()
+    return len(db.scalars(select(Notification).where(Notification.user_id == user_id)).all())
+
+
+@pytest.mark.postgres
+def test_first_tick_of_a_source_only_sets_the_baseline_and_a_later_crossing_triggers(
+    build_runner: Callable[..., Recorder], catalog: Session
+) -> None:
+    user_id = _user(catalog, "feed.baseline@example.com")
+    alert_id = _btc_alert(catalog, user_id, source="binance_spot", target="47050")
+    runner = build_runner()
+    runner.prepare()
+
+    runner.handle_message("spot", _with_close(BTC_1M, "47000", BASE_MS + 1000))
+    assert _alert_status(catalog, alert_id) == "active"
+
+    runner.handle_message("spot", _with_close(BTC_1M, "47100", BASE_MS + 2000))
+    assert _alert_status(catalog, alert_id) == "triggered"
+    assert _notes(catalog, user_id) == 1
+
+
+@pytest.mark.postgres
+def test_restart_takes_no_previous_price_from_the_database(
+    build_runner: Callable[..., Recorder], catalog: Session
+) -> None:
+    user_id = _user(catalog, "feed.restart@example.com")
+    alert_id = _btc_alert(catalog, user_id, source="binance_spot", target="47050")
+    before = build_runner()
+    before.prepare()
+    before.handle_message("spot", _with_close(BTC_1M, "47000", BASE_MS + 1000))
+
+    after = build_runner()
+    after.prepare()
+    after.handle_message("spot", _with_close(BTC_1M, "47100", BASE_MS + 2000))
+
+    assert _alert_status(catalog, alert_id) == "active"
+    assert _notes(catalog, user_id) == 0
+
+
+@pytest.mark.postgres
+def test_binance_and_simulated_alerts_on_one_instrument_fire_only_from_their_own_ticks(
+    build_runner: Callable[..., Recorder], catalog: Session
+) -> None:
+    user_id = _user(catalog, "feed.sources@example.com")
+    binance_alert = _btc_alert(catalog, user_id, source="binance_spot", target="47050")
+    simulated_alert = _btc_alert(catalog, user_id, source="simulated", target="47050")
+    runner = build_runner()
+    runner.prepare()
+    runner.handle_message("spot", _with_close(BTC_1M, "47000", BASE_MS + 1000))
+    runner.handle_message("spot", _with_close(BTC_1M, "47100", BASE_MS + 2000))
+
+    assert _alert_status(catalog, binance_alert) == "triggered"
+    assert _alert_status(catalog, simulated_alert) == "active"
+
+    btc = _btc_id(catalog)
+    # Thời điểm mô phỏng phải mới hơn quote Binance (2026-12-12), nếu không write_quote sẽ bỏ tick.
+    sim_first = datetime(2026, 12, 12, 9, 0, tzinfo=UTC)
+    sim_second = datetime(2026, 12, 12, 9, 1, tzinfo=UTC)
+    runner._sim = StubSim(  # type: ignore[assignment]
+        [
+            [PriceTick(btc, "BTCUSDT", Decimal("47000"), Decimal("1"), sim_first)],
+            [PriceTick(btc, "BTCUSDT", Decimal("47100"), Decimal("1"), sim_second)],
+        ]
+    )
+    runner.simulate_step()
+    runner.simulate_step()
+
+    assert runner.latest_price_of("BTCUSDT") == Decimal("47100")
+    assert _alert_status(catalog, simulated_alert) == "triggered"
+    assert _notes(catalog, user_id) == 2
+
+
+@pytest.mark.postgres
+def test_late_packet_hourly_packet_and_rest_backfill_never_trigger(
+    build_runner: Callable[..., Recorder], catalog: Session, clock: FakeClock
+) -> None:
+    user_id = _user(catalog, "feed.late@example.com")
+    alert_id = _btc_alert(catalog, user_id, source="binance_spot", target="47050")
+    now_ms = int(clock().timestamp() * 1000)
+    rows = [[now_ms - 180_000, "47000", "47100", "46990", "47100", "3", now_ms - 120_001, "0", 1, "0", "0", "0"]]
+    runner = build_runner(rest_get=lambda url: json.dumps(rows))
+    runner.prepare()
+    runner.handle_message("spot", _with_close(BTC_1M, "47000", BASE_MS + 1000))
+    runner.handle_message("spot", _with_close(BTC_1M, "47010", BASE_MS + 3000))
+
+    runner.handle_message("spot", _with_close(BTC_1M, "47100", BASE_MS + 2000))
+    assert _alert_status(catalog, alert_id) == "active"
+
+    runner.handle_message("spot", _with_close(BTC_1H, "47100", BASE_MS + 5000))
+    assert _alert_status(catalog, alert_id) == "active"
+
+    runner.backfill("spot", None)
+    assert _alert_status(catalog, alert_id) == "active"
+
+    runner.handle_message("spot", _with_close(BTC_1M, "47100", BASE_MS + 4000))
+    assert _alert_status(catalog, alert_id) == "triggered"
