@@ -915,3 +915,76 @@ class AiUsage(Base):
     calls: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     input_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     output_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+
+class Instrument(Base):
+    """Danh mục mã của bàn biểu đồ (v3 Task 15). Tách khỏi assets; asset_id là liên kết tùy chọn."""
+
+    __tablename__ = "instruments"
+    __table_args__ = (
+        UniqueConstraint("symbol", name="uq_instruments_symbol"),
+        CheckConstraint("symbol = upper(symbol)", name="ck_instruments_symbol_upper"),
+        CheckConstraint(
+            "kind IN ('forex', 'crypto', 'commodity', 'index', 'stock', 'etf')", name="ck_instruments_kind"
+        ),
+        CheckConstraint("source IN ('binance_spot', 'binance_futures', 'simulated')", name="ck_instruments_source"),
+        CheckConstraint("price_decimals BETWEEN 0 AND 8", name="ck_instruments_price_decimals"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    symbol: Mapped[str] = mapped_column(Text, nullable=False)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    quote_currency: Mapped[str] = mapped_column(Text, nullable=False)
+    source: Mapped[str] = mapped_column(Text, nullable=False)
+    source_symbol: Mapped[str | None] = mapped_column(Text, nullable=True)
+    price_decimals: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    asset_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("assets.id", ondelete="RESTRICT"), nullable=True
+    )
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+
+class InstrumentFlag(Base):
+    """Cờ yêu thích theo người dùng và mã (v3 Task 15). Mỗi người chỉ thấy cờ của chính mình."""
+
+    __tablename__ = "instrument_flags"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    instrument_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("instruments.id", ondelete="CASCADE"), primary_key=True
+    )
+    created_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+
+
+class InstrumentCandle(Base):
+    """Nến 1m, 1h, 1d đã lưu (v3 Task 15). source là nguồn thực tế; hai nguồn có thể cùng một ô giờ."""
+
+    __tablename__ = "candles"
+    __table_args__ = (
+        CheckConstraint('"interval" IN (\'1m\', \'1h\', \'1d\')', name="ck_candles_interval"),
+        CheckConstraint(
+            "source IN ('simulated', 'binance_spot', 'binance_futures')", name="ck_candles_source"
+        ),
+        CheckConstraint("low > 0", name="ck_candles_low_positive"),
+        CheckConstraint(
+            "low <= LEAST(open, close) AND GREATEST(open, close) <= high", name="ck_candles_ohlc_consistent"
+        ),
+        CheckConstraint("volume >= 0", name="ck_candles_volume_nonneg"),
+    )
+
+    instrument_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("instruments.id", ondelete="CASCADE"), primary_key=True
+    )
+    interval: Mapped[str] = mapped_column(Text, primary_key=True)
+    open_time: Mapped[datetime] = mapped_column(_TZ, primary_key=True)
+    source: Mapped[str] = mapped_column(Text, primary_key=True)
+    open: Mapped[Decimal] = mapped_column(Numeric(24, 8), nullable=False)
+    high: Mapped[Decimal] = mapped_column(Numeric(24, 8), nullable=False)
+    low: Mapped[Decimal] = mapped_column(Numeric(24, 8), nullable=False)
+    close: Mapped[Decimal] = mapped_column(Numeric(24, 8), nullable=False)
+    volume: Mapped[Decimal] = mapped_column(Numeric(28, 8), nullable=False)
+    is_final: Mapped[bool] = mapped_column(Boolean, nullable=False)

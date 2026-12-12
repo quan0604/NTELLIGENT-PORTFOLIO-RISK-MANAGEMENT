@@ -6,6 +6,8 @@
 
     uv run --locked python -m app.cli seed-assets --file <đường dẫn json>
 
+    uv run --locked python -m app.cli seed-instruments
+
     uv run --locked python -m app.cli match-paper-orders [--as-of YYYY-MM-DD]
 
     uv run --locked python -m app.cli evaluate-alerts [--as-of YYYY-MM-DD] [--observations <tệp json>]
@@ -48,6 +50,7 @@ from app.db.models import User
 from app.db.session import session_factory_for
 from app.market_data.calendar import load_demo_calendar
 from app.market_data.catalog import DATA_DIR as MARKET_DATA_DIR
+from app.market_data import instruments as instrument_seed
 from app.market_data.catalog import load_demo_catalog
 from app.market_data.service import run_csv_import
 from app.market_data.synthetic import seed_market_history
@@ -650,6 +653,26 @@ def seed_events() -> int:
     return 0
 
 
+def seed_instruments_command() -> int:
+    """Seed nến lưu sẵn cho 16 mã của bàn biểu đồ (mô phỏng, idempotent). Mã thoát: 0 ok, 2 cấu hình, 3 lỗi ghi."""
+    try:
+        url = get_settings().require_database_url()
+    except ConfigurationError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+
+    try:
+        with session_factory_for(url)() as db:
+            stats = instrument_seed.seed_instruments(db, now=get_now())
+            db.commit()
+    except SQLAlchemyError:
+        # Không in lỗi SQLAlchemy: thông điệp có thể chứa tham số câu lệnh (QA-202).
+        print("Không ghi được cơ sở dữ liệu. Kiểm tra DATABASE_URL và trạng thái PostgreSQL.", file=sys.stderr)
+        return 3
+    print(f"instruments_inserted={stats.instruments} candles_inserted={stats.candles}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="Lệnh quản trị ứng dụng.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -696,7 +719,13 @@ def main(argv: list[str] | None = None) -> int:
         "seed-economic-events",
         help="Nạp lịch kinh tế mô phỏng; giờ công bố tính từ lúc chạy (mô phỏng, idempotent).",
     )
+    commands.add_parser(
+        "seed-instruments",
+        help="Seed nến mô phỏng đã đóng cho 16 mã của bàn biểu đồ (mô phỏng, idempotent, không ghi đè nến cũ).",
+    )
     args = parser.parse_args(argv)
+    if args.command == "seed-instruments":
+        return seed_instruments_command()
     if args.command == "seed-economic-events":
         return seed_events()
     if args.command == "create-admin":

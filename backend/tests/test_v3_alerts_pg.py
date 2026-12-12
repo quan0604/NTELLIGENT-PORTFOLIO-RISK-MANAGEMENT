@@ -37,7 +37,7 @@ pytestmark = pytest.mark.postgres
 
 BASE = "0007_imports_watch_benchmarks"
 PREVIOUS = "0012_economic_events"
-HEAD = "0013_alert_indicator_kinds"
+REVISION_0013 = "0013_alert_indicator_kinds"
 EMAIL = "v3.alerts@example.com"
 
 
@@ -285,8 +285,8 @@ def test_downgrade_0013_removes_only_new_kinds_and_their_history(schema_engine: 
     _migrate(schema_engine, BASE)
     seed = _seed_v1(schema_engine)
     user_id, aapl = seed["user_id"], seed["asset_ids"]["AAPL"]
-    _migrate(schema_engine, "head")
-    assert _revision(schema_engine) == HEAD
+    _migrate(schema_engine, REVISION_0013)
+    assert _revision(schema_engine) == REVISION_0013
     _execute(
         schema_engine,
         "INSERT INTO alert_rules (user_id, asset_id, kind, threshold, channels)"
@@ -328,8 +328,8 @@ def test_downgrade_0013_removes_only_new_kinds_and_their_history(schema_engine: 
     assert _rows(schema_engine, "SELECT rule_id, dedupe_key FROM alert_events ORDER BY id") == old_events
     assert _rows(schema_engine, "SELECT body FROM notifications ORDER BY id") == notes_before
 
-    _migrate(schema_engine, "head")
-    assert _revision(schema_engine) == HEAD
+    _migrate(schema_engine, REVISION_0013)
+    assert _revision(schema_engine) == REVISION_0013
     assert _rows(schema_engine, "SELECT id, kind FROM alert_rules ORDER BY id") == [(old_id, "price_change")]
     assert _rows(schema_engine, "SELECT rule_id, dedupe_key FROM alert_events ORDER BY id") == old_events
     _execute(
