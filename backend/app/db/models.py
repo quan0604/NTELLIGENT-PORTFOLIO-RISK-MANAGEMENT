@@ -46,10 +46,12 @@ class User(Base):
         CheckConstraint("role IN ('user', 'admin')", name="ck_users_role"),
         CheckConstraint("failed_login_count >= 0", name="ck_users_failed_login_count_nonneg"),
         Index("uq_users_email_lower", text("lower(email)"), unique=True),
+        Index("uq_users_google_sub", "google_sub", unique=True, postgresql_where=text("google_sub IS NOT NULL")),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     email: Mapped[str] = mapped_column(String(254), nullable=False)
+    google_sub: Mapped[str | None] = mapped_column(Text, nullable=True)
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
     display_name: Mapped[str] = mapped_column(String(100), nullable=False)
     role: Mapped[str] = mapped_column(String(16), nullable=False, default="user", server_default="user")

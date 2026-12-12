@@ -39,6 +39,10 @@ def check_secret_key_strength(secret_key: str, *, cookie_secure: bool) -> None:
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
+    google_client_id: str = Field(default="", validation_alias=AliasChoices("IPRM_GOOGLE_CLIENT_ID", "google_client_id"))
+    google_client_secret: SecretStr = Field(default=SecretStr(""), validation_alias=AliasChoices("IPRM_GOOGLE_CLIENT_SECRET", "google_client_secret"))
+    public_base_url: str = Field(default="https://localhost:9443", validation_alias=AliasChoices("IPRM_PUBLIC_BASE_URL", "public_base_url"))
+
     secret_key: str | None = None
     database_url: str | None = None
 

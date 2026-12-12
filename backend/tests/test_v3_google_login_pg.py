@@ -1,0 +1,174 @@
+"""PostgreSQL regression for Google identity migration."""
+import pytest
+from sqlalchemy import text
+from tests.test_migration_0006_v1_data_pg import schema_engine, _migrate, _downgrade, _seed_v1  # noqa: F401
+
+pytestmark = pytest.mark.postgres
+
+
+def test_google_migration_preserves_existing_user(schema_engine):
+    _migrate(schema_engine, '0016_price_alerts')
+    seed = _seed_v1(schema_engine)
+    _migrate(schema_engine, '0017_google_login')
+    with schema_engine.connect() as conn:
+        assert conn.execute(text('SELECT google_sub FROM users WHERE id=:id'), {'id': seed['user_id']}).scalar_one() is None
+    _downgrade(schema_engine, '0016_price_alerts')
+    _migrate(schema_engine, '0017_google_login')
+    with schema_engine.connect() as conn:
+        assert conn.execute(text('SELECT count(*) FROM users WHERE id=:id AND google_sub IS NULL'), {'id': seed['user_id']}).scalar_one() == 1
+
+
+def test_callback_new_and_existing_sub(new_client, monkeypatch, db_session):
+    from urllib.parse import parse_qs, urlsplit
+    from app.services import google_oauth
+    claims = {'iss':'https://accounts.google.com','aud':'client','exp':2000000000,'email':'new@example.com','email_verified':True,'sub':'sub-1'}
+    def exchange(settings, code, verifier):
+        return {**claims, 'nonce': nonce[0]}
+    monkeypatch.setattr(google_oauth, 'exchange_code', exchange)
+    client = new_client(google_client_id='client', google_client_secret='secret')
+    nonce = ['']
+    def run():
+        start = client.get('/api/v1/auth/google/start', follow_redirects=False)
+        assert start.status_code == 302
+        query = parse_qs(urlsplit(start.headers['location']).query)
+        nonce[0] = query['nonce'][0]
+        return client.get('/api/v1/auth/google/callback', params={'state':query['state'][0], 'code':'fake'}, follow_redirects=False)
+    assert run().status_code == 302
+    assert client.get('/api/v1/auth/me').status_code == 200
+    assert run().status_code == 302
+    assert db_session.execute(text("SELECT count(*) FROM users WHERE google_sub='sub-1'")).scalar_one() == 1
+
+
+def test_callback_bad_state_never_exchanges_or_creates_session(new_client, monkeypatch):
+    from app.services import google_oauth
+    client = new_client(google_client_id='client', google_client_secret='secret')
+    called = []
+    monkeypatch.setattr(google_oauth, 'exchange_code', lambda *args: called.append(True))
+    client.get('/api/v1/auth/google/start', follow_redirects=False)
+    response = client.get('/api/v1/auth/google/callback?code=fake&state=wrong', follow_redirects=False)
+    assert response.status_code != 302
+    assert not called
+    assert client.get('/api/v1/auth/me').status_code == 401
+
+
+@pytest.mark.parametrize('case', ['password_email', 'admin', 'inactive', 'locked', 'different_sub'])
+def test_google_denies_conflicting_or_restricted_account(new_client, db_session, case):
+    from datetime import timedelta
+    from app.core.config import Settings
+    from app.core.errors import ApiError
+    from app.db.models import User
+    from app.services.auth import login_with_google, register_user
+    from app.services.google_oauth import GoogleIdentity
+    from tests.conftest import START, TEST_SECRET
+    from sqlalchemy import select
+    settings = Settings(_env_file=None, secret_key=TEST_SECRET)
+    user = register_user(db_session, email='existing@example.com', password='long-password-here', display_name='x', now=START, ip_address=None, request_id=None)
+    if case != 'password_email':
+        user.google_sub = 'known-sub'
+    if case == 'admin': user.role = 'admin'
+    if case == 'inactive': user.is_active = False
+    if case == 'locked': user.locked_until = START + timedelta(minutes=10)
+    db_session.commit()
+    sub = 'other-sub' if case in ('password_email', 'different_sub') else 'known-sub'
+    with pytest.raises(ApiError):
+        login_with_google(db_session, GoogleIdentity(sub, 'existing@example.com', 'Name'), settings=settings, now=START, ip_address=None, user_agent=None, request_id=None)
+    db_session.expire_all()
+    stored = db_session.scalar(select(User).where(User.email == 'existing@example.com'))
+    assert stored.google_sub == (None if case == 'password_email' else 'known-sub')
+    assert db_session.execute(text('SELECT count(*) FROM sessions')).scalar_one() == 0
+
+
+def test_google_only_password_is_invalid(new_client, db_session):
+    from tests.conftest import START, TEST_SECRET
+    from app.core.config import Settings
+    from app.services.auth import login_with_google
+    from app.services.google_oauth import GoogleIdentity
+    from tests.helpers import login
+    login_with_google(db_session, GoogleIdentity('only-sub','only@example.com','Test'), settings=Settings(_env_file=None, secret_key=TEST_SECRET), now=START, ip_address=None, user_agent=None, request_id=None)
+    response = login(new_client(), 'only@example.com', 'some-password')
+    assert response.status_code == 401
+    assert response.json()['error']['code'] == 'invalid_credentials'
+
+
+def test_two_callbacks_same_sub_create_one_account(new_client, monkeypatch, db_session):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from urllib.parse import parse_qs, urlsplit
+    from app.services import google_oauth
+    barrier = Barrier(2)
+    clients = [new_client(google_client_id='client', google_client_secret='secret') for _ in range(2)]
+    queries = [parse_qs(urlsplit(c.get('/api/v1/auth/google/start', follow_redirects=False).headers['location']).query) for c in clients]
+    nonce_by_code = {'one': queries[0]['nonce'][0], 'two': queries[1]['nonce'][0]}
+    def exchange(settings, code, verifier):
+        barrier.wait(timeout=10)
+        return {'iss':'accounts.google.com','aud':'client','exp':2000000000,'email':'race@example.com','email_verified':True,'sub':'race-sub','nonce':nonce_by_code[code]}
+    monkeypatch.setattr(google_oauth, 'exchange_code', exchange)
+    def call(i):
+        return clients[i].get('/api/v1/auth/google/callback', params={'code':['one','two'][i], 'state':queries[i]['state'][0]}, follow_redirects=False).status_code
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        assert list(executor.map(call, range(2))) == [302, 302]
+    assert db_session.execute(text("SELECT count(*) FROM users WHERE google_sub='race-sub'")).scalar_one() == 1
+
+
+@pytest.mark.parametrize('case', ['password_email','admin','inactive','locked','different_sub'])
+def test_callback_rejects_restricted_accounts(new_client, db_session, monkeypatch, case):
+    from urllib.parse import parse_qs, urlsplit
+    from datetime import timedelta
+    from app.services import google_oauth
+    from app.services.auth import register_user
+    from tests.conftest import START
+    user = register_user(db_session, email='blocked@example.com', password='long-password-here', display_name='Test', now=START, ip_address=None, request_id=None)
+    if case != 'password_email': user.google_sub = 'known'
+    if case == 'admin': user.role = 'admin'
+    if case == 'inactive': user.is_active = False
+    if case == 'locked': user.locked_until = START + timedelta(minutes=5)
+    db_session.commit()
+    client = new_client(google_client_id='client', google_client_secret='secret')
+    start = client.get('/api/v1/auth/google/start', follow_redirects=False)
+    query = parse_qs(urlsplit(start.headers['location']).query)
+    sub = 'different' if case in ('password_email','different_sub') else 'known'
+    monkeypatch.setattr(google_oauth, 'exchange_code', lambda *args: {'iss':'accounts.google.com','aud':'client','exp':2000000000,'email':'blocked@example.com','email_verified':True,'sub':sub,'nonce':query['nonce'][0]})
+    result = client.get('/api/v1/auth/google/callback', params={'code':'fake','state':query['state'][0]}, follow_redirects=False)
+    assert result.status_code == 401
+    assert result.json()['error']['code'] == 'google_login_failed'
+    assert client.get('/api/v1/auth/me').status_code == 401
+    db_session.expire_all()
+    assert db_session.get(type(user), user.id).google_sub == (None if case == 'password_email' else 'known')
+    assert db_session.execute(text('SELECT count(*) FROM sessions')).scalar_one() == 0
+
+
+@pytest.mark.parametrize('case', ['missing','tampered','expired','wrong_state','unicode_state'])
+def test_bad_flow_never_exchanges(new_client, monkeypatch, clock, case):
+    from urllib.parse import parse_qs, urlsplit
+    from app.services import google_oauth
+    client = new_client(google_client_id='client', google_client_secret='secret')
+    start = client.get('/api/v1/auth/google/start', follow_redirects=False)
+    query = parse_qs(urlsplit(start.headers['location']).query)
+    state = query['state'][0]
+    called = []
+    monkeypatch.setattr(google_oauth, 'exchange_code', lambda *args: called.append(True))
+    if case == 'missing': client.cookies.clear()
+    if case == 'tampered':
+        value = client.cookies.get('ipr_google_flow')
+        client.cookies.set('ipr_google_flow', value + 'x', domain='testserver.local', path='/api/v1/auth/google')
+    if case == 'expired': clock.advance(minutes=11)
+    if case == 'wrong_state': state = 'wrong'
+    if case == 'unicode_state': state = 'đ'
+    response = client.get('/api/v1/auth/google/callback', params={'code':'fake', 'state':state}, follow_redirects=False)
+    assert response.status_code == 401
+    assert response.json()['error']['code'] == 'google_login_failed'
+    assert not called
+    assert client.get('/api/v1/auth/me').status_code == 401
+
+
+def test_provider_disabled(new_client):
+    client = new_client()
+    assert client.get('/api/v1/auth/providers').json() == {'google': False}
+    assert client.get('/api/v1/auth/google/start', follow_redirects=False).status_code == 404
+
+
+def test_insecure_or_invalid_public_base_disables_google(new_client):
+    for base in ('http://localhost:9443', 'https://example.com/path?x=1', 'https://user@example.com'):
+        client = new_client(google_client_id='client', google_client_secret='secret', public_base_url=base)
+        assert client.get('/api/v1/auth/providers').json() == {'google': False}
+        assert client.get('/api/v1/auth/google/start', follow_redirects=False).status_code == 404

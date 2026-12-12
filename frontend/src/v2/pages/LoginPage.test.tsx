@@ -20,6 +20,12 @@ describe("cổng đăng nhập v2", () => {
     expect(html).toContain("cookie HttpOnly");
   });
 
+  it("mặc định ẩn Google khi chưa nhận danh sách provider và vẫn hiện mật khẩu", () => {
+    const html = render();
+    expect(html).not.toContain("Đăng nhập với Google");
+    expect(html).toContain('id="v2-auth-password"');
+  });
+
   it("hiện ghi chú phiên hết hạn ở vai trò thông báo", () => {
     const html = render("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
     expect(html).toContain('role="status"');

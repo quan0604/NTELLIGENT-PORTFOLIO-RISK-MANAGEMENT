@@ -107,3 +107,57 @@ def get_current_user(auth: CurrentAuth) -> AuthSessionOut:
         csrf_token=auth.csrf_token,
         session_expires_at=auth.session.expires_at,
     )
+
+
+def _google_enabled(settings: Settings) -> bool:
+    from urllib.parse import urlsplit
+    try:
+        base = urlsplit(settings.public_base_url)
+        return bool(settings.google_client_id.strip() and settings.google_client_secret.get_secret_value()
+                    and base.scheme == 'https' and base.hostname and base.port != 0
+                    and base.username is None and base.password is None
+                    and base.path in ('', '/') and not base.query and not base.fragment)
+    except ValueError:
+        return False
+
+
+@router.get('/providers')
+def providers(settings: AppSettings) -> dict[str, bool]:
+    return {'google': _google_enabled(settings)}
+
+
+@router.get('/google/start')
+def google_start(settings: AppSettings, now: Now):
+    from fastapi.responses import RedirectResponse
+    from app.core.errors import ApiError
+    from app.services import google_oauth
+    if not _google_enabled(settings):
+        raise ApiError(404, 'not_found', 'Không tìm thấy.')
+    flow = google_oauth.new_flow()
+    response = RedirectResponse(google_oauth.authorize_url(settings, flow), status_code=302)
+    response.set_cookie('ipr_google_flow', google_oauth.sign_flow(flow, secret=settings.require_secret_key(), now=now),
+                        max_age=600, path='/api/v1/auth/google', httponly=True, secure=True, samesite='lax')
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+@router.get('/google/callback')
+def google_callback(request: Request, db: DbSession, settings: AppSettings, now: Now):
+    import hmac
+    from fastapi.responses import RedirectResponse
+    from app.services import google_oauth
+    if not _google_enabled(settings):
+        raise google_oauth._failure()
+    flow = google_oauth.read_flow(request.cookies.get('ipr_google_flow'), secret=settings.require_secret_key(), now=now)
+    state, code = request.query_params.get('state'), request.query_params.get('code')
+    if not state or not code or not state.isascii() or not hmac.compare_digest(state, flow.state):
+        raise google_oauth._failure()
+    claims = google_oauth.exchange_code(settings, code, flow.verifier)
+    identity = google_oauth.validate_claims(claims, settings=settings, nonce=flow.nonce, now=now)
+    outcome = auth_service.login_with_google(db, identity, settings=settings, now=now, ip_address=client_ip(request),
+                                             user_agent=user_agent(request), request_id=request_id_of(request))
+    response = RedirectResponse('/v2/#/bieu-do', status_code=302)
+    set_session_cookie(response, token=outcome.session.token, settings=settings)
+    response.delete_cookie('ipr_google_flow', path='/api/v1/auth/google', httponly=True, secure=True, samesite='lax')
+    response.headers['Cache-Control'] = 'no-store'
+    return response

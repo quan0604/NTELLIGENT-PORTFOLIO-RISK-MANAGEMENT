@@ -11,6 +11,9 @@ services:
     image: iprm-v3-backend:local
     environment:
       # Ngưỡng (giây) để SSE coi một quote là cũ khi tính trạng thái hiệu lực; cùng giá trị với feed bên dưới.
+      IPRM_GOOGLE_CLIENT_ID: ${IPRM_GOOGLE_CLIENT_ID:-}
+      IPRM_GOOGLE_CLIENT_SECRET: ${IPRM_GOOGLE_CLIENT_SECRET:-}
+      IPRM_PUBLIC_BASE_URL: ${IPRM_PUBLIC_BASE_URL:-https://localhost:9443}
       IPRM_FEED_STALE_SECONDS: ${IPRM_FEED_STALE_SECONDS:-15}
   maintenance:
     image: iprm-v3-backend:local

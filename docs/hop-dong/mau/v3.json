@@ -473,6 +473,9 @@
           }
         ]
       }
-    }
+    },
+    {"name": "getAuthProviders · chưa cấu hình", "operationId": "getAuthProviders", "status": 200, "response": {"google": false}},
+    {"name": "startGoogleLogin · chưa cấu hình", "operationId": "startGoogleLogin", "status": 404, "response": {"error": {"code": "not_found", "details": [], "request_id": "req_fixture", "message": "Không tìm thấy."}}},
+    {"name": "finishGoogleLogin · lỗi chung", "operationId": "finishGoogleLogin", "status": 401, "response": {"error": {"code": "google_login_failed", "details": [], "request_id": "req_fixture", "message": "Không thể đăng nhập bằng Google. Vui lòng thử lại."}}}
   ]
 }

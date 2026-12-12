@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from "react";
-import { ApiError, fieldErrorsFrom, messageWithRequestId } from "../../api/client";
+import { useEffect, useState, type FormEvent } from "react";
+import { apiRequest, ApiError, fieldErrorsFrom, messageWithRequestId } from "../../api/client";
 import { loginUser, registerUser } from "../../api/resources";
 import type { AuthSession } from "../../api/types";
 import "./login.css";
@@ -29,6 +29,14 @@ function focusFirstInvalid(): void {
 }
 
 export function LoginPage({ onSignedIn, notice = null, onClearNotice }: LoginPageProps) {
+  const [googleEnabled, setGoogleEnabled] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    apiRequest<{ google: boolean }>("/auth/providers", { signal: controller.signal })
+      .then((providers) => { if (!controller.signal.aborted) setGoogleEnabled(providers.google === true); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -242,6 +250,9 @@ export function LoginPage({ onSignedIn, notice = null, onClearNotice }: LoginPag
             </button>
           </form>
 
+          {mode === "login" && googleEnabled ? (
+            <a className="v2-button v2-login-submit" href="/api/v1/auth/google/start">Đăng nhập với Google</a>
+          ) : null}
           <p className="v2-login-switch">
             {mode === "login" ? "Chưa có tài khoản?" : "Đã có tài khoản?"}{" "}
             <button

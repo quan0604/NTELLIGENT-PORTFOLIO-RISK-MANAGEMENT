@@ -230,6 +230,59 @@ paths:
           $ref: '#/components/responses/OriginForbidden'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /api/v1/auth/providers:
+    get:
+      tags: [auth]
+      operationId: getAuthProviders
+      summary: Nhà cung cấp đăng nhập khả dụng
+      x-status: implemented
+      x-task: V3
+      security: []
+      responses:
+        '200':
+          description: Trạng thái cấu hình Google.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [google]
+                properties:
+                  google: {type: boolean}
+  /api/v1/auth/google/start:
+    get:
+      tags: [auth]
+      operationId: startGoogleLogin
+      summary: Bắt đầu luồng Google OAuth
+      x-status: implemented
+      x-task: V3
+      security: []
+      responses:
+        '302':
+          description: Chuyển tới Google và đặt cookie flow.
+        '404':
+          description: Google chưa được cấu hình.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/v1/auth/google/callback:
+    get:
+      tags: [auth]
+      operationId: finishGoogleLogin
+      summary: Hoàn tất luồng Google OAuth
+      x-status: implemented
+      x-task: V3
+      security: []
+      parameters:
+        - {name: code, in: query, required: false, schema: {type: string}}
+        - {name: state, in: query, required: false, schema: {type: string}}
+      responses:
+        '302':
+          description: Đặt phiên và chuyển tới bàn biểu đồ.
+        '401':
+          description: Không thể đăng nhập.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
   /api/v1/auth/login:
     post:
       tags:

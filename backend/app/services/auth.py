@@ -466,3 +466,28 @@ def public_user_fields(user: User) -> dict[str, Any]:
         "display_name": user.display_name,
         "role": user.role,
     }
+
+
+def login_with_google(db: Session, identity, *, settings: Settings, now: datetime,
+                      ip_address: str | None, user_agent: str | None, request_id: str | None) -> LoginOutcome:
+    """Đăng nhập theo sub; email trùng tuyệt đối không tự liên kết."""
+    from app.services.google_oauth import _failure
+    email = normalize_email(identity.email)
+    user = db.scalar(select(User).where(User.google_sub == identity.sub).with_for_update())
+    if user is None:
+        db.execute(pg_insert(User).values(
+            id=uuid.uuid4(), email=email, google_sub=identity.sub, password_hash='!google',
+            display_name=(identity.name.strip()[:100] or default_display_name(email)), role='user',
+            is_active=True, failed_login_count=0, created_at=now, updated_at=now,
+        ).on_conflict_do_nothing())
+        user = db.scalar(select(User).where(User.google_sub == identity.sub).with_for_update())
+    if user is None or user.role == 'admin' or not user.is_active or (user.locked_until and user.locked_until > now):
+        db.rollback()
+        raise _failure()
+    user.last_login_at = now
+    user.updated_at = now
+    issued = create_session(db, settings=settings, user=user, now=now, user_agent=user_agent, ip_address=ip_address)
+    audit.record(db, action='auth.login_succeeded', now=now, actor_user_id=user.id,
+                 entity_type='session', entity_id=str(issued.row.id), ip_address=ip_address, request_id=request_id)
+    db.commit()
+    return LoginOutcome(user=user, session=issued)

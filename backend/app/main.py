@@ -1,3 +1,4 @@
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Literal
@@ -10,6 +11,22 @@ from app.core.config import Settings, check_startup_configuration, get_settings
 from app.core.errors import UnhandledErrorMiddleware, register_exception_handlers
 from app.core.request_id import RequestIdMiddleware
 from app.core.version import API_VERSION
+
+
+class GoogleCallbackAccessFilter(logging.Filter):
+    """Remove OAuth query only from Uvicorn's callback access record."""
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) == 5 and isinstance(args[2], str):
+            path = args[2].partition('?')[0]
+            if path == '/api/v1/auth/google/callback':
+                record.args = (args[0], args[1], path, args[3], args[4])
+        return True
+
+
+_access_logger = logging.getLogger('uvicorn.access')
+if not any(isinstance(f, GoogleCallbackAccessFilter) for f in _access_logger.filters):
+    _access_logger.addFilter(GoogleCallbackAccessFilter())
 
 
 class HealthResponse(BaseModel):
