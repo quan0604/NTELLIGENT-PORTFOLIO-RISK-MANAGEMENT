@@ -472,25 +472,29 @@ def test_binance_quote_left_as_simulated_in_live_mode_is_not_used(
     assert response.json()["error"]["code"] == "price_unavailable"
 
 
-def test_create_accepts_a_binance_quote_exactly_at_the_stale_limit(
+def test_create_accepts_a_binance_quote_while_it_is_still_live(
     client_a: tuple[TestClient, str], market: dict[str, int], clock: FakeClock
 ) -> None:
-    """Ranh giới giống SSE: tuổi đúng bằng feed_stale_seconds (15 giây) còn hiệu lực."""
+    """Quote Binance còn live khi tuổi không vượt 2/3 feed_stale_seconds (10 giây với cấu hình mặc định 15)."""
     client, token = client_a
-    clock.advance(seconds=15)
+    clock.advance(seconds=10)
 
     response = _create(client, token, market["BTCUSDT"], "50000")
 
     assert response.status_code == 201, response.text
+    assert response.json()["source"] == "binance_spot"
+    assert response.json()["direction"] == "cross_up"
 
 
-def test_create_refuses_an_expired_binance_quote_and_stores_nothing(
-    client_a: tuple[TestClient, str], market: dict[str, int], clock: FakeClock, db_session: Session
+@pytest.mark.parametrize("age_seconds", [11, 15, 16])
+def test_create_refuses_a_binance_quote_that_is_not_live_and_stores_nothing(
+    client_a: tuple[TestClient, str], market: dict[str, int], clock: FakeClock, db_session: Session, age_seconds: int
 ) -> None:
+    """11 và 15 giây là stale theo SSE, 16 giây là down. Cả ba đều không còn hiệu lực để đặt cảnh báo."""
     client, token = client_a
-    clock.advance(seconds=16)
+    clock.advance(seconds=age_seconds)
     quote = db_session.get(LiveQuote, market["BTCUSDT"])
-    assert quote is not None and quote.state == "live"  # DB vẫn ghi live: chỉ tuổi quote làm nó hết hạn
+    assert quote is not None and quote.state == "live"  # DB vẫn ghi live: chỉ tuổi quote làm nó không còn hiệu lực
 
     response = _create(client, token, market["BTCUSDT"], "50000")
 
@@ -499,12 +503,13 @@ def test_create_refuses_an_expired_binance_quote_and_stores_nothing(
     assert db_session.scalar(select(func.count()).select_from(PriceAlert)) == 0
 
 
-def test_patch_refuses_an_expired_binance_quote_and_keeps_the_record(
-    client_a: tuple[TestClient, str], market: dict[str, int], clock: FakeClock, db_session: Session
+@pytest.mark.parametrize("age_seconds", [11, 15, 16])
+def test_patch_refuses_a_binance_quote_that_is_not_live_and_keeps_the_record(
+    client_a: tuple[TestClient, str], market: dict[str, int], clock: FakeClock, db_session: Session, age_seconds: int
 ) -> None:
     client, token = client_a
     created = _create(client, token, market["BTCUSDT"], "50000").json()
-    clock.advance(seconds=16)
+    clock.advance(seconds=age_seconds)
 
     response = client.patch(
         f"/api/v1/price-alerts/{created['id']}",

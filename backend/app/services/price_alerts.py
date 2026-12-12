@@ -49,9 +49,9 @@ def current_quote(db: Session, instrument: Instrument, *, now: datetime, stale_s
     """Nguồn và giá đang hiệu lực để đặt cảnh báo cho mã này, theo chế độ feed.
 
     - Feed mô phỏng, hoặc mã mô phỏng: chỉ quote `simulated`.
-    - Feed trực tiếp và mã Binance: chỉ quote `live`, nguồn là nguồn của mã. Quote quá hạn theo đúng
-      ranh giới SSE (`effective_state` trả `down`) coi như không có giá.
-    Không có quote, quote sai nhãn, quá hạn hoặc không có dòng feed thì trả 422 price_unavailable.
+    - Feed trực tiếp và mã Binance: chỉ quote có trạng thái hiệu lực `live` (theo `effective_state`, cùng ranh giới
+      với SSE), nguồn là nguồn của mã. Trạng thái hiệu lực `stale` hoặc `down` coi như không có giá.
+    Không có quote, quote sai nhãn, không live hoặc không có dòng feed thì trả 422 price_unavailable.
     """
     feed = read_feed_status(db)
     quote = db.get(LiveQuote, instrument.id)
@@ -63,7 +63,7 @@ def current_quote(db: Session, instrument: Instrument, *, now: datetime, stale_s
         expected_state, source = SIMULATED, SIMULATED
     if quote.state != expected_state:
         raise _price_unavailable()
-    if expected_state == "live" and effective_state(quote.state, quote.ts, now, stale_seconds) == "down":
+    if expected_state == "live" and effective_state(quote.state, quote.ts, now, stale_seconds) != "live":
         raise _price_unavailable()
     return source, quote.price
 
