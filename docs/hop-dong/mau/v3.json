@@ -240,6 +240,43 @@
       "operationId": "clearInstrumentFlag",
       "status": 204,
       "tham_so": { "instrument_id": "1" }
+    },
+    {
+      "name": "streamEvents · event status (phát ngay khi mở)",
+      "operationId": "streamEvents",
+      "status": 200,
+      "tham_so": { "bar": "1:5m", "watch": "1" },
+      "su_kien": {
+        "event": "status",
+        "data": { "mode": "live", "state": "live", "updated_at": 1765500000 }
+      }
+    },
+    {
+      "name": "streamEvents · event quote",
+      "operationId": "streamEvents",
+      "status": 200,
+      "tham_so": { "bar": "1:5m", "watch": "1" },
+      "su_kien": {
+        "event": "quote",
+        "data": {
+          "id": 1, "symbol": "BTCUSDT", "price": "67000.12000000", "ts": 1765500001,
+          "state": "live", "source": "binance_spot", "day_change_pct": "1.25"
+        }
+      }
+    },
+    {
+      "name": "streamEvents · event bar",
+      "operationId": "streamEvents",
+      "status": 200,
+      "tham_so": { "bar": "1:5m", "watch": "1" },
+      "su_kien": {
+        "event": "bar",
+        "data": {
+          "id": 1, "interval": "5m", "source": "binance_spot", "open_time": 1765500000,
+          "open": "67000.00000000", "high": "67010.00000000", "low": "66990.00000000",
+          "close": "67000.12000000", "volume": "12.50000000"
+        }
+      }
     }
   ]
 }

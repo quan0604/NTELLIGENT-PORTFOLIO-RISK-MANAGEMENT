@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from app.analytics.intraday import INTERVAL_SECONDS, resample_candles, source_interval
 from app.core.errors import ApiError
 from app.db.models import Instrument, InstrumentCandle, InstrumentFlag
+from app.feed.store import read_feed_status
 from app.market_data.intraday_synthetic import Candle
 from app.schemas.instruments import CandleOut, CandleSeriesOut
 
@@ -49,9 +50,10 @@ def list_instruments(db: Session, *, user_id: uuid.UUID, kind: str | None, q: st
         )
     stmt = stmt.order_by(Instrument.sort_order, Instrument.id)
     flagged = set(db.scalars(select(InstrumentFlag.instrument_id).where(InstrumentFlag.user_id == user_id)))
+    feed_mode = read_feed_mode(db)
     rows: list[dict[str, Any]] = []
     for row in db.scalars(stmt):
-        last, day_change = _quote(db, row)
+        last, day_change = _quote(db, row, feed_mode=feed_mode)
         rows.append(
             {
                 "id": row.id,
@@ -78,7 +80,9 @@ def candles(db: Session, instrument: Instrument, *, interval: str, limit: int) -
     bucket_seconds = INTERVAL_SECONDS[interval]
     step_seconds = INTERVAL_SECONDS[stored]
     per_bucket = bucket_seconds // step_seconds
-    source = _choose_source(_available_sources(db, instrument.id, stored), instrument.source)
+    source = _choose_source(
+        _available_sources(db, instrument.id, stored), instrument.source, feed_mode=read_feed_mode(db)
+    )
     if source is None:
         return CandleSeriesOut(
             instrument_id=instrument.id, symbol=instrument.symbol, interval=interval, source=None, bars=[]
@@ -142,7 +146,16 @@ def _available_sources(db: Session, instrument_id: int, interval: str) -> dict[s
     return {source: newest for source, newest in rows}
 
 
-def _choose_source(available: dict[str, datetime], expected: str) -> str | None:
+def read_feed_mode(db: Session) -> str | None:
+    """Chế độ feed đang chạy (live hoặc simulated); None khi chưa có dòng feed_status."""
+    row = read_feed_status(db)
+    return row.mode if row is not None else None
+
+
+def _choose_source(available: dict[str, datetime], expected: str, *, feed_mode: str | None = None) -> str | None:
+    """Nguồn của một chuỗi nến. Feed chạy simulated và có nến simulated thì dùng simulated; còn lại như REST."""
+    if feed_mode == SIMULATED and SIMULATED in available:
+        return SIMULATED
     if expected in available:
         return expected
     if SIMULATED in available:
@@ -152,9 +165,9 @@ def _choose_source(available: dict[str, datetime], expected: str) -> str | None:
     return max(available, key=lambda source: (available[source], source))
 
 
-def _quote(db: Session, instrument: Instrument) -> tuple[str | None, str | None]:
+def _quote(db: Session, instrument: Instrument, *, feed_mode: str | None) -> tuple[str | None, str | None]:
     """Giá đóng của nến 1 phút mới nhất và phần trăm thay đổi so với nến cách 24 giờ trước."""
-    source = _choose_source(_available_sources(db, instrument.id, "1m"), instrument.source)
+    source = _choose_source(_available_sources(db, instrument.id, "1m"), instrument.source, feed_mode=feed_mode)
     if source is None:
         return None, None
     latest = db.execute(

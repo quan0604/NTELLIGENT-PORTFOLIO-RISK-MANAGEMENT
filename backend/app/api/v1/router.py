@@ -21,6 +21,7 @@ from app.api.v1 import (
     reports,
     profile,
     risk,
+    stream,
     transactions,
     watchlists,
     what_if,
@@ -43,6 +44,7 @@ api_router.include_router(benchmarks.router)
 api_router.include_router(watchlists.router)
 api_router.include_router(imports.router)
 api_router.include_router(instruments.router)
+api_router.include_router(stream.router)
 api_router.include_router(alerts.router)
 api_router.include_router(paper_groups.router)
 api_router.include_router(paper_orders.router)

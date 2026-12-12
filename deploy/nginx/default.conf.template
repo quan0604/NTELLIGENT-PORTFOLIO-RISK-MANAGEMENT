@@ -123,6 +123,28 @@ server {
         return 413 '{"error":{"code":"payload_too_large","message":"Nội dung yêu cầu vượt quá 3 MB (Nginx chặn trước khi tới ứng dụng). Tệp nhập tối đa 2 MB.","details":[],"request_id":"$request_id"}}';
     }
 
+    # (Task 21) Luồng SSE /api/v1/stream: tắt bộ đệm để khung đến trình duyệt ngay, kéo dài thời gian đọc tới 1 giờ.
+    # Khối này có add_header riêng nên KHÔNG kế thừa các header ở cấp server: phải lặp lại các header bảo mật và hsts.inc.
+    # X-Accel-Buffering cũng gửi từ đây để không phụ thuộc vào header của ứng dụng.
+    location = /api/v1/stream {
+        set $api_upstream backend:8000;
+        proxy_pass http://$api_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Request-Id $request_id;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 1h;
+        proxy_buffering off;
+        proxy_cache off;
+        include /etc/nginx/conf.d/hsts.inc;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header X-Accel-Buffering no always;
+    }
+
     location /api/ {
         set $api_upstream backend:8000;
         proxy_pass http://$api_upstream;

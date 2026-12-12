@@ -2400,6 +2400,48 @@ paths:
           $ref: '#/components/responses/CsrfFailed'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/v1/stream:
+    get:
+      tags:
+      - stream
+      operationId: streamEvents
+      summary: Luồng SSE trực tiếp của bàn biểu đồ
+      description: 'Luồng `text/event-stream` với ba sự kiện, mỗi khung `event: <tên>` và `data: <JSON một dòng>`. `status` (`StreamStatusEvent`) phát ngay khi mở và khi (mode, state) đổi. `quote` (`StreamQuoteEvent`) phát một lần cho mỗi mã trong `watch` khi giá, thời điểm hoặc trạng thái hiệu lực đổi, kể cả khi chỉ tuổi giá vượt ngưỡng. `bar` (`StreamBarEvent`) phát ô hiện tại và ô ngay trước nó của khung trong `bar`, mỗi ô khi nội dung đổi, ô trước phát trước. Máy chủ kiểm thay đổi mỗi giây, gửi `: ping` mỗi 15 giây và đóng sau 600 giây để trình duyệt tự nối lại. Mỗi lần đọc dùng một phiên cơ sở dữ liệu ngắn, không giữ kết nối khi chờ và không làm mới `last_seen_at`; phiên hết hạn, bị thu hồi hoặc người dùng bị khóa thì luồng kết thúc. `bar` và `watch` đều tùy chọn: thiếu thì không phát loại sự kiện đó. Mã trong `watch` không tồn tại hoặc không hoạt động bị bỏ qua; mã trong `bar` không hợp lệ trả `404`.'
+      x-status: implemented
+      x-task: V3
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: bar
+        in: query
+        required: false
+        description: Khung của bàn biểu đồ, dạng `<id>:<khung>` với khung `1m`, `5m`, `15m`, `1h`, `4h` hoặc `1d`. Thiếu thì không có sự kiện `bar`.
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{0,17}:(1m|5m|15m|1h|4h|1d)$
+          examples:
+          - '1:5m'
+      - name: watch
+        in: query
+        required: false
+        description: Danh sách khóa mã (`Instrument.id`) cách nhau bằng dấu phẩy, tối đa 50 mã. Thiếu hoặc rỗng thì không có sự kiện `quote`. Sai định dạng hoặc quá 50 mã trả `422`.
+        schema:
+          type: string
+          examples:
+          - 1,2,3
+      responses:
+        '200':
+          description: 'Luồng SSE. Tiêu đề `Content-Type: text/event-stream; charset=utf-8`, `Cache-Control: no-cache`, `X-Accel-Buffering: no`. Khung đầu tiên luôn là `event: status`.'
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /api/v1/prices/status:
     get:
       tags:
@@ -5329,6 +5371,132 @@ components:
           - binance_spot
           - binance_futures
           - simulated
+    StreamStatusEvent:
+      description: 'Khung `event: status`. Chưa có dòng feed_status thì mode và updated_at là null và state là down. Khi mode là live mà quote thật mới nhất đã cũ hơn IPRM_FEED_STALE_SECONDS thì state là down.'
+      type: object
+      required:
+      - mode
+      - state
+      - updated_at
+      additionalProperties: false
+      properties:
+        mode:
+          type:
+          - string
+          - 'null'
+          enum:
+          - live
+          - simulated
+          - null
+        state:
+          type: string
+          enum:
+          - live
+          - stale
+          - down
+          - simulated
+        updated_at:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          description: Epoch giây UTC của updated_at trong feed_status.
+    StreamQuoteEvent:
+      description: 'Khung `event: quote`, một khung cho mỗi mã đã đổi. `state` là trạng thái hiệu lực, tính theo tuổi `ts` so với IPRM_FEED_STALE_SECONDS.'
+      type: object
+      required:
+      - id
+      - symbol
+      - price
+      - ts
+      - state
+      - source
+      - day_change_pct
+      additionalProperties: false
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        symbol:
+          type: string
+        price:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+        ts:
+          type: integer
+          minimum: 0
+          description: Epoch giây UTC của giá.
+        state:
+          type: string
+          enum:
+          - live
+          - stale
+          - down
+          - simulated
+        source:
+          type: string
+          enum:
+          - binance_spot
+          - binance_futures
+          - simulated
+        day_change_pct:
+          type:
+          - string
+          - 'null'
+          pattern: ^-?\d+\.\d{2}$
+          description: Phần trăm so với close nến 1m cùng nguồn tại open_time <= ts - 24 giờ. Null khi chưa có nến đó.
+    StreamBarEvent:
+      description: 'Khung `event: bar`, một khung cho mỗi ô (ô hiện tại và ô ngay trước nó). Một chuỗi chỉ dùng đúng một nguồn.'
+      type: object
+      required:
+      - id
+      - interval
+      - source
+      - open_time
+      - open
+      - high
+      - low
+      - close
+      - volume
+      additionalProperties: false
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        interval:
+          type: string
+          enum:
+          - 1m
+          - 5m
+          - 15m
+          - 1h
+          - 4h
+          - 1d
+        source:
+          type: string
+          enum:
+          - binance_spot
+          - binance_futures
+          - simulated
+        open_time:
+          type: integer
+          minimum: 0
+          description: Đầu ô, epoch giây UTC.
+        open:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+        high:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+        low:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+        close:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+        volume:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
     InstrumentCandleSeries:
       type: object
       required:

@@ -1,13 +1,65 @@
 # Chồng thêm cho bản v3: ảnh có tên riêng để không ghi đè ảnh của v2.
+#
+# Tiến trình feed (v3 Task 20/21): dịch vụ `feed` chỉ có trong tệp này, nên stack v2 (compose.yaml) không tự chạy feed.
+# Feed nối WebSocket công khai của Binance qua mạng iprm_web và ghi vào PostgreSQL qua iprm_data. Không tham gia
+# iprm_api và không publish cổng. Image backend không có HEALTHCHECK HTTP (healthcheck của image chỉ kiểm PostgreSQL
+# cho backend), nên feed dùng healthcheck kiểm tiến trình riêng (xem khối healthcheck bên dưới).
 services:
   migrate:
     image: iprm-v3-backend:local
   backend:
     image: iprm-v3-backend:local
+    environment:
+      # Ngưỡng (giây) để SSE coi một quote là cũ khi tính trạng thái hiệu lực; cùng giá trị với feed bên dưới.
+      IPRM_FEED_STALE_SECONDS: ${IPRM_FEED_STALE_SECONDS:-15}
   maintenance:
     image: iprm-v3-backend:local
   worker:
     image: iprm-v3-backend:local
+  feed:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    image: iprm-v3-backend:local
+    # Build từ nguồn thay vì kéo ảnh: `up --build` không gọi pull cho image chỉ có ở máy này.
+    pull_policy: build
+    command: ["python", "-m", "app.feed"]
+    restart: unless-stopped
+    environment:
+      # Điểm vào chung của image backend (backend/docker-entrypoint.sh) từ chối khởi động khi thiếu SECRET_KEY,
+      # nên feed cần biến này như các dịch vụ khác cùng image. Không in giá trị; feed không dùng khóa để làm gì khác.
+      SECRET_KEY: ${SECRET_KEY:?Thiếu SECRET_KEY trong deploy/.env. Chạy deploy/gen-secrets trước.}
+      DATABASE_URL: postgresql+psycopg://iprm:${POSTGRES_PASSWORD:?Thiếu POSTGRES_PASSWORD trong deploy/.env.}@postgres:5432/iprm
+      # live: nối Binance; simulated: toàn bộ mã dùng bộ giả lập (xem backend/app/core/config.py).
+      IPRM_FEED_MODE: ${IPRM_FEED_MODE:-live}
+      IPRM_FEED_STALE_SECONDS: ${IPRM_FEED_STALE_SECONDS:-15}
+      IPRM_FEED_SPOT_WS: ${IPRM_FEED_SPOT_WS:-wss://stream.binance.com:9443/stream?streams=}
+      IPRM_FEED_FUTURES_WS: ${IPRM_FEED_FUTURES_WS:-wss://fstream.binance.com/market/stream?streams=}
+      IPRM_FEED_SPOT_REST: ${IPRM_FEED_SPOT_REST:-https://api.binance.com/api/v3/klines}
+      IPRM_FEED_FUTURES_REST: ${IPRM_FEED_FUTURES_REST:-https://fapi.binance.com/fapi/v1/klines}
+    # Thay HEALTHCHECK kế thừa từ image (db-check của backend, không phản ánh feed). Feed không có cổng HTTP, và
+    # không ghi heartbeat định kỳ vào DB (feed_status chỉ ghi khi trạng thái đổi), nên kiểm tiến trình: PID 1 là
+    # `python -m app.feed` (entrypoint dùng exec). Đây chỉ bắt được tiến trình đã thoát/không chạy, không bắt được
+    # vòng lặp bị treo. Khi thất bại, `up --wait` không hoàn tất và container được khởi động lại theo restart policy.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys; sys.exit(0 if b'app.feed' in open('/proc/1/cmdline','rb').read().split(b'\\0') else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - iprm_data
+      - iprm_web
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
   frontend:
     image: iprm-v3-frontend:local
   edge:

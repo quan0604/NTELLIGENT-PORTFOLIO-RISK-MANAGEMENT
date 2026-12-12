@@ -17,6 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.models import Instrument, InstrumentCandle, InstrumentFlag
+from app.feed.store import set_feed_status
 from app.market_data.instruments import INSTRUMENT_CATALOG, seed_instruments, sync_catalog
 from tests.conftest import PASSWORD_A, PASSWORD_B, START
 from tests.contract import assert_matches_contract
@@ -250,6 +251,29 @@ def test_limit_applies_after_resampling(client_a: tuple[TestClient, str], hand_d
     assert Decimal(five["bars"][0]["open"]) == Decimal("1.0820")
     one = _candles(client, hand_data["EURUSD"], "1m", limit=2)
     assert [bar["open_time"] for bar in one["bars"]] == [T0 + 28 * 60, T0 + 29 * 60]
+
+
+def test_simulated_feed_mode_routes_candles_and_quote_to_simulated(
+    client_a: tuple[TestClient, str], hand_data: dict[str, int], db_session: Session
+) -> None:
+    """Mode feed simulated và có nến simulated ở khung gốc thì chọn nguồn simulated, cả nến lẫn giá danh mục."""
+    client, _ = client_a
+    btc = hand_data["BTCUSDT"]
+    # Chưa có feed_status hoặc mode live: giữ hành vi cũ, chọn nguồn dự kiến binance_spot.
+    assert _candles(client, btc, "1m")["source"] == "binance_spot"
+    set_feed_status(db_session, "live", "live", {})
+    db_session.commit()
+    assert _candles(client, btc, "1m")["source"] == "binance_spot"
+    assert Decimal(next(item for item in _listed(client) if item["symbol"] == "BTCUSDT")["last"]) == Decimal("209")
+
+    set_feed_status(db_session, "simulated", "simulated", {})
+    db_session.commit()
+    series = _candles(client, btc, "1m")
+    assert series["source"] == "simulated"
+    assert [bar["open_time"] for bar in series["bars"]] == [T0 + i * 60 for i in range(10)]
+    assert {bar["source"] for bar in series["bars"]} == {"simulated"}
+    btc_row = next(item for item in _listed(client) if item["symbol"] == "BTCUSDT")
+    assert Decimal(btc_row["last"]) == Decimal("110")  # close nến simulated phút cuối (100 + 9 + 1)
 
 
 def test_empty_instrument_returns_no_source_and_no_bars(
