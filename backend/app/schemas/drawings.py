@@ -28,7 +28,7 @@ class Drawing(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: Annotated[str, StringConstraints(min_length=1, max_length=128)]
     tool: ToolId
-    points: Annotated[list[Point], Field(min_length=15, max_length=15)]
+    points: Annotated[list[Point], Field(min_length=1, max_length=5)]
     style: DrawingStyle
     locked: bool
     hidden: bool

@@ -9,10 +9,10 @@ from typing import Any
 import pytest
 import json
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db.models import Instrument
+from app.db.models import ChartDrawing, Instrument
 from app.market_data.instruments import sync_catalog
 from tests.conftest import PASSWORD_A, PASSWORD_B
 from tests.helpers import csrf_headers, register_and_login
@@ -31,8 +31,8 @@ def drawing_users(new_client: Callable[..., TestClient], db_session: Session):
     return a, ta, b, tb, ids
 
 
-def drawing() -> dict[str, Any]:
-    return {"id": "d1", "tool": "trend", "points": [{"t": i, "p": 2.0} for i in range(15)],
+def drawing(*, points: int = 2, ident: str = "d1") -> dict[str, Any]:
+    return {"id": ident, "tool": "trend", "points": [{"t": 1797076800000 + i * 60000, "p": 2.0 + i} for i in range(points)],
             "style": {"color": "#fff", "width": 2, "dash": False},
             "locked": False, "hidden": False}
 
@@ -47,6 +47,43 @@ def test_drawings_round_trip_isolated_by_user_and_instrument(drawing_users):
     assert a.get(f"/api/v1/instruments/{two}/drawings").json() == {"version": 0, "drawings": []}
     deleted = a.put(f"/api/v1/instruments/{one}/drawings", json={"base_version": 1, "drawings": []}, headers=csrf_headers(ta))
     assert deleted.json() == {"version": 2, "drawings": []}
+
+
+@pytest.mark.parametrize("count", [1, 2, 5])
+def test_one_two_and_five_points_are_accepted_and_round_trip(drawing_users, count):
+    a, ta, _, _, ids = drawing_users
+    path = f"/api/v1/instruments/{ids['BTCUSDT']}/drawings"
+    submitted = drawing(points=count)
+    written = a.put(path, json={"base_version": 0, "drawings": [submitted]}, headers=csrf_headers(ta))
+    assert written.status_code == 200, written.text
+    saved = a.get(path).json()
+    assert saved == {"version": 1, "drawings": [submitted]}
+    if count == 2:
+        assert saved["drawings"][0]["points"] == [
+            {"t": 1797076800000, "p": 2.0}, {"t": 1797076860000, "p": 3.0}
+        ]
+
+
+@pytest.mark.parametrize("count", [0, 6, 15])
+def test_zero_six_and_fifteen_points_are_rejected_without_changing_saved_version(drawing_users, count):
+    a, ta, _, _, ids = drawing_users
+    path = f"/api/v1/instruments/{ids['BTCUSDT']}/drawings"
+    baseline = drawing(points=2)
+    assert a.put(path, json={"base_version": 0, "drawings": [baseline]}, headers=csrf_headers(ta)).status_code == 200
+    invalid = a.put(path, json={"base_version": 1, "drawings": [drawing(points=count)]}, headers=csrf_headers(ta))
+    assert invalid.status_code == 422
+    assert a.get(path).json() == {"version": 1, "drawings": [baseline]}
+
+
+def test_nonzero_base_version_cannot_create_first_document(drawing_users, db_session: Session):
+    a, ta, _, _, ids = drawing_users
+    path = f"/api/v1/instruments/{ids['BTCUSDT']}/drawings"
+    assert a.get(path).json() == {"version": 0, "drawings": []}
+    response = a.put(path, json={"base_version": 7, "drawings": [drawing(points=2)]}, headers=csrf_headers(ta))
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "drawings_conflict"
+    assert a.get(path).json() == {"version": 0, "drawings": []}
+    assert db_session.scalar(select(func.count()).select_from(ChartDrawing).where(ChartDrawing.instrument_id == ids["BTCUSDT"])) == 0
 
 
 def test_auth_csrf_conflict_and_missing_instrument(drawing_users, new_client):
@@ -72,11 +109,11 @@ def test_invalid_drawings_are_rejected_without_modifying_document(drawing_users,
         bad = [{} for _ in range(201)]
         response = a.put(path, json={"base_version": 1, "drawings": bad}, headers=csrf_headers(ta))
     elif case == "unknown_tool":
-        bad = [{**drawing(), "tool": "unknown"}]
+        bad = [{**drawing(points=2), "tool": "unknown"}]
         response = a.put(path, json={"base_version": 1, "drawings": bad}, headers=csrf_headers(ta))
     else:
         invalid = float("nan") if case == "nan" else float("inf")
-        bad = [{**drawing(), "points": [{"t": 1, "p": invalid}] + drawing()["points"][1:]}]
+        bad = [{**drawing(points=2), "points": [{"t": 1797076800000, "p": invalid}, {"t": 1797076860000, "p": 3.0}]}]
         raw = json.dumps({"base_version": 1, "drawings": bad}, allow_nan=True).encode()
         response = a.put(path, content=raw, headers={**csrf_headers(ta), "content-type": "application/json"})
     assert response.status_code == 422
@@ -92,6 +129,22 @@ def test_oversized_stream_is_rejected_and_document_is_unchanged(drawing_users):
     assert a.get(path).json() == {"version": 0, "drawings": []}
 
 
+def test_body_byte_limit_accepts_49152_and_rejects_49153_in_stream(drawing_users):
+    a, ta, _, _, ids = drawing_users
+    path = f"/api/v1/instruments/{ids['BTCUSDT']}/drawings"
+    def padded(version: int, size: int) -> bytes:
+        raw = json.dumps({"base_version": version, "drawings": [drawing(points=2)]}, separators=(",", ":")).encode()
+        assert len(raw) < size
+        return raw + b" " * (size - len(raw))
+    exact = padded(0, 49152)
+    accepted = a.put(path, content=iter([exact[:16384], exact[16384:32768], exact[32768:]]), headers={**csrf_headers(ta), "content-type": "application/json"})
+    assert accepted.status_code == 200
+    overflow = padded(1, 49153)
+    rejected = a.put(path, content=iter([overflow[:16384], overflow[16384:32768], overflow[32768:]]), headers={**csrf_headers(ta), "content-type": "application/json"})
+    assert rejected.status_code == 413 and rejected.json()["error"]["code"] == "drawings_too_large"
+    assert a.get(path).json() == {"version": 1, "drawings": [drawing(points=2)]}
+
+
 def test_simultaneous_initial_writes_only_one_wins(drawing_users):
     a, ta, _, _, ids = drawing_users
     path = f"/api/v1/instruments/{ids['BTCUSDT']}/drawings"
@@ -104,6 +157,22 @@ def test_simultaneous_initial_writes_only_one_wins(drawing_users):
     assert sorted(results) == [200, 409]
     stored = a.get(path).json()
     assert stored["version"] == 1 and len(stored["drawings"]) == 1
+
+
+def test_simultaneous_updates_of_same_version_only_one_wins(drawing_users):
+    a, ta, _, _, ids = drawing_users
+    path = f"/api/v1/instruments/{ids['BTCUSDT']}/drawings"
+    assert a.put(path, json={"base_version": 0, "drawings": [drawing()]}, headers=csrf_headers(ta)).status_code == 200
+    barrier = Barrier(2)
+    def write(ident: str):
+        barrier.wait()
+        response = a.put(path, json={"base_version": 1, "drawings": [drawing(ident=ident)]}, headers=csrf_headers(ta))
+        return ident, response.status_code
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = [future.result() for future in (pool.submit(write, "update-a"), pool.submit(write, "update-b"))]
+    assert sorted(status for _, status in outcomes) == [200, 409]
+    winner = next(ident for ident, status in outcomes if status == 200)
+    assert a.get(path).json() == {"version": 2, "drawings": [drawing(ident=winner)]}
 
 
 def test_migration_0018_downgrade_and_upgrade():

@@ -461,8 +461,8 @@
       "operationId": "putInstrumentDrawings",
       "status": 200,
       "tham_so": {"instrument_id": "1"},
-      "request": {"base_version": 0, "drawings": [{"id": "d1", "tool": "trend", "points": [{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2}], "style": {"color": "#ffffff", "width": 2, "dash": false}, "locked": false, "hidden": false}]},
-      "response": {"version": 1, "drawings": [{"id": "d1", "tool": "trend", "points": [{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2},{"t":1,"p":2}], "style": {"color": "#ffffff", "width": 2, "dash": false}, "locked": false, "hidden": false}]}
+      "request": {"base_version": 0, "drawings": [{"id": "d1", "tool": "trend", "points": [{"t":1797076800000,"p":2},{"t":1797076860000,"p":3}], "style": {"color": "#ffffff", "width": 2, "dash": false}, "locked": false, "hidden": false}]},
+      "response": {"version": 1, "drawings": [{"id": "d1", "tool": "trend", "points": [{"t":1797076800000,"p":2},{"t":1797076860000,"p":3}], "style": {"color": "#ffffff", "width": 2, "dash": false}, "locked": false, "hidden": false}]}
     },
     {
       "name": "getAlertLog - caller history",

@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -19,15 +19,24 @@ def get_document(db: Session, user_id: Any, instrument: Instrument) -> tuple[int
 
 
 def put_document(db: Session, user_id: Any, instrument: Instrument, base_version: int, drawings: list[dict[str, Any]]) -> tuple[int, list[dict[str, Any]]]:
-    """Conditional upsert makes version zero safe against simultaneous first writes."""
+    """Use separate conditional insert/update statements so stale initial versions cannot create a row."""
     now = datetime.now(UTC)
-    stmt = insert(ChartDrawing).values(
-        user_id=user_id, instrument_id=instrument.id, document={"drawings": drawings}, version=1, updated_at=now
-    ).on_conflict_do_update(
-        index_elements=[ChartDrawing.user_id, ChartDrawing.instrument_id],
-        set_={"document": {"drawings": drawings}, "version": ChartDrawing.version + 1, "updated_at": now},
-        where=ChartDrawing.version == base_version,
-    ).returning(ChartDrawing.version, ChartDrawing.document)
+    if base_version == 0:
+        stmt = insert(ChartDrawing).values(
+            user_id=user_id, instrument_id=instrument.id, document={"drawings": drawings}, version=1, updated_at=now
+        ).on_conflict_do_nothing(
+            index_elements=[ChartDrawing.user_id, ChartDrawing.instrument_id]
+        ).returning(ChartDrawing.version, ChartDrawing.document)
+    else:
+        stmt = update(ChartDrawing).where(
+            ChartDrawing.user_id == user_id,
+            ChartDrawing.instrument_id == instrument.id,
+            ChartDrawing.version == base_version,
+        ).values(
+            document={"drawings": drawings},
+            version=ChartDrawing.version + 1,
+            updated_at=now,
+        ).returning(ChartDrawing.version, ChartDrawing.document)
     result = db.execute(stmt).first()
     if result is None:
         db.rollback()

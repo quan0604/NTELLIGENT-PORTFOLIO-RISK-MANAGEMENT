@@ -2480,7 +2480,7 @@ paths:
       tags: [drawings]
       operationId: putInstrumentDrawings
       summary: Thay tài liệu nét vẽ theo phiên bản
-      description: Cần X-CSRF-Token. Tài liệu tối đa 200 nét, đúng 15 điểm mỗi nét và thân yêu cầu tối đa 48 KiB. Base version cũ trả 409 drawings_conflict; vượt giới hạn byte trả 413 drawings_too_large.
+      description: Cần X-CSRF-Token. Tài liệu tối đa 200 nét, mỗi nét có từ 1 đến 5 điểm và thân yêu cầu tối đa 48 KiB. Tài liệu chưa có chỉ nhận base_version 0; base version không khớp trả 409 drawings_conflict. Vượt giới hạn byte trả 413 drawings_too_large.
       x-status: implemented
       x-task: V3
       security:
@@ -5686,8 +5686,8 @@ components:
           enum: [trend, horizontal, ray, extended, vertical, parallel-channel, regression-channel, pitchfork, schiff-pitchfork, fib-retracement, fib-extension, fib-fan, gann-fan, gann-box, rectangle, ellipse, triangle, text, flag]
         points:
           type: array
-          minItems: 15
-          maxItems: 15
+          minItems: 1
+          maxItems: 5
           items: {$ref: '#/components/schemas/DrawingPoint'}
         style:
           type: object
