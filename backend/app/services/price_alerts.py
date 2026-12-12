@@ -1,8 +1,9 @@
 """Cảnh báo giá theo cắt qua mức (v3 Task 23): tạo, sửa, hủy, danh sách, nhật ký và đánh giá theo tick.
 
 - Nguồn của cảnh báo là nguồn của quote mà bàn đang dùng cho mã đó lúc tạo; client không chọn nguồn.
-- Đánh giá chỉ xét cảnh báo cùng mã và cùng nguồn với tick. Hai lượt đánh giá đua nhau: chỉ lượt cập nhật
-  `WHERE status='active'` thắng mới ghi thông báo; hàng đã kích hoạt không kích hoạt lại.
+- Đánh giá chỉ xét cảnh báo cùng mã và cùng nguồn với tick. Mỗi cảnh báo được khóa dòng rồi đọc lại ngưỡng và
+  hướng trước khi tính phép cắt; hai lượt đánh giá đua nhau thì lượt thứ hai thấy trạng thái đã triggered và bỏ qua.
+- Quote Binance quá hạn theo đúng ranh giới SSE (tuổi lớn hơn feed_stale_seconds) coi như không có giá.
 - Đổi trạng thái, lưu giá, đặt email pending và ghi thông báo nằm trong cùng giao dịch; người gọi commit.
 """
 
@@ -21,6 +22,7 @@ from app.db.models import Instrument, LiveQuote, Notification, PriceAlert, User
 from app.feed.store import read_feed_status
 from app.schemas.price_alerts import PriceAlertList, PriceAlertOut
 from app.services.instruments import get_instrument
+from app.services.stream import effective_state
 
 MAX_ACTIVE_PER_USER = 50
 SIMULATED = "simulated"
@@ -43,12 +45,13 @@ def _plain(value: Decimal) -> str:
     return format(value.normalize(), "f")
 
 
-def current_quote(db: Session, instrument: Instrument) -> tuple[str, Decimal]:
+def current_quote(db: Session, instrument: Instrument, *, now: datetime, stale_seconds: int) -> tuple[str, Decimal]:
     """Nguồn và giá đang hiệu lực để đặt cảnh báo cho mã này, theo chế độ feed.
 
     - Feed mô phỏng, hoặc mã mô phỏng: chỉ quote `simulated`.
-    - Feed trực tiếp và mã Binance: chỉ quote `live`, nguồn là nguồn của mã.
-    Không có quote, quote sai nhãn hoặc không có dòng feed thì trả 422 price_unavailable.
+    - Feed trực tiếp và mã Binance: chỉ quote `live`, nguồn là nguồn của mã. Quote quá hạn theo đúng
+      ranh giới SSE (`effective_state` trả `down`) coi như không có giá.
+    Không có quote, quote sai nhãn, quá hạn hoặc không có dòng feed thì trả 422 price_unavailable.
     """
     feed = read_feed_status(db)
     quote = db.get(LiveQuote, instrument.id)
@@ -59,6 +62,8 @@ def current_quote(db: Session, instrument: Instrument) -> tuple[str, Decimal]:
     else:
         expected_state, source = SIMULATED, SIMULATED
     if quote.state != expected_state:
+        raise _price_unavailable()
+    if expected_state == "live" and effective_state(quote.state, quote.ts, now, stale_seconds) == "down":
         raise _price_unavailable()
     return source, quote.price
 
@@ -111,6 +116,7 @@ def create_alert(
     instrument_id: int,
     target_price: Decimal,
     now: datetime,
+    stale_seconds: int,
 ) -> PriceAlert:
     """Tạo cảnh báo. Khóa dòng người dùng để hai lượt tạo đồng thời không vượt giới hạn."""
     instrument = get_instrument(db, str(instrument_id))
@@ -118,7 +124,7 @@ def create_alert(
     if _active_count(db, user_id) >= MAX_ACTIVE_PER_USER:
         db.rollback()
         raise ApiError(409, "alert_limit", LIMIT_MESSAGE)
-    source, price = current_quote(db, instrument)
+    source, price = current_quote(db, instrument, now=now, stale_seconds=stale_seconds)
     direction = direction_for(price, target_price)
     row = PriceAlert(
         user_id=user_id,
@@ -135,21 +141,32 @@ def create_alert(
     return row
 
 
-def create_alert_out(db: Session, *, user_id: uuid.UUID, instrument_id: int, target_price: Decimal, now: datetime) -> PriceAlertOut:
-    row = create_alert(db, user_id=user_id, instrument_id=instrument_id, target_price=target_price, now=now)
+def create_alert_out(
+    db: Session, *, user_id: uuid.UUID, instrument_id: int, target_price: Decimal, now: datetime, stale_seconds: int
+) -> PriceAlertOut:
+    row = create_alert(
+        db, user_id=user_id, instrument_id=instrument_id, target_price=target_price, now=now, stale_seconds=stale_seconds
+    )
     return _out(row, _symbol(db, row.instrument_id))
 
 
-def update_target(db: Session, *, user_id: uuid.UUID, alert_id: int, target_price: Decimal) -> PriceAlertOut:
-    """Sửa giá đích. Hướng tính lại từ quote hiện hành của đúng nguồn đã lưu; khác nguồn thì giữ nguyên bản ghi."""
+def update_target(
+    db: Session, *, user_id: uuid.UUID, alert_id: int, target_price: Decimal, now: datetime, stale_seconds: int
+) -> PriceAlertOut:
+    """Sửa giá đích. Hướng tính lại từ quote hiện hành của đúng nguồn đã lưu; khác nguồn hoặc quá hạn thì giữ nguyên bản ghi."""
     row = _owned(db, user_id, alert_id)
     if row.status != "active":
         db.rollback()
         raise ApiError(409, "not_active", NOT_ACTIVE_MESSAGE)
     instrument = db.get(Instrument, row.instrument_id)
     if instrument is None:
+        db.rollback()
         raise _price_unavailable()
-    source, price = current_quote(db, instrument)
+    try:
+        source, price = current_quote(db, instrument, now=now, stale_seconds=stale_seconds)
+    except ApiError:
+        db.rollback()
+        raise
     if source != row.source:
         db.rollback()
         raise _price_unavailable()
@@ -209,16 +226,33 @@ def evaluate_price(
     """Kích hoạt các cảnh báo active cùng mã và nguồn vừa bị cắt qua mức. Trả id đã kích hoạt trong lượt này."""
     if prev is None:
         return []
-    candidates = db.execute(
-        select(PriceAlert.id, PriceAlert.user_id, PriceAlert.target_price, PriceAlert.direction).where(
+    candidate_ids = db.scalars(
+        select(PriceAlert.id)
+        .where(
             PriceAlert.instrument_id == instrument_id,
             PriceAlert.source == source,
             PriceAlert.status == "active",
         )
+        .order_by(PriceAlert.id)
     ).all()
     fired: list[int] = []
     symbol: str | None = None
-    for alert_id, user_id, target, direction in candidates:
+    for alert_id in candidate_ids:
+        # Khóa dòng rồi đọc lại ngưỡng, hướng và trạng thái: phép cắt dùng giá trị hiện hành, không dùng lần đọc
+        # đầu có thể đã cũ nếu phiên khác vừa sửa và commit. Khóa theo thứ tự id nên hai lượt không kẹt vòng.
+        current = db.execute(
+            select(PriceAlert.user_id, PriceAlert.target_price, PriceAlert.direction)
+            .where(
+                PriceAlert.id == alert_id,
+                PriceAlert.instrument_id == instrument_id,
+                PriceAlert.source == source,
+                PriceAlert.status == "active",
+            )
+            .with_for_update()
+        ).first()
+        if current is None:
+            continue
+        user_id, target, direction = current
         if not crossed(prev, price, target, direction):
             continue
         won = db.execute(

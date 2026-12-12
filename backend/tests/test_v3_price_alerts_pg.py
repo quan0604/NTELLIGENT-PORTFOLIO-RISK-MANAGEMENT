@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 from alembic import command
 from fastapi.testclient import TestClient
-from sqlalchemy import func, inspect, select
+from sqlalchemy import event, func, inspect, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.errors import ApiError
@@ -24,7 +24,7 @@ from app.db.models import Instrument, LiveQuote, Notification, PriceAlert, User
 from app.feed.store import set_feed_status
 from app.market_data.instruments import sync_catalog
 from app.services.price_alerts import MAX_ACTIVE_PER_USER, create_alert, evaluate_price
-from tests.conftest import PASSWORD_A, PASSWORD_B, START, _alembic_config
+from tests.conftest import PASSWORD_A, PASSWORD_B, START, FakeClock, _alembic_config
 from tests.contract import assert_matches_contract
 from tests.helpers import csrf_headers, register_and_login
 
@@ -211,6 +211,71 @@ def test_two_sessions_crossing_at_the_same_time_write_one_notification(pg_schema
         check.close()
 
 
+@pytest.mark.parametrize(("edited_target", "should_fire"), [("50000", False), ("103", True)])
+def test_target_committed_by_another_session_after_the_read_is_decided_on_the_new_target(
+    pg_schema: Any, market: dict[str, int], edited_target: str, should_fire: bool
+) -> None:
+    """Thứ tự cố định: phiên sửa commit đúng sau lần đọc ứng viên và trước khi cập nhật kích hoạt. Không dùng sleep."""
+    engine, _schema = pg_schema
+    factory = sessionmaker(bind=engine, expire_on_commit=False)
+    setup = factory()
+    user_id = _make_user(setup, f"edit.{edited_target}@example.com")
+    alert_id = _alert(setup, user_id=user_id, instrument_id=market["BTCUSDT"], source="binance_spot",
+                      target="105", direction="cross_up").id
+    setup.close()
+
+    edited = {"done": False}
+
+    def commit_edit_after_first_read(conn: Any, cursor: Any, statement: str, *_args: Any) -> None:
+        if edited["done"] or "price_alerts" not in statement or not statement.lstrip().upper().startswith("SELECT"):
+            return
+        edited["done"] = True  # đặt trước để lượt SELECT của chính phiên sửa không gọi lại hook
+        other = factory()
+        try:
+            row = other.get(PriceAlert, alert_id)
+            assert row is not None
+            row.target_price = Decimal(edited_target)
+            row.direction = "cross_up"
+            other.commit()
+        finally:
+            other.close()
+
+    event.listen(engine, "after_cursor_execute", commit_edit_after_first_read)
+    evaluator = factory()
+    try:
+        fired = evaluate_price(evaluator, instrument_id=market["BTCUSDT"], source="binance_spot",
+                               prev=Decimal("100"), price=Decimal("110"), now=START)
+        evaluator.commit()
+    finally:
+        event.remove(engine, "after_cursor_execute", commit_edit_after_first_read)
+        evaluator.close()
+
+    assert edited["done"] is True  # bằng chứng: lượt sửa đã commit giữa lượt đọc và lượt cập nhật
+    check = factory()
+    try:
+        row = check.get(PriceAlert, alert_id)
+        assert row is not None
+        notes = check.scalars(select(Notification).where(Notification.user_id == user_id)).all()
+        if should_fire:
+            assert fired == [alert_id]
+            assert row.status == "triggered"
+            assert row.target_price == Decimal(edited_target)
+            assert row.triggered_price == Decimal("110")
+            assert row.email_status == "pending"
+            assert len(notes) == 1
+            assert f"chạm {edited_target}" in notes[0].title
+        else:
+            assert fired == []
+            assert row.status == "active"
+            assert row.target_price == Decimal(edited_target)
+            assert row.triggered_at is None
+            assert row.triggered_price is None
+            assert row.email_status is None
+            assert notes == []
+    finally:
+        check.close()
+
+
 def test_binance_and_simulated_alerts_on_one_instrument_fire_only_from_their_own_source(
     db_session: Session, market: dict[str, int]
 ) -> None:
@@ -269,7 +334,7 @@ def test_concurrent_creates_never_exceed_the_active_limit(pg_schema: Any, market
         try:
             barrier.wait(timeout=10)
             row = create_alert(db, user_id=user_id, instrument_id=market["BTCUSDT"],
-                               target_price=Decimal(60_000 + index), now=START)
+                               target_price=Decimal(60_000 + index), now=START, stale_seconds=15)
             created.append(row.id)
         except ApiError as exc:
             refused.append(exc.code)
@@ -405,6 +470,69 @@ def test_binance_quote_left_as_simulated_in_live_mode_is_not_used(
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "price_unavailable"
+
+
+def test_create_accepts_a_binance_quote_exactly_at_the_stale_limit(
+    client_a: tuple[TestClient, str], market: dict[str, int], clock: FakeClock
+) -> None:
+    """Ranh giới giống SSE: tuổi đúng bằng feed_stale_seconds (15 giây) còn hiệu lực."""
+    client, token = client_a
+    clock.advance(seconds=15)
+
+    response = _create(client, token, market["BTCUSDT"], "50000")
+
+    assert response.status_code == 201, response.text
+
+
+def test_create_refuses_an_expired_binance_quote_and_stores_nothing(
+    client_a: tuple[TestClient, str], market: dict[str, int], clock: FakeClock, db_session: Session
+) -> None:
+    client, token = client_a
+    clock.advance(seconds=16)
+    quote = db_session.get(LiveQuote, market["BTCUSDT"])
+    assert quote is not None and quote.state == "live"  # DB vẫn ghi live: chỉ tuổi quote làm nó hết hạn
+
+    response = _create(client, token, market["BTCUSDT"], "50000")
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "price_unavailable"
+    assert db_session.scalar(select(func.count()).select_from(PriceAlert)) == 0
+
+
+def test_patch_refuses_an_expired_binance_quote_and_keeps_the_record(
+    client_a: tuple[TestClient, str], market: dict[str, int], clock: FakeClock, db_session: Session
+) -> None:
+    client, token = client_a
+    created = _create(client, token, market["BTCUSDT"], "50000").json()
+    clock.advance(seconds=16)
+
+    response = client.patch(
+        f"/api/v1/price-alerts/{created['id']}",
+        json={"target_price": "40000"},
+        headers=csrf_headers(token),
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "price_unavailable"
+    row = db_session.get(PriceAlert, created["id"])
+    assert row is not None
+    db_session.refresh(row)
+    assert (row.target_price, row.direction, row.source, row.status) == (
+        Decimal("50000"), "cross_up", "binance_spot", "active",
+    )
+
+
+def test_simulated_quote_is_not_refused_for_its_age(
+    client_a: tuple[TestClient, str], market: dict[str, int], clock: FakeClock
+) -> None:
+    """Quote mô phỏng không có tuổi hết hạn kiểu SSE; ca này giữ nguyên hành vi đó."""
+    client, token = client_a
+    clock.advance(seconds=600)
+
+    response = _create(client, token, market["EURUSD"], "1.10")
+
+    assert response.status_code == 201, response.text
+    assert response.json()["source"] == "simulated"
 
 
 # --- API: danh sách, sửa, hủy, chủ sở hữu, giới hạn --------------------------------------------

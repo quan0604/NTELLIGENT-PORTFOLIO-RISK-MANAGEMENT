@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import CsrfAuth, CurrentAuth
 from app.core.clock import get_now
+from app.core.config import Settings, get_settings
 from app.db.session import get_db
 from app.schemas.price_alerts import PriceAlertCreate, PriceAlertList, PriceAlertOut, PriceAlertUpdate
 from app.services import price_alerts as service
@@ -22,6 +23,7 @@ router = APIRouter(tags=["price-alerts"])
 
 DbSession = Annotated[Session, Depends(get_db)]
 Now = Annotated[datetime, Depends(get_now)]
+AppSettings = Annotated[Settings, Depends(get_settings)]
 Status = Literal["active", "triggered", "cancelled"]
 AlertId = Annotated[int, Path(ge=1)]
 
@@ -32,13 +34,16 @@ def list_price_alerts(auth: CurrentAuth, db: DbSession, status: Status | None = 
 
 
 @router.post("/price-alerts", status_code=201, response_model=PriceAlertOut, operation_id="createPriceAlert")
-def create_price_alert(body: PriceAlertCreate, auth: CsrfAuth, db: DbSession, now: Now) -> PriceAlertOut:
+def create_price_alert(
+    body: PriceAlertCreate, auth: CsrfAuth, db: DbSession, now: Now, settings: AppSettings
+) -> PriceAlertOut:
     return service.create_alert_out(
         db,
         user_id=auth.user.id,
         instrument_id=body.instrument_id,
         target_price=body.target_price,
         now=now,
+        stale_seconds=settings.feed_stale_seconds,
     )
 
 
@@ -57,8 +62,17 @@ def update_price_alert(
     body: PriceAlertUpdate,
     auth: CsrfAuth,
     db: DbSession,
+    now: Now,
+    settings: AppSettings,
 ) -> PriceAlertOut:
-    return service.update_target(db, user_id=auth.user.id, alert_id=alert_id, target_price=body.target_price)
+    return service.update_target(
+        db,
+        user_id=auth.user.id,
+        alert_id=alert_id,
+        target_price=body.target_price,
+        now=now,
+        stale_seconds=settings.feed_stale_seconds,
+    )
 
 
 @router.delete("/price-alerts/{alert_id}", status_code=204, operation_id="cancelPriceAlert")
