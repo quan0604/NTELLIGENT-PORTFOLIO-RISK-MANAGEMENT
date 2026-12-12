@@ -10,6 +10,8 @@ import {
 } from "../../api/market";
 import { getAllTransactions, getAssets, getHoldings, getWatchlists } from "../../api/resources";
 import type { Asset, Position, Transaction, Watchlist } from "../../api/types";
+import { listInstruments, type InstrumentRow } from "../../api/workspace";
+import { workspaceLinkForAsset } from "../workspace/workspace-model";
 import { EmptyState, ErrorState, Skeleton } from "../components/States";
 import { averageOnVisible, chartLegend } from "./analysis-model";
 import {
@@ -168,6 +170,21 @@ export function MarketPage({
     return () => controller.abort();
   }, [reloadKey]);
 
+  // Danh mục của Bàn biểu đồ: dùng để tìm instrument có cùng asset_id với mã đang xem.
+  const [instrumentRows, setInstrumentRows] = useState<InstrumentRow[]>([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    listInstruments({}, controller.signal)
+      .then((rows) => {
+        if (!controller.signal.aborted) setInstrumentRows(rows);
+      })
+      .catch(() => {
+        // Không có danh mục thì chỉ không hiện liên kết; phần Thị trường vẫn dùng bình thường.
+        if (!controller.signal.aborted) setInstrumentRows([]);
+      });
+    return () => controller.abort();
+  }, [reloadKey]);
+
   // Danh mục mã: nguồn của bộ chọn và của mã mặc định. Tải cả khi địa chỉ đã có mã.
   useEffect(() => {
     const controller = new AbortController();
@@ -291,6 +308,9 @@ export function MarketPage({
     [catalogItems, assetId, currentLabel],
   );
 
+  // Chỉ có liên kết khi mã đang xem có instrument cùng asset_id trong Bàn biểu đồ.
+  const workspaceTarget = assetId === null ? null : workspaceLinkForAsset(assetId, instrumentRows);
+
   const header = (
     <header className="v2-page-head">
       <h1>Thị trường</h1>
@@ -332,6 +352,11 @@ export function MarketPage({
             ) : null}
             {ready && (ready.series.is_simulated || ready.summary.is_simulated) ? (
               <span className="mk-badge">Dữ liệu mô phỏng</span>
+            ) : null}
+            {workspaceTarget !== null ? (
+              <a className="ws-link" href={workspaceTarget}>
+                Mở trên Bàn biểu đồ
+              </a>
             ) : null}
           </div>
 

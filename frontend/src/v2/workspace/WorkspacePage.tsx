@@ -7,12 +7,15 @@ import {
   type CandleSeries,
   type InstrumentRow,
 } from "../../api/workspace";
+import { AlertsPanel } from "./AlertsPanel";
+import { CalendarPanel } from "./CalendarPanel";
 import { LiveChart, type ChartKind } from "./LiveChart";
 import { SymbolSearch } from "./SymbolSearch";
 import { WatchlistPanel } from "./WatchlistPanel";
 import {
   DEFAULT_CANDLE_LIMIT,
   INTERVAL_OPTIONS,
+  analysisLinkFor,
   parseWorkspaceHash,
   priceDigitsOf,
   setFlagInRows,
@@ -182,7 +185,7 @@ export function WorkspacePage({
         <div className="ws-toolbar" aria-hidden="true" />
 
         <section className="ws-center" aria-label="Biểu đồ">
-          <ChartHeader instrument={instrument} source={series?.source ?? null} />
+          <ChartHeader instrument={instrument} source={series?.source ?? null} portfolioId={portfolioId} />
           <ChartBody
             listError={listError}
             instruments={instruments}
@@ -205,8 +208,8 @@ export function WorkspacePage({
             onPick={pickSymbol}
             onToggleFlag={toggleFlag}
           />
-          <Panel title="Cảnh báo" />
-          <Panel title="Lịch kinh tế" />
+          <AlertsPanel />
+          <CalendarPanel />
         </aside>
       </div>
 
@@ -222,9 +225,19 @@ export function WorkspacePage({
   );
 }
 
-function ChartHeader({ instrument, source }: { instrument: InstrumentRow | null; source: string | null }) {
+function ChartHeader({
+  instrument,
+  source,
+  portfolioId,
+}: {
+  instrument: InstrumentRow | null;
+  source: string | null;
+  portfolioId: string | null;
+}) {
   if (!instrument) return null;
   const digits = priceDigitsOf(instrument);
+  // Chỉ hiện liên kết phân tích khi mã có asset_id (BTCUSDT, XAUUSD hiện chưa có).
+  const analysis = analysisLinkFor(instrument, portfolioId);
   return (
     <header className="ws-chart-head">
       <div>
@@ -236,6 +249,7 @@ function ChartHeader({ instrument, source }: { instrument: InstrumentRow | null;
         {source === SIMULATED ? <span className="ws-badge ws-badge-sim">Mô phỏng</span> : null}
         {source !== null && source !== SIMULATED ? <span className="ws-badge">Nguồn Binance</span> : null}
         {instrument.symbol === "XAUUSD" ? <span className="ws-source-note">Hợp đồng Binance XAUUSDT</span> : null}
+        {analysis !== null ? <a className="ws-link" href={analysis}>Phân tích chi tiết</a> : null}
       </div>
     </header>
   );
@@ -260,15 +274,6 @@ function ChartBody(props: {
   if (loadingSeries || series === null) return <p className="ws-state">Đang tải nến…</p>;
   if (series.bars.length === 0) return <p className="ws-state">Chưa có nến cho mã này ở khung đã chọn.</p>;
   return <LiveChart bars={series.bars} priceDigits={priceDigitsOf(instrument)} kind={kind} />;
-}
-
-function Panel({ title }: { title: string }) {
-  return (
-    <section className="ws-panel" aria-label={title}>
-      <h2 className="ws-panel-title">{title}</h2>
-      <p className="ws-panel-empty">Chưa có nội dung.</p>
-    </section>
-  );
 }
 
 function formatPrice(value: string, digits: number): string {

@@ -1,4 +1,6 @@
+import type { EconomicEvent } from "../../api/market";
 import type { InstrumentRow, WsInterval } from "../../api/workspace";
+import { marketHash } from "../market/market-model";
 
 export const WORKSPACE_PAGE_ID = "bieu-do";
 /** Khung khi hash thiếu hoặc không hợp lệ. */
@@ -137,6 +139,34 @@ export function searchRows(rows: readonly InstrumentRow[], query: string, kind: 
 /** Bản sao danh mục với cờ của đúng một mã đổi. Mảng gốc không bị sửa. */
 export function setFlagInRows(rows: readonly InstrumentRow[], id: number, on: boolean): InstrumentRow[] {
   return rows.map((row) => (row.id === id ? { ...row, flagged: on } : row));
+}
+
+/**
+ * Cột "Thực tế" của lịch. Chỉ hiện số khi sự kiện đã công bố và có actual; chưa công bố thì luôn "—",
+ * kể cả khi phản hồi đã có số (không lộ trước giờ công bố).
+ */
+export function calendarActualText(event: Pick<EconomicEvent, "released" | "actual">): string {
+  if (!event.released || event.actual === null) return "—";
+  return event.actual;
+}
+
+/** Cờ quốc gia từ mã hai chữ cái (ký tự chỉ thị vùng). Mã không hợp lệ thì rỗng. */
+export function countryFlag(code: string): string {
+  const upper = code.trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(upper)) return "";
+  return String.fromCodePoint(...[...upper].map((letter) => 0x1f1e6 + letter.charCodeAt(0) - 65));
+}
+
+/** Từ tài sản đang xem ở Thị trường: địa chỉ Bàn biểu đồ của instrument có asset_id đó, hoặc null. */
+export function workspaceLinkForAsset(assetId: string, rows: readonly InstrumentRow[]): string | null {
+  const match = rows.find((row) => row.asset_id !== null && String(row.asset_id) === assetId);
+  return match ? workspaceHash(match.symbol, DEFAULT_INTERVAL) : null;
+}
+
+/** Từ instrument ở Bàn biểu đồ: địa chỉ Thị trường của tài sản, giữ danh mục đang chọn. Thiếu asset_id thì null. */
+export function analysisLinkFor(instrument: Pick<InstrumentRow, "asset_id">, portfolioId: string | null): string | null {
+  if (instrument.asset_id === null) return null;
+  return marketHash(String(instrument.asset_id), portfolioId, "tong-quan");
 }
 
 function dayOfYearUtc(now: Date): number {

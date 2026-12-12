@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
+import type { EconomicEvent } from "../../api/market";
 import type { InstrumentRow } from "../../api/workspace";
+import { marketHash } from "../market/market-model";
 import {
   INTERVAL_OPTIONS,
   RANGE_PRESETS,
+  analysisLinkFor,
+  calendarActualText,
+  countryFlag,
   filterByTab,
   groupInstruments,
   parseWorkspaceHash,
@@ -10,6 +15,7 @@ import {
   searchRows,
   setFlagInRows,
   workspaceHash,
+  workspaceLinkForAsset,
 } from "./workspace-model";
 
 describe("hash và khung của Bàn biểu đồ", () => {
@@ -124,5 +130,62 @@ describe("danh mục mã: nhóm, tab và tìm kiếm", () => {
     expect(updated.find((item) => item.id === 5)?.flagged).toBe(true);
     expect(updated.find((item) => item.id === 1)?.flagged).toBe(true);
     expect(CATALOG.find((item) => item.id === 5)?.flagged).toBe(false);
+  });
+});
+
+const EVENT: EconomicEvent = {
+  id: "us-claims",
+  release_at: "2026-12-12T13:30:00Z",
+  country: "US",
+  title: "Đơn xin trợ cấp thất nghiệp",
+  importance: 2,
+  unit: "",
+  previous: "210",
+  forecast: "225",
+  actual: null,
+  released: false,
+  surprise: null,
+  is_simulated: true,
+};
+
+describe("lịch kinh tế trên cột phải", () => {
+  it("sự kiện chưa công bố hiện — ở cột thực tế, dù API đã có số", () => {
+    expect(calendarActualText({ ...EVENT, released: false, actual: "218" })).toBe("—");
+  });
+
+  it("sự kiện đã công bố có actual thì hiện đúng số từ API", () => {
+    expect(calendarActualText({ ...EVENT, released: true, actual: "218" })).toBe("218");
+  });
+
+  it("đã công bố nhưng chưa có actual thì vẫn hiện —", () => {
+    expect(calendarActualText({ ...EVENT, released: true, actual: null })).toBe("—");
+  });
+
+  it("cờ quốc gia suy ra từ mã hai chữ cái; mã không hợp lệ thì rỗng", () => {
+    expect(countryFlag("US")).toBe("🇺🇸");
+    expect(countryFlag("vn")).toBe("🇻🇳");
+    expect(countryFlag("")).toBe("");
+    expect(countryFlag("U1")).toBe("");
+  });
+});
+
+describe("liên kết hai chiều giữa Thị trường và Bàn biểu đồ", () => {
+  const AAPL = row({ id: 12, symbol: "AAPL", name: "Apple Inc.", kind: "stock", asset_id: 42 });
+  const BTC = row({ id: 1, symbol: "BTCUSDT", name: "Bitcoin / Tether", kind: "crypto", asset_id: null });
+  const XAU = row({ id: 5, symbol: "XAUUSD", name: "Vàng / Mỹ kim", kind: "commodity", asset_id: null });
+  const ROWS = [AAPL, BTC, XAU];
+
+  it("AAPL đi được hai chiều: từ Thị trường sang Bàn biểu đồ và ngược lại", () => {
+    expect(workspaceLinkForAsset("42", ROWS)).toBe("#/bieu-do?s=AAPL&i=5m");
+    expect(analysisLinkFor(AAPL, "7")).toBe(marketHash("42", "7", "tong-quan"));
+  });
+
+  it("BTCUSDT và XAUUSD thiếu asset_id thì không có liên kết phân tích", () => {
+    expect(analysisLinkFor(BTC, "7")).toBeNull();
+    expect(analysisLinkFor(XAU, null)).toBeNull();
+  });
+
+  it("tài sản không có instrument tương ứng thì không có liên kết sang Bàn biểu đồ", () => {
+    expect(workspaceLinkForAsset("99", ROWS)).toBeNull();
   });
 });
