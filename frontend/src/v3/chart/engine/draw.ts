@@ -29,6 +29,7 @@ export interface DrawState {
   alerts?: readonly number[];
   indicators?: ComputedIndicators;
   scriptResult?: RunResult | null;
+  scriptEntryLabel?: string | null;
 }
 
 function readThemeColors() {
@@ -286,6 +287,45 @@ export function drawChart(
   if (state.scriptResult) {
     for (const overlay of state.scriptResult.over) {
       drawSeriesLine(overlay.vals, overlay.color, 2);
+    }
+    if (state.scriptResult.trades.length > 0 && lo < hiI) {
+      const entryLabel = state.scriptEntryLabel || "Mua";
+      c.font = `600 10.5px ${colors.mono}`;
+      c.textAlign = "center";
+      for (const trade of state.scriptResult.trades) {
+        if (trade.ei >= lo && trade.ei < hiI) {
+          const b = bars[trade.ei];
+          if (b) {
+            const x = indexToX(trade.ei, vis, barWidth);
+            const y = priceToY(b.l, rg, mh) + 14;
+            c.fillStyle = colors.up;
+            c.beginPath();
+            c.moveTo(x, y - 7);
+            c.lineTo(x - 5, y + 2);
+            c.lineTo(x + 5, y + 2);
+            c.closePath();
+            c.fill();
+            c.fillText(entryLabel, x, y + 14);
+          }
+        }
+        if (trade.xi !== null && !trade.open && trade.xi >= lo && trade.xi < hiI) {
+          const b = bars[trade.xi];
+          if (b) {
+            const x = indexToX(trade.xi, vis, barWidth);
+            const y = priceToY(b.h, rg, mh) - 14;
+            c.fillStyle = colors.dn;
+            c.beginPath();
+            c.moveTo(x, y + 7);
+            c.lineTo(x - 5, y - 2);
+            c.lineTo(x + 5, y - 2);
+            c.closePath();
+            c.fill();
+            c.fillText("Đóng", x, y - 8);
+          }
+        }
+      }
+      c.textAlign = "left";
+      c.font = `11px ${colors.mono}`;
     }
   }
 

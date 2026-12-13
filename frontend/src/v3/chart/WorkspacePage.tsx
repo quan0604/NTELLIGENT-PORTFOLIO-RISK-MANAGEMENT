@@ -52,7 +52,9 @@ import type { ChartEngine } from "./engine/ChartEngine";
 import type { ChartType } from "./engine/draw";
 import { IndicatorMenu } from "./IndicatorMenu";
 import { ScriptEditor } from "./ScriptEditor";
+import { StrategyTester } from "./StrategyTester";
 import { compileScript, type CompileError, type CompiledProgram } from "./script/compile";
+import { runScript } from "./script/run";
 import { SCRIPT_TEMPLATES } from "./script/templates";
 import {
   loadUserIndicators,
@@ -823,6 +825,19 @@ export function WorkspacePage({
       .filter((n) => Number.isFinite(n));
   }, [activeInstrument, seriesSource, alertsState, userId]);
 
+  const activeScriptResult = useMemo(() => {
+    if (!activeScript || !activeScript.isStrategy || bars.length === 0) return null;
+    const engineBars = bars.map((b) => ({
+      t: b.open_time * 1000,
+      o: Number(b.open),
+      h: Number(b.high),
+      l: Number(b.low),
+      c: Number(b.close),
+      v: Number(b.volume),
+    }));
+    return runScript(engineBars, activeScript);
+  }, [activeScript, bars]);
+
   const openAlertDrawerFromChart = useCallback(
     (explicitPrice?: number | null) => {
       if (!activeInstrument) {
@@ -1223,9 +1238,21 @@ export function WorkspacePage({
               textareaRefOut={editorTextareaRef}
             />
           ) : (
-            <p className="mut" style={{ padding: 12, margin: 0, fontSize: 13 }}>
-              Kiểm thử chiến lược sẽ hoàn thiện ở Task 45.
-            </p>
+            <StrategyTester
+              result={activeScriptResult}
+              isStrategyActive={Boolean(activeScript?.isStrategy)}
+              priceDigits={priceDigits}
+              onOpenTemplateMa={() => {
+                const tpl = SCRIPT_TEMPLATES.find((t) => t.id === "ma") ?? SCRIPT_TEMPLATES[0];
+                setSelectedTemplateId(tpl.id);
+                setSelectedSavedScriptId(null);
+                setScriptCode(tpl.code);
+                setCompileError(null);
+                setSaveError(null);
+                setSaveConflict(false);
+                openDock("ed");
+              }}
+            />
           )}
         </Dock>
 

@@ -260,6 +260,7 @@ export class ChartEngine {
       alerts: this.alerts,
       indicators: this.computedIndicators,
       scriptResult: this.scriptResult,
+      scriptEntryLabel: this.script?.entryLabel ?? null,
     });
     this.opts.onHover?.(hoverBar);
   }
