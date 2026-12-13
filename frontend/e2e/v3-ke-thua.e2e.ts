@@ -270,3 +270,36 @@ test("Giao dich -> Nhap sao ke preserves portfolio, BenchmarkPage preserves port
   await page.goto("/#/tong-quan");
   await expect(page.getByRole("heading", { name: "Tổng quan", exact: true })).toBeVisible();
 });
+
+test("Nhom giay .v3-legacy .v2-input has 1px solid --line2 border in both dark and light themes", async ({ page }) => {
+  await installLegacyFixtures(page, { role: "admin" });
+  await page.goto("/#/nhom-giay");
+  const input = page.locator(".v3-legacy .v2-input").first();
+  await expect(input).toBeVisible();
+
+  const expectedByTheme = {
+    dark: "rgb(46, 55, 70)",
+    light: "rgb(205, 211, 220)",
+  } as const;
+
+  for (const theme of ["dark", "light"] as const) {
+    const toggleLabel = theme === "dark" ? "Đổi sang nền tối" : "Đổi sang nền sáng";
+    if (await page.locator("html").getAttribute("data-theme") !== theme) {
+      await page.getByRole("button", { name: toggleLabel, exact: true }).click();
+    }
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    const styles = await input.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return {
+        width: cs.borderTopWidth,
+        style: cs.borderTopStyle,
+        color: cs.borderTopColor,
+      };
+    });
+    expect(styles).toEqual({
+      width: "1px",
+      style: "solid",
+      color: expectedByTheme[theme],
+    });
+  }
+});
