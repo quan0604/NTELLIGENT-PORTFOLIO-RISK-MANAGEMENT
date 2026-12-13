@@ -58,6 +58,11 @@ export function ReportsPage({
   }, [jobs, activeId]);
 
   useEffect(() => {
+    setDrawerOpen(false);
+    setRebuildInitial(null);
+  }, [activeId]);
+
+  useEffect(() => {
     if (!activeId) {
       setJobs(null);
       setError(null);
@@ -308,9 +313,8 @@ export function ReportsPage({
         initialValues={rebuildInitial}
         onClose={() => setDrawerOpen(false)}
         onCreated={(created, pid) => {
-          if (pid === activeId) {
-            setJobs((prev) => (prev ? [created, ...prev] : [created]));
-          }
+          if (activePortfolioRef.current !== pid) return;
+          setJobs((prev) => (prev ? [created, ...prev] : [created]));
           onToast("Đang dựng báo cáo", "Bạn sẽ nhận thông báo khi tải về được.");
         }}
       />

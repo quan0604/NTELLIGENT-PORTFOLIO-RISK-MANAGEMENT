@@ -44,6 +44,15 @@ export function ReportDrawer({
   const [error, setError] = useState<string | null>(null);
 
   const firstFieldRef = useRef<HTMLSelectElement>(null);
+  const activePortfolioRef = useRef<string | null>(portfolioId);
+  const submitSeqRef = useRef(0);
+
+  useEffect(() => {
+    activePortfolioRef.current = portfolioId;
+    submitSeqRef.current += 1;
+    setSubmitting(false);
+    setError(null);
+  }, [portfolioId]);
 
   useEffect(() => {
     if (!open) return;
@@ -89,15 +98,24 @@ export function ReportDrawer({
     };
 
     const targetPortfolioId = portfolioId;
+    const seq = ++submitSeqRef.current;
     setSubmitting(true);
     try {
       const job = await createReport(targetPortfolioId, input, csrfToken);
+      if (activePortfolioRef.current !== targetPortfolioId || submitSeqRef.current !== seq) {
+        return;
+      }
       onCreated(job, targetPortfolioId);
       onClose();
     } catch (err) {
+      if (activePortfolioRef.current !== targetPortfolioId || submitSeqRef.current !== seq) {
+        return;
+      }
       setError(messageWithRequestId(err, "Không tạo được báo cáo. Vui lòng thử lại."));
     } finally {
-      setSubmitting(false);
+      if (submitSeqRef.current === seq) {
+        setSubmitting(false);
+      }
     }
   };
 

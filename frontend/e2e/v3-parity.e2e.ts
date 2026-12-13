@@ -1934,3 +1934,80 @@ test("canh-bao keeps user price on SSE tick, ignores mismatched quote source, an
   await page.getByRole("dialog", { name: "Tạo cảnh báo giá" }).getByRole("link", { name: "Cài đặt thông báo", exact: true }).click();
   await expect(page).toHaveURL(/#\/ho-so$/);
 });
+
+test("bao-cao ignores late POST /reports response from pf-a after switching to pf-b", async ({ page }) => {
+  let markAPostStarted!: () => void;
+  const aPostStarted = new Promise<void>((resolve) => { markAPostStarted = resolve; });
+  let releaseAPost!: () => void;
+  const aPostHeld = new Promise<void>((resolve) => { releaseAPost = resolve; });
+  const wrongPollRequests: string[] = [];
+
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-late", email: "late@vidu.vn", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-late", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") await route.fulfill({ json: { google: false } });
+    else if (pathname === "/api/v1/notifications") await route.fulfill({ json: { items: [], unread_count: 0 } });
+    else if (pathname === "/api/v1/instruments") await route.fulfill({ json: { items: [] } });
+    else if (pathname === "/api/v1/portfolios") {
+      await route.fulfill({
+        json: {
+          items: [
+            { id: "pf-a", name: "Danh mục A", description: null, base_currency: "VND", transaction_count: 1, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-12-12T00:00:00Z" },
+            { id: "pf-b", name: "Danh mục B", description: null, base_currency: "VND", transaction_count: 1, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-12-12T00:00:00Z" },
+          ],
+        },
+      });
+    } else if (pathname === "/api/v1/portfolios/pf-a/reports" && req.method() === "GET") {
+      await route.fulfill({ json: { items: [] } });
+    } else if (pathname === "/api/v1/portfolios/pf-a/reports" && req.method() === "POST") {
+      markAPostStarted();
+      await aPostHeld;
+      await route.fulfill({
+        status: 201,
+        json: { id: "job-from-a", portfolio_id: "pf-a", period_kind: "month", period_start: "2026-11-01", period_end: "2026-11-30", format: "pdf", status: "queued", file_sha256: null, created_at: "2026-12-13T00:00:00Z" },
+      });
+    } else if (pathname === "/api/v1/portfolios/pf-b/reports" && req.method() === "GET") {
+      await route.fulfill({
+        json: {
+          items: [
+            { id: "job-b-1", portfolio_id: "pf-b", period_kind: "quarter", period_start: "2026-10-01", period_end: "2026-12-31", format: "xlsx", status: "done", file_sha256: "sha-b", created_at: "2026-12-12T00:00:00Z" },
+          ],
+        },
+      });
+    } else if (pathname === "/api/v1/portfolios/pf-b/reports/job-from-a") {
+      wrongPollRequests.push(pathname);
+      await route.fulfill({ status: 404, json: { error: { code: "not_found", message: "Not found" } } });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+
+  await page.goto("/#/bao-cao?p=pf-a");
+  await page.getByRole("button", { name: "Tạo báo cáo", exact: true }).first().click();
+  await page.getByRole("dialog", { name: "Tạo báo cáo" }).getByRole("button", { name: "Tạo báo cáo", exact: true }).click();
+  await aPostStarted;
+  await page.getByRole("dialog", { name: "Tạo báo cáo" }).getByRole("button", { name: "Đóng", exact: true }).click();
+
+  await page.evaluate(() => { window.location.hash = "#/bao-cao?p=pf-b"; });
+  await expect(page.getByRole("cell", { name: "Báo cáo quý", exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "01/10/2026 – 31/12/2026", exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Tạo báo cáo", exact: true }).first().click();
+  const drawerB = page.getByRole("dialog", { name: "Tạo báo cáo" });
+  await expect(drawerB).toBeVisible();
+
+  const aPostFinished = page.waitForResponse((res) =>
+    res.url().includes("/api/v1/portfolios/pf-a/reports") && res.request().method() === "POST",
+  );
+  releaseAPost();
+  await aPostFinished;
+  await page.waitForTimeout(900);
+
+  await expect(drawerB).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Báo cáo quý", exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Báo cáo tháng", exact: true })).toHaveCount(0);
+  await expect(page.locator(".toasts .toast")).toHaveCount(0);
+  expect(wrongPollRequests).toEqual([]);
+});
