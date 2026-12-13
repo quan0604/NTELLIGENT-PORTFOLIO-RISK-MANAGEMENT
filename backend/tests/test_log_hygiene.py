@@ -8,6 +8,7 @@ không có "Traceback" khi xảy ra lỗi DB hoặc lỗi không lường trư�
 from __future__ import annotations
 
 import contextlib
+import http.client
 import json
 import logging
 import os
@@ -17,8 +18,6 @@ import socket
 import subprocess
 import sys
 import time
-import urllib.error
-import urllib.request
 import uuid
 from collections.abc import Callable
 from pathlib import Path
@@ -316,40 +315,54 @@ def _wait_and_register(
     started_at = time.monotonic()
     timeout = UVICORN_READY_TIMEOUT_SECONDS
     deadline = started_at + timeout
-    health = f"http://127.0.0.1:{port}/api/v1/health"
-    while True:
-        if proc.poll() is not None:
-            pytest.fail(
-                _format_uvicorn_diagnostic(
-                    "early_exit", time.monotonic() - started_at, timeout, proc, out_file, err_file
-                )
-            )
-        try:
-            with urllib.request.urlopen(health, timeout=5) as resp:  # noqa: S310 - địa chỉ cục bộ
-                if resp.status == 200:
-                    break
-        except OSError:
-            pass
-        now = time.monotonic()
-        if now > deadline:
-            pytest.fail(
-                _format_uvicorn_diagnostic(
-                    "readiness_timeout", now - started_at, timeout, proc, out_file, err_file
-                )
-            )
-        time.sleep(0.2)
-
-    request = urllib.request.Request(
-        f"http://127.0.0.1:{port}/api/v1/auth/register",
-        data=json.dumps(_register_body(LEAK_EMAIL)).encode("utf-8"),
-        headers={"Origin": TEST_ORIGIN, "Content-Type": "application/json"},
-        method="POST",
-    )
+    conn: http.client.HTTPConnection | None = None
     try:
-        with urllib.request.urlopen(request, timeout=UVICORN_REQUEST_TIMEOUT_SECONDS) as resp:  # noqa: S310
-            return resp.status, resp.read().decode("utf-8")
-    except urllib.error.HTTPError as exc:
-        return exc.code, exc.read().decode("utf-8")
+        while True:
+            if proc.poll() is not None:
+                pytest.fail(
+                    _format_uvicorn_diagnostic(
+                        "early_exit", time.monotonic() - started_at, timeout, proc, out_file, err_file
+                    )
+                )
+            candidate = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            try:
+                candidate.request("GET", "/api/v1/health", headers={"Connection": "keep-alive"})
+                resp = candidate.getresponse()
+                resp.read()
+                if resp.status == 200:
+                    conn = candidate
+                    break
+                candidate.close()
+            except (OSError, http.client.HTTPException):
+                candidate.close()
+            now = time.monotonic()
+            if now > deadline:
+                pytest.fail(
+                    _format_uvicorn_diagnostic(
+                        "readiness_timeout", now - started_at, timeout, proc, out_file, err_file
+                    )
+                )
+            time.sleep(0.2)
+
+        conn.timeout = UVICORN_REQUEST_TIMEOUT_SECONDS
+        if conn.sock is not None:
+            conn.sock.settimeout(UVICORN_REQUEST_TIMEOUT_SECONDS)
+        conn.request(
+            "POST",
+            "/api/v1/auth/register",
+            body=json.dumps(_register_body(LEAK_EMAIL)).encode("utf-8"),
+            headers={
+                "Origin": TEST_ORIGIN,
+                "Content-Type": "application/json",
+                "Connection": "close",
+            },
+        )
+        reg_resp = conn.getresponse()
+        return reg_resp.status, reg_resp.read().decode("utf-8")
+    finally:
+        if conn is not None:
+            with contextlib.suppress(OSError, http.client.HTTPException):
+                conn.close()
 
 
 @pytest.mark.parametrize("mode", ["forced", "db_outage"])
