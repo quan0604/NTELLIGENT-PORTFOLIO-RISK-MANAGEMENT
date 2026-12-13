@@ -7,6 +7,9 @@ import { LoginPage } from "./pages/LoginPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { PortfolioPage } from "./pages/PortfolioPage";
 import { ProfilePage, type DensityMode, type ThemeMode } from "./pages/ProfilePage";
+import { AlertsPage } from "./pages/AlertsPage";
+import { ReportsPage } from "./pages/ReportsPage";
+import { RiskPage } from "./pages/RiskPage";
 import { TransactionsPage } from "./pages/TransactionsPage";
 import { SessionProvider, useSession } from "../v2/session";
 import { pickBadge, type QuoteEvent, type StreamStatus, type ViewedQuote } from "../v2/workspace/live-model";
@@ -48,6 +51,7 @@ function V3Workspace() {
   const [portfoliosRetryTick, setPortfoliosRetryTick] = useState(0);
   const [selectedPortfolioId, setSelectedPortfolioId] = useState<string | null>(null);
   const [displayName, setDisplayName] = useState("");
+  const [userEmail, setUserEmail] = useState<string | null>(null);
   const [unread, setUnread] = useState(0);
   const [streamStatus, setStreamStatus] = useState<StreamStatus | null>(null);
   const [viewedQuote, setViewedQuote] = useState<ViewedQuote | null>(null);
@@ -90,7 +94,12 @@ function V3Workspace() {
     apiRequest<{ items?: unknown[]; unread_count?: number }>("/notifications", { signal: controller.signal })
       .then((response) => { if (!controller.signal.aborted) setUnread(Math.max(0, response.unread_count ?? 0)); })
       .catch(() => { if (!controller.signal.aborted) setUnread(0); });
-    getCurrentSession(controller.signal).then((current) => { if (!controller.signal.aborted) setDisplayName(current.user.display_name); }).catch(() => {});
+    getCurrentSession(controller.signal).then((current) => {
+      if (!controller.signal.aborted) {
+        setDisplayName(current.user.display_name);
+        setUserEmail(current.user.email);
+      }
+    }).catch(() => {});
     return () => controller.abort();
   }, [session.status, session.userId]);
 
@@ -158,7 +167,7 @@ function V3Workspace() {
   const streamTarget =
     route.id === "bieu-do" && selectedInstrument
       ? { id: String(selectedInstrument.id), interval: "1m" as const }
-      : route.id === "tong-quan" && instruments.length > 0
+      : (route.id === "tong-quan" || route.id === "canh-bao") && instruments.length > 0
         ? { id: String(instruments[0].id), interval: "1m" as const }
         : null;
   const connection = useLiveStream(
@@ -216,7 +225,7 @@ function V3Workspace() {
 
   const effectivePortfolioId = route.params.get("p") ?? selectedPortfolioId ?? portfolios[0]?.id ?? null;
   const crumb = selectedInstrument?.symbol
-    ?? (route.id === "danh-muc" || route.id === "giao-dich" || route.id === "tong-quan"
+    ?? (route.id === "danh-muc" || route.id === "giao-dich" || route.id === "tong-quan" || route.id === "rui-ro" || route.id === "bao-cao"
       ? portfolios.find((portfolio) => portfolio.id === effectivePortfolioId)?.name
       : undefined);
 
@@ -283,7 +292,40 @@ function V3Workspace() {
             onToast={addToast}
           />
         )
-        : route.id === "ho-so"
+        : route.id === "rui-ro"
+          ? (
+            <RiskPage
+              portfolios={portfolios}
+              portfoliosLoading={portfoliosLoading}
+              portfoliosError={portfoliosError}
+              selectedPortfolioId={effectivePortfolioId}
+              onRetryPortfolios={() => setPortfoliosRetryTick((tick) => tick + 1)}
+            />
+          )
+          : route.id === "canh-bao"
+            ? (
+              <AlertsPage
+                csrfToken={session.csrfToken}
+                instruments={instruments}
+                selectedPortfolioId={effectivePortfolioId}
+                userEmail={userEmail}
+                onNavigate={(id, params) => navigate(id, params)}
+                onToast={addToast}
+              />
+            )
+            : route.id === "bao-cao"
+              ? (
+                <ReportsPage
+                  portfolios={portfolios}
+                  portfoliosLoading={portfoliosLoading}
+                  portfoliosError={portfoliosError}
+                  selectedPortfolioId={effectivePortfolioId}
+                  onRetryPortfolios={() => setPortfoliosRetryTick((tick) => tick + 1)}
+                  csrfToken={session.csrfToken}
+                  onToast={addToast}
+                />
+              )
+              : route.id === "ho-so"
       ? (
         <ProfilePage
           userId={session.userId}

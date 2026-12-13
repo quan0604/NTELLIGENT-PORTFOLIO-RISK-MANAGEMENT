@@ -61,14 +61,54 @@ export interface AllocationSnapshot {
   };
 }
 
+export interface RiskMetricSnapshot {
+  value: string | null;
+  unit: "percent" | "ratio" | string;
+  as_of?: string;
+  period?: { type: string; start: string; end: string };
+  status: string;
+  reason: string | null;
+  observations: number | null;
+}
+
+export interface RiskCorrelationCell {
+  value: string | null;
+  unit: string;
+  status: string;
+  reason: string | null;
+  observations: number;
+  pair: string[];
+}
+
 export interface RiskSnapshot {
   portfolio_id: string;
   as_of: string;
+  period?: { type: string; start: string; end: string };
   data_status: string;
+  data_reason?: string | null;
   benchmark_code?: string | null;
+  parameters?: {
+    annualization_days: number;
+    risk_free_rate: string;
+  };
+  drawdown_series?: Array<{ date: string; value: string }>;
   metrics: {
+    volatility?: RiskMetricSnapshot;
+    sharpe?: RiskMetricSnapshot;
+    max_drawdown?: RiskMetricSnapshot;
     var_95_1d?: { value: string | null; status: string };
-    beta_benchmark?: { value: string | null; status: string };
+    beta_benchmark?: { value: string | null; status: string; reason?: string | null; observations?: number | null };
+  };
+  concentration?: {
+    largest_position: RiskMetricSnapshot;
+    largest_position_symbol: string | null;
+  };
+  correlation?: {
+    symbols: string[];
+    symbols_total: number;
+    status: string;
+    reason: string | null;
+    matrix: RiskCorrelationCell[][];
   };
 }
 

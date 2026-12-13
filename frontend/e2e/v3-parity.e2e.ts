@@ -438,6 +438,159 @@ async function setupDrawerWhatIf(page: Page): Promise<void> {
   await expect(page.getByText("Tỷ trọng mã")).toBeVisible();
 }
 
+async function installTask38Fixtures(page: Page): Promise<void> {
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-38", email: "lananh.demo@example.com", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-38", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") {
+      await route.fulfill({ json: { google: false } });
+    } else if (pathname === "/api/v1/notifications") {
+      await route.fulfill({ json: { items: [], unread_count: 1 } });
+    } else if (pathname === "/api/v1/instruments") {
+      await route.fulfill({
+        json: {
+          items: [
+            { id: 101, symbol: "XAUUSD", name: "Vàng", kind: "commodity", source: "simulated", quote_currency: "USD", price_decimals: 2, sort_order: 1, asset_id: "a-xau", is_live: false, last: "3732.57", day_change_pct: "0.45", flagged: true },
+            { id: 102, symbol: "BTCUSDT", name: "Bitcoin", kind: "crypto", source: "binance_spot", quote_currency: "USDT", price_decimals: 2, sort_order: 2, asset_id: "a-btc", is_live: true, last: "47359.03", day_change_pct: "-1.77", flagged: true },
+            { id: 103, symbol: "NVDA", name: "NVIDIA", kind: "stock", source: "simulated", quote_currency: "USD", price_decimals: 2, sort_order: 3, asset_id: "a-nvda", is_live: false, last: "128.26", day_change_pct: "-2.56", flagged: false },
+          ],
+        },
+      });
+    } else if (pathname === "/api/v1/portfolios") {
+      await route.fulfill({
+        json: {
+          items: [
+            { id: "pf-vn", name: "Danh mục VN mẫu 2026", description: null, base_currency: "VND", transaction_count: 8, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-12-12T00:00:00Z" },
+          ],
+        },
+      });
+    } else if (pathname === "/api/v1/portfolios/pf-vn/risk") {
+      const period = { type: "ALL", start: "2026-03-01", end: "2026-05-31" };
+      const symbols = ["MSA", "FPT", "VCB", "HPG", "MWG"];
+      const cor = [
+        [1, 0.32, 0.21, 0.45, 0.38],
+        [0.32, 1, 0.28, 0.36, 0.41],
+        [0.21, 0.28, 1, 0.52, 0.3],
+        [0.45, 0.36, 0.52, 1, 0.47],
+        [0.38, 0.41, 0.3, 0.47, 1],
+      ];
+      const drawdownSeries = Array.from({ length: 30 }, (_, idx) => ({
+        date: `2026-05-${String(idx + 1).padStart(2, "0")}`,
+        value: (Math.abs(Math.sin(idx / 4)) * 12.8).toFixed(2),
+      }));
+      await route.fulfill({
+        json: {
+          portfolio_id: "pf-vn",
+          as_of: "2026-12-12",
+          period,
+          data_status: "ok",
+          parameters: { annualization_days: 252, risk_free_rate: "4.5" },
+          benchmark_code: "VN-Index",
+          drawdown_series: drawdownSeries,
+          metrics: {
+            volatility: { value: "21.40", unit: "percent", as_of: "2026-12-12", period, status: "ok", reason: null, observations: 252 },
+            max_drawdown: { value: "12.80", unit: "percent", as_of: "2026-12-12", period, status: "ok", reason: null, observations: 252 },
+            sharpe: { value: "1.36", unit: "ratio", as_of: "2026-12-12", period, status: "ok", reason: null, observations: 252 },
+            var_95_1d: { value: "0.018", unit: "ratio", as_of: "2026-12-12", period, status: "ok", reason: null, observations: 252 },
+            beta_benchmark: { value: "0.92", unit: "ratio", as_of: "2026-12-12", period, status: "ok", reason: null, observations: 252 },
+          },
+          concentration: {
+            largest_position: { value: "22.90", unit: "percent", as_of: "2026-12-12", period, status: "ok", reason: null, observations: 1 },
+            largest_position_symbol: "MSA",
+          },
+          correlation: {
+            symbols,
+            symbols_total: 5,
+            status: "ok",
+            reason: null,
+            matrix: cor.map((row, ri) =>
+              row.map((val, ci) => ({
+                value: val.toFixed(2),
+                unit: "ratio",
+                status: "ok",
+                reason: null,
+                observations: 252,
+                pair: [symbols[ri], symbols[ci]],
+              })),
+            ),
+          },
+        },
+      });
+    } else if (pathname === "/api/v1/profile/risk") {
+      await route.fulfill({ json: { goal: "balanced_growth", horizon_years: 5, volatility_tolerance: "medium", loss_tolerance_pct: "15.00", liquidity_need: "low", investment_style: "mixed", risk_category: "balanced", updated_at: "2026-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/price-alerts") {
+      await route.fulfill({
+        json: {
+          items: [
+            { id: 1, instrument_id: 101, symbol: "XAUUSD", source: "simulated", target_price: "3750.00", direction: "cross_up", status: "active", triggered_at: null, triggered_price: null, email_status: null, created_at: "2026-12-12T08:00:00Z", updated_at: "2026-12-12T08:00:00Z" },
+            { id: 2, instrument_id: 102, symbol: "BTCUSDT", source: "binance_spot", target_price: "46500.00", direction: "cross_down", status: "active", triggered_at: null, triggered_price: null, email_status: null, created_at: "2026-12-12T08:00:00Z", updated_at: "2026-12-12T08:00:00Z" },
+            { id: 3, instrument_id: 103, symbol: "NVDA", source: "simulated", target_price: "125.00", direction: "cross_down", status: "active", triggered_at: null, triggered_price: null, email_status: null, created_at: "2026-12-12T08:00:00Z", updated_at: "2026-12-12T08:00:00Z" },
+          ],
+        },
+      });
+    } else if (pathname === "/api/v1/price-alerts/log") {
+      await route.fulfill({
+        json: {
+          items: [
+            { id: 11, instrument_id: 104, symbol: "ETHUSDT", source: "binance_spot", target_price: "1450.00", direction: "cross_up", status: "triggered", triggered_at: "2026-12-12T02:58:00Z", triggered_price: "1450.00", email_status: "sent", created_at: "2026-12-12T01:00:00Z", updated_at: "2026-12-12T02:58:00Z" },
+            { id: 12, instrument_id: 105, symbol: "EURUSD", source: "simulated", target_price: "1.0850", direction: "cross_up", status: "triggered", triggered_at: "2026-12-11T15:14:00Z", triggered_price: "1.0850", email_status: "sent", created_at: "2026-12-11T10:00:00Z", updated_at: "2026-12-11T15:14:00Z" },
+            { id: 13, instrument_id: 106, symbol: "TSLA", source: "simulated", target_price: "350.00", direction: "cross_up", status: "triggered", triggered_at: "2026-12-11T14:31:00Z", triggered_price: "350.00", email_status: "failed", created_at: "2026-12-11T10:00:00Z", updated_at: "2026-12-11T14:31:00Z" },
+          ],
+        },
+      });
+    } else if (pathname === "/api/v1/alert-rules") {
+      await route.fulfill({ json: { items: [] } });
+    } else if (pathname === "/api/v1/portfolios/pf-vn/reports") {
+      await route.fulfill({
+        json: {
+          items: [
+            { id: "rep-1", portfolio_id: "pf-vn", period_kind: "month", period_start: "2026-11-01", period_end: "2026-11-30", format: "pdf", status: "done", file_sha256: "abc", created_at: "2026-12-01T00:00:00Z" },
+            { id: "rep-2", portfolio_id: "pf-vn", period_kind: "quarter", period_start: "2026-10-01", period_end: "2026-12-11", format: "xlsx", status: "running", file_sha256: null, created_at: "2026-12-11T00:00:00Z" },
+            { id: "rep-3", portfolio_id: "pf-vn", period_kind: "month", period_start: "2026-09-01", period_end: "2026-09-30", format: "pdf", status: "failed", file_sha256: null, created_at: "2026-10-01T00:00:00Z" },
+          ],
+        },
+      });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+}
+
+async function setupRuiRo(page: Page): Promise<void> {
+  await installTask38Fixtures(page);
+  await page.goto("/#/rui-ro");
+  await expect(page.getByRole("heading", { name: "Rủi ro", exact: true })).toBeVisible();
+  await expect(page.getByText("Ma trận tương quan")).toBeAttached();
+}
+
+async function setupCanhBao(page: Page): Promise<void> {
+  await installTask38Fixtures(page);
+  await page.goto("/#/canh-bao");
+  await expect(page.getByRole("heading", { name: "Cảnh báo giá đang chạy", exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "XAUUSD", exact: true })).toBeVisible();
+}
+
+async function setupBaoCao(page: Page): Promise<void> {
+  await installTask38Fixtures(page);
+  await page.goto("/#/bao-cao");
+  await expect(page.getByRole("heading", { name: "Báo cáo", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tải về", exact: true })).toBeVisible();
+}
+
+async function setupDrawerNewAlert(page: Page): Promise<void> {
+  await setupCanhBao(page);
+  await page.getByRole("button", { name: "Tạo cảnh báo", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Tạo cảnh báo giá" })).toBeVisible();
+}
+
+async function setupDrawerReport(page: Page): Promise<void> {
+  await setupBaoCao(page);
+  await page.getByRole("button", { name: "Tạo báo cáo", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Tạo báo cáo" })).toBeVisible();
+}
+
 export const VIEW_SETUP: Record<string, (page: Page) => Promise<void>> = {
   "bang-lenh": setupBangLenh,
   "dang-nhap": setupDangNhap,
@@ -453,6 +606,11 @@ export const VIEW_SETUP: Record<string, (page: Page) => Promise<void>> = {
   "trang-thai-loading-danh-muc": setupDanhMucLoading,
   "trang-thai-empty-danh-muc": setupDanhMucEmpty,
   "trang-thai-error-danh-muc": setupDanhMucError,
+  "rui-ro": setupRuiRo,
+  "canh-bao": setupCanhBao,
+  "bao-cao": setupBaoCao,
+  "ngan-keo-newalert": setupDrawerNewAlert,
+  "ngan-keo-report": setupDrawerReport,
 };
 
 test("parity inventory exposes fixed labels and class lists", () => {
@@ -743,6 +901,106 @@ for (const [viewName, setup] of Object.entries(VIEW_SETUP)) {
       expect(expected.buttons).toContain("Thử lại");
       await expect(page.getByRole("heading", { name: "Không tải được danh mục", exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "Thử lại", exact: true })).toBeVisible();
+      return;
+    }
+
+    if (viewName === "rui-ro") {
+      for (const heading of ["Rủi ro", "Mức sụt giảm từ đỉnh", "Hồ sơ rủi ro", "Tương quan giữa các mã"]) {
+        expect(expected.headings).toContain(heading);
+        await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+      }
+      for (const col of expected.columns) {
+        await expect(page.getByRole("columnheader", { name: col, exact: true })).toBeVisible();
+      }
+      for (const theme of ["dark", "light"] as const) {
+        const toggleLabel = theme === "dark" ? "Đổi sang nền tối" : "Đổi sang nền sáng";
+        if (await page.locator("html").getAttribute("data-theme") !== theme) {
+          await page.getByRole("button", { name: toggleLabel, exact: true }).click();
+        }
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await settleThemeTransition(page, theme === "dark" ? "rgb(9, 12, 17)" : "rgb(244, 246, 249)");
+        await page.screenshot({ path: testInfo.outputPath(`rui-ro-${theme}.png`), fullPage: true });
+      }
+      return;
+    }
+
+    if (viewName === "canh-bao") {
+      for (const heading of ["Cảnh báo giá đang chạy", "Nhật ký thông báo"]) {
+        expect(expected.headings).toContain(heading);
+        await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+      }
+      for (const button of ["Theo chỉ báo", "Tạo cảnh báo", "Kiểm tra cài đặt email"]) {
+        expect(expected.buttons).toContain(button);
+      }
+      await expect(page.getByRole("tab", { name: "Theo chỉ báo", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Tạo cảnh báo", exact: true })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Kiểm tra cài đặt email", exact: true })).toBeVisible();
+      for (const col of ["Mã", "Điều kiện", "Giá hiện tại", "Còn cách", "Gửi tới"]) {
+        expect(expected.columns).toContain(col);
+        await expect(page.getByRole("columnheader", { name: col, exact: true })).toBeVisible();
+      }
+      for (const theme of ["dark", "light"] as const) {
+        const toggleLabel = theme === "dark" ? "Đổi sang nền tối" : "Đổi sang nền sáng";
+        if (await page.locator("html").getAttribute("data-theme") !== theme) {
+          await page.getByRole("button", { name: toggleLabel, exact: true }).click();
+        }
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await settleThemeTransition(page, theme === "dark" ? "rgb(9, 12, 17)" : "rgb(244, 246, 249)");
+        await page.screenshot({ path: testInfo.outputPath(`canh-bao-${theme}.png`), fullPage: true });
+      }
+      return;
+    }
+
+    if (viewName === "bao-cao") {
+      for (const button of ["Tạo báo cáo", "Tải về", "Dựng lại"]) {
+        expect(expected.buttons).toContain(button);
+        await expect(page.getByRole("button", { name: button, exact: true })).toBeVisible();
+      }
+      for (const col of ["Báo cáo", "Kỳ", "Định dạng", "Trạng thái"]) {
+        expect(expected.columns).toContain(col);
+        await expect(page.getByRole("columnheader", { name: col, exact: true })).toBeVisible();
+      }
+      for (const theme of ["dark", "light"] as const) {
+        const toggleLabel = theme === "dark" ? "Đổi sang nền tối" : "Đổi sang nền sáng";
+        if (await page.locator("html").getAttribute("data-theme") !== theme) {
+          await page.getByRole("button", { name: toggleLabel, exact: true }).click();
+        }
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await settleThemeTransition(page, theme === "dark" ? "rgb(9, 12, 17)" : "rgb(244, 246, 249)");
+        await page.screenshot({ path: testInfo.outputPath(`bao-cao-${theme}.png`), fullPage: true });
+      }
+      return;
+    }
+
+    if (viewName === "ngan-keo-newalert") {
+      await expect(page.getByRole("heading", { name: "Tạo cảnh báo giá", exact: true })).toBeVisible();
+      await expect(page.getByLabel("Mức giá", { exact: true })).toBeVisible();
+      await expect(page.getByLabel("Thông báo trong ứng dụng", { exact: true })).toBeVisible();
+      for (const theme of ["dark", "light"] as const) {
+        await page.evaluate((nextTheme) => { document.documentElement.dataset.theme = nextTheme; }, theme);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await settleThemeTransition(page, theme === "dark" ? "rgb(9, 12, 17)" : "rgb(244, 246, 249)");
+        await page.screenshot({ path: testInfo.outputPath(`ngan-keo-newalert-${theme}.png`), fullPage: true });
+      }
+      return;
+    }
+
+    if (viewName === "ngan-keo-report") {
+      await expect(page.getByRole("heading", { name: "Tạo báo cáo", exact: true })).toBeVisible();
+      for (const label of ["Loại báo cáo", "Từ ngày", "Đến ngày"]) {
+        expect(expected.fields).toContain(label);
+        await expect(page.getByLabel(label, { exact: true })).toBeVisible();
+      }
+      for (const button of ["PDF", "XLSX", "Đóng"]) {
+        expect(expected.buttons).toContain(button);
+        await expect(page.getByRole("button", { name: button, exact: true })).toBeVisible();
+      }
+      for (const theme of ["dark", "light"] as const) {
+        await page.evaluate((nextTheme) => { document.documentElement.dataset.theme = nextTheme; }, theme);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await settleThemeTransition(page, theme === "dark" ? "rgb(9, 12, 17)" : "rgb(244, 246, 249)");
+        await page.screenshot({ path: testInfo.outputPath(`ngan-keo-report-${theme}.png`), fullPage: true });
+      }
     }
   });
 }
@@ -1300,4 +1558,176 @@ test("danh-muc displays valuation price, position listing currency, base currenc
   await expect(msftRow.locator("td").nth(4)).toHaveText("—");
   await expect(msftRow.locator("td").nth(5)).toHaveText("—");
   await expect(msftRow.locator("td").nth(6)).toContainText("—");
+});
+
+test("rui-ro ignores stale response when switching portfolio while old risk request is pending", async ({ page }) => {
+  let releaseOldRisk!: () => void;
+  const oldRiskPending = new Promise<void>((resolve) => { releaseOldRisk = resolve; });
+  const period = { type: "ALL", start: "2026-01-01", end: "2026-12-12" };
+
+  await page.route("**/api/v1/**", async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-r", email: "r@vidu.vn", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-r", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") await route.fulfill({ json: { google: false } });
+    else if (pathname === "/api/v1/notifications") await route.fulfill({ json: { items: [], unread_count: 0 } });
+    else if (pathname === "/api/v1/instruments") await route.fulfill({ json: { items: [] } });
+    else if (pathname === "/api/v1/portfolios") {
+      await route.fulfill({
+        json: {
+          items: [
+            { id: "pf-old", name: "Old PF", description: null, base_currency: "VND", transaction_count: 1, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-12-12T00:00:00Z" },
+            { id: "pf-new", name: "New PF", description: null, base_currency: "VND", transaction_count: 1, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-12-12T00:00:00Z" },
+          ],
+        },
+      });
+    } else if (pathname === "/api/v1/portfolios/pf-old/risk") {
+      await oldRiskPending;
+      await route.fulfill({
+        json: {
+          portfolio_id: "pf-old", as_of: "2026-12-12", period, data_status: "ok",
+          drawdown_series: [{ date: "2026-12-10", value: "5.00" }],
+          metrics: {
+            volatility: { value: "10.00", unit: "percent", status: "ok", reason: null, observations: 20 },
+            max_drawdown: { value: "5.00", unit: "percent", status: "ok", reason: null, observations: 20 },
+            sharpe: { value: "1.00", unit: "ratio", status: "ok", reason: null, observations: 20 },
+            beta_benchmark: { value: "0.80", unit: "ratio", status: "ok", reason: null, observations: 20 },
+          },
+          correlation: { symbols: ["OLD1"], symbols_total: 1, status: "ok", reason: null, matrix: [[{ value: "1.00", unit: "ratio", status: "ok", reason: null, observations: 20, pair: ["OLD1", "OLD1"] }]] },
+        },
+      });
+    } else if (pathname === "/api/v1/portfolios/pf-new/risk") {
+      await route.fulfill({
+        json: {
+          portfolio_id: "pf-new", as_of: "2026-12-12", period, data_status: "ok",
+          drawdown_series: [{ date: "2026-12-10", value: "2.00" }, { date: "2026-12-11", value: "3.00" }],
+          metrics: {
+            volatility: { value: "18.50", unit: "percent", status: "ok", reason: null, observations: 60 },
+            max_drawdown: { value: "3.00", unit: "percent", status: "ok", reason: null, observations: 60 },
+            sharpe: { value: "2.10", unit: "ratio", status: "ok", reason: null, observations: 60 },
+            beta_benchmark: { value: "1.05", unit: "ratio", status: "ok", reason: null, observations: 60 },
+          },
+          correlation: { symbols: ["NEW1"], symbols_total: 1, status: "ok", reason: null, matrix: [[{ value: "1.00", unit: "ratio", status: "ok", reason: null, observations: 60, pair: ["NEW1", "NEW1"] }]] },
+        },
+      });
+    } else if (pathname === "/api/v1/profile/risk") {
+      await route.fulfill({ json: { goal: "balanced_growth", horizon_years: 5, volatility_tolerance: "medium", loss_tolerance_pct: "15.00", liquidity_need: "low", investment_style: "mixed", risk_category: "balanced", updated_at: "2026-01-01T00:00:00Z" } });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+
+  await page.goto("/#/rui-ro?p=pf-old");
+  await page.evaluate(() => { window.location.hash = "#/rui-ro?p=pf-new"; });
+  await expect(page.getByRole("columnheader", { name: "NEW1", exact: true })).toBeVisible();
+  await expect(page.getByText("2 phiên")).toBeVisible();
+  releaseOldRisk();
+  await page.waitForTimeout(100);
+  await expect(page.getByRole("columnheader", { name: "NEW1", exact: true })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "OLD1", exact: true })).toHaveCount(0);
+});
+
+test("canh-bao creates alert with CSRF, cancels alert, shows failed email banner, and creates indicator rule", async ({ page }) => {
+  const createdAlerts: Array<{ csrf: string | undefined; body: unknown }> = [];
+  const cancelledIds: string[] = [];
+  const createdRules: unknown[] = [];
+
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-cb", email: "cb@vidu.vn", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-cb", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") await route.fulfill({ json: { google: false } });
+    else if (pathname === "/api/v1/notifications") await route.fulfill({ json: { items: [], unread_count: 0 } });
+    else if (pathname === "/api/v1/instruments") {
+      await route.fulfill({ json: { items: [{ id: 101, symbol: "XAUUSD", name: "Vàng", kind: "commodity", source: "simulated", quote_currency: "USD", price_decimals: 2, sort_order: 1, asset_id: "a-xau", is_live: false, last: "3732.57", day_change_pct: "0.45", flagged: true }] } });
+    } else if (pathname === "/api/v1/price-alerts" && req.method() === "GET") {
+      await route.fulfill({ json: { items: [{ id: 1, instrument_id: 101, symbol: "XAUUSD", source: "simulated", target_price: "3750.00", direction: "cross_up", status: "active", triggered_at: null, triggered_price: null, email_status: null, created_at: "2026-12-12T08:00:00Z", updated_at: "2026-12-12T08:00:00Z" }] } });
+    } else if (pathname === "/api/v1/price-alerts" && req.method() === "POST") {
+      const body = req.postDataJSON();
+      createdAlerts.push({ csrf: req.headers()["x-csrf-token"], body });
+      await route.fulfill({ status: 201, json: { id: 2, instrument_id: 101, symbol: "XAUUSD", source: "simulated", target_price: "3800", direction: "cross_up", status: "active", triggered_at: null, triggered_price: null, email_status: null, created_at: "2026-12-12T09:00:00Z", updated_at: "2026-12-12T09:00:00Z" } });
+    } else if (/^\/api\/v1\/price-alerts\/\d+$/.test(pathname) && req.method() === "DELETE") {
+      cancelledIds.push(pathname.split("/").pop() ?? "");
+      await route.fulfill({ status: 204, body: "" });
+    } else if (pathname === "/api/v1/price-alerts/log") {
+      await route.fulfill({ json: { items: [{ id: 13, instrument_id: 101, symbol: "XAUUSD", source: "simulated", target_price: "3700.00", direction: "cross_up", status: "triggered", triggered_at: "2026-12-11T14:31:00Z", triggered_price: "3700.00", email_status: "failed", created_at: "2026-12-11T10:00:00Z", updated_at: "2026-12-11T14:31:00Z" }] } });
+    } else if (pathname === "/api/v1/alert-rules" && req.method() === "GET") {
+      await route.fulfill({ json: { items: [] } });
+    } else if (pathname === "/api/v1/alert-rules" && req.method() === "POST") {
+      const body = req.postDataJSON();
+      createdRules.push(body);
+      await route.fulfill({ status: 201, json: { id: "rule-1", ...(body as Record<string, unknown>) } });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+
+  await page.goto("/#/canh-bao");
+  await expect(page.getByRole("link", { name: "Kiểm tra cài đặt email", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Tạo cảnh báo", exact: true }).click();
+  const drawer = page.getByRole("dialog", { name: "Tạo cảnh báo giá" });
+  await drawer.getByLabel("Mức giá", { exact: true }).fill("3800");
+  await drawer.getByRole("button", { name: "Tạo cảnh báo", exact: true }).click();
+  await expect.poll(() => createdAlerts.length).toBe(1);
+  expect(createdAlerts[0]).toEqual({ csrf: "csrf-cb", body: { instrument_id: 101, target_price: "3800" } });
+
+  await page.getByRole("button", { name: "Hủy", exact: true }).first().click();
+  await expect.poll(() => cancelledIds.length).toBe(1);
+
+  await page.getByRole("tab", { name: "Theo chỉ báo", exact: true }).click();
+  await page.getByLabel("Cửa sổ SMA", { exact: true }).selectOption("200");
+  await page.getByRole("button", { name: "Lưu quy tắc chỉ báo", exact: true }).click();
+  await expect.poll(() => createdRules.length).toBe(1);
+  expect(createdRules[0]).toMatchObject({ kind: "price_above_sma", window_days: 200, asset_id: "a-xau" });
+});
+
+test("bao-cao creates report, downloads done job, and rebuilds failed job with original period and format", async ({ page }) => {
+  const createdReports: Array<{ csrf: string | undefined; body: unknown }> = [];
+  const downloadedUrls: string[] = [];
+
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-bc", email: "bc@vidu.vn", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-bc", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") await route.fulfill({ json: { google: false } });
+    else if (pathname === "/api/v1/notifications") await route.fulfill({ json: { items: [], unread_count: 0 } });
+    else if (pathname === "/api/v1/instruments") await route.fulfill({ json: { items: [] } });
+    else if (pathname === "/api/v1/portfolios") {
+      await route.fulfill({ json: { items: [{ id: "pf-bc", name: "Danh mục BC", description: null, base_currency: "VND", transaction_count: 1, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-12-12T00:00:00Z" }] } });
+    } else if (pathname === "/api/v1/portfolios/pf-bc/reports" && req.method() === "GET") {
+      await route.fulfill({
+        json: {
+          items: [
+            { id: "rep-done", portfolio_id: "pf-bc", period_kind: "month", period_start: "2026-11-01", period_end: "2026-11-30", format: "pdf", status: "done", file_sha256: "abc", created_at: "2026-12-01T00:00:00Z" },
+            { id: "rep-fail", portfolio_id: "pf-bc", period_kind: "quarter", period_start: "2026-07-01", period_end: "2026-09-30", format: "xlsx", status: "failed", file_sha256: null, created_at: "2026-10-01T00:00:00Z" },
+          ],
+        },
+      });
+    } else if (pathname === "/api/v1/portfolios/pf-bc/reports/rep-done/file") {
+      downloadedUrls.push(pathname);
+      await route.fulfill({ status: 200, contentType: "application/pdf", body: "%PDF-1.4" });
+    } else if (pathname === "/api/v1/portfolios/pf-bc/reports" && req.method() === "POST") {
+      const body = req.postDataJSON();
+      createdReports.push({ csrf: req.headers()["x-csrf-token"], body });
+      await route.fulfill({ status: 201, json: { id: "rep-new", portfolio_id: "pf-bc", ...(body as Record<string, unknown>), status: "queued", file_sha256: null, created_at: "2026-12-13T00:00:00Z" } });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+
+  await page.goto("/#/bao-cao");
+  await page.getByRole("button", { name: "Tải về", exact: true }).click();
+  await expect.poll(() => downloadedUrls.length).toBe(1);
+  expect(downloadedUrls[0]).toBe("/api/v1/portfolios/pf-bc/reports/rep-done/file");
+
+  await page.getByRole("button", { name: "Dựng lại", exact: true }).click();
+  const drawer = page.getByRole("dialog", { name: "Tạo báo cáo" });
+  await drawer.getByRole("button", { name: "Tạo báo cáo", exact: true }).click();
+  await expect.poll(() => createdReports.length).toBe(1);
+  expect(createdReports[0]).toEqual({
+    csrf: "csrf-bc",
+    body: { period_kind: "quarter", period_start: "2026-07-01", period_end: "2026-09-30", format: "xlsx", include_ai_summary: false },
+  });
 });
