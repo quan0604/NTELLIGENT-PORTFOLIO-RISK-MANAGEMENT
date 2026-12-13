@@ -15,12 +15,14 @@ if (
   throw new Error("IPRM_E2E_BASE_URL phải là origin HTTPS loopback của stack thử nghiệm.");
 }
 
+const v3Parity = process.env.IPRM_E2E_V3 === "on";
+const v2Suite = process.env.IPRM_E2E_V2 === "on";
+
 export default defineConfig({
   testDir: "./e2e",
-  // Ca v2 (v2-*.e2e.ts) chỉ chạy khi IPRM_E2E_V2=on, trên stack bật VITE_UI_V2.
-  // Bộ v1 cờ tắt giữ nguyên 14 ca và không có ca nào bị bỏ qua.
-  testMatch: process.env.IPRM_E2E_V2 === "on" ? "**/v2-*.e2e.ts" : "**/*.e2e.ts",
-  testIgnore: process.env.IPRM_E2E_V2 === "on" ? [] : "**/v2-*.e2e.ts",
+  // Ba bộ giao diện được thu thập tách biệt để khung v3 chưa hoàn chỉnh không làm đổi suite v1/v2.
+  testMatch: v3Parity ? "**/v3-parity.e2e.ts" : v2Suite ? "**/v2-*.e2e.ts" : "**/*.e2e.ts",
+  testIgnore: v3Parity || v2Suite ? [] : ["**/v2-*.e2e.ts", "**/v3-parity.e2e.ts"],
   // The demo's login gateway rate-limits by IP. Use one test worker per stack.
   workers: 1,
   retries: 0,

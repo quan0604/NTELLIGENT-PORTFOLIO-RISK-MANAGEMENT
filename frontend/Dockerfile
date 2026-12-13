@@ -6,10 +6,12 @@ WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
-# Giao diện v2 là mặc định từ bản 2.0. Dựng giao diện v1 bằng VITE_UI_V2=false.
-ARG VITE_UI_V2=true
-ENV VITE_UI_V2=${VITE_UI_V2}
-RUN npm run build
+# Compose hiện tại truyền VITE_UI_V2=true; nhánh cũ vẫn chọn đúng giao diện v2.
+ARG VITE_UI=v3
+ARG VITE_UI_V2
+RUN if [ "$VITE_UI_V2" = "true" ]; then VITE_UI=v2 npm run build; \
+    elif [ "$VITE_UI_V2" = "false" ]; then VITE_UI=v1 npm run build; \
+    else VITE_UI="$VITE_UI" npm run build; fi
 
 FROM nginxinc/nginx-unprivileged:1.27-alpine
 COPY nginx-static.conf /etc/nginx/conf.d/default.conf

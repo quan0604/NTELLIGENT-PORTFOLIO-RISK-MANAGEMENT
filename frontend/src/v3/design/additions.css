@@ -1,0 +1,38 @@
+.v3-foundation {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 24px;
+}
+
+.v3-foundation__panel {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  width: min(100%, 420px);
+  padding: 32px;
+  text-align: center;
+}
+
+.v3-foundation__panel h1,
+.v3-foundation__panel p {
+  margin: 0;
+}
+
+.v3-foundation__panel p {
+  color: var(--tx2);
+}
+
+.v3-foundation__tokens {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.v3-foundation__swatch {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line2);
+  border-radius: 50%;
+  background: var(--acc);
+}
