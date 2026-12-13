@@ -108,8 +108,10 @@ export class ChartEngine {
       this.off = clampOffset(this.off, this.data.length);
     } else {
       last.o = bar.o;
-      last.h = Math.max(last.h, bar.h);
-      last.l = Math.min(last.l, bar.l);
+      last.h = bar.h;
+      last.l = bar.l;
+      // Giữ giá đóng đang tween trong biên [low, high] mới để loop() không làm phình lại high/low vừa thu hẹp.
+      last.c = Math.min(last.h, Math.max(last.l, last.c));
       last.v = bar.v;
     }
     if (prefersReducedMotion()) {

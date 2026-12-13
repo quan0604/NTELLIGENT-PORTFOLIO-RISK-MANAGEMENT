@@ -173,4 +173,58 @@ describe("v3 ChartEngine", () => {
     expect(bars[2]).toEqual(barC);
     engine.destroy();
   });
+
+  it("updates high/low when narrowed with animation active and prevents tween frames from corrupting high/low", async () => {
+    const rafQueue: FrameRequestCallback[] = [];
+    vi.stubGlobal("ResizeObserver", class {
+      observe = vi.fn();
+      disconnect = vi.fn();
+    });
+    vi.stubGlobal("requestAnimationFrame", vi.fn((cb: FrameRequestCallback) => {
+      rafQueue.push(cb);
+      return rafQueue.length;
+    }));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    vi.stubGlobal("getComputedStyle", vi.fn(() => ({ getPropertyValue: () => "#ffffff" })));
+    vi.stubGlobal("window", {
+      devicePixelRatio: 1,
+      matchMedia: vi.fn(() => ({ matches: false })),
+    });
+
+    const { ChartEngine } = await vi.importActual<typeof import("./ChartEngine")>("./ChartEngine");
+    const { canvas } = makeMockCanvas();
+    const engine = new ChartEngine(canvas as unknown as HTMLCanvasElement, {
+      symbol: "XAUUSD",
+      sourceLabel: "Mô phỏng",
+      priceDigits: 2,
+      intervalMs: 60_000,
+    });
+
+    // Bắt đầu từ nến có close=125, sau đó điều chỉnh thu hẹp high=110, low=90, close=105
+    engine.setBars([{ t: 100_000, o: 100, h: 125, l: 80, c: 125, v: 50 }]);
+    const narrowed = { t: 100_000, o: 100, h: 110, l: 90, c: 105, v: 65 };
+    engine.applyBar(narrowed);
+
+    // Chạy hết các frame animation
+    let safety = 0;
+    while (rafQueue.length > 0 && safety < 200) {
+      const cb = rafQueue.shift()!;
+      cb(performance.now());
+      safety += 1;
+    }
+
+    expect(engine.getBars()).toEqual([narrowed]);
+
+    // Kiểm tra thêm ca mở rộng bình thường (high tăng, low giảm)
+    const expanded = { t: 100_000, o: 100, h: 130, l: 75, c: 128, v: 80 };
+    engine.applyBar(expanded);
+    safety = 0;
+    while (rafQueue.length > 0 && safety < 200) {
+      const cb = rafQueue.shift()!;
+      cb(performance.now());
+      safety += 1;
+    }
+    expect(engine.getBars()).toEqual([expanded]);
+    engine.destroy();
+  });
 });

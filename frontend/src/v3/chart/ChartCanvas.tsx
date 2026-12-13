@@ -46,9 +46,7 @@ export function syncEngineBars(
     plan.from < engineBars.length - 1
     && prevLast
     && fromBar
-    && (fromBar.t !== prevLast.open_time * 1000
-      || fromBar.h < Number(prevLast.high)
-      || fromBar.l > Number(prevLast.low))
+    && fromBar.t !== prevLast.open_time * 1000
   ) {
     engine.setBars(engineBars);
     return "reset";

@@ -83,4 +83,52 @@ describe("planRender & syncEngineBars history sync", () => {
     expect(engine.getBars()).toEqual(toEngine([rawA, rawBNew, rawC]));
     engine.destroy();
   });
+
+  it("updates same-timestamp last bar when high decreases and low increases via syncEngineBars", () => {
+    vi.stubGlobal("ResizeObserver", class { observe = vi.fn(); disconnect = vi.fn(); });
+    vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    vi.stubGlobal("getComputedStyle", vi.fn(() => ({ getPropertyValue: () => "#ffffff" })));
+    vi.stubGlobal("window", { devicePixelRatio: 1, matchMedia: vi.fn(() => ({ matches: true })) });
+
+    const engine = new ChartEngine(mockEngineCanvas(), {
+      symbol: "XAUUSD",
+      sourceLabel: "Mô phỏng",
+      priceDigits: 2,
+      intervalMs: 300_000,
+    });
+
+    const oldBar: InstrumentBar = {
+      open_time: 1000,
+      open: "100",
+      high: "120",
+      low: "80",
+      close: "100",
+      volume: "50",
+      source: "simulated",
+    };
+    const newBar: InstrumentBar = {
+      open_time: 1000,
+      open: "100",
+      high: "110",
+      low: "90",
+      close: "105",
+      volume: "65",
+      source: "simulated",
+    };
+    const toEngine = (b: InstrumentBar) => ({
+      t: b.open_time * 1000,
+      o: Number(b.open),
+      h: Number(b.high),
+      l: Number(b.low),
+      c: Number(b.close),
+      v: Number(b.volume),
+    });
+
+    syncEngineBars(engine, [], [oldBar], [toEngine(oldBar)], false);
+    syncEngineBars(engine, [oldBar], [newBar], [toEngine(newBar)], true);
+
+    expect(engine.getBars()).toEqual([toEngine(newBar)]);
+    engine.destroy();
+  });
 });
