@@ -5,6 +5,8 @@ import { arrow, nf, pct } from "../design/format";
 import { ChartEngine } from "./engine/ChartEngine";
 import type { ChartType } from "./engine/draw";
 import type { Bar } from "./engine/scales";
+import { IndicatorLegend } from "./IndicatorLegend";
+import type { ActiveIndicator, IndicatorId } from "./indicators";
 
 const INTERVAL_MS: Record<WsInterval, number> = {
   "1m": 60_000,
@@ -68,6 +70,9 @@ export interface ChartCanvasProps {
   chartType: ChartType;
   seriesKey: string;
   alerts?: readonly number[];
+  indicators?: readonly ActiveIndicator[];
+  onToggleIndicatorHidden?: (id: IndicatorId) => void;
+  onRemoveIndicator?: (id: IndicatorId) => void;
   onContextMenu?: (x: number, y: number, price: number | null, onAxis: boolean) => void;
   engineRefOut?: React.MutableRefObject<ChartEngine | null>;
 }
@@ -81,6 +86,9 @@ export function ChartCanvas({
   chartType,
   seriesKey,
   alerts = [],
+  indicators = [],
+  onToggleIndicatorHidden,
+  onRemoveIndicator,
   onContextMenu,
   engineRefOut,
 }: ChartCanvasProps) {
@@ -136,6 +144,10 @@ export function ChartCanvas({
   }, [alerts]);
 
   useEffect(() => {
+    engineRef.current?.setIndicators(indicators);
+  }, [indicators]);
+
+  useEffect(() => {
     const engine = engineRef.current;
     if (!engine) return;
     const isSameSeries = lastSeriesKeyRef.current === seriesKey;
@@ -183,7 +195,15 @@ export function ChartCanvas({
           </>
         ) : null}
       </div>
-      <div className="ind-legend" id="indLegend" />
+      {onToggleIndicatorHidden && onRemoveIndicator ? (
+        <IndicatorLegend
+          active={indicators}
+          onToggleHidden={onToggleIndicatorHidden}
+          onRemove={onRemoveIndicator}
+        />
+      ) : (
+        <div className="ind-legend" id="indLegend" />
+      )}
     </div>
   );
 }

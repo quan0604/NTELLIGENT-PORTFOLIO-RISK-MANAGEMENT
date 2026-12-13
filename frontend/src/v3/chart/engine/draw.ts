@@ -1,10 +1,11 @@
 import { nf } from "../../design/format";
+import type { ComputedIndicators } from "../indicators";
 import {
   indexToX,
+  mainPaneLayout,
   niceStep,
   priceRange,
   priceToY,
-  TIME_AXIS_H,
   visibleRange,
   xToIndex,
   yToPrice,
@@ -25,6 +26,7 @@ export interface DrawState {
   intervalMs: number;
   mouse: { x: number; y: number } | null;
   alerts?: readonly number[];
+  indicators?: ComputedIndicators;
 }
 
 function readThemeColors() {
@@ -95,8 +97,8 @@ export function drawChart(
 
   const colors = readThemeColors();
   const vis = visibleRange(bars.length, w, barWidth, offset);
-  const pa = Math.max(40, h - TIME_AXIS_H);
-  const mh = pa;
+  const subs = state.indicators?.subs ?? [];
+  const { pa, mh, sh } = mainPaneLayout(h, subs.length);
   const rg = priceRange(bars, vis.start, vis.end);
 
   c.clearRect(0, 0, w, h);
@@ -214,7 +216,167 @@ export function drawChart(
     }
   }
 
-  // 4-6. Lớp chỉ báo, lệnh, khung phụ: để rỗng ở Task 40 (Task 42–46 sẽ nối)
+  // 4. Lớp chỉ báo trên biểu đồ và khung phụ (Task 42)
+  const drawSeriesLine = (
+    vals: readonly (number | null)[],
+    color: string,
+    lineWidth = 1.5,
+    yf: (val: number) => number = (p) => priceToY(p, rg, mh),
+  ) => {
+    c.strokeStyle = color;
+    c.lineWidth = lineWidth;
+    c.beginPath();
+    let pen = false;
+    for (let i = lo; i < hiI; i++) {
+      const val = vals[i];
+      if (val === null || val === undefined || !Number.isFinite(val)) {
+        pen = false;
+        continue;
+      }
+      const x = indexToX(i, vis, barWidth);
+      const y = yf(val);
+      if (pen) c.lineTo(x, y);
+      else c.moveTo(x, y);
+      pen = true;
+    }
+    c.stroke();
+    c.lineWidth = 1;
+  };
+
+  if (state.indicators) {
+    for (const band of state.indicators.bands) {
+      c.fillStyle = band.color;
+      c.globalAlpha = 0.07;
+      c.beginPath();
+      let startedBand = false;
+      for (let i = lo; i < hiI; i++) {
+        const u = band.up[i];
+        if (u === null || u === undefined || !Number.isFinite(u)) continue;
+        const x = indexToX(i, vis, barWidth);
+        if (!startedBand) {
+          c.moveTo(x, priceToY(u, rg, mh));
+          startedBand = true;
+        } else {
+          c.lineTo(x, priceToY(u, rg, mh));
+        }
+      }
+      for (let i = hiI - 1; i >= lo; i--) {
+        const l = band.lo[i];
+        if (l === null || l === undefined || !Number.isFinite(l)) continue;
+        c.lineTo(indexToX(i, vis, barWidth), priceToY(l, rg, mh));
+      }
+      if (startedBand) {
+        c.closePath();
+        c.fill();
+      }
+      c.globalAlpha = 1;
+      drawSeriesLine(band.up, band.color, 1);
+      drawSeriesLine(band.lo, band.color, 1);
+      drawSeriesLine(band.mid, band.color, 1);
+    }
+
+    for (const overlay of state.indicators.over) {
+      drawSeriesLine(overlay.vals, overlay.color, 1.6);
+    }
+  }
+
+  // 5-6. Lệnh chiến lược & khung phụ
+  subs.forEach((sp, k) => {
+    const top = mh + k * sh;
+    c.strokeStyle = colors.line;
+    c.beginPath();
+    c.moveTo(0, top + 0.5);
+    c.lineTo(w, top + 0.5);
+    c.stroke();
+
+    let mn = sp.min;
+    let mx = sp.max;
+    if (mn === undefined || mx === undefined) {
+      mn = Infinity;
+      mx = -Infinity;
+      for (const s of sp.series) {
+        for (let i = lo; i < hiI; i++) {
+          const q = s.vals[i];
+          if (q !== null && q !== undefined && Number.isFinite(q)) {
+            if (q < mn) mn = q;
+            if (q > mx) mx = q;
+          }
+        }
+      }
+      if (sp.hist) {
+        for (let i = lo; i < hiI; i++) {
+          const q = sp.hist[i];
+          if (q !== null && q !== undefined && Number.isFinite(q)) {
+            if (q < mn) mn = q;
+            if (q > mx) mx = q;
+          }
+        }
+      }
+      if (!Number.isFinite(mn) || !Number.isFinite(mx)) {
+        mn = -1;
+        mx = 1;
+      } else {
+        const pad = (mx - mn) * 0.12 || 1;
+        mn -= pad;
+        mx += pad;
+      }
+    }
+
+    const span = mx - mn || 1;
+    const yf = (q: number) => top + 6 + ((mx! - q) / span) * Math.max(4, sh - 12);
+
+    if (sp.guides) {
+      for (const g of sp.guides) {
+        const y = Math.round(yf(g)) + 0.5;
+        c.strokeStyle = colors.grid;
+        c.setLineDash([3, 3]);
+        c.beginPath();
+        c.moveTo(0, y);
+        c.lineTo(vis.pw, y);
+        c.stroke();
+        c.setLineDash([]);
+        c.fillStyle = colors.mut;
+        c.textBaseline = "middle";
+        c.fillText(nf(g, 0), vis.pw + 8, y);
+      }
+    }
+
+    if (sp.hist) {
+      const z = yf(0);
+      for (let i = lo; i < hiI; i++) {
+        const q = sp.hist[i];
+        if (q === null || q === undefined || !Number.isFinite(q)) continue;
+        const x = indexToX(i, vis, barWidth);
+        const yq = yf(q);
+        c.fillStyle = q >= 0 ? colors.up : colors.dn;
+        c.globalAlpha = 0.45;
+        c.fillRect(x - bw / 2, Math.min(z, yq), bw, Math.abs(yq - z));
+        c.globalAlpha = 1;
+      }
+    }
+
+    for (const s of sp.series) {
+      drawSeriesLine(s.vals, s.color, 1.5, yf);
+    }
+
+    const li = hiI - 1;
+    c.fillStyle = colors.tx;
+    c.textBaseline = "top";
+    c.font = `600 11px ${colors.mono}`;
+    let tx = 8;
+    c.fillText(sp.name, tx, top + 6);
+    tx += c.measureText(sp.name).width + 10;
+    c.font = `11px ${colors.mono}`;
+    for (const s of sp.series) {
+      const q = li >= 0 ? s.vals[li] : null;
+      if (q === null || q === undefined || !Number.isFinite(q)) continue;
+      const t = nf(q, 2);
+      c.fillStyle = s.color;
+      c.fillText(t, tx, top + 6);
+      tx += c.measureText(t).width + 8;
+    }
+    c.textBaseline = "alphabetic";
+  });
 
   // 7. Cảnh báo giá trên biểu đồ (Task 41)
   if (state.alerts && state.alerts.length > 0) {

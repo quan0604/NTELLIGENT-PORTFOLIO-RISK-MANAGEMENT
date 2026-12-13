@@ -89,3 +89,14 @@ export function niceStep(r: number): number {
   const n = r / p;
   return (n < 1.5 ? 1 : n < 3 ? 2 : n < 7 ? 5 : 10) * p;
 }
+
+export function mainPaneLayout(
+  height: number,
+  subCount: number,
+): { pa: number; mh: number; sh: number } {
+  const pa = Math.max(40, height - TIME_AXIS_H);
+  const clampedSubs = Math.max(0, Math.min(2, subCount));
+  const sh = clampedSubs > 0 ? Math.round(pa * 0.2) : 0;
+  const mh = Math.max(40, pa - sh * clampedSubs);
+  return { pa, mh, sh };
+}

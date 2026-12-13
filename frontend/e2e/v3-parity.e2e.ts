@@ -711,6 +711,12 @@ async function setupMenuChuotPhai(page: Page): Promise<void> {
   await expect(page.locator("#ctx.open")).toBeVisible();
 }
 
+async function setupMenuChiBao(page: Page): Promise<void> {
+  await setupBieuDo(page);
+  await page.locator("[data-act='inds']").click();
+  await expect(page.locator("#flyout.open")).toBeVisible();
+}
+
 export const VIEW_SETUP: Record<string, (page: Page) => Promise<void>> = {
   "bang-lenh": setupBangLenh,
   "dang-nhap": setupDangNhap,
@@ -736,6 +742,7 @@ export const VIEW_SETUP: Record<string, (page: Page) => Promise<void>> = {
   "trang-thai-empty-bieu-do": setupBieuDoEmpty,
   "trang-thai-error-bieu-do": setupBieuDoError,
   "menu-chuot-phai": setupMenuChuotPhai,
+  "menu-chi-bao": setupMenuChiBao,
 };
 
 test("parity inventory exposes fixed labels and class lists", () => {
@@ -1129,7 +1136,7 @@ for (const [viewName, setup] of Object.entries(VIEW_SETUP)) {
       return;
     }
 
-    if (viewName === "bieu-do" || viewName === "menu-chuot-phai" || viewName === "trang-thai-loading-bieu-do" || viewName === "trang-thai-empty-bieu-do" || viewName === "trang-thai-error-bieu-do") {
+    if (viewName === "bieu-do" || viewName === "menu-chuot-phai" || viewName === "menu-chi-bao" || viewName === "trang-thai-loading-bieu-do" || viewName === "trang-thai-empty-bieu-do" || viewName === "trang-thai-error-bieu-do") {
       for (const heading of ["Bàn biểu đồ", "Watchlist", "Cảnh báo", "Lịch kinh tế"]) {
         expect(expected.headings).toContain(heading);
         await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
@@ -1138,7 +1145,7 @@ for (const [viewName, setup] of Object.entries(VIEW_SETUP)) {
         expect(expected.buttons).toContain(button);
         await expect(page.getByRole("button", { name: button, exact: true }).first()).toBeVisible();
       }
-      for (const className of ["ws", "ws-tools", "ws-center", "ws-bar", "ws-side", "chart-wrap", ...(viewName === "bieu-do" || viewName === "menu-chuot-phai" ? ["dock"] : []), "ranges", "wl-row", "al-row", "ev"]) {
+      for (const className of ["ws", "ws-tools", "ws-center", "ws-bar", "ws-side", "chart-wrap", ...(viewName === "bieu-do" || viewName === "menu-chuot-phai" || viewName === "menu-chi-bao" ? ["dock"] : []), "ranges", "wl-row", "al-row", "ev"]) {
         expect(expected.classes).toContain(className);
         await expect(page.locator(`.${className}`).first()).toBeVisible();
       }
@@ -1152,6 +1159,18 @@ for (const [viewName, setup] of Object.entries(VIEW_SETUP)) {
           await settleThemeTransition(page, theme === "dark" ? "rgb(9, 12, 17)" : "rgb(244, 246, 249)");
           await page.screenshot({ path: testInfo.outputPath(`menu-chuot-phai-${theme}.png`), fullPage: true });
         }
+      } else if (viewName === "menu-chi-bao") {
+        for (const label of ["Xu hướng", "Dao động", "Biến động", "Khối lượng", "Viết script"]) {
+          expect(expected.buttons).toContain(label);
+        }
+        await expect(page.locator("#flyout.open")).toBeVisible();
+        await expect(page.getByPlaceholder("Tìm chỉ báo…")).toBeVisible();
+        for (const theme of ["dark", "light"] as const) {
+          await page.evaluate((nextTheme) => { document.documentElement.dataset.theme = nextTheme; }, theme);
+          await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+          await settleThemeTransition(page, theme === "dark" ? "rgb(9, 12, 17)" : "rgb(244, 246, 249)");
+          await page.screenshot({ path: testInfo.outputPath(`menu-chi-bao-${theme}.png`), fullPage: true });
+        }
       } else if (viewName === "trang-thai-error-bieu-do") {
         expect(expected.buttons).toContain("Thử lại ngay");
         await expect(page.getByRole("button", { name: "Thử lại ngay", exact: true })).toBeVisible();
@@ -1163,7 +1182,7 @@ for (const [viewName, setup] of Object.entries(VIEW_SETUP)) {
           await settleThemeTransition(page, theme === "dark" ? "rgb(9, 12, 17)" : "rgb(244, 246, 249)");
           await page.screenshot({ path: testInfo.outputPath(`bieu-do-${theme}.png`), fullPage: true });
         }
-      } else if (viewName !== "menu-chuot-phai") {
+      } else if (viewName !== "menu-chuot-phai" && viewName !== "menu-chi-bao") {
         await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
         await settleThemeTransition(page, "rgb(9, 12, 17)");
         await page.screenshot({ path: testInfo.outputPath(`${viewName}-dark.png`), fullPage: true });

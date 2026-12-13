@@ -41,6 +41,14 @@ import { ChartCanvas } from "./ChartCanvas";
 import { ContextMenu } from "./ContextMenu";
 import type { ChartEngine } from "./engine/ChartEngine";
 import type { ChartType } from "./engine/draw";
+import { IndicatorMenu } from "./IndicatorMenu";
+import {
+  loadUserIndicators,
+  saveUserIndicators,
+  toggleIndicator,
+  type ActiveIndicator,
+  type IndicatorId,
+} from "./indicators";
 import { SidePanel } from "./SidePanel";
 
 const INTERVAL_BUTTONS: readonly { id: WsInterval; label: string }[] = [
@@ -176,8 +184,17 @@ export function WorkspacePage({
     open: false,
     price: null,
   });
+  const [indicatorsState, setIndicatorsState] = useState<{
+    userId: string | null;
+    items: ActiveIndicator[];
+  }>(() => ({ userId, items: loadUserIndicators(userId) }));
+  const [indMenu, setIndMenu] = useState<{
+    open: boolean;
+    anchorRect: { left: number; bottom: number } | null;
+  }>({ open: false, anchorRect: null });
 
   const rootRef = useRef<HTMLDivElement>(null);
+  const indButtonRef = useRef<HTMLButtonElement>(null);
   const engineRef = useRef<ChartEngine | null>(null);
   const mountedRef = useRef(true);
   const userIdRef = useRef<string | null>(userId);
@@ -255,6 +272,8 @@ export function WorkspacePage({
     setCancellingAlertId(null);
     setAlertDrawer({ open: false, price: null });
     setCtxMenu({ open: false, x: 0, y: 0, price: null });
+    setIndMenu({ open: false, anchorRect: null });
+    setIndicatorsState({ userId, items: loadUserIndicators(userId) });
   }, [userId]);
 
   // Dọn mốc quote khi đổi mã hoặc nguồn thực tế của chuỗi
@@ -496,6 +515,59 @@ export function WorkspacePage({
     [onToast],
   );
 
+  const activeIndicators = useMemo(
+    () => (indicatorsState.userId === userId ? indicatorsState.items : loadUserIndicators(userId)),
+    [indicatorsState, userId],
+  );
+
+  const handleToggleIndicator = useCallback(
+    (id: IndicatorId) => {
+      const current = indicatorsState.userId === userId ? indicatorsState.items : loadUserIndicators(userId);
+      const result = toggleIndicator(current, id);
+      if (result.action === "blocked") {
+        onToast(
+          "Đã đủ 2 khung riêng",
+          "Gỡ RSI, MACD, Stochastic hoặc ATR trước khi thêm khung khác.",
+          "warn",
+        );
+        return;
+      }
+      saveUserIndicators(userId, result.next);
+      setIndicatorsState({ userId, items: result.next });
+      if (result.action === "removed") {
+        onToast(`Đã gỡ ${result.def.name}`, "Mở Chỉ báo để thêm lại.");
+      } else {
+        onToast(
+          `Đã thêm ${result.def.name}`,
+          result.def.pane === "sub" ? "Hiện ở khung riêng dưới biểu đồ." : "Vẽ trên biểu đồ giá.",
+        );
+      }
+    },
+    [indicatorsState, userId, onToast],
+  );
+
+  const handleToggleIndicatorHidden = useCallback(
+    (id: IndicatorId) => {
+      const current = indicatorsState.userId === userId ? indicatorsState.items : loadUserIndicators(userId);
+      const next = current.map((item) =>
+        item.t === id ? { ...item, hidden: !item.hidden } : item,
+      );
+      saveUserIndicators(userId, next);
+      setIndicatorsState({ userId, items: next });
+    },
+    [indicatorsState, userId],
+  );
+
+  const handleRemoveIndicator = useCallback(
+    (id: IndicatorId) => {
+      const current = indicatorsState.userId === userId ? indicatorsState.items : loadUserIndicators(userId);
+      const next = current.filter((item) => item.t !== id);
+      saveUserIndicators(userId, next);
+      setIndicatorsState({ userId, items: next });
+    },
+    [indicatorsState, userId],
+  );
+
   const sym = activeInstrument?.symbol ?? "—";
   const priceDigits = activeInstrument?.price_decimals ?? 2;
   const sourceText = formatSourceText(seriesSource);
@@ -666,6 +738,9 @@ export function WorkspacePage({
           chartType={chartType}
           seriesKey={selectionKey ?? "none"}
           alerts={chartAlertLevels}
+          indicators={activeIndicators}
+          onToggleIndicatorHidden={handleToggleIndicatorHidden}
+          onRemoveIndicator={handleRemoveIndicator}
           engineRefOut={engineRef}
           onContextMenu={(x, y, price) => setCtxMenu({ open: true, x, y, price })}
         />
@@ -784,14 +859,26 @@ export function WorkspacePage({
           </button>
 
           <button
+            ref={indButtonRef}
             type="button"
             className="btn sm ghost"
+            data-act="inds"
             aria-haspopup="menu"
-            onClick={() => notifyPlanned("Chỉ báo kỹ thuật sẽ hoàn thiện ở Task 42.")}
+            aria-expanded={indMenu.open}
+            onClick={() => {
+              setIndMenu((prev) => {
+                if (prev.open) return { open: false, anchorRect: null };
+                const rect = indButtonRef.current?.getBoundingClientRect();
+                return {
+                  open: true,
+                  anchorRect: rect ? { left: rect.left, bottom: rect.bottom } : null,
+                };
+              });
+            }}
           >
             <Icon name="ind" size={16} />
             Chỉ báo
-            <span className="count-badge num">0</span>
+            <span className="count-badge num">{activeIndicators.length}</span>
           </button>
 
           <button
@@ -958,6 +1045,26 @@ export function WorkspacePage({
         onAskAssistant={() => onToast("Trợ lý AI", `Hỏi trợ lý về ${sym} chưa khả dụng.`)}
         onDrawHorizontalLine={() => onToast("Công cụ vẽ", "Đường ngang sẽ hoàn thiện ở task công cụ vẽ.")}
         onResetView={() => engineRef.current?.resetView()}
+      />
+
+      <IndicatorMenu
+        open={indMenu.open}
+        anchorRect={indMenu.anchorRect}
+        active={activeIndicators}
+        onToggle={handleToggleIndicator}
+        onSelectTemplate={() => {
+          setDockTab("ed");
+          setDockOpen(true);
+          onToast("Trình soạn script", "Mẫu script và trình soạn đầy đủ sẽ hoàn thiện ở Task 44.");
+        }}
+        onOpenScriptEditor={() => {
+          setDockTab("ed");
+          setDockOpen(true);
+        }}
+        onClose={() => {
+          setIndMenu({ open: false, anchorRect: null });
+          indButtonRef.current?.focus();
+        }}
       />
 
       <AlertDrawer

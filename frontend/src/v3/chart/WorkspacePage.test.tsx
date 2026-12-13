@@ -5,6 +5,8 @@ import { planRender } from "../../v2/workspace/live-model";
 import { AlertsPanel } from "./AlertsPanel";
 import { syncEngineBars } from "./ChartCanvas";
 import { ContextMenu } from "./ContextMenu";
+import { IndicatorLegend } from "./IndicatorLegend";
+import { IndicatorMenu } from "./IndicatorMenu";
 import { ChartEngine } from "./engine/ChartEngine";
 
 function bar(openTime: number, close: string, high = close): InstrumentBar {
@@ -185,5 +187,36 @@ describe("planRender & syncEngineBars history sync", () => {
     );
     expect(panelHtml).toContain("cắt xuống");
     expect(panelHtml).toContain('aria-label="Hủy cảnh báo XAUUSD tại 3.010,00"');
+  });
+
+  it("renders IndicatorMenu and IndicatorLegend with prototype labels and aria-labels", () => {
+    const menuHtml = renderToStaticMarkup(
+      <IndicatorMenu
+        open
+        anchorRect={{ left: 300, bottom: 80 }}
+        active={[{ t: "sma20" }, { t: "rsi" }]}
+        onToggle={() => {}}
+        onOpenScriptEditor={() => {}}
+        onSelectTemplate={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(menuHtml).toContain("Tìm chỉ báo");
+    expect(menuHtml).toContain("Tối đa 2 khung riêng");
+    expect(menuHtml).toContain("Viết script");
+    expect(menuHtml).toContain("VWAP");
+    expect(menuHtml).toContain("Đang dùng");
+
+    const legendHtml = renderToStaticMarkup(
+      <IndicatorLegend
+        active={[{ t: "sma20" }, { t: "rsi", hidden: true }]}
+        onToggleHidden={() => {}}
+        onRemove={() => {}}
+      />,
+    );
+    expect(legendHtml).toContain('aria-label="Ẩn SMA 20"');
+    expect(legendHtml).toContain('aria-label="Gỡ SMA 20"');
+    expect(legendHtml).toContain('aria-label="Hiện RSI 14"');
+    expect(legendHtml).toContain('aria-label="Gỡ RSI 14"');
   });
 });

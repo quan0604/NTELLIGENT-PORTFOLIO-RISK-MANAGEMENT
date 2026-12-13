@@ -300,6 +300,18 @@ describe("v3 ChartEngine", () => {
     expect(ctx.setLineDash).toHaveBeenCalledWith([4, 4]);
     expect(ctx.fillText).toHaveBeenCalledWith(expect.stringContaining("3.040,00"), expect.any(Number), expect.any(Number));
 
+    // Adding 2 subpanes (RSI + MACD) shrinks main pane height (mh) and adjusts priceAt/contextmenu coordinates
+    const priceNoSub = engine.priceAt(250);
+    engine.setIndicators([{ t: "rsi" }, { t: "macd" }]);
+    const priceWith2Subs = engine.priceAt(250);
+    expect(priceNoSub).not.toBeNull();
+    expect(priceWith2Subs).not.toBeNull();
+    expect(priceWith2Subs).not.toBe(priceNoSub);
+
+    // Removing subpanes restores coordinate mapping
+    engine.setIndicators([]);
+    expect(engine.priceAt(250)).toBe(priceNoSub);
+
     engine.destroy();
   });
 });
