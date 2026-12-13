@@ -133,4 +133,44 @@ describe("v3 ChartEngine", () => {
       expect(set.size).toBe(0);
     }
   });
+
+  it("finalizes previous bar priceT animation when a newer bar arrives before animation finishes", async () => {
+    vi.stubGlobal("ResizeObserver", class {
+      observe = vi.fn();
+      disconnect = vi.fn();
+    });
+    vi.stubGlobal("requestAnimationFrame", vi.fn(() => 99));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    vi.stubGlobal("getComputedStyle", vi.fn(() => ({ getPropertyValue: () => "#ffffff" })));
+    vi.stubGlobal("window", {
+      devicePixelRatio: 1,
+      matchMedia: vi.fn(() => ({ matches: false })),
+    });
+
+    const { ChartEngine } = await vi.importActual<typeof import("./ChartEngine")>("./ChartEngine");
+    const { canvas } = makeMockCanvas();
+    const engine = new ChartEngine(canvas as unknown as HTMLCanvasElement, {
+      symbol: "BTCUSDT",
+      sourceLabel: "Mô phỏng",
+      priceDigits: 2,
+      intervalMs: 60_000,
+    });
+
+    const barA = { t: 1_000, o: 95, h: 100, l: 94, c: 99, v: 5 };
+    const barB = { t: 2_000, o: 100, h: 105, l: 98, c: 101, v: 10 };
+    const barBNew = { t: 2_000, o: 100, h: 112, l: 98, c: 110, v: 20 };
+    const barC = { t: 3_000, o: 110, h: 115, l: 109, c: 114, v: 12 };
+
+    engine.setBars([barA, barB]);
+    // Cập nhật B khi animation chưa kịp chạy frame nào (priceT = 110, barB.c vẫn là 101)
+    engine.applyBar(barBNew);
+    // Nến C mới đến ngay trong lúc animation của B chưa xong -> B phải chốt c = 110
+    engine.applyBar(barC);
+
+    const bars = engine.getBars();
+    expect(bars).toHaveLength(3);
+    expect(bars[1]).toEqual(barBNew);
+    expect(bars[2]).toEqual(barC);
+    engine.destroy();
+  });
 });

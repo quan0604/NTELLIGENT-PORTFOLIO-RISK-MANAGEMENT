@@ -59,7 +59,8 @@ const CHART_TYPE_META: Record<ChartType, { label: string; aria: string }> = {
 const DOCK_STORAGE_KEY = "v3-ws-dock-open";
 
 function formatSourceText(source: string | null): string {
-  if (!source || source === "simulated") return "Mô phỏng";
+  if (source === null || source === "") return "Chưa rõ nguồn";
+  if (source === "simulated") return "Mô phỏng";
   if (source === "binance_spot") return "Trực tiếp · Binance Spot";
   if (source === "binance_futures") return "Trực tiếp · Binance Futures";
   return `Trực tiếp · ${source}`;
@@ -374,7 +375,7 @@ export function WorkspacePage({
             <Icon name="alert" size={24} />
           </div>
           <h3>Mất kết nối nguồn giá</h3>
-          <p>Nến đã tải vẫn được giữ. Hệ thống đang thử nối lại mỗi 5 giây.</p>
+          <p>Không thể tải dữ liệu biểu đồ từ nguồn giá. Bấm thử lại để kết nối lại.</p>
           <button
             type="button"
             className="btn"

@@ -239,9 +239,11 @@ test.describe("Task 40: Bàn biểu đồ trực tiếp", () => {
     await expect(page.locator(".avatar")).toHaveText("MK");
   });
 
-  test("isolates chart data when switching A -> B (pending, error, late A)", async ({ page }) => {
-    let releaseA!: () => void;
-    const heldA = new Promise<void>((r) => { releaseA = r; });
+  test("isolates chart data when switching A -> B (holds 2nd request A, aborts/guards, error on B, late A)", async ({ page }) => {
+    let releaseA2!: () => void;
+    const heldA2 = new Promise<void>((r) => { releaseA2 = r; });
+    let markA2Started!: () => void;
+    const a2Started = new Promise<void>((r) => { markA2Started = r; });
     let releaseB!: () => void;
     const heldB = new Promise<void>((r) => { releaseB = r; });
     let aCalls = 0;
@@ -259,8 +261,9 @@ test.describe("Task 40: Bàn biểu đồ trực tiếp", () => {
         if (aCalls === 1) {
           await route.fulfill({ json: { instrument_id: 1, interval: "5m", source: "binance_spot", bars: makeBars(47123, 40, "binance_spot") } });
         } else {
-          await heldA;
-          await route.fulfill({ json: { instrument_id: 1, interval: "5m", source: "binance_spot", bars: makeBars(48999, 40, "binance_spot") } });
+          markA2Started();
+          await heldA2;
+          await route.fulfill({ json: { instrument_id: 1, interval: "15m", source: "binance_spot", bars: makeBars(48999, 40, "binance_spot") } }).catch(() => {});
         }
       } else if (pathname === "/api/v1/instruments/5/candles") {
         await heldB;
@@ -273,20 +276,27 @@ test.describe("Task 40: Bàn biểu đồ trực tiếp", () => {
     await page.goto("/#/bieu-do?s=BTCUSDT&i=5m");
     await expect(page.locator("canvas[aria-label*='BTCUSDT']")).toBeVisible();
 
-    // Đổi sang XAUUSD trong khi request B đang chờ -> tuyệt đối không hiện giá BTC dưới nhãn XAUUSD
+    // Kích hoạt request A thứ hai (đổi khung 15m trên BTCUSDT) và xác nhận request A2 đã gửi đi
+    await page.getByRole("button", { name: "15m", exact: true }).click();
+    await a2Started;
+    expect(aCalls).toBe(2);
+
+    // Đổi sang XAUUSD trong khi request A2 và B đang chờ -> không hiện giá BTC dưới nhãn XAUUSD
     await page.locator(".wl-row", { hasText: "XAUUSD" }).first().click();
     await expect(page.getByRole("button", { name: "Đổi mã, đang xem XAUUSD", exact: true })).toBeVisible();
     await expect(page.locator("canvas[aria-label*='XAUUSD']")).toHaveCount(0);
     await expect(page.locator("#legend")).toHaveCount(0);
 
-    // Cho B lỗi -> hiện trạng thái lỗi, không hiện nến A
+    // Cho B lỗi -> hiện trạng thái lỗi chính xác (không tuyên bố tự nối lại mỗi 5 giây)
     releaseB();
     await expect(page.getByRole("heading", { name: "Mất kết nối nguồn giá", exact: true })).toBeVisible();
+    await expect(page.getByText(/mỗi 5 giây/)).toHaveCount(0);
     await expect(page.locator("canvas")).toHaveCount(0);
 
-    // Nếu có response A cũ đến muộn -> không ghi đè lỗi của B
-    releaseA();
+    // Nhả response A2 cũ đến muộn -> không ghi đè nến, nguồn, lỗi hay nhãn của B
+    releaseA2();
     await page.waitForTimeout(200);
+    await expect(page.getByRole("button", { name: "Đổi mã, đang xem XAUUSD", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Mất kết nối nguồn giá", exact: true })).toBeVisible();
     await expect(page.locator("canvas")).toHaveCount(0);
   });
@@ -336,10 +346,12 @@ test.describe("Task 40: Bàn biểu đồ trực tiếp", () => {
     await expect(canvas).toHaveAttribute("aria-label", /3\.052,22/);
     await expect(canvas).not.toHaveAttribute("aria-label", /9\.999,00/);
 
-    // Kiểm tra ca source=null: không trộn SSE từ nguồn simulated vào chuỗi có source=null
+    // Kiểm tra ca source=null: không ghi "Mô phỏng" và không trộn SSE từ nguồn simulated
     xauSource = null;
     await page.evaluate(() => { window.location.hash = "#/bieu-do?s=XAUUSD&i=15m"; });
     await expect(page.locator("canvas[aria-label*='khung 15m']")).toBeVisible();
+    await expect(page.locator(".ws-bar .chip", { hasText: "Chưa rõ nguồn" })).toBeVisible();
+    await expect(page.locator(".ws-bar .chip", { hasText: "Mô phỏng" })).toHaveCount(0);
     await page.evaluate((t) => {
       const w = window as unknown as { __emitSse: (type: string, data: unknown) => void };
       w.__emitSse("bar", { id: 5, interval: "15m", open_time: t + 900, open: "3100", high: "3110", low: "3090", close: "3109.99", volume: "99", source: "simulated" });
@@ -392,6 +404,128 @@ test.describe("Task 40: Bàn biểu đồ trực tiếp", () => {
     await page.waitForTimeout(200);
     const afterDataUrl = await canvas.evaluate((el) => (el as HTMLCanvasElement).toDataURL());
     expect(afterDataUrl).not.toBe(beforeDataUrl);
+  });
+
+  test("syncs prev=[A,B] -> next=[A,B_new,C] completely in ChartEngine on refetch", async ({ page }) => {
+    await installMockEventSource(page);
+    let fetchCount = 0;
+    const baseSec = Math.floor(Date.UTC(2026, 11, 12, 12, 0, 0) / 1000);
+
+    await page.route("**/api/v1/**", async (route) => {
+      const { pathname } = new URL(route.request().url());
+      if (pathname === "/api/v1/auth/me") {
+        await route.fulfill({ json: { user: { id: "u-1", email: "u1@vidu.vn", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-1", session_expires_at: "2030-01-01T00:00:00Z" } });
+      } else if (pathname === "/api/v1/auth/providers") {
+        await route.fulfill({ json: { google: false } });
+      } else if (pathname === "/api/v1/instruments") {
+        await route.fulfill({ json: { items: TEST_INSTRUMENTS } });
+      } else if (pathname === "/api/v1/instruments/5/candles") {
+        fetchCount += 1;
+        const barA = { open_time: baseSec, open: "3000.00", high: "3005.00", low: "2995.00", close: "3002.00", volume: "100", source: "simulated" };
+        const barB = { open_time: baseSec + 300, open: "3002.00", high: "3010.00", low: "3000.00", close: "3008.00", volume: "110", source: "simulated" };
+        const barBNew = { open_time: baseSec + 300, open: "3002.00", high: "3450.00", low: "3000.00", close: "3009.00", volume: "150", source: "simulated" };
+        const barC = { open_time: baseSec + 600, open: "3004.00", high: "3008.00", low: "2998.00", close: "3004.00", volume: "90", source: "simulated" };
+        await route.fulfill({
+          json: { instrument_id: 5, interval: "5m", source: "simulated", bars: fetchCount === 1 ? [barA, barB] : [barA, barBNew, barC] },
+        });
+      } else {
+        await route.fulfill({ json: { items: [], unread_count: 0 } });
+      }
+    });
+
+    await page.goto("/#/bieu-do?s=XAUUSD&i=5m");
+    const canvas = page.locator("canvas[aria-label*='XAUUSD']");
+    await expect(canvas).toBeVisible();
+    await page.waitForTimeout(150);
+    const beforeDataUrl = await canvas.evaluate((el) => (el as HTMLCanvasElement).toDataURL());
+
+    // Tải lại lịch sử từ [A, B] -> [A, B_mới, C]
+    await page.evaluate(() => {
+      const list = (window as unknown as { __esInstances: { closed: boolean; onerror: ((e: Event) => void) | null; onopen: ((e: Event) => void) | null }[] }).__esInstances;
+      const es = list.find((x) => !x.closed);
+      if (es) {
+        es.onerror?.(new Event("error"));
+        es.onopen?.(new Event("open"));
+      }
+    });
+
+    await expect.poll(() => fetchCount).toBeGreaterThanOrEqual(2);
+    await expect(canvas).toHaveAttribute("aria-label", /3\.004,00/);
+    await page.waitForTimeout(200);
+    const afterDataUrl = await canvas.evaluate((el) => (el as HTMLCanvasElement).toDataURL());
+    expect(afterDataUrl).not.toBe(beforeDataUrl);
+  });
+
+  test("holds side panel response of account A, switches to B without reload, and ignores late A", async ({ page }) => {
+    let activeUser = "u-a";
+    let markAEventsStarted!: () => void;
+    const aEventsStarted = new Promise<void>((r) => { markAEventsStarted = r; });
+    let releaseAEvents!: () => void;
+    const heldAEvents = new Promise<void>((r) => { releaseAEvents = r; });
+
+    await page.route("**/api/v1/**", async (route) => {
+      const req = route.request();
+      const { pathname } = new URL(req.url());
+      if (pathname === "/api/v1/auth/me") {
+        await route.fulfill({
+          json: {
+            user: { id: activeUser, email: `${activeUser}@vidu.vn`, display_name: activeUser === "u-a" ? "Lan Anh" : "Minh Khôi", role: "user" },
+            csrf_token: `csrf-${activeUser}`,
+            session_expires_at: "2030-01-01T00:00:00Z",
+          },
+        });
+      } else if (pathname === "/api/v1/auth/logout") {
+        await route.fulfill({ status: 204, body: "" });
+      } else if (pathname === "/api/v1/auth/login") {
+        activeUser = "u-b";
+        await route.fulfill({
+          json: {
+            user: { id: "u-b", email: "u-b@vidu.vn", display_name: "Minh Khôi", role: "user" },
+            csrf_token: "csrf-u-b",
+            session_expires_at: "2030-01-01T00:00:00Z",
+          },
+        });
+      } else if (pathname === "/api/v1/auth/providers") {
+        await route.fulfill({ json: { google: false } });
+      } else if (pathname === "/api/v1/instruments") {
+        await route.fulfill({ json: { items: TEST_INSTRUMENTS } });
+      } else if (pathname.endsWith("/candles")) {
+        await route.fulfill({ json: { instrument_id: 5, interval: "5m", source: "simulated", bars: makeBars(3010, 40, "simulated") } });
+      } else if (pathname === "/api/v1/economic-events") {
+        if (activeUser === "u-a") {
+          markAEventsStarted();
+          await heldAEvents;
+          await route.fulfill({
+            json: { items: [{ id: "ev-a", country: "US", currency: "USD", title: "A-Stale Event", impact: "high", release_at: "2026-12-12T13:30:00Z", forecast: "1%", previous: "1%", actual: null }] },
+          }).catch(() => {});
+        } else {
+          await route.fulfill({
+            json: { items: [{ id: "ev-b", country: "EU", currency: "EUR", title: "B-Clean Event", impact: "medium", release_at: "2026-12-12T14:00:00Z", forecast: "2%", previous: "2%", actual: null }] },
+          });
+        }
+      } else {
+        await route.fulfill({ json: { items: [], unread_count: 0 } });
+      }
+    });
+
+    await page.goto("/#/bieu-do?s=XAUUSD&i=5m");
+    await aEventsStarted;
+
+    // Đổi tài khoản qua Hồ sơ -> Đăng xuất -> Đăng nhập B (không reload)
+    await page.getByRole("button", { name: "Hồ sơ và cài đặt", exact: true }).click();
+    await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+    await page.getByLabel("Email", { exact: true }).fill("u-b@vidu.vn");
+    await page.getByLabel("Mật khẩu", { exact: true }).fill("fixture-password");
+    await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+    await expect(page.locator(".avatar")).toHaveText("MK");
+
+    await page.getByRole("button", { name: "Bàn biểu đồ", exact: true }).click();
+    await expect(page.getByText("B-Clean Event")).toBeVisible();
+
+    releaseAEvents();
+    await page.waitForTimeout(200);
+    await expect(page.getByText("B-Clean Event")).toBeVisible();
+    await expect(page.getByText("A-Stale Event")).toHaveCount(0);
   });
 
   test("shows side panel API error state instead of fake empty and isolates account switch", async ({ page }) => {

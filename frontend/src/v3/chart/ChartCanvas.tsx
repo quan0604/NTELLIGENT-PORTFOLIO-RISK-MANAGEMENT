@@ -26,6 +26,41 @@ function toEngineBar(bar: InstrumentBar): Bar {
   };
 }
 
+export function syncEngineBars(
+  engine: Pick<ChartEngine, "setBars" | "applyBar">,
+  prevRaw: readonly InstrumentBar[],
+  nextRaw: readonly InstrumentBar[],
+  engineBars: readonly Bar[],
+  isSameSeries: boolean,
+): "none" | "reset" | "update" {
+  const plan = isSameSeries ? planRender(prevRaw, nextRaw) : ({ mode: "reset" } as const);
+  if (plan.mode === "none") return "none";
+  if (plan.mode === "reset") {
+    engine.setBars(engineBars);
+    return "reset";
+  }
+
+  const prevLast = prevRaw[prevRaw.length - 1];
+  const fromBar = engineBars[plan.from];
+  if (
+    plan.from < engineBars.length - 1
+    && prevLast
+    && fromBar
+    && (fromBar.t !== prevLast.open_time * 1000
+      || fromBar.h < Number(prevLast.high)
+      || fromBar.l > Number(prevLast.low))
+  ) {
+    engine.setBars(engineBars);
+    return "reset";
+  }
+
+  for (let idx = plan.from; idx < engineBars.length; idx += 1) {
+    const item = engineBars[idx];
+    if (item) engine.applyBar(item);
+  }
+  return "update";
+}
+
 export interface ChartCanvasProps {
   symbol: string;
   interval: WsInterval;
@@ -91,21 +126,11 @@ export function ChartCanvas({
     const engine = engineRef.current;
     if (!engine) return;
     const isSameSeries = lastSeriesKeyRef.current === seriesKey;
-    const plan = isSameSeries ? planRender(prevRawBarsRef.current, bars) : ({ mode: "reset" } as const);
-    if (plan.mode === "none") return;
-    if (plan.mode === "reset") {
-      engine.setBars(engineBars);
-      lastSeriesKeyRef.current = seriesKey;
-      prevRawBarsRef.current = bars;
-      setHoverBar(engineBars[engineBars.length - 1] ?? null);
-      return;
-    }
-    const latest = engineBars[engineBars.length - 1];
-    if (latest) {
-      engine.applyBar(latest);
-      prevRawBarsRef.current = bars;
-      setHoverBar(latest);
-    }
+    const mode = syncEngineBars(engine, prevRawBarsRef.current, bars, engineBars, isSameSeries);
+    if (mode === "none") return;
+    lastSeriesKeyRef.current = seriesKey;
+    prevRawBarsRef.current = bars;
+    setHoverBar(engineBars[engineBars.length - 1] ?? null);
   }, [bars, engineBars, seriesKey]);
 
   const activeBar = hoverBar ?? engineBars[engineBars.length - 1] ?? null;

@@ -98,6 +98,12 @@ export class ChartEngine {
       return;
     }
     if (bar.t > last.t) {
+      if (this.priceT !== null) {
+        last.c = this.priceT;
+        last.h = Math.max(last.h, last.c);
+        last.l = Math.min(last.l, last.c);
+        this.priceT = null;
+      }
       this.data.push({ ...bar });
       this.off = clampOffset(this.off, this.data.length);
     } else {
