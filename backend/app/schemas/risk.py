@@ -44,6 +44,13 @@ class RiskMetricsOut(BaseModel):
     volatility: RiskMetricOut
     sharpe: RiskMetricOut
     max_drawdown: RiskMetricOut
+    var_95_1d: RiskMetricOut
+    beta_benchmark: RiskMetricOut
+
+
+class DrawdownPointOut(BaseModel):
+    date: date
+    value: str
 
 
 class RiskConcentrationOut(BaseModel):
@@ -86,5 +93,7 @@ class RiskAnalyticsOut(BaseModel):
     metrics: RiskMetricsOut
     concentration: RiskConcentrationOut
     correlation: RiskCorrelationOut
+    benchmark_code: str | None
+    drawdown_series: list[DrawdownPointOut]
     missing_prices: list[MissingPriceOut]
     missing_prices_total: int

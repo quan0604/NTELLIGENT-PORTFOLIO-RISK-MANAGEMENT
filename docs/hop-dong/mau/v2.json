@@ -1198,6 +1198,32 @@
             "status": "ok",
             "reason": null,
             "observations": 21
+          },
+          "var_95_1d": {
+            "value": null,
+            "unit": "ratio",
+            "as_of": "2026-11-10",
+            "period": {
+              "type": "1M",
+              "start": "2026-10-13",
+              "end": "2026-11-10"
+            },
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 20
+          },
+          "beta_benchmark": {
+            "value": null,
+            "unit": "ratio",
+            "as_of": "2026-11-10",
+            "period": {
+              "type": "1M",
+              "start": "2026-10-13",
+              "end": "2026-11-10"
+            },
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 0
           }
         },
         "concentration": {
@@ -1293,7 +1319,94 @@
         },
         "missing_prices": [],
         "missing_prices_total": 0,
-        "base_currency": "USD"
+        "base_currency": "USD",
+        "benchmark_code": null,
+        "drawdown_series": [
+          {
+            "date": "2026-10-13",
+            "value": "0.00"
+          },
+          {
+            "date": "2026-10-14",
+            "value": "0.00"
+          },
+          {
+            "date": "2026-10-15",
+            "value": "0.50"
+          },
+          {
+            "date": "2026-10-16",
+            "value": "0.00"
+          },
+          {
+            "date": "2026-10-19",
+            "value": "0.50"
+          },
+          {
+            "date": "2026-10-20",
+            "value": "0.00"
+          },
+          {
+            "date": "2026-10-21",
+            "value": "0.50"
+          },
+          {
+            "date": "2026-10-22",
+            "value": "0.00"
+          },
+          {
+            "date": "2026-10-23",
+            "value": "0.50"
+          },
+          {
+            "date": "2026-10-26",
+            "value": "0.00"
+          },
+          {
+            "date": "2026-10-27",
+            "value": "0.50"
+          },
+          {
+            "date": "2026-10-28",
+            "value": "0.00"
+          },
+          {
+            "date": "2026-10-29",
+            "value": "0.50"
+          },
+          {
+            "date": "2026-10-30",
+            "value": "0.00"
+          },
+          {
+            "date": "2026-11-02",
+            "value": "0.50"
+          },
+          {
+            "date": "2026-11-03",
+            "value": "0.00"
+          },
+          {
+            "date": "2026-11-04",
+            "value": "0.50"
+          },
+          {
+            "date": "2026-11-05",
+            "value": "0.00"
+          },
+          {
+            "date": "2026-11-06",
+            "value": "0.50"
+          },
+          {
+            "date": "2026-11-09",
+            "value": "0.00"
+          },
+          {
+            "date": "2026-11-10",
+            "value": "0.50"
+          }
+        ]
       }
     },
     {
@@ -1960,6 +2073,32 @@
             "status": "no_data",
             "reason": "no_transactions",
             "observations": 0
+          },
+          "var_95_1d": {
+            "value": null,
+            "unit": "ratio",
+            "as_of": "2026-10-13",
+            "period": {
+              "type": "ALL",
+              "start": "2026-10-13",
+              "end": "2026-10-13"
+            },
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 0
+          },
+          "beta_benchmark": {
+            "value": null,
+            "unit": "ratio",
+            "as_of": "2026-10-13",
+            "period": {
+              "type": "ALL",
+              "start": "2026-10-13",
+              "end": "2026-10-13"
+            },
+            "status": "insufficient_data",
+            "reason": "insufficient_observations",
+            "observations": 0
           }
         },
         "concentration": {
@@ -2003,7 +2142,9 @@
         "missing_prices": [],
         "missing_prices_total": 0,
         "base_currency": "USD",
-        "missing_fx": []
+        "missing_fx": [],
+        "benchmark_code": null,
+        "drawdown_series": []
       }
     },
     {

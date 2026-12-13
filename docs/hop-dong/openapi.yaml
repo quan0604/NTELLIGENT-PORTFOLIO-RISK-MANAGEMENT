@@ -2162,6 +2162,15 @@ paths:
 
         - Khi NAV dương chỉ có tiền mặt, `cash_weight` là `100.00` và `largest_position` là `no_data` với `no_positions`.
 
+
+        VaR 95% 1 ngày (`var_95_1d`), Beta theo chỉ số (`beta_benchmark`, `benchmark_code`) và chuỗi sụt giảm (`drawdown_series`):
+
+        - `var_95_1d`: `unit` là `ratio`, chuỗi 6 chữ số thập phân (làm tròn `ROUND_HALF_UP`). Lấy từ lợi suất ngày hợp lệ trong cửa sổ `[period, as_of]` theo phân vị đuôi lỗ `1 − 0,95 = 0,05`: sắp lợi suất tăng dần, tính vị trí `pos = 0,05 × (n − 1)`, nội suy tuyến tính giữa hai phần tử kề nhau và kẹp kết quả không âm `max(0, -q)`. Cần ít nhất 60 quan sát; dưới 60 trả `value: null`, `status: insufficient_data`, `reason: insufficient_observations`. Giao diện tính VaR theo tiền bằng `var_95_1d × NAV`.
+
+        - `beta_benchmark`: `unit` là `ratio`, chuỗi 2 chữ số thập phân. Chọn benchmark mặc định theo tiền cơ sở (`SPX` cho USD, `VNINDEX` cho VND) từ danh mục `benchmarks`; `benchmark_code` là mã đã dùng hoặc `null` khi chưa có cấu hình benchmark. Ghép lợi suất danh mục và benchmark theo đúng ngày giao dịch trong cửa sổ `[period, as_of]`. Beta bằng hiệp phương sai mẫu chia phương sai mẫu của benchmark bằng `Decimal`. Dưới 60 cặp trả `insufficient_data`; phương sai benchmark bằng 0 trả `undefined` với `zero_variance`.
+
+        - `drawdown_series`: mảng `[{date, value}]` tối đa 260 điểm, mỗi `value` là phần trăm không âm (2 chữ số thập phân, cùng công thức chỉ số TWR của `max_drawdown`, loại bỏ tác động dòng tiền ngoài). Khi `max_drawdown` không tính được (`missing_prices`, `missing_fx`, `no_transactions`, `no_nav_baseline`), trả `[]`. Nếu chuỗi có hơn 260 điểm, lấy mẫu cách đều giữ điểm đầu, điểm cuối và điểm đạt `max_drawdown`.
+
         '
       x-status: implemented
       x-task: T14
@@ -2225,6 +2234,28 @@ paths:
                     status: ok
                     reason: null
                     observations: 21
+                  var_95_1d:
+                    value: null
+                    unit: ratio
+                    as_of: '2026-11-10'
+                    period:
+                      type: 1M
+                      start: '2026-10-13'
+                      end: '2026-11-10'
+                    status: insufficient_data
+                    reason: insufficient_observations
+                    observations: 20
+                  beta_benchmark:
+                    value: null
+                    unit: ratio
+                    as_of: '2026-11-10'
+                    period:
+                      type: 1M
+                      start: '2026-10-13'
+                      end: '2026-11-10'
+                    status: insufficient_data
+                    reason: insufficient_observations
+                    observations: 0
                 concentration:
                   largest_position:
                     value: '100.00'
@@ -2294,6 +2325,50 @@ paths:
                         start: '2026-10-13'
                         end: '2026-11-10'
                       missing_prices: []
+                benchmark_code: null
+                drawdown_series:
+                - date: '2026-10-13'
+                  value: '0.00'
+                - date: '2026-10-14'
+                  value: '0.00'
+                - date: '2026-10-15'
+                  value: '0.50'
+                - date: '2026-10-16'
+                  value: '0.00'
+                - date: '2026-10-19'
+                  value: '0.50'
+                - date: '2026-10-20'
+                  value: '0.00'
+                - date: '2026-10-21'
+                  value: '0.50'
+                - date: '2026-10-22'
+                  value: '0.00'
+                - date: '2026-10-23'
+                  value: '0.50'
+                - date: '2026-10-26'
+                  value: '0.00'
+                - date: '2026-10-27'
+                  value: '0.50'
+                - date: '2026-10-28'
+                  value: '0.00'
+                - date: '2026-10-29'
+                  value: '0.50'
+                - date: '2026-10-30'
+                  value: '0.00'
+                - date: '2026-11-02'
+                  value: '0.50'
+                - date: '2026-11-03'
+                  value: '0.00'
+                - date: '2026-11-04'
+                  value: '0.50'
+                - date: '2026-11-05'
+                  value: '0.00'
+                - date: '2026-11-06'
+                  value: '0.50'
+                - date: '2026-11-09'
+                  value: '0.00'
+                - date: '2026-11-10'
+                  value: '0.50'
                 missing_prices: []
                 missing_prices_total: 0
         '401':
@@ -7567,6 +7642,149 @@ components:
             $ref: '#/components/schemas/Date'
           period:
             $ref: '#/components/schemas/Period'
+    VarMetric:
+      description: VaR lịch sử 95% 1 ngày dưới dạng tỷ lệ (6 chữ số thập phân), ngưỡng 60 quan sát.
+      type: object
+      required:
+      - value
+      - unit
+      - as_of
+      - period
+      - status
+      - reason
+      - observations
+      properties:
+        value:
+          type:
+          - string
+          - 'null'
+          pattern: ^[0-9]+\.[0-9]{6}$
+        unit:
+          type: string
+          const: ratio
+        as_of:
+          $ref: '#/components/schemas/Date'
+        period:
+          $ref: '#/components/schemas/Period'
+        status:
+          type: string
+          enum:
+          - ok
+          - insufficient_data
+        reason:
+          $ref: '#/components/schemas/ReasonCode'
+        observations:
+          type: integer
+          minimum: 0
+      allOf:
+      - if:
+          properties:
+            status:
+              const: ok
+        then:
+          properties:
+            value:
+              type: string
+            reason:
+              type: 'null'
+            observations:
+              minimum: 60
+      - if:
+          properties:
+            status:
+              const: insufficient_data
+        then:
+          properties:
+            value:
+              type: 'null'
+            reason:
+              const: insufficient_observations
+            observations:
+              maximum: 59
+    BetaMetric:
+      description: Beta danh mục theo benchmark mặc định (tỷ số 2 chữ số thập phân), ngưỡng 60 cặp ngày.
+      type: object
+      required:
+      - value
+      - unit
+      - as_of
+      - period
+      - status
+      - reason
+      - observations
+      properties:
+        value:
+          type:
+          - string
+          - 'null'
+          pattern: ^-?[0-9]+\.[0-9]{2}$
+        unit:
+          type: string
+          const: ratio
+        as_of:
+          $ref: '#/components/schemas/Date'
+        period:
+          $ref: '#/components/schemas/Period'
+        status:
+          type: string
+          enum:
+          - ok
+          - insufficient_data
+          - undefined
+        reason:
+          $ref: '#/components/schemas/ReasonCode'
+        observations:
+          type: integer
+          minimum: 0
+      allOf:
+      - if:
+          properties:
+            status:
+              const: ok
+        then:
+          properties:
+            value:
+              type: string
+            reason:
+              type: 'null'
+            observations:
+              minimum: 60
+      - if:
+          properties:
+            status:
+              const: insufficient_data
+        then:
+          properties:
+            value:
+              type: 'null'
+            reason:
+              const: insufficient_observations
+            observations:
+              maximum: 59
+      - if:
+          properties:
+            status:
+              const: undefined
+        then:
+          properties:
+            value:
+              type: 'null'
+            reason:
+              const: zero_variance
+            observations:
+              minimum: 60
+    DrawdownPoint:
+      type: object
+      required:
+      - date
+      - value
+      properties:
+        date:
+          $ref: '#/components/schemas/Date'
+        value:
+          type: string
+          pattern: ^[0-9]+\.[0-9]{2}$
+          description: Mức sụt giảm không âm so với đỉnh (%) tại ngày đó.
     RiskWeight:
       description: 'Tỷ trọng của một mã: bảy trường của `RiskMetric` cộng khóa `symbol`.'
       allOf:
@@ -8538,6 +8756,8 @@ components:
       - metrics
       - concentration
       - correlation
+      - benchmark_code
+      - drawdown_series
       - missing_prices
       - missing_prices_total
       properties:
@@ -8594,6 +8814,8 @@ components:
           - volatility
           - sharpe
           - max_drawdown
+          - var_95_1d
+          - beta_benchmark
           properties:
             volatility:
               $ref: '#/components/schemas/RiskMetric'
@@ -8601,6 +8823,10 @@ components:
               $ref: '#/components/schemas/RiskMetric'
             max_drawdown:
               $ref: '#/components/schemas/RiskMetric'
+            var_95_1d:
+              $ref: '#/components/schemas/VarMetric'
+            beta_benchmark:
+              $ref: '#/components/schemas/BetaMetric'
         concentration:
           type: object
           required:
@@ -8746,6 +8972,17 @@ components:
         missing_prices_total:
           type: integer
           minimum: 0
+        benchmark_code:
+          type:
+          - string
+          - 'null'
+          description: Mã benchmark mặc định dùng để tính beta hoặc `null` khi chưa cấu hình.
+        drawdown_series:
+          type: array
+          maxItems: 260
+          description: Chuỗi sụt giảm theo phần trăm (tối đa 260 điểm); rỗng khi không có chuỗi hợp lệ.
+          items:
+            $ref: '#/components/schemas/DrawdownPoint'
         base_currency:
           type: string
           enum:

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
@@ -17,6 +17,7 @@ from .performance import PerformanceResult
 ANNUALIZATION_DAYS = 252
 RISK_FREE_RATE = Decimal("0")
 MIN_OBSERVATIONS = 20
+MIN_VAR_BETA_OBSERVATIONS = 60
 ZERO = Decimal("0")
 ONE = Decimal("1")
 
@@ -195,3 +196,50 @@ def calculate_concentration(allocation: PortfolioAllocation) -> Concentration:
         by_symbol=by_symbol,
         by_sector=by_sector,
     )
+
+
+@decimal_context
+def historical_var(
+    returns: Sequence[Decimal],
+    confidence: Decimal = Decimal("0.95"),
+) -> Decimal | None:
+    """VaR lịch sử 1 ngày tại phân vị đuôi lỗ `1 - confidence`, trả mức lỗ tỷ lệ không âm.
+
+    Quy tắc phân vị: sắp `returns` tăng dần, tính vị trí `pos = (1 - confidence) * (n - 1)`
+    rồi nội suy tuyến tính giữa hai phần tử kề nhau; nếu `pos` cho kết quả dương thì kẹp về 0.
+    Dưới 60 quan sát hoặc `confidence` ngoài (0, 1) trả `None`.
+    """
+    if not (ZERO < confidence < ONE) or len(returns) < MIN_VAR_BETA_OBSERVATIONS:
+        return None
+    ordered = sorted(returns)
+    pos = (ONE - confidence) * Decimal(len(ordered) - 1)
+    lower = int(pos)
+    frac = pos - Decimal(lower)
+    quantile = ordered[lower]
+    if lower + 1 < len(ordered) and frac != ZERO:
+        quantile = quantile + frac * (ordered[lower + 1] - ordered[lower])
+    return max(ZERO, -quantile)
+
+
+@decimal_context
+def beta(
+    portfolio: Sequence[Decimal],
+    benchmark: Sequence[Decimal],
+) -> Decimal | None:
+    """Beta danh mục theo benchmark: hiệp phương sai mẫu chia phương sai mẫu của benchmark.
+
+    Hai chuỗi phải ghép cặp sẵn theo ngày cùng độ dài. Dưới 60 cặp hoặc phương sai mẫu của
+    benchmark bằng 0 trả `None`. Giữ toàn bộ phép tính bằng `Decimal`.
+    """
+    if len(portfolio) != len(benchmark):
+        raise ValueError("portfolio và benchmark phải có cùng số cặp quan sát.")
+    n = len(portfolio)
+    if n < MIN_VAR_BETA_OBSERVATIONS:
+        return None
+    _, dp = _center(tuple(portfolio))
+    _, db = _center(tuple(benchmark))
+    var_b = sum((item * item for item in db), ZERO) / Decimal(n - 1)
+    if var_b == ZERO:
+        return None
+    cov = sum((p * b for p, b in zip(dp, db, strict=True)), ZERO) / Decimal(n - 1)
+    return cov / var_b

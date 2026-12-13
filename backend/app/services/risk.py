@@ -11,11 +11,13 @@ Thứ tự kiểm tra ở route: xác thực (401), quyền sở hữu (404), r�
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import replace
-from datetime import date, datetime
-from decimal import Decimal
+from datetime import date, datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal, localcontext
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.analytics import (
@@ -30,11 +32,13 @@ from app.analytics import (
     calculate_risk_metrics,
     calculate_valuation,
 )
+from app.analytics.risk import MIN_VAR_BETA_OBSERVATIONS, beta, historical_var
 from app.core.errors import ApiError
-from app.db.models import Portfolio
+from app.db.models import Benchmark, Portfolio
 from app.schemas.analytics import MissingPriceOut, PeriodOut
 from app.schemas.risk import (
     CorrelationCellOut,
+    DrawdownPointOut,
     RiskAnalyticsOut,
     RiskConcentrationOut,
     RiskCorrelationOut,
@@ -45,6 +49,7 @@ from app.schemas.risk import (
     RiskWeightOut,
 )
 from app.services import analytics as analytics_service
+from app.services.prices import load_asset_prices
 
 CORRELATION_SYMBOLS_LIMIT = 20
 NO_TRANSACTIONS = "no_transactions"
@@ -70,6 +75,168 @@ def _risk_message(exc: ApiError) -> ApiError:
 
 
 # ----------------------------------------------------------------- ánh xạ số
+DRAWDOWN_SERIES_LIMIT = 260
+RATIO6_STEP = Decimal("0.000001")
+ZERO = Decimal("0")
+ONE = Decimal("1")
+
+
+def _ratio6(value: Decimal) -> str:
+    with localcontext() as ctx:
+        ctx.prec = 60
+        rounded = value.quantize(RATIO6_STEP, rounding=ROUND_HALF_UP)
+    return format(Decimal("0.000000") if rounded == 0 else rounded, "f")
+
+
+def var_metric_out(returns: list[Decimal], *, period: PeriodOut, as_of: date) -> RiskMetricOut:
+    """Tính VaR lịch sử 95% 1 ngày dưới dạng tỷ lệ (6 chữ số lẻ) với ngưỡng 60 quan sát."""
+    obs = len(returns)
+    value = historical_var(returns)
+    if value is None:
+        return RiskMetricOut(
+            value=None,
+            unit="ratio",
+            as_of=as_of,
+            period=period,
+            status="insufficient_data",
+            reason="insufficient_observations",
+            observations=obs,
+        )
+    return RiskMetricOut(
+        value=_ratio6(value),
+        unit="ratio",
+        as_of=as_of,
+        period=period,
+        status="ok",
+        reason=None,
+        observations=obs,
+    )
+
+
+def benchmark_beta_metric(
+    db: Session,
+    *,
+    portfolio: Portfolio,
+    portfolio_returns: list[tuple[date, Decimal]],
+    period: PeriodOut,
+    as_of: date,
+    rate_lookup: Callable[[str, date], Decimal | None] | None = None,
+) -> tuple[str | None, RiskMetricOut]:
+    """Tính beta của danh mục theo chỉ số tham chiếu mặc định cùng cửa sổ ngày."""
+    from app.services import benchmark as benchmark_service
+
+    target_code = benchmark_service.DEFAULT_CODE_BY_BASE.get(portfolio.base_currency, "SPX")
+    bench = db.execute(select(Benchmark).where(Benchmark.code == target_code)).scalar_one_or_none()
+    if bench is None:
+        return None, RiskMetricOut(
+            value=None,
+            unit="ratio",
+            as_of=as_of,
+            period=period,
+            status="insufficient_data",
+            reason="insufficient_observations",
+            observations=0,
+        )
+
+    lookback_start = period.start - timedelta(days=benchmark_service.PRICE_LOOKBACK_DAYS)
+    rows = load_asset_prices(db, [bench.asset_id], lookback_start, as_of)
+    levels: dict[date, Decimal] = {}
+    converting = bench.currency != portfolio.base_currency
+    for row in rows:
+        if not converting:
+            levels[row.session_date] = row.close
+        elif rate_lookup is not None:
+            rate = rate_lookup(bench.currency, row.session_date)
+            if rate is not None:
+                levels[row.session_date] = row.close * rate
+
+    bench_returns = benchmark_service._bench_returns(levels)
+    pairs = [(p_ret, bench_returns[day]) for day, p_ret in portfolio_returns if day in bench_returns]
+    obs = len(pairs)
+    if obs < MIN_VAR_BETA_OBSERVATIONS:
+        return bench.code, RiskMetricOut(
+            value=None,
+            unit="ratio",
+            as_of=as_of,
+            period=period,
+            status="insufficient_data",
+            reason="insufficient_observations",
+            observations=obs,
+        )
+
+    beta_val = beta([p for p, _ in pairs], [b for _, b in pairs])
+    if beta_val is None:
+        return bench.code, RiskMetricOut(
+            value=None,
+            unit="ratio",
+            as_of=as_of,
+            period=period,
+            status="undefined",
+            reason="zero_variance",
+            observations=obs,
+        )
+    return bench.code, RiskMetricOut(
+        value=analytics_service.money(beta_val),
+        unit="ratio",
+        as_of=as_of,
+        period=period,
+        status="ok",
+        reason=None,
+        observations=obs,
+    )
+
+
+def format_drawdown_series(
+    points: list[tuple[date, Decimal]],
+    limit: int = DRAWDOWN_SERIES_LIMIT,
+) -> list[DrawdownPointOut]:
+    """Lấy mẫu chuỗi sụt giảm về tối đa `limit` điểm, giữ đầu, cuối và đỉnh sụt giảm."""
+    if not points:
+        return []
+    if len(points) <= limit:
+        chosen = points
+    else:
+        n = len(points)
+        indices = [round(i * (n - 1) / (limit - 1)) for i in range(limit)]
+        max_idx = max(range(n), key=lambda idx: points[idx][1])
+        if max_idx not in indices and limit > 2:
+            best_slot = min(range(1, limit - 1), key=lambda slot: abs(indices[slot] - max_idx))
+            indices[best_slot] = max_idx
+            indices.sort()
+        chosen = [points[i] for i in indices]
+    return [DrawdownPointOut(date=day, value=analytics_service.percent(dd)) for day, dd in chosen]
+
+
+def _v1_drawdown_points(performance: Any, mdd_status: str) -> list[tuple[date, Decimal]]:
+    if mdd_status != "ok":
+        return []
+    index_value = peak_value = ONE
+    has_baseline = (
+        performance.baseline is not None
+        and performance.baseline.nav is not None
+        and performance.baseline.nav > ZERO
+    )
+    points: list[tuple[date, Decimal]] = []
+    for point in performance.series:
+        if point.daily_return is None:
+            if (
+                not has_baseline
+                and point.nav is not None
+                and point.nav > ZERO
+                and point.reason == "no_nav_baseline"
+            ):
+                has_baseline = True
+                points.append((point.date, ZERO))
+            continue
+        if not has_baseline:
+            has_baseline = True
+            points.append((point.date, ZERO))
+        index_value *= ONE + point.daily_return
+        peak_value = max(peak_value, index_value)
+        points.append((point.date, (peak_value - index_value) / peak_value))
+    return points
+
+
 def _metric_value(metric: RiskMetric) -> str | None:
     """Phần trăm nhân 100 trước khi làm tròn; tỷ số làm tròn trực tiếp."""
     if metric.unit == "percent":
@@ -304,6 +471,21 @@ def risk(
     price_source, is_simulated = analytics_service.source_summary(window.used, window.index)
     reason_when_empty = NO_TRANSACTIONS if no_transactions else NO_POSITIONS
 
+    portfolio_returns = [(point.date, point.daily_return) for point in performance.series if point.daily_return is not None]
+    var_95_1d = var_metric_out(
+        [ret for _, ret in portfolio_returns],
+        period=period_out,
+        as_of=performance.as_of,
+    )
+    benchmark_code, beta_benchmark = benchmark_beta_metric(
+        db,
+        portfolio=portfolio,
+        portfolio_returns=portfolio_returns,
+        period=period_out,
+        as_of=performance.as_of,
+    )
+    drawdown_series = format_drawdown_series(_v1_drawdown_points(performance, metrics.max_drawdown.status))
+
     return RiskAnalyticsOut(
         portfolio_id=str(portfolio.id),
         as_of=performance.as_of,
@@ -317,6 +499,8 @@ def risk(
             volatility=_metric_out(metrics.volatility, period=period_out, as_of=performance.as_of),
             sharpe=_metric_out(metrics.sharpe, period=period_out, as_of=performance.as_of),
             max_drawdown=_metric_out(metrics.max_drawdown, period=period_out, as_of=performance.as_of),
+            var_95_1d=var_95_1d,
+            beta_benchmark=beta_benchmark,
         ),
         concentration=_concentration_out(
             concentration, allocation_nav=allocation.nav, period=period_out, as_of=performance.as_of
@@ -329,6 +513,8 @@ def risk(
             as_of=performance.as_of,
             reason_when_empty=reason_when_empty,
         ),
+        benchmark_code=benchmark_code,
+        drawdown_series=drawdown_series,
         missing_prices=missing,
         missing_prices_total=missing_total,
     )

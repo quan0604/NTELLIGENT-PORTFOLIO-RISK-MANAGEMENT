@@ -67,6 +67,9 @@ from app.services.risk import (
     _response_status,
     _selected_symbols,
     _union_missing,
+    benchmark_beta_metric,
+    format_drawdown_series,
+    var_metric_out,
 )
 
 ZERO = Decimal("0")
@@ -989,6 +992,37 @@ def risk(
     data_status, data_reason = _response_status(core.data_status, core.data_reason, missing_total)
     price_source, is_simulated = _source(_used_pairs(core), core.index)
     period_as_of = day
+    portfolio_returns = [
+        (point.day, ret)
+        for point, ret in zip(core.points, core.returns, strict=True)
+        if ret is not None
+    ]
+    var_95_1d = var_metric_out(
+        [ret for _, ret in portfolio_returns],
+        period=period_out,
+        as_of=period_as_of,
+    )
+    benchmark_code, beta_benchmark = benchmark_beta_metric(
+        db,
+        portfolio=portfolio,
+        portfolio_returns=portfolio_returns,
+        period=period_out,
+        as_of=period_as_of,
+        rate_lookup=lambda currency, rate_day: _rate(ledger, currency, rate_day),
+    )
+    dd_points: list[tuple[date, Decimal]] = []
+    if drawdown.status == "ok" and core.baseline_index is not None:
+        dd_index = dd_peak = ONE
+        dd_points.append((core.points[core.baseline_index].day, ZERO))
+        for idx in range(core.baseline_index + 1, len(core.points)):
+            ret = core.returns[idx]
+            if ret is None:
+                continue
+            dd_index *= ONE + ret
+            dd_peak = max(dd_peak, dd_index)
+            dd_points.append((core.points[idx].day, (dd_peak - dd_index) / dd_peak))
+    drawdown_series = format_drawdown_series(dd_points)
+
     return RiskAnalyticsOut(
         portfolio_id=str(portfolio.id),
         as_of=period_as_of,
@@ -1002,6 +1036,8 @@ def risk(
             volatility=_metric_out(metrics.volatility, period=period_out, as_of=period_as_of),
             sharpe=_metric_out(metrics.sharpe, period=period_out, as_of=period_as_of),
             max_drawdown=_metric_out(metrics.max_drawdown, period=period_out, as_of=period_as_of),
+            var_95_1d=var_95_1d,
+            beta_benchmark=beta_benchmark,
         ),
         concentration=_concentration_out(concentration, allocation_nav=nav, period=period_out, as_of=period_as_of),
         correlation=_correlation_out(
@@ -1012,6 +1048,8 @@ def risk(
             as_of=period_as_of,
             reason_when_empty=reason_when_empty,
         ),
+        benchmark_code=benchmark_code,
+        drawdown_series=drawdown_series,
         missing_prices=missing,
         missing_prices_total=missing_total,
     )
