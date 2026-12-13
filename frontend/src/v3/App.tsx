@@ -441,6 +441,9 @@ function V3Workspace() {
               : (
                 <WorkspacePage
                   userId={session.userId}
+                  csrfToken={session.csrfToken}
+                  userEmail={userEmail}
+                  liveQuotes={liveQuotes}
                   instruments={instruments}
                   instrumentsError={instrumentsError}
                   selectedInstrument={effectiveInstrument}

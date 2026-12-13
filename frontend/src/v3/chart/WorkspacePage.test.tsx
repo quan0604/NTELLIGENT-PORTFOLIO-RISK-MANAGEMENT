@@ -1,7 +1,10 @@
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { InstrumentBar } from "../../api/workspace";
 import { planRender } from "../../v2/workspace/live-model";
+import { AlertsPanel } from "./AlertsPanel";
 import { syncEngineBars } from "./ChartCanvas";
+import { ContextMenu } from "./ContextMenu";
 import { ChartEngine } from "./engine/ChartEngine";
 
 function bar(openTime: number, close: string, high = close): InstrumentBar {
@@ -130,5 +133,57 @@ describe("planRender & syncEngineBars history sync", () => {
 
     expect(engine.getBars()).toEqual([toEngine(newBar)]);
     engine.destroy();
+  });
+
+  it("renders ContextMenu with 4 items and real price, and AlertsPanel with directionLabel and cancel button", () => {
+    const menuHtml = renderToStaticMarkup(
+      <ContextMenu
+        open
+        x={120}
+        y={140}
+        symbol="XAUUSD"
+        price={3045.5}
+        priceDigits={2}
+        onClose={() => {}}
+        onAddAlert={() => {}}
+        onAskAssistant={() => {}}
+        onDrawHorizontalLine={() => {}}
+        onResetView={() => {}}
+      />,
+    );
+    expect(menuHtml).toContain("Thêm cảnh báo tại 3.045,50");
+    expect(menuHtml).toContain("Hỏi trợ lý về XAUUSD");
+    expect(menuHtml).toContain("Vẽ đường ngang tại 3.045,50");
+    expect(menuHtml).toContain("Đưa biểu đồ về mặc định");
+
+    const panelHtml = renderToStaticMarkup(
+      <AlertsPanel
+        alerts={[
+          {
+            id: 7,
+            instrument_id: 5,
+            symbol: "XAUUSD",
+            source: "simulated",
+            direction: "cross_down",
+            status: "active",
+            target_price: "3010.00",
+            created_at: "2026-12-12T09:00:00Z",
+            triggered_at: null,
+            triggered_price: null,
+            email_status: null,
+          },
+        ]}
+        alertsLoading={false}
+        alertsError={false}
+        onRetryAlerts={() => {}}
+        onCancelAlert={() => {}}
+        log={[]}
+        logLoading={false}
+        logError={false}
+        onRetryLog={() => {}}
+      />,
+    );
+    expect(panelHtml).toContain("cắt xuống");
+    expect(panelHtml).toContain('aria-label="Hủy cảnh báo XAUUSD tại 3.010,00"');
   });
 });

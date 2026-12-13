@@ -7,8 +7,11 @@ import {
   MIN_BW,
   PRICE_AXIS_W,
   PRICE_LERP,
+  priceRange,
+  TIME_AXIS_H,
   visibleRange,
   xToIndex,
+  yToPrice,
   ZOOM_LERP,
   type Bar,
 } from "./scales";
@@ -19,7 +22,7 @@ export interface ChartEngineOptions {
   priceDigits: number;
   intervalMs: number;
   onHover?: (bar: Bar | null) => void;
-  onContextMenu?: (x: number, y: number, price: number, onAxis: boolean) => void;
+  onContextMenu?: (x: number, y: number, price: number | null, onAxis: boolean) => void;
   onPickReplay?: (index: number) => void;
 }
 
@@ -52,7 +55,7 @@ export class ChartEngine {
   private destroyed = false;
 
   // Hook cho các task sau (Task 41-46)
-  private alerts: unknown[] = [];
+  private alerts: number[] = [];
   private indicators: unknown[] = [];
   private script: unknown = null;
   private drawings: unknown[] = [];
@@ -137,8 +140,27 @@ export class ChartEngine {
     this.draw();
   }
 
-  setAlerts(list: unknown[]): void {
-    this.alerts = list;
+  setAlerts(list: readonly number[]): void {
+    this.alerts = list.filter((v) => Number.isFinite(v));
+    this.draw();
+  }
+
+  priceAt(y: number): number | null {
+    if (this.data.length === 0 || !this.w || !this.h) return null;
+    const vis = visibleRange(this.data.length, this.w, this.bw, this.off);
+    const mh = Math.max(40, this.h - TIME_AXIS_H);
+    const clampedY = Math.max(0, Math.min(mh, y));
+    const rg = priceRange(this.data, vis.start, vis.end);
+    return yToPrice(clampedY, rg, mh);
+  }
+
+  getCursorPrice(): number | null {
+    if (!this.mouse || !this.w || !this.h) return null;
+    const mh = Math.max(40, this.h - TIME_AXIS_H);
+    if (this.mouse.x < 0 || this.mouse.x > this.w || this.mouse.y < 0 || this.mouse.y > mh) {
+      return null;
+    }
+    return this.priceAt(this.mouse.y);
   }
 
   setIndicators(list: unknown[]): void {
@@ -215,6 +237,7 @@ export class ChartEngine {
       priceDigits: this.opts.priceDigits,
       intervalMs: this.opts.intervalMs,
       mouse: this.mouse,
+      alerts: this.alerts,
     });
     this.opts.onHover?.(hoverBar);
   }
@@ -369,7 +392,8 @@ export class ChartEngine {
     e.preventDefault();
     const r = this.cv.getBoundingClientRect();
     const mx = e.clientX - r.left;
-    this.opts.onContextMenu?.(e.clientX, e.clientY, 0, mx > this.w - PRICE_AXIS_W);
+    const my = e.clientY - r.top;
+    this.opts.onContextMenu?.(e.clientX, e.clientY, this.priceAt(my), mx > this.w - PRICE_AXIS_W);
   };
 
   private readonly onKeyDown = (e: KeyboardEvent) => {

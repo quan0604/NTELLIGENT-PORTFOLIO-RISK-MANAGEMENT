@@ -2,12 +2,27 @@ import type { PriceAlert } from "../../api/workspace";
 import { AlertLogRow } from "../components/AlertLogRow";
 import { nf } from "../design/format";
 import { Icon } from "../design/icons";
+import { directionLabel } from "./alert-model";
+
+function formatCreatedTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat("vi-VN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    day: "2-digit",
+    month: "2-digit",
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(date);
+}
 
 export interface AlertsPanelProps {
   alerts: PriceAlert[];
   alertsLoading: boolean;
   alertsError: boolean;
   onRetryAlerts: () => void;
+  cancellingId?: number | null;
+  onCancelAlert?: (alert: PriceAlert) => void;
   log: PriceAlert[];
   logLoading: boolean;
   logError: boolean;
@@ -19,6 +34,8 @@ export function AlertsPanel({
   alertsLoading,
   alertsError,
   onRetryAlerts,
+  cancellingId = null,
+  onCancelAlert,
   log,
   logLoading,
   logError,
@@ -41,7 +58,8 @@ export function AlertsPanel({
         alerts.map((a) => {
           const targetNum = Number(a.target_price);
           const decimals = Number.isFinite(targetNum) && targetNum >= 100 ? 2 : 4;
-          const dirLabel = a.direction === "cross_up" ? "cắt lên" : "cắt xuống";
+          const formattedTarget = Number.isFinite(targetNum) ? nf(targetNum, decimals) : a.target_price;
+          const dirLabel = directionLabel(a.direction);
           return (
             <div key={a.id} className="al-row">
               <span style={{ color: "var(--warn)", marginTop: 1 }}>
@@ -49,8 +67,23 @@ export function AlertsPanel({
               </span>
               <div style={{ flex: 1 }}>
                 <b>{a.symbol}</b> {dirLabel}{" "}
-                <span className="num">{Number.isFinite(targetNum) ? nf(targetNum, decimals) : a.target_price}</span>
+                <span className="num">{formattedTarget}</span>
+                <div className="mut" style={{ fontSize: 11.5 }}>
+                  Tạo {formatCreatedTime(a.created_at)} · gửi email và thông báo
+                </div>
               </div>
+              {onCancelAlert ? (
+                <button
+                  type="button"
+                  className="flag"
+                  style={{ opacity: 0.8 }}
+                  disabled={cancellingId === a.id}
+                  aria-label={`Hủy cảnh báo ${a.symbol} tại ${formattedTarget}`}
+                  onClick={() => onCancelAlert(a)}
+                >
+                  <Icon name="x" size={13} />
+                </button>
+              ) : null}
             </div>
           );
         })

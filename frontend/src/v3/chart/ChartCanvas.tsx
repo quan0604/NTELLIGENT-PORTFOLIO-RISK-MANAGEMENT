@@ -67,6 +67,9 @@ export interface ChartCanvasProps {
   bars: InstrumentBar[];
   chartType: ChartType;
   seriesKey: string;
+  alerts?: readonly number[];
+  onContextMenu?: (x: number, y: number, price: number | null, onAxis: boolean) => void;
+  engineRefOut?: React.MutableRefObject<ChartEngine | null>;
 }
 
 export function ChartCanvas({
@@ -77,9 +80,14 @@ export function ChartCanvas({
   bars,
   chartType,
   seriesKey,
+  alerts = [],
+  onContextMenu,
+  engineRefOut,
 }: ChartCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<ChartEngine | null>(null);
+  const onContextMenuRef = useRef(onContextMenu);
+  onContextMenuRef.current = onContextMenu;
   const lastSeriesKeyRef = useRef<string>("");
   const prevRawBarsRef = useRef<readonly InstrumentBar[]>([]);
 
@@ -95,13 +103,16 @@ export function ChartCanvas({
       priceDigits,
       intervalMs: INTERVAL_MS[interval],
       onHover: (bar) => setHoverBar(bar),
+      onContextMenu: (x, y, price, onAxis) => onContextMenuRef.current?.(x, y, price, onAxis),
     });
     engineRef.current = engine;
+    if (engineRefOut) engineRefOut.current = engine;
     lastSeriesKeyRef.current = "";
     prevRawBarsRef.current = [];
     return () => {
       engine.destroy();
       engineRef.current = null;
+      if (engineRefOut) engineRefOut.current = null;
     };
     // Khởi tạo engine một lần khi canvas mount; metadata cập nhật qua setMeta.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -119,6 +130,10 @@ export function ChartCanvas({
   useEffect(() => {
     engineRef.current?.setChartType(chartType);
   }, [chartType]);
+
+  useEffect(() => {
+    engineRef.current?.setAlerts(alerts);
+  }, [alerts]);
 
   useEffect(() => {
     const engine = engineRef.current;

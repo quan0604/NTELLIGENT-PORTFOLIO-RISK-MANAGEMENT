@@ -24,6 +24,7 @@ export interface DrawState {
   priceDigits: number;
   intervalMs: number;
   mouse: { x: number; y: number } | null;
+  alerts?: readonly number[];
 }
 
 function readThemeColors() {
@@ -41,6 +42,7 @@ function readThemeColors() {
     line: col("--line", "#222A37"),
     s3: col("--s3", "#1D2430"),
     acc: col("--acc", "#2BC4A4"),
+    warn: col("--warn", "#F5B84B"),
     mono: col("--mono", "monospace"),
   };
 }
@@ -212,7 +214,26 @@ export function drawChart(
     }
   }
 
-  // 4-8. Lớp chỉ báo, lệnh, khung phụ, cảnh báo, nét vẽ: để rỗng ở Task 40 (Task 41–46 sẽ nối)
+  // 4-6. Lớp chỉ báo, lệnh, khung phụ: để rỗng ở Task 40 (Task 42–46 sẽ nối)
+
+  // 7. Cảnh báo giá trên biểu đồ (Task 41)
+  if (state.alerts && state.alerts.length > 0) {
+    for (const lv of state.alerts) {
+      if (!Number.isFinite(lv)) continue;
+      const y = Math.round(priceToY(lv, rg, mh)) + 0.5;
+      if (y < 0 || y > mh) continue;
+      c.setLineDash([4, 4]);
+      c.strokeStyle = colors.warn;
+      c.beginPath();
+      c.moveTo(0, y);
+      c.lineTo(vis.pw, y);
+      c.stroke();
+      c.setLineDash([]);
+      drawTag(c, vis.pw, y, nf(lv, priceDigits), colors.warn, "#1A1206", colors.mono);
+    }
+  }
+
+  // 8. Nét vẽ: để rỗng ở Task 40 (Task 27–31 sẽ nối)
 
   // 9. Giá cuối
   const lb = bars[bars.length - 1];

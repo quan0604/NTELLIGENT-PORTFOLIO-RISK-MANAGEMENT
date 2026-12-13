@@ -644,8 +644,8 @@ async function installBieuDoFixtures(
       await route.fulfill({
         json: {
           items: [
-            { id: "al-1", instrument_id: 5, symbol: "XAUUSD", target_price: "3750.00", direction: "above", source: "simulated", status: "active", created_at: "2026-12-12T08:00:00Z", triggered_at: null },
-            { id: "al-2", instrument_id: 1, symbol: "BTCUSDT", target_price: "46500.00", direction: "below", source: "binance_spot", status: "active", created_at: "2026-12-12T08:10:00Z", triggered_at: null },
+            { id: 1, instrument_id: 5, symbol: "XAUUSD", target_price: "3750.00", direction: "cross_up", source: "simulated", status: "active", created_at: "2026-12-12T08:00:00Z", triggered_at: null, triggered_price: null, email_status: null },
+            { id: 2, instrument_id: 1, symbol: "BTCUSDT", target_price: "46500.00", direction: "cross_down", source: "binance_spot", status: "active", created_at: "2026-12-12T08:10:00Z", triggered_at: null, triggered_price: null, email_status: null },
           ],
         },
       });
@@ -653,7 +653,7 @@ async function installBieuDoFixtures(
       await route.fulfill({
         json: {
           items: [
-            { id: "log-1", symbol: "XAUUSD", direction: "above", target_price: "3000.00", trigger_price: "3005.20", triggered_at: "2026-12-12T09:15:00Z", email_status: "sent" },
+            { id: 3, instrument_id: 5, symbol: "XAUUSD", source: "simulated", direction: "cross_up", status: "triggered", target_price: "3000.00", created_at: "2026-12-12T08:30:00Z", triggered_price: "3005.20", triggered_at: "2026-12-12T09:15:00Z", email_status: "sent" },
           ],
         },
       });
@@ -702,6 +702,15 @@ async function setupBieuDoError(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { name: "Mất kết nối nguồn giá", exact: true })).toBeVisible();
 }
 
+async function setupMenuChuotPhai(page: Page): Promise<void> {
+  await setupBieuDo(page);
+  const canvas = page.locator("#cv");
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error("Canvas boundingBox is null");
+  await page.mouse.click(box.x + box.width * 0.55, box.y + box.height * 0.45, { button: "right" });
+  await expect(page.locator("#ctx.open")).toBeVisible();
+}
+
 export const VIEW_SETUP: Record<string, (page: Page) => Promise<void>> = {
   "bang-lenh": setupBangLenh,
   "dang-nhap": setupDangNhap,
@@ -726,6 +735,7 @@ export const VIEW_SETUP: Record<string, (page: Page) => Promise<void>> = {
   "trang-thai-loading-bieu-do": setupBieuDoLoading,
   "trang-thai-empty-bieu-do": setupBieuDoEmpty,
   "trang-thai-error-bieu-do": setupBieuDoError,
+  "menu-chuot-phai": setupMenuChuotPhai,
 };
 
 test("parity inventory exposes fixed labels and class lists", () => {
@@ -1119,7 +1129,7 @@ for (const [viewName, setup] of Object.entries(VIEW_SETUP)) {
       return;
     }
 
-    if (viewName === "bieu-do" || viewName === "trang-thai-loading-bieu-do" || viewName === "trang-thai-empty-bieu-do" || viewName === "trang-thai-error-bieu-do") {
+    if (viewName === "bieu-do" || viewName === "menu-chuot-phai" || viewName === "trang-thai-loading-bieu-do" || viewName === "trang-thai-empty-bieu-do" || viewName === "trang-thai-error-bieu-do") {
       for (const heading of ["Bàn biểu đồ", "Watchlist", "Cảnh báo", "Lịch kinh tế"]) {
         expect(expected.headings).toContain(heading);
         await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
@@ -1128,11 +1138,21 @@ for (const [viewName, setup] of Object.entries(VIEW_SETUP)) {
         expect(expected.buttons).toContain(button);
         await expect(page.getByRole("button", { name: button, exact: true }).first()).toBeVisible();
       }
-      for (const className of ["ws", "ws-tools", "ws-center", "ws-bar", "ws-side", "chart-wrap", ...(viewName === "bieu-do" ? ["dock"] : []), "ranges", "wl-row", "al-row", "ev"]) {
+      for (const className of ["ws", "ws-tools", "ws-center", "ws-bar", "ws-side", "chart-wrap", ...(viewName === "bieu-do" || viewName === "menu-chuot-phai" ? ["dock"] : []), "ranges", "wl-row", "al-row", "ev"]) {
         expect(expected.classes).toContain(className);
         await expect(page.locator(`.${className}`).first()).toBeVisible();
       }
-      if (viewName === "trang-thai-error-bieu-do") {
+      if (viewName === "menu-chuot-phai") {
+        expect(expected.buttons).toContain("Đưa biểu đồ về mặc định");
+        await expect(page.locator("#ctx.open")).toBeVisible();
+        await expect(page.getByRole("menuitem", { name: "Đưa biểu đồ về mặc định", exact: true })).toBeVisible();
+        for (const theme of ["dark", "light"] as const) {
+          await page.evaluate((nextTheme) => { document.documentElement.dataset.theme = nextTheme; }, theme);
+          await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+          await settleThemeTransition(page, theme === "dark" ? "rgb(9, 12, 17)" : "rgb(244, 246, 249)");
+          await page.screenshot({ path: testInfo.outputPath(`menu-chuot-phai-${theme}.png`), fullPage: true });
+        }
+      } else if (viewName === "trang-thai-error-bieu-do") {
         expect(expected.buttons).toContain("Thử lại ngay");
         await expect(page.getByRole("button", { name: "Thử lại ngay", exact: true })).toBeVisible();
       }
@@ -1143,7 +1163,7 @@ for (const [viewName, setup] of Object.entries(VIEW_SETUP)) {
           await settleThemeTransition(page, theme === "dark" ? "rgb(9, 12, 17)" : "rgb(244, 246, 249)");
           await page.screenshot({ path: testInfo.outputPath(`bieu-do-${theme}.png`), fullPage: true });
         }
-      } else {
+      } else if (viewName !== "menu-chuot-phai") {
         await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
         await settleThemeTransition(page, "rgb(9, 12, 17)");
         await page.screenshot({ path: testInfo.outputPath(`${viewName}-dark.png`), fullPage: true });

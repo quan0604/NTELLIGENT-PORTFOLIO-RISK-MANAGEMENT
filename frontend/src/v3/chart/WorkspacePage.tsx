@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { messageWithRequestId } from "../../api/client";
 import { getEconomicEvents, type EconomicEvent } from "../../api/market";
 import {
+  cancelPriceAlert,
   getInstrumentCandles,
   getAlertLog,
   listPriceAlerts,
@@ -16,16 +18,28 @@ import {
   keyMatches,
   mergeHistory,
   type BarEvent,
+  type QuoteEvent,
 } from "../../v2/workspace/live-model";
 import {
   DEFAULT_CANDLE_LIMIT,
   RANGE_PRESETS,
   type RangePreset,
 } from "../../v2/workspace/workspace-model";
+import { nf } from "../design/format";
 import { Icon } from "../design/icons";
 import { syncPills } from "../design/motion";
+import { AlertDrawer } from "../pages/AlertDrawer";
 import type { RouteId, RouteParams } from "../router";
+import {
+  AlertSyncGate,
+  AlertTriggerTracker,
+  QuotePriceTracker,
+  filterChartAlerts,
+  suggestSeriesAlertPrice,
+} from "./alert-model";
 import { ChartCanvas } from "./ChartCanvas";
+import { ContextMenu } from "./ContextMenu";
+import type { ChartEngine } from "./engine/ChartEngine";
 import type { ChartType } from "./engine/draw";
 import { SidePanel } from "./SidePanel";
 
@@ -76,6 +90,9 @@ function loadDockOpen(): boolean {
 
 export interface WorkspacePageProps {
   userId: string | null;
+  csrfToken?: string | null;
+  userEmail?: string | null;
+  liveQuotes?: Record<number, QuoteEvent>;
   instruments: InstrumentRow[];
   instrumentsError: boolean;
   selectedInstrument: InstrumentRow | null;
@@ -100,6 +117,9 @@ interface SideSectionState<T> {
 
 export function WorkspacePage({
   userId,
+  csrfToken = null,
+  userEmail = null,
+  liveQuotes = {},
   instruments,
   instrumentsError,
   selectedInstrument,
@@ -145,8 +165,29 @@ export function WorkspacePage({
   const [alertsRetry, setAlertsRetry] = useState(0);
   const [alertLogRetry, setAlertLogRetry] = useState(0);
   const [eventsRetry, setEventsRetry] = useState(0);
+  const [cancellingAlertId, setCancellingAlertId] = useState<number | null>(null);
+  const [ctxMenu, setCtxMenu] = useState<{ open: boolean; x: number; y: number; price: number | null }>({
+    open: false,
+    x: 0,
+    y: 0,
+    price: null,
+  });
+  const [alertDrawer, setAlertDrawer] = useState<{ open: boolean; price: string | null }>({
+    open: false,
+    price: null,
+  });
 
   const rootRef = useRef<HTMLDivElement>(null);
+  const engineRef = useRef<ChartEngine | null>(null);
+  const mountedRef = useRef(true);
+  const userIdRef = useRef<string | null>(userId);
+  userIdRef.current = userId;
+  const alertsRef = useRef<PriceAlert[]>([]);
+  alertsRef.current = alertsState.userId === userId ? alertsState.items : [];
+  const syncGateRef = useRef(new AlertSyncGate());
+  const triggerTrackerRef = useRef(new AlertTriggerTracker());
+  const quoteTrackerRef = useRef(new QuotePriceTracker());
+  const refreshControllerRef = useRef<AbortController | null>(null);
   const gateRef = useRef(new GenerationGate());
   const loadingHistoryRef = useRef(false);
   const liveBufferRef = useRef<{ key: string; bar: InstrumentBar }[]>([]);
@@ -191,7 +232,103 @@ export function WorkspacePage({
     if (rootRef.current) syncPills(rootRef.current);
   }, [interval, rangePreset, dockTab, dockOpen]);
 
-  // Tải cảnh báo giá, nhật ký và lịch kinh tế cho cột phải độc lập theo phiên userId
+  // Hủy toàn bộ refresh đang chờ (kể cả do quote crossing) khi rời #/bieu-do hoặc unmount
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      refreshControllerRef.current?.abort();
+      refreshControllerRef.current = null;
+      syncGateRef.current.invalidate();
+      triggerTrackerRef.current.reset();
+      quoteTrackerRef.current.clear();
+    };
+  }, []);
+
+  // Đặt lại trạng thái cảnh báo cục bộ khi đổi tài khoản (chạy trước effect tải cảnh báo)
+  useEffect(() => {
+    refreshControllerRef.current?.abort();
+    refreshControllerRef.current = null;
+    syncGateRef.current.reset(userId);
+    triggerTrackerRef.current.reset();
+    quoteTrackerRef.current.clear();
+    setCancellingAlertId(null);
+    setAlertDrawer({ open: false, price: null });
+    setCtxMenu({ open: false, x: 0, y: 0, price: null });
+  }, [userId]);
+
+  // Dọn mốc quote khi đổi mã hoặc nguồn thực tế của chuỗi
+  useEffect(() => {
+    quoteTrackerRef.current.clear();
+  }, [activeInstrument?.id, seriesSource]);
+
+  const refreshAlertsAndDetectTriggers = useCallback(
+    async (externalSignal?: AbortSignal) => {
+      refreshControllerRef.current?.abort();
+      const controller = new AbortController();
+      refreshControllerRef.current = controller;
+      const onExternalAbort = () => controller.abort();
+      externalSignal?.addEventListener("abort", onExternalAbort, { once: true });
+
+      const ticket = syncGateRef.current.beginRefresh(userId);
+      try {
+        const [activeOutcome, logOutcome] = await Promise.all([
+          listPriceAlerts("active", controller.signal)
+            .then((items) => ({ ok: true as const, items }))
+            .catch(() => ({ ok: false as const })),
+          getAlertLog(controller.signal)
+            .then((items) => ({ ok: true as const, items }))
+            .catch(() => ({ ok: false as const })),
+        ]);
+
+        if (!mountedRef.current || controller.signal.aborted || !syncGateRef.current.canApply(ticket)) return;
+        syncGateRef.current.markApplied(ticket);
+
+        if (activeOutcome.ok) {
+          setAlertsState({ userId: ticket.userId, loading: false, error: false, items: activeOutcome.items });
+        } else {
+          setAlertsState((prev) => ({
+            userId: ticket.userId,
+            loading: false,
+            error: true,
+            items: prev.userId === ticket.userId ? prev.items : [],
+          }));
+        }
+
+        if (logOutcome.ok) {
+          setAlertLogState({ userId: ticket.userId, loading: false, error: false, items: logOutcome.items });
+        } else {
+          setAlertLogState((prev) => ({
+            userId: ticket.userId,
+            loading: false,
+            error: true,
+            items: prev.userId === ticket.userId ? prev.items : [],
+          }));
+        }
+
+        if (activeOutcome.ok) {
+          const newlyTriggered = triggerTrackerRef.current.reconcile(
+            activeOutcome.items,
+            logOutcome.ok ? logOutcome.items : null,
+          );
+          for (const item of newlyTriggered) {
+            const num = Number(item.triggered_price ?? item.target_price);
+            const digits = Number.isFinite(num) && num >= 100 ? 2 : 4;
+            const priceStr = Number.isFinite(num) ? nf(num, digits) : (item.triggered_price ?? item.target_price);
+            onToast(`${item.symbol} chạm ${priceStr}`, "Cảnh báo giá đã được kích hoạt.");
+          }
+        }
+      } finally {
+        externalSignal?.removeEventListener("abort", onExternalAbort);
+        if (refreshControllerRef.current === controller) {
+          refreshControllerRef.current = null;
+        }
+      }
+    },
+    [userId, onToast],
+  );
+
+  // Tải cảnh báo giá và nhật ký cho cột phải độc lập theo phiên userId qua cùng cổng thế hệ
   useEffect(() => {
     const controller = new AbortController();
     setAlertsState((prev) => ({
@@ -200,33 +337,15 @@ export function WorkspacePage({
       error: false,
       items: prev.userId === userId ? prev.items : [],
     }));
-    listPriceAlerts("active", controller.signal)
-      .then((items) => {
-        if (!controller.signal.aborted) setAlertsState({ userId, loading: false, error: false, items });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setAlertsState((prev) => ({ userId, loading: false, error: true, items: prev.userId === userId ? prev.items : [] }));
-      });
-    return () => controller.abort();
-  }, [userId, alertsRetry]);
-
-  useEffect(() => {
-    const controller = new AbortController();
     setAlertLogState((prev) => ({
       userId,
       loading: true,
       error: false,
       items: prev.userId === userId ? prev.items : [],
     }));
-    getAlertLog(controller.signal)
-      .then((items) => {
-        if (!controller.signal.aborted) setAlertLogState({ userId, loading: false, error: false, items });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setAlertLogState((prev) => ({ userId, loading: false, error: true, items: prev.userId === userId ? prev.items : [] }));
-      });
+    void refreshAlertsAndDetectTriggers(controller.signal);
     return () => controller.abort();
-  }, [userId, alertLogRetry]);
+  }, [userId, alertsRetry, alertLogRetry, refreshAlertsAndDetectTriggers]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -245,6 +364,27 @@ export function WorkspacePage({
       });
     return () => controller.abort();
   }, [userId, eventsRetry]);
+
+  // Làm mới /price-alerts mỗi 10 giây
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setInterval(() => {
+      void refreshAlertsAndDetectTriggers(controller.signal);
+    }, 10_000);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+    };
+  }, [userId, refreshAlertsAndDetectTriggers]);
+
+  // Làm mới khi quote hợp lệ (đúng mã và nguồn) cắt qua mức cảnh báo
+  useEffect(() => {
+    const crossed = Object.values(liveQuotes).some((quote) =>
+      quoteTrackerRef.current.checkAndRecord(alertsRef.current, quote),
+    );
+    if (!crossed) return;
+    void refreshAlertsAndDetectTriggers();
+  }, [liveQuotes, refreshAlertsAndDetectTriggers]);
 
   // Tải lịch sử nến theo khóa (userId, activeInstrument.id, interval)
   useEffect(() => {
@@ -360,6 +500,87 @@ export function WorkspacePage({
   const priceDigits = activeInstrument?.price_decimals ?? 2;
   const sourceText = formatSourceText(seriesSource);
 
+  const chartAlertLevels = useMemo(() => {
+    if (!activeInstrument || seriesSource === null) return [];
+    const activeAlerts = alertsState.userId === userId ? alertsState.items : [];
+    return filterChartAlerts(activeAlerts, activeInstrument.id, seriesSource)
+      .map((a) => Number(a.target_price))
+      .filter((n) => Number.isFinite(n));
+  }, [activeInstrument, seriesSource, alertsState, userId]);
+
+  const openAlertDrawerFromChart = useCallback(
+    (explicitPrice?: number | null) => {
+      if (!activeInstrument) {
+        onToast("Chưa chọn mã", "Chọn một mã trước khi đặt cảnh báo.", "warn");
+        return;
+      }
+      const lastBar = bars[bars.length - 1];
+      const lastBarClose =
+        lastBar && Number.isFinite(Number(lastBar.close)) && Number(lastBar.close) > 0
+          ? Number(lastBar.close)
+          : null;
+      const suggested = suggestSeriesAlertPrice({
+        cursorPrice: explicitPrice,
+        lastBarClose,
+        seriesSource,
+        instrumentSource: activeInstrument.source,
+        instrumentLast: activeInstrument.last,
+        quote: liveQuotes[activeInstrument.id],
+        priceDigits,
+      });
+      if (!suggested) {
+        onToast("Chưa có giá hợp lệ", "Không thể xác định mức giá gợi ý khi chưa có dữ liệu giá.", "warn");
+        return;
+      }
+      setAlertDrawer({ open: true, price: suggested });
+    },
+    [activeInstrument, bars, seriesSource, liveQuotes, priceDigits, onToast],
+  );
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.altKey && event.key.toLowerCase() === "a") {
+        event.preventDefault();
+        const cursorPrice = engineRef.current?.getCursorPrice() ?? null;
+        openAlertDrawerFromChart(cursorPrice);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [openAlertDrawerFromChart]);
+
+  const handleCancelAlert = useCallback(
+    async (alert: PriceAlert) => {
+      if (!csrfToken || cancellingAlertId !== null) return;
+      const expectedUserId = userId;
+      setCancellingAlertId(alert.id);
+      try {
+        await cancelPriceAlert(alert.id, csrfToken);
+        if (!mountedRef.current || userIdRef.current !== expectedUserId) return;
+        syncGateRef.current.noteMutation(expectedUserId);
+        triggerTrackerRef.current.noteLocalCancel(alert.id);
+        refreshControllerRef.current?.abort();
+        setAlertsState((prev) =>
+          prev.userId === expectedUserId
+            ? { ...prev, items: prev.items.filter((item) => item.id !== alert.id) }
+            : prev,
+        );
+        onToast(
+          `Đã hủy cảnh báo ${alert.symbol}`,
+          "Cảnh báo không còn chạy. Bạn có thể đặt lại bất cứ lúc nào.",
+        );
+      } catch (err) {
+        if (!mountedRef.current || userIdRef.current !== expectedUserId) return;
+        onToast("Không hủy được cảnh báo", messageWithRequestId(err, "Vui lòng thử lại."), "warn");
+      } finally {
+        if (mountedRef.current && userIdRef.current === expectedUserId) {
+          setCancellingAlertId(null);
+        }
+      }
+    },
+    [csrfToken, cancellingAlertId, userId, onToast],
+  );
+
   let chartArea: React.ReactNode;
   if (candlesLoading && bars.length === 0) {
     chartArea = (
@@ -444,6 +665,9 @@ export function WorkspacePage({
           bars={bars}
           chartType={chartType}
           seriesKey={selectionKey ?? "none"}
+          alerts={chartAlertLevels}
+          engineRefOut={engineRef}
+          onContextMenu={(x, y, price) => setCtxMenu({ open: true, x, y, price })}
         />
       </div>
     );
@@ -613,7 +837,7 @@ export function WorkspacePage({
           <button
             type="button"
             className="btn sm"
-            onClick={() => notifyPlanned("Đặt cảnh báo tại biểu đồ sẽ hoàn thiện ở Task 41.")}
+            onClick={() => openAlertDrawerFromChart(null)}
           >
             <Icon name="bell" size={15} />
             Đặt cảnh báo
@@ -700,6 +924,9 @@ export function WorkspacePage({
         alertsLoading={alertsState.userId !== userId || alertsState.loading}
         alertsError={alertsState.userId === userId && alertsState.error}
         onRetryAlerts={() => setAlertsRetry((t) => t + 1)}
+        cancellingAlertId={cancellingAlertId}
+        onCancelAlert={(alert) => { void handleCancelAlert(alert); }}
+        onAddAlert={() => openAlertDrawerFromChart(null)}
         alertLog={alertLogState.userId === userId ? alertLogState.items : []}
         alertLogLoading={alertLogState.userId !== userId || alertLogState.loading}
         alertLogError={alertLogState.userId === userId && alertLogState.error}
@@ -714,6 +941,53 @@ export function WorkspacePage({
         }}
         onToggleFlag={onToggleFlag}
         onPlannedFeature={notifyPlanned}
+      />
+
+      <ContextMenu
+        open={ctxMenu.open}
+        x={ctxMenu.x}
+        y={ctxMenu.y}
+        symbol={sym}
+        price={ctxMenu.price}
+        priceDigits={priceDigits}
+        onClose={() => {
+          setCtxMenu((prev) => ({ ...prev, open: false }));
+          document.getElementById("cv")?.focus();
+        }}
+        onAddAlert={(p) => openAlertDrawerFromChart(p)}
+        onAskAssistant={() => onToast("Trợ lý AI", `Hỏi trợ lý về ${sym} chưa khả dụng.`)}
+        onDrawHorizontalLine={() => onToast("Công cụ vẽ", "Đường ngang sẽ hoàn thiện ở task công cụ vẽ.")}
+        onResetView={() => engineRef.current?.resetView()}
+      />
+
+      <AlertDrawer
+        open={alertDrawer.open}
+        symbol={activeInstrument?.symbol}
+        price={alertDrawer.price}
+        instruments={instruments}
+        liveQuotes={liveQuotes}
+        userEmail={userEmail}
+        csrfToken={csrfToken}
+        onNavigateHoSo={() => onNavigate("ho-so")}
+        onClose={() => setAlertDrawer({ open: false, price: null })}
+        onCreated={(created) => {
+          const expectedUserId = userId;
+          if (!mountedRef.current || userIdRef.current !== expectedUserId) return;
+          syncGateRef.current.noteMutation(expectedUserId);
+          triggerTrackerRef.current.noteLocalCreate(created.id);
+          refreshControllerRef.current?.abort();
+          setAlertsState((prev) =>
+            prev.userId === expectedUserId
+              ? { ...prev, loading: false, error: false, items: [created, ...prev.items] }
+              : prev,
+          );
+          const num = Number(created.target_price);
+          const formatted = Number.isFinite(num) ? nf(num, priceDigits) : created.target_price;
+          onToast(
+            `Đã thêm cảnh báo ${created.symbol} tại ${formatted}`,
+            "Sẽ gửi email và thông báo khi giá chạm.",
+          );
+        }}
       />
     </div>
   );

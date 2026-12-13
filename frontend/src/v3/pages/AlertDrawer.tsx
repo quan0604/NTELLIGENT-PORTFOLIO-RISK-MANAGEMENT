@@ -10,6 +10,7 @@ import type { QuoteEvent } from "../../v2/workspace/live-model";
 import { nf } from "../design/format";
 import { Icon } from "../design/icons";
 import { Drawer } from "../shell/Drawer";
+import { submitAlertWithSessionGuard } from "../chart/alert-model";
 import type { ProfileSettings } from "./profile-api";
 
 export interface AlertDrawerProps {
@@ -46,6 +47,23 @@ export function AlertDrawer({
 
   const firstFieldRef = useRef<HTMLSelectElement>(null);
   const wasOpenRef = useRef(false);
+  const mountedRef = useRef(true);
+  const requestTokenRef = useRef(0);
+  const csrfTokenRef = useRef(csrfToken);
+  csrfTokenRef.current = csrfToken;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      requestTokenRef.current += 1;
+    };
+  }, []);
+
+  useEffect(() => {
+    requestTokenRef.current += 1;
+    setSubmitting(false);
+  }, [csrfToken]);
 
   const activeInstrument = useMemo(() => {
     const target = selectedSymbol.trim().toLocaleUpperCase("en-US");
@@ -72,6 +90,8 @@ export function AlertDrawer({
   useEffect(() => {
     if (!open) {
       wasOpenRef.current = false;
+      requestTokenRef.current += 1;
+      setSubmitting(false);
       return;
     }
     if (wasOpenRef.current) return;
@@ -115,15 +135,24 @@ export function AlertDrawer({
     }
 
     setSubmitting(true);
-    try {
-      const created = await createPriceAlert(activeInstrument.id, normalized, csrfToken);
-      onCreated(created);
-      onClose();
-    } catch (err) {
-      setError(messageWithRequestId(err, "Không tạo được cảnh báo giá."));
-    } finally {
-      setSubmitting(false);
-    }
+    await submitAlertWithSessionGuard({
+      run: () => createPriceAlert(activeInstrument.id, normalized, csrfToken),
+      captureToken: () => ({ token: requestTokenRef.current, csrf: csrfToken }),
+      isTokenCurrent: (captured) =>
+        mountedRef.current
+        && requestTokenRef.current === captured.token
+        && csrfTokenRef.current === captured.csrf,
+      onSuccess: (created) => {
+        onCreated(created);
+        onClose();
+      },
+      onError: (err) => {
+        setError(messageWithRequestId(err, "Không tạo được cảnh báo giá."));
+      },
+      onFinally: () => {
+        setSubmitting(false);
+      },
+    });
   };
 
   return (

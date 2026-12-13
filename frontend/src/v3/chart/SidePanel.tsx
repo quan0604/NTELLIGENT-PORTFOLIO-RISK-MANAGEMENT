@@ -37,6 +37,9 @@ export interface SidePanelProps {
   alertsLoading: boolean;
   alertsError: boolean;
   onRetryAlerts: () => void;
+  cancellingAlertId?: number | null;
+  onCancelAlert?: (alert: PriceAlert) => void;
+  onAddAlert?: () => void;
   alertLog: PriceAlert[];
   alertLogLoading: boolean;
   alertLogError: boolean;
@@ -57,6 +60,9 @@ export function SidePanel({
   alertsLoading,
   alertsError,
   onRetryAlerts,
+  cancellingAlertId,
+  onCancelAlert,
+  onAddAlert,
   alertLog,
   alertLogLoading,
   alertLogError,
@@ -158,7 +164,7 @@ export function SidePanel({
             className="btn sm ghost"
             style={{ marginLeft: "auto" }}
             aria-label="Thêm cảnh báo"
-            onClick={() => onPlannedFeature("Đặt cảnh báo từ bảng biểu đồ sẽ hoàn thiện ở Task 41")}
+            onClick={() => (onAddAlert ? onAddAlert() : onPlannedFeature("Đặt cảnh báo từ bảng biểu đồ sẽ hoàn thiện ở Task 41"))}
           >
             <Icon name="plus" size={15} />
           </button>
@@ -170,6 +176,8 @@ export function SidePanel({
               alertsLoading={alertsLoading}
               alertsError={alertsError}
               onRetryAlerts={onRetryAlerts}
+              cancellingId={cancellingAlertId}
+              onCancelAlert={onCancelAlert}
               log={alertLog}
               logLoading={alertLogLoading}
               logError={alertLogError}

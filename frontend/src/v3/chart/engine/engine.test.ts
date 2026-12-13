@@ -227,4 +227,79 @@ describe("v3 ChartEngine", () => {
     expect(engine.getBars()).toEqual([expanded]);
     engine.destroy();
   });
+
+  it("computes real cursor price on contextmenu (never placeholder 0) after resize, zoom, and pan, and draws alert levels", async () => {
+    vi.stubGlobal("ResizeObserver", class {
+      observe = vi.fn();
+      disconnect = vi.fn();
+    });
+    vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    vi.stubGlobal("getComputedStyle", vi.fn(() => ({ getPropertyValue: () => "#ffffff" })));
+    vi.stubGlobal("window", {
+      devicePixelRatio: 2,
+      matchMedia: vi.fn(() => ({ matches: true })),
+    });
+
+    const { ChartEngine } = await vi.importActual<typeof import("./ChartEngine")>("./ChartEngine");
+    const { canvas, listeners, ctx } = makeMockCanvas();
+    const onContextMenu = vi.fn();
+
+    const engine = new ChartEngine(canvas as unknown as HTMLCanvasElement, {
+      symbol: "XAUUSD",
+      sourceLabel: "Mô phỏng",
+      priceDigits: 2,
+      intervalMs: 300_000,
+      onContextMenu,
+    });
+
+    const bars = Array.from({ length: 40 }, (_, i) => ({
+      t: (i + 1) * 300_000,
+      o: 3000 + i * 2,
+      h: 3010 + i * 2,
+      l: 2990 + i * 2,
+      c: 3005 + i * 2,
+      v: 100,
+    }));
+    engine.setBars(bars);
+
+    // Zoom & pan
+    engine.handleKey("+");
+    engine.handleKey("ArrowLeft");
+
+    const contextListeners = Array.from(listeners.get("contextmenu") ?? []);
+    expect(contextListeners.length).toBe(1);
+
+    // Trigger contextmenu in upper half of canvas (CSS px, even with devicePixelRatio=2)
+    contextListeners[0]({
+      preventDefault: vi.fn(),
+      clientX: 300,
+      clientY: 120,
+    } as unknown as MouseEvent);
+
+    expect(onContextMenu).toHaveBeenCalledTimes(1);
+    const [, , price, onAxis] = onContextMenu.mock.calls[0];
+    expect(typeof price).toBe("number");
+    expect(price).not.toBe(0);
+    expect(price).toBeGreaterThan(2900);
+    expect(price).toBeLessThan(3200);
+    expect(onAxis).toBe(false);
+
+    // Price on axis check
+    contextListeners[0]({
+      preventDefault: vi.fn(),
+      clientX: 860,
+      clientY: 120,
+    } as unknown as MouseEvent);
+    expect(onContextMenu.mock.calls[1][3]).toBe(true);
+
+    // setAlerts triggers draw with dashed warning line and tag
+    ctx.setLineDash.mockClear();
+    ctx.fillText.mockClear();
+    engine.setAlerts([3040]);
+    expect(ctx.setLineDash).toHaveBeenCalledWith([4, 4]);
+    expect(ctx.fillText).toHaveBeenCalledWith(expect.stringContaining("3.040,00"), expect.any(Number), expect.any(Number));
+
+    engine.destroy();
+  });
 });
