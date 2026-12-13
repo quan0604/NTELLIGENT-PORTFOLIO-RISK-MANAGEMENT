@@ -11,6 +11,7 @@ import contextlib
 import json
 import logging
 import os
+import re
 import signal
 import socket
 import subprocess
@@ -38,7 +39,11 @@ from app.services import auth as auth_service
 from app.services import portfolio as portfolio_service
 from tests.conftest import PASSWORD_A, PG_URL, TEST_ORIGIN, TEST_SECRET
 from tests.helpers import login, register
-from tests.uvicorn_driver import LEAK_EMAIL, LEAK_MARKER
+from tests.uvicorn_driver import CLOSED_DB_URL, DRIVER_SECRET, LEAK_EMAIL, LEAK_MARKER
+
+UVICORN_READY_TIMEOUT_SECONDS = 60.0
+UVICORN_REQUEST_TIMEOUT_SECONDS = 20.0
+_DB_URL_RE = re.compile(r"postgresql(?:\+\w+)?://[^\s\"']+")
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 DB_PASSWORD = "mat-khau-db-khong-duoc-lo"
@@ -253,7 +258,7 @@ def _run_uvicorn_case(mode: str, tmp_path: Path) -> tuple[int, str, str, str]:
         except OSError as exc:
             pytest.skip(f"Môi trường không cho chạy tiến trình con: {type(exc).__name__}")
         try:
-            status, body = _wait_and_register(port, proc, err_file)
+            status, body = _wait_and_register(port, proc, err_file, out_file)
         finally:
             _stop_process(proc)
     return status, body, out_file.read_text(encoding="utf-8", errors="replace"), err_file.read_text(
@@ -261,20 +266,77 @@ def _run_uvicorn_case(mode: str, tmp_path: Path) -> tuple[int, str, str, str]:
     )
 
 
-def _wait_and_register(port: int, proc: subprocess.Popen[bytes], err_file: Path) -> tuple[int, str]:
-    deadline = time.monotonic() + 30
+def _sanitize_diagnostic_text(raw: str, limit: int = 800) -> str:
+    """Khử URL chứa thông tin xác thực và mọi chuỗi bí mật trước khi đưa vào thông báo lỗi."""
+    cleaned = _DB_URL_RE.sub("[REDACTED_DB_URL]", raw)
+    for fragment in [*_forbidden_fragments(), DRIVER_SECRET, CLOSED_DB_URL]:
+        if fragment and fragment != "Traceback":
+            cleaned = cleaned.replace(fragment, "[REDACTED]")
+    cleaned = cleaned.strip()
+    if not cleaned:
+        return "(trống)"
+    if len(cleaned) > limit:
+        return "...\n" + cleaned[-limit:]
+    return cleaned
+
+
+def _read_sanitized_stream(path: Path | None) -> tuple[int, str]:
+    if path is None or not path.exists():
+        return 0, "(không có tệp)"
+    raw = path.read_text(encoding="utf-8", errors="replace")
+    return path.stat().st_size, _sanitize_diagnostic_text(raw)
+
+
+def _format_uvicorn_diagnostic(
+    stage: str,
+    elapsed: float,
+    timeout: float,
+    proc: subprocess.Popen[bytes],
+    out_file: Path | None,
+    err_file: Path,
+) -> str:
+    code = proc.poll()
+    proc_state = f"exited({code})" if code is not None else f"running(pid={proc.pid})"
+    out_size, out_tail = _read_sanitized_stream(out_file)
+    err_size, err_tail = _read_sanitized_stream(err_file)
+    return (
+        f"uvicorn lỗi ở giai đoạn {stage} "
+        f"(elapsed={elapsed:.1f}s/{timeout:.0f}s, process={proc_state})\n"
+        f"stdout ({out_size}B): {out_tail}\n"
+        f"stderr ({err_size}B): {err_tail}"
+    )
+
+
+def _wait_and_register(
+    port: int,
+    proc: subprocess.Popen[bytes],
+    err_file: Path,
+    out_file: Path | None = None,
+) -> tuple[int, str]:
+    started_at = time.monotonic()
+    timeout = UVICORN_READY_TIMEOUT_SECONDS
+    deadline = started_at + timeout
     health = f"http://127.0.0.1:{port}/api/v1/health"
     while True:
         if proc.poll() is not None:
-            pytest.fail("uvicorn thoát sớm, stderr:\n" + err_file.read_text(encoding="utf-8", errors="replace"))
+            pytest.fail(
+                _format_uvicorn_diagnostic(
+                    "early_exit", time.monotonic() - started_at, timeout, proc, out_file, err_file
+                )
+            )
         try:
-            with urllib.request.urlopen(health, timeout=1) as resp:  # noqa: S310 - địa chỉ cục bộ
+            with urllib.request.urlopen(health, timeout=5) as resp:  # noqa: S310 - địa chỉ cục bộ
                 if resp.status == 200:
                     break
         except OSError:
             pass
-        if time.monotonic() > deadline:
-            pytest.fail("uvicorn không sẵn sàng sau 30 giây")
+        now = time.monotonic()
+        if now > deadline:
+            pytest.fail(
+                _format_uvicorn_diagnostic(
+                    "readiness_timeout", now - started_at, timeout, proc, out_file, err_file
+                )
+            )
         time.sleep(0.2)
 
     request = urllib.request.Request(
@@ -284,7 +346,7 @@ def _wait_and_register(port: int, proc: subprocess.Popen[bytes], err_file: Path)
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=20) as resp:  # noqa: S310
+        with urllib.request.urlopen(request, timeout=UVICORN_REQUEST_TIMEOUT_SECONDS) as resp:  # noqa: S310
             return resp.status, resp.read().decode("utf-8")
     except urllib.error.HTTPError as exc:
         return exc.code, exc.read().decode("utf-8")
@@ -298,6 +360,73 @@ def test_uvicorn_prints_no_traceback_and_no_secret_on_db_error(mode: str, tmp_pa
     assert "Traceback" not in err, err[-2000:]
     assert "Exception in ASGI application" not in err
     _assert_clean(out + err)
+
+
+def test_uvicorn_readiness_timeout_sanitizes_diagnostics_and_stops_child(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(sys.modules[__name__], "UVICORN_READY_TIMEOUT_SECONDS", 0.4)
+    out_file = tmp_path / "out.txt"
+    err_file = tmp_path / "err.txt"
+    secret_url = "postgresql+psycopg://iprm:super-secret-pass@127.0.0.1:5439/iprm"
+    script = (
+        "import sys, time; "
+        f"sys.stderr.write('err {LEAK_MARKER} {DRIVER_SECRET} {secret_url}\\n'); "
+        "sys.stderr.flush(); "
+        "time.sleep(30)"
+    )
+    with out_file.open("wb") as out, err_file.open("wb") as err:
+        proc = subprocess.Popen(
+            [sys.executable, "-c", script],
+            stdin=subprocess.PIPE,
+            stdout=out,
+            stderr=err,
+            start_new_session=sys.platform != "win32",
+        )
+        try:
+            with pytest.raises(pytest.fail.Exception) as exc_info:
+                _wait_and_register(_free_port(), proc, err_file, out_file)
+        finally:
+            _stop_process(proc)
+    msg = str(exc_info.value)
+    assert "readiness_timeout" in msg
+    assert "[REDACTED]" in msg
+    assert "[REDACTED_DB_URL]" in msg
+    assert LEAK_MARKER not in msg
+    assert DRIVER_SECRET not in msg
+    assert "super-secret-pass" not in msg
+    assert proc.poll() is not None
+
+
+def test_uvicorn_early_exit_sanitizes_diagnostics(tmp_path: Path) -> None:
+    out_file = tmp_path / "out.txt"
+    err_file = tmp_path / "err.txt"
+    script = (
+        "import sys; "
+        f"sys.stderr.write('boom {LEAK_EMAIL} {DB_PASSWORD}\\n'); "
+        "sys.stderr.flush(); "
+        "sys.exit(2)"
+    )
+    with out_file.open("wb") as out, err_file.open("wb") as err:
+        proc = subprocess.Popen(
+            [sys.executable, "-c", script],
+            stdin=subprocess.PIPE,
+            stdout=out,
+            stderr=err,
+            start_new_session=sys.platform != "win32",
+        )
+        try:
+            with pytest.raises(pytest.fail.Exception) as exc_info:
+                _wait_and_register(_free_port(), proc, err_file, out_file)
+        finally:
+            _stop_process(proc)
+    msg = str(exc_info.value)
+    assert "early_exit" in msg
+    assert "exited(2)" in msg
+    assert "[REDACTED]" in msg
+    assert LEAK_EMAIL not in msg
+    assert DB_PASSWORD not in msg
+    assert proc.poll() is not None
 
 
 # ---------------------------------------------------------------- H1(c): CLI không in lỗi DB thô

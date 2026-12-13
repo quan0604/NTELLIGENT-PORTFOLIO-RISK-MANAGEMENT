@@ -20,7 +20,7 @@ from app.core.config import Settings, get_settings
 from app.main import create_app
 from app.services import auth as auth_service
 
-# Giới hạn đời tiến trình (giây). Lớn hơn thời gian chờ của test (30 giây sẵn sàng, 20 giây yêu cầu).
+# Giới hạn đời tiến trình (giây). Lớn hơn tổng thời gian chờ của test (60 giây sẵn sàng, 20 giây yêu cầu).
 LIFETIME_SECONDS = 120
 LEAK_MARKER = "SECRET_HASH_MARKER"
 LEAK_HASH = "$argon2id$v=19$m=65536,t=3,p=4$SALT$" + LEAK_MARKER
