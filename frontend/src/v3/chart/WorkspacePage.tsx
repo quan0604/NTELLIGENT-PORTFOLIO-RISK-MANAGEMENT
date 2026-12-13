@@ -11,6 +11,7 @@ import {
 } from "../../api/workspace";
 import {
   applyBar,
+  canResync,
   GenerationGate,
   keyMatches,
   mergeHistory,
@@ -79,13 +80,21 @@ export interface WorkspacePageProps {
   selectedInstrument: InstrumentRow | null;
   interval: WsInterval;
   selectedPortfolioId: string | null;
-  latestBarEvent: BarEvent | null;
+  subscribeBarEvents: (listener: (bar: BarEvent) => void) => () => void;
+  subscribeReopened: (listener: () => void) => () => void;
   onSelectInstrument: (symbol: string, interval: WsInterval) => void;
   onToggleFlag: (instrument: InstrumentRow) => void;
   onOpenPalette: () => void;
   onNavigate: (id: RouteId, params?: RouteParams) => void;
   onToast: (title: string, body?: string, tone?: "normal" | "warn") => void;
   onSeriesSourceChange: (source: string | null) => void;
+}
+
+interface SideSectionState<T> {
+  userId: string | null;
+  loading: boolean;
+  error: boolean;
+  items: T[];
 }
 
 export function WorkspacePage({
@@ -95,7 +104,8 @@ export function WorkspacePage({
   selectedInstrument,
   interval,
   selectedPortfolioId,
-  latestBarEvent,
+  subscribeBarEvents,
+  subscribeReopened,
   onSelectInstrument,
   onToggleFlag,
   onOpenPalette,
@@ -104,11 +114,20 @@ export function WorkspacePage({
   onSeriesSourceChange,
 }: WorkspacePageProps) {
   const activeInstrument = selectedInstrument ?? instruments[0] ?? null;
+  const selectionKey = activeInstrument
+    ? `${userId ?? "anon"}::${activeInstrument.id}::${interval}`
+    : null;
 
-  const [bars, setBars] = useState<InstrumentBar[]>([]);
-  const [seriesSource, setSeriesSource] = useState<string | null>(null);
-  const [candlesLoading, setCandlesLoading] = useState<boolean>(true);
-  const [candlesError, setCandlesError] = useState<boolean>(false);
+  const [chartState, setChartState] = useState<{
+    key: string | null;
+    bars: InstrumentBar[];
+    source: string | null;
+  }>({ key: null, bars: [], source: null });
+  const [requestStatus, setRequestStatus] = useState<{
+    key: string | null;
+    loading: boolean;
+    error: boolean;
+  }>({ key: null, loading: Boolean(activeInstrument), error: false });
   const [lastAttemptUtc, setLastAttemptUtc] = useState<string>("");
   const [retryTick, setRetryTick] = useState(0);
 
@@ -119,15 +138,38 @@ export function WorkspacePage({
   const [dockTab, setDockTab] = useState<"ed" | "bt">("ed");
   const [utcClock, setUtcClock] = useState<string>(() => `${new Date().toISOString().slice(11, 19)} UTC`);
 
-  const [alerts, setAlerts] = useState<PriceAlert[]>([]);
-  const [alertLog, setAlertLog] = useState<PriceAlert[]>([]);
-  const [events, setEvents] = useState<EconomicEvent[]>([]);
+  const [alertsState, setAlertsState] = useState<SideSectionState<PriceAlert>>({ userId, loading: true, error: false, items: [] });
+  const [alertLogState, setAlertLogState] = useState<SideSectionState<PriceAlert>>({ userId, loading: true, error: false, items: [] });
+  const [eventsState, setEventsState] = useState<SideSectionState<EconomicEvent>>({ userId, loading: true, error: false, items: [] });
+  const [alertsRetry, setAlertsRetry] = useState(0);
+  const [alertLogRetry, setAlertLogRetry] = useState(0);
+  const [eventsRetry, setEventsRetry] = useState(0);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const gateRef = useRef(new GenerationGate());
   const loadingHistoryRef = useRef(false);
-  const liveBufferRef = useRef<InstrumentBar[]>([]);
-  const streamKeyRef = useRef<{ id: string; interval: WsInterval } | null>(null);
+  const liveBufferRef = useRef<{ key: string; bar: InstrumentBar }[]>([]);
+  const lastResyncAtRef = useRef<number | null>(null);
+  const activeSelectionRef = useRef<{
+    key: string | null;
+    id: string;
+    interval: WsInterval;
+    source: string | null;
+  } | null>(null);
+
+  const isCurrentChart = chartState.key === selectionKey;
+  const bars = isCurrentChart ? chartState.bars : [];
+  const seriesSource = isCurrentChart ? chartState.source : null;
+  const candlesLoading = activeInstrument
+    ? (requestStatus.key !== selectionKey || requestStatus.loading)
+    : false;
+  const candlesError = activeInstrument
+    ? (requestStatus.key === selectionKey ? requestStatus.error : false)
+    : instrumentsError;
+
+  activeSelectionRef.current = activeInstrument && selectionKey
+    ? { key: selectionKey, id: String(activeInstrument.id), interval, source: seriesSource }
+    : null;
 
   useEffect(() => {
     try {
@@ -148,94 +190,161 @@ export function WorkspacePage({
     if (rootRef.current) syncPills(rootRef.current);
   }, [interval, rangePreset, dockTab, dockOpen]);
 
-  // Tải cảnh báo giá và lịch kinh tế cho cột phải
+  // Tải cảnh báo giá, nhật ký và lịch kinh tế cho cột phải độc lập theo phiên userId
   useEffect(() => {
     const controller = new AbortController();
-    Promise.all([
-      listPriceAlerts("active", controller.signal).catch(() => [] as PriceAlert[]),
-      getAlertLog(controller.signal).catch(() => [] as PriceAlert[]),
-      getEconomicEvents(1, controller.signal).catch(() => ({ items: [] as EconomicEvent[] })),
-    ]).then(([activeRes, logRes, evRes]) => {
-      if (controller.signal.aborted) return;
-      setAlerts(activeRes);
-      setAlertLog(logRes);
-      setEvents(evRes.items ?? []);
-    });
+    setAlertsState((prev) => ({
+      userId,
+      loading: true,
+      error: false,
+      items: prev.userId === userId ? prev.items : [],
+    }));
+    listPriceAlerts("active", controller.signal)
+      .then((items) => {
+        if (!controller.signal.aborted) setAlertsState({ userId, loading: false, error: false, items });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setAlertsState((prev) => ({ userId, loading: false, error: true, items: prev.userId === userId ? prev.items : [] }));
+      });
     return () => controller.abort();
-  }, [userId]);
+  }, [userId, alertsRetry]);
 
-  // Tải lịch sử nến theo (activeInstrument.id, interval, candleLimit)
   useEffect(() => {
-    if (!activeInstrument) {
-      setBars([]);
-      setSeriesSource(null);
+    const controller = new AbortController();
+    setAlertLogState((prev) => ({
+      userId,
+      loading: true,
+      error: false,
+      items: prev.userId === userId ? prev.items : [],
+    }));
+    getAlertLog(controller.signal)
+      .then((items) => {
+        if (!controller.signal.aborted) setAlertLogState({ userId, loading: false, error: false, items });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setAlertLogState((prev) => ({ userId, loading: false, error: true, items: prev.userId === userId ? prev.items : [] }));
+      });
+    return () => controller.abort();
+  }, [userId, alertLogRetry]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setEventsState((prev) => ({
+      userId,
+      loading: true,
+      error: false,
+      items: prev.userId === userId ? prev.items : [],
+    }));
+    getEconomicEvents(1, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) setEventsState({ userId, loading: false, error: false, items: res.items ?? [] });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setEventsState((prev) => ({ userId, loading: false, error: true, items: prev.userId === userId ? prev.items : [] }));
+      });
+    return () => controller.abort();
+  }, [userId, eventsRetry]);
+
+  // Tải lịch sử nến theo khóa (userId, activeInstrument.id, interval)
+  useEffect(() => {
+    if (!activeInstrument || !selectionKey) {
+      gateRef.current.open();
+      loadingHistoryRef.current = false;
+      liveBufferRef.current = [];
+      setChartState({ key: null, bars: [], source: null });
+      setRequestStatus({ key: null, loading: false, error: instrumentsError });
       onSeriesSourceChange(null);
-      setCandlesLoading(false);
-      setCandlesError(instrumentsError);
       return;
     }
 
     const token = gateRef.current.open();
     const key = { id: String(activeInstrument.id), interval };
-    streamKeyRef.current = key;
     loadingHistoryRef.current = true;
     liveBufferRef.current = [];
 
     const controller = new AbortController();
-    setCandlesLoading(true);
-    setCandlesError(false);
+    setRequestStatus({ key: selectionKey, loading: true, error: false });
+    onSeriesSourceChange(null);
 
     getInstrumentCandles(key.id, interval, candleLimit, controller.signal)
       .then((res) => {
         if (controller.signal.aborted || !gateRef.current.isCurrent(token)) return;
         loadingHistoryRef.current = false;
-        const buffered = liveBufferRef.current;
+        const actualSource = res?.source ?? null;
+        // Khi source === null từ API, không trộn các nến SSE mang nhãn nguồn khác vào chuỗi không xác định nguồn.
+        const buffered = actualSource === null
+          ? []
+          : liveBufferRef.current
+              .filter((item) => item.key === selectionKey && item.bar.source === actualSource)
+              .map((item) => item.bar);
         liveBufferRef.current = [];
         const rawBars = Array.isArray(res?.bars) ? res.bars : [];
         const merged = buffered.length > 0 ? mergeHistory(rawBars, buffered) : rawBars;
-        setBars(merged);
-        setSeriesSource(res?.source ?? null);
-        onSeriesSourceChange(res?.source ?? null);
-        setCandlesLoading(false);
-        setCandlesError(false);
+        setChartState({ key: selectionKey, bars: merged, source: actualSource });
+        setRequestStatus({ key: selectionKey, loading: false, error: false });
+        onSeriesSourceChange(actualSource);
       })
       .catch(() => {
         if (controller.signal.aborted || !gateRef.current.isCurrent(token)) return;
         loadingHistoryRef.current = false;
         liveBufferRef.current = [];
         setLastAttemptUtc(`${new Date().toISOString().slice(11, 19)} UTC`);
-        setCandlesLoading(false);
-        setCandlesError(true);
+        setChartState((prev) => (prev.key === selectionKey ? prev : { key: selectionKey, bars: [], source: null }));
+        setRequestStatus({ key: selectionKey, loading: false, error: true });
       });
 
     return () => {
       controller.abort();
+      loadingHistoryRef.current = false;
+      liveBufferRef.current = [];
     };
-  }, [activeInstrument?.id, interval, candleLimit, retryTick, instrumentsError, onSeriesSourceChange]);
+  }, [userId, activeInstrument?.id, interval, selectionKey, candleLimit, retryTick, instrumentsError, onSeriesSourceChange]);
 
-  // Nhận nến SSE từ shell
+  // Đăng ký luồng nến SSE trực tiếp qua callback để không mất sự kiện liên tiếp khi React batch state
   useEffect(() => {
-    if (!latestBarEvent || !activeInstrument) return;
-    const key = { id: String(activeInstrument.id), interval };
-    if (!keyMatches(latestBarEvent, key)) return;
-    if (seriesSource && latestBarEvent.source !== seriesSource) return;
+    return subscribeBarEvents((incoming) => {
+      const sel = activeSelectionRef.current;
+      if (!sel || !sel.key) return;
+      if (!keyMatches(incoming, { id: sel.id, interval: sel.interval })) return;
 
-    const incomingBar: InstrumentBar = {
-      open_time: latestBarEvent.open_time,
-      open: latestBarEvent.open,
-      high: latestBarEvent.high,
-      low: latestBarEvent.low,
-      close: latestBarEvent.close,
-      volume: latestBarEvent.volume,
-      source: latestBarEvent.source,
-    };
+      const incomingBar: InstrumentBar = {
+        open_time: incoming.open_time,
+        open: incoming.open,
+        high: incoming.high,
+        low: incoming.low,
+        close: incoming.close,
+        volume: incoming.volume,
+        source: incoming.source,
+      };
 
-    if (loadingHistoryRef.current) {
-      liveBufferRef.current = [...liveBufferRef.current, incomingBar];
-      return;
-    }
-    setBars((prev) => applyBar(prev, latestBarEvent, key));
-  }, [latestBarEvent, activeInstrument?.id, interval, seriesSource]);
+      if (loadingHistoryRef.current) {
+        liveBufferRef.current = [...liveBufferRef.current, { key: sel.key, bar: incomingBar }];
+        return;
+      }
+
+      if (sel.source === null || incoming.source !== sel.source) return;
+
+      setChartState((prev) => {
+        if (prev.key !== sel.key) return prev;
+        return {
+          ...prev,
+          bars: applyBar(prev.bars, incoming, { id: sel.id, interval: sel.interval }),
+        };
+      });
+    });
+  }, [subscribeBarEvents]);
+
+  // Đồng bộ lại lịch sử khi SSE kết nối lại sau khi mất kết nối
+  useEffect(() => {
+    return subscribeReopened(() => {
+      const sel = activeSelectionRef.current;
+      if (!sel) return;
+      const now = Date.now();
+      if (!canResync(lastResyncAtRef.current, now, 5_000)) return;
+      lastResyncAtRef.current = now;
+      setRetryTick((t) => t + 1);
+    });
+  }, [subscribeReopened]);
 
   const cycleChartType = useCallback(() => {
     setChartType((prev) => (prev === "candle" ? "line" : prev === "line" ? "area" : "candle"));
@@ -304,15 +413,38 @@ export function WorkspacePage({
     );
   } else {
     chartArea = (
-      <ChartCanvas
-        symbol={sym}
-        interval={interval}
-        sourceLabel={sourceText}
-        priceDigits={priceDigits}
-        bars={bars}
-        chartType={chartType}
-        seriesKey={`${activeInstrument?.id ?? "none"}::${interval}`}
-      />
+      <div style={{ position: "relative", flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
+        {candlesError ? (
+          <div
+            role="alert"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 10,
+              padding: "6px 12px",
+              background: "var(--s2)",
+              borderBottom: "1px solid var(--dn)",
+              fontSize: 12.5,
+              color: "var(--dn)",
+            }}
+          >
+            <span>Mất kết nối nguồn giá — đang hiển thị nến đã tải gần nhất.</span>
+            <button type="button" className="btn sm ghost" onClick={() => setRetryTick((t) => t + 1)}>
+              Thử lại ngay
+            </button>
+          </div>
+        ) : null}
+        <ChartCanvas
+          symbol={sym}
+          interval={interval}
+          sourceLabel={sourceText}
+          priceDigits={priceDigits}
+          bars={bars}
+          chartType={chartType}
+          seriesKey={selectionKey ?? "none"}
+        />
+      </div>
     );
   }
 
@@ -563,9 +695,18 @@ export function WorkspacePage({
       <SidePanel
         instruments={instruments}
         selectedSymbol={activeInstrument?.symbol ?? null}
-        alerts={alerts}
-        alertLog={alertLog}
-        events={events}
+        alerts={alertsState.userId === userId ? alertsState.items : []}
+        alertsLoading={alertsState.userId !== userId || alertsState.loading}
+        alertsError={alertsState.userId === userId && alertsState.error}
+        onRetryAlerts={() => setAlertsRetry((t) => t + 1)}
+        alertLog={alertLogState.userId === userId ? alertLogState.items : []}
+        alertLogLoading={alertLogState.userId !== userId || alertLogState.loading}
+        alertLogError={alertLogState.userId === userId && alertLogState.error}
+        onRetryAlertLog={() => setAlertLogRetry((t) => t + 1)}
+        events={eventsState.userId === userId ? eventsState.items : []}
+        eventsLoading={eventsState.userId !== userId || eventsState.loading}
+        eventsError={eventsState.userId === userId && eventsState.error}
+        onRetryEvents={() => setEventsRetry((t) => t + 1)}
         onSelectSymbol={(nextSym) => {
           setCandleLimit(DEFAULT_CANDLE_LIMIT);
           onSelectInstrument(nextSym, interval);

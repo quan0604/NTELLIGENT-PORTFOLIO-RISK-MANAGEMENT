@@ -34,8 +34,17 @@ export interface SidePanelProps {
   instruments: InstrumentRow[];
   selectedSymbol: string | null;
   alerts: PriceAlert[];
+  alertsLoading: boolean;
+  alertsError: boolean;
+  onRetryAlerts: () => void;
   alertLog: PriceAlert[];
+  alertLogLoading: boolean;
+  alertLogError: boolean;
+  onRetryAlertLog: () => void;
   events: EconomicEvent[];
+  eventsLoading: boolean;
+  eventsError: boolean;
+  onRetryEvents: () => void;
   onSelectSymbol: (symbol: string) => void;
   onToggleFlag: (instrument: InstrumentRow) => void;
   onPlannedFeature: (label: string) => void;
@@ -45,8 +54,17 @@ export function SidePanel({
   instruments,
   selectedSymbol,
   alerts,
+  alertsLoading,
+  alertsError,
+  onRetryAlerts,
   alertLog,
+  alertLogLoading,
+  alertLogError,
+  onRetryAlertLog,
   events,
+  eventsLoading,
+  eventsError,
+  onRetryEvents,
   onSelectSymbol,
   onToggleFlag,
   onPlannedFeature,
@@ -147,7 +165,16 @@ export function SidePanel({
         </div>
         <div className="sec-body">
           <div>
-            <AlertsPanel alerts={alerts} log={alertLog} />
+            <AlertsPanel
+              alerts={alerts}
+              alertsLoading={alertsLoading}
+              alertsError={alertsError}
+              onRetryAlerts={onRetryAlerts}
+              log={alertLog}
+              logLoading={alertLogLoading}
+              logError={alertLogError}
+              onRetryLog={onRetryAlertLog}
+            />
           </div>
         </div>
       </section>
@@ -175,7 +202,12 @@ export function SidePanel({
         </div>
         <div className="sec-body">
           <div>
-            <CalendarPanel events={events} />
+            <CalendarPanel
+              events={events}
+              loading={eventsLoading}
+              error={eventsError}
+              onRetry={onRetryEvents}
+            />
           </div>
         </div>
       </section>

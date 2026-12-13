@@ -65,8 +65,9 @@ function V3Workspace() {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [instrumentsLoading, setInstrumentsLoading] = useState(true);
   const [instrumentsError, setInstrumentsError] = useState(false);
-  const [latestBarEvent, setLatestBarEvent] = useState<BarEvent | null>(null);
   const [seriesSource, setSeriesSource] = useState<string | null>(null);
+  const barListenersRef = useRef(new Set<(bar: BarEvent) => void>());
+  const reopenListenersRef = useRef(new Set<() => void>());
   const [paperGroup, setPaperGroup] = useState<{ owner: string | null; group: PaperGroup | null }>({
     owner: null,
     group: null,
@@ -185,7 +186,18 @@ function V3Workspace() {
     );
   }, [effectiveInstrument?.id]);
   const onBar = useCallback((bar: BarEvent) => {
-    setLatestBarEvent(bar);
+    for (const listener of barListenersRef.current) listener(bar);
+  }, []);
+  const onReopened = useCallback(() => {
+    for (const listener of reopenListenersRef.current) listener();
+  }, []);
+  const subscribeBarEvents = useCallback((listener: (bar: BarEvent) => void) => {
+    barListenersRef.current.add(listener);
+    return () => { barListenersRef.current.delete(listener); };
+  }, []);
+  const subscribeReopened = useCallback((listener: () => void) => {
+    reopenListenersRef.current.add(listener);
+    return () => { reopenListenersRef.current.delete(listener); };
   }, []);
   const streamTarget =
     route.id === "bieu-do" && effectiveInstrument
@@ -196,13 +208,12 @@ function V3Workspace() {
   const connection = useLiveStream(
     streamTarget,
     watchIds,
-    { onStatus: onStreamStatus, onQuote, onBar, onReopened: () => {} },
+    { onStatus: onStreamStatus, onQuote, onBar, onReopened },
   );
   useEffect(() => { setConnectionAt(Date.now()); }, [connection, route.id, effectiveInstrument?.id, activeInterval]);
   useEffect(() => {
     setStreamStatus(null);
     setViewedQuote(null);
-    setLatestBarEvent(null);
     setSeriesSource(null);
   }, [route.id, effectiveInstrument?.id, activeInterval]);
   useEffect(() => {
@@ -435,7 +446,8 @@ function V3Workspace() {
                   selectedInstrument={effectiveInstrument}
                   interval={activeInterval}
                   selectedPortfolioId={effectivePortfolioId}
-                  latestBarEvent={latestBarEvent}
+                  subscribeBarEvents={subscribeBarEvents}
+                  subscribeReopened={subscribeReopened}
                   onSelectInstrument={(symbol, nextInterval) => navigate("bieu-do", { s: symbol, i: nextInterval })}
                   onToggleFlag={(instrument) => { void toggleFlag(instrument); }}
                   onOpenPalette={openPalette}

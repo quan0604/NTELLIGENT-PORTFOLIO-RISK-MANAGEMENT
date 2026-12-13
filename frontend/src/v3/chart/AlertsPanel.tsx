@@ -5,13 +5,39 @@ import { Icon } from "../design/icons";
 
 export interface AlertsPanelProps {
   alerts: PriceAlert[];
+  alertsLoading: boolean;
+  alertsError: boolean;
+  onRetryAlerts: () => void;
   log: PriceAlert[];
+  logLoading: boolean;
+  logError: boolean;
+  onRetryLog: () => void;
 }
 
-export function AlertsPanel({ alerts, log }: AlertsPanelProps) {
+export function AlertsPanel({
+  alerts,
+  alertsLoading,
+  alertsError,
+  onRetryAlerts,
+  log,
+  logLoading,
+  logError,
+  onRetryLog,
+}: AlertsPanelProps) {
   return (
     <div className="scroll" style={{ flex: 1 }}>
-      {alerts.length > 0 ? (
+      {alertsLoading && alerts.length === 0 ? (
+        <p className="mut" style={{ padding: 12, margin: 0, fontSize: 13 }}>
+          Đang tải cảnh báo…
+        </p>
+      ) : alertsError ? (
+        <div style={{ padding: 12, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+          <span className="mut" style={{ fontSize: 12.5, color: "var(--dn)" }}>Không tải được cảnh báo.</span>
+          <button type="button" className="btn sm ghost" aria-label="Thử lại cảnh báo" onClick={onRetryAlerts}>
+            Thử lại
+          </button>
+        </div>
+      ) : alerts.length > 0 ? (
         alerts.map((a) => {
           const targetNum = Number(a.target_price);
           const decimals = Number.isFinite(targetNum) && targetNum >= 100 ? 2 : 4;
@@ -36,7 +62,18 @@ export function AlertsPanel({ alerts, log }: AlertsPanelProps) {
       <div className="grp" style={{ paddingTop: 12 }}>
         NHẬT KÝ
       </div>
-      {log.length > 0 ? (
+      {logLoading && log.length === 0 ? (
+        <p className="mut" style={{ padding: "8px 12px", margin: 0, fontSize: 12.5 }}>
+          Đang tải nhật ký…
+        </p>
+      ) : logError ? (
+        <div style={{ padding: "8px 12px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+          <span className="mut" style={{ fontSize: 12.5, color: "var(--dn)" }}>Không tải được nhật ký cảnh báo.</span>
+          <button type="button" className="btn sm ghost" aria-label="Thử lại nhật ký cảnh báo" onClick={onRetryLog}>
+            Thử lại
+          </button>
+        </div>
+      ) : log.length > 0 ? (
         log.map((item) => <AlertLogRow key={item.id} alert={item} />)
       ) : (
         <p className="mut" style={{ padding: "8px 12px", margin: 0, fontSize: 12.5 }}>

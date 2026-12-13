@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { InstrumentBar, WsInterval } from "../../api/workspace";
+import { planRender } from "../../v2/workspace/live-model";
 import { arrow, nf, pct } from "../design/format";
 import { ChartEngine } from "./engine/ChartEngine";
 import type { ChartType } from "./engine/draw";
@@ -47,7 +48,7 @@ export function ChartCanvas({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<ChartEngine | null>(null);
   const lastSeriesKeyRef = useRef<string>("");
-  const lastAppliedCountRef = useRef<number>(0);
+  const prevRawBarsRef = useRef<readonly InstrumentBar[]>([]);
 
   const engineBars = useMemo(() => bars.map(toEngineBar), [bars]);
   const [hoverBar, setHoverBar] = useState<Bar | null>(() => engineBars[engineBars.length - 1] ?? null);
@@ -64,7 +65,7 @@ export function ChartCanvas({
     });
     engineRef.current = engine;
     lastSeriesKeyRef.current = "";
-    lastAppliedCountRef.current = 0;
+    prevRawBarsRef.current = [];
     return () => {
       engine.destroy();
       engineRef.current = null;
@@ -90,21 +91,22 @@ export function ChartCanvas({
     const engine = engineRef.current;
     if (!engine) return;
     const isSameSeries = lastSeriesKeyRef.current === seriesKey;
-    const prevCount = lastAppliedCountRef.current;
-    if (!isSameSeries || engineBars.length === 0 || engineBars.length < prevCount || engineBars.length > prevCount + 1) {
+    const plan = isSameSeries ? planRender(prevRawBarsRef.current, bars) : ({ mode: "reset" } as const);
+    if (plan.mode === "none") return;
+    if (plan.mode === "reset") {
       engine.setBars(engineBars);
       lastSeriesKeyRef.current = seriesKey;
-      lastAppliedCountRef.current = engineBars.length;
+      prevRawBarsRef.current = bars;
       setHoverBar(engineBars[engineBars.length - 1] ?? null);
       return;
     }
     const latest = engineBars[engineBars.length - 1];
     if (latest) {
       engine.applyBar(latest);
-      lastAppliedCountRef.current = engineBars.length;
+      prevRawBarsRef.current = bars;
       setHoverBar(latest);
     }
-  }, [engineBars, seriesKey]);
+  }, [bars, engineBars, seriesKey]);
 
   const activeBar = hoverBar ?? engineBars[engineBars.length - 1] ?? null;
   const chg = activeBar && activeBar.o > 0 ? ((activeBar.c - activeBar.o) / activeBar.o) * 100 : 0;
