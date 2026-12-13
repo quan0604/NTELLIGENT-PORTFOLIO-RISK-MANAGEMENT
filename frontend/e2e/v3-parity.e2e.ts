@@ -98,11 +98,23 @@ async function settleThemeTransition(page: Page, expectedBg: string): Promise<vo
 
 async function setupTongQuan(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => {
+    const RealDate = Date;
+    const fixed = RealDate.parse("2026-12-12T04:00:00Z");
+    class MockDate extends RealDate {
+      constructor(...args: [] | [string | number | Date]) {
+        if (args.length === 0) super(fixed);
+        else super(args[0]);
+      }
+      static now() { return fixed; }
+    }
+    window.Date = MockDate as unknown as DateConstructor;
+  });
   const eqSeries = Array.from({ length: 40 }, (_, i) => ({
     date: `2026-10-${String((i % 28) + 1).padStart(2, "0")}`,
     nav: String(2_000_000_000 + i * 10_000_000 + (i % 5) * 15_000_000),
     net_cash_flow: "0",
-    daily_return: i === 39 ? "0.0214" : "0.0040",
+    daily_return: i === 39 ? "2.14" : "0.40",
   }));
   await page.route("**/api/v1/**", async (route) => {
     const url = new URL(route.request().url());
@@ -212,6 +224,7 @@ async function setupTongQuan(page: Page): Promise<void> {
   });
   await page.goto("/#/tong-quan");
   await expect(page.getByRole("heading", { name: "Giá trị tài sản", exact: true })).toBeVisible();
+  await expect(page.locator(".kpis .kpi").first()).toContainText("▲ +2,14% hôm nay");
 }
 
 async function setupTongQuanLoading(page: Page): Promise<void> {
@@ -514,10 +527,15 @@ test("tong-quan displays VaR, switches periods, isolates portfolio switches, and
           period: { type: p, start: "2026-01-02", end: "2026-12-12" },
           data_status: "ok",
           twr: { value: pathname.includes("pf-a") ? "18.42" : "5.10", status: "ok" },
-          series: [
-            { date: "2026-12-10", nav: "1000000000", net_cash_flow: "0", daily_return: "0.01" },
-            { date: "2026-12-11", nav: "1100000000", net_cash_flow: "0", daily_return: "0.01" },
-          ],
+          series: pathname.includes("pf-a")
+            ? [
+                { date: "2026-12-10", nav: "1000000000", net_cash_flow: "0", daily_return: "1.00" },
+                { date: "2026-12-11", nav: "1100000000", net_cash_flow: "0", daily_return: "-0.20" },
+              ]
+            : [
+                { date: "2026-12-10", nav: "1000000000", net_cash_flow: "0", daily_return: "1.50" },
+                { date: "2026-12-11", nav: "1100000000", net_cash_flow: "0", daily_return: null },
+              ],
         },
       });
     } else if (pathname.endsWith("/holdings")) {
@@ -548,6 +566,7 @@ test("tong-quan displays VaR, switches periods, isolates portfolio switches, and
   failPortfolios = false;
   await page.getByRole("button", { name: "Thử lại", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Giá trị tài sản", exact: true })).toBeVisible();
+  await expect(page.locator(".kpis .kpi").first()).toContainText("▼ −0,20% hôm nay");
   await expect(page.locator(".kpis")).toContainText("44,6 tr");
   await expect(page.locator(".kpis")).toContainText("Trung bình");
 
@@ -555,11 +574,13 @@ test("tong-quan displays VaR, switches periods, isolates portfolio switches, and
   await page.getByRole("button", { name: "1T", exact: true }).click();
   await expect.poll(() => requestedPeriods.includes("1M")).toBe(true);
 
-  // Đổi danh mục và kiểm phản hồi đến muộn không đè danh mục B
+  // Đổi danh mục (pf-b có daily_return phiên cuối là null) và kiểm phản hồi đến muộn không đè danh mục B
   activePf = "pf-b";
   await page.getByLabel("Chọn danh mục").selectOption("pf-b");
   await expect(page.locator(".kpis")).toContainText("1,20 tỷ");
   await expect(page.locator(".kpis")).toContainText("Thấp");
+  await expect(page.locator(".kpis .kpi").first()).toContainText("Chưa có lợi suất ngày");
+  await expect(page.locator(".kpis .kpi").first()).not.toContainText("hôm nay");
 
   // Trigger stale pf-a fetch? Select pf-a then immediately pf-b
   activePf = "pf-b";
@@ -571,4 +592,83 @@ test("tong-quan displays VaR, switches periods, isolates portfolio switches, and
   await page.waitForTimeout(100);
   await expect(page.locator(".kpis")).toContainText("1,20 tỷ");
   await expect(page.locator(".kpis")).not.toContainText("9,99 tỷ");
+});
+
+test("tong-quan filters economic events by Vietnam date and renders missing sparkline state", async ({ page }) => {
+  await page.addInitScript(() => {
+    const RealDate = Date;
+    const fixed = RealDate.parse("2026-12-12T04:00:00Z"); // 11:00 ngày 12/12/2026 giờ VN
+    class MockDate extends RealDate {
+      constructor(...args: [] | [string | number | Date]) {
+        if (args.length === 0) super(fixed);
+        else super(args[0]);
+      }
+      static now() { return fixed; }
+    }
+    window.Date = MockDate as unknown as DateConstructor;
+  });
+
+  await page.route("**/api/v1/**", async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-36fix", email: "fix@vidu.vn", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-36", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") await route.fulfill({ json: { google: false } });
+    else if (pathname === "/api/v1/notifications") await route.fulfill({ json: { items: [], unread_count: 0 } });
+    else if (pathname === "/api/v1/instruments") {
+      await route.fulfill({
+        json: {
+          items: [
+            { id: 1, symbol: "BTCUSDT", name: "Bitcoin / Tether", kind: "crypto", source: "binance_spot", quote_currency: "USDT", price_decimals: 2, sort_order: 1, asset_id: null, is_live: true, last: "47305.72", day_change_pct: "-1.33", flagged: true },
+            { id: 2, symbol: "USDJPY", name: "Đô la Mỹ / Yên Nhật", kind: "forex", source: "simulated", quote_currency: "JPY", price_decimals: 2, sort_order: 2, asset_id: null, is_live: false, last: "151.37", day_change_pct: "1.66", flagged: false },
+          ],
+        },
+      });
+    } else if (pathname === "/api/v1/portfolios") {
+      await route.fulfill({ json: { items: [{ id: "pf-1", name: "Danh mục VN", description: null, base_currency: "VND", transaction_count: 2, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-12-12T00:00:00Z" }] } });
+    } else if (pathname === "/api/v1/portfolios/pf-1/valuation") {
+      await route.fulfill({ json: { portfolio_id: "pf-1", base_currency: "VND", as_of: "2026-12-12", data_status: "ok", nav: "2400000000", unrealized_pnl: "10000000" } });
+    } else if (pathname === "/api/v1/portfolios/pf-1/performance") {
+      await route.fulfill({ json: { portfolio_id: "pf-1", as_of: "2026-12-12", period: { type: "YTD", start: "2026-01-02", end: "2026-12-12" }, data_status: "ok", twr: { value: "10.00", status: "ok" }, series: [{ date: "2026-12-12", nav: "2400000000", net_cash_flow: "0", daily_return: "1.25" }] } });
+    } else if (pathname === "/api/v1/portfolios/pf-1/holdings") {
+      await route.fulfill({ json: { portfolio_id: "pf-1", currency: "VND", base_currency: "VND", as_of: "2026-12-12", cash: "200000000", realized_pnl: "0", positions: [] } });
+    } else if (pathname === "/api/v1/portfolios/pf-1/allocation") {
+      await route.fulfill({ json: { portfolio_id: "pf-1", as_of: "2026-12-12", data_status: "ok", nav: "2400000000", items: [], cash: { value: "200000000", weight: { value: "100.00" } } } });
+    } else if (pathname === "/api/v1/portfolios/pf-1/risk") {
+      await route.fulfill({ json: { portfolio_id: "pf-1", as_of: "2026-12-12", data_status: "ok", benchmark_code: "VNINDEX", metrics: { var_95_1d: { value: "0.015000", status: "ok" } } } });
+    } else if (pathname === "/api/v1/economic-events") {
+      await route.fulfill({
+        json: {
+          items: [
+            { id: "y1", release_at: "2026-12-11T16:30:00Z", country: "US", title: "Sự kiện hôm qua VN", importance: 3, unit: "%", previous: "3,0%", forecast: "3,1%", actual: "3,2%", released: true, surprise: "above", is_simulated: true },
+            { id: "t1", release_at: "2026-12-11T17:30:00Z", country: "VN", title: "Sự kiện 00:30 hôm nay VN", importance: 2, unit: "", previous: "50,0", forecast: "50,5", actual: "51,0", released: true, surprise: "above", is_simulated: true },
+            { id: "t2", release_at: "2026-12-12T06:00:00Z", country: "US", title: "Sự kiện 13:00 hôm nay VN", importance: 3, unit: "%", previous: "4,5%", forecast: "4,2%", actual: null, released: false, surprise: null, is_simulated: true },
+            { id: "tm1", release_at: "2026-12-12T17:00:00Z", country: "JP", title: "Sự kiện ranh giới 00:00 ngày mai VN", importance: 3, unit: "%", previous: null, forecast: null, actual: null, released: false, surprise: null, is_simulated: true },
+          ],
+        },
+      });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+
+  await page.goto("/#/tong-quan");
+  await expect(page.getByRole("heading", { name: "Lịch kinh tế hôm nay", exact: true })).toBeVisible();
+
+  // Chỉ sự kiện đúng ngày VN xuất hiện
+  await expect(page.getByText("Sự kiện 00:30 hôm nay VN")).toBeVisible();
+  await expect(page.getByText("Sự kiện 13:00 hôm nay VN")).toBeVisible();
+  await expect(page.getByText("Sự kiện hôm qua VN")).toHaveCount(0);
+  await expect(page.getByText("Sự kiện ranh giới 00:00 ngày mai VN")).toHaveCount(0);
+
+  // Watchlist giữ giá và phần trăm hợp lệ, bỏ SVG sparkline tự sinh
+  const rows = page.locator(".wl-row");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText("USDJPY");
+  await expect(rows.nth(0)).toContainText("151,37");
+  await expect(rows.nth(0)).toContainText("+1,66%");
+  await expect(rows.nth(1)).toContainText("BTCUSDT");
+  await expect(rows.nth(1)).toContainText("47.305,72");
+  await expect(rows.nth(1)).toContainText("−1,33%");
+  await expect(page.locator(".wl-row svg")).toHaveCount(0);
+  await expect(page.locator(".wl-row [aria-label='Chưa có dữ liệu biểu đồ']")).toHaveCount(2);
 });

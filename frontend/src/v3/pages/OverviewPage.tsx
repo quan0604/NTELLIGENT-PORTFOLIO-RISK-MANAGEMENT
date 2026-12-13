@@ -8,7 +8,6 @@ import { AreaChart } from "../components/AreaChart";
 import { AlertLogRow } from "../components/AlertLogRow";
 import { Donut } from "../components/Donut";
 import { EventRow } from "../components/EventRow";
-import { Spark } from "../components/Spark";
 import { arrow, nf, pct } from "../design/format";
 import { staggerIn, syncPills } from "../design/motion";
 import type { RouteId, RouteParams } from "../router";
@@ -27,8 +26,10 @@ import {
 import {
   OVERVIEW_PERIODS,
   computeVarDisplay,
+  filterTodayVnEvents,
   formatMoneyCompact,
   formatSignedMoneyCompact,
+  latestDailyReturnPct,
   sectorSlices,
   topMovers,
   type OverviewPeriod,
@@ -44,23 +45,6 @@ interface OverviewBundle {
   benchmark: BenchmarkAnalytics | null;
   events: EconomicEvent[];
   alertLog: PriceAlert[];
-}
-
-function sparkPointsForInstrument(row: InstrumentRow): number[] {
-  const last = Number(row.last);
-  const change = Number(row.day_change_pct);
-  if (!Number.isFinite(last) || last <= 0) return [1, 1, 1, 1, 1];
-  const pctRatio = Number.isFinite(change) ? change / 100 : 0;
-  const base = pctRatio !== -1 ? last / (1 + pctRatio) : last;
-  const delta = last - base;
-  return [
-    base,
-    base + delta * 0.25,
-    base + delta * 0.15,
-    base + delta * 0.65,
-    base + delta * 0.55,
-    last,
-  ];
 }
 
 function benchmarkDisplayName(code: string | null | undefined): string {
@@ -347,11 +331,7 @@ export function OverviewPage({
   const navNum = navRaw !== null ? Number(navRaw) : null;
 
   const series = bundle.chartPerformance?.series ?? [];
-  const validDailyReturns = series
-    .map((pt) => pt.daily_return)
-    .filter((ret): ret is string => ret !== null && Number.isFinite(Number(ret)));
-  const latestDayReturnPct =
-    validDailyReturns.length > 0 ? Number(validDailyReturns[validDailyReturns.length - 1]) * 100 : null;
+  const latestDayReturnPct = latestDailyReturnPct(series);
 
   const positions = bundle.holdings?.positions ?? [];
   const positionCostTotal = positions.reduce((sum, pos) => {
@@ -401,7 +381,7 @@ export function OverviewPage({
   );
 
   const movers = topMovers(instruments, 5);
-  const events = bundle.events ?? [];
+  const events = filterTodayVnEvents(bundle.events ?? []);
   const alertLog = bundle.alertLog ?? [];
 
   return (
@@ -554,12 +534,13 @@ export function OverviewPage({
                       <span className="nm">{item.symbol}</span>
                       <span className="sub">{item.name}</span>
                     </span>
-                    <Spark
-                      values={sparkPointsForInstrument(item)}
-                      width={56}
-                      height={22}
-                      color={change >= 0 ? "var(--up)" : "var(--dn)"}
-                    />
+                    <span
+                      className="mut num"
+                      aria-label="Chưa có dữ liệu biểu đồ"
+                      style={{ display: "inline-flex", width: 56, height: 22, alignItems: "center", justifyContent: "center" }}
+                    >
+                      —
+                    </span>
                     <span>
                       <span className="px num">
                         {lastPrice !== null && Number.isFinite(lastPrice)

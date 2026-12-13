@@ -68,4 +68,42 @@ describe("v3 overview model", () => {
     expect(ready.level).toBe("Trung bình");
     expect(ready.chipClass).toBe("warn");
   });
+
+  it("reads latestDailyReturnPct directly in percentage points and returns null when last session is null", async () => {
+    const mod = await vi.importActual<typeof import("./overview-model")>("./overview-model");
+    expect(mod.latestDailyReturnPct([{ daily_return: "1.00" }, { daily_return: "2.14" }])).toBe(2.14);
+    expect(mod.latestDailyReturnPct([{ daily_return: "1.00" }, { daily_return: "-0.20" }])).toBe(-0.2);
+    expect(mod.latestDailyReturnPct([{ daily_return: "1.50" }, { daily_return: null }])).toBeNull();
+    expect(mod.latestDailyReturnPct([])).toBeNull();
+  });
+
+  it("filters today events in Asia/Ho_Chi_Minh timezone and keeps at most 4 in order", async () => {
+    const mod = await vi.importActual<typeof import("./overview-model")>("./overview-model");
+    const now = new Date("2026-12-12T04:00:00Z"); // 11:00 ngày 12/12/2026 giờ VN
+    const makeEv = (id: string, release_at: string) => ({
+      id,
+      release_at,
+      country: "VN",
+      title: id,
+      importance: 2,
+      unit: "",
+      previous: null,
+      forecast: null,
+      actual: null,
+      released: false,
+      surprise: null,
+      is_simulated: true,
+    });
+    const events = [
+      makeEv("yesterday-vn", "2026-12-11T16:30:00Z"), // 23:30 11/12 VN -> hôm qua
+      makeEv("today-early", "2026-12-11T17:30:00Z"), // 00:30 12/12 VN -> hôm nay
+      makeEv("today-late", "2026-12-12T16:59:00Z"), // 23:59 12/12 VN -> hôm nay
+      makeEv("tomorrow-boundary", "2026-12-12T17:00:00Z"), // 00:00 13/12 VN -> ngày mai
+      makeEv("today-mid-1", "2026-12-12T02:00:00Z"),
+      makeEv("today-mid-2", "2026-12-12T05:00:00Z"),
+      makeEv("today-mid-3", "2026-12-12T08:00:00Z"),
+    ];
+    const filtered = mod.filterTodayVnEvents(events, now);
+    expect(filtered.map((e) => e.id)).toEqual(["today-early", "today-mid-1", "today-mid-2", "today-mid-3"]);
+  });
 });

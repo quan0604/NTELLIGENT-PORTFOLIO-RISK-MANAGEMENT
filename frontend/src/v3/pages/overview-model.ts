@@ -1,3 +1,4 @@
+import type { EconomicEvent } from "../../api/market";
 import type { Currency } from "../../api/types";
 import type { InstrumentRow } from "../../api/workspace";
 import { nf } from "../design/format";
@@ -124,4 +125,42 @@ export function computeVarDisplay(
     level,
     chipClass,
   };
+}
+
+/** Đọc trực tiếp daily_return của phiên cuối theo điểm phần trăm; phiên cuối null thì trả null. */
+export function latestDailyReturnPct(
+  series: readonly { daily_return: string | null }[],
+): number | null {
+  if (series.length === 0) return null;
+  const raw = series[series.length - 1]?.daily_return;
+  if (raw === null || raw === undefined) return null;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+const vnDateFormatter = new Intl.DateTimeFormat("en-CA", {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  timeZone: "Asia/Ho_Chi_Minh",
+});
+
+function vnDateKey(date: Date): string {
+  return vnDateFormatter.format(date);
+}
+
+/** Lọc sự kiện đúng ngày hiện tại theo giờ Việt Nam rồi mới cắt tối đa 4 sự kiện theo giờ công bố. */
+export function filterTodayVnEvents(
+  events: readonly EconomicEvent[],
+  now: Date = new Date(),
+): EconomicEvent[] {
+  const todayKey = vnDateKey(now);
+  return events
+    .filter((event) => {
+      const parsed = new Date(event.release_at);
+      return !Number.isNaN(parsed.getTime()) && vnDateKey(parsed) === todayKey;
+    })
+    .slice()
+    .sort((a, b) => Date.parse(a.release_at) - Date.parse(b.release_at))
+    .slice(0, 4);
 }
