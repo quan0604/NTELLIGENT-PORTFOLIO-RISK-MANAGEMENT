@@ -5,7 +5,9 @@ import type { AuthSession, Portfolio } from "../api/types";
 import { listInstruments, setFlag, type InstrumentRow } from "../api/workspace";
 import { LoginPage } from "./pages/LoginPage";
 import { OverviewPage } from "./pages/OverviewPage";
+import { PortfolioPage } from "./pages/PortfolioPage";
 import { ProfilePage, type DensityMode, type ThemeMode } from "./pages/ProfilePage";
+import { TransactionsPage } from "./pages/TransactionsPage";
 import { SessionProvider, useSession } from "../v2/session";
 import { pickBadge, type QuoteEvent, type StreamStatus, type ViewedQuote } from "../v2/workspace/live-model";
 import { useLiveStream } from "../v2/workspace/useLiveStream";
@@ -214,11 +216,9 @@ function V3Workspace() {
 
   const effectivePortfolioId = route.params.get("p") ?? selectedPortfolioId ?? portfolios[0]?.id ?? null;
   const crumb = selectedInstrument?.symbol
-    ?? (route.id === "danh-muc"
-      ? portfolios.find((portfolio) => portfolio.id === route.params.get("p"))?.name
-      : route.id === "tong-quan"
-        ? portfolios.find((portfolio) => portfolio.id === effectivePortfolioId)?.name
-        : undefined);
+    ?? (route.id === "danh-muc" || route.id === "giao-dich" || route.id === "tong-quan"
+      ? portfolios.find((portfolio) => portfolio.id === effectivePortfolioId)?.name
+      : undefined);
 
   if (session.status === "checking") return <main className="app"><div className="main"><div className="page scroll"><Loading /></div></div></main>;
   if (session.status === "error") return <main className="app"><div className="main"><div className="page scroll"><ErrorBlock title="Không kiểm tra được phiên đăng nhập" onRetry={session.retry} /></div></div></main>;
@@ -249,7 +249,41 @@ function V3Workspace() {
         onToast={addToast}
       />
     )
-    : route.id === "ho-so"
+    : route.id === "danh-muc"
+      ? (
+        <PortfolioPage
+          portfolios={portfolios}
+          portfoliosLoading={portfoliosLoading}
+          portfoliosError={portfoliosError}
+          selectedPortfolioId={effectivePortfolioId}
+          onSelectPortfolio={(id) => {
+            setSelectedPortfolioId(id);
+            navigate("danh-muc", { p: id });
+          }}
+          onRetryPortfolios={() => setPortfoliosRetryTick((tick) => tick + 1)}
+          csrfToken={session.csrfToken}
+          onNavigate={(id, params) => navigate(id, params)}
+          onToast={addToast}
+        />
+      )
+      : route.id === "giao-dich"
+        ? (
+          <TransactionsPage
+            portfolios={portfolios}
+            portfoliosLoading={portfoliosLoading}
+            portfoliosError={portfoliosError}
+            selectedPortfolioId={effectivePortfolioId}
+            onSelectPortfolio={(id) => {
+              setSelectedPortfolioId(id);
+              navigate("giao-dich", { p: id });
+            }}
+            onRetryPortfolios={() => setPortfoliosRetryTick((tick) => tick + 1)}
+            csrfToken={session.csrfToken}
+            onNavigate={(id, params) => navigate(id, params)}
+            onToast={addToast}
+          />
+        )
+        : route.id === "ho-so"
       ? (
         <ProfilePage
           userId={session.userId}

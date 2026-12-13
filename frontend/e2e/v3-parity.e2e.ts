@@ -281,6 +281,147 @@ async function setupTongQuanError(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { name: "Không tải được tổng quan", exact: true })).toBeVisible();
 }
 
+async function installDanhMucFixtures(page: Page, options: { mode?: "ready" | "loading" | "empty" | "error" } = {}): Promise<void> {
+  const mode = options.mode ?? "ready";
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route("**/api/v1/**", async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-parity", email: "lan@example.test", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-parity", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") await route.fulfill({ json: { google: false } });
+    else if (pathname === "/api/v1/notifications") await route.fulfill({ json: { items: [], unread_count: 1 } });
+    else if (pathname === "/api/v1/instruments") await route.fulfill({ json: { items: parityInstruments } });
+    else if (pathname === "/api/v1/portfolios") {
+      if (mode === "loading") {
+        await new Promise(() => {});
+        return;
+      }
+      if (mode === "error") {
+        await route.fulfill({ status: 500, json: { error: { code: "internal_error", message: "Lỗi máy chủ", request_id: "req-dm-err" } } });
+        return;
+      }
+      await route.fulfill({
+        json: {
+          items: [
+            { id: "pf-vn", name: "Danh mục VN mẫu 2026", description: null, base_currency: "VND", transaction_count: 8, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-12-12T00:00:00Z" },
+            { id: "pf-usd", name: "Danh mục USD", description: null, base_currency: "USD", transaction_count: 2, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-12-12T00:00:00Z" },
+          ],
+        },
+      });
+    } else if (pathname === "/api/v1/portfolios/pf-vn/holdings") {
+      await route.fulfill({
+        json: {
+          portfolio_id: "pf-vn",
+          currency: "VND",
+          base_currency: "VND",
+          as_of: "2026-12-12",
+          cash: mode === "empty" ? "0" : "433200000",
+          cash_total_base: mode === "empty" ? "0" : "433200000",
+          realized_pnl: "0",
+          positions: mode === "empty" ? [] : [
+            { symbol: "MSA", exchange: "HOSE", currency: "VND", quantity: "12000", average_cost: "41200", cost_basis: "494400000", realized_pnl: "0", market_value_base: "550200000", unrealized_price_gain_base: "55800000", unrealized_fx_gain_base: "0" },
+            { symbol: "HPG", exchange: "HOSE", currency: "VND", quantity: "15000", average_cost: "26800", cost_basis: "402000000", realized_pnl: "0", market_value_base: "419250000", unrealized_price_gain_base: "17250000", unrealized_fx_gain_base: "0" },
+            { symbol: "FPT", exchange: "HOSE", currency: "VND", quantity: "3000", average_cost: "118500", cost_basis: "355500000", realized_pnl: "0", market_value_base: "393600000", unrealized_price_gain_base: "38100000", unrealized_fx_gain_base: "0" },
+            { symbol: "VCB", exchange: "HOSE", currency: "VND", quantity: "4000", average_cost: "88600", cost_basis: "354400000", realized_pnl: "0", market_value_base: "344400000", unrealized_price_gain_base: "-10000000", unrealized_fx_gain_base: "0" },
+            { symbol: "MWG", exchange: "HOSE", currency: "VND", quantity: "4500", average_cost: "61000", cost_basis: "274500000", realized_pnl: "0", market_value_base: "262800000", unrealized_price_gain_base: "-11700000", unrealized_fx_gain_base: "0" },
+          ],
+        },
+      });
+    } else if (pathname === "/api/v1/portfolios/pf-vn/valuation") {
+      await route.fulfill({ json: { portfolio_id: "pf-vn", base_currency: "VND", as_of: "2026-12-12", data_status: "ok", nav: mode === "empty" ? "0" : "2403450000", cash: mode === "empty" ? "0" : "433200000" } });
+    } else if (pathname === "/api/v1/profile/risk") {
+      await route.fulfill({ json: { goal: "balanced_growth", horizon_years: 5, volatility_tolerance: "medium", loss_tolerance_pct: "15.00", liquidity_need: "low", investment_style: "mixed", risk_category: "balanced", updated_at: "2026-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/assets") {
+      await route.fulfill({
+        json: {
+          items: [
+            { id: "a-msa", symbol: "MSA", name: "Masan Agri", asset_type: "stock", sector: "Nông nghiệp", currency: "VND", exchange: "HOSE", lot_size: 100 },
+            { id: "a-fpt", symbol: "FPT", name: "FPT Corp", asset_type: "stock", sector: "Công nghệ", currency: "VND", exchange: "HOSE", lot_size: 100 },
+          ],
+        },
+      });
+    } else if (pathname === "/api/v1/fee-schedules") {
+      await route.fulfill({
+        json: { items: [{ id: "fs-1", exchange_mic: "HOSE", broker_code: "DEMO", buy_fee_rate: "0.0015", sell_fee_rate: "0.0015", min_fee: "0", sell_tax_rate: "0.001", effective_from: "2025-01-01" }] },
+      });
+    } else if (pathname === "/api/v1/portfolios/pf-vn/what-if") {
+      await route.fulfill({
+        json: {
+          as_of: "2026-12-12",
+          trade_date: "2026-12-12",
+          currency: "VND",
+          symbol: "MSA",
+          price_currency: "VND",
+          price_used: "45850",
+          estimated_fee: "68775",
+          estimated_tax: "0",
+          before: { nav: "2403450000", cash: "433200000", asset_weight: "22.9", sector_weight: "22.9", volatility: "21.4" },
+          after: { nav: "2403450000", cash: "387281225", asset_weight: "24.6", sector_weight: "24.6", volatility: "22.1" },
+        },
+      });
+    } else if (pathname === "/api/v1/portfolios/pf-vn/transactions") {
+      await route.fulfill({
+        json: {
+          total: 2,
+          limit: 500,
+          offset: 0,
+          items: [
+            { id: "tx-1", sequence: 1, trade_date: "2026-12-12", type: "buy", symbol: "FPT", quantity: "500", price: "131000", amount: null, fee: "98250", tax: "0", note: null, created_at: "2026-12-12T08:00:00Z", currency: "VND" },
+            { id: "tx-2", sequence: 2, trade_date: "2026-12-10", type: "deposit", symbol: null, quantity: null, price: null, amount: "200000000", fee: "0", tax: "0", note: null, created_at: "2026-12-10T08:00:00Z", currency: "VND" },
+          ],
+        },
+      });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+}
+
+async function setupDanhMuc(page: Page): Promise<void> {
+  await installDanhMucFixtures(page, { mode: "ready" });
+  await page.goto("/#/danh-muc");
+  await expect(page.getByRole("heading", { name: "Danh mục", exact: true })).toBeVisible();
+  await expect(page.getByText("Masan Agri")).toBeVisible();
+}
+
+async function setupDanhMucLoading(page: Page): Promise<void> {
+  await installDanhMucFixtures(page, { mode: "loading" });
+  await page.goto("/#/danh-muc");
+  await expect(page.getByLabel("Đang tải danh mục")).toBeVisible();
+}
+
+async function setupDanhMucEmpty(page: Page): Promise<void> {
+  await installDanhMucFixtures(page, { mode: "empty" });
+  await page.goto("/#/danh-muc");
+  await expect(page.getByRole("heading", { name: "Danh mục chưa có vị thế", exact: true })).toBeVisible();
+}
+
+async function setupDanhMucError(page: Page): Promise<void> {
+  await installDanhMucFixtures(page, { mode: "error" });
+  await page.goto("/#/danh-muc");
+  await expect(page.getByRole("heading", { name: "Không tải được danh mục", exact: true })).toBeVisible();
+}
+
+async function setupGiaoDich(page: Page): Promise<void> {
+  await installDanhMucFixtures(page, { mode: "ready" });
+  await page.goto("/#/giao-dich");
+  await expect(page.getByRole("heading", { name: "Giao dịch", exact: true })).toBeVisible();
+  await expect(page.getByText("12/12/2026")).toBeVisible();
+}
+
+async function setupDrawerAddTx(page: Page): Promise<void> {
+  await setupGiaoDich(page);
+  await page.getByRole("button", { name: "Thêm giao dịch", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Thêm giao dịch" })).toBeVisible();
+}
+
+async function setupDrawerWhatIf(page: Page): Promise<void> {
+  await setupDanhMuc(page);
+  await page.getByRole("button", { name: "Thử trước khi mua", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Thử trước khi mua" })).toBeVisible();
+  await expect(page.getByText("Tỷ trọng mã")).toBeVisible();
+}
+
 export const VIEW_SETUP: Record<string, (page: Page) => Promise<void>> = {
   "bang-lenh": setupBangLenh,
   "dang-nhap": setupDangNhap,
@@ -289,6 +430,13 @@ export const VIEW_SETUP: Record<string, (page: Page) => Promise<void>> = {
   "trang-thai-loading-tong-quan": setupTongQuanLoading,
   "trang-thai-empty-tong-quan": setupTongQuanEmpty,
   "trang-thai-error-tong-quan": setupTongQuanError,
+  "danh-muc": setupDanhMuc,
+  "giao-dich": setupGiaoDich,
+  "ngan-keo-addtx": setupDrawerAddTx,
+  "ngan-keo-whatif": setupDrawerWhatIf,
+  "trang-thai-loading-danh-muc": setupDanhMucLoading,
+  "trang-thai-empty-danh-muc": setupDanhMucEmpty,
+  "trang-thai-error-danh-muc": setupDanhMucError,
 };
 
 test("parity inventory exposes fixed labels and class lists", () => {
@@ -464,6 +612,121 @@ for (const [viewName, setup] of Object.entries(VIEW_SETUP)) {
         await expect(page.locator(`.${className}`).first()).toBeVisible();
       }
       await page.screenshot({ path: testInfo.outputPath("trang-thai-error-tong-quan.png"), fullPage: true });
+      return;
+    }
+
+    if (viewName === "danh-muc") {
+      await expect(page.getByRole("heading", { name: "Danh mục", exact: true })).toBeVisible();
+      for (const button of ["Danh mục VN mẫu 2026", "Danh mục USD", "Thử trước khi mua", "Thêm giao dịch"]) {
+        expect(expected.buttons).toContain(button);
+        await expect(page.getByRole("button", { name: button, exact: true })).toBeVisible();
+      }
+      await expect(page.getByRole("link", { name: "Xem phân tích rủi ro", exact: true })).toBeVisible();
+      for (const className of ["app", "rail", "topbar", "seg", "pill", "banner", "warn", "kpis", "kpi", "tbl", "sym", "badge-ic", "bar"]) {
+        expect(expected.classes).toContain(className);
+        await expect(page.locator(`.${className}`).first()).toBeVisible();
+      }
+      for (const theme of ["dark", "light"] as const) {
+        const toggleLabel = theme === "dark" ? "Đổi sang nền tối" : "Đổi sang nền sáng";
+        if (await page.locator("html").getAttribute("data-theme") !== theme) {
+          await page.getByRole("button", { name: toggleLabel, exact: true }).click();
+        }
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await settleThemeTransition(page, theme === "dark" ? "rgb(9, 12, 17)" : "rgb(244, 246, 249)");
+        await page.screenshot({ path: testInfo.outputPath(`danh-muc-${theme}.png`), fullPage: true });
+      }
+      return;
+    }
+
+    if (viewName === "giao-dich") {
+      await expect(page.getByRole("heading", { name: "Giao dịch", exact: true })).toBeVisible();
+      for (const button of ["Tất cả", "Mua", "Bán", "Tiền", "Cổ tức", "Nhập sao kê", "Thêm giao dịch"]) {
+        expect(expected.buttons).toContain(button);
+        await expect(page.getByRole("button", { name: button, exact: true })).toBeVisible();
+      }
+      await expect(page.getByPlaceholder("Lọc theo mã")).toBeVisible();
+      for (const col of ["Ngày", "Loại", "Mã", "Số lượng", "Giá / Số tiền", "Phí và thuế"]) {
+        expect(expected.columns).toContain(col);
+        await expect(page.getByRole("columnheader", { name: col, exact: true })).toBeVisible();
+      }
+      for (const theme of ["dark", "light"] as const) {
+        const toggleLabel = theme === "dark" ? "Đổi sang nền tối" : "Đổi sang nền sáng";
+        if (await page.locator("html").getAttribute("data-theme") !== theme) {
+          await page.getByRole("button", { name: toggleLabel, exact: true }).click();
+        }
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await settleThemeTransition(page, theme === "dark" ? "rgb(9, 12, 17)" : "rgb(244, 246, 249)");
+        await page.screenshot({ path: testInfo.outputPath(`giao-dich-${theme}.png`), fullPage: true });
+      }
+      return;
+    }
+
+    if (viewName === "ngan-keo-addtx") {
+      await expect(page.getByRole("heading", { name: "Thêm giao dịch", exact: true })).toBeVisible();
+      for (const button of ["Đóng", "Hủy", "Lưu giao dịch"]) {
+        expect(expected.buttons).toContain(button);
+        await expect(page.getByRole("button", { name: button, exact: true })).toBeVisible();
+      }
+      for (const label of ["Loại", "Mã", "Số lượng", "Giá (VND)", "Ngày giao dịch"]) {
+        expect(expected.fields).toContain(label);
+        await expect(page.getByLabel(label, { exact: true })).toBeVisible();
+      }
+      for (const className of ["scrim", "drawer", "open", "drawer-h", "drawer-b", "drawer-f", "field", "hint"]) {
+        expect(expected.classes).toContain(className);
+        await expect(page.locator(`.${className}`).first()).toBeVisible();
+      }
+      for (const theme of ["dark", "light"] as const) {
+        await page.evaluate((nextTheme) => { document.documentElement.dataset.theme = nextTheme; }, theme);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await settleThemeTransition(page, theme === "dark" ? "rgb(9, 12, 17)" : "rgb(244, 246, 249)");
+        await page.screenshot({ path: testInfo.outputPath(`ngan-keo-addtx-${theme}.png`), fullPage: true });
+      }
+      return;
+    }
+
+    if (viewName === "ngan-keo-whatif") {
+      await expect(page.getByRole("heading", { name: "Thử trước khi mua", exact: true })).toBeVisible();
+      for (const button of ["Đóng", "Hủy", "Xem thử lại"]) {
+        expect(expected.buttons).toContain(button);
+        await expect(page.getByRole("button", { name: button, exact: true })).toBeVisible();
+      }
+      await expect(page.getByLabel("Lệnh", { exact: true })).toBeVisible();
+      await expect(page.getByLabel("Số lượng MSA", { exact: true })).toBeVisible();
+      for (const col of ["Chỉ số", "Hiện tại", "Sau lệnh"]) {
+        expect(expected.columns).toContain(col);
+        await expect(page.getByRole("columnheader", { name: col, exact: true })).toBeVisible();
+      }
+      for (const theme of ["dark", "light"] as const) {
+        await page.evaluate((nextTheme) => { document.documentElement.dataset.theme = nextTheme; }, theme);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await settleThemeTransition(page, theme === "dark" ? "rgb(9, 12, 17)" : "rgb(244, 246, 249)");
+        await page.screenshot({ path: testInfo.outputPath(`ngan-keo-whatif-${theme}.png`), fullPage: true });
+      }
+      return;
+    }
+
+    if (viewName === "trang-thai-loading-danh-muc") {
+      await expect(page.getByRole("heading", { name: "Danh mục", exact: true })).toBeVisible();
+      for (const className of ["app", "rail", "topbar", "kpis", "kpi", "sk"]) {
+        expect(expected.classes).toContain(className);
+        await expect(page.locator(`.${className}`).first()).toBeVisible();
+      }
+      return;
+    }
+
+    if (viewName === "trang-thai-empty-danh-muc") {
+      expect(expected.headings).toContain("Danh mục chưa có vị thế");
+      expect(expected.buttons).toContain("Thêm giao dịch");
+      await expect(page.getByRole("heading", { name: "Danh mục chưa có vị thế", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Thêm giao dịch", exact: true }).first()).toBeVisible();
+      return;
+    }
+
+    if (viewName === "trang-thai-error-danh-muc") {
+      expect(expected.headings).toContain("Không tải được danh mục");
+      expect(expected.buttons).toContain("Thử lại");
+      await expect(page.getByRole("heading", { name: "Không tải được danh mục", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Thử lại", exact: true })).toBeVisible();
     }
   });
 }
@@ -671,4 +934,173 @@ test("tong-quan filters economic events by Vietnam date and renders missing spar
   await expect(rows.nth(1)).toContainText("−1,33%");
   await expect(page.locator(".wl-row svg")).toHaveCount(0);
   await expect(page.locator(".wl-row [aria-label='Chưa có dữ liệu biểu đồ']")).toHaveCount(2);
+});
+
+test("giao-dich 409 insufficient_cash keeps drawer, successful save updates portfolio, and stale switch is ignored", async ({ page }) => {
+  let txListA = [
+    { id: "tx-a1", sequence: 1, trade_date: "2026-12-10", type: "buy", symbol: "FPT", quantity: "500", price: "131000", amount: null, fee: "98250", tax: "0", note: null, created_at: "2026-12-10T08:00:00Z", currency: "VND" },
+    { id: "tx-a2", sequence: 2, trade_date: "2026-12-09", type: "sell", symbol: "HPG", quantity: "200", price: "28000", amount: null, fee: "8400", tax: "5600", note: null, created_at: "2026-12-09T08:00:00Z", currency: "VND" },
+  ];
+  let activePf = "pf-a";
+  let releaseDelayedA!: () => void;
+  const delayedA = new Promise<void>((resolve) => { releaseDelayedA = resolve; });
+  let aTxRequested!: () => void;
+  const aTxRequestedPromise = new Promise<void>((resolve) => { aTxRequested = resolve; });
+  const createdRequests: Array<{ pid: string; csrf: string | undefined; idem: string | undefined; qty: string | undefined }> = [];
+
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-37", email: "t37@vidu.vn", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-37", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") await route.fulfill({ json: { google: false } });
+    else if (pathname === "/api/v1/notifications") await route.fulfill({ json: { items: [], unread_count: 0 } });
+    else if (pathname === "/api/v1/instruments") await route.fulfill({ json: { items: [] } });
+    else if (pathname === "/api/v1/portfolios") {
+      await route.fulfill({
+        json: {
+          items: [
+            { id: "pf-a", name: "Danh mục A", description: null, base_currency: "VND", transaction_count: 2, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-12-12T00:00:00Z" },
+            { id: "pf-b", name: "Danh mục B", description: null, base_currency: "VND", transaction_count: 1, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-12-12T00:00:00Z" },
+          ],
+        },
+      });
+    } else if (pathname === "/api/v1/assets") {
+      await route.fulfill({ json: { items: [{ id: "a-fpt", symbol: "FPT", name: "FPT Corp", asset_type: "stock", sector: "Công nghệ", currency: "VND", exchange: "HOSE", lot_size: 100 }] } });
+    } else if (pathname === "/api/v1/fee-schedules") {
+      await route.fulfill({ json: { items: [{ id: "fs-1", exchange_mic: "HOSE", broker_code: "DEMO", buy_fee_rate: "0.0015", sell_fee_rate: "0.0015", min_fee: "0", sell_tax_rate: "0.001", effective_from: "2025-01-01" }] } });
+    } else if (pathname.endsWith("/holdings")) {
+      await route.fulfill({ json: { portfolio_id: "pf", currency: "VND", base_currency: "VND", as_of: "2026-12-12", cash: "50000000", cash_total_base: "50000000", realized_pnl: "0", positions: [] } });
+    } else if (pathname === "/api/v1/portfolios/pf-a/transactions") {
+      if (req.method() === "POST") {
+        const body = req.postDataJSON() as { quantity?: string };
+        createdRequests.push({
+          pid: "pf-a",
+          csrf: req.headers()["x-csrf-token"],
+          idem: req.headers()["idempotency-key"],
+          qty: body.quantity,
+        });
+        if (Number(body.quantity) >= 1000) {
+          await route.fulfill({ status: 409, json: { error: { code: "insufficient_cash", message: "Không đủ tiền mặt cho lệnh này." } } });
+        } else {
+          const added = { id: "tx-a-new", sequence: 3, trade_date: "2026-12-12", type: "buy", symbol: "FPT", quantity: String(body.quantity), price: "100000", amount: null, fee: "15000", tax: "0", note: null, created_at: "2026-12-12T09:00:00Z", currency: "VND" };
+          txListA = [added, ...txListA];
+          await route.fulfill({ status: 201, json: added });
+        }
+      } else {
+        if (activePf !== "pf-a") {
+          aTxRequested();
+          await delayedA;
+        }
+        await route.fulfill({ json: { total: txListA.length, limit: 500, offset: 0, items: txListA } });
+      }
+    } else if (pathname === "/api/v1/portfolios/pf-b/transactions") {
+      await route.fulfill({
+        json: {
+          total: 1,
+          limit: 500,
+          offset: 0,
+          items: [{ id: "tx-b1", sequence: 1, trade_date: "2026-12-11", type: "buy", symbol: "BONLY", quantity: "100", price: "50000", amount: null, fee: "0", tax: "0", note: null, created_at: "2026-12-11T08:00:00Z", currency: "VND" }],
+        },
+      });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+
+  await page.goto("/#/giao-dich");
+  await expect(page.getByText("FPT")).toBeVisible();
+  await expect(page.getByText("HPG")).toBeVisible();
+
+  // Lọc theo loại và mã
+  await page.getByRole("button", { name: "Bán", exact: true }).click();
+  await expect(page.getByText("HPG")).toBeVisible();
+  await expect(page.getByText("FPT")).toHaveCount(0);
+  await page.getByRole("button", { name: "Tất cả", exact: true }).click();
+  await page.getByPlaceholder("Lọc theo mã").fill("FPT");
+  await expect(page.getByText("FPT")).toBeVisible();
+  await expect(page.getByText("HPG")).toHaveCount(0);
+  await page.getByPlaceholder("Lọc theo mã").fill("");
+
+  // Mua vượt tiền -> 409 insufficient_cash giữ ngăn kéo và dữ liệu
+  await page.getByRole("button", { name: "Thêm giao dịch", exact: true }).click();
+  const drawer = page.getByRole("dialog", { name: "Thêm giao dịch" });
+  await drawer.locator("#f3").fill("1000");
+  await drawer.locator("#f4").fill("100.000");
+  await drawer.getByRole("button", { name: "Lưu giao dịch", exact: true }).click();
+  await expect(drawer.getByRole("alert")).toContainText("Không đủ tiền mặt cho lệnh này.");
+  await expect(drawer).toBeVisible();
+  await expect(drawer.locator("#f3")).toHaveValue("1000");
+
+  // Sửa số lượng hợp lệ rồi lưu -> cập nhật sổ đúng danh mục
+  await drawer.locator("#f3").fill("100");
+  await drawer.getByRole("button", { name: "Lưu giao dịch", exact: true }).click();
+  await expect(drawer).toBeHidden();
+  await expect(page.getByText("12/12/2026")).toBeVisible();
+  expect(createdRequests[1]?.csrf).toBe("csrf-37");
+  expect(createdRequests[1]?.idem).toBeTruthy();
+
+  // Đổi danh mục trong khi request pf-a còn chờ -> phản hồi cũ bị bỏ qua
+  activePf = "pf-b";
+  await page.getByLabel("Chọn danh mục").selectOption("pf-b");
+  await expect(page.getByText("BONLY")).toBeVisible();
+  await page.getByLabel("Chọn danh mục").selectOption("pf-a");
+  await aTxRequestedPromise;
+  await page.getByLabel("Chọn danh mục").selectOption("pf-b");
+  await expect(page.getByText("BONLY")).toBeVisible();
+  releaseDelayedA();
+  await page.waitForTimeout(100);
+  await expect(page.getByText("BONLY")).toBeVisible();
+  await expect(page.getByText("FPT")).toHaveCount(0);
+});
+
+test("what-if previews USD asset in VND portfolio without calling createTransaction", async ({ page }) => {
+  let txPostCount = 0;
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-wi", email: "wi@vidu.vn", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-wi", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") await route.fulfill({ json: { google: false } });
+    else if (pathname === "/api/v1/notifications") await route.fulfill({ json: { items: [], unread_count: 0 } });
+    else if (pathname === "/api/v1/instruments") await route.fulfill({ json: { items: [] } });
+    else if (pathname === "/api/v1/portfolios") {
+      await route.fulfill({ json: { items: [{ id: "pf-vnd", name: "Danh mục VND", description: null, base_currency: "VND", transaction_count: 1, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-12-12T00:00:00Z" }] } });
+    } else if (pathname === "/api/v1/portfolios/pf-vnd/holdings") {
+      await route.fulfill({ json: { portfolio_id: "pf-vnd", currency: "VND", base_currency: "VND", as_of: "2026-12-12", cash: "433200000", cash_total_base: "433200000", realized_pnl: "0", positions: [{ symbol: "AAPL", exchange: "XNAS", currency: "USD", quantity: "10", average_cost: "150", cost_basis: "38100000", realized_pnl: "0", market_value_base: "40000000", unrealized_price_gain_base: "1900000", unrealized_fx_gain_base: "0" }] } });
+    } else if (pathname === "/api/v1/portfolios/pf-vnd/valuation") {
+      await route.fulfill({ json: { portfolio_id: "pf-vnd", base_currency: "VND", as_of: "2026-12-12", data_status: "ok", nav: "473200000", cash: "433200000" } });
+    } else if (pathname === "/api/v1/assets") {
+      await route.fulfill({ json: { items: [{ id: "a-aapl", symbol: "AAPL", name: "Apple Inc", asset_type: "stock", sector: "Công nghệ", currency: "USD", exchange: "XNAS", lot_size: 1 }] } });
+    } else if (pathname === "/api/v1/portfolios/pf-vnd/what-if") {
+      await route.fulfill({
+        json: {
+          as_of: "2026-12-12",
+          trade_date: "2026-12-12",
+          currency: "VND",
+          symbol: "AAPL",
+          price_currency: "USD",
+          price_used: "150",
+          estimated_fee: "15",
+          estimated_tax: "0",
+          before: { nav: "473200000", cash: "433200000", asset_weight: "8.45", sector_weight: "8.45", volatility: "14.2" },
+          after: { nav: "473200000", cash: "395100000", asset_weight: "16.50", sector_weight: "16.50", volatility: "15.1" },
+        },
+      });
+    } else if (pathname.endsWith("/transactions") && req.method() === "POST") {
+      txPostCount += 1;
+      await route.fulfill({ status: 500 });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+
+  await page.goto("/#/danh-muc");
+  await page.getByRole("button", { name: "Thử trước khi mua", exact: true }).click();
+  const drawer = page.getByRole("dialog", { name: "Thử trước khi mua" });
+  await expect(drawer).toContainText("15 USD");
+  await expect(drawer).toContainText("433.200.000 VND");
+  await expect(drawer).toContainText("395.100.000 VND");
+  await expect(drawer).toContainText("16,5%");
+  expect(txPostCount).toBe(0);
 });
