@@ -36,3 +36,19 @@
   border-radius: 50%;
   background: var(--acc);
 }
+
+[data-density="roomy"] .card-h {
+  padding: 18px 20px 0;
+}
+
+[data-density="roomy"] .card-b {
+  padding: 18px 20px 20px;
+}
+
+[data-density="roomy"] .tbl th {
+  padding: 12px 16px;
+}
+
+[data-density="roomy"] .tbl td {
+  padding: 14px 16px;
+}

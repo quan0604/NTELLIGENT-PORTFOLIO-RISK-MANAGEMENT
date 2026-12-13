@@ -13,8 +13,23 @@ function V3Application() {
 }
 
 export function mountV3(container: HTMLElement): Root {
-  if (!document.documentElement.hasAttribute("data-theme")) {
-    document.documentElement.setAttribute("data-theme", "dark");
+  try {
+    const savedTheme = localStorage.getItem("v3-theme");
+    if (savedTheme === "light" || savedTheme === "dark") {
+      document.documentElement.setAttribute("data-theme", savedTheme);
+    } else if (!document.documentElement.hasAttribute("data-theme")) {
+      document.documentElement.setAttribute("data-theme", "dark");
+    }
+    const savedDensity = localStorage.getItem("v3-density");
+    if (savedDensity === "roomy") {
+      document.documentElement.setAttribute("data-density", "roomy");
+    } else {
+      document.documentElement.removeAttribute("data-density");
+    }
+  } catch {
+    if (!document.documentElement.hasAttribute("data-theme")) {
+      document.documentElement.setAttribute("data-theme", "dark");
+    }
   }
   const root = createRoot(container);
   root.render(

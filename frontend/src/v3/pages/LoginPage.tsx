@@ -1,0 +1,325 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { apiRequest, ApiError, messageWithRequestId } from "../../api/client";
+import { loginUser, registerUser } from "../../api/resources";
+import type { AuthSession } from "../../api/types";
+import { GoogleMark, Icon } from "../design/icons";
+import { drawAuthChart } from "./authChart";
+
+type Mode = "login" | "register";
+
+export const FORGOT_PASSWORD_NOTICE = "Liên hệ quản trị viên để đặt lại mật khẩu.";
+
+const GUEST_TICKER_SYMBOLS = ["BTCUSDT", "ETHUSDT", "XAUUSD", "EURUSD", "SPX"] as const;
+
+export interface LoginValidationError {
+  message: string;
+  focusField: "email" | "password";
+}
+
+export function validateLoginForm(email: string, password: string): LoginValidationError | null {
+  const trimmedEmail = email.trim();
+  if (!trimmedEmail || !password) {
+    return {
+      message: "Nhập email và mật khẩu để đăng nhập.",
+      focusField: trimmedEmail ? "password" : "email",
+    };
+  }
+  return null;
+}
+
+export interface LoginPageProps {
+  onSignedIn: (session: AuthSession) => void;
+  notice?: string | null;
+  onClearNotice?: () => void;
+  initialGoogleEnabled?: boolean;
+}
+
+export function LoginPage({
+  onSignedIn,
+  notice = null,
+  onClearNotice,
+  initialGoogleEnabled = false,
+}: LoginPageProps) {
+  const [googleEnabled, setGoogleEnabled] = useState(initialGoogleEnabled);
+  const [mode, setMode] = useState<Mode>("login");
+  const [email, setEmail] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const confirmationRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    apiRequest<{ google?: boolean }>("/auth/providers", { signal: controller.signal })
+      .then((providers) => {
+        if (!controller.signal.aborted) setGoogleEnabled(providers.google === true);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setGoogleEnabled(false);
+      });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    return drawAuthChart(canvas);
+  }, []);
+
+  const switchMode = (nextMode: Mode) => {
+    setMode(nextMode);
+    setPassword("");
+    setConfirmation("");
+    setErrorMessage(null);
+    setInfoMessage(null);
+    onClearNotice?.();
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submitting) return;
+
+    setErrorMessage(null);
+    setInfoMessage(null);
+    onClearNotice?.();
+
+    if (mode === "login") {
+      const validation = validateLoginForm(email, password);
+      if (validation) {
+        setErrorMessage(validation.message);
+        (validation.focusField === "email" ? emailRef.current : passwordRef.current)?.focus();
+        return;
+      }
+    } else {
+      const trimmedEmail = email.trim();
+      if (!trimmedEmail) {
+        setErrorMessage("Nhập email để đăng ký.");
+        emailRef.current?.focus();
+        return;
+      }
+      if (!password || password.length < 10) {
+        setErrorMessage("Mật khẩu cần tối thiểu 10 ký tự.");
+        passwordRef.current?.focus();
+        return;
+      }
+      if (confirmation !== password) {
+        setErrorMessage("Mật khẩu nhập lại chưa khớp.");
+        confirmationRef.current?.focus();
+        return;
+      }
+    }
+
+    setSubmitting(true);
+    try {
+      if (mode === "register") {
+        await registerUser({
+          email: email.trim(),
+          password,
+          ...(displayName.trim() ? { display_name: displayName.trim() } : {}),
+        });
+        setMode("login");
+        setPassword("");
+        setConfirmation("");
+        setInfoMessage("Tạo tài khoản thành công. Đăng nhập để tiếp tục.");
+      } else {
+        const session = await loginUser({ email: email.trim(), password });
+        setPassword("");
+        onSignedIn(session);
+      }
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "too_many_attempts") {
+        const seconds = error.retryAfterSeconds;
+        setErrorMessage(
+          seconds
+            ? `Đăng nhập sai quá nhiều lần. Thử lại sau ${Math.ceil(seconds / 60)} phút.`
+            : error.message,
+        );
+      } else if (error instanceof ApiError && error.code === "email_already_registered") {
+        setErrorMessage("Email này đã được đăng ký. Hãy đăng nhập hoặc dùng email khác.");
+      } else {
+        setErrorMessage(messageWithRequestId(error, "Chưa thể hoàn tất. Vui lòng thử lại."));
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const feedbackText = errorMessage ?? notice;
+
+  return (
+    <div className="auth-wrap">
+      <section className="auth-art" aria-label="Giới thiệu">
+        <div style={{ display: "flex", alignItems: "center", gap: 10, position: "relative", zIndex: 1 }}>
+          <div className="logo" style={{ margin: 0 }}>IP</div>
+          <b style={{ fontSize: 16 }}>IPRM</b>
+        </div>
+        <h2 style={{ fontSize: 40, lineHeight: 1.1, margin: "72px 0 12px", maxWidth: 520, position: "relative", zIndex: 1, letterSpacing: "-0.02em" }}>
+          Theo dõi giá, danh mục và rủi ro trên một màn hình
+        </h2>
+        <p className="tx2" style={{ maxWidth: 460, margin: 0, position: "relative", zIndex: 1 }}>
+          Nến vàng và crypto cập nhật trực tiếp, cảnh báo giá gửi về email, phân tích rủi ro cho danh mục của bạn.
+        </p>
+        <canvas ref={canvasRef} id="authChart" aria-hidden="true" />
+        <div className="ticker">
+          {GUEST_TICKER_SYMBOLS.map((symbol) => (
+            <span key={symbol}>
+              <b>{symbol}</b>
+            </span>
+          ))}
+        </div>
+      </section>
+
+      <section className="auth-form">
+        <form className="auth-card" id="loginForm" noValidate onSubmit={handleSubmit}>
+          <div>
+            <h1 style={{ fontSize: 24, margin: "0 0 4px" }}>{mode === "login" ? "Đăng nhập" : "Đăng ký"}</h1>
+            <p className="mut" style={{ margin: 0 }}>
+              {mode === "login"
+                ? "Chào mừng trở lại. Dữ liệu của bạn được giữ nguyên từ v2."
+                : "Tạo tài khoản mới để theo dõi danh mục và cảnh báo giá."}
+            </p>
+          </div>
+
+          {googleEnabled && mode === "login" ? (
+            <>
+              <button
+                type="button"
+                className="gbtn"
+                id="gLogin"
+                onClick={() => window.location.assign("/api/v1/auth/google/start")}
+              >
+                <GoogleMark />
+                Tiếp tục với Google
+              </button>
+              <div className="or">hoặc dùng email</div>
+            </>
+          ) : null}
+
+          <div className="field">
+            <label htmlFor="em">Email</label>
+            <input
+              ref={emailRef}
+              className="input"
+              id="em"
+              type="email"
+              autoComplete="email"
+              placeholder="ban@vidu.vn"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+          </div>
+
+          {mode === "register" ? (
+            <div className="field">
+              <label htmlFor="dn">Tên hiển thị (tùy chọn)</label>
+              <input
+                className="input"
+                id="dn"
+                type="text"
+                autoComplete="name"
+                placeholder="Lan Anh"
+                value={displayName}
+                onChange={(event) => setDisplayName(event.target.value)}
+              />
+            </div>
+          ) : null}
+
+          <div className="field">
+            <div style={{ display: "flex" }}>
+              <label htmlFor="pw">Mật khẩu</label>
+              {mode === "login" ? (
+                <a
+                  href="#"
+                  className="hint"
+                  style={{ marginLeft: "auto", color: "var(--acc)" }}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    setErrorMessage(null);
+                    setInfoMessage(FORGOT_PASSWORD_NOTICE);
+                  }}
+                >
+                  Quên mật khẩu
+                </a>
+              ) : null}
+            </div>
+            <input
+              ref={passwordRef}
+              className="input"
+              id="pw"
+              type="password"
+              autoComplete={mode === "login" ? "current-password" : "new-password"}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+            {mode === "login" ? (
+              <div id="loginErr" aria-live="polite">
+                {feedbackText ? (
+                  <p className="err-text" style={{ margin: "6px 0 0" }}>
+                    <Icon name="alert" size={14} /> {feedbackText}
+                  </p>
+                ) : infoMessage ? (
+                  <p className="hint" style={{ margin: "6px 0 0", color: "var(--acc)" }}>
+                    {infoMessage}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+
+          {mode === "register" ? (
+            <div className="field">
+              <label htmlFor="pw2">Nhập lại mật khẩu</label>
+              <input
+                ref={confirmationRef}
+                className="input"
+                id="pw2"
+                type="password"
+                autoComplete="new-password"
+                value={confirmation}
+                onChange={(event) => setConfirmation(event.target.value)}
+              />
+              <div id="loginErr" aria-live="polite">
+                {feedbackText ? (
+                  <p className="err-text" style={{ margin: "6px 0 0" }}>
+                    <Icon name="alert" size={14} /> {feedbackText}
+                  </p>
+                ) : infoMessage ? (
+                  <p className="hint" style={{ margin: "6px 0 0", color: "var(--acc)" }}>
+                    {infoMessage}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
+          <button className="btn primary" type="submit" disabled={submitting} style={{ height: 42, justifyContent: "center" }}>
+            {submitting
+              ? (mode === "login" ? "Đang đăng nhập..." : "Đang đăng ký...")
+              : (mode === "login" ? "Đăng nhập" : "Đăng ký")}
+          </button>
+
+          <p className="mut" style={{ margin: 0, fontSize: 13, textAlign: "center" }}>
+            {mode === "login" ? "Chưa có tài khoản? " : "Đã có tài khoản? "}
+            <a
+              href="#"
+              style={{ color: "var(--acc)" }}
+              onClick={(event) => {
+                event.preventDefault();
+                switchMode(mode === "login" ? "register" : "login");
+              }}
+            >
+              {mode === "login" ? "Đăng ký" : "Đăng nhập"}
+            </a>
+          </p>
+        </form>
+      </section>
+    </div>
+  );
+}

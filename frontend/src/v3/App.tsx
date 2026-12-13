@@ -3,7 +3,8 @@ import { apiRequest } from "../api/client";
 import { getCurrentSession, getPortfolios } from "../api/resources";
 import type { AuthSession, Portfolio } from "../api/types";
 import { listInstruments, setFlag, type InstrumentRow } from "../api/workspace";
-import { LoginPage } from "../v2/pages/LoginPage";
+import { LoginPage } from "./pages/LoginPage";
+import { ProfilePage, type DensityMode, type ThemeMode } from "./pages/ProfilePage";
 import { SessionProvider, useSession } from "../v2/session";
 import { pickBadge, type QuoteEvent, type StreamStatus, type ViewedQuote } from "../v2/workspace/live-model";
 import { useLiveStream } from "../v2/workspace/useLiveStream";
@@ -24,7 +25,19 @@ const ROUTE_ICONS: Partial<Record<RouteId, IconName>> = {
 function V3Workspace() {
   const session = useSession();
   const [route, setRoute] = useState(() => parseRoute(window.location.hash));
-  const [theme, setTheme] = useState<"dark" | "light">(() => document.documentElement.dataset.theme === "light" ? "light" : "dark");
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    try {
+      const saved = localStorage.getItem("v3-theme");
+      if (saved === "light" || saved === "dark") return saved;
+    } catch { /* storage may be disabled */ }
+    return document.documentElement.dataset.theme === "light" ? "light" : "dark";
+  });
+  const [density, setDensity] = useState<DensityMode>(() => {
+    try {
+      if (localStorage.getItem("v3-density") === "roomy") return "roomy";
+    } catch { /* storage may be disabled */ }
+    return document.documentElement.dataset.density === "roomy" ? "roomy" : "compact";
+  });
   const [instruments, setInstruments] = useState<InstrumentRow[]>([]);
   const [portfolios, setPortfolios] = useState<Portfolio[]>([]);
   const [displayName, setDisplayName] = useState("");
@@ -48,6 +61,12 @@ function V3Workspace() {
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem("v3-theme", theme); } catch { /* storage may be disabled */ }
   }, [theme]);
+
+  useEffect(() => {
+    if (density === "roomy") document.documentElement.dataset.density = "roomy";
+    else delete document.documentElement.dataset.density;
+    try { localStorage.setItem("v3-density", density); } catch { /* storage may be disabled */ }
+  }, [density]);
 
   useEffect(() => {
     if (session.status === "signed-out" && route.id !== "dang-nhap") navigate("dang-nhap");
@@ -156,9 +175,27 @@ function V3Workspace() {
   }
 
   const routeIcon = ROUTE_ICONS[route.id] ?? "file";
-  const pageBody = instrumentsError
-    ? <ErrorBlock title="Không tải được danh mục mã" requestId={undefined} onRetry={() => window.location.reload()} />
-    : <div className="card"><div className="state"><div className="ic"><Icon name={routeIcon} size={24} /></div><h3>Khung ứng dụng đã sẵn sàng</h3><p>Nội dung màn hình này sẽ được triển khai trong task giao diện tương ứng.</p></div></div>;
+  const pageBody = route.id === "ho-so"
+    ? (
+      <ProfilePage
+        userId={session.userId}
+        csrfToken={session.csrfToken}
+        role={session.role}
+        theme={theme}
+        density={density}
+        onThemeChange={setTheme}
+        onDensityChange={setDensity}
+        onSignOut={async () => {
+          await session.signOut();
+          navigate("dang-nhap");
+        }}
+        onNavigate={(id) => navigate(id)}
+        onToast={addToast}
+      />
+    )
+    : instrumentsError
+      ? <ErrorBlock title="Không tải được danh mục mã" requestId={undefined} onRetry={() => window.location.reload()} />
+      : <div className="card"><div className="state"><div className="ic"><Icon name={routeIcon} size={24} /></div><h3>Khung ứng dụng đã sẵn sàng</h3><p>Nội dung màn hình này sẽ được triển khai trong task giao diện tương ứng.</p></div></div>;
 
   return <div className="app">
     <Rail route={route.id} role={session.role} theme={theme} onNavigate={(id) => navigate(id)} onThemeToggle={() => setTheme((current) => current === "dark" ? "light" : "dark")} />

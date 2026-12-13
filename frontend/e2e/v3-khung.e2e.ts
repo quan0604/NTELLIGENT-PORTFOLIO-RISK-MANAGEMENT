@@ -201,7 +201,7 @@ function instrumentFixture(id: number, symbol: string, name: string, flagged = f
 
 async function switchAccount(page: Page, account: AccountFixture): Promise<void> {
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("iprm:session-expired")));
-  await expect(page.getByRole("heading", { name: "Chào mừng trở lại" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Đăng nhập", exact: true })).toBeVisible();
   await page.getByLabel("Email").fill(account.email);
   await page.getByLabel("Mật khẩu").fill("fixture-password");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
