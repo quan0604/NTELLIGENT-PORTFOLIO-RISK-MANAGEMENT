@@ -61,6 +61,8 @@ class User(Base):
     last_login_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
     assistant_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     assistant_enabled_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
+    notify_email: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
+    notify_in_app: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
     created_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
     updated_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
 

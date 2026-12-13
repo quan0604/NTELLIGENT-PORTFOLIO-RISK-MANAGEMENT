@@ -26,7 +26,7 @@ from tests.test_migration_0006_v1_data_pg import (  # noqa: F401 - schema_engine
 
 pytestmark = pytest.mark.postgres
 
-HEAD = "0018_chart_drawings"
+HEAD = "0019_user_prefs"
 CURRENT = "is_legacy_placeholder"
 
 

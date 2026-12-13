@@ -255,10 +255,18 @@ def evaluate_price(
         user_id, target, direction = current
         if not crossed(prev, price, target, direction):
             continue
+        notify_email, notify_in_app = db.execute(
+            select(User.notify_email, User.notify_in_app).where(User.id == user_id)
+        ).one()
         won = db.execute(
             update(PriceAlert)
             .where(PriceAlert.id == alert_id, PriceAlert.status == "active")
-            .values(status="triggered", triggered_at=now, triggered_price=price, email_status="pending")
+            .values(
+                status="triggered",
+                triggered_at=now,
+                triggered_price=price,
+                email_status="pending" if notify_email else "skipped",
+            )
             .returning(PriceAlert.id)
             .execution_options(synchronize_session=False)
         ).first()
@@ -267,14 +275,15 @@ def evaluate_price(
         if symbol is None:
             symbol = _symbol(db, instrument_id)
         title, body = _notice(symbol, target, price, source)
-        db.add(
-            Notification(
-                user_id=user_id,
-                kind="alert",
-                title=title,
-                body=body,
-                link=f"#/bieu-do?s={symbol}",
+        if notify_in_app:
+            db.add(
+                Notification(
+                    user_id=user_id,
+                    kind="alert",
+                    title=title,
+                    body=body,
+                    link=f"#/bieu-do?s={symbol}",
+                )
             )
-        )
         fired.append(alert_id)
     return fired

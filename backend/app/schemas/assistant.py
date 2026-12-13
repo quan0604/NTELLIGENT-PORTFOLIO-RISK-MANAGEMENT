@@ -52,9 +52,13 @@ class AiUsageOut(BaseModel):
 class AssistantSettingsOut(BaseModel):
     assistant_enabled: bool
     assistant_enabled_at: datetime | None
+    notify_email: bool
+    notify_in_app: bool
 
 
 class AssistantSettingsUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    assistant_enabled: StrictBool
+    assistant_enabled: StrictBool = Field(default=None)  # type: ignore[assignment]
+    notify_email: StrictBool = Field(default=None)  # type: ignore[assignment]
+    notify_in_app: StrictBool = Field(default=None)  # type: ignore[assignment]

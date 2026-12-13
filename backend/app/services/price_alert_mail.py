@@ -98,7 +98,7 @@ def send_pending(db: Session, *, now: datetime, settings: Settings, send: SendFn
         return 0
 
     rows = db.execute(
-        select(PriceAlert, User.email, Instrument.symbol, Instrument.source_symbol)
+        select(PriceAlert, User.email, User.notify_email, Instrument.symbol, Instrument.source_symbol)
         .join(User, User.id == PriceAlert.user_id)
         .join(Instrument, Instrument.id == PriceAlert.instrument_id)
         .where(PriceAlert.status == "triggered", PriceAlert.email_status == "pending")
@@ -110,8 +110,11 @@ def send_pending(db: Session, *, now: datetime, settings: Settings, send: SendFn
     username = settings.smtp_user or None
     password = settings.smtp_password.get_secret_value() or None
     processed = 0
-    for alert, recipient, symbol, source_symbol in rows:
+    for alert, recipient, notify_email, symbol, source_symbol in rows:
         processed += 1
+        if not notify_email:
+            alert.email_status = "skipped"
+            continue
         if not settings.smtp_url:
             alert.email_status = "skipped"
             continue

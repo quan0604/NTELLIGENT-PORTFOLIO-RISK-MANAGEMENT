@@ -395,7 +395,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AuthSession'
+                $ref: '#/components/schemas/AuthMe'
               example:
                 user:
                   id: 6b1f0d0e-3b52-4c1c-9d10-2f0f6f2a7a01
@@ -404,6 +404,8 @@ paths:
                   role: user
                 csrf_token: Zq3x1v0c9r8y7t6u5i4o3p2a1s0d9f8g
                 session_expires_at: '2026-10-22T09:00:00Z'
+                session_created_at: '2026-10-22T08:00:00Z'
+                google_linked: false
         '401':
           $ref: '#/components/responses/Unauthenticated'
   /api/v1/profile/risk:
@@ -5080,7 +5082,7 @@ paths:
       tags:
       - profile
       operationId: getAssistantSettings
-      summary: Đọc tùy chọn trợ lý AI của tài khoản hiện tại
+      summary: Đọc tùy chọn thông báo và trợ lý AI của tài khoản hiện tại
       x-status: implemented
       x-task: T23
       x-v2: true
@@ -5088,7 +5090,7 @@ paths:
       - cookieAuth: []
       responses:
         '200':
-          description: Tùy chọn trợ lý đã lưu. Mặc định tắt và thời điểm bật là null.
+          description: Tùy chọn thông báo mặc định bật; trợ lý mặc định tắt và thời điểm bật là null.
           content:
             application/json:
               schema:
@@ -5103,7 +5105,7 @@ paths:
       tags:
       - profile
       operationId: updateAssistantSettings
-      summary: Bật/tắt trợ lý AI trong hồ sơ
+      summary: Cập nhật tùy chọn thông báo và trợ lý AI trong hồ sơ
       x-status: implemented
       x-task: T23
       x-v2: true
@@ -5118,6 +5120,8 @@ paths:
               $ref: '#/components/schemas/AssistantSettingsUpdate'
             example: &id024
               assistant_enabled: true
+              notify_email: false
+              notify_in_app: true
       responses:
         '200':
           description: Đã cập nhật tùy chọn.
@@ -6731,6 +6735,21 @@ components:
           type: string
           format: date-time
           description: Hạn tuyệt đối của phiên.
+    AuthMe:
+      allOf:
+      - $ref: '#/components/schemas/AuthSession'
+      - type: object
+        required:
+        - session_created_at
+        - google_linked
+        properties:
+          session_created_at:
+            type: string
+            format: date-time
+            description: Thời điểm tạo bản ghi phiên hiện tại.
+          google_linked:
+            type: boolean
+            description: Tài khoản đã liên kết danh tính Google hay chưa.
     RiskProfileFields:
       type: object
       required:
@@ -10915,6 +10934,8 @@ components:
       required:
       - assistant_enabled
       - assistant_enabled_at
+      - notify_email
+      - notify_in_app
       additionalProperties: true
       properties:
         assistant_enabled:
@@ -10925,16 +10946,26 @@ components:
           - string
           - 'null'
           format: date-time
+        notify_email:
+          type: boolean
+          default: true
+        notify_in_app:
+          type: boolean
+          default: true
       example:
         assistant_enabled: false
         assistant_enabled_at: null
+        notify_email: true
+        notify_in_app: true
     AssistantSettingsUpdate:
       type: object
-      required:
-      - assistant_enabled
       additionalProperties: false
       properties:
         assistant_enabled:
+          type: boolean
+        notify_email:
+          type: boolean
+        notify_in_app:
           type: boolean
       example: *id024
     VNDMoney:

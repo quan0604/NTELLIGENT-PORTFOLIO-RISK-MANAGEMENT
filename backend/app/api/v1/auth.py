@@ -23,7 +23,7 @@ from app.core.config import Settings, get_settings
 from app.core.request_id import request_id_of
 from app.core.security import csrf_token_for
 from app.db.session import get_db
-from app.schemas.auth import AuthSessionOut, LoginRequest, RegisterRequest, RegisterResponse, UserOut
+from app.schemas.auth import AuthMeOut, AuthSessionOut, LoginRequest, RegisterRequest, RegisterResponse, UserOut
 from app.services import auth as auth_service
 from app.services.auth import public_user_fields
 
@@ -100,12 +100,14 @@ def logout_user(
     return response
 
 
-@router.get("/me", response_model=AuthSessionOut)
-def get_current_user(auth: CurrentAuth) -> AuthSessionOut:
-    return AuthSessionOut(
+@router.get("/me", response_model=AuthMeOut)
+def get_current_user(auth: CurrentAuth) -> AuthMeOut:
+    return AuthMeOut(
         user=UserOut(**public_user_fields(auth.user)),
         csrf_token=auth.csrf_token,
         session_expires_at=auth.session.expires_at,
+        session_created_at=auth.session.created_at,
+        google_linked=auth.user.google_sub is not None,
     )
 
 

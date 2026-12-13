@@ -87,3 +87,8 @@ class AuthSessionOut(BaseModel):
     user: UserOut
     csrf_token: str
     session_expires_at: Rfc3339
+
+
+class AuthMeOut(AuthSessionOut):
+    session_created_at: Rfc3339
+    google_linked: bool

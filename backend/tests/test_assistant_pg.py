@@ -110,7 +110,12 @@ def test_profile_patch_requires_auth_and_csrf_and_sets_timestamp(
     assert on.json()["assistant_enabled"] is True
     assert on.json()["assistant_enabled_at"] is not None
     off = _enable(client, token, False)
-    assert off.json() == {"assistant_enabled": False, "assistant_enabled_at": None}
+    assert off.json() == {
+        "assistant_enabled": False,
+        "assistant_enabled_at": None,
+        "notify_email": True,
+        "notify_in_app": True,
+    }
 
 
 def test_profile_get_reads_saved_settings_for_current_account(
@@ -119,7 +124,12 @@ def test_profile_get_reads_saved_settings_for_current_account(
     client_a, token_a = owner
     client_b = new_client()
     register_and_login(client_b, "assistant-profile-b@example.com", PASSWORD_A)
-    default = {"assistant_enabled": False, "assistant_enabled_at": None}
+    default = {
+        "assistant_enabled": False,
+        "assistant_enabled_at": None,
+        "notify_email": True,
+        "notify_in_app": True,
+    }
 
     assert new_client().get(PROFILE).status_code == 401
     for client in (client_a, client_b):

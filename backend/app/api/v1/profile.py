@@ -83,17 +83,29 @@ def put_risk_profile(
 )
 def get_profile(auth: CurrentAuth) -> AssistantSettingsOut:
     return AssistantSettingsOut(
-        assistant_enabled=auth.user.assistant_enabled, assistant_enabled_at=auth.user.assistant_enabled_at
+        assistant_enabled=auth.user.assistant_enabled,
+        assistant_enabled_at=auth.user.assistant_enabled_at,
+        notify_email=auth.user.notify_email,
+        notify_in_app=auth.user.notify_in_app,
     )
 
 
 @router.patch("", response_model=AssistantSettingsOut, operation_id="updateAssistantSettings")
 def patch_profile(body: AssistantSettingsUpdate, auth: CsrfAuth, db: DbSession, now: Now) -> AssistantSettingsOut:
-    """Bật hoặc tắt trợ lý AI. Bật ghi thời điểm bật; tắt xóa thời điểm (V2B4 · E9, CA-02)."""
+    """Cập nhật từng tùy chọn hồ sơ có mặt trong yêu cầu; cờ trợ lý giữ tương thích E9."""
     user = auth.user
-    user.assistant_enabled = body.assistant_enabled
-    user.assistant_enabled_at = now if body.assistant_enabled else None
+    fields = body.model_fields_set
+    if "assistant_enabled" in fields:
+        user.assistant_enabled = body.assistant_enabled
+        user.assistant_enabled_at = now if body.assistant_enabled else None
+    if "notify_email" in fields:
+        user.notify_email = body.notify_email
+    if "notify_in_app" in fields:
+        user.notify_in_app = body.notify_in_app
     db.commit()
     return AssistantSettingsOut(
-        assistant_enabled=user.assistant_enabled, assistant_enabled_at=user.assistant_enabled_at
+        assistant_enabled=user.assistant_enabled,
+        assistant_enabled_at=user.assistant_enabled_at,
+        notify_email=user.notify_email,
+        notify_in_app=user.notify_in_app,
     )
