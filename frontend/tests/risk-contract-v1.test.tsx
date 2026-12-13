@@ -36,7 +36,7 @@ describe("T13 · ví dụ getRisk từ OpenAPI (giao diện v1)", () => {
     expect(html).toContain(data.period.start);
     expect(html).toContain(data.period.end);
 
-    Object.values(data.metrics).forEach((metric, index) => {
+    [data.metrics.volatility, data.metrics.sharpe, data.metrics.max_drawdown].forEach((metric, index) => {
       expect(cards[index]).toContain(metricNames[index]);
       expect(cards[index]).toContain(`data-status="${metric.status}"`);
       expect(cards[index]).toContain(`<strong>${formatExpected(metric.value, metric.unit)}</strong>`);

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { apiRequest } from "../api/client";
+import { ApiError, apiRequest } from "../api/client";
 import { getCurrentSession, getPortfolios } from "../api/resources";
 import type { AuthSession, Portfolio } from "../api/types";
 import { listInstruments, setFlag, type InstrumentRow } from "../api/workspace";
 import { LoginPage } from "./pages/LoginPage";
+import { OverviewPage } from "./pages/OverviewPage";
 import { ProfilePage, type DensityMode, type ThemeMode } from "./pages/ProfilePage";
 import { SessionProvider, useSession } from "../v2/session";
 import { pickBadge, type QuoteEvent, type StreamStatus, type ViewedQuote } from "../v2/workspace/live-model";
@@ -40,6 +41,10 @@ function V3Workspace() {
   });
   const [instruments, setInstruments] = useState<InstrumentRow[]>([]);
   const [portfolios, setPortfolios] = useState<Portfolio[]>([]);
+  const [portfoliosLoading, setPortfoliosLoading] = useState(true);
+  const [portfoliosError, setPortfoliosError] = useState<{ message: string; requestId?: string | null } | null>(null);
+  const [portfoliosRetryTick, setPortfoliosRetryTick] = useState(0);
+  const [selectedPortfolioId, setSelectedPortfolioId] = useState<string | null>(null);
   const [displayName, setDisplayName] = useState("");
   const [unread, setUnread] = useState(0);
   const [streamStatus, setStreamStatus] = useState<StreamStatus | null>(null);
@@ -80,13 +85,38 @@ function V3Workspace() {
     listInstruments({}, controller.signal).then((rows) => {
       if (!controller.signal.aborted) { setInstruments(rows); setInstrumentsError(false); }
     }).catch(() => { if (!controller.signal.aborted) setInstrumentsError(true); });
-    getPortfolios(controller.signal).then((response) => { if (!controller.signal.aborted) setPortfolios(response.items); }).catch(() => {});
     apiRequest<{ items?: unknown[]; unread_count?: number }>("/notifications", { signal: controller.signal })
       .then((response) => { if (!controller.signal.aborted) setUnread(Math.max(0, response.unread_count ?? 0)); })
       .catch(() => { if (!controller.signal.aborted) setUnread(0); });
     getCurrentSession(controller.signal).then((current) => { if (!controller.signal.aborted) setDisplayName(current.user.display_name); }).catch(() => {});
     return () => controller.abort();
   }, [session.status, session.userId]);
+
+  useEffect(() => {
+    if (session.status !== "signed-in") return;
+    const controller = new AbortController();
+    setPortfoliosLoading(true);
+    setPortfoliosError(null);
+    getPortfolios(controller.signal).then(
+      (response) => {
+        if (controller.signal.aborted) return;
+        setPortfolios(response.items);
+        setSelectedPortfolioId((prev) =>
+          prev && response.items.some((item) => item.id === prev) ? prev : (response.items[0]?.id ?? null),
+        );
+        setPortfoliosLoading(false);
+      },
+      (err: unknown) => {
+        if (controller.signal.aborted) return;
+        setPortfoliosError({
+          message: err instanceof Error ? err.message : "Không tải được tổng quan",
+          requestId: err instanceof ApiError ? err.requestId : null,
+        });
+        setPortfoliosLoading(false);
+      },
+    );
+    return () => controller.abort();
+  }, [session.status, session.userId, portfoliosRetryTick]);
 
   useEffect(() => () => {
     for (const timer of toastTimers.current.values()) window.clearTimeout(timer);
@@ -107,13 +137,30 @@ function V3Workspace() {
     const symbol = route.params.get("s");
     return symbol ? instruments.find((item) => item.symbol.toLocaleUpperCase("en-US") === symbol.toLocaleUpperCase("en-US") || String(item.id) === symbol) ?? null : null;
   }, [instruments, route.params]);
-  const watchIds = useMemo(() => instruments.filter((item) => item.flagged).slice(0, 50).map((item) => String(item.id)), [instruments]);
+  const watchIds = useMemo(() => {
+    const flaggedIds = instruments.filter((item) => item.flagged).slice(0, 50).map((item) => String(item.id));
+    if (flaggedIds.length > 0) return flaggedIds;
+    return instruments.slice(0, 50).map((item) => String(item.id));
+  }, [instruments]);
   const onStreamStatus = useCallback((status: StreamStatus) => setStreamStatus(status), []);
   const onQuote = useCallback((quote: QuoteEvent) => {
     if (quote.id === selectedInstrument?.id) setViewedQuote({ state: quote.state, source: quote.source, at: Date.now() });
+    setInstruments((items) =>
+      items.map((item) =>
+        item.id === quote.id
+          ? { ...item, last: quote.price, day_change_pct: quote.day_change_pct ?? item.day_change_pct }
+          : item,
+      ),
+    );
   }, [selectedInstrument?.id]);
+  const streamTarget =
+    route.id === "bieu-do" && selectedInstrument
+      ? { id: String(selectedInstrument.id), interval: "1m" as const }
+      : route.id === "tong-quan" && instruments.length > 0
+        ? { id: String(instruments[0].id), interval: "1m" as const }
+        : null;
   const connection = useLiveStream(
-    route.id === "bieu-do" && selectedInstrument ? { id: String(selectedInstrument.id), interval: "1m" } : null,
+    streamTarget,
     watchIds,
     { onStatus: onStreamStatus, onQuote, onBar: () => {}, onReopened: () => {} },
   );
@@ -165,8 +212,13 @@ function V3Workspace() {
     }
   }, [session.csrfToken, addToast]);
 
+  const effectivePortfolioId = route.params.get("p") ?? selectedPortfolioId ?? portfolios[0]?.id ?? null;
   const crumb = selectedInstrument?.symbol
-    ?? (route.id === "danh-muc" ? portfolios.find((portfolio) => portfolio.id === route.params.get("p"))?.name : undefined);
+    ?? (route.id === "danh-muc"
+      ? portfolios.find((portfolio) => portfolio.id === route.params.get("p"))?.name
+      : route.id === "tong-quan"
+        ? portfolios.find((portfolio) => portfolio.id === effectivePortfolioId)?.name
+        : undefined);
 
   if (session.status === "checking") return <main className="app"><div className="main"><div className="page scroll"><Loading /></div></div></main>;
   if (session.status === "error") return <main className="app"><div className="main"><div className="page scroll"><ErrorBlock title="Không kiểm tra được phiên đăng nhập" onRetry={session.retry} /></div></div></main>;
@@ -175,27 +227,49 @@ function V3Workspace() {
   }
 
   const routeIcon = ROUTE_ICONS[route.id] ?? "file";
-  const pageBody = route.id === "ho-so"
+  const pageBody = route.id === "tong-quan"
     ? (
-      <ProfilePage
-        userId={session.userId}
-        csrfToken={session.csrfToken}
-        role={session.role}
-        theme={theme}
-        density={density}
-        onThemeChange={setTheme}
-        onDensityChange={setDensity}
-        onSignOut={async () => {
-          await session.signOut();
-          navigate("dang-nhap");
+      <OverviewPage
+        portfolios={portfolios}
+        portfoliosLoading={portfoliosLoading}
+        portfoliosError={portfoliosError}
+        selectedPortfolioId={effectivePortfolioId}
+        onSelectPortfolio={(id) => {
+          setSelectedPortfolioId(id);
+          navigate("tong-quan", { p: id });
         }}
-        onNavigate={(id) => navigate(id)}
+        onRetryPortfolios={() => setPortfoliosRetryTick((tick) => tick + 1)}
+        onPortfolioCreated={(created) => {
+          setPortfolios((items) => [...items, created]);
+          setSelectedPortfolioId(created.id);
+        }}
+        csrfToken={session.csrfToken}
+        instruments={instruments}
+        onNavigate={(id, params) => navigate(id, params)}
         onToast={addToast}
       />
     )
-    : instrumentsError
-      ? <ErrorBlock title="Không tải được danh mục mã" requestId={undefined} onRetry={() => window.location.reload()} />
-      : <div className="card"><div className="state"><div className="ic"><Icon name={routeIcon} size={24} /></div><h3>Khung ứng dụng đã sẵn sàng</h3><p>Nội dung màn hình này sẽ được triển khai trong task giao diện tương ứng.</p></div></div>;
+    : route.id === "ho-so"
+      ? (
+        <ProfilePage
+          userId={session.userId}
+          csrfToken={session.csrfToken}
+          role={session.role}
+          theme={theme}
+          density={density}
+          onThemeChange={setTheme}
+          onDensityChange={setDensity}
+          onSignOut={async () => {
+            await session.signOut();
+            navigate("dang-nhap");
+          }}
+          onNavigate={(id) => navigate(id)}
+          onToast={addToast}
+        />
+      )
+      : instrumentsError
+        ? <ErrorBlock title="Không tải được danh mục mã" requestId={undefined} onRetry={() => window.location.reload()} />
+        : <div className="card"><div className="state"><div className="ic"><Icon name={routeIcon} size={24} /></div><h3>Khung ứng dụng đã sẵn sàng</h3><p>Nội dung màn hình này sẽ được triển khai trong task giao diện tương ứng.</p></div></div>;
 
   return <div className="app">
     <Rail route={route.id} role={session.role} theme={theme} onNavigate={(id) => navigate(id)} onThemeToggle={() => setTheme((current) => current === "dark" ? "light" : "dark")} />

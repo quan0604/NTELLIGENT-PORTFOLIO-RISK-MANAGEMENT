@@ -87,10 +87,195 @@ async function setupHoSo(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { name: "Hồ sơ và cài đặt", exact: true })).toBeVisible();
 }
 
+async function settleThemeTransition(page: Page, expectedBg: string): Promise<void> {
+  await expect
+    .poll(
+      () => page.evaluate(() => getComputedStyle(document.body).backgroundColor),
+      { timeout: 2_000 },
+    )
+    .toBe(expectedBg);
+}
+
+async function setupTongQuan(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const eqSeries = Array.from({ length: 40 }, (_, i) => ({
+    date: `2026-10-${String((i % 28) + 1).padStart(2, "0")}`,
+    nav: String(2_000_000_000 + i * 10_000_000 + (i % 5) * 15_000_000),
+    net_cash_flow: "0",
+    daily_return: i === 39 ? "0.0214" : "0.0040",
+  }));
+  await page.route("**/api/v1/**", async (route) => {
+    const url = new URL(route.request().url());
+    const { pathname } = url;
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-parity", email: "lan@example.test", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-parity", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") await route.fulfill({ json: { google: false } });
+    else if (pathname === "/api/v1/instruments") {
+      await route.fulfill({
+        json: {
+          items: [
+            { id: 7, symbol: "USDJPY", name: "Đô la Mỹ / Yên Nhật", kind: "forex", source: "simulated", quote_currency: "JPY", price_decimals: 2, sort_order: 1, asset_id: null, is_live: false, last: "151.37", day_change_pct: "1.66", flagged: true },
+            { id: 10, symbol: "NDX", name: "Nasdaq 100", kind: "index", source: "simulated", quote_currency: "USD", price_decimals: 1, sort_order: 2, asset_id: null, is_live: false, last: "20432.2", day_change_pct: "1.39", flagged: false },
+            { id: 4, symbol: "XRPUSDT", name: "XRP / Tether", kind: "crypto", source: "binance_spot", quote_currency: "USDT", price_decimals: 4, sort_order: 3, asset_id: null, is_live: true, last: "0.7759", day_change_pct: "1.37", flagged: false },
+            { id: 1, symbol: "BTCUSDT", name: "Bitcoin / Tether", kind: "crypto", source: "binance_spot", quote_currency: "USDT", price_decimals: 2, sort_order: 4, asset_id: null, is_live: true, last: "47305.72", day_change_pct: "-1.33", flagged: true },
+            { id: 11, symbol: "NVDA", name: "NVIDIA Corporation", kind: "stock", source: "simulated", quote_currency: "USD", price_decimals: 2, sort_order: 5, asset_id: null, is_live: false, last: "128.32", day_change_pct: "1.31", flagged: false },
+          ],
+        },
+      });
+    } else if (pathname === "/api/v1/notifications") await route.fulfill({ json: { items: [], unread_count: 1 } });
+    else if (pathname === "/api/v1/portfolios") {
+      await route.fulfill({
+        json: {
+          items: [{ id: "pf-1", name: "Danh mục VN mẫu 2026", description: null, base_currency: "VND", transaction_count: 12, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-12-12T00:00:00Z" }],
+        },
+      });
+    } else if (pathname === "/api/v1/portfolios/pf-1/valuation") {
+      await route.fulfill({
+        json: { portfolio_id: "pf-1", base_currency: "VND", as_of: "2026-12-12", data_status: "ok", nav: "2400000000", unrealized_pnl: "89500000" },
+      });
+    } else if (pathname === "/api/v1/portfolios/pf-1/performance") {
+      await route.fulfill({
+        json: {
+          portfolio_id: "pf-1",
+          as_of: "2026-12-12",
+          period: { type: url.searchParams.get("period") ?? "YTD", start: "2026-01-02", end: "2026-12-12" },
+          data_status: "ok",
+          twr: { value: "18.42", status: "ok" },
+          series: eqSeries,
+        },
+      });
+    } else if (pathname === "/api/v1/portfolios/pf-1/holdings") {
+      await route.fulfill({
+        json: {
+          portfolio_id: "pf-1",
+          currency: "VND",
+          base_currency: "VND",
+          as_of: "2026-12-12",
+          cash: "432000000",
+          realized_pnl: "0",
+          positions: [{ symbol: "FPT", quantity: "10000", average_cost: "188000", cost_basis: "1880000000", realized_pnl: "0" }],
+        },
+      });
+    } else if (pathname === "/api/v1/portfolios/pf-1/allocation") {
+      await route.fulfill({
+        json: {
+          portfolio_id: "pf-1",
+          as_of: "2026-12-12",
+          data_status: "ok",
+          nav: "2400000000",
+          items: [
+            { key: "Nông nghiệp", label: "Nông nghiệp", value: "549600000", weight: { value: "22.90" } },
+            { key: "Công nghệ", label: "Công nghệ", value: "393600000", weight: { value: "16.40" } },
+            { key: "Ngân hàng", label: "Ngân hàng", value: "343200000", weight: { value: "14.30" } },
+            { key: "Thép", label: "Thép", value: "417600000", weight: { value: "17.40" } },
+            { key: "Bán lẻ", label: "Bán lẻ", value: "261600000", weight: { value: "10.90" } },
+          ],
+          cash: { value: "434400000", weight: { value: "18.10" } },
+        },
+      });
+    } else if (pathname === "/api/v1/portfolios/pf-1/risk") {
+      await route.fulfill({
+        json: {
+          portfolio_id: "pf-1",
+          as_of: "2026-12-12",
+          data_status: "ok",
+          benchmark_code: "VNINDEX",
+          metrics: { var_95_1d: { value: "0.018600", status: "ok" }, beta_benchmark: { value: "1.12", status: "ok" } },
+        },
+      });
+    } else if (pathname === "/api/v1/portfolios/pf-1/benchmark") {
+      await route.fulfill({ json: { benchmark: "VNINDEX", twr_benchmark: "0.1130" } });
+    } else if (pathname === "/api/v1/economic-events") {
+      await route.fulfill({
+        json: {
+          items: [
+            { id: "e1", release_at: "2026-12-12T01:30:00Z", country: "US", title: "CPI Mỹ (tháng 11, so với cùng kỳ)", importance: 3, unit: "%", previous: "3,1%", forecast: "3,0%", actual: "2,9%", released: true, surprise: "below", is_simulated: true },
+            { id: "e2", release_at: "2026-12-12T02:45:00Z", country: "VN", title: "PMI sản xuất Việt Nam", importance: 2, unit: "", previous: "50,4", forecast: "50,8", actual: "51,2", released: true, surprise: "above", is_simulated: true },
+            { id: "e3", release_at: "2026-12-12T07:00:00Z", country: "US", title: "Quyết định lãi suất FOMC", importance: 3, unit: "%", previous: "4,50%", forecast: "4,25%", actual: null, released: false, surprise: null, is_simulated: true },
+            { id: "e4", release_at: "2026-12-12T08:30:00Z", country: "EU", title: "Phát biểu của Chủ tịch ECB", importance: 2, unit: "", previous: null, forecast: null, actual: null, released: false, surprise: null, is_simulated: true },
+          ],
+        },
+      });
+    } else if (pathname === "/api/v1/price-alerts/log") {
+      await route.fulfill({
+        json: {
+          items: [
+            { id: 1, instrument_id: 2, symbol: "ETHUSDT", source: "binance_spot", direction: "cross_up", status: "triggered", target_price: "1450.00", created_at: "2026-12-12T02:58:00Z", triggered_at: "2026-12-12T02:58:00Z", triggered_price: "1450.00", email_status: "sent" },
+            { id: 2, instrument_id: 6, symbol: "EURUSD", source: "simulated", direction: "cross_up", status: "triggered", target_price: "1.0850", created_at: "2026-12-11T15:14:00Z", triggered_at: "2026-12-11T15:14:00Z", triggered_price: "1.0850", email_status: "sent" },
+            { id: 3, instrument_id: 11, symbol: "TSLA", source: "simulated", direction: "cross_up", status: "triggered", target_price: "350.00", created_at: "2026-12-11T14:31:00Z", triggered_at: "2026-12-11T14:31:00Z", triggered_price: "350.00", email_status: "failed" },
+          ],
+        },
+      });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+  await page.goto("/#/tong-quan");
+  await expect(page.getByRole("heading", { name: "Giá trị tài sản", exact: true })).toBeVisible();
+}
+
+async function setupTongQuanLoading(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route("**/api/v1/**", async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-parity", email: "lan@example.test", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-parity", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") await route.fulfill({ json: { google: false } });
+    else if (pathname === "/api/v1/notifications") await route.fulfill({ json: { items: [], unread_count: 1 } });
+    else if (pathname === "/api/v1/portfolios") {
+      await new Promise(() => {});
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+  await page.goto("/#/tong-quan");
+  await expect(page.getByLabel("Đang tải tổng quan")).toBeVisible();
+}
+
+async function setupTongQuanEmpty(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route("**/api/v1/**", async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-parity", email: "lan@example.test", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-parity", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") await route.fulfill({ json: { google: false } });
+    else if (pathname === "/api/v1/notifications") await route.fulfill({ json: { items: [], unread_count: 1 } });
+    else if (pathname === "/api/v1/portfolios") await route.fulfill({ json: { items: [] } });
+    else await route.fulfill({ json: { items: [] } });
+  });
+  await page.goto("/#/tong-quan");
+  await expect(page.getByRole("heading", { name: "Chưa có danh mục nào", exact: true })).toBeVisible();
+}
+
+async function setupTongQuanError(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route("**/api/v1/**", async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-parity", email: "lan@example.test", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-parity", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") await route.fulfill({ json: { google: false } });
+    else if (pathname === "/api/v1/notifications") await route.fulfill({ json: { items: [], unread_count: 1 } });
+    else if (pathname === "/api/v1/portfolios") {
+      await route.fulfill({
+        status: 500,
+        json: { error: { code: "internal_error", message: "Lỗi máy chủ", request_id: "7f3a9c2e" } },
+      });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+  await page.goto("/#/tong-quan");
+  await expect(page.getByRole("heading", { name: "Không tải được tổng quan", exact: true })).toBeVisible();
+}
+
 export const VIEW_SETUP: Record<string, (page: Page) => Promise<void>> = {
   "bang-lenh": setupBangLenh,
   "dang-nhap": setupDangNhap,
   "ho-so": setupHoSo,
+  "tong-quan": setupTongQuan,
+  "trang-thai-loading-tong-quan": setupTongQuanLoading,
+  "trang-thai-empty-tong-quan": setupTongQuanEmpty,
+  "trang-thai-error-tong-quan": setupTongQuanError,
 };
 
 test("parity inventory exposes fixed labels and class lists", () => {
@@ -177,6 +362,7 @@ for (const [viewName, setup] of Object.entries(VIEW_SETUP)) {
       for (const theme of ["dark", "light"] as const) {
         await page.evaluate((nextTheme) => { document.documentElement.dataset.theme = nextTheme; }, theme);
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await settleThemeTransition(page, theme === "dark" ? "rgb(9, 12, 17)" : "rgb(244, 246, 249)");
         await page.screenshot({ path: testInfo.outputPath(`dang-nhap-${theme}.png`), fullPage: true });
       }
       return;
@@ -201,8 +387,70 @@ for (const [viewName, setup] of Object.entries(VIEW_SETUP)) {
       for (const theme of ["dark", "light"] as const) {
         await page.getByRole("button", { name: theme === "dark" ? "Tối" : "Sáng", exact: true }).click();
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await settleThemeTransition(page, theme === "dark" ? "rgb(9, 12, 17)" : "rgb(244, 246, 249)");
         await page.screenshot({ path: testInfo.outputPath(`ho-so-${theme}.png`), fullPage: true });
       }
+      return;
+    }
+
+    if (viewName === "tong-quan") {
+      for (const heading of ["Tổng quan", "Giá trị tài sản", "Phân bổ", "Biến động mạnh trong watchlist", "Lịch kinh tế hôm nay", "Cảnh báo gần đây"]) {
+        expect(expected.headings).toContain(heading);
+        await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+      }
+      for (const button of ["1T", "3T", "6T", "YTD", "1N", "Xem tất cả"]) {
+        expect(expected.buttons).toContain(button);
+        await expect(page.getByRole("button", { name: button, exact: true })).toBeVisible();
+      }
+      for (const className of ["app", "rail", "topbar", "kpis", "kpi", "lbl", "val", "sub", "grid2", "grid3", "seg", "pill", "wl-row", "ev", "imp", "vals", "al-row", "chip", "warn", "up", "dn"]) {
+        expect(expected.classes).toContain(className);
+        await expect(page.locator(`.${className}`).first()).toBeVisible();
+      }
+      for (const theme of ["dark", "light"] as const) {
+        const toggleLabel = theme === "dark" ? "Đổi sang nền tối" : "Đổi sang nền sáng";
+        if (await page.locator("html").getAttribute("data-theme") !== theme) {
+          await page.getByRole("button", { name: toggleLabel, exact: true }).click();
+        }
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await settleThemeTransition(page, theme === "dark" ? "rgb(9, 12, 17)" : "rgb(244, 246, 249)");
+        await page.screenshot({ path: testInfo.outputPath(`tong-quan-${theme}.png`), fullPage: true });
+      }
+      return;
+    }
+
+    if (viewName === "trang-thai-loading-tong-quan") {
+      await expect(page.getByRole("heading", { name: "Tổng quan", exact: true })).toBeVisible();
+      for (const className of ["app", "rail", "topbar", "kpis", "kpi", "grid2", "card", "sk"]) {
+        expect(expected.classes).toContain(className);
+        await expect(page.locator(`.${className}`).first()).toBeVisible();
+      }
+      await page.screenshot({ path: testInfo.outputPath("trang-thai-loading-tong-quan.png"), fullPage: true });
+      return;
+    }
+
+    if (viewName === "trang-thai-empty-tong-quan") {
+      expect(expected.headings).toContain("Chưa có danh mục nào");
+      expect(expected.buttons).toContain("Tạo danh mục");
+      await expect(page.getByRole("heading", { name: "Chưa có danh mục nào", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Tạo danh mục", exact: true })).toBeVisible();
+      for (const className of ["app", "rail", "topbar", "card", "state", "ic", "btn", "primary"]) {
+        expect(expected.classes).toContain(className);
+        await expect(page.locator(`.${className}`).first()).toBeVisible();
+      }
+      await page.screenshot({ path: testInfo.outputPath("trang-thai-empty-tong-quan.png"), fullPage: true });
+      return;
+    }
+
+    if (viewName === "trang-thai-error-tong-quan") {
+      expect(expected.headings).toContain("Không tải được tổng quan");
+      expect(expected.buttons).toContain("Thử lại");
+      await expect(page.getByRole("heading", { name: "Không tải được tổng quan", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Thử lại", exact: true })).toBeVisible();
+      for (const className of ["app", "rail", "topbar", "card", "state", "error", "ic", "btn", "rid"]) {
+        expect(expected.classes).toContain(className);
+        await expect(page.locator(`.${className}`).first()).toBeVisible();
+      }
+      await page.screenshot({ path: testInfo.outputPath("trang-thai-error-tong-quan.png"), fullPage: true });
     }
   });
 }
@@ -211,4 +459,116 @@ test("dang-nhap toggles Google button by provider availability", async ({ page }
   await setupDangNhap(page, false);
   await expect(page.getByRole("button", { name: "Tiếp tục với Google", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Đăng nhập", exact: true })).toBeVisible();
+});
+
+test("tong-quan displays VaR, switches periods, isolates portfolio switches, and retries on error", async ({ page }) => {
+  let failPortfolios = true;
+  let activePf = "pf-a";
+  let releaseDelayedAValuation!: () => void;
+  const delayedAValuation = new Promise<void>((resolve) => { releaseDelayedAValuation = resolve; });
+  let aValuationRequested!: () => void;
+  const aValuationRequestedPromise = new Promise<void>((resolve) => { aValuationRequested = resolve; });
+  const requestedPeriods: string[] = [];
+
+  await page.route("**/api/v1/**", async (route) => {
+    const url = new URL(route.request().url());
+    const { pathname } = url;
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-ov", email: "ov@vidu.vn", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-ov", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") {
+      await route.fulfill({ json: { google: false } });
+    } else if (pathname === "/api/v1/notifications") {
+      await route.fulfill({ json: { items: [], unread_count: 0 } });
+    } else if (pathname === "/api/v1/instruments") {
+      await route.fulfill({ json: { items: [] } });
+    } else if (pathname === "/api/v1/portfolios") {
+      if (failPortfolios) {
+        await route.fulfill({ status: 503, json: { error: { code: "unavailable", message: "Thử lại", request_id: "req-ov-1" } } });
+      } else {
+        await route.fulfill({
+          json: {
+            items: [
+              { id: "pf-a", name: "Danh mục A", description: null, base_currency: "VND", transaction_count: 2, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-12-12T00:00:00Z" },
+              { id: "pf-b", name: "Danh mục B", description: null, base_currency: "VND", transaction_count: 2, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-12-12T00:00:00Z" },
+            ],
+          },
+        });
+      }
+    } else if (pathname === "/api/v1/portfolios/pf-a/valuation") {
+      if (activePf === "pf-a") {
+        await route.fulfill({ json: { portfolio_id: "pf-a", base_currency: "VND", as_of: "2026-12-12", data_status: "ok", nav: "2400000000", unrealized_pnl: "89500000" } });
+      } else {
+        aValuationRequested();
+        await delayedAValuation;
+        await route.fulfill({ json: { portfolio_id: "pf-a", base_currency: "VND", as_of: "2026-12-12", data_status: "ok", nav: "9990000000", unrealized_pnl: "999000000" } });
+      }
+    } else if (pathname === "/api/v1/portfolios/pf-b/valuation") {
+      await route.fulfill({ json: { portfolio_id: "pf-b", base_currency: "VND", as_of: "2026-12-12", data_status: "ok", nav: "1200000000", unrealized_pnl: "12000000" } });
+    } else if (pathname.endsWith("/performance")) {
+      const p = url.searchParams.get("period") ?? "YTD";
+      requestedPeriods.push(p);
+      await route.fulfill({
+        json: {
+          portfolio_id: pathname.includes("pf-a") ? "pf-a" : "pf-b",
+          as_of: "2026-12-12",
+          period: { type: p, start: "2026-01-02", end: "2026-12-12" },
+          data_status: "ok",
+          twr: { value: pathname.includes("pf-a") ? "18.42" : "5.10", status: "ok" },
+          series: [
+            { date: "2026-12-10", nav: "1000000000", net_cash_flow: "0", daily_return: "0.01" },
+            { date: "2026-12-11", nav: "1100000000", net_cash_flow: "0", daily_return: "0.01" },
+          ],
+        },
+      });
+    } else if (pathname.endsWith("/holdings")) {
+      await route.fulfill({ json: { portfolio_id: "pf", currency: "VND", base_currency: "VND", as_of: "2026-12-12", cash: "200000000", realized_pnl: "0", positions: [] } });
+    } else if (pathname.endsWith("/allocation")) {
+      await route.fulfill({ json: { portfolio_id: "pf", as_of: "2026-12-12", data_status: "ok", nav: "2400000000", items: [], cash: { value: "200000000", weight: { value: "100.00" } } } });
+    } else if (pathname.endsWith("/risk")) {
+      await route.fulfill({
+        json: {
+          portfolio_id: "pf",
+          as_of: "2026-12-12",
+          data_status: "ok",
+          benchmark_code: "VNINDEX",
+          metrics: { var_95_1d: { value: pathname.includes("pf-a") ? "0.018600" : "0.005000", status: "ok" }, beta_benchmark: { value: "1.00", status: "ok" } },
+        },
+      });
+    } else if (pathname.endsWith("/benchmark")) {
+      await route.fulfill({ json: { benchmark: "VNINDEX", twr_benchmark: "0.1130" } });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+
+  await page.goto("/#/tong-quan");
+  await expect(page.getByRole("heading", { name: "Không tải được tổng quan", exact: true })).toBeVisible();
+
+  // Thử lại sau lỗi
+  failPortfolios = false;
+  await page.getByRole("button", { name: "Thử lại", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Giá trị tài sản", exact: true })).toBeVisible();
+  await expect(page.locator(".kpis")).toContainText("44,6 tr");
+  await expect(page.locator(".kpis")).toContainText("Trung bình");
+
+  // Đổi kỳ
+  await page.getByRole("button", { name: "1T", exact: true }).click();
+  await expect.poll(() => requestedPeriods.includes("1M")).toBe(true);
+
+  // Đổi danh mục và kiểm phản hồi đến muộn không đè danh mục B
+  activePf = "pf-b";
+  await page.getByLabel("Chọn danh mục").selectOption("pf-b");
+  await expect(page.locator(".kpis")).toContainText("1,20 tỷ");
+  await expect(page.locator(".kpis")).toContainText("Thấp");
+
+  // Trigger stale pf-a fetch? Select pf-a then immediately pf-b
+  activePf = "pf-b";
+  await page.getByLabel("Chọn danh mục").selectOption("pf-a");
+  await aValuationRequestedPromise;
+  await page.getByLabel("Chọn danh mục").selectOption("pf-b");
+  await expect(page.locator(".kpis")).toContainText("1,20 tỷ");
+  releaseDelayedAValuation();
+  await page.waitForTimeout(100);
+  await expect(page.locator(".kpis")).toContainText("1,20 tỷ");
+  await expect(page.locator(".kpis")).not.toContainText("9,99 tỷ");
 });
