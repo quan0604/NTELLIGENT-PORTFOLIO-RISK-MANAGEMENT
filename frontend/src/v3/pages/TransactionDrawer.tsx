@@ -10,6 +10,7 @@ import {
   formatIsoToDdMmYyyy,
   orderPreview,
   parseDdMmYyyyToIso,
+  parseQuantityInput,
   parseViInputNumber,
 } from "./portfolio-model";
 
@@ -107,7 +108,8 @@ export function TransactionDrawer({
     return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
   }, [kind, activeSchedule]);
 
-  const parsedQty = parseViInputNumber(qtyText) ?? 0;
+  const qtyResult = useMemo(() => parseQuantityInput(qtyText), [qtyText]);
+  const parsedQty = "value" in qtyResult ? qtyResult.value : 0;
   const parsedPrice = parseViInputNumber(priceText) ?? 0;
 
   const preview = useMemo(() => {
@@ -163,8 +165,8 @@ export function TransactionDrawer({
         setError("Nhập mã chứng khoán.");
         return;
       }
-      if (!Number.isFinite(parsedQty) || parsedQty <= 0) {
-        setError("Số lượng phải lớn hơn 0.");
+      if ("error" in qtyResult) {
+        setError(qtyResult.error);
         return;
       }
       if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
@@ -177,7 +179,7 @@ export function TransactionDrawer({
           type: kind,
           trade_date: isoDate,
           asset_id: matchedAsset.id,
-          quantity: String(parsedQty),
+          quantity: qtyResult.text,
           price: String(parsedPrice),
           currency: matchedAsset.currency,
           fee: feeString,
@@ -187,7 +189,7 @@ export function TransactionDrawer({
           type: kind,
           trade_date: isoDate,
           symbol: trimmedSymbol,
-          quantity: String(parsedQty),
+          quantity: qtyResult.text,
           price: String(parsedPrice),
           fee: feeString,
         };

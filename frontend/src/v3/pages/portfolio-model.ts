@@ -6,19 +6,21 @@ export type SortDir = 1 | -1;
 
 export interface PositionRow {
   s: string;
+  exchange?: string;
+  quoteCurrency: Currency;
   name: string;
   sector: string;
   color: string;
   q: number;
   cost: number;
-  px: number;
-  val: number;
-  pnl: number;
-  pp: number;
-  w: number;
+  px: number | null;
+  val: number | null;
+  pnl: number | null;
+  pp: number | null;
+  w: number | null;
 }
 
-export function sortPositions<T extends { s: string } & Record<SortKey, string | number>>(
+export function sortPositions<T extends { s: string } & Record<SortKey, string | number | null>>(
   rows: readonly T[],
   key: SortKey,
   dir: SortDir,
@@ -27,18 +29,23 @@ export function sortPositions<T extends { s: string } & Record<SortKey, string |
     if (key === "s") {
       return a.s.localeCompare(b.s, "vi-VN") * dir;
     }
-    const diff = (Number(a[key]) - Number(b[key])) * dir;
+    const av = a[key];
+    const bv = b[key];
+    if (av === null && bv === null) return a.s.localeCompare(b.s, "vi-VN");
+    if (av === null) return 1;
+    if (bv === null) return -1;
+    const diff = (Number(av) - Number(bv)) * dir;
     return diff !== 0 ? diff : a.s.localeCompare(b.s, "vi-VN");
   });
 }
 
-export function concentration<T extends { s: string; w: number }>(
+export function concentration<T extends { s: string; w: number | null }>(
   rows: readonly T[],
   limit: number,
 ): T | null {
   let top: T | null = null;
   for (const row of rows) {
-    if (row.w > limit && (top === null || row.w > top.w)) {
+    if (row.w !== null && row.w > limit && (top === null || (top.w !== null && row.w > top.w))) {
       top = row;
     }
   }
@@ -133,6 +140,33 @@ export function parseDdMmYyyyToIso(raw: string): string | null {
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
+const MAX_QTY_INTEGER_DIGITS = 12;
+const MAX_QTY_DECIMALS = 6;
+
+export function parseQuantityInput(raw: string): { value: number; text: string } | { error: string } {
+  const text = raw.trim();
+  if (!text) return { error: "Nhập số lượng." };
+  if ((text.includes(".") && text.includes(",")) || /[^0-9.,]/.test(text)) {
+    return { error: "Số lượng không đúng định dạng." };
+  }
+  const normalized = text.replace(",", ".");
+  const match = /^(\d+)(?:\.(\d+))?$/.exec(normalized);
+  if (!match) return { error: "Số lượng không đúng định dạng." };
+  const intPart = match[1] ?? "";
+  const fracPart = match[2] ?? "";
+  if (intPart.length > MAX_QTY_INTEGER_DIGITS) {
+    return { error: `Số lượng tối đa ${MAX_QTY_INTEGER_DIGITS} chữ số phần nguyên.` };
+  }
+  if (fracPart.length > MAX_QTY_DECIMALS) {
+    return { error: `Số lượng tối đa ${MAX_QTY_DECIMALS} chữ số thập phân.` };
+  }
+  const value = Number(normalized);
+  if (!Number.isFinite(value) || value <= 0) {
+    return { error: "Số lượng phải lớn hơn 0." };
+  }
+  return { value, text: normalized };
+}
+
 export function parseViInputNumber(raw: string): number | null {
   const text = raw.trim();
   if (!text) return null;
@@ -142,6 +176,17 @@ export function parseViInputNumber(raw: string): number | null {
     : text.replace(",", ".");
   const value = Number(normalized);
   return Number.isFinite(value) ? value : null;
+}
+
+export function formatPositionQty(q: number): string {
+  return Number.isInteger(q)
+    ? nf(q, 0)
+    : new Intl.NumberFormat("vi-VN", { maximumFractionDigits: MAX_QTY_DECIMALS }).format(q);
+}
+
+export function formatPositionPrice(value: number, quoteCurrency: Currency, baseCurrency: Currency): string {
+  if (quoteCurrency === "USD") return `$${nf(value, 2)}`;
+  return quoteCurrency !== baseCurrency ? `${nf(value, 0)} ${quoteCurrency}` : nf(value, 0);
 }
 
 export function formatPortfolioMoney(value: number, currency: Currency): string {

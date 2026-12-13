@@ -6,7 +6,7 @@ import type { Asset } from "../../api/types";
 import { whatIfPriceLine, whatIfRows } from "../../v2/market/what-if-model";
 import { Icon } from "../design/icons";
 import { Drawer } from "../shell/Drawer";
-import { parseViInputNumber } from "./portfolio-model";
+import { parseQuantityInput } from "./portfolio-model";
 
 export interface WhatIfDrawerProps {
   open: boolean;
@@ -26,7 +26,7 @@ export function WhatIfDrawer({
   const [assets, setAssets] = useState<Asset[]>([]);
   const [selectedSymbol, setSelectedSymbol] = useState(defaultSymbol ?? "");
   const [side, setSide] = useState<"buy" | "sell">("buy");
-  const [qtyText, setQtyText] = useState("1.000");
+  const [qtyText, setQtyText] = useState("1000");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<WhatIfResult | null>(null);
@@ -82,9 +82,9 @@ export function WhatIfDrawer({
 
   const runPreview = useCallback(async () => {
     if (!portfolioId || !csrfToken || !activeAsset?.id) return;
-    const qty = parseViInputNumber(qtyText);
-    if (qty === null || qty <= 0) {
-      setError("Nhập số lượng lớn hơn 0.");
+    const qtyResult = parseQuantityInput(qtyText);
+    if ("error" in qtyResult) {
+      setError(qtyResult.error);
       return;
     }
 
@@ -104,7 +104,7 @@ export function WhatIfDrawer({
         {
           asset_id: activeAsset.id,
           side,
-          quantity: String(qty),
+          quantity: qtyResult.text,
           price: null,
         },
         csrfToken,

@@ -48,4 +48,24 @@ describe("v3 portfolio model", () => {
       cashAfter: 165501600,
     });
   });
+
+  it("parses fractional quantities accurately without treating dot as thousands separator", async () => {
+    const model = await vi.importActual<typeof import("./portfolio-model")>("./portfolio-model");
+    expect(typeof (model as Record<string, unknown>).parseQuantityInput).toBe("function");
+    const parseQuantityInput = (model as unknown as {
+      parseQuantityInput: (raw: string) => { value: number; text: string } | { error: string };
+    }).parseQuantityInput;
+    expect(parseQuantityInput("0.125")).toEqual({ value: 0.125, text: "0.125" });
+    expect(parseQuantityInput("0,125")).toEqual({ value: 0.125, text: "0.125" });
+    expect(parseQuantityInput("500")).toEqual({ value: 500, text: "500" });
+    expect("error" in parseQuantityInput("0")).toBe(true);
+    expect("error" in parseQuantityInput("0.1234567")).toBe(true);
+    expect("error" in parseQuantityInput("1.2.3")).toBe(true);
+  });
+
+  it("keeps price/amount parsing intact for Vietnamese thousands separators", async () => {
+    const { parseViInputNumber } = await vi.importActual<typeof import("./portfolio-model")>("./portfolio-model");
+    expect(parseViInputNumber("131.200")).toBe(131200);
+    expect(parseViInputNumber("131.200,50")).toBe(131200.5);
+  });
 });

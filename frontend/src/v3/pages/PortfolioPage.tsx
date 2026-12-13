@@ -7,10 +7,12 @@ import { Icon } from "../design/icons";
 import { staggerIn, syncPills } from "../design/motion";
 import type { RouteId, RouteParams } from "../router";
 import { Empty, ErrorBlock, Loading } from "../shell/States";
-import { getRisk, getValuation, type ValuationSnapshot } from "./overview-api";
+import { getRisk, getValuation, type ValuationSnapshot, type ValuedPositionSnapshot } from "./overview-api";
 import {
   concentration,
   formatPortfolioMoney,
+  formatPositionPrice,
+  formatPositionQty,
   sortPositions,
   type PositionRow,
   type SortDir,
@@ -148,43 +150,92 @@ export function PortfolioPage({
       const parsed = Number(raw);
       if (Number.isFinite(parsed)) return parsed;
     }
-    return cashVal;
-  }, [bundle, cashVal]);
+    return null;
+  }, [bundle]);
 
   const rows: PositionRow[] = useMemo(() => {
     if (!bundle) return [];
+    const assetByKey = new Map<string, Asset>();
     const assetBySymbol = new Map<string, Asset>();
     for (const item of bundle.assets) {
-      assetBySymbol.set(item.symbol.toLocaleUpperCase("en-US"), item);
+      const sym = item.symbol.toLocaleUpperCase("en-US");
+      const exch = item.exchange?.toLocaleUpperCase("en-US") ?? "";
+      if (exch) assetByKey.set(`${sym}::${exch}`, item);
+      if (!assetBySymbol.has(sym)) assetBySymbol.set(sym, item);
+    }
+
+    const valPositions = bundle.valuation?.positions ?? [];
+    const valByKey = new Map<string, ValuedPositionSnapshot>();
+    const valBySymbol = new Map<string, ValuedPositionSnapshot>();
+    for (const vp of valPositions) {
+      const sym = vp.symbol.toLocaleUpperCase("en-US");
+      const exch = vp.exchange?.toLocaleUpperCase("en-US") ?? "";
+      if (exch) valByKey.set(`${sym}::${exch}`, vp);
+      if (!valBySymbol.has(sym)) valBySymbol.set(sym, vp);
     }
 
     return (bundle.holdings.positions ?? []).map((pos, index) => {
+      const sym = pos.symbol.toLocaleUpperCase("en-US");
+      const exch = pos.exchange?.toLocaleUpperCase("en-US") ?? "";
+      const valuationPos = exch ? valByKey.get(`${sym}::${exch}`) : valBySymbol.get(sym);
+      const meta = (exch ? assetByKey.get(`${sym}::${exch}`) : undefined) ?? assetBySymbol.get(sym);
+
       const q = Number(pos.quantity) || 0;
       const cost = Number(pos.average_cost) || 0;
-      const costBasis = Number(pos.cost_basis) || q * cost;
-      const mv = pos.market_value_base != null ? Number(pos.market_value_base) : costBasis;
-      const priceGain = pos.unrealized_price_gain_base != null ? Number(pos.unrealized_price_gain_base) : mv - costBasis;
-      const fxGain = pos.unrealized_fx_gain_base != null ? Number(pos.unrealized_fx_gain_base) : 0;
-      const pnl = priceGain + fxGain;
-      const px = q > 0 ? mv / q : cost;
-      const pp = costBasis > 0 ? (pnl / costBasis) * 100 : 0;
-      const w = navVal > 0 ? (mv / navVal) * 100 : 0;
-      const meta = assetBySymbol.get(pos.symbol.toLocaleUpperCase("en-US"));
+      const quoteCurrency: Currency = pos.currency ?? valuationPos?.currency ?? meta?.currency ?? currency;
+
+      const parsedPx = valuationPos?.price !== null && valuationPos?.price !== undefined ? Number(valuationPos.price) : NaN;
+      const px = Number.isFinite(parsedPx) ? parsedPx : null;
+
+      const rawVal = pos.market_value_base ?? valuationPos?.market_value ?? null;
+      const parsedVal = rawVal !== null && rawVal !== undefined ? Number(rawVal) : NaN;
+      const val = Number.isFinite(parsedVal) ? parsedVal : null;
+
+      let pnl: number | null = null;
+      if (pos.unrealized_price_gain_base != null || pos.unrealized_fx_gain_base != null) {
+        const pg = pos.unrealized_price_gain_base != null ? Number(pos.unrealized_price_gain_base) : 0;
+        const fg = pos.unrealized_fx_gain_base != null ? Number(pos.unrealized_fx_gain_base) : 0;
+        if (Number.isFinite(pg) && Number.isFinite(fg)) pnl = pg + fg;
+      } else if (valuationPos?.unrealized_pnl != null) {
+        const parsedPnl = Number(valuationPos.unrealized_pnl);
+        if (Number.isFinite(parsedPnl)) pnl = parsedPnl;
+      }
+
+      let costBasisBase: number | null = null;
+      if (valuationPos?.cost_basis != null) {
+        const parsedCb = Number(valuationPos.cost_basis);
+        if (Number.isFinite(parsedCb) && parsedCb > 0) costBasisBase = parsedCb;
+      } else if (pos.fx_rate != null) {
+        const fx = Number(pos.fx_rate);
+        const cb = Number(pos.cost_basis);
+        if (Number.isFinite(fx) && fx > 0 && Number.isFinite(cb) && cb > 0) costBasisBase = cb * fx;
+      } else if (quoteCurrency === currency) {
+        const cb = Number(pos.cost_basis);
+        if (Number.isFinite(cb) && cb > 0) costBasisBase = cb;
+      }
+
+      const pp = pnl !== null && costBasisBase !== null && costBasisBase > 0
+        ? (pnl / costBasisBase) * 100
+        : null;
+      const w = val !== null && navVal !== null && navVal > 0 ? (val / navVal) * 100 : null;
+
       return {
         s: pos.symbol,
+        exchange: pos.exchange,
+        quoteCurrency,
         name: meta?.name ?? pos.symbol,
         sector: meta?.sector || "Chưa phân loại",
         color: BADGE_COLORS[index % BADGE_COLORS.length],
         q,
         cost,
         px,
-        val: mv,
+        val,
         pnl,
         pp,
         w,
       };
     });
-  }, [bundle, navVal]);
+  }, [bundle, currency, navVal]);
 
   const sortedRows = useMemo(() => sortPositions(rows, sort.k, sort.dir), [rows, sort]);
   const limit = bundle?.concentrationLimit ?? 20;
@@ -279,9 +330,16 @@ export function PortfolioPage({
     );
   }
 
-  const positionsTotal = rows.reduce((sum, r) => sum + r.val, 0);
-  const pnlTotal = rows.reduce((sum, r) => sum + r.pnl, 0);
-  const priceDecimals = currency === "VND" ? 0 : 2;
+  const positionsTotal = bundle.valuation?.positions_value !== undefined
+    ? (bundle.valuation.positions_value !== null && Number.isFinite(Number(bundle.valuation.positions_value))
+      ? Number(bundle.valuation.positions_value)
+      : null)
+    : (rows.every((r) => r.val !== null) ? rows.reduce((sum, r) => sum + (r.val ?? 0), 0) : null);
+  const pnlTotal = bundle.valuation?.unrealized_pnl !== undefined
+    ? (bundle.valuation.unrealized_pnl !== null && Number.isFinite(Number(bundle.valuation.unrealized_pnl))
+      ? Number(bundle.valuation.unrealized_pnl)
+      : null)
+    : (rows.every((r) => r.pnl !== null) ? rows.reduce((sum, r) => sum + (r.pnl ?? 0), 0) : null);
 
   return (
     <div ref={rootRef}>
@@ -296,7 +354,7 @@ export function PortfolioPage({
         />
       ) : (
         <>
-          {breach ? (
+              {breach && breach.w !== null ? (
             <div className="banner warn" role="status" style={{ marginBottom: 12 }}>
               <Icon name="warn" size={18} />
               <div>
@@ -321,7 +379,9 @@ export function PortfolioPage({
           <div className="kpis" style={{ marginBottom: 12 }}>
             <div className="card kpi">
               <div className="lbl">Giá trị cổ phiếu</div>
-              <div className="val num">{formatPortfolioMoney(positionsTotal, currency)}</div>
+              <div className="val num">
+                {positionsTotal !== null ? formatPortfolioMoney(positionsTotal, currency) : "—"}
+              </div>
             </div>
             <div className="card kpi">
               <div className="lbl">Tiền mặt</div>
@@ -329,9 +389,10 @@ export function PortfolioPage({
             </div>
             <div className="card kpi">
               <div className="lbl">Lãi/lỗ chưa chốt</div>
-              <div className={`val num ${pnlTotal >= 0 ? "up" : "dn"}`}>
-                {pnlTotal >= 0 ? "+" : "−"}
-                {formatPortfolioMoney(Math.abs(pnlTotal), currency)}
+              <div className={`val num ${pnlTotal === null ? "" : pnlTotal >= 0 ? "up" : "dn"}`}>
+                {pnlTotal === null
+                  ? "—"
+                  : `${pnlTotal >= 0 ? "+" : "−"}${formatPortfolioMoney(Math.abs(pnlTotal), currency)}`}
               </div>
             </div>
             <div className="card kpi">
@@ -357,7 +418,7 @@ export function PortfolioPage({
                 </thead>
                 <tbody>
                   {sortedRows.map((row) => (
-                    <tr key={row.s}>
+                    <tr key={`${row.s}::${row.exchange ?? ""}`}>
                       <td>
                         <div className="sym">
                           <span
@@ -374,29 +435,43 @@ export function PortfolioPage({
                           </span>
                         </div>
                       </td>
-                      <td className="r num">{nf(row.q, 0)}</td>
-                      <td className="r num">{nf(row.cost, priceDecimals)}</td>
-                      <td className="r num">{nf(row.px, priceDecimals)}</td>
-                      <td className="r num">{formatPortfolioMoney(row.val, currency)}</td>
-                      <td className={`r num ${row.pnl >= 0 ? "up" : "dn"}`}>
-                        {row.pnl >= 0 ? "+" : "−"}
-                        {formatPortfolioMoney(Math.abs(row.pnl), currency)}
-                        <div style={{ fontSize: 11.5 }}>
-                          {arrow(row.pp)} {pct(row.pp)}
-                        </div>
+                      <td className="r num">{formatPositionQty(row.q)}</td>
+                      <td className="r num">{formatPositionPrice(row.cost, row.quoteCurrency, currency)}</td>
+                      <td className="r num">
+                        {row.px !== null ? formatPositionPrice(row.px, row.quoteCurrency, currency) : "—"}
+                      </td>
+                      <td className="r num">
+                        {row.val !== null ? formatPortfolioMoney(row.val, currency) : "—"}
+                      </td>
+                      <td className={`r num ${row.pnl === null ? "" : row.pnl >= 0 ? "up" : "dn"}`}>
+                        {row.pnl === null ? (
+                          "—"
+                        ) : (
+                          <>
+                            {row.pnl >= 0 ? "+" : "−"}
+                            {formatPortfolioMoney(Math.abs(row.pnl), currency)}
+                            <div style={{ fontSize: 11.5 }}>
+                              {row.pp !== null ? `${arrow(row.pp)} ${pct(row.pp)}` : "—"}
+                            </div>
+                          </>
+                        )}
                       </td>
                       <td className="r">
-                        <div style={{ display: "flex", alignItems: "center", gap: 8, justifyContent: "flex-end" }}>
-                          <span className="num">{nf(row.w, 1)}%</span>
-                          <div className="bar" style={{ width: 70 }}>
-                            <i
-                              style={{
-                                width: `${Math.min(100, row.w * 2)}%`,
-                                ...(row.w > limit ? { background: "var(--warn)" } : {}),
-                              }}
-                            />
+                        {row.w === null ? (
+                          <span className="num">—</span>
+                        ) : (
+                          <div style={{ display: "flex", alignItems: "center", gap: 8, justifyContent: "flex-end" }}>
+                            <span className="num">{nf(row.w, 1)}%</span>
+                            <div className="bar" style={{ width: 70 }}>
+                              <i
+                                style={{
+                                  width: `${Math.min(100, row.w * 2)}%`,
+                                  ...(row.w > limit ? { background: "var(--warn)" } : {}),
+                                }}
+                              />
+                            </div>
                           </div>
-                        </div>
+                        )}
                       </td>
                     </tr>
                   ))}

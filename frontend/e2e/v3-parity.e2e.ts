@@ -328,7 +328,23 @@ async function installDanhMucFixtures(page: Page, options: { mode?: "ready" | "l
         },
       });
     } else if (pathname === "/api/v1/portfolios/pf-vn/valuation") {
-      await route.fulfill({ json: { portfolio_id: "pf-vn", base_currency: "VND", as_of: "2026-12-12", data_status: "ok", nav: mode === "empty" ? "0" : "2403450000", cash: mode === "empty" ? "0" : "433200000" } });
+      await route.fulfill({
+        json: {
+          portfolio_id: "pf-vn",
+          base_currency: "VND",
+          as_of: "2026-12-12",
+          data_status: "ok",
+          nav: mode === "empty" ? "0" : "2403450000",
+          cash: mode === "empty" ? "0" : "433200000",
+          positions: mode === "empty" ? [] : [
+            { symbol: "MSA", exchange: "HOSE", currency: "VND", quantity: "12000", price: "45850", price_date: "2026-12-12", market_value: "550200000", cost_basis: "494400000", unrealized_pnl: "55800000" },
+            { symbol: "HPG", exchange: "HOSE", currency: "VND", quantity: "15000", price: "27950", price_date: "2026-12-12", market_value: "419250000", cost_basis: "402000000", unrealized_pnl: "17250000" },
+            { symbol: "FPT", exchange: "HOSE", currency: "VND", quantity: "3000", price: "131200", price_date: "2026-12-12", market_value: "393600000", cost_basis: "355500000", unrealized_pnl: "38100000" },
+            { symbol: "VCB", exchange: "HOSE", currency: "VND", quantity: "4000", price: "86100", price_date: "2026-12-12", market_value: "344400000", cost_basis: "354400000", unrealized_pnl: "-10000000" },
+            { symbol: "MWG", exchange: "HOSE", currency: "VND", quantity: "4500", price: "58400", price_date: "2026-12-12", market_value: "262800000", cost_basis: "274500000", unrealized_pnl: "-11700000" },
+          ],
+        },
+      });
     } else if (pathname === "/api/v1/profile/risk") {
       await route.fulfill({ json: { goal: "balanced_growth", horizon_years: 5, volatility_tolerance: "medium", loss_tolerance_pct: "15.00", liquidity_need: "low", investment_style: "mixed", risk_category: "balanced", updated_at: "2026-01-01T00:00:00Z" } });
     } else if (pathname === "/api/v1/assets") {
@@ -1103,4 +1119,185 @@ test("what-if previews USD asset in VND portfolio without calling createTransact
   await expect(drawer).toContainText("395.100.000 VND");
   await expect(drawer).toContainText("16,5%");
   expect(txPostCount).toBe(0);
+});
+
+test("fractional quantities 0.125 and 0,125 are sent as 0.125 without multiplying by 1000", async ({ page }) => {
+  const txPayloads: Array<{ quantity?: string }> = [];
+  const whatIfPayloads: Array<{ quantity?: string }> = [];
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-frac", email: "frac@vidu.vn", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-frac", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") await route.fulfill({ json: { google: false } });
+    else if (pathname === "/api/v1/notifications") await route.fulfill({ json: { items: [], unread_count: 0 } });
+    else if (pathname === "/api/v1/instruments") await route.fulfill({ json: { items: [] } });
+    else if (pathname === "/api/v1/portfolios") {
+      await route.fulfill({ json: { items: [{ id: "pf-usd", name: "Danh mục USD", description: null, base_currency: "USD", transaction_count: 1, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-12-12T00:00:00Z" }] } });
+    } else if (pathname === "/api/v1/portfolios/pf-usd/holdings") {
+      await route.fulfill({ json: { portfolio_id: "pf-usd", currency: "USD", as_of: "2026-12-12", cash: "10000", realized_pnl: "0", positions: [{ symbol: "BTC", quantity: "1", average_cost: "60000", cost_basis: "60000", realized_pnl: "0" }] } });
+    } else if (pathname === "/api/v1/portfolios/pf-usd/valuation") {
+      await route.fulfill({ json: { portfolio_id: "pf-usd", currency: "USD", as_of: "2026-12-12", data_status: "ok", nav: "75000", cash: "10000", positions: [{ symbol: "BTC", quantity: "1", price: "65000", price_date: "2026-12-12", market_value: "65000", cost_basis: "60000", unrealized_pnl: "5000" }] } });
+    } else if (pathname === "/api/v1/assets") {
+      await route.fulfill({ json: { items: [{ id: "a-btc", symbol: "BTC", name: "Bitcoin", asset_type: "stock", sector: "Crypto", currency: "USD", exchange: "XNAS", lot_size: 1 }] } });
+    } else if (pathname === "/api/v1/fee-schedules") {
+      await route.fulfill({ json: { items: [{ id: "fs-usd", exchange: "XNAS", buy_fee_rate: "0.001", sell_fee_rate: "0.001", min_fee: "0", effective_from: "2026-01-01" }] } });
+    } else if (pathname === "/api/v1/portfolios/pf-usd/transactions" && req.method() === "POST") {
+      const body = req.postDataJSON() as { quantity?: string };
+      txPayloads.push(body);
+      await route.fulfill({ status: 201, json: { transaction: { id: "tx-frac", portfolio_id: "pf-usd", type: "buy", symbol: "BTC", quantity: body.quantity ?? "0", price: "65000", amount: "8125", fee: "8.13", trade_date: "2026-12-13", currency: "USD" } } });
+    } else if (pathname === "/api/v1/portfolios/pf-usd/what-if" && req.method() === "POST") {
+      const body = req.postDataJSON() as { quantity?: string };
+      whatIfPayloads.push(body);
+      await route.fulfill({
+        json: {
+          as_of: "2026-12-12",
+          trade_date: "2026-12-12",
+          currency: "USD",
+          symbol: "BTC",
+          price_currency: "USD",
+          price_used: "65000",
+          estimated_fee: "8.13",
+          estimated_tax: "0",
+          before: { nav: "75000", cash: "10000", asset_weight: "86.67", sector_weight: "86.67", volatility: "40.0" },
+          after: { nav: "75000", cash: "1866.87", asset_weight: "97.51", sector_weight: "97.51", volatility: "42.0" },
+        },
+      });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+
+  await page.goto("/#/danh-muc");
+  await page.getByRole("button", { name: "Thêm giao dịch", exact: true }).click();
+  const addDrawer = page.getByRole("dialog", { name: "Thêm giao dịch" });
+  await addDrawer.getByLabel("Mã", { exact: true }).fill("BTC");
+  await addDrawer.getByLabel("Số lượng", { exact: true }).fill("0.125");
+  await addDrawer.getByLabel("Giá (USD)", { exact: true }).fill("65.000");
+  await addDrawer.getByRole("button", { name: "Lưu giao dịch", exact: true }).click();
+  await expect.poll(() => txPayloads.length).toBe(1);
+  expect(txPayloads[0]?.quantity).toBe("0.125");
+
+  await page.getByRole("button", { name: "Thử trước khi mua", exact: true }).click();
+  const whatIfDrawer = page.getByRole("dialog", { name: "Thử trước khi mua" });
+  await whatIfDrawer.getByLabel("Số lượng BTC", { exact: true }).fill("0,125");
+  await whatIfDrawer.getByRole("button", { name: "Xem thử lại", exact: true }).click();
+  await expect.poll(() => whatIfPayloads.length).toBeGreaterThanOrEqual(2);
+  expect(whatIfPayloads.at(-1)?.quantity).toBe("0.125");
+});
+
+test("danh-muc displays valuation price, position listing currency, base currency value, and missing state", async ({ page }) => {
+  await page.route("**/api/v1/**", async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-val", email: "val@vidu.vn", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-val", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") await route.fulfill({ json: { google: false } });
+    else if (pathname === "/api/v1/notifications") await route.fulfill({ json: { items: [], unread_count: 0 } });
+    else if (pathname === "/api/v1/instruments") await route.fulfill({ json: { items: [] } });
+    else if (pathname === "/api/v1/portfolios") {
+      await route.fulfill({
+        json: {
+          items: [
+            { id: "pf-legacy", name: "USD Legacy", description: null, base_currency: "USD", transaction_count: 1, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-12-12T00:00:00Z" },
+            { id: "pf-vnd-fx", name: "VND Multi", description: null, base_currency: "VND", transaction_count: 2, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-12-12T00:00:00Z" },
+          ],
+        },
+      });
+    } else if (pathname === "/api/v1/portfolios/pf-legacy/holdings") {
+      await route.fulfill({
+        json: {
+          portfolio_id: "pf-legacy",
+          currency: "USD",
+          as_of: "2026-10-15",
+          cash: "737.00",
+          realized_pnl: "38.20",
+          positions: [{ symbol: "DEMO", quantity: "3", average_cost: "100.40", cost_basis: "301.20", realized_pnl: "38.20" }],
+        },
+      });
+    } else if (pathname === "/api/v1/portfolios/pf-legacy/valuation") {
+      await route.fulfill({
+        json: {
+          portfolio_id: "pf-legacy",
+          currency: "USD",
+          as_of: "2026-10-15",
+          data_status: "ok",
+          nav: "1097.00",
+          cash: "737.00",
+          positions_value: "360.00",
+          unrealized_pnl: "58.80",
+          positions: [{ symbol: "DEMO", quantity: "3", price: "120.00", price_date: "2026-10-15", market_value: "360.00", cost_basis: "301.20", unrealized_pnl: "58.80" }],
+        },
+      });
+    } else if (pathname === "/api/v1/portfolios/pf-vnd-fx/holdings") {
+      await route.fulfill({
+        json: {
+          portfolio_id: "pf-vnd-fx",
+          currency: "VND",
+          base_currency: "VND",
+          as_of: "2026-12-12",
+          cash: "400000000",
+          cash_total_base: "400000000",
+          realized_pnl: "0",
+          positions: [
+            { symbol: "AAPL", exchange: "XNAS", currency: "USD", quantity: "10", average_cost: "150.00", cost_basis: "1500.00", realized_pnl: "0", fx_rate: "25000", market_value_base: "46250000", unrealized_price_gain_base: "8750000", unrealized_fx_gain_base: "0" },
+            { symbol: "MSFT", exchange: "XNAS", currency: "USD", quantity: "5", average_cost: "400.00", cost_basis: "2000.00", realized_pnl: "0", fx_rate: null, market_value_base: null, unrealized_price_gain_base: null, unrealized_fx_gain_base: null },
+          ],
+        },
+      });
+    } else if (pathname === "/api/v1/portfolios/pf-vnd-fx/valuation") {
+      await route.fulfill({
+        json: {
+          portfolio_id: "pf-vnd-fx",
+          currency: "VND",
+          base_currency: "VND",
+          as_of: "2026-12-12",
+          data_status: "missing_fx",
+          nav: null,
+          cash: "400000000",
+          cash_total_base: "400000000",
+          positions_value: null,
+          unrealized_pnl: null,
+          positions: [
+            { symbol: "AAPL", exchange: "XNAS", currency: "USD", quantity: "10", price: "185.00", price_date: "2026-12-12", market_value: "46250000", cost_basis: "37500000", unrealized_pnl: "8750000" },
+            { symbol: "MSFT", exchange: "XNAS", currency: "USD", quantity: "5", price: null, price_date: null, market_value: null, cost_basis: "50000000", unrealized_pnl: null },
+          ],
+        },
+      });
+    } else if (pathname === "/api/v1/assets") {
+      await route.fulfill({
+        json: {
+          items: [
+            { id: "a-demo", symbol: "DEMO", name: "Demo Corp", asset_type: "stock", sector: "Tech", currency: "USD", exchange: "XNYS", lot_size: 1 },
+            { id: "a-aapl", symbol: "AAPL", name: "Apple Inc", asset_type: "stock", sector: "Công nghệ", currency: "USD", exchange: "XNAS", lot_size: 1 },
+            { id: "a-msft", symbol: "MSFT", name: "Microsoft", asset_type: "stock", sector: "Công nghệ", currency: "USD", exchange: "XNAS", lot_size: 1 },
+          ],
+        },
+      });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+
+  await page.goto("/#/danh-muc");
+  const demoRow = page.locator("tbody tr", { hasText: "DEMO" });
+  await expect(demoRow).toContainText("$100,40");
+  await expect(demoRow).toContainText("$120,00");
+  await expect(demoRow).toContainText("$360,00");
+  await expect(demoRow).toContainText("+$58,80");
+  await expect(demoRow).toContainText("19,52%");
+
+  await page.getByRole("button", { name: "VND Multi", exact: true }).click();
+  const aaplRow = page.locator("tbody tr", { hasText: "AAPL" });
+  await expect(aaplRow).toContainText("$150,00");
+  await expect(aaplRow).toContainText("$185,00");
+  await expect(aaplRow).toContainText("46,3 tr");
+  await expect(aaplRow).toContainText("+8,8 tr");
+  await expect(aaplRow).toContainText("23,33%");
+
+  const msftRow = page.locator("tbody tr", { hasText: "MSFT" });
+  await expect(msftRow).toContainText("$400,00");
+  await expect(msftRow.locator("td").nth(3)).toHaveText("—");
+  await expect(msftRow.locator("td").nth(4)).toHaveText("—");
+  await expect(msftRow.locator("td").nth(5)).toHaveText("—");
+  await expect(msftRow.locator("td").nth(6)).toContainText("—");
 });

@@ -2,6 +2,18 @@ import { apiRequest } from "../../api/client";
 import type { Currency } from "../../api/types";
 import type { OverviewPeriod } from "./overview-model";
 
+export interface ValuedPositionSnapshot {
+  symbol: string;
+  exchange?: string;
+  currency?: Currency;
+  quantity: string;
+  price: string | null;
+  price_date: string | null;
+  market_value: string | null;
+  cost_basis: string;
+  unrealized_pnl: string | null;
+}
+
 export interface ValuationSnapshot {
   portfolio_id: string;
   currency?: Currency;
@@ -11,7 +23,9 @@ export interface ValuationSnapshot {
   nav: string | null;
   cash?: string;
   cash_total_base?: string | null;
+  positions_value?: string | null;
   unrealized_pnl?: string | null;
+  positions?: ValuedPositionSnapshot[];
 }
 
 export interface PerformanceSeriesPoint {
