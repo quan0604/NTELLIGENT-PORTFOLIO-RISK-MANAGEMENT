@@ -1,0 +1,190 @@
+/* Tương thích giao diện các màn kế thừa v2 bên trong khung v3. Mọi quy tắc đều giới hạn trong .v3-legacy. */
+
+.v3-legacy {
+  --surface: var(--s1);
+  --surface-2: var(--s2);
+  --text: var(--tx);
+  --text-2: var(--tx2);
+  --text-3: var(--tx3);
+  --line: var(--bdr);
+  --line-strong: var(--bdr2);
+  --accent: var(--acc);
+  --accent-strong: var(--acc);
+  --accent-ink: var(--acc-ink);
+  --warn-text: var(--warn);
+  --warn-bg: var(--warn-bg);
+  --up-text: var(--up);
+  --dn-text: var(--dn);
+  --font-mono: var(--mono);
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --radius: 10px;
+  --radius-sm: 6px;
+  --border-w: 1px;
+  --fs-xs: 11.5px;
+  --fs-sm: 12.5px;
+  --fs-md: 13.5px;
+  --fs-lg: 15px;
+  --fs-xl: 18px;
+  color: var(--tx);
+  font-size: 13.5px;
+}
+
+.v3-legacy .v2-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.v3-legacy .v2-page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.v3-legacy .v2-page-head h1,
+.v3-legacy .v2-page > h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--tx);
+}
+
+.v3-legacy .v2-panel {
+  background: var(--s1);
+  border: 1px solid var(--bdr);
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.v3-legacy .v2-panel h2,
+.v3-legacy .v2-panel h3 {
+  margin: 0;
+  color: var(--tx);
+}
+
+.v3-legacy .v2-muted {
+  color: var(--tx2);
+}
+
+.v3-legacy .v2-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.v3-legacy .v2-label {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--tx2);
+}
+
+.v3-legacy .v2-input,
+.v3-legacy .v2-select {
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--bdr2);
+  background: var(--s2);
+  color: var(--tx);
+  font: inherit;
+  min-width: 0;
+}
+
+.v3-legacy .v2-input:focus,
+.v3-legacy .v2-select:focus {
+  outline: 2px solid var(--acc);
+  outline-offset: 1px;
+}
+
+.v3-legacy .v2-input-number {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.v3-legacy .v2-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: var(--acc);
+  color: var(--acc-ink);
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.v3-legacy .v2-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.v3-legacy .v2-button-quiet {
+  background: var(--s2);
+  color: var(--tx);
+  border-color: var(--bdr2);
+}
+
+.v3-legacy .v2-button-quiet:hover:not(:disabled) {
+  background: var(--s3, var(--s2));
+}
+
+.v3-legacy .v2-table-wrap {
+  overflow-x: auto;
+}
+
+.v3-legacy .v2-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.v3-legacy .v2-table th,
+.v3-legacy .v2-table td {
+  padding: 9px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--bdr);
+  color: var(--tx);
+}
+
+.v3-legacy .v2-table th {
+  color: var(--tx2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.v3-legacy .v2-notice {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--bdr2);
+  background: var(--s2);
+  color: var(--tx);
+  font-size: 13px;
+}
+
+.v3-legacy .v2-notice-err {
+  border-color: var(--dn);
+  background: var(--dn-bg);
+  color: var(--dn);
+}
+
+.v3-legacy .v2-state {
+  padding: 18px;
+  text-align: center;
+  color: var(--tx2);
+}

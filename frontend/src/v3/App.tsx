@@ -8,9 +8,11 @@ import { OverviewPage } from "./pages/OverviewPage";
 import { PortfolioPage } from "./pages/PortfolioPage";
 import { ProfilePage, type DensityMode, type ThemeMode } from "./pages/ProfilePage";
 import { AlertsPage } from "./pages/AlertsPage";
+import { LegacyPage, type LegacyRouteId } from "./pages/LegacyPage";
 import { ReportsPage } from "./pages/ReportsPage";
 import { RiskPage } from "./pages/RiskPage";
 import { TransactionsPage } from "./pages/TransactionsPage";
+import type { PaperGroup } from "../v2/pages/PaperGroupsPage";
 import { SessionProvider, useSession } from "../v2/session";
 import { pickBadge, type QuoteEvent, type StreamStatus, type ViewedQuote } from "../v2/workspace/live-model";
 import { useLiveStream } from "../v2/workspace/useLiveStream";
@@ -60,6 +62,10 @@ function V3Workspace() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [instrumentsError, setInstrumentsError] = useState(false);
+  const [paperGroup, setPaperGroup] = useState<{ owner: string | null; group: PaperGroup | null }>({
+    owner: null,
+    group: null,
+  });
   const searchButton = useRef<HTMLButtonElement>(null);
   const toastTimers = useRef(new Map<string, number>());
 
@@ -226,8 +232,22 @@ function V3Workspace() {
   }, [session.csrfToken, addToast]);
 
   const effectivePortfolioId = route.params.get("p") ?? selectedPortfolioId ?? portfolios[0]?.id ?? null;
+  const activePaperGroup = paperGroup.owner === session.userId ? paperGroup.group : null;
+  const isLegacyRoute =
+    route.id === "nhom-giay"
+    || route.id === "lenh-giay"
+    || route.id === "bo-loc"
+    || route.id === "nhap-sao-ke"
+    || route.id === "so-sanh-chi-so"
+    || route.id === "quan-tri";
   const crumb = selectedInstrument?.symbol
-    ?? (route.id === "danh-muc" || route.id === "giao-dich" || route.id === "tong-quan" || route.id === "rui-ro" || route.id === "bao-cao"
+    ?? (route.id === "danh-muc"
+      || route.id === "giao-dich"
+      || route.id === "tong-quan"
+      || route.id === "rui-ro"
+      || route.id === "bao-cao"
+      || route.id === "nhap-sao-ke"
+      || route.id === "so-sanh-chi-so"
       ? portfolios.find((portfolio) => portfolio.id === effectivePortfolioId)?.name
       : undefined);
 
@@ -328,7 +348,27 @@ function V3Workspace() {
                   onToast={addToast}
                 />
               )
-              : route.id === "ho-so"
+              : isLegacyRoute
+                ? (
+                  <LegacyPage
+                    id={route.id as LegacyRouteId}
+                    userId={session.userId}
+                    role={session.role}
+                    csrfToken={session.csrfToken}
+                    portfolios={portfolios}
+                    portfoliosLoading={portfoliosLoading}
+                    portfoliosError={portfoliosError}
+                    selectedPortfolioId={effectivePortfolioId}
+                    onSelectPortfolio={(id) => {
+                      setSelectedPortfolioId(id);
+                      navigate(route.id, { p: id });
+                    }}
+                    onRetryPortfolios={() => setPortfoliosRetryTick((tick) => tick + 1)}
+                    paperGroup={activePaperGroup}
+                    onPaperGroup={(group) => setPaperGroup({ owner: session.userId, group })}
+                  />
+                )
+                : route.id === "ho-so"
       ? (
         <ProfilePage
           userId={session.userId}
