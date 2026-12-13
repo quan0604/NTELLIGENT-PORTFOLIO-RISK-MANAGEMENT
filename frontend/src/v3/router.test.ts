@@ -1,0 +1,42 @@
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { vi } from "vitest";
+
+const routerPath = fileURLToPath(new URL("./router.ts", import.meta.url));
+
+async function loadRouter() {
+  expect(existsSync(routerPath), "implement the v3 router").toBe(true);
+  if (!existsSync(routerPath)) return null;
+  return vi.importActual<typeof import("./router")>("./router");
+}
+
+describe("v3 hash router", () => {
+  it("falls back to overview for an unknown route", async () => {
+    const router = await loadRouter();
+    if (!router) return;
+    expect(router.parseRoute("#/abc").id).toBe("tong-quan");
+  });
+
+  it("keeps query parameters on a known route", async () => {
+    const router = await loadRouter();
+    if (!router) return;
+    const route = router.parseRoute("#/phan-tich?s=XAUUSD");
+    expect(route.id).toBe("phan-tich");
+    expect(route.params.get("s")).toBe("XAUUSD");
+  });
+
+  it("serializes route query parameters as a hash", async () => {
+    const router = await loadRouter();
+    if (!router) return;
+    expect(router.routeHash("phan-tich", { s: "XAUUSD" })).toBe("#/phan-tich?s=XAUUSD");
+  });
+
+  it("accepts the six inherited routes", async () => {
+    const router = await loadRouter();
+    if (!router) return;
+    for (const id of ["nhom-giay", "lenh-giay", "bo-loc", "nhap-sao-ke", "so-sanh-chi-so", "quan-tri"] as const) {
+      expect(router.parseRoute(`#/${id}`).id).toBe(id);
+    }
+  });
+});

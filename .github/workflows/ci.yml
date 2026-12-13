@@ -619,7 +619,7 @@ jobs:
             old_files=$(ls e2e/v2-*.e2e.ts | grep -v 'v2-thi-truong' || true)
             new_files="e2e/v2-thi-truong.e2e.ts"
           else
-            old_files=$(ls e2e/*.e2e.ts | grep -v '/v2-' | grep -Fv '/v3-parity.e2e.ts' || true)
+            old_files=$(ls e2e/*.e2e.ts | grep -v '/v2-' | grep -v '/v3-' || true)
             new_files=""
           fi
 

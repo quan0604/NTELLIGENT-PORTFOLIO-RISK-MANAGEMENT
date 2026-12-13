@@ -21,8 +21,8 @@ const v2Suite = process.env.IPRM_E2E_V2 === "on";
 export default defineConfig({
   testDir: "./e2e",
   // Ba bộ giao diện được thu thập tách biệt để khung v3 chưa hoàn chỉnh không làm đổi suite v1/v2.
-  testMatch: v3Parity ? "**/v3-parity.e2e.ts" : v2Suite ? "**/v2-*.e2e.ts" : "**/*.e2e.ts",
-  testIgnore: v3Parity || v2Suite ? [] : ["**/v2-*.e2e.ts", "**/v3-parity.e2e.ts"],
+  testMatch: v3Parity ? "**/v3-*.e2e.ts" : v2Suite ? "**/v2-*.e2e.ts" : "**/*.e2e.ts",
+  testIgnore: v3Parity || v2Suite ? [] : ["**/v2-*.e2e.ts", "**/v3-*.e2e.ts"],
   // The demo's login gateway rate-limits by IP. Use one test worker per stack.
   workers: 1,
   retries: 0,

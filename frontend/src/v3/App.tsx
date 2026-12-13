@@ -1,0 +1,195 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { apiRequest } from "../api/client";
+import { getCurrentSession, getPortfolios } from "../api/resources";
+import type { AuthSession, Portfolio } from "../api/types";
+import { listInstruments, setFlag, type InstrumentRow } from "../api/workspace";
+import { LoginPage } from "../v2/pages/LoginPage";
+import { SessionProvider, useSession } from "../v2/session";
+import { pickBadge, type QuoteEvent, type StreamStatus, type ViewedQuote } from "../v2/workspace/live-model";
+import { useLiveStream } from "../v2/workspace/useLiveStream";
+import { Icon, type IconName } from "./design/icons";
+import { navigate, parseRoute, type RouteId } from "./router";
+import { CommandPalette } from "./shell/CommandPalette";
+import { Rail } from "./shell/Rail";
+import { Topbar, routeTitle } from "./shell/Topbar";
+import { ErrorBlock, Loading } from "./shell/States";
+import { Toasts, type ToastItem } from "./shell/Toasts";
+import type { FeedBadgeStatus } from "./shell/StatusBadge";
+
+const ROUTE_ICONS: Partial<Record<RouteId, IconName>> = {
+  "tong-quan": "grid", "bieu-do": "chart", "phan-tich": "ind", "danh-muc": "wallet", "giao-dich": "list",
+  "rui-ro": "shield", "canh-bao": "bell", "bao-cao": "file", "ho-so": "user", "dang-nhap": "user",
+};
+
+function V3Workspace() {
+  const session = useSession();
+  const [route, setRoute] = useState(() => parseRoute(window.location.hash));
+  const [theme, setTheme] = useState<"dark" | "light">(() => document.documentElement.dataset.theme === "light" ? "light" : "dark");
+  const [instruments, setInstruments] = useState<InstrumentRow[]>([]);
+  const [portfolios, setPortfolios] = useState<Portfolio[]>([]);
+  const [displayName, setDisplayName] = useState("");
+  const [unread, setUnread] = useState(0);
+  const [streamStatus, setStreamStatus] = useState<StreamStatus | null>(null);
+  const [viewedQuote, setViewedQuote] = useState<ViewedQuote | null>(null);
+  const [connectionAt, setConnectionAt] = useState(Date.now());
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [instrumentsError, setInstrumentsError] = useState(false);
+  const searchButton = useRef<HTMLButtonElement>(null);
+  const toastTimers = useRef(new Map<string, number>());
+
+  useEffect(() => {
+    const update = () => setRoute(parseRoute(window.location.hash));
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem("v3-theme", theme); } catch { /* storage may be disabled */ }
+  }, [theme]);
+
+  useEffect(() => {
+    if (session.status === "signed-out" && route.id !== "dang-nhap") navigate("dang-nhap");
+    else if (session.status === "signed-in" && route.id === "dang-nhap") navigate("tong-quan");
+    else if (session.status === "signed-in" && route.id === "quan-tri" && session.role !== "admin") navigate("tong-quan");
+  }, [session.status, session.role, route.id]);
+
+  useEffect(() => {
+    if (session.status !== "signed-in") return;
+    const controller = new AbortController();
+    listInstruments({}, controller.signal).then((rows) => {
+      if (!controller.signal.aborted) { setInstruments(rows); setInstrumentsError(false); }
+    }).catch(() => { if (!controller.signal.aborted) setInstrumentsError(true); });
+    getPortfolios(controller.signal).then((response) => { if (!controller.signal.aborted) setPortfolios(response.items); }).catch(() => {});
+    apiRequest<{ items?: unknown[]; unread_count?: number }>("/notifications", { signal: controller.signal })
+      .then((response) => { if (!controller.signal.aborted) setUnread(Math.max(0, response.unread_count ?? 0)); })
+      .catch(() => { if (!controller.signal.aborted) setUnread(0); });
+    getCurrentSession(controller.signal).then((current) => { if (!controller.signal.aborted) setDisplayName(current.user.display_name); }).catch(() => {});
+    return () => controller.abort();
+  }, [session.status, session.userId]);
+
+  useEffect(() => () => {
+    for (const timer of toastTimers.current.values()) window.clearTimeout(timer);
+    toastTimers.current.clear();
+  }, []);
+
+  const addToast = useCallback((title: string, body?: string, tone: ToastItem["tone"] = "normal") => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    setToasts((items) => [...items, { id, title, body, tone }]);
+    const timer = window.setTimeout(() => {
+      setToasts((items) => items.filter((item) => item.id !== id));
+      toastTimers.current.delete(id);
+    }, 4500);
+    toastTimers.current.set(id, timer);
+  }, []);
+
+  const selectedInstrument = useMemo(() => {
+    const symbol = route.params.get("s");
+    return symbol ? instruments.find((item) => item.symbol.toLocaleUpperCase("en-US") === symbol.toLocaleUpperCase("en-US") || String(item.id) === symbol) ?? null : null;
+  }, [instruments, route.params]);
+  const watchIds = useMemo(() => instruments.filter((item) => item.flagged).slice(0, 50).map((item) => String(item.id)), [instruments]);
+  const onStreamStatus = useCallback((status: StreamStatus) => setStreamStatus(status), []);
+  const onQuote = useCallback((quote: QuoteEvent) => {
+    if (quote.id === selectedInstrument?.id) setViewedQuote({ state: quote.state, source: quote.source, at: Date.now() });
+  }, [selectedInstrument?.id]);
+  const connection = useLiveStream(
+    route.id === "bieu-do" && selectedInstrument ? { id: String(selectedInstrument.id), interval: "1m" } : null,
+    watchIds,
+    { onStatus: onStreamStatus, onQuote, onBar: () => {}, onReopened: () => {} },
+  );
+  useEffect(() => { setConnectionAt(Date.now()); }, [connection, route.id, selectedInstrument?.id]);
+  useEffect(() => {
+    setStreamStatus(null);
+    setViewedQuote(null);
+  }, [route.id, selectedInstrument?.id]);
+  useEffect(() => {
+    if (!selectedInstrument) return;
+    const timer = window.setInterval(() => setConnectionAt(Date.now()), 5_000);
+    return () => window.clearInterval(timer);
+  }, [selectedInstrument?.id]);
+
+  const feedStatus: FeedBadgeStatus = route.id === "bieu-do" && selectedInstrument
+    ? pickBadge({ connection, status: streamStatus, quote: viewedQuote, seriesSource: null, now: connectionAt, staleMs: 20_000 })
+    : "idle";
+
+  const openPalette = useCallback(() => setPaletteOpen(true), []);
+  const closePalette = useCallback(() => {
+    setPaletteOpen(false);
+    requestAnimationFrame(() => searchButton.current?.focus());
+  }, []);
+  const handleAI = useCallback(() => addToast("Trợ lý AI", "Khung trò chuyện chưa khả dụng."), [addToast]);
+
+  useEffect(() => {
+    const onKeys = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPaletteOpen((open) => !open);
+      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "j") {
+        event.preventDefault();
+        handleAI();
+      }
+    };
+    window.addEventListener("keydown", onKeys);
+    return () => window.removeEventListener("keydown", onKeys);
+  }, [handleAI]);
+
+  const toggleFlag = useCallback(async (instrument: InstrumentRow) => {
+    if (!session.csrfToken) return;
+    const next = !instrument.flagged;
+    try {
+      await setFlag(String(instrument.id), next, session.csrfToken);
+      setInstruments((items) => items.map((item) => item.id === instrument.id ? { ...item, flagged: next } : item));
+      addToast(next ? `Đã gắn cờ ${instrument.symbol}` : `Đã bỏ cờ ${instrument.symbol}`);
+    } catch {
+      addToast("Không lưu được cờ mã", "Kiểm tra kết nối rồi thử lại.", "warn");
+    }
+  }, [session.csrfToken, addToast]);
+
+  const crumb = selectedInstrument?.symbol
+    ?? (route.id === "danh-muc" ? portfolios.find((portfolio) => portfolio.id === route.params.get("p"))?.name : undefined);
+
+  if (session.status === "checking") return <main className="app"><div className="main"><div className="page scroll"><Loading /></div></div></main>;
+  if (session.status === "error") return <main className="app"><div className="main"><div className="page scroll"><ErrorBlock title="Không kiểm tra được phiên đăng nhập" onRetry={session.retry} /></div></div></main>;
+  if (session.status === "signed-out" || route.id === "dang-nhap") {
+    return <LoginPage onSignedIn={(auth: AuthSession) => { setDisplayName(auth.user.display_name); session.signIn(auth); navigate("tong-quan"); }} notice={session.notice} onClearNotice={session.clearNotice} />;
+  }
+
+  const routeIcon = ROUTE_ICONS[route.id] ?? "file";
+  const pageBody = instrumentsError
+    ? <ErrorBlock title="Không tải được danh mục mã" requestId={undefined} onRetry={() => window.location.reload()} />
+    : <div className="card"><div className="state"><div className="ic"><Icon name={routeIcon} size={24} /></div><h3>Khung ứng dụng đã sẵn sàng</h3><p>Nội dung màn hình này sẽ được triển khai trong task giao diện tương ứng.</p></div></div>;
+
+  return <div className="app">
+    <Rail route={route.id} role={session.role} theme={theme} onNavigate={(id) => navigate(id)} onThemeToggle={() => setTheme((current) => current === "dark" ? "light" : "dark")} />
+    <div className="main">
+      <Topbar
+        route={route.id}
+        crumb={crumb}
+        status={feedStatus}
+        unread={unread}
+        displayName={displayName || "IPRM"}
+        onSearch={openPalette}
+        onAI={handleAI}
+        onBell={() => navigate("canh-bao")}
+        onProfile={() => navigate("ho-so")}
+        searchRef={searchButton}
+      />
+      <div className="view"><div className="page scroll"><div className="view-content">{pageBody}</div></div></div>
+    </div>
+    <CommandPalette
+      open={paletteOpen}
+      instruments={instruments}
+      role={session.role}
+      onClose={closePalette}
+      onNavigate={(id, params) => navigate(id, params)}
+      onToggleFlag={(instrument) => { void toggleFlag(instrument); }}
+      onAction={(action) => { if (action === "assistant") handleAI(); else addToast("Trình soạn script", "Công cụ soạn script chưa khả dụng."); }}
+    />
+    <Toasts items={toasts} onDismiss={(id) => setToasts((items) => items.filter((item) => item.id !== id))} />
+  </div>;
+}
+
+export function App() {
+  return <SessionProvider><V3Workspace /></SessionProvider>;
+}
