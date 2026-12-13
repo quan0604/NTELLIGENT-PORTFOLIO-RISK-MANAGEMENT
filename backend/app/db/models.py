@@ -1087,3 +1087,25 @@ class InstrumentCandle(Base):
     close: Mapped[Decimal] = mapped_column(Numeric(24, 8), nullable=False)
     volume: Mapped[Decimal] = mapped_column(Numeric(28, 8), nullable=False)
     is_final: Mapped[bool] = mapped_column(Boolean, nullable=False)
+
+
+class UserScript(Base):
+    """Script chỉ báo/chiến lược do người dùng lưu (v3 Task 44). Server chỉ lưu, không thực thi."""
+
+    __tablename__ = "user_scripts"
+    __table_args__ = (
+        CheckConstraint("char_length(btrim(name)) >= 1 AND char_length(name) <= 80", name="ck_user_scripts_name_len"),
+        CheckConstraint("octet_length(code) <= 32768", name="ck_user_scripts_code_bytes"),
+        CheckConstraint("kind IN ('indicator', 'strategy')", name="ck_user_scripts_kind"),
+        Index("ix_user_scripts_user_updated", "user_id", "updated_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    code: Mapped[str] = mapped_column(Text, nullable=False)
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+    updated_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))

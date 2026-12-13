@@ -1,5 +1,6 @@
 import { nf } from "../../design/format";
 import type { ComputedIndicators } from "../indicators";
+import type { RunResult } from "../script/run";
 import {
   indexToX,
   mainPaneLayout,
@@ -27,6 +28,7 @@ export interface DrawState {
   mouse: { x: number; y: number } | null;
   alerts?: readonly number[];
   indicators?: ComputedIndicators;
+  scriptResult?: RunResult | null;
 }
 
 function readThemeColors() {
@@ -97,7 +99,8 @@ export function drawChart(
 
   const colors = readThemeColors();
   const vis = visibleRange(bars.length, w, barWidth, offset);
-  const subs = state.indicators?.subs ?? [];
+  const indSubs = state.indicators?.subs ?? [];
+  const subs = state.scriptResult?.sub ? [...indSubs, state.scriptResult.sub].slice(-2) : indSubs;
   const { pa, mh, sh } = mainPaneLayout(h, subs.length);
   const rg = priceRange(bars, vis.start, vis.end);
 
@@ -277,6 +280,12 @@ export function drawChart(
 
     for (const overlay of state.indicators.over) {
       drawSeriesLine(overlay.vals, overlay.color, 1.6);
+    }
+  }
+
+  if (state.scriptResult) {
+    for (const overlay of state.scriptResult.over) {
+      drawSeriesLine(overlay.vals, overlay.color, 2);
     }
   }
 

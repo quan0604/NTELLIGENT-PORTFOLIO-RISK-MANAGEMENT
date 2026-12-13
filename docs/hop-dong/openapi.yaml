@@ -2774,6 +2774,134 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/v1/scripts:
+    get:
+      tags:
+      - scripts
+      operationId: listScripts
+      summary: Danh sách script của người gọi
+      description: Chỉ trả script của người gọi, mới cập nhật trước. Server lưu trữ, không thực thi.
+      x-status: implemented
+      x-task: V3
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Danh sách script đã lưu.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserScriptList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+    post:
+      tags:
+      - scripts
+      operationId: createScript
+      summary: Tạo script mới
+      description: Cần `X-CSRF-Token`. Tối đa 20 script mỗi người (vượt trả `409 script_limit`); `code` tối đa 32.768 byte UTF-8. Server chỉ lưu, không thực thi.
+      x-status: implemented
+      x-task: V3
+      security:
+      - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserScriptCreate'
+      responses:
+        '201':
+          description: Đã tạo script.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserScriptItem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+        '409':
+          description: Đã đạt tối đa 20 script (`script_limit`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/v1/scripts/{script_id}:
+    put:
+      tags:
+      - scripts
+      operationId: updateScript
+      summary: Cập nhật script theo phiên bản
+      description: Cần `X-CSRF-Token`. Yêu cầu `base_updated_at` khớp `updated_at` hiện tại; lệch trả `409 script_conflict`. Script của người khác trả `404`.
+      x-status: implemented
+      x-task: V3
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: script_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserScriptUpdate'
+      responses:
+        '200':
+          description: Đã cập nhật script.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserScriptItem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Phiên bản gốc đã cũ (`script_conflict`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags:
+      - scripts
+      operationId: deleteScript
+      summary: Xóa script
+      description: Cần `X-CSRF-Token`. Script của người khác trả `404`.
+      x-status: implemented
+      x-task: V3
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: script_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Đã xóa script.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /api/v1/stream:
     get:
       tags:
@@ -5804,6 +5932,88 @@ components:
         drawings:
           type: array
           items: {$ref: '#/components/schemas/Drawing'}
+    UserScriptCreate:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - code
+      - kind
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        code:
+          type: string
+          maxLength: 32768
+          description: Mã script, tối đa 32.768 byte UTF-8.
+        kind:
+          type: string
+          enum:
+          - indicator
+          - strategy
+    UserScriptUpdate:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - code
+      - kind
+      - base_updated_at
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        code:
+          type: string
+          maxLength: 32768
+        kind:
+          type: string
+          enum:
+          - indicator
+          - strategy
+        base_updated_at:
+          type: string
+          format: date-time
+    UserScriptItem:
+      type: object
+      required:
+      - id
+      - name
+      - code
+      - kind
+      - created_at
+      - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        code:
+          type: string
+        kind:
+          type: string
+          enum:
+          - indicator
+          - strategy
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    UserScriptList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserScriptItem'
     PriceAlertCreate:
       type: object
       required:

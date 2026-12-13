@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { UserScript } from "../../api/scripts";
 import { Icon } from "../design/icons";
 import { syncPills } from "../design/motion";
 import { INDCAT, type ActiveIndicator, type IndicatorGroup, type IndicatorId } from "./indicators";
+import { SCRIPT_TEMPLATES } from "./script/templates";
 
 const CATEGORIES: readonly ("Tất cả" | IndicatorGroup)[] = [
   "Tất cả",
@@ -11,18 +13,18 @@ const CATEGORIES: readonly ("Tất cả" | IndicatorGroup)[] = [
   "Khối lượng",
 ];
 
-const SCRIPT_TPL_PREVIEW = [
-  { id: "ma", name: "Cắt MA 20/50", kind: "Chiến lược" },
-  { id: "rsi", name: "RSI của tôi", kind: "Chỉ báo · khung riêng" },
-  { id: "ema", name: "EMA 9 và 21", kind: "Chỉ báo · trên biểu đồ" },
-] as const;
-
 export interface IndicatorMenuProps {
   open: boolean;
   anchorRect: { left: number; bottom: number } | null;
   active: readonly ActiveIndicator[];
+  savedScripts?: readonly UserScript[];
+  savedScriptsLoading?: boolean;
+  savedScriptsError?: boolean;
   onToggle: (id: IndicatorId) => void;
   onSelectTemplate: (templateId: string) => void;
+  onSelectSavedScript?: (script: UserScript) => void;
+  onDeleteSavedScript?: (script: UserScript) => void;
+  onRetrySavedScripts?: () => void;
   onOpenScriptEditor: () => void;
   onClose: () => void;
 }
@@ -31,8 +33,14 @@ export function IndicatorMenu({
   open,
   anchorRect,
   active,
+  savedScripts = [],
+  savedScriptsLoading = false,
+  savedScriptsError = false,
   onToggle,
   onSelectTemplate,
+  onSelectSavedScript,
+  onDeleteSavedScript,
+  onRetrySavedScripts,
   onOpenScriptEditor,
   onClose,
 }: IndicatorMenuProps) {
@@ -167,9 +175,69 @@ export function IndicatorMenu({
               </p>
             )}
             <div className="gh">
-              Script mẫu<em>{SCRIPT_TPL_PREVIEW.length}</em>
+              Script của tôi<em>{savedScripts.length}</em>
             </div>
-            {SCRIPT_TPL_PREVIEW.map((tpl) => (
+            {savedScriptsLoading ? (
+              <p className="mut" style={{ padding: "6px 12px", margin: 0, fontSize: 12 }}>
+                Đang tải script đã lưu…
+              </p>
+            ) : savedScriptsError ? (
+              <div style={{ padding: "6px 12px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <span className="mut" style={{ fontSize: 12 }}>Không tải được script đã lưu.</span>
+                {onRetrySavedScripts ? (
+                  <button type="button" className="btn sm ghost" onClick={onRetrySavedScripts}>
+                    Thử lại
+                  </button>
+                ) : null}
+              </div>
+            ) : savedScripts.length === 0 ? (
+              <p className="mut" style={{ padding: "6px 12px", margin: 0, fontSize: 12 }}>
+                Chưa có script nào được lưu.
+              </p>
+            ) : (
+              savedScripts.map((scr) => (
+                <div key={scr.id} style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="item"
+                    style={{ flex: 1, minWidth: 0 }}
+                    onClick={() => {
+                      onClose();
+                      onSelectSavedScript?.(scr);
+                    }}
+                  >
+                    <span className="ti">
+                      <Icon name="text" size={15} />
+                    </span>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <b style={{ fontWeight: 500 }}>{scr.name}</b>
+                      <span className="mut" style={{ display: "block", fontSize: 12 }}>
+                        {scr.kind === "strategy" ? "Chiến lược" : "Chỉ báo"}
+                      </span>
+                    </span>
+                  </button>
+                  {onDeleteSavedScript ? (
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      aria-label={`Xóa script ${scr.name}`}
+                      style={{ flex: "none" }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteSavedScript(scr);
+                      }}
+                    >
+                      <Icon name="x" size={13} />
+                    </button>
+                  ) : null}
+                </div>
+              ))
+            )}
+            <div className="gh">
+              Script mẫu<em>{SCRIPT_TEMPLATES.length}</em>
+            </div>
+            {SCRIPT_TEMPLATES.map((tpl) => (
               <button
                 key={tpl.id}
                 type="button"

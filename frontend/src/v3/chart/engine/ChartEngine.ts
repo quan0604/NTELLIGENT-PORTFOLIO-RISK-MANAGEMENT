@@ -1,4 +1,6 @@
-import { computeInds, type ActiveIndicator, type ComputedIndicators } from "../indicators";
+import { computeInds, MAX_SUBPANES, type ActiveIndicator, type ComputedIndicators } from "../indicators";
+import type { CompiledProgram } from "../script/compile";
+import { runScript, type RunResult } from "../script/run";
 import { drawChart, type ChartType } from "./draw";
 import {
   clampOffset,
@@ -59,7 +61,8 @@ export class ChartEngine {
   private alerts: number[] = [];
   private indicators: ActiveIndicator[] = [];
   private computedIndicators: ComputedIndicators = { over: [], bands: [], subs: [] };
-  private script: unknown = null;
+  private script: CompiledProgram | null = null;
+  private scriptResult: RunResult | null = null;
   private drawings: unknown[] = [];
 
   private readonly ro: ResizeObserver | null;
@@ -90,6 +93,7 @@ export class ChartEngine {
     this.priceT = null;
     this.off = clampOffset(this.off, this.data.length);
     this.computedIndicators = computeInds(this.data, this.indicators);
+    this.scriptResult = this.script && this.data.length > 0 ? runScript(this.data, this.script) : null;
     this.draw();
   }
 
@@ -127,10 +131,12 @@ export class ChartEngine {
       cur.l = Math.min(cur.l, bar.c);
       this.priceT = null;
       this.computedIndicators = computeInds(this.data, this.indicators);
+      this.scriptResult = this.script && this.data.length > 0 ? runScript(this.data, this.script) : null;
       this.draw();
     } else {
       this.priceT = bar.c;
       this.computedIndicators = computeInds(this.data, this.indicators);
+      this.scriptResult = this.script && this.data.length > 0 ? runScript(this.data, this.script) : null;
       this.loop();
     }
   }
@@ -150,10 +156,15 @@ export class ChartEngine {
     this.draw();
   }
 
+  private subCount(): number {
+    const rawCount = this.computedIndicators.subs.length + (this.scriptResult?.sub ? 1 : 0);
+    return Math.min(MAX_SUBPANES, rawCount);
+  }
+
   priceAt(y: number): number | null {
     if (this.data.length === 0 || !this.w || !this.h) return null;
     const vis = visibleRange(this.data.length, this.w, this.bw, this.off);
-    const { mh } = mainPaneLayout(this.h, this.computedIndicators.subs.length);
+    const { mh } = mainPaneLayout(this.h, this.subCount());
     const clampedY = Math.max(0, Math.min(mh, y));
     const rg = priceRange(this.data, vis.start, vis.end);
     return yToPrice(clampedY, rg, mh);
@@ -161,7 +172,7 @@ export class ChartEngine {
 
   getCursorPrice(): number | null {
     if (!this.mouse || !this.w || !this.h) return null;
-    const { mh } = mainPaneLayout(this.h, this.computedIndicators.subs.length);
+    const { mh } = mainPaneLayout(this.h, this.subCount());
     if (this.mouse.x < 0 || this.mouse.x > this.w || this.mouse.y < 0 || this.mouse.y > mh) {
       return null;
     }
@@ -174,8 +185,10 @@ export class ChartEngine {
     this.draw();
   }
 
-  setScript(program: unknown): void {
+  setScript(program: CompiledProgram | null): void {
     this.script = program;
+    this.scriptResult = program && this.data.length > 0 ? runScript(this.data, program) : null;
+    this.draw();
   }
 
   setDrawings(list: unknown[]): void {
@@ -246,6 +259,7 @@ export class ChartEngine {
       mouse: this.mouse,
       alerts: this.alerts,
       indicators: this.computedIndicators,
+      scriptResult: this.scriptResult,
     });
     this.opts.onHover?.(hoverBar);
   }
@@ -331,6 +345,7 @@ export class ChartEngine {
           this.priceT = null;
         }
         this.computedIndicators = computeInds(this.data, this.indicators);
+        this.scriptResult = this.script && this.data.length > 0 ? runScript(this.data, this.script) : null;
       }
 
       this.draw();

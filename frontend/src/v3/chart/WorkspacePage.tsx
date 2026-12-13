@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { messageWithRequestId } from "../../api/client";
+import { ApiError, messageWithRequestId } from "../../api/client";
 import { getEconomicEvents, type EconomicEvent } from "../../api/market";
+import {
+  createScript,
+  deleteScript,
+  listScripts,
+  updateScript,
+  type ScriptKind,
+  type UserScript,
+} from "../../api/scripts";
 import {
   cancelPriceAlert,
   getInstrumentCandles,
@@ -39,9 +47,13 @@ import {
 } from "./alert-model";
 import { ChartCanvas } from "./ChartCanvas";
 import { ContextMenu } from "./ContextMenu";
+import { Dock, type DockTab } from "./Dock";
 import type { ChartEngine } from "./engine/ChartEngine";
 import type { ChartType } from "./engine/draw";
 import { IndicatorMenu } from "./IndicatorMenu";
+import { ScriptEditor } from "./ScriptEditor";
+import { compileScript, type CompileError, type CompiledProgram } from "./script/compile";
+import { SCRIPT_TEMPLATES } from "./script/templates";
 import {
   loadUserIndicators,
   saveUserIndicators,
@@ -164,8 +176,23 @@ export function WorkspacePage({
   const [rangePreset, setRangePreset] = useState<RangePreset>("1D");
   const [candleLimit, setCandleLimit] = useState<number>(DEFAULT_CANDLE_LIMIT);
   const [dockOpen, setDockOpen] = useState<boolean>(loadDockOpen);
-  const [dockTab, setDockTab] = useState<"ed" | "bt">("ed");
+  const [dockTab, setDockTab] = useState<DockTab>("ed");
   const [utcClock, setUtcClock] = useState<string>(() => `${new Date().toISOString().slice(11, 19)} UTC`);
+  const [scriptCode, setScriptCode] = useState<string>(() => SCRIPT_TEMPLATES[0].code);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>(() => SCRIPT_TEMPLATES[0].id);
+  const [selectedSavedScriptId, setSelectedSavedScriptId] = useState<string | null>(null);
+  const [compileError, setCompileError] = useState<CompileError | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveConflict, setSaveConflict] = useState(false);
+  const [savingScript, setSavingScript] = useState(false);
+  const [activeScript, setActiveScript] = useState<CompiledProgram | null>(null);
+  const [savedScriptsState, setSavedScriptsState] = useState<SideSectionState<UserScript>>({
+    userId,
+    loading: Boolean(userId),
+    error: false,
+    items: [],
+  });
+  const [scriptsRetry, setScriptsRetry] = useState(0);
 
   const [alertsState, setAlertsState] = useState<SideSectionState<PriceAlert>>({ userId, loading: true, error: false, items: [] });
   const [alertLogState, setAlertLogState] = useState<SideSectionState<PriceAlert>>({ userId, loading: true, error: false, items: [] });
@@ -195,10 +222,14 @@ export function WorkspacePage({
 
   const rootRef = useRef<HTMLDivElement>(null);
   const indButtonRef = useRef<HTMLButtonElement>(null);
+  const editorTextareaRef = useRef<HTMLTextAreaElement>(null);
   const engineRef = useRef<ChartEngine | null>(null);
   const mountedRef = useRef(true);
   const userIdRef = useRef<string | null>(userId);
   userIdRef.current = userId;
+  const scriptsSaveControllerRef = useRef<AbortController | null>(null);
+  const scriptsSaveOpRef = useRef(0);
+  const dockFocusTimerRef = useRef<number | null>(null);
   const alertsRef = useRef<PriceAlert[]>([]);
   alertsRef.current = alertsState.userId === userId ? alertsState.items : [];
   const syncGateRef = useRef(new AlertSyncGate());
@@ -256,6 +287,12 @@ export function WorkspacePage({
       mountedRef.current = false;
       refreshControllerRef.current?.abort();
       refreshControllerRef.current = null;
+      scriptsSaveControllerRef.current?.abort();
+      scriptsSaveControllerRef.current = null;
+      if (dockFocusTimerRef.current !== null) {
+        window.clearTimeout(dockFocusTimerRef.current);
+        dockFocusTimerRef.current = null;
+      }
       syncGateRef.current.invalidate();
       triggerTrackerRef.current.reset();
       quoteTrackerRef.current.clear();
@@ -266,6 +303,9 @@ export function WorkspacePage({
   useEffect(() => {
     refreshControllerRef.current?.abort();
     refreshControllerRef.current = null;
+    scriptsSaveControllerRef.current?.abort();
+    scriptsSaveControllerRef.current = null;
+    scriptsSaveOpRef.current += 1;
     syncGateRef.current.reset(userId);
     triggerTrackerRef.current.reset();
     quoteTrackerRef.current.clear();
@@ -274,7 +314,43 @@ export function WorkspacePage({
     setCtxMenu({ open: false, x: 0, y: 0, price: null });
     setIndMenu({ open: false, anchorRect: null });
     setIndicatorsState({ userId, items: loadUserIndicators(userId) });
+    setSelectedSavedScriptId(null);
+    setSavingScript(false);
+    setSaveError(null);
+    setSaveConflict(false);
+    setCompileError(null);
+    setActiveScript(null);
   }, [userId]);
+
+  useEffect(() => {
+    if (!userId) {
+      setSavedScriptsState({ userId: null, loading: false, error: false, items: [] });
+      return;
+    }
+    const expectedUserId = userId;
+    const controller = new AbortController();
+    setSavedScriptsState((prev) => ({
+      userId: expectedUserId,
+      loading: true,
+      error: false,
+      items: prev.userId === expectedUserId ? prev.items : [],
+    }));
+    listScripts(controller.signal)
+      .then((items) => {
+        if (!mountedRef.current || controller.signal.aborted || userIdRef.current !== expectedUserId) return;
+        setSavedScriptsState({ userId: expectedUserId, loading: false, error: false, items });
+      })
+      .catch(() => {
+        if (!mountedRef.current || controller.signal.aborted || userIdRef.current !== expectedUserId) return;
+        setSavedScriptsState((prev) => ({
+          userId: expectedUserId,
+          loading: false,
+          error: true,
+          items: prev.userId === expectedUserId ? prev.items : [],
+        }));
+      });
+    return () => controller.abort();
+  }, [userId, scriptsRetry]);
 
   // Dọn mốc quote khi đổi mã hoặc nguồn thực tế của chuỗi
   useEffect(() => {
@@ -568,6 +644,173 @@ export function WorkspacePage({
     [indicatorsState, userId],
   );
 
+  const savedScripts = savedScriptsState.userId === userId ? savedScriptsState.items : [];
+  const selectedSavedScript = useMemo(
+    () => (selectedSavedScriptId ? savedScripts.find((s) => s.id === selectedSavedScriptId) ?? null : null),
+    [savedScripts, selectedSavedScriptId],
+  );
+
+  const openDock = useCallback((tab?: DockTab) => {
+    setDockOpen(true);
+    if (tab) setDockTab(tab);
+    if (tab === "ed") {
+      if (dockFocusTimerRef.current !== null) window.clearTimeout(dockFocusTimerRef.current);
+      dockFocusTimerRef.current = window.setTimeout(() => {
+        editorTextareaRef.current?.focus();
+      }, 60);
+    }
+  }, []);
+
+  const handleRunScript = useCallback(() => {
+    const result = compileScript(scriptCode);
+    setSaveError(null);
+    setSaveConflict(false);
+    if (!result.ok) {
+      setCompileError(result.error);
+      setActiveScript(null);
+      return;
+    }
+    setCompileError(null);
+    setActiveScript(result.program);
+    onToast(
+      `Đã thêm "${result.program.name}"`,
+      result.program.isStrategy
+        ? "Xem kết quả ở tab Kiểm thử chiến lược."
+        : "Script đang vẽ trên biểu đồ.",
+    );
+  }, [scriptCode, onToast]);
+
+  const handleSaveScript = useCallback(async () => {
+    if (!userId || !csrfToken || savingScript) return;
+    const expectedUserId = userId;
+    const codeSnapshot = scriptCode;
+    const byteLen = new TextEncoder().encode(codeSnapshot).length;
+    if (byteLen > 32 * 1024) {
+      setSaveConflict(false);
+      setSaveError("Mã script vượt quá giới hạn 32.768 byte UTF-8.");
+      return;
+    }
+
+    const compiled = compileScript(codeSnapshot);
+    let scriptName: string;
+    let scriptKind: ScriptKind;
+    if (compiled.ok) {
+      scriptName = compiled.program.name.trim().slice(0, 80) || "Script của tôi";
+      scriptKind = compiled.program.isStrategy ? "strategy" : "indicator";
+    } else {
+      const headerMatch = /(?:indicator|strategy)\(\s*"([^"\r\n]+)"/.exec(codeSnapshot);
+      const fallbackName = selectedSavedScript?.name
+        ?? SCRIPT_TEMPLATES.find((t) => t.id === selectedTemplateId)?.name
+        ?? "Script của tôi";
+      scriptName = (headerMatch?.[1]?.trim() || fallbackName).slice(0, 80);
+      scriptKind = /(?:^|\r?\n)\s*strategy\s*\(/.test(codeSnapshot) ? "strategy" : "indicator";
+    }
+
+    scriptsSaveControllerRef.current?.abort();
+    const controller = new AbortController();
+    scriptsSaveControllerRef.current = controller;
+    const opId = ++scriptsSaveOpRef.current;
+
+    setSavingScript(true);
+    setSaveError(null);
+    setSaveConflict(false);
+    try {
+      const targetSaved = selectedSavedScript;
+      const saved = targetSaved
+        ? await updateScript(
+            targetSaved.id,
+            {
+              name: scriptName,
+              code: codeSnapshot,
+              kind: scriptKind,
+              base_updated_at: targetSaved.updated_at,
+            },
+            csrfToken,
+            controller.signal,
+          )
+        : await createScript(
+            { name: scriptName, code: codeSnapshot, kind: scriptKind },
+            csrfToken,
+            controller.signal,
+          );
+
+      if (
+        !mountedRef.current
+        || controller.signal.aborted
+        || userIdRef.current !== expectedUserId
+        || scriptsSaveOpRef.current !== opId
+      ) {
+        return;
+      }
+
+      setSavedScriptsState((prev) => {
+        if (prev.userId !== expectedUserId) return prev;
+        const withoutSaved = prev.items.filter((item) => item.id !== saved.id);
+        return { userId: expectedUserId, loading: false, error: false, items: [saved, ...withoutSaved] };
+      });
+      setSelectedSavedScriptId(saved.id);
+      onToast("Đã lưu script", "Script nằm trong mục Script của tôi của menu Chỉ báo.");
+    } catch (err) {
+      if (
+        !mountedRef.current
+        || controller.signal.aborted
+        || userIdRef.current !== expectedUserId
+        || scriptsSaveOpRef.current !== opId
+      ) {
+        return;
+      }
+      if (err instanceof ApiError && err.code === "script_conflict") {
+        setSaveConflict(true);
+        setSaveError(err.message);
+      } else {
+        setSaveError(messageWithRequestId(err, "Không thể lưu script. Vui lòng thử lại."));
+      }
+    } finally {
+      if (
+        mountedRef.current
+        && userIdRef.current === expectedUserId
+        && scriptsSaveOpRef.current === opId
+      ) {
+        setSavingScript(false);
+      }
+      if (scriptsSaveControllerRef.current === controller) {
+        scriptsSaveControllerRef.current = null;
+      }
+    }
+  }, [
+    userId,
+    csrfToken,
+    savingScript,
+    scriptCode,
+    selectedSavedScript,
+    selectedTemplateId,
+    onToast,
+  ]);
+
+  const handleDeleteSavedScript = useCallback(
+    async (script: UserScript) => {
+      if (!userId || !csrfToken) return;
+      const expectedUserId = userId;
+      try {
+        await deleteScript(script.id, csrfToken);
+        if (!mountedRef.current || userIdRef.current !== expectedUserId) return;
+        setSavedScriptsState((prev) =>
+          prev.userId === expectedUserId
+            ? { ...prev, items: prev.items.filter((item) => item.id !== script.id) }
+            : prev,
+        );
+        if (selectedSavedScriptId === script.id) {
+          setSelectedSavedScriptId(null);
+        }
+        onToast(`Đã xóa "${script.name}"`, "Script đã được gỡ khỏi danh sách đã lưu.");
+      } catch (err) {
+        if (!mountedRef.current || userIdRef.current !== expectedUserId) return;
+        onToast("Không xóa được script", messageWithRequestId(err, "Vui lòng thử lại."), "warn");
+      }
+    },
+    [userId, csrfToken, selectedSavedScriptId, onToast],
+  );
+
   const sym = activeInstrument?.symbol ?? "—";
   const priceDigits = activeInstrument?.price_decimals ?? 2;
   const sourceText = formatSourceText(seriesSource);
@@ -739,8 +982,15 @@ export function WorkspacePage({
           seriesKey={selectionKey ?? "none"}
           alerts={chartAlertLevels}
           indicators={activeIndicators}
+          activeScript={activeScript}
+          activeScriptName={activeScript?.name ?? null}
           onToggleIndicatorHidden={handleToggleIndicatorHidden}
           onRemoveIndicator={handleRemoveIndicator}
+          onEditScript={() => openDock("ed")}
+          onRemoveScript={() => {
+            setActiveScript(null);
+            onToast("Đã gỡ script khỏi biểu đồ", "Mã vẫn còn trong trình soạn.");
+          }}
           engineRefOut={engineRef}
           onContextMenu={(x, y, price) => setCtxMenu({ open: true, x, y, price })}
         />
@@ -884,10 +1134,7 @@ export function WorkspacePage({
           <button
             type="button"
             className="btn sm ghost"
-            onClick={() => {
-              setDockTab("ed");
-              setDockOpen(true);
-            }}
+            onClick={() => openDock("ed")}
           >
             <Icon name="text" size={16} />
             Script
@@ -934,50 +1181,53 @@ export function WorkspacePage({
 
         {chartArea}
 
-        <section className="dock" data-open={dockOpen} aria-label="Script và kiểm thử">
-          <div className="dock-h">
-            <div className="tabs" role="tablist" aria-label="Bảng dưới biểu đồ">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={dockTab === "ed"}
-                onClick={() => {
-                  setDockTab("ed");
-                  setDockOpen(true);
-                }}
-              >
-                <Icon name="text" size={14} /> Trình soạn script
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={dockTab === "bt"}
-                onClick={() => {
-                  setDockTab("bt");
-                  setDockOpen(true);
-                }}
-              >
-                <Icon name="ind" size={14} /> Kiểm thử chiến lược
-              </button>
-              <i className="tab-ind" aria-hidden="true" />
-            </div>
-            <span className="grow" />
-            <button
-              type="button"
-              className="icon-btn"
-              aria-expanded={dockOpen}
-              aria-label="Thu gọn hoặc mở bảng dưới"
-              onClick={() => setDockOpen((prev) => !prev)}
-            >
-              <Icon name="chev" size={16} />
-            </button>
-          </div>
-          <div className="dock-b">
+        <Dock
+          open={dockOpen}
+          tab={dockTab}
+          onSelectTab={(nextTab) => openDock(nextTab)}
+          onToggleOpen={() => setDockOpen((prev) => !prev)}
+        >
+          {dockTab === "ed" ? (
+            <ScriptEditor
+              code={scriptCode}
+              selectedTemplateId={selectedTemplateId}
+              selectedSavedName={selectedSavedScript?.name ?? null}
+              compileError={compileError}
+              saveError={saveError}
+              saveConflict={saveConflict}
+              compiledActive={activeScript}
+              saving={savingScript}
+              canSave={Boolean(userId && csrfToken)}
+              onSelectTemplate={(templateId) => {
+                const tpl = SCRIPT_TEMPLATES.find((t) => t.id === templateId);
+                if (!tpl) return;
+                setSelectedTemplateId(tpl.id);
+                setSelectedSavedScriptId(null);
+                setScriptCode(tpl.code);
+                setCompileError(null);
+                setSaveError(null);
+                setSaveConflict(false);
+              }}
+              onCodeChange={(next) => {
+                setScriptCode(next);
+                setSaveError(null);
+                setSaveConflict(false);
+              }}
+              onRun={handleRunScript}
+              onSave={() => { void handleSaveScript(); }}
+              onReloadScripts={() => {
+                setSaveError(null);
+                setSaveConflict(false);
+                setScriptsRetry((r) => r + 1);
+              }}
+              textareaRefOut={editorTextareaRef}
+            />
+          ) : (
             <p className="mut" style={{ padding: 12, margin: 0, fontSize: 13 }}>
-              Trình soạn script và kiểm thử chiến lược sẽ hoàn thiện ở Task 43–44.
+              Kiểm thử chiến lược sẽ hoàn thiện ở Task 45.
             </p>
-          </div>
-        </section>
+          )}
+        </Dock>
 
         <div className="ranges" role="group" aria-label="Khoảng thời gian">
           {RANGE_BUTTONS.map((btn) => (
@@ -1051,16 +1301,35 @@ export function WorkspacePage({
         open={indMenu.open}
         anchorRect={indMenu.anchorRect}
         active={activeIndicators}
+        savedScripts={savedScripts}
+        savedScriptsLoading={Boolean(userId) && (savedScriptsState.userId !== userId || savedScriptsState.loading)}
+        savedScriptsError={savedScriptsState.userId === userId && savedScriptsState.error}
         onToggle={handleToggleIndicator}
-        onSelectTemplate={() => {
-          setDockTab("ed");
-          setDockOpen(true);
-          onToast("Trình soạn script", "Mẫu script và trình soạn đầy đủ sẽ hoàn thiện ở Task 44.");
+        onSelectTemplate={(templateId) => {
+          const tpl = SCRIPT_TEMPLATES.find((t) => t.id === templateId);
+          if (tpl) {
+            setSelectedTemplateId(tpl.id);
+            setSelectedSavedScriptId(null);
+            setScriptCode(tpl.code);
+            setCompileError(null);
+            setSaveError(null);
+            setSaveConflict(false);
+          }
+          openDock("ed");
         }}
-        onOpenScriptEditor={() => {
-          setDockTab("ed");
-          setDockOpen(true);
+        onSelectSavedScript={(script) => {
+          setSelectedSavedScriptId(script.id);
+          setScriptCode(script.code);
+          setCompileError(null);
+          setSaveError(null);
+          setSaveConflict(false);
+          openDock("ed");
         }}
+        onDeleteSavedScript={(script) => {
+          void handleDeleteSavedScript(script);
+        }}
+        onRetrySavedScripts={() => setScriptsRetry((r) => r + 1)}
+        onOpenScriptEditor={() => openDock("ed")}
         onClose={() => {
           setIndMenu({ open: false, anchorRect: null });
           indButtonRef.current?.focus();

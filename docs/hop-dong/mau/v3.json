@@ -516,6 +516,113 @@
       "status": 200,
       "request": {"notify_email": false},
       "response": {"assistant_enabled": false, "assistant_enabled_at": null, "notify_email": false, "notify_in_app": true}
+    },
+    {
+      "name": "listScripts · danh sách script của người gọi",
+      "operationId": "listScripts",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "550e8400-e29b-41d4-a716-446655440000",
+            "name": "Cắt MA 20/50",
+            "code": "strategy(\"Cắt MA 20/50\", overlay=true)\nnhanh = ta.sma(close, 20)\nplot(nhanh)",
+            "kind": "strategy",
+            "created_at": "2026-12-13T09:00:00Z",
+            "updated_at": "2026-12-13T09:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "createScript · tạo script thành công",
+      "operationId": "createScript",
+      "status": 201,
+      "request": {
+        "name": "RSI của tôi",
+        "code": "indicator(\"RSI của tôi\", overlay=false)\nr = ta.rsi(close, 14)\nplot(r)",
+        "kind": "indicator"
+      },
+      "response": {
+        "id": "550e8400-e29b-41d4-a716-446655440001",
+        "name": "RSI của tôi",
+        "code": "indicator(\"RSI của tôi\", overlay=false)\nr = ta.rsi(close, 14)\nplot(r)",
+        "kind": "indicator",
+        "created_at": "2026-12-13T09:05:00Z",
+        "updated_at": "2026-12-13T09:05:00Z"
+      }
+    },
+    {
+      "name": "createScript · tên rỗng",
+      "operationId": "createScript",
+      "status": 422,
+      "request": {
+        "name": "",
+        "code": "plot(close)",
+        "kind": "indicator"
+      },
+      "response": {
+        "error": {
+          "code": "validation_error",
+          "message": "Dữ liệu không hợp lệ.",
+          "details": [
+            { "field": "name", "code": "too_short", "message": "Trường quá ngắn." }
+          ],
+          "request_id": "req_01JCAAAAC1"
+        }
+      }
+    },
+    {
+      "name": "updateScript · cập nhật thành công",
+      "operationId": "updateScript",
+      "status": 200,
+      "tham_so": {
+        "script_id": "550e8400-e29b-41d4-a716-446655440001"
+      },
+      "request": {
+        "name": "RSI cập nhật",
+        "code": "indicator(\"RSI\", overlay=false)\nr = ta.rsi(close, 14)\nplot(r)",
+        "kind": "indicator",
+        "base_updated_at": "2026-12-13T09:05:00Z"
+      },
+      "response": {
+        "id": "550e8400-e29b-41d4-a716-446655440001",
+        "name": "RSI cập nhật",
+        "code": "indicator(\"RSI\", overlay=false)\nr = ta.rsi(close, 14)\nplot(r)",
+        "kind": "indicator",
+        "created_at": "2026-12-13T09:05:00Z",
+        "updated_at": "2026-12-13T09:06:00Z"
+      }
+    },
+    {
+      "name": "updateScript · xung đột base_updated_at",
+      "operationId": "updateScript",
+      "status": 409,
+      "tham_so": {
+        "script_id": "550e8400-e29b-41d4-a716-446655440001"
+      },
+      "request": {
+        "name": "RSI cũ",
+        "code": "plot(close)",
+        "kind": "indicator",
+        "base_updated_at": "2026-12-13T09:05:00Z"
+      },
+      "response": {
+        "error": {
+          "code": "script_conflict",
+          "message": "Script đã được cập nhật ở nơi khác. Hãy tải lại rồi thử lại.",
+          "details": [],
+          "request_id": "req_01JCAAAAC1"
+        }
+      }
+    },
+    {
+      "name": "deleteScript · xóa thành công",
+      "operationId": "deleteScript",
+      "status": 204,
+      "tham_so": {
+        "script_id": "550e8400-e29b-41d4-a716-446655440001"
+      }
     }
   ]
 }

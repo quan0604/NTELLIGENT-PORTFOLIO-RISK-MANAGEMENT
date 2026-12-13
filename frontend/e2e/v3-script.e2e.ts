@@ -1,0 +1,288 @@
+import { expect, test } from "@playwright/test";
+
+const BARS_XAU = Array.from({ length: 65 }, (_, i) => {
+  const base = 3000 + Math.sin(i * 0.2) * 30 + i * 0.6;
+  return {
+    open_time: 1_765_500_000 + i * 300,
+    open: base.toFixed(2),
+    high: (base + 5).toFixed(2),
+    low: (base - 4).toFixed(2),
+    close: (base + 2.5).toFixed(2),
+    volume: "1200",
+    source: "simulated",
+  };
+});
+
+const INSTRUMENTS = [
+  {
+    id: 5,
+    symbol: "XAUUSD",
+    name: "Vàng / Đô la Mỹ",
+    kind: "commodity",
+    source: "simulated",
+    quote_currency: "USD",
+    price_decimals: 2,
+    sort_order: 1,
+    asset_id: null,
+    is_live: false,
+    last: "3040.00",
+    day_change_pct: "0.45",
+    flagged: true,
+    spark: Array.from({ length: 24 }, (_, idx) => 3020 + idx * 0.8),
+  },
+];
+
+interface SavedScriptRow {
+  id: string;
+  name: string;
+  code: string;
+  kind: "indicator" | "strategy";
+  created_at: string;
+  updated_at: string;
+}
+
+test("script editor keyboard flow, ta.wma line error, CSRF save, reload into IndicatorMenu, and conflict handling", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  const savedByUser = new Map<string, SavedScriptRow[]>();
+  const postPayloads: { csrf: string | null; body: unknown }[] = [];
+  let triggerConflictOnNextPut = false;
+
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-scr-a", email: "a@vidu.vn", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-scr-a", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") {
+      await route.fulfill({ json: { google: false } });
+    } else if (pathname === "/api/v1/notifications") {
+      await route.fulfill({ json: { items: [], unread_count: 0 } });
+    } else if (pathname === "/api/v1/instruments") {
+      await route.fulfill({ json: { items: INSTRUMENTS } });
+    } else if (pathname.endsWith("/candles")) {
+      await route.fulfill({ json: { instrument_id: 5, interval: "5m", source: "simulated", bars: BARS_XAU } });
+    } else if (pathname === "/api/v1/scripts" && req.method() === "GET") {
+      await route.fulfill({ json: { items: savedByUser.get("u-scr-a") ?? [] } });
+    } else if (pathname === "/api/v1/scripts" && req.method() === "POST") {
+      const csrf = req.headers()["x-csrf-token"] ?? null;
+      const body = req.postDataJSON() as { name: string; code: string; kind: "indicator" | "strategy" };
+      postPayloads.push({ csrf, body });
+      if (!csrf) {
+        await route.fulfill({ status: 403, json: { error: { code: "csrf_failed", message: "Thiếu CSRF token." } } });
+        return;
+      }
+      const created: SavedScriptRow = {
+        id: `scr-${(savedByUser.get("u-scr-a") ?? []).length + 1}`,
+        name: body.name,
+        code: body.code,
+        kind: body.kind,
+        created_at: "2026-12-13T10:00:00Z",
+        updated_at: "2026-12-13T10:00:00.000001Z",
+      };
+      savedByUser.set("u-scr-a", [created, ...(savedByUser.get("u-scr-a") ?? [])]);
+      await route.fulfill({ status: 201, json: created });
+    } else if (pathname.startsWith("/api/v1/scripts/") && req.method() === "PUT") {
+      if (triggerConflictOnNextPut) {
+        triggerConflictOnNextPut = false;
+        await route.fulfill({
+          status: 409,
+          json: { error: { code: "script_conflict", message: "Script đã được cập nhật ở nơi khác. Hãy tải lại rồi thử lại." } },
+        });
+        return;
+      }
+      const id = pathname.split("/").pop()!;
+      const body = req.postDataJSON() as { name: string; code: string; kind: "indicator" | "strategy" };
+      const list = savedByUser.get("u-scr-a") ?? [];
+      const existing = list.find((s) => s.id === id);
+      if (!existing) {
+        await route.fulfill({ status: 404, json: { error: { code: "not_found", message: "Không tìm thấy." } } });
+        return;
+      }
+      const updated: SavedScriptRow = { ...existing, name: body.name, code: body.code, kind: body.kind, updated_at: "2026-12-13T10:05:00Z" };
+      savedByUser.set("u-scr-a", list.map((s) => (s.id === id ? updated : s)));
+      await route.fulfill({ json: updated });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+
+  await page.goto("/#/bieu-do?s=XAUUSD&i=5m");
+  await expect(page.locator("#cv")).toBeVisible();
+
+  // Keyboard-only: focus Script button and press Enter to open Dock
+  const scriptBtn = page.getByRole("button", { name: "Script", exact: true });
+  await scriptBtn.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".dock")).toHaveAttribute("data-open", "true");
+
+  // Select "Cắt MA 20/50", run via Ctrl+Enter -> appears in chart legend & edMsg
+  await page.locator("#tplSel").selectOption("ma");
+  const codeIn = page.locator("#codeIn");
+  await codeIn.focus();
+  await page.keyboard.press("Control+Enter");
+  await expect(page.locator("#indLegend")).toContainText("Cắt MA 20/50");
+  await expect(page.locator("#edMsg")).toContainText('Đã thêm "Cắt MA 20/50" vào biểu đồ.');
+
+  // Tab inserts 4 spaces inside #codeIn
+  await codeIn.fill("a = close");
+  await codeIn.evaluate((el: HTMLTextAreaElement) => {
+    el.setSelectionRange(0, 0);
+  });
+  await page.keyboard.press("Tab");
+  await expect(codeIn).toHaveValue("    a = close");
+
+  // Replace line 4 with ta.wma and run via Ctrl+Enter -> exact error line highlighted red + Vietnamese message
+  const badCode = [
+    "//@version=5",
+    'strategy("Cắt MA 20/50", overlay=true)',
+    "nhanh = ta.sma(close, 20)",
+    "cham = ta.wma(close, 50)",
+    "plot(nhanh)",
+  ].join("\n");
+  await codeIn.fill(badCode);
+  await page.keyboard.press("Control+Enter");
+  await expect(page.locator("#codeGut span.bad")).toHaveText("4");
+  await expect(page.locator("#edMsg")).toContainText("Dòng 4:");
+  await expect(page.locator("#edMsg")).toContainText('Bản này chưa hỗ trợ hàm "ta.wma".');
+
+  // Esc blurs editor textarea cleanly
+  await codeIn.focus();
+  await expect(codeIn).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(codeIn).not.toBeFocused();
+
+  // Save script via button -> POST /api/v1/scripts with CSRF -> toast
+  await page.locator("[data-script-save]").click();
+  await expect.poll(() => postPayloads.length).toBe(1);
+  expect(postPayloads[0]).toMatchObject({
+    csrf: "csrf-scr-a",
+    body: { name: "Cắt MA 20/50", kind: "strategy", code: badCode },
+  });
+  await expect(page.locator(".toasts .toast", { hasText: "Đã lưu script" })).toBeVisible();
+
+  // Trigger a 409 version conflict on update -> clear error notice without silent overwrite
+  triggerConflictOnNextPut = true;
+  await codeIn.fill('//@version=5\nindicator("Sửa mới", overlay=true)\nplot(close)');
+  await page.locator("[data-script-save]").click();
+  await expect(page.locator("#edMsg")).toContainText("Script đã được cập nhật ở nơi khác");
+
+  // Reload page -> saved script appears in "Script của tôi" inside IndicatorMenu
+  await page.reload();
+  await page.locator("[data-act='inds']").click();
+  const flyout = page.locator("#flyout.open");
+  await expect(flyout).toBeVisible();
+  await expect(flyout).toContainText("Script của tôi");
+  await expect(flyout.getByRole("menuitem", { name: /Cắt MA 20\/50/ })).toHaveCount(2);
+  await expect(flyout.getByRole("button", { name: "Xóa script Cắt MA 20/50", exact: true })).toBeVisible();
+});
+
+test("stale script GET/POST response from account A does not overwrite user edits or contaminate account B", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  let activeUser: "u-a" | "u-b" = "u-a";
+  let markGetAStarted!: () => void;
+  const getAStarted = new Promise<void>((r) => { markGetAStarted = r; });
+  let releaseGetA!: () => void;
+  const getAHeld = new Promise<void>((r) => { releaseGetA = r; });
+  let getACount = 0;
+
+  let markPostAStarted!: () => void;
+  const postAStarted = new Promise<void>((r) => { markPostAStarted = r; });
+  let releasePostA!: () => void;
+  const postAHeld = new Promise<void>((r) => { releasePostA = r; });
+
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({
+        json: {
+          user: {
+            id: activeUser,
+            email: activeUser === "u-a" ? "a@vidu.vn" : "b@vidu.vn",
+            display_name: activeUser === "u-a" ? "User A" : "User B",
+            role: "user",
+          },
+          csrf_token: `csrf-${activeUser}`,
+          session_expires_at: "2030-01-01T00:00:00Z",
+        },
+      });
+    } else if (pathname === "/api/v1/auth/providers") {
+      await route.fulfill({ json: { google: false } });
+    } else if (pathname === "/api/v1/notifications") {
+      await route.fulfill({ json: { items: [], unread_count: 0 } });
+    } else if (pathname === "/api/v1/instruments") {
+      await route.fulfill({ json: { items: INSTRUMENTS } });
+    } else if (pathname.endsWith("/candles")) {
+      await route.fulfill({ json: { instrument_id: 5, interval: "5m", source: "simulated", bars: BARS_XAU } });
+    } else if (pathname === "/api/v1/scripts" && req.method() === "GET") {
+      if (activeUser === "u-a") {
+        getACount += 1;
+        if (getACount === 1) {
+          markGetAStarted();
+          await getAHeld;
+        }
+        await route.fulfill({
+          json: {
+            items: [{
+              id: "script-only-a",
+              name: "Script riêng của A",
+              code: 'indicator("A")\nplot(close)',
+              kind: "indicator",
+              created_at: "2026-12-13T10:00:00Z",
+              updated_at: "2026-12-13T10:00:00Z",
+            }],
+          },
+        });
+      } else {
+        await route.fulfill({ json: { items: [] } });
+      }
+    } else if (pathname === "/api/v1/scripts" && req.method() === "POST") {
+      markPostAStarted();
+      await postAHeld;
+      await route.fulfill({
+        status: 201,
+        json: {
+          id: "post-late-a",
+          name: "Lưu muộn A",
+          code: 'indicator("Late A")\nplot(close)',
+          kind: "indicator",
+          created_at: "2026-12-13T10:01:00Z",
+          updated_at: "2026-12-13T10:01:00Z",
+        },
+      });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+
+  await page.goto("/#/bieu-do?s=XAUUSD&i=5m");
+  await getAStarted;
+
+  // Open dock and edit code BEFORE A's initial GET resolves
+  await page.getByRole("button", { name: "Script", exact: true }).click();
+  const codeIn = page.locator("#codeIn");
+  await codeIn.fill('//@version=5\nindicator("Đang gõ dở")\nplot(close)');
+
+  // Release A's GET -> must not overwrite user's edited textarea content
+  releaseGetA();
+  await page.waitForTimeout(150);
+  await expect(codeIn).toHaveValue('//@version=5\nindicator("Đang gõ dở")\nplot(close)');
+
+  // Start POST /scripts on A, then switch session to B BEFORE A's POST completes
+  await page.locator("[data-script-save]").click();
+  await postAStarted;
+
+  activeUser = "u-b";
+  await page.reload();
+  await expect(page.locator("#cv")).toBeVisible();
+
+  releasePostA();
+  await page.waitForTimeout(150);
+
+  await page.locator("[data-act='inds']").click();
+  const flyoutB = page.locator("#flyout.open");
+  await expect(flyoutB).toBeVisible();
+  await expect(flyoutB).not.toContainText("Script riêng của A");
+  await expect(flyoutB).not.toContainText("Lưu muộn A");
+});
