@@ -28,6 +28,7 @@ const parityInstruments = [
   id: Number(id), symbol: String(symbol), name: String(name), kind: String(kind), source: String(source),
   quote_currency: String(quote_currency), price_decimals: 2, sort_order: index + 1, asset_id: null,
   is_live: source !== "simulated", last: String(last), day_change_pct: String(change), flagged: Boolean(flagged),
+  spark: Array.from({ length: 24 }, (_, idx) => Number(last) * (0.98 + ((idx % 5) * 0.008))),
 }));
 
 async function setupBangLenh(page: Page): Promise<void> {
@@ -591,6 +592,116 @@ async function setupDrawerReport(page: Page): Promise<void> {
   await expect(page.getByRole("dialog", { name: "Tạo báo cáo" })).toBeVisible();
 }
 
+function buildParityBars(count = 120, base = 3032.5) {
+  const nowSec = Math.floor(Date.UTC(2026, 11, 12, 12, 0, 0) / 1000);
+  return Array.from({ length: count }, (_, idx) => {
+    const open = base + Math.sin(idx * 0.25) * 14 + (idx - count / 2) * 0.15;
+    const close = open + ((idx % 3 === 0 ? 1 : -1) * 4.2);
+    const high = Math.max(open, close) + 3.5;
+    const low = Math.min(open, close) - 3.5;
+    return {
+      open_time: nowSec - (count - idx) * 300,
+      open: open.toFixed(2),
+      high: high.toFixed(2),
+      low: low.toFixed(2),
+      close: close.toFixed(2),
+      volume: String(120 + idx * 3),
+      source: "simulated",
+    };
+  });
+}
+
+async function installBieuDoFixtures(
+  page: Page,
+  mode: "ready" | "loading" | "empty" | "error",
+): Promise<void> {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route("**/api/v1/**", async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-parity", email: "lan@example.test", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-parity", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") {
+      await route.fulfill({ json: { google: false } });
+    } else if (pathname === "/api/v1/notifications") {
+      await route.fulfill({ json: { items: [], unread_count: 1 } });
+    } else if (pathname === "/api/v1/instruments") {
+      await route.fulfill({ json: { items: parityInstruments } });
+    } else if (pathname.endsWith("/candles")) {
+      if (mode === "loading") {
+        await new Promise(() => {});
+        return;
+      }
+      if (mode === "error") {
+        await route.fulfill({ status: 503, json: { error: { code: "feed_down", message: "Mất kết nối nguồn giá" } } });
+        return;
+      }
+      if (mode === "empty") {
+        await route.fulfill({ json: { instrument_id: 5, interval: "5m", source: "simulated", bars: [] } });
+        return;
+      }
+      await route.fulfill({ json: { instrument_id: 5, interval: "5m", source: "simulated", bars: buildParityBars() } });
+    } else if (pathname === "/api/v1/price-alerts") {
+      await route.fulfill({
+        json: {
+          items: [
+            { id: "al-1", instrument_id: 5, symbol: "XAUUSD", target_price: "3750.00", direction: "above", source: "simulated", status: "active", created_at: "2026-12-12T08:00:00Z", triggered_at: null },
+            { id: "al-2", instrument_id: 1, symbol: "BTCUSDT", target_price: "46500.00", direction: "below", source: "binance_spot", status: "active", created_at: "2026-12-12T08:10:00Z", triggered_at: null },
+          ],
+        },
+      });
+    } else if (pathname === "/api/v1/price-alerts/log") {
+      await route.fulfill({
+        json: {
+          items: [
+            { id: "log-1", symbol: "XAUUSD", direction: "above", target_price: "3000.00", trigger_price: "3005.20", triggered_at: "2026-12-12T09:15:00Z", email_status: "sent" },
+          ],
+        },
+      });
+    } else if (pathname === "/api/v1/economic-events") {
+      await route.fulfill({
+        json: {
+          items: [
+            { id: "ev-1", country: "US", currency: "USD", title: "CPI Core (MoM)", impact: "high", release_at: "2026-12-12T13:30:00Z", forecast: "0.3%", previous: "0.3%", actual: null },
+            { id: "ev-2", country: "EU", currency: "EUR", title: "ECB Rate Decision", impact: "medium", release_at: "2026-12-12T14:15:00Z", forecast: "3.25%", previous: "3.50%", actual: null },
+          ],
+        },
+      });
+    } else if (pathname === "/api/v1/portfolios") {
+      await route.fulfill({ json: { items: [{ id: "pf-vn", name: "Danh mục tăng trưởng", description: null, base_currency: "VND", transaction_count: 1, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-12-12T00:00:00Z" }] } });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+}
+
+async function setupBieuDo(page: Page): Promise<void> {
+  await installBieuDoFixtures(page, "ready");
+  await page.goto("/#/bieu-do?s=XAUUSD&i=5m");
+  await expect(page.getByRole("button", { name: "Đổi mã, đang xem XAUUSD", exact: true })).toBeVisible();
+  await expect(page.locator("canvas[aria-label*='XAUUSD']")).toBeVisible();
+}
+
+async function setupBieuDoLoading(page: Page): Promise<void> {
+  await installBieuDoFixtures(page, "loading");
+  await page.goto("/#/bieu-do?s=XAUUSD&i=5m");
+  await expect(page.getByRole("button", { name: "Đổi mã, đang xem XAUUSD", exact: true })).toBeVisible();
+  await expect(page.locator(".chart-wrap[aria-busy='true']")).toBeVisible();
+}
+
+async function setupBieuDoEmpty(page: Page): Promise<void> {
+  await installBieuDoFixtures(page, "empty");
+  await page.goto("/#/bieu-do?s=XAUUSD&i=5m");
+  await expect(page.getByRole("button", { name: "Đổi mã, đang xem XAUUSD", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Chưa có nến cho XAUUSD", exact: true })).toBeVisible();
+}
+
+async function setupBieuDoError(page: Page): Promise<void> {
+  await installBieuDoFixtures(page, "error");
+  await page.goto("/#/bieu-do?s=XAUUSD&i=5m");
+  await expect(page.getByRole("button", { name: "Đổi mã, đang xem XAUUSD", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Mất kết nối nguồn giá", exact: true })).toBeVisible();
+}
+
 export const VIEW_SETUP: Record<string, (page: Page) => Promise<void>> = {
   "bang-lenh": setupBangLenh,
   "dang-nhap": setupDangNhap,
@@ -611,6 +722,10 @@ export const VIEW_SETUP: Record<string, (page: Page) => Promise<void>> = {
   "bao-cao": setupBaoCao,
   "ngan-keo-newalert": setupDrawerNewAlert,
   "ngan-keo-report": setupDrawerReport,
+  "bieu-do": setupBieuDo,
+  "trang-thai-loading-bieu-do": setupBieuDoLoading,
+  "trang-thai-empty-bieu-do": setupBieuDoEmpty,
+  "trang-thai-error-bieu-do": setupBieuDoError,
 };
 
 test("parity inventory exposes fixed labels and class lists", () => {
@@ -1000,6 +1115,38 @@ for (const [viewName, setup] of Object.entries(VIEW_SETUP)) {
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
         await settleThemeTransition(page, theme === "dark" ? "rgb(9, 12, 17)" : "rgb(244, 246, 249)");
         await page.screenshot({ path: testInfo.outputPath(`ngan-keo-report-${theme}.png`), fullPage: true });
+      }
+      return;
+    }
+
+    if (viewName === "bieu-do" || viewName === "trang-thai-loading-bieu-do" || viewName === "trang-thai-empty-bieu-do" || viewName === "trang-thai-error-bieu-do") {
+      for (const heading of ["Bàn biểu đồ", "Watchlist", "Cảnh báo", "Lịch kinh tế"]) {
+        expect(expected.headings).toContain(heading);
+        await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+      }
+      for (const button of ["Con trỏ", "Đường", "Fibonacci và Gann", "Hình học", "1m", "5m", "15m", "1h", "4h", "1D", "Kiểu biểu đồ: nến"]) {
+        expect(expected.buttons).toContain(button);
+        await expect(page.getByRole("button", { name: button, exact: true }).first()).toBeVisible();
+      }
+      for (const className of ["ws", "ws-tools", "ws-center", "ws-bar", "ws-side", "chart-wrap", ...(viewName === "bieu-do" ? ["dock"] : []), "ranges", "wl-row", "al-row", "ev"]) {
+        expect(expected.classes).toContain(className);
+        await expect(page.locator(`.${className}`).first()).toBeVisible();
+      }
+      if (viewName === "trang-thai-error-bieu-do") {
+        expect(expected.buttons).toContain("Thử lại ngay");
+        await expect(page.getByRole("button", { name: "Thử lại ngay", exact: true })).toBeVisible();
+      }
+      if (viewName === "bieu-do") {
+        for (const theme of ["dark", "light"] as const) {
+          await page.evaluate((nextTheme) => { document.documentElement.dataset.theme = nextTheme; }, theme);
+          await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+          await settleThemeTransition(page, theme === "dark" ? "rgb(9, 12, 17)" : "rgb(244, 246, 249)");
+          await page.screenshot({ path: testInfo.outputPath(`bieu-do-${theme}.png`), fullPage: true });
+        }
+      } else {
+        await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+        await settleThemeTransition(page, "rgb(9, 12, 17)");
+        await page.screenshot({ path: testInfo.outputPath(`${viewName}-dark.png`), fullPage: true });
       }
     }
   });

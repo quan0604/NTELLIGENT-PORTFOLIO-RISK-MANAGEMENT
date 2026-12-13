@@ -24,6 +24,7 @@ class InstrumentOut(BaseModel):
     last: str | None
     day_change_pct: str | None
     flagged: bool
+    spark: list[float]
 
 
 class InstrumentListOut(BaseModel):

@@ -1,0 +1,372 @@
+import { drawChart, type ChartType } from "./draw";
+import {
+  clampOffset,
+  DEFAULT_BW,
+  INERTIA_DECAY,
+  MAX_BW,
+  MIN_BW,
+  PRICE_AXIS_W,
+  PRICE_LERP,
+  visibleRange,
+  xToIndex,
+  ZOOM_LERP,
+  type Bar,
+} from "./scales";
+
+export interface ChartEngineOptions {
+  symbol: string;
+  sourceLabel: string;
+  priceDigits: number;
+  intervalMs: number;
+  onHover?: (bar: Bar | null) => void;
+  onContextMenu?: (x: number, y: number, price: number, onAxis: boolean) => void;
+  onPickReplay?: (index: number) => void;
+}
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== "undefined"
+    && typeof window.matchMedia === "function"
+    && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+export class ChartEngine {
+  private readonly cv: HTMLCanvasElement;
+  private readonly ctx: CanvasRenderingContext2D | null;
+  private readonly parent: HTMLElement | null;
+  private opts: ChartEngineOptions;
+
+  private data: Bar[] = [];
+  private chartType: ChartType = "candle";
+  private bw = DEFAULT_BW;
+  private bwT = DEFAULT_BW;
+  private off = 0;
+  private vel = 0;
+  private zx: number | null = null;
+  private priceT: number | null = null;
+  private mouse: { x: number; y: number } | null = null;
+  private drag: { x: number; off: number; lx: number; lt: number } | null = null;
+  private raf = 0;
+  private lastT = 0;
+  private w = 0;
+  private h = 0;
+  private destroyed = false;
+
+  // Hook cho các task sau (Task 41-46)
+  private alerts: unknown[] = [];
+  private indicators: unknown[] = [];
+  private script: unknown = null;
+  private drawings: unknown[] = [];
+
+  private readonly ro: ResizeObserver | null;
+
+  constructor(canvas: HTMLCanvasElement, opts: ChartEngineOptions) {
+    this.cv = canvas;
+    this.ctx = canvas.getContext("2d");
+    this.parent = canvas.parentElement;
+    this.opts = { ...opts };
+
+    const target = this.parent ?? this.cv;
+    this.ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => this.size()) : null;
+    this.ro?.observe(target);
+
+    target.addEventListener("wheel", this.onWheel as EventListener, { passive: false });
+    target.addEventListener("pointerdown", this.onPointerDown as EventListener);
+    target.addEventListener("pointermove", this.onPointerMove as EventListener);
+    target.addEventListener("pointerup", this.onPointerUp as EventListener);
+    target.addEventListener("pointerleave", this.onPointerLeave as EventListener);
+    target.addEventListener("contextmenu", this.onContextMenu as EventListener);
+    this.cv.addEventListener("keydown", this.onKeyDown as EventListener);
+
+    this.size();
+  }
+
+  setBars(bars: readonly Bar[]): void {
+    this.data = bars.map((b) => ({ ...b }));
+    this.priceT = null;
+    this.off = clampOffset(this.off, this.data.length);
+    this.draw();
+  }
+
+  applyBar(bar: Bar): void {
+    const last = this.data[this.data.length - 1];
+    if (!last) {
+      this.data = [{ ...bar }];
+      this.draw();
+      return;
+    }
+    if (bar.t < last.t) {
+      return;
+    }
+    if (bar.t > last.t) {
+      this.data.push({ ...bar });
+      this.off = clampOffset(this.off, this.data.length);
+    } else {
+      last.o = bar.o;
+      last.h = Math.max(last.h, bar.h);
+      last.l = Math.min(last.l, bar.l);
+      last.v = bar.v;
+    }
+    if (prefersReducedMotion()) {
+      const cur = this.data[this.data.length - 1];
+      cur.c = bar.c;
+      cur.h = Math.max(cur.h, bar.c);
+      cur.l = Math.min(cur.l, bar.c);
+      this.priceT = null;
+      this.draw();
+    } else {
+      this.priceT = bar.c;
+      this.loop();
+    }
+  }
+
+  setChartType(type: ChartType): void {
+    this.chartType = type;
+    this.draw();
+  }
+
+  setMeta(next: Partial<ChartEngineOptions>): void {
+    this.opts = { ...this.opts, ...next };
+    this.draw();
+  }
+
+  setAlerts(list: unknown[]): void {
+    this.alerts = list;
+  }
+
+  setIndicators(list: unknown[]): void {
+    this.indicators = list;
+  }
+
+  setScript(program: unknown): void {
+    this.script = program;
+  }
+
+  setDrawings(list: unknown[]): void {
+    this.drawings = list;
+  }
+
+  resetView(): void {
+    this.bw = DEFAULT_BW;
+    this.bwT = DEFAULT_BW;
+    this.off = 0;
+    this.vel = 0;
+    this.draw();
+  }
+
+  getBars(): readonly Bar[] {
+    return this.data;
+  }
+
+  getViewState(): { offset: number; barWidth: number; barWidthTarget: number } {
+    return { offset: this.off, barWidth: this.bw, barWidthTarget: this.bwT };
+  }
+
+  handleKey(key: string): boolean {
+    if (key === "ArrowLeft") {
+      this.off = clampOffset(this.off + 4, this.data.length);
+      this.draw();
+      return true;
+    }
+    if (key === "ArrowRight") {
+      this.off = clampOffset(this.off - 4, this.data.length);
+      this.draw();
+      return true;
+    }
+    if (key === "+" || key === "=") {
+      this.bwT = Math.max(MIN_BW, Math.min(MAX_BW, this.bwT * 1.15));
+      if (prefersReducedMotion()) {
+        this.bw = this.bwT;
+        this.draw();
+      } else {
+        this.loop();
+      }
+      return true;
+    }
+    if (key === "-" || key === "_") {
+      this.bwT = Math.max(MIN_BW, Math.min(MAX_BW, this.bwT * 0.87));
+      if (prefersReducedMotion()) {
+        this.bw = this.bwT;
+        this.draw();
+      } else {
+        this.loop();
+      }
+      return true;
+    }
+    return false;
+  }
+
+  draw(): void {
+    if (this.destroyed || !this.ctx || !this.w || !this.h) return;
+    const { hoverBar } = drawChart(this.ctx, {
+      bars: this.data,
+      width: this.w,
+      height: this.h,
+      barWidth: this.bw,
+      offset: this.off,
+      chartType: this.chartType,
+      priceDigits: this.opts.priceDigits,
+      intervalMs: this.opts.intervalMs,
+      mouse: this.mouse,
+    });
+    this.opts.onHover?.(hoverBar);
+  }
+
+  size(): void {
+    if (this.destroyed || !this.ctx) return;
+    const el = this.parent ?? this.cv;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const dpr = (typeof window !== "undefined" ? window.devicePixelRatio : 1) || 1;
+    this.w = r.width;
+    this.h = r.height;
+    this.cv.width = r.width * dpr;
+    this.cv.height = r.height * dpr;
+    this.cv.style.width = `${r.width}px`;
+    this.cv.style.height = `${r.height}px`;
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.draw();
+  }
+
+  destroy(): void {
+    this.destroyed = true;
+    if (this.raf) {
+      cancelAnimationFrame(this.raf);
+      this.raf = 0;
+    }
+    this.ro?.disconnect();
+    const target = this.parent ?? this.cv;
+    target.removeEventListener("wheel", this.onWheel as EventListener);
+    target.removeEventListener("pointerdown", this.onPointerDown as EventListener);
+    target.removeEventListener("pointermove", this.onPointerMove as EventListener);
+    target.removeEventListener("pointerup", this.onPointerUp as EventListener);
+    target.removeEventListener("pointerleave", this.onPointerLeave as EventListener);
+    target.removeEventListener("contextmenu", this.onContextMenu as EventListener);
+    this.cv.removeEventListener("keydown", this.onKeyDown as EventListener);
+    void this.alerts;
+    void this.indicators;
+    void this.script;
+    void this.drawings;
+  }
+
+  private loop(): void {
+    if (this.raf || this.destroyed) return;
+    const step = () => {
+      this.raf = 0;
+      if (this.destroyed) return;
+      let more = false;
+      const now = performance.now();
+      const dt = Math.min(48, now - (this.lastT || now));
+      this.lastT = now;
+
+      if (Math.abs(this.bwT - this.bw) > 0.01) {
+        const v = visibleRange(this.data.length, this.w, this.bw, this.off);
+        const idx = this.zx !== null ? xToIndex(this.zx, v, this.bw) : null;
+        this.bw += (this.bwT - this.bw) * ZOOM_LERP;
+        if (idx !== null && this.zx !== null) {
+          const pw = Math.max(1, this.w - PRICE_AXIS_W);
+          this.off = clampOffset(this.data.length - (idx + (pw - this.zx) / this.bw + 0.5), this.data.length);
+        }
+        more = true;
+      } else {
+        this.bw = this.bwT;
+      }
+
+      if (!this.drag && Math.abs(this.vel) > 0.0004) {
+        this.off = clampOffset(this.off + this.vel * dt, this.data.length);
+        this.vel *= Math.pow(INERTIA_DECAY, dt / 16);
+        more = true;
+      } else if (!this.drag) {
+        this.vel = 0;
+      }
+
+      if (this.priceT !== null && this.data.length > 0) {
+        const last = this.data[this.data.length - 1];
+        const d = this.priceT - last.c;
+        if (Math.abs(d) > Math.abs(this.priceT) * 1e-7) {
+          last.c += d * PRICE_LERP;
+          last.h = Math.max(last.h, last.c);
+          last.l = Math.min(last.l, last.c);
+          more = true;
+        } else {
+          last.c = this.priceT;
+          this.priceT = null;
+        }
+      }
+
+      this.draw();
+      if (more && !this.destroyed) {
+        this.raf = requestAnimationFrame(step);
+      }
+    };
+    this.lastT = performance.now();
+    this.raf = requestAnimationFrame(step);
+  }
+
+  private readonly onWheel = (e: WheelEvent) => {
+    e.preventDefault();
+    const r = this.cv.getBoundingClientRect();
+    this.zx = Math.min(e.clientX - r.left, Math.max(1, this.w - PRICE_AXIS_W));
+    this.bwT = Math.max(MIN_BW, Math.min(MAX_BW, this.bwT * (e.deltaY < 0 ? 1.15 : 0.87)));
+    if (prefersReducedMotion()) {
+      this.bw = this.bwT;
+      this.draw();
+    } else {
+      this.loop();
+    }
+  };
+
+  private readonly onPointerDown = (e: PointerEvent) => {
+    if (e.button !== 0) return;
+    this.vel = 0;
+    this.drag = { x: e.clientX, off: this.off, lx: e.clientX, lt: performance.now() };
+    const target = this.parent ?? this.cv;
+    target.setPointerCapture?.(e.pointerId);
+    target.style.cursor = "grabbing";
+  };
+
+  private readonly onPointerMove = (e: PointerEvent) => {
+    const r = this.cv.getBoundingClientRect();
+    this.mouse = { x: e.clientX - r.left, y: e.clientY - r.top };
+    if (this.drag) {
+      const now = performance.now();
+      const dt = Math.max(1, now - this.drag.lt);
+      const v = (e.clientX - this.drag.lx) / this.bw / dt;
+      this.vel = Math.max(-0.08, Math.min(0.08, this.vel * 0.6 + v * 0.4));
+      this.drag.lx = e.clientX;
+      this.drag.lt = now;
+      this.off = clampOffset(this.drag.off + (e.clientX - this.drag.x) / this.bw, this.data.length);
+    }
+    this.draw();
+  };
+
+  private readonly onPointerUp = () => {
+    if (!this.drag) return;
+    this.drag = null;
+    const target = this.parent ?? this.cv;
+    target.style.cursor = "";
+    if (Math.abs(this.vel) > 0.002 && !prefersReducedMotion()) {
+      this.lastT = performance.now();
+      this.loop();
+    } else {
+      this.vel = 0;
+    }
+  };
+
+  private readonly onPointerLeave = () => {
+    this.mouse = null;
+    this.draw();
+  };
+
+  private readonly onContextMenu = (e: MouseEvent) => {
+    e.preventDefault();
+    const r = this.cv.getBoundingClientRect();
+    const mx = e.clientX - r.left;
+    this.opts.onContextMenu?.(e.clientX, e.clientY, 0, mx > this.w - PRICE_AXIS_W);
+  };
+
+  private readonly onKeyDown = (e: KeyboardEvent) => {
+    if (this.handleKey(e.key)) {
+      e.preventDefault();
+    }
+  };
+}

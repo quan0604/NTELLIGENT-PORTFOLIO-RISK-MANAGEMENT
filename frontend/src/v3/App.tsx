@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, apiRequest } from "../api/client";
 import { getCurrentSession, getPortfolios } from "../api/resources";
 import type { AuthSession, Portfolio } from "../api/types";
-import { listInstruments, setFlag, type InstrumentRow } from "../api/workspace";
+import { listInstruments, setFlag, type InstrumentRow, type WsInterval } from "../api/workspace";
 import { LoginPage } from "./pages/LoginPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { PortfolioPage } from "./pages/PortfolioPage";
@@ -12,9 +12,11 @@ import { LegacyPage, type LegacyRouteId } from "./pages/LegacyPage";
 import { ReportsPage } from "./pages/ReportsPage";
 import { RiskPage } from "./pages/RiskPage";
 import { TransactionsPage } from "./pages/TransactionsPage";
+import { WorkspacePage } from "./chart/WorkspacePage";
 import type { PaperGroup } from "../v2/pages/PaperGroupsPage";
 import { SessionProvider, useSession } from "../v2/session";
-import { pickBadge, type QuoteEvent, type StreamStatus, type ViewedQuote } from "../v2/workspace/live-model";
+import { pickBadge, type BarEvent, type QuoteEvent, type StreamStatus, type ViewedQuote } from "../v2/workspace/live-model";
+import { DEFAULT_INTERVAL } from "../v2/workspace/workspace-model";
 import { useLiveStream } from "../v2/workspace/useLiveStream";
 import { Icon, type IconName } from "./design/icons";
 import { navigate, parseRoute, type RouteId } from "./router";
@@ -61,7 +63,10 @@ function V3Workspace() {
   const [connectionAt, setConnectionAt] = useState(Date.now());
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [instrumentsLoading, setInstrumentsLoading] = useState(true);
   const [instrumentsError, setInstrumentsError] = useState(false);
+  const [latestBarEvent, setLatestBarEvent] = useState<BarEvent | null>(null);
+  const [seriesSource, setSeriesSource] = useState<string | null>(null);
   const [paperGroup, setPaperGroup] = useState<{ owner: string | null; group: PaperGroup | null }>({
     owner: null,
     group: null,
@@ -95,9 +100,10 @@ function V3Workspace() {
   useEffect(() => {
     if (session.status !== "signed-in") return;
     const controller = new AbortController();
+    setInstrumentsLoading(true);
     listInstruments({}, controller.signal).then((rows) => {
-      if (!controller.signal.aborted) { setInstruments(rows); setInstrumentsError(false); }
-    }).catch(() => { if (!controller.signal.aborted) setInstrumentsError(true); });
+      if (!controller.signal.aborted) { setInstruments(rows); setInstrumentsError(false); setInstrumentsLoading(false); }
+    }).catch(() => { if (!controller.signal.aborted) { setInstrumentsError(true); setInstrumentsLoading(false); } });
     apiRequest<{ items?: unknown[]; unread_count?: number }>("/notifications", { signal: controller.signal })
       .then((response) => { if (!controller.signal.aborted) setUnread(Math.max(0, response.unread_count ?? 0)); })
       .catch(() => { if (!controller.signal.aborted) setUnread(0); });
@@ -155,6 +161,12 @@ function V3Workspace() {
     const symbol = route.params.get("s");
     return symbol ? instruments.find((item) => item.symbol.toLocaleUpperCase("en-US") === symbol.toLocaleUpperCase("en-US") || String(item.id) === symbol) ?? null : null;
   }, [instruments, route.params]);
+  const effectiveInstrument = selectedInstrument ?? (route.id === "bieu-do" && instruments.length > 0 ? instruments[0] : null);
+  const rawInterval = route.params.get("i");
+  const activeInterval: WsInterval =
+    rawInterval === "1m" || rawInterval === "5m" || rawInterval === "15m" || rawInterval === "1h" || rawInterval === "4h" || rawInterval === "1d"
+      ? rawInterval
+      : DEFAULT_INTERVAL;
   const watchIds = useMemo(() => {
     const flaggedIds = instruments.filter((item) => item.flagged).slice(0, 50).map((item) => String(item.id));
     if (flaggedIds.length > 0) return flaggedIds;
@@ -162,7 +174,7 @@ function V3Workspace() {
   }, [instruments]);
   const onStreamStatus = useCallback((status: StreamStatus) => setStreamStatus(status), []);
   const onQuote = useCallback((quote: QuoteEvent) => {
-    if (quote.id === selectedInstrument?.id) setViewedQuote({ state: quote.state, source: quote.source, at: Date.now() });
+    if (quote.id === effectiveInstrument?.id) setViewedQuote({ state: quote.state, source: quote.source, at: Date.now() });
     setLiveQuotes((prev) => ({ ...prev, [quote.id]: quote }));
     setInstruments((items) =>
       items.map((item) =>
@@ -171,31 +183,36 @@ function V3Workspace() {
           : item,
       ),
     );
-  }, [selectedInstrument?.id]);
+  }, [effectiveInstrument?.id]);
+  const onBar = useCallback((bar: BarEvent) => {
+    setLatestBarEvent(bar);
+  }, []);
   const streamTarget =
-    route.id === "bieu-do" && selectedInstrument
-      ? { id: String(selectedInstrument.id), interval: "1m" as const }
+    route.id === "bieu-do" && effectiveInstrument
+      ? { id: String(effectiveInstrument.id), interval: activeInterval }
       : (route.id === "tong-quan" || route.id === "canh-bao") && instruments.length > 0
         ? { id: String(instruments[0].id), interval: "1m" as const }
         : null;
   const connection = useLiveStream(
     streamTarget,
     watchIds,
-    { onStatus: onStreamStatus, onQuote, onBar: () => {}, onReopened: () => {} },
+    { onStatus: onStreamStatus, onQuote, onBar, onReopened: () => {} },
   );
-  useEffect(() => { setConnectionAt(Date.now()); }, [connection, route.id, selectedInstrument?.id]);
+  useEffect(() => { setConnectionAt(Date.now()); }, [connection, route.id, effectiveInstrument?.id, activeInterval]);
   useEffect(() => {
     setStreamStatus(null);
     setViewedQuote(null);
-  }, [route.id, selectedInstrument?.id]);
+    setLatestBarEvent(null);
+    setSeriesSource(null);
+  }, [route.id, effectiveInstrument?.id, activeInterval]);
   useEffect(() => {
-    if (!selectedInstrument) return;
+    if (!effectiveInstrument) return;
     const timer = window.setInterval(() => setConnectionAt(Date.now()), 5_000);
     return () => window.clearInterval(timer);
-  }, [selectedInstrument?.id]);
+  }, [effectiveInstrument?.id]);
 
-  const feedStatus: FeedBadgeStatus = route.id === "bieu-do" && selectedInstrument
-    ? pickBadge({ connection, status: streamStatus, quote: viewedQuote, seriesSource: null, now: connectionAt, staleMs: 20_000 })
+  const feedStatus: FeedBadgeStatus = route.id === "bieu-do" && effectiveInstrument
+    ? pickBadge({ connection, status: streamStatus, quote: viewedQuote, seriesSource, now: connectionAt, staleMs: 20_000 })
     : "idle";
 
   const openPalette = useCallback(() => setPaletteOpen(true), []);
@@ -240,7 +257,7 @@ function V3Workspace() {
     || route.id === "nhap-sao-ke"
     || route.id === "so-sanh-chi-so"
     || route.id === "quan-tri";
-  const crumb = selectedInstrument?.symbol
+  const crumb = effectiveInstrument?.symbol
     ?? (route.id === "danh-muc"
       || route.id === "giao-dich"
       || route.id === "tong-quan"
@@ -405,7 +422,31 @@ function V3Workspace() {
         onProfile={() => navigate("ho-so")}
         searchRef={searchButton}
       />
-      <div className="view"><div className="page scroll"><div className="view-content">{pageBody}</div></div></div>
+      <div className="view">
+        {route.id === "bieu-do"
+          ? (
+            instrumentsLoading && instruments.length === 0
+              ? <div className="page scroll"><Loading /></div>
+              : (
+                <WorkspacePage
+                  userId={session.userId}
+                  instruments={instruments}
+                  instrumentsError={instrumentsError}
+                  selectedInstrument={effectiveInstrument}
+                  interval={activeInterval}
+                  selectedPortfolioId={effectivePortfolioId}
+                  latestBarEvent={latestBarEvent}
+                  onSelectInstrument={(symbol, nextInterval) => navigate("bieu-do", { s: symbol, i: nextInterval })}
+                  onToggleFlag={(instrument) => { void toggleFlag(instrument); }}
+                  onOpenPalette={openPalette}
+                  onNavigate={(id, params) => navigate(id, params)}
+                  onToast={addToast}
+                  onSeriesSourceChange={setSeriesSource}
+                />
+              )
+          )
+          : <div className="page scroll"><div className="view-content">{pageBody}</div></div>}
+      </div>
     </div>
     <CommandPalette
       open={paletteOpen}

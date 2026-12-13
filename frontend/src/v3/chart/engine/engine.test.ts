@@ -1,0 +1,136 @@
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const enginePath = fileURLToPath(new URL("./ChartEngine.ts", import.meta.url));
+
+function makeMockCanvas() {
+  const listeners = new Map<string, Set<EventListener>>();
+  const ctx = {
+    setTransform: vi.fn(),
+    clearRect: vi.fn(),
+    beginPath: vi.fn(),
+    moveTo: vi.fn(),
+    lineTo: vi.fn(),
+    arc: vi.fn(),
+    arcTo: vi.fn(),
+    closePath: vi.fn(),
+    stroke: vi.fn(),
+    fill: vi.fn(),
+    fillRect: vi.fn(),
+    fillText: vi.fn(),
+    setLineDash: vi.fn(),
+    measureText: vi.fn((text: string) => ({ width: text.length * 7 })),
+    strokeStyle: "",
+    fillStyle: "",
+    lineWidth: 1,
+    globalAlpha: 1,
+    font: "",
+    textBaseline: "alphabetic",
+    textAlign: "left",
+  };
+  const parent = {
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 900, height: 500 }),
+    addEventListener: (type: string, fn: EventListener) => {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type)!.add(fn);
+    },
+    removeEventListener: (type: string, fn: EventListener) => {
+      listeners.get(type)?.delete(fn);
+    },
+    setPointerCapture: vi.fn(),
+    style: { cursor: "" },
+  };
+  const canvas = {
+    getContext: () => ctx,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 900, height: 500 }),
+    parentElement: parent,
+    width: 0,
+    height: 0,
+    style: { width: "", height: "" },
+    addEventListener: parent.addEventListener,
+    removeEventListener: parent.removeEventListener,
+  };
+  return { canvas, parent, listeners, ctx };
+}
+
+describe("v3 ChartEngine", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("handles applyBar (same t, newer t, older t), empty/short bars, keyboard pan/zoom, and destroy cleanup", async () => {
+    expect(existsSync(enginePath), "implement ChartEngine.ts").toBe(true);
+    if (!existsSync(enginePath)) return;
+
+    const disconnect = vi.fn();
+    vi.stubGlobal("ResizeObserver", class {
+      observe = vi.fn();
+      disconnect = disconnect;
+    });
+    vi.stubGlobal("requestAnimationFrame", vi.fn(() => 42));
+    const cancelRaf = vi.fn();
+    vi.stubGlobal("cancelAnimationFrame", cancelRaf);
+    vi.stubGlobal("getComputedStyle", vi.fn(() => ({ getPropertyValue: () => "#ffffff" })));
+    vi.stubGlobal("window", {
+      devicePixelRatio: 1,
+      matchMedia: vi.fn(() => ({ matches: true })),
+    });
+
+    const { ChartEngine } = await vi.importActual<typeof import("./ChartEngine")>("./ChartEngine");
+    const { canvas, listeners } = makeMockCanvas();
+
+    const engine = new ChartEngine(canvas as unknown as HTMLCanvasElement, {
+      symbol: "BTCUSDT",
+      sourceLabel: "Trực tiếp · Binance",
+      priceDigits: 2,
+      intervalMs: 60_000,
+    });
+
+    // Empty and single-bar safety
+    engine.setBars([]);
+    engine.setBars([{ t: 1_000, o: 100, h: 105, l: 95, c: 102, v: 10 }]);
+    expect(engine.getBars()).toHaveLength(1);
+
+    // Same timestamp replaces last bar
+    engine.applyBar({ t: 1_000, o: 100, h: 108, l: 95, c: 107, v: 15 });
+    expect(engine.getBars()).toHaveLength(1);
+    expect(engine.getBars()[0].c).toBe(107);
+
+    // Newer timestamp appends
+    engine.applyBar({ t: 61_000, o: 107, h: 110, l: 106, c: 109, v: 20 });
+    expect(engine.getBars()).toHaveLength(2);
+
+    // Older timestamp is ignored
+    engine.applyBar({ t: 500, o: 50, h: 55, l: 45, c: 50, v: 5 });
+    expect(engine.getBars()).toHaveLength(2);
+    expect(engine.getBars()[1].t).toBe(61_000);
+
+    // Keyboard pan & zoom (needs >= 20 bars so max offset > 0)
+    engine.setBars(
+      Array.from({ length: 30 }, (_, i) => ({
+        t: (i + 1) * 60_000,
+        o: 100 + i,
+        h: 105 + i,
+        l: 95 + i,
+        c: 102 + i,
+        v: 10,
+      })),
+    );
+    const beforeOffset = engine.getViewState().offset;
+    engine.handleKey("ArrowLeft");
+    expect(engine.getViewState().offset).toBeGreaterThan(beforeOffset);
+    const beforeBw = engine.getViewState().barWidthTarget;
+    engine.handleKey("+");
+    expect(engine.getViewState().barWidthTarget).toBeGreaterThan(beforeBw);
+    engine.resetView();
+    expect(engine.getViewState()).toEqual({ offset: 0, barWidth: 9, barWidthTarget: 9 });
+
+    // Cleanup removes listeners, disconnects ResizeObserver, cancels RAF
+    engine.destroy();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    for (const set of listeners.values()) {
+      expect(set.size).toBe(0);
+    }
+  });
+});

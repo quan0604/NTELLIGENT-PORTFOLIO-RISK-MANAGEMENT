@@ -1,0 +1,262 @@
+import { nf } from "../../design/format";
+import {
+  indexToX,
+  niceStep,
+  priceRange,
+  priceToY,
+  TIME_AXIS_H,
+  visibleRange,
+  xToIndex,
+  yToPrice,
+  type Bar,
+  type VisibleRange,
+} from "./scales";
+
+export type ChartType = "candle" | "line" | "area";
+
+export interface DrawState {
+  bars: readonly Bar[];
+  width: number;
+  height: number;
+  barWidth: number;
+  offset: number;
+  chartType: ChartType;
+  priceDigits: number;
+  intervalMs: number;
+  mouse: { x: number; y: number } | null;
+}
+
+function readThemeColors() {
+  const cs = typeof document !== "undefined" && typeof getComputedStyle === "function"
+    ? getComputedStyle(document.documentElement)
+    : null;
+  const col = (name: string, fallback: string) => cs?.getPropertyValue(name).trim() || fallback;
+  return {
+    up: col("--up", "#2BC4A4"),
+    dn: col("--dn", "#F0616A"),
+    upBg: col("--up-bg", "rgba(43,196,164,.14)"),
+    grid: col("--grid", "rgba(255,255,255,.05)"),
+    mut: col("--mut", "#8B95A8"),
+    tx: col("--tx", "#E8ECF3"),
+    line: col("--line", "#222A37"),
+    s3: col("--s3", "#1D2430"),
+    acc: col("--acc", "#2BC4A4"),
+    mono: col("--mono", "monospace"),
+  };
+}
+
+function roundRect(
+  c: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+) {
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
+function drawTag(
+  c: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  text: string,
+  bg: string,
+  fg: string,
+  mono: string,
+) {
+  c.font = `600 11px ${mono}`;
+  const w = c.measureText(text).width + 12;
+  c.fillStyle = bg;
+  roundRect(c, x + 2, y - 9, w, 18, 4);
+  c.fill();
+  c.fillStyle = fg;
+  c.textBaseline = "middle";
+  c.fillText(text, x + 8, y + 0.5);
+  c.font = `11px ${mono}`;
+}
+
+export function drawChart(
+  c: CanvasRenderingContext2D,
+  state: DrawState,
+): { vis: VisibleRange; hoverBar: Bar | null } {
+  const { bars, width: w, height: h, barWidth, offset, chartType, priceDigits, intervalMs, mouse } = state;
+  if (!w || !h) {
+    return { vis: { pw: 0, end: 0, start: 0 }, hoverBar: null };
+  }
+
+  const colors = readThemeColors();
+  const vis = visibleRange(bars.length, w, barWidth, offset);
+  const pa = Math.max(40, h - TIME_AXIS_H);
+  const mh = pa;
+  const rg = priceRange(bars, vis.start, vis.end);
+
+  c.clearRect(0, 0, w, h);
+  c.font = `11px ${colors.mono}`;
+
+  const lo = Math.max(0, vis.start);
+  const hiI = Math.min(bars.length, Math.ceil(vis.end));
+
+  // 1. Lưới và trục giá + trục thời gian
+  c.strokeStyle = colors.grid;
+  c.lineWidth = 1;
+  c.fillStyle = colors.mut;
+  c.textBaseline = "middle";
+  const stepP = niceStep((rg.hi - rg.lo) / 6);
+  for (let p = Math.ceil(rg.lo / stepP) * stepP; p < rg.hi; p += stepP) {
+    const y = Math.round(priceToY(p, rg, mh)) + 0.5;
+    if (y > mh * 0.8) continue;
+    c.beginPath();
+    c.moveTo(0, y);
+    c.lineTo(vis.pw, y);
+    c.stroke();
+    c.fillText(nf(p, priceDigits), vis.pw + 8, y);
+  }
+
+  c.textBaseline = "alphabetic";
+  const every = Math.max(1, Math.round(90 / barWidth));
+  const isDaily = intervalMs >= 86_400_000;
+  for (let i = Math.ceil(vis.start / every) * every; i < vis.end; i += every) {
+    const b = bars[i];
+    if (!b) continue;
+    const x = Math.round(indexToX(i, vis, barWidth)) + 0.5;
+    c.beginPath();
+    c.moveTo(x, 0);
+    c.lineTo(x, pa);
+    c.stroke();
+    const dt = new Date(b.t);
+    const label = isDaily
+      ? dt.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", timeZone: "UTC" })
+      : dt.toISOString().slice(11, 16);
+    c.fillText(label, x - 16, h - 8);
+  }
+
+  c.strokeStyle = colors.line;
+  c.beginPath();
+  c.moveTo(vis.pw + 0.5, 0);
+  c.lineTo(vis.pw + 0.5, h);
+  c.moveTo(0, pa + 0.5);
+  c.lineTo(w, pa + 0.5);
+  c.stroke();
+
+  if (bars.length === 0) {
+    return { vis, hoverBar: null };
+  }
+
+  // 2. Khối lượng
+  let vmax = 0;
+  for (let i = lo; i < hiI; i++) vmax = Math.max(vmax, bars[i].v);
+  const bw = Math.max(1, barWidth * 0.7);
+  if (vmax > 0) {
+    for (let i = lo; i < hiI; i++) {
+      const b = bars[i];
+      const x = indexToX(i, vis, barWidth);
+      c.globalAlpha = 0.3;
+      c.fillStyle = b.c >= b.o ? colors.up : colors.dn;
+      const vh = (b.v / vmax) * mh * 0.15;
+      c.fillRect(x - bw / 2, mh - vh, bw, vh);
+      c.globalAlpha = 1;
+    }
+  }
+
+  // 3. Nến / Đường / Vùng
+  if (chartType === "candle") {
+    for (let i = lo; i < hiI; i++) {
+      const b = bars[i];
+      const x = indexToX(i, vis, barWidth);
+      const isUp = b.c >= b.o;
+      c.fillStyle = isUp ? colors.up : colors.dn;
+      c.strokeStyle = c.fillStyle;
+      c.beginPath();
+      c.moveTo(Math.round(x) + 0.5, priceToY(b.h, rg, mh));
+      c.lineTo(Math.round(x) + 0.5, priceToY(b.l, rg, mh));
+      c.stroke();
+      const yo = priceToY(b.o, rg, mh);
+      const yc = priceToY(b.c, rg, mh);
+      c.fillRect(x - bw / 2, Math.min(yo, yc), bw, Math.max(1, Math.abs(yc - yo)));
+    }
+  } else {
+    c.strokeStyle = colors.acc;
+    c.lineWidth = 1.8;
+    c.beginPath();
+    let firstX = 0;
+    let lastX = 0;
+    let started = false;
+    for (let i = lo; i < hiI; i++) {
+      const b = bars[i];
+      const x = indexToX(i, vis, barWidth);
+      const y = priceToY(b.c, rg, mh);
+      if (!started) {
+        c.moveTo(x, y);
+        firstX = x;
+        started = true;
+      } else {
+        c.lineTo(x, y);
+      }
+      lastX = x;
+    }
+    c.stroke();
+    c.lineWidth = 1;
+    if (chartType === "area" && started) {
+      c.lineTo(lastX, mh);
+      c.lineTo(firstX, mh);
+      c.closePath();
+      c.fillStyle = colors.upBg;
+      c.fill();
+    }
+  }
+
+  // 4-8. Lớp chỉ báo, lệnh, khung phụ, cảnh báo, nét vẽ: để rỗng ở Task 40 (Task 41–46 sẽ nối)
+
+  // 9. Giá cuối
+  const lb = bars[bars.length - 1];
+  const ly = Math.round(priceToY(lb.c, rg, mh)) + 0.5;
+  const lup = lb.c >= lb.o;
+  c.setLineDash([2, 3]);
+  c.strokeStyle = lup ? colors.up : colors.dn;
+  c.beginPath();
+  c.moveTo(0, ly);
+  c.lineTo(vis.pw, ly);
+  c.stroke();
+  c.setLineDash([]);
+  drawTag(c, vis.pw, ly, nf(lb.c, priceDigits), lup ? colors.up : colors.dn, "#fff", colors.mono);
+
+  // 10. Replay: để rỗng ở Task 40
+
+  // 11. Chữ thập
+  let hoverBar: Bar | null = lb;
+  if (mouse && mouse.x < vis.pw && mouse.y < pa) {
+    c.strokeStyle = colors.mut;
+    c.setLineDash([3, 3]);
+    c.beginPath();
+    c.moveTo(mouse.x + 0.5, 0);
+    c.lineTo(mouse.x + 0.5, pa);
+    if (mouse.y < mh) {
+      c.moveTo(0, mouse.y + 0.5);
+      c.lineTo(vis.pw, mouse.y + 0.5);
+    }
+    c.stroke();
+    c.setLineDash([]);
+    if (mouse.y < mh) {
+      drawTag(
+        c,
+        vis.pw,
+        mouse.y,
+        nf(yToPrice(mouse.y, rg, mh), priceDigits),
+        colors.s3,
+        colors.tx,
+        colors.mono,
+      );
+    }
+    const idx = Math.round(xToIndex(mouse.x, vis, barWidth));
+    hoverBar = bars[idx] ?? lb;
+  }
+
+  return { vis, hoverBar };
+}

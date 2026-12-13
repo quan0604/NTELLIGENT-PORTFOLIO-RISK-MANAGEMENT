@@ -1,0 +1,149 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { InstrumentBar, WsInterval } from "../../api/workspace";
+import { arrow, nf, pct } from "../design/format";
+import { ChartEngine } from "./engine/ChartEngine";
+import type { ChartType } from "./engine/draw";
+import type { Bar } from "./engine/scales";
+
+const INTERVAL_MS: Record<WsInterval, number> = {
+  "1m": 60_000,
+  "5m": 300_000,
+  "15m": 900_000,
+  "1h": 3_600_000,
+  "4h": 14_400_000,
+  "1d": 86_400_000,
+};
+
+function toEngineBar(bar: InstrumentBar): Bar {
+  return {
+    t: bar.open_time * 1000,
+    o: Number(bar.open),
+    h: Number(bar.high),
+    l: Number(bar.low),
+    c: Number(bar.close),
+    v: Number(bar.volume),
+  };
+}
+
+export interface ChartCanvasProps {
+  symbol: string;
+  interval: WsInterval;
+  sourceLabel: string;
+  priceDigits: number;
+  bars: InstrumentBar[];
+  chartType: ChartType;
+  seriesKey: string;
+}
+
+export function ChartCanvas({
+  symbol,
+  interval,
+  sourceLabel,
+  priceDigits,
+  bars,
+  chartType,
+  seriesKey,
+}: ChartCanvasProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const engineRef = useRef<ChartEngine | null>(null);
+  const lastSeriesKeyRef = useRef<string>("");
+  const lastAppliedCountRef = useRef<number>(0);
+
+  const engineBars = useMemo(() => bars.map(toEngineBar), [bars]);
+  const [hoverBar, setHoverBar] = useState<Bar | null>(() => engineBars[engineBars.length - 1] ?? null);
+
+  useEffect(() => {
+    const cv = canvasRef.current;
+    if (!cv) return;
+    const engine = new ChartEngine(cv, {
+      symbol,
+      sourceLabel,
+      priceDigits,
+      intervalMs: INTERVAL_MS[interval],
+      onHover: (bar) => setHoverBar(bar),
+    });
+    engineRef.current = engine;
+    lastSeriesKeyRef.current = "";
+    lastAppliedCountRef.current = 0;
+    return () => {
+      engine.destroy();
+      engineRef.current = null;
+    };
+    // Khởi tạo engine một lần khi canvas mount; metadata cập nhật qua setMeta.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    engineRef.current?.setMeta({
+      symbol,
+      sourceLabel,
+      priceDigits,
+      intervalMs: INTERVAL_MS[interval],
+    });
+  }, [symbol, sourceLabel, priceDigits, interval]);
+
+  useEffect(() => {
+    engineRef.current?.setChartType(chartType);
+  }, [chartType]);
+
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    const isSameSeries = lastSeriesKeyRef.current === seriesKey;
+    const prevCount = lastAppliedCountRef.current;
+    if (!isSameSeries || engineBars.length === 0 || engineBars.length < prevCount || engineBars.length > prevCount + 1) {
+      engine.setBars(engineBars);
+      lastSeriesKeyRef.current = seriesKey;
+      lastAppliedCountRef.current = engineBars.length;
+      setHoverBar(engineBars[engineBars.length - 1] ?? null);
+      return;
+    }
+    const latest = engineBars[engineBars.length - 1];
+    if (latest) {
+      engine.applyBar(latest);
+      lastAppliedCountRef.current = engineBars.length;
+      setHoverBar(latest);
+    }
+  }, [engineBars, seriesKey]);
+
+  const activeBar = hoverBar ?? engineBars[engineBars.length - 1] ?? null;
+  const chg = activeBar && activeBar.o > 0 ? ((activeBar.c - activeBar.o) / activeBar.o) * 100 : 0;
+  const isUp = activeBar ? activeBar.c >= activeBar.o : true;
+  const tone = isUp ? "up" : "dn";
+  const lastBar = engineBars[engineBars.length - 1];
+  const ariaLabel = lastBar
+    ? `Biểu đồ nến ${symbol} khung ${interval}, giá cuối ${nf(lastBar.c, priceDigits)}. Dùng phím mũi tên trái phải để di chuyển, cộng trừ để phóng.`
+    : `Biểu đồ nến ${symbol} khung ${interval}.`;
+
+  return (
+    <div className="chart-wrap" id="cw">
+      <canvas ref={canvasRef} id="cv" tabIndex={0} role="img" aria-label={ariaLabel} />
+      <div className="legend" id="legend">
+        <b>{symbol}</b>
+        <span className="mut">
+          {interval} · {sourceLabel}
+        </span>
+        {activeBar ? (
+          <>
+            {(
+              [
+                ["O", activeBar.o],
+                ["H", activeBar.h],
+                ["L", activeBar.l],
+                ["C", activeBar.c],
+              ] as const
+            ).map(([k, val]) => (
+              <span key={k} className="num">
+                <span className="mut">{k}</span> <span className={tone}>{nf(val, priceDigits)}</span>
+              </span>
+            ))}
+            <span className={`num ${tone}`}>
+              {arrow(chg)} {pct(chg)}
+            </span>
+          </>
+        ) : null}
+      </div>
+      <div className="ind-legend" id="indLegend" />
+    </div>
+  );
+}

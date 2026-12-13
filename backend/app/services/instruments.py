@@ -69,6 +69,7 @@ def list_instruments(db: Session, *, user_id: uuid.UUID, kind: str | None, q: st
                 "last": last,
                 "day_change_pct": day_change,
                 "flagged": row.id in flagged,
+                "spark": _spark(db, row, feed_mode=feed_mode),
             }
         )
     return rows
@@ -163,6 +164,24 @@ def _choose_source(available: dict[str, datetime], expected: str, *, feed_mode: 
     if not available:
         return None
     return max(available, key=lambda source: (available[source], source))
+
+
+def _spark(db: Session, instrument: Instrument, *, feed_mode: str | None) -> list[float]:
+    """Tối đa 24 giá đóng cửa nến 1h gần nhất theo thứ tự thời gian, chọn đúng một nguồn."""
+    source = _choose_source(_available_sources(db, instrument.id, "1h"), instrument.source, feed_mode=feed_mode)
+    if source is None:
+        return []
+    closes = db.scalars(
+        select(InstrumentCandle.close)
+        .where(
+            InstrumentCandle.instrument_id == instrument.id,
+            InstrumentCandle.interval == "1h",
+            InstrumentCandle.source == source,
+        )
+        .order_by(InstrumentCandle.open_time.desc())
+        .limit(24)
+    ).all()
+    return [float(value) for value in reversed(closes)]
 
 
 def _quote(db: Session, instrument: Instrument, *, feed_mode: str | None) -> tuple[str | None, str | None]:

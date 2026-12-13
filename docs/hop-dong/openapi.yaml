@@ -5702,6 +5702,12 @@ components:
           description: Phần trăm thay đổi so với nến cách 24 giờ trước; `null` khi thiếu mốc.
         flagged:
           type: boolean
+        spark:
+          type: array
+          maxItems: 24
+          description: Tối đa 24 giá đóng của nến 1h gần nhất theo thứ tự thời gian, cùng một nguồn.
+          items:
+            type: number
     InstrumentList:
       type: object
       required:

@@ -18,6 +18,7 @@ export interface InstrumentRow {
   last: string | null;
   day_change_pct: string | null;
   flagged: boolean;
+  spark?: number[];
 }
 
 export interface InstrumentBar {

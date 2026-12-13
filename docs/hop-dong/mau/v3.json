@@ -187,12 +187,12 @@
           {
             "id": 1, "symbol": "BTCUSDT", "name": "Bitcoin / Tether", "kind": "crypto", "source": "binance_spot",
             "quote_currency": "USDT", "price_decimals": 2, "sort_order": 1, "asset_id": null, "is_live": false,
-            "last": "47012.50", "day_change_pct": "0.85", "flagged": true
+            "last": "47012.50", "day_change_pct": "0.85", "flagged": true, "spark": [46800.0, 46950.0, 47012.5]
           },
           {
             "id": 2, "symbol": "ETHUSDT", "name": "Ethereum / Tether", "kind": "crypto", "source": "binance_spot",
             "quote_currency": "USDT", "price_decimals": 2, "sort_order": 2, "asset_id": null, "is_live": false,
-            "last": "2301.10", "day_change_pct": null, "flagged": false
+            "last": "2301.10", "day_change_pct": null, "flagged": false, "spark": [2290.5, 2301.1]
           }
         ]
       }
