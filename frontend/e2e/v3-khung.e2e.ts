@@ -50,6 +50,169 @@ async function installFixtures(page: Page): Promise<void> {
   });
 }
 
+type AccountFixture = {
+  id: string;
+  email: string;
+  name: string;
+  csrf: string;
+  unread: number;
+  instruments: typeof instruments;
+  portfolios: { id: string; name: string }[];
+};
+
+type Deferred<T> = { promise: Promise<T>; resolve: (value: T) => void };
+
+function deferred<T>(): Deferred<T> {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
+type ReadResource = "instruments" | "portfolios" | "notifications";
+type HeldRead = { requested: Promise<void>; release: () => void };
+type FlagRequest = { userId: string; csrf: string | undefined; method: string };
+type HeldFlag = { requested: Promise<FlagRequest>; release: (outcome: "success" | "error") => void };
+
+async function installAccountFixtures(page: Page, accounts: AccountFixture[]) {
+  let activeAccount = accounts[0];
+  const readGates = new Map<string, { requested: Deferred<void>; released: Deferred<void> }>();
+  const flagRequests: FlagRequest[] = [];
+  let heldFlag: {
+    userId: string;
+    requested: Deferred<FlagRequest>;
+    released: Deferred<"success" | "error">;
+  } | null = null;
+
+  await page.addInitScript(() => {
+    class FixtureEventSource extends EventTarget {
+      static CONNECTING = 0;
+      static OPEN = 1;
+      static CLOSED = 2;
+      CONNECTING = FixtureEventSource.CONNECTING;
+      OPEN = FixtureEventSource.OPEN;
+      CLOSED = FixtureEventSource.CLOSED;
+      readyState = FixtureEventSource.OPEN;
+      onopen: ((event: Event) => void) | null = null;
+      onerror: ((event: Event) => void) | null = null;
+      constructor(_url: string | URL) {
+        super();
+        setTimeout(() => {
+          this.onopen?.(new Event("open"));
+          this.dispatchEvent(new MessageEvent("status", { data: JSON.stringify({ mode: "simulated", state: "simulated", updated_at: Date.now() }) }));
+        }, 0);
+      }
+      close(): void { this.readyState = FixtureEventSource.CLOSED; }
+    }
+    (window as unknown as { EventSource: typeof EventSource }).EventSource = FixtureEventSource as unknown as typeof EventSource;
+    const nativeFetch = window.fetch.bind(window);
+    window.fetch = async (...args: Parameters<typeof window.fetch>) => {
+      const response = await nativeFetch(...args);
+      const input = args[0];
+      const requestUrl = input instanceof Request ? input.url : String(input);
+      if (new URL(requestUrl, window.location.href).pathname.endsWith("/flag")) {
+        const readJson = response.json.bind(response);
+        response.json = async () => {
+          const body = await readJson();
+          window.dispatchEvent(new Event("iprm:test-flag-error-body-read"));
+          return body;
+        };
+      }
+      return response;
+    };
+  });
+
+  await page.route("**/api/v1/**", async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    const method = route.request().method();
+    if (path === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: activeAccount.id, email: activeAccount.email, display_name: activeAccount.name, role: "user" }, csrf_token: activeAccount.csrf, session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (path === "/api/v1/auth/providers") {
+      await route.fulfill({ json: { google: false } });
+    } else if (path === "/api/v1/auth/login" && method === "POST") {
+      const body = route.request().postDataJSON() as { email?: string };
+      const next = accounts.find((item) => item.email === body.email);
+      if (!next) {
+        await route.fulfill({ status: 401, json: { error: { code: "unauthenticated", message: "Sai thông tin đăng nhập" } } });
+        return;
+      }
+      activeAccount = next;
+      await route.fulfill({ json: { user: { id: next.id, email: next.email, display_name: next.name, role: "user" }, csrf_token: next.csrf, session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (path === "/api/v1/instruments" && method === "GET") {
+      const gate = readGates.get(`${activeAccount.id}:instruments`);
+      if (gate) { gate.requested.resolve(); await gate.released.promise; }
+      await route.fulfill({ json: { items: activeAccount.instruments } }).catch(() => {});
+    } else if (path === "/api/v1/portfolios" && method === "GET") {
+      const gate = readGates.get(`${activeAccount.id}:portfolios`);
+      if (gate) { gate.requested.resolve(); await gate.released.promise; }
+      await route.fulfill({ json: { items: activeAccount.portfolios } }).catch(() => {});
+    } else if (path === "/api/v1/notifications" && method === "GET") {
+      const gate = readGates.get(`${activeAccount.id}:notifications`);
+      if (gate) { gate.requested.resolve(); await gate.released.promise; }
+      await route.fulfill({ json: { items: [], unread_count: activeAccount.unread } }).catch(() => {});
+    } else if (/^\/api\/v1\/instruments\/\d+\/flag$/.test(path)) {
+      const request = { userId: activeAccount.id, csrf: route.request().headers()["x-csrf-token"], method };
+      flagRequests.push(request);
+      if (heldFlag?.userId === activeAccount.id) {
+        heldFlag.requested.resolve(request);
+        const outcome = await heldFlag.released.promise;
+        if (outcome === "error") {
+          await route.fulfill({ status: 500, json: { error: { code: "fixture_failure", message: "Fixture flag failure" } } }).catch(() => {});
+        } else {
+          await route.fulfill({ status: 204, body: "" }).catch(() => {});
+        }
+      } else {
+        await route.fulfill({ status: 204, body: "" });
+      }
+    } else if (path === "/api/v1/stream") {
+      await route.fulfill({ status: 204, body: "" });
+    } else {
+      await route.fulfill({ status: 200, json: { items: [] } });
+    }
+  });
+
+  return {
+    holdRead(userId: string, resource: ReadResource): HeldRead {
+      const gate = { requested: deferred<void>(), released: deferred<void>() };
+      readGates.set(`${userId}:${resource}`, gate);
+      return { requested: gate.requested.promise, release: () => gate.released.resolve() };
+    },
+    holdNextFlag(userId: string): HeldFlag {
+      const gate = { userId, requested: deferred<FlagRequest>(), released: deferred<"success" | "error">() };
+      heldFlag = gate;
+      return { requested: gate.requested.promise, release: (outcome) => gate.released.resolve(outcome) };
+    },
+    flagRequests,
+  };
+}
+
+function accountFixture(overrides: Partial<AccountFixture> & Pick<AccountFixture, "id" | "email" | "name" | "csrf">): AccountFixture {
+  return {
+    unread: 0,
+    instruments: [],
+    portfolios: [],
+    ...overrides,
+  };
+}
+
+function instrumentFixture(id: number, symbol: string, name: string, flagged = false): AccountFixture["instruments"][number] {
+  return { id, symbol, name, kind: "stock", source: "simulated", quote_currency: "USD", price_decimals: 2, sort_order: 1, asset_id: null, is_live: false, last: "100", day_change_pct: "0", flagged };
+}
+
+async function switchAccount(page: Page, account: AccountFixture): Promise<void> {
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("iprm:session-expired")));
+  await expect(page.getByRole("heading", { name: "Chào mừng trở lại" })).toBeVisible();
+  await page.getByLabel("Email").fill(account.email);
+  await page.getByLabel("Mật khẩu").fill("fixture-password");
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await expect(page.getByRole("button", { name: `Tài khoản ${account.name}` })).toBeVisible();
+}
+
+async function openPaletteFor(page: Page, query: string): Promise<void> {
+  await page.keyboard.press("Control+k");
+  await page.getByPlaceholder("Tìm mã, màn hình hoặc lệnh").fill(query);
+}
+
 test("khung v3 điều hướng tám mục và giữ đúng màn cuối khi bấm nhanh", async ({ page }) => {
   const consoleErrors: string[] = [];
   page.on("console", (message) => { if (message.type() === "error") consoleErrors.push(message.text()); });
@@ -111,3 +274,104 @@ test("Ctrl+K tìm mã, chạy hành động gắn cờ và trả focus khi đón
   await expect(palette).toBeHidden();
   await expect(searchButton).toBeFocused();
 });
+
+test("đổi user khi các request của B còn chờ thì shell không hiện state của A", async ({ page }) => {
+  const accountA = accountFixture({
+    id: "account-a", email: "a@example.test", name: "Alpha A", csrf: "csrf-a", unread: 9,
+    instruments: [instrumentFixture(201, "A-ONLY", "Private A")],
+    portfolios: [{ id: "portfolio-a", name: "Danh mục Alpha" }],
+  });
+  const accountB = accountFixture({
+    id: "account-b", email: "b@example.test", name: "Beta B", csrf: "csrf-b", unread: 2,
+    instruments: [instrumentFixture(202, "B-ONLY", "Private B")],
+    portfolios: [{ id: "portfolio-b", name: "Danh mục Beta" }],
+  });
+  const fixtures = await installAccountFixtures(page, [accountA, accountB]);
+  const pendingReads = (["instruments", "portfolios", "notifications"] as const).map((resource) => fixtures.holdRead(accountB.id, resource));
+  await page.goto("/#/danh-muc?p=portfolio-a");
+  await expect(page.getByRole("button", { name: "Tài khoản Alpha A" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Thông báo, 9 chưa đọc" })).toBeVisible();
+  await expect(page.locator(".crumb")).toHaveText("Danh mục Alpha");
+
+  await openPaletteFor(page, "A-ONLY");
+  const aOption = page.getByRole("option");
+  await expect(aOption).toHaveCount(1);
+  await page.keyboard.press("Alt+f");
+  await expect(aOption.getByRole("button", { name: "Bỏ A-ONLY khỏi yêu thích" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("status").filter({ hasText: "Đã gắn cờ A-ONLY" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await switchAccount(page, accountB);
+  await Promise.all(pendingReads.map((gate) => gate.requested));
+  await expect(page.getByRole("button", { name: "Tài khoản Beta B" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Thông báo", exact: true })).toBeVisible();
+  await expect(page.locator(".crumb")).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "Đã gắn cờ A-ONLY" })).toHaveCount(0);
+  await openPaletteFor(page, "A-ONLY");
+  await expect(page.getByRole("option")).toHaveCount(0);
+
+  pendingReads.forEach((gate) => gate.release());
+  await page.getByPlaceholder("Tìm mã, màn hình hoặc lệnh").fill("B-ONLY");
+  await expect(page.getByRole("option")).toContainText("B-ONLY");
+  await expect(page.getByRole("button", { name: "Thông báo, 2 chưa đọc" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => { window.location.hash = "#/danh-muc?p=portfolio-b"; });
+  await expect(page.locator(".crumb")).toHaveText("Danh mục Beta");
+});
+
+for (const outcome of ["success", "error"] as const) {
+  test(`bỏ qua phản hồi ${outcome} cờ của A đến muộn và vẫn gắn cờ được bằng B`, async ({ page }) => {
+    const accountA = accountFixture({
+      id: "account-a", email: "a@example.test", name: "Alpha A", csrf: "csrf-a",
+      instruments: [instrumentFixture(301, "SHARED", "Shared security")],
+    });
+    const accountB = accountFixture({
+      id: "account-b", email: "b@example.test", name: "Beta B", csrf: "csrf-b",
+      instruments: [instrumentFixture(301, "SHARED", "Shared B security")],
+    });
+    const fixtures = await installAccountFixtures(page, [accountA, accountB]);
+    const delayedFlag = fixtures.holdNextFlag(accountA.id);
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: "Tài khoản Alpha A" })).toBeVisible();
+
+    await openPaletteFor(page, "SHARED");
+    await expect(page.getByRole("option")).toHaveCount(1);
+    await page.keyboard.press("Alt+f");
+    const staleRequest = await delayedFlag.requested;
+    expect(staleRequest).toEqual({ userId: accountA.id, csrf: accountA.csrf, method: "PUT" });
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".toasts .toast")).toHaveCount(0);
+
+    await switchAccount(page, accountB);
+    await openPaletteFor(page, "SHARED");
+    const sharedOption = page.getByRole("option");
+    const bFlagButton = sharedOption.locator("button.flag");
+    await expect(sharedOption).toContainText("Shared B security");
+    await expect(bFlagButton).toHaveAttribute("aria-pressed", "false");
+    if (outcome === "error") {
+      await page.evaluate(() => {
+        const testState = window as unknown as { __iprmFlagErrorBodyRead?: boolean };
+        testState.__iprmFlagErrorBodyRead = false;
+        window.addEventListener("iprm:test-flag-error-body-read", () => { testState.__iprmFlagErrorBodyRead = true; }, { once: true });
+      });
+    }
+    const finishedStaleFlag = page.waitForEvent("requestfinished", (request) =>
+      request.url().includes("/api/v1/instruments/301/flag") && request.headers()["x-csrf-token"] === accountA.csrf,
+    );
+    delayedFlag.release(outcome);
+    await finishedStaleFlag;
+    if (outcome === "error") {
+      await page.waitForFunction(() => (window as unknown as { __iprmFlagErrorBodyRead?: boolean }).__iprmFlagErrorBodyRead === true);
+    }
+    await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await expect(bFlagButton).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator(".toasts .toast")).toHaveCount(0);
+
+    await page.keyboard.press("Alt+f");
+    await expect(bFlagButton).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(() => fixtures.flagRequests.filter((request) => request.userId === accountB.id).length).toBe(1);
+    expect(fixtures.flagRequests.at(-1)).toEqual({ userId: accountB.id, csrf: accountB.csrf, method: "PUT" });
+    await expect(page.getByRole("status").filter({ hasText: "Đã gắn cờ SHARED" })).toBeVisible();
+    await expect(page.locator(".toasts .toast")).toHaveCount(1);
+  });
+}

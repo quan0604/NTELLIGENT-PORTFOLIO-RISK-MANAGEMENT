@@ -191,5 +191,10 @@ function V3Workspace() {
 }
 
 export function App() {
-  return <SessionProvider><V3Workspace /></SessionProvider>;
+  return <SessionProvider><SessionScopedWorkspace /></SessionProvider>;
+}
+
+function SessionScopedWorkspace() {
+  const { userId } = useSession();
+  return <V3Workspace key={userId ?? "anonymous"} />;
 }
