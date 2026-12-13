@@ -15,12 +15,14 @@ import {
   ruleDetail,
 } from "../../v2/market/alert-form";
 import { AlertLogRow } from "../components/AlertLogRow";
+import type { QuoteEvent } from "../../v2/workspace/live-model";
 import { nf, pct } from "../design/format";
 import { Icon } from "../design/icons";
 import { staggerIn, syncPills } from "../design/motion";
 import type { RouteId, RouteParams } from "../router";
 import { Empty, ErrorBlock, Loading } from "../shell/States";
 import { AlertDrawer } from "./AlertDrawer";
+import { getProfileSettings, type ProfileSettings } from "./profile-api";
 
 export interface AlertRuleRow {
   id: string;
@@ -48,6 +50,7 @@ type AlertsTab = "active" | "log" | "indicator";
 export interface AlertsPageProps {
   csrfToken: string | null;
   instruments: InstrumentRow[];
+  liveQuotes?: Record<number, QuoteEvent>;
   selectedPortfolioId: string | null;
   userEmail?: string | null;
   onNavigate: (id: RouteId, params?: RouteParams) => void;
@@ -56,12 +59,14 @@ export interface AlertsPageProps {
     alerts: PriceAlert[];
     log: PriceAlert[];
     rules: AlertRuleRow[];
+    profileSettings?: ProfileSettings | null;
   };
 }
 
 export function AlertsPage({
   csrfToken,
   instruments,
+  liveQuotes = {},
   selectedPortfolioId,
   userEmail,
   onNavigate,
@@ -72,6 +77,9 @@ export function AlertsPage({
   const [alerts, setAlerts] = useState<PriceAlert[]>(initialData?.alerts ?? []);
   const [log, setLog] = useState<PriceAlert[]>(initialData?.log ?? []);
   const [rules, setRules] = useState<AlertRuleRow[]>(initialData?.rules ?? []);
+  const [profileSettings, setProfileSettings] = useState<ProfileSettings | null>(
+    initialData?.profileSettings ?? null,
+  );
   const [loading, setLoading] = useState(!initialData);
   const [error, setError] = useState<{ requestId?: string | null } | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
@@ -114,12 +122,14 @@ export function AlertsPage({
       apiRequest<{ items: AlertRuleRow[] }>("/alert-rules", { signal: controller.signal }).catch(() => ({
         items: [] as AlertRuleRow[],
       })),
+      getProfileSettings(controller.signal).catch(() => null),
     ])
-      .then(([activeRes, logRes, rulesRes]) => {
+      .then(([activeRes, logRes, rulesRes, profileRes]) => {
         if (controller.signal.aborted) return;
         setAlerts(activeRes);
         setLog(logRes);
         setRules(rulesRes.items);
+        setProfileSettings(profileRes);
         setLoading(false);
       })
       .catch((err: unknown) => {
@@ -131,10 +141,10 @@ export function AlertsPage({
     return () => controller.abort();
   }, [reloadTick, initialData]);
 
-  const instrumentByKey = useMemo(() => {
-    const map = new Map<string, InstrumentRow>();
+  const instrumentById = useMemo(() => {
+    const map = new Map<number, InstrumentRow>();
     for (const inst of instruments) {
-      map.set(`${inst.symbol.toLocaleUpperCase("en-US")}::${inst.source}`, inst);
+      map.set(inst.id, inst);
     }
     return map;
   }, [instruments]);
@@ -297,10 +307,10 @@ export function AlertsPage({
                 </thead>
                 <tbody>
                   {alerts.map((alert) => {
-                    const inst = instrumentByKey.get(
-                      `${alert.symbol.toLocaleUpperCase("en-US")}::${alert.source}`,
-                    );
-                    const lastPrice = inst?.last != null ? Number(inst.last) : NaN;
+                    const inst = instrumentById.get(alert.instrument_id);
+                    const quote = liveQuotes[alert.instrument_id];
+                    const matchingQuote = quote && quote.source === alert.source ? quote : null;
+                    const lastPrice = matchingQuote ? Number(matchingQuote.price) : NaN;
                     const targetNum = Number(alert.target_price);
                     const decimals = inst?.price_decimals ?? (Number.isFinite(targetNum) && targetNum >= 100 ? 2 : 4);
                     const hasLiveQuote = Number.isFinite(lastPrice) && lastPrice > 0;
@@ -324,8 +334,22 @@ export function AlertsPage({
                           {dist !== null ? pct(dist) : "—"}
                         </td>
                         <td>
-                          <span className="chip"><Icon name="mail" size={12} /> Email</span>{" "}
-                          <span className="chip"><Icon name="bell" size={12} /> App</span>
+                          {profileSettings ? (
+                            profileSettings.notify_email || profileSettings.notify_in_app ? (
+                              <>
+                                {profileSettings.notify_email ? (
+                                  <span className="chip"><Icon name="mail" size={12} /> Email</span>
+                                ) : null}{" "}
+                                {profileSettings.notify_in_app ? (
+                                  <span className="chip"><Icon name="bell" size={12} /> App</span>
+                                ) : null}
+                              </>
+                            ) : (
+                              <span className="chip mut">Đang tắt</span>
+                            )
+                          ) : (
+                            <span className="chip mut">Theo Hồ sơ</span>
+                          )}
                         </td>
                         <td className="r">
                           <button
@@ -508,12 +532,15 @@ export function AlertsPage({
       <AlertDrawer
         open={drawerOpen}
         instruments={instruments}
+        liveQuotes={liveQuotes}
+        profileSettings={profileSettings}
         userEmail={userEmail}
         csrfToken={csrfToken}
+        onNavigateHoSo={() => onNavigate("ho-so")}
         onClose={() => setDrawerOpen(false)}
         onCreated={(created) => {
           setAlerts((prev) => [created, ...prev]);
-          onToast("Đã tạo cảnh báo", "Sẽ gửi email và thông báo khi giá chạm.");
+          onToast("Đã tạo cảnh báo", "Thông báo sẽ gửi theo cài đặt trong Hồ sơ.");
         }}
       />
     </div>

@@ -142,4 +142,57 @@ describe("v3 risk and alerts", () => {
     expect(html).toContain('title="insufficient_observations"');
     expect(html).toContain(">—<");
   });
+
+  it("ignores mismatched SSE quote source in AlertsPage and omits fake checkboxes in AlertDrawer", async () => {
+    const { AlertsPage } = await vi.importActual<typeof import("./AlertsPage")>("./AlertsPage");
+    const { AlertDrawer } = await vi.importActual<typeof import("./AlertDrawer")>("./AlertDrawer");
+
+    const html = renderToStaticMarkup(
+      <AlertsPage
+        csrfToken="csrf-1"
+        instruments={[
+          {
+            id: 102, symbol: "BTCUSDT", name: "Bitcoin", kind: "crypto", source: "binance_spot",
+            quote_currency: "USDT", price_decimals: 2, sort_order: 1, asset_id: null,
+            is_live: true, last: "47000.00", day_change_pct: "0", flagged: false,
+          },
+        ]}
+        liveQuotes={{
+          102: {
+            id: 102, symbol: "BTCUSDT", price: "48000.00", ts: 1,
+            state: "simulated", source: "simulated", day_change_pct: "0",
+          },
+        }}
+        selectedPortfolioId="pf-1"
+        onNavigate={() => {}}
+        onToast={() => {}}
+        initialData={{
+          alerts: [{
+            id: 1, instrument_id: 102, symbol: "BTCUSDT", source: "binance_spot",
+            target_price: "50000.00", direction: "cross_up", status: "active",
+            triggered_at: null, triggered_price: null, email_status: null, created_at: "2026-12-12T10:00:00Z",
+          }],
+          log: [],
+          rules: [],
+          profileSettings: { notify_email: true, notify_in_app: false, assistant_enabled: false },
+        }}
+      />,
+    );
+    expect(html).toContain('Cắt lên <span class="num">50.000,00</span></td><td class="r num">—</td><td class="r num ">—</td>');
+    expect(html).not.toContain(">47.000,00<");
+    expect(html).not.toContain(">48.000,00<");
+
+    const drawerHtml = renderToStaticMarkup(
+      <AlertDrawer
+        open
+        symbol="BTCUSDT"
+        instruments={[]}
+        csrfToken="csrf-1"
+        onClose={() => {}}
+        onCreated={() => {}}
+      />,
+    );
+    expect(drawerHtml).not.toContain('type="checkbox"');
+    expect(drawerHtml).toContain("Cài đặt thông báo");
+  });
 });

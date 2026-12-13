@@ -975,7 +975,7 @@ for (const [viewName, setup] of Object.entries(VIEW_SETUP)) {
     if (viewName === "ngan-keo-newalert") {
       await expect(page.getByRole("heading", { name: "Tạo cảnh báo giá", exact: true })).toBeVisible();
       await expect(page.getByLabel("Mức giá", { exact: true })).toBeVisible();
-      await expect(page.getByLabel("Thông báo trong ứng dụng", { exact: true })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Cài đặt thông báo", exact: true })).toBeVisible();
       for (const theme of ["dark", "light"] as const) {
         await page.evaluate((nextTheme) => { document.documentElement.dataset.theme = nextTheme; }, theme);
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
@@ -1730,4 +1730,207 @@ test("bao-cao creates report, downloads done job, and rebuilds failed job with o
     csrf: "csrf-bc",
     body: { period_kind: "quarter", period_start: "2026-07-01", period_end: "2026-09-30", format: "xlsx", include_ai_summary: false },
   });
+});
+
+test("bao-cao polls queued/running job to done, enables download, and ignores stale poll on portfolio switch", async ({ page }) => {
+  let pollCount = 0;
+  let pf1Jobs: Array<Record<string, unknown>> = [];
+  let releaseOldPoll!: () => void;
+  const oldPollHeld = new Promise<void>((resolve) => { releaseOldPoll = resolve; });
+  const downloaded: string[] = [];
+
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-poll", email: "poll@vidu.vn", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-poll", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") await route.fulfill({ json: { google: false } });
+    else if (pathname === "/api/v1/notifications") await route.fulfill({ json: { items: [], unread_count: 0 } });
+    else if (pathname === "/api/v1/instruments") await route.fulfill({ json: { items: [] } });
+    else if (pathname === "/api/v1/portfolios") {
+      await route.fulfill({
+        json: {
+          items: [
+            { id: "pf-1", name: "PF One", description: null, base_currency: "VND", transaction_count: 1, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-12-12T00:00:00Z" },
+            { id: "pf-2", name: "PF Two", description: null, base_currency: "VND", transaction_count: 1, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-12-12T00:00:00Z" },
+          ],
+        },
+      });
+    } else if (pathname === "/api/v1/portfolios/pf-1/reports" && req.method() === "GET") {
+      await route.fulfill({ json: { items: pf1Jobs } });
+    } else if (pathname === "/api/v1/portfolios/pf-1/reports" && req.method() === "POST") {
+      const created = { id: "job-new", portfolio_id: "pf-1", period_kind: "month", period_start: "2026-11-01", period_end: "2026-11-30", format: "pdf", status: "queued", file_sha256: null, created_at: "2026-12-13T00:00:00Z" };
+      pf1Jobs = [created];
+      await route.fulfill({ status: 201, json: created });
+    } else if (pathname === "/api/v1/portfolios/pf-1/reports/job-new" && req.method() === "GET") {
+      pollCount += 1;
+      if (pollCount === 1) {
+        const running = { id: "job-new", portfolio_id: "pf-1", period_kind: "month", period_start: "2026-11-01", period_end: "2026-11-30", format: "pdf", status: "running", file_sha256: null, created_at: "2026-12-13T00:00:00Z" };
+        pf1Jobs = [running];
+        await route.fulfill({ json: running });
+      } else {
+        const done = { id: "job-new", portfolio_id: "pf-1", period_kind: "month", period_start: "2026-11-01", period_end: "2026-11-30", format: "pdf", status: "done", file_sha256: "sha-new", created_at: "2026-12-13T00:00:00Z" };
+        pf1Jobs = [done];
+        await route.fulfill({ json: done });
+      }
+    } else if (pathname === "/api/v1/portfolios/pf-1/reports/job-new/file") {
+      downloaded.push(pathname);
+      await route.fulfill({ status: 200, contentType: "application/pdf", body: "%PDF-1.4" });
+    } else if (pathname === "/api/v1/portfolios/pf-2/reports" && req.method() === "GET") {
+      await route.fulfill({
+        json: { items: [{ id: "job-2", portfolio_id: "pf-2", period_kind: "year", period_start: "2026-01-01", period_end: "2026-12-31", format: "xlsx", status: "queued", file_sha256: null, created_at: "2026-12-13T00:00:00Z" }] },
+      });
+    } else if (pathname === "/api/v1/portfolios/pf-2/reports/job-2" && req.method() === "GET") {
+      await oldPollHeld;
+      await route.fulfill({
+        json: { id: "job-2", portfolio_id: "pf-2", period_kind: "year", period_start: "2026-01-01", period_end: "2026-12-31", format: "xlsx", status: "done", file_sha256: "sha-2", created_at: "2026-12-13T00:00:00Z" },
+      });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+
+  await page.goto("/#/bao-cao?p=pf-1");
+  await page.getByRole("button", { name: "Tạo báo cáo", exact: true }).first().click();
+  await page.getByRole("dialog", { name: "Tạo báo cáo" }).getByRole("button", { name: "Tạo báo cáo", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Tải về", exact: true })).toBeVisible({ timeout: 5000 });
+  await page.getByRole("button", { name: "Tải về", exact: true }).click();
+  await expect.poll(() => downloaded.length).toBe(1);
+  expect(downloaded[0]).toBe("/api/v1/portfolios/pf-1/reports/job-new/file");
+
+  // Switch to pf-2, hold its poll, switch back to pf-1, release pf-2 poll -> pf-2 job must not leak into pf-1
+  await page.evaluate(() => { window.location.hash = "#/bao-cao?p=pf-2"; });
+  await expect(page.getByRole("cell", { name: "Báo cáo năm", exact: true })).toBeVisible();
+  await page.evaluate(() => { window.location.hash = "#/bao-cao?p=pf-1"; });
+  await expect(page.getByRole("cell", { name: "Báo cáo tháng", exact: true })).toBeVisible();
+  releaseOldPoll();
+  await page.waitForTimeout(150);
+  await expect(page.getByRole("cell", { name: "Báo cáo năm", exact: true })).toHaveCount(0);
+});
+
+test("canh-bao keeps user price on SSE tick, ignores mismatched quote source, and links channel settings to Ho so", async ({ page }) => {
+  await page.addInitScript(() => {
+    class ControlledEventSource extends EventTarget {
+      static CONNECTING = 0;
+      static OPEN = 1;
+      static CLOSED = 2;
+      CONNECTING = 0;
+      OPEN = 1;
+      CLOSED = 2;
+      readyState = 1;
+      onopen: ((event: Event) => void) | null = null;
+      onerror: ((event: Event) => void) | null = null;
+      constructor(_url: string | URL) {
+        super();
+        (window as unknown as { __iprmSse?: ControlledEventSource }).__iprmSse = this;
+        setTimeout(() => {
+          this.onopen?.(new Event("open"));
+          this.dispatchEvent(new MessageEvent("status", { data: JSON.stringify({ mode: "live", state: "live", updated_at: Date.now() }) }));
+        }, 0);
+      }
+      emitQuote(payload: Record<string, unknown>) {
+        this.dispatchEvent(new MessageEvent("quote", { data: JSON.stringify(payload) }));
+      }
+      close() { this.readyState = 2; }
+    }
+    (window as unknown as { EventSource: typeof EventSource }).EventSource = ControlledEventSource as unknown as typeof EventSource;
+  });
+
+  const createdPayloads: Array<{ csrf: string | undefined; body: unknown }> = [];
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-sse", email: "sse@vidu.vn", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-sse", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") await route.fulfill({ json: { google: false } });
+    else if (pathname === "/api/v1/profile") {
+      await route.fulfill({ json: { notify_email: true, notify_in_app: false, assistant_enabled: false } });
+    } else if (pathname === "/api/v1/notifications") await route.fulfill({ json: { items: [], unread_count: 0 } });
+    else if (pathname === "/api/v1/instruments") {
+      await route.fulfill({
+        json: {
+          items: [
+            { id: 102, symbol: "BTCUSDT", name: "Bitcoin", kind: "crypto", source: "binance_spot", quote_currency: "USDT", price_decimals: 2, sort_order: 1, asset_id: "a-btc", is_live: true, last: "47000.00", day_change_pct: "0", flagged: true },
+            { id: 103, symbol: "NVDA", name: "NVIDIA", kind: "stock", source: "simulated", quote_currency: "USD", price_decimals: 2, sort_order: 2, asset_id: "a-nvda", is_live: false, last: "128.00", day_change_pct: "0", flagged: false },
+          ],
+        },
+      });
+    } else if (pathname === "/api/v1/price-alerts" && req.method() === "GET") {
+      await route.fulfill({
+        json: {
+          items: [
+            { id: 2, instrument_id: 102, symbol: "BTCUSDT", source: "binance_spot", target_price: "50000.00", direction: "cross_up", status: "active", triggered_at: null, triggered_price: null, email_status: null, created_at: "2026-12-12T08:00:00Z" },
+          ],
+        },
+      });
+    } else if (pathname === "/api/v1/price-alerts" && req.method() === "POST") {
+      const body = req.postDataJSON();
+      createdPayloads.push({ csrf: req.headers()["x-csrf-token"], body });
+      await route.fulfill({ status: 201, json: { id: 9, instrument_id: 102, symbol: "BTCUSDT", source: "binance_spot", target_price: (body as { target_price: string }).target_price, direction: "cross_up", status: "active", triggered_at: null, triggered_price: null, email_status: null, created_at: "2026-12-13T00:00:00Z" } });
+    } else if (pathname === "/api/v1/price-alerts/log") {
+      await route.fulfill({ json: { items: [] } });
+    } else if (pathname === "/api/v1/alert-rules") {
+      await route.fulfill({ json: { items: [] } });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+
+  await page.goto("/#/canh-bao");
+  const btcRow = page.locator("tbody tr", { hasText: "BTCUSDT" });
+  // Before matching SSE tick, simulated/catalog source must not be used -> show —
+  await expect(btcRow.locator("td").nth(2)).toHaveText("—");
+  await expect(btcRow.locator("td").nth(3)).toHaveText("—");
+
+  // Emit mismatched source (simulated) for instrument 102 -> still —
+  await page.evaluate(() => {
+    (window as unknown as { __iprmSse?: { emitQuote: (p: Record<string, unknown>) => void } }).__iprmSse?.emitQuote({
+      id: 102, symbol: "BTCUSDT", price: "48000.00", ts: Date.now(), state: "simulated", source: "simulated", day_change_pct: "1.0",
+    });
+  });
+  await page.waitForTimeout(50);
+  await expect(btcRow.locator("td").nth(2)).toHaveText("—");
+
+  // Emit tick for different instrument (103) -> still —
+  await page.evaluate(() => {
+    (window as unknown as { __iprmSse?: { emitQuote: (p: Record<string, unknown>) => void } }).__iprmSse?.emitQuote({
+      id: 103, symbol: "NVDA", price: "130.00", ts: Date.now(), state: "live", source: "binance_spot", day_change_pct: "1.5",
+    });
+  });
+  await page.waitForTimeout(50);
+  await expect(btcRow.locator("td").nth(2)).toHaveText("—");
+
+  // Emit matching binance_spot tick for instrument 102 -> updates price and distance
+  await page.evaluate(() => {
+    (window as unknown as { __iprmSse?: { emitQuote: (p: Record<string, unknown>) => void } }).__iprmSse?.emitQuote({
+      id: 102, symbol: "BTCUSDT", price: "40000.00", ts: Date.now(), state: "live", source: "binance_spot", day_change_pct: "-2.0",
+    });
+  });
+  await expect(btcRow.locator("td").nth(2)).toContainText("40.000,00");
+  await expect(btcRow.locator("td").nth(3)).toContainText("+25,00%");
+
+  // Open AlertDrawer, enter custom target price, emit another SSE tick -> target price preserved, hint updates
+  await page.getByRole("button", { name: "Tạo cảnh báo", exact: true }).click();
+  const drawer = page.getByRole("dialog", { name: "Tạo cảnh báo giá" });
+  await expect(drawer.locator('input[type="checkbox"]')).toHaveCount(0);
+  await expect(drawer.getByRole("link", { name: "Cài đặt thông báo", exact: true })).toBeVisible();
+
+  const priceInput = drawer.getByLabel("Mức giá", { exact: true });
+  await priceInput.fill("51234.5");
+  await page.evaluate(() => {
+    (window as unknown as { __iprmSse?: { emitQuote: (p: Record<string, unknown>) => void } }).__iprmSse?.emitQuote({
+      id: 102, symbol: "BTCUSDT", price: "42000.00", ts: Date.now(), state: "live", source: "binance_spot", day_change_pct: "0.5",
+    });
+  });
+  await expect(drawer).toContainText("42.000,00");
+  await expect(priceInput).toHaveValue("51234.5");
+
+  await drawer.getByRole("button", { name: "Tạo cảnh báo", exact: true }).click();
+  await expect.poll(() => createdPayloads.length).toBe(1);
+  expect(createdPayloads[0]).toEqual({ csrf: "csrf-sse", body: { instrument_id: 102, target_price: "51234.5" } });
+
+  // Open drawer again and click Cài đặt thông báo -> navigates to Hồ sơ
+  await page.getByRole("button", { name: "Tạo cảnh báo", exact: true }).click();
+  await page.getByRole("dialog", { name: "Tạo cảnh báo giá" }).getByRole("link", { name: "Cài đặt thông báo", exact: true }).click();
+  await expect(page).toHaveURL(/#\/ho-so$/);
 });

@@ -55,6 +55,7 @@ function V3Workspace() {
   const [unread, setUnread] = useState(0);
   const [streamStatus, setStreamStatus] = useState<StreamStatus | null>(null);
   const [viewedQuote, setViewedQuote] = useState<ViewedQuote | null>(null);
+  const [liveQuotes, setLiveQuotes] = useState<Record<number, QuoteEvent>>({});
   const [connectionAt, setConnectionAt] = useState(Date.now());
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -156,6 +157,7 @@ function V3Workspace() {
   const onStreamStatus = useCallback((status: StreamStatus) => setStreamStatus(status), []);
   const onQuote = useCallback((quote: QuoteEvent) => {
     if (quote.id === selectedInstrument?.id) setViewedQuote({ state: quote.state, source: quote.source, at: Date.now() });
+    setLiveQuotes((prev) => ({ ...prev, [quote.id]: quote }));
     setInstruments((items) =>
       items.map((item) =>
         item.id === quote.id
@@ -307,6 +309,7 @@ function V3Workspace() {
               <AlertsPage
                 csrfToken={session.csrfToken}
                 instruments={instruments}
+                liveQuotes={liveQuotes}
                 selectedPortfolioId={effectivePortfolioId}
                 userEmail={userEmail}
                 onNavigate={(id, params) => navigate(id, params)}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, messageWithRequestId } from "../../api/client";
-import { downloadReportFile, getReports, type ReportJob, type ReportPeriodKind } from "../../api/reports";
+import { downloadReportFile, getReport, getReports, type ReportJob, type ReportPeriodKind } from "../../api/reports";
 import type { Portfolio } from "../../api/types";
 import { Icon } from "../design/icons";
 import { staggerIn } from "../design/motion";
@@ -89,6 +89,62 @@ export function ReportsPage({
 
     return () => controller.abort();
   }, [activeId, reloadTick]);
+
+  const pendingJobIdsKey = useMemo(
+    () =>
+      (jobs ?? [])
+        .filter((j) => j.status === "queued" || j.status === "running")
+        .map((j) => j.id)
+        .join(","),
+    [jobs],
+  );
+
+  useEffect(() => {
+    if (!activeId || !pendingJobIdsKey) return;
+    const ids = pendingJobIdsKey.split(",").filter(Boolean);
+    if (ids.length === 0) return;
+
+    const seq = seqRef.current;
+    const pollPortfolioId = activeId;
+    const controller = new AbortController();
+    let timerId: number | null = null;
+    let disposed = false;
+
+    const pollOnce = async () => {
+      try {
+        const updated = await Promise.all(
+          ids.map((id) => getReport(pollPortfolioId, id, controller.signal).catch(() => null)),
+        );
+        if (
+          disposed
+          || controller.signal.aborted
+          || seqRef.current !== seq
+          || activePortfolioRef.current !== pollPortfolioId
+        ) {
+          return;
+        }
+        const byId = new Map<string, ReportJob>();
+        for (const item of updated) {
+          if (item) byId.set(item.id, item);
+        }
+        if (byId.size > 0) {
+          setJobs((prev) => (prev ? prev.map((row) => byId.get(row.id) ?? row) : prev));
+        }
+      } catch {
+        // Bỏ qua lỗi mạng tạm thời, không tự đổi job sang failed
+      }
+      if (!disposed && !controller.signal.aborted && activePortfolioRef.current === pollPortfolioId) {
+        timerId = window.setTimeout(() => { void pollOnce(); }, 700);
+      }
+    };
+
+    timerId = window.setTimeout(() => { void pollOnce(); }, 500);
+    return () => {
+      disposed = true;
+      if (timerId !== null) window.clearTimeout(timerId);
+      controller.abort();
+    };
+  }, [activeId, pendingJobIdsKey]);
 
   const handleDownload = useCallback(
     async (job: ReportJob) => {
@@ -251,8 +307,10 @@ export function ReportsPage({
         csrfToken={csrfToken}
         initialValues={rebuildInitial}
         onClose={() => setDrawerOpen(false)}
-        onCreated={(created) => {
-          setJobs((prev) => (prev ? [created, ...prev] : [created]));
+        onCreated={(created, pid) => {
+          if (pid === activeId) {
+            setJobs((prev) => (prev ? [created, ...prev] : [created]));
+          }
           onToast("Đang dựng báo cáo", "Bạn sẽ nhận thông báo khi tải về được.");
         }}
       />

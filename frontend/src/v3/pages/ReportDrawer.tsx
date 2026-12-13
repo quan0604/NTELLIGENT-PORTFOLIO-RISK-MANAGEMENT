@@ -24,7 +24,7 @@ export interface ReportDrawerProps {
   csrfToken: string | null;
   initialValues?: ReportDrawerInitial | null;
   onClose: () => void;
-  onCreated: (job: ReportJob) => void;
+  onCreated: (job: ReportJob, portfolioId: string) => void;
 }
 
 export function ReportDrawer({
@@ -88,10 +88,11 @@ export function ReportDrawer({
       include_ai_summary: includeAiSummary,
     };
 
+    const targetPortfolioId = portfolioId;
     setSubmitting(true);
     try {
-      const job = await createReport(portfolioId, input, csrfToken);
-      onCreated(job);
+      const job = await createReport(targetPortfolioId, input, csrfToken);
+      onCreated(job, targetPortfolioId);
       onClose();
     } catch (err) {
       setError(messageWithRequestId(err, "Không tạo được báo cáo. Vui lòng thử lại."));
