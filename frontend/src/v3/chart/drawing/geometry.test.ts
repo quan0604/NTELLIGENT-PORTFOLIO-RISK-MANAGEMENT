@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { extendLine, fibLevels, parallelOffset, pitchfork, regressionChannel } from './geometry';
+import {
+  extendLine,
+  fibExtension,
+  fibLevels,
+  gannFanAngles,
+  parallelOffset,
+  pitchfork,
+  regressionChannel,
+} from './geometry';
 import type { Point } from './types';
 
 describe('drawing geometry', () => {
@@ -27,5 +35,19 @@ describe('drawing geometry', () => {
     const result = regressionChannel(pts, 2);
     expect(result.upper.map(p => p.p)).toEqual(result.mid.map(p => p.p));
     expect(result.lower.map(p => p.p)).toEqual(result.mid.map(p => p.p));
+  });
+  it('computes fibExtension from C using A->B impulse and gannFanAngles with ms timestamps', () => {
+    const a: Point = { t: 1_765_500_000_000, p: 100 };
+    const b: Point = { t: 1_765_500_300_000, p: 150 };
+    const c: Point = { t: 1_765_500_600_000, p: 120 };
+    const ext = fibExtension(a, b, c, [0, 1, 1.618]);
+    expect(ext[0].p).toBeCloseTo(120, 9);
+    expect(ext[1].p).toBeCloseTo(170, 9);
+    expect(ext[2].p).toBeCloseTo(200.9, 9);
+
+    const angles = gannFanAngles(a, { t: b.t, p: 130 });
+    expect(angles).toHaveLength(7);
+    expect(angles.find(x => x.ratio === '2x1')?.to.p).toBeCloseTo(160, 9);
+    expect(angles.every(x => x.to.t === b.t && Number.isFinite(x.to.p))).toBe(true);
   });
 });
