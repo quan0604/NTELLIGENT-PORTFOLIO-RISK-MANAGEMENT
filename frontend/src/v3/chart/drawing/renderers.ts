@@ -1,6 +1,10 @@
 import { nf } from "../../design/format";
-import { parallelOffset, pitchfork, regressionChannel } from "./geometry";
+import { fibExtension, fibLevels, parallelOffset, pitchfork, regressionChannel } from "./geometry";
 import type { Drawing, Point, ToolId } from "./types";
+
+const FIB_RETRACE_LEVELS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1] as const;
+const FIB_EXT_LEVELS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.272, 1.618] as const;
+const FIB_FAN_LEVELS = [0.382, 0.5, 0.618] as const;
 
 export interface RenderDrawingsOptions {
   drawings: readonly Drawing[];
@@ -63,6 +67,30 @@ function strokeSegment(
   c.moveTo(ax, ay);
   c.lineTo(bx, by);
   c.stroke();
+}
+
+function drawFibBandLevels(
+  c: CanvasRenderingContext2D,
+  levels: readonly { level: number; p: number }[],
+  anchorT: number,
+  x0: number,
+  x1: number,
+  opts: RenderDrawingsOptions,
+): void {
+  const rightX = Math.min(opts.pw, x1 + 120);
+  c.font = `11px ${opts.colors.mono}`;
+  for (let i = 0; i < levels.length; i += 1) {
+    const lv = levels[i];
+    const y = opts.toCanvas({ t: anchorT, p: lv.p }).y;
+    if (i < levels.length - 1) {
+      const yNext = opts.toCanvas({ t: anchorT, p: levels[i + 1].p }).y;
+      c.globalAlpha = 0.08;
+      c.fillRect(x0, Math.min(y, yNext), rightX - x0, Math.abs(yNext - y));
+      c.globalAlpha = 1;
+    }
+    strokeSegment(c, x0, y, rightX, y);
+    c.fillText(`${lv.level} (${nf(lv.p, opts.priceDigits)})`, x0 + 4, y - 4);
+  }
 }
 
 function drawSingleShape(
@@ -200,6 +228,57 @@ function drawSingleShape(
     drawAnchorDot(c, a.x, a.y, color, isSelected);
     drawAnchorDot(c, b.x, b.y, color, isSelected);
     drawAnchorDot(c, canvasPts[2].x, canvasPts[2].y, color, isSelected);
+    return;
+  }
+
+  if (tool === "fib-retracement") {
+    const levels = fibLevels(points[0], points[1], FIB_RETRACE_LEVELS);
+    const x0 = Math.min(a.x, b.x);
+    const x1 = Math.max(a.x, b.x);
+    drawFibBandLevels(c, levels, points[0].t, x0, x1, opts);
+    c.setLineDash([3, 3]);
+    strokeSegment(c, a.x, a.y, b.x, b.y);
+    c.setLineDash([]);
+    drawAnchorDot(c, a.x, a.y, color, isSelected);
+    drawAnchorDot(c, b.x, b.y, color, isSelected);
+    return;
+  }
+
+  if (tool === "fib-extension") {
+    c.setLineDash([3, 3]);
+    strokeSegment(c, a.x, a.y, b.x, b.y);
+    if (points.length >= 3) {
+      strokeSegment(c, b.x, b.y, canvasPts[2].x, canvasPts[2].y);
+      c.setLineDash([]);
+      const levels = fibExtension(points[0], points[1], points[2], FIB_EXT_LEVELS);
+      const x0 = Math.min(a.x, b.x, canvasPts[2].x);
+      const x1 = Math.max(a.x, b.x, canvasPts[2].x);
+      drawFibBandLevels(c, levels, points[2].t, x0, x1, opts);
+      drawAnchorDot(c, canvasPts[2].x, canvasPts[2].y, color, isSelected);
+    }
+    c.setLineDash([]);
+    drawAnchorDot(c, a.x, a.y, color, isSelected);
+    drawAnchorDot(c, b.x, b.y, color, isSelected);
+    return;
+  }
+
+  if (tool === "fib-fan") {
+    c.setLineDash([3, 3]);
+    strokeSegment(c, a.x, a.y, b.x, b.y);
+    c.setLineDash([]);
+    const levels = fibLevels(points[0], points[1], FIB_FAN_LEVELS);
+    c.font = `11px ${colors.mono}`;
+    for (const lv of levels) {
+      const target = toCanvas({ t: points[1].t, p: lv.p });
+      const dx = target.x - a.x;
+      const slope = Math.abs(dx) < 1e-6 ? 0 : (target.y - a.y) / dx;
+      const ex = dx >= 0 ? pw : 0;
+      const ey = a.y + slope * (ex - a.x);
+      strokeSegment(c, a.x, a.y, ex, ey);
+      c.fillText(`${lv.level}`, target.x + 4, target.y - 4);
+    }
+    drawAnchorDot(c, a.x, a.y, color, isSelected);
+    drawAnchorDot(c, b.x, b.y, color, isSelected);
     return;
   }
 

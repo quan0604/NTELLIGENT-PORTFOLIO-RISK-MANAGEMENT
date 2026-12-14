@@ -83,4 +83,105 @@ describe("drawing renderers", () => {
     });
     expect(hiddenCtx.stroke).not.toHaveBeenCalled();
   });
+
+  it("renders fib-retracement 7 levels matching fibLevels, fib-extension only with 3 points (incl. 1.272/1.618), and fib-fan", () => {
+    const t0 = 1_765_500_000_000;
+    const retCtx = makeCtx();
+    renderDrawings(retCtx, {
+      drawings: [
+        {
+          id: "fib-1",
+          tool: "fib-retracement",
+          points: [{ t: t0, p: 100 }, { t: t0 + 300_000, p: 200 }],
+          style: { color: "#2BC4A4", width: 1.6, dash: false },
+          locked: false,
+          hidden: false,
+        },
+      ],
+      pending: null,
+      previewPoint: null,
+      selectedId: null,
+      toCanvas,
+      pw: 800,
+      ph: 400,
+      priceDigits: 2,
+      colors: { acc: "#2BC4A4", accInk: "#041612", warn: "#F5B84B", mono: "monospace" },
+    });
+    const labels = (retCtx.fillText as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
+    expect(labels).toHaveLength(7);
+    expect(labels[0]).toContain("0 (200,00)");
+    expect(labels[1]).toContain("0.236 (176,40)");
+    expect(labels[3]).toContain("0.5 (150,00)");
+    expect(labels[6]).toContain("1 (100,00)");
+    expect((retCtx.fillRect as ReturnType<typeof vi.fn>).mock.calls.length).toBe(6);
+
+    // fib-extension with only 2 points must NOT render extension levels yet
+    const ext2Ctx = makeCtx();
+    renderDrawings(ext2Ctx, {
+      drawings: [],
+      pending: {
+        tool: "fib-extension",
+        points: [{ t: t0, p: 100 }, { t: t0 + 300_000, p: 150 }],
+      },
+      previewPoint: null,
+      selectedId: null,
+      toCanvas,
+      pw: 800,
+      ph: 400,
+      priceDigits: 2,
+      colors: { acc: "#2BC4A4", accInk: "#041612", warn: "#F5B84B", mono: "monospace" },
+    });
+    expect(ext2Ctx.fillText).not.toHaveBeenCalled();
+
+    // fib-extension with 3 points renders all 9 levels including 1.272 and 1.618
+    const ext3Ctx = makeCtx();
+    renderDrawings(ext3Ctx, {
+      drawings: [
+        {
+          id: "ext-1",
+          tool: "fib-extension",
+          points: [{ t: t0, p: 100 }, { t: t0 + 300_000, p: 150 }, { t: t0 + 600_000, p: 120 }],
+          style: { color: "#2BC4A4", width: 1.6, dash: false },
+          locked: false,
+          hidden: false,
+        },
+      ],
+      pending: null,
+      previewPoint: null,
+      selectedId: null,
+      toCanvas,
+      pw: 800,
+      ph: 400,
+      priceDigits: 2,
+      colors: { acc: "#2BC4A4", accInk: "#041612", warn: "#F5B84B", mono: "monospace" },
+    });
+    const extLabels = (ext3Ctx.fillText as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
+    expect(extLabels).toHaveLength(9);
+    expect(extLabels.some((l) => l.includes("1.272 (183,60)"))).toBe(true);
+    expect(extLabels.some((l) => l.includes("1.618 (200,90)"))).toBe(true);
+
+    // fib-fan draws 3 rays for [0.382, 0.5, 0.618] + dashed AB
+    const fanCtx = makeCtx();
+    renderDrawings(fanCtx, {
+      drawings: [
+        {
+          id: "fan-1",
+          tool: "fib-fan",
+          points: [{ t: t0, p: 100 }, { t: t0 + 300_000, p: 200 }],
+          style: { color: "#2BC4A4", width: 1.6, dash: false },
+          locked: false,
+          hidden: false,
+        },
+      ],
+      pending: null,
+      previewPoint: null,
+      selectedId: null,
+      toCanvas,
+      pw: 800,
+      ph: 400,
+      priceDigits: 2,
+      colors: { acc: "#2BC4A4", accInk: "#041612", warn: "#F5B84B", mono: "monospace" },
+    });
+    expect((fanCtx.stroke as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThanOrEqual(4);
+  });
 });
