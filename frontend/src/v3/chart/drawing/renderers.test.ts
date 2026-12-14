@@ -184,4 +184,75 @@ describe("drawing renderers", () => {
     });
     expect((fanCtx.stroke as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThanOrEqual(4);
   });
+
+  it("computes regression-channel width from bar closes between anchors, handles reversed anchors and collinear bars", () => {
+    const t0 = 1_765_500_000_000;
+    const step = 300_000;
+    const nonCollinearBars = [
+      { t: t0, c: 3000 },
+      { t: t0 + step, c: 3020 },
+      { t: t0 + 2 * step, c: 2995 },
+      { t: t0 + 3 * step, c: 3035 },
+      { t: t0 + 4 * step, c: 3010 },
+    ];
+    const regCtx = makeCtx();
+    renderDrawings(regCtx, {
+      drawings: [
+        {
+          id: "reg-1",
+          tool: "regression-channel",
+          // Reversed anchor order: b.t < a.t
+          points: [{ t: t0 + 4 * step, p: 3010 }, { t: t0, p: 3000 }],
+          style: { color: "#2BC4A4", width: 1.6, dash: false },
+          locked: false,
+          hidden: false,
+        },
+      ],
+      pending: null,
+      previewPoint: null,
+      selectedId: null,
+      toCanvas,
+      pw: 800,
+      ph: 400,
+      priceDigits: 2,
+      bars: nonCollinearBars,
+      colors: { acc: "#2BC4A4", accInk: "#041612", warn: "#F5B84B", mono: "monospace" },
+    });
+
+    const moveYs = (regCtx.moveTo as ReturnType<typeof vi.fn>).mock.calls.map((c) => Number(c[1]));
+    // First 3 strokes are upper, lower, mid; upper.y and lower.y must be distinct (width > 0)
+    expect(moveYs.length).toBeGreaterThanOrEqual(3);
+    expect(Math.abs(moveYs[0] - moveYs[1])).toBeGreaterThan(10);
+
+    // Collinear bars -> upper and lower coincide with mid
+    const collinearBars = [
+      { t: t0, c: 3000 },
+      { t: t0 + step, c: 3010 },
+      { t: t0 + 2 * step, c: 3020 },
+    ];
+    const colCtx = makeCtx();
+    renderDrawings(colCtx, {
+      drawings: [
+        {
+          id: "reg-col",
+          tool: "regression-channel",
+          points: [{ t: t0, p: 3000 }, { t: t0 + 2 * step, p: 3020 }],
+          style: { color: "#2BC4A4", width: 1.6, dash: false },
+          locked: false,
+          hidden: false,
+        },
+      ],
+      pending: null,
+      previewPoint: null,
+      selectedId: null,
+      toCanvas,
+      pw: 800,
+      ph: 400,
+      priceDigits: 2,
+      bars: collinearBars,
+      colors: { acc: "#2BC4A4", accInk: "#041612", warn: "#F5B84B", mono: "monospace" },
+    });
+    const colMoveYs = (colCtx.moveTo as ReturnType<typeof vi.fn>).mock.calls.map((c) => Number(c[1]));
+    expect(colMoveYs[0]).toBeCloseTo(colMoveYs[1], 6);
+  });
 });

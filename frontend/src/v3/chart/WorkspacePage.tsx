@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, messageWithRequestId } from "../../api/client";
 import { getInstrumentDrawings, putInstrumentDrawings } from "../../api/drawings";
+import { DrawingsSyncManager } from "./drawing/drawings-sync";
 import { getEconomicEvents, type EconomicEvent } from "../../api/market";
 import {
   createScript,
@@ -428,6 +429,11 @@ export function WorkspacePage({
     key: string | null;
     items: Drawing[];
   }>({ key: null, items: [] });
+  const [drawingsLoadState, setDrawingsLoadState] = useState<{
+    key: string | null;
+    loading: boolean;
+    error: boolean;
+  }>({ key: null, loading: false, error: false });
   const [drawingTool, setDrawingTool] = useState<ToolId | null>(null);
   const [drawingUiState, setDrawingUiState] = useState<{
     selectedLocked: boolean;
@@ -437,11 +443,27 @@ export function WorkspacePage({
     openGroup: ToolGroup["id"] | null;
     anchorRect: { left: number; right: number; top: number } | null;
   }>({ openGroup: null, anchorRect: null });
-  const drawingsDocRef = useRef<{ version: number; items: Drawing[] }>({ version: 0, items: [] });
-  const drawingsSaveTimerRef = useRef<number | null>(null);
-  const drawingsLoadCtrlRef = useRef<AbortController | null>(null);
-  const drawingsSaveCtrlRef = useRef<AbortController | null>(null);
-  const drawingsOpGenRef = useRef(0);
+  const drawingsSyncRef = useRef<DrawingsSyncManager | null>(null);
+  const onToastRef = useRef(onToast);
+  onToastRef.current = onToast;
+  if (!drawingsSyncRef.current) {
+    drawingsSyncRef.current = new DrawingsSyncManager({
+      getDrawings: getInstrumentDrawings,
+      putDrawings: putInstrumentDrawings,
+      onItems: (key, items) => {
+        if (!mountedRef.current) return;
+        setDrawingsState({ key, items });
+      },
+      onLoadState: (key, st) => {
+        if (!mountedRef.current) return;
+        setDrawingsLoadState({ key, loading: st.loading, error: st.error });
+      },
+      onToast: (title, description, tone) => {
+        if (!mountedRef.current) return;
+        onToastRef.current(title, description, tone);
+      },
+    });
+  }
   const activeInstrumentIdRef = useRef<number | null>(activeInstrument?.id ?? null);
   activeInstrumentIdRef.current = activeInstrument?.id ?? null;
   const [savedScriptsState, setSavedScriptsState] = useState<SideSectionState<UserScript>>({
@@ -560,13 +582,7 @@ export function WorkspacePage({
         window.clearInterval(replayTimerRef.current);
         replayTimerRef.current = null;
       }
-      if (drawingsSaveTimerRef.current !== null) {
-        window.clearTimeout(drawingsSaveTimerRef.current);
-        drawingsSaveTimerRef.current = null;
-      }
-      drawingsLoadCtrlRef.current?.abort();
-      drawingsSaveCtrlRef.current?.abort();
-      drawingsOpGenRef.current += 1;
+      drawingsSyncRef.current?.dispose();
       syncGateRef.current.invalidate();
       triggerTrackerRef.current.reset();
       quoteTrackerRef.current.clear();
@@ -1333,138 +1349,18 @@ export function WorkspacePage({
 
   const drawingsKey = activeInstrument ? `${userId ?? "anon"}::${activeInstrument.id}` : null;
 
-  // Nạp nét vẽ theo từng tài khoản và từng mã; hủy timer và request cũ khi đổi phiên.
+  // Nạp nét vẽ theo từng tài khoản và từng mã; tuần tự hóa PUT và bảo vệ bản nháp khi GET/PUT đến muộn.
   useEffect(() => {
-    if (drawingsSaveTimerRef.current !== null) {
-      window.clearTimeout(drawingsSaveTimerRef.current);
-      drawingsSaveTimerRef.current = null;
-    }
-    drawingsLoadCtrlRef.current?.abort();
-    drawingsSaveCtrlRef.current?.abort();
-    const gen = ++drawingsOpGenRef.current;
-    drawingsDocRef.current = { version: 0, items: [] };
-    setDrawingsState({ key: drawingsKey, items: [] });
     setDrawingTool(null);
     setToolFlyout({ openGroup: null, anchorRect: null });
-
-    if (!userId || !activeInstrument) return;
-    const expectedUserId = userId;
-    const expectedInstrumentId = activeInstrument.id;
-    const ctrl = new AbortController();
-    drawingsLoadCtrlRef.current = ctrl;
-
-    getInstrumentDrawings(expectedInstrumentId, ctrl.signal)
-      .then((doc) => {
-        if (
-          !mountedRef.current
-          || ctrl.signal.aborted
-          || drawingsOpGenRef.current !== gen
-          || userIdRef.current !== expectedUserId
-          || activeInstrumentIdRef.current !== expectedInstrumentId
-        ) {
-          return;
-        }
-        drawingsDocRef.current = { version: doc.version, items: doc.drawings };
-        setDrawingsState({ key: drawingsKey, items: doc.drawings });
-      })
-      .catch(() => {
-        /* Giữ trống nếu chưa tải được bản vẽ; không chặn hiển thị biểu đồ */
-      });
-
-    return () => {
-      ctrl.abort();
-      if (drawingsLoadCtrlRef.current === ctrl) {
-        drawingsLoadCtrlRef.current = null;
-      }
-    };
-  }, [userId, activeInstrument?.id, drawingsKey]);
+    drawingsSyncRef.current?.activateSession(userId ?? null, activeInstrument?.id ?? null, csrfToken ?? null);
+  }, [userId, activeInstrument?.id, csrfToken]);
 
   const scheduleDrawingsSave = useCallback(
     (nextDrawings: Drawing[]) => {
-      drawingsDocRef.current = { ...drawingsDocRef.current, items: nextDrawings };
-      setDrawingsState({ key: drawingsKey, items: nextDrawings });
-
-      if (drawingsSaveTimerRef.current !== null) {
-        window.clearTimeout(drawingsSaveTimerRef.current);
-        drawingsSaveTimerRef.current = null;
-      }
-      if (!userId || !csrfToken || !activeInstrument) return;
-
-      const expectedGen = drawingsOpGenRef.current;
-      const expectedUserId = userId;
-      const expectedInstrumentId = activeInstrument.id;
-      const expectedKey = drawingsKey;
-
-      drawingsSaveTimerRef.current = window.setTimeout(() => {
-        drawingsSaveTimerRef.current = null;
-        if (
-          !mountedRef.current
-          || drawingsOpGenRef.current !== expectedGen
-          || userIdRef.current !== expectedUserId
-          || activeInstrumentIdRef.current !== expectedInstrumentId
-        ) {
-          return;
-        }
-        drawingsSaveCtrlRef.current?.abort();
-        const ctrl = new AbortController();
-        drawingsSaveCtrlRef.current = ctrl;
-
-        putInstrumentDrawings(
-          expectedInstrumentId,
-          { base_version: drawingsDocRef.current.version, drawings: nextDrawings },
-          csrfToken,
-          ctrl.signal,
-        )
-          .then((saved) => {
-            if (
-              !mountedRef.current
-              || ctrl.signal.aborted
-              || drawingsOpGenRef.current !== expectedGen
-              || userIdRef.current !== expectedUserId
-              || activeInstrumentIdRef.current !== expectedInstrumentId
-            ) {
-              return;
-            }
-            drawingsDocRef.current = { version: saved.version, items: saved.drawings };
-          })
-          .catch((err) => {
-            if (
-              !mountedRef.current
-              || ctrl.signal.aborted
-              || drawingsOpGenRef.current !== expectedGen
-              || userIdRef.current !== expectedUserId
-              || activeInstrumentIdRef.current !== expectedInstrumentId
-            ) {
-              return;
-            }
-            if (err instanceof ApiError && err.code === "drawings_conflict") {
-              onToast(
-                "Bản vẽ đã thay đổi ở nơi khác",
-                "Đang tải lại phiên bản nét vẽ mới nhất.",
-                "warn",
-              );
-              const reloadCtrl = new AbortController();
-              drawingsLoadCtrlRef.current = reloadCtrl;
-              getInstrumentDrawings(expectedInstrumentId, reloadCtrl.signal)
-                .then((latest) => {
-                  if (
-                    !mountedRef.current
-                    || reloadCtrl.signal.aborted
-                    || drawingsOpGenRef.current !== expectedGen
-                  ) {
-                    return;
-                  }
-                  drawingsDocRef.current = { version: latest.version, items: latest.drawings };
-                  setDrawingsState({ key: expectedKey, items: latest.drawings });
-                })
-                .catch(() => {});
-              return;
-            }
-            onToast("Không lưu được nét vẽ", messageWithRequestId(err, "Vui lòng thử lại."), "warn");
-          });
-      }, 800);
+      drawingsSyncRef.current?.scheduleSave(nextDrawings);
     },
-    [userId, csrfToken, activeInstrument, drawingsKey, onToast],
+    [],
   );
 
   useEffect(() => {
@@ -1625,6 +1521,31 @@ export function WorkspacePage({
             <span>Mất kết nối nguồn giá — đang hiển thị nến đã tải gần nhất.</span>
             <button type="button" className="btn sm ghost" onClick={() => setRetryTick((t) => t + 1)}>
               Thử lại ngay
+            </button>
+          </div>
+        ) : null}
+        {drawingsLoadState.key === drawingsKey && drawingsLoadState.error ? (
+          <div
+            role="alert"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 10,
+              padding: "6px 12px",
+              background: "var(--s2)",
+              borderBottom: "1px solid var(--warn)",
+              fontSize: 12.5,
+              color: "var(--warn)",
+            }}
+          >
+            <span>Không tải được nét vẽ đã lưu — đang giữ bản nháp cục bộ.</span>
+            <button
+              type="button"
+              className="btn sm ghost"
+              onClick={() => drawingsSyncRef.current?.retryLoad()}
+            >
+              Thử lại nét vẽ
             </button>
           </div>
         ) : null}

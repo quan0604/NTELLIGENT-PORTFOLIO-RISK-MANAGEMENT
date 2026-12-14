@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Bar, VisibleRange } from "../engine/scales";
-import { DrawingInteraction, timeMsToX, xToTimeMs } from "./interaction";
+import { DrawingInteraction, hitTestDrawings, timeMsToX, xToTimeMs } from "./interaction";
 import { findTool, groupOfTool, TOOLGROUPS } from "./tools";
 
 function makeBars(count: number, startMs = 1_765_500_000_000, stepMs = 300_000): Bar[] {
@@ -108,5 +108,87 @@ describe("drawing interaction and coordinate extrapolation", () => {
     // Delete selected
     expect(inter.deleteSelected()).toBe(true);
     expect(inter.getDrawings()).toHaveLength(0);
+  });
+
+  it("hit-tests rendered segments of ray, extended, channels, pitchfork, and all 3 Fibonacci tools", async () => {
+    const t0 = bars[2].t;
+    const t1 = bars[5].t;
+    const t2 = bars[7].t;
+
+    const make = (id: string, tool: Parameters<DrawingInteraction["setTool"]>[0], points: { t: number; p: number }[]) => ({
+      id,
+      tool: tool!,
+      points,
+      style: { color: "#2BC4A4", width: 1.6, dash: false },
+      locked: false,
+      hidden: false,
+    });
+
+    // 1. ray: anchor 0 at x=725, anchor 1 at x=755, click further right at x=780
+    const ray = make("ray-1", "ray", [{ t: t0, p: 3010 }, { t: t1, p: 3010 }]);
+    expect(hitTestDrawings([ray], null, 780, toCanvas({ t: t0, p: 3010 }).y, toCanvas, { pw: 800, ph: 400 })).toEqual({
+      drawingId: "ray-1",
+      anchorIndex: null,
+    });
+
+    // 2. extended: click to the left of anchor 0 (x=400)
+    const ext = make("ext-1", "extended", [{ t: t0, p: 3010 }, { t: t1, p: 3010 }]);
+    expect(hitTestDrawings([ext], null, 400, toCanvas({ t: t0, p: 3010 }).y, toCanvas, { pw: 800, ph: 400 })).toEqual({
+      drawingId: "ext-1",
+      anchorIndex: null,
+    });
+
+    // 3. fib-retracement: click on 0.5 level horizontal band far right of anchors
+    const fibRet = make("fib-ret", "fib-retracement", [{ t: t0, p: 3000 }, { t: t1, p: 3020 }]);
+    const yHalf = toCanvas({ t: t0, p: 3010 }).y;
+    const xInsideBand = toCanvas({ t: t1, p: 3010 }).x + 50;
+    expect(hitTestDrawings([fibRet], null, xInsideBand, yHalf, toCanvas, { pw: 800, ph: 400 })).toEqual({
+      drawingId: "fib-ret",
+      anchorIndex: null,
+    });
+
+    // 4. fib-extension: click on 1.618 level line
+    const fibExt = make("fib-ext", "fib-extension", [{ t: t0, p: 3000 }, { t: t1, p: 3020 }, { t: t2, p: 3010 }]);
+    const y1618 = toCanvas({ t: t2, p: 3010 + 20 * 1.618 }).y;
+    expect(hitTestDrawings([fibExt], null, toCanvas({ t: t2, p: 3010 }).x + 10, y1618, toCanvas, { pw: 800, ph: 400 })).toEqual({
+      drawingId: "fib-ext",
+      anchorIndex: null,
+    });
+
+    // 5. fib-fan: click along 0.5 fan ray past anchor 1
+    const fibFan = make("fib-fan", "fib-fan", [{ t: t0, p: 3000 }, { t: t1, p: 3020 }]);
+    const aPt = toCanvas({ t: t0, p: 3000 });
+    const midTarget = toCanvas({ t: t1, p: 3010 });
+    const clickX = midTarget.x + (midTarget.x - aPt.x);
+    const clickY = aPt.y + ((midTarget.y - aPt.y) / (midTarget.x - aPt.x)) * (clickX - aPt.x);
+    expect(hitTestDrawings([fibFan], null, clickX, clickY, toCanvas, { pw: 800, ph: 400 })).toEqual({
+      drawingId: "fib-fan",
+      anchorIndex: null,
+    });
+
+    // 6. parallel-channel: click on offset parallel line
+    const pChan = make("par-1", "parallel-channel", [{ t: t0, p: 3000 }, { t: t1, p: 3000 }, { t: t0, p: 3020 }]);
+    expect(hitTestDrawings([pChan], null, toCanvas({ t: t1, p: 3020 }).x - 5, toCanvas({ t: t1, p: 3020 }).y, toCanvas, { pw: 800, ph: 400 })).toEqual({
+      drawingId: "par-1",
+      anchorIndex: null,
+    });
+
+    // 7. pitchfork: click on extended median prong past b/c
+    const fork = make("pf-1", "pitchfork", [{ t: t0, p: 3010 }, { t: t1, p: 3020 }, { t: t1, p: 3000 }]);
+    expect(hitTestDrawings([fork], null, toCanvas({ t: t2, p: 3010 }).x, toCanvas({ t: t1, p: 3010 }).y, toCanvas, { pw: 800, ph: 400 })).toEqual({
+      drawingId: "pf-1",
+      anchorIndex: null,
+    });
+
+    // 8. regression-channel: click on upper channel line computed from bar closes
+    const waveBars = bars.map((b, i) => ({ ...b, c: 3010 + (i % 2 === 0 ? 10 : -10) }));
+    const reg = make("reg-1", "regression-channel", [{ t: t0, p: 3010 }, { t: t2, p: 3010 }]);
+    const { computeRegressionChannel } = await import("./renderers");
+    const ch = computeRegressionChannel(reg.points[0], reg.points[1], waveBars, 2);
+    const upperMid = toCanvas({ t: (ch.upper[0].t + ch.upper[1].t) / 2, p: (ch.upper[0].p + ch.upper[1].p) / 2 });
+    expect(hitTestDrawings([reg], null, upperMid.x, upperMid.y, toCanvas, { pw: 800, ph: 400, bars: waveBars })).toEqual({
+      drawingId: "reg-1",
+      anchorIndex: null,
+    });
   });
 });

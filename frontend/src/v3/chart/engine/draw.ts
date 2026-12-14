@@ -474,6 +474,7 @@ export function drawChart(
       pw: vis.pw,
       ph: mh,
       priceDigits,
+      bars,
       colors: {
         acc: colors.acc,
         accInk: colors.accInk,

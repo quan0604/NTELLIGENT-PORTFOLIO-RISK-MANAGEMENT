@@ -613,7 +613,7 @@ export class ChartEngine {
         my,
         conv.toPoint,
         conv.toCanvas,
-        { pw: conv.vis.pw, ph: conv.mh },
+        { pw: conv.vis.pw, ph: conv.mh, bars: this.data },
       );
       if (res === "consumed") {
         this.emitDrawingState();

@@ -1,4 +1,5 @@
 import { indexToX, xToIndex, type Bar, type VisibleRange } from "../engine/scales";
+import { getDrawingHitSegments } from "./renderers";
 import { findTool } from "./tools";
 import type { Drawing, Point, ToolId } from "./types";
 
@@ -77,7 +78,7 @@ export function hitTestDrawings(
   x: number,
   y: number,
   toCanvas: (pt: Point) => { x: number; y: number },
-  bounds: { pw: number; ph: number },
+  bounds: { pw: number; ph: number; bars?: readonly { t: number; c: number }[] },
 ): { drawingId: string; anchorIndex: number | null } | null {
   // Ưu tiên kiểm điểm neo của nét đang chọn trước, sau đó mới kiểm toàn bộ nét theo thứ tự trên cùng.
   const ordered = selectedId
@@ -92,17 +93,16 @@ export function hitTestDrawings(
         return { drawingId: d.id, anchorIndex: i };
       }
     }
-    if (d.tool === "horizontal" && Math.abs(y - pts[0].y) <= 7 && x <= bounds.pw) {
+    if (d.tool === "horizontal" && Math.abs(y - pts[0].y) <= 7 && x >= 0 && x <= bounds.pw) {
       return { drawingId: d.id, anchorIndex: 0 };
     }
-    if (d.tool === "vertical" && Math.abs(x - pts[0].x) <= 7 && y <= bounds.ph) {
+    if (d.tool === "vertical" && Math.abs(x - pts[0].x) <= 7 && y >= 0 && y <= bounds.ph) {
       return { drawingId: d.id, anchorIndex: 0 };
     }
-    if (pts.length >= 2) {
-      for (let i = 0; i < pts.length - 1; i += 1) {
-        if (distToSegment(x, y, pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y) <= 7) {
-          return { drawingId: d.id, anchorIndex: null };
-        }
+    const segs = getDrawingHitSegments(d.tool, d.points, toCanvas, bounds.pw, bounds.ph, bounds.bars);
+    for (const seg of segs) {
+      if (distToSegment(x, y, seg.ax, seg.ay, seg.bx, seg.by) <= 7) {
+        return { drawingId: d.id, anchorIndex: null };
       }
     }
   }
@@ -171,7 +171,7 @@ export class DrawingInteraction {
     y: number,
     toPoint: (cx: number, cy: number) => Point,
     toCanvas: (pt: Point) => { x: number; y: number },
-    bounds: { pw: number; ph: number },
+    bounds: { pw: number; ph: number; bars?: readonly { t: number; c: number }[] },
   ): "consumed" | "ignored" {
     if (this.tool) {
       const meta = findTool(this.tool);

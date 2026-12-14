@@ -165,3 +165,195 @@ test("draws trend & horizontal lines, auto-saves after 800ms, persists across re
   });
   await expect(page.locator(".toasts .toast", { hasText: "Bản vẽ đã thay đổi ở nơi khác" })).toBeVisible({ timeout: 5000 });
 });
+
+test("preserves drawings on slow GET, serializes slow consecutive PUTs (0 -> 1), and reloads all", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  let serverDoc: { version: number; drawings: { id: string; tool: string }[] } = { version: 0, drawings: [] };
+  let releaseInitialGet!: () => void;
+  const initialGetStarted = new Promise<void>((res) => {
+    /* resolved when GET arrives */
+    void res;
+  });
+  let markGetStarted!: () => void;
+  const getStartedPromise = new Promise<void>((res) => { markGetStarted = res; });
+  const holdInitialGetPromise = new Promise<void>((res) => { releaseInitialGet = res; });
+  let getCount = 0;
+
+  let releaseFirstPut!: () => void;
+  let markFirstPutStarted!: () => void;
+  const firstPutStartedPromise = new Promise<void>((res) => { markFirstPutStarted = res; });
+  const holdFirstPutPromise = new Promise<void>((res) => { releaseFirstPut = res; });
+  const putCalls: { base_version: number; tools: string[] }[] = [];
+  void initialGetStarted;
+
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-drw-2", email: "drw2@vidu.vn", display_name: "Minh", role: "user" }, csrf_token: "csrf-drw2", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") {
+      await route.fulfill({ json: { google: false } });
+    } else if (pathname === "/api/v1/notifications") {
+      await route.fulfill({ json: { items: [], unread_count: 0 } });
+    } else if (pathname === "/api/v1/instruments") {
+      await route.fulfill({ json: { items: INSTRUMENTS } });
+    } else if (pathname === "/api/v1/instruments/5/candles") {
+      await route.fulfill({ json: { instrument_id: 5, interval: "5m", source: "simulated", bars: BARS_XAU } });
+    } else if (pathname.endsWith("/drawings") && req.method() === "GET") {
+      getCount += 1;
+      if (getCount === 1) {
+        markGetStarted();
+        await holdInitialGetPromise;
+      }
+      await route.fulfill({ json: serverDoc });
+    } else if (pathname.endsWith("/drawings") && req.method() === "PUT") {
+      const body = req.postDataJSON() as { base_version: number; drawings: { id: string; tool: string }[] };
+      putCalls.push({ base_version: body.base_version, tools: body.drawings.map((d) => d.tool) });
+      if (putCalls.length === 1) {
+        markFirstPutStarted();
+        await holdFirstPutPromise;
+      }
+      if (body.base_version !== serverDoc.version) {
+        await route.fulfill({ status: 409, json: { error: { code: "drawings_conflict", message: "conflict" } } });
+        return;
+      }
+      serverDoc = { version: serverDoc.version + 1, drawings: body.drawings };
+      await route.fulfill({ json: serverDoc });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+
+  await page.goto("/#/bieu-do?s=XAUUSD&i=5m");
+  await expect(page.locator("#cv")).toBeVisible();
+  await getStartedPromise;
+
+  // Draw Fibonacci retracement while initial GET is still held
+  await page.locator(".ws-tools [data-group='fib']").click();
+  await page.locator("#flyout.open").getByRole("menuitem", { name: /Fibonacci thoái lui/ }).click();
+  const box = (await page.locator("#cv").boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.35, box.y + box.height * 0.6);
+  await page.mouse.click(box.x + box.width * 0.65, box.y + box.height * 0.35);
+
+  // Release empty GET -> fib-retracement must remain
+  releaseInitialGet();
+  await expect.poll(() => putCalls.length, { timeout: 3000 }).toBe(1);
+  await firstPutStartedPromise;
+  expect(putCalls[0]).toEqual({ base_version: 0, tools: ["fib-retracement"] });
+
+  // While PUT #1 is still in flight, draw horizontal line -> must NOT abort PUT #1 or send PUT #2 with version 0
+  await page.keyboard.press("Alt+H");
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
+  await page.waitForTimeout(950);
+  expect(putCalls).toHaveLength(1);
+
+  // Release PUT #1 -> PUT #2 must automatically send base_version: 1 with both drawings
+  releaseFirstPut();
+  await expect.poll(() => putCalls.length, { timeout: 3000 }).toBe(2);
+  expect(putCalls[1]).toEqual({ base_version: 1, tools: ["fib-retracement", "horizontal"] });
+
+  // Reload and verify both drawings persist
+  await page.reload();
+  await expect(page.locator("#cv")).toBeVisible();
+  expect(serverDoc.version).toBe(2);
+  expect(serverDoc.drawings.map((d) => d.tool)).toEqual(["fib-retracement", "horizontal"]);
+});
+
+test("creates, selects, drags anchor, locks, hides, deletes Fibonacci retracement and persists on reload", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  let serverDoc: { version: number; drawings: { id: string; tool: string; points: { t: number; p: number }[]; locked: boolean; hidden: boolean }[] } = {
+    version: 0,
+    drawings: [],
+  };
+  const putHistory: { version: number; drawings: typeof serverDoc.drawings }[] = [];
+
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-fib-1", email: "fib@vidu.vn", display_name: "Lan", role: "user" }, csrf_token: "csrf-fib", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") {
+      await route.fulfill({ json: { google: false } });
+    } else if (pathname === "/api/v1/notifications") {
+      await route.fulfill({ json: { items: [], unread_count: 0 } });
+    } else if (pathname === "/api/v1/instruments") {
+      await route.fulfill({ json: { items: INSTRUMENTS } });
+    } else if (pathname === "/api/v1/instruments/5/candles") {
+      await route.fulfill({ json: { instrument_id: 5, interval: "5m", source: "simulated", bars: BARS_XAU } });
+    } else if (pathname.endsWith("/drawings") && req.method() === "GET") {
+      await route.fulfill({ json: serverDoc });
+    } else if (pathname.endsWith("/drawings") && req.method() === "PUT") {
+      const body = req.postDataJSON() as { base_version: number; drawings: typeof serverDoc.drawings };
+      serverDoc = { version: body.base_version + 1, drawings: body.drawings };
+      putHistory.push(serverDoc);
+      await route.fulfill({ json: serverDoc });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+
+  await page.goto("/#/bieu-do?s=XAUUSD&i=5m");
+  await expect(page.locator("#cv")).toBeVisible();
+
+  const box = (await page.locator("#cv").boundingBox())!;
+  const p0x = box.x + box.width * 0.35;
+  const p0y = box.y + box.height * 0.6;
+  const p1x = box.x + box.width * 0.65;
+  const p1y = box.y + box.height * 0.3;
+
+  // 1. Create fib-retracement
+  await page.locator(".ws-tools [data-group='fib']").click();
+  await page.locator("#flyout.open").getByRole("menuitem", { name: /Fibonacci thoái lui/ }).click();
+  await page.mouse.click(p0x, p0y);
+  await page.mouse.click(p1x, p1y);
+  await expect.poll(() => putHistory.length, { timeout: 3000 }).toBe(1);
+  const origP0 = { ...serverDoc.drawings[0].points[0] };
+
+  // 2. Deselect via Escape, then select by clicking on the rendered 0.5 level band (horizontal segment)
+  await page.keyboard.press("Escape");
+  const lockBtn = page.locator(".ws-tools [aria-label='Khóa nét vẽ']");
+  await expect(lockBtn).toHaveAttribute("aria-pressed", "false");
+  // Click at p1x + 20, midpoint y (on the 0.5 horizontal level band, NOT on an anchor)
+  await page.mouse.click(p1x + 20, (p0y + p1y) / 2);
+
+  // 3. Drag anchor 0 to a new position
+  await page.mouse.move(p0x, p0y);
+  await page.mouse.down();
+  await page.mouse.move(p0x, p0y + 40, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(() => putHistory.length, { timeout: 3000 }).toBe(2);
+  const movedP0 = { ...serverDoc.drawings[0].points[0] };
+  expect(movedP0.p).not.toBe(origP0.p);
+
+  // 4. Lock drawing -> dragging anchor 0 must NOT change coordinates
+  await lockBtn.click();
+  await expect(lockBtn).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => putHistory.length, { timeout: 3000 }).toBe(3);
+  await page.mouse.move(p0x, p0y + 40);
+  await page.mouse.down();
+  await page.mouse.move(p0x, p0y + 80, { steps: 4 });
+  await page.mouse.up();
+  await page.waitForTimeout(900);
+  expect(putHistory).toHaveLength(3);
+
+  // 5. Hide all drawings, then unhide
+  const hideBtn = page.locator(".ws-tools [aria-label='Ẩn tất cả nét vẽ']");
+  await hideBtn.click();
+  await expect(hideBtn).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => putHistory.length, { timeout: 3000 }).toBe(4);
+  await hideBtn.click();
+  await expect(hideBtn).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(() => putHistory.length, { timeout: 3000 }).toBe(5);
+
+  // 6. Re-select on moved 0.5 level and delete, then reload and verify empty
+  await page.mouse.click(p1x + 20, (p0y + 40 + p1y) / 2);
+  await page.locator(".ws-tools [aria-label='Xóa nét vẽ đang chọn']").click();
+  await expect.poll(() => putHistory.length, { timeout: 3000 }).toBe(6);
+  expect(serverDoc.drawings).toHaveLength(0);
+
+  await page.reload();
+  await expect(page.locator("#cv")).toBeVisible();
+  expect(serverDoc.drawings).toHaveLength(0);
+});

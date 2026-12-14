@@ -15,12 +15,162 @@ export interface RenderDrawingsOptions {
   pw: number;
   ph: number;
   priceDigits: number;
+  bars?: readonly { t: number; c: number }[];
   colors: {
     acc: string;
     accInk: string;
     warn: string;
     mono: string;
   };
+}
+
+export interface CanvasSegment {
+  ax: number;
+  ay: number;
+  bx: number;
+  by: number;
+}
+
+export function computeRegressionChannel(
+  a: Point,
+  b: Point,
+  bars?: readonly { t: number; c: number }[],
+  k = 2,
+): ReturnType<typeof regressionChannel> {
+  const tMin = Math.min(a.t, b.t);
+  const tMax = Math.max(a.t, b.t);
+  const sample: Point[] = [];
+  if (bars && bars.length > 0) {
+    for (const bar of bars) {
+      if (bar.t >= tMin && bar.t <= tMax && Number.isFinite(bar.c)) {
+        sample.push({ t: bar.t, p: bar.c });
+      }
+    }
+  }
+  return regressionChannel(sample.length >= 2 ? sample : [a, b], k);
+}
+
+function raySegment(a: { x: number; y: number }, b: { x: number; y: number }, pw: number): CanvasSegment {
+  const dx = b.x - a.x;
+  const slope = Math.abs(dx) < 1e-6 ? 0 : (b.y - a.y) / dx;
+  const ex = dx >= 0 ? pw : 0;
+  return { ax: a.x, ay: a.y, bx: ex, by: a.y + slope * (ex - a.x) };
+}
+
+function extendedSegment(
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+  pw: number,
+  ph: number,
+): CanvasSegment {
+  const dx = b.x - a.x;
+  if (Math.abs(dx) < 1e-6) {
+    return { ax: a.x, ay: 0, bx: a.x, by: ph };
+  }
+  const slope = (b.y - a.y) / dx;
+  return { ax: 0, ay: a.y - slope * a.x, bx: pw, by: a.y + slope * (pw - a.x) };
+}
+
+export function getDrawingHitSegments(
+  tool: ToolId,
+  points: readonly Point[],
+  toCanvas: (pt: Point) => { x: number; y: number },
+  pw: number,
+  ph: number,
+  bars?: readonly { t: number; c: number }[],
+): CanvasSegment[] {
+  if (points.length === 0) return [];
+  const canvasPts = points.map(toCanvas);
+  const a = canvasPts[0];
+
+  if (tool === "horizontal") {
+    return [{ ax: 0, ay: a.y, bx: pw, by: a.y }];
+  }
+  if (tool === "vertical") {
+    return [{ ax: a.x, ay: 0, bx: a.x, by: ph }];
+  }
+  if (canvasPts.length < 2) return [];
+  const b = canvasPts[1];
+
+  if (tool === "trend") {
+    return [{ ax: a.x, ay: a.y, bx: b.x, by: b.y }];
+  }
+  if (tool === "ray") {
+    return [raySegment(a, b, pw)];
+  }
+  if (tool === "extended") {
+    return [extendedSegment(a, b, pw, ph)];
+  }
+  if (tool === "regression-channel") {
+    const ch = computeRegressionChannel(points[0], points[1], bars, 2);
+    const [m0, m1] = ch.mid.map(toCanvas);
+    const [u0, u1] = ch.upper.map(toCanvas);
+    const [l0, l1] = ch.lower.map(toCanvas);
+    return [
+      { ax: u0.x, ay: u0.y, bx: u1.x, by: u1.y },
+      { ax: l0.x, ay: l0.y, bx: l1.x, by: l1.y },
+      { ax: m0.x, ay: m0.y, bx: m1.x, by: m1.y },
+    ];
+  }
+  if (tool === "parallel-channel") {
+    const segs: CanvasSegment[] = [{ ax: a.x, ay: a.y, bx: b.x, by: b.y }];
+    if (points.length >= 3) {
+      const [c0, c1] = parallelOffset(points[0], points[1], points[2]).map(toCanvas);
+      segs.push({ ax: c0.x, ay: c0.y, bx: c1.x, by: c1.y });
+    }
+    return segs;
+  }
+  if (tool === "pitchfork" || tool === "schiff-pitchfork") {
+    if (points.length < 3) {
+      return [{ ax: a.x, ay: a.y, bx: b.x, by: b.y }];
+    }
+    const fork = pitchfork(points[0], points[1], points[2], tool === "schiff-pitchfork" ? "schiff" : "andrews");
+    const [m0, m1] = fork.median.map(toCanvas);
+    const [u0, u1] = fork.upper.map(toCanvas);
+    const [l0, l1] = fork.lower.map(toCanvas);
+    return [
+      { ax: m0.x, ay: m0.y, bx: m1.x, by: m1.y },
+      { ax: u0.x, ay: u0.y, bx: u1.x, by: u1.y },
+      { ax: l0.x, ay: l0.y, bx: l1.x, by: l1.y },
+      { ax: b.x, ay: b.y, bx: canvasPts[2].x, by: canvasPts[2].y },
+    ];
+  }
+  if (tool === "fib-retracement") {
+    const levels = fibLevels(points[0], points[1], FIB_RETRACE_LEVELS);
+    const x0 = Math.min(a.x, b.x);
+    const rightX = Math.min(pw, Math.max(a.x, b.x) + 120);
+    const segs: CanvasSegment[] = levels.map((lv) => {
+      const y = toCanvas({ t: points[0].t, p: lv.p }).y;
+      return { ax: x0, ay: y, bx: rightX, by: y };
+    });
+    segs.push({ ax: a.x, ay: a.y, bx: b.x, by: b.y });
+    return segs;
+  }
+  if (tool === "fib-extension") {
+    const segs: CanvasSegment[] = [{ ax: a.x, ay: a.y, bx: b.x, by: b.y }];
+    if (points.length >= 3) {
+      const cPt = canvasPts[2];
+      segs.push({ ax: b.x, ay: b.y, bx: cPt.x, by: cPt.y });
+      const levels = fibExtension(points[0], points[1], points[2], FIB_EXT_LEVELS);
+      const x0 = Math.min(a.x, b.x, cPt.x);
+      const rightX = Math.min(pw, Math.max(a.x, b.x, cPt.x) + 120);
+      for (const lv of levels) {
+        const y = toCanvas({ t: points[2].t, p: lv.p }).y;
+        segs.push({ ax: x0, ay: y, bx: rightX, by: y });
+      }
+    }
+    return segs;
+  }
+  if (tool === "fib-fan") {
+    const segs: CanvasSegment[] = [{ ax: a.x, ay: a.y, bx: b.x, by: b.y }];
+    const levels = fibLevels(points[0], points[1], FIB_FAN_LEVELS);
+    for (const lv of levels) {
+      const target = toCanvas({ t: points[1].t, p: lv.p });
+      segs.push(raySegment(a, target, pw));
+    }
+    return segs;
+  }
+  return [];
 }
 
 function drawAnchorDot(c: CanvasRenderingContext2D, x: number, y: number, color: string, selected: boolean): void {
@@ -142,10 +292,8 @@ function drawSingleShape(
   }
 
   if (tool === "ray") {
-    const dx = b.x - a.x;
-    const slope = Math.abs(dx) < 1e-6 ? 0 : (b.y - a.y) / dx;
-    const ex = dx >= 0 ? pw : 0;
-    strokeSegment(c, a.x, a.y, ex, a.y + slope * (ex - a.x));
+    const seg = raySegment(a, b, pw);
+    strokeSegment(c, seg.ax, seg.ay, seg.bx, seg.by);
     drawAnchorDot(c, a.x, a.y, color, isSelected);
     drawAnchorDot(c, b.x, b.y, color, isSelected);
     c.setLineDash([]);
@@ -153,13 +301,8 @@ function drawSingleShape(
   }
 
   if (tool === "extended") {
-    const dx = b.x - a.x;
-    if (Math.abs(dx) < 1e-6) {
-      strokeSegment(c, a.x, 0, a.x, ph);
-    } else {
-      const slope = (b.y - a.y) / dx;
-      strokeSegment(c, 0, a.y - slope * a.x, pw, a.y + slope * (pw - a.x));
-    }
+    const seg = extendedSegment(a, b, pw, ph);
+    strokeSegment(c, seg.ax, seg.ay, seg.bx, seg.by);
     drawAnchorDot(c, a.x, a.y, color, isSelected);
     drawAnchorDot(c, b.x, b.y, color, isSelected);
     c.setLineDash([]);
@@ -167,7 +310,7 @@ function drawSingleShape(
   }
 
   if (tool === "regression-channel") {
-    const ch = regressionChannel([...points], 2);
+    const ch = computeRegressionChannel(points[0], points[1], opts.bars, 2);
     const mid0 = toCanvas(ch.mid[0]);
     const mid1 = toCanvas(ch.mid[1]);
     const up0 = toCanvas(ch.upper[0]);
@@ -270,11 +413,8 @@ function drawSingleShape(
     c.font = `11px ${colors.mono}`;
     for (const lv of levels) {
       const target = toCanvas({ t: points[1].t, p: lv.p });
-      const dx = target.x - a.x;
-      const slope = Math.abs(dx) < 1e-6 ? 0 : (target.y - a.y) / dx;
-      const ex = dx >= 0 ? pw : 0;
-      const ey = a.y + slope * (ex - a.x);
-      strokeSegment(c, a.x, a.y, ex, ey);
+      const seg = raySegment(a, target, pw);
+      strokeSegment(c, seg.ax, seg.ay, seg.bx, seg.by);
       c.fillText(`${lv.level}`, target.x + 4, target.y - 4);
     }
     drawAnchorDot(c, a.x, a.y, color, isSelected);
