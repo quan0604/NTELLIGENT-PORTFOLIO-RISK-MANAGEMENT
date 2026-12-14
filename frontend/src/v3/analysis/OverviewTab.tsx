@@ -1,0 +1,228 @@
+import { useState, type CSSProperties } from "react";
+import type { InstrumentStats } from "../../api/instruments-analysis";
+import { previewWhatIf, type WhatIfResult } from "../../api/market";
+import type { InstrumentRow } from "../../api/workspace";
+import { messageWithRequestId } from "../../api/client";
+import { nf, pct } from "../design/format";
+import { KIND_LABELS, PERF_ITEMS } from "./analysis-model";
+
+export interface OverviewTabProps {
+  instrument: InstrumentRow;
+  stats: InstrumentStats | null;
+  statsLoading: boolean;
+  statsError: boolean;
+  onRetryStats: () => void;
+  portfolioId: string | null;
+  csrfToken: string | null;
+}
+
+export function OverviewTab({
+  instrument,
+  stats,
+  statsLoading,
+  statsError,
+  onRetryStats,
+  portfolioId,
+  csrfToken,
+}: OverviewTabProps) {
+  const [side, setSide] = useState<"buy" | "sell">("buy");
+  const [quantity, setQuantity] = useState("1");
+  const [whatIfBusy, setWhatIfBusy] = useState(false);
+  const [whatIfError, setWhatIfError] = useState<string | null>(null);
+  const [whatIfResult, setWhatIfResult] = useState<WhatIfResult | null>(null);
+
+  const d = instrument.price_decimals;
+  const perfValues = PERF_ITEMS.map((item) => {
+    const raw = stats?.performance?.[item.key] ?? null;
+    const num = raw !== null ? Number(raw) : null;
+    return { ...item, num: num !== null && Number.isFinite(num) ? num : null };
+  });
+  const pMax = Math.max(1, ...perfValues.map((p) => (p.num !== null ? Math.abs(p.num) : 0)));
+
+  const fmtVal = (raw: string | null | undefined) => {
+    if (!raw) return "—";
+    const num = Number(raw);
+    return Number.isFinite(num) ? nf(num, d) : "—";
+  };
+
+  const fmtVol = (raw: string | null | undefined) => {
+    if (!raw) return "—";
+    const num = Number(raw);
+    if (!Number.isFinite(num)) return "—";
+    return nf(num, num >= 1000 ? 0 : 2);
+  };
+
+  const handleWhatIf = async () => {
+    if (!instrument.asset_id || !portfolioId || !csrfToken) {
+      setWhatIfError("Cần danh mục và phiên đăng nhập để xem thử.");
+      return;
+    }
+    const qtyNum = Number(quantity.replace(",", "."));
+    if (!Number.isFinite(qtyNum) || qtyNum <= 0) {
+      setWhatIfError("Số lượng phải lớn hơn 0.");
+      return;
+    }
+    setWhatIfBusy(true);
+    setWhatIfError(null);
+    try {
+      const snap = await previewWhatIf(
+        portfolioId,
+        {
+          asset_id: String(instrument.asset_id),
+          side,
+          quantity: String(qtyNum),
+          price: null,
+        },
+        csrfToken,
+      );
+      setWhatIfResult(snap);
+    } catch (err) {
+      setWhatIfError(messageWithRequestId(err, "Không thể mô phỏng lúc này."));
+    } finally {
+      setWhatIfBusy(false);
+    }
+  };
+
+  return (
+    <>
+      {statsError ? (
+        <section className="card" style={{ marginBottom: 12 }}>
+          <div className="card-b" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+            <span className="dn">Không tải được thống kê mã.</span>
+            <button type="button" className="btn sm" onClick={onRetryStats}>Thử lại</button>
+          </div>
+        </section>
+      ) : null}
+
+      <div className="grid2" style={{ marginTop: 0 }}>
+        <section className="card">
+          <div className="card-h">
+            <h2>Hiệu suất</h2>
+            {statsLoading ? <span className="mut" style={{ fontSize: 12 }}>Đang tải…</span> : null}
+          </div>
+          <div
+            className="card-b"
+            style={{ display: "grid", gridTemplateColumns: "repeat(6,minmax(0,1fr))", gap: 10, alignItems: "end", height: 200 }}
+          >
+            {perfValues.map((item) => {
+              const val = item.num;
+              const h = val !== null ? Math.max(4, (Math.abs(val) / pMax) * 120) : 0;
+              return (
+                <div
+                  key={item.key}
+                  style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, height: "100%", justifyContent: "flex-end" }}
+                >
+                  <span className={`num ${val === null ? "mut" : val >= 0 ? "up" : "dn"}`} style={{ fontSize: 12.5 }}>
+                    {val === null ? "—" : pct(val)}
+                  </span>
+                  {val !== null ? (
+                    <div
+                      className={`pbar ${val >= 0 ? "u" : "d"}`}
+                      style={{ "--h": `${h}px` } as CSSProperties}
+                    />
+                  ) : (
+                    <div style={{ height: 4, width: "100%", maxWidth: 44, background: "var(--line2)", borderRadius: 3 }} />
+                  )}
+                  <span className="mut" style={{ fontSize: 12 }}>{item.label}</span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="card">
+          <div className="card-h">
+            <h2>Thông tin mã</h2>
+          </div>
+          <div className="card-b">
+            <dl className="kv">
+              <div>
+                <dt>Cao / thấp hôm nay</dt>
+                <dd className="num">{fmtVal(stats?.day_high)} / {fmtVal(stats?.day_low)}</dd>
+              </div>
+              <div>
+                <dt>Biên độ 52 tuần</dt>
+                <dd className="num">{fmtVal(stats?.high_52w)} / {fmtVal(stats?.low_52w)}</dd>
+              </div>
+              <div>
+                <dt>Khối lượng</dt>
+                <dd className="num">{fmtVol(stats?.volume)}</dd>
+              </div>
+              <div>
+                <dt>Loại</dt>
+                <dd>{KIND_LABELS[instrument.kind] ?? instrument.kind}</dd>
+              </div>
+              <div>
+                <dt>Nguồn giá</dt>
+                <dd>{instrument.is_live ? instrument.source : "Mô phỏng"}</dd>
+              </div>
+              <div>
+                <dt>Giờ giao dịch</dt>
+                <dd>{instrument.is_live ? "24/7" : "Theo phiên mô phỏng"}</dd>
+              </div>
+            </dl>
+          </div>
+        </section>
+      </div>
+
+      {instrument.asset_id !== null ? (
+        <section className="card" style={{ marginTop: 12 }}>
+          <div className="card-h">
+            <h2>Thử trước khi mua</h2>
+            <span className="chip">Không ghi vào sổ</span>
+          </div>
+          <div className="card-b" style={{ display: "flex", gap: 12, alignItems: "flex-end", flexWrap: "wrap" }}>
+            <div className="field">
+              <label htmlFor="wf1">Lệnh</label>
+              <select
+                className="input"
+                id="wf1"
+                value={side}
+                onChange={(e) => setSide(e.target.value as "buy" | "sell")}
+              >
+                <option value="buy">Mua</option>
+                <option value="sell">Bán</option>
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="wf2">Số lượng</label>
+              <input
+                className="input num"
+                id="wf2"
+                value={quantity}
+                onChange={(e) => setQuantity(e.target.value)}
+              />
+            </div>
+            <button type="button" className="btn" disabled={whatIfBusy} onClick={handleWhatIf}>
+              {whatIfBusy ? "Đang tính…" : "Xem thử"}
+            </button>
+            <span className="mut" style={{ fontSize: 13 }}>
+              Xem tỷ trọng, tiền mặt và độ biến động của danh mục thay đổi thế nào.
+            </span>
+          </div>
+          {whatIfError ? (
+            <div className="card-b dn" style={{ paddingTop: 0, fontSize: 12.5 }}>{whatIfError}</div>
+          ) : null}
+          {whatIfResult ? (
+            <div className="card-b" style={{ paddingTop: 0 }}>
+              <dl className="kv">
+                <div>
+                  <dt>Tiền mặt sau lệnh</dt>
+                  <dd className="num">{nf(Number(whatIfResult.after?.cash ?? 0), 2)}</dd>
+                </div>
+                <div>
+                  <dt>Tổng giá trị danh mục</dt>
+                  <dd className="num">{nf(Number(whatIfResult.after?.nav ?? 0), 2)}</dd>
+                </div>
+                <div>
+                  <dt>Tỷ trọng mã</dt>
+                  <dd className="num">{whatIfResult.after.asset_weight !== null ? pct(Number(whatIfResult.after.asset_weight)) : "—"}</dd>
+                </div>
+              </dl>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+    </>
+  );
+}

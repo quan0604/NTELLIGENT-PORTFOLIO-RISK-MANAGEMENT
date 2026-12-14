@@ -13,6 +13,7 @@ import { ReportsPage } from "./pages/ReportsPage";
 import { RiskPage } from "./pages/RiskPage";
 import { TransactionsPage } from "./pages/TransactionsPage";
 import { WorkspacePage } from "./chart/WorkspacePage";
+import { AnalysisPage } from "./analysis/AnalysisPage";
 import type { PaperGroup } from "../v2/pages/PaperGroupsPage";
 import { SessionProvider, useSession } from "../v2/session";
 import { pickBadge, type BarEvent, type QuoteEvent, type StreamStatus, type ViewedQuote } from "../v2/workspace/live-model";
@@ -414,6 +415,19 @@ function V3Workspace() {
           onToast={addToast}
         />
       )
+      : route.id === "phan-tich"
+        ? (
+          <AnalysisPage
+            userId={session.userId}
+            instrument={effectiveInstrument}
+            instrumentsLoading={instrumentsLoading}
+            instrumentsError={Boolean(instrumentsError)}
+            portfolioId={effectivePortfolioId}
+            csrfToken={session.csrfToken}
+            onNavigate={(id, params) => navigate(id, params)}
+            onAskAssistant={() => handleAI()}
+          />
+        )
       : instrumentsError
         ? <ErrorBlock title="Không tải được danh mục mã" requestId={undefined} onRetry={() => window.location.reload()} />
         : <div className="card"><div className="state"><div className="ic"><Icon name={routeIcon} size={24} /></div><h3>Khung ứng dụng đã sẵn sàng</h3><p>Nội dung màn hình này sẽ được triển khai trong task giao diện tương ứng.</p></div></div>;

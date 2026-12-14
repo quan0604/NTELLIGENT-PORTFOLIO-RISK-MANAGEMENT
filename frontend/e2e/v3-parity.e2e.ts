@@ -775,6 +775,132 @@ async function setupCongCuVeShape(page: Page): Promise<void> {
   await expect(page.locator("#flyout.open")).toBeVisible();
 }
 
+async function setupPhanTichBase(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route("**/api/v1/**", async (route) => {
+    const url = new URL(route.request().url());
+    const { pathname } = url;
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-par-ana", email: "ana@vidu.vn", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-par", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") {
+      await route.fulfill({ json: { google: false } });
+    } else if (pathname === "/api/v1/portfolios") {
+      await route.fulfill({ json: { items: [{ id: "pf-1", name: "Danh mục VN", base_currency: "USD", is_default: true }] } });
+    } else if (pathname === "/api/v1/instruments") {
+      await route.fulfill({
+        json: {
+          items: [
+            {
+              id: 5,
+              symbol: "XAUUSD",
+              name: "Vàng / Đô la Mỹ",
+              kind: "commodity",
+              source: "simulated",
+              quote_currency: "USD",
+              price_decimals: 2,
+              sort_order: 1,
+              asset_id: 1,
+              is_live: false,
+              last: "3734.23",
+              day_change_pct: "-0.72",
+              flagged: true,
+              spark: [3750, 3740, 3734.23],
+            },
+          ],
+        },
+      });
+    } else if (pathname.endsWith("/stats")) {
+      await route.fulfill({
+        json: {
+          instrument_id: 5,
+          symbol: "XAUUSD",
+          day_low: "3726.85",
+          day_high: "3740.42",
+          low_52w: "2850.00",
+          high_52w: "3910.00",
+          volume: "785500",
+          performance: { "1w": "1.20", "1m": "3.40", "3m": "7.10", "6m": "11.50", ytd: "18.20", "1y": "24.60" },
+          is_simulated: true,
+        },
+      });
+    } else if (pathname.endsWith("/technicals")) {
+      await route.fulfill({
+        json: {
+          asset_id: "5",
+          interval: url.searchParams.get("interval") ?? "day",
+          as_of: "2026-12-12",
+          indicators: [
+            { key: "rsi14", label: "RSI (14)", group: "oscillator", value: "58.40", vote: "neutral" },
+            { key: "sma20", label: "SMA 20", group: "moving_average", value: "3701.20", vote: "up" },
+            { key: "sma50", label: "SMA 50", group: "moving_average", value: "3665.10", vote: "up" },
+            { key: "sma200", label: "SMA 200", group: "moving_average", value: "3510.00", vote: "up" },
+          ],
+          oscillators: { up: 1, neutral: 2, down: 1, label: "Trung tính" },
+          moving_averages: { up: 8, neutral: 1, down: 1, label: "Tăng mạnh" },
+          overall: { up: 9, neutral: 3, down: 2, label: "Nghiêng tăng" },
+          up_volume_share: "56.0",
+          is_simulated: true,
+        },
+      });
+    } else if (pathname.endsWith("/seasonality")) {
+      await route.fulfill({
+        json: {
+          asset_id: "5",
+          years: [
+            { year: 2024, points: [], monthly: ["1.20", "-0.40", "2.10", "0.50", "-1.00", "1.30", "2.00", "0.80", "-0.30", "1.50", "2.20", "0.90"] },
+            { year: 2025, points: [], monthly: ["0.90", "1.10", "-0.60", "1.80", "0.40", "-0.80", "1.60", "1.20", "0.50", "-0.20", "1.90", "1.40"] },
+            { year: 2026, points: [], monthly: ["1.50", "0.70", "1.90", "-0.50", "1.20", "0.80", "2.10", "0.60", "1.10", "0.90", "1.70", "1.00"] },
+          ],
+          positive: Array.from({ length: 12 }, (_, m) => ({ month: m + 1, positive: 2, total: 3 })),
+          is_simulated: true,
+        },
+      });
+    } else if (pathname.endsWith("/news")) {
+      await route.fulfill({
+        json: {
+          items: [
+            {
+              id: "1",
+              title: "Dòng tiền vào hàng hóa tăng tuần thứ ba liên tiếp",
+              source: "VnExpress (mô phỏng)",
+              published_at: "2026-12-14T07:00:00Z",
+              excerpt: "Khối lượng giao dịch trung bình 5 phiên cao hơn 18% so với tháng trước.",
+              is_simulated: true,
+            },
+          ],
+        },
+      });
+    } else {
+      await route.fulfill({ json: { items: [], unread_count: 0 } });
+    }
+  });
+  await page.goto("/#/phan-tich?s=XAUUSD");
+  await expect(page.getByRole("heading", { name: "XAUUSD" })).toBeVisible();
+}
+
+async function setupPhanTich(page: Page): Promise<void> {
+  await setupPhanTichBase(page);
+  await expect(page.getByRole("heading", { name: "Hiệu suất" })).toBeVisible();
+}
+
+async function setupPhanTichKt(page: Page): Promise<void> {
+  await setupPhanTichBase(page);
+  await page.getByRole("tab", { name: "Kỹ thuật", exact: true }).click();
+  await expect(page.getByRole("cell", { name: "RSI (14)" })).toBeVisible();
+}
+
+async function setupPhanTichMv(page: Page): Promise<void> {
+  await setupPhanTichBase(page);
+  await page.getByRole("tab", { name: "Mùa vụ", exact: true }).click();
+  await expect(page.getByRole("columnheader", { name: "Năm" })).toBeVisible();
+}
+
+async function setupPhanTichTt(page: Page): Promise<void> {
+  await setupPhanTichBase(page);
+  await page.getByRole("tab", { name: "Tin tức", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Dòng tiền vào hàng hóa tăng tuần thứ ba liên tiếp" })).toBeVisible();
+}
+
 export const VIEW_SETUP: Record<string, (page: Page) => Promise<void>> = {
   "bang-lenh": setupBangLenh,
   "dang-nhap": setupDangNhap,
@@ -809,6 +935,10 @@ export const VIEW_SETUP: Record<string, (page: Page) => Promise<void>> = {
   "cong-cu-ve-lines": setupCongCuVeLines,
   "cong-cu-ve-fib": setupCongCuVeFib,
   "cong-cu-ve-shape": setupCongCuVeShape,
+  "phan-tich": setupPhanTich,
+  "phan-tich-kt": setupPhanTichKt,
+  "phan-tich-mv": setupPhanTichMv,
+  "phan-tich-tt": setupPhanTichTt,
 };
 
 test("parity inventory exposes fixed labels and class lists", () => {
@@ -1354,6 +1484,17 @@ for (const [viewName, setup] of Object.entries(VIEW_SETUP)) {
         await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
         await settleThemeTransition(page, "rgb(9, 12, 17)");
         await page.screenshot({ path: testInfo.outputPath(`${viewName}-dark.png`), fullPage: true });
+      }
+    }
+    if (viewName === "phan-tich" || viewName === "phan-tich-kt" || viewName === "phan-tich-mv" || viewName === "phan-tich-tt") {
+      for (const label of ["Tổng quan", "Kỹ thuật", "Mùa vụ", "Tin tức", "Mở trên Bàn biểu đồ", "Hỏi trợ lý"]) {
+        expect(expected.buttons).toContain(label);
+      }
+      for (const theme of ["dark", "light"] as const) {
+        await page.evaluate((nextTheme) => { document.documentElement.dataset.theme = nextTheme; }, theme);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await settleThemeTransition(page, theme === "dark" ? "rgb(9, 12, 17)" : "rgb(244, 246, 249)");
+        await page.screenshot({ path: testInfo.outputPath(`${viewName}-${theme}.png`), fullPage: true });
       }
     }
   });
