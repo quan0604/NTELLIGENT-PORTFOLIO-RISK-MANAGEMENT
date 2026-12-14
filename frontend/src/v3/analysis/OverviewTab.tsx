@@ -1,12 +1,24 @@
-import { useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { InstrumentStats } from "../../api/instruments-analysis";
 import { previewWhatIf, type WhatIfResult } from "../../api/market";
 import type { InstrumentRow } from "../../api/workspace";
 import { messageWithRequestId } from "../../api/client";
 import { nf, pct } from "../design/format";
-import { KIND_LABELS, PERF_ITEMS } from "./analysis-model";
+import { createWhatIfGuard, KIND_LABELS, PERF_ITEMS } from "./analysis-model";
+
+export function formatWhatIfValue(
+  raw: string | null | undefined,
+  decimals = 2,
+  suffix = "",
+): string {
+  if (raw === null || raw === undefined || raw === "") return "—";
+  const num = Number(raw);
+  if (!Number.isFinite(num)) return "—";
+  return `${nf(num, decimals)}${suffix}`;
+}
 
 export interface OverviewTabProps {
+  userId?: string | null;
   instrument: InstrumentRow;
   stats: InstrumentStats | null;
   statsLoading: boolean;
@@ -14,9 +26,12 @@ export interface OverviewTabProps {
   onRetryStats: () => void;
   portfolioId: string | null;
   csrfToken: string | null;
+  isLive?: boolean;
+  previewWhatIfFn?: typeof previewWhatIf;
 }
 
 export function OverviewTab({
+  userId = null,
   instrument,
   stats,
   statsLoading,
@@ -24,12 +39,38 @@ export function OverviewTab({
   onRetryStats,
   portfolioId,
   csrfToken,
+  isLive,
+  previewWhatIfFn = previewWhatIf,
 }: OverviewTabProps) {
   const [side, setSide] = useState<"buy" | "sell">("buy");
   const [quantity, setQuantity] = useState("1");
   const [whatIfBusy, setWhatIfBusy] = useState(false);
   const [whatIfError, setWhatIfError] = useState<string | null>(null);
   const [whatIfResult, setWhatIfResult] = useState<WhatIfResult | null>(null);
+
+  const guardRef = useRef<ReturnType<typeof createWhatIfGuard> | null>(null);
+  if (!guardRef.current) {
+    guardRef.current = createWhatIfGuard();
+  }
+
+  const invalidateWhatIf = () => {
+    guardRef.current?.invalidate();
+    setWhatIfBusy(false);
+    setWhatIfError(null);
+    setWhatIfResult(null);
+  };
+
+  useEffect(() => {
+    const guard = createWhatIfGuard();
+    guardRef.current = guard;
+    return () => {
+      guard.dispose();
+    };
+  }, []);
+
+  useEffect(() => {
+    invalidateWhatIf();
+  }, [userId, instrument.id, portfolioId]);
 
   const d = instrument.price_decimals;
   const perfValues = PERF_ITEMS.map((item) => {
@@ -53,6 +94,7 @@ export function OverviewTab({
   };
 
   const handleWhatIf = async () => {
+    invalidateWhatIf();
     if (!instrument.asset_id || !portfolioId || !csrfToken) {
       setWhatIfError("Cần danh mục và phiên đăng nhập để xem thử.");
       return;
@@ -62,10 +104,11 @@ export function OverviewTab({
       setWhatIfError("Số lượng phải lớn hơn 0.");
       return;
     }
+    const token = guardRef.current!.begin();
     setWhatIfBusy(true);
     setWhatIfError(null);
     try {
-      const snap = await previewWhatIf(
+      const snap = await previewWhatIfFn(
         portfolioId,
         {
           asset_id: String(instrument.asset_id),
@@ -74,12 +117,22 @@ export function OverviewTab({
           price: null,
         },
         csrfToken,
+        token.signal,
       );
+      if (!token.isCurrent()) {
+        return;
+      }
       setWhatIfResult(snap);
     } catch (err) {
+      if (!token.isCurrent()) {
+        return;
+      }
       setWhatIfError(messageWithRequestId(err, "Không thể mô phỏng lúc này."));
     } finally {
-      setWhatIfBusy(false);
+      guardRef.current?.finish(token);
+      if (token.isCurrent()) {
+        setWhatIfBusy(false);
+      }
     }
   };
 
@@ -158,7 +211,7 @@ export function OverviewTab({
               </div>
               <div>
                 <dt>Giờ giao dịch</dt>
-                <dd>{instrument.is_live ? "24/7" : "Theo phiên mô phỏng"}</dd>
+                <dd>{(isLive ?? (stats?.source ? stats.source !== "simulated" : false)) ? "24/7" : "Theo phiên mô phỏng"}</dd>
               </div>
             </dl>
           </div>
@@ -178,7 +231,10 @@ export function OverviewTab({
                 className="input"
                 id="wf1"
                 value={side}
-                onChange={(e) => setSide(e.target.value as "buy" | "sell")}
+                onChange={(e) => {
+                  invalidateWhatIf();
+                  setSide(e.target.value as "buy" | "sell");
+                }}
               >
                 <option value="buy">Mua</option>
                 <option value="sell">Bán</option>
@@ -190,7 +246,10 @@ export function OverviewTab({
                 className="input num"
                 id="wf2"
                 value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
+                onChange={(e) => {
+                  invalidateWhatIf();
+                  setQuantity(e.target.value);
+                }}
               />
             </div>
             <button type="button" className="btn" disabled={whatIfBusy} onClick={handleWhatIf}>
@@ -208,15 +267,15 @@ export function OverviewTab({
               <dl className="kv">
                 <div>
                   <dt>Tiền mặt sau lệnh</dt>
-                  <dd className="num">{nf(Number(whatIfResult.after?.cash ?? 0), 2)}</dd>
+                  <dd className="num">{formatWhatIfValue(whatIfResult.after?.cash, 2)}</dd>
                 </div>
                 <div>
                   <dt>Tổng giá trị danh mục</dt>
-                  <dd className="num">{nf(Number(whatIfResult.after?.nav ?? 0), 2)}</dd>
+                  <dd className="num">{formatWhatIfValue(whatIfResult.after?.nav, 2)}</dd>
                 </div>
                 <div>
                   <dt>Tỷ trọng mã</dt>
-                  <dd className="num">{whatIfResult.after.asset_weight !== null ? pct(Number(whatIfResult.after.asset_weight)) : "—"}</dd>
+                  <dd className="num">{formatWhatIfValue(whatIfResult.after?.asset_weight, 2, "%")}</dd>
                 </div>
               </dl>
             </div>

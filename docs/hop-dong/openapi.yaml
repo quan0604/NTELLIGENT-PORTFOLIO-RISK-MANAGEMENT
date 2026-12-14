@@ -2602,7 +2602,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Seasonality'
+                $ref: '#/components/schemas/InstrumentSeasonality'
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '404':
@@ -6448,7 +6448,9 @@ components:
     InstrumentTechnicals:
       type: object
       required:
+      - instrument_id
       - asset_id
+      - source
       - interval
       - as_of
       - indicators
@@ -6458,9 +6460,14 @@ components:
       - up_volume_share
       - is_simulated
       properties:
+        instrument_id:
+          type: integer
+          minimum: 1
         asset_id:
-          type: string
+          type: [string, 'null']
           pattern: ^[1-9][0-9]{0,17}$
+        source:
+          type: [string, 'null']
         interval:
           type: string
           enum:
@@ -6486,11 +6493,43 @@ components:
           type: [string, 'null']
         is_simulated:
           type: boolean
+    InstrumentSeasonality:
+      type: object
+      required:
+      - instrument_id
+      - asset_id
+      - source
+      - years
+      - positive
+      - is_simulated
+      properties:
+        instrument_id:
+          type: integer
+          minimum: 1
+        asset_id:
+          type: [string, 'null']
+          pattern: ^[1-9][0-9]{0,17}$
+        source:
+          type: [string, 'null']
+        years:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/SeasonYear'
+        positive:
+          type: array
+          minItems: 12
+          maxItems: 12
+          items:
+            $ref: '#/components/schemas/MonthCount'
+        is_simulated:
+          type: boolean
     InstrumentStats:
       type: object
       required:
       - instrument_id
       - symbol
+      - source
       - day_low
       - day_high
       - low_52w
@@ -6504,6 +6543,8 @@ components:
           minimum: 1
         symbol:
           type: string
+        source:
+          type: [string, 'null']
         day_low:
           type: [string, 'null']
         day_high:

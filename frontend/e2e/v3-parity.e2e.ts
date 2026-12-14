@@ -814,6 +814,7 @@ async function setupPhanTichBase(page: Page): Promise<void> {
         json: {
           instrument_id: 5,
           symbol: "XAUUSD",
+          source: "simulated",
           day_low: "3726.85",
           day_high: "3740.42",
           low_52w: "2850.00",
@@ -826,7 +827,9 @@ async function setupPhanTichBase(page: Page): Promise<void> {
     } else if (pathname.endsWith("/technicals")) {
       await route.fulfill({
         json: {
-          asset_id: "5",
+          instrument_id: 5,
+          asset_id: "1",
+          source: "simulated",
           interval: url.searchParams.get("interval") ?? "day",
           as_of: "2026-12-12",
           indicators: [
@@ -845,7 +848,9 @@ async function setupPhanTichBase(page: Page): Promise<void> {
     } else if (pathname.endsWith("/seasonality")) {
       await route.fulfill({
         json: {
-          asset_id: "5",
+          instrument_id: 5,
+          asset_id: "1",
+          source: "simulated",
           years: [
             { year: 2024, points: [], monthly: ["1.20", "-0.40", "2.10", "0.50", "-1.00", "1.30", "2.00", "0.80", "-0.30", "1.50", "2.20", "0.90"] },
             { year: 2025, points: [], monthly: ["0.90", "1.10", "-0.60", "1.80", "0.40", "-0.80", "1.60", "1.20", "0.50", "-0.20", "1.90", "1.40"] },

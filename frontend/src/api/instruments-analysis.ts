@@ -6,7 +6,9 @@ export type InstrumentTechnicalsInterval = "hour" | "4hour" | "day" | "week" | "
 export type InstrumentSeasonalityYears = 2 | 3 | 5;
 
 export interface InstrumentTechnicals {
-  asset_id: string;
+  instrument_id: number;
+  asset_id: string | null;
+  source: string | null;
   interval: InstrumentTechnicalsInterval;
   as_of: string | null;
   indicators: {
@@ -24,7 +26,9 @@ export interface InstrumentTechnicals {
 }
 
 export interface InstrumentSeasonality {
-  asset_id: string;
+  instrument_id: number;
+  asset_id: string | null;
+  source: string | null;
   years: { year: number; points: SeasonPoint[]; monthly: (string | null)[] }[];
   positive: { month: number; positive: number; total: number }[];
   is_simulated: boolean;
@@ -33,6 +37,7 @@ export interface InstrumentSeasonality {
 export interface InstrumentStats {
   instrument_id: number;
   symbol: string;
+  source: string | null;
   day_low: string | null;
   day_high: string | null;
   low_52w: string | null;

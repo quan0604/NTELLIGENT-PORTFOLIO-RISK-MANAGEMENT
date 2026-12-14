@@ -57,3 +57,141 @@ export function nextTabByKey(current: AnalysisTabId, key: string): AnalysisTabId
   const delta = key === "ArrowRight" ? 1 : -1;
   return ANALYSIS_TABS[(idx + delta + ANALYSIS_TABS.length) % ANALYSIS_TABS.length].id;
 }
+
+export interface AnalysisPriceStateInput {
+  instrumentId: number;
+  instrumentLast: string | null;
+  instrumentChange: string | null;
+  statsSource: string | null;
+  liveQuote: { id: number; price: string; day_change_pct?: string | null; state: string; source: string } | null;
+  streamStatus: string | null;
+  connection: string;
+}
+
+export interface AnalysisPriceState {
+  price: number | null;
+  change: number | null;
+  badgeText: string;
+  badgeTone: "" | "up" | "warn" | "dn";
+  isLive: boolean;
+}
+
+/**
+ * Tính giá hiển thị và nhãn trạng thái nguồn từ quote SSE và `stats.source` thực tế.
+ * Không dựa vào `instrument.is_live` cố định `false` hay tự suy nguồn từ metadata.
+ */
+export function resolveAnalysisPriceState(args: AnalysisPriceStateInput): AnalysisPriceState {
+  const matchingQuote = args.liveQuote && args.liveQuote.id === args.instrumentId ? args.liveQuote : null;
+
+  const quotePrice = matchingQuote ? Number(matchingQuote.price) : NaN;
+  const fallbackPrice = args.instrumentLast !== null ? Number(args.instrumentLast) : NaN;
+  const price = Number.isFinite(quotePrice)
+    ? quotePrice
+    : Number.isFinite(fallbackPrice)
+      ? fallbackPrice
+      : null;
+
+  const quoteChg = matchingQuote?.day_change_pct !== null && matchingQuote?.day_change_pct !== undefined
+    ? Number(matchingQuote.day_change_pct)
+    : NaN;
+  const fallbackChg = args.instrumentChange !== null ? Number(args.instrumentChange) : NaN;
+  const change = Number.isFinite(quoteChg)
+    ? quoteChg
+    : Number.isFinite(fallbackChg)
+      ? fallbackChg
+      : null;
+
+  const effectiveSource = matchingQuote?.source ?? args.statsSource ?? null;
+  const effectiveState = matchingQuote?.state ?? args.streamStatus ?? null;
+
+  if (effectiveState === "down" || (args.connection === "closed" && args.statsSource !== "simulated")) {
+    return {
+      price,
+      change,
+      badgeText: effectiveSource === "simulated" ? "Mô phỏng · mất kết nối" : "Mất kết nối",
+      badgeTone: "dn",
+      isLive: false,
+    };
+  }
+  if (effectiveState === "stale") {
+    return {
+      price,
+      change,
+      badgeText: effectiveSource && effectiveSource !== "simulated" ? `Tạm trễ · ${effectiveSource}` : "Tạm trễ",
+      badgeTone: "warn",
+      isLive: false,
+    };
+  }
+  if (effectiveSource === "simulated") {
+    return {
+      price,
+      change,
+      badgeText: "Mô phỏng",
+      badgeTone: "",
+      isLive: false,
+    };
+  }
+  if (effectiveState === "live" || (effectiveSource !== null && effectiveSource !== "simulated")) {
+    return {
+      price,
+      change,
+      badgeText: effectiveSource ? `Trực tiếp · ${effectiveSource}` : "Trực tiếp",
+      badgeTone: "up",
+      isLive: true,
+    };
+  }
+  return {
+    price,
+    change,
+    badgeText: "Mô phỏng",
+    badgeTone: "",
+    isLive: false,
+  };
+}
+
+export interface WhatIfGuardToken {
+  readonly reqId: number;
+  readonly signal: AbortSignal;
+  isCurrent: () => boolean;
+}
+
+/**
+ * Bộ bảo vệ vòng đời request What-If: hủy AbortController cũ và tăng thế hệ
+ * để response/lỗi đến muộn (kể cả khi transport bỏ qua AbortSignal) không ghi đè trạng thái mới.
+ */
+export function createWhatIfGuard() {
+  let reqId = 0;
+  let ctrl: AbortController | null = null;
+  let disposed = false;
+
+  const invalidate = () => {
+    ctrl?.abort();
+    ctrl = null;
+    reqId += 1;
+  };
+
+  const begin = (): WhatIfGuardToken => {
+    invalidate();
+    const nextCtrl = new AbortController();
+    ctrl = nextCtrl;
+    const capturedId = ++reqId;
+    return {
+      reqId: capturedId,
+      signal: nextCtrl.signal,
+      isCurrent: () => !disposed && !nextCtrl.signal.aborted && reqId === capturedId,
+    };
+  };
+
+  const finish = (token: WhatIfGuardToken) => {
+    if (reqId === token.reqId) {
+      ctrl = null;
+    }
+  };
+
+  const dispose = () => {
+    disposed = true;
+    invalidate();
+  };
+
+  return { begin, finish, invalidate, dispose };
+}

@@ -36,4 +36,69 @@ describe("analysis-model", () => {
     expect(nextTabByKey("mv", "ArrowLeft")).toBe("kt");
     expect(nextTabByKey("tq", "Enter")).toBeNull();
   });
+
+  it("resolves live/simulated/stale/down badge and price without trusting metadata is_live", async () => {
+    const mod = await import("./analysis-model") as Record<string, unknown>;
+    const resolve = mod.resolveAnalysisPriceState as (args: {
+      instrumentId: number;
+      instrumentLast: string | null;
+      instrumentChange: string | null;
+      statsSource: string | null;
+      liveQuote: { id: number; price: string; day_change_pct?: string | null; state: string; source: string } | null;
+      streamStatus: string | null;
+      connection: string;
+    }) => { price: number | null; change: number | null; badgeText: string; badgeTone: string };
+
+    expect(typeof resolve).toBe("function");
+
+    // Wrong instrument quote ignored
+    const wrongQuote = resolve({
+      instrumentId: 5,
+      instrumentLast: "3000.00",
+      instrumentChange: "0.50",
+      statsSource: "simulated",
+      liveQuote: { id: 99, price: "99999.00", day_change_pct: "9.00", state: "live", source: "binance_spot" },
+      streamStatus: null,
+      connection: "open",
+    });
+    expect(wrongQuote.price).toBe(3000);
+    expect(wrongQuote.badgeText).toBe("Mô phỏng");
+
+    // Live quote overrides and marks live
+    const live = resolve({
+      instrumentId: 1,
+      instrumentLast: "85000.00",
+      instrumentChange: "1.00",
+      statsSource: "binance_spot",
+      liveQuote: { id: 1, price: "85123.45", day_change_pct: "1.25", state: "live", source: "binance_spot" },
+      streamStatus: "live",
+      connection: "open",
+    });
+    expect(live.price).toBe(85123.45);
+    expect(live.badgeText).toContain("Trực tiếp");
+    expect(live.badgeTone).toBe("up");
+
+    // Stale/down states reflected cleanly
+    const stale = resolve({
+      instrumentId: 1,
+      instrumentLast: "85000.00",
+      instrumentChange: "1.00",
+      statsSource: "binance_spot",
+      liveQuote: { id: 1, price: "85000.00", state: "stale", source: "binance_spot" },
+      streamStatus: "stale",
+      connection: "open",
+    });
+    expect(stale.badgeTone).toBe("warn");
+
+    const down = resolve({
+      instrumentId: 1,
+      instrumentLast: "85000.00",
+      instrumentChange: "1.00",
+      statsSource: "binance_spot",
+      liveQuote: { id: 1, price: "85000.00", state: "down", source: "binance_spot" },
+      streamStatus: "down",
+      connection: "reconnecting",
+    });
+    expect(down.badgeTone).toBe("dn");
+  });
 });

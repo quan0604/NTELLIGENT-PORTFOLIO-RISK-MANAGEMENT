@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
 
 import pytest
@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db.models import Instrument, InstrumentCandle, NewsItem
+from app.db.models import Asset, Exchange, Instrument, InstrumentCandle, NewsItem, PriceHistory
 from app.market_data.instruments import sync_catalog
 from tests.conftest import PASSWORD_A, START
 from tests.contract import assert_matches_contract
@@ -194,3 +194,86 @@ def test_instrument_analysis_requires_auth_and_valid_instrument(
         res_404 = anon.get(f"/api/v1/instruments/999999/{suffix}")
         assert res_404.status_code == 404
         assert_matches_contract(op_id, 404, res_404)
+
+
+def test_47a_identity_actual_source_and_parity_with_asset_api(
+    db_session: Session,
+    client_a: tuple[TestClient, str],
+) -> None:
+    sync_catalog(db_session)
+    # Create an Asset whose ID differs from Instrument.id (e.g. asset_id=101, instrument_id=1)
+    asset = Asset(id=101, symbol="NVDA", name="NVIDIA", exchange="XNAS", asset_type="stock", currency="USD")
+    db_session.add(asset)
+    db_session.flush()
+
+    btc = db_session.scalar(select(Instrument).where(Instrument.symbol == "BTCUSDT"))
+    nvda = db_session.scalar(select(Instrument).where(Instrument.symbol == "NVDA"))
+    eth = db_session.scalar(select(Instrument).where(Instrument.symbol == "ETHUSDT"))
+    assert btc is not None and nvda is not None and eth is not None
+    nvda.asset_id = asset.id
+    # btc has asset_id=None and metadata source="binance_spot", but we seed "simulated" candles
+    btc.asset_id = None
+    db_session.commit()
+
+    _seed_daily_candles(db_session, btc.id, 60)
+    _seed_daily_candles(db_session, nvda.id, 60)
+    # Mirror identical 60 daily candles in PriceHistory for asset 101
+    nvda_candles = db_session.scalars(
+        select(InstrumentCandle)
+        .where(InstrumentCandle.instrument_id == nvda.id, InstrumentCandle.interval == "1d")
+        .order_by(InstrumentCandle.open_time.asc())
+    ).all()
+    db_session.add_all(
+        [
+            PriceHistory(
+                asset_id=asset.id,
+                session_date=c.open_time.date(),
+                currency="USD",
+                open=c.open,
+                high=c.high,
+                low=c.low,
+                close=c.close,
+                volume=int(c.volume),
+                source="fixture",
+                is_simulated=True,
+            )
+            for c in nvda_candles
+        ]
+    )
+    db_session.commit()
+
+    client, _ = client_a
+
+    # 1. Instrument without asset (btc.asset_id is None) and simulated source differing from metadata
+    btc_tech = client.get(f"/api/v1/instruments/{btc.id}/technicals?interval=day").json()
+    assert btc_tech["instrument_id"] == btc.id
+    assert btc_tech["asset_id"] is None
+    assert btc_tech["source"] == "simulated"
+
+    btc_seas = client.get(f"/api/v1/instruments/{btc.id}/seasonality?years=2").json()
+    assert btc_seas["instrument_id"] == btc.id
+    assert btc_seas["asset_id"] is None
+    assert btc_seas["source"] == "simulated"
+
+    btc_stats = client.get(f"/api/v1/instruments/{btc.id}/stats").json()
+    assert btc_stats["instrument_id"] == btc.id
+    assert btc_stats["source"] == "simulated"
+
+    # 2. Instrument with no candles -> source is None
+    assert client.get(f"/api/v1/instruments/{eth.id}/technicals?interval=day").json()["source"] is None
+    assert client.get(f"/api/v1/instruments/{eth.id}/seasonality?years=2").json()["source"] is None
+    assert client.get(f"/api/v1/instruments/{eth.id}/stats").json()["source"] is None
+
+    # 3. Instrument with linked asset_id != instrument.id matches /assets/{asset_id}/technicals & seasonality
+    nvda_tech = client.get(f"/api/v1/instruments/{nvda.id}/technicals?interval=day").json()
+    asset_tech = client.get(f"/api/v1/assets/{asset.id}/technicals?interval=day").json()
+    assert nvda_tech["instrument_id"] == nvda.id
+    assert nvda_tech["asset_id"] == str(asset.id)
+    assert nvda_tech["indicators"] == asset_tech["indicators"]
+    assert nvda_tech["overall"] == asset_tech["overall"]
+
+    nvda_seas = client.get(f"/api/v1/instruments/{nvda.id}/seasonality?years=2").json()
+    asset_seas = client.get(f"/api/v1/assets/{asset.id}/seasonality?years=2").json()
+    assert nvda_seas["instrument_id"] == nvda.id
+    assert nvda_seas["asset_id"] == str(asset.id)
+    assert nvda_seas["years"] == asset_seas["years"]

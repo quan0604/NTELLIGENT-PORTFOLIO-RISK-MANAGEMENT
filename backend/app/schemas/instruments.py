@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from app.schemas.market import TechnicalsOut
+from app.schemas.market import SeasonalityOut, TechnicalsOut
 
 
 class InstrumentOut(BaseModel):
@@ -60,7 +60,16 @@ class CandleSeriesOut(BaseModel):
 
 
 class InstrumentTechnicalsOut(TechnicalsOut):
+    instrument_id: int
+    asset_id: str | None = None  # type: ignore[assignment]
+    source: str | None = None
     interval: Literal["hour", "4hour", "day", "week", "month"]  # type: ignore[assignment]
+
+
+class InstrumentSeasonalityOut(SeasonalityOut):
+    instrument_id: int
+    asset_id: str | None = None  # type: ignore[assignment]
+    source: str | None = None
 
 
 class InstrumentStatsOut(BaseModel):
@@ -68,6 +77,7 @@ class InstrumentStatsOut(BaseModel):
 
     instrument_id: int
     symbol: str
+    source: str | None = None
     day_low: str | None
     day_high: str | None
     low_52w: str | None

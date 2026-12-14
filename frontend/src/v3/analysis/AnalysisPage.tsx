@@ -10,12 +10,19 @@ import {
   type InstrumentTechnicals,
   type InstrumentTechnicalsInterval,
 } from "../../api/instruments-analysis";
+import type { QuoteEvent, StreamStatus } from "../../v2/workspace/live-model";
 import type { NewsItem } from "../../api/market";
 import type { InstrumentRow } from "../../api/workspace";
 import { arrow, nf, pct } from "../design/format";
 import { Icon } from "../design/icons";
 import type { RouteId } from "../router";
-import { ANALYSIS_TABS, KIND_LABELS, nextTabByKey, type AnalysisTabId } from "./analysis-model";
+import {
+  ANALYSIS_TABS,
+  KIND_LABELS,
+  nextTabByKey,
+  resolveAnalysisPriceState,
+  type AnalysisTabId,
+} from "./analysis-model";
 import { NewsTab } from "./NewsTab";
 import { OverviewTab } from "./OverviewTab";
 import { RangeBar } from "./RangeBar";
@@ -31,6 +38,9 @@ export interface AnalysisPageProps {
   csrfToken: string | null;
   onNavigate: (id: RouteId, params?: Record<string, string | undefined>) => void;
   onAskAssistant: (prompt?: string) => void;
+  liveQuote?: QuoteEvent | null;
+  streamStatus?: StreamStatus | null;
+  connection?: string;
 }
 
 const ACCENT_BY_KIND: Record<string, string> = {
@@ -51,6 +61,9 @@ export function AnalysisPage({
   csrfToken,
   onNavigate,
   onAskAssistant,
+  liveQuote = null,
+  streamStatus = null,
+  connection = "open",
 }: AnalysisPageProps) {
   const [activeTab, setActiveTab] = useState<AnalysisTabId>("tq");
   const [techInterval, setTechInterval] = useState<InstrumentTechnicalsInterval>("day");
@@ -215,8 +228,17 @@ export function AnalysisPage({
   }
 
   const d = instrument.price_decimals;
-  const priceNum = instrument.last !== null ? Number(instrument.last) : null;
-  const chgNum = instrument.day_change_pct !== null ? Number(instrument.day_change_pct) : null;
+  const priceState = resolveAnalysisPriceState({
+    instrumentId: instrument.id,
+    instrumentLast: instrument.last,
+    instrumentChange: instrument.day_change_pct,
+    statsSource: stats?.source ?? null,
+    liveQuote,
+    streamStatus: streamStatus?.state ?? null,
+    connection,
+  });
+  const priceNum = priceState.price;
+  const chgNum = priceState.change;
   const dayLow = stats?.day_low ? Number(stats.day_low) : null;
   const dayHigh = stats?.day_high ? Number(stats.day_high) : null;
   const low52 = stats?.low_52w ? Number(stats.low_52w) : null;
@@ -246,8 +268,8 @@ export function AnalysisPage({
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
               <h2 style={{ margin: 0, fontSize: 20 }}>{instrument.symbol}</h2>
               <span className="chip">{KIND_LABELS[instrument.kind] ?? instrument.kind}</span>
-              <span className={`chip ${instrument.is_live ? "up" : ""}`}>
-                {instrument.is_live ? `Trực tiếp · ${instrument.source}` : "Mô phỏng"}
+              <span className={`chip ${priceState.badgeTone}`}>
+                {priceState.badgeText}
               </span>
             </div>
             <div className="mut" style={{ fontSize: 13 }}>{instrument.name}</div>
@@ -327,6 +349,7 @@ export function AnalysisPage({
       >
         {activeTab === "tq" ? (
           <OverviewTab
+            userId={userId}
             instrument={instrument}
             stats={stats}
             statsLoading={statsLoading}
@@ -334,6 +357,7 @@ export function AnalysisPage({
             onRetryStats={() => setStatsRetry((n) => n + 1)}
             portfolioId={portfolioId}
             csrfToken={csrfToken}
+            isLive={priceState.isLive}
           />
         ) : null}
         {activeTab === "kt" ? (

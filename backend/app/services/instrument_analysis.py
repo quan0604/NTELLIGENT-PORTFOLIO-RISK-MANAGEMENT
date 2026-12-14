@@ -19,14 +19,17 @@ from app.analytics.intraday import resample_candles
 from app.analytics.seasonality import seasonality
 from app.db.models import Instrument, InstrumentCandle, NewsItem
 from app.market_data.intraday_synthetic import Candle
-from app.schemas.instruments import InstrumentStatsOut, InstrumentTechnicalsOut
+from app.schemas.instruments import (
+    InstrumentSeasonalityOut,
+    InstrumentStatsOut,
+    InstrumentTechnicalsOut,
+)
 from app.schemas.market import (
     AssetNewsOut,
     GaugeOut,
     IndicatorOut,
     MonthCountOut,
     NewsOut,
-    SeasonalityOut,
     SeasonPointOut,
     SeasonYearOut,
 )
@@ -247,7 +250,9 @@ def technicals(db: Session, instrument: Instrument, *, interval: TechnicalsInter
         return GaugeOut(up=item.up, neutral=item.neutral, down=item.down, label=item.label)
 
     return InstrumentTechnicalsOut(
-        asset_id=str(instrument.id),
+        instrument_id=instrument.id,
+        asset_id=str(instrument.asset_id) if instrument.asset_id is not None else None,
+        source=source,
         interval=interval,
         as_of=bars[-1].day if bars else None,
         indicators=[
@@ -262,12 +267,14 @@ def technicals(db: Session, instrument: Instrument, *, interval: TechnicalsInter
     )
 
 
-def seasonality_view(db: Session, instrument: Instrument, *, years: int) -> SeasonalityOut:
+def seasonality_view(db: Session, instrument: Instrument, *, years: int) -> InstrumentSeasonalityOut:
     raw_rows, source = _load_candles(db, instrument, stored_interval="1d", limit=2200)
     bars = [_to_bar(r.open_time, r.open, r.high, r.low, r.close, r.volume) for r in raw_rows]
     result = seasonality(bars, years)
-    return SeasonalityOut(
-        asset_id=str(instrument.id),
+    return InstrumentSeasonalityOut(
+        instrument_id=instrument.id,
+        asset_id=str(instrument.asset_id) if instrument.asset_id is not None else None,
+        source=source,
         years=[
             SeasonYearOut(
                 year=item.year,
@@ -309,6 +316,7 @@ def stats(db: Session, instrument: Instrument) -> InstrumentStatsOut:
         return InstrumentStatsOut(
             instrument_id=instrument.id,
             symbol=instrument.symbol,
+            source=None,
             day_low=None,
             day_high=None,
             low_52w=None,
@@ -327,6 +335,7 @@ def stats(db: Session, instrument: Instrument) -> InstrumentStatsOut:
     return InstrumentStatsOut(
         instrument_id=instrument.id,
         symbol=instrument.symbol,
+        source=source,
         day_low=_plain(latest.low),
         day_high=_plain(latest.high),
         low_52w=_plain(min(r.low for r in window_52w)),

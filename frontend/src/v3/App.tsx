@@ -163,7 +163,7 @@ function V3Workspace() {
     const symbol = route.params.get("s");
     return symbol ? instruments.find((item) => item.symbol.toLocaleUpperCase("en-US") === symbol.toLocaleUpperCase("en-US") || String(item.id) === symbol) ?? null : null;
   }, [instruments, route.params]);
-  const effectiveInstrument = selectedInstrument ?? (route.id === "bieu-do" && instruments.length > 0 ? instruments[0] : null);
+  const effectiveInstrument = selectedInstrument ?? ((route.id === "bieu-do" || route.id === "phan-tich") && instruments.length > 0 ? instruments[0] : null);
   const rawInterval = route.params.get("i");
   const activeInterval: WsInterval =
     rawInterval === "1m" || rawInterval === "5m" || rawInterval === "15m" || rawInterval === "1h" || rawInterval === "4h" || rawInterval === "1d"
@@ -203,9 +203,11 @@ function V3Workspace() {
   const streamTarget =
     route.id === "bieu-do" && effectiveInstrument
       ? { id: String(effectiveInstrument.id), interval: activeInterval }
-      : (route.id === "tong-quan" || route.id === "canh-bao") && instruments.length > 0
-        ? { id: String(instruments[0].id), interval: "1m" as const }
-        : null;
+      : route.id === "phan-tich" && effectiveInstrument
+        ? { id: String(effectiveInstrument.id), interval: "1m" as const }
+        : (route.id === "tong-quan" || route.id === "canh-bao") && instruments.length > 0
+          ? { id: String(instruments[0].id), interval: "1m" as const }
+          : null;
   const connection = useLiveStream(
     streamTarget,
     watchIds,
@@ -223,7 +225,7 @@ function V3Workspace() {
     return () => window.clearInterval(timer);
   }, [effectiveInstrument?.id]);
 
-  const feedStatus: FeedBadgeStatus = route.id === "bieu-do" && effectiveInstrument
+  const feedStatus: FeedBadgeStatus = (route.id === "bieu-do" || route.id === "phan-tich") && effectiveInstrument
     ? pickBadge({ connection, status: streamStatus, quote: viewedQuote, seriesSource, now: connectionAt, staleMs: 20_000 })
     : "idle";
 
@@ -426,6 +428,9 @@ function V3Workspace() {
             csrfToken={session.csrfToken}
             onNavigate={(id, params) => navigate(id, params)}
             onAskAssistant={() => handleAI()}
+            liveQuote={effectiveInstrument ? (liveQuotes[effectiveInstrument.id] ?? null) : null}
+            streamStatus={streamStatus}
+            connection={connection}
           />
         )
       : instrumentsError

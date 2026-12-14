@@ -39,6 +39,7 @@ const STATS_BY_ID: Record<number, unknown> = {
   5: {
     instrument_id: 5,
     symbol: "XAUUSD",
+    source: "simulated",
     day_low: "3018.00",
     day_high: "3045.00",
     low_52w: "2600.00",
@@ -50,6 +51,7 @@ const STATS_BY_ID: Record<number, unknown> = {
   1: {
     instrument_id: 1,
     symbol: "BTCUSDT",
+    source: "simulated",
     day_low: "84200.00",
     day_high: "86100.00",
     low_52w: "52000.00",
@@ -84,7 +86,9 @@ test("switches all 4 tabs via keyboard keeping focus, hides What-If when asset_i
       const interval = url.searchParams.get("interval") ?? "day";
       await route.fulfill({
         json: {
-          asset_id: "5",
+          instrument_id: 5,
+          asset_id: "1",
+          source: "simulated",
           interval,
           as_of: "2026-12-12",
           indicators: [
@@ -107,7 +111,9 @@ test("switches all 4 tabs via keyboard keeping focus, hides What-If when asset_i
       }));
       await route.fulfill({
         json: {
-          asset_id: "5",
+          instrument_id: 5,
+          asset_id: "1",
+          source: "simulated",
           years: yrList,
           positive: Array.from({ length: 12 }, (_, m) => ({ month: m + 1, positive: 2, total: years })),
           is_simulated: true,
@@ -132,8 +138,16 @@ test("switches all 4 tabs via keyboard keeping focus, hides What-If when asset_i
       whatIfCalls.push(req.postDataJSON());
       await route.fulfill({
         json: {
-          before: { cash: "10000", nav: "25000", top_weight: "0.35" },
-          after: { cash: "6960", nav: "25000", top_weight: "0.42" },
+          as_of: "2026-12-14T10:00:00Z",
+          trade_date: "2026-12-14",
+          currency: "USD",
+          symbol: "XAUUSD",
+          price_currency: "USD",
+          price_used: "3040.00",
+          estimated_fee: "3.04",
+          estimated_tax: "0.00",
+          before: { nav: "25000.00", cash: "10000.00", asset_weight: "35.00", sector_weight: "35.00", volatility: "0.14" },
+          after: { nav: "25000.00", cash: "6956.96", asset_weight: "42.00", sector_weight: "42.00", volatility: "0.15" },
         },
       });
     } else {
@@ -146,9 +160,11 @@ test("switches all 4 tabs via keyboard keeping focus, hides What-If when asset_i
   await expect(page.getByRole("heading", { name: "Hiệu suất" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Thử trước khi mua" })).toBeVisible();
 
-  // What-If submit works when asset_id is present
+  // What-If submit works when asset_id is present and renders schema fields
   await page.getByRole("button", { name: "Xem thử", exact: true }).click();
   await expect.poll(() => whatIfCalls.length).toBe(1);
+  await expect(page.getByText("6.956,96")).toBeVisible();
+  await expect(page.getByText("42,00%")).toBeVisible();
 
   // Switch all 4 tabs via ArrowRight & ArrowLeft, keeping focus on active tab
   const tabTq = page.getByRole("tab", { name: "Tổng quan", exact: true });
@@ -184,4 +200,266 @@ test("switches all 4 tabs via keyboard keeping focus, hides What-If when asset_i
   await page.goto("/#/phan-tich?s=BTCUSDT");
   await expect(page.getByRole("heading", { name: "BTCUSDT" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Thử trước khi mua" })).toHaveCount(0);
+});
+
+test("48-A: stale What-If 200 and late error do not leak across instrument switch", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  const twoAssets = [
+    INSTRUMENTS[0],
+    {
+      id: 6,
+      symbol: "NVDA",
+      name: "NVIDIA Corp",
+      kind: "stock",
+      source: "simulated",
+      quote_currency: "USD",
+      price_decimals: 2,
+      sort_order: 2,
+      asset_id: 101,
+      is_live: false,
+      last: "140.00",
+      day_change_pct: "2.10",
+      flagged: false,
+      spark: [135, 138, 140],
+    },
+  ];
+
+  let holdNextWhatIf = true;
+  let whatIfStartedResolve: (() => void) | null = null;
+  const whatIfStarted = new Promise<void>((res) => {
+    whatIfStartedResolve = res;
+  });
+  let releaseWhatIf: (() => void) | null = null;
+  const whatIfPayloads: { asset_id: string }[] = [];
+
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-ana-1", email: "ana@vidu.vn", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-ana", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") {
+      await route.fulfill({ json: { google: false } });
+    } else if (pathname === "/api/v1/portfolios") {
+      await route.fulfill({ json: { items: [{ id: "pf-1", name: "Danh mục chính", base_currency: "USD", is_default: true }] } });
+    } else if (pathname === "/api/v1/instruments") {
+      await route.fulfill({ json: { items: twoAssets } });
+    } else if (pathname.endsWith("/stats")) {
+      const id = Number(pathname.split("/")[4]);
+      await route.fulfill({
+        json: {
+          instrument_id: id,
+          symbol: id === 5 ? "XAUUSD" : "NVDA",
+          source: "simulated",
+          day_low: "100.00",
+          day_high: "150.00",
+          low_52w: "90.00",
+          high_52w: "160.00",
+          volume: "10000",
+          performance: { "1w": "1.00", "1m": "2.00", "3m": "3.00", "6m": "4.00", ytd: "5.00", "1y": "6.00" },
+          is_simulated: true,
+        },
+      });
+    } else if (pathname.endsWith("/what-if")) {
+      const body = req.postDataJSON() as { asset_id: string };
+      whatIfPayloads.push(body);
+      if (holdNextWhatIf) {
+        holdNextWhatIf = false;
+        whatIfStartedResolve?.();
+        await new Promise<void>((res) => {
+          releaseWhatIf = res;
+        });
+        await route.fulfill({
+          json: {
+            as_of: "2026-12-14T10:00:00Z",
+            trade_date: "2026-12-14",
+            currency: "USD",
+            symbol: "XAUUSD",
+            price_currency: "USD",
+            price_used: "3040.00",
+            estimated_fee: "3.04",
+            estimated_tax: "0.00",
+            before: { nav: "25000.00", cash: "10000.00", asset_weight: "35.00", sector_weight: "35.00", volatility: "0.14" },
+            after: { nav: "25000.00", cash: "6956.96", asset_weight: "42.00", sector_weight: "42.00", volatility: "0.15" },
+          },
+        });
+        return;
+      }
+      await route.fulfill({
+        json: {
+          as_of: "2026-12-14T10:00:00Z",
+          trade_date: "2026-12-14",
+          currency: "USD",
+          symbol: "NVDA",
+          price_currency: "USD",
+          price_used: "140.00",
+          estimated_fee: "0.14",
+          estimated_tax: "0.00",
+          before: { nav: "25000.00", cash: "10000.00", asset_weight: "10.00", sector_weight: "10.00", volatility: "0.14" },
+          after: { nav: "25000.00", cash: "9859.86", asset_weight: "11.00", sector_weight: "11.00", volatility: "0.14" },
+        },
+      });
+    } else {
+      await route.fulfill({ json: { items: [], unread_count: 0 } });
+    }
+  });
+
+  await page.goto("/#/phan-tich?s=XAUUSD");
+  await expect(page.getByRole("heading", { name: "XAUUSD" })).toBeVisible();
+  await page.getByRole("button", { name: "Xem thử", exact: true }).click();
+  await whatIfStarted;
+  expect(whatIfPayloads[0]?.asset_id).toBe("1");
+
+  // Switch to NVDA while XAUUSD What-If is in flight
+  await page.goto("/#/phan-tich?s=NVDA");
+  await expect(page.getByRole("heading", { name: "NVDA" })).toBeVisible();
+
+  // Release stale XAUUSD response; must never appear on NVDA
+  (releaseWhatIf as (() => void) | null)?.();
+  await page.waitForTimeout(150);
+  await expect(page.getByText("6.956,96")).toHaveCount(0);
+  await expect(page.getByText("42,00%")).toHaveCount(0);
+
+  // Submitting on NVDA shows NVDA result cleanly
+  await page.getByRole("button", { name: "Xem thử", exact: true }).click();
+  await expect(page.getByText("9.859,86")).toBeVisible();
+  await expect(page.getByText("11,00%")).toBeVisible();
+});
+
+test("48-B & 48-C: SSE live quote updates AnalysisPage, ignores wrong id, reflects stale/down, cleans up on leave, and formats null vs zero What-If", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await page.addInitScript(() => {
+    class MockEventSource {
+      static instances: MockEventSource[] = [];
+      onopen: ((ev: Event) => void) | null = null;
+      onerror: ((ev: Event) => void) | null = null;
+      closed = false;
+      private listeners = new Map<string, ((ev: MessageEvent) => void)[]>();
+      readyState = 1;
+
+      constructor(public url: string) {
+        MockEventSource.instances.push(this);
+        queueMicrotask(() => this.onopen?.(new Event("open")));
+      }
+      addEventListener(type: string, cb: (ev: MessageEvent) => void) {
+        const list = this.listeners.get(type) ?? [];
+        list.push(cb);
+        this.listeners.set(type, list);
+      }
+      removeEventListener(type: string, cb: (ev: MessageEvent) => void) {
+        const list = this.listeners.get(type) ?? [];
+        this.listeners.set(type, list.filter((x) => x !== cb));
+      }
+      close() {
+        this.closed = true;
+        this.readyState = 2;
+      }
+      emit(type: string, payload: unknown) {
+        const ev = new MessageEvent(type, { data: JSON.stringify(payload) });
+        for (const cb of this.listeners.get(type) ?? []) cb(ev);
+      }
+    }
+    (window as unknown as { EventSource: typeof MockEventSource; __mockES: MockEventSource[] }).EventSource = MockEventSource;
+    (window as unknown as { __mockES: MockEventSource[] }).__mockES = MockEventSource.instances;
+  });
+
+  let whatIfNullMode = true;
+  await page.route("**/api/v1/**", async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-ana-1", email: "ana@vidu.vn", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-ana", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") {
+      await route.fulfill({ json: { google: false } });
+    } else if (pathname === "/api/v1/portfolios") {
+      await route.fulfill({ json: { items: [{ id: "pf-1", name: "Danh mục chính", base_currency: "USD", is_default: true }] } });
+    } else if (pathname === "/api/v1/instruments") {
+      await route.fulfill({
+        json: {
+          items: [
+            { ...INSTRUMENTS[0], is_live: false },
+            { ...INSTRUMENTS[1], is_live: false },
+          ],
+        },
+      });
+    } else if (pathname.endsWith("/stats")) {
+      const id = Number(pathname.split("/")[4]);
+      await route.fulfill({
+        json: {
+          ...(STATS_BY_ID[id] as Record<string, unknown>),
+          source: id === 1 ? "binance_spot" : "simulated",
+        },
+      });
+    } else if (pathname.endsWith("/what-if")) {
+      const zeroMode = !whatIfNullMode;
+      whatIfNullMode = false;
+      await route.fulfill({
+        json: {
+          as_of: "2026-12-14T10:00:00Z",
+          trade_date: "2026-12-14",
+          currency: "USD",
+          symbol: "XAUUSD",
+          price_currency: "USD",
+          price_used: "3040.00",
+          estimated_fee: "0.00",
+          estimated_tax: "0.00",
+          before: { nav: null, cash: null, asset_weight: null, sector_weight: null, volatility: null },
+          after: zeroMode
+            ? { nav: "0", cash: "0", asset_weight: "0", sector_weight: "0", volatility: "0" }
+            : { nav: null, cash: null, asset_weight: null, sector_weight: null, volatility: null },
+        },
+      });
+    } else {
+      await route.fulfill({ json: { items: [], unread_count: 0 } });
+    }
+  });
+
+  // 48-C: null vs real zero What-If
+  await page.goto("/#/phan-tich?s=XAUUSD");
+  await page.getByRole("button", { name: "Xem thử", exact: true }).click();
+  await expect(page.locator("dd.num", { hasText: "—" })).toHaveCount(3);
+
+  await page.getByRole("button", { name: "Xem thử", exact: true }).click();
+  await expect(page.locator("dd.num", { hasText: "0,00%" })).toHaveCount(1);
+  await expect(page.locator("dd.num", { hasText: /^0,00$/ })).toHaveCount(2);
+
+  // 48-B: SSE on BTCUSDT (metadata is_live=false, stats.source="binance_spot")
+  await page.goto("/#/phan-tich?s=BTCUSDT");
+  await expect(page.getByRole("heading", { name: "BTCUSDT" })).toBeVisible();
+  await expect.poll(async () => page.evaluate(() => (window as unknown as { __mockES: unknown[] }).__mockES.length)).toBeGreaterThan(0);
+
+  // Wrong-id quote ignored
+  await page.evaluate(() => {
+    const es = (window as unknown as { __mockES: { emit: (t: string, p: unknown) => void }[] }).__mockES.at(-1)!;
+    es.emit("quote", { id: 99, symbol: "OTHER", price: "99999.00", day_change_pct: "9.99", ts: 1700000001, source: "binance_spot", state: "live" });
+  });
+  await expect(page.locator("[data-px='BTCUSDT']")).toHaveText("85.000,00");
+
+  // Matching live quote updates price & badge
+  await page.evaluate(() => {
+    const es = (window as unknown as { __mockES: { emit: (t: string, p: unknown) => void }[] }).__mockES.at(-1)!;
+    es.emit("quote", { id: 1, symbol: "BTCUSDT", price: "85123.45", day_change_pct: "1.25", ts: 1700000002, source: "binance_spot", state: "live" });
+  });
+  await expect(page.locator("[data-px='BTCUSDT']")).toHaveText("85.123,45");
+  await expect(page.getByText("Trực tiếp · binance_spot")).toBeVisible();
+
+  // Stale & down states
+  await page.evaluate(() => {
+    const es = (window as unknown as { __mockES: { emit: (t: string, p: unknown) => void }[] }).__mockES.at(-1)!;
+    es.emit("quote", { id: 1, symbol: "BTCUSDT", price: "85123.45", day_change_pct: "1.25", ts: 1700000003, source: "binance_spot", state: "stale" });
+  });
+  await expect(page.getByText("Tạm trễ · binance_spot")).toBeVisible();
+
+  await page.evaluate(() => {
+    const es = (window as unknown as { __mockES: { emit: (t: string, p: unknown) => void }[] }).__mockES.at(-1)!;
+    es.emit("quote", { id: 1, symbol: "BTCUSDT", price: "85123.45", day_change_pct: "1.25", ts: 1700000004, source: "binance_spot", state: "down" });
+  });
+  await expect(page.locator(".chip.dn", { hasText: "Mất kết nối" })).toBeVisible();
+
+  // Leaving page closes EventSource
+  await page.goto("/#/danh-muc");
+  const allClosed = await page.evaluate(() =>
+    (window as unknown as { __mockES: { closed: boolean }[] }).__mockES.every((es) => es.closed),
+  );
+  expect(allClosed).toBe(true);
 });

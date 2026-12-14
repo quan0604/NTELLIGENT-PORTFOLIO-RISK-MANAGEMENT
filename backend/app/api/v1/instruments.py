@@ -19,10 +19,11 @@ from app.schemas.instruments import (
     CandleSeriesOut,
     InstrumentListOut,
     InstrumentOut,
+    InstrumentSeasonalityOut,
     InstrumentStatsOut,
     InstrumentTechnicalsOut,
 )
-from app.schemas.market import AssetNewsOut, SeasonalityOut
+from app.schemas.market import AssetNewsOut
 from app.services import instrument_analysis as analysis_service
 from app.services import instruments as service
 
@@ -92,7 +93,7 @@ def get_instrument_technicals(
 
 @router.get(
     "/instruments/{instrument_id}/seasonality",
-    response_model=SeasonalityOut,
+    response_model=InstrumentSeasonalityOut,
     operation_id="getInstrumentSeasonality",
 )
 def get_instrument_seasonality(
@@ -100,7 +101,7 @@ def get_instrument_seasonality(
     auth: CurrentAuth,
     db: DbSession,
     years: Annotated[int, Query(ge=2, le=5)] = 5,
-) -> SeasonalityOut:
+) -> InstrumentSeasonalityOut:
     instrument = service.get_instrument(db, instrument_id)
     if years not in (2, 3, 5):
         raise ApiError(422, "validation_error", "Số năm chỉ hỗ trợ 2, 3 hoặc 5.")

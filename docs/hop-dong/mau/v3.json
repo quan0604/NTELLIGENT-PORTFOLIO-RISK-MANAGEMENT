@@ -630,7 +630,9 @@
       "status": 200,
       "tham_so": { "instrument_id": "5", "interval": "day" },
       "response": {
+        "instrument_id": 5,
         "asset_id": "5",
+        "source": "simulated",
         "interval": "day",
         "as_of": "2026-12-12",
         "indicators": [
@@ -649,7 +651,9 @@
       "status": 200,
       "tham_so": { "instrument_id": "5", "years": 2 },
       "response": {
+        "instrument_id": 5,
         "asset_id": "5",
+        "source": "simulated",
         "years": [
           {
             "year": 2026,
@@ -700,6 +704,7 @@
       "response": {
         "instrument_id": 5,
         "symbol": "XAUUSD",
+        "source": "simulated",
         "day_low": "2996.00",
         "day_high": "3006.00",
         "low_52w": "2610.00",
