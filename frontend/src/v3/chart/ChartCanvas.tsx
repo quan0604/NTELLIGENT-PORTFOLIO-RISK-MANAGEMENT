@@ -7,7 +7,7 @@ import type { ChartType } from "./engine/draw";
 import type { Bar } from "./engine/scales";
 import { IndicatorLegend } from "./IndicatorLegend";
 import type { ActiveIndicator, IndicatorId } from "./indicators";
-import type { Drawing, ToolId } from "./drawing/types";
+import type { Drawing, Point, ToolId } from "./drawing/types";
 import { ReplayBar, type ReplayBarProps } from "./ReplayBar";
 import type { CompiledProgram } from "./script/compile";
 
@@ -140,6 +140,8 @@ export function ChartCanvas({
 
   const engineBars = useMemo(() => bars.map(toEngineBar), [bars]);
   const [hoverBar, setHoverBar] = useState<Bar | null>(() => engineBars[engineBars.length - 1] ?? null);
+  const [textNotePrompt, setTextNotePrompt] = useState<{ pt: Point; x: number; y: number; value: string } | null>(null);
+  const textNoteInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     const cv = canvasRef.current;
@@ -153,6 +155,9 @@ export function ChartCanvas({
       onContextMenu: (x, y, price, onAxis) => onContextMenuRef.current?.(x, y, price, onAxis),
       onPickReplay: (index) => onPickReplayRef.current?.(index),
       onDrawingsChange: (next) => onDrawingsChangeRef.current?.(next),
+      onRequestTextNote: (pt, x, y) => {
+        setTextNotePrompt({ pt, x, y, value: "" });
+      },
       onDrawingStateChange: (next) => onDrawingStateChangeRef.current?.(next),
     });
     engineRef.current = engine;
@@ -200,6 +205,16 @@ export function ChartCanvas({
   useEffect(() => {
     engineRef.current?.setDrawingTool(drawingTool);
   }, [drawingTool]);
+
+  useEffect(() => {
+    if (textNotePrompt) {
+      textNoteInputRef.current?.focus();
+    }
+  }, [textNotePrompt]);
+
+  useEffect(() => {
+    setTextNotePrompt(null);
+  }, [seriesKey]);
 
   useEffect(() => {
     const engine = engineRef.current;
@@ -285,6 +300,55 @@ export function ChartCanvas({
       <div className="rp-hint" id="rpHint" hidden={!replayPicking}>
         <span className="chip warn">Replay</span> Bấm lên biểu đồ để chọn điểm bắt đầu · <kbd>Esc</kbd> để hủy
       </div>
+      {textNotePrompt ? (
+        <form
+          className="pop open"
+          style={{
+            position: "absolute",
+            left: Math.max(8, Math.min(textNotePrompt.x, 560)),
+            top: Math.max(8, textNotePrompt.y - 18),
+            zIndex: 40,
+            padding: 6,
+            display: "flex",
+            gap: 6,
+            alignItems: "center",
+          }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            engineRef.current?.commitTextNote(textNotePrompt.pt, textNotePrompt.value);
+            setTextNotePrompt(null);
+          }}
+        >
+          <input
+            ref={textNoteInputRef}
+            type="text"
+            className="inp"
+            aria-label="Nội dung ghi chú"
+            placeholder="Nhập ghi chú…"
+            value={textNotePrompt.value}
+            onChange={(e) => setTextNotePrompt((prev) => (prev ? { ...prev, value: e.target.value } : null))}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                engineRef.current?.commitTextNote(textNotePrompt.pt, "");
+                setTextNotePrompt(null);
+              }
+            }}
+          />
+          <button type="submit" className="btn sm acc">Lưu</button>
+          <button
+            type="button"
+            className="btn sm ghost"
+            onClick={() => {
+              engineRef.current?.commitTextNote(textNotePrompt.pt, "");
+              setTextNotePrompt(null);
+            }}
+          >
+            Hủy
+          </button>
+        </form>
+      ) : null}
       {replayBar ? (
         <ReplayBar {...replayBar} />
       ) : (

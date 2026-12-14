@@ -15,10 +15,12 @@ function makeCtx() {
     lineTo: vi.fn(),
     arc: vi.fn(),
     arcTo: vi.fn(),
+    ellipse: vi.fn(),
     closePath: vi.fn(),
     stroke: vi.fn(),
     fill: vi.fn(),
     fillRect: vi.fn(),
+    strokeRect: vi.fn(),
     fillText: vi.fn(),
     setLineDash: vi.fn(),
     measureText: vi.fn(() => ({ width: 32 })),
@@ -254,5 +256,101 @@ describe("drawing renderers", () => {
     });
     const colMoveYs = (colCtx.moveTo as ReturnType<typeof vi.fn>).mock.calls.map((c) => Number(c[1]));
     expect(colMoveYs[0]).toBeCloseTo(colMoveYs[1], 6);
+  });
+
+  it("renders gann-fan, gann-box, normalized rectangle, ellipse, triangle (2pt vs 3pt), text, and flag", () => {
+    const t0 = 1_765_500_000_000;
+    const gannCtx = makeCtx();
+    renderDrawings(gannCtx, {
+      drawings: [
+        {
+          id: "gf-1",
+          tool: "gann-fan",
+          points: [{ t: t0, p: 3000 }, { t: t0 + 300_000, p: 3020 }],
+          style: { color: "#2BC4A4", width: 1.6, dash: false },
+          locked: false,
+          hidden: false,
+        },
+        {
+          id: "gb-1",
+          tool: "gann-box",
+          points: [{ t: t0 + 300_000, p: 3020 }, { t: t0, p: 3000 }],
+          style: { color: "#2BC4A4", width: 1.6, dash: false },
+          locked: false,
+          hidden: false,
+        },
+      ],
+      pending: null,
+      previewPoint: null,
+      selectedId: null,
+      toCanvas,
+      pw: 800,
+      ph: 400,
+      priceDigits: 2,
+      colors: { acc: "#2BC4A4", accInk: "#041612", warn: "#F5B84B", mono: "monospace" },
+    });
+    const gannLabels = (gannCtx.fillText as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
+    expect(gannLabels).toContain("1x1");
+    expect(gannLabels).toContain("4x1");
+    expect((gannCtx.stroke as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThanOrEqual(21);
+
+    const shapeCtx = makeCtx();
+    renderDrawings(shapeCtx, {
+      drawings: [
+        {
+          id: "rect-1",
+          tool: "rectangle",
+          // Dragged bottom-right to top-left
+          points: [{ t: t0 + 300_000, p: 3000 }, { t: t0, p: 3020 }],
+          style: { color: "#2BC4A4", width: 1.6, dash: false },
+          locked: false,
+          hidden: false,
+        },
+        {
+          id: "el-1",
+          tool: "ellipse",
+          points: [{ t: t0, p: 3000 }, { t: t0 + 300_000, p: 3020 }],
+          style: { color: "#2BC4A4", width: 1.6, dash: false },
+          locked: false,
+          hidden: false,
+        },
+        {
+          id: "tri-1",
+          tool: "triangle",
+          points: [{ t: t0, p: 3000 }, { t: t0 + 150_000, p: 3020 }, { t: t0 + 300_000, p: 3005 }],
+          style: { color: "#2BC4A4", width: 1.6, dash: false },
+          locked: false,
+          hidden: false,
+        },
+        {
+          id: "txt-1",
+          tool: "text",
+          points: [{ t: t0, p: 3010 }],
+          style: { color: "#2BC4A4", width: 1.6, dash: false },
+          locked: false,
+          hidden: false,
+          text: "Kháng cự mạnh",
+        },
+        {
+          id: "flg-1",
+          tool: "flag",
+          points: [{ t: t0 + 150_000, p: 3015 }],
+          style: { color: "#2BC4A4", width: 1.6, dash: false },
+          locked: false,
+          hidden: false,
+        },
+      ],
+      pending: { tool: "triangle", points: [{ t: t0, p: 3000 }, { t: t0 + 150_000, p: 3010 }] },
+      previewPoint: null,
+      selectedId: null,
+      toCanvas,
+      pw: 800,
+      ph: 400,
+      priceDigits: 2,
+      colors: { acc: "#2BC4A4", accInk: "#041612", warn: "#F5B84B", mono: "monospace" },
+    });
+    expect(shapeCtx.strokeRect).toHaveBeenCalledWith(100, 200, 100, 100);
+    expect(shapeCtx.ellipse).toHaveBeenCalled();
+    expect((shapeCtx.fillText as ReturnType<typeof vi.fn>).mock.calls.some((c) => String(c[0]) === "Kháng cự mạnh")).toBe(true);
   });
 });

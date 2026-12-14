@@ -1,5 +1,5 @@
 import { nf } from "../../design/format";
-import { fibExtension, fibLevels, parallelOffset, pitchfork, regressionChannel } from "./geometry";
+import { fibExtension, fibLevels, gannBox, gannFanAngles, normalizeRect, parallelOffset, pitchfork, regressionChannel } from "./geometry";
 import type { Drawing, Point, ToolId } from "./types";
 
 const FIB_RETRACE_LEVELS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1] as const;
@@ -170,6 +170,65 @@ export function getDrawingHitSegments(
     }
     return segs;
   }
+  if (tool === "gann-fan") {
+    const segs: CanvasSegment[] = [{ ax: a.x, ay: a.y, bx: b.x, by: b.y }];
+    for (const g of gannFanAngles(points[0], points[1])) {
+      const target = toCanvas(g.to);
+      segs.push(raySegment(a, target, pw));
+    }
+    return segs;
+  }
+  if (tool === "gann-box") {
+    const box = gannBox(points[0], points[1]);
+    const ys = box.h.map((h) => toCanvas({ t: points[0].t, p: h.p }).y);
+    const xs = box.v.map((v) => toCanvas({ t: v.t, p: points[0].p }).x);
+    const x0 = Math.min(...xs);
+    const x1 = Math.max(...xs);
+    const y0 = Math.min(...ys);
+    const y1 = Math.max(...ys);
+    const segs: CanvasSegment[] = [];
+    for (const y of ys) segs.push({ ax: x0, ay: y, bx: x1, by: y });
+    for (const x of xs) segs.push({ ax: x, ay: y0, bx: x, by: y1 });
+    return segs;
+  }
+  if (tool === "rectangle") {
+    const r = normalizeRect(a, b);
+    return [
+      { ax: r.x, ay: r.y, bx: r.x + r.w, by: r.y },
+      { ax: r.x + r.w, ay: r.y, bx: r.x + r.w, by: r.y + r.h },
+      { ax: r.x + r.w, ay: r.y + r.h, bx: r.x, by: r.y + r.h },
+      { ax: r.x, ay: r.y + r.h, bx: r.x, by: r.y },
+    ];
+  }
+  if (tool === "ellipse") {
+    const r = normalizeRect(a, b);
+    const cx = r.x + r.w / 2;
+    const cy = r.y + r.h / 2;
+    const rx = r.w / 2;
+    const ry = r.h / 2;
+    const segs: CanvasSegment[] = [];
+    const steps = 16;
+    for (let i = 0; i < steps; i += 1) {
+      const t0 = (i / steps) * Math.PI * 2;
+      const t1 = ((i + 1) / steps) * Math.PI * 2;
+      segs.push({
+        ax: cx + Math.cos(t0) * rx,
+        ay: cy + Math.sin(t0) * ry,
+        bx: cx + Math.cos(t1) * rx,
+        by: cy + Math.sin(t1) * ry,
+      });
+    }
+    return segs;
+  }
+  if (tool === "triangle") {
+    const segs: CanvasSegment[] = [{ ax: a.x, ay: a.y, bx: b.x, by: b.y }];
+    if (points.length >= 3) {
+      const cPt = canvasPts[2];
+      segs.push({ ax: b.x, ay: b.y, bx: cPt.x, by: cPt.y });
+      segs.push({ ax: cPt.x, ay: cPt.y, bx: a.x, by: a.y });
+    }
+    return segs;
+  }
   return [];
 }
 
@@ -250,6 +309,7 @@ function drawSingleShape(
   isSelected: boolean,
   isLocked: boolean,
   opts: RenderDrawingsOptions,
+  textValue?: string,
 ): void {
   if (points.length === 0) return;
   const { toCanvas, pw, ph, priceDigits, colors } = opts;
@@ -273,6 +333,41 @@ function drawSingleShape(
     strokeSegment(c, a.x, 0, a.x, ph);
     c.setLineDash([]);
     if (isSelected) drawAnchorDot(c, a.x, ph / 2, color, true);
+    return;
+  }
+
+  if (tool === "text") {
+    const label = textValue?.trim();
+    if (!label) return;
+    c.font = `600 12px ${colors.mono}`;
+    const w = Math.max(24, c.measureText(label).width + 16);
+    const h = 24;
+    c.fillStyle = colors.acc;
+    c.globalAlpha = 0.14;
+    c.fillRect(a.x, a.y - h / 2, w, h);
+    c.globalAlpha = 1;
+    c.strokeRect(a.x, a.y - h / 2, w, h);
+    c.fillStyle = color;
+    c.textBaseline = "middle";
+    c.fillText(label, a.x + 8, a.y + 0.5);
+    c.textBaseline = "alphabetic";
+    c.setLineDash([]);
+    if (isSelected) drawAnchorDot(c, a.x, a.y, color, true);
+    return;
+  }
+
+  if (tool === "flag") {
+    c.strokeStyle = colors.warn;
+    c.fillStyle = colors.warn;
+    strokeSegment(c, a.x, a.y, a.x, a.y - 22);
+    c.beginPath();
+    c.moveTo(a.x, a.y - 22);
+    c.lineTo(a.x + 15, a.y - 16);
+    c.lineTo(a.x, a.y - 10);
+    c.closePath();
+    c.fill();
+    c.setLineDash([]);
+    if (isSelected) drawAnchorDot(c, a.x, a.y, colors.warn, true);
     return;
   }
 
@@ -422,13 +517,110 @@ function drawSingleShape(
     return;
   }
 
+  if (tool === "gann-fan") {
+    c.setLineDash([3, 3]);
+    strokeSegment(c, a.x, a.y, b.x, b.y);
+    c.setLineDash([]);
+    c.font = `11px ${colors.mono}`;
+    for (const g of gannFanAngles(points[0], points[1])) {
+      const target = toCanvas(g.to);
+      const seg = raySegment(a, target, pw);
+      strokeSegment(c, seg.ax, seg.ay, seg.bx, seg.by);
+      c.fillText(g.ratio, target.x + 4, target.y - 4);
+    }
+    drawAnchorDot(c, a.x, a.y, color, isSelected);
+    drawAnchorDot(c, b.x, b.y, color, isSelected);
+    return;
+  }
+
+  if (tool === "gann-box") {
+    const box = gannBox(points[0], points[1]);
+    const ys = box.h.map((h) => toCanvas({ t: points[0].t, p: h.p }).y);
+    const xs = box.v.map((v) => toCanvas({ t: v.t, p: points[0].p }).x);
+    const x0 = Math.min(...xs);
+    const x1 = Math.max(...xs);
+    const y0 = Math.min(...ys);
+    const y1 = Math.max(...ys);
+    c.globalAlpha = 0.06;
+    c.fillRect(x0, y0, x1 - x0, y1 - y0);
+    c.globalAlpha = 1;
+    for (let i = 0; i < ys.length; i += 1) {
+      c.setLineDash(i === 0 || i === ys.length - 1 ? [] : [3, 3]);
+      strokeSegment(c, x0, ys[i], x1, ys[i]);
+    }
+    for (let i = 0; i < xs.length; i += 1) {
+      c.setLineDash(i === 0 || i === xs.length - 1 ? [] : [3, 3]);
+      strokeSegment(c, xs[i], y0, xs[i], y1);
+    }
+    c.setLineDash([]);
+    drawAnchorDot(c, a.x, a.y, color, isSelected);
+    drawAnchorDot(c, b.x, b.y, color, isSelected);
+    return;
+  }
+
+  if (tool === "rectangle") {
+    const r = normalizeRect(a, b);
+    c.globalAlpha = 0.12;
+    c.fillRect(r.x, r.y, r.w, r.h);
+    c.globalAlpha = 1;
+    c.strokeRect(r.x, r.y, r.w, r.h);
+    drawAnchorDot(c, a.x, a.y, color, isSelected);
+    drawAnchorDot(c, b.x, b.y, color, isSelected);
+    c.setLineDash([]);
+    return;
+  }
+
+  if (tool === "ellipse") {
+    const r = normalizeRect(a, b);
+    const cx = r.x + r.w / 2;
+    const cy = r.y + r.h / 2;
+    const rx = Math.max(0.5, r.w / 2);
+    const ry = Math.max(0.5, r.h / 2);
+    c.beginPath();
+    c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    c.globalAlpha = 0.12;
+    c.fill();
+    c.globalAlpha = 1;
+    c.stroke();
+    drawAnchorDot(c, a.x, a.y, color, isSelected);
+    drawAnchorDot(c, b.x, b.y, color, isSelected);
+    c.setLineDash([]);
+    return;
+  }
+
+  if (tool === "triangle") {
+    if (points.length < 3) {
+      c.setLineDash([3, 3]);
+      strokeSegment(c, a.x, a.y, b.x, b.y);
+      c.setLineDash([]);
+      drawAnchorDot(c, a.x, a.y, color, isSelected);
+      drawAnchorDot(c, b.x, b.y, color, isSelected);
+      return;
+    }
+    const cPt = canvasPts[2];
+    c.beginPath();
+    c.moveTo(a.x, a.y);
+    c.lineTo(b.x, b.y);
+    c.lineTo(cPt.x, cPt.y);
+    c.closePath();
+    c.globalAlpha = 0.12;
+    c.fill();
+    c.globalAlpha = 1;
+    c.stroke();
+    drawAnchorDot(c, a.x, a.y, color, isSelected);
+    drawAnchorDot(c, b.x, b.y, color, isSelected);
+    drawAnchorDot(c, cPt.x, cPt.y, color, isSelected);
+    c.setLineDash([]);
+    return;
+  }
+
   c.setLineDash([]);
 }
 
 export function renderDrawings(c: CanvasRenderingContext2D, opts: RenderDrawingsOptions): void {
   for (const d of opts.drawings) {
     if (d.hidden) continue;
-    drawSingleShape(c, d.tool, d.points, d.id === opts.selectedId, d.locked, opts);
+    drawSingleShape(c, d.tool, d.points, d.id === opts.selectedId, d.locked, opts, d.text);
   }
   if (opts.pending) {
     const previewPts = opts.previewPoint

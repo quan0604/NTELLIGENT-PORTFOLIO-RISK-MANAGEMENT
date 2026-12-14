@@ -99,6 +99,17 @@ export function hitTestDrawings(
     if (d.tool === "vertical" && Math.abs(x - pts[0].x) <= 7 && y >= 0 && y <= bounds.ph) {
       return { drawingId: d.id, anchorIndex: 0 };
     }
+    if (d.tool === "text") {
+      const boxW = Math.max(48, (d.text?.trim().length ?? 0) * 7.5 + 16);
+      if (x >= pts[0].x - 4 && x <= pts[0].x + boxW + 4 && Math.abs(y - pts[0].y) <= 14) {
+        return { drawingId: d.id, anchorIndex: 0 };
+      }
+    }
+    if (d.tool === "flag") {
+      if (x >= pts[0].x - 6 && x <= pts[0].x + 20 && y >= pts[0].y - 26 && y <= pts[0].y + 6) {
+        return { drawingId: d.id, anchorIndex: 0 };
+      }
+    }
     const segs = getDrawingHitSegments(d.tool, d.points, toCanvas, bounds.pw, bounds.ph, bounds.bars);
     for (const seg of segs) {
       if (distToSegment(x, y, seg.ax, seg.ay, seg.bx, seg.by) <= 7) {
@@ -116,6 +127,7 @@ export class DrawingInteraction {
   private selectedId: string | null = null;
   private draggingAnchor: { drawingId: string; anchorIndex: number; moved: boolean } | null = null;
   private onChange?: (drawings: Drawing[]) => void;
+  private onRequestTextNote?: (pt: Point, x: number, y: number) => void;
 
   constructor(onChange?: (drawings: Drawing[]) => void) {
     this.onChange = onChange;
@@ -123,6 +135,30 @@ export class DrawingInteraction {
 
   setOnChange(cb?: (drawings: Drawing[]) => void): void {
     this.onChange = cb;
+  }
+
+  setOnRequestTextNote(cb?: (pt: Point, x: number, y: number) => void): void {
+    this.onRequestTextNote = cb;
+  }
+
+  commitTextNote(pt: Point, text: string): boolean {
+    const trimmed = text.trim();
+    this.tool = null;
+    this.pending = null;
+    if (!trimmed) return false;
+    const created: Drawing = {
+      id: nextDrawingId(),
+      tool: "text",
+      points: [{ ...pt }],
+      style: { color: DEFAULT_DRAWING_COLOR, width: 1.6, dash: false },
+      locked: false,
+      hidden: false,
+      text: trimmed,
+    };
+    this.drawings = [...this.drawings, created];
+    this.selectedId = created.id;
+    this.onChange?.(this.drawings);
+    return true;
   }
 
   getTool(): ToolId | null {
@@ -176,6 +212,10 @@ export class DrawingInteraction {
     if (this.tool) {
       const meta = findTool(this.tool);
       const pt = toPoint(x, y);
+      if (this.tool === "text" && this.onRequestTextNote) {
+        this.onRequestTextNote(pt, x, y);
+        return "consumed";
+      }
       const needed = meta?.points ?? 2;
       if (!this.pending || this.pending.tool !== this.tool) {
         this.pending = { tool: this.tool, points: [pt] };

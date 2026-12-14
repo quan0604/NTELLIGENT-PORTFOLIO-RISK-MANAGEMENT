@@ -32,6 +32,7 @@ export interface ChartEngineOptions {
   onContextMenu?: (x: number, y: number, price: number | null, onAxis: boolean) => void;
   onPickReplay?: (index: number) => void;
   onDrawingsChange?: (drawings: Drawing[]) => void;
+  onRequestTextNote?: (pt: Point, x: number, y: number) => void;
   onDrawingStateChange?: (state: {
     tool: ToolId | null;
     selectedId: string | null;
@@ -102,6 +103,9 @@ export class ChartEngine {
     this.drawingInteraction.setOnChange((nextDrawings) => {
       this.opts.onDrawingsChange?.(nextDrawings);
       this.emitDrawingState();
+    });
+    this.drawingInteraction.setOnRequestTextNote((pt, x, y) => {
+      this.opts.onRequestTextNote?.(pt, x, y);
     });
 
     this.size();
@@ -299,6 +303,13 @@ export class ChartEngine {
       this.draw();
     }
     return handled;
+  }
+
+  commitTextNote(pt: Point, text: string): boolean {
+    const saved = this.drawingInteraction.commitTextNote(pt, text);
+    this.emitDrawingState();
+    this.draw();
+    return saved;
   }
 
   resetView(): void {

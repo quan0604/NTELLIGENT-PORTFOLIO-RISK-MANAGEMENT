@@ -627,3 +627,81 @@ test("BUG 28-H: refresh GET with newer server version during local edit adopts s
   expect(putCalls[1].base_version).toBe(2);
   expect(putCalls[1].tools).toEqual(["fib-retracement", "vertical"]);
 });
+
+test("Task 30: draws rectangle, gann-fan, ignores empty text note, saves valid text note and persists on reload", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  let serverDoc: { version: number; drawings: { id: string; tool: string; text?: string }[] } = {
+    version: 0,
+    drawings: [],
+  };
+  const putCalls: { base_version: number; tools: string[] }[] = [];
+
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-t30", email: "t30@vidu.vn", display_name: "Lan", role: "user" }, csrf_token: "csrf-t30", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") {
+      await route.fulfill({ json: { google: false } });
+    } else if (pathname === "/api/v1/notifications") {
+      await route.fulfill({ json: { items: [], unread_count: 0 } });
+    } else if (pathname === "/api/v1/instruments") {
+      await route.fulfill({ json: { items: INSTRUMENTS } });
+    } else if (pathname === "/api/v1/instruments/5/candles") {
+      await route.fulfill({ json: { instrument_id: 5, interval: "5m", source: "simulated", bars: BARS_XAU } });
+    } else if (pathname.endsWith("/drawings") && req.method() === "GET") {
+      await route.fulfill({ json: serverDoc });
+    } else if (pathname.endsWith("/drawings") && req.method() === "PUT") {
+      const body = req.postDataJSON() as { base_version: number; drawings: { id: string; tool: string; text?: string }[] };
+      putCalls.push({ base_version: body.base_version, tools: body.drawings.map((d) => d.tool) });
+      serverDoc = { version: body.base_version + 1, drawings: body.drawings };
+      await route.fulfill({ json: serverDoc });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+
+  await page.goto("/#/bieu-do?s=XAUUSD&i=5m");
+  await expect(page.locator("#cv")).toBeVisible();
+  const box = (await page.locator("#cv").boundingBox())!;
+
+  // 1. Empty text note must NOT save
+  await page.locator(".ws-tools [data-group='shape']").click();
+  await page.locator("#flyout.open").getByRole("menuitem", { name: /Ghi chú chữ/ }).click();
+  await page.locator("#cv").click({ position: { x: Math.round(box.width * 0.4), y: Math.round(box.height * 0.4) } });
+  const noteInput = page.getByLabel("Nội dung ghi chú");
+  await expect(noteInput).toBeVisible();
+  await noteInput.fill("   ");
+  await noteInput.press("Enter");
+  await expect(noteInput).toHaveCount(0);
+  await page.waitForTimeout(950);
+  expect(putCalls).toHaveLength(0);
+
+  // 2. Valid text note saves
+  await page.locator(".ws-tools [data-group='shape']").click();
+  await page.locator("#flyout.open").getByRole("menuitem", { name: /Ghi chú chữ/ }).click();
+  await page.locator("#cv").click({ position: { x: Math.round(box.width * 0.4), y: Math.round(box.height * 0.4) } });
+  await page.getByLabel("Nội dung ghi chú").fill("Vùng hỗ trợ");
+  await page.getByLabel("Nội dung ghi chú").press("Enter");
+
+  // 3. Draw rectangle (reversed drag) and gann-fan
+  await page.locator(".ws-tools [data-group='shape']").click();
+  await page.locator("#flyout.open").getByRole("menuitem", { name: /Hình chữ nhật/ }).click();
+  await page.mouse.click(box.x + box.width * 0.65, box.y + box.height * 0.65);
+  await page.mouse.click(box.x + box.width * 0.35, box.y + box.height * 0.35);
+
+  await page.locator(".ws-tools [data-group='fib']").click();
+  await page.locator("#flyout.open").getByRole("menuitem", { name: /Quạt Gann/ }).click();
+  await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.7);
+  await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.4);
+
+  await expect.poll(() => serverDoc.drawings.length, { timeout: 4000 }).toBe(3);
+  expect(serverDoc.drawings.map((d) => d.tool)).toEqual(["text", "rectangle", "gann-fan"]);
+  expect(serverDoc.drawings[0].text).toBe("Vùng hỗ trợ");
+
+  // Reload preserves all 3
+  await page.reload();
+  await expect(page.locator("#cv")).toBeVisible();
+  expect(serverDoc.drawings).toHaveLength(3);
+});

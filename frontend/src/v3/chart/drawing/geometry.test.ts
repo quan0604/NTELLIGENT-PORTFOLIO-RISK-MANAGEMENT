@@ -3,7 +3,9 @@ import {
   extendLine,
   fibExtension,
   fibLevels,
+  gannBox,
   gannFanAngles,
+  normalizeRect,
   parallelOffset,
   pitchfork,
   regressionChannel,
@@ -49,5 +51,23 @@ describe('drawing geometry', () => {
     expect(angles).toHaveLength(7);
     expect(angles.find(x => x.ratio === '2x1')?.to.p).toBeCloseTo(160, 9);
     expect(angles.every(x => x.to.t === b.t && Number.isFinite(x.to.p))).toBe(true);
+  });
+
+  it('computes gannBox 7x7 ratios and normalizes rectangle coordinates regardless of drag order', () => {
+    const box = gannBox({ t: 1000, p: 200 }, { t: 500, p: 100 });
+    expect(box.h.map(x => x.ratio)).toEqual([0, 0.25, 0.382, 0.5, 0.618, 0.75, 1]);
+    expect(box.v.map(x => x.ratio)).toEqual([0, 0.25, 0.382, 0.5, 0.618, 0.75, 1]);
+    expect(box.h[0].p).toBe(100);
+    expect(box.h[3].p).toBe(150);
+    expect(box.h[6].p).toBe(200);
+    expect(box.v[0].t).toBe(500);
+    expect(box.v[6].t).toBe(1000);
+
+    expect(normalizeRect({ x: 300, y: 250 }, { x: 120, y: 90 })).toEqual({
+      x: 120,
+      y: 90,
+      w: 180,
+      h: 160,
+    });
   });
 });

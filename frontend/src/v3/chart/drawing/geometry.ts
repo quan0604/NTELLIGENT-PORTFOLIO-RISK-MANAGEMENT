@@ -42,6 +42,29 @@ export function gannFanAngles(a: Point, b: Point): { ratio: string; to: Point }[
   return ratios.map(([ratio, scale]) => ({ ratio, to: point(b.t, a.p + (b.t - a.t) * base * scale) }));
 }
 
+const GANN_BOX_RATIOS = [0, 0.25, 0.382, 0.5, 0.618, 0.75, 1] as const;
+
+export function gannBox(a: Point, b: Point): { h: { ratio: number; p: number }[]; v: { ratio: number; t: number }[] } {
+  const pMin = Math.min(finite(a.p), finite(b.p));
+  const pMax = Math.max(finite(a.p), finite(b.p));
+  const tMin = Math.min(finite(a.t), finite(b.t));
+  const tMax = Math.max(finite(a.t), finite(b.t));
+  const dp = pMax - pMin;
+  const dt = tMax - tMin;
+  return {
+    h: GANN_BOX_RATIOS.map((ratio) => ({ ratio, p: finite(pMin + dp * ratio) })),
+    v: GANN_BOX_RATIOS.map((ratio) => ({ ratio, t: finite(tMin + dt * ratio) })),
+  };
+}
+
+export function normalizeRect(a: { x: number; y: number }, b: { x: number; y: number }): { x: number; y: number; w: number; h: number } {
+  const x = Math.min(finite(a.x), finite(b.x));
+  const y = Math.min(finite(a.y), finite(b.y));
+  const w = Math.abs(finite(b.x) - finite(a.x));
+  const h = Math.abs(finite(b.y) - finite(a.y));
+  return { x, y, w, h };
+}
+
 export function regressionChannel(points: Point[], k: number): { mid: [Point, Point]; upper: [Point, Point]; lower: [Point, Point] } {
   // Empty input maps to a zero-length origin channel; repeated times use the mean price as a flat fit.
   if (!points.length) {

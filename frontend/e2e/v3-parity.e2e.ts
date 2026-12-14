@@ -769,6 +769,12 @@ async function setupCongCuVeFib(page: Page): Promise<void> {
   await expect(page.locator("#flyout.open")).toBeVisible();
 }
 
+async function setupCongCuVeShape(page: Page): Promise<void> {
+  await setupBieuDo(page);
+  await page.locator(".ws-tools [data-group='shape']").click();
+  await expect(page.locator("#flyout.open")).toBeVisible();
+}
+
 export const VIEW_SETUP: Record<string, (page: Page) => Promise<void>> = {
   "bang-lenh": setupBangLenh,
   "dang-nhap": setupDangNhap,
@@ -802,6 +808,7 @@ export const VIEW_SETUP: Record<string, (page: Page) => Promise<void>> = {
   "replay-chay": setupReplayChay,
   "cong-cu-ve-lines": setupCongCuVeLines,
   "cong-cu-ve-fib": setupCongCuVeFib,
+  "cong-cu-ve-shape": setupCongCuVeShape,
 };
 
 test("parity inventory exposes fixed labels and class lists", () => {
@@ -1195,7 +1202,7 @@ for (const [viewName, setup] of Object.entries(VIEW_SETUP)) {
       return;
     }
 
-    if (viewName === "bieu-do" || viewName === "menu-chuot-phai" || viewName === "menu-chi-bao" || viewName === "script-soan" || viewName === "script-loi" || viewName === "script-kiem-thu" || viewName === "replay-chon" || viewName === "replay-chay" || viewName === "cong-cu-ve-lines" || viewName === "cong-cu-ve-fib" || viewName === "trang-thai-loading-bieu-do" || viewName === "trang-thai-empty-bieu-do" || viewName === "trang-thai-error-bieu-do") {
+    if (viewName === "bieu-do" || viewName === "menu-chuot-phai" || viewName === "menu-chi-bao" || viewName === "script-soan" || viewName === "script-loi" || viewName === "script-kiem-thu" || viewName === "replay-chon" || viewName === "replay-chay" || viewName === "cong-cu-ve-lines" || viewName === "cong-cu-ve-fib" || viewName === "cong-cu-ve-shape" || viewName === "trang-thai-loading-bieu-do" || viewName === "trang-thai-empty-bieu-do" || viewName === "trang-thai-error-bieu-do") {
       for (const heading of ["Bàn biểu đồ", "Watchlist", "Cảnh báo", "Lịch kinh tế"]) {
         expect(expected.headings).toContain(heading);
         await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
@@ -1204,11 +1211,25 @@ for (const [viewName, setup] of Object.entries(VIEW_SETUP)) {
         expect(expected.buttons).toContain(button);
         await expect(page.getByRole("button", { name: button, exact: true }).first()).toBeVisible();
       }
-      for (const className of ["ws", "ws-tools", "ws-center", "ws-bar", "ws-side", "chart-wrap", ...(viewName === "bieu-do" || viewName === "menu-chuot-phai" || viewName === "menu-chi-bao" || viewName === "script-soan" || viewName === "script-loi" || viewName === "script-kiem-thu" || viewName === "replay-chon" || viewName === "replay-chay" || viewName === "cong-cu-ve-lines" || viewName === "cong-cu-ve-fib" ? ["dock"] : []), "ranges", "wl-row", "al-row", "ev"]) {
+      for (const className of ["ws", "ws-tools", "ws-center", "ws-bar", "ws-side", "chart-wrap", ...(viewName === "bieu-do" || viewName === "menu-chuot-phai" || viewName === "menu-chi-bao" || viewName === "script-soan" || viewName === "script-loi" || viewName === "script-kiem-thu" || viewName === "replay-chon" || viewName === "replay-chay" || viewName === "cong-cu-ve-lines" || viewName === "cong-cu-ve-fib" || viewName === "cong-cu-ve-shape" ? ["dock"] : []), "ranges", "wl-row", "al-row", "ev"]) {
         expect(expected.classes).toContain(className);
         await expect(page.locator(`.${className}`).first()).toBeVisible();
       }
-      if (viewName === "cong-cu-ve-fib") {
+      if (viewName === "cong-cu-ve-shape") {
+        await expect(page.locator("#flyout.open")).toBeVisible();
+        await expect(page.getByLabel("Tìm công cụ", { exact: true })).toBeVisible();
+        expect(expected.buttons).toContain("Hình chữ nhật");
+        for (const toolLabel of ["Hình chữ nhật", "Hình elip", "Tam giác", "Ghi chú chữ", "Cờ đánh dấu"]) {
+          await expect(page.locator("#flyout.open").getByRole("menuitem", { name: toolLabel, exact: true })).toBeVisible();
+        }
+        await expect(page.locator("#flyout.open")).not.toContainText("Giai đoạn 7");
+        for (const theme of ["dark", "light"] as const) {
+          await page.evaluate((nextTheme) => { document.documentElement.dataset.theme = nextTheme; }, theme);
+          await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+          await settleThemeTransition(page, theme === "dark" ? "rgb(9, 12, 17)" : "rgb(244, 246, 249)");
+          await page.screenshot({ path: testInfo.outputPath(`${viewName}-${theme}.png`), fullPage: true });
+        }
+      } else if (viewName === "cong-cu-ve-fib") {
         await expect(page.locator("#flyout.open")).toBeVisible();
         await expect(page.getByLabel("Tìm công cụ", { exact: true })).toBeVisible();
         expect(expected.buttons).toContain("Fibonacci thoái lui");
@@ -1329,7 +1350,7 @@ for (const [viewName, setup] of Object.entries(VIEW_SETUP)) {
           await settleThemeTransition(page, theme === "dark" ? "rgb(9, 12, 17)" : "rgb(244, 246, 249)");
           await page.screenshot({ path: testInfo.outputPath(`bieu-do-${theme}.png`), fullPage: true });
         }
-      } else if (viewName !== "menu-chuot-phai" && viewName !== "menu-chi-bao" && viewName !== "script-soan" && viewName !== "script-loi" && viewName !== "script-kiem-thu" && viewName !== "replay-chon" && viewName !== "replay-chay" && viewName !== "cong-cu-ve-lines" && viewName !== "cong-cu-ve-fib") {
+      } else if (viewName !== "menu-chuot-phai" && viewName !== "menu-chi-bao" && viewName !== "script-soan" && viewName !== "script-loi" && viewName !== "script-kiem-thu" && viewName !== "replay-chon" && viewName !== "replay-chay" && viewName !== "cong-cu-ve-lines" && viewName !== "cong-cu-ve-fib" && viewName !== "cong-cu-ve-shape") {
         await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
         await settleThemeTransition(page, "rgb(9, 12, 17)");
         await page.screenshot({ path: testInfo.outputPath(`${viewName}-dark.png`), fullPage: true });

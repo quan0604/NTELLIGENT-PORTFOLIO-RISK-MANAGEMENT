@@ -191,4 +191,60 @@ describe("drawing interaction and coordinate extrapolation", () => {
       anchorIndex: null,
     });
   });
+
+  it("hit-tests Task 30 shapes and ignores empty/whitespace text notes", () => {
+    const t0 = bars[2].t;
+    const t1 = bars[5].t;
+    const t2 = bars[7].t;
+
+    const make = (id: string, tool: Parameters<DrawingInteraction["setTool"]>[0], points: { t: number; p: number }[], text?: string) => ({
+      id,
+      tool: tool!,
+      points,
+      style: { color: "#2BC4A4", width: 1.6, dash: false },
+      locked: false,
+      hidden: false,
+      ...(text !== undefined ? { text } : {}),
+    });
+
+    // Rectangle edge hit
+    const rect = make("rect-1", "rectangle", [{ t: t1, p: 3000 }, { t: t0, p: 3020 }]);
+    const rTopLeft = toCanvas({ t: t0, p: 3020 });
+    const rTopRight = toCanvas({ t: t1, p: 3020 });
+    expect(hitTestDrawings([rect], null, (rTopLeft.x + rTopRight.x) / 2, rTopLeft.y, toCanvas, { pw: 800, ph: 400 })).toEqual({
+      drawingId: "rect-1",
+      anchorIndex: null,
+    });
+
+    // Triangle closing edge hit (C -> A)
+    const tri = make("tri-1", "triangle", [{ t: t0, p: 3000 }, { t: t1, p: 3020 }, { t: t2, p: 3000 }]);
+    const caMid = toCanvas({ t: (t0 + t2) / 2, p: 3000 });
+    expect(hitTestDrawings([tri], null, caMid.x, caMid.y, toCanvas, { pw: 800, ph: 400 })).toEqual({
+      drawingId: "tri-1",
+      anchorIndex: null,
+    });
+
+    // Empty or whitespace text note must NOT be saved
+    let changes = 0;
+    let requestedPt: { t: number; p: number } | null = null;
+    const inter = new DrawingInteraction(() => {
+      changes += 1;
+    });
+    inter.setOnRequestTextNote((pt) => {
+      requestedPt = pt;
+    });
+    inter.setTool("text");
+    inter.handlePointerDown(725, 160, toPoint, toCanvas, { pw: 800, ph: 400 });
+    expect(requestedPt).not.toBeNull();
+    expect(inter.getDrawings()).toHaveLength(0);
+    expect(inter.commitTextNote(requestedPt!, "   ")).toBe(false);
+    expect(inter.getDrawings()).toHaveLength(0);
+    expect(changes).toBe(0);
+
+    // Non-empty text note saves
+    expect(inter.commitTextNote(requestedPt!, "Mốc quan trọng")).toBe(true);
+    expect(inter.getDrawings()).toHaveLength(1);
+    expect(inter.getDrawings()[0].text).toBe("Mốc quan trọng");
+    expect(changes).toBe(1);
+  });
 });
