@@ -143,13 +143,15 @@ export function resolveAnalysisPriceState(args: AnalysisPriceStateInput): Analys
           }
         : args.streamStatus;
 
-  const viewedQuote: ViewedQuote | null = matchingQuote
-    ? {
-        state: matchingQuote.state as StreamState,
-        source: matchingQuote.source,
-        at: args.quoteAt ?? now,
-      }
-    : null;
+  const hasValidTimestamp = typeof args.quoteAt === "number" && Number.isFinite(args.quoteAt);
+  const viewedQuote: ViewedQuote | null =
+    matchingQuote && hasValidTimestamp
+      ? {
+          state: matchingQuote.state as StreamState,
+          source: matchingQuote.source,
+          at: args.quoteAt as number,
+        }
+      : null;
 
   if (conn === "reconnecting") {
     return {

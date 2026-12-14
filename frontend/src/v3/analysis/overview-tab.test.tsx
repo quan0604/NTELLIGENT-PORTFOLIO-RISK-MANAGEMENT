@@ -100,6 +100,8 @@ describe("AnalysisPage SSE live price rendering (48-B)", () => {
           source: "binance_spot",
           state: "live",
         }}
+        quoteAt={1000}
+        now={2000}
         streamStatus={{ mode: "live", state: "live", updated_at: 1700000000 }}
         connection="open"
       />,

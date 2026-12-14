@@ -541,3 +541,127 @@ test("48-B1 & 48-D: unknown source does not default to Mô phỏng and unknown s
   await page.goto("/#/phan-tich");
   await expect(page.getByRole("heading", { name: "XAUUSD" })).toBeVisible();
 });
+
+test("48-B3: preserves quote timestamp across symbol switch (stale stays stale) and isolates quote cache by account", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.clock.install({ time: new Date("2026-12-14T10:00:00Z") });
+
+  await page.addInitScript(() => {
+    class MockEventSource {
+      static instances: MockEventSource[] = [];
+      onopen: ((ev: Event) => void) | null = null;
+      onerror: ((ev: Event) => void) | null = null;
+      closed = false;
+      private listeners = new Map<string, ((ev: MessageEvent) => void)[]>();
+      readyState = 1;
+
+      constructor(public url: string) {
+        MockEventSource.instances.push(this);
+        queueMicrotask(() => this.onopen?.(new Event("open")));
+      }
+      addEventListener(type: string, cb: (ev: MessageEvent) => void) {
+        const list = this.listeners.get(type) ?? [];
+        list.push(cb);
+        this.listeners.set(type, list);
+      }
+      removeEventListener(type: string, cb: (ev: MessageEvent) => void) {
+        const list = this.listeners.get(type) ?? [];
+        this.listeners.set(type, list.filter((x) => x !== cb));
+      }
+      close() {
+        this.closed = true;
+        this.readyState = 2;
+      }
+      emit(type: string, payload: unknown) {
+        const ev = new MessageEvent(type, { data: JSON.stringify(payload) });
+        for (const cb of this.listeners.get(type) ?? []) cb(ev);
+      }
+    }
+    (window as unknown as { EventSource: typeof MockEventSource; __mockES: MockEventSource[] }).EventSource = MockEventSource;
+    (window as unknown as { __mockES: MockEventSource[] }).__mockES = MockEventSource.instances;
+  });
+
+  let currentUser = { id: "u-ana-1", email: "ana@vidu.vn", display_name: "Lan Anh", role: "user" };
+  let signedIn = true;
+  await page.route("**/api/v1/**", async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/api/v1/auth/me") {
+      if (!signedIn) {
+        await route.fulfill({ status: 401, json: { error: { code: "unauthenticated", message: "Chưa đăng nhập" } } });
+        return;
+      }
+      await route.fulfill({ json: { user: currentUser, csrf_token: "csrf-ana", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/login") {
+      currentUser = { id: "u-bob-2", email: "bob@vidu.vn", display_name: "Minh", role: "user" };
+      signedIn = true;
+      await route.fulfill({ json: { user: currentUser, csrf_token: "csrf-bob", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/logout") {
+      signedIn = false;
+      await route.fulfill({ json: { ok: true } });
+    } else if (pathname === "/api/v1/auth/providers") {
+      await route.fulfill({ json: { google: false } });
+    } else if (pathname === "/api/v1/portfolios") {
+      await route.fulfill({ json: { items: [{ id: "pf-1", name: "Danh mục chính", base_currency: "USD", is_default: true }] } });
+    } else if (pathname === "/api/v1/instruments") {
+      await route.fulfill({ json: { items: INSTRUMENTS } });
+    } else if (pathname.endsWith("/stats")) {
+      const id = Number(pathname.split("/")[4]);
+      await route.fulfill({
+        json: {
+          ...(STATS_BY_ID[id] as Record<string, unknown>),
+          source: id === 1 ? "binance_spot" : "simulated",
+        },
+      });
+    } else {
+      await route.fulfill({ json: { items: [], unread_count: 0 } });
+    }
+  });
+
+  // 1. BTCUSDT receives live quote
+  await page.goto("/#/phan-tich?s=BTCUSDT");
+  await expect(page.getByRole("heading", { name: "BTCUSDT" })).toBeVisible();
+  await expect.poll(async () => page.evaluate(() => (window as unknown as { __mockES: unknown[] }).__mockES.length)).toBeGreaterThan(0);
+
+  await page.evaluate(() => {
+    const es = (window as unknown as { __mockES: { emit: (t: string, p: unknown) => void }[] }).__mockES.at(-1)!;
+    es.emit("quote", { id: 1, symbol: "BTCUSDT", price: "85432.10", day_change_pct: "1.50", ts: 1700000000, source: "binance_spot", state: "live" });
+  });
+  await expect(page.locator("[data-px='BTCUSDT']")).toHaveText("85.432,10");
+  await expect(page.getByText("Trực tiếp · binance_spot")).toBeVisible();
+
+  // 2. Advance clock by 26s -> stale
+  await page.clock.runFor(26_000);
+  await expect(page.getByText("Tạm trễ · binance_spot")).toBeVisible();
+
+  // 3. Switch to XAUUSD and back to BTCUSDT without new quote -> STILL stale, never Trực tiếp
+  await page.goto("/#/phan-tich?s=XAUUSD");
+  await expect(page.getByRole("heading", { name: "XAUUSD" })).toBeVisible();
+  await page.goto("/#/phan-tich?s=BTCUSDT");
+  await expect(page.getByRole("heading", { name: "BTCUSDT" })).toBeVisible();
+  await expect(page.getByText("Tạm trễ · binance_spot")).toBeVisible();
+  await expect(page.getByText("Trực tiếp · binance_spot")).toHaveCount(0);
+
+  // 4. New SSE quote on BTCUSDT -> live again
+  await page.evaluate(() => {
+    const es = (window as unknown as { __mockES: { emit: (t: string, p: unknown) => void }[] }).__mockES.at(-1)!;
+    es.emit("quote", { id: 1, symbol: "BTCUSDT", price: "85500.00", day_change_pct: "1.60", ts: 1700000030, source: "binance_spot", state: "live" });
+  });
+  await expect(page.locator("[data-px='BTCUSDT']")).toHaveText("85.500,00");
+  await expect(page.getByText("Trực tiếp · binance_spot")).toBeVisible();
+
+  // 5. Account switch clears quote cache (no leak from user A to user B)
+  await page.getByRole("button", { name: "Hồ sơ và cài đặt" }).click();
+  await page.getByRole("button", { name: "Đăng xuất" }).click();
+  await expect(page).toHaveURL(/#\/dang-nhap/);
+
+  await page.getByLabel("Email").fill("bob@vidu.vn");
+  await page.getByLabel("Mật khẩu").fill("MatKhauTest#2026");
+  await page.getByRole("button", { name: "Đăng nhập" }).click();
+  await expect(page).toHaveURL(/#\/tong-quan/);
+
+  await page.goto("/#/phan-tich?s=BTCUSDT");
+  await expect(page.getByRole("heading", { name: "BTCUSDT" })).toBeVisible();
+  // Should show fallback instrument price (85.000,00) instead of user A's cached 85.500,00 and not Trực tiếp
+  await expect(page.locator("[data-px='BTCUSDT']")).toHaveText("85.000,00");
+  await expect(page.getByText("Trực tiếp · binance_spot")).toHaveCount(0);
+});

@@ -60,7 +60,11 @@ function V3Workspace() {
   const [unread, setUnread] = useState(0);
   const [streamStatus, setStreamStatus] = useState<StreamStatus | null>(null);
   const [viewedQuote, setViewedQuote] = useState<ViewedQuote | null>(null);
-  const [liveQuotes, setLiveQuotes] = useState<Record<number, QuoteEvent>>({});
+  const [quoteCache, setQuoteCache] = useState<{
+    owner: string | null;
+    quotes: Record<number, QuoteEvent>;
+    at: Record<number, number>;
+  }>({ owner: null, quotes: {}, at: {} });
   const [connectionAt, setConnectionAt] = useState(Date.now());
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -186,10 +190,28 @@ function V3Workspace() {
     if (flaggedIds.length > 0) return flaggedIds;
     return instruments.slice(0, 50).map((item) => String(item.id));
   }, [instruments]);
+  const sessionOwner = session.status === "signed-in" ? session.userId : null;
+  const liveQuotes = quoteCache.owner === sessionOwner ? quoteCache.quotes : {};
+  const liveQuoteAt = quoteCache.owner === sessionOwner ? quoteCache.at : {};
+
+  useEffect(() => {
+    setQuoteCache({ owner: sessionOwner, quotes: {}, at: {} });
+    setViewedQuote(null);
+    setStreamStatus(null);
+  }, [sessionOwner]);
+
   const onStreamStatus = useCallback((status: StreamStatus) => setStreamStatus(status), []);
   const onQuote = useCallback((quote: QuoteEvent) => {
-    if (quote.id === effectiveInstrument?.id) setViewedQuote({ state: quote.state, source: quote.source, at: Date.now() });
-    setLiveQuotes((prev) => ({ ...prev, [quote.id]: quote }));
+    const receivedAt = Date.now();
+    if (quote.id === effectiveInstrument?.id) setViewedQuote({ state: quote.state, source: quote.source, at: receivedAt });
+    setQuoteCache((prev) => {
+      const sameOwner = prev.owner === sessionOwner;
+      return {
+        owner: sessionOwner,
+        quotes: { ...(sameOwner ? prev.quotes : {}), [quote.id]: quote },
+        at: { ...(sameOwner ? prev.at : {}), [quote.id]: receivedAt },
+      };
+    });
     setInstruments((items) =>
       items.map((item) =>
         item.id === quote.id
@@ -197,7 +219,7 @@ function V3Workspace() {
           : item,
       ),
     );
-  }, [effectiveInstrument?.id]);
+  }, [effectiveInstrument?.id, sessionOwner]);
   const onBar = useCallback((bar: BarEvent) => {
     for (const listener of barListenersRef.current) listener(bar);
   }, []);
@@ -442,7 +464,7 @@ function V3Workspace() {
             onAskAssistant={() => handleAI()}
             requestedSymbol={requestedSymbol || null}
             liveQuote={effectiveInstrument ? (liveQuotes[effectiveInstrument.id] ?? null) : null}
-            quoteAt={effectiveInstrument ? (viewedQuote?.at ?? null) : null}
+            quoteAt={effectiveInstrument ? (liveQuoteAt[effectiveInstrument.id] ?? null) : null}
             now={connectionAt}
             streamStatus={streamStatus}
             connection={connection}
