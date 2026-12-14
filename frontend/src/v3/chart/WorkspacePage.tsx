@@ -51,6 +51,14 @@ import { Dock, type DockTab } from "./Dock";
 import type { ChartEngine } from "./engine/ChartEngine";
 import type { ChartType } from "./engine/draw";
 import { IndicatorMenu } from "./IndicatorMenu";
+import {
+  clampReplayStartIndex,
+  formatReplayUtc,
+  intervalMs,
+  MIN_REPLAY_BARS,
+  replaySlice,
+  type ReplaySpeed,
+} from "./replay-model";
 import { ScriptEditor } from "./ScriptEditor";
 import { StrategyTester } from "./StrategyTester";
 import { compileScript, type CompileError, type CompiledProgram } from "./script/compile";
@@ -398,6 +406,17 @@ export function WorkspacePage({
   const [deletingScriptIds, setDeletingScriptIds] = useState<ReadonlySet<string>>(() => new Set());
   const [editorSession, setEditorSession] = useState(0);
   const [activeScript, setActiveScript] = useState<CompiledProgram | null>(null);
+  const [replayPicking, setReplayPicking] = useState(false);
+  const [replay, setReplay] = useState<{
+    seriesKey: string;
+    savedBars: InstrumentBar[];
+    startIndex: number;
+    visibleCount: number;
+    playing: boolean;
+    speed: ReplaySpeed;
+  } | null>(null);
+  const replayTimerRef = useRef<number | null>(null);
+  const stepReplayTickRef = useRef<() => void>(() => {});
   const [savedScriptsState, setSavedScriptsState] = useState<SideSectionState<UserScript>>({
     userId,
     loading: Boolean(userId),
@@ -509,6 +528,10 @@ export function WorkspacePage({
       if (dockFocusTimerRef.current !== null) {
         window.clearTimeout(dockFocusTimerRef.current);
         dockFocusTimerRef.current = null;
+      }
+      if (replayTimerRef.current !== null) {
+        window.clearInterval(replayTimerRef.current);
+        replayTimerRef.current = null;
       }
       syncGateRef.current.invalidate();
       triggerTrackerRef.current.reset();
@@ -1092,6 +1115,119 @@ export function WorkspacePage({
   const sym = activeInstrument?.symbol ?? "—";
   const priceDigits = activeInstrument?.price_decimals ?? 2;
   const sourceText = formatSourceText(seriesSource);
+  const isReplayActive = replay !== null && replay.seriesKey === selectionKey;
+  const displayBars = useMemo(
+    () => (isReplayActive ? replaySlice(replay.savedBars, replay.visibleCount) : bars),
+    [isReplayActive, replay, bars],
+  );
+  const replayDateUtc = useMemo(() => {
+    if (!isReplayActive || displayBars.length === 0) return "";
+    return formatReplayUtc(displayBars[displayBars.length - 1].open_time * 1000);
+  }, [isReplayActive, displayBars]);
+
+  const clearReplayTimer = useCallback(() => {
+    if (replayTimerRef.current !== null) {
+      window.clearInterval(replayTimerRef.current);
+      replayTimerRef.current = null;
+    }
+  }, []);
+
+  // Dọn timer và trạng thái replay khi đổi mã, khung thời gian hoặc tài khoản.
+  useEffect(() => {
+    clearReplayTimer();
+    setReplayPicking(false);
+    setReplay(null);
+    engineRef.current?.cancelPick();
+  }, [selectionKey, clearReplayTimer]);
+
+  const stepReplayTick = useCallback(() => {
+    const res = engineRef.current?.step();
+    if (res === "ended") {
+      clearReplayTimer();
+      setReplay((prev) => (prev ? { ...prev, playing: false } : null));
+      onToast("Đã tới nến mới nhất", "Thoát replay để xem giá trực tiếp.");
+      return;
+    }
+    setReplay((prev) => {
+      if (!prev) return null;
+      if (prev.visibleCount >= prev.savedBars.length) {
+        return { ...prev, playing: false };
+      }
+      return { ...prev, visibleCount: prev.visibleCount + 1 };
+    });
+  }, [clearReplayTimer, onToast]);
+
+  stepReplayTickRef.current = stepReplayTick;
+
+  useEffect(() => {
+    clearReplayTimer();
+    if (!replay?.playing || replay.seriesKey !== selectionKey) return;
+    replayTimerRef.current = window.setInterval(() => {
+      stepReplayTickRef.current();
+    }, intervalMs(replay.speed));
+    return clearReplayTimer;
+  }, [replay?.playing, replay?.speed, replay?.seriesKey, selectionKey, clearReplayTimer]);
+
+  const exitReplay = useCallback(
+    (showToast = true) => {
+      clearReplayTimer();
+      setReplayPicking(false);
+      setReplay(null);
+      engineRef.current?.cancelPick();
+      if (showToast) {
+        onToast("Đã thoát replay", "Biểu đồ quay lại giá trực tiếp.");
+      }
+    },
+    [clearReplayTimer, onToast],
+  );
+
+  const handleToggleReplay = useCallback(() => {
+    if (isReplayActive) {
+      exitReplay(true);
+      return;
+    }
+    if (replayPicking) {
+      setReplayPicking(false);
+      engineRef.current?.cancelPick();
+      return;
+    }
+    if (bars.length < MIN_REPLAY_BARS) {
+      onToast("Chưa đủ dữ liệu nến", `Cần ít nhất ${MIN_REPLAY_BARS} nến để bật chế độ Replay.`, "warn");
+      return;
+    }
+    setReplayPicking(true);
+    engineRef.current?.startPick();
+  }, [isReplayActive, replayPicking, bars.length, exitReplay, onToast]);
+
+  const handlePickReplay = useCallback(
+    (clickedIndex: number) => {
+      if (!selectionKey) return;
+      const clamped = clampReplayStartIndex(clickedIndex, bars.length);
+      if (clamped === null) {
+        setReplayPicking(false);
+        engineRef.current?.cancelPick();
+        onToast("Chưa đủ dữ liệu nến", `Cần ít nhất ${MIN_REPLAY_BARS} nến để bật chế độ Replay.`, "warn");
+        return;
+      }
+      const started = engineRef.current?.startReplay(clamped) ?? true;
+      if (!started) return;
+      clearReplayTimer();
+      setReplayPicking(false);
+      setReplay({
+        seriesKey: selectionKey,
+        savedBars: bars,
+        startIndex: clamped,
+        visibleCount: clamped + 1,
+        playing: false,
+        speed: 3,
+      });
+      onToast(
+        "Đã vào chế độ replay",
+        "Bấm Phát hoặc Bước tới để xem từng nến. Giá trực tiếp tạm dừng trên biểu đồ.",
+      );
+    },
+    [selectionKey, bars, clearReplayTimer, onToast],
+  );
 
   const chartAlertLevels = useMemo(() => {
     if (!activeInstrument || seriesSource === null) return [];
@@ -1102,8 +1238,8 @@ export function WorkspacePage({
   }, [activeInstrument, seriesSource, alertsState, userId]);
 
   const activeScriptResult = useMemo(() => {
-    if (!activeScript || !activeScript.isStrategy || bars.length === 0) return null;
-    const engineBars = bars.map((b) => ({
+    if (!activeScript || !activeScript.isStrategy || displayBars.length === 0) return null;
+    const engineBars = displayBars.map((b) => ({
       t: b.open_time * 1000,
       o: Number(b.open),
       h: Number(b.high),
@@ -1112,7 +1248,7 @@ export function WorkspacePage({
       v: Number(b.volume),
     }));
     return runScript(engineBars, activeScript);
-  }, [activeScript, bars]);
+  }, [activeScript, displayBars]);
 
   const openAlertDrawerFromChart = useCallback(
     (explicitPrice?: number | null) => {
@@ -1120,7 +1256,7 @@ export function WorkspacePage({
         onToast("Chưa chọn mã", "Chọn một mã trước khi đặt cảnh báo.", "warn");
         return;
       }
-      const lastBar = bars[bars.length - 1];
+      const lastBar = displayBars[displayBars.length - 1];
       const lastBarClose =
         lastBar && Number.isFinite(Number(lastBar.close)) && Number(lastBar.close) > 0
           ? Number(lastBar.close)
@@ -1140,11 +1276,17 @@ export function WorkspacePage({
       }
       setAlertDrawer({ open: true, price: suggested });
     },
-    [activeInstrument, bars, seriesSource, liveQuotes, priceDigits, onToast],
+    [activeInstrument, displayBars, seriesSource, liveQuotes, priceDigits, onToast],
   );
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && replayPicking) {
+        event.preventDefault();
+        setReplayPicking(false);
+        engineRef.current?.cancelPick();
+        return;
+      }
       if (event.altKey && event.key.toLowerCase() === "a") {
         event.preventDefault();
         const cursorPrice = engineRef.current?.getCursorPrice() ?? null;
@@ -1153,7 +1295,7 @@ export function WorkspacePage({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [openAlertDrawerFromChart]);
+  }, [openAlertDrawerFromChart, replayPicking]);
 
   const handleCancelAlert = useCallback(
     async (alert: PriceAlert) => {
@@ -1268,7 +1410,7 @@ export function WorkspacePage({
           interval={interval}
           sourceLabel={sourceText}
           priceDigits={priceDigits}
-          bars={bars}
+          bars={displayBars}
           chartType={chartType}
           seriesKey={selectionKey ?? "none"}
           alerts={chartAlertLevels}
@@ -1282,6 +1424,38 @@ export function WorkspacePage({
             setActiveScript(null);
             onToast("Đã gỡ script khỏi biểu đồ", "Mã vẫn còn trong trình soạn.");
           }}
+          replayPicking={replayPicking}
+          replayActive={isReplayActive}
+          onPickReplay={handlePickReplay}
+          replayBar={
+            isReplayActive && replay
+              ? {
+                  open: true,
+                  playing: replay.playing,
+                  speed: replay.speed,
+                  currentDateUtc: replayDateUtc,
+                  onBack: () => {
+                    clearReplayTimer();
+                    engineRef.current?.back();
+                    setReplay((prev) =>
+                      prev ? { ...prev, playing: false, visibleCount: prev.startIndex + 1 } : null,
+                    );
+                  },
+                  onTogglePlay: () => {
+                    setReplay((prev) => (prev ? { ...prev, playing: !prev.playing } : null));
+                  },
+                  onStep: () => {
+                    clearReplayTimer();
+                    setReplay((prev) => (prev ? { ...prev, playing: false } : null));
+                    stepReplayTick();
+                  },
+                  onSpeedChange: (speed) => {
+                    setReplay((prev) => (prev ? { ...prev, speed } : null));
+                  },
+                  onExit: () => exitReplay(true),
+                }
+              : null
+          }
           engineRefOut={engineRef}
           onContextMenu={(x, y, price) => setCtxMenu({ open: true, x, y, price })}
         />
@@ -1434,8 +1608,9 @@ export function WorkspacePage({
           <button
             type="button"
             className="btn sm ghost"
-            aria-pressed="false"
-            onClick={() => notifyPlanned("Replay sẽ hoàn thiện ở Task 45.")}
+            data-act="replay"
+            aria-pressed={replayPicking || isReplayActive}
+            onClick={handleToggleReplay}
           >
             <Icon name="refresh" size={16} />
             Replay

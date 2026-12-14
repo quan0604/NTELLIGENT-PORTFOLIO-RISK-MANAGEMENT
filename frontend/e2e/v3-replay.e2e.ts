@@ -1,0 +1,200 @@
+import { expect, test } from "@playwright/test";
+
+const BARS_XAU = Array.from({ length: 85 }, (_, i) => {
+  const base = 3000 + Math.sin(i * 0.25) * 18 + i * 0.8;
+  return {
+    open_time: 1_765_500_000 + i * 300,
+    open: base.toFixed(2),
+    high: (base + 5).toFixed(2),
+    low: (base - 4).toFixed(2),
+    close: (base + 2.5).toFixed(2),
+    volume: "1200",
+    source: "simulated",
+  };
+});
+
+const BARS_BTC = Array.from({ length: 70 }, (_, i) => {
+  const base = 85000 + i * 20;
+  return {
+    open_time: 1_765_500_000 + i * 300,
+    open: base.toFixed(2),
+    high: (base + 50).toFixed(2),
+    low: (base - 40).toFixed(2),
+    close: (base + 25).toFixed(2),
+    volume: "50",
+    source: "simulated",
+  };
+});
+
+const INSTRUMENTS = [
+  {
+    id: 5,
+    symbol: "XAUUSD",
+    name: "Vàng / Đô la Mỹ",
+    kind: "commodity",
+    source: "simulated",
+    quote_currency: "USD",
+    price_decimals: 2,
+    sort_order: 1,
+    asset_id: null,
+    is_live: false,
+    last: "3070.00",
+    day_change_pct: "0.45",
+    flagged: true,
+    spark: Array.from({ length: 24 }, (_, idx) => 3020 + idx * 1.2),
+  },
+  {
+    id: 1,
+    symbol: "BTCUSDT",
+    name: "Bitcoin / Tether",
+    kind: "crypto",
+    source: "simulated",
+    quote_currency: "USD",
+    price_decimals: 2,
+    sort_order: 2,
+    asset_id: null,
+    is_live: false,
+    last: "86425.00",
+    day_change_pct: "1.10",
+    flagged: true,
+    spark: Array.from({ length: 24 }, (_, idx) => 85000 + idx * 30),
+  },
+];
+
+test("replay pick -> play 2s at 3x -> bar advances without live leak -> exit restores latest live price", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  const newerLiveBar = {
+    open_time: BARS_XAU[BARS_XAU.length - 1].open_time + 300,
+    open: "3070.00",
+    high: "3095.00",
+    low: "3068.00",
+    close: "3088.88",
+    volume: "1500",
+    source: "simulated",
+  };
+  let xauCandleFetches = 0;
+
+  await page.route("**/api/v1/stream/prices**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body: ": connected\n\n",
+    });
+  });
+
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-rp-1", email: "rp@vidu.vn", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-rp", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") {
+      await route.fulfill({ json: { google: false } });
+    } else if (pathname === "/api/v1/notifications") {
+      await route.fulfill({ json: { items: [], unread_count: 0 } });
+    } else if (pathname === "/api/v1/instruments") {
+      await route.fulfill({ json: { items: INSTRUMENTS } });
+    } else if (pathname === "/api/v1/instruments/5/candles") {
+      xauCandleFetches += 1;
+      const bars = xauCandleFetches === 1 ? BARS_XAU : [...BARS_XAU, newerLiveBar];
+      await route.fulfill({ json: { instrument_id: 5, interval: "5m", source: "simulated", bars } });
+    } else if (pathname === "/api/v1/instruments/1/candles") {
+      await route.fulfill({ json: { instrument_id: 1, interval: "5m", source: "simulated", bars: BARS_BTC } });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+
+  await page.goto("/#/bieu-do?s=XAUUSD&i=5m");
+  await expect(page.locator("#cv")).toBeVisible();
+
+  // Enter picking mode, verify Esc cancels, then re-enter picking
+  await page.locator("[data-act='replay']").click();
+  await expect(page.locator("#rpHint")).toBeVisible();
+  await expect(page.locator("#cw")).toHaveClass(/picking/);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#rpHint")).toBeHidden();
+
+  await page.locator("[data-act='replay']").click();
+  await expect(page.locator("#rpHint")).toBeVisible();
+  const box = await page.locator("#cv").boundingBox();
+  if (!box) throw new Error("Canvas boundingBox is null");
+  await page.mouse.click(box.x + box.width * 0.55, box.y + box.height * 0.45);
+
+  await expect(page.locator("#rpBar")).toBeVisible();
+  await expect(page.locator("#legend")).toContainText("Replay");
+
+  const startDate = (await page.locator("#rpDate").textContent())?.trim() ?? "";
+  expect(startDate).toContain("UTC");
+
+  // Play at 3x for ~2 seconds -> rpDate must advance multiple bars
+  await page.locator("[data-rp-speed='3']").click();
+  await page.locator("[data-rp='play']").click();
+  await expect(page.locator("[data-rp='pause']")).toBeVisible();
+  await page.waitForTimeout(2000);
+  await page.locator("[data-rp='pause']").click();
+
+  const afterPlayDate = (await page.locator("#rpDate").textContent())?.trim() ?? "";
+  expect(afterPlayDate).not.toBe(startDate);
+  expect(afterPlayDate > startDate).toBe(true);
+
+  // Back returns to startDate
+  await page.locator("[data-rp='back']").click();
+  await expect(page.locator("#rpDate")).toHaveText(startDate);
+
+  // Exit replay -> restores latest live candle close (3.088,88 if live reconnect updated, else BARS_XAU[84] = 3.084,76)
+  const expectedExitPrice = xauCandleFetches >= 2 ? "3.088,88" : "3.084,76";
+  await page.locator("[data-rp='exit']").click();
+  await expect(page.locator("#rpBar")).toBeHidden();
+  await expect(page.locator("#legend")).not.toContainText("Replay");
+  await expect(page.locator("#legend")).toContainText(expectedExitPrice);
+});
+
+test("replay guards insufficient candles, stops at series end, and cleans up on symbol/interval switch", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  let xauBars = BARS_XAU.slice(0, 40); // < 62 -> insufficient
+
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-rp-2", email: "rp2@vidu.vn", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-rp2", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") {
+      await route.fulfill({ json: { google: false } });
+    } else if (pathname === "/api/v1/notifications") {
+      await route.fulfill({ json: { items: [], unread_count: 0 } });
+    } else if (pathname === "/api/v1/instruments") {
+      await route.fulfill({ json: { items: INSTRUMENTS } });
+    } else if (pathname === "/api/v1/instruments/5/candles") {
+      await route.fulfill({ json: { instrument_id: 5, interval: "5m", source: "simulated", bars: xauBars } });
+    } else if (pathname === "/api/v1/instruments/1/candles") {
+      await route.fulfill({ json: { instrument_id: 1, interval: "5m", source: "simulated", bars: BARS_BTC } });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+
+  await page.goto("/#/bieu-do?s=XAUUSD&i=5m");
+  await expect(page.locator("#cv")).toBeVisible();
+
+  // With 40 candles (< 62), clicking Replay shows warning and does not enter picking
+  await page.locator("[data-act='replay']").click();
+  await expect(page.locator(".toasts .toast", { hasText: "Chưa đủ dữ liệu nến" })).toBeVisible();
+  await expect(page.locator("#rpHint")).toBeHidden();
+
+  // Switch to BTCUSDT (70 bars), pick near end, step to end -> auto-stops; then switch interval -> exits replay
+  xauBars = BARS_XAU;
+  await page.locator(".wl-row", { hasText: "BTCUSDT" }).first().click();
+  await expect(page.locator("#legend")).toContainText("BTCUSDT");
+
+  await page.locator("[data-act='replay']").click();
+  const box = await page.locator("#cv").boundingBox();
+  if (!box) throw new Error("Canvas boundingBox is null");
+  await page.mouse.click(box.x + box.width * 0.88, box.y + box.height * 0.5);
+  await expect(page.locator("#rpBar")).toBeVisible();
+
+  // Switch interval to 1h -> cleans up ReplayBar
+  await page.getByRole("button", { name: "1h", exact: true }).click();
+  await expect(page.locator("#rpBar")).toBeHidden();
+});

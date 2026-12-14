@@ -1,4 +1,5 @@
 import { computeInds, MAX_SUBPANES, type ActiveIndicator, type ComputedIndicators } from "../indicators";
+import { clampReplayStartIndex } from "../replay-model";
 import type { CompiledProgram } from "../script/compile";
 import { runScript, type RunResult } from "../script/run";
 import { drawChart, type ChartType } from "./draw";
@@ -64,6 +65,10 @@ export class ChartEngine {
   private script: CompiledProgram | null = null;
   private scriptResult: RunResult | null = null;
   private drawings: unknown[] = [];
+  private saved: Bar[] | null = null;
+  private rpIdx: number | null = null;
+  private rpTarget: Bar | null = null;
+  private picking = false;
 
   private readonly ro: ResizeObserver | null;
 
@@ -89,6 +94,10 @@ export class ChartEngine {
   }
 
   setBars(bars: readonly Bar[]): void {
+    this.saved = null;
+    this.rpIdx = null;
+    this.rpTarget = null;
+    this.picking = false;
     this.data = bars.map((b) => ({ ...b }));
     this.priceT = null;
     this.off = clampOffset(this.off, this.data.length);
@@ -98,6 +107,8 @@ export class ChartEngine {
   }
 
   applyBar(bar: Bar): void {
+    // Trong lúc Replay, bỏ qua cập nhật giá trực tiếp để không trộn vào chuỗi replay.
+    if (this.saved !== null) return;
     const last = this.data[this.data.length - 1];
     if (!last) {
       this.data = [{ ...bar }];
@@ -207,6 +218,104 @@ export class ChartEngine {
     return this.data;
   }
 
+  getScriptResult(): RunResult | null {
+    return this.scriptResult;
+  }
+
+  isPickingReplay(): boolean {
+    return this.picking;
+  }
+
+  isReplaying(): boolean {
+    return this.saved !== null;
+  }
+
+  startPick(): void {
+    this.picking = true;
+    this.draw();
+  }
+
+  cancelPick(): void {
+    if (!this.picking) return;
+    this.picking = false;
+    this.draw();
+  }
+
+  startReplay(index: number): boolean {
+    const sourceBars = this.saved ?? this.data;
+    const clamped = clampReplayStartIndex(index, sourceBars.length);
+    if (clamped === null) return false;
+    this.saved = sourceBars.map((b) => ({ ...b }));
+    this.rpIdx = clamped;
+    this.rpTarget = null;
+    this.priceT = null;
+    this.picking = false;
+    this.off = 0;
+    this.data = this.saved.slice(0, clamped + 1).map((b) => ({ ...b }));
+    this.computedIndicators = computeInds(this.data, this.indicators);
+    this.scriptResult = this.script && this.data.length > 0 ? runScript(this.data, this.script) : null;
+    this.draw();
+    return true;
+  }
+
+  step(): "stepped" | "ended" | "inactive" {
+    if (!this.saved) return "inactive";
+    if (this.rpTarget && this.data.length > 0) {
+      Object.assign(this.data[this.data.length - 1], this.rpTarget);
+      this.rpTarget = null;
+    }
+    const n = this.data.length;
+    if (n >= this.saved.length) {
+      this.computedIndicators = computeInds(this.data, this.indicators);
+      this.scriptResult = this.script && this.data.length > 0 ? runScript(this.data, this.script) : null;
+      this.draw();
+      return "ended";
+    }
+    const b = this.saved[n];
+    if (prefersReducedMotion()) {
+      this.data.push({ ...b });
+      this.computedIndicators = computeInds(this.data, this.indicators);
+      this.scriptResult = this.script && this.data.length > 0 ? runScript(this.data, this.script) : null;
+      this.draw();
+      return "stepped";
+    }
+    this.data.push({ ...b, c: b.o, h: b.o, l: b.o });
+    this.rpTarget = { ...b };
+    this.computedIndicators = computeInds(this.data, this.indicators);
+    this.scriptResult = this.script && this.data.length > 0 ? runScript(this.data, this.script) : null;
+    this.loop();
+    return "stepped";
+  }
+
+  back(): boolean {
+    if (!this.saved || this.rpIdx === null) return false;
+    this.rpTarget = null;
+    this.data = this.saved.slice(0, this.rpIdx + 1).map((b) => ({ ...b }));
+    this.off = 0;
+    this.computedIndicators = computeInds(this.data, this.indicators);
+    this.scriptResult = this.script && this.data.length > 0 ? runScript(this.data, this.script) : null;
+    this.draw();
+    return true;
+  }
+
+  exitReplay(freshBars?: readonly Bar[]): boolean {
+    const hadReplay = this.saved !== null || this.picking;
+    if (freshBars) {
+      this.data = freshBars.map((b) => ({ ...b }));
+    } else if (this.saved) {
+      this.data = this.saved.map((b) => ({ ...b }));
+    }
+    this.saved = null;
+    this.rpIdx = null;
+    this.rpTarget = null;
+    this.picking = false;
+    this.off = 0;
+    this.computedIndicators = computeInds(this.data, this.indicators);
+    this.scriptResult = this.script && this.data.length > 0 ? runScript(this.data, this.script) : null;
+    this.draw();
+    return hadReplay;
+  }
+
   getViewState(): { offset: number; barWidth: number; barWidthTarget: number } {
     return { offset: this.off, barWidth: this.bw, barWidthTarget: this.bwT };
   }
@@ -261,6 +370,7 @@ export class ChartEngine {
       indicators: this.computedIndicators,
       scriptResult: this.scriptResult,
       scriptEntryLabel: this.script?.entryLabel ?? null,
+      replayPicking: this.picking,
     });
     this.opts.onHover?.(hoverBar);
   }
@@ -349,6 +459,22 @@ export class ChartEngine {
         this.scriptResult = this.script && this.data.length > 0 ? runScript(this.data, this.script) : null;
       }
 
+      if (this.rpTarget && this.data.length > 0) {
+        const last = this.data[this.data.length - 1];
+        const d = this.rpTarget.c - last.c;
+        if (Math.abs(d) > Math.abs(this.rpTarget.c) * 1e-6) {
+          last.c += d * PRICE_LERP;
+          last.h = Math.max(last.h, last.c);
+          last.l = Math.min(last.l, last.c);
+          more = true;
+        } else {
+          Object.assign(last, this.rpTarget);
+          this.rpTarget = null;
+        }
+        this.computedIndicators = computeInds(this.data, this.indicators);
+        this.scriptResult = this.script && this.data.length > 0 ? runScript(this.data, this.script) : null;
+      }
+
       this.draw();
       if (more && !this.destroyed) {
         this.raf = requestAnimationFrame(step);
@@ -372,7 +498,14 @@ export class ChartEngine {
   };
 
   private readonly onPointerDown = (e: PointerEvent) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || e.target !== this.cv) return;
+    if (this.picking) {
+      const r = this.cv.getBoundingClientRect();
+      const vis = visibleRange(this.data.length, this.w, this.bw, this.off);
+      const idx = Math.round(xToIndex(e.clientX - r.left, vis, this.bw));
+      this.opts.onPickReplay?.(idx);
+      return;
+    }
     this.vel = 0;
     this.drag = { x: e.clientX, off: this.off, lx: e.clientX, lt: performance.now() };
     const target = this.parent ?? this.cv;

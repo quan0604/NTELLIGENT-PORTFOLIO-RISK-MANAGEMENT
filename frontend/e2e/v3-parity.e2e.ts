@@ -740,6 +740,23 @@ async function setupScriptKiemThu(page: Page): Promise<void> {
   await expect(page.locator(".tester")).toBeVisible();
 }
 
+async function setupReplayChon(page: Page): Promise<void> {
+  await setupBieuDo(page);
+  await page.locator("[data-act='replay']").click();
+  await expect(page.locator("#rpHint")).toBeVisible();
+  const box = await page.locator("#cv").boundingBox();
+  if (!box) throw new Error("Canvas boundingBox is null");
+  await page.mouse.move(box.x + box.width * 0.65, box.y + box.height * 0.45);
+}
+
+async function setupReplayChay(page: Page): Promise<void> {
+  await setupReplayChon(page);
+  const box = await page.locator("#cv").boundingBox();
+  if (!box) throw new Error("Canvas boundingBox is null");
+  await page.mouse.click(box.x + box.width * 0.65, box.y + box.height * 0.45);
+  await expect(page.locator("#rpBar")).toBeVisible();
+}
+
 export const VIEW_SETUP: Record<string, (page: Page) => Promise<void>> = {
   "bang-lenh": setupBangLenh,
   "dang-nhap": setupDangNhap,
@@ -769,6 +786,8 @@ export const VIEW_SETUP: Record<string, (page: Page) => Promise<void>> = {
   "script-soan": setupScriptSoan,
   "script-loi": setupScriptLoi,
   "script-kiem-thu": setupScriptKiemThu,
+  "replay-chon": setupReplayChon,
+  "replay-chay": setupReplayChay,
 };
 
 test("parity inventory exposes fixed labels and class lists", () => {
@@ -1162,20 +1181,43 @@ for (const [viewName, setup] of Object.entries(VIEW_SETUP)) {
       return;
     }
 
-    if (viewName === "bieu-do" || viewName === "menu-chuot-phai" || viewName === "menu-chi-bao" || viewName === "script-soan" || viewName === "script-loi" || viewName === "script-kiem-thu" || viewName === "trang-thai-loading-bieu-do" || viewName === "trang-thai-empty-bieu-do" || viewName === "trang-thai-error-bieu-do") {
+    if (viewName === "bieu-do" || viewName === "menu-chuot-phai" || viewName === "menu-chi-bao" || viewName === "script-soan" || viewName === "script-loi" || viewName === "script-kiem-thu" || viewName === "replay-chon" || viewName === "replay-chay" || viewName === "trang-thai-loading-bieu-do" || viewName === "trang-thai-empty-bieu-do" || viewName === "trang-thai-error-bieu-do") {
       for (const heading of ["Bàn biểu đồ", "Watchlist", "Cảnh báo", "Lịch kinh tế"]) {
         expect(expected.headings).toContain(heading);
         await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
       }
-      for (const button of ["Con trỏ", "Đường", "Fibonacci và Gann", "Hình học", "1m", "5m", "15m", "1h", "4h", "1D", "Kiểu biểu đồ: nến"]) {
+      for (const button of ["Con trỏ", "Đường", "Fibonacci và Gann", "Hình học", "1m", "5m", "15m", "1h", "4h", "1D", "Kiểu biểu đồ: nến", "Replay"]) {
         expect(expected.buttons).toContain(button);
         await expect(page.getByRole("button", { name: button, exact: true }).first()).toBeVisible();
       }
-      for (const className of ["ws", "ws-tools", "ws-center", "ws-bar", "ws-side", "chart-wrap", ...(viewName === "bieu-do" || viewName === "menu-chuot-phai" || viewName === "menu-chi-bao" || viewName === "script-soan" || viewName === "script-loi" || viewName === "script-kiem-thu" ? ["dock"] : []), "ranges", "wl-row", "al-row", "ev"]) {
+      for (const className of ["ws", "ws-tools", "ws-center", "ws-bar", "ws-side", "chart-wrap", ...(viewName === "bieu-do" || viewName === "menu-chuot-phai" || viewName === "menu-chi-bao" || viewName === "script-soan" || viewName === "script-loi" || viewName === "script-kiem-thu" || viewName === "replay-chon" || viewName === "replay-chay" ? ["dock"] : []), "ranges", "wl-row", "al-row", "ev"]) {
         expect(expected.classes).toContain(className);
         await expect(page.locator(`.${className}`).first()).toBeVisible();
       }
-      if (viewName === "script-kiem-thu") {
+      if (viewName === "replay-chon") {
+        await expect(page.locator("#cw")).toHaveClass(/picking/);
+        await expect(page.locator("#rpHint")).toBeVisible();
+        await expect(page.locator("[data-act='replay']")).toHaveAttribute("aria-pressed", "true");
+        for (const theme of ["dark", "light"] as const) {
+          await page.evaluate((nextTheme) => { document.documentElement.dataset.theme = nextTheme; }, theme);
+          await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+          await settleThemeTransition(page, theme === "dark" ? "rgb(9, 12, 17)" : "rgb(244, 246, 249)");
+          await page.screenshot({ path: testInfo.outputPath(`${viewName}-${theme}.png`), fullPage: true });
+        }
+      } else if (viewName === "replay-chay") {
+        for (const button of ["Về điểm bắt đầu", "Phát", "Bước tới một nến", "1×", "3×", "10×", "Thoát replay"]) {
+          expect(expected.buttons).toContain(button);
+          await expect(page.locator("#rpBar").getByRole("button", { name: button, exact: true })).toBeVisible();
+        }
+        await expect(page.locator("#rpBar")).toBeVisible();
+        await expect(page.locator(".rp-play")).toBeVisible();
+        for (const theme of ["dark", "light"] as const) {
+          await page.evaluate((nextTheme) => { document.documentElement.dataset.theme = nextTheme; }, theme);
+          await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+          await settleThemeTransition(page, theme === "dark" ? "rgb(9, 12, 17)" : "rgb(244, 246, 249)");
+          await page.screenshot({ path: testInfo.outputPath(`${viewName}-${theme}.png`), fullPage: true });
+        }
+      } else if (viewName === "script-kiem-thu") {
         for (const button of ["Trình soạn script", "Kiểm thử chiến lược", "Thu gọn hoặc mở bảng dưới"]) {
           expect(expected.buttons).toContain(button);
           await expect(page.getByRole("button", { name: button, exact: true }).or(page.getByRole("tab", { name: button, exact: true }))).toBeVisible();
@@ -1243,7 +1285,7 @@ for (const [viewName, setup] of Object.entries(VIEW_SETUP)) {
           await settleThemeTransition(page, theme === "dark" ? "rgb(9, 12, 17)" : "rgb(244, 246, 249)");
           await page.screenshot({ path: testInfo.outputPath(`bieu-do-${theme}.png`), fullPage: true });
         }
-      } else if (viewName !== "menu-chuot-phai" && viewName !== "menu-chi-bao" && viewName !== "script-soan" && viewName !== "script-loi" && viewName !== "script-kiem-thu") {
+      } else if (viewName !== "menu-chuot-phai" && viewName !== "menu-chi-bao" && viewName !== "script-soan" && viewName !== "script-loi" && viewName !== "script-kiem-thu" && viewName !== "replay-chon" && viewName !== "replay-chay") {
         await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
         await settleThemeTransition(page, "rgb(9, 12, 17)");
         await page.screenshot({ path: testInfo.outputPath(`${viewName}-dark.png`), fullPage: true });

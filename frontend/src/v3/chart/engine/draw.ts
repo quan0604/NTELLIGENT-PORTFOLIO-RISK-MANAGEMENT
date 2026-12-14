@@ -1,5 +1,6 @@
 import { nf } from "../../design/format";
 import type { ComputedIndicators } from "../indicators";
+import { formatReplayPickTag } from "../replay-model";
 import type { RunResult } from "../script/run";
 import {
   indexToX,
@@ -30,6 +31,7 @@ export interface DrawState {
   indicators?: ComputedIndicators;
   scriptResult?: RunResult | null;
   scriptEntryLabel?: string | null;
+  replayPicking?: boolean;
 }
 
 function readThemeColors() {
@@ -38,6 +40,7 @@ function readThemeColors() {
     : null;
   const col = (name: string, fallback: string) => cs?.getPropertyValue(name).trim() || fallback;
   return {
+    bg: col("--bg", "#090C11"),
     up: col("--up", "#2BC4A4"),
     dn: col("--dn", "#F0616A"),
     upBg: col("--up-bg", "rgba(43,196,164,.14)"),
@@ -47,6 +50,7 @@ function readThemeColors() {
     line: col("--line", "#222A37"),
     s3: col("--s3", "#1D2430"),
     acc: col("--acc", "#2BC4A4"),
+    accInk: col("--acc-ink", "#041612"),
     warn: col("--warn", "#F5B84B"),
     mono: col("--mono", "monospace"),
   };
@@ -459,11 +463,37 @@ export function drawChart(
   c.setLineDash([]);
   drawTag(c, vis.pw, ly, nf(lb.c, priceDigits), lup ? colors.up : colors.dn, "#fff", colors.mono);
 
-  // 10. Replay: để rỗng ở Task 40
+  // 10. Replay: lớp phủ chọn điểm bắt đầu
+  if (state.replayPicking && mouse && mouse.x < vis.pw) {
+    c.fillStyle = colors.bg;
+    c.globalAlpha = 0.55;
+    c.fillRect(mouse.x, 0, vis.pw - mouse.x, pa);
+    c.globalAlpha = 1;
+    c.strokeStyle = colors.acc;
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(mouse.x + 0.5, 0);
+    c.lineTo(mouse.x + 0.5, pa);
+    c.stroke();
+    c.lineWidth = 1;
+    const pickIdx = Math.round(xToIndex(mouse.x, vis, barWidth));
+    const pickBar = bars[pickIdx];
+    if (pickBar) {
+      drawTag(
+        c,
+        Math.max(0, Math.min(mouse.x + 4, vis.pw - 170)),
+        pa - 14,
+        formatReplayPickTag(pickBar.t),
+        colors.acc,
+        colors.accInk,
+        colors.mono,
+      );
+    }
+  }
 
   // 11. Chữ thập
   let hoverBar: Bar | null = lb;
-  if (mouse && mouse.x < vis.pw && mouse.y < pa) {
+  if (!state.replayPicking && mouse && mouse.x < vis.pw && mouse.y < pa) {
     c.strokeStyle = colors.mut;
     c.setLineDash([3, 3]);
     c.beginPath();

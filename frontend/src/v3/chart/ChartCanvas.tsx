@@ -7,6 +7,7 @@ import type { ChartType } from "./engine/draw";
 import type { Bar } from "./engine/scales";
 import { IndicatorLegend } from "./IndicatorLegend";
 import type { ActiveIndicator, IndicatorId } from "./indicators";
+import { ReplayBar, type ReplayBarProps } from "./ReplayBar";
 import type { CompiledProgram } from "./script/compile";
 
 const INTERVAL_MS: Record<WsInterval, number> = {
@@ -79,6 +80,10 @@ export interface ChartCanvasProps {
   onEditScript?: () => void;
   onRemoveScript?: () => void;
   onContextMenu?: (x: number, y: number, price: number | null, onAxis: boolean) => void;
+  replayPicking?: boolean;
+  replayActive?: boolean;
+  onPickReplay?: (index: number) => void;
+  replayBar?: ReplayBarProps | null;
   engineRefOut?: React.MutableRefObject<ChartEngine | null>;
 }
 
@@ -99,14 +104,21 @@ export function ChartCanvas({
   onEditScript,
   onRemoveScript,
   onContextMenu,
+  replayPicking = false,
+  replayActive = false,
+  onPickReplay,
+  replayBar = null,
   engineRefOut,
 }: ChartCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<ChartEngine | null>(null);
   const onContextMenuRef = useRef(onContextMenu);
   onContextMenuRef.current = onContextMenu;
+  const onPickReplayRef = useRef(onPickReplay);
+  onPickReplayRef.current = onPickReplay;
   const lastSeriesKeyRef = useRef<string>("");
   const prevRawBarsRef = useRef<readonly InstrumentBar[]>([]);
+  const prevReplayActiveRef = useRef<boolean>(replayActive);
 
   const engineBars = useMemo(() => bars.map(toEngineBar), [bars]);
   const [hoverBar, setHoverBar] = useState<Bar | null>(() => engineBars[engineBars.length - 1] ?? null);
@@ -121,6 +133,7 @@ export function ChartCanvas({
       intervalMs: INTERVAL_MS[interval],
       onHover: (bar) => setHoverBar(bar),
       onContextMenu: (x, y, price, onAxis) => onContextMenuRef.current?.(x, y, price, onAxis),
+      onPickReplay: (index) => onPickReplayRef.current?.(index),
     });
     engineRef.current = engine;
     if (engineRefOut) engineRefOut.current = engine;
@@ -163,13 +176,34 @@ export function ChartCanvas({
   useEffect(() => {
     const engine = engineRef.current;
     if (!engine) return;
+    const wasReplay = prevReplayActiveRef.current;
+    prevReplayActiveRef.current = replayActive;
+
+    if (replayActive) {
+      if (!engine.isReplaying() && engine.getBars().length !== engineBars.length) {
+        engine.setBars(engineBars);
+      }
+      lastSeriesKeyRef.current = seriesKey;
+      prevRawBarsRef.current = bars;
+      setHoverBar(engineBars[engineBars.length - 1] ?? null);
+      return;
+    }
+
+    if (wasReplay) {
+      engine.exitReplay(engineBars);
+      lastSeriesKeyRef.current = seriesKey;
+      prevRawBarsRef.current = bars;
+      setHoverBar(engineBars[engineBars.length - 1] ?? null);
+      return;
+    }
+
     const isSameSeries = lastSeriesKeyRef.current === seriesKey;
     const mode = syncEngineBars(engine, prevRawBarsRef.current, bars, engineBars, isSameSeries);
     if (mode === "none") return;
     lastSeriesKeyRef.current = seriesKey;
     prevRawBarsRef.current = bars;
     setHoverBar(engineBars[engineBars.length - 1] ?? null);
-  }, [bars, engineBars, seriesKey]);
+  }, [bars, engineBars, seriesKey, replayActive]);
 
   const activeBar = hoverBar ?? engineBars[engineBars.length - 1] ?? null;
   const chg = activeBar && activeBar.o > 0 ? ((activeBar.c - activeBar.o) / activeBar.o) * 100 : 0;
@@ -181,12 +215,12 @@ export function ChartCanvas({
     : `Biểu đồ nến ${symbol} khung ${interval}.`;
 
   return (
-    <div className="chart-wrap" id="cw">
+    <div className={`chart-wrap${replayPicking ? " picking" : ""}`} id="cw">
       <canvas ref={canvasRef} id="cv" tabIndex={0} role="img" aria-label={ariaLabel} />
       <div className="legend" id="legend">
         <b>{symbol}</b>
         <span className="mut">
-          {interval} · {sourceLabel}
+          {interval} · {sourceLabel}{replayActive ? " · Replay" : ""}
         </span>
         {activeBar ? (
           <>
@@ -219,6 +253,24 @@ export function ChartCanvas({
         />
       ) : (
         <div className="ind-legend" id="indLegend" />
+      )}
+      <div className="rp-hint" id="rpHint" hidden={!replayPicking}>
+        <span className="chip warn">Replay</span> Bấm lên biểu đồ để chọn điểm bắt đầu · <kbd>Esc</kbd> để hủy
+      </div>
+      {replayBar ? (
+        <ReplayBar {...replayBar} />
+      ) : (
+        <ReplayBar
+          open={false}
+          playing={false}
+          speed={3}
+          currentDateUtc=""
+          onBack={() => {}}
+          onTogglePlay={() => {}}
+          onStep={() => {}}
+          onSpeedChange={() => {}}
+          onExit={() => {}}
+        />
       )}
     </div>
   );
