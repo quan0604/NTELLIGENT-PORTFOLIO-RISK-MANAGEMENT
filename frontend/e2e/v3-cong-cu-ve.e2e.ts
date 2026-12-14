@@ -525,3 +525,105 @@ test("BUG 28-G: refresh GET resolving after deleting drawing does not resurrect 
   await expect(page.locator("#cv")).toBeVisible();
   expect(serverXau.drawings).toHaveLength(0);
 });
+
+test("BUG 28-H: refresh GET with newer server version during local edit adopts server state, warns user, and does not overwrite", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  let getXauCount = 0;
+  let releaseRefreshGet!: () => void;
+  let markRefreshGetStarted!: () => void;
+  const refreshGetStarted = new Promise<void>((res) => { markRefreshGetStarted = res; });
+  const refreshGetHold = new Promise<void>((res) => { releaseRefreshGet = res; });
+  let serverXau: { version: number; drawings: { id: string; tool: string; points: { t: number; p: number }[] }[] } = {
+    version: 0,
+    drawings: [],
+  };
+  const putCalls: { base_version: number; tools: string[] }[] = [];
+
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-28h", email: "h@vidu.vn", display_name: "Chi", role: "user" }, csrf_token: "csrf-28h", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") {
+      await route.fulfill({ json: { google: false } });
+    } else if (pathname === "/api/v1/notifications") {
+      await route.fulfill({ json: { items: [], unread_count: 0 } });
+    } else if (pathname === "/api/v1/instruments") {
+      await route.fulfill({ json: { items: INSTRUMENTS } });
+    } else if (pathname === "/api/v1/instruments/5/candles") {
+      await route.fulfill({ json: { instrument_id: 5, interval: "5m", source: "simulated", bars: BARS_XAU } });
+    } else if (pathname === "/api/v1/instruments/1/candles") {
+      await route.fulfill({ json: { instrument_id: 1, interval: "5m", source: "simulated", bars: BARS_BTC } });
+    } else if (pathname === "/api/v1/instruments/5/drawings" && req.method() === "GET") {
+      getXauCount += 1;
+      if (getXauCount === 2) {
+        markRefreshGetStarted();
+        await refreshGetHold;
+        // Another session updated server to version 2 (kept only A, deleted B / modified)
+        serverXau = {
+          version: 2,
+          drawings: [serverXau.drawings[0]],
+        };
+        await route.fulfill({ json: serverXau });
+        return;
+      }
+      await route.fulfill({ json: serverXau });
+    } else if (pathname === "/api/v1/instruments/1/drawings" && req.method() === "GET") {
+      await route.fulfill({ json: { version: 0, drawings: [] } });
+    } else if (pathname === "/api/v1/instruments/5/drawings" && req.method() === "PUT") {
+      const body = req.postDataJSON() as { base_version: number; drawings: { id: string; tool: string; points: { t: number; p: number }[] }[] };
+      putCalls.push({ base_version: body.base_version, tools: body.drawings.map((d) => d.tool) });
+      serverXau = { version: body.base_version + 1, drawings: body.drawings };
+      await route.fulfill({ json: serverXau });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+
+  await page.goto("/#/bieu-do?s=XAUUSD&i=5m");
+  await expect(page.locator("#cv")).toBeVisible();
+
+  // 1. Create A (fib-retracement) and B (horizontal) -> save to version 1
+  const box = (await page.locator("#cv").boundingBox())!;
+  await page.locator(".ws-tools [data-group='fib']").click();
+  await page.locator("#flyout.open").getByRole("menuitem", { name: /Fibonacci thoái lui/ }).click();
+  await page.mouse.click(box.x + box.width * 0.35, box.y + box.height * 0.6);
+  await page.mouse.click(box.x + box.width * 0.65, box.y + box.height * 0.35);
+  await page.keyboard.press("Alt+H");
+  await page.locator("#cv").click({ position: { x: Math.round(box.width * 0.5), y: Math.round(box.height * 0.25) } });
+  await expect.poll(() => putCalls.length, { timeout: 3000 }).toBe(1);
+  expect(serverXau.version).toBe(1);
+  expect(serverXau.drawings.map((d) => d.tool)).toEqual(["fib-retracement", "horizontal"]);
+
+  // 2. Switch BTCUSDT -> XAUUSD; hold refresh GET #2
+  await page.locator(".wl-row", { hasText: "BTCUSDT" }).first().click();
+  await expect(page.locator("#legend")).toContainText("BTCUSDT");
+  await expect(page.locator("#cv")).toBeVisible();
+  await page.locator(".wl-row", { hasText: "XAUUSD" }).first().click();
+  await expect(page.locator("#legend")).toContainText("XAUUSD");
+  await expect(page.locator("#cv")).toBeVisible();
+  await refreshGetStarted;
+
+  // 3. Local user deletes A while refresh GET #2 is pending
+  await page.locator("#cv").click({
+    position: { x: Math.round(box.width * 0.65) + 15, y: Math.round(box.height * 0.475) },
+  });
+  await page.locator(".ws-tools [aria-label='Xóa nét vẽ đang chọn']").click();
+
+  // 4. Release refresh GET #2 returning server v2 (other session kept A and deleted B)
+  releaseRefreshGet();
+  await expect(page.locator(".toasts .toast", { hasText: "Bản vẽ đã thay đổi ở nơi khác" })).toBeVisible({ timeout: 4000 });
+
+  // Wait past 800ms debounce to prove NO PUT overwrote server v2
+  await page.waitForTimeout(950);
+  expect(putCalls).toHaveLength(1);
+  expect(serverXau.version).toBe(2);
+
+  // 5. Next edit uses base_version=2
+  await page.keyboard.press("Alt+V");
+  await page.locator("#cv").click({ position: { x: Math.round(box.width * 0.45), y: Math.round(box.height * 0.5) } });
+  await expect.poll(() => putCalls.length, { timeout: 3000 }).toBe(2);
+  expect(putCalls[1].base_version).toBe(2);
+  expect(putCalls[1].tools).toEqual(["fib-retracement", "vertical"]);
+});

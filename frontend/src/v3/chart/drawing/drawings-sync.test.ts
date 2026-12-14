@@ -370,4 +370,103 @@ describe("DrawingsSyncManager", () => {
     expect(putCalls2[1]).toEqual({ base_version: 2, ids: ["srv-b"] });
     mgr2.dispose();
   });
+
+  it("BUG 28-H: treats newer server version on refresh GET during local edit as conflict instead of overwriting other session", async () => {
+    const drawA = { ...makeDrawing("A", "horizontal"), points: [{ t: 1_765_500_000_000, p: 10 }] };
+    const drawB = { ...makeDrawing("B", "horizontal"), points: [{ t: 1_765_500_000_000, p: 20 }] };
+    const drawB99 = { ...makeDrawing("B", "horizontal"), points: [{ t: 1_765_500_000_000, p: 99 }] };
+    const drawC = { ...makeDrawing("C", "horizontal"), points: [{ t: 1_765_500_000_000, p: 30 }] };
+
+    // Case 1: Server v1 has A=10, B=20. Other session edits B=99 (v2). Local deletes A while refresh GET is pending.
+    let getStep1 = 0;
+    const refresh1 = deferred<DrawingsDocument>();
+    const putCalls1: { base_version: number; drawings: Drawing[] }[] = [];
+    const toasts1: string[] = [];
+    let latestItems1: Drawing[] = [];
+
+    const mgr1 = new DrawingsSyncManager({
+      getDrawings: () => {
+        getStep1 += 1;
+        if (getStep1 === 1) return Promise.resolve({ version: 1, drawings: [drawA, drawB] });
+        if (getStep1 === 2) return Promise.resolve({ version: 0, drawings: [] });
+        return refresh1.promise;
+      },
+      putDrawings: async (_id, payload) => {
+        putCalls1.push({ base_version: payload.base_version, drawings: payload.drawings });
+        return { version: payload.base_version + 1, drawings: payload.drawings };
+      },
+      onItems: (key, items) => {
+        if (key === "u1::5") latestItems1 = items;
+      },
+      onLoadState: () => {},
+      onToast: (title) => toasts1.push(title),
+    });
+
+    mgr1.activateSession("u1", 5, "csrf-1");
+    await vi.runAllTimersAsync();
+    mgr1.activateSession("u1", 1, "csrf-1");
+    await vi.runAllTimersAsync();
+    mgr1.activateSession("u1", 5, "csrf-1");
+
+    // Local deletes A (keeps B=20) while refresh GET is pending
+    mgr1.scheduleSave([drawB]);
+    // Refresh GET returns v2 with A=10, B=99
+    refresh1.resolve({ version: 2, drawings: [drawA, drawB99] });
+    await vi.runAllTimersAsync();
+
+    // Must NOT send PUT overwriting B=99 with B=20! Must adopt server v2 & warn user.
+    expect(putCalls1).toHaveLength(0);
+    expect(toasts1).toContain("Bản vẽ đã thay đổi ở nơi khác");
+    expect(latestItems1.map((d) => `${d.id}=${d.points[0].p}`)).toEqual(["A=10", "B=99"]);
+
+    // Subsequent edit must use base_version=2
+    mgr1.scheduleSave([drawA, drawB99, drawC]);
+    await vi.advanceTimersByTimeAsync(850);
+    expect(putCalls1).toHaveLength(1);
+    expect(putCalls1[0].base_version).toBe(2);
+    mgr1.dispose();
+
+    // Case 2: Other session deleted B (v2 has only A=10). Local keeps/edits B while refresh GET is pending.
+    let getStep2 = 0;
+    const refresh2 = deferred<DrawingsDocument>();
+    const putCalls2: { base_version: number; drawings: Drawing[] }[] = [];
+    const toasts2: string[] = [];
+    let latestItems2: Drawing[] = [];
+
+    const mgr2 = new DrawingsSyncManager({
+      getDrawings: () => {
+        getStep2 += 1;
+        if (getStep2 === 1) return Promise.resolve({ version: 1, drawings: [drawA, drawB] });
+        if (getStep2 === 2) return Promise.resolve({ version: 0, drawings: [] });
+        return refresh2.promise;
+      },
+      putDrawings: async (_id, payload) => {
+        putCalls2.push({ base_version: payload.base_version, drawings: payload.drawings });
+        return { version: payload.base_version + 1, drawings: payload.drawings };
+      },
+      onItems: (key, items) => {
+        if (key === "u1::5") latestItems2 = items;
+      },
+      onLoadState: () => {},
+      onToast: (title) => toasts2.push(title),
+    });
+
+    mgr2.activateSession("u1", 5, "csrf-1");
+    await vi.runAllTimersAsync();
+    mgr2.activateSession("u1", 1, "csrf-1");
+    await vi.runAllTimersAsync();
+    mgr2.activateSession("u1", 5, "csrf-1");
+
+    // Local edits A=10 and keeps B=20 while refresh GET is pending
+    mgr2.scheduleSave([drawA, drawB, drawC]);
+    // Refresh GET returns v2 with only A=10 (B was deleted by other session)
+    refresh2.resolve({ version: 2, drawings: [drawA] });
+    await vi.runAllTimersAsync();
+
+    // Must NOT resurrect B via PUT; adopts server v2 [A=10] and warns user
+    expect(putCalls2).toHaveLength(0);
+    expect(toasts2).toContain("Bản vẽ đã thay đổi ở nơi khác");
+    expect(latestItems2.map((d) => d.id)).toEqual(["A"]);
+    mgr2.dispose();
+  });
 });

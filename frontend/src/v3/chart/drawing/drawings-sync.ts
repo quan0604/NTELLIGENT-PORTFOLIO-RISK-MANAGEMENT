@@ -241,6 +241,38 @@ export class DrawingsSyncManager {
           return;
         }
 
+        // If another session updated the server while local had unsaved edits, treat as conflict
+        // and adopt server state instead of overwriting the other session's changes.
+        if (session.loaded && session.dirty && doc.version > session.serverVersion) {
+          if (session.inFlightPut) {
+            // Let the in-flight PUT resolve (it will either succeed with its own version or return 409).
+            if (this.activeKey === session.key) {
+              this.deps.onLoadState(session.key, { loading: false, error: false });
+            }
+            return;
+          }
+          if (session.debounceTimer !== null) {
+            globalThis.clearTimeout(session.debounceTimer);
+            session.debounceTimer = null;
+          }
+          session.serverVersion = doc.version;
+          session.draft = cloneDrawings(doc.drawings);
+          session.dirty = false;
+          session.draftSeq = 0;
+          session.deletedIds.clear();
+          session.pendingFlush = false;
+          if (this.activeKey === session.key) {
+            this.deps.onItems(session.key, session.draft);
+            this.deps.onLoadState(session.key, { loading: false, error: false });
+            this.deps.onToast(
+              "Bản vẽ đã thay đổi ở nơi khác",
+              "Đã tải lại phiên bản mới nhất; thay đổi cục bộ chưa được lưu.",
+              "warn",
+            );
+          }
+          return;
+        }
+
         session.loaded = true;
         session.serverVersion = doc.version;
 
