@@ -34,3 +34,22 @@ export function formatReplayPickTag(barTimeMs: number): string {
   if (!Number.isFinite(barTimeMs)) return "";
   return `Bắt đầu: ${new Date(barTimeMs).toISOString().slice(5, 16).replace("T", " ")}`;
 }
+
+export interface StepReplayDecision {
+  advance: boolean;
+  stopTimer: boolean;
+  notifyEnded: boolean;
+}
+
+/** Chỉ cho phép tăng visibleCount khi engine thực sự bước tới một nến mới. */
+export function stepReplayAction(
+  engineResult: "stepped" | "ended" | "inactive" | undefined,
+): StepReplayDecision {
+  if (engineResult === "stepped") {
+    return { advance: true, stopTimer: false, notifyEnded: false };
+  }
+  if (engineResult === "ended") {
+    return { advance: false, stopTimer: true, notifyEnded: true };
+  }
+  return { advance: false, stopTimer: true, notifyEnded: false };
+}

@@ -57,6 +57,7 @@ import {
   intervalMs,
   MIN_REPLAY_BARS,
   replaySlice,
+  stepReplayAction,
   type ReplaySpeed,
 } from "./replay-model";
 import { ScriptEditor } from "./ScriptEditor";
@@ -410,6 +411,7 @@ export function WorkspacePage({
   const [replay, setReplay] = useState<{
     seriesKey: string;
     savedBars: InstrumentBar[];
+    savedSource: string | null;
     startIndex: number;
     visibleCount: number;
     playing: boolean;
@@ -1114,8 +1116,9 @@ export function WorkspacePage({
 
   const sym = activeInstrument?.symbol ?? "—";
   const priceDigits = activeInstrument?.price_decimals ?? 2;
-  const sourceText = formatSourceText(seriesSource);
   const isReplayActive = replay !== null && replay.seriesKey === selectionKey;
+  const displaySource = isReplayActive ? replay.savedSource : seriesSource;
+  const sourceText = formatSourceText(displaySource);
   const displayBars = useMemo(
     () => (isReplayActive ? replaySlice(replay.savedBars, replay.visibleCount) : bars),
     [isReplayActive, replay, bars],
@@ -1140,14 +1143,25 @@ export function WorkspacePage({
     engineRef.current?.cancelPick();
   }, [selectionKey, clearReplayTimer]);
 
+  // Hủy chọn điểm replay nếu nguồn dữ liệu trực tiếp bị rỗng trước khi người dùng chọn điểm.
+  useEffect(() => {
+    if (replayPicking && bars.length < MIN_REPLAY_BARS) {
+      setReplayPicking(false);
+      engineRef.current?.cancelPick();
+    }
+  }, [replayPicking, bars.length]);
+
   const stepReplayTick = useCallback(() => {
-    const res = engineRef.current?.step();
-    if (res === "ended") {
+    const decision = stepReplayAction(engineRef.current?.step());
+    if (decision.stopTimer) {
       clearReplayTimer();
       setReplay((prev) => (prev ? { ...prev, playing: false } : null));
-      onToast("Đã tới nến mới nhất", "Thoát replay để xem giá trực tiếp.");
+      if (decision.notifyEnded) {
+        onToast("Đã tới nến mới nhất", "Thoát replay để xem giá trực tiếp.");
+      }
       return;
     }
+    if (!decision.advance) return;
     setReplay((prev) => {
       if (!prev) return null;
       if (prev.visibleCount >= prev.savedBars.length) {
@@ -1216,6 +1230,7 @@ export function WorkspacePage({
       setReplay({
         seriesKey: selectionKey,
         savedBars: bars,
+        savedSource: seriesSource,
         startIndex: clamped,
         visibleCount: clamped + 1,
         playing: false,
@@ -1226,7 +1241,7 @@ export function WorkspacePage({
         "Bấm Phát hoặc Bước tới để xem từng nến. Giá trực tiếp tạm dừng trên biểu đồ.",
       );
     },
-    [selectionKey, bars, clearReplayTimer, onToast],
+    [selectionKey, bars, seriesSource, clearReplayTimer, onToast],
   );
 
   const chartAlertLevels = useMemo(() => {
@@ -1330,13 +1345,13 @@ export function WorkspacePage({
   );
 
   let chartArea: React.ReactNode;
-  if (candlesLoading && bars.length === 0) {
+  if (!isReplayActive && candlesLoading && displayBars.length === 0) {
     chartArea = (
       <div className="chart-wrap" aria-busy="true">
         <div className="sk" style={{ position: "absolute", inset: "16px 80px 16px 16px" }} />
       </div>
     );
-  } else if (candlesError && bars.length === 0) {
+  } else if (!isReplayActive && candlesError && displayBars.length === 0) {
     chartArea = (
       <div className="chart-wrap" style={{ cursor: "default" }}>
         <div className="state error" role="alert" style={{ height: "100%" }}>
@@ -1357,7 +1372,7 @@ export function WorkspacePage({
         </div>
       </div>
     );
-  } else if (bars.length === 0) {
+  } else if (displayBars.length === 0) {
     chartArea = (
       <div className="chart-wrap" style={{ cursor: "default" }}>
         <div className="state" style={{ height: "100%" }}>
@@ -1384,7 +1399,7 @@ export function WorkspacePage({
   } else {
     chartArea = (
       <div style={{ position: "relative", flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
-        {candlesError ? (
+        {!isReplayActive && candlesError ? (
           <div
             role="alert"
             style={{

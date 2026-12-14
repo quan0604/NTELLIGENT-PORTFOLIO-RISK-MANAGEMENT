@@ -12,6 +12,7 @@ import {
   intervalMs,
   REPLAY_SPEEDS,
   replaySlice,
+  stepReplayAction,
 } from "./replay-model";
 
 function makeBars(count: number, startSec = 1_765_500_000): Bar[] {
@@ -170,6 +171,16 @@ describe("replay-model", () => {
     expect(engine.startReplay(10)).toBe(false);
     expect(engine.isReplaying()).toBe(false);
     expect(engine.getBars()).toHaveLength(50);
+
+    // step() when replay is inactive returns "inactive" and does not alter bars
+    expect(engine.step()).toBe("inactive");
+    expect(engine.getBars()).toHaveLength(50);
+
+    // stepReplayAction only advances visibleCount on "stepped", stopping timer otherwise
+    expect(stepReplayAction("stepped")).toEqual({ advance: true, stopTimer: false, notifyEnded: false });
+    expect(stepReplayAction("ended")).toEqual({ advance: false, stopTimer: true, notifyEnded: true });
+    expect(stepReplayAction("inactive")).toEqual({ advance: false, stopTimer: true, notifyEnded: false });
+    expect(stepReplayAction(undefined)).toEqual({ advance: false, stopTimer: true, notifyEnded: false });
 
     engine.destroy();
   });
