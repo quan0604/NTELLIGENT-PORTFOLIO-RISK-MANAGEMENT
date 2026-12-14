@@ -550,7 +550,7 @@ test.describe("Task 40: Bàn biểu đồ trực tiếp", () => {
         await route.fulfill({ json: { instrument_id: 5, interval: "5m", source: "simulated", bars: makeBars(3010, 40, "simulated") } });
       } else if (pathname === "/api/v1/price-alerts") {
         await route.fulfill({
-          json: { items: [{ id: "a1", instrument_id: 5, symbol: "XAUUSD", target_price: "3500", direction: "cross_up", source: "simulated", status: "active", created_at: "2026-12-12T00:00:00Z", triggered_at: null }] },
+          json: { items: [{ id: 1, instrument_id: 5, symbol: "XAUUSD", target_price: "3500", direction: "cross_up", source: "simulated", status: "active", created_at: "2026-12-12T00:00:00Z", triggered_at: null }] },
         });
       } else if (pathname === "/api/v1/economic-events") {
         if (failEvents) {
@@ -564,7 +564,11 @@ test.describe("Task 40: Bàn biểu đồ trực tiếp", () => {
     });
 
     await page.goto("/#/bieu-do?s=XAUUSD&i=5m");
-    await expect(page.getByText(/cắt lên/)).toBeVisible();
+    await expect(
+      page.locator(".al-row").filter({
+        hasText: /XAUUSD.*cắt lên.*3\.500/,
+      }),
+    ).toBeVisible();
     await expect(page.getByText(/Không tải được lịch kinh tế/)).toBeVisible();
     await expect(page.getByText("Không có sự kiện kinh tế hôm nay.")).toHaveCount(0);
 
