@@ -2530,6 +2530,151 @@ paths:
           $ref: '#/components/responses/CsrfFailed'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/v1/instruments/{instrument_id}/technicals:
+    get:
+      tags:
+      - instruments
+      operationId: getInstrumentTechnicals
+      summary: Tóm tắt chỉ báo kỹ thuật theo mã
+      x-status: implemented
+      x-task: V3
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: instrument_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{0,17}$
+      - name: interval
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - hour
+          - 4hour
+          - day
+          - week
+          - month
+          default: day
+      responses:
+        '200':
+          description: Bảng 14 chỉ báo kỹ thuật và bộ đếm tín hiệu.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstrumentTechnicals'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/v1/instruments/{instrument_id}/seasonality:
+    get:
+      tags:
+      - instruments
+      operationId: getInstrumentSeasonality
+      summary: Mùa vụ theo tháng của một mã
+      x-status: implemented
+      x-task: V3
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: instrument_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{0,17}$
+      - name: years
+        in: query
+        required: false
+        schema:
+          type: integer
+          enum: [2, 3, 5]
+          default: 5
+      responses:
+        '200':
+          description: Dữ liệu mùa vụ theo năm và 12 tháng.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Seasonality'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/v1/instruments/{instrument_id}/news:
+    get:
+      tags:
+      - instruments
+      operationId: getInstrumentNews
+      summary: Tin tức liên quan đến một mã
+      x-status: implemented
+      x-task: V3
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: instrument_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{0,17}$
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      responses:
+        '200':
+          description: Danh sách tin đã làm sạch mới nhất trước.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetNews'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/v1/instruments/{instrument_id}/stats:
+    get:
+      tags:
+      - instruments
+      operationId: getInstrumentStats
+      summary: Thống kê biên độ ngày, 52 tuần, khối lượng và hiệu suất theo kỳ
+      x-status: implemented
+      x-task: V3
+      security:
+      - cookieAuth: []
+      parameters:
+      - name: instrument_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{0,17}$
+      responses:
+        '200':
+          description: Thống kê giá và hiệu suất của mã.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstrumentStats'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/v1/instruments/{instrument_id}/drawings:
     get:
       tags: [drawings]
@@ -6300,6 +6445,81 @@ components:
         volume:
           type: [integer, 'null']
           minimum: 0
+    InstrumentTechnicals:
+      type: object
+      required:
+      - asset_id
+      - interval
+      - as_of
+      - indicators
+      - oscillators
+      - moving_averages
+      - overall
+      - up_volume_share
+      - is_simulated
+      properties:
+        asset_id:
+          type: string
+          pattern: ^[1-9][0-9]{0,17}$
+        interval:
+          type: string
+          enum:
+          - hour
+          - 4hour
+          - day
+          - week
+          - month
+        as_of:
+          type: [string, 'null']
+          format: date
+        indicators:
+          type: array
+          items:
+            $ref: '#/components/schemas/Indicator'
+        oscillators:
+          $ref: '#/components/schemas/Gauge'
+        moving_averages:
+          $ref: '#/components/schemas/Gauge'
+        overall:
+          $ref: '#/components/schemas/Gauge'
+        up_volume_share:
+          type: [string, 'null']
+        is_simulated:
+          type: boolean
+    InstrumentStats:
+      type: object
+      required:
+      - instrument_id
+      - symbol
+      - day_low
+      - day_high
+      - low_52w
+      - high_52w
+      - volume
+      - performance
+      - is_simulated
+      properties:
+        instrument_id:
+          type: integer
+          minimum: 1
+        symbol:
+          type: string
+        day_low:
+          type: [string, 'null']
+        day_high:
+          type: [string, 'null']
+        low_52w:
+          type: [string, 'null']
+        high_52w:
+          type: [string, 'null']
+        volume:
+          type: [string, 'null']
+        performance:
+          type: object
+          additionalProperties:
+            type: [string, 'null']
+        is_simulated:
+          type: boolean
     Technicals:
       type: object
       required:

@@ -673,6 +673,27 @@ def seed_instruments_command() -> int:
     return 0
 
 
+def seed_instrument_news_command() -> int:
+    """Seed tin tức mô phỏng theo từng nhóm mã cho bàn biểu đồ (idempotent). Mã thoát: 0 ok, 2 cấu hình, 3 lỗi ghi."""
+    from app.services import instrument_analysis
+
+    try:
+        url = get_settings().require_database_url()
+    except ConfigurationError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+
+    try:
+        with session_factory_for(url)() as db:
+            stats = instrument_analysis.seed_instrument_news(db, now=get_now())
+            db.commit()
+    except SQLAlchemyError:
+        print("Không ghi được cơ sở dữ liệu. Kiểm tra DATABASE_URL và trạng thái PostgreSQL.", file=sys.stderr)
+        return 3
+    print(f"news_inserted={stats['inserted']} groups={stats['groups']}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="Lệnh quản trị ứng dụng.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -723,9 +744,15 @@ def main(argv: list[str] | None = None) -> int:
         "seed-instruments",
         help="Seed nến mô phỏng đã đóng cho 16 mã của bàn biểu đồ (mô phỏng, idempotent, không ghi đè nến cũ).",
     )
+    commands.add_parser(
+        "seed-instrument-news",
+        help="Seed tin tức mô phỏng theo từng nhóm mã cho bàn biểu đồ (idempotent theo content_sha256).",
+    )
     args = parser.parse_args(argv)
     if args.command == "seed-instruments":
         return seed_instruments_command()
+    if args.command == "seed-instrument-news":
+        return seed_instrument_news_command()
     if args.command == "seed-economic-events":
         return seed_events()
     if args.command == "create-admin":

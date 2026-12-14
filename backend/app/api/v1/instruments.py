@@ -5,14 +5,25 @@ Thứ tự: phiên (401), CSRF với thao tác ghi (403), mã (404), rồi tham 
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.api.deps import CsrfAuth, CurrentAuth
+from app.core.clock import get_now
+from app.core.errors import ApiError
 from app.db.session import get_db
-from app.schemas.instruments import CandleSeriesOut, InstrumentListOut, InstrumentOut
+from app.schemas.instruments import (
+    CandleSeriesOut,
+    InstrumentListOut,
+    InstrumentOut,
+    InstrumentStatsOut,
+    InstrumentTechnicalsOut,
+)
+from app.schemas.market import AssetNewsOut, SeasonalityOut
+from app.services import instrument_analysis as analysis_service
 from app.services import instruments as service
 
 router = APIRouter(tags=["instruments"])
@@ -20,6 +31,7 @@ router = APIRouter(tags=["instruments"])
 DbSession = Annotated[Session, Depends(get_db)]
 Kind = Literal["forex", "crypto", "commodity", "index", "stock", "etf"]
 Interval = Literal["1m", "5m", "15m", "1h", "4h", "1d"]
+TechnicalsInterval = Literal["hour", "4hour", "day", "week", "month"]
 
 
 @router.get("/instruments", response_model=InstrumentListOut, operation_id="listInstruments")
@@ -61,3 +73,65 @@ def clear_instrument_flag(instrument_id: str, auth: CsrfAuth, db: DbSession) -> 
     instrument = service.get_instrument(db, instrument_id)
     service.clear_flag(db, user_id=auth.user.id, instrument=instrument)
     return Response(status_code=204)
+
+
+@router.get(
+    "/instruments/{instrument_id}/technicals",
+    response_model=InstrumentTechnicalsOut,
+    operation_id="getInstrumentTechnicals",
+)
+def get_instrument_technicals(
+    instrument_id: str,
+    auth: CurrentAuth,
+    db: DbSession,
+    interval: TechnicalsInterval = "day",
+) -> InstrumentTechnicalsOut:
+    instrument = service.get_instrument(db, instrument_id)
+    return analysis_service.technicals(db, instrument, interval=interval)
+
+
+@router.get(
+    "/instruments/{instrument_id}/seasonality",
+    response_model=SeasonalityOut,
+    operation_id="getInstrumentSeasonality",
+)
+def get_instrument_seasonality(
+    instrument_id: str,
+    auth: CurrentAuth,
+    db: DbSession,
+    years: Annotated[int, Query(ge=2, le=5)] = 5,
+) -> SeasonalityOut:
+    instrument = service.get_instrument(db, instrument_id)
+    if years not in (2, 3, 5):
+        raise ApiError(422, "validation_error", "Số năm chỉ hỗ trợ 2, 3 hoặc 5.")
+    return analysis_service.seasonality_view(db, instrument, years=years)
+
+
+@router.get(
+    "/instruments/{instrument_id}/news",
+    response_model=AssetNewsOut,
+    operation_id="getInstrumentNews",
+)
+def get_instrument_news(
+    instrument_id: str,
+    auth: CurrentAuth,
+    db: DbSession,
+    now: Annotated[datetime, Depends(get_now)],
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> AssetNewsOut:
+    instrument = service.get_instrument(db, instrument_id)
+    return analysis_service.news(db, instrument, now=now, limit=limit)
+
+
+@router.get(
+    "/instruments/{instrument_id}/stats",
+    response_model=InstrumentStatsOut,
+    operation_id="getInstrumentStats",
+)
+def get_instrument_stats(
+    instrument_id: str,
+    auth: CurrentAuth,
+    db: DbSession,
+) -> InstrumentStatsOut:
+    instrument = service.get_instrument(db, instrument_id)
+    return analysis_service.stats(db, instrument)

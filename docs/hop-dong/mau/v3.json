@@ -623,6 +623,98 @@
       "tham_so": {
         "script_id": "550e8400-e29b-41d4-a716-446655440001"
       }
+    },
+    {
+      "name": "getInstrumentTechnicals · thành công",
+      "operationId": "getInstrumentTechnicals",
+      "status": 200,
+      "tham_so": { "instrument_id": "5", "interval": "day" },
+      "response": {
+        "asset_id": "5",
+        "interval": "day",
+        "as_of": "2026-12-12",
+        "indicators": [
+          { "key": "rsi14", "label": "RSI (14)", "group": "oscillator", "value": "55.20", "vote": "neutral" }
+        ],
+        "oscillators": { "up": 1, "neutral": 2, "down": 1, "label": "Trung tính" },
+        "moving_averages": { "up": 6, "neutral": 0, "down": 4, "label": "Nghiêng tăng" },
+        "overall": { "up": 7, "neutral": 2, "down": 5, "label": "Trung tính" },
+        "up_volume_share": "54.3",
+        "is_simulated": true
+      }
+    },
+    {
+      "name": "getInstrumentSeasonality · thành công",
+      "operationId": "getInstrumentSeasonality",
+      "status": 200,
+      "tham_so": { "instrument_id": "5", "years": 2 },
+      "response": {
+        "asset_id": "5",
+        "years": [
+          {
+            "year": 2026,
+            "points": [{ "date": "2026-01-02", "percent": "0.00" }],
+            "monthly": ["1.20", null, null, null, null, null, null, null, null, null, null, null]
+          }
+        ],
+        "positive": [
+          { "month": 1, "positive": 1, "total": 1 },
+          { "month": 2, "positive": 1, "total": 1 },
+          { "month": 3, "positive": 0, "total": 1 },
+          { "month": 4, "positive": 1, "total": 1 },
+          { "month": 5, "positive": 1, "total": 1 },
+          { "month": 6, "positive": 0, "total": 1 },
+          { "month": 7, "positive": 1, "total": 1 },
+          { "month": 8, "positive": 1, "total": 1 },
+          { "month": 9, "positive": 0, "total": 1 },
+          { "month": 10, "positive": 1, "total": 1 },
+          { "month": 11, "positive": 1, "total": 1 },
+          { "month": 12, "positive": 1, "total": 1 }
+        ],
+        "is_simulated": true
+      }
+    },
+    {
+      "name": "getInstrumentNews · thành công",
+      "operationId": "getInstrumentNews",
+      "status": 200,
+      "tham_so": { "instrument_id": "5" },
+      "response": {
+        "items": [
+          {
+            "id": "1",
+            "title": "Kim loại quý giữ nhịp ổn định khi lợi suất trái phiếu đi ngang",
+            "source": "IPRM Wire (Mô phỏng)",
+            "published_at": "2026-12-14T09:00:00Z",
+            "excerpt": "Giá vàng giao ngay dao động trong biên độ hẹp.",
+            "is_simulated": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "getInstrumentStats · thành công",
+      "operationId": "getInstrumentStats",
+      "status": 200,
+      "tham_so": { "instrument_id": "5" },
+      "response": {
+        "instrument_id": 5,
+        "symbol": "XAUUSD",
+        "day_low": "2996.00",
+        "day_high": "3006.00",
+        "low_52w": "2610.00",
+        "high_52w": "3040.00",
+        "volume": "1200",
+        "performance": {
+          "1w": "0.85",
+          "1m": "2.40",
+          "3m": "5.10",
+          "6m": "9.80",
+          "ytd": "14.20",
+          "1y": "18.50"
+        },
+        "is_simulated": true
+      }
     }
   ]
 }

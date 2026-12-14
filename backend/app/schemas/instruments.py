@@ -5,7 +5,11 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict
+
+from app.schemas.market import TechnicalsOut
 
 
 class InstrumentOut(BaseModel):
@@ -53,3 +57,21 @@ class CandleSeriesOut(BaseModel):
     interval: str
     source: str | None  # None khi mã chưa có nến nào
     bars: list[CandleOut]
+
+
+class InstrumentTechnicalsOut(TechnicalsOut):
+    interval: Literal["hour", "4hour", "day", "week", "month"]  # type: ignore[assignment]
+
+
+class InstrumentStatsOut(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    instrument_id: int
+    symbol: str
+    day_low: str | None
+    day_high: str | None
+    low_52w: str | None
+    high_52w: str | None
+    volume: str | None
+    performance: dict[str, str | None]
+    is_simulated: bool
