@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, messageWithRequestId } from "../../api/client";
+import { getInstrumentDrawings, putInstrumentDrawings } from "../../api/drawings";
 import { getEconomicEvents, type EconomicEvent } from "../../api/market";
 import {
   createScript,
@@ -48,6 +49,10 @@ import {
 import { ChartCanvas } from "./ChartCanvas";
 import { ContextMenu } from "./ContextMenu";
 import { Dock, type DockTab } from "./Dock";
+import { Toolbar } from "./drawing/Toolbar";
+import { ToolFlyout } from "./drawing/ToolFlyout";
+import type { ToolGroup } from "./drawing/tools";
+import type { Drawing, ToolId } from "./drawing/types";
 import type { ChartEngine } from "./engine/ChartEngine";
 import type { ChartType } from "./engine/draw";
 import { IndicatorMenu } from "./IndicatorMenu";
@@ -419,6 +424,26 @@ export function WorkspacePage({
   } | null>(null);
   const replayTimerRef = useRef<number | null>(null);
   const stepReplayTickRef = useRef<() => void>(() => {});
+  const [drawingsState, setDrawingsState] = useState<{
+    key: string | null;
+    items: Drawing[];
+  }>({ key: null, items: [] });
+  const [drawingTool, setDrawingTool] = useState<ToolId | null>(null);
+  const [drawingUiState, setDrawingUiState] = useState<{
+    selectedLocked: boolean;
+    allHidden: boolean;
+  }>({ selectedLocked: false, allHidden: false });
+  const [toolFlyout, setToolFlyout] = useState<{
+    openGroup: ToolGroup["id"] | null;
+    anchorRect: { left: number; right: number; top: number } | null;
+  }>({ openGroup: null, anchorRect: null });
+  const drawingsDocRef = useRef<{ version: number; items: Drawing[] }>({ version: 0, items: [] });
+  const drawingsSaveTimerRef = useRef<number | null>(null);
+  const drawingsLoadCtrlRef = useRef<AbortController | null>(null);
+  const drawingsSaveCtrlRef = useRef<AbortController | null>(null);
+  const drawingsOpGenRef = useRef(0);
+  const activeInstrumentIdRef = useRef<number | null>(activeInstrument?.id ?? null);
+  activeInstrumentIdRef.current = activeInstrument?.id ?? null;
   const [savedScriptsState, setSavedScriptsState] = useState<SideSectionState<UserScript>>({
     userId,
     loading: Boolean(userId),
@@ -535,6 +560,13 @@ export function WorkspacePage({
         window.clearInterval(replayTimerRef.current);
         replayTimerRef.current = null;
       }
+      if (drawingsSaveTimerRef.current !== null) {
+        window.clearTimeout(drawingsSaveTimerRef.current);
+        drawingsSaveTimerRef.current = null;
+      }
+      drawingsLoadCtrlRef.current?.abort();
+      drawingsSaveCtrlRef.current?.abort();
+      drawingsOpGenRef.current += 1;
       syncGateRef.current.invalidate();
       triggerTrackerRef.current.reset();
       quoteTrackerRef.current.clear();
@@ -1114,6 +1146,11 @@ export function WorkspacePage({
     [userId, csrfToken, onToast, bumpEditorSession, syncScriptMutationUi],
   );
 
+  const handleCloseCtxMenu = useCallback(() => {
+    setCtxMenu((prev) => ({ ...prev, open: false }));
+    document.getElementById("cv")?.focus();
+  }, []);
+
   const sym = activeInstrument?.symbol ?? "—";
   const priceDigits = activeInstrument?.price_decimals ?? 2;
   const isReplayActive = replay !== null && replay.seriesKey === selectionKey;
@@ -1294,6 +1331,142 @@ export function WorkspacePage({
     [activeInstrument, displayBars, seriesSource, liveQuotes, priceDigits, onToast],
   );
 
+  const drawingsKey = activeInstrument ? `${userId ?? "anon"}::${activeInstrument.id}` : null;
+
+  // Nạp nét vẽ theo từng tài khoản và từng mã; hủy timer và request cũ khi đổi phiên.
+  useEffect(() => {
+    if (drawingsSaveTimerRef.current !== null) {
+      window.clearTimeout(drawingsSaveTimerRef.current);
+      drawingsSaveTimerRef.current = null;
+    }
+    drawingsLoadCtrlRef.current?.abort();
+    drawingsSaveCtrlRef.current?.abort();
+    const gen = ++drawingsOpGenRef.current;
+    drawingsDocRef.current = { version: 0, items: [] };
+    setDrawingsState({ key: drawingsKey, items: [] });
+    setDrawingTool(null);
+    setToolFlyout({ openGroup: null, anchorRect: null });
+
+    if (!userId || !activeInstrument) return;
+    const expectedUserId = userId;
+    const expectedInstrumentId = activeInstrument.id;
+    const ctrl = new AbortController();
+    drawingsLoadCtrlRef.current = ctrl;
+
+    getInstrumentDrawings(expectedInstrumentId, ctrl.signal)
+      .then((doc) => {
+        if (
+          !mountedRef.current
+          || ctrl.signal.aborted
+          || drawingsOpGenRef.current !== gen
+          || userIdRef.current !== expectedUserId
+          || activeInstrumentIdRef.current !== expectedInstrumentId
+        ) {
+          return;
+        }
+        drawingsDocRef.current = { version: doc.version, items: doc.drawings };
+        setDrawingsState({ key: drawingsKey, items: doc.drawings });
+      })
+      .catch(() => {
+        /* Giữ trống nếu chưa tải được bản vẽ; không chặn hiển thị biểu đồ */
+      });
+
+    return () => {
+      ctrl.abort();
+      if (drawingsLoadCtrlRef.current === ctrl) {
+        drawingsLoadCtrlRef.current = null;
+      }
+    };
+  }, [userId, activeInstrument?.id, drawingsKey]);
+
+  const scheduleDrawingsSave = useCallback(
+    (nextDrawings: Drawing[]) => {
+      drawingsDocRef.current = { ...drawingsDocRef.current, items: nextDrawings };
+      setDrawingsState({ key: drawingsKey, items: nextDrawings });
+
+      if (drawingsSaveTimerRef.current !== null) {
+        window.clearTimeout(drawingsSaveTimerRef.current);
+        drawingsSaveTimerRef.current = null;
+      }
+      if (!userId || !csrfToken || !activeInstrument) return;
+
+      const expectedGen = drawingsOpGenRef.current;
+      const expectedUserId = userId;
+      const expectedInstrumentId = activeInstrument.id;
+      const expectedKey = drawingsKey;
+
+      drawingsSaveTimerRef.current = window.setTimeout(() => {
+        drawingsSaveTimerRef.current = null;
+        if (
+          !mountedRef.current
+          || drawingsOpGenRef.current !== expectedGen
+          || userIdRef.current !== expectedUserId
+          || activeInstrumentIdRef.current !== expectedInstrumentId
+        ) {
+          return;
+        }
+        drawingsSaveCtrlRef.current?.abort();
+        const ctrl = new AbortController();
+        drawingsSaveCtrlRef.current = ctrl;
+
+        putInstrumentDrawings(
+          expectedInstrumentId,
+          { base_version: drawingsDocRef.current.version, drawings: nextDrawings },
+          csrfToken,
+          ctrl.signal,
+        )
+          .then((saved) => {
+            if (
+              !mountedRef.current
+              || ctrl.signal.aborted
+              || drawingsOpGenRef.current !== expectedGen
+              || userIdRef.current !== expectedUserId
+              || activeInstrumentIdRef.current !== expectedInstrumentId
+            ) {
+              return;
+            }
+            drawingsDocRef.current = { version: saved.version, items: saved.drawings };
+          })
+          .catch((err) => {
+            if (
+              !mountedRef.current
+              || ctrl.signal.aborted
+              || drawingsOpGenRef.current !== expectedGen
+              || userIdRef.current !== expectedUserId
+              || activeInstrumentIdRef.current !== expectedInstrumentId
+            ) {
+              return;
+            }
+            if (err instanceof ApiError && err.code === "drawings_conflict") {
+              onToast(
+                "Bản vẽ đã thay đổi ở nơi khác",
+                "Đang tải lại phiên bản nét vẽ mới nhất.",
+                "warn",
+              );
+              const reloadCtrl = new AbortController();
+              drawingsLoadCtrlRef.current = reloadCtrl;
+              getInstrumentDrawings(expectedInstrumentId, reloadCtrl.signal)
+                .then((latest) => {
+                  if (
+                    !mountedRef.current
+                    || reloadCtrl.signal.aborted
+                    || drawingsOpGenRef.current !== expectedGen
+                  ) {
+                    return;
+                  }
+                  drawingsDocRef.current = { version: latest.version, items: latest.drawings };
+                  setDrawingsState({ key: expectedKey, items: latest.drawings });
+                })
+                .catch(() => {});
+              return;
+            }
+            onToast("Không lưu được nét vẽ", messageWithRequestId(err, "Vui lòng thử lại."), "warn");
+          });
+      }, 800);
+    },
+    [userId, csrfToken, activeInstrument, drawingsKey, onToast],
+  );
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && replayPicking) {
@@ -1302,10 +1475,45 @@ export function WorkspacePage({
         engineRef.current?.cancelPick();
         return;
       }
-      if (event.altKey && event.key.toLowerCase() === "a") {
+      const target = event.target as HTMLElement | null;
+      const isEditingInput = Boolean(
+        target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable),
+      );
+      if (isEditingInput) return;
+
+      if (event.key === "Escape" && engineRef.current?.handleDrawingEscape()) {
         event.preventDefault();
-        const cursorPrice = engineRef.current?.getCursorPrice() ?? null;
-        openAlertDrawerFromChart(cursorPrice);
+        return;
+      }
+      if ((event.key === "Delete" || event.key === "Backspace") && engineRef.current?.deleteSelectedDrawing()) {
+        event.preventDefault();
+        return;
+      }
+      if (event.altKey) {
+        const k = event.key.toLowerCase();
+        if (k === "a") {
+          event.preventDefault();
+          const cursorPrice = engineRef.current?.getCursorPrice() ?? null;
+          openAlertDrawerFromChart(cursorPrice);
+          return;
+        }
+        if (k === "t") {
+          event.preventDefault();
+          setToolFlyout({ openGroup: null, anchorRect: null });
+          setDrawingTool("trend");
+          return;
+        }
+        if (k === "h") {
+          event.preventDefault();
+          setToolFlyout({ openGroup: null, anchorRect: null });
+          setDrawingTool("horizontal");
+          return;
+        }
+        if (k === "v") {
+          event.preventDefault();
+          setToolFlyout({ openGroup: null, anchorRect: null });
+          setDrawingTool("vertical");
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -1442,6 +1650,16 @@ export function WorkspacePage({
           replayPicking={replayPicking}
           replayActive={isReplayActive}
           onPickReplay={handlePickReplay}
+          drawings={drawingsState.key === drawingsKey ? drawingsState.items : []}
+          drawingTool={drawingTool}
+          onDrawingsChange={scheduleDrawingsSave}
+          onDrawingStateChange={(next) => {
+            setDrawingTool(next.tool);
+            setDrawingUiState({
+              selectedLocked: next.selectedLocked,
+              allHidden: next.allHidden,
+            });
+          }}
           replayBar={
             isReplayActive && replay
               ? {
@@ -1480,64 +1698,34 @@ export function WorkspacePage({
 
   return (
     <div ref={rootRef} className="ws">
-      <div className="ws-tools" role="toolbar" aria-label="Công cụ vẽ" aria-orientation="vertical">
-        <button type="button" className="tool" aria-pressed="true" aria-label="Con trỏ">
-          <Icon name="cursor" />
-        </button>
-        {(
-          [
-            ["Đường", "line"],
-            ["Fibonacci và Gann", "fib"],
-            ["Hình học", "shape"],
-          ] as const
-        ).map(([label, icon]) => (
-          <button
-            key={label}
-            type="button"
-            className="tool"
-            aria-haspopup="menu"
-            aria-label={label}
-            aria-pressed="false"
-            onClick={() => notifyPlanned("Công cụ vẽ sẽ hoàn thiện ở Task 45–46.")}
-          >
-            <Icon name={icon} />
-            <span className="corner" />
-          </button>
-        ))}
-        <div className="rail-sep" style={{ width: 22 }} />
-        <button
-          type="button"
-          className="tool"
-          aria-label="Lớp price action tự phát hiện"
-          onClick={() => notifyPlanned("Lớp price action sẽ hoàn thiện ở Task 46.")}
-        >
-          <Icon name="pa" />
-        </button>
-        <button
-          type="button"
-          className="tool"
-          aria-label="Xóa nét vẽ đang chọn"
-          onClick={() => notifyPlanned("Công cụ vẽ sẽ hoàn thiện ở Task 45–46.")}
-        >
-          <Icon name="eraser" />
-        </button>
-        <button
-          type="button"
-          className="tool"
-          aria-label="Khóa nét vẽ"
-          onClick={() => notifyPlanned("Công cụ vẽ sẽ hoàn thiện ở Task 45–46.")}
-        >
-          <Icon name="lock" />
-        </button>
-        <button
-          type="button"
-          className="tool"
-          aria-label="Ẩn tất cả nét vẽ"
-          onClick={() => notifyPlanned("Công cụ vẽ sẽ hoàn thiện ở Task 45–46.")}
-        >
-          <Icon name="eye" />
-        </button>
-      </div>
+      <Toolbar
+        activeTool={drawingTool}
+        openGroup={toolFlyout.openGroup}
+        selectedLocked={drawingUiState.selectedLocked}
+        allHidden={drawingUiState.allHidden}
+        onSelectCursor={() => {
+          setToolFlyout({ openGroup: null, anchorRect: null });
+          setDrawingTool(null);
+        }}
+        onToggleGroup={(groupId, rect) => {
+          setIndMenu({ open: false, anchorRect: null });
+          setToolFlyout((prev) =>
+            prev.openGroup === groupId
+              ? { openGroup: null, anchorRect: null }
+              : { openGroup: groupId, anchorRect: rect },
+          );
+        }}
+        onDeleteSelected={() => {
+          engineRef.current?.deleteSelectedDrawing();
+        }}
+        onToggleLockSelected={() => {
+          engineRef.current?.toggleLockSelectedDrawing();
+        }}
+        onToggleHiddenAll={() => {
+          engineRef.current?.toggleHiddenAllDrawings();
+        }}
+        onPlannedPriceAction={() => notifyPlanned("Lớp price action sẽ hoàn thiện ở task sau.")}
+      />
 
       <div className="ws-center">
         <div className="ws-bar">
@@ -1596,6 +1784,7 @@ export function WorkspacePage({
             aria-haspopup="menu"
             aria-expanded={indMenu.open}
             onClick={() => {
+              setToolFlyout({ openGroup: null, anchorRect: null });
               setIndMenu((prev) => {
                 if (prev.open) return { open: false, anchorRect: null };
                 const rect = indButtonRef.current?.getBoundingClientRect();
@@ -1772,14 +1961,37 @@ export function WorkspacePage({
         symbol={sym}
         price={ctxMenu.price}
         priceDigits={priceDigits}
-        onClose={() => {
-          setCtxMenu((prev) => ({ ...prev, open: false }));
-          document.getElementById("cv")?.focus();
-        }}
+        onClose={handleCloseCtxMenu}
         onAddAlert={(p) => openAlertDrawerFromChart(p)}
         onAskAssistant={() => onToast("Trợ lý AI", `Hỏi trợ lý về ${sym} chưa khả dụng.`)}
-        onDrawHorizontalLine={() => onToast("Công cụ vẽ", "Đường ngang sẽ hoàn thiện ở task công cụ vẽ.")}
+        onDrawHorizontalLine={(p) => {
+          const lastBar = displayBars[displayBars.length - 1];
+          const priceVal = p ?? (lastBar ? Number(lastBar.close) : null);
+          if (!lastBar || priceVal === null || !Number.isFinite(priceVal)) {
+            onToast("Chưa có giá hợp lệ", "Không thể vẽ đường ngang khi chưa có nến.", "warn");
+            return;
+          }
+          const created: Drawing = {
+            id: typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+              ? crypto.randomUUID()
+              : `drw-${Date.now()}`,
+            tool: "horizontal",
+            points: [{ t: lastBar.open_time * 1000, p: priceVal }],
+            style: { color: "#2BC4A4", width: 1.6, dash: false },
+            locked: false,
+            hidden: false,
+          };
+          const currentItems = drawingsState.key === drawingsKey ? drawingsState.items : [];
+          scheduleDrawingsSave([...currentItems, created]);
+        }}
         onResetView={() => engineRef.current?.resetView()}
+      />
+
+      <ToolFlyout
+        openGroup={toolFlyout.openGroup}
+        anchorRect={toolFlyout.anchorRect}
+        onSelectTool={(toolId) => setDrawingTool(toolId)}
+        onClose={() => setToolFlyout({ openGroup: null, anchorRect: null })}
       />
 
       <IndicatorMenu

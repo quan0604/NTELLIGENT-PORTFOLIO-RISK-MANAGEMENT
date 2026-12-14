@@ -1,3 +1,5 @@
+import { DrawingInteraction, timeMsToX, xToTimeMs } from "../drawing/interaction";
+import type { Drawing, Point, ToolId } from "../drawing/types";
 import { computeInds, MAX_SUBPANES, type ActiveIndicator, type ComputedIndicators } from "../indicators";
 import { clampReplayStartIndex } from "../replay-model";
 import type { CompiledProgram } from "../script/compile";
@@ -13,6 +15,7 @@ import {
   PRICE_AXIS_W,
   PRICE_LERP,
   priceRange,
+  priceToY,
   visibleRange,
   xToIndex,
   yToPrice,
@@ -28,6 +31,13 @@ export interface ChartEngineOptions {
   onHover?: (bar: Bar | null) => void;
   onContextMenu?: (x: number, y: number, price: number | null, onAxis: boolean) => void;
   onPickReplay?: (index: number) => void;
+  onDrawingsChange?: (drawings: Drawing[]) => void;
+  onDrawingStateChange?: (state: {
+    tool: ToolId | null;
+    selectedId: string | null;
+    selectedLocked: boolean;
+    allHidden: boolean;
+  }) => void;
 }
 
 function prefersReducedMotion(): boolean {
@@ -64,7 +74,7 @@ export class ChartEngine {
   private computedIndicators: ComputedIndicators = { over: [], bands: [], subs: [] };
   private script: CompiledProgram | null = null;
   private scriptResult: RunResult | null = null;
-  private drawings: unknown[] = [];
+  private readonly drawingInteraction = new DrawingInteraction();
   private saved: Bar[] | null = null;
   private rpIdx: number | null = null;
   private rpTarget: Bar | null = null;
@@ -89,8 +99,49 @@ export class ChartEngine {
     target.addEventListener("pointerleave", this.onPointerLeave as EventListener);
     target.addEventListener("contextmenu", this.onContextMenu as EventListener);
     this.cv.addEventListener("keydown", this.onKeyDown as EventListener);
+    this.drawingInteraction.setOnChange((nextDrawings) => {
+      this.opts.onDrawingsChange?.(nextDrawings);
+      this.emitDrawingState();
+    });
 
     this.size();
+  }
+
+  private emitDrawingState(): void {
+    const selectedId = this.drawingInteraction.getSelectedId();
+    const selected = selectedId
+      ? this.drawingInteraction.getDrawings().find((d) => d.id === selectedId) ?? null
+      : null;
+    this.opts.onDrawingStateChange?.({
+      tool: this.drawingInteraction.getTool(),
+      selectedId,
+      selectedLocked: Boolean(selected?.locked),
+      allHidden: this.drawingInteraction.areAllHidden(),
+    });
+  }
+
+  private drawingConverters(): {
+    vis: ReturnType<typeof visibleRange>;
+    mh: number;
+    toPoint: (cx: number, cy: number) => Point;
+    toCanvas: (pt: Point) => { x: number; y: number };
+  } | null {
+    if (this.data.length === 0 || !this.w || !this.h) return null;
+    const vis = visibleRange(this.data.length, this.w, this.bw, this.off);
+    const { mh } = mainPaneLayout(this.h, this.subCount());
+    const rg = priceRange(this.data, vis.start, vis.end);
+    return {
+      vis,
+      mh,
+      toPoint: (cx, cy) => ({
+        t: xToTimeMs(cx, this.data, vis, this.bw, this.opts.intervalMs),
+        p: yToPrice(Math.max(0, Math.min(mh, cy)), rg, mh),
+      }),
+      toCanvas: (pt) => ({
+        x: timeMsToX(pt.t, this.data, vis, this.bw, this.opts.intervalMs),
+        y: priceToY(pt.p, rg, mh),
+      }),
+    };
   }
 
   setBars(bars: readonly Bar[]): void {
@@ -202,8 +253,52 @@ export class ChartEngine {
     this.draw();
   }
 
-  setDrawings(list: unknown[]): void {
-    this.drawings = list;
+  setDrawings(list: readonly Drawing[]): void {
+    this.drawingInteraction.setDrawings(list);
+    this.emitDrawingState();
+    this.draw();
+  }
+
+  setDrawingTool(tool: ToolId | null): void {
+    this.drawingInteraction.setTool(tool);
+    this.emitDrawingState();
+    this.draw();
+  }
+
+  deleteSelectedDrawing(): boolean {
+    const changed = this.drawingInteraction.deleteSelected();
+    if (changed) {
+      this.emitDrawingState();
+      this.draw();
+    }
+    return changed;
+  }
+
+  toggleLockSelectedDrawing(): boolean {
+    const changed = this.drawingInteraction.toggleLockSelected();
+    if (changed) {
+      this.emitDrawingState();
+      this.draw();
+    }
+    return changed;
+  }
+
+  toggleHiddenAllDrawings(): boolean {
+    const changed = this.drawingInteraction.toggleHiddenAll();
+    if (changed) {
+      this.emitDrawingState();
+      this.draw();
+    }
+    return changed;
+  }
+
+  handleDrawingEscape(): boolean {
+    const handled = this.drawingInteraction.handleEscape();
+    if (handled) {
+      this.emitDrawingState();
+      this.draw();
+    }
+    return handled;
   }
 
   resetView(): void {
@@ -371,6 +466,9 @@ export class ChartEngine {
       scriptResult: this.scriptResult,
       scriptEntryLabel: this.script?.entryLabel ?? null,
       replayPicking: this.picking,
+      drawings: this.drawingInteraction.getDrawings(),
+      pendingDrawing: this.drawingInteraction.getPending(),
+      selectedDrawingId: this.drawingInteraction.getSelectedId(),
     });
     this.opts.onHover?.(hoverBar);
   }
@@ -409,7 +507,6 @@ export class ChartEngine {
     void this.alerts;
     void this.indicators;
     void this.script;
-    void this.drawings;
   }
 
   private loop(): void {
@@ -506,6 +603,25 @@ export class ChartEngine {
       this.opts.onPickReplay?.(idx);
       return;
     }
+    const conv = this.drawingConverters();
+    if (conv) {
+      const r = this.cv.getBoundingClientRect();
+      const mx = e.clientX - r.left;
+      const my = e.clientY - r.top;
+      const res = this.drawingInteraction.handlePointerDown(
+        mx,
+        my,
+        conv.toPoint,
+        conv.toCanvas,
+        { pw: conv.vis.pw, ph: conv.mh },
+      );
+      if (res === "consumed") {
+        this.emitDrawingState();
+        this.draw();
+        return;
+      }
+      this.emitDrawingState();
+    }
     this.vel = 0;
     this.drag = { x: e.clientX, off: this.off, lx: e.clientX, lt: performance.now() };
     const target = this.parent ?? this.cv;
@@ -515,7 +631,14 @@ export class ChartEngine {
 
   private readonly onPointerMove = (e: PointerEvent) => {
     const r = this.cv.getBoundingClientRect();
-    this.mouse = { x: e.clientX - r.left, y: e.clientY - r.top };
+    const mx = e.clientX - r.left;
+    const my = e.clientY - r.top;
+    this.mouse = { x: mx, y: my };
+    const conv = this.drawingConverters();
+    if (conv && this.drawingInteraction.handlePointerMove(mx, my, conv.toPoint)) {
+      this.draw();
+      return;
+    }
     if (this.drag) {
       const now = performance.now();
       const dt = Math.max(1, now - this.drag.lt);
@@ -529,6 +652,11 @@ export class ChartEngine {
   };
 
   private readonly onPointerUp = () => {
+    if (this.drawingInteraction.handlePointerUp()) {
+      this.emitDrawingState();
+      this.draw();
+      return;
+    }
     if (!this.drag) return;
     this.drag = null;
     const target = this.parent ?? this.cv;

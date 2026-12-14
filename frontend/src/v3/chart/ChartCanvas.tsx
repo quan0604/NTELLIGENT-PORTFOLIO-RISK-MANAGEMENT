@@ -7,6 +7,7 @@ import type { ChartType } from "./engine/draw";
 import type { Bar } from "./engine/scales";
 import { IndicatorLegend } from "./IndicatorLegend";
 import type { ActiveIndicator, IndicatorId } from "./indicators";
+import type { Drawing, ToolId } from "./drawing/types";
 import { ReplayBar, type ReplayBarProps } from "./ReplayBar";
 import type { CompiledProgram } from "./script/compile";
 
@@ -84,6 +85,15 @@ export interface ChartCanvasProps {
   replayActive?: boolean;
   onPickReplay?: (index: number) => void;
   replayBar?: ReplayBarProps | null;
+  drawings?: readonly Drawing[];
+  drawingTool?: ToolId | null;
+  onDrawingsChange?: (drawings: Drawing[]) => void;
+  onDrawingStateChange?: (state: {
+    tool: ToolId | null;
+    selectedId: string | null;
+    selectedLocked: boolean;
+    allHidden: boolean;
+  }) => void;
   engineRefOut?: React.MutableRefObject<ChartEngine | null>;
 }
 
@@ -108,6 +118,10 @@ export function ChartCanvas({
   replayActive = false,
   onPickReplay,
   replayBar = null,
+  drawings = [],
+  drawingTool = null,
+  onDrawingsChange,
+  onDrawingStateChange,
   engineRefOut,
 }: ChartCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -116,6 +130,10 @@ export function ChartCanvas({
   onContextMenuRef.current = onContextMenu;
   const onPickReplayRef = useRef(onPickReplay);
   onPickReplayRef.current = onPickReplay;
+  const onDrawingsChangeRef = useRef(onDrawingsChange);
+  onDrawingsChangeRef.current = onDrawingsChange;
+  const onDrawingStateChangeRef = useRef(onDrawingStateChange);
+  onDrawingStateChangeRef.current = onDrawingStateChange;
   const lastSeriesKeyRef = useRef<string>("");
   const prevRawBarsRef = useRef<readonly InstrumentBar[]>([]);
   const prevReplayActiveRef = useRef<boolean>(replayActive);
@@ -134,6 +152,8 @@ export function ChartCanvas({
       onHover: (bar) => setHoverBar(bar),
       onContextMenu: (x, y, price, onAxis) => onContextMenuRef.current?.(x, y, price, onAxis),
       onPickReplay: (index) => onPickReplayRef.current?.(index),
+      onDrawingsChange: (next) => onDrawingsChangeRef.current?.(next),
+      onDrawingStateChange: (next) => onDrawingStateChangeRef.current?.(next),
     });
     engineRef.current = engine;
     if (engineRefOut) engineRefOut.current = engine;
@@ -172,6 +192,14 @@ export function ChartCanvas({
   useEffect(() => {
     engineRef.current?.setScript(activeScript);
   }, [activeScript]);
+
+  useEffect(() => {
+    engineRef.current?.setDrawings(drawings);
+  }, [drawings]);
+
+  useEffect(() => {
+    engineRef.current?.setDrawingTool(drawingTool);
+  }, [drawingTool]);
 
   useEffect(() => {
     const engine = engineRef.current;
@@ -215,7 +243,7 @@ export function ChartCanvas({
     : `Biểu đồ nến ${symbol} khung ${interval}.`;
 
   return (
-    <div className={`chart-wrap${replayPicking ? " picking" : ""}`} id="cw">
+    <div className={`chart-wrap${replayPicking ? " picking" : ""}${drawingTool ? " drawing" : ""}`} id="cw">
       <canvas ref={canvasRef} id="cv" tabIndex={0} role="img" aria-label={ariaLabel} />
       <div className="legend" id="legend">
         <b>{symbol}</b>

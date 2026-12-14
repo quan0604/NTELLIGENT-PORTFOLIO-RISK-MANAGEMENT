@@ -1,4 +1,7 @@
 import { nf } from "../../design/format";
+import { timeMsToX, xToTimeMs } from "../drawing/interaction";
+import { renderDrawings } from "../drawing/renderers";
+import type { Drawing, Point, ToolId } from "../drawing/types";
 import type { ComputedIndicators } from "../indicators";
 import { formatReplayPickTag } from "../replay-model";
 import type { RunResult } from "../script/run";
@@ -32,6 +35,9 @@ export interface DrawState {
   scriptResult?: RunResult | null;
   scriptEntryLabel?: string | null;
   replayPicking?: boolean;
+  drawings?: readonly Drawing[];
+  pendingDrawing?: { tool: ToolId; points: Point[] } | null;
+  selectedDrawingId?: string | null;
 }
 
 function readThemeColors() {
@@ -448,7 +454,34 @@ export function drawChart(
     }
   }
 
-  // 8. Nét vẽ: để rỗng ở Task 40 (Task 27–31 sẽ nối)
+  // 8. Nét vẽ (Task 28–30)
+  if ((state.drawings && state.drawings.length > 0) || state.pendingDrawing) {
+    renderDrawings(c, {
+      drawings: state.drawings ?? [],
+      pending: state.pendingDrawing ?? null,
+      previewPoint:
+        mouse && mouse.x < vis.pw && mouse.y < mh
+          ? {
+              t: xToTimeMs(mouse.x, bars, vis, barWidth, intervalMs),
+              p: yToPrice(mouse.y, rg, mh),
+            }
+          : null,
+      selectedId: state.selectedDrawingId ?? null,
+      toCanvas: (pt) => ({
+        x: timeMsToX(pt.t, bars, vis, barWidth, intervalMs),
+        y: priceToY(pt.p, rg, mh),
+      }),
+      pw: vis.pw,
+      ph: mh,
+      priceDigits,
+      colors: {
+        acc: colors.acc,
+        accInk: colors.accInk,
+        warn: colors.warn,
+        mono: colors.mono,
+      },
+    });
+  }
 
   // 9. Giá cuối
   const lb = bars[bars.length - 1];
