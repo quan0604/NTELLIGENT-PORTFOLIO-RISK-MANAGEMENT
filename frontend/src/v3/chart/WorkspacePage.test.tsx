@@ -9,7 +9,7 @@ import { syncEngineBars } from "./ChartCanvas";
 import { ContextMenu } from "./ContextMenu";
 import { IndicatorLegend } from "./IndicatorLegend";
 import { IndicatorMenu } from "./IndicatorMenu";
-import { executeScriptSave } from "./WorkspacePage";
+import { executeScriptDelete, executeScriptSave } from "./WorkspacePage";
 import { ChartEngine } from "./engine/ChartEngine";
 
 function bar(openTime: number, close: string, high = close): InstrumentBar {
@@ -373,5 +373,104 @@ describe("planRender & syncEngineBars history sync", () => {
     await userSave;
     expect(items.some((s) => s.id === "from-u1")).toBe(false);
     expect(toasts).toEqual(["saved-b"]);
+  });
+
+  it("handles Case A (late DELETE A preserves B selection) and Case B (late PUT A after DELETE A never resurrects A) with non-aborting transport", async () => {
+    const scriptA: UserScript = {
+      id: "scr-a",
+      name: "Script A",
+      code: "plot(close)",
+      kind: "indicator",
+      created_at: "2026-12-13T09:00:00Z",
+      updated_at: "2026-12-13T09:00:00.000001Z",
+    };
+    const scriptB: UserScript = {
+      id: "scr-b",
+      name: "Script B",
+      code: "plot(open)",
+      kind: "indicator",
+      created_at: "2026-12-13T09:05:00Z",
+      updated_at: "2026-12-13T09:05:00.000001Z",
+    };
+
+    // Case A: start DELETE A while A is selected, switch to B before DELETE A resolves
+    let selectedId: string | null = "scr-a";
+    let items: UserScript[] = [scriptA, scriptB];
+    const seqMap = new Map<string, number>();
+    let seq = 0;
+
+    let resolveDelA!: () => void;
+    const delSeqA = ++seq;
+    seqMap.set("scr-a", delSeqA);
+    const delACtrl = new AbortController();
+    const delAPromise = executeScriptDelete({
+      script: scriptA,
+      csrfToken: "csrf",
+      signal: delACtrl.signal,
+      deleteFn: () => new Promise<void>((resolve) => { resolveDelA = resolve; }),
+      isCurrentUser: () => true,
+      canApplyToScript: (id) => seqMap.get(id) === delSeqA,
+      isSelectedScript: (id) => selectedId === id,
+      onRemoveScript: (id) => { items = items.filter((s) => s.id !== id); },
+      onClearSelection: () => { selectedId = null; },
+      onToastDeleted: () => {},
+      onDeleteError: () => {},
+    });
+
+    // Switch to B and abort signal (transport ignores abort)
+    selectedId = "scr-b";
+    delACtrl.abort();
+    resolveDelA();
+    await delAPromise;
+
+    expect(items.map((s) => s.id)).toEqual(["scr-b"]);
+    expect(selectedId).toBe("scr-b");
+
+    // Case B: PUT A starts (seq 2), DELETE A starts & completes (seq 3), then late PUT A resolves (non-aborting)
+    items = [scriptA, scriptB];
+    let resolvePutA!: (v: UserScript) => void;
+    const putSeqA = ++seq;
+    seqMap.set("scr-a", putSeqA);
+    const putAPromise = executeScriptSave({
+      targetSaved: scriptA,
+      name: "Script A",
+      code: "plot(high)",
+      kind: "indicator",
+      csrfToken: "csrf",
+      signal: new AbortController().signal,
+      createFn: vi.fn(),
+      updateFn: () => new Promise<UserScript>((resolve) => { resolvePutA = resolve; }),
+      isCurrentUser: () => true,
+      isCurrentSession: () => false,
+      canApplyToScript: (id) => seqMap.get(id) === putSeqA,
+      onUpsertScript: (saved) => { items = [saved, ...items.filter((s) => s.id !== saved.id)]; },
+      onSelectSavedId: (id) => { selectedId = id; },
+      onToastSaved: () => {},
+      onSaveError: () => {},
+      onSettledForSession: () => {},
+    });
+
+    const delSeq2 = ++seq;
+    seqMap.set("scr-a", delSeq2);
+    await executeScriptDelete({
+      script: scriptA,
+      csrfToken: "csrf",
+      signal: new AbortController().signal,
+      deleteFn: () => Promise.resolve(),
+      isCurrentUser: () => true,
+      canApplyToScript: (id) => seqMap.get(id) === delSeq2,
+      isSelectedScript: (id) => selectedId === id,
+      onRemoveScript: (id) => { items = items.filter((s) => s.id !== id); },
+      onClearSelection: () => { selectedId = null; },
+      onToastDeleted: () => {},
+      onDeleteError: () => {},
+    });
+    expect(items.map((s) => s.id)).toEqual(["scr-b"]);
+
+    // Late PUT A resolves -> must NOT resurrect A in items or change selectedId
+    resolvePutA({ ...scriptA, code: "plot(high)", updated_at: "2026-12-13T10:30:00Z" });
+    await putAPromise;
+    expect(items.map((s) => s.id)).toEqual(["scr-b"]);
+    expect(selectedId).toBe("scr-b");
   });
 });

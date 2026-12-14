@@ -451,3 +451,219 @@ test("saving script A in-flight while switching to B or unsaved template preserv
   expect(postRequests[0].name).toBe("RSI của tôi");
 });
 
+test("Case A: late DELETE A response does not clear newly selected script B or cause accidental POST", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  let scripts: SavedScriptRow[] = [
+    {
+      id: "scr-a",
+      name: "Script A",
+      code: '//@version=5\nindicator("Script A")\nplot(close)',
+      kind: "indicator",
+      created_at: "2026-12-13T09:00:00Z",
+      updated_at: "2026-12-13T09:00:00.000001Z",
+    },
+    {
+      id: "scr-b",
+      name: "Script B",
+      code: '//@version=5\nindicator("Script B")\nplot(open)',
+      kind: "indicator",
+      created_at: "2026-12-13T09:05:00Z",
+      updated_at: "2026-12-13T09:05:00.000001Z",
+    },
+  ];
+
+  let markDeleteAStarted!: () => void;
+  const deleteAStarted = new Promise<void>((r) => { markDeleteAStarted = r; });
+  let releaseDeleteA!: () => void;
+  const deleteAHeld = new Promise<void>((r) => { releaseDeleteA = r; });
+  const postRequests: unknown[] = [];
+  const putRequests: { id: string; base_updated_at: string; code: string }[] = [];
+
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-del-race", email: "del@vidu.vn", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-del", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") {
+      await route.fulfill({ json: { google: false } });
+    } else if (pathname === "/api/v1/notifications") {
+      await route.fulfill({ json: { items: [], unread_count: 0 } });
+    } else if (pathname === "/api/v1/instruments") {
+      await route.fulfill({ json: { items: INSTRUMENTS } });
+    } else if (pathname.endsWith("/candles")) {
+      await route.fulfill({ json: { instrument_id: 5, interval: "5m", source: "simulated", bars: BARS_XAU } });
+    } else if (pathname === "/api/v1/scripts" && req.method() === "GET") {
+      await route.fulfill({ json: { items: scripts } });
+    } else if (pathname === "/api/v1/scripts" && req.method() === "POST") {
+      postRequests.push(req.postDataJSON());
+      await route.fulfill({ status: 201, json: { id: "unexpected-post", name: "Bad", code: "", kind: "indicator", created_at: "2026-12-13T10:00:00Z", updated_at: "2026-12-13T10:00:00Z" } });
+    } else if (pathname === "/api/v1/scripts/scr-a" && req.method() === "DELETE") {
+      markDeleteAStarted();
+      await deleteAHeld;
+      scripts = scripts.filter((s) => s.id !== "scr-a");
+      await route.fulfill({ status: 204, body: "" });
+    } else if (pathname.startsWith("/api/v1/scripts/") && req.method() === "PUT") {
+      const id = pathname.split("/").pop()!;
+      const body = req.postDataJSON() as { name: string; code: string; kind: "indicator" | "strategy"; base_updated_at: string };
+      putRequests.push({ id, base_updated_at: body.base_updated_at, code: body.code });
+      const idx = scripts.findIndex((s) => s.id === id);
+      const updated = { ...scripts[idx], code: body.code, updated_at: "2026-12-13T10:25:00.000002Z" };
+      scripts[idx] = updated;
+      await route.fulfill({ json: updated });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+
+  await page.goto("/#/bieu-do?s=XAUUSD&i=5m");
+  await expect(page.locator("#cv")).toBeVisible();
+
+  // Select Script A first
+  await page.locator("[data-act='inds']").click();
+  await page.locator("#flyout.open").getByRole("menuitem", { name: /Script A/ }).click();
+  await expect(page.locator(".ed-bar")).toContainText("Đang sửa: Script A");
+
+  // Open IndicatorMenu, trigger DELETE A (held), then select B and edit B before DELETE A finishes
+  await page.locator("[data-act='inds']").click();
+  await page.locator("#flyout.open").getByRole("button", { name: "Xóa script Script A", exact: true }).click();
+  await deleteAStarted;
+
+  await page.locator("#flyout.open").getByRole("menuitem", { name: /Script B/ }).click();
+  await expect(page.locator(".ed-bar")).toContainText("Đang sửa: Script B");
+  const editedB = '//@version=5\nindicator("Script B")\nplot(high)';
+  await page.locator("#codeIn").fill(editedB);
+
+  // Release DELETE A -> response 204 IS delivered
+  const delAResPromise = page.waitForResponse((res) =>
+    res.url().includes("/api/v1/scripts/scr-a") && res.request().method() === "DELETE",
+  );
+  releaseDeleteA();
+  const delARes = await delAResPromise;
+  expect(delARes.status()).toBe(204);
+
+  // B must remain selected with editedB; saving B sends PUT scr-b (no POST!)
+  await expect(page.locator(".ed-bar")).toContainText("Đang sửa: Script B");
+  await expect(page.locator("#codeIn")).toHaveValue(editedB);
+  await page.locator("[data-script-save]").click();
+  await expect.poll(() => putRequests.length).toBe(1);
+  expect(putRequests[0]).toEqual({
+    id: "scr-b",
+    base_updated_at: "2026-12-13T09:05:00.000001Z",
+    code: editedB,
+  });
+  expect(postRequests).toEqual([]);
+
+  // Confirm A is gone from IndicatorMenu
+  await page.locator("[data-act='inds']").click();
+  await expect(page.locator("#flyout.open").getByRole("menuitem", { name: /Script A/ })).toHaveCount(0);
+});
+
+test("Case B: late save A response after DELETE A does not resurrect A in list or change current editor", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  let scripts: SavedScriptRow[] = [
+    {
+      id: "scr-a",
+      name: "Script A",
+      code: '//@version=5\nindicator("Script A")\nplot(close)',
+      kind: "indicator",
+      created_at: "2026-12-13T09:00:00Z",
+      updated_at: "2026-12-13T09:00:00.000001Z",
+    },
+    {
+      id: "scr-b",
+      name: "Script B",
+      code: '//@version=5\nindicator("Script B")\nplot(open)',
+      kind: "indicator",
+      created_at: "2026-12-13T09:05:00Z",
+      updated_at: "2026-12-13T09:05:00.000001Z",
+    },
+  ];
+
+  let markPutAStarted!: () => void;
+  const putAStarted = new Promise<void>((r) => { markPutAStarted = r; });
+  let releasePutA!: () => void;
+  const putAHeld = new Promise<void>((r) => { releasePutA = r; });
+
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-resurrect", email: "res@vidu.vn", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-res", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") {
+      await route.fulfill({ json: { google: false } });
+    } else if (pathname === "/api/v1/notifications") {
+      await route.fulfill({ json: { items: [], unread_count: 0 } });
+    } else if (pathname === "/api/v1/instruments") {
+      await route.fulfill({ json: { items: INSTRUMENTS } });
+    } else if (pathname.endsWith("/candles")) {
+      await route.fulfill({ json: { instrument_id: 5, interval: "5m", source: "simulated", bars: BARS_XAU } });
+    } else if (pathname === "/api/v1/scripts" && req.method() === "GET") {
+      await route.fulfill({ json: { items: scripts } });
+    } else if (pathname === "/api/v1/scripts/scr-a" && req.method() === "PUT") {
+      const body = req.postDataJSON() as { name: string; code: string; kind: "indicator" | "strategy" };
+      markPutAStarted();
+      await putAHeld;
+      // Server processed PUT A before DELETE A (or returns A), while current server state has A deleted
+      await route.fulfill({
+        json: {
+          id: "scr-a",
+          name: body.name,
+          code: body.code,
+          kind: body.kind,
+          created_at: "2026-12-13T09:00:00Z",
+          updated_at: "2026-12-13T10:30:00.000002Z",
+        },
+      });
+    } else if (pathname === "/api/v1/scripts/scr-a" && req.method() === "DELETE") {
+      scripts = scripts.filter((s) => s.id !== "scr-a");
+      await route.fulfill({ status: 204, body: "" });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+
+  await page.goto("/#/bieu-do?s=XAUUSD&i=5m");
+  await expect(page.locator("#cv")).toBeVisible();
+
+  // Select A, edit A, and start saving A (held)
+  await page.locator("[data-act='inds']").click();
+  await page.locator("#flyout.open").getByRole("menuitem", { name: /Script A/ }).click();
+  await page.locator("#codeIn").fill('//@version=5\nindicator("Script A")\nplot(high)');
+  await page.locator("[data-script-save]").click();
+  await putAStarted;
+
+  // Delete A while PUT A is held -> DELETE A completes 204 and UI removes A
+  await page.locator("[data-act='inds']").click();
+  const delAResPromise = page.waitForResponse((res) =>
+    res.url().includes("/api/v1/scripts/scr-a") && res.request().method() === "DELETE",
+  );
+  await page.locator("#flyout.open").getByRole("button", { name: "Xóa script Script A", exact: true }).click();
+  expect((await delAResPromise).status()).toBe(204);
+  await expect(page.locator("#flyout.open").getByRole("menuitem", { name: /Script A/ })).toHaveCount(0);
+
+  // Switch editor to Script B and edit B
+  await page.locator("#flyout.open").getByRole("menuitem", { name: /Script B/ }).click();
+  const codeB = '//@version=5\nindicator("Script B")\nplot(close)';
+  await page.locator("#codeIn").fill(codeB);
+
+  // Now deliver the late PUT A 200 response -> A MUST NOT reappear in list and B stays untouched!
+  const putAResPromise = page.waitForResponse((res) =>
+    res.url().includes("/api/v1/scripts/scr-a") && res.request().method() === "PUT",
+  );
+  releasePutA();
+  expect((await putAResPromise).status()).toBe(200);
+
+  await expect(page.locator(".ed-bar")).toContainText("Đang sửa: Script B");
+  await expect(page.locator("#codeIn")).toHaveValue(codeB);
+
+  await page.locator("[data-act='inds']").click();
+  await expect(page.locator("#flyout.open").getByRole("menuitem", { name: /Script A/ })).toHaveCount(0);
+
+  // Reload confirms API/UI both have A deleted
+  await page.reload();
+  await page.locator("[data-act='inds']").click();
+  await expect(page.locator("#flyout.open").getByRole("menuitem", { name: /Script A/ })).toHaveCount(0);
+  await expect(page.locator("#flyout.open").getByRole("menuitem", { name: /Script B/ })).toBeVisible();
+});

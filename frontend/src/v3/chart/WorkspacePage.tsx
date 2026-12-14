@@ -121,6 +121,7 @@ export interface ExecuteScriptSaveParams {
   updateFn: typeof updateScript;
   isCurrentUser: () => boolean;
   isCurrentSession: () => boolean;
+  canApplyToScript?: (scriptId: string) => boolean;
   onUpsertScript: (saved: UserScript) => void;
   onSelectSavedId: (id: string) => void;
   onToastSaved: () => void;
@@ -149,7 +150,9 @@ export async function executeScriptSave(params: ExecuteScriptSaveParams): Promis
         );
 
     if (!params.isCurrentUser()) return;
-    // Luôn cập nhật danh sách (gồm updated_at mới của A) ngay cả khi người dùng đã chuyển sang script khác.
+    if (params.canApplyToScript && !params.canApplyToScript(saved.id)) return;
+    // Luôn cập nhật danh sách (gồm updated_at mới của A) ngay cả khi người dùng đã chuyển sang script khác,
+    // trừ khi script này đã bị mutation mới hơn (như DELETE) thay thế.
     params.onUpsertScript(saved);
     if (!params.isCurrentSession()) return;
     params.onSelectSavedId(saved.id);
@@ -165,6 +168,36 @@ export async function executeScriptSave(params: ExecuteScriptSaveParams): Promis
     if (params.isCurrentUser() && params.isCurrentSession()) {
       params.onSettledForSession();
     }
+  }
+}
+
+export interface ExecuteScriptDeleteParams {
+  script: UserScript;
+  csrfToken: string;
+  signal: AbortSignal;
+  deleteFn: typeof deleteScript;
+  isCurrentUser: () => boolean;
+  canApplyToScript?: (scriptId: string) => boolean;
+  isSelectedScript: (scriptId: string) => boolean;
+  onRemoveScript: (scriptId: string) => void;
+  onClearSelection: () => void;
+  onToastDeleted: (script: UserScript) => void;
+  onDeleteError: (err: unknown) => void;
+}
+
+export async function executeScriptDelete(params: ExecuteScriptDeleteParams): Promise<void> {
+  try {
+    await params.deleteFn(params.script.id, params.csrfToken, params.signal);
+    if (!params.isCurrentUser()) return;
+    if (params.canApplyToScript && !params.canApplyToScript(params.script.id)) return;
+    params.onRemoveScript(params.script.id);
+    if (params.isSelectedScript(params.script.id)) {
+      params.onClearSelection();
+    }
+    params.onToastDeleted(params.script);
+  } catch (err) {
+    if (!params.isCurrentUser()) return;
+    params.onDeleteError(err);
   }
 }
 
@@ -290,6 +323,10 @@ export function WorkspacePage({
   const scriptsSaveControllersRef = useRef<Set<AbortController>>(new Set());
   const scriptsSaveOpRef = useRef(0);
   const editorSessionRef = useRef(0);
+  const selectedSavedScriptIdRef = useRef<string | null>(selectedSavedScriptId);
+  selectedSavedScriptIdRef.current = selectedSavedScriptId;
+  const scriptMutationSeqRef = useRef<Map<string, number>>(new Map());
+  const nextScriptMutationSeqRef = useRef(0);
   const dockFocusTimerRef = useRef<number | null>(null);
   const alertsRef = useRef<PriceAlert[]>([]);
   alertsRef.current = alertsState.userId === userId ? alertsState.items : [];
@@ -368,6 +405,8 @@ export function WorkspacePage({
     scriptsSaveControllersRef.current.clear();
     scriptsSaveOpRef.current += 1;
     editorSessionRef.current += 1;
+    selectedSavedScriptIdRef.current = null;
+    scriptMutationSeqRef.current.clear();
     syncGateRef.current.reset(userId);
     triggerTrackerRef.current.reset();
     quoteTrackerRef.current.clear();
@@ -746,6 +785,7 @@ export function WorkspacePage({
     const tpl = SCRIPT_TEMPLATES.find((t) => t.id === templateId);
     if (!tpl) return;
     editorSessionRef.current += 1;
+    selectedSavedScriptIdRef.current = null;
     setSelectedTemplateId(tpl.id);
     setSelectedSavedScriptId(null);
     setScriptCode(tpl.code);
@@ -757,6 +797,7 @@ export function WorkspacePage({
 
   const selectSavedScriptInEditor = useCallback((script: UserScript) => {
     editorSessionRef.current += 1;
+    selectedSavedScriptIdRef.current = script.id;
     setSelectedSavedScriptId(script.id);
     setScriptCode(script.code);
     setCompileError(null);
@@ -795,13 +836,18 @@ export function WorkspacePage({
     const controller = new AbortController();
     scriptsSaveControllersRef.current.add(controller);
     const opId = ++scriptsSaveOpRef.current;
+    const targetSavedSnapshot = selectedSavedScript;
+    const mutSeq = targetSavedSnapshot ? ++nextScriptMutationSeqRef.current : null;
+    if (targetSavedSnapshot && mutSeq !== null) {
+      scriptMutationSeqRef.current.set(targetSavedSnapshot.id, mutSeq);
+    }
 
     setSavingScript(true);
     setSaveError(null);
     setSaveConflict(false);
     try {
       await executeScriptSave({
-        targetSaved: selectedSavedScript,
+        targetSaved: targetSavedSnapshot,
         name: scriptName,
         code: codeSnapshot,
         kind: scriptKind,
@@ -813,6 +859,8 @@ export function WorkspacePage({
           mountedRef.current && !controller.signal.aborted && userIdRef.current === expectedUserId,
         isCurrentSession: () =>
           editorSessionRef.current === expectedSession && scriptsSaveOpRef.current === opId,
+        canApplyToScript: (id) =>
+          targetSavedSnapshot ? scriptMutationSeqRef.current.get(id) === mutSeq : !scriptMutationSeqRef.current.has(id),
         onUpsertScript: (saved) => {
           setSavedScriptsState((prev) => {
             if (prev.userId !== expectedUserId) return prev;
@@ -820,7 +868,10 @@ export function WorkspacePage({
             return { userId: expectedUserId, loading: false, error: false, items: [saved, ...withoutSaved] };
           });
         },
-        onSelectSavedId: (id) => setSelectedSavedScriptId(id),
+        onSelectSavedId: (id) => {
+          selectedSavedScriptIdRef.current = id;
+          setSelectedSavedScriptId(id);
+        },
         onToastSaved: () =>
           onToast("Đã lưu script", "Script nằm trong mục Script của tôi của menu Chỉ báo."),
         onSaveError: (message, conflict) => {
@@ -846,26 +897,43 @@ export function WorkspacePage({
     async (script: UserScript) => {
       if (!userId || !csrfToken) return;
       const expectedUserId = userId;
+      const controller = new AbortController();
+      scriptsSaveControllersRef.current.add(controller);
+      const delSeq = ++nextScriptMutationSeqRef.current;
+      scriptMutationSeqRef.current.set(script.id, delSeq);
       try {
-        await deleteScript(script.id, csrfToken);
-        if (!mountedRef.current || userIdRef.current !== expectedUserId) return;
-        setSavedScriptsState((prev) =>
-          prev.userId === expectedUserId
-            ? { ...prev, items: prev.items.filter((item) => item.id !== script.id) }
-            : prev,
-        );
-        if (selectedSavedScriptId === script.id) {
-          editorSessionRef.current += 1;
-          setSelectedSavedScriptId(null);
-          setSavingScript(false);
-        }
-        onToast(`Đã xóa "${script.name}"`, "Script đã được gỡ khỏi danh sách đã lưu.");
-      } catch (err) {
-        if (!mountedRef.current || userIdRef.current !== expectedUserId) return;
-        onToast("Không xóa được script", messageWithRequestId(err, "Vui lòng thử lại."), "warn");
+        await executeScriptDelete({
+          script,
+          csrfToken,
+          signal: controller.signal,
+          deleteFn: deleteScript,
+          isCurrentUser: () =>
+            mountedRef.current && !controller.signal.aborted && userIdRef.current === expectedUserId,
+          canApplyToScript: (id) => scriptMutationSeqRef.current.get(id) === delSeq,
+          isSelectedScript: (id) => selectedSavedScriptIdRef.current === id,
+          onRemoveScript: (id) => {
+            setSavedScriptsState((prev) =>
+              prev.userId === expectedUserId
+                ? { ...prev, items: prev.items.filter((item) => item.id !== id) }
+                : prev,
+            );
+          },
+          onClearSelection: () => {
+            editorSessionRef.current += 1;
+            selectedSavedScriptIdRef.current = null;
+            setSelectedSavedScriptId(null);
+            setSavingScript(false);
+          },
+          onToastDeleted: (removed) =>
+            onToast(`Đã xóa "${removed.name}"`, "Script đã được gỡ khỏi danh sách đã lưu."),
+          onDeleteError: (err) =>
+            onToast("Không xóa được script", messageWithRequestId(err, "Vui lòng thử lại."), "warn"),
+        });
+      } finally {
+        scriptsSaveControllersRef.current.delete(controller);
       }
     },
-    [userId, csrfToken, selectedSavedScriptId, onToast],
+    [userId, csrfToken, onToast],
   );
 
   const sym = activeInstrument?.symbol ?? "—";
