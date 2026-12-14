@@ -357,3 +357,171 @@ test("creates, selects, drags anchor, locks, hides, deletes Fibonacci retracemen
   await expect(page.locator("#cv")).toBeVisible();
   expect(serverDoc.drawings).toHaveLength(0);
 });
+
+test("BUG 28-F: reloads XAUUSD drawings after XAUUSD -> BTCUSDT -> XAUUSD while initial GET is pending and saves all edits", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  let getXauCount = 0;
+  let releaseXauGet1!: () => void;
+  let markXauGet1!: () => void;
+  const xauGet1Started = new Promise<void>((res) => { markXauGet1 = res; });
+  const xauGet1Hold = new Promise<void>((res) => { releaseXauGet1 = res; });
+  let serverXau: { version: number; drawings: { id: string; tool: string }[] } = { version: 0, drawings: [] };
+  const putCalls: { instId: number; base_version: number; tools: string[] }[] = [];
+
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-28f", email: "f@vidu.vn", display_name: "An", role: "user" }, csrf_token: "csrf-28f", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") {
+      await route.fulfill({ json: { google: false } });
+    } else if (pathname === "/api/v1/notifications") {
+      await route.fulfill({ json: { items: [], unread_count: 0 } });
+    } else if (pathname === "/api/v1/instruments") {
+      await route.fulfill({ json: { items: INSTRUMENTS } });
+    } else if (pathname === "/api/v1/instruments/5/candles") {
+      await route.fulfill({ json: { instrument_id: 5, interval: "5m", source: "simulated", bars: BARS_XAU } });
+    } else if (pathname === "/api/v1/instruments/1/candles") {
+      await route.fulfill({ json: { instrument_id: 1, interval: "5m", source: "simulated", bars: BARS_BTC } });
+    } else if (pathname === "/api/v1/instruments/5/drawings" && req.method() === "GET") {
+      getXauCount += 1;
+      if (getXauCount === 1) {
+        markXauGet1();
+        await xauGet1Hold;
+      }
+      await route.fulfill({ json: serverXau });
+    } else if (pathname === "/api/v1/instruments/1/drawings" && req.method() === "GET") {
+      await route.fulfill({ json: { version: 0, drawings: [] } });
+    } else if (pathname === "/api/v1/instruments/5/drawings" && req.method() === "PUT") {
+      const body = req.postDataJSON() as { base_version: number; drawings: { id: string; tool: string }[] };
+      putCalls.push({ instId: 5, base_version: body.base_version, tools: body.drawings.map((d) => d.tool) });
+      serverXau = { version: body.base_version + 1, drawings: body.drawings };
+      await route.fulfill({ json: serverXau });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+
+  await page.goto("/#/bieu-do?s=XAUUSD&i=5m");
+  await expect(page.locator("#cv")).toBeVisible();
+  await xauGet1Started;
+
+  // Draw Fibonacci while initial GET XAUUSD #1 is pending
+  await page.locator(".ws-tools [data-group='fib']").click();
+  await page.locator("#flyout.open").getByRole("menuitem", { name: /Fibonacci thoái lui/ }).click();
+  const box = (await page.locator("#cv").boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.35, box.y + box.height * 0.6);
+  await page.mouse.click(box.x + box.width * 0.65, box.y + box.height * 0.35);
+
+  // Switch XAUUSD -> BTCUSDT -> XAUUSD
+  await page.locator(".wl-row", { hasText: "BTCUSDT" }).first().click();
+  await expect(page.locator("#legend")).toContainText("BTCUSDT");
+  await expect(page.locator("#cv")).toBeVisible();
+  await page.locator(".wl-row", { hasText: "XAUUSD" }).first().click();
+  await expect(page.locator("#legend")).toContainText("XAUUSD");
+  await expect(page.locator("#cv")).toBeVisible();
+
+  // Second GET XAUUSD must have been issued! Release first GET cleanly too.
+  await expect.poll(() => getXauCount, { timeout: 3000 }).toBe(2);
+  releaseXauGet1();
+
+  // Draw horizontal after returning -> PUT must fire with both drawings
+  await page.keyboard.press("Alt+H");
+  await page.locator("#cv").click({ position: { x: Math.round(box.width * 0.5), y: Math.round(box.height * 0.5) } });
+  await expect.poll(() => serverXau.drawings.length, { timeout: 4000 }).toBe(2);
+  const lastPut = putCalls[putCalls.length - 1];
+  expect(lastPut.tools).toEqual(["fib-retracement", "horizontal"]);
+  expect(serverXau.drawings.map((d) => d.tool)).toEqual(["fib-retracement", "horizontal"]);
+});
+
+test("BUG 28-G: refresh GET resolving after deleting drawing does not resurrect deleted drawing", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  let getXauCount = 0;
+  let releaseRefreshGet!: () => void;
+  let markRefreshGetStarted!: () => void;
+  const refreshGetStarted = new Promise<void>((res) => { markRefreshGetStarted = res; });
+  const refreshGetHold = new Promise<void>((res) => { releaseRefreshGet = res; });
+  let serverXau: { version: number; drawings: { id: string; tool: string }[] } = { version: 0, drawings: [] };
+  const putCalls: { base_version: number; count: number }[] = [];
+
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-28g", email: "g@vidu.vn", display_name: "Bình", role: "user" }, csrf_token: "csrf-28g", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") {
+      await route.fulfill({ json: { google: false } });
+    } else if (pathname === "/api/v1/notifications") {
+      await route.fulfill({ json: { items: [], unread_count: 0 } });
+    } else if (pathname === "/api/v1/instruments") {
+      await route.fulfill({ json: { items: INSTRUMENTS } });
+    } else if (pathname === "/api/v1/instruments/5/candles") {
+      await route.fulfill({ json: { instrument_id: 5, interval: "5m", source: "simulated", bars: BARS_XAU } });
+    } else if (pathname === "/api/v1/instruments/1/candles") {
+      await route.fulfill({ json: { instrument_id: 1, interval: "5m", source: "simulated", bars: BARS_BTC } });
+    } else if (pathname === "/api/v1/instruments/5/drawings" && req.method() === "GET") {
+      getXauCount += 1;
+      if (getXauCount === 2) {
+        const snapshot = { version: serverXau.version, drawings: [...serverXau.drawings] };
+        markRefreshGetStarted();
+        await refreshGetHold;
+        await route.fulfill({ json: snapshot });
+        return;
+      }
+      await route.fulfill({ json: serverXau });
+    } else if (pathname === "/api/v1/instruments/1/drawings" && req.method() === "GET") {
+      await route.fulfill({ json: { version: 0, drawings: [] } });
+    } else if (pathname === "/api/v1/instruments/5/drawings" && req.method() === "PUT") {
+      const body = req.postDataJSON() as { base_version: number; drawings: { id: string; tool: string }[] };
+      putCalls.push({ base_version: body.base_version, count: body.drawings.length });
+      serverXau = { version: body.base_version + 1, drawings: body.drawings };
+      await route.fulfill({ json: serverXau });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+
+  await page.goto("/#/bieu-do?s=XAUUSD&i=5m");
+  await expect(page.locator("#cv")).toBeVisible();
+
+  // 1. Create & save Fibonacci A
+  await page.locator(".ws-tools [data-group='fib']").click();
+  await page.locator("#flyout.open").getByRole("menuitem", { name: /Fibonacci thoái lui/ }).click();
+  const box = (await page.locator("#cv").boundingBox())!;
+  const p0x = box.x + box.width * 0.35;
+  const p0y = box.y + box.height * 0.6;
+  const p1x = box.x + box.width * 0.65;
+  const p1y = box.y + box.height * 0.35;
+  await page.mouse.click(p0x, p0y);
+  await page.mouse.click(p1x, p1y);
+  await expect.poll(() => putCalls.length, { timeout: 3000 }).toBe(1);
+  expect(serverXau.version).toBe(1);
+
+  // 2. Switch to BTCUSDT and back to XAUUSD; hold refresh GET #2 and wait for XAUUSD canvas
+  await page.locator(".wl-row", { hasText: "BTCUSDT" }).first().click();
+  await expect(page.locator("#legend")).toContainText("BTCUSDT");
+  await expect(page.locator("#cv")).toBeVisible();
+  await page.locator(".wl-row", { hasText: "XAUUSD" }).first().click();
+  await expect(page.locator("#legend")).toContainText("XAUUSD");
+  await expect(page.locator("#cv")).toBeVisible();
+  await refreshGetStarted;
+
+  // 3. Select & delete Fibonacci A while refresh GET #2 is still held
+  await page.locator("#cv").click({
+    position: { x: Math.round(box.width * 0.65) + 15, y: Math.round(box.height * 0.475) },
+  });
+  await page.locator(".ws-tools [aria-label='Xóa nét vẽ đang chọn']").click();
+
+  // 4. Release stale refresh GET #2 (which contains Fibonacci A at version 1)
+  releaseRefreshGet();
+  await expect.poll(() => putCalls.length, { timeout: 4000 }).toBe(2);
+  expect(putCalls[1]).toEqual({ base_version: 1, count: 0 });
+  expect(serverXau.drawings).toHaveLength(0);
+
+  // 5. Reload and verify Fibonacci A remains deleted
+  await page.reload();
+  await expect(page.locator("#cv")).toBeVisible();
+  expect(serverXau.drawings).toHaveLength(0);
+});

@@ -30,8 +30,10 @@ interface SessionState {
   loadError: boolean;
   serverVersion: number;
   draft: Drawing[];
+  deletedIds: Set<string>;
   dirty: boolean;
   draftSeq: number;
+  loadSeq: number;
   inFlightPut: boolean;
   pendingFlush: boolean;
   debounceTimer: ReturnType<typeof setTimeout> | null;
@@ -87,6 +89,8 @@ export class DrawingsSyncManager {
       }
       prevSession.loadCtrl?.abort();
       prevSession.loadCtrl = null;
+      prevSession.loading = false;
+      prevSession.loadSeq += 1;
       if (prevSession.loaded && !prevSession.loadError && prevSession.dirty && prevSession.csrfToken) {
         this.flushSession(prevSession);
       }
@@ -112,8 +116,10 @@ export class DrawingsSyncManager {
         loadError: false,
         serverVersion: 0,
         draft: [],
+        deletedIds: new Set<string>(),
         dirty: false,
         draftSeq: 0,
+        loadSeq: 0,
         inFlightPut: false,
         pendingFlush: false,
         debounceTimer: null,
@@ -132,11 +138,12 @@ export class DrawingsSyncManager {
     if (!session.loaded && !session.loading) {
       this.startLoad(session);
     } else if (session.loaded) {
-      if (!session.dirty && !session.inFlightPut) {
+      if (!session.dirty && !session.inFlightPut && !session.loading) {
         session.draftSeq = 0;
+        session.deletedIds.clear();
         this.startLoad(session);
       } else {
-        this.deps.onLoadState(nextKey, { loading: false, error: false });
+        this.deps.onLoadState(nextKey, { loading: session.loading, error: session.loadError });
       }
     }
   }
@@ -154,6 +161,15 @@ export class DrawingsSyncManager {
     if (!session || session.disposed) return;
 
     const cloned = cloneDrawings(nextDrawings);
+    const nextIds = new Set(cloned.map((d) => d.id));
+    for (const prev of session.draft) {
+      if (!nextIds.has(prev.id)) {
+        session.deletedIds.add(prev.id);
+      }
+    }
+    for (const id of nextIds) {
+      session.deletedIds.delete(id);
+    }
     session.draft = cloned;
     session.draftSeq += 1;
     session.dirty = true;
@@ -195,6 +211,7 @@ export class DrawingsSyncManager {
   private startLoad(session: SessionState): void {
     session.loadCtrl?.abort();
     const ctrl = new AbortController();
+    const seq = ++session.loadSeq;
     session.loadCtrl = ctrl;
     session.loading = true;
     session.loadError = false;
@@ -205,21 +222,38 @@ export class DrawingsSyncManager {
     this.deps
       .getDrawings(session.instrumentId, ctrl.signal)
       .then((doc) => {
-        if (session.disposed || ctrl.signal.aborted || this.currentUserId !== session.userId) {
+        if (
+          session.disposed
+          || ctrl.signal.aborted
+          || session.loadSeq !== seq
+          || this.currentUserId !== session.userId
+        ) {
           return;
         }
-        session.loaded = true;
         session.loading = false;
         session.loadError = false;
+
+        // Ignore stale GET responses older than a server version already confirmed via PUT.
+        if (session.loaded && doc.version < session.serverVersion) {
+          if (this.activeKey === session.key) {
+            this.deps.onLoadState(session.key, { loading: false, error: false });
+          }
+          return;
+        }
+
+        session.loaded = true;
         session.serverVersion = doc.version;
 
         if (session.draftSeq === 0) {
           session.draft = cloneDrawings(doc.drawings);
           session.dirty = false;
+          session.deletedIds.clear();
         } else {
           const localIds = new Set(session.draft.map((d) => d.id));
           const merged = [
-            ...cloneDrawings(doc.drawings.filter((d) => !localIds.has(d.id))),
+            ...cloneDrawings(
+              doc.drawings.filter((d) => !localIds.has(d.id) && !session.deletedIds.has(d.id)),
+            ),
             ...session.draft,
           ];
           session.draft = merged;
@@ -236,7 +270,12 @@ export class DrawingsSyncManager {
         }
       })
       .catch((err) => {
-        if (session.disposed || ctrl.signal.aborted || this.currentUserId !== session.userId) {
+        if (
+          session.disposed
+          || ctrl.signal.aborted
+          || session.loadSeq !== seq
+          || this.currentUserId !== session.userId
+        ) {
           return;
         }
         session.loading = false;
@@ -293,6 +332,7 @@ export class DrawingsSyncManager {
         if (session.draftSeq === sentSeq) {
           session.draft = cloneDrawings(saved.drawings);
           session.dirty = false;
+          session.deletedIds.clear();
           if (this.activeKey === session.key) {
             this.deps.onItems(session.key, session.draft);
           }
@@ -320,6 +360,7 @@ export class DrawingsSyncManager {
           }
           session.draftSeq = 0;
           session.dirty = false;
+          session.deletedIds.clear();
           session.loaded = false;
           this.startLoad(session);
           return;

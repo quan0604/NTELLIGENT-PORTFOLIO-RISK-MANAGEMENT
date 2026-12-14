@@ -223,4 +223,151 @@ describe("DrawingsSyncManager", () => {
     expect(latestIds).toEqual(["other-session-1"]);
     mgr.dispose();
   });
+
+  it("BUG 28-F: reloads session A after A -> B -> A while initial GET A was pending, even when transport ignores AbortSignal", async () => {
+    const getA1 = deferred<DrawingsDocument>();
+    const getA2 = deferred<DrawingsDocument>();
+    let getACount = 0;
+    const putCalls: { instId: number | string; base_version: number; ids: string[] }[] = [];
+    const itemsByKey = new Map<string, string[]>();
+
+    const mgr = new DrawingsSyncManager({
+      getDrawings: (instId) => {
+        if (instId === 5) {
+          getACount += 1;
+          return getACount === 1 ? getA1.promise : getA2.promise;
+        }
+        return Promise.resolve({ version: 0, drawings: [] });
+      },
+      putDrawings: async (instId, payload) => {
+        putCalls.push({ instId, base_version: payload.base_version, ids: payload.drawings.map((d) => d.id) });
+        return { version: payload.base_version + 1, drawings: payload.drawings };
+      },
+      onItems: (key, items) => itemsByKey.set(key, items.map((d) => d.id)),
+      onLoadState: () => {},
+      onToast: () => {},
+    });
+
+    // Open A (XAUUSD = 5), draw fib while GET A #1 is pending
+    mgr.activateSession("u1", 5, "csrf-1");
+    const fib = makeDrawing("fib-1", "fib-retracement");
+    mgr.scheduleSave([fib]);
+
+    // Switch A -> B (BTCUSDT = 1) -> A (XAUUSD = 5)
+    mgr.activateSession("u1", 1, "csrf-1");
+    await vi.runAllTimersAsync();
+    mgr.activateSession("u1", 5, "csrf-1");
+
+    // Must have started GET A #2!
+    expect(getACount).toBe(2);
+
+    // Draw horizontal after returning to A
+    const horiz = makeDrawing("horiz-1", "horizontal");
+    mgr.scheduleSave([fib, horiz]);
+
+    // Transport ignores AbortSignal and resolves old GET A #1 with stale empty/different data -> must be ignored!
+    getA1.resolve({ version: 99, drawings: [makeDrawing("stale-1")] });
+    await vi.runAllTimersAsync();
+    expect(itemsByKey.get("u1::5")).toEqual(["fib-1", "horiz-1"]);
+
+    // Resolve GET A #2 -> merges cleanly and flushes PUT with both drawings
+    getA2.resolve({ version: 0, drawings: [] });
+    await vi.runAllTimersAsync();
+
+    expect(itemsByKey.get("u1::5")).toEqual(["fib-1", "horiz-1"]);
+    expect(putCalls.some((p) => p.instId === 5 && p.base_version === 0 && p.ids.join(",") === "fib-1,horiz-1")).toBe(true);
+    mgr.dispose();
+  });
+
+  it("BUG 28-G: refresh GET resolving before or after delete PUT never resurrects deleted drawing or regresses serverVersion", async () => {
+    const fibA = makeDrawing("fib-a", "fib-retracement");
+    const srvB = makeDrawing("srv-b", "horizontal");
+
+    // Case 1: GET refresh resolves BEFORE delete PUT runs
+    let getStep = 0;
+    const refreshGet1 = deferred<DrawingsDocument>();
+    const putCalls1: { base_version: number; ids: string[] }[] = [];
+    const items1: string[][] = [];
+
+    const mgr1 = new DrawingsSyncManager({
+      getDrawings: () => {
+        getStep += 1;
+        if (getStep === 1) return Promise.resolve({ version: 1, drawings: [fibA] });
+        if (getStep === 2) return Promise.resolve({ version: 0, drawings: [] }); // inst B
+        return refreshGet1.promise; // refresh GET on A
+      },
+      putDrawings: async (_id, payload) => {
+        putCalls1.push({ base_version: payload.base_version, ids: payload.drawings.map((d) => d.id) });
+        return { version: payload.base_version + 1, drawings: payload.drawings };
+      },
+      onItems: (key, items) => {
+        if (key === "u1::5") items1.push(items.map((d) => d.id));
+      },
+      onLoadState: () => {},
+      onToast: () => {},
+    });
+
+    mgr1.activateSession("u1", 5, "csrf-1");
+    await vi.runAllTimersAsync();
+    mgr1.activateSession("u1", 1, "csrf-1");
+    await vi.runAllTimersAsync();
+    mgr1.activateSession("u1", 5, "csrf-1");
+
+    // Delete fibA while refresh GET is pending
+    mgr1.scheduleSave([]);
+    // Refresh GET resolves with version 1 [fibA, srvB] (srvB is an untouched server drawing)
+    refreshGet1.resolve({ version: 1, drawings: [fibA, srvB] });
+    await vi.runAllTimersAsync();
+
+    // fibA must NOT be resurrected; srvB is preserved; PUT sends base_version=1 without fibA
+    expect(items1[items1.length - 1]).toEqual(["srv-b"]);
+    expect(putCalls1[putCalls1.length - 1]).toEqual({ base_version: 1, ids: ["srv-b"] });
+    mgr1.dispose();
+
+    // Case 2: Delete PUT succeeds (version 1 -> 2) BEFORE stale refresh GET (version 1) resolves
+    let getStep2 = 0;
+    const refreshGet2 = deferred<DrawingsDocument>();
+    const putCalls2: { base_version: number; ids: string[] }[] = [];
+    const items2: string[][] = [];
+
+    const mgr2 = new DrawingsSyncManager({
+      getDrawings: () => {
+        getStep2 += 1;
+        if (getStep2 === 1) return Promise.resolve({ version: 1, drawings: [fibA] });
+        if (getStep2 === 2) return Promise.resolve({ version: 0, drawings: [] });
+        return refreshGet2.promise;
+      },
+      putDrawings: async (_id, payload) => {
+        putCalls2.push({ base_version: payload.base_version, ids: payload.drawings.map((d) => d.id) });
+        return { version: payload.base_version + 1, drawings: payload.drawings };
+      },
+      onItems: (key, items) => {
+        if (key === "u1::5") items2.push(items.map((d) => d.id));
+      },
+      onLoadState: () => {},
+      onToast: () => {},
+    });
+
+    mgr2.activateSession("u1", 5, "csrf-1");
+    await vi.runAllTimersAsync();
+    mgr2.activateSession("u1", 1, "csrf-1");
+    await vi.runAllTimersAsync();
+    mgr2.activateSession("u1", 5, "csrf-1");
+
+    // Delete fibA and let 800ms PUT complete (serverVersion becomes 2)
+    mgr2.scheduleSave([]);
+    await vi.advanceTimersByTimeAsync(850);
+    expect(putCalls2).toEqual([{ base_version: 1, ids: [] }]);
+
+    // Now stale refresh GET (version 1) resolves -> must NOT resurrect fibA or regress serverVersion to 1
+    refreshGet2.resolve({ version: 1, drawings: [fibA] });
+    await vi.runAllTimersAsync();
+
+    expect(items2[items2.length - 1]).toEqual([]);
+    // Next edit must send base_version=2, not 1
+    mgr2.scheduleSave([srvB]);
+    await vi.advanceTimersByTimeAsync(850);
+    expect(putCalls2[1]).toEqual({ base_version: 2, ids: ["srv-b"] });
+    mgr2.dispose();
+  });
 });
