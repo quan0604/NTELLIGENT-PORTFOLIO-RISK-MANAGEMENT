@@ -110,6 +110,113 @@ function loadDockOpen(): boolean {
   }
 }
 
+export class ScriptMutationTracker {
+  private seq = 0;
+  private readonly savingIds = new Map<string, number>();
+  private readonly savingUnsavedSessions = new Map<number, number>();
+  private readonly deletingIds = new Map<string, number>();
+  private readonly confirmedDeletedIds = new Set<string>();
+  private readonly confirmedPutSeq = new Map<string, number>();
+
+  reset(): void {
+    this.seq = 0;
+    this.savingIds.clear();
+    this.savingUnsavedSessions.clear();
+    this.deletingIds.clear();
+    this.confirmedDeletedIds.clear();
+    this.confirmedPutSeq.clear();
+  }
+
+  isDeleting(scriptId: string | null): boolean {
+    return scriptId !== null && this.deletingIds.has(scriptId);
+  }
+
+  deletingIdSet(): Set<string> {
+    return new Set(this.deletingIds.keys());
+  }
+
+  savingIdSet(): Set<string> {
+    return new Set(this.savingIds.keys());
+  }
+
+  savingUnsavedSessionSet(): Set<number> {
+    return new Set(this.savingUnsavedSessions.keys());
+  }
+
+  tryBeginSave(targetSavedId: string | null, editorSession: number): number | null {
+    if (targetSavedId !== null) {
+      if (
+        this.deletingIds.has(targetSavedId)
+        || this.savingIds.has(targetSavedId)
+        || this.confirmedDeletedIds.has(targetSavedId)
+      ) {
+        return null;
+      }
+      const opSeq = ++this.seq;
+      this.savingIds.set(targetSavedId, opSeq);
+      return opSeq;
+    }
+    if (this.savingUnsavedSessions.has(editorSession)) {
+      return null;
+    }
+    const opSeq = ++this.seq;
+    this.savingUnsavedSessions.set(editorSession, opSeq);
+    return opSeq;
+  }
+
+  endSave(targetSavedId: string | null, editorSession: number, opSeq: number): void {
+    if (targetSavedId !== null) {
+      if (this.savingIds.get(targetSavedId) === opSeq) {
+        this.savingIds.delete(targetSavedId);
+      }
+      return;
+    }
+    if (this.savingUnsavedSessions.get(editorSession) === opSeq) {
+      this.savingUnsavedSessions.delete(editorSession);
+    }
+  }
+
+  confirmSaveSuccess(scriptId: string, opSeq: number): boolean {
+    // Sau khi DELETE thành công trên server, UUID đã bị xóa không bao giờ được phép hồi sinh trong UI.
+    if (this.confirmedDeletedIds.has(scriptId)) {
+      return false;
+    }
+    const prevConfirmed = this.confirmedPutSeq.get(scriptId) ?? 0;
+    if (opSeq <= prevConfirmed) {
+      return false;
+    }
+    this.confirmedPutSeq.set(scriptId, opSeq);
+    return true;
+  }
+
+  tryBeginDelete(scriptId: string): number | null {
+    if (this.deletingIds.has(scriptId) || this.confirmedDeletedIds.has(scriptId)) {
+      return null;
+    }
+    const opSeq = ++this.seq;
+    this.deletingIds.set(scriptId, opSeq);
+    return opSeq;
+  }
+
+  endDelete(scriptId: string, opSeq: number): void {
+    if (this.deletingIds.get(scriptId) === opSeq) {
+      this.deletingIds.delete(scriptId);
+    }
+  }
+
+  confirmDeleteSuccess(scriptId: string): boolean {
+    if (this.confirmedDeletedIds.has(scriptId)) {
+      return false;
+    }
+    this.confirmedDeletedIds.add(scriptId);
+    return true;
+  }
+
+  isConfirmedDeleted(scriptId: string): boolean {
+    return this.confirmedDeletedIds.has(scriptId);
+  }
+}
+
 export interface ExecuteScriptSaveParams {
   targetSaved: UserScript | null;
   name: string;
@@ -126,7 +233,8 @@ export interface ExecuteScriptSaveParams {
   onSelectSavedId: (id: string) => void;
   onToastSaved: () => void;
   onSaveError: (message: string, conflict: boolean) => void;
-  onSettledForSession: () => void;
+  onSettledForSession?: () => void;
+  onSettledForUser?: () => void;
 }
 
 export async function executeScriptSave(params: ExecuteScriptSaveParams): Promise<void> {
@@ -151,8 +259,8 @@ export async function executeScriptSave(params: ExecuteScriptSaveParams): Promis
 
     if (!params.isCurrentUser()) return;
     if (params.canApplyToScript && !params.canApplyToScript(saved.id)) return;
-    // Luôn cập nhật danh sách (gồm updated_at mới của A) ngay cả khi người dùng đã chuyển sang script khác,
-    // trừ khi script này đã bị mutation mới hơn (như DELETE) thay thế.
+    // Luôn cập nhật danh sách (gồm updated_at mới của A) ngay cả khi người dùng đã chuyển sang script khác
+    // hoặc khi DELETE khởi tạo sau bị lỗi; chỉ bỏ qua khi server đã xác nhận xóa ID này.
     params.onUpsertScript(saved);
     if (!params.isCurrentSession()) return;
     params.onSelectSavedId(saved.id);
@@ -165,8 +273,11 @@ export async function executeScriptSave(params: ExecuteScriptSaveParams): Promis
       params.onSaveError(messageWithRequestId(err, "Không thể lưu script. Vui lòng thử lại."), false);
     }
   } finally {
-    if (params.isCurrentUser() && params.isCurrentSession()) {
-      params.onSettledForSession();
+    if (params.isCurrentUser()) {
+      params.onSettledForUser?.();
+      if (params.isCurrentSession()) {
+        params.onSettledForSession?.();
+      }
     }
   }
 }
@@ -183,6 +294,7 @@ export interface ExecuteScriptDeleteParams {
   onClearSelection: () => void;
   onToastDeleted: (script: UserScript) => void;
   onDeleteError: (err: unknown) => void;
+  onSettledForUser?: () => void;
 }
 
 export async function executeScriptDelete(params: ExecuteScriptDeleteParams): Promise<void> {
@@ -198,6 +310,10 @@ export async function executeScriptDelete(params: ExecuteScriptDeleteParams): Pr
   } catch (err) {
     if (!params.isCurrentUser()) return;
     params.onDeleteError(err);
+  } finally {
+    if (params.isCurrentUser()) {
+      params.onSettledForUser?.();
+    }
   }
 }
 
@@ -277,7 +393,10 @@ export function WorkspacePage({
   const [compileError, setCompileError] = useState<CompileError | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveConflict, setSaveConflict] = useState(false);
-  const [savingScript, setSavingScript] = useState(false);
+  const [savingScriptIds, setSavingScriptIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [savingUnsavedSessions, setSavingUnsavedSessions] = useState<ReadonlySet<number>>(() => new Set());
+  const [deletingScriptIds, setDeletingScriptIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [editorSession, setEditorSession] = useState(0);
   const [activeScript, setActiveScript] = useState<CompiledProgram | null>(null);
   const [savedScriptsState, setSavedScriptsState] = useState<SideSectionState<UserScript>>({
     userId,
@@ -325,8 +444,7 @@ export function WorkspacePage({
   const editorSessionRef = useRef(0);
   const selectedSavedScriptIdRef = useRef<string | null>(selectedSavedScriptId);
   selectedSavedScriptIdRef.current = selectedSavedScriptId;
-  const scriptMutationSeqRef = useRef<Map<string, number>>(new Map());
-  const nextScriptMutationSeqRef = useRef(0);
+  const scriptMutationTrackerRef = useRef(new ScriptMutationTracker());
   const dockFocusTimerRef = useRef<number | null>(null);
   const alertsRef = useRef<PriceAlert[]>([]);
   alertsRef.current = alertsState.userId === userId ? alertsState.items : [];
@@ -387,6 +505,7 @@ export function WorkspacePage({
       refreshControllerRef.current = null;
       for (const ctrl of scriptsSaveControllersRef.current) ctrl.abort();
       scriptsSaveControllersRef.current.clear();
+      scriptMutationTrackerRef.current.reset();
       if (dockFocusTimerRef.current !== null) {
         window.clearTimeout(dockFocusTimerRef.current);
         dockFocusTimerRef.current = null;
@@ -397,6 +516,20 @@ export function WorkspacePage({
     };
   }, []);
 
+  const syncScriptMutationUi = useCallback(() => {
+    const tracker = scriptMutationTrackerRef.current;
+    setSavingScriptIds(tracker.savingIdSet());
+    setSavingUnsavedSessions(tracker.savingUnsavedSessionSet());
+    setDeletingScriptIds(tracker.deletingIdSet());
+  }, []);
+
+  const bumpEditorSession = useCallback((): number => {
+    const next = editorSessionRef.current + 1;
+    editorSessionRef.current = next;
+    setEditorSession(next);
+    return next;
+  }, []);
+
   // Đặt lại trạng thái cảnh báo cục bộ khi đổi tài khoản (chạy trước effect tải cảnh báo)
   useEffect(() => {
     refreshControllerRef.current?.abort();
@@ -404,9 +537,10 @@ export function WorkspacePage({
     for (const ctrl of scriptsSaveControllersRef.current) ctrl.abort();
     scriptsSaveControllersRef.current.clear();
     scriptsSaveOpRef.current += 1;
-    editorSessionRef.current += 1;
+    bumpEditorSession();
     selectedSavedScriptIdRef.current = null;
-    scriptMutationSeqRef.current.clear();
+    scriptMutationTrackerRef.current.reset();
+    syncScriptMutationUi();
     syncGateRef.current.reset(userId);
     triggerTrackerRef.current.reset();
     quoteTrackerRef.current.clear();
@@ -416,12 +550,11 @@ export function WorkspacePage({
     setIndMenu({ open: false, anchorRect: null });
     setIndicatorsState({ userId, items: loadUserIndicators(userId) });
     setSelectedSavedScriptId(null);
-    setSavingScript(false);
     setSaveError(null);
     setSaveConflict(false);
     setCompileError(null);
     setActiveScript(null);
-  }, [userId]);
+  }, [userId, bumpEditorSession, syncScriptMutationUi]);
 
   useEffect(() => {
     if (!userId) {
@@ -439,7 +572,8 @@ export function WorkspacePage({
     listScripts(controller.signal)
       .then((items) => {
         if (!mountedRef.current || controller.signal.aborted || userIdRef.current !== expectedUserId) return;
-        setSavedScriptsState({ userId: expectedUserId, loading: false, error: false, items });
+        const filtered = items.filter((item) => !scriptMutationTrackerRef.current.isConfirmedDeleted(item.id));
+        setSavedScriptsState({ userId: expectedUserId, loading: false, error: false, items: filtered });
       })
       .catch(() => {
         if (!mountedRef.current || controller.signal.aborted || userIdRef.current !== expectedUserId) return;
@@ -784,7 +918,7 @@ export function WorkspacePage({
   const selectTemplateInEditor = useCallback((templateId: string) => {
     const tpl = SCRIPT_TEMPLATES.find((t) => t.id === templateId);
     if (!tpl) return;
-    editorSessionRef.current += 1;
+    bumpEditorSession();
     selectedSavedScriptIdRef.current = null;
     setSelectedTemplateId(tpl.id);
     setSelectedSavedScriptId(null);
@@ -792,24 +926,29 @@ export function WorkspacePage({
     setCompileError(null);
     setSaveError(null);
     setSaveConflict(false);
-    setSavingScript(false);
-  }, []);
+  }, [bumpEditorSession]);
 
   const selectSavedScriptInEditor = useCallback((script: UserScript) => {
-    editorSessionRef.current += 1;
+    bumpEditorSession();
     selectedSavedScriptIdRef.current = script.id;
     setSelectedSavedScriptId(script.id);
     setScriptCode(script.code);
     setCompileError(null);
     setSaveError(null);
     setSaveConflict(false);
-    setSavingScript(false);
-  }, []);
+  }, [bumpEditorSession]);
 
   const handleSaveScript = useCallback(async () => {
-    if (!userId || !csrfToken || savingScript) return;
+    if (!userId || !csrfToken) return;
     const expectedUserId = userId;
     const expectedSession = editorSessionRef.current;
+    const targetIdSnapshot = selectedSavedScriptIdRef.current;
+    const targetSavedSnapshot = targetIdSnapshot
+      ? savedScripts.find((s) => s.id === targetIdSnapshot) ?? null
+      : null;
+
+    if (scriptMutationTrackerRef.current.isDeleting(targetSavedSnapshot?.id ?? null)) return;
+
     const codeSnapshot = scriptCode;
     const byteLen = new TextEncoder().encode(codeSnapshot).length;
     if (byteLen > 32 * 1024) {
@@ -817,6 +956,13 @@ export function WorkspacePage({
       setSaveError("Mã script vượt quá giới hạn 32.768 byte UTF-8.");
       return;
     }
+
+    const opSeq = scriptMutationTrackerRef.current.tryBeginSave(
+      targetSavedSnapshot?.id ?? null,
+      expectedSession,
+    );
+    if (opSeq === null) return;
+    syncScriptMutationUi();
 
     const compiled = compileScript(codeSnapshot);
     let scriptName: string;
@@ -826,7 +972,7 @@ export function WorkspacePage({
       scriptKind = compiled.program.isStrategy ? "strategy" : "indicator";
     } else {
       const headerMatch = /(?:indicator|strategy)\(\s*"([^"\r\n]+)"/.exec(codeSnapshot);
-      const fallbackName = selectedSavedScript?.name
+      const fallbackName = targetSavedSnapshot?.name
         ?? SCRIPT_TEMPLATES.find((t) => t.id === selectedTemplateId)?.name
         ?? "Script của tôi";
       scriptName = (headerMatch?.[1]?.trim() || fallbackName).slice(0, 80);
@@ -836,13 +982,7 @@ export function WorkspacePage({
     const controller = new AbortController();
     scriptsSaveControllersRef.current.add(controller);
     const opId = ++scriptsSaveOpRef.current;
-    const targetSavedSnapshot = selectedSavedScript;
-    const mutSeq = targetSavedSnapshot ? ++nextScriptMutationSeqRef.current : null;
-    if (targetSavedSnapshot && mutSeq !== null) {
-      scriptMutationSeqRef.current.set(targetSavedSnapshot.id, mutSeq);
-    }
 
-    setSavingScript(true);
     setSaveError(null);
     setSaveConflict(false);
     try {
@@ -859,8 +999,7 @@ export function WorkspacePage({
           mountedRef.current && !controller.signal.aborted && userIdRef.current === expectedUserId,
         isCurrentSession: () =>
           editorSessionRef.current === expectedSession && scriptsSaveOpRef.current === opId,
-        canApplyToScript: (id) =>
-          targetSavedSnapshot ? scriptMutationSeqRef.current.get(id) === mutSeq : !scriptMutationSeqRef.current.has(id),
+        canApplyToScript: (id) => scriptMutationTrackerRef.current.confirmSaveSuccess(id, opSeq),
         onUpsertScript: (saved) => {
           setSavedScriptsState((prev) => {
             if (prev.userId !== expectedUserId) return prev;
@@ -878,7 +1017,14 @@ export function WorkspacePage({
           setSaveConflict(conflict);
           setSaveError(message);
         },
-        onSettledForSession: () => setSavingScript(false),
+        onSettledForUser: () => {
+          scriptMutationTrackerRef.current.endSave(
+            targetSavedSnapshot?.id ?? null,
+            expectedSession,
+            opSeq,
+          );
+          syncScriptMutationUi();
+        },
       });
     } finally {
       scriptsSaveControllersRef.current.delete(controller);
@@ -886,21 +1032,23 @@ export function WorkspacePage({
   }, [
     userId,
     csrfToken,
-    savingScript,
     scriptCode,
-    selectedSavedScript,
+    savedScripts,
     selectedTemplateId,
     onToast,
+    syncScriptMutationUi,
   ]);
 
   const handleDeleteSavedScript = useCallback(
     async (script: UserScript) => {
       if (!userId || !csrfToken) return;
       const expectedUserId = userId;
+      const delSeq = scriptMutationTrackerRef.current.tryBeginDelete(script.id);
+      if (delSeq === null) return;
+      syncScriptMutationUi();
+
       const controller = new AbortController();
       scriptsSaveControllersRef.current.add(controller);
-      const delSeq = ++nextScriptMutationSeqRef.current;
-      scriptMutationSeqRef.current.set(script.id, delSeq);
       try {
         await executeScriptDelete({
           script,
@@ -909,7 +1057,7 @@ export function WorkspacePage({
           deleteFn: deleteScript,
           isCurrentUser: () =>
             mountedRef.current && !controller.signal.aborted && userIdRef.current === expectedUserId,
-          canApplyToScript: (id) => scriptMutationSeqRef.current.get(id) === delSeq,
+          canApplyToScript: (id) => scriptMutationTrackerRef.current.confirmDeleteSuccess(id),
           isSelectedScript: (id) => selectedSavedScriptIdRef.current === id,
           onRemoveScript: (id) => {
             setSavedScriptsState((prev) =>
@@ -919,21 +1067,26 @@ export function WorkspacePage({
             );
           },
           onClearSelection: () => {
-            editorSessionRef.current += 1;
+            bumpEditorSession();
             selectedSavedScriptIdRef.current = null;
             setSelectedSavedScriptId(null);
-            setSavingScript(false);
+            setSaveError(null);
+            setSaveConflict(false);
           },
           onToastDeleted: (removed) =>
             onToast(`Đã xóa "${removed.name}"`, "Script đã được gỡ khỏi danh sách đã lưu."),
           onDeleteError: (err) =>
             onToast("Không xóa được script", messageWithRequestId(err, "Vui lòng thử lại."), "warn"),
+          onSettledForUser: () => {
+            scriptMutationTrackerRef.current.endDelete(script.id, delSeq);
+            syncScriptMutationUi();
+          },
         });
       } finally {
         scriptsSaveControllersRef.current.delete(controller);
       }
     },
-    [userId, csrfToken, onToast],
+    [userId, csrfToken, onToast, bumpEditorSession, syncScriptMutationUi],
   );
 
   const sym = activeInstrument?.symbol ?? "—";
@@ -1334,8 +1487,15 @@ export function WorkspacePage({
               saveError={saveError}
               saveConflict={saveConflict}
               compiledActive={activeScript}
-              saving={savingScript}
-              canSave={Boolean(userId && csrfToken)}
+              saving={
+                selectedSavedScript
+                  ? savingScriptIds.has(selectedSavedScript.id)
+                  : savingUnsavedSessions.has(editorSession)
+              }
+              canSave={
+                Boolean(userId && csrfToken)
+                && !(selectedSavedScript ? deletingScriptIds.has(selectedSavedScript.id) : false)
+              }
               onSelectTemplate={selectTemplateInEditor}
               onCodeChange={(next) => {
                 setScriptCode(next);

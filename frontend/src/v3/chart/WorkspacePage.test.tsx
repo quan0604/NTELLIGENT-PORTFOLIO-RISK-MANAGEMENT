@@ -9,7 +9,7 @@ import { syncEngineBars } from "./ChartCanvas";
 import { ContextMenu } from "./ContextMenu";
 import { IndicatorLegend } from "./IndicatorLegend";
 import { IndicatorMenu } from "./IndicatorMenu";
-import { executeScriptDelete, executeScriptSave } from "./WorkspacePage";
+import { ScriptMutationTracker, executeScriptDelete, executeScriptSave } from "./WorkspacePage";
 import { ChartEngine } from "./engine/ChartEngine";
 
 function bar(openTime: number, close: string, high = close): InstrumentBar {
@@ -472,5 +472,204 @@ describe("planRender & syncEngineBars history sync", () => {
     await putAPromise;
     expect(items.map((s) => s.id)).toEqual(["scr-b"]);
     expect(selectedId).toBe("scr-b");
+  });
+
+  it("handles BUG 44-C (failed PUT after DELETE starts never discards DELETE 204) and BUG 44-D1/D2 (failed DELETE never discards PUT 200 t2) with non-aborting transport", async () => {
+    const scriptA: UserScript = {
+      id: "scr-a",
+      name: "Script A",
+      code: "plot(close)",
+      kind: "indicator",
+      created_at: "2026-12-13T09:00:00Z",
+      updated_at: "2026-12-13T09:00:00.000001Z",
+    };
+    const scriptB: UserScript = {
+      id: "scr-b",
+      name: "Script B",
+      code: "plot(open)",
+      kind: "indicator",
+      created_at: "2026-12-13T09:05:00Z",
+      updated_at: "2026-12-13T09:05:00.000001Z",
+    };
+
+    // 1. Synchronous lock guarantees on ScriptMutationTracker (Cases C, E, F, G, H)
+    const tracker = new ScriptMutationTracker();
+    const delSeq = tracker.tryBeginDelete("scr-a");
+    expect(delSeq).not.toBeNull();
+    expect(tracker.isDeleting("scr-a")).toBe(true);
+    expect(tracker.tryBeginDelete("scr-a")).toBeNull(); // Case E: duplicate DELETE blocked
+    expect(tracker.tryBeginSave("scr-a", 1)).toBeNull(); // Case C: PUT A blocked while DELETE A pending
+    const saveBSeq = tracker.tryBeginSave("scr-b", 2); // Case F: Save B allowed
+    expect(saveBSeq).not.toBeNull();
+    tracker.endSave("scr-b", 2, saveBSeq!);
+    tracker.endDelete("scr-a", delSeq!);
+    expect(tracker.isDeleting("scr-a")).toBe(false); // Case G: unlocked after DELETE fails
+    const saveASeq = tracker.tryBeginSave("scr-a", 1);
+    expect(saveASeq).not.toBeNull();
+    expect(tracker.tryBeginSave("scr-a", 3)).toBeNull(); // Case H: A still blocked across session B -> A switch
+    expect(tracker.tryBeginDelete("scr-a")).not.toBeNull(); // Case B: DELETE A allowed while PUT A pending
+
+    // 2. Concurrent execution fallback: even if PUT 404 runs after DELETE A starts, DELETE 204 still removes & unlinks A (BUG 44-C)
+    const cTracker = new ScriptMutationTracker();
+    let items: UserScript[] = [scriptA, scriptB];
+    let selectedId: string | null = "scr-a";
+    let currentUser = "u-1";
+    let resolveDel!: () => void;
+    const cDelSeq = cTracker.tryBeginDelete("scr-a")!;
+    const delPromise = executeScriptDelete({
+      script: scriptA,
+      csrfToken: "csrf",
+      signal: new AbortController().signal,
+      deleteFn: () => new Promise<void>((r) => { resolveDel = r; }),
+      isCurrentUser: () => currentUser === "u-1",
+      canApplyToScript: (id) => cTracker.confirmDeleteSuccess(id),
+      isSelectedScript: (id) => selectedId === id,
+      onRemoveScript: (id) => { items = items.filter((s) => s.id !== id); },
+      onClearSelection: () => { selectedId = null; },
+      onToastDeleted: () => {},
+      onDeleteError: () => {},
+      onSettledForUser: () => cTracker.endDelete("scr-a", cDelSeq),
+    });
+
+    const saveErrors: string[] = [];
+    await executeScriptSave({
+      targetSaved: scriptA,
+      name: "Script A",
+      code: "plot(high)",
+      kind: "indicator",
+      csrfToken: "csrf",
+      signal: new AbortController().signal,
+      createFn: vi.fn(),
+      updateFn: () => Promise.reject(new ApiError(404, { code: "not_found", message: "Not found" })),
+      isCurrentUser: () => currentUser === "u-1",
+      isCurrentSession: () => true,
+      canApplyToScript: (id) => cTracker.confirmSaveSuccess(id, 999),
+      onUpsertScript: () => {},
+      onSelectSavedId: (id) => { selectedId = id; },
+      onToastSaved: () => {},
+      onSaveError: (m) => saveErrors.push(m),
+      onSettledForUser: () => {},
+    });
+    expect(saveErrors).toHaveLength(1);
+
+    resolveDel();
+    await delPromise;
+    expect(items.map((s) => s.id)).toEqual(["scr-b"]);
+    expect(selectedId).toBeNull();
+    expect(cTracker.isConfirmedDeleted("scr-a")).toBe(true);
+
+    // 3. BUG 44-D1 & D2: PUT A 200 (t2) with DELETE A failing before PUT arrives (D1) and after PUT arrives (D2)
+    for (const order of ["D1", "D2"] as const) {
+      const dTracker = new ScriptMutationTracker();
+      let dItems: UserScript[] = [scriptA, scriptB];
+      let dSelected: string | null = "scr-a";
+      let editorText = "plot(high)";
+      const putOp = dTracker.tryBeginSave("scr-a", 1)!;
+      let resolvePut!: (v: UserScript) => void;
+      const putP = executeScriptSave({
+        targetSaved: scriptA,
+        name: "Script A",
+        code: "plot(high)",
+        kind: "indicator",
+        csrfToken: "csrf",
+        signal: new AbortController().signal,
+        createFn: vi.fn(),
+        updateFn: () => new Promise<UserScript>((r) => { resolvePut = r; }),
+        isCurrentUser: () => true,
+        isCurrentSession: () => true,
+        canApplyToScript: (id) => dTracker.confirmSaveSuccess(id, putOp),
+        onUpsertScript: (saved) => { dItems = [saved, ...dItems.filter((x) => x.id !== saved.id)]; },
+        onSelectSavedId: (id) => { dSelected = id; },
+        onToastSaved: () => {},
+        onSaveError: () => {},
+        onSettledForUser: () => dTracker.endSave("scr-a", 1, putOp),
+      });
+
+      const dDelOp = dTracker.tryBeginDelete("scr-a")!;
+      let rejectDel!: (e: unknown) => void;
+      const delErrors: unknown[] = [];
+      const delP = executeScriptDelete({
+        script: scriptA,
+        csrfToken: "csrf",
+        signal: new AbortController().signal,
+        deleteFn: () => new Promise<void>((_, rej) => { rejectDel = rej; }),
+        isCurrentUser: () => true,
+        canApplyToScript: (id) => dTracker.confirmDeleteSuccess(id),
+        isSelectedScript: (id) => dSelected === id,
+        onRemoveScript: (id) => { dItems = dItems.filter((s) => s.id !== id); },
+        onClearSelection: () => { dSelected = null; },
+        onToastDeleted: () => {},
+        onDeleteError: (e) => delErrors.push(e),
+        onSettledForUser: () => dTracker.endDelete("scr-a", dDelOp),
+      });
+
+      // User types codeV3 while PUT A is still in flight
+      editorText = "plot(hl2)";
+
+      if (order === "D1") {
+        rejectDel(new Error("delete failed"));
+        await delP;
+        resolvePut({ ...scriptA, code: "plot(high)", updated_at: "2026-12-13T10:40:00.000002Z" });
+        await putP;
+      } else {
+        resolvePut({ ...scriptA, code: "plot(high)", updated_at: "2026-12-13T10:40:00.000002Z" });
+        await putP;
+        // During pending DELETE A after PUT finished, Save A remains locked until DELETE settles
+        expect(dTracker.isDeleting("scr-a")).toBe(true);
+        rejectDel(new Error("delete failed"));
+        await delP;
+      }
+
+      expect(delErrors).toHaveLength(1);
+      expect(dItems.find((s) => s.id === "scr-a")?.updated_at).toBe("2026-12-13T10:40:00.000002Z");
+      expect(dItems.find((s) => s.id === "scr-a")?.code).toBe("plot(high)");
+      expect(dSelected).toBe("scr-a");
+      expect(editorText).toBe("plot(hl2)");
+      expect(dTracker.isDeleting("scr-a")).toBe(false);
+    }
+
+    // 4. Cases J & K: Account switch (u-1 -> u-2) or unmount during DELETE with non-aborting transport leaks nothing
+    let staleRemoved = false;
+    let staleCleared = false;
+    let staleError = false;
+    let resolveLateDelete!: () => void;
+    let rejectLateDelete!: (e: unknown) => void;
+    let settledCalled = false;
+    const lateDelOk = executeScriptDelete({
+      script: scriptA,
+      csrfToken: "csrf",
+      signal: new AbortController().signal,
+      deleteFn: () => new Promise<void>((r) => { resolveLateDelete = r; }),
+      isCurrentUser: () => currentUser === "u-1",
+      canApplyToScript: () => true,
+      isSelectedScript: () => true,
+      onRemoveScript: () => { staleRemoved = true; },
+      onClearSelection: () => { staleCleared = true; },
+      onToastDeleted: () => { staleRemoved = true; },
+      onDeleteError: () => { staleError = true; },
+      onSettledForUser: () => { settledCalled = true; },
+    });
+    const lateDelErr = executeScriptDelete({
+      script: scriptA,
+      csrfToken: "csrf",
+      signal: new AbortController().signal,
+      deleteFn: () => new Promise<void>((_, rej) => { rejectLateDelete = rej; }),
+      isCurrentUser: () => currentUser === "u-1",
+      canApplyToScript: () => true,
+      isSelectedScript: () => true,
+      onRemoveScript: () => { staleRemoved = true; },
+      onClearSelection: () => { staleCleared = true; },
+      onToastDeleted: () => { staleRemoved = true; },
+      onDeleteError: () => { staleError = true; },
+      onSettledForUser: () => { settledCalled = true; },
+    });
+    currentUser = "u-2";
+    resolveLateDelete();
+    rejectLateDelete(new Error("late failure"));
+    await Promise.all([lateDelOk, lateDelErr]);
+    expect(staleRemoved).toBe(false);
+    expect(staleCleared).toBe(false);
+    expect(staleError).toBe(false);
+    expect(settledCalled).toBe(false);
   });
 });
