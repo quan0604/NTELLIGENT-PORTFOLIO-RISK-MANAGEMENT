@@ -7,6 +7,7 @@ import type { ChartType } from "./engine/draw";
 import type { Bar } from "./engine/scales";
 import { IndicatorLegend } from "./IndicatorLegend";
 import type { ActiveIndicator, IndicatorId } from "./indicators";
+import type { PriceActionConfig } from "./drawing/price-action";
 import type { Drawing, Point, ToolId } from "./drawing/types";
 import { ReplayBar, type ReplayBarProps } from "./ReplayBar";
 import type { CompiledProgram } from "./script/compile";
@@ -87,6 +88,7 @@ export interface ChartCanvasProps {
   replayBar?: ReplayBarProps | null;
   drawings?: readonly Drawing[];
   drawingTool?: ToolId | null;
+  priceActionConfig?: PriceActionConfig;
   onDrawingsChange?: (drawings: Drawing[]) => void;
   onDrawingStateChange?: (state: {
     tool: ToolId | null;
@@ -120,6 +122,7 @@ export function ChartCanvas({
   replayBar = null,
   drawings = [],
   drawingTool = null,
+  priceActionConfig = { fvg: false, orderBlock: false, liquidity: false },
   onDrawingsChange,
   onDrawingStateChange,
   engineRefOut,
@@ -205,6 +208,10 @@ export function ChartCanvas({
   useEffect(() => {
     engineRef.current?.setDrawingTool(drawingTool);
   }, [drawingTool]);
+
+  useEffect(() => {
+    engineRef.current?.setPriceActionConfig(priceActionConfig);
+  }, [priceActionConfig]);
 
   useEffect(() => {
     if (textNotePrompt) {

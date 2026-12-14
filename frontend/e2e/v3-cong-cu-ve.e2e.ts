@@ -705,3 +705,54 @@ test("Task 30: draws rectangle, gann-fan, ignores empty text note, saves valid t
   await expect(page.locator("#cv")).toBeVisible();
   expect(serverDoc.drawings).toHaveLength(3);
 });
+
+test("Task 31: toggles FVG, Order Block, and Liquidity layers with neutral labels and no buy/sell advice", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-t31", email: "t31@vidu.vn", display_name: "Minh", role: "user" }, csrf_token: "csrf-t31", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") {
+      await route.fulfill({ json: { google: false } });
+    } else if (pathname === "/api/v1/notifications") {
+      await route.fulfill({ json: { items: [], unread_count: 0 } });
+    } else if (pathname === "/api/v1/instruments") {
+      await route.fulfill({ json: { items: INSTRUMENTS } });
+    } else if (pathname === "/api/v1/instruments/5/candles") {
+      await route.fulfill({ json: { instrument_id: 5, interval: "5m", source: "simulated", bars: BARS_XAU } });
+    } else if (pathname.endsWith("/drawings")) {
+      await route.fulfill({ json: { version: 0, drawings: [] } });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+
+  await page.goto("/#/bieu-do?s=XAUUSD&i=5m");
+  await expect(page.locator("#cv")).toBeVisible();
+
+  const paBtn = page.locator(".ws-tools [aria-label='Lớp price action tự phát hiện']");
+  await paBtn.click();
+  const paMenu = page.locator("#paMenu");
+  await expect(paMenu).toBeVisible();
+  await expect(paMenu).not.toContainText(/mua|bán/i);
+
+  const fvgSwitch = paMenu.getByRole("switch", { name: /Vùng chênh lệch giá/ });
+  const obSwitch = paMenu.getByRole("switch", { name: /Khối lệnh/ });
+  const liqSwitch = paMenu.getByRole("switch", { name: /Thanh khoản/ });
+
+  await fvgSwitch.click();
+  await obSwitch.click();
+  await liqSwitch.click();
+  await expect(fvgSwitch).toHaveAttribute("aria-checked", "true");
+  await expect(obSwitch).toHaveAttribute("aria-checked", "true");
+  await expect(liqSwitch).toHaveAttribute("aria-checked", "true");
+  await expect(paBtn).toHaveAttribute("aria-pressed", "true");
+
+  // Toggle off and close via Escape
+  await fvgSwitch.click();
+  await expect(fvgSwitch).toHaveAttribute("aria-checked", "false");
+  await page.keyboard.press("Escape");
+  await expect(paMenu).toHaveCount(0);
+});

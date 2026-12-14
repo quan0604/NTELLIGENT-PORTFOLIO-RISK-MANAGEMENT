@@ -1,6 +1,7 @@
 import { nf } from "../../design/format";
 import { timeMsToX, xToTimeMs } from "../drawing/interaction";
 import { renderDrawings } from "../drawing/renderers";
+import type { ComputedPriceAction } from "../drawing/price-action";
 import type { Drawing, Point, ToolId } from "../drawing/types";
 import type { ComputedIndicators } from "../indicators";
 import { formatReplayPickTag } from "../replay-model";
@@ -38,6 +39,7 @@ export interface DrawState {
   drawings?: readonly Drawing[];
   pendingDrawing?: { tool: ToolId; points: Point[] } | null;
   selectedDrawingId?: string | null;
+  priceAction?: ComputedPriceAction | null;
 }
 
 function readThemeColors() {
@@ -451,6 +453,55 @@ export function drawChart(
       c.stroke();
       c.setLineDash([]);
       drawTag(c, vis.pw, y, nf(lv, priceDigits), colors.warn, "#1A1206", colors.mono);
+    }
+  }
+
+  // 7b. Lớp Price Action (Task 31)
+  if (state.priceAction) {
+    const paData = state.priceAction;
+    c.font = `10px ${colors.mono}`;
+    for (const gap of paData.gaps) {
+      if (gap.startIndex < 0 || gap.startIndex >= bars.length) continue;
+      const x0 = indexToX(Math.max(0, gap.startIndex - 2), vis, barWidth);
+      const endIdx = gap.endIndex ?? bars.length - 1;
+      const x1 = Math.min(vis.pw, indexToX(endIdx, vis, barWidth) + barWidth * 0.5);
+      if (x1 < 0 || x0 > vis.pw) continue;
+      const yTop = priceToY(gap.top, rg, mh);
+      const yBot = priceToY(gap.bottom, rg, mh);
+      if (yBot < 0 || yTop > mh) continue;
+      c.fillStyle = gap.kind === "up" ? colors.up : colors.dn;
+      c.globalAlpha = gap.filled ? 0.05 : 0.12;
+      c.fillRect(Math.max(0, x0), yTop, Math.max(2, x1 - Math.max(0, x0)), Math.max(1, yBot - yTop));
+      c.globalAlpha = 1;
+      if (!gap.filled) {
+        c.fillText(gap.kind === "up" ? "Vùng chênh lệch tăng" : "Vùng chênh lệch giảm", Math.max(4, x0 + 4), yTop + 10);
+      }
+    }
+    for (const ob of paData.orderBlocks) {
+      if (ob.index < 0 || ob.index >= bars.length) continue;
+      const x0 = indexToX(ob.index, vis, barWidth);
+      const x1 = Math.min(vis.pw, indexToX(bars.length - 1, vis, barWidth));
+      if (x1 < 0 || x0 > vis.pw) continue;
+      const yTop = priceToY(ob.top, rg, mh);
+      const yBot = priceToY(ob.bottom, rg, mh);
+      c.fillStyle = colors.acc;
+      c.globalAlpha = 0.09;
+      c.fillRect(Math.max(0, x0), yTop, Math.max(2, x1 - Math.max(0, x0)), Math.max(1, yBot - yTop));
+      c.globalAlpha = 1;
+      c.fillText("Khối lệnh", Math.max(4, x0 + 4), yTop + 10);
+    }
+    for (const lv of paData.liquidity) {
+      const y = Math.round(priceToY(lv.price, rg, mh)) + 0.5;
+      if (y < 0 || y > mh) continue;
+      c.setLineDash([2, 4]);
+      c.strokeStyle = colors.warn;
+      c.beginPath();
+      c.moveTo(0, y);
+      c.lineTo(vis.pw, y);
+      c.stroke();
+      c.setLineDash([]);
+      c.fillStyle = colors.warn;
+      c.fillText(`Thanh khoản (${lv.touches})`, 6, y - 4);
     }
   }
 

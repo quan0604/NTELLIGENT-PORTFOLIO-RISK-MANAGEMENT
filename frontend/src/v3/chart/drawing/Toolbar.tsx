@@ -7,12 +7,14 @@ export interface ToolbarProps {
   openGroup: ToolGroup["id"] | null;
   selectedLocked: boolean;
   allHidden: boolean;
+  priceActionOpen?: boolean;
+  priceActionActive?: boolean;
   onSelectCursor: () => void;
   onToggleGroup: (groupId: ToolGroup["id"], rect: { left: number; right: number; top: number }) => void;
   onDeleteSelected: () => void;
   onToggleLockSelected: () => void;
   onToggleHiddenAll: () => void;
-  onPlannedPriceAction: () => void;
+  onTogglePriceAction: (rect: { left: number; right: number; top: number }) => void;
 }
 
 export function Toolbar({
@@ -25,7 +27,9 @@ export function Toolbar({
   onDeleteSelected,
   onToggleLockSelected,
   onToggleHiddenAll,
-  onPlannedPriceAction,
+  priceActionOpen = false,
+  priceActionActive = false,
+  onTogglePriceAction,
 }: ToolbarProps) {
   const activeGroup = groupOfTool(activeTool);
 
@@ -67,7 +71,13 @@ export function Toolbar({
         type="button"
         className="tool"
         aria-label="Lớp price action tự phát hiện"
-        onClick={onPlannedPriceAction}
+        aria-haspopup="dialog"
+        aria-expanded={priceActionOpen}
+        aria-pressed={priceActionActive || priceActionOpen}
+        onClick={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          onTogglePriceAction({ left: rect.left, right: rect.right, top: rect.top });
+        }}
       >
         <Icon name="pa" />
       </button>

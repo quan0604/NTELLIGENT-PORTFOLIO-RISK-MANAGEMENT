@@ -1,4 +1,5 @@
 import { DrawingInteraction, timeMsToX, xToTimeMs } from "../drawing/interaction";
+import { computePriceAction, type ComputedPriceAction, type PriceActionConfig } from "../drawing/price-action";
 import type { Drawing, Point, ToolId } from "../drawing/types";
 import { computeInds, MAX_SUBPANES, type ActiveIndicator, type ComputedIndicators } from "../indicators";
 import { clampReplayStartIndex } from "../replay-model";
@@ -75,6 +76,8 @@ export class ChartEngine {
   private computedIndicators: ComputedIndicators = { over: [], bands: [], subs: [] };
   private script: CompiledProgram | null = null;
   private scriptResult: RunResult | null = null;
+  private priceActionConfig: PriceActionConfig = { fvg: false, orderBlock: false, liquidity: false };
+  private computedPriceAction: ComputedPriceAction | null = null;
   private readonly drawingInteraction = new DrawingInteraction();
   private saved: Bar[] | null = null;
   private rpIdx: number | null = null;
@@ -158,6 +161,23 @@ export class ChartEngine {
     this.off = clampOffset(this.off, this.data.length);
     this.computedIndicators = computeInds(this.data, this.indicators);
     this.scriptResult = this.script && this.data.length > 0 ? runScript(this.data, this.script) : null;
+    this.syncPriceAction();
+    this.draw();
+  }
+
+  private hasActivePriceAction(): boolean {
+    return this.priceActionConfig.fvg || this.priceActionConfig.orderBlock || this.priceActionConfig.liquidity;
+  }
+
+  private syncPriceAction(): void {
+    this.computedPriceAction = this.hasActivePriceAction()
+      ? computePriceAction(this.data, this.priceActionConfig)
+      : null;
+  }
+
+  setPriceActionConfig(config: PriceActionConfig): void {
+    this.priceActionConfig = { ...config };
+    this.syncPriceAction();
     this.draw();
   }
 
@@ -198,11 +218,13 @@ export class ChartEngine {
       this.priceT = null;
       this.computedIndicators = computeInds(this.data, this.indicators);
       this.scriptResult = this.script && this.data.length > 0 ? runScript(this.data, this.script) : null;
+      this.syncPriceAction();
       this.draw();
     } else {
       this.priceT = bar.c;
       this.computedIndicators = computeInds(this.data, this.indicators);
       this.scriptResult = this.script && this.data.length > 0 ? runScript(this.data, this.script) : null;
+      this.syncPriceAction();
       this.loop();
     }
   }
@@ -360,6 +382,7 @@ export class ChartEngine {
     this.data = this.saved.slice(0, clamped + 1).map((b) => ({ ...b }));
     this.computedIndicators = computeInds(this.data, this.indicators);
     this.scriptResult = this.script && this.data.length > 0 ? runScript(this.data, this.script) : null;
+    this.syncPriceAction();
     this.draw();
     return true;
   }
@@ -372,24 +395,27 @@ export class ChartEngine {
     }
     const n = this.data.length;
     if (n >= this.saved.length) {
-      this.computedIndicators = computeInds(this.data, this.indicators);
-      this.scriptResult = this.script && this.data.length > 0 ? runScript(this.data, this.script) : null;
-      this.draw();
-      return "ended";
-    }
-    const b = this.saved[n];
-    if (prefersReducedMotion()) {
-      this.data.push({ ...b });
-      this.computedIndicators = computeInds(this.data, this.indicators);
-      this.scriptResult = this.script && this.data.length > 0 ? runScript(this.data, this.script) : null;
-      this.draw();
-      return "stepped";
-    }
-    this.data.push({ ...b, c: b.o, h: b.o, l: b.o });
-    this.rpTarget = { ...b };
     this.computedIndicators = computeInds(this.data, this.indicators);
     this.scriptResult = this.script && this.data.length > 0 ? runScript(this.data, this.script) : null;
-    this.loop();
+    this.syncPriceAction();
+    this.draw();
+    return "ended";
+  }
+  const b = this.saved[n];
+  if (prefersReducedMotion()) {
+    this.data.push({ ...b });
+    this.computedIndicators = computeInds(this.data, this.indicators);
+    this.scriptResult = this.script && this.data.length > 0 ? runScript(this.data, this.script) : null;
+    this.syncPriceAction();
+    this.draw();
+    return "stepped";
+  }
+  this.data.push({ ...b, c: b.o, h: b.o, l: b.o });
+  this.rpTarget = { ...b };
+  this.computedIndicators = computeInds(this.data, this.indicators);
+  this.scriptResult = this.script && this.data.length > 0 ? runScript(this.data, this.script) : null;
+  this.syncPriceAction();
+  this.loop();
     return "stepped";
   }
 
@@ -400,6 +426,7 @@ export class ChartEngine {
     this.off = 0;
     this.computedIndicators = computeInds(this.data, this.indicators);
     this.scriptResult = this.script && this.data.length > 0 ? runScript(this.data, this.script) : null;
+    this.syncPriceAction();
     this.draw();
     return true;
   }
@@ -418,6 +445,7 @@ export class ChartEngine {
     this.off = 0;
     this.computedIndicators = computeInds(this.data, this.indicators);
     this.scriptResult = this.script && this.data.length > 0 ? runScript(this.data, this.script) : null;
+    this.syncPriceAction();
     this.draw();
     return hadReplay;
   }
@@ -480,6 +508,7 @@ export class ChartEngine {
       drawings: this.drawingInteraction.getDrawings(),
       pendingDrawing: this.drawingInteraction.getPending(),
       selectedDrawingId: this.drawingInteraction.getSelectedId(),
+      priceAction: this.computedPriceAction,
     });
     this.opts.onHover?.(hoverBar);
   }

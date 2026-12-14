@@ -52,6 +52,8 @@ import { ContextMenu } from "./ContextMenu";
 import { Dock, type DockTab } from "./Dock";
 import { Toolbar } from "./drawing/Toolbar";
 import { ToolFlyout } from "./drawing/ToolFlyout";
+import { PriceActionMenu } from "./drawing/PriceActionMenu";
+import type { PriceActionConfig } from "./drawing/price-action";
 import type { ToolGroup } from "./drawing/tools";
 import type { Drawing, ToolId } from "./drawing/types";
 import type { ChartEngine } from "./engine/ChartEngine";
@@ -443,6 +445,15 @@ export function WorkspacePage({
     openGroup: ToolGroup["id"] | null;
     anchorRect: { left: number; right: number; top: number } | null;
   }>({ openGroup: null, anchorRect: null });
+  const [priceActionMenu, setPriceActionMenu] = useState<{
+    open: boolean;
+    anchorRect: { left: number; right: number; top: number } | null;
+  }>({ open: false, anchorRect: null });
+  const [priceActionConfig, setPriceActionConfig] = useState<PriceActionConfig>({
+    fvg: false,
+    orderBlock: false,
+    liquidity: false,
+  });
   const drawingsSyncRef = useRef<DrawingsSyncManager | null>(null);
   const onToastRef = useRef(onToast);
   onToastRef.current = onToast;
@@ -1573,6 +1584,7 @@ export function WorkspacePage({
           onPickReplay={handlePickReplay}
           drawings={drawingsState.key === drawingsKey ? drawingsState.items : []}
           drawingTool={drawingTool}
+          priceActionConfig={priceActionConfig}
           onDrawingsChange={scheduleDrawingsSave}
           onDrawingStateChange={(next) => {
             setDrawingTool(next.tool);
@@ -1624,12 +1636,16 @@ export function WorkspacePage({
         openGroup={toolFlyout.openGroup}
         selectedLocked={drawingUiState.selectedLocked}
         allHidden={drawingUiState.allHidden}
+        priceActionOpen={priceActionMenu.open}
+        priceActionActive={priceActionConfig.fvg || priceActionConfig.orderBlock || priceActionConfig.liquidity}
         onSelectCursor={() => {
           setToolFlyout({ openGroup: null, anchorRect: null });
+          setPriceActionMenu({ open: false, anchorRect: null });
           setDrawingTool(null);
         }}
         onToggleGroup={(groupId, rect) => {
           setIndMenu({ open: false, anchorRect: null });
+          setPriceActionMenu({ open: false, anchorRect: null });
           setToolFlyout((prev) =>
             prev.openGroup === groupId
               ? { openGroup: null, anchorRect: null }
@@ -1645,7 +1661,13 @@ export function WorkspacePage({
         onToggleHiddenAll={() => {
           engineRef.current?.toggleHiddenAllDrawings();
         }}
-        onPlannedPriceAction={() => notifyPlanned("Lớp price action sẽ hoàn thiện ở task sau.")}
+        onTogglePriceAction={(rect) => {
+          setIndMenu({ open: false, anchorRect: null });
+          setToolFlyout({ openGroup: null, anchorRect: null });
+          setPriceActionMenu((prev) =>
+            prev.open ? { open: false, anchorRect: null } : { open: true, anchorRect: rect },
+          );
+        }}
       />
 
       <div className="ws-center">
@@ -1913,6 +1935,14 @@ export function WorkspacePage({
         anchorRect={toolFlyout.anchorRect}
         onSelectTool={(toolId) => setDrawingTool(toolId)}
         onClose={() => setToolFlyout({ openGroup: null, anchorRect: null })}
+      />
+
+      <PriceActionMenu
+        open={priceActionMenu.open}
+        anchorRect={priceActionMenu.anchorRect}
+        config={priceActionConfig}
+        onToggleLayer={(key) => setPriceActionConfig((prev) => ({ ...prev, [key]: !prev[key] }))}
+        onClose={() => setPriceActionMenu({ open: false, anchorRect: null })}
       />
 
       <IndicatorMenu
