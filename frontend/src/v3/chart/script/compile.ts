@@ -200,8 +200,14 @@ export function compileScript(code: string): CompileResult {
           if (!src.ref) {
             fail(i, `Đối số đầu của ta.${fn} phải là nguồn giá hoặc biến.`);
           }
-          if (len.num === undefined || !Number.isFinite(len.num) || len.num < 2 || len.num > 500) {
-            fail(i, "Độ dài phải là số từ 2 đến 500.");
+          if (
+            len.num === undefined
+            || !Number.isFinite(len.num)
+            || !Number.isInteger(len.num)
+            || len.num < 2
+            || len.num > 500
+          ) {
+            fail(i, "Độ dài phải là số nguyên từ 2 đến 500.");
           }
           out.vars.push({ id, fn, src: src.ref, len: len.num });
           continue;

@@ -68,11 +68,32 @@ describe("v3 script compiler, templates, and highlighter", () => {
       error: { line: 2, message: '"close" là tên có sẵn, hãy đặt tên khác.' },
     });
 
-    // 8. Length out of [2, 500]
+    // 8. Length out of [2, 500] or non-integer
     expect(compileScript('indicator("I")\na = ta.sma(close, 1)\nplot(a)')).toEqual({
       ok: false,
-      error: { line: 2, message: "Độ dài phải là số từ 2 đến 500." },
+      error: { line: 2, message: "Độ dài phải là số nguyên từ 2 đến 500." },
     });
+    expect(compileScript('indicator("I")\na = ta.sma(close, 501)\nplot(a)')).toEqual({
+      ok: false,
+      error: { line: 2, message: "Độ dài phải là số nguyên từ 2 đến 500." },
+    });
+    expect(compileScript('indicator("Test")\na = ta.sma(close, 2.5)\nplot(a)')).toEqual({
+      ok: false,
+      error: { line: 2, message: "Độ dài phải là số nguyên từ 2 đến 500." },
+    });
+    expect(compileScript('indicator("Test")\na = ta.ema(close, 10.5)\nplot(a)')).toEqual({
+      ok: false,
+      error: { line: 2, message: "Độ dài phải là số nguyên từ 2 đến 500." },
+    });
+    expect(compileScript('indicator("Test")\na = ta.rsi(close, 14.2)\nplot(a)')).toEqual({
+      ok: false,
+      error: { line: 2, message: "Độ dài phải là số nguyên từ 2 đến 500." },
+    });
+    expect(compileScript('indicator("Test")\na = ta.sma(close, input.int(2.5, "MA"))\nplot(a)')).toEqual({
+      ok: false,
+      error: { line: 2, message: "Độ dài phải là số nguyên từ 2 đến 500." },
+    });
+    expect(compileScript('indicator("Bounds")\na = ta.sma(close, 2)\nb = ta.ema(close, 500)\nplot(a)\nplot(b)').ok).toBe(true);
 
     // 9. Unsupported color
     expect(compileScript('indicator("I")\na = ta.sma(close, 5)\nplot(a, color=color.pink)')).toEqual({

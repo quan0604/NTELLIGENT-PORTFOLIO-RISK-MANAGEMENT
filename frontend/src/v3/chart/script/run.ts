@@ -1,5 +1,5 @@
 import type { Bar } from "../engine/scales";
-import { ema, rsi, sma, type ComputedSeries, type ComputedSubPane } from "../indicators";
+import { ema, sma, type ComputedSeries, type ComputedSubPane } from "../indicators";
 import type { CompiledProgram, ScriptRule } from "./compile";
 
 export interface ScriptTrade {
@@ -38,6 +38,56 @@ export interface RunResult {
 
 const INITIAL_EQUITY = 10_000;
 
+/**
+ * RSI làm mượt Wilder hỗ trợ chuỗi có `null` ở đầu (warm-up) hoặc khoảng trống ở giữa.
+ * Khi gặp `null` / non-finite, bộ làm mượt đặt lại và chỉ phát giá trị mới sau khi có đủ
+ * `n` biến động liên tiếp hợp lệ (`n + 1` giá trị hợp lệ liên tiếp), giữ nguyên chỉ số thời gian.
+ */
+export function rsiNullable(values: readonly (number | null)[], n = 14): (number | null)[] {
+  const out = new Array<number | null>(values.length).fill(null);
+  if (n <= 0 || values.length <= n) return out;
+
+  let hasPrev = false;
+  let prevVal = 0;
+  let diffCount = 0;
+  let gain = 0;
+  let loss = 0;
+
+  for (let i = 0; i < values.length; i += 1) {
+    const val = values[i];
+    if (val === null || !Number.isFinite(val)) {
+      hasPrev = false;
+      diffCount = 0;
+      gain = 0;
+      loss = 0;
+      continue;
+    }
+    if (!hasPrev) {
+      hasPrev = true;
+      prevVal = val;
+      continue;
+    }
+    const ch = val - prevVal;
+    prevVal = val;
+    const up = Math.max(ch, 0);
+    const dn = Math.max(-ch, 0);
+    diffCount += 1;
+    if (diffCount < n) {
+      gain += up;
+      loss += dn;
+    } else if (diffCount === n) {
+      gain = (gain + up) / n;
+      loss = (loss + dn) / n;
+      out[i] = loss === 0 ? (gain > 0 ? 100 : 50) : 100 - 100 / (1 + gain / loss);
+    } else {
+      gain = (gain * (n - 1) + up) / n;
+      loss = (loss * (n - 1) + dn) / n;
+      out[i] = loss === 0 ? (gain > 0 ? 100 : 50) : 100 - 100 / (1 + gain / loss);
+    }
+  }
+  return out;
+}
+
 export function runScript(bars: readonly Bar[], program: CompiledProgram): RunResult {
   const vars: Record<string, (number | null)[]> = {
     close: bars.map((b) => b.c),
@@ -62,10 +112,7 @@ export function runScript(bars: readonly Bar[], program: CompiledProgram): RunRe
       } else if (v.fn === "ema") {
         vars[v.id] = ema(srcSeries, len);
       } else {
-        const numeric = srcSeries.map((x) => (x === null ? NaN : x));
-        vars[v.id] = numeric.some((x) => !Number.isFinite(x))
-          ? bars.map(() => null)
-          : rsi(numeric, len);
+        vars[v.id] = rsiNullable(srcSeries, len);
       }
     }
   }
@@ -179,8 +226,15 @@ export function runScript(bars: readonly Bar[], program: CompiledProgram): RunRe
   }
 
   const closed = trades.filter((t) => !t.open);
-  const grossWin = closed.filter((t) => t.pnl > 0).reduce((s, t) => s + t.pnl, 0);
-  const grossLoss = -closed.filter((t) => t.pnl < 0).reduce((s, t) => s + t.pnl, 0);
+  // Khác biệt prototype được Chủ dự án duyệt: tính profitFactor theo tiền lãi/lỗ thực tế (vốn lúc vào × tỷ suất),
+  // không cộng trực tiếp các tỷ suất phần trăm; loại lệnh còn mở.
+  let grossWin = 0;
+  let grossLoss = 0;
+  for (const t of closed) {
+    const amount = t.eq * t.pnl;
+    if (amount > 0) grossWin += amount;
+    else if (amount < 0) grossLoss += -amount;
+  }
 
   let peak = -Infinity;
   let mdd = 0;
