@@ -110,6 +110,64 @@ function loadDockOpen(): boolean {
   }
 }
 
+export interface ExecuteScriptSaveParams {
+  targetSaved: UserScript | null;
+  name: string;
+  code: string;
+  kind: ScriptKind;
+  csrfToken: string;
+  signal: AbortSignal;
+  createFn: typeof createScript;
+  updateFn: typeof updateScript;
+  isCurrentUser: () => boolean;
+  isCurrentSession: () => boolean;
+  onUpsertScript: (saved: UserScript) => void;
+  onSelectSavedId: (id: string) => void;
+  onToastSaved: () => void;
+  onSaveError: (message: string, conflict: boolean) => void;
+  onSettledForSession: () => void;
+}
+
+export async function executeScriptSave(params: ExecuteScriptSaveParams): Promise<void> {
+  try {
+    const saved = params.targetSaved
+      ? await params.updateFn(
+          params.targetSaved.id,
+          {
+            name: params.name,
+            code: params.code,
+            kind: params.kind,
+            base_updated_at: params.targetSaved.updated_at,
+          },
+          params.csrfToken,
+          params.signal,
+        )
+      : await params.createFn(
+          { name: params.name, code: params.code, kind: params.kind },
+          params.csrfToken,
+          params.signal,
+        );
+
+    if (!params.isCurrentUser()) return;
+    // Luôn cập nhật danh sách (gồm updated_at mới của A) ngay cả khi người dùng đã chuyển sang script khác.
+    params.onUpsertScript(saved);
+    if (!params.isCurrentSession()) return;
+    params.onSelectSavedId(saved.id);
+    params.onToastSaved();
+  } catch (err) {
+    if (!params.isCurrentUser() || !params.isCurrentSession()) return;
+    if (err instanceof ApiError && err.code === "script_conflict") {
+      params.onSaveError(err.message, true);
+    } else {
+      params.onSaveError(messageWithRequestId(err, "Không thể lưu script. Vui lòng thử lại."), false);
+    }
+  } finally {
+    if (params.isCurrentUser() && params.isCurrentSession()) {
+      params.onSettledForSession();
+    }
+  }
+}
+
 export interface WorkspacePageProps {
   userId: string | null;
   csrfToken?: string | null;
@@ -229,8 +287,9 @@ export function WorkspacePage({
   const mountedRef = useRef(true);
   const userIdRef = useRef<string | null>(userId);
   userIdRef.current = userId;
-  const scriptsSaveControllerRef = useRef<AbortController | null>(null);
+  const scriptsSaveControllersRef = useRef<Set<AbortController>>(new Set());
   const scriptsSaveOpRef = useRef(0);
+  const editorSessionRef = useRef(0);
   const dockFocusTimerRef = useRef<number | null>(null);
   const alertsRef = useRef<PriceAlert[]>([]);
   alertsRef.current = alertsState.userId === userId ? alertsState.items : [];
@@ -289,8 +348,8 @@ export function WorkspacePage({
       mountedRef.current = false;
       refreshControllerRef.current?.abort();
       refreshControllerRef.current = null;
-      scriptsSaveControllerRef.current?.abort();
-      scriptsSaveControllerRef.current = null;
+      for (const ctrl of scriptsSaveControllersRef.current) ctrl.abort();
+      scriptsSaveControllersRef.current.clear();
       if (dockFocusTimerRef.current !== null) {
         window.clearTimeout(dockFocusTimerRef.current);
         dockFocusTimerRef.current = null;
@@ -305,9 +364,10 @@ export function WorkspacePage({
   useEffect(() => {
     refreshControllerRef.current?.abort();
     refreshControllerRef.current = null;
-    scriptsSaveControllerRef.current?.abort();
-    scriptsSaveControllerRef.current = null;
+    for (const ctrl of scriptsSaveControllersRef.current) ctrl.abort();
+    scriptsSaveControllersRef.current.clear();
     scriptsSaveOpRef.current += 1;
+    editorSessionRef.current += 1;
     syncGateRef.current.reset(userId);
     triggerTrackerRef.current.reset();
     quoteTrackerRef.current.clear();
@@ -682,9 +742,33 @@ export function WorkspacePage({
     );
   }, [scriptCode, onToast]);
 
+  const selectTemplateInEditor = useCallback((templateId: string) => {
+    const tpl = SCRIPT_TEMPLATES.find((t) => t.id === templateId);
+    if (!tpl) return;
+    editorSessionRef.current += 1;
+    setSelectedTemplateId(tpl.id);
+    setSelectedSavedScriptId(null);
+    setScriptCode(tpl.code);
+    setCompileError(null);
+    setSaveError(null);
+    setSaveConflict(false);
+    setSavingScript(false);
+  }, []);
+
+  const selectSavedScriptInEditor = useCallback((script: UserScript) => {
+    editorSessionRef.current += 1;
+    setSelectedSavedScriptId(script.id);
+    setScriptCode(script.code);
+    setCompileError(null);
+    setSaveError(null);
+    setSaveConflict(false);
+    setSavingScript(false);
+  }, []);
+
   const handleSaveScript = useCallback(async () => {
     if (!userId || !csrfToken || savingScript) return;
     const expectedUserId = userId;
+    const expectedSession = editorSessionRef.current;
     const codeSnapshot = scriptCode;
     const byteLen = new TextEncoder().encode(codeSnapshot).length;
     if (byteLen > 32 * 1024) {
@@ -708,76 +792,45 @@ export function WorkspacePage({
       scriptKind = /(?:^|\r?\n)\s*strategy\s*\(/.test(codeSnapshot) ? "strategy" : "indicator";
     }
 
-    scriptsSaveControllerRef.current?.abort();
     const controller = new AbortController();
-    scriptsSaveControllerRef.current = controller;
+    scriptsSaveControllersRef.current.add(controller);
     const opId = ++scriptsSaveOpRef.current;
 
     setSavingScript(true);
     setSaveError(null);
     setSaveConflict(false);
     try {
-      const targetSaved = selectedSavedScript;
-      const saved = targetSaved
-        ? await updateScript(
-            targetSaved.id,
-            {
-              name: scriptName,
-              code: codeSnapshot,
-              kind: scriptKind,
-              base_updated_at: targetSaved.updated_at,
-            },
-            csrfToken,
-            controller.signal,
-          )
-        : await createScript(
-            { name: scriptName, code: codeSnapshot, kind: scriptKind },
-            csrfToken,
-            controller.signal,
-          );
-
-      if (
-        !mountedRef.current
-        || controller.signal.aborted
-        || userIdRef.current !== expectedUserId
-        || scriptsSaveOpRef.current !== opId
-      ) {
-        return;
-      }
-
-      setSavedScriptsState((prev) => {
-        if (prev.userId !== expectedUserId) return prev;
-        const withoutSaved = prev.items.filter((item) => item.id !== saved.id);
-        return { userId: expectedUserId, loading: false, error: false, items: [saved, ...withoutSaved] };
+      await executeScriptSave({
+        targetSaved: selectedSavedScript,
+        name: scriptName,
+        code: codeSnapshot,
+        kind: scriptKind,
+        csrfToken,
+        signal: controller.signal,
+        createFn: createScript,
+        updateFn: updateScript,
+        isCurrentUser: () =>
+          mountedRef.current && !controller.signal.aborted && userIdRef.current === expectedUserId,
+        isCurrentSession: () =>
+          editorSessionRef.current === expectedSession && scriptsSaveOpRef.current === opId,
+        onUpsertScript: (saved) => {
+          setSavedScriptsState((prev) => {
+            if (prev.userId !== expectedUserId) return prev;
+            const withoutSaved = prev.items.filter((item) => item.id !== saved.id);
+            return { userId: expectedUserId, loading: false, error: false, items: [saved, ...withoutSaved] };
+          });
+        },
+        onSelectSavedId: (id) => setSelectedSavedScriptId(id),
+        onToastSaved: () =>
+          onToast("Đã lưu script", "Script nằm trong mục Script của tôi của menu Chỉ báo."),
+        onSaveError: (message, conflict) => {
+          setSaveConflict(conflict);
+          setSaveError(message);
+        },
+        onSettledForSession: () => setSavingScript(false),
       });
-      setSelectedSavedScriptId(saved.id);
-      onToast("Đã lưu script", "Script nằm trong mục Script của tôi của menu Chỉ báo.");
-    } catch (err) {
-      if (
-        !mountedRef.current
-        || controller.signal.aborted
-        || userIdRef.current !== expectedUserId
-        || scriptsSaveOpRef.current !== opId
-      ) {
-        return;
-      }
-      if (err instanceof ApiError && err.code === "script_conflict") {
-        setSaveConflict(true);
-        setSaveError(err.message);
-      } else {
-        setSaveError(messageWithRequestId(err, "Không thể lưu script. Vui lòng thử lại."));
-      }
     } finally {
-      if (
-        mountedRef.current
-        && userIdRef.current === expectedUserId
-        && scriptsSaveOpRef.current === opId
-      ) {
-        setSavingScript(false);
-      }
-      if (scriptsSaveControllerRef.current === controller) {
-        scriptsSaveControllerRef.current = null;
-      }
+      scriptsSaveControllersRef.current.delete(controller);
     }
   }, [
     userId,
@@ -802,7 +855,9 @@ export function WorkspacePage({
             : prev,
         );
         if (selectedSavedScriptId === script.id) {
+          editorSessionRef.current += 1;
           setSelectedSavedScriptId(null);
+          setSavingScript(false);
         }
         onToast(`Đã xóa "${script.name}"`, "Script đã được gỡ khỏi danh sách đã lưu.");
       } catch (err) {
@@ -1213,16 +1268,7 @@ export function WorkspacePage({
               compiledActive={activeScript}
               saving={savingScript}
               canSave={Boolean(userId && csrfToken)}
-              onSelectTemplate={(templateId) => {
-                const tpl = SCRIPT_TEMPLATES.find((t) => t.id === templateId);
-                if (!tpl) return;
-                setSelectedTemplateId(tpl.id);
-                setSelectedSavedScriptId(null);
-                setScriptCode(tpl.code);
-                setCompileError(null);
-                setSaveError(null);
-                setSaveConflict(false);
-              }}
+              onSelectTemplate={selectTemplateInEditor}
               onCodeChange={(next) => {
                 setScriptCode(next);
                 setSaveError(null);
@@ -1243,13 +1289,7 @@ export function WorkspacePage({
               isStrategyActive={Boolean(activeScript?.isStrategy)}
               priceDigits={priceDigits}
               onOpenTemplateMa={() => {
-                const tpl = SCRIPT_TEMPLATES.find((t) => t.id === "ma") ?? SCRIPT_TEMPLATES[0];
-                setSelectedTemplateId(tpl.id);
-                setSelectedSavedScriptId(null);
-                setScriptCode(tpl.code);
-                setCompileError(null);
-                setSaveError(null);
-                setSaveConflict(false);
+                selectTemplateInEditor("ma");
                 openDock("ed");
               }}
             />
@@ -1333,23 +1373,11 @@ export function WorkspacePage({
         savedScriptsError={savedScriptsState.userId === userId && savedScriptsState.error}
         onToggle={handleToggleIndicator}
         onSelectTemplate={(templateId) => {
-          const tpl = SCRIPT_TEMPLATES.find((t) => t.id === templateId);
-          if (tpl) {
-            setSelectedTemplateId(tpl.id);
-            setSelectedSavedScriptId(null);
-            setScriptCode(tpl.code);
-            setCompileError(null);
-            setSaveError(null);
-            setSaveConflict(false);
-          }
+          selectTemplateInEditor(templateId);
           openDock("ed");
         }}
         onSelectSavedScript={(script) => {
-          setSelectedSavedScriptId(script.id);
-          setScriptCode(script.code);
-          setCompileError(null);
-          setSaveError(null);
-          setSaveConflict(false);
+          selectSavedScriptInEditor(script);
           openDock("ed");
         }}
         onDeleteSavedScript={(script) => {

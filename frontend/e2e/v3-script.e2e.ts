@@ -286,3 +286,168 @@ test("stale script GET/POST response from account A does not overwrite user edit
   await expect(flyoutB).not.toContainText("Script riêng của A");
   await expect(flyoutB).not.toContainText("Lưu muộn A");
 });
+
+test("saving script A in-flight while switching to B or unsaved template preserves B selection/edits, updates A updated_at, and saves B with B id/version", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  const scripts: SavedScriptRow[] = [
+    {
+      id: "scr-a",
+      name: "Script A",
+      code: '//@version=5\nindicator("Script A")\nplot(close)',
+      kind: "indicator",
+      created_at: "2026-12-13T09:00:00Z",
+      updated_at: "2026-12-13T09:00:00.000001Z",
+    },
+    {
+      id: "scr-b",
+      name: "Script B",
+      code: '//@version=5\nindicator("Script B")\nplot(open)',
+      kind: "indicator",
+      created_at: "2026-12-13T09:05:00Z",
+      updated_at: "2026-12-13T09:05:00.000001Z",
+    },
+  ];
+
+  let holdPutA = true;
+  let conflictPutA = false;
+  let markPutAStarted!: () => void;
+  let putAStarted = new Promise<void>((r) => { markPutAStarted = r; });
+  let releasePutA!: () => void;
+  let putAHeld = new Promise<void>((r) => { releasePutA = r; });
+  const putRequests: { id: string; base_updated_at: string; code: string }[] = [];
+  const postRequests: { name: string; code: string }[] = [];
+
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-race", email: "race@vidu.vn", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-race", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") {
+      await route.fulfill({ json: { google: false } });
+    } else if (pathname === "/api/v1/notifications") {
+      await route.fulfill({ json: { items: [], unread_count: 0 } });
+    } else if (pathname === "/api/v1/instruments") {
+      await route.fulfill({ json: { items: INSTRUMENTS } });
+    } else if (pathname.endsWith("/candles")) {
+      await route.fulfill({ json: { instrument_id: 5, interval: "5m", source: "simulated", bars: BARS_XAU } });
+    } else if (pathname === "/api/v1/scripts" && req.method() === "GET") {
+      await route.fulfill({ json: { items: scripts } });
+    } else if (pathname === "/api/v1/scripts" && req.method() === "POST") {
+      const body = req.postDataJSON() as { name: string; code: string; kind: "indicator" | "strategy" };
+      postRequests.push({ name: body.name, code: body.code });
+      const created: SavedScriptRow = {
+        id: "scr-new",
+        name: body.name,
+        code: body.code,
+        kind: body.kind,
+        created_at: "2026-12-13T10:20:00Z",
+        updated_at: "2026-12-13T10:20:00.000001Z",
+      };
+      scripts.unshift(created);
+      await route.fulfill({ status: 201, json: created });
+    } else if (pathname.startsWith("/api/v1/scripts/") && req.method() === "PUT") {
+      const id = pathname.split("/").pop()!;
+      const body = req.postDataJSON() as { name: string; code: string; kind: "indicator" | "strategy"; base_updated_at: string };
+      putRequests.push({ id, base_updated_at: body.base_updated_at, code: body.code });
+
+      if (id === "scr-a" && holdPutA) {
+        holdPutA = false;
+        markPutAStarted();
+        await putAHeld;
+        if (conflictPutA) {
+          await route.fulfill({
+            status: 409,
+            json: { error: { code: "script_conflict", message: "Script đã được cập nhật ở nơi khác. Hãy tải lại rồi thử lại." } },
+          });
+          return;
+        }
+      }
+
+      const idx = scripts.findIndex((s) => s.id === id);
+      const updated: SavedScriptRow = {
+        ...scripts[idx],
+        name: body.name,
+        code: body.code,
+        kind: body.kind,
+        updated_at: id === "scr-a" ? "2026-12-13T10:10:00.000002Z" : "2026-12-13T10:15:00.000002Z",
+      };
+      scripts[idx] = updated;
+      await route.fulfill({ json: updated });
+    } else {
+      await route.fulfill({ json: { items: [] } });
+    }
+  });
+
+  await page.goto("/#/bieu-do?s=XAUUSD&i=5m");
+  await expect(page.locator("#cv")).toBeVisible();
+
+  // Select Script A from IndicatorMenu, edit A, and start saving A
+  await page.locator("[data-act='inds']").click();
+  await page.locator("#flyout.open").getByRole("menuitem", { name: /Script A/ }).click();
+  await expect(page.locator(".ed-bar")).toContainText("Đang sửa: Script A");
+
+  const codeAEdited = '//@version=5\nindicator("Script A")\nplot(high)';
+  await page.locator("#codeIn").fill(codeAEdited);
+  await page.locator("[data-script-save]").click();
+  await putAStarted;
+
+  // Switch to Script B while PUT A is still in-flight, and edit B
+  await page.locator("[data-act='inds']").click();
+  await page.locator("#flyout.open").getByRole("menuitem", { name: /Script B/ }).click();
+  await expect(page.locator(".ed-bar")).toContainText("Đang sửa: Script B");
+  const codeBEdited = '//@version=5\nindicator("Script B")\nplot(low)';
+  await page.locator("#codeIn").fill(codeBEdited);
+
+  // Release PUT A -> response IS delivered (200 OK), yet B remains selected with B's edits
+  const putAResponsePromise = page.waitForResponse((res) =>
+    res.url().includes("/api/v1/scripts/scr-a") && res.request().method() === "PUT",
+  );
+  releasePutA();
+  const putAResponse = await putAResponsePromise;
+  expect(putAResponse.status()).toBe(200);
+
+  await expect(page.locator(".ed-bar")).toContainText("Đang sửa: Script B");
+  await expect(page.locator("#codeIn")).toHaveValue(codeBEdited);
+
+  // Save B -> must send scr-b, B's base_updated_at, and B's edited code (never overwrite A!)
+  await expect(page.locator("[data-script-save]")).toBeEnabled();
+  await page.locator("[data-script-save]").click();
+  await expect.poll(() => putRequests.filter((r) => r.id === "scr-b").length).toBe(1);
+  expect(putRequests.find((r) => r.id === "scr-b")).toEqual({
+    id: "scr-b",
+    base_updated_at: "2026-12-13T09:05:00.000001Z",
+    code: codeBEdited,
+  });
+
+  // Verify A's updated_at WAS updated in list (selecting A and saving again sends A's new updated_at!)
+  await page.locator("[data-act='inds']").click();
+  await page.locator("#flyout.open").getByRole("menuitem", { name: /Script A/ }).click();
+  await expect(page.locator("#codeIn")).toHaveValue(codeAEdited);
+
+  // Now test late 409 conflict on A when switching to an unsaved template ("RSI của tôi")
+  holdPutA = true;
+  conflictPutA = true;
+  putAStarted = new Promise<void>((r) => { markPutAStarted = r; });
+  putAHeld = new Promise<void>((r) => { releasePutA = r; });
+
+  await page.locator("[data-script-save]").click();
+  await putAStarted;
+
+  await page.locator("#tplSel").selectOption("rsi");
+  await expect(page.locator(".ed-bar")).toContainText("Cú pháp kiểu Pine v5 · tập con");
+
+  const putAConflictPromise = page.waitForResponse((res) =>
+    res.url().includes("/api/v1/scripts/scr-a") && res.request().method() === "PUT",
+  );
+  releasePutA();
+  const putAConflict = await putAConflictPromise;
+  expect(putAConflict.status()).toBe(409);
+
+  // Unsaved template must NOT show A's late 409 error and saving must POST a new script
+  await expect(page.locator("#edMsg")).not.toContainText("Script đã được cập nhật ở nơi khác");
+  await page.locator("[data-script-save]").click();
+  await expect.poll(() => postRequests.length).toBe(1);
+  expect(postRequests[0].name).toBe("RSI của tôi");
+});
+

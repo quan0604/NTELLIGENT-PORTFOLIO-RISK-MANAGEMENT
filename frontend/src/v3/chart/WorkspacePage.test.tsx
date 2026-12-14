@@ -1,5 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../api/client";
+import type { UserScript } from "../../api/scripts";
 import type { InstrumentBar } from "../../api/workspace";
 import { planRender } from "../../v2/workspace/live-model";
 import { AlertsPanel } from "./AlertsPanel";
@@ -7,6 +9,7 @@ import { syncEngineBars } from "./ChartCanvas";
 import { ContextMenu } from "./ContextMenu";
 import { IndicatorLegend } from "./IndicatorLegend";
 import { IndicatorMenu } from "./IndicatorMenu";
+import { executeScriptSave } from "./WorkspacePage";
 import { ChartEngine } from "./engine/ChartEngine";
 
 function bar(openTime: number, close: string, high = close): InstrumentBar {
@@ -218,5 +221,157 @@ describe("planRender & syncEngineBars history sync", () => {
     expect(legendHtml).toContain('aria-label="Gỡ SMA 20"');
     expect(legendHtml).toContain('aria-label="Hiện RSI 14"');
     expect(legendHtml).toContain('aria-label="Gỡ RSI 14"');
+  });
+
+  it("isolates in-flight script save with non-aborting transport across selection switch, late conflict, and user switch", async () => {
+    const scriptA: UserScript = {
+      id: "scr-a",
+      name: "Script A",
+      code: 'indicator("A")\nplot(close)',
+      kind: "indicator",
+      created_at: "2026-12-13T09:00:00Z",
+      updated_at: "2026-12-13T09:00:00.000001Z",
+    };
+    const scriptB: UserScript = {
+      id: "scr-b",
+      name: "Script B",
+      code: 'indicator("B")\nplot(open)',
+      kind: "indicator",
+      created_at: "2026-12-13T09:05:00Z",
+      updated_at: "2026-12-13T09:05:00.000001Z",
+    };
+
+    let currentUser = "u-1";
+    let currentSession = 1;
+    let selectedId: string | null = "scr-a";
+    let items: UserScript[] = [scriptA, scriptB];
+    const errors: { msg: string; conflict: boolean }[] = [];
+    const toasts: string[] = [];
+
+    // 1. Hold updateScript for A (transport ignores AbortSignal)
+    let resolveA!: (v: UserScript) => void;
+    const updateCalls: { id: string; base_updated_at: string; code: string }[] = [];
+    const nonAbortingUpdate = vi.fn((id: string, body: { name: string; code: string; kind: "indicator" | "strategy"; base_updated_at: string }) => {
+      updateCalls.push({ id, base_updated_at: body.base_updated_at, code: body.code });
+      if (id === "scr-a") {
+        return new Promise<UserScript>((resolve) => { resolveA = resolve; });
+      }
+      return Promise.resolve({ ...scriptB, code: body.code, updated_at: "2026-12-13T10:15:00Z" });
+    });
+
+    const acA = new AbortController();
+    const saveAPromise = executeScriptSave({
+      targetSaved: scriptA,
+      name: "Script A",
+      code: 'indicator("A")\nplot(high)',
+      kind: "indicator",
+      csrfToken: "csrf-1",
+      signal: acA.signal,
+      createFn: vi.fn(),
+      updateFn: nonAbortingUpdate,
+      isCurrentUser: () => currentUser === "u-1",
+      isCurrentSession: () => currentSession === 1,
+      onUpsertScript: (saved) => { items = [saved, ...items.filter((x) => x.id !== saved.id)]; },
+      onSelectSavedId: (id) => { selectedId = id; },
+      onToastSaved: () => { toasts.push("saved"); },
+      onSaveError: (msg, conflict) => { errors.push({ msg, conflict }); },
+      onSettledForSession: () => {},
+    });
+
+    // Switch to B while A is in-flight
+    currentSession = 2;
+    selectedId = "scr-b";
+    acA.abort(); // even if aborted, nonAbortingUpdate still resolves below!
+
+    resolveA({
+      ...scriptA,
+      code: 'indicator("A")\nplot(high)',
+      updated_at: "2026-12-13T10:10:00.000002Z",
+    });
+    await saveAPromise;
+
+    // A's updated_at IS updated in items, while selectedId stays "scr-b" and no toast/error leaked
+    expect(items.find((s) => s.id === "scr-a")?.updated_at).toBe("2026-12-13T10:10:00.000002Z");
+    expect(selectedId).toBe("scr-b");
+    expect(toasts).toEqual([]);
+    expect(errors).toEqual([]);
+
+    // Next save for B uses B's id and B's base_updated_at
+    const currentB = items.find((s) => s.id === "scr-b")!;
+    await executeScriptSave({
+      targetSaved: currentB,
+      name: "Script B",
+      code: 'indicator("B")\nplot(low)',
+      kind: "indicator",
+      csrfToken: "csrf-1",
+      signal: new AbortController().signal,
+      createFn: vi.fn(),
+      updateFn: nonAbortingUpdate,
+      isCurrentUser: () => currentUser === "u-1",
+      isCurrentSession: () => currentSession === 2,
+      onUpsertScript: (saved) => { items = [saved, ...items.filter((x) => x.id !== saved.id)]; },
+      onSelectSavedId: (id) => { selectedId = id; },
+      onToastSaved: () => { toasts.push("saved-b"); },
+      onSaveError: (msg, conflict) => { errors.push({ msg, conflict }); },
+      onSettledForSession: () => {},
+    });
+    expect(updateCalls[1]).toEqual({
+      id: "scr-b",
+      base_updated_at: "2026-12-13T09:05:00.000001Z",
+      code: 'indicator("B")\nplot(low)',
+    });
+    expect(toasts).toEqual(["saved-b"]);
+
+    // 2. Late 409 conflict on A after switching to unsaved template -> ignored cleanly
+    let rejectConflict!: (e: unknown) => void;
+    const conflictSave = executeScriptSave({
+      targetSaved: scriptA,
+      name: "Script A",
+      code: "plot(close)",
+      kind: "indicator",
+      csrfToken: "csrf-1",
+      signal: new AbortController().signal,
+      createFn: vi.fn(),
+      updateFn: () => new Promise((_, reject) => { rejectConflict = reject; }),
+      isCurrentUser: () => currentUser === "u-1",
+      isCurrentSession: () => currentSession === 2,
+      onUpsertScript: () => {},
+      onSelectSavedId: (id) => { selectedId = id; },
+      onToastSaved: () => {},
+      onSaveError: (msg, conflict) => { errors.push({ msg, conflict }); },
+      onSettledForSession: () => {},
+    });
+    currentSession = 3;
+    selectedId = null;
+    rejectConflict(new ApiError(409, { code: "script_conflict", message: "Xung đột" }));
+    await conflictSave;
+    expect(errors).toEqual([]);
+    expect(selectedId).toBeNull();
+
+    // 3. Account switch u-1 -> u-2 while non-aborting save resolves late -> completely ignored
+    let resolveLateUser!: (v: UserScript) => void;
+    const userSave = executeScriptSave({
+      targetSaved: null,
+      name: "From U1",
+      code: "plot(close)",
+      kind: "indicator",
+      csrfToken: "csrf-1",
+      signal: new AbortController().signal,
+      createFn: () => new Promise((resolve) => { resolveLateUser = resolve; }),
+      updateFn: vi.fn(),
+      isCurrentUser: () => currentUser === "u-1",
+      isCurrentSession: () => currentSession === 3,
+      onUpsertScript: (saved) => { items = [saved, ...items]; },
+      onSelectSavedId: (id) => { selectedId = id; },
+      onToastSaved: () => { toasts.push("leaked"); },
+      onSaveError: () => {},
+      onSettledForSession: () => {},
+    });
+    currentUser = "u-2";
+    currentSession = 4;
+    resolveLateUser({ ...scriptA, id: "from-u1" });
+    await userSave;
+    expect(items.some((s) => s.id === "from-u1")).toBe(false);
+    expect(toasts).toEqual(["saved-b"]);
   });
 });
