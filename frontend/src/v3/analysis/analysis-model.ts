@@ -1,3 +1,12 @@
+import {
+  pickBadge,
+  QUOTE_STALE_MS,
+  type ConnectionState,
+  type StreamState,
+  type StreamStatus,
+  type ViewedQuote,
+} from "../../v2/workspace/live-model";
+
 export type AnalysisTabId = "tq" | "kt" | "mv" | "tt";
 
 export const ANALYSIS_TABS: readonly { id: AnalysisTabId; label: string }[] = [
@@ -64,8 +73,11 @@ export interface AnalysisPriceStateInput {
   instrumentChange: string | null;
   statsSource: string | null;
   liveQuote: { id: number; price: string; day_change_pct?: string | null; state: string; source: string } | null;
-  streamStatus: string | null;
-  connection: string;
+  quoteAt?: number | null;
+  now?: number;
+  staleMs?: number;
+  streamStatus: StreamStatus | string | null;
+  connection: ConnectionState | string;
 }
 
 export interface AnalysisPriceState {
@@ -74,11 +86,14 @@ export interface AnalysisPriceState {
   badgeText: string;
   badgeTone: "" | "up" | "warn" | "dn";
   isLive: boolean;
+  source: string | null;
+  sourceLabel: string;
 }
 
 /**
- * Tính giá hiển thị và nhãn trạng thái nguồn từ quote SSE và `stats.source` thực tế.
- * Không dựa vào `instrument.is_live` cố định `false` hay tự suy nguồn từ metadata.
+ * Tính giá hiển thị và nhãn trạng thái nguồn từ quote SSE và `stats.source` thực tế,
+ * tái sử dụng `pickBadge` cho reconnect/stale/down/quá hạn 20s.
+ * Không dựa vào `instrument.is_live` cố định `false` hay mặc định mô phỏng khi chưa rõ nguồn.
  */
 export function resolveAnalysisPriceState(args: AnalysisPriceStateInput): AnalysisPriceState {
   const matchingQuote = args.liveQuote && args.liveQuote.id === args.instrumentId ? args.liveQuote : null;
@@ -102,50 +117,125 @@ export function resolveAnalysisPriceState(args: AnalysisPriceStateInput): Analys
       : null;
 
   const effectiveSource = matchingQuote?.source ?? args.statsSource ?? null;
-  const effectiveState = matchingQuote?.state ?? args.streamStatus ?? null;
+  const sourceLabel = effectiveSource === "simulated" ? "Mô phỏng" : (effectiveSource ?? "Chưa xác định");
 
-  if (effectiveState === "down" || (args.connection === "closed" && args.statsSource !== "simulated")) {
+  const conn: ConnectionState =
+    args.connection === "idle" ||
+    args.connection === "connecting" ||
+    args.connection === "open" ||
+    args.connection === "reconnecting"
+      ? args.connection
+      : args.connection === "closed"
+        ? "reconnecting"
+        : "open";
+
+  const now = args.now ?? Date.now();
+  const staleMs = args.staleMs ?? QUOTE_STALE_MS;
+
+  const statusObj: StreamStatus | null =
+    args.streamStatus === null
+      ? null
+      : typeof args.streamStatus === "string"
+        ? {
+            mode: args.streamStatus === "simulated" ? "simulated" : "live",
+            state: args.streamStatus as StreamState,
+            updated_at: null,
+          }
+        : args.streamStatus;
+
+  const viewedQuote: ViewedQuote | null = matchingQuote
+    ? {
+        state: matchingQuote.state as StreamState,
+        source: matchingQuote.source,
+        at: args.quoteAt ?? now,
+      }
+    : null;
+
+  if (conn === "reconnecting") {
+    return {
+      price,
+      change,
+      badgeText: "Đang nối lại…",
+      badgeTone: "warn",
+      isLive: false,
+      source: effectiveSource,
+      sourceLabel,
+    };
+  }
+
+  if (effectiveSource === null && !matchingQuote && !statusObj) {
+    return {
+      price,
+      change,
+      badgeText: conn === "open" ? "Chưa rõ nguồn" : "Đang nối lại…",
+      badgeTone: "",
+      isLive: false,
+      source: null,
+      sourceLabel: "Chưa xác định",
+    };
+  }
+
+  const badge = pickBadge({
+    connection: conn,
+    status: statusObj,
+    quote: viewedQuote,
+    seriesSource: args.statsSource,
+    now,
+    staleMs,
+  });
+
+  if (badge === "reconnecting") {
+    return {
+      price,
+      change,
+      badgeText: "Đang nối lại…",
+      badgeTone: "warn",
+      isLive: false,
+      source: effectiveSource,
+      sourceLabel,
+    };
+  }
+  if (badge === "down") {
     return {
       price,
       change,
       badgeText: effectiveSource === "simulated" ? "Mô phỏng · mất kết nối" : "Mất kết nối",
       badgeTone: "dn",
       isLive: false,
+      source: effectiveSource,
+      sourceLabel,
     };
   }
-  if (effectiveState === "stale") {
+  if (badge === "stale") {
     return {
       price,
       change,
       badgeText: effectiveSource && effectiveSource !== "simulated" ? `Tạm trễ · ${effectiveSource}` : "Tạm trễ",
       badgeTone: "warn",
       isLive: false,
+      source: effectiveSource,
+      sourceLabel,
     };
   }
-  if (effectiveSource === "simulated") {
+  if (badge === "simulated") {
     return {
       price,
       change,
       badgeText: "Mô phỏng",
       badgeTone: "",
       isLive: false,
-    };
-  }
-  if (effectiveState === "live" || (effectiveSource !== null && effectiveSource !== "simulated")) {
-    return {
-      price,
-      change,
-      badgeText: effectiveSource ? `Trực tiếp · ${effectiveSource}` : "Trực tiếp",
-      badgeTone: "up",
-      isLive: true,
+      source: effectiveSource,
+      sourceLabel,
     };
   }
   return {
     price,
     change,
-    badgeText: "Mô phỏng",
-    badgeTone: "",
-    isLive: false,
+    badgeText: effectiveSource ? `Trực tiếp · ${effectiveSource}` : "Trực tiếp",
+    badgeTone: "up",
+    isLive: true,
+    source: effectiveSource,
+    sourceLabel,
   };
 }
 

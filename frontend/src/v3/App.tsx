@@ -159,11 +159,23 @@ function V3Workspace() {
     toastTimers.current.set(id, timer);
   }, []);
 
+  const requestedSymbol = route.params.get("s")?.trim() ?? "";
   const selectedInstrument = useMemo(() => {
-    const symbol = route.params.get("s");
-    return symbol ? instruments.find((item) => item.symbol.toLocaleUpperCase("en-US") === symbol.toLocaleUpperCase("en-US") || String(item.id) === symbol) ?? null : null;
-  }, [instruments, route.params]);
-  const effectiveInstrument = selectedInstrument ?? ((route.id === "bieu-do" || route.id === "phan-tich") && instruments.length > 0 ? instruments[0] : null);
+    return requestedSymbol
+      ? instruments.find(
+          (item) =>
+            item.symbol.toLocaleUpperCase("en-US") === requestedSymbol.toLocaleUpperCase("en-US") ||
+            String(item.id) === requestedSymbol,
+        ) ?? null
+      : null;
+  }, [instruments, requestedSymbol]);
+  const effectiveInstrument =
+    selectedInstrument ??
+    (route.id === "bieu-do" && instruments.length > 0
+      ? instruments[0]
+      : route.id === "phan-tich" && requestedSymbol === "" && instruments.length > 0
+        ? instruments[0]
+        : null);
   const rawInterval = route.params.get("i");
   const activeInterval: WsInterval =
     rawInterval === "1m" || rawInterval === "5m" || rawInterval === "15m" || rawInterval === "1h" || rawInterval === "4h" || rawInterval === "1d"
@@ -428,7 +440,10 @@ function V3Workspace() {
             csrfToken={session.csrfToken}
             onNavigate={(id, params) => navigate(id, params)}
             onAskAssistant={() => handleAI()}
+            requestedSymbol={requestedSymbol || null}
             liveQuote={effectiveInstrument ? (liveQuotes[effectiveInstrument.id] ?? null) : null}
+            quoteAt={effectiveInstrument ? (viewedQuote?.at ?? null) : null}
+            now={connectionAt}
             streamStatus={streamStatus}
             connection={connection}
           />

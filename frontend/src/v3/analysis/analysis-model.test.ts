@@ -97,8 +97,70 @@ describe("analysis-model", () => {
       statsSource: "binance_spot",
       liveQuote: { id: 1, price: "85000.00", state: "down", source: "binance_spot" },
       streamStatus: "down",
-      connection: "reconnecting",
+      connection: "open",
     });
     expect(down.badgeTone).toBe("dn");
+  });
+
+  it("handles reconnecting, 20s stale timeout, and unknown source without defaulting to simulated (48-B1/B2)", async () => {
+    const mod = await import("./analysis-model") as Record<string, unknown>;
+    const resolve = mod.resolveAnalysisPriceState as (args: {
+      instrumentId: number;
+      instrumentLast: string | null;
+      instrumentChange: string | null;
+      statsSource: string | null;
+      liveQuote: { id: number; price: string; day_change_pct?: string | null; state: string; source: string } | null;
+      quoteAt?: number | null;
+      now?: number;
+      staleMs?: number;
+      streamStatus: { mode: "live" | "simulated" | null; state: string; updated_at: number | null } | string | null;
+      connection: string;
+    }) => { price: number | null; change: number | null; badgeText: string; badgeTone: string; isLive: boolean; sourceLabel: string };
+
+    // 48-B2: reconnecting overrides prior live quote
+    const reconnecting = resolve({
+      instrumentId: 1,
+      instrumentLast: "85000.00",
+      instrumentChange: "1.00",
+      statsSource: "binance_spot",
+      liveQuote: { id: 1, price: "85100.00", state: "live", source: "binance_spot" },
+      quoteAt: 1000,
+      now: 2000,
+      streamStatus: { mode: "live", state: "live", updated_at: 1 },
+      connection: "reconnecting",
+    });
+    expect(reconnecting.isLive).toBe(false);
+    expect(reconnecting.badgeTone).toBe("warn");
+    expect(reconnecting.badgeText).toBe("Đang nối lại…");
+    expect(reconnecting.sourceLabel).toBe("binance_spot");
+
+    // 48-B2: quote older than 20s becomes stale
+    const expired = resolve({
+      instrumentId: 1,
+      instrumentLast: "85000.00",
+      instrumentChange: "1.00",
+      statsSource: "binance_spot",
+      liveQuote: { id: 1, price: "85100.00", state: "live", source: "binance_spot" },
+      quoteAt: 1000,
+      now: 25_000,
+      staleMs: 20_000,
+      streamStatus: { mode: "live", state: "live", updated_at: 1 },
+      connection: "open",
+    });
+    expect(expired.isLive).toBe(false);
+    expect(expired.badgeTone).toBe("warn");
+
+    // 48-B1: unknown source does not default to "Mô phỏng"
+    const unknown = resolve({
+      instrumentId: 1,
+      instrumentLast: null,
+      instrumentChange: null,
+      statsSource: null,
+      liveQuote: null,
+      streamStatus: null,
+      connection: "open",
+    });
+    expect(unknown.sourceLabel).toBe("Chưa xác định");
+    expect(unknown.badgeText).not.toBe("Mô phỏng");
   });
 });

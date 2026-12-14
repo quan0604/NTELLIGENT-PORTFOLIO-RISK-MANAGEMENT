@@ -106,5 +106,40 @@ describe("AnalysisPage SSE live price rendering (48-B)", () => {
     );
     expect(html).toContain("86.543,21");
     expect(html).toContain("Trực tiếp · binance_spot");
+    expect(html).toContain("<dt>Nguồn giá</dt><dd>binance_spot</dd>");
+  });
+
+  it("shows 'Chưa xác định' in Nguồn giá when source is unknown and metadata is_live=false (48-B1)", () => {
+    const html = renderToStaticMarkup(
+      <AnalysisPage
+        userId="u1"
+        instrument={{
+          id: 1,
+          symbol: "BTCUSDT",
+          name: "Bitcoin",
+          kind: "crypto",
+          source: "binance_spot",
+          quote_currency: "USDT",
+          price_decimals: 2,
+          sort_order: 1,
+          asset_id: null,
+          is_live: false,
+          last: null,
+          day_change_pct: null,
+          flagged: false,
+        }}
+        instrumentsLoading={false}
+        instrumentsError={false}
+        portfolioId={null}
+        csrfToken="csrf"
+        onNavigate={() => {}}
+        onAskAssistant={() => {}}
+        liveQuote={null}
+        streamStatus={null}
+        connection="open"
+      />,
+    );
+    expect(html).toContain("<dt>Nguồn giá</dt><dd>Chưa xác định</dd>");
+    expect(html).not.toContain("<dt>Nguồn giá</dt><dd>Mô phỏng</dd>");
   });
 });

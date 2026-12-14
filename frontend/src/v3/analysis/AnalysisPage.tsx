@@ -10,7 +10,7 @@ import {
   type InstrumentTechnicals,
   type InstrumentTechnicalsInterval,
 } from "../../api/instruments-analysis";
-import type { QuoteEvent, StreamStatus } from "../../v2/workspace/live-model";
+import type { ConnectionState, QuoteEvent, StreamStatus } from "../../v2/workspace/live-model";
 import type { NewsItem } from "../../api/market";
 import type { InstrumentRow } from "../../api/workspace";
 import { arrow, nf, pct } from "../design/format";
@@ -38,9 +38,12 @@ export interface AnalysisPageProps {
   csrfToken: string | null;
   onNavigate: (id: RouteId, params?: Record<string, string | undefined>) => void;
   onAskAssistant: (prompt?: string) => void;
+  requestedSymbol?: string | null;
   liveQuote?: QuoteEvent | null;
+  quoteAt?: number | null;
+  now?: number;
   streamStatus?: StreamStatus | null;
-  connection?: string;
+  connection?: ConnectionState | string;
 }
 
 const ACCENT_BY_KIND: Record<string, string> = {
@@ -61,7 +64,10 @@ export function AnalysisPage({
   csrfToken,
   onNavigate,
   onAskAssistant,
+  requestedSymbol = null,
   liveQuote = null,
+  quoteAt = null,
+  now,
   streamStatus = null,
   connection = "open",
 }: AnalysisPageProps) {
@@ -220,8 +226,12 @@ export function AnalysisPage({
       <div className="card">
         <div className="state">
           <div className="ic"><Icon name="ind" size={24} /></div>
-          <h3>Chưa có dữ liệu phân tích</h3>
-          <p>Nguồn giá chưa có lịch sử cho mã này. Chọn mã khác bằng Ctrl+K.</p>
+          <h3>{requestedSymbol ? `Không tìm thấy mã ${requestedSymbol}` : "Chưa có dữ liệu phân tích"}</h3>
+          <p>
+            {requestedSymbol
+              ? "Mã này không có trong danh mục hoặc chưa được hỗ trợ. Chọn mã khác bằng Ctrl+K."
+              : "Nguồn giá chưa có lịch sử cho mã này. Chọn mã khác bằng Ctrl+K."}
+          </p>
         </div>
       </div>
     );
@@ -234,7 +244,9 @@ export function AnalysisPage({
     instrumentChange: instrument.day_change_pct,
     statsSource: stats?.source ?? null,
     liveQuote,
-    streamStatus: streamStatus?.state ?? null,
+    quoteAt,
+    now,
+    streamStatus,
     connection,
   });
   const priceNum = priceState.price;
@@ -358,6 +370,8 @@ export function AnalysisPage({
             portfolioId={portfolioId}
             csrfToken={csrfToken}
             isLive={priceState.isLive}
+            source={priceState.source}
+            sourceLabel={priceState.sourceLabel}
           />
         ) : null}
         {activeTab === "kt" ? (

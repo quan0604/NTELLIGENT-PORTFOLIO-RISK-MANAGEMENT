@@ -414,8 +414,11 @@ test("48-B & 48-C: SSE live quote updates AnalysisPage, ignores wrong id, reflec
     }
   });
 
-  // 48-C: null vs real zero What-If
+  // 48-B1: XAUUSD simulated source matches in both header and Thông tin mã
   await page.goto("/#/phan-tich?s=XAUUSD");
+  await expect(page.locator(".chip", { hasText: "Mô phỏng" })).toBeVisible();
+  await expect(page.locator(".kv dd", { hasText: /^Mô phỏng$/ })).toBeVisible();
+
   await page.getByRole("button", { name: "Xem thử", exact: true }).click();
   await expect(page.locator("dd.num", { hasText: "—" })).toHaveCount(3);
 
@@ -423,7 +426,7 @@ test("48-B & 48-C: SSE live quote updates AnalysisPage, ignores wrong id, reflec
   await expect(page.locator("dd.num", { hasText: "0,00%" })).toHaveCount(1);
   await expect(page.locator("dd.num", { hasText: /^0,00$/ })).toHaveCount(2);
 
-  // 48-B: SSE on BTCUSDT (metadata is_live=false, stats.source="binance_spot")
+  // 48-B1 & 48-B2: SSE on BTCUSDT (metadata is_live=false, stats.source="binance_spot")
   await page.goto("/#/phan-tich?s=BTCUSDT");
   await expect(page.getByRole("heading", { name: "BTCUSDT" })).toBeVisible();
   await expect.poll(async () => page.evaluate(() => (window as unknown as { __mockES: unknown[] }).__mockES.length)).toBeGreaterThan(0);
@@ -435,24 +438,40 @@ test("48-B & 48-C: SSE live quote updates AnalysisPage, ignores wrong id, reflec
   });
   await expect(page.locator("[data-px='BTCUSDT']")).toHaveText("85.000,00");
 
-  // Matching live quote updates price & badge
+  // Matching live quote updates price, header badge, AND Thông tin mã -> Nguồn giá
   await page.evaluate(() => {
     const es = (window as unknown as { __mockES: { emit: (t: string, p: unknown) => void }[] }).__mockES.at(-1)!;
     es.emit("quote", { id: 1, symbol: "BTCUSDT", price: "85123.45", day_change_pct: "1.25", ts: 1700000002, source: "binance_spot", state: "live" });
   });
   await expect(page.locator("[data-px='BTCUSDT']")).toHaveText("85.123,45");
   await expect(page.getByText("Trực tiếp · binance_spot")).toBeVisible();
+  await expect(page.locator(".kv dd", { hasText: "binance_spot" })).toBeVisible();
+
+  // live -> onerror -> reconnecting -> reconnect -> live
+  await page.evaluate(() => {
+    const es = (window as unknown as { __mockES: { onerror: ((ev: Event) => void) | null }[] }).__mockES.at(-1)!;
+    es.onerror?.(new Event("error"));
+  });
+  await expect(page.locator(".chip.warn", { hasText: "Đang nối lại…" })).toBeVisible();
+
+  await page.evaluate(() => {
+    const es = (window as unknown as { __mockES: { onopen: ((ev: Event) => void) | null; emit: (t: string, p: unknown) => void }[] }).__mockES.at(-1)!;
+    es.onopen?.(new Event("open"));
+    es.emit("quote", { id: 1, symbol: "BTCUSDT", price: "85200.00", day_change_pct: "1.35", ts: 1700000003, source: "binance_spot", state: "live" });
+  });
+  await expect(page.locator("[data-px='BTCUSDT']")).toHaveText("85.200,00");
+  await expect(page.getByText("Trực tiếp · binance_spot")).toBeVisible();
 
   // Stale & down states
   await page.evaluate(() => {
     const es = (window as unknown as { __mockES: { emit: (t: string, p: unknown) => void }[] }).__mockES.at(-1)!;
-    es.emit("quote", { id: 1, symbol: "BTCUSDT", price: "85123.45", day_change_pct: "1.25", ts: 1700000003, source: "binance_spot", state: "stale" });
+    es.emit("quote", { id: 1, symbol: "BTCUSDT", price: "85200.00", day_change_pct: "1.35", ts: 1700000004, source: "binance_spot", state: "stale" });
   });
   await expect(page.getByText("Tạm trễ · binance_spot")).toBeVisible();
 
   await page.evaluate(() => {
     const es = (window as unknown as { __mockES: { emit: (t: string, p: unknown) => void }[] }).__mockES.at(-1)!;
-    es.emit("quote", { id: 1, symbol: "BTCUSDT", price: "85123.45", day_change_pct: "1.25", ts: 1700000004, source: "binance_spot", state: "down" });
+    es.emit("quote", { id: 1, symbol: "BTCUSDT", price: "85200.00", day_change_pct: "1.35", ts: 1700000005, source: "binance_spot", state: "down" });
   });
   await expect(page.locator(".chip.dn", { hasText: "Mất kết nối" })).toBeVisible();
 
@@ -462,4 +481,63 @@ test("48-B & 48-C: SSE live quote updates AnalysisPage, ignores wrong id, reflec
     (window as unknown as { __mockES: { closed: boolean }[] }).__mockES.every((es) => es.closed),
   );
   expect(allClosed).toBe(true);
+});
+
+test("48-B1 & 48-D: unknown source does not default to Mô phỏng and unknown symbol ?s=UNKNOWN123 shows not-found without loading fallback", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  const forbiddenCalls: string[] = [];
+  await page.route("**/api/v1/**", async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/api/v1/auth/me") {
+      await route.fulfill({ json: { user: { id: "u-ana-1", email: "ana@vidu.vn", display_name: "Lan Anh", role: "user" }, csrf_token: "csrf-ana", session_expires_at: "2030-01-01T00:00:00Z" } });
+    } else if (pathname === "/api/v1/auth/providers") {
+      await route.fulfill({ json: { google: false } });
+    } else if (pathname === "/api/v1/portfolios") {
+      await route.fulfill({ json: { items: [{ id: "pf-1", name: "Danh mục chính", base_currency: "USD", is_default: true }] } });
+    } else if (pathname === "/api/v1/instruments") {
+      await route.fulfill({ json: { items: INSTRUMENTS } });
+    } else if (pathname.endsWith("/stats")) {
+      forbiddenCalls.push(pathname);
+      await route.fulfill({
+        json: {
+          instrument_id: 1,
+          symbol: "BTCUSDT",
+          source: null,
+          day_low: null,
+          day_high: null,
+          low_52w: null,
+          high_52w: null,
+          volume: null,
+          performance: { "1w": null, "1m": null, "3m": null, "6m": null, ytd: null, "1y": null },
+          is_simulated: true,
+        },
+      });
+    } else if (
+      pathname.endsWith("/technicals") ||
+      pathname.endsWith("/seasonality") ||
+      pathname.endsWith("/news") ||
+      pathname.endsWith("/what-if")
+    ) {
+      forbiddenCalls.push(pathname);
+      await route.fulfill({ json: {} });
+    } else {
+      await route.fulfill({ json: { items: [], unread_count: 0 } });
+    }
+  });
+
+  // 48-D: ?s=UNKNOWN123 shows not-found and makes zero instrument analysis/what-if requests
+  await page.goto("/#/phan-tich?s=UNKNOWN123");
+  await expect(page.getByRole("heading", { name: "Không tìm thấy mã UNKNOWN123" })).toBeVisible();
+  expect(forbiddenCalls).toEqual([]);
+
+  // 48-B1: BTCUSDT with source: null shows unknown source, never "Mô phỏng"
+  await page.goto("/#/phan-tich?s=BTCUSDT");
+  await expect(page.getByRole("heading", { name: "BTCUSDT" })).toBeVisible();
+  await expect(page.locator(".kv dd", { hasText: "Chưa xác định" })).toBeVisible();
+  await expect(page.locator(".chip", { hasText: "Mô phỏng" })).toHaveCount(0);
+
+  // Without ?s= param, defaults cleanly to first instrument (XAUUSD)
+  await page.goto("/#/phan-tich");
+  await expect(page.getByRole("heading", { name: "XAUUSD" })).toBeVisible();
 });

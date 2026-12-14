@@ -27,6 +27,8 @@ export interface OverviewTabProps {
   portfolioId: string | null;
   csrfToken: string | null;
   isLive?: boolean;
+  source?: string | null;
+  sourceLabel?: string;
   previewWhatIfFn?: typeof previewWhatIf;
 }
 
@@ -40,6 +42,8 @@ export function OverviewTab({
   portfolioId,
   csrfToken,
   isLive,
+  source,
+  sourceLabel,
   previewWhatIfFn = previewWhatIf,
 }: OverviewTabProps) {
   const [side, setSide] = useState<"buy" | "sell">("buy");
@@ -207,11 +211,11 @@ export function OverviewTab({
               </div>
               <div>
                 <dt>Nguồn giá</dt>
-                <dd>{instrument.is_live ? instrument.source : "Mô phỏng"}</dd>
+                <dd>{sourceLabel ?? (stats?.source === "simulated" ? "Mô phỏng" : (stats?.source ?? "Chưa xác định"))}</dd>
               </div>
               <div>
                 <dt>Giờ giao dịch</dt>
-                <dd>{(isLive ?? (stats?.source ? stats.source !== "simulated" : false)) ? "24/7" : "Theo phiên mô phỏng"}</dd>
+                <dd>{(source !== undefined ? source : (stats?.source ?? null)) === null ? "—" : (isLive ?? (stats?.source !== "simulated")) ? "24/7" : "Theo phiên mô phỏng"}</dd>
               </div>
             </dl>
           </div>
