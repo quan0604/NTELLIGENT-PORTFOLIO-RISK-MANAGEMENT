@@ -9,12 +9,12 @@ type Mode = "login" | "register";
 
 export const FORGOT_PASSWORD_NOTICE = "Liên hệ quản trị viên để đặt lại mật khẩu.";
 
-const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
-  cancelled: "Bạn đã hủy đăng nhập Google. Bạn có thể thử lại hoặc đăng nhập bằng email.",
-  email_conflict: "Google không thể xác nhận phiên đăng nhập này. Hãy dùng phương thức đăng nhập đã đăng ký hoặc liên hệ quản trị viên.",
-  provider_error: "Google không thể hoàn tất đăng nhập. Hãy thử lại sau.",
-  login_failed: "Không thể xác minh luồng đăng nhập Google. Hãy bắt đầu lại từ nút Google.",
-};
+const GOOGLE_ERROR_MESSAGES = new Map<string, string>([
+  ["cancelled", "Bạn đã hủy đăng nhập Google. Bạn có thể thử lại hoặc đăng nhập bằng email."],
+  ["email_conflict", "Google không thể xác nhận phiên đăng nhập này. Hãy dùng phương thức đăng nhập đã đăng ký hoặc liên hệ quản trị viên."],
+  ["provider_error", "Google không thể hoàn tất đăng nhập. Hãy thử lại sau."],
+  ["login_failed", "Không thể xác minh luồng đăng nhập Google. Hãy bắt đầu lại từ nút Google."],
+]);
 const UNKNOWN_GOOGLE_ERROR = "Không thể hoàn tất đăng nhập Google. Hãy thử lại.";
 
 export function readGoogleErrorFromHash(hash: string): { message: string | null; cleanedHash: string | null } {
@@ -26,11 +26,25 @@ export function readGoogleErrorFromHash(hash: string): { message: string | null;
   if (values.length === 0) return { message: null, cleanedHash: null };
 
   const message = values.length === 1
-    ? GOOGLE_ERROR_MESSAGES[values[0]] ?? UNKNOWN_GOOGLE_ERROR
+    ? GOOGLE_ERROR_MESSAGES.get(values[0]) ?? UNKNOWN_GOOGLE_ERROR
     : UNKNOWN_GOOGLE_ERROR;
   params.delete("google_error");
   const rest = params.toString();
   return { message, cleanedHash: `#${path}${rest ? `?${rest}` : ""}` };
+}
+
+export function consumeGoogleErrorHash(
+  hash: string,
+  lastConsumedHash: string | null,
+): { message: string | null | undefined; cleanedHash: string | null; lastConsumedHash: string | null } {
+  const result = readGoogleErrorFromHash(hash);
+  if (result.message !== null) {
+    return { ...result, lastConsumedHash: result.cleanedHash };
+  }
+  if (hash === lastConsumedHash) {
+    return { message: undefined, cleanedHash: null, lastConsumedHash };
+  }
+  return { message: null, cleanedHash: null, lastConsumedHash: null };
 }
 
 const GUEST_TICKER_SYMBOLS = ["BTCUSDT", "ETHUSDT", "XAUUSD", "EURUSD", "SPX"] as const;
@@ -81,11 +95,13 @@ export function LoginPage({
   const passwordRef = useRef<HTMLInputElement>(null);
   const confirmationRef = useRef<HTMLInputElement>(null);
   const googleStartRequestedRef = useRef(false);
+  const lastConsumedGoogleErrorHashRef = useRef<string | null>(null);
 
   useEffect(() => {
     const consume = () => {
-      const result = readGoogleErrorFromHash(window.location.hash);
-      setGoogleErrorMessage(result.message);
+      const result = consumeGoogleErrorHash(window.location.hash, lastConsumedGoogleErrorHashRef.current);
+      if (result.message !== undefined) setGoogleErrorMessage(result.message);
+      lastConsumedGoogleErrorHashRef.current = result.lastConsumedHash;
       if (result.cleanedHash && result.cleanedHash !== window.location.hash) {
         window.history.replaceState(
           window.history.state,
@@ -94,9 +110,17 @@ export function LoginPage({
         );
       }
     };
+    const resetGoogleStart = () => {
+      googleStartRequestedRef.current = false;
+      setGoogleStarting(false);
+    };
     consume();
     window.addEventListener("hashchange", consume);
-    return () => window.removeEventListener("hashchange", consume);
+    window.addEventListener("pageshow", resetGoogleStart);
+    return () => {
+      window.removeEventListener("hashchange", consume);
+      window.removeEventListener("pageshow", resetGoogleStart);
+    };
   }, []);
 
   useEffect(() => {
@@ -201,7 +225,13 @@ export function LoginPage({
     if (googleStartRequestedRef.current || googleStarting) return;
     googleStartRequestedRef.current = true;
     setGoogleStarting(true);
-    window.location.assign("/api/v1/auth/google/start?ui=v3");
+    try {
+      window.location.assign("/api/v1/auth/google/start?ui=v3");
+    } catch {
+      googleStartRequestedRef.current = false;
+      setGoogleStarting(false);
+      setErrorMessage("Không thể bắt đầu đăng nhập Google. Hãy thử lại.");
+    }
   };
 
   const feedbackText = errorMessage ?? googleErrorMessage ?? notice;

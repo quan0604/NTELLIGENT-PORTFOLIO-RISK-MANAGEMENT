@@ -30,9 +30,30 @@ describe("v3 login and profile", () => {
       message: "Không thể hoàn tất đăng nhập Google. Hãy thử lại.",
       cleanedHash: "#/dang-nhap",
     });
+    for (const code of ["constructor", "__proto__", "toString", "hasOwnProperty", "valueOf", "", "unknown"])
+      expect(readGoogleErrorFromHash(`#/dang-nhap?google_error=${code}`)).toEqual({
+        message: "Không thể hoàn tất đăng nhập Google. Hãy thử lại.",
+        cleanedHash: "#/dang-nhap",
+      });
     expect(readGoogleErrorFromHash("#/tong-quan?google_error=cancelled")).toEqual({ message: null, cleanedHash: null });
     // Search parameters outside the hash route are intentionally not passed to the parser.
     expect(readGoogleErrorFromHash("#/dang-nhap")).toEqual({ message: null, cleanedHash: null });
+  });
+
+  it("preserves the consumed callback notice when StrictMode replays the effect", async () => {
+    const { consumeGoogleErrorHash } = await vi.importActual<typeof import("./LoginPage")>("./LoginPage");
+    const firstEffect = consumeGoogleErrorHash("#/dang-nhap?google_error=cancelled&keep=1", null);
+    expect(firstEffect.message).toBe("Bạn đã hủy đăng nhập Google. Bạn có thể thử lại hoặc đăng nhập bằng email.");
+    expect(firstEffect.cleanedHash).toBe("#/dang-nhap?keep=1");
+    if (firstEffect.cleanedHash === null) throw new Error("expected the callback query to be consumed");
+
+    const strictModeEffectReplay = consumeGoogleErrorHash(firstEffect.cleanedHash, firstEffect.lastConsumedHash);
+    expect(strictModeEffectReplay.message).toBeUndefined();
+    expect(strictModeEffectReplay.lastConsumedHash).toBe(firstEffect.cleanedHash);
+
+    const laterHashNavigation = consumeGoogleErrorHash("#/dang-nhap?campaign=next", strictModeEffectReplay.lastConsumedHash);
+    expect(laterHashNavigation.message).toBeNull();
+    expect(laterHashNavigation.lastConsumedHash).toBeNull();
   });
 
   it("hides Google button when disabled and shows it when enabled", async () => {

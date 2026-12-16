@@ -185,10 +185,23 @@ test("Google button uses the V3 start URL once and supports keyboard activation"
   await page.keyboard.press("Space");
   await expect(page).toHaveURL(/#\/dang-nhap$/);
   await expect.poll(() => api.getGoogleStartRequests().length).toBe(1);
-  expect(api.getGoogleStartRequests()).toEqual(["/api/v1/auth/google/start?ui=v3"]);
+  await page.reload();
+  await expect(page.locator("#gLogin")).toBeVisible();
+  await page.evaluate(() => {
+    const button = document.querySelector<HTMLButtonElement>("#gLogin");
+    button?.click();
+    button?.click();
+  });
+  await expect.poll(() => api.getGoogleStartRequests().length).toBe(2);
+  expect(api.getGoogleStartRequests()).toEqual([
+    "/api/v1/auth/google/start?ui=v3",
+    "/api/v1/auth/google/start?ui=v3",
+  ]);
 });
 
 test("Google callback messages are safe, read from the hash, and consumed after use", async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
   const api = mockAuthRoutes(page, { signedIn: false, googleProvider: true });
   await api.install();
 
@@ -211,9 +224,27 @@ test("Google callback messages are safe, read from the hash, and consumed after 
   await expect(page.locator("#loginErr")).not.toContainText("Google không thể hoàn tất đăng nhập.");
   await page.goto("/#/dang-nhap?google_error=provider_error&google_error=cancelled");
   await expect(page.locator("#loginErr")).toContainText("Không thể hoàn tất đăng nhập Google.");
+  for (const code of ["constructor", "__proto__", "toString", "hasOwnProperty", "valueOf", "", "unknown"]) {
+    await page.goto(`/#/dang-nhap?google_error=${code}`);
+    await expect(page.getByRole("heading", { name: "Đăng nhập", exact: true })).toBeVisible();
+    await expect(page.locator("#loginErr")).toContainText("Không thể hoàn tất đăng nhập Google.");
+  }
+  expect(pageErrors).toEqual([]);
   await page.getByRole("link", { name: "Đăng ký" }).click();
   await expect(page.getByRole("heading", { name: "Đăng ký" })).toBeVisible();
   await expect(page.locator("#loginErr")).not.toContainText("Không thể hoàn tất đăng nhập Google.");
+});
+
+test("returning from a failed OAuth start unlocks the Google button", async ({ page }) => {
+  const api = mockAuthRoutes(page, { signedIn: false, googleProvider: true });
+  await api.install();
+  await page.goto("/#/dang-nhap");
+  await page.getByRole("button", { name: "Tiếp tục với Google" }).click();
+  await expect(page).toHaveURL(/\/api\/v1\/auth\/google\/start\?ui=v3$/);
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Đăng nhập", exact: true })).toBeVisible();
+  await expect(page.locator("#gLogin")).toBeEnabled();
+  expect(api.getGoogleStartRequests()).toEqual(["/api/v1/auth/google/start?ui=v3"]);
 });
 
 test("late provider response that ignores abort cannot change a signed-in view", async ({ page }) => {
