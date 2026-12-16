@@ -191,6 +191,40 @@ SELECT id, portfolio_id, created_by, status, format, file_path, file_sha256 FROM
 SELECT count(*) FROM transactions t LEFT JOIN portfolios p ON p.id=t.portfolio_id WHERE p.id IS NULL;
 ~~~
 
+## Điều kiện sao lưu dành cho F10
+
+Các bước dưới đây là quy trình bổ sung cho F10, cần Chủ dự án duyệt trước khi áp dụng trên website. Lượt F02 đã diễn tập với dữ liệu giả và không có tiến trình ghi trên nguồn. Chưa diễn tập tình huống chèn lỗi cho các điều kiện bổ sung này.
+
+### Dừng ghi xuyên suốt
+
+1. Xác minh đúng project, container, database, volume báo cáo và người phụ trách. Lập danh sách mọi nguồn ghi vào DB hoặc volume, gồm backend, worker tạo báo cáo, tác vụ maintenance, feed, lịch chạy tự động và kết nối bên ngoài nếu có. Xác định các tài khoản có quyền ghi và đường kết nối qua pool hoặc trực tiếp.
+2. Theo kế hoạch đã duyệt, chặn tiếp nhận thao tác ghi mới, tạm dừng nguồn ghi và lịch chạy, chặn kết nối ghi mới từ bên ngoài. Chờ transaction và tác vụ báo cáo đang chạy kết thúc. Kiểm tra cả file đang ghi trên volume và các tiến trình có thể mở lại file. Xác nhận cơ chế chặn vẫn có hiệu lực khi tiến trình tự khởi động lại.
+3. Kiểm tra các phiên DB bằng tài khoản có đủ quyền quan sát. Truy vấn chỉ đọc sau đây liệt kê cả phiên `active`, `idle in transaction` và kết nối `idle` do pool giữ. Kiểm tra riêng hàng đợi và kết nối phía pool. Đối chiếu từng phiên với quyền ghi và nguồn kết nối đã lập danh sách. Kiểm tra cả transaction đã chuẩn bị nếu hệ thống sử dụng chúng.
+
+~~~sql
+SELECT pid, usename, application_name, client_addr, state, xact_start, wait_event_type
+FROM pg_stat_activity
+WHERE datname = current_database() AND pid <> pg_backend_pid()
+ORDER BY xact_start NULLS LAST, pid;
+
+SELECT gid, owner, prepared FROM pg_prepared_xacts
+WHERE database = current_database();
+~~~
+
+4. Kết quả `pg_stat_activity` tại một thời điểm chỉ hỗ trợ kiểm tra. Phải duy trì biện pháp chặn ghi đã duyệt cho DB và volume, xác nhận không còn transaction, phiên có khả năng ghi hoặc tác vụ báo cáo đang ghi. Chỉ giữ các kết nối cần thiết đã xác minh là chỉ đọc, gồm kết nối sao lưu. Nếu cần xử lý phiên còn treo, thực hiện theo phê duyệt vận hành.
+5. Ghi thời điểm bắt đầu dừng ghi sau khi đã xác nhận các điều kiện trên. Giữ trạng thái dừng ghi trong suốt quá trình tạo dump và tar, theo dõi cơ chế chặn và ghi thời điểm kết thúc. Chỉ mở lại ghi theo quyết định vận hành đã duyệt. Nếu không bảo đảm hoặc mất trạng thái dừng ghi, dừng sao lưu, đánh dấu bộ sao lưu `INVALID` và báo người phụ trách.
+
+### Trạng thái bộ sao lưu
+
+| Trạng thái | Điều kiện |
+|---|---|
+| `INCOMPLETE` | Thiếu dump hoặc tar. Dump đơn lẻ chỉ giữ để chẩn đoán, không đủ dùng để rollback. |
+| `INVALID` | Archive hoặc checksum lỗi, hoặc không bảo đảm được khoảng dừng ghi. Không sử dụng bộ này để phục hồi. |
+| `COMPLETE` | Có đủ dump và tar cùng backup ID, cùng khoảng dừng ghi đã xác nhận, đã kiểm SHA256. |
+| `RESTORE_VERIFIED` | Đã phục hồi thử bộ `COMPLETE` vào đích riêng và đối chiếu DB, nội dung báo cáo thành công. |
+
+Lưu cùng backup ID thời điểm bắt đầu và kết thúc dừng ghi, tên hai archive, SHA256 và kết quả kiểm. Kiểm dump bằng `pg_restore --list`, tar bằng `tar -tf`, tính lại SHA256 sau khi sao chép. Nếu một archive thất bại, tạo lại cả cặp trong cùng khoảng dừng ghi còn được bảo đảm. Nếu phải mở lại ghi, bắt đầu khoảng dừng ghi và backup ID mới. Không ghép archive từ hai thời điểm khác nhau. F10 chỉ được dùng bộ `RESTORE_VERIFIED` sau khi Chủ dự án duyệt.
+
 ## Sao lưu và phục hồi
 
 Script `deploy/backup.ps1` mặc định chọn `COMPOSE_PROJECT_NAME` hoặc `iprm-demo`. Trên Windows nó gọi WSL Ubuntu và `backup.sh`. Script shell dùng `-f compose.yaml` trong thư mục deploy, có thể nạp cấu hình mặc định và không tự áp dụng overlay V3. Cả dump và tar có thể trỏ sai project hoặc volume nếu không xác minh. Không gọi script với mặc định. Lượt diễn tập dùng container ID và đích riêng tường minh.
