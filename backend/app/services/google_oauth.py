@@ -13,6 +13,9 @@ from app.core.errors import ApiError
 
 UiTarget = Literal['v2', 'v3']
 VALID_UI_TARGETS: tuple[UiTarget, ...] = ('v2', 'v3')
+STATE_RECOVERY_SECONDS = 900
+FLOW_COOKIE_SECONDS = 600
+MAX_SIGNED_STATE_LENGTH = 512
 
 
 def _failure() -> ApiError:
@@ -33,6 +36,12 @@ class FlowState:
     nonce: str
     verifier: str
     ui: UiTarget = 'v2'
+
+
+@dataclass(frozen=True)
+class VerifiedState:
+    flow_id: str
+    ui: UiTarget
 
 
 def new_flow(ui: UiTarget = 'v2') -> FlowState:
@@ -82,7 +91,7 @@ def sign_flow(flow: FlowState, *, secret: str, now: datetime) -> str:
     import json
     payload = _b64(json.dumps({'state': flow.state, 'nonce': flow.nonce, 'verifier': flow.verifier,
                                'ui': flow.ui, 'iat': int(now.timestamp())}, separators=(',', ':')).encode())
-    mac = hmac.new(secret.encode(), ('google-flow:' + payload).encode(), hashlib.sha256).digest()
+    mac = hmac.new(secret.encode(), ('iprm:google-flow-cookie:v1:' + payload).encode(), hashlib.sha256).digest()
     return payload + '.' + _b64(mac)
 
 
@@ -93,15 +102,59 @@ def read_flow(cookie: str | None, *, secret: str, now: datetime) -> FlowState:
         if not cookie or len(cookie) > 2048:
             raise ValueError()
         payload, signature = cookie.split('.')
-        expected = _b64(hmac.new(secret.encode(), ('google-flow:' + payload).encode(), hashlib.sha256).digest())
+        expected = _b64(hmac.new(secret.encode(), ('iprm:google-flow-cookie:v1:' + payload).encode(), hashlib.sha256).digest())
         if not hmac.compare_digest(signature, expected):
             raise ValueError()
         data = json.loads(_unb64(payload))
         age = now.timestamp() - data['iat']
         ui = data.get('ui')
-        if not 0 <= age <= 600 or ui not in VALID_UI_TARGETS or any(not isinstance(data[k], str) or not data[k] for k in ('state','nonce','verifier')):
+        if not 0 <= age <= FLOW_COOKIE_SECONDS or ui not in VALID_UI_TARGETS or any(not isinstance(data[k], str) or not data[k] for k in ('state','nonce','verifier')):
             raise ValueError()
         return FlowState(data['state'], data['nonce'], data['verifier'], ui)
+    except (ValueError, TypeError, KeyError, UnicodeError, OverflowError):
+        raise _failure() from None
+
+
+def sign_state(flow_id: str, *, ui: UiTarget, secret: str, now: datetime) -> str:
+    import hmac
+    import json
+
+    if not flow_id.isascii() or not 32 <= len(flow_id) <= 64 or ui not in VALID_UI_TARGETS:
+        raise _failure()
+    issued = int(now.timestamp())
+    payload = _b64(json.dumps(
+        {'id': flow_id, 'ui': ui, 'iat': issued, 'exp': issued + STATE_RECOVERY_SECONDS},
+        separators=(',', ':'),
+    ).encode('utf-8'))
+    signature = _b64(hmac.new(
+        secret.encode(), ('iprm:google-oauth-state:v1:' + payload).encode('ascii'), hashlib.sha256
+    ).digest())
+    return payload + '.' + signature
+
+
+def read_state(value: str | None, *, secret: str, now: datetime) -> VerifiedState:
+    import hmac
+    import json
+
+    try:
+        if not value or len(value) > MAX_SIGNED_STATE_LENGTH or value.count('.') != 1:
+            raise ValueError()
+        payload, signature = value.split('.')
+        expected = _b64(hmac.new(
+            secret.encode(), ('iprm:google-oauth-state:v1:' + payload).encode('ascii'), hashlib.sha256
+        ).digest())
+        if not hmac.compare_digest(signature, expected):
+            raise ValueError()
+        data = json.loads(_unb64(payload))
+        issued, expires, flow_id, ui = data['iat'], data['exp'], data['id'], data['ui']
+        now_ts = int(now.timestamp())
+        if (not isinstance(issued, int) or isinstance(issued, bool)
+            or not isinstance(expires, int) or isinstance(expires, bool)
+            or expires - issued != STATE_RECOVERY_SECONDS or issued > now_ts
+            or expires <= now_ts or ui not in VALID_UI_TARGETS
+            or not isinstance(flow_id, str) or not flow_id.isascii() or not 32 <= len(flow_id) <= 64):
+            raise ValueError()
+        return VerifiedState(flow_id=flow_id, ui=ui)
     except (ValueError, TypeError, KeyError, UnicodeError, OverflowError):
         raise _failure() from None
 
@@ -110,11 +163,12 @@ def callback_uri(settings) -> str:
     return settings.public_base_url.rstrip('/') + '/api/v1/auth/google/callback'
 
 
-def authorize_url(settings, flow: FlowState) -> str:
+def authorize_url(settings, flow: FlowState, *, secret: str, now: datetime) -> str:
     from urllib.parse import urlencode
     return 'https://accounts.google.com/o/oauth2/v2/auth?' + urlencode({
         'client_id': settings.google_client_id, 'redirect_uri': callback_uri(settings),
-        'response_type': 'code', 'scope': 'openid email profile', 'state': flow.state,
+        'response_type': 'code', 'scope': 'openid email profile',
+        'state': sign_state(flow.state, ui=flow.ui, secret=secret, now=now),
         'nonce': flow.nonce, 'code_challenge': code_challenge(flow.verifier), 'code_challenge_method': 'S256',
     })
 

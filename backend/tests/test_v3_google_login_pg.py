@@ -175,6 +175,106 @@ def test_bad_flow_never_exchanges(new_client, monkeypatch, clock, case):
     assert client.get('/api/v1/auth/me').status_code == 401
 
 
+@pytest.mark.parametrize('case', ['wrong_state', 'missing_state', 'unicode_state', 'duplicate_state', 'cross_flow'])
+def test_callback_error_requires_unambiguous_matching_state_and_preserves_flow(new_client, monkeypatch, case):
+    from urllib.parse import parse_qs, urlsplit
+    from app.services import google_oauth
+
+    client = new_client(google_client_id='client', google_client_secret='secret')
+    first = client.get('/api/v1/auth/google/start', params={'ui': 'v3'}, follow_redirects=False)
+    first_state = parse_qs(urlsplit(first.headers['location']).query)['state'][0]
+    first_cookie = client.cookies.get('ipr_google_flow')
+    second_state = first_state
+    if case == 'cross_flow':
+        second = client.get('/api/v1/auth/google/start', params={'ui': 'v3'}, follow_redirects=False)
+        second_state = parse_qs(urlsplit(second.headers['location']).query)['state'][0]
+        client.cookies.set('ipr_google_flow', first_cookie, domain='testserver.local', path='/api/v1/auth/google')
+
+    exchanges = []
+    monkeypatch.setattr(google_oauth, 'exchange_code', lambda *args: exchanges.append(True))
+    if case == 'missing_state':
+        path = '/api/v1/auth/google/callback?error=access_denied'
+    elif case == 'unicode_state':
+        path = '/api/v1/auth/google/callback?error=access_denied&state=%C4%91'
+    elif case == 'duplicate_state':
+        path = f'/api/v1/auth/google/callback?error=access_denied&state={first_state}&state={second_state}'
+    else:
+        path = f'/api/v1/auth/google/callback?error=access_denied&state={second_state if case == "cross_flow" else "wrong"}'
+    response = client.get(path, follow_redirects=False)
+
+    assert response.status_code == 401
+    assert response.json()['error']['code'] == 'google_login_failed'
+    assert response.headers.get('location') is None
+    assert not any('ipr_google_flow=' in value and ('Max-Age=0' in value or 'max-age=0' in value.lower()) for value in response.headers.get_list('set-cookie'))
+    assert client.cookies.get('ipr_google_flow') == first_cookie
+    assert not exchanges
+
+
+def test_signed_state_recovers_v3_error_when_flow_cookie_missing(new_client, monkeypatch):
+    from urllib.parse import parse_qs, urlsplit
+    from app.services import google_oauth
+
+    client = new_client(google_client_id='client', google_client_secret='secret')
+    start = client.get('/api/v1/auth/google/start', params={'ui': 'v3'}, follow_redirects=False)
+    state = parse_qs(urlsplit(start.headers['location']).query)['state'][0]
+    client.cookies.clear()
+    called = []
+    monkeypatch.setattr(google_oauth, 'exchange_code', lambda *args: called.append(True))
+    response = client.get('/api/v1/auth/google/callback', params={'error': 'access_denied', 'state': state}, follow_redirects=False)
+    assert response.status_code == 302
+    assert response.headers['location'] == '/#/dang-nhap?google_error=cancelled'
+    assert not called
+
+
+def test_replayed_signed_state_without_flow_cookie_never_exchanges(new_client, monkeypatch):
+    from urllib.parse import parse_qs, urlsplit
+    from app.services import google_oauth
+
+    client = new_client(google_client_id='client', google_client_secret='secret')
+    start = client.get('/api/v1/auth/google/start', params={'ui': 'v3'}, follow_redirects=False)
+    state = parse_qs(urlsplit(start.headers['location']).query)['state'][0]
+    client.cookies.clear()
+    called = []
+    monkeypatch.setattr(google_oauth, 'exchange_code', lambda *args: called.append(True))
+    response = client.get('/api/v1/auth/google/callback', params={'state': state, 'code': 'replayed-code'}, follow_redirects=False)
+    assert response.status_code == 302
+    assert response.headers['location'] == '/#/dang-nhap?google_error=login_failed'
+    assert not called
+
+
+def test_unexpected_google_login_error_rolls_back_and_logs_no_exception_text(new_client, monkeypatch, db_session, caplog):
+    import time
+    from urllib.parse import parse_qs, urlsplit
+    from app.db.models import User
+    from app.services import auth as auth_service, google_oauth
+    from sqlalchemy import text
+
+    client = new_client(google_client_id='client', google_client_secret='secret')
+    start = client.get('/api/v1/auth/google/start', params={'ui': 'v3'}, follow_redirects=False)
+    query = parse_qs(urlsplit(start.headers['location']).query)
+    monkeypatch.setattr(google_oauth, 'exchange_code', lambda *args: {
+        'iss': 'accounts.google.com', 'aud': 'client', 'exp': int(time.time()) + 300,
+        'email': 'exception@example.com', 'email_verified': True, 'sub': 'exception-sub',
+        'nonce': query['nonce'][0],
+    })
+
+    def fail(db, *args, **kwargs):
+        db.add(User(email='rollback@example.com', google_sub='rollback-sub', password_hash='!google',
+                   display_name='Rollback', role='user', is_active=True, failed_login_count=0))
+        raise RuntimeError('sentinel-secret-value')
+
+    monkeypatch.setattr(auth_service, 'login_with_google', fail)
+    response = client.get('/api/v1/auth/google/callback', params={'state': query['state'][0], 'code': 'fake'}, follow_redirects=False)
+    assert response.status_code == 302
+    assert response.headers['location'] == '/#/dang-nhap?google_error=provider_error'
+    assert not any('session_token=' in value for value in response.headers.get_list('set-cookie'))
+    assert any('ipr_google_flow=' in value and ('Max-Age=0' in value or 'max-age=0' in value.lower()) for value in response.headers.get_list('set-cookie'))
+    assert 'sentinel-secret-value' not in caplog.text
+    assert 'RuntimeError' in caplog.text
+    assert db_session.execute(text('SELECT count(*) FROM sessions')).scalar_one() == 0
+    assert db_session.execute(text("SELECT count(*) FROM users WHERE email='rollback@example.com'")).scalar_one() == 0
+
+
 def test_provider_disabled(new_client):
     client = new_client()
     assert client.get('/api/v1/auth/providers').json() == {'google': False}
@@ -301,7 +401,7 @@ def test_v3_callback_failures_redirect_with_safe_error_and_clear_cookie(new_clie
     assert db_session.execute(text('SELECT count(*) FROM sessions')).scalar_one() == 0
 
 
-def test_v2_failure_clears_flow_cookie(new_client, monkeypatch):
+def test_v2_invalid_state_preserves_flow_cookie(new_client, monkeypatch):
     from urllib.parse import parse_qs, urlsplit
     client = new_client(google_client_id='client', google_client_secret='secret')
     start = client.get('/api/v1/auth/google/start', follow_redirects=False)
@@ -310,4 +410,5 @@ def test_v2_failure_clears_flow_cookie(new_client, monkeypatch):
     assert res.status_code == 401
     assert res.json()['error']['code'] == 'google_login_failed'
     set_cookies = res.headers.get_list('set-cookie')
-    assert any('ipr_google_flow=' in c and ('Max-Age=0' in c or 'max-age=0' in c.lower()) for c in set_cookies)
+    assert not any('ipr_google_flow=' in c and ('Max-Age=0' in c or 'max-age=0' in c.lower()) for c in set_cookies)
+    assert client.cookies.get('ipr_google_flow') is not None

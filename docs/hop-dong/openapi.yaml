@@ -276,6 +276,17 @@ paths:
       tags: [auth]
       operationId: finishGoogleLogin
       summary: Hoàn tất luồng Google OAuth
+      description: >-
+        Callback chỉ xử lý `error` hoặc `code` sau khi xác minh chữ ký, hạn và tính duy nhất của `state`.
+        State chứa mã flow ngẫu nhiên và đích giao diện trong allowlist, được ký HMAC.
+        Hạn recovery của state là 900 giây, riêng với cookie xác thực flow/PKCE 600 giây. State không chứa verifier, token hoặc secret.
+        State sai, thiếu, hết hạn, trùng tham số hoặc không khớp cookie trả lỗi JSON chung 401 và giữ nguyên cookie flow.
+        Với state hợp lệ nhưng cookie flow thiếu, hỏng hoặc hết hạn, server chỉ dùng đích V2/V3 trong state đã ký để trả lỗi cố định,
+        không đổi code lấy token và không tạo session. Flow V3 lỗi dùng 302 Location `/#/dang-nhap?google_error=...`.
+        Flow V2 lỗi dùng JSON 401 `google_login_failed`. Hủy Google hợp lệ dùng `cancelled`.
+        Lỗi nhà cung cấp dùng `provider_error`, email xung đột dùng `email_conflict`.
+        Flow hợp lệ kết thúc sẽ xóa cookie `ipr_google_flow`. Thành công đặt cookie phiên và chuyển V3 tới `/#/tong-quan`, V2 tới `/v2/#/bieu-do`.
+        Giao thức callback này là hợp đồng cho F04.
       x-status: implemented
       x-task: V3
       security: []
@@ -285,9 +296,12 @@ paths:
         - {name: error, in: query, required: false, schema: {type: string}}
       responses:
         '302':
-          description: Đặt phiên và chuyển tới ứng dụng đích (/v2/#/bieu-do hoặc /#/tong-quan), hoặc về /#/dang-nhap?google_error=... khi V3 lỗi.
+          description: Thành công đặt cookie phiên và chuyển tới route nội bộ theo UI. Flow hợp lệ bị hủy hoặc lỗi sẽ xóa cookie flow. Lỗi V3 chuyển tới route đăng nhập với mã cố định. Khi thiếu/hỏng/hết hạn cookie, state đã ký chọn route lỗi cố định.
+          headers:
+            Location: {schema: {type: string}}
+            Set-Cookie: {schema: {type: string}}
         '401':
-          description: Không thể đăng nhập.
+          description: Lỗi JSON chung `google_login_failed` cho state hoặc tham số callback không hợp lệ, và lỗi của flow V2. Callback không hợp lệ giữ nguyên cookie flow.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}

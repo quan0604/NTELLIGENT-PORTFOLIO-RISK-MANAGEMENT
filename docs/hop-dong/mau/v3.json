@@ -491,7 +491,8 @@
     },
     {"name": "getAuthProviders · chưa cấu hình", "operationId": "getAuthProviders", "status": 200, "response": {"google": false}},
     {"name": "startGoogleLogin · chưa cấu hình", "operationId": "startGoogleLogin", "status": 404, "response": {"error": {"code": "not_found", "details": [], "request_id": "req_fixture", "message": "Không tìm thấy."}}},
-    {"name": "finishGoogleLogin · lỗi chung", "operationId": "finishGoogleLogin", "status": 401, "response": {"error": {"code": "google_login_failed", "details": [], "request_id": "req_fixture", "message": "Không thể đăng nhập bằng Google. Vui lòng thử lại."}}},
+    {"name": "finishGoogleLogin · state lỗi giữ nguyên cookie flow", "operationId": "finishGoogleLogin", "status": 401, "response": {"error": {"code": "google_login_failed", "details": [], "request_id": "req_fixture", "message": "Không thể đăng nhập bằng Google. Vui lòng thử lại."}}, "ghi_chu": "Callback state sai hoặc mơ hồ không exchange token, không tạo session và không xóa cookie flow."},
+    {"name": "finishGoogleLogin · V3 hủy với state hợp lệ", "operationId": "finishGoogleLogin", "status": 302, "tham_so": {"state": "signed-state", "error": "access_denied"}, "location": "/#/dang-nhap?google_error=cancelled", "ghi_chu": "Cookie flow được xóa sau khi state và flow khớp."},
     {
       "name": "getCurrentUser · phiên có tùy chọn liên kết Google",
       "operationId": "getCurrentUser",

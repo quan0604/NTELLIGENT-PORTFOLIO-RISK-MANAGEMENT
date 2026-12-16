@@ -38,6 +38,27 @@ def test_cookie_requires_valid_signature_and_age():
             read_flow(bad, secret='test-secret', now=when)
 
 
+def test_signed_state_is_bounded_domain_separated_and_expires():
+    import base64
+    import json
+    from app.services.google_oauth import STATE_RECOVERY_SECONDS, new_flow, read_state, sign_state
+
+    flow = new_flow(ui='v3')
+    state = sign_state(flow.state, ui=flow.ui, secret='test-secret', now=NOW)
+    assert len(state) <= 512
+    payload = json.loads(base64.urlsafe_b64decode(state.split('.')[0] + '=='))
+    assert set(payload) == {'id', 'ui', 'iat', 'exp'}
+    assert 'test-secret' not in state
+    verified = read_state(state, secret='test-secret', now=NOW)
+    assert (verified.flow_id, verified.ui) == (flow.state, 'v3')
+    for invalid, when in ((state + 'x', NOW), (state, NOW.replace(hour=2)), ('x' * 513, NOW)):
+        with pytest.raises(ApiError):
+            read_state(invalid, secret='test-secret', now=when)
+    with pytest.raises(ApiError):
+        read_state(state, secret='different-secret', now=NOW)
+    assert STATE_RECOVERY_SECONDS > 600
+
+
 def test_exchange_timeout_is_generic():
     from app.services.google_oauth import exchange_code
     def timeout(*args, **kwargs):
