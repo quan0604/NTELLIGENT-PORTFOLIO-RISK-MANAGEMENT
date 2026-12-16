@@ -6,6 +6,17 @@ from tests.test_migration_0006_v1_data_pg import schema_engine, _migrate, _downg
 pytestmark = pytest.mark.postgres
 
 
+def _assert_flow_cookie_cleared(response):
+    from app.api.deps import SESSION_COOKIE_NAME
+    flow_headers = [value.lower() for value in response.headers.get_list('set-cookie')
+                    if value.lower().startswith('ipr_google_flow=')]
+    assert len(flow_headers) == 1
+    assert 'max-age=0' in flow_headers[0]
+    assert 'path=/api/v1/auth/google' in flow_headers[0]
+    assert not any(value.lower().startswith(f'{SESSION_COOKIE_NAME.lower()}=')
+                   for value in response.headers.get_list('set-cookie'))
+
+
 def test_trailing_slash_callback_is_rejected_without_redirect(new_client, monkeypatch, db_session):
     from app.services import google_oauth
     client = new_client(google_client_id='client', google_client_secret='secret')
@@ -254,6 +265,7 @@ def test_signed_state_recovers_v3_error_when_flow_cookie_missing(new_client, mon
     response = client.get('/api/v1/auth/google/callback', params={'error': 'access_denied', 'state': state}, follow_redirects=False)
     assert response.status_code == 302
     assert response.headers['location'] == '/#/dang-nhap?google_error=cancelled'
+    _assert_flow_cookie_cleared(response)
     assert not called
     assert client.get('/api/v1/auth/me').status_code == 401
     assert db_session.execute(text('SELECT count(*) FROM sessions')).scalar_one() == 0
@@ -275,6 +287,7 @@ def test_expired_flow_cookie_recovers_only_from_live_signed_state(new_client, mo
 
     assert response.status_code == 302
     assert response.headers['location'] == '/#/dang-nhap?google_error=cancelled'
+    _assert_flow_cookie_cleared(response)
     assert not calls
     assert client.get('/api/v1/auth/me').status_code == 401
     assert db_session.execute(text('SELECT count(*) FROM sessions')).scalar_one() == 0
@@ -297,6 +310,52 @@ def test_signed_state_recovers_v2_error_without_exchange_or_session(new_client, 
     assert response.status_code == 401
     assert response.json()['error']['code'] == 'google_login_failed'
     assert response.headers.get('location') is None
+    _assert_flow_cookie_cleared(response)
+    assert not exchanges
+    assert client.get('/api/v1/auth/me').status_code == 401
+    assert db_session.execute(text('SELECT count(*) FROM sessions')).scalar_one() == 0
+
+
+def test_signed_state_recovers_v3_error_when_flow_cookie_is_tampered(new_client, monkeypatch, db_session):
+    from sqlalchemy import text
+    from urllib.parse import parse_qs, urlsplit
+    from app.services import google_oauth
+
+    client = new_client(google_client_id='client', google_client_secret='secret')
+    start = client.get('/api/v1/auth/google/start', params={'ui': 'v3'}, follow_redirects=False)
+    state = parse_qs(urlsplit(start.headers['location']).query)['state'][0]
+    cookie = client.cookies.get('ipr_google_flow')
+    client.cookies.set('ipr_google_flow', cookie + 'x', domain='testserver.local', path='/api/v1/auth/google')
+    exchanges = []
+    monkeypatch.setattr(google_oauth, 'exchange_code', lambda *args: exchanges.append(True))
+
+    response = client.get('/api/v1/auth/google/callback', params={'error': 'access_denied', 'state': state}, follow_redirects=False)
+
+    assert response.status_code == 302
+    assert response.headers['location'] == '/#/dang-nhap?google_error=cancelled'
+    _assert_flow_cookie_cleared(response)
+    assert not exchanges
+    assert client.get('/api/v1/auth/me').status_code == 401
+    assert db_session.execute(text('SELECT count(*) FROM sessions')).scalar_one() == 0
+
+
+def test_valid_v2_cancellation_returns_json_and_clears_flow_cookie(new_client, monkeypatch, db_session):
+    from sqlalchemy import text
+    from urllib.parse import parse_qs, urlsplit
+    from app.services import google_oauth
+
+    client = new_client(google_client_id='client', google_client_secret='secret')
+    start = client.get('/api/v1/auth/google/start', follow_redirects=False)
+    state = parse_qs(urlsplit(start.headers['location']).query)['state'][0]
+    exchanges = []
+    monkeypatch.setattr(google_oauth, 'exchange_code', lambda *args: exchanges.append(True))
+
+    response = client.get('/api/v1/auth/google/callback', params={'error': 'access_denied', 'state': state}, follow_redirects=False)
+
+    assert response.status_code == 401
+    assert response.json()['error']['code'] == 'google_login_failed'
+    assert response.headers.get('location') is None
+    _assert_flow_cookie_cleared(response)
     assert not exchanges
     assert client.get('/api/v1/auth/me').status_code == 401
     assert db_session.execute(text('SELECT count(*) FROM sessions')).scalar_one() == 0
@@ -473,8 +532,7 @@ def test_v3_callback_failures_redirect_with_safe_error_and_clear_cookie(new_clie
 
     assert cb.status_code == 302
     assert cb.headers['location'] == f'/#/dang-nhap?google_error={expected_error}'
-    set_cookies = cb.headers.get_list('set-cookie')
-    assert any('ipr_google_flow=' in c and ('Max-Age=0' in c or 'max-age=0' in c.lower()) for c in set_cookies)
+    _assert_flow_cookie_cleared(cb)
     assert client.get('/api/v1/auth/me').status_code == 401
     assert db_session.execute(text('SELECT count(*) FROM sessions')).scalar_one() == 0
 
