@@ -481,9 +481,17 @@ def login_with_google(db: Session, identity, *, settings: Settings, now: datetim
             is_active=True, failed_login_count=0, created_at=now, updated_at=now,
         ).on_conflict_do_nothing())
         user = db.scalar(select(User).where(User.google_sub == identity.sub).with_for_update())
-    if user is None or user.role == 'admin' or not user.is_active or (user.locked_until and user.locked_until > now):
+    if user is None:
+        v3_error = 'email_conflict' if _find_user_by_email(db, email) is not None else 'login_failed'
         db.rollback()
-        raise _failure()
+        err = _failure()
+        err.v3_error = v3_error  # type: ignore[attr-defined]
+        raise err
+    if user.role == 'admin' or not user.is_active or (user.locked_until and user.locked_until > now):
+        db.rollback()
+        err = _failure()
+        err.v3_error = 'login_failed'  # type: ignore[attr-defined]
+        raise err
     user.last_login_at = now
     user.updated_at = now
     issued = create_session(db, settings=settings, user=user, now=now, user_agent=user_agent, ip_address=ip_address)

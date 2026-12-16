@@ -7,12 +7,24 @@ import math
 import secrets
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Literal
 
 from app.core.errors import ApiError
+
+UiTarget = Literal['v2', 'v3']
+VALID_UI_TARGETS: tuple[UiTarget, ...] = ('v2', 'v3')
 
 
 def _failure() -> ApiError:
     return ApiError(401, 'google_login_failed', 'Không thể đăng nhập bằng Google. Vui lòng thử lại.')
+
+
+def validate_ui_target(ui: str | None) -> UiTarget:
+    if ui is None:
+        return 'v2'
+    if ui in VALID_UI_TARGETS:
+        return ui  # type: ignore[return-value]
+    raise ApiError(400, 'validation_error', 'Giao diện đích không hợp lệ.')
 
 
 @dataclass(frozen=True)
@@ -20,10 +32,12 @@ class FlowState:
     state: str
     nonce: str
     verifier: str
+    ui: UiTarget = 'v2'
 
 
-def new_flow() -> FlowState:
-    return FlowState(*(secrets.token_urlsafe(32) for _ in range(3)))
+def new_flow(ui: UiTarget = 'v2') -> FlowState:
+    validated_ui = validate_ui_target(ui)
+    return FlowState(*(secrets.token_urlsafe(32) for _ in range(3)), ui=validated_ui)
 
 
 def code_challenge(verifier: str) -> str:
@@ -67,7 +81,7 @@ def sign_flow(flow: FlowState, *, secret: str, now: datetime) -> str:
     import hmac
     import json
     payload = _b64(json.dumps({'state': flow.state, 'nonce': flow.nonce, 'verifier': flow.verifier,
-                               'iat': int(now.timestamp())}, separators=(',', ':')).encode())
+                               'ui': flow.ui, 'iat': int(now.timestamp())}, separators=(',', ':')).encode())
     mac = hmac.new(secret.encode(), ('google-flow:' + payload).encode(), hashlib.sha256).digest()
     return payload + '.' + _b64(mac)
 
@@ -84,9 +98,10 @@ def read_flow(cookie: str | None, *, secret: str, now: datetime) -> FlowState:
             raise ValueError()
         data = json.loads(_unb64(payload))
         age = now.timestamp() - data['iat']
-        if not 0 <= age <= 600 or any(not isinstance(data[k], str) or not data[k] for k in ('state','nonce','verifier')):
+        ui = data.get('ui')
+        if not 0 <= age <= 600 or ui not in VALID_UI_TARGETS or any(not isinstance(data[k], str) or not data[k] for k in ('state','nonce','verifier')):
             raise ValueError()
-        return FlowState(data['state'], data['nonce'], data['verifier'])
+        return FlowState(data['state'], data['nonce'], data['verifier'], ui)
     except (ValueError, TypeError, KeyError, UnicodeError, OverflowError):
         raise _failure() from None
 
@@ -113,8 +128,18 @@ def _post_form(url: str, form: dict) -> dict:
         return json.loads(response.read(65537))
 
 
-def exchange_code(settings, code: str, verifier: str, http_post=None) -> dict:
-    import json
+def _default_auth_request():
+    from google.auth.transport.requests import Request as GoogleAuthRequest
+
+    class _TimeoutGoogleAuthRequest(GoogleAuthRequest):
+        def __call__(self, url, method='GET', body=None, headers=None, timeout=10, **kwargs):
+            return super().__call__(url, method=method, body=body, headers=headers, timeout=10, **kwargs)
+
+    return _TimeoutGoogleAuthRequest()
+
+
+def exchange_code(settings, code: str, verifier: str, http_post=None, auth_request=None) -> dict:
+    from google.oauth2 import id_token as google_id_token
     try:
         post = http_post or _post_form
         data = post('https://oauth2.googleapis.com/token', {
@@ -124,12 +149,13 @@ def exchange_code(settings, code: str, verifier: str, http_post=None) -> dict:
         token = data['id_token']
         if not isinstance(token, str) or len(token) > 16384:
             raise ValueError()
-        parts = token.split('.')
-        if len(parts) != 3:
-            raise ValueError()
-        claims = json.loads(_unb64(parts[1]))
+        claims = google_id_token.verify_oauth2_token(
+            token,
+            auth_request or _default_auth_request(),
+            audience=settings.google_client_id,
+        )
         if not isinstance(claims, dict):
-            raise ValueError()
+            claims = dict(claims)
         return claims
     except Exception:
         raise _failure() from None

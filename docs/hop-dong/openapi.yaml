@@ -256,9 +256,16 @@ paths:
       x-status: implemented
       x-task: V3
       security: []
+      parameters:
+        - {name: ui, in: query, required: false, schema: {type: string, enum: [v2, v3]}}
       responses:
         '302':
           description: Chuyển tới Google và đặt cookie flow.
+        '400':
+          description: Tham số giao diện đích không hợp lệ.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
         '404':
           description: Google chưa được cấu hình.
           content:
@@ -275,9 +282,10 @@ paths:
       parameters:
         - {name: code, in: query, required: false, schema: {type: string}}
         - {name: state, in: query, required: false, schema: {type: string}}
+        - {name: error, in: query, required: false, schema: {type: string}}
       responses:
         '302':
-          description: Đặt phiên và chuyển tới bàn biểu đồ.
+          description: Đặt phiên và chuyển tới ứng dụng đích (/v2/#/bieu-do hoặc /#/tong-quan), hoặc về /#/dang-nhap?google_error=... khi V3 lỗi.
         '401':
           description: Không thể đăng nhập.
           content:

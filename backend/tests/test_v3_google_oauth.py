@@ -14,9 +14,10 @@ def test_pkce_rfc7636():
 
 
 @pytest.mark.parametrize(('field', 'value'), [
-    ('iss', 'https://evil.example'), ('aud', 'wrong'), ('exp', 0),
-    ('nonce', 'wrong'), ('email_verified', False), ('email_verified', None),
-    ('sub', ''), ('email', ''),
+    ('iss', 'https://evil.example'), ('iss', None), ('aud', 'wrong'), ('aud', None),
+    ('exp', 0), ('exp', None), ('nonce', 'wrong'), ('nonce', None),
+    ('email_verified', False), ('email_verified', None),
+    ('sub', ''), ('sub', None), ('email', ''), ('email', None),
 ])
 def test_invalid_claims_rejected(field, value):
     claims = {'iss': 'https://accounts.google.com', 'aud': 'client', 'exp': NOW.timestamp() + 60,
@@ -73,20 +74,159 @@ def test_malformed_identity_claims_are_rejected(field, value):
         validate_claims(claims, settings=Settings(google_client_id='client'), nonce='expected', now=NOW)
 
 
-def test_exchange_reads_only_token_endpoint_response():
+def _make_rsa_keypair():
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    priv_pem = key.private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption(),
+    )
+    pub_pem = key.public_key().public_bytes(
+        serialization.Encoding.PEM,
+        serialization.PublicFormat.SubjectPublicKeyInfo,
+    )
+    return priv_pem, pub_pem
+
+
+def _sign_id_token(priv_pem: bytes, payload: dict, *, kid: str = 'kid-1') -> str:
+    from google.auth import crypt, jwt
+
+    signer = crypt.RSASigner.from_string(priv_pem)
+    return jwt.encode(signer, payload, key_id=kid).decode('ascii')
+
+
+def _mock_certs_request(certs: dict[str, str] | None = None, *, status: int = 200, error: Exception | None = None):
+    import json
+    from google.auth.transport import Request, Response
+
+    class MockResp(Response):
+        def __init__(self, body: bytes, code: int):
+            self._body = body
+            self._code = code
+
+        @property
+        def status(self):
+            return self._code
+
+        @property
+        def headers(self):
+            return {'content-type': 'application/json'}
+
+        @property
+        def data(self):
+            return self._body
+
+    class MockReq(Request):
+        def __call__(self, url, method='GET', body=None, headers=None, timeout=None, **kwargs):
+            if error is not None:
+                raise error
+            return MockResp(json.dumps(certs or {}).encode('utf-8'), status)
+
+    return MockReq()
+
+
+def test_exchange_verifies_real_rsa_signature_and_rejects_forged_tokens():
     import base64
     import json
+    import time
+    from google.auth import exceptions as google_exceptions
     from app.services.google_oauth import exchange_code
-    body = base64.urlsafe_b64encode(json.dumps({'sub':'fixture'}).encode()).decode().rstrip('=')
+
+    priv1, pub1 = _make_rsa_keypair()
+    priv2, _ = _make_rsa_keypair()
+    now_ts = int(time.time())
+    base_payload = {
+        'iss': 'https://accounts.google.com',
+        'aud': 'client',
+        'exp': now_ts + 300,
+        'iat': now_ts,
+        'sub': 'sub-real',
+        'email': 'real@example.com',
+        'email_verified': True,
+        'nonce': 'nonce-1',
+    }
+    valid_token = _sign_id_token(priv1, base_payload, kid='kid-1')
+    certs_req = _mock_certs_request({'kid-1': pub1.decode('ascii')})
+    settings = Settings(google_client_id='client', google_client_secret='fake-secret')
+
     calls = []
+
     def post(url, form):
         calls.append((url, form))
-        return {'id_token':'header.' + body + '.signature'}
-    settings = Settings(google_client_id='client', google_client_secret='fake-secret')
-    assert exchange_code(settings, 'fake-code', 'verifier', http_post=post) == {'sub':'fixture'}
+        return {'id_token': valid_token}
+
+    claims = exchange_code(settings, 'fake-code', 'verifier', http_post=post, auth_request=certs_req)
+    assert claims['sub'] == 'sub-real'
     assert calls[0][0] == 'https://oauth2.googleapis.com/token'
     assert calls[0][1]['code_verifier'] == 'verifier'
     assert calls[0][1]['grant_type'] == 'authorization_code'
+
+    # 1) Tampered payload
+    h, p, s = valid_token.split('.')
+    tampered_p = base64.urlsafe_b64encode(json.dumps({**base_payload, 'sub': 'evil'}).encode()).decode().rstrip('=')
+    tampered_token = f'{h}.{tampered_p}.{s}'
+
+    # 2) Wrong signing key
+    wrong_key_token = _sign_id_token(priv2, base_payload, kid='kid-1')
+
+    # 3) Unknown kid
+    unknown_kid_token = _sign_id_token(priv1, base_payload, kid='unknown-kid')
+
+    # 4) alg=none
+    none_header = base64.urlsafe_b64encode(json.dumps({'alg': 'none', 'typ': 'JWT'}).encode()).decode().rstrip('=')
+    none_token = f'{none_header}.{p}.'
+
+    # 5) HS256 using public key
+    import hmac
+    import hashlib
+    hs_header = base64.urlsafe_b64encode(json.dumps({'alg': 'HS256', 'typ': 'JWT', 'kid': 'kid-1'}).encode()).decode().rstrip('=')
+    hs_sig = base64.urlsafe_b64encode(hmac.new(pub1, f'{hs_header}.{p}'.encode(), hashlib.sha256).digest()).decode().rstrip('=')
+    hs_token = f'{hs_header}.{p}.{hs_sig}'
+
+    # 6) Wrong issuer, wrong audience, expired
+    bad_iss = _sign_id_token(priv1, {**base_payload, 'iss': 'https://evil.example'}, kid='kid-1')
+    bad_aud = _sign_id_token(priv1, {**base_payload, 'aud': 'other-client'}, kid='kid-1')
+    expired = _sign_id_token(priv1, {**base_payload, 'exp': now_ts - 60, 'iat': now_ts - 360}, kid='kid-1')
+
+    for bad_token in (tampered_token, wrong_key_token, unknown_kid_token, none_token, hs_token, bad_iss, bad_aud, expired):
+        with pytest.raises(ApiError) as err:
+            exchange_code(settings, 'fake-code', 'verifier', http_post=lambda *_: {'id_token': bad_token}, auth_request=certs_req)
+        assert err.value.code == 'google_login_failed'
+
+    # 7) Certs fetch failure / timeout
+    for bad_req in (
+        _mock_certs_request(status=503),
+        _mock_certs_request(error=google_exceptions.TransportError('timeout')),
+    ):
+        with pytest.raises(ApiError) as err:
+            exchange_code(settings, 'fake-code', 'verifier', http_post=post, auth_request=bad_req)
+        assert err.value.code == 'google_login_failed'
+
+
+def test_flow_ui_selector_signed_and_validated():
+    import base64
+    import json
+    from app.services.google_oauth import new_flow, sign_flow, read_flow
+
+    assert new_flow().ui == 'v2'
+    flow_v3 = new_flow(ui='v3')
+    assert flow_v3.ui == 'v3'
+    cookie = sign_flow(flow_v3, secret='test-secret', now=NOW)
+    assert read_flow(cookie, secret='test-secret', now=NOW) == flow_v3
+
+    with pytest.raises(ApiError):
+        new_flow(ui='https://evil.example')  # type: ignore[arg-type]
+
+    # Legacy cookie without ui or tampered ui rejected
+    _, sig = cookie.split('.')
+    bad_payload = base64.urlsafe_b64encode(json.dumps({
+        'state': flow_v3.state, 'nonce': flow_v3.nonce, 'verifier': flow_v3.verifier, 'iat': int(NOW.timestamp()), 'ui': 'v4'
+    }).encode()).decode().rstrip('=')
+    with pytest.raises(ApiError):
+        read_flow(f'{bad_payload}.{sig}', secret='test-secret', now=NOW)
 
 
 @pytest.mark.parametrize('response', [{}, {'id_token':'invalid'}, {'id_token':12}])

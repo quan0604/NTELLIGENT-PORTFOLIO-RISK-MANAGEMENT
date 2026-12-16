@@ -186,3 +186,128 @@ def test_insecure_or_invalid_public_base_disables_google(new_client):
         client = new_client(google_client_id='client', google_client_secret='secret', public_base_url=base)
         assert client.get('/api/v1/auth/providers').json() == {'google': False}
         assert client.get('/api/v1/auth/google/start', follow_redirects=False).status_code == 404
+
+
+def test_v3_flow_verifies_real_jwt_redirects_to_overview_and_supports_logout(new_client, monkeypatch, db_session):
+    import time
+    from urllib.parse import parse_qs, urlsplit
+    from app.services import google_oauth
+    from tests.test_v3_google_oauth import _make_rsa_keypair, _mock_certs_request, _sign_id_token
+
+    priv, pub = _make_rsa_keypair()
+    certs_req = _mock_certs_request({'kid-pg': pub.decode('ascii')})
+    client = new_client(google_client_id='client', google_client_secret='secret')
+    start = client.get('/api/v1/auth/google/start', params={'ui': 'v3'}, follow_redirects=False)
+    assert start.status_code == 302
+    query = parse_qs(urlsplit(start.headers['location']).query)
+
+    now_ts = int(time.time())
+    id_tok = _sign_id_token(
+        priv,
+        {
+            'iss': 'https://accounts.google.com',
+            'aud': 'client',
+            'exp': now_ts + 300,
+            'iat': now_ts,
+            'sub': 'v3-sub-1',
+            'email': 'v3user@example.com',
+            'email_verified': True,
+            'nonce': query['nonce'][0],
+        },
+        kid='kid-pg',
+    )
+    monkeypatch.setattr(google_oauth, '_default_auth_request', lambda: certs_req)
+    monkeypatch.setattr(google_oauth, '_post_form', lambda url, form: {'id_token': id_tok})
+
+    cb = client.get('/api/v1/auth/google/callback', params={'state': query['state'][0], 'code': 'fake-code'}, follow_redirects=False)
+    assert cb.status_code == 302
+    assert cb.headers['location'] == '/#/tong-quan'
+    set_cookies = cb.headers.get_list('set-cookie')
+    assert any('ipr_google_flow=' in c and ('Max-Age=0' in c or 'max-age=0' in c.lower()) for c in set_cookies)
+
+    me = client.get('/api/v1/auth/me')
+    assert me.status_code == 200
+    csrf = me.json()['csrf_token']
+    logout_res = client.post('/api/v1/auth/logout', headers={'X-CSRF-Token': csrf, 'Origin': 'http://127.0.0.1:5173'})
+    assert logout_res.status_code == 204
+    assert client.get('/api/v1/auth/me').status_code == 401
+
+
+def test_start_rejects_arbitrary_ui_and_ignores_referer(new_client):
+    client = new_client(google_client_id='client', google_client_secret='secret')
+    for bad_ui in ('v4', 'https://evil.example', '/#/tong-quan', ''):
+        res = client.get('/api/v1/auth/google/start', params={'ui': bad_ui}, follow_redirects=False)
+        assert res.status_code in (400, 422)
+        assert 'ipr_google_flow' not in res.cookies
+
+    # Referer must not switch default legacy V2 flow to V3
+    from app.services.google_oauth import read_flow
+    from tests.conftest import START, TEST_SECRET
+    res_ref = client.get(
+        '/api/v1/auth/google/start',
+        headers={'Referer': 'https://localhost:9443/#/dang-nhap'},
+        follow_redirects=False,
+    )
+    assert res_ref.status_code == 302
+    flow = read_flow(res_ref.cookies.get('ipr_google_flow'), secret=TEST_SECRET, now=START)
+    assert flow.ui == 'v2'
+
+
+@pytest.mark.parametrize('scenario,expected_error', [
+    ('cancelled', 'cancelled'),
+    ('provider_error', 'provider_error'),
+    ('email_conflict', 'email_conflict'),
+])
+def test_v3_callback_failures_redirect_with_safe_error_and_clear_cookie(new_client, monkeypatch, db_session, scenario, expected_error):
+    import time
+    from urllib.parse import parse_qs, urlsplit
+    from app.services import google_oauth
+    from app.services.auth import register_user
+    from tests.conftest import START
+    from tests.test_v3_google_oauth import _make_rsa_keypair, _mock_certs_request, _sign_id_token
+
+    if scenario == 'email_conflict':
+        register_user(db_session, email='conflict@example.com', password='long-password-here', display_name='C', now=START, ip_address=None, request_id=None)
+
+    client = new_client(google_client_id='client', google_client_secret='secret')
+    start = client.get('/api/v1/auth/google/start', params={'ui': 'v3'}, follow_redirects=False)
+    query = parse_qs(urlsplit(start.headers['location']).query)
+
+    if scenario == 'cancelled':
+        cb = client.get('/api/v1/auth/google/callback', params={'error': 'access_denied', 'state': query['state'][0]}, follow_redirects=False)
+    else:
+        priv, pub = _make_rsa_keypair()
+        certs_req = _mock_certs_request({'kid-err': pub.decode('ascii')})
+        monkeypatch.setattr(google_oauth, '_default_auth_request', lambda: certs_req)
+        if scenario == 'provider_error':
+            # Forged token
+            monkeypatch.setattr(google_oauth, '_post_form', lambda url, form: {'id_token': 'bad.jwt.sig'})
+        else:
+            now_ts = int(time.time())
+            tok = _sign_id_token(
+                priv,
+                {'iss': 'https://accounts.google.com', 'aud': 'client', 'exp': now_ts + 300, 'iat': now_ts,
+                 'sub': 'sub-conflict', 'email': 'conflict@example.com', 'email_verified': True, 'nonce': query['nonce'][0]},
+                kid='kid-err',
+            )
+            monkeypatch.setattr(google_oauth, '_post_form', lambda url, form: {'id_token': tok})
+        cb = client.get('/api/v1/auth/google/callback', params={'code': 'fake', 'state': query['state'][0]}, follow_redirects=False)
+
+    assert cb.status_code == 302
+    assert cb.headers['location'] == f'/#/dang-nhap?google_error={expected_error}'
+    set_cookies = cb.headers.get_list('set-cookie')
+    assert any('ipr_google_flow=' in c and ('Max-Age=0' in c or 'max-age=0' in c.lower()) for c in set_cookies)
+    assert client.get('/api/v1/auth/me').status_code == 401
+    assert db_session.execute(text('SELECT count(*) FROM sessions')).scalar_one() == 0
+
+
+def test_v2_failure_clears_flow_cookie(new_client, monkeypatch):
+    from urllib.parse import parse_qs, urlsplit
+    client = new_client(google_client_id='client', google_client_secret='secret')
+    start = client.get('/api/v1/auth/google/start', follow_redirects=False)
+    query = parse_qs(urlsplit(start.headers['location']).query)
+    res = client.get('/api/v1/auth/google/callback', params={'code': 'fake', 'state': 'wrong-state'}, follow_redirects=False)
+    assert res.status_code == 401
+    assert res.json()['error']['code'] == 'google_login_failed'
+    set_cookies = res.headers.get_list('set-cookie')
+    assert any('ipr_google_flow=' in c and ('Max-Age=0' in c or 'max-age=0' in c.lower()) for c in set_cookies)

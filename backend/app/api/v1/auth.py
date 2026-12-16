@@ -129,13 +129,14 @@ def providers(settings: AppSettings) -> dict[str, bool]:
 
 
 @router.get('/google/start')
-def google_start(settings: AppSettings, now: Now):
+def google_start(settings: AppSettings, now: Now, ui: str | None = None):
     from fastapi.responses import RedirectResponse
     from app.core.errors import ApiError
     from app.services import google_oauth
     if not _google_enabled(settings):
         raise ApiError(404, 'not_found', 'Không tìm thấy.')
-    flow = google_oauth.new_flow()
+    target_ui = google_oauth.validate_ui_target(ui)
+    flow = google_oauth.new_flow(ui=target_ui)
     response = RedirectResponse(google_oauth.authorize_url(settings, flow), status_code=302)
     response.set_cookie('ipr_google_flow', google_oauth.sign_flow(flow, secret=settings.require_secret_key(), now=now),
                         max_age=600, path='/api/v1/auth/google', httponly=True, secure=True, samesite='lax')
@@ -149,23 +150,73 @@ def reject_google_callback_slash():
     raise ApiError(404, 'not_found', 'Không tìm thấy.')
 
 
+
+def _clear_google_flow_cookie(response: Response) -> None:
+    response.delete_cookie('ipr_google_flow', path='/api/v1/auth/google', httponly=True, secure=True, samesite='lax')
+    response.headers['Cache-Control'] = 'no-store'
+
+
+def _google_callback_failure(request: Request, *, ui: str | None, v3_code: str, message: str) -> Response:
+    from fastapi.responses import JSONResponse, RedirectResponse
+    if ui == 'v3':
+        response: Response = RedirectResponse(f'/#/dang-nhap?google_error={v3_code}', status_code=302)
+    else:
+        response = JSONResponse(
+            status_code=401,
+            content={
+                'error': {
+                    'code': 'google_login_failed',
+                    'message': message,
+                    'details': [],
+                    'request_id': request_id_of(request),
+                }
+            },
+        )
+    _clear_google_flow_cookie(response)
+    return response
+
+
 @router.get('/google/callback')
 def google_callback(request: Request, db: DbSession, settings: AppSettings, now: Now):
     import hmac
     from fastapi.responses import RedirectResponse
+    from app.core.errors import ApiError
     from app.services import google_oauth
+
+    default_msg = google_oauth._failure().message
     if not _google_enabled(settings):
-        raise google_oauth._failure()
-    flow = google_oauth.read_flow(request.cookies.get('ipr_google_flow'), secret=settings.require_secret_key(), now=now)
+        return _google_callback_failure(request, ui=None, v3_code='provider_error', message=default_msg)
+    try:
+        flow = google_oauth.read_flow(request.cookies.get('ipr_google_flow'), secret=settings.require_secret_key(), now=now)
+    except ApiError as exc:
+        return _google_callback_failure(request, ui=None, v3_code='login_failed', message=exc.message)
+
+    error_param = request.query_params.get('error')
+    if error_param:
+        v3_code = 'cancelled' if error_param == 'access_denied' else 'provider_error'
+        return _google_callback_failure(request, ui=flow.ui, v3_code=v3_code, message=default_msg)
+
     state, code = request.query_params.get('state'), request.query_params.get('code')
     if not state or not code or not state.isascii() or not hmac.compare_digest(state, flow.state):
-        raise google_oauth._failure()
-    claims = google_oauth.exchange_code(settings, code, flow.verifier)
-    identity = google_oauth.validate_claims(claims, settings=settings, nonce=flow.nonce, now=now)
-    outcome = auth_service.login_with_google(db, identity, settings=settings, now=now, ip_address=client_ip(request),
-                                             user_agent=user_agent(request), request_id=request_id_of(request))
-    response = RedirectResponse('/v2/#/bieu-do', status_code=302)
+        return _google_callback_failure(request, ui=flow.ui, v3_code='login_failed', message=default_msg)
+
+    try:
+        claims = google_oauth.exchange_code(settings, code, flow.verifier)
+        identity = google_oauth.validate_claims(claims, settings=settings, nonce=flow.nonce, now=now)
+    except ApiError as exc:
+        return _google_callback_failure(request, ui=flow.ui, v3_code='provider_error', message=exc.message)
+
+    try:
+        outcome = auth_service.login_with_google(
+            db, identity, settings=settings, now=now, ip_address=client_ip(request),
+            user_agent=user_agent(request), request_id=request_id_of(request),
+        )
+    except ApiError as exc:
+        v3_code = getattr(exc, 'v3_error', 'login_failed')
+        return _google_callback_failure(request, ui=flow.ui, v3_code=v3_code, message=exc.message)
+
+    target_url = '/#/tong-quan' if flow.ui == 'v3' else '/v2/#/bieu-do'
+    response = RedirectResponse(target_url, status_code=302)
     set_session_cookie(response, token=outcome.session.token, settings=settings)
-    response.delete_cookie('ipr_google_flow', path='/api/v1/auth/google', httponly=True, secure=True, samesite='lax')
-    response.headers['Cache-Control'] = 'no-store'
+    _clear_google_flow_cookie(response)
     return response
