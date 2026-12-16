@@ -72,6 +72,10 @@ services:
           cpus: "0.50"
           memory: 256M
   frontend:
+    build:
+      args:
+        VITE_UI: v3
+        VITE_UI_V2: ""
     image: iprm-v3-frontend:local
   edge:
     image: iprm-v3-edge:local

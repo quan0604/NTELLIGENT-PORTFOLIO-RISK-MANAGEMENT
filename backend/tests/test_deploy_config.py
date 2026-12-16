@@ -677,3 +677,76 @@ def test_package_doc_exists_and_readme_links_to_it() -> None:
     for token in ("make-package.ps1", "make-package.sh", "SHA256SUMS", "MANIFEST.txt", "VERSION", "Ke_hoach_phan_cong"):
         assert token in doc, token
     assert "docs/tv2/goi-nop.md" in (REPO / "README.md").read_text(encoding="utf-8")
+
+
+def _merge_dicts(base: dict, override: dict) -> dict:
+    merged = dict(base)
+    for key, value in override.items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = _merge_dicts(merged[key], value)
+        else:
+            merged[key] = value
+    return merged
+
+
+def _resolve_compose_value(raw: object, env: dict[str, str]) -> str:
+    text = str(raw)
+
+    def _replace(match: re.Match[str]) -> str:
+        name = match.group(1)
+        op = match.group(2)
+        default = match.group(3)
+        if op == ":-":
+            return env[name] if env.get(name) else default
+        return env[name] if name in env else default
+
+    return re.sub(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(:-|-)([^}]*)\}", _replace, text)
+
+
+def _select_ui_from_dockerfile(build_args: dict[str, str], dockerfile_text: str) -> str:
+    assert 'if [ "$VITE_UI_V2" = "true" ]; then VITE_UI=v2' in dockerfile_text
+    assert 'elif [ "$VITE_UI_V2" = "false" ]; then VITE_UI=v1' in dockerfile_text
+    assert 'else VITE_UI="$VITE_UI" npm run build; fi' in dockerfile_text
+    vite_ui_v2 = build_args.get("VITE_UI_V2", "")
+    vite_ui = build_args.get("VITE_UI")
+    if vite_ui is None:
+        match = re.search(r"^ARG VITE_UI=(\S+)$", dockerfile_text, re.MULTILINE)
+        vite_ui = match.group(1) if match else ""
+    if vite_ui_v2 == "true":
+        return "v2"
+    if vite_ui_v2 == "false":
+        return "v1"
+    return vite_ui
+
+
+def _merged_frontend_build_args(compose_files: tuple[str, ...], env: dict[str, str]) -> dict[str, str]:
+    merged: dict = {}
+    for filename in compose_files:
+        data = yaml.safe_load((DEPLOY / filename).read_text(encoding="utf-8"))
+        merged = _merge_dicts(merged, data)
+    raw_args = merged["services"]["frontend"]["build"].get("args", {})
+    return {k: _resolve_compose_value(v, env) for k, v in raw_args.items()}
+
+
+def test_v3_compose_selects_v3_without_legacy_override() -> None:
+    dockerfile_text = (FRONTEND / "Dockerfile").read_text(encoding="utf-8")
+    v3_stacks = (
+        ("compose.yaml", "compose.v3.yaml"),
+        ("compose.yaml", "compose.mail.yaml", "compose.v3.yaml", "compose.v3.mail.yaml"),
+    )
+    for stack in v3_stacks:
+        for env in ({}, {"VITE_UI_V2": "true"}, {"VITE_UI_V2": "false"}):
+            args = _merged_frontend_build_args(stack, env)
+            assert _select_ui_from_dockerfile(args, dockerfile_text) == "v3", (stack, env, args)
+            assert args.get("VITE_UI") == "v3", (stack, env, args)
+            assert args.get("VITE_UI_V2", "") == "", (stack, env, args)
+
+    # Cấu hình gốc V1/V2 giữ nguyên hành vi mặc định V2 và legacy=false -> V1.
+    assert _select_ui_from_dockerfile(_merged_frontend_build_args(("compose.yaml",), {}), dockerfile_text) == "v2"
+    assert (
+        _select_ui_from_dockerfile(
+            _merged_frontend_build_args(("compose.yaml",), {"VITE_UI_V2": "false"}),
+            dockerfile_text,
+        )
+        == "v1"
+    )
