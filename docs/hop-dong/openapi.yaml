@@ -280,10 +280,11 @@ paths:
         Callback chỉ xử lý `error` hoặc `code` sau khi xác minh chữ ký, hạn và tính duy nhất của `state`.
         State chứa mã flow ngẫu nhiên và đích giao diện trong allowlist, được ký HMAC.
         Hạn recovery của state là 900 giây, riêng với cookie xác thực flow/PKCE 600 giây. State không chứa verifier, token hoặc secret.
-        State sai, thiếu, hết hạn, trùng tham số hoặc không khớp cookie trả lỗi JSON chung 401 và giữ nguyên cookie flow.
+        State sai, thiếu, hết hạn, trùng tham số hoặc không khớp cookie trả lỗi JSON chung 401 `google_login_failed`, không có Location,
+        không có Set-Cookie và giữ nguyên cookie flow hợp lệ.
         Với state hợp lệ nhưng cookie flow thiếu, hỏng hoặc hết hạn, server chỉ dùng đích V2/V3 trong state đã ký để trả lỗi cố định,
-        không đổi code lấy token và không tạo session. Flow V3 lỗi dùng 302 Location `/#/dang-nhap?google_error=...`.
-        Flow V2 lỗi dùng JSON 401 `google_login_failed`. Hủy Google hợp lệ dùng `cancelled`.
+        không đổi code lấy token và không tạo session. Flow V3 trả 302 Location `/#/dang-nhap?google_error=...` và không có Set-Cookie.
+        Flow V2 trả JSON 401 `google_login_failed` và không có Set-Cookie. Hủy Google hợp lệ dùng `cancelled`.
         Lỗi nhà cung cấp dùng `provider_error`, email xung đột dùng `email_conflict`.
         Flow hợp lệ kết thúc sẽ xóa cookie `ipr_google_flow`. Thành công đặt cookie phiên và chuyển V3 tới `/#/tong-quan`, V2 tới `/v2/#/bieu-do`.
         Giao thức callback này là hợp đồng cho F04.
@@ -296,15 +297,18 @@ paths:
         - {name: error, in: query, required: false, schema: {type: string}}
       responses:
         '302':
-          description: Thành công đặt cookie phiên và chuyển tới route nội bộ theo UI. Flow hợp lệ bị hủy hoặc lỗi sẽ xóa cookie flow. Lỗi V3 chuyển tới route đăng nhập với mã cố định. Khi thiếu/hỏng/hết hạn cookie, state đã ký chọn route lỗi cố định.
+          description: Thành công đặt cookie phiên và chuyển tới route nội bộ theo UI. Flow khớp bị hủy hoặc lỗi sẽ xóa cookie `ipr_google_flow` (Max-Age=0). Callback V3 lỗi, kể cả recovery khi cookie flow không dùng được, chuyển tới route đăng nhập với mã cố định; recovery không đặt hay xóa cookie.
           headers:
             Location: {schema: {type: string}}
             Set-Cookie: {schema: {type: string}}
+            Cache-Control: {schema: {type: string, example: no-store}}
         '401':
-          description: Lỗi JSON chung `google_login_failed` cho state hoặc tham số callback không hợp lệ, và lỗi của flow V2. Callback không hợp lệ giữ nguyên cookie flow.
+          description: Lỗi JSON chung `google_login_failed` cho state hoặc tham số callback không hợp lệ, lỗi flow V2 và recovery V2 khi cookie flow không dùng được. Các trường hợp này không đặt hay xóa cookie flow; callback không hợp lệ giữ nguyên cookie flow.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
+          headers:
+            Cache-Control: {schema: {type: string, example: no-store}}
   /api/v1/auth/login:
     post:
       tags:

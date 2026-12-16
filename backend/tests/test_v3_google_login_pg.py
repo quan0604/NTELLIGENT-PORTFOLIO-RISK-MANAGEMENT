@@ -210,7 +210,38 @@ def test_callback_error_requires_unambiguous_matching_state_and_preserves_flow(n
     assert not exchanges
 
 
-def test_signed_state_recovers_v3_error_when_flow_cookie_missing(new_client, monkeypatch):
+@pytest.mark.parametrize('case', ['duplicate_code', 'duplicate_error', 'code_and_error'])
+def test_callback_rejects_ambiguous_code_or_error_without_consuming_flow(new_client, monkeypatch, case):
+    from urllib.parse import parse_qs, urlsplit
+    from app.services import google_oauth
+
+    client = new_client(google_client_id='client', google_client_secret='secret')
+    start = client.get('/api/v1/auth/google/start', params={'ui': 'v3'}, follow_redirects=False)
+    state = parse_qs(urlsplit(start.headers['location']).query)['state'][0]
+    cookie = client.cookies.get('ipr_google_flow')
+    exchanges = []
+    monkeypatch.setattr(google_oauth, 'exchange_code', lambda *args: exchanges.append(True))
+
+    if case == 'duplicate_code':
+        path = f'/api/v1/auth/google/callback?state={state}&code=one&code=two'
+    elif case == 'duplicate_error':
+        path = f'/api/v1/auth/google/callback?state={state}&error=access_denied&error=server_error'
+    else:
+        path = f'/api/v1/auth/google/callback?state={state}&code=one&error=access_denied'
+    response = client.get(path, follow_redirects=False)
+
+    assert response.status_code == 401
+    assert response.json()['error']['code'] == 'google_login_failed'
+    assert response.headers.get('location') is None
+    assert client.cookies.get('ipr_google_flow') == cookie
+    assert not any('ipr_google_flow=' in value and ('Max-Age=0' in value or 'max-age=0' in value.lower())
+                   for value in response.headers.get_list('set-cookie'))
+    assert not exchanges
+    assert client.get('/api/v1/auth/me').status_code == 401
+
+
+def test_signed_state_recovers_v3_error_when_flow_cookie_missing(new_client, monkeypatch, db_session):
+    from sqlalchemy import text
     from urllib.parse import parse_qs, urlsplit
     from app.services import google_oauth
 
@@ -224,6 +255,51 @@ def test_signed_state_recovers_v3_error_when_flow_cookie_missing(new_client, mon
     assert response.status_code == 302
     assert response.headers['location'] == '/#/dang-nhap?google_error=cancelled'
     assert not called
+    assert client.get('/api/v1/auth/me').status_code == 401
+    assert db_session.execute(text('SELECT count(*) FROM sessions')).scalar_one() == 0
+
+
+def test_expired_flow_cookie_recovers_only_from_live_signed_state(new_client, monkeypatch, clock, db_session):
+    from sqlalchemy import text
+    from urllib.parse import parse_qs, urlsplit
+    from app.services import google_oauth
+
+    client = new_client(google_client_id='client', google_client_secret='secret', public_base_url='https://localhost:9443')
+    start = client.get('/api/v1/auth/google/start', params={'ui': 'v3'}, follow_redirects=False)
+    state = parse_qs(urlsplit(start.headers['location']).query)['state'][0]
+    calls = []
+    monkeypatch.setattr(google_oauth, 'exchange_code', lambda *args: calls.append(True))
+    clock.advance(seconds=601)
+
+    response = client.get('/api/v1/auth/google/callback', params={'error': 'access_denied', 'state': state}, follow_redirects=False)
+
+    assert response.status_code == 302
+    assert response.headers['location'] == '/#/dang-nhap?google_error=cancelled'
+    assert not calls
+    assert client.get('/api/v1/auth/me').status_code == 401
+    assert db_session.execute(text('SELECT count(*) FROM sessions')).scalar_one() == 0
+
+
+def test_signed_state_recovers_v2_error_without_exchange_or_session(new_client, monkeypatch, db_session):
+    from sqlalchemy import text
+    from urllib.parse import parse_qs, urlsplit
+    from app.services import google_oauth
+
+    client = new_client(google_client_id='client', google_client_secret='secret')
+    start = client.get('/api/v1/auth/google/start', follow_redirects=False)
+    state = parse_qs(urlsplit(start.headers['location']).query)['state'][0]
+    client.cookies.clear()
+    exchanges = []
+    monkeypatch.setattr(google_oauth, 'exchange_code', lambda *args: exchanges.append(True))
+
+    response = client.get('/api/v1/auth/google/callback', params={'error': 'access_denied', 'state': state}, follow_redirects=False)
+
+    assert response.status_code == 401
+    assert response.json()['error']['code'] == 'google_login_failed'
+    assert response.headers.get('location') is None
+    assert not exchanges
+    assert client.get('/api/v1/auth/me').status_code == 401
+    assert db_session.execute(text('SELECT count(*) FROM sessions')).scalar_one() == 0
 
 
 def test_replayed_signed_state_without_flow_cookie_never_exchanges(new_client, monkeypatch):
@@ -245,6 +321,7 @@ def test_replayed_signed_state_without_flow_cookie_never_exchanges(new_client, m
 def test_unexpected_google_login_error_rolls_back_and_logs_no_exception_text(new_client, monkeypatch, db_session, caplog):
     import time
     from urllib.parse import parse_qs, urlsplit
+    from app.api.deps import SESSION_COOKIE_NAME
     from app.db.models import User
     from app.services import auth as auth_service, google_oauth
     from sqlalchemy import text
@@ -267,12 +344,13 @@ def test_unexpected_google_login_error_rolls_back_and_logs_no_exception_text(new
     response = client.get('/api/v1/auth/google/callback', params={'state': query['state'][0], 'code': 'fake'}, follow_redirects=False)
     assert response.status_code == 302
     assert response.headers['location'] == '/#/dang-nhap?google_error=provider_error'
-    assert not any('session_token=' in value for value in response.headers.get_list('set-cookie'))
+    assert not any(f'{SESSION_COOKIE_NAME}=' in value for value in response.headers.get_list('set-cookie'))
     assert any('ipr_google_flow=' in value and ('Max-Age=0' in value or 'max-age=0' in value.lower()) for value in response.headers.get_list('set-cookie'))
     assert 'sentinel-secret-value' not in caplog.text
     assert 'RuntimeError' in caplog.text
     assert db_session.execute(text('SELECT count(*) FROM sessions')).scalar_one() == 0
     assert db_session.execute(text("SELECT count(*) FROM users WHERE email='rollback@example.com'")).scalar_one() == 0
+    assert client.get('/api/v1/auth/me').status_code == 401
 
 
 def test_provider_disabled(new_client):

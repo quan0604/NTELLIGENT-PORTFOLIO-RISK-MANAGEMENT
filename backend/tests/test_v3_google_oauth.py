@@ -51,12 +51,54 @@ def test_signed_state_is_bounded_domain_separated_and_expires():
     assert 'test-secret' not in state
     verified = read_state(state, secret='test-secret', now=NOW)
     assert (verified.flow_id, verified.ui) == (flow.state, 'v3')
-    for invalid, when in ((state + 'x', NOW), (state, NOW.replace(hour=2)), ('x' * 513, NOW)):
+    from datetime import timedelta
+    for invalid, when in ((state + 'x', NOW), (state, NOW.replace(hour=2)),
+                          (state, NOW + timedelta(seconds=STATE_RECOVERY_SECONDS)), ('x' * 513, NOW)):
         with pytest.raises(ApiError):
             read_state(invalid, secret='test-secret', now=when)
     with pytest.raises(ApiError):
         read_state(state, secret='different-secret', now=NOW)
     assert STATE_RECOVERY_SECONDS > 600
+
+
+def test_signed_state_rejects_validly_signed_ui_outside_allowlist():
+    import base64
+    import hashlib
+    import hmac
+    import json
+    from datetime import timedelta
+    from app.services.google_oauth import STATE_RECOVERY_SECONDS, read_state
+
+    issued = int(NOW.timestamp())
+    payload = base64.urlsafe_b64encode(json.dumps(
+        {'id': 'a' * 43, 'ui': 'https://evil.example', 'iat': issued,
+         'exp': issued + STATE_RECOVERY_SECONDS}, separators=(',', ':')
+    ).encode()).rstrip(b'=').decode()
+    signature = base64.urlsafe_b64encode(hmac.new(
+        b'test-secret', ('iprm:google-oauth-state:v1:' + payload).encode('ascii'), hashlib.sha256
+    ).digest()).rstrip(b'=').decode()
+    with pytest.raises(ApiError):
+        read_state(payload + '.' + signature, secret='test-secret', now=NOW + timedelta(seconds=1))
+
+
+def test_flow_cookie_and_recovery_state_expiry_boundaries_are_separate():
+    from datetime import timedelta
+    from app.services.google_oauth import (
+        FLOW_COOKIE_SECONDS, STATE_RECOVERY_SECONDS, new_flow, read_flow, read_state,
+        sign_flow, sign_state,
+    )
+
+    flow = new_flow(ui='v3')
+    cookie = sign_flow(flow, secret='test-secret', now=NOW)
+    state = sign_state(flow.state, ui=flow.ui, secret='test-secret', now=NOW)
+    assert FLOW_COOKIE_SECONDS == 600
+    assert STATE_RECOVERY_SECONDS == 900
+    assert read_flow(cookie, secret='test-secret', now=NOW + timedelta(seconds=600)) == flow
+    with pytest.raises(ApiError):
+        read_flow(cookie, secret='test-secret', now=NOW + timedelta(seconds=601))
+    assert read_state(state, secret='test-secret', now=NOW + timedelta(seconds=899)).flow_id == flow.state
+    with pytest.raises(ApiError):
+        read_state(state, secret='test-secret', now=NOW + timedelta(seconds=900))
 
 
 def test_exchange_timeout_is_generic():
