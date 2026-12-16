@@ -7,6 +7,8 @@ function mockAuthRoutes(
     googleProvider?: boolean | "error";
     googleLinked?: boolean;
     role?: "user" | "admin";
+    googleStartDelayMs?: number;
+    googleStartNoContent?: boolean;
   } = {},
 ) {
   let signedIn = options.signedIn ?? false;
@@ -17,12 +19,21 @@ function mockAuthRoutes(
     assistant_enabled_at: null as string | null,
   };
   const patches: Array<{ csrf: string | undefined; body: Record<string, unknown> }> = [];
+  const googleStartRequests: string[] = [];
   let instrumentsCalledWhileSignedOut = false;
 
   const install = async () => {
     await page.route("**/api/v1/**", async (route) => {
       const request = route.request();
-      const { pathname } = new URL(request.url());
+      const requestUrl = new URL(request.url());
+      const { pathname } = requestUrl;
+      if (pathname === "/api/v1/auth/google/start") {
+        googleStartRequests.push(requestUrl.pathname + requestUrl.search);
+        if (options.googleStartDelayMs) await new Promise((resolve) => setTimeout(resolve, options.googleStartDelayMs));
+        if (options.googleStartNoContent) await route.fulfill({ status: 204, body: "" });
+        else await route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>Mock OAuth boundary</title>OAuth transport intercepted." });
+        return;
+      }
       if (pathname === "/api/v1/auth/providers") {
         if (options.googleProvider === "error") {
           await route.fulfill({ status: 503, json: { error: { code: "unavailable", message: "Service unavailable" } } });
@@ -98,6 +109,7 @@ function mockAuthRoutes(
   return {
     install,
     getPatches: () => patches,
+    getGoogleStartRequests: () => googleStartRequests,
     wasInstrumentsCalledWhileSignedOut: () => instrumentsCalledWhileSignedOut,
   };
 }
@@ -137,6 +149,7 @@ test("login form validation, API error, mode switch, forgot password, and Google
   // Switch between login and register in the same frame
   await page.getByRole("link", { name: "Đăng ký" }).click();
   await expect(page.getByRole("heading", { name: "Đăng ký" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tiếp tục với Google" })).toHaveCount(0);
   await page.getByRole("link", { name: "Đăng nhập" }).click();
   await expect(page.getByRole("heading", { name: "Đăng nhập" })).toBeVisible();
 });
@@ -151,6 +164,89 @@ test("login password form works when Google provider fails", async ({ page }) =>
   await page.locator("#pw").fill("valid-password-123");
   await page.getByRole("button", { name: "Đăng nhập" }).click();
   await expect(page.getByRole("heading", { name: "Tổng quan", exact: true })).toBeVisible();
+});
+
+test("Google button uses the V3 start URL once and supports keyboard activation", async ({ page }) => {
+  const api = mockAuthRoutes(page, { signedIn: false, googleProvider: true, googleStartDelayMs: 400, googleStartNoContent: true });
+  await api.install();
+  await page.goto("/#/dang-nhap");
+
+  const google = page.locator("#gLogin");
+  await expect(google).toBeVisible();
+  for (const theme of ["dark", "light"] as const) {
+    await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await expect(google).toBeVisible();
+  }
+  await google.focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => api.getGoogleStartRequests().length).toBe(1);
+  await expect(google).toBeDisabled();
+  await page.keyboard.press("Space");
+  await expect(page).toHaveURL(/#\/dang-nhap$/);
+  await expect.poll(() => api.getGoogleStartRequests().length).toBe(1);
+  expect(api.getGoogleStartRequests()).toEqual(["/api/v1/auth/google/start?ui=v3"]);
+});
+
+test("Google callback messages are safe, read from the hash, and consumed after use", async ({ page }) => {
+  const api = mockAuthRoutes(page, { signedIn: false, googleProvider: true });
+  await api.install();
+
+  const cases = [
+    ["cancelled", "Bạn đã hủy đăng nhập Google."],
+    ["email_conflict", "Google không thể xác nhận phiên đăng nhập này."],
+    ["provider_error", "Google không thể hoàn tất đăng nhập."],
+    ["login_failed", "Không thể xác minh luồng đăng nhập Google."],
+  ] as const;
+  for (const [code, safeText] of cases) {
+    await page.goto(`/#/dang-nhap?google_error=${code}&untrusted=%3Cscript%3Ealert(1)%3C%2Fscript%3E`);
+    await expect(page.locator("#loginErr")).toContainText(safeText);
+    await expect(page.locator("#loginErr")).not.toContainText("<script>");
+    await expect(page).toHaveURL(/#\/dang-nhap\?untrusted=/);
+    await page.reload();
+    await expect(page.locator("#loginErr")).not.toContainText(safeText);
+  }
+
+  await page.goto("/?google_error=provider_error#/dang-nhap");
+  await expect(page.locator("#loginErr")).not.toContainText("Google không thể hoàn tất đăng nhập.");
+  await page.goto("/#/dang-nhap?google_error=provider_error&google_error=cancelled");
+  await expect(page.locator("#loginErr")).toContainText("Không thể hoàn tất đăng nhập Google.");
+  await page.getByRole("link", { name: "Đăng ký" }).click();
+  await expect(page.getByRole("heading", { name: "Đăng ký" })).toBeVisible();
+  await expect(page.locator("#loginErr")).not.toContainText("Không thể hoàn tất đăng nhập Google.");
+});
+
+test("late provider response that ignores abort cannot change a signed-in view", async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  await page.addInitScript(() => {
+    const target = window as Window & { providerPending?: boolean; resolveLateProvider?: () => void };
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url === "/api/v1/auth/providers") {
+        target.providerPending = true;
+        return new Promise<Response>((resolve) => {
+          target.resolveLateProvider = () => resolve(new Response(JSON.stringify({ google: true }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }));
+        });
+      }
+      return originalFetch(input, init);
+    }) as typeof window.fetch;
+  });
+  const api = mockAuthRoutes(page, { signedIn: false, googleProvider: false });
+  await api.install();
+  await page.goto("/");
+  await page.waitForFunction(() => (window as Window & { providerPending?: boolean }).providerPending === true);
+  await page.locator("#em").fill("lananh@vidu.vn");
+  await page.locator("#pw").fill("valid-password-123");
+  await page.getByRole("button", { name: "Đăng nhập" }).click();
+  await expect(page.getByRole("heading", { name: "Tổng quan", exact: true })).toBeVisible();
+  await page.evaluate(() => (window as Window & { resolveLateProvider?: () => void }).resolveLateProvider?.());
+  await expect(page.getByRole("heading", { name: "Tổng quan", exact: true })).toBeVisible();
+  expect(pageErrors).toEqual([]);
 });
 
 test("profile preferences persist false values after reload, theme/density persist, and sign-out returns to login", async ({ page }) => {

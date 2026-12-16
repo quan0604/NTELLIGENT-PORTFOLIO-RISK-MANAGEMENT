@@ -9,6 +9,30 @@ type Mode = "login" | "register";
 
 export const FORGOT_PASSWORD_NOTICE = "Liên hệ quản trị viên để đặt lại mật khẩu.";
 
+const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
+  cancelled: "Bạn đã hủy đăng nhập Google. Bạn có thể thử lại hoặc đăng nhập bằng email.",
+  email_conflict: "Google không thể xác nhận phiên đăng nhập này. Hãy dùng phương thức đăng nhập đã đăng ký hoặc liên hệ quản trị viên.",
+  provider_error: "Google không thể hoàn tất đăng nhập. Hãy thử lại sau.",
+  login_failed: "Không thể xác minh luồng đăng nhập Google. Hãy bắt đầu lại từ nút Google.",
+};
+const UNKNOWN_GOOGLE_ERROR = "Không thể hoàn tất đăng nhập Google. Hãy thử lại.";
+
+export function readGoogleErrorFromHash(hash: string): { message: string | null; cleanedHash: string | null } {
+  const [path, query = ""] = hash.startsWith("#") ? hash.slice(1).split("?", 2) : [""];
+  if (path !== "/dang-nhap" && path !== "/dang-nhap/") return { message: null, cleanedHash: null };
+
+  const params = new URLSearchParams(query);
+  const values = params.getAll("google_error");
+  if (values.length === 0) return { message: null, cleanedHash: null };
+
+  const message = values.length === 1
+    ? GOOGLE_ERROR_MESSAGES[values[0]] ?? UNKNOWN_GOOGLE_ERROR
+    : UNKNOWN_GOOGLE_ERROR;
+  params.delete("google_error");
+  const rest = params.toString();
+  return { message, cleanedHash: `#${path}${rest ? `?${rest}` : ""}` };
+}
+
 const GUEST_TICKER_SYMBOLS = ["BTCUSDT", "ETHUSDT", "XAUUSD", "EURUSD", "SPX"] as const;
 
 export interface LoginValidationError {
@@ -48,12 +72,32 @@ export function LoginPage({
   const [confirmation, setConfirmation] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [googleErrorMessage, setGoogleErrorMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [googleStarting, setGoogleStarting] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const confirmationRef = useRef<HTMLInputElement>(null);
+  const googleStartRequestedRef = useRef(false);
+
+  useEffect(() => {
+    const consume = () => {
+      const result = readGoogleErrorFromHash(window.location.hash);
+      setGoogleErrorMessage(result.message);
+      if (result.cleanedHash && result.cleanedHash !== window.location.hash) {
+        window.history.replaceState(
+          window.history.state,
+          "",
+          `${window.location.pathname}${window.location.search}${result.cleanedHash}`,
+        );
+      }
+    };
+    consume();
+    window.addEventListener("hashchange", consume);
+    return () => window.removeEventListener("hashchange", consume);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -79,6 +123,7 @@ export function LoginPage({
     setConfirmation("");
     setErrorMessage(null);
     setInfoMessage(null);
+    setGoogleErrorMessage(null);
     onClearNotice?.();
   };
 
@@ -88,6 +133,7 @@ export function LoginPage({
 
     setErrorMessage(null);
     setInfoMessage(null);
+    setGoogleErrorMessage(null);
     onClearNotice?.();
 
     if (mode === "login") {
@@ -151,7 +197,14 @@ export function LoginPage({
     }
   };
 
-  const feedbackText = errorMessage ?? notice;
+  const startGoogleLogin = () => {
+    if (googleStartRequestedRef.current || googleStarting) return;
+    googleStartRequestedRef.current = true;
+    setGoogleStarting(true);
+    window.location.assign("/api/v1/auth/google/start?ui=v3");
+  };
+
+  const feedbackText = errorMessage ?? googleErrorMessage ?? notice;
 
   return (
     <div className="auth-wrap">
@@ -193,10 +246,12 @@ export function LoginPage({
                 type="button"
                 className="gbtn"
                 id="gLogin"
-                onClick={() => window.location.assign("/api/v1/auth/google/start")}
+                onClick={startGoogleLogin}
+                disabled={googleStarting}
+                aria-busy={googleStarting}
               >
                 <GoogleMark />
-                Tiếp tục với Google
+                {googleStarting ? "Đang kết nối với Google..." : "Tiếp tục với Google"}
               </button>
               <div className="or">hoặc dùng email</div>
             </>
@@ -242,6 +297,7 @@ export function LoginPage({
                   onClick={(event) => {
                     event.preventDefault();
                     setErrorMessage(null);
+                    setGoogleErrorMessage(null);
                     setInfoMessage(FORGOT_PASSWORD_NOTICE);
                   }}
                 >

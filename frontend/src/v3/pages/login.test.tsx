@@ -8,6 +8,33 @@ const profilePagePath = fileURLToPath(new URL("./ProfilePage.tsx", import.meta.u
 const profileApiPath = fileURLToPath(new URL("./profile-api.ts", import.meta.url));
 
 describe("v3 login and profile", () => {
+  it("maps only allowlisted Google errors from the login hash and consumes untrusted or duplicate values safely", async () => {
+    const { readGoogleErrorFromHash } = await vi.importActual<typeof import("./LoginPage")>("./LoginPage");
+    const expected = [
+      ["cancelled", "Bạn đã hủy đăng nhập Google. Bạn có thể thử lại hoặc đăng nhập bằng email."],
+      ["email_conflict", "Google không thể xác nhận phiên đăng nhập này. Hãy dùng phương thức đăng nhập đã đăng ký hoặc liên hệ quản trị viên."],
+      ["provider_error", "Google không thể hoàn tất đăng nhập. Hãy thử lại sau."],
+      ["login_failed", "Không thể xác minh luồng đăng nhập Google. Hãy bắt đầu lại từ nút Google."],
+    ] as const;
+    for (const [code, message] of expected) {
+      expect(readGoogleErrorFromHash(`#/dang-nhap?google_error=${code}&keep=1`)).toEqual({
+        message,
+        cleanedHash: "#/dang-nhap?keep=1",
+      });
+    }
+    expect(readGoogleErrorFromHash("#/dang-nhap?google_error=<img src=x onerror=alert(1)>")).toEqual({
+      message: "Không thể hoàn tất đăng nhập Google. Hãy thử lại.",
+      cleanedHash: "#/dang-nhap",
+    });
+    expect(readGoogleErrorFromHash("#/dang-nhap?google_error=cancelled&google_error=provider_error")).toEqual({
+      message: "Không thể hoàn tất đăng nhập Google. Hãy thử lại.",
+      cleanedHash: "#/dang-nhap",
+    });
+    expect(readGoogleErrorFromHash("#/tong-quan?google_error=cancelled")).toEqual({ message: null, cleanedHash: null });
+    // Search parameters outside the hash route are intentionally not passed to the parser.
+    expect(readGoogleErrorFromHash("#/dang-nhap")).toEqual({ message: null, cleanedHash: null });
+  });
+
   it("hides Google button when disabled and shows it when enabled", async () => {
     expect(existsSync(loginPagePath), "implement LoginPage.tsx").toBe(true);
     if (!existsSync(loginPagePath)) return;
