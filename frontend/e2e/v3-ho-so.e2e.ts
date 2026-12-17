@@ -1,5 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 
+declare global {
+  interface Window {
+    pendingRouteTransitions: Array<() => void>;
+  }
+}
+
 function mockAuthRoutes(
   page: Page,
   options: {
@@ -427,6 +433,53 @@ test("stale profile response from previous account does not leak into new accoun
   await expect(page.getByText("Tài khoản B")).toBeVisible();
   await expect(page.getByLabel("Gửi email khi cảnh báo giá kích hoạt")).toBeChecked();
   await expect(page.getByLabel(/Bật trợ lý AI/)).toBeChecked();
+});
+
+test("forgot password reset link survives an older pending login redirect", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.addInitScript(() => {
+    const probe = window;
+    probe.pendingRouteTransitions = [];
+    Object.defineProperty(document, "startViewTransition", {
+      configurable: true,
+      value: (callback: () => void) => {
+        probe.pendingRouteTransitions.push(callback);
+        return { ready: Promise.resolve(), finished: Promise.resolve() };
+      },
+    });
+  });
+  const api = mockAuthRoutes(page);
+  await api.install();
+  await page.goto("/#/tong-quan");
+  await expect.poll(() => page.evaluate(() => window.pendingRouteTransitions.length)).toBeGreaterThan(0);
+
+  const hashes = await page.evaluate(() => {
+    const probe = window;
+    const before = window.location.hash;
+    window.location.hash = "/dang-nhap?reset_token=expired-token-fixture";
+    const opened = window.location.hash;
+    // Run the old transition before the browser delivers the new hashchange.
+    for (const callback of probe.pendingRouteTransitions.splice(0)) callback();
+    return { before, opened, after: window.location.hash };
+  });
+  expect(hashes).toEqual({
+    before: "#/tong-quan",
+    opened: "#/dang-nhap?reset_token=expired-token-fixture",
+    after: "#/dang-nhap?reset_token=expired-token-fixture",
+  });
+  await expect(page.getByRole("heading", { name: "Đặt lại mật khẩu" })).toBeVisible();
+  await expect(page).toHaveURL(/#\/dang-nhap$/);
+});
+
+test("expired session still redirects to login", async ({ page }) => {
+  const api = mockAuthRoutes(page, { signedIn: true });
+  await api.install();
+  await page.goto("/#/tong-quan");
+  await expect(page.getByRole("heading", { name: "Tổng quan", exact: true })).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("iprm:session-expired")));
+  await expect(page.getByRole("heading", { name: "Đăng nhập" })).toBeVisible();
+  await expect(page).toHaveURL(/#\/dang-nhap$/);
+  await expect(page.locator("#loginErr")).toContainText("Phiên đăng nhập đã hết hạn");
 });
 
 test("forgot password request, reset_token consumption, confirm, and expired token handling", async ({ page }) => {

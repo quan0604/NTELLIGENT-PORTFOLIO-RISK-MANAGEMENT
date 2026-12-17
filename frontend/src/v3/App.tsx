@@ -107,9 +107,11 @@ function V3Workspace() {
   }, [density]);
 
   useEffect(() => {
-    if (session.status === "signed-out" && route.id !== "dang-nhap") navigate("dang-nhap");
-    else if (session.status === "signed-in" && route.id === "dang-nhap") navigate("tong-quan");
-    else if (session.status === "signed-in" && route.id === "quan-tri" && session.role !== "admin") navigate("tong-quan");
+    // The hash can change before its hashchange event updates the rendered route.
+    const currentRoute = parseRoute(window.location.hash).id;
+    if (session.status === "signed-out" && currentRoute !== "dang-nhap") navigate("dang-nhap");
+    else if (session.status === "signed-in" && currentRoute === "dang-nhap") navigate("tong-quan");
+    else if (session.status === "signed-in" && currentRoute === "quan-tri" && session.role !== "admin") navigate("tong-quan");
   }, [session.status, session.role, route.id]);
 
   useEffect(() => {

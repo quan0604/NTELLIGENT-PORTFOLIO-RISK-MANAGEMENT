@@ -36,9 +36,12 @@ export function routeHash(id: RouteId, params?: RouteParams): string {
 /** Điều hướng theo hash; số thế hệ ngăn callback của chuyển cảnh cũ áp dụng sau yêu cầu mới. */
 export function navigate(id: RouteId, params?: RouteParams): void {
   const target = routeHash(id, params);
+  const sourceHash = typeof window === "undefined" ? null : window.location.hash;
   const generation = ++navigationGeneration;
   const commit = () => {
     if (generation !== navigationGeneration || typeof window === "undefined") return;
+    // A link or browser history navigation may have changed the hash while the transition was pending.
+    if (window.location.hash !== sourceHash) return;
     if (window.location.hash !== target) window.location.hash = target;
   };
   try { withTransition(commit); } catch { commit(); }
