@@ -39,6 +39,53 @@ export class ApiError extends Error {
 export const SESSION_EXPIRED_EVENT = "iprm:session-expired";
 export const CSRF_FAILED_EVENT = "iprm:csrf-failed";
 
+// A new login, including a login to the same account, starts a new generation.
+let sessionGeneration = 0;
+
+export function getSessionGeneration(): number {
+  return sessionGeneration;
+}
+
+export function advanceSessionGeneration(): number {
+  return ++sessionGeneration;
+}
+
+export function isCurrentSessionGeneration(generation: number): boolean {
+  return generation === sessionGeneration;
+}
+
+export class StaleSessionError extends Error {
+  constructor() {
+    super("Yêu cầu thuộc phiên đã kết thúc.");
+    this.name = "AbortError";
+  }
+}
+
+function assertRequestCurrent(generation: number, signal?: AbortSignal): void {
+  if (!isCurrentSessionGeneration(generation) || signal?.aborted) throw new StaleSessionError();
+}
+
+async function awaitCurrent<T>(operation: Promise<T>, generation: number, signal?: AbortSignal): Promise<T> {
+  try {
+    const result = await operation;
+    assertRequestCurrent(generation, signal);
+    return result;
+  } catch (error) {
+    assertRequestCurrent(generation, signal);
+    throw error;
+  }
+}
+
+async function receiveResponse(operation: Promise<Response>, generation: number, signal?: AbortSignal): Promise<Response> {
+  try {
+    // Consume the response body before discarding a superseded response.
+    return await operation;
+  } catch (error) {
+    assertRequestCurrent(generation, signal);
+    throw error;
+  }
+}
+
 export interface ApiRequestOptions {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
@@ -80,6 +127,8 @@ export async function apiRequestWithMetadata<T>(
   path: string,
   options: ApiRequestOptions = {},
 ): Promise<ApiResponseMetadata<T>> {
+  const generation = getSessionGeneration();
+  assertRequestCurrent(generation, options.signal);
   const method = options.method ?? "GET";
   const headers = new Headers();
   if (options.body !== undefined && options.formData === undefined) {
@@ -92,7 +141,7 @@ export async function apiRequestWithMetadata<T>(
     headers.set("Idempotency-Key", options.idempotencyKey);
   }
 
-  const response = await fetch(`/api/v1${path}`, {
+  const response = await receiveResponse(fetch(`/api/v1${path}`, {
     method,
     headers,
     credentials: "include",
@@ -103,10 +152,11 @@ export async function apiRequestWithMetadata<T>(
           ? undefined
           : JSON.stringify(options.body),
     signal: options.signal,
-  });
+  }), generation, options.signal);
 
   if (!response.ok) {
-    const error = await readError(response);
+    const error = await awaitCurrent(readError(response), generation, options.signal);
+    assertRequestCurrent(generation, options.signal);
     if (
       response.status === 401 &&
       (error.code === "session_expired" ||
@@ -121,16 +171,21 @@ export async function apiRequestWithMetadata<T>(
   }
 
   if (response.status === 204) {
+    assertRequestCurrent(generation, options.signal);
     return { data: undefined as T, headers: response.headers };
   }
-  return { data: (await response.json()) as T, headers: response.headers };
+  const data = (await awaitCurrent(response.json(), generation, options.signal)) as T;
+  assertRequestCurrent(generation, options.signal);
+  return { data, headers: response.headers };
 }
 
 export async function apiRequest<T>(
   path: string,
   options: ApiRequestOptions = {},
 ): Promise<T> {
+  const generation = getSessionGeneration();
   const response = await apiRequestWithMetadata<T>(path, options);
+  assertRequestCurrent(generation, options.signal);
   return response.data;
 }
 
@@ -151,14 +206,17 @@ export function messageWithRequestId(error: unknown, fallback: string): string {
 
 /** Tải blob đã xác thực qua cookie phiên; dùng cho tệp riêng tư như báo cáo. */
 export async function apiDownloadBlob(path: string, signal?: AbortSignal): Promise<Blob> {
-  const response = await fetch("/api/v1" + path, {
+  const generation = getSessionGeneration();
+  assertRequestCurrent(generation, signal);
+  const response = await receiveResponse(fetch("/api/v1" + path, {
     method: "GET",
     credentials: "include",
     signal,
-  });
+  }), generation, signal);
 
   if (!response.ok) {
-    const error = await readError(response);
+    const error = await awaitCurrent(readError(response), generation, signal);
+    assertRequestCurrent(generation, signal);
     if (
       response.status === 401 &&
       (error.code === "session_expired" ||
@@ -172,5 +230,7 @@ export async function apiDownloadBlob(path: string, signal?: AbortSignal): Promi
     throw error;
   }
 
-  return response.blob();
+  const blob = await awaitCurrent(response.blob(), generation, signal);
+  assertRequestCurrent(generation, signal);
+  return blob;
 }

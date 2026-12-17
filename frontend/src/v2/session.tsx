@@ -8,13 +8,18 @@ import {
   type ReactNode,
 } from "react";
 import {
+  advanceSessionGeneration,
   ApiError,
   CSRF_FAILED_EVENT,
+  getSessionGeneration,
+  isCurrentSessionGeneration,
   SESSION_EXPIRED_EVENT,
+  StaleSessionError,
   messageWithRequestId,
 } from "../api/client";
 import { getCurrentSession, logoutUser } from "../api/resources";
 import type { AuthSession } from "../api/types";
+import { refreshSessionIfCurrent } from "../features/auth/session-lifecycle";
 
 /** Vai trò của phiên hiện tại. `null` khi chưa tải xong hoặc không có phiên: coi như không có quyền quản trị. */
 export type SessionRole = "user" | "admin" | null;
@@ -98,13 +103,17 @@ export function SessionProvider({
   useEffect(() => {
     if (seeded) return;
     const controller = new AbortController();
+    const generation = getSessionGeneration();
     setState((previous) => ({ ...previous, status: "checking", error: null }));
     getCurrentSession(controller.signal).then(
       (session) => {
-        if (!controller.signal.aborted) setState(signedInState(session));
+        if (!controller.signal.aborted && isCurrentSessionGeneration(generation)) {
+          advanceSessionGeneration();
+          setState(signedInState(session));
+        }
       },
       (error: unknown) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || !isCurrentSessionGeneration(generation)) return;
         if (error instanceof ApiError && error.status === 401) {
           setState({
             ...SIGNED_OUT_STATE,
@@ -129,18 +138,22 @@ export function SessionProvider({
   }, [attempt, seeded]);
 
   const signIn = useCallback((session: AuthSession) => {
+    advanceSessionGeneration();
     setState(signedInState(session));
   }, []);
 
   const signOut = useCallback(async () => {
+    const generation = getSessionGeneration();
     const token = state.csrfToken;
     if (!token) {
+      advanceSessionGeneration();
       setState(SIGNED_OUT_STATE);
       return;
     }
     try {
       await logoutUser(token);
     } catch (error) {
+      if (!isCurrentSessionGeneration(generation)) throw new StaleSessionError();
       if (!(error instanceof ApiError && error.status === 401)) {
         setState((previous) => ({
           ...previous,
@@ -149,6 +162,8 @@ export function SessionProvider({
         throw error;
       }
     }
+    if (!isCurrentSessionGeneration(generation)) throw new StaleSessionError();
+    advanceSessionGeneration();
     setState(SIGNED_OUT_STATE);
   }, [state.csrfToken]);
 
@@ -158,6 +173,7 @@ export function SessionProvider({
   useEffect(() => {
     const onExpired = (event: Event) => {
       const error = (event as CustomEvent<unknown>).detail;
+      advanceSessionGeneration();
       setState({
         ...SIGNED_OUT_STATE,
         notice:
@@ -167,17 +183,22 @@ export function SessionProvider({
       });
     };
 
-    const onCsrfFailed = async () => {
+    const onCsrfFailed = () => {
       setState((previous) => ({
         ...previous,
         notice: "Mã bảo vệ phiên không còn hợp lệ. Đang làm mới phiên; vui lòng kiểm tra rồi thử lại thao tác.",
       }));
-      try {
-        const session = await getCurrentSession();
-        setState({ ...signedInState(session), notice: "Đã làm mới phiên. Vui lòng thử lại thao tác." });
-      } catch {
-        setState({ ...SIGNED_OUT_STATE, notice: "Không xác nhận được phiên. Vui lòng đăng nhập lại." });
-      }
+      void refreshSessionIfCurrent(
+        (session) => setState({ ...signedInState(session), notice: "Đã làm mới phiên. Vui lòng thử lại thao tác." }),
+        (error) => {
+          if (error instanceof ApiError && error.status === 401) {
+            advanceSessionGeneration();
+            setState({ ...SIGNED_OUT_STATE, notice: "Không xác nhận được phiên. Vui lòng đăng nhập lại." });
+          } else {
+            setState((previous) => ({ ...previous, notice: "Không thể làm mới phiên. Vui lòng thử lại." }));
+          }
+        },
+      );
     };
 
     window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);

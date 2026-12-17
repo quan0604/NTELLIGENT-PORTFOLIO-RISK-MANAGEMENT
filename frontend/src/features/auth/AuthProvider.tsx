@@ -1,7 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { ApiError, CSRF_FAILED_EVENT, SESSION_EXPIRED_EVENT, messageWithRequestId } from "../../api/client";
+import {
+  advanceSessionGeneration, ApiError, CSRF_FAILED_EVENT, getSessionGeneration,
+  isCurrentSessionGeneration, SESSION_EXPIRED_EVENT, StaleSessionError, messageWithRequestId,
+} from "../../api/client";
 import { getCurrentSession, logoutUser } from "../../api/resources";
 import type { AuthSession, User } from "../../api/types";
+import { refreshSessionIfCurrent } from "./session-lifecycle";
 
 type AuthStatus = "checking" | "signed-in" | "signed-out";
 
@@ -23,14 +27,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [csrfToken, setCsrfToken] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const setSession = useCallback((session: AuthSession) => {
+  const applySession = useCallback((session: AuthSession) => {
     setUser(session.user);
     setCsrfToken(session.csrf_token);
     setStatus("signed-in");
     setNotice(null);
   }, []);
 
+  const setSession = useCallback((session: AuthSession) => {
+    advanceSessionGeneration();
+    applySession(session);
+  }, [applySession]);
+
   const clearSession = useCallback((message?: string) => {
+    advanceSessionGeneration();
     setUser(null);
     setCsrfToken(null);
     setStatus("signed-out");
@@ -39,10 +49,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const controller = new AbortController();
+    const generation = getSessionGeneration();
     getCurrentSession(controller.signal).then(
-      (session) => setSession(session),
+      (session) => {
+        if (!controller.signal.aborted && isCurrentSessionGeneration(generation)) setSession(session);
+      },
       (error: unknown) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || !isCurrentSessionGeneration(generation)) return;
         if (error instanceof ApiError && error.status === 401) {
           clearSession(
             error.code === "session_expired"
@@ -67,15 +80,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       );
     };
 
-    const onCsrfFailed = async () => {
+    const onCsrfFailed = () => {
       setNotice("Mã bảo vệ phiên không còn hợp lệ. Đang làm mới phiên; vui lòng kiểm tra rồi thử lại thao tác.");
-      try {
-        const session = await getCurrentSession();
-        setSession(session);
-        setNotice("Đã làm mới phiên. Vui lòng kiểm tra thông tin rồi thử lại thao tác.");
-      } catch {
-        clearSession("Không xác nhận được phiên. Vui lòng đăng nhập lại.");
-      }
+      void refreshSessionIfCurrent(
+        (session) => {
+          applySession(session);
+          setNotice("Đã làm mới phiên. Vui lòng kiểm tra thông tin rồi thử lại thao tác.");
+        },
+        (error) => {
+          if (error instanceof ApiError && error.status === 401) clearSession("Không xác nhận được phiên. Vui lòng đăng nhập lại.");
+          else setNotice("Không thể làm mới phiên. Vui lòng thử lại.");
+        },
+      );
     };
 
     window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
@@ -84,23 +100,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
       window.removeEventListener(CSRF_FAILED_EVENT, onCsrfFailed);
     };
-  }, [clearSession, setSession]);
+  }, [applySession, clearSession]);
 
   const signOut = useCallback(async () => {
+    const generation = getSessionGeneration();
     if (!csrfToken) {
       setNotice("Chưa có mã bảo vệ phiên. Đang kiểm tra lại phiên trước khi đăng xuất.");
       try {
         const session = await getCurrentSession();
+        if (!isCurrentSessionGeneration(generation)) throw new StaleSessionError();
         setSession(session);
-      } catch {
-        clearSession("Phiên không còn hợp lệ. Vui lòng đăng nhập lại.");
+      } catch (error) {
+        if (!isCurrentSessionGeneration(generation)) throw new StaleSessionError();
+        if (error instanceof ApiError && error.status === 401) {
+          clearSession("Phiên không còn hợp lệ. Vui lòng đăng nhập lại.");
+        } else {
+          setNotice("Không thể kiểm tra phiên. Vui lòng thử lại.");
+        }
       }
       return;
     }
     try {
       await logoutUser(csrfToken);
+      if (!isCurrentSessionGeneration(generation)) throw new StaleSessionError();
       clearSession();
     } catch (error) {
+      if (!isCurrentSessionGeneration(generation)) throw new StaleSessionError();
       if (!(error instanceof ApiError && error.status === 401)) {
         setNotice(messageWithRequestId(error, "Chưa xác nhận được đăng xuất. Vui lòng thử lại."));
       }
