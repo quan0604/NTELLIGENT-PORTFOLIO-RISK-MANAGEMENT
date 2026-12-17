@@ -92,3 +92,5 @@ Phần kiểm Google OAuth thật tại F05 được đánh dấu **`BỊ CHẶN
 | 6 | Đăng xuất | Bấm Đăng xuất ở `/#/ho-so` → về `/#/dang-nhap`, thu hồi phiên, reload vẫn ở màn đăng nhập | `BỊ CHẶN` |
 | 7 | Đổi tài khoản | Đăng nhập tài khoản khác (mật khẩu hoặc tài khoản Google thứ hai) → dữ liệu đúng tài khoản mới, không rò dữ liệu cũ | `BỊ CHẶN` |
 | 8 | Quay về v3 + sạch log | Mọi kết thúc thành công/lỗi đều ở shell v3 (`/#/tong-quan`, `/#/dang-nhap`, `/#/ho-so`), không đẩy sang `/v2/#/bieu-do`; log, trace, ảnh chụp không chứa `code`, `state`, cookie, token hoặc `client_secret` | `BỊ CHẶN` |
+
+**Quyết định chuyển thứ tự (17/12/2026):** Chủ dự án đã xác nhận Google Auth Platform (trạng thái `Testing / External`, 2 Test users) từ chối Redirect URI dạng `https://localhost:<port>` trong khi backend bắt buộc `https://`, nên **duyệt chuyển lần kiểm Google OAuth thật đầu tiên sang staging F11** (sử dụng domain HTTPS và chứng chỉ hợp lệ). Không dùng mock thay bằng chứng thật và không ký nghiệm thu trước khi kiểm thật đạt tại F11.

@@ -21,7 +21,7 @@
 | F02 | Đã hoàn thành diễn tập DB thử · `770a690`, `8e83d08` | Backup dữ liệu thật và kiểm phục hồi lại ở F10 |
 | F03 | Đã hoàn thành kiểm tự động backend · `ed0e6ff` → `693958d` | Google bên ngoài và log runtime ở F05 |
 | F04 | Đã hoàn thành kiểm giao diện với fixture · `1b26823` → `961a87d` → `0281436` | Xác nhận trình duyệt với Google thật ở F05 |
-| F05 | **Tiếp theo** · đang chuẩn bị | Chọn chính sách, kiểm HTTPS, đăng nhập thật, lưu bằng chứng |
+| F05 | Đã chốt chính sách & kiểm tự động · `6ea3402`; kiểm thật chuyển sang **F11** | Kiểm Google thật 8 kịch bản trên staging **F11** (đã duyệt đổi thứ tự ngày 17/12/2026) |
 | F05A | Đã duyệt triển khai (Native) | Quên mật khẩu qua email một lần (`0021_password_reset_tokens`) |
 | F06 | Chưa giao | Sửa tràn, kiểm 10 màn × 5 độ rộng và hai nền |
 | F07 | Chưa giao | Tái hiện Ctrl+K, kiểm focus và 20 lần lặp |
@@ -188,11 +188,11 @@ Khi thay bộ lọc, kiểm --list riêng cho v1, v2, v3 với đúng biến. Pl
 
 **Files:** Cập nhật `docs/v3/google-dang-nhap.md`. Nếu duyệt liên kết, lập phạm vi con cho `ProfilePage.tsx`, `profile-api.ts`, auth service/router/schema, hợp đồng, test PG và `v3-ho-so.e2e.ts` trước khi code. Commit tài liệu `docs(v3): ghi nhận chính sách và kiểm thử Google`.
 
-- [ ] **Bước 1 · giao ngay, chỉ đọc.** Chạy G. Kiểm cấu hình provider bật/tắt, xác định origin HTTPS tin cậy, callback khớp origin, người quản lý OAuth client thử và cách kiểm log Nginx/Uvicorn bằng dấu giả. Không in cấu hình nhạy cảm. Báo điều kiện thiếu và dừng để Chủ dự án chốt chính sách, môi trường và người đăng nhập.
-- [ ] **Bước 2 · chính sách.** Mặc định giữ từ chối tự liên kết. Xin quyết định riêng nếu cần liên kết trong Hồ sơ. Nếu chưa duyệt, ghi rõ giới hạn, vẫn kiểm đăng nhập Google mới và tài khoản đã liên kết. Không tự mở rộng schema.
-- [ ] Nếu được duyệt, kiểm RED → GREEN xác thực lại bằng mật khẩu, CSRF, flow buộc đúng phiên, sub duy nhất, chống callback muộn sau đổi người dùng, hủy liên kết chỉ khi còn phương thức khác. Kiểm lưu lại sau đăng xuất. Chốt commit chức năng riêng trước kiểm thật.
-- [ ] **Bước 3 · kiểm thật.** Sau duyệt môi trường thử HTTPS đáng tin cậy và kiểm log sạch, Chủ dự án tự nhập thông tin Google. Kiểm lần đầu, lần hai, hủy, trùng email, hết hạn, đăng xuất, đổi tài khoản và quay về v3. Kiểm không lộ code, state, cookie, token trong log, trace hoặc ảnh. Thiếu cấu hình hoặc người đăng nhập thì đánh dấu BỊ CHẶN cho kiểm thật, không dùng mock thay bằng chứng. Có thể kiểm thật lần đầu trên staging F11 nếu Chủ dự án duyệt chuyển thứ tự. Không ký nghiệm thu trước khi kiểm thật đạt.
-- [ ] Ghi SHA, môi trường, từng kết quả, điều hướng, kiểm log và lỗi đã khử bí mật vào tài liệu Google. Dừng sau F05. Chỉ giao F06 sau QA hoặc quyết định đổi thứ tự bằng văn bản.
+- [x] **Bước 1 · giao ngay, chỉ đọc.** Chạy G. Kiểm cấu hình provider bật/tắt, xác định origin HTTPS tin cậy, callback khớp origin, người quản lý OAuth client thử và cách kiểm log Nginx/Uvicorn bằng dấu giả. Không in cấu hình nhạy cảm. Báo điều kiện thiếu và dừng để Chủ dự án chốt chính sách, môi trường và người đăng nhập.
+- [x] **Bước 2 · chính sách.** Mặc định giữ từ chối tự liên kết. Xin quyết định riêng nếu cần liên kết trong Hồ sơ. Đã ghi rõ giới hạn, kiểm đăng nhập Google mới và tài khoản đã liên kết (`72/72` backend, `5/5` unit, `8/8` E2E). Không tự mở rộng schema.
+- [ ] *(Bỏ qua)* Nếu được duyệt liên kết trong Hồ sơ: không triển khai vì giữ mặc định.
+- [ ] **Bước 3 · kiểm thật (Chuyển sang F11).** Chủ dự án đã duyệt chuyển lần kiểm Google OAuth thật đầu tiên sang staging **F11** ngày 17/12/2026 (vì Google Auth Platform từ chối `https://localhost:<port>`). Không dùng mock thay bằng chứng, không ký nghiệm thu trước khi kiểm thật đạt tại F11.
+- [x] Ghi SHA, môi trường, từng kết quả, điều hướng, kiểm log và lỗi đã khử bí mật vào [docs/v3/google-dang-nhap.md](../../v3/google-dang-nhap.md) (`6ea3402`). Đã mở khóa chuyển tiếp theo quyết định đổi thứ tự.
 
 ### Task F05A · Quên mật khẩu
 
