@@ -647,6 +647,144 @@ jobs:
           fi
           echo "Mọi tệp Playwright ($SUITE) đạt."
 
+  playwright-v3:
+    name: Playwright v3 và Docker smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Cài frontend và Chromium
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Build, kiểm danh sách và chạy V3 qua HTTPS loopback
+        working-directory: frontend
+        shell: bash
+        run: |
+          set -euo pipefail
+          export VITE_UI=v3 IPRM_E2E_BASE_URL=https://127.0.0.1:19441
+          export IPRM_E2E_V3=on IPRM_E2E_V2=off IPRM_E2E_TRACE=off
+          export IPRM_E2E_OUTPUT_DIR="$RUNNER_TEMP/v3-results" IPRM_E2E_HTML_REPORT="$RUNNER_TEMP/v3-report"
+          npm run build
+          unset VITE_UI
+          node e2e/serve-v3-https.mjs >"$RUNNER_TEMP/v3-https.log" 2>&1 &
+          origin_pid=$!
+          trap 'kill "$origin_pid" 2>/dev/null || true; wait "$origin_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for attempt in $(seq 1 30); do
+            kill -0 "$origin_pid" 2>/dev/null || { cat "$RUNNER_TEMP/v3-https.log"; exit 1; }
+            if grep -Fq 'V3 HTTPS ready at' "$RUNNER_TEMP/v3-https.log" && curl -kfsS "$IPRM_E2E_BASE_URL/" >/dev/null; then ready=1; break; fi
+            sleep 1
+          done
+          test "$ready" -eq 1
+          npx playwright test --list --reporter=list | tee "$RUNNER_TEMP/v3-list.log"
+          grep -F 'forgot password reset link survives an older pending login redirect' "$RUNNER_TEMP/v3-list.log"
+          grep -F 'forgot password request, reset_token consumption, confirm, and expired token handling' "$RUNNER_TEMP/v3-list.log"
+          if grep -E '(^|[ /])v[12]-[^ ]*\.e2e\.ts' "$RUNNER_TEMP/v3-list.log"; then exit 1; fi
+          npx playwright test --workers=1 --reporter=list
+      - name: Smoke image frontend từ Compose v3
+        working-directory: frontend
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$GITHUB_WORKSPACE"
+          tmp="$(mktemp -d "$RUNNER_TEMP/iprm-f09-XXXXXX")"
+          project="iprm-f09-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          image="$project-frontend:ci"
+          container="$project-frontend"
+          origin_pid=""
+          container_id=""
+          image_built=0
+          cleanup() {
+            if [ -n "$origin_pid" ]; then kill "$origin_pid" 2>/dev/null || true; wait "$origin_pid" 2>/dev/null || true; fi
+            if [ -n "$container_id" ]; then docker rm -f "$container_id" >/dev/null 2>&1 || true; fi
+            if [ "$image_built" -eq 1 ]; then docker image rm "$image" >/dev/null 2>&1 || true; fi
+            rm -rf "$tmp"
+          }
+          trap cleanup EXIT
+          export SECRET_KEY="$(openssl rand -hex 32)" POSTGRES_PASSWORD="$(openssl rand -hex 16)"
+          export IPRM_AI_PROVIDER=stub IPRM_FEED_MODE=simulated
+          : >"$tmp/empty.env"
+          printf 'services:\n  frontend:\n    image: %s\n' "$image" >"$tmp/overlay.yaml"
+          dc() { docker compose --env-file "$tmp/empty.env" -p "$project" -f "$root/deploy/compose.yaml" -f "$root/deploy/compose.v3.yaml" -f "$tmp/overlay.yaml" "$@"; }
+          dc config --format json | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const a=JSON.parse(s).services.frontend.build.args;if(a.VITE_UI!=="v3"||a.VITE_UI_V2!=="")process.exit(1);console.log("Compose frontend: VITE_UI=v3, legacy cleared")})'
+          if docker image inspect "$image" >/dev/null 2>&1; then echo 'Image name already exists'; exit 1; fi
+          dc build frontend
+          image_built=1
+          container_id="$(docker run -d --name "$container" -p 127.0.0.1::8080 "$image")"
+          port="$(docker port "$container_id" 8080/tcp | sed 's/.*://')"
+          export IPRM_V3_HTTP_UPSTREAM="http://127.0.0.1:$port" IPRM_E2E_BASE_URL=https://127.0.0.1:19441
+          export IPRM_E2E_V3=on IPRM_E2E_V2=off IPRM_E2E_TRACE=off
+          export IPRM_E2E_OUTPUT_DIR="$tmp/results" IPRM_E2E_HTML_REPORT="$tmp/report"
+          node e2e/serve-v3-https.mjs >"$tmp/https.log" 2>&1 &
+          origin_pid=$!
+          ready=0
+          for attempt in $(seq 1 30); do
+            kill -0 "$origin_pid" 2>/dev/null || { cat "$tmp/https.log"; exit 1; }
+            if grep -Fq 'V3 HTTPS ready at' "$tmp/https.log" && curl -kfsS "$IPRM_E2E_BASE_URL/" >/dev/null; then ready=1; break; fi
+            sleep 1
+          done
+          test "$ready" -eq 1
+          npx playwright test e2e/v3-parity.e2e.ts -g 'V3 production shell mounts the V3 login' --workers=1 --reporter=list
+
+  v3-migrations:
+    name: Migration V3 trên PostgreSQL 17
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: iprm
+          POSTGRES_PASSWORD: iprm
+          POSTGRES_DB: iprm_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U iprm -d iprm_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      SECRET_KEY: ci-only-secret-key-0123456789abcdef
+      DATABASE_URL: postgresql+psycopg://iprm:iprm@127.0.0.1:5433/iprm_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Cài backend
+        working-directory: backend
+        run: uv sync --locked --group dev
+      - name: Kiểm DB sạch và nâng từ 0017 lên 0021
+        working-directory: backend
+        shell: bash
+        run: |
+          set -euo pipefail
+          uv run --locked alembic heads
+          uv run --locked alembic upgrade head
+          uv run --locked alembic current | grep -F '0021_password_reset_tokens (head)'
+          uv run --locked python - <<'PY'
+          from sqlalchemy import create_engine
+          import os
+          engine = create_engine(os.environ['DATABASE_URL'], isolation_level='AUTOCOMMIT')
+          with engine.connect() as conn:
+              assert conn.exec_driver_sql('select current_database()').scalar_one() == 'iprm_test'
+              conn.exec_driver_sql('CREATE DATABASE iprm_upgrade')
+          engine.dispose()
+          PY
+          export DATABASE_URL=postgresql+psycopg://iprm:iprm@127.0.0.1:5433/iprm_upgrade
+          uv run --locked alembic upgrade 0017_google_login
+          uv run --locked alembic current | grep -F '0017_google_login'
+          uv run --locked alembic upgrade head
+          uv run --locked alembic current | grep -F '0021_password_reset_tokens (head)'
+
   goi-nop:
     name: Gói nộp · make-package.sh và SHA256SUMS
     runs-on: ubuntu-latest

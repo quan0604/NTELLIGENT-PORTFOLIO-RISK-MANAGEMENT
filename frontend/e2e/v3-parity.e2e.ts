@@ -1,6 +1,8 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 type ViewInventory = {
   headings: string[];
@@ -946,9 +948,15 @@ export const VIEW_SETUP: Record<string, (page: Page) => Promise<void>> = {
   "phan-tich-tt": setupPhanTichTt,
 };
 
-test("parity inventory exposes fixed labels and class lists", () => {
-  expect(Object.keys(inventory).length).toBeGreaterThan(0);
-  for (const view of Object.values(inventory)) {
+const EXCLUDED_CHATBOT_KEYS = new Set(["tro-ly-chua-bat", "tro-ly-loi", "tro-ly-trong", "tro-ly-tra-loi"]);
+const scopedInventoryKeys = Object.keys(inventory).filter((key) => !EXCLUDED_CHATBOT_KEYS.has(key)).sort();
+
+test("parity inventory exposes exactly the scoped setups and their labels", () => {
+  expect([...EXCLUDED_CHATBOT_KEYS].sort()).toEqual(Object.keys(inventory).filter((key) => key.startsWith("tro-ly-")).sort());
+  expect(Object.keys(VIEW_SETUP).sort()).toEqual(scopedInventoryKeys);
+  expect(scopedInventoryKeys).toHaveLength(37);
+  for (const key of scopedInventoryKeys) {
+    const view = inventory[key];
     expect(view.headings).toBeDefined();
     expect(view.buttons).toBeDefined();
     expect(view.fields).toBeDefined();
@@ -956,7 +964,254 @@ test("parity inventory exposes fixed labels and class lists", () => {
     expect(view.classes).toBeDefined();
     expect(view.errors).toBeDefined();
   }
-  expect(Object.keys(VIEW_SETUP).every((viewName) => viewName in inventory)).toBe(true);
+});
+
+test("V3 production shell mounts the V3 login", async ({ page }) => {
+  await page.route("**/api/v1/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/v1/auth/me") {
+      await route.fulfill({ status: 401, json: { error: { code: "unauthenticated", message: "Chưa đăng nhập." } } });
+    } else {
+      await route.fulfill({ json: { google: false } });
+    }
+  });
+  await page.goto("/#/dang-nhap");
+  await expect(page.locator(".auth-wrap .auth-card")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Đăng nhập", exact: true })).toBeVisible();
+  await expect(page.locator("#em")).toBeVisible();
+  await expect(page.locator(".v2-login")).toHaveCount(0);
+  const entry = await page.locator('script[type="module"][src]').getAttribute("src");
+  expect(entry).toBeTruthy();
+  const response = await page.request.get(new URL(entry!, page.url()).href);
+  expect(response.ok()).toBe(true);
+  const js = await response.text();
+  expect(js).toContain("mountV3");
+  expect(js).not.toContain("mountV2");
+});
+
+// The live pass uses the isolated API and its seeded database. The nine
+// loading/empty/error views below keep their deterministic transport fixtures.
+const liveRoutes: Record<string, string> = {
+  "bang-lenh": "/#/tong-quan", "dang-nhap": "/#/dang-nhap",
+  "ho-so": "/#/ho-so", "tong-quan": "/#/tong-quan",
+  "danh-muc": "/#/danh-muc", "giao-dich": "/#/giao-dich",
+  "ngan-keo-addtx": "/#/giao-dich", "ngan-keo-whatif": "/#/danh-muc",
+  "rui-ro": "/#/rui-ro", "canh-bao": "/#/canh-bao", "bao-cao": "/#/bao-cao",
+  "ngan-keo-newalert": "/#/canh-bao", "ngan-keo-report": "/#/bao-cao",
+  "bieu-do": "/#/bieu-do?s=XAUUSD&i=5m",
+  "menu-chuot-phai": "/#/bieu-do?s=XAUUSD&i=5m",
+  "menu-chi-bao": "/#/bieu-do?s=XAUUSD&i=5m",
+  "script-soan": "/#/bieu-do?s=XAUUSD&i=5m",
+  "script-loi": "/#/bieu-do?s=XAUUSD&i=5m",
+  "script-kiem-thu": "/#/bieu-do?s=XAUUSD&i=5m",
+  "replay-chon": "/#/bieu-do?s=XAUUSD&i=5m",
+  "replay-chay": "/#/bieu-do?s=XAUUSD&i=5m",
+  "cong-cu-ve-lines": "/#/bieu-do?s=XAUUSD&i=5m",
+  "cong-cu-ve-fib": "/#/bieu-do?s=XAUUSD&i=5m",
+  "cong-cu-ve-shape": "/#/bieu-do?s=XAUUSD&i=5m",
+  "phan-tich": "/#/phan-tich?s=XAUUSD", "phan-tich-kt": "/#/phan-tich?s=XAUUSD",
+  "phan-tich-mv": "/#/phan-tich?s=XAUUSD", "phan-tich-tt": "/#/phan-tich?s=XAUUSD",
+};
+
+async function openLiveParityView(page: Page, view: string): Promise<void> {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const isChart = liveRoutes[view].startsWith("/#/bieu-do");
+  const candles = isChart ? page.waitForResponse((response) =>
+    /\/api\/v1\/instruments\/[^/]+\/candles(?:\?|$)/.test(response.url()) && response.ok()) : null;
+  await page.goto(liveRoutes[view]);
+  if (candles) {
+    const data = await (await candles).json();
+    expect(data.source).toBe("simulated");
+    expect(data.bars.length).toBeGreaterThan(0);
+    await expect(page.locator(".legend .num")).toHaveCount(5);
+  }
+  const heading = (name: string) => expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  const button = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  const dialog = (name: string) => expect(page.getByRole("dialog", { name, exact: true })).toBeVisible();
+  if (view === "dang-nhap") { await heading("Đăng nhập"); return; }
+  if (view === "bang-lenh") {
+    await heading("Tổng quan");
+    await heading("Giá trị tài sản");
+    await button("Tìm mã, màn hình, lệnh Ctrl K");
+    await dialog("Bảng lệnh");
+    return;
+  }
+  const headings: Record<string, string> = {
+    "ho-so": "Hồ sơ và cài đặt", "tong-quan": "Tổng quan", "danh-muc": "Danh mục",
+    "giao-dich": "Giao dịch", "ngan-keo-addtx": "Giao dịch", "ngan-keo-whatif": "Danh mục",
+    "rui-ro": "Rủi ro", "canh-bao": "Cảnh báo giá đang chạy", "bao-cao": "Báo cáo",
+    "ngan-keo-newalert": "Cảnh báo giá đang chạy", "ngan-keo-report": "Báo cáo",
+  };
+  if (headings[view]) {
+    await heading(headings[view]);
+    if (view === "ho-so") await expect(page.getByText(process.env.IPRM_F09_LIVE_EMAIL!, { exact: true })).toBeVisible();
+    if (view === "tong-quan") await heading("Giá trị tài sản");
+    if (view === "danh-muc" || view === "ngan-keo-whatif" || view === "giao-dich" || view === "ngan-keo-addtx") {
+      await expect(page.locator(".tbl tbody tr").first()).toBeVisible();
+    }
+    if (view === "rui-ro") await heading("Mức sụt giảm từ đỉnh");
+    if (view === "bao-cao" || view === "ngan-keo-report") {
+      await expect(page.getByRole("button", { name: "Tải về", exact: true }).first()).toBeVisible();
+    }
+    if (view === "ngan-keo-addtx") { await button("Thêm giao dịch"); await dialog("Thêm giao dịch"); }
+    if (view === "ngan-keo-whatif") { await button("Thử trước khi mua"); await dialog("Thử trước khi mua"); }
+    if (view === "ngan-keo-newalert") {
+      await page.getByRole("tablist", { name: "Lọc cảnh báo" }).locator("..")
+        .getByRole("button", { name: "Tạo cảnh báo", exact: true }).click();
+      await dialog("Tạo cảnh báo giá");
+    }
+    if (view === "ngan-keo-report") { await button("Tạo báo cáo"); await dialog("Tạo báo cáo"); }
+    if (view === "danh-muc") await expect(page.getByRole("button", { name: "Thử trước khi mua" })).toBeVisible();
+    if (view === "giao-dich") await expect(page.getByRole("button", { name: "Thêm giao dịch" })).toBeVisible();
+    return;
+  }
+  if (view.startsWith("phan-tich")) {
+    await heading("XAUUSD");
+    const tabs: Record<string, string> = { "phan-tich-kt": "Kỹ thuật", "phan-tich-mv": "Mùa vụ", "phan-tich-tt": "Tin tức" };
+    if (tabs[view]) {
+      const tab = page.getByRole("tab", { name: tabs[view], exact: true });
+      await tab.click();
+      await expect(tab).toHaveAttribute("aria-selected", "true");
+      if (view === "phan-tich-kt") await expect(page.getByRole("cell", { name: "RSI (14)" })).toBeVisible();
+      if (view === "phan-tich-mv") await expect(page.getByRole("columnheader", { name: "Năm" })).toBeVisible();
+      if (view === "phan-tich-tt") await expect(page.locator("#panel-tt article h3").first()).toBeVisible();
+    } else await heading("Hiệu suất");
+    return;
+  }
+  await expect(page.locator("canvas[aria-label*='XAUUSD']")).toBeVisible();
+  if (view === "menu-chuot-phai" || view === "replay-chon" || view === "replay-chay") {
+    const box = await page.locator("#cv").boundingBox();
+    if (!box) throw new Error("Canvas boundingBox is null");
+    if (view === "menu-chuot-phai") {
+      await page.mouse.click(box.x + box.width * 0.55, box.y + box.height * 0.45, { button: "right" });
+      await expect(page.locator("#ctx.open")).toBeVisible();
+    } else {
+      await page.locator("[data-act='replay']").click();
+      await expect(page.locator("#rpHint")).toBeVisible();
+      await page.mouse.move(box.x + box.width * 0.65, box.y + box.height * 0.45);
+      if (view === "replay-chay") {
+        await page.mouse.click(box.x + box.width * 0.65, box.y + box.height * 0.45);
+        await expect(page.locator("#rpBar")).toBeVisible();
+      }
+    }
+  } else if (view === "menu-chi-bao") {
+    await page.locator("[data-act='inds']").click();
+    await expect(page.locator("#flyout.open")).toBeVisible();
+  } else if (view.startsWith("cong-cu-ve-")) {
+    await page.locator(`.ws-tools [data-group='${view.slice("cong-cu-ve-".length)}']`).click();
+    await expect(page.locator("#flyout.open")).toBeVisible();
+  } else if (view.startsWith("script-")) {
+    await button("Script");
+    await expect(page.locator(".dock")).toHaveAttribute("data-open", "true");
+    if (view === "script-loi") {
+      await page.locator("#codeIn").fill('//@version=5\nindicator("x")\na = ta.wma(close, 5)\nplot(a)');
+    }
+    await page.locator("[data-script-run]").click();
+    await expect(page.locator(view === "script-loi" ? "#edMsg .cmsg.bad" : "#edMsg .cmsg.ok")).toBeVisible();
+    if (view === "script-kiem-thu") {
+      await page.getByRole("tab", { name: "Kiểm thử chiến lược", exact: true }).click();
+      await expect(page.locator(".tester")).toBeVisible();
+    }
+  } else if (view !== "bieu-do") throw new Error(`Thiếu thao tác V3 cho ${view}`);
+}
+
+if (process.env.IPRM_V3_LIVE_PARITY === "on") {
+  test.describe("Parity với API V3 cô lập", () => {
+    let cookies: Awaited<ReturnType<BrowserContext["cookies"]>> = [];
+    test.beforeAll(async ({ request, baseURL }) => {
+      const email = process.env.IPRM_F09_LIVE_EMAIL;
+      const password = process.env.IPRM_F09_LIVE_PASSWORD;
+      if (!email || !password || !baseURL?.startsWith("https://127.0.0.1:")) throw new Error("Thiếu cấu hình môi trường thử cô lập.");
+      const response = await request.post("/api/v1/auth/login", {
+        data: { email, password }, headers: { Origin: baseURL },
+      });
+      expect(response.status()).toBe(200);
+      cookies = (await request.storageState()).cookies;
+      expect(cookies.length).toBeGreaterThan(0);
+    });
+    test("live routes cover exactly the 28 non-state inventory keys", () => {
+      expect(Object.keys(liveRoutes).sort()).toEqual(scopedInventoryKeys.filter((key) => !key.startsWith("trang-thai-")));
+      expect(Object.keys(liveRoutes)).toHaveLength(28);
+    });
+    for (const view of Object.keys(liveRoutes)) {
+      test(`${view} live V3 parity`, async ({ page, context }) => {
+        if (view !== "dang-nhap") await context.addCookies(cookies);
+        const successfulApi = new Set<string>();
+        page.on("response", (response) => {
+          if (response.ok()) successfulApi.add(new URL(response.url()).pathname);
+        });
+        await openLiveParityView(page, view);
+        if (view !== "dang-nhap") await expect.poll(() => successfulApi.has("/api/v1/auth/me")).toBe(true);
+      });
+    }
+  });
+}
+
+// Evidence is written only to an explicitly supplied directory outside the checkout.
+const parityEvidence = process.env.IPRM_V3_PARITY_EVIDENCE;
+test.afterEach(async ({ page, context }, testInfo) => {
+  const match = /^(\S+) (?:matches inventoried shell labels and classes|live V3 parity)$/.exec(testInfo.title);
+  if (!parityEvidence || !match || testInfo.status !== testInfo.expectedStatus) return;
+  const view = match[1];
+  const directory = join(parityEvidence, view);
+  await mkdir(directory, { recursive: true });
+  const referenceDirectory = dirname(inventoryPath);
+  for (const theme of ["dark", "light"] as const) {
+    await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await settleThemeTransition(page, theme === "dark" ? "rgb(9, 12, 17)" : "rgb(244, 246, 249)");
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      const finite = document.getAnimations().filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime));
+      await Promise.all(finite.map((animation) => animation.finished.catch(() => undefined)));
+    });
+    const candidates = await page.evaluate((expected) => {
+      const normalize = (value: string) => value.replace(/\s+/g, " ").trim().toLocaleLowerCase("vi");
+      const visible = (element: Element) => element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden";
+      const attributes = Array.from(document.querySelectorAll("[aria-label], [placeholder], [title]"))
+        .filter(visible).flatMap((element) => [element.getAttribute("aria-label"), element.getAttribute("placeholder"), element.getAttribute("title")]);
+      const text = normalize([document.body.innerText, ...attributes].filter(Boolean).join(" "));
+      const missingText = Object.fromEntries((["headings", "buttons", "fields", "columns", "errors"] as const)
+        .map((kind) => [kind, expected[kind].filter((label) => !text.includes(normalize(label)))]));
+      const missingClasses = expected.classes.filter((name) => !Array.from(document.querySelectorAll(`.${CSS.escape(name)}`)).some(visible));
+      return { missingText, missingClasses };
+    }, inventory[view]);
+    const actual = await page.screenshot({ fullPage: true, animations: "disabled" });
+    await writeFile(join(directory, `actual-${theme}.png`), actual);
+    const lightReference = join(referenceDirectory, `${view}.sang.png`);
+    const referenceName = theme === "light" && existsSync(lightReference) ? `${view}.sang.png` : `${view}.png`;
+    const reference = readFileSync(join(referenceDirectory, referenceName));
+    const comparison = await context.newPage();
+    try {
+      await comparison.setContent(`<!doctype html><html><body style="margin:0;background:#ddd;font:16px sans-serif;display:flex;align-items:flex-start;gap:8px"><section><p>Chuẩn ${referenceName}</p><img id="reference" width="720" src="data:image/png;base64,${reference.toString("base64")}"></section><section><p>V3 ${view} · ${theme}</p><img id="actual" width="720" src="data:image/png;base64,${actual.toString("base64")}"></section></body></html>`);
+      const difference = await comparison.evaluate(async () => {
+        const reference = document.querySelector<HTMLImageElement>("#reference")!;
+        const actual = document.querySelector<HTMLImageElement>("#actual")!;
+        await Promise.all([reference.decode(), actual.decode()]);
+        const width = 640, height = 400;
+        const canvas = document.createElement("canvas");
+        canvas.width = width; canvas.height = height;
+        const ctx = canvas.getContext("2d")!;
+        ctx.drawImage(reference, 0, 0, width, height);
+        const a = ctx.getImageData(0, 0, width, height).data;
+        ctx.clearRect(0, 0, width, height);
+        ctx.drawImage(actual, 0, 0, width, height);
+        const b = ctx.getImageData(0, 0, width, height).data;
+        let changed = 0;
+        for (let i = 0; i < a.length; i += 4) {
+          if ((Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2])) / 3 > 24) changed++;
+        }
+        return { reference: [reference.naturalWidth, reference.naturalHeight], actual: [actual.naturalWidth, actual.naturalHeight], normalizedSize: [width, height], changedPixels: changed, totalPixels: width * height };
+      });
+      await comparison.screenshot({ path: join(directory, `compare-${theme}.png`), fullPage: true });
+      await writeFile(join(directory, `difference-${theme}.json`), JSON.stringify({
+        view, theme, referenceName, sharedReference: theme === "light" && referenceName === `${view}.png`,
+        difference, candidates, review: "CHỜ CHỦ DỰ ÁN DUYỆT BẰNG MẮT",
+      }, null, 2));
+    } finally {
+      await comparison.close();
+    }
+  }
 });
 
 for (const [viewName, setup] of Object.entries(VIEW_SETUP)) {
