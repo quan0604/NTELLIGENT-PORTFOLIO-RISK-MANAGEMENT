@@ -694,6 +694,8 @@ describe("ChartCanvas overlay layout", () => {
       <ChartCanvas
         symbol="BTCUSDT"
         interval="1m"
+        chartType="candle"
+        seriesKey="1::1m::live"
         sourceLabel="Trực tiếp"
         priceDigits={2}
         bars={[bar(100, "45000")]}

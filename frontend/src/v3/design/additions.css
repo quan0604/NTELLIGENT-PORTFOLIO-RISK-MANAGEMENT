@@ -52,3 +52,168 @@
 [data-density="roomy"] .tbl td {
   padding: 14px 16px;
 }
+
+/* IPRM v3 UI & Responsive Fixes (Tasks 3-5) */
+.page,
+.card {
+  min-width: 0;
+}
+
+.topbar h1 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ws-bar {
+  height: auto;
+  min-height: 46px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 6px 10px;
+  overflow-x: visible;
+}
+
+.ws-alert-btn {
+  white-space: nowrap;
+}
+
+.chart-overlay-top {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  right: 90px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.chart-overlay-top .legend {
+  position: static;
+  left: auto;
+  top: auto;
+  right: auto;
+}
+
+.chart-overlay-top .ind-legend {
+  position: static;
+  left: auto;
+  top: auto;
+  pointer-events: auto;
+}
+
+.analysis-hero {
+  padding: 18px 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+}
+
+.analysis-tabs-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+
+.analysis-tabs-bar .tabs {
+  border-bottom: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.analysis-tabs-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 4px 0;
+}
+
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.form-grid-2 .field,
+.form-grid-2 .input {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.tbl-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.portfolio-header {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.portfolio-seg-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  min-width: 0;
+}
+
+.portfolio-seg-wrap .seg button {
+  white-space: nowrap;
+}
+
+.portfolio-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 1180px) {
+  .ws-alert-kbd {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .analysis-hero {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    padding: 16px;
+  }
+}
+
+@media (max-width: 640px) {
+  .chart-overlay-top {
+    right: 60px;
+  }
+
+  .kbar {
+    flex: 0 0 36px;
+    min-width: 36px;
+  }
+
+  .ai-btn,
+  .icon-btn,
+  .avatar {
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .form-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
