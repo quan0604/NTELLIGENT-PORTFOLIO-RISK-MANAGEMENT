@@ -89,12 +89,14 @@ export function LoginPage({
   const [googleErrorMessage, setGoogleErrorMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [googleStarting, setGoogleStarting] = useState(false);
+  const [googleRetryUsed, setGoogleRetryUsed] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const confirmationRef = useRef<HTMLInputElement>(null);
   const googleStartRequestedRef = useRef(false);
+  const googleRetryUsedRef = useRef(false);
   const lastConsumedGoogleErrorHashRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -112,7 +114,9 @@ export function LoginPage({
     };
     const resetGoogleStart = () => {
       googleStartRequestedRef.current = false;
+      googleRetryUsedRef.current = false;
       setGoogleStarting(false);
+      setGoogleRetryUsed(false);
     };
     consume();
     window.addEventListener("hashchange", consume);
@@ -221,8 +225,12 @@ export function LoginPage({
     }
   };
 
-  const startGoogleLogin = () => {
-    if (googleStartRequestedRef.current || googleStarting) return;
+  const startGoogleLogin = (isRetry = false) => {
+    if (googleStartRequestedRef.current) return;
+    if (!isRetry) {
+      googleRetryUsedRef.current = false;
+      setGoogleRetryUsed(false);
+    }
     googleStartRequestedRef.current = true;
     setGoogleStarting(true);
     try {
@@ -232,6 +240,15 @@ export function LoginPage({
       setGoogleStarting(false);
       setErrorMessage("Không thể bắt đầu đăng nhập Google. Hãy thử lại.");
     }
+  };
+
+  const retryGoogleLogin = () => {
+    if (!googleStartRequestedRef.current || googleRetryUsedRef.current) return;
+    googleRetryUsedRef.current = true;
+    setGoogleRetryUsed(true);
+    googleStartRequestedRef.current = false;
+    setGoogleStarting(false);
+    startGoogleLogin(true);
   };
 
   const feedbackText = errorMessage ?? googleErrorMessage ?? notice;
@@ -276,13 +293,25 @@ export function LoginPage({
                 type="button"
                 className="gbtn"
                 id="gLogin"
-                onClick={startGoogleLogin}
+                onClick={() => startGoogleLogin()}
                 disabled={googleStarting}
                 aria-busy={googleStarting}
               >
                 <GoogleMark />
                 {googleStarting ? "Đang kết nối với Google..." : "Tiếp tục với Google"}
               </button>
+              {googleStarting ? (
+                <button
+                  type="button"
+                  id="gLoginRetry"
+                  onClick={retryGoogleLogin}
+                  disabled={googleRetryUsed}
+                  aria-live="polite"
+                  style={{ border: 0, background: "transparent", color: "var(--accent)", cursor: googleRetryUsed ? "default" : "pointer", padding: 4, textDecoration: "underline" }}
+                >
+                  {googleRetryUsed ? "Đã thử lại. Nếu chưa chuyển hướng, tải lại trang để bắt đầu lần khác." : "Không được chuyển hướng? Thử lại"}
+                </button>
+              ) : null}
               <div className="or">hoặc dùng email</div>
             </>
           ) : null}

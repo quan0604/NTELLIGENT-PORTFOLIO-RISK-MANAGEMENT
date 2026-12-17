@@ -182,9 +182,18 @@ test("Google button uses the V3 start URL once and supports keyboard activation"
   await page.keyboard.press("Enter");
   await expect.poll(() => api.getGoogleStartRequests().length).toBe(1);
   await expect(google).toBeDisabled();
+  const retry = page.locator("#gLoginRetry");
+  await expect(retry).toHaveText("Không được chuyển hướng? Thử lại");
   await page.keyboard.press("Space");
   await expect(page).toHaveURL(/#\/dang-nhap$/);
   await expect.poll(() => api.getGoogleStartRequests().length).toBe(1);
+  await retry.click();
+  await expect.poll(() => api.getGoogleStartRequests().length).toBe(2);
+  await expect(retry).toBeDisabled();
+  await expect(retry).toContainText("Đã thử lại.");
+  await retry.focus();
+  await page.keyboard.press("Space");
+  await expect.poll(() => api.getGoogleStartRequests().length).toBe(2);
   await page.reload();
   await expect(page.locator("#gLogin")).toBeVisible();
   await page.evaluate(() => {
@@ -192,8 +201,9 @@ test("Google button uses the V3 start URL once and supports keyboard activation"
     button?.click();
     button?.click();
   });
-  await expect.poll(() => api.getGoogleStartRequests().length).toBe(2);
+  await expect.poll(() => api.getGoogleStartRequests().length).toBe(3);
   expect(api.getGoogleStartRequests()).toEqual([
+    "/api/v1/auth/google/start?ui=v3",
     "/api/v1/auth/google/start?ui=v3",
     "/api/v1/auth/google/start?ui=v3",
   ]);
