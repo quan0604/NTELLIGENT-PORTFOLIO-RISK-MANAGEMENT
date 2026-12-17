@@ -5,9 +5,23 @@ import type { AuthSession } from "../../api/types";
 import { GoogleMark, Icon } from "../design/icons";
 import { drawAuthChart } from "./authChart";
 
-type Mode = "login" | "register";
+type Mode = "login" | "register" | "forgot" | "reset";
 
 export const FORGOT_PASSWORD_NOTICE = "Liên hệ quản trị viên để đặt lại mật khẩu.";
+
+export function readResetTokenFromHash(hash: string): { token: string | null; cleanedHash: string | null } {
+  const [path, query = ""] = hash.startsWith("#") ? hash.slice(1).split("?", 2) : [""];
+  if (path !== "/dang-nhap" && path !== "/dang-nhap/") return { token: null, cleanedHash: null };
+
+  const params = new URLSearchParams(query);
+  const values = params.getAll("reset_token");
+  if (values.length === 0) return { token: null, cleanedHash: null };
+
+  const raw = values.length === 1 ? values[0].trim() : "";
+  params.delete("reset_token");
+  const rest = params.toString();
+  return { token: raw || null, cleanedHash: `#${path}${rest ? `?${rest}` : ""}` };
+}
 
 const GOOGLE_ERROR_MESSAGES = new Map<string, string>([
   ["cancelled", "Bạn đã hủy đăng nhập Google. Bạn có thể thử lại hoặc đăng nhập bằng email."],
@@ -84,6 +98,7 @@ export function LoginPage({
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
+  const [resetToken, setResetToken] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [googleErrorMessage, setGoogleErrorMessage] = useState<string | null>(null);
@@ -109,6 +124,22 @@ export function LoginPage({
           window.history.state,
           "",
           `${window.location.pathname}${window.location.search}${result.cleanedHash}`,
+        );
+      }
+      const resetResult = readResetTokenFromHash(window.location.hash);
+      if (resetResult.token) {
+        setResetToken(resetResult.token);
+        setMode("reset");
+        setPassword("");
+        setConfirmation("");
+        setErrorMessage(null);
+        setInfoMessage(null);
+      }
+      if (resetResult.cleanedHash && resetResult.cleanedHash !== window.location.hash) {
+        window.history.replaceState(
+          window.history.state,
+          "",
+          `${window.location.pathname}${window.location.search}${resetResult.cleanedHash}`,
         );
       }
     };
@@ -171,6 +202,27 @@ export function LoginPage({
         (validation.focusField === "email" ? emailRef.current : passwordRef.current)?.focus();
         return;
       }
+    } else if (mode === "forgot") {
+      if (!email.trim()) {
+        setErrorMessage("Nhập email để nhận liên kết đặt lại mật khẩu.");
+        emailRef.current?.focus();
+        return;
+      }
+    } else if (mode === "reset") {
+      if (!resetToken) {
+        setErrorMessage("Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.");
+        return;
+      }
+      if (!password || password.length < 10) {
+        setErrorMessage("Mật khẩu cần tối thiểu 10 ký tự.");
+        passwordRef.current?.focus();
+        return;
+      }
+      if (confirmation !== password) {
+        setErrorMessage("Mật khẩu nhập lại chưa khớp.");
+        confirmationRef.current?.focus();
+        return;
+      }
     } else {
       const trimmedEmail = email.trim();
       if (!trimmedEmail) {
@@ -202,6 +254,22 @@ export function LoginPage({
         setPassword("");
         setConfirmation("");
         setInfoMessage("Tạo tài khoản thành công. Đăng nhập để tiếp tục.");
+      } else if (mode === "forgot") {
+        const res = await apiRequest<{ message: string }>("/auth/password-reset/request", {
+          method: "POST",
+          body: { email: email.trim() },
+        });
+        setInfoMessage(res.message);
+      } else if (mode === "reset") {
+        const res = await apiRequest<{ message: string }>("/auth/password-reset/confirm", {
+          method: "POST",
+          body: { token: resetToken, password },
+        });
+        setResetToken(null);
+        setPassword("");
+        setConfirmation("");
+        setMode("login");
+        setInfoMessage(res.message);
       } else {
         const session = await loginUser({ email: email.trim(), password });
         setPassword("");
@@ -279,11 +347,17 @@ export function LoginPage({
       <section className="auth-form">
         <form className="auth-card" id="loginForm" noValidate onSubmit={handleSubmit}>
           <div>
-            <h1 style={{ fontSize: 24, margin: "0 0 4px" }}>{mode === "login" ? "Đăng nhập" : "Đăng ký"}</h1>
+            <h1 style={{ fontSize: 24, margin: "0 0 4px" }}>
+              {mode === "login" ? "Đăng nhập" : mode === "register" ? "Đăng ký" : mode === "forgot" ? "Quên mật khẩu" : "Đặt lại mật khẩu"}
+            </h1>
             <p className="mut" style={{ margin: 0 }}>
               {mode === "login"
                 ? "Chào mừng trở lại. Dữ liệu của bạn được giữ nguyên từ v2."
-                : "Tạo tài khoản mới để theo dõi danh mục và cảnh báo giá."}
+                : mode === "register"
+                  ? "Tạo tài khoản mới để theo dõi danh mục và cảnh báo giá."
+                  : mode === "forgot"
+                    ? "Nhập email đã đăng ký để nhận liên kết đặt lại mật khẩu."
+                    : "Nhập mật khẩu mới cho tài khoản của bạn."}
             </p>
           </div>
 
@@ -316,19 +390,21 @@ export function LoginPage({
             </>
           ) : null}
 
-          <div className="field">
-            <label htmlFor="em">Email</label>
-            <input
-              ref={emailRef}
-              className="input"
-              id="em"
-              type="email"
-              autoComplete="email"
-              placeholder="ban@vidu.vn"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </div>
+          {mode !== "reset" ? (
+            <div className="field">
+              <label htmlFor="em">Email</label>
+              <input
+                ref={emailRef}
+                className="input"
+                id="em"
+                type="email"
+                autoComplete="email"
+                placeholder="ban@vidu.vn"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            </div>
+          ) : null}
 
           {mode === "register" ? (
             <div className="field">
@@ -345,50 +421,62 @@ export function LoginPage({
             </div>
           ) : null}
 
-          <div className="field">
-            <div style={{ display: "flex" }}>
-              <label htmlFor="pw">Mật khẩu</label>
-              {mode === "login" ? (
-                <a
-                  href="#"
-                  className="hint"
-                  style={{ marginLeft: "auto", color: "var(--acc)" }}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    setErrorMessage(null);
-                    setGoogleErrorMessage(null);
-                    setInfoMessage(FORGOT_PASSWORD_NOTICE);
-                  }}
-                >
-                  Quên mật khẩu
-                </a>
-              ) : null}
-            </div>
-            <input
-              ref={passwordRef}
-              className="input"
-              id="pw"
-              type="password"
-              autoComplete={mode === "login" ? "current-password" : "new-password"}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-            {mode === "login" ? (
-              <div id="loginErr" aria-live="polite">
-                {feedbackText ? (
-                  <p className="err-text" style={{ margin: "6px 0 0" }}>
-                    <Icon name="alert" size={14} /> {feedbackText}
-                  </p>
-                ) : infoMessage ? (
-                  <p className="hint" style={{ margin: "6px 0 0", color: "var(--acc)" }}>
-                    {infoMessage}
-                  </p>
+          {mode !== "forgot" ? (
+            <div className="field">
+              <div style={{ display: "flex" }}>
+                <label htmlFor="pw">{mode === "reset" ? "Mật khẩu mới" : "Mật khẩu"}</label>
+                {mode === "login" ? (
+                  <a
+                    href="#"
+                    className="hint"
+                    style={{ marginLeft: "auto", color: "var(--acc)" }}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      switchMode("forgot");
+                    }}
+                  >
+                    Quên mật khẩu
+                  </a>
                 ) : null}
               </div>
-            ) : null}
-          </div>
+              <input
+                ref={passwordRef}
+                className="input"
+                id="pw"
+                type="password"
+                autoComplete={mode === "login" ? "current-password" : "new-password"}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+              {mode === "login" ? (
+                <div id="loginErr" aria-live="polite">
+                  {feedbackText ? (
+                    <p className="err-text" style={{ margin: "6px 0 0" }}>
+                      <Icon name="alert" size={14} /> {feedbackText}
+                    </p>
+                  ) : infoMessage ? (
+                    <p className="hint" style={{ margin: "6px 0 0", color: "var(--acc)" }}>
+                      {infoMessage}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <div id="loginErr" aria-live="polite">
+              {feedbackText ? (
+                <p className="err-text" style={{ margin: "6px 0 0" }}>
+                  <Icon name="alert" size={14} /> {feedbackText}
+                </p>
+              ) : infoMessage ? (
+                <p className="hint" style={{ margin: "6px 0 0", color: "var(--acc)" }}>
+                  {infoMessage}
+                </p>
+              ) : null}
+            </div>
+          )}
 
-          {mode === "register" ? (
+          {mode === "register" || mode === "reset" ? (
             <div className="field">
               <label htmlFor="pw2">Nhập lại mật khẩu</label>
               <input
@@ -416,17 +504,30 @@ export function LoginPage({
 
           <button className="btn primary" type="submit" disabled={submitting} style={{ height: 42, justifyContent: "center" }}>
             {submitting
-              ? (mode === "login" ? "Đang đăng nhập..." : "Đang đăng ký...")
-              : (mode === "login" ? "Đăng nhập" : "Đăng ký")}
+              ? (mode === "login"
+                ? "Đang đăng nhập..."
+                : mode === "register"
+                  ? "Đang đăng ký..."
+                  : mode === "forgot"
+                    ? "Đang gửi..."
+                    : "Đang cập nhật...")
+              : (mode === "login"
+                ? "Đăng nhập"
+                : mode === "register"
+                  ? "Đăng ký"
+                  : mode === "forgot"
+                    ? "Gửi liên kết đặt lại"
+                    : "Đặt lại mật khẩu")}
           </button>
 
           <p className="mut" style={{ margin: 0, fontSize: 13, textAlign: "center" }}>
-            {mode === "login" ? "Chưa có tài khoản? " : "Đã có tài khoản? "}
+            {mode === "login" ? "Chưa có tài khoản? " : mode === "register" ? "Đã có tài khoản? " : "Quay lại "}
             <a
               href="#"
               style={{ color: "var(--acc)" }}
               onClick={(event) => {
                 event.preventDefault();
+                if (mode === "reset") setResetToken(null);
                 switchMode(mode === "login" ? "register" : "login");
               }}
             >

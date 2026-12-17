@@ -89,6 +89,22 @@ describe("v3 login and profile", () => {
     expect(FORGOT_PASSWORD_NOTICE).toBe("Liên hệ quản trị viên để đặt lại mật khẩu.");
   });
 
+  it("extracts and consumes reset_token from login hash safely", async () => {
+    const { readResetTokenFromHash } = await vi.importActual<typeof import("./LoginPage")>("./LoginPage");
+    expect(readResetTokenFromHash("#/dang-nhap?reset_token=tok-abc-123&keep=1")).toEqual({
+      token: "tok-abc-123",
+      cleanedHash: "#/dang-nhap?keep=1",
+    });
+    expect(readResetTokenFromHash("#/dang-nhap?reset_token=")).toEqual({
+      token: null,
+      cleanedHash: "#/dang-nhap",
+    });
+    expect(readResetTokenFromHash("#/tong-quan?reset_token=tok-abc-123")).toEqual({
+      token: null,
+      cleanedHash: null,
+    });
+  });
+
   it("diffs profile settings including false values and renders profile cards", async () => {
     expect(existsSync(profileApiPath), "implement profile-api.ts").toBe(true);
     expect(existsSync(profilePagePath), "implement ProfilePage.tsx").toBe(true);

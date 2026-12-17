@@ -22,7 +22,7 @@
 | F03 | Đã hoàn thành kiểm tự động backend · `ed0e6ff` → `693958d` | Google bên ngoài và log runtime ở F05 |
 | F04 | Đã hoàn thành kiểm giao diện với fixture · `1b26823` → `961a87d` → `0281436` | Xác nhận trình duyệt với Google thật ở F05 |
 | F05 | **Tiếp theo** · đang chuẩn bị | Chọn chính sách, kiểm HTTPS, đăng nhập thật, lưu bằng chứng |
-| F05A | Đề xuất ngoài 14 task, chưa duyệt | Chủ dự án quyết định có bổ sung đặt lại mật khẩu |
+| F05A | Đã duyệt triển khai (Native) | Quên mật khẩu qua email một lần (`0021_password_reset_tokens`) |
 | F06 | Chưa giao | Sửa tràn, kiểm 10 màn × 5 độ rộng và hai nền |
 | F07 | Chưa giao | Tái hiện Ctrl+K, kiểm focus và 20 lần lặp |
 | F08 | Chưa giao | Tách tài khoản, đối chiếu nghiệp vụ, PostgreSQL, SSE và Mailpit |
@@ -158,7 +158,7 @@ Khi thay bộ lọc, kiểm --list riêng cho v1, v2, v3 với đúng biến. Pl
 
 - [x] Dựng PostgreSQL thử mới, tạo dữ liệu giả ở 0017. Lập bảng đối chiếu tài khoản thử, danh mục, giao dịch, số dư và tệp báo cáo. Kiểm script mặc định dùng iprm-demo, không gọi với mặc định.
 - [x] Tạo pg_dump -Fc và bản sao volume báo cáo, SHA256, kiểm pg_restore --list. Khôi phục vào DB và volume thử mới, đối chiếu số dòng, tổng kiểm và khả năng mở báo cáo. Không đưa dump vào Git.
-- [x] Trên bản phục hồi thử chạy `uv run --locked --offline alembic upgrade head` sau kiểm đích. Xác nhận 0018_chart_drawings → 0019_user_prefs → 0020_user_scripts, chỉ một head. Nếu repo có migration mới, rà soát riêng. Chạy B mục tiêu `tests/test_v3_drawings_pg.py`, `tests/test_v3_user_prefs_pg.py`, `tests/test_v3_user_scripts_pg.py` trên PG thử 5439.
+- [x] Trên bản phục hồi thử chạy `uv run --locked --offline alembic upgrade head` sau kiểm đích. Xác nhận `0018_chart_drawings` → `0019_user_prefs` → `0020_user_scripts` → `0021_password_reset_tokens` (F05A), chỉ một head. Nếu repo có migration mới, rà soát riêng. Chạy B mục tiêu `tests/test_v3_drawings_pg.py`, `tests/test_v3_user_prefs_pg.py`, `tests/test_v3_user_scripts_pg.py`, `tests/test_v3_password_reset_pg.py` trên PG thử 5439.
 - [ ] F10 · Đã diễn tập phục hồi DB thử. Còn diễn tập quay lại phiên bản cũ bằng ảnh ứng dụng tương thích và DB phục hồi riêng. Ghi thời gian, điểm dừng ghi, nguy cơ mất dữ liệu sau backup, cách chuyển lại. Chưa nâng website thật.
 
 ### Task F03: Hoàn thiện callback và xác minh danh tính Google
@@ -194,13 +194,13 @@ Khi thay bộ lọc, kiểm --list riêng cho v1, v2, v3 với đúng biến. Pl
 - [ ] **Bước 3 · kiểm thật.** Sau duyệt môi trường thử HTTPS đáng tin cậy và kiểm log sạch, Chủ dự án tự nhập thông tin Google. Kiểm lần đầu, lần hai, hủy, trùng email, hết hạn, đăng xuất, đổi tài khoản và quay về v3. Kiểm không lộ code, state, cookie, token trong log, trace hoặc ảnh. Thiếu cấu hình hoặc người đăng nhập thì đánh dấu BỊ CHẶN cho kiểm thật, không dùng mock thay bằng chứng. Có thể kiểm thật lần đầu trên staging F11 nếu Chủ dự án duyệt chuyển thứ tự. Không ký nghiệm thu trước khi kiểm thật đạt.
 - [ ] Ghi SHA, môi trường, từng kết quả, điều hướng, kiểm log và lỗi đã khử bí mật vào tài liệu Google. Dừng sau F05. Chỉ giao F06 sau QA hoặc quyết định đổi thứ tự bằng văn bản.
 
-### Đề xuất F05A · Quên mật khẩu
+### Task F05A · Quên mật khẩu
 
-**Chưa duyệt · không tự triển khai.** Nếu được giao, làm tại `backend/`, `frontend/src/v3/pages/`, `frontend/e2e/` và `docs/hop-dong/` trên checkout chung.
+**Đã duyệt · triển khai Native (`executing-plans`).** Làm tại `backend/`, `frontend/src/v3/pages/`, `frontend/e2e/` và `docs/hop-dong/` trên checkout chung.
 
-- [ ] Chốt chính sách tài khoản chỉ có Google, hạn token, giới hạn yêu cầu và kênh gửi. Kiểm migration head trước khi cấp số mới.
-- [ ] Trả thông báo chung cho email có hoặc không có tài khoản. Chỉ lưu mã băm token một lần, xử lý hết hạn, thu hồi phiên theo chính sách và tránh ghi token vào log.
-- [ ] Kiểm PG, Mailpit thử và E2E từ yêu cầu đến đăng nhập lại, gồm dùng lại link, hết hạn và hai lần đặt đồng thời. Cập nhật phạm vi F02, F08–F10 và F12 nếu duyệt.
+- [x] Chốt chính sách: tài khoản chỉ có Google (`!google`) trả thông báo chung `200` nhưng không tạo token và không gửi thư; hạn token 15 phút dùng một lần; tối đa 3 yêu cầu / 15 phút mỗi email; gửi qua `mailer.send_mail` (kiểm Mailpit thử). Đã kiểm migration head (`0020_user_scripts`) trước khi cấp `0021_password_reset_tokens`.
+- [x] Trả thông báo chung cho email có hoặc không có tài khoản. Chỉ lưu mã băm SHA-256 token một lần, xử lý hết hạn, thu hồi toàn bộ phiên đang hoạt động khi đặt lại thành công và tránh ghi token vào log/URL HTTP.
+- [x] Kiểm PG (`test_v3_password_reset_pg.py`), E2E (`v3-ho-so.e2e.ts`) từ yêu cầu đến đăng nhập lại, gồm dùng lại link, hết hạn và hai lần đặt đồng thời. Kiểm tích hợp Mailpit thật tại F08 trên stack thử. Đã cập nhật phạm vi F02, F08–F10 và F12.
 
 ### Task F06: Task 51 · Responsive, nền sáng và giảm chuyển động
 
@@ -229,7 +229,7 @@ Khi thay bộ lọc, kiểm --list riêng cho v1, v2, v3 với đúng biến. Pl
 **Files:** Tạo `frontend/e2e/v3-chot.e2e.ts` cho luồng fixture. Kiểm thật bằng kịch bản riêng `docs/v3/kiem-tra-tich-hop.md` mới. Đọc test backend hiện có. Lỗi sản phẩm tách FIX đúng phạm vi. Commit `test(v3): kiểm luồng nghiệp vụ và cô lập tài khoản`.
 
 - [ ] Dùng hai tài khoản thử A/B và hai danh mục có dữ liệu khác nhau. Kiểm không đọc/ghi chéo bằng UI và API, thiếu CSRF, hết phiên, đăng xuất, sửa cùng lúc. Giữ phản hồi A đến khi B đã mở, kiểm không ghi đè dữ liệu, toast hay lựa chọn. Kiểm cả transport bỏ qua abort.
-- [ ] Chạy trên stack thử đúng image, PostgreSQL và feed simulated thật. Đăng ký → đăng nhập → danh mục → giao dịch → nắm giữ → rủi ro → báo cáo. Dùng ví dụ có kết quả tính tay và đối chiếu API, UI, DB. Kiểm What-if không ghi sổ, giá trị 0 khác null. Kiểm quên mật khẩu xuyên suốt nếu cung cấp, không để nút chết.
+- [ ] Chạy trên stack thử đúng image, PostgreSQL và feed simulated thật. Đăng ký → đăng nhập → danh mục → giao dịch → nắm giữ → rủi ro → báo cáo. Dùng ví dụ có kết quả tính tay và đối chiếu API, UI, DB. Kiểm What-if không ghi sổ, giá trị 0 khác null. Kiểm quên mật khẩu xuyên suốt qua Mailpit thử (yêu cầu → nhận thư → đặt lại → thu hồi phiên cũ → đăng nhập lại).
 - [ ] Kiểm bốn tab phân tích mã, nguồn nến thực tế, quote hết hạn 20 giây, đổi mã A/B/A và SSE reconnect. Trên biểu đồ kiểm 10 chỉ báo, tối đa hai pane, nét vẽ các nhóm, lưu lại sau reload, xung đột 409, script và chiến lược, replay không lộ nến tương lai, thoát về giá live. Kiểm dữ liệu khi mất mạng, rỗng và thử lại.
 - [ ] Tạo cảnh báo sát giá qua UI → feed vượt mức → API triggered → nhật ký → đúng một toast và một thư trong Mailpit sau ít nhất một chu kỳ polling tiếp theo. Không mock server trong lượt thật. Kiểm tắt nhận thư và lỗi SMTP. Chạy F, B liên quan và E. Ghi riêng bằng chứng fixture, runtime, tính đúng và phần chưa kiểm.
 
@@ -240,7 +240,7 @@ Khi thay bộ lọc, kiểm --list riêng cho v1, v2, v3 với đúng biến. Pl
 **Files:** `frontend/e2e/v3-parity.e2e.ts`, `frontend/playwright.config.ts` nếu cần, `.github/workflows/ci.yml`, tạo `frontend/e2e/serve-v3-https.mjs` nếu chưa có helper tương đương. Commit `ci(v3): kiểm 37 trạng thái và chạy Playwright v3`.
 
 - [ ] RED bỏ thử một setup trong môi trường test, xác nhận thiếu khóa ngoài bốn khóa loại trừ làm test thất bại. Khôi phục setup. Tính tập khóa từ JSON, kiểm đúng tập, không chỉ đếm. Không báo 41/41. Dựng 9 trạng thái loading/empty/error bằng fixture xác định được. Kiểm 28 mục còn lại trên ứng dụng thật, dùng dữ liệu thử. Chụp 37 mục ở hai nền, ghép cạnh ảnh chuẩn, ghi sai lệch từng mục và lấy duyệt bằng mắt.
-- [ ] Thêm job Playwright v3 với build VITE_UI=v3, HTTPS loopback riêng, chờ ready có timeout, E --list kiểm đúng suite và chạy một worker. Dừng origin kể cả khi lỗi. Không đưa cookies, trace chưa khử dữ liệu, khóa hoặc dump lên artifact. Không thay suite v1/v2. Thêm smoke Docker kiểm mountV3 của F01. Kiểm migration thử sạch và nâng cấp từ 0017 trong CI hoặc ghi rõ bằng chứng riêng.
+- [ ] Thêm job Playwright v3 với build VITE_UI=v3, HTTPS loopback riêng, chờ ready có timeout, E --list kiểm đúng suite (bao gồm ca quên mật khẩu/đặt lại mật khẩu trong `v3-ho-so.e2e.ts`) và chạy một worker. Dừng origin kể cả khi lỗi. Không đưa cookies, trace chưa khử dữ liệu, khóa hoặc dump lên artifact. Không thay suite v1/v2. Thêm smoke Docker kiểm mountV3 của F01. Kiểm migration thử sạch và nâng cấp từ 0017 (lên `0021_password_reset_tokens`) trong CI hoặc ghi rõ bằng chứng riêng.
 - [ ] Chạy B và F, E toàn bộ. Báo cả skip/xfail, không mặc định số test hoặc job. Sau khi được phép push, kiểm `gh run list --commit <SHA>` và `gh run view <RUN_ID>`. Phải có job v3 chạy thật. Nếu chưa duyệt push thì trạng thái CI là CHỜ, không tuyên bố đã chốt.
 
 ### Task F10: Nâng website v3 cục bộ và kiểm lại
@@ -251,7 +251,7 @@ Khi thay bộ lọc, kiểm --list riêng cho v1, v2, v3 với đúng biến. Pl
 
 - [ ] Xin duyệt cụ thể cho iprm-v3 9443/9080 và Mailpit 9025. Đọc state thật, image ID, compose overlays và DB. Kiểm mạng API 10.98.0.0/24, data 10.98.1.0/24, web 10.98.2.0/24. Xác minh tách 8443. Kiểm dung lượng và khoảng dừng ghi. Không thay biến dùng chung của v2.
 - [ ] Áp dụng runbook F02 trên bản sao mới nhất trước thay đổi thật. Xác nhận restore thử, giữ image cũ. Lưu ý compose up có thể tự chạy migrate. Chỉ khi đủ quyền mới nâng DB và dịch vụ theo đúng một quy trình, tránh migration chạy trùng. Overlay mail cho v3 gồm cả compose.mail.yaml và compose.v3.mail.yaml khi dùng Mailpit.
-- [ ] Kiểm health, revision, mountV3, đăng nhập, lưu tùy chọn, bản vẽ, script, reload và báo cáo bằng tài khoản thử được duyệt. Kiểm dữ liệu cũ bằng số tổng đã che. Không chạy suite E ghi dữ liệu trên website. Nếu lỗi đối chiếu, dừng ghi và thực hiện phương án phục hồi được duyệt. Giữ bằng chứng v2 không đổi.
+- [ ] Kiểm health, revision (`0021_password_reset_tokens`), mountV3, đăng nhập, lưu tùy chọn, bản vẽ, script, reload và báo cáo bằng tài khoản thử được duyệt. Kiểm dữ liệu cũ bằng số tổng đã che. Không chạy suite E ghi dữ liệu trên website. Nếu lỗi đối chiếu, dừng ghi và thực hiện phương án phục hồi được duyệt. Giữ bằng chứng v2 không đổi.
 
 ### Task F11: Chuẩn bị phát hành và triển khai staging
 
@@ -269,7 +269,7 @@ Khi thay bộ lọc, kiểm --list riêng cho v1, v2, v3 với đúng biến. Pl
 
 **Files:** `README.md`, `docs/v3/kich-ban-demo.md`, `docs/v3/erd-v3.md` mới, `docs/superpowers/nghiem-thu/giai-doan-9-ngoai-chatbot.md` mới. Commit `docs(v3): bàn giao và nghiệm thu phạm vi ngoài chatbot`.
 
-- [ ] Cập nhật cách dựng v3 từ checkout sạch, biến mẫu không có bí mật, cổng, seed dữ liệu chỉ cho môi trường demo, phân biệt v2/v3 và hướng dẫn chẩn đoán build sai. Đồng bộ ERD với schema PostgreSQL đã nâng, nêu bảng, PK/FK, nguồn migration và SQL chỉ đọc để trình bày, không xuất dữ liệu người dùng.
+- [ ] Cập nhật cách dựng v3 từ checkout sạch, biến mẫu không có bí mật, cổng, seed dữ liệu chỉ cho môi trường demo, phân biệt v2/v3 và hướng dẫn chẩn đoán build sai. Đồng bộ ERD với schema PostgreSQL đã nâng (`0021_password_reset_tokens`, bổ sung bảng `password_reset_tokens`), nêu bảng, PK/FK, nguồn migration và SQL chỉ đọc để trình bày, không xuất dữ liệu người dùng.
 - [ ] Chuẩn bị demo 5 và 10 phút với tài khoản thử, số liệu có thể tính lại, kịch bản mất Internet, dữ liệu mô phỏng ghi nhãn, phương án dự phòng. Diễn tập từ đầu, lưu thời gian đo thật và lỗi. Không đưa thông tin đăng nhập vào repo.
 - [ ] Biên bản phải có SHA sản phẩm, SHA kiểm, URL CI, từng lệnh, pass/fail/skip/xfail, lần lỗi/chạy lại, ảnh, ma trận 37 mục, DB trước/sau, Google thật, SMTP, backup/restore, rollback, giới hạn và người duyệt. Kiểm lại F09 trên SHA cuối khi được phép push. Dùng nhật ký ngoài repo ghi SHA commit biên bản và CI của chính commit đó.
 - [ ] Chỉ đề nghị Chủ dự án ký khi không còn lỗi chặn, dữ liệu đúng, không rò tài khoản, kiểm thật đủ và ngoại lệ đã được ghi nhận. Đánh dấu rõ nghiệm thu riêng, không đóng toàn bộ Giai đoạn 9. Không tự cấp quyền phát hành.

@@ -49,6 +49,15 @@ def hash_session_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
+def new_reset_token() -> str:
+    return secrets.token_urlsafe(32)
+
+
+def hash_reset_token(token: str) -> str:
+    """SHA-256 dạng hex, dài 64 ký tự, khớp cột password_reset_tokens.token_hash."""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
 def login_attempt_key(secret_key: str, email: str) -> bytes:
     """Khóa HMAC-SHA256 (32 byte) cho bộ đếm đăng nhập sai của một email.
 

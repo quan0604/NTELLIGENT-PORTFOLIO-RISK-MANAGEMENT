@@ -23,7 +23,17 @@ from app.core.config import Settings, get_settings
 from app.core.request_id import request_id_of
 from app.core.security import csrf_token_for
 from app.db.session import get_db
-from app.schemas.auth import AuthMeOut, AuthSessionOut, LoginRequest, RegisterRequest, RegisterResponse, UserOut
+from app.schemas.auth import (
+    AuthMeOut,
+    AuthSessionOut,
+    LoginRequest,
+    PasswordResetConfirmRequest,
+    PasswordResetMessage,
+    PasswordResetRequest,
+    RegisterRequest,
+    RegisterResponse,
+    UserOut,
+)
 from app.services import auth as auth_service
 from app.services.auth import public_user_fields
 
@@ -98,6 +108,47 @@ def logout_user(
     response = Response(status_code=204)
     clear_session_cookie(response, settings=settings)
     return response
+
+
+@router.post("/password-reset/request", response_model=PasswordResetMessage)
+def request_password_reset(
+    body: PasswordResetRequest,
+    request: Request,
+    db: DbSession,
+    settings: AppSettings,
+    now: Now,
+    _origin: Origin,
+) -> PasswordResetMessage:
+    auth_service.request_password_reset(
+        db,
+        settings=settings,
+        email=body.email,
+        now=now,
+        ip_address=client_ip(request),
+        request_id=request_id_of(request),
+    )
+    return PasswordResetMessage(message=auth_service.PASSWORD_RESET_GENERIC_MESSAGE)
+
+
+@router.post("/password-reset/confirm", response_model=PasswordResetMessage)
+def confirm_password_reset(
+    body: PasswordResetConfirmRequest,
+    request: Request,
+    db: DbSession,
+    settings: AppSettings,
+    now: Now,
+    _origin: Origin,
+) -> PasswordResetMessage:
+    with login_slot(settings):
+        auth_service.confirm_password_reset(
+            db,
+            token=body.token,
+            new_password=body.password,
+            now=now,
+            ip_address=client_ip(request),
+            request_id=request_id_of(request),
+        )
+    return PasswordResetMessage(message=auth_service.PASSWORD_RESET_SUCCESS_MESSAGE)
 
 
 @router.get("/me", response_model=AuthMeOut)

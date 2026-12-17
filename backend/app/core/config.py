@@ -53,6 +53,8 @@ class Settings(BaseSettings):
 
     login_max_attempts: int = Field(default=5, ge=1)
     login_lock_minutes: int = Field(default=15, ge=1)
+    password_reset_expire_minutes: int = Field(default=15, ge=1)
+    password_reset_max_requests: int = Field(default=3, ge=1)
 
     # Số lần băm mật khẩu (Argon2id) chạy đồng thời trong MỘT tiến trình uvicorn. Mỗi lần băm giữ
     # khoảng 64 MiB, nên đỉnh bộ nhớ của container xấp xỉ WEB_CONCURRENCY × giá trị này × 64 MiB.

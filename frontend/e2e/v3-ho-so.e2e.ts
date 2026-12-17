@@ -137,9 +137,12 @@ test("login form validation, API error, mode switch, forgot password, and Google
   await expect(page.locator("#loginErr")).toContainText("Nhập email và mật khẩu để đăng nhập.");
   await expect(page.locator("#pw")).toBeFocused();
 
-  // Forgot password message per K2
+  // Forgot password switches to reset request mode and returns to login
   await page.getByRole("link", { name: "Quên mật khẩu" }).click();
-  await expect(page.locator("#loginErr")).toContainText("Liên hệ quản trị viên để đặt lại mật khẩu.");
+  await expect(page.getByRole("heading", { name: "Quên mật khẩu" })).toBeVisible();
+  await page.getByRole("link", { name: "Đăng nhập" }).click();
+  await expect(page.getByRole("heading", { name: "Đăng nhập" })).toBeVisible();
+  await page.locator("#em").fill("lananh@vidu.vn");
 
   // Wrong password shows API error
   await page.locator("#pw").fill("wrong-pass");
@@ -424,4 +427,102 @@ test("stale profile response from previous account does not leak into new accoun
   await expect(page.getByText("Tài khoản B")).toBeVisible();
   await expect(page.getByLabel("Gửi email khi cảnh báo giá kích hoạt")).toBeChecked();
   await expect(page.getByLabel(/Bật trợ lý AI/)).toBeChecked();
+});
+
+test("forgot password request, reset_token consumption, confirm, and expired token handling", async ({ page }) => {
+  let resetUsed = false;
+  let signedIn = false;
+  await page.route("**/api/v1/**", async (route) => {
+    const request = route.request();
+    const { pathname } = new URL(request.url());
+    if (pathname === "/api/v1/auth/providers") {
+      await route.fulfill({ json: { google: false } });
+      return;
+    }
+    if (pathname === "/api/v1/auth/me") {
+      if (!signedIn) {
+        await route.fulfill({ status: 401, json: { error: { code: "unauthenticated", message: "Chưa đăng nhập." } } });
+      } else {
+        await route.fulfill({
+          json: {
+            user: { id: "u-35", email: "lananh@vidu.vn", display_name: "Lan Anh", role: "user" },
+            csrf_token: "csrf-35",
+            session_expires_at: "2030-01-01T00:00:00Z",
+            session_created_at: "2026-12-12T08:02:00Z",
+            google_linked: false,
+          },
+        });
+      }
+      return;
+    }
+    if (pathname === "/api/v1/auth/password-reset/request") {
+      await route.fulfill({
+        json: { message: "Nếu email tồn tại và đủ điều kiện, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu." },
+      });
+      return;
+    }
+    if (pathname === "/api/v1/auth/password-reset/confirm") {
+      const body = request.postDataJSON() as { token?: string; password?: string };
+      if (resetUsed || body.token !== "valid-reset-token-123456") {
+        await route.fulfill({
+          status: 400,
+          json: { error: { code: "invalid_or_expired_reset_token", message: "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn." } },
+        });
+      } else {
+        resetUsed = true;
+        await route.fulfill({ json: { message: "Đặt lại mật khẩu thành công. Hãy đăng nhập lại." } });
+      }
+      return;
+    }
+    if (pathname === "/api/v1/auth/login") {
+      const body = request.postDataJSON() as { email?: string; password?: string };
+      if (body.password === "mat-khau-moi-1234") {
+        signedIn = true;
+        await route.fulfill({
+          json: {
+            user: { id: "u-35", email: body.email ?? "lananh@vidu.vn", display_name: "Lan Anh", role: "user" },
+            csrf_token: "csrf-35",
+            session_expires_at: "2030-01-01T00:00:00Z",
+          },
+        });
+      } else {
+        await route.fulfill({ status: 401, json: { error: { code: "invalid_credentials", message: "Email hoặc mật khẩu không đúng." } } });
+      }
+      return;
+    }
+    await route.fulfill({ json: { items: [] } });
+  });
+
+  await page.goto("/");
+  await page.getByRole("link", { name: "Quên mật khẩu" }).click();
+  await page.locator("#em").fill("lananh@vidu.vn");
+  await page.getByRole("button", { name: "Gửi liên kết đặt lại" }).click();
+  await expect(page.locator("#loginErr")).toContainText("Nếu email tồn tại và đủ điều kiện");
+
+  await page.goto("/#/dang-nhap?reset_token=valid-reset-token-123456");
+  await expect(page.getByRole("heading", { name: "Đặt lại mật khẩu" })).toBeVisible();
+  await expect(page).toHaveURL(/#\/dang-nhap$/);
+
+  await page.locator("#pw").fill("mat-khau-moi-1234");
+  await page.locator("#pw2").fill("mat-khau-moi-1234");
+  await page.getByRole("button", { name: "Đặt lại mật khẩu" }).click();
+  await expect(page.getByRole("heading", { name: "Đăng nhập" })).toBeVisible();
+  await expect(page.locator("#loginErr")).toContainText("Đặt lại mật khẩu thành công.");
+
+  // Đăng nhập bằng mật khẩu mới
+  await page.locator("#em").fill("lananh@vidu.vn");
+  await page.locator("#pw").fill("mat-khau-moi-1234");
+  await page.getByRole("button", { name: "Đăng nhập" }).click();
+  await expect(page.getByRole("heading", { name: "Tổng quan", exact: true })).toBeVisible();
+
+  // Đăng xuất và thử token hết hạn/đã dùng trên phiên đã thoát
+  signedIn = false;
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Đăng nhập" })).toBeVisible();
+  await page.goto("/#/dang-nhap?reset_token=expired-token-123456");
+  await expect(page.getByRole("heading", { name: "Đặt lại mật khẩu" })).toBeVisible();
+  await page.locator("#pw").fill("mat-khau-moi-1234");
+  await page.locator("#pw2").fill("mat-khau-moi-1234");
+  await page.getByRole("button", { name: "Đặt lại mật khẩu" }).click();
+  await expect(page.locator("#loginErr")).toContainText("không hợp lệ hoặc đã hết hạn");
 });

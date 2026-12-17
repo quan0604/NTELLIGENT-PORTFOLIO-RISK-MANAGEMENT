@@ -509,6 +509,31 @@
       }
     },
     {
+      "name": "requestPasswordReset · thông báo chung",
+      "operationId": "requestPasswordReset",
+      "status": 200,
+      "response": {"message": "Nếu email tồn tại và đủ điều kiện, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu."}
+    },
+    {
+      "name": "confirmPasswordReset · thành công",
+      "operationId": "confirmPasswordReset",
+      "status": 200,
+      "response": {"message": "Đặt lại mật khẩu thành công. Hãy đăng nhập lại."}
+    },
+    {
+      "name": "confirmPasswordReset · token không hợp lệ",
+      "operationId": "confirmPasswordReset",
+      "status": 400,
+      "response": {
+        "error": {
+          "code": "invalid_or_expired_reset_token",
+          "message": "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.",
+          "details": [],
+          "request_id": "req_fixture"
+        }
+      }
+    },
+    {
       "name": "getAssistantSettings · thông báo mặc định bật",
       "operationId": "getAssistantSettings",
       "status": 200,

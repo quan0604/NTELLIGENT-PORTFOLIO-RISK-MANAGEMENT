@@ -92,3 +92,35 @@ class AuthSessionOut(BaseModel):
 class AuthMeOut(AuthSessionOut):
     session_created_at: Rfc3339
     google_linked: bool
+
+
+class PasswordResetRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def _no_invalid_characters(cls, value: Any) -> Any:
+        return check_text_characters(value)
+
+    @field_validator("email", mode="after")
+    @classmethod
+    def _email(cls, value: str) -> str:
+        return _normalize_email(value)
+
+
+class PasswordResetConfirmRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    token: str = Field(min_length=16, max_length=256)
+    password: str = Field(min_length=10, max_length=128)
+
+    @field_validator("token", "password", mode="before")
+    @classmethod
+    def _no_invalid_characters(cls, value: Any) -> Any:
+        return check_text_characters(value)
+
+
+class PasswordResetMessage(BaseModel):
+    message: str

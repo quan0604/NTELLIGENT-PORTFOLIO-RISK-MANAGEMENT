@@ -5,30 +5,34 @@ Hàm nhận session SQLAlchemy và đồng hồ (now) làm tham số, nên test 
 
 from __future__ import annotations
 
+import logging
 import math
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.config import Settings
+from app.core.config import ConfigurationError, Settings
 from app.core.errors import ApiError, field_detail
 from app.core.security import (
     burn_password_check,
     hash_password,
+    hash_reset_token,
     hash_session_token,
     login_attempt_key,
+    new_reset_token,
     new_session_token,
     password_needs_rehash,
     verify_password,
 )
-from app.db.models import LoginAttempt, User, UserSession
+from app.db.models import LoginAttempt, PasswordResetToken, User, UserSession
 from app.services import audit
+from app.services.mailer import MailError, send_mail
 
 PASSWORD_MIN_LENGTH = 10
 PASSWORD_MAX_LENGTH = 128
@@ -413,6 +417,159 @@ def login(
     return LoginOutcome(user=user, session=issued)
 
 
+PASSWORD_RESET_GENERIC_MESSAGE = "Nếu email tồn tại và đủ điều kiện, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu."
+PASSWORD_RESET_SUCCESS_MESSAGE = "Đặt lại mật khẩu thành công. Hãy đăng nhập lại."
+PASSWORD_RESET_INVALID_MESSAGE = "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn."
+_AUTH_LOGGER = logging.getLogger("app.auth")
+
+
+def send_password_reset_mail(*, settings: Settings, recipient: str, subject: str, body: str) -> None:
+    if not settings.smtp_url.strip():
+        _AUTH_LOGGER.warning("Password reset email skipped: IPRM_SMTP_URL is not configured.")
+        return
+    send_mail(
+        smtp_url=settings.smtp_url,
+        sender=settings.smtp_from,
+        recipient=recipient,
+        subject=subject,
+        body=body,
+        username=settings.smtp_user or None,
+        password=settings.smtp_password.get_secret_value() or None,
+        starttls=settings.smtp_starttls,
+    )
+
+
+def request_password_reset(
+    db: Session,
+    *,
+    settings: Settings,
+    email: str,
+    now: datetime,
+    ip_address: str | None,
+    request_id: str | None,
+) -> None:
+    email_normalized = normalize_email(email)
+    user = _find_user_by_email(db, email_normalized)
+    if user is None:
+        db.rollback()
+        return
+
+    user = db.scalar(select(User).where(User.id == user.id).with_for_update())
+    if user is None or not user.is_active or user.password_hash == "!google":
+        db.rollback()
+        return
+
+    window_start = now - timedelta(minutes=settings.password_reset_expire_minutes)
+    recent_count = db.scalar(
+        select(func.count(PasswordResetToken.id)).where(
+            PasswordResetToken.user_id == user.id,
+            PasswordResetToken.created_at >= window_start,
+        )
+    )
+    if (recent_count or 0) >= settings.password_reset_max_requests:
+        db.rollback()
+        return
+
+    raw_token = new_reset_token()
+    row = PasswordResetToken(
+        id=uuid.uuid4(),
+        user_id=user.id,
+        token_hash=hash_reset_token(raw_token),
+        expires_at=now + timedelta(minutes=settings.password_reset_expire_minutes),
+        used_at=None,
+        created_at=now,
+    )
+    db.add(row)
+    audit.record(
+        db,
+        action="auth.password_reset_requested",
+        now=now,
+        actor_user_id=user.id,
+        entity_type="user",
+        entity_id=str(user.id),
+        ip_address=ip_address,
+        request_id=request_id,
+    )
+    db.commit()
+
+    reset_url = f"{settings.public_base_url.rstrip('/')}/#/dang-nhap?reset_token={raw_token}"
+    body = (
+        f"Bạn đã yêu cầu đặt lại mật khẩu IPRM.\n\n"
+        f"Mở liên kết sau trong {settings.password_reset_expire_minutes} phút (chỉ dùng một lần):\n"
+        f"{reset_url}\n\n"
+        f"Nếu bạn không yêu cầu thao tác này, hãy bỏ qua email."
+    )
+    try:
+        send_password_reset_mail(
+            settings=settings,
+            recipient=user.email,
+            subject="IPRM - Đặt lại mật khẩu",
+            body=body,
+        )
+    except (MailError, ConfigurationError) as exc:
+        _AUTH_LOGGER.error(
+            "Password reset email failed request_id=%s exception_type=%s",
+            request_id,
+            type(exc).__name__,
+        )
+
+
+def confirm_password_reset(
+    db: Session,
+    *,
+    token: str,
+    new_password: str,
+    now: datetime,
+    ip_address: str | None,
+    request_id: str | None,
+) -> None:
+    token_hash = hash_reset_token(token)
+    row = db.scalar(
+        select(PasswordResetToken)
+        .where(PasswordResetToken.token_hash == token_hash)
+        .with_for_update()
+    )
+    if row is None or row.used_at is not None or row.expires_at <= now:
+        db.rollback()
+        raise ApiError(400, "invalid_or_expired_reset_token", PASSWORD_RESET_INVALID_MESSAGE)
+
+    user = db.scalar(select(User).where(User.id == row.user_id).with_for_update())
+    if user is None or not user.is_active or user.password_hash == "!google":
+        db.rollback()
+        raise ApiError(400, "invalid_or_expired_reset_token", PASSWORD_RESET_INVALID_MESSAGE)
+
+    details = password_policy_details(new_password, user.email)
+    if details:
+        db.rollback()
+        raise ApiError(422, "validation_error", "Dữ liệu không hợp lệ.", details=details)
+
+    user.password_hash = hash_password(new_password)
+    user.failed_login_count = 0
+    user.locked_until = None
+    user.updated_at = now
+    db.execute(
+        update(PasswordResetToken)
+        .where(PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None))
+        .values(used_at=now)
+    )
+    db.execute(
+        update(UserSession)
+        .where(UserSession.user_id == user.id, UserSession.revoked_at.is_(None))
+        .values(revoked_at=now)
+    )
+    audit.record(
+        db,
+        action="auth.password_reset_completed",
+        now=now,
+        actor_user_id=user.id,
+        entity_type="user",
+        entity_id=str(user.id),
+        ip_address=ip_address,
+        request_id=request_id,
+    )
+    db.commit()
+
+
 @dataclass(frozen=True)
 class ResolvedSession:
     user: User
@@ -499,3 +656,156 @@ def login_with_google(db: Session, identity, *, settings: Settings, now: datetim
                  entity_type='session', entity_id=str(issued.row.id), ip_address=ip_address, request_id=request_id)
     db.commit()
     return LoginOutcome(user=user, session=issued)
+
+
+PASSWORD_RESET_GENERIC_MESSAGE = "Nếu email tồn tại và đủ điều kiện, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu."
+PASSWORD_RESET_SUCCESS_MESSAGE = "Đặt lại mật khẩu thành công. Hãy đăng nhập lại."
+PASSWORD_RESET_INVALID_MESSAGE = "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn."
+_AUTH_LOGGER = logging.getLogger("app.auth")
+
+
+def send_password_reset_mail(*, settings: Settings, recipient: str, subject: str, body: str) -> None:
+    if not settings.smtp_url.strip():
+        _AUTH_LOGGER.warning("Password reset email skipped: IPRM_SMTP_URL is not configured.")
+        return
+    send_mail(
+        smtp_url=settings.smtp_url,
+        sender=settings.smtp_from,
+        recipient=recipient,
+        subject=subject,
+        body=body,
+        username=settings.smtp_user or None,
+        password=settings.smtp_password.get_secret_value() or None,
+        starttls=settings.smtp_starttls,
+    )
+
+
+def request_password_reset(
+    db: Session,
+    *,
+    settings: Settings,
+    email: str,
+    now: datetime,
+    ip_address: str | None,
+    request_id: str | None,
+) -> None:
+    email_normalized = normalize_email(email)
+    user = _find_user_by_email(db, email_normalized)
+    if user is None:
+        db.rollback()
+        return
+
+    user = db.scalar(select(User).where(User.id == user.id).with_for_update())
+    if user is None or not user.is_active or user.password_hash == "!google":
+        db.rollback()
+        return
+
+    window_start = now - timedelta(minutes=settings.password_reset_expire_minutes)
+    recent_count = db.scalar(
+        select(func.count(PasswordResetToken.id)).where(
+            PasswordResetToken.user_id == user.id,
+            PasswordResetToken.created_at >= window_start,
+        )
+    )
+    if (recent_count or 0) >= settings.password_reset_max_requests:
+        db.rollback()
+        return
+
+    raw_token = new_reset_token()
+    row = PasswordResetToken(
+        id=uuid.uuid4(),
+        user_id=user.id,
+        token_hash=hash_reset_token(raw_token),
+        expires_at=now + timedelta(minutes=settings.password_reset_expire_minutes),
+        used_at=None,
+        created_at=now,
+    )
+    db.add(row)
+    audit.record(
+        db,
+        action="auth.password_reset_requested",
+        now=now,
+        actor_user_id=user.id,
+        entity_type="user",
+        entity_id=str(user.id),
+        ip_address=ip_address,
+        request_id=request_id,
+    )
+    db.commit()
+
+    reset_url = f"{settings.public_base_url.rstrip('/')}/#/dang-nhap?reset_token={raw_token}"
+    body = (
+        f"Bạn đã yêu cầu đặt lại mật khẩu IPRM.\n\n"
+        f"Mở liên kết sau trong {settings.password_reset_expire_minutes} phút (chỉ dùng một lần):\n"
+        f"{reset_url}\n\n"
+        f"Nếu bạn không yêu cầu thao tác này, hãy bỏ qua email."
+    )
+    try:
+        send_password_reset_mail(
+            settings=settings,
+            recipient=user.email,
+            subject="IPRM - Đặt lại mật khẩu",
+            body=body,
+        )
+    except (MailError, ConfigurationError) as exc:
+        _AUTH_LOGGER.error(
+            "Password reset email failed request_id=%s exception_type=%s",
+            request_id,
+            type(exc).__name__,
+        )
+
+
+def confirm_password_reset(
+    db: Session,
+    *,
+    token: str,
+    new_password: str,
+    now: datetime,
+    ip_address: str | None,
+    request_id: str | None,
+) -> None:
+    token_hash = hash_reset_token(token)
+    row = db.scalar(
+        select(PasswordResetToken)
+        .where(PasswordResetToken.token_hash == token_hash)
+        .with_for_update()
+    )
+    if row is None or row.used_at is not None or row.expires_at <= now:
+        db.rollback()
+        raise ApiError(400, "invalid_or_expired_reset_token", PASSWORD_RESET_INVALID_MESSAGE)
+
+    user = db.scalar(select(User).where(User.id == row.user_id).with_for_update())
+    if user is None or not user.is_active or user.password_hash == "!google":
+        db.rollback()
+        raise ApiError(400, "invalid_or_expired_reset_token", PASSWORD_RESET_INVALID_MESSAGE)
+
+    details = password_policy_details(new_password, user.email)
+    if details:
+        db.rollback()
+        raise ApiError(422, "validation_error", "Dữ liệu không hợp lệ.", details=details)
+
+    user.password_hash = hash_password(new_password)
+    user.failed_login_count = 0
+    user.locked_until = None
+    user.updated_at = now
+    db.execute(
+        update(PasswordResetToken)
+        .where(PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None))
+        .values(used_at=now)
+    )
+    db.execute(
+        update(UserSession)
+        .where(UserSession.user_id == user.id, UserSession.revoked_at.is_(None))
+        .values(revoked_at=now)
+    )
+    audit.record(
+        db,
+        action="auth.password_reset_completed",
+        now=now,
+        actor_user_id=user.id,
+        entity_type="user",
+        entity_id=str(user.id),
+        ip_address=ip_address,
+        request_id=request_id,
+    )
+    db.commit()

@@ -406,6 +406,84 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/CsrfFailed'
+  /api/v1/auth/password-reset/request:
+    post:
+      tags:
+      - auth
+      operationId: requestPasswordReset
+      summary: Yêu cầu đặt lại mật khẩu
+      description: 'Trả thông báo chung cho cả email có hoặc không có tài khoản (kể cả tài khoản chỉ dùng Google).
+        Chỉ gửi email chứa token một lần có hạn 15 phút cho tài khoản có mật khẩu và đang hoạt động, trong giới hạn yêu cầu.
+        '
+      x-status: implemented
+      x-task: V3
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequest'
+            example:
+              email: an.nguyen@example.com
+      responses:
+        '200':
+          description: Yêu cầu đã được tiếp nhận (thông báo chung).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordResetMessage'
+              example:
+                message: Nếu email tồn tại và đủ điều kiện, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu.
+        '403':
+          $ref: '#/components/responses/OriginForbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/v1/auth/password-reset/confirm:
+    post:
+      tags:
+      - auth
+      operationId: confirmPasswordReset
+      summary: Xác nhận đặt lại mật khẩu bằng token một lần
+      description: 'Xác minh token một lần chưa hết hạn, cập nhật mật khẩu mới theo chính sách và thu hồi toàn bộ phiên đang hoạt động.
+        '
+      x-status: implemented
+      x-task: V3
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirmRequest'
+            example:
+              token: example-reset-token-value-only
+              password: matkhau-moi-dai-va-an-toan
+      responses:
+        '200':
+          description: Đặt lại mật khẩu thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordResetMessage'
+              example:
+                message: Đặt lại mật khẩu thành công. Hãy đăng nhập lại.
+        '400':
+          description: Token không hợp lệ, đã dùng hoặc đã hết hạn.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: invalid_or_expired_reset_token
+                  message: Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.
+                  details: []
+                  request_id: req_01JCAAAAAR
+        '403':
+          $ref: '#/components/responses/OriginForbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /api/v1/auth/me:
     get:
       tags:
@@ -7330,6 +7408,37 @@ components:
           google_linked:
             type: boolean
             description: Tài khoản đã liên kết danh tính Google hay chưa.
+    PasswordResetRequest:
+      type: object
+      required:
+      - email
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+    PasswordResetConfirmRequest:
+      type: object
+      required:
+      - token
+      - password
+      additionalProperties: false
+      properties:
+        token:
+          type: string
+          minLength: 16
+          maxLength: 256
+        password:
+          type: string
+          minLength: 10
+          maxLength: 128
+    PasswordResetMessage:
+      type: object
+      required:
+      - message
+      properties:
+        message:
+          type: string
     RiskProfileFields:
       type: object
       required:
