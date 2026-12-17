@@ -1794,12 +1794,12 @@ export function WorkspacePage({
 
           <button
             type="button"
-            className="btn sm"
+            className="btn sm ws-alert-btn"
             onClick={() => openAlertDrawerFromChart(null)}
           >
             <Icon name="bell" size={15} />
             Đặt cảnh báo
-            <kbd style={{ marginLeft: 2 }}>Alt A</kbd>
+            <kbd className="ws-alert-kbd" style={{ marginLeft: 2 }}>Alt A</kbd>
           </button>
         </div>
 

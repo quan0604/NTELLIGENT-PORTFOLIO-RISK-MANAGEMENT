@@ -5,7 +5,7 @@ import type { UserScript } from "../../api/scripts";
 import type { InstrumentBar } from "../../api/workspace";
 import { planRender } from "../../v2/workspace/live-model";
 import { AlertsPanel } from "./AlertsPanel";
-import { syncEngineBars } from "./ChartCanvas";
+import { ChartCanvas, syncEngineBars } from "./ChartCanvas";
 import { ContextMenu } from "./ContextMenu";
 import { IndicatorLegend } from "./IndicatorLegend";
 import { IndicatorMenu } from "./IndicatorMenu";
@@ -685,5 +685,29 @@ describe("buildAnalysisNavigationParams", () => {
     expect(buildAnalysisNavigationParams("ETHUSDT", null)).toEqual({ s: "ETHUSDT" });
     expect(buildAnalysisNavigationParams(null, "pf-1")).toEqual({ p: "pf-1" });
     expect(buildAnalysisNavigationParams(null, null)).toBeUndefined();
+  });
+});
+
+describe("ChartCanvas overlay layout", () => {
+  it("renders OHLC legend and indicator legend inside a shared chart-overlay-top flow container", () => {
+    const html = renderToStaticMarkup(
+      <ChartCanvas
+        symbol="BTCUSDT"
+        interval="1m"
+        sourceLabel="Trực tiếp"
+        priceDigits={2}
+        bars={[bar(100, "45000")]}
+        indicators={[{ t: "sma20" }]}
+        onToggleIndicatorHidden={() => {}}
+        onRemoveIndicator={() => {}}
+      />,
+    );
+    expect(html).toContain('class="chart-overlay-top"');
+    const overlayIdx = html.indexOf('class="chart-overlay-top"');
+    const legendIdx = html.indexOf('class="legend"');
+    const indIdx = html.indexOf('class="ind-legend"');
+    expect(overlayIdx).toBeGreaterThan(-1);
+    expect(legendIdx).toBeGreaterThan(overlayIdx);
+    expect(indIdx).toBeGreaterThan(legendIdx);
   });
 });

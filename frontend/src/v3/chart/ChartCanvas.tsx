@@ -267,7 +267,8 @@ export function ChartCanvas({
   return (
     <div className={`chart-wrap${replayPicking ? " picking" : ""}${drawingTool ? " drawing" : ""}`} id="cw">
       <canvas ref={canvasRef} id="cv" tabIndex={0} role="img" aria-label={ariaLabel} />
-      <div className="legend" id="legend">
+      <div className="chart-overlay-top">
+        <div className="legend" id="legend">
         <b>{symbol}</b>
         <span className="mut">
           {interval} · {sourceLabel}{replayActive ? " · Replay" : ""}
@@ -292,18 +293,19 @@ export function ChartCanvas({
           </>
         ) : null}
       </div>
-      {onToggleIndicatorHidden && onRemoveIndicator ? (
-        <IndicatorLegend
-          active={indicators}
-          activeScriptName={activeScriptName}
-          onToggleHidden={onToggleIndicatorHidden}
-          onRemove={onRemoveIndicator}
-          onEditScript={onEditScript}
-          onRemoveScript={onRemoveScript}
-        />
-      ) : (
-        <div className="ind-legend" id="indLegend" />
-      )}
+        {onToggleIndicatorHidden && onRemoveIndicator ? (
+          <IndicatorLegend
+            active={indicators}
+            activeScriptName={activeScriptName}
+            onToggleHidden={onToggleIndicatorHidden}
+            onRemove={onRemoveIndicator}
+            onEditScript={onEditScript}
+            onRemoveScript={onRemoveScript}
+          />
+        ) : (
+          <div className="ind-legend" id="indLegend" />
+        )}
+      </div>
       <div className="rp-hint" id="rpHint" hidden={!replayPicking}>
         <span className="chip warn">Replay</span> Bấm lên biểu đồ để chọn điểm bắt đầu · <kbd>Esc</kbd> để hủy
       </div>
