@@ -1,0 +1,347 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+
+const screens = [
+  ["dang-nhap", "Đăng nhập"], ["tong-quan", "Tổng quan"], ["bieu-do", "Bàn biểu đồ"],
+  ["phan-tich", "Phân tích mã"], ["danh-muc", "Danh mục"], ["giao-dich", "Giao dịch"],
+  ["rui-ro", "Rủi ro"], ["canh-bao", "Cảnh báo"], ["bao-cao", "Báo cáo"], ["ho-so", "Hồ sơ và cài đặt"],
+] as const;
+const widths = [1440, 1180, 900, 640, 375] as const;
+const themes = ["dark", "light"] as const;
+const evidenceRoot = process.env.IPRM_F06_EVIDENCE;
+const instrument = {
+  id: 1, symbol: "XAUUSD", name: "Vàng / Đô la Mỹ", kind: "commodity",
+  source: "simulated", quote_currency: "USD", price_decimals: 2, sort_order: 1,
+  asset_id: 1, is_live: false, last: "3032.50", day_change_pct: "-0.75", flagged: true,
+  spark: [3020, 3025, 3030, 3032.5],
+};
+const portfolio = {
+  id: "pf-1", name: "Danh mục thử", description: null, base_currency: "VND",
+  transaction_count: 1, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-12-12T00:00:00Z",
+};
+
+async function installFixtures(page: Page, signedIn: boolean, theme: typeof themes[number]) {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript((value) => {
+    localStorage.setItem("v3-theme", value);
+    // Keep the fixture independent of a live event stream.
+    class FixtureEventSource {
+      onopen: ((event: Event) => void) | null = null;
+      onerror: ((event: Event) => void) | null = null;
+      addEventListener() {}
+      removeEventListener() {}
+      close() {}
+    }
+    Object.defineProperty(window, "EventSource", { value: FixtureEventSource, configurable: true });
+  }, theme);
+  await page.route("**/api/v1/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    let json: unknown = { items: [], unread_count: 0 };
+    if (path === "/api/v1/auth/me") {
+      if (!signedIn) {
+        await route.fulfill({ status: 401, json: { error: { code: "unauthenticated", message: "Chưa đăng nhập." } } });
+        return;
+      }
+      json = {
+        user: { id: "f06-user", email: "lananh.demo@example.test", display_name: "Lan Anh", role: "user" },
+        csrf_token: "fixture-csrf", session_expires_at: "2030-01-01T00:00:00Z",
+        session_created_at: "2026-12-12T08:00:00Z", google_linked: true,
+      };
+    } else if (path === "/api/v1/auth/providers") json = { google: true };
+    else if (path === "/api/v1/instruments") json = { items: [instrument] };
+    else if (path.endsWith("/drawings")) json = { version: 0, drawings: [] };
+    else if (path === "/api/v1/price-alerts") json = { items: [{
+      id: 1, instrument_id: 1, symbol: "XAUUSD", source: "simulated", direction: "cross_up",
+      status: "active", target_price: "3100.00", created_at: "2026-12-12T08:00:00Z",
+      triggered_at: null, triggered_price: null, email_status: null,
+    }] };
+    else if (path.endsWith("/transactions")) json = {
+      total: 1, limit: 500, offset: 0, items: [{
+        id: "tx-1", sequence: 1, trade_date: "2026-12-12", type: "buy", symbol: "FPT",
+        quantity: "10000", price: "188000", amount: "1880000000", fee: "1000000",
+        tax: "100000", note: "Giao dịch thử", created_at: "2026-12-12T08:00:00Z",
+      }],
+    };
+    else if (path.endsWith("/reports")) json = { items: [{
+      id: "report-1", portfolio_id: "pf-1", period_kind: "year", period_start: "2026-01-01",
+      period_end: "2026-12-12", format: "pdf", status: "done", file_sha256: null,
+      created_at: "2026-12-12T08:00:00Z",
+    }] };
+    else if (path.endsWith("/candles")) {
+      const end = Math.floor(Date.UTC(2026, 11, 12, 12) / 1000);
+      json = {
+        instrument_id: 1, interval: "5m", source: "simulated",
+        bars: Array.from({ length: 80 }, (_, i) => ({
+          open_time: end - (80 - i) * 300, open: String(3000 + i * 0.25),
+          high: String(3002 + i * 0.25), low: String(2999 + i * 0.25),
+          close: String(3001 + i * 0.25), volume: String(100 + i), source: "simulated",
+        })),
+      };
+    } else if (path === "/api/v1/portfolios") json = { items: [portfolio] };
+    else if (path.endsWith("/valuation")) json = {
+      portfolio_id: "pf-1", base_currency: "VND", as_of: "2026-12-12",
+      data_status: "ok", nav: "2400000000", unrealized_pnl: "89500000",
+    };
+    else if (path.endsWith("/holdings")) json = {
+      portfolio_id: "pf-1", currency: "VND", base_currency: "VND", as_of: "2026-12-12",
+      cash: "432000000", realized_pnl: "0",
+      positions: [{ symbol: "FPT", quantity: "10000", average_cost: "188000", cost_basis: "1880000000", realized_pnl: "0" }],
+    };
+    else if (path.endsWith("/performance")) json = {
+      portfolio_id: "pf-1", as_of: "2026-12-12", period: { type: "YTD", start: "2026-01-01", end: "2026-12-12" },
+      data_status: "ok", twr: { value: "18.42", status: "ok" },
+      series: Array.from({ length: 20 }, (_, i) => ({
+        date: `2026-11-${String(i + 1).padStart(2, "0")}`, nav: String(2000000000 + i * 10000000),
+        net_cash_flow: "0", daily_return: "0.4",
+      })),
+    };
+    else if (path.endsWith("/allocation")) json = {
+      portfolio_id: "pf-1", as_of: "2026-12-12", data_status: "ok", nav: "2400000000",
+      items: [{ key: "Công nghệ", label: "Công nghệ", value: "1968000000", weight: { value: "82" } }],
+      cash: { value: "432000000", weight: { value: "18" } },
+    };
+    else if (path.endsWith("/risk")) json = {
+      portfolio_id: "pf-1", as_of: "2026-12-12", data_status: "ok", benchmark_code: "VNINDEX",
+      metrics: { var_95_1d: { value: "0.0186", status: "ok" }, beta_benchmark: { value: "1.12", status: "ok" } },
+    };
+    else if (path === "/api/v1/profile") json = { notify_email: true, notify_in_app: true, assistant_enabled: true };
+    await route.fulfill({ json });
+  });
+}
+
+async function measure(page: Page) {
+  return page.evaluate(() => {
+    const rect = (element: Element) => {
+      const r = element.getBoundingClientRect();
+      return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height), right: Math.round(r.right), bottom: Math.round(r.bottom) };
+    };
+    const region = document.querySelector(".page, .ws, .auth-wrap");
+    const alert = document.querySelector(".ws-bar > button:last-child");
+    const chart = document.querySelector(".chart-wrap");
+    const nav = document.querySelector(".rail");
+    return {
+      document: { scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth },
+      region: region ? { scrollWidth: region.scrollWidth, clientWidth: region.clientWidth, ...rect(region) } : null,
+      alert: alert ? rect(alert) : null,
+      chart: chart ? rect(chart) : null,
+      nav: nav ? rect(nav) : null,
+      buttons: Array.from(document.querySelectorAll(".topbar button, .rail button, .page button, .ws-bar button, .auth-card button"))
+        .filter((button) => button.getClientRects().length && getComputedStyle(button).visibility !== "hidden")
+        .map((button) => ({ name: button.getAttribute("aria-label") || button.textContent?.trim().slice(0, 50) || "", ...rect(button) })),
+    };
+  });
+}
+
+async function saveEvidence(name: string, phase: string, page: Page, measurement: unknown) {
+  if (!evidenceRoot) return;
+  const directory = join(evidenceRoot, name);
+  await mkdir(directory, { recursive: true });
+  await writeFile(join(directory, `${phase}.json`), JSON.stringify(measurement, null, 2));
+  if (name.includes("-375-") || name.includes("-640-")) {
+    await page.screenshot({ path: join(directory, `${phase}.png`) });
+  }
+
+}
+
+for (const [route, title] of screens) {
+  for (const width of widths) {
+    for (const theme of themes) {
+      test(`${route} · ${width}px · ${theme} · tải đầu và đổi kích thước`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 875 });
+        await installFixtures(page, route !== "dang-nhap", theme);
+        await page.goto(`/#/${route}`);
+        if (route === "dang-nhap") await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+        else await expect(page.locator(".topbar h1")).toHaveText(title);
+        if (route === "bieu-do") await expect(page.locator("canvas[aria-label*='XAUUSD']")).toBeVisible();
+        await page.waitForLoadState("networkidle");
+        for (const phase of ["initial", "resize"] as const) {
+          if (phase === "resize") {
+            await page.setViewportSize({ width: width === 1440 ? 375 : 1440, height: 875 });
+            await page.setViewportSize({ width, height: 875 });
+          }
+          const m = await measure(page);
+          await saveEvidence(`${route}-${width}-${theme}`, phase, page, m);
+          expect.soft(m.document.scrollWidth, `${phase} document ${JSON.stringify(m.document)}`).toBeLessThanOrEqual(m.document.clientWidth);
+          expect.soft(m.region, "Có vùng nội dung").not.toBeNull();
+          if (m.region) expect.soft(m.region.scrollWidth, `${phase} vùng nội dung ${JSON.stringify(m.region)}`).toBeLessThanOrEqual(m.region.clientWidth + 1);
+          if (route === "bieu-do") {
+            expect.soft(m.chart?.width ?? 0, "Biểu đồ có chiều rộng").toBeGreaterThan(0);
+            expect.soft(m.chart?.height ?? 0, "Biểu đồ có chiều cao").toBeGreaterThan(0);
+            expect.soft(m.alert, "Có nút đặt cảnh báo").not.toBeNull();
+            if (m.alert) {
+              expect.soft(m.alert.x, "Nút trong màn hình").toBeGreaterThanOrEqual(0);
+              expect.soft(m.alert.right, "Nút trong màn hình").toBeLessThanOrEqual(width + 1);
+              expect.soft(m.alert.bottom, "Nút trong chiều cao").toBeLessThanOrEqual(876);
+            }
+          }
+          if (width === 375 && route !== "dang-nhap") {
+            expect.soft(m.nav?.bottom ?? 0, "Điều hướng ở đáy").toBeGreaterThanOrEqual(874);
+          }
+        }
+      });
+    }
+  }
+}
+
+test("Đặt cảnh báo nhận bàn phím ở 375, 640, 900 và 1180 px", async ({ page }) => {
+  await installFixtures(page, true, "light");
+  for (const width of [375, 640, 900, 1180]) {
+    await page.setViewportSize({ width, height: 875 });
+    await page.goto("/#/bieu-do");
+    const button = page.getByRole("button", { name: /Đặt cảnh báo/ });
+    await expect(button).toBeInViewport({ ratio: 1 });
+    await button.focus();
+    await expect(button).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.getByRole("dialog").getByRole("button", { name: "Đóng" }).click();
+  }
+});
+
+test("Đặt cảnh báo thao tác chạm ở 375, 640, 900 và 1180 px", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true, hasTouch: true, isMobile: true, viewport: { width: 375, height: 875 } });
+  try {
+    const page = await context.newPage();
+    await installFixtures(page, true, "dark");
+    for (const width of [375, 640, 900, 1180]) {
+      await page.setViewportSize({ width, height: 875 });
+      await page.goto("/#/bieu-do");
+      const button = page.getByRole("button", { name: /Đặt cảnh báo/ });
+      await expect(button).toBeInViewport({ ratio: 1 });
+      await button.tap();
+      1
+    await page.getByRole("dialog").getByRole("button", { name: "Đóng" }).click();
+    }
+  } finally { await context.close(); }
+});
+
+test("Giảm chuyển động dừng hoạt ảnh trên trang, focus nhìn thấy được ở 200%", async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 438 });
+  await installFixtures(page, true, "light");
+  await page.goto("/#/ho-so");
+  await expect(page.getByRole("heading", { name: "Tài khoản", exact: true })).toBeVisible();
+  const content = page.locator(".page");
+  await expect(content).toBeVisible();
+  const motion = await content.evaluate((element) => ({
+    name: getComputedStyle(element).animationName,
+    running: element.getAnimations({ subtree: true }).filter((animation) => animation.playState === "running").length,
+  }));
+  expect(motion.name).toBe("none");
+  expect(motion.running).toBe(0);
+  await page.keyboard.press("Tab");
+  const focus = await page.evaluate(() => {
+    const style = getComputedStyle(document.activeElement!);
+    return { style: style.outlineStyle, width: parseFloat(style.outlineWidth) };
+  });
+  expect(focus.style).not.toBe("none");
+  expect(focus.width).toBeGreaterThanOrEqual(2);
+  const size = await measure(page);
+  expect(size.document.scrollWidth).toBeLessThanOrEqual(size.document.clientWidth);
+  expect(size.region!.scrollWidth).toBeLessThanOrEqual(size.region!.clientWidth + 1);
+});
+
+
+test("Bảng rộng cuộn trong thẻ và vẫn truy cập được ở 375 và 640 px", async ({ page }) => {
+  await installFixtures(page, true, "light");
+  for (const route of ["giao-dich", "canh-bao", "bao-cao"]) {
+    for (const width of [375, 640]) {
+      await page.setViewportSize({ width, height: 875 });
+      await page.goto("/#/" + route);
+      const table = page.locator(".page table.tbl").first();
+      await expect(table).toBeVisible();
+      const result = await table.evaluate((element) => {
+        let scroller: Element | null = element;
+        while (scroller && scroller !== document.querySelector(".page")) {
+          const style = getComputedStyle(scroller);
+          if (/(auto|scroll)/.test(style.overflowX) && scroller.scrollWidth > scroller.clientWidth + 1) break;
+          scroller = scroller.parentElement;
+        }
+        const page = document.querySelector(".page")!;
+        if (!scroller || scroller === page) return { local: false, pageWidth: page.scrollWidth, client: page.clientWidth, moved: false };
+        scroller.scrollLeft = scroller.scrollWidth;
+        return { local: true, pageWidth: page.scrollWidth, client: page.clientWidth, moved: scroller.scrollLeft > 0 };
+      });
+      expect(result.pageWidth, route + " " + width + "px: vùng trang").toBeLessThanOrEqual(result.client + 1);
+      if (width === 375) {
+        expect(result.local, route + ": bảng rộng có vùng cuộn riêng").toBe(true);
+        expect(result.moved, route + ": cuộn ngang thao tác được").toBe(true);
+      }
+    }
+  }
+});
+
+test("Chữ thường trên các nền và trạng thái đạt tương phản 4,5:1", async ({ page }) => {
+  await installFixtures(page, true, "dark");
+  for (const theme of themes) {
+    await page.goto("/#/ho-so");
+    await expect(page.locator(".topbar")).toBeVisible();
+    await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    const ratios = await page.evaluate(() => {
+      const parse = (value: string) => {
+        const parts = value.match(/[\d.]+/g)?.map(Number) ?? [];
+        return [parts[0] ?? 0, parts[1] ?? 0, parts[2] ?? 0, parts[3] ?? 1];
+      };
+      const blend = (fg: number[], bg: number[]) => fg.slice(0, 3).map((v, i) => v * fg[3] + bg[i] * (1 - fg[3]));
+      const luminance = (rgb: number[]) => {
+        const [r, g, b] = rgb.map((v) => {
+          const c = v / 255;
+          return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const pairs = [
+        ...["--s1", "--s2", "--s3"].flatMap((bg) => ["--tx", "--tx2", "--mut", "--up", "--dn", "--warn", "--acc"].map((fg) => [fg, bg])),
+        ["--up", "--up-bg"], ["--dn", "--dn-bg"], ["--warn", "--warn-bg"], ["--acc-ink", "--acc"],
+      ];
+      return pairs.map(([fg, bg]) => {
+        const outer = document.createElement("div");
+        const inner = document.createElement("span");
+        outer.style.backgroundColor = "var(--s1)";
+        inner.style.backgroundColor = "var(" + bg + ")";
+        inner.style.color = "var(" + fg + ")";
+        outer.append(inner);
+        document.body.append(outer);
+        const back = blend(parse(getComputedStyle(inner).backgroundColor), parse(getComputedStyle(outer).backgroundColor));
+        const front = blend(parse(getComputedStyle(inner).color), back);
+        outer.remove();
+        const a = luminance(front), b = luminance(back);
+        return { pair: fg + " trên " + bg, ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) };
+      });
+    });
+    if (evidenceRoot) {
+      await mkdir(evidenceRoot, { recursive: true });
+      await writeFile(join(evidenceRoot, "contrast-" + theme + ".json"), JSON.stringify(ratios, null, 2));
+    }
+    for (const { pair, ratio } of ratios) expect.soft(ratio, theme + " · " + pair).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+
+
+
+
+
+test("Nhãn bảng dưới biểu đồ không bị cắt khi dùng bàn phím ở màn hẹp", async ({ page }) => {
+  await installFixtures(page, true, "dark");
+  for (const width of [375, 640]) {
+    await page.setViewportSize({ width, height: 875 });
+    await page.goto("/#/bieu-do");
+    const tabs = page.getByRole("tablist", { name: "Bảng dưới biểu đồ" });
+    await expect(tabs).toBeVisible();
+    for (const name of ["Trình soạn script", "Kiểm thử chiến lược"]) {
+      const tab = tabs.getByRole("tab", { name });
+      await tab.focus();
+      const size = await tab.evaluate((element) => ({
+        scrollHeight: element.scrollHeight, clientHeight: element.clientHeight,
+        scrollWidth: element.scrollWidth, clientWidth: element.clientWidth,
+      }));
+      expect(size.scrollHeight, name + ": nhãn không bị cắt theo chiều cao").toBeLessThanOrEqual(size.clientHeight + 1);
+      expect(size.scrollWidth, name + ": nhãn không bị cắt theo chiều rộng").toBeLessThanOrEqual(size.clientWidth + 1);
+      await tab.press("Enter");
+      await expect(tab).toHaveAttribute("aria-selected", "true");
+      if (name === "Trình soạn script") await expect(page.locator(".code-in")).toBeFocused();
+    }
+  }
+});
