@@ -59,6 +59,29 @@ describe("v3 ChartEngine", () => {
     vi.restoreAllMocks();
   });
 
+  it("does not publish a stale tool when drawing data is synchronized", async () => {
+    vi.stubGlobal("ResizeObserver", class {
+      observe = vi.fn();
+      disconnect = vi.fn();
+    });
+    vi.stubGlobal("getComputedStyle", vi.fn(() => ({ getPropertyValue: () => "#ffffff" })));
+    vi.stubGlobal("window", { devicePixelRatio: 1, matchMedia: () => ({ matches: true }) });
+    const { ChartEngine } = await vi.importActual<typeof import("./ChartEngine")>("./ChartEngine");
+    const { canvas } = makeMockCanvas();
+    const onDrawingStateChange = vi.fn();
+    const engine = new ChartEngine(canvas as unknown as HTMLCanvasElement, {
+      symbol: "XAUUSD", sourceLabel: "Mô phỏng", priceDigits: 2, intervalMs: 60_000,
+      onDrawingStateChange,
+    });
+
+    // A tool selection can be queued in React while a GET/PUT updates drawings.
+    engine.setDrawings([]);
+    expect(onDrawingStateChange.mock.calls[0]?.[0]).not.toHaveProperty("tool");
+    engine.setDrawingTool("horizontal");
+    expect(onDrawingStateChange).toHaveBeenLastCalledWith(expect.objectContaining({ tool: "horizontal" }));
+    engine.destroy();
+  });
+
   it("handles applyBar (same t, newer t, older t), empty/short bars, keyboard pan/zoom, and destroy cleanup", async () => {
     expect(existsSync(enginePath), "implement ChartEngine.ts").toBe(true);
     if (!existsSync(enginePath)) return;

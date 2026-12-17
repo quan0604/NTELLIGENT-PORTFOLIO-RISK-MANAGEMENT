@@ -91,7 +91,7 @@ export interface ChartCanvasProps {
   priceActionConfig?: PriceActionConfig;
   onDrawingsChange?: (drawings: Drawing[]) => void;
   onDrawingStateChange?: (state: {
-    tool: ToolId | null;
+    tool?: ToolId | null;
     selectedId: string | null;
     selectedLocked: boolean;
     allHidden: boolean;

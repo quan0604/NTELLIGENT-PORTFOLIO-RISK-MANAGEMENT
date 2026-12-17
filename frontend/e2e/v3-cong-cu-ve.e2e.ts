@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 const BARS_XAU = Array.from({ length: 65 }, (_, i) => {
   const base = 3000 + Math.sin(i * 0.2) * 20 + i * 0.6;
@@ -358,8 +360,11 @@ test("creates, selects, drags anchor, locks, hides, deletes Fibonacci retracemen
   expect(serverDoc.drawings).toHaveLength(0);
 });
 
-test("BUG 28-F: reloads XAUUSD drawings after XAUUSD -> BTCUSDT -> XAUUSD while initial GET is pending and saves all edits", async ({ page }) => {
+test("BUG 28-F: reloads XAUUSD drawings after XAUUSD -> BTCUSDT -> XAUUSD while initial GET is pending and saves all edits", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+
+  const events: Record<string, unknown>[] = [];
+  const record = (event: Record<string, unknown>) => events.push({ ...event, seq: events.length + 1 });
 
   let getXauCount = 0;
   let releaseXauGet1!: () => void;
@@ -367,7 +372,7 @@ test("BUG 28-F: reloads XAUUSD drawings after XAUUSD -> BTCUSDT -> XAUUSD while 
   const xauGet1Started = new Promise<void>((res) => { markXauGet1 = res; });
   const xauGet1Hold = new Promise<void>((res) => { releaseXauGet1 = res; });
   let serverXau: { version: number; drawings: { id: string; tool: string }[] } = { version: 0, drawings: [] };
-  const putCalls: { instId: number; base_version: number; tools: string[] }[] = [];
+  const putCalls: { instId: number; base_version: number; drawings: { id: string; tool: string }[] }[] = [];
 
   await page.route("**/api/v1/**", async (route) => {
     const req = route.request();
@@ -386,16 +391,19 @@ test("BUG 28-F: reloads XAUUSD drawings after XAUUSD -> BTCUSDT -> XAUUSD while 
       await route.fulfill({ json: { instrument_id: 1, interval: "5m", source: "simulated", bars: BARS_BTC } });
     } else if (pathname === "/api/v1/instruments/5/drawings" && req.method() === "GET") {
       getXauCount += 1;
+      record({ stage: "GET", instrumentId: 5, number: getXauCount });
       if (getXauCount === 1) {
         markXauGet1();
         await xauGet1Hold;
       }
       await route.fulfill({ json: serverXau });
     } else if (pathname === "/api/v1/instruments/1/drawings" && req.method() === "GET") {
+      record({ stage: "GET", instrumentId: 1 });
       await route.fulfill({ json: { version: 0, drawings: [] } });
     } else if (pathname === "/api/v1/instruments/5/drawings" && req.method() === "PUT") {
       const body = req.postDataJSON() as { base_version: number; drawings: { id: string; tool: string }[] };
-      putCalls.push({ instId: 5, base_version: body.base_version, tools: body.drawings.map((d) => d.tool) });
+      record({ stage: "PUT", instrumentId: 5, base_version: body.base_version, drawings: body.drawings.map(({ id, tool }) => ({ id, tool })) });
+      putCalls.push({ instId: 5, base_version: body.base_version, drawings: body.drawings.map(({ id, tool }) => ({ id, tool })) });
       serverXau = { version: body.base_version + 1, drawings: body.drawings };
       await route.fulfill({ json: serverXau });
     } else {
@@ -403,36 +411,45 @@ test("BUG 28-F: reloads XAUUSD drawings after XAUUSD -> BTCUSDT -> XAUUSD while 
     }
   });
 
-  await page.goto("/#/bieu-do?s=XAUUSD&i=5m");
-  await expect(page.locator("#cv")).toBeVisible();
-  await xauGet1Started;
+  try {
+    await page.goto("/#/bieu-do?s=XAUUSD&i=5m");
+    await expect(page.locator("#cv")).toBeVisible();
+    await xauGet1Started;
 
-  // Draw Fibonacci while initial GET XAUUSD #1 is pending
-  await page.locator(".ws-tools [data-group='fib']").click();
-  await page.locator("#flyout.open").getByRole("menuitem", { name: /Fibonacci thoái lui/ }).click();
-  const box = (await page.locator("#cv").boundingBox())!;
-  await page.mouse.click(box.x + box.width * 0.35, box.y + box.height * 0.6);
-  await page.mouse.click(box.x + box.width * 0.65, box.y + box.height * 0.35);
+    // Draw Fibonacci while initial GET XAUUSD #1 is pending.
+    record({ stage: "draw-fib" });
+    await page.locator(".ws-tools [data-group='fib']").click();
+    await page.locator("#flyout.open").getByRole("menuitem", { name: /Fibonacci thoái lui/ }).click();
+    const box = (await page.locator("#cv").boundingBox())!;
+    await page.mouse.click(box.x + box.width * 0.35, box.y + box.height * 0.6);
+    await page.mouse.click(box.x + box.width * 0.65, box.y + box.height * 0.35);
 
-  // Switch XAUUSD -> BTCUSDT -> XAUUSD
-  await page.locator(".wl-row", { hasText: "BTCUSDT" }).first().click();
-  await expect(page.locator("#legend")).toContainText("BTCUSDT");
-  await expect(page.locator("#cv")).toBeVisible();
-  await page.locator(".wl-row", { hasText: "XAUUSD" }).first().click();
-  await expect(page.locator("#legend")).toContainText("XAUUSD");
-  await expect(page.locator("#cv")).toBeVisible();
+    record({ stage: "switch-btc" });
+    await page.locator(".wl-row", { hasText: "BTCUSDT" }).first().click();
+    await expect(page.locator("#legend")).toContainText("BTCUSDT");
+    await expect(page.locator("#cv")).toBeVisible();
+    record({ stage: "switch-xau" });
+    await page.locator(".wl-row", { hasText: "XAUUSD" }).first().click();
+    await expect(page.locator("#legend")).toContainText("XAUUSD");
+    await expect(page.locator("#cv")).toBeVisible();
 
-  // Second GET XAUUSD must have been issued! Release first GET cleanly too.
-  await expect.poll(() => getXauCount, { timeout: 3000 }).toBe(2);
-  releaseXauGet1();
+    await expect.poll(() => getXauCount, { timeout: 3000 }).toBe(2);
+    releaseXauGet1();
+    record({ stage: "release-get1" });
 
-  // Draw horizontal after returning -> PUT must fire with both drawings
-  await page.keyboard.press("Alt+H");
-  await page.locator("#cv").click({ position: { x: Math.round(box.width * 0.5), y: Math.round(box.height * 0.5) } });
-  await expect.poll(() => serverXau.drawings.length, { timeout: 4000 }).toBe(2);
-  const lastPut = putCalls[putCalls.length - 1];
-  expect(lastPut.tools).toEqual(["fib-retracement", "horizontal"]);
-  expect(serverXau.drawings.map((d) => d.tool)).toEqual(["fib-retracement", "horizontal"]);
+    record({ stage: "draw-horizontal" });
+    await page.keyboard.press("Alt+H");
+    await page.locator("#cv").click({ position: { x: Math.round(box.width * 0.5), y: Math.round(box.height * 0.5) } });
+    await expect.poll(() => serverXau.drawings.length, { timeout: 4000 }).toBe(2);
+    const lastPut = putCalls[putCalls.length - 1];
+    expect(lastPut.drawings.map((d) => d.tool)).toEqual(["fib-retracement", "horizontal"]);
+    expect(serverXau.drawings.map((d) => d.tool)).toEqual(["fib-retracement", "horizontal"]);
+    expect(lastPut.drawings.map((d) => d.id)).toEqual(serverXau.drawings.map((d) => d.id));
+  } finally {
+    if (process.env.IPRM_BUG28F_EVIDENCE) {
+      writeFileSync(join(process.env.IPRM_BUG28F_EVIDENCE, `run-${testInfo.repeatEachIndex}.json`), JSON.stringify(events, null, 2));
+    }
+  }
 });
 
 test("BUG 28-G: refresh GET resolving after deleting drawing does not resurrect deleted drawing", async ({ page }) => {

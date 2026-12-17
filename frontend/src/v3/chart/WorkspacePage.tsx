@@ -1587,7 +1587,7 @@ export function WorkspacePage({
           priceActionConfig={priceActionConfig}
           onDrawingsChange={scheduleDrawingsSave}
           onDrawingStateChange={(next) => {
-            setDrawingTool(next.tool);
+            if (next.tool !== undefined) setDrawingTool(next.tool);
             setDrawingUiState({
               selectedLocked: next.selectedLocked,
               allHidden: next.allHidden,

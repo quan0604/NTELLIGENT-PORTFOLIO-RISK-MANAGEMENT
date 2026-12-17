@@ -35,7 +35,7 @@ export interface ChartEngineOptions {
   onDrawingsChange?: (drawings: Drawing[]) => void;
   onRequestTextNote?: (pt: Point, x: number, y: number) => void;
   onDrawingStateChange?: (state: {
-    tool: ToolId | null;
+    tool?: ToolId | null;
     selectedId: string | null;
     selectedLocked: boolean;
     allHidden: boolean;
@@ -114,13 +114,13 @@ export class ChartEngine {
     this.size();
   }
 
-  private emitDrawingState(): void {
+  private emitDrawingState(includeTool = true): void {
     const selectedId = this.drawingInteraction.getSelectedId();
     const selected = selectedId
       ? this.drawingInteraction.getDrawings().find((d) => d.id === selectedId) ?? null
       : null;
     this.opts.onDrawingStateChange?.({
-      tool: this.drawingInteraction.getTool(),
+      ...(includeTool ? { tool: this.drawingInteraction.getTool() } : {}),
       selectedId,
       selectedLocked: Boolean(selected?.locked),
       allHidden: this.drawingInteraction.areAllHidden(),
@@ -281,7 +281,8 @@ export class ChartEngine {
 
   setDrawings(list: readonly Drawing[]): void {
     this.drawingInteraction.setDrawings(list);
-    this.emitDrawingState();
+    // A data refresh must not overwrite a tool selection still waiting for the React effect.
+    this.emitDrawingState(false);
     this.draw();
   }
 
