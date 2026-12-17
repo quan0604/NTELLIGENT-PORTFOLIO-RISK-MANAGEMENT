@@ -40,6 +40,17 @@ import { Icon } from "../design/icons";
 import { syncPills } from "../design/motion";
 import { AlertDrawer } from "../pages/AlertDrawer";
 import type { RouteId, RouteParams } from "../router";
+
+/** Tạo tham số điều hướng từ Bàn biểu đồ sang Phân tích mã, giữ lại mã đang xem và danh mục nếu có. */
+export function buildAnalysisNavigationParams(
+  symbol: string | null | undefined,
+  portfolioId: string | null | undefined,
+): Record<string, string> | undefined {
+  const params: Record<string, string> = {};
+  if (symbol) params.s = symbol;
+  if (portfolioId) params.p = portfolioId;
+  return Object.keys(params).length > 0 ? params : undefined;
+}
 import {
   AlertSyncGate,
   AlertTriggerTracker,
@@ -1769,7 +1780,7 @@ export function WorkspacePage({
             onClick={() => {
               onNavigate(
                 "phan-tich",
-                selectedPortfolioId ? { p: selectedPortfolioId } : undefined,
+                buildAnalysisNavigationParams(activeInstrument?.symbol, selectedPortfolioId),
               );
             }}
           >

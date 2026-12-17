@@ -9,7 +9,12 @@ import { syncEngineBars } from "./ChartCanvas";
 import { ContextMenu } from "./ContextMenu";
 import { IndicatorLegend } from "./IndicatorLegend";
 import { IndicatorMenu } from "./IndicatorMenu";
-import { ScriptMutationTracker, executeScriptDelete, executeScriptSave } from "./WorkspacePage";
+import {
+  ScriptMutationTracker,
+  buildAnalysisNavigationParams,
+  executeScriptDelete,
+  executeScriptSave,
+} from "./WorkspacePage";
 import { ChartEngine } from "./engine/ChartEngine";
 
 function bar(openTime: number, close: string, high = close): InstrumentBar {
@@ -671,5 +676,14 @@ describe("planRender & syncEngineBars history sync", () => {
     expect(staleCleared).toBe(false);
     expect(staleError).toBe(false);
     expect(settledCalled).toBe(false);
+  });
+});
+
+describe("buildAnalysisNavigationParams", () => {
+  it("includes active symbol and portfolio id when present, omitting nullish values", () => {
+    expect(buildAnalysisNavigationParams("ETHUSDT", "pf-1")).toEqual({ s: "ETHUSDT", p: "pf-1" });
+    expect(buildAnalysisNavigationParams("ETHUSDT", null)).toEqual({ s: "ETHUSDT" });
+    expect(buildAnalysisNavigationParams(null, "pf-1")).toEqual({ p: "pf-1" });
+    expect(buildAnalysisNavigationParams(null, null)).toBeUndefined();
   });
 });
