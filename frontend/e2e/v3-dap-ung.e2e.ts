@@ -133,6 +133,84 @@ async function measure(page: Page) {
   });
 }
 
+for (const width of [375, 640, 720, 900, 1180, 1440]) {
+  for (const theme of themes) {
+    test(`Nhãn giá và chỉ báo không che nhau ở ${width}px · ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 875 });
+      await installFixtures(page, true, theme);
+      await page.goto("/#/bieu-do");
+      await expect(page.locator("canvas[aria-label*='XAUUSD']")).toBeVisible();
+      await expect(page.locator(".legend .num")).toHaveCount(5);
+      await expect(page.locator(".ind-legend .ichip")).toHaveCount(3);
+      for (const phase of ["initial", "resize"] as const) {
+        if (phase === "resize") {
+          await page.setViewportSize({ width: width === 1440 ? 375 : 1440, height: 875 });
+          await page.setViewportSize({ width, height: 875 });
+        }
+        await page.waitForLoadState("networkidle");
+        await page.evaluate(() => document.fonts.ready);
+        const measurement = await page.evaluate(() => {
+          const rect = (element: Element) => {
+            const r = element.getBoundingClientRect();
+            return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+          };
+          const labels = Array.from(document.querySelectorAll(".legend .num"), (element) => ({ text: element.textContent?.trim(), rect: rect(element) }));
+          const chips = Array.from(document.querySelectorAll(".ind-legend .ichip"), (element) => ({ text: element.textContent?.trim(), rect: rect(element) }));
+          const overlaps = labels.flatMap((label) => chips.flatMap((chip) => {
+            const width = Math.min(label.rect.right, chip.rect.right) - Math.max(label.rect.x, chip.rect.x);
+            const height = Math.min(label.rect.bottom, chip.rect.bottom) - Math.max(label.rect.y, chip.rect.y);
+            return width > 0 && height > 0 ? [{ label, chip, width, height }] : [];
+          }));
+          const chart = document.querySelector(".chart-wrap")!;
+          return { labels, chips, overlaps, chart: rect(chart), documentWidth: document.documentElement.scrollWidth, viewportWidth: document.documentElement.clientWidth, regionWidth: document.querySelector(".ws")?.scrollWidth, regionClientWidth: document.querySelector(".ws")?.clientWidth };
+        });
+        await saveEvidence(`chart-overlap-${width}-${theme}`, phase, page, measurement);
+        if (evidenceRoot && phase === "initial" && (width === 375 || width === 640)) {
+          await page.screenshot({ path: join(evidenceRoot, `chart-overlap-${width}-${theme}.png`) });
+        }
+        expect.soft(measurement.labels.map((label) => label.text).slice(0, 4), phase).toEqual(["O", "H", "L", "C"].map((key) => expect.stringMatching(new RegExp(`^${key}\\s+.+`))));
+        expect.soft(measurement.labels[4]?.text, phase).toMatch(/%/);
+        expect.soft(measurement.chips.map((chip) => chip.text), phase).toEqual(["SMA 20", "SMA 50", "RSI 14"]);
+        for (const item of [...measurement.labels, ...measurement.chips]) {
+          expect.soft(item.rect.width, `${phase} ${item.text}`).toBeGreaterThan(0);
+          expect.soft(item.rect.x, `${phase} ${item.text}`).toBeGreaterThanOrEqual(measurement.chart.x);
+          expect.soft(item.rect.right, `${phase} ${item.text}`).toBeLessThanOrEqual(measurement.chart.right + 1);
+        }
+        expect.soft(measurement.overlaps, `${phase} ${width}px ${theme}`).toEqual([]);
+        expect.soft(measurement.documentWidth, phase).toBeLessThanOrEqual(measurement.viewportWidth);
+        expect.soft(measurement.regionWidth ?? 0, phase).toBeLessThanOrEqual((measurement.regionClientWidth ?? 0) + 1);
+      }
+    });
+  }
+}
+
+test("Nhãn chỉ báo cập nhật khi ẩn, gỡ và thêm lại trên màn hẹp", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 875 });
+  await installFixtures(page, true, "light");
+  await page.goto("/#/bieu-do");
+  const chips = page.locator(".ind-legend .ichip");
+  await expect(chips).toHaveCount(3);
+  await page.getByRole("button", { name: "Ẩn SMA 20" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Hiện SMA 20" })).toBeVisible();
+  await page.getByRole("button", { name: "Hiện SMA 20" }).press("Enter");
+  await page.getByRole("button", { name: "Gỡ SMA 20" }).press("Enter");
+  await expect(chips).toHaveCount(2);
+  await page.getByRole("button", { name: /Chỉ báo/ }).click();
+  await page.getByRole("menuitem", { name: /^SMA 20\s/ }).click();
+  await page.keyboard.press("Escape");
+  await expect(chips).toHaveCount(3);
+  await expect(page.locator(".legend .num")).toHaveCount(5);
+  const overlaps = await page.evaluate(() => Array.from(document.querySelectorAll(".legend .num")).flatMap((label) => {
+    const a = label.getBoundingClientRect();
+    return Array.from(document.querySelectorAll(".ind-legend .ichip")).filter((chip) => {
+      const b = chip.getBoundingClientRect();
+      return Math.min(a.right, b.right) > Math.max(a.left, b.left) && Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top);
+    }).map((chip) => chip.textContent);
+  }));
+  expect(overlaps).toEqual([]);
+});
+
 async function saveEvidence(name: string, phase: string, page: Page, measurement: unknown) {
   if (!evidenceRoot) return;
   const directory = join(evidenceRoot, name);

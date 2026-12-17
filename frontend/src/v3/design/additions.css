@@ -294,3 +294,33 @@ body:has(.auth-wrap, .app > .main > .view) {
 .dock-h .tabs [role="tab"]:focus-visible {
   outline-offset: -2px;
 }
+
+/* Hai nhóm nhãn dùng chiều cao thực tế khi nội dung xuống dòng. */
+.chart-wrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.chart-wrap > .legend {
+  position: relative;
+  inset: auto;
+  flex: none;
+  margin: 10px 90px 0 12px;
+  z-index: 1;
+}
+
+.chart-wrap > .ind-legend {
+  position: relative;
+  inset: auto;
+  flex: none;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 6px 90px 0 12px;
+  pointer-events: none;
+}
+
+.chart-wrap > .ind-legend .ichip {
+  pointer-events: auto;
+}
