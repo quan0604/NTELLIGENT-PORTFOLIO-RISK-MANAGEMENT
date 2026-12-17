@@ -275,6 +275,61 @@ test("Ctrl+K tìm mã, chạy hành động gắn cờ và trả focus khi đón
   await expect(searchButton).toBeFocused();
 });
 
+test("Ctrl+K đóng bằng phím tắt, Esc ngoài khung, đổi route và đổi tài khoản không rò listener", async ({ page }) => {
+  const accountA = accountFixture({
+    id: "account-a", email: "a@example.test", name: "Alpha A", csrf: "csrf-a", unread: 2,
+    instruments: [instrumentFixture(101, "BTCUSDT", "Bitcoin")],
+    portfolios: [{ id: "portfolio-a", name: "Danh mục Alpha" }],
+  });
+  const accountB = accountFixture({
+    id: "account-b", email: "b@example.test", name: "Beta B", csrf: "csrf-b", unread: 1,
+    instruments: [instrumentFixture(102, "NVDA", "NVIDIA Corporation")],
+    portfolios: [{ id: "portfolio-b", name: "Danh mục Beta" }],
+  });
+  await installAccountFixtures(page, [accountA, accountB]);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Tổng quan", exact: true })).toBeVisible();
+
+  const searchButton = page.getByRole("button", { name: /Tìm mã/ });
+  const palette = page.getByRole("dialog", { name: "Bảng lệnh" });
+  const main = page.locator(".main");
+
+  // 1. Mở rồi đóng bằng Ctrl+K phải trả focus về nút tìm kiếm và đặt inert cho .main khi mở
+  await page.keyboard.press("Control+k");
+  await expect(palette).toBeVisible();
+  await expect(main).toHaveAttribute("inert", "");
+  await page.keyboard.press("Control+k");
+  await expect(palette).toBeHidden();
+  await expect(main).not.toHaveAttribute("inert", "");
+  await expect(searchButton).toBeFocused();
+
+  // 2. Khi focus rời khỏi .palette (vd sang .scrim), Esc vẫn phải đóng bảng lệnh và trả focus
+  await page.keyboard.press("Control+k");
+  await expect(palette).toBeVisible();
+  await page.locator("button.scrim").first().focus();
+  await page.keyboard.press("Escape");
+  await expect(palette).toBeHidden();
+  await expect(searchButton).toBeFocused();
+
+  // 3. Đổi route bên ngoài (hashchange) khi bảng lệnh đang mở phải tự đóng bảng lệnh
+  await page.keyboard.press("Control+k");
+  await expect(palette).toBeVisible();
+  await page.evaluate(() => { window.location.hash = "#/danh-muc"; });
+  await expect(page).toHaveURL(/#\/danh-muc$/);
+  await expect(palette).toBeHidden();
+
+  // 4. Hết phiên / đổi tài khoản không nhân đôi handler Ctrl+K
+  await page.keyboard.press("Control+k");
+  await expect(palette).toBeVisible();
+  await switchAccount(page, accountB);
+  await expect(palette).toBeHidden();
+
+  await page.keyboard.press("Control+k");
+  await expect(palette).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(palette).toBeHidden();
+});
+
 test("đổi user khi các request của B còn chờ thì shell không hiện state của A", async ({ page }) => {
   const accountA = accountFixture({
     id: "account-a", email: "a@example.test", name: "Alpha A", csrf: "csrf-a", unread: 9,

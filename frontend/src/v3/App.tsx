@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ApiError, apiRequest } from "../api/client";
 import { getCurrentSession, getPortfolios } from "../api/resources";
 import type { AuthSession, Portfolio } from "../api/types";
@@ -78,10 +78,19 @@ function V3Workspace() {
     group: null,
   });
   const searchButton = useRef<HTMLButtonElement>(null);
+  const focusReturnFrameRef = useRef<number | null>(null);
+  const paletteOpenRef = useRef(paletteOpen);
+  paletteOpenRef.current = paletteOpen;
+  const openedAtHashRef = useRef<string | null>(null);
   const toastTimers = useRef(new Map<string, number>());
 
   useEffect(() => {
-    const update = () => setRoute(parseRoute(window.location.hash));
+    const update = () => {
+      setRoute(parseRoute(window.location.hash));
+      if (paletteOpenRef.current && window.location.hash !== openedAtHashRef.current) {
+        setPaletteOpen(false);
+      }
+    };
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, []);
@@ -151,6 +160,7 @@ function V3Workspace() {
   useEffect(() => () => {
     for (const timer of toastTimers.current.values()) window.clearTimeout(timer);
     toastTimers.current.clear();
+    if (focusReturnFrameRef.current !== null) cancelAnimationFrame(focusReturnFrameRef.current);
   }, []);
 
   const addToast = useCallback((title: string, body?: string, tone: ToastItem["tone"] = "normal") => {
@@ -263,18 +273,31 @@ function V3Workspace() {
     ? pickBadge({ connection, status: streamStatus, quote: viewedQuote, seriesSource, now: connectionAt, staleMs: 20_000 })
     : "idle";
 
-  const openPalette = useCallback(() => setPaletteOpen(true), []);
+  const openPalette = useCallback(() => {
+    if (focusReturnFrameRef.current !== null) {
+      cancelAnimationFrame(focusReturnFrameRef.current);
+      focusReturnFrameRef.current = null;
+    }
+    openedAtHashRef.current = window.location.hash;
+    setPaletteOpen(true);
+  }, []);
   const closePalette = useCallback(() => {
+    openedAtHashRef.current = null;
     setPaletteOpen(false);
-    requestAnimationFrame(() => searchButton.current?.focus());
+    if (focusReturnFrameRef.current !== null) cancelAnimationFrame(focusReturnFrameRef.current);
+    focusReturnFrameRef.current = requestAnimationFrame(() => {
+      focusReturnFrameRef.current = null;
+      searchButton.current?.focus();
+    });
   }, []);
   const handleAI = useCallback(() => addToast("Trợ lý AI", "Khung trò chuyện chưa khả dụng."), [addToast]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onKeys = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setPaletteOpen((open) => !open);
+        if (paletteOpenRef.current) closePalette();
+        else openPalette();
       } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "j") {
         event.preventDefault();
         handleAI();
@@ -282,7 +305,7 @@ function V3Workspace() {
     };
     window.addEventListener("keydown", onKeys);
     return () => window.removeEventListener("keydown", onKeys);
-  }, [handleAI]);
+  }, [closePalette, handleAI, openPalette]);
 
   const toggleFlag = useCallback(async (instrument: InstrumentRow) => {
     if (!session.csrfToken) return;
@@ -476,7 +499,7 @@ function V3Workspace() {
 
   return <div className="app">
     <Rail route={route.id} role={session.role} theme={theme} onNavigate={(id) => navigate(id)} onThemeToggle={() => setTheme((current) => current === "dark" ? "light" : "dark")} />
-    <div className="main">
+    <div className="main" inert={paletteOpen}>
       <Topbar
         route={route.id}
         crumb={crumb}

@@ -61,4 +61,20 @@ describe("v3 shell", () => {
     expect(toasts).toContain('aria-live="polite"');
     expect(toasts).toContain("Đã lưu");
   });
+
+  it("renders CommandPalette with inert and aria-hidden synchronized to open state", async () => {
+    const { CommandPalette } = await vi.importActual<typeof import("./CommandPalette")>("./CommandPalette");
+    const closedHtml = renderToStaticMarkup(
+      <CommandPalette open={false} instruments={[]} role="user" onClose={vi.fn()} onNavigate={vi.fn()} onToggleFlag={vi.fn()} onAction={vi.fn()} />,
+    );
+    const openHtml = renderToStaticMarkup(
+      <CommandPalette open instruments={[]} role="user" onClose={vi.fn()} onNavigate={vi.fn()} onToggleFlag={vi.fn()} onAction={vi.fn()} />,
+    );
+    expect(closedHtml).toContain('role="dialog"');
+    expect(closedHtml).toContain('aria-modal="true"');
+    expect(closedHtml).toContain('aria-hidden="true"');
+    expect(closedHtml).toContain("inert");
+    expect(openHtml).toContain('aria-hidden="false"');
+    expect(openHtml).not.toContain("inert");
+  });
 });

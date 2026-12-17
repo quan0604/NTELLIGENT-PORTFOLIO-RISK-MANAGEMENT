@@ -34,13 +34,27 @@ export function CommandPalette({
   const items = useMemo(() => paletteItems({ instruments, query, tab, role }), [instruments, query, tab, role]);
 
   useEffect(() => {
-    if (open) {
+    if (!open) {
       setQuery("");
       setTab("all");
       setSelected(0);
-      requestAnimationFrame(() => inputRef.current?.focus());
+      return;
     }
+    const frame = requestAnimationFrame(() => inputRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onWindowKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onWindowKeyDown);
+    return () => window.removeEventListener("keydown", onWindowKeyDown);
+  }, [open, onClose]);
 
   useEffect(() => {
     if (selected >= items.length) setSelected(Math.max(0, items.length - 1));
