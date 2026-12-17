@@ -342,7 +342,7 @@ export function TransactionDrawer({
       ) : null}
 
       {isEquityTrade ? (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+        <div className="form-grid-2">
           <div className="field">
             <label htmlFor="f3">Số lượng</label>
             <input

@@ -1,6 +1,9 @@
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../../api/client";
+import { ReportDrawer } from "./ReportDrawer";
 import {
+  TransactionDrawer,
   buildTransactionPayload,
   formatTransactionError,
   shouldShowSymbolField,
@@ -111,5 +114,30 @@ describe("TransactionDrawer v2 payload & error handling", () => {
     const formatted = formatTransactionError(err);
     expect(formatted).toContain("Thiếu tỷ giá USD/VND ngày 01/09/2026.");
     expect(formatted).toContain("req_14j9g8h2x4yv");
+  });
+
+  it("uses form-grid-2 class for two-column rows in TransactionDrawer and ReportDrawer", () => {
+    const txHtml = renderToStaticMarkup(
+      <TransactionDrawer
+        open={true}
+        portfolioId="pf-1"
+        portfolioCurrency="VND"
+        cash={10000000}
+        csrfToken="csrf"
+        onClose={() => {}}
+        onCreated={() => {}}
+      />,
+    );
+    const reportHtml = renderToStaticMarkup(
+      <ReportDrawer
+        open={true}
+        portfolioId="pf-1"
+        csrfToken="csrf"
+        onClose={() => {}}
+        onCreated={() => {}}
+      />,
+    );
+    expect(txHtml).toContain('class="form-grid-2"');
+    expect(reportHtml).toContain('class="form-grid-2"');
   });
 });

@@ -156,7 +156,7 @@ export function ReportDrawer({
         </select>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+      <div className="form-grid-2">
         <div className="field">
           <label htmlFor="r2">Từ ngày</label>
           <input
