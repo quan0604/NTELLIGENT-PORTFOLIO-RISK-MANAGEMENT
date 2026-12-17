@@ -144,4 +144,42 @@ describe("AnalysisPage SSE live price rendering (48-B)", () => {
     expect(html).toContain("<dt>Nguồn giá</dt><dd>Chưa xác định</dd>");
     expect(html).not.toContain("<dt>Nguồn giá</dt><dd>Mô phỏng</dd>");
   });
+
+  it("uses analysis-hero class and keeps Mở trên Bàn biểu đồ outside tablist", () => {
+    const html = renderToStaticMarkup(
+      <AnalysisPage
+        userId="u1"
+        instrument={{
+          id: 1,
+          symbol: "BTCUSDT",
+          name: "Bitcoin",
+          kind: "crypto",
+          source: "binance_spot",
+          quote_currency: "USDT",
+          price_decimals: 2,
+          sort_order: 1,
+          asset_id: null,
+          is_live: true,
+          last: "45000",
+          day_change_pct: "1.2",
+          flagged: false,
+        }}
+        instrumentsLoading={false}
+        instrumentsError={false}
+        portfolioId={null}
+        csrfToken="csrf"
+        onNavigate={() => {}}
+        onAskAssistant={() => {}}
+        liveQuote={null}
+        streamStatus={null}
+        connection="open"
+      />,
+    );
+    expect(html).toContain("analysis-hero");
+    expect(html).toContain("analysis-tabs-bar");
+    const tablistEnd = html.indexOf('role="tablist"');
+    const chartBtnIdx = html.indexOf("Mở trên Bàn biểu đồ");
+    const tablistClose = html.indexOf("</div>", tablistEnd);
+    expect(chartBtnIdx).toBeGreaterThan(tablistClose);
+  });
 });

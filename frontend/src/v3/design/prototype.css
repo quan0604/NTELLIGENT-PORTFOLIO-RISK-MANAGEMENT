@@ -249,7 +249,11 @@ html.vt .page{animation:none}
 .heat{font-size:12px}
 .news{transition:transform 420ms var(--spring),border-color 220ms}.news:hover{transform:translateY(-2px);border-color:var(--line2)}
 .aisum{display:flex;gap:8px;align-items:flex-start;font-size:13px;padding:10px 12px;border-radius:8px;background:linear-gradient(135deg,rgba(124,92,255,.10),rgba(43,196,164,.10));border:1px solid var(--line)}.aisum svg{color:#9C86FF;flex:none;margin-top:2px}
-@media (max-width:900px){.card[style*="grid-template-columns:minmax(0,1.3fr)"]{grid-template-columns:1fr!important}}
+.analysis-hero{padding:18px 20px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:center}
+.analysis-tabs-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.analysis-tabs-bar .tabs{border-bottom:0;flex:1 1 auto;min-width:0}
+.analysis-tabs-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 0}
+@media (max-width:900px){.analysis-hero{grid-template-columns:1fr;gap:16px;padding:16px}}
 /* Chỉ báo, script, replay */
 .count-badge{font-size:10.5px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--s3);color:var(--tx2);display:inline-grid;place-items:center}
 .btn[aria-pressed=true]{color:var(--acc);background:var(--up-bg)}
