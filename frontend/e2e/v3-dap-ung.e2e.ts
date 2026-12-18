@@ -423,6 +423,107 @@ for (const width of [375, 640, 720]) {
   }
 }
 
+for (const dpr of [1, 2] as const) {
+  test.describe(`Pan liên tục khi đồng bộ kích thước · DPR ${dpr}`, () => {
+    test.use({ deviceScaleFactor: dpr });
+
+    for (const mode of ["mid-drag", "held-only", "after-up"] as const) {
+      test(`Pan ${mode} ở 640px · light · DPR ${dpr}`, async ({ page }) => {
+        await page.addInitScript(() => {
+          const NativeResizeObserver = window.ResizeObserver;
+          let hold = false;
+          const pending: Array<() => void> = [];
+          window.addEventListener("f09-hold-chart-resize", () => { hold = true; });
+          window.addEventListener("f09-release-chart-resize", () => {
+            hold = false;
+            pending.splice(0).forEach((callback) => callback());
+          });
+          window.ResizeObserver = class extends NativeResizeObserver {
+            constructor(callback: ResizeObserverCallback) {
+              super((entries, observer) => {
+                if (hold && entries.some((entry) => entry.target.matches(".chart-wrap"))) {
+                  pending.push(() => callback(entries, observer));
+                  document.documentElement.dataset.f09ChartResizePending = String(pending.length);
+                } else {
+                  callback(entries, observer);
+                }
+              });
+            }
+          };
+        });
+
+        await page.setViewportSize({ width: 1440, height: 875 });
+        await installFixtures(page, true, "light");
+        await page.goto("/#/bieu-do");
+        await expect(page.locator("canvas[aria-label*='XAUUSD']")).toBeVisible();
+        const waitBufferSync = () => page.waitForFunction(() => {
+          const canvas = document.querySelector<HTMLCanvasElement>(".chart-wrap > canvas");
+          const chart = canvas?.parentElement;
+          return canvas && chart && Math.abs(canvas.width - chart.getBoundingClientRect().width * devicePixelRatio) < 1;
+        });
+        await waitBufferSync();
+
+        await page.evaluate(() => window.dispatchEvent(new Event("f09-hold-chart-resize")));
+        await page.setViewportSize({ width: 640, height: 875 });
+        await page.waitForFunction(() => Number(document.documentElement.dataset.f09ChartResizePending ?? 0) > 0);
+
+        const box = await page.locator("#cv").boundingBox();
+        if (!box) throw new Error("Canvas not visible");
+        const startX = box.x + box.width * 0.45;
+        const startY = box.y + box.height * 0.43;
+        const endX = startX + 60;
+
+        const inferOffset = async (pointerX: number) => {
+          await page.mouse.move(pointerX, startY);
+          await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+          return page.evaluate(({ px }) => {
+            const canvas = document.querySelector<HTMLCanvasElement>("#cv")!;
+            const rect = canvas.getBoundingClientRect();
+            const logicalWidth = canvas.width / devicePixelRatio;
+            const mx = ((px - rect.x) * logicalWidth) / rect.width;
+            const openText = document.querySelector(".legend .num")?.textContent?.replace(/^O\s+/, "").replace(/\./g, "").replace(",", ".") ?? "";
+            const openPrice = Number(openText);
+            const idx = (openPrice - 3000) / 0.25;
+            const offset = 80 - idx - (logicalWidth - 74 - mx) / 9 - 0.5;
+            return { openPrice, idx, offset, logicalWidth };
+          }, { px: pointerX });
+        };
+
+        await page.mouse.move(startX, startY);
+        await page.mouse.down();
+        await page.mouse.move(endX, startY, { steps: 5 });
+        const before = await inferOffset(endX);
+
+        if (mode === "mid-drag") {
+          await page.evaluate(() => window.dispatchEvent(new Event("f09-release-chart-resize")));
+          await waitBufferSync();
+        } else if (mode === "after-up") {
+          await page.mouse.up();
+          await page.evaluate(() => window.dispatchEvent(new Event("f09-release-chart-resize")));
+          await waitBufferSync();
+        }
+
+        const nextX = endX + 1;
+        await page.mouse.move(nextX, startY);
+        const after = await inferOffset(nextX);
+        if (mode !== "after-up") await page.mouse.up();
+        if (mode === "held-only") {
+          await page.evaluate(() => window.dispatchEvent(new Event("f09-release-chart-resize")));
+          await waitBufferSync();
+        }
+
+        const evidence = process.env.IPRM_F09_FIX3_EVIDENCE;
+        if (evidence) {
+          await mkdir(evidence, { recursive: true });
+          await writeFile(join(evidence, `pan-${mode}-dpr${dpr}.json`), JSON.stringify({ before, after, delta: after.offset - before.offset }, null, 2));
+        }
+
+        expect(Math.abs(after.offset - before.offset), `Pan ${mode} DPR ${dpr} không nhảy offset`).toBeLessThanOrEqual(1.1);
+      });
+    }
+  });
+}
+
 test("Nhãn chỉ báo cập nhật khi ẩn, gỡ và thêm lại trên màn hẹp", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 875 });
   await installFixtures(page, true, "light");

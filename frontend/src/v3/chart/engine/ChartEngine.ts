@@ -63,7 +63,7 @@ export class ChartEngine {
   private zx: number | null = null;
   private priceT: number | null = null;
   private mouse: { x: number; y: number } | null = null;
-  private drag: { x: number; off: number; lx: number; lt: number } | null = null;
+  private drag: { lx: number; lt: number } | null = null;
   private raf = 0;
   private lastT = 0;
   private w = 0;
@@ -520,6 +520,12 @@ export class ChartEngine {
     const el = this.parent ?? this.cv;
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height) return;
+    if (this.mouse && this.w > 0 && this.h > 0) {
+      this.mouse = {
+        x: (this.mouse.x * r.width) / this.w,
+        y: (this.mouse.y * r.height) / this.h,
+      };
+    }
     const dpr = (typeof window !== "undefined" ? window.devicePixelRatio : 1) || 1;
     this.w = r.width;
     this.h = r.height;
@@ -678,7 +684,7 @@ export class ChartEngine {
       this.emitDrawingState();
     }
     this.vel = 0;
-    this.drag = { x: e.clientX, off: this.off, lx: e.clientX, lt: performance.now() };
+    this.drag = { lx: e.clientX, lt: performance.now() };
     const target = this.parent ?? this.cv;
     target.setPointerCapture?.(e.pointerId);
     target.style.cursor = "grabbing";
@@ -697,11 +703,12 @@ export class ChartEngine {
       const dt = Math.max(1, now - this.drag.lt);
       const r = this.cv.getBoundingClientRect();
       const sx = r.width > 0 && this.w > 0 ? this.w / r.width : 1;
-      const v = ((e.clientX - this.drag.lx) * sx) / this.bw / dt;
+      const dx = (e.clientX - this.drag.lx) * sx;
+      const v = dx / this.bw / dt;
       this.vel = Math.max(-0.08, Math.min(0.08, this.vel * 0.6 + v * 0.4));
       this.drag.lx = e.clientX;
       this.drag.lt = now;
-      this.off = clampOffset(this.drag.off + ((e.clientX - this.drag.x) * sx) / this.bw, this.data.length);
+      this.off = clampOffset(this.off + dx / this.bw, this.data.length);
     }
     this.draw();
   };

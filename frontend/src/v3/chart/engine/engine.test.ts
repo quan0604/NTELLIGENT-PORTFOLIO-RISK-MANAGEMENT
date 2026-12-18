@@ -429,4 +429,65 @@ describe("v3 ChartEngine", () => {
 
     engine.destroy();
   });
+
+  it("keeps pan offset continuous when size() syncs mid-drag", async () => {
+    vi.stubGlobal("ResizeObserver", class {
+      observe = vi.fn();
+      disconnect = vi.fn();
+    });
+    vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    vi.stubGlobal("getComputedStyle", vi.fn(() => ({ getPropertyValue: () => "#ffffff" })));
+    vi.stubGlobal("window", {
+      devicePixelRatio: 1,
+      matchMedia: vi.fn(() => ({ matches: true })),
+    });
+
+    const { ChartEngine } = await vi.importActual<typeof import("./ChartEngine")>("./ChartEngine");
+    const { canvas, parent, listeners } = makeMockCanvas();
+    let displayWidth = 900;
+    let displayHeight = 500;
+    canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: displayWidth, height: displayHeight });
+    parent.getBoundingClientRect = () => ({ left: 0, top: 0, width: displayWidth, height: displayHeight });
+
+    const engine = new ChartEngine(canvas as unknown as HTMLCanvasElement, {
+      symbol: "XAUUSD",
+      sourceLabel: "Mô phỏng",
+      priceDigits: 2,
+      intervalMs: 300_000,
+    });
+
+    const bars = Array.from({ length: 80 }, (_, i) => ({
+      t: (i + 1) * 300_000,
+      o: 3000 + i * 2,
+      h: 3010 + i * 2,
+      l: 2990 + i * 2,
+      c: 3005 + i * 2,
+      v: 100,
+    }));
+    engine.setBars(bars);
+
+    // Shrink CSS display box before ResizeObserver runs size().
+    displayWidth = 640;
+    displayHeight = 554;
+
+    const downListener = Array.from(listeners.get("pointerdown") ?? [])[0];
+    const moveListener = Array.from(listeners.get("pointermove") ?? [])[0];
+    const upListener = Array.from(listeners.get("pointerup") ?? [])[0];
+
+    downListener({ button: 0, target: canvas, clientX: 288, clientY: 220, pointerId: 1 } as unknown as PointerEvent);
+    moveListener({ clientX: 348, clientY: 220 } as unknown as PointerEvent);
+    const offsetBeforeSync = engine.getViewState().offset;
+    const bw = engine.getViewState().barWidth;
+    expect(offsetBeforeSync).toBeCloseTo((60 * (900 / 640)) / bw, 6);
+
+    // Sync logical size while drag is still active.
+    engine.size();
+    moveListener({ clientX: 349, clientY: 220 } as unknown as PointerEvent);
+    const offsetAfterMove = engine.getViewState().offset;
+    upListener({} as unknown as PointerEvent);
+
+    expect(offsetAfterMove).toBeCloseTo(offsetBeforeSync + 1 / bw, 6);
+    engine.destroy();
+  });
 });
