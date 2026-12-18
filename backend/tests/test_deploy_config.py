@@ -16,6 +16,8 @@ from __future__ import annotations
 import re
 import shutil
 import subprocess
+import json
+import os
 from pathlib import Path
 
 import pytest
@@ -750,3 +752,118 @@ def test_v3_compose_selects_v3_without_legacy_override() -> None:
         )
         == "v1"
     )
+
+
+class _StagingLoader(yaml.SafeLoader):
+    pass
+
+
+def _construct_staging_tag(loader: yaml.SafeLoader, node: yaml.Node):
+    if isinstance(node, yaml.SequenceNode):
+        return loader.construct_sequence(node, deep=True)
+    if isinstance(node, yaml.MappingNode):
+        return loader.construct_mapping(node, deep=True)
+    return loader.construct_scalar(node)
+
+
+_StagingLoader.add_constructor("!override", _construct_staging_tag)
+_StagingLoader.add_constructor("!reset", _construct_staging_tag)
+
+
+def test_staging_requires_isolated_images_networks_and_tls() -> None:
+    staging = yaml.load((DEPLOY / "compose.v3.staging.yaml").read_text(encoding="utf-8"), Loader=_StagingLoader)
+    services = staging["services"]
+    assert set(services) == {"postgres", "migrate", "backend", "worker", "maintenance", "feed", "frontend", "edge"}
+    assert services["feed"]["environment"]["IPRM_FEED_MODE"] == "simulated"
+    assert services["backend"]["environment"].get("UVICORN_ACCESS_LOG") == "false"
+    assert "access_log off;" in str(services["edge"]["command"])
+    assert "error_log /dev/null crit;" in str(services["edge"]["command"])
+    assert services["backend"]["environment"]["IPRM_AI_PROVIDER"] == "stub"
+    assert services["edge"]["volumes"][0]["read_only"] is True
+    assert services["edge"]["volumes"][0]["bind"]["create_host_path"] is False
+    assert "40-generate-tls" not in str(services["edge"]["command"])
+    assert set(staging["networks"]) == {"iprm_api", "iprm_data", "iprm_web"}
+    for network in staging["networks"].values():
+        assert "IPRM_STAGING_" in network["ipam"]["config"][0]["subnet"]
+        assert not network.get("external", False)
+
+
+def _staging_test_env(tmp_path: Path) -> dict[str, str]:
+    # Chỉ truyền biến hệ điều hành cần cho Docker CLI và dữ liệu giả, tránh .env website.
+    env = {key: os.environ[key] for key in ("PATH", "SystemRoot", "SYSTEMROOT", "USERPROFILE", "HOME", "DOCKER_CONFIG", "PATHEXT", "TEMP", "TMP") if key in os.environ}
+    env.update({
+        "SECRET_KEY": "f11-test-only-" + "a" * 40,
+        "POSTGRES_PASSWORD": "f11-test-only-password",
+        "IPRM_STAGING_PUBLIC_BASE_URL": "https://staging.example.invalid",
+        "IPRM_STAGING_HTTPS_PORT": "19571",
+        "IPRM_STAGING_TLS_DIR": str(tmp_path),
+        "IPRM_STAGING_API_SUBNET": "10.233.41.0/24",
+        "IPRM_STAGING_DATA_SUBNET": "10.233.42.0/24",
+        "IPRM_STAGING_WEB_SUBNET": "10.233.43.0/24",
+        "IPRM_STAGING_SMTP_URL": "smtp://sandbox.invalid:587",
+        "IPRM_STAGING_SMTP_PASSWORD": "fake-only",
+        "IPRM_FEED_MODE": "live", "IPRM_AI_PROVIDER": "paid", "ANTHROPIC_API_KEY": "fake-only",
+        "TWELVE_DATA_API_KEY": "fake-only", "UVICORN_ACCESS_LOG": "true",
+        "IPRM_GOOGLE_CLIENT_ID": "unrelated-fake", "IPRM_SMTP_URL": "smtp://unrelated.invalid",
+        "VITE_UI_V2": "true",
+    })
+    for index, service in enumerate(("BACKEND", "FRONTEND", "EDGE", "POSTGRES"), start=1):
+        env[f"IPRM_STAGING_{service}_IMAGE"] = f"registry.invalid/iprm/{service.lower()}@sha256:" + str(index) * 64
+    return env
+
+
+def _staging_compose_config(tmp_path: Path, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    docker = shutil.which("docker")
+    if docker is None:
+        pytest.skip("Cần Docker Compose để kiểm cấu hình hợp nhất")
+    empty = tmp_path / "empty.env"
+    empty.write_text("", encoding="utf-8")
+    return subprocess.run(
+        [docker, "compose", "--env-file", str(empty), "-p", "iprm-f11-config-test",
+         "-f", str(DEPLOY / "compose.yaml"), "-f", str(DEPLOY / "compose.v3.yaml"),
+         "-f", str(DEPLOY / "compose.v3.staging.yaml"), "config", "--format", "json"],
+        cwd=DEPLOY, env=env, capture_output=True, text=True, encoding="utf-8", check=False,
+    )
+
+
+def test_staging_compose_effective_configuration(tmp_path: Path) -> None:
+    env = _staging_test_env(tmp_path)
+    result = _staging_compose_config(tmp_path, env)
+    assert result.returncode == 0, result.stderr
+    config = json.loads(result.stdout)
+    services = config["services"]
+    assert set(services) == {"postgres", "migrate", "backend", "worker", "maintenance", "feed", "frontend", "edge"}
+    for name, service in services.items():
+        assert "@sha256:" in service["image"], name
+        assert "build" not in service, name
+        assert service.get("pull_policy") == "never", name
+        assert bool(service.get("ports")) == (name == "edge"), name
+    ports = services["edge"]["ports"]
+    assert len(ports) == 1
+    assert ports[0]["host_ip"] == "127.0.0.1" and ports[0]["target"] == 443
+    assert str(ports[0]["published"]) == env["IPRM_STAGING_HTTPS_PORT"]
+    assert services["feed"]["environment"]["IPRM_FEED_MODE"] == "simulated"
+    for name in ("backend", "worker"):
+        assert services[name]["environment"]["IPRM_AI_PROVIDER"] == "stub"
+        assert not services[name]["environment"].get("ANTHROPIC_API_KEY")
+        assert not services[name]["environment"].get("TWELVE_DATA_API_KEY")
+    assert services["backend"]["environment"]["UVICORN_ACCESS_LOG"] == "false"
+    assert services["backend"]["environment"]["IPRM_PUBLIC_BASE_URL"] == env["IPRM_STAGING_PUBLIC_BASE_URL"]
+    assert services["backend"]["environment"]["ALLOWED_ORIGINS"] == env["IPRM_STAGING_PUBLIC_BASE_URL"]
+    assert services["backend"]["environment"]["FORWARDED_ALLOW_IPS"] == env["IPRM_STAGING_API_SUBNET"]
+    assert services["backend"]["environment"]["IPRM_SMTP_URL"] == env["IPRM_STAGING_SMTP_URL"]
+    assert not services["backend"]["environment"].get("IPRM_GOOGLE_CLIENT_ID")
+    tls = [v for v in services["edge"]["volumes"] if v["target"] == "/etc/nginx/tls"]
+    assert len(tls) == 1 and tls[0]["type"] == "bind" and tls[0]["read_only"]
+    assert tls[0]["bind"]["create_host_path"] is False
+    for name, key in (("iprm_api", "API"), ("iprm_data", "DATA"), ("iprm_web", "WEB")):
+        assert config["networks"][name]["ipam"]["config"][0]["subnet"] == env[f"IPRM_STAGING_{key}_SUBNET"]
+        assert not config["networks"][name].get("external", False)
+
+
+def test_staging_compose_rejects_missing_image(tmp_path: Path) -> None:
+    env = _staging_test_env(tmp_path)
+    del env["IPRM_STAGING_BACKEND_IMAGE"]
+    result = _staging_compose_config(tmp_path, env)
+    assert result.returncode != 0
+    assert "IPRM_STAGING_BACKEND_IMAGE" in result.stderr

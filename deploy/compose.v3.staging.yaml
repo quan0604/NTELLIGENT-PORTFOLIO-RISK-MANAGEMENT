@@ -1,0 +1,101 @@
+# Chỉ chồng lên compose.yaml và compose.v3.yaml với project staging riêng.
+# Cần Docker Compose >= 2.24.4 để dùng !override và !reset.
+x-staging-backend-image: &backend-image "${IPRM_STAGING_BACKEND_IMAGE:?Cần image backend theo digest}"
+x-staging-mail: &staging-mail
+  IPRM_SMTP_URL: ${IPRM_STAGING_SMTP_URL:-}
+  IPRM_SMTP_FROM: ${IPRM_STAGING_SMTP_FROM:-staging@example.invalid}
+  IPRM_SMTP_USER: ${IPRM_STAGING_SMTP_USER:-}
+  IPRM_SMTP_PASSWORD: ${IPRM_STAGING_SMTP_PASSWORD:-}
+  IPRM_SMTP_STARTTLS: "true"
+x-staging-ai: &staging-ai
+  IPRM_AI_PROVIDER: stub
+  ANTHROPIC_API_KEY: ""
+
+services:
+  postgres:
+    image: "${IPRM_STAGING_POSTGRES_IMAGE:?Cần image PostgreSQL theo digest}"
+    pull_policy: never
+  migrate:
+    image: *backend-image
+    build: !reset null
+    pull_policy: never
+  backend:
+    image: *backend-image
+    build: !reset null
+    pull_policy: never
+    environment:
+      <<: [*staging-mail, *staging-ai]
+      IPRM_PUBLIC_BASE_URL: "${IPRM_STAGING_PUBLIC_BASE_URL:?Cần origin HTTPS staging}"
+      ALLOWED_ORIGINS: "${IPRM_STAGING_PUBLIC_BASE_URL:?Cần origin HTTPS staging}"
+      FORWARDED_ALLOW_IPS: "${IPRM_STAGING_API_SUBNET:?Cần subnet API staging}"
+      IPRM_GOOGLE_CLIENT_ID: ${IPRM_STAGING_GOOGLE_CLIENT_ID:-}
+      IPRM_GOOGLE_CLIENT_SECRET: ${IPRM_STAGING_GOOGLE_CLIENT_SECRET:-}
+      UVICORN_ACCESS_LOG: "false"
+      TWELVE_DATA_API_KEY: ""
+  worker:
+    image: *backend-image
+    build: !reset null
+    pull_policy: never
+    environment:
+      <<: [*staging-mail, *staging-ai]
+      TWELVE_DATA_API_KEY: ""
+  maintenance:
+    image: *backend-image
+    build: !reset null
+    pull_policy: never
+  feed:
+    image: *backend-image
+    build: !reset null
+    pull_policy: never
+    environment:
+      <<: *staging-mail
+      IPRM_FEED_MODE: simulated
+  frontend:
+    image: "${IPRM_STAGING_FRONTEND_IMAGE:?Cần image frontend theo digest}"
+    build: !reset null
+    pull_policy: never
+  edge:
+    image: "${IPRM_STAGING_EDGE_IMAGE:?Cần image edge theo digest}"
+    build: !reset null
+    pull_policy: never
+    ports: !override
+      - "127.0.0.1:${IPRM_STAGING_HTTPS_PORT:?Cần cổng loopback staging}:443"
+    volumes: !override
+      - type: bind
+        source: "${IPRM_STAGING_TLS_DIR:?Cần thư mục TLS staging đã được cấp}"
+        target: /etc/nginx/tls
+        read_only: true
+        bind:
+          create_host_path: false
+    environment:
+      EDGE_HTTPS_PORT: "443"
+      EDGE_HSTS_MAX_AGE: ${IPRM_STAGING_HSTS_MAX_AGE:-0}
+    # Bỏ bước tự sinh chứng chỉ của image demo. Nginx dừng nếu thiếu hoặc hỏng TLS.
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        test -s /etc/nginx/tls/cert.pem
+        test -s /etc/nginx/tls/key.pem
+        openssl x509 -checkend 86400 -noout -in /etc/nginx/tls/cert.pem >/dev/null 2>&1
+        /docker-entrypoint.d/20-envsubst-on-templates.sh
+        /docker-entrypoint.d/45-hsts.sh
+        # Không ghi query hay lỗi chứa request vào log của edge staging.
+        # Dừng nếu mẫu Nginx thay đổi cấu trúc server đã kiểm.
+        awk '{print} /server_name _;/ {print "    access_log off;"; print "    error_log /dev/null crit;"; n++} END {if (n != 2) exit 1}' /etc/nginx/conf.d/default.conf > /etc/nginx/conf.d/staging.tmp
+        mv /etc/nginx/conf.d/staging.tmp /etc/nginx/conf.d/default.conf
+        nginx -t
+        exec nginx -g 'daemon off;'
+
+networks:
+  iprm_api:
+    ipam:
+      config: !override
+        - subnet: "${IPRM_STAGING_API_SUBNET:?Cần subnet API staging}"
+  iprm_data:
+    ipam:
+      config: !override
+        - subnet: "${IPRM_STAGING_DATA_SUBNET:?Cần subnet dữ liệu staging}"
+  iprm_web:
+    ipam:
+      config: !override
+        - subnet: "${IPRM_STAGING_WEB_SUBNET:?Cần subnet web staging}"
