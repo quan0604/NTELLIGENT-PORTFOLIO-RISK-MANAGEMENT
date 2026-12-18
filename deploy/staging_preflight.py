@@ -71,29 +71,50 @@ def check(config: object, expected_project: str) -> list[str]:
         errors.append("cấu hình hợp nhất dùng project demo iprm-demo")
 
     volumes = config.get("volumes") or {}
+    if not isinstance(volumes, dict):
+        errors.append("volumes: cấu hình không phải mapping hợp lệ")
+        volumes = {}
     if not EXPECTED_VOLUMES <= set(volumes):
         errors.append("thiếu volume dữ liệu staging kỳ vọng")
     for key, volume in volumes.items():
-        name = volume.get("name") if isinstance(volume, dict) else None
-        if name is not None and expected_project and not str(name).startswith(f"{expected_project}_"):
-            errors.append(f"volume {key}: tên không thuộc project kỳ vọng")
+        if not isinstance(volume, dict):
+            errors.append(f"volume {key}: cấu hình không hợp lệ")
+            continue
+        if volume.get("external") is True:
+            errors.append(f"volume {key}: volume external không được dùng cho staging")
+        name = volume.get("name")
+        if not isinstance(name, str) or not name.startswith(f"{expected_project}_"):
+            errors.append(f"volume {key}: tên thiếu hoặc không thuộc project kỳ vọng")
 
     networks = config.get("networks") or {}
+    if not isinstance(networks, dict):
+        errors.append("networks: cấu hình không phải mapping hợp lệ")
+        networks = {}
     if not EXPECTED_NETWORKS <= set(networks):
         errors.append("thiếu network staging kỳ vọng")
     for key, network in networks.items():
         if not isinstance(network, dict):
             errors.append(f"network {key}: cấu hình không hợp lệ")
             continue
+        if network.get("external") is True:
+            errors.append(f"network {key}: network external không được dùng cho staging")
         name = network.get("name")
-        if name is not None and expected_project and not str(name).startswith(f"{expected_project}_"):
-            errors.append(f"network {key}: tên không thuộc project kỳ vọng")
+        if not isinstance(name, str) or not name.startswith(f"{expected_project}_"):
+            errors.append(f"network {key}: tên thiếu hoặc không thuộc project kỳ vọng")
         if not _subnet(networks, key):
             errors.append(f"network {key}: thiếu subnet")
 
     services = config.get("services") or {}
+    if not isinstance(services, dict):
+        errors.append("services: cấu hình không phải mapping hợp lệ")
+        return errors
     if set(services) != EXPECTED_SERVICES:
         errors.append("tập service khác staging kỳ vọng")
+        return errors
+    non_object = [name for name, service in services.items() if not isinstance(service, dict)]
+    if non_object:
+        for name in non_object:
+            errors.append(f"{name}: cấu hình không hợp lệ")
         return errors
     for name, service in services.items():
         if not isinstance(service, dict):
@@ -108,6 +129,8 @@ def check(config: object, expected_project: str) -> list[str]:
         if bool(service.get("ports")) != (name == "edge"):
             errors.append(f"{name}: chỉ edge được publish cổng")
         env = _env(service)
+        if "environment" in service and not isinstance(service.get("environment"), dict):
+            errors.append(f"{name}: environment không phải mapping hợp lệ")
         if _text(env, "TWELVE_DATA_API_KEY"):
             errors.append(f"{name}: TWELVE_DATA_API_KEY không được có giá trị trên staging")
         if _text(env, "ANTHROPIC_API_KEY"):
@@ -115,7 +138,12 @@ def check(config: object, expected_project: str) -> list[str]:
 
     edge = services["edge"]
     ports = edge.get("ports") or []
-    if len(ports) != 1 or ports[0].get("host_ip") != "127.0.0.1" or ports[0].get("target") != 443:
+    if (
+        len(ports) != 1
+        or not isinstance(ports[0], dict)
+        or ports[0].get("host_ip") != "127.0.0.1"
+        or ports[0].get("target") != 443
+    ):
         errors.append("edge: cổng publish không phải đúng một cổng loopback tới 443")
     tls = [
         volume

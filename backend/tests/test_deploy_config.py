@@ -1093,3 +1093,314 @@ def test_runbook_invokes_preflight_before_mutating_compose_commands() -> None:
     startup = text.split("### 2. Khởi động có kiểm soát", 1)[1].split("### Tín hiệu", 1)[0]
     assert startup.index("staging_preflight") < startup.index("dc up")
     assert text.index("staging_preflight") < text.index("dc up")
+
+
+# ---------------------------------------------------------------------------
+# F11-FIX2: hành vi fail-closed của wrapper dc() bằng bash + stub docker/python3.
+# Wrapper được trích nguyên văn từ runbook; preflight chạy thật; docker là stub
+# ghi log (đường dẫn được bake vào stub vì wrapper dùng `env -i`).
+# ---------------------------------------------------------------------------
+
+def _find_bash() -> str | None:
+    for candidate in (r"C:\Program Files\Git\bin\bash.exe", r"C:\Program Files\Git\usr\bin\bash.exe"):
+        if Path(candidate).is_file():
+            return candidate
+    return shutil.which("bash")
+
+
+_BASH = _find_bash()
+_MUTATING_VERBS = {"up", "pull", "build", "run", "create", "exec", "down", "rm", "stop", "restart", "kill"}
+
+
+def _msys_path(path: Path) -> str:
+    text = path.as_posix()
+    if len(text) >= 3 and text[1] == ":":
+        return "/" + text[0].lower() + text[2:]
+    return text
+
+
+def _dc_wrapper_functions() -> str:
+    text = (REPO / "docs" / "v3" / "trien-khai.md").read_text(encoding="utf-8")
+    start = text.index("staging_preflight() {")
+    end = text.index("\nstaging_preflight\n", start)
+    return text[start:end] + "\n"
+
+
+def _write_dc_stubs(tmp_path: Path, config_text: str, config_exit: int = 0, backup_dir: Path | None = None) -> dict:
+    stubbin = tmp_path / "stubbin"
+    stubbin.mkdir(parents=True, exist_ok=True)
+    config_file = tmp_path / "compose-config.json"
+    config_file.write_text(config_text, encoding="utf-8", newline="\n")
+    log_file = tmp_path / "docker-calls.log"
+    log_file.write_text("", encoding="utf-8")
+    tarball = ""
+    copied = f': > "{_msys_path(tmp_path)}/db.dump.copied"'
+    if backup_dir is not None:
+        tarball = f'tar -cf "{_msys_path(backup_dir)}/reports.tar" --files-from /dev/null 2>/dev/null; '
+        copied = f': > "{_msys_path(backup_dir)}/db.dump"'
+    docker_stub = f"""#!/bin/sh
+verb=none
+for a in "$@"; do
+  case "$a" in
+    up|pull|build|run|create|exec|down|rm|stop|restart|kill|ps|config|logs|inspect|cp|volume)
+      if [ "$verb" = none ]; then verb="$a"; fi ;;
+  esac
+done
+printf 'verb=%s args=%s\\n' "$verb" "$*" >> "{_msys_path(log_file)}"
+case " $* " in
+  *" volume inspect "*) echo "{_PREFLIGHT_PROJECT}" ;;
+  *" inspect "*"com.docker.compose.project"*) echo "{_PREFLIGHT_PROJECT}" ;;
+  *" inspect "*"Mounts"*) echo "{_PREFLIGHT_PROJECT}_iprm_demo_pgdata" ;;
+  *" inspect "*"Config.Image"*) echo "{_BAKED_CONTAINER_IMAGE}" ;;
+  *" ps -q "*) echo "fake-pg-id" ;;
+  *" exec "*"current_database"*) echo "iprm" ;;
+  *" config "*) cat "{_msys_path(config_file)}"; exit {config_exit} ;;
+  *" cp "*) {copied} ;;
+  *" run "*) {tarball}exit 0 ;;
+esac
+exit 0
+"""
+    # _BAKED_CONTAINER_IMAGE được thay ở ca backup; mặc định trả image hợp lệ.
+    docker_stub = docker_stub.replace("{_BAKED_CONTAINER_IMAGE}", "registry.invalid/iprm/postgres@sha256:" + "4" * 64)
+    (stubbin / "docker").write_text(docker_stub, encoding="utf-8", newline="\n")
+    (stubbin / "python3").write_text(
+        f'#!/bin/sh\nexec "{sys.executable.replace(chr(92), "/")}" "$@"\n', encoding="utf-8", newline="\n"
+    )
+    stage_env = tmp_path / "stage.env"
+    stage_env.write_text("", encoding="utf-8")
+    if _BASH is not None:
+        subprocess.run(
+            [_BASH, "-c", f"chmod +x '{_msys_path(stubbin / 'docker')}' '{_msys_path(stubbin / 'python3')}'"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30, check=False,
+        )
+    header = (
+        f'export REPO="{REPO.as_posix()}"\n'
+        f'export PROJECT="{_PREFLIGHT_PROJECT}"\n'
+        f'export STAGE_ENV="{_msys_path(stage_env)}"\n'
+        f'export PATH="{_msys_path(stubbin)}:$PATH"\n'
+    )
+    return {"harness": header + _dc_wrapper_functions(), "log": log_file, "stubbin": stubbin}
+
+
+_BAKED_CONTAINER_IMAGE = "registry.invalid/iprm/postgres@sha256:" + "4" * 64
+
+
+def _run_dc_body(tmp_path: Path, body: str, *, config_text: str, config_exit: int = 0,
+                 project: str = _PREFLIGHT_PROJECT, backup_dir: Path | None = None) -> tuple[subprocess.CompletedProcess[str], list[str]]:
+    paths = _write_dc_stubs(tmp_path, config_text, config_exit=config_exit, backup_dir=backup_dir)
+    if project != _PREFLIGHT_PROJECT:
+        paths["harness"] = paths["harness"].replace(f'export PROJECT="{_PREFLIGHT_PROJECT}"', f'export PROJECT="{project}"')
+    script = tmp_path / "scenario.sh"
+    script.write_text(paths["harness"] + body + "\n", encoding="utf-8", newline="\n")
+    if _BASH is not None:
+        subprocess.run([_BASH, "-c", f"chmod +x '{_msys_path(script)}'"], capture_output=True, timeout=30, check=False)
+    result = subprocess.run(
+        [_BASH, str(script)], capture_output=True, text=True, encoding="utf-8", errors="replace",
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"}, timeout=60, check=False,
+    )
+    calls = [line.split(" ", 1)[0].removeprefix("verb=") for line in paths["log"].read_text(encoding="utf-8").splitlines()]
+    return result, calls
+
+
+def _marker(stdout: str, name: str) -> str:
+    match = re.search(rf"(?<![A-Za-z0-9_]){re.escape(name)}=(\S+)", stdout)
+    if match is None:
+        raise AssertionError(f"Không thấy marker {name} trong stdout: {stdout[:500]}")
+    return match.group(1)
+
+
+_BAD_CONFIG = "not-json{{"
+
+
+@pytest.mark.skipif(_BASH is None, reason="Bị chặn: không có bash để kiểm hành vi wrapper")
+@pytest.mark.parametrize(
+    "command",
+    ["dc up -d postgres", "dc exec -T postgres true", "dc down", "dc pull postgres", "dc build postgres"],
+)
+def test_dc_mutating_blocked_without_errex_when_preflight_fails(tmp_path: Path, command: str) -> None:
+    # Không set -e: wrapper phải tự trả lỗi và không gọi lệnh Compose có tác động.
+    result, calls = _run_dc_body(tmp_path, f"{command}; echo DC_RC=$?", config_text=_BAD_CONFIG)
+    assert _marker(result.stdout, "DC_RC") != "0"
+    assert not (set(calls) & _MUTATING_VERBS), calls
+
+
+@pytest.mark.skipif(_BASH is None, reason="Bị chặn: không có bash để kiểm hành vi wrapper")
+def test_dc_mutating_blocked_with_errex_when_preflight_fails(tmp_path: Path) -> None:
+    result, calls = _run_dc_body(tmp_path, "set -e\ndc up -d postgres\necho SHOULD_NOT_PRINT", config_text=_BAD_CONFIG)
+    assert result.returncode != 0
+    assert "SHOULD_NOT_PRINT" not in result.stdout
+    assert not (set(calls) & _MUTATING_VERBS), calls
+
+
+@pytest.mark.skipif(_BASH is None, reason="Bị chặn: không có bash để kiểm hành vi wrapper")
+@pytest.mark.parametrize(
+    "body",
+    [
+        "if dc up -d postgres; then echo ALLOWED; else echo BLOCKED; fi",
+        "dc up -d postgres && echo ALLOWED || echo BLOCKED",
+        "if staging_preflight; then echo ALLOWED; else echo BLOCKED; fi",
+    ],
+)
+def test_dc_mutating_blocked_in_condition_contexts(tmp_path: Path, body: str) -> None:
+    # Trong điều kiện, errexit bị tắt bên trong hàm: wrapper vẫn phải fail-closed.
+    result, calls = _run_dc_body(tmp_path, body, config_text=_BAD_CONFIG)
+    assert "BLOCKED" in result.stdout
+    assert "ALLOWED" not in result.stdout
+    assert not (set(calls) & _MUTATING_VERBS), calls
+
+
+@pytest.mark.skipif(_BASH is None, reason="Bị chặn: không có bash để kiểm hành vi wrapper")
+def test_dc_mutating_blocked_in_command_substitution(tmp_path: Path) -> None:
+    result, calls = _run_dc_body(tmp_path, "out=$(dc exec -T postgres true); echo DC_RC=$?", config_text=_BAD_CONFIG)
+    assert _marker(result.stdout, "DC_RC") != "0"
+    assert not (set(calls) & _MUTATING_VERBS), calls
+    result2, calls2 = _run_dc_body(
+        tmp_path, "set -e\nout=$(dc exec -T postgres true)\necho SHOULD_NOT_PRINT", config_text=_BAD_CONFIG
+    )
+    assert result2.returncode != 0
+    assert "SHOULD_NOT_PRINT" not in result2.stdout
+    assert not (set(calls2) & _MUTATING_VERBS), calls2
+
+
+@pytest.mark.skipif(_BASH is None, reason="Bị chặn: không có bash để kiểm hành vi wrapper")
+@pytest.mark.parametrize("config_text,config_exit", [("", 0), (_BAD_CONFIG, 0), ("", 3), (_BAD_CONFIG, 3)])
+def test_dc_mutating_blocked_when_compose_config_empty_or_failing(
+    tmp_path: Path, config_text: str, config_exit: int
+) -> None:
+    # Lỗi của từng phần pipeline (docker compose config) đều phải chặn lệnh có tác động.
+    result, calls = _run_dc_body(
+        tmp_path, "dc up -d postgres; echo DC_RC=$?", config_text=config_text, config_exit=config_exit
+    )
+    assert _marker(result.stdout, "DC_RC") != "0"
+    assert not (set(calls) & _MUTATING_VERBS), calls
+
+
+@pytest.mark.skipif(_BASH is None, reason="Bị chặn: không có bash để kiểm hành vi wrapper")
+def test_dc_mutating_allowed_and_readonly_passthrough_when_preflight_passes(tmp_path: Path) -> None:
+    valid = json.dumps(_valid_staging_config())
+    result, calls = _run_dc_body(tmp_path, "dc up -d postgres; echo DC_RC=$?", config_text=valid)
+    assert _marker(result.stdout, "DC_RC") == "0"
+    assert "up" in calls
+    result, calls = _run_dc_body(tmp_path, "dc exec -T postgres true; echo DC_RC=$?", config_text=valid)
+    assert _marker(result.stdout, "DC_RC") == "0"
+    assert "exec" in calls
+    # Thông báo preflight nằm ở stderr: stdout của dc exec khi gán bằng $() phải sạch.
+    result, calls = _run_dc_body(
+        tmp_path,
+        "out=$(dc exec -T postgres psql -U iprm -d iprm -Atc 'select current_database()'); echo \"OUT=[$out]\"",
+        config_text=valid,
+    )
+    assert "OUT=[iprm]" in result.stdout, result.stdout[-500:]
+    # Lệnh chỉ đọc vẫn hoạt động theo thiết kế kể cả khi preflight sẽ thất bại.
+    result, calls = _run_dc_body(tmp_path, "dc ps; echo DC_RC=$?", config_text=_BAD_CONFIG)
+    assert _marker(result.stdout, "DC_RC") == "0"
+    assert "ps" in calls
+    assert not (set(calls) & _MUTATING_VERBS), calls
+    result, calls = _run_dc_body(tmp_path, "dc config --quiet; echo DC_RC=$?", config_text=valid)
+    assert _marker(result.stdout, "DC_RC") == "0"
+
+
+@pytest.mark.skipif(_BASH is None, reason="Bị chặn: không có bash để kiểm hành vi wrapper")
+@pytest.mark.parametrize("project", ["iprm-demo", ""])
+def test_dc_blocked_before_compose_config_for_demo_or_empty_project(tmp_path: Path, project: str) -> None:
+    result, calls = _run_dc_body(
+        tmp_path, "dc up -d postgres; echo DC_RC=$?", config_text=json.dumps(_valid_staging_config()), project=project
+    )
+    assert _marker(result.stdout, "DC_RC") != "0"
+    assert not (set(calls) & _MUTATING_VERBS), calls
+    assert "config" not in calls, calls
+
+
+@pytest.mark.skipif(_BASH is None, reason="Bị chặn: không có bash để kiểm hành vi wrapper")
+def test_backup_block_never_reaches_docker_cp_or_run_when_preflight_fails(tmp_path: Path) -> None:
+    # Khối backup trong runbook chạy với stub: preflight hỏng hoặc image sai digest
+    # phải dừng trước docker cp / docker run; cấu hình đúng thì tới được hai lệnh này.
+    text = (REPO / "docs" / "v3" / "trien-khai.md").read_text(encoding="utf-8")
+    blocks = re.findall(r"~~~bash\n(.*?)~~~", text, re.S)
+    backup_block = next(block for block in blocks if "BACKUP_ID" in block and "docker cp" in block)
+    # Kiểm tra tĩnh phụ: điều kiện đích/image phải đứng trước cp/run trong khối.
+    assert backup_block.index("staging_preflight") < backup_block.index("docker cp")
+    assert backup_block.index("POSTGRES_IMAGE") < backup_block.index("docker run")
+    assert 'test "$(dc exec' not in backup_block
+
+    def run_backup(config_text: str, postgres_image: str) -> tuple[subprocess.CompletedProcess[str], list[str]]:
+        backup_dir = tmp_path / "backups"
+        backup_dir.mkdir(exist_ok=True)
+        paths = _write_dc_stubs(tmp_path, config_text, backup_dir=backup_dir)
+        header = paths["harness"] + (
+            f'export BACKUP_ID="fix2test"\n'
+            f'export BACKUP_DIR="{_msys_path(backup_dir)}"\n'
+            f'export REPORTS_VOLUME="{_PREFLIGHT_PROJECT}_iprm_reports"\n'
+            f'export POSTGRES_IMAGE="{postgres_image}"\n'
+        )
+        script = tmp_path / "backup-scenario.sh"
+        script.write_text(header + backup_block + "\n", encoding="utf-8", newline="\n")
+        if _BASH is not None:
+            subprocess.run([_BASH, "-c", f"chmod +x '{_msys_path(script)}'"], capture_output=True, timeout=30, check=False)
+        result = subprocess.run(
+            [_BASH, str(script)], capture_output=True, text=True, encoding="utf-8", errors="replace",
+            env={**os.environ, "PYTHONIOENCODING": "utf-8"}, timeout=60, check=False,
+        )
+        calls = [line.split(" ", 1)[0].removeprefix("verb=") for line in paths["log"].read_text(encoding="utf-8").splitlines()]
+        return result, calls
+
+    good_image = "registry.invalid/iprm/postgres@sha256:" + "4" * 64
+    result, calls = run_backup(_BAD_CONFIG, good_image)
+    assert result.returncode != 0
+    assert "cp" not in calls and "run" not in calls, calls
+    result, calls = run_backup(json.dumps(_valid_staging_config()), "postgres:17")
+    assert result.returncode != 0
+    assert "cp" not in calls and "run" not in calls, calls
+    result, calls = run_backup(json.dumps(_valid_staging_config()), good_image)
+    assert result.returncode == 0, result.stdout[-1000:] + result.stderr[-1000:]
+    assert "cp" in calls and "run" in calls, calls
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "external_network",
+        "external_volume",
+        "missing_network_name",
+        "missing_volume_name",
+        "environment_list",
+        "environment_string",
+        "service_string",
+        "services_list",
+        "edge_port_string",
+        "volume_not_object",
+        "network_not_object",
+    ],
+)
+def test_preflight_rejects_malformed_shapes_fail_closed(mutation: str) -> None:
+    # Giới hạn QA: external, thiếu name, sai kiểu environment/service/volume/network
+    # phải bị từ chối bằng thông báo FAILED sạch, không traceback, không lộ secret.
+    config = _valid_staging_config()
+    if mutation == "external_network":
+        config["networks"]["iprm_data"]["external"] = True
+    elif mutation == "external_volume":
+        config["volumes"]["iprm_reports"]["external"] = True
+    elif mutation == "missing_network_name":
+        del config["networks"]["iprm_data"]["name"]
+    elif mutation == "missing_volume_name":
+        del config["volumes"]["iprm_reports"]["name"]
+    elif mutation == "environment_list":
+        config["services"]["migrate"]["environment"] = [f"TWELVE_DATA_API_KEY={_FAKE_TWELVE}"]
+    elif mutation == "environment_string":
+        config["services"]["migrate"]["environment"] = "không-phải-mapping"
+    elif mutation == "service_string":
+        config["services"]["migrate"] = "không-phải-object"
+    elif mutation == "services_list":
+        config["services"] = list(config["services"])
+    elif mutation == "edge_port_string":
+        config["services"]["edge"]["ports"] = ["19571:443"]
+    elif mutation == "volume_not_object":
+        config["volumes"]["iprm_reports"] = "không-phải-object"
+    elif mutation == "network_not_object":
+        config["networks"]["iprm_data"] = "không-phải-object"
+    result = _run_preflight(config)
+    assert result.returncode != 0, mutation
+    assert "FAILED" in result.stderr, mutation
+    assert "Traceback" not in result.stdout + result.stderr, mutation
+    assert _FAKE_SECRET not in result.stdout + result.stderr, mutation
+    assert _FAKE_TWELVE not in result.stdout + result.stderr, mutation

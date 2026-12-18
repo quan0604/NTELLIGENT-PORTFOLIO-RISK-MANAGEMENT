@@ -106,17 +106,26 @@ df -h
 
 ~~~bash
 staging_preflight() {
-  test -n "${PROJECT:-}"
-  test "$PROJECT" != "iprm-demo"
+  if [ -z "${PROJECT:-}" ] || [ "${PROJECT:-}" = "iprm-demo" ]; then
+    printf '%s\n' "staging preflight FAILED: PROJECT trống hoặc trùng iprm-demo" >&2
+    return 1
+  fi
   env -i PATH="$PATH" HOME="$HOME" docker compose --env-file "$STAGE_ENV" -p "$PROJECT" \
     -f "$REPO/deploy/compose.yaml" -f "$REPO/deploy/compose.v3.yaml" \
     -f "$REPO/deploy/compose.v3.staging.yaml" config --format json \
-    | python3 "$REPO/deploy/staging_preflight.py" --project "$PROJECT"
+    | python3 "$REPO/deploy/staging_preflight.py" --project "$PROJECT" >&2
+  local pipeline_statuses=("${PIPESTATUS[@]}")
+  if [ "${pipeline_statuses[0]:-1}" -ne 0 ] || [ "${pipeline_statuses[1]:-1}" -ne 0 ]; then
+    printf '%s\n' "staging preflight FAILED: docker compose config hoặc preflight lỗi" >&2
+    return 1
+  fi
 }
 dc() {
   case "${1:-}" in
     up|pull|build|run|create|exec|down|rm|stop|restart|kill)
-      staging_preflight
+      if ! staging_preflight; then
+        return 1
+      fi
       ;;
   esac
   env -i PATH="$PATH" HOME="$HOME" docker compose --env-file "$STAGE_ENV" -p "$PROJECT" \
@@ -140,7 +149,7 @@ test "$cert_pub" = "$key_pub"
 unset cert_pub key_pub
 ~~~
 
-Kiểm cấu hình hiệu lực trong bộ nhớ bằng preflight bắt buộc ở trên. Không lưu hoặc in toàn bộ `config` đã nội suy hay giá trị secret; `deploy/staging_preflight.py` chỉ báo tên service/biến vi phạm. Preflight từ chối image không đúng dạng `repository@sha256:<64 hex thường>`, origin không phải HTTPS origin hợp lệ, Google client ID/secret chỉ cấp một trong hai, project/volume/network không thuộc `PROJECT` kỳ vọng, còn `build`, sai `pull_policy`/cổng, AI không phải stub, feed không phải simulated, hoặc bất kỳ service nào mang giá trị `TWELVE_DATA_API_KEY`/`ANTHROPIC_API_KEY`. Wrapper `dc()` tự gọi preflight trước `up|pull|build|run|create|exec|down|rm|stop|restart|kill`, nên không có đường `up`/migration nào bỏ qua bước này; gọi tường minh dưới đây để thấy cổng chặn trước khi chạm tài nguyên đầu tiên.
+Kiểm cấu hình hiệu lực trong bộ nhớ bằng preflight bắt buộc ở trên. Không lưu hoặc in toàn bộ `config` đã nội suy hay giá trị secret; `deploy/staging_preflight.py` chỉ báo tên service/biến vi phạm. Preflight từ chối image không đúng dạng `repository@sha256:<64 hex thường>`, origin không phải HTTPS origin hợp lệ, Google client ID/secret chỉ cấp một trong hai, project/volume/network không thuộc `PROJECT` kỳ vọng, còn `build`, sai `pull_policy`/cổng, AI không phải stub, feed không phải simulated, hoặc bất kỳ service nào mang giá trị `TWELVE_DATA_API_KEY`/`ANTHROPIC_API_KEY`. Wrapper `dc()` tự gọi preflight trước `up|pull|build|run|create|exec|down|rm|stop|restart|kill` và tự trả mã lỗi (không gọi lệnh Compose) khi preflight thất bại, bất kể shell có `set -e` hay lệnh nằm trong `if`/`&&`/phép gán thay thế lệnh; `staging_preflight` kiểm cả mã thoát của `docker compose config` lẫn của preflight trong pipeline nên không dựa riêng vào errexit, và đưa thông báo preflight ra stderr để stdout của `dc exec` vẫn sạch khi được gán bằng `$()`.  Các lệnh chỉ đọc (`ps`, `config`) vẫn đi qua trực tiếp theo thiết kế. Gọi tường minh dưới đây để thấy cổng chặn trước khi chạm tài nguyên đầu tiên.
 
 ~~~bash
 set -o pipefail
@@ -197,20 +206,24 @@ Khi có cảnh báo, kiểm đích và thời điểm, kiểm tra trạng thái 
 
 Tạo `pg_dump -Fc` và tar volume báo cáo với cùng backup ID, kiểm `pg_restore --list`, `tar -tf` và SHA256. `INCOMPLETE` khi thiếu archive, `INVALID` khi archive/checksum lỗi, `COMPLETE` khi đủ cặp cùng khoảng dừng ghi và checksum đúng. Chỉ đánh dấu `RESTORE_VERIFIED` sau phục hồi vào DB/volume mới và đối chiếu số dòng, quan hệ, tổng tài chính, hash và khả năng mở báo cáo. Nếu một archive lỗi, tạo lại cả cặp trong cùng khoảng dừng ghi. Bộ backup đơn lẻ chỉ dùng chẩn đoán.
 
-Ví dụ lệnh cho host Linux đã duyệt dưới đây yêu cầu đã hoàn tất bước kiểm đích và dừng ghi theo F02/F10. `BACKUP_DIR` là thư mục riêng, trống, có quyền hạn chế, nằm ngoài Git. `BACKUP_ID` là mã duy nhất do người vận hành cấp. `REPORTS_VOLUME` và `POSTGRES_IMAGE` phải khớp volume của project và image theo digest đã kiểm. Giữ dừng ghi trong suốt quá trình tạo cả hai archive.
+Ví dụ lệnh cho host Linux đã duyệt dưới đây yêu cầu đã hoàn tất bước kiểm đích và dừng ghi theo F02/F10. `BACKUP_DIR` là thư mục riêng, trống, có quyền hạn chế, nằm ngoài Git. `BACKUP_ID` là mã duy nhất do người vận hành cấp. `REPORTS_VOLUME` và `POSTGRES_IMAGE` phải khớp volume của project và image theo digest đã kiểm. Giữ dừng ghi trong suốt quá trình tạo cả hai archive. Khối này dùng các hàm `dc`/`staging_preflight` đã định nghĩa ở mục 1 trong cùng shell (chưa định nghĩa thì khối dừng ngay); nó gọi `staging_preflight` đầu tiên, rồi xác minh nhãn project của volume báo cáo, nhãn project và mount của container PostgreSQL, image của container phải khớp `POSTGRES_IMAGE` theo digest, trước khi `pg_dump` và trước hai đường thô `docker cp`/`docker run` (tar). Tên database lấy bằng phép gán thông thường rồi mới `test`, không đặt `dc exec` trong thay thế lệnh của điều kiện `test`.
 
 ~~~bash
 (
 set -euo pipefail
+staging_preflight
 umask 077
 case "$BACKUP_ID" in ''|*[!a-zA-Z0-9_-]*) exit 1;; esac
 test "$REPORTS_VOLUME" = "${PROJECT}_iprm_reports"
+if ! [[ "$POSTGRES_IMAGE" =~ @sha256:[0-9a-f]{64}$ ]]; then exit 1; fi
 test "$(docker volume inspect --format '{{index .Labels "com.docker.compose.project"}}' "$REPORTS_VOLUME")" = "$PROJECT"
 pg_id=$(dc ps -q postgres)
 test -n "$pg_id"
 test "$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' "$pg_id")" = "$PROJECT"
 test "$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}' "$pg_id")" = "${PROJECT}_iprm_demo_pgdata"
-test "$(dc exec -T postgres psql -U iprm -d iprm -Atc 'select current_database()')" = iprm
+test "$(docker inspect --format '{{.Config.Image}}' "$pg_id")" = "$POSTGRES_IMAGE"
+db_name=$(dc exec -T postgres psql -U iprm -d iprm -Atc 'select current_database()')
+test "$db_name" = iprm
 test -d "$BACKUP_DIR"
 test ! -e "$BACKUP_DIR/db.dump"
 test ! -e "$BACKUP_DIR/reports.tar"
