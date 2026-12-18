@@ -19,6 +19,16 @@ services:
     image: *backend-image
     build: !reset null
     pull_policy: never
+    environment:
+      # Kế thừa *backend-env (TWELVE_DATA_API_KEY từ biến/env-file); migration không cần khóa giá thật.
+      TWELVE_DATA_API_KEY: ""
+  maintenance:
+    image: *backend-image
+    build: !reset null
+    pull_policy: never
+    environment:
+      # Như migrate: dọn phiên không cần khóa giá thật. Không kế thừa khóa từ cấu hình gốc.
+      TWELVE_DATA_API_KEY: ""
   backend:
     image: *backend-image
     build: !reset null
@@ -39,10 +49,6 @@ services:
     environment:
       <<: [*staging-mail, *staging-ai]
       TWELVE_DATA_API_KEY: ""
-  maintenance:
-    image: *backend-image
-    build: !reset null
-    pull_policy: never
   feed:
     image: *backend-image
     build: !reset null
@@ -50,6 +56,8 @@ services:
     environment:
       <<: *staging-mail
       IPRM_FEED_MODE: simulated
+      # Feed mô phỏng không cần khóa giá thật; ghi tường minh để không kế thừa về sau.
+      TWELVE_DATA_API_KEY: ""
   frontend:
     image: "${IPRM_STAGING_FRONTEND_IMAGE:?Cần image frontend theo digest}"
     build: !reset null

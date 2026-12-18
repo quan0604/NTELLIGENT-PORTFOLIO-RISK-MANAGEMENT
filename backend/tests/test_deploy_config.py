@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import json
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -812,12 +813,14 @@ def _staging_test_env(tmp_path: Path) -> dict[str, str]:
     return env
 
 
-def _staging_compose_config(tmp_path: Path, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+def _staging_compose_config(
+    tmp_path: Path, env: dict[str, str], env_file_text: str = ""
+) -> subprocess.CompletedProcess[str]:
     docker = shutil.which("docker")
     if docker is None:
         pytest.skip("Cần Docker Compose để kiểm cấu hình hợp nhất")
     empty = tmp_path / "empty.env"
-    empty.write_text("", encoding="utf-8")
+    empty.write_text(env_file_text, encoding="utf-8")
     return subprocess.run(
         [docker, "compose", "--env-file", str(empty), "-p", "iprm-f11-config-test",
          "-f", str(DEPLOY / "compose.yaml"), "-f", str(DEPLOY / "compose.v3.yaml"),
@@ -867,3 +870,226 @@ def test_staging_compose_rejects_missing_image(tmp_path: Path) -> None:
     result = _staging_compose_config(tmp_path, env)
     assert result.returncode != 0
     assert "IPRM_STAGING_BACKEND_IMAGE" in result.stderr
+
+
+def test_staging_merged_config_clears_provider_keys_for_every_service(tmp_path: Path) -> None:
+    # F11-FIX1: migrate/maintenance kế thừa *backend-env từ compose.yaml, nên khóa đặt qua
+    # biến OS lẫn env-file cố tình đều không được lọt vào cấu hình hợp nhất của bất kỳ service nào.
+    env = _staging_test_env(tmp_path)
+    env["TWELVE_DATA_API_KEY"] = "fake-twelve-from-os-env"
+    result = _staging_compose_config(
+        tmp_path,
+        env,
+        env_file_text="TWELVE_DATA_API_KEY=fake-twelve-from-env-file\nANTHROPIC_API_KEY=fake-anthropic-from-env-file\n",
+    )
+    assert result.returncode == 0, result.stderr
+    config = json.loads(result.stdout)
+    for name, service in config["services"].items():
+        service_env = service.get("environment") or {}
+        assert not service_env.get("TWELVE_DATA_API_KEY"), name
+        assert not service_env.get("ANTHROPIC_API_KEY"), name
+    # Stdout thô của `compose config` vẫn chứa anchor x-* đã nội suy; runbook cấm in
+    # toàn bộ config này và chỉ pipe vào preflight, nên không khẳng định trên stdout thô.
+
+
+_PREFLIGHT_PROJECT = "iprm-staging-test"
+_PREFLIGHT_ORIGIN = "https://staging.example.invalid"
+_FAKE_SECRET = "FAKE-SECRET-DO-NOT-PRINT-0123456789"
+_FAKE_TWELVE = "FAKE-TWELVE-DO-NOT-PRINT-0123456789"
+
+
+def _valid_staging_config() -> dict:
+    digest = "a" * 64
+
+    def service(image_suffix: str, environment: dict[str, str] | None = None) -> dict:
+        return {
+            "image": f"registry.invalid/iprm/{image_suffix}@sha256:{digest}",
+            "pull_policy": "never",
+            "environment": {"SECRET_KEY": _FAKE_SECRET, "TWELVE_DATA_API_KEY": "", **(environment or {})},
+        }
+
+    backend_env = {
+        "IPRM_PUBLIC_BASE_URL": _PREFLIGHT_ORIGIN,
+        "ALLOWED_ORIGINS": _PREFLIGHT_ORIGIN,
+        "COOKIE_SECURE": "true",
+        "UVICORN_ACCESS_LOG": "false",
+        "FORWARDED_ALLOW_IPS": "10.233.41.0/24",
+        "IPRM_GOOGLE_CLIENT_ID": "",
+        "IPRM_GOOGLE_CLIENT_SECRET": "",
+        "IPRM_AI_PROVIDER": "stub",
+        "ANTHROPIC_API_KEY": "",
+    }
+    services = {
+        "postgres": service("postgres"),
+        "migrate": service("backend"),
+        "backend": service("backend", backend_env),
+        "worker": service("backend", {"IPRM_AI_PROVIDER": "stub", "ANTHROPIC_API_KEY": ""}),
+        "maintenance": service("backend"),
+        "feed": service("backend", {"IPRM_FEED_MODE": "simulated"}),
+        "frontend": service("frontend"),
+        "edge": service("edge"),
+    }
+    services["edge"]["ports"] = [{"host_ip": "127.0.0.1", "published": "19571", "target": 443}]
+    services["edge"]["volumes"] = [
+        {"type": "bind", "target": "/etc/nginx/tls", "read_only": True, "bind": {"create_host_path": False}}
+    ]
+    return {
+        "name": _PREFLIGHT_PROJECT,
+        "services": services,
+        "volumes": {
+            "iprm_demo_pgdata": {"name": f"{_PREFLIGHT_PROJECT}_iprm_demo_pgdata"},
+            "iprm_reports": {"name": f"{_PREFLIGHT_PROJECT}_iprm_reports"},
+        },
+        "networks": {
+            "iprm_api": {"name": f"{_PREFLIGHT_PROJECT}_iprm_api", "ipam": {"config": [{"subnet": "10.233.41.0/24"}]}},
+            "iprm_data": {"name": f"{_PREFLIGHT_PROJECT}_iprm_data", "ipam": {"config": [{"subnet": "10.233.42.0/24"}]}},
+            "iprm_web": {"name": f"{_PREFLIGHT_PROJECT}_iprm_web", "ipam": {"config": [{"subnet": "10.233.43.0/24"}]}},
+        },
+    }
+
+
+def _run_preflight(config: dict, project: str = _PREFLIGHT_PROJECT) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(DEPLOY / "staging_preflight.py"), "--project", project],
+        input=json.dumps(config),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+        check=False,
+        timeout=30,
+    )
+
+
+def test_preflight_accepts_valid_staging_config() -> None:
+    result = _run_preflight(_valid_staging_config())
+    assert result.returncode == 0, result.stderr
+    assert _FAKE_SECRET not in result.stdout + result.stderr
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "image_tag",
+        "image_no_digest",
+        "image_short_digest",
+        "image_upper_digest",
+        "origin_http",
+        "origin_path",
+        "origin_trailing_slash",
+        "origin_query",
+        "origin_fragment",
+        "origin_userinfo",
+        "origin_no_host",
+        "google_only_id",
+        "google_only_secret",
+        "project_inherited_demo",
+        "project_mismatch",
+        "volume_wrong_project",
+        "twelve_migrate",
+        "twelve_maintenance",
+        "twelve_feed",
+        "twelve_backend",
+        "anthropic_worker",
+        "build_present",
+        "pull_policy_build",
+        "feed_live",
+        "edge_port_not_loopback",
+    ],
+)
+def test_preflight_rejects_unsafe_staging_config(mutation: str) -> None:
+    config = _valid_staging_config()
+    services = config["services"]
+    project = _PREFLIGHT_PROJECT
+    if mutation == "image_tag":
+        services["backend"]["image"] = "registry.invalid/iprm/backend:latest"
+    elif mutation == "image_no_digest":
+        services["backend"]["image"] = "registry.invalid/iprm/backend"
+    elif mutation == "image_short_digest":
+        services["backend"]["image"] = "registry.invalid/iprm/backend@sha256:" + "a" * 63
+    elif mutation == "image_upper_digest":
+        services["backend"]["image"] = "registry.invalid/iprm/backend@sha256:" + "A" * 64
+    elif mutation == "origin_http":
+        services["backend"]["environment"]["IPRM_PUBLIC_BASE_URL"] = "http://staging.example.invalid"
+    elif mutation == "origin_path":
+        services["backend"]["environment"]["IPRM_PUBLIC_BASE_URL"] = _PREFLIGHT_ORIGIN + "/login"
+    elif mutation == "origin_trailing_slash":
+        services["backend"]["environment"]["IPRM_PUBLIC_BASE_URL"] = _PREFLIGHT_ORIGIN + "/"
+    elif mutation == "origin_query":
+        services["backend"]["environment"]["IPRM_PUBLIC_BASE_URL"] = _PREFLIGHT_ORIGIN + "?x=1"
+    elif mutation == "origin_fragment":
+        services["backend"]["environment"]["IPRM_PUBLIC_BASE_URL"] = _PREFLIGHT_ORIGIN + "#frag"
+    elif mutation == "origin_userinfo":
+        services["backend"]["environment"]["IPRM_PUBLIC_BASE_URL"] = "https://user@" + _PREFLIGHT_ORIGIN.removeprefix("https://")
+    elif mutation == "origin_no_host":
+        services["backend"]["environment"]["IPRM_PUBLIC_BASE_URL"] = "https:///login"
+    elif mutation == "google_only_id":
+        services["backend"]["environment"]["IPRM_GOOGLE_CLIENT_ID"] = _FAKE_SECRET
+    elif mutation == "google_only_secret":
+        services["backend"]["environment"]["IPRM_GOOGLE_CLIENT_SECRET"] = _FAKE_SECRET
+    elif mutation == "project_inherited_demo":
+        # Quên -p: compose.yaml đặt name=iprm-demo; volume/network cũng theo tiền tố đó.
+        config["name"] = "iprm-demo"
+    elif mutation == "project_mismatch":
+        config["name"] = "iprm-other-project"
+    elif mutation == "volume_wrong_project":
+        config["volumes"]["iprm_demo_pgdata"]["name"] = "iprm-demo_iprm_demo_pgdata"
+    elif mutation in ("twelve_migrate", "twelve_maintenance", "twelve_feed", "twelve_backend"):
+        services[mutation.removeprefix("twelve_")]["environment"]["TWELVE_DATA_API_KEY"] = _FAKE_TWELVE
+    elif mutation == "anthropic_worker":
+        services["worker"]["environment"]["ANTHROPIC_API_KEY"] = _FAKE_SECRET
+    elif mutation == "build_present":
+        services["frontend"]["build"] = {"context": "../frontend"}
+    elif mutation == "pull_policy_build":
+        services["backend"]["pull_policy"] = "build"
+    elif mutation == "feed_live":
+        services["feed"]["environment"]["IPRM_FEED_MODE"] = "live"
+    elif mutation == "edge_port_not_loopback":
+        services["edge"]["ports"][0]["host_ip"] = "0.0.0.0"
+    result = _run_preflight(config, project=project)
+    assert result.returncode != 0, mutation
+    assert "FAILED" in result.stderr, mutation
+    assert _FAKE_SECRET not in result.stdout + result.stderr, mutation
+    assert _FAKE_TWELVE not in result.stdout + result.stderr, mutation
+
+
+@pytest.mark.parametrize("project", ["", "iprm-demo"])
+def test_preflight_rejects_empty_or_demo_expected_project(project: str) -> None:
+    config = _valid_staging_config()
+    if project == "iprm-demo":
+        config["name"] = "iprm-demo"
+    result = _run_preflight(config, project=project)
+    assert result.returncode != 0
+    assert "FAILED" in result.stderr
+
+
+def test_preflight_rejects_malformed_json_without_echoing_input() -> None:
+    result = subprocess.run(
+        [sys.executable, str(DEPLOY / "staging_preflight.py"), "--project", _PREFLIGHT_PROJECT],
+        input=f"{_FAKE_SECRET} không-phải-json",
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+        check=False,
+        timeout=30,
+    )
+    assert result.returncode != 0
+    assert "FAILED" in result.stderr
+    assert _FAKE_SECRET not in result.stdout + result.stderr
+
+
+def test_runbook_invokes_preflight_before_mutating_compose_commands() -> None:
+    # Preflight phải nằm trong đường thực thi: wrapper dc() chặn lệnh ghi và mục khởi động
+    # gọi tường minh trước dc up đầu tiên, không còn snippet python tùy chọn rời rạc.
+    text = (REPO / "docs" / "v3" / "trien-khai.md").read_text(encoding="utf-8")
+    assert (DEPLOY / "staging_preflight.py").is_file()
+    assert "deploy/staging_preflight.py" in text
+    assert "dc config --format json | python3 -c" not in text
+    wrapper = text[text.index("dc() {") : text.index("\n}\n", text.index("dc() {"))]
+    assert "staging_preflight" in wrapper
+    for verb in ("up", "pull", "build"):
+        assert verb in wrapper, verb
+    startup = text.split("### 2. Khởi động có kiểm soát", 1)[1].split("### Tín hiệu", 1)[0]
+    assert startup.index("staging_preflight") < startup.index("dc up")
+    assert text.index("staging_preflight") < text.index("dc up")

@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""Preflight bắt buộc cho staging V3 (F11-FIX1).
+
+Đọc cấu hình Compose đã hợp nhất (`docker compose config --format json`) từ stdin,
+kiểm các cổng an toàn rồi thoát 0/1. Không in giá trị môi trường, secret hay cấu
+hình đã nội suy: thông báo chỉ nêu tên service/biến và loại vi phạm.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from urllib.parse import urlsplit
+
+EXPECTED_SERVICES = {"postgres", "migrate", "backend", "worker", "maintenance", "feed", "frontend", "edge"}
+EXPECTED_NETWORKS = {"iprm_api", "iprm_data", "iprm_web"}
+EXPECTED_VOLUMES = {"iprm_demo_pgdata", "iprm_reports"}
+DEMO_PROJECT = "iprm-demo"
+IMAGE_RE = re.compile(r"[^@\s]+@sha256:[0-9a-f]{64}")
+
+
+def _env(service: dict) -> dict:
+    env = service.get("environment") or {}
+    return env if isinstance(env, dict) else {}
+
+
+def _text(env: dict, key: str) -> str:
+    value = env.get(key)
+    return "" if value is None else str(value)
+
+
+def _is_https_origin(value: str) -> bool:
+    if not value or any(char.isspace() for char in value):
+        return False
+    try:
+        parts = urlsplit(value)
+        _ = parts.port
+    except ValueError:
+        return False
+    return (
+        parts.scheme == "https"
+        and bool(parts.hostname)
+        and parts.username is None
+        and parts.password is None
+        and parts.path == ""
+        and not parts.query
+        and not parts.fragment
+    )
+
+
+def _subnet(networks: dict, name: str) -> str:
+    try:
+        return str(networks[name]["ipam"]["config"][0]["subnet"])
+    except (KeyError, IndexError, TypeError):
+        return ""
+
+
+def check(config: object, expected_project: str) -> list[str]:
+    errors: list[str] = []
+    if not expected_project:
+        errors.append("project kỳ vọng trống")
+    if expected_project == DEMO_PROJECT:
+        errors.append("project kỳ vọng trùng project demo iprm-demo")
+    if not isinstance(config, dict):
+        return [*errors, "đầu vào không phải cấu hình Compose hợp nhất"]
+    if config.get("name") != expected_project:
+        errors.append("project trong cấu hình hợp nhất khác project kỳ vọng (kiểm -p)")
+    if config.get("name") == DEMO_PROJECT:
+        errors.append("cấu hình hợp nhất dùng project demo iprm-demo")
+
+    volumes = config.get("volumes") or {}
+    if not EXPECTED_VOLUMES <= set(volumes):
+        errors.append("thiếu volume dữ liệu staging kỳ vọng")
+    for key, volume in volumes.items():
+        name = volume.get("name") if isinstance(volume, dict) else None
+        if name is not None and expected_project and not str(name).startswith(f"{expected_project}_"):
+            errors.append(f"volume {key}: tên không thuộc project kỳ vọng")
+
+    networks = config.get("networks") or {}
+    if not EXPECTED_NETWORKS <= set(networks):
+        errors.append("thiếu network staging kỳ vọng")
+    for key, network in networks.items():
+        if not isinstance(network, dict):
+            errors.append(f"network {key}: cấu hình không hợp lệ")
+            continue
+        name = network.get("name")
+        if name is not None and expected_project and not str(name).startswith(f"{expected_project}_"):
+            errors.append(f"network {key}: tên không thuộc project kỳ vọng")
+        if not _subnet(networks, key):
+            errors.append(f"network {key}: thiếu subnet")
+
+    services = config.get("services") or {}
+    if set(services) != EXPECTED_SERVICES:
+        errors.append("tập service khác staging kỳ vọng")
+        return errors
+    for name, service in services.items():
+        if not isinstance(service, dict):
+            errors.append(f"{name}: cấu hình không hợp lệ")
+            continue
+        if not IMAGE_RE.fullmatch(str(service.get("image") or "")):
+            errors.append(f"{name}: image không đúng dạng repository@sha256:<64 hex thường>")
+        if "build" in service:
+            errors.append(f"{name}: còn khóa build")
+        if service.get("pull_policy") != "never":
+            errors.append(f"{name}: pull_policy không phải never")
+        if bool(service.get("ports")) != (name == "edge"):
+            errors.append(f"{name}: chỉ edge được publish cổng")
+        env = _env(service)
+        if _text(env, "TWELVE_DATA_API_KEY"):
+            errors.append(f"{name}: TWELVE_DATA_API_KEY không được có giá trị trên staging")
+        if _text(env, "ANTHROPIC_API_KEY"):
+            errors.append(f"{name}: ANTHROPIC_API_KEY không được có giá trị trên staging")
+
+    edge = services["edge"]
+    ports = edge.get("ports") or []
+    if len(ports) != 1 or ports[0].get("host_ip") != "127.0.0.1" or ports[0].get("target") != 443:
+        errors.append("edge: cổng publish không phải đúng một cổng loopback tới 443")
+    tls = [
+        volume
+        for volume in (edge.get("volumes") or [])
+        if isinstance(volume, dict)
+        and volume.get("target") == "/etc/nginx/tls"
+        and volume.get("type") == "bind"
+        and volume.get("read_only") is True
+    ]
+    if len(tls) != 1:
+        errors.append("edge: thiếu mount TLS bind chỉ đọc tại /etc/nginx/tls")
+
+    backend_env = _env(services["backend"])
+    origin = _text(backend_env, "IPRM_PUBLIC_BASE_URL")
+    if not _is_https_origin(origin):
+        errors.append("backend: IPRM_PUBLIC_BASE_URL không phải origin HTTPS hợp lệ")
+    if _text(backend_env, "ALLOWED_ORIGINS") != origin:
+        errors.append("backend: ALLOWED_ORIGINS khác IPRM_PUBLIC_BASE_URL")
+    if _text(backend_env, "COOKIE_SECURE").lower() != "true":
+        errors.append("backend: COOKIE_SECURE không bật")
+    if _text(backend_env, "UVICORN_ACCESS_LOG") != "false":
+        errors.append("backend: UVICORN_ACCESS_LOG không tắt")
+    api_subnet = _subnet(networks, "iprm_api")
+    if api_subnet and _text(backend_env, "FORWARDED_ALLOW_IPS") != api_subnet:
+        errors.append("backend: FORWARDED_ALLOW_IPS khác subnet iprm_api")
+    if bool(_text(backend_env, "IPRM_GOOGLE_CLIENT_ID")) != bool(_text(backend_env, "IPRM_GOOGLE_CLIENT_SECRET")):
+        errors.append("backend: IPRM_GOOGLE_CLIENT_ID và IPRM_GOOGLE_CLIENT_SECRET phải cùng trống hoặc cùng cấp")
+    for name in ("backend", "worker"):
+        if _text(_env(services[name]), "IPRM_AI_PROVIDER") != "stub":
+            errors.append(f"{name}: IPRM_AI_PROVIDER không phải stub")
+    if _text(_env(services["feed"]), "IPRM_FEED_MODE") != "simulated":
+        errors.append("feed: IPRM_FEED_MODE không phải simulated")
+    return errors
+
+
+def main() -> int:
+    # Thông điệp tiếng Việt phải ra UTF-8 nhất quán kể cả khi console của host dùng bảng mã khác.
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser(description="Kiểm preflight staging từ cấu hình Compose hợp nhất trên stdin.")
+    parser.add_argument("--project", required=True, help="Tên project staging kỳ vọng (đối chiếu -p)")
+    args = parser.parse_args()
+    try:
+        config = json.loads(sys.stdin.read())
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        print("staging preflight FAILED: không đọc được cấu hình Compose hợp nhất", file=sys.stderr)
+        return 1
+    errors = check(config, args.project)
+    if errors:
+        print("staging preflight FAILED:", file=sys.stderr)
+        for error in errors:
+            print(f"- {error}", file=sys.stderr)
+        return 1
+    print("Staging configuration OK")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

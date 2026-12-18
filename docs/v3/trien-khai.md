@@ -102,14 +102,28 @@ ip -4 route
 df -h
 ~~~
 
-`REPO`, `PROJECT` và `STAGE_ENV` do người vận hành đặt theo đích đã duyệt. `PROJECT` phải khác mọi project V2/V3 hiện hữu. `STAGE_ENV` là đường dẫn tuyệt đối tới tệp staging được bảo vệ. Đặt `HOST`, `TLS_DIR` và `IPRM_STAGING_HTTPS_PORT` theo giá trị đã duyệt trong tệp này khi dùng các lệnh kiểm tương ứng. Hostname công khai dùng HTTPS cổng 443 tại ingress. Dùng shell sạch để tránh biến môi trường website ghi đè tệp staging. Các lệnh kiểm sau chỉ xuất trường đã chọn.
+`REPO`, `PROJECT` và `STAGE_ENV` do người vận hành đặt theo đích đã duyệt. `PROJECT` phải khác mọi project V2/V3 hiện hữu; preflight từ chối project trống hoặc `iprm-demo`, kể cả khi quên `-p` và Compose kế thừa `name: iprm-demo` trong `compose.yaml`. `STAGE_ENV` là đường dẫn tuyệt đối tới tệp staging được bảo vệ. Đặt `HOST`, `TLS_DIR` và `IPRM_STAGING_HTTPS_PORT` theo giá trị đã duyệt trong tệp này khi dùng các lệnh kiểm tương ứng. Hostname công khai dùng HTTPS cổng 443 tại ingress. Dùng shell sạch để tránh biến môi trường website ghi đè tệp staging. Các lệnh kiểm sau chỉ xuất trường đã chọn.
 
 ~~~bash
+staging_preflight() {
+  test -n "${PROJECT:-}"
+  test "$PROJECT" != "iprm-demo"
+  env -i PATH="$PATH" HOME="$HOME" docker compose --env-file "$STAGE_ENV" -p "$PROJECT" \
+    -f "$REPO/deploy/compose.yaml" -f "$REPO/deploy/compose.v3.yaml" \
+    -f "$REPO/deploy/compose.v3.staging.yaml" config --format json \
+    | python3 "$REPO/deploy/staging_preflight.py" --project "$PROJECT"
+}
 dc() {
+  case "${1:-}" in
+    up|pull|build|run|create|exec|down|rm|stop|restart|kill)
+      staging_preflight
+      ;;
+  esac
   env -i PATH="$PATH" HOME="$HOME" docker compose --env-file "$STAGE_ENV" -p "$PROJECT" \
     -f "$REPO/deploy/compose.yaml" -f "$REPO/deploy/compose.v3.yaml" \
     -f "$REPO/deploy/compose.v3.staging.yaml" "$@"
 }
+staging_preflight
 dc config --quiet
 ~~~
 
@@ -126,29 +140,11 @@ test "$cert_pub" = "$key_pub"
 unset cert_pub key_pub
 ~~~
 
-Kiểm cấu hình hiệu lực trong bộ nhớ. Không lưu hoặc in toàn bộ `config` đã nội suy. Dừng nếu bất kỳ kiểm tra nào thất bại.
+Kiểm cấu hình hiệu lực trong bộ nhớ bằng preflight bắt buộc ở trên. Không lưu hoặc in toàn bộ `config` đã nội suy hay giá trị secret; `deploy/staging_preflight.py` chỉ báo tên service/biến vi phạm. Preflight từ chối image không đúng dạng `repository@sha256:<64 hex thường>`, origin không phải HTTPS origin hợp lệ, Google client ID/secret chỉ cấp một trong hai, project/volume/network không thuộc `PROJECT` kỳ vọng, còn `build`, sai `pull_policy`/cổng, AI không phải stub, feed không phải simulated, hoặc bất kỳ service nào mang giá trị `TWELVE_DATA_API_KEY`/`ANTHROPIC_API_KEY`. Wrapper `dc()` tự gọi preflight trước `up|pull|build|run|create|exec|down|rm|stop|restart|kill`, nên không có đường `up`/migration nào bỏ qua bước này; gọi tường minh dưới đây để thấy cổng chặn trước khi chạm tài nguyên đầu tiên.
 
 ~~~bash
 set -o pipefail
-dc config --format json | python3 -c '
-import json, re, sys
-from urllib.parse import urlsplit
-c=json.load(sys.stdin); s=c["services"]
-assert set(s)=={"postgres","migrate","backend","worker","maintenance","feed","frontend","edge"}
-for name, v in s.items():
-    assert re.fullmatch(r"[^@\s]+@sha256:[0-9a-f]{64}", v["image"]), name
-    assert "build" not in v and v.get("pull_policy")=="never", name
-    assert bool(v.get("ports"))==(name=="edge"), name
-ports=s["edge"]["ports"]; assert len(ports)==1 and ports[0]["host_ip"]=="127.0.0.1" and ports[0]["target"]==443
-e=s["backend"]["environment"]; u=urlsplit(e["IPRM_PUBLIC_BASE_URL"])
-assert u.scheme=="https" and u.hostname and not u.username and not u.password and not u.path and not u.query and not u.fragment
-assert e["ALLOWED_ORIGINS"]==e["IPRM_PUBLIC_BASE_URL"] and e["COOKIE_SECURE"].lower()=="true"
-assert bool(e.get("IPRM_GOOGLE_CLIENT_ID"))==bool(e.get("IPRM_GOOGLE_CLIENT_SECRET"))
-assert e["IPRM_AI_PROVIDER"]=="stub" and not e.get("ANTHROPIC_API_KEY")
-assert e.get("UVICORN_ACCESS_LOG")=="false" and not e.get("TWELVE_DATA_API_KEY")
-assert s["feed"]["environment"]["IPRM_FEED_MODE"]=="simulated"
-assert any(v["target"]=="/etc/nginx/tls" and v["type"]=="bind" and v["read_only"] for v in s["edge"]["volumes"])
-print("Staging configuration OK")'
+staging_preflight
 ~~~
 
 Đối chiếu ba subnet với route thực tế, tên volume và project với tài nguyên hiện có. Chỉ sau phê duyệt mới tải image theo digest. Kiểm `docker image inspect` theo trường ID, RepoDigests và nhãn revision cho từng image. Đối chiếu manifest build với SHA đã kiểm. Không in `docker inspect` toàn bộ môi trường.
@@ -159,6 +155,7 @@ Các lệnh sau có thể tạo tài nguyên và chạy migration. Người vậ
 
 ~~~bash
 set -euo pipefail
+staging_preflight
 dc up -d --no-build --pull never --wait --wait-timeout 120 postgres
 pg_id=$(dc ps -q postgres)
 test -n "$pg_id"
