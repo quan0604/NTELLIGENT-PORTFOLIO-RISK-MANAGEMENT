@@ -337,4 +337,96 @@ describe("v3 ChartEngine", () => {
 
     engine.destroy();
   });
+
+  it("maps pointer, crosshair, replay pick, contextmenu, and drawing coordinates when CSS box shrinks before ResizeObserver", async () => {
+    vi.stubGlobal("ResizeObserver", class {
+      observe = vi.fn();
+      disconnect = vi.fn();
+    });
+    vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    vi.stubGlobal("getComputedStyle", vi.fn(() => ({ getPropertyValue: () => "#ffffff" })));
+    vi.stubGlobal("window", {
+      devicePixelRatio: 1,
+      matchMedia: vi.fn(() => ({ matches: true })),
+    });
+
+    const { ChartEngine } = await vi.importActual<typeof import("./ChartEngine")>("./ChartEngine");
+    const { canvas, listeners, ctx } = makeMockCanvas();
+    let displayWidth = 900;
+    let displayHeight = 500;
+    canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: displayWidth, height: displayHeight });
+
+    const onContextMenu = vi.fn();
+    const onPickReplay = vi.fn();
+    const onDrawingsChange = vi.fn();
+    const engine = new ChartEngine(canvas as unknown as HTMLCanvasElement, {
+      symbol: "XAUUSD",
+      sourceLabel: "Mô phỏng",
+      priceDigits: 2,
+      intervalMs: 300_000,
+      onContextMenu,
+      onPickReplay,
+      onDrawingsChange,
+    });
+
+    const bars = Array.from({ length: 80 }, (_, i) => ({
+      t: (i + 1) * 300_000,
+      o: 3000 + i * 2,
+      h: 3010 + i * 2,
+      l: 2990 + i * 2,
+      c: 3005 + i * 2,
+      v: 100,
+    }));
+    engine.setBars(bars);
+
+    // Shrink displayed CSS box without calling size() (simulating pending ResizeObserver).
+    displayWidth = 375;
+    displayHeight = 474;
+
+    // 1. Pointer move at display (375 * 0.55, 474 * 0.35) must draw crosshair at engine (900 * 0.55, 500 * 0.35).
+    ctx.moveTo.mockClear();
+    const moveListener = Array.from(listeners.get("pointermove") ?? [])[0];
+    moveListener({ clientX: 375 * 0.55, clientY: 474 * 0.35 } as unknown as PointerEvent);
+    const vCrosshair = ctx.moveTo.mock.calls.find((c) => c[1] === 0 && Math.abs(c[0] - (900 * 0.55 + 0.5)) < 1e-6);
+    const hCrosshair = ctx.moveTo.mock.calls.find((c) => c[0] === 0 && Math.abs(c[1] - (500 * 0.35 + 0.5)) < 1e-6);
+    expect(vCrosshair).toBeDefined();
+    expect(hCrosshair).toBeDefined();
+
+    // 2. Context menu on displayed price axis (375 * 0.96, 474 * 0.35) must detect onAxis=true and matching price.
+    const contextListener = Array.from(listeners.get("contextmenu") ?? [])[0];
+    contextListener({
+      preventDefault: vi.fn(),
+      clientX: 375 * 0.96,
+      clientY: 474 * 0.35,
+    } as unknown as MouseEvent);
+    expect(onContextMenu).toHaveBeenCalledTimes(1);
+    expect(onContextMenu.mock.calls[0][2]).toBeCloseTo(engine.priceAt(500 * 0.35)!, 6);
+    expect(onContextMenu.mock.calls[0][3]).toBe(true);
+
+    // 3. Replay pick at displayed X (375 * 0.8) must pick the same bar as engine X (900 * 0.8).
+    engine.startPick();
+    const downListener = Array.from(listeners.get("pointerdown") ?? [])[0];
+    downListener({ button: 0, target: canvas, clientX: 375 * 0.8, clientY: 474 * 0.4, pointerId: 1 } as unknown as PointerEvent);
+    const pickedShrunk = onPickReplay.mock.calls[0][0];
+
+    displayWidth = 900;
+    displayHeight = 500;
+    downListener({ button: 0, target: canvas, clientX: 900 * 0.8, clientY: 500 * 0.4, pointerId: 1 } as unknown as PointerEvent);
+    const pickedNormal = onPickReplay.mock.calls[1][0];
+    expect(pickedShrunk).toBe(pickedNormal);
+
+    // 4. Horizontal line drawing at shrunk display Y (474 * 0.4) must record price at engine Y (500 * 0.4).
+    engine.cancelPick();
+    displayWidth = 375;
+    displayHeight = 474;
+    engine.setDrawingTool("horizontal");
+    downListener({ button: 0, target: canvas, clientX: 375 * 0.4, clientY: 474 * 0.4, pointerId: 2 } as unknown as PointerEvent);
+    expect(onDrawingsChange).toHaveBeenCalledTimes(1);
+    const hline = onDrawingsChange.mock.calls[0][0][0];
+    expect(hline.tool).toBe("horizontal");
+    expect(hline.points[0].p).toBeCloseTo(engine.priceAt(500 * 0.4)!, 6);
+
+    engine.destroy();
+  });
 });

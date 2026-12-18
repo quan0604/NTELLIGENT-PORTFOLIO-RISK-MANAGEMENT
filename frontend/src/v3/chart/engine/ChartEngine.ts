@@ -108,7 +108,8 @@ export class ChartEngine {
       this.emitDrawingState();
     });
     this.drawingInteraction.setOnRequestTextNote((pt, x, y) => {
-      this.opts.onRequestTextNote?.(pt, x, y);
+      const disp = this.toDisplayPoint(x, y);
+      this.opts.onRequestTextNote?.(pt, disp.x, disp.y);
     });
 
     this.size();
@@ -622,10 +623,26 @@ export class ChartEngine {
     this.raf = requestAnimationFrame(step);
   }
 
+  private toEnginePoint(clientX: number, clientY: number): { x: number; y: number } {
+    const r = this.cv.getBoundingClientRect();
+    const lx = clientX - r.left;
+    const ly = clientY - r.top;
+    const sx = r.width > 0 && this.w > 0 ? this.w / r.width : 1;
+    const sy = r.height > 0 && this.h > 0 ? this.h / r.height : 1;
+    return { x: lx * sx, y: ly * sy };
+  }
+
+  private toDisplayPoint(x: number, y: number): { x: number; y: number } {
+    const r = this.cv.getBoundingClientRect();
+    const sx = r.width > 0 && this.w > 0 ? r.width / this.w : 1;
+    const sy = r.height > 0 && this.h > 0 ? r.height / this.h : 1;
+    return { x: x * sx, y: y * sy };
+  }
+
   private readonly onWheel = (e: WheelEvent) => {
     e.preventDefault();
-    const r = this.cv.getBoundingClientRect();
-    this.zx = Math.min(e.clientX - r.left, Math.max(1, this.w - PRICE_AXIS_W));
+    const { x: mx } = this.toEnginePoint(e.clientX, e.clientY);
+    this.zx = Math.min(mx, Math.max(1, this.w - PRICE_AXIS_W));
     this.bwT = Math.max(MIN_BW, Math.min(MAX_BW, this.bwT * (e.deltaY < 0 ? 1.15 : 0.87)));
     if (prefersReducedMotion()) {
       this.bw = this.bwT;
@@ -637,18 +654,15 @@ export class ChartEngine {
 
   private readonly onPointerDown = (e: PointerEvent) => {
     if (e.button !== 0 || e.target !== this.cv) return;
+    const { x: mx, y: my } = this.toEnginePoint(e.clientX, e.clientY);
     if (this.picking) {
-      const r = this.cv.getBoundingClientRect();
       const vis = visibleRange(this.data.length, this.w, this.bw, this.off);
-      const idx = Math.round(xToIndex(e.clientX - r.left, vis, this.bw));
+      const idx = Math.round(xToIndex(mx, vis, this.bw));
       this.opts.onPickReplay?.(idx);
       return;
     }
     const conv = this.drawingConverters();
     if (conv) {
-      const r = this.cv.getBoundingClientRect();
-      const mx = e.clientX - r.left;
-      const my = e.clientY - r.top;
       const res = this.drawingInteraction.handlePointerDown(
         mx,
         my,
@@ -671,9 +685,7 @@ export class ChartEngine {
   };
 
   private readonly onPointerMove = (e: PointerEvent) => {
-    const r = this.cv.getBoundingClientRect();
-    const mx = e.clientX - r.left;
-    const my = e.clientY - r.top;
+    const { x: mx, y: my } = this.toEnginePoint(e.clientX, e.clientY);
     this.mouse = { x: mx, y: my };
     const conv = this.drawingConverters();
     if (conv && this.drawingInteraction.handlePointerMove(mx, my, conv.toPoint)) {
@@ -683,11 +695,13 @@ export class ChartEngine {
     if (this.drag) {
       const now = performance.now();
       const dt = Math.max(1, now - this.drag.lt);
-      const v = (e.clientX - this.drag.lx) / this.bw / dt;
+      const r = this.cv.getBoundingClientRect();
+      const sx = r.width > 0 && this.w > 0 ? this.w / r.width : 1;
+      const v = ((e.clientX - this.drag.lx) * sx) / this.bw / dt;
       this.vel = Math.max(-0.08, Math.min(0.08, this.vel * 0.6 + v * 0.4));
       this.drag.lx = e.clientX;
       this.drag.lt = now;
-      this.off = clampOffset(this.drag.off + (e.clientX - this.drag.x) / this.bw, this.data.length);
+      this.off = clampOffset(this.drag.off + ((e.clientX - this.drag.x) * sx) / this.bw, this.data.length);
     }
     this.draw();
   };
@@ -717,9 +731,7 @@ export class ChartEngine {
 
   private readonly onContextMenu = (e: MouseEvent) => {
     e.preventDefault();
-    const r = this.cv.getBoundingClientRect();
-    const mx = e.clientX - r.left;
-    const my = e.clientY - r.top;
+    const { x: mx, y: my } = this.toEnginePoint(e.clientX, e.clientY);
     this.opts.onContextMenu?.(e.clientX, e.clientY, this.priceAt(my), mx > this.w - PRICE_AXIS_W);
   };
 

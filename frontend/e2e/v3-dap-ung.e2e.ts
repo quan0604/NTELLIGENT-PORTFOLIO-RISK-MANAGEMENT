@@ -259,6 +259,170 @@ for (const width of [375, 640, 720]) {
   }
 }
 
+for (const width of [375, 640, 720]) {
+  for (const theme of themes) {
+    test(`Chữ thập và Replay khớp điểm bấm khi observer chưa cập nhật ở ${width}px · ${theme}`, async ({ page }) => {
+      await page.addInitScript(() => {
+        const NativeResizeObserver = window.ResizeObserver;
+        let hold = false;
+        const pending: Array<() => void> = [];
+        const state = {
+          crosshair: [] as Array<{ x: number; y: number }>,
+          bodies: [] as number[],
+        };
+        (window as unknown as Record<string, unknown>).__f09Fix2 = state;
+        window.addEventListener("f09-hold-chart-resize", () => { hold = true; });
+        window.addEventListener("f09-release-chart-resize", () => {
+          hold = false;
+          pending.splice(0).forEach((callback) => callback());
+        });
+        window.ResizeObserver = class extends NativeResizeObserver {
+          constructor(callback: ResizeObserverCallback) {
+            super((entries, observer) => {
+              if (hold && entries.some((entry) => entry.target.matches(".chart-wrap"))) {
+                pending.push(() => callback(entries, observer));
+                document.documentElement.dataset.f09ChartResizePending = String(pending.length);
+              } else {
+                callback(entries, observer);
+              }
+            });
+          }
+        };
+        const clear = CanvasRenderingContext2D.prototype.clearRect;
+        CanvasRenderingContext2D.prototype.clearRect = function (x: number, y: number, w: number, h: number) {
+          if (this.canvas.id === "cv") {
+            state.crosshair = [];
+            state.bodies = [];
+          }
+          return clear.call(this, x, y, w, h);
+        };
+        const move = CanvasRenderingContext2D.prototype.moveTo;
+        CanvasRenderingContext2D.prototype.moveTo = function (x: number, y: number) {
+          if (this.canvas.id === "cv" && this.getLineDash().join(",") === "3,3" && ((y === 0 && x > 0) || (x === 0 && y > 0))) {
+            state.crosshair.push({ x, y });
+          }
+          return move.call(this, x, y);
+        };
+        const fill = CanvasRenderingContext2D.prototype.fillRect;
+        CanvasRenderingContext2D.prototype.fillRect = function (x: number, y: number, w: number, h: number) {
+          if (this.canvas.id === "cv" && this.globalAlpha === 1 && Math.abs(w - 6.3) < 0.01) {
+            state.bodies.push(x + w / 2);
+          }
+          return fill.call(this, x, y, w, h);
+        };
+      });
+
+      await page.setViewportSize({ width: 1440, height: 875 });
+      await installFixtures(page, true, theme);
+      await page.goto("/#/bieu-do");
+      await expect(page.locator("canvas[aria-label*='XAUUSD']")).toBeVisible();
+      const waitBufferSync = () => page.waitForFunction(() => {
+        const canvas = document.querySelector<HTMLCanvasElement>(".chart-wrap > canvas");
+        const chart = canvas?.parentElement;
+        return canvas && chart && Math.abs(canvas.width - chart.getBoundingClientRect().width * devicePixelRatio) < 1;
+      });
+      await waitBufferSync();
+
+      const measureCrosshair = async () => {
+        const box = await page.locator("#cv").boundingBox();
+        if (!box) throw new Error("Canvas not visible");
+        const targetX = box.x + box.width * 0.55;
+        const targetY = box.y + box.height * 0.35;
+        await page.mouse.move(targetX, targetY);
+        await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+        return page.evaluate(({ targetX: tx, targetY: ty }) => {
+          const canvas = document.querySelector<HTMLCanvasElement>("#cv")!;
+          const rect = canvas.getBoundingClientRect();
+          const state = (window as unknown as Record<string, { crosshair: Array<{ x: number; y: number }> }>).__f09Fix2;
+          const vLine = state.crosshair.filter((p) => p.y === 0 && p.x > 0).pop() ?? null;
+          const hLine = state.crosshair.filter((p) => p.x === 0 && p.y > 0).pop() ?? null;
+          const dpr = devicePixelRatio;
+          const bufW = canvas.width / dpr;
+          const bufH = canvas.height / dpr;
+          const localX = tx - rect.x;
+          const localY = ty - rect.y;
+          const paintedX = vLine ? ((vLine.x - 0.5) / bufW) * rect.width : null;
+          const paintedY = hLine ? ((hLine.y - 0.5) / bufH) * rect.height : null;
+          return {
+            localX,
+            localY,
+            paintedX,
+            paintedY,
+            errorX: paintedX === null ? null : Math.abs(paintedX - localX),
+            errorY: paintedY === null ? null : Math.abs(paintedY - localY),
+          };
+        }, { targetX, targetY });
+      };
+
+      await page.evaluate(() => window.dispatchEvent(new Event("f09-hold-chart-resize")));
+      await page.setViewportSize({ width, height: 875 });
+      await page.waitForFunction(() => Number(document.documentElement.dataset.f09ChartResizePending ?? 0) > 0);
+
+      let heldCrosshair: Awaited<ReturnType<typeof measureCrosshair>>;
+      let replayCheck: { expected: string; selected: string; nearest: number };
+      try {
+        heldCrosshair = await measureCrosshair();
+        expect.soft(heldCrosshair.errorX, "Crosshair X khi chờ observer").not.toBeNull();
+        expect.soft(heldCrosshair.errorY, "Crosshair Y khi chờ observer").not.toBeNull();
+        if (heldCrosshair.errorX !== null) expect.soft(heldCrosshair.errorX, "Sai lệch X khi chờ observer").toBeLessThanOrEqual(2);
+        if (heldCrosshair.errorY !== null) expect.soft(heldCrosshair.errorY, "Sai lệch Y khi chờ observer").toBeLessThanOrEqual(2);
+
+        await page.locator("[data-act='replay']").click();
+        await expect(page.locator("#rpHint")).toBeVisible();
+        const clickPoint = await page.evaluate(() => {
+          const canvas = document.querySelector<HTMLCanvasElement>("#cv")!;
+          const box = canvas.getBoundingClientRect();
+          const cx = box.x + box.width * 0.86;
+          for (const ratio of [0.55, 0.65, 0.75, 0.45]) {
+            const cy = box.y + box.height * ratio;
+            if (document.elementFromPoint(cx, cy) === canvas) return { cx, cy };
+          }
+          throw new Error("Không tìm thấy điểm bấm trống trên canvas");
+        });
+        await page.mouse.move(clickPoint.cx, clickPoint.cy);
+        await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+        const info = await page.evaluate(({ cx }) => {
+          const canvas = document.querySelector<HTMLCanvasElement>("#cv")!;
+          const rect = canvas.getBoundingClientRect();
+          const bodies = (window as unknown as Record<string, { bodies: number[] }>).__f09Fix2.bodies;
+          const projected = bodies.map((v) => (v / (canvas.width / devicePixelRatio)) * rect.width);
+          const local = cx - rect.x;
+          const nearest = projected.reduce((best, v, i) => (Math.abs(v - local) < Math.abs(projected[best] - local) ? i : best), 0);
+          return { count: bodies.length, nearest };
+        }, { cx: clickPoint.cx });
+        expect(info.count, "Số thân nến được vẽ").toBe(80);
+        const end = Math.floor(Date.UTC(2026, 11, 12, 12) / 1000);
+        const expected = `${new Date((end - (80 - info.nearest) * 300) * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC`;
+        await page.mouse.click(clickPoint.cx, clickPoint.cy);
+        await expect(page.locator("#rpDate")).not.toBeEmpty();
+        const selected = ((await page.locator("#rpDate").textContent()) ?? "").trim();
+        replayCheck = { expected, selected, nearest: info.nearest };
+        expect.soft(selected, "Replay chọn đúng nến nhìn thấy khi chờ observer").toBe(expected);
+      } finally {
+        await page.evaluate(() => window.dispatchEvent(new Event("f09-release-chart-resize")));
+      }
+
+      await waitBufferSync();
+      await page.locator("[data-act='replay']").click();
+      await expect(page.locator("#rpHint")).toBeHidden();
+      const releasedCrosshair = await measureCrosshair();
+      expect.soft(releasedCrosshair.errorX, "Crosshair X sau nhả observer").not.toBeNull();
+      expect.soft(releasedCrosshair.errorY, "Crosshair Y sau nhả observer").not.toBeNull();
+      if (releasedCrosshair.errorX !== null) expect.soft(releasedCrosshair.errorX, "Sai lệch X sau nhả observer").toBeLessThanOrEqual(2);
+      if (releasedCrosshair.errorY !== null) expect.soft(releasedCrosshair.errorY, "Sai lệch Y sau nhả observer").toBeLessThanOrEqual(2);
+
+      const evidence = process.env.IPRM_F09_FIX2_EVIDENCE;
+      if (evidence) {
+        await mkdir(evidence, { recursive: true });
+        await writeFile(
+          join(evidence, `interaction-resize-${width}-${theme}.json`),
+          JSON.stringify({ heldCrosshair, replayCheck, releasedCrosshair }, null, 2),
+        );
+      }
+    });
+  }
+}
+
 test("Nhãn chỉ báo cập nhật khi ẩn, gỡ và thêm lại trên màn hẹp", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 875 });
   await installFixtures(page, true, "light");
