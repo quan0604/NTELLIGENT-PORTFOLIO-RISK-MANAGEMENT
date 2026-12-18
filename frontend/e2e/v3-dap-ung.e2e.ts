@@ -184,6 +184,81 @@ for (const width of [375, 640, 720, 900, 1180, 1440]) {
   }
 }
 
+for (const width of [375, 640, 720]) {
+  for (const theme of themes) {
+    test(`Canvas không tràn khi observer chưa cập nhật ở ${width}px · ${theme}`, async ({ page }) => {
+      // Giữ callback của riêng biểu đồ để kiểm tra bố cục trong lúc chờ ResizeObserver.
+      await page.addInitScript(() => {
+        const NativeResizeObserver = window.ResizeObserver;
+        let hold = false;
+        const pending: Array<() => void> = [];
+        window.addEventListener("f09-hold-chart-resize", () => { hold = true; });
+        window.addEventListener("f09-release-chart-resize", () => {
+          hold = false;
+          pending.splice(0).forEach((callback) => callback());
+        });
+        window.ResizeObserver = class extends NativeResizeObserver {
+          constructor(callback: ResizeObserverCallback) {
+            super((entries, observer) => {
+              if (hold && entries.some((entry) => entry.target.matches(".chart-wrap"))) {
+                pending.push(() => callback(entries, observer));
+                document.documentElement.dataset.f09ChartResizePending = String(pending.length);
+              } else {
+                callback(entries, observer);
+              }
+            });
+          }
+        };
+      });
+      await page.setViewportSize({ width: 1440, height: 875 });
+      await installFixtures(page, true, theme);
+      await page.goto("/#/bieu-do");
+      await expect(page.locator("canvas[aria-label*='XAUUSD']")).toBeVisible();
+      await page.waitForFunction(() => {
+        const canvas = document.querySelector<HTMLCanvasElement>(".chart-wrap > canvas");
+        const chart = canvas?.parentElement;
+        return canvas && chart && Math.abs(canvas.width - chart.getBoundingClientRect().width * devicePixelRatio) < 1;
+      });
+      const sample = () => page.evaluate(() => {
+        const canvas = document.querySelector<HTMLCanvasElement>(".chart-wrap > canvas")!;
+        const chart = canvas.parentElement!;
+        const region = document.querySelector(".ws")!;
+        const rect = (element: Element) => {
+          const r = element.getBoundingClientRect();
+          return { x: r.x, right: r.right, width: r.width, scroll: element.scrollWidth, client: element.clientWidth };
+        };
+        return { viewport: innerWidth, document: rect(document.documentElement), region: rect(region), chart: rect(chart), canvas: rect(canvas), buffer: canvas.width };
+      });
+      const wide = await sample();
+      await page.evaluate(() => window.dispatchEvent(new Event("f09-hold-chart-resize")));
+      await page.setViewportSize({ width, height: 875 });
+      await page.waitForFunction(() => Number(document.documentElement.dataset.f09ChartResizePending ?? 0) > 0);
+      const held = await sample();
+      try {
+        expect(held.buffer, "Bộ đệm vẫn giữ kích thước trước resize").toBe(wide.buffer);
+        expect.soft(held.document.scroll, "Document khi chờ observer").toBeLessThanOrEqual(held.document.client);
+        expect.soft(held.region.scroll, "Vùng biểu đồ khi chờ observer").toBeLessThanOrEqual(held.region.client + 1);
+        expect.soft(held.canvas.right, "Canvas nằm trong biểu đồ").toBeLessThanOrEqual(held.chart.right + 1);
+      } finally {
+        await page.evaluate(() => window.dispatchEvent(new Event("f09-release-chart-resize")));
+      }
+      await page.waitForFunction(() => {
+        const canvas = document.querySelector<HTMLCanvasElement>(".chart-wrap > canvas");
+        const chart = canvas?.parentElement;
+        return canvas && chart && Math.abs(canvas.width - chart.getBoundingClientRect().width * devicePixelRatio) < 1;
+      });
+      const released = await sample();
+      expect(released.document.scroll).toBeLessThanOrEqual(released.document.client);
+      expect(released.region.scroll).toBeLessThanOrEqual(released.region.client + 1);
+      const evidence = process.env.IPRM_F09_FIX1_EVIDENCE;
+      if (evidence) {
+        await mkdir(evidence, { recursive: true });
+        await writeFile(join(evidence, `canvas-resize-${width}-${theme}.json`), JSON.stringify({ wide, held, released }, null, 2));
+      }
+    });
+  }
+}
+
 test("Nhãn chỉ báo cập nhật khi ẩn, gỡ và thêm lại trên màn hẹp", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 875 });
   await installFixtures(page, true, "light");
