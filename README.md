@@ -6,19 +6,21 @@
 
 Dùng máy hoặc VM thử đã xác minh có daemon và storage độc lập với website. Overlay V3 dùng tag và subnet cố định. Context khác tên hoặc daemon khác ID chưa đủ chứng minh cách ly. Nếu thiếu bằng chứng về máy, daemon, đường dẫn dữ liệu và storage backing, DỪNG trước build/up.
 
-Chạy các khối trong cùng phiên PowerShell riêng trên máy Windows thử nhận cổng loopback. WSL2 hoặc Docker Desktop trên cùng host có thể dùng chung VM, VHDX hoặc storage dù tên distro/context khác nhau. Route Windows cũng có thể khác route trong môi trường chạy daemon. Cần xác minh riêng cả hai và đối chiếu backing disk/VHDX cùng chuỗi đĩa cha với môi trường website. Với context từ xa, route và cổng publish thuộc host của daemon. Quy trình này dừng nếu chưa chứng minh được cổng loopback thuộc máy Windows thử đang thực thi.
+Chạy các khối trong cùng phiên PowerShell riêng trên máy Windows thử nhận cổng loopback. WSL2 hoặc Docker Desktop trên cùng host có thể dùng chung VM, VHDX hoặc storage dù tên distro/context khác nhau. Route Windows cũng có thể khác route trong môi trường chạy daemon. Cần xác minh riêng cả hai và đối chiếu backing disk/VHDX cùng chuỗi đĩa cha với môi trường website. Với context từ xa, route và cổng publish thuộc host của daemon. Quy trình này dừng nếu chưa chứng minh được cổng loopback thuộc máy Windows thử đang thực thi. Listener được đọc lại từ Windows và, khi daemon chạy trong WSL, từ đúng distro WSL được nêu; thiếu hoặc không đọc được inventory là dừng trước build/up. Listener không có TTL từ tệp bằng chứng: mỗi lần preflight phải đọc trực tiếp cả hai môi trường.
 
 ### Bằng chứng cách ly và route
 
 DEVOPS cung cấp một tệp JSON kiểm chứng ngoài checkout và SHA-256 của tệp qua kênh vận hành đã xác minh. Người vận hành đối chiếu nguồn hạ tầng, ID máy/VM, ánh xạ endpoint tới daemon, đường dẫn Docker root, đĩa/volume backing và chuỗi đĩa cha của cả hai môi trường. Tệp ghi nguồn, người kiểm, thời điểm và danh sách route IPv4 đầy đủ từ môi trường chạy daemon. Xác nhận cả cổng publish về đúng máy thử. Hash bảo vệ việc đối chiếu đúng tệp đã duyệt, còn tính xác thực và quan hệ backing storage phải được DEVOPS xác minh từ nguồn hạ tầng.
 
-Các trường bắt buộc gồm `schemaVersion` (số 1), `context`, `endpoint`, `daemonId`, `daemonName`, `dockerRoot`, `executorMachineGuid`, `publishedPortsMachineGuid`, `protectedExecutorMachineGuid`, `daemonMachineId`, `protectedMachineId`, `protectedDaemonId`, `storageIds` và `protectedStorageIds` (mảng ID backing ổn định), `independentHost` và `independentStorage` (boolean), `verifiedBy`, `verifiedAtUtc`, `sourceReference`, `routesComplete` (boolean), `routesObservedAtUtc` và `daemonRoutes` (mảng CIDR). Thời điểm dùng ISO 8601 có múi giờ. Snapshot route quá 15 phút cần được làm mới và cấp lại hash trước lần kiểm tiếp theo. Route mặc định `0.0.0.0/0` được nhận diện riêng, các route cụ thể đều được so với ba subnet thử.
+Các trường bắt buộc gồm `schemaVersion` (số 1), `context`, `endpoint`, `daemonId`, `daemonName`, `dockerRoot`, `executorMachineGuid`, `publishedPortsMachineGuid`, `protectedExecutorMachineGuid`, `daemonMachineId`, `protectedMachineId`, `protectedDaemonId`, `storageIds` và `protectedStorageIds` (mảng ID backing ổn định), `independentHost` và `independentStorage` (boolean), `verifiedBy`, `verifiedAtUtc`, `sourceReference`, `routesComplete` (boolean), `routesObservedAtUtc` và `daemonRoutes` (mảng CIDR). Thời điểm dùng ISO 8601 có múi giờ. `verifiedAtUtc` chứng thực máy/storage và có hạn riêng 15 phút; `routesObservedAtUtc` chứng thực route và có hạn riêng 15 phút. Snapshot route mới không làm mới chứng thực storage cũ. Route mặc định `0.0.0.0/0` được nhận diện riêng, các route cụ thể đều được so với ba subnet thử. Hash chỉ chứng minh đúng tệp đã được duyệt, không tự chứng minh nội dung đúng; các trường trong tệp là lời chứng thực do DEVOPS đối chiếu từ nguồn hạ tầng.
 
 Khối đầu định nghĩa các hàm kiểm. Hàm làm sạch biến môi trường chỉ dùng trong phiên thử riêng. Tệp env tạo trong checkout mới chỉ nhận hai khóa do bộ sinh bí mật tạo. Không in JSON Compose, mật khẩu, token hay giá trị canary.
 
 ~~~powershell
 $ErrorActionPreference = 'Stop'
 $F12Product = '33ab6b1ff646f9c26ae8f8a019d709dca033aff3'
+$F12StorageEvidenceMaxAgeMinutes = 15
+$F12RouteEvidenceMaxAgeMinutes = 15
 
 function Set-F12Environment {
   $keep = @('PATH','PATHEXT','SYSTEMROOT','WINDIR','COMSPEC','USERPROFILE',
@@ -195,16 +197,68 @@ function Assert-F12Isolation($Evidence, $Daemon, [string]$Context, [string]$Exec
   $verified = Convert-F12Utc $Evidence.verifiedAtUtc
   $observed = Convert-F12Utc $Evidence.routesObservedAtUtc
   $now = [DateTimeOffset]::UtcNow
-  if ($verified -gt $now -or $observed -gt $now -or $observed -lt $now.AddMinutes(-15)) {
-    throw 'Bằng chứng thời gian không hợp lệ hoặc snapshot route đã cũ'
+  if ($verified -gt $now) { throw 'Thời điểm chứng thực máy/storage ở tương lai' }
+  if ($observed -gt $now) { throw 'Thời điểm quan sát route ở tương lai' }
+  if (($now - $verified).TotalMinutes -gt $F12StorageEvidenceMaxAgeMinutes) {
+    throw 'Chứng thực máy/storage đã cũ'
+  }
+  if (($now - $observed).TotalMinutes -gt $F12RouteEvidenceMaxAgeMinutes) {
+    throw 'Snapshot route đã cũ'
   }
 }
 
+function Resolve-F12RealPath([string]$Path) {
+  if ([string]::IsNullOrWhiteSpace($Path)) { throw 'Đường dẫn rỗng' }
+  $full = [IO.Path]::GetFullPath($Path)
+  for ($depth = 0; $depth -lt 40; $depth++) {
+    $root = [IO.Path]::GetPathRoot($full)
+    $parts = @($full.Substring($root.Length) -split '[\\/]' | Where-Object { $_ -ne '' })
+    $current = $root
+    $changed = $false
+    for ($index = 0; $index -lt $parts.Count; $index++) {
+      $part = $parts[$index]
+      $next = Join-Path $current $part
+      $item = Get-Item -LiteralPath $next -Force -ErrorAction Stop
+      if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+        $target = @($item.Target)[0]
+        if ([string]::IsNullOrWhiteSpace($target)) { throw "Không xác định được đích liên kết $next" }
+        if ($target.StartsWith('\\?\')) { $target = $target.Substring(4) }
+        elseif ($target.StartsWith('\??\')) { $target = $target.Substring(4) }
+        if (-not [IO.Path]::IsPathRooted($target)) {
+          $target = Join-Path (Split-Path -Parent $next) $target
+        }
+        $resolved = [IO.Path]::GetFullPath($target)
+        $tail = @()
+        if ($index + 1 -lt $parts.Count) { $tail = @($parts[($index + 1)..($parts.Count - 1)]) }
+        if ($tail.Count -gt 0) {
+          $resolved = [IO.Path]::GetFullPath(
+            $resolved.TrimEnd([char[]]@('\','/')) + '\' + ($tail -join '\'))
+        }
+        $full = $resolved
+        $changed = $true
+        break
+      }
+      $current = $next
+    }
+    if (-not $changed) { return [IO.Path]::GetFullPath($current) }
+  }
+  throw 'Quá nhiều liên kết khi xác định đường dẫn thực'
+}
+
 function Read-F12Isolation([string]$Path, [string]$Sha256, $Daemon, [string]$Context,
-                            [string]$ExecutorGuid, [string]$ProtectedDaemonId) {
-  if (-not [IO.Path]::IsPathRooted($Path) -or $Sha256 -notmatch '^[0-9a-fA-F]{64}$' -or
-      -not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw 'Thiếu tệp hoặc hash bằng chứng cách ly' }
-  $bytes = [IO.File]::ReadAllBytes($Path)
+                            [string]$ExecutorGuid, [string]$ProtectedDaemonId, [string]$RepoRoot) {
+  if ($Sha256 -notmatch '^[0-9a-fA-F]{64}$') { throw 'Thiếu tệp hoặc hash bằng chứng cách ly' }
+  if ([string]::IsNullOrWhiteSpace($RepoRoot)) { throw 'Thiếu gốc checkout để kiểm vị trí bằng chứng' }
+  $realPath = Resolve-F12RealPath ([IO.Path]::GetFullPath($Path))
+  if (-not (Test-Path -LiteralPath $realPath -PathType Leaf)) { throw 'Thiếu tệp hoặc hash bằng chứng cách ly' }
+  $repo = Resolve-F12RealPath ([IO.Path]::GetFullPath($RepoRoot))
+  $separators = [char[]]@([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar)
+  $prefix = $repo.TrimEnd($separators) + [IO.Path]::DirectorySeparatorChar
+  if ($realPath.Equals($repo, [StringComparison]::OrdinalIgnoreCase) -or
+      $realPath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
+    throw 'Bằng chứng cách ly nằm trong checkout'
+  }
+  $bytes = [IO.File]::ReadAllBytes($realPath)
   $hasher = [Security.Cryptography.SHA256]::Create()
   try { $digest = [BitConverter]::ToString($hasher.ComputeHash($bytes)).Replace('-','') }
   finally { $hasher.Dispose() }
@@ -271,6 +325,30 @@ function Get-F12ExecutorRoutes {
     }
     $route.DestinationPrefix
   }
+}
+
+function Invoke-F12Wsl([string[]]$Arguments) {
+  $out = @(& wsl.exe @Arguments 2>$null)
+  if ($LASTEXITCODE -ne 0) { throw 'Lệnh WSL thất bại' }
+  return $out
+}
+
+function Get-F12WslListeners([string]$Distro) {
+  if ([string]::IsNullOrWhiteSpace($Distro)) { return @() }
+  if ($Distro -like '<*') { throw 'Thiếu distro WSL đã xác minh' }
+  $running = @(Invoke-F12Wsl @('-l','--running','-q') |
+    ForEach-Object { ($_ -replace "`0",'').Trim() } | Where-Object { $_ -ne '' })
+  if ($running -notcontains $Distro) { throw "Daemon WSL chưa chạy $Distro" }
+  $lines = @(Invoke-F12Wsl @('-d',$Distro,'-e','ss','-lntH'))
+  $rows = @()
+  foreach ($line in $lines) {
+    $clean = ($line -replace "`0",'').Trim()
+    if ($clean -match ':(\d+)\s+\S+\s*$') {
+      $rows += [pscustomobject]@{ Environment = 'wsl'; Distro = $Distro; Port = [int]$Matches[1] }
+    }
+  }
+  if ($rows.Count -eq 0) { throw "Inventory listener WSL rỗng $Distro" }
+  return $rows
 }
 
 function Get-F12ExecutorGuid {
@@ -365,6 +443,20 @@ function Assert-F12Config($Config, [string]$DeployDir, [string]$EnvFile) {
     Assert-F12Keys $svc @('deploy','restart','command','entrypoint','environment','image','networks',
       'volumes','build','depends_on','healthcheck','ports','pull_policy') "service $name" -AllowSubset
     if ($null -ne $svc.entrypoint) { throw "Entrypoint ngoài phạm vi tại $name" }
+    if ($null -ne $svc.command) {
+      if ($svc.command -isnot [string] -and
+          ($svc.command -isnot [array] -or @($svc.command | Where-Object { $_ -isnot [string] }).Count -gt 0)) {
+        throw "Command sai kiểu tại $name"
+      }
+    }
+    if ($null -ne $svc.healthcheck) {
+      Assert-F12Keys $svc.healthcheck @('test','interval','timeout','retries','start_period','start_interval','disable') "healthcheck $name" -AllowSubset
+      if ($null -eq $svc.healthcheck.test) { throw "Healthcheck thiếu test tại $name" }
+      if ($svc.healthcheck.test -isnot [string] -and
+          ($svc.healthcheck.test -isnot [array] -or @($svc.healthcheck.test | Where-Object { $_ -isnot [string] }).Count -gt 0)) {
+        throw "Healthcheck test sai kiểu tại $name"
+      }
+    }
     $image = 'iprm-v3-backend:local'
     if ($name -eq 'frontend') { $image = 'iprm-v3-frontend:local' }
     if ($name -eq 'edge') { $image = 'iprm-v3-edge:local' }
@@ -478,7 +570,31 @@ function Assert-F12Checkout([string]$DeployDir) {
   if ($LASTEXITCODE -ne 0 -or $status.Count -ne 0) { throw 'Checkout thử có thay đổi' }
 }
 
+function Assert-F12ComposeSources([string]$DeployDir, [string[]]$ComposeArgs) {
+  if (-not [string]::IsNullOrEmpty($env:COMPOSE_FILE) -or
+      -not [string]::IsNullOrEmpty($env:COMPOSE_PROJECT_NAME)) {
+    throw 'Biến môi trường Compose ngoài bốn tệp ghim'
+  }
+  $files = @()
+  for ($i = 0; $i -lt $ComposeArgs.Count; $i++) {
+    if ($ComposeArgs[$i] -ceq '-f') {
+      if ($i + 1 -ge $ComposeArgs.Count) { throw 'Thiếu giá trị sau -f' }
+      $files += $ComposeArgs[$i + 1]
+    }
+  }
+  $expected = @('compose.yaml','compose.mail.yaml','compose.v3.yaml','compose.v3.mail.yaml')
+  if ($files.Count -ne $expected.Count) { throw 'Số nguồn Compose khác bốn tệp ghim' }
+  for ($i = 0; $i -lt $expected.Count; $i++) {
+    $want = [IO.Path]::GetFullPath((Join-Path $DeployDir $expected[$i]))
+    if ([IO.Path]::GetFullPath($files[$i]) -ine $want) { throw 'Nguồn Compose ngoài bốn tệp ghim' }
+  }
+}
+
 function Assert-F12Compose([string]$Context, [string]$DeployDir, [string]$EnvFile) {
+  if (-not [string]::IsNullOrEmpty($env:COMPOSE_FILE) -or
+      -not [string]::IsNullOrEmpty($env:COMPOSE_PROJECT_NAME)) {
+    throw 'Biến môi trường Compose ngoài bốn tệp ghim'
+  }
   Set-F12Environment
   Assert-F12Checkout $DeployDir
   $expectedEnv = [IO.Path]::GetFullPath((Join-Path $DeployDir '.env'))
@@ -492,6 +608,7 @@ function Assert-F12Compose([string]$Context, [string]$DeployDir, [string]$EnvFil
   }
   $null = Read-F12EnvFile $EnvFile
   $composeArgs = Get-F12ComposeArgs $DeployDir $EnvFile
+  Assert-F12ComposeSources $DeployDir $composeArgs
   try {
     $raw = @(Get-F12DockerOutput $Context (@('compose') + $composeArgs + @('config','--format','json')))
     $config = ($raw -join "`n") | ConvertFrom-Json -ErrorAction Stop
@@ -501,14 +618,18 @@ function Assert-F12Compose([string]$Context, [string]$DeployDir, [string]$EnvFil
 
 function Assert-F12Preflight([string]$Context, [string]$ProtectedDaemonId, [string]$EvidencePath,
                              [string]$EvidenceSha256, [ValidateSet('Build','Up')][string]$Phase,
-                             $BuiltImages) {
+                             $BuiltImages, [string]$RepoRoot, [string]$DaemonWslDistro) {
   $daemon = Get-F12Daemon $Context
   if ([string]::IsNullOrWhiteSpace($ProtectedDaemonId) -or $ProtectedDaemonId -like '<*' -or
       $daemon.Id -eq $ProtectedDaemonId) { throw 'ID daemon được bảo vệ thiếu hoặc trùng' }
+  if ($daemon.Endpoint -match '^unix://' -and [string]::IsNullOrWhiteSpace($DaemonWslDistro)) {
+    throw 'Daemon dùng Unix socket: cần chỉ rõ distro WSL để kiểm listener'
+  }
   $executorGuid = Get-F12ExecutorGuid
-  $proof = Read-F12Isolation $EvidencePath $EvidenceSha256 $daemon $Context $executorGuid $ProtectedDaemonId
+  $proof = Read-F12Isolation $EvidencePath $EvidenceSha256 $daemon $Context $executorGuid $ProtectedDaemonId $RepoRoot
   $networks = @(Get-F12Networks $Context)
   $routes = @(Get-F12ExecutorRoutes)
+  $wslListeners = @(Get-F12WslListeners $DaemonWslDistro)
   Assert-F12NetworkSafety $networks $routes $proof.daemonRoutes
   $containers = @(Get-F12DockerOutput $Context @('ps','-aq'))
   $volumes = @(Get-F12DockerOutput $Context @('volume','ls','-q'))
@@ -532,8 +653,10 @@ function Assert-F12Preflight([string]$Context, [string]$ProtectedDaemonId, [stri
   try { $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction Stop) }
   catch { throw 'Không đọc được listener máy thử' }
   if ($listeners.Count -eq 0) { throw 'Danh sách listener rỗng' }
+  $listenerPorts = @($listeners | ForEach-Object { [int]$_.LocalPort }) +
+    @($wslListeners | ForEach-Object { [int]$_.Port })
   foreach ($port in 19491,19492,19493) {
-    if (@($listeners | Where-Object { $_.LocalPort -eq $port }).Count -gt 0) {
+    if ($listenerPorts -contains $port) {
       throw "Cổng thử đã được dùng $port"
     }
   }
@@ -558,6 +681,8 @@ $testContext = '<context-daemon-thu-rieng>'
 $protectedDaemonId = '<ID-daemon-website>'
 $evidencePath = '<duong-dan-tuyet-doi-tep-bang-chung>'
 $evidenceSha256 = '<sha256-qua-kenh-van-hanh>'
+# Đặt tên distro WSL nếu daemon thử chạy trong WSL; để chuỗi rỗng khi daemon không ở WSL.
+$daemonWslDistro = ''
 foreach ($value in @($testContext,$protectedDaemonId,$evidencePath,$evidenceSha256)) {
   if ([string]::IsNullOrWhiteSpace($value) -or $value -like '<*') { throw 'Thiếu thông tin xác minh' }
 }
@@ -568,6 +693,7 @@ Set-Location iprm-v3-clean
 git checkout --detach $F12Product
 if ($LASTEXITCODE -ne 0) { throw 'Checkout thất bại' }
 $deployDir = (Resolve-Path -LiteralPath 'deploy').Path
+$repoRoot = Split-Path -Parent $deployDir
 Set-Location $deployDir
 .\gen-secrets.ps1
 if ($LASTEXITCODE -ne 0) { throw 'Tạo bí mật thử thất bại' }
@@ -575,7 +701,7 @@ $envFile = (Resolve-Path -LiteralPath '.env').Path
 $composeArgs = Get-F12ComposeArgs $deployDir $envFile
 Assert-F12Compose $testContext $deployDir $envFile
 $composeArgs = Get-F12ComposeArgs $deployDir $envFile
-$buildDaemonId = Assert-F12Preflight $testContext $protectedDaemonId $evidencePath $evidenceSha256 Build $null
+$buildDaemonId = Assert-F12Preflight $testContext $protectedDaemonId $evidencePath $evidenceSha256 Build $null $repoRoot $daemonWslDistro
 & docker --context $testContext compose @composeArgs build
 if ($LASTEXITCODE -ne 0) { throw 'Build thất bại' }
 $builtImages = Get-F12BuiltImages $testContext
@@ -586,7 +712,7 @@ Trước khối up, đối chiếu lại bằng chứng route. Nếu snapshot qu
 ~~~powershell
 Assert-F12Compose $testContext $deployDir $envFile
 $composeArgs = Get-F12ComposeArgs $deployDir $envFile
-$upDaemonId = Assert-F12Preflight $testContext $protectedDaemonId $evidencePath $evidenceSha256 Up $builtImages
+$upDaemonId = Assert-F12Preflight $testContext $protectedDaemonId $evidencePath $evidenceSha256 Up $builtImages $repoRoot $daemonWslDistro
 if ($upDaemonId -cne $buildDaemonId) { throw 'Daemon đã đổi sau build' }
 & docker --context $testContext compose @composeArgs up -d --wait --no-build
 if ($LASTEXITCODE -ne 0) { throw 'Khởi động thất bại' }
@@ -597,6 +723,8 @@ Chỉ truy cập `https://localhost:19492` và Mailpit `http://127.0.0.1:19493` 
 Với đúng bốn tệp, biến shell hoặc env-file có thể làm đổi IPAM API, cổng, URL/origin, SMTP, khóa và các giá trị môi trường khác nếu được nội suy. Quy trình làm sạch shell, chỉ nhận hai khóa sinh mới và kiểm lại cấu hình hiệu lực. Tên image, build context, định nghĩa volume và các mạng trong bộ bốn tệp được ghim bằng Git. Guard đối chiếu cả các trường này, mount và đích DB.
 
 Override YAML bổ sung hoặc JSON bị sửa là đầu vào kiểm phòng vệ ngoài quy trình bốn tệp. Kiểm ngoại tuyến dùng Compose v5.7.0. Khi phiên bản khác chuẩn hóa cấu hình khác dạng được ghim, guard dừng để đối chiếu. Các ca đổi image/build, subnet, volume hoặc tài nguyên external qua override phải bị chặn. Ghi riêng kết quả của hai nhóm khi kiểm QA.
+
+Lựa chọn cho `command` và `healthcheck.test`: guard **ràng buộc nguồn** bằng cách chỉ chấp nhận đúng bốn tệp Compose đã ghim, từ chối `COMPOSE_FILE`/`COMPOSE_PROJECT_NAME` kế thừa, và kiểm kiểu của `command` cùng các khóa/kiểu của `healthcheck.test`; guard không chép lại từng giá trị runtime để so. Nội dung chính xác của bốn tệp được ghim bằng SHA checkout và trạng thái sạch, nên override ngoài bốn tệp không vào được luồng README. Giới hạn: nếu gọi `Assert-F12Config` trực tiếp với JSON đã sửa, hoặc sửa chính bốn tệp/hàm guard, phép kiểm này không chứng minh nguồn gốc; đó là đầu vào ngoài luồng và ngoài mô hình mối đe dọa đã công bố.
 
 Nếu container healthy nhưng hiện V2, kiểm overlay V3 và build args `VITE_UI=v3`, `VITE_UI_V2` rỗng, rồi đối chiếu entry JS và DOM. Xem [demo](docs/v3/kich-ban-demo.md), [ERD](docs/v3/erd-v3.md), [khôi phục](docs/v3/van-hanh-va-khoi-phuc.md) và [staging](docs/v3/trien-khai.md).
 
