@@ -6,7 +6,7 @@
 
 **Bắt buộc dùng máy/VM thử sạch có Docker daemon và storage riêng hoàn toàn**, không kết nối Docker daemon của máy đang chạy website. Chỉ đặt tên project khác hoặc chọn Docker context khác không bảo đảm cách ly: overlay V3 vẫn dùng tag `iprm-v3-*:local` và subnet cố định, có thể ghi đè image hoặc trùng mạng. Nếu không có daemon riêng, DỪNG; không chạy build/up trong môi trường dùng chung.
 
-Trước tiên, trên máy website chỉ đọc và ghi lại ID daemon bằng `docker info --format '{{.ID}}'`. Trên máy/VM thử riêng, tự xác nhận Docker context thực sự trỏ đến daemon thử và không dùng socket/daemon của máy website. Chạy đoạn sau trong **cùng phiên PowerShell**, thay ID bằng giá trị đã ghi. Đoạn kiểm ID là kiểm bổ sung, không tự chứng minh daemon hay máy được cách ly; không tiếp tục nếu không xác nhận được nguồn đích, hoặc output lỗi/rỗng. Ví dụ yêu cầu daemon thử sạch, chưa có container, mạng custom và tag V3 có sẵn. Lần đầu build cần mạng.
+Trước tiên, trên máy website chỉ đọc và ghi lại ID daemon bằng `docker info --format '{{.ID}}'`. Trên máy/VM thử riêng, tự xác nhận Docker context thực sự trỏ đến daemon thử và không dùng socket/daemon của máy website. Chạy đoạn sau trong **cùng phiên PowerShell**, thay ID bằng giá trị đã ghi. Đoạn kiểm ID là kiểm bổ sung, không tự chứng minh daemon hay máy được cách ly; không tiếp tục nếu không xác nhận được nguồn đích, hoặc output lỗi/rỗng. Ví dụ yêu cầu daemon thử sạch, chưa có container, mạng custom, tag V3 hoặc volume của project thử có sẵn. Volume còn tồn tại dù không có container; nếu phát hiện, DỪNG và xác minh độc lập, không xóa hay tái sử dụng để dựng sạch. Lần đầu build cần mạng.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -20,8 +20,15 @@ $networks = @(docker network ls --filter type=custom -q)
 if ($LASTEXITCODE -ne 0 -or $networks.Count -gt 0) { throw 'Daemon thử có mạng custom hoặc không kiểm được subnet' }
 $images = @(docker image ls --format '{{.Repository}}:{{.Tag}}' | Select-String '^iprm-v3-')
 if ($LASTEXITCODE -ne 0 -or $images.Count -gt 0) { throw 'Daemon thử có tag image V3 hoặc không kiểm được' }
+$volumes = @(docker volume ls --format '{{.Name}}')
+if ($LASTEXITCODE -ne 0) { throw 'Không kiểm được volume Docker' }
+if (@($volumes | Where-Object { $_ -match '^iprm-f12-demo_' }).Count -gt 0) { throw 'Đã có volume project thử; dừng để xác minh, không tái sử dụng' }
+try {
+  $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction Stop)
+} catch { throw 'Không kiểm được listener; dừng trước build' }
+if ($listeners.Count -eq 0) { throw 'Danh sách listener rỗng bất thường; dừng trước build' }
 foreach ($port in 19491,19492,19493) {
-  if (Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue) { throw "Cổng $port đã được dùng" }
+  if (@($listeners | Where-Object { $_.LocalPort -eq $port }).Count -gt 0) { throw "Cổng $port đã được dùng" }
 }
 
 git clone https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT.git iprm-v3-clean
