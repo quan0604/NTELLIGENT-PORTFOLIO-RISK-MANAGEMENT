@@ -23,8 +23,10 @@ from __future__ import annotations
 
 import argparse
 import http.cookiejar
+import io
 import json
 import os
+import re
 import ssl
 import subprocess
 import sys
@@ -33,6 +35,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+import zipfile
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -129,6 +132,35 @@ def error_of(result: dict[str, Any] | None) -> dict[str, Any]:
 
 def err_code(payload: Any) -> str:
     return str(error_of(payload).get("code", ""))
+
+
+_SAFE_CODE_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
+
+
+def safe_error_code(value: Any) -> str:
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    return text if _SAFE_CODE_RE.match(text) else "redacted"
+
+
+def extract_report_error_code(body: Any) -> str:
+    if not isinstance(body, dict):
+        return ""
+    raw = body.get("error_code")
+    if not raw:
+        raw = error_of({"body": body}).get("code")
+    return safe_error_code(raw)
+
+
+def is_valid_xlsx_bytes(data: Any) -> bool:
+    if not isinstance(data, (bytes, bytearray)) or not data:
+        return False
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            return "[Content_Types].xml" in archive.namelist()
+    except (zipfile.BadZipFile, ValueError):
+        return False
 
 
 def header_of(result: dict[str, Any] | None, name: str) -> str | None:
@@ -302,29 +334,45 @@ def main(argv: list[str]) -> int:
     st_yes, _ = a.call("POST", f"/api/v1/portfolios/{pid}/transactions", ok_body)
     record("S03 csrf", "app", "403/201", f"{st_no}/{st_yes}", st_no == 403 and st_yes == 201)
 
-    # 4. Tải báo cáo chéo: tạo báo cáo, chạy worker, chờ done, B -> 404; A -> 200.
+    # 4. Tải báo cáo chéo: tạo báo cáo, chạy worker một-lần (phải thoát 0), chờ done, B -> 404; A -> 200 (XLSX hợp lệ).
     # Worker nền (mỗi 10 giây) có thể nhận job trước worker một-lần ở đây; khi đó lượt
-    # một-lần trả processed=0 ngay và tải liền sẽ ăn 404 report_not_ready. Chỉ tải sau
-    # khi trạng thái cuối là done; failed/hết hạn thì FAIL kèm trạng thái và error_code.
+    # một-lần thoát 0 với processed=0 và tải liền sẽ ăn 404 report_not_ready. Tuy nhiên nếu
+    # worker một-lần thoát khác 0 thì S04 PHẢI FAIL kể cả khi worker nền đưa job tới done.
     rpt_body = {"period_kind": "custom", "period_start": "2026-10-01", "period_end": "2026-10-15", "format": "xlsx"}
     st_r, pl = a.call("POST", f"/api/v1/portfolios/{pid}/reports", rpt_body)
     job_id = str(pl["body"]["id"]) if isinstance(pl.get("body"), dict) and "id" in pl["body"] else ""
     # Worker ghi tệp vào volume iprm_reports (backend chỉ đọc). Chạy job trong container worker.
     worker_once = compose("exec", "-T", "worker", "python", "-m", "app.worker", "--once", "--job", "build-reports")
+    worker_rc = worker_once.returncode
     waited_status, waited_body = ("", {})
     if job_id and st_r == 202:
         waited_status, waited_body = wait_report_terminal(a, pid, job_id)
-    error_code = str(waited_body.get("error_code") or "")
-    if waited_status == "done":
+    error_code = extract_report_error_code(waited_body)
+    st_dl_b, st_dl_a, xlsx_valid = "", "", False
+    if worker_rc != 0:
+        actual_dl = (
+            f"không tải (worker_rc={worker_rc}, status={waited_status or 'chưa tạo'}, "
+            f"error_code={error_code or '-'})"
+        )
+    elif waited_status == "done":
         st_dl_b, _ = b.call("GET", f"/api/v1/portfolios/{pid}/reports/{job_id}/file")
-        st_dl_a, _ = a.call("GET", f"/api/v1/portfolios/{pid}/reports/{job_id}/file")
-        actual_dl = f"{st_dl_b}/{st_dl_a}"
+        st_dl_a, pl_dl_a = a.call("GET", f"/api/v1/portfolios/{pid}/reports/{job_id}/file")
+        xlsx_valid = st_dl_a == 200 and is_valid_xlsx_bytes(pl_dl_a.get("body"))
+        actual_dl = f"{st_dl_b}/{st_dl_a}" + ("" if st_dl_a != 200 or xlsx_valid else " (xlsx không hợp lệ)")
     else:
-        st_dl_b, st_dl_a = "", ""
         actual_dl = f"không tải (status={waited_status or 'chưa tạo'}, error_code={error_code or '-'})"
-    record("S04 report-download", "app", "404/200 (chỉ tải sau khi done)", actual_dl,
-           waited_status == "done" and st_dl_b == 404 and st_dl_a == 200,
-           note=f"create={st_r} worker_rc={worker_once.returncode} status={waited_status or 'chưa tạo'}"
+    s04_ok = (
+        st_r == 202
+        and bool(job_id)
+        and worker_rc == 0
+        and waited_status == "done"
+        and st_dl_b == 404
+        and st_dl_a == 200
+        and xlsx_valid
+    )
+    record("S04 report-download", "app", "404/200 (worker_rc=0, chỉ tải sau khi done, xlsx hợp lệ)", actual_dl,
+           s04_ok,
+           note=f"create={st_r} worker_rc={worker_rc} status={waited_status or 'chưa tạo'}"
                 + (f" error_code={error_code}" if error_code else ""))
 
     # 5. Dùng lại cookie sau đăng xuất: trước 200, sau 401.
@@ -454,30 +502,85 @@ def main(argv: list[str]) -> int:
            st_q0 == 200 and hit == "ai_quota_exceeded")
 
     # 12. Provider mock 503 (anthropic thiếu khóa) rồi khôi phục stub. Tệp chồng tạm nằm
-    # ngoài checkout (thư mục tạm của hệ thống), xóa sau khi xong.
+    # ngoài checkout (thư mục tạm của hệ thống), xóa sau khi xong. Mọi mã thoát compose
+    # và kết quả wait_backend_healthy/wait_edge_healthy bắt buộc đều tham gia verdict;
+    # lỗi cleanup trong finally không được che lỗi gốc.
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".yaml", prefix="iprm-prov-err-", delete=False) as handle:
         override = handle.name
         handle.write("services:\n  backend:\n    environment:\n      IPRM_AI_PROVIDER: anthropic\n")
+    s12_up_rc: int | None = None
+    s12_backend_err = ""
+    s12_edge_err = False
+    s12_restore_rc: int | None = None
+    s12_backend_restore = ""
+    s12_edge_restore = False
+    cleanup_errors: list[str] = []
+    primary_exc: BaseException | None = None
+    p: Client | None = None
+    pid_p = ""
+    st_503: int | str = ""
+    pl_503: dict[str, Any] = {}
     try:
-        subprocess.run(compose_cmd("up", "-d", "--no-deps", "backend", extra_files=[override]),
-                       cwd=DEPLOY_DIR, capture_output=True, text=True)
-        wait_backend_healthy()
-        wait_edge_healthy(Client(base))
-        p, _ = new_user(base, f"sec.p.{ts}@example.com")
-        p.call("PATCH", "/api/v1/profile", {"assistant_enabled": True})
-        pid_p = setup_portfolio(p)
-        st_503, pl_503 = p.call("POST", f"/api/v1/portfolios/{pid_p}/assistant/summary", {"as_of": "2026-10-15"})
+        up_err = subprocess.run(compose_cmd("up", "-d", "--no-deps", "backend", extra_files=[override]),
+                                cwd=DEPLOY_DIR, capture_output=True, text=True)
+        s12_up_rc = up_err.returncode
+        s12_backend_err = wait_backend_healthy()
+        if s12_up_rc == 0 and s12_backend_err == "healthy":
+            s12_edge_err = bool(wait_edge_healthy(Client(base)))
+        if s12_up_rc == 0 and s12_backend_err == "healthy" and s12_edge_err:
+            p, _ = new_user(base, f"sec.p.{ts}@example.com")
+            p.call("PATCH", "/api/v1/profile", {"assistant_enabled": True})
+            pid_p = setup_portfolio(p)
+            st_503, pl_503 = p.call("POST", f"/api/v1/portfolios/{pid_p}/assistant/summary", {"as_of": "2026-10-15"})
+    except BaseException as exc:
+        primary_exc = exc
+        raise
     finally:
-        if os.path.exists(override):
-            os.remove(override)
-        compose("up", "-d", "--no-deps", "backend")
-        wait_backend_healthy()
-        wait_edge_healthy(Client(base))
+        try:
+            if os.path.exists(override):
+                os.remove(override)
+        except Exception as exc:  # noqa: BLE001
+            cleanup_errors.append(f"remove_override:{type(exc).__name__}")
+        try:
+            restore = compose("up", "-d", "--no-deps", "backend")
+            s12_restore_rc = restore.returncode
+        except Exception as exc:  # noqa: BLE001
+            cleanup_errors.append(f"restore_up:{type(exc).__name__}")
+        try:
+            s12_backend_restore = wait_backend_healthy()
+        except Exception as exc:  # noqa: BLE001
+            cleanup_errors.append(f"restore_backend_wait:{type(exc).__name__}")
+        try:
+            s12_edge_restore = bool(wait_edge_healthy(Client(base)))
+        except Exception as exc:  # noqa: BLE001
+            cleanup_errors.append(f"restore_edge_wait:{type(exc).__name__}")
+        if primary_exc is not None and cleanup_errors:
+            print(f"WARN  S12 cleanup errors (không che lỗi gốc): {','.join(cleanup_errors)}", file=sys.stderr)
     # Kiểm âm: khôi phục stub thì cùng người dùng gọi được.
-    st_back, _ = p.call("POST", f"/api/v1/portfolios/{pid_p}/assistant/summary", {"as_of": "2026-10-14"})
-    record("S12 provider-503", "app", "503 ai_unavailable + 200 sau khi khôi phục",
-           f"{st_503} {err_code(pl_503)} restored={st_back}",
-           st_503 == 503 and err_code(pl_503) == "ai_unavailable" and st_back == 200)
+    st_back: int | str = ""
+    if p is not None and pid_p and s12_restore_rc == 0 and s12_backend_restore == "healthy" and s12_edge_restore:
+        st_back, _ = p.call("POST", f"/api/v1/portfolios/{pid_p}/assistant/summary", {"as_of": "2026-10-14"})
+    s12_note = (
+        f"up_rc={s12_up_rc} backend_err={s12_backend_err} edge_err={s12_edge_err} "
+        f"restore_rc={s12_restore_rc} backend_restore={s12_backend_restore} edge_restore={s12_edge_restore}"
+        + (f" cleanup_errors={','.join(cleanup_errors)}" if cleanup_errors else "")
+    )
+    s12_ok = (
+        s12_up_rc == 0
+        and s12_backend_err == "healthy"
+        and s12_edge_err
+        and st_503 == 503
+        and err_code(pl_503) == "ai_unavailable"
+        and s12_restore_rc == 0
+        and s12_backend_restore == "healthy"
+        and s12_edge_restore
+        and not cleanup_errors
+        and st_back == 200
+    )
+    record("S12 provider-503", "app", "503 ai_unavailable + 200 sau khi khôi phục (health đạt cả hai lượt)",
+           f"{st_503 or '-'} {err_code(pl_503) or '-'} restored={st_back or '-'}"
+           f" edge_err={s12_edge_err} edge_restore={s12_edge_restore}",
+           s12_ok, note=s12_note)
 
     # 13. Quét bí mật trong log (edge + backend): không lộ khóa/mật khẩu/traceback.
     needles = ("POSTGRES_PASSWORD", "SECRET_KEY", "anthropic_api_key", "Traceback", "sk-ant-")
