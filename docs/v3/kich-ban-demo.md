@@ -1,3 +1,33 @@
+# F12 · Kịch bản demo V3 ngoài chatbot
+
+**Trạng thái: CHƯA DIỄN TẬP.** Chỉ demo trên đích đã được duyệt và đối chiếu SHA/image/bundle/DB; hiện 9443 chưa xác minh ứng viên `33ab6b1` và staging chờ bằng chứng. Dùng tài khoản, dữ liệu thử; hiển thị rõ feed mô phỏng hay live. Không trình diễn chatbot.
+
+## Chuẩn bị
+
+Xác nhận quyền sử dụng tài khoản thử qua kênh an toàn, đối chiếu đích, phiên bản, kết nối và nguồn dữ liệu. Chuẩn bị dữ liệu có thể tính lại và ảnh dự phòng đã che. Không chạy seed, migration hoặc lệnh ghi trên website thật nếu chưa được duyệt. Ghi thời lượng và lỗi thực tế khi diễn tập.
+
+## Kịch bản 5 phút (dự kiến)
+
+1. 0:00–1:00: đăng nhập, giới thiệu nguồn dữ liệu và phạm vi ngoài chatbot.
+2. 1:00–2:00: danh mục, giao dịch và số dư; đối chiếu một phép tính mẫu.
+3. 2:00–3:00: rủi ro, báo cáo và tải tệp của tài khoản thử.
+4. 3:00–4:00: biểu đồ, Ctrl+K mở trình soạn script.
+5. 4:00–5:00: kết luận, giới hạn và trạng thái sao lưu/phục hồi.
+
+## Kịch bản 10 phút (dự kiến)
+
+Dùng kịch bản 5 phút; thêm 5 phút kiểm thao tác bản vẽ/reload, cảnh báo, báo cáo và luồng đặt lại mật khẩu trên Mailpit thử được duyệt. Nêu rõ dữ liệu mô phỏng, trạng thái TLS và Google thật; không dùng chứng cứ fixture như kiểm thật.
+
+## Dự phòng
+
+Nếu mất mạng hoặc feed: thông báo nguồn và thời điểm dữ liệu; dùng ảnh/ghi hình thử đã che, không trình bày như thao tác live. Nếu đăng nhập hoặc dịch vụ lỗi, dừng phần ghi và dùng ảnh dự phòng; ghi nguyên nhân, thời gian và phần chưa kiểm. Đo lại thời lượng 5/10 phút khi được phép diễn tập.
+
+---
+
+## Kịch bản cũ: tham khảo lịch sử
+
+Cảnh báo: các lệnh build/seed ở phần cũ dưới đây chỉ dành cho môi trường demo cô lập sau khi xác minh đích; không chạy trên website 9443 thật nếu chưa được duyệt.
+
 # Kịch bản demo màn hình Thị trường (khoảng 8 phút)
 
 Áp dụng cho stack v3 `iprm-v3` trên `https://localhost:9443`. Mọi giá, chỉ số, lịch và tin trong bản demo là dữ liệu mô phỏng; nói rõ điều đó ở phút đầu.

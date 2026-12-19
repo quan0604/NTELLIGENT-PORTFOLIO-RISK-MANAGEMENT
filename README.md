@@ -1,3 +1,32 @@
+# IPRM V3 · dựng sạch và trạng thái nghiệm thu
+
+Ứng viên sản phẩm F12: `33ab6b1ff646f9c26ae8f8a019d709dca033aff3`. Hồ sơ đang mở, **chưa đủ điều kiện ký**: website 9443 đang phục vụ bản cũ hơn ứng viên; staging thực và kiểm thật còn chờ bằng chứng. Phần README 2.0 bên dưới giữ hướng dẫn V2.
+
+## Dựng V3 trên máy thử sạch
+
+Dùng checkout sạch trên máy hoặc Docker context thử riêng, không chung stack/dữ liệu thật. `compose.v3.yaml` đặt subnet cố định `10.98.1.0/24`, `10.98.2.0/24`; kiểm thêm subnet API, port, image, project và volume không trùng trước khi chạy. Lần đầu build cần mạng. Không chạy các lệnh này trên website 9443 hiện hữu.
+
+```powershell
+git clone https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT.git iprm-v3-clean
+Set-Location iprm-v3-clean
+git switch v3/thi-truong
+git checkout 33ab6b1ff646f9c26ae8f8a019d709dca033aff3
+Set-Location deploy
+.\gen-secrets.ps1
+$env:EDGE_HTTP_PORT='19491'
+$env:EDGE_HTTPS_PORT='19492'
+$env:MAILPIT_UI_PORT='19493'
+$env:IPRM_FEED_MODE='simulated'
+docker compose -p iprm-f12-demo -f compose.yaml -f compose.mail.yaml -f compose.v3.yaml -f compose.v3.mail.yaml build
+docker compose -p iprm-f12-demo -f compose.yaml -f compose.mail.yaml -f compose.v3.yaml -f compose.v3.mail.yaml up -d --wait
+```
+
+Chỉ dùng bí mật thử được tạo trong checkout thử, không chia sẻ `.env`. Project, cổng và volume là ví dụ; kiểm cấu hình và đích trước khi ghi. Truy cập `https://localhost:19492` và Mailpit `http://127.0.0.1:19493`; chứng chỉ tự ký có thể không được tin cậy. Không dùng dữ liệu người dùng hoặc seed vào production. Không chạy seed mặc định nếu chưa kiểm DB đích và quyền. Feed `simulated` phải có nhãn rõ.
+
+Nếu thấy giao diện V2 dù container healthy: kiểm đủ overlay V3 và build args `VITE_UI=v3`, `VITE_UI_V2` rỗng, sau đó đối chiếu entry JS/DOM thực tế; không in cấu hình chứa secrets. V2 dùng compose cơ sở và hướng dẫn bên dưới. Khi dùng xong chỉ dừng đúng project thử đã xác minh; không xóa volume hệ thống khác. Xem [demo](docs/v3/kich-ban-demo.md), [ERD](docs/v3/erd-v3.md), [khôi phục](docs/v3/van-hanh-va-khoi-phuc.md) và [staging](docs/v3/trien-khai.md).
+
+---
+
 # Intelligent Portfolio & Risk Management (IPRM) · bản 2.0
 
 Đồ án quản lý danh mục đầu tư và phân tích rủi ro. Phiên bản API: **2.0.0** (`backend/app/core/version.py`).
