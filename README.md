@@ -4,53 +4,200 @@
 
 ## Dựng V3 trên máy thử sạch
 
-**Bắt buộc dùng máy/VM thử sạch có Docker daemon và storage riêng hoàn toàn**, không kết nối Docker daemon của máy đang chạy website. Chỉ đặt tên project khác hoặc chọn Docker context khác không bảo đảm cách ly: overlay V3 vẫn dùng tag `iprm-v3-*:local` và subnet cố định, có thể ghi đè image hoặc trùng mạng. Nếu không có daemon riêng, DỪNG; không chạy build/up trong môi trường dùng chung.
+Chỉ dùng máy hoặc VM thử đã xác minh có Docker daemon và storage độc lập với máy website. Tên project và Docker context khác nhau chưa chứng minh cách ly. Overlay V3 dùng tag và subnet cố định nên build trên daemon dùng chung có thể làm thay đổi tài nguyên hiện có. Nếu chưa xác minh được máy, daemon và storage riêng, DỪNG. Lần đầu build cần mạng.
 
-Trước tiên, trên máy website chỉ đọc và ghi lại ID daemon bằng `docker info --format '{{.ID}}'`. Trên máy/VM thử riêng, tự xác nhận Docker context thực sự trỏ đến daemon thử và không dùng socket/daemon của máy website. Chạy đoạn sau trong **cùng phiên PowerShell**, thay ID bằng giá trị đã ghi. Đoạn kiểm ID là kiểm bổ sung, không tự chứng minh daemon hay máy được cách ly; không tiếp tục nếu không xác nhận được nguồn đích, hoặc output lỗi/rỗng. Ví dụ yêu cầu daemon thử sạch, chưa có container, mạng custom, tag V3 hoặc volume của project thử có sẵn. Volume còn tồn tại dù không có container; nếu phát hiện, DỪNG và xác minh độc lập, không xóa hay tái sử dụng để dựng sạch. Lần đầu build cần mạng.
+Dùng một phiên PowerShell dành riêng cho lượt thử. Trên máy website, chỉ đọc ID bằng `docker info --format '{{.ID}}'` và ghi lại qua kênh vận hành. Trên máy thử, xác minh context trỏ đúng daemon thử và nhập ID được bảo vệ vào khối bên dưới. Không dùng lại phiên shell này cho website. Khối đầu định nghĩa các hàm kiểm. Hàm xóa biến môi trường kế thừa trong tiến trình PowerShell, giữ các biến hệ điều hành cần cho công cụ và đặt cấu hình thử tường minh. Docker dùng context được chỉ định sau khi làm sạch môi trường.
 
-```powershell
+~~~powershell
 $ErrorActionPreference = 'Stop'
-$protectedDaemonId = '<ID-daemon-may-website-da-ghi>'
-if ($protectedDaemonId -eq '<ID-daemon-may-website-da-ghi>' -or [string]::IsNullOrWhiteSpace($protectedDaemonId)) { throw 'Chưa xác nhận ID daemon được bảo vệ' }
-$testDaemonId = (docker info --format '{{.ID}}' | Out-String).Trim()
-if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($testDaemonId) -or $testDaemonId -eq $protectedDaemonId) { throw 'Docker daemon không hợp lệ hoặc trùng website' }
-$containers = @(docker ps -aq)
-if ($LASTEXITCODE -ne 0 -or $containers.Count -gt 0) { throw 'Daemon thử không sạch: có container hoặc không kiểm được' }
-$networks = @(docker network ls --filter type=custom -q)
-if ($LASTEXITCODE -ne 0 -or $networks.Count -gt 0) { throw 'Daemon thử có mạng custom hoặc không kiểm được subnet' }
-$images = @(docker image ls --format '{{.Repository}}:{{.Tag}}' | Select-String '^iprm-v3-')
-if ($LASTEXITCODE -ne 0 -or $images.Count -gt 0) { throw 'Daemon thử có tag image V3 hoặc không kiểm được' }
-$volumes = @(docker volume ls --format '{{.Name}}')
-if ($LASTEXITCODE -ne 0) { throw 'Không kiểm được volume Docker' }
-if (@($volumes | Where-Object { $_ -match '^iprm-f12-demo_' }).Count -gt 0) { throw 'Đã có volume project thử; dừng để xác minh, không tái sử dụng' }
-try {
-  $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction Stop)
-} catch { throw 'Không kiểm được listener; dừng trước build' }
-if ($listeners.Count -eq 0) { throw 'Danh sách listener rỗng bất thường; dừng trước build' }
-foreach ($port in 19491,19492,19493) {
-  if (@($listeners | Where-Object { $_.LocalPort -eq $port }).Count -gt 0) { throw "Cổng $port đã được dùng" }
+
+function Set-F12Environment {
+  $keep = @('PATH','PATHEXT','SYSTEMROOT','WINDIR','COMSPEC','USERPROFILE',
+    'HOMEDRIVE','HOMEPATH','TEMP','TMP','APPDATA','LOCALAPPDATA','PROGRAMDATA',
+    'ALLUSERSPROFILE','PROGRAMFILES','PROGRAMFILES(X86)','PSMODULEPATH')
+  foreach ($entry in @(Get-ChildItem Env:)) {
+    if ($keep -notcontains $entry.Name) {
+      Remove-Item -LiteralPath ("Env:" + $entry.Name) -ErrorAction Stop
+    }
+  }
+  $env:EDGE_HTTP_PORT = '19491'
+  $env:EDGE_HTTPS_PORT = '19492'
+  $env:MAILPIT_UI_PORT = '19493'
+  $env:IPRM_PUBLIC_BASE_URL = 'https://localhost:19492'
+  $env:ALLOWED_ORIGINS = 'https://localhost:19492'
+  $env:IPRM_SMTP_URL = 'smtp://mailpit:1025'
+  $env:IPRM_SMTP_FROM = 'iprm-demo@localhost'
+  $env:IPRM_SMTP_STARTTLS = 'false'
+  $env:IPRM_AI_PROVIDER = 'stub'
+  $env:IPRM_FEED_MODE = 'simulated'
+  $env:IPRM_FEED_SPOT_WS = 'ws://127.0.0.1:1'
+  $env:IPRM_FEED_FUTURES_WS = 'ws://127.0.0.1:1'
+  $env:IPRM_FEED_SPOT_REST = 'http://127.0.0.1:1'
+  $env:IPRM_FEED_FUTURES_REST = 'http://127.0.0.1:1'
 }
 
-git clone https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT.git iprm-v3-clean
+function Assert-F12EnvFile([string]$EnvFile) {
+  $seen = @{}
+  foreach ($line in @(Get-Content -LiteralPath $EnvFile -Encoding UTF8 -ErrorAction Stop)) {
+    if ($line -match '^\s*(#.*)?$') { continue }
+    if ($line -cmatch '^SECRET_KEY=[0-9a-f]{64}$') { $key = 'SECRET_KEY' }
+    elseif ($line -cmatch '^POSTGRES_PASSWORD=[0-9a-f]{48}$') { $key = 'POSTGRES_PASSWORD' }
+    else { throw 'Tệp env thử có khóa hoặc định dạng không được phép' }
+    if ($seen.ContainsKey($key)) { throw 'Tệp env thử có khóa trùng' }
+    $seen[$key] = $true
+  }
+  if ($seen.Count -ne 2) { throw 'Tệp env thử thiếu khóa bắt buộc' }
+}
+
+function Assert-F12Config($Config) {
+  $expectedServices = @('postgres','migrate','backend','maintenance','worker',
+    'frontend','edge','feed','mailpit')
+  $services = $Config.services.PSObject.Properties
+  if (@(Compare-Object $expectedServices @($services.Name)).Count -ne 0) {
+    throw 'Danh sách service không đúng'
+  }
+  $expected = @{
+    IPRM_GOOGLE_CLIENT_ID = ''; IPRM_GOOGLE_CLIENT_SECRET = ''
+    IPRM_SMTP_URL = 'smtp://mailpit:1025'; IPRM_SMTP_FROM = 'iprm-demo@localhost'
+    IPRM_SMTP_USER = ''; IPRM_SMTP_PASSWORD = ''; IPRM_SMTP_STARTTLS = 'false'
+    IPRM_PUBLIC_BASE_URL = 'https://localhost:19492'; ALLOWED_ORIGINS = 'https://localhost:19492'
+    ANTHROPIC_API_KEY = ''; TWELVE_DATA_API_KEY = ''; IPRM_AI_PROVIDER = 'stub'
+    IPRM_FEED_MODE = 'simulated'; IPRM_FEED_SPOT_WS = 'ws://127.0.0.1:1'
+    IPRM_FEED_FUTURES_WS = 'ws://127.0.0.1:1'
+    IPRM_FEED_SPOT_REST = 'http://127.0.0.1:1'; IPRM_FEED_FUTURES_REST = 'http://127.0.0.1:1'
+  }
+  $required = @{
+    postgres = @(); frontend = @(); edge = @()
+    migrate = @('ALLOWED_ORIGINS','TWELVE_DATA_API_KEY')
+    maintenance = @('ALLOWED_ORIGINS','TWELVE_DATA_API_KEY')
+    backend = @('ALLOWED_ORIGINS','TWELVE_DATA_API_KEY','IPRM_GOOGLE_CLIENT_ID',
+      'IPRM_GOOGLE_CLIENT_SECRET','IPRM_PUBLIC_BASE_URL','IPRM_SMTP_URL','IPRM_SMTP_FROM',
+      'IPRM_AI_PROVIDER','ANTHROPIC_API_KEY')
+    worker = @('ALLOWED_ORIGINS','TWELVE_DATA_API_KEY','IPRM_SMTP_URL','IPRM_SMTP_FROM',
+      'IPRM_AI_PROVIDER','ANTHROPIC_API_KEY')
+    feed = @('IPRM_SMTP_URL','IPRM_SMTP_FROM','IPRM_SMTP_USER','IPRM_SMTP_PASSWORD',
+      'IPRM_SMTP_STARTTLS','IPRM_FEED_MODE','IPRM_FEED_SPOT_WS','IPRM_FEED_FUTURES_WS',
+      'IPRM_FEED_SPOT_REST','IPRM_FEED_FUTURES_REST')
+    mailpit = @()
+  }
+  foreach ($service in $services) {
+    $name = $service.Name
+    $environment = $service.Value.environment
+    foreach ($key in $required[$name]) {
+      if ($null -eq $environment -or $null -eq $environment.PSObject.Properties[$key]) {
+        throw "Thiếu cấu hình $name / $key"
+      }
+    }
+    if ($null -ne $environment) {
+      foreach ($item in $environment.PSObject.Properties) {
+        $key = $item.Name
+        if ($expected.ContainsKey($key)) {
+          if ([string]$item.Value -cne [string]$expected[$key]) {
+            throw "Cấu hình bị chặn tại $name / $key"
+          }
+        } elseif ($key -match 'SMTP|GOOGLE|OAUTH|ANTHROPIC|TWELVE_DATA|PUBLIC_BASE_URL|ALLOWED_ORIGINS') {
+          throw "Khóa nhạy cảm ngoài danh sách tại $name / $key"
+        }
+      }
+    }
+    $ports = @()
+    if ($null -ne $service.Value.ports) { $ports = @($service.Value.ports) }
+    $wanted = @()
+    if ($name -eq 'edge') { $wanted = @('80:19491','443:19492') }
+    if ($name -eq 'mailpit') { $wanted = @('8025:19493') }
+    $actual = @()
+    foreach ($port in $ports) {
+      if ($port.host_ip -ne '127.0.0.1' -or $port.protocol -ne 'tcp') {
+        throw "Cổng công bố không hợp lệ tại $name"
+      }
+      $actual += "$($port.target):$($port.published)"
+    }
+    if (@(Compare-Object $wanted $actual).Count -ne 0) {
+      throw "Cổng công bố sai tại $name"
+    }
+  }
+}
+
+function Assert-F12Compose([string[]]$DockerTarget, [string[]]$ComposeArgs, [string]$EnvFile) {
+  Set-F12Environment
+  Assert-F12EnvFile $EnvFile
+  try {
+    $raw = @(& docker @DockerTarget compose @ComposeArgs config --format json 2>$null)
+    if ($LASTEXITCODE -ne 0) { throw 'Compose thất bại' }
+    $config = ($raw -join "`n") | ConvertFrom-Json -ErrorAction Stop
+  } catch { throw 'Không đọc được cấu hình Compose hợp nhất' }
+  Assert-F12Config $config
+  Write-Output 'Compose hợp nhất đã qua kiểm tra từng service'
+}
+~~~
+
+Khối tiếp theo chạy trong cùng phiên. Thay hai giá trị giữ chỗ bằng context thử đã xác minh và ID daemon website. Các kiểm daemon, volume, mạng và cổng phải thành công trước khi clone và build. Tệp `deploy/.env` chỉ được tạo trong checkout mới bằng bộ sinh bí mật, chỉ chứa hai khóa được kiểm. Không dùng `-Force` hoặc tệp env của website.
+
+~~~powershell
+$testContext = '<context-daemon-thu-rieng>'
+$protectedDaemonId = '<ID-daemon-website>'
+if ($testContext -like '<*' -or $protectedDaemonId -like '<*' -or
+    [string]::IsNullOrWhiteSpace($testContext) -or
+    [string]::IsNullOrWhiteSpace($protectedDaemonId)) { throw 'Chưa xác minh đích' }
+Set-F12Environment
+$dockerTarget = @('--context', $testContext)
+function Get-F12DaemonId {
+  $id = (& docker @dockerTarget info --format '{{.ID}}' 2>$null | Out-String).Trim()
+  if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($id)) {
+    throw 'Không đọc được ID daemon thử'
+  }
+  return $id
+}
+$testDaemonId = Get-F12DaemonId
+if ($testDaemonId -eq $protectedDaemonId) { throw 'Daemon thử trùng website' }
+$containers = @(& docker @dockerTarget ps -aq 2>$null)
+if ($LASTEXITCODE -ne 0 -or $containers.Count -gt 0) { throw 'Daemon thử có container hoặc không kiểm được' }
+$networks = @(& docker @dockerTarget network ls --filter type=custom -q 2>$null)
+if ($LASTEXITCODE -ne 0 -or $networks.Count -gt 0) { throw 'Daemon thử có mạng custom hoặc không kiểm được' }
+$volumes = @(& docker @dockerTarget volume ls -q 2>$null)
+if ($LASTEXITCODE -ne 0 -or $volumes.Count -gt 0) { throw 'Daemon thử có volume hoặc không kiểm được' }
+$images = @(& docker @dockerTarget image ls --format '{{.Repository}}:{{.Tag}}' 2>$null)
+if ($LASTEXITCODE -ne 0 -or @($images | Where-Object { $_ -match '^iprm-v3-' }).Count -gt 0) {
+  throw 'Daemon thử có tag V3 hoặc không kiểm được'
+}
+try { $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction Stop) }
+catch { throw 'Không kiểm được listener' }
+if ($listeners.Count -eq 0) { throw 'Danh sách listener rỗng bất thường' }
+foreach ($port in 19491,19492,19493) {
+  if (@($listeners | Where-Object { $_.LocalPort -eq $port }).Count -gt 0) {
+    throw "Cổng thử $port đã được dùng"
+  }
+}
+
+git clone --no-checkout https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT.git iprm-v3-clean
 if ($LASTEXITCODE -ne 0) { throw 'Clone thất bại' }
 Set-Location iprm-v3-clean
-git checkout 33ab6b1ff646f9c26ae8f8a019d709dca033aff3
+git checkout --detach 33ab6b1ff646f9c26ae8f8a019d709dca033aff3
 if ($LASTEXITCODE -ne 0) { throw 'Checkout thất bại' }
+$sourceSha = (git rev-parse HEAD | Out-String).Trim()
+if ($LASTEXITCODE -ne 0 -or $sourceSha -ne '33ab6b1ff646f9c26ae8f8a019d709dca033aff3') {
+  throw 'SHA checkout không đúng'
+}
 Set-Location deploy
 .\gen-secrets.ps1
-$env:EDGE_HTTP_PORT='19491'
-$env:EDGE_HTTPS_PORT='19492'
-$env:MAILPIT_UI_PORT='19493'
-$env:IPRM_FEED_MODE='simulated'
-docker compose -p iprm-f12-demo -f compose.yaml -f compose.mail.yaml -f compose.v3.yaml -f compose.v3.mail.yaml build
+$envFile = (Resolve-Path -LiteralPath '.env').Path
+$composeArgs = @('-p','iprm-f12-demo','--env-file',$envFile,
+  '-f','compose.yaml','-f','compose.mail.yaml','-f','compose.v3.yaml','-f','compose.v3.mail.yaml')
+
+Assert-F12Compose -DockerTarget $dockerTarget -ComposeArgs $composeArgs -EnvFile $envFile
+if ((Get-F12DaemonId) -ne $testDaemonId) { throw 'Daemon thử đã thay đổi' }
+& docker @dockerTarget compose @composeArgs build
 if ($LASTEXITCODE -ne 0) { throw 'Build thất bại' }
-docker compose -p iprm-f12-demo -f compose.yaml -f compose.mail.yaml -f compose.v3.yaml -f compose.v3.mail.yaml up -d --wait
+
+Assert-F12Compose -DockerTarget $dockerTarget -ComposeArgs $composeArgs -EnvFile $envFile
+if ((Get-F12DaemonId) -ne $testDaemonId) { throw 'Daemon thử đã thay đổi' }
+& docker @dockerTarget compose @composeArgs up -d --wait
 if ($LASTEXITCODE -ne 0) { throw 'Khởi động thất bại' }
-```
+~~~
 
-Chỉ dùng bí mật thử được tạo trong checkout thử, không chia sẻ `.env`. Project, cổng và volume là ví dụ; kiểm cấu hình và đích trước khi ghi. Truy cập `https://localhost:19492` và Mailpit `http://127.0.0.1:19493`; chứng chỉ tự ký có thể không được tin cậy. Không dùng dữ liệu người dùng hoặc seed vào production. Không chạy seed mặc định nếu chưa kiểm DB đích và quyền. Feed `simulated` phải có nhãn rõ.
+Chỉ truy cập `https://localhost:19492` và Mailpit `http://127.0.0.1:19493` trên máy thử đã xác minh. Chứng chỉ tự ký có thể chưa được tin cậy. Kiểm DB đích và quyền trước mọi thao tác seed. Feed mô phỏng phải có nhãn rõ. Không in đầu ra `compose config` vì có mật khẩu DB và khóa phiên. Sau thử chỉ dừng đúng project đã xác minh, giữ tài nguyên ngoài project. Nếu cần dọn volume thử, xác minh quyền sở hữu và dữ liệu trước khi xóa.
 
-Nếu thấy giao diện V2 dù container healthy: kiểm đủ overlay V3 và build args `VITE_UI=v3`, `VITE_UI_V2` rỗng, sau đó đối chiếu entry JS/DOM thực tế; không in cấu hình chứa secrets. V2 dùng compose cơ sở và hướng dẫn bên dưới. Khi dùng xong chỉ dừng đúng project thử đã xác minh; không xóa volume hệ thống khác. Xem [demo](docs/v3/kich-ban-demo.md), [ERD](docs/v3/erd-v3.md), [khôi phục](docs/v3/van-hanh-va-khoi-phuc.md) và [staging](docs/v3/trien-khai.md).
+Nếu container healthy nhưng hiện V2, kiểm overlay V3 và build args `VITE_UI=v3`, `VITE_UI_V2` rỗng, rồi đối chiếu entry JS và DOM. Xem [demo](docs/v3/kich-ban-demo.md), [ERD](docs/v3/erd-v3.md), [khôi phục](docs/v3/van-hanh-va-khoi-phuc.md) và [staging](docs/v3/trien-khai.md).
 
 ---
 

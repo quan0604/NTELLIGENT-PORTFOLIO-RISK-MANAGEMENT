@@ -1,32 +1,68 @@
 # F12 · Hồ sơ nghiệm thu riêng ngoài chatbot
 
-**ĐÃ MỞ HỒ SƠ · CHƯA ĐỦ ĐIỀU KIỆN KÝ.** Chủ dự án quyết định ký. Không coi Task 49–50 hoặc toàn bộ Giai đoạn 9 đã hoàn tất.
+**ĐÃ MỞ HỒ SƠ · CHƯA ĐỦ ĐIỀU KIỆN KÝ.** Chủ dự án quyết định ký. Task 49–50 và toàn bộ Giai đoạn 9 tiếp tục theo luồng riêng.
 
 | Mục | Mốc / kết quả | Trạng thái và giới hạn |
 |---|---|---|
-| SHA sản phẩm | `33ab6b1ff646f9c26ae8f8a019d709dca033aff3` | CI [50477716798](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/50477716798), 10 job success; SHA kiểm hồ sơ và SHA commit hồ sơ **CHỜ QA** |
-| F09 parity | F09 được Chủ dự án nghiệm thu; review 37 mục × 2 nền | 17 mục thiếu chuẩn sáng riêng; một số dữ liệu/trạng thái khác chuẩn. [Ma trận](C:/iprm-f09-qa-5bb4fbf-20261218-01/parity-matrix.md): bằng chứng cục bộ, QA xác minh khả dụng |
-| F14 | QA báo PASS `09838a7`: worker chết sau running phục hồi, đồng thời | kiểm runtime lại trên đích ứng viên: **CHỜ BẰNG CHỨNG** |
-| F15 | QA báo Security V2 20/20, Demo 93/93; CI tích hợp 53b28ce attempt 2 success | attempt 1 Docker Hub 502; giữ hồ sơ lỗi và chạy lại; xác minh trên ứng viên **CHỜ QA** |
-| F16 | QA báo V3 266/266 tại `53da518`, 8/8 mục tiêu trên `53b28ce` | Ctrl+K trên đích ứng viên **CHỜ BẰNG CHỨNG** |
-| F17 | QA báo 53 PG mục tiêu PASS; 2 stored-news SKIP khi thiếu DB, 2 PASS với PG; CI 33ab6b1 success | Lần QA không PG đầu FAIL do biến QA, lần sau 1803 PASS/12 SKIP/1 XFAIL; reset trên đích ứng viên **CHỜ BẰNG CHỨNG** |
-| F10 backup/restore | Theo bàn giao: dump và reports tar kiểm hash; restore thử DB 0017 đối chiếu trước nâng 0021; rollback đã diễn tập trên dữ liệu giả | Hồ sơ gốc ngoài Git phải được QA đối chiếu. Rollback website thật không thực hiện; không thay bằng diễn tập |
+| SHA sản phẩm | `33ab6b1ff646f9c26ae8f8a019d709dca033aff3` | CI [50477716798](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/50477716798) đạt 10/10 job. SHA hồ sơ và CI trên SHA hồ sơ **CHỜ QA / CHỜ RUN** sau khi được phép push. |
+| F09 parity | Chủ dự án nghiệm thu ngày 18/12 tại `50a5212f64b98d69e5e1cd4bacb91947e9239f4b` | Phạm vi 37 mục × 2 nền, gồm 28 live và 9 fixture. 17 mục dùng chung ảnh chuẩn tối cho nền sáng. Một số cặp khác dữ liệu hoặc trạng thái. Quyết định và phạm vi ảnh được ghi bên dưới. |
+| F14 | QA PASS kỹ thuật tại `09838a7f6574bc27c41e0ae7f6dc9fe6efd34a9a` | Phục hồi worker bị ngắt sau khi report job chuyển running và kiểm đồng thời. Chủ dự án nghiệm thu cùng F15–F16 tại mốc tích hợp `53b28ce`. Kiểm runtime trên đích ứng viên **CHỜ BẰNG CHỨNG**. |
+| F15 | QA tại `53b28ce6ff97ca20e990b6445ad5c5a9d7420d18`, Security V2 20/20, Demo 93/93 | CI tích hợp [50455576937](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/50455576937) thành công attempt 2, attempt 1 Docker Hub 502. Chủ dự án nghiệm thu tại `53b28ce`. |
+| F16 | QA mục tiêu tại `53da518d32ec7e5666d9ab4eb5c7ecced6171dc7`, 8/8 mục tiêu trên `53b28ce` | Chủ dự án nghiệm thu tại `53b28ce`. CI sản phẩm có Playwright V3 266 PASS. Ctrl+K trên đích ứng viên **CHỜ BẰNG CHỨNG**. Ảnh F09 lịch sử có phạm vi riêng. |
+| F17 | QA 53 ca PG mục tiêu PASS; 2 stored-news SKIP khi thiếu DB và PASS khi có PG; CI `33ab6b1` thành công | Chủ dự án nghiệm thu tại `33ab6b1`. Lần QA không PG đầu FAIL do biến QA, lần sau 1.803 PASS / 12 SKIP / 1 XFAIL. Reset trên đích ứng viên **CHỜ BẰNG CHỨNG**. |
+| F02 diễn tập | Candidate `d65e12e7b2ffcc896fb13bdca21b91108407afdc`, ứng dụng rollback `5fd0a1dc95a843db3854119260b40ad99b360223` | Dữ liệu giả trên PG17. Nguồn và rollback `0017_google_login`, restore nâng qua 0018/0019 lên `0020_user_scripts`. Lượt cuối PASS kỹ thuật, ứng dụng cũ trả HTTP 200 cho health, login, danh mục và tải báo cáo, hash báo cáo khớp. |
+| F10 website cục bộ | SHA `50a5212f64b98d69e5e1cd4bacb91947e9239f4b`, [CI 50256984378](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/50256984378) thành công | Website V3 cục bộ đã nâng từ `0017_google_login` lên `0021_password_reset_tokens`. Backup dump và reports tar được kiểm hash, restore cô lập về `0017` đạt. Chủ dự án nghiệm thu F10. Rollback website chưa kích hoạt. |
+
+## Nguồn quyết định của Chủ dự án
+
+Nguồn quyết định là hội thoại điều phối **Kiểm tra tiến độ triển khai plan**, mã hội thoại `01a284a3-2f87-7c02-962d-dc88a3c092b2`. Thời gian dưới đây theo UTC+7. Chưa có bản quyết định ký riêng được đối chiếu trong hồ sơ này. Cần lưu bản trích quyết định, phạm vi và các giới hạn cùng hồ sơ trình ký. Không suy ra chữ ký hoặc phê duyệt riêng cho từng ảnh.
+
+| Quyết định | Ngày và mốc | Nguồn hội thoại và phạm vi |
+|---|---|---|
+| F09 | 18/12/2026 17:01, `50a5212f64b98d69e5e1cd4bacb91947e9239f4b` | Lượt `01a28899-82d6-7710-84bb-88f1ea2a4a3c` ghi “nghiem thu f09 ngay”. Phản hồi ghi nhận nghiệm thu F09 và giữ giới hạn 17 mục thiếu ảnh chuẩn sáng riêng, một số cặp khác dữ liệu hoặc trạng thái. CI [50256984378](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/50256984378) thành công. |
+| F10 | 18/12/2026 20:33, `50a5212f64b98d69e5e1cd4bacb91947e9239f4b` | Lượt `01a2895b-36cd-7382-820d-b5dc20a867c5` ghi “nghiệm thu F10”. Phản hồi ghi nhận nghiệm thu website V3 cục bộ, TLS tự ký, Google/SMTP thật chưa kiểm, còn dữ liệu thử và image backend/feed có ID khác nhau. |
+| F14–F16 | 19/12/2026 14:08, `53b28ce6ff97ca20e990b6445ad5c5a9d7420d18` | Lượt `01a28d21-47ba-7fb3-87e8-e194901fbf8d` ghi “Tôi nghiệm thu F14–F16”. Phản hồi ghi nhận mốc tích hợp và CI thành công ở attempt 2. Phạm vi từng kiểm kỹ thuật theo các báo cáo QA và bảng trên. |
+| F17 | 19/12/2026 18:11, `33ab6b1ff646f9c26ae8f8a019d709dca033aff3` | Lượt `01a28e00-441f-72c1-a03d-52abd3f0ea57` ghi “t quyết định nghiệm thu f17”. Phản hồi ghi nhận tại SHA sản phẩm, kèm QA và CI đúng SHA. |
+
+Nguồn kiểm kỹ thuật gồm [commit F14](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/commit/09838a7f6574bc27c41e0ae7f6dc9fe6efd34a9a), [báo cáo QA F15](C:/iprm-f15fix2-qa-53b28ce-20261219-01/F15-FIX2-QA-FULL.md), [báo cáo QA F16](C:/iprm-f16fix1-qa-53da518-20261219-01/F16-FIX1-QA.md) và [báo cáo QA F17](C:/iprm-f17-qa-evidence-33ab6b1/REPORT.md). Báo cáo F15 có kết quả hồi quy F16 trên SHA tích hợp. Nguồn quyết định nghiệm thu được ghi riêng trong bảng hội thoại trên.
+
+### Phạm vi ảnh F09
+
+[Ma trận F09](C:/iprm-f09-qa-5bb4fbf-20261218-01/parity-matrix.md) và báo cáo QA lịch sử tại `5bb4fbfcd27bf6019806f9caf8bf01c9730f5d14` lưu ảnh, ảnh ghép và JSON theo từng khóa. Có 74 cặp mục/nền và 148 PNG đọc được. Ma trận dùng 17 ảnh chuẩn tối làm tham chiếu cho nền sáng, 20 mục còn lại có ảnh chuẩn sáng riêng. Danh sách 17 khóa dùng chung gồm
+
+- `cong-cu-ve-fib`, `cong-cu-ve-lines`, `cong-cu-ve-shape`, `replay-chay`, `replay-chon`
+- `script-kiem-thu`, `script-loi`, `script-soan`
+- `trang-thai-empty-bieu-do`, `trang-thai-empty-danh-muc`, `trang-thai-empty-tong-quan`
+- `trang-thai-error-bieu-do`, `trang-thai-error-danh-muc`, `trang-thai-error-tong-quan`
+- `trang-thai-loading-bieu-do`, `trang-thai-loading-danh-muc`, `trang-thai-loading-tong-quan`
+
+Ma trận ghi tỷ lệ lệch và các gợi ý tự động. Một số cặp khác dữ liệu hoặc trạng thái, nên cần xem ảnh từng cặp khi đánh giá chi tiết. Quyết định trong hội thoại ghi nhận F09 với các giới hạn trên. Chưa có bản duyệt bằng mắt riêng cho từng ảnh được đối chiếu. Các thay đổi giao diện sau `50a5212` được kiểm theo mốc F16 và CI sản phẩm, bộ ảnh lịch sử không bao phủ mọi trạng thái ở SHA sản phẩm.
+
+### Sao lưu và phục hồi
+
+| Nguồn và mốc | Kết quả và giới hạn |
+|---|---|
+| F02, 16/12, [runbook](../../v3/van-hanh-va-khoi-phuc.md) tại `d65e12e7b2ffcc896fb13bdca21b91108407afdc` | Ba lượt đầu dừng do trùng subnet, thiếu mật khẩu PG thử và kiểm sai tiền tố container ID. Lượt cuối tạo dump/tar dữ liệu giả tại 0017, restore hai đích, nâng bản restore lên 0020 và giữ bản rollback ở 0017 với ứng dụng `5fd0a1d`. Backup 0,73 s, restore 1,43 s, upgrade 1,51 s, kiểm ứng dụng rollback 6,07 s. Đây là thời gian dữ liệu giả. 31 test PG PASS. |
+| F10, 18/12, `50a5212f64b98d69e5e1cd4bacb91947e9239f4b` | Website cục bộ đã nâng 0017 → 0021. Báo cáo vận hành trong hội thoại ghi dump và tar khớp SHA-256 2/2, restore cô lập ở 0017 khớp snapshot trước nâng, trạng thái `RESTORE_VERIFIED` lúc 19:40:21 UTC+7. Lượt restore 10,06 s. Mở truy cập Chặng 3 lúc 20:15:58, khoảng từ dừng ghi 19:39:31 là 36 phút 27 giây, gồm thời gian chờ duyệt. Rollback website chưa kích hoạt. Bản gốc thuộc thư mục vận hành hạn chế quyền theo báo cáo F10, QA cần đối chiếu qua kênh được phép. |
+| CI Demo V2, [run sản phẩm 50477716798](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/50477716798) | Stack CI V2 chạy Demo 93/93 hai vòng, đối chứng FailOnPurpose 92/93 với exit 1 đúng dự kiến. Workflow sao lưu và khôi phục PostgreSQL cùng volume báo cáo, đối chiếu hash và tải báo cáo. Đây là bằng chứng CI V2, phạm vi riêng với F02 và F10. |
+
+Nguồn F10 là báo cáo vận hành được dán ở lượt `01a28959-b74f-7512-857e-7c34e04c5096` trong hội thoại nêu trên. Bản hồ sơ này dùng kết quả được bàn giao, chưa đối chiếu lại byte dump/tar gốc. [Workflow CI](../../../.github/workflows/ci.yml) và run CI lưu riêng kết quả của stack V2. [Báo cáo QA F12](C:/iprm-f12-qa-evidence-4d40622/QA-REPORT.md) ghi phạm vi kiểm tĩnh và giới hạn của lượt QA trước.
 
 ## Hai cổng bắt buộc còn mở
 
 | Cổng | Trạng thái | Phụ trách | Bằng chứng cần nộp |
 |---|---|---|---|
-| Website 9443 | **CHỜ BẰNG CHỨNG** | DEVOPS thực hiện theo phê duyệt riêng; QA độc lập xác minh | Website đang phục vụ bản cũ hơn SHA ứng viên. Nếu đề cử 9443: URL, SHA/digest image, bundle V3, revision DB, CI đúng SHA; phục hồi report, Ctrl+K và reset. Không nâng website trong F12 tài liệu. |
-| Staging thực F11 | **CHỜ BẰNG CHỨNG** | DEVOPS cung cấp hồ sơ triển khai, QA độc lập xác minh | URL, SHA/digest ứng viên, chứng chỉ TLS tin cậy, Google OAuth thật 8 kịch bản, SMTP sandbox, backup/restore/rollback và giám sát theo plan; từng ca PASS/FAIL/CHƯA KIỂM. |
+| Website 9443 đúng SHA ứng viên | **CHỜ BẰNG CHỨNG** | DEVOPS theo phê duyệt riêng, QA độc lập xác minh | Website đã nâng tại F10 lên mốc `50a5212`. Lượt kiểm F12 ghi 9443 phục vụ bản cũ hơn `33ab6b1`. Ghi URL, SHA/digest image, bundle V3, revision DB và CI đúng SHA ứng viên; kiểm phục hồi report, Ctrl+K, reset nếu đích này được đề cử. F12 tài liệu không thay đổi website. |
+| Staging thực F11 | **CHỜ BẰNG CHỨNG** | DEVOPS cung cấp hồ sơ triển khai, QA độc lập xác minh | URL, SHA/digest ứng viên, chứng chỉ TLS tin cậy, 8 kịch bản Google OAuth thật, SMTP sandbox, backup/restore/rollback và giám sát theo plan. Ghi từng ca PASS / FAIL / CHƯA KIỂM. |
 
-Ngoại lệ chỉ có hiệu lực nếu Chủ dự án quyết định rõ phạm vi và giới hạn; không thay bằng fixture, kiểm tự ký hoặc CI. Chưa có ngoại lệ mới được suy ra từ tài liệu này. TLS 9443 trước đây tự ký; email/Google thật không được suy là đã kiểm từ Mailpit hoặc mock.
+TLS tự ký tại 9443 chưa có trust trong lượt kiểm đã lưu. Google OAuth thật, SMTP sandbox và TLS staging thực vẫn **CHƯA KIỂM**. Mailpit, mock, fixture và CI không chứng minh các ca staging thật. Mọi ngoại lệ cần quyết định rõ phạm vi và giới hạn của Chủ dự án.
 
 ## Danh mục cần hoàn thiện trước trình ký
 
-- QA kiểm README dựng sạch, ERD tại revision 0021, kịch bản 5/10 phút và bản dự phòng; ghi thời gian đo, lỗi và phần chưa chạy.
-- QA đối chiếu từng mục parity và ngoại lệ ảnh; ghi link ảnh, 37 khóa, nền, mức sai lệch và quyết định duyệt. Không đánh dấu 41/41 ngoài chatbot.
-- Với mỗi nhóm kiểm, bổ sung lệnh, SHA, môi trường, PASS/FAIL/SKIP/XFAIL, lần lỗi/chạy lại và đường dẫn bằng chứng đã che; số liệu trên là thông tin bàn giao, không thay log gốc.
-- Xác minh CI cho chính SHA hồ sơ sau khi được phép push; ghi SHA sản phẩm, SHA kiểm, SHA commit hồ sơ và URL CI riêng. Chưa có chữ ký hoặc ngày ký.
-- Người phụ trách DEVOPS cung cấp bản sao đã che của hồ sơ F10 backup/restore, rollback, staging và bằng chứng runtime ứng viên; QA đối chiếu độc lập.
+- QA kiểm README dựng sạch, ERD tại revision 0021, kịch bản 5/10 phút và dự phòng. Ghi thời gian đo, lỗi và phần chưa chạy.
+- QA đối chiếu parity theo khóa và nền, các cặp khác dữ liệu/trạng thái, cùng giới hạn của ảnh chuẩn. Không đánh dấu 41/41 ngoài chatbot.
+- Với mỗi nhóm kiểm, ghi lệnh, SHA, môi trường, PASS / FAIL / SKIP / XFAIL, lần lỗi và chạy lại, đường dẫn bằng chứng đã che.
+- Xác minh CI cho chính SHA hồ sơ sau khi được phép push. Ghi SHA sản phẩm, SHA QA kiểm, SHA commit hồ sơ và URL CI riêng. Chưa có chữ ký hoặc ngày ký.
+- DEVOPS cung cấp bản sao đã che của hồ sơ F10 backup/restore, bằng chứng runtime ứng viên và staging. QA đối chiếu độc lập. Lưu bản trích các quyết định hội thoại nêu trên cùng hồ sơ trình ký.
 
-Điều kiện trình ký: CI đạt trên SHA ứng viên, QA xác minh đúng bản chạy tại đích nghiệm thu và các kiểm bắt buộc đạt; mọi ngoại lệ có quyết định rõ của Chủ dự án. F13 là quyết định phát hành riêng.
+Điều kiện trình ký gồm CI đạt trên SHA ứng viên, QA độc lập xác minh đúng bản chạy trên đích nghiệm thu, các kiểm bắt buộc đạt và mọi ngoại lệ được Chủ dự án ghi nhận. F13 là quyết định phát hành riêng.
