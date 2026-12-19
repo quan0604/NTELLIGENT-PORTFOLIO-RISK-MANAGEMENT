@@ -7,7 +7,9 @@ Chuỗi số được giữ nguyên như API trả về (không định dạng l
 
 Vòng đời: POST tạo `report_jobs` ở trạng thái queued. Worker `build-reports` (`process_queued`) chuyển sang running rồi
 done (có `file_sha256`) hoặc failed (có `error_code`). API không tự chạy tác vụ nền. Tệp nằm dưới `IPRM_REPORT_DIR`
-trên volume dùng chung với worker; Nginx không phục vụ trực tiếp.
+trên volume dùng chung với worker; Nginx không phục vụ trực tiếp. Nếu worker dừng sau khi ghi running, lượt
+`process_queued` kế tiếp dựng lại job đó (khóa tư vấn PostgreSQL theo từng job phân biệt job còn đang chạy thật
+với job bị bỏ dở); tệp được ghi qua tệp tạm cùng thư mục rồi thay thế nguyên tử.
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ import hashlib
 import html
 import logging
 import math
+import os
 import uuid
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -33,7 +36,7 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.errors import ApiError, field_detail
@@ -575,6 +578,46 @@ def create_job(
     return job
 
 
+def _report_lock_keys(job_id: uuid.UUID) -> tuple[int, int]:
+    return (
+        int.from_bytes(job_id.bytes[:4], "big", signed=True),
+        int.from_bytes(job_id.bytes[4:8], "big", signed=True),
+    )
+
+
+def _try_report_lock(bind: Any, job_id: uuid.UUID) -> tuple[Any | None, bool]:
+    """Thử giữ khóa tư vấn theo phiên cho một job trên PostgreSQL.
+
+    Trả `(connection, locked)`; connection là None khi dialect không phải PostgreSQL
+    (đường dự phòng cho môi trường không có advisory lock — khi đó việc phân biệt
+    job đang chạy thật dựa vào kiểm trạng thái trong `_run_job_body`). Connection
+    phải được mở khóa và đóng lại qua `_release_report_lock` trước khi trả về pool,
+    kẻo khóa phiên bị giữ lại cho người dùng kết nối kế tiếp.
+    """
+    if getattr(getattr(bind, "dialect", None), "name", "") != "postgresql":
+        return None, True
+    key1, key2 = _report_lock_keys(job_id)
+    conn = bind.connect()
+    locked = bool(
+        conn.execute(text("SELECT pg_try_advisory_lock(:key1, :key2)"), {"key1": key1, "key2": key2}).scalar_one()
+    )
+    if not locked:
+        conn.close()
+        return None, False
+    return conn, True
+
+
+def _release_report_lock(conn: Any | None, job_id: uuid.UUID) -> None:
+    if conn is None:
+        return
+    try:
+        key1, key2 = _report_lock_keys(job_id)
+        conn.execute(text("SELECT pg_advisory_unlock(:key1, :key2)"), {"key1": key1, "key2": key2})
+        conn.commit()
+    finally:
+        conn.close()
+
+
 def run_job(
     job_id: uuid.UUID,
     *,
@@ -584,7 +627,43 @@ def run_job(
     iprm_version: str,
     provider: Any | None = None,
     daily_limit: int = 20,
-) -> None:
+) -> bool:
+    """Xử lý một job queued, hoặc dựng lại job running bị bỏ dở khi worker trước dừng.
+
+    Trên PostgreSQL, mỗi job chỉ có một lượt xử lý tại một thời điểm: lượt nào không
+    lấy được khóa tư vấn của job thì bỏ qua ngay (trả False) thay vì dựng song song.
+    Job nào cũng không còn được giữ khóa — tức lượt chạy trước đã chết và nhả khóa
+    theo phiên — thì được dựng lại từ đầu và ghi tệp thay thế nguyên tử; dựng lỗi
+    thì chuyển failed như thường lệ để người dùng tạo lại. Trả True chỉ khi lượt
+    này thực sự đã xử lý job.
+    """
+    lock_conn, locked = _try_report_lock(bind, job_id)
+    if not locked:
+        return False
+    try:
+        return _run_job_body(
+            job_id,
+            bind=bind,
+            report_dir=report_dir,
+            now=now,
+            iprm_version=iprm_version,
+            provider=provider,
+            daily_limit=daily_limit,
+        )
+    finally:
+        _release_report_lock(lock_conn, job_id)
+
+
+def _run_job_body(
+    job_id: uuid.UUID,
+    *,
+    bind: Any,
+    report_dir: str,
+    now: datetime,
+    iprm_version: str,
+    provider: Any | None = None,
+    daily_limit: int = 20,
+) -> bool:
     """Chạy một tác vụ báo cáo: running -> done/failed. Không ném lỗi ra ngoài (tác vụ nền).
 
     Khi `include_ai_summary`, tóm tắt AI đi qua đúng pipeline E9 (cache, hạn mức, G1/G2) và được thêm vào báo cáo
@@ -593,10 +672,15 @@ def run_job(
     factory = sessionmaker(bind=bind, expire_on_commit=False)
     with factory() as db:
         job = db.get(ReportJob, job_id)
-        if job is None or job.status != "queued":
-            return
-        job.status = "running"
-        db.commit()
+        if job is None or job.status in ("done", "failed"):
+            return False
+        if job.status == "queued":
+            job.status = "running"
+            db.commit()
+        elif job.status != "running":
+            return False
+        # status == "running" khi vào đây là job bị bỏ dở (khóa đã được wrapper lấy
+        # lại sau khi worker trước chết) hoặc đường dự phòng không khóa: dựng lại từ đầu.
         try:
             portfolio = db.get(Portfolio, job.portfolio_id)
             if portfolio is None:
@@ -629,7 +713,11 @@ def run_job(
             rel = f"{job.portfolio_id}/{job.id}.{job.format}"
             target = Path(report_dir) / rel
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(data)
+            # Ghi qua tệp tạm cùng thư mục rồi thay thế nguyên tử: lượt chết giữa chừng
+            # không để lại tệp cụt tại đường dẫn đích, và lượt dựng lại thay trọn tệp.
+            tmp_target = target.with_name(f".{target.name}.tmp")
+            tmp_target.write_bytes(data)
+            os.replace(tmp_target, target)
             job.file_path = rel
             job.file_sha256 = sha256_hex(data)
             job.iprm_version = iprm_version
@@ -643,6 +731,7 @@ def run_job(
             db.rollback()
             logger.exception("report_build_failed")
             _mark_failed(factory, job_id, "report_build_failed", now)
+        return True
 
 
 def process_queued(
@@ -655,19 +744,24 @@ def process_queued(
     daily_limit: int = 20,
     limit: int = 20,
 ) -> dict[str, Any]:
-    """Worker `build-reports`: chạy các tác vụ queued theo thứ tự tạo. Chạy lại khi không còn queued thì không làm gì."""
+    """Worker `build-reports`: chạy các tác vụ queued theo thứ tự tạo, kèm dựng lại các job
+    `running` bị bỏ dở do worker trước dừng (xem `run_job`). Job running còn đang được
+    worker khác giữ thì bị bỏ qua và không tính vào `processed`. Chạy lại khi không còn
+    việc thì không làm gì và không ghi `job_runs` ở tầng worker.
+    """
     factory = sessionmaker(bind=bind, expire_on_commit=False)
     with factory() as db:
         ids = list(
             db.scalars(
                 select(ReportJob.id)
-                .where(ReportJob.status == "queued")
+                .where(ReportJob.status.in_(["queued", "running"]))
                 .order_by(ReportJob.created_at, ReportJob.id)
                 .limit(limit)
             ).all()
         )
+    attempted_ids: list[uuid.UUID] = []
     for job_id in ids:
-        run_job(
+        if run_job(
             job_id,
             bind=bind,
             report_dir=report_dir,
@@ -675,19 +769,22 @@ def process_queued(
             iprm_version=iprm_version,
             provider=provider,
             daily_limit=daily_limit,
-        )
+        ):
+            attempted_ids.append(job_id)
     counts: dict[str, int] = {}
-    if ids:
+    if attempted_ids:
         with factory() as db:
             rows = db.execute(
-                select(ReportJob.status, func.count()).where(ReportJob.id.in_(ids)).group_by(ReportJob.status)
+                select(ReportJob.status, func.count())
+                .where(ReportJob.id.in_(attempted_ids))
+                .group_by(ReportJob.status)
             ).all()
             counts = {status: int(total) for status, total in rows}
     return {
-        "processed": len(ids),
+        "processed": len(attempted_ids),
         "done": counts.get("done", 0),
         "failed": counts.get("failed", 0),
-        "job_ids": [str(job_id) for job_id in ids],
+        "job_ids": [str(job_id) for job_id in attempted_ids],
     }
 
 

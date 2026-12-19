@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import re
+import threading
 import uuid
 from collections.abc import Callable
 from datetime import UTC, date, datetime
@@ -640,3 +641,123 @@ def test_fx3_month_report_metadata_tracks_prices_used_in_period(
                 assert rows["Nguồn giá"] == "fixture"
                 assert rows["Dữ liệu mô phỏng"] == "Có (dữ liệu mô phỏng)"
                 book.close()
+
+
+def test_worker_recovers_running_job_left_by_stopped_worker(
+    owner: tuple[TestClient, str], vnd_portfolio: str, world: Session, report_dir: Any, drain: Callable[..., Any]
+) -> None:
+    # F14: worker dừng sau khi ghi running nhưng trước khi xong; lượt worker kế tiếp
+    # phải dựng lại job đó tới done và chủ tải được tệp khớp file_sha256.
+    client, token = owner
+    response = _create(client, token, vnd_portfolio, "xlsx")
+    assert response.status_code == 202, response.text
+    job_id = response.json()["id"]
+    world.execute(text("UPDATE report_jobs SET status = 'running' WHERE id = :id"), {"id": job_id})
+    world.commit()
+    # Tệp dở dang của lượt chết không được che tệp đúng của lượt phục hồi.
+    partial = report_dir / vnd_portfolio / f"{job_id}.xlsx"
+    partial.parent.mkdir(parents=True, exist_ok=True)
+    partial.write_bytes(b"partial-from-stopped-worker")
+
+    summary = drain()
+    assert summary["processed"] >= 1 and summary["done"] == 1 and summary["failed"] == 0, summary
+    job = client.get(f"{PORTFOLIOS}/{vnd_portfolio}/reports/{job_id}").json()
+    assert job["status"] == "done", job
+    download = client.get(f"{PORTFOLIOS}/{vnd_portfolio}/reports/{job_id}/file")
+    assert download.status_code == 200, download.text
+    assert hashlib.sha256(download.content).hexdigest() == job["file_sha256"]
+
+
+def test_second_worker_does_not_steal_actively_running_job(
+    owner: tuple[TestClient, str], vnd_portfolio: str, world: Session, report_dir: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # F14: job đang được worker khác xử lý (render còn treo) không được bị worker thứ hai
+    # dựng lại song song, đánh dấu failed hay ghi tệp đè.
+    client, token = owner
+    response = _create(client, token, vnd_portfolio, "pdf")
+    assert response.status_code == 202, response.text
+    job_id = uuid.UUID(response.json()["id"])
+    entered = threading.Event()
+    release = threading.Event()
+    render_calls: list[int] = []
+    real_render = report_service.render_pdf
+
+    def blocking_render(doc: Any) -> bytes:
+        render_calls.append(1)
+        entered.set()
+        assert release.wait(timeout=30)
+        return real_render(doc)
+
+    monkeypatch.setattr(report_service, "render_pdf", blocking_render)
+    outcome: dict[str, Any] = {}
+
+    def first_worker() -> None:
+        outcome["attempted"] = report_service.run_job(
+            job_id, bind=world.get_bind(), report_dir=str(report_dir), now=START, iprm_version=API_VERSION
+        )
+
+    thread = threading.Thread(target=first_worker, daemon=True)
+    thread.start()
+    try:
+        assert entered.wait(timeout=30), "worker thứ nhất chưa vào render"
+        summary = report_service.process_queued(
+            world.get_bind(), report_dir=str(report_dir), now=START, iprm_version=API_VERSION
+        )
+        assert summary["processed"] == 0, summary
+        assert summary["job_ids"] == [], summary
+        world.expire_all()
+        assert world.get(report_service.ReportJob, job_id).status == "running"
+    finally:
+        release.set()
+        thread.join(timeout=30)
+    assert not thread.is_alive()
+    assert len(render_calls) == 1
+    world.expire_all()
+    finished = world.get(report_service.ReportJob, job_id)
+    assert finished.status == "done"
+    assert finished.file_sha256
+
+
+def test_two_workers_concurrent_queued_job_is_built_once(
+    owner: tuple[TestClient, str], vnd_portfolio: str, world: Session, report_dir: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # F14: hai lượt process_queued đồng thời trên cùng job queued chỉ dựng một lần.
+    client, token = owner
+    response = _create(client, token, vnd_portfolio, "xlsx")
+    assert response.status_code == 202, response.text
+    job_id = response.json()["id"]
+    render_calls: list[int] = []
+    real_render = report_service.render_xlsx
+
+    def counting_render(doc: Any) -> bytes:
+        render_calls.append(1)
+        threading.Event().wait(timeout=0.3)
+        return real_render(doc)
+
+    monkeypatch.setattr(report_service, "render_xlsx", counting_render)
+    summaries: list[dict[str, Any]] = []
+    barrier = threading.Barrier(2)
+
+    def worker() -> None:
+        barrier.wait(timeout=10)
+        summaries.append(
+            report_service.process_queued(
+                world.get_bind(), report_dir=str(report_dir), now=START, iprm_version=API_VERSION
+            )
+        )
+
+    threads = [threading.Thread(target=worker, daemon=True) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=60)
+    assert all(not thread.is_alive() for thread in threads)
+    assert sum(item["processed"] for item in summaries) == 1, summaries
+    assert len(render_calls) == 1, render_calls
+    job = client.get(f"{PORTFOLIOS}/{vnd_portfolio}/reports/{job_id}").json()
+    assert job["status"] == "done", job
+    download = client.get(f"{PORTFOLIOS}/{vnd_portfolio}/reports/{job_id}/file")
+    assert download.status_code == 200
+    assert hashlib.sha256(download.content).hexdigest() == job["file_sha256"]
