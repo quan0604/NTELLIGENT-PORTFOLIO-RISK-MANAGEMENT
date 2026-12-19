@@ -57,6 +57,11 @@ Nguồn F10 là báo cáo vận hành được dán ở lượt `01a28959-b74f-7
 
 TLS tự ký tại 9443 chưa có trust trong lượt kiểm đã lưu. Google OAuth thật, SMTP sandbox và TLS staging thực vẫn **CHƯA KIỂM**. Mailpit, mock, fixture và CI không chứng minh các ca staging thật. Mọi ngoại lệ cần quyết định rõ phạm vi và giới hạn của Chủ dự án.
 
+## F12-FIX2 · sửa guard dựng sạch
+
+IMPLEMENT bổ sung đối chiếu subnet của toàn bộ mạng Docker, route máy thực thi và snapshot route của host daemon. Guard đối chiếu bằng chứng máy và storage riêng với endpoint, ID daemon và Docker root, đồng thời kiểm cấu trúc Compose hiệu lực trước build/up. Kết quả kiểm ngoại tuyến và stub của IMPLEMENT chờ QA độc lập xác minh. Không có lượt build/up hoặc diễn tập runtime trong F12-FIX2.
+
+Các quyết định nghiệm thu F09, F10, F14–F17 giữ nguyên. Website 9443 đúng SHA ứng viên và staging thực F11 tiếp tục **CHỜ BẰNG CHỨNG**.
 ## Danh mục cần hoàn thiện trước trình ký
 
 - QA kiểm README dựng sạch, ERD tại revision 0021, kịch bản 5/10 phút và dự phòng. Ghi thời gian đo, lỗi và phần chưa chạy.

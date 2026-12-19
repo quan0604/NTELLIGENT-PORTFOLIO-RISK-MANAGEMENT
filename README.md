@@ -4,12 +4,21 @@
 
 ## Dựng V3 trên máy thử sạch
 
-Chỉ dùng máy hoặc VM thử đã xác minh có Docker daemon và storage độc lập với máy website. Tên project và Docker context khác nhau chưa chứng minh cách ly. Overlay V3 dùng tag và subnet cố định nên build trên daemon dùng chung có thể làm thay đổi tài nguyên hiện có. Nếu chưa xác minh được máy, daemon và storage riêng, DỪNG. Lần đầu build cần mạng.
+Dùng máy hoặc VM thử đã xác minh có daemon và storage độc lập với website. Overlay V3 dùng tag và subnet cố định. Context khác tên hoặc daemon khác ID chưa đủ chứng minh cách ly. Nếu thiếu bằng chứng về máy, daemon, đường dẫn dữ liệu và storage backing, DỪNG trước build/up.
 
-Dùng một phiên PowerShell dành riêng cho lượt thử. Trên máy website, chỉ đọc ID bằng `docker info --format '{{.ID}}'` và ghi lại qua kênh vận hành. Trên máy thử, xác minh context trỏ đúng daemon thử và nhập ID được bảo vệ vào khối bên dưới. Không dùng lại phiên shell này cho website. Khối đầu định nghĩa các hàm kiểm. Hàm xóa biến môi trường kế thừa trong tiến trình PowerShell, giữ các biến hệ điều hành cần cho công cụ và đặt cấu hình thử tường minh. Docker dùng context được chỉ định sau khi làm sạch môi trường.
+Chạy các khối trong cùng phiên PowerShell riêng trên máy Windows thử nhận cổng loopback. WSL2 hoặc Docker Desktop trên cùng host có thể dùng chung VM, VHDX hoặc storage dù tên distro/context khác nhau. Route Windows cũng có thể khác route trong môi trường chạy daemon. Cần xác minh riêng cả hai và đối chiếu backing disk/VHDX cùng chuỗi đĩa cha với môi trường website. Với context từ xa, route và cổng publish thuộc host của daemon. Quy trình này dừng nếu chưa chứng minh được cổng loopback thuộc máy Windows thử đang thực thi.
+
+### Bằng chứng cách ly và route
+
+DEVOPS cung cấp một tệp JSON kiểm chứng ngoài checkout và SHA-256 của tệp qua kênh vận hành đã xác minh. Người vận hành đối chiếu nguồn hạ tầng, ID máy/VM, ánh xạ endpoint tới daemon, đường dẫn Docker root, đĩa/volume backing và chuỗi đĩa cha của cả hai môi trường. Tệp ghi nguồn, người kiểm, thời điểm và danh sách route IPv4 đầy đủ từ môi trường chạy daemon. Xác nhận cả cổng publish về đúng máy thử. Hash bảo vệ việc đối chiếu đúng tệp đã duyệt, còn tính xác thực và quan hệ backing storage phải được DEVOPS xác minh từ nguồn hạ tầng.
+
+Các trường bắt buộc gồm `schemaVersion` (số 1), `context`, `endpoint`, `daemonId`, `daemonName`, `dockerRoot`, `executorMachineGuid`, `publishedPortsMachineGuid`, `protectedExecutorMachineGuid`, `daemonMachineId`, `protectedMachineId`, `protectedDaemonId`, `storageIds` và `protectedStorageIds` (mảng ID backing ổn định), `independentHost` và `independentStorage` (boolean), `verifiedBy`, `verifiedAtUtc`, `sourceReference`, `routesComplete` (boolean), `routesObservedAtUtc` và `daemonRoutes` (mảng CIDR). Thời điểm dùng ISO 8601 có múi giờ. Snapshot route quá 15 phút cần được làm mới và cấp lại hash trước lần kiểm tiếp theo. Route mặc định `0.0.0.0/0` được nhận diện riêng, các route cụ thể đều được so với ba subnet thử.
+
+Khối đầu định nghĩa các hàm kiểm. Hàm làm sạch biến môi trường chỉ dùng trong phiên thử riêng. Tệp env tạo trong checkout mới chỉ nhận hai khóa do bộ sinh bí mật tạo. Không in JSON Compose, mật khẩu, token hay giá trị canary.
 
 ~~~powershell
 $ErrorActionPreference = 'Stop'
+$F12Product = '33ab6b1ff646f9c26ae8f8a019d709dca033aff3'
 
 function Set-F12Environment {
   $keep = @('PATH','PATHEXT','SYSTEMROOT','WINDIR','COMSPEC','USERPROFILE',
@@ -23,6 +32,7 @@ function Set-F12Environment {
   $env:EDGE_HTTP_PORT = '19491'
   $env:EDGE_HTTPS_PORT = '19492'
   $env:MAILPIT_UI_PORT = '19493'
+  $env:IPRM_API_SUBNET = '10.88.0.0/24'
   $env:IPRM_PUBLIC_BASE_URL = 'https://localhost:19492'
   $env:ALLOWED_ORIGINS = 'https://localhost:19492'
   $env:IPRM_SMTP_URL = 'smtp://mailpit:1025'
@@ -36,168 +46,560 @@ function Set-F12Environment {
   $env:IPRM_FEED_FUTURES_REST = 'http://127.0.0.1:1'
 }
 
-function Assert-F12EnvFile([string]$EnvFile) {
+function Read-F12EnvFile([string]$EnvFile) {
   $seen = @{}
   foreach ($line in @(Get-Content -LiteralPath $EnvFile -Encoding UTF8 -ErrorAction Stop)) {
     if ($line -match '^\s*(#.*)?$') { continue }
-    if ($line -cmatch '^SECRET_KEY=[0-9a-f]{64}$') { $key = 'SECRET_KEY' }
-    elseif ($line -cmatch '^POSTGRES_PASSWORD=[0-9a-f]{48}$') { $key = 'POSTGRES_PASSWORD' }
+    if ($line -cmatch '^SECRET_KEY=([0-9a-f]{64})$') { $key = 'SECRET_KEY'; $value = $Matches[1] }
+    elseif ($line -cmatch '^POSTGRES_PASSWORD=([0-9a-f]{48})$') { $key = 'POSTGRES_PASSWORD'; $value = $Matches[1] }
     else { throw 'Tệp env thử có khóa hoặc định dạng không được phép' }
     if ($seen.ContainsKey($key)) { throw 'Tệp env thử có khóa trùng' }
-    $seen[$key] = $true
+    $seen[$key] = $value
   }
   if ($seen.Count -ne 2) { throw 'Tệp env thử thiếu khóa bắt buộc' }
+  return $seen
 }
 
-function Assert-F12Config($Config) {
-  $expectedServices = @('postgres','migrate','backend','maintenance','worker',
-    'frontend','edge','feed','mailpit')
-  $services = $Config.services.PSObject.Properties
-  if (@(Compare-Object $expectedServices @($services.Name)).Count -ne 0) {
-    throw 'Danh sách service không đúng'
+function Assert-F12Keys($Object, [string[]]$Keys, [string]$Label, [switch]$AllowSubset) {
+  if ($null -eq $Object) {
+    if ($Keys.Count -eq 0) { return }
+    throw "Thiếu $Label"
   }
-  $expected = @{
-    IPRM_GOOGLE_CLIENT_ID = ''; IPRM_GOOGLE_CLIENT_SECRET = ''
-    IPRM_SMTP_URL = 'smtp://mailpit:1025'; IPRM_SMTP_FROM = 'iprm-demo@localhost'
-    IPRM_SMTP_USER = ''; IPRM_SMTP_PASSWORD = ''; IPRM_SMTP_STARTTLS = 'false'
-    IPRM_PUBLIC_BASE_URL = 'https://localhost:19492'; ALLOWED_ORIGINS = 'https://localhost:19492'
-    ANTHROPIC_API_KEY = ''; TWELVE_DATA_API_KEY = ''; IPRM_AI_PROVIDER = 'stub'
-    IPRM_FEED_MODE = 'simulated'; IPRM_FEED_SPOT_WS = 'ws://127.0.0.1:1'
-    IPRM_FEED_FUTURES_WS = 'ws://127.0.0.1:1'
-    IPRM_FEED_SPOT_REST = 'http://127.0.0.1:1'; IPRM_FEED_FUTURES_REST = 'http://127.0.0.1:1'
+  if ($Object -isnot [pscustomobject]) { throw "Sai kiểu $Label" }
+  $actual = @($Object.PSObject.Properties | ForEach-Object { $_.Name })
+  foreach ($key in $actual) {
+    if ($Keys -cnotcontains $key) { throw "Khóa ngoài danh sách tại $Label" }
   }
-  $required = @{
-    postgres = @(); frontend = @(); edge = @()
-    migrate = @('ALLOWED_ORIGINS','TWELVE_DATA_API_KEY')
-    maintenance = @('ALLOWED_ORIGINS','TWELVE_DATA_API_KEY')
-    backend = @('ALLOWED_ORIGINS','TWELVE_DATA_API_KEY','IPRM_GOOGLE_CLIENT_ID',
-      'IPRM_GOOGLE_CLIENT_SECRET','IPRM_PUBLIC_BASE_URL','IPRM_SMTP_URL','IPRM_SMTP_FROM',
-      'IPRM_AI_PROVIDER','ANTHROPIC_API_KEY')
-    worker = @('ALLOWED_ORIGINS','TWELVE_DATA_API_KEY','IPRM_SMTP_URL','IPRM_SMTP_FROM',
-      'IPRM_AI_PROVIDER','ANTHROPIC_API_KEY')
-    feed = @('IPRM_SMTP_URL','IPRM_SMTP_FROM','IPRM_SMTP_USER','IPRM_SMTP_PASSWORD',
-      'IPRM_SMTP_STARTTLS','IPRM_FEED_MODE','IPRM_FEED_SPOT_WS','IPRM_FEED_FUTURES_WS',
-      'IPRM_FEED_SPOT_REST','IPRM_FEED_FUTURES_REST')
-    mailpit = @()
+  if (-not $AllowSubset) {
+    foreach ($key in $Keys) {
+      if ($actual -cnotcontains $key) { throw "Thiếu khóa tại $Label / $key" }
+    }
   }
-  foreach ($service in $services) {
-    $name = $service.Name
-    $environment = $service.Value.environment
-    foreach ($key in $required[$name]) {
-      if ($null -eq $environment -or $null -eq $environment.PSObject.Properties[$key]) {
-        throw "Thiếu cấu hình $name / $key"
+}
+
+function Get-F12Range([string]$Cidr) {
+  $parts = $Cidr.Split('/')
+  if ($parts.Count -ne 2 -or $parts[1] -notmatch '^[0-9]{1,3}$') { throw 'CIDR không hợp lệ' }
+  $prefix = [int]$parts[1]
+  if ($parts[0].Contains(':')) {
+    $ip = $null
+    if ($prefix -gt 128 -or -not [Net.IPAddress]::TryParse($parts[0], [ref]$ip) -or
+        $ip.AddressFamily -ne [Net.Sockets.AddressFamily]::InterNetworkV6 -or $ip.IsIPv4MappedToIPv6) {
+      throw 'CIDR IPv6 không hợp lệ'
+    }
+    return [pscustomobject]@{ Family = 6; Prefix = $prefix }
+  }
+  if ($parts[0] -notmatch '^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$' -or
+      $prefix -gt 32) { throw 'CIDR IPv4 không hợp lệ' }
+  $number = [uint64]0
+  foreach ($octet in $parts[0].Split('.')) {
+    $n = [int]$octet
+    if ($n -gt 255) { throw 'Octet IPv4 không hợp lệ' }
+    $number = $number * 256 + $n
+  }
+  $size = [uint64][math]::Pow(2, (32 - $prefix))
+  $start = [uint64]([math]::Floor($number / $size) * $size)
+  return [pscustomobject]@{ Family = 4; Prefix = $prefix; Start = $start; End = ($start + $size - 1) }
+}
+
+function Assert-F12NetworkSafety($Networks, $ExecutorRoutes, $DaemonRoutes) {
+  $wanted = @('10.88.0.0/24','10.98.1.0/24','10.98.2.0/24')
+  if (@($Networks).Count -eq 0 -or @($ExecutorRoutes).Count -eq 0 -or @($DaemonRoutes).Count -eq 0) {
+    throw 'Thiếu inventory mạng hoặc route'
+  }
+  $seen = @{}
+  $sources = @()
+  foreach ($network in $Networks) {
+    if ([string]::IsNullOrWhiteSpace($network.Name) -or $seen.ContainsKey($network.Name)) {
+      throw 'Tên mạng thiếu hoặc trùng'
+    }
+    $seen[$network.Name] = $true
+    $subnets = @($network.Subnets | Where-Object { $null -ne $_ })
+    if ($subnets.Count -eq 0 -and $network.Name -notin @('host','none')) {
+      throw 'Không đọc được IPAM của mạng'
+    }
+    foreach ($subnet in $subnets) {
+      $sources += [pscustomobject]@{ Kind = 'network'; Cidr = $subnet }
+    }
+  }
+  foreach ($route in $ExecutorRoutes) { $sources += [pscustomobject]@{ Kind = 'executor-route'; Cidr = $route } }
+  foreach ($route in $DaemonRoutes) { $sources += [pscustomobject]@{ Kind = 'daemon-route'; Cidr = $route } }
+  foreach ($source in $sources) {
+    $range = Get-F12Range $source.Cidr
+    if ($range.Family -ne 4) { continue }
+    if ($source.Kind -ne 'network' -and $range.Prefix -eq 0) { continue }
+    foreach ($target in $wanted) {
+      $candidate = Get-F12Range $target
+      if ($range.Start -le $candidate.End -and $candidate.Start -le $range.End) {
+        throw ("Subnet trùng tại " + $source.Kind + " với " + $target)
       }
     }
-    if ($null -ne $environment) {
-      foreach ($item in $environment.PSObject.Properties) {
-        $key = $item.Name
-        if ($expected.ContainsKey($key)) {
-          if ([string]$item.Value -cne [string]$expected[$key]) {
-            throw "Cấu hình bị chặn tại $name / $key"
-          }
-        } elseif ($key -match 'SMTP|GOOGLE|OAUTH|ANTHROPIC|TWELVE_DATA|PUBLIC_BASE_URL|ALLOWED_ORIGINS') {
-          throw "Khóa nhạy cảm ngoài danh sách tại $name / $key"
+  }
+}
+
+function Convert-F12Utc($Value) {
+  if ($Value -is [DateTime] -and $Value.Kind -ne [DateTimeKind]::Unspecified) {
+    return [DateTimeOffset]$Value
+  }
+  $parsed = [DateTimeOffset]::MinValue
+  if ($Value -isnot [string] -or $Value -notmatch '(Z|[+-][0-9]{2}:[0-9]{2})$' -or
+      -not [DateTimeOffset]::TryParse($Value, [ref]$parsed)) { throw 'Thời điểm không hợp lệ' }
+  return $parsed
+}
+
+function Assert-F12Isolation($Evidence, $Daemon, [string]$Context, [string]$ExecutorGuid,
+                             [string]$ProtectedDaemonId) {
+  $required = @('schemaVersion','context','endpoint','daemonId','daemonName','dockerRoot',
+    'executorMachineGuid','publishedPortsMachineGuid','protectedExecutorMachineGuid',
+    'daemonMachineId','protectedMachineId','protectedDaemonId','storageIds','protectedStorageIds',
+    'independentHost','independentStorage','verifiedBy','verifiedAtUtc','sourceReference',
+    'routesComplete','routesObservedAtUtc','daemonRoutes')
+  Assert-F12Keys $Evidence $required 'bằng chứng cách ly'
+  if (($Evidence.schemaVersion -isnot [int] -and $Evidence.schemaVersion -isnot [long]) -or
+      $Evidence.schemaVersion -ne 1 -or $Evidence.independentHost -isnot [bool] -or
+      $Evidence.independentStorage -isnot [bool] -or $Evidence.routesComplete -isnot [bool] -or
+      -not $Evidence.independentHost -or -not $Evidence.independentStorage -or -not $Evidence.routesComplete) {
+    throw 'Chưa xác minh độc lập máy, storage hoặc route'
+  }
+  foreach ($key in @('context','endpoint','daemonId','daemonName','dockerRoot','executorMachineGuid',
+      'publishedPortsMachineGuid','protectedExecutorMachineGuid','daemonMachineId','protectedMachineId',
+      'protectedDaemonId','verifiedBy','sourceReference')) {
+    if ($Evidence.$key -isnot [string] -or [string]::IsNullOrWhiteSpace($Evidence.$key) -or
+        $Evidence.$key -match '^\s*<') { throw "Thiếu bằng chứng $key" }
+  }
+  if ($Evidence.context -cne $Context -or $Evidence.endpoint -cne $Daemon.Endpoint -or
+      $Evidence.daemonId -cne $Daemon.Id -or $Evidence.daemonName -cne $Daemon.Name -or
+      $Evidence.dockerRoot -cne $Daemon.Root -or $Evidence.executorMachineGuid -ine $ExecutorGuid -or
+      $Evidence.publishedPortsMachineGuid -ine $ExecutorGuid -or
+      $Evidence.protectedDaemonId -cne $ProtectedDaemonId) { throw 'Bằng chứng không khớp đích đang kiểm' }
+  if ($Daemon.Id -eq $ProtectedDaemonId -or
+      $Evidence.daemonMachineId -ieq $Evidence.protectedMachineId -or
+      $Evidence.executorMachineGuid -ieq $Evidence.protectedExecutorMachineGuid) {
+    throw 'Máy hoặc daemon trùng môi trường được bảo vệ'
+  }
+  if ($Evidence.storageIds -isnot [array] -or $Evidence.protectedStorageIds -isnot [array] -or
+      $Evidence.storageIds.Count -eq 0 -or $Evidence.protectedStorageIds.Count -eq 0) {
+    throw 'Thiếu ID storage backing'
+  }
+  foreach ($id in @($Evidence.storageIds) + @($Evidence.protectedStorageIds)) {
+    if ($id -isnot [string] -or [string]::IsNullOrWhiteSpace($id) -or $id -match '^\s*<') {
+      throw 'ID storage không hợp lệ'
+    }
+  }
+  foreach ($id in $Evidence.storageIds) {
+    if ($Evidence.protectedStorageIds -icontains $id) { throw 'Storage backing trùng website' }
+  }
+  if ($Evidence.daemonRoutes -isnot [array] -or $Evidence.daemonRoutes.Count -eq 0) {
+    throw 'Thiếu route của môi trường daemon'
+  }
+  $verified = Convert-F12Utc $Evidence.verifiedAtUtc
+  $observed = Convert-F12Utc $Evidence.routesObservedAtUtc
+  $now = [DateTimeOffset]::UtcNow
+  if ($verified -gt $now -or $observed -gt $now -or $observed -lt $now.AddMinutes(-15)) {
+    throw 'Bằng chứng thời gian không hợp lệ hoặc snapshot route đã cũ'
+  }
+}
+
+function Read-F12Isolation([string]$Path, [string]$Sha256, $Daemon, [string]$Context,
+                            [string]$ExecutorGuid, [string]$ProtectedDaemonId) {
+  if (-not [IO.Path]::IsPathRooted($Path) -or $Sha256 -notmatch '^[0-9a-fA-F]{64}$' -or
+      -not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw 'Thiếu tệp hoặc hash bằng chứng cách ly' }
+  $bytes = [IO.File]::ReadAllBytes($Path)
+  $hasher = [Security.Cryptography.SHA256]::Create()
+  try { $digest = [BitConverter]::ToString($hasher.ComputeHash($bytes)).Replace('-','') }
+  finally { $hasher.Dispose() }
+  if ($digest -ine $Sha256) { throw 'Hash bằng chứng cách ly không khớp' }
+  try {
+    $text = [Text.Encoding]::UTF8.GetString($bytes).TrimStart([char]0xFEFF)
+    $evidence = $text | ConvertFrom-Json -ErrorAction Stop
+  } catch { throw 'Không đọc được bằng chứng cách ly' }
+  Assert-F12Isolation $evidence $Daemon $Context $ExecutorGuid $ProtectedDaemonId
+  return $evidence
+}
+
+function Get-F12DockerOutput([string]$Context, [string[]]$Arguments) {
+  if ([string]::IsNullOrWhiteSpace($Context) -or $Context -like '<*') { throw 'Thiếu context đã xác minh' }
+  try {
+    $out = @(& docker --context $Context @Arguments 2>$null)
+    if ($LASTEXITCODE -ne 0) { throw 'Lệnh Docker thất bại' }
+  } catch { throw 'Không đọc được inventory Docker của context đã chọn' }
+  return $out
+}
+
+function Get-F12Daemon([string]$Context) {
+  $endpoint = @(Get-F12DockerOutput $Context @('context','inspect',$Context,'--format','{{.Endpoints.docker.Host}}'))
+  $info = @(Get-F12DockerOutput $Context @('info','--format','{{.ID}}|{{.Name}}|{{.DockerRootDir}}|{{.OSType}}'))
+  if ($endpoint.Count -ne 1 -or $info.Count -ne 1 -or [string]::IsNullOrWhiteSpace($endpoint[0])) {
+    throw 'Không xác định được endpoint hoặc daemon'
+  }
+  $fields = $info[0].Split('|')
+  if ($fields.Count -ne 4 -or @($fields | Where-Object { [string]::IsNullOrWhiteSpace($_) }).Count -gt 0 -or
+      $fields[3] -ne 'linux') { throw 'Thông tin daemon thiếu hoặc không phải Linux' }
+  return [pscustomobject]@{ Endpoint = $endpoint[0]; Id = $fields[0]; Name = $fields[1]; Root = $fields[2] }
+}
+
+function Get-F12Networks([string]$Context) {
+  $rows = @(Get-F12DockerOutput $Context @('network','ls','--no-trunc','--format','{{.ID}}|{{.Name}}'))
+  if ($rows.Count -eq 0) { throw 'Không đọc được danh sách mạng Docker' }
+  foreach ($row in $rows) {
+    $fields = $row.Split('|')
+    if ($fields.Count -ne 2 -or [string]::IsNullOrWhiteSpace($fields[0]) -or
+        [string]::IsNullOrWhiteSpace($fields[1])) { throw 'Inventory mạng sai định dạng' }
+    $raw = @(Get-F12DockerOutput $Context @('network','inspect','--format','{{json .IPAM.Config}}',$fields[0]))
+    if ($raw.Count -ne 1) { throw 'Không đọc được IPAM mạng' }
+    try { $ipam = $raw[0] | ConvertFrom-Json -ErrorAction Stop }
+    catch { throw 'IPAM mạng sai định dạng' }
+    $subnets = @()
+    foreach ($entry in @($ipam)) {
+      if ($null -eq $entry) { continue }
+      if ($entry.Subnet -isnot [string] -or [string]::IsNullOrWhiteSpace($entry.Subnet)) {
+        throw 'IPAM thiếu subnet'
+      }
+      $subnets += $entry.Subnet
+    }
+    [pscustomobject]@{ Name = $fields[1]; Subnets = $subnets }
+  }
+}
+
+function Get-F12ExecutorRoutes {
+  try { $routes = @(Get-NetRoute -AddressFamily IPv4 -PolicyStore ActiveStore -ErrorAction Stop) }
+  catch { throw 'Không đọc được route IPv4 của máy thực thi' }
+  if ($routes.Count -eq 0) { throw 'Danh sách route máy thực thi rỗng' }
+  foreach ($route in $routes) {
+    if ($route.DestinationPrefix -isnot [string] -or [string]::IsNullOrWhiteSpace($route.DestinationPrefix)) {
+      throw 'Route máy thực thi thiếu prefix'
+    }
+    $route.DestinationPrefix
+  }
+}
+
+function Get-F12ExecutorGuid {
+  try { $id = Get-ItemPropertyValue -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Cryptography' -Name MachineGuid -ErrorAction Stop }
+  catch { throw 'Không đọc được định danh máy thực thi' }
+  if ([string]::IsNullOrWhiteSpace($id)) { throw 'Định danh máy thực thi rỗng' }
+  return $id
+}
+
+function Assert-F12Config($Config, [string]$DeployDir, [string]$EnvFile) {
+  $secrets = Read-F12EnvFile $EnvFile
+  Assert-F12Keys $Config @('name','services','networks','volumes','x-backend-build','x-backend-env',
+    'x-backend-notify-ai-env') 'Compose' -AllowSubset
+  foreach ($key in @('name','services','networks','volumes')) {
+    if ($null -eq $Config.$key) { throw "Compose thiếu $key" }
+  }
+  if ($Config.name -isnot [string] -or $Config.name -cne 'iprm-f12-demo') { throw 'Tên project sai' }
+  $names = @('postgres','migrate','backend','maintenance','worker','frontend','edge','feed','mailpit')
+  Assert-F12Keys $Config.services $names 'service'
+  $nets = @{
+    postgres = @('iprm_data'); migrate = @('iprm_data'); maintenance = @('iprm_data')
+    backend = @('iprm_api','iprm_data'); worker = @('iprm_data')
+    frontend = @('iprm_web'); edge = @('iprm_api','iprm_web')
+    feed = @('iprm_data','iprm_web'); mailpit = @('iprm_data','iprm_web')
+  }
+  $subnets = @{ iprm_api = '10.88.0.0/24'; iprm_data = '10.98.1.0/24'; iprm_web = '10.98.2.0/24' }
+  Assert-F12Keys $Config.networks @($subnets.Keys) 'network'
+  foreach ($name in $subnets.Keys) {
+    $network = $Config.networks.$name
+    Assert-F12Keys $network @('name','ipam') "network $name"
+    if ($network.name -isnot [string] -or $network.name -cne ("iprm-f12-demo_" + $name)) { throw "Tên network sai tại $name" }
+    Assert-F12Keys $network.ipam @('config') "IPAM $name"
+    $cfg = $network.ipam.config
+    if ($cfg -isnot [array] -or $cfg.Count -ne 1) { throw "IPAM sai kiểu tại $name" }
+    Assert-F12Keys $cfg[0] @('subnet') "subnet $name"
+    if ($cfg[0].subnet -isnot [string] -or $cfg[0].subnet -cne $subnets[$name]) {
+      throw "Subnet sai tại $name"
+    }
+  }
+  $volumes = @('iprm_demo_pgdata','iprm_reports','edge_tls')
+  Assert-F12Keys $Config.volumes $volumes 'volume'
+  foreach ($name in $volumes) {
+    $volume = $Config.volumes.$name
+    Assert-F12Keys $volume @('name') "volume $name"
+    if ($volume.name -isnot [string] -or $volume.name -cne ("iprm-f12-demo_" + $name)) { throw "Tên volume sai tại $name" }
+  }
+  $mounts = @{
+    postgres = @('iprm_demo_pgdata','/var/lib/postgresql/data','rw')
+    backend = @('iprm_reports','/data/reports','ro')
+    worker = @('iprm_reports','/data/reports','rw')
+    edge = @('edge_tls','/etc/nginx/tls','rw')
+  }
+  $baseEnv = @('ALLOWED_ORIGINS','COOKIE_SECURE','DATABASE_URL','FORWARDED_ALLOW_IPS',
+    'LOGIN_HASH_CONCURRENCY','LOGIN_LOCK_MINUTES','LOGIN_MAX_ATTEMPTS','SECRET_KEY',
+    'SESSION_ABSOLUTE_HOURS','SESSION_IDLE_MINUTES','TWELVE_DATA_API_KEY',
+    'UVICORN_TIMEOUT_WORKER_HEALTHCHECK','WEB_CONCURRENCY')
+  $notify = @('ANTHROPIC_API_KEY','IPRM_AI_DAILY_LIMIT','IPRM_AI_MODEL','IPRM_AI_PROVIDER',
+    'IPRM_SMTP_FROM','IPRM_SMTP_URL')
+  $envKeys = @{
+    postgres = @('POSTGRES_DB','POSTGRES_USER','POSTGRES_PASSWORD')
+    migrate = $baseEnv; maintenance = $baseEnv
+    backend = $baseEnv + $notify + @('IPRM_FEED_STALE_SECONDS','IPRM_GOOGLE_CLIENT_ID',
+      'IPRM_GOOGLE_CLIENT_SECRET','IPRM_PUBLIC_BASE_URL')
+    worker = $baseEnv + $notify + @('WORKER_REPORT_INTERVAL')
+    feed = @('DATABASE_URL','SECRET_KEY','IPRM_FEED_FUTURES_REST','IPRM_FEED_FUTURES_WS',
+      'IPRM_FEED_MODE','IPRM_FEED_SPOT_REST','IPRM_FEED_SPOT_WS','IPRM_FEED_STALE_SECONDS',
+      'IPRM_SMTP_FROM','IPRM_SMTP_PASSWORD','IPRM_SMTP_STARTTLS','IPRM_SMTP_URL','IPRM_SMTP_USER')
+    edge = @('EDGE_HSTS_MAX_AGE','EDGE_HTTPS_PORT'); frontend = @(); mailpit = @()
+  }
+  $values = @{
+    POSTGRES_DB = 'iprm'; POSTGRES_USER = 'iprm'; POSTGRES_PASSWORD = $secrets.POSTGRES_PASSWORD
+    SECRET_KEY = $secrets.SECRET_KEY
+    DATABASE_URL = ('postgresql+psycopg://iprm:{0}@postgres:5432/iprm' -f $secrets.POSTGRES_PASSWORD)
+    ALLOWED_ORIGINS = 'https://localhost:19492'; COOKIE_SECURE = 'true'
+    FORWARDED_ALLOW_IPS = '10.88.0.0/24'; LOGIN_HASH_CONCURRENCY = '1'
+    LOGIN_LOCK_MINUTES = '15'; LOGIN_MAX_ATTEMPTS = '5'; SESSION_ABSOLUTE_HOURS = '168'
+    SESSION_IDLE_MINUTES = '30'; TWELVE_DATA_API_KEY = ''
+    UVICORN_TIMEOUT_WORKER_HEALTHCHECK = '30'; WEB_CONCURRENCY = '2'
+    ANTHROPIC_API_KEY = ''; IPRM_AI_DAILY_LIMIT = '20'; IPRM_AI_MODEL = 'claude-opus-5-5'
+    IPRM_AI_PROVIDER = 'stub'; IPRM_SMTP_FROM = 'iprm-demo@localhost'
+    IPRM_SMTP_URL = 'smtp://mailpit:1025'; IPRM_SMTP_USER = ''; IPRM_SMTP_PASSWORD = ''
+    IPRM_SMTP_STARTTLS = 'false'; IPRM_GOOGLE_CLIENT_ID = ''; IPRM_GOOGLE_CLIENT_SECRET = ''
+    IPRM_PUBLIC_BASE_URL = 'https://localhost:19492'; IPRM_FEED_STALE_SECONDS = '15'
+    IPRM_FEED_MODE = 'simulated'; IPRM_FEED_SPOT_WS = 'ws://127.0.0.1:1'
+    IPRM_FEED_FUTURES_WS = 'ws://127.0.0.1:1'; IPRM_FEED_SPOT_REST = 'http://127.0.0.1:1'
+    IPRM_FEED_FUTURES_REST = 'http://127.0.0.1:1'; WORKER_REPORT_INTERVAL = '10'
+    EDGE_HSTS_MAX_AGE = '0'; EDGE_HTTPS_PORT = '19492'
+  }
+  $repoDir = Split-Path -Parent $DeployDir
+  foreach ($name in $names) {
+    $svc = $Config.services.$name
+    Assert-F12Keys $svc @('deploy','restart','command','entrypoint','environment','image','networks',
+      'volumes','build','depends_on','healthcheck','ports','pull_policy') "service $name" -AllowSubset
+    if ($null -ne $svc.entrypoint) { throw "Entrypoint ngoài phạm vi tại $name" }
+    $image = 'iprm-v3-backend:local'
+    if ($name -eq 'frontend') { $image = 'iprm-v3-frontend:local' }
+    if ($name -eq 'edge') { $image = 'iprm-v3-edge:local' }
+    if ($name -eq 'postgres') { $image = 'postgres:17' }
+    if ($name -eq 'mailpit') { $image = 'axllent/mailpit:v1.34.1' }
+    if ($svc.image -isnot [string] -or $svc.image -cne $image) { throw "Image sai tại $name" }
+    if ($name -in @('postgres','mailpit')) {
+      if ($null -ne $svc.build) { throw "Build ngoài phạm vi tại $name" }
+    } else {
+      $buildKeys = @('context','dockerfile')
+      if ($name -eq 'frontend') { $buildKeys += 'args' }
+      Assert-F12Keys $svc.build $buildKeys "build $name"
+      $context = Join-Path $repoDir 'backend'
+      if ($name -eq 'frontend') { $context = Join-Path $repoDir 'frontend' }
+      if ($name -eq 'edge') { $context = Join-Path $DeployDir 'nginx' }
+      if ($svc.build.context -isnot [string] -or -not [IO.Path]::IsPathRooted($svc.build.context) -or
+          [IO.Path]::GetFullPath($svc.build.context) -ine [IO.Path]::GetFullPath($context) -or
+          $svc.build.dockerfile -isnot [string] -or $svc.build.dockerfile -cne 'Dockerfile') { throw "Build context sai tại $name" }
+      if ($name -eq 'frontend') {
+        Assert-F12Keys $svc.build.args @('VITE_UI','VITE_UI_V2') 'build args frontend'
+        if ($svc.build.args.VITE_UI -isnot [string] -or $svc.build.args.VITE_UI_V2 -isnot [string] -or $svc.build.args.VITE_UI -cne 'v3' -or $svc.build.args.VITE_UI_V2 -cne '') {
+          throw 'Build args frontend sai'
         }
       }
     }
+    if ($name -eq 'feed') {
+      if ($svc.pull_policy -isnot [string] -or $svc.pull_policy -cne 'build') { throw 'Pull policy feed sai' }
+    } elseif ($null -ne $svc.pull_policy) { throw "Pull policy ngoài phạm vi tại $name" }
+    Assert-F12Keys $svc.networks $nets[$name] "network service $name"
+    foreach ($network in $nets[$name]) {
+      $options = $svc.networks.$network
+      if ($null -ne $options) { Assert-F12Keys $options @() "network options $name" }
+    }
+    Assert-F12Keys $svc.environment $envKeys[$name] "environment $name"
+    foreach ($key in $envKeys[$name]) {
+      $value = $svc.environment.$key
+      if (-not $values.ContainsKey($key) -or $value -isnot [string] -or $value -cne $values[$key]) {
+        throw "Environment bị chặn tại $name / $key"
+      }
+    }
+    $actualMounts = @()
+    if ($null -ne $svc.volumes) {
+      if ($svc.volumes -isnot [array]) { throw "Mount sai kiểu tại $name" }
+      $actualMounts = @($svc.volumes)
+    }
+    if ($mounts.ContainsKey($name)) {
+      if ($actualMounts.Count -ne 1) { throw "Số mount sai tại $name" }
+      $mount = $actualMounts[0]
+      Assert-F12Keys $mount @('type','source','target','read_only','volume') "mount $name" -AllowSubset
+      if ($mount.type -isnot [string] -or $mount.source -isnot [string] -or
+          $mount.target -isnot [string] -or
+          ($null -ne $mount.read_only -and $mount.read_only -isnot [bool]) -or
+          $mount.type -cne 'volume' -or $mount.source -cne $mounts[$name][0] -or
+          $mount.target -cne $mounts[$name][1] -or
+          (($mount.read_only -eq $true) -ne ($mounts[$name][2] -eq 'ro'))) {
+        throw "Mount sai tại $name"
+      }
+      if ($null -ne $mount.volume) { Assert-F12Keys $mount.volume @() "volume options $name" }
+    } elseif ($actualMounts.Count -ne 0) { throw "Mount ngoài phạm vi tại $name" }
     $ports = @()
-    if ($null -ne $service.Value.ports) { $ports = @($service.Value.ports) }
+    if ($null -ne $svc.ports) {
+      if ($svc.ports -isnot [array]) { throw "Port sai kiểu tại $name" }
+      $ports = @($svc.ports)
+    }
     $wanted = @()
     if ($name -eq 'edge') { $wanted = @('80:19491','443:19492') }
     if ($name -eq 'mailpit') { $wanted = @('8025:19493') }
     $actual = @()
     foreach ($port in $ports) {
-      if ($port.host_ip -ne '127.0.0.1' -or $port.protocol -ne 'tcp') {
-        throw "Cổng công bố không hợp lệ tại $name"
-      }
-      $actual += "$($port.target):$($port.published)"
+      Assert-F12Keys $port @('host_ip','target','published','protocol','mode') "port $name" -AllowSubset
+      if ($port.host_ip -isnot [string] -or $port.protocol -isnot [string] -or
+          $port.published -isnot [string] -or
+          ($port.target -isnot [int] -and $port.target -isnot [long]) -or
+          $port.host_ip -cne '127.0.0.1' -or $port.protocol -cne 'tcp' -or
+          ($null -ne $port.mode -and ($port.mode -isnot [string] -or $port.mode -cne 'ingress'))) { throw "Port sai tại $name" }
+      $actual += ("{0}:{1}" -f $port.target, $port.published)
     }
-    if (@(Compare-Object $wanted $actual).Count -ne 0) {
-      throw "Cổng công bố sai tại $name"
+    if ($actual.Count -ne $wanted.Count -or @($actual | Where-Object { $_ -notin $wanted }).Count -gt 0 -or
+        @($actual | Select-Object -Unique).Count -ne $actual.Count) { throw "Port sai tại $name" }
+    if ($null -ne $svc.depends_on) {
+      foreach ($dep in $svc.depends_on.PSObject.Properties) {
+        if ($dep.Name -notin $names) { throw "Dependency ngoài phạm vi tại $name" }
+        Assert-F12Keys $dep.Value @('condition','required','restart') "dependency $name" -AllowSubset
+      }
+    }
+    if ($null -ne $svc.deploy) {
+      Assert-F12Keys $svc.deploy @('resources','placement') "deploy $name" -AllowSubset
+      if ($null -ne $svc.deploy.placement) { Assert-F12Keys $svc.deploy.placement @() "placement $name" }
+      Assert-F12Keys $svc.deploy.resources @('limits') "resources $name"
+      Assert-F12Keys $svc.deploy.resources.limits @('cpus','memory') "limits $name"
     }
   }
 }
 
-function Assert-F12Compose([string[]]$DockerTarget, [string[]]$ComposeArgs, [string]$EnvFile) {
+function Get-F12ComposeArgs([string]$DeployDir, [string]$EnvFile) {
+  $dir = [IO.Path]::GetFullPath($DeployDir)
+  $argsList = @('--project-directory',$dir,'-p','iprm-f12-demo','--env-file',[IO.Path]::GetFullPath($EnvFile))
+  foreach ($file in @('compose.yaml','compose.mail.yaml','compose.v3.yaml','compose.v3.mail.yaml')) {
+    $argsList += @('-f',(Join-Path $dir $file))
+  }
+  return ,$argsList
+}
+
+function Assert-F12Checkout([string]$DeployDir) {
+  $repo = Split-Path -Parent ([IO.Path]::GetFullPath($DeployDir))
+  $head = @(git -C $repo rev-parse HEAD 2>$null)
+  if ($LASTEXITCODE -ne 0 -or $head.Count -ne 1 -or $head[0] -cne $F12Product) {
+    throw 'Checkout thử sai SHA'
+  }
+  $status = @(git -C $repo status --porcelain --untracked-files=all 2>$null)
+  if ($LASTEXITCODE -ne 0 -or $status.Count -ne 0) { throw 'Checkout thử có thay đổi' }
+}
+
+function Assert-F12Compose([string]$Context, [string]$DeployDir, [string]$EnvFile) {
   Set-F12Environment
-  Assert-F12EnvFile $EnvFile
+  Assert-F12Checkout $DeployDir
+  $expectedEnv = [IO.Path]::GetFullPath((Join-Path $DeployDir '.env'))
+  $actualEnv = [IO.Path]::GetFullPath($EnvFile)
+  if ($actualEnv -ine $expectedEnv -or -not (Test-Path -LiteralPath $actualEnv -PathType Leaf)) {
+    throw 'Tệp env phải thuộc checkout thử'
+  }
+  $envItem = Get-Item -LiteralPath $actualEnv -ErrorAction Stop
+  if (($envItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+    throw 'Tệp env thử là liên kết'
+  }
+  $null = Read-F12EnvFile $EnvFile
+  $composeArgs = Get-F12ComposeArgs $DeployDir $EnvFile
   try {
-    $raw = @(& docker @DockerTarget compose @ComposeArgs config --format json 2>$null)
-    if ($LASTEXITCODE -ne 0) { throw 'Compose thất bại' }
+    $raw = @(Get-F12DockerOutput $Context (@('compose') + $composeArgs + @('config','--format','json')))
     $config = ($raw -join "`n") | ConvertFrom-Json -ErrorAction Stop
-  } catch { throw 'Không đọc được cấu hình Compose hợp nhất' }
-  Assert-F12Config $config
-  Write-Output 'Compose hợp nhất đã qua kiểm tra từng service'
+  } catch { throw 'Không đọc được Compose hợp nhất' }
+  Assert-F12Config $config $DeployDir $EnvFile
+}
+
+function Assert-F12Preflight([string]$Context, [string]$ProtectedDaemonId, [string]$EvidencePath,
+                             [string]$EvidenceSha256, [ValidateSet('Build','Up')][string]$Phase,
+                             $BuiltImages) {
+  $daemon = Get-F12Daemon $Context
+  if ([string]::IsNullOrWhiteSpace($ProtectedDaemonId) -or $ProtectedDaemonId -like '<*' -or
+      $daemon.Id -eq $ProtectedDaemonId) { throw 'ID daemon được bảo vệ thiếu hoặc trùng' }
+  $executorGuid = Get-F12ExecutorGuid
+  $proof = Read-F12Isolation $EvidencePath $EvidenceSha256 $daemon $Context $executorGuid $ProtectedDaemonId
+  $networks = @(Get-F12Networks $Context)
+  $routes = @(Get-F12ExecutorRoutes)
+  Assert-F12NetworkSafety $networks $routes $proof.daemonRoutes
+  $containers = @(Get-F12DockerOutput $Context @('ps','-aq'))
+  $volumes = @(Get-F12DockerOutput $Context @('volume','ls','-q'))
+  if ($containers.Count -ne 0 -or $volumes.Count -ne 0) { throw 'Daemon thử có container hoặc volume' }
+  if (@($networks | Where-Object { $_.Name -notin @('bridge','host','none') }).Count -gt 0) {
+    throw 'Daemon thử có mạng custom'
+  }
+  $images = @(Get-F12DockerOutput $Context @('image','ls','--format','{{.Repository}}:{{.Tag}}'))
+  $v3 = @($images | Where-Object { $_ -match '^iprm-v3-' })
+  if ($Phase -eq 'Build' -and $v3.Count -gt 0) { throw 'Daemon thử đã có tag V3' }
+  if ($Phase -eq 'Up') {
+    $expected = @('iprm-v3-backend:local','iprm-v3-frontend:local','iprm-v3-edge:local')
+    if ($null -eq $BuiltImages -or $BuiltImages.Count -ne 3 -or $v3.Count -ne 3 -or
+        @($v3 | Where-Object { $_ -notin $expected }).Count -gt 0 -or
+        @($v3 | Select-Object -Unique).Count -ne 3) { throw 'Thiếu inventory image sau build' }
+    foreach ($tag in $expected) {
+      $id = @(Get-F12DockerOutput $Context @('image','inspect','--format','{{.Id}}',$tag))
+      if ($id.Count -ne 1 -or $id[0] -cne $BuiltImages[$tag]) { throw "Image đã đổi tại $tag" }
+    }
+  }
+  try { $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction Stop) }
+  catch { throw 'Không đọc được listener máy thử' }
+  if ($listeners.Count -eq 0) { throw 'Danh sách listener rỗng' }
+  foreach ($port in 19491,19492,19493) {
+    if (@($listeners | Where-Object { $_.LocalPort -eq $port }).Count -gt 0) {
+      throw "Cổng thử đã được dùng $port"
+    }
+  }
+  return $daemon.Id
+}
+
+function Get-F12BuiltImages([string]$Context) {
+  $result = @{}
+  foreach ($tag in @('iprm-v3-backend:local','iprm-v3-frontend:local','iprm-v3-edge:local')) {
+    $id = @(Get-F12DockerOutput $Context @('image','inspect','--format','{{.Id}}',$tag))
+    if ($id.Count -ne 1 -or $id[0] -notmatch '^sha256:[0-9a-f]{64}$') { throw "Thiếu image ID tại $tag" }
+    $result[$tag] = $id[0]
+  }
+  return $result
 }
 ~~~
 
-Khối tiếp theo chạy trong cùng phiên. Thay hai giá trị giữ chỗ bằng context thử đã xác minh và ID daemon website. Các kiểm daemon, volume, mạng và cổng phải thành công trước khi clone và build. Tệp `deploy/.env` chỉ được tạo trong checkout mới bằng bộ sinh bí mật, chỉ chứa hai khóa được kiểm. Không dùng `-Force` hoặc tệp env của website.
+Khối dựng dùng context và bằng chứng đã xác minh. Thay các giá trị giữ chỗ qua kênh vận hành. Clone mới từ SHA sản phẩm, tạo env riêng và kiểm Compose hợp nhất cùng inventory trước build.
 
 ~~~powershell
 $testContext = '<context-daemon-thu-rieng>'
 $protectedDaemonId = '<ID-daemon-website>'
-if ($testContext -like '<*' -or $protectedDaemonId -like '<*' -or
-    [string]::IsNullOrWhiteSpace($testContext) -or
-    [string]::IsNullOrWhiteSpace($protectedDaemonId)) { throw 'Chưa xác minh đích' }
+$evidencePath = '<duong-dan-tuyet-doi-tep-bang-chung>'
+$evidenceSha256 = '<sha256-qua-kenh-van-hanh>'
+foreach ($value in @($testContext,$protectedDaemonId,$evidencePath,$evidenceSha256)) {
+  if ([string]::IsNullOrWhiteSpace($value) -or $value -like '<*') { throw 'Thiếu thông tin xác minh' }
+}
 Set-F12Environment
-$dockerTarget = @('--context', $testContext)
-function Get-F12DaemonId {
-  $id = (& docker @dockerTarget info --format '{{.ID}}' 2>$null | Out-String).Trim()
-  if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($id)) {
-    throw 'Không đọc được ID daemon thử'
-  }
-  return $id
-}
-$testDaemonId = Get-F12DaemonId
-if ($testDaemonId -eq $protectedDaemonId) { throw 'Daemon thử trùng website' }
-$containers = @(& docker @dockerTarget ps -aq 2>$null)
-if ($LASTEXITCODE -ne 0 -or $containers.Count -gt 0) { throw 'Daemon thử có container hoặc không kiểm được' }
-$networks = @(& docker @dockerTarget network ls --filter type=custom -q 2>$null)
-if ($LASTEXITCODE -ne 0 -or $networks.Count -gt 0) { throw 'Daemon thử có mạng custom hoặc không kiểm được' }
-$volumes = @(& docker @dockerTarget volume ls -q 2>$null)
-if ($LASTEXITCODE -ne 0 -or $volumes.Count -gt 0) { throw 'Daemon thử có volume hoặc không kiểm được' }
-$images = @(& docker @dockerTarget image ls --format '{{.Repository}}:{{.Tag}}' 2>$null)
-if ($LASTEXITCODE -ne 0 -or @($images | Where-Object { $_ -match '^iprm-v3-' }).Count -gt 0) {
-  throw 'Daemon thử có tag V3 hoặc không kiểm được'
-}
-try { $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction Stop) }
-catch { throw 'Không kiểm được listener' }
-if ($listeners.Count -eq 0) { throw 'Danh sách listener rỗng bất thường' }
-foreach ($port in 19491,19492,19493) {
-  if (@($listeners | Where-Object { $_.LocalPort -eq $port }).Count -gt 0) {
-    throw "Cổng thử $port đã được dùng"
-  }
-}
-
 git clone --no-checkout https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT.git iprm-v3-clean
 if ($LASTEXITCODE -ne 0) { throw 'Clone thất bại' }
 Set-Location iprm-v3-clean
-git checkout --detach 33ab6b1ff646f9c26ae8f8a019d709dca033aff3
+git checkout --detach $F12Product
 if ($LASTEXITCODE -ne 0) { throw 'Checkout thất bại' }
-$sourceSha = (git rev-parse HEAD | Out-String).Trim()
-if ($LASTEXITCODE -ne 0 -or $sourceSha -ne '33ab6b1ff646f9c26ae8f8a019d709dca033aff3') {
-  throw 'SHA checkout không đúng'
-}
-Set-Location deploy
+$deployDir = (Resolve-Path -LiteralPath 'deploy').Path
+Set-Location $deployDir
 .\gen-secrets.ps1
+if ($LASTEXITCODE -ne 0) { throw 'Tạo bí mật thử thất bại' }
 $envFile = (Resolve-Path -LiteralPath '.env').Path
-$composeArgs = @('-p','iprm-f12-demo','--env-file',$envFile,
-  '-f','compose.yaml','-f','compose.mail.yaml','-f','compose.v3.yaml','-f','compose.v3.mail.yaml')
-
-Assert-F12Compose -DockerTarget $dockerTarget -ComposeArgs $composeArgs -EnvFile $envFile
-if ((Get-F12DaemonId) -ne $testDaemonId) { throw 'Daemon thử đã thay đổi' }
-& docker @dockerTarget compose @composeArgs build
+$composeArgs = Get-F12ComposeArgs $deployDir $envFile
+Assert-F12Compose $testContext $deployDir $envFile
+$composeArgs = Get-F12ComposeArgs $deployDir $envFile
+$buildDaemonId = Assert-F12Preflight $testContext $protectedDaemonId $evidencePath $evidenceSha256 Build $null
+& docker --context $testContext compose @composeArgs build
 if ($LASTEXITCODE -ne 0) { throw 'Build thất bại' }
+$builtImages = Get-F12BuiltImages $testContext
+~~~
 
-Assert-F12Compose -DockerTarget $dockerTarget -ComposeArgs $composeArgs -EnvFile $envFile
-if ((Get-F12DaemonId) -ne $testDaemonId) { throw 'Daemon thử đã thay đổi' }
-& docker @dockerTarget compose @composeArgs up -d --wait
+Trước khối up, đối chiếu lại bằng chứng route. Nếu snapshot quá 15 phút, lấy bản và hash mới qua kênh vận hành rồi cập nhật `$evidencePath` và `$evidenceSha256` trong phiên hiện tại. Nếu guard dừng, giữ nguyên trạng thái để kiểm nguyên nhân. Không chạy lại build trên tag đã có. Khối sau kiểm lại cấu hình, daemon, route, storage, inventory, cổng và ID image trước up.
+
+~~~powershell
+Assert-F12Compose $testContext $deployDir $envFile
+$composeArgs = Get-F12ComposeArgs $deployDir $envFile
+$upDaemonId = Assert-F12Preflight $testContext $protectedDaemonId $evidencePath $evidenceSha256 Up $builtImages
+if ($upDaemonId -cne $buildDaemonId) { throw 'Daemon đã đổi sau build' }
+& docker --context $testContext compose @composeArgs up -d --wait --no-build
 if ($LASTEXITCODE -ne 0) { throw 'Khởi động thất bại' }
 ~~~
 
 Chỉ truy cập `https://localhost:19492` và Mailpit `http://127.0.0.1:19493` trên máy thử đã xác minh. Chứng chỉ tự ký có thể chưa được tin cậy. Kiểm DB đích và quyền trước mọi thao tác seed. Feed mô phỏng phải có nhãn rõ. Không in đầu ra `compose config` vì có mật khẩu DB và khóa phiên. Sau thử chỉ dừng đúng project đã xác minh, giữ tài nguyên ngoài project. Nếu cần dọn volume thử, xác minh quyền sở hữu và dữ liệu trước khi xóa.
 
+Với đúng bốn tệp, biến shell hoặc env-file có thể làm đổi IPAM API, cổng, URL/origin, SMTP, khóa và các giá trị môi trường khác nếu được nội suy. Quy trình làm sạch shell, chỉ nhận hai khóa sinh mới và kiểm lại cấu hình hiệu lực. Tên image, build context, định nghĩa volume và các mạng trong bộ bốn tệp được ghim bằng Git. Guard đối chiếu cả các trường này, mount và đích DB.
+
+Override YAML bổ sung hoặc JSON bị sửa là đầu vào kiểm phòng vệ ngoài quy trình bốn tệp. Kiểm ngoại tuyến dùng Compose v5.7.0. Khi phiên bản khác chuẩn hóa cấu hình khác dạng được ghim, guard dừng để đối chiếu. Các ca đổi image/build, subnet, volume hoặc tài nguyên external qua override phải bị chặn. Ghi riêng kết quả của hai nhóm khi kiểm QA.
+
 Nếu container healthy nhưng hiện V2, kiểm overlay V3 và build args `VITE_UI=v3`, `VITE_UI_V2` rỗng, rồi đối chiếu entry JS và DOM. Xem [demo](docs/v3/kich-ban-demo.md), [ERD](docs/v3/erd-v3.md), [khôi phục](docs/v3/van-hanh-va-khoi-phuc.md) và [staging](docs/v3/trien-khai.md).
+
 
 ---
 
