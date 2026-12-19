@@ -1,0 +1,17 @@
+# F12 test-turn overlay. Subnets only; no secrets, no service changes.
+# Compose replaces ipam.config for this field (verified), so this overrides the
+# subnets pinned in compose.v3.yaml and compose.yaml without touching any
+# existing stack network.
+networks:
+  iprm_api:
+    ipam:
+      config:
+        - subnet: 10.200.0.0/24
+  iprm_data:
+    ipam:
+      config:
+        - subnet: 10.200.1.0/24
+  iprm_web:
+    ipam:
+      config:
+        - subnet: 10.200.2.0/24

@@ -73,6 +73,22 @@ Chủ dự án cho phép đề xuất dùng `iprm-f12` trên máy hiện hữu c
 Guard đã được cập nhật cho hai chế độ `Strict` (`schemaVersion = 1`) và `IprmF12WslException` (`schemaVersion = 2`), chỉ nhận đường dẫn tuyệt đối, kiểm hardlink qua `GetFileInformationByHandle` (`NumberOfLinks = 1`), quét đủ `-f`/`-f<val>`/`--file`/`--file=` cùng cờ Compose ngoài phạm vi, từ chối biến `COMPOSE_*` kế thừa trước `Set-F12Environment`, kiểm live route/listener WSL (`ip -4 route show`, `ss -lntH`) và kiểm dung lượng trống ổ chứa VHDX. Chưa build/up hoặc diễn tập runtime trong F12-FIX4; không thay đổi kết quả QA cũ hay chuyển `SKIP` thành `PASS`.
 
 Các quyết định nghiệm thu F09, F10, F14–F17 giữ nguyên. Website 9443 đúng SHA ứng viên, staging thực F11, demo và trình ký tiếp tục **CHỜ BẰNG CHỨNG**.
+
+## F12-ISOLATION-PREP3 · dựng thử trên `iprm-f12`
+
+Môi trường kiểm: Windows 11, WSL 2.6.3, distro `iprm-f12` (Ubuntu 24.04.5 LTS), Docker 29.1.3. Daemon `iprm-f12` `8190974b-ab7b-486c-af24-c81dfd1895d3`, root `/var/lib/docker-f12`, socket `unix:///var/run/docker.sock`; tách khỏi Docker Desktop `63e8405b-9714-47cc-b03b-a2c662fe878b`, root `/var/lib/docker`, `npipe:////./pipe/dockerDesktopLinuxEngine`.
+
+**Đã hoàn thành và có bằng chứng:**
+- Guard gọi Docker **bên trong** `iprm-f12` qua `wsl.exe` (adapter tại `deploy/qa/f12/preflight.ps1`); preflight pha Build và Up đều PASS trên daemon thật. Khối README vẫn cần được cập nhật sang chế độ này.
+- Overlay `deploy/qa/f12/compose.f12-overlay.yaml` (SHA-256 `e13b2ad1…0a68`) chuyển ba subnet sang `10.200.0.0/24`–`10.200.2.0/24` vì `10.98.1.0/24`/`10.98.2.0/24` đang bị `iprm-v3_iprm_data`/`iprm-v3_iprm_web` trên Docker Desktop dùng; kèm `IPRM_API_SUBNET` và `FORWARDED_ALLOW_IPS` cùng dải.
+- Checkout sạch riêng tại `33ab6b1`; build exit 0; `up -d --wait --no-build` exit 0; 8 dịch vụ healthy, `migrate` exit 0.
+- Health `https://localhost:19492/api/v1/health` trả 200; bundle `/assets/index-DVnLXcr_.js` có `mountV3`, không có `mountV2`; DB head `0021_password_reset_tokens` (chỉ DB thử).
+- Quên/đặt lại mật khẩu qua Mailpit: 8/8 PASS (yêu cầu, nhận token, xác nhận, đăng nhập mật khẩu mới, mật khẩu cũ bị từ chối, phiên cũ bị thu hồi).
+
+**CHƯA KIỂM:** Ctrl+K (Tab/Shift+Tab/Esc/focus) từ Tổng quan và Bàn biểu đồ; phục hồi report job khi ngắt worker; diễn tập demo 5/10 phút và dự phòng mất mạng/feed; F11 thật (TLS tin cậy, Google OAuth thật, SMTP thật, backup/restore/rollback — Mailpit chỉ là sandbox); ma trận PowerShell 7 (`pwsh` không có trên Windows lẫn trong `iprm-f12`). Giới hạn cứng 20 GB của VHDX chưa được chứng minh (không có module Hyper-V để đọc).
+
+Không thay đổi website 9443 hay stack hiện hữu; không push; không tự nghiệm thu F12. Đích nghiệm thu đề xuất: staging riêng `https://localhost:19492` cho F12, còn 9443 tiếp tục bản cũ cho đến khi có quyết định nâng bản riêng.
+
 ## Danh mục cần hoàn thiện trước trình ký
 
 - QA kiểm README dựng sạch, ERD tại revision 0021, kịch bản 5/10 phút và dự phòng. Ghi thời gian đo, lỗi và phần chưa chạy.
