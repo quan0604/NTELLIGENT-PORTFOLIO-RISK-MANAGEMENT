@@ -986,7 +986,7 @@ export function WorkspacePage({
   }, []);
 
   useEffect(() => {
-    if (!scriptEditorRequest || scriptEditorRequest === handledScriptEditorRequestRef.current) return;
+    if (!scriptEditorRequest || scriptEditorRequest <= handledScriptEditorRequestRef.current) return;
     handledScriptEditorRequestRef.current = scriptEditorRequest;
     openDock("ed");
     onScriptEditorRequestHandled?.(scriptEditorRequest);

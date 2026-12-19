@@ -645,3 +645,129 @@ test("F16: mở bằng chuột/phím, Esc trả focus đúng phần tử mở, f
   await expect(palette).toBeHidden();
   await expect(page.locator("#codeIn")).toBeFocused();
 });
+
+async function installSlowInstrumentsF16Fixtures(page: Page) {
+  let releaseInstruments!: () => void;
+  const gate = new Promise<void>((resolve) => { releaseInstruments = resolve; });
+  let instrumentsRequested!: () => void;
+  const requested = new Promise<void>((resolve) => { instrumentsRequested = resolve; });
+  let instrumentsCount = 0;
+
+  await installF16Fixtures(page);
+  await page.route("**/api/v1/instruments", async (route) => {
+    instrumentsCount += 1;
+    instrumentsRequested();
+    await gate;
+    await route.fulfill({ json: { items: instruments } }).catch(() => {});
+  });
+
+  return {
+    requested,
+    release: () => releaseInstruments(),
+    getCount: () => instrumentsCount,
+  };
+}
+
+test("F16: thu gọn dock rồi mở lại trình soạn script nhiều lần bằng Enter và chuột đều mở và focus đúng", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("v3-ws-dock-open", "false"));
+  await installF16Fixtures(page);
+  await page.goto("/#/bieu-do?s=NVDA&i=1h");
+  await expect(page.locator("#cv")).toBeVisible();
+  const dock = page.locator(".dock");
+  const toggle = page.locator("[data-dock-toggle]");
+  const codeIn = page.locator("#codeIn");
+  const palette = page.getByRole("dialog", { name: "Bảng lệnh" });
+  const input = page.getByPlaceholder("Tìm mã, màn hình hoặc lệnh");
+
+  await expect(dock).toHaveAttribute("data-open", "false");
+
+  const sequences: Array<"keyboard-kbar" | "keyboard-enter-2" | "mouse-kbar" | "mouse-symbtn"> = [
+    "keyboard-kbar",
+    "keyboard-enter-2",
+    "mouse-kbar",
+    "mouse-symbtn",
+  ];
+  for (const mode of sequences) {
+    if (mode === "keyboard-kbar" || mode === "keyboard-enter-2") {
+      await page.keyboard.press("Control+k");
+    } else if (mode === "mouse-kbar") {
+      await page.getByRole("button", { name: /Tìm mã/ }).click();
+    } else {
+      await page.locator("#symBtn").click();
+    }
+    await expect(palette).toBeVisible();
+    await input.fill("Mở trình soạn script");
+    const option = palette.getByRole("option", { name: /Mở trình soạn script/ });
+    await expect(option).toHaveCount(1);
+    if (mode === "keyboard-kbar" || mode === "keyboard-enter-2") {
+      await page.keyboard.press("Enter");
+    } else {
+      await option.click();
+    }
+    await expect(palette).toBeHidden();
+    await expect(page).toHaveURL(/#\/bieu-do\?s=NVDA&i=1h$/);
+    await expect(dock).toHaveAttribute("data-open", "true");
+    await expect(page.locator('button[data-dtab="ed"]')).toHaveAttribute("aria-selected", "true");
+    await expect(codeIn).toBeVisible();
+    await expect(codeIn).toBeFocused();
+
+    await toggle.click();
+    await expect(dock).toHaveAttribute("data-open", "false");
+  }
+});
+
+for (const leaveMode of ["rail", "hashchange"] as const) {
+  test(`F16: yêu cầu mở script khi instruments chậm rồi rời sang Danh mục (${leaveMode}) thì quay lại biểu đồ không tự mở`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("v3-ws-dock-open", "false"));
+    const slow = await installSlowInstrumentsF16Fixtures(page);
+    await page.goto("/#/tong-quan");
+    await slow.requested;
+    await expect(page.getByRole("heading", { name: "Tổng quan", exact: true })).toBeVisible();
+
+    await openScriptEditorViaPalette(page, "keyboard");
+    await expect(page).toHaveURL(/#\/bieu-do$/);
+
+    if (leaveMode === "rail") {
+      await page.getByRole("button", { name: "Danh mục", exact: true }).click();
+    } else {
+      await page.evaluate(() => { window.location.hash = "#/danh-muc"; });
+    }
+    await expect(page).toHaveURL(/#\/danh-muc$/);
+
+    slow.release();
+    await expect(page.getByRole("heading", { name: "Danh mục", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Bàn biểu đồ", exact: true }).click();
+    await expect(page).toHaveURL(/#\/bieu-do$/);
+    await expect(page.locator("#cv")).toBeVisible();
+    await expect(page.locator(".dock")).toHaveAttribute("data-open", "false");
+    await expect(page.locator("#codeIn")).not.toBeFocused();
+    expect(slow.getCount()).toBe(1);
+  });
+}
+
+test("F16: đối chứng instruments tải chậm nhưng ở nguyên Bàn biểu đồ vẫn mở trình soạn script đúng một lần", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("v3-ws-dock-open", "false"));
+  const slow = await installSlowInstrumentsF16Fixtures(page);
+  await page.goto("/#/tong-quan");
+  await slow.requested;
+  await expect(page.getByRole("heading", { name: "Tổng quan", exact: true })).toBeVisible();
+
+  await openScriptEditorViaPalette(page, "keyboard");
+  await expect(page).toHaveURL(/#\/bieu-do$/);
+
+  slow.release();
+  await expect(page.locator("#cv")).toBeVisible();
+  await expect(page.locator(".dock")).toHaveAttribute("data-open", "true");
+  await expect(page.locator('button[data-dtab="ed"]')).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("#codeIn")).toBeFocused();
+  expect(slow.getCount()).toBe(1);
+
+  await page.locator("[data-dock-toggle]").click();
+  await expect(page.locator(".dock")).toHaveAttribute("data-open", "false");
+  await page.getByRole("button", { name: "Danh mục", exact: true }).click();
+  await expect(page).toHaveURL(/#\/danh-muc$/);
+  await page.getByRole("button", { name: "Bàn biểu đồ", exact: true }).click();
+  await expect(page.locator("#cv")).toBeVisible();
+  await expect(page.locator(".dock")).toHaveAttribute("data-open", "false");
+  expect(slow.getCount()).toBe(1);
+});

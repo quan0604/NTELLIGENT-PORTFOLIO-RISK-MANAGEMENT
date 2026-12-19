@@ -20,7 +20,7 @@ import { pickBadge, type BarEvent, type QuoteEvent, type StreamStatus, type View
 import { DEFAULT_INTERVAL } from "../v2/workspace/workspace-model";
 import { useLiveStream } from "../v2/workspace/useLiveStream";
 import { Icon, type IconName } from "./design/icons";
-import { navigate, parseRoute, type RouteId } from "./router";
+import { navigate, parseRoute, type RouteId, type RouteParams } from "./router";
 import { CommandPalette, isFocusableElement } from "./shell/CommandPalette";
 import { Rail } from "./shell/Rail";
 import { Topbar, routeTitle } from "./shell/Topbar";
@@ -81,14 +81,22 @@ function V3Workspace() {
   const searchButton = useRef<HTMLButtonElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const focusReturnFrameRef = useRef<number | null>(null);
+  const scriptEditorRequestSeqRef = useRef(0);
   const paletteOpenRef = useRef(paletteOpen);
   paletteOpenRef.current = paletteOpen;
   const openedAtHashRef = useRef<string | null>(null);
   const toastTimers = useRef(new Map<string, number>());
 
+  const navigateTo = useCallback((id: RouteId, params?: RouteParams) => {
+    if (id !== "bieu-do") setScriptEditorRequest(0);
+    navigate(id, params);
+  }, []);
+
   useEffect(() => {
     const update = () => {
-      setRoute(parseRoute(window.location.hash));
+      const nextRoute = parseRoute(window.location.hash);
+      setRoute(nextRoute);
+      if (nextRoute.id !== "bieu-do") setScriptEditorRequest(0);
       if (paletteOpenRef.current && window.location.hash !== openedAtHashRef.current) {
         openedAtHashRef.current = null;
         returnFocusRef.current = null;
@@ -113,10 +121,10 @@ function V3Workspace() {
   useEffect(() => {
     // The hash can change before its hashchange event updates the rendered route.
     const currentRoute = parseRoute(window.location.hash).id;
-    if (session.status === "signed-out" && currentRoute !== "dang-nhap") navigate("dang-nhap");
-    else if (session.status === "signed-in" && currentRoute === "dang-nhap") navigate("tong-quan");
-    else if (session.status === "signed-in" && currentRoute === "quan-tri" && session.role !== "admin") navigate("tong-quan");
-  }, [session.status, session.role, route.id]);
+    if (session.status === "signed-out" && currentRoute !== "dang-nhap") navigateTo("dang-nhap");
+    else if (session.status === "signed-in" && currentRoute === "dang-nhap") navigateTo("tong-quan");
+    else if (session.status === "signed-in" && currentRoute === "quan-tri" && session.role !== "admin") navigateTo("tong-quan");
+  }, [session.status, session.role, route.id, navigateTo]);
 
   useEffect(() => {
     if (session.status !== "signed-in") return;
@@ -320,7 +328,8 @@ function V3Workspace() {
     setScriptEditorRequest((current) => (current === requestId ? 0 : current));
   }, []);
   const openScriptEditor = useCallback(() => {
-    setScriptEditorRequest((current) => current + 1);
+    const nextRequestId = ++scriptEditorRequestSeqRef.current;
+    setScriptEditorRequest(nextRequestId);
     if (parseRoute(window.location.hash).id !== "bieu-do") navigate("bieu-do");
   }, []);
 
@@ -374,7 +383,7 @@ function V3Workspace() {
   if (session.status === "checking") return <main className="app"><div className="main"><div className="page scroll"><Loading /></div></div></main>;
   if (session.status === "error") return <main className="app"><div className="main"><div className="page scroll"><ErrorBlock title="Không kiểm tra được phiên đăng nhập" onRetry={session.retry} /></div></div></main>;
   if (session.status === "signed-out" || route.id === "dang-nhap") {
-    return <LoginPage onSignedIn={(auth: AuthSession) => { setDisplayName(auth.user.display_name); session.signIn(auth); navigate("tong-quan"); }} notice={session.notice} onClearNotice={session.clearNotice} />;
+    return <LoginPage onSignedIn={(auth: AuthSession) => { setDisplayName(auth.user.display_name); session.signIn(auth); navigateTo("tong-quan"); }} notice={session.notice} onClearNotice={session.clearNotice} />;
   }
 
   const routeIcon = ROUTE_ICONS[route.id] ?? "file";
@@ -387,7 +396,7 @@ function V3Workspace() {
         selectedPortfolioId={effectivePortfolioId}
         onSelectPortfolio={(id) => {
           setSelectedPortfolioId(id);
-          navigate("tong-quan", { p: id });
+          navigateTo("tong-quan", { p: id });
         }}
         onRetryPortfolios={() => setPortfoliosRetryTick((tick) => tick + 1)}
         onPortfolioCreated={(created) => {
@@ -396,7 +405,7 @@ function V3Workspace() {
         }}
         csrfToken={session.csrfToken}
         instruments={instruments}
-        onNavigate={(id, params) => navigate(id, params)}
+        onNavigate={(id, params) => navigateTo(id, params)}
         onToast={addToast}
       />
     )
@@ -409,11 +418,11 @@ function V3Workspace() {
           selectedPortfolioId={effectivePortfolioId}
           onSelectPortfolio={(id) => {
             setSelectedPortfolioId(id);
-            navigate("danh-muc", { p: id });
+            navigateTo("danh-muc", { p: id });
           }}
           onRetryPortfolios={() => setPortfoliosRetryTick((tick) => tick + 1)}
           csrfToken={session.csrfToken}
-          onNavigate={(id, params) => navigate(id, params)}
+          onNavigate={(id, params) => navigateTo(id, params)}
           onToast={addToast}
         />
       )
@@ -426,11 +435,11 @@ function V3Workspace() {
             selectedPortfolioId={effectivePortfolioId}
             onSelectPortfolio={(id) => {
               setSelectedPortfolioId(id);
-              navigate("giao-dich", { p: id });
+              navigateTo("giao-dich", { p: id });
             }}
             onRetryPortfolios={() => setPortfoliosRetryTick((tick) => tick + 1)}
             csrfToken={session.csrfToken}
-            onNavigate={(id, params) => navigate(id, params)}
+            onNavigate={(id, params) => navigateTo(id, params)}
             onToast={addToast}
           />
         )
@@ -452,7 +461,7 @@ function V3Workspace() {
                 liveQuotes={liveQuotes}
                 selectedPortfolioId={effectivePortfolioId}
                 userEmail={userEmail}
-                onNavigate={(id, params) => navigate(id, params)}
+                onNavigate={(id, params) => navigateTo(id, params)}
                 onToast={addToast}
               />
             )
@@ -481,7 +490,7 @@ function V3Workspace() {
                     selectedPortfolioId={effectivePortfolioId}
                     onSelectPortfolio={(id) => {
                       setSelectedPortfolioId(id);
-                      navigate(route.id, { p: id });
+                      navigateTo(route.id, { p: id });
                     }}
                     onRetryPortfolios={() => setPortfoliosRetryTick((tick) => tick + 1)}
                     paperGroup={activePaperGroup}
@@ -500,9 +509,9 @@ function V3Workspace() {
           onDensityChange={setDensity}
           onSignOut={async () => {
             await session.signOut();
-            navigate("dang-nhap");
+            navigateTo("dang-nhap");
           }}
-          onNavigate={(id) => navigate(id)}
+          onNavigate={(id) => navigateTo(id)}
           onToast={addToast}
         />
       )
@@ -515,7 +524,7 @@ function V3Workspace() {
             instrumentsError={Boolean(instrumentsError)}
             portfolioId={effectivePortfolioId}
             csrfToken={session.csrfToken}
-            onNavigate={(id, params) => navigate(id, params)}
+            onNavigate={(id, params) => navigateTo(id, params)}
             onAskAssistant={() => handleAI()}
             requestedSymbol={requestedSymbol || null}
             liveQuote={effectiveInstrument ? (liveQuotes[effectiveInstrument.id] ?? null) : null}
@@ -530,7 +539,7 @@ function V3Workspace() {
         : <div className="card"><div className="state"><div className="ic"><Icon name={routeIcon} size={24} /></div><h3>Khung ứng dụng đã sẵn sàng</h3><p>Nội dung màn hình này sẽ được triển khai trong task giao diện tương ứng.</p></div></div>;
 
   return <div className="app">
-    <Rail route={route.id} role={session.role} theme={theme} onNavigate={(id) => navigate(id)} onThemeToggle={() => setTheme((current) => current === "dark" ? "light" : "dark")} />
+    <Rail route={route.id} role={session.role} theme={theme} onNavigate={(id) => navigateTo(id)} onThemeToggle={() => setTheme((current) => current === "dark" ? "light" : "dark")} />
     <div className="main" inert={paletteOpen}>
       <Topbar
         route={route.id}
@@ -540,8 +549,8 @@ function V3Workspace() {
         displayName={displayName || "IPRM"}
         onSearch={() => openPalette(searchButton.current)}
         onAI={handleAI}
-        onBell={() => navigate("canh-bao")}
-        onProfile={() => navigate("ho-so")}
+        onBell={() => navigateTo("canh-bao")}
+        onProfile={() => navigateTo("ho-so")}
         searchRef={searchButton}
       />
       <div className="view">
@@ -565,7 +574,7 @@ function V3Workspace() {
                   onSelectInstrument={(symbol, nextInterval) => navigate("bieu-do", { s: symbol, i: nextInterval })}
                   onToggleFlag={(instrument) => { void toggleFlag(instrument); }}
                   onOpenPalette={openPalette}
-                  onNavigate={(id, params) => navigate(id, params)}
+                  onNavigate={(id, params) => navigateTo(id, params)}
                   onToast={addToast}
                   onSeriesSourceChange={setSeriesSource}
                   scriptEditorRequest={scriptEditorRequest}
@@ -581,7 +590,7 @@ function V3Workspace() {
       instruments={instruments}
       role={session.role}
       onClose={closePalette}
-      onNavigate={(id, params) => navigate(id, params)}
+      onNavigate={(id, params) => navigateTo(id, params)}
       onToggleFlag={(instrument) => { void toggleFlag(instrument); }}
       onAction={(action) => { if (action === "assistant") handleAI(); else openScriptEditor(); }}
     />
