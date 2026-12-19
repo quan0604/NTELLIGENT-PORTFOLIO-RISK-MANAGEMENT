@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import importlib.util
 import io
+import json
 import subprocess
 import sys
 import zipfile
@@ -404,3 +405,68 @@ def test_s12_fails_when_backend_unhealthy_on_fault_or_restore(monkeypatch: pytes
         _rc, cases, calls = _run_main_scenario(monkeypatch, handler=handler, backend_waits=backend_waits)
         assert cases["S12 provider-503"]["pass"] is False
         assert ("up", "-d", "--no-deps", "backend") in calls["compose"]
+
+
+# Canary tổng hợp dạng khóa: khớp biểu thức định dạng cũ nhưng KHÔNG phải mã lỗi của hợp đồng.
+S04_CANARY = "sk-ant-qa-canary-123"
+# Giá trị không nhận diện (hợp lệ cú pháp, dài, sai kiểu) phải thay bằng nhãn cố định.
+S04_UNRECOGNIZED = (
+    S04_CANARY,
+    "syntactically_valid_but_unknown",
+    "K" * 5000,
+    12345,
+    1.5,
+    True,
+    {"code": S04_CANARY},
+    [S04_CANARY],
+    object(),
+)
+
+
+def test_safe_error_code_keeps_only_codes_known_to_the_contract() -> None:
+    module = _load_security_v2()
+    for code in ("report_build_failed", "service_unavailable", "validation_error", "not_found"):
+        assert module.safe_error_code(code) == code
+    assert module.safe_error_code(" validation_error ") == "validation_error"
+    assert module.safe_error_code(None) == ""
+    assert module.safe_error_code("") == ""
+
+
+def test_safe_error_code_fails_closed_for_unrecognized_values() -> None:
+    module = _load_security_v2()
+    for value in S04_UNRECOGNIZED:
+        result = module.safe_error_code(value)
+        assert result == "redacted", (value, result)
+        assert S04_CANARY not in result
+
+
+@pytest.mark.parametrize("bad_value", S04_UNRECOGNIZED, ids=lambda value: type(value).__name__)
+def test_s04_never_reflects_unrecognized_error_code_in_actual_note_or_output(
+    monkeypatch: pytest.MonkeyPatch, bad_value, capsys: pytest.CaptureFixture[str]
+) -> None:
+    handler = _base_handler(report_polls=[(200, _job("failed", error_code=bad_value))])
+    rc, cases, _calls = _run_main_scenario(monkeypatch, handler=handler, worker_rc=0)
+    captured = capsys.readouterr()
+    s04 = cases["S04 report-download"]
+    result_json = json.dumps(cases, ensure_ascii=False)
+    assert s04["pass"] is False
+    assert rc != 0
+    assert "error_code=redacted" in str(s04["actual"])
+    assert "error_code=redacted" in s04["note"]
+    for label, text in (
+        ("actual", str(s04["actual"])),
+        ("note", s04["note"]),
+        ("stdout", captured.out),
+        ("stderr", captured.err),
+        ("json", result_json),
+    ):
+        assert S04_CANARY not in text, label
+
+
+def test_s04_keeps_known_error_code(monkeypatch: pytest.MonkeyPatch) -> None:
+    handler = _base_handler(report_polls=[(200, _job("failed", error_code="report_build_failed"))])
+    _rc, cases, _calls = _run_main_scenario(monkeypatch, handler=handler, worker_rc=0)
+    s04 = cases["S04 report-download"]
+    assert s04["pass"] is False
+    assert "error_code=report_build_failed" in str(s04["actual"])
+    assert "error_code=report_build_failed" in s04["note"]

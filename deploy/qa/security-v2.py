@@ -26,7 +26,6 @@ import http.cookiejar
 import io
 import json
 import os
-import re
 import ssl
 import subprocess
 import sys
@@ -134,14 +133,40 @@ def err_code(payload: Any) -> str:
     return str(error_of(payload).get("code", ""))
 
 
-_SAFE_CODE_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
+# Mã lỗi đã biết của hợp đồng Error.code (docs/hop-dong/openapi.yaml), mã riêng của
+# tác vụ báo cáo và mã hạ tầng/edge. Danh sách là allowlist: mã ngoài đây KHÔNG được in ra.
+_SAFE_ERROR_CODES = frozenset({
+    "ai_output_rejected", "ai_quota_exceeded", "ai_unavailable",
+    "alert_limit", "already_committed", "ambiguous_symbol", "assistant_disabled",
+    "base_currency_locked", "conflict", "csrf_failed", "drawings_conflict",
+    "drawings_too_large", "email_already_registered", "file_too_large", "forbidden",
+    "google_login_failed", "group_ended", "http_error", "idempotency_key_reused",
+    "insufficient_cash", "insufficient_quantity", "internal_error",
+    "invalid_credentials", "invalid_or_expired_reset_token", "join_code_unavailable",
+    "method_not_allowed", "not_active", "not_found", "payload_too_large",
+    "portfolio_name_taken", "price_provider_not_configured", "price_unavailable",
+    "primary_exchange_required", "rate_limited", "report_build_failed",
+    "report_integrity_failed", "report_not_ready", "risk_profile_not_set",
+    "script_conflict", "script_limit", "service_unavailable", "session_expired",
+    "sync_already_running", "target_equals_price", "too_many_attempts",
+    "unauthenticated", "validation_error",
+})
 
 
 def safe_error_code(value: Any) -> str:
-    text = str(value or "").strip()
+    """Chỉ giữ mã lỗi đã biết; mọi giá trị khác thay bằng nhãn cố định.
+
+    Fail-closed: không phản chiếu chuỗi đầu vào, nên khóa/secret tình cờ khớp biểu thức
+    định dạng cũng không lọt vào actual, note, JSON hay log. Giá trị gốc không được ghi.
+    """
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        return "redacted"
+    text = value.strip()
     if not text:
         return ""
-    return text if _SAFE_CODE_RE.match(text) else "redacted"
+    return text if text in _SAFE_ERROR_CODES else "redacted"
 
 
 def extract_report_error_code(body: Any) -> str:
