@@ -4,13 +4,31 @@
 
 ## Dựng V3 trên máy thử sạch
 
-Dùng checkout sạch trên máy hoặc Docker context thử riêng, không chung stack/dữ liệu thật. `compose.v3.yaml` đặt subnet cố định `10.98.1.0/24`, `10.98.2.0/24`; kiểm thêm subnet API, port, image, project và volume không trùng trước khi chạy. Lần đầu build cần mạng. Không chạy các lệnh này trên website 9443 hiện hữu.
+**Bắt buộc dùng máy/VM thử sạch có Docker daemon và storage riêng hoàn toàn**, không kết nối Docker daemon của máy đang chạy website. Chỉ đặt tên project khác hoặc chọn Docker context khác không bảo đảm cách ly: overlay V3 vẫn dùng tag `iprm-v3-*:local` và subnet cố định, có thể ghi đè image hoặc trùng mạng. Nếu không có daemon riêng, DỪNG; không chạy build/up trong môi trường dùng chung.
+
+Trước tiên, trên máy website chỉ đọc và ghi lại ID daemon bằng `docker info --format '{{.ID}}'`. Trên máy/VM thử riêng, tự xác nhận Docker context thực sự trỏ đến daemon thử và không dùng socket/daemon của máy website. Chạy đoạn sau trong **cùng phiên PowerShell**, thay ID bằng giá trị đã ghi. Đoạn kiểm ID là kiểm bổ sung, không tự chứng minh daemon hay máy được cách ly; không tiếp tục nếu không xác nhận được nguồn đích, hoặc output lỗi/rỗng. Ví dụ yêu cầu daemon thử sạch, chưa có container, mạng custom và tag V3 có sẵn. Lần đầu build cần mạng.
 
 ```powershell
+$ErrorActionPreference = 'Stop'
+$protectedDaemonId = '<ID-daemon-may-website-da-ghi>'
+if ($protectedDaemonId -eq '<ID-daemon-may-website-da-ghi>' -or [string]::IsNullOrWhiteSpace($protectedDaemonId)) { throw 'Chưa xác nhận ID daemon được bảo vệ' }
+$testDaemonId = (docker info --format '{{.ID}}' | Out-String).Trim()
+if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($testDaemonId) -or $testDaemonId -eq $protectedDaemonId) { throw 'Docker daemon không hợp lệ hoặc trùng website' }
+$containers = @(docker ps -aq)
+if ($LASTEXITCODE -ne 0 -or $containers.Count -gt 0) { throw 'Daemon thử không sạch: có container hoặc không kiểm được' }
+$networks = @(docker network ls --filter type=custom -q)
+if ($LASTEXITCODE -ne 0 -or $networks.Count -gt 0) { throw 'Daemon thử có mạng custom hoặc không kiểm được subnet' }
+$images = @(docker image ls --format '{{.Repository}}:{{.Tag}}' | Select-String '^iprm-v3-')
+if ($LASTEXITCODE -ne 0 -or $images.Count -gt 0) { throw 'Daemon thử có tag image V3 hoặc không kiểm được' }
+foreach ($port in 19491,19492,19493) {
+  if (Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue) { throw "Cổng $port đã được dùng" }
+}
+
 git clone https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT.git iprm-v3-clean
+if ($LASTEXITCODE -ne 0) { throw 'Clone thất bại' }
 Set-Location iprm-v3-clean
-git switch v3/thi-truong
 git checkout 33ab6b1ff646f9c26ae8f8a019d709dca033aff3
+if ($LASTEXITCODE -ne 0) { throw 'Checkout thất bại' }
 Set-Location deploy
 .\gen-secrets.ps1
 $env:EDGE_HTTP_PORT='19491'
@@ -18,7 +36,9 @@ $env:EDGE_HTTPS_PORT='19492'
 $env:MAILPIT_UI_PORT='19493'
 $env:IPRM_FEED_MODE='simulated'
 docker compose -p iprm-f12-demo -f compose.yaml -f compose.mail.yaml -f compose.v3.yaml -f compose.v3.mail.yaml build
+if ($LASTEXITCODE -ne 0) { throw 'Build thất bại' }
 docker compose -p iprm-f12-demo -f compose.yaml -f compose.mail.yaml -f compose.v3.yaml -f compose.v3.mail.yaml up -d --wait
+if ($LASTEXITCODE -ne 0) { throw 'Khởi động thất bại' }
 ```
 
 Chỉ dùng bí mật thử được tạo trong checkout thử, không chia sẻ `.env`. Project, cổng và volume là ví dụ; kiểm cấu hình và đích trước khi ghi. Truy cập `https://localhost:19492` và Mailpit `http://127.0.0.1:19493`; chứng chỉ tự ký có thể không được tin cậy. Không dùng dữ liệu người dùng hoặc seed vào production. Không chạy seed mặc định nếu chưa kiểm DB đích và quyền. Feed `simulated` phải có nhãn rõ.
