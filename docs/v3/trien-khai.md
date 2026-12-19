@@ -6,6 +6,8 @@ F11 chuẩn bị cấu hình mẫu, quy trình và kiểm tra cục bộ. Stagin
 
 Mốc đầu vào F10 là `50a5212f64b98d69e5e1cd4bacb91947e9239f4b`. [CI của mốc này](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/50256984378) hoàn tất thành công. CI không chứng minh staging đã triển khai. F10 dùng TLS tự ký. Google OAuth thật và SMTP thật vẫn chưa được kiểm trên staging.
 
+Mốc chuẩn bị staging F11-FIX2 là `bbe27aef2cfc10fded85b55f31f3fc2e8dc4ece4` (preflight fail-closed đã qua QA) với [CI tương ứng](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/50342446052). Phương án hạ tầng khuyến nghị, dự toán có điều kiện và thiết kế ingress trình Chủ dự án duyệt nằm ở mục **Phương án khuyến nghị trình duyệt** bên dưới; chưa có quyết định nào trong các mục đó được coi là đã duyệt.
+
 ### Đối chiếu chỉ đọc ngày 18/12/2026
 
 | Mục | Quan sát tại máy kiểm |
@@ -19,6 +21,8 @@ Mốc đầu vào F10 là `50a5212f64b98d69e5e1cd4bacb91947e9239f4b`. [CI của 
 | Frontend và edge V3 | Image ID lần lượt `sha256:13062dd99c4da8bceaefa887d7c2d913ff8b81d2ef2f18f13f56c1989db539df` và `sha256:03f9c8c1eba205550d992ec2b069f15396ae4a722fc42af9f35c9d230dc6c78b`. Nhãn revision frontend quan sát được là `d5fb0119cf5c6a94cba03474ccc841bbe037fa87`; edge không có nhãn revision. |
 
 Fingerprint SHA256 của 179 tệp Python trong `app` và `migrations` của backend và feed đều là `edcd448ca6d98819742b53c3f8020cfeb21bf05aac1783cc93551d0a972a7a93` theo cùng thuật toán sắp xếp đường dẫn tương đối và nội dung. Kết quả này xác nhận tập tệp đã so khớp. Hai image vẫn có ID khác nhau và chưa có bằng chứng digest registry hoặc provenance chứng minh chúng đồng nhất. Image ID backend đang được container sử dụng không truy xuất được qua `docker image inspect` bằng ID tại lượt kiểm này. Không recreate stack để làm khớp ID.
+
+Kiểm lại read-only ngày 19/12/2026: V3 `9443` và V2 `8443` đều health `200` khi bỏ qua trust, kiểm trust nghiêm ngặt vẫn lỗi chứng chỉ tự ký như cũ, V3 `/api/v1/auth/providers` trả `google=false`, tên entry trùng ảnh chụp 18/12 (`index-DhwOal0t.js` cho V3, `index-Deb9za78.js` cho V2), mọi container của các stack hiện hữu healthy và không thay đổi image/cấu hình/dữ liệu nào.
 
 Các ID và trạng thái trên là ảnh chụp tại thời điểm kiểm. Trước mọi thao tác staging, lấy lại trạng thái và xác minh SHA, digest, revision. Health của tiến trình feed không chứng minh dữ liệu đang mới.
 
@@ -38,6 +42,52 @@ Các ID và trạng thái trên là ảnh chụp tại thời điểm kiểm. Tr
 Nguồn tham khảo ngày 18/12/2026 gồm [AWS EC2 pricing](https://aws.amazon.com/ec2/pricing/), [Azure Pricing Calculator](https://azure.microsoft.com/en-us/pricing/calculator/), [Google Cloud VM pricing](https://cloud.google.com/products/compute/pricing) và [Google OAuth cho ứng dụng web](https://developers.google.com/identity/protocols/oauth2/web-server). Chưa lập báo giá do thiếu vùng, cấu hình cuối, thời gian chạy và lưu lượng. Người phụ trách lưu dự toán có ngày, tiền tệ, giả định và link bộ tính giá trước khi duyệt.
 
 Tổng dự toán tháng bằng số giờ VM nhân đơn giá tại vùng đã chọn, cộng đĩa, dung lượng snapshot và bản sao, lưu lượng ra, ingress, DNS, registry, log, SMTP và thuế. So sánh phương án chạy liên tục với lịch tắt staging đã duyệt. Kiểm dự toán theo mức tăng trưởng và thời gian khôi phục trước khi chốt trần.
+
+### Phương án khuyến nghị trình duyệt (19/12/2026)
+
+Chưa có hostname, vùng, ngân sách hay quyền nào được suy đoán là đã duyệt. Mọi con số dưới đây là **ước tính có điều kiện** để Chủ dự án chọn và chốt trần trước khi cấp phát; giá tại ngày tra, chưa gồm thuế, phải xác nhận lại trên trang giá/máy tính của tài khoản thật ở thời điểm duyệt.
+
+**Khuyến nghị:** một VM Linux tự quản đặt tại **Singapore** (`asia-southeast1` trên Google Cloud hoặc `ap-southeast-1` trên AWS — gần Việt Nam về độ trễ, vùng dữ liệu thử được nêu rõ để Chủ dự án xác nhận), chạy liên tục trong cửa sổ kiểm (hoặc tắt theo lịch nếu Chủ dự án chọn tiết kiệm), kèm reverse proxy trên chính VM làm ingress. Lý do: toàn bộ stack staging là Docker Compose một máy (8 service, không publish cổng nào ngoài edge loopback), nên VM đơn là đúng quy mô; tách dịch vụ managed (RDS/Cloud SQL, load balancer) chỉ thêm chi phí và lệch khỏi cấu hình đã kiểm mà không cần cho staging thử. Registry ảnh riêng (ECR/Artifact Registry của cùng nhà cung cấp) chứa image theo digest; bucket object mã hóa cùng vùng chứa backup với vòng đời xóa sau 14 ngày.
+
+| Hạng mục | Khuyến nghị | Lựa chọn thay thế |
+|---|---|---|
+| Máy | GCP `e2-standard-2` (2 vCPU/8 GiB) nếu chưa có sẵn quan hệ tài khoản; đủ cho test thủ công ít người dùng song song (tổng hạn mức RAM các container khoảng 2,4 GiB cộng hệ điều hành/Docker) | AWS `m5.large` (2 vCPU/8 GiB) nếu Chủ dự án đã có tài khoản AWS; hoặc nâng 4 vCPU/16 GiB (`e2-standard-4` / `m6i.xlarge`) nếu cần diễn tập tải — mọi lựa chọn đều on-demand, không cam kết dài hạn |
+| Lưu trữ | Đĩa mã hóa của nhà cung cấp: gốc ~30 GB + dữ liệu PostgreSQL/báo cáo ~50 GB (tổng ~80 GB); snapshot hằng ngày, bản backup `pg_dump -Fc` + tar báo cáo mã hóa lên bucket riêng, giữ 14 ngày | Tách đĩa dữ liệu riêng để thay đĩa độc lập; không dùng đĩa cục bộ không mã hóa |
+| Mạng/ingress | Chỉ mở 443 công cộng; 22 chỉ từ IP của người vận hành, khóa SSH; reverse proxy trên host (Caddy/nginx) kết thúc TLS công khai rồi chuyển tới `https://127.0.0.1:<cổng edge>` (xem thiết kế ingress bên dưới) | Tắt VM theo lịch ngoài giờ kiểm (tiết kiệm tiền điện toán, vẫn trả đĩa/snapshot) — cần lịch cố định và chấp nhận gián đoạn |
+| TLS/DNS | Chủ domain cấp subdomain staging + quyền sửa DNS (bản ghi A, TTL 300 khi thiết lập); chứng chỉ Let's Encrypt cho đúng hostname, tự gia hạn, gắn chỉ đọc vào edge qua `IPRM_STAGING_TLS_DIR` để cả ingress lẫn edge dùng cùng cặp khóa | CA nội bộ chỉ khi máy khách kiểm thuộc tổ chức đã cài trust store — không dùng cho OAuth thật vì callback phải là hostname tin cậy công khai |
+| OAuth/SMTP thử | Google Cloud Web client riêng (External/Testing, test users do Chủ dự án cấp), secret chỉ nhập trên VM qua env-file; SMTP sandbox có STARTTLS, người nhận là hộp thử đã duyệt | Không có lựa chọn thay thế dùng OAuth/SMTP thật trong lần kiểm này |
+
+**Dự toán có điều kiện (USD/tháng, chưa thuế, giá tra ngày 19/12/2026 từ bảng giá công khai của nhà cung cấp và trang tổng hợp giá theo ngày; xác nhận lại khi duyệt):**
+
+| Kịch bản | Điện toán | Đĩa ~80 GB + snapshot/backup giả định | Egress giả định | Tổng xấp xỉ |
+|---|---|---|---|---|
+| GCP `e2-standard-2` Singapore, chạy liên tục 730 giờ ($0,0827/giờ) | ~60 | ~9 + ~2–5 | <100 GB: ~0 (vượt hạn sẽ tính theo GB, xác nhận khi duyệt); IPv4 công cộng có thể tính riêng vài USD | **~75–87** |
+| AWS `m5.large` Singapore, chạy liên tục 730 giờ ($0,12/giờ) | ~88 | ~6 + ~3 | 100 GB đầu miễn phí, sau đó $0,09/GB | **~97–106** |
+| GCP `e2-standard-2`, chạy ~264 giờ/tháng (12 giờ × 22 ngày) | ~22 | ~9 + ~2–5 (đĩa vẫn tính cả khi tắt máy) | ~0 | **~35–45** |
+| Nâng 4 vCPU/16 GiB chạy liên tục (GCP `e2-standard-4` $0,1653/giờ / AWS `m6i.xlarge` $0,24/giờ) | ~121 / ~175 | như trên | như trên | **~133–145 / ~184–194** |
+
+Giả định tách bạch: giá điện toán on-demand Linux tại vùng Singapore; đĩa gp3 tham chiếu $0,08/GB-tháng (AWS) và pd-balanced ~$0,10–0,11/GB-tháng (GCP); snapshot tính theo dung lượng đã lưu giả định ~50 GB; egress staging thử kỳ vọng dưới 100 GB/tháng; domain đã có sẵn (gia hạn ~10–15 USD/năm nếu mua mới); Let's Encrypt và SMTP sandbox ở hạn miễn phí/thấp. **Trần đề xuất để Chủ dự án duyệt:** khoảng **120 USD/tháng** cho phương án 2 vCPU chạy liên tục (kể cả phát sinh egress/IPv4 nhỏ), hoặc **60 USD/tháng** nếu tắt theo lịch; vượt trần phải dừng và báo lại, không tự nâng. Nguồn giá: [AWS EC2](https://aws.amazon.com/ec2/pricing/) và bảng giá theo vùng của nhà cung cấp, [Google Cloud Compute Engine](https://cloud.google.com/compute/all-pricing), đối chiếu ngày 18–19/12/2026. Biến còn thiếu để chốt số cuối: nhà cung cấp/vùng được duyệt, số giờ chạy, lưu lượng thật, kích thước DB thật, thuế/phí thanh toán theo thực thể sở hữu tài khoản.
+
+**Thiết kế ingress tới edge loopback (không sửa code trong lần chuẩn bị này):**
+
+- Reverse proxy trên host nghe 443 công cộng, chỉ chấp nhận đúng `Host`/SNI của hostname staging (host lạ trả 421); chuyển tiếp HTTPS tới edge tại `127.0.0.1:<IPRM_STAGING_HTTPS_PORT>` và xác minh chứng chỉ edge bằng CA hệ thống (edge dùng cùng chứng chỉ công khai gắn chỉ đọc); đặt `X-Forwarded-For` (IP khách thật), `X-Forwarded-Proto: https`, `X-Forwarded-Host: <hostname>`.
+- IP thật cho rate-limit: edge hiện **ghi đè** `X-Forwarded-For` bằng `$remote_addr` của chính nó (loopback/ingress) — giữ nguyên vì đây là chốt an toàn để backend chỉ tin peer trong mạng `iprm_api` và Internet không giả mạo được header. Hệ quả: giới hạn đăng nhập theo IP tại edge sẽ dùng chung một thùng cho mọi khách, nên **giới hạn theo IP thật đặt tại ingress trên host** (theo `$remote_addr` trước chuyển tiếp, áp cho đường đăng nhập), edge giữ nguyên vai trò phòng thủ thứ hai. Muốn edge tự dùng IP thật thì phải sửa mẫu Nginx edge + test — ngoài phạm vi lần chuẩn bị này, chỉ ghi nhận để Điều phối quyết nếu cần.
+- `FORWARDED_ALLOW_IPS` của backend giữ theo subnet `iprm_api` như overlay hiện tại; ingress không nằm trong dải này. HSTS bật tại ingress sau khi TLS/hostname ổn định (edge giữ mặc định 0); cookie Secure/HttpOnly/SameSite do backend phát hành, callback Google là `https://<hostname>/api/v1/auth/google/callback` khớp `IPRM_PUBLIC_BASE_URL`.
+
+**Trình tự triển khai và cổng duyệt** (chi tiết lệnh ở các mục dưới; bước 🔒 cần quyền/quyết định/chi phí riêng và dừng chờ duyệt):
+
+1. 🔒 Chủ dự án duyệt phương án này: nhà cung cấp, vùng, hostname + quyền DNS, trần chi phí, lịch chạy, người trực/cảnh báo, cửa sổ triển khai.
+2. 🔒 Cấp VM, VPC/firewall, đĩa mã hóa, bucket backup, registry — chi phí bắt đầu từ đây; ghi danh sách tài nguyên dự kiến và chi phí tối đa vào nhật ký ngoài Git trước khi tạo.
+3. 🔒 DNS A trỏ hostname về VM; cấp chứng chỉ cho hostname; kiểm trust bằng client thật (không `-k`).
+4. Dựng image từ SHA đã kiểm, đẩy registry, kéo về VM theo digest, đối chiếu `docker image inspect`/revision; env-file bí mật chỉ nhập trên VM.
+5. `staging_preflight` đạt → PostgreSQL → migrate → backend/worker/maintenance/feed/frontend/edge (mục 2 của runbook) → kiểm health, revision, entry `mountV3`; feed mặc định `simulated` có nhãn rõ, không hiển thị như live.
+6. 🔒 SMTP sandbox: kiểm quên mật khẩu tới người nhận thử đã duyệt; thư lỗi phải có cảnh báo.
+7. 🔒 OAuth thử: chạy ma trận 8 kịch bản ở cuối tài liệu với test users (người được ủy quyền tự nhập Google); bằng chứng đã che, không lưu code/token/secret.
+8. Backup → phục hồi thử vào project/DB/volume mới → đối chiếu → diễn tập rollback bằng digest cũ + bản `RESTORE_VERIFIED`; ghi RPO/RTO đo thật.
+
+**Điều kiện dừng ngay (không tự xử lý để vượt qua):** sai project/DB/volume/image/tên đích; preflight thất bại ở bất kỳ điểm nào; TLS không tin cậy hoặc sai hostname; callback lệch hostname đã duyệt; nguồn `simulated` bị hiển thị/đối chiếu như live hoặc health feed xanh mà quote stale không cảnh báo; lỗi đối chiếu DB/báo cáo sau migrate/restore; lộ secret trong log/ảnh/bằng chứng; chi phí vượt trần đã duyệt.
+
+**Thông tin Chủ dự án cần cung cấp để chốt:** nhà cung cấp và vùng dữ liệu chấp nhận được (gồm xác nhận dữ liệu thử đặt tại Singapore); hostname staging và người sở hữu/quyền sửa DNS; tài khoản cloud hoặc ủy quyền cấp phát; trần chi phí tháng và người nhận cảnh báo chi phí; lịch chạy liên tục hay tắt theo giờ; danh sách tài khoản Google thử và người nhận SMTP thử; người trực + kênh cảnh báo; cửa sổ triển khai và người phê duyệt rollback.
 
 ## Cấu hình mẫu và ranh giới
 
