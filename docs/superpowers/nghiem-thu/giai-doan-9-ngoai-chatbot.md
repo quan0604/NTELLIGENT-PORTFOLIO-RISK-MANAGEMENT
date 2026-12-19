@@ -61,7 +61,18 @@ TLS tự ký tại 9443 chưa có trust trong lượt kiểm đã lưu. Google O
 
 IMPLEMENT bổ sung đối chiếu subnet của toàn bộ mạng Docker, route máy thực thi và snapshot route của host daemon. Guard đối chiếu bằng chứng máy và storage riêng với endpoint, ID daemon và Docker root, đồng thời kiểm cấu trúc Compose hiệu lực trước build/up. Kết quả kiểm ngoại tuyến và stub của IMPLEMENT chờ QA độc lập xác minh. Không có lượt build/up hoặc diễn tập runtime trong F12-FIX2.
 
-Các quyết định nghiệm thu F09, F10, F14–F17 giữ nguyên. Website 9443 đúng SHA ứng viên và staging thực F11 tiếp tục **CHỜ BẰNG CHỨNG**.
+## F12-FIX4 · ngoại lệ iprm-f12 có phạm vi giới hạn và hoàn thiện guard
+
+Chủ dự án cho phép đề xuất dùng `iprm-f12` trên máy hiện hữu cho lượt dựng sạch F12, thay cho yêu cầu máy và ổ vật lý độc lập, với phạm vi và giới hạn:
+- Daemon (`8190974b-ab7b-486c-af24-c81dfd1895d3`), socket (`unix:///var/run/docker.sock`), Docker root (`/var/lib/docker-f12`), distro (`iprm-f12`) và VHDX (`C:\iprm-f12\wsl\ext4.vhdx`) phải được xác minh tách biệt với Docker Desktop (`desktop-linux`, `npipe:////./pipe/dockerDesktopLinuxEngine`, `63e8405b-9714-47cc-b03b-a2c662fe878b`, `/var/lib/docker`).
+- Chấp nhận dùng chung Windows host (`f3188b00-87b1-41e2-b043-58f74e78b1f9`), ổ `C:`, tài nguyên WSL2 và đường localhost; phải kiểm soát cổng, subnet, route, dung lượng và quyền truy cập trước build/up.
+- Ngoại lệ không cho phép tác động website/DB hiện hữu, không mở staging công khai và không thay thế bằng chứng QA hoặc quyết định nghiệm thu F12.
+- Không áp dụng ngoại lệ cho Docker Desktop hiện hữu hay môi trường khác chỉ vì daemon ID khác nhau.
+- `C:\iprm-f12\wsl\ext4.vhdx` là đĩa động (~2,45 GiB), chưa có giới hạn cứng 20 GB; ngưỡng bắt đầu `30 GiB` và ngưỡng dừng `20 GiB` là kiểm soát preflight và điều kiện dừng, không phải quota cứng. F12-FIX4 không resize, compact, di chuyển hay xóa VHDX.
+
+Guard đã được cập nhật cho hai chế độ `Strict` (`schemaVersion = 1`) và `IprmF12WslException` (`schemaVersion = 2`), chỉ nhận đường dẫn tuyệt đối, kiểm hardlink qua `GetFileInformationByHandle` (`NumberOfLinks = 1`), quét đủ `-f`/`-f<val>`/`--file`/`--file=` cùng cờ Compose ngoài phạm vi, từ chối biến `COMPOSE_*` kế thừa trước `Set-F12Environment`, kiểm live route/listener WSL (`ip -4 route show`, `ss -lntH`) và kiểm dung lượng trống ổ chứa VHDX. Chưa build/up hoặc diễn tập runtime trong F12-FIX4; không thay đổi kết quả QA cũ hay chuyển `SKIP` thành `PASS`.
+
+Các quyết định nghiệm thu F09, F10, F14–F17 giữ nguyên. Website 9443 đúng SHA ứng viên, staging thực F11, demo và trình ký tiếp tục **CHỜ BẰNG CHỨNG**.
 ## Danh mục cần hoàn thiện trước trình ký
 
 - QA kiểm README dựng sạch, ERD tại revision 0021, kịch bản 5/10 phút và dự phòng. Ghi thời gian đo, lỗi và phần chưa chạy.

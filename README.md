@@ -4,23 +4,52 @@
 
 ## Dựng V3 trên máy thử sạch
 
-Dùng máy hoặc VM thử đã xác minh có daemon và storage độc lập với website. Overlay V3 dùng tag và subnet cố định. Context khác tên hoặc daemon khác ID chưa đủ chứng minh cách ly. Nếu thiếu bằng chứng về máy, daemon, đường dẫn dữ liệu và storage backing, DỪNG trước build/up.
+Dùng máy hoặc VM thử đã xác minh có daemon và storage độc lập với website (`IsolationMode = 'Strict'`, mặc định), hoặc đúng môi trường WSL `iprm-f12` theo ngoại lệ có phạm vi đã được Chủ dự án duyệt (`IsolationMode = 'IprmF12WslException'`). Overlay V3 dùng tag và subnet cố định. Context khác tên hoặc daemon khác ID chưa đủ chứng minh cách ly. Nếu thiếu bằng chứng về máy, daemon, đường dẫn dữ liệu và storage backing, DỪNG trước build/up.
 
-Chạy các khối trong cùng phiên PowerShell riêng trên máy Windows thử nhận cổng loopback. WSL2 hoặc Docker Desktop trên cùng host có thể dùng chung VM, VHDX hoặc storage dù tên distro/context khác nhau. Route Windows cũng có thể khác route trong môi trường chạy daemon. Cần xác minh riêng cả hai và đối chiếu backing disk/VHDX cùng chuỗi đĩa cha với môi trường website. Với context từ xa, route và cổng publish thuộc host của daemon. Quy trình này dừng nếu chưa chứng minh được cổng loopback thuộc máy Windows thử đang thực thi. Listener được đọc lại từ Windows và, khi daemon chạy trong WSL, từ đúng distro WSL được nêu; thiếu hoặc không đọc được inventory là dừng trước build/up. Listener không có TTL từ tệp bằng chứng: mỗi lần preflight phải đọc trực tiếp cả hai môi trường.
+Ngoại lệ `IprmF12WslException` chỉ áp dụng cho `iprm-f12` trên máy hiện hữu ở lượt dựng sạch F12:
+- Daemon (`8190974b-ab7b-486c-af24-c81dfd1895d3`), socket (`unix:///var/run/docker.sock`), Docker root (`/var/lib/docker-f12`), distro (`iprm-f12`) và VHDX (`C:\iprm-f12\wsl\ext4.vhdx`) phải được xác minh tách biệt với Docker Desktop (`desktop-linux`, `npipe:////./pipe/dockerDesktopLinuxEngine`, `63e8405b-9714-47cc-b03b-a2c662fe878b`, `/var/lib/docker`).
+- Chấp nhận dùng chung Windows host (`f3188b00-87b1-41e2-b043-58f74e78b1f9`), ổ `C:`, tài nguyên WSL2 và đường localhost; phải kiểm soát cổng, subnet, route, dung lượng và quyền truy cập trước build/up.
+- Ngoại lệ không cho phép tác động website/DB hiện hữu, không mở staging công khai và không thay thế bằng chứng QA hoặc quyết định nghiệm thu F12.
+- Không áp dụng ngoại lệ cho daemon Docker Desktop hiện hữu hay bất kỳ môi trường nào khác chỉ vì daemon ID khác nhau.
+
+Chạy các khối trong cùng phiên PowerShell riêng trên máy Windows thử nhận cổng loopback. WSL2 hoặc Docker Desktop trên cùng host có thể dùng chung VM, VHDX hoặc storage dù tên distro/context khác nhau. Route Windows cũng có thể khác route trong môi trường chạy daemon. Cần xác minh riêng cả hai và đối chiếu backing disk/VHDX cùng chuỗi đĩa cha với môi trường website. Với context từ xa, route và cổng publish thuộc host của daemon. Quy trình này dừng nếu chưa chứng minh được cổng loopback thuộc máy Windows thử đang thực thi. Listener và route trong distro WSL chạy daemon được đọc trực tiếp cùng inventory Windows ngay trước các mốc build/up; không dùng lại snapshot cũ như bằng chứng cổng còn trống. Thiếu hoặc không đọc được inventory là dừng trước build/up.
 
 ### Bằng chứng cách ly và route
 
-DEVOPS cung cấp một tệp JSON kiểm chứng ngoài checkout và SHA-256 của tệp qua kênh vận hành đã xác minh. Người vận hành đối chiếu nguồn hạ tầng, ID máy/VM, ánh xạ endpoint tới daemon, đường dẫn Docker root, đĩa/volume backing và chuỗi đĩa cha của cả hai môi trường. Tệp ghi nguồn, người kiểm, thời điểm và danh sách route IPv4 đầy đủ từ môi trường chạy daemon. Xác nhận cả cổng publish về đúng máy thử. Hash bảo vệ việc đối chiếu đúng tệp đã duyệt, còn tính xác thực và quan hệ backing storage phải được DEVOPS xác minh từ nguồn hạ tầng.
+DEVOPS cung cấp một tệp JSON kiểm chứng ngoài checkout và SHA-256 của tệp qua kênh vận hành đã xác minh. **Chỉ chấp nhận đường dẫn tuyệt đối đầy đủ (`X:\...` hoặc UNC)**; mọi đường dẫn tương đối (`.\`, `..\`, `C:foo`, `\foo`) đều bị từ chối để tránh lệch giữa `[Environment]::CurrentDirectory` và `$PWD`. Đường dẫn thực của bằng chứng (sau khi giải symlink/junction) phải nằm ngoài checkout và ngoài `.git`. Tệp bằng chứng phải là tệp thường duy nhất có `NumberOfLinks = 1`, được kiểm qua Win32 `GetFileInformationByHandle` trên chính handle dùng để đọc byte (fail-closed nếu không kiểm được) để chặn mọi hardlink ngoài checkout cùng inode với tệp trong checkout hoặc `.git`.
 
-Các trường bắt buộc gồm `schemaVersion` (số 1), `context`, `endpoint`, `daemonId`, `daemonName`, `dockerRoot`, `executorMachineGuid`, `publishedPortsMachineGuid`, `protectedExecutorMachineGuid`, `daemonMachineId`, `protectedMachineId`, `protectedDaemonId`, `storageIds` và `protectedStorageIds` (mảng ID backing ổn định), `independentHost` và `independentStorage` (boolean), `verifiedBy`, `verifiedAtUtc`, `sourceReference`, `routesComplete` (boolean), `routesObservedAtUtc` và `daemonRoutes` (mảng CIDR). Thời điểm dùng ISO 8601 có múi giờ. `verifiedAtUtc` chứng thực máy/storage và có hạn riêng 15 phút; `routesObservedAtUtc` chứng thực route và có hạn riêng 15 phút. Snapshot route mới không làm mới chứng thực storage cũ. Route mặc định `0.0.0.0/0` được nhận diện riêng, các route cụ thể đều được so với ba subnet thử. Hash chỉ chứng minh đúng tệp đã được duyệt, không tự chứng minh nội dung đúng; các trường trong tệp là lời chứng thực do DEVOPS đối chiếu từ nguồn hạ tầng.
+Hash SHA-256 chỉ xác minh toàn vẹn tệp đã duyệt, **không tự chứng minh nội dung proof là đúng**; DEVOPS phải đối chiếu nguồn hạ tầng, ID máy/VM, ánh xạ endpoint tới daemon, đường dẫn Docker root, đĩa/volume backing và chuỗi đĩa cha của cả hai môi trường. Tệp phải ghi rõ người xác minh (`verifiedBy`), thời điểm (`verifiedAtUtc`, `routesObservedAtUtc`), nguồn chứng cứ (`sourceReference`) và danh sách route IPv4 đầy đủ từ môi trường chạy daemon.
 
-Khối đầu định nghĩa các hàm kiểm. Hàm làm sạch biến môi trường chỉ dùng trong phiên thử riêng. Tệp env tạo trong checkout mới chỉ nhận hai khóa do bộ sinh bí mật tạo. Không in JSON Compose, mật khẩu, token hay giá trị canary.
+- Chế độ `Strict` (`schemaVersion = 1`): các trường bắt buộc gồm `schemaVersion`, `context`, `endpoint`, `daemonId`, `daemonName`, `dockerRoot`, `executorMachineGuid`, `publishedPortsMachineGuid`, `protectedExecutorMachineGuid`, `daemonMachineId`, `protectedMachineId`, `protectedDaemonId`, `storageIds`, `protectedStorageIds`, `independentHost` (`true`), `independentStorage` (`true`), `verifiedBy`, `verifiedAtUtc`, `sourceReference`, `routesComplete` (`true`), `routesObservedAtUtc` và `daemonRoutes`.
+- Chế độ `IprmF12WslException` (`schemaVersion = 2`): giữ kiểm tách biệt daemon/endpoint/root/VHDX với Docker Desktop, ghi rõ `isolationMode` (`IprmF12WslException`), `exceptionId` (`F12-EX-IPRM-F12-WSL-20261219`), `exceptionApprovedBy`, `exceptionApprovalRef`, `wslDistro` (`iprm-f12`), `vhdxPath` (`C:\iprm-f12\wsl\ext4.vhdx`), `vhdxDiskType` (`dynamic`), `vhdxHasHardQuota` (`false`), `protectedDockerRoot`, `protectedEndpoint`, `protectedVhdxPath`, `independentHost` (`false`), `independentStorage` (`false`), `sharedResources` (đúng bốn mục `windows-host`, `drive-c`, `wsl2-resources`, `localhost-loopback`), `noProductionImpactConfirmed` (`true`) và `noPublicStagingConfirmed` (`true`).
+
+Thời điểm dùng ISO 8601 có múi giờ. `verifiedAtUtc` chứng thực máy/storage và có hạn riêng 15 phút; `routesObservedAtUtc` chứng thực route và có hạn riêng 15 phút. Snapshot route mới không làm mới chứng thực storage cũ. Route mặc định `0.0.0.0/0` được nhận diện riêng, các route cụ thể đều được so với ba subnet thử.
+
+Dung lượng và VHDX: `C:\iprm-f12\wsl\ext4.vhdx` hiện là **đĩa động (~2,45 GiB), chưa có giới hạn cứng (quota) 20 GB**; `df` bên trong WSL báo đĩa ảo 1 TiB và **không** phản ánh dung lượng trống thực của ổ `C:` (~41,1 GiB tại thời điểm kiểm). Quy trình kiểm dung lượng trống thực của ổ chứa VHDX trước build/up với **ngưỡng bắt đầu `30 GiB`** (`$F12DiskStartMinGiB`) và **ngưỡng dừng `20 GiB`** (`$F12DiskStopMinGiB`). Hai ngưỡng này là kiểm soát preflight và điều kiện dừng vận hành, **không phải quota cứng**. Nhiệm vụ F12-FIX4 không resize, compact, di chuyển hay xóa VHDX.
+
+Khối đầu định nghĩa các hàm kiểm. Các biến Compose kế thừa (`COMPOSE_FILE`, `COMPOSE_PROJECT_NAME`, `COMPOSE_PROFILES`, `COMPOSE_ENV_FILES`, `COMPOSE_PATH_SEPARATOR`) bị **từ chối** trước khi gọi `Set-F12Environment` trong khối Build, trong `Assert-F12Compose` và trong `Assert-F12ComposeSources`; hàm `Set-F12Environment` tiếp tục xóa các biến môi trường ngoài allowlist trong phiên thử riêng (gồm biến OAuth/SMTP/API/`DOCKER_HOST`). Tệp env tạo trong checkout mới chỉ nhận hai khóa do bộ sinh bí mật tạo. Không in JSON Compose, mật khẩu, token hay giá trị canary.
 
 ~~~powershell
 $ErrorActionPreference = 'Stop'
 $F12Product = '33ab6b1ff646f9c26ae8f8a019d709dca033aff3'
 $F12StorageEvidenceMaxAgeMinutes = 15
 $F12RouteEvidenceMaxAgeMinutes = 15
+$F12DiskStartMinGiB = 30
+$F12DiskStopMinGiB = 20
+$F12ApprovedException = [pscustomobject]@{
+  ExceptionId         = 'F12-EX-IPRM-F12-WSL-20261219'
+  WslDistro           = 'iprm-f12'
+  Endpoint            = 'unix:///var/run/docker.sock'
+  DaemonId            = '8190974b-ab7b-486c-af24-c81dfd1895d3'
+  DockerRoot          = '/var/lib/docker-f12'
+  VhdxPath            = 'C:\iprm-f12\wsl\ext4.vhdx'
+  ProtectedContext    = 'desktop-linux'
+  ProtectedEndpoint   = 'npipe:////./pipe/dockerDesktopLinuxEngine'
+  ProtectedDaemonId   = '63e8405b-9714-47cc-b03b-a2c662fe878b'
+  ProtectedDockerRoot = '/var/lib/docker'
+  SharedMachineGuid   = 'f3188b00-87b1-41e2-b043-58f74e78b1f9'
+  SharedResources     = @('windows-host','drive-c','wsl2-resources','localhost-loopback')
+}
 
 function Set-F12Environment {
   $keep = @('PATH','PATHEXT','SYSTEMROOT','WINDIR','COMSPEC','USERPROFILE',
@@ -149,47 +178,289 @@ function Convert-F12Utc($Value) {
   return $parsed
 }
 
-function Assert-F12Isolation($Evidence, $Daemon, [string]$Context, [string]$ExecutorGuid,
-                             [string]$ProtectedDaemonId) {
-  $required = @('schemaVersion','context','endpoint','daemonId','daemonName','dockerRoot',
-    'executorMachineGuid','publishedPortsMachineGuid','protectedExecutorMachineGuid',
-    'daemonMachineId','protectedMachineId','protectedDaemonId','storageIds','protectedStorageIds',
-    'independentHost','independentStorage','verifiedBy','verifiedAtUtc','sourceReference',
-    'routesComplete','routesObservedAtUtc','daemonRoutes')
-  Assert-F12Keys $Evidence $required 'bằng chứng cách ly'
-  if (($Evidence.schemaVersion -isnot [int] -and $Evidence.schemaVersion -isnot [long]) -or
-      $Evidence.schemaVersion -ne 1 -or $Evidence.independentHost -isnot [bool] -or
-      $Evidence.independentStorage -isnot [bool] -or $Evidence.routesComplete -isnot [bool] -or
-      -not $Evidence.independentHost -or -not $Evidence.independentStorage -or -not $Evidence.routesComplete) {
-    throw 'Chưa xác minh độc lập máy, storage hoặc route'
+function Assert-F12AbsolutePath([string]$Path, [string]$Label) {
+  if ([string]::IsNullOrWhiteSpace($Path)) { throw "Đường dẫn rỗng tại $Label" }
+  if (-not [IO.Path]::IsPathRooted($Path) -or
+      ($Path -notmatch '^[a-zA-Z]:[\\/]' -and $Path -notmatch '^\\\\[^\\/]+[\\/][^\\/]+')) {
+    throw "Chỉ chấp nhận đường dẫn tuyệt đối tại $Label"
   }
-  foreach ($key in @('context','endpoint','daemonId','daemonName','dockerRoot','executorMachineGuid',
-      'publishedPortsMachineGuid','protectedExecutorMachineGuid','daemonMachineId','protectedMachineId',
-      'protectedDaemonId','verifiedBy','sourceReference')) {
-    if ($Evidence.$key -isnot [string] -or [string]::IsNullOrWhiteSpace($Evidence.$key) -or
-        $Evidence.$key -match '^\s*<') { throw "Thiếu bằng chứng $key" }
+}
+
+function Initialize-F12FileGuard {
+  if ('F12FileGuard' -as [type]) { return }
+  Add-Type -TypeDefinition @'
+using System;
+using System.IO;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+public static class F12FileGuard {
+  [StructLayout(LayoutKind.Sequential)]
+  public struct BY_HANDLE_FILE_INFORMATION {
+    public uint FileAttributes;
+    public System.Runtime.InteropServices.ComTypes.FILETIME CreationTime;
+    public System.Runtime.InteropServices.ComTypes.FILETIME LastAccessTime;
+    public System.Runtime.InteropServices.ComTypes.FILETIME LastWriteTime;
+    public uint VolumeSerialNumber;
+    public uint FileSizeHigh;
+    public uint FileSizeLow;
+    public uint NumberOfLinks;
+    public uint FileIndexHigh;
+    public uint FileIndexLow;
   }
-  if ($Evidence.context -cne $Context -or $Evidence.endpoint -cne $Daemon.Endpoint -or
-      $Evidence.daemonId -cne $Daemon.Id -or $Evidence.daemonName -cne $Daemon.Name -or
-      $Evidence.dockerRoot -cne $Daemon.Root -or $Evidence.executorMachineGuid -ine $ExecutorGuid -or
-      $Evidence.publishedPortsMachineGuid -ine $ExecutorGuid -or
-      $Evidence.protectedDaemonId -cne $ProtectedDaemonId) { throw 'Bằng chứng không khớp đích đang kiểm' }
-  if ($Daemon.Id -eq $ProtectedDaemonId -or
-      $Evidence.daemonMachineId -ieq $Evidence.protectedMachineId -or
-      $Evidence.executorMachineGuid -ieq $Evidence.protectedExecutorMachineGuid) {
-    throw 'Máy hoặc daemon trùng môi trường được bảo vệ'
+  [DllImport("kernel32.dll", SetLastError = true)]
+  private static extern bool GetFileInformationByHandle(SafeFileHandle hFile, out BY_HANDLE_FILE_INFORMATION info);
+  private const uint FILE_ATTRIBUTE_DIRECTORY = 0x10;
+  private const uint FILE_ATTRIBUTE_REPARSE_POINT = 0x400;
+  private static BY_HANDLE_FILE_INFORMATION InspectHandle(FileStream fs) {
+    BY_HANDLE_FILE_INFORMATION info;
+    if (!GetFileInformationByHandle(fs.SafeFileHandle, out info)) {
+      throw new IOException("Khong doc duoc thong tin lien ket tep");
+    }
+    if ((info.FileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+      throw new IOException("Duong dan la thu muc");
+    }
+    if ((info.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) {
+      throw new IOException("Tep la reparse point");
+    }
+    if (info.NumberOfLinks != 1) {
+      throw new IOException("Tep co hardlink (NumberOfLinks != 1)");
+    }
+    return info;
   }
-  if ($Evidence.storageIds -isnot [array] -or $Evidence.protectedStorageIds -isnot [array] -or
-      $Evidence.storageIds.Count -eq 0 -or $Evidence.protectedStorageIds.Count -eq 0) {
-    throw 'Thiếu ID storage backing'
-  }
-  foreach ($id in @($Evidence.storageIds) + @($Evidence.protectedStorageIds)) {
-    if ($id -isnot [string] -or [string]::IsNullOrWhiteSpace($id) -or $id -match '^\s*<') {
-      throw 'ID storage không hợp lệ'
+  public static uint CheckSingleLink(string path) {
+    using (var fs = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) {
+      return InspectHandle(fs).NumberOfLinks;
     }
   }
-  foreach ($id in $Evidence.storageIds) {
-    if ($Evidence.protectedStorageIds -icontains $id) { throw 'Storage backing trùng website' }
+  public static byte[] ReadSingleLinkBytes(string path) {
+    using (var fs = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read)) {
+      InspectHandle(fs);
+      using (var ms = new MemoryStream()) {
+        fs.CopyTo(ms);
+        return ms.ToArray();
+      }
+    }
+  }
+}
+'@ -ErrorAction Stop
+}
+
+function Get-F12FileIdentity([string]$Path) {
+  try {
+    Initialize-F12FileGuard
+    return [F12FileGuard]::CheckSingleLink($Path)
+  } catch {
+    throw 'Không xác minh được liên kết cứng của tệp (có hardlink hoặc lỗi kiểm)'
+  }
+}
+
+function Read-F12ProtectedBytes([string]$Path) {
+  try {
+    Initialize-F12FileGuard
+    return [F12FileGuard]::ReadSingleLinkBytes($Path)
+  } catch {
+    throw 'Bằng chứng cách ly có hardlink hoặc không xác minh được liên kết cứng'
+  }
+}
+
+function Get-F12VolumeFreeBytes([string]$Path) {
+  Assert-F12AbsolutePath $Path 'đường dẫn ổ đĩa'
+  $root = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($Path))
+  if ($root -notmatch '^[a-zA-Z]:\\$') { throw 'Không xác định được ổ đĩa chứa VHDX' }
+  try {
+    $drive = [IO.DriveInfo]::new($root)
+    if (-not $drive.IsReady) { throw 'Ổ đĩa chưa sẵn sàng' }
+    $free = [uint64]$drive.AvailableFreeSpace
+  } catch { throw 'Không đọc được dung lượng trống ổ chứa VHDX' }
+  if ($free -le 0) { throw 'Không đọc được dung lượng trống ổ chứa VHDX' }
+  return $free
+}
+
+function Assert-F12DiskSpace([uint64]$FreeBytes, [ValidateSet('Build','Up')][string]$Phase,
+                             [double]$StartMinGiB, [double]$StopMinGiB) {
+  if ($StartMinGiB -le 0 -or $StopMinGiB -le 0 -or $StartMinGiB -lt $StopMinGiB) {
+    throw 'Ngưỡng dung lượng không hợp lệ'
+  }
+  if ($FreeBytes -le 0) { throw 'Không đọc được dung lượng trống ổ chứa VHDX' }
+  $freeGiB = $FreeBytes / 1GB
+  if ($Phase -eq 'Build' -and $freeGiB -lt $StartMinGiB) {
+    throw ("Dung lượng trống dưới ngưỡng bắt đầu ({0} GiB)" -f $StartMinGiB)
+  }
+  if ($Phase -eq 'Up' -and $freeGiB -lt $StopMinGiB) {
+    throw ("Dung lượng trống dưới ngưỡng dừng ({0} GiB)" -f $StopMinGiB)
+  }
+}
+
+function Assert-F12VhdxState([string]$VhdxPath, [string]$ProtectedVhdxPath,
+                             [ValidateSet('Build','Up')][string]$Phase) {
+  Assert-F12AbsolutePath $VhdxPath 'đường dẫn VHDX'
+  Assert-F12AbsolutePath $ProtectedVhdxPath 'đường dẫn VHDX được bảo vệ'
+  $realVhdx = Resolve-F12RealPath $VhdxPath
+  if (-not (Test-Path -LiteralPath $realVhdx -PathType Leaf)) { throw 'Không tìm thấy tệp VHDX đã duyệt' }
+  $null = Get-F12FileIdentity $realVhdx
+  $protectedReal = [IO.Path]::GetFullPath($ProtectedVhdxPath)
+  if (Test-Path -LiteralPath $ProtectedVhdxPath) {
+    $protectedReal = Resolve-F12RealPath $ProtectedVhdxPath
+  }
+  if ($realVhdx.Equals($protectedReal, [StringComparison]::OrdinalIgnoreCase)) {
+    throw 'VHDX thử trùng VHDX Docker Desktop'
+  }
+  if (-not $realVhdx.Equals($F12ApprovedException.VhdxPath, [StringComparison]::OrdinalIgnoreCase)) {
+    throw 'VHDX không khớp ngoại lệ iprm-f12 đã duyệt'
+  }
+  $freeBytes = Get-F12VolumeFreeBytes $realVhdx
+  Assert-F12DiskSpace $freeBytes $Phase $F12DiskStartMinGiB $F12DiskStopMinGiB
+  return [pscustomobject]@{ RealPath = $realVhdx; FreeBytes = $freeBytes; Drive = [IO.Path]::GetPathRoot($realVhdx) }
+}
+
+function Assert-F12Isolation($Evidence, $Daemon, [string]$Context, [string]$ExecutorGuid,
+                             [string]$ProtectedDaemonId,
+                             [ValidateSet('Strict','IprmF12WslException')][string]$IsolationMode = 'Strict',
+                             [string]$DaemonWslDistro = '') {
+  if ($IsolationMode -eq 'IprmF12WslException') {
+    $required = @('schemaVersion','isolationMode','exceptionId','exceptionApprovedBy','exceptionApprovalRef',
+      'context','endpoint','wslDistro','daemonId','daemonName','dockerRoot','vhdxPath','vhdxDiskType',
+      'vhdxHasHardQuota','executorMachineGuid','publishedPortsMachineGuid','protectedExecutorMachineGuid',
+      'daemonMachineId','protectedMachineId','protectedDaemonId','protectedDockerRoot','protectedEndpoint',
+      'protectedVhdxPath','storageIds','protectedStorageIds','independentHost','independentStorage',
+      'sharedResources','noProductionImpactConfirmed','noPublicStagingConfirmed','verifiedBy',
+      'verifiedAtUtc','sourceReference','routesComplete','routesObservedAtUtc','daemonRoutes')
+    Assert-F12Keys $Evidence $required 'bằng chứng ngoại lệ iprm-f12'
+    if (($Evidence.schemaVersion -isnot [int] -and $Evidence.schemaVersion -isnot [long]) -or
+        $Evidence.schemaVersion -ne 2 -or
+        $Evidence.isolationMode -isnot [string] -or $Evidence.isolationMode -cne 'IprmF12WslException' -or
+        $Evidence.exceptionId -isnot [string] -or $Evidence.exceptionId -cne $F12ApprovedException.ExceptionId) {
+      throw 'Chứng thực không khớp ngoại lệ iprm-f12 đã duyệt'
+    }
+    if ($Evidence.independentHost -isnot [bool] -or $Evidence.independentHost -or
+        $Evidence.independentStorage -isnot [bool] -or $Evidence.independentStorage -or
+        $Evidence.vhdxDiskType -isnot [string] -or $Evidence.vhdxDiskType -cne 'dynamic' -or
+        $Evidence.vhdxHasHardQuota -isnot [bool] -or $Evidence.vhdxHasHardQuota -or
+        $Evidence.noProductionImpactConfirmed -isnot [bool] -or -not $Evidence.noProductionImpactConfirmed -or
+        $Evidence.noPublicStagingConfirmed -isnot [bool] -or -not $Evidence.noPublicStagingConfirmed -or
+        $Evidence.routesComplete -isnot [bool] -or -not $Evidence.routesComplete) {
+      throw 'Thiếu xác nhận giới hạn dùng chung của ngoại lệ iprm-f12'
+    }
+    foreach ($key in @('exceptionApprovedBy','exceptionApprovalRef','context','endpoint','wslDistro',
+        'daemonId','daemonName','dockerRoot','vhdxPath','executorMachineGuid','publishedPortsMachineGuid',
+        'protectedExecutorMachineGuid','daemonMachineId','protectedMachineId','protectedDaemonId',
+        'protectedDockerRoot','protectedEndpoint','protectedVhdxPath','verifiedBy','sourceReference')) {
+      if ($Evidence.$key -isnot [string] -or [string]::IsNullOrWhiteSpace($Evidence.$key) -or
+          $Evidence.$key -match '^\s*<') { throw "Thiếu bằng chứng $key" }
+    }
+    if ($Context -ieq $F12ApprovedException.ProtectedContext -or
+        $Evidence.context -ieq $F12ApprovedException.ProtectedContext) {
+      throw 'Không áp dụng ngoại lệ cho context Docker Desktop'
+    }
+    if ($Evidence.wslDistro -cne $F12ApprovedException.WslDistro -or
+        $DaemonWslDistro -cne $F12ApprovedException.WslDistro) {
+      throw 'Distro WSL không khớp ngoại lệ iprm-f12'
+    }
+    if ($Evidence.endpoint -cne $F12ApprovedException.Endpoint -or
+        $Daemon.Endpoint -cne $F12ApprovedException.Endpoint -or
+        $Evidence.endpoint -match '^npipe://' -or $Evidence.endpoint -match 'dockerDesktopLinuxEngine') {
+      throw 'Endpoint/socket không khớp ngoại lệ iprm-f12'
+    }
+    if ($Evidence.daemonId -cne $F12ApprovedException.DaemonId -or
+        $Daemon.Id -cne $F12ApprovedException.DaemonId -or
+        $Daemon.Id -eq $ProtectedDaemonId -or
+        $Daemon.Id -eq $F12ApprovedException.ProtectedDaemonId) {
+      throw 'Daemon ID không khớp ngoại lệ iprm-f12 hoặc trùng Docker Desktop'
+    }
+    if ($Evidence.dockerRoot -cne $F12ApprovedException.DockerRoot -or
+        $Daemon.Root -cne $F12ApprovedException.DockerRoot -or
+        $Daemon.Root -ceq $F12ApprovedException.ProtectedDockerRoot) {
+      throw 'Docker root không khớp ngoại lệ iprm-f12 hoặc trùng Docker Desktop'
+    }
+    if ($Evidence.context -cne $Context -or $Evidence.daemonName -cne $Daemon.Name -or
+        $Evidence.protectedDaemonId -cne $ProtectedDaemonId -or
+        $Evidence.protectedDaemonId -cne $F12ApprovedException.ProtectedDaemonId -or
+        $Evidence.protectedDockerRoot -cne $F12ApprovedException.ProtectedDockerRoot -or
+        $Evidence.protectedEndpoint -cne $F12ApprovedException.ProtectedEndpoint) {
+      throw 'Bằng chứng không khớp đích hoặc mốc Docker Desktop được bảo vệ'
+    }
+    Assert-F12AbsolutePath $Evidence.vhdxPath 'vhdxPath'
+    Assert-F12AbsolutePath $Evidence.protectedVhdxPath 'protectedVhdxPath'
+    $vhdxNorm = [IO.Path]::GetFullPath($Evidence.vhdxPath)
+    $protVhdxNorm = [IO.Path]::GetFullPath($Evidence.protectedVhdxPath)
+    if (-not $vhdxNorm.Equals($F12ApprovedException.VhdxPath, [StringComparison]::OrdinalIgnoreCase) -or
+        $vhdxNorm.Equals($protVhdxNorm, [StringComparison]::OrdinalIgnoreCase)) {
+      throw 'Đường dẫn VHDX không khớp ngoại lệ iprm-f12 hoặc trùng Docker Desktop'
+    }
+    if ($Evidence.executorMachineGuid -ine $ExecutorGuid -or
+        $Evidence.publishedPortsMachineGuid -ine $ExecutorGuid -or
+        $Evidence.protectedExecutorMachineGuid -ine $ExecutorGuid -or
+        $ExecutorGuid -ine $F12ApprovedException.SharedMachineGuid) {
+      throw 'Host Windows không khớp ngoại lệ iprm-f12 đã duyệt'
+    }
+    if ($Evidence.daemonMachineId -ieq $Evidence.protectedMachineId) {
+      throw 'Định danh môi trường daemon trùng Docker Desktop'
+    }
+    if ($Evidence.sharedResources -isnot [array] -or
+        $Evidence.sharedResources.Count -ne $F12ApprovedException.SharedResources.Count) {
+      throw 'Danh sách tài nguyên dùng chung chưa đầy đủ'
+    }
+    foreach ($res in $F12ApprovedException.SharedResources) {
+      if ($Evidence.sharedResources -cnotcontains $res) {
+        throw "Thiếu khai báo tài nguyên dùng chung: $res"
+      }
+    }
+    if ($Evidence.storageIds -isnot [array] -or $Evidence.protectedStorageIds -isnot [array] -or
+        $Evidence.storageIds.Count -eq 0 -or $Evidence.protectedStorageIds.Count -eq 0) {
+      throw 'Thiếu ID storage backing'
+    }
+    foreach ($id in @($Evidence.storageIds) + @($Evidence.protectedStorageIds)) {
+      if ($id -isnot [string] -or [string]::IsNullOrWhiteSpace($id) -or $id -match '^\s*<') {
+        throw 'ID storage không hợp lệ'
+      }
+    }
+    if (@($Evidence.storageIds | Where-Object { $_.Equals($vhdxNorm, [StringComparison]::OrdinalIgnoreCase) }).Count -eq 0) {
+      throw 'storageIds thiếu đường dẫn VHDX iprm-f12'
+    }
+    foreach ($id in $Evidence.storageIds) {
+      if ($Evidence.protectedStorageIds -icontains $id) { throw 'Storage backing trùng Docker Desktop' }
+    }
+  } else {
+    $required = @('schemaVersion','context','endpoint','daemonId','daemonName','dockerRoot',
+      'executorMachineGuid','publishedPortsMachineGuid','protectedExecutorMachineGuid',
+      'daemonMachineId','protectedMachineId','protectedDaemonId','storageIds','protectedStorageIds',
+      'independentHost','independentStorage','verifiedBy','verifiedAtUtc','sourceReference',
+      'routesComplete','routesObservedAtUtc','daemonRoutes')
+    Assert-F12Keys $Evidence $required 'bằng chứng cách ly'
+    if (($Evidence.schemaVersion -isnot [int] -and $Evidence.schemaVersion -isnot [long]) -or
+        $Evidence.schemaVersion -ne 1 -or $Evidence.independentHost -isnot [bool] -or
+        $Evidence.independentStorage -isnot [bool] -or $Evidence.routesComplete -isnot [bool] -or
+        -not $Evidence.independentHost -or -not $Evidence.independentStorage -or -not $Evidence.routesComplete) {
+      throw 'Chưa xác minh độc lập máy, storage hoặc route'
+    }
+    foreach ($key in @('context','endpoint','daemonId','daemonName','dockerRoot','executorMachineGuid',
+        'publishedPortsMachineGuid','protectedExecutorMachineGuid','daemonMachineId','protectedMachineId',
+        'protectedDaemonId','verifiedBy','sourceReference')) {
+      if ($Evidence.$key -isnot [string] -or [string]::IsNullOrWhiteSpace($Evidence.$key) -or
+          $Evidence.$key -match '^\s*<') { throw "Thiếu bằng chứng $key" }
+    }
+    if ($Evidence.context -cne $Context -or $Evidence.endpoint -cne $Daemon.Endpoint -or
+        $Evidence.daemonId -cne $Daemon.Id -or $Evidence.daemonName -cne $Daemon.Name -or
+        $Evidence.dockerRoot -cne $Daemon.Root -or $Evidence.executorMachineGuid -ine $ExecutorGuid -or
+        $Evidence.publishedPortsMachineGuid -ine $ExecutorGuid -or
+        $Evidence.protectedDaemonId -cne $ProtectedDaemonId) { throw 'Bằng chứng không khớp đích đang kiểm' }
+    if ($Daemon.Id -eq $ProtectedDaemonId -or
+        $Evidence.daemonMachineId -ieq $Evidence.protectedMachineId -or
+        $Evidence.executorMachineGuid -ieq $Evidence.protectedExecutorMachineGuid) {
+      throw 'Máy hoặc daemon trùng môi trường được bảo vệ'
+    }
+    if ($Evidence.storageIds -isnot [array] -or $Evidence.protectedStorageIds -isnot [array] -or
+        $Evidence.storageIds.Count -eq 0 -or $Evidence.protectedStorageIds.Count -eq 0) {
+      throw 'Thiếu ID storage backing'
+    }
+    foreach ($id in @($Evidence.storageIds) + @($Evidence.protectedStorageIds)) {
+      if ($id -isnot [string] -or [string]::IsNullOrWhiteSpace($id) -or $id -match '^\s*<') {
+        throw 'ID storage không hợp lệ'
+      }
+    }
+    foreach ($id in $Evidence.storageIds) {
+      if ($Evidence.protectedStorageIds -icontains $id) { throw 'Storage backing trùng website' }
+    }
   }
   if ($Evidence.daemonRoutes -isnot [array] -or $Evidence.daemonRoutes.Count -eq 0) {
     throw 'Thiếu route của môi trường daemon'
@@ -246,19 +517,22 @@ function Resolve-F12RealPath([string]$Path) {
 }
 
 function Read-F12Isolation([string]$Path, [string]$Sha256, $Daemon, [string]$Context,
-                            [string]$ExecutorGuid, [string]$ProtectedDaemonId, [string]$RepoRoot) {
+                            [string]$ExecutorGuid, [string]$ProtectedDaemonId, [string]$RepoRoot,
+                            [ValidateSet('Strict','IprmF12WslException')][string]$IsolationMode = 'Strict',
+                            [string]$DaemonWslDistro = '') {
   if ($Sha256 -notmatch '^[0-9a-fA-F]{64}$') { throw 'Thiếu tệp hoặc hash bằng chứng cách ly' }
-  if ([string]::IsNullOrWhiteSpace($RepoRoot)) { throw 'Thiếu gốc checkout để kiểm vị trí bằng chứng' }
-  $realPath = Resolve-F12RealPath ([IO.Path]::GetFullPath($Path))
+  Assert-F12AbsolutePath $Path 'bằng chứng cách ly'
+  Assert-F12AbsolutePath $RepoRoot 'gốc checkout'
+  $realPath = Resolve-F12RealPath $Path
   if (-not (Test-Path -LiteralPath $realPath -PathType Leaf)) { throw 'Thiếu tệp hoặc hash bằng chứng cách ly' }
-  $repo = Resolve-F12RealPath ([IO.Path]::GetFullPath($RepoRoot))
+  $repo = Resolve-F12RealPath $RepoRoot
   $separators = [char[]]@([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar)
   $prefix = $repo.TrimEnd($separators) + [IO.Path]::DirectorySeparatorChar
   if ($realPath.Equals($repo, [StringComparison]::OrdinalIgnoreCase) -or
       $realPath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
     throw 'Bằng chứng cách ly nằm trong checkout'
   }
-  $bytes = [IO.File]::ReadAllBytes($realPath)
+  $bytes = Read-F12ProtectedBytes $realPath
   $hasher = [Security.Cryptography.SHA256]::Create()
   try { $digest = [BitConverter]::ToString($hasher.ComputeHash($bytes)).Replace('-','') }
   finally { $hasher.Dispose() }
@@ -267,7 +541,7 @@ function Read-F12Isolation([string]$Path, [string]$Sha256, $Daemon, [string]$Con
     $text = [Text.Encoding]::UTF8.GetString($bytes).TrimStart([char]0xFEFF)
     $evidence = $text | ConvertFrom-Json -ErrorAction Stop
   } catch { throw 'Không đọc được bằng chứng cách ly' }
-  Assert-F12Isolation $evidence $Daemon $Context $ExecutorGuid $ProtectedDaemonId
+  Assert-F12Isolation $evidence $Daemon $Context $ExecutorGuid $ProtectedDaemonId $IsolationMode $DaemonWslDistro
   return $evidence
 }
 
@@ -338,17 +612,49 @@ function Get-F12WslListeners([string]$Distro) {
   if ($Distro -like '<*') { throw 'Thiếu distro WSL đã xác minh' }
   $running = @(Invoke-F12Wsl @('-l','--running','-q') |
     ForEach-Object { ($_ -replace "`0",'').Trim() } | Where-Object { $_ -ne '' })
-  if ($running -notcontains $Distro) { throw "Daemon WSL chưa chạy $Distro" }
+  if ($running -cnotcontains $Distro) { throw "Daemon WSL chưa chạy $Distro" }
   $lines = @(Invoke-F12Wsl @('-d',$Distro,'-e','ss','-lntH'))
   $rows = @()
   foreach ($line in $lines) {
     $clean = ($line -replace "`0",'').Trim()
-    if ($clean -match ':(\d+)\s+\S+\s*$') {
-      $rows += [pscustomobject]@{ Environment = 'wsl'; Distro = $Distro; Port = [int]$Matches[1] }
+    if ($clean -eq '') { continue }
+    if ($clean -notmatch '^LISTEN\s+\d+\s+\d+\s+\S+:(\d+)\s+\S+$') {
+      throw "Inventory listener WSL sai định dạng $Distro"
     }
+    $port = [int]$Matches[1]
+    if ($port -lt 1 -or $port -gt 65535) {
+      throw "Cổng listener WSL ngoài phạm vi $Distro"
+    }
+    $rows += [pscustomobject]@{ Environment = 'wsl'; Distro = $Distro; Port = $port }
   }
   if ($rows.Count -eq 0) { throw "Inventory listener WSL rỗng $Distro" }
   return $rows
+}
+
+function Get-F12WslRoutes([string]$Distro) {
+  if ([string]::IsNullOrWhiteSpace($Distro)) { return @() }
+  if ($Distro -like '<*') { throw 'Thiếu distro WSL đã xác minh' }
+  $running = @(Invoke-F12Wsl @('-l','--running','-q') |
+    ForEach-Object { ($_ -replace "`0",'').Trim() } | Where-Object { $_ -ne '' })
+  if ($running -cnotcontains $Distro) { throw "Daemon WSL chưa chạy $Distro" }
+  $lines = @(Invoke-F12Wsl @('-d',$Distro,'-e','ip','-4','route','show'))
+  $routes = @()
+  foreach ($line in $lines) {
+    $clean = ($line -replace "`0",'').Trim()
+    if ($clean -eq '') { continue }
+    if ($clean -match '^default\b') {
+      $routes += '0.0.0.0/0'
+    } elseif ($clean -match '^(?:(?:blackhole|unreachable|prohibit|throw)\s+)?(\d{1,3}(?:\.\d{1,3}){3}(?:/\d{1,2})?)\b') {
+      $cidr = $Matches[1]
+      if (-not $cidr.Contains('/')) { $cidr += '/32' }
+      $null = Get-F12Range $cidr
+      $routes += $cidr
+    } else {
+      throw "Inventory route WSL sai định dạng $Distro"
+    }
+  }
+  if ($routes.Count -eq 0) { throw "Inventory route WSL rỗng $Distro" }
+  return $routes
 }
 
 function Get-F12ExecutorGuid {
@@ -552,6 +858,8 @@ function Assert-F12Config($Config, [string]$DeployDir, [string]$EnvFile) {
 }
 
 function Get-F12ComposeArgs([string]$DeployDir, [string]$EnvFile) {
+  Assert-F12AbsolutePath $DeployDir 'thư mục deploy'
+  Assert-F12AbsolutePath $EnvFile 'tệp env'
   $dir = [IO.Path]::GetFullPath($DeployDir)
   $argsList = @('--project-directory',$dir,'-p','iprm-f12-demo','--env-file',[IO.Path]::GetFullPath($EnvFile))
   foreach ($file in @('compose.yaml','compose.mail.yaml','compose.v3.yaml','compose.v3.mail.yaml')) {
@@ -560,7 +868,17 @@ function Get-F12ComposeArgs([string]$DeployDir, [string]$EnvFile) {
   return ,$argsList
 }
 
+function Assert-F12NoInheritedComposeEnv {
+  foreach ($name in @('COMPOSE_FILE','COMPOSE_PROJECT_NAME','COMPOSE_PROFILES','COMPOSE_ENV_FILES','COMPOSE_PATH_SEPARATOR')) {
+    $val = [Environment]::GetEnvironmentVariable($name)
+    if (-not [string]::IsNullOrEmpty($val)) {
+      throw "Biến môi trường Compose kế thừa bị chặn: $name"
+    }
+  }
+}
+
 function Assert-F12Checkout([string]$DeployDir) {
+  Assert-F12AbsolutePath $DeployDir 'thư mục deploy'
   $repo = Split-Path -Parent ([IO.Path]::GetFullPath($DeployDir))
   $head = @(git -C $repo rev-parse HEAD 2>$null)
   if ($LASTEXITCODE -ne 0 -or $head.Count -ne 1 -or $head[0] -cne $F12Product) {
@@ -571,32 +889,73 @@ function Assert-F12Checkout([string]$DeployDir) {
 }
 
 function Assert-F12ComposeSources([string]$DeployDir, [string[]]$ComposeArgs) {
-  if (-not [string]::IsNullOrEmpty($env:COMPOSE_FILE) -or
-      -not [string]::IsNullOrEmpty($env:COMPOSE_PROJECT_NAME)) {
-    throw 'Biến môi trường Compose ngoài bốn tệp ghim'
-  }
+  Assert-F12NoInheritedComposeEnv
+  Assert-F12AbsolutePath $DeployDir 'thư mục deploy'
+  $deployFull = [IO.Path]::GetFullPath($DeployDir)
+  $wantEnv = [IO.Path]::GetFullPath((Join-Path $deployFull '.env'))
   $files = @()
   for ($i = 0; $i -lt $ComposeArgs.Count; $i++) {
-    if ($ComposeArgs[$i] -ceq '-f') {
-      if ($i + 1 -ge $ComposeArgs.Count) { throw 'Thiếu giá trị sau -f' }
+    $tok = $ComposeArgs[$i]
+    if ($tok -ceq '-f' -or $tok -ceq '--file') {
+      if ($i + 1 -ge $ComposeArgs.Count -or [string]::IsNullOrWhiteSpace($ComposeArgs[$i + 1])) {
+        throw "Thiếu giá trị sau $tok"
+      }
       $files += $ComposeArgs[$i + 1]
+      $i++
+    } elseif ($tok -cmatch '^--file=(.*)$') {
+      if ([string]::IsNullOrWhiteSpace($Matches[1])) { throw 'Thiếu giá trị sau --file=' }
+      $files += $Matches[1]
+    } elseif ($tok -cmatch '^-f(.+)$') {
+      $files += $Matches[1]
+    } elseif ($tok -ceq '-p' -or $tok -ceq '--project-name') {
+      if ($i + 1 -ge $ComposeArgs.Count -or $ComposeArgs[$i + 1] -cne 'iprm-f12-demo') {
+        throw 'Tên project Compose ngoài phạm vi'
+      }
+      $i++
+    } elseif ($tok -cmatch '^--project-name=(.*)$') {
+      if ($Matches[1] -cne 'iprm-f12-demo') { throw 'Tên project Compose ngoài phạm vi' }
+    } elseif ($tok -ceq '--project-directory') {
+      if ($i + 1 -ge $ComposeArgs.Count) { throw 'Thiếu giá trị sau --project-directory' }
+      Assert-F12AbsolutePath $ComposeArgs[$i + 1] 'project-directory'
+      if ([IO.Path]::GetFullPath($ComposeArgs[$i + 1]) -ine $deployFull) {
+        throw 'Thư mục project Compose ngoài phạm vi'
+      }
+      $i++
+    } elseif ($tok -cmatch '^--project-directory=(.*)$') {
+      Assert-F12AbsolutePath $Matches[1] 'project-directory'
+      if ([IO.Path]::GetFullPath($Matches[1]) -ine $deployFull) {
+        throw 'Thư mục project Compose ngoài phạm vi'
+      }
+    } elseif ($tok -ceq '--env-file') {
+      if ($i + 1 -ge $ComposeArgs.Count) { throw 'Thiếu giá trị sau --env-file' }
+      Assert-F12AbsolutePath $ComposeArgs[$i + 1] 'env-file'
+      if ([IO.Path]::GetFullPath($ComposeArgs[$i + 1]) -ine $wantEnv) {
+        throw 'Tệp env Compose ngoài phạm vi'
+      }
+      $i++
+    } elseif ($tok -cmatch '^--env-file=(.*)$') {
+      Assert-F12AbsolutePath $Matches[1] 'env-file'
+      if ([IO.Path]::GetFullPath($Matches[1]) -ine $wantEnv) {
+        throw 'Tệp env Compose ngoài phạm vi'
+      }
+    } else {
+      throw "Cờ Compose không được phép: $tok"
     }
   }
   $expected = @('compose.yaml','compose.mail.yaml','compose.v3.yaml','compose.v3.mail.yaml')
   if ($files.Count -ne $expected.Count) { throw 'Số nguồn Compose khác bốn tệp ghim' }
   for ($i = 0; $i -lt $expected.Count; $i++) {
-    $want = [IO.Path]::GetFullPath((Join-Path $DeployDir $expected[$i]))
+    Assert-F12AbsolutePath $files[$i] 'nguồn Compose'
+    $want = [IO.Path]::GetFullPath((Join-Path $deployFull $expected[$i]))
     if ([IO.Path]::GetFullPath($files[$i]) -ine $want) { throw 'Nguồn Compose ngoài bốn tệp ghim' }
   }
 }
 
 function Assert-F12Compose([string]$Context, [string]$DeployDir, [string]$EnvFile) {
-  if (-not [string]::IsNullOrEmpty($env:COMPOSE_FILE) -or
-      -not [string]::IsNullOrEmpty($env:COMPOSE_PROJECT_NAME)) {
-    throw 'Biến môi trường Compose ngoài bốn tệp ghim'
-  }
+  Assert-F12NoInheritedComposeEnv
   Set-F12Environment
   Assert-F12Checkout $DeployDir
+  Assert-F12AbsolutePath $EnvFile 'tệp env'
   $expectedEnv = [IO.Path]::GetFullPath((Join-Path $DeployDir '.env'))
   $actualEnv = [IO.Path]::GetFullPath($EnvFile)
   if ($actualEnv -ine $expectedEnv -or -not (Test-Path -LiteralPath $actualEnv -PathType Leaf)) {
@@ -618,19 +977,45 @@ function Assert-F12Compose([string]$Context, [string]$DeployDir, [string]$EnvFil
 
 function Assert-F12Preflight([string]$Context, [string]$ProtectedDaemonId, [string]$EvidencePath,
                              [string]$EvidenceSha256, [ValidateSet('Build','Up')][string]$Phase,
-                             $BuiltImages, [string]$RepoRoot, [string]$DaemonWslDistro) {
+                             $BuiltImages, [string]$RepoRoot, [string]$DaemonWslDistro,
+                             [ValidateSet('Strict','IprmF12WslException')][string]$IsolationMode = 'Strict') {
+  if ($IsolationMode -eq 'IprmF12WslException') {
+    if ($Context -ieq $F12ApprovedException.ProtectedContext) {
+      throw 'Không áp dụng ngoại lệ cho context Docker Desktop'
+    }
+    if ($DaemonWslDistro -cne $F12ApprovedException.WslDistro) {
+      throw 'Distro WSL không khớp ngoại lệ iprm-f12'
+    }
+  }
   $daemon = Get-F12Daemon $Context
   if ([string]::IsNullOrWhiteSpace($ProtectedDaemonId) -or $ProtectedDaemonId -like '<*' -or
       $daemon.Id -eq $ProtectedDaemonId) { throw 'ID daemon được bảo vệ thiếu hoặc trùng' }
+  if ($IsolationMode -eq 'IprmF12WslException') {
+    if ($ProtectedDaemonId -cne $F12ApprovedException.ProtectedDaemonId -or
+        $daemon.Endpoint -cne $F12ApprovedException.Endpoint -or
+        $daemon.Endpoint -match '^npipe://' -or
+        $daemon.Endpoint -match 'dockerDesktopLinuxEngine' -or
+        $daemon.Id -cne $F12ApprovedException.DaemonId -or
+        $daemon.Id -eq $F12ApprovedException.ProtectedDaemonId -or
+        $daemon.Root -cne $F12ApprovedException.DockerRoot -or
+        $daemon.Root -ceq $F12ApprovedException.ProtectedDockerRoot) {
+      throw 'Daemon thực tế không khớp ngoại lệ iprm-f12 hoặc trùng Docker Desktop'
+    }
+  }
   if ($daemon.Endpoint -match '^unix://' -and [string]::IsNullOrWhiteSpace($DaemonWslDistro)) {
     throw 'Daemon dùng Unix socket: cần chỉ rõ distro WSL để kiểm listener'
   }
   $executorGuid = Get-F12ExecutorGuid
-  $proof = Read-F12Isolation $EvidencePath $EvidenceSha256 $daemon $Context $executorGuid $ProtectedDaemonId $RepoRoot
+  $proof = Read-F12Isolation $EvidencePath $EvidenceSha256 $daemon $Context $executorGuid $ProtectedDaemonId $RepoRoot $IsolationMode $DaemonWslDistro
+  if ($IsolationMode -eq 'IprmF12WslException') {
+    $null = Assert-F12VhdxState $proof.vhdxPath $proof.protectedVhdxPath $Phase
+  }
   $networks = @(Get-F12Networks $Context)
   $routes = @(Get-F12ExecutorRoutes)
+  $wslRoutes = @(Get-F12WslRoutes $DaemonWslDistro)
   $wslListeners = @(Get-F12WslListeners $DaemonWslDistro)
-  Assert-F12NetworkSafety $networks $routes $proof.daemonRoutes
+  $allDaemonRoutes = @($proof.daemonRoutes) + @($wslRoutes)
+  Assert-F12NetworkSafety $networks $routes $allDaemonRoutes
   $containers = @(Get-F12DockerOutput $Context @('ps','-aq'))
   $volumes = @(Get-F12DockerOutput $Context @('volume','ls','-q'))
   if ($containers.Count -ne 0 -or $volumes.Count -ne 0) { throw 'Daemon thử có container hoặc volume' }
@@ -681,8 +1066,11 @@ $testContext = '<context-daemon-thu-rieng>'
 $protectedDaemonId = '<ID-daemon-website>'
 $evidencePath = '<duong-dan-tuyet-doi-tep-bang-chung>'
 $evidenceSha256 = '<sha256-qua-kenh-van-hanh>'
-# Đặt tên distro WSL nếu daemon thử chạy trong WSL; để chuỗi rỗng khi daemon không ở WSL.
+# Chọn 'Strict' (máy/storage độc lập) hoặc 'IprmF12WslException' (ngoại lệ iprm-f12 đã duyệt).
+$isolationMode = 'Strict'
+# Đặt tên distro WSL nếu daemon thử chạy trong WSL ('iprm-f12' với ngoại lệ đã duyệt); rỗng khi không ở WSL.
 $daemonWslDistro = ''
+Assert-F12NoInheritedComposeEnv
 foreach ($value in @($testContext,$protectedDaemonId,$evidencePath,$evidenceSha256)) {
   if ([string]::IsNullOrWhiteSpace($value) -or $value -like '<*') { throw 'Thiếu thông tin xác minh' }
 }
@@ -701,18 +1089,18 @@ $envFile = (Resolve-Path -LiteralPath '.env').Path
 $composeArgs = Get-F12ComposeArgs $deployDir $envFile
 Assert-F12Compose $testContext $deployDir $envFile
 $composeArgs = Get-F12ComposeArgs $deployDir $envFile
-$buildDaemonId = Assert-F12Preflight $testContext $protectedDaemonId $evidencePath $evidenceSha256 Build $null $repoRoot $daemonWslDistro
+$buildDaemonId = Assert-F12Preflight $testContext $protectedDaemonId $evidencePath $evidenceSha256 Build $null $repoRoot $daemonWslDistro $isolationMode
 & docker --context $testContext compose @composeArgs build
 if ($LASTEXITCODE -ne 0) { throw 'Build thất bại' }
 $builtImages = Get-F12BuiltImages $testContext
 ~~~
 
-Trước khối up, đối chiếu lại bằng chứng route. Nếu snapshot quá 15 phút, lấy bản và hash mới qua kênh vận hành rồi cập nhật `$evidencePath` và `$evidenceSha256` trong phiên hiện tại. Nếu guard dừng, giữ nguyên trạng thái để kiểm nguyên nhân. Không chạy lại build trên tag đã có. Khối sau kiểm lại cấu hình, daemon, route, storage, inventory, cổng và ID image trước up.
+Trước khối up, đối chiếu lại bằng chứng route. Nếu snapshot quá 15 phút, lấy bản và hash mới qua kênh vận hành rồi cập nhật `$evidencePath` và `$evidenceSha256` trong phiên hiện tại. Nếu guard dừng, giữ nguyên trạng thái để kiểm nguyên nhân. Không chạy lại build trên tag đã có. Khối sau kiểm lại cấu hình, daemon, route, storage, dung lượng, inventory, cổng và ID image trước up.
 
 ~~~powershell
 Assert-F12Compose $testContext $deployDir $envFile
 $composeArgs = Get-F12ComposeArgs $deployDir $envFile
-$upDaemonId = Assert-F12Preflight $testContext $protectedDaemonId $evidencePath $evidenceSha256 Up $builtImages $repoRoot $daemonWslDistro
+$upDaemonId = Assert-F12Preflight $testContext $protectedDaemonId $evidencePath $evidenceSha256 Up $builtImages $repoRoot $daemonWslDistro $isolationMode
 if ($upDaemonId -cne $buildDaemonId) { throw 'Daemon đã đổi sau build' }
 & docker --context $testContext compose @composeArgs up -d --wait --no-build
 if ($LASTEXITCODE -ne 0) { throw 'Khởi động thất bại' }
@@ -724,7 +1112,9 @@ Với đúng bốn tệp, biến shell hoặc env-file có thể làm đổi IPA
 
 Override YAML bổ sung hoặc JSON bị sửa là đầu vào kiểm phòng vệ ngoài quy trình bốn tệp. Kiểm ngoại tuyến dùng Compose v5.7.0. Khi phiên bản khác chuẩn hóa cấu hình khác dạng được ghim, guard dừng để đối chiếu. Các ca đổi image/build, subnet, volume hoặc tài nguyên external qua override phải bị chặn. Ghi riêng kết quả của hai nhóm khi kiểm QA.
 
-Lựa chọn cho `command` và `healthcheck.test`: guard **ràng buộc nguồn** bằng cách chỉ chấp nhận đúng bốn tệp Compose đã ghim, từ chối `COMPOSE_FILE`/`COMPOSE_PROJECT_NAME` kế thừa, và kiểm kiểu của `command` cùng các khóa/kiểu của `healthcheck.test`; guard không chép lại từng giá trị runtime để so. Nội dung chính xác của bốn tệp được ghim bằng SHA checkout và trạng thái sạch, nên override ngoài bốn tệp không vào được luồng README. Giới hạn: nếu gọi `Assert-F12Config` trực tiếp với JSON đã sửa, hoặc sửa chính bốn tệp/hàm guard, phép kiểm này không chứng minh nguồn gốc; đó là đầu vào ngoài luồng và ngoài mô hình mối đe dọa đã công bố.
+Lựa chọn cho `command` và `healthcheck.test`: guard **ràng buộc nguồn** bằng cách chỉ chấp nhận đúng bốn tệp Compose đã ghim (kiểm đủ `-f`, `-f<giá-trị>`, `--file`, `--file=`, và từ chối cờ ngoài phạm vi), từ chối biến `COMPOSE_FILE`/`COMPOSE_PROJECT_NAME`/`COMPOSE_PROFILES`/`COMPOSE_ENV_FILES`/`COMPOSE_PATH_SEPARATOR` kế thừa trước `Set-F12Environment`, và kiểm kiểu của `command` cùng các khóa/kiểu của `healthcheck.test`; guard không chép lại từng giá trị runtime để so. Nội dung chính xác của bốn tệp được ghim bằng SHA checkout và trạng thái sạch, nên override ngoài bốn tệp không vào được luồng README. Giới hạn: nếu gọi `Assert-F12Config` trực tiếp với JSON đã sửa, hoặc sửa chính bốn tệp/hàm guard, phép kiểm này không chứng minh nguồn gốc; đó là đầu vào ngoài luồng và ngoài mô hình mối đe dọa đã công bố.
+
+Theo dõi dung lượng trong lượt dựng sạch với `iprm-f12`: vì `C:\iprm-f12\wsl\ext4.vhdx` là đĩa động chưa có quota cứng 20 GB, chạy kiểm read-only định kỳ 30–60 giây ở một cửa sổ PowerShell riêng (`Get-Volume -DriveLetter C` và kích thước `C:\iprm-f12\wsl\ext4.vhdx`). Nếu dung lượng trống ổ `C:` tụt dưới `20 GiB` (`$F12DiskStopMinGiB`), dừng build/up ngay và giữ nguyên trạng thái để đối chiếu; **không** tự động resize, compact, di chuyển hay xóa VHDX.
 
 Nếu container healthy nhưng hiện V2, kiểm overlay V3 và build args `VITE_UI=v3`, `VITE_UI_V2` rỗng, rồi đối chiếu entry JS và DOM. Xem [demo](docs/v3/kich-ban-demo.md), [ERD](docs/v3/erd-v3.md), [khôi phục](docs/v3/van-hanh-va-khoi-phuc.md) và [staging](docs/v3/trien-khai.md).
 
