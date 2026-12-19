@@ -28,6 +28,7 @@ import os
 import ssl
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -44,6 +45,10 @@ LOGIN_PATH = "/api/v1/auth/login"
 NGINX_LOGIN_RETRY_MAX_SECONDS = 12
 # Giới hạn tạo báo cáo và tải lên của ứng dụng: 20 lần trong 10 phút mỗi người dùng.
 PER_USER_LIMIT = 20
+# Chờ báo cáo tới trạng thái cuối ở ca S04: worker nền xử lý mỗi 10 giây, báo cáo nhỏ
+# xong trong vài giây; trần 60 giây chỉ là cận trên, hàm chờ dừng ngay khi done/failed.
+REPORT_WAIT_TIMEOUT_SECONDS = 60.0
+REPORT_WAIT_POLL_SECONDS = 1.0
 CASES: list[dict[str, Any]] = []
 CSV_HEADER = "external_id,trade_date,type,symbol,exchange,quantity,price,amount,fee,tax,currency,note"
 
@@ -143,6 +148,50 @@ def wait_backend_healthy(timeout: float = 45.0) -> str:
             return last
         time.sleep(2)
     return last
+
+
+def wait_edge_healthy(client: "Client", *, timeout_seconds: float = 45.0, poll_interval_seconds: float = 1.0) -> bool:
+    """Chờ biên trả 200 ở /api/v1/health (đường thật qua edge), không chỉ health nội bộ.
+
+    Sau khi backend được dựng lại, container báo healthy sớm hơn lúc edge hết 502
+    (phiên đang khởi động cộng bộ nhớ đệm DNS resolver valid=10s của nginx). Ca S12
+    chờ thêm bước này trước khi đăng ký/gọi lại; hết hạn thì trả False và các bước
+    sau tự FAIL trung thực thay vì assert 502 khó hiểu.
+    """
+    deadline = time.monotonic() + timeout_seconds
+    while True:
+        status, _ = client.call("GET", "/api/v1/health")
+        if status == 200:
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(poll_interval_seconds)
+
+
+def wait_report_terminal(client: "Client", portfolio_id: str, job_id: str, *,
+                         timeout_seconds: float = REPORT_WAIT_TIMEOUT_SECONDS,
+                         poll_interval_seconds: float = REPORT_WAIT_POLL_SECONDS) -> tuple[str, dict[str, Any]]:
+    """Chờ một báo cáo tới trạng thái cuối (done/failed) qua API, rồi trả (status, body).
+
+    Worker nền có thể đã nhận job trước worker một-lần của ca kiểm: khi đó lượt
+    một-lần xong ngay với processed=0 trong khi job vẫn running, nên tải ngay sẽ
+    nhận 404 report_not_ready dù sản phẩm đúng. Hết hạn chờ thì trả trạng thái
+    cuối cùng thấy được ("" nếu chưa đọc được trạng thái nào) kèm body cuối để
+    ca kiểm FAIL rõ ràng thay vì tải mù.
+    """
+    deadline = time.monotonic() + timeout_seconds
+    last_status, last_body = "", {}
+    while True:
+        _st, result = client.call("GET", f"/api/v1/portfolios/{portfolio_id}/reports/{job_id}")
+        body = result.get("body") if isinstance(result, dict) else None
+        if isinstance(body, dict):
+            last_body = body
+            last_status = str(body.get("status") or "")
+        if last_status in ("done", "failed"):
+            return last_status, last_body
+        if time.monotonic() >= deadline:
+            return last_status, last_body
+        time.sleep(poll_interval_seconds)
 
 
 def record(code: str, tier: str, expected: str, actual: Any, ok: bool, note: str = "") -> None:
@@ -253,16 +302,30 @@ def main(argv: list[str]) -> int:
     st_yes, _ = a.call("POST", f"/api/v1/portfolios/{pid}/transactions", ok_body)
     record("S03 csrf", "app", "403/201", f"{st_no}/{st_yes}", st_no == 403 and st_yes == 201)
 
-    # 4. Tải báo cáo chéo: tạo báo cáo, chạy worker, B -> 404; A -> 200.
+    # 4. Tải báo cáo chéo: tạo báo cáo, chạy worker, chờ done, B -> 404; A -> 200.
+    # Worker nền (mỗi 10 giây) có thể nhận job trước worker một-lần ở đây; khi đó lượt
+    # một-lần trả processed=0 ngay và tải liền sẽ ăn 404 report_not_ready. Chỉ tải sau
+    # khi trạng thái cuối là done; failed/hết hạn thì FAIL kèm trạng thái và error_code.
     rpt_body = {"period_kind": "custom", "period_start": "2026-10-01", "period_end": "2026-10-15", "format": "xlsx"}
     st_r, pl = a.call("POST", f"/api/v1/portfolios/{pid}/reports", rpt_body)
     job_id = str(pl["body"]["id"]) if isinstance(pl.get("body"), dict) and "id" in pl["body"] else ""
     # Worker ghi tệp vào volume iprm_reports (backend chỉ đọc). Chạy job trong container worker.
-    compose("exec", "-T", "worker", "python", "-m", "app.worker", "--once", "--job", "build-reports")
-    st_dl_b, _ = b.call("GET", f"/api/v1/portfolios/{pid}/reports/{job_id}/file")
-    st_dl_a, _ = a.call("GET", f"/api/v1/portfolios/{pid}/reports/{job_id}/file")
-    record("S04 report-download", "app", "404/200", f"{st_dl_b}/{st_dl_a}", st_dl_b == 404 and st_dl_a == 200,
-           note=f"create={st_r}")
+    worker_once = compose("exec", "-T", "worker", "python", "-m", "app.worker", "--once", "--job", "build-reports")
+    waited_status, waited_body = ("", {})
+    if job_id and st_r == 202:
+        waited_status, waited_body = wait_report_terminal(a, pid, job_id)
+    error_code = str(waited_body.get("error_code") or "")
+    if waited_status == "done":
+        st_dl_b, _ = b.call("GET", f"/api/v1/portfolios/{pid}/reports/{job_id}/file")
+        st_dl_a, _ = a.call("GET", f"/api/v1/portfolios/{pid}/reports/{job_id}/file")
+        actual_dl = f"{st_dl_b}/{st_dl_a}"
+    else:
+        st_dl_b, st_dl_a = "", ""
+        actual_dl = f"không tải (status={waited_status or 'chưa tạo'}, error_code={error_code or '-'})"
+    record("S04 report-download", "app", "404/200 (chỉ tải sau khi done)", actual_dl,
+           waited_status == "done" and st_dl_b == 404 and st_dl_a == 200,
+           note=f"create={st_r} worker_rc={worker_once.returncode} status={waited_status or 'chưa tạo'}"
+                + (f" error_code={error_code}" if error_code else ""))
 
     # 5. Dùng lại cookie sau đăng xuất: trước 200, sau 401.
     st_before, _ = b.call("GET", "/api/v1/portfolios")
@@ -390,22 +453,26 @@ def main(argv: list[str]) -> int:
     record("S11 quota-429", "app", "200 rồi 429 ai_quota_exceeded", f"first={st_q0} hit429={hit}",
            st_q0 == 200 and hit == "ai_quota_exceeded")
 
-    # 12. Provider mock 503 (anthropic thiếu khóa) rồi khôi phục stub. Tệp chồng tạm, xóa sau khi xong.
-    override = os.path.join(DEPLOY_DIR, ".prov-err.yaml")
-    with open(override, "w", encoding="utf-8") as handle:
+    # 12. Provider mock 503 (anthropic thiếu khóa) rồi khôi phục stub. Tệp chồng tạm nằm
+    # ngoài checkout (thư mục tạm của hệ thống), xóa sau khi xong.
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".yaml", prefix="iprm-prov-err-", delete=False) as handle:
+        override = handle.name
         handle.write("services:\n  backend:\n    environment:\n      IPRM_AI_PROVIDER: anthropic\n")
     try:
         subprocess.run(compose_cmd("up", "-d", "--no-deps", "backend", extra_files=[override]),
                        cwd=DEPLOY_DIR, capture_output=True, text=True)
         wait_backend_healthy()
+        wait_edge_healthy(Client(base))
         p, _ = new_user(base, f"sec.p.{ts}@example.com")
         p.call("PATCH", "/api/v1/profile", {"assistant_enabled": True})
         pid_p = setup_portfolio(p)
         st_503, pl_503 = p.call("POST", f"/api/v1/portfolios/{pid_p}/assistant/summary", {"as_of": "2026-10-15"})
     finally:
-        os.remove(override)
+        if os.path.exists(override):
+            os.remove(override)
         compose("up", "-d", "--no-deps", "backend")
         wait_backend_healthy()
+        wait_edge_healthy(Client(base))
     # Kiểm âm: khôi phục stub thì cùng người dùng gọi được.
     st_back, _ = p.call("POST", f"/api/v1/portfolios/{pid_p}/assistant/summary", {"as_of": "2026-10-14"})
     record("S12 provider-503", "app", "503 ai_unavailable + 200 sau khi khôi phục",
