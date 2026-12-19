@@ -76,5 +76,18 @@ describe("v3 shell", () => {
     expect(closedHtml).toContain("inert");
     expect(openHtml).toContain('aria-hidden="false"');
     expect(openHtml).not.toContain("inert");
+    expect(openHtml).toMatch(/<button class="scrim open"[^>]*tabindex="-1"/i);
+  });
+
+  it("wraps focus within CommandPalette focusable elements on Tab and Shift+Tab", async () => {
+    const { nextTrapFocusTarget } = await vi.importActual<typeof import("./CommandPalette")>("./CommandPalette");
+    const items = ["input", "tab-all", "flag-last"] as const;
+    expect(nextTrapFocusTarget([], null, false)).toBeNull();
+    expect(nextTrapFocusTarget(items, "input", true)).toBe("flag-last");
+    expect(nextTrapFocusTarget(items, "flag-last", false)).toBe("input");
+    expect(nextTrapFocusTarget(items, "tab-all", false)).toBeNull();
+    expect(nextTrapFocusTarget(items, "tab-all", true)).toBeNull();
+    expect(nextTrapFocusTarget(items, "outside" as (typeof items)[number], false)).toBe("input");
+    expect(nextTrapFocusTarget(items, "outside" as (typeof items)[number], true)).toBe("flag-last");
   });
 });

@@ -430,3 +430,218 @@ for (const outcome of ["success", "error"] as const) {
     await expect(page.locator(".toasts .toast")).toHaveCount(1);
   });
 }
+
+const F16_BARS = Array.from({ length: 65 }, (_, i) => {
+  const base = 130 + Math.sin(i * 0.2) * 3 + i * 0.1;
+  return {
+    open_time: 1_765_500_000 + i * 300,
+    open: base.toFixed(2),
+    high: (base + 1.5).toFixed(2),
+    low: (base - 1.2).toFixed(2),
+    close: (base + 0.5).toFixed(2),
+    volume: "1200",
+    source: "simulated",
+  };
+});
+
+async function installF16Fixtures(page: Page): Promise<void> {
+  await installFixtures(page);
+  await page.route("**/api/v1/instruments/*/candles**", async (route) => {
+    const url = new URL(route.request().url());
+    const id = Number(url.pathname.split("/")[4] ?? "101");
+    await route.fulfill({
+      json: {
+        instrument_id: id,
+        interval: url.searchParams.get("interval") ?? "5m",
+        source: "simulated",
+        bars: F16_BARS,
+      },
+    });
+  });
+  await page.route("**/api/v1/scripts**", async (route) => {
+    await route.fulfill({ json: { items: [] } });
+  });
+}
+
+async function openScriptEditorViaPalette(page: Page, trigger: "keyboard" | "mouse" = "keyboard"): Promise<void> {
+  const palette = page.getByRole("dialog", { name: "Bảng lệnh" });
+  if (trigger === "keyboard") await page.keyboard.press("Control+k");
+  else await page.getByRole("button", { name: /Tìm mã/ }).click();
+  await expect(palette).toBeVisible();
+  const input = page.getByPlaceholder("Tìm mã, màn hình hoặc lệnh");
+  await expect(input).toBeFocused();
+  await input.fill("Mở trình soạn script");
+  const scriptOption = palette.getByRole("option", { name: /Mở trình soạn script/ });
+  await expect(scriptOption).toHaveCount(1);
+  await expect(scriptOption).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+  await expect(palette).toBeHidden();
+}
+
+test("F16: từ Tổng quan dùng Ctrl+K chọn Mở trình soạn script rồi Enter mở đúng trình soạn script", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("v3-ws-dock-open", "false"));
+  await installF16Fixtures(page);
+  await page.goto("/#/tong-quan");
+  await expect(page.getByRole("heading", { name: "Tổng quan", exact: true })).toBeVisible();
+
+  await openScriptEditorViaPalette(page, "keyboard");
+
+  await expect(page).toHaveURL(/#\/bieu-do$/);
+  await expect(page.locator(".dock")).toHaveAttribute("data-open", "true");
+  await expect(page.locator('button[data-dtab="ed"]')).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("#codeIn")).toBeVisible();
+  await expect(page.locator("#codeIn")).toBeFocused();
+  await expect(page.locator(".toasts .toast").filter({ hasText: "Công cụ soạn script chưa khả dụng." })).toHaveCount(0);
+});
+
+test("F16: từ Bàn biểu đồ dùng Ctrl+K mở trình soạn script giữ nguyên mã và khung giờ", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("v3-ws-dock-open", "false"));
+  await installF16Fixtures(page);
+  await page.goto("/#/bieu-do?s=NVDA&i=1h");
+  await expect(page.locator("#cv")).toBeVisible();
+  await expect(page.locator(".dock")).toHaveAttribute("data-open", "false");
+
+  await openScriptEditorViaPalette(page, "keyboard");
+
+  await expect(page).toHaveURL(/#\/bieu-do\?s=NVDA&i=1h$/);
+  await expect(page.locator(".dock")).toHaveAttribute("data-open", "true");
+  await expect(page.locator('button[data-dtab="ed"]')).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("#codeIn")).toBeVisible();
+  await expect(page.locator("#codeIn")).toBeFocused();
+  await expect(page.locator(".toasts .toast").filter({ hasText: "Công cụ soạn script chưa khả dụng." })).toHaveCount(0);
+});
+
+test("F16: Tab và Shift+Tab giữ focus trong hộp thoại bảng lệnh kể cả qua phần tử đầu và cuối", async ({ page }) => {
+  await installF16Fixtures(page);
+  await page.goto("/#/tong-quan");
+  await expect(page.getByRole("heading", { name: "Tổng quan", exact: true })).toBeVisible();
+
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Bảng lệnh" });
+  const input = page.getByPlaceholder("Tìm mã, màn hình hoặc lệnh");
+  await expect(palette).toBeVisible();
+  await expect(input).toBeFocused();
+
+  const lastFocusableInPalette = () => palette.evaluate((el) => {
+    const items = [...el.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    )].filter((node) => node.tabIndex >= 0 && !node.closest("[hidden], [aria-hidden='true'], [inert]") && node.getClientRects().length > 0);
+    return items.at(-1)?.getAttribute("aria-label") ?? items.at(-1)?.textContent?.trim() ?? null;
+  });
+
+  // Shift+Tab từ phần tử đầu (input) phải quay về phần tử cuối bên trong dialog
+  const lastLabelAll = await lastFocusableInPalette();
+  expect(lastLabelAll).toBeTruthy();
+  await page.keyboard.press("Shift+Tab");
+  const afterShiftTab = await page.evaluate(() => ({
+    insideDialog: Boolean(document.activeElement?.closest('[role="dialog"].palette')),
+    label: document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent?.trim() ?? null,
+    isScrim: Boolean(document.activeElement?.classList.contains("scrim")),
+  }));
+  expect(afterShiftTab).toEqual({ insideDialog: true, label: lastLabelAll, isScrim: false });
+
+  // Tab từ phần tử cuối phải quay về phần tử đầu (input)
+  await page.keyboard.press("Tab");
+  await expect(input).toBeFocused();
+
+  // Lọc chỉ còn hành động (không có nút flag) rồi lặp qua toàn bộ vòng Tab và Shift+Tab
+  await input.fill("Mở trình soạn script");
+  const countFiltered = await palette.evaluate((el) =>
+    [...el.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    )].filter((node) => node.tabIndex >= 0 && !node.closest("[hidden], [aria-hidden='true'], [inert]") && node.getClientRects().length > 0).length,
+  );
+  expect(countFiltered).toBeGreaterThanOrEqual(2);
+  for (let step = 0; step < countFiltered; step += 1) {
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"].palette')))).toBe(true);
+  }
+  await expect(input).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  expect(await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"].palette')))).toBe(true);
+  expect(await page.evaluate(() => Boolean(document.activeElement?.classList.contains("scrim")))).toBe(false);
+});
+
+test("F16: mở bằng chuột/phím, Esc trả focus đúng phần tử mở, fallback về searchButton khi opener biến mất hoặc disabled", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("v3-ws-dock-open", "false"));
+  await installF16Fixtures(page);
+  await page.goto("/#/bieu-do?s=NVDA&i=1h");
+  await expect(page.locator("#cv")).toBeVisible();
+
+  const palette = page.getByRole("dialog", { name: "Bảng lệnh" });
+  const searchButton = page.getByRole("button", { name: /Tìm mã/ });
+  const symButton = page.locator("#symBtn");
+  const danhMucRail = page.getByRole("button", { name: "Danh mục", exact: true });
+
+  // 1. Mở bằng chuột từ #symBtn -> Esc trả focus về #symBtn
+  await symButton.click();
+  await expect(palette).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(palette).toBeHidden();
+  await expect(symButton).toBeFocused();
+
+  // 2. Mở bằng bàn phím khi focus ở nút điều hướng -> Esc trả focus về nút đó
+  await danhMucRail.focus();
+  await page.keyboard.press("Control+k");
+  await expect(palette).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(palette).toBeHidden();
+  await expect(danhMucRail).toBeFocused();
+
+  // 3. Mở bằng chuột từ searchButton -> Esc trả focus về searchButton
+  await searchButton.click();
+  await expect(palette).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(palette).toBeHidden();
+  await expect(searchButton).toBeFocused();
+
+  // 4. Opener bị gỡ khỏi DOM khi bảng lệnh đang mở -> Esc không lỗi và fallback về searchButton
+  await page.evaluate(() => {
+    const temp = document.createElement("button");
+    temp.id = "f16-temp-opener";
+    temp.type = "button";
+    temp.textContent = "Tạm";
+    document.querySelector(".topbar")?.appendChild(temp);
+    temp.focus();
+  });
+  await page.keyboard.press("Control+k");
+  await expect(palette).toBeVisible();
+  await page.evaluate(() => { document.getElementById("f16-temp-opener")?.remove(); });
+  await page.keyboard.press("Escape");
+  await expect(palette).toBeHidden();
+  await expect(searchButton).toBeFocused();
+
+  // 5. Opener bị disabled khi bảng lệnh đang mở -> Esc fallback về searchButton
+  await page.evaluate(() => {
+    const temp = document.createElement("button");
+    temp.id = "f16-disabled-opener";
+    temp.type = "button";
+    temp.textContent = "Tạm vô hiệu";
+    document.querySelector(".topbar")?.appendChild(temp);
+    temp.focus();
+  });
+  await page.keyboard.press("Control+k");
+  await expect(palette).toBeVisible();
+  await page.evaluate(() => {
+    const btn = document.getElementById("f16-disabled-opener") as HTMLButtonElement | null;
+    if (btn) btn.disabled = true;
+  });
+  await page.keyboard.press("Escape");
+  await expect(palette).toBeHidden();
+  await expect(searchButton).toBeFocused();
+  await page.evaluate(() => { document.getElementById("f16-disabled-opener")?.remove(); });
+
+  // 6. Đóng/mở lại: chọn script bằng chuột -> #codeIn focus -> mở lại Ctrl+K -> Esc trả focus về #codeIn
+  await searchButton.click();
+  await page.getByPlaceholder("Tìm mã, màn hình hoặc lệnh").fill("Mở trình soạn script");
+  await palette.getByRole("option", { name: /Mở trình soạn script/ }).click();
+  await expect(palette).toBeHidden();
+  await expect(page.locator(".dock")).toHaveAttribute("data-open", "true");
+  await expect(page.locator("#codeIn")).toBeFocused();
+
+  await page.keyboard.press("Control+k");
+  await expect(palette).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(palette).toBeHidden();
+  await expect(page.locator("#codeIn")).toBeFocused();
+});

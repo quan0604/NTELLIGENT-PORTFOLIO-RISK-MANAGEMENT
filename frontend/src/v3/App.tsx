@@ -21,7 +21,7 @@ import { DEFAULT_INTERVAL } from "../v2/workspace/workspace-model";
 import { useLiveStream } from "../v2/workspace/useLiveStream";
 import { Icon, type IconName } from "./design/icons";
 import { navigate, parseRoute, type RouteId } from "./router";
-import { CommandPalette } from "./shell/CommandPalette";
+import { CommandPalette, isFocusableElement } from "./shell/CommandPalette";
 import { Rail } from "./shell/Rail";
 import { Topbar, routeTitle } from "./shell/Topbar";
 import { ErrorBlock, Loading } from "./shell/States";
@@ -67,6 +67,7 @@ function V3Workspace() {
   }>({ owner: null, quotes: {}, at: {} });
   const [connectionAt, setConnectionAt] = useState(Date.now());
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [scriptEditorRequest, setScriptEditorRequest] = useState(0);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [instrumentsLoading, setInstrumentsLoading] = useState(true);
   const [instrumentsError, setInstrumentsError] = useState(false);
@@ -78,6 +79,7 @@ function V3Workspace() {
     group: null,
   });
   const searchButton = useRef<HTMLButtonElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
   const focusReturnFrameRef = useRef<number | null>(null);
   const paletteOpenRef = useRef(paletteOpen);
   paletteOpenRef.current = paletteOpen;
@@ -88,6 +90,8 @@ function V3Workspace() {
     const update = () => {
       setRoute(parseRoute(window.location.hash));
       if (paletteOpenRef.current && window.location.hash !== openedAtHashRef.current) {
+        openedAtHashRef.current = null;
+        returnFocusRef.current = null;
         setPaletteOpen(false);
       }
     };
@@ -275,24 +279,50 @@ function V3Workspace() {
     ? pickBadge({ connection, status: streamStatus, quote: viewedQuote, seriesSource, now: connectionAt, staleMs: 20_000 })
     : "idle";
 
-  const openPalette = useCallback(() => {
+  const openPalette = useCallback((opener?: HTMLElement | null) => {
     if (focusReturnFrameRef.current !== null) {
       cancelAnimationFrame(focusReturnFrameRef.current);
       focusReturnFrameRef.current = null;
     }
+    if (!paletteOpenRef.current) {
+      const active = opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+      const isValidOpener = active
+        && active !== document.body
+        && active !== document.documentElement
+        && !active.closest(".palette, .scrim");
+      returnFocusRef.current = isValidOpener ? active : null;
+    }
     openedAtHashRef.current = window.location.hash;
     setPaletteOpen(true);
   }, []);
-  const closePalette = useCallback(() => {
+  const closePalette = useCallback((options?: { restoreFocus?: boolean }) => {
     openedAtHashRef.current = null;
     setPaletteOpen(false);
-    if (focusReturnFrameRef.current !== null) cancelAnimationFrame(focusReturnFrameRef.current);
+    if (focusReturnFrameRef.current !== null) {
+      cancelAnimationFrame(focusReturnFrameRef.current);
+      focusReturnFrameRef.current = null;
+    }
+    const preferred = returnFocusRef.current;
+    returnFocusRef.current = null;
+    if (options?.restoreFocus === false) return;
     focusReturnFrameRef.current = requestAnimationFrame(() => {
       focusReturnFrameRef.current = null;
-      searchButton.current?.focus();
+      const target = preferred && isFocusableElement(preferred)
+        ? preferred
+        : searchButton.current && isFocusableElement(searchButton.current)
+          ? searchButton.current
+          : null;
+      target?.focus();
     });
   }, []);
   const handleAI = useCallback(() => addToast("Trợ lý AI", "Khung trò chuyện chưa khả dụng."), [addToast]);
+  const handleScriptEditorRequestHandled = useCallback((requestId: number) => {
+    setScriptEditorRequest((current) => (current === requestId ? 0 : current));
+  }, []);
+  const openScriptEditor = useCallback(() => {
+    setScriptEditorRequest((current) => current + 1);
+    if (parseRoute(window.location.hash).id !== "bieu-do") navigate("bieu-do");
+  }, []);
 
   useLayoutEffect(() => {
     const onKeys = (event: KeyboardEvent) => {
@@ -508,7 +538,7 @@ function V3Workspace() {
         status={feedStatus}
         unread={unread}
         displayName={displayName || "IPRM"}
-        onSearch={openPalette}
+        onSearch={() => openPalette(searchButton.current)}
         onAI={handleAI}
         onBell={() => navigate("canh-bao")}
         onProfile={() => navigate("ho-so")}
@@ -538,6 +568,8 @@ function V3Workspace() {
                   onNavigate={(id, params) => navigate(id, params)}
                   onToast={addToast}
                   onSeriesSourceChange={setSeriesSource}
+                  scriptEditorRequest={scriptEditorRequest}
+                  onScriptEditorRequestHandled={handleScriptEditorRequestHandled}
                 />
               )
           )
@@ -551,7 +583,7 @@ function V3Workspace() {
       onClose={closePalette}
       onNavigate={(id, params) => navigate(id, params)}
       onToggleFlag={(instrument) => { void toggleFlag(instrument); }}
-      onAction={(action) => { if (action === "assistant") handleAI(); else addToast("Trình soạn script", "Công cụ soạn script chưa khả dụng."); }}
+      onAction={(action) => { if (action === "assistant") handleAI(); else openScriptEditor(); }}
     />
     <Toasts items={toasts} onDismiss={(id) => setToasts((items) => items.filter((item) => item.id !== id))} />
   </div>;

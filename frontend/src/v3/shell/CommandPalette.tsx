@@ -10,6 +10,38 @@ function kindLabel(kind: string): string {
   return labels[kind.toLocaleLowerCase("vi-VN")] ?? kind;
 }
 
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+export function isFocusableElement(el: HTMLElement): boolean {
+  if (!el.isConnected || el.tabIndex < 0) return false;
+  if (el.hasAttribute("disabled") || el.closest("[hidden], [aria-hidden='true'], [inert]")) return false;
+  if (typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
+    const style = window.getComputedStyle(el);
+    if (style.display === "none" || style.visibility === "hidden") return false;
+  }
+  return el.getClientRects().length > 0;
+}
+
+export function getFocusableElements(container: HTMLElement): HTMLElement[] {
+  return [...container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)].filter(isFocusableElement);
+}
+
+export function nextTrapFocusTarget<T>(
+  focusables: readonly T[],
+  active: T | null,
+  shiftKey: boolean,
+): T | null {
+  if (focusables.length === 0) return null;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  const index = active ? focusables.indexOf(active) : -1;
+  if (index === -1) return shiftKey ? last : first;
+  if (shiftKey && index === 0) return last;
+  if (!shiftKey && index === focusables.length - 1) return first;
+  return null;
+}
+
 export function CommandPalette({
   open,
   instruments,
@@ -22,7 +54,7 @@ export function CommandPalette({
   open: boolean;
   instruments: readonly InstrumentRow[];
   role: PaletteRole;
-  onClose: () => void;
+  onClose: (options?: { restoreFocus?: boolean }) => void;
   onNavigate: (route: RouteId, params?: Record<string, string>) => void;
   onToggleFlag: (instrument: InstrumentRow) => void;
   onAction: (action: "assistant" | "script") => void;
@@ -30,6 +62,7 @@ export function CommandPalette({
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<PaletteTab>("all");
   const [selected, setSelected] = useState(0);
+  const dialogRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const items = useMemo(() => paletteItems({ instruments, query, tab, role }), [instruments, query, tab, role]);
 
@@ -49,7 +82,17 @@ export function CommandPalette({
     const onWindowKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
+        onClose({ restoreFocus: true });
+        return;
+      }
+      if (event.key === "Tab" && dialogRef.current) {
+        const focusables = getFocusableElements(dialogRef.current);
+        const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        const target = nextTrapFocusTarget(focusables, active, event.shiftKey);
+        if (target) {
+          event.preventDefault();
+          target.focus();
+        }
       }
     };
     window.addEventListener("keydown", onWindowKeyDown);
@@ -60,17 +103,23 @@ export function CommandPalette({
     if (selected >= items.length) setSelected(Math.max(0, items.length - 1));
   }, [items.length, selected]);
 
-  const close = () => onClose();
+  const close = (restoreFocus = true) => onClose({ restoreFocus });
   const execute = (item: PaletteItem | undefined) => {
     if (!item) return;
-    if (item.type === "instrument") onNavigate("bieu-do", { s: item.instrument.symbol });
-    else if (item.type === "page") onNavigate(item.route);
-    else onAction(item.action);
-    close();
+    if (item.type === "instrument") {
+      onNavigate("bieu-do", { s: item.instrument.symbol });
+      close(false);
+    } else if (item.type === "page") {
+      onNavigate(item.route);
+      close(false);
+    } else {
+      onAction(item.action);
+      close(item.action !== "script");
+    }
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "Escape") { event.preventDefault(); close(); }
+    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(true); }
     else if (event.key === "ArrowDown") { event.preventDefault(); setSelected((index) => items.length ? (index + 1) % items.length : 0); }
     else if (event.key === "ArrowUp") { event.preventDefault(); setSelected((index) => items.length ? (index - 1 + items.length) % items.length : 0); }
     else if (event.key === "Enter") { event.preventDefault(); execute(items[selected]); }
@@ -82,8 +131,8 @@ export function CommandPalette({
   };
 
   return <>
-    <button className={`scrim${open ? " open" : ""}`} type="button" aria-label="Đóng bảng lệnh" aria-hidden={!open} tabIndex={open ? 0 : -1} onClick={close} />
-    <section className={`palette${open ? " open" : ""}`} role="dialog" aria-modal="true" aria-labelledby="pal-title" aria-hidden={!open} inert={!open} onKeyDown={onKeyDown}>
+    <button className={`scrim${open ? " open" : ""}`} type="button" aria-label="Đóng bảng lệnh" aria-hidden={!open} tabIndex={-1} onClick={() => close(true)} />
+    <section ref={dialogRef} className={`palette${open ? " open" : ""}`} role="dialog" aria-modal="true" aria-labelledby="pal-title" aria-hidden={!open} inert={!open} onKeyDown={onKeyDown}>
       <h2 id="pal-title" className="sr">Bảng lệnh</h2>
       <div className="pal-in">
         <Icon name="search" size={18} />

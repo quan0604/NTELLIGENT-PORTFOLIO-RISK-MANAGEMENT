@@ -348,10 +348,12 @@ export interface WorkspacePageProps {
   subscribeReopened: (listener: () => void) => () => void;
   onSelectInstrument: (symbol: string, interval: WsInterval) => void;
   onToggleFlag: (instrument: InstrumentRow) => void;
-  onOpenPalette: () => void;
+  onOpenPalette: (opener?: HTMLElement | null) => void;
   onNavigate: (id: RouteId, params?: RouteParams) => void;
   onToast: (title: string, body?: string, tone?: "normal" | "warn") => void;
   onSeriesSourceChange: (source: string | null) => void;
+  scriptEditorRequest?: number;
+  onScriptEditorRequestHandled?: (requestId: number) => void;
 }
 
 interface SideSectionState<T> {
@@ -379,6 +381,8 @@ export function WorkspacePage({
   onNavigate,
   onToast,
   onSeriesSourceChange,
+  scriptEditorRequest = 0,
+  onScriptEditorRequestHandled,
 }: WorkspacePageProps) {
   const activeInstrument = selectedInstrument ?? instruments[0] ?? null;
   const selectionKey = activeInstrument
@@ -525,6 +529,7 @@ export function WorkspacePage({
   selectedSavedScriptIdRef.current = selectedSavedScriptId;
   const scriptMutationTrackerRef = useRef(new ScriptMutationTracker());
   const dockFocusTimerRef = useRef<number | null>(null);
+  const handledScriptEditorRequestRef = useRef(0);
   const alertsRef = useRef<PriceAlert[]>([]);
   alertsRef.current = alertsState.userId === userId ? alertsState.items : [];
   const syncGateRef = useRef(new AlertSyncGate());
@@ -979,6 +984,13 @@ export function WorkspacePage({
       }, 60);
     }
   }, []);
+
+  useEffect(() => {
+    if (!scriptEditorRequest || scriptEditorRequest === handledScriptEditorRequestRef.current) return;
+    handledScriptEditorRequestRef.current = scriptEditorRequest;
+    openDock("ed");
+    onScriptEditorRequestHandled?.(scriptEditorRequest);
+  }, [scriptEditorRequest, openDock, onScriptEditorRequestHandled]);
 
   const handleRunScript = useCallback(() => {
     const result = compileScript(scriptCode);
@@ -1677,7 +1689,7 @@ export function WorkspacePage({
             className="symbtn"
             id="symBtn"
             aria-label={`Đổi mã, đang xem ${sym}`}
-            onClick={onOpenPalette}
+            onClick={(event) => onOpenPalette(event.currentTarget)}
           >
             <span
               className="badge-ic"
