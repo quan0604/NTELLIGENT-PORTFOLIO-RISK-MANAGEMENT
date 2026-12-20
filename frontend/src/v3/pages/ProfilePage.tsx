@@ -354,7 +354,13 @@ export function ProfilePage({
             </p>
           ) : null}
           {sessionsLoading ? (
-            <span className="mut">Đang tải danh sách phiên...</span>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+              <span className="mut">Đang tải danh sách phiên...</span>
+              <div className="grow" />
+              <button type="button" className="btn" onClick={() => { void onSignOut(); }}>
+                Đăng xuất
+              </button>
+            </div>
           ) : sessions.length > 0 ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               {sessions.map((item) => (

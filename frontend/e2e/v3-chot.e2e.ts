@@ -15,19 +15,34 @@ function gate() {
   return { promise, release };
 }
 
-async function installIsolationFixture(page: Page, outcome: Outcome) {
+async function installIsolationFixture(
+  page: Page,
+  outcome: Outcome,
+  options?: { holdSessionsForA?: boolean; withInstrument?: boolean; skipHoldPortfolios?: boolean },
+) {
   let active: Account | null = "A";
   let generation = 1;
   let held = false;
   const requested = gate();
   const resume = gate();
+  const sessionsRequested = gate();
+  const sessionsResume = gate();
+  let sessionsHeld = false;
+  let streamProbes = 0;
+  let expireStream = false;
   const writes: { account: Account | null; csrf: string | undefined; path: string; body: unknown }[] = [];
 
   // Deliberately model a transport that completes even after the caller aborts.
   await page.addInitScript(() => {
     const nativeFetch = window.fetch.bind(window);
-    const state = window as unknown as { __f08Consumed: number };
+    const state = window as unknown as {
+      __f08Consumed: number;
+      __sseCreated: number;
+      __sseLast: { readyState: number; dispatchEvent: (event: Event) => boolean; onerror: ((event: Event) => void) | null } | null;
+    };
     state.__f08Consumed = 0;
+    state.__sseCreated = 0;
+    state.__sseLast = null;
     window.fetch = async (input, init) => {
       const { signal: _signal, ...withoutSignal } = init ?? {};
       const response = await nativeFetch(input, withoutSignal);
@@ -50,7 +65,11 @@ async function installIsolationFixture(page: Page, outcome: Outcome) {
       onerror: ((event: Event) => void) | null = null;
       constructor(_url: string | URL) {
         super();
-        setTimeout(() => this.onopen?.(new Event("open")), 0);
+        state.__sseCreated += 1;
+        state.__sseLast = this;
+        setTimeout(() => {
+          if (this.readyState === 1) this.onopen?.(new Event("open"));
+        }, 0);
       }
       close() { this.readyState = 2; }
     }
@@ -84,10 +103,70 @@ async function installIsolationFixture(page: Page, outcome: Outcome) {
     } else if (path === "/api/v1/auth/logout") {
       active = null;
       await route.fulfill({ status: 204 });
+    } else if (path === "/api/v1/profile" && req.method() === "GET") {
+      await route.fulfill({ json: { notify_email: true, notify_in_app: true, assistant_enabled: true } });
+    } else if (path === "/api/v1/auth/sessions" && req.method() === "GET") {
+      const owner = active;
+      if (!owner) {
+        await route.fulfill({ status: 401, json: { error: { code: "session_expired" } } });
+        return;
+      }
+      const listFor = (key: Account) => ({
+        items: [{
+          id: `s-${key}`,
+          created_at: "2026-12-12T08:00:00Z",
+          last_seen_at: "2026-12-12T08:30:00Z",
+          expires_at: "2030-01-01T00:00:00Z",
+          device: key === "A" ? "A-Secret-Device" : "B-Device",
+          is_current: true,
+        }],
+      });
+      if (owner === "A" && !sessionsHeld && options?.holdSessionsForA) {
+        sessionsHeld = true;
+        sessionsRequested.release();
+        await sessionsResume.promise;
+        await route.fulfill({ headers: { "x-f08-held": "yes" }, json: listFor("A") });
+        return;
+      }
+      await route.fulfill({ json: listFor(owner) });
+    } else if (/^\/api\/v1\/auth\/sessions\/[^/]+$/.test(path) && req.method() === "DELETE") {
+      if (!active || req.headers()["x-csrf-token"] !== accounts[active].csrf) {
+        await route.fulfill({ status: 403, json: { error: { code: "csrf_failed" } } });
+        return;
+      }
+      await route.fulfill({ status: 204 });
+    } else if (path === "/api/v1/stream" && req.method() === "GET") {
+      streamProbes += 1;
+      if (expireStream || !active) {
+        active = null;
+        await route.fulfill({ status: 401, json: { error: { code: "session_expired", message: "Phiên đăng nhập đã hết hạn." } } });
+        return;
+      }
+      await route.fulfill({ status: 200, contentType: "text/event-stream", body: ": ok\n\n" });
+    } else if (path === "/api/v1/instruments" && req.method() === "GET" && options?.withInstrument) {
+      await route.fulfill({
+        json: {
+          items: [{
+            id: 1,
+            symbol: "BTCUSD",
+            name: "Bitcoin",
+            kind: "crypto",
+            source: "simulated",
+            quote_currency: "USD",
+            price_decimals: 2,
+            sort_order: 1,
+            asset_id: null,
+            is_live: false,
+            last: "95000",
+            day_change_pct: "1.2",
+            flagged: true,
+          }],
+        },
+      });
     } else if (path === "/api/v1/portfolios" && req.method() === "GET") {
       const owner = active;
       const version = generation;
-      if (owner === "A" && !held) {
+      if (owner === "A" && !held && !options?.skipHoldPortfolios) {
         held = true;
         requested.release();
         await resume.promise;
@@ -120,7 +199,15 @@ async function installIsolationFixture(page: Page, outcome: Outcome) {
       await route.fulfill({ json: { items: [] } });
     }
   });
-  return { requested: requested.promise, release: resume.release, writes };
+  return {
+    requested: requested.promise,
+    release: resume.release,
+    sessionsRequested: sessionsRequested.promise,
+    releaseSessions: sessionsResume.release,
+    triggerStreamExpiry: () => { expireStream = true; },
+    getStreamProbes: () => streamProbes,
+    writes,
+  };
 }
 
 async function signIn(page: Page, key: Account) {
@@ -216,5 +303,50 @@ test("a late A response cannot redirect a B transaction or change its selection"
     expect(fixture.writes).toHaveLength(1);
   } finally {
     fixture.release();
+  }
+});
+
+test("revoked or expired SSE stream stops reconnecting and redirects to sign-in", async ({ page }) => {
+  const fixture = await installIsolationFixture(page, 200, { withInstrument: true, skipHoldPortfolios: true });
+  await page.goto("/#/canh-bao");
+  await expect(page.getByRole("button", { name: "Tài khoản Alpha A" })).toBeVisible();
+  await page.waitForFunction(() => (window as unknown as { __sseCreated: number }).__sseCreated === 1);
+
+  fixture.triggerStreamExpiry();
+  await page.evaluate(() => {
+    const state = window as unknown as {
+      __sseLast: { readyState: number; onerror: ((event: Event) => void) | null } | null;
+    };
+    const stream = state.__sseLast;
+    if (!stream) throw new Error("SSE stream was not created");
+    stream.readyState = 2;
+    stream.onerror?.(new Event("error"));
+  });
+
+  await expect(page.getByRole("heading", { name: "Đăng nhập", exact: true })).toBeVisible();
+  expect(fixture.getStreamProbes()).toBe(1);
+  const createdAfterExpiry = await page.evaluate(() => (window as unknown as { __sseCreated: number }).__sseCreated);
+  await page.waitForTimeout(200);
+  const createdLater = await page.evaluate(() => (window as unknown as { __sseCreated: number }).__sseCreated);
+  expect(createdLater).toBe(createdAfterExpiry);
+});
+
+test("late session list response from A does not bleed into B profile", async ({ page }) => {
+  const fixture = await installIsolationFixture(page, 200, { holdSessionsForA: true });
+  try {
+    await page.goto("/#/ho-so");
+    await fixture.sessionsRequested;
+    await signOut(page, "A");
+    await signIn(page, "B");
+    await page.evaluate(() => { window.location.hash = "#/ho-so"; });
+    await expect(page.getByText("B-Device", { exact: true })).toBeVisible();
+    fixture.releaseSessions();
+    await page.waitForFunction(() => (window as unknown as { __f08Consumed: number }).__f08Consumed > 0);
+    await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await expect(page.getByText("B-Device", { exact: true })).toBeVisible();
+    await expect(page.getByText("A-Secret-Device", { exact: true })).toHaveCount(0);
+    await expect(page.locator(".toasts .toast")).toHaveCount(0);
+  } finally {
+    fixture.releaseSessions();
   }
 });
