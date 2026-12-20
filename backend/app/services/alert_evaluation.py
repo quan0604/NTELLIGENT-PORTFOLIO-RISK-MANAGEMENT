@@ -283,8 +283,20 @@ def _paper_fills(db: Session, portfolio_id: uuid.UUID, as_of: date) -> tuple[lis
     return fills, start_cash
 
 
-def _notify_and_deliver(db: Session, *, rule: AlertRule, event_session: date, value: str, user: User,
-                        now: datetime, smtp_url: str, smtp_from: str) -> str:
+def _notify_and_deliver(
+    db: Session,
+    *,
+    rule: AlertRule,
+    event_session: date,
+    value: str,
+    user: User,
+    now: datetime,
+    smtp_url: str,
+    smtp_from: str,
+    smtp_username: str | None = None,
+    smtp_password: str | None = None,
+    smtp_starttls: bool = False,
+) -> str:
     """Tạo thông báo trong ứng dụng và gửi email nếu quy tắc có kênh email. Trả về trường delivery."""
     title = "Cảnh báo danh mục"
     body = _alert_message(db, rule, event_session, value)
@@ -293,7 +305,16 @@ def _notify_and_deliver(db: Session, *, rule: AlertRule, event_session: date, va
         db.add(Notification(user_id=user.id, kind="alert", title=title, body=body, link=None, created_at=now))
     if "email" in rule.channels:
         try:
-            send_mail(smtp_url=smtp_url, sender=smtp_from, recipient=user.email, subject=title, body=body)
+            send_mail(
+                smtp_url=smtp_url,
+                sender=smtp_from,
+                recipient=user.email,
+                subject=title,
+                body=body,
+                username=smtp_username,
+                password=smtp_password,
+                starttls=smtp_starttls,
+            )
             delivery = "email"
         except (MailError, ConfigurationError):
             delivery = "email_failed"
@@ -308,6 +329,9 @@ def evaluate_alerts(
     feed: list[FeedRow] | None,
     smtp_url: str,
     smtp_from: str,
+    smtp_username: str | None = None,
+    smtp_password: str | None = None,
+    smtp_starttls: bool = False,
     cooldown_hours_default: int = 24,
 ) -> dict[str, Any]:
     db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": ADVISORY_KEY})
@@ -382,8 +406,19 @@ def evaluate_alerts(
             continue
         user = db.get(User, rule.user_id)
         delivery = (
-            _notify_and_deliver(db, rule=rule, event_session=event.session, value=event.value, user=user, now=now,
-                                smtp_url=smtp_url, smtp_from=smtp_from)
+            _notify_and_deliver(
+                db,
+                rule=rule,
+                event_session=event.session,
+                value=event.value,
+                user=user,
+                now=now,
+                smtp_url=smtp_url,
+                smtp_from=smtp_from,
+                smtp_username=smtp_username,
+                smtp_password=smtp_password,
+                smtp_starttls=smtp_starttls,
+            )
             if user is not None
             else "in_app"
         )

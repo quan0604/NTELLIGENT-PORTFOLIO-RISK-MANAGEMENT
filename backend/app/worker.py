@@ -194,6 +194,9 @@ def run_product_job(
                 feed=feed,
                 smtp_url=settings.smtp_url,
                 smtp_from=settings.smtp_from,
+                smtp_username=settings.smtp_user or None,
+                smtp_password=settings.smtp_password.get_secret_value() or None,
+                smtp_starttls=settings.smtp_starttls,
             )
     except Exception as exc:
         session.rollback()

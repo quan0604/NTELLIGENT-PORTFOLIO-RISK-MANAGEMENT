@@ -160,6 +160,9 @@ def admin_evaluate_alerts(auth: CsrfAuth, db: DbSession, now: Now) -> dict[str, 
             feed=None,
             smtp_url=settings.smtp_url,
             smtp_from=settings.smtp_from,
+            smtp_username=settings.smtp_user or None,
+            smtp_password=settings.smtp_password.get_secret_value() or None,
+            smtp_starttls=settings.smtp_starttls,
         )
     except ValueError as exc:
         raise ApiError(422, "validation_error", "Dữ liệu không hợp lệ.") from exc
