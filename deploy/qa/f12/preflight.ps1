@@ -1,10 +1,10 @@
 ﻿param(
-  [string]$GuardFile  = 'C:\Users\Thanh Thuy Tran\AppData\Local\Temp\opencode\f12-prep3\guard-candidate-f12.ps1',
+  [string]$GuardFile  = (Join-Path $PSScriptRoot 'guard-f12.ps1'),
   [string]$Distro     = 'iprm-f12',
-  [string]$DeployDir  = 'C:\Users\Thanh Thuy Tran\AppData\Local\Temp\opencode\f12-prep3\iprm-v3-clean\deploy',
-  [string]$OverlayPath= 'C:\Users\Thanh Thuy Tran\AppData\Local\Temp\opencode\f12-prep3\compose.f12-overlay.yaml',
+  [Parameter(Mandatory = $true)][string]$DeployDir,
+  [string]$OverlayPath = (Join-Path $PSScriptRoot 'compose.f12-overlay.yaml'),
   [string]$OverlaySha256 = 'e13b2ad13950e343efbe7750259fedda0a4e4f3b48e872e7fb70d05eb2410a68',
-  [string]$ProofPath  = 'C:\Users\Thanh Thuy Tran\AppData\Local\Temp\opencode\f12-prep3\f12-proof.json',
+  [Parameter(Mandatory = $true)][string]$ProofPath,
   [ValidateSet('Build','Up')][string]$Phase = 'Build'
 )
 $ErrorActionPreference = 'Stop'

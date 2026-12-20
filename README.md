@@ -1118,6 +1118,16 @@ Theo dõi dung lượng trong lượt dựng sạch với `iprm-f12`: vì `C:\ip
 
 Nếu container healthy nhưng hiện V2, kiểm overlay V3 và build args `VITE_UI=v3`, `VITE_UI_V2` rỗng, rồi đối chiếu entry JS và DOM. Xem [demo](docs/v3/kich-ban-demo.md), [ERD](docs/v3/erd-v3.md), [khôi phục](docs/v3/van-hanh-va-khoi-phuc.md) và [staging](docs/v3/trien-khai.md).
 
+### Chạy guard với daemon trong WSL `iprm-f12` và overlay subnet cho lượt thử
+
+Với ngoại lệ `IprmF12WslException`, `docker --context` trên Windows **không** kết nối được `unix:///var/run/docker.sock` bên trong WSL (context tự tạo báo `Cannot connect to the Docker daemon`, đã kiểm). Guard phải gọi Docker **bên trong đúng distro**, ví dụ `wsl.exe -d iprm-f12 -e docker ...`, và chuyển `C:\...` sang `/mnt/c/...` cho các tham số `-f`, `--file=`, `--env-file`, `--project-directory`. Adapter kèm guard đã điều chỉnh dải subnet nằm ở `deploy/qa/f12/` (`preflight.ps1`, `guard-f12.ps1`). Biến môi trường phiên phải được truyền tường minh vào tiến trình WSL (`env IPRM_...`); WSL không kế thừa biến Windows tùy ý. **Không** mở Docker API qua TCP.
+
+Trước khi chạy, xác minh trong distro: daemon ID `8190974b-ab7b-486c-af24-c81dfd1895d3`, root `/var/lib/docker-f12`, endpoint `unix:///var/run/docker.sock`, distro `iprm-f12`, VHDX `C:\iprm-f12\wsl\ext4.vhdx`; đối chiếu tách khỏi Docker Desktop `63e8405b-9714-47cc-b03b-a2c662fe878b` / `/var/lib/docker` / `npipe:////./pipe/dockerDesktopLinuxEngine`. Nếu không xác minh được thì dừng.
+
+Overlay `deploy/qa/f12/compose.f12-overlay.yaml` (SHA-256 `e13b2ad13950e343efbe7750259fedda0a4e4f3b48e872e7fb70d05eb2410a68`) chỉ đổi `ipam.config` của ba mạng sang `10.200.0.0/24`, `10.200.1.0/24`, `10.200.2.0/24`; đặt `IPRM_API_SUBNET=10.200.0.0/24` và `FORWARDED_ALLOW_IPS=10.200.0.0/24` để backend tin đúng dải. Lý do: `10.98.1.0/24` và `10.98.2.0/24` đang bị `iprm-v3_iprm_data`/`iprm-v3_iprm_web` trên Docker Desktop dùng và localhost dùng chung. **Không** đổi subnet mặc định trong `compose.yaml`/`compose.v3.yaml` hay network của stack hiện hữu; khi dùng overlay, guard được cấu hình kỳ vọng đúng ba dải của overlay (bản `guard-f12.ps1` chỉ thay ba literal subnet, giữ nguyên mọi kiểm proof/TTL/Compose/listener/secret/dung lượng).
+
+Khác biệt cấu hình runtime của lượt thử: project `iprm-f12-demo`, cổng `19491`/`19492`/`19493`, URL `https://localhost:19492`, Mailpit `http://127.0.0.1:19493`, DB/volume riêng trong `iprm-f12`. Không dùng cho `9443`/`8443`.
+
 
 ---
 

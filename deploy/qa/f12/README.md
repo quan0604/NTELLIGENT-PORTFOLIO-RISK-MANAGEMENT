@@ -76,18 +76,24 @@ Compose base (paths translated to `/mnt/c/...` inside WSL):
 | Bundle | `/assets/index-DVnLXcr_.js` contains `mountV3`, not `mountV2` |
 | DB head | `0021_password_reset_tokens` (test DB `iprm` only) |
 | Password reset (Mailpit token -> confirm -> new login -> old password 401 -> old session 401) | **8/8 PASS** |
+| Report job, normal path | **11/11 PASS**; downloaded file matches `file_sha256` and size |
+| Report job, crash recovery | **24/24 PASS**; worker paused/killed with a job `running` (running_left=1), restarted, all jobs `done`, 15 files hash-matched |
+| PowerShell 7 matrix | **PASS** at `C:\iprm-v2b1-qa\tools\pwsh\pwsh.exe` (7.7.0): 121 PASS / 0 FAIL / 1 SKIP |
 
 Image IDs (local): backend `c7fc09875d43`, frontend `bce0c5886975`, edge `2593c4a09b06`.
 These are local image IDs, not registry digests.
 
 ## Not verified
 
-- Ctrl+K editor (Tab/Shift+Tab/Esc/focus return) from Overview and Chart board.
-- Report job recovery (kill worker mid-job, verify completion or failed).
-- 5/10-minute demo rehearsal and offline/feed fallback.
-- F11 real services: trusted TLS, real Google OAuth, real SMTP, backup/restore/rollback
-  (Mailpit is a sandbox, not evidence for a real mail service).
-- PowerShell 7 matrix (`pwsh` absent on Windows and in `iprm-f12`).
+- Ctrl+K editor (Tab/Shift+Tab/Esc/focus return) from Overview and Chart board: **SKIP**, the in-app
+  browser rejects the self-signed certificate (`ERR_CERT_AUTHORITY_INVALID`) and certificate
+  checks must not be bypassed. Needs trusted TLS (F11) or an explicit trust decision.
+- 5/10-minute demo rehearsal and offline/feed fallback: **SKIP** for the same TLS/UI reason.
+  Fallback already verified: the stack runs with `simulated` feed (no Binance dependency) plus
+  the saved API-level evidence.
+- F11 real services: trusted TLS, real Google OAuth, real SMTP sandbox, backup/restore/rollback
+  (Mailpit local PASS is a sandbox, not evidence for a real mail service).
+- Hard 20 GB VHDX quota (no Hyper-V module to read max size).
 
 ## Stop the test stack
 

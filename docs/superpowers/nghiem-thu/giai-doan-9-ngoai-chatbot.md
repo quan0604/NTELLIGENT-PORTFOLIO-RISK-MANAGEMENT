@@ -53,7 +53,7 @@ Nguồn F10 là báo cáo vận hành được dán ở lượt `01a28959-b74f-7
 | Cổng | Trạng thái | Phụ trách | Bằng chứng cần nộp |
 |---|---|---|---|
 | Website 9443 đúng SHA ứng viên | **CHỜ BẰNG CHỨNG** | DEVOPS theo phê duyệt riêng, QA độc lập xác minh | Website đã nâng tại F10 lên mốc `50a5212`. Lượt kiểm F12 ghi 9443 phục vụ bản cũ hơn `33ab6b1`. Ghi URL, SHA/digest image, bundle V3, revision DB và CI đúng SHA ứng viên; kiểm phục hồi report, Ctrl+K, reset nếu đích này được đề cử. F12 tài liệu không thay đổi website. |
-| Staging thực F11 | **CHỜ BẰNG CHỨNG** | DEVOPS cung cấp hồ sơ triển khai, QA độc lập xác minh | URL, SHA/digest ứng viên, chứng chỉ TLS tin cậy, 8 kịch bản Google OAuth thật, SMTP sandbox, backup/restore/rollback và giám sát theo plan. Ghi từng ca PASS / FAIL / CHƯA KIỂM. |
+| Staging thực F11 | **CHỜ BẰNG CHỨNG** — Mailpit cục bộ PASS cho luồng quên mật khẩu; SMTP sandbox thật, TLS tin cậy, Google OAuth thật, backup/restore/rollback **CHƯA KIỂM** | DEVOPS cung cấp hồ sơ triển khai, QA độc lập xác minh | URL, SHA/digest ứng viên, chứng chỉ TLS tin cậy, 8 kịch bản Google OAuth thật, SMTP sandbox, backup/restore/rollback và giám sát theo plan. Ghi từng ca PASS / FAIL / CHƯA KIỂM. |
 
 TLS tự ký tại 9443 chưa có trust trong lượt kiểm đã lưu. Google OAuth thật, SMTP sandbox và TLS staging thực vẫn **CHƯA KIỂM**. Mailpit, mock, fixture và CI không chứng minh các ca staging thật. Mọi ngoại lệ cần quyết định rõ phạm vi và giới hạn của Chủ dự án.
 
@@ -85,7 +85,13 @@ Môi trường kiểm: Windows 11, WSL 2.6.3, distro `iprm-f12` (Ubuntu 24.04.5 
 - Health `https://localhost:19492/api/v1/health` trả 200; bundle `/assets/index-DVnLXcr_.js` có `mountV3`, không có `mountV2`; DB head `0021_password_reset_tokens` (chỉ DB thử).
 - Quên/đặt lại mật khẩu qua Mailpit: 8/8 PASS (yêu cầu, nhận token, xác nhận, đăng nhập mật khẩu mới, mật khẩu cũ bị từ chối, phiên cũ bị thu hồi).
 
-**CHƯA KIỂM:** Ctrl+K (Tab/Shift+Tab/Esc/focus) từ Tổng quan và Bàn biểu đồ; phục hồi report job khi ngắt worker; diễn tập demo 5/10 phút và dự phòng mất mạng/feed; F11 thật (TLS tin cậy, Google OAuth thật, SMTP thật, backup/restore/rollback — Mailpit chỉ là sandbox); ma trận PowerShell 7 (`pwsh` không có trên Windows lẫn trong `iprm-f12`). Giới hạn cứng 20 GB của VHDX chưa được chứng minh (không có module Hyper-V để đọc).
+**Kiểm thêm ngày 20/12/2026:**
+- **Report job: PASS.** Tạo báo cáo bình thường 11/11; tệp tải về khớp `file_sha256` và kích thước. Ngắt worker khi job đã `running` (running_left=1) rồi khởi động lại: 24/24 PASS, mọi job về `done`, 15 tệp khớp hash ghi trong DB.
+- **PowerShell 7: PASS** tại `C:\iprm-v2b1-qa\tools\pwsh\pwsh.exe` (7.7.0); ma trận guard 121 PASS / 0 FAIL / 1 SKIP (symlink thiếu quyền), giống PowerShell 5.1.
+- **Ctrl+K: SKIP.** Trình duyệt trong ứng dụng từ chối chứng chỉ tự ký (`ERR_CERT_AUTHORITY_INVALID`); không bỏ qua kiểm chứng chỉ. Cần TLS tin cậy (F11) hoặc quyết định trust riêng.
+- **Diễn tập demo 5/10 phút và dự phòng mất mạng/feed: SKIP** vì cùng lý do TLS/UI. Bản dự phòng đã xác minh: stack thử đang chạy với feed `simulated` (không phụ thuộc Binance) cùng bằng chứng API-level đã lưu.
+- **F11:** Mailpit cục bộ **PASS** cho luồng quên mật khẩu; **SMTP sandbox thật CHƯA KIỂM**; TLS tin cậy, Google OAuth thật và backup/restore/rollback staging **CHƯA KIỂM**.
+- Giới hạn cứng 20 GB của VHDX vẫn **chưa chứng minh** (không có module Hyper-V để đọc).
 
 Không thay đổi website 9443 hay stack hiện hữu; không push; không tự nghiệm thu F12. Đích nghiệm thu đề xuất: staging riêng `https://localhost:19492` cho F12, còn 9443 tiếp tục bản cũ cho đến khi có quyết định nâng bản riêng.
 
