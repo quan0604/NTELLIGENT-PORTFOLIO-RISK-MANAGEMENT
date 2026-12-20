@@ -152,3 +152,200 @@ def test_audit_actions_include_google_linked():
     from app.services.audit import AUDIT_ACTIONS
 
     assert 'auth.google_linked' in AUDIT_ACTIONS
+
+
+
+def test_link_google_account_succeeds_on_same_email_and_sets_verified_at():
+    import uuid
+    from unittest.mock import MagicMock
+
+    from app.db.models import User
+    from app.services.auth import link_google_account
+    from app.services.google_oauth import GoogleIdentity
+
+    user = User(
+        id=uuid.uuid4(),
+        email='alice@example.com',
+        google_sub=None,
+        password_hash='!hash',
+        display_name='Alice',
+        role='user',
+        is_active=True,
+        failed_login_count=0,
+        locked_until=None,
+        email_verified_at=None,
+    )
+    db = MagicMock()
+    db.scalar.side_effect = [user, None]
+    result = link_google_account(
+        db,
+        user_id=user.id,
+        identity=GoogleIdentity(sub='sub-alice', email='ALICE@example.com', name='Alice'),
+        now=NOW,
+        ip_address=None,
+        request_id='r1',
+    )
+    assert result.google_sub == 'sub-alice'
+    assert result.email_verified_at == NOW
+    assert db.commit.call_count == 1
+
+
+def test_link_google_account_rejects_email_mismatch():
+    import uuid
+    from unittest.mock import MagicMock
+
+    from app.db.models import User
+    from app.services.auth import link_google_account
+    from app.services.google_oauth import GoogleIdentity
+
+    user = User(
+        id=uuid.uuid4(),
+        email='alice@example.com',
+        google_sub=None,
+        password_hash='!hash',
+        display_name='Alice',
+        role='user',
+        is_active=True,
+        failed_login_count=0,
+        locked_until=None,
+    )
+    db = MagicMock()
+    db.scalar.return_value = user
+    with pytest.raises(ApiError) as exc_info:
+        link_google_account(
+            db,
+            user_id=user.id,
+            identity=GoogleIdentity(sub='sub-other', email='other@example.com', name='Other'),
+            now=NOW,
+            ip_address=None,
+            request_id='r2',
+        )
+    assert exc_info.value.code == 'google_email_mismatch'
+    assert user.google_sub is None
+    assert db.rollback.call_count == 1
+
+
+def test_link_google_account_rejects_google_sub_already_used_or_different():
+    import uuid
+    from unittest.mock import MagicMock
+
+    from app.db.models import User
+    from app.services.auth import link_google_account
+    from app.services.google_oauth import GoogleIdentity
+
+    user = User(
+        id=uuid.uuid4(),
+        email='alice@example.com',
+        google_sub='existing-sub',
+        password_hash='!hash',
+        display_name='Alice',
+        role='user',
+        is_active=True,
+        failed_login_count=0,
+        locked_until=None,
+    )
+    db = MagicMock()
+    db.scalar.return_value = user
+    with pytest.raises(ApiError) as exc_info:
+        link_google_account(
+            db,
+            user_id=user.id,
+            identity=GoogleIdentity(sub='different-sub', email='alice@example.com', name='Alice'),
+            now=NOW,
+            ip_address=None,
+            request_id='r3',
+        )
+    assert exc_info.value.code == 'google_already_used'
+
+    # Case 2: user has no sub, but another user already owns the sub.
+    user2 = User(
+        id=uuid.uuid4(),
+        email='bob@example.com',
+        google_sub=None,
+        password_hash='!hash',
+        display_name='Bob',
+        role='user',
+        is_active=True,
+        failed_login_count=0,
+        locked_until=None,
+    )
+    other = User(id=uuid.uuid4(), email='other@example.com', google_sub='taken-sub', password_hash='!google', display_name='O', role='user', is_active=True, failed_login_count=0)
+    db.scalar.side_effect = [user2, other]
+    with pytest.raises(ApiError) as exc_info2:
+        link_google_account(
+            db,
+            user_id=user2.id,
+            identity=GoogleIdentity(sub='taken-sub', email='bob@example.com', name='Bob'),
+            now=NOW,
+            ip_address=None,
+            request_id='r4',
+        )
+    assert exc_info2.value.code == 'google_already_used'
+
+
+def test_link_google_account_is_idempotent_for_same_sub():
+    import uuid
+    from unittest.mock import MagicMock
+
+    from app.db.models import User
+    from app.services.auth import link_google_account
+    from app.services.google_oauth import GoogleIdentity
+
+    user = User(
+        id=uuid.uuid4(),
+        email='alice@example.com',
+        google_sub='same-sub',
+        password_hash='!hash',
+        display_name='Alice',
+        role='user',
+        is_active=True,
+        failed_login_count=0,
+        locked_until=None,
+    )
+    db = MagicMock()
+    db.scalar.return_value = user
+    result = link_google_account(
+        db,
+        user_id=user.id,
+        identity=GoogleIdentity(sub='same-sub', email='alice@example.com', name='Alice'),
+        now=NOW,
+        ip_address=None,
+        request_id='r5',
+    )
+    assert result is user
+    assert db.commit.call_count == 0
+
+
+@pytest.mark.parametrize('kind', ['admin', 'inactive', 'locked'])
+def test_link_google_account_rejects_restricted_accounts(kind):
+    import uuid
+    from datetime import timedelta
+    from unittest.mock import MagicMock
+
+    from app.db.models import User
+    from app.services.auth import link_google_account
+    from app.services.google_oauth import GoogleIdentity
+
+    user = User(
+        id=uuid.uuid4(),
+        email='alice@example.com',
+        google_sub=None,
+        password_hash='!hash',
+        display_name='Alice',
+        role='admin' if kind == 'admin' else 'user',
+        is_active=kind != 'inactive',
+        failed_login_count=0,
+        locked_until=(NOW + timedelta(minutes=10)) if kind == 'locked' else None,
+    )
+    db = MagicMock()
+    db.scalar.return_value = user
+    with pytest.raises(ApiError) as exc_info:
+        link_google_account(
+            db,
+            user_id=user.id,
+            identity=GoogleIdentity(sub='sub-x', email='alice@example.com', name='Alice'),
+            now=NOW,
+            ip_address=None,
+            request_id='r6',
+        )
+    assert exc_info.value.code == 'google_login_failed'

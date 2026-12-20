@@ -506,7 +506,17 @@ def login_with_google(db: Session, identity, *, settings: Settings, now: datetim
             is_active=True, failed_login_count=0, email_verified_at=now, created_at=now, updated_at=now,
         ).on_conflict_do_nothing())
         user = db.scalar(select(User).where(User.google_sub == identity.sub).with_for_update())
-    if user is None or user.role == 'admin' or not user.is_active or (user.locked_until and user.locked_until > now):
+    if user is None:
+        existing = _find_user_by_email(db, email)
+        db.rollback()
+        if existing is not None and existing.google_sub is None and existing.role != 'admin':
+            raise ApiError(
+                409,
+                'google_email_conflict',
+                'Email này đã được đăng ký bằng mật khẩu.',
+            )
+        raise _failure()
+    if user.role == 'admin' or not user.is_active or (user.locked_until and user.locked_until > now):
         db.rollback()
         raise _failure()
     user.last_login_at = now
@@ -516,3 +526,73 @@ def login_with_google(db: Session, identity, *, settings: Settings, now: datetim
                  entity_type='session', entity_id=str(issued.row.id), ip_address=ip_address, request_id=request_id)
     db.commit()
     return LoginOutcome(user=user, session=issued)
+
+
+def link_google_account(
+    db: Session,
+    *,
+    user_id: uuid.UUID,
+    identity,
+    now: datetime,
+    ip_address: str | None,
+    request_id: str | None,
+) -> User:
+    """Chủ động liên kết Google cho tài khoản đang đăng nhập (bắt buộc trùng email, không áp dụng cho admin)."""
+    from app.services.google_oauth import _failure
+
+    user = db.scalar(select(User).where(User.id == user_id).with_for_update())
+    if user is None or user.role == 'admin' or not user.is_active or (user.locked_until and user.locked_until > now):
+        db.rollback()
+        raise _failure()
+
+    if normalize_email(identity.email) != user.email:
+        db.rollback()
+        raise ApiError(
+            400,
+            'google_email_mismatch',
+            'Email Google phải trùng với email tài khoản IPRM hiện tại.',
+        )
+
+    if user.google_sub is not None:
+        if user.google_sub == identity.sub:
+            return user
+        db.rollback()
+        raise ApiError(
+            409,
+            'google_already_used',
+            'Tài khoản đã được liên kết với một tài khoản Google khác.',
+        )
+
+    taken_by = db.scalar(select(User).where(User.google_sub == identity.sub))
+    if taken_by is not None and taken_by.id != user.id:
+        db.rollback()
+        raise ApiError(
+            409,
+            'google_already_used',
+            'Tài khoản Google này đã được liên kết với tài khoản khác.',
+        )
+
+    user.google_sub = identity.sub
+    if user.email_verified_at is None:
+        user.email_verified_at = now
+    user.updated_at = now
+    audit.record(
+        db,
+        action='auth.google_linked',
+        now=now,
+        actor_user_id=user.id,
+        entity_type='user',
+        entity_id=str(user.id),
+        ip_address=ip_address,
+        request_id=request_id,
+    )
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise ApiError(
+            409,
+            'google_already_used',
+            'Tài khoản Google này đã được liên kết với tài khoản khác.',
+        ) from None
+    return user
