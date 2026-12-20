@@ -3,7 +3,19 @@
 Artifacts and evidence for running the F12 clean-build/demo stack on the approved
 `iprm-f12` WSL daemon without touching the protected IPRM stack.
 
-> **Product SHA update (F12-SMTP-CHỐT-HỒ-SƠ):** Current product candidate is
+> **Current product SHA & live staging verification (20/12/2026 evening):** Current product candidate is
+> `16e84af509d506f093730775b3f519d166fee617` (includes SMTP fix `364fd67`, Register-tab Google button `09e2629`,
+> and 30s Google ID token clock skew tolerance + safe `exception_type` logging `16e84af`), distinct from the final
+> docs commit SHA. Verified live on isolated stack `iprm-f12-ngrok-oauth` (`iprm-f12`, subnets `10.201.0–2.0/24`,
+> loopback `19502`, full `compose.v3.staging.yaml` overlay, digest-pinned images): Mailtrap STARTTLS 3/3 PASS,
+> ngrok public Let's Encrypt TLS (`Verify return code: 0`, `--inspect=false`, upstream TLS verified, upload >3 MB
+> `413 payload_too_large`), backup/restore/rollback rehearsal PASS (`1.89s`/`4.66s`/`3.37s`), ERD `0021` 42/42 match,
+> and real Google OAuth PASS (`users=3|google_linked=2|password_only=1`, `sessions=2|revoked=2|active=0`, clean logs).
+> CI for `16e84af` and final docs SHA is **CHỜ PUSH / CHƯA CÓ RUN** (prior CI: `0fc206b` run `50603082088`,
+> `09e2629` run `50616691490` both 10/10 green). All `33ab6b1` and `364fd67` notes below remain strictly historical.
+> See `docs/superpowers/nghiem-thu/giai-doan-9-ngoai-chatbot.md` for full table and remaining gates.
+
+> **Product SHA update (F12-SMTP-CHỐT-HỒ-SƠ, historical):** Previous candidate was
 > `364fd674798343b23f5fed7038bbe23c77d708d6` (includes SMTP `username`/`password`/`STARTTLS`
 > forwarding for `evaluate_alerts`, worker and admin endpoint), distinct from the final
 > record/guard commit sitting on top of `364fd67`. All `33ab6b1ff646f9c26ae8f8a019d709dca033aff3`

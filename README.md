@@ -1,6 +1,6 @@
 # IPRM V3 · dựng sạch và trạng thái nghiệm thu
 
-Ứng viên sản phẩm F12 hiện hành: `364fd674798343b23f5fed7038bbe23c77d708d6` (tách biệt với SHA hồ sơ cuối). Bằng chứng runtime trên `33ab6b1ff646f9c26ae8f8a019d709dca033aff3` là bằng chứng lịch sử; runtime `364fd67`, Mailtrap staging, TLS/OAuth thật và backup/restore staging vẫn **CHƯA KIỂM**. Hồ sơ đang mở, **chưa đủ điều kiện ký**: website 9443 đang phục vụ bản cũ hơn ứng viên. Phần README 2.0 bên dưới giữ hướng dẫn V2.
+Ứng viên sản phẩm F12 hiện hành: `16e84af509d506f093730775b3f519d166fee617` (tách biệt với SHA hồ sơ cuối; đã gồm sửa SMTP `364fd67`, nút Google tab Đăng ký `09e2629`, và sửa lệch đồng hồ Google ID token `16e84af`). Đã kiểm runtime, Mailtrap STARTTLS 3/3, ngrok Let's Encrypt TLS, backup/restore/rollback, ERD `0021` và Google OAuth thật trên stack cô lập `iprm-f12-ngrok-oauth`; **CI cho `16e84af` và SHA hồ sơ cuối chờ push** (CI `09e2629` run `50616691490` đạt 10/10). Website `9443` giữ nguyên bản `50a5212` theo chốt của Chủ dự án. Hồ sơ chờ QA độc lập kiểm cuối và chữ ký Chủ dự án. Phần README 2.0 bên dưới giữ hướng dẫn V2.
 
 ## Dựng V3 trên máy thử sạch
 
@@ -31,7 +31,7 @@ Khối đầu định nghĩa các hàm kiểm. Các biến Compose kế thừa (
 
 ~~~powershell
 $ErrorActionPreference = 'Stop'
-$F12Product = '364fd674798343b23f5fed7038bbe23c77d708d6'
+$F12Product = '16e84af509d506f093730775b3f519d166fee617'
 $F12StorageEvidenceMaxAgeMinutes = 15
 $F12RouteEvidenceMaxAgeMinutes = 15
 $F12DiskStartMinGiB = 30

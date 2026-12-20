@@ -1,5 +1,7 @@
 # F12 · Kịch bản demo V3 ngoài chatbot
 
+> **Cập nhật định danh (20/12/2026 tối):** Ứng viên sản phẩm F12 hiện hành đã chuyển sang **`16e84af509d506f093730775b3f519d166fee617`** (xác minh runtime/Mailtrap/ngrok TLS/Google OAuth thật/backup-restore trên `iprm-f12-ngrok-oauth`; xem [hồ sơ nghiệm thu](../superpowers/nghiem-thu/giai-doan-9-ngoai-chatbot.md)). Các mốc `33ab6b1` / `228a021` và bảng demo trên `iprm-f12-demo` bên dưới được giữ làm **tài liệu lịch sử tham chiếu**; quyết định **BỎ QUA diễn tập 5/10 phút theo nhịp người trình bày** giữ nguyên.
+
 **Trạng thái bàn giao cuối (20/12/2026): `BỎ QUA diễn tập theo nhịp người trình bày · CHỜ ĐIỀU PHỐI REVIEW VÀ CHỦ DỰ ÁN DUYỆT PUSH`.**
 Chủ dự án đã quyết định **BỎ QUA** hai lượt diễn tập 5/10 phút theo nhịp người trình bày: không có buổi diễn tập hoàn chỉnh, **không có thời lượng diễn tập** và **không ghi PASS** cho phần này. Các bảng 5/10 phút dưới đây là bảng tham chiếu đã chuẩn bị trước quyết định bỏ qua; các số "đo tự động" là thao tác UI thật của walk kỹ thuật tự động, **không phải** thời lượng diễn tập theo nhịp người trình bày và không được trình bày như đã diễn tập.
 

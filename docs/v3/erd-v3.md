@@ -47,7 +47,7 @@ Dựa trên metadata `backend/app/db/models.py` và migration đến `0021_passw
 | `watchlist_items` | watchlist_id, asset_id | asset_id → assets.id, watchlist_id → watchlists.id |
 | `watchlists` | id | user_id → users.id |
 
-Các migration V3: `0018_chart_drawings`, `0019_user_prefs`, `0020_user_scripts`, `0021_password_reset_tokens`. Trạng thái DB nghiệm thu thực tế chưa xác nhận cho SHA ứng viên.
+Các migration V3: `0018_chart_drawings`, `0019_user_prefs`, `0020_user_scripts`, `0021_password_reset_tokens`. **Đã xác minh trên PostgreSQL 17 đích `iprm-f12-ngrok-oauth` ngày 20/12/2026:** `alembic_version = 0021_password_reset_tokens`, đủ **42/42 bảng** khớp tuyệt đối với bảng trên (`missing_in_erd=[]`, `extra_in_erd=[]`), `password_reset_tokens` có đủ `PRIMARY KEY (password_reset_tokens_pkey)` và `FOREIGN KEY (password_reset_tokens_user_id_fkey)`.
 
 SQL kiểm tra chỉ đọc (không xuất dữ liệu người dùng):
 ```sql
