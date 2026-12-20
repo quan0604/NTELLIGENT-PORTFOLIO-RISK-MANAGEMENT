@@ -3,6 +3,7 @@ import type {
   AdminAuditLogList,
   AdminUserList,
   AuthSession,
+  RegisterResponse,
   Asset,
   BenchmarkAnalytics,
   BenchmarkList,
@@ -37,8 +38,16 @@ import type {
   WatchlistList,
 } from "./types";
 
-export function registerUser(input: RegisterInput): Promise<{ user: User }> {
+export function registerUser(input: RegisterInput): Promise<RegisterResponse> {
   return apiRequest("/auth/register", { method: "POST", body: input });
+}
+
+export function verifyEmail(token: string): Promise<{ verified: boolean }> {
+  return apiRequest("/auth/verify-email", { method: "POST", body: { token } });
+}
+
+export function resendVerification(email: string): Promise<{ message: string }> {
+  return apiRequest("/auth/resend-verification", { method: "POST", body: { email } });
 }
 
 export function loginUser(input: Pick<RegisterInput, "email" | "password">): Promise<AuthSession> {

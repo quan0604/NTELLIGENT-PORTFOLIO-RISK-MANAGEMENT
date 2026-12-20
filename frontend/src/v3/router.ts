@@ -1,7 +1,7 @@
 import { withTransition } from "./design/motion";
 
 export const ROUTE_IDS = [
-  "dang-nhap", "tong-quan", "bieu-do", "phan-tich", "danh-muc", "giao-dich", "rui-ro", "canh-bao", "bao-cao", "ho-so",
+  "dang-nhap", "xac-thuc-email", "tong-quan", "bieu-do", "phan-tich", "danh-muc", "giao-dich", "rui-ro", "canh-bao", "bao-cao", "ho-so",
   "nhom-giay", "lenh-giay", "bo-loc", "nhap-sao-ke", "so-sanh-chi-so", "quan-tri",
 ] as const;
 
