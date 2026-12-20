@@ -160,4 +160,58 @@ describe("v3 login and profile", () => {
     expect(googleLinkErrorMessage("failed")).toBe("Không thể liên kết tài khoản Google. Vui lòng thử lại.");
     expect(GOOGLE_LINKED_SUCCESS_MESSAGE).toBe("Đã liên kết tài khoản Google thành công.");
   });
+
+  it("renders Link Google button and callback notices in ProfilePage", async () => {
+    const { ProfilePage } = await vi.importActual<typeof import("./ProfilePage")>("./ProfilePage");
+    const baseProps = {
+      userId: "u1",
+      csrfToken: "csrf-1",
+      role: "user" as const,
+      theme: "dark" as const,
+      density: "compact" as const,
+      onThemeChange: vi.fn(),
+      onDensityChange: vi.fn(),
+      onSignOut: vi.fn(),
+      onNavigate: vi.fn(),
+      onToast: vi.fn(),
+      initialAccount: {
+        user: { id: "u1", email: "lan@vidu.vn", display_name: "Lan Anh", role: "user" as const },
+        csrf_token: "csrf-1",
+        session_expires_at: "2026-12-20T00:00:00Z",
+        session_created_at: "2026-12-19T00:00:00Z",
+        google_linked: false,
+      },
+      initialProfile: {
+        notify_email: true,
+        notify_in_app: true,
+        assistant_enabled: true,
+        assistant_enabled_at: null,
+      },
+    };
+
+    const eligibleHtml = renderToStaticMarkup(<ProfilePage {...baseProps} initialGoogleEnabled />);
+    expect(eligibleHtml).toContain("Liên kết Google");
+
+    const disabledHtml = renderToStaticMarkup(<ProfilePage {...baseProps} initialGoogleEnabled={false} />);
+    expect(disabledHtml).not.toContain("Liên kết Google");
+
+    const adminHtml = renderToStaticMarkup(<ProfilePage {...baseProps} role="admin" initialGoogleEnabled />);
+    expect(adminHtml).not.toContain("Liên kết Google");
+
+    const linkedHtml = renderToStaticMarkup(
+      <ProfilePage
+        {...baseProps}
+        initialGoogleEnabled
+        initialAccount={{ ...baseProps.initialAccount, google_linked: true }}
+        googleLinkedNotice
+      />,
+    );
+    expect(linkedHtml).not.toContain(">Liên kết Google<");
+    expect(linkedHtml).toContain("Đã liên kết tài khoản Google thành công.");
+
+    const errHtml = renderToStaticMarkup(
+      <ProfilePage {...baseProps} initialGoogleEnabled googleError="email_mismatch" />,
+    );
+    expect(errHtml).toContain("Email Google phải trùng với email tài khoản IPRM hiện tại.");
+  });
 });

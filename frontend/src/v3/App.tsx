@@ -37,6 +37,9 @@ const ROUTE_ICONS: Partial<Record<RouteId, IconName>> = {
 function V3Workspace() {
   const session = useSession();
   const [route, setRoute] = useState(() => parseRoute(window.location.hash));
+  const [googleLoginError, setGoogleLoginError] = useState<string | null>(null);
+  const [googleLinkError, setGoogleLinkError] = useState<string | null>(null);
+  const [googleLinkedNotice, setGoogleLinkedNotice] = useState(false);
   const [theme, setTheme] = useState<ThemeMode>(() => {
     try {
       const saved = localStorage.getItem("v3-theme");
@@ -103,6 +106,24 @@ function V3Workspace() {
     else if (session.status === "signed-in" && route.id === "dang-nhap") navigate("tong-quan");
     else if (session.status === "signed-in" && route.id === "quan-tri" && session.role !== "admin") navigate("tong-quan");
   }, [session.status, session.role, route.id]);
+
+  useEffect(() => {
+    if (route.id === "dang-nhap") {
+      const err = route.params.get("google_error");
+      if (err) {
+        setGoogleLoginError(err);
+        navigate("dang-nhap");
+      }
+    } else if (route.id === "ho-so") {
+      const err = route.params.get("google_error");
+      const linked = route.params.get("google_linked") === "1";
+      if (err || linked) {
+        setGoogleLinkError(err);
+        setGoogleLinkedNotice(linked);
+        navigate("ho-so");
+      }
+    }
+  }, [route]);
 
   useEffect(() => {
     if (session.status !== "signed-in") return;
@@ -328,7 +349,20 @@ function V3Workspace() {
   if (session.status === "checking") return <main className="app"><div className="main"><div className="page scroll"><Loading /></div></div></main>;
   if (session.status === "error") return <main className="app"><div className="main"><div className="page scroll"><ErrorBlock title="Không kiểm tra được phiên đăng nhập" onRetry={session.retry} /></div></div></main>;
   if (session.status === "signed-out" || route.id === "dang-nhap") {
-    return <LoginPage onSignedIn={(auth: AuthSession) => { setDisplayName(auth.user.display_name); session.signIn(auth); navigate("tong-quan"); }} notice={session.notice} onClearNotice={session.clearNotice} />;
+    return (
+      <LoginPage
+        onSignedIn={(auth: AuthSession) => {
+          setGoogleLoginError(null);
+          setDisplayName(auth.user.display_name);
+          session.signIn(auth);
+          navigate("tong-quan");
+        }}
+        notice={session.notice}
+        onClearNotice={session.clearNotice}
+        googleError={googleLoginError}
+        onClearGoogleError={() => setGoogleLoginError(null)}
+      />
+    );
   }
 
   const routeIcon = ROUTE_ICONS[route.id] ?? "file";
@@ -458,6 +492,12 @@ function V3Workspace() {
           }}
           onNavigate={(id) => navigate(id)}
           onToast={addToast}
+          googleLinkedNotice={googleLinkedNotice}
+          googleError={googleLinkError}
+          onClearGoogleParams={() => {
+            setGoogleLinkedNotice(false);
+            setGoogleLinkError(null);
+          }}
         />
       )
       : route.id === "phan-tich"
