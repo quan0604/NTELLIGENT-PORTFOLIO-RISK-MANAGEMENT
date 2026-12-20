@@ -4,6 +4,7 @@ import { getCurrentSession, getPortfolios } from "../api/resources";
 import type { AuthSession, Portfolio } from "../api/types";
 import { listInstruments, setFlag, type InstrumentRow, type WsInterval } from "../api/workspace";
 import { LoginPage } from "./pages/LoginPage";
+import { VerifyEmailPage } from "./pages/VerifyEmailPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { PortfolioPage } from "./pages/PortfolioPage";
 import { ProfilePage, type DensityMode, type ThemeMode } from "./pages/ProfilePage";
@@ -316,6 +317,14 @@ function V3Workspace() {
       ? portfolios.find((portfolio) => portfolio.id === effectivePortfolioId)?.name
       : undefined);
 
+  if (route.id === "xac-thuc-email") {
+    return (
+      <VerifyEmailPage
+        token={route.params.get("token")}
+        onGoToLogin={() => navigate("dang-nhap")}
+      />
+    );
+  }
   if (session.status === "checking") return <main className="app"><div className="main"><div className="page scroll"><Loading /></div></div></main>;
   if (session.status === "error") return <main className="app"><div className="main"><div className="page scroll"><ErrorBlock title="Không kiểm tra được phiên đăng nhập" onRetry={session.retry} /></div></div></main>;
   if (session.status === "signed-out" || route.id === "dang-nhap") {
