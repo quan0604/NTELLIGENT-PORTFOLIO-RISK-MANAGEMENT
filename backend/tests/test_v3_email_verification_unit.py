@@ -26,3 +26,118 @@ def test_settings_email_verification_defaults_and_aliases() -> None:
 def test_audit_actions_include_email_verification() -> None:
     assert "auth.email_verified" in AUDIT_ACTIONS
     assert "auth.verification_email_resent" in AUDIT_ACTIONS
+
+
+def test_generate_token_hashes_with_sha256() -> None:
+    import hashlib
+
+    from app.services.email_verification import generate_token, hash_token
+
+    raw, digest = generate_token()
+    assert len(raw) >= 32
+    assert len(digest) == 64
+    assert digest == hashlib.sha256(raw.encode("utf-8")).hexdigest()
+    assert hash_token(raw) == digest
+
+
+def test_build_verification_url_strips_trailing_slash() -> None:
+    from app.services.email_verification import build_verification_url
+
+    settings = Settings(_env_file=None, IPRM_PUBLIC_BASE_URL="http://127.0.0.1:5173/")
+    url = build_verification_url(settings, "abc+123")
+    assert url == "http://127.0.0.1:5173/#/xac-thuc-email?token=abc%2B123"
+
+
+def test_require_smtp_ready_rejects_missing_or_invalid_config() -> None:
+    import pytest
+
+    from app.core.errors import ApiError
+    from app.services.email_verification import require_smtp_ready
+
+    missing = Settings(_env_file=None, IPRM_SMTP_URL="")
+    with pytest.raises(ApiError) as exc_info:
+        require_smtp_ready(missing)
+    assert exc_info.value.status_code == 503
+    assert exc_info.value.code == "email_provider_not_configured"
+
+    invalid = Settings(
+        _env_file=None,
+        IPRM_SMTP_URL="smtp://mail.example.com:587",
+        IPRM_SMTP_USER="user",
+        IPRM_SMTP_PASSWORD="secret",
+        IPRM_SMTP_STARTTLS=False,
+    )
+    with pytest.raises(ApiError) as exc_info2:
+        require_smtp_ready(invalid)
+    assert exc_info2.value.status_code == 503
+    assert exc_info2.value.code == "email_provider_not_configured"
+
+    valid = Settings(_env_file=None, IPRM_SMTP_URL="smtp://mailpit:1025")
+    require_smtp_ready(valid)
+
+
+def test_verify_token_rejects_blank_and_whitespace() -> None:
+    from datetime import UTC, datetime
+    from unittest.mock import MagicMock
+
+    import pytest
+
+    from app.core.errors import ApiError
+    from app.services.email_verification import verify_token
+
+    db = MagicMock()
+    now = datetime(2026, 12, 20, 9, 0, 0, tzinfo=UTC)
+    for bad in ("", "   ", "\t\n"):
+        with pytest.raises(ApiError) as exc_info:
+            verify_token(db, raw_token=bad, now=now, ip_address=None, request_id=None)
+        assert exc_info.value.status_code == 400
+        assert exc_info.value.code == "invalid_or_expired_token"
+    db.scalar.assert_not_called()
+
+
+def test_issue_and_send_uses_max_attempts_one_and_maps_mail_error() -> None:
+    import uuid
+    from datetime import UTC, datetime
+    from unittest.mock import MagicMock
+
+    import pytest
+
+    from app.core.errors import ApiError
+    from app.db.models import User
+    from app.services.email_verification import issue_and_send
+    from app.services.mailer import MailError
+
+    user = User(
+        id=uuid.uuid4(),
+        email="alice@example.com",
+        password_hash="!test",
+        display_name="Alice",
+        role="user",
+        is_active=True,
+        failed_login_count=0,
+    )
+    settings = Settings(_env_file=None, IPRM_SMTP_URL="smtp://mailpit:1025", IPRM_PUBLIC_BASE_URL="http://127.0.0.1:5173")
+    now = datetime(2026, 12, 20, 9, 0, 0, tzinfo=UTC)
+    db = MagicMock()
+    captured: list[dict] = []
+
+    def fake_send(**kwargs):
+        captured.append(kwargs)
+        return 1
+
+    token_row = issue_and_send(db, user=user, settings=settings, now=now, send=fake_send)
+    assert len(token_row.token_hash) == 64
+    assert captured[0]["max_attempts"] == 1
+    assert captured[0]["recipient"] == "alice@example.com"
+    assert "#/xac-thuc-email?token=" in captured[0]["body"]
+    # Đảm bảo không lưu token gốc vào token_hash
+    raw_token = captured[0]["body"].split("token=", 1)[1].split()[0]
+    assert token_row.token_hash != raw_token
+
+    def failing_send(**kwargs):
+        raise MailError("smtp_unreachable", 1)
+
+    with pytest.raises(ApiError) as exc_info:
+        issue_and_send(db, user=user, settings=settings, now=now, send=failing_send)
+    assert exc_info.value.status_code == 503
+    assert exc_info.value.code == "email_delivery_failed"
