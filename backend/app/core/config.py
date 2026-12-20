@@ -75,6 +75,28 @@ class Settings(BaseSettings):
     )
     smtp_starttls: bool = Field(default=False, validation_alias=AliasChoices("IPRM_SMTP_STARTTLS", "smtp_starttls"))
 
+    # Xác thực email khi đăng ký. Mặc định tắt để giữ nguyên test cũ và dev không có Mailpit;
+    # bật true kèm IPRM_SMTP_URL khi chạy luồng xác thực thật trên local/production.
+    email_verification_required: bool = Field(
+        default=False,
+        validation_alias=AliasChoices("IPRM_EMAIL_VERIFICATION_REQUIRED", "email_verification_required"),
+    )
+    email_verification_ttl_hours: int = Field(
+        default=24,
+        ge=1,
+        le=168,
+        validation_alias=AliasChoices("IPRM_EMAIL_VERIFICATION_TTL_HOURS", "email_verification_ttl_hours"),
+    )
+    email_verification_resend_cooldown_seconds: int = Field(
+        default=60,
+        ge=10,
+        le=3600,
+        validation_alias=AliasChoices(
+            "IPRM_EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS",
+            "email_verification_resend_cooldown_seconds",
+        ),
+    )
+
     # Báo cáo định kỳ (V2B4 · E6). Tệp báo cáo nằm trong volume riêng, KHÔNG được Nginx phục vụ trực tiếp;
     # tải về đi qua API có kiểm quyền sở hữu.
     report_dir: str = Field(default="/data/reports", validation_alias=AliasChoices("IPRM_REPORT_DIR", "report_dir"))

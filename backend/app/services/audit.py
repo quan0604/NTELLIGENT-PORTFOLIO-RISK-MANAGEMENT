@@ -21,6 +21,8 @@ AUDIT_ACTIONS = frozenset(
         "auth.login_failed",
         "auth.login_locked",
         "auth.logout",
+        "auth.email_verified",
+        "auth.verification_email_resent",
         "risk_profile.saved",
         "portfolio.created",
         "portfolio.updated",
