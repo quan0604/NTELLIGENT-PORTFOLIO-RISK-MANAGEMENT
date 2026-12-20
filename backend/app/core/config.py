@@ -97,6 +97,23 @@ class Settings(BaseSettings):
         ),
     )
 
+    # Đặt lại mật khẩu qua email (quên mật khẩu)
+    password_reset_ttl_minutes: int = Field(
+        default=30,
+        ge=5,
+        le=1440,
+        validation_alias=AliasChoices("IPRM_PASSWORD_RESET_TTL_MINUTES", "password_reset_ttl_minutes"),
+    )
+    password_reset_cooldown_seconds: int = Field(
+        default=60,
+        ge=10,
+        le=3600,
+        validation_alias=AliasChoices(
+            "IPRM_PASSWORD_RESET_COOLDOWN_SECONDS",
+            "password_reset_cooldown_seconds",
+        ),
+    )
+
     # Báo cáo định kỳ (V2B4 · E6). Tệp báo cáo nằm trong volume riêng, KHÔNG được Nginx phục vụ trực tiếp;
     # tải về đi qua API có kiểm quyền sở hữu.
     report_dir: str = Field(default="/data/reports", validation_alias=AliasChoices("IPRM_REPORT_DIR", "report_dir"))

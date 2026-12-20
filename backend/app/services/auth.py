@@ -51,6 +51,11 @@ def normalize_email(email: str) -> str:
     return email.strip().lower()
 
 
+def has_usable_password(user: User) -> bool:
+    """Trả True nếu tài khoản có mật khẩu cục bộ hợp lệ (không phải sentinel như '!google')."""
+    return bool(user.password_hash and not user.password_hash.startswith("!"))
+
+
 def default_display_name(email: str) -> str:
     """Phần trước dấu @ của email đã chuẩn hóa, cắt tối đa 100 ký tự (D3)."""
     return normalize_email(email).split("@", 1)[0][:100] or "user"
