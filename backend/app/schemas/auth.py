@@ -94,6 +94,7 @@ class AuthMeOut(AuthSessionOut):
     session_created_at: Rfc3339
     google_linked: bool
     email_verified: bool = False
+    has_password: bool = True
 
 
 class VerifyEmailRequest(BaseModel):
@@ -130,3 +131,62 @@ class ResendVerificationRequest(BaseModel):
 
 class ResendVerificationResponse(BaseModel):
     message: str
+
+
+class ForgotPasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def _no_invalid_characters(cls, value: Any) -> Any:
+        return check_text_characters(value)
+
+    @field_validator("email", mode="after")
+    @classmethod
+    def _email(cls, value: str) -> str:
+        return _normalize_email(value)
+
+
+class ForgotPasswordResponse(BaseModel):
+    message: str
+
+
+class ResetPasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    token: str = Field(min_length=1, max_length=256)
+    new_password: str = Field(min_length=10, max_length=128)
+
+    @field_validator("token", mode="before")
+    @classmethod
+    def _clean_token(cls, value: Any) -> Any:
+        cleaned = check_text_characters(value)
+        return cleaned.strip() if isinstance(cleaned, str) else cleaned
+
+    @field_validator("new_password", mode="before")
+    @classmethod
+    def _no_invalid_characters(cls, value: Any) -> Any:
+        return check_text_characters(value)
+
+
+class ResetPasswordResponse(BaseModel):
+    reset: bool
+
+
+class ChangePasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: str
+    new_password: str = Field(min_length=10, max_length=128)
+
+    @field_validator("current_password", "new_password", mode="before")
+    @classmethod
+    def _no_invalid_characters(cls, value: Any) -> Any:
+        return check_text_characters(value)
+
+
+class ChangePasswordResponse(BaseModel):
+    changed: bool
+    revoked_other_sessions: int

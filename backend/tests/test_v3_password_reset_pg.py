@@ -493,3 +493,266 @@ def test_reset_password_rejects_expired_inactive_admin_and_google_only_tokens(
         )
     assert exc.value.status_code == 400
     assert exc.value.code == "invalid_or_expired_token"
+
+
+@pytest.mark.postgres
+def test_api_forgot_and_reset_password_end_to_end_clears_cookie_and_revokes_sessions(
+    new_client,
+    monkeypatch,
+) -> None:
+    from app.services import password_reset
+    from tests.helpers import login, register
+
+    sent: list[dict[str, object]] = []
+    monkeypatch.setattr(password_reset, "send_mail", lambda **kw: (sent.append(kw), 1)[1])
+
+    client_a = new_client(
+        IPRM_SMTP_URL="smtp://mailpit:1025",
+        IPRM_PUBLIC_BASE_URL="http://127.0.0.1:5173",
+    )
+    client_b = new_client(
+        IPRM_SMTP_URL="smtp://mailpit:1025",
+        IPRM_PUBLIC_BASE_URL="http://127.0.0.1:5173",
+    )
+
+    email = "resetflow@example.com"
+    assert register(client_a, email, PASSWORD_A).status_code == 201
+    assert login(client_a, email, PASSWORD_A).status_code == 200
+    assert login(client_b, email, PASSWORD_A).status_code == 200
+
+    forgot = client_a.post(
+        "/api/v1/auth/forgot-password",
+        json={"email": "  ResetFlow@Example.COM  "},
+    )
+    assert forgot.status_code == 200
+    assert forgot.json()["message"] == password_reset.FORGOT_PASSWORD_MESSAGE
+    assert len(sent) == 1
+    assert sent[0]["recipient"] == email
+    raw_token = _extract_token_from_body(str(sent[0]["body"]))
+
+    same_email = client_a.post(
+        "/api/v1/auth/reset-password",
+        json={"token": raw_token, "new_password": email},
+    )
+    assert same_email.status_code == 422
+    assert same_email.json()["error"]["code"] == "validation_error"
+    assert same_email.json()["error"]["details"][0]["field"] == "new_password"
+
+    reset = client_a.post(
+        "/api/v1/auth/reset-password",
+        json={"token": raw_token, "new_password": "mat-khau-moi-999"},
+    )
+    assert reset.status_code == 200
+    assert reset.json() == {"reset": True}
+    set_cookie = reset.headers.get("set-cookie", "").lower()
+    assert "ipr_session=" in set_cookie
+    assert ("max-age=0" in set_cookie) or ('ipr_session=""' in set_cookie)
+
+    assert client_a.get("/api/v1/auth/me").status_code == 401
+    assert client_b.get("/api/v1/auth/me").status_code == 401
+
+    assert login(client_a, email, PASSWORD_A).status_code == 401
+    assert login(client_a, email, "mat-khau-moi-999").status_code == 200
+
+
+@pytest.mark.postgres
+def test_api_auth_me_reports_has_password_for_password_google_linked_and_google_only(
+    new_client,
+    db_session: Session,
+) -> None:
+    from app.api.deps import SESSION_COOKIE_NAME
+    from app.core.security import new_session_token
+    from tests.helpers import csrf_headers, login, register
+
+    client = new_client()
+
+    # Password-only user
+    assert register(client, "pw-only@example.com", PASSWORD_A).status_code == 201
+    assert login(client, "pw-only@example.com", PASSWORD_A).status_code == 200
+    me_pw = client.get("/api/v1/auth/me")
+    assert me_pw.status_code == 200
+    assert me_pw.json()["has_password"] is True
+
+    # Password + Google-linked user
+    linked = _make_user(
+        db_session,
+        email="pw-google@example.com",
+        password_hash=hash_password(PASSWORD_A),
+        google_sub="sub-linked-api",
+    )
+    client_linked = new_client()
+    assert login(client_linked, linked.email, PASSWORD_A).status_code == 200
+    me_linked = client_linked.get("/api/v1/auth/me")
+    assert me_linked.status_code == 200
+    assert me_linked.json()["has_password"] is True
+
+    # Google-only user (password_hash="!google")
+    google_only = _make_user(
+        db_session,
+        email="g-only-api@example.com",
+        password_hash="!google",
+        google_sub="sub-only-api",
+    )
+    raw_session_token = new_session_token()
+    _make_session(db_session, user_id=google_only.id, seed=raw_session_token)
+    client_google = new_client()
+    client_google.cookies.set(SESSION_COOKIE_NAME, raw_session_token)
+
+    me_google = client_google.get("/api/v1/auth/me")
+    assert me_google.status_code == 200
+    assert me_google.json()["has_password"] is False
+    csrf = me_google.json()["csrf_token"]
+
+    change_resp = client_google.post(
+        "/api/v1/auth/change-password",
+        json={"current_password": PASSWORD_A, "new_password": "mat-khau-moi-999"},
+        headers=csrf_headers(csrf),
+    )
+    assert change_resp.status_code == 400
+    assert change_resp.json()["error"]["code"] == "password_not_set"
+
+
+@pytest.mark.postgres
+def test_api_change_password_keeps_current_session_revokes_others_and_invalidates_reset_tokens(
+    new_client,
+    db_session: Session,
+    monkeypatch,
+) -> None:
+    from app.services import password_reset
+    from tests.helpers import csrf_headers, login, register
+
+    sent: list[dict[str, object]] = []
+    monkeypatch.setattr(password_reset, "send_mail", lambda **kw: (sent.append(kw), 1)[1])
+
+    client_a = new_client(
+        IPRM_SMTP_URL="smtp://mailpit:1025",
+        IPRM_PUBLIC_BASE_URL="http://127.0.0.1:5173",
+    )
+    client_b = new_client(
+        IPRM_SMTP_URL="smtp://mailpit:1025",
+        IPRM_PUBLIC_BASE_URL="http://127.0.0.1:5173",
+    )
+
+    email = "changeflow@example.com"
+    assert register(client_a, email, PASSWORD_A).status_code == 201
+    login_a = login(client_a, email, PASSWORD_A)
+    assert login_a.status_code == 200
+    csrf_a = login_a.json()["csrf_token"]
+    assert login(client_b, email, PASSWORD_A).status_code == 200
+
+    # Request a forgot-password token that stays unused
+    forgot = client_a.post("/api/v1/auth/forgot-password", json={"email": email})
+    assert forgot.status_code == 200
+    assert len(sent) == 1
+    unused_reset_token = _extract_token_from_body(str(sent[0]["body"]))
+
+    # Missing CSRF -> 403 csrf_failed
+    no_csrf = client_a.post(
+        "/api/v1/auth/change-password",
+        json={"current_password": PASSWORD_A, "new_password": "mat-khau-moi-999"},
+    )
+    assert no_csrf.status_code == 403
+    assert no_csrf.json()["error"]["code"] == "csrf_failed"
+
+    # Wrong current_password -> 400 invalid_current_password, both sessions remain valid
+    wrong_cur = client_a.post(
+        "/api/v1/auth/change-password",
+        json={"current_password": "wrong-current-password", "new_password": "mat-khau-moi-999"},
+        headers=csrf_headers(csrf_a),
+    )
+    assert wrong_cur.status_code == 400
+    assert wrong_cur.json()["error"]["code"] == "invalid_current_password"
+    assert client_a.get("/api/v1/auth/me").status_code == 200
+    assert client_b.get("/api/v1/auth/me").status_code == 200
+
+    # new_password == current_password -> 422 same_as_current
+    same_cur = client_a.post(
+        "/api/v1/auth/change-password",
+        json={"current_password": PASSWORD_A, "new_password": PASSWORD_A},
+        headers=csrf_headers(csrf_a),
+    )
+    assert same_cur.status_code == 422
+    assert same_cur.json()["error"]["code"] == "validation_error"
+    assert any(
+        d["field"] == "new_password" and d["code"] == "same_as_current"
+        for d in same_cur.json()["error"]["details"]
+    )
+
+    # new_password == email -> 422 same_as_email
+    same_email = client_a.post(
+        "/api/v1/auth/change-password",
+        json={"current_password": PASSWORD_A, "new_password": email},
+        headers=csrf_headers(csrf_a),
+    )
+    assert same_email.status_code == 422
+    assert same_email.json()["error"]["code"] == "validation_error"
+    assert any(
+        d["field"] == "new_password" and d["code"] == "same_as_email"
+        for d in same_email.json()["error"]["details"]
+    )
+
+    # Valid change -> 200, keeps session A, revokes session B, invalidates reset token, audits
+    ok = client_a.post(
+        "/api/v1/auth/change-password",
+        json={"current_password": PASSWORD_A, "new_password": "mat-khau-moi-999"},
+        headers=csrf_headers(csrf_a),
+    )
+    assert ok.status_code == 200
+    assert ok.json() == {"changed": True, "revoked_other_sessions": 1}
+
+    assert client_a.get("/api/v1/auth/me").status_code == 200
+    assert client_b.get("/api/v1/auth/me").status_code == 401
+
+    stale_reset = client_a.post(
+        "/api/v1/auth/reset-password",
+        json={"token": unused_reset_token, "new_password": "mat-khau-moi-777"},
+    )
+    assert stale_reset.status_code == 400
+    assert stale_reset.json()["error"]["code"] == "invalid_or_expired_token"
+
+    user = db_session.scalar(select(User).where(User.email == email))
+    assert user is not None
+    audit_row = db_session.scalar(
+        select(AuditLog).where(
+            AuditLog.actor_user_id == user.id,
+            AuditLog.action == "auth.password_changed",
+        )
+    )
+    assert audit_row is not None
+    assert audit_row.details == {"revoked_other_sessions": 1}
+
+
+@pytest.mark.postgres
+def test_api_admin_can_change_password_but_cannot_reset_via_email(
+    new_client,
+    db_session: Session,
+    monkeypatch,
+) -> None:
+    from app.services import password_reset
+    from tests.helpers import csrf_headers, login
+
+    sent: list[dict[str, object]] = []
+    monkeypatch.setattr(password_reset, "send_mail", lambda **kw: (sent.append(kw), 1)[1])
+
+    admin = _make_user(db_session, email="admin-api@example.com", role="admin")
+    client = new_client(
+        IPRM_SMTP_URL="smtp://mailpit:1025",
+        IPRM_PUBLIC_BASE_URL="http://127.0.0.1:5173",
+    )
+
+    forgot = client.post("/api/v1/auth/forgot-password", json={"email": admin.email})
+    assert forgot.status_code == 200
+    assert forgot.json()["message"] == password_reset.FORGOT_PASSWORD_MESSAGE
+    assert sent == []
+
+    login_resp = login(client, admin.email, PASSWORD_A)
+    assert login_resp.status_code == 200
+    csrf = login_resp.json()["csrf_token"]
+
+    changed = client.post(
+        "/api/v1/auth/change-password",
+        json={"current_password": PASSWORD_A, "new_password": "admin-mat-khau-moi-999"},
+        headers=csrf_headers(csrf),
+    )
+    assert changed.status_code == 200
+    assert changed.json() == {"changed": True, "revoked_other_sessions": 0}

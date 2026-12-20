@@ -26,17 +26,23 @@ from app.db.session import get_db
 from app.schemas.auth import (
     AuthMeOut,
     AuthSessionOut,
+    ChangePasswordRequest,
+    ChangePasswordResponse,
+    ForgotPasswordRequest,
+    ForgotPasswordResponse,
     LoginRequest,
     RegisterRequest,
     RegisterResponse,
     ResendVerificationRequest,
     ResendVerificationResponse,
+    ResetPasswordRequest,
+    ResetPasswordResponse,
     UserOut,
     VerifyEmailRequest,
     VerifyEmailResponse,
 )
 from app.services import auth as auth_service
-from app.services import email_verification
+from app.services import email_verification, password_reset
 from app.services.auth import public_user_fields
 
 RESEND_VERIFICATION_MESSAGE = "Nếu email tồn tại và chưa được xác thực, chúng tôi đã gửi lại liên kết xác thực."
@@ -112,6 +118,72 @@ def resend_verification(
     return ResendVerificationResponse(message=RESEND_VERIFICATION_MESSAGE)
 
 
+@router.post("/forgot-password", response_model=ForgotPasswordResponse)
+def forgot_password(
+    body: ForgotPasswordRequest,
+    request: Request,
+    db: DbSession,
+    settings: AppSettings,
+    now: Now,
+    _origin: Origin,
+) -> ForgotPasswordResponse:
+    password_reset.request_reset(
+        db,
+        email=body.email,
+        settings=settings,
+        now=now,
+        ip_address=client_ip(request),
+        request_id=request_id_of(request),
+    )
+    return ForgotPasswordResponse(message=password_reset.FORGOT_PASSWORD_MESSAGE)
+
+
+@router.post("/reset-password", response_model=ResetPasswordResponse)
+def reset_password(
+    body: ResetPasswordRequest,
+    request: Request,
+    response: Response,
+    db: DbSession,
+    settings: AppSettings,
+    now: Now,
+    _origin: Origin,
+) -> ResetPasswordResponse:
+    with login_slot(settings):
+        password_reset.reset_password(
+            db,
+            raw_token=body.token,
+            new_password=body.new_password,
+            now=now,
+            ip_address=client_ip(request),
+            request_id=request_id_of(request),
+        )
+    clear_session_cookie(response, settings=settings)
+    return ResetPasswordResponse(reset=True)
+
+
+@router.post("/change-password", response_model=ChangePasswordResponse)
+def change_password(
+    body: ChangePasswordRequest,
+    request: Request,
+    db: DbSession,
+    settings: AppSettings,
+    now: Now,
+    auth: CsrfAuth,
+) -> ChangePasswordResponse:
+    with login_slot(settings):
+        revoked_other_sessions = auth_service.change_password(
+            db,
+            user_id=auth.user.id,
+            current_session_id=auth.session.id,
+            current_password=body.current_password,
+            new_password=body.new_password,
+            now=now,
+            ip_address=client_ip(request),
+            request_id=request_id_of(request),
+        )
+    return ChangePasswordResponse(changed=True, revoked_other_sessions=revoked_other_sessions)
+
+
 @router.post("/login", response_model=AuthSessionOut)
 def login_user(
     body: LoginRequest,
@@ -166,6 +238,7 @@ def get_current_user(auth: CurrentAuth) -> AuthMeOut:
         session_created_at=auth.session.created_at,
         google_linked=auth.user.google_sub is not None,
         email_verified=auth.user.email_verified_at is not None,
+        has_password=auth_service.has_usable_password(auth.user),
     )
 
 

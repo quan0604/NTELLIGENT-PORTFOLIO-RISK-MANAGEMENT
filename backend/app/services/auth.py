@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -487,6 +487,88 @@ def logout(db: Session, *, user: User, row: UserSession, now: datetime, request_
         request_id=request_id,
     )
     db.commit()
+
+
+def change_password(
+    db: Session,
+    *,
+    user_id: uuid.UUID,
+    current_session_id: uuid.UUID,
+    current_password: str,
+    new_password: str,
+    now: datetime,
+    ip_address: str | None,
+    request_id: str | None,
+) -> int:
+    from app.services import password_reset
+
+    user = db.get(User, user_id)
+    if user is None or not user.is_active:
+        db.rollback()
+        raise ApiError(401, "session_expired", SESSION_EXPIRED_MESSAGE)
+    if not has_usable_password(user):
+        db.rollback()
+        raise ApiError(400, "password_not_set", "Tài khoản này chưa đặt mật khẩu cục bộ.")
+
+    old_hash = user.password_hash
+    user_email = user.email
+    db.rollback()
+
+    if not verify_password(old_hash, current_password):
+        raise ApiError(400, "invalid_current_password", "Mật khẩu hiện tại không đúng.")
+
+    details = [
+        {**detail, "field": "new_password"}
+        for detail in password_policy_details(new_password, user_email)
+    ]
+    if new_password == current_password:
+        details.append(
+            field_detail("new_password", "same_as_current", "Mật khẩu mới phải khác mật khẩu hiện tại.")
+        )
+    if details:
+        raise ApiError(422, "validation_error", "Dữ liệu không hợp lệ.", details=details)
+
+    new_hash = hash_password(new_password)
+
+    user = db.scalar(
+        select(User).where(User.id == user_id).with_for_update().execution_options(populate_existing=True)
+    )
+    if user is None or not user.is_active:
+        db.rollback()
+        raise ApiError(401, "session_expired", SESSION_EXPIRED_MESSAGE)
+    if not has_usable_password(user):
+        db.rollback()
+        raise ApiError(400, "password_not_set", "Tài khoản này chưa đặt mật khẩu cục bộ.")
+    if user.password_hash != old_hash:
+        db.rollback()
+        raise ApiError(400, "invalid_current_password", "Mật khẩu hiện tại không đúng.")
+
+    user.password_hash = new_hash
+    user.updated_at = now
+    password_reset.invalidate_open_tokens(db, user_id=user.id, now=now)
+    result = db.execute(
+        update(UserSession)
+        .where(
+            UserSession.user_id == user.id,
+            UserSession.id != current_session_id,
+            UserSession.revoked_at.is_(None),
+        )
+        .values(revoked_at=now)
+    )
+    revoked_other_sessions = int(result.rowcount or 0)
+    audit.record(
+        db,
+        action="auth.password_changed",
+        now=now,
+        actor_user_id=user.id,
+        entity_type="user",
+        entity_id=str(user.id),
+        ip_address=ip_address,
+        request_id=request_id,
+        details={"revoked_other_sessions": revoked_other_sessions},
+    )
+    db.commit()
+    return revoked_other_sessions
 
 
 def public_user_fields(user: User) -> dict[str, Any]:
