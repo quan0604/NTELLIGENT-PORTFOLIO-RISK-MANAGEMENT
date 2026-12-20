@@ -23,9 +23,23 @@ from app.core.config import Settings, get_settings
 from app.core.request_id import request_id_of
 from app.core.security import csrf_token_for
 from app.db.session import get_db
-from app.schemas.auth import AuthMeOut, AuthSessionOut, LoginRequest, RegisterRequest, RegisterResponse, UserOut
+from app.schemas.auth import (
+    AuthMeOut,
+    AuthSessionOut,
+    LoginRequest,
+    RegisterRequest,
+    RegisterResponse,
+    ResendVerificationRequest,
+    ResendVerificationResponse,
+    UserOut,
+    VerifyEmailRequest,
+    VerifyEmailResponse,
+)
 from app.services import auth as auth_service
+from app.services import email_verification
 from app.services.auth import public_user_fields
+
+RESEND_VERIFICATION_MESSAGE = "Nếu email tồn tại và chưa được xác thực, chúng tôi đã gửi lại liên kết xác thực."
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -40,6 +54,7 @@ def register_user(
     body: RegisterRequest,
     request: Request,
     db: DbSession,
+    settings: AppSettings,
     now: Now,
     _origin: Origin,
 ) -> RegisterResponse:
@@ -51,8 +66,50 @@ def register_user(
         now=now,
         ip_address=client_ip(request),
         request_id=request_id_of(request),
+        settings=settings,
     )
-    return RegisterResponse(user=UserOut(**public_user_fields(user)))
+    return RegisterResponse(
+        user=UserOut(**public_user_fields(user)),
+        verification_required=settings.email_verification_required,
+    )
+
+
+@router.post("/verify-email", response_model=VerifyEmailResponse)
+def verify_email(
+    body: VerifyEmailRequest,
+    request: Request,
+    db: DbSession,
+    now: Now,
+    _origin: Origin,
+) -> VerifyEmailResponse:
+    email_verification.verify_token(
+        db,
+        raw_token=body.token,
+        now=now,
+        ip_address=client_ip(request),
+        request_id=request_id_of(request),
+    )
+    return VerifyEmailResponse(verified=True)
+
+
+@router.post("/resend-verification", response_model=ResendVerificationResponse)
+def resend_verification(
+    body: ResendVerificationRequest,
+    request: Request,
+    db: DbSession,
+    settings: AppSettings,
+    now: Now,
+    _origin: Origin,
+) -> ResendVerificationResponse:
+    email_verification.resend_for_email(
+        db,
+        email=body.email,
+        settings=settings,
+        now=now,
+        ip_address=client_ip(request),
+        request_id=request_id_of(request),
+    )
+    return ResendVerificationResponse(message=RESEND_VERIFICATION_MESSAGE)
 
 
 @router.post("/login", response_model=AuthSessionOut)
@@ -108,6 +165,7 @@ def get_current_user(auth: CurrentAuth) -> AuthMeOut:
         session_expires_at=auth.session.expires_at,
         session_created_at=auth.session.created_at,
         google_linked=auth.user.google_sub is not None,
+        email_verified=auth.user.email_verified_at is not None,
     )
 
 

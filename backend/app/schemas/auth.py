@@ -81,6 +81,7 @@ class UserOut(BaseModel):
 
 class RegisterResponse(BaseModel):
     user: UserOut
+    verification_required: bool = False
 
 
 class AuthSessionOut(BaseModel):
@@ -92,3 +93,40 @@ class AuthSessionOut(BaseModel):
 class AuthMeOut(AuthSessionOut):
     session_created_at: Rfc3339
     google_linked: bool
+    email_verified: bool = False
+
+
+class VerifyEmailRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    token: str = Field(min_length=1, max_length=256)
+
+    @field_validator("token", mode="before")
+    @classmethod
+    def _clean_token(cls, value: Any) -> Any:
+        cleaned = check_text_characters(value)
+        return cleaned.strip() if isinstance(cleaned, str) else cleaned
+
+
+class VerifyEmailResponse(BaseModel):
+    verified: bool
+
+
+class ResendVerificationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def _no_invalid_characters(cls, value: Any) -> Any:
+        return check_text_characters(value)
+
+    @field_validator("email", mode="after")
+    @classmethod
+    def _email(cls, value: str) -> str:
+        return _normalize_email(value)
+
+
+class ResendVerificationResponse(BaseModel):
+    message: str

@@ -141,3 +141,38 @@ def test_issue_and_send_uses_max_attempts_one_and_maps_mail_error() -> None:
         issue_and_send(db, user=user, settings=settings, now=now, send=failing_send)
     assert exc_info.value.status_code == 503
     assert exc_info.value.code == "email_delivery_failed"
+
+
+def test_register_response_and_auth_me_verification_fields() -> None:
+    from datetime import UTC, datetime
+
+    from app.schemas.auth import (
+        AuthMeOut,
+        RegisterResponse,
+        ResendVerificationRequest,
+        ResendVerificationResponse,
+        UserOut,
+        VerifyEmailRequest,
+        VerifyEmailResponse,
+    )
+
+    user = UserOut(id="u1", email="a@example.com", display_name="A", role="user")
+    reg_default = RegisterResponse(user=user)
+    assert reg_default.verification_required is False
+    reg_req = RegisterResponse(user=user, verification_required=True)
+    assert reg_req.verification_required is True
+
+    me = AuthMeOut(
+        user=user,
+        csrf_token="c",
+        session_expires_at=datetime(2026, 12, 21, 9, 0, 0, tzinfo=UTC),
+        session_created_at=datetime(2026, 12, 20, 9, 0, 0, tzinfo=UTC),
+        google_linked=False,
+        email_verified=True,
+    )
+    assert me.email_verified is True
+
+    assert VerifyEmailRequest(token="  abc123  ").token == "abc123"
+    assert VerifyEmailResponse(verified=True).verified is True
+    assert ResendVerificationRequest(email="  USER@Example.COM ").email == "user@example.com"
+    assert ResendVerificationResponse(message="ok").message == "ok"
