@@ -6,6 +6,7 @@ function mockAuthRoutes(
     signedIn?: boolean;
     googleProvider?: boolean | "error";
     googleLinked?: boolean;
+    hasPassword?: boolean;
     role?: "user" | "admin";
   } = {},
 ) {
@@ -42,6 +43,7 @@ function mockAuthRoutes(
               session_expires_at: "2030-01-01T00:00:00Z",
               session_created_at: "2026-12-12T08:02:00Z",
               google_linked: options.googleLinked ?? false,
+              has_password: options.hasPassword ?? true,
             },
           });
         }
@@ -69,6 +71,35 @@ function mockAuthRoutes(
       if (pathname === "/api/v1/auth/logout") {
         signedIn = false;
         await route.fulfill({ status: 204, body: "" });
+        return;
+      }
+      if (pathname === "/api/v1/auth/forgot-password") {
+        await route.fulfill({
+          json: {
+            message:
+              "Nếu email tồn tại trong hệ thống, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu. Vui lòng kiểm tra hộp thư (kể cả thư rác).",
+          },
+        });
+        return;
+      }
+      if (pathname === "/api/v1/auth/change-password") {
+        const body = request.postDataJSON() as { current_password?: string; new_password?: string };
+        if (body.current_password === "wrong-current") {
+          await route.fulfill({
+            status: 400,
+            json: {
+              error: {
+                code: "invalid_current_password",
+                message: "Mật khẩu hiện tại không đúng.",
+                request_id: "req-bad-cur",
+              },
+            },
+          });
+        } else {
+          await route.fulfill({
+            json: { changed: true, revoked_other_sessions: 1 },
+          });
+        }
         return;
       }
       if (pathname === "/api/v1/profile") {
@@ -125,9 +156,18 @@ test("login form validation, API error, mode switch, forgot password, and Google
   await expect(page.locator("#loginErr")).toContainText("Nhập email và mật khẩu để đăng nhập.");
   await expect(page.locator("#pw")).toBeFocused();
 
-  // Forgot password message per K2
+  // Forgot password flow
   await page.getByRole("link", { name: "Quên mật khẩu" }).click();
-  await expect(page.locator("#loginErr")).toContainText("Liên hệ quản trị viên để đặt lại mật khẩu.");
+  await expect(page.getByRole("heading", { name: "Quên mật khẩu" })).toBeVisible();
+  await page.locator("#em").fill("lananh@vidu.vn");
+  await page.getByRole("button", { name: "Gửi liên kết đặt lại" }).click();
+  await expect(
+    page.getByText(
+      "Nếu email tồn tại trong hệ thống, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu. Vui lòng kiểm tra hộp thư (kể cả thư rác).",
+    ),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Quay lại đăng nhập" }).click();
+  await expect(page.getByRole("heading", { name: "Đăng nhập" })).toBeVisible();
 
   // Wrong password shows API error
   await page.locator("#pw").fill("wrong-pass");
@@ -287,4 +327,39 @@ test("stale profile response from previous account does not leak into new accoun
   await expect(page.getByText("Tài khoản B")).toBeVisible();
   await expect(page.getByLabel("Gửi email khi cảnh báo giá kích hoạt")).toBeChecked();
   await expect(page.getByLabel(/Bật trợ lý AI/)).toBeChecked();
+});
+
+test("change password card validates, handles wrong password, clears on success, and hides for Google-only accounts", async ({ page }) => {
+  const api = mockAuthRoutes(page, { signedIn: true, hasPassword: true });
+  await api.install();
+  await page.goto("/#/ho-so");
+
+  await expect(page.getByRole("heading", { name: "Mật khẩu" })).toBeVisible();
+
+  await page.locator("#curPw").fill("wrong-current");
+  await page.locator("#newPw").fill("mat-khau-moi-123");
+  await page.locator("#confirmPw").fill("mat-khau-moi-123");
+  await page.getByRole("button", { name: "Đổi mật khẩu" }).click();
+  await expect(page.getByRole("alert")).toContainText("Mật khẩu hiện tại không đúng.");
+
+  await page.locator("#curPw").fill("mat-khau-cu-123");
+  await page.locator("#newPw").fill("mat-khau-moi-123");
+  await page.locator("#confirmPw").fill("mat-khau-moi-123");
+  await page.getByRole("button", { name: "Đổi mật khẩu" }).click();
+
+  await expect(page.locator("#curPw")).toHaveValue("");
+  await expect(page.locator("#newPw")).toHaveValue("");
+  await expect(page.locator("#confirmPw")).toHaveValue("");
+  await expect(page.getByText("Đã đổi mật khẩu")).toBeVisible();
+
+  const googleOnlyPage = await page.context().newPage();
+  const googleApi = mockAuthRoutes(googleOnlyPage, { signedIn: true, googleLinked: true, hasPassword: false });
+  await googleApi.install();
+  await googleOnlyPage.goto("/#/ho-so");
+
+  await expect(
+    googleOnlyPage.getByText("Tài khoản này đang đăng nhập bằng Google nên không sử dụng mật khẩu riêng."),
+  ).toBeVisible();
+  await expect(googleOnlyPage.locator("#curPw")).toHaveCount(0);
+  await googleOnlyPage.close();
 });

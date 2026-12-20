@@ -230,4 +230,62 @@ describe("v3 login and profile", () => {
     );
     expect(errHtml).toContain("Email Google phải trùng với email tài khoản IPRM hiện tại.");
   });
+
+  it("validates change password form and renders password card based on has_password", async () => {
+    const { ProfilePage, validateChangePasswordForm } = await vi.importActual<typeof import("./ProfilePage")>("./ProfilePage");
+    expect(validateChangePasswordForm("", "mat-khau-moi-10", "mat-khau-moi-10")).toBe("Nhập mật khẩu hiện tại.");
+    expect(validateChangePasswordForm("mat-khau-cu-10", "short", "short")).toBe("Mật khẩu mới cần tối thiểu 10 ký tự.");
+    expect(validateChangePasswordForm("mat-khau-cu-10", "mat-khau-cu-10", "mat-khau-cu-10")).toBe(
+      "Mật khẩu mới phải khác mật khẩu hiện tại.",
+    );
+    expect(validateChangePasswordForm("mat-khau-cu-10", "mat-khau-moi-10", "khac-nhau-10")).toBe(
+      "Mật khẩu nhập lại chưa khớp.",
+    );
+    expect(validateChangePasswordForm("mat-khau-cu-10", "mat-khau-moi-10", "mat-khau-moi-10")).toBeNull();
+
+    const baseProps = {
+      userId: "u1",
+      csrfToken: "csrf-1",
+      role: "user" as const,
+      theme: "dark" as const,
+      density: "compact" as const,
+      onThemeChange: vi.fn(),
+      onDensityChange: vi.fn(),
+      onSignOut: vi.fn(),
+      onNavigate: vi.fn(),
+      onToast: vi.fn(),
+      initialAccount: {
+        user: { id: "u1", email: "lan@vidu.vn", display_name: "Lan Anh", role: "user" as const },
+        csrf_token: "csrf-1",
+        session_expires_at: "2026-12-20T00:00:00Z",
+        session_created_at: "2026-12-19T00:00:00Z",
+        google_linked: false,
+        has_password: true,
+      },
+      initialProfile: {
+        notify_email: true,
+        notify_in_app: true,
+        assistant_enabled: true,
+        assistant_enabled_at: null,
+      },
+    };
+
+    const withPasswordHtml = renderToStaticMarkup(<ProfilePage {...baseProps} />);
+    expect(withPasswordHtml).toContain("Mật khẩu");
+    expect(withPasswordHtml).toContain("Mật khẩu hiện tại");
+    expect(withPasswordHtml).toContain("Mật khẩu mới");
+    expect(withPasswordHtml).toContain("Nhập lại mật khẩu mới");
+    expect(withPasswordHtml).toContain("Đổi mật khẩu");
+
+    const googleOnlyHtml = renderToStaticMarkup(
+      <ProfilePage
+        {...baseProps}
+        initialAccount={{ ...baseProps.initialAccount, google_linked: true, has_password: false }}
+      />,
+    );
+    expect(googleOnlyHtml).toContain(
+      "Tài khoản này đang đăng nhập bằng Google nên không sử dụng mật khẩu riêng.",
+    );
+    expect(googleOnlyHtml).not.toContain("Mật khẩu hiện tại");
+  });
 });
