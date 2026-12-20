@@ -434,7 +434,7 @@ def test_sources_never_mix_and_simulated_mode_selects_simulated(stream_factory: 
 # --- Vòng đời: phiên, thời lượng, ping, kết nối DB, last_seen_at -----------------------------------
 
 
-@pytest.mark.parametrize("mutation", ["revoked", "expired", "user_inactive"])
+@pytest.mark.parametrize("mutation", ["revoked", "expired", "idle_expired", "user_inactive"])
 def test_stream_closes_when_session_is_revoked_expired_or_user_locked(
     logged_in: tuple[str, sessionmaker[Session]],
     stage: Stage,
@@ -442,6 +442,7 @@ def test_stream_closes_when_session_is_revoked_expired_or_user_locked(
     mutation: str,
 ) -> None:
     token, factory = logged_in
+    settings = settings_factory()
 
     def apply() -> None:
         with factory() as db:
@@ -449,12 +450,18 @@ def test_stream_closes_when_session_is_revoked_expired_or_user_locked(
                 db.execute(update(UserSession).values(revoked_at=stage.clock.now))
             elif mutation == "expired":
                 db.execute(update(UserSession).values(expires_at=stage.clock.now))
+            elif mutation == "idle_expired":
+                db.execute(
+                    update(UserSession).values(
+                        last_seen_at=stage.clock.now - timedelta(minutes=settings.session_idle_minutes)
+                    )
+                )
             else:
                 db.execute(update(User).values(is_active=False))
             db.commit()
 
     stage.actions[1] = apply
-    _drive(stage, factory, settings_factory(), token, timing=StreamTiming(1.0, 15.0, 600.0))
+    _drive(stage, factory, settings, token, timing=StreamTiming(1.0, 15.0, 600.0))
     assert stage.sleeps == 1  # lượt poll sau khi đổi trạng thái thì luồng kết thúc, không ngủ tiếp
 
 

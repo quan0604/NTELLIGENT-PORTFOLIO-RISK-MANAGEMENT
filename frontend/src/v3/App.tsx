@@ -259,13 +259,15 @@ function V3Workspace() {
     return () => { reopenListenersRef.current.delete(listener); };
   }, []);
   const streamTarget =
-    route.id === "bieu-do" && effectiveInstrument
-      ? { id: String(effectiveInstrument.id), interval: activeInterval }
-      : route.id === "phan-tich" && effectiveInstrument
-        ? { id: String(effectiveInstrument.id), interval: "1m" as const }
-        : (route.id === "tong-quan" || route.id === "canh-bao") && instruments.length > 0
-          ? { id: String(instruments[0].id), interval: "1m" as const }
-          : null;
+    session.status === "signed-in"
+      ? (route.id === "bieu-do" && effectiveInstrument
+        ? { id: String(effectiveInstrument.id), interval: activeInterval }
+        : route.id === "phan-tich" && effectiveInstrument
+          ? { id: String(effectiveInstrument.id), interval: "1m" as const }
+          : (route.id === "tong-quan" || route.id === "canh-bao") && instruments.length > 0
+            ? { id: String(instruments[0].id), interval: "1m" as const }
+            : null)
+      : null;
   const connection = useLiveStream(
     streamTarget,
     watchIds,
