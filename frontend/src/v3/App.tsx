@@ -5,6 +5,7 @@ import type { AuthSession, Portfolio } from "../api/types";
 import { listInstruments, setFlag, type InstrumentRow, type WsInterval } from "../api/workspace";
 import { LoginPage } from "./pages/LoginPage";
 import { VerifyEmailPage } from "./pages/VerifyEmailPage";
+import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { PortfolioPage } from "./pages/PortfolioPage";
 import { ProfilePage, type DensityMode, type ThemeMode } from "./pages/ProfilePage";
@@ -37,6 +38,7 @@ const ROUTE_ICONS: Partial<Record<RouteId, IconName>> = {
 function V3Workspace() {
   const session = useSession();
   const [route, setRoute] = useState(() => parseRoute(window.location.hash));
+  const [loginStartMode, setLoginStartMode] = useState<"login" | "forgot">("login");
   const [googleLoginError, setGoogleLoginError] = useState<string | null>(null);
   const [googleLinkError, setGoogleLinkError] = useState<string | null>(null);
   const [googleLinkedNotice, setGoogleLinkedNotice] = useState(false);
@@ -108,6 +110,9 @@ function V3Workspace() {
   }, [session.status, session.role, route.id]);
 
   useEffect(() => {
+    if (route.id !== "dang-nhap" && route.id !== "dat-lai-mat-khau") {
+      setLoginStartMode("login");
+    }
     if (route.id !== "ho-so") {
       setGoogleLinkError(null);
       setGoogleLinkedNotice(false);
@@ -351,12 +356,31 @@ function V3Workspace() {
       />
     );
   }
+  if (route.id === "dat-lai-mat-khau") {
+    return (
+      <ResetPasswordPage
+        token={route.params.get("token")}
+        onGoToLogin={() => {
+          setLoginStartMode("login");
+          navigate("dang-nhap");
+        }}
+        onRequestNewLink={() => {
+          setLoginStartMode("forgot");
+          navigate("dang-nhap");
+        }}
+        onPasswordReset={() => session.retry()}
+      />
+    );
+  }
   if (session.status === "checking") return <main className="app" style={{ gridTemplateColumns: "1fr" }}><div className="main"><div className="page scroll"><Loading /></div></div></main>;
   if (session.status === "error") return <main className="app" style={{ gridTemplateColumns: "1fr" }}><div className="main"><div className="page scroll"><ErrorBlock title="Không kiểm tra được phiên đăng nhập" onRetry={session.retry} /></div></div></main>;
   if (session.status === "signed-out" || route.id === "dang-nhap") {
     return (
       <LoginPage
+        key={loginStartMode}
+        initialMode={loginStartMode}
         onSignedIn={(auth: AuthSession) => {
+          setLoginStartMode("login");
           setGoogleLoginError(null);
           setDisplayName(auth.user.display_name);
           session.signIn(auth);
