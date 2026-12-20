@@ -102,3 +102,15 @@ def test_reset_password_rejects_blank_token_without_querying_db(raw_token: str) 
     assert exc.value.status_code == 400
     assert exc.value.code == "invalid_or_expired_token"
     db.scalar.assert_not_called()
+
+
+def test_change_password_request_enforces_current_password_bounds() -> None:
+    from app.schemas.auth import ChangePasswordRequest
+
+    ok = ChangePasswordRequest(current_password="x", new_password="mat-khau-moi-1234")
+    assert ok.current_password == "x"
+
+    with pytest.raises(ValidationError):
+        ChangePasswordRequest(current_password="", new_password="mat-khau-moi-1234")
+    with pytest.raises(ValidationError):
+        ChangePasswordRequest(current_password="a" * 129, new_password="mat-khau-moi-1234")

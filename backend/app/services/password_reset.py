@@ -256,11 +256,13 @@ def reset_password(
         select(PasswordResetToken).where(PasswordResetToken.token_hash == hash_token(cleaned))
     )
     if not _is_valid_reset_token(token_row, now):
+        db.rollback()
         raise ApiError(400, "invalid_or_expired_token", INVALID_RESET_TOKEN_MESSAGE)
     assert token_row is not None
 
     user = db.scalar(select(User).where(User.id == token_row.user_id))
     if not _is_valid_reset_user(user):
+        db.rollback()
         raise ApiError(400, "invalid_or_expired_token", INVALID_RESET_TOKEN_MESSAGE)
     assert user is not None
 
