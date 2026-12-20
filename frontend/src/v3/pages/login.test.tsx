@@ -128,4 +128,36 @@ describe("v3 login and profile", () => {
     expect(html).toContain("Email chưa được xác thực.");
     expect(html).toContain("Gửi lại email xác thực");
   });
+
+  it("shows Google button on register tab, removes v2 copy, and maps google login/link error messages", async () => {
+    const { LoginPage } = await vi.importActual<typeof import("./LoginPage")>("./LoginPage");
+    const { googleLoginErrorMessage, googleLinkErrorMessage, GOOGLE_LINKED_SUCCESS_MESSAGE } =
+      await vi.importActual<typeof import("./google-messages")>("./google-messages");
+
+    const loginHtml = renderToStaticMarkup(<LoginPage onSignedIn={vi.fn()} initialGoogleEnabled />);
+    expect(loginHtml).toContain("Tiếp tục với Google");
+    expect(loginHtml).not.toContain("từ v2");
+
+    const registerHtml = renderToStaticMarkup(
+      <LoginPage onSignedIn={vi.fn()} initialGoogleEnabled initialMode="register" />,
+    );
+    expect(registerHtml).toContain("Tiếp tục với Google");
+
+    const cancelledHtml = renderToStaticMarkup(
+      <LoginPage onSignedIn={vi.fn()} googleError="cancelled" />,
+    );
+    expect(cancelledHtml).toContain("Bạn đã hủy đăng nhập bằng Google.");
+
+    const conflictHtml = renderToStaticMarkup(
+      <LoginPage onSignedIn={vi.fn()} googleError="email_registered_with_password" />,
+    );
+    expect(conflictHtml).toContain("Email này đã được đăng ký bằng mật khẩu.");
+
+    expect(googleLoginErrorMessage("failed")).toBe("Không thể đăng nhập bằng Google. Vui lòng thử lại.");
+    expect(googleLoginErrorMessage(null)).toBeNull();
+    expect(googleLinkErrorMessage("email_mismatch")).toBe("Email Google phải trùng với email tài khoản IPRM hiện tại.");
+    expect(googleLinkErrorMessage("google_already_used")).toBe("Tài khoản Google này đã được liên kết với tài khoản khác.");
+    expect(googleLinkErrorMessage("failed")).toBe("Không thể liên kết tài khoản Google. Vui lòng thử lại.");
+    expect(GOOGLE_LINKED_SUCCESS_MESSAGE).toBe("Đã liên kết tài khoản Google thành công.");
+  });
 });

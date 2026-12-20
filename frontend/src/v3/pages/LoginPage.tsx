@@ -4,6 +4,7 @@ import { loginUser, registerUser, resendVerification } from "../../api/resources
 import type { AuthSession } from "../../api/types";
 import { GoogleMark, Icon } from "../design/icons";
 import { drawAuthChart } from "./authChart";
+import { googleLoginErrorMessage } from "./google-messages";
 
 type Mode = "login" | "register";
 
@@ -33,9 +34,12 @@ export interface LoginPageProps {
   notice?: string | null;
   onClearNotice?: () => void;
   initialGoogleEnabled?: boolean;
+  initialMode?: Mode;
   initialPendingVerificationEmail?: string | null;
   initialError?: string | null;
   initialShowResendForLogin?: boolean;
+  googleError?: string | null;
+  onClearGoogleError?: () => void;
 }
 
 export function LoginPage({
@@ -43,12 +47,15 @@ export function LoginPage({
   notice = null,
   onClearNotice,
   initialGoogleEnabled = false,
+  initialMode = "login",
   initialPendingVerificationEmail = null,
   initialError = null,
   initialShowResendForLogin = false,
+  googleError = null,
+  onClearGoogleError,
 }: LoginPageProps) {
   const [googleEnabled, setGoogleEnabled] = useState(initialGoogleEnabled);
-  const [mode, setMode] = useState<Mode>("login");
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
@@ -120,6 +127,7 @@ export function LoginPage({
     setPendingVerificationEmail(null);
     setShowResendForLogin(false);
     onClearNotice?.();
+    onClearGoogleError?.();
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -130,6 +138,7 @@ export function LoginPage({
     setInfoMessage(null);
     setShowResendForLogin(false);
     onClearNotice?.();
+    onClearGoogleError?.();
 
     if (mode === "login") {
       const validation = validateLoginForm(email, password);
@@ -201,7 +210,7 @@ export function LoginPage({
     }
   };
 
-  const feedbackText = errorMessage ?? notice;
+  const feedbackText = errorMessage ?? googleLoginErrorMessage(googleError) ?? notice;
 
   return (
     <div className="auth-wrap">
@@ -273,12 +282,12 @@ export function LoginPage({
             <h1 style={{ fontSize: 24, margin: "0 0 4px" }}>{mode === "login" ? "Đăng nhập" : "Đăng ký"}</h1>
             <p className="mut" style={{ margin: 0 }}>
               {mode === "login"
-                ? "Chào mừng trở lại. Dữ liệu của bạn được giữ nguyên từ v2."
+                ? "Chào mừng trở lại. Đăng nhập để theo dõi danh mục và rủi ro của bạn."
                 : "Tạo tài khoản mới để theo dõi danh mục và cảnh báo giá."}
             </p>
           </div>
 
-          {googleEnabled && mode === "login" ? (
+          {googleEnabled ? (
             <>
               <button
                 type="button"
