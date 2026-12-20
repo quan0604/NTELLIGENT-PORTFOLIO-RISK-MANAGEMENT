@@ -39,4 +39,13 @@ describe("v3 hash router", () => {
       expect(router.parseRoute(`#/${id}`).id).toBe(id);
     }
   });
+
+  it("treats dang-nhap and xac-thuc-email as public routes", async () => {
+    const router = await loadRouter();
+    if (!router) return;
+    expect(router.isPublicRoute("dang-nhap")).toBe(true);
+    expect(router.isPublicRoute("xac-thuc-email")).toBe(true);
+    expect(router.isPublicRoute("tong-quan")).toBe(false);
+    expect(router.isPublicRoute("bieu-do")).toBe(false);
+  });
 });

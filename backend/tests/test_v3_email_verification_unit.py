@@ -176,3 +176,106 @@ def test_register_response_and_auth_me_verification_fields() -> None:
     assert VerifyEmailResponse(verified=True).verified is True
     assert ResendVerificationRequest(email="  USER@Example.COM ").email == "user@example.com"
     assert ResendVerificationResponse(message="ok").message == "ok"
+
+
+def test_issue_and_send_uses_monkeypatched_send_mail(monkeypatch) -> None:
+    import uuid
+    from datetime import UTC, datetime
+    from unittest.mock import MagicMock
+
+    from app.db.models import User
+    from app.services import email_verification
+
+    calls: list[str] = []
+    monkeypatch.setattr(email_verification, "send_mail", lambda **kw: (calls.append(kw["recipient"]), 1)[1])
+
+    user = User(
+        id=uuid.uuid4(),
+        email="patch@example.com",
+        password_hash="!test",
+        display_name="Patch",
+        role="user",
+        is_active=True,
+        failed_login_count=0,
+    )
+    settings = Settings(_env_file=None, IPRM_SMTP_URL="smtp://mailpit:1025", IPRM_PUBLIC_BASE_URL="http://127.0.0.1:5173")
+    email_verification.issue_and_send(MagicMock(), user=user, settings=settings, now=datetime(2026, 12, 20, 9, 0, 0, tzinfo=UTC))
+    assert calls == ["patch@example.com"]
+
+
+def test_resend_for_email_hides_smtp_errors_and_rolls_back(monkeypatch) -> None:
+    import uuid
+    from datetime import UTC, datetime
+    from unittest.mock import MagicMock
+
+    from app.db.models import User
+    from app.services import email_verification
+    from app.services.mailer import MailError
+
+    user = User(
+        id=uuid.uuid4(),
+        email="unverified@example.com",
+        password_hash="!test",
+        display_name="Unv",
+        role="user",
+        is_active=True,
+        failed_login_count=0,
+        email_verified_at=None,
+    )
+    db = MagicMock()
+    db.scalar.side_effect = [user, None]
+
+    # Trường hợp 1: thiếu cấu hình SMTP — phải im lặng, không ném 503 làm lộ email.
+    no_smtp = Settings(_env_file=None, IPRM_SMTP_URL="")
+    email_verification.resend_for_email(
+        db,
+        email="unverified@example.com",
+        settings=no_smtp,
+        now=datetime(2026, 12, 20, 9, 0, 0, tzinfo=UTC),
+        ip_address=None,
+        request_id="r1",
+    )
+
+    # Trường hợp 2: lỗi gửi SMTP giữa chừng — phải rollback và im lặng.
+    db.scalar.side_effect = [user, None]
+    monkeypatch.setattr(email_verification, "send_mail", lambda **_kw: (_ for _ in ()).throw(MailError("smtp_unreachable", 1)))
+    with_smtp = Settings(_env_file=None, IPRM_SMTP_URL="smtp://mailpit:1025")
+    email_verification.resend_for_email(
+        db,
+        email="unverified@example.com",
+        settings=with_smtp,
+        now=datetime(2026, 12, 20, 9, 0, 0, tzinfo=UTC),
+        ip_address=None,
+        request_id="r2",
+    )
+    assert db.rollback.call_count == 2
+    assert db.commit.call_count == 0
+
+
+def test_verify_token_rejects_expired_token() -> None:
+    import uuid
+    from datetime import UTC, datetime, timedelta
+    from unittest.mock import MagicMock
+
+    import pytest
+
+    from app.core.errors import ApiError
+    from app.db.models import EmailVerificationToken
+    from app.services.email_verification import verify_token
+
+    now = datetime(2026, 12, 20, 9, 0, 0, tzinfo=UTC)
+    expired_row = EmailVerificationToken(
+        id=uuid.uuid4(),
+        user_id=uuid.uuid4(),
+        token_hash="b" * 64,
+        expires_at=now - timedelta(seconds=1),
+        used_at=None,
+        created_at=now - timedelta(hours=25),
+    )
+    db = MagicMock()
+    db.scalar.return_value = expired_row
+
+    with pytest.raises(ApiError) as exc_info:
+        verify_token(db, raw_token="some-expired-token", now=now, ip_address=None, request_id=None)
+    assert exc_info.value.status_code == 400
+    assert exc_info.value.code == "invalid_or_expired_token"

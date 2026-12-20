@@ -110,8 +110,9 @@ def issue_and_send(
     user: User,
     settings: Settings,
     now: datetime,
-    send: SendFn = send_mail,
+    send: SendFn | None = None,
 ) -> EmailVerificationToken:
+    sender_fn = send if send is not None else send_mail
     _invalidate_open_tokens(db, user_id=user.id, now=now)
     raw_token, token_hash = generate_token()
     row = EmailVerificationToken(
@@ -128,7 +129,7 @@ def issue_and_send(
         settings=settings,
         recipient=user.email,
         url=build_verification_url(settings, raw_token),
-        send=send,
+        send=sender_fn,
     )
     return row
 
@@ -184,10 +185,10 @@ def resend_for_email(
     now: datetime,
     ip_address: str | None,
     request_id: str | None,
-    send: SendFn = send_mail,
+    send: SendFn | None = None,
 ) -> None:
     normalized = email.strip().lower()
-    user = db.scalar(select(User).where(func.lower(User.email) == normalized))
+    user = db.scalar(select(User).where(func.lower(User.email) == normalized).with_for_update())
     if user is None or not user.is_active or user.email_verified_at is not None:
         return
 
@@ -202,8 +203,15 @@ def resend_for_email(
         if now - latest_created_at < cooldown:
             return
 
-    require_smtp_ready(settings)
-    issue_and_send(db, user=user, settings=settings, now=now, send=send)
+    try:
+        require_smtp_ready(settings)
+        issue_and_send(db, user=user, settings=settings, now=now, send=send)
+    except ApiError as exc:
+        # Không trả 503 riêng cho email tồn tại/chưa xác thực để tránh dò tài khoản.
+        db.rollback()
+        logger.warning("Bỏ qua gửi lại email xác thực vì lỗi SMTP (%s).", exc.code)
+        return
+
     audit.record(
         db,
         action="auth.verification_email_resent",

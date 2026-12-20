@@ -11,6 +11,10 @@ export type RouteParams = URLSearchParams | Record<string, string | number | boo
 const validRoutes = new Set<string>(ROUTE_IDS);
 let navigationGeneration = 0;
 
+export function isPublicRoute(id: RouteId): boolean {
+  return id === "dang-nhap" || id === "xac-thuc-email";
+}
+
 export function parseRoute(hash: string): { id: RouteId; params: URLSearchParams } {
   const fragment = hash.startsWith("#") ? hash.slice(1) : hash;
   const question = fragment.indexOf("?");

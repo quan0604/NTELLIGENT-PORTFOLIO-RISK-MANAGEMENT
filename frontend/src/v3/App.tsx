@@ -21,7 +21,7 @@ import { pickBadge, type BarEvent, type QuoteEvent, type StreamStatus, type View
 import { DEFAULT_INTERVAL } from "../v2/workspace/workspace-model";
 import { useLiveStream } from "../v2/workspace/useLiveStream";
 import { Icon, type IconName } from "./design/icons";
-import { navigate, parseRoute, type RouteId } from "./router";
+import { isPublicRoute, navigate, parseRoute, type RouteId } from "./router";
 import { CommandPalette } from "./shell/CommandPalette";
 import { Rail } from "./shell/Rail";
 import { Topbar, routeTitle } from "./shell/Topbar";
@@ -99,7 +99,7 @@ function V3Workspace() {
   }, [density]);
 
   useEffect(() => {
-    if (session.status === "signed-out" && route.id !== "dang-nhap") navigate("dang-nhap");
+    if (session.status === "signed-out" && !isPublicRoute(route.id)) navigate("dang-nhap");
     else if (session.status === "signed-in" && route.id === "dang-nhap") navigate("tong-quan");
     else if (session.status === "signed-in" && route.id === "quan-tri" && session.role !== "admin") navigate("tong-quan");
   }, [session.status, session.role, route.id]);
