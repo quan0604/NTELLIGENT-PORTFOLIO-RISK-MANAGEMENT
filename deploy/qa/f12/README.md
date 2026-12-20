@@ -3,7 +3,15 @@
 Artifacts and evidence for running the F12 clean-build/demo stack on the approved
 `iprm-f12` WSL daemon without touching the protected IPRM stack.
 
-Status (final record handover, 20/12/2026): **CHỜ ĐIỀU PHỐI REVIEW VÀ CHỦ DỰ ÁN DUYỆT PUSH**.
+> **Product SHA update (F12-SMTP-CHỐT-HỒ-SƠ):** Current product candidate is
+> `364fd674798343b23f5fed7038bbe23c77d708d6` (includes SMTP `username`/`password`/`STARTTLS`
+> forwarding for `evaluate_alerts`, worker and admin endpoint), distinct from the final
+> record/guard commit sitting on top of `364fd67`. All `33ab6b1ff646f9c26ae8f8a019d709dca033aff3`
+> live-stack, QA and CI results below are retained strictly as **historical evidence**;
+> runtime for `364fd67`, Mailtrap staging, trusted TLS, real Google OAuth, and
+> backup/restore/rollback staging remain **CHƯA KIỂM**.
+
+Status (historical record handover on `33ab6b1`, 20/12/2026): **CHỜ ĐIỀU PHỐI REVIEW VÀ CHỦ DỰ ÁN DUYỆT PUSH**.
 Clean build/up, core runtime, UI Step A (drawing create/autosave/reload/leave-return),
 UI Step B (report form via UI → queue → terminal status → UI download → PDF verify),
 Ctrl+K/offline checks and the automated 5/10-minute technical walk are **PASS** as

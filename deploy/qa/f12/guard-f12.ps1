@@ -1,5 +1,5 @@
 ﻿$ErrorActionPreference = 'Stop'
-$F12Product = '33ab6b1ff646f9c26ae8f8a019d709dca033aff3'
+$F12Product = '364fd674798343b23f5fed7038bbe23c77d708d6'
 $F12StorageEvidenceMaxAgeMinutes = 15
 $F12RouteEvidenceMaxAgeMinutes = 15
 $F12DiskStartMinGiB = 30

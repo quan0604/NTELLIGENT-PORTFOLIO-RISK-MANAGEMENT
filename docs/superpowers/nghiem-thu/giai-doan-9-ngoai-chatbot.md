@@ -4,7 +4,7 @@
 
 | Mục | Mốc / kết quả | Trạng thái và giới hạn |
 |---|---|---|
-| SHA sản phẩm | `33ab6b1ff646f9c26ae8f8a019d709dca033aff3` | CI [50477716798](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/50477716798) đạt 10/10 job. SHA hồ sơ và CI trên SHA hồ sơ **CHỜ QA / CHỜ RUN** sau khi được phép push. |
+| SHA sản phẩm | `364fd674798343b23f5fed7038bbe23c77d708d6` (gồm bản vá SMTP `evaluate_alerts`) | Mốc lịch sử trước bản vá là `33ab6b1ff646f9c26ae8f8a019d709dca033aff3` (CI [50477716798](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/50477716798) đạt 10/10 job). Runtime/CI cho `364fd67` và SHA hồ sơ cuối **CHƯA KIỂM / CHỜ RUN** sau khi được phép push. |
 | F09 parity | Chủ dự án nghiệm thu ngày 18/12 tại `50a5212f64b98d69e5e1cd4bacb91947e9239f4b` | Phạm vi 37 mục × 2 nền, gồm 28 live và 9 fixture. 17 mục dùng chung ảnh chuẩn tối cho nền sáng. Một số cặp khác dữ liệu hoặc trạng thái. Quyết định và phạm vi ảnh được ghi bên dưới. |
 | F14 | QA PASS kỹ thuật tại `09838a7f6574bc27c41e0ae7f6dc9fe6efd34a9a` | Phục hồi worker bị ngắt sau khi report job chuyển running và kiểm đồng thời. Chủ dự án nghiệm thu cùng F15–F16 tại mốc tích hợp `53b28ce`. Kiểm runtime trên đích ứng viên **CHỜ BẰNG CHỨNG**. |
 | F15 | QA tại `53b28ce6ff97ca20e990b6445ad5c5a9d7420d18`, Security V2 20/20, Demo 93/93 | CI tích hợp [50455576937](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/50455576937) thành công attempt 2, attempt 1 Docker Hub 502. Chủ dự án nghiệm thu tại `53b28ce`. |
@@ -52,7 +52,7 @@ Nguồn F10 là báo cáo vận hành được dán ở lượt `01a28959-b74f-7
 
 | Cổng | Trạng thái | Phụ trách | Bằng chứng cần nộp |
 |---|---|---|---|
-| Website 9443 đúng SHA ứng viên | **CHỜ BẰNG CHỨNG** | DEVOPS theo phê duyệt riêng, QA độc lập xác minh | Website đã nâng tại F10 lên mốc `50a5212`. Lượt kiểm F12 ghi 9443 phục vụ bản cũ hơn `33ab6b1`. Ghi URL, SHA/digest image, bundle V3, revision DB và CI đúng SHA ứng viên; kiểm phục hồi report, Ctrl+K, reset nếu đích này được đề cử. F12 tài liệu không thay đổi website. |
+| Website 9443 đúng SHA ứng viên | **CHỜ BẰNG CHỨNG** | DEVOPS theo phê duyệt riêng, QA độc lập xác minh | Website đã nâng tại F10 lên mốc `50a5212`. Lượt kiểm F12 lịch sử ghi 9443 phục vụ bản cũ hơn `33ab6b1` (và cũ hơn `364fd67`). Ghi URL, SHA/digest image, bundle V3, revision DB và CI đúng SHA ứng viên; kiểm phục hồi report, Ctrl+K, reset và SMTP cảnh báo nếu đích này được đề cử. F12 tài liệu không thay đổi website. |
 | Staging thực F11 | **CHỜ BẰNG CHỨNG** — Mailpit cục bộ PASS cho luồng quên mật khẩu; SMTP sandbox thật, TLS tin cậy, Google OAuth thật, backup/restore/rollback **CHƯA KIỂM** | DEVOPS cung cấp hồ sơ triển khai, QA độc lập xác minh | URL, SHA/digest ứng viên, chứng chỉ TLS tin cậy, 8 kịch bản Google OAuth thật, SMTP sandbox, backup/restore/rollback và giám sát theo plan. Ghi từng ca PASS / FAIL / CHƯA KIỂM. |
 
 TLS tự ký tại 9443 chưa có trust trong lượt kiểm đã lưu. Google OAuth thật, SMTP sandbox và TLS staging thực vẫn **CHƯA KIỂM**. Mailpit, mock, fixture và CI không chứng minh các ca staging thật. Mọi ngoại lệ cần quyết định rõ phạm vi và giới hạn của Chủ dự án.
@@ -107,20 +107,21 @@ Không thay đổi website 9443 hay stack hiện hữu; không push; không tự
 
 ## Đối chiếu cuối F12 — chưa đủ điều kiện trình ký
 
-Mục này ghi hiện trạng sau các lượt lịch sử ở trên; các câu mô tả phần việc chưa kiểm trong từng lượt là giới hạn tại thời điểm của lượt đó, không phải kết quả mới nhất. SHA sản phẩm được dựng là `33ab6b1ff646f9c26ae8f8a019d709dca033aff3`. QA cuối đọc candidate hồ sơ `228a021e99984423ed2ab8428d0636f3b8f0e54a` và kiểm stack thử `https://localhost:19492`; commit hồ sơ sau QA được kiểm lại theo diff, không đồng nhất với SHA sản phẩm hay SHA QA đã đọc. URL này là stack thử cục bộ, không phải staging thật. Website 9443 đang ở bản cũ hơn SHA sản phẩm; chưa được chọn làm đích nghiệm thu và không nâng trong lượt này.
+Mục này ghi hiện trạng sau các lượt lịch sử ở trên; các câu mô tả phần việc chưa kiểm trong từng lượt là giới hạn tại thời điểm của lượt đó, không phải kết quả mới nhất. **SHA sản phẩm hiện hành là `364fd674798343b23f5fed7038bbe23c77d708d6`** (bản tích hợp gồm sửa `evaluate_alerts` truyền `username`/`password`/`STARTTLS`). **SHA hồ sơ cuối** là commit tài liệu/guard nằm trên `364fd67` và tách biệt với SHA sản phẩm. Bằng chứng runtime tại `https://localhost:19492`, kết quả QA cuối đọc `228a021e99984423ed2ab8428d0636f3b8f0e54a` và CI `50477716798` đều gắn với mốc lịch sử **`33ab6b1ff646f9c26ae8f8a019d709dca033aff3`** — **giữ làm bằng chứng lịch sử, không tính là runtime của `364fd67`**. Website 9443 đang ở bản cũ hơn SHA sản phẩm; chưa được chọn làm đích nghiệm thu và không nâng trong lượt này.
 
 - Chủ dự án duyệt ngoại lệ dùng `iprm-f12` cho lượt dựng sạch trên cùng host Windows, ổ vật lý và localhost; daemon, Docker root và VHDX riêng. Không coi đây là máy hay storage vật lý độc lập.
 - Overlay `10.200.x` chỉ được chấp nhận cho stack thử F12, có kiểm subnet, route và listener trước thao tác; không repin subnet mặc định sản phẩm. Bằng chứng dùng thực tế và khác biệt CRLF/LF được ghi tại `deploy/qa/f12/README.md`.
 - Chủ dự án duyệt `ignoreHTTPSErrors` trong context Playwright cô lập cho UI cục bộ. Đây là bypass kiểm thử, không chứng minh TLS staging tin cậy.
 - Chủ dự án quyết định bỏ qua diễn tập 5/10 phút theo nhịp người trình bày. Trạng thái **BỎ QUA**, không ghi PASS hoặc bịa thời lượng; automated walk là bằng chứng kỹ thuật riêng.
-- QA độc lập trên stack thử báo PASS phục hồi report job, Ctrl+K/focus, reset mật khẩu qua Mailpit, bản vẽ lưu bền, tạo/tải báo cáo UI và offline/feed. Đây không phải kết quả OAuth/SMTP thật hoặc bằng chứng staging.
+- QA độc lập trên stack thử lịch sử (`33ab6b1`) báo PASS phục hồi report job, Ctrl+K/focus, reset mật khẩu qua Mailpit, bản vẽ lưu bền, tạo/tải báo cáo UI và offline/feed. Do mã runtime đã đổi sang `364fd67` (luồng gửi SMTP trong `evaluate_alerts`, `worker`, endpoint admin), **bằng chứng runtime `33ab6b1` không chứng minh runtime `364fd67`**, phải kiểm lại luồng cảnh báo/runtime trên image build từ `364fd67`.
 
 | Cổng còn mở | Trạng thái | Người phụ trách và bằng chứng cần có |
 |---|---|---|
-| CI đúng SHA hồ sơ cuối | CHƯA CÓ RUN | OWNER: sau khi Chủ dự án duyệt push, theo dõi workflow đúng SHA cuối; QA đối chiếu URL và kết luận. |
+| Hồi quy rộng & CI đúng SHA cuối (`364fd67` / SHA hồ sơ) | CHƯA KIỂM / CHƯA CÓ RUN | QA chạy hồi quy rộng trên checkout đầy đủ (PostgreSQL thử, `sh`, `DATABASE_URL`, `DATABASE_URL_TEST`, `SECRET_KEY` giả theo CI); OWNER theo dõi workflow sau khi Chủ dự án duyệt push. |
+| Runtime `364fd67` (gồm `evaluate_alerts`, worker, endpoint admin) | CHƯA KIỂM | DEVOPS + QA: rebuild image từ `364fd67` và kiểm lại runtime trên đích cô lập được duyệt (bằng chứng `33ab6b1` chỉ là lịch sử). |
 | TLS staging tin cậy | CHƯA KIỂM | DEVOPS + QA: URL staging và kiểm xác thực CA/hostname trên đích được duyệt. |
 | Google OAuth thật | CHƯA KIỂM | Chủ dự án cấp client/test users; DEVOPS + QA kiểm tám kịch bản F11 trên callback thật. Plan hiện yêu cầu kiểm thật trước khi ký. |
-| SMTP sandbox thật | CHƯA KIỂM | Chủ dự án duyệt nhà cung cấp/người nhận; DEVOPS + QA lưu bằng chứng gửi/nhận. Mailpit chỉ là cục bộ. |
+| SMTP sandbox thật (Mailtrap) | CHƯA KIỂM | Chủ dự án duyệt nhà cung cấp/người nhận; DEVOPS + QA lưu bằng chứng gửi/nhận STARTTLS cho quên mật khẩu, cảnh báo giá V3 và `evaluate_alerts`. Mailpit chỉ là cục bộ. |
 | Backup/restore/rollback staging | CHƯA KIỂM | DEVOPS + QA: đích riêng, kiểm phục hồi, diễn tập rollback và đối chiếu dữ liệu, thời gian thực. |
 
 Chủ dự án chưa phê duyệt ngoại lệ cho các cổng staging còn mở. Quyết định về đích staging, DNS/TLS, quyền OAuth/SMTP và vận hành được trình gộp; không tự nâng 9443, mở tunnel công khai hay push. **F12 CHƯA ĐỦ ĐIỀU KIỆN TRÌNH KÝ.** SEC-01 chỉ bắt đầu sau khi F12 hoàn tất theo phân công hiện hành.

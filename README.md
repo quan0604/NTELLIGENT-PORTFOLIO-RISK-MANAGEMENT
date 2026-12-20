@@ -1,6 +1,6 @@
 # IPRM V3 · dựng sạch và trạng thái nghiệm thu
 
-Ứng viên sản phẩm F12: `33ab6b1ff646f9c26ae8f8a019d709dca033aff3`. Hồ sơ đang mở, **chưa đủ điều kiện ký**: website 9443 đang phục vụ bản cũ hơn ứng viên; staging thực và kiểm thật còn chờ bằng chứng. Phần README 2.0 bên dưới giữ hướng dẫn V2.
+Ứng viên sản phẩm F12 hiện hành: `364fd674798343b23f5fed7038bbe23c77d708d6` (tách biệt với SHA hồ sơ cuối). Bằng chứng runtime trên `33ab6b1ff646f9c26ae8f8a019d709dca033aff3` là bằng chứng lịch sử; runtime `364fd67`, Mailtrap staging, TLS/OAuth thật và backup/restore staging vẫn **CHƯA KIỂM**. Hồ sơ đang mở, **chưa đủ điều kiện ký**: website 9443 đang phục vụ bản cũ hơn ứng viên. Phần README 2.0 bên dưới giữ hướng dẫn V2.
 
 ## Dựng V3 trên máy thử sạch
 
@@ -31,7 +31,7 @@ Khối đầu định nghĩa các hàm kiểm. Các biến Compose kế thừa (
 
 ~~~powershell
 $ErrorActionPreference = 'Stop'
-$F12Product = '33ab6b1ff646f9c26ae8f8a019d709dca033aff3'
+$F12Product = '364fd674798343b23f5fed7038bbe23c77d708d6'
 $F12StorageEvidenceMaxAgeMinutes = 15
 $F12RouteEvidenceMaxAgeMinutes = 15
 $F12DiskStartMinGiB = 30
@@ -1336,10 +1336,13 @@ Linux: thêm chứng chỉ vào kho CA của hệ điều hành, hoặc chỉ tr
 
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
-| `IPRM_SMTP_URL` | trống (không gửi email) | Ví dụ `smtp://host:1025`. Chỉ backend và worker đọc. Thông báo trong ứng dụng vẫn được ghi. |
+| `IPRM_SMTP_URL` | trống (không gửi email) | Ví dụ `smtp://host:1025` hoặc `smtp://sandbox.smtp.mailtrap.io:587`. Chỉ backend, worker (và feed v3) đọc. Thông báo trong ứng dụng vẫn được ghi. |
 | `IPRM_SMTP_FROM` | `iprm-demo@localhost` | Địa chỉ gửi. |
+| `IPRM_SMTP_USER` | trống | Tên đăng nhập SMTP (chỉ dùng cùng `IPRM_SMTP_PASSWORD` và `IPRM_SMTP_STARTTLS=true`). |
+| `IPRM_SMTP_PASSWORD` | trống | Mật khẩu SMTP (chỉ đọc từ môi trường/tệp bí mật ngoài Git, không ghi log). |
+| `IPRM_SMTP_STARTTLS` | `false` | Bật STARTTLS trước khi xác thực AUTH (`true` cho SMTP cổng 587 có đăng nhập). |
 
-SMTP **không hỗ trợ xác thực**. Không đưa tên người dùng hoặc mật khẩu vào URL. Khi bật `compose.mail.yaml`, `IPRM_SMTP_URL` mặc định là `smtp://mailpit:1025`; đặt biến này trong `.env` để ghi đè.
+Không đưa tên người dùng hoặc mật khẩu vào `IPRM_SMTP_URL` và **không dùng AUTH khi chưa bật `IPRM_SMTP_STARTTLS=true`** (mailer từ chối gửi thông tin xác thực qua kết nối chưa mã hóa). Khi bật `compose.mail.yaml`, `IPRM_SMTP_URL` mặc định là `smtp://mailpit:1025` (không xác thực); đặt biến này trong `.env` để ghi đè.
 
 **Trợ lý AI và báo cáo**
 
@@ -1565,7 +1568,7 @@ Kiểm build sạch: `docker compose -p iprm-g5-buildcheck -f compose.yaml build
 
 ## 9. Hạn chế đã biết
 
-- **SMTP không hỗ trợ xác thực.** Không đưa thông tin đăng nhập vào URL.
+- **SMTP xác thực bắt buộc STARTTLS.** Không đưa tên người dùng hoặc mật khẩu vào `IPRM_SMTP_URL`; dùng `IPRM_SMTP_USER`, `IPRM_SMTP_PASSWORD` và đặt `IPRM_SMTP_STARTTLS=true` (không dùng AUTH khi chưa có STARTTLS).
 - **Dữ liệu mô phỏng.** Giá, chỉ số, tỷ giá, lịch, biểu phí và tin trong bộ seed là dữ liệu mô phỏng, không phải số liệu thị trường thật.
 - **Lệnh giấy** chỉ kiểm bước giá, biên độ ±7% và lô 100 cho XSTC phiên thường; chưa có HNX, UPCoM, lô lẻ và ngoại lệ.
 - **Trợ lý AI** chạy `stub`. Lớp chặn khuyến nghị còn lọt, chưa dùng model thật.
