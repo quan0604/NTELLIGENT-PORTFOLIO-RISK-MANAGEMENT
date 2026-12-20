@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { apiRequest, ApiError, messageWithRequestId } from "../../api/client";
-import { loginUser, registerUser, resendVerification } from "../../api/resources";
+import { loginUser, registerUser, requestPasswordReset, resendVerification } from "../../api/resources";
 import type { AuthSession } from "../../api/types";
 import { GoogleMark, Icon } from "../design/icons";
 import { drawAuthChart } from "./authChart";
 import { googleLoginErrorMessage } from "./google-messages";
 
-type Mode = "login" | "register";
-
-export const FORGOT_PASSWORD_NOTICE = "Liên hệ quản trị viên để đặt lại mật khẩu.";
+type Mode = "login" | "register" | "forgot";
 
 const RESEND_COOLDOWN_SECONDS = 60;
 const GUEST_TICKER_SYMBOLS = ["BTCUSDT", "ETHUSDT", "XAUUSD", "EURUSD", "SPX"] as const;
@@ -68,6 +66,7 @@ export function LoginPage({
   const [showResendForLogin, setShowResendForLogin] = useState(initialShowResendForLogin);
   const [resending, setResending] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
+  const [forgotCooldown, setForgotCooldown] = useState(0);
   const [submitting, setSubmitting] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -100,6 +99,14 @@ export function LoginPage({
     }, 1000);
     return () => window.clearInterval(timer);
   }, [resendCooldown]);
+
+  useEffect(() => {
+    if (forgotCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setForgotCooldown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [forgotCooldown]);
 
   const handleResend = async (targetEmail: string) => {
     const trimmed = targetEmail.trim();
@@ -147,6 +154,14 @@ export function LoginPage({
         (validation.focusField === "email" ? emailRef.current : passwordRef.current)?.focus();
         return;
       }
+    } else if (mode === "forgot") {
+      if (forgotCooldown > 0) return;
+      const trimmedEmail = email.trim();
+      if (!trimmedEmail) {
+        setErrorMessage("Nhập email để đặt lại mật khẩu.");
+        emailRef.current?.focus();
+        return;
+      }
     } else {
       const trimmedEmail = email.trim();
       if (!trimmedEmail) {
@@ -168,7 +183,11 @@ export function LoginPage({
 
     setSubmitting(true);
     try {
-      if (mode === "register") {
+      if (mode === "forgot") {
+        const response = await requestPasswordReset(email.trim());
+        setInfoMessage(response.message);
+        setForgotCooldown(RESEND_COOLDOWN_SECONDS);
+      } else if (mode === "register") {
         const trimmedEmail = email.trim();
         const registered = await registerUser({
           email: trimmedEmail,
@@ -190,7 +209,11 @@ export function LoginPage({
         onSignedIn(session);
       }
     } catch (error) {
-      if (error instanceof ApiError && error.code === "too_many_attempts") {
+      if (mode === "forgot") {
+        setErrorMessage(
+          messageWithRequestId(error, "Chưa thể gửi yêu cầu đặt lại mật khẩu. Vui lòng thử lại."),
+        );
+      } else if (error instanceof ApiError && error.code === "too_many_attempts") {
         const seconds = error.retryAfterSeconds;
         setErrorMessage(
           seconds
@@ -279,15 +302,19 @@ export function LoginPage({
         ) : (
         <form className="auth-card" id="loginForm" noValidate onSubmit={handleSubmit}>
           <div>
-            <h1 style={{ fontSize: 24, margin: "0 0 4px" }}>{mode === "login" ? "Đăng nhập" : "Đăng ký"}</h1>
+            <h1 style={{ fontSize: 24, margin: "0 0 4px" }}>
+              {mode === "login" ? "Đăng nhập" : mode === "forgot" ? "Quên mật khẩu" : "Đăng ký"}
+            </h1>
             <p className="mut" style={{ margin: 0 }}>
               {mode === "login"
                 ? "Chào mừng trở lại. Đăng nhập để theo dõi danh mục và rủi ro của bạn."
-                : "Tạo tài khoản mới để theo dõi danh mục và cảnh báo giá."}
+                : mode === "forgot"
+                  ? "Nhập email đã đăng ký để nhận liên kết đặt lại mật khẩu."
+                  : "Tạo tài khoản mới để theo dõi danh mục và cảnh báo giá."}
             </p>
           </div>
 
-          {googleEnabled ? (
+          {googleEnabled && mode !== "forgot" ? (
             <>
               <button
                 type="button"
@@ -314,6 +341,19 @@ export function LoginPage({
               value={email}
               onChange={(event) => setEmail(event.target.value)}
             />
+            {mode === "forgot" ? (
+              <div id="loginErr" aria-live="polite">
+                {feedbackText ? (
+                  <p className="err-text" style={{ margin: "6px 0 0" }}>
+                    <Icon name="alert" size={14} /> {feedbackText}
+                  </p>
+                ) : infoMessage ? (
+                  <p className="hint" style={{ margin: "6px 0 0", color: "var(--acc)" }}>
+                    {infoMessage}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
           </div>
 
           {mode === "register" ? (
@@ -331,6 +371,7 @@ export function LoginPage({
             </div>
           ) : null}
 
+          {mode !== "forgot" ? (
           <div className="field">
             <div style={{ display: "flex" }}>
               <label htmlFor="pw">Mật khẩu</label>
@@ -341,8 +382,7 @@ export function LoginPage({
                   style={{ marginLeft: "auto", color: "var(--acc)" }}
                   onClick={(event) => {
                     event.preventDefault();
-                    setErrorMessage(null);
-                    setInfoMessage(FORGOT_PASSWORD_NOTICE);
+                    switchMode("forgot");
                   }}
                 >
                   Quên mật khẩu
@@ -387,6 +427,7 @@ export function LoginPage({
               </div>
             ) : null}
           </div>
+          ) : null}
 
           {mode === "register" ? (
             <div className="field">
@@ -414,12 +455,33 @@ export function LoginPage({
             </div>
           ) : null}
 
-          <button className="btn primary" type="submit" disabled={submitting} style={{ height: 42, justifyContent: "center" }}>
-            {submitting
-              ? (mode === "login" ? "Đang đăng nhập..." : "Đang đăng ký...")
-              : (mode === "login" ? "Đăng nhập" : "Đăng ký")}
+          <button
+            className="btn primary"
+            type="submit"
+            disabled={submitting || (mode === "forgot" && forgotCooldown > 0)}
+            style={{ height: 42, justifyContent: "center" }}
+          >
+            {mode === "forgot"
+              ? submitting
+                ? "Đang gửi..."
+                : forgotCooldown > 0
+                  ? `Gửi lại sau (${forgotCooldown}s)`
+                  : "Gửi liên kết đặt lại"
+              : submitting
+                ? (mode === "login" ? "Đang đăng nhập..." : "Đang đăng ký...")
+                : (mode === "login" ? "Đăng nhập" : "Đăng ký")}
           </button>
 
+          {mode === "forgot" ? (
+            <button
+              type="button"
+              className="btn"
+              style={{ height: 40, justifyContent: "center" }}
+              onClick={() => switchMode("login")}
+            >
+              Quay lại đăng nhập
+            </button>
+          ) : (
           <p className="mut" style={{ margin: 0, fontSize: 13, textAlign: "center" }}>
             {mode === "login" ? "Chưa có tài khoản? " : "Đã có tài khoản? "}
             <a
@@ -433,6 +495,7 @@ export function LoginPage({
               {mode === "login" ? "Đăng ký" : "Đăng nhập"}
             </a>
           </p>
+          )}
         </form>
         )}
       </section>

@@ -4,6 +4,7 @@ import type { AuthSession } from "../../api/types";
 export interface AuthMeInfo extends AuthSession {
   session_created_at?: string | null;
   google_linked?: boolean;
+  has_password?: boolean;
 }
 
 export interface ProfileSettings {

@@ -1,7 +1,7 @@
 import { withTransition } from "./design/motion";
 
 export const ROUTE_IDS = [
-  "dang-nhap", "xac-thuc-email", "tong-quan", "bieu-do", "phan-tich", "danh-muc", "giao-dich", "rui-ro", "canh-bao", "bao-cao", "ho-so",
+  "dang-nhap", "xac-thuc-email", "dat-lai-mat-khau", "tong-quan", "bieu-do", "phan-tich", "danh-muc", "giao-dich", "rui-ro", "canh-bao", "bao-cao", "ho-so",
   "nhom-giay", "lenh-giay", "bo-loc", "nhap-sao-ke", "so-sanh-chi-so", "quan-tri",
 ] as const;
 
@@ -12,7 +12,7 @@ const validRoutes = new Set<string>(ROUTE_IDS);
 let navigationGeneration = 0;
 
 export function isPublicRoute(id: RouteId): boolean {
-  return id === "dang-nhap" || id === "xac-thuc-email";
+  return id === "dang-nhap" || id === "xac-thuc-email" || id === "dat-lai-mat-khau";
 }
 
 export function shouldConsumeGoogleParams(id: RouteId, sessionStatus: string): boolean {

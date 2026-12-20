@@ -4,7 +4,7 @@ import type { RouteId } from "../router";
 import { StatusBadge, type FeedBadgeStatus } from "./StatusBadge";
 
 const TITLES: Record<RouteId, string> = {
-  "dang-nhap": "Đăng nhập", "xac-thuc-email": "Xác thực email", "tong-quan": "Tổng quan", "bieu-do": "Bàn biểu đồ", "phan-tich": "Phân tích mã",
+  "dang-nhap": "Đăng nhập", "xac-thuc-email": "Xác thực email", "dat-lai-mat-khau": "Đặt lại mật khẩu", "tong-quan": "Tổng quan", "bieu-do": "Bàn biểu đồ", "phan-tich": "Phân tích mã",
   "danh-muc": "Danh mục", "giao-dich": "Giao dịch", "rui-ro": "Rủi ro", "canh-bao": "Cảnh báo",
   "bao-cao": "Báo cáo", "ho-so": "Hồ sơ và cài đặt", "nhom-giay": "Nhóm giấy", "lenh-giay": "Lệnh giấy",
   "bo-loc": "Bộ lọc", "nhap-sao-ke": "Nhập sao kê", "so-sanh-chi-so": "So sánh chỉ số", "quan-tri": "Quản trị",

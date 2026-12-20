@@ -28,7 +28,7 @@ describe("v3 login and profile", () => {
   it("validates empty login form and picks the missing field to focus", async () => {
     expect(existsSync(loginPagePath), "implement LoginPage.tsx").toBe(true);
     if (!existsSync(loginPagePath)) return;
-    const { validateLoginForm, FORGOT_PASSWORD_NOTICE } = await vi.importActual<typeof import("./LoginPage")>("./LoginPage");
+    const { validateLoginForm } = await vi.importActual<typeof import("./LoginPage")>("./LoginPage");
     expect(validateLoginForm("", "")).toEqual({
       message: "Nhập email và mật khẩu để đăng nhập.",
       focusField: "email",
@@ -38,7 +38,23 @@ describe("v3 login and profile", () => {
       focusField: "password",
     });
     expect(validateLoginForm("lan@vidu.vn", "secret")).toBeNull();
-    expect(FORGOT_PASSWORD_NOTICE).toBe("Liên hệ quản trị viên để đặt lại mật khẩu.");
+  });
+
+  it("renders forgot-password mode in LoginPage and marks dat-lai-mat-khau as public route", async () => {
+    const { LoginPage } = await vi.importActual<typeof import("./LoginPage")>("./LoginPage");
+    const { isPublicRoute, parseRoute } = await vi.importActual<typeof import("../router")>("../router");
+
+    const html = renderToStaticMarkup(
+      <LoginPage onSignedIn={vi.fn()} initialMode="forgot" initialGoogleEnabled />,
+    );
+    expect(html).toContain("Quên mật khẩu");
+    expect(html).toContain("Gửi liên kết đặt lại");
+    expect(html).toContain("Quay lại đăng nhập");
+    expect(html).not.toContain('id="pw"');
+    expect(html).not.toContain("Tiếp tục với Google");
+
+    expect(isPublicRoute("dat-lai-mat-khau")).toBe(true);
+    expect(parseRoute("#/dat-lai-mat-khau?token=abc").id).toBe("dat-lai-mat-khau");
   });
 
   it("diffs profile settings including false values and renders profile cards", async () => {

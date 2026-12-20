@@ -50,6 +50,26 @@ export function resendVerification(email: string): Promise<{ message: string }> 
   return apiRequest("/auth/resend-verification", { method: "POST", body: { email } });
 }
 
+export function requestPasswordReset(email: string): Promise<{ message: string }> {
+  return apiRequest("/auth/forgot-password", { method: "POST", body: { email } });
+}
+
+export function resetPassword(token: string, newPassword: string): Promise<{ reset: boolean }> {
+  return apiRequest("/auth/reset-password", { method: "POST", body: { token, new_password: newPassword } });
+}
+
+export function changePassword(
+  currentPassword: string,
+  newPassword: string,
+  csrfToken: string,
+): Promise<{ changed: boolean; revoked_other_sessions: number }> {
+  return apiRequest("/auth/change-password", {
+    method: "POST",
+    body: { current_password: currentPassword, new_password: newPassword },
+    csrfToken,
+  });
+}
+
 export function loginUser(input: Pick<RegisterInput, "email" | "password">): Promise<AuthSession> {
   return apiRequest("/auth/login", { method: "POST", body: input });
 }
