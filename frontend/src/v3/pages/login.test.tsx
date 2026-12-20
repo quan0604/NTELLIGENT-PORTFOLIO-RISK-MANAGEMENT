@@ -104,4 +104,28 @@ describe("v3 login and profile", () => {
     expect(adminGoogleHtml).toContain("Đã liên kết Google");
     expect(adminGoogleHtml).toContain("Quản trị");
   });
+
+  it("renders pending email verification view after register with resend action", async () => {
+    const { LoginPage } = await vi.importActual<typeof import("./LoginPage")>("./LoginPage");
+    const html = renderToStaticMarkup(
+      <LoginPage onSignedIn={vi.fn()} initialPendingVerificationEmail="moi@vidu.vn" />,
+    );
+    expect(html).toContain("moi@vidu.vn");
+    expect(html).toContain("Kiểm tra email của bạn");
+    expect(html).toContain("Gửi lại email");
+    expect(html).toContain("Quay lại đăng nhập");
+  });
+
+  it("renders inline resend button on login when email is not verified", async () => {
+    const { LoginPage } = await vi.importActual<typeof import("./LoginPage")>("./LoginPage");
+    const html = renderToStaticMarkup(
+      <LoginPage
+        onSignedIn={vi.fn()}
+        initialError="Email chưa được xác thực."
+        initialShowResendForLogin
+      />,
+    );
+    expect(html).toContain("Email chưa được xác thực.");
+    expect(html).toContain("Gửi lại email xác thực");
+  });
 });

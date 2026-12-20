@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { apiRequest, ApiError, messageWithRequestId } from "../../api/client";
-import { loginUser, registerUser } from "../../api/resources";
+import { loginUser, registerUser, resendVerification } from "../../api/resources";
 import type { AuthSession } from "../../api/types";
 import { GoogleMark, Icon } from "../design/icons";
 import { drawAuthChart } from "./authChart";
@@ -9,6 +9,7 @@ type Mode = "login" | "register";
 
 export const FORGOT_PASSWORD_NOTICE = "Liên hệ quản trị viên để đặt lại mật khẩu.";
 
+const RESEND_COOLDOWN_SECONDS = 60;
 const GUEST_TICKER_SYMBOLS = ["BTCUSDT", "ETHUSDT", "XAUUSD", "EURUSD", "SPX"] as const;
 
 export interface LoginValidationError {
@@ -32,6 +33,9 @@ export interface LoginPageProps {
   notice?: string | null;
   onClearNotice?: () => void;
   initialGoogleEnabled?: boolean;
+  initialPendingVerificationEmail?: string | null;
+  initialError?: string | null;
+  initialShowResendForLogin?: boolean;
 }
 
 export function LoginPage({
@@ -39,6 +43,9 @@ export function LoginPage({
   notice = null,
   onClearNotice,
   initialGoogleEnabled = false,
+  initialPendingVerificationEmail = null,
+  initialError = null,
+  initialShowResendForLogin = false,
 }: LoginPageProps) {
   const [googleEnabled, setGoogleEnabled] = useState(initialGoogleEnabled);
   const [mode, setMode] = useState<Mode>("login");
@@ -46,8 +53,14 @@ export function LoginPage({
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(initialError);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(
+    initialPendingVerificationEmail,
+  );
+  const [showResendForLogin, setShowResendForLogin] = useState(initialShowResendForLogin);
+  const [resending, setResending] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [submitting, setSubmitting] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -73,12 +86,39 @@ export function LoginPage({
     return drawAuthChart(canvas);
   }, []);
 
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setResendCooldown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendCooldown]);
+
+  const handleResend = async (targetEmail: string) => {
+    const trimmed = targetEmail.trim();
+    if (!trimmed || resending || resendCooldown > 0) return;
+    setResending(true);
+    setErrorMessage(null);
+    setInfoMessage(null);
+    try {
+      const response = await resendVerification(trimmed);
+      setInfoMessage(response.message);
+      setResendCooldown(RESEND_COOLDOWN_SECONDS);
+    } catch (error) {
+      setErrorMessage(messageWithRequestId(error, "Chưa thể gửi lại email xác thực. Vui lòng thử lại."));
+    } finally {
+      setResending(false);
+    }
+  };
+
   const switchMode = (nextMode: Mode) => {
     setMode(nextMode);
     setPassword("");
     setConfirmation("");
     setErrorMessage(null);
     setInfoMessage(null);
+    setPendingVerificationEmail(null);
+    setShowResendForLogin(false);
     onClearNotice?.();
   };
 
@@ -88,6 +128,7 @@ export function LoginPage({
 
     setErrorMessage(null);
     setInfoMessage(null);
+    setShowResendForLogin(false);
     onClearNotice?.();
 
     if (mode === "login") {
@@ -119,15 +160,21 @@ export function LoginPage({
     setSubmitting(true);
     try {
       if (mode === "register") {
-        await registerUser({
-          email: email.trim(),
+        const trimmedEmail = email.trim();
+        const registered = await registerUser({
+          email: trimmedEmail,
           password,
           ...(displayName.trim() ? { display_name: displayName.trim() } : {}),
         });
-        setMode("login");
         setPassword("");
         setConfirmation("");
-        setInfoMessage("Tạo tài khoản thành công. Đăng nhập để tiếp tục.");
+        if (registered.verification_required) {
+          setPendingVerificationEmail(trimmedEmail);
+          setResendCooldown(RESEND_COOLDOWN_SECONDS);
+        } else {
+          setMode("login");
+          setInfoMessage("Tạo tài khoản thành công. Đăng nhập để tiếp tục.");
+        }
       } else {
         const session = await loginUser({ email: email.trim(), password });
         setPassword("");
@@ -143,6 +190,9 @@ export function LoginPage({
         );
       } else if (error instanceof ApiError && error.code === "email_already_registered") {
         setErrorMessage("Email này đã được đăng ký. Hãy đăng nhập hoặc dùng email khác.");
+      } else if (error instanceof ApiError && error.code === "email_not_verified") {
+        setShowResendForLogin(true);
+        setErrorMessage(error.message || "Email chưa được xác thực. Vui lòng kiểm tra hộp thư hoặc yêu cầu gửi lại email xác thực.");
       } else {
         setErrorMessage(messageWithRequestId(error, "Chưa thể hoàn tất. Vui lòng thử lại."));
       }
@@ -177,6 +227,47 @@ export function LoginPage({
       </section>
 
       <section className="auth-form">
+        {pendingVerificationEmail ? (
+          <div className="auth-card" aria-live="polite">
+            <div>
+              <h1 style={{ fontSize: 24, margin: "0 0 4px" }}>Kiểm tra email của bạn</h1>
+              <p className="mut" style={{ margin: 0 }}>
+                Đã gửi liên kết xác thực tới <b>{pendingVerificationEmail}</b>. Vui lòng kiểm tra hộp thư (kể cả thư rác).
+              </p>
+            </div>
+            {errorMessage ? (
+              <p className="err-text" style={{ margin: 0 }}>
+                <Icon name="alert" size={14} /> {errorMessage}
+              </p>
+            ) : null}
+            {infoMessage ? (
+              <p className="hint" style={{ margin: 0, color: "var(--acc)" }}>
+                {infoMessage}
+              </p>
+            ) : null}
+            <button
+              type="button"
+              className="btn primary"
+              disabled={resending || resendCooldown > 0}
+              style={{ height: 42, justifyContent: "center" }}
+              onClick={() => void handleResend(pendingVerificationEmail)}
+            >
+              {resending
+                ? "Đang gửi..."
+                : resendCooldown > 0
+                  ? `Gửi lại email (${resendCooldown}s)`
+                  : "Gửi lại email"}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              style={{ height: 40, justifyContent: "center" }}
+              onClick={() => switchMode("login")}
+            >
+              Quay lại đăng nhập
+            </button>
+          </div>
+        ) : (
         <form className="auth-card" id="loginForm" noValidate onSubmit={handleSubmit}>
           <div>
             <h1 style={{ fontSize: 24, margin: "0 0 4px" }}>{mode === "login" ? "Đăng nhập" : "Đăng ký"}</h1>
@@ -269,6 +360,21 @@ export function LoginPage({
                     {infoMessage}
                   </p>
                 ) : null}
+                {showResendForLogin ? (
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={resending || resendCooldown > 0}
+                    style={{ marginTop: 8, height: 34, justifyContent: "center", width: "100%" }}
+                    onClick={() => void handleResend(email)}
+                  >
+                    {resending
+                      ? "Đang gửi..."
+                      : resendCooldown > 0
+                        ? `Gửi lại email xác thực (${resendCooldown}s)`
+                        : "Gửi lại email xác thực"}
+                  </button>
+                ) : null}
               </div>
             ) : null}
           </div>
@@ -319,6 +425,7 @@ export function LoginPage({
             </a>
           </p>
         </form>
+        )}
       </section>
     </div>
   );
