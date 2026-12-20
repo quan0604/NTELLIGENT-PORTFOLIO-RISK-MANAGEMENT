@@ -21,7 +21,7 @@ import { pickBadge, type BarEvent, type QuoteEvent, type StreamStatus, type View
 import { DEFAULT_INTERVAL } from "../v2/workspace/workspace-model";
 import { useLiveStream } from "../v2/workspace/useLiveStream";
 import { Icon, type IconName } from "./design/icons";
-import { isPublicRoute, navigate, parseRoute, type RouteId } from "./router";
+import { isPublicRoute, navigate, parseRoute, replaceRoute, shouldConsumeGoogleParams, type RouteId } from "./router";
 import { CommandPalette } from "./shell/CommandPalette";
 import { Rail } from "./shell/Rail";
 import { Topbar, routeTitle } from "./shell/Topbar";
@@ -108,11 +108,16 @@ function V3Workspace() {
   }, [session.status, session.role, route.id]);
 
   useEffect(() => {
+    if (route.id !== "ho-so") {
+      setGoogleLinkError(null);
+      setGoogleLinkedNotice(false);
+    }
+    if (!shouldConsumeGoogleParams(route.id, session.status)) return;
     if (route.id === "dang-nhap") {
       const err = route.params.get("google_error");
       if (err) {
         setGoogleLoginError(err);
-        navigate("dang-nhap");
+        replaceRoute("dang-nhap");
       }
     } else if (route.id === "ho-so") {
       const err = route.params.get("google_error");
@@ -120,10 +125,10 @@ function V3Workspace() {
       if (err || linked) {
         setGoogleLinkError(err);
         setGoogleLinkedNotice(linked);
-        navigate("ho-so");
+        replaceRoute("ho-so");
       }
     }
-  }, [route]);
+  }, [route, session.status]);
 
   useEffect(() => {
     if (session.status !== "signed-in") return;

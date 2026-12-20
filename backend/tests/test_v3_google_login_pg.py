@@ -60,7 +60,8 @@ def test_callback_bad_state_never_exchanges_or_creates_session(new_client, monke
     monkeypatch.setattr(google_oauth, 'exchange_code', lambda *args: called.append(True))
     client.get('/api/v1/auth/google/start', follow_redirects=False)
     response = client.get('/api/v1/auth/google/callback?code=fake&state=wrong', follow_redirects=False)
-    assert response.status_code != 302
+    assert response.status_code == 302
+    assert response.headers['location'] == '/#/dang-nhap?google_error=failed'
     assert not called
     assert client.get('/api/v1/auth/me').status_code == 401
 

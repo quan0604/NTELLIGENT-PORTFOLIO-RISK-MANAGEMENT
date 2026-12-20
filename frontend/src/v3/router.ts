@@ -15,6 +15,12 @@ export function isPublicRoute(id: RouteId): boolean {
   return id === "dang-nhap" || id === "xac-thuc-email";
 }
 
+export function shouldConsumeGoogleParams(id: RouteId, sessionStatus: string): boolean {
+  if (id === "dang-nhap") return true;
+  if (id === "ho-so") return sessionStatus === "signed-in";
+  return false;
+}
+
 export function parseRoute(hash: string): { id: RouteId; params: URLSearchParams } {
   const fragment = hash.startsWith("#") ? hash.slice(1) : hash;
   const question = fragment.indexOf("?");
@@ -35,6 +41,15 @@ export function routeHash(id: RouteId, params?: RouteParams): string {
   }
   const query = search.toString();
   return `#/${id}${query ? `?${query}` : ""}`;
+}
+
+/** Thay thế hash hiện tại mà không thêm bản ghi lịch sử (tránh Back phát lại query callback OAuth). */
+export function replaceRoute(id: RouteId, params?: RouteParams): void {
+  if (typeof window === "undefined") return;
+  const target = routeHash(id, params);
+  if (window.location.hash !== target) {
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${target}`);
+  }
 }
 
 /** Điều hướng theo hash; số thế hệ ngăn callback của chuyển cảnh cũ áp dụng sau yêu cầu mới. */
