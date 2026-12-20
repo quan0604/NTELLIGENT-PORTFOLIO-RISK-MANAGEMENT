@@ -1,21 +1,25 @@
 # F12 · Kịch bản demo V3 ngoài chatbot
 
-**Trạng thái bàn giao: `SẴN SÀNG DIỄN TẬP · CHỜ NGƯỜI TRÌNH BÀY`.**
-Bộ bàn giao, kịch bản và bằng chứng kỹ thuật đã sẵn sàng; **chưa có người trình bày trong phiên này nên chưa diễn tập theo nhịp người trình bày (`CHƯA DIỄN TẬP`, `BỊ CHẶN`)**. Các số "đo tự động" dưới đây là thời gian thao tác UI thật do Playwright chạy, **không phải** thời lượng diễn tập 5/10 phút và không được trình bày như đã diễn tập.
+**Trạng thái bàn giao cuối (20/12/2026): `BỎ QUA diễn tập theo nhịp người trình bày · CHỜ ĐIỀU PHỐI REVIEW VÀ CHỦ DỰ ÁN DUYỆT PUSH`.**
+Chủ dự án đã quyết định **BỎ QUA** hai lượt diễn tập 5/10 phút theo nhịp người trình bày: không có buổi diễn tập hoàn chỉnh, **không có thời lượng diễn tập** và **không ghi PASS** cho phần này. Các bảng 5/10 phút dưới đây là bảng tham chiếu đã chuẩn bị trước quyết định bỏ qua; các số "đo tự động" là thao tác UI thật của walk kỹ thuật tự động, **không phải** thời lượng diễn tập theo nhịp người trình bày và không được trình bày như đã diễn tập.
 
-## Phạm vi đã kiểm và giới hạn
+## Phạm vi đã kiểm, quyết định và giới hạn
 
-- **Đích duy nhất được phép:** stack cô lập `iprm-f12-demo` trên WSL `iprm-f12`, `https://localhost:19492`; Mailpit local `http://127.0.0.1:19493`. Không dùng/không chạm `https://localhost:9443`, cổng `8443`, Docker Desktop hay stack bảo vệ.
-- **Định danh lúc kiểm (20/12/2026):** sản phẩm `33ab6b1ff646f9c26ae8f8a019d709dca033aff3`; bản ghi cha `579da7cb2a1d34b35094dca1d11d9219440b38ca`; DB Alembic `0021_password_reset_tokens`; bundle `/assets/index-DVnLXcr_.js` SHA-256 `3C0FDE4E61C1FDC3F36BEBFB80E591CFFBDDA069F534872BF1829628879C17F9`; health 200, 8 dịch vụ khỏe mạnh; overlay dùng thật (chuẩn LF) SHA-256 `e13b2ad13950e343efbe7750259fedda0a4e4f3b48e872e7fb70d05eb2410a68`.
-- **Đã PASS:** UI A tạo hình chữ nhật → tự lưu → tải lại → rời trang/quay lại vẫn còn; UI B điền form báo cáo → trạng thái cuối `Sẵn sàng` → tải PDF qua UI → khớp SHA/byte với job; Ctrl+K/offline; walk kỹ thuật tự động 16/16.
-- **Chưa kiểm / không tuyên bố:** diễn tập theo nhịp người trình bày; TLS staging tin cậy; Google OAuth thật (phiên này không cấu hình, nút Google không xuất hiện); SMTP sandbox thật (Mailpit local chỉ là sandbox); backup/restore/rollback trên staging; CI record SHA (`CHƯA CÓ RUN`); nhánh lỗi báo cáo, XLSX, AI summary bật, xung đột nhiều tab (409), cảnh báo kích hoạt thực tế.
+- **Đích duy nhất đã dùng:** stack cô lập `iprm-f12-demo` trên WSL `iprm-f12`, `https://localhost:19492`; Mailpit local `http://127.0.0.1:19493`. Không dùng/không chạm `https://localhost:9443`, cổng `8443`, Docker Desktop hay stack bảo vệ.
+- **Định danh:** sản phẩm `33ab6b1ff646f9c26ae8f8a019d709dca033aff3`; candidate hồ sơ `228a021e99984423ed2ab8428d0636f3b8f0e54a` (QA đọc read-only, khác SHA sản phẩm); DB Alembic `0021_password_reset_tokens`; bundle `/assets/index-DVnLXcr_.js` SHA-256 `3C0FDE4E61C1FDC3F36BEBFB80E591CFFBDDA069F534872BF1829628879C17F9`; health 200, 8 dịch vụ khỏe mạnh.
+- **Ngoại lệ `iprm-f12`:** Chủ dự án đã duyệt dùng WSL/daemon riêng cho lượt dựng sạch F12 **trên cùng Windows host và cùng ổ vật lý** — dùng chung host, ổ `C:`, tài nguyên WSL2 và localhost; **không** phải máy hay storage vật lý độc lập.
+- **Overlay `10.200.x`:** Chủ dự án đã chấp nhận cho lượt thử F12, **có điều kiện kiểm subnet, route và listener trước khi chạy**. Artifact dùng thật (bản LF 453 byte) SHA-256 `e13b2ad13950e343efbe7750259fedda0a4e4f3b48e872e7fb70d05eb2410a68`; bản checkout CRLF 469 byte có hash byte `67dfb47e88418140a59009808afd2bdd4fb494dc63db1ac24de4b2e4eb7f1928`, chuẩn hóa CRLF→LF cho cùng hash `e13b2ad1…410a68`. **Không** repin/thay đổi subnet mặc định của sản phẩm.
+- **Đã PASS kỹ thuật:** UI A tạo hình chữ nhật → tự lưu → tải lại → rời trang/quay lại vẫn còn; UI B điền form báo cáo → trạng thái cuối `Sẵn sàng` → tải PDF qua UI → khớp SHA/byte với job; Ctrl+K/offline; walk kỹ thuật tự động 16/16.
+- **QA độc lập (`F12-KIỂM CUỐI`) trên candidate `228a021`:** báo **PASS** cho phục hồi report job, Ctrl+K/focus, đặt lại mật khẩu, bản vẽ lưu bền, tạo/tải báo cáo qua UI và offline/feed (chạy trên stack thử dựng từ sản phẩm `33ab6b1`; không thay thế các cổng staging còn mở).
+- **BỎ QUA:** diễn tập 5/10 phút theo nhịp người trình bày — không có thời lượng diễn tập hoàn chỉnh, không ghi PASS; số đo automated walk chỉ là bằng chứng kỹ thuật.
+- **CHƯA KIỂM (cổng còn mở, không được miễn/không tự nghiệm thu):** TLS staging tin cậy; Google OAuth thật (cấu hình này không có nút Google); SMTP sandbox thật (Mailpit local chỉ là bằng chứng cục bộ, không phải SMTP sandbox thật); backup/restore/rollback trên staging; CI đúng SHA hồ sơ cuối (`CHƯA CÓ RUN`); nhánh lỗi báo cáo, XLSX, AI summary bật, xung đột nhiều tab (409), cảnh báo kích hoạt thực tế.
 - **Nguồn dữ liệu:** `IPRM_FEED_MODE=simulated`, `IPRM_AI_PROVIDER=stub`, `IPRM_SMTP_URL=smtp://mailpit:1025`. Mọi giá, chỉ số, tin và báo cáo là **dữ liệu mô phỏng**, không phải khuyến nghị đầu tư. Không trình diễn chatbot.
-- **TLS:** edge trên cổng 19492 dùng chứng chỉ tự ký (`CN=localhost`, vân tay SHA-256 `3EA4FC204AF44520A07521733DB71FD6031FD1D7645BF053671001BA29AA0189`). Quyết định của Chủ dự án chỉ cho phép `ignoreHTTPSErrors: true` trong context Playwright cô lập trỏ đúng `https://localhost:19492` cho kiểm thử; **không** thay đổi kho tin cậy Windows, **không** bỏ qua cảnh báo chứng chỉ trên trình duyệt thường. Nếu trình duyệt dùng để trình bày không mở được đích này, dừng và xin hướng dẫn; không chuyển sang 9443/8443.
-- **Bí mật:** không ghi email/mật khẩu/token/cookie/link đặt lại vào tài liệu, log hay chat. Thông tin đăng nhập lấy qua kênh an toàn; tệp tạm ngoài Git nằm ở `%TEMP%\opencode\f12-turn3\` (`creds.json`, `creds-walk-reset.json`).
+- **TLS:** edge trên cổng 19492 dùng chứng chỉ tự ký (`CN=localhost`, vân tay SHA-256 `3EA4FC204AF44520A07521733DB71FD6031FD1D7645BF053671001BA29AA0189`). Quyết định của Chủ dự án chỉ cho phép `ignoreHTTPSErrors: true` trong context Playwright cô lập trỏ đúng `https://localhost:19492` cho kiểm UI cục bộ; đây là **bypass trong phạm vi kiểm**, **không phải** bằng chứng TLS staging tin cậy, **không** thay đổi kho tin cậy Windows và **không** bỏ qua cảnh báo chứng chỉ trên trình duyệt thường. Nếu trình duyệt dùng để trình bày không mở được đích này, dừng và xin hướng dẫn; không chuyển sang 9443/8443.
+- **Bí mật:** không ghi email/mật khẩu/token/cookie/link đặt lại vào tài liệu, log hay chat. Thông tin đăng nhập lấy qua kênh an toàn; tệp tạm ngoài Git nằm ở `%TEMP%\opencode\f12-turn3\` (`creds.json`, `creds-walk-reset.json`, ACL hạn chế).
 
-## Trạng thái ban đầu và cách chạy lại
+## Trạng thái tài khoản demo và cách chạy lại
 
-| Hạng mục | Trạng thái bàn giao (sau các lần kiểm 20/12/2026) |
+| Hạng mục | Trạng thái tài khoản demo (sau các lần kiểm 20/12/2026) |
 |---|---|
 | Tài khoản demo đã seed | 4 danh mục; mật khẩu đã đặt lại qua luồng quên mật khẩu thật + Mailpit local, mật khẩu mới chỉ ở tệp tạm ngoài repo |
 | Giao dịch / danh mục mẫu | `Danh mục VN mẫu 2026`: 1 khoản nắm giữ MSA 1.000 @63.720, giá mô phỏng 66.610, +2,9 tr (+4,54%), giá trị 66,6 tr; 2 giao dịch, dòng đầu `21/09/2026 Nạp tiền — — 100.000.000 0` |
@@ -25,6 +29,8 @@ Bộ bàn giao, kịch bản và bằng chứng kỹ thuật đã sẵn sàng; *
 | Cảnh báo | 2 quy tắc `price_change` ngưỡng 5,0 đang bật/armed (Email + Trong ứng dụng); 0 cảnh báo đã kích hoạt |
 | Tài khoản đặt lại mật khẩu | Tài khoản dùng-một-lần riêng cho đoạn reset của walk; mật khẩu xoay vòng chỉ lưu tệp tạm ngoài repo |
 
+**Ghi chú trạng thái cuối (đọc-only lúc 10:32 +07:00, sau QA độc lập):** tài khoản demo ở trên không đổi (4 hình `version=4`, 5 job PDF `done`, 2 quy tắc cảnh báo); QA độc lập chạy trên tài khoản thử riêng trong cùng stack cô lập nên tổng stack thử có thêm dữ liệu QA (30 report job đều `done`, 2 dòng `chart_drawings`, 11 thư Mailpit local); stack vẫn 8/8 dịch vụ healthy, health 200. Đây là dữ liệu thử cô lập, không phải thay đổi của tài khoản demo hay hệ thống thật.
+
 **Chạy lại (chỉ sau khi xác minh lại đích `iprm-f12-demo`/cổng 19492):**
 
 - Mỗi lần chạy walk tự động hiện có sẽ **thêm 1 hình chữ nhật** (version tăng 1), **thêm 1 job báo cáo PDF `done`** và **đổi mật khẩu tài khoản đặt lại dùng-một-lần**. Trạng thái hiện tại (4 hình + 5 job) gồm 1 hình từ UI A, 3 hình từ 3 lần walk, 2 job từ 2 lần chạy Step B và 3 job từ 3 lần walk; đừng nhầm số lượng đó với lỗi.
@@ -32,9 +38,9 @@ Bộ bàn giao, kịch bản và bằng chứng kỹ thuật đã sẵn sàng; *
 - Nếu muốn reset mật khẩu tài khoản demo chính, phải cập nhật lại kênh cấp thông tin an toàn; khuyến nghị dùng tài khoản dùng-một-lần riêng cho đoạn trình diễn quên mật khẩu để không làm hỏng thông tin đăng nhập chính.
 - Bằng chứng kỹ thuật chi tiết: `deploy/qa/f12/README.md` và `%TEMP%\opencode\f12-turn3\` (JSON, ảnh chụp, PDF, script tạm ngoài Git).
 
-## Kịch bản 5 phút (bảng cho người trình bày)
+## Kịch bản 5 phút (bảng tham chiếu; diễn tập theo nhịp người trình bày đã BỎ QUA)
 
-Ước tính thời lượng là phân bổ cho người trình bày (nói + thao tác). "Đo tự động" là thời gian thao tác UI thật của walk kỹ thuật tự động lần 3 (20/12/2026), không gồm lời thoại/nhịp trình bày.
+Chủ dự án đã quyết định **BỎ QUA** diễn tập theo nhịp người trình bày; bảng dưới chỉ là bảng tham chiếu thao tác/lời thoại đã chuẩn bị trước quyết định. Cột "Ước tính" là phân bổ dự kiến, không phải thời lượng đã diễn tập. "Đo tự động" là thời gian thao tác UI thật của walk kỹ thuật tự động lần 3 (20/12/2026), không gồm lời thoại/nhịp trình bày và không phải thời lượng diễn tập.
 
 | Phút (ước tính) | Thao tác người trình bày | Lời thoại | Kết quả mong đợi | Ước tính | Đo tự động |
 |---|---|---|---|---|---|
@@ -45,9 +51,9 @@ Bộ bàn giao, kịch bản và bằng chứng kỹ thuật đã sẵn sàng; *
 | 4:00–5:00 | Mở Hồ sơ (`#/ho-so`); tổng kết và mời câu hỏi. | "Đã kiểm: lưu bản vẽ bền qua tải lại, báo cáo PDF và tải tệp khớp SHA, Ctrl+K, offline vẫn dùng được shell. Giới hạn: feed mô phỏng, AI stub; đặt lại mật khẩu chạy trên Mailpit local, không phải SMTP thật; TLS staging tin cậy, Google OAuth thật, backup/restore staging và nhánh lỗi báo cáo chưa kiểm." | Trang Hồ sơ hiển thị; không nêu số liệu/giới hạn nào vượt quá bằng chứng đã kiểm. | 1:00 | 0.89 s |
 | **Tổng** | | | | **5:00** | **8.072 s** (ngân sách 300 s) |
 
-## Kịch bản 10 phút (bảng cho người trình bày)
+## Kịch bản 10 phút (bảng tham chiếu; diễn tập theo nhịp người trình bày đã BỎ QUA)
 
-Dùng 5 phút đầu như kịch bản 5 phút; thêm 5 phút cho bản vẽ/lưu bền, cảnh báo, tạo báo cáo qua UI và đặt lại mật khẩu.
+Bảng tham chiếu dùng 5 phút đầu như bảng 5 phút; phần thêm gồm bản vẽ/lưu bền, cảnh báo, tạo báo cáo qua UI và đặt lại mật khẩu. Không có buổi diễn tập 10 phút theo nhịp người trình bày nào được thực hiện hay ghi PASS.
 
 | Phút (ước tính) | Thao tác người trình bày | Lời thoại | Kết quả mong đợi | Ước tính | Đo tự động |
 |---|---|---|---|---|---|
@@ -59,7 +65,7 @@ Dùng 5 phút đầu như kịch bản 5 phút; thêm 5 phút cho bản vẽ/lư
 | 9:00–10:00 | Về trang Đăng nhập → `Quên mật khẩu` → nhập email tài khoản dùng-một-lần riêng (lấy từ kênh an toàn) → gửi; mở Mailpit local `http://127.0.0.1:19493`, mở thư mới, bấm liên kết đặt lại; nhập mật khẩu mới 2 lần → xác nhận → đăng nhập lại. | "Đây là luồng quên mật khẩu thật trên ứng dụng nhưng thư đi qua Mailpit local — sandbox, không phải SMTP thật. Tài khoản dùng-một-lần riêng để không đổi mật khẩu tài khoản demo chính. Sau khi bấm liên kết, URL được làm sạch về `#/dang-nhap`." | Request 200; thư mới xuất hiện trong Mailpit local (độ trễ đo được 137 ms); trang đặt lại hiện 2 ô mật khẩu; confirm 200; báo thành công; đăng nhập lại 200; `/api/v1/auth/me` 200. Không chiếu mật khẩu/token lên màn hình. | 1:00 | 2.73 s |
 | **Tổng** | | | | **10:00** | **33.374 s** (ngân sách 600 s) |
 
-**Lưu ý khi diễn tập thật:** (1) sau khi bấm tạo báo cáo, thời gian chờ thực tế phụ thuộc tải worker, có thể lâu hơn mức ~2,8 s đo được; (2) đoạn đặt lại mật khẩu làm đổi mật khẩu tài khoản dùng-một-lần — phải lấy mật khẩu mới từ kênh an toàn cho lần sau; (3) nếu đã tạo thêm báo cáo/hình ở phần trước, số dòng/số phiên bản tăng tương ứng, không phải lỗi; (4) ghi thời lượng thực tế từng đoạn vào mẫu ghi chú cuối tài liệu, không sao chép số đo tự động thành thời lượng diễn tập.
+**Lưu ý cho bảng tham chiếu (không phải biên bản diễn tập):** (1) sau khi bấm tạo báo cáo, thời gian chờ thực tế phụ thuộc tải worker, có thể lâu hơn mức ~2,8 s đo được; (2) đoạn đặt lại mật khẩu làm đổi mật khẩu tài khoản dùng-một-lần — phải lấy mật khẩu mới từ kênh an toàn cho lần sau; (3) nếu đã tạo thêm báo cáo/hình ở phần trước, số dòng/số phiên bản tăng tương ứng, không phải lỗi; (4) **không** ghi các số đo tự động thành thời lượng diễn tập; do diễn tập đã **BỎ QUA**, không có thời lượng thực hay PASS cho diễn tập theo nhịp người trình bày.
 
 ## Dự phòng khi trình diễn
 
@@ -71,7 +77,9 @@ Dùng 5 phút đầu như kịch bản 5 phút; thêm 5 phút cho bản vẽ/lư
 6. **Hết giờ:** ở kịch bản 10 phút, cắt lần lượt cảnh báo (6:45–7:45), rồi phần vẽ thêm (5:00–6:45), giữ lại báo cáo và đặt lại mật khẩu nếu còn thời gian; ở kịch bản 5 phút, bỏ phần Hồ sơ hoặc rút gọn lời thoại, không bỏ lời nêu rõ dữ liệu mô phỏng.
 7. **Sự cố hạ tầng:** kiểm health bằng `curl --cacert <cert>` tới `https://localhost:19492/api/v1/health`; nếu 8 dịch vụ không khỏe, dừng và báo, không tự chạy seed/migration/down ngoài phạm vi được duyệt.
 
-## Danh sách kiểm trước khi diễn tập (pre-brief)
+## Danh sách kiểm tham chiếu trước buổi (lịch sử; không thực hiện vì diễn tập đã BỎ QUA)
+
+Ghi chú: danh sách dưới đây được giữ làm tham chiếu vận hành đã chuẩn bị trước quyết định của Chủ dự án; **không** phải điều kiện bàn giao hay kế hoạch diễn tập đang chờ thực hiện. Mọi thao tác nếu về sau được duyệt riêng vẫn chỉ áp dụng cho stack cô lập `iprm-f12-demo`/19492 và Mailpit local, không dùng 9443/8443.
 
 - [ ] Xác nhận chỉ dùng `iprm-f12-demo` trên WSL `iprm-f12`, cổng 19492; health 200; 8 dịch vụ healthy; không mở 9443/8443 hay Docker Desktop.
 - [ ] Đối chiếu nhanh định danh: sản phẩm `33ab6b1…`, DB head `0021_password_reset_tokens`, bundle `DVnLXcr_` SHA-256 `3C0FDE4E…`, overlay dùng thật `e13b2ad1…`.
@@ -81,19 +89,15 @@ Dùng 5 phút đầu như kịch bản 5 phút; thêm 5 phút cho bản vẽ/lư
 - [ ] Quyết định dùng kịch bản 5 hay 10 phút; in/để bảng trước mặt; có đồng hồ bấm giờ và người ghi chép thời lượng/lỗi.
 - [ ] Chuẩn bị ảnh dự phòng đã soát (không chứa thông tin đăng nhập/token) và câu nói rõ "ảnh dự phòng, không phải thao tác trực tiếp"; biết đường dẫn Mailpit local.
 - [ ] Kiểm tra TLS: nếu trình duyệt trình bày không mở được `https://localhost:19492` mà không tắt kiểm tra chứng chỉ, dừng và xin hướng dẫn (quyết định `ignoreHTTPSErrors` chỉ áp dụng cho Playwright cô lập, không cho trình duyệt thường).
-- [ ] Sau buổi: xóa/khóa tệp thông tin đăng nhập tạm ngoài Git; cập nhật mật khẩu tài khoản dùng-một-lần nếu đã reset; ghi kết quả diễn tập thật vào mẫu dưới đây (không ghi bí mật).
+- [ ] Sau buổi (nếu có): xóa/khóa tệp thông tin đăng nhập tạm ngoài Git; cập nhật mật khẩu tài khoản dùng-một-lần nếu đã reset; không ghi bí mật vào tài liệu.
 
-**Mẫu ghi nhận thời lượng diễn tập thật (điền sau khi có người trình bày — hiện để trống):**
-
-| Đoạn | Bắt đầu | Kết thúc | Thời lượng thực | Lỗi / ghi chú |
-|---|---|---|---|---|
-| 5 phút / 10 phút: | | | | |
+**Thời lượng diễn tập theo nhịp người trình bày:** **BỎ QUA** theo quyết định Chủ dự án (20/12/2026). Không có bảng thời lượng thực, không có tổng thời lượng diễn tập và không ghi PASS cho diễn tập; các số đo automated walk ở trên chỉ là bằng chứng kỹ thuật.
 
 ---
 
-## Kịch bản cũ: tham khảo lịch sử
+## Kịch bản cũ: tham khảo lịch sử (không dùng cho lượt F12)
 
-Cảnh báo: các lệnh build/seed ở phần cũ dưới đây chỉ dành cho môi trường demo cô lập sau khi xác minh đích; không chạy trên website 9443 thật nếu chưa được duyệt.
+Cảnh báo: các lệnh/đường dẫn build, seed và cổng 9443/8443 ở phần cũ dưới đây chỉ là lịch sử, **không** được dùng cho lượt F12 này và **không** được chạy trên website thật hay đích chưa được duyệt. Mọi thao tác đã thực hiện trong lượt F12 chỉ nhắm `iprm-f12-demo`/`https://localhost:19492` và Mailpit local.
 
 # Kịch bản demo màn hình Thị trường (khoảng 8 phút)
 

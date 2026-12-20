@@ -3,16 +3,54 @@
 Artifacts and evidence for running the F12 clean-build/demo stack on the approved
 `iprm-f12` WSL daemon without touching the protected IPRM stack.
 
-Status (handover, 20/12/2026): **SẴN SÀNG DIỄN TẬP · CHỜ NGƯỜI TRÌNH BÀY**.
+Status (final record handover, 20/12/2026): **CHỜ ĐIỀU PHỐI REVIEW VÀ CHỦ DỰ ÁN DUYỆT PUSH**.
 Clean build/up, core runtime, UI Step A (drawing create/autosave/reload/leave-return),
 UI Step B (report form via UI → queue → terminal status → UI download → PDF verify),
-Ctrl+K/offline checks and the automated 5/10-minute technical walk are **PASS**.
+Ctrl+K/offline checks and the automated 5/10-minute technical walk are **PASS** as
+technical evidence. Independent QA (`F12-KIỂM CUỐI`) read candidate record
+`228a021e99984423ed2ab8428d0636f3b8f0e54a` read-only and re-ran the key cases on the
+live test stack built from product `33ab6b1ff646f9c26ae8f8a019d709dca033aff3`; it
+independently reported **PASS** for report-job recovery, Ctrl+K/focus, password reset,
+persistent drawings, UI report creation/download and offline/feed.
 
-The presenter-paced 5/10-minute rehearsal is **BỊ CHẶN** (no human presenter in
-this session) and remains **CHƯA DIỄN TẬP**; presenter-ready 5/10-minute tables
-are in `docs/v3/kich-ban-demo.md`. Trusted staging TLS, real Google OAuth, real
-SMTP sandbox and backup/restore/rollback staging remain **CHƯA KIỂM**; the CI
-record SHA is **CHƯA CÓ RUN**. The F11 real-service matrix stays **CHƯA KIỂM**.
+The Owner decided that the presenter-paced 5/10-minute demo is **BỎ QUA** (waived):
+there was no complete presenter rehearsal, **no rehearsal duration** is recorded and the
+presenter demo is **not PASS**. Automated walk timings remain technical evidence only.
+Open gates remain **CHƯA KIỂM**: trusted staging TLS (the scoped `ignoreHTTPSErrors`
+approval is a test-only bypass, not TLS evidence), real Google OAuth, real SMTP sandbox
+(Mailpit is local evidence, not a real SMTP sandbox), backup/restore/rollback staging,
+the F11 real-service matrix and CI for the final record SHA (**CHƯA CÓ RUN**). The
+`iprm-f12` exception, `10.200.x` trial overlay and scoped Playwright bypass are recorded
+below with their limits; none waives or accepts any open gate. No push or F12
+self-acceptance has been performed; the final local record commit is a child of
+`228a021e99984423ed2ab8428d0636f3b8f0e54a`.
+
+## Final Owner decisions and QA evidence (20/12/2026)
+
+1. **`iprm-f12` exception:** the Owner approved a separate WSL/daemon on the **same
+   Windows host and physical disk** for the F12 clean build. Shared host, drive `C:`,
+   WSL2 resources and localhost are explicit limits; this is not an independent
+   machine or independent storage. Details are under "Target environment".
+2. **Overlay subnets `10.200.x`:** accepted for the F12 trial only, **conditional on
+   checking subnet, routes and listeners before running**. The actual used overlay and
+   line-ending/hash distinction are recorded under "Why an overlay"; the product's
+   default subnets were not repinned or changed.
+3. **`ignoreHTTPSErrors`:** approved only for isolated Playwright contexts performing
+   local UI checks on this test stack. It is a test-scope bypass, **not** trusted
+   staging TLS evidence; the Windows trust store and stack TLS configuration were not
+   changed.
+4. **Presenter-paced 5/10-minute demo:** the Owner decided to **BỎ QUA** the rehearsal.
+   There is no complete rehearsal duration and it is **not PASS**; the automated walk
+   timings are retained strictly as technical evidence.
+5. **Independent QA (`F12-KIỂM CUỐI`):** QA read record candidate
+   `228a021e99984423ed2ab8428d0636f3b8f0e54a` and tested the live stack built from
+   product `33ab6b1ff646f9c26ae8f8a019d709dca033aff3`. QA reported **PASS** for report
+   recovery, Ctrl+K/focus, password reset, persistent drawings, UI report creation and
+   download, and offline/feed. The record candidate SHA and product SHA are distinct.
+6. **Open gates:** trusted staging TLS, real Google OAuth, real SMTP sandbox (Mailpit
+   is local evidence only), and backup/restore/rollback staging remain **CHƯA KIỂM**.
+   They are not waived or accepted by these decisions. CI for the final record SHA is
+   **CHƯA CÓ RUN** until a real push triggers it.
 
 ## Target environment (verified in this turn)
 
@@ -29,41 +67,60 @@ Disk at survey: C: free ~40 GiB (start threshold 30, stop 20); VHDX dynamic ~2.5
 before build, ~5 GiB after. No hard 20 GB quota was proven (no Hyper-V module to
 read VHDX max size); `.wslconfig` sets only memory/swap.
 
+**Owner approval and limits for the `iprm-f12` exception (20/12/2026):** approved for
+the F12 clean build as a separate WSL daemon/distro **on the same Windows host and the
+same physical disk**, not as an independent machine or independent storage. The
+Windows host (`MachineGuid` above), physical drive `C:` (the distro VHDX
+`C:\iprm-f12\wsl\ext4.vhdx` is a dynamic file on `C:`), WSL2 CPU/RAM/kernel resources
+and the localhost/loopback interface (test ports `19491–19493`) are shared. Isolation
+is logical only: separate WSL distro `iprm-f12`, Docker daemon
+`8190974b-ab7b-486c-af24-c81dfd1895d3`, Docker root `/var/lib/docker-f12` and its own
+daemon socket; Docker Desktop's `iprm-v3`, `desktop-linux` context and `/var/lib/docker`
+were not changed or used for this stack.
+
 ## Why an overlay
 
 The pinned subnets `10.98.1.0/24` and `10.98.2.0/24` are already used on Docker
 Desktop by `iprm-v3_iprm_data` and `iprm-v3_iprm_web`, and localhost is shared
 between Windows and WSL distros. The overlay moves the test stack to
 `10.200.0.0/24` (api), `10.200.1.0/24` (data), `10.200.2.0/24` (web), a block that
-was verified free against 186 routes/networks. Overlay SHA-256:
+was verified free against 186 routes/networks. Actual used-artifact SHA-256:
 `e13b2ad13950e343efbe7750259fedda0a4e4f3b48e872e7fb70d05eb2410a68`.
 
-Overlay hash note (rechecked 20/12/2026): the artifact actually passed to Compose
-in this turn is the temp copy `%TEMP%\opencode\f12-prep3\compose.f12-overlay.yaml`
-(SHA-256 `e13b2ad13950e343efbe7750259fedda0a4e4f3b48e872e7fb70d05eb2410a68`,
-LF, 453 bytes). The tracked `deploy/qa/f12/compose.f12-overlay.yaml` is checked
-out with CRLF on Windows (469 bytes, worktree SHA-256
-`67dfb47e88418140a59009808afd2bdd4fb494dc63db1ac24de4b2e4eb7f1928`); after
-normalising CRLF→LF both files are byte-identical with the same LF SHA-256
-`e13b2ad13950e343efbe7750259fedda0a4e4f3b48e872e7fb70d05eb2410a68`. Git stores
-the LF form (`.gitattributes` / `core.autocrlf=true`), so the tracked blob and
-the used overlay do not differ in content.
+**Owner acceptance of overlay `10.200.x` (20/12/2026):** accepted for the F12
+trial **only**, conditional on checking subnet, routes and listeners before running
+(the preflight guard checks the live daemon networks, WSL routes and listeners before
+Build/Up). This does **not** repin, alter or waive the product's default subnets
+(`10.98.x`); product network configuration remains unchanged.
 
-Set `IPRM_API_SUBNET=10.200.0.0/24` and `FORWARDED_ALLOW_IPS=10.200.0.0/24` when
-the overlay is used, so the backend trusts the API range.
+Overlay hash note (rechecked 20/12/2026): the authoritative artifact actually passed
+to Compose in this turn is the temp copy
+`%TEMP%\opencode\f12-prep3\compose.f12-overlay.yaml` (SHA-256
+`e13b2ad13950e343efbe7750259fedda0a4e4f3b48e872e7fb70d05eb2410a68`, LF, 453 bytes).
+Git stores the LF content. On this record worktree (`core.autocrlf=true`) the tracked
+file is checked out with CRLF: 469 bytes, worktree SHA-256
+`67dfb47e88418140a59009808afd2bdd4fb494dc63db1ac24de4b2e4eb7f1928`. That CRLF hash
+is a representation-specific byte hash, not a different overlay; normalising CRLF→LF
+gives the same 453 bytes and the same used-artifact SHA-256 `e13b2ad1…410a68`. On an
+LF checkout (as QA read), the worktree file hashes directly to `e13b2ad1…410a68`.
 
-## Known guard gap (needs IMPLEMENT)
+Set `IPRM_API_SUBNET=10.200.0.0/24` and `FORWARDED_ALLOW_IPS=10.200.0.0/24` only for
+this F12 trial overlay, so the backend trusts the trial API range.
 
-The README guard calls `docker --context $Context` from Windows. A Windows Docker
-context with `host=unix:///var/run/docker.sock` cannot reach the WSL daemon
+## Guard/preflight WSL adapter used for this turn
+
+The standalone guard helper calls `docker --context $Context` from Windows. A Windows
+Docker context with `host=unix:///var/run/docker.sock` cannot reach the WSL daemon
 (`Cannot connect to the Docker daemon`), and `default`/`desktop-linux` both resolve
 to Docker Desktop. Inside `iprm-f12` the default context is the approved socket.
 
-Working adapter used for this turn: run docker through
-`wsl.exe -d iprm-f12 -e env <non-secret IPRM_/EDGE_/MAILPIT_/ALLOWED_ORIGINS vars> docker ...`,
-translate `C:\...` to `/mnt/c/...` for Compose path arguments, and keep Git and
-registry checks on Windows. The README block should be updated to this mode and
-its pinned subnets repinned to `10.200.x` before F12 sign-off.
+For this turn, `deploy/qa/f12/preflight.ps1` overlays the working adapter on the
+guard: run Docker through `wsl.exe -d iprm-f12 -e env <non-secret IPRM_/EDGE_/MAILPIT_/ALLOWED_ORIGINS vars> docker ...`,
+translate `C:\...` path arguments to `/mnt/c/...`, and keep Git and registry checks on
+Windows. The same preflight enforces the F12 `10.200.x` overlay, subnet/route/listener
+inventory, disk thresholds and exception checks before Build/Up. No product code or
+default subnet was repinned by this docs-only record; the overlay remains trial-only
+as accepted above.
 
 ## Commands used (reproducible)
 
@@ -124,7 +181,8 @@ UI demo checks were not run in that pass**. Later on 20/12/2026 the Owner approv
 scope-limited `ignoreHTTPSErrors` for isolated automated contexts on this stack only; see the
 next section.
 
-Alternatives, each needing a decision:
+Alternatives considered at that investigation time (historical; option 4 was later
+approved only in the scoped test form recorded below):
 1. Publicly trusted certificate (e.g. Let's Encrypt) for a hostname resolving to the test host
    (needs domain/DNS/ACME and approval).
 2. Firefox profile with the test CA imported (Firefox has its own store) plus automation
@@ -149,20 +207,21 @@ token or cookie was written to logs.
 | Enter on "Mở trình soạn script" opens the script editor (`.ed`) from both screens | **PASS (2/2)** |
 | Offline: app shell and palette stay interactive; recovers when online | **PASS** (1 console error recorded) |
 | Feed source | `IPRM_FEED_MODE=simulated`; chart badge "Mô phỏng" |
-| Timed automated walk (screen changes only) | 5-min script screens **2.11s**; 10-min **3.40s** |
+| Earlier scripted navigation walk only (historical; superseded by the full walk below) | 5-min screens **2.11s**; 10-min **3.40s** |
 
-The timed values are an automated navigation walk, **not** a human-paced 5/10-minute
-presentation rehearsal.
+The timed values are automated navigation, **not** a human-paced 5/10-minute
+presentation rehearsal; the full automated technical walk is recorded separately below.
 
-## Owner decision for scoped `ignoreHTTPSErrors` (20/12/2026)
+## Owner decision for scoped `ignoreHTTPSErrors` (approved 20/12/2026; test scope only)
 
 The Owner approved `ignoreHTTPSErrors: true` **only inside isolated Playwright contexts
-targeting `https://localhost:19492` on the `iprm-f12-demo` stack**, for the UI checks and
-demo-readiness evidence in this turn.
+targeting `https://localhost:19492` on the `iprm-f12-demo` stack**, for local UI checks
+and the demo-readiness evidence in this turn. This is a **test-scope bypass**, not CA
+trust and **not evidence for trusted staging TLS**; that staging gate remains **CHƯA KIỂM**.
 
 | Scope item | Decision / limit |
 |---|---|
-| Where it applies | Fresh headless Chromium context per run, launched from the existing checkout `C:/iprm-w/v3/frontend/node_modules/playwright` (nothing installed), `newContext({ ignoreHTTPSErrors: true, baseURL: 'https://localhost:19492', viewport: { width: 1440, height: 900 }, acceptDownloads: true })` |
+| Where it applies | Fresh isolated Playwright Chromium context per run (headless for automated checks; isolated persistent profile for the local presenter window), launched from the existing checkout `C:/iprm-w/v3/frontend/node_modules/playwright` (nothing installed), `newContext({ ignoreHTTPSErrors: true, baseURL: 'https://localhost:19492', viewport: { width: 1440, height: 900 }, acceptDownloads: true })`; scope guard allows only localhost:19492 and local Mailpit 127.0.0.1:19493 on demand |
 | Why | Isolated stack edge uses a self-signed leaf (`CN=localhost`, SAN `localhost`/`127.0.0.1`, SHA-256 fingerprint `3EA4FC204AF44520A07521733DB71FD6031FD1D7645BF053671001BA29AA0189`, valid to 2027-03-19); Windows root store must not be changed |
 | Not changed / not covered | Windows trust store, system/browser CA settings, Docker Desktop protected stack, `iprm-v3` project, ports 9443/8443, any other origin. This is a test-only bypass, **not** CA trust and **not** evidence for trusted staging TLS |
 | Evidence | Process-scoped `curl --cacert` checks against the edge leaf still PASS (`tls-check.sh`); bundle `/assets/index-DVnLXcr_.js` SHA-256 `3C0FDE4E61C1FDC3F36BEBFB80E591CFFBDDA069F534872BF1829628879C17F9` (re-read via `--cacert` at 09:42 +07:00) |
@@ -289,9 +348,40 @@ Mailpit holds 9 local messages.
 
 The timed values measure real UI operations in automation only; they include scripted wait
 times (including the real ~2.8–5 s report build wait) and **exclude presenter narration and
-pacing**. They are **not** a 5/10-minute rehearsal. Both automated totals fit their budgets.
+pacing**. They are **not** a 5/10-minute rehearsal; the Owner subsequently **waived** the
+presenter-paced demo (**BỎ QUA**). These timings remain technical evidence only.
 
-## Scripted rehearsal (earlier pass, 20/12/2026; kept as history)
+## Independent QA final report (`F12-KIỂM CUỐI`) on record candidate `228a021`
+
+Independent QA read record candidate `228a021e99984423ed2ab8428d0636f3b8f0e54a`
+(read-only; QA's own worktree was at `579da7cb2a1d34b35094dca1d11d9219440b38ca`, and QA
+flagged that milestone difference to coordination) and tested the live
+`iprm-f12-demo` stack built from product `33ab6b1ff646f9c26ae8f8a019d709dca033aff3`.
+Candidate `228a021` changes only the two docs files; the running stack was still the
+product-SHA build. QA re-verified daemon `8190974b-…`/root `/var/lib/docker-f12`,
+8 services healthy, health 200 at `https://localhost:19492`, bundle SHA-256
+`3C0FDE4E…79C17F9`, images edge `2593c4a09b06` / frontend `bce0c5886975` / backend
+`c7fc09875d43`, and DB head `0021_password_reset_tokens`. QA made no commit.
+
+| QA case (independent re-run on test data) | QA result | QA evidence summary |
+|---|---|---|
+| Report-job recovery (kill worker while a job is `running`, restart) | **PASS** | `running_left=1` after kill; restart → 30 jobs `done`, 0 hash mismatches, 39 PASS / 0 FAIL |
+| Ctrl+K / focus from Overview | **PASS** | opens, `role=dialog`/`aria-modal`/`aria-hidden`, initial focus, Tab trap, Shift+Tab trap, Esc returns focus |
+| Ctrl+K / focus from Chart board | **PASS** | same check set |
+| Password reset via UI + local Mailpit | **PASS** | request → mail token → confirm → re-login succeeded |
+| Persistent drawing | **PASS** | instrument 1: before 0 → after 1 → reload still 1, version 1 (using the correct two-click rectangle flow, not drag) |
+| Report creation/download via UI | **PASS** | job `ef6df246…` `done`; PDF downloaded via UI matched `file_sha256` and size (49,821 bytes) |
+| Offline / simulated feed | **PASS** | `Mô phỏng` badge; shell + palette usable offline; online recovery |
+
+QA recorded 16–17 console messages per run, mainly expected login-page 401 probes and
+intentional `ERR_INTERNET_DISCONNECTED` during the offline window; none blocked a case.
+QA also confirmed the external evidence files exist and contain the claimed IDs
+(`ad9f162d`, `b26b28fc` + `86e78ca6`, `189447cb` + `86e78ca6`) and the candidate docs do
+not claim a presenter-paced rehearsal PASS or invent a rehearsal duration. QA's final
+verdict was **CHƯA ĐỦ ĐIỀU KIỆN TRÌNH KÝ** because the open staging gates and the record
+CI run were still missing; this record does not self-accept or claim F12 sign-off.
+
+## Earlier scripted automated pass (historical, 20/12/2026)
 
 Timed with Playwright on the verified stack. The rehearsal user was seeded with
 `seed-demo-v2` (4 portfolios, transactions, paper group, alert rules, news); no credential is
@@ -310,62 +400,86 @@ recorded here. Drawing menu: Hình chữ nhật / Hình elip / Tam giác / Ghi c
 | offline steps 1-5 | PASS | shell and palette usable offline, online recovery |
 
 Automated action time: **8.83s** for the 5-minute script and **20.97s** for the 10-minute script,
-against the 300s/600s budgets. The difference is presenter narration and pacing, so the
-5/10-minute presentation rehearsal is **BỊ CHẶN** (needs a presenter). This is **not** a complete
-5/10-minute rehearsal. At that point drawing persistence and the report form were
-**CHƯA KIỂM**; both are now **PASS** in the Step A / Step B sections above (the earlier
-PARTIAL row is kept as history). Trusted staging TLS remains **CHƯA KIỂM**.
+against the 300s/600s budgets. This earlier pass was not a presenter-paced rehearsal and is
+kept as history. The Owner subsequently **waived** the presenter-paced 5/10-minute rehearsal
+(**BỎ QUA**): no complete rehearsal duration exists and it is **not PASS**. At that earlier
+point drawing persistence and the report form were **CHƯA KIỂM**; both later **PASS** in
+Step A / Step B and were independently re-verified by QA (the earlier PARTIAL row is kept
+as history). Trusted staging TLS remains **CHƯA KIỂM**.
 
-## Demo prep, handover and rehearsal status
+## Final demo decision, handover and state
 
-- Presenter-ready 5-minute and 10-minute tables (presenter action, talk track, expected
-  result, estimated time, measured automated time, initial/rerun state, fallback playbook,
-  pre-brief checklist) are in `docs/v3/kich-ban-demo.md`.
-- Status: **SẴN SÀNG DIỄN TẬP · CHỜ NGƯỜI TRÌNH BÀY**. No human presenter was present in
-  this session, so the presenter-paced rehearsal is **BỊ CHẶN / CHƯA DIỄN TẬP** and no
-  rehearsal duration is claimed. Automated technical walk: PASS 16/16 (5-min actions 8.072 s;
-  10-min actions 33.374 s; fallback 4.822 s).
-- Do not present the automated timings as rehearsal timings. During the real rehearsal,
-  record wall-clock duration and failures per segment in a new evidence file outside Git.
-- Demo run notes: each full run of the temp walk creates 1 rectangle (version increments by
-  1) and 1 done PDF report job, and rotates the disposable reset account's password. Current
-  handover state is 4 rectangles (v4), 5 demo report jobs (all 50031 bytes, same SHA-256),
-  2 active alert rules, 0 triggered alerts. A reset/rerun on the isolated stack should be
-  done only after re-verifying target identity; `seed-demo-v2` is the seed path referenced
-  above (it must not be run on 9443 or on unapproved stacks).
-- Temp evidence path for the presenter/support:
-  `%TEMP%\opencode\f12-turn3\` (scripts `setup-account.js`, `step-a-drawing.js`,
-  `step-b-report.js`, `demo-walk.js`, `verify_pdf.py`; JSON evidence, screenshots, PDFs).
-  Temp credential files stay outside Git and should be deleted/rotated when no longer needed.
+- The prepared 5-minute and 10-minute tables (presenter action, talk track, expected
+  result, estimated time, measured automated time, fallback playbook and pre-brief
+  reference) remain in `docs/v3/kich-ban-demo.md`, clearly marked as reference material.
+- **Owner decision (20/12/2026): presenter-paced 5/10-minute demo is BỎ QUA.** The earlier
+  "waiting presenter / rehearsal blocked" status is superseded. There is no complete
+  presenter-paced rehearsal, no rehearsal duration and no presenter-demo PASS.
+  Automated technical walk: PASS 16/16 (5-min actions 8.072 s; 10-min actions 33.374 s;
+  fallback 4.822 s) — technical evidence only, never a presenter rehearsal time.
+- A temporary presenter Chromium window had been opened earlier with a fresh isolated
+  profile and scoped `ignoreHTTPSErrors`; it was closed after route-only browsing
+  (09:56–10:11 +07:00) without any start/end markers. It produced no recorded rehearsal
+  segment or duration and is **not** counted as a rehearsal/PASS; its profile was
+  deleted. The Owner decision above supersedes the earlier waiting/blocked status.
+- Do not present automated timings as rehearsal timings or invent a rehearsal duration.
+  Because the rehearsal was waived, no human rehearsal timing log is required or claimed.
+- Demo run notes: each full automated walk creates 1 rectangle (version increments by 1)
+  and 1 done PDF report job in its run, and rotates the disposable reset account's
+  password. The demo account itself remains at 4 rectangles (v4), 5 demo PDF report jobs
+  (all 50031 bytes, same SHA-256), 2 active `price_change` alert rules and 0 triggered
+  alerts. Independent QA later added separate test data to the same isolated stack
+  (final read-only snapshot 10:32 +07:00: 30 report jobs all `done`, 2 `chart_drawings`
+  rows, 11 local Mailpit messages; 8/8 services healthy, health 200); that QA data does
+  not change the demo account state. Any rerun/reset stays on the isolated stack only
+  after re-verifying target identity; do not run seed/migration on 9443 or any other
+  unapproved target.
+- Temp evidence path for handover/support: `%TEMP%\opencode\f12-turn3\` (scripts
+  `setup-account.js`, `step-a-drawing.js`, `step-b-report.js`, `demo-walk.js`,
+  `verify_pdf.py`; JSON evidence, screenshots, PDFs) and QA/record temp artifacts under
+  `%TEMP%\opencode\f12-prep3\` / `f12-presenter\`. These are outside Git; evidence is
+  not tracked in the repository. Temp credential files remain outside Git with ACL
+  restricted to Owner + SYSTEM + Administrators, and the presenter browser profile was
+  deleted after the window closed; credentials have not yet been deleted/rotated. Never
+  commit passwords, cookies, tokens, reset links or credentials content.
 
-## Not verified
+## Not verified / open gates (unchanged)
 
-- Presenter-paced full 5/10-minute demo rehearsal: **CHƯA DIỄN TẬP / BỊ CHẶN** until a
-  presenter is available (only the automated technical walk above was timed).
+- Presenter-paced full 5/10-minute demo rehearsal: **BỎ QUA** by Owner decision (no
+  complete rehearsal duration, not PASS; only the automated technical walk is timed).
 - Multi-user/multi-tab drawing conflict (HTTP 409/merge): **CHƯA KIỂM**; drawing tool coverage
   is rectangle only, single headless context at 1440×900.
 - Report paths: XLSX generation, AI-summary enabled (provider is stub), failed-job/error UI
   rendering and retry: **CHƯA KIỂM**. PDF monthly success path, size/SHA/2-page verification
-  and UI download: PASS. Report wait time is a single isolated-stack measurement.
+  and UI download: PASS (re-verified independently by QA on separate test data). Report wait
+  time is a single isolated-stack measurement.
 - Alert evaluation/trigger UI (actual notification firing): **CHƯA KIỂM** in this turn; walk
   only observed existing active rules and the empty triggered-alert table.
-- F11 real services: trusted staging TLS, real Google OAuth (button absent on this isolated
-  config), real SMTP sandbox (Mailpit local PASS is a local sandbox, not evidence for a real
-  mail service), backup/restore/rollback on staging: **CHƯA KIỂM**. CI record SHA: **CHƯA CÓ RUN**.
+- Trusted staging TLS: **CHƯA KIỂM** (self-signed local edge + approved scoped
+  `ignoreHTTPSErrors` test bypass is not evidence). Real Google OAuth: **CHƯA KIỂM**
+  (button absent on this isolated config). Real SMTP sandbox: **CHƯA KIỂM** (local
+  Mailpit PASS is a local sandbox, not evidence for a real mail service). Backup/restore/
+  rollback on staging: **CHƯA KIỂM**. These open gates are not waived or accepted by the
+  F12 decisions above.
+- F11 real-service matrix: **CHƯA KIỂM**. CI for the final record SHA: **CHƯA CÓ RUN**.
 - Hard 20 GB VHDX quota (no Hyper-V module to read max size): **CHƯA KIỂM**.
 - Fallback already verified: the stack runs with `simulated` feed (no Binance dependency),
   stays interactive offline (shell + palette) and recovers online.
 
 ## Record commit and cleanup decision
 
-- This record is committed locally as a child of `579da7cb2a1d34b35094dca1d11d9219440b38ca`
-  (no push, no self-accept). The resulting commit SHA is reported in the commit result/final
-  handover because a commit cannot embed its own SHA.
+- The prior record candidate was committed locally as
+  `228a021e99984423ed2ab8428d0636f3b8f0e54a` (parent
+  `579da7cb2a1d34b35094dca1d11d9219440b38ca`), not pushed. This final record update is a
+  local child commit of `228a021e99984423ed2ab8428d0636f3b8f0e54a`; its resulting SHA
+  is reported in the final commit result/handover because a commit cannot embed its own
+  SHA. No F12 self-acceptance, no push.
 - Cleanup decision: the isolated `iprm-f12-demo` stack is **left running** (8 services
-  healthy, health 200) for the waiting presenter; no cleanup/down was performed. Only the
-  project `iprm-f12-demo` on WSL `iprm-f12` may be stopped later; Docker Desktop's `iprm-v3`
-  and ports 9443/8443 were not touched. Temp credentials/evidence remain outside Git under
-  `%TEMP%\opencode\f12-turn3\` for handover; delete/lock them down after the session.
+  healthy, health 200 at 10:32 +07:00) for handover/review; no cleanup/down was performed.
+  Only the project `iprm-f12-demo` on WSL `iprm-f12` may be stopped later; Docker Desktop's
+  `iprm-v3` and ports 9443/8443 were not touched. Presenter temp browser profile was
+  deleted; temp credentials/evidence remain outside Git under `%TEMP%\opencode\` for
+  handover (lock down/delete and rotate after the session as required).
 
 ## Stop the test stack
 
