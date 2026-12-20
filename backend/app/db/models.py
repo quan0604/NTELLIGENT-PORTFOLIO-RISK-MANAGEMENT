@@ -59,6 +59,7 @@ class User(Base):
     failed_login_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     locked_until: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
     last_login_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
+    email_verified_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
     assistant_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     assistant_enabled_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
     notify_email: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
@@ -87,6 +88,22 @@ class UserSession(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
     user_agent: Mapped[str | None] = mapped_column(Text, nullable=True)
     ip_address: Mapped[str | None] = mapped_column(INET, nullable=True)
+
+
+class EmailVerificationToken(Base):
+    """Mã xác thực email dùng một lần. Chỉ lưu SHA-256 (64 ký tự hex), không lưu mã gốc."""
+
+    __tablename__ = "email_verification_tokens"
+    __table_args__ = (Index("ix_email_verification_tokens_user_id", "user_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    token_hash: Mapped[str] = mapped_column(CHAR(64), nullable=False, unique=True)
+    expires_at: Mapped[datetime] = mapped_column(_TZ, nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
 
 
 class RiskProfile(Base):
