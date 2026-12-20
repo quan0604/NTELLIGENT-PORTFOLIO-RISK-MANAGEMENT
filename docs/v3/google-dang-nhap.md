@@ -24,7 +24,7 @@ Tạo OAuth client riêng cho staging và production; không dùng client secret
 
 ## Giao thức F03/F04
 
-1. Nút **Tiếp tục với Google** chỉ hiện khi `GET /api/v1/auth/providers` trả `google: true` và giao diện đang ở chế độ đăng nhập. Lỗi hoặc phản hồi không hợp lệ sẽ ẩn nút, còn đăng nhập mật khẩu vẫn dùng được.
+1. Nút **Tiếp tục với Google** chỉ hiện khi `GET /api/v1/auth/providers` trả `google: true` và giao diện đang ở chế độ đăng nhập hoặc đăng ký (ẩn ở quên/đặt lại mật khẩu). Lỗi hoặc phản hồi không hợp lệ sẽ ẩn nút, còn đăng nhập mật khẩu vẫn dùng được.
 2. Nút bắt đầu một lần `GET /api/v1/auth/google/start?ui=v3`. Backend tạo state ký, cookie flow Secure/HttpOnly và chuyển hướng tới Google.
 3. Backend xác minh state trước khi xử lý callback. Với flow V3 hợp lệ bị hủy hoặc lỗi, backend chuyển về `/#/dang-nhap?google_error=...` bằng mã allowlist như `cancelled`, `email_conflict`, `provider_error` hoặc `login_failed`, đồng thời xóa cookie flow. Giao diện đổi mã thành thông báo tiếng Việt an toàn rồi tiêu thụ tham số khỏi hash URL.
 4. Recovery khi state hợp lệ nhưng cookie flow thiếu, hỏng hoặc hết hạn chỉ điều hướng tới lỗi cố định; backend phát `Set-Cookie` xóa cookie `ipr_google_flow`, nhưng không đổi code lấy token và không tạo session. Callback V2 giữ JSON 401 `google_login_failed` và giao diện V3 giữ redirect nội bộ theo contract F03.

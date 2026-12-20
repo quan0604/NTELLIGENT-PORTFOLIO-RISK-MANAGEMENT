@@ -354,14 +354,16 @@ export function LoginPage({
               {mode === "login"
                 ? "Chào mừng trở lại. Dữ liệu của bạn được giữ nguyên từ v2."
                 : mode === "register"
-                  ? "Tạo tài khoản mới để theo dõi danh mục và cảnh báo giá."
+                  ? (googleEnabled
+                    ? "Tạo tài khoản mới để theo dõi danh mục và cảnh báo giá. Nút Google dùng cho cả tài khoản hiện có và đăng nhập lần đầu."
+                    : "Tạo tài khoản mới để theo dõi danh mục và cảnh báo giá.")
                   : mode === "forgot"
                     ? "Nhập email đã đăng ký để nhận liên kết đặt lại mật khẩu."
                     : "Nhập mật khẩu mới cho tài khoản của bạn."}
             </p>
           </div>
 
-          {googleEnabled && mode === "login" ? (
+          {googleEnabled && (mode === "login" || mode === "register") ? (
             <>
               <button
                 type="button"

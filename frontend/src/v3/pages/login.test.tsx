@@ -71,6 +71,8 @@ describe("v3 login and profile", () => {
 
     const withGoogle = renderToStaticMarkup(<LoginPage onSignedIn={vi.fn()} initialGoogleEnabled />);
     expect(withGoogle).toContain("Tiếp tục với Google");
+    expect(withGoogle).toContain('type="button"');
+    expect(withGoogle).toContain('id="gLogin"');
   });
 
   it("validates empty login form and picks the missing field to focus", async () => {

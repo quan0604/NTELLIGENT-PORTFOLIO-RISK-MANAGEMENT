@@ -26,6 +26,7 @@ function mockAuthRoutes(
   };
   const patches: Array<{ csrf: string | undefined; body: Record<string, unknown> }> = [];
   const googleStartRequests: string[] = [];
+  const authFormRequests: string[] = [];
   let instrumentsCalledWhileSignedOut = false;
 
   const install = async () => {
@@ -64,7 +65,13 @@ function mockAuthRoutes(
         }
         return;
       }
+      if (pathname === "/api/v1/auth/register") {
+        authFormRequests.push("/api/v1/auth/register");
+        await route.fulfill({ status: 201, json: { id: "u-new", email: "new@vidu.vn" } });
+        return;
+      }
       if (pathname === "/api/v1/auth/login") {
+        authFormRequests.push("/api/v1/auth/login");
         const body = request.postDataJSON() as { email?: string; password?: string };
         if (body.password === "wrong-pass") {
           await route.fulfill({
@@ -116,6 +123,7 @@ function mockAuthRoutes(
     install,
     getPatches: () => patches,
     getGoogleStartRequests: () => googleStartRequests,
+    getAuthFormRequests: () => authFormRequests,
     wasInstrumentsCalledWhileSignedOut: () => instrumentsCalledWhileSignedOut,
   };
 }
@@ -143,9 +151,10 @@ test("login form validation, API error, mode switch, forgot password, and Google
   await expect(page.locator("#loginErr")).toContainText("Nhập email và mật khẩu để đăng nhập.");
   await expect(page.locator("#pw")).toBeFocused();
 
-  // Forgot password switches to reset request mode and returns to login
+  // Forgot password switches to reset request mode, hides Google, and returns to login
   await page.getByRole("link", { name: "Quên mật khẩu" }).click();
   await expect(page.getByRole("heading", { name: "Quên mật khẩu" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tiếp tục với Google" })).toHaveCount(0);
   await page.getByRole("link", { name: "Đăng nhập" }).click();
   await expect(page.getByRole("heading", { name: "Đăng nhập" })).toBeVisible();
   await page.locator("#em").fill("lananh@vidu.vn");
@@ -155,12 +164,159 @@ test("login form validation, API error, mode switch, forgot password, and Google
   await page.getByRole("button", { name: "Đăng nhập" }).click();
   await expect(page.locator("#loginErr")).toContainText("Email hoặc mật khẩu không đúng.");
 
-  // Switch between login and register in the same frame
+  // Switch between login and register in the same frame; Google stays visible on both tabs
   await page.getByRole("link", { name: "Đăng ký" }).click();
   await expect(page.getByRole("heading", { name: "Đăng ký" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Tiếp tục với Google" })).toHaveCount(0);
+  await expect(page.locator("#gLogin")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Tiếp tục với Google" })).toBeVisible();
   await page.getByRole("link", { name: "Đăng nhập" }).click();
   await expect(page.getByRole("heading", { name: "Đăng nhập" })).toBeVisible();
+  await expect(page.locator("#gLogin")).toHaveCount(1);
+});
+
+test("Google is available on register and starts the existing V3 flow once", async ({ page }) => {
+  const api = mockAuthRoutes(page, { signedIn: false, googleProvider: true, googleStartDelayMs: 400, googleStartNoContent: true });
+  await api.install();
+  await page.goto("/#/dang-nhap");
+
+  await expect(page.locator("#gLogin")).toHaveCount(1);
+  await expect(page.locator("#gLogin")).toBeVisible();
+
+  await page.getByRole("link", { name: "Đăng ký" }).click();
+  await expect(page.getByRole("heading", { name: "Đăng ký" })).toBeVisible();
+
+  const google = page.locator("#gLogin");
+  await expect(google).toHaveCount(1);
+  await expect(google).toBeVisible();
+  await expect(google).toHaveText("Tiếp tục với Google");
+  await expect(google).toHaveAttribute("type", "button");
+
+  // Fill valid register values to verify Google button never submits the password registration form.
+  await page.locator("#em").fill("newuser@vidu.vn");
+  await page.locator("#pw").fill("valid-password-123");
+  await page.locator("#pw2").fill("valid-password-123");
+
+  await google.focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => api.getGoogleStartRequests().length).toBe(1);
+  await expect(google).toBeDisabled();
+  await expect(google).toHaveAttribute("aria-busy", "true");
+  await expect(google).toHaveText("Đang kết nối với Google...");
+
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Space");
+  await expect.poll(() => api.getGoogleStartRequests().length).toBe(1);
+
+  const retry = page.locator("#gLoginRetry");
+  await expect(retry).toHaveText("Không được chuyển hướng? Thử lại");
+  await retry.click();
+  await expect.poll(() => api.getGoogleStartRequests().length).toBe(2);
+  await expect(retry).toBeDisabled();
+  await expect(retry).toContainText("Đã thử lại.");
+  await retry.focus();
+  await page.keyboard.press("Space");
+  await expect.poll(() => api.getGoogleStartRequests().length).toBe(2);
+
+  // Reload and double-click on register tab: only one start request is sent per fresh page.
+  await page.reload();
+  await page.getByRole("link", { name: "Đăng ký" }).click();
+  await expect(page.locator("#gLogin")).toHaveCount(1);
+  await page.evaluate(() => {
+    const button = document.querySelector<HTMLButtonElement>("#gLogin");
+    button?.click();
+    button?.click();
+  });
+  await expect.poll(() => api.getGoogleStartRequests().length).toBe(3);
+
+  expect(api.getGoogleStartRequests()).toEqual([
+    "/api/v1/auth/google/start?ui=v3",
+    "/api/v1/auth/google/start?ui=v3",
+    "/api/v1/auth/google/start?ui=v3",
+  ]);
+  expect(api.getAuthFormRequests()).toEqual([]);
+
+  // Google stays hidden on forgot password and reset password modes even when provider is enabled.
+  await page.getByRole("link", { name: "Đăng nhập" }).click();
+  await page.getByRole("link", { name: "Quên mật khẩu" }).click();
+  await expect(page.getByRole("heading", { name: "Quên mật khẩu" })).toBeVisible();
+  await expect(page.locator("#gLogin")).toHaveCount(0);
+
+  await page.goto("/#/dang-nhap?reset_token=valid-reset-token-fixture");
+  await expect(page.getByRole("heading", { name: "Đặt lại mật khẩu" })).toBeVisible();
+  await expect(page.locator("#gLogin")).toHaveCount(0);
+});
+
+for (const providerState of [false, "error"] as const) {
+  test(`Google button stays hidden on login and register when provider is ${String(providerState)}`, async ({ page }) => {
+    const api = mockAuthRoutes(page, { signedIn: false, googleProvider: providerState });
+    await api.install();
+    await page.goto("/#/dang-nhap");
+
+    await expect(page.getByRole("heading", { name: "Đăng nhập" })).toBeVisible();
+    await expect(page.locator("#gLogin")).toHaveCount(0);
+
+    await page.getByRole("link", { name: "Đăng ký" }).click();
+    await expect(page.getByRole("heading", { name: "Đăng ký" })).toBeVisible();
+    await expect(page.locator("#gLogin")).toHaveCount(0);
+
+    await page.getByRole("link", { name: "Đăng nhập" }).click();
+    await page.getByRole("link", { name: "Quên mật khẩu" }).click();
+    await expect(page.getByRole("heading", { name: "Quên mật khẩu" })).toBeVisible();
+    await expect(page.locator("#gLogin")).toHaveCount(0);
+
+    await page.goto("/#/dang-nhap?reset_token=valid-reset-token-fixture");
+    await expect(page.getByRole("heading", { name: "Đặt lại mật khẩu" })).toBeVisible();
+    await expect(page.locator("#gLogin")).toHaveCount(0);
+  });
+}
+
+test("late provider response arriving after switching to register shows Google button once", async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  await page.addInitScript(() => {
+    const target = window as Window & { providerPending?: boolean; resolveLateProvider?: () => void };
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url === "/api/v1/auth/providers") {
+        target.providerPending = true;
+        return new Promise<Response>((resolve) => {
+          target.resolveLateProvider = () => resolve(new Response(JSON.stringify({ google: true }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }));
+        });
+      }
+      return originalFetch(input, init);
+    }) as typeof window.fetch;
+  });
+  const api = mockAuthRoutes(page, { signedIn: false, googleProvider: false, googleStartDelayMs: 300, googleStartNoContent: true });
+  await api.install();
+  await page.goto("/#/dang-nhap");
+  await page.waitForFunction(() => (window as Window & { providerPending?: boolean }).providerPending === true);
+  await expect(page.locator("#gLogin")).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Đăng ký" }).click();
+  await expect(page.getByRole("heading", { name: "Đăng ký" })).toBeVisible();
+  await expect(page.locator("#gLogin")).toHaveCount(0);
+
+  await page.evaluate(() => (window as Window & { resolveLateProvider?: () => void }).resolveLateProvider?.());
+  const google = page.locator("#gLogin");
+  await expect(google).toHaveCount(1);
+  await expect(google).toBeVisible();
+  await expect(google).toHaveAttribute("type", "button");
+  await expect(google).toHaveText("Tiếp tục với Google");
+
+  await page.locator("#em").fill("lateuser@vidu.vn");
+  await page.locator("#pw").fill("valid-password-123");
+  await page.locator("#pw2").fill("valid-password-123");
+
+  await google.focus();
+  await page.keyboard.press("Space");
+  await expect.poll(() => api.getGoogleStartRequests().length).toBe(1);
+  expect(api.getGoogleStartRequests()).toEqual(["/api/v1/auth/google/start?ui=v3"]);
+  expect(api.getAuthFormRequests()).toEqual([]);
+  expect(pageErrors).toEqual([]);
 });
 
 test("login password form works when Google provider fails", async ({ page }) => {
