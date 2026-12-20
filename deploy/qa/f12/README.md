@@ -131,8 +131,31 @@ token or cookie was written to logs.
 | Timed automated walk (screen changes only) | 5-min script screens **2.11s**; 10-min **3.40s** |
 
 The timed values are an automated navigation walk, **not** a human-paced 5/10-minute
-presentation rehearsal. The full script (transactions, risk numbers, drawings, UI password
-reset) is not fully automated and remains **CHƯA KIỂM**. Trusted staging TLS remains **CHƯA KIỂM**.
+presentation rehearsal.
+
+## Scripted rehearsal (20/12/2026)
+
+Timed with Playwright on the verified stack. The rehearsal user was seeded with
+`seed-demo-v2` (4 portfolios, transactions, paper group, alert rules, news); no credential is
+recorded here. Drawing menu: Hình chữ nhật / Hình elip / Tam giác / Ghi chú chữ / Cờ đánh dấu.
+
+| Segment | Result | Time |
+|---|---|---|
+| m1 login (UI) | PASS | 0.67s |
+| m2 overview / transactions | PASS | 1.23s / 1.23s (2 transaction rows) |
+| m3 risk / reports / account | PASS | 1.23s each (risk row present) |
+| m4 chart / Ctrl+K script | PASS | 1.89s / 0.12s (badge "Mô phỏng") |
+| m6 chart reload / drawings | PASS | 1.43s / 3.31s (drag done, persistence NOT asserted) |
+| m7 alerts | PASS | 1.23s |
+| m8 report create (UI) | PARTIAL | 2.06s (control clicked, form not scripted; API path PASS) |
+| m9 password reset (Mailpit UI) | PASS | 4.11s |
+| offline steps 1-5 | PASS | shell and palette usable offline, online recovery |
+
+Automated action time: **8.83s** for the 5-minute script and **20.97s** for the 10-minute script,
+against the 300s/600s budgets. The difference is presenter narration and pacing, so the
+5/10-minute presentation rehearsal is **BỊ CHẶN** (needs a presenter). This is **not** a complete
+5/10-minute rehearsal. Drawing persistence and the report form remain **CHƯA KIỂM**.
+Trusted staging TLS remains **CHƯA KIỂM**.
 
 ## Not verified
 
