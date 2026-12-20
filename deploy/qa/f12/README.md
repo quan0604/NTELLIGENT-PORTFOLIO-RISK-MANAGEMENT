@@ -83,6 +83,36 @@ Compose base (paths translated to `/mnt/c/...` inside WSL):
 Image IDs (local): backend `c7fc09875d43`, frontend `bce0c5886975`, edge `2593c4a09b06`.
 These are local image IDs, not registry digests.
 
+## TLS for UI checks (investigated 20/12/2026)
+
+The edge serves a self-signed leaf: `CN=localhost`, SAN `DNS:localhost, IP:127.0.0.1`,
+SHA-256 fingerprint `3EA4FC204AF44520A07521733DB71FD6031FD1D7645BF053671001BA29AA0189`,
+valid to 2027-03-19. Read it with `docker exec iprm-f12-demo-edge-1 cat /etc/nginx/tls/cert.pem`.
+
+Process-scoped trust verification (no OS store change), see `tls-check.sh`:
+
+| Check | Result |
+|---|---|
+| `curl --cacert cert.pem https://localhost:19492/api/v1/health` | 200 |
+| `curl --cacert cert.pem https://127.0.0.1:19492/api/v1/health` | 200 (SAN IP) |
+| `--resolve wronghost.invalid:19492:127.0.0.1` with `--cacert` | hostname mismatch (verification is real) |
+| no `--cacert` | self-signed error (what the browser shows) |
+
+The in-app browser is Chromium on Windows, which reads the Windows root store; there is no
+per-process/per-profile CA store, and the browser tool exposes no launch flags. Trusting the
+test CA there would require changing the OS store (not allowed) or bypassing certificate
+checks (not allowed). So **Ctrl+K and the UI demo rehearsal were not run**.
+
+Alternatives, each needing a decision:
+1. Publicly trusted certificate (e.g. Let's Encrypt) for a hostname resolving to the test host
+   (needs domain/DNS/ACME and approval).
+2. Firefox profile with the test CA imported (Firefox has its own store) plus automation
+   (needs Firefox/Playwright installed and approved).
+3. Chromium inside WSL with a custom NSS DB plus Playwright (needs install).
+4. Explicit approval of a scoped test-only bypass (`ignoreHTTPSErrors` /
+   `--ignore-certificate-errors-spki-list`) - a bypass, not CA trust.
+5. Defer UI checks to the 29/12 machine with trusted TLS.
+
 ## Not verified
 
 - Ctrl+K editor (Tab/Shift+Tab/Esc/focus return) from Overview and Chart board: **SKIP**, the in-app
