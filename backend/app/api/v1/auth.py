@@ -32,6 +32,8 @@ from app.schemas.auth import (
     PasswordResetRequest,
     RegisterRequest,
     RegisterResponse,
+    SessionListOut,
+    SessionOut,
     UserOut,
 )
 from app.services import auth as auth_service
@@ -160,6 +162,67 @@ def get_current_user(auth: CurrentAuth) -> AuthMeOut:
         session_created_at=auth.session.created_at,
         google_linked=auth.user.google_sub is not None,
     )
+
+
+@router.get("/sessions", response_model=SessionListOut, operation_id="listSessions")
+def list_sessions(
+    response: Response,
+    auth: CurrentAuth,
+    db: DbSession,
+    settings: AppSettings,
+    now: Now,
+) -> SessionListOut:
+    rows = auth_service.list_active_sessions(db, user=auth.user, settings=settings, now=now)
+    current_id = auth.session.id
+    ordered = sorted(rows, key=lambda row: 0 if row.id == current_id else 1)
+    response.headers["Cache-Control"] = "no-store"
+    return SessionListOut(
+        items=[
+            SessionOut(
+                id=str(row.id),
+                created_at=row.created_at,
+                last_seen_at=row.last_seen_at,
+                expires_at=row.expires_at,
+                device=auth_service.summarize_device(row.user_agent),
+                is_current=row.id == current_id,
+            )
+            for row in ordered
+        ]
+    )
+
+
+@router.delete(
+    "/sessions/{session_id}",
+    status_code=204,
+    response_class=Response,
+    operation_id="revokeSession",
+    responses={
+        204: {"description": "Đã thu hồi phiên (hoặc phiên đã thu hồi trước đó)."},
+        401: {"description": "Chưa đăng nhập hoặc phiên đã hết hạn."},
+        403: {"description": "Thiếu hoặc sai mã CSRF."},
+        404: {"description": "Không tìm thấy phiên đăng nhập."},
+    },
+)
+def revoke_session(
+    session_id: str,
+    request: Request,
+    auth: CsrfAuth,
+    db: DbSession,
+    settings: AppSettings,
+    now: Now,
+) -> Response:
+    revoked_current = auth_service.revoke_session(
+        db,
+        user=auth.user,
+        session_id=session_id,
+        acting_session_id=auth.session.id,
+        now=now,
+        request_id=request_id_of(request),
+    )
+    response = Response(status_code=204)
+    if revoked_current:
+        clear_session_cookie(response, settings=settings)
+    return response
 
 
 def _google_enabled(settings: Settings) -> bool:

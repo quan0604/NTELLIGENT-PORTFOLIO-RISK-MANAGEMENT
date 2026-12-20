@@ -463,6 +463,113 @@ def logout(db: Session, *, user: User, row: UserSession, now: datetime, request_
     db.commit()
 
 
+def summarize_device(user_agent: str | None) -> str:
+    """Rút gọn User-Agent thành nhãn trình duyệt/hệ điều hành thuần, an toàn để hiển thị."""
+    if not user_agent or not user_agent.strip():
+        return "Không rõ thiết bị"
+    ua = user_agent[:USER_AGENT_MAX_LENGTH].lower()
+    if "edg/" in ua:
+        browser = "Edge"
+    elif "opr/" in ua or "opera" in ua:
+        browser = "Opera"
+    elif "chrome/" in ua or "crios/" in ua:
+        browser = "Chrome"
+    elif "firefox/" in ua or "fxios/" in ua:
+        browser = "Firefox"
+    elif "safari/" in ua:
+        browser = "Safari"
+    else:
+        browser = ""
+
+    if "iphone" in ua:
+        os_name = "iOS"
+    elif "ipad" in ua:
+        os_name = "iPadOS"
+    elif "android" in ua:
+        os_name = "Android"
+    elif "windows" in ua:
+        os_name = "Windows"
+    elif "mac os x" in ua or "macintosh" in ua:
+        os_name = "macOS"
+    elif "linux" in ua:
+        os_name = "Linux"
+    else:
+        os_name = ""
+
+    if browser and os_name:
+        return f"{browser} trên {os_name}"
+    if browser:
+        return browser
+    if os_name:
+        return os_name
+    return "Thiết bị khác"
+
+
+def list_active_sessions(
+    db: Session,
+    *,
+    user: User,
+    settings: Settings,
+    now: datetime,
+) -> list[UserSession]:
+    """Liệt kê các phiên đang còn hiệu lực của chính người dùng."""
+    idle_cutoff = now - timedelta(minutes=settings.session_idle_minutes)
+    return list(
+        db.scalars(
+            select(UserSession)
+            .where(
+                UserSession.user_id == user.id,
+                UserSession.revoked_at.is_(None),
+                UserSession.expires_at > now,
+                UserSession.last_seen_at > idle_cutoff,
+            )
+            .order_by(UserSession.last_seen_at.desc(), UserSession.created_at.desc(), UserSession.id.asc())
+        ).all()
+    )
+
+
+def revoke_session(
+    db: Session,
+    *,
+    user: User,
+    session_id: str,
+    acting_session_id: uuid.UUID,
+    now: datetime,
+    request_id: str | None,
+) -> bool:
+    """Thu hồi một phiên của chính người dùng; idempotent nếu đã thu hồi. Trả True nếu thu hồi phiên hiện tại."""
+    try:
+        sid = uuid.UUID(session_id)
+    except ValueError:
+        raise ApiError(404, "not_found", "Không tìm thấy phiên đăng nhập.") from None
+
+    row = db.scalar(
+        select(UserSession)
+        .where(UserSession.id == sid, UserSession.user_id == user.id)
+        .with_for_update()
+    )
+    if row is None:
+        raise ApiError(404, "not_found", "Không tìm thấy phiên đăng nhập.")
+
+    is_current = row.id == acting_session_id
+    if row.revoked_at is None:
+        row.revoked_at = now
+        audit.record(
+            db,
+            action="auth.session_revoked",
+            now=now,
+            actor_user_id=user.id,
+            entity_type="session",
+            entity_id=str(row.id),
+            request_id=request_id,
+            details={"revoked_current": is_current},
+        )
+        db.commit()
+    else:
+        db.rollback()
+    return is_current
+
+
 def public_user_fields(user: User) -> dict[str, Any]:
     return {
         "id": str(user.id),

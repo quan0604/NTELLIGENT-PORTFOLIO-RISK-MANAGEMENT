@@ -514,6 +514,58 @@ paths:
                 google_linked: false
         '401':
           $ref: '#/components/responses/Unauthenticated'
+  /api/v1/auth/sessions:
+    get:
+      tags:
+      - auth
+      operationId: listSessions
+      summary: Liệt kê các phiên đang hoạt động của chính mình
+      description: Trả danh sách phiên còn hiệu lực (chưa thu hồi, chưa hết hạn tuyệt đối/nhàn rỗi). Chỉ trả thời gian, thiết bị rút gọn và cờ phiên hiện tại.
+      x-status: implemented
+      x-task: SEC-01
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Danh sách phiên đang hoạt động.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              description: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+  /api/v1/auth/sessions/{session_id}:
+    delete:
+      tags:
+      - auth
+      operationId: revokeSession
+      summary: Thu hồi một phiên đăng nhập của chính mình
+      description: Idempotent nếu phiên đã thu hồi trước đó. ID ngoài phạm vi hoặc sai định dạng trả 404. Nếu thu hồi chính phiên hiện tại, cookie phiên bị xóa.
+      x-status: implemented
+      x-task: SEC-01
+      security:
+      - cookieAuth: []
+        csrfHeader: []
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Đã thu hồi phiên (hoặc phiên đã thu hồi trước đó).
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/v1/profile/risk:
     get:
       tags:
@@ -7408,6 +7460,48 @@ components:
           google_linked:
             type: boolean
             description: Tài khoản đã liên kết danh tính Google hay chưa.
+    SessionItem:
+      type: object
+      required:
+      - id
+      - created_at
+      - last_seen_at
+      - expires_at
+      - device
+      - is_current
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          description: Định danh UUID của phiên.
+        created_at:
+          type: string
+          format: date-time
+          description: Thời điểm tạo phiên (UTC).
+        last_seen_at:
+          type: string
+          format: date-time
+          description: Thời điểm hoạt động gần nhất (UTC).
+        expires_at:
+          type: string
+          format: date-time
+          description: Thời điểm hết hạn tuyệt đối (UTC).
+        device:
+          type: string
+          description: Nhãn thiết bị/trình duyệt rút gọn an toàn.
+        is_current:
+          type: boolean
+          description: True nếu đây là phiên đang thực hiện yêu cầu.
+    SessionList:
+      type: object
+      required:
+      - items
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SessionItem'
     PasswordResetRequest:
       type: object
       required:

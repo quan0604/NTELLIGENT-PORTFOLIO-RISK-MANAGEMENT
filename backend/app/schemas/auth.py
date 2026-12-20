@@ -94,6 +94,19 @@ class AuthMeOut(AuthSessionOut):
     google_linked: bool
 
 
+class SessionOut(BaseModel):
+    id: str
+    created_at: Rfc3339
+    last_seen_at: Rfc3339
+    expires_at: Rfc3339
+    device: str
+    is_current: bool
+
+
+class SessionListOut(BaseModel):
+    items: list[SessionOut]
+
+
 class PasswordResetRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
