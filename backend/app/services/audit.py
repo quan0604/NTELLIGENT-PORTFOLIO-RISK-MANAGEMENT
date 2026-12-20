@@ -23,6 +23,7 @@ AUDIT_ACTIONS = frozenset(
         "auth.logout",
         "auth.email_verified",
         "auth.verification_email_resent",
+        "auth.google_linked",
         "risk_profile.saved",
         "portfolio.created",
         "portfolio.updated",

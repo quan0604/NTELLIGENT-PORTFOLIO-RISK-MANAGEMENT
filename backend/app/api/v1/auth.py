@@ -173,8 +173,13 @@ def _google_enabled(settings: Settings) -> bool:
     from urllib.parse import urlsplit
     try:
         base = urlsplit(settings.public_base_url)
+        allowed_scheme = base.scheme == 'https' or (
+            not settings.cookie_secure
+            and base.scheme == 'http'
+            and base.hostname in ('localhost', '127.0.0.1')
+        )
         return bool(settings.google_client_id.strip() and settings.google_client_secret.get_secret_value()
-                    and base.scheme == 'https' and base.hostname and base.port != 0
+                    and allowed_scheme and base.hostname and base.port != 0
                     and base.username is None and base.password is None
                     and base.path in ('', '/') and not base.query and not base.fragment)
     except ValueError:

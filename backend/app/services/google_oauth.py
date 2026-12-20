@@ -7,6 +7,7 @@ import math
 import secrets
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Literal
 
 from app.core.errors import ApiError
 
@@ -20,10 +21,18 @@ class FlowState:
     state: str
     nonce: str
     verifier: str
+    intent: Literal['login', 'link'] = 'login'
+    link_user_id: str | None = None
 
 
-def new_flow() -> FlowState:
-    return FlowState(*(secrets.token_urlsafe(32) for _ in range(3)))
+def new_flow(*, intent: Literal['login', 'link'] = 'login', link_user_id: str | None = None) -> FlowState:
+    if intent not in ('login', 'link'):
+        raise ValueError('Invalid OAuth flow intent')
+    if intent == 'link' and (not isinstance(link_user_id, str) or not link_user_id.strip()):
+        raise ValueError('link_user_id is required for link flow')
+    if intent == 'login' and link_user_id is not None:
+        raise ValueError('link_user_id must be None for login flow')
+    return FlowState(*(secrets.token_urlsafe(32) for _ in range(3)), intent=intent, link_user_id=link_user_id)
 
 
 def code_challenge(verifier: str) -> str:
@@ -66,8 +75,14 @@ def _unb64(value: str) -> bytes:
 def sign_flow(flow: FlowState, *, secret: str, now: datetime) -> str:
     import hmac
     import json
-    payload = _b64(json.dumps({'state': flow.state, 'nonce': flow.nonce, 'verifier': flow.verifier,
-                               'iat': int(now.timestamp())}, separators=(',', ':')).encode())
+    payload = _b64(json.dumps({
+        'state': flow.state,
+        'nonce': flow.nonce,
+        'verifier': flow.verifier,
+        'intent': flow.intent,
+        'link_user_id': flow.link_user_id,
+        'iat': int(now.timestamp()),
+    }, separators=(',', ':')).encode())
     mac = hmac.new(secret.encode(), ('google-flow:' + payload).encode(), hashlib.sha256).digest()
     return payload + '.' + _b64(mac)
 
@@ -86,7 +101,15 @@ def read_flow(cookie: str | None, *, secret: str, now: datetime) -> FlowState:
         age = now.timestamp() - data['iat']
         if not 0 <= age <= 600 or any(not isinstance(data[k], str) or not data[k] for k in ('state','nonce','verifier')):
             raise ValueError()
-        return FlowState(data['state'], data['nonce'], data['verifier'])
+        intent = data.get('intent', 'login')
+        link_user_id = data.get('link_user_id')
+        if intent not in ('login', 'link'):
+            raise ValueError()
+        if intent == 'link' and (not isinstance(link_user_id, str) or not link_user_id.strip()):
+            raise ValueError()
+        if intent == 'login' and link_user_id is not None:
+            raise ValueError()
+        return FlowState(data['state'], data['nonce'], data['verifier'], intent=intent, link_user_id=link_user_id)
     except (ValueError, TypeError, KeyError, UnicodeError, OverflowError):
         raise _failure() from None
 

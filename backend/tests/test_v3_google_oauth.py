@@ -95,3 +95,60 @@ def test_exchange_rejects_missing_or_invalid_token(response):
     with pytest.raises(ApiError) as error:
         exchange_code(Settings(google_client_id='client',google_client_secret='fake-secret'), 'fake', 'verifier', http_post=lambda *_: response)
     assert error.value.code == 'google_login_failed'
+
+
+
+def test_flow_sign_and_read_supports_login_and_link_intents():
+    from app.services.google_oauth import FlowState, new_flow, read_flow, sign_flow
+
+    login_flow = new_flow()
+    assert login_flow.intent == 'login'
+    assert login_flow.link_user_id is None
+    restored_login = read_flow(sign_flow(login_flow, secret='s', now=NOW), secret='s', now=NOW)
+    assert restored_login == login_flow
+
+    link_flow = new_flow(intent='link', link_user_id='user-123')
+    assert link_flow.intent == 'link'
+    assert link_flow.link_user_id == 'user-123'
+    restored_link = read_flow(sign_flow(link_flow, secret='s', now=NOW), secret='s', now=NOW)
+    assert restored_link == link_flow
+
+    for bad in (
+        FlowState('st', 'no', 've', intent='link', link_user_id=None),
+        FlowState('st', 'no', 've', intent='link', link_user_id='   '),
+        FlowState('st', 'no', 've', intent='login', link_user_id='user-123'),
+        FlowState('st', 'no', 've', intent='unknown', link_user_id=None),  # type: ignore[arg-type]
+    ):
+        with pytest.raises(ApiError):
+            read_flow(sign_flow(bad, secret='s', now=NOW), secret='s', now=NOW)
+
+
+def test_google_enabled_allows_loopback_http_only_when_cookie_insecure():
+    from app.api.v1.auth import _google_enabled
+
+    def cfg(base: str, *, secure: bool) -> Settings:
+        return Settings(
+            _env_file=None,
+            google_client_id='client',
+            google_client_secret='secret',
+            public_base_url=base,
+            cookie_secure=secure,
+        )
+
+    assert _google_enabled(cfg('https://example.com', secure=True)) is True
+    assert _google_enabled(cfg('http://localhost:5173', secure=True)) is False
+    assert _google_enabled(cfg('http://127.0.0.1:5173', secure=True)) is False
+
+    assert _google_enabled(cfg('http://localhost:5173', secure=False)) is True
+    assert _google_enabled(cfg('http://127.0.0.1:5173', secure=False)) is True
+    assert _google_enabled(cfg('https://example.com', secure=False)) is True
+    assert _google_enabled(cfg('http://example.com', secure=False)) is False
+    assert _google_enabled(cfg('http://localhost.evil.com', secure=False)) is False
+    assert _google_enabled(cfg('http://localhost:5173/path', secure=False)) is False
+    assert _google_enabled(cfg('http://user@localhost:5173', secure=False)) is False
+
+
+def test_audit_actions_include_google_linked():
+    from app.services.audit import AUDIT_ACTIONS
+
+    assert 'auth.google_linked' in AUDIT_ACTIONS
