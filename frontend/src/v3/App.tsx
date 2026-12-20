@@ -351,8 +351,8 @@ function V3Workspace() {
       />
     );
   }
-  if (session.status === "checking") return <main className="app"><div className="main"><div className="page scroll"><Loading /></div></div></main>;
-  if (session.status === "error") return <main className="app"><div className="main"><div className="page scroll"><ErrorBlock title="Không kiểm tra được phiên đăng nhập" onRetry={session.retry} /></div></div></main>;
+  if (session.status === "checking") return <main className="app" style={{ gridTemplateColumns: "1fr" }}><div className="main"><div className="page scroll"><Loading /></div></div></main>;
+  if (session.status === "error") return <main className="app" style={{ gridTemplateColumns: "1fr" }}><div className="main"><div className="page scroll"><ErrorBlock title="Không kiểm tra được phiên đăng nhập" onRetry={session.retry} /></div></div></main>;
   if (session.status === "signed-out" || route.id === "dang-nhap") {
     return (
       <LoginPage
