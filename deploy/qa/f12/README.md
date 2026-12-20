@@ -3,9 +3,16 @@
 Artifacts and evidence for running the F12 clean-build/demo stack on the approved
 `iprm-f12` WSL daemon without touching the protected IPRM stack.
 
-Status: **partial** - clean build/up and core runtime checks done; UI demo
-rehearsal, report-job recovery, Ctrl+K and the F11 real-service matrix are
-**CHƯA KIỂM**.
+Status (handover, 20/12/2026): **SẴN SÀNG DIỄN TẬP · CHỜ NGƯỜI TRÌNH BÀY**.
+Clean build/up, core runtime, UI Step A (drawing create/autosave/reload/leave-return),
+UI Step B (report form via UI → queue → terminal status → UI download → PDF verify),
+Ctrl+K/offline checks and the automated 5/10-minute technical walk are **PASS**.
+
+The presenter-paced 5/10-minute rehearsal is **BỊ CHẶN** (no human presenter in
+this session) and remains **CHƯA DIỄN TẬP**; presenter-ready 5/10-minute tables
+are in `docs/v3/kich-ban-demo.md`. Trusted staging TLS, real Google OAuth, real
+SMTP sandbox and backup/restore/rollback staging remain **CHƯA KIỂM**; the CI
+record SHA is **CHƯA CÓ RUN**. The F11 real-service matrix stays **CHƯA KIỂM**.
 
 ## Target environment (verified in this turn)
 
@@ -30,6 +37,17 @@ between Windows and WSL distros. The overlay moves the test stack to
 `10.200.0.0/24` (api), `10.200.1.0/24` (data), `10.200.2.0/24` (web), a block that
 was verified free against 186 routes/networks. Overlay SHA-256:
 `e13b2ad13950e343efbe7750259fedda0a4e4f3b48e872e7fb70d05eb2410a68`.
+
+Overlay hash note (rechecked 20/12/2026): the artifact actually passed to Compose
+in this turn is the temp copy `%TEMP%\opencode\f12-prep3\compose.f12-overlay.yaml`
+(SHA-256 `e13b2ad13950e343efbe7750259fedda0a4e4f3b48e872e7fb70d05eb2410a68`,
+LF, 453 bytes). The tracked `deploy/qa/f12/compose.f12-overlay.yaml` is checked
+out with CRLF on Windows (469 bytes, worktree SHA-256
+`67dfb47e88418140a59009808afd2bdd4fb494dc63db1ac24de4b2e4eb7f1928`); after
+normalising CRLF→LF both files are byte-identical with the same LF SHA-256
+`e13b2ad13950e343efbe7750259fedda0a4e4f3b48e872e7fb70d05eb2410a68`. Git stores
+the LF form (`.gitattributes` / `core.autocrlf=true`), so the tracked blob and
+the used overlay do not differ in content.
 
 Set `IPRM_API_SUBNET=10.200.0.0/24` and `FORWARDED_ALLOW_IPS=10.200.0.0/24` when
 the overlay is used, so the backend trusts the API range.
@@ -101,7 +119,10 @@ Process-scoped trust verification (no OS store change), see `tls-check.sh`:
 The in-app browser is Chromium on Windows, which reads the Windows root store; there is no
 per-process/per-profile CA store, and the browser tool exposes no launch flags. Trusting the
 test CA there would require changing the OS store (not allowed) or bypassing certificate
-checks (not allowed). So **Ctrl+K and the UI demo rehearsal were not run**.
+checks (not allowed). At investigation time neither route was approved, so **Ctrl+K and the
+UI demo checks were not run in that pass**. Later on 20/12/2026 the Owner approved a
+scope-limited `ignoreHTTPSErrors` for isolated automated contexts on this stack only; see the
+next section.
 
 Alternatives, each needing a decision:
 1. Publicly trusted certificate (e.g. Let's Encrypt) for a hostname resolving to the test host
@@ -133,7 +154,144 @@ token or cookie was written to logs.
 The timed values are an automated navigation walk, **not** a human-paced 5/10-minute
 presentation rehearsal.
 
-## Scripted rehearsal (20/12/2026)
+## Owner decision for scoped `ignoreHTTPSErrors` (20/12/2026)
+
+The Owner approved `ignoreHTTPSErrors: true` **only inside isolated Playwright contexts
+targeting `https://localhost:19492` on the `iprm-f12-demo` stack**, for the UI checks and
+demo-readiness evidence in this turn.
+
+| Scope item | Decision / limit |
+|---|---|
+| Where it applies | Fresh headless Chromium context per run, launched from the existing checkout `C:/iprm-w/v3/frontend/node_modules/playwright` (nothing installed), `newContext({ ignoreHTTPSErrors: true, baseURL: 'https://localhost:19492', viewport: { width: 1440, height: 900 }, acceptDownloads: true })` |
+| Why | Isolated stack edge uses a self-signed leaf (`CN=localhost`, SAN `localhost`/`127.0.0.1`, SHA-256 fingerprint `3EA4FC204AF44520A07521733DB71FD6031FD1D7645BF053671001BA29AA0189`, valid to 2027-03-19); Windows root store must not be changed |
+| Not changed / not covered | Windows trust store, system/browser CA settings, Docker Desktop protected stack, `iprm-v3` project, ports 9443/8443, any other origin. This is a test-only bypass, **not** CA trust and **not** evidence for trusted staging TLS |
+| Evidence | Process-scoped `curl --cacert` checks against the edge leaf still PASS (`tls-check.sh`); bundle `/assets/index-DVnLXcr_.js` SHA-256 `3C0FDE4E61C1FDC3F36BEBFB80E591CFFBDDA069F534872BF1829628879C17F9` (re-read via `--cacert` at 09:42 +07:00) |
+| Secrets | No password, cookie, token, reset link or secret was written to logs/evidence/record. Scripts, JSON evidence, screenshots, PDFs and temp credential files live under `%TEMP%\opencode\f12-turn3\` (outside Git); credentials are only in temp `creds.json` / `creds-walk-reset.json` |
+
+### Target identity before writes (20/12/2026, 09:41–09:42 +07:00)
+
+| Item | Verified value |
+|---|---|
+| Stack | `iprm-f12-demo` on WSL distro `iprm-f12` only; URL `https://localhost:19492`; Mailpit `http://127.0.0.1:19493` |
+| Docker daemon | ID `8190974b-ab7b-486c-af24-c81dfd1895d3`, root `/var/lib/docker-f12` (not Docker Desktop) |
+| Health | `GET /api/v1/health` → 200 `{"status":"ok"}` (checked 09:41:24 and 09:42:20 +07:00) |
+| Services | 8 healthy: `edge`, `maintenance`, `feed`, `backend`, `worker`, `postgres`, `frontend`, `mailpit`; worker up ~1h after the earlier crash test, others ~9h |
+| Product SHA | `33ab6b1ff646f9c26ae8f8a019d709dca033aff3` (clean checkout); record parent `579da7cb2a1d34b35094dca1d11d9219440b38ca` |
+| Local image IDs | edge `sha256:2593c4a09b06912f6864d42e6fac3643a2c93987244715bd0a1b7ebbebf58fdf`; frontend `sha256:bce0c58869750e3420921d818de1c87218775ccceae1a72742426bbe5fd327c1`; backend `sha256:c7fc09875d431e68d0bc1c1c9c2a81fb580cfc5874031ac49604920fabfa9c6d`; `postgres:17` `sha256:1b1eb5b6a5814539681da4115da7c68dba070af277f94e0a771b05d3b2ff4b3a`; `mailpit:v1.34.1` `sha256:1c0beb8db617aa61841cfbb166529a6c246f606059038e3b0bf08d609fbfb3d` |
+| DB revision | Alembic `0021_password_reset_tokens` (rechecked 09:42 +07:00) |
+| Runtime config | `IPRM_FEED_MODE=simulated`, `IPRM_AI_PROVIDER=stub`, `IPRM_SMTP_URL=smtp://mailpit:1025` (Mailpit is a local sandbox, not a real mail service) |
+| Overlay | Used artifact SHA-256 `e13b2ad13950e343efbe7750259fedda0a4e4f3b48e872e7fb70d05eb2410a68` (see hash note above) |
+| Disk | Host C: free 36.92 GiB; WSL `/` and `/var/lib/docker-f12` 951 GiB available (~5.4 GiB used by distro filesystem) |
+
+Account preparation: the seeded demo account (`334c12ec-17fe-4ef5-b96e-666ae019df8b`,
+4 portfolios) completed the real UI forgot/reset flow with local Mailpit (request
+`POST /api/v1/auth/password-reset/request` 200, fresh mail latency 1201 ms, confirm
+`POST /api/v1/auth/password-reset/confirm` 200, login 200, `/api/v1/auth/me` 200; evidence
+`setup-account.json`). The new random password is only in temp `creds.json`. Google login
+button count on the login page was 0 (real Google OAuth not configured here). A separate
+disposable account (`d0a0c244-af24-4477-99df-5aaa7e4730ec`) was used for the walk's password
+reset segment; its rotating password is only in temp `creds-walk-reset.json`. No account
+email or password is recorded in Git.
+
+## UI Step A - drawing create/autosave/reload/leave-return (PASS, 17/17 checks)
+
+Evidence: `%TEMP%\opencode\f12-turn3\step-a-drawing.json` (run 02:29:20–02:29:36Z =
+09:29:20–09:29:36 +07:00), screenshots `shots\a1-before.png` … `a4-after-leave-return.png`
+(visually inspected; SHA-256, bytes and pixel-stroke stats recorded in JSON).
+
+| Step | Observed result |
+|---|---|
+| Login via UI | POST login 200 in 1052 ms; landed on overview |
+| Before | `GET /api/v1/instruments/1/drawings` 200, version 0, 0 drawings; `BTCUSDT` 1h chart loaded with source chip/status/legend `Mô phỏng` |
+| Create via UI | Toolbar `Hình học` selected in 1064 ms (menu: Hình chữ nhật / Hình elip / Tam giác / Ghi chú chữ / Cờ đánh dấu); picked `Hình chữ nhật`; clicked canvas `CANVAS#cv` at CSS (408,344) and (586,494) → rectangle 178×150 CSS px |
+| Autosave | `PUT /api/v1/instruments/1/drawings` → 200 in 1299 ms after second click (includes 800 ms debounce); request `base_version: 0`, drawing id `ad9f162d-f304-4a33-a813-c6e41af23fb8`, tool `rectangle`, points `[{t:1797483600000,p:46440.22151050549},{t:1797555600000,p:43332.09094529254}]`, style `{color:"#2BC4A4",width:1.6,dash:false}`, `locked:false`, `hidden:false`; response version 1, 1 drawing |
+| Reload | `GET` 200, version 1, count 1; canvas accent strokes: +2 vertical side groups (x≈296–298 and 476–478, length≈155) and horizontal stroke groups 0→4 |
+| Leave & return | Navigated to `#/tong-quan` and back; `GET` 200 version 1 count 1; same rendered rectangle present |
+| DB (read-only) | `chart_drawings`: user `334c12ec-…`, instrument 1, version 1, 1 rectangle with the same id/points at the end of Step A; after the later walk runs, final state is version 4 with 4 rectangles (Step A id + 3 walk ids below) |
+
+Limits: headless Chromium 1440×900, single isolated context, single user/browser; drawing
+conflict (409) and multi-tab merge were **not** exercised; only the rectangle tool was
+tested; pixel check is an accent-colour stroke heuristic corroborated by screenshots; the
+simulated feed keeps updating the last candle so anchor positions can shift by a few pixels;
+console had one expected 401 probe from the login page.
+
+## UI Step B - report form → queue → terminal → download (PASS, 17/17 checks)
+
+Evidence: `%TEMP%\opencode\f12-turn3\step-b-report.json` (run 02:33:13–02:33:33Z =
+09:33:13–09:33:33 +07:00; run 1 is preserved as `step-b-report-run1.json` - it had a
+verifier-only bug in `verify_pdf.py`, missing `import pymupdf` plus a cp1258 stdout encoding
+error; the verifier was fixed and the run repeated with PASS), screenshots
+`shots\b1-reports-before.png` … `b6-after-download.png`, PDF
+`downloads\bao-cao-2026-10-01_2026-10-31.pdf`.
+
+| Step | Observed result |
+|---|---|
+| Setup | Portfolio `Danh mục VN mẫu 2026` (`c82f90cb-2c5c-4cc5-8a16-082c27ae3c68`); reports page loaded in 1475 ms with 1 pre-existing ready row; form drawer opened in 708 ms |
+| Form via UI | `#r1` selected `month` (`Báo cáo tháng`; options also quý/năm/tùy chọn kỳ), `#r2=01/10/2026`, `#r3=31/10/2026`, PDF `aria-pressed=true`, XLSX `false`, AI summary checkbox unchecked (provider is stub), submit `Tạo báo cáo` |
+| Submit | `POST /api/v1/portfolios/c82f90cb-…/reports` → **202** in 105 ms; body `{period_kind:"month", period_start:"2026-10-01", period_end:"2026-10-31", format:"pdf", include_ai_summary:false}`; job id `b26b28fc-cab5-4680-8e3e-adaf3e6d9403`, status `queued`; row count 2 |
+| Terminal status in UI | `Đang chờ` @7 ms → `Đang dựng` @4142 ms → `Sẵn sàng` @4987 ms (measured from POST response); wait POST→UI terminal 5004 ms, click→terminal 5109 ms; row text `Báo cáo tháng 01/10/2026 – 31/10/2026 PDF Sẵn sàng Tải về` |
+| Job API (read-only) | 200: `status:"done"`, `error_code:null`, `file_size:50031`, `file_sha256:86e78ca64b7f9b7692267c7a525a47900d220eda55939c91aa7dc9eba6cffaa8`, finished `2026-12-20T02:33:26.786Z` |
+| Download via UI | Row button `Tải về` produced `bao-cao-2026-10-01_2026-10-31.pdf`, trigger→saved 554 ms; 50031 bytes, SHA-256 matches the job |
+| File verification | PyMuPDF opened the file: header `%PDF-1.4`, EOF marker true, `needs_pass=false`, 2 pages, 1793 text characters, producer `ReportLab PDF Library`; text starts "Báo cáo định kỳ tháng 2026-10-01 – 31/10/2026 … Dữ liệu mô phỏng: Có (dữ liệu mô phỏng) … Nguồn giá fixture …" |
+| Independent API file | `GET …/reports/{job}/file` 200, `application/pdf`, 50031 bytes, same SHA-256 |
+
+Limits: PDF only (XLSX button visible but not generated); AI summary intentionally unchecked;
+success path only - failed-job/`error_code` UI rendering not exercised; wait time is for this
+single run on the isolated stack and depends on worker load; login-page 401 console probe only.
+
+## Automated technical demo walk (PASS 16/16; NOT a presenter rehearsal)
+
+Evidence: `%TEMP%\opencode\f12-turn3\demo-walk.json` (final run 3, 02:40:36–02:41:14Z =
+09:40:36–09:41:14 +07:00), script `demo-walk.js`, downloads under `walk-downloads\`, shots
+under `shots\walk-*.png`. Runs 1 and 2 had harness-only failures and are preserved as
+`demo-walk-run1.json` / `demo-walk-run2.json`: run 1 wrongly asserted the `Mô phỏng` badge on
+the overview (it is on the chart/feed surfaces), run 2's pixel-growth check was false because
+its new rectangle overlapped run 1's. The harness was fixed (assert landing hash; unique
+rectangle area at 0.58–0.66 × 0.45–0.58) and run 3 passed 16/16. Earlier walk artifacts in DB
+(run 1/2 rectangle and report job) remain.
+
+| Segment (automated UI actions) | Result | Wall-clock |
+|---|---|---|
+| `5m-1-login` (UI login → `#/tong-quan`) | PASS | 1.12 s |
+| `5m-2-overview` | PASS | 0.30 s |
+| `5m-2-portfolio` (1 holding row MSA 1.000 @63.720, giá 66.610, +2,9 tr, 66,6 tr) | PASS | 0.45 s |
+| `5m-2-transactions` (2 rows; first `21/09/2026 Nạp tiền — — 100.000.000 0`) | PASS | 0.33 s |
+| `5m-3-risk` (1 row MSA 1,00, 8 numeric values, risk text present) | PASS | 1.23 s |
+| `5m-3-reports-view-download` (4 rows at run 3 time, first ready; download 50031 bytes, SHA matches job, 382 ms) | PASS | 0.96 s |
+| `5m-4-chart` (`Mô phỏng` in chip/status/legend; canvas present) | PASS | 2.41 s |
+| `5m-4-ctrlk-script` (palette → `script` → Enter opens `.ed`, 180 chars) | PASS | 0.39 s |
+| `5m-5-account-profile` (`#/ho-so`, 1828 body chars) | PASS | 0.89 s |
+| **5-minute automated total** | **PASS** | **8.072 s** vs 300 s budget |
+| `10m-6a-drawing-create-autosave` (tool 995 ms; click→PUT 200 1053 ms incl. 800 ms debounce; version 3→4, count 3→4; new rectangle `5c2e3a66-ab14-4d75-9182-7390b97f260e`) | PASS | 4.66 s |
+| `10m-6b-drawing-reload-persist` (reload GET 200 v4 count 4, persisted true, pixel grew, 460 ms; legend `Mô phỏng`) | PASS | 2.92 s |
+| `10m-7-alerts` (`#/canh-bao`; 2 alert rule chips `Email: Đang bật`, `Trong ứng dụng: Đang bật`; 0 triggered alert rows, "Chưa có cảnh báo nào"; create button present) | PASS | 1.04 s |
+| `10m-8-report-create-download` (job `189447cb-72d5-4167-b548-beccbdbd238f`; POST 202; `Sẵn sàng` @2820 ms; download 168 ms; 50031 bytes; SHA matches; 2 pages, 1793 chars; 11/11 checks) | PASS | 13.94 s |
+| `10m-9-password-reset-mailpit` (dedicated disposable account; request 200; fresh Mailpit mail 137 ms; reset page hash clean `#/dang-nhap`; pw2 visible; confirm 200; login 200; `/me` 200) | PASS | 2.73 s |
+| **10-minute automated total (5-min + extras)** | **PASS** | **33.374 s** (extras 25.302 s) vs 600 s budget |
+| `fallback-1-offline-shell-palette` (offline: shell visible, palette opens, `navigator.onLine=false`, retry keywords) | PASS | 3.40 s |
+| `fallback-2-online-recover` (online: `navigator.onLine=true` after reload, 1418 ms) | PASS | 1.42 s |
+| Fallback automated total | PASS | 4.822 s |
+
+Run 3's created rectangle: points `[{t:1797595200000,p:44187.35768574608},{t:1797624000000,p:42264.27054098004}]`,
+style `{color:"#2BC4A4",width:1.6,dash:false}`. Console entries recorded in run 3 (12):
+1×401 (login probe), 2×404, 9×`ERR_INTERNET_DISCONNECTED` during the intentional offline
+window; the 401/404 entries were not further triaged and none blocked a check.
+
+Final DB/state after all runs (read-only checks at 09:42 +07:00): `alembic_version =
+0021_password_reset_tokens`; `chart_drawings` has 1 row (demo account, instrument 1,
+version 4, 4 rectangles: Step A `ad9f162d…` + walk runs `ebc6b248…`, `8109b626…`,
+`5c2e3a66…`); `report_jobs` has 20 rows total (all `done`), of which 5 belong to the demo
+account (all PDF, 50031 bytes, SHA-256 `86e78ca6…`, ids `92eb0bc9…`, `b26b28fc…`,
+`290940a9…`, `6c75dc8b…`, `189447cb…`); demo account has 4 portfolios and 2 `price_change`
+alert rules (threshold 5.0, active/armed) with no triggered alert rows; 2 used password-reset
+tokens on the demo account from account setup, 4 used tokens on the disposable reset account.
+Mailpit holds 9 local messages.
+
+The timed values measure real UI operations in automation only; they include scripted wait
+times (including the real ~2.8–5 s report build wait) and **exclude presenter narration and
+pacing**. They are **not** a 5/10-minute rehearsal. Both automated totals fit their budgets.
+
+## Scripted rehearsal (earlier pass, 20/12/2026; kept as history)
 
 Timed with Playwright on the verified stack. The rehearsal user was seeded with
 `seed-demo-v2` (4 portfolios, transactions, paper group, alert rules, news); no credential is
@@ -154,17 +312,60 @@ recorded here. Drawing menu: Hình chữ nhật / Hình elip / Tam giác / Ghi c
 Automated action time: **8.83s** for the 5-minute script and **20.97s** for the 10-minute script,
 against the 300s/600s budgets. The difference is presenter narration and pacing, so the
 5/10-minute presentation rehearsal is **BỊ CHẶN** (needs a presenter). This is **not** a complete
-5/10-minute rehearsal. Drawing persistence and the report form remain **CHƯA KIỂM**.
-Trusted staging TLS remains **CHƯA KIỂM**.
+5/10-minute rehearsal. At that point drawing persistence and the report form were
+**CHƯA KIỂM**; both are now **PASS** in the Step A / Step B sections above (the earlier
+PARTIAL row is kept as history). Trusted staging TLS remains **CHƯA KIỂM**.
+
+## Demo prep, handover and rehearsal status
+
+- Presenter-ready 5-minute and 10-minute tables (presenter action, talk track, expected
+  result, estimated time, measured automated time, initial/rerun state, fallback playbook,
+  pre-brief checklist) are in `docs/v3/kich-ban-demo.md`.
+- Status: **SẴN SÀNG DIỄN TẬP · CHỜ NGƯỜI TRÌNH BÀY**. No human presenter was present in
+  this session, so the presenter-paced rehearsal is **BỊ CHẶN / CHƯA DIỄN TẬP** and no
+  rehearsal duration is claimed. Automated technical walk: PASS 16/16 (5-min actions 8.072 s;
+  10-min actions 33.374 s; fallback 4.822 s).
+- Do not present the automated timings as rehearsal timings. During the real rehearsal,
+  record wall-clock duration and failures per segment in a new evidence file outside Git.
+- Demo run notes: each full run of the temp walk creates 1 rectangle (version increments by
+  1) and 1 done PDF report job, and rotates the disposable reset account's password. Current
+  handover state is 4 rectangles (v4), 5 demo report jobs (all 50031 bytes, same SHA-256),
+  2 active alert rules, 0 triggered alerts. A reset/rerun on the isolated stack should be
+  done only after re-verifying target identity; `seed-demo-v2` is the seed path referenced
+  above (it must not be run on 9443 or on unapproved stacks).
+- Temp evidence path for the presenter/support:
+  `%TEMP%\opencode\f12-turn3\` (scripts `setup-account.js`, `step-a-drawing.js`,
+  `step-b-report.js`, `demo-walk.js`, `verify_pdf.py`; JSON evidence, screenshots, PDFs).
+  Temp credential files stay outside Git and should be deleted/rotated when no longer needed.
 
 ## Not verified
 
-- Full 5/10-minute demo presentation and UI password-reset/drawing interactions: **CHƯA KIỂM**
-  (only the automated walk above was timed). Fallback already verified: the stack runs with
-  `simulated` feed (no Binance dependency) and stays interactive offline.
-- F11 real services: trusted TLS, real Google OAuth, real SMTP sandbox, backup/restore/rollback
-  (Mailpit local PASS is a sandbox, not evidence for a real mail service).
-- Hard 20 GB VHDX quota (no Hyper-V module to read max size).
+- Presenter-paced full 5/10-minute demo rehearsal: **CHƯA DIỄN TẬP / BỊ CHẶN** until a
+  presenter is available (only the automated technical walk above was timed).
+- Multi-user/multi-tab drawing conflict (HTTP 409/merge): **CHƯA KIỂM**; drawing tool coverage
+  is rectangle only, single headless context at 1440×900.
+- Report paths: XLSX generation, AI-summary enabled (provider is stub), failed-job/error UI
+  rendering and retry: **CHƯA KIỂM**. PDF monthly success path, size/SHA/2-page verification
+  and UI download: PASS. Report wait time is a single isolated-stack measurement.
+- Alert evaluation/trigger UI (actual notification firing): **CHƯA KIỂM** in this turn; walk
+  only observed existing active rules and the empty triggered-alert table.
+- F11 real services: trusted staging TLS, real Google OAuth (button absent on this isolated
+  config), real SMTP sandbox (Mailpit local PASS is a local sandbox, not evidence for a real
+  mail service), backup/restore/rollback on staging: **CHƯA KIỂM**. CI record SHA: **CHƯA CÓ RUN**.
+- Hard 20 GB VHDX quota (no Hyper-V module to read max size): **CHƯA KIỂM**.
+- Fallback already verified: the stack runs with `simulated` feed (no Binance dependency),
+  stays interactive offline (shell + palette) and recovers online.
+
+## Record commit and cleanup decision
+
+- This record is committed locally as a child of `579da7cb2a1d34b35094dca1d11d9219440b38ca`
+  (no push, no self-accept). The resulting commit SHA is reported in the commit result/final
+  handover because a commit cannot embed its own SHA.
+- Cleanup decision: the isolated `iprm-f12-demo` stack is **left running** (8 services
+  healthy, health 200) for the waiting presenter; no cleanup/down was performed. Only the
+  project `iprm-f12-demo` on WSL `iprm-f12` may be stopped later; Docker Desktop's `iprm-v3`
+  and ports 9443/8443 were not touched. Temp credentials/evidence remain outside Git under
+  `%TEMP%\opencode\f12-turn3\` for handover; delete/lock them down after the session.
 
 ## Stop the test stack
 
