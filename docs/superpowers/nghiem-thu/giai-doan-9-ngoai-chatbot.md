@@ -88,8 +88,8 @@ Môi trường kiểm: Windows 11, WSL 2.6.3, distro `iprm-f12` (Ubuntu 24.04.5 
 **Kiểm thêm ngày 20/12/2026:**
 - **Report job: PASS.** Tạo báo cáo bình thường 11/11; tệp tải về khớp `file_sha256` và kích thước. Ngắt worker khi job đã `running` (running_left=1) rồi khởi động lại: 24/24 PASS, mọi job về `done`, 15 tệp khớp hash ghi trong DB.
 - **PowerShell 7: PASS** tại `C:\iprm-v2b1-qa\tools\pwsh\pwsh.exe` (7.7.0); ma trận guard 121 PASS / 0 FAIL / 1 SKIP (symlink thiếu quyền), giống PowerShell 5.1.
-- **Ctrl+K: SKIP.** Trình duyệt trong ứng dụng từ chối chứng chỉ tự ký (`ERR_CERT_AUTHORITY_INVALID`); không bỏ qua kiểm chứng chỉ. Cần TLS tin cậy (F11) hoặc quyết định trust riêng.
-- **Diễn tập demo 5/10 phút và dự phòng mất mạng/feed: SKIP** vì cùng lý do TLS/UI. Bản dự phòng đã xác minh: stack thử đang chạy với feed `simulated` (không phụ thuộc Binance) cùng bằng chứng API-level đã lưu.
+- **Ctrl+K: PASS** qua Playwright với `ignoreHTTPSErrors` chỉ trong context thử (Chủ dự án duyệt 20/12/2026; không đổi Windows Root store). Từ Tổng quan và Bàn biểu đồ: mở palette (`role=dialog`, `aria-modal`), focus ban đầu, Tab/Shift+Tab giữ trong palette, Esc trả focus, Enter mở trình soạn script. 16/16 kiểm UI PASS; offline vẫn tương tác và phục hồi khi online (1 lỗi console). TLS staging tin cậy vẫn **CHƯA KIỂM**.
+- **Diễn tập demo:** chỉ đo được chuỗi điều hướng tự động (kịch bản 5 phút 2,11 giây; 10 phút 3,40 giây) — **không phải** buổi diễn tập 5/10 phút do người trình bày. Kịch bản đầy đủ (giao dịch, số rủi ro, bản vẽ, đặt lại mật khẩu trên UI) **CHƯA KIỂM**. Feed đã xác minh `simulated` (badge "Mô phỏng"), không phụ thuộc Binance.
 - **F11:** Mailpit cục bộ **PASS** cho luồng quên mật khẩu; **SMTP sandbox thật CHƯA KIỂM**; TLS tin cậy, Google OAuth thật và backup/restore/rollback staging **CHƯA KIỂM**.
 - Giới hạn cứng 20 GB của VHDX vẫn **chưa chứng minh** (không có module Hyper-V để đọc).
 

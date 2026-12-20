@@ -113,14 +113,32 @@ Alternatives, each needing a decision:
    `--ignore-certificate-errors-spki-list`) - a bypass, not CA trust.
 5. Defer UI checks to the 29/12 machine with trusted TLS.
 
+## UI checks (approved scoped bypass, 20/12/2026)
+
+Playwright/Chromium from the existing checkout's `node_modules` (nothing installed) with
+`newContext({ ignoreHTTPSErrors: true, baseURL })` **only for this isolated context**. The
+Windows root store was not changed and the setting is not used for the website or any other
+environment. Login went through `context.request` in the same scoped context; no password,
+token or cookie was written to logs.
+
+| Check | Result |
+|---|---|
+| Ctrl+K on Overview: open, role=dialog/aria-modal/aria-hidden, initial focus, Tab trap, Shift+Tab trap, Esc focus return | **PASS (7/7)** |
+| Ctrl+K on Chart board: same set | **PASS (7/7)** |
+| Enter on "Mở trình soạn script" opens the script editor (`.ed`) from both screens | **PASS (2/2)** |
+| Offline: app shell and palette stay interactive; recovers when online | **PASS** (1 console error recorded) |
+| Feed source | `IPRM_FEED_MODE=simulated`; chart badge "Mô phỏng" |
+| Timed automated walk (screen changes only) | 5-min script screens **2.11s**; 10-min **3.40s** |
+
+The timed values are an automated navigation walk, **not** a human-paced 5/10-minute
+presentation rehearsal. The full script (transactions, risk numbers, drawings, UI password
+reset) is not fully automated and remains **CHƯA KIỂM**. Trusted staging TLS remains **CHƯA KIỂM**.
+
 ## Not verified
 
-- Ctrl+K editor (Tab/Shift+Tab/Esc/focus return) from Overview and Chart board: **SKIP**, the in-app
-  browser rejects the self-signed certificate (`ERR_CERT_AUTHORITY_INVALID`) and certificate
-  checks must not be bypassed. Needs trusted TLS (F11) or an explicit trust decision.
-- 5/10-minute demo rehearsal and offline/feed fallback: **SKIP** for the same TLS/UI reason.
-  Fallback already verified: the stack runs with `simulated` feed (no Binance dependency) plus
-  the saved API-level evidence.
+- Full 5/10-minute demo presentation and UI password-reset/drawing interactions: **CHƯA KIỂM**
+  (only the automated walk above was timed). Fallback already verified: the stack runs with
+  `simulated` feed (no Binance dependency) and stays interactive offline.
 - F11 real services: trusted TLS, real Google OAuth, real SMTP sandbox, backup/restore/rollback
   (Mailpit local PASS is a sandbox, not evidence for a real mail service).
 - Hard 20 GB VHDX quota (no Hyper-V module to read max size).
