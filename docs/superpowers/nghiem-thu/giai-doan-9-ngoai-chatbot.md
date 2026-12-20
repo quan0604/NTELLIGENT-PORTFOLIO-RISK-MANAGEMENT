@@ -104,3 +104,23 @@ Không thay đổi website 9443 hay stack hiện hữu; không push; không tự
 - DEVOPS cung cấp bản sao đã che của hồ sơ F10 backup/restore, bằng chứng runtime ứng viên và staging. QA đối chiếu độc lập. Lưu bản trích các quyết định hội thoại nêu trên cùng hồ sơ trình ký.
 
 Điều kiện trình ký gồm CI đạt trên SHA ứng viên, QA độc lập xác minh đúng bản chạy trên đích nghiệm thu, các kiểm bắt buộc đạt và mọi ngoại lệ được Chủ dự án ghi nhận. F13 là quyết định phát hành riêng.
+
+## Đối chiếu cuối F12 — chưa đủ điều kiện trình ký
+
+Mục này ghi hiện trạng sau các lượt lịch sử ở trên; các câu mô tả phần việc chưa kiểm trong từng lượt là giới hạn tại thời điểm của lượt đó, không phải kết quả mới nhất. SHA sản phẩm được dựng là `33ab6b1ff646f9c26ae8f8a019d709dca033aff3`. QA cuối đọc candidate hồ sơ `228a021e99984423ed2ab8428d0636f3b8f0e54a` và kiểm stack thử `https://localhost:19492`; commit hồ sơ sau QA được kiểm lại theo diff, không đồng nhất với SHA sản phẩm hay SHA QA đã đọc. URL này là stack thử cục bộ, không phải staging thật. Website 9443 đang ở bản cũ hơn SHA sản phẩm; chưa được chọn làm đích nghiệm thu và không nâng trong lượt này.
+
+- Chủ dự án duyệt ngoại lệ dùng `iprm-f12` cho lượt dựng sạch trên cùng host Windows, ổ vật lý và localhost; daemon, Docker root và VHDX riêng. Không coi đây là máy hay storage vật lý độc lập.
+- Overlay `10.200.x` chỉ được chấp nhận cho stack thử F12, có kiểm subnet, route và listener trước thao tác; không repin subnet mặc định sản phẩm. Bằng chứng dùng thực tế và khác biệt CRLF/LF được ghi tại `deploy/qa/f12/README.md`.
+- Chủ dự án duyệt `ignoreHTTPSErrors` trong context Playwright cô lập cho UI cục bộ. Đây là bypass kiểm thử, không chứng minh TLS staging tin cậy.
+- Chủ dự án quyết định bỏ qua diễn tập 5/10 phút theo nhịp người trình bày. Trạng thái **BỎ QUA**, không ghi PASS hoặc bịa thời lượng; automated walk là bằng chứng kỹ thuật riêng.
+- QA độc lập trên stack thử báo PASS phục hồi report job, Ctrl+K/focus, reset mật khẩu qua Mailpit, bản vẽ lưu bền, tạo/tải báo cáo UI và offline/feed. Đây không phải kết quả OAuth/SMTP thật hoặc bằng chứng staging.
+
+| Cổng còn mở | Trạng thái | Người phụ trách và bằng chứng cần có |
+|---|---|---|
+| CI đúng SHA hồ sơ cuối | CHƯA CÓ RUN | OWNER: sau khi Chủ dự án duyệt push, theo dõi workflow đúng SHA cuối; QA đối chiếu URL và kết luận. |
+| TLS staging tin cậy | CHƯA KIỂM | DEVOPS + QA: URL staging và kiểm xác thực CA/hostname trên đích được duyệt. |
+| Google OAuth thật | CHƯA KIỂM | Chủ dự án cấp client/test users; DEVOPS + QA kiểm tám kịch bản F11 trên callback thật. Plan hiện yêu cầu kiểm thật trước khi ký. |
+| SMTP sandbox thật | CHƯA KIỂM | Chủ dự án duyệt nhà cung cấp/người nhận; DEVOPS + QA lưu bằng chứng gửi/nhận. Mailpit chỉ là cục bộ. |
+| Backup/restore/rollback staging | CHƯA KIỂM | DEVOPS + QA: đích riêng, kiểm phục hồi, diễn tập rollback và đối chiếu dữ liệu, thời gian thực. |
+
+Chủ dự án chưa phê duyệt ngoại lệ cho các cổng staging còn mở. Quyết định về đích staging, DNS/TLS, quyền OAuth/SMTP và vận hành được trình gộp; không tự nâng 9443, mở tunnel công khai hay push. **F12 CHƯA ĐỦ ĐIỀU KIỆN TRÌNH KÝ.** SEC-01 chỉ bắt đầu sau khi F12 hoàn tất theo phân công hiện hành.
