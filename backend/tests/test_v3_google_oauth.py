@@ -349,3 +349,146 @@ def test_link_google_account_rejects_restricted_accounts(kind):
             request_id='r6',
         )
     assert exc_info.value.code == 'google_login_failed'
+
+
+
+def _make_auth_client(*, settings: Settings, current_auth=None, db=None):
+    from unittest.mock import MagicMock
+
+    from fastapi.testclient import TestClient
+
+    from app.api.deps import get_current_auth
+    from app.core.clock import get_now
+    from app.core.config import get_settings
+    from app.db.session import get_db
+    from app.main import create_app
+
+    app = create_app()
+    app.dependency_overrides[get_settings] = lambda: settings
+    app.dependency_overrides[get_now] = lambda: NOW
+    app.dependency_overrides[get_db] = lambda: (db if db is not None else MagicMock())
+    if current_auth is not None:
+        app.dependency_overrides[get_current_auth] = lambda: current_auth
+    return TestClient(app)
+
+
+def test_google_start_sets_cookie_secure_from_settings():
+    local_settings = Settings(
+        _env_file=None,
+        secret_key='k' * 40,
+        google_client_id='client',
+        google_client_secret='secret',
+        public_base_url='http://127.0.0.1:5173',
+        cookie_secure=False,
+    )
+    client = _make_auth_client(settings=local_settings)
+    resp = client.get('/api/v1/auth/google/start', follow_redirects=False)
+    assert resp.status_code == 302
+    set_cookie = resp.headers['set-cookie']
+    assert 'ipr_google_flow=' in set_cookie
+    assert '; Secure' not in set_cookie
+
+
+def test_google_callback_access_denied_redirects_cancelled_without_exchange(monkeypatch):
+    from app.services import google_oauth
+
+    settings = Settings(
+        _env_file=None,
+        secret_key='k' * 40,
+        google_client_id='client',
+        google_client_secret='secret',
+        public_base_url='http://127.0.0.1:5173',
+        cookie_secure=False,
+    )
+    called = []
+    monkeypatch.setattr(google_oauth, 'exchange_code', lambda *args: called.append(True))
+    client = _make_auth_client(settings=settings)
+    resp = client.get('/api/v1/auth/google/callback?error=access_denied', follow_redirects=False)
+    assert resp.status_code == 302
+    assert resp.headers['location'] == '/#/dang-nhap?google_error=cancelled'
+    assert not called
+
+
+def test_google_callback_bad_cookie_redirects_failed_and_clears_cookie():
+    settings = Settings(
+        _env_file=None,
+        secret_key='k' * 40,
+        google_client_id='client',
+        google_client_secret='secret',
+        public_base_url='http://127.0.0.1:5173',
+        cookie_secure=False,
+    )
+    client = _make_auth_client(settings=settings)
+    resp = client.get('/api/v1/auth/google/callback?code=fake&state=fake', follow_redirects=False)
+    assert resp.status_code == 302
+    assert resp.headers['location'] == '/#/dang-nhap?google_error=failed'
+    assert 'ipr_google_flow=' in resp.headers['set-cookie']
+
+
+def test_google_link_start_rejects_admin_with_redirect():
+    import uuid
+    from types import SimpleNamespace
+
+    from app.api.deps import AuthContext
+    from app.db.models import User
+
+    admin_user = User(
+        id=uuid.uuid4(),
+        email='admin@example.com',
+        google_sub=None,
+        password_hash='!hash',
+        display_name='Admin',
+        role='admin',
+        is_active=True,
+        failed_login_count=0,
+    )
+    auth_ctx = AuthContext(user=admin_user, session=SimpleNamespace(id=uuid.uuid4()), csrf_token='c')
+    settings = Settings(
+        _env_file=None,
+        secret_key='k' * 40,
+        google_client_id='client',
+        google_client_secret='secret',
+        public_base_url='http://127.0.0.1:5173',
+        cookie_secure=False,
+    )
+    client = _make_auth_client(settings=settings, current_auth=auth_ctx)
+    resp = client.get('/api/v1/auth/google/link/start', follow_redirects=False)
+    assert resp.status_code == 302
+    assert resp.headers['location'] == '/#/ho-so?google_error=failed'
+    assert 'ipr_google_flow=""' in resp.headers.get('set-cookie', '')
+    assert 'Max-Age=0' in resp.headers.get('set-cookie', '')
+
+
+def test_google_callback_link_rejects_missing_or_mismatched_session(monkeypatch):
+    import uuid
+
+    from app.services import google_oauth
+
+    settings = Settings(
+        _env_file=None,
+        secret_key='k' * 40,
+        google_client_id='client',
+        google_client_secret='secret',
+        public_base_url='http://127.0.0.1:5173',
+        cookie_secure=False,
+    )
+    flow = google_oauth.new_flow(intent='link', link_user_id=str(uuid.uuid4()))
+    signed = google_oauth.sign_flow(flow, secret=settings.secret_key, now=NOW)
+    monkeypatch.setattr(
+        google_oauth,
+        'exchange_code',
+        lambda *args: {
+            'iss': 'https://accounts.google.com',
+            'aud': 'client',
+            'exp': NOW.timestamp() + 300,
+            'nonce': flow.nonce,
+            'email': 'u@example.com',
+            'email_verified': True,
+            'sub': 'sub-u',
+        },
+    )
+    client = _make_auth_client(settings=settings)
+    client.cookies.set('ipr_google_flow', signed, path='/api/v1/auth/google')
+    resp = client.get(f'/api/v1/auth/google/callback?state={flow.state}&code=fake', follow_redirects=False)
+    assert resp.status_code == 302
+    assert resp.headers['location'] == '/#/dang-nhap?google_error=failed'

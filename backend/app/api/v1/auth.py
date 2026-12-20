@@ -191,6 +191,23 @@ def providers(settings: AppSettings) -> dict[str, bool]:
     return {'google': _google_enabled(settings)}
 
 
+def _google_flow_cookie_kwargs(settings: Settings) -> dict:
+    return {
+        'path': '/api/v1/auth/google',
+        'httponly': True,
+        'secure': settings.cookie_secure,
+        'samesite': 'lax',
+    }
+
+
+def _google_error_redirect(settings: Settings, *, target_route: str, code: str):
+    from fastapi.responses import RedirectResponse
+    response = RedirectResponse(f'/#/{target_route}?google_error={code}', status_code=302)
+    response.delete_cookie('ipr_google_flow', **_google_flow_cookie_kwargs(settings))
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
 @router.get('/google/start')
 def google_start(settings: AppSettings, now: Now):
     from fastapi.responses import RedirectResponse
@@ -198,10 +215,37 @@ def google_start(settings: AppSettings, now: Now):
     from app.services import google_oauth
     if not _google_enabled(settings):
         raise ApiError(404, 'not_found', 'Không tìm thấy.')
-    flow = google_oauth.new_flow()
+    flow = google_oauth.new_flow(intent='login')
     response = RedirectResponse(google_oauth.authorize_url(settings, flow), status_code=302)
-    response.set_cookie('ipr_google_flow', google_oauth.sign_flow(flow, secret=settings.require_secret_key(), now=now),
-                        max_age=600, path='/api/v1/auth/google', httponly=True, secure=True, samesite='lax')
+    response.set_cookie(
+        'ipr_google_flow',
+        google_oauth.sign_flow(flow, secret=settings.require_secret_key(), now=now),
+        max_age=600,
+        **_google_flow_cookie_kwargs(settings),
+    )
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+@router.get('/google/link/start')
+def google_link_start(settings: AppSettings, now: Now, auth: CurrentAuth):
+    from fastapi.responses import RedirectResponse
+    from app.core.errors import ApiError
+    from app.services import google_oauth
+    if not _google_enabled(settings):
+        raise ApiError(404, 'not_found', 'Không tìm thấy.')
+    if auth.user.role == 'admin':
+        return _google_error_redirect(settings, target_route='ho-so', code='failed')
+    if auth.user.google_sub is not None:
+        return _google_error_redirect(settings, target_route='ho-so', code='google_already_used')
+    flow = google_oauth.new_flow(intent='link', link_user_id=str(auth.user.id))
+    response = RedirectResponse(google_oauth.authorize_url(settings, flow), status_code=302)
+    response.set_cookie(
+        'ipr_google_flow',
+        google_oauth.sign_flow(flow, secret=settings.require_secret_key(), now=now),
+        max_age=600,
+        **_google_flow_cookie_kwargs(settings),
+    )
     response.headers['Cache-Control'] = 'no-store'
     return response
 
@@ -215,20 +259,85 @@ def reject_google_callback_slash():
 @router.get('/google/callback')
 def google_callback(request: Request, db: DbSession, settings: AppSettings, now: Now):
     import hmac
+    import uuid
     from fastapi.responses import RedirectResponse
+    from app.api.deps import SESSION_COOKIE_NAME
+    from app.core.errors import ApiError
     from app.services import google_oauth
     if not _google_enabled(settings):
-        raise google_oauth._failure()
-    flow = google_oauth.read_flow(request.cookies.get('ipr_google_flow'), secret=settings.require_secret_key(), now=now)
+        return _google_error_redirect(settings, target_route='dang-nhap', code='failed')
+    try:
+        flow = google_oauth.read_flow(
+            request.cookies.get('ipr_google_flow'),
+            secret=settings.require_secret_key(),
+            now=now,
+        )
+    except ApiError:
+        if request.query_params.get('error') == 'access_denied':
+            return _google_error_redirect(settings, target_route='dang-nhap', code='cancelled')
+        return _google_error_redirect(settings, target_route='dang-nhap', code='failed')
+
+    target_route = 'ho-so' if flow.intent == 'link' else 'dang-nhap'
+    if request.query_params.get('error') == 'access_denied':
+        return _google_error_redirect(settings, target_route=target_route, code='cancelled')
+
     state, code = request.query_params.get('state'), request.query_params.get('code')
     if not state or not code or not state.isascii() or not hmac.compare_digest(state, flow.state):
-        raise google_oauth._failure()
-    claims = google_oauth.exchange_code(settings, code, flow.verifier)
-    identity = google_oauth.validate_claims(claims, settings=settings, nonce=flow.nonce, now=now)
-    outcome = auth_service.login_with_google(db, identity, settings=settings, now=now, ip_address=client_ip(request),
-                                             user_agent=user_agent(request), request_id=request_id_of(request))
-    response = RedirectResponse('/v2/#/bieu-do', status_code=302)
+        return _google_error_redirect(settings, target_route=target_route, code='failed')
+    try:
+        claims = google_oauth.exchange_code(settings, code, flow.verifier)
+        identity = google_oauth.validate_claims(claims, settings=settings, nonce=flow.nonce, now=now)
+    except ApiError:
+        return _google_error_redirect(settings, target_route=target_route, code='failed')
+
+    if flow.intent == 'link':
+        session_token = request.cookies.get(SESSION_COOKIE_NAME)
+        if not session_token:
+            return _google_error_redirect(settings, target_route='dang-nhap', code='failed')
+        try:
+            resolved = auth_service.resolve_session(db, settings=settings, token=session_token, now=now, touch=True)
+        except ApiError:
+            return _google_error_redirect(settings, target_route='dang-nhap', code='failed')
+        if str(resolved.user.id) != flow.link_user_id:
+            return _google_error_redirect(settings, target_route='dang-nhap', code='failed')
+        try:
+            auth_service.link_google_account(
+                db,
+                user_id=uuid.UUID(flow.link_user_id),
+                identity=identity,
+                now=now,
+                ip_address=client_ip(request),
+                request_id=request_id_of(request),
+            )
+        except ApiError as exc:
+            err_code = (
+                'email_mismatch'
+                if exc.code == 'google_email_mismatch'
+                else 'google_already_used'
+                if exc.code == 'google_already_used'
+                else 'failed'
+            )
+            return _google_error_redirect(settings, target_route='ho-so', code=err_code)
+        response = RedirectResponse('/#/ho-so?google_linked=1', status_code=302)
+        response.delete_cookie('ipr_google_flow', **_google_flow_cookie_kwargs(settings))
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+
+    try:
+        outcome = auth_service.login_with_google(
+            db,
+            identity,
+            settings=settings,
+            now=now,
+            ip_address=client_ip(request),
+            user_agent=user_agent(request),
+            request_id=request_id_of(request),
+        )
+    except ApiError as exc:
+        err_code = 'email_registered_with_password' if exc.code == 'google_email_conflict' else 'failed'
+        return _google_error_redirect(settings, target_route='dang-nhap', code=err_code)
+    response = RedirectResponse('/#/tong-quan', status_code=302)
     set_session_cookie(response, token=outcome.session.token, settings=settings)
-    response.delete_cookie('ipr_google_flow', path='/api/v1/auth/google', httponly=True, secure=True, samesite='lax')
+    response.delete_cookie('ipr_google_flow', **_google_flow_cookie_kwargs(settings))
     response.headers['Cache-Control'] = 'no-store'
     return response
