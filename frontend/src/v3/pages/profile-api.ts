@@ -20,8 +20,37 @@ export type ProfileSettingsValues = Pick<
 
 export type ProfileSettingsPatch = Partial<ProfileSettingsValues>;
 
+export interface UserSessionItem {
+  id: string;
+  created_at: string;
+  last_seen_at: string;
+  expires_at: string;
+  device: string;
+  is_current: boolean;
+}
+
+export interface UserSessionList {
+  items: UserSessionItem[];
+}
+
 export function getAuthMe(signal?: AbortSignal): Promise<AuthMeInfo> {
   return apiRequest<AuthMeInfo>("/auth/me", { signal });
+}
+
+export function listAuthSessions(signal?: AbortSignal): Promise<UserSessionList> {
+  return apiRequest<UserSessionList>("/auth/sessions", { signal });
+}
+
+export function revokeAuthSession(
+  sessionId: string,
+  csrfToken: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  return apiRequest<void>(`/auth/sessions/${encodeURIComponent(sessionId)}`, {
+    method: "DELETE",
+    csrfToken,
+    signal,
+  });
 }
 
 export function getProfileSettings(signal?: AbortSignal): Promise<ProfileSettings> {

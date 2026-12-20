@@ -170,4 +170,59 @@ describe("v3 login and profile", () => {
     expect(adminGoogleHtml).toContain("Đã liên kết Google");
     expect(adminGoogleHtml).toContain("Quản trị");
   });
+
+  it("renders active sessions with current marker, revoke action, and lost-device hint", async () => {
+    const { ProfilePage } = await vi.importActual<typeof import("./ProfilePage")>("./ProfilePage");
+    const html = renderToStaticMarkup(
+      <ProfilePage
+        userId="u-1"
+        csrfToken="csrf-1"
+        role="user"
+        theme="dark"
+        density="compact"
+        onThemeChange={vi.fn()}
+        onDensityChange={vi.fn()}
+        onSignOut={vi.fn()}
+        onNavigate={vi.fn()}
+        onToast={vi.fn()}
+        initialAccount={{
+          user: { id: "u-1", email: "lan@vidu.vn", display_name: "Lan Anh", role: "user" },
+          csrf_token: "csrf-1",
+          session_expires_at: "2030-01-01T00:00:00Z",
+          session_created_at: "2026-12-12T08:02:00Z",
+          google_linked: false,
+        }}
+        initialProfile={{
+          notify_email: true,
+          notify_in_app: true,
+          assistant_enabled: true,
+          assistant_enabled_at: null,
+        }}
+        initialSessions={[
+          {
+            id: "s-cur",
+            created_at: "2026-12-12T08:02:00Z",
+            last_seen_at: "2026-12-12T09:00:00Z",
+            expires_at: "2030-01-01T00:00:00Z",
+            device: "Chrome trên Windows",
+            is_current: true,
+          },
+          {
+            id: "s-other",
+            created_at: "2026-12-11T07:00:00Z",
+            last_seen_at: "2026-12-12T08:30:00Z",
+            expires_at: "2029-12-31T00:00:00Z",
+            device: "Safari trên iOS",
+            is_current: false,
+          },
+        ]}
+      />,
+    );
+    expect(html).toContain("Phiên hiện tại");
+    expect(html).toContain("Chrome trên Windows");
+    expect(html).toContain("Safari trên iOS");
+    expect(html).toContain("mất thiết bị");
+    expect(html.match(/>Thu hồi</g) ?? []).toHaveLength(1);
+    expect(html).toContain("Đăng xuất");
+  });
 });
