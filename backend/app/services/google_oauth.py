@@ -16,6 +16,7 @@ VALID_UI_TARGETS: tuple[UiTarget, ...] = ('v2', 'v3')
 STATE_RECOVERY_SECONDS = 900
 FLOW_COOKIE_SECONDS = 600
 MAX_SIGNED_STATE_LENGTH = 512
+ID_TOKEN_CLOCK_SKEW_SECONDS = 30
 
 
 def _failure() -> ApiError:
@@ -193,6 +194,7 @@ def _default_auth_request():
 
 
 def exchange_code(settings, code: str, verifier: str, http_post=None, auth_request=None) -> dict:
+    import logging
     from google.oauth2 import id_token as google_id_token
     try:
         post = http_post or _post_form
@@ -207,9 +209,13 @@ def exchange_code(settings, code: str, verifier: str, http_post=None, auth_reque
             token,
             auth_request or _default_auth_request(),
             audience=settings.google_client_id,
+            clock_skew_in_seconds=ID_TOKEN_CLOCK_SKEW_SECONDS,
         )
         if not isinstance(claims, dict):
             claims = dict(claims)
         return claims
-    except Exception:
+    except Exception as exc:
+        logging.getLogger('app.auth.google').warning(
+            'Google token exchange failed exception_type=%s', type(exc).__name__
+        )
         raise _failure() from None

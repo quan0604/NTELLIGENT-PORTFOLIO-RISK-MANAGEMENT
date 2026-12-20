@@ -298,3 +298,48 @@ def test_exchange_rejects_missing_or_invalid_token(response):
     with pytest.raises(ApiError) as error:
         exchange_code(Settings(google_client_id='client',google_client_secret='fake-secret'), 'fake', 'verifier', http_post=lambda *_: response)
     assert error.value.code == 'google_login_failed'
+
+
+def test_exchange_tolerates_small_clock_skew_and_rejects_large_future_iat():
+    import time
+    from app.services.google_oauth import exchange_code
+
+    priv, pub = _make_rsa_keypair()
+    now_ts = int(time.time())
+    certs_req = _mock_certs_request({'kid-1': pub.decode('ascii')})
+    settings = Settings(google_client_id='client', google_client_secret='fake-secret')
+    base = {
+        'iss': 'https://accounts.google.com',
+        'aud': 'client',
+        'sub': 'sub-skew',
+        'email': 'skew@example.com',
+        'email_verified': True,
+        'nonce': 'nonce-skew',
+    }
+    slightly_ahead = _sign_id_token(priv, {**base, 'iat': now_ts + 5, 'exp': now_ts + 305}, kid='kid-1')
+    claims = exchange_code(settings, 'fake-code', 'verifier', http_post=lambda *_: {'id_token': slightly_ahead}, auth_request=certs_req)
+    assert claims['sub'] == 'sub-skew'
+
+    far_future = _sign_id_token(priv, {**base, 'iat': now_ts + 60, 'exp': now_ts + 360}, kid='kid-1')
+    with pytest.raises(ApiError) as err:
+        exchange_code(settings, 'fake-code', 'verifier', http_post=lambda *_: {'id_token': far_future}, auth_request=certs_req)
+    assert err.value.code == 'google_login_failed'
+
+
+def test_exchange_logs_only_exception_type_without_secrets(caplog):
+    import logging
+    from app.services.google_oauth import exchange_code
+
+    def boom(*args, **kwargs):
+        raise TimeoutError('secret-token-value')
+
+    with caplog.at_level(logging.WARNING, logger='app.auth.google'):
+        with pytest.raises(ApiError):
+            exchange_code(Settings(google_client_id='client', google_client_secret='fake-secret'), 'secret-auth-code', 'secret-verifier', http_post=boom)
+
+    text = caplog.text
+    assert 'TimeoutError' in text
+    assert 'secret-token-value' not in text
+    assert 'secret-auth-code' not in text
+    assert 'secret-verifier' not in text
+    assert 'fake-secret' not in text
