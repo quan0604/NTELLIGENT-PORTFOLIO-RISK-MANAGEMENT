@@ -228,9 +228,10 @@ def _out(row: EconomicEvent, now: datetime) -> EconomicEventOut:
             now=now,
         )
         # Bản lưu tạm từ frame WS thiếu LastUpdate: trạng thái awaiting kèm `actual` chỉ xảy
-        # ra ở bản tạm chưa được snapshot xác nhận -> giữ awaiting, ẩn actual dù đã qua giờ
-        # công bố, cho tới khi snapshot có actual+mốc xác nhận (khi đó upsert chuyển released).
-        if row.status == "awaiting_release" and row.actual is not None:
+        # ra ở bản tạm chưa được snapshot xác nhận. Trước giờ công bố vẫn là `scheduled`
+        # (ẩn actual, không tóm tắt); từ đúng `release_at` trở đi chuyển `awaiting_release`
+        # và tiếp tục ẩn actual cho tới khi snapshot có actual+mốc xác nhận (upsert chuyển released).
+        if row.status == "awaiting_release" and row.actual is not None and row.release_at <= now:
             status = "awaiting_release"
         released = status == "released"
         actual = row.actual if released else None

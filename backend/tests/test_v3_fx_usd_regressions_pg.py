@@ -1237,3 +1237,82 @@ def test_commit_failure_keeps_pending_and_retry_succeeds(db_session: Session) ->
     row = _event_row(normal_factory, "sec-flaky")
     assert row.actual == Decimal("0.3") and row.status == "released"
 
+
+def test_uncertain_future_event_scheduled_until_release_then_awaiting(
+    db_session: Session,
+    new_client: Callable[..., TestClient],
+) -> None:
+    """QA-89e: actual tạm có giờ công bố tương lai -> trước giờ `scheduled` (ẩn, không tóm tắt);
+    từ đúng `release_at` -> `awaiting_release` (vẫn ẩn); snapshot xác nhận mới hiển thị."""
+    from app.services.economic_calendar import _out
+
+    factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+    release = START + timedelta(minutes=5)
+    response = {"body": "[]"}
+
+    def frame(actual: str) -> str:
+        return json.dumps({
+            "calendarId": "sec-future",
+            "country": "United States",
+            "importance": 3,
+            "event": "CPI Uncertain Test",
+            "date": "2026-11-16T09:05:00",
+            "actual": actual,
+            "previous": "0.2%",
+            "forecast": "0.1%",
+        })
+
+    worker = _uncertain_worker(factory, response)
+    worker.apply_ws_once(frame("0.3%"))
+    assert set(worker.pending_uncertain) == {"sec-future"}
+    row = _event_row(factory, "sec-future")
+    assert row.actual == Decimal("0.3")  # lưu tạm, chưa xác nhận
+
+    # Trước giờ: scheduled, ẩn actual, không tóm tắt (kể cả qua API ở đồng hồ START).
+    before = _out(row, START + timedelta(minutes=2))
+    assert before.status == "scheduled" and before.actual is None and before.released is False
+    assert before.summary_vi is None
+    client = new_client(usd_calendar_live=True)
+    register_and_login(client, "reg-future@example.com", PASSWORD_A)
+    items = client.get(URL).json()["items"]
+    [item] = [entry for entry in items if entry["title"] == "CPI Uncertain Test"]
+    assert item["status"] == "scheduled" and item["actual"] is None and item["summary_vi"] is None
+
+    # Đúng giờ và sau giờ (chưa xác nhận): awaiting_release, vẫn ẩn actual, không tóm tắt.
+    at_release = _out(row, release)
+    assert at_release.status == "awaiting_release" and at_release.actual is None
+    assert at_release.summary_vi is None and at_release.released is False
+    after = _out(row, release + timedelta(minutes=1))
+    assert after.status == "awaiting_release" and after.actual is None and after.summary_vi is None
+
+    # Actual tạm bằng 0: trước giờ vẫn scheduled/ẩn, đúng giờ vẫn awaiting/ẩn cho tới khi
+    # snapshot xác nhận 0% — khi đó mới hiển thị "0" từ release_at.
+    response_zero = {"body": "[]"}
+    worker_zero = _uncertain_worker(factory, response_zero)
+    zero_frame = frame("0%").replace("sec-future", "sec-future-zero")
+    worker_zero.apply_ws_once(zero_frame)
+    zero_row = _event_row(factory, "sec-future-zero")
+    assert zero_row.actual == Decimal("0")
+    assert _out(zero_row, START + timedelta(minutes=2)).status == "scheduled"
+    assert _out(zero_row, START + timedelta(minutes=2)).actual is None
+    assert _out(zero_row, release).status == "awaiting_release"
+    assert _out(zero_row, release).actual is None
+    response_zero["body"] = json.dumps([_snapshot_row("sec-future-zero", "0%", "2026-11-16T09:06:00",
+                                                      date="2026-11-16T09:05:00")])
+    assert worker_zero.sync_once() == 1
+    zero_row = _event_row(factory, "sec-future-zero")
+    confirmed_zero = _out(zero_row, release)
+    assert confirmed_zero.status == "released" and confirmed_zero.actual == "0"
+
+    # Snapshot xác nhận (actual khớp + có mốc): từ release_at hiển thị actual, trước đó vẫn ẩn.
+    response["body"] = json.dumps([_snapshot_row("sec-future", "0.3%", "2026-11-16T09:06:00",
+                                                 date="2026-11-16T09:05:00")])
+    assert worker.sync_once() == 1
+    assert worker.pending_uncertain == {}
+    row = _event_row(factory, "sec-future")
+    assert _out(row, START + timedelta(minutes=2)).status == "scheduled"
+    assert _out(row, START + timedelta(minutes=2)).actual is None
+    confirmed = _out(row, release)
+    assert confirmed.status == "released" and confirmed.actual == "0.3" and confirmed.released is True
+    assert confirmed.summary_vi is not None and "0,3" in confirmed.summary_vi
+
