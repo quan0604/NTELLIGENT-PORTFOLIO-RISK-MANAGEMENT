@@ -921,6 +921,89 @@ def test_oanda_chunked_backfill_from_db_watermark_closes_long_gap_and_reports_ca
     assert runner.oanda_backfill_gap[1] == now
 
 
+def test_ws_new_period_with_empty_actual_preserves_old_period_and_surprise(
+    new_client: Callable[..., TestClient],
+    db_session: Session,
+) -> None:
+    published = _ev(
+        provider_event_id="te-period-bleed",
+        release_at=START - timedelta(minutes=5),
+        period="Nov 2026",
+        unit="K",
+        previous=Decimal("170"),
+        forecast=Decimal("180"),
+        actual=Decimal("200"),
+        revised_actual=None,
+        source_updated_at=START,
+    )
+    upsert_provider_events(db_session, [published], received_at=START)
+    db_session.commit()
+
+    on = Settings(_env_file=None, usd_calendar_live=True)
+    ws_frame = json.dumps({
+        "calendarId": "te-period-bleed",
+        "country": "United States",
+        "reference": "Dec 2026",
+        "actual": "",
+        "forecast": "225K",
+        "lastUpdate": "2026-11-16T09:10:00",
+    })
+    assert apply_calendar_ws_message(db_session, on, ws_frame, received_at=START + timedelta(minutes=10)) == 1
+    db_session.commit()
+
+    client = new_client(usd_calendar_live=True)
+    register_and_login(client, "period-bleed@example.com", PASSWORD_A)
+    [item] = client.get(URL).json()["items"]
+    assert item["period"] == "Nov 2026"
+    assert item["actual"] == "200"
+    assert item["unit"] == "K"
+    assert item["forecast"] == "180"
+    assert item["surprise"] == "above"
+    assert "25 K" not in (item["summary_vi"] or "")
+    assert "Dec 2026" not in (item["summary_vi"] or "")
+    assert "Nov 2026" in (item["summary_vi"] or "")
+
+
+def test_zero_actual_preserved_on_cross_period_empty_ws(
+    new_client: Callable[..., TestClient],
+    db_session: Session,
+) -> None:
+    published = _ev(
+        provider_event_id="te-zero-period",
+        release_at=START - timedelta(minutes=5),
+        period="Nov 2026",
+        unit="K",
+        previous=Decimal("5"),
+        forecast=Decimal("10"),
+        actual=Decimal("0"),
+        revised_actual=None,
+        source_updated_at=START,
+    )
+    upsert_provider_events(db_session, [published], received_at=START)
+    db_session.commit()
+
+    on = Settings(_env_file=None, usd_calendar_live=True)
+    ws_frame = json.dumps({
+        "calendarId": "te-zero-period",
+        "country": "United States",
+        "reference": "Dec 2026",
+        "actual": "",
+        "forecast": "25K",
+        "lastUpdate": "2026-11-16T09:10:00",
+    })
+    assert apply_calendar_ws_message(db_session, on, ws_frame, received_at=START + timedelta(minutes=10)) == 1
+    db_session.commit()
+
+    client = new_client(usd_calendar_live=True)
+    register_and_login(client, "zero-period@example.com", PASSWORD_A)
+    [item] = client.get(URL).json()["items"]
+    assert item["actual"] == "0"
+    assert item["period"] == "Nov 2026"
+    assert item["forecast"] == "10"
+    assert item["surprise"] == "below"
+    assert item["status"] == "released"
+
+
 def test_ws_url_keeps_client_secret_colon_and_parser_rejects_out_of_order() -> None:
     from app.services.economic_sync import build_ws_url
 

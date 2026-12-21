@@ -180,7 +180,7 @@ def upsert_provider_events(
         ev_period = ev.period.strip() if ev.period else None
         existing_period = existing.period.strip() if existing.period else None
         unit_mismatch = bool(ev_unit and existing_unit and ev_unit.lower() != existing_unit.lower())
-        period_mismatch = bool(ev_period and existing_period and ev_period != existing_period)
+        period_mismatch = bool(ev_period and existing_period and ev_period.lower() != existing_period.lower())
 
         if preserving_existing_actual:
             effective_unit = existing_unit or ev_unit
@@ -191,6 +191,8 @@ def upsert_provider_events(
             else:
                 effective_forecast = ev.forecast if ev.forecast is not None else existing.forecast
                 effective_previous = ev.previous if ev.previous is not None else existing.previous
+            if period_mismatch:
+                effective_revised = existing.revised_actual
         else:
             effective_unit = ev_unit or existing_unit
             effective_period = ev_period or existing_period
