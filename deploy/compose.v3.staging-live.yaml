@@ -1,0 +1,14 @@
+# Tệp chồng CHO LƯỢT STAGING FX RIÊNG: chỉ nạp khi đã sẵn sàng chạy EURUSD OANDA và/hoặc
+# lịch USD qua các biến IPRM_STAGING_* (xem deploy/staging-live.env.example). KHÔNG nạp tệp
+# này cho lượt staging mô phỏng thường (compose.v3.staging.yaml giữ IPRM_FEED_MODE=simulated).
+#
+# Thứ tự nạp: -f compose.yaml -f compose.v3.yaml -f compose.v3.staging.yaml
+#             -f compose.v3.staging-live.yaml
+# Preflight (deploy/staging_preflight.py) chỉ chấp nhận IPRM_FEED_MODE=live khi backend/feed
+# khớp cờ FX và cấu hình nhà cung cấp đi kèm đầy đủ; hai cờ vẫn mặc định false nếu chưa đặt
+# IPRM_STAGING_EURUSD_LIVE / IPRM_STAGING_USD_CALENDAR_LIVE.
+services:
+  feed:
+    environment:
+      # OANDA chỉ chạy ở chế độ live; worker lịch USD chạy ở cả live/simulated khi bật cờ lịch.
+      IPRM_FEED_MODE: "live"

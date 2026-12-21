@@ -658,8 +658,30 @@ class FeedRunner:
                 async with self._oanda_connect(url, self._oanda_headers()) as stream:
                     await self.backfill_oanda_async(self._gap_seconds("oanda"))
                     finalizer = asyncio.create_task(self.run_oanda_finalizer(stop))
-                    async for raw in stream:
-                        if stop.is_set():
+                    # Đua từng lần chờ dòng với `stop`: stream im lặng không giữ vòng lặp
+                    # (và finalizer) chạy khi dừng tiến trình; thoát `async with` đóng kết nối.
+                    iterator = stream.__aiter__()
+                    while not stop.is_set():
+                        next_task = asyncio.ensure_future(iterator.__anext__())
+                        stop_task = asyncio.ensure_future(stop.wait())
+                        try:
+                            done, _pending = await asyncio.wait(
+                                {next_task, stop_task}, return_when=asyncio.FIRST_COMPLETED
+                            )
+                        except BaseException:
+                            next_task.cancel()
+                            stop_task.cancel()
+                            await asyncio.gather(next_task, stop_task, return_exceptions=True)
+                            raise
+                        if stop_task in done:
+                            next_task.cancel()
+                            await asyncio.gather(next_task, return_exceptions=True)
+                            break
+                        stop_task.cancel()
+                        await asyncio.gather(stop_task, return_exceptions=True)
+                        try:
+                            raw = next_task.result()
+                        except StopAsyncIteration:
                             break
                         if self.handle_oanda_message(raw):
                             backoff.reset()

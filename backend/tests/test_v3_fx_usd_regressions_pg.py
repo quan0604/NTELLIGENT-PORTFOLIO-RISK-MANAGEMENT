@@ -398,13 +398,18 @@ def test_feed_runner_oanda_stream_backfill_and_excludes_eurusd_from_simulator(
         ])
         stop.set()
 
+    async def _sleep(seconds: float) -> None:
+        # Tôn trọng khoảng chờ dài (finalizer 60 giây) để harness không quay vòng giả lập;
+        # backoff ngắn vẫn tức thì như trước.
+        await asyncio.sleep(0 if seconds < 60 else seconds)
+
     runner = FeedRunner(
         settings,
         factory,
         lambda: now,
         oanda_connect=fake_oanda_connect,
         oanda_rest_get=fake_oanda_rest,
-        sleep=lambda _s: asyncio.sleep(0),
+        sleep=_sleep,
     )
     runner.prepare()
     # EURUSD phải bị loại khỏi simulator khi bật eurusd_live
@@ -1315,4 +1320,50 @@ def test_uncertain_future_event_scheduled_until_release_then_awaiting(
     confirmed = _out(row, release)
     assert confirmed.status == "released" and confirmed.actual == "0.3" and confirmed.released is True
     assert confirmed.summary_vi is not None and "0,3" in confirmed.summary_vi
+
+
+def test_oanda_stop_during_silent_stream_exits_and_cancels_finalizer(db_session: Session) -> None:
+    factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+    settings = Settings(
+        _env_file=None, feed_mode="live", eurusd_live=True,
+        oanda_account_id="mock", oanda_api_token=SecretStr("mock"),
+    )
+    closed: list[bool] = []
+
+    class _SilentStream:
+        def __aiter__(self):
+            return self
+
+        async def __anext__(self) -> str:
+            await asyncio.Event().wait()
+            raise AssertionError("không tới được __anext__ khi stop")
+
+    @asynccontextmanager
+    async def fake_connect(_url: str, _headers: dict[str, str]):
+        try:
+            yield _SilentStream()
+        finally:
+            closed.append(True)
+
+    def fake_rest(_url: str, _headers: dict[str, str]) -> str:
+        return json.dumps({"instrument": "EUR_USD", "granularity": "M1", "candles": []})
+
+    runner = FeedRunner(
+        settings, factory, lambda: START,
+        oanda_connect=fake_connect, oanda_rest_get=fake_rest,
+        oanda_finalize_seconds=3600.0,
+    )
+    runner.prepare()
+
+    async def scenario() -> None:
+        stop = asyncio.Event()
+        task = asyncio.create_task(runner.run_oanda(stop))
+        await asyncio.sleep(0.05)
+        stop.set()
+        await asyncio.wait_for(task, timeout=2)
+        assert task.done()
+        assert not [t for t in asyncio.all_tasks() if t is not asyncio.current_task() and not t.done()]
+
+    asyncio.run(scenario())
+    assert closed == [True]
 

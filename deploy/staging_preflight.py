@@ -174,8 +174,9 @@ def check(config: object, expected_project: str) -> list[str]:
     for name in ("backend", "worker"):
         if _text(_env(services[name]), "IPRM_AI_PROVIDER") != "stub":
             errors.append(f"{name}: IPRM_AI_PROVIDER không phải stub")
-    if _text(_env(services["feed"]), "IPRM_FEED_MODE") != "simulated":
-        errors.append("feed: IPRM_FEED_MODE không phải simulated")
+    feed_mode_value = _text(_env(services["feed"]), "IPRM_FEED_MODE")
+    if feed_mode_value not in ("simulated", "live"):
+        errors.append("feed: IPRM_FEED_MODE không hợp lệ (chỉ simulated/live)")
     # Cờ FX/lịch USD: backend và feed phải khớp nhau (backend gắn nhãn theo cờ, feed nối thật
     # theo cờ). Chỉ kiểm tra tính hiện diện/khớp — không in giá trị secret. Mặc định false.
     feed_env = _env(services["feed"])
@@ -190,6 +191,15 @@ def check(config: object, expected_project: str) -> list[str]:
             errors.append(f"{flag}: giá trị không hợp lệ (chỉ true/false)")
         elif (backend_value == "true") != (feed_value == "true"):
             errors.append(f"{flag}: backend và feed không khớp cờ")
+    if (
+        feed_mode_value == "live"
+        and _flag(feed_env, "IPRM_EURUSD_LIVE") != "true"
+        and _flag(feed_env, "IPRM_USD_CALENDAR_LIVE") != "true"
+    ):
+        errors.append(
+            "feed: IPRM_FEED_MODE=live chỉ dành cho lượt staging FX có cờ EURUSD/lịch USD "
+            "bật kèm cấu hình nhà cung cấp (overlay compose.v3.staging-live.yaml)"
+        )
     if _flag(feed_env, "IPRM_EURUSD_LIVE") == "true":
         if _text(feed_env, "IPRM_FEED_MODE") != "live":
             errors.append("feed: IPRM_EURUSD_LIVE=true cần IPRM_FEED_MODE=live (OANDA chỉ chạy ở chế độ live)")

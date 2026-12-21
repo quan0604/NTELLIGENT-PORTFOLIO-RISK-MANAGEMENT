@@ -1465,3 +1465,39 @@ def test_preflight_rejects_mismatched_or_incomplete_fxusd_flags(mutation: str) -
     assert result.returncode != 0, mutation
     assert "FAILED" in result.stderr, mutation
     assert _FAKE_SECRET not in result.stdout + result.stderr, mutation
+
+
+def test_preflight_accepts_complete_live_staging_fx_config() -> None:
+    config = _valid_staging_config()
+    services = config["services"]
+    feed_env = services["feed"]["environment"]
+    backend_env = services["backend"]["environment"]
+    feed_env["IPRM_FEED_MODE"] = "live"
+    for flag in ("IPRM_EURUSD_LIVE", "IPRM_USD_CALENDAR_LIVE"):
+        backend_env[flag] = "true"
+        feed_env[flag] = "true"
+    feed_env["IPRM_OANDA_API_TOKEN"] = _FAKE_SECRET
+    feed_env["IPRM_OANDA_ACCOUNT_ID"] = "001-001-0000000-001"
+    feed_env["IPRM_TRADING_ECONOMICS_API_KEY"] = _FAKE_SECRET
+    result = _run_preflight(config)
+    assert result.returncode == 0, result.stderr
+    assert _FAKE_SECRET not in result.stdout + result.stderr
+
+
+def test_preflight_rejects_live_feed_without_any_fx_flag() -> None:
+    config = _valid_staging_config()
+    services = config["services"]
+    services["feed"]["environment"]["IPRM_FEED_MODE"] = "live"
+    result = _run_preflight(config)
+    assert result.returncode != 0
+    assert "FAILED" in result.stderr
+
+
+def test_staging_live_overlay_switches_feed_mode_only() -> None:
+    overlay = yaml.safe_load((DEPLOY / "compose.v3.staging-live.yaml").read_text(encoding="utf-8"))
+    assert set(overlay["services"]) == {"feed"}
+    assert overlay["services"]["feed"]["environment"] == {"IPRM_FEED_MODE": "live"}
+    sample = (DEPLOY / "staging-live.env.example").read_text(encoding="utf-8")
+    assert "IPRM_STAGING_EURUSD_LIVE=false" in sample
+    assert "IPRM_STAGING_USD_CALENDAR_LIVE=false" in sample
+    assert _FAKE_SECRET not in sample

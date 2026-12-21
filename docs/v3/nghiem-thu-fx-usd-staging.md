@@ -1,0 +1,150 @@
+# Chuẩn bị nghiệm thu EURUSD (OANDA) & Lịch USD task riêng — T0 và staging
+
+> Trạng thái tài liệu: chuẩn bị trước lượt staging riêng. Mọi kết quả hiện có là **fixture/mock**
+> trên ứng viên đã QA (`a03e2ad` và các commit tiếp nối trong nhánh `v3/thi-truong`); **không**
+> phải nghiệm thu live. Hai cờ `IPRM_EURUSD_LIVE` / `IPRM_USD_CALENDAR_LIVE` mặc định `false`.
+> Tài liệu này không đánh dấu đạt mục nào chưa có bằng chứng thật.
+
+## 1. Rà soát T0 theo từng nguồn
+
+### 1.1 OANDA v20 — EUR_USD
+
+Hiện trạng mã: pricing stream HTTP (PRICE/HEARTBEAT) + REST M1 `mid`, giá giữa
+`(bid+ask)/2`, nến tick là tạm (`is_final=false`), REST `complete=True` là nguồn chuẩn
+(`backend/app/feed/oanda.py`, `runner.py`); cờ `IPRM_EURUSD_LIVE` mặc định tắt.
+
+| Hạng mục T0 | Cần xác nhận trước lượt staging | Trạng thái |
+|---|---|---|
+| Quyền truy cập | Tài khoản **Practice** được chọn: `accountId` + personal access token thuộc đúng tài khoản đó, có quyền đọc pricing stream và candles cho `EUR_USD`; môi trường Practice (`api-fxpractice`/`stream-fxpractice` là mặc định trong cấu hình) | **CHƯA KIỂM LIVE** — chưa có tài khoản/token thật trong môi trường chuẩn bị |
+| Gói dữ liệu được duyệt | Phạm vi dùng cho rehearsal nội bộ: stream giá + nến M1 `price=M` của EUR_USD; không dùng dữ liệu live account cho lượt này | **CHƯA XÁC NHẬN** — cần ghi nhận gói/quyền của tài khoản được chọn |
+| Quyền lưu/hiển thị | Lưu nến/quote phái sinh trong DB ứng dụng và hiển thị cho người dùng đăng nhập; không phát lại dữ liệu thô ra bên thứ ba | **CHƯA XÁC NHẬN** theo điều khoản của tài khoản được chọn |
+| Hợp đồng streaming | Dòng `PRICE` (`instrument/time/bids/asks`), `HEARTBEAT`, sai số thời gian RFC3339 nano-giây; REST `/candles` trả `complete`, `volume`, `mid{o,h,l,c}` | Đã khớp tài liệu OANDA v20; **payload thật chưa đối chiếu** |
+| Mẫu payload cần thu thập | Ít nhất: 3 dòng PRICE liên tiếp + 1 HEARTBEAT; 1 phản hồi REST M1 gồm nến `complete=false` mới nhất và nến đã hoàn tất; 1 phản hồi lỗi (sai token) để bảo đảm log không lộ token | **Chưa có** — thu trong lượt staging riêng (che token) |
+
+**Điều kiện xác nhận lịch phiên/DST/nghỉ lễ (bắt buộc trước khi coi phiên là đúng):**
+`backend/app/feed/fx_session.py` hiện dùng lịch công khai OANDA US: mở Chủ nhật 17:05 →
+Thứ sáu 16:59 `America/New_York` (tự xử lý EST/EDT), nghỉ bảo trì روزانه 16:59–17:05,
+mặc định đóng cửa 25/12 và 01/01; `services/stream.py` dùng nhãn này để phân biệt
+"Đóng cửa thị trường" với mất kết nối. Trước lượt staging phải đối chiếu với tài khoản
+Practice được chọn:
+
+1. Giờ giao dịch EUR_USD của chính tài khoản/môi trường đó (giờ mở cửa Chủ nhật và
+   đóng cửa Thứ sáu theo giờ New York, cả EST lẫn EDT) — nếu lệch với mặc định trong mã
+   thì cập nhật `fx_session.py` kèm test trước khi chạy.
+2. Danh sách ngày nghỉ lễ/đóng cửa sớm của năm chạy (không chỉ 25/12, 01/01).
+3. Thời điểm chuyển DST (tháng 3/tháng 11): phiên Chủ nhật mở 22:00 UTC (EST) hay
+   21:00 UTC (EDT) theo tài khoản.
+Ghi lại nguồn đối chiếu + ngày đối chiếu vào hồ sơ lượt chạy; không tự suy từ lịch công khai.
+
+### 1.2 Trading Economics — Lịch kinh tế USD
+
+Hiện trạng mã: snapshot REST `calendar/country/united%20states` + WebSocket
+`wss://stream.tradingeconomics.com/?client=...`, chỉ US `importance >= 2`, lưu UTC,
+hiển thị `Asia/Ho_Chi_Minh`; frame WS thiếu `LastUpdate` bị cách ly và đối soát bằng
+snapshot (`backend/app/market_data/economic_provider.py`, `services/economic_sync.py`).
+
+| Hạng mục T0 | Cần xác nhận trước lượt staging | Trạng thái |
+|---|---|---|
+| Quyền truy cập | API key (và secret nếu gói yêu cầu dạng `key:secret` cho WS) thuộc gói có calendar snapshot **và** streaming; số lần gọi/quota của gói | **CHƯA KIỂM LIVE** — chưa có key thật |
+| Gói dữ liệu được duyệt | Lịch US importance ≥ 2 + actual/forecast/previous/revised; không cào nguồn khác (không Forex Factory) | **CHƯA XÁC NHẬN** phạm vi gói |
+| Quyền lưu/hiển thị | Lưu trữ sự kiện đã chuẩn hóa và hiển thị số liệu kèm `source_url`/nguồn; tóm tắt chỉ suy từ số đã công bố | **CHƯA XÁC NHẬN** theo điều khoản gói |
+| Hợp đồng snapshot | Trường `CalendarId, Date, Country, Event, Reference, Importance, Previous, Forecast, Actual, LastUpdate, SourceURL`; `actual=0` là hợp lệ | Đã khớp tài liệu/API công khai; **payload thật chưa đối chiếu** |
+| Hợp đồng streaming | Đăng ký bằng `{"topic":"subscribe","to":"calendar"}`; frame trả về không có `LastUpdate` trong danh sách trường công bố — đúng với thiết kế cách ly hiện tại | **Payload thật chưa đối chiếu** (thứ tự trường, `topic=keepalive`, frame rỗng) |
+| Mẫu payload cần thu thập | Snapshot thật trước và sau một kỳ công bố US importance 3; frame WS mang `actual` của kỳ đó; một frame có `actual=0` khi gặp; một phản hồi lỗi/quota | **Chưa có** — thu trong lượt staging riêng (che key) |
+
+### 1.3 Quyết định T0 dùng chung (đã có trong mã, không đổi ở lượt chuẩn bị này)
+
+- Hai cờ live mặc định `false`; khi tắt, toàn bộ dữ liệu demo/simulated và hợp đồng cũ giữ nguyên.
+- Khi bật, cấm trộn dữ liệu simulated vào chuỗi live (`write_quote` bảo vệ nguồn `oanda`).
+- `price_alerts` chưa hỗ trợ nguồn `oanda` (hoãn theo T0) — không coi là lỗi của lượt staging FX.
+- Token/key chỉ đọc phía server qua biến môi trường; tuyệt đối không ghi vào log/API/Git/fixture.
+
+## 2. Rà soát khả năng chạy staging riêng
+
+| Khía cạnh | Hiện trạng sau rà soát |
+|---|---|
+| Truyền cờ | `compose.v3.yaml`: backend và feed cùng nhận `IPRM_EURUSD_LIVE`/`IPRM_USD_CALENDAR_LIVE` (mặc định `false`). `compose.v3.staging.yaml`: anchor `x-staging-fxusd` dùng chung cho backend+feed từ `IPRM_STAGING_*`; biến OS/env của bản demo không rò vào staging (đã kiểm bằng `docker compose config` giá trị giả) |
+| Truyền secret | Chỉ feed nhận `IPRM_OANDA_API_TOKEN` / `IPRM_TRADING_ECONOMICS_API_KEY` (staging: qua `IPRM_STAGING_*`); backend không nhận secret provider. Không có secret literal trong tệp Compose |
+| `IPRM_FEED_MODE` | Base staging: `simulated` (giữ nguyên). Lượt FX riêng: nạp thêm `compose.v3.staging-live.yaml` (chỉ đặt `IPRM_FEED_MODE=live` cho feed). Preflight chấp nhận `live` **chỉ khi** có ít nhất một cờ FX bật kèm đủ cấu hình provider và backend/feed khớp cờ; `live` không cờ hoặc cờ lệch vẫn bị từ chối |
+| Đường chạy worker | `live`: spot/futures/watchdog/simulator/mailer + OANDA (khi đủ cờ+token+account) + calendar worker (khi đủ cờ+key). `simulated`: simulator/mailer + calendar worker khi bật cờ lịch (OANDA không chạy ở simulated — đúng thiết kế, preflight chặn tổ hợp lệch này) |
+| Health | Feed: healthcheck tiến trình `python -m app.feed`; backend: kiểm PostgreSQL qua image; trạng thái nguồn nằm trong `feed_status.detail` |
+| Dừng | Calendar worker thoát ngay khi `stop` đặt (kể cả lúc WS im lặng/backoff/polling). Vòng OANDA nay cũng đua từng lần chờ dòng với `stop` và hủy finalizer (kiểm thử mock stream im lặng). Luồng Binance còn dựa vào ping của websocket + backoff tối đa 30 giây + thời gian ân hạn của container khi dừng |
+| Phục hồi | Binance/OANDA: backoff 1→30 giây, REST bù khoảng thiếu khi nối lại; OANDA có finalizer REST mỗi 60 giây đối soát nến đã qua phút; calendar: snapshot polling 300 giây + thử lại ứng viên chờ mỗi vòng |
+| Giới hạn đã biết | `sync_once` chạy trong thread nên không hủy ngang được (kiểm tra `stop` ngay sau khi xong); ứng viên WS xung đột chỉ nằm trong bộ nhớ tiến trình (bản tạm của sự kiện mới được lưu bền trong DB) |
+
+**Cấu hình mẫu an toàn:** `deploy/staging-live.env.example` (mọi giá trị trống/placeholder,
+hai cờ `false`). Thứ tự nạp một lượt staging FX:
+
+```bash
+docker compose --env-file <env lượt chạy> -p <project-staging> \
+  -f deploy/compose.yaml -f deploy/compose.v3.yaml \
+  -f deploy/compose.v3.staging.yaml -f deploy/compose.v3.staging-live.yaml \
+  config --format json | python3 deploy/staging_preflight.py --project <project-staging>
+```
+
+Chỉ khi preflight đạt và đủ điều kiện ở mục 5 mới `up` lượt riêng đó. Rollback: bỏ tệp
+`staging-live` + tắt hai cờ `IPRM_STAGING_*` là quay về hành vi staging mô phỏng trước đây.
+
+## 3. Kịch bản bằng chứng EURUSD (thực hiện ở lượt staging riêng)
+
+Chuẩn bị: tài khoản Practice đã đối chiếu mục 1.1; đặt
+`IPRM_STAGING_EURUSD_LIVE=true` + token/account thật trong env của lượt chạy; ghi hồ sơ
+gồm thời điểm (UTC + Asia/Ho_Chi_Minh), image digest, project name. Không ghi token vào hồ sơ.
+
+1. **Khởi động và nhận giá:** mở workspace EURUSD; ghi nhận quote live đầu tiên và thời gian
+   của nó; xác nhận nguồn hiển thị là OANDA (không phải simulated).
+2. **Qua ít nhất một ranh giới phút:** ghi lại các tick trước/sau mốc phút; kiểm tra nến
+   phút đang mở là tạm (`is_final=false` qua API) và nến phút vừa qua vẫn tạm cho tới khi
+   REST đối soát — không được hiển thị nến tạm như đã khớp REST.
+3. **Đối chiếu OHLC với REST:** trong lúc vài phút, lấy cùng các phút qua REST M1 của
+   OANDA (endpoint tester dùng độc lập) và đối chiếu open/high/low/close/volume với
+   nến đã chốt trong hệ thống; chênh lệch của nến tạm được ghi nhận, nến REST là chuẩn.
+4. **Mất feed:** dừng riêng tiến trình feed (`docker compose stop feed`) giữa một phút;
+   quan sát trạng thái chuyển stale/down, quote không nhảy về giá cũ quá hạn một cách âm thầm;
+   ghi thời điểm dừng.
+5. **Kết nối lại và bù khoảng thiếu:** khởi động lại feed; kiểm tra REST bù các phút thiếu
+   thành nến hoàn tất (`is_final=true`), không trùng lặp nến, EURUSD vẫn chỉ nguồn `oanda`
+   (không xen nến simulated).
+6. **Trở về mô phỏng:** tắt `IPRM_STAGING_EURUSD_LIVE`, đặt lại `IPRM_FEED_MODE=simulated`
+   (bỏ overlay live), khởi động lại; xác nhận EURUSD quay về quote/nến simulated và nhãn
+   mô phỏng, dữ liệu OANDA cũ không bị ghi đè.
+
+## 4. Kịch bản bằng chứng lịch USD (thực hiện ở lượt staging riêng)
+
+Chuẩn bị: chọn trước một kỳ công bố US importance 3 sắp tới; đặt
+`IPRM_STAGING_USD_CALENDAR_LIVE=true` + key thật trong env lượt chạy. Ghi hồ sơ gồm
+`CalendarId`, kỳ dữ liệu (`Reference`), `release_at` (UTC và giờ VN), nguồn (`source_url`).
+
+1. **Đếm ngược:** trước giờ công bố, sự kiện ở `scheduled` kèm đếm ngược; API ẩn `actual`,
+   không có tóm tắt — kể cả khi frame WS thiếu `LastUpdate` đã mang actual tạm.
+2. **Chờ số:** từ đúng `release_at`, trạng thái chuyển `awaiting_release` nếu snapshot chưa
+   xác nhận; actual vẫn ẩn.
+3. **Actual đã xác nhận:** ghi nhận khoảnh khắc chuyển `released`: actual hiển thị, surprise
+   so forecast, tóm tắt tiếng Việt sinh từ số đã công bố; đối chiếu với snapshot REST
+   (cùng `CalendarId`, `LastUpdate` mới hơn) và giá trị tại nguồn.
+4. **Đối soát snapshot/WebSocket:** ghi log nghiệp vụ (không chứa key) cho: frame WS khớp
+   snapshot; frame thiếu `LastUpdate` vào diện chờ rồi được snapshot xác nhận/thay thế;
+   snapshot rỗng (sự kiện chưa có actual) không làm mất số đã công bố.
+5. **Các ca biên cần bắt gặp trong lúc chạy:** một actual bằng 0 nếu kỳ được chọn có
+   (không bịa số), một lần sửa số/sửa kỳ trước (`revised`) nếu nguồn phát hành,
+   một thông điệp trùng hoặc đến muộn không làm thay đổi số đã công bố.
+6. **Sau công bố:** snapshot polling vẫn giữ nguyên actual đã xác nhận; tắt cờ lịch và
+   khởi động lại backend/feed để xác nhận lịch quay về dữ liệu mô phỏng mặc định.
+
+## 5. Điều kiện phải hoàn tất trước lượt staging riêng
+
+- [ ] Tài khoản Practice OANDA và khóa Trading Economics thật thuộc gói đã duyệt (mục 1.1, 1.2), token/key chỉ nằm trong env của lượt chạy.
+- [ ] Lịch phiên/DST/ngày nghỉ của tài khoản Practice được chọn đã đối chiếu và ghi nguồn (mục 1.1); nếu lệch mặc định trong mã thì sửa `fx_session.py` + test trước.
+- [ ] Payload mẫu thật (mục 1.1, 1.2) đã thu thập và đối chiếu hợp đồng; mọi sai khác được xử lý bằng mã/test trước khi bật live.
+- [ ] CI xanh trên **đúng SHA** ứng viên của lượt chạy và image backend/frontend/edge/PostgreSQL được build theo digest cho project staging riêng (không dùng image `local` của bản demo).
+- [ ] `docker compose config` + `staging_preflight.py` đạt với env của lượt chạy (không in env đã nội suy vào hồ sơ).
+- [ ] Kế hoạch rollback sẵn sàng: bỏ overlay live + tắt hai cờ `IPRM_STAGING_*` là về mô phỏng.
+- [ ] Người thực hiện hai kịch bản mục 3–4 là tester độc lập với người chuẩn bị cấu hình; hồ sơ bằng chứng không chứa secret.
+
+## 6. Kiểm chứng trong lượt chuẩn bị này (mock/config, không gọi API thật)
+
+- `pytest tests/test_v3_fx_usd_regressions_pg.py` — gồm ca dừng OANDA khi stream im lặng.
+- `pytest tests/test_deploy_config.py` — gồm preflight chấp nhận cấu hình live đầy đủ,
+  từ chối `live` không cờ FX, và hợp đồng của `compose.v3.staging-live.yaml`.
+- `docker compose config` với giá trị giả cho bản base và staging-live (chỉ kiểm tra trường
+  đã nội suy, không khởi động stack).
