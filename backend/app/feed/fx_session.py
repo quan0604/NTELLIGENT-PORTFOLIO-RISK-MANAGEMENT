@@ -1,8 +1,8 @@
-"""Lịch phiên giao dịch Forex (OANDA US): Chủ nhật 17:05 → Thứ sáu 16:59, nghỉ bảo trì 16:59–17:05 America/New_York.
+"""Lịch phiên giao dịch Forex bán lẻ chuẩn: Chủ nhật 17:05 → Thứ sáu 16:59, nghỉ hằng ngày 16:59–17:05 America/New_York.
 
-Lưu ý: Lịch trên theo tài liệu giờ giao dịch OANDA US công khai. Lịch cụ thể của tài khoản Practice
-được chọn và danh sách ngày nghỉ lễ chi tiết ngoài Giáng sinh (25/12) và Tết Dương lịch (01/01)
-vẫn ở trạng thái CHƯA KIỂM LIVE cho đến khi có tài khoản Practice thật.
+Lưu ý: Đây là lịch phiên chuẩn dùng để tạm dừng chốt REST khi thị trường FX đóng cửa (tiết kiệm
+credit Twelve Data) và gắn nhãn `market_closed` trên UI. Lịch nghỉ lễ chi tiết ngoài Giáng sinh
+(25/12) và Tết Dương lịch (01/01) vẫn cần đối chiếu với hành vi feed thật theo từng kỳ lễ.
 """
 
 from __future__ import annotations

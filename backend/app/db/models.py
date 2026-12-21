@@ -975,7 +975,10 @@ class Instrument(Base):
         CheckConstraint(
             "kind IN ('forex', 'crypto', 'commodity', 'index', 'stock', 'etf')", name="ck_instruments_kind"
         ),
-        CheckConstraint("source IN ('binance_spot', 'binance_futures', 'oanda', 'simulated')", name="ck_instruments_source"),
+        CheckConstraint(
+            "source IN ('binance_spot', 'binance_futures', 'oanda', 'twelvedata', 'simulated')",
+            name="ck_instruments_source",
+        ),
         CheckConstraint("price_decimals BETWEEN 0 AND 8", name="ck_instruments_price_decimals"),
     )
 
@@ -1002,7 +1005,8 @@ class LiveQuote(Base):
         CheckConstraint("price > 0", name="ck_live_quotes_price_positive"),
         CheckConstraint("state IN ('live', 'stale', 'down', 'simulated')", name="ck_live_quotes_state"),
         CheckConstraint(
-            "source IN ('binance_spot', 'binance_futures', 'oanda', 'simulated')", name="ck_live_quotes_source"
+            "source IN ('binance_spot', 'binance_futures', 'oanda', 'twelvedata', 'simulated')",
+            name="ck_live_quotes_source",
         ),
     )
 
@@ -1114,7 +1118,8 @@ class InstrumentCandle(Base):
     __table_args__ = (
         CheckConstraint('"interval" IN (\'1m\', \'1h\', \'1d\')', name="ck_candles_interval"),
         CheckConstraint(
-            "source IN ('simulated', 'binance_spot', 'binance_futures', 'oanda')", name="ck_candles_source"
+            "source IN ('simulated', 'binance_spot', 'binance_futures', 'oanda', 'twelvedata')",
+            name="ck_candles_source",
         ),
         CheckConstraint("low > 0", name="ck_candles_low_positive"),
         CheckConstraint(

@@ -68,10 +68,10 @@ services:
       TWELVE_DATA_API_KEY: ""
       # Thông tin nhà cung cấp cho lượt staging riêng (chỉ feed nối thật mới cần secret):
       # trống mặc định và cùng nguồn biến IPRM_STAGING_* với anchor cờ ở trên.
-      IPRM_OANDA_API_TOKEN: ${IPRM_STAGING_OANDA_API_TOKEN:-}
-      IPRM_OANDA_ACCOUNT_ID: ${IPRM_STAGING_OANDA_ACCOUNT_ID:-}
-      IPRM_OANDA_REST_URL: ${IPRM_STAGING_OANDA_REST_URL:-https://api-fxpractice.oanda.com}
-      IPRM_OANDA_STREAM_URL: ${IPRM_STAGING_OANDA_STREAM_URL:-https://stream-fxpractice.oanda.com}
+      IPRM_TWELVE_DATA_FX_API_KEY: ${IPRM_STAGING_TWELVE_DATA_FX_API_KEY:-}
+      IPRM_TWELVE_DATA_REST_URL: ${IPRM_STAGING_TWELVE_DATA_REST_URL:-https://api.twelvedata.com}
+      IPRM_TWELVE_DATA_WS_URL: ${IPRM_STAGING_TWELVE_DATA_WS_URL:-wss://ws.twelvedata.com/v1/quotes/price}
+      IPRM_FX_REST_RECONCILE_SECONDS: ${IPRM_STAGING_FX_REST_RECONCILE_SECONDS:-600}
       IPRM_TRADING_ECONOMICS_API_KEY: ${IPRM_STAGING_TRADING_ECONOMICS_API_KEY:-}
       IPRM_TRADING_ECONOMICS_BASE_URL: ${IPRM_STAGING_TRADING_ECONOMICS_BASE_URL:-https://api.tradingeconomics.com}
       IPRM_TRADING_ECONOMICS_WS_URL: ${IPRM_STAGING_TRADING_ECONOMICS_WS_URL:-wss://stream.tradingeconomics.com/}

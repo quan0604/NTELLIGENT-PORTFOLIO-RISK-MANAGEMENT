@@ -117,7 +117,7 @@ function formatSourceText(source: string | null): string {
   if (source === "simulated") return "Mô phỏng";
   if (source === "binance_spot") return "Trực tiếp · Binance Spot";
   if (source === "binance_futures") return "Trực tiếp · Binance Futures";
-  if (source === "oanda") return "OANDA · mid";
+  if (source === "twelvedata") return "Twelve Data";
   return `Trực tiếp · ${source}`;
 }
 
@@ -928,7 +928,7 @@ export function WorkspacePage({
 
       if (sel.source === null) {
         // Khi mở biểu đồ lúc DB chưa có nến (source=null) ở chế độ live: chỉ nhận nến SSE đầu tiên
-        // khớp đúng nguồn dự kiến (vd. "oanda"), tuyệt đối không nhận "simulated".
+        // khớp đúng nguồn dự kiến (vd. "twelvedata"), tuyệt đối không nhận "simulated".
         if (!sel.isLive || incoming.source !== sel.expectedSource) return;
         setChartState((prev) => {
           if (prev.key !== sel.key) return prev;
@@ -960,7 +960,7 @@ export function WorkspacePage({
   }, [subscribeBarEvents, onSeriesSourceChange]);
 
   // Khi mở biểu đồ live lúc DB chưa có nến (source=null), tự kiểm tra lại lịch sử định kỳ
-  // để hiển thị ngay khi nguồn OANDA hoàn tất nạp nến đầu tiên kể cả khi chưa nhận frame SSE bar.
+  // để hiển thị ngay khi nguồn Twelve Data hoàn tất nạp nến đầu tiên kể cả khi chưa nhận frame SSE bar.
   useEffect(() => {
     if (!activeInstrument?.is_live || !isCurrentChart || chartState.source !== null || candlesLoading) {
       return;

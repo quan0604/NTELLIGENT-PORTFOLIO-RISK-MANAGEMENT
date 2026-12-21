@@ -32,7 +32,7 @@ from app.services.auth import resolve_session
 from app.feed.fx_session import fx_market_state
 from app.services.instruments import (
     EURUSD,
-    OANDA,
+    FX_LIVE_SOURCE,
     SIMULATED,
     _available_sources,
     _choose_source,
@@ -149,12 +149,12 @@ def _quotes(
     out: list[dict[str, Any]] = []
     for row in rows:
         actual_source = SIMULATED if row.state == SIMULATED else (row.quote_source or row.source)
-        # Khi bật EURUSD live: chỉ phát quote thực sự mang nguồn `oanda`, không gắn nhãn `oanda` chỉ từ cờ.
-        if eurusd_live and row.symbol == EURUSD and actual_source != OANDA:
+        # Khi bật EURUSD live: chỉ phát quote thực sự mang nguồn `twelvedata`, không gắn nhãn live chỉ từ cờ.
+        if eurusd_live and row.symbol == EURUSD and actual_source != FX_LIVE_SOURCE:
             continue
         state = effective_state(row.state, row.ts, now, stale_seconds)
         source = actual_source
-        market_closed = source == OANDA and state != SIMULATED and fx_market_state(now) == "closed"
+        market_closed = source == FX_LIVE_SOURCE and state != SIMULATED and fx_market_state(now) == "closed"
         price = _plain(row.price)
         ts = _epoch(row.ts)
         signature = (price, ts, state, source, market_closed)

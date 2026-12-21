@@ -112,23 +112,28 @@ class Settings(BaseSettings):
         default=15, ge=1, validation_alias=AliasChoices("IPRM_FEED_STALE_SECONDS", "feed_stale_seconds")
     )
 
-    # Cờ thử nghiệm FX OANDA v20 & Lịch kinh tế USD (mặc định tắt — T0).
+    # Cờ thử nghiệm FX Twelve Data & Lịch kinh tế USD (mặc định tắt — T0).
+    # Khóa FX dùng biến riêng IPRM_TWELVE_DATA_FX_API_KEY để không xung đột TWELVE_DATA_API_KEY của cổ phiếu V2.
     eurusd_live: bool = Field(
         default=False, validation_alias=AliasChoices("IPRM_EURUSD_LIVE", "eurusd_live")
     )
-    oanda_api_token: SecretStr = Field(
-        default=SecretStr(""), validation_alias=AliasChoices("IPRM_OANDA_API_TOKEN", "oanda_api_token")
+    twelve_data_fx_api_key: SecretStr = Field(
+        default=SecretStr(""),
+        validation_alias=AliasChoices("IPRM_TWELVE_DATA_FX_API_KEY", "twelve_data_fx_api_key"),
     )
-    oanda_account_id: str = Field(
-        default="", validation_alias=AliasChoices("IPRM_OANDA_ACCOUNT_ID", "oanda_account_id")
+    twelve_data_rest_url: str = Field(
+        default="https://api.twelvedata.com",
+        validation_alias=AliasChoices("IPRM_TWELVE_DATA_REST_URL", "twelve_data_rest_url"),
     )
-    oanda_rest_url: str = Field(
-        default="https://api-fxpractice.oanda.com",
-        validation_alias=AliasChoices("IPRM_OANDA_REST_URL", "oanda_rest_url"),
+    twelve_data_ws_url: str = Field(
+        default="wss://ws.twelvedata.com/v1/quotes/price",
+        validation_alias=AliasChoices("IPRM_TWELVE_DATA_WS_URL", "twelve_data_ws_url"),
     )
-    oanda_stream_url: str = Field(
-        default="https://stream-fxpractice.oanda.com",
-        validation_alias=AliasChoices("IPRM_OANDA_STREAM_URL", "oanda_stream_url"),
+    # Nhịp chốt nến M1 qua REST (giây). Mặc định 600s (10 phút) -> ~144 credit/ngày (18% trần 800/ngày gói Basic).
+    fx_rest_reconcile_seconds: float = Field(
+        default=600.0,
+        ge=1.0,
+        validation_alias=AliasChoices("IPRM_FX_REST_RECONCILE_SECONDS", "fx_rest_reconcile_seconds"),
     )
     usd_calendar_live: bool = Field(
         default=False, validation_alias=AliasChoices("IPRM_USD_CALENDAR_LIVE", "usd_calendar_live")

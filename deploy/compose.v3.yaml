@@ -53,17 +53,17 @@ services:
       IPRM_SMTP_USER: ${IPRM_SMTP_USER:-}
       IPRM_SMTP_PASSWORD: ${IPRM_SMTP_PASSWORD:-}
       IPRM_SMTP_STARTTLS: ${IPRM_SMTP_STARTTLS:-false}
-      # FX OANDA + lịch USD Trading Economics (mặc định tắt, giá trị đọc từ deploy/.env, không
+      # FX Twelve Data + lịch USD Trading Economics (mặc định tắt, giá trị đọc từ deploy/.env, không
       # có secret literal trong tệp này). Backend phải nhận cùng hai cờ ở khối trên.
-      # Phối hợp chế độ: OANDA chỉ chạy khi IPRM_FEED_MODE=live và IPRM_EURUSD_LIVE=true;
+      # Phối hợp chế độ: Twelve Data FX chỉ chạy khi IPRM_FEED_MODE=live và IPRM_EURUSD_LIVE=true;
       # worker lịch USD chạy trong cả live lẫn simulated khi IPRM_USD_CALENDAR_LIVE=true.
-      # IPRM_FEED_MODE=simulated + IPRM_EURUSD_LIVE=true là cấu hình lệch: OANDA không chạy
-      # nhưng backend sẽ gắn nhãn live — staging preflight từ chối tổ hợp này.
+      # IPRM_FEED_MODE=simulated + IPRM_EURUSD_LIVE=true là cấu hình lệch: staging preflight từ chối.
+      # Khóa FX dùng biến riêng IPRM_TWELVE_DATA_FX_API_KEY (không dùng TWELVE_DATA_API_KEY của cổ phiếu V2).
       IPRM_EURUSD_LIVE: ${IPRM_EURUSD_LIVE:-false}
-      IPRM_OANDA_API_TOKEN: ${IPRM_OANDA_API_TOKEN:-}
-      IPRM_OANDA_ACCOUNT_ID: ${IPRM_OANDA_ACCOUNT_ID:-}
-      IPRM_OANDA_REST_URL: ${IPRM_OANDA_REST_URL:-https://api-fxpractice.oanda.com}
-      IPRM_OANDA_STREAM_URL: ${IPRM_OANDA_STREAM_URL:-https://stream-fxpractice.oanda.com}
+      IPRM_TWELVE_DATA_FX_API_KEY: ${IPRM_TWELVE_DATA_FX_API_KEY:-}
+      IPRM_TWELVE_DATA_REST_URL: ${IPRM_TWELVE_DATA_REST_URL:-https://api.twelvedata.com}
+      IPRM_TWELVE_DATA_WS_URL: ${IPRM_TWELVE_DATA_WS_URL:-wss://ws.twelvedata.com/v1/quotes/price}
+      IPRM_FX_REST_RECONCILE_SECONDS: ${IPRM_FX_REST_RECONCILE_SECONDS:-600}
       IPRM_USD_CALENDAR_LIVE: ${IPRM_USD_CALENDAR_LIVE:-false}
       IPRM_TRADING_ECONOMICS_API_KEY: ${IPRM_TRADING_ECONOMICS_API_KEY:-}
       IPRM_TRADING_ECONOMICS_BASE_URL: ${IPRM_TRADING_ECONOMICS_BASE_URL:-https://api.tradingeconomics.com}

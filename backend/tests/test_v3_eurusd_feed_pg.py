@@ -257,21 +257,21 @@ def test_live_eurusd_never_falls_back_to_simulated_and_preserves_gaps(
     assert empty.json()["source"] is None
     assert empty.json()["bars"] == []
 
-    # Chèn 2 nến oanda cách nhau 2 phút (có khoảng gap ở giữa) -> không được tự lấp
+    # Chèn 2 nến twelvedata cách nhau 2 phút (có khoảng gap ở giữa) -> không được tự lấp
     upsert_candle(
         db_session,
         inst.id,
         "1m",
-        Candle(t0, Decimal("1.08000"), Decimal("1.08010"), Decimal("1.07990"), Decimal("1.08005"), Decimal("5")),
-        source="oanda",
+        Candle(t0, Decimal("1.08000"), Decimal("1.08010"), Decimal("1.07990"), Decimal("1.08005"), Decimal("0")),
+        source="twelvedata",
         final=True,
     )
     upsert_candle(
         db_session,
         inst.id,
         "1m",
-        Candle(t0 + 120, Decimal("1.08020"), Decimal("1.08030"), Decimal("1.08010"), Decimal("1.08025"), Decimal("7")),
-        source="oanda",
+        Candle(t0 + 120, Decimal("1.08020"), Decimal("1.08030"), Decimal("1.08010"), Decimal("1.08025"), Decimal("0")),
+        source="twelvedata",
         final=True,
     )
     db_session.commit()
@@ -279,7 +279,7 @@ def test_live_eurusd_never_falls_back_to_simulated_and_preserves_gaps(
     live = client.get(f"/api/v1/instruments/{inst.id}/candles?interval=1m&limit=10")
     assert live.status_code == 200
     body = live.json()
-    assert body["source"] == "oanda"
+    assert body["source"] == "twelvedata"
     assert [bar["open_time"] for bar in body["bars"]] == [t0, t0 + 120]
 
 

@@ -9,7 +9,7 @@ async function installEurusdFixture(
     symbol: "EURUSD",
     name: "Euro / Mỹ kim",
     kind: "forex",
-    source: options.liveSource ?? "oanda",
+    source: options.liveSource ?? "twelvedata",
     quote_currency: "USD",
     price_decimals: 5,
     sort_order: 6,
@@ -45,7 +45,7 @@ async function installEurusdFixture(
                 price: "1.08025",
                 ts: 1797822000,
                 state: "live",
-                source: "oanda",
+                source: "twelvedata",
                 day_change_pct: "0.12",
                 ...(closed ? { market_closed: true } : {}),
               }),
@@ -120,15 +120,15 @@ async function installEurusdFixture(
   });
 }
 
-test("EURUSD live shows OANDA mid attribution and market closed badge", async ({ page }) => {
-  await installEurusdFixture(page, { liveSource: "oanda", marketClosed: true });
+test("EURUSD live shows Twelve Data attribution and market closed badge", async ({ page }) => {
+  await installEurusdFixture(page, { liveSource: "twelvedata", marketClosed: true });
   await page.goto("/#/bieu-do?s=EURUSD&i=1m");
-  await expect(page.getByText("OANDA · mid").first()).toBeVisible();
+  await expect(page.getByText("Twelve Data").first()).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "Đóng cửa thị trường" })).toBeVisible();
   await expect(page.getByText("Mô phỏng", { exact: true })).toHaveCount(0);
 });
 
-test("EURUSD live does not fall back to simulated label when oanda bars are absent across timeframes", async ({ page }) => {
+test("EURUSD live does not fall back to simulated label when twelvedata bars are absent across timeframes", async ({ page }) => {
   await installEurusdFixture(page, { liveSource: null, marketClosed: false });
   await page.goto("/#/bieu-do?s=EURUSD&i=1m");
   await expect(page.getByText("Chưa rõ nguồn").first()).toBeVisible();
@@ -141,7 +141,7 @@ test("EURUSD live does not fall back to simulated label when oanda bars are abse
   await expect(page.getByText("Mô phỏng", { exact: true })).toHaveCount(0);
 });
 
-test("EURUSD chart opened on empty DB receives first oanda SSE bar and ignores simulated bars", async ({ page }) => {
+test("EURUSD chart opened on empty DB receives first twelvedata SSE bar and ignores simulated bars", async ({ page }) => {
   await installEurusdFixture(page, { liveSource: null, marketClosed: false });
   await page.addInitScript(() => {
     let instance: EventTarget | null = null;
@@ -179,7 +179,7 @@ test("EURUSD chart opened on empty DB receives first oanda SSE bar and ignores s
   await expect(page.getByText("Chưa rõ nguồn").first()).toBeVisible();
   await expect(page.getByText("Mô phỏng", { exact: true })).toHaveCount(0);
 
-  // Chuyển REST sang trả nến oanda và gửi frame SSE bar oanda đầu tiên trong khi giữ nguyên trang
+  // Chuyển REST sang trả nến twelvedata và gửi frame SSE bar twelvedata đầu tiên trong khi giữ nguyên trang
   await page.route("**/api/v1/instruments/6/candles*", async (route) => {
     const interval = new URL(route.request().url()).searchParams.get("interval") ?? "1m";
     await route.fulfill({
@@ -187,7 +187,7 @@ test("EURUSD chart opened on empty DB receives first oanda SSE bar and ignores s
         instrument_id: 6,
         symbol: "EURUSD",
         interval,
-        source: "oanda",
+        source: "twelvedata",
         bars: [
           {
             open_time: 1797822000,
@@ -195,8 +195,8 @@ test("EURUSD chart opened on empty DB receives first oanda SSE bar and ignores s
             high: "1.08040",
             low: "1.08010",
             close: "1.08025",
-            volume: "8",
-            source: "oanda",
+            volume: "0",
+            source: "twelvedata",
           },
         ],
       },
@@ -206,16 +206,16 @@ test("EURUSD chart opened on empty DB receives first oanda SSE bar and ignores s
     (window as unknown as { __emitBar: (b: Record<string, unknown>) => void }).__emitBar({
       id: 6,
       interval: "1m",
-      source: "oanda",
+      source: "twelvedata",
       open_time: 1797822000,
       open: "1.08015",
       high: "1.08040",
       low: "1.08010",
       close: "1.08025",
-      volume: "8",
+      volume: "0",
     });
   });
-  await expect(page.getByText("OANDA · mid").first()).toBeVisible();
+  await expect(page.getByText("Twelve Data").first()).toBeVisible();
   await expect(page.getByText("Chưa rõ nguồn")).toHaveCount(0);
   await expect(page.getByText("Mô phỏng", { exact: true })).toHaveCount(0);
 });

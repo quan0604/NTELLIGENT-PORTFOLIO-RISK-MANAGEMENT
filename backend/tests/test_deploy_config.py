@@ -1414,13 +1414,13 @@ def test_v3_compose_passes_fxusd_flags_and_provider_config_with_safe_defaults() 
         assert backend_env[flag] == "${" + flag + ":-false}"
         assert feed_env[flag] == "${" + flag + ":-false}"
     # Secret chỉ qua biến môi trường (không literal trong Compose); mặc định trống.
-    assert feed_env["IPRM_OANDA_API_TOKEN"] == "${IPRM_OANDA_API_TOKEN:-}"
+    assert feed_env["IPRM_TWELVE_DATA_FX_API_KEY"] == "${IPRM_TWELVE_DATA_FX_API_KEY:-}"
     assert feed_env["IPRM_TRADING_ECONOMICS_API_KEY"] == "${IPRM_TRADING_ECONOMICS_API_KEY:-}"
-    assert feed_env["IPRM_OANDA_ACCOUNT_ID"] == "${IPRM_OANDA_ACCOUNT_ID:-}"
-    assert "api-fxpractice.oanda.com" in feed_env["IPRM_OANDA_REST_URL"]
+    assert "api.twelvedata.com" in feed_env["IPRM_TWELVE_DATA_REST_URL"]
+    assert "ws.twelvedata.com/v1/quotes/price" in feed_env["IPRM_TWELVE_DATA_WS_URL"]
     assert "stream.tradingeconomics.com" in feed_env["IPRM_TRADING_ECONOMICS_WS_URL"]
     # Backend không cần secret nhà cung cấp (chỉ gắn nhãn theo cờ).
-    assert "IPRM_OANDA_API_TOKEN" not in backend_env
+    assert "IPRM_TWELVE_DATA_FX_API_KEY" not in backend_env
     assert "IPRM_TRADING_ECONOMICS_API_KEY" not in backend_env
 
 
@@ -1432,9 +1432,9 @@ def test_staging_compose_shares_fxusd_flags_anchor_between_backend_and_feed() ->
     assert feed_env["IPRM_EURUSD_LIVE"] == "${IPRM_STAGING_EURUSD_LIVE:-false}"
     assert backend_env["IPRM_USD_CALENDAR_LIVE"] == "${IPRM_STAGING_USD_CALENDAR_LIVE:-false}"
     assert feed_env["IPRM_USD_CALENDAR_LIVE"] == "${IPRM_STAGING_USD_CALENDAR_LIVE:-false}"
-    assert feed_env["IPRM_OANDA_API_TOKEN"] == "${IPRM_STAGING_OANDA_API_TOKEN:-}"
+    assert feed_env["IPRM_TWELVE_DATA_FX_API_KEY"] == "${IPRM_STAGING_TWELVE_DATA_FX_API_KEY:-}"
     assert feed_env["IPRM_TRADING_ECONOMICS_API_KEY"] == "${IPRM_STAGING_TRADING_ECONOMICS_API_KEY:-}"
-    # Lượt staging hiện tại vẫn mô phỏng; bật OANDA cần overlay live riêng (xem preflight).
+    # Lượt staging hiện tại vẫn mô phỏng; bật Twelve Data FX cần overlay live riêng (xem preflight).
     assert feed_env["IPRM_FEED_MODE"] == "simulated"
 
 
@@ -1447,8 +1447,7 @@ def test_preflight_rejects_mismatched_or_incomplete_fxusd_flags(mutation: str) -
     services = config["services"]
     feed_env = services["feed"]["environment"]
     backend_env = services["backend"]["environment"]
-    feed_env["IPRM_OANDA_API_TOKEN"] = _FAKE_SECRET
-    feed_env["IPRM_OANDA_ACCOUNT_ID"] = "001-001-0000000-001"
+    feed_env["IPRM_TWELVE_DATA_FX_API_KEY"] = _FAKE_SECRET
     if mutation == "flag_mismatch":
         backend_env["IPRM_EURUSD_LIVE"] = "true"
         feed_env["IPRM_EURUSD_LIVE"] = "false"
@@ -1476,11 +1475,10 @@ def test_preflight_accepts_complete_live_staging_fx_config() -> None:
     for flag in ("IPRM_EURUSD_LIVE", "IPRM_USD_CALENDAR_LIVE"):
         backend_env[flag] = "true"
         feed_env[flag] = "true"
-    feed_env["IPRM_OANDA_API_TOKEN"] = _FAKE_SECRET
-    feed_env["IPRM_OANDA_ACCOUNT_ID"] = "001-001-0000000-001"
+    feed_env["IPRM_TWELVE_DATA_FX_API_KEY"] = _FAKE_SECRET
     feed_env["IPRM_TRADING_ECONOMICS_API_KEY"] = _FAKE_SECRET
-    feed_env["IPRM_OANDA_REST_URL"] = "https://api-fxpractice.oanda.com"
-    feed_env["IPRM_OANDA_STREAM_URL"] = "https://stream-fxpractice.oanda.com/"
+    feed_env["IPRM_TWELVE_DATA_REST_URL"] = "https://api.twelvedata.com"
+    feed_env["IPRM_TWELVE_DATA_WS_URL"] = "wss://ws.twelvedata.com/v1/quotes/price"
     result = _run_preflight(config)
     assert result.returncode == 0, result.stderr
     assert _FAKE_SECRET not in result.stdout + result.stderr
@@ -1488,9 +1486,9 @@ def test_preflight_accepts_complete_live_staging_fx_config() -> None:
 
 @pytest.mark.parametrize(
     "mutation",
-    ["production_both", "production_rest_only", "malformed_url", "http_scheme", "missing_url", "url_with_query"],
+    ["wrong_rest_host", "wrong_ws_path", "malformed_url", "http_scheme", "missing_url", "url_with_query"],
 )
-def test_preflight_rejects_non_practice_oanda_endpoints(mutation: str) -> None:
+def test_preflight_rejects_invalid_twelvedata_fx_endpoints(mutation: str) -> None:
     config = _valid_staging_config()
     services = config["services"]
     feed_env = services["feed"]["environment"]
@@ -1499,24 +1497,22 @@ def test_preflight_rejects_non_practice_oanda_endpoints(mutation: str) -> None:
     for flag in ("IPRM_EURUSD_LIVE", "IPRM_USD_CALENDAR_LIVE"):
         backend_env[flag] = "true"
         feed_env[flag] = "true"
-    feed_env["IPRM_OANDA_API_TOKEN"] = _FAKE_SECRET
-    feed_env["IPRM_OANDA_ACCOUNT_ID"] = "001-001-0000000-001"
+    feed_env["IPRM_TWELVE_DATA_FX_API_KEY"] = _FAKE_SECRET
     feed_env["IPRM_TRADING_ECONOMICS_API_KEY"] = _FAKE_SECRET
-    feed_env["IPRM_OANDA_REST_URL"] = "https://api-fxpractice.oanda.com"
-    feed_env["IPRM_OANDA_STREAM_URL"] = "https://stream-fxpractice.oanda.com"
-    if mutation == "production_both":
-        feed_env["IPRM_OANDA_REST_URL"] = "https://api-fxtrade.oanda.com"
-        feed_env["IPRM_OANDA_STREAM_URL"] = "https://stream-fxtrade.oanda.com"
-    elif mutation == "production_rest_only":
-        feed_env["IPRM_OANDA_REST_URL"] = "https://api-fxtrade.oanda.com"
+    feed_env["IPRM_TWELVE_DATA_REST_URL"] = "https://api.twelvedata.com"
+    feed_env["IPRM_TWELVE_DATA_WS_URL"] = "wss://ws.twelvedata.com/v1/quotes/price"
+    if mutation == "wrong_rest_host":
+        feed_env["IPRM_TWELVE_DATA_REST_URL"] = "https://example.invalid"
+    elif mutation == "wrong_ws_path":
+        feed_env["IPRM_TWELVE_DATA_WS_URL"] = "wss://ws.twelvedata.com/v2/other"
     elif mutation == "malformed_url":
-        feed_env["IPRM_OANDA_STREAM_URL"] = "không-phải-url"
+        feed_env["IPRM_TWELVE_DATA_WS_URL"] = "không-phải-url"
     elif mutation == "http_scheme":
-        feed_env["IPRM_OANDA_REST_URL"] = "http://api-fxpractice.oanda.com"
+        feed_env["IPRM_TWELVE_DATA_REST_URL"] = "http://api.twelvedata.com"
     elif mutation == "missing_url":
-        del feed_env["IPRM_OANDA_STREAM_URL"]
+        del feed_env["IPRM_TWELVE_DATA_WS_URL"]
     elif mutation == "url_with_query":
-        feed_env["IPRM_OANDA_REST_URL"] = "https://api-fxpractice.oanda.com?x=1"
+        feed_env["IPRM_TWELVE_DATA_REST_URL"] = "https://api.twelvedata.com?apikey=bad"
     result = _run_preflight(config)
     assert result.returncode != 0, mutation
     assert "FAILED" in result.stderr, mutation

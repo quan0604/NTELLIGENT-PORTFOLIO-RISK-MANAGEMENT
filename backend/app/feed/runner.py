@@ -10,9 +10,9 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+import json
 import logging
 import math
-import threading
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
@@ -37,9 +37,14 @@ from app.feed.binance import (
     parse_rest_klines,
     stream_url,
 )
-from app.feed.oanda import OandaCandleBuilder, parse_m1_candles, parse_price_line
+from app.feed.fx_session import fx_market_state
 from app.feed.simulator import SimInstrument, SimulatedFeed
 from app.feed.store import mark_quotes_state, set_feed_status, upsert_candle, write_quote
+from app.feed.twelvedata_fx import (
+    TwelveDataCandleBuilder,
+    parse_twelvedata_m1_candles,
+    parse_twelvedata_ws_message,
+)
 from app.market_data.instruments import INSTRUMENT_CATALOG, sync_catalog
 from app.market_data.intraday_synthetic import Candle
 from app.services.economic_sync import CalendarSyncWorker
@@ -47,11 +52,14 @@ from app.services.mailer import send_mail
 from app.services.price_alert_mail import send_pending
 from app.services.price_alerts import evaluate_price
 
-SOURCE_BY_NAME: dict[str, str] = {"spot": "binance_spot", "futures": "binance_futures", "oanda": "oanda"}
-OANDA_EURUSD_SYMBOL = "EUR_USD"
-_OANDA_MAX_COUNT = 500
-_OANDA_MAX_BACKFILL_PAGES = 20
-_OANDA_FINALIZE_SECONDS = 60.0
+SOURCE_BY_NAME: dict[str, str] = {
+    "spot": "binance_spot",
+    "futures": "binance_futures",
+    "twelvedata": "twelvedata",
+}
+TWELVE_DATA_EURUSD_SYMBOL = "EUR/USD"
+_TD_MAX_OUTPUTSIZE = 5000
+_TD_MIN_OUTPUTSIZE = 20
 _UNSET = object()
 REST_MAX_LIMIT: dict[str, int] = {"1m": 1000, "1h": 720, "1d": 730}
 _BACKOFF_STEPS: tuple[int, ...] = (1, 2, 4, 8, 16, 30)
@@ -135,64 +143,18 @@ def _default_rest_get(url: str) -> str:
         return response.read().decode("utf-8")
 
 
-def _default_oanda_rest_get(url: str, headers: dict[str, str]) -> str:
+def _default_fx_rest_get(url: str, headers: dict[str, str]) -> str:
     req = urllib.request.Request(url, headers=headers)  # noqa: S310 - URL cấu hình
     with urllib.request.urlopen(req, timeout=_REST_TIMEOUT_SECONDS) as response:  # noqa: S310 - URL cấu hình
         return response.read().decode("utf-8")
 
 
-class _OandaHttpLineStream:
-    """Chuyển HTTP chunked stream của OANDA v20 thành async iterator từng dòng JSON."""
-
-    def __init__(self, loop: asyncio.AbstractEventLoop, response: Any, stop_flag: threading.Event) -> None:
-        self._loop = loop
-        self._response = response
-        self._stop_flag = stop_flag
-        self._queue: asyncio.Queue[str | None] = asyncio.Queue()
-        self._thread = threading.Thread(target=self._reader, daemon=True)
-
-    def start(self) -> None:
-        self._thread.start()
-
-    def _reader(self) -> None:
-        try:
-            for raw in self._response:
-                if self._stop_flag.is_set():
-                    break
-                line = raw.decode("utf-8", errors="ignore").strip()
-                if line:
-                    self._loop.call_soon_threadsafe(self._queue.put_nowait, line)
-        except Exception:  # noqa: BLE001 - lỗi đọc luồng báo EOF qua sentinel None
-            pass
-        finally:
-            self._loop.call_soon_threadsafe(self._queue.put_nowait, None)
-
-    def __aiter__(self) -> _OandaHttpLineStream:
-        return self
-
-    async def __anext__(self) -> str:
-        item = await self._queue.get()
-        if item is None:
-            raise StopAsyncIteration
-        return item
-
-
 @asynccontextmanager
-async def _default_oanda_stream_connect(url: str, headers: dict[str, str]):
-    """Mở HTTP pricing stream OANDA v20 (dùng stdlib, không ghi log URL hay Authorization header)."""
-    req = urllib.request.Request(url, headers=headers)  # noqa: S310 - URL cấu hình
-    response = await asyncio.to_thread(urllib.request.urlopen, req, timeout=30)
-    stop_flag = threading.Event()
-    stream = _OandaHttpLineStream(asyncio.get_running_loop(), response, stop_flag)
-    stream.start()
-    try:
-        yield stream
-    finally:
-        stop_flag.set()
-        try:
-            response.close()
-        except Exception:  # noqa: BLE001
-            pass
+async def _default_fx_ws_connect(url: str, subscribe_payload: dict[str, Any]):
+    """Mở WebSocket Twelve Data và gửi subscribe `EUR/USD` (không ghi log URL chứa apikey)."""
+    async with websockets.connect(url, ping_interval=20, max_size=2**20) as ws:
+        await ws.send(json.dumps(subscribe_payload))
+        yield ws
 
 
 class FeedRunner:
@@ -210,9 +172,9 @@ class FeedRunner:
         mail_send: Callable[..., int] | None = None,
         mail_sleep: Callable[[float], Any] | None = None,
         mail_seconds: float = 5.0,
-        oanda_connect: Callable[[str, dict[str, str]], AbstractAsyncContextManager[Any]] | None = None,
-        oanda_rest_get: Callable[[str, dict[str, str]], str] | None = None,
-        oanda_finalize_seconds: float = _OANDA_FINALIZE_SECONDS,
+        fx_connect: Callable[[str, dict[str, Any]], AbstractAsyncContextManager[Any]] | None = None,
+        fx_rest_get: Callable[[str, dict[str, str]], str] | None = None,
+        fx_reconcile_seconds: float | None = None,
         calendar_worker: CalendarSyncWorker | None = None,
     ) -> None:
         self._settings = settings
@@ -220,9 +182,11 @@ class FeedRunner:
         self._clock = clock
         self._connect = connect or _default_connect
         self._rest_get = rest_get or _default_rest_get
-        self._oanda_connect = oanda_connect or _default_oanda_stream_connect
-        self._oanda_rest_get = oanda_rest_get or _default_oanda_rest_get
-        self._oanda_finalize_seconds = oanda_finalize_seconds
+        self._fx_connect = fx_connect or _default_fx_ws_connect
+        self._fx_rest_get = fx_rest_get or _default_fx_rest_get
+        self._fx_reconcile_seconds = (
+            settings.fx_rest_reconcile_seconds if fx_reconcile_seconds is None else fx_reconcile_seconds
+        )
         self._sleep = sleep or asyncio.sleep
         self._calendar_worker = calendar_worker or CalendarSyncWorker(
             settings, session_factory, clock, sleep=self._sleep
@@ -239,10 +203,11 @@ class FeedRunner:
         self._accepted: dict[str, int] = {"spot": 0, "futures": 0}  # số gói hợp lệ đã nhận, theo nguồn
         self._series_last_ms: dict[tuple[int, str, str], int] = {}  # (mã, khung, nguồn) -> event_time mới nhất đã nhận
         self._alert_prev: dict[tuple[int, str], Decimal] = {}  # (mã, nguồn) -> giá tick trước, chỉ trong tiến trình này
-        self._oanda_builder = OandaCandleBuilder()
-        self._oanda_last_ts: datetime | None = None
-        self._oanda_backfill_gap: tuple[datetime, datetime] | None = None
-        self._published_oanda_backfill_gap: tuple[datetime, datetime] | None = None
+        self._fx_builder = TwelveDataCandleBuilder()
+        self._fx_last_bucket: datetime | None = None
+        self._fx_last_recv: datetime | None = None
+        self._fx_backfill_gap: tuple[datetime, datetime] | None = None
+        self._published_fx_backfill_gap: tuple[datetime, datetime] | None = None
         self._sim: SimulatedFeed | None = None
         self._prepared = False
 
@@ -270,10 +235,10 @@ class FeedRunner:
             reg = Registered(row.id, row.symbol, row.source, row.source_symbol)
             self._registry[reg.symbol] = reg
             if self.mode == "live" and self._settings.eurusd_live and reg.symbol == "EURUSD":
-                # Khi bật EURUSD live: tách hẳn EURUSD khỏi simulator và đăng ký vào luồng OANDA.
-                self._by_source[("oanda", reg.source_symbol or OANDA_EURUSD_SYMBOL)] = reg
-                self._health.setdefault("oanda", SourceHealth())
-                self._accepted.setdefault("oanda", 0)
+                # Khi bật EURUSD live: tách hẳn EURUSD khỏi simulator và đăng ký vào luồng Twelve Data.
+                self._by_source[("twelvedata", TWELVE_DATA_EURUSD_SYMBOL)] = reg
+                self._health.setdefault("twelvedata", SourceHealth())
+                self._accepted.setdefault("twelvedata", 0)
                 continue
             if reg.source in ("binance_spot", "binance_futures"):
                 self._by_source[(reg.source, reg.source_symbol or reg.symbol)] = reg
@@ -496,7 +461,7 @@ class FeedRunner:
         ticks = self._sim.tick(self._clock())
         bars = self._sim.bar_events()
         written: list[Any] = []
-        protect = ("oanda",) if (self.mode == "live" and self._settings.eurusd_live) else ()
+        protect = ("twelvedata",) if (self.mode == "live" and self._settings.eurusd_live) else ()
         with self._factory() as db:
             for bar in bars:
                 upsert_candle(db, bar.instrument_id, bar.interval, bar.candle, source="simulated", final=bar.closed)
@@ -525,34 +490,38 @@ class FeedRunner:
             await asyncio.to_thread(self._send_mail_once)
             await self._mail_sleep(self._mail_seconds)
 
-    # ---------- OANDA EUR_USD (chỉ khi IPRM_EURUSD_LIVE=true) ----------
+    # ---------- Twelve Data EUR/USD (chỉ khi IPRM_EURUSD_LIVE=true) ----------
 
-    def _oanda_headers(self) -> dict[str, str]:
-        token = self._settings.oanda_api_token.get_secret_value().strip()
-        if not token:
+    def _fx_headers(self) -> dict[str, str]:
+        api_key = self._settings.twelve_data_fx_api_key.get_secret_value().strip()
+        if not api_key:
             return {}
-        return {"Authorization": f"Bearer {token}"}
+        return {"Authorization": f"apikey {api_key}", "Accept": "application/json"}
 
-    def _oanda_stream_url(self) -> str:
-        base = self._settings.oanda_stream_url.rstrip("/")
-        account_id = self._settings.oanda_account_id.strip()
-        return f"{base}/v3/accounts/{account_id}/pricing/stream?instruments={OANDA_EURUSD_SYMBOL}"
+    def _fx_ws_url(self) -> str:
+        base = self._settings.twelve_data_ws_url.rstrip("/")
+        api_key = urllib.parse.quote(self._settings.twelve_data_fx_api_key.get_secret_value().strip(), safe="")
+        sep = "&" if "?" in base else "?"
+        return f"{base}{sep}apikey={api_key}"
 
-    def _oanda_candles_url(self, count: int) -> str:
-        base = self._settings.oanda_rest_url.rstrip("/")
-        return f"{base}/v3/instruments/{OANDA_EURUSD_SYMBOL}/candles?granularity=M1&price=M&count={count}"
+    def _fx_subscribe_payload(self) -> dict[str, Any]:
+        return {"action": "subscribe", "params": {"symbols": TWELVE_DATA_EURUSD_SYMBOL}}
 
-    def _oanda_candles_from_url(self, from_ts: datetime, count: int) -> str:
-        base = self._settings.oanda_rest_url.rstrip("/")
-        stamp = from_ts.astimezone(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-        encoded = urllib.parse.quote(stamp, safe="")
-        return (
-            f"{base}/v3/instruments/{OANDA_EURUSD_SYMBOL}/candles"
-            f"?granularity=M1&price=M&from={encoded}&includeFirst=true&count={count}"
+    def _fx_candles_url(self, outputsize: int) -> str:
+        base = self._settings.twelve_data_rest_url.rstrip("/")
+        params = urllib.parse.urlencode(
+            {
+                "symbol": TWELVE_DATA_EURUSD_SYMBOL,
+                "interval": "1min",
+                "outputsize": str(max(1, min(_TD_MAX_OUTPUTSIZE, outputsize))),
+                "timezone": "UTC",
+                "order": "asc",
+            }
         )
+        return f"{base}/time_series?{params}"
 
-    def _oanda_latest_final_open_time(self) -> datetime | None:
-        reg = self._by_source.get(("oanda", OANDA_EURUSD_SYMBOL))
+    def _fx_latest_final_open_time(self) -> datetime | None:
+        reg = self._by_source.get(("twelvedata", TWELVE_DATA_EURUSD_SYMBOL))
         if reg is None:
             return None
         with self._factory() as db:
@@ -560,161 +529,127 @@ class FeedRunner:
                 select(func.max(InstrumentCandle.open_time)).where(
                     InstrumentCandle.instrument_id == reg.instrument_id,
                     InstrumentCandle.interval == "1m",
-                    InstrumentCandle.source == "oanda",
+                    InstrumentCandle.source == "twelvedata",
                     InstrumentCandle.is_final.is_(True),
                 )
             )
 
     @property
-    def oanda_backfill_gap(self) -> tuple[datetime, datetime] | None:
-        """Khoảng thời gian chưa bù hết sau lượt backfill OANDA gần nhất (nếu chạm trần phân trang)."""
-        return self._oanda_backfill_gap
+    def fx_backfill_gap(self) -> tuple[datetime, datetime] | None:
+        """Khoảng thời gian chưa bù hết sau lượt backfill Twelve Data gần nhất (nếu vượt trần outputsize=5000)."""
+        return self._fx_backfill_gap
 
-    def handle_oanda_message(self, raw: str) -> bool:
-        """Xử lý một dòng JSON từ luồng giá OANDA (`PRICE`). Không ghi lùi khi gói trễ đến."""
+    def handle_twelvedata_message(self, raw: str) -> bool:
+        """Xử lý một frame JSON từ Twelve Data WS (`event=price`).
+
+        `timestamp` từ Twelve Data làm tròn về đầu phút UTC, nên:
+        - Nến tạm gộp theo bucket phút UTC (tick từ phút cũ bị bỏ qua).
+        - `LiveQuote.ts` dùng thời điểm nhận gói (`received_at`) để watchdog/SSE không báo stale giả
+          ở giây 11–59 của mỗi phút.
+        """
         self.prepare()
         if not self._settings.eurusd_live:
             return False
-        quote = parse_price_line(raw)
+        now = self._clock().astimezone(UTC)
+        quote = parse_twelvedata_ws_message(raw, received_at=now)
         if quote is None:
             return False
-        reg = self._by_source.get(("oanda", quote.instrument))
+        reg = self._by_source.get(("twelvedata", quote.symbol))
         if reg is None:
             return False
 
-        now = self._clock()
-        health = self._health.setdefault("oanda", SourceHealth())
+        health = self._health.setdefault("twelvedata", SourceHealth())
         recovered = health.state != "live"
         health.state = "live"
         health.last_seen = now
         health.error = None
-        self._accepted["oanda"] = self._accepted.get("oanda", 0) + 1
+        self._accepted["twelvedata"] = self._accepted.get("twelvedata", 0) + 1
 
-        provisional = self._oanda_builder.update(quote)
-        closed_prev = self._oanda_builder.pop_closed()
-        in_order = self._oanda_last_ts is None or quote.time >= self._oanda_last_ts
-        if in_order:
-            self._oanda_last_ts = quote.time
+        provisional = self._fx_builder.update(quote)
+        if provisional is None:
+            # Tick thuộc phút CŨ hơn phút đang mở -> bỏ qua, không ghi lùi quote hay nến.
+            return False
+        closed_prev = self._fx_builder.pop_closed()
+        self._fx_last_bucket = quote.time
+        quote_ts = now if self._fx_last_recv is None or now >= self._fx_last_recv else self._fx_last_recv
+        self._fx_last_recv = quote_ts
 
         with self._factory() as db:
-            # Khi tick bước sang phút mới, nến phút vừa khép do tick tổng hợp vẫn là nến tạm:
-            # `final=False` (chưa đối soát REST) để phân biệt với nến M1 REST hoàn tất
-            # (`complete=True`, `final=True`) là nguồn chuẩn qua `replace_final=True`.
-            # Tick đến muộn không ghi đè được nến REST đã chốt nhờ khóa `is_final` ở store.
+            # Nến phút vừa khép từ tick WS vẫn là nến tạm (final=False) cho tới khi REST chốt chuẩn.
             if closed_prev is not None:
-                upsert_candle(db, reg.instrument_id, "1m", closed_prev, source="oanda", final=False)
-            upsert_candle(db, reg.instrument_id, "1m", provisional, source="oanda", final=False)
-            wrote_quote = False
-            if in_order:
-                wrote_quote = write_quote(
-                    db, reg.instrument_id, quote.mid, quote.time, "live", source="oanda"
-                )
+                upsert_candle(db, reg.instrument_id, "1m", closed_prev, source="twelvedata", final=False)
+            upsert_candle(db, reg.instrument_id, "1m", provisional, source="twelvedata", final=False)
+            wrote_quote = write_quote(
+                db, reg.instrument_id, quote.price, quote_ts, "live", source="twelvedata"
+            )
             db.commit()
 
         if wrote_quote:
             prev = self._prices.get(reg.symbol)
-            self._prices[reg.symbol] = quote.mid
-            if prev != quote.mid:
-                self.on_price(reg.instrument_id, prev, quote.mid, quote.time)
+            self._prices[reg.symbol] = quote.price
+            if prev != quote.price:
+                self.on_price(reg.instrument_id, prev, quote.price, quote_ts)
         if recovered:
             self._publish()
-        return in_order
+        return True
 
-    def _fetch_oanda_history_with_gap(
+    def _fetch_twelvedata_history_with_gap(
         self,
         gap_seconds: float | None,
         *,
         since_open_time: datetime | None = None,
-        max_pages: int = _OANDA_MAX_BACKFILL_PAGES,
     ) -> tuple[list[Candle], str | None, tuple[datetime, datetime] | None]:
-        """Lấy nến M1 đã hoàn tất (`complete=True`) kèm khoảng chưa bù; không đổi trạng thái trong tiến trình."""
-        if not self._settings.eurusd_live or self._oanda_rest_get is None:
-            return [], None, self._oanda_backfill_gap
-        if not self._settings.oanda_api_token.get_secret_value().strip():
-            return [], "Thiếu IPRM_OANDA_API_TOKEN", self._oanda_backfill_gap
-        import json as _json
-
-        if since_open_time is None:
-            count = _OANDA_MAX_COUNT if gap_seconds is None else min(_OANDA_MAX_COUNT, max(5, math.ceil(gap_seconds / 60) + 2))
-            url = self._oanda_candles_url(count)
-            try:
-                payload = _json.loads(self._oanda_rest_get(url, self._oanda_headers()))
-            except Exception as exc:  # noqa: BLE001 - không log headers chứa token
-                return [], f"REST OANDA lỗi: {exc.__class__.__name__}", self._oanda_backfill_gap
-            if not isinstance(payload, dict):
-                return [], "REST OANDA trả dữ liệu không hợp lệ", self._oanda_backfill_gap
-            return parse_m1_candles(payload), None, None
+        """Lấy nến M1 đã khép hẳn từ Twelve Data REST (1 credit/lượt bất kể outputsize <= 5000)."""
+        if not self._settings.eurusd_live or self._fx_rest_get is None:
+            return [], None, self._fx_backfill_gap
+        if not self._settings.twelve_data_fx_api_key.get_secret_value().strip():
+            return [], "Thiếu IPRM_TWELVE_DATA_FX_API_KEY", self._fx_backfill_gap
 
         now = self._clock().astimezone(UTC)
-        cursor = since_open_time.astimezone(UTC).replace(second=0, microsecond=0)
-        by_open_time: dict[int, Candle] = {}
-        pages = 0
         gap: tuple[datetime, datetime] | None = None
-        while pages < max_pages:
-            pages += 1
-            url = self._oanda_candles_from_url(cursor, _OANDA_MAX_COUNT)
-            try:
-                payload = _json.loads(self._oanda_rest_get(url, self._oanda_headers()))
-            except Exception as exc:  # noqa: BLE001 - không log headers chứa token
-                if by_open_time:
-                    gap = (cursor, now)
-                    logger.warning(
-                        "Backfill OANDA dừng giữa chừng (%s); còn khoảng thiếu từ %s đến %s.",
-                        exc.__class__.__name__,
-                        cursor.isoformat(),
-                        now.isoformat(),
-                    )
-                    return sorted(by_open_time.values(), key=lambda bar: bar.open_time), None, gap
-                return [], f"REST OANDA lỗi: {exc.__class__.__name__}", self._oanda_backfill_gap
-            if not isinstance(payload, dict):
-                if by_open_time:
-                    gap = (cursor, now)
-                    break
-                return [], "REST OANDA trả dữ liệu không hợp lệ", self._oanda_backfill_gap
-            page_bars = parse_m1_candles(payload)
-            if not page_bars:
-                break
-            for bar in page_bars:
-                by_open_time[bar.open_time] = bar
-            last_open_time = datetime.fromtimestamp(page_bars[-1].open_time, UTC)
-            next_cursor = last_open_time + timedelta(minutes=1)
-            raw_rows = payload.get("candles")
-            raw_count = len(raw_rows) if isinstance(raw_rows, list) else len(page_bars)
-            if raw_count < _OANDA_MAX_COUNT or next_cursor >= now:
-                break
-            if next_cursor <= cursor:
-                gap = (cursor, now)
-                break
-            cursor = next_cursor
+        if since_open_time is not None:
+            delta_minutes = max(1, math.ceil((now - since_open_time.astimezone(UTC)).total_seconds() / 60) + 5)
+            outputsize = min(_TD_MAX_OUTPUTSIZE, max(_TD_MIN_OUTPUTSIZE, delta_minutes))
+            if delta_minutes > _TD_MAX_OUTPUTSIZE:
+                uncovered_end = now - timedelta(minutes=_TD_MAX_OUTPUTSIZE)
+                gap = (since_open_time.astimezone(UTC), uncovered_end)
+        elif gap_seconds is not None:
+            delta_minutes = max(1, math.ceil(gap_seconds / 60) + 5)
+            outputsize = min(_TD_MAX_OUTPUTSIZE, max(_TD_MIN_OUTPUTSIZE, delta_minutes))
+            if delta_minutes > _TD_MAX_OUTPUTSIZE:
+                gap = (now - timedelta(minutes=delta_minutes), now - timedelta(minutes=_TD_MAX_OUTPUTSIZE))
         else:
-            if cursor < now - timedelta(minutes=1):
-                gap = (cursor, now)
+            outputsize = max(_TD_MIN_OUTPUTSIZE, math.ceil(self._fx_reconcile_seconds / 60) + 10)
 
+        url = self._fx_candles_url(outputsize)
+        try:
+            payload = json.loads(self._fx_rest_get(url, self._fx_headers()))
+        except Exception as exc:  # noqa: BLE001 - không log headers chứa API key
+            return [], f"REST Twelve Data lỗi: {exc.__class__.__name__}", self._fx_backfill_gap
+        if not isinstance(payload, dict) or payload.get("status") != "ok":
+            return [], "REST Twelve Data trả dữ liệu không hợp lệ", self._fx_backfill_gap
+        candles = parse_twelvedata_m1_candles(payload, now_utc=now)
         if gap is not None:
             logger.warning(
-                "Backfill OANDA chạm giới hạn %d trang; còn khoảng chưa bù từ %s đến %s.",
-                max_pages,
+                "Backfill Twelve Data chạm trần outputsize=%d; còn khoảng thiếu từ %s đến %s.",
+                _TD_MAX_OUTPUTSIZE,
                 gap[0].isoformat(),
                 gap[1].isoformat(),
             )
-        return sorted(by_open_time.values(), key=lambda bar: bar.open_time), None, gap
+        return candles, None, gap
 
-    def fetch_oanda_history(
+    def fetch_twelvedata_history(
         self,
         gap_seconds: float | None,
         *,
         since_open_time: datetime | None = None,
-        max_pages: int = _OANDA_MAX_BACKFILL_PAGES,
     ) -> tuple[list[Candle], str | None]:
-        """Lấy nến M1 đã hoàn tất (`complete=True`) từ REST OANDA, phân trang từ mốc DB khi mất kết nối dài."""
-        candles, error, gap = self._fetch_oanda_history_with_gap(
-            gap_seconds, since_open_time=since_open_time, max_pages=max_pages
-        )
+        candles, error, gap = self._fetch_twelvedata_history_with_gap(gap_seconds, since_open_time=since_open_time)
         if error is None:
-            self._oanda_backfill_gap = gap
+            self._fx_backfill_gap = gap
         return candles, error
 
-    def apply_oanda_history(
+    def apply_twelvedata_history(
         self,
         candles: list[Candle],
         error: str | None,
@@ -723,109 +658,104 @@ class FeedRunner:
         backfill_gap: Any = _UNSET,
     ) -> int:
         if error is not None:
-            if self._accepted.get("oanda", 0) == accepted_at_start:
-                health = self._health.setdefault("oanda", SourceHealth())
+            if self._accepted.get("twelvedata", 0) == accepted_at_start:
+                health = self._health.setdefault("twelvedata", SourceHealth())
                 health.state = "down"
                 health.error = error
                 self._publish()
             return 0
-        reg = self._by_source.get(("oanda", OANDA_EURUSD_SYMBOL))
+        reg = self._by_source.get(("twelvedata", TWELVE_DATA_EURUSD_SYMBOL))
         written = 0
         if reg is not None and candles:
             with self._factory() as db:
                 for bar in candles:
-                    # Nến M1 REST `complete=True` là nguồn chuẩn: thay thế được cả nến đã chốt tạm khi qua phút.
-                    upsert_candle(db, reg.instrument_id, "1m", bar, source="oanda", final=True, replace_final=True)
+                    upsert_candle(db, reg.instrument_id, "1m", bar, source="twelvedata", final=True, replace_final=True)
                 db.commit()
             written = len(candles)
-        # Chỉ cập nhật `oanda_backfill_gap` và công bố `feed_status` SAU khi commit nến thành công
-        # (kể cả khi trạng thái kết nối `oanda` giữ nguyên `live`).
         if backfill_gap is not _UNSET:
-            gap_changed = backfill_gap != self._published_oanda_backfill_gap
-            self._oanda_backfill_gap = backfill_gap
+            gap_changed = backfill_gap != self._published_fx_backfill_gap
+            self._fx_backfill_gap = backfill_gap
             if gap_changed:
-                # Chỉ đánh dấu đã công bố SAU khi `_publish()` ghi thành công để lần sau còn thử lại.
                 self._publish()
-                self._published_oanda_backfill_gap = backfill_gap
+                self._published_fx_backfill_gap = backfill_gap
         return written
 
-    def backfill_oanda(
+    def backfill_twelvedata(
         self,
         gap_seconds: float | None,
         *,
         since_open_time: datetime | None = None,
-        max_pages: int = _OANDA_MAX_BACKFILL_PAGES,
     ) -> int:
         self.prepare()
-        accepted_at_start = self._accepted.get("oanda", 0)
-        watermark = since_open_time if since_open_time is not None else self._oanda_latest_final_open_time()
-        candles, error, gap = self._fetch_oanda_history_with_gap(
-            gap_seconds, since_open_time=watermark, max_pages=max_pages
-        )
-        return self.apply_oanda_history(candles, error, accepted_at_start, backfill_gap=gap)
+        accepted_at_start = self._accepted.get("twelvedata", 0)
+        watermark = since_open_time if since_open_time is not None else self._fx_latest_final_open_time()
+        candles, error, gap = self._fetch_twelvedata_history_with_gap(gap_seconds, since_open_time=watermark)
+        return self.apply_twelvedata_history(candles, error, accepted_at_start, backfill_gap=gap)
 
-    async def backfill_oanda_async(
+    async def backfill_twelvedata_async(
         self,
         gap_seconds: float | None,
         *,
         since_open_time: datetime | None = None,
-        max_pages: int = _OANDA_MAX_BACKFILL_PAGES,
     ) -> int:
         self.prepare()
-        accepted_at_start = self._accepted.get("oanda", 0)
-        watermark = since_open_time if since_open_time is not None else self._oanda_latest_final_open_time()
+        accepted_at_start = self._accepted.get("twelvedata", 0)
+        watermark = since_open_time if since_open_time is not None else self._fx_latest_final_open_time()
         candles, error, gap = await asyncio.to_thread(
-            self._fetch_oanda_history_with_gap, gap_seconds, since_open_time=watermark, max_pages=max_pages
+            self._fetch_twelvedata_history_with_gap, gap_seconds, since_open_time=watermark
         )
-        return self.apply_oanda_history(candles, error, accepted_at_start, backfill_gap=gap)
+        return self.apply_twelvedata_history(candles, error, accepted_at_start, backfill_gap=gap)
 
-    async def run_oanda_finalizer(self, stop: asyncio.Event) -> None:
-        """Định kỳ lấy nến M1 đã hoàn tất từ REST OANDA để đối soát và chốt chuẩn trong kết nối dài.
+    async def run_twelvedata_finalizer(self, stop: asyncio.Event) -> None:
+        """Định kỳ chốt nến M1 qua REST Twelve Data (mặc định 600s = 10 phút -> ~144 credit/ngày).
 
-        Lỗi DB/ghi `feed_status` tạm thời không làm thoát tác vụ: tự lùi nhịp ngắn có giới hạn
-        (không vượt `self._oanda_finalize_seconds`) rồi thử lại ở nhịp kế tiếp.
+        Tự bỏ qua khi thị trường FX đóng cửa (0 credit cuối tuần / giờ nghỉ bảo trì).
+        Lỗi DB/ghi `feed_status` tạm thời không làm thoát tác vụ: tự lùi nhịp rồi thử lại.
         """
         backoff = Backoff()
-        wait_seconds = self._oanda_finalize_seconds
+        wait_seconds = self._fx_reconcile_seconds
         while not stop.is_set():
             await self._sleep_or_stop(stop, wait_seconds)
             if stop.is_set():
                 break
+            if fx_market_state(self._clock()) == "closed":
+                wait_seconds = self._fx_reconcile_seconds
+                continue
             try:
-                await self.backfill_oanda_async(max(120.0, self._oanda_finalize_seconds * 2))
+                lookback = max(1200.0, self._fx_reconcile_seconds * 2)
+                await self.backfill_twelvedata_async(lookback)
                 backoff.reset()
-                wait_seconds = self._oanda_finalize_seconds
-            except Exception as exc:  # noqa: BLE001 - không log URL/header chứa token
+                wait_seconds = self._fx_reconcile_seconds
+            except Exception as exc:  # noqa: BLE001 - không log URL/header chứa API key
                 raw_delay = float(backoff.next())
                 wait_seconds = (
-                    min(self._oanda_finalize_seconds, raw_delay)
-                    if self._oanda_finalize_seconds > 0
+                    min(self._fx_reconcile_seconds, raw_delay)
+                    if self._fx_reconcile_seconds > 0
                     else 0.0
                 )
                 logger.warning(
-                    "Lượt chốt nến OANDA định kỳ lỗi (%s); sẽ thử lại sau %.2fs.",
+                    "Lượt chốt nến Twelve Data định kỳ lỗi (%s); sẽ thử lại sau %.2fs.",
                     exc.__class__.__name__,
                     wait_seconds,
                 )
 
-    async def run_oanda(self, stop: asyncio.Event) -> None:
-        """Vòng lặp luồng OANDA (chỉ chạy khi `eurusd_live=True` và đủ cấu hình)."""
+    async def run_twelvedata(self, stop: asyncio.Event) -> None:
+        """Vòng lặp WebSocket Twelve Data EUR/USD (chỉ chạy khi `eurusd_live=True` và đủ API key)."""
         self.prepare()
         if not self._settings.eurusd_live:
             return
-        if not self._settings.oanda_account_id.strip() or not self._settings.oanda_api_token.get_secret_value().strip():
-            self.note_down("oanda", "Thiếu cấu hình OANDA")
+        if not self._settings.twelve_data_fx_api_key.get_secret_value().strip():
+            self.note_down("twelvedata", "Thiếu IPRM_TWELVE_DATA_FX_API_KEY")
             return
         backoff = Backoff()
-        url = self._oanda_stream_url()
+        url = self._fx_ws_url()
+        sub = self._fx_subscribe_payload()
         while not stop.is_set():
             finalizer: asyncio.Task[None] | None = None
             try:
-                async with self._oanda_connect(url, self._oanda_headers()) as stream:
-                    await self.backfill_oanda_async(self._gap_seconds("oanda"))
-                    finalizer = asyncio.create_task(self.run_oanda_finalizer(stop))
-                    # Đua từng lần chờ dòng với `stop`: stream im lặng không giữ vòng lặp
-                    # (và finalizer) chạy khi dừng tiến trình; thoát `async with` đóng kết nối.
+                async with self._fx_connect(url, sub) as stream:
+                    await self.backfill_twelvedata_async(self._gap_seconds("twelvedata"))
+                    finalizer = asyncio.create_task(self.run_twelvedata_finalizer(stop))
                     iterator = stream.__aiter__()
                     while not stop.is_set():
                         next_task = asyncio.ensure_future(iterator.__anext__())
@@ -849,11 +779,11 @@ class FeedRunner:
                             raw = next_task.result()
                         except StopAsyncIteration:
                             break
-                        if self.handle_oanda_message(raw):
+                        if self.handle_twelvedata_message(raw):
                             backoff.reset()
-                    self.note_down("oanda", "luồng đã đóng")
-            except Exception as exc:  # noqa: BLE001 - không log URL/header chứa token
-                self.note_down("oanda", exc.__class__.__name__)
+                    self.note_down("twelvedata", "luồng đã đóng")
+            except Exception as exc:  # noqa: BLE001 - không log URL chứa API key
+                self.note_down("twelvedata", exc.__class__.__name__)
             finally:
                 if finalizer is not None:
                     finalizer.cancel()
@@ -863,7 +793,7 @@ class FeedRunner:
                         pass
                     except Exception as exc:  # noqa: BLE001 - cô lập lỗi finalizer khỏi vòng reconnect
                         logger.warning(
-                            "Tác vụ chốt nến OANDA kết thúc với lỗi (%s); vẫn tiếp tục nối lại nếu chưa dừng.",
+                            "Tác vụ chốt nến Twelve Data kết thúc với lỗi (%s); vẫn tiếp tục nối lại nếu chưa dừng.",
                             exc.__class__.__name__,
                         )
             if stop.is_set():
@@ -871,11 +801,7 @@ class FeedRunner:
             await self._sleep_or_stop(stop, backoff.next())
 
     async def _sleep_or_stop(self, stop: asyncio.Event, seconds: float) -> None:
-        """Chờ tối đa `seconds` nhưng thoát ngay khi `stop` đặt; không để tác vụ chờ còn chạy.
-
-        Dùng cho backoff reconnect của OANDA: `stop` đặt giữa lúc chờ không cần chờ hết nhịp
-        backoff, kết nối đã đóng và finalizer đã hủy ở `finally` của `run_oanda`.
-        """
+        """Chờ tối đa `seconds` nhưng thoát ngay khi `stop` đặt; không để tác vụ chờ còn chạy."""
         if stop.is_set():
             return
         sleep_awaitable = self._sleep(seconds)
@@ -911,7 +837,7 @@ class FeedRunner:
             self.run_mailer(stop),
         ]
         if self._settings.eurusd_live:
-            tasks.append(self.run_oanda(stop))
+            tasks.append(self.run_twelvedata(stop))
         if self._settings.usd_calendar_live:
             tasks.append(self.run_calendar(stop))
         await asyncio.gather(*tasks)
@@ -941,8 +867,8 @@ class FeedRunner:
             db.close()
 
     def _ids_for(self, source_name: str) -> list[int]:
-        if source_name == "oanda":
-            return [reg.instrument_id for (src, _), reg in self._by_source.items() if src == "oanda"]
+        if source_name == "twelvedata":
+            return [reg.instrument_id for (src, _), reg in self._by_source.items() if src == "twelvedata"]
         return [reg.instrument_id for reg in self._registry.values() if reg.source == source_name]
 
     def _stream_url(self, name: str) -> str:
@@ -972,10 +898,10 @@ class FeedRunner:
             }
             for name, health in self._health.items()
         }
-        if "oanda" in detail and self._oanda_backfill_gap is not None:
-            detail["oanda"]["backfill_gap"] = {
-                "from": self._oanda_backfill_gap[0].isoformat(),
-                "to": self._oanda_backfill_gap[1].isoformat(),
+        if "twelvedata" in detail and self._fx_backfill_gap is not None:
+            detail["twelvedata"]["backfill_gap"] = {
+                "from": self._fx_backfill_gap[0].isoformat(),
+                "to": self._fx_backfill_gap[1].isoformat(),
             }
         state = overall_state([health.state for health in self._health.values()])
         with self._factory() as db:

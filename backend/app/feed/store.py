@@ -83,11 +83,11 @@ def write_quote(
     """Ghi giá nếu ts mới hơn giá hiện có. Trả True khi dòng được ghi.
 
     Cô lập theo trạng thái runtime:
-    - Khi caller truyền `protect_sources=("oanda",)` (đang bật `eurusd_live`), quote `simulated` không được
-      ghi đè quote `oanda` kể cả khi `ts` mới hơn.
-    - Khi không truyền `protect_sources` (đã tắt OANDA / quay về mô phỏng), quote `simulated` mới hơn
-      (`ts` > bản lưu) được phép thay thế quote `oanda` cũ để khôi phục hiển thị mô phỏng.
-    - Quote `oanda` luôn có thể thay thế quote `simulated` khi chuyển sang live.
+    - Khi caller truyền `protect_sources=("twelvedata",)` (đang bật `eurusd_live`), quote `simulated` không được
+      ghi đè quote nguồn live kể cả khi `ts` mới hơn.
+    - Khi không truyền `protect_sources` (đã tắt live FX / quay về mô phỏng), quote `simulated` mới hơn
+      (`ts` > bản lưu) được phép thay thế quote live cũ để khôi phục hiển thị mô phỏng.
+    - Quote live (`twelvedata` / `oanda`) luôn có thể thay thế quote `simulated` khi chuyển sang live.
     """
     effective_source = source if source is not None else ("simulated" if state == "simulated" else None)
     if effective_source is None:
@@ -104,8 +104,11 @@ def write_quote(
         stmt.excluded.state == "live",
         _QUOTES.c.source == stmt.excluded.source,
     )
-    oanda_replaces_sim = and_(_QUOTES.c.source == "simulated", stmt.excluded.source == "oanda")
-    where_clause = or_(fresher, restored, oanda_replaces_sim)
+    live_replaces_sim = and_(
+        _QUOTES.c.source == "simulated",
+        stmt.excluded.source.in_(("twelvedata", "oanda")),
+    )
+    where_clause = or_(fresher, restored, live_replaces_sim)
     if protect_sources and effective_source == "simulated":
         where_clause = and_(where_clause, ~_QUOTES.c.source.in_(tuple(protect_sources)))
     stmt = stmt.on_conflict_do_update(

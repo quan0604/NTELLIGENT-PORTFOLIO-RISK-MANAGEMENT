@@ -48,7 +48,7 @@ class CandleOut(BaseModel):
     volume: str
     source: str
     # True chỉ khi mọi nến con đã chốt bởi nguồn xác nhận (REST/exchange `complete`/`x=true`
-    # hoặc nến mô phỏng đã đóng). Nến OANDA tổng hợp từ tick, kể cả phút đã qua, là False
+    # hoặc nến mô phỏng đã đóng). Nến FX tổng hợp từ tick WS, kể cả phút đã qua, là False
     # cho tới khi REST M1 hoàn tất đối soát thay thế.
     is_final: bool
 

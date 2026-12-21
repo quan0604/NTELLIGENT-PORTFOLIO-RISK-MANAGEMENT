@@ -24,7 +24,7 @@ from app.market_data.intraday_synthetic import Candle
 from app.schemas.instruments import CandleOut, CandleSeriesOut
 
 SIMULATED = "simulated"
-OANDA = "oanda"
+FX_LIVE_SOURCE = "twelvedata"
 EURUSD = "EURUSD"
 NOT_FOUND_MESSAGE = "Không tìm thấy mã này."
 
@@ -32,7 +32,7 @@ NOT_FOUND_MESSAGE = "Không tìm thấy mã này."
 def effective_source_policy(instrument: Instrument, *, eurusd_live: bool) -> tuple[str, bool]:
     """Trả (nguồn ưu tiên, cho phép fallback simulated). Khi bật live EURUSD, cấm trộn dữ liệu giả."""
     if eurusd_live and instrument.symbol == EURUSD:
-        return OANDA, False
+        return FX_LIVE_SOURCE, False
     return instrument.source, True
 _ID_PATTERN = re.compile(r"[1-9][0-9]{0,17}")
 

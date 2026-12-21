@@ -273,16 +273,16 @@ def test_same_minute_late_tick_never_pulls_close_backwards() -> None:
     assert bar.volume == Decimal(3)
 
 
-def test_live_quote_source_isolation_and_sse_never_mislabels_simulated_as_oanda(
+def test_live_quote_source_isolation_and_sse_never_mislabels_simulated_as_live_fx(
     db_session: Session,
 ) -> None:
     sync_catalog(db_session)
     inst = db_session.scalar(select(Instrument).where(Instrument.symbol == "EURUSD"))
     assert inst is not None
 
-    # 1. Ghi quote OANDA
-    assert write_quote(db_session, inst.id, Decimal("1.08500"), START, "live", source="oanda") is True
-    # 2a. Khi đang bật eurusd_live (protect_sources=("oanda",)), quote simulated mới hơn cũng KHÔNG được ghi đè
+    # 1. Ghi quote Twelve Data
+    assert write_quote(db_session, inst.id, Decimal("1.08500"), START, "live", source="twelvedata") is True
+    # 2a. Khi đang bật eurusd_live (protect_sources=("twelvedata",)), quote simulated mới hơn cũng KHÔNG được ghi đè
     assert (
         write_quote(
             db_session,
@@ -291,7 +291,7 @@ def test_live_quote_source_isolation_and_sse_never_mislabels_simulated_as_oanda(
             START + timedelta(seconds=30),
             "simulated",
             source="simulated",
-            protect_sources=("oanda",),
+            protect_sources=("twelvedata",),
         )
         is False
     )
@@ -299,10 +299,10 @@ def test_live_quote_source_isolation_and_sse_never_mislabels_simulated_as_oanda(
 
     q = db_session.scalar(select(LiveQuote).where(LiveQuote.instrument_id == inst.id))
     assert q is not None
-    assert q.source == "oanda"
+    assert q.source == "twelvedata"
     assert q.price == Decimal("1.08500")
 
-    # 2b. Khi đã tắt OANDA (mặc định protect_sources=()), quote simulated MỚI HƠN được phép khôi phục
+    # 2b. Khi đã tắt live FX (mặc định protect_sources=()), quote simulated MỚI HƠN được phép khôi phục
     assert (
         write_quote(
             db_session,
@@ -319,19 +319,19 @@ def test_live_quote_source_isolation_and_sse_never_mislabels_simulated_as_oanda(
     assert q.source == "simulated"
     assert q.price == Decimal("1.08600")
 
-    # Khôi phục lại quote oanda để kiểm tra SSE ở bước 3
-    assert write_quote(db_session, inst.id, Decimal("1.08500"), START, "live", source="oanda") is True
+    # Khôi phục lại quote twelvedata để kiểm tra SSE ở bước 3
+    assert write_quote(db_session, inst.id, Decimal("1.08500"), START, "live", source="twelvedata") is True
     db_session.commit()
     db_session.refresh(q)
 
-    # 3. SSE khi bật eurusd_live phản ánh đúng nguồn `oanda`
+    # 3. SSE khi bật eurusd_live phản ánh đúng nguồn `twelvedata`
     frame = snapshot(
         db_session, watch_ids=[inst.id], bar=None, since={}, now=START, stale_seconds=15, eurusd_live=True
     )
     assert len(frame.quotes) == 1
-    assert frame.quotes[0]["source"] == "oanda"
+    assert frame.quotes[0]["source"] == "twelvedata"
 
-    # 4. Nếu quote trong DB là `simulated`, SSE KHÔNG được gắn nhãn `oanda` chỉ vì eurusd_live=True
+    # 4. Nếu quote trong DB là `simulated`, SSE KHÔNG được gắn nhãn `twelvedata` chỉ vì eurusd_live=True
     q.source = "simulated"
     q.state = "live"
     db_session.commit()
@@ -341,7 +341,7 @@ def test_live_quote_source_isolation_and_sse_never_mislabels_simulated_as_oanda(
     assert frame_hidden.quotes == []
 
 
-def test_feed_runner_oanda_stream_backfill_and_excludes_eurusd_from_simulator(
+def test_feed_runner_fx_stream_backfill_and_excludes_eurusd_from_simulator(
     db_session: Session,
 ) -> None:
     factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
@@ -350,8 +350,7 @@ def test_feed_runner_oanda_stream_backfill_and_excludes_eurusd_from_simulator(
         _env_file=None,
         feed_mode="live",
         eurusd_live=True,
-        oanda_api_token=SecretStr("mock-token"),
-        oanda_account_id="001-001-0000000-001",
+        twelve_data_fx_api_key=SecretStr("mock-td-key"),
     )
 
     class _FakeStream:
@@ -368,56 +367,52 @@ def test_feed_runner_oanda_stream_backfill_and_excludes_eurusd_from_simulator(
     stop = asyncio.Event()
     rest_calls: list[str] = []
 
-    def fake_oanda_rest(url: str, headers: dict[str, str]) -> str:
+    def fake_fx_rest(url: str, headers: dict[str, str]) -> str:
         rest_calls.append(url)
-        assert headers.get("Authorization") == "Bearer mock-token"
+        assert headers.get("Authorization") == "apikey mock-td-key"
         return json.dumps({
-            "instrument": "EUR_USD",
-            "granularity": "M1",
-            "candles": [
+            "status": "ok",
+            "values": [
                 {
-                    "complete": True,
-                    "volume": 12,
-                    "time": "2026-11-16T08:59:00.000000000Z",
-                    "mid": {"o": "1.08100", "h": "1.08150", "l": "1.08080", "c": "1.08120"},
+                    "datetime": "2026-11-16 08:59:00",
+                    "open": "1.08100",
+                    "high": "1.08150",
+                    "low": "1.08080",
+                    "close": "1.08120",
                 }
             ],
         })
 
     @asynccontextmanager
-    async def fake_oanda_connect(url: str, headers: dict[str, str]):
-        assert "pricing/stream" in url
+    async def fake_fx_connect(url: str, sub: dict[str, Any]):
+        assert "ws.twelvedata.com/v1/quotes/price" in url
+        assert sub == {"action": "subscribe", "params": {"symbols": "EUR/USD"}}
         yield _FakeStream([
             json.dumps({
-                "type": "PRICE",
-                "instrument": "EUR_USD",
-                "time": "2026-11-16T09:00:05.000000000Z",
-                "bids": [{"price": "1.08200"}],
-                "asks": [{"price": "1.08220"}],
+                "event": "price",
+                "symbol": "EUR/USD",
+                "timestamp": int(START.timestamp()),
+                "price": 1.08210,
             })
         ])
         stop.set()
 
     async def _sleep(seconds: float) -> None:
-        # Tôn trọng khoảng chờ dài (finalizer 60 giây) để harness không quay vòng giả lập;
-        # backoff ngắn vẫn tức thì như trước.
         await asyncio.sleep(0 if seconds < 60 else seconds)
 
     runner = FeedRunner(
         settings,
         factory,
         lambda: now,
-        oanda_connect=fake_oanda_connect,
-        oanda_rest_get=fake_oanda_rest,
+        fx_connect=fake_fx_connect,
+        fx_rest_get=fake_fx_rest,
         sleep=_sleep,
     )
     runner.prepare()
-    # EURUSD phải bị loại khỏi simulator khi bật eurusd_live
     assert runner._sim is not None
     assert "EURUSD" not in [item.symbol for item in runner._sim._instruments]  # noqa: SLF001
 
-    # Chạy 1 vòng OANDA (backfill REST + 1 tick PRICE)
-    asyncio.run(runner.run_oanda(stop))
+    asyncio.run(runner.run_twelvedata(stop))
     assert len(rest_calls) == 1
 
     with factory() as check_db:
@@ -425,7 +420,7 @@ def test_feed_runner_oanda_stream_backfill_and_excludes_eurusd_from_simulator(
         assert inst is not None
         candles = check_db.scalars(
             select(InstrumentCandle)
-            .where(InstrumentCandle.instrument_id == inst.id, InstrumentCandle.source == "oanda")
+            .where(InstrumentCandle.instrument_id == inst.id, InstrumentCandle.source == "twelvedata")
             .order_by(InstrumentCandle.open_time)
         ).all()
         assert len(candles) == 2
@@ -436,7 +431,7 @@ def test_feed_runner_oanda_stream_backfill_and_excludes_eurusd_from_simulator(
 
         q = check_db.scalar(select(LiveQuote).where(LiveQuote.instrument_id == inst.id))
         assert q is not None
-        assert q.source == "oanda"
+        assert q.source == "twelvedata"
         assert q.price == Decimal("1.08210")
 
 
@@ -476,39 +471,37 @@ def test_summary_distinguishes_previous_revision_and_non_gov_source() -> None:
     assert "chính thức" not in speech_text
 
 
-def test_default_feed_runner_has_oanda_and_calendar_wiring(db_session: Session) -> None:
-    """`FeedRunner` dựng giống `app/feed/__main__.py` phải có sẵn hook OANDA và worker lịch USD."""
+def test_default_feed_runner_has_fx_and_calendar_wiring(db_session: Session) -> None:
+    """`FeedRunner` dựng giống `app/feed/__main__.py` phải có sẵn hook Twelve Data FX và worker lịch USD."""
     factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
     settings = Settings(_env_file=None)
     runner = FeedRunner(settings, factory, lambda: START)
-    assert callable(runner._oanda_connect)  # noqa: SLF001
-    assert callable(runner._oanda_rest_get)  # noqa: SLF001
+    assert callable(runner._fx_connect)  # noqa: SLF001
+    assert callable(runner._fx_rest_get)  # noqa: SLF001
     assert runner._calendar_worker is not None  # noqa: SLF001
 
 
-def test_oanda_rollover_finalizes_prev_minute_and_rest_replaces_canonical(db_session: Session) -> None:
+def test_fx_rollover_stays_provisional_and_rest_replaces_canonical(db_session: Session) -> None:
     factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
     settings = Settings(
         _env_file=None,
         feed_mode="live",
         eurusd_live=True,
-        oanda_account_id="mock",
-        oanda_api_token=SecretStr("mock"),
+        twelve_data_fx_api_key=SecretStr("mock-td-key"),
     )
     runner = FeedRunner(settings, factory, lambda: START)
     runner.prepare()
 
-    def frame(ts: str, bid: str, ask: str) -> str:
+    def frame(ts: datetime, price: float) -> str:
         return json.dumps({
-            "type": "PRICE",
-            "instrument": "EUR_USD",
-            "time": ts,
-            "bids": [{"price": bid}],
-            "asks": [{"price": ask}],
+            "event": "price",
+            "symbol": "EUR/USD",
+            "timestamp": int(ts.timestamp()),
+            "price": price,
         })
 
-    assert runner.handle_oanda_message(frame("2026-11-16T09:00:05Z", "1.10", "1.12"))
-    assert runner.handle_oanda_message(frame("2026-11-16T09:01:05Z", "1.11", "1.13"))
+    assert runner.handle_twelvedata_message(frame(START, 1.11))
+    assert runner.handle_twelvedata_message(frame(START + timedelta(minutes=1), 1.12))
 
     with factory() as check:
         inst = check.scalar(select(Instrument).where(Instrument.symbol == "EURUSD"))
@@ -516,53 +509,46 @@ def test_oanda_rollover_finalizes_prev_minute_and_rest_replaces_canonical(db_ses
         bar = check.scalar(
             select(InstrumentCandle).where(
                 InstrumentCandle.instrument_id == inst.id,
-                InstrumentCandle.source == "oanda",
+                InstrumentCandle.source == "twelvedata",
                 InstrumentCandle.open_time == START,
             )
         )
-        # Nến phút đã qua do tick tổng hợp là nến tạm: chưa được đối soát REST
-        # nên `is_final` phải False, không được thể hiện như nến M1 hoàn tất.
         assert bar is not None and bar.is_final is False
         assert bar.close == Decimal("1.11")
 
-    # REST M1 hoàn tất (nguồn chuẩn) vẫn cập nhật được bar đã chốt tạm
-    canonical = [
-        OandaQuote("EUR_USD", START, Decimal("1.105"), Decimal("1.105"), Decimal("1.105"))
-    ]
     from app.market_data.intraday_synthetic import Candle
 
     rest_bar = Candle(
-        open_time=int(canonical[0].time.timestamp()),
+        open_time=int(START.timestamp()),
         open=Decimal("1.10100"),
         high=Decimal("1.11900"),
         low=Decimal("1.09900"),
         close=Decimal("1.11500"),
-        volume=Decimal("42"),
+        volume=Decimal("0"),
     )
-    assert runner.apply_oanda_history([rest_bar], None, 0) == 1
+    assert runner.apply_twelvedata_history([rest_bar], None, 0) == 1
     with factory() as check:
         inst = check.scalar(select(Instrument).where(Instrument.symbol == "EURUSD"))
         assert inst is not None
         bar = check.scalar(
             select(InstrumentCandle).where(
                 InstrumentCandle.instrument_id == inst.id,
-                InstrumentCandle.source == "oanda",
+                InstrumentCandle.source == "twelvedata",
                 InstrumentCandle.open_time == START,
             )
         )
         assert bar is not None and bar.is_final is True
         assert bar.close == Decimal("1.11500")
-        assert bar.volume == Decimal("42")
+        assert bar.volume == Decimal("0")
 
 
-def test_oanda_finalizer_runs_rest_reconciliation_while_stream_open(db_session: Session) -> None:
+def test_fx_finalizer_runs_rest_reconciliation_while_stream_open(db_session: Session) -> None:
     factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
     settings = Settings(
         _env_file=None,
         feed_mode="live",
         eurusd_live=True,
-        oanda_account_id="mock",
-        oanda_api_token=SecretStr("mock"),
+        twelve_data_fx_api_key=SecretStr("mock-td-key"),
     )
     stop = asyncio.Event()
     calls = 0
@@ -572,13 +558,13 @@ def test_oanda_finalizer_runs_rest_reconciliation_while_stream_open(db_session: 
         calls += 1
         stop.set()
         return json.dumps({
-            "instrument": "EUR_USD",
-            "granularity": "M1",
-            "candles": [{
-                "complete": True,
-                "volume": 7,
-                "time": "2026-11-16T09:00:00.000000000Z",
-                "mid": {"o": "1.08", "h": "1.09", "l": "1.07", "c": "1.085"},
+            "status": "ok",
+            "values": [{
+                "datetime": "2026-11-16 08:59:00",
+                "open": "1.08",
+                "high": "1.09",
+                "low": "1.07",
+                "close": "1.085",
             }],
         })
 
@@ -586,12 +572,12 @@ def test_oanda_finalizer_runs_rest_reconciliation_while_stream_open(db_session: 
         settings,
         factory,
         lambda: START,
-        oanda_rest_get=fake_rest,
-        oanda_finalize_seconds=0.0,
+        fx_rest_get=fake_rest,
+        fx_reconcile_seconds=0.0,
         sleep=lambda _s: asyncio.sleep(0),
     )
     runner.prepare()
-    asyncio.run(runner.run_oanda_finalizer(stop))
+    asyncio.run(runner.run_twelvedata_finalizer(stop))
     assert calls == 1
 
 
@@ -845,7 +831,7 @@ def test_calendar_worker_retries_after_transient_db_error_and_preserves_data(db_
         assert rows["retry-2"].status == "released"
 
 
-def test_oanda_chunked_backfill_from_db_watermark_closes_long_gap_and_reports_cap(db_session: Session) -> None:
+def test_fx_backfill_from_db_watermark_preserves_gaps_and_reports_cap(db_session: Session) -> None:
     from urllib.parse import parse_qs, urlparse
     from app.feed.store import upsert_candle
     from app.market_data.intraday_synthetic import Candle
@@ -858,67 +844,55 @@ def test_oanda_chunked_backfill_from_db_watermark_closes_long_gap_and_reports_ca
         db_session,
         inst.id,
         "1m",
-        Candle(int(watermark.timestamp()), Decimal("1.08000"), Decimal("1.08020"), Decimal("1.07990"), Decimal("1.08010"), Decimal("5")),
-        source="oanda",
+        Candle(int(watermark.timestamp()), Decimal("1.08000"), Decimal("1.08020"), Decimal("1.07990"), Decimal("1.08010"), Decimal("0")),
+        source="twelvedata",
         final=True,
     )
     db_session.commit()
 
     def _bar_dict(minute_offset: int, close_px: str) -> dict[str, Any]:
-        ts = (watermark + timedelta(minutes=minute_offset)).isoformat().replace("+00:00", "Z")
-        return {
-            "complete": True,
-            "volume": 10 + (minute_offset % 5),
-            "time": ts,
-            "mid": {"o": "1.08000", "h": close_px, "l": "1.07950", "c": close_px},
-        }
+        ts = (watermark + timedelta(minutes=minute_offset)).strftime("%Y-%m-%d %H:%M:%S")
+        return {"datetime": ts, "open": "1.08000", "high": close_px, "low": "1.07950", "close": close_px}
 
-    # Trang 1: 500 nến (0..499); Trang 2: 190 nến (510..699, để hở 10 phút thị trường đóng không bịa nến)
-    page1 = [_bar_dict(i, "1.08100") for i in range(500)]
-    page2 = [_bar_dict(i, "1.08200") for i in range(510, 700)]
-    requested_froms: list[str] = []
+    bars = [_bar_dict(i, "1.08100") for i in range(500)] + [_bar_dict(i, "1.08200") for i in range(510, 700)]
+    requested_sizes: list[str] = []
 
     def fake_rest(url: str, _headers: dict[str, str]) -> str:
         qs = parse_qs(urlparse(url).query)
-        from_val = qs["from"][0]
-        requested_froms.append(from_val)
-        if len(requested_froms) == 1:
-            return json.dumps({"instrument": "EUR_USD", "granularity": "M1", "candles": page1})
-        return json.dumps({"instrument": "EUR_USD", "granularity": "M1", "candles": page2})
+        requested_sizes.append(qs["outputsize"][0])
+        return json.dumps({"status": "ok", "values": bars})
 
     factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
     settings = Settings(
         _env_file=None,
         feed_mode="live",
         eurusd_live=True,
-        oanda_account_id="mock",
-        oanda_api_token=SecretStr("mock"),
+        twelve_data_fx_api_key=SecretStr("mock-td-key"),
     )
     now = watermark + timedelta(minutes=700)
-    runner = FeedRunner(settings, factory, lambda: now, oanda_rest_get=fake_rest)
+    runner = FeedRunner(settings, factory, lambda: now, fx_rest_get=fake_rest)
     runner.prepare()
 
-    saved = runner.backfill_oanda(None)
+    saved = runner.backfill_twelvedata(None)
     assert saved == 690
-    assert len(requested_froms) == 2
-    assert runner.oanda_backfill_gap is None
+    assert len(requested_sizes) == 1  # 1 credit fills the whole 700-minute gap
+    assert runner.fx_backfill_gap is None
 
     with factory() as check:
         times = check.scalars(
             select(InstrumentCandle.open_time)
-            .where(InstrumentCandle.instrument_id == inst.id, InstrumentCandle.source == "oanda")
+            .where(InstrumentCandle.instrument_id == inst.id, InstrumentCandle.source == "twelvedata")
             .order_by(InstrumentCandle.open_time)
         ).all()
         assert len(times) == 690
-        # Khoảng đóng cửa 500..509 không bị tự lấp
         assert (watermark + timedelta(minutes=505)) not in times
 
-    # Kiểm khi chạm trần max_pages=1 -> ghi rõ khoảng chưa bù
-    requested_froms.clear()
-    runner.backfill_oanda(None, since_open_time=watermark, max_pages=1)
-    assert runner.oanda_backfill_gap is not None
-    assert runner.oanda_backfill_gap[0] == watermark + timedelta(minutes=500)
-    assert runner.oanda_backfill_gap[1] == now
+    # Khi gap > 5000 phút (vượt trần outputsize), ghi rõ khoảng chưa bù
+    old_wm = now - timedelta(minutes=5500)
+    runner.backfill_twelvedata(None, since_open_time=old_wm)
+    assert runner.fx_backfill_gap is not None
+    assert runner.fx_backfill_gap[0] == old_wm
+    assert runner.fx_backfill_gap[1] == now - timedelta(minutes=5000)
 
 
 def test_ws_new_period_with_empty_actual_preserves_old_period_and_surprise(
@@ -1132,99 +1106,70 @@ def test_revised_with_incompatible_unit_or_different_period_is_dropped(
         assert "điều chỉnh" not in (item["summary_vi"] or "")
 
 
-def test_feed_status_updates_backfill_gap_while_oanda_stays_live(db_session: Session) -> None:
-    from urllib.parse import parse_qs, urlparse
-    from app.feed.store import read_feed_status, upsert_candle
-    from app.market_data.intraday_synthetic import Candle
+def test_feed_status_updates_backfill_gap_while_fx_stays_live(db_session: Session) -> None:
+    from app.feed.store import read_feed_status
 
-    sync_catalog(db_session)
-    inst = db_session.scalar(select(Instrument).where(Instrument.symbol == "EURUSD"))
-    assert inst is not None
     t0 = START
-    upsert_candle(
-        db_session,
-        inst.id,
-        "1m",
-        Candle(int(t0.timestamp()), Decimal("1.08000"), Decimal("1.08020"), Decimal("1.07990"), Decimal("1.08010"), Decimal("5")),
-        source="oanda",
-        final=True,
-    )
-    db_session.commit()
+    now = t0 + timedelta(minutes=6000)
 
     def _bar(minute_offset: int, px: str) -> dict[str, Any]:
-        ts = (t0 + timedelta(minutes=minute_offset)).isoformat().replace("+00:00", "Z")
-        return {"complete": True, "volume": 10, "time": ts, "mid": {"o": px, "h": px, "l": px, "c": px}}
+        ts = (t0 + timedelta(minutes=minute_offset)).strftime("%Y-%m-%d %H:%M:%S")
+        return {"datetime": ts, "open": px, "high": px, "low": px, "close": px}
 
-    phase = {"step": "cap", "calls": 0}
-    now = t0 + timedelta(minutes=1200)
-
-    def fake_rest(url: str, _headers: dict[str, str]) -> str:
-        qs = parse_qs(urlparse(url).query)
-        assert "from" in qs
-        phase["calls"] += 1
-        if phase["step"] == "cap":
-            return json.dumps({"candles": [_bar(i, "1.08100") for i in range(500)]})
-        if phase["step"] == "partial":
-            if phase["calls"] == 1:
-                return json.dumps({"candles": [_bar(i, "1.08200") for i in range(500, 1000)]})
-            raise RuntimeError("transient rest error")
-        return json.dumps({"candles": [_bar(i, "1.08300") for i in range(1000, 1200)]})
+    def fake_rest(_url: str, _headers: dict[str, str]) -> str:
+        return json.dumps({"status": "ok", "values": [_bar(0, "1.08100")]})
 
     factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
     settings = Settings(
         _env_file=None,
         feed_mode="live",
         eurusd_live=True,
-        oanda_account_id="mock",
-        oanda_api_token=SecretStr("mock"),
+        twelve_data_fx_api_key=SecretStr("mock-td-key"),
     )
-    runner = FeedRunner(settings, factory, lambda: now, oanda_rest_get=fake_rest)
+    runner = FeedRunner(settings, factory, lambda: now, fx_rest_get=fake_rest)
     runner.prepare()
 
-    # Giữ feed `oanda` ở trạng thái `live` xuyên suốt cả 3 bước
-    assert runner.handle_oanda_message(json.dumps({
-        "type": "PRICE",
-        "instrument": "EUR_USD",
-        "time": t0.isoformat().replace("+00:00", "Z"),
-        "bids": [{"price": "1.08000"}],
-        "asks": [{"price": "1.08020"}],
+    assert runner.handle_twelvedata_message(json.dumps({
+        "event": "price",
+        "symbol": "EUR/USD",
+        "timestamp": int(t0.timestamp()),
+        "price": 1.08010,
     }))
     with factory() as check:
         fs = read_feed_status(check)
-        assert fs is not None and fs.detail["oanda"]["state"] == "live"
-        assert "backfill_gap" not in fs.detail["oanda"]
+        assert fs is not None and fs.detail["twelvedata"]["state"] == "live"
+        assert "backfill_gap" not in fs.detail["twelvedata"]
 
-    # Bước A: Chạm trần phân trang -> feed_status phải ghi backfill_gap ngay
-    runner.backfill_oanda(None, since_open_time=t0, max_pages=1)
-    assert runner.health("oanda").state == "live"
+    # Bước A: Gap > 5000 phút -> feed_status ghi backfill_gap ngay
+    runner.backfill_twelvedata(None, since_open_time=t0)
+    assert runner.health("twelvedata").state == "live"
     with factory() as check:
         fs = read_feed_status(check)
-        assert fs is not None and fs.detail["oanda"]["state"] == "live"
-        assert fs.detail["oanda"]["backfill_gap"] == {
-            "from": (t0 + timedelta(minutes=500)).isoformat(),
-            "to": now.isoformat(),
+        assert fs is not None and fs.detail["twelvedata"]["state"] == "live"
+        assert fs.detail["twelvedata"]["backfill_gap"] == {
+            "from": t0.isoformat(),
+            "to": (now - timedelta(minutes=5000)).isoformat(),
         }
 
-    # Bước B: Bù được 1 phần rồi lỗi giữa chừng -> khoảng thiếu thu hẹp
-    phase.update({"step": "partial", "calls": 0})
-    runner.backfill_oanda(None, since_open_time=t0 + timedelta(minutes=500), max_pages=2)
-    assert runner.health("oanda").state == "live"
+    # Bước B: Thu hẹp khoảng thiếu -> cập nhật backfill_gap
+    closer = now - timedelta(minutes=5200)
+    runner.backfill_twelvedata(None, since_open_time=closer)
+    assert runner.health("twelvedata").state == "live"
     with factory() as check:
         fs = read_feed_status(check)
-        assert fs is not None and fs.detail["oanda"]["state"] == "live"
-        assert fs.detail["oanda"]["backfill_gap"] == {
-            "from": (t0 + timedelta(minutes=1000)).isoformat(),
-            "to": now.isoformat(),
+        assert fs is not None and fs.detail["twelvedata"]["state"] == "live"
+        assert fs.detail["twelvedata"]["backfill_gap"] == {
+            "from": closer.isoformat(),
+            "to": (now - timedelta(minutes=5000)).isoformat(),
         }
 
-    # Bước C: Bù xong phần còn lại -> xóa backfill_gap
-    phase.update({"step": "done", "calls": 0})
-    runner.backfill_oanda(None, since_open_time=t0 + timedelta(minutes=1000), max_pages=2)
-    assert runner.health("oanda").state == "live"
+    # Bước C: Bù trong trần -> xóa backfill_gap
+    runner.backfill_twelvedata(None, since_open_time=now - timedelta(minutes=200))
+    assert runner.health("twelvedata").state == "live"
     with factory() as check:
         fs = read_feed_status(check)
-        assert fs is not None and fs.detail["oanda"]["state"] == "live"
-        assert "backfill_gap" not in fs.detail["oanda"]
+        assert fs is not None and fs.detail["twelvedata"]["state"] == "live"
+        assert "backfill_gap" not in fs.detail["twelvedata"]
 
 
 def test_backfill_gap_not_published_when_candle_commit_fails(db_session: Session) -> None:
@@ -1234,14 +1179,11 @@ def test_backfill_gap_not_published_when_candle_commit_fails(db_session: Session
 
     base_factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
     t0 = START
-    now = t0 + timedelta(minutes=900)
-
-    def _bar(minute_offset: int) -> dict[str, Any]:
-        ts = (t0 + timedelta(minutes=minute_offset)).isoformat().replace("+00:00", "Z")
-        return {"complete": True, "volume": 10, "time": ts, "mid": {"o": "1.08", "h": "1.08", "l": "1.08", "c": "1.08"}}
+    now = t0 + timedelta(minutes=6000)
 
     def fake_rest(_url: str, _headers: dict[str, str]) -> str:
-        return json.dumps({"candles": [_bar(i) for i in range(500)]})
+        ts = t0.strftime("%Y-%m-%d %H:%M:%S")
+        return json.dumps({"status": "ok", "values": [{"datetime": ts, "open": "1.08", "high": "1.08", "low": "1.08", "close": "1.08"}]})
 
     fail_commit = {"on": False}
 
@@ -1266,27 +1208,25 @@ def test_backfill_gap_not_published_when_candle_commit_fails(db_session: Session
         _env_file=None,
         feed_mode="live",
         eurusd_live=True,
-        oanda_account_id="mock",
-        oanda_api_token=SecretStr("mock"),
+        twelve_data_fx_api_key=SecretStr("mock-td-key"),
     )
-    runner = FeedRunner(settings, flaky_factory, lambda: now, oanda_rest_get=fake_rest)  # type: ignore[arg-type]
+    runner = FeedRunner(settings, flaky_factory, lambda: now, fx_rest_get=fake_rest)  # type: ignore[arg-type]
     runner.prepare()
-    assert runner.handle_oanda_message(json.dumps({
-        "type": "PRICE",
-        "instrument": "EUR_USD",
-        "time": t0.isoformat().replace("+00:00", "Z"),
-        "bids": [{"price": "1.08000"}],
-        "asks": [{"price": "1.08020"}],
+    assert runner.handle_twelvedata_message(json.dumps({
+        "event": "price",
+        "symbol": "EUR/USD",
+        "timestamp": int(t0.timestamp()),
+        "price": 1.08010,
     }))
 
     fail_commit["on"] = True
     with pytest.raises(OperationalError):
-        runner.backfill_oanda(None, since_open_time=t0, max_pages=1)
+        runner.backfill_twelvedata(None, since_open_time=t0)
 
-    assert runner.oanda_backfill_gap is None
+    assert runner.fx_backfill_gap is None
     with base_factory() as check:
         fs = read_feed_status(check)
-        assert fs is not None and "backfill_gap" not in fs.detail["oanda"]
+        assert fs is not None and "backfill_gap" not in fs.detail["twelvedata"]
 
 
 def test_retained_revised_converts_or_drops_when_new_actual_changes_unit(
@@ -1370,24 +1310,21 @@ def test_backfill_gap_retries_publish_after_publish_failure(db_session: Session)
 
     factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
     t0 = START
-    now = t0 + timedelta(minutes=900)
-    gap = (t0 + timedelta(minutes=500), now)
+    now = t0 + timedelta(minutes=6000)
+    gap = (t0, now - timedelta(minutes=5000))
     settings = Settings(
         _env_file=None,
         feed_mode="live",
         eurusd_live=True,
-        oanda_account_id="mock",
-        oanda_api_token=SecretStr("mock"),
+        twelve_data_fx_api_key=SecretStr("mock-td-key"),
     )
     runner = FeedRunner(settings, factory, lambda: now)
     runner.prepare()
-    # Đưa feed sang trạng thái `live` và ghi feed_status ban đầu
-    assert runner.handle_oanda_message(json.dumps({
-        "type": "PRICE",
-        "instrument": "EUR_USD",
-        "time": t0.isoformat().replace("+00:00", "Z"),
-        "bids": [{"price": "1.08000"}],
-        "asks": [{"price": "1.08020"}],
+    assert runner.handle_twelvedata_message(json.dumps({
+        "event": "price",
+        "symbol": "EUR/USD",
+        "timestamp": int(t0.timestamp()),
+        "price": 1.08010,
     }))
 
     orig_publish = runner._publish  # noqa: SLF001
@@ -1403,20 +1340,19 @@ def test_backfill_gap_retries_publish_after_publish_failure(db_session: Session)
     runner._publish = flaky_publish  # type: ignore[method-assign]  # noqa: SLF001
 
     with pytest.raises(RuntimeError, match="transient feed_status write error"):
-        runner.apply_oanda_history([], None, 0, backfill_gap=gap)
+        runner.apply_twelvedata_history([], None, 0, backfill_gap=gap)
 
-    # Thử lại với CÙNG khoảng thiếu -> phải gọi _publish lần 2 và ghi thành công vào DB
-    runner.apply_oanda_history([], None, 0, backfill_gap=gap)
+    runner.apply_twelvedata_history([], None, 0, backfill_gap=gap)
     assert calls == 2
     with factory() as check:
         fs = read_feed_status(check)
-        assert fs is not None and fs.detail["oanda"]["backfill_gap"] == {
+        assert fs is not None and fs.detail["twelvedata"]["backfill_gap"] == {
             "from": gap[0].isoformat(),
             "to": gap[1].isoformat(),
         }
 
 
-def test_run_oanda_finalizer_retries_after_feed_status_error_and_reconnects_after_stream_close(
+def test_run_fx_finalizer_retries_after_feed_status_error_and_reconnects_after_stream_close(
     db_session: Session,
 ) -> None:
     from app.feed.store import read_feed_status, upsert_candle
@@ -1426,29 +1362,24 @@ def test_run_oanda_finalizer_retries_after_feed_status_error_and_reconnects_afte
     inst = db_session.scalar(select(Instrument).where(Instrument.symbol == "EURUSD"))
     assert inst is not None
     t0 = START
-    now = t0 + timedelta(minutes=900)
+    now = t0 + timedelta(minutes=6000)
     upsert_candle(
         db_session,
         inst.id,
         "1m",
-        Candle(int(t0.timestamp()), Decimal("1.08000"), Decimal("1.08020"), Decimal("1.07990"), Decimal("1.08010"), Decimal("5")),
-        source="oanda",
+        Candle(int(t0.timestamp()), Decimal("1.08000"), Decimal("1.08020"), Decimal("1.07990"), Decimal("1.08010"), Decimal("0")),
+        source="twelvedata",
         final=True,
     )
     db_session.commit()
 
-    def _bar(minute_offset: int) -> dict[str, Any]:
-        ts = (t0 + timedelta(minutes=minute_offset)).isoformat().replace("+00:00", "Z")
-        return {"complete": True, "volume": 10, "time": ts, "mid": {"o": "1.08", "h": "1.08", "l": "1.08", "c": "1.08"}}
-
     def fake_rest(_url: str, _headers: dict[str, str]) -> str:
-        # Luôn trả đúng 500 nến để buộc phát sinh cùng một `backfill_gap` (trạng thái chạm trần).
-        return json.dumps({"candles": [_bar(i) for i in range(500)]})
+        ts = t0.strftime("%Y-%m-%d %H:%M:%S")
+        return json.dumps({"status": "ok", "values": [{"datetime": ts, "open": "1.08", "high": "1.08", "low": "1.08", "close": "1.08"}]})
 
     stop = asyncio.Event()
     connects = 0
     tick2_done = asyncio.Event()
-    publish_calls = 0
 
     class _ControlledStream:
         def __init__(self, idx: int) -> None:
@@ -1459,20 +1390,18 @@ def test_run_oanda_finalizer_retries_after_feed_status_error_and_reconnects_afte
 
         async def _gen(self):
             yield json.dumps({
-                "type": "PRICE",
-                "instrument": "EUR_USD",
-                "time": t0.isoformat().replace("+00:00", "Z"),
-                "bids": [{"price": "1.08000"}],
-                "asks": [{"price": "1.08020"}],
+                "event": "price",
+                "symbol": "EUR/USD",
+                "timestamp": int(t0.timestamp()),
+                "price": 1.08010,
             })
             if self._idx == 1:
-                # Giữ stream #1 mở qua cả 2 nhịp finalizer rồi mới đóng để kiểm reconnect.
                 await asyncio.wait_for(tick2_done.wait(), timeout=5.0)
                 return
             stop.set()
 
     @asynccontextmanager
-    async def fake_connect(_url: str, _headers: dict[str, str]):
+    async def fake_connect(_url: str, _sub: dict[str, Any]):
         nonlocal connects
         connects += 1
         yield _ControlledStream(connects)
@@ -1482,22 +1411,20 @@ def test_run_oanda_finalizer_retries_after_feed_status_error_and_reconnects_afte
         _env_file=None,
         feed_mode="live",
         eurusd_live=True,
-        oanda_account_id="mock",
-        oanda_api_token=SecretStr("mock"),
+        twelve_data_fx_api_key=SecretStr("mock-td-key"),
     )
     runner = FeedRunner(
         settings,
         factory,
         lambda: now,
-        oanda_connect=fake_connect,
-        oanda_rest_get=fake_rest,
-        oanda_finalize_seconds=0.01,
+        fx_connect=fake_connect,
+        fx_rest_get=fake_rest,
+        fx_reconcile_seconds=0.01,
         sleep=lambda _s: asyncio.sleep(0.01),
     )
     runner.prepare()
-    # Đưa flag để lỗi xảy ra đúng trong nhịp `run_oanda_finalizer` (sau khi stream #1 đã mở và qua tick đầu).
     finalizer_armed = {"on": False}
-    orig_handle = runner.handle_oanda_message
+    orig_handle = runner.handle_twelvedata_message
 
     def armed_handle(raw: str) -> bool:
         ok = orig_handle(raw)
@@ -1505,25 +1432,23 @@ def test_run_oanda_finalizer_retries_after_feed_status_error_and_reconnects_afte
             finalizer_armed["on"] = True
         return ok
 
-    runner.handle_oanda_message = armed_handle  # type: ignore[method-assign]
+    runner.handle_twelvedata_message = armed_handle  # type: ignore[method-assign]
 
-    orig_fetch = runner._fetch_oanda_history_with_gap  # noqa: SLF001
+    orig_fetch = runner._fetch_twelvedata_history_with_gap  # noqa: SLF001
 
-    def capped_fetch(gap_seconds: float | None, *, since_open_time=None, max_pages: int = 20):
-        # Lượt backfill đầu lúc mở kết nối trả rỗng (không lỗi); các nhịp trong finalizer mới phát sinh gap.
+    def gated_fetch(gap_seconds: float | None, *, since_open_time=None):
         if not finalizer_armed["on"]:
             return [], None, None
-        return orig_fetch(gap_seconds, since_open_time=since_open_time, max_pages=1)
+        return orig_fetch(gap_seconds, since_open_time=since_open_time)
 
-    runner._fetch_oanda_history_with_gap = capped_fetch  # type: ignore[method-assign]  # noqa: SLF001
+    runner._fetch_twelvedata_history_with_gap = gated_fetch  # type: ignore[method-assign]  # noqa: SLF001
 
     orig_publish = runner._publish  # noqa: SLF001
     gap_publish_attempts = 0
 
     def flaky_publish() -> None:
-        nonlocal publish_calls, gap_publish_attempts
-        publish_calls += 1
-        if finalizer_armed["on"] and runner._oanda_backfill_gap is not None:  # noqa: SLF001
+        nonlocal gap_publish_attempts
+        if finalizer_armed["on"] and runner._fx_backfill_gap is not None:  # noqa: SLF001
             gap_publish_attempts += 1
             if gap_publish_attempts == 1:
                 raise RuntimeError("transient feed_status write error")
@@ -1535,19 +1460,17 @@ def test_run_oanda_finalizer_retries_after_feed_status_error_and_reconnects_afte
     runner._publish = flaky_publish  # type: ignore[method-assign]  # noqa: SLF001
 
     async def _run_with_timeout() -> None:
-        await asyncio.wait_for(runner.run_oanda(stop), timeout=5.0)
+        await asyncio.wait_for(runner.run_twelvedata(stop), timeout=5.0)
 
     asyncio.run(_run_with_timeout())
 
-    # Lần ghi gap đầu lỗi, lần thử lại trong CÙNG stream #1 thành công, và sau khi stream #1 đóng
-    # run_oanda() không thoát lỗi mà nối lại stream #2.
     assert gap_publish_attempts >= 2
     assert connects == 2
     with factory() as check:
         fs = read_feed_status(check)
-        assert fs is not None and fs.detail["oanda"]["backfill_gap"] == {
-            "from": (t0 + timedelta(minutes=500)).isoformat(),
-            "to": now.isoformat(),
+        assert fs is not None and fs.detail["twelvedata"]["backfill_gap"] == {
+            "from": t0.isoformat(),
+            "to": (now - timedelta(minutes=5000)).isoformat(),
         }
 
 
@@ -1801,7 +1724,7 @@ def _eurusd_candle(factory: sessionmaker[Session], open_time: datetime) -> Instr
         bar = check.scalar(
             select(InstrumentCandle).where(
                 InstrumentCandle.instrument_id == inst.id,
-                InstrumentCandle.source == "oanda",
+                InstrumentCandle.source == "twelvedata",
                 InstrumentCandle.interval == "1m",
                 InstrumentCandle.open_time == open_time,
             )
@@ -1811,7 +1734,16 @@ def _eurusd_candle(factory: sessionmaker[Session], open_time: datetime) -> Instr
         return bar
 
 
-def test_oanda_tick_candle_stays_provisional_through_rest_outage_then_rest_confirms(
+def _td_frame(ts: datetime, price: float) -> str:
+    return json.dumps({
+        "event": "price",
+        "symbol": "EUR/USD",
+        "timestamp": int(ts.timestamp()),
+        "price": price,
+    })
+
+
+def test_fx_tick_candle_stays_provisional_through_rest_outage_then_rest_confirms(
     db_session: Session,
 ) -> None:
     from app.market_data.intraday_synthetic import Candle
@@ -1820,33 +1752,29 @@ def test_oanda_tick_candle_stays_provisional_through_rest_outage_then_rest_confi
     factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
     settings = Settings(
         _env_file=None, feed_mode="live", eurusd_live=True,
-        oanda_account_id="mock", oanda_api_token=SecretStr("mock"),
+        twelve_data_fx_api_key=SecretStr("mock-td-key"),
     )
     runner = FeedRunner(settings, factory, lambda: START)
     runner.prepare()
-    assert runner.handle_oanda_message(_oanda_frame("2026-11-16T09:00:05Z", "1.10000"))
-    assert runner.handle_oanda_message(_oanda_frame("2026-11-16T09:01:05Z", "1.11000"))
+    assert runner.handle_twelvedata_message(_td_frame(START, 1.10000))
+    assert runner.handle_twelvedata_message(_td_frame(START + timedelta(minutes=1), 1.11000))
 
-    # Tick qua ranh giới phút: nến 09:00 là tạm tổng hợp từ tick (chưa đối soát REST).
     bar = _eurusd_candle(factory, START)
     assert bar.is_final is False and bar.close == Decimal("1.10000")
 
-    # REST lỗi/kéo dài: áp kết quả lỗi không được nâng nến tạm thành đã xác nhận.
-    accepted = runner._accepted.get("oanda", 0)  # noqa: SLF001
-    assert runner.apply_oanda_history([], "REST OANDA lỗi: TimeoutError", accepted) == 0
+    accepted = runner._accepted.get("twelvedata", 0)  # noqa: SLF001
+    assert runner.apply_twelvedata_history([], "REST Twelve Data lỗi: TimeoutError", accepted) == 0
     bar = _eurusd_candle(factory, START)
     assert bar.is_final is False
 
-    # REST phục hồi: nến M1 complete thay thế, thành nguồn chuẩn đã xác nhận.
     rest_bar = Candle(
         open_time=int(START.timestamp()), open=Decimal("1.10100"), high=Decimal("1.11900"),
-        low=Decimal("1.09900"), close=Decimal("1.11500"), volume=Decimal("42"),
+        low=Decimal("1.09900"), close=Decimal("1.11500"), volume=Decimal("0"),
     )
-    assert runner.apply_oanda_history([rest_bar], None, accepted) == 1
+    assert runner.apply_twelvedata_history([rest_bar], None, accepted) == 1
     bar = _eurusd_candle(factory, START)
-    assert bar.is_final is True and bar.close == Decimal("1.11500") and bar.volume == Decimal("42")
+    assert bar.is_final is True and bar.close == Decimal("1.11500") and bar.volume == Decimal("0")
 
-    # API phân biệt rõ: 09:00 đã xác nhận REST, 09:01 còn tạm.
     with factory() as check:
         inst = check.scalar(select(Instrument).where(Instrument.symbol == "EURUSD"))
         assert inst is not None
@@ -1855,17 +1783,17 @@ def test_oanda_tick_candle_stays_provisional_through_rest_outage_then_rest_confi
     assert by_time[int(START.timestamp())].is_final is True
     assert by_time[int((START + timedelta(minutes=1)).timestamp())].is_final is False
 
-    # Tick đến muộn của phút 09:00 không được ghi đè nến REST đã xác nhận.
-    assert runner.handle_oanda_message(_oanda_frame("2026-11-16T09:00:50Z", "1.50000")) is False
+    # Tick đến muộn của phút 09:00 bị bỏ qua, không ghi đè nến REST đã xác nhận.
+    assert runner.handle_twelvedata_message(_td_frame(START + timedelta(seconds=50), 1.50000)) is False
     bar = _eurusd_candle(factory, START)
-    assert bar.is_final is True and bar.close == Decimal("1.11500") and bar.volume == Decimal("42")
+    assert bar.is_final is True and bar.close == Decimal("1.11500") and bar.volume == Decimal("0")
 
 
-def test_oanda_reconnect_rest_backfill_wins_over_tick_closed_candle(db_session: Session) -> None:
+def test_fx_reconnect_rest_backfill_wins_over_tick_closed_candle(db_session: Session) -> None:
     factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
     settings = Settings(
         _env_file=None, feed_mode="live", eurusd_live=True,
-        oanda_account_id="mock", oanda_api_token=SecretStr("mock"),
+        twelve_data_fx_api_key=SecretStr("mock-td-key"),
     )
     stop = asyncio.Event()
     connects = {"count": 0}
@@ -1876,12 +1804,13 @@ def test_oanda_reconnect_rest_backfill_wins_over_tick_closed_candle(db_session: 
         if rest_calls["count"] == 1:
             raise RuntimeError("mock REST down")
         return json.dumps({
-            "instrument": "EUR_USD",
-            "granularity": "M1",
-            "candles": [{
-                "complete": True, "volume": 7,
-                "time": "2026-11-16T09:00:00.000000000Z",
-                "mid": {"o": "1.08", "h": "1.09", "l": "1.07", "c": "1.085"},
+            "status": "ok",
+            "values": [{
+                "datetime": "2026-11-16 09:00:00",
+                "open": "1.08",
+                "high": "1.09",
+                "low": "1.07",
+                "close": "1.085",
             }],
         })
 
@@ -1899,27 +1828,26 @@ def test_oanda_reconnect_rest_backfill_wins_over_tick_closed_candle(db_session: 
                 stop.set()
 
     @asynccontextmanager
-    async def fake_connect(_url: str, _headers: dict[str, str]):
+    async def fake_connect(_url: str, _sub: dict[str, Any]):
         connects["count"] += 1
         if connects["count"] == 1:
-            yield _Stream([_oanda_frame("2026-11-16T09:00:05Z", "1.10000")])
+            yield _Stream([_td_frame(START, 1.10000)])
         else:
-            yield _Stream([_oanda_frame("2026-11-16T09:01:05Z", "1.12000")])
+            yield _Stream([_td_frame(START + timedelta(minutes=1), 1.12000)])
 
     async def _sleep(seconds: float):
         await asyncio.sleep(0 if seconds < 60 else seconds)
 
     runner = FeedRunner(
-        settings, factory, lambda: START,
-        oanda_connect=fake_connect, oanda_rest_get=fake_rest,
-        oanda_finalize_seconds=3600.0, sleep=_sleep,
+        settings, factory, lambda: START + timedelta(minutes=1, seconds=5),
+        fx_connect=fake_connect, fx_rest_get=fake_rest,
+        fx_reconcile_seconds=3600.0, sleep=_sleep,
     )
     runner.prepare()
-    asyncio.run(runner.run_oanda(stop))
+    asyncio.run(runner.run_twelvedata(stop))
     assert connects["count"] == 2
     assert rest_calls["count"] == 2
     bar = _eurusd_candle(factory, START)
-    # REST ở lần nối lại xác nhận 09:00 (close 1.085); tick chốt tạm 1.10000 không ghi đè.
     assert bar.is_final is True and bar.close == Decimal("1.085")
     current = _eurusd_candle(factory, START + timedelta(minutes=1))
     assert current.is_final is False and current.close == Decimal("1.12000")
@@ -2206,11 +2134,11 @@ def test_uncertain_future_event_scheduled_until_release_then_awaiting(
     assert confirmed.summary_vi is not None and "0,3" in confirmed.summary_vi
 
 
-def test_oanda_stop_during_silent_stream_exits_and_cancels_finalizer(db_session: Session) -> None:
+def test_fx_stop_during_silent_stream_exits_and_cancels_finalizer(db_session: Session) -> None:
     factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
     settings = Settings(
         _env_file=None, feed_mode="live", eurusd_live=True,
-        oanda_account_id="mock", oanda_api_token=SecretStr("mock"),
+        twelve_data_fx_api_key=SecretStr("mock-td-key"),
     )
     closed: list[bool] = []
 
@@ -2223,25 +2151,25 @@ def test_oanda_stop_during_silent_stream_exits_and_cancels_finalizer(db_session:
             raise AssertionError("không tới được __anext__ khi stop")
 
     @asynccontextmanager
-    async def fake_connect(_url: str, _headers: dict[str, str]):
+    async def fake_connect(_url: str, _sub: dict[str, Any]):
         try:
             yield _SilentStream()
         finally:
             closed.append(True)
 
     def fake_rest(_url: str, _headers: dict[str, str]) -> str:
-        return json.dumps({"instrument": "EUR_USD", "granularity": "M1", "candles": []})
+        return json.dumps({"status": "ok", "values": []})
 
     runner = FeedRunner(
         settings, factory, lambda: START,
-        oanda_connect=fake_connect, oanda_rest_get=fake_rest,
-        oanda_finalize_seconds=3600.0,
+        fx_connect=fake_connect, fx_rest_get=fake_rest,
+        fx_reconcile_seconds=3600.0,
     )
     runner.prepare()
 
     async def scenario() -> None:
         stop = asyncio.Event()
-        task = asyncio.create_task(runner.run_oanda(stop))
+        task = asyncio.create_task(runner.run_twelvedata(stop))
         await asyncio.sleep(0.05)
         stop.set()
         await asyncio.wait_for(task, timeout=2)
@@ -2252,11 +2180,11 @@ def test_oanda_stop_during_silent_stream_exits_and_cancels_finalizer(db_session:
     assert closed == [True]
 
 
-def test_oanda_stop_interrupts_reconnect_backoff(db_session: Session) -> None:
+def test_fx_stop_interrupts_reconnect_backoff(db_session: Session) -> None:
     factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
     settings = Settings(
         _env_file=None, feed_mode="live", eurusd_live=True,
-        oanda_account_id="mock", oanda_api_token=SecretStr("mock"),
+        twelve_data_fx_api_key=SecretStr("mock-td-key"),
     )
 
     def failing_connect(*_args: Any) -> Any:
@@ -2272,10 +2200,10 @@ def test_oanda_stop_interrupts_reconnect_backoff(db_session: Session) -> None:
 
         runner = FeedRunner(
             settings, factory, lambda: START,
-            oanda_connect=failing_connect, sleep=blocking_sleep,
+            fx_connect=failing_connect, sleep=blocking_sleep,
         )
         runner.prepare()
-        task = asyncio.create_task(runner.run_oanda(stop))
+        task = asyncio.create_task(runner.run_twelvedata(stop))
         await asyncio.wait_for(entering_sleep.wait(), timeout=5)
         stop.set()
         await asyncio.wait_for(task, timeout=2)
