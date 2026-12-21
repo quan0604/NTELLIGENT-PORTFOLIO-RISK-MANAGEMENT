@@ -13,6 +13,7 @@ import inspect
 import logging
 import math
 import threading
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
@@ -22,12 +23,12 @@ from decimal import Decimal
 from typing import Any
 
 import websockets
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings
-from app.db.models import Instrument
+from app.db.models import Instrument, InstrumentCandle
 from app.feed.binance import (
     BASE_INTERVALS,
     INTERVAL_SECONDS,
@@ -49,6 +50,7 @@ from app.services.price_alerts import evaluate_price
 SOURCE_BY_NAME: dict[str, str] = {"spot": "binance_spot", "futures": "binance_futures", "oanda": "oanda"}
 OANDA_EURUSD_SYMBOL = "EUR_USD"
 _OANDA_MAX_COUNT = 500
+_OANDA_MAX_BACKFILL_PAGES = 20
 _OANDA_FINALIZE_SECONDS = 60.0
 REST_MAX_LIMIT: dict[str, int] = {"1m": 1000, "1h": 720, "1d": 730}
 _BACKOFF_STEPS: tuple[int, ...] = (1, 2, 4, 8, 16, 30)
@@ -238,6 +240,7 @@ class FeedRunner:
         self._alert_prev: dict[tuple[int, str], Decimal] = {}  # (mã, nguồn) -> giá tick trước, chỉ trong tiến trình này
         self._oanda_builder = OandaCandleBuilder()
         self._oanda_last_ts: datetime | None = None
+        self._oanda_backfill_gap: tuple[datetime, datetime] | None = None
         self._sim: SimulatedFeed | None = None
         self._prepared = False
 
@@ -537,6 +540,34 @@ class FeedRunner:
         base = self._settings.oanda_rest_url.rstrip("/")
         return f"{base}/v3/instruments/{OANDA_EURUSD_SYMBOL}/candles?granularity=M1&price=M&count={count}"
 
+    def _oanda_candles_from_url(self, from_ts: datetime, count: int) -> str:
+        base = self._settings.oanda_rest_url.rstrip("/")
+        stamp = from_ts.astimezone(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+        encoded = urllib.parse.quote(stamp, safe="")
+        return (
+            f"{base}/v3/instruments/{OANDA_EURUSD_SYMBOL}/candles"
+            f"?granularity=M1&price=M&from={encoded}&includeFirst=true&count={count}"
+        )
+
+    def _oanda_latest_final_open_time(self) -> datetime | None:
+        reg = self._by_source.get(("oanda", OANDA_EURUSD_SYMBOL))
+        if reg is None:
+            return None
+        with self._factory() as db:
+            return db.scalar(
+                select(func.max(InstrumentCandle.open_time)).where(
+                    InstrumentCandle.instrument_id == reg.instrument_id,
+                    InstrumentCandle.interval == "1m",
+                    InstrumentCandle.source == "oanda",
+                    InstrumentCandle.is_final.is_(True),
+                )
+            )
+
+    @property
+    def oanda_backfill_gap(self) -> tuple[datetime, datetime] | None:
+        """Khoảng thời gian chưa bù hết sau lượt backfill OANDA gần nhất (nếu chạm trần phân trang)."""
+        return self._oanda_backfill_gap
+
     def handle_oanda_message(self, raw: str) -> bool:
         """Xử lý một dòng JSON từ luồng giá OANDA (`PRICE`). Không ghi lùi khi gói trễ đến."""
         self.prepare()
@@ -587,23 +618,93 @@ class FeedRunner:
             self._publish()
         return in_order
 
-    def fetch_oanda_history(self, gap_seconds: float | None) -> tuple[list[Candle], str | None]:
-        """Lấy nến M1 đã hoàn tất (`complete=True`) từ REST OANDA để bù khoảng trống khi kết nối/nối lại."""
+    def fetch_oanda_history(
+        self,
+        gap_seconds: float | None,
+        *,
+        since_open_time: datetime | None = None,
+        max_pages: int = _OANDA_MAX_BACKFILL_PAGES,
+    ) -> tuple[list[Candle], str | None]:
+        """Lấy nến M1 đã hoàn tất (`complete=True`) từ REST OANDA, phân trang từ mốc DB khi mất kết nối dài.
+
+        - Khi `since_open_time` có giá trị (từ nến REST `is_final=True` mới nhất trong DB): lặp phân trang
+          tiến lên theo `from=<cursor>&includeFirst=true&count=500`, không lấp giả khoảng thị trường đóng.
+        - Nếu chạm trần `max_pages` hoặc cursor không tiến được trong khi vẫn còn xa hiện tại, ghi rõ
+          khoảng chưa bù vào `self._oanda_backfill_gap` và cảnh báo log.
+        """
         if not self._settings.eurusd_live or self._oanda_rest_get is None:
             return [], None
         if not self._settings.oanda_api_token.get_secret_value().strip():
             return [], "Thiếu IPRM_OANDA_API_TOKEN"
-        count = _OANDA_MAX_COUNT if gap_seconds is None else min(_OANDA_MAX_COUNT, max(5, math.ceil(gap_seconds / 60) + 2))
-        url = self._oanda_candles_url(count)
-        try:
-            import json as _json
+        import json as _json
 
-            payload = _json.loads(self._oanda_rest_get(url, self._oanda_headers()))
-        except Exception as exc:  # noqa: BLE001 - không log headers chứa token
-            return [], f"REST OANDA lỗi: {exc.__class__.__name__}"
-        if not isinstance(payload, dict):
-            return [], "REST OANDA trả dữ liệu không hợp lệ"
-        return parse_m1_candles(payload), None
+        if since_open_time is None:
+            count = _OANDA_MAX_COUNT if gap_seconds is None else min(_OANDA_MAX_COUNT, max(5, math.ceil(gap_seconds / 60) + 2))
+            url = self._oanda_candles_url(count)
+            try:
+                payload = _json.loads(self._oanda_rest_get(url, self._oanda_headers()))
+            except Exception as exc:  # noqa: BLE001 - không log headers chứa token
+                return [], f"REST OANDA lỗi: {exc.__class__.__name__}"
+            if not isinstance(payload, dict):
+                return [], "REST OANDA trả dữ liệu không hợp lệ"
+            self._oanda_backfill_gap = None
+            return parse_m1_candles(payload), None
+
+        now = self._clock().astimezone(UTC)
+        cursor = since_open_time.astimezone(UTC).replace(second=0, microsecond=0)
+        by_open_time: dict[int, Candle] = {}
+        pages = 0
+        gap: tuple[datetime, datetime] | None = None
+        while pages < max_pages:
+            pages += 1
+            url = self._oanda_candles_from_url(cursor, _OANDA_MAX_COUNT)
+            try:
+                payload = _json.loads(self._oanda_rest_get(url, self._oanda_headers()))
+            except Exception as exc:  # noqa: BLE001 - không log headers chứa token
+                if by_open_time:
+                    gap = (cursor, now)
+                    self._oanda_backfill_gap = gap
+                    logger.warning(
+                        "Backfill OANDA dừng giữa chừng (%s); còn khoảng thiếu từ %s đến %s.",
+                        exc.__class__.__name__,
+                        cursor.isoformat(),
+                        now.isoformat(),
+                    )
+                    return sorted(by_open_time.values(), key=lambda bar: bar.open_time), None
+                return [], f"REST OANDA lỗi: {exc.__class__.__name__}"
+            if not isinstance(payload, dict):
+                if by_open_time:
+                    gap = (cursor, now)
+                    break
+                return [], "REST OANDA trả dữ liệu không hợp lệ"
+            page_bars = parse_m1_candles(payload)
+            if not page_bars:
+                break
+            for bar in page_bars:
+                by_open_time[bar.open_time] = bar
+            last_open_time = datetime.fromtimestamp(page_bars[-1].open_time, UTC)
+            next_cursor = last_open_time + timedelta(minutes=1)
+            raw_rows = payload.get("candles")
+            raw_count = len(raw_rows) if isinstance(raw_rows, list) else len(page_bars)
+            if raw_count < _OANDA_MAX_COUNT or next_cursor >= now:
+                break
+            if next_cursor <= cursor:
+                gap = (cursor, now)
+                break
+            cursor = next_cursor
+        else:
+            if cursor < now - timedelta(minutes=1):
+                gap = (cursor, now)
+
+        self._oanda_backfill_gap = gap
+        if gap is not None:
+            logger.warning(
+                "Backfill OANDA chạm giới hạn %d trang; còn khoảng chưa bù từ %s đến %s.",
+                max_pages,
+                gap[0].isoformat(),
+                gap[1].isoformat(),
+            )
+        return sorted(by_open_time.values(), key=lambda bar: bar.open_time), None
 
     def apply_oanda_history(self, candles: list[Candle], error: str | None, accepted_at_start: int) -> int:
         if error is not None:
@@ -623,16 +724,32 @@ class FeedRunner:
             db.commit()
         return len(candles)
 
-    def backfill_oanda(self, gap_seconds: float | None) -> int:
+    def backfill_oanda(
+        self,
+        gap_seconds: float | None,
+        *,
+        since_open_time: datetime | None = None,
+        max_pages: int = _OANDA_MAX_BACKFILL_PAGES,
+    ) -> int:
         self.prepare()
         accepted_at_start = self._accepted.get("oanda", 0)
-        candles, error = self.fetch_oanda_history(gap_seconds)
+        watermark = since_open_time if since_open_time is not None else self._oanda_latest_final_open_time()
+        candles, error = self.fetch_oanda_history(gap_seconds, since_open_time=watermark, max_pages=max_pages)
         return self.apply_oanda_history(candles, error, accepted_at_start)
 
-    async def backfill_oanda_async(self, gap_seconds: float | None) -> int:
+    async def backfill_oanda_async(
+        self,
+        gap_seconds: float | None,
+        *,
+        since_open_time: datetime | None = None,
+        max_pages: int = _OANDA_MAX_BACKFILL_PAGES,
+    ) -> int:
         self.prepare()
         accepted_at_start = self._accepted.get("oanda", 0)
-        candles, error = await asyncio.to_thread(self.fetch_oanda_history, gap_seconds)
+        watermark = since_open_time if since_open_time is not None else self._oanda_latest_final_open_time()
+        candles, error = await asyncio.to_thread(
+            self.fetch_oanda_history, gap_seconds, since_open_time=watermark, max_pages=max_pages
+        )
         return self.apply_oanda_history(candles, error, accepted_at_start)
 
     async def run_oanda_finalizer(self, stop: asyncio.Event) -> None:
@@ -722,10 +839,13 @@ class FeedRunner:
             await asyncio.gather(sleep_task, stop_task, return_exceptions=True)
 
     async def run_calendar(self, stop: asyncio.Event) -> None:
-        """Đồng bộ lịch USD khi `settings.usd_calendar_live=True`."""
+        """Đồng bộ lịch USD khi `settings.usd_calendar_live=True`. Lỗi lịch không được làm dừng feed giá."""
         if not self._settings.usd_calendar_live:
             return
-        await self._calendar_worker.run(stop)
+        try:
+            await self._calendar_worker.run(stop)
+        except Exception as exc:  # noqa: BLE001 - cô lập lỗi worker lịch khỏi tiến trình giá
+            logger.warning("Worker lịch USD dừng bất thường (%s); feed giá vẫn tiếp tục.", exc.__class__.__name__)
 
     async def run_live(self, stop: asyncio.Event) -> None:
         self.prepare()
@@ -791,7 +911,7 @@ class FeedRunner:
                 set_feed_status(db, "simulated", "simulated", {}, now=now)
                 db.commit()
             return
-        detail = {
+        detail: dict[str, dict[str, Any]] = {
             name: {
                 "state": health.state,
                 "last_seen": health.last_seen.isoformat() if health.last_seen else None,
@@ -799,6 +919,11 @@ class FeedRunner:
             }
             for name, health in self._health.items()
         }
+        if "oanda" in detail and self._oanda_backfill_gap is not None:
+            detail["oanda"]["backfill_gap"] = {
+                "from": self._oanda_backfill_gap[0].isoformat(),
+                "to": self._oanda_backfill_gap[1].isoformat(),
+            }
         state = overall_state([health.state for health in self._health.values()])
         with self._factory() as db:
             set_feed_status(db, "live", state, detail, now=now)

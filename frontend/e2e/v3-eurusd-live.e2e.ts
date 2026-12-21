@@ -140,3 +140,82 @@ test("EURUSD live does not fall back to simulated label when oanda bars are abse
   await expect(page.getByText("Chưa rõ nguồn").first()).toBeVisible();
   await expect(page.getByText("Mô phỏng", { exact: true })).toHaveCount(0);
 });
+
+test("EURUSD chart opened on empty DB receives first oanda SSE bar and ignores simulated bars", async ({ page }) => {
+  await installEurusdFixture(page, { liveSource: null, marketClosed: false });
+  await page.addInitScript(() => {
+    let instance: EventTarget | null = null;
+    const Orig = (window as unknown as { EventSource: typeof EventSource }).EventSource;
+    class ControllableStream extends (Orig as unknown as { new (url: string | URL): EventTarget }) {
+      constructor(url: string | URL) {
+        super(url);
+        instance = this;
+      }
+    }
+    (window as unknown as { EventSource: typeof EventSource }).EventSource =
+      ControllableStream as unknown as typeof EventSource;
+    (window as unknown as { __emitBar?: (bar: Record<string, unknown>) => void }).__emitBar = (bar) => {
+      instance?.dispatchEvent(new MessageEvent("bar", { data: JSON.stringify(bar) }));
+    };
+  });
+
+  await page.goto("/#/bieu-do?s=EURUSD&i=1m");
+  await expect(page.getByText("Chưa rõ nguồn").first()).toBeVisible();
+
+  // Gửi nến SSE simulated khi EURUSD đang live -> phải bị từ chối
+  await page.evaluate(() => {
+    (window as unknown as { __emitBar: (b: Record<string, unknown>) => void }).__emitBar({
+      id: 6,
+      interval: "1m",
+      source: "simulated",
+      open_time: 1797822000,
+      open: "1.99999",
+      high: "1.99999",
+      low: "1.99999",
+      close: "1.99999",
+      volume: "1",
+    });
+  });
+  await expect(page.getByText("Chưa rõ nguồn").first()).toBeVisible();
+  await expect(page.getByText("Mô phỏng", { exact: true })).toHaveCount(0);
+
+  // Chuyển REST sang trả nến oanda và gửi frame SSE bar oanda đầu tiên trong khi giữ nguyên trang
+  await page.route("**/api/v1/instruments/6/candles*", async (route) => {
+    const interval = new URL(route.request().url()).searchParams.get("interval") ?? "1m";
+    await route.fulfill({
+      json: {
+        instrument_id: 6,
+        symbol: "EURUSD",
+        interval,
+        source: "oanda",
+        bars: [
+          {
+            open_time: 1797822000,
+            open: "1.08015",
+            high: "1.08040",
+            low: "1.08010",
+            close: "1.08025",
+            volume: "8",
+            source: "oanda",
+          },
+        ],
+      },
+    });
+  });
+  await page.evaluate(() => {
+    (window as unknown as { __emitBar: (b: Record<string, unknown>) => void }).__emitBar({
+      id: 6,
+      interval: "1m",
+      source: "oanda",
+      open_time: 1797822000,
+      open: "1.08015",
+      high: "1.08040",
+      low: "1.08010",
+      close: "1.08025",
+      volume: "8",
+    });
+  });
+  await expect(page.getByText("OANDA · mid").first()).toBeVisible();
+  await expect(page.getByText("Chưa rõ nguồn")).toHaveCount(0);
+  await expect(page.getByText("Mô phỏng", { exact: true })).toHaveCount(0);
+});

@@ -547,6 +547,8 @@ export function WorkspacePage({
     id: string;
     interval: WsInterval;
     source: string | null;
+    expectedSource: string;
+    isLive: boolean;
   } | null>(null);
 
   const isCurrentChart = chartState.key === selectionKey;
@@ -560,7 +562,14 @@ export function WorkspacePage({
     : instrumentsError;
 
   activeSelectionRef.current = activeInstrument && selectionKey
-    ? { key: selectionKey, id: String(activeInstrument.id), interval, source: seriesSource }
+    ? {
+        key: selectionKey,
+        id: String(activeInstrument.id),
+        interval,
+        source: seriesSource,
+        expectedSource: activeInstrument.source,
+        isLive: Boolean(activeInstrument.is_live),
+      }
     : null;
 
   useEffect(() => {
@@ -917,7 +926,28 @@ export function WorkspacePage({
         return;
       }
 
-      if (sel.source === null || incoming.source !== sel.source) return;
+      if (sel.source === null) {
+        // Khi mở biểu đồ lúc DB chưa có nến (source=null) ở chế độ live: chỉ nhận nến SSE đầu tiên
+        // khớp đúng nguồn dự kiến (vd. "oanda"), tuyệt đối không nhận "simulated".
+        if (!sel.isLive || incoming.source !== sel.expectedSource) return;
+        setChartState((prev) => {
+          if (prev.key !== sel.key) return prev;
+          return {
+            key: sel.key,
+            source: incoming.source,
+            bars: applyBar(prev.bars, incoming, { id: sel.id, interval: sel.interval }),
+          };
+        });
+        onSeriesSourceChange(incoming.source);
+        const now = Date.now();
+        if (canResync(lastResyncAtRef.current, now, 5_000)) {
+          lastResyncAtRef.current = now;
+          setRetryTick((t) => t + 1);
+        }
+        return;
+      }
+
+      if (incoming.source !== sel.source) return;
 
       setChartState((prev) => {
         if (prev.key !== sel.key) return prev;
@@ -927,7 +957,20 @@ export function WorkspacePage({
         };
       });
     });
-  }, [subscribeBarEvents]);
+  }, [subscribeBarEvents, onSeriesSourceChange]);
+
+  // Khi mở biểu đồ live lúc DB chưa có nến (source=null), tự kiểm tra lại lịch sử định kỳ
+  // để hiển thị ngay khi nguồn OANDA hoàn tất nạp nến đầu tiên kể cả khi chưa nhận frame SSE bar.
+  useEffect(() => {
+    if (!activeInstrument?.is_live || !isCurrentChart || chartState.source !== null || candlesLoading) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      setRetryTick((t) => t + 1);
+    }, 5_000);
+    return () => window.clearInterval(timer);
+  }, [activeInstrument?.is_live, isCurrentChart, chartState.source, candlesLoading]);
 
   // Đồng bộ lại lịch sử khi SSE kết nối lại sau khi mất kết nối
   useEffect(() => {

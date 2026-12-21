@@ -292,14 +292,29 @@ class TradingEconomicsAdapter:
             rev_val, _ = _parse_metric(_get_ci(row, "revised", "Revised"))
 
             if existing is not None:
-                previous = prev_val if prev_val is not None else existing.previous
-                forecast = fc_val if fc_val is not None else existing.forecast
                 actual = act_val if act_val is not None else existing.actual
-                revised = rev_val if rev_val is not None else existing.revised_actual
+                effective_unit_act = unit_act or (existing.unit if act_val is None else "")
+                effective_prev_in = prev_val if prev_val is not None else existing.previous
+                effective_fc_in = fc_val if fc_val is not None else existing.forecast
                 base_unit = _get_ci(row, "unit", "Unit") or existing.unit
                 previous, forecast, unit = _resolve_units(
-                    previous, unit_prev or existing.unit, forecast, unit_fc or existing.unit, actual, unit_act, base_unit
+                    effective_prev_in,
+                    unit_prev or existing.unit,
+                    effective_fc_in,
+                    unit_fc or existing.unit,
+                    actual,
+                    effective_unit_act,
+                    base_unit,
                 )
+                # Nếu đang giữ actual cũ (WS không gửi actual mới) và forecast/previous đến lệch đơn vị:
+                # giữ nguyên giá trị cùng đơn vị của bản lưu thay vì xóa hay đổi đơn vị của actual cũ.
+                if act_val is None and existing.actual is not None and existing.unit:
+                    if unit_fc and unit_fc.lower() != existing.unit.lower():
+                        forecast = existing.forecast
+                    if unit_prev and unit_prev.lower() != existing.unit.lower():
+                        previous = existing.previous
+                    unit = existing.unit
+                revised = rev_val if rev_val is not None else existing.revised_actual
                 period_raw = _get_ci(row, "reference", "Reference")
                 period = str(period_raw).strip() if isinstance(period_raw, str) and period_raw.strip() else existing.period
                 raw_cancelled = _get_ci(row, "cancelled", "Cancelled")

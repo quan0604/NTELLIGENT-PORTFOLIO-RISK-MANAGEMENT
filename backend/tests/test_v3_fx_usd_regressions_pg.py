@@ -667,6 +667,260 @@ def test_calendar_sync_worker_runs_snapshot_and_ws_and_respects_flag_off(db_sess
         assert row.status == "released"
 
 
+def test_empty_actual_snapshot_with_different_unit_preserves_actual_unit_period_and_surprise(
+    new_client: Callable[..., TestClient],
+    db_session: Session,
+) -> None:
+    published = _ev(
+        provider_event_id="te-unit-keep",
+        release_at=START - timedelta(minutes=5),
+        period="Nov 2026",
+        unit="K",
+        previous=Decimal("170"),
+        forecast=Decimal("180"),
+        actual=Decimal("200"),
+        revised_actual=None,
+        source_updated_at=START,
+    )
+    upsert_provider_events(db_session, [published], received_at=START)
+    db_session.commit()
+
+    # Snapshot mới hơn gửi Actual rỗng và Forecast=0.2M, Previous=0.17M, kỳ khác
+    mismatched_empty = replace(
+        published,
+        actual=None,
+        forecast=Decimal("0.2"),
+        previous=Decimal("0.17"),
+        unit="M",
+        period="Dec 2026",
+        source_updated_at=START + timedelta(minutes=2),
+    )
+    upsert_provider_events(db_session, [mismatched_empty], received_at=START + timedelta(minutes=2))
+    db_session.commit()
+
+    client = new_client(usd_calendar_live=True)
+    register_and_login(client, "unit-keep@example.com", PASSWORD_A)
+    [item] = client.get(URL).json()["items"]
+    assert item["status"] == "released"
+    assert item["actual"] == "200"
+    assert item["unit"] == "K"
+    assert item["forecast"] == "180"
+    assert item["previous"] == "170"
+    assert item["period"] == "Nov 2026"
+    assert item["surprise"] == "above"
+    assert "199,8" not in (item["summary_vi"] or "")
+    assert "200 K" in (item["summary_vi"] or "")
+
+
+def test_ws_empty_actual_with_mismatched_unit_preserves_snapshot_unit_and_values() -> None:
+    adapter = TradingEconomicsAdapter()
+    [snap] = adapter.parse_snapshot([{
+        "CalendarId": "te-ws-unit",
+        "Date": "2026-11-16T08:55:00",
+        "Country": "United States",
+        "Category": "Payrolls",
+        "Event": "Nonfarm Payrolls",
+        "Reference": "Nov 2026",
+        "Importance": 3,
+        "Previous": "170K",
+        "Forecast": "180K",
+        "Actual": "200K",
+        "LastUpdate": "2026-11-16T08:55:10",
+    }])
+    [merged] = adapter.parse_ws_message(
+        json.dumps({
+            "calendarId": "te-ws-unit",
+            "country": "United States",
+            "actual": "",
+            "forecast": "0.2M",
+            "previous": "0.17M",
+            "lastUpdate": "2026-11-16T08:56:00",
+        }),
+        existing_by_id={snap.provider_event_id: snap},
+    )
+    assert merged.actual == Decimal("200")
+    assert merged.unit == "K"
+    assert merged.forecast == Decimal("180")
+    assert merged.previous == Decimal("170")
+    assert merged.period == "Nov 2026"
+
+
+def test_calendar_worker_retries_after_transient_db_error_and_preserves_data(db_session: Session) -> None:
+    from contextlib import contextmanager
+    from sqlalchemy.exc import OperationalError
+    from app.services.economic_sync import CalendarSyncWorker
+
+    base_factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+    upsert_provider_events(
+        db_session,
+        [_ev(provider_event_id="retry-1", release_at=START - timedelta(minutes=5), actual=Decimal("0.3"), unit="%")],
+        received_at=START,
+    )
+    db_session.commit()
+
+    attempts = 0
+    rollbacks = 0
+    stop = asyncio.Event()
+
+    class _FlakySession:
+        def __init__(self, inner: Session) -> None:
+            self._inner = inner
+
+        def __getattr__(self, name: str) -> Any:
+            return getattr(self._inner, name)
+
+        def commit(self) -> None:
+            nonlocal attempts
+            attempts += 1
+            if attempts == 1:
+                raise OperationalError("COMMIT", {}, Exception("transient db error"))
+            self._inner.commit()
+            stop.set()
+
+        def rollback(self) -> None:
+            nonlocal rollbacks
+            rollbacks += 1
+            self._inner.rollback()
+
+    @contextmanager
+    def flaky_factory():
+        with base_factory() as inner:
+            yield _FlakySession(inner)
+
+    def fake_get(_url: str) -> str:
+        return json.dumps([{
+            "CalendarId": "retry-1",
+            "Date": "2026-11-16T08:55:00",
+            "Country": "United States",
+            "Category": "CPI",
+            "Event": "CPI MoM",
+            "Reference": "Nov 2026",
+            "Importance": 3,
+            "Previous": "0.2%",
+            "Forecast": "0.1%",
+            "Actual": "0.3%",
+            "LastUpdate": "2026-11-16T09:01:00",
+        }, {
+            "CalendarId": "retry-2",
+            "Date": "2026-11-16T08:56:00",
+            "Country": "United States",
+            "Category": "CPI",
+            "Event": "Core CPI MoM",
+            "Reference": "Nov 2026",
+            "Importance": 3,
+            "Previous": "0.2%",
+            "Forecast": "0.2%",
+            "Actual": "0",
+            "LastUpdate": "2026-11-16T09:01:00",
+        }])
+
+    on = Settings(_env_file=None, usd_calendar_live=True, trading_economics_api_key=SecretStr("mock-key"))
+    sleeps: list[float] = []
+
+    async def fake_sleep(delay: float) -> None:
+        sleeps.append(delay)
+        await asyncio.sleep(0)
+
+    worker = CalendarSyncWorker(
+        on,
+        flaky_factory,  # type: ignore[arg-type]
+        lambda: START + timedelta(minutes=2),
+        http_get=fake_get,
+        poll_seconds=5.0,
+        sleep=fake_sleep,
+    )
+    asyncio.run(worker.run_snapshot_loop(stop))
+
+    assert attempts == 2
+    assert rollbacks >= 1
+    assert sleeps and sleeps[0] <= 5.0
+
+    with base_factory() as check:
+        rows = {
+            r.provider_event_id: r
+            for r in check.scalars(select(EconomicEvent).where(EconomicEvent.provider_event_id.in_(["retry-1", "retry-2"])))
+        }
+        assert rows["retry-1"].actual == Decimal("0.3")
+        assert rows["retry-2"].actual == Decimal("0")
+        assert rows["retry-2"].status == "released"
+
+
+def test_oanda_chunked_backfill_from_db_watermark_closes_long_gap_and_reports_cap(db_session: Session) -> None:
+    from urllib.parse import parse_qs, urlparse
+    from app.feed.store import upsert_candle
+    from app.market_data.intraday_synthetic import Candle
+
+    sync_catalog(db_session)
+    inst = db_session.scalar(select(Instrument).where(Instrument.symbol == "EURUSD"))
+    assert inst is not None
+    watermark = START
+    upsert_candle(
+        db_session,
+        inst.id,
+        "1m",
+        Candle(int(watermark.timestamp()), Decimal("1.08000"), Decimal("1.08020"), Decimal("1.07990"), Decimal("1.08010"), Decimal("5")),
+        source="oanda",
+        final=True,
+    )
+    db_session.commit()
+
+    def _bar_dict(minute_offset: int, close_px: str) -> dict[str, Any]:
+        ts = (watermark + timedelta(minutes=minute_offset)).isoformat().replace("+00:00", "Z")
+        return {
+            "complete": True,
+            "volume": 10 + (minute_offset % 5),
+            "time": ts,
+            "mid": {"o": "1.08000", "h": close_px, "l": "1.07950", "c": close_px},
+        }
+
+    # Trang 1: 500 nến (0..499); Trang 2: 190 nến (510..699, để hở 10 phút thị trường đóng không bịa nến)
+    page1 = [_bar_dict(i, "1.08100") for i in range(500)]
+    page2 = [_bar_dict(i, "1.08200") for i in range(510, 700)]
+    requested_froms: list[str] = []
+
+    def fake_rest(url: str, _headers: dict[str, str]) -> str:
+        qs = parse_qs(urlparse(url).query)
+        from_val = qs["from"][0]
+        requested_froms.append(from_val)
+        if len(requested_froms) == 1:
+            return json.dumps({"instrument": "EUR_USD", "granularity": "M1", "candles": page1})
+        return json.dumps({"instrument": "EUR_USD", "granularity": "M1", "candles": page2})
+
+    factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+    settings = Settings(
+        _env_file=None,
+        feed_mode="live",
+        eurusd_live=True,
+        oanda_account_id="mock",
+        oanda_api_token=SecretStr("mock"),
+    )
+    now = watermark + timedelta(minutes=700)
+    runner = FeedRunner(settings, factory, lambda: now, oanda_rest_get=fake_rest)
+    runner.prepare()
+
+    saved = runner.backfill_oanda(None)
+    assert saved == 690
+    assert len(requested_froms) == 2
+    assert runner.oanda_backfill_gap is None
+
+    with factory() as check:
+        times = check.scalars(
+            select(InstrumentCandle.open_time)
+            .where(InstrumentCandle.instrument_id == inst.id, InstrumentCandle.source == "oanda")
+            .order_by(InstrumentCandle.open_time)
+        ).all()
+        assert len(times) == 690
+        # Khoảng đóng cửa 500..509 không bị tự lấp
+        assert (watermark + timedelta(minutes=505)) not in times
+
+    # Kiểm khi chạm trần max_pages=1 -> ghi rõ khoảng chưa bù
+    requested_froms.clear()
+    runner.backfill_oanda(None, since_open_time=watermark, max_pages=1)
+    assert runner.oanda_backfill_gap is not None
+    assert runner.oanda_backfill_gap[0] == watermark + timedelta(minutes=500)
+    assert runner.oanda_backfill_gap[1] == now
+
+
 def test_ws_url_keeps_client_secret_colon_and_parser_rejects_out_of_order() -> None:
     from app.services.economic_sync import build_ws_url
 

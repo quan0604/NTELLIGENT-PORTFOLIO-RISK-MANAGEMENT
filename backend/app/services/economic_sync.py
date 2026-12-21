@@ -400,13 +400,18 @@ class CalendarSyncWorker:
         if not self._settings.usd_calendar_live:
             return 0
         with self._factory() as db:
-            count, eligible_ids, snapshot_synced = _sync_snapshot_detailed(
-                db, self._settings, self._adapter, self._http_get, self._clock()
-            )
-            # Commit mọi thay đổi snapshot (kể cả khi chỉ cập nhật trường khác actual) TRƯỚC khi xóa chờ;
-            # lỗi commit lan ra ngoài và danh sách chờ giữ nguyên.
-            if count or snapshot_synced:
-                db.commit()
+            try:
+                count, eligible_ids, snapshot_synced = _sync_snapshot_detailed(
+                    db, self._settings, self._adapter, self._http_get, self._clock()
+                )
+                # Commit mọi thay đổi snapshot (kể cả khi chỉ cập nhật trường khác actual) TRƯỚC khi xóa chờ;
+                # lỗi commit/ghi DB rollback sạch và danh sách chờ giữ nguyên.
+                if count or snapshot_synced:
+                    db.commit()
+            except Exception as exc:  # noqa: BLE001 - không log URL chứa API key
+                db.rollback()
+                logger.warning("Lịch USD: đồng bộ snapshot lỗi (%s); đã rollback và giữ trạng thái chờ.", exc.__class__.__name__)
+                raise
             self._resolve_pending(eligible_ids)
             return count
 
@@ -414,34 +419,36 @@ class CalendarSyncWorker:
         if not self._settings.usd_calendar_live:
             return 0
         with self._factory() as db:
-            result = apply_calendar_ws_message_detailed(
-                db,
-                self._settings,
-                raw,
-                adapter=self._adapter,
-                http_get=self._http_get,
-                received_at=self._clock(),
-            )
-            # Dựng danh sách chờ mới NHƯNG chỉ áp dụng sau khi commit thành công: lỗi commit
-            # rollback DB và giữ ứng viên (kể cả ứng viên vừa đủ điều kiện đối soát) ở trạng
-            # thái chờ để thử lại, không bao giờ báo đã xác nhận khi dữ liệu chưa được lưu.
-            new_pending = dict(self._pending_uncertain)
-            for event_id in result.resolved_uncertain_ids:
-                new_pending.pop(event_id, None)
-            for ev in result.uncertain:
-                new_pending[ev.provider_event_id] = ev
-            if result.applied or result.snapshot_synced:
-                try:
+            result: CalendarWsApplyResult | None = None
+            try:
+                result = apply_calendar_ws_message_detailed(
+                    db,
+                    self._settings,
+                    raw,
+                    adapter=self._adapter,
+                    http_get=self._http_get,
+                    received_at=self._clock(),
+                )
+                # Dựng danh sách chờ mới NHƯNG chỉ áp dụng sau khi commit thành công: lỗi DB
+                # rollback và giữ ứng viên (kể cả ứng viên vừa đủ điều kiện đối soát) ở trạng
+                # thái chờ để thử lại, không bao giờ báo đã xác nhận khi dữ liệu chưa được lưu.
+                new_pending = dict(self._pending_uncertain)
+                for event_id in result.resolved_uncertain_ids:
+                    new_pending.pop(event_id, None)
+                for ev in result.uncertain:
+                    new_pending[ev.provider_event_id] = ev
+                if result.applied or result.snapshot_synced:
                     db.commit()
-                except Exception as exc:  # noqa: BLE001 - rollback + giữ chờ, lỗi lan ra vòng lặp WS
-                    db.rollback()
+            except Exception as exc:  # noqa: BLE001 - rollback + giữ chờ, lỗi lan ra vòng lặp WS
+                db.rollback()
+                if result is not None:
                     for ev in result.candidates:
                         self._pending_uncertain[ev.provider_event_id] = ev
-                    logger.warning(
-                        "Lịch USD: commit đối soát snapshot lỗi (%s); giữ trạng thái chờ để thử lại.",
-                        exc.__class__.__name__,
-                    )
-                    raise
+                logger.warning(
+                    "Lịch USD: xử lý/commit bản tin WS lỗi (%s); đã rollback và giữ trạng thái chờ để thử lại.",
+                    exc.__class__.__name__,
+                )
+                raise
             self._pending_uncertain = new_pending
             return result.applied
 
@@ -475,11 +482,24 @@ class CalendarSyncWorker:
     async def run_snapshot_loop(self, stop: asyncio.Event) -> None:
         if not self._settings.usd_calendar_live:
             return
+        backoff_idx = 0
         while not stop.is_set():
-            await asyncio.to_thread(self.sync_once)
+            try:
+                await asyncio.to_thread(self.sync_once)
+                backoff_idx = 0
+                wait_seconds = self._poll_seconds
+            except Exception as exc:  # noqa: BLE001 - lỗi DB/mạng tạm thời không được làm thoát worker hay dừng feed giá
+                raw_delay = float(_WS_BACKOFF_STEPS[min(backoff_idx, len(_WS_BACKOFF_STEPS) - 1)])
+                backoff_idx += 1
+                wait_seconds = min(self._poll_seconds, raw_delay) if self._poll_seconds > 0 else 0.0
+                logger.warning(
+                    "Lịch USD: vòng polling snapshot gặp lỗi (%s); thử lại sau %.1fs.",
+                    exc.__class__.__name__,
+                    wait_seconds,
+                )
             if stop.is_set():
                 break
-            await self._wait_or_stop(stop, self._poll_seconds)
+            await self._wait_or_stop(stop, wait_seconds)
 
     async def run_ws_loop(self, stop: asyncio.Event) -> None:
         if not self._settings.usd_calendar_live:
