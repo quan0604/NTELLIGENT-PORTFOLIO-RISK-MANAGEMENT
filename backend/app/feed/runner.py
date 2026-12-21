@@ -780,12 +780,33 @@ class FeedRunner:
         return self.apply_oanda_history(candles, error, accepted_at_start, backfill_gap=gap)
 
     async def run_oanda_finalizer(self, stop: asyncio.Event) -> None:
-        """Định kỳ lấy nến M1 đã hoàn tất từ REST OANDA để đối soát và chốt chuẩn trong kết nối dài."""
+        """Định kỳ lấy nến M1 đã hoàn tất từ REST OANDA để đối soát và chốt chuẩn trong kết nối dài.
+
+        Lỗi DB/ghi `feed_status` tạm thời không làm thoát tác vụ: tự lùi nhịp ngắn có giới hạn
+        (không vượt `self._oanda_finalize_seconds`) rồi thử lại ở nhịp kế tiếp.
+        """
+        backoff = Backoff()
+        wait_seconds = self._oanda_finalize_seconds
         while not stop.is_set():
-            await self._sleep(self._oanda_finalize_seconds)
+            await self._sleep_or_stop(stop, wait_seconds)
             if stop.is_set():
                 break
-            await self.backfill_oanda_async(max(120.0, self._oanda_finalize_seconds * 2))
+            try:
+                await self.backfill_oanda_async(max(120.0, self._oanda_finalize_seconds * 2))
+                backoff.reset()
+                wait_seconds = self._oanda_finalize_seconds
+            except Exception as exc:  # noqa: BLE001 - không log URL/header chứa token
+                raw_delay = float(backoff.next())
+                wait_seconds = (
+                    min(self._oanda_finalize_seconds, raw_delay)
+                    if self._oanda_finalize_seconds > 0
+                    else 0.0
+                )
+                logger.warning(
+                    "Lượt chốt nến OANDA định kỳ lỗi (%s); sẽ thử lại sau %.2fs.",
+                    exc.__class__.__name__,
+                    wait_seconds,
+                )
 
     async def run_oanda(self, stop: asyncio.Event) -> None:
         """Vòng lặp luồng OANDA (chỉ chạy khi `eurusd_live=True` và đủ cấu hình)."""
@@ -840,6 +861,11 @@ class FeedRunner:
                         await finalizer
                     except asyncio.CancelledError:
                         pass
+                    except Exception as exc:  # noqa: BLE001 - cô lập lỗi finalizer khỏi vòng reconnect
+                        logger.warning(
+                            "Tác vụ chốt nến OANDA kết thúc với lỗi (%s); vẫn tiếp tục nối lại nếu chưa dừng.",
+                            exc.__class__.__name__,
+                        )
             if stop.is_set():
                 break
             await self._sleep_or_stop(stop, backoff.next())

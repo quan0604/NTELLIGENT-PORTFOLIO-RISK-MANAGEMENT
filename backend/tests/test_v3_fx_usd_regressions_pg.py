@@ -1416,6 +1416,141 @@ def test_backfill_gap_retries_publish_after_publish_failure(db_session: Session)
         }
 
 
+def test_run_oanda_finalizer_retries_after_feed_status_error_and_reconnects_after_stream_close(
+    db_session: Session,
+) -> None:
+    from app.feed.store import read_feed_status, upsert_candle
+    from app.market_data.intraday_synthetic import Candle
+
+    sync_catalog(db_session)
+    inst = db_session.scalar(select(Instrument).where(Instrument.symbol == "EURUSD"))
+    assert inst is not None
+    t0 = START
+    now = t0 + timedelta(minutes=900)
+    upsert_candle(
+        db_session,
+        inst.id,
+        "1m",
+        Candle(int(t0.timestamp()), Decimal("1.08000"), Decimal("1.08020"), Decimal("1.07990"), Decimal("1.08010"), Decimal("5")),
+        source="oanda",
+        final=True,
+    )
+    db_session.commit()
+
+    def _bar(minute_offset: int) -> dict[str, Any]:
+        ts = (t0 + timedelta(minutes=minute_offset)).isoformat().replace("+00:00", "Z")
+        return {"complete": True, "volume": 10, "time": ts, "mid": {"o": "1.08", "h": "1.08", "l": "1.08", "c": "1.08"}}
+
+    def fake_rest(_url: str, _headers: dict[str, str]) -> str:
+        # Luôn trả đúng 500 nến để buộc phát sinh cùng một `backfill_gap` (trạng thái chạm trần).
+        return json.dumps({"candles": [_bar(i) for i in range(500)]})
+
+    stop = asyncio.Event()
+    connects = 0
+    tick2_done = asyncio.Event()
+    publish_calls = 0
+
+    class _ControlledStream:
+        def __init__(self, idx: int) -> None:
+            self._idx = idx
+
+        def __aiter__(self):
+            return self._gen()
+
+        async def _gen(self):
+            yield json.dumps({
+                "type": "PRICE",
+                "instrument": "EUR_USD",
+                "time": t0.isoformat().replace("+00:00", "Z"),
+                "bids": [{"price": "1.08000"}],
+                "asks": [{"price": "1.08020"}],
+            })
+            if self._idx == 1:
+                # Giữ stream #1 mở qua cả 2 nhịp finalizer rồi mới đóng để kiểm reconnect.
+                await asyncio.wait_for(tick2_done.wait(), timeout=5.0)
+                return
+            stop.set()
+
+    @asynccontextmanager
+    async def fake_connect(_url: str, _headers: dict[str, str]):
+        nonlocal connects
+        connects += 1
+        yield _ControlledStream(connects)
+
+    factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+    settings = Settings(
+        _env_file=None,
+        feed_mode="live",
+        eurusd_live=True,
+        oanda_account_id="mock",
+        oanda_api_token=SecretStr("mock"),
+    )
+    runner = FeedRunner(
+        settings,
+        factory,
+        lambda: now,
+        oanda_connect=fake_connect,
+        oanda_rest_get=fake_rest,
+        oanda_finalize_seconds=0.01,
+        sleep=lambda _s: asyncio.sleep(0.01),
+    )
+    runner.prepare()
+    # Đưa flag để lỗi xảy ra đúng trong nhịp `run_oanda_finalizer` (sau khi stream #1 đã mở và qua tick đầu).
+    finalizer_armed = {"on": False}
+    orig_handle = runner.handle_oanda_message
+
+    def armed_handle(raw: str) -> bool:
+        ok = orig_handle(raw)
+        if connects == 1:
+            finalizer_armed["on"] = True
+        return ok
+
+    runner.handle_oanda_message = armed_handle  # type: ignore[method-assign]
+
+    orig_fetch = runner._fetch_oanda_history_with_gap  # noqa: SLF001
+
+    def capped_fetch(gap_seconds: float | None, *, since_open_time=None, max_pages: int = 20):
+        # Lượt backfill đầu lúc mở kết nối trả rỗng (không lỗi); các nhịp trong finalizer mới phát sinh gap.
+        if not finalizer_armed["on"]:
+            return [], None, None
+        return orig_fetch(gap_seconds, since_open_time=since_open_time, max_pages=1)
+
+    runner._fetch_oanda_history_with_gap = capped_fetch  # type: ignore[method-assign]  # noqa: SLF001
+
+    orig_publish = runner._publish  # noqa: SLF001
+    gap_publish_attempts = 0
+
+    def flaky_publish() -> None:
+        nonlocal publish_calls, gap_publish_attempts
+        publish_calls += 1
+        if finalizer_armed["on"] and runner._oanda_backfill_gap is not None:  # noqa: SLF001
+            gap_publish_attempts += 1
+            if gap_publish_attempts == 1:
+                raise RuntimeError("transient feed_status write error")
+            orig_publish()
+            tick2_done.set()
+            return
+        orig_publish()
+
+    runner._publish = flaky_publish  # type: ignore[method-assign]  # noqa: SLF001
+
+    async def _run_with_timeout() -> None:
+        await asyncio.wait_for(runner.run_oanda(stop), timeout=5.0)
+
+    asyncio.run(_run_with_timeout())
+
+    # Lần ghi gap đầu lỗi, lần thử lại trong CÙNG stream #1 thành công, và sau khi stream #1 đóng
+    # run_oanda() không thoát lỗi mà nối lại stream #2.
+    assert gap_publish_attempts >= 2
+    assert connects == 2
+    with factory() as check:
+        fs = read_feed_status(check)
+        assert fs is not None and fs.detail["oanda"]["backfill_gap"] == {
+            "from": (t0 + timedelta(minutes=500)).isoformat(),
+            "to": now.isoformat(),
+        }
+
+
 def test_ws_url_keeps_client_secret_colon_and_parser_rejects_out_of_order() -> None:
     from app.services.economic_sync import build_ws_url
 
