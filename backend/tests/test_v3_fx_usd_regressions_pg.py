@@ -1004,6 +1004,134 @@ def test_zero_actual_preserved_on_cross_period_empty_ws(
     assert item["status"] == "released"
 
 
+def test_convert_metric_unit_scale_family() -> None:
+    from app.market_data.economic_provider import convert_metric_unit
+
+    assert convert_metric_unit(Decimal("0.18"), "M", "K") == Decimal("180")
+    assert convert_metric_unit(Decimal("180"), "k", "M") == Decimal("0.18")
+    assert convert_metric_unit(Decimal("1.5"), "B", "M") == Decimal("1500")
+    assert convert_metric_unit(Decimal("0.2"), "%", "%") == Decimal("0.2")
+    assert convert_metric_unit(Decimal("2.5"), "%", "K") is None
+    assert convert_metric_unit(Decimal("0.18"), "", "K") is None
+
+
+def test_snapshot_revised_018m_converts_to_180k_against_existing_200k(
+    new_client: Callable[..., TestClient],
+    db_session: Session,
+) -> None:
+    published = _ev(
+        provider_event_id="te-rev-scale",
+        release_at=START - timedelta(minutes=5),
+        period="Nov 2026",
+        unit="K",
+        previous=Decimal("190"),
+        forecast=Decimal("180"),
+        actual=Decimal("200"),
+        revised_actual=None,
+        source_updated_at=START,
+    )
+    upsert_provider_events(db_session, [published], received_at=START)
+    db_session.commit()
+
+    adapter = TradingEconomicsAdapter()
+    events = adapter.parse_snapshot([{
+        "CalendarId": "te-rev-scale",
+        "Date": "2026-11-16T08:55:00",
+        "Country": "United States",
+        "Category": "Payrolls",
+        "Event": "CPI MoM",
+        "Reference": "Nov 2026",
+        "Importance": 3,
+        "Previous": "",
+        "Forecast": "",
+        "Actual": "",
+        "Revised": "0.18M",
+        "LastUpdate": "2026-11-16T09:10:00",
+    }])
+    upsert_provider_events(db_session, events, received_at=START + timedelta(minutes=10))
+    db_session.commit()
+
+    client = new_client(usd_calendar_live=True)
+    register_and_login(client, "rev-scale@example.com", PASSWORD_A)
+    [item] = client.get(URL).json()["items"]
+    assert item["actual"] == "200"
+    assert item["unit"] == "K"
+    assert item["revised_actual"] == "180"
+    assert "kỳ trước điều chỉnh thành 180 K" in (item["summary_vi"] or "")
+    assert "0,18 K" not in (item["summary_vi"] or "")
+
+
+def test_revised_with_incompatible_unit_or_different_period_is_dropped(
+    new_client: Callable[..., TestClient],
+    db_session: Session,
+) -> None:
+    base_a = _ev(
+        provider_event_id="te-rev-bad-unit",
+        release_at=START - timedelta(minutes=5),
+        period="Nov 2026",
+        unit="K",
+        previous=Decimal("190"),
+        forecast=Decimal("180"),
+        actual=Decimal("200"),
+        revised_actual=None,
+        source_updated_at=START,
+    )
+    base_b = _ev(
+        provider_event_id="te-rev-bad-period",
+        release_at=START - timedelta(minutes=4),
+        period="Nov 2026",
+        unit="K",
+        previous=Decimal("190"),
+        forecast=Decimal("180"),
+        actual=Decimal("200"),
+        revised_actual=None,
+        source_updated_at=START,
+    )
+    upsert_provider_events(db_session, [base_a, base_b], received_at=START)
+    db_session.commit()
+
+    adapter = TradingEconomicsAdapter()
+    events = adapter.parse_snapshot([
+        {
+            "CalendarId": "te-rev-bad-unit",
+            "Date": "2026-11-16T08:55:00",
+            "Country": "United States",
+            "Category": "Payrolls",
+            "Event": "CPI MoM",
+            "Reference": "Nov 2026",
+            "Importance": 3,
+            "Actual": "",
+            "Revised": "2.5%",
+            "LastUpdate": "2026-11-16T09:10:00",
+        },
+        {
+            "CalendarId": "te-rev-bad-period",
+            "Date": "2026-11-16T08:56:00",
+            "Country": "United States",
+            "Category": "Payrolls",
+            "Event": "CPI MoM",
+            "Reference": "Dec 2026",
+            "Importance": 3,
+            "Actual": "",
+            "Revised": "0.18M",
+            "LastUpdate": "2026-11-16T09:10:00",
+        },
+    ])
+    upsert_provider_events(db_session, events, received_at=START + timedelta(minutes=10))
+    db_session.commit()
+
+    client = new_client(usd_calendar_live=True)
+    register_and_login(client, "rev-drop@example.com", PASSWORD_A)
+    items = sorted(client.get(URL).json()["items"], key=lambda x: x["release_at"])
+    assert len(items) == 2
+    for item in items:
+        assert item["period"] == "Nov 2026"
+        assert item["actual"] == "200"
+        assert item["unit"] == "K"
+        assert item["revised_actual"] is None
+        assert "điều chỉnh" not in (item["summary_vi"] or "")
+
+
 def test_ws_url_keeps_client_secret_colon_and_parser_rejects_out_of_order() -> None:
     from app.services.economic_sync import build_ws_url
 

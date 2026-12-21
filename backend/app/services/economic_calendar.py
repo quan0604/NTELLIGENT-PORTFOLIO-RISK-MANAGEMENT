@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import EconomicEvent
 from app.market_data.catalog import DATA_DIR
-from app.market_data.economic_provider import NormalizedEconomicEvent
+from app.market_data.economic_provider import NormalizedEconomicEvent, convert_metric_unit
 from app.schemas.economic import EconomicEventListOut, EconomicEventOut
 
 FIXTURE = DATA_DIR / "economic_events_demo.json"
@@ -95,6 +95,10 @@ def upsert_provider_events(
             )
         )
         if existing is None:
+            new_revised = ev.revised_actual
+            if new_revised is not None and ev.revised_unit and ev.unit.strip():
+                converted = convert_metric_unit(new_revised, ev.revised_unit, ev.unit)
+                new_revised = converted
             status = (
                 "awaiting_release"
                 if ev.ordering_uncertain
@@ -116,7 +120,7 @@ def upsert_provider_events(
                     previous=ev.previous,
                     forecast=ev.forecast,
                     actual=ev.actual,
-                    revised_actual=ev.revised_actual,
+                    revised_actual=new_revised,
                     period=ev.period,
                     status=status,
                     provider=ev.provider,
@@ -193,11 +197,25 @@ def upsert_provider_events(
                 effective_previous = ev.previous if ev.previous is not None else existing.previous
             if period_mismatch:
                 effective_revised = existing.revised_actual
+            elif ev.revised_actual is not None and (existing.revised_actual is None or is_strictly_newer):
+                if ev.revised_unit and effective_unit:
+                    converted = convert_metric_unit(ev.revised_actual, ev.revised_unit, effective_unit)
+                    effective_revised = converted if converted is not None else existing.revised_actual
+                else:
+                    effective_revised = ev.revised_actual
         else:
             effective_unit = ev_unit or existing_unit
             effective_period = ev_period or existing_period
             effective_forecast = ev.forecast
             effective_previous = ev.previous
+            if (
+                effective_revised is not None
+                and effective_revised == ev.revised_actual
+                and ev.revised_unit
+                and effective_unit
+            ):
+                converted = convert_metric_unit(ev.revised_actual, ev.revised_unit, effective_unit)
+                effective_revised = converted if converted is not None else existing.revised_actual
 
         # Bản lưu tạm từ frame WS thiếu mốc: snapshot thiếu `actual` hoặc thiếu mốc KHÔNG
         # được biến nó thành `released` chỉ vì snapshot có timestamp. Chỉ bằng chứng có mốc

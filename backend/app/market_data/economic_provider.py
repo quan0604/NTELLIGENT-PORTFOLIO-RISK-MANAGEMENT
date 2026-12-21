@@ -38,6 +38,31 @@ class NormalizedEconomicEvent:
     # True khi bản tin đến mà không có mốc LastUpdate để xếp thứ tự so với snapshot.
     # Dữ liệu này không được coi là đã xác nhận: xem `economic_sync` (cách ly + đối soát snapshot).
     ordering_uncertain: bool = False
+    # Đơn vị gốc của `revised_actual` (nếu payload có ghi kèm) để quy đổi an toàn theo đơn vị lưu.
+    revised_unit: str | None = None
+
+
+_SCALE_FACTORS: dict[str, Decimal] = {
+    "k": Decimal("1000"),
+    "m": Decimal("1000000"),
+    "b": Decimal("1000000000"),
+}
+
+
+def convert_metric_unit(value: Decimal, from_unit: str, to_unit: str) -> Decimal | None:
+    """Quy đổi an toàn `value` từ `from_unit` sang `to_unit` (cùng đơn vị hoặc hệ số K/M/B).
+
+    Trả `None` khi thiếu đơn vị hoặc hai đơn vị không cùng hệ quy đổi (vd. `%` vs `K`).
+    """
+    src = from_unit.strip().lower()
+    dst = to_unit.strip().lower()
+    if not src or not dst:
+        return None
+    if src == dst:
+        return value
+    if src in _SCALE_FACTORS and dst in _SCALE_FACTORS:
+        return (value * _SCALE_FACTORS[src]) / _SCALE_FACTORS[dst]
+    return None
 
 
 class EconomicCalendarProvider(Protocol):
@@ -174,10 +199,16 @@ class TradingEconomicsAdapter:
             previous, unit_prev = _parse_metric(_get_ci(row, "Previous"))
             forecast, unit_fc = _parse_metric(_get_ci(row, "Forecast"))
             actual, unit_act = _parse_metric(_get_ci(row, "Actual"))
-            revised, _ = _parse_metric(_get_ci(row, "Revised"))
+            revised, unit_rev = _parse_metric(_get_ci(row, "Revised"))
             previous, forecast, unit = _resolve_units(
                 previous, unit_prev, forecast, unit_fc, actual, unit_act, _get_ci(row, "Unit")
             )
+            revised_unit = unit_rev or None
+            if revised is not None and unit_rev and unit:
+                converted_rev = convert_metric_unit(revised, unit_rev, unit)
+                if converted_rev is not None:
+                    revised = converted_rev
+                    revised_unit = unit
             period_raw = _get_ci(row, "Reference")
             period = str(period_raw).strip() if isinstance(period_raw, str) and period_raw.strip() else None
             cancelled = bool(
@@ -206,6 +237,7 @@ class TradingEconomicsAdapter:
                     cancelled=cancelled,
                     source_url=_normalize_url(_get_ci(row, "SourceURL", "URL")),
                     source_updated_at=_parse_utc(_get_ci(row, "LastUpdate", "Last_Update")),
+                    revised_unit=revised_unit,
                 )
             )
         return out
@@ -289,7 +321,7 @@ class TradingEconomicsAdapter:
             prev_val, unit_prev = _parse_metric(_get_ci(row, "previous", "Previous"))
             fc_val, unit_fc = _parse_metric(_get_ci(row, "forecast", "Forecast"))
             act_val, unit_act = _parse_metric(_get_ci(row, "actual", "Actual"))
-            rev_val, _ = _parse_metric(_get_ci(row, "revised", "Revised"))
+            rev_val, unit_rev = _parse_metric(_get_ci(row, "revised", "Revised"))
 
             if existing is not None:
                 period_raw = _get_ci(row, "reference", "Reference")
@@ -308,6 +340,7 @@ class TradingEconomicsAdapter:
                     forecast = existing.forecast
                     previous = existing.previous
                     revised = existing.revised_actual
+                    revised_unit = existing.unit or None
                 else:
                     actual = act_val if act_val is not None else existing.actual
                     effective_unit_act = unit_act or (existing.unit if act_val is None else "")
@@ -331,7 +364,21 @@ class TradingEconomicsAdapter:
                         if unit_prev and unit_prev.lower() != existing.unit.lower():
                             previous = existing.previous
                         unit = existing.unit
-                    revised = rev_val if rev_val is not None else existing.revised_actual
+                    if rev_val is not None:
+                        if unit_rev and unit:
+                            converted_rev = convert_metric_unit(rev_val, unit_rev, unit)
+                            if converted_rev is not None:
+                                revised = converted_rev
+                                revised_unit = unit
+                            else:
+                                revised = existing.revised_actual
+                                revised_unit = existing.unit or None
+                        else:
+                            revised = rev_val
+                            revised_unit = unit_rev or None
+                    else:
+                        revised = existing.revised_actual
+                        revised_unit = existing.unit or None
                     period = incoming_period or existing.period
                 raw_cancelled = _get_ci(row, "cancelled", "Cancelled")
                 raw_status = str(_get_ci(row, "status", "Status") or "").strip().lower()
@@ -361,6 +408,7 @@ class TradingEconomicsAdapter:
                     source_url=source_url,
                     source_updated_at=effective_updated_at,
                     ordering_uncertain=ws_updated_at is None,
+                    revised_unit=revised_unit,
                 )
                 if ws_updated_at is None and existing.source_updated_at is not None:
                     # Frame thiếu mốc nhưng trùng mọi trường đã lưu: bản trùng, bỏ qua an toàn
@@ -411,6 +459,7 @@ class TradingEconomicsAdapter:
                     source_url=_normalize_url(_get_ci(row, "sourceURL", "SourceURL", "url", "URL")),
                     source_updated_at=ws_updated_at,
                     ordering_uncertain=ws_updated_at is None,
+                    revised_unit=unit_rev or None,
                 )
             )
         return out
