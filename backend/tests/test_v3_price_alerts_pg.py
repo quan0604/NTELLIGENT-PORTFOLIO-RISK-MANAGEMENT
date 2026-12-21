@@ -743,6 +743,8 @@ def test_downgrade_to_0015_drops_only_price_alerts_and_upgrade_restores_it(
     assert {"instruments", "live_quotes", "feed_status", "candles"} <= names
     assert db_session.scalar(select(func.count()).select_from(LiveQuote)) == 3  # ba quote của fixture market
     assert db_session.scalar(select(func.count()).select_from(Instrument)) == 16
+    # Nhả transaction đọc (ACCESS SHARE trên instruments) trước khi 0022 chạy ALTER TABLE đòi ACCESS EXCLUSIVE.
+    db_session.rollback()
 
     with engine.connect() as conn:
         cfg = _alembic_config()
