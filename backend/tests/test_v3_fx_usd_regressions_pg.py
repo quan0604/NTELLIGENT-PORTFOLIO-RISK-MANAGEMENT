@@ -1132,6 +1132,163 @@ def test_revised_with_incompatible_unit_or_different_period_is_dropped(
         assert "điều chỉnh" not in (item["summary_vi"] or "")
 
 
+def test_feed_status_updates_backfill_gap_while_oanda_stays_live(db_session: Session) -> None:
+    from urllib.parse import parse_qs, urlparse
+    from app.feed.store import read_feed_status, upsert_candle
+    from app.market_data.intraday_synthetic import Candle
+
+    sync_catalog(db_session)
+    inst = db_session.scalar(select(Instrument).where(Instrument.symbol == "EURUSD"))
+    assert inst is not None
+    t0 = START
+    upsert_candle(
+        db_session,
+        inst.id,
+        "1m",
+        Candle(int(t0.timestamp()), Decimal("1.08000"), Decimal("1.08020"), Decimal("1.07990"), Decimal("1.08010"), Decimal("5")),
+        source="oanda",
+        final=True,
+    )
+    db_session.commit()
+
+    def _bar(minute_offset: int, px: str) -> dict[str, Any]:
+        ts = (t0 + timedelta(minutes=minute_offset)).isoformat().replace("+00:00", "Z")
+        return {"complete": True, "volume": 10, "time": ts, "mid": {"o": px, "h": px, "l": px, "c": px}}
+
+    phase = {"step": "cap", "calls": 0}
+    now = t0 + timedelta(minutes=1200)
+
+    def fake_rest(url: str, _headers: dict[str, str]) -> str:
+        qs = parse_qs(urlparse(url).query)
+        assert "from" in qs
+        phase["calls"] += 1
+        if phase["step"] == "cap":
+            return json.dumps({"candles": [_bar(i, "1.08100") for i in range(500)]})
+        if phase["step"] == "partial":
+            if phase["calls"] == 1:
+                return json.dumps({"candles": [_bar(i, "1.08200") for i in range(500, 1000)]})
+            raise RuntimeError("transient rest error")
+        return json.dumps({"candles": [_bar(i, "1.08300") for i in range(1000, 1200)]})
+
+    factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+    settings = Settings(
+        _env_file=None,
+        feed_mode="live",
+        eurusd_live=True,
+        oanda_account_id="mock",
+        oanda_api_token=SecretStr("mock"),
+    )
+    runner = FeedRunner(settings, factory, lambda: now, oanda_rest_get=fake_rest)
+    runner.prepare()
+
+    # Giữ feed `oanda` ở trạng thái `live` xuyên suốt cả 3 bước
+    assert runner.handle_oanda_message(json.dumps({
+        "type": "PRICE",
+        "instrument": "EUR_USD",
+        "time": t0.isoformat().replace("+00:00", "Z"),
+        "bids": [{"price": "1.08000"}],
+        "asks": [{"price": "1.08020"}],
+    }))
+    with factory() as check:
+        fs = read_feed_status(check)
+        assert fs is not None and fs.detail["oanda"]["state"] == "live"
+        assert "backfill_gap" not in fs.detail["oanda"]
+
+    # Bước A: Chạm trần phân trang -> feed_status phải ghi backfill_gap ngay
+    runner.backfill_oanda(None, since_open_time=t0, max_pages=1)
+    assert runner.health("oanda").state == "live"
+    with factory() as check:
+        fs = read_feed_status(check)
+        assert fs is not None and fs.detail["oanda"]["state"] == "live"
+        assert fs.detail["oanda"]["backfill_gap"] == {
+            "from": (t0 + timedelta(minutes=500)).isoformat(),
+            "to": now.isoformat(),
+        }
+
+    # Bước B: Bù được 1 phần rồi lỗi giữa chừng -> khoảng thiếu thu hẹp
+    phase.update({"step": "partial", "calls": 0})
+    runner.backfill_oanda(None, since_open_time=t0 + timedelta(minutes=500), max_pages=2)
+    assert runner.health("oanda").state == "live"
+    with factory() as check:
+        fs = read_feed_status(check)
+        assert fs is not None and fs.detail["oanda"]["state"] == "live"
+        assert fs.detail["oanda"]["backfill_gap"] == {
+            "from": (t0 + timedelta(minutes=1000)).isoformat(),
+            "to": now.isoformat(),
+        }
+
+    # Bước C: Bù xong phần còn lại -> xóa backfill_gap
+    phase.update({"step": "done", "calls": 0})
+    runner.backfill_oanda(None, since_open_time=t0 + timedelta(minutes=1000), max_pages=2)
+    assert runner.health("oanda").state == "live"
+    with factory() as check:
+        fs = read_feed_status(check)
+        assert fs is not None and fs.detail["oanda"]["state"] == "live"
+        assert "backfill_gap" not in fs.detail["oanda"]
+
+
+def test_backfill_gap_not_published_when_candle_commit_fails(db_session: Session) -> None:
+    from contextlib import contextmanager
+    from sqlalchemy.exc import OperationalError
+    from app.feed.store import read_feed_status
+
+    base_factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+    t0 = START
+    now = t0 + timedelta(minutes=900)
+
+    def _bar(minute_offset: int) -> dict[str, Any]:
+        ts = (t0 + timedelta(minutes=minute_offset)).isoformat().replace("+00:00", "Z")
+        return {"complete": True, "volume": 10, "time": ts, "mid": {"o": "1.08", "h": "1.08", "l": "1.08", "c": "1.08"}}
+
+    def fake_rest(_url: str, _headers: dict[str, str]) -> str:
+        return json.dumps({"candles": [_bar(i) for i in range(500)]})
+
+    fail_commit = {"on": False}
+
+    class _FlakySession:
+        def __init__(self, inner: Session) -> None:
+            self._inner = inner
+
+        def __getattr__(self, name: str) -> Any:
+            return getattr(self._inner, name)
+
+        def commit(self) -> None:
+            if fail_commit["on"]:
+                raise OperationalError("COMMIT", {}, Exception("transient commit failure"))
+            self._inner.commit()
+
+    @contextmanager
+    def flaky_factory():
+        with base_factory() as inner:
+            yield _FlakySession(inner)
+
+    settings = Settings(
+        _env_file=None,
+        feed_mode="live",
+        eurusd_live=True,
+        oanda_account_id="mock",
+        oanda_api_token=SecretStr("mock"),
+    )
+    runner = FeedRunner(settings, flaky_factory, lambda: now, oanda_rest_get=fake_rest)  # type: ignore[arg-type]
+    runner.prepare()
+    assert runner.handle_oanda_message(json.dumps({
+        "type": "PRICE",
+        "instrument": "EUR_USD",
+        "time": t0.isoformat().replace("+00:00", "Z"),
+        "bids": [{"price": "1.08000"}],
+        "asks": [{"price": "1.08020"}],
+    }))
+
+    fail_commit["on"] = True
+    with pytest.raises(OperationalError):
+        runner.backfill_oanda(None, since_open_time=t0, max_pages=1)
+
+    assert runner.oanda_backfill_gap is None
+    with base_factory() as check:
+        fs = read_feed_status(check)
+        assert fs is not None and "backfill_gap" not in fs.detail["oanda"]
+
+
 def test_ws_url_keeps_client_secret_colon_and_parser_rejects_out_of_order() -> None:
     from app.services.economic_sync import build_ws_url
 
