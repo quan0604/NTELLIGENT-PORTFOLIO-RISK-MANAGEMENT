@@ -47,7 +47,7 @@ Ghi lại nguồn đối chiếu + ngày đối chiếu vào hồ sơ lượt ch
 
 Hiện trạng mã: snapshot REST `calendar/country/united%20states` + WebSocket
 `wss://stream.tradingeconomics.com/?client=...`, chỉ US `importance >= 2`, lưu UTC,
-hiển thị `Asia/Ho_Chi_Minh`; frame WS thiếu `LastUpdate` bị cách ly và đối soát bằng
+hiển thị `Asia/Ho_Chi_Minh`; frame WS thiếu `LastUpdate` (nếu có) bị cách ly và đối soát bằng
 snapshot (`backend/app/market_data/economic_provider.py`, `services/economic_sync.py`).
 
 | Hạng mục T0 | Cần xác nhận trước cổng tương ứng (mục 1.4) | Trạng thái |
@@ -56,8 +56,8 @@ snapshot (`backend/app/market_data/economic_provider.py`, `services/economic_syn
 | Gói dữ liệu được duyệt | Lịch US importance ≥ 2 + actual/forecast/previous/revised; không cào nguồn khác (không Forex Factory) | **CHƯA XÁC NHẬN** phạm vi gói |
 | Quyền lưu/hiển thị | Lưu trữ sự kiện đã chuẩn hóa và hiển thị số liệu kèm `source_url`/nguồn; tóm tắt chỉ suy từ số đã công bố | **CHƯA XÁC NHẬN** theo điều khoản gói |
 | Hợp đồng snapshot | Trường `CalendarId, Date, Country, Event, Reference, Importance, Previous, Forecast, Actual, LastUpdate, SourceURL`; `actual=0` là hợp lệ | Đã khớp tài liệu/API công khai; **payload thật chưa đối chiếu** |
-| Hợp đồng streaming | Đăng ký bằng `{"topic":"subscribe","to":"calendar"}`; frame trả về không có `LastUpdate` trong danh sách trường công bố — đúng với thiết kế cách ly hiện tại | **Payload thật chưa đối chiếu** (thứ tự trường, `topic=keepalive`, frame rỗng) |
-| Mẫu payload cần thu thập | Snapshot thật trước và sau một kỳ công bố US importance 3; frame WS mang `actual` của kỳ đó; một frame có `actual=0` khi gặp; một phản hồi lỗi/quota | **Chưa có** — thu ở **Pha B** (mục 1.4) sau khi đạt cổng A; chưa thực hiện |
+| Hợp đồng streaming | Đăng ký bằng `{"topic":"subscribe","to":"calendar"}`; danh sách trường công bố trong tài liệu streaming **không liệt kê** `LastUpdate` — payload thật có thể khác, thiết kế hiện tại xử lý cả hai: có mốc thì xét thứ tự theo mốc, thiếu mốc thì cách ly + đối soát snapshot | **Payload thật chưa đối chiếu** (thứ tự trường, `topic=keepalive`, frame rỗng, frame có/không có `LastUpdate`) |
+| Mẫu payload cần thu thập | **Bắt buộc:** snapshot thật trước và sau một kỳ công bố US importance 3; frame WS mang `actual` của kỳ đó. **Tùy chọn, chỉ ghi nhận nếu xảy ra tự nhiên** trong phạm vi đã duyệt: frame `actual=0`, sửa số (`revised`), phản hồi lỗi/quota — không chủ động gây lỗi/quota | **Chưa có** — thu ở **Pha B** (mục 1.4) sau khi đạt cổng A; chưa thực hiện. Chưa gặp mẫu tùy chọn không chặn cổng C/D, chỉ ghi "chưa quan sát" (hành vi khi lỗi vẫn là giới hạn chưa có bằng chứng) |
 
 ### 1.3 Quyết định T0 dùng chung (đã có trong mã, không đổi ở lượt chuẩn bị này)
 
@@ -76,7 +76,7 @@ phải đọc riêng — "đã đối chiếu tài liệu công khai" không đ�
 
 | Hạng mục | OANDA EUR_USD | Trading Economics USD |
 |---|---|---|
-| Hợp đồng công khai | **Đã đối chiếu**: giờ FX OANDA US (trang Hours of Operation chính thức): Chủ nhật 17:05 → Thứ sáu 16:59 giờ New York, nghỉ 6 phút 16:59–17:05 hằng ngày, thay đổi theo DST/ngày lễ — khớp `fx_session.py`. v20 pricing/candles theo tài liệu developer | **Đã đối chiếu**: docs streaming (đăng ký `{"topic":"subscribe","to":"calendar"}`, trường frame không có `LastUpdate`) và calendar snapshot |
+| Hợp đồng công khai | **Đã đối chiếu**: giờ FX OANDA US (trang Hours of Operation chính thức): Chủ nhật 17:05 → Thứ sáu 16:59 giờ New York, nghỉ 6 phút 16:59–17:05 hằng ngày, thay đổi theo DST/ngày lễ — khớp `fx_session.py`. v20 pricing/candles theo tài liệu developer | **Đã đối chiếu**: docs streaming (đăng ký `{"topic":"subscribe","to":"calendar"}`; danh sách trường công bố không liệt kê `LastUpdate` — không khẳng định mọi payload thật đều thiếu trường này) và calendar snapshot |
 | Mã + fixture | **Đã kiểm bằng mock**: parser PRICE/REST, nến tạm vs REST hoàn tất, stop/backoff/finalizer, preflight chỉ chấp nhận endpoint Practice | **Đã kiểm bằng mock**: snapshot/WS adapter, cách ly thiếu `LastUpdate`, snapshot rỗng/0/cũ, commit-before-clear-pending, ranh giới `release_at` |
 | Quyền truy cập + gói | **BLOCKED**: cần chủ dự án cấp tài khoản Practice (đúng khu vực/division) + token; xác nhận giờ giao dịch và danh sách nghỉ lễ **của tài khoản đó** (trang public theo division có thể khác, ví dụ UK hiển thị theo GMT) | **BLOCKED**: cần chủ dự án mua/chọn gói có calendar snapshot + streaming; xác nhận quota và định dạng `client=key[:secret]` của gói |
 | Quyền lưu/hiển thị | **BLOCKED chờ xác nhận điều khoản tài khoản đã chọn** trong phạm vi đã duyệt T0 (nội bộ phi thương mại + attribution) | **BLOCKED chờ xác nhận điều khoản gói đã chọn** trong phạm vi đã duyệt T0 |
@@ -91,10 +91,24 @@ kia vẫn **BLOCKED**. Không bước nào dưới đây tự động cấp quy�
 | Cổng | Điều kiện / việc phải làm | OANDA EUR_USD | Trading Economics USD |
 |---|---|---|---|
 | **A. Trước thu mẫu** | Quyền truy cập, gói và quyền lưu/hiển thị đã xác nhận (bảng 1.1–1.2); chủ dự án cho phép phạm vi + môi trường Practice/gói + người thực hiện; secret chỉ trong env ngoài Git của lượt chạy, payload chỉ lưu sau khi đã che: xóa Authorization/token, `client=` key trong URL WS, và account id (che từng phần) | Tài khoản Practice đã chọn + token thuộc tài khoản đó; đối chiếu giờ giao dịch/nghỉ lễ của tài khoản ở mức cần cho việc thu mẫu | Gói có snapshot + streaming; xác nhận quota đủ cho lần thu (kể cả chờ một kỳ công bố) |
-| **B. Thu mẫu có kiểm soát** | Đây là **bước chuẩn bị riêng** (hoặc pha 1 có kiểm soát của một lượt staging nếu chủ dự án phê duyệt rõ như vậy) — không phải nghiệm thu. Thu đúng danh sách mẫu ở 1.1/1.2, không mở rộng phạm vi. **Sau thu mẫu phải dừng**: tắt cờ nguồn đó về `false`, dừng tiến trình/stack của lượt thu, giữ nguyên bằng chứng đã che | 3×PRICE + HEARTBEAT, REST M1 complete/incomplete, 1 lỗi sai token | Snapshot trước/sau một kỳ importance 3 đã chọn, frame WS của kỳ đó, frame lỗi/quota nếu xảy ra tự nhiên |
-| **C. Đối chiếu hợp đồng** | Người chuẩn bị cấu hình đối chiếu payload với adapter + tài liệu nhà cung cấp; QA/tester độc lập xem lại kết quả đối chiếu. Thiếu trường/khác định dạng/thiếu bằng chứng: ghi sai khác, giữ **BLOCKED**, không ép khớp. Cần sửa mã/cấu hình: tạo SHA mới + chạy kiểm thử + chuyển QA độc lập **trước khi** đi tiếp | Đối chiếu PRICE/REST với `oanda.py` (gồm nano-giây, `complete`, `volume`); lịch phiên tài khoản với `fx_session.py` | Đối chiếu snapshot/WS với `economic_provider.py` (gồm frame không `LastUpdate`, `actual=0`, đơn vị) |
+| **B. Thu mẫu có kiểm soát** | Đây là **bước chuẩn bị riêng** (hoặc pha 1 có kiểm soát của một lượt staging nếu chủ dự án phê duyệt rõ như vậy) — không phải nghiệm thu. Thu đúng danh sách mẫu ở 1.1/1.2, không mở rộng phạm vi. **Sau thu mẫu phải dừng** theo cổng E. Mẫu lỗi/quota của TE là tùy chọn: chỉ ghi nhận nếu xảy ra tự nhiên trong phạm vi đã duyệt, không chủ động gây lỗi/quota ngoài phạm vi được cho phép | 3×PRICE + HEARTBEAT, REST M1 complete/incomplete, 1 lỗi sai token | Snapshot trước/sau một kỳ importance 3 đã chọn + frame WS của kỳ đó (bắt buộc); lỗi/quota/`actual=0` chỉ nếu xảy ra tự nhiên (tùy chọn) |
+| **C. Đối chiếu hợp đồng** | Người chuẩn bị cấu hình đối chiếu payload với adapter + tài liệu nhà cung cấp; QA/tester độc lập xem lại kết quả đối chiếu. Thiếu trường/khác định dạng/thiếu bằng chứng **bắt buộc**: ghi sai khác, giữ **BLOCKED**, không ép khớp. Mẫu tùy chọn chưa gặp: ghi "chưa quan sát", không chặn cổng C/D nhưng ghi nhận là giới hạn chưa có bằng chứng. Cần sửa mã/cấu hình: tạo SHA mới + chạy kiểm thử + chuyển QA độc lập **trước khi** đi tiếp | Đối chiếu PRICE/REST với `oanda.py` (gồm nano-giây, `complete`, `volume`); lịch phiên tài khoản với `fx_session.py` | Đối chiếu snapshot/WS với `economic_provider.py` (gồm frame có/không có `LastUpdate`, `actual=0`, đơn vị) |
 | **D. Trước nghiệm thu thật** | CI xanh trên **đúng SHA** sẽ chạy; image theo digest; `compose config` + preflight đạt với env của lượt; chủ dự án cho phép riêng lượt staging nghiệm thu. Quyền thu mẫu (pha B) **không** thay thế cổng này | Áp dụng khi cổng A–C của OANDA đạt | Áp dụng khi cổng A–C của TE đạt |
-| **E. Dừng / rollback** | Dừng khi: đạt mục tiêu pha, sai khác hợp đồng chưa xử lý, lỗi bảo mật/secret, hoặc chủ dự án yêu cầu. Cách dừng: tắt cờ nguồn về `false` (bỏ overlay `staging-live`, bỏ `IPRM_STAGING_*` của nguồn đó), dừng stack lượt chạy, khởi động lại kiểm tra về mô phỏng. Bằng chứng đã che được giữ; ghi trạng thái **BLOCKED** (thiếu quyền/dữ kiện) hoặc **FAIL** (đã chạy và sai yêu cầu) cho từng nguồn | EURUSD về simulated, dữ liệu OANDA đã thu giữ nguyên trong DB staging | Lịch về demo mặc định (`is_simulated`), sự kiện thật đã thu giữ nguyên trong DB staging |
+| **E. Dừng / rollback** | Dừng khi: đạt mục tiêu pha, sai khác hợp đồng chưa xử lý, lỗi bảo mật/secret, hoặc chủ dự án yêu cầu. **Dừng một nguồn không đồng nghĩa dừng toàn bộ stack** — cấu hình hợp lệ cho từng trường hợp ở đoạn dưới bảng. Bằng chứng đã che được giữ nguyên; ghi trạng thái **BLOCKED** (thiếu quyền/dữ kiện) hoặc **FAIL** (đã chạy và sai yêu cầu) cho từng nguồn | EURUSD về simulated, dữ liệu OANDA đã thu giữ nguyên trong DB staging | Lịch về demo mặc định (`is_simulated`), sự kiện thật đã thu giữ nguyên trong DB staging |
+
+**Dừng một nguồn, nguồn còn lại tiếp tục** (cả ba cấu hình đã kiểm bằng render + preflight với giá trị giả):
+
+- **Chỉ dừng EURUSD, giữ lịch USD:** đặt `IPRM_STAGING_EURUSD_LIVE=false` (anchor chung nên backend và feed cùng đổi), giữ `IPRM_STAGING_USD_CALENDAR_LIVE=true` + khóa TE. `IPRM_FEED_MODE` có thể là `simulated` (worker lịch vẫn chạy) hoặc giữ `live` vì còn cờ lịch bật — preflight chấp nhận cả hai. Không cần gỡ token OANDA khỏi env của lượt chạy.
+- **Chỉ dừng lịch USD, giữ EURUSD:** đặt `IPRM_STAGING_USD_CALENDAR_LIVE=false`, giữ `IPRM_STAGING_EURUSD_LIVE=true` + token/account + endpoint Practice. Bắt buộc `IPRM_FEED_MODE=live` (giữ overlay `staging-live`) vì OANDA chỉ chạy ở live.
+- **Cả hai nguồn về `false`:** đặt cả hai cờ `IPRM_STAGING_*` là `false` **và bỏ overlay `staging-live`** để `IPRM_FEED_MODE=simulated` như base staging. Lưu ý: giữ overlay (mode `live`) khi cả hai cờ `false` sẽ bị preflight từ chối — không dùng tổ hợp đó làm cấu hình rollback.
+
+**Các bước xác minh sau khi đổi cấu hình dừng (áp dụng cho cả dừng một nguồn và dừng toàn bộ):**
+
+1. Render `docker compose config` của lượt chạy và chỉ đọc các field cờ/`IPRM_FEED_MODE` của backend+feed (không in env đã nội suy/secret): backend và feed phải khớp từng cờ; mode đúng như trường hợp đã chọn ở trên.
+2. Chạy `staging_preflight.py` với config đã render — phải đạt trước khi recreate.
+3. Tạo lại backend+feed (`docker compose up -d backend feed` với đúng file/project của lượt) — biến môi trường chỉ có hiệu lực khi container được tạo lại, không dùng `restart`.
+4. Kiểm trạng thái nguồn trên UI/API và `feed_status.detail`: nguồn đã dừng không còn ở trạng thái live/OANDA, nguồn còn tiếp tục vẫn live; với EURUSD đã dừng, quote về simulated; với lịch đã dừng, API trả dữ liệu mô phỏng mặc định.
+5. Giữ nguyên bằng chứng đã che secret trong thư mục hồ sơ của lượt và DB staging; không `down -v` hay xóa volume khi chưa có phê duyệt riêng.
 
 Chưa thực hiện ở lượt chuẩn bị này: cả hai nguồn đang dừng ở **trước cổng A** (chưa có
 quyền truy cập/gói được xác nhận) nên trạng thái là **BLOCKED**, không phải FAIL.
@@ -179,14 +193,29 @@ Tiền điều kiện: cổng A–C của Trading Economics (mục 1.4) đã đ�
 
 Mục này áp dụng **sau** khi pha thu mẫu (B) và đối chiếu hợp đồng (C) của nguồn tương ứng
 đã đạt; payload thật do đó không còn là điều kiện để *bắt đầu* lượt chạy (xem mục 1.4).
+Checklist tách ba phần: điều kiện chung áp dụng cho mọi lượt, điều kiện riêng EURUSD và
+điều kiện riêng lịch USD. Hai luồng được xét và tiến hành độc lập: một luồng đủ điều kiện
+riêng của nó có thể nghiệm thu khi luồng kia vẫn BLOCKED.
 
-- [ ] Cổng A–C của nguồn tương ứng đạt và được ghi hồ sơ (quyền/gói/quyền dữ liệu đã xác nhận; payload đã đối chiếu; sai khác — nếu có — đã xử lý bằng SHA mới + kiểm thử + QA độc lập).
-- [ ] Lịch phiên/DST/ngày nghỉ của tài khoản Practice được chọn đã đối chiếu và ghi nguồn (mục 1.1); nếu lệch mặc định trong mã thì sửa `fx_session.py` + test trước.
+### 5A. Điều kiện chung (mọi lượt nghiệm thu)
+
+- [ ] Cổng A–C của nguồn tương ứng đạt và được ghi hồ sơ (quyền/gói/quyền dữ liệu đã xác nhận; payload bắt buộc đã đối chiếu; mẫu tùy chọn chưa gặp được ghi "chưa quan sát"; sai khác — nếu có — đã xử lý bằng SHA mới + kiểm thử + QA độc lập).
 - [ ] CI xanh trên **đúng SHA** ứng viên của lượt chạy và image backend/frontend/edge/PostgreSQL được build theo digest cho project staging riêng (không dùng image `local` của bản demo).
 - [ ] `docker compose config` + `staging_preflight.py` đạt với env của lượt chạy (không in env đã nội suy vào hồ sơ).
 - [ ] Chủ dự án cho phép riêng lượt staging nghiệm thu này (quyền thu mẫu ở pha B không thay thế).
-- [ ] Kế hoạch dừng/rollback sẵn sàng theo cổng E: bỏ overlay live + tắt hai cờ `IPRM_STAGING_*` của nguồn là về mô phỏng; bằng chứng đã che được giữ.
-- [ ] Người thực hiện hai kịch bản mục 3–4 là tester độc lập với người chuẩn bị cấu hình; hồ sơ bằng chứng không chứa secret.
+- [ ] Kế hoạch dừng/rollback sẵn sàng theo cổng E, kể cả trường hợp dừng một nguồn khi nguồn còn lại tiếp tục; bằng chứng đã che được giữ.
+- [ ] Người thực hiện kịch bản là tester độc lập với người chuẩn bị cấu hình; hồ sơ bằng chứng không chứa secret.
+
+### 5B. Điều kiện riêng EURUSD (chỉ chặn luồng EURUSD)
+
+- [ ] Tài khoản Practice OANDA đã chọn + token thuộc tài khoản đó; endpoint REST/stream là Practice (preflight kiểm).
+- [ ] Lịch phiên/DST/ngày nghỉ của tài khoản Practice được chọn đã đối chiếu và ghi nguồn (mục 1.1); nếu lệch mặc định trong mã thì sửa `fx_session.py` + test trước. Mục này **không** chặn luồng lịch USD.
+- [ ] Payload mẫu bắt buộc của OANDA (mục 1.1) đã thu ở pha B và đối chiếu ở cổng C.
+
+### 5C. Điều kiện riêng lịch USD (chỉ chặn luồng lịch)
+
+- [ ] Khóa Trading Economics thuộc gói có snapshot + streaming đã xác nhận quota trong phạm vi lượt chạy.
+- [ ] Đã chọn trước một kỳ công bố US importance 3 cho kịch bản mục 4; payload bắt buộc (snapshot trước/sau kỳ + frame WS của kỳ) đã thu ở pha B và đối chiếu ở cổng C. Mẫu lỗi/quota/`actual=0` chỉ ghi nhận nếu xảy ra tự nhiên — chưa gặp không chặn lượt này, chỉ ghi "chưa quan sát".
 
 ## 6. Kiểm chứng trong lượt chuẩn bị này (mock/config, không gọi API thật)
 
