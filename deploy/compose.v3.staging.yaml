@@ -10,6 +10,14 @@ x-staging-mail: &staging-mail
 x-staging-ai: &staging-ai
   IPRM_AI_PROVIDER: stub
   ANTHROPIC_API_KEY: ""
+# Cờ FX/lịch USD cho lượt staging riêng sau này: cùng anchor cho backend và feed để hai tiến
+# trình không lệch nhãn nguồn. Mặc định false; giá trị thật chỉ truyền qua biến IPRM_STAGING_*
+# của lượt chạy đó, không có secret literal trong tệp. Lượt staging hiện tại giữ
+# IPRM_FEED_MODE=simulated ở khối feed bên dưới: muốn bật OANDA phải có overlay riêng đặt
+# IPRM_FEED_MODE=live đồng thời (preflight chặn EURUSD_LIVE=true khi feed simulated).
+x-staging-fxusd: &staging-fxusd
+  IPRM_EURUSD_LIVE: ${IPRM_STAGING_EURUSD_LIVE:-false}
+  IPRM_USD_CALENDAR_LIVE: ${IPRM_STAGING_USD_CALENDAR_LIVE:-false}
 
 services:
   postgres:
@@ -34,7 +42,7 @@ services:
     build: !reset null
     pull_policy: never
     environment:
-      <<: [*staging-mail, *staging-ai]
+      <<: [*staging-mail, *staging-ai, *staging-fxusd]
       IPRM_PUBLIC_BASE_URL: "${IPRM_STAGING_PUBLIC_BASE_URL:?Cần origin HTTPS staging}"
       ALLOWED_ORIGINS: "${IPRM_STAGING_PUBLIC_BASE_URL:?Cần origin HTTPS staging}"
       FORWARDED_ALLOW_IPS: "${IPRM_STAGING_API_SUBNET:?Cần subnet API staging}"
@@ -54,10 +62,19 @@ services:
     build: !reset null
     pull_policy: never
     environment:
-      <<: *staging-mail
+      <<: [*staging-mail, *staging-fxusd]
       IPRM_FEED_MODE: simulated
       # Feed mô phỏng không cần khóa giá thật; ghi tường minh để không kế thừa về sau.
       TWELVE_DATA_API_KEY: ""
+      # Thông tin nhà cung cấp cho lượt staging riêng (chỉ feed nối thật mới cần secret):
+      # trống mặc định và cùng nguồn biến IPRM_STAGING_* với anchor cờ ở trên.
+      IPRM_OANDA_API_TOKEN: ${IPRM_STAGING_OANDA_API_TOKEN:-}
+      IPRM_OANDA_ACCOUNT_ID: ${IPRM_STAGING_OANDA_ACCOUNT_ID:-}
+      IPRM_OANDA_REST_URL: ${IPRM_STAGING_OANDA_REST_URL:-https://api-fxpractice.oanda.com}
+      IPRM_OANDA_STREAM_URL: ${IPRM_STAGING_OANDA_STREAM_URL:-https://stream-fxpractice.oanda.com}
+      IPRM_TRADING_ECONOMICS_API_KEY: ${IPRM_STAGING_TRADING_ECONOMICS_API_KEY:-}
+      IPRM_TRADING_ECONOMICS_BASE_URL: ${IPRM_STAGING_TRADING_ECONOMICS_BASE_URL:-https://api.tradingeconomics.com}
+      IPRM_TRADING_ECONOMICS_WS_URL: ${IPRM_STAGING_TRADING_ECONOMICS_WS_URL:-wss://stream.tradingeconomics.com/}
   frontend:
     image: "${IPRM_STAGING_FRONTEND_IMAGE:?Cần image frontend theo digest}"
     build: !reset null

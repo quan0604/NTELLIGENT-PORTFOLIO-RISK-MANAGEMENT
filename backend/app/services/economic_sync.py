@@ -8,11 +8,13 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 import logging
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
+from dataclasses import dataclass
 from contextlib import AbstractAsyncContextManager
 from datetime import UTC, datetime
 from typing import Any
@@ -75,13 +77,26 @@ def build_snapshot_url(settings: Settings) -> str | None:
 
 
 def build_ws_url(settings: Settings) -> str | None:
-    """Dựng URL WebSocket Trading Economics. Trả None nếu thiếu API key. Không ghi log URL này."""
+    """Dựng URL WebSocket Trading Economics. Trả None nếu thiếu API key. Không ghi log URL này.
+
+    Hợp đồng nhà cung cấp: `wss://stream.tradingeconomics.com/?client=<key>`; khối client/secret
+    (`client=key:secret`) được giữ nguyên dấu `:` (quote với safe=":") thay vì mã hóa thành %3A.
+    """
     key = settings.trading_economics_api_key.get_secret_value().strip()
     if not key:
         return None
     base = settings.trading_economics_ws_url.rstrip("/")
-    query = urllib.parse.urlencode({"client": key})
-    return f"{base}/?{query}"
+    return f"{base}/?client={urllib.parse.quote(key, safe=':')}"
+
+
+def build_ws_subscribe_message() -> str:
+    """Thông điệp đăng ký kênh lịch theo hợp đồng streaming Trading Economics.
+
+    Nhà cung cấp yêu cầu `{"topic": "subscribe", "to": "calendar"}` (không phải
+    `{"topic": "calendar"}`): sau khi nối, client gửi đúng một thông điệp này rồi server đẩy
+    các frame lịch `topic="calendar"` về cùng kết nối.
+    """
+    return json.dumps({"topic": "subscribe", "to": "calendar"})
 
 
 def sync_calendar_snapshot(
@@ -102,37 +117,95 @@ def sync_calendar_snapshot(
     if url is None:
         logger.warning("IPRM_USD_CALENDAR_LIVE=true nhưng thiếu IPRM_TRADING_ECONOMICS_API_KEY; bỏ qua đồng bộ.")
         return 0
-    fetcher = http_get or _default_http_get
     provider = adapter or TradingEconomicsAdapter(base_url=settings.trading_economics_base_url)
-    try:
-        raw = fetcher(url)
-        rows = json.loads(raw)
-    except Exception as exc:  # noqa: BLE001 - không log URL vì chứa API key
-        logger.warning("Đồng bộ snapshot lịch USD lỗi (%s).", exc.__class__.__name__)
-        return 0
-    if not isinstance(rows, list):
-        return 0
-    events = provider.parse_snapshot(rows)
+    events = _fetch_snapshot_events(settings, provider, http_get)
     if not events:
         return 0
     return upsert_provider_events(db, events, received_at=received_at or datetime.now(UTC))
 
 
-def apply_calendar_ws_message(
+def _fetch_snapshot_events(
+    settings: Settings,
+    provider: TradingEconomicsAdapter,
+    http_get: Callable[[str], str] | None,
+) -> list[NormalizedEconomicEvent] | None:
+    """Lấy+phân tích snapshot REST. None = không đối soát được (thiếu key/lỗi/không phải list)."""
+    url = build_snapshot_url(settings)
+    if url is None:
+        logger.warning("IPRM_USD_CALENDAR_LIVE=true nhưng thiếu IPRM_TRADING_ECONOMICS_API_KEY; bỏ qua đồng bộ.")
+        return None
+    fetcher = http_get or _default_http_get
+    try:
+        rows = json.loads(fetcher(url))
+    except Exception as exc:  # noqa: BLE001 - không log URL vì chứa API key
+        logger.warning("Đồng bộ snapshot lịch USD lỗi (%s).", exc.__class__.__name__)
+        return None
+    if not isinstance(rows, list):
+        return None
+    return provider.parse_snapshot(rows)
+
+
+def _sync_snapshot_detailed(
+    db: Session,
+    settings: Settings,
+    provider: TradingEconomicsAdapter,
+    http_get: Callable[[str], str] | None,
+    received_at: datetime,
+) -> tuple[int, set[str]]:
+    """Upsert snapshot và trả (số bản ghi, tập event_id snapshot vừa cấp có mốc/thẩm quyền đối soát)."""
+    events = _fetch_snapshot_events(settings, provider, http_get)
+    if not events:
+        return 0, set()
+    count = upsert_provider_events(db, events, received_at=received_at)
+    return count, {ev.provider_event_id for ev in events}
+
+
+@dataclass(frozen=True, slots=True)
+class CalendarWsApplyResult:
+    """Kết quả áp dụng một bản tin WS: đã ghi bao nhiêu, còn bao nhiêu chưa xác định được thứ tự."""
+
+    applied: int
+    uncertain: tuple[NormalizedEconomicEvent, ...] = ()
+    resolved_uncertain_ids: tuple[str, ...] = ()
+    reconciled: bool = False
+
+
+def _load_event_row(db: Session, provider_name: str, event_id: str) -> EconomicEvent | None:
+    return db.scalar(
+        select(EconomicEvent).where(
+            EconomicEvent.provider == provider_name,
+            EconomicEvent.provider_event_id == event_id,
+        )
+    )
+
+
+def apply_calendar_ws_message_detailed(
     db: Session,
     settings: Settings,
     raw: str | dict[str, Any] | list[dict[str, Any]],
     *,
     adapter: TradingEconomicsAdapter | None = None,
+    http_get: Callable[[str], str] | None = None,
     received_at: datetime | None = None,
     allow_missing_timestamp: bool = False,
-) -> int:
-    """Ghép bản tin WebSocket với snapshot hiện có trong DB rồi upsert.
+    reconcile_snapshot: bool = True,
+) -> CalendarWsApplyResult:
+    """Ghép bản tin WebSocket với snapshot hiện có trong DB rồi upsert, kèm đối soát khi thiếu mốc.
 
-    Mặc định từ chối chạy khi `settings.usd_calendar_live=False`.
+    Xử lý frame thiếu `LastUpdate` (hợp đồng WS của Trading Economics không có trường này):
+    - Không có bản ghi nào trong DB: lưu tạm (`awaiting_release`, API ẩn `actual`) để không mất
+      cập nhật, đồng thời đưa vào danh sách chờ xác nhận và đối soát snapshot ngay.
+    - Đã có bản ghi có mốc thời gian hoặc đã công bố `actual`: KHÔNG ghi đè. Đưa vào danh sách
+      chờ, đối soát snapshot; snapshot có mốc là thẩm quyền cuối (khớp -> xác nhận, khác -> thay
+      thế và ứng viên thiếu mốc bị coi là bị thay thế). Snapshot rỗng/lỗi -> giữ nguyên ở trạng
+      thái chờ, ghi log cảnh báo; worker thử lại ở mỗi vòng polling snapshot.
+    - Giả định: chỉ snapshot REST (có `LastUpdate`) mới xác định được thứ tự; thứ tự đến của frame
+      WS một mình không đủ tin cậy (frame có thể bị phát lại sau reconnect). Giới hạn: ứng viên
+      xung đột chỉ nằm trong bộ nhớ tiến trình chờ xác nhận (bản lưu tạm của sự kiện mới được giữ
+      bền trong DB); khởi động lại tiến trình sẽ đối soát lại bằng snapshot ở vòng polling đầu.
     """
     if not settings.usd_calendar_live:
-        return 0
+        return CalendarWsApplyResult(applied=0)
     provider = adapter or TradingEconomicsAdapter(base_url=settings.trading_economics_base_url)
     existing_rows = db.scalars(
         select(EconomicEvent).where(
@@ -148,8 +221,74 @@ def apply_calendar_ws_message(
         allow_missing_timestamp=allow_missing_timestamp,
     )
     if not events:
-        return 0
-    return upsert_provider_events(db, events, received_at=received_at or datetime.now(UTC))
+        return CalendarWsApplyResult(applied=0)
+    received = received_at or datetime.now(UTC)
+    certain = [ev for ev in events if not ev.ordering_uncertain]
+    uncertain_all = [ev for ev in events if ev.ordering_uncertain]
+    provisional: list[NormalizedEconomicEvent] = []
+    pending: list[NormalizedEconomicEvent] = []
+    for ev in uncertain_all:
+        row = _load_event_row(db, provider.provider, ev.provider_event_id)
+        if row is None or (row.source_updated_at is None and row.actual is None and row.status != "released"):
+            provisional.append(ev)
+        else:
+            pending.append(ev)
+    applicable = certain + provisional
+    applied = upsert_provider_events(db, applicable, received_at=received) if applicable else 0
+    remaining = list(pending) + list(provisional)
+    resolved_ids: list[str] = []
+    reconciled = False
+    if remaining and reconcile_snapshot:
+        _synced, snapshot_ids = _sync_snapshot_detailed(db, settings, provider, http_get, received)
+        reconciled = bool(snapshot_ids)
+        still_pending: list[NormalizedEconomicEvent] = []
+        for ev in remaining:
+            if ev.provider_event_id in snapshot_ids:
+                resolved_ids.append(ev.provider_event_id)
+            else:
+                still_pending.append(ev)
+        remaining = still_pending
+    if remaining:
+        logger.warning(
+            "Lịch USD: %d bản tin WS thiếu LastUpdate chưa xác định được thứ tự (event_id=%s); "
+            "giữ trạng thái chờ đối soát snapshot, không ghi đè dữ liệu đã công bố.",
+            len(remaining),
+            ",".join(ev.provider_event_id for ev in remaining),
+        )
+    return CalendarWsApplyResult(
+        applied=applied,
+        uncertain=tuple(remaining),
+        resolved_uncertain_ids=tuple(resolved_ids),
+        reconciled=reconciled,
+    )
+
+
+def apply_calendar_ws_message(
+    db: Session,
+    settings: Settings,
+    raw: str | dict[str, Any] | list[dict[str, Any]],
+    *,
+    adapter: TradingEconomicsAdapter | None = None,
+    http_get: Callable[[str], str] | None = None,
+    received_at: datetime | None = None,
+    allow_missing_timestamp: bool = False,
+    reconcile_snapshot: bool = True,
+) -> int:
+    """Ghép bản tin WebSocket với snapshot hiện có trong DB rồi upsert (trả số bản ghi đã áp dụng).
+
+    Mặc định từ chối chạy khi `settings.usd_calendar_live=False`.
+    """
+    result = apply_calendar_ws_message_detailed(
+        db,
+        settings,
+        raw,
+        adapter=adapter,
+        http_get=http_get,
+        received_at=received_at,
+        allow_missing_timestamp=allow_missing_timestamp,
+        reconcile_snapshot=reconcile_snapshot,
+    )
+    return result.applied
 
 
 class CalendarSyncWorker:
@@ -157,6 +296,11 @@ class CalendarSyncWorker:
 
     An toàn mặc định: khi `settings.usd_calendar_live` là `False`, mọi vòng lặp đều thoát ngay
     mà không gọi mạng hay ghi cơ sở dữ liệu.
+
+    Trạng thái chờ xác nhận: các ứng viên WS thiếu `LastUpdate` chưa đối soát được nằm trong
+    `pending_uncertain` (theo event_id) cho tới khi snapshot REST có mốc xác nhận/thay thế.
+    Mọi vòng lặp đều tôn trọng `stop`: chờ nhận frame, chờ reconnect và chờ polling đều bị cắt
+    ngay khi `stop` được đặt, kết nối WS được đóng bởi `async with`, và không để lại tác vụ nền.
     """
 
     def __init__(
@@ -179,36 +323,90 @@ class CalendarSyncWorker:
         self._ws_connect = ws_connect or _default_ws_connect
         self._sleep = sleep or asyncio.sleep
         self._poll_seconds = poll_seconds
+        self._pending_uncertain: dict[str, NormalizedEconomicEvent] = {}
+
+    @property
+    def pending_uncertain(self) -> dict[str, NormalizedEconomicEvent]:
+        """Ứng viên WS thiếu mốc thứ tự đang chờ snapshot đối soát, theo event_id."""
+        return dict(self._pending_uncertain)
+
+    def _resolve_pending(self, snapshot_ids: set[str]) -> None:
+        """Snapshot có mốc là thẩm quyền cuối: chỉ ứng viên có trong snapshot vừa lấy mới được xóa chờ.
+
+        Hàng cũ đã có `source_updated_at` từ trước không đủ chứng cứ xác nhận (snapshot rỗng
+        không được xóa chờ).
+        """
+        if not self._pending_uncertain:
+            return
+        resolved = [event_id for event_id in list(self._pending_uncertain) if event_id in snapshot_ids]
+        for event_id in resolved:
+            del self._pending_uncertain[event_id]
+            logger.info("Lịch USD: sự kiện %s đã được snapshot xác nhận/thay thế; xóa khỏi danh sách chờ.", event_id)
+        if self._pending_uncertain:
+            logger.warning(
+                "Lịch USD: %d ứng viên WS thiếu LastUpdate vẫn chưa đối soát được (event_id=%s).",
+                len(self._pending_uncertain),
+                ",".join(sorted(self._pending_uncertain)),
+            )
 
     def sync_once(self) -> int:
         if not self._settings.usd_calendar_live:
             return 0
         with self._factory() as db:
-            count = sync_calendar_snapshot(
-                db,
-                self._settings,
-                adapter=self._adapter,
-                http_get=self._http_get,
-                received_at=self._clock(),
+            count, snapshot_ids = _sync_snapshot_detailed(
+                db, self._settings, self._adapter, self._http_get, self._clock()
             )
             if count:
                 db.commit()
+            self._resolve_pending(snapshot_ids)
             return count
 
     def apply_ws_once(self, raw: str | dict[str, Any] | list[dict[str, Any]]) -> int:
         if not self._settings.usd_calendar_live:
             return 0
         with self._factory() as db:
-            count = apply_calendar_ws_message(
+            result = apply_calendar_ws_message_detailed(
                 db,
                 self._settings,
                 raw,
                 adapter=self._adapter,
+                http_get=self._http_get,
                 received_at=self._clock(),
             )
-            if count:
+            for event_id in result.resolved_uncertain_ids:
+                self._pending_uncertain.pop(event_id, None)
+            for ev in result.uncertain:
+                self._pending_uncertain[ev.provider_event_id] = ev
+            if result.applied:
                 db.commit()
-            return count
+            return result.applied
+
+    async def _wait_or_stop(self, stop: asyncio.Event, seconds: float) -> None:
+        """Chờ tối đa `seconds` nhưng thoát ngay khi `stop` được đặt; không để tác vụ chờ còn chạy."""
+        if stop.is_set():
+            return
+        if seconds <= 0:
+            await self._await_sleep(seconds)
+            return
+        sleep_awaitable = self._sleep(seconds)
+        sleep_task: asyncio.Task[Any] | None = (
+            asyncio.ensure_future(sleep_awaitable) if inspect.isawaitable(sleep_awaitable) else None
+        )
+        if sleep_task is None:
+            return
+        stop_task = asyncio.ensure_future(stop.wait())
+        try:
+            await asyncio.wait({sleep_task, stop_task}, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            for task in (sleep_task, stop_task):
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(sleep_task, stop_task, return_exceptions=True)
+
+    async def _await_sleep(self, seconds: float) -> None:
+        result = self._sleep(seconds)
+        if inspect.isawaitable(result):
+            await result
 
     async def run_snapshot_loop(self, stop: asyncio.Event) -> None:
         if not self._settings.usd_calendar_live:
@@ -217,7 +415,7 @@ class CalendarSyncWorker:
             await asyncio.to_thread(self.sync_once)
             if stop.is_set():
                 break
-            await self._sleep(self._poll_seconds)
+            await self._wait_or_stop(stop, self._poll_seconds)
 
     async def run_ws_loop(self, stop: asyncio.Event) -> None:
         if not self._settings.usd_calendar_live:
@@ -232,19 +430,40 @@ class CalendarSyncWorker:
                 async with self._ws_connect(url) as ws:
                     send = getattr(ws, "send", None)
                     if callable(send):
-                        await send(json.dumps({"topic": "calendar"}))
-                    async for raw in ws:
-                        if stop.is_set():
+                        await send(build_ws_subscribe_message())
+                    iterator = ws.__aiter__()
+                    while not stop.is_set():
+                        next_task = asyncio.ensure_future(iterator.__anext__())
+                        stop_task = asyncio.ensure_future(stop.wait())
+                        try:
+                            done, _pending = await asyncio.wait(
+                                {next_task, stop_task}, return_when=asyncio.FIRST_COMPLETED
+                            )
+                        except BaseException:
+                            next_task.cancel()
+                            stop_task.cancel()
+                            await asyncio.gather(next_task, stop_task, return_exceptions=True)
+                            raise
+                        if stop_task in done:
+                            next_task.cancel()
+                            await asyncio.gather(next_task, return_exceptions=True)
+                            break
+                        stop_task.cancel()
+                        await asyncio.gather(stop_task, return_exceptions=True)
+                        try:
+                            raw = next_task.result()
+                        except StopAsyncIteration:
                             break
                         if self.apply_ws_once(raw):
                             backoff_idx = 0
+                    # Thoát `async with` đóng kết nối kể cả khi dừng giữa lúc WS im lặng.
             except Exception as exc:  # noqa: BLE001 - không log URL vì chứa API key
                 logger.warning("Luồng WebSocket lịch USD lỗi (%s); sẽ nối lại.", exc.__class__.__name__)
             if stop.is_set():
                 break
             delay = _WS_BACKOFF_STEPS[min(backoff_idx, len(_WS_BACKOFF_STEPS) - 1)]
             backoff_idx += 1
-            await self._sleep(delay)
+            await self._wait_or_stop(stop, delay)
 
     async def run(self, stop: asyncio.Event) -> None:
         if not self._settings.usd_calendar_live:

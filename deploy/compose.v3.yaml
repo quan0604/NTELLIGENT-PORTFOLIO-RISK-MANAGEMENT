@@ -15,6 +15,11 @@ services:
       IPRM_GOOGLE_CLIENT_SECRET: ${IPRM_GOOGLE_CLIENT_SECRET:-}
       IPRM_PUBLIC_BASE_URL: ${IPRM_PUBLIC_BASE_URL:-https://localhost:9443}
       IPRM_FEED_STALE_SECONDS: ${IPRM_FEED_STALE_SECONDS:-15}
+      # Cờ nguồn thật phải khớp feed bên dưới: backend chỉ đọc cờ để gắn nhãn nguồn/cho phép
+      # hiển thị số đã công bố, không tự nối OANDA/Trading Economics. Mặc định false; secret
+      # nhà cung cấp chỉ khai ở feed (tiến trình nối thật), không khai ở backend.
+      IPRM_EURUSD_LIVE: ${IPRM_EURUSD_LIVE:-false}
+      IPRM_USD_CALENDAR_LIVE: ${IPRM_USD_CALENDAR_LIVE:-false}
   maintenance:
     image: iprm-v3-backend:local
   worker:
@@ -48,6 +53,21 @@ services:
       IPRM_SMTP_USER: ${IPRM_SMTP_USER:-}
       IPRM_SMTP_PASSWORD: ${IPRM_SMTP_PASSWORD:-}
       IPRM_SMTP_STARTTLS: ${IPRM_SMTP_STARTTLS:-false}
+      # FX OANDA + lịch USD Trading Economics (mặc định tắt, giá trị đọc từ deploy/.env, không
+      # có secret literal trong tệp này). Backend phải nhận cùng hai cờ ở khối trên.
+      # Phối hợp chế độ: OANDA chỉ chạy khi IPRM_FEED_MODE=live và IPRM_EURUSD_LIVE=true;
+      # worker lịch USD chạy trong cả live lẫn simulated khi IPRM_USD_CALENDAR_LIVE=true.
+      # IPRM_FEED_MODE=simulated + IPRM_EURUSD_LIVE=true là cấu hình lệch: OANDA không chạy
+      # nhưng backend sẽ gắn nhãn live — staging preflight từ chối tổ hợp này.
+      IPRM_EURUSD_LIVE: ${IPRM_EURUSD_LIVE:-false}
+      IPRM_OANDA_API_TOKEN: ${IPRM_OANDA_API_TOKEN:-}
+      IPRM_OANDA_ACCOUNT_ID: ${IPRM_OANDA_ACCOUNT_ID:-}
+      IPRM_OANDA_REST_URL: ${IPRM_OANDA_REST_URL:-https://api-fxpractice.oanda.com}
+      IPRM_OANDA_STREAM_URL: ${IPRM_OANDA_STREAM_URL:-https://stream-fxpractice.oanda.com}
+      IPRM_USD_CALENDAR_LIVE: ${IPRM_USD_CALENDAR_LIVE:-false}
+      IPRM_TRADING_ECONOMICS_API_KEY: ${IPRM_TRADING_ECONOMICS_API_KEY:-}
+      IPRM_TRADING_ECONOMICS_BASE_URL: ${IPRM_TRADING_ECONOMICS_BASE_URL:-https://api.tradingeconomics.com}
+      IPRM_TRADING_ECONOMICS_WS_URL: ${IPRM_TRADING_ECONOMICS_WS_URL:-wss://stream.tradingeconomics.com/}
     # Thay HEALTHCHECK kế thừa từ image (db-check của backend, không phản ánh feed). Feed không có cổng HTTP, và
     # không ghi heartbeat định kỳ vào DB (feed_status chỉ ghi khi trạng thái đổi), nên kiểm tiến trình: PID 1 là
     # `python -m app.feed` (entrypoint dùng exec). Đây chỉ bắt được tiến trình đã thoát/không chạy, không bắt được

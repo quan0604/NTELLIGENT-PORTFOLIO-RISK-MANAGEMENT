@@ -161,13 +161,35 @@ def test_ws_parser_merges_by_id_and_rejects_missing_timestamp_over_snapshot() ->
     # Keepalive bị bỏ qua
     assert adapter.parse_ws_message(json.dumps({"topic": "keepalive"}), existing_by_id=by_id) == []
 
-    # WS chữ thường thiếu LastUpdate -> mặc định không được ghi đè snapshot có LastUpdate
+    # WS chữ thường thiếu LastUpdate -> ứng viên không chắc thứ tự (không âm thầm bỏ qua,
+    # cũng không được ghi đè snapshot): tầng đồng bộ cách ly + đối soát snapshot có mốc.
     no_ts_ws = json.dumps({
         "calendarId": "3001",
         "country": "United States",
         "actual": "0.3%",
     })
-    assert adapter.parse_ws_message(no_ts_ws, existing_by_id=by_id) == []
+    [uncertain] = adapter.parse_ws_message(no_ts_ws, existing_by_id=by_id)
+    assert uncertain.ordering_uncertain is True
+    assert uncertain.actual == Decimal("0.3")
+    assert uncertain.title == "CPI MoM"
+    assert uncertain.source_updated_at == datetime(2026, 11, 16, 9, 0, tzinfo=UTC)
+
+    # Frame thiếu mốc nhưng trùng hoàn toàn snapshot là bản trùng -> bỏ qua an toàn ([]).
+    duplicate_ws = json.dumps({
+        "calendarId": "3001",
+        "country": "United States",
+        "actual": "",
+    })
+    assert adapter.parse_ws_message(duplicate_ws, existing_by_id=by_id) == []
+
+    # Bản tin cũ hơn snapshot (lastUpdate nhỏ hơn) -> bị loại theo thứ tự thời gian nguồn.
+    old_ws = json.dumps({
+        "calendarId": "3001",
+        "country": "United States",
+        "actual": "9.9%",
+        "lastUpdate": "2026-11-16T08:00:00",
+    })
+    assert adapter.parse_ws_message(old_ws, existing_by_id=by_id) == []
 
     # WS chữ thường có LastUpdate mới hơn -> ghép đúng vào snapshot theo ID
     good_ws = json.dumps({
@@ -493,7 +515,9 @@ def test_oanda_rollover_finalizes_prev_minute_and_rest_replaces_canonical(db_ses
                 InstrumentCandle.open_time == START,
             )
         )
-        assert bar is not None and bar.is_final is True
+        # Nến phút đã qua do tick tổng hợp là nến tạm: chưa được đối soát REST
+        # nên `is_final` phải False, không được thể hiện như nến M1 hoàn tất.
+        assert bar is not None and bar.is_final is False
         assert bar.close == Decimal("1.11")
 
     # REST M1 hoàn tất (nguồn chuẩn) vẫn cập nhật được bar đã chốt tạm
@@ -626,10 +650,386 @@ def test_calendar_sync_worker_runs_snapshot_and_ws_and_respects_flag_off(db_sess
     )
     assert worker.sync_once() == 1
     asyncio.run(worker.run_ws_loop(stop))
-    assert sent == [json.dumps({"topic": "calendar"})]
+    # Nội dung worker gửi được kiểm trực tiếp theo literal hợp đồng nhà cung cấp
+    # (docs.tradingeconomics.com/economic_calendar/streaming/), không suy từ helper nội bộ.
+    assert sent == ['{"topic": "subscribe", "to": "calendar"}']
+    assert json.loads(sent[0]) == {"topic": "subscribe", "to": "calendar"}
 
     with factory() as check:
         row = check.scalar(select(EconomicEvent).where(EconomicEvent.provider_event_id == "worker-1"))
         assert row is not None
         assert row.actual == Decimal("0.4")
         assert row.status == "released"
+
+
+def test_ws_url_keeps_client_secret_colon_and_parser_rejects_out_of_order() -> None:
+    from app.services.economic_sync import build_ws_url
+
+    settings = Settings(_env_file=None, trading_economics_api_key=SecretStr("key:secret"))
+    url = build_ws_url(settings)
+    assert url is not None
+    # Hợp đồng TE: ?client=key:secret — dấu hai chấm giữ nguyên, không mã hóa %3A.
+    assert "?client=key:secret" in url
+
+    adapter = TradingEconomicsAdapter()
+    snapshot_events = adapter.parse_snapshot([{
+        "CalendarId": "4001",
+        "Date": "2026-11-16T09:10:00",
+        "Country": "United States",
+        "Category": "Inflation Rate",
+        "Event": "CPI MoM",
+        "Importance": 3,
+        "Actual": "",
+        "LastUpdate": "2026-11-16T09:00:00",
+    }])
+    by_id = {ev.provider_event_id: ev for ev in snapshot_events}
+    [newer] = adapter.parse_ws_message(
+        json.dumps({"calendarId": "4001", "country": "United States", "actual": "0.5%",
+                    "lastUpdate": "2026-11-16T09:10:00"}),
+        existing_by_id=by_id,
+    )
+    assert newer.actual == Decimal("0.5") and newer.ordering_uncertain is False
+    # Đến sai thứ tự: bản cũ hơn (09:05) về sau bản mới (09:10) phải bị loại.
+    assert adapter.parse_ws_message(
+        json.dumps({"calendarId": "4001", "country": "United States", "actual": "0.1%",
+                    "lastUpdate": "2026-11-16T09:05:00"}),
+        existing_by_id={newer.provider_event_id: newer},
+    ) == []
+
+
+def _snapshot_row(
+    event_id: str, actual: str, last_update: str, date: str = "2026-11-16T09:05:00"
+) -> dict[str, Any]:
+    return {
+        "CalendarId": event_id,
+        "Date": date,
+        "Country": "United States",
+        "Category": "CPI",
+        "Event": "CPI Uncertain Test",
+        "Importance": 3,
+        "Previous": "0.2%",
+        "Forecast": "0.1%",
+        "Actual": actual,
+        "SourceURL": "https://www.bls.gov/cpi/",
+        "LastUpdate": last_update,
+    }
+
+
+def test_ws_missing_timestamp_does_not_overwrite_published_and_snapshot_resolves(
+    db_session: Session,
+) -> None:
+    from app.services.economic_sync import CalendarSyncWorker
+
+    factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+    on = Settings(_env_file=None, usd_calendar_live=True, trading_economics_api_key=SecretStr("mock-key"))
+    mode = {"name": "seed"}
+
+    def fake_get(_url: str) -> str:
+        if mode["name"] == "seed":
+            return json.dumps([_snapshot_row("sec-u1", "0.3%", "2026-11-16T09:00:00")])
+        if mode["name"] == "empty":
+            return "[]"
+        return json.dumps([_snapshot_row("sec-u1", "0.4%", "2026-11-16T09:06:00")])
+
+    worker = CalendarSyncWorker(
+        on, factory, lambda: START + timedelta(minutes=10), http_get=fake_get,
+        sleep=lambda _s: asyncio.sleep(0),
+    )
+    assert worker.sync_once() == 1
+    with factory() as check:
+        row = check.scalar(select(EconomicEvent).where(EconomicEvent.provider_event_id == "sec-u1"))
+        assert row is not None and row.actual == Decimal("0.3") and row.status == "released"
+
+    # Frame thiếu LastUpdate với actual khác: không ghi đè số đã công bố, giữ ở danh sách chờ.
+    mode["name"] = "empty"
+    applied = worker.apply_ws_once(
+        json.dumps({"calendarId": "sec-u1", "country": "United States", "actual": "0.9%"})
+    )
+    assert applied == 0
+    assert set(worker.pending_uncertain) == {"sec-u1"}
+    with factory() as check:
+        row = check.scalar(select(EconomicEvent).where(EconomicEvent.provider_event_id == "sec-u1"))
+        db_session.expunge_all()
+        assert row is not None and row.actual == Decimal("0.3") and row.status == "released"
+
+    # Snapshot đối soát (có mốc mới hơn) là thẩm quyền cuối: xóa chờ, cập nhật 0.4.
+    mode["name"] = "confirm"
+    assert worker.sync_once() == 1
+    assert worker.pending_uncertain == {}
+    with factory() as check:
+        row = check.scalar(select(EconomicEvent).where(EconomicEvent.provider_event_id == "sec-u1"))
+        assert row is not None and row.actual == Decimal("0.4") and row.status == "released"
+
+
+def test_ws_missing_timestamp_new_event_is_provisional_hidden_until_snapshot_confirms_zero(
+    db_session: Session,
+    new_client: Callable[..., TestClient],
+) -> None:
+    from app.services.economic_sync import CalendarSyncWorker
+
+    factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+    on = Settings(_env_file=None, usd_calendar_live=True, trading_economics_api_key=SecretStr("mock-key"))
+    confirmed = {"value": False}
+
+    def fake_get(_url: str) -> str:
+        if not confirmed["value"]:
+            return "[]"
+        return json.dumps([_snapshot_row("sec-new", "0%", "2026-11-16T09:06:00", date="2026-11-16T08:55:00")])
+
+    worker = CalendarSyncWorker(
+        on, factory, lambda: START + timedelta(minutes=10), http_get=fake_get,
+        sleep=lambda _s: asyncio.sleep(0),
+    )
+    frame = json.dumps({
+        "calendarId": "sec-new",
+        "country": "United States",
+        "importance": 3,
+        "event": "CPI Uncertain Test",
+        "date": "2026-11-16T08:55:00",
+        "actual": "0%",
+        "previous": "0.2%",
+        "forecast": "0.1%",
+    })
+    assert worker.apply_ws_once(frame) == 1
+    assert set(worker.pending_uncertain) == {"sec-new"}
+    with factory() as check:
+        row = check.scalar(select(EconomicEvent).where(EconomicEvent.provider_event_id == "sec-new"))
+        assert row is not None
+        assert row.status == "awaiting_release"
+        assert row.actual == Decimal("0")
+        assert row.source_updated_at is None
+
+    client = new_client(usd_calendar_live=True)
+    register_and_login(client, "reg-provisional@example.com", PASSWORD_A)
+    items = client.get(URL).json()["items"]
+    [item] = [entry for entry in items if entry["title"] == "CPI Uncertain Test"]
+    assert item["status"] == "awaiting_release"
+    assert item["released"] is False
+    assert item["actual"] is None
+
+    confirmed["value"] = True
+    assert worker.sync_once() == 1
+    assert worker.pending_uncertain == {}
+    with factory() as check:
+        row = check.scalar(select(EconomicEvent).where(EconomicEvent.provider_event_id == "sec-new"))
+        assert row is not None and row.status == "released" and row.actual == Decimal("0")
+    db_session.expunge_all()
+    items = client.get(URL).json()["items"]
+    [item] = [entry for entry in items if entry["title"] == "CPI Uncertain Test"]
+    assert item["released"] is True
+    assert item["actual"] == "0"
+
+
+def test_calendar_worker_stop_during_silent_ws_closes_connection(db_session: Session) -> None:
+    from app.services.economic_sync import CalendarSyncWorker
+
+    factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+    on = Settings(_env_file=None, usd_calendar_live=True, trading_economics_api_key=SecretStr("mock-key"))
+    closed: list[bool] = []
+
+    class _SilentWs:
+        async def send(self, _payload: str) -> None:
+            return None
+
+        def __aiter__(self):
+            return self
+
+        async def __anext__(self) -> str:
+            await asyncio.Event().wait()
+            raise AssertionError("không tới được __anext__ khi stop")
+
+    @asynccontextmanager
+    async def fake_ws(_url: str):
+        try:
+            yield _SilentWs()
+        finally:
+            closed.append(True)
+
+    worker = CalendarSyncWorker(on, factory, lambda: START, ws_connect=fake_ws)
+
+    async def scenario() -> None:
+        stop = asyncio.Event()
+        task = asyncio.create_task(worker.run_ws_loop(stop))
+        await asyncio.sleep(0.05)
+        stop.set()
+        await asyncio.wait_for(task, timeout=2)
+        assert task.done()
+        assert not [t for t in asyncio.all_tasks() if t is not asyncio.current_task() and not t.done()]
+
+    asyncio.run(scenario())
+    assert closed == [True]
+
+
+def test_calendar_worker_stop_during_backoff_and_polling(db_session: Session) -> None:
+    from app.services.economic_sync import CalendarSyncWorker
+
+    factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+    on = Settings(_env_file=None, usd_calendar_live=True, trading_economics_api_key=SecretStr("mock-key"))
+
+    def failing_connect(_url: str):
+        raise ConnectionError("mock down")
+
+    worker = CalendarSyncWorker(
+        on, factory, lambda: START, http_get=lambda _u: "[]", ws_connect=failing_connect,
+        poll_seconds=30.0,
+    )
+
+    async def scenario() -> None:
+        stop = asyncio.Event()
+        task = asyncio.create_task(worker.run_ws_loop(stop))
+        await asyncio.sleep(0.05)
+        stop.set()
+        await asyncio.wait_for(task, timeout=2)
+        assert task.done()
+
+        stop2 = asyncio.Event()
+        task2 = asyncio.create_task(worker.run_snapshot_loop(stop2))
+        await asyncio.sleep(0.05)
+        stop2.set()
+        await asyncio.wait_for(task2, timeout=2)
+        assert task2.done()
+        assert not [t for t in asyncio.all_tasks() if t is not asyncio.current_task() and not t.done()]
+
+    asyncio.run(scenario())
+
+
+def _oanda_frame(ts: str, price: str) -> str:
+    return json.dumps({
+        "type": "PRICE",
+        "instrument": "EUR_USD",
+        "time": ts,
+        "bids": [{"price": price}],
+        "asks": [{"price": price}],
+    })
+
+
+def _eurusd_candle(factory: sessionmaker[Session], open_time: datetime) -> InstrumentCandle:
+    with factory() as check:
+        inst = check.scalar(select(Instrument).where(Instrument.symbol == "EURUSD"))
+        assert inst is not None
+        bar = check.scalar(
+            select(InstrumentCandle).where(
+                InstrumentCandle.instrument_id == inst.id,
+                InstrumentCandle.source == "oanda",
+                InstrumentCandle.interval == "1m",
+                InstrumentCandle.open_time == open_time,
+            )
+        )
+        assert bar is not None
+        check.expunge(bar)
+        return bar
+
+
+def test_oanda_tick_candle_stays_provisional_through_rest_outage_then_rest_confirms(
+    db_session: Session,
+) -> None:
+    from app.market_data.intraday_synthetic import Candle
+    from app.services.instruments import candles as service_candles
+
+    factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+    settings = Settings(
+        _env_file=None, feed_mode="live", eurusd_live=True,
+        oanda_account_id="mock", oanda_api_token=SecretStr("mock"),
+    )
+    runner = FeedRunner(settings, factory, lambda: START)
+    runner.prepare()
+    assert runner.handle_oanda_message(_oanda_frame("2026-11-16T09:00:05Z", "1.10000"))
+    assert runner.handle_oanda_message(_oanda_frame("2026-11-16T09:01:05Z", "1.11000"))
+
+    # Tick qua ranh giới phút: nến 09:00 là tạm tổng hợp từ tick (chưa đối soát REST).
+    bar = _eurusd_candle(factory, START)
+    assert bar.is_final is False and bar.close == Decimal("1.10000")
+
+    # REST lỗi/kéo dài: áp kết quả lỗi không được nâng nến tạm thành đã xác nhận.
+    accepted = runner._accepted.get("oanda", 0)  # noqa: SLF001
+    assert runner.apply_oanda_history([], "REST OANDA lỗi: TimeoutError", accepted) == 0
+    bar = _eurusd_candle(factory, START)
+    assert bar.is_final is False
+
+    # REST phục hồi: nến M1 complete thay thế, thành nguồn chuẩn đã xác nhận.
+    rest_bar = Candle(
+        open_time=int(START.timestamp()), open=Decimal("1.10100"), high=Decimal("1.11900"),
+        low=Decimal("1.09900"), close=Decimal("1.11500"), volume=Decimal("42"),
+    )
+    assert runner.apply_oanda_history([rest_bar], None, accepted) == 1
+    bar = _eurusd_candle(factory, START)
+    assert bar.is_final is True and bar.close == Decimal("1.11500") and bar.volume == Decimal("42")
+
+    # API phân biệt rõ: 09:00 đã xác nhận REST, 09:01 còn tạm.
+    with factory() as check:
+        inst = check.scalar(select(Instrument).where(Instrument.symbol == "EURUSD"))
+        assert inst is not None
+        series = service_candles(check, inst, interval="1m", limit=10, eurusd_live=True)
+    by_time = {entry.open_time: entry for entry in series.bars}
+    assert by_time[int(START.timestamp())].is_final is True
+    assert by_time[int((START + timedelta(minutes=1)).timestamp())].is_final is False
+
+    # Tick đến muộn của phút 09:00 không được ghi đè nến REST đã xác nhận.
+    assert runner.handle_oanda_message(_oanda_frame("2026-11-16T09:00:50Z", "1.50000")) is False
+    bar = _eurusd_candle(factory, START)
+    assert bar.is_final is True and bar.close == Decimal("1.11500") and bar.volume == Decimal("42")
+
+
+def test_oanda_reconnect_rest_backfill_wins_over_tick_closed_candle(db_session: Session) -> None:
+    factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+    settings = Settings(
+        _env_file=None, feed_mode="live", eurusd_live=True,
+        oanda_account_id="mock", oanda_api_token=SecretStr("mock"),
+    )
+    stop = asyncio.Event()
+    connects = {"count": 0}
+    rest_calls = {"count": 0}
+
+    def fake_rest(_url: str, _headers: dict[str, str]) -> str:
+        rest_calls["count"] += 1
+        if rest_calls["count"] == 1:
+            raise RuntimeError("mock REST down")
+        return json.dumps({
+            "instrument": "EUR_USD",
+            "granularity": "M1",
+            "candles": [{
+                "complete": True, "volume": 7,
+                "time": "2026-11-16T09:00:00.000000000Z",
+                "mid": {"o": "1.08", "h": "1.09", "l": "1.07", "c": "1.085"},
+            }],
+        })
+
+    class _Stream:
+        def __init__(self, lines: list[str]) -> None:
+            self._lines = lines
+
+        def __aiter__(self):
+            return self._gen()
+
+        async def _gen(self):
+            for line in self._lines:
+                yield line
+            if connects["count"] >= 2:
+                stop.set()
+
+    @asynccontextmanager
+    async def fake_connect(_url: str, _headers: dict[str, str]):
+        connects["count"] += 1
+        if connects["count"] == 1:
+            yield _Stream([_oanda_frame("2026-11-16T09:00:05Z", "1.10000")])
+        else:
+            yield _Stream([_oanda_frame("2026-11-16T09:01:05Z", "1.12000")])
+
+    async def _sleep(seconds: float):
+        await asyncio.sleep(0 if seconds < 60 else seconds)
+
+    runner = FeedRunner(
+        settings, factory, lambda: START,
+        oanda_connect=fake_connect, oanda_rest_get=fake_rest,
+        oanda_finalize_seconds=3600.0, sleep=_sleep,
+    )
+    runner.prepare()
+    asyncio.run(runner.run_oanda(stop))
+    assert connects["count"] == 2
+    assert rest_calls["count"] == 2
+    bar = _eurusd_candle(factory, START)
+    # REST ở lần nối lại xác nhận 09:00 (close 1.085); tick chốt tạm 1.10000 không ghi đè.
+    assert bar.is_final is True and bar.close == Decimal("1.085")
+    current = _eurusd_candle(factory, START + timedelta(minutes=1))
+    assert current.is_final is False and current.close == Decimal("1.12000")
+

@@ -176,6 +176,29 @@ def check(config: object, expected_project: str) -> list[str]:
             errors.append(f"{name}: IPRM_AI_PROVIDER không phải stub")
     if _text(_env(services["feed"]), "IPRM_FEED_MODE") != "simulated":
         errors.append("feed: IPRM_FEED_MODE không phải simulated")
+    # Cờ FX/lịch USD: backend và feed phải khớp nhau (backend gắn nhãn theo cờ, feed nối thật
+    # theo cờ). Chỉ kiểm tra tính hiện diện/khớp — không in giá trị secret. Mặc định false.
+    feed_env = _env(services["feed"])
+
+    def _flag(env: dict, key: str) -> str:
+        return _text(env, key).strip().lower()
+
+    for flag in ("IPRM_EURUSD_LIVE", "IPRM_USD_CALENDAR_LIVE"):
+        backend_value = _flag(backend_env, flag)
+        feed_value = _flag(feed_env, flag)
+        if backend_value not in ("", "true", "false") or feed_value not in ("", "true", "false"):
+            errors.append(f"{flag}: giá trị không hợp lệ (chỉ true/false)")
+        elif (backend_value == "true") != (feed_value == "true"):
+            errors.append(f"{flag}: backend và feed không khớp cờ")
+    if _flag(feed_env, "IPRM_EURUSD_LIVE") == "true":
+        if _text(feed_env, "IPRM_FEED_MODE") != "live":
+            errors.append("feed: IPRM_EURUSD_LIVE=true cần IPRM_FEED_MODE=live (OANDA chỉ chạy ở chế độ live)")
+        if not _text(feed_env, "IPRM_OANDA_API_TOKEN") or not _text(feed_env, "IPRM_OANDA_ACCOUNT_ID"):
+            errors.append("feed: IPRM_EURUSD_LIVE=true nhưng thiếu cấu hình OANDA")
+    if _flag(feed_env, "IPRM_USD_CALENDAR_LIVE") == "true" and not _text(
+        feed_env, "IPRM_TRADING_ECONOMICS_API_KEY"
+    ):
+        errors.append("feed: IPRM_USD_CALENDAR_LIVE=true nhưng thiếu khóa Trading Economics")
     return errors
 
 

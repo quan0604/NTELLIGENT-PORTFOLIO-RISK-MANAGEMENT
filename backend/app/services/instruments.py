@@ -117,6 +117,7 @@ def candles(
         .order_by(InstrumentCandle.open_time.desc())
         .limit((limit + 1) * per_bucket)
     ).all()
+    ordered_rows = list(reversed(newest))
     sub = [
         Candle(
             open_time=int(row.open_time.timestamp()),
@@ -126,15 +127,21 @@ def candles(
             close=row.close,
             volume=row.volume,
         )
-        for row in reversed(newest)
+        for row in ordered_rows
     ]
+    # Nến gộp chỉ coi là đã chốt khi MỌI nến con thuộc ô đều đã chốt; một nến con tạm
+    # (thiếu một tick/REST chưa đối soát) làm cả ô là tạm.
+    bucket_final: dict[int, bool] = {}
+    for row in ordered_rows:
+        bucket_start = int(row.open_time.timestamp()) // bucket_seconds * bucket_seconds
+        bucket_final[bucket_start] = bucket_final.get(bucket_start, True) and row.is_final
     bars = resample_candles(sub, bucket_seconds)[-limit:]
     return CandleSeriesOut(
         instrument_id=instrument.id,
         symbol=instrument.symbol,
         interval=interval,
         source=source,
-        bars=[_bar_out(bar, source) for bar in bars],
+        bars=[_bar_out(bar, source, is_final=bucket_final.get(bar.open_time, False)) for bar in bars],
     )
 
 
@@ -268,7 +275,7 @@ def _quote(
     return _plain(latest.close), change
 
 
-def _bar_out(bar: Candle, source: str) -> CandleOut:
+def _bar_out(bar: Candle, source: str, *, is_final: bool = False) -> CandleOut:
     return CandleOut(
         open_time=bar.open_time,
         open=_plain(bar.open),
@@ -277,6 +284,7 @@ def _bar_out(bar: Candle, source: str) -> CandleOut:
         close=_plain(bar.close),
         volume=_plain(bar.volume),
         source=source,
+        is_final=is_final,
     )
 
 

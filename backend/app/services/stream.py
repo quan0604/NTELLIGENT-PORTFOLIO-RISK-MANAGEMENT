@@ -206,11 +206,14 @@ def _bars(
 ) -> list[dict[str, Any]]:
     """Ô hiện tại và ô ngay trước nó, theo thứ tự thời gian. Mỗi ô chỉ phát khi nội dung đổi."""
     recent = _recent_bars(db, bar, feed_mode=feed_mode, eurusd_live=eurusd_live) if bar is not None else []
-    keep = {f"bar:{candle.open_time}" for _, _, _, candle in recent}
+    keep = {f"bar:{entry[3].open_time}" for entry in recent}
     _prune(since, "bar:", keep)
     out: list[dict[str, Any]] = []
-    for instrument_id, interval, source, candle in recent:
-        signature = (source, _plain(candle.open), _plain(candle.high), _plain(candle.low), _plain(candle.close), _plain(candle.volume))
+    for instrument_id, interval, source, candle, is_final in recent:
+        signature = (
+            source, _plain(candle.open), _plain(candle.high), _plain(candle.low),
+            _plain(candle.close), _plain(candle.volume), is_final,
+        )
         key = f"bar:{candle.open_time}"
         if since.get(key) == signature:
             continue
@@ -226,6 +229,8 @@ def _bars(
                 "low": signature[3],
                 "close": signature[4],
                 "volume": signature[5],
+                # False: nến tạm tổng hợp từ tick (chưa đối soát REST); True: đã chốt bởi nguồn xác nhận.
+                "is_final": is_final,
             }
         )
     return out
@@ -233,7 +238,7 @@ def _bars(
 
 def _recent_bars(
     db: Session, bar: tuple[int, str], *, feed_mode: str | None, eurusd_live: bool = False
-) -> list[tuple[int, str, str, Candle]]:
+) -> list[tuple[int, str, str, Candle, bool]]:
     instrument_id, interval = bar
     instrument = db.scalar(select(Instrument).where(Instrument.id == instrument_id, Instrument.is_active.is_(True)))
     if instrument is None:
@@ -281,7 +286,14 @@ def _recent_bars(
         )
         for row in rows
     ]
-    return [(instrument.id, interval, source, candle) for candle in resample_candles(sub, bucket)[-2:]]
+    bucket_final: dict[int, bool] = {}
+    for row in rows:
+        bucket_start = _epoch(row.open_time) // bucket * bucket
+        bucket_final[bucket_start] = bucket_final.get(bucket_start, True) and row.is_final
+    return [
+        (instrument.id, interval, source, candle, bucket_final.get(candle.open_time, False))
+        for candle in resample_candles(sub, bucket)[-2:]
+    ]
 
 
 def _epoch(moment: datetime) -> int:

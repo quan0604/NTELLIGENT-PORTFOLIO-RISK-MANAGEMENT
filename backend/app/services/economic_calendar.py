@@ -80,6 +80,9 @@ def upsert_provider_events(
       rút số chính thức trong hợp đồng Trading Economics).
     - Chỉ cho phép hủy (`cancelled=True`) hoặc thay đổi `actual` đã công bố khi có `source_updated_at`
       mới hơn hẳn bản đang lưu.
+    - Bản tin thiếu mốc thứ tự (`ordering_uncertain`, frame WS Trading Economics không có `LastUpdate`):
+      chỉ được lưu tạm khi chưa có dữ liệu đã công bố/có mốc; trạng thái buộc `awaiting_release`
+      để API ẩn `actual` cho tới khi snapshot có mốc đối soát xác nhận. Xem `economic_sync`.
     """
     processed = 0
     for ev in events:
@@ -90,11 +93,15 @@ def upsert_provider_events(
             )
         )
         if existing is None:
-            status = _compute_real_status(
-                release_at=ev.release_at,
-                actual=ev.actual,
-                cancelled=ev.cancelled,
-                now=received_at,
+            status = (
+                "awaiting_release"
+                if ev.ordering_uncertain
+                else _compute_real_status(
+                    release_at=ev.release_at,
+                    actual=ev.actual,
+                    cancelled=ev.cancelled,
+                    now=received_at,
+                )
             )
             db.add(
                 EconomicEvent(
@@ -158,11 +165,15 @@ def upsert_provider_events(
             else existing.revised_actual
         )
 
-        status = _compute_real_status(
-            release_at=ev.release_at,
-            actual=effective_actual,
-            cancelled=effective_cancelled,
-            now=received_at,
+        status = (
+            "awaiting_release"
+            if ev.ordering_uncertain
+            else _compute_real_status(
+                release_at=ev.release_at,
+                actual=effective_actual,
+                cancelled=effective_cancelled,
+                now=received_at,
+            )
         )
 
         existing.code = ev.code
@@ -199,6 +210,11 @@ def _out(row: EconomicEvent, now: datetime) -> EconomicEventOut:
             cancelled=row.status == "cancelled",
             now=now,
         )
+        # Bản lưu tạm từ frame WS thiếu LastUpdate: có `actual` nhưng chưa được snapshot
+        # có mốc đối soát (source_updated_at vẫn None) -> giữ awaiting, ẩn actual dù đã
+        # qua giờ công bố, cho tới khi snapshot xác nhận.
+        if row.status == "awaiting_release" and row.actual is not None and row.source_updated_at is None:
+            status = "awaiting_release"
         released = status == "released"
         actual = row.actual if released else None
 

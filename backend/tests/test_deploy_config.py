@@ -1404,3 +1404,64 @@ def test_preflight_rejects_malformed_shapes_fail_closed(mutation: str) -> None:
     assert "Traceback" not in result.stdout + result.stderr, mutation
     assert _FAKE_SECRET not in result.stdout + result.stderr, mutation
     assert _FAKE_TWELVE not in result.stdout + result.stderr, mutation
+
+
+def test_v3_compose_passes_fxusd_flags_and_provider_config_with_safe_defaults() -> None:
+    compose = yaml.safe_load((DEPLOY / "compose.v3.yaml").read_text(encoding="utf-8"))
+    backend_env = compose["services"]["backend"]["environment"]
+    feed_env = compose["services"]["feed"]["environment"]
+    for flag in ("IPRM_EURUSD_LIVE", "IPRM_USD_CALENDAR_LIVE"):
+        assert backend_env[flag] == "${" + flag + ":-false}"
+        assert feed_env[flag] == "${" + flag + ":-false}"
+    # Secret chỉ qua biến môi trường (không literal trong Compose); mặc định trống.
+    assert feed_env["IPRM_OANDA_API_TOKEN"] == "${IPRM_OANDA_API_TOKEN:-}"
+    assert feed_env["IPRM_TRADING_ECONOMICS_API_KEY"] == "${IPRM_TRADING_ECONOMICS_API_KEY:-}"
+    assert feed_env["IPRM_OANDA_ACCOUNT_ID"] == "${IPRM_OANDA_ACCOUNT_ID:-}"
+    assert "api-fxpractice.oanda.com" in feed_env["IPRM_OANDA_REST_URL"]
+    assert "stream.tradingeconomics.com" in feed_env["IPRM_TRADING_ECONOMICS_WS_URL"]
+    # Backend không cần secret nhà cung cấp (chỉ gắn nhãn theo cờ).
+    assert "IPRM_OANDA_API_TOKEN" not in backend_env
+    assert "IPRM_TRADING_ECONOMICS_API_KEY" not in backend_env
+
+
+def test_staging_compose_shares_fxusd_flags_anchor_between_backend_and_feed() -> None:
+    staging = yaml.load((DEPLOY / "compose.v3.staging.yaml").read_text(encoding="utf-8"), Loader=_StagingLoader)
+    backend_env = staging["services"]["backend"]["environment"]
+    feed_env = staging["services"]["feed"]["environment"]
+    assert backend_env["IPRM_EURUSD_LIVE"] == "${IPRM_STAGING_EURUSD_LIVE:-false}"
+    assert feed_env["IPRM_EURUSD_LIVE"] == "${IPRM_STAGING_EURUSD_LIVE:-false}"
+    assert backend_env["IPRM_USD_CALENDAR_LIVE"] == "${IPRM_STAGING_USD_CALENDAR_LIVE:-false}"
+    assert feed_env["IPRM_USD_CALENDAR_LIVE"] == "${IPRM_STAGING_USD_CALENDAR_LIVE:-false}"
+    assert feed_env["IPRM_OANDA_API_TOKEN"] == "${IPRM_STAGING_OANDA_API_TOKEN:-}"
+    assert feed_env["IPRM_TRADING_ECONOMICS_API_KEY"] == "${IPRM_STAGING_TRADING_ECONOMICS_API_KEY:-}"
+    # Lượt staging hiện tại vẫn mô phỏng; bật OANDA cần overlay live riêng (xem preflight).
+    assert feed_env["IPRM_FEED_MODE"] == "simulated"
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    ["flag_mismatch", "eurusd_true_while_simulated", "calendar_true_missing_key", "invalid_flag_value"],
+)
+def test_preflight_rejects_mismatched_or_incomplete_fxusd_flags(mutation: str) -> None:
+    config = _valid_staging_config()
+    services = config["services"]
+    feed_env = services["feed"]["environment"]
+    backend_env = services["backend"]["environment"]
+    feed_env["IPRM_OANDA_API_TOKEN"] = _FAKE_SECRET
+    feed_env["IPRM_OANDA_ACCOUNT_ID"] = "001-001-0000000-001"
+    if mutation == "flag_mismatch":
+        backend_env["IPRM_EURUSD_LIVE"] = "true"
+        feed_env["IPRM_EURUSD_LIVE"] = "false"
+    elif mutation == "eurusd_true_while_simulated":
+        backend_env["IPRM_EURUSD_LIVE"] = "true"
+        feed_env["IPRM_EURUSD_LIVE"] = "true"
+    elif mutation == "calendar_true_missing_key":
+        backend_env["IPRM_USD_CALENDAR_LIVE"] = "true"
+        feed_env["IPRM_USD_CALENDAR_LIVE"] = "true"
+    elif mutation == "invalid_flag_value":
+        backend_env["IPRM_USD_CALENDAR_LIVE"] = "yes"
+        feed_env["IPRM_USD_CALENDAR_LIVE"] = "yes"
+    result = _run_preflight(config)
+    assert result.returncode != 0, mutation
+    assert "FAILED" in result.stderr, mutation
+    assert _FAKE_SECRET not in result.stdout + result.stderr, mutation

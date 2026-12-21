@@ -563,10 +563,12 @@ class FeedRunner:
             self._oanda_last_ts = quote.time
 
         with self._factory() as db:
-            # Khi tick bước sang phút mới, chốt tạm nến phút vừa khép lại (`final=True`).
-            # Nến M1 REST hoàn tất (`complete=True`) vẫn sẽ ghi đè làm nguồn chuẩn qua `replace_final=True`.
+            # Khi tick bước sang phút mới, nến phút vừa khép do tick tổng hợp vẫn là nến tạm:
+            # `final=False` (chưa đối soát REST) để phân biệt với nến M1 REST hoàn tất
+            # (`complete=True`, `final=True`) là nguồn chuẩn qua `replace_final=True`.
+            # Tick đến muộn không ghi đè được nến REST đã chốt nhờ khóa `is_final` ở store.
             if closed_prev is not None:
-                upsert_candle(db, reg.instrument_id, "1m", closed_prev, source="oanda", final=True)
+                upsert_candle(db, reg.instrument_id, "1m", closed_prev, source="oanda", final=False)
             upsert_candle(db, reg.instrument_id, "1m", provisional, source="oanda", final=False)
             wrote_quote = False
             if in_order:

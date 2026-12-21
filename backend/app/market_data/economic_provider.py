@@ -35,6 +35,9 @@ class NormalizedEconomicEvent:
     cancelled: bool
     source_url: str | None
     source_updated_at: datetime | None
+    # True khi bản tin đến mà không có mốc LastUpdate để xếp thứ tự so với snapshot.
+    # Dữ liệu này không được coi là đã xác nhận: xem `economic_sync` (cách ly + đối soát snapshot).
+    ordering_uncertain: bool = False
 
 
 class EconomicCalendarProvider(Protocol):
@@ -217,9 +220,14 @@ class TradingEconomicsAdapter:
         """Phân tích bản tin WebSocket của Trading Economics (chữ thường: `calendarId`, `country`, `actual`...).
 
         - Ghép với snapshot đã có theo `calendarId` để giữ nguyên trường không có trong frame WS.
-        - Bỏ qua frame heartbeat/keepalive.
-        - Khi frame thiếu `LastUpdate`: mặc định KHÔNG cho ghi đè bản đã có `source_updated_at`
-          (tránh dữ liệu cũ hoặc không rõ thứ tự ghi đè dữ liệu mới hơn).
+        - Bỏ qua frame heartbeat/keepalive và bản tin cũ hơn snapshot (`lastUpdate` nhỏ hơn).
+        - Hợp đồng streaming của Trading Economics không có trường `LastUpdate` trong frame
+          (xem docs.tradingeconomics.com/economic_calendar/streaming/). Frame thiếu `lastUpdate`
+          mà khác dữ liệu đã lưu được trả về với `ordering_uncertain=True` để tầng đồng bộ cách ly
+          và đối soát bằng snapshot có mốc thời gian, thay vì âm thầm bỏ qua hay ghi đè số đã
+          công bố. Frame thiếu mốc nhưng trùng hoàn toàn dữ liệu đã lưu là bản trùng nên bị bỏ qua.
+        - `allow_missing_timestamp` giữ để tương thích chữ ký cũ; không còn dùng để bỏ qua
+          việc đánh dấu không chắc thứ tự (an toàn mặc định).
         """
         if isinstance(raw, str):
             try:
@@ -251,13 +259,9 @@ class TradingEconomicsAdapter:
             existing = existing_by_id.get(event_id) if existing_by_id else None
             ws_updated_at = _parse_utc(_get_ci(row, "lastUpdate", "LastUpdate", "last_update"))
 
-            if existing is not None:
-                if existing.source_updated_at is not None:
-                    if ws_updated_at is None:
-                        if not allow_missing_timestamp:
-                            continue
-                    elif ws_updated_at < existing.source_updated_at:
-                        continue
+            if existing is not None and existing.source_updated_at is not None:
+                if ws_updated_at is not None and ws_updated_at < existing.source_updated_at:
+                    continue
 
             raw_country = _get_ci(row, "country", "Country")
             if raw_country is not None:
@@ -311,23 +315,38 @@ class TradingEconomicsAdapter:
                     cancelled = existing.cancelled
                 source_url = _normalize_url(_get_ci(row, "sourceURL", "SourceURL", "url", "URL")) or existing.source_url
                 effective_updated_at = ws_updated_at if ws_updated_at is not None else existing.source_updated_at
-                out.append(
-                    replace(
-                        existing,
-                        title=title,
-                        importance=importance,
-                        release_at=release_at,
-                        period=period,
-                        unit=unit,
-                        previous=previous,
-                        forecast=forecast,
-                        actual=actual,
-                        revised_actual=revised,
-                        cancelled=cancelled,
-                        source_url=source_url,
-                        source_updated_at=effective_updated_at,
-                    )
+                merged = replace(
+                    existing,
+                    title=title,
+                    importance=importance,
+                    release_at=release_at,
+                    period=period,
+                    unit=unit,
+                    previous=previous,
+                    forecast=forecast,
+                    actual=actual,
+                    revised_actual=revised,
+                    cancelled=cancelled,
+                    source_url=source_url,
+                    source_updated_at=effective_updated_at,
+                    ordering_uncertain=ws_updated_at is None,
                 )
+                if ws_updated_at is None and existing.source_updated_at is not None:
+                    # Frame thiếu mốc nhưng trùng mọi trường đã lưu: bản trùng, bỏ qua an toàn
+                    # (không mất cập nhật vì nội dung y hệt bản đã có). Khác dữ liệu -> uncertain.
+                    key_fields = (
+                        merged.title, merged.importance, merged.release_at, merged.period, merged.unit,
+                        merged.previous, merged.forecast, merged.actual, merged.revised_actual,
+                        merged.cancelled, merged.source_url,
+                    )
+                    existing_fields = (
+                        existing.title, existing.importance, existing.release_at, existing.period,
+                        existing.unit, existing.previous, existing.forecast, existing.actual,
+                        existing.revised_actual, existing.cancelled, existing.source_url,
+                    )
+                    if key_fields == existing_fields:
+                        continue
+                out.append(merged)
                 continue
 
             previous, forecast, unit = _resolve_units(
@@ -360,6 +379,7 @@ class TradingEconomicsAdapter:
                     cancelled=cancelled,
                     source_url=_normalize_url(_get_ci(row, "sourceURL", "SourceURL", "url", "URL")),
                     source_updated_at=ws_updated_at,
+                    ordering_uncertain=ws_updated_at is None,
                 )
             )
         return out
