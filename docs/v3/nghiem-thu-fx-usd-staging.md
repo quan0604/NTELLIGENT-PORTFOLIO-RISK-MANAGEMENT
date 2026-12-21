@@ -61,6 +61,23 @@ snapshot (`backend/app/market_data/economic_provider.py`, `services/economic_syn
 - `price_alerts` chưa hỗ trợ nguồn `oanda` (hoãn theo T0) — không coi là lỗi của lượt staging FX.
 - Token/key chỉ đọc phía server qua biến môi trường; tuyệt đối không ghi vào log/API/Git/fixture.
 
+### Bảng bằng chứng T0 (đối chiếu lượt chuẩn bị này)
+
+Căn cứ: biên bản T0 ngoài Git `C:\iprm-w\evidence-fx-usd\T0-QUYET-DINH-2026-12-21.md`
+(Decision Owner đã duyệt phạm vi demo/nội bộ phi thương mại, gắn nhãn attribution,
+hai cờ tắt mặc định, hoãn `price_alerts` cho `oanda`; cả hai nguồn ghi **BLOCKER chưa có key**),
+tài liệu nhà cung cấp tra cứu tại thời điểm chuẩn bị, và mã/test trong repo. Ba mức dưới đây
+phải đọc riêng — "đã đối chiếu tài liệu công khai" không đồng nghĩa "đã xác nhận cho tài khoản":
+
+| Hạng mục | OANDA EUR_USD | Trading Economics USD |
+|---|---|---|
+| Hợp đồng công khai | **Đã đối chiếu**: giờ FX OANDA US (trang Hours of Operation chính thức): Chủ nhật 17:05 → Thứ sáu 16:59 giờ New York, nghỉ 6 phút 16:59–17:05 hằng ngày, thay đổi theo DST/ngày lễ — khớp `fx_session.py`. v20 pricing/candles theo tài liệu developer | **Đã đối chiếu**: docs streaming (đăng ký `{"topic":"subscribe","to":"calendar"}`, trường frame không có `LastUpdate`) và calendar snapshot |
+| Mã + fixture | **Đã kiểm bằng mock**: parser PRICE/REST, nến tạm vs REST hoàn tất, stop/backoff/finalizer, preflight chỉ chấp nhận endpoint Practice | **Đã kiểm bằng mock**: snapshot/WS adapter, cách ly thiếu `LastUpdate`, snapshot rỗng/0/cũ, commit-before-clear-pending, ranh giới `release_at` |
+| Quyền truy cập + gói | **BLOCKED**: cần chủ dự án cấp tài khoản Practice (đúng khu vực/division) + token; xác nhận giờ giao dịch và danh sách nghỉ lễ **của tài khoản đó** (trang public theo division có thể khác, ví dụ UK hiển thị theo GMT) | **BLOCKED**: cần chủ dự án mua/chọn gói có calendar snapshot + streaming; xác nhận quota và định dạng `client=key[:secret]` của gói |
+| Quyền lưu/hiển thị | **BLOCKED chờ xác nhận điều khoản tài khoản đã chọn** trong phạm vi đã duyệt T0 (nội bộ phi thương mại + attribution) | **BLOCKED chờ xác nhận điều khoản gói đã chọn** trong phạm vi đã duyệt T0 |
+| Payload thật | **BLOCKED**: chưa có mẫu PRICE/HEARTBEAT/REST/error thật | **BLOCKED**: chưa có snapshot/frame WS thật trước-sau công bố |
+| Quyết định chủ dự án còn thiếu | Chọn tài khoản Practice + phê duyệt dùng token thật cho lượt staging; phê duyệt nếu lịch phiên tài khoản khác mặc định trong mã | Chọn gói TE (hoặc nguồn chính thức thay thế được duyệt riêng); phê duyệt chi phí/quota |
+
 ## 2. Rà soát khả năng chạy staging riêng
 
 | Khía cạnh | Hiện trạng sau rà soát |
