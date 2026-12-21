@@ -762,14 +762,14 @@ jobs:
       - name: Cài backend
         working-directory: backend
         run: uv sync --locked --group dev
-      - name: Kiểm DB sạch và nâng từ 0017 lên 0021
+      - name: Kiểm DB sạch và nâng từ 0017 lên 0022
         working-directory: backend
         shell: bash
         run: |
           set -euo pipefail
           uv run --locked alembic heads
           uv run --locked alembic upgrade head
-          uv run --locked alembic current | grep -F '0021_password_reset_tokens (head)'
+          uv run --locked alembic current | grep -F '0022_fx_usd_live_sources (head)'
           uv run --locked python - <<'PY'
           from sqlalchemy import create_engine
           import os
@@ -783,7 +783,7 @@ jobs:
           uv run --locked alembic upgrade 0017_google_login
           uv run --locked alembic current | grep -F '0017_google_login'
           uv run --locked alembic upgrade head
-          uv run --locked alembic current | grep -F '0021_password_reset_tokens (head)'
+          uv run --locked alembic current | grep -F '0022_fx_usd_live_sources (head)'
 
   goi-nop:
     name: Gói nộp · make-package.sh và SHA256SUMS

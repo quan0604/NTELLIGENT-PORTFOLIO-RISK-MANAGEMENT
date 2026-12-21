@@ -56,7 +56,7 @@ test("USD calendar displays lifecycle states, zero actual, summary, revision, an
     },
     phase1[1],
   ];
-  let current = phase1;
+  let current: Record<string, unknown>[] = phase1;
 
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
