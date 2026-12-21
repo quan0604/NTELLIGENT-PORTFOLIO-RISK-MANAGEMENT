@@ -11,9 +11,10 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+import threading
 import urllib.request
 from collections.abc import Callable
-from contextlib import AbstractAsyncContextManager
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -39,6 +40,7 @@ from app.feed.simulator import SimInstrument, SimulatedFeed
 from app.feed.store import mark_quotes_state, set_feed_status, upsert_candle, write_quote
 from app.market_data.instruments import INSTRUMENT_CATALOG, sync_catalog
 from app.market_data.intraday_synthetic import Candle
+from app.services.economic_sync import CalendarSyncWorker
 from app.services.mailer import send_mail
 from app.services.price_alert_mail import send_pending
 from app.services.price_alerts import evaluate_price
@@ -46,6 +48,7 @@ from app.services.price_alerts import evaluate_price
 SOURCE_BY_NAME: dict[str, str] = {"spot": "binance_spot", "futures": "binance_futures", "oanda": "oanda"}
 OANDA_EURUSD_SYMBOL = "EUR_USD"
 _OANDA_MAX_COUNT = 500
+_OANDA_FINALIZE_SECONDS = 60.0
 REST_MAX_LIMIT: dict[str, int] = {"1m": 1000, "1h": 720, "1d": 730}
 _BACKOFF_STEPS: tuple[int, ...] = (1, 2, 4, 8, 16, 30)
 _REST_TIMEOUT_SECONDS = 10
@@ -128,6 +131,66 @@ def _default_rest_get(url: str) -> str:
         return response.read().decode("utf-8")
 
 
+def _default_oanda_rest_get(url: str, headers: dict[str, str]) -> str:
+    req = urllib.request.Request(url, headers=headers)  # noqa: S310 - URL cấu hình
+    with urllib.request.urlopen(req, timeout=_REST_TIMEOUT_SECONDS) as response:  # noqa: S310 - URL cấu hình
+        return response.read().decode("utf-8")
+
+
+class _OandaHttpLineStream:
+    """Chuyển HTTP chunked stream của OANDA v20 thành async iterator từng dòng JSON."""
+
+    def __init__(self, loop: asyncio.AbstractEventLoop, response: Any, stop_flag: threading.Event) -> None:
+        self._loop = loop
+        self._response = response
+        self._stop_flag = stop_flag
+        self._queue: asyncio.Queue[str | None] = asyncio.Queue()
+        self._thread = threading.Thread(target=self._reader, daemon=True)
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def _reader(self) -> None:
+        try:
+            for raw in self._response:
+                if self._stop_flag.is_set():
+                    break
+                line = raw.decode("utf-8", errors="ignore").strip()
+                if line:
+                    self._loop.call_soon_threadsafe(self._queue.put_nowait, line)
+        except Exception:  # noqa: BLE001 - lỗi đọc luồng báo EOF qua sentinel None
+            pass
+        finally:
+            self._loop.call_soon_threadsafe(self._queue.put_nowait, None)
+
+    def __aiter__(self) -> _OandaHttpLineStream:
+        return self
+
+    async def __anext__(self) -> str:
+        item = await self._queue.get()
+        if item is None:
+            raise StopAsyncIteration
+        return item
+
+
+@asynccontextmanager
+async def _default_oanda_stream_connect(url: str, headers: dict[str, str]):
+    """Mở HTTP pricing stream OANDA v20 (dùng stdlib, không ghi log URL hay Authorization header)."""
+    req = urllib.request.Request(url, headers=headers)  # noqa: S310 - URL cấu hình
+    response = await asyncio.to_thread(urllib.request.urlopen, req, timeout=30)
+    stop_flag = threading.Event()
+    stream = _OandaHttpLineStream(asyncio.get_running_loop(), response, stop_flag)
+    stream.start()
+    try:
+        yield stream
+    finally:
+        stop_flag.set()
+        try:
+            response.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+
 class FeedRunner:
     def __init__(
         self,
@@ -145,15 +208,21 @@ class FeedRunner:
         mail_seconds: float = 5.0,
         oanda_connect: Callable[[str, dict[str, str]], AbstractAsyncContextManager[Any]] | None = None,
         oanda_rest_get: Callable[[str, dict[str, str]], str] | None = None,
+        oanda_finalize_seconds: float = _OANDA_FINALIZE_SECONDS,
+        calendar_worker: CalendarSyncWorker | None = None,
     ) -> None:
         self._settings = settings
         self._factory = session_factory
         self._clock = clock
         self._connect = connect or _default_connect
         self._rest_get = rest_get or _default_rest_get
-        self._oanda_connect = oanda_connect
-        self._oanda_rest_get = oanda_rest_get
+        self._oanda_connect = oanda_connect or _default_oanda_stream_connect
+        self._oanda_rest_get = oanda_rest_get or _default_oanda_rest_get
+        self._oanda_finalize_seconds = oanda_finalize_seconds
         self._sleep = sleep or asyncio.sleep
+        self._calendar_worker = calendar_worker or CalendarSyncWorker(
+            settings, session_factory, clock, sleep=self._sleep
+        )
         self._tick_seconds = tick_seconds
         self._rng_seed = rng_seed
         self._mail_send: Callable[..., int] = mail_send or send_mail
@@ -421,11 +490,20 @@ class FeedRunner:
         ticks = self._sim.tick(self._clock())
         bars = self._sim.bar_events()
         written: list[Any] = []
+        protect = ("oanda",) if (self.mode == "live" and self._settings.eurusd_live) else ()
         with self._factory() as db:
             for bar in bars:
                 upsert_candle(db, bar.instrument_id, bar.interval, bar.candle, source="simulated", final=bar.closed)
             for tick in ticks:
-                if write_quote(db, tick.instrument_id, tick.price, tick.ts, "simulated", source="simulated"):
+                if write_quote(
+                    db,
+                    tick.instrument_id,
+                    tick.price,
+                    tick.ts,
+                    "simulated",
+                    source="simulated",
+                    protect_sources=protect,
+                ):
                     written.append(tick)
             db.commit()
         for tick in written:
@@ -479,12 +557,16 @@ class FeedRunner:
         self._accepted["oanda"] = self._accepted.get("oanda", 0) + 1
 
         provisional = self._oanda_builder.update(quote)
+        closed_prev = self._oanda_builder.pop_closed()
         in_order = self._oanda_last_ts is None or quote.time >= self._oanda_last_ts
         if in_order:
             self._oanda_last_ts = quote.time
 
         with self._factory() as db:
-            # Nến đang mở chỉ là tạm thời (`final=False`); nến M1 REST hoàn tất mới là chuẩn.
+            # Khi tick bước sang phút mới, chốt tạm nến phút vừa khép lại (`final=True`).
+            # Nến M1 REST hoàn tất (`complete=True`) vẫn sẽ ghi đè làm nguồn chuẩn qua `replace_final=True`.
+            if closed_prev is not None:
+                upsert_candle(db, reg.instrument_id, "1m", closed_prev, source="oanda", final=True)
             upsert_candle(db, reg.instrument_id, "1m", provisional, source="oanda", final=False)
             wrote_quote = False
             if in_order:
@@ -533,7 +615,8 @@ class FeedRunner:
             return 0
         with self._factory() as db:
             for bar in candles:
-                upsert_candle(db, reg.instrument_id, "1m", bar, source="oanda", final=True)
+                # Nến M1 REST `complete=True` là nguồn chuẩn: thay thế được cả nến đã chốt tạm khi qua phút.
+                upsert_candle(db, reg.instrument_id, "1m", bar, source="oanda", final=True, replace_final=True)
             db.commit()
         return len(candles)
 
@@ -549,10 +632,18 @@ class FeedRunner:
         candles, error = await asyncio.to_thread(self.fetch_oanda_history, gap_seconds)
         return self.apply_oanda_history(candles, error, accepted_at_start)
 
+    async def run_oanda_finalizer(self, stop: asyncio.Event) -> None:
+        """Định kỳ lấy nến M1 đã hoàn tất từ REST OANDA để đối soát và chốt chuẩn trong kết nối dài."""
+        while not stop.is_set():
+            await self._sleep(self._oanda_finalize_seconds)
+            if stop.is_set():
+                break
+            await self.backfill_oanda_async(max(120.0, self._oanda_finalize_seconds * 2))
+
     async def run_oanda(self, stop: asyncio.Event) -> None:
-        """Vòng lặp luồng OANDA (chỉ chạy khi `eurusd_live=True` và có hook/cấu hình)."""
+        """Vòng lặp luồng OANDA (chỉ chạy khi `eurusd_live=True` và đủ cấu hình)."""
         self.prepare()
-        if not self._settings.eurusd_live or self._oanda_connect is None:
+        if not self._settings.eurusd_live:
             return
         if not self._settings.oanda_account_id.strip() or not self._settings.oanda_api_token.get_secret_value().strip():
             self.note_down("oanda", "Thiếu cấu hình OANDA")
@@ -560,9 +651,11 @@ class FeedRunner:
         backoff = Backoff()
         url = self._oanda_stream_url()
         while not stop.is_set():
+            finalizer: asyncio.Task[None] | None = None
             try:
                 async with self._oanda_connect(url, self._oanda_headers()) as stream:
                     await self.backfill_oanda_async(self._gap_seconds("oanda"))
+                    finalizer = asyncio.create_task(self.run_oanda_finalizer(stop))
                     async for raw in stream:
                         if stop.is_set():
                             break
@@ -571,9 +664,22 @@ class FeedRunner:
                     self.note_down("oanda", "luồng đã đóng")
             except Exception as exc:  # noqa: BLE001 - không log URL/header chứa token
                 self.note_down("oanda", exc.__class__.__name__)
+            finally:
+                if finalizer is not None:
+                    finalizer.cancel()
+                    try:
+                        await finalizer
+                    except asyncio.CancelledError:
+                        pass
             if stop.is_set():
                 break
             await self._sleep(backoff.next())
+
+    async def run_calendar(self, stop: asyncio.Event) -> None:
+        """Đồng bộ lịch USD khi `settings.usd_calendar_live=True`."""
+        if not self._settings.usd_calendar_live:
+            return
+        await self._calendar_worker.run(stop)
 
     async def run_live(self, stop: asyncio.Event) -> None:
         self.prepare()
@@ -587,12 +693,17 @@ class FeedRunner:
         ]
         if self._settings.eurusd_live:
             tasks.append(self.run_oanda(stop))
+        if self._settings.usd_calendar_live:
+            tasks.append(self.run_calendar(stop))
         await asyncio.gather(*tasks)
 
     async def run_simulated(self, stop: asyncio.Event) -> None:
         self.prepare()
         self._publish()
-        await asyncio.gather(self.run_simulator(stop), self.run_mailer(stop))
+        tasks = [self.run_simulator(stop), self.run_mailer(stop)]
+        if self._settings.usd_calendar_live:
+            tasks.append(self.run_calendar(stop))
+        await asyncio.gather(*tasks)
 
     # ---------- nội bộ ----------
 

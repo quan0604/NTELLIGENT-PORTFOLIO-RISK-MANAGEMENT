@@ -108,6 +108,13 @@ class OandaCandleBuilder:
         self._current: Candle | None = None
         self._open_ts: datetime | None = None
         self._latest_ts: datetime | None = None
+        self._last_closed: Candle | None = None
+
+    def pop_closed(self) -> Candle | None:
+        """Trả về và xóa nến của phút vừa khép lại khi tick bước sang phút mới (nếu có)."""
+        closed = self._last_closed
+        self._last_closed = None
+        return closed
 
     def update(self, quote: OandaQuote) -> Candle:
         bucket = int(quote.time.timestamp())
@@ -115,6 +122,8 @@ class OandaCandleBuilder:
         price = quote.mid
         cur = self._current
         if cur is None or bucket > cur.open_time:
+            if cur is not None and bucket > cur.open_time:
+                self._last_closed = cur
             self._current = Candle(open_time=bucket, open=price, high=price, low=price, close=price, volume=Decimal(1))
             self._open_ts = quote.time
             self._latest_ts = quote.time

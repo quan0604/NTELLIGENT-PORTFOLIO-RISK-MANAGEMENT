@@ -38,6 +38,7 @@ def upsert_candle(
     *,
     source: str,
     final: bool,
+    replace_final: bool = False,
 ) -> None:
     values = {
         "instrument_id": instrument_id,
@@ -52,18 +53,20 @@ def upsert_candle(
         "is_final": final,
     }
     stmt = pg_insert(_CANDLES).values(**values)
-    stmt = stmt.on_conflict_do_update(
-        index_elements=["instrument_id", "interval", "open_time", "source"],
-        set_={
+    update_kwargs: dict[str, Any] = {
+        "index_elements": ["instrument_id", "interval", "open_time", "source"],
+        "set_": {
             "open": stmt.excluded.open,
             "high": stmt.excluded.high,
             "low": stmt.excluded.low,
             "close": stmt.excluded.close,
-            "volume": func.greatest(_CANDLES.c.volume, stmt.excluded.volume),
+            "volume": stmt.excluded.volume if replace_final else func.greatest(_CANDLES.c.volume, stmt.excluded.volume),
             "is_final": stmt.excluded.is_final,
         },
-        where=_CANDLES.c.is_final.is_(False),
-    )
+    }
+    if not replace_final:
+        update_kwargs["where"] = _CANDLES.c.is_final.is_(False)
+    stmt = stmt.on_conflict_do_update(**update_kwargs)
     db.execute(stmt)
 
 
@@ -74,10 +77,17 @@ def write_quote(
     ts: datetime,
     state: str,
     source: str | None = None,
+    *,
+    protect_sources: Sequence[str] = (),
 ) -> bool:
     """Ghi giá nếu ts mới hơn giá hiện có. Trả True khi dòng được ghi.
 
-    Cô lập nguồn: quote `simulated` không bao giờ ghi đè quote từ nguồn thật (`binance_*`, `oanda`).
+    Cô lập theo trạng thái runtime:
+    - Khi caller truyền `protect_sources=("oanda",)` (đang bật `eurusd_live`), quote `simulated` không được
+      ghi đè quote `oanda` kể cả khi `ts` mới hơn.
+    - Khi không truyền `protect_sources` (đã tắt OANDA / quay về mô phỏng), quote `simulated` mới hơn
+      (`ts` > bản lưu) được phép thay thế quote `oanda` cũ để khôi phục hiển thị mô phỏng.
+    - Quote `oanda` luôn có thể thay thế quote `simulated` khi chuyển sang live.
     """
     effective_source = source if source is not None else ("simulated" if state == "simulated" else None)
     if effective_source is None:
@@ -94,10 +104,10 @@ def write_quote(
         stmt.excluded.state == "live",
         _QUOTES.c.source == stmt.excluded.source,
     )
-    # Cô lập riêng giữa `oanda` và `simulated` (không để giá mô phỏng ghi đè EURUSD live và ngược lại).
-    # Các nguồn khác (Binance) giữ đúng hợp đồng cũ: chỉ ghi khi `ts` mới hơn hoặc khôi phục stale/down cùng nguồn.
     oanda_replaces_sim = and_(_QUOTES.c.source == "simulated", stmt.excluded.source == "oanda")
-    sim_blocked_by_oanda = and_(_QUOTES.c.source == "oanda", stmt.excluded.source == "simulated")
+    where_clause = or_(fresher, restored, oanda_replaces_sim)
+    if protect_sources and effective_source == "simulated":
+        where_clause = and_(where_clause, ~_QUOTES.c.source.in_(tuple(protect_sources)))
     stmt = stmt.on_conflict_do_update(
         index_elements=["instrument_id"],
         set_={
@@ -106,7 +116,7 @@ def write_quote(
             "state": stmt.excluded.state,
             "source": stmt.excluded.source,
         },
-        where=and_(or_(fresher, restored, oanda_replaces_sim), ~sim_blocked_by_oanda),
+        where=where_clause,
     ).returning(_QUOTES.c.instrument_id)
     return db.execute(stmt).first() is not None
 

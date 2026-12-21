@@ -260,7 +260,7 @@ def test_live_quote_source_isolation_and_sse_never_mislabels_simulated_as_oanda(
 
     # 1. Ghi quote OANDA
     assert write_quote(db_session, inst.id, Decimal("1.08500"), START, "live", source="oanda") is True
-    # 2. Quote simulated có timestamp mới hơn cũng KHÔNG được ghi đè quote OANDA
+    # 2a. Khi đang bật eurusd_live (protect_sources=("oanda",)), quote simulated mới hơn cũng KHÔNG được ghi đè
     assert (
         write_quote(
             db_session,
@@ -269,6 +269,7 @@ def test_live_quote_source_isolation_and_sse_never_mislabels_simulated_as_oanda(
             START + timedelta(seconds=30),
             "simulated",
             source="simulated",
+            protect_sources=("oanda",),
         )
         is False
     )
@@ -278,6 +279,28 @@ def test_live_quote_source_isolation_and_sse_never_mislabels_simulated_as_oanda(
     assert q is not None
     assert q.source == "oanda"
     assert q.price == Decimal("1.08500")
+
+    # 2b. Khi đã tắt OANDA (mặc định protect_sources=()), quote simulated MỚI HƠN được phép khôi phục
+    assert (
+        write_quote(
+            db_session,
+            inst.id,
+            Decimal("1.08600"),
+            START + timedelta(seconds=45),
+            "simulated",
+            source="simulated",
+        )
+        is True
+    )
+    db_session.commit()
+    db_session.refresh(q)
+    assert q.source == "simulated"
+    assert q.price == Decimal("1.08600")
+
+    # Khôi phục lại quote oanda để kiểm tra SSE ở bước 3
+    assert write_quote(db_session, inst.id, Decimal("1.08500"), START, "live", source="oanda") is True
+    db_session.commit()
+    db_session.refresh(q)
 
     # 3. SSE khi bật eurusd_live phản ánh đúng nguồn `oanda`
     frame = snapshot(
@@ -424,3 +447,189 @@ def test_summary_distinguishes_previous_revision_and_non_gov_source() -> None:
     assert speech_text is not None
     assert "(xem nguồn)" in speech_text
     assert "chính thức" not in speech_text
+
+
+def test_default_feed_runner_has_oanda_and_calendar_wiring(db_session: Session) -> None:
+    """`FeedRunner` dựng giống `app/feed/__main__.py` phải có sẵn hook OANDA và worker lịch USD."""
+    factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+    settings = Settings(_env_file=None)
+    runner = FeedRunner(settings, factory, lambda: START)
+    assert callable(runner._oanda_connect)  # noqa: SLF001
+    assert callable(runner._oanda_rest_get)  # noqa: SLF001
+    assert runner._calendar_worker is not None  # noqa: SLF001
+
+
+def test_oanda_rollover_finalizes_prev_minute_and_rest_replaces_canonical(db_session: Session) -> None:
+    factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+    settings = Settings(
+        _env_file=None,
+        feed_mode="live",
+        eurusd_live=True,
+        oanda_account_id="mock",
+        oanda_api_token=SecretStr("mock"),
+    )
+    runner = FeedRunner(settings, factory, lambda: START)
+    runner.prepare()
+
+    def frame(ts: str, bid: str, ask: str) -> str:
+        return json.dumps({
+            "type": "PRICE",
+            "instrument": "EUR_USD",
+            "time": ts,
+            "bids": [{"price": bid}],
+            "asks": [{"price": ask}],
+        })
+
+    assert runner.handle_oanda_message(frame("2026-11-16T09:00:05Z", "1.10", "1.12"))
+    assert runner.handle_oanda_message(frame("2026-11-16T09:01:05Z", "1.11", "1.13"))
+
+    with factory() as check:
+        inst = check.scalar(select(Instrument).where(Instrument.symbol == "EURUSD"))
+        assert inst is not None
+        bar = check.scalar(
+            select(InstrumentCandle).where(
+                InstrumentCandle.instrument_id == inst.id,
+                InstrumentCandle.source == "oanda",
+                InstrumentCandle.open_time == START,
+            )
+        )
+        assert bar is not None and bar.is_final is True
+        assert bar.close == Decimal("1.11")
+
+    # REST M1 hoàn tất (nguồn chuẩn) vẫn cập nhật được bar đã chốt tạm
+    canonical = [
+        OandaQuote("EUR_USD", START, Decimal("1.105"), Decimal("1.105"), Decimal("1.105"))
+    ]
+    from app.market_data.intraday_synthetic import Candle
+
+    rest_bar = Candle(
+        open_time=int(canonical[0].time.timestamp()),
+        open=Decimal("1.10100"),
+        high=Decimal("1.11900"),
+        low=Decimal("1.09900"),
+        close=Decimal("1.11500"),
+        volume=Decimal("42"),
+    )
+    assert runner.apply_oanda_history([rest_bar], None, 0) == 1
+    with factory() as check:
+        inst = check.scalar(select(Instrument).where(Instrument.symbol == "EURUSD"))
+        assert inst is not None
+        bar = check.scalar(
+            select(InstrumentCandle).where(
+                InstrumentCandle.instrument_id == inst.id,
+                InstrumentCandle.source == "oanda",
+                InstrumentCandle.open_time == START,
+            )
+        )
+        assert bar is not None and bar.is_final is True
+        assert bar.close == Decimal("1.11500")
+        assert bar.volume == Decimal("42")
+
+
+def test_oanda_finalizer_runs_rest_reconciliation_while_stream_open(db_session: Session) -> None:
+    factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+    settings = Settings(
+        _env_file=None,
+        feed_mode="live",
+        eurusd_live=True,
+        oanda_account_id="mock",
+        oanda_api_token=SecretStr("mock"),
+    )
+    stop = asyncio.Event()
+    calls = 0
+
+    def fake_rest(_url: str, _headers: dict[str, str]) -> str:
+        nonlocal calls
+        calls += 1
+        stop.set()
+        return json.dumps({
+            "instrument": "EUR_USD",
+            "granularity": "M1",
+            "candles": [{
+                "complete": True,
+                "volume": 7,
+                "time": "2026-11-16T09:00:00.000000000Z",
+                "mid": {"o": "1.08", "h": "1.09", "l": "1.07", "c": "1.085"},
+            }],
+        })
+
+    runner = FeedRunner(
+        settings,
+        factory,
+        lambda: START,
+        oanda_rest_get=fake_rest,
+        oanda_finalize_seconds=0.0,
+        sleep=lambda _s: asyncio.sleep(0),
+    )
+    runner.prepare()
+    asyncio.run(runner.run_oanda_finalizer(stop))
+    assert calls == 1
+
+
+def test_calendar_sync_worker_runs_snapshot_and_ws_and_respects_flag_off(db_session: Session) -> None:
+    from app.services.economic_sync import CalendarSyncWorker
+
+    factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+    off = Settings(_env_file=None, usd_calendar_live=False, trading_economics_api_key=SecretStr("mock-key"))
+    off_worker = CalendarSyncWorker(off, factory, lambda: START)
+    stop_off = asyncio.Event()
+    asyncio.run(off_worker.run(stop_off))
+    assert db_session.scalar(select(EconomicEvent)) is None
+
+    on = Settings(_env_file=None, usd_calendar_live=True, trading_economics_api_key=SecretStr("mock-key"))
+    stop = asyncio.Event()
+    sent: list[str] = []
+
+    class _FakeWs:
+        async def send(self, payload: str) -> None:
+            sent.append(payload)
+
+        def __aiter__(self):
+            return self._gen()
+
+        async def _gen(self):
+            yield json.dumps({
+                "calendarId": "worker-1",
+                "country": "United States",
+                "actual": "0.4%",
+                "lastUpdate": "2026-11-16T09:05:01",
+            })
+            stop.set()
+
+    @asynccontextmanager
+    async def fake_ws(url: str):
+        assert "client=mock-key" in url
+        yield _FakeWs()
+
+    def fake_get(_url: str) -> str:
+        return json.dumps([{
+            "CalendarId": "worker-1",
+            "Date": "2026-11-16T09:05:00",
+            "Country": "United States",
+            "Category": "CPI",
+            "Event": "CPI Worker Test",
+            "Importance": 3,
+            "Previous": "0.2%",
+            "Forecast": "0.3%",
+            "Actual": "",
+            "LastUpdate": "2026-11-16T08:00:00",
+        }])
+
+    worker = CalendarSyncWorker(
+        on,
+        factory,
+        lambda: START + timedelta(minutes=10),
+        http_get=fake_get,
+        ws_connect=fake_ws,
+        poll_seconds=0.0,
+        sleep=lambda _s: asyncio.sleep(0),
+    )
+    assert worker.sync_once() == 1
+    asyncio.run(worker.run_ws_loop(stop))
+    assert sent == [json.dumps({"topic": "calendar"})]
+
+    with factory() as check:
+        row = check.scalar(select(EconomicEvent).where(EconomicEvent.provider_event_id == "worker-1"))
+        assert row is not None
+        assert row.actual == Decimal("0.4")
+        assert row.status == "released"
