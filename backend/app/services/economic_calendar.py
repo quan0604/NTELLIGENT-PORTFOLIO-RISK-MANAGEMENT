@@ -82,7 +82,9 @@ def upsert_provider_events(
       mới hơn hẳn bản đang lưu.
     - Bản tin thiếu mốc thứ tự (`ordering_uncertain`, frame WS Trading Economics không có `LastUpdate`):
       chỉ được lưu tạm khi chưa có dữ liệu đã công bố/có mốc; trạng thái buộc `awaiting_release`
-      để API ẩn `actual` cho tới khi snapshot có mốc đối soát xác nhận. Xem `economic_sync`.
+      để API ẩn `actual` cho tới khi snapshot có mốc đối soát xác nhận. Snapshot thiếu `actual`
+      hoặc thiếu mốc không xác nhận bản tạm (không biến nó thành `released`); snapshot rỗng vẫn
+      bảo toàn `actual` đã công bố thật. Xem `economic_sync`.
     """
     processed = 0
     for ev in events:
@@ -165,9 +167,22 @@ def upsert_provider_events(
             else existing.revised_actual
         )
 
+        # Bản lưu tạm từ frame WS thiếu mốc: snapshot thiếu `actual` hoặc thiếu mốc KHÔNG
+        # được biến nó thành `released` chỉ vì snapshot có timestamp. Chỉ bằng chứng có mốc
+        # kèm actual (hoặc hủy có mốc) mới xác nhận. Ngược lại bản ĐÃ công bố thật (có mốc)
+        # giữ nguyên actual khi snapshot rỗng theo quy tắc bảo toàn ở trên.
+        is_provisional_existing = (
+            existing.status == "awaiting_release"
+            and existing.source_updated_at is None
+            and existing.actual is not None
+        )
+        confirmed_by_evidence = ev.source_updated_at is not None and (
+            ev.actual is not None or effective_cancelled
+        )
+        keep_provisional = is_provisional_existing and not confirmed_by_evidence
         status = (
             "awaiting_release"
-            if ev.ordering_uncertain
+            if ev.ordering_uncertain or keep_provisional
             else _compute_real_status(
                 release_at=ev.release_at,
                 actual=effective_actual,
@@ -189,7 +204,9 @@ def upsert_provider_events(
         existing.period = ev.period
         existing.status = status
         existing.source_url = ev.source_url
-        if ev.source_updated_at is not None:
+        # Snapshot chưa xác nhận bản tạm thì không tiến mốc nguồn: giữ dấu provisional
+        # (ts None) để snapshot có actual sau này vẫn là bằng chứng mới hơn hẳn.
+        if ev.source_updated_at is not None and not keep_provisional:
             existing.source_updated_at = ev.source_updated_at
         existing.received_at = received_at
         existing.is_simulated = False
@@ -210,10 +227,10 @@ def _out(row: EconomicEvent, now: datetime) -> EconomicEventOut:
             cancelled=row.status == "cancelled",
             now=now,
         )
-        # Bản lưu tạm từ frame WS thiếu LastUpdate: có `actual` nhưng chưa được snapshot
-        # có mốc đối soát (source_updated_at vẫn None) -> giữ awaiting, ẩn actual dù đã
-        # qua giờ công bố, cho tới khi snapshot xác nhận.
-        if row.status == "awaiting_release" and row.actual is not None and row.source_updated_at is None:
+        # Bản lưu tạm từ frame WS thiếu LastUpdate: trạng thái awaiting kèm `actual` chỉ xảy
+        # ra ở bản tạm chưa được snapshot xác nhận -> giữ awaiting, ẩn actual dù đã qua giờ
+        # công bố, cho tới khi snapshot có actual+mốc xác nhận (khi đó upsert chuyển released).
+        if row.status == "awaiting_release" and row.actual is not None:
             status = "awaiting_release"
         released = status == "released"
         actual = row.actual if released else None

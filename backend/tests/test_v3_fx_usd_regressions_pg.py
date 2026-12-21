@@ -698,9 +698,9 @@ def test_ws_url_keeps_client_secret_colon_and_parser_rejects_out_of_order() -> N
 
 
 def _snapshot_row(
-    event_id: str, actual: str, last_update: str, date: str = "2026-11-16T09:05:00"
+    event_id: str, actual: str, last_update: str | None, date: str = "2026-11-16T09:05:00"
 ) -> dict[str, Any]:
-    return {
+    row: dict[str, Any] = {
         "CalendarId": event_id,
         "Date": date,
         "Country": "United States",
@@ -711,8 +711,10 @@ def _snapshot_row(
         "Forecast": "0.1%",
         "Actual": actual,
         "SourceURL": "https://www.bls.gov/cpi/",
-        "LastUpdate": last_update,
     }
+    if last_update is not None:
+        row["LastUpdate"] = last_update
+    return row
 
 
 def test_ws_missing_timestamp_does_not_overwrite_published_and_snapshot_resolves(
@@ -1032,4 +1034,206 @@ def test_oanda_reconnect_rest_backfill_wins_over_tick_closed_candle(db_session: 
     assert bar.is_final is True and bar.close == Decimal("1.085")
     current = _eurusd_candle(factory, START + timedelta(minutes=1))
     assert current.is_final is False and current.close == Decimal("1.12000")
+
+
+def _ws_missing_ts(event_id: str, actual: str) -> str:
+    return json.dumps({
+        "calendarId": event_id,
+        "country": "United States",
+        "importance": 3,
+        "event": "CPI Uncertain Test",
+        "date": "2026-11-16T08:55:00",
+        "actual": actual,
+        "previous": "0.2%",
+        "forecast": "0.1%",
+    })
+
+
+def _uncertain_worker(factory: sessionmaker[Session], response: dict[str, str]) -> Any:
+    from app.services.economic_sync import CalendarSyncWorker
+
+    on = Settings(_env_file=None, usd_calendar_live=True, trading_economics_api_key=SecretStr("mock-key"))
+    return CalendarSyncWorker(
+        on, factory, lambda: START + timedelta(minutes=10),
+        http_get=lambda _u: response.__getitem__("body"),
+        sleep=lambda _s: asyncio.sleep(0),
+    )
+
+
+def _event_row(factory: sessionmaker[Session], event_id: str) -> EconomicEvent:
+    with factory() as check:
+        row = check.scalar(select(EconomicEvent).where(EconomicEvent.provider_event_id == event_id))
+        assert row is not None
+        check.expunge(row)
+        return row
+
+
+def test_reconciled_snapshot_is_committed_for_existing_event(db_session: Session) -> None:
+    """QA-60fc mục 2: snapshot đối soát phải được commit dù frame WS không áp dụng trực tiếp."""
+    factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+    seed = _ev(release_at=START - timedelta(minutes=1), actual=None, source_updated_at=START)
+    upsert_provider_events(db_session, [seed], received_at=START)
+    db_session.commit()
+
+    response = {"body": json.dumps([_snapshot_row("te-reg-1", "0.3%", "2026-11-16T09:01:00",
+                                                  date="2026-11-16T08:59:00")])}
+    # _snapshot_row dùng event_id làm CalendarId; ở đây là te-reg-1 như ca QA.
+    worker = _uncertain_worker(factory, response)
+    worker.apply_ws_once(_ws_missing_ts("te-reg-1", "0.3%"))
+    assert worker.pending_uncertain == {}
+    row = _event_row(factory, "te-reg-1")
+    assert row.actual == Decimal("0.3")
+    assert row.status == "released"
+
+
+def test_empty_snapshot_does_not_confirm_unverified_ws_actual_and_api_hides_it(
+    db_session: Session,
+    new_client: Callable[..., TestClient],
+) -> None:
+    """QA-60fc mục 1: snapshot cùng ID, actual rỗng + có timestamp KHÔNG xác nhận actual tạm."""
+    factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+    response = {"body": json.dumps([_snapshot_row("sec-empty", "", "2026-11-16T09:01:00",
+                                                  date="2026-11-16T08:59:00")])}
+    worker = _uncertain_worker(factory, response)
+    worker.apply_ws_once(_ws_missing_ts("sec-empty", "0.3%"))
+
+    assert set(worker.pending_uncertain) == {"sec-empty"}
+    row = _event_row(factory, "sec-empty")
+    assert row.status == "awaiting_release"
+    assert row.actual == Decimal("0.3")  # lưu tạm trong DB, chưa xác nhận
+
+    from app.services.economic_calendar import _out
+
+    out = _out(row, START + timedelta(minutes=10))
+    assert out.actual is None and out.released is False and out.status == "awaiting_release"
+
+    client = new_client(usd_calendar_live=True)
+    register_and_login(client, "reg-empty-snap@example.com", PASSWORD_A)
+    items = client.get(URL).json()["items"]
+    [item] = [entry for entry in items if entry["title"] == "CPI Uncertain Test"]
+    assert item["actual"] is None and item["released"] is False
+    assert "0,3" not in (item["summary_vi"] or "")
+
+
+def test_snapshot_confirming_zero_and_differing_actuals_resolve_immediately(db_session: Session) -> None:
+    factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+
+    # Bằng 0: snapshot actual 0% (có giá trị) xác nhận ứng viên 0% -> released với "0".
+    response_zero = {"body": json.dumps([_snapshot_row("sec-zero", "0%", "2026-11-16T09:06:00",
+                                                      date="2026-11-16T08:59:00")])}
+    worker_zero = _uncertain_worker(factory, response_zero)
+    worker_zero.apply_ws_once(_ws_missing_ts("sec-zero", "0%"))
+    assert worker_zero.pending_uncertain == {}
+    row = _event_row(factory, "sec-zero")
+    assert row.status == "released" and row.actual == Decimal("0")
+
+    # Khác giá trị: snapshot có mốc+actual là thẩm quyền cuối -> released theo snapshot (0.4).
+    response_diff = {"body": json.dumps([_snapshot_row("sec-diff", "0.4%", "2026-11-16T09:06:00",
+                                                      date="2026-11-16T08:59:00")])}
+    worker_diff = _uncertain_worker(factory, response_diff)
+    worker_diff.apply_ws_once(_ws_missing_ts("sec-diff", "0.9%"))
+    assert worker_diff.pending_uncertain == {}
+    row = _event_row(factory, "sec-diff")
+    assert row.status == "released" and row.actual == Decimal("0.4")
+
+
+def test_snapshot_without_timestamp_or_stale_does_not_confirm(db_session: Session) -> None:
+    factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+
+    # Thiếu timestamp: snapshot có actual khớp cũng không đủ bằng chứng xác nhận.
+    response_no_ts = {"body": json.dumps([_snapshot_row("sec-nots", "0.3%", None,
+                                                       date="2026-11-16T08:59:00")])}
+    worker_no_ts = _uncertain_worker(factory, response_no_ts)
+    worker_no_ts.apply_ws_once(_ws_missing_ts("sec-nots", "0.3%"))
+    assert set(worker_no_ts.pending_uncertain) == {"sec-nots"}
+    row = _event_row(factory, "sec-nots")
+    assert row.status == "awaiting_release" and row.source_updated_at is None
+
+    # Cũ hơn: snapshot mốc cũ hơn bản đã công bố -> bị bỏ qua, giữ nguyên chờ + số đã công bố.
+    with factory() as seed_db:
+        published = _ev(
+            provider_event_id="sec-stale", release_at=START - timedelta(minutes=1),
+            actual=Decimal("0.3"), source_updated_at=START + timedelta(minutes=5),
+        )
+        upsert_provider_events(seed_db, [published], received_at=START + timedelta(minutes=5))
+        seed_db.commit()
+    response_stale = {"body": json.dumps([_snapshot_row("sec-stale", "0.9%", "2026-11-16T09:00:00",
+                                                        date="2026-11-16T08:59:00")])}
+    worker_stale = _uncertain_worker(factory, response_stale)
+    worker_stale.apply_ws_once(_ws_missing_ts("sec-stale", "0.9%"))
+    assert set(worker_stale.pending_uncertain) == {"sec-stale"}
+    row = _event_row(factory, "sec-stale")
+    assert row.status == "released" and row.actual == Decimal("0.3")
+
+
+def test_empty_snapshot_preserves_published_actual_unlike_provisional(db_session: Session) -> None:
+    factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+    with factory() as seed_db:
+        published = _ev(
+            provider_event_id="sec-pub", release_at=START - timedelta(minutes=1),
+            actual=Decimal("0.3"), source_updated_at=START,
+        )
+        upsert_provider_events(seed_db, [published], received_at=START)
+        seed_db.commit()
+
+    response = {"body": json.dumps([_snapshot_row("sec-pub", "", "2026-11-16T09:06:00",
+                                                  date="2026-11-16T08:59:00")])}
+    worker = _uncertain_worker(factory, response)
+    worker.apply_ws_once(_ws_missing_ts("sec-pub", "0.9%"))
+    # Ứng viên khác vẫn chờ (snapshot rỗng không xác nhận), nhưng actual ĐÃ công bố được bảo toàn.
+    assert set(worker.pending_uncertain) == {"sec-pub"}
+    row = _event_row(factory, "sec-pub")
+    assert row.status == "released" and row.actual == Decimal("0.3")
+
+    # Frame trùng lặp thiếu mốc với bản tạm: vẫn một mục chờ duy nhất, không nhân bản/không xác nhận.
+    response_empty = {"body": "[]"}
+    worker2 = _uncertain_worker(factory, response_empty)
+    assert worker2.apply_ws_once(_ws_missing_ts("sec-pub", "0.9%")) == 0
+    assert set(worker2.pending_uncertain) == {"sec-pub"}
+
+
+def test_commit_failure_keeps_pending_and_retry_succeeds(db_session: Session) -> None:
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from app.services.economic_sync import CalendarSyncWorker
+
+    normal_factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+    with normal_factory() as seed_db:
+        seed = _ev(
+            provider_event_id="sec-flaky", release_at=START - timedelta(minutes=1),
+            actual=None, source_updated_at=START,
+        )
+        upsert_provider_events(seed_db, [seed], received_at=START)
+        seed_db.commit()
+
+    class _FlakySession(Session):
+        fail_next = True
+
+        def commit(self) -> None:  # noqa: D102
+            if type(self).fail_next:
+                type(self).fail_next = False
+                raise SQLAlchemyError("mock commit failure")
+            super().commit()
+
+    flaky_factory = sessionmaker(bind=db_session.get_bind(), class_=_FlakySession, expire_on_commit=False)
+    on = Settings(_env_file=None, usd_calendar_live=True, trading_economics_api_key=SecretStr("mock-key"))
+    response = {"body": json.dumps([_snapshot_row("sec-flaky", "0.3%", "2026-11-16T09:01:00",
+                                                  date="2026-11-16T08:59:00")])}
+    worker = CalendarSyncWorker(
+        on, flaky_factory, lambda: START + timedelta(minutes=10),
+        http_get=lambda _u: response["body"], sleep=lambda _s: asyncio.sleep(0),
+    )
+
+    # Commit lỗi: ngoại lệ lan ra, CHƯA báo xác nhận — DB giữ nguyên, ứng viên vẫn chờ.
+    with pytest.raises(SQLAlchemyError):
+        worker.apply_ws_once(_ws_missing_ts("sec-flaky", "0.3%"))
+    assert set(worker.pending_uncertain) == {"sec-flaky"}
+    row = _event_row(normal_factory, "sec-flaky")
+    assert row.actual is None and row.status != "released"
+
+    # Thử lại qua vòng snapshot: commit thành công mới xóa chờ và công bố actual.
+    assert worker.sync_once() == 1
+    assert worker.pending_uncertain == {}
+    row = _event_row(normal_factory, "sec-flaky")
+    assert row.actual == Decimal("0.3") and row.status == "released"
 

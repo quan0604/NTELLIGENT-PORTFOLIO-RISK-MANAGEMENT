@@ -145,29 +145,69 @@ def _fetch_snapshot_events(
     return provider.parse_snapshot(rows)
 
 
+def _snapshot_confirms_candidate(
+    snapshot_ev: NormalizedEconomicEvent, row: EconomicEvent | None
+) -> bool:
+    """Snapshot chỉ đủ bằng chứng xác nhận/thay thế ứng viên WS thiếu mốc khi thỏa mọi điều kiện:
+
+    - có `source_updated_at` (snapshot thiếu mốc không xếp được thứ tự -> không xác nhận);
+    - có `actual` (snapshot actual rỗng không xác nhận actual tạm; `actual=0` là có giá trị,
+      kiểm tra bằng `is not None`, không dùng truthiness);
+    - không cũ hơn mốc của bản lưu hiện tại; mốc bằng nhau chỉ xác nhận khi tái khẳng định
+      đúng `actual` đã lưu (upsert cũng không áp giá khác ở mốc bằng nhau).
+    Snapshot khớp hoặc khác giá trị đều xác nhận theo nghĩa snapshot (có mốc + có actual) là
+    thẩm quyền cuối: khớp -> xác nhận ứng viên, khác -> thay thế ứng viên.
+    """
+    if snapshot_ev.source_updated_at is None or snapshot_ev.actual is None:
+        return False
+    if row is None or row.source_updated_at is None:
+        return True
+    if snapshot_ev.source_updated_at < row.source_updated_at:
+        return False
+    if snapshot_ev.source_updated_at == row.source_updated_at:
+        return snapshot_ev.actual == row.actual
+    return True
+
+
 def _sync_snapshot_detailed(
     db: Session,
     settings: Settings,
     provider: TradingEconomicsAdapter,
     http_get: Callable[[str], str] | None,
     received_at: datetime,
-) -> tuple[int, set[str]]:
-    """Upsert snapshot và trả (số bản ghi, tập event_id snapshot vừa cấp có mốc/thẩm quyền đối soát)."""
+) -> tuple[int, set[str], bool]:
+    """Upsert snapshot, trả (số bản ghi xử lý, tập event_id đủ điều kiện xác nhận, có snapshot hay không).
+
+    Tập đủ điều kiện được tính TRƯỚC upsert theo bản lưu hiện tại (xem `_snapshot_confirms_candidate`);
+    chỉ sự kiện trong tập này mới được xóa khỏi danh sách chờ — và chỉ sau khi caller commit thành công.
+    """
     events = _fetch_snapshot_events(settings, provider, http_get)
     if not events:
-        return 0, set()
+        return 0, set(), False
+    eligible: set[str] = set()
+    for ev in events:
+        row = _load_event_row(db, provider.provider, ev.provider_event_id)
+        if _snapshot_confirms_candidate(ev, row):
+            eligible.add(ev.provider_event_id)
     count = upsert_provider_events(db, events, received_at=received_at)
-    return count, {ev.provider_event_id for ev in events}
+    return count, eligible, True
 
 
 @dataclass(frozen=True, slots=True)
 class CalendarWsApplyResult:
-    """Kết quả áp dụng một bản tin WS: đã ghi bao nhiêu, còn bao nhiêu chưa xác định được thứ tự."""
+    """Kết quả áp dụng một bản tin WS: đã ghi bao nhiêu, còn bao nhiêu chưa xác định được thứ tự.
+
+    `resolved_uncertain_ids`/`reconciled` mới là đủ điều kiện xóa chờ; caller sở hữu giao dịch
+    PHẢI commit thành công trước khi xóa chờ (`snapshot_synced` cho biết snapshot đối soát đã
+    thay đổi DB trong giao dịch này kể cả khi `applied=0`, để caller commit phần đó).
+    """
 
     applied: int
     uncertain: tuple[NormalizedEconomicEvent, ...] = ()
     resolved_uncertain_ids: tuple[str, ...] = ()
     reconciled: bool = False
+    snapshot_synced: bool = False
+    candidates: tuple[NormalizedEconomicEvent, ...] = ()
 
 
 def _load_event_row(db: Session, provider_name: str, event_id: str) -> EconomicEvent | None:
@@ -196,9 +236,13 @@ def apply_calendar_ws_message_detailed(
     - Không có bản ghi nào trong DB: lưu tạm (`awaiting_release`, API ẩn `actual`) để không mất
       cập nhật, đồng thời đưa vào danh sách chờ xác nhận và đối soát snapshot ngay.
     - Đã có bản ghi có mốc thời gian hoặc đã công bố `actual`: KHÔNG ghi đè. Đưa vào danh sách
-      chờ, đối soát snapshot; snapshot có mốc là thẩm quyền cuối (khớp -> xác nhận, khác -> thay
-      thế và ứng viên thiếu mốc bị coi là bị thay thế). Snapshot rỗng/lỗi -> giữ nguyên ở trạng
-      thái chờ, ghi log cảnh báo; worker thử lại ở mỗi vòng polling snapshot.
+      chờ, đối soát snapshot. Snapshot chỉ là bằng chứng xác nhận khi có mốc, có `actual`
+      (`0` tính là có) và không cũ hơn bản lưu (xem `_snapshot_confirms_candidate`): khớp ->
+      xác nhận, khác -> thay thế. Snapshot actual rỗng/thiếu mốc/cũ hơn KHÔNG xác nhận actual
+      tạm (và không biến bản tạm thành `released`); với bản đã công bố thật, snapshot rỗng vẫn
+      bảo toàn actual đã công bố như trước. Snapshot rỗng/lỗi -> giữ trạng thái chờ + log; worker
+      thử lại ở mỗi vòng polling. Hàm này chỉ flush: caller phải commit (kể cả khi `applied=0`
+      nhưng `snapshot_synced`) và chỉ xóa chờ SAU commit thành công.
     - Giả định: chỉ snapshot REST (có `LastUpdate`) mới xác định được thứ tự; thứ tự đến của frame
       WS một mình không đủ tin cậy (frame có thể bị phát lại sau reconnect). Giới hạn: ứng viên
       xung đột chỉ nằm trong bộ nhớ tiến trình chờ xác nhận (bản lưu tạm của sự kiện mới được giữ
@@ -237,13 +281,14 @@ def apply_calendar_ws_message_detailed(
     applied = upsert_provider_events(db, applicable, received_at=received) if applicable else 0
     remaining = list(pending) + list(provisional)
     resolved_ids: list[str] = []
-    reconciled = False
+    snapshot_synced = False
     if remaining and reconcile_snapshot:
-        _synced, snapshot_ids = _sync_snapshot_detailed(db, settings, provider, http_get, received)
-        reconciled = bool(snapshot_ids)
+        _synced, eligible_ids, snapshot_synced = _sync_snapshot_detailed(
+            db, settings, provider, http_get, received
+        )
         still_pending: list[NormalizedEconomicEvent] = []
         for ev in remaining:
-            if ev.provider_event_id in snapshot_ids:
+            if ev.provider_event_id in eligible_ids:
                 resolved_ids.append(ev.provider_event_id)
             else:
                 still_pending.append(ev)
@@ -259,7 +304,9 @@ def apply_calendar_ws_message_detailed(
         applied=applied,
         uncertain=tuple(remaining),
         resolved_uncertain_ids=tuple(resolved_ids),
-        reconciled=reconciled,
+        reconciled=bool(resolved_ids),
+        snapshot_synced=snapshot_synced,
+        candidates=tuple(uncertain_all),
     )
 
 
@@ -353,12 +400,14 @@ class CalendarSyncWorker:
         if not self._settings.usd_calendar_live:
             return 0
         with self._factory() as db:
-            count, snapshot_ids = _sync_snapshot_detailed(
+            count, eligible_ids, snapshot_synced = _sync_snapshot_detailed(
                 db, self._settings, self._adapter, self._http_get, self._clock()
             )
-            if count:
+            # Commit mọi thay đổi snapshot (kể cả khi chỉ cập nhật trường khác actual) TRƯỚC khi xóa chờ;
+            # lỗi commit lan ra ngoài và danh sách chờ giữ nguyên.
+            if count or snapshot_synced:
                 db.commit()
-            self._resolve_pending(snapshot_ids)
+            self._resolve_pending(eligible_ids)
             return count
 
     def apply_ws_once(self, raw: str | dict[str, Any] | list[dict[str, Any]]) -> int:
@@ -373,12 +422,27 @@ class CalendarSyncWorker:
                 http_get=self._http_get,
                 received_at=self._clock(),
             )
+            # Dựng danh sách chờ mới NHƯNG chỉ áp dụng sau khi commit thành công: lỗi commit
+            # rollback DB và giữ ứng viên (kể cả ứng viên vừa đủ điều kiện đối soát) ở trạng
+            # thái chờ để thử lại, không bao giờ báo đã xác nhận khi dữ liệu chưa được lưu.
+            new_pending = dict(self._pending_uncertain)
             for event_id in result.resolved_uncertain_ids:
-                self._pending_uncertain.pop(event_id, None)
+                new_pending.pop(event_id, None)
             for ev in result.uncertain:
-                self._pending_uncertain[ev.provider_event_id] = ev
-            if result.applied:
-                db.commit()
+                new_pending[ev.provider_event_id] = ev
+            if result.applied or result.snapshot_synced:
+                try:
+                    db.commit()
+                except Exception as exc:  # noqa: BLE001 - rollback + giữ chờ, lỗi lan ra vòng lặp WS
+                    db.rollback()
+                    for ev in result.candidates:
+                        self._pending_uncertain[ev.provider_event_id] = ev
+                    logger.warning(
+                        "Lịch USD: commit đối soát snapshot lỗi (%s); giữ trạng thái chờ để thử lại.",
+                        exc.__class__.__name__,
+                    )
+                    raise
+            self._pending_uncertain = new_pending
             return result.applied
 
     async def _wait_or_stop(self, stop: asyncio.Event, seconds: float) -> None:
