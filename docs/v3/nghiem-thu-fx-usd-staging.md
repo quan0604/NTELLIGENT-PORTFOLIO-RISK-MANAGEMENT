@@ -94,7 +94,7 @@ kia vẫn **BLOCKED**. Không bước nào dưới đây tự động cấp quy�
 | **B. Thu mẫu có kiểm soát** | Đây là **bước chuẩn bị riêng** (hoặc pha 1 có kiểm soát của một lượt staging nếu chủ dự án phê duyệt rõ như vậy) — không phải nghiệm thu. Thu đúng danh sách mẫu ở 1.1/1.2, không mở rộng phạm vi. **Sau thu mẫu phải dừng** theo cổng E. Mẫu lỗi/quota của TE là tùy chọn: chỉ ghi nhận nếu xảy ra tự nhiên trong phạm vi đã duyệt, không chủ động gây lỗi/quota ngoài phạm vi được cho phép | 3×PRICE + HEARTBEAT, REST M1 complete/incomplete, 1 lỗi sai token | Snapshot trước/sau một kỳ importance 3 đã chọn + frame WS của kỳ đó (bắt buộc); lỗi/quota/`actual=0` chỉ nếu xảy ra tự nhiên (tùy chọn) |
 | **C. Đối chiếu hợp đồng** | Người chuẩn bị cấu hình đối chiếu payload với adapter + tài liệu nhà cung cấp; QA/tester độc lập xem lại kết quả đối chiếu. Thiếu trường/khác định dạng/thiếu bằng chứng **bắt buộc**: ghi sai khác, giữ **BLOCKED**, không ép khớp. Mẫu tùy chọn chưa gặp: ghi "chưa quan sát", không chặn cổng C/D nhưng ghi nhận là giới hạn chưa có bằng chứng. Cần sửa mã/cấu hình: tạo SHA mới + chạy kiểm thử + chuyển QA độc lập **trước khi** đi tiếp | Đối chiếu PRICE/REST với `oanda.py` (gồm nano-giây, `complete`, `volume`); lịch phiên tài khoản với `fx_session.py` | Đối chiếu snapshot/WS với `economic_provider.py` (gồm frame có/không có `LastUpdate`, `actual=0`, đơn vị) |
 | **D. Trước nghiệm thu thật** | CI xanh trên **đúng SHA** sẽ chạy; image theo digest; `compose config` + preflight đạt với env của lượt; chủ dự án cho phép riêng lượt staging nghiệm thu. Quyền thu mẫu (pha B) **không** thay thế cổng này | Áp dụng khi cổng A–C của OANDA đạt | Áp dụng khi cổng A–C của TE đạt |
-| **E. Dừng / rollback** | Dừng khi: đạt mục tiêu pha, sai khác hợp đồng chưa xử lý, lỗi bảo mật/secret, hoặc chủ dự án yêu cầu. **Dừng một nguồn không đồng nghĩa dừng toàn bộ stack** — cấu hình hợp lệ cho từng trường hợp ở đoạn dưới bảng. Bằng chứng đã che được giữ nguyên; ghi trạng thái **BLOCKED** (thiếu quyền/dữ kiện) hoặc **FAIL** (đã chạy và sai yêu cầu) cho từng nguồn | EURUSD về simulated, dữ liệu OANDA đã thu giữ nguyên trong DB staging | Lịch về demo mặc định (`is_simulated`), sự kiện thật đã thu giữ nguyên trong DB staging |
+| **E. Dừng / rollback** | Ba loại dừng phải phân biệt: **(i) dừng có kế hoạch một nguồn** (đạt mục tiêu pha, kết thúc bước thu mẫu/kịch bản của nguồn đó); **(ii) dừng toàn bộ** theo kế hoạch (cả hai nguồn về `false`); **(iii) dừng khẩn cấp** do nghi lộ secret, sự cố bảo mật hoặc yêu cầu chủ dự án. Loại (iii) **giữ nguyên trạng thái dừng**: không mặc nhiên `up`/`recreate` hay khởi động lại để "xác minh" — chỉ khởi động lại khi sự cố đã khắc phục (secret đã thu hồi/xoay, env mới), đủ điều kiện của lượt chạy tương ứng và có sự cho phép phù hợp. **Dừng một nguồn không đồng nghĩa dừng toàn bộ stack** — cấu hình hợp lệ cho từng trường hợp ở đoạn dưới bảng. Bằng chứng đã che được giữ nguyên; ghi trạng thái **BLOCKED** (thiếu quyền/dữ kiện) hoặc **FAIL** (đã chạy và sai yêu cầu) cho từng nguồn | EURUSD về simulated, dữ liệu OANDA đã thu giữ nguyên trong DB staging | Lịch về demo mặc định (`is_simulated`), sự kiện thật đã thu giữ nguyên trong DB staging |
 
 **Dừng một nguồn, nguồn còn lại tiếp tục** (cả ba cấu hình đã kiểm bằng render + preflight với giá trị giả):
 
@@ -102,12 +102,15 @@ kia vẫn **BLOCKED**. Không bước nào dưới đây tự động cấp quy�
 - **Chỉ dừng lịch USD, giữ EURUSD:** đặt `IPRM_STAGING_USD_CALENDAR_LIVE=false`, giữ `IPRM_STAGING_EURUSD_LIVE=true` + token/account + endpoint Practice. Bắt buộc `IPRM_FEED_MODE=live` (giữ overlay `staging-live`) vì OANDA chỉ chạy ở live.
 - **Cả hai nguồn về `false`:** đặt cả hai cờ `IPRM_STAGING_*` là `false` **và bỏ overlay `staging-live`** để `IPRM_FEED_MODE=simulated` như base staging. Lưu ý: giữ overlay (mode `live`) khi cả hai cờ `false` sẽ bị preflight từ chối — không dùng tổ hợp đó làm cấu hình rollback.
 
-**Các bước xác minh sau khi đổi cấu hình dừng (áp dụng cho cả dừng một nguồn và dừng toàn bộ):**
+**Các bước xác minh sau khi đổi cấu hình dừng có kế hoạch (áp dụng cho cả dừng một nguồn và dừng toàn bộ):**
 
 1. Render `docker compose config` của lượt chạy và chỉ đọc các field cờ/`IPRM_FEED_MODE` của backend+feed (không in env đã nội suy/secret): backend và feed phải khớp từng cờ; mode đúng như trường hợp đã chọn ở trên.
 2. Chạy `staging_preflight.py` với config đã render — phải đạt trước khi recreate.
-3. Tạo lại backend+feed (`docker compose up -d backend feed` với đúng file/project của lượt) — biến môi trường chỉ có hiệu lực khi container được tạo lại, không dùng `restart`.
-4. Kiểm trạng thái nguồn trên UI/API và `feed_status.detail`: nguồn đã dừng không còn ở trạng thái live/OANDA, nguồn còn tiếp tục vẫn live; với EURUSD đã dừng, quote về simulated; với lịch đã dừng, API trả dữ liệu mô phỏng mặc định.
+3. Tạo lại backend+feed (`docker compose up -d backend feed` với đúng file/project của lượt) — biến môi trường chỉ có hiệu lực khi container được tạo lại, không dùng `restart`. *Bước này chỉ thực hiện trong dừng có kế hoạch đã được phê duyệt; dừng khẩn cấp (loại iii ở cổng E) giữ nguyên trạng thái dừng, không recreate.*
+4. Kiểm trạng thái từng nguồn theo kênh quan sát thực tế của hệ thống hiện tại:
+   - EURUSD/Binance: `feed_status.detail` (chỉ gồm spot/futures và `oanda` khi EURUSD live) và nguồn quote trên API/UI.
+   - Lịch USD: **không có mục `calendar` trong `feed_status.detail`** (calendar worker không nằm trong bảng health của feed) — xác minh qua API/UI sự kiện (`status`, `released`, `actual`, `source_updated_at`), nhãn trạng thái trên UI, và log của `economic_sync` (thiếu khóa, lỗi snapshot/WS, ứng viên chờ chưa đối soát, commit lỗi). Đây là giới hạn quan sát còn lại: không có tín hiệu health riêng cho worker lịch ngoài các log này.
+   - Nguồn đã dừng không còn ở trạng thái live; nguồn còn tiếp tục vẫn live.
 5. Giữ nguyên bằng chứng đã che secret trong thư mục hồ sơ của lượt và DB staging; không `down -v` hay xóa volume khi chưa có phê duyệt riêng.
 
 Chưa thực hiện ở lượt chuẩn bị này: cả hai nguồn đang dừng ở **trước cổng A** (chưa có
@@ -121,7 +124,7 @@ quyền truy cập/gói được xác nhận) nên trạng thái là **BLOCKED**
 | Truyền secret | Chỉ feed nhận `IPRM_OANDA_API_TOKEN` / `IPRM_TRADING_ECONOMICS_API_KEY` (staging: qua `IPRM_STAGING_*`); backend không nhận secret provider. Không có secret literal trong tệp Compose |
 | `IPRM_FEED_MODE` | Base staging: `simulated` (giữ nguyên). Lượt FX riêng: nạp thêm `compose.v3.staging-live.yaml` (chỉ đặt `IPRM_FEED_MODE=live` cho feed). Preflight chấp nhận `live` **chỉ khi** có ít nhất một cờ FX bật kèm đủ cấu hình provider và backend/feed khớp cờ; `live` không cờ hoặc cờ lệch vẫn bị từ chối |
 | Đường chạy worker | `live`: spot/futures/watchdog/simulator/mailer + OANDA (khi đủ cờ+token+account) + calendar worker (khi đủ cờ+key). `simulated`: simulator/mailer + calendar worker khi bật cờ lịch (OANDA không chạy ở simulated — đúng thiết kế, preflight chặn tổ hợp lệch này) |
-| Health | Feed: healthcheck tiến trình `python -m app.feed`; backend: kiểm PostgreSQL qua image; trạng thái nguồn nằm trong `feed_status.detail` |
+| Health | Feed: healthcheck tiến trình `python -m app.feed`; backend: kiểm PostgreSQL qua image; `feed_status.detail` công bố trạng thái spot/futures và `oanda` (khi EURUSD live) — **không có mục riêng cho calendar worker** (xác minh lịch qua API/UI sự kiện và log `economic_sync`, xem cổng E) |
 | Dừng | Calendar worker thoát ngay khi `stop` đặt (kể cả lúc WS im lặng/backoff/polling). Vòng OANDA nay cũng đua từng lần chờ dòng với `stop` và hủy finalizer (kiểm thử mock stream im lặng). Luồng Binance còn dựa vào ping của websocket + backoff tối đa 30 giây + thời gian ân hạn của container khi dừng |
 | Phục hồi | Binance/OANDA: backoff 1→30 giây, REST bù khoảng thiếu khi nối lại; OANDA có finalizer REST mỗi 60 giây đối soát nến đã qua phút; calendar: snapshot polling 300 giây + thử lại ứng viên chờ mỗi vòng |
 | Giới hạn đã biết | `sync_once` chạy trong thread nên không hủy ngang được (kiểm tra `stop` ngay sau khi xong); ứng viên WS xung đột chỉ nằm trong bộ nhớ tiến trình (bản tạm của sự kiện mới được lưu bền trong DB) |
@@ -138,8 +141,10 @@ docker compose --env-file <env lượt chạy> -p <project-staging> \
 
 Mỗi lần `up` phải thuộc một pha đã qua cổng tương ứng ở mục 1.4 (pha B thu mẫu hoặc lượt
 nghiệm thu sau cổng D) — preflight đạt là điều kiện cần, không thay thế các cổng đó.
-Rollback/dừng theo cổng E: bỏ tệp `staging-live` + tắt hai cờ `IPRM_STAGING_*` của nguồn
-tương ứng là quay về hành vi staging mô phỏng trước đây.
+Rollback/dừng theo cổng E và các trường hợp ở đoạn "Dừng một nguồn" trong mục 1.4: khi chỉ
+dừng lịch USD mà EURUSD tiếp tục thì **giữ overlay `staging-live`** (feed ở `live`); chỉ khi
+cả hai nguồn về `false` mới bỏ overlay để feed về `simulated` như base staging. Sau dừng
+khẩn cấp (secret/sự cố/yêu cầu chủ dự án) không mặc nhiên `up`/recreate — xem cổng E loại (iii).
 
 ## 3. Kịch bản bằng chứng EURUSD (thực hiện ở lượt staging nghiệm thu, sau cổng D)
 
@@ -162,9 +167,12 @@ gồm thời điểm (UTC + Asia/Ho_Chi_Minh), image digest, project name. Khôn
 5. **Kết nối lại và bù khoảng thiếu:** khởi động lại feed; kiểm tra REST bù các phút thiếu
    thành nến hoàn tất (`is_final=true`), không trùng lặp nến, EURUSD vẫn chỉ nguồn `oanda`
    (không xen nến simulated).
-6. **Trở về mô phỏng:** tắt `IPRM_STAGING_EURUSD_LIVE`, đặt lại `IPRM_FEED_MODE=simulated`
-   (bỏ overlay live), khởi động lại; xác nhận EURUSD quay về quote/nến simulated và nhãn
-   mô phỏng, dữ liệu OANDA cũ không bị ghi đè.
+6. **Trở về mô phỏng (kết thúc lượt đã phê duyệt):** tắt `IPRM_STAGING_EURUSD_LIVE` qua biến
+   staging chung (backend+feed cùng đổi); nếu lịch USD cũng đã tắt thì bỏ overlay live để
+   feed về `simulated`, nếu lịch còn chạy thì giữ nguyên cấu hình hợp lệ của nó theo cổng E.
+   Chỉ recreate để xác minh trong phạm vi lượt đã được phê duyệt; xác nhận EURUSD quay về
+   quote/nến simulated và nhãn mô phỏng, dữ liệu OANDA cũ không bị ghi đè. Dừng khẩn cấp
+   thì giữ nguyên trạng thái dừng, không tự khởi động lại (cổng E loại iii).
 
 ## 4. Kịch bản bằng chứng lịch USD (thực hiện ở lượt staging nghiệm thu, sau cổng D)
 
@@ -180,14 +188,21 @@ Tiền điều kiện: cổng A–C của Trading Economics (mục 1.4) đã đ�
 3. **Actual đã xác nhận:** ghi nhận khoảnh khắc chuyển `released`: actual hiển thị, surprise
    so forecast, tóm tắt tiếng Việt sinh từ số đã công bố; đối chiếu với snapshot REST
    (cùng `CalendarId`, `LastUpdate` mới hơn) và giá trị tại nguồn.
-4. **Đối soát snapshot/WebSocket:** ghi log nghiệp vụ (không chứa key) cho: frame WS khớp
-   snapshot; frame thiếu `LastUpdate` vào diện chờ rồi được snapshot xác nhận/thay thế;
-   snapshot rỗng (sự kiện chưa có actual) không làm mất số đã công bố.
-5. **Các ca biên cần bắt gặp trong lúc chạy:** một actual bằng 0 nếu kỳ được chọn có
-   (không bịa số), một lần sửa số/sửa kỳ trước (`revised`) nếu nguồn phát hành,
-   một thông điệp trùng hoặc đến muộn không làm thay đổi số đã công bố.
-6. **Sau công bố:** snapshot polling vẫn giữ nguyên actual đã xác nhận; tắt cờ lịch và
-   khởi động lại backend/feed để xác nhận lịch quay về dữ liệu mô phỏng mặc định.
+4. **Đối soát snapshot/WebSocket:** ghi log nghiệp vụ (không chứa key) cho các trường hợp
+   thực tế xảy ra trong lúc chạy: frame WS khớp snapshot; nếu frame thiếu `LastUpdate` thì
+   ghi nhận việc vào diện chờ rồi được snapshot xác nhận/thay thế; snapshot rỗng (sự kiện
+   chưa có actual) không làm mất số đã công bố.
+5. **Ca biên tùy chọn — chỉ ghi nhận khi xảy ra tự nhiên** trong phạm vi đã duyệt: actual
+   bằng 0 (nếu kỳ được chọn có, không bịa số), sửa số/sửa kỳ trước (`revised`) nếu nguồn
+   phát hành, thông điệp trùng/đến muộn, phản hồi lỗi/quota. Nếu không gặp trong lúc chạy:
+   ghi **"chưa quan sát"** kèm giới hạn bằng chứng tương ứng (ví dụ hành vi khi lỗi chưa
+   được xác nhận) — các ca này không phải điều kiện ngầm để đạt kịch bản, thống nhất với
+   cổng B/C và mục 5C.
+6. **Sau công bố:** snapshot polling vẫn giữ nguyên actual đã xác nhận; kết thúc lượt bằng
+   dừng có kế hoạch theo cổng E (tắt cờ lịch qua biến staging chung; nếu EURUSD còn chạy
+   thì giữ overlay `staging-live`/mode `live`, nếu cả hai cùng về `false` thì bỏ overlay về
+   `simulated`) và chỉ recreate để xác minh trong phạm vi đã phê duyệt. Dừng khẩn cấp giữ
+   nguyên trạng thái dừng, không tự khởi động lại.
 
 ## 5. Điều kiện phải hoàn tất trước lượt staging nghiệm thu (sau các cổng A–C)
 
