@@ -1479,9 +1479,48 @@ def test_preflight_accepts_complete_live_staging_fx_config() -> None:
     feed_env["IPRM_OANDA_API_TOKEN"] = _FAKE_SECRET
     feed_env["IPRM_OANDA_ACCOUNT_ID"] = "001-001-0000000-001"
     feed_env["IPRM_TRADING_ECONOMICS_API_KEY"] = _FAKE_SECRET
+    feed_env["IPRM_OANDA_REST_URL"] = "https://api-fxpractice.oanda.com"
+    feed_env["IPRM_OANDA_STREAM_URL"] = "https://stream-fxpractice.oanda.com/"
     result = _run_preflight(config)
     assert result.returncode == 0, result.stderr
     assert _FAKE_SECRET not in result.stdout + result.stderr
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    ["production_both", "production_rest_only", "malformed_url", "http_scheme", "missing_url", "url_with_query"],
+)
+def test_preflight_rejects_non_practice_oanda_endpoints(mutation: str) -> None:
+    config = _valid_staging_config()
+    services = config["services"]
+    feed_env = services["feed"]["environment"]
+    backend_env = services["backend"]["environment"]
+    feed_env["IPRM_FEED_MODE"] = "live"
+    for flag in ("IPRM_EURUSD_LIVE", "IPRM_USD_CALENDAR_LIVE"):
+        backend_env[flag] = "true"
+        feed_env[flag] = "true"
+    feed_env["IPRM_OANDA_API_TOKEN"] = _FAKE_SECRET
+    feed_env["IPRM_OANDA_ACCOUNT_ID"] = "001-001-0000000-001"
+    feed_env["IPRM_TRADING_ECONOMICS_API_KEY"] = _FAKE_SECRET
+    feed_env["IPRM_OANDA_REST_URL"] = "https://api-fxpractice.oanda.com"
+    feed_env["IPRM_OANDA_STREAM_URL"] = "https://stream-fxpractice.oanda.com"
+    if mutation == "production_both":
+        feed_env["IPRM_OANDA_REST_URL"] = "https://api-fxtrade.oanda.com"
+        feed_env["IPRM_OANDA_STREAM_URL"] = "https://stream-fxtrade.oanda.com"
+    elif mutation == "production_rest_only":
+        feed_env["IPRM_OANDA_REST_URL"] = "https://api-fxtrade.oanda.com"
+    elif mutation == "malformed_url":
+        feed_env["IPRM_OANDA_STREAM_URL"] = "không-phải-url"
+    elif mutation == "http_scheme":
+        feed_env["IPRM_OANDA_REST_URL"] = "http://api-fxpractice.oanda.com"
+    elif mutation == "missing_url":
+        del feed_env["IPRM_OANDA_STREAM_URL"]
+    elif mutation == "url_with_query":
+        feed_env["IPRM_OANDA_REST_URL"] = "https://api-fxpractice.oanda.com?x=1"
+    result = _run_preflight(config)
+    assert result.returncode != 0, mutation
+    assert "FAILED" in result.stderr, mutation
+    assert _FAKE_SECRET not in result.stdout + result.stderr, mutation
 
 
 def test_preflight_rejects_live_feed_without_any_fx_flag() -> None:

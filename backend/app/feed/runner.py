@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import logging
 import math
 import threading
@@ -697,7 +698,28 @@ class FeedRunner:
                         pass
             if stop.is_set():
                 break
-            await self._sleep(backoff.next())
+            await self._sleep_or_stop(stop, backoff.next())
+
+    async def _sleep_or_stop(self, stop: asyncio.Event, seconds: float) -> None:
+        """Chờ tối đa `seconds` nhưng thoát ngay khi `stop` đặt; không để tác vụ chờ còn chạy.
+
+        Dùng cho backoff reconnect của OANDA: `stop` đặt giữa lúc chờ không cần chờ hết nhịp
+        backoff, kết nối đã đóng và finalizer đã hủy ở `finally` của `run_oanda`.
+        """
+        if stop.is_set():
+            return
+        sleep_awaitable = self._sleep(seconds)
+        if not inspect.isawaitable(sleep_awaitable):
+            return
+        sleep_task = asyncio.ensure_future(sleep_awaitable)
+        stop_task = asyncio.ensure_future(stop.wait())
+        try:
+            await asyncio.wait({sleep_task, stop_task}, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            for task in (sleep_task, stop_task):
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(sleep_task, stop_task, return_exceptions=True)
 
     async def run_calendar(self, stop: asyncio.Event) -> None:
         """Đồng bộ lịch USD khi `settings.usd_calendar_live=True`."""

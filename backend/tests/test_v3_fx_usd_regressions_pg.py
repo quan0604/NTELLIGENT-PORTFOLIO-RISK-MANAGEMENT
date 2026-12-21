@@ -1367,3 +1367,36 @@ def test_oanda_stop_during_silent_stream_exits_and_cancels_finalizer(db_session:
     asyncio.run(scenario())
     assert closed == [True]
 
+
+def test_oanda_stop_interrupts_reconnect_backoff(db_session: Session) -> None:
+    factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+    settings = Settings(
+        _env_file=None, feed_mode="live", eurusd_live=True,
+        oanda_account_id="mock", oanda_api_token=SecretStr("mock"),
+    )
+
+    def failing_connect(*_args: Any) -> Any:
+        raise ConnectionError("mock down")
+
+    async def scenario() -> None:
+        entering_sleep = asyncio.Event()
+        stop = asyncio.Event()
+
+        async def blocking_sleep(_seconds: float) -> None:
+            entering_sleep.set()
+            await asyncio.Event().wait()
+
+        runner = FeedRunner(
+            settings, factory, lambda: START,
+            oanda_connect=failing_connect, sleep=blocking_sleep,
+        )
+        runner.prepare()
+        task = asyncio.create_task(runner.run_oanda(stop))
+        await asyncio.wait_for(entering_sleep.wait(), timeout=5)
+        stop.set()
+        await asyncio.wait_for(task, timeout=2)
+        assert task.done()
+        assert not [t for t in asyncio.all_tasks() if t is not asyncio.current_task() and not t.done()]
+
+    asyncio.run(scenario())
+

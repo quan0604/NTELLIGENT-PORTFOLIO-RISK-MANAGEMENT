@@ -50,6 +50,30 @@ def _is_https_origin(value: str) -> bool:
     )
 
 
+def _is_practice_oanda_url(value: str, expected_host: str) -> bool:
+    """Lượt nghiệm thu chỉ chấp nhận endpoint Practice của OANDA (không production/mô phỏng khác).
+
+    URL phải là origin HTTPS đúng host Practice, không userinfo/cổng/query/fragment và không
+    có đường dẫn khác "/" — URL sai định dạng cũng bị từ chối. Không có đường tắt qua biến
+    môi trường: kiểm tra này luôn áp dụng ở staging khi endpoint được cấu hình/bắt buộc.
+    """
+    try:
+        parts = urlsplit(value.strip())
+        _ = parts.port
+    except ValueError:
+        return False
+    return (
+        parts.scheme == "https"
+        and parts.hostname == expected_host
+        and parts.username is None
+        and parts.password is None
+        and parts.port is None
+        and not parts.query
+        and not parts.fragment
+        and parts.path in ("", "/")
+    )
+
+
 def _subnet(networks: dict, name: str) -> str:
     try:
         return str(networks[name]["ipam"]["config"][0]["subnet"])
@@ -205,6 +229,16 @@ def check(config: object, expected_project: str) -> list[str]:
             errors.append("feed: IPRM_EURUSD_LIVE=true cần IPRM_FEED_MODE=live (OANDA chỉ chạy ở chế độ live)")
         if not _text(feed_env, "IPRM_OANDA_API_TOKEN") or not _text(feed_env, "IPRM_OANDA_ACCOUNT_ID"):
             errors.append("feed: IPRM_EURUSD_LIVE=true nhưng thiếu cấu hình OANDA")
+    # Nghiệm thu Practice: REST/stream phải là endpoint Practice của OANDA. Bắt buộc khi bật
+    # EURUSD; nếu đã cấu hình giá trị (kể cả khi cờ tắt) thì giá trị đó cũng phải là Practice.
+    for key, expected_host in (
+        ("IPRM_OANDA_REST_URL", "api-fxpractice.oanda.com"),
+        ("IPRM_OANDA_STREAM_URL", "stream-fxpractice.oanda.com"),
+    ):
+        value = _text(feed_env, key).strip()
+        if _flag(feed_env, "IPRM_EURUSD_LIVE") == "true" or value:
+            if not _is_practice_oanda_url(value, expected_host):
+                errors.append(f"feed: {key} phải là endpoint Practice {expected_host} (định dạng/endpoint không hợp lệ)")
     if _flag(feed_env, "IPRM_USD_CALENDAR_LIVE") == "true" and not _text(
         feed_env, "IPRM_TRADING_ECONOMICS_API_KEY"
     ):

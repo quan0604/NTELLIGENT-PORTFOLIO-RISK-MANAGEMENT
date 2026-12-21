@@ -32,8 +32,10 @@ Practice được chọn:
    đóng cửa Thứ sáu theo giờ New York, cả EST lẫn EDT) — nếu lệch với mặc định trong mã
    thì cập nhật `fx_session.py` kèm test trước khi chạy.
 2. Danh sách ngày nghỉ lễ/đóng cửa sớm của năm chạy (không chỉ 25/12, 01/01).
-3. Thời điểm chuyển DST (tháng 3/tháng 11): phiên Chủ nhật mở 22:00 UTC (EST) hay
-   21:00 UTC (EDT) theo tài khoản.
+3. Thời điểm chuyển DST (tháng 3/tháng 11): giả định mở phiên Chủ nhật 17:05
+   `America/New_York` tương đương **22:05 UTC khi EST (UTC−5)** và **21:05 UTC khi EDT
+   (UTC−4)** — đây chỉ là phép đổi giờ của giả định trên, vẫn phải đối chiếu với tài
+   khoản Practice được chọn (giờ mở cửa thực tế của tài khoản có thể khác).
 Ghi lại nguồn đối chiếu + ngày đối chiếu vào hồ sơ lượt chạy; không tự suy từ lịch công khai.
 
 ### 1.2 Trading Economics — Lịch kinh tế USD
