@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentAuth
 from app.core.clock import get_now
+from app.core.config import Settings, get_settings
 from app.db.session import get_db
 from app.schemas.economic import EconomicEventListOut
 from app.schemas.errors import error_response
@@ -30,11 +31,17 @@ router = APIRouter(prefix="/economic-events", tags=["market"])
 def list_economic_events(
     auth: CurrentAuth,
     db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
     now: Annotated[datetime, Depends(get_now)],
     days_back: Annotated[int, Query(ge=0, le=30)] = 7,
     days_ahead: Annotated[int, Query(ge=0, le=60)] = 14,
     min_importance: Annotated[int, Query(ge=1, le=3)] = 1,
 ) -> EconomicEventListOut:
     return economic_calendar.list_events(
-        db, now=now, days_back=days_back, days_ahead=days_ahead, min_importance=min_importance
+        db,
+        now=now,
+        days_back=days_back,
+        days_ahead=days_ahead,
+        min_importance=min_importance,
+        usd_calendar_live=settings.usd_calendar_live,
     )

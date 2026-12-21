@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from datetime import datetime, timedelta
 from decimal import Decimal
 
@@ -11,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import EconomicEvent
 from app.market_data.catalog import DATA_DIR
+from app.market_data.economic_provider import NormalizedEconomicEvent
 from app.schemas.economic import EconomicEventListOut, EconomicEventOut
 
 FIXTURE = DATA_DIR / "economic_events_demo.json"
@@ -47,9 +49,110 @@ def _text(value: Decimal | None) -> str | None:
     return None if value is None else format(value.normalize(), "f")
 
 
+def _compute_real_status(
+    *, release_at: datetime, actual: Decimal | None, cancelled: bool, now: datetime
+) -> str:
+    if cancelled:
+        return "cancelled"
+    if actual is not None:
+        return "released"
+    if release_at <= now:
+        return "awaiting_release"
+    return "scheduled"
+
+
+def upsert_provider_events(
+    db: Session,
+    events: Sequence[NormalizedEconomicEvent],
+    *,
+    received_at: datetime,
+) -> int:
+    """Upsert sự kiện thật theo `(provider, provider_event_id)`. Không ghi đè lùi nếu bản đến cũ hơn."""
+    processed = 0
+    for ev in events:
+        existing = db.scalar(
+            select(EconomicEvent).where(
+                EconomicEvent.provider == ev.provider,
+                EconomicEvent.provider_event_id == ev.provider_event_id,
+            )
+        )
+        status = _compute_real_status(
+            release_at=ev.release_at,
+            actual=ev.actual,
+            cancelled=ev.cancelled,
+            now=received_at,
+        )
+        if existing is None:
+            db.add(
+                EconomicEvent(
+                    code=ev.code,
+                    country=ev.country,
+                    title=ev.title,
+                    importance=ev.importance,
+                    unit=ev.unit,
+                    release_at=ev.release_at,
+                    previous=ev.previous,
+                    forecast=ev.forecast,
+                    actual=ev.actual,
+                    revised_actual=ev.revised_actual,
+                    period=ev.period,
+                    status=status,
+                    provider=ev.provider,
+                    provider_event_id=ev.provider_event_id,
+                    source_url=ev.source_url,
+                    source_updated_at=ev.source_updated_at,
+                    received_at=received_at,
+                    is_simulated=False,
+                )
+            )
+            processed += 1
+            continue
+
+        # Bỏ qua bản cập nhật cũ đến sai thứ tự
+        if (
+            existing.source_updated_at is not None
+            and ev.source_updated_at is not None
+            and ev.source_updated_at < existing.source_updated_at
+        ):
+            processed += 1
+            continue
+
+        existing.code = ev.code
+        existing.country = ev.country
+        existing.title = ev.title
+        existing.importance = ev.importance
+        existing.unit = ev.unit
+        existing.release_at = ev.release_at
+        existing.previous = ev.previous
+        existing.forecast = ev.forecast
+        existing.actual = ev.actual
+        existing.revised_actual = ev.revised_actual
+        existing.period = ev.period
+        existing.status = status
+        existing.source_url = ev.source_url
+        existing.source_updated_at = ev.source_updated_at
+        existing.received_at = received_at
+        existing.is_simulated = False
+        processed += 1
+    db.flush()
+    return processed
+
+
 def _out(row: EconomicEvent, now: datetime) -> EconomicEventOut:
-    released = row.release_at <= now
-    actual = row.actual if released else None
+    if row.is_simulated:
+        released = row.release_at <= now
+        actual = row.actual if released else None
+        status = None
+    else:
+        status = _compute_real_status(
+            release_at=row.release_at,
+            actual=row.actual,
+            cancelled=row.status == "cancelled",
+            now=now,
+        )
+        released = status == "released"
+        actual = row.actual if released else None
+
     surprise = None
     if actual is not None and row.forecast is not None:
         surprise = "above" if actual > row.forecast else "below" if actual < row.forecast else "inline"
@@ -66,11 +169,23 @@ def _out(row: EconomicEvent, now: datetime) -> EconomicEventOut:
         released=released,
         surprise=surprise,
         is_simulated=row.is_simulated,
+        status=status,  # type: ignore[arg-type]
+        period=row.period,
+        revised_actual=_text(row.revised_actual),
+        source_url=row.source_url,
+        source_updated_at=row.source_updated_at,
+        summary_vi=None,
     )
 
 
 def list_events(
-    db: Session, *, now: datetime, days_back: int, days_ahead: int, min_importance: int
+    db: Session,
+    *,
+    now: datetime,
+    days_back: int,
+    days_ahead: int,
+    min_importance: int,
+    usd_calendar_live: bool = False,
 ) -> EconomicEventListOut:
     query = (
         select(EconomicEvent)
@@ -78,6 +193,7 @@ def list_events(
             EconomicEvent.release_at >= now - timedelta(days=days_back),
             EconomicEvent.release_at <= now + timedelta(days=days_ahead),
             EconomicEvent.importance >= min_importance,
+            EconomicEvent.is_simulated.is_(not usd_calendar_live),
         )
         .order_by(EconomicEvent.release_at, EconomicEvent.id)
     )

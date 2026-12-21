@@ -6874,6 +6874,27 @@ components:
           description: 'So actual với forecast. Null khi thiếu một trong hai, hoặc chưa công bố.'
         is_simulated:
           type: boolean
+        status:
+          type: [string, 'null']
+          enum:
+          - scheduled
+          - awaiting_release
+          - released
+          - cancelled
+          - null
+          description: 'Trạng thái vòng đời của dữ liệu thật. Null đối với dữ liệu mô phỏng.'
+        period:
+          type: [string, 'null']
+        revised_actual:
+          type: [string, 'null']
+          pattern: ^-?\d+(\.\d+)?$
+        source_url:
+          type: [string, 'null']
+        source_updated_at:
+          type: [string, 'null']
+          format: date-time
+        summary_vi:
+          type: [string, 'null']
     EconomicEventList:
       type: object
       required:

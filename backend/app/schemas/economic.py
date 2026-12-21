@@ -22,6 +22,12 @@ class EconomicEventOut(BaseModel):
     released: bool
     surprise: Literal["above", "below", "inline"] | None
     is_simulated: bool
+    status: Literal["scheduled", "awaiting_release", "released", "cancelled"] | None = None
+    period: str | None = None
+    revised_actual: str | None = None
+    source_url: str | None = None
+    source_updated_at: Rfc3339 | None = None
+    summary_vi: str | None = None
 
 
 class EconomicEventListOut(BaseModel):
