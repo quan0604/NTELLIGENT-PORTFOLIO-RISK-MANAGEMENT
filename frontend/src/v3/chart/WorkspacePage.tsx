@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, messageWithRequestId } from "../../api/client";
 import { getInstrumentDrawings, putInstrumentDrawings } from "../../api/drawings";
 import { DrawingsSyncManager } from "./drawing/drawings-sync";
+import { nextEconomicPollMs } from "../components/economic-model";
 import { getEconomicEvents, type EconomicEvent } from "../../api/market";
 import {
   createScript,
@@ -768,6 +769,8 @@ export function WorkspacePage({
   }, [userId, alertsRetry, alertLogRetry, refreshAlertsAndDetectTriggers]);
 
   useEffect(() => {
+    let cancelled = false;
+    let timer: number | undefined;
     const controller = new AbortController();
     setEventsState((prev) => ({
       userId,
@@ -775,14 +778,44 @@ export function WorkspacePage({
       error: false,
       items: prev.userId === userId ? prev.items : [],
     }));
+    const schedule = (latest: EconomicEvent[]) => {
+      if (cancelled) return;
+      const delay = nextEconomicPollMs(latest, Date.now());
+      timer = window.setTimeout(() => {
+        if (cancelled) return;
+        if (typeof document !== "undefined" && document.hidden) {
+          schedule(latest);
+          return;
+        }
+        getEconomicEvents(1, controller.signal)
+          .then((res) => {
+            if (cancelled || controller.signal.aborted) return;
+            const next = res.items ?? [];
+            setEventsState({ userId, loading: false, error: false, items: next });
+            schedule(next);
+          })
+          .catch(() => {
+            if (cancelled || controller.signal.aborted) return;
+            schedule(latest);
+          });
+      }, delay);
+    };
     getEconomicEvents(1, controller.signal)
       .then((res) => {
-        if (!controller.signal.aborted) setEventsState({ userId, loading: false, error: false, items: res.items ?? [] });
+        if (cancelled || controller.signal.aborted) return;
+        const next = res.items ?? [];
+        setEventsState({ userId, loading: false, error: false, items: next });
+        schedule(next);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setEventsState((prev) => ({ userId, loading: false, error: true, items: prev.userId === userId ? prev.items : [] }));
+        if (cancelled || controller.signal.aborted) return;
+        setEventsState((prev) => ({ userId, loading: false, error: true, items: prev.userId === userId ? prev.items : [] }));
       });
-    return () => controller.abort();
+    return () => {
+      cancelled = true;
+      controller.abort();
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
   }, [userId, eventsRetry]);
 
   // Làm mới /price-alerts mỗi 10 giây

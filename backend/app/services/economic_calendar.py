@@ -156,7 +156,7 @@ def _out(row: EconomicEvent, now: datetime) -> EconomicEventOut:
     surprise = None
     if actual is not None and row.forecast is not None:
         surprise = "above" if actual > row.forecast else "below" if actual < row.forecast else "inline"
-    return EconomicEventOut(
+    out = EconomicEventOut(
         id=str(row.id),
         release_at=row.release_at,
         country=row.country,
@@ -176,6 +176,11 @@ def _out(row: EconomicEvent, now: datetime) -> EconomicEventOut:
         source_updated_at=row.source_updated_at,
         summary_vi=None,
     )
+    if not row.is_simulated:
+        from app.services.economic_summary import summarize_economic_release
+
+        out = out.model_copy(update={"summary_vi": summarize_economic_release(out)})
+    return out
 
 
 def list_events(

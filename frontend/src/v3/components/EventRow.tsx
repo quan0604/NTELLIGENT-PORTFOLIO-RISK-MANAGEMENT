@@ -1,4 +1,5 @@
 import type { EconomicEvent } from "../../api/market";
+import { economicStatusLabel, formatCountdown, safeExternalUrl } from "./economic-model";
 
 function formatVnTime(iso: string): string {
   const parsed = new Date(iso);
@@ -11,10 +12,17 @@ function formatVnTime(iso: string): string {
   }).format(parsed);
 }
 
-export function EventRow({ event }: { event: EconomicEvent }) {
+export function EventRow({ event, nowMs }: { event: EconomicEvent; nowMs?: number }) {
   const imp = Math.max(1, Math.min(3, Math.round(event.importance || 1)));
   const surpriseClass =
     event.surprise === "above" ? "up" : event.surprise === "below" ? "dn" : "";
+  const statusLabel = economicStatusLabel(event);
+  const countdown =
+    event.status === "scheduled" && typeof nowMs === "number"
+      ? formatCountdown(event.release_at, nowMs)
+      : null;
+  const sourceUrl = safeExternalUrl(event.source_url);
+  const displayActual = event.actual ?? "—";
 
   return (
     <div className="ev">
@@ -25,11 +33,27 @@ export function EventRow({ event }: { event: EconomicEvent }) {
           {"●".repeat(imp)}
           <span style={{ opacity: 0.25 }}>{"●".repeat(3 - imp)}</span>
         </span>
+        {statusLabel || countdown || sourceUrl ? (
+          <div className="mut" style={{ fontSize: 11.5, display: "flex", gap: 6, flexWrap: "wrap", marginTop: 2 }}>
+            {statusLabel ? <span>{statusLabel}</span> : null}
+            {countdown ? <span className="num">{countdown}</span> : null}
+            {sourceUrl ? (
+              <a href={sourceUrl} target="_blank" rel="noopener noreferrer">
+                Nguồn chính thức
+              </a>
+            ) : null}
+          </div>
+        ) : null}
+        {event.summary_vi ? (
+          <div className="mut" style={{ fontSize: 11.5, marginTop: 2 }}>
+            {event.summary_vi}
+          </div>
+        ) : null}
       </span>
       <div className="vals">
         <div>
           <span>Thực tế</span>
-          <b className={`num ${surpriseClass}`}>{event.actual ?? "—"}</b>
+          <b className={`num ${surpriseClass}`}>{displayActual}</b>
         </div>
         <div>
           <span>Dự báo</span>

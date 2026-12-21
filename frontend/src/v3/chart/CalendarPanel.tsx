@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import type { EconomicEvent } from "../../api/market";
 import { calendarActualText } from "../../v2/workspace/workspace-model";
 import { EventRow } from "../components/EventRow";
@@ -10,6 +11,13 @@ export interface CalendarPanelProps {
 }
 
 export function CalendarPanel({ events, loading, error, onRetry }: CalendarPanelProps) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   return (
     <div className="scroll" style={{ flex: 1 }}>
       {loading && events.length === 0 ? (
@@ -31,9 +39,10 @@ export function CalendarPanel({ events, loading, error, onRetry }: CalendarPanel
         events.map((ev) => (
           <EventRow
             key={ev.id}
+            nowMs={nowMs}
             event={{
               ...ev,
-              actual: calendarActualText(ev) === "—" ? null : ev.actual,
+              actual: ev.status === "released" ? ev.actual : (calendarActualText(ev) === "—" ? null : ev.actual),
             }}
           />
         ))

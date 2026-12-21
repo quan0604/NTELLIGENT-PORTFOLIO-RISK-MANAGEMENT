@@ -8,6 +8,7 @@ import { AreaChart } from "../components/AreaChart";
 import { AlertLogRow } from "../components/AlertLogRow";
 import { Donut } from "../components/Donut";
 import { EventRow } from "../components/EventRow";
+import { nextEconomicPollMs } from "../components/economic-model";
 import { arrow, nf, pct } from "../design/format";
 import { staggerIn, syncPills } from "../design/motion";
 import type { RouteId, RouteParams } from "../router";
@@ -91,19 +92,56 @@ export function OverviewPage({
   const [newCurrency, setNewCurrency] = useState<Currency>("VND");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const rootRef = useRef<HTMLDivElement>(null);
   const activePortfolioRef = useRef<string | null>(selectedPortfolioId);
+  const eventsRef = useRef<EconomicEvent[]>([]);
   const loadSeqRef = useRef(0);
   const periodSeqRef = useRef(0);
 
   activePortfolioRef.current = selectedPortfolioId;
+  eventsRef.current = bundle?.events ?? [];
 
   const activePortfolio = useMemo(
     () => portfolios.find((item) => item.id === selectedPortfolioId) ?? portfolios[0] ?? null,
     [portfolios, selectedPortfolioId],
   );
   const activeId = activePortfolio?.id ?? null;
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const bundleEvents = bundle?.events ?? null;
+  useEffect(() => {
+    if (!activeId) return;
+    let cancelled = false;
+    let timer: number | undefined;
+    const controller = new AbortController();
+
+    const delay = nextEconomicPollMs(eventsRef.current, Date.now());
+    timer = window.setTimeout(() => {
+      if (cancelled) return;
+      if (typeof document !== "undefined" && document.hidden) return;
+      getEconomicEvents(1, controller.signal)
+        .then((res) => {
+          if (cancelled || controller.signal.aborted) return;
+          const currentActive = activePortfolioRef.current ?? activeId;
+          if (currentActive !== activeId) return;
+          const nextItems = res.items ?? [];
+          eventsRef.current = nextItems;
+          setBundle((prev) => (prev ? { ...prev, events: nextItems } : prev));
+        })
+        .catch(() => undefined);
+    }, delay);
+    return () => {
+      cancelled = true;
+      controller.abort();
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [activeId, bundleEvents]);
 
   useEffect(() => {
     if (rootRef.current) {
@@ -570,7 +608,7 @@ export function OverviewPage({
                 Chưa có sự kiện kinh tế hôm nay.
               </p>
             ) : (
-              events.slice(0, 4).map((ev) => <EventRow key={ev.id} event={ev} />)
+              events.slice(0, 4).map((ev) => <EventRow key={ev.id} event={ev} nowMs={nowMs} />)
             )}
           </div>
         </section>

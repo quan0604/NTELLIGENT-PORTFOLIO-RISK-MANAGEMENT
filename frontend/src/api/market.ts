@@ -86,6 +86,8 @@ export function getAssetNews(assetId: string, signal?: AbortSignal) {
   return apiRequest<AssetNews>(`/assets/${encodeURIComponent(assetId)}/news?limit=20`, { signal });
 }
 
+export type EconomicEventStatus = "scheduled" | "awaiting_release" | "released" | "cancelled";
+
 export interface EconomicEvent {
   id: string;
   release_at: string;
@@ -99,6 +101,12 @@ export interface EconomicEvent {
   released: boolean;
   surprise: Surprise;
   is_simulated: boolean;
+  status?: EconomicEventStatus | null;
+  period?: string | null;
+  revised_actual?: string | null;
+  source_url?: string | null;
+  source_updated_at?: string | null;
+  summary_vi?: string | null;
 }
 
 export function getEconomicEvents(minImportance: 1 | 3, signal?: AbortSignal) {
