@@ -663,8 +663,8 @@ async function installBieuDoFixtures(
       await route.fulfill({
         json: {
           items: [
-            { id: "ev-1", country: "US", currency: "USD", title: "CPI Core (MoM)", impact: "high", release_at: "2026-12-12T13:30:00Z", forecast: "0.3%", previous: "0.3%", actual: null },
-            { id: "ev-2", country: "EU", currency: "EUR", title: "ECB Rate Decision", impact: "medium", release_at: "2026-12-12T14:15:00Z", forecast: "3.25%", previous: "3.50%", actual: null },
+            { id: "ev-1", country: "US", currency: "USD", title: "CPI Core (MoM)", importance: 3, impact: "high", release_at: "2026-12-12T13:30:00Z", forecast: "0.3%", previous: "0.3%", actual: null },
+            { id: "ev-2", country: "EU", currency: "EUR", title: "ECB Rate Decision", importance: 2, impact: "medium", release_at: "2026-12-12T14:15:00Z", forecast: "3.25%", previous: "3.50%", actual: null },
           ],
         },
       });
@@ -1945,6 +1945,11 @@ test("tong-quan filters economic events by Vietnam date and renders missing spar
 
   await page.goto("/#/tong-quan");
   await expect(page.getByRole("heading", { name: "Lịch kinh tế hôm nay", exact: true })).toBeVisible();
+
+  // Mặc định chỉ hiện mức 3; bật "Xem mức 2" để kiểm sự kiện 00:30 hôm nay VN (importance=2)
+  await expect(page.getByText("Sự kiện 00:30 hôm nay VN")).toHaveCount(0);
+  await expect(page.getByText("Sự kiện 13:00 hôm nay VN")).toBeVisible();
+  await page.getByRole("button", { name: "Xem mức 2" }).click();
 
   // Chỉ sự kiện đúng ngày VN xuất hiện
   await expect(page.getByText("Sự kiện 00:30 hôm nay VN")).toBeVisible();

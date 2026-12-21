@@ -496,11 +496,11 @@ test.describe("Task 40: Bàn biểu đồ trực tiếp", () => {
           markAEventsStarted();
           await heldAEvents;
           await route.fulfill({
-            json: { items: [{ id: "ev-a", country: "US", currency: "USD", title: "A-Stale Event", impact: "high", release_at: "2026-12-12T13:30:00Z", forecast: "1%", previous: "1%", actual: null }] },
+            json: { items: [{ id: "ev-a", country: "US", currency: "USD", title: "A-Stale Event", importance: 3, impact: "high", release_at: "2026-12-12T13:30:00Z", forecast: "1%", previous: "1%", actual: null }] },
           }).catch(() => {});
         } else {
           await route.fulfill({
-            json: { items: [{ id: "ev-b", country: "EU", currency: "EUR", title: "B-Clean Event", impact: "medium", release_at: "2026-12-12T14:00:00Z", forecast: "2%", previous: "2%", actual: null }] },
+            json: { items: [{ id: "ev-b", country: "EU", currency: "EUR", title: "B-Clean Event", importance: 3, impact: "medium", release_at: "2026-12-12T14:00:00Z", forecast: "2%", previous: "2%", actual: null }] },
           });
         }
       } else {
