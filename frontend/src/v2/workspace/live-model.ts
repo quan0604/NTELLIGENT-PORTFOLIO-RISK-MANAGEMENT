@@ -31,6 +31,7 @@ export interface QuoteEvent {
   state: StreamState;
   source: string;
   day_change_pct: string | null;
+  market_closed?: boolean;
 }
 
 /** Sự kiện `bar`: một nến của một mã và một khung. */
@@ -55,9 +56,10 @@ export interface ViewedQuote {
   state: StreamState;
   source: string;
   at: number;
+  market_closed?: boolean;
 }
 
-export type BadgeKind = "live" | "stale" | "down" | "simulated" | "reconnecting";
+export type BadgeKind = "live" | "stale" | "down" | "simulated" | "reconnecting" | "market_closed";
 
 export interface BadgeInput {
   connection: ConnectionState;
@@ -196,6 +198,7 @@ export function pickBadge(input: BadgeInput): BadgeKind {
     if (connection !== "open") return "reconnecting";
     return status?.state === "down" ? "down" : "stale";
   }
+  if (quote.market_closed === true) return "market_closed";
   if (quote.state === "down") return "down";
   if (quote.state === "stale") return "stale";
   return staleState(quote.at, now, staleMs) === "stale" ? "stale" : "live";
@@ -207,6 +210,7 @@ const BADGE_LABELS: Record<BadgeKind, string> = {
   down: "Mất kết nối",
   simulated: "Mô phỏng",
   reconnecting: "Đang nối lại…",
+  market_closed: "Đóng cửa thị trường",
 };
 
 export function badgeLabel(kind: BadgeKind): string {

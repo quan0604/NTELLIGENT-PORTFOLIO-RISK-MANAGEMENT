@@ -112,6 +112,40 @@ class Settings(BaseSettings):
         default=15, ge=1, validation_alias=AliasChoices("IPRM_FEED_STALE_SECONDS", "feed_stale_seconds")
     )
 
+    # Cờ thử nghiệm FX OANDA v20 & Lịch kinh tế USD (mặc định tắt — T0).
+    eurusd_live: bool = Field(
+        default=False, validation_alias=AliasChoices("IPRM_EURUSD_LIVE", "eurusd_live")
+    )
+    oanda_api_token: SecretStr = Field(
+        default=SecretStr(""), validation_alias=AliasChoices("IPRM_OANDA_API_TOKEN", "oanda_api_token")
+    )
+    oanda_account_id: str = Field(
+        default="", validation_alias=AliasChoices("IPRM_OANDA_ACCOUNT_ID", "oanda_account_id")
+    )
+    oanda_rest_url: str = Field(
+        default="https://api-fxpractice.oanda.com",
+        validation_alias=AliasChoices("IPRM_OANDA_REST_URL", "oanda_rest_url"),
+    )
+    oanda_stream_url: str = Field(
+        default="https://stream-fxpractice.oanda.com",
+        validation_alias=AliasChoices("IPRM_OANDA_STREAM_URL", "oanda_stream_url"),
+    )
+    usd_calendar_live: bool = Field(
+        default=False, validation_alias=AliasChoices("IPRM_USD_CALENDAR_LIVE", "usd_calendar_live")
+    )
+    trading_economics_api_key: SecretStr = Field(
+        default=SecretStr(""),
+        validation_alias=AliasChoices("IPRM_TRADING_ECONOMICS_API_KEY", "trading_economics_api_key"),
+    )
+    trading_economics_base_url: str = Field(
+        default="https://api.tradingeconomics.com",
+        validation_alias=AliasChoices("IPRM_TRADING_ECONOMICS_BASE_URL", "trading_economics_base_url"),
+    )
+    trading_economics_ws_url: str = Field(
+        default="wss://stream.tradingeconomics.com/",
+        validation_alias=AliasChoices("IPRM_TRADING_ECONOMICS_WS_URL", "trading_economics_ws_url"),
+    )
+
     @property
     def allowed_origin_set(self) -> frozenset[str]:
         return frozenset(o.strip().rstrip("/") for o in self.allowed_origins.split(",") if o.strip())

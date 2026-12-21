@@ -116,6 +116,7 @@ function formatSourceText(source: string | null): string {
   if (source === "simulated") return "Mô phỏng";
   if (source === "binance_spot") return "Trực tiếp · Binance Spot";
   if (source === "binance_futures") return "Trực tiếp · Binance Futures";
+  if (source === "oanda") return "OANDA · mid";
   return `Trực tiếp · ${source}`;
 }
 

@@ -876,7 +876,18 @@ class EconomicEvent(Base):
     __table_args__ = (
         UniqueConstraint("code", "release_at", name="uq_economic_events_code_release"),
         CheckConstraint("importance BETWEEN 1 AND 3", name="ck_economic_events_importance"),
+        CheckConstraint(
+            "status IS NULL OR status IN ('scheduled', 'awaiting_release', 'released', 'cancelled')",
+            name="ck_economic_events_status",
+        ),
         Index("ix_economic_events_release_at", "release_at"),
+        Index(
+            "uq_economic_events_provider_event_id",
+            "provider",
+            "provider_event_id",
+            unique=True,
+            postgresql_where=text("provider IS NOT NULL AND provider_event_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -890,6 +901,14 @@ class EconomicEvent(Base):
     forecast: Mapped[Decimal | None] = mapped_column(Numeric(24, 8), nullable=True)
     actual: Mapped[Decimal | None] = mapped_column(Numeric(24, 8), nullable=True)
     is_simulated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
+    provider: Mapped[str | None] = mapped_column(Text, nullable=True)
+    provider_event_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    period: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str | None] = mapped_column(Text, nullable=True)
+    revised_actual: Mapped[Decimal | None] = mapped_column(Numeric(24, 8), nullable=True)
+    source_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_updated_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
+    received_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
 
 
 class AiSummary(Base):
@@ -950,7 +969,7 @@ class Instrument(Base):
         CheckConstraint(
             "kind IN ('forex', 'crypto', 'commodity', 'index', 'stock', 'etf')", name="ck_instruments_kind"
         ),
-        CheckConstraint("source IN ('binance_spot', 'binance_futures', 'simulated')", name="ck_instruments_source"),
+        CheckConstraint("source IN ('binance_spot', 'binance_futures', 'oanda', 'simulated')", name="ck_instruments_source"),
         CheckConstraint("price_decimals BETWEEN 0 AND 8", name="ck_instruments_price_decimals"),
     )
 
@@ -1085,7 +1104,7 @@ class InstrumentCandle(Base):
     __table_args__ = (
         CheckConstraint('"interval" IN (\'1m\', \'1h\', \'1d\')', name="ck_candles_interval"),
         CheckConstraint(
-            "source IN ('simulated', 'binance_spot', 'binance_futures')", name="ck_candles_source"
+            "source IN ('simulated', 'binance_spot', 'binance_futures', 'oanda')", name="ck_candles_source"
         ),
         CheckConstraint("low > 0", name="ck_candles_low_positive"),
         CheckConstraint(

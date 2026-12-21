@@ -24,7 +24,16 @@ from app.market_data.intraday_synthetic import Candle
 from app.schemas.instruments import CandleOut, CandleSeriesOut
 
 SIMULATED = "simulated"
+OANDA = "oanda"
+EURUSD = "EURUSD"
 NOT_FOUND_MESSAGE = "Không tìm thấy mã này."
+
+
+def effective_source_policy(instrument: Instrument, *, eurusd_live: bool) -> tuple[str, bool]:
+    """Trả (nguồn ưu tiên, cho phép fallback simulated). Khi bật live EURUSD, cấm trộn dữ liệu giả."""
+    if eurusd_live and instrument.symbol == EURUSD:
+        return OANDA, False
+    return instrument.source, True
 _ID_PATTERN = re.compile(r"[1-9][0-9]{0,17}")
 
 
@@ -38,7 +47,9 @@ def get_instrument(db: Session, raw_id: str) -> Instrument:
     return row
 
 
-def list_instruments(db: Session, *, user_id: uuid.UUID, kind: str | None, q: str | None) -> list[dict[str, Any]]:
+def list_instruments(
+    db: Session, *, user_id: uuid.UUID, kind: str | None, q: str | None, eurusd_live: bool = False
+) -> list[dict[str, Any]]:
     stmt = select(Instrument).where(Instrument.is_active.is_(True))
     if kind is not None:
         stmt = stmt.where(Instrument.kind == kind)
@@ -53,36 +64,43 @@ def list_instruments(db: Session, *, user_id: uuid.UUID, kind: str | None, q: st
     feed_mode = read_feed_mode(db)
     rows: list[dict[str, Any]] = []
     for row in db.scalars(stmt):
-        last, day_change = _quote(db, row, feed_mode=feed_mode)
+        expected_source, allow_sim = effective_source_policy(row, eurusd_live=eurusd_live)
+        last, day_change = _quote(db, row, feed_mode=feed_mode, expected=expected_source, allow_simulated_fallback=allow_sim)
         rows.append(
             {
                 "id": row.id,
                 "symbol": row.symbol,
                 "name": row.name,
                 "kind": row.kind,
-                "source": row.source,
+                "source": expected_source,
                 "quote_currency": row.quote_currency,
                 "price_decimals": row.price_decimals,
                 "sort_order": row.sort_order,
                 "asset_id": row.asset_id,
-                "is_live": False,  # luồng trực tiếp chưa có ở Giai đoạn 4
+                "is_live": eurusd_live and row.symbol == EURUSD,
                 "last": last,
                 "day_change_pct": day_change,
                 "flagged": row.id in flagged,
-                "spark": _spark(db, row, feed_mode=feed_mode),
+                "spark": _spark(db, row, feed_mode=feed_mode, expected=expected_source, allow_simulated_fallback=allow_sim),
             }
         )
     return rows
 
 
-def candles(db: Session, instrument: Instrument, *, interval: str, limit: int) -> CandleSeriesOut:
+def candles(
+    db: Session, instrument: Instrument, *, interval: str, limit: int, eurusd_live: bool = False
+) -> CandleSeriesOut:
     """Nến của một khung. `limit` áp lên số nến sau khi gộp; trả các nến gần nhất theo thứ tự tăng dần."""
     stored = source_interval(interval)
     bucket_seconds = INTERVAL_SECONDS[interval]
     step_seconds = INTERVAL_SECONDS[stored]
     per_bucket = bucket_seconds // step_seconds
+    expected_source, allow_sim = effective_source_policy(instrument, eurusd_live=eurusd_live)
     source = _choose_source(
-        _available_sources(db, instrument.id, stored), instrument.source, feed_mode=read_feed_mode(db)
+        _available_sources(db, instrument.id, stored),
+        expected_source,
+        feed_mode=read_feed_mode(db),
+        allow_simulated_fallback=allow_sim,
     )
     if source is None:
         return CandleSeriesOut(
@@ -153,8 +171,16 @@ def read_feed_mode(db: Session) -> str | None:
     return row.mode if row is not None else None
 
 
-def _choose_source(available: dict[str, datetime], expected: str, *, feed_mode: str | None = None) -> str | None:
-    """Nguồn của một chuỗi nến. Feed chạy simulated và có nến simulated thì dùng simulated; còn lại như REST."""
+def _choose_source(
+    available: dict[str, datetime],
+    expected: str,
+    *,
+    feed_mode: str | None = None,
+    allow_simulated_fallback: bool = True,
+) -> str | None:
+    """Nguồn của một chuỗi nến. Khi `allow_simulated_fallback=False`, chỉ chấp nhận đúng `expected`."""
+    if not allow_simulated_fallback:
+        return expected if expected in available else None
     if feed_mode == SIMULATED and SIMULATED in available:
         return SIMULATED
     if expected in available:
@@ -166,9 +192,21 @@ def _choose_source(available: dict[str, datetime], expected: str, *, feed_mode: 
     return max(available, key=lambda source: (available[source], source))
 
 
-def _spark(db: Session, instrument: Instrument, *, feed_mode: str | None) -> list[float]:
+def _spark(
+    db: Session,
+    instrument: Instrument,
+    *,
+    feed_mode: str | None,
+    expected: str | None = None,
+    allow_simulated_fallback: bool = True,
+) -> list[float]:
     """Tối đa 24 giá đóng cửa nến 1h gần nhất theo thứ tự thời gian, chọn đúng một nguồn."""
-    source = _choose_source(_available_sources(db, instrument.id, "1h"), instrument.source, feed_mode=feed_mode)
+    source = _choose_source(
+        _available_sources(db, instrument.id, "1h"),
+        expected or instrument.source,
+        feed_mode=feed_mode,
+        allow_simulated_fallback=allow_simulated_fallback,
+    )
     if source is None:
         return []
     closes = db.scalars(
@@ -184,9 +222,21 @@ def _spark(db: Session, instrument: Instrument, *, feed_mode: str | None) -> lis
     return [float(value) for value in reversed(closes)]
 
 
-def _quote(db: Session, instrument: Instrument, *, feed_mode: str | None) -> tuple[str | None, str | None]:
+def _quote(
+    db: Session,
+    instrument: Instrument,
+    *,
+    feed_mode: str | None,
+    expected: str | None = None,
+    allow_simulated_fallback: bool = True,
+) -> tuple[str | None, str | None]:
     """Giá đóng của nến 1 phút mới nhất và phần trăm thay đổi so với nến cách 24 giờ trước."""
-    source = _choose_source(_available_sources(db, instrument.id, "1m"), instrument.source, feed_mode=feed_mode)
+    source = _choose_source(
+        _available_sources(db, instrument.id, "1m"),
+        expected or instrument.source,
+        feed_mode=feed_mode,
+        allow_simulated_fallback=allow_simulated_fallback,
+    )
     if source is None:
         return None, None
     latest = db.execute(

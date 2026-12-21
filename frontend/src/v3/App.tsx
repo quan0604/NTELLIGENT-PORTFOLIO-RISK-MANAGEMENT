@@ -227,7 +227,9 @@ function V3Workspace() {
   const onStreamStatus = useCallback((status: StreamStatus) => setStreamStatus(status), []);
   const onQuote = useCallback((quote: QuoteEvent) => {
     const receivedAt = Date.now();
-    if (quote.id === effectiveInstrument?.id) setViewedQuote({ state: quote.state, source: quote.source, at: receivedAt });
+    if (quote.id === effectiveInstrument?.id) {
+      setViewedQuote({ state: quote.state, source: quote.source, at: receivedAt, market_closed: quote.market_closed });
+    }
     setQuoteCache((prev) => {
       const sameOwner = prev.owner === sessionOwner;
       return {

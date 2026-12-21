@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import CsrfAuth, CurrentAuth
 from app.core.clock import get_now
+from app.core.config import Settings, get_settings
 from app.core.errors import ApiError
 from app.db.session import get_db
 from app.schemas.instruments import (
@@ -39,10 +40,13 @@ TechnicalsInterval = Literal["hour", "4hour", "day", "week", "month"]
 def list_instruments(
     auth: CurrentAuth,
     db: DbSession,
+    settings: Annotated[Settings, Depends(get_settings)],
     kind: Kind | None = None,
     q: Annotated[str | None, Query(max_length=64)] = None,
 ) -> InstrumentListOut:
-    rows = service.list_instruments(db, user_id=auth.user.id, kind=kind, q=q)
+    rows = service.list_instruments(
+        db, user_id=auth.user.id, kind=kind, q=q, eurusd_live=settings.eurusd_live
+    )
     return InstrumentListOut(items=[InstrumentOut(**row) for row in rows])
 
 
@@ -55,11 +59,12 @@ def get_instrument_candles(
     instrument_id: str,
     auth: CurrentAuth,
     db: DbSession,
+    settings: Annotated[Settings, Depends(get_settings)],
     interval: Interval,
     limit: Annotated[int, Query(ge=1, le=1500)] = 500,
 ) -> CandleSeriesOut:
     instrument = service.get_instrument(db, instrument_id)
-    return service.candles(db, instrument, interval=interval, limit=limit)
+    return service.candles(db, instrument, interval=interval, limit=limit, eurusd_live=settings.eurusd_live)
 
 
 @router.put("/instruments/{instrument_id}/flag", status_code=204, operation_id="setInstrumentFlag")

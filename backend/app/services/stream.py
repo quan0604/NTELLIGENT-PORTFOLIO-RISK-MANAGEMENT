@@ -29,11 +29,15 @@ from app.db.models import Instrument, InstrumentCandle, LiveQuote
 from app.feed.store import read_feed_status
 from app.market_data.intraday_synthetic import Candle
 from app.services.auth import resolve_session
+from app.feed.fx_session import fx_market_state
 from app.services.instruments import (
+    EURUSD,
+    OANDA,
     SIMULATED,
     _available_sources,
     _choose_source,
     _plain,
+    effective_source_policy,
     get_instrument,
 )
 
@@ -81,12 +85,13 @@ def snapshot(
     since: dict[str, Any],
     now: datetime,
     stale_seconds: int,
+    eurusd_live: bool = False,
 ) -> StreamFrame:
     row = read_feed_status(db)
     feed_mode = row.mode if row is not None else None
     status = _status(db, row, since=since, now=now, stale_seconds=stale_seconds)
-    quotes = _quotes(db, watch_ids, since=since, now=now, stale_seconds=stale_seconds)
-    bars = _bars(db, bar, since=since, feed_mode=feed_mode)
+    quotes = _quotes(db, watch_ids, since=since, now=now, stale_seconds=stale_seconds, eurusd_live=eurusd_live)
+    bars = _bars(db, bar, since=since, feed_mode=feed_mode, eurusd_live=eurusd_live)
     return StreamFrame(quotes=quotes, bars=bars, status=status)
 
 
@@ -115,7 +120,13 @@ def _newest_real_quote_is_old(db: Session, *, now: datetime, stale_seconds: int)
 
 
 def _quotes(
-    db: Session, watch_ids: Sequence[int], *, since: dict[str, Any], now: datetime, stale_seconds: int
+    db: Session,
+    watch_ids: Sequence[int],
+    *,
+    since: dict[str, Any],
+    now: datetime,
+    stale_seconds: int,
+    eurusd_live: bool = False,
 ) -> list[dict[str, Any]]:
     ids = list(dict.fromkeys(watch_ids))
     _prune(since, "quote:", {f"quote:{instrument_id}" for instrument_id in ids})
@@ -129,26 +140,30 @@ def _quotes(
     ).all()
     out: list[dict[str, Any]] = []
     for row in rows:
+        if eurusd_live and row.symbol == EURUSD and row.state == SIMULATED:
+            continue
         state = effective_state(row.state, row.ts, now, stale_seconds)
+        source = OANDA if (eurusd_live and row.symbol == EURUSD) else (SIMULATED if row.state == SIMULATED else row.source)
+        market_closed = source == OANDA and state != SIMULATED and fx_market_state(now) == "closed"
         price = _plain(row.price)
         ts = _epoch(row.ts)
-        signature = (price, ts, state)
+        signature = (price, ts, state, market_closed)
         key = f"quote:{row.id}"
         if since.get(key) == signature:
             continue
         since[key] = signature
-        source = SIMULATED if row.state == SIMULATED else row.source
-        out.append(
-            {
-                "id": row.id,
-                "symbol": row.symbol,
-                "price": price,
-                "ts": ts,
-                "state": state,
-                "source": source,
-                "day_change_pct": _day_change(db, row.id, source, row.price, row.ts),
-            }
-        )
+        item: dict[str, Any] = {
+            "id": row.id,
+            "symbol": row.symbol,
+            "price": price,
+            "ts": ts,
+            "state": state,
+            "source": source,
+            "day_change_pct": _day_change(db, row.id, source, row.price, row.ts),
+        }
+        if market_closed:
+            item["market_closed"] = True
+        out.append(item)
     return out
 
 
@@ -172,10 +187,15 @@ def _day_change(db: Session, instrument_id: int, source: str, price: Decimal, ts
 
 
 def _bars(
-    db: Session, bar: tuple[int, str] | None, *, since: dict[str, Any], feed_mode: str | None
+    db: Session,
+    bar: tuple[int, str] | None,
+    *,
+    since: dict[str, Any],
+    feed_mode: str | None,
+    eurusd_live: bool = False,
 ) -> list[dict[str, Any]]:
     """Ô hiện tại và ô ngay trước nó, theo thứ tự thời gian. Mỗi ô chỉ phát khi nội dung đổi."""
-    recent = _recent_bars(db, bar, feed_mode=feed_mode) if bar is not None else []
+    recent = _recent_bars(db, bar, feed_mode=feed_mode, eurusd_live=eurusd_live) if bar is not None else []
     keep = {f"bar:{candle.open_time}" for _, _, _, candle in recent}
     _prune(since, "bar:", keep)
     out: list[dict[str, Any]] = []
@@ -201,14 +221,22 @@ def _bars(
     return out
 
 
-def _recent_bars(db: Session, bar: tuple[int, str], *, feed_mode: str | None) -> list[tuple[int, str, str, Candle]]:
+def _recent_bars(
+    db: Session, bar: tuple[int, str], *, feed_mode: str | None, eurusd_live: bool = False
+) -> list[tuple[int, str, str, Candle]]:
     instrument_id, interval = bar
     instrument = db.scalar(select(Instrument).where(Instrument.id == instrument_id, Instrument.is_active.is_(True)))
     if instrument is None:
         return []
     stored = source_interval(interval)
     bucket = INTERVAL_SECONDS[interval]
-    source = _choose_source(_available_sources(db, instrument.id, stored), instrument.source, feed_mode=feed_mode)
+    expected_source, allow_sim = effective_source_policy(instrument, eurusd_live=eurusd_live)
+    source = _choose_source(
+        _available_sources(db, instrument.id, stored),
+        expected_source,
+        feed_mode=feed_mode,
+        allow_simulated_fallback=allow_sim,
+    )
     if source is None:
         return []
     latest = db.scalar(
@@ -293,6 +321,7 @@ def _poll(
             since=since,
             now=moment,
             stale_seconds=settings.feed_stale_seconds,
+            eurusd_live=settings.eurusd_live,
         )
 
 

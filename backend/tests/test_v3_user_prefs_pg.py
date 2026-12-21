@@ -333,7 +333,7 @@ def test_0019_defaults_existing_accounts_and_preserves_google_and_chart_data_on_
         ).scalar_one() == 3
         command.upgrade(cfg, "0019_user_prefs")
         conn.commit()
-        assert ScriptDirectory.from_config(cfg).get_heads() == ["0021_password_reset_tokens"]
+        assert ScriptDirectory.from_config(cfg).get_heads() == ["0022_fx_usd_live_sources"]
         assert tuple(
             conn.execute(text("SELECT notify_email, notify_in_app FROM users WHERE id=:id"), {"id": user_id}).one()
         ) == (True, True)
