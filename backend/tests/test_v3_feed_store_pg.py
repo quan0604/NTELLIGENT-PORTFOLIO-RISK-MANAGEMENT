@@ -192,12 +192,14 @@ def test_migration_0014_to_0015_to_0014_to_0015_keeps_catalog_and_candles(schema
     assert NEW_TABLES <= _tables(engine)
     with engine.connect() as conn:
         columns = {row[0]: row[1] for row in conn.execute(text(
-            "SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'live_quotes'"
+            "SELECT column_name, data_type FROM information_schema.columns "
+            "WHERE table_schema = current_schema() AND table_name = 'live_quotes'"
         ))}
     assert columns == {"instrument_id": "bigint", "price": "numeric", "ts": "timestamp with time zone", "state": "text"}
     with engine.connect() as conn:
         feed = {row[0]: row[1] for row in conn.execute(text(
-            "SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'feed_status'"
+            "SELECT column_name, data_type FROM information_schema.columns "
+            "WHERE table_schema = current_schema() AND table_name = 'feed_status'"
         ))}
     assert feed == {
         "id": "smallint",

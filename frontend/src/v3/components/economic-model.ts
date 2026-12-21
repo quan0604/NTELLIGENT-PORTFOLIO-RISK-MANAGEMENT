@@ -48,3 +48,33 @@ export function safeExternalUrl(raw?: string | null): string | null {
   if (trimmed.startsWith("https://") || trimmed.startsWith("http://")) return trimmed;
   return null;
 }
+
+const OFFICIAL_AGENCY_HOSTS = [
+  "bls.gov",
+  "bea.gov",
+  "federalreserve.gov",
+  "census.gov",
+  "treasury.gov",
+  "dol.gov",
+  "sec.gov",
+];
+
+export function economicSourceLabel(raw?: string | null): string | null {
+  const safe = safeExternalUrl(raw);
+  if (!safe) return null;
+  try {
+    const host = new URL(safe).hostname.toLowerCase();
+    if (
+      host.endsWith(".gov") ||
+      OFFICIAL_AGENCY_HOSTS.some((h) => host === h || host.endsWith(`.${h}`))
+    ) {
+      return "Nguồn chính thức";
+    }
+    if (host === "tradingeconomics.com" || host.endsWith(".tradingeconomics.com")) {
+      return "Nguồn Trading Economics";
+    }
+    return "Nguồn dữ liệu";
+  } catch {
+    return null;
+  }
+}

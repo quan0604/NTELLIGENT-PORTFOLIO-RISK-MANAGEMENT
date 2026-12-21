@@ -209,18 +209,22 @@ def test_late_tick_never_overwrites_final_oanda_candle(db_session: Session) -> N
 def test_fx_session_respects_dst_weekend_and_holiday() -> None:
     from app.feed.fx_session import fx_market_state
 
-    # Mùa đông (EST = UTC-5): đóng cửa Thứ 6 17:00 NY = 22:00 UTC, mở lại Chủ nhật 17:00 NY = 22:00 UTC
-    assert fx_market_state(datetime(2026, 1, 9, 21, 59, tzinfo=UTC)) == "open"
-    assert fx_market_state(datetime(2026, 1, 9, 22, 0, tzinfo=UTC)) == "closed"
+    # Mùa đông (EST = UTC-5): đóng Thứ 6 16:59 NY = 21:59 UTC, mở lại Chủ nhật 17:05 NY = 22:05 UTC
+    assert fx_market_state(datetime(2026, 1, 9, 21, 58, tzinfo=UTC)) == "open"
+    assert fx_market_state(datetime(2026, 1, 9, 21, 59, tzinfo=UTC)) == "closed"
     assert fx_market_state(datetime(2026, 1, 10, 12, 0, tzinfo=UTC)) == "closed"
-    assert fx_market_state(datetime(2026, 1, 11, 21, 59, tzinfo=UTC)) == "closed"
-    assert fx_market_state(datetime(2026, 1, 11, 22, 0, tzinfo=UTC)) == "open"
+    assert fx_market_state(datetime(2026, 1, 11, 22, 4, tzinfo=UTC)) == "closed"
+    assert fx_market_state(datetime(2026, 1, 11, 22, 5, tzinfo=UTC)) == "open"
+    # Nghỉ hằng ngày (Thứ 2–Thứ 5) 16:59–17:05 NY (EST = 21:59–22:05 UTC)
+    assert fx_market_state(datetime(2026, 1, 7, 21, 58, tzinfo=UTC)) == "open"
+    assert fx_market_state(datetime(2026, 1, 7, 22, 0, tzinfo=UTC)) == "closed"
+    assert fx_market_state(datetime(2026, 1, 7, 22, 5, tzinfo=UTC)) == "open"
 
-    # Mùa hè (EDT = UTC-4): đóng cửa Thứ 6 17:00 NY = 21:00 UTC, mở lại Chủ nhật 17:00 NY = 21:00 UTC
-    assert fx_market_state(datetime(2026, 7, 10, 20, 59, tzinfo=UTC)) == "open"
-    assert fx_market_state(datetime(2026, 7, 10, 21, 0, tzinfo=UTC)) == "closed"
-    assert fx_market_state(datetime(2026, 7, 12, 20, 59, tzinfo=UTC)) == "closed"
-    assert fx_market_state(datetime(2026, 7, 12, 21, 0, tzinfo=UTC)) == "open"
+    # Mùa hè (EDT = UTC-4): đóng Thứ 6 16:59 NY = 20:59 UTC, mở lại Chủ nhật 17:05 NY = 21:05 UTC
+    assert fx_market_state(datetime(2026, 7, 10, 20, 58, tzinfo=UTC)) == "open"
+    assert fx_market_state(datetime(2026, 7, 10, 20, 59, tzinfo=UTC)) == "closed"
+    assert fx_market_state(datetime(2026, 7, 12, 21, 4, tzinfo=UTC)) == "closed"
+    assert fx_market_state(datetime(2026, 7, 12, 21, 5, tzinfo=UTC)) == "open"
 
     # Ngày nghỉ lễ (25/12 & 01/01)
     assert fx_market_state(datetime(2026, 12, 25, 12, 0, tzinfo=UTC)) == "closed"

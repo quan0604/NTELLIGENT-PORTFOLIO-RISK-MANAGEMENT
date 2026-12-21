@@ -67,33 +67,65 @@ def upsert_candle(
     db.execute(stmt)
 
 
-def write_quote(db: Session, instrument_id: int, price: Decimal, ts: datetime, state: str) -> bool:
-    """Ghi giá nếu ts mới hơn giá hiện có. Trả True khi dòng được ghi."""
-    stmt = pg_insert(_QUOTES).values(instrument_id=instrument_id, price=price, ts=ts, state=state)
-    # ts bằng nhau chỉ đưa quote stale/down về live (gói 1m hợp lệ đến lại). Quote simulated không bao giờ đổi nhãn nhờ ts bằng nhau.
+def write_quote(
+    db: Session,
+    instrument_id: int,
+    price: Decimal,
+    ts: datetime,
+    state: str,
+    source: str | None = None,
+) -> bool:
+    """Ghi giá nếu ts mới hơn giá hiện có. Trả True khi dòng được ghi.
+
+    Cô lập nguồn: quote `simulated` không bao giờ ghi đè quote từ nguồn thật (`binance_*`, `oanda`).
+    """
+    effective_source = source if source is not None else ("simulated" if state == "simulated" else None)
+    if effective_source is None:
+        from app.db.models import Instrument
+
+        effective_source = db.scalar(select(Instrument.source).where(Instrument.id == instrument_id)) or "simulated"
+    stmt = pg_insert(_QUOTES).values(
+        instrument_id=instrument_id, price=price, ts=ts, state=state, source=effective_source
+    )
     fresher = _QUOTES.c.ts < stmt.excluded.ts
     restored = and_(
         _QUOTES.c.ts == stmt.excluded.ts,
         _QUOTES.c.state.in_(("stale", "down")),
         stmt.excluded.state == "live",
+        _QUOTES.c.source == stmt.excluded.source,
     )
+    # Cô lập riêng giữa `oanda` và `simulated` (không để giá mô phỏng ghi đè EURUSD live và ngược lại).
+    # Các nguồn khác (Binance) giữ đúng hợp đồng cũ: chỉ ghi khi `ts` mới hơn hoặc khôi phục stale/down cùng nguồn.
+    oanda_replaces_sim = and_(_QUOTES.c.source == "simulated", stmt.excluded.source == "oanda")
+    sim_blocked_by_oanda = and_(_QUOTES.c.source == "oanda", stmt.excluded.source == "simulated")
     stmt = stmt.on_conflict_do_update(
         index_elements=["instrument_id"],
-        set_={"price": stmt.excluded.price, "ts": stmt.excluded.ts, "state": stmt.excluded.state},
-        where=or_(fresher, restored),
+        set_={
+            "price": stmt.excluded.price,
+            "ts": stmt.excluded.ts,
+            "state": stmt.excluded.state,
+            "source": stmt.excluded.source,
+        },
+        where=and_(or_(fresher, restored, oanda_replaces_sim), ~sim_blocked_by_oanda),
     ).returning(_QUOTES.c.instrument_id)
     return db.execute(stmt).first() is not None
 
 
-def mark_quotes_state(db: Session, instrument_ids: Sequence[int], state: str, *, only_from: Sequence[str]) -> None:
-    """Đổi nhãn chỉ với quote đang ở một trong only_from. Quote simulated không nằm trong danh sách nên giữ nguyên."""
+def mark_quotes_state(
+    db: Session,
+    instrument_ids: Sequence[int],
+    state: str,
+    *,
+    only_from: Sequence[str],
+    source: str | None = None,
+) -> None:
+    """Đổi nhãn chỉ với quote đang ở một trong only_from (và đúng `source` nếu truyền). Quote simulated giữ nguyên."""
     if not instrument_ids:
         return
-    db.execute(
-        update(_QUOTES)
-        .where(_QUOTES.c.instrument_id.in_(list(instrument_ids)), _QUOTES.c.state.in_(tuple(only_from)))
-        .values(state=state)
-    )
+    conds = [_QUOTES.c.instrument_id.in_(list(instrument_ids)), _QUOTES.c.state.in_(tuple(only_from))]
+    if source is not None:
+        conds.append(_QUOTES.c.source == source)
+    db.execute(update(_QUOTES).where(*conds).values(state=state))
 
 
 def latest_price(db: Session, instrument_id: int) -> Decimal | None:

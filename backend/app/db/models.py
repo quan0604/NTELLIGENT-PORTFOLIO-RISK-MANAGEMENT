@@ -1001,6 +1001,9 @@ class LiveQuote(Base):
     __table_args__ = (
         CheckConstraint("price > 0", name="ck_live_quotes_price_positive"),
         CheckConstraint("state IN ('live', 'stale', 'down', 'simulated')", name="ck_live_quotes_state"),
+        CheckConstraint(
+            "source IN ('binance_spot', 'binance_futures', 'oanda', 'simulated')", name="ck_live_quotes_source"
+        ),
     )
 
     instrument_id: Mapped[int] = mapped_column(
@@ -1009,6 +1012,7 @@ class LiveQuote(Base):
     price: Mapped[Decimal] = mapped_column(Numeric(24, 8), nullable=False)
     ts: Mapped[datetime] = mapped_column(_TZ, nullable=False)
     state: Mapped[str] = mapped_column(Text, nullable=False)
+    source: Mapped[str] = mapped_column(Text, nullable=False, default="simulated", server_default="simulated")
 
 
 class FeedStatus(Base):

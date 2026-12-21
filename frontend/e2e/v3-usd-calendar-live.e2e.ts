@@ -43,6 +43,26 @@ test("USD calendar displays lifecycle states, zero actual, summary, revision, an
       source_updated_at: new Date(nowSec * 1000).toISOString(),
       summary_vi: null,
     },
+    {
+      id: "103",
+      release_at: new Date((nowSec + 180) * 1000).toISOString(),
+      country: "US",
+      title: "Core PCE MoM",
+      importance: 2,
+      unit: "%",
+      previous: "0.2",
+      forecast: "0.2",
+      actual: null,
+      released: false,
+      surprise: null,
+      is_simulated: false,
+      status: "scheduled",
+      period: "11/2026",
+      revised_actual: null,
+      source_url: "https://tradingeconomics.com/united-states/core-pce",
+      source_updated_at: new Date(nowSec * 1000).toISOString(),
+      summary_vi: null,
+    },
   ];
   const phase2 = [
     {
@@ -52,9 +72,10 @@ test("USD calendar displays lifecycle states, zero actual, summary, revision, an
       surprise: "below",
       status: "released",
       revised_actual: "0.1",
-      summary_vi: "CPI Mỹ (so tháng trước) (11/2026): 0%, thấp hơn dự báo 0,1 điểm phần trăm; điều chỉnh thành 0,1%.",
+      summary_vi: "CPI Mỹ (so tháng trước) (11/2026): 0%, thấp hơn dự báo 0,1 điểm phần trăm; kỳ trước điều chỉnh thành 0,1%.",
     },
     phase1[1],
+    phase1[2],
   ];
   let current: Record<string, unknown>[] = phase1;
 
@@ -102,8 +123,16 @@ test("USD calendar displays lifecycle states, zero actual, summary, revision, an
   // Link chính thức https:// được giữ nguyên
   await expect(page.locator('a[href="https://www.bls.gov/cpi/"]')).toBeVisible();
 
+  // Mặc định chỉ hiện mức 3; mức 2 bị ẩn cho tới khi bấm "Xem mức 2"
+  await expect(page.getByText("Core PCE MoM")).toHaveCount(0);
+  await page.getByRole("button", { name: "Xem mức 2" }).click();
+  await expect(page.getByText("Core PCE MoM")).toBeVisible();
+  await expect(page.getByText("Nguồn Trading Economics")).toBeVisible();
+  await expect(page.getByText("Nguồn chính thức")).toBeVisible();
+
   // Chuyển sang pha 2 (đã công bố với actual=0 + summary_vi) và chờ poll 5s (trong cửa sổ quanh giờ tin)
   current = phase2;
   await expect(page.getByText("Đã công bố")).toBeVisible({ timeout: 9000 });
   await expect(page.getByText("0,1 điểm phần trăm")).toBeVisible();
+  await expect(page.getByText("kỳ trước điều chỉnh thành 0,1%")).toBeVisible();
 });

@@ -133,21 +133,31 @@ def _quotes(
     if not ids:
         return []
     rows = db.execute(
-        select(Instrument.id, Instrument.symbol, Instrument.source, LiveQuote.price, LiveQuote.ts, LiveQuote.state)
+        select(
+            Instrument.id,
+            Instrument.symbol,
+            Instrument.source,
+            LiveQuote.price,
+            LiveQuote.ts,
+            LiveQuote.state,
+            LiveQuote.source.label("quote_source"),
+        )
         .join(LiveQuote, LiveQuote.instrument_id == Instrument.id)
         .where(Instrument.id.in_(ids), Instrument.is_active.is_(True))
         .order_by(Instrument.id)
     ).all()
     out: list[dict[str, Any]] = []
     for row in rows:
-        if eurusd_live and row.symbol == EURUSD and row.state == SIMULATED:
+        actual_source = SIMULATED if row.state == SIMULATED else (row.quote_source or row.source)
+        # Khi bật EURUSD live: chỉ phát quote thực sự mang nguồn `oanda`, không gắn nhãn `oanda` chỉ từ cờ.
+        if eurusd_live and row.symbol == EURUSD and actual_source != OANDA:
             continue
         state = effective_state(row.state, row.ts, now, stale_seconds)
-        source = OANDA if (eurusd_live and row.symbol == EURUSD) else (SIMULATED if row.state == SIMULATED else row.source)
+        source = actual_source
         market_closed = source == OANDA and state != SIMULATED and fx_market_state(now) == "closed"
         price = _plain(row.price)
         ts = _epoch(row.ts)
-        signature = (price, ts, state, market_closed)
+        signature = (price, ts, state, source, market_closed)
         key = f"quote:{row.id}"
         if since.get(key) == signature:
             continue

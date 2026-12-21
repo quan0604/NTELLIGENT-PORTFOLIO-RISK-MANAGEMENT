@@ -787,7 +787,7 @@ export function WorkspacePage({
           schedule(latest);
           return;
         }
-        getEconomicEvents(1, controller.signal)
+        getEconomicEvents(2, controller.signal)
           .then((res) => {
             if (cancelled || controller.signal.aborted) return;
             const next = res.items ?? [];
@@ -800,7 +800,7 @@ export function WorkspacePage({
           });
       }, delay);
     };
-    getEconomicEvents(1, controller.signal)
+    getEconomicEvents(2, controller.signal)
       .then((res) => {
         if (cancelled || controller.signal.aborted) return;
         const next = res.items ?? [];

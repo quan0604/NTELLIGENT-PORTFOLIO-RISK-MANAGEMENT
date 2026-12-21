@@ -12,14 +12,40 @@ export interface CalendarPanelProps {
 
 export function CalendarPanel({ events, loading, error, onRetry }: CalendarPanelProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [showLevel2, setShowLevel2] = useState(false);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 1_000);
     return () => window.clearInterval(timer);
   }, []);
 
+  const minImp = showLevel2 ? 2 : 3;
+  const filtered = events.filter((ev) => ev.importance >= minImp);
+
   return (
     <div className="scroll" style={{ flex: 1 }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+          padding: "8px 14px",
+          borderBottom: "1px solid var(--line)",
+        }}
+      >
+        <span className="mut" style={{ fontSize: 11.5 }}>
+          {showLevel2 ? "Mức quan trọng 2–3" : "Mặc định: Mức quan trọng 3"}
+        </span>
+        <button
+          type="button"
+          className="btn sm ghost"
+          aria-pressed={showLevel2}
+          onClick={() => setShowLevel2((prev) => !prev)}
+        >
+          {showLevel2 ? "Chỉ mức 3" : "Xem mức 2"}
+        </button>
+      </div>
       {loading && events.length === 0 ? (
         <p className="mut" style={{ padding: 16, margin: 0, fontSize: 13 }}>
           Đang tải lịch kinh tế…
@@ -31,12 +57,12 @@ export function CalendarPanel({ events, loading, error, onRetry }: CalendarPanel
             Thử lại
           </button>
         </div>
-      ) : events.length === 0 ? (
+      ) : filtered.length === 0 ? (
         <p className="mut" style={{ padding: 16, margin: 0, fontSize: 13 }}>
-          Không có sự kiện kinh tế hôm nay.
+          {events.length > 0 ? "Không có sự kiện mức 3 hôm nay." : "Không có sự kiện kinh tế hôm nay."}
         </p>
       ) : (
-        events.map((ev) => (
+        filtered.map((ev) => (
           <EventRow
             key={ev.id}
             nowMs={nowMs}

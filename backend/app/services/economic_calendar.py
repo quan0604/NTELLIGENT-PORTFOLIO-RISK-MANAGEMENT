@@ -52,13 +52,18 @@ def _text(value: Decimal | None) -> str | None:
 def _compute_real_status(
     *, release_at: datetime, actual: Decimal | None, cancelled: bool, now: datetime
 ) -> str:
+    """Tính trạng thái sự kiện thật.
+
+    - Chỉ sang `released` khi đã đến giờ công bố (`release_at <= now`) VÀ có `actual` (0 là hợp lệ).
+    - Nếu có `actual` trước `release_at`, vẫn giữ `scheduled` và ẩn số thực tế ở API.
+    """
     if cancelled:
         return "cancelled"
+    if release_at > now:
+        return "scheduled"
     if actual is not None:
         return "released"
-    if release_at <= now:
-        return "awaiting_release"
-    return "scheduled"
+    return "awaiting_release"
 
 
 def upsert_provider_events(
@@ -67,7 +72,15 @@ def upsert_provider_events(
     *,
     received_at: datetime,
 ) -> int:
-    """Upsert sự kiện thật theo `(provider, provider_event_id)`. Không ghi đè lùi nếu bản đến cũ hơn."""
+    """Upsert sự kiện thật theo `(provider, provider_event_id)`.
+
+    Quy tắc bảo toàn dữ liệu đã công bố:
+    - Bản tin cũ hơn hoặc thiếu `source_updated_at` không được ghi đè bản đã có mốc thời gian.
+    - Snapshot mới hơn nhưng `actual` rỗng không được âm thầm xóa `actual` đã công bố (chưa có tín hiệu
+      rút số chính thức trong hợp đồng Trading Economics).
+    - Chỉ cho phép hủy (`cancelled=True`) hoặc thay đổi `actual` đã công bố khi có `source_updated_at`
+      mới hơn hẳn bản đang lưu.
+    """
     processed = 0
     for ev in events:
         existing = db.scalar(
@@ -76,13 +89,13 @@ def upsert_provider_events(
                 EconomicEvent.provider_event_id == ev.provider_event_id,
             )
         )
-        status = _compute_real_status(
-            release_at=ev.release_at,
-            actual=ev.actual,
-            cancelled=ev.cancelled,
-            now=received_at,
-        )
         if existing is None:
+            status = _compute_real_status(
+                release_at=ev.release_at,
+                actual=ev.actual,
+                cancelled=ev.cancelled,
+                now=received_at,
+            )
             db.add(
                 EconomicEvent(
                     code=ev.code,
@@ -108,19 +121,49 @@ def upsert_provider_events(
             processed += 1
             continue
 
-        # Bỏ qua bản cập nhật cũ, thiếu mốc thời gian nguồn, hoặc bản rỗng làm lùi sự kiện đã có actual
+        # Bỏ qua bản cập nhật cũ hoặc thiếu mốc thời gian nguồn khi bản lưu đã có mốc thời gian
         if existing.source_updated_at is not None:
             if ev.source_updated_at is None or ev.source_updated_at < existing.source_updated_at:
                 processed += 1
                 continue
-        if (
-            existing.actual is not None
-            and ev.actual is None
-            and not ev.cancelled
-            and (ev.source_updated_at is None or ev.source_updated_at == existing.source_updated_at)
-        ):
+
+        is_strictly_newer = ev.source_updated_at is not None and (
+            existing.source_updated_at is None or ev.source_updated_at > existing.source_updated_at
+        )
+
+        # Không tự bỏ trạng thái cancelled nếu không có timestamp mới hơn
+        if existing.status == "cancelled" and not ev.cancelled and not is_strictly_newer:
             processed += 1
             continue
+
+        effective_cancelled = existing.status == "cancelled"
+        if ev.cancelled:
+            if is_strictly_newer or existing.actual is None:
+                effective_cancelled = True
+        elif is_strictly_newer:
+            effective_cancelled = False
+
+        effective_actual = existing.actual
+        if effective_cancelled and ev.cancelled and is_strictly_newer and ev.actual is None:
+            effective_actual = None
+        elif ev.actual is not None:
+            if existing.actual is None or is_strictly_newer:
+                effective_actual = ev.actual
+        # Nếu existing.actual != None và ev.actual is None (không phải hủy có bằng chứng mới hơn):
+        # giữ nguyên existing.actual để không làm mất số đã công bố.
+
+        effective_revised = (
+            ev.revised_actual
+            if ev.revised_actual is not None and (existing.revised_actual is None or is_strictly_newer)
+            else existing.revised_actual
+        )
+
+        status = _compute_real_status(
+            release_at=ev.release_at,
+            actual=effective_actual,
+            cancelled=effective_cancelled,
+            now=received_at,
+        )
 
         existing.code = ev.code
         existing.country = ev.country
@@ -130,12 +173,13 @@ def upsert_provider_events(
         existing.release_at = ev.release_at
         existing.previous = ev.previous
         existing.forecast = ev.forecast
-        existing.actual = ev.actual
-        existing.revised_actual = ev.revised_actual
+        existing.actual = effective_actual
+        existing.revised_actual = effective_revised
         existing.period = ev.period
         existing.status = status
         existing.source_url = ev.source_url
-        existing.source_updated_at = ev.source_updated_at
+        if ev.source_updated_at is not None:
+            existing.source_updated_at = ev.source_updated_at
         existing.received_at = received_at
         existing.is_simulated = False
         processed += 1
@@ -176,7 +220,7 @@ def _out(row: EconomicEvent, now: datetime) -> EconomicEventOut:
         is_simulated=row.is_simulated,
         status=status,  # type: ignore[arg-type]
         period=row.period,
-        revised_actual=_text(row.revised_actual),
+        revised_actual=_text(row.revised_actual) if (row.is_simulated or released) else None,
         source_url=row.source_url,
         source_updated_at=row.source_updated_at,
         summary_vi=None,

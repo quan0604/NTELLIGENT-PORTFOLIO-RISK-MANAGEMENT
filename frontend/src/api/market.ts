@@ -109,7 +109,7 @@ export interface EconomicEvent {
   summary_vi?: string | null;
 }
 
-export function getEconomicEvents(minImportance: 1 | 3, signal?: AbortSignal) {
+export function getEconomicEvents(minImportance: 1 | 2 | 3, signal?: AbortSignal) {
   const query = new URLSearchParams({ min_importance: String(minImportance) });
   return apiRequest<{ items: EconomicEvent[] }>(`/economic-events?${query}`, { signal });
 }

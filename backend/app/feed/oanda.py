@@ -98,10 +98,16 @@ def parse_m1_candles(payload: dict[str, Any]) -> list[Candle]:
 
 
 class OandaCandleBuilder:
-    """Gộp tick giá mid thành nến 1 phút tạm thời theo bucket phút UTC (chỉ dùng cho nến đang mở)."""
+    """Gộp tick giá mid thành nến 1 phút tạm thời theo bucket phút UTC (chỉ dùng cho nến đang mở).
+
+    Gói trễ của phút cũ bị bỏ qua; gói trễ trong CÙNG một phút vẫn cập nhật high/low/volume nhưng
+    KHÔNG kéo `close` lùi về giá của tick có timestamp cũ hơn.
+    """
 
     def __init__(self) -> None:
         self._current: Candle | None = None
+        self._open_ts: datetime | None = None
+        self._latest_ts: datetime | None = None
 
     def update(self, quote: OandaQuote) -> Candle:
         bucket = int(quote.time.timestamp())
@@ -110,16 +116,26 @@ class OandaCandleBuilder:
         cur = self._current
         if cur is None or bucket > cur.open_time:
             self._current = Candle(open_time=bucket, open=price, high=price, low=price, close=price, volume=Decimal(1))
+            self._open_ts = quote.time
+            self._latest_ts = quote.time
             return self._current
         if bucket < cur.open_time:
             # Gói trễ của phút cũ: không kéo lùi nến đang mở.
             return cur
+        new_open = cur.open
+        if self._open_ts is None or quote.time < self._open_ts:
+            new_open = price
+            self._open_ts = quote.time
+        new_close = cur.close
+        if self._latest_ts is None or quote.time >= self._latest_ts:
+            new_close = price
+            self._latest_ts = quote.time
         self._current = Candle(
             open_time=cur.open_time,
-            open=cur.open,
+            open=new_open,
             high=max(cur.high, price),
             low=min(cur.low, price),
-            close=price,
+            close=new_close,
             volume=cur.volume + Decimal(1),
         )
         return self._current

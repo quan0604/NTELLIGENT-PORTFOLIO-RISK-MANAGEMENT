@@ -93,6 +93,7 @@ export function OverviewPage({
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [showLevel2Events, setShowLevel2Events] = useState(false);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const activePortfolioRef = useRef<string | null>(selectedPortfolioId);
@@ -130,7 +131,7 @@ export function OverviewPage({
       timer = window.setTimeout(() => {
         if (cancelled) return;
         if (typeof document !== "undefined" && document.hidden) return;
-        getEconomicEvents(1, controller.signal)
+        getEconomicEvents(2, controller.signal)
           .then((res) => {
             if (cancelled || controller.signal.aborted) return;
             const currentActive = activePortfolioRef.current ?? activeId;
@@ -202,7 +203,7 @@ export function OverviewPage({
             getRisk(activeId, "ALL", controller.signal),
             period === "YTD" ? Promise.resolve(null) : getPerformance(activeId, "YTD", controller.signal).catch(() => null),
             getBenchmarkAnalytics(activeId, { period: "YTD" }, controller.signal).catch(() => null),
-            getEconomicEvents(1, controller.signal).catch(() => ({ items: [] as EconomicEvent[] })),
+            getEconomicEvents(2, controller.signal).catch(() => ({ items: [] as EconomicEvent[] })),
             getAlertLog(controller.signal).catch(() => [] as PriceAlert[]),
           ]);
         if (controller.signal.aborted || loadSeqRef.current !== seq || activePortfolioRef.current !== activeId) {
@@ -626,16 +627,29 @@ export function OverviewPage({
           <div className="card-h">
             <h2>Lịch kinh tế hôm nay</h2>
             <div className="grow" />
+            <button
+              type="button"
+              className="btn sm ghost"
+              aria-pressed={showLevel2Events}
+              onClick={() => setShowLevel2Events((prev) => !prev)}
+            >
+              {showLevel2Events ? "Chỉ mức 3" : "Xem mức 2"}
+            </button>
             <span className="chip">Giờ Việt Nam</span>
           </div>
           <div className="card-b" style={{ padding: "8px 0 4px" }}>
-            {events.length === 0 ? (
-              <p className="mut" style={{ margin: "8px 16px" }}>
-                Chưa có sự kiện kinh tế hôm nay.
-              </p>
-            ) : (
-              events.slice(0, 4).map((ev) => <EventRow key={ev.id} event={ev} nowMs={nowMs} />)
-            )}
+            {(() => {
+              const minImp = showLevel2Events ? 2 : 3;
+              const visibleEvents = events.filter((ev) => ev.importance >= minImp);
+              if (visibleEvents.length === 0) {
+                return (
+                  <p className="mut" style={{ margin: "8px 16px" }}>
+                    {events.length > 0 ? "Chưa có sự kiện mức 3 hôm nay." : "Chưa có sự kiện kinh tế hôm nay."}
+                  </p>
+                );
+              }
+              return visibleEvents.slice(0, 4).map((ev) => <EventRow key={ev.id} event={ev} nowMs={nowMs} />);
+            })()}
           </div>
         </section>
 

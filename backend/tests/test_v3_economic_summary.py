@@ -64,7 +64,7 @@ def test_missing_forecast_and_revision_are_reported_factually() -> None:
     )
     assert revised is not None
     assert "khớp dự báo" in revised
-    assert "điều chỉnh thành 0,4%" in revised
+    assert "kỳ trước điều chỉnh thành 0,4%" in revised
 
 
 def test_non_released_cancelled_and_qualitative_events() -> None:

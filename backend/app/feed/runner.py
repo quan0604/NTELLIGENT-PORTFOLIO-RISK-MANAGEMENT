@@ -34,14 +34,18 @@ from app.feed.binance import (
     parse_rest_klines,
     stream_url,
 )
+from app.feed.oanda import OandaCandleBuilder, parse_m1_candles, parse_price_line
 from app.feed.simulator import SimInstrument, SimulatedFeed
 from app.feed.store import mark_quotes_state, set_feed_status, upsert_candle, write_quote
 from app.market_data.instruments import INSTRUMENT_CATALOG, sync_catalog
+from app.market_data.intraday_synthetic import Candle
 from app.services.mailer import send_mail
 from app.services.price_alert_mail import send_pending
 from app.services.price_alerts import evaluate_price
 
-SOURCE_BY_NAME: dict[str, str] = {"spot": "binance_spot", "futures": "binance_futures"}
+SOURCE_BY_NAME: dict[str, str] = {"spot": "binance_spot", "futures": "binance_futures", "oanda": "oanda"}
+OANDA_EURUSD_SYMBOL = "EUR_USD"
+_OANDA_MAX_COUNT = 500
 REST_MAX_LIMIT: dict[str, int] = {"1m": 1000, "1h": 720, "1d": 730}
 _BACKOFF_STEPS: tuple[int, ...] = (1, 2, 4, 8, 16, 30)
 _REST_TIMEOUT_SECONDS = 10
@@ -139,12 +143,16 @@ class FeedRunner:
         mail_send: Callable[..., int] | None = None,
         mail_sleep: Callable[[float], Any] | None = None,
         mail_seconds: float = 5.0,
+        oanda_connect: Callable[[str, dict[str, str]], AbstractAsyncContextManager[Any]] | None = None,
+        oanda_rest_get: Callable[[str, dict[str, str]], str] | None = None,
     ) -> None:
         self._settings = settings
         self._factory = session_factory
         self._clock = clock
         self._connect = connect or _default_connect
         self._rest_get = rest_get or _default_rest_get
+        self._oanda_connect = oanda_connect
+        self._oanda_rest_get = oanda_rest_get
         self._sleep = sleep or asyncio.sleep
         self._tick_seconds = tick_seconds
         self._rng_seed = rng_seed
@@ -158,6 +166,8 @@ class FeedRunner:
         self._accepted: dict[str, int] = {"spot": 0, "futures": 0}  # số gói hợp lệ đã nhận, theo nguồn
         self._series_last_ms: dict[tuple[int, str, str], int] = {}  # (mã, khung, nguồn) -> event_time mới nhất đã nhận
         self._alert_prev: dict[tuple[int, str], Decimal] = {}  # (mã, nguồn) -> giá tick trước, chỉ trong tiến trình này
+        self._oanda_builder = OandaCandleBuilder()
+        self._oanda_last_ts: datetime | None = None
         self._sim: SimulatedFeed | None = None
         self._prepared = False
 
@@ -184,7 +194,13 @@ class FeedRunner:
         for row in rows:
             reg = Registered(row.id, row.symbol, row.source, row.source_symbol)
             self._registry[reg.symbol] = reg
-            if reg.source in SOURCE_BY_NAME.values():
+            if self.mode == "live" and self._settings.eurusd_live and reg.symbol == "EURUSD":
+                # Khi bật EURUSD live: tách hẳn EURUSD khỏi simulator và đăng ký vào luồng OANDA.
+                self._by_source[("oanda", reg.source_symbol or OANDA_EURUSD_SYMBOL)] = reg
+                self._health.setdefault("oanda", SourceHealth())
+                self._accepted.setdefault("oanda", 0)
+                continue
+            if reg.source in ("binance_spot", "binance_futures"):
                 self._by_source[(reg.source, reg.source_symbol or reg.symbol)] = reg
             if self.mode == "simulated" or reg.source == "simulated":
                 sim_instruments.append(SimInstrument(reg.instrument_id, reg.symbol, anchors[reg.symbol]))
@@ -259,7 +275,9 @@ class FeedRunner:
                 upsert_candle(db, reg.instrument_id, event.interval, event, source=binance_source,
                               final=event.is_final)
                 if event.interval == "1m":
-                    wrote_quote = write_quote(db, reg.instrument_id, event.close, quote_ts, "live")
+                    wrote_quote = write_quote(
+                        db, reg.instrument_id, event.close, quote_ts, "live", source=binance_source
+                    )
                 db.commit()
 
         if wrote_quote:
@@ -277,7 +295,13 @@ class FeedRunner:
         health.state = "down"
         health.error = error
         with self._factory() as db:
-            mark_quotes_state(db, self._ids_for(SOURCE_BY_NAME[name]), "down", only_from=("live", "stale"))
+            mark_quotes_state(
+                db,
+                self._ids_for(SOURCE_BY_NAME[name]),
+                "down",
+                only_from=("live", "stale"),
+                source=SOURCE_BY_NAME[name],
+            )
             db.commit()
         self._publish()
 
@@ -293,7 +317,13 @@ class FeedRunner:
                 health.state = "stale"
                 stale.append(name)
                 with self._factory() as db:
-                    mark_quotes_state(db, self._ids_for(SOURCE_BY_NAME[name]), "stale", only_from=("live",))
+                    mark_quotes_state(
+                        db,
+                        self._ids_for(SOURCE_BY_NAME[name]),
+                        "stale",
+                        only_from=("live",),
+                        source=SOURCE_BY_NAME[name],
+                    )
                     db.commit()
         if stale:
             self._publish()
@@ -395,7 +425,7 @@ class FeedRunner:
             for bar in bars:
                 upsert_candle(db, bar.instrument_id, bar.interval, bar.candle, source="simulated", final=bar.closed)
             for tick in ticks:
-                if write_quote(db, tick.instrument_id, tick.price, tick.ts, "simulated"):
+                if write_quote(db, tick.instrument_id, tick.price, tick.ts, "simulated", source="simulated"):
                     written.append(tick)
             db.commit()
         for tick in written:
@@ -411,16 +441,153 @@ class FeedRunner:
             await asyncio.to_thread(self._send_mail_once)
             await self._mail_sleep(self._mail_seconds)
 
+    # ---------- OANDA EUR_USD (chỉ khi IPRM_EURUSD_LIVE=true) ----------
+
+    def _oanda_headers(self) -> dict[str, str]:
+        token = self._settings.oanda_api_token.get_secret_value().strip()
+        if not token:
+            return {}
+        return {"Authorization": f"Bearer {token}"}
+
+    def _oanda_stream_url(self) -> str:
+        base = self._settings.oanda_stream_url.rstrip("/")
+        account_id = self._settings.oanda_account_id.strip()
+        return f"{base}/v3/accounts/{account_id}/pricing/stream?instruments={OANDA_EURUSD_SYMBOL}"
+
+    def _oanda_candles_url(self, count: int) -> str:
+        base = self._settings.oanda_rest_url.rstrip("/")
+        return f"{base}/v3/instruments/{OANDA_EURUSD_SYMBOL}/candles?granularity=M1&price=M&count={count}"
+
+    def handle_oanda_message(self, raw: str) -> bool:
+        """Xử lý một dòng JSON từ luồng giá OANDA (`PRICE`). Không ghi lùi khi gói trễ đến."""
+        self.prepare()
+        if not self._settings.eurusd_live:
+            return False
+        quote = parse_price_line(raw)
+        if quote is None:
+            return False
+        reg = self._by_source.get(("oanda", quote.instrument))
+        if reg is None:
+            return False
+
+        now = self._clock()
+        health = self._health.setdefault("oanda", SourceHealth())
+        recovered = health.state != "live"
+        health.state = "live"
+        health.last_seen = now
+        health.error = None
+        self._accepted["oanda"] = self._accepted.get("oanda", 0) + 1
+
+        provisional = self._oanda_builder.update(quote)
+        in_order = self._oanda_last_ts is None or quote.time >= self._oanda_last_ts
+        if in_order:
+            self._oanda_last_ts = quote.time
+
+        with self._factory() as db:
+            # Nến đang mở chỉ là tạm thời (`final=False`); nến M1 REST hoàn tất mới là chuẩn.
+            upsert_candle(db, reg.instrument_id, "1m", provisional, source="oanda", final=False)
+            wrote_quote = False
+            if in_order:
+                wrote_quote = write_quote(
+                    db, reg.instrument_id, quote.mid, quote.time, "live", source="oanda"
+                )
+            db.commit()
+
+        if wrote_quote:
+            prev = self._prices.get(reg.symbol)
+            self._prices[reg.symbol] = quote.mid
+            if prev != quote.mid:
+                self.on_price(reg.instrument_id, prev, quote.mid, quote.time)
+        if recovered:
+            self._publish()
+        return in_order
+
+    def fetch_oanda_history(self, gap_seconds: float | None) -> tuple[list[Candle], str | None]:
+        """Lấy nến M1 đã hoàn tất (`complete=True`) từ REST OANDA để bù khoảng trống khi kết nối/nối lại."""
+        if not self._settings.eurusd_live or self._oanda_rest_get is None:
+            return [], None
+        if not self._settings.oanda_api_token.get_secret_value().strip():
+            return [], "Thiếu IPRM_OANDA_API_TOKEN"
+        count = _OANDA_MAX_COUNT if gap_seconds is None else min(_OANDA_MAX_COUNT, max(5, math.ceil(gap_seconds / 60) + 2))
+        url = self._oanda_candles_url(count)
+        try:
+            import json as _json
+
+            payload = _json.loads(self._oanda_rest_get(url, self._oanda_headers()))
+        except Exception as exc:  # noqa: BLE001 - không log headers chứa token
+            return [], f"REST OANDA lỗi: {exc.__class__.__name__}"
+        if not isinstance(payload, dict):
+            return [], "REST OANDA trả dữ liệu không hợp lệ"
+        return parse_m1_candles(payload), None
+
+    def apply_oanda_history(self, candles: list[Candle], error: str | None, accepted_at_start: int) -> int:
+        if error is not None:
+            if self._accepted.get("oanda", 0) == accepted_at_start:
+                health = self._health.setdefault("oanda", SourceHealth())
+                health.state = "down"
+                health.error = error
+                self._publish()
+            return 0
+        reg = self._by_source.get(("oanda", OANDA_EURUSD_SYMBOL))
+        if reg is None or not candles:
+            return 0
+        with self._factory() as db:
+            for bar in candles:
+                upsert_candle(db, reg.instrument_id, "1m", bar, source="oanda", final=True)
+            db.commit()
+        return len(candles)
+
+    def backfill_oanda(self, gap_seconds: float | None) -> int:
+        self.prepare()
+        accepted_at_start = self._accepted.get("oanda", 0)
+        candles, error = self.fetch_oanda_history(gap_seconds)
+        return self.apply_oanda_history(candles, error, accepted_at_start)
+
+    async def backfill_oanda_async(self, gap_seconds: float | None) -> int:
+        self.prepare()
+        accepted_at_start = self._accepted.get("oanda", 0)
+        candles, error = await asyncio.to_thread(self.fetch_oanda_history, gap_seconds)
+        return self.apply_oanda_history(candles, error, accepted_at_start)
+
+    async def run_oanda(self, stop: asyncio.Event) -> None:
+        """Vòng lặp luồng OANDA (chỉ chạy khi `eurusd_live=True` và có hook/cấu hình)."""
+        self.prepare()
+        if not self._settings.eurusd_live or self._oanda_connect is None:
+            return
+        if not self._settings.oanda_account_id.strip() or not self._settings.oanda_api_token.get_secret_value().strip():
+            self.note_down("oanda", "Thiếu cấu hình OANDA")
+            return
+        backoff = Backoff()
+        url = self._oanda_stream_url()
+        while not stop.is_set():
+            try:
+                async with self._oanda_connect(url, self._oanda_headers()) as stream:
+                    await self.backfill_oanda_async(self._gap_seconds("oanda"))
+                    async for raw in stream:
+                        if stop.is_set():
+                            break
+                        if self.handle_oanda_message(raw):
+                            backoff.reset()
+                    self.note_down("oanda", "luồng đã đóng")
+            except Exception as exc:  # noqa: BLE001 - không log URL/header chứa token
+                self.note_down("oanda", exc.__class__.__name__)
+            if stop.is_set():
+                break
+            await self._sleep(backoff.next())
+
     async def run_live(self, stop: asyncio.Event) -> None:
         self.prepare()
         self._publish()
-        await asyncio.gather(
+        tasks = [
             self.run_source("spot", stop),
             self.run_source("futures", stop),
             self.run_watchdog(stop),
             self.run_simulator(stop),
             self.run_mailer(stop),
-        )
+        ]
+        if self._settings.eurusd_live:
+            tasks.append(self.run_oanda(stop))
+        await asyncio.gather(*tasks)
 
     async def run_simulated(self, stop: asyncio.Event) -> None:
         self.prepare()
@@ -443,8 +610,10 @@ class FeedRunner:
         finally:
             db.close()
 
-    def _ids_for(self, binance_source: str) -> list[int]:
-        return [reg.instrument_id for reg in self._registry.values() if reg.source == binance_source]
+    def _ids_for(self, source_name: str) -> list[int]:
+        if source_name == "oanda":
+            return [reg.instrument_id for (src, _), reg in self._by_source.items() if src == "oanda"]
+        return [reg.instrument_id for reg in self._registry.values() if reg.source == source_name]
 
     def _stream_url(self, name: str) -> str:
         binance_source = SOURCE_BY_NAME[name]

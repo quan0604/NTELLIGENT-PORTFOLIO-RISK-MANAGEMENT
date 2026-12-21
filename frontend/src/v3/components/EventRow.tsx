@@ -1,5 +1,5 @@
 import type { EconomicEvent } from "../../api/market";
-import { economicStatusLabel, formatCountdown, safeExternalUrl } from "./economic-model";
+import { economicSourceLabel, economicStatusLabel, formatCountdown, safeExternalUrl } from "./economic-model";
 
 function formatVnTime(iso: string): string {
   const parsed = new Date(iso);
@@ -22,7 +22,8 @@ export function EventRow({ event, nowMs }: { event: EconomicEvent; nowMs?: numbe
       ? formatCountdown(event.release_at, nowMs)
       : null;
   const sourceUrl = safeExternalUrl(event.source_url);
-  const displayActual = event.actual ?? "—";
+  const sourceLabel = economicSourceLabel(sourceUrl);
+  const displayActual = event.released || event.status === "released" ? (event.actual ?? "—") : "—";
 
   return (
     <div className="ev">
@@ -37,9 +38,9 @@ export function EventRow({ event, nowMs }: { event: EconomicEvent; nowMs?: numbe
           <div className="mut" style={{ fontSize: 11.5, display: "flex", gap: 6, flexWrap: "wrap", marginTop: 2 }}>
             {statusLabel ? <span>{statusLabel}</span> : null}
             {countdown ? <span className="num">{countdown}</span> : null}
-            {sourceUrl ? (
+            {sourceUrl && sourceLabel ? (
               <a href={sourceUrl} target="_blank" rel="noopener noreferrer">
-                Nguồn chính thức
+                {sourceLabel}
               </a>
             ) : null}
           </div>

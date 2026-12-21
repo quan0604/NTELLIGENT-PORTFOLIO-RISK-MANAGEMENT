@@ -5,9 +5,10 @@ Không ghi API key vào log; tuyệt đối không cào Forex Factory.
 
 from __future__ import annotations
 
+import json
 import re
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any, Protocol
@@ -38,6 +39,12 @@ class NormalizedEconomicEvent:
 
 class EconomicCalendarProvider(Protocol):
     def parse_snapshot(self, rows: Sequence[dict[str, Any]]) -> list[NormalizedEconomicEvent]: ...
+    def parse_ws_message(
+        self,
+        raw: str | dict[str, Any] | Sequence[dict[str, Any]],
+        *,
+        existing_by_id: Mapping[str, NormalizedEconomicEvent] | None = None,
+    ) -> list[NormalizedEconomicEvent]: ...
 
 
 def _parse_utc(raw: Any) -> datetime | None:
@@ -91,8 +98,54 @@ def _event_code(row: dict[str, Any], event_id: str) -> str:
     return f"US_{cleaned[:48]}" if cleaned else f"US_{event_id[:48]}"
 
 
+def _get_ci(row: Mapping[str, Any], *keys: str) -> Any:
+    for key in keys:
+        if key in row:
+            return row[key]
+    lowered = {str(k).lower(): v for k, v in row.items()}
+    for key in keys:
+        lk = key.lower()
+        if lk in lowered:
+            return lowered[lk]
+    return None
+
+
+def _is_us_country(raw: Any) -> bool:
+    return str(raw or "").strip().lower() in {"united states", "us", "usa"}
+
+
+def _parse_importance(raw: Any) -> int | None:
+    try:
+        importance = int(raw or 0)
+    except (TypeError, ValueError):
+        return None
+    if importance < 2 or importance > 3:
+        return None
+    return importance
+
+
+def _resolve_units(
+    previous: Decimal | None,
+    unit_prev: str,
+    forecast: Decimal | None,
+    unit_fc: str,
+    actual: Decimal | None,
+    unit_act: str,
+    fallback_unit: Any,
+) -> tuple[Decimal | None, Decimal | None, str]:
+    # Tránh so chênh sai khi provider trả lệch đơn vị (ví dụ Actual="200K", Forecast="0.2M")
+    if unit_act and unit_fc and unit_act.lower() != unit_fc.lower():
+        forecast = None
+        unit_fc = ""
+    if unit_act and unit_prev and unit_act.lower() != unit_prev.lower():
+        previous = None
+        unit_prev = ""
+    unit = unit_act or unit_fc or unit_prev or str(fallback_unit or "").strip()
+    return previous, forecast, unit
+
+
 class TradingEconomicsAdapter:
-    """Chuyển payload snapshot/stream của Trading Economics sang `NormalizedEconomicEvent` (chỉ US, importance >= 2)."""
+    """Chuyển payload snapshot/WebSocket của Trading Economics sang `NormalizedEconomicEvent` (chỉ US, importance >= 2)."""
 
     provider = "trading_economics"
 
@@ -104,42 +157,39 @@ class TradingEconomicsAdapter:
         for row in rows:
             if not isinstance(row, dict):
                 continue
-            country_raw = str(row.get("Country") or "").strip().lower()
-            if country_raw not in {"united states", "us", "usa"}:
+            if not _is_us_country(_get_ci(row, "Country")):
                 continue
-            try:
-                importance = int(row.get("Importance") or 0)
-            except (TypeError, ValueError):
+            importance = _parse_importance(_get_ci(row, "Importance"))
+            if importance is None:
                 continue
-            if importance < 2 or importance > 3:
-                continue
-            event_id = str(row.get("CalendarId") or "").strip()
-            title = str(row.get("Event") or "").strip()
-            release_at = _parse_utc(row.get("Date"))
+            event_id = str(_get_ci(row, "CalendarId", "Id") or "").strip()
+            title = str(_get_ci(row, "Event") or "").strip()
+            release_at = _parse_utc(_get_ci(row, "Date"))
             if not event_id or not title or release_at is None:
                 continue
 
-            previous, unit_prev = _parse_metric(row.get("Previous"))
-            forecast, unit_fc = _parse_metric(row.get("Forecast"))
-            actual, unit_act = _parse_metric(row.get("Actual"))
-            revised, _ = _parse_metric(row.get("Revised"))
-            # Tránh so chênh sai khi provider trả lệch đơn vị (ví dụ Actual="200K", Forecast="0.2M")
-            if unit_act and unit_fc and unit_act.lower() != unit_fc.lower():
-                forecast = None
-                unit_fc = ""
-            if unit_act and unit_prev and unit_act.lower() != unit_prev.lower():
-                previous = None
-                unit_prev = ""
-            unit = unit_act or unit_fc or unit_prev or str(row.get("Unit") or "").strip()
-            period_raw = row.get("Reference")
+            previous, unit_prev = _parse_metric(_get_ci(row, "Previous"))
+            forecast, unit_fc = _parse_metric(_get_ci(row, "Forecast"))
+            actual, unit_act = _parse_metric(_get_ci(row, "Actual"))
+            revised, _ = _parse_metric(_get_ci(row, "Revised"))
+            previous, forecast, unit = _resolve_units(
+                previous, unit_prev, forecast, unit_fc, actual, unit_act, _get_ci(row, "Unit")
+            )
+            period_raw = _get_ci(row, "Reference")
             period = str(period_raw).strip() if isinstance(period_raw, str) and period_raw.strip() else None
-            cancelled = bool(row.get("Cancelled") is True or str(row.get("Status") or "").strip().lower() == "cancelled")
+            cancelled = bool(
+                _get_ci(row, "Cancelled") is True
+                or str(_get_ci(row, "Status") or "").strip().lower() == "cancelled"
+            )
 
             out.append(
                 NormalizedEconomicEvent(
                     provider=self.provider,
                     provider_event_id=event_id,
-                    code=_event_code(row, event_id),
+                    code=_event_code(
+                        {"Category": _get_ci(row, "Category"), "Event": title},
+                        event_id,
+                    ),
                     country="US",
                     title=title,
                     importance=importance,
@@ -151,8 +201,165 @@ class TradingEconomicsAdapter:
                     actual=actual,
                     revised_actual=revised,
                     cancelled=cancelled,
-                    source_url=_normalize_url(row.get("URL")),
-                    source_updated_at=_parse_utc(row.get("LastUpdate")),
+                    source_url=_normalize_url(_get_ci(row, "SourceURL", "URL")),
+                    source_updated_at=_parse_utc(_get_ci(row, "LastUpdate", "Last_Update")),
+                )
+            )
+        return out
+
+    def parse_ws_message(
+        self,
+        raw: str | dict[str, Any] | Sequence[dict[str, Any]],
+        *,
+        existing_by_id: Mapping[str, NormalizedEconomicEvent] | None = None,
+        allow_missing_timestamp: bool = False,
+    ) -> list[NormalizedEconomicEvent]:
+        """Phân tích bản tin WebSocket của Trading Economics (chữ thường: `calendarId`, `country`, `actual`...).
+
+        - Ghép với snapshot đã có theo `calendarId` để giữ nguyên trường không có trong frame WS.
+        - Bỏ qua frame heartbeat/keepalive.
+        - Khi frame thiếu `LastUpdate`: mặc định KHÔNG cho ghi đè bản đã có `source_updated_at`
+          (tránh dữ liệu cũ hoặc không rõ thứ tự ghi đè dữ liệu mới hơn).
+        """
+        if isinstance(raw, str):
+            try:
+                payload = json.loads(raw)
+            except ValueError:
+                return []
+        else:
+            payload = raw
+
+        if isinstance(payload, dict):
+            rows: list[Any] = [payload]
+        elif isinstance(payload, Sequence) and not isinstance(payload, (str, bytes)):
+            rows = list(payload)
+        else:
+            return []
+
+        out: list[NormalizedEconomicEvent] = []
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            topic = str(_get_ci(row, "topic") or "").strip().lower()
+            if topic == "keepalive":
+                continue
+
+            event_id = str(_get_ci(row, "calendarId", "CalendarId", "id") or "").strip()
+            if not event_id:
+                continue
+
+            existing = existing_by_id.get(event_id) if existing_by_id else None
+            ws_updated_at = _parse_utc(_get_ci(row, "lastUpdate", "LastUpdate", "last_update"))
+
+            if existing is not None:
+                if existing.source_updated_at is not None:
+                    if ws_updated_at is None:
+                        if not allow_missing_timestamp:
+                            continue
+                    elif ws_updated_at < existing.source_updated_at:
+                        continue
+
+            raw_country = _get_ci(row, "country", "Country")
+            if raw_country is not None:
+                if not _is_us_country(raw_country):
+                    continue
+            elif existing is None:
+                continue
+
+            raw_importance = _get_ci(row, "importance", "Importance")
+            if raw_importance is not None:
+                importance = _parse_importance(raw_importance)
+                if importance is None:
+                    continue
+            elif existing is not None:
+                importance = existing.importance
+            else:
+                continue
+
+            title_raw = _get_ci(row, "event", "Event")
+            title = str(title_raw).strip() if title_raw is not None and str(title_raw).strip() else (existing.title if existing else "")
+            release_at = _parse_utc(_get_ci(row, "date", "Date")) or (existing.release_at if existing else None)
+            if not title or release_at is None:
+                continue
+
+            prev_val, unit_prev = _parse_metric(_get_ci(row, "previous", "Previous"))
+            fc_val, unit_fc = _parse_metric(_get_ci(row, "forecast", "Forecast"))
+            act_val, unit_act = _parse_metric(_get_ci(row, "actual", "Actual"))
+            rev_val, _ = _parse_metric(_get_ci(row, "revised", "Revised"))
+
+            if existing is not None:
+                previous = prev_val if prev_val is not None else existing.previous
+                forecast = fc_val if fc_val is not None else existing.forecast
+                actual = act_val if act_val is not None else existing.actual
+                revised = rev_val if rev_val is not None else existing.revised_actual
+                base_unit = _get_ci(row, "unit", "Unit") or existing.unit
+                previous, forecast, unit = _resolve_units(
+                    previous, unit_prev or existing.unit, forecast, unit_fc or existing.unit, actual, unit_act, base_unit
+                )
+                period_raw = _get_ci(row, "reference", "Reference")
+                period = str(period_raw).strip() if isinstance(period_raw, str) and period_raw.strip() else existing.period
+                raw_cancelled = _get_ci(row, "cancelled", "Cancelled")
+                raw_status = str(_get_ci(row, "status", "Status") or "").strip().lower()
+                is_strictly_newer = ws_updated_at is not None and (
+                    existing.source_updated_at is None or ws_updated_at > existing.source_updated_at
+                )
+                if raw_cancelled is True or raw_status == "cancelled":
+                    cancelled = True if (is_strictly_newer or existing.actual is None) else existing.cancelled
+                elif is_strictly_newer and raw_cancelled is False:
+                    cancelled = False
+                else:
+                    cancelled = existing.cancelled
+                source_url = _normalize_url(_get_ci(row, "sourceURL", "SourceURL", "url", "URL")) or existing.source_url
+                effective_updated_at = ws_updated_at if ws_updated_at is not None else existing.source_updated_at
+                out.append(
+                    replace(
+                        existing,
+                        title=title,
+                        importance=importance,
+                        release_at=release_at,
+                        period=period,
+                        unit=unit,
+                        previous=previous,
+                        forecast=forecast,
+                        actual=actual,
+                        revised_actual=revised,
+                        cancelled=cancelled,
+                        source_url=source_url,
+                        source_updated_at=effective_updated_at,
+                    )
+                )
+                continue
+
+            previous, forecast, unit = _resolve_units(
+                prev_val, unit_prev, fc_val, unit_fc, act_val, unit_act, _get_ci(row, "unit", "Unit")
+            )
+            period_raw = _get_ci(row, "reference", "Reference")
+            period = str(period_raw).strip() if isinstance(period_raw, str) and period_raw.strip() else None
+            cancelled = bool(
+                _get_ci(row, "cancelled", "Cancelled") is True
+                or str(_get_ci(row, "status", "Status") or "").strip().lower() == "cancelled"
+            )
+            out.append(
+                NormalizedEconomicEvent(
+                    provider=self.provider,
+                    provider_event_id=event_id,
+                    code=_event_code(
+                        {"Category": _get_ci(row, "category", "Category"), "Event": title},
+                        event_id,
+                    ),
+                    country="US",
+                    title=title,
+                    importance=importance,
+                    release_at=release_at,
+                    period=period,
+                    unit=unit,
+                    previous=previous,
+                    forecast=forecast,
+                    actual=act_val,
+                    revised_actual=rev_val,
+                    cancelled=cancelled,
+                    source_url=_normalize_url(_get_ci(row, "sourceURL", "SourceURL", "url", "URL")),
+                    source_updated_at=ws_updated_at,
                 )
             )
         return out
