@@ -744,8 +744,9 @@ class FeedRunner:
             gap_changed = backfill_gap != self._published_oanda_backfill_gap
             self._oanda_backfill_gap = backfill_gap
             if gap_changed:
-                self._published_oanda_backfill_gap = backfill_gap
+                # Chỉ đánh dấu đã công bố SAU khi `_publish()` ghi thành công để lần sau còn thử lại.
                 self._publish()
+                self._published_oanda_backfill_gap = backfill_gap
         return written
 
     def backfill_oanda(

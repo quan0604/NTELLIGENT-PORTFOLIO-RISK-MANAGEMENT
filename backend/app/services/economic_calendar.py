@@ -215,7 +215,22 @@ def upsert_provider_events(
                 and effective_unit
             ):
                 converted = convert_metric_unit(ev.revised_actual, ev.revised_unit, effective_unit)
-                effective_revised = converted if converted is not None else existing.revised_actual
+                if converted is not None:
+                    effective_revised = converted
+                elif existing.revised_actual is not None and existing_unit:
+                    effective_revised = convert_metric_unit(existing.revised_actual, existing_unit, effective_unit)
+                else:
+                    effective_revised = None
+            elif (
+                effective_revised is not None
+                and effective_revised == existing.revised_actual
+                and existing_unit
+                and effective_unit
+                and existing_unit.lower() != effective_unit.lower()
+            ):
+                # Actual mới đổi đơn vị nhưng bỏ trống Revised: quy đổi số sửa đổi kỳ trước đang giữ
+                # sang đơn vị mới, hoặc ẩn (None) nếu thiếu căn cứ quy đổi.
+                effective_revised = convert_metric_unit(existing.revised_actual, existing_unit, effective_unit)
 
         # Bản lưu tạm từ frame WS thiếu mốc: snapshot thiếu `actual` hoặc thiếu mốc KHÔNG
         # được biến nó thành `released` chỉ vì snapshot có timestamp. Chỉ bằng chứng có mốc

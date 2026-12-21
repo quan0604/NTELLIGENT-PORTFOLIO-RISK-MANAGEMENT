@@ -1289,6 +1289,133 @@ def test_backfill_gap_not_published_when_candle_commit_fails(db_session: Session
         assert fs is not None and "backfill_gap" not in fs.detail["oanda"]
 
 
+def test_retained_revised_converts_or_drops_when_new_actual_changes_unit(
+    new_client: Callable[..., TestClient],
+    db_session: Session,
+) -> None:
+    base_k_to_m = _ev(
+        provider_event_id="te-rev-unit-change-ok",
+        release_at=START - timedelta(minutes=5),
+        period="Nov 2026",
+        unit="K",
+        previous=Decimal("190"),
+        forecast=Decimal("180"),
+        actual=Decimal("200"),
+        revised_actual=Decimal("180"),
+        source_updated_at=START,
+    )
+    base_k_to_pct = _ev(
+        provider_event_id="te-rev-unit-change-drop",
+        release_at=START - timedelta(minutes=4),
+        period="Nov 2026",
+        unit="K",
+        previous=Decimal("190"),
+        forecast=Decimal("180"),
+        actual=Decimal("200"),
+        revised_actual=Decimal("180"),
+        source_updated_at=START,
+    )
+    upsert_provider_events(db_session, [base_k_to_m, base_k_to_pct], received_at=START)
+    db_session.commit()
+
+    adapter = TradingEconomicsAdapter()
+    events = adapter.parse_snapshot([
+        {
+            "CalendarId": "te-rev-unit-change-ok",
+            "Date": "2026-11-16T08:55:00",
+            "Country": "United States",
+            "Category": "Payrolls",
+            "Event": "CPI MoM",
+            "Reference": "Nov 2026",
+            "Importance": 3,
+            "Actual": "0.2M",
+            "Revised": "",
+            "LastUpdate": "2026-11-16T09:10:00",
+        },
+        {
+            "CalendarId": "te-rev-unit-change-drop",
+            "Date": "2026-11-16T08:56:00",
+            "Country": "United States",
+            "Category": "Payrolls",
+            "Event": "CPI MoM",
+            "Reference": "Nov 2026",
+            "Importance": 3,
+            "Actual": "2.5%",
+            "Revised": "",
+            "LastUpdate": "2026-11-16T09:10:00",
+        },
+    ])
+    upsert_provider_events(db_session, events, received_at=START + timedelta(minutes=10))
+    db_session.commit()
+
+    client = new_client(usd_calendar_live=True)
+    register_and_login(client, "rev-unit-change@example.com", PASSWORD_A)
+    items = sorted(client.get(URL).json()["items"], key=lambda x: x["release_at"])
+    ok_item, drop_item = items[0], items[1]
+
+    assert ok_item["actual"] == "0.2"
+    assert ok_item["unit"] == "M"
+    assert ok_item["revised_actual"] == "0.18"
+    assert "kỳ trước điều chỉnh thành 0,18 M" in (ok_item["summary_vi"] or "")
+    assert "180 M" not in (ok_item["summary_vi"] or "")
+
+    assert drop_item["actual"] == "2.5"
+    assert drop_item["unit"] == "%"
+    assert drop_item["revised_actual"] is None
+    assert "điều chỉnh" not in (drop_item["summary_vi"] or "")
+
+
+def test_backfill_gap_retries_publish_after_publish_failure(db_session: Session) -> None:
+    from app.feed.store import read_feed_status
+
+    factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+    t0 = START
+    now = t0 + timedelta(minutes=900)
+    gap = (t0 + timedelta(minutes=500), now)
+    settings = Settings(
+        _env_file=None,
+        feed_mode="live",
+        eurusd_live=True,
+        oanda_account_id="mock",
+        oanda_api_token=SecretStr("mock"),
+    )
+    runner = FeedRunner(settings, factory, lambda: now)
+    runner.prepare()
+    # Đưa feed sang trạng thái `live` và ghi feed_status ban đầu
+    assert runner.handle_oanda_message(json.dumps({
+        "type": "PRICE",
+        "instrument": "EUR_USD",
+        "time": t0.isoformat().replace("+00:00", "Z"),
+        "bids": [{"price": "1.08000"}],
+        "asks": [{"price": "1.08020"}],
+    }))
+
+    orig_publish = runner._publish  # noqa: SLF001
+    calls = 0
+
+    def flaky_publish() -> None:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise RuntimeError("transient feed_status write error")
+        orig_publish()
+
+    runner._publish = flaky_publish  # type: ignore[method-assign]  # noqa: SLF001
+
+    with pytest.raises(RuntimeError, match="transient feed_status write error"):
+        runner.apply_oanda_history([], None, 0, backfill_gap=gap)
+
+    # Thử lại với CÙNG khoảng thiếu -> phải gọi _publish lần 2 và ghi thành công vào DB
+    runner.apply_oanda_history([], None, 0, backfill_gap=gap)
+    assert calls == 2
+    with factory() as check:
+        fs = read_feed_status(check)
+        assert fs is not None and fs.detail["oanda"]["backfill_gap"] == {
+            "from": gap[0].isoformat(),
+            "to": gap[1].isoformat(),
+        }
+
+
 def test_ws_url_keeps_client_secret_colon_and_parser_rejects_out_of_order() -> None:
     from app.services.economic_sync import build_ws_url
 
