@@ -235,10 +235,18 @@ def check(config: object, expected_project: str) -> list[str]:
                     f"feed: {key} phải là endpoint Twelve Data {expected_scheme}://{expected_host}"
                     " (định dạng/endpoint không hợp lệ)"
                 )
-    if _flag(feed_env, "IPRM_USD_CALENDAR_LIVE") == "true" and not _text(
-        feed_env, "IPRM_TRADING_ECONOMICS_API_KEY"
-    ):
-        errors.append("feed: IPRM_USD_CALENDAR_LIVE=true nhưng thiếu khóa Trading Economics")
+    cal_provider = _text(feed_env, "IPRM_USD_CALENDAR_PROVIDER").strip().lower() or "trading_economics"
+    if cal_provider not in ("trading_economics", "fred"):
+        errors.append("feed: IPRM_USD_CALENDAR_PROVIDER không hợp lệ (chỉ fred/trading_economics)")
+    if _flag(feed_env, "IPRM_USD_CALENDAR_LIVE") == "true":
+        if cal_provider == "fred":
+            if not _text(feed_env, "IPRM_FRED_API_KEY"):
+                errors.append("feed: IPRM_USD_CALENDAR_LIVE=true (fred) nhưng thiếu khóa FRED")
+            fred_url = _text(feed_env, "IPRM_FRED_BASE_URL").strip()
+            if fred_url and not _is_expected_fx_url(fred_url, "https", "api.stlouisfed.org", ("/fred", "/fred/")):
+                errors.append("feed: IPRM_FRED_BASE_URL phải là https://api.stlouisfed.org/fred")
+        elif not _text(feed_env, "IPRM_TRADING_ECONOMICS_API_KEY"):
+            errors.append("feed: IPRM_USD_CALENDAR_LIVE=true nhưng thiếu khóa Trading Economics")
     return errors
 
 

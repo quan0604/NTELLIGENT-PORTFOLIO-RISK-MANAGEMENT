@@ -29,6 +29,7 @@ from app.market_data.economic_provider import (
     NormalizedEconomicEvent,
     TradingEconomicsAdapter,
 )
+from app.market_data.fred_provider import fetch_fred_events
 from app.services.economic_calendar import upsert_provider_events
 
 logger = logging.getLogger(__name__)
@@ -549,8 +550,54 @@ class CalendarSyncWorker:
             backoff_idx += 1
             await self._wait_or_stop(stop, delay)
 
+    def sync_fred_once(self) -> int:
+        if not self._settings.usd_calendar_live:
+            return 0
+        events = fetch_fred_events(self._settings, http_get=self._http_get)
+        if not events:
+            return 0
+        db = self._factory()
+        try:
+            count = upsert_provider_events(db, events, received_at=self._clock().astimezone(UTC))
+            db.commit()
+            return count
+        except Exception:
+            db.rollback()
+            raise
+        finally:
+            db.close()
+
+    async def run_fred_loop(self, stop: asyncio.Event) -> None:
+        if not self._settings.usd_calendar_live:
+            return
+        poll = self._settings.fred_poll_seconds
+        backoff_idx = 0
+        while not stop.is_set():
+            try:
+                await asyncio.to_thread(self.sync_fred_once)
+                backoff_idx = 0
+                wait_seconds = poll
+            except Exception as exc:  # noqa: BLE001 - lỗi DB/mạng tạm thời không được làm thoát worker hay dừng feed giá
+                raw_delay = float(_WS_BACKOFF_STEPS[min(backoff_idx, len(_WS_BACKOFF_STEPS) - 1)])
+                backoff_idx += 1
+                wait_seconds = min(poll, raw_delay) if poll > 0 else 0.0
+                logger.warning(
+                    "Lịch USD (FRED): vòng đồng bộ lỗi (%s); thử lại sau %.1fs.",
+                    exc.__class__.__name__,
+                    wait_seconds,
+                )
+            if stop.is_set():
+                break
+            await self._wait_or_stop(stop, wait_seconds)
+
     async def run(self, stop: asyncio.Event) -> None:
         if not self._settings.usd_calendar_live:
+            return
+        if self._settings.usd_calendar_provider == "fred":
+            if not self._settings.fred_api_key.get_secret_value().strip():
+                logger.warning("IPRM_USD_CALENDAR_LIVE=true (fred) nhưng thiếu IPRM_FRED_API_KEY; bỏ qua worker lịch USD.")
+                return
+            await self.run_fred_loop(stop)
             return
         if not self._settings.trading_economics_api_key.get_secret_value().strip():
             logger.warning("IPRM_USD_CALENDAR_LIVE=true nhưng thiếu IPRM_TRADING_ECONOMICS_API_KEY; bỏ qua worker lịch USD.")

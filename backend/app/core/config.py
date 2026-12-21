@@ -138,6 +138,23 @@ class Settings(BaseSettings):
     usd_calendar_live: bool = Field(
         default=False, validation_alias=AliasChoices("IPRM_USD_CALENDAR_LIVE", "usd_calendar_live")
     )
+    usd_calendar_provider: Literal["trading_economics", "fred"] = Field(
+        default="trading_economics",
+        validation_alias=AliasChoices("IPRM_USD_CALENDAR_PROVIDER", "usd_calendar_provider"),
+    )
+    fred_api_key: SecretStr = Field(
+        default=SecretStr(""),
+        validation_alias=AliasChoices("IPRM_FRED_API_KEY", "fred_api_key"),
+    )
+    fred_base_url: str = Field(
+        default="https://api.stlouisfed.org/fred",
+        validation_alias=AliasChoices("IPRM_FRED_BASE_URL", "fred_base_url"),
+    )
+    fred_poll_seconds: float = Field(
+        default=1800.0,
+        ge=1.0,
+        validation_alias=AliasChoices("IPRM_FRED_POLL_SECONDS", "fred_poll_seconds"),
+    )
     trading_economics_api_key: SecretStr = Field(
         default=SecretStr(""),
         validation_alias=AliasChoices("IPRM_TRADING_ECONOMICS_API_KEY", "trading_economics_api_key"),

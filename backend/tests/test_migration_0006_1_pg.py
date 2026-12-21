@@ -26,7 +26,7 @@ from tests.test_migration_0006_v1_data_pg import (  # noqa: F401 - schema_engine
 
 pytestmark = pytest.mark.postgres
 
-HEAD = "0023_live_quote_source"
+HEAD = "0024_twelvedata_fx_source"
 CURRENT = "is_legacy_placeholder"
 
 
