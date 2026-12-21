@@ -325,3 +325,117 @@ def test_live_mode_never_mixes_demo_events_and_flag_off_keeps_demo(
     assert len(demo_items) > 0
     assert all(item["is_simulated"] is True for item in demo_items)
     assert "Live US Event" not in [item["title"] for item in demo_items]
+
+
+def test_missing_or_same_timestamp_cannot_regress_released_event(db_session: Session) -> None:
+    from app.market_data.economic_provider import NormalizedEconomicEvent
+    from app.services.economic_calendar import upsert_provider_events
+
+    released = NormalizedEconomicEvent(
+        provider="trading_economics",
+        provider_event_id="te-no-regress",
+        code="US_CPI",
+        country="US",
+        title="CPI YoY",
+        importance=3,
+        release_at=START - timedelta(minutes=5),
+        period="Nov 2026",
+        unit="%",
+        previous=Decimal("3.0"),
+        forecast=Decimal("3.1"),
+        actual=Decimal("3.3"),
+        revised_actual=Decimal("3.2"),
+        cancelled=False,
+        source_url="https://www.bls.gov/cpi/",
+        source_updated_at=START,
+    )
+    upsert_provider_events(db_session, [released], received_at=START)
+    db_session.commit()
+
+    no_ts = replace(released, actual=None, revised_actual=None, source_updated_at=None)
+    same_ts_empty = replace(released, actual=None, revised_actual=None, source_updated_at=START)
+    upsert_provider_events(db_session, [no_ts, same_ts_empty], received_at=START + timedelta(minutes=1))
+    db_session.commit()
+
+    row = db_session.scalar(select(EconomicEvent).where(EconomicEvent.provider_event_id == "te-no-regress"))
+    assert row is not None
+    assert row.actual == Decimal("3.3")
+    assert row.revised_actual == Decimal("3.2")
+    assert row.status == "released"
+
+
+def test_unit_mismatch_drops_forecast_to_prevent_wrong_surprise() -> None:
+    from app.market_data.economic_provider import TradingEconomicsAdapter
+
+    adapter = TradingEconomicsAdapter()
+    [ev] = adapter.parse_snapshot([
+        {
+            "CalendarId": "te-mismatch",
+            "Date": "2026-11-16T09:10:00",
+            "Country": "United States",
+            "Category": "Payrolls",
+            "Event": "NFP",
+            "Importance": 3,
+            "Previous": "180K",
+            "Forecast": "0.2M",
+            "Actual": "200K",
+            "LastUpdate": "2026-11-16T09:10:00",
+        }
+    ])
+    assert ev.actual == Decimal("200")
+    assert ev.unit == "K"
+    assert ev.forecast is None
+
+
+def test_real_events_may_share_code_and_release_at_without_conflict(db_session: Session) -> None:
+    from app.market_data.economic_provider import NormalizedEconomicEvent
+    from app.services.economic_calendar import upsert_provider_events
+
+    ev1 = NormalizedEconomicEvent(
+        provider="trading_economics",
+        provider_event_id="te-dup-code-1",
+        code="US_SAME_CODE",
+        country="US",
+        title="Release A",
+        importance=3,
+        release_at=START,
+        period="Nov 2026",
+        unit="%",
+        previous=None,
+        forecast=None,
+        actual=None,
+        revised_actual=None,
+        cancelled=False,
+        source_url="https://www.bls.gov/",
+        source_updated_at=START,
+    )
+    ev2 = replace(ev1, provider_event_id="te-dup-code-2", title="Release B")
+    upsert_provider_events(db_session, [ev1, ev2], received_at=START)
+    db_session.commit()
+    assert db_session.scalar(select(func.count()).select_from(EconomicEvent)) == 2
+
+
+def test_live_list_enforces_us_country_and_importance_ge_2(
+    new_client: Callable[..., TestClient],
+    db_session: Session,
+) -> None:
+    db_session.add_all([
+        EconomicEvent(
+            code="CA_CPI", country="CA", title="Canada CPI", importance=3, unit="%",
+            release_at=START + timedelta(minutes=10), is_simulated=False, provider="te", provider_event_id="p-ca",
+        ),
+        EconomicEvent(
+            code="US_LOW", country="US", title="US Minor", importance=1, unit="%",
+            release_at=START + timedelta(minutes=11), is_simulated=False, provider="te", provider_event_id="p-low",
+        ),
+        EconomicEvent(
+            code="US_MED", country="US", title="US Medium", importance=2, unit="%",
+            release_at=START + timedelta(minutes=12), is_simulated=False, provider="te", provider_event_id="p-med",
+        ),
+    ])
+    db_session.commit()
+
+    client = new_client(usd_calendar_live=True)
+    register_and_login(client, "t4-filter@example.com", PASSWORD_A)
+    titles = [item["title"] for item in client.get(f"{URL}?min_importance=1").json()["items"]]
+    assert titles == ["US Medium"]

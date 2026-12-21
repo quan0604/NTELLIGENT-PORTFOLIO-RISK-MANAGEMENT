@@ -36,6 +36,14 @@ def upgrade() -> None:
         "economic_events",
         "status IS NULL OR status IN ('scheduled', 'awaiting_release', 'released', 'cancelled')",
     )
+    op.drop_constraint("uq_economic_events_code_release", "economic_events", type_="unique")
+    op.create_index(
+        "uq_economic_events_code_release",
+        "economic_events",
+        ["code", "release_at"],
+        unique=True,
+        postgresql_where=sa.text("is_simulated IS TRUE"),
+    )
     op.create_index(
         "uq_economic_events_provider_event_id",
         "economic_events",
@@ -47,6 +55,8 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_index("uq_economic_events_provider_event_id", table_name="economic_events")
+    op.drop_index("uq_economic_events_code_release", table_name="economic_events")
+    op.create_unique_constraint("uq_economic_events_code_release", "economic_events", ["code", "release_at"])
     op.drop_constraint("ck_economic_events_status", "economic_events", type_="check")
     op.drop_column("economic_events", "received_at")
     op.drop_column("economic_events", "source_updated_at")

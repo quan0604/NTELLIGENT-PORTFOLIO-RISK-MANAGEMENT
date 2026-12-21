@@ -123,6 +123,13 @@ class TradingEconomicsAdapter:
             forecast, unit_fc = _parse_metric(row.get("Forecast"))
             actual, unit_act = _parse_metric(row.get("Actual"))
             revised, _ = _parse_metric(row.get("Revised"))
+            # Tránh so chênh sai khi provider trả lệch đơn vị (ví dụ Actual="200K", Forecast="0.2M")
+            if unit_act and unit_fc and unit_act.lower() != unit_fc.lower():
+                forecast = None
+                unit_fc = ""
+            if unit_act and unit_prev and unit_act.lower() != unit_prev.lower():
+                previous = None
+                unit_prev = ""
             unit = unit_act or unit_fc or unit_prev or str(row.get("Unit") or "").strip()
             period_raw = row.get("Reference")
             period = str(period_raw).strip() if isinstance(period_raw, str) and period_raw.strip() else None

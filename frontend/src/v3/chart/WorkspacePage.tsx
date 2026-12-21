@@ -810,6 +810,7 @@ export function WorkspacePage({
       .catch(() => {
         if (cancelled || controller.signal.aborted) return;
         setEventsState((prev) => ({ userId, loading: false, error: true, items: prev.userId === userId ? prev.items : [] }));
+        schedule([]);
       });
     return () => {
       cancelled = true;

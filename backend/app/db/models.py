@@ -874,13 +874,19 @@ class EconomicEvent(Base):
 
     __tablename__ = "economic_events"
     __table_args__ = (
-        UniqueConstraint("code", "release_at", name="uq_economic_events_code_release"),
         CheckConstraint("importance BETWEEN 1 AND 3", name="ck_economic_events_importance"),
         CheckConstraint(
             "status IS NULL OR status IN ('scheduled', 'awaiting_release', 'released', 'cancelled')",
             name="ck_economic_events_status",
         ),
         Index("ix_economic_events_release_at", "release_at"),
+        Index(
+            "uq_economic_events_code_release",
+            "code",
+            "release_at",
+            unique=True,
+            postgresql_where=text("is_simulated IS TRUE"),
+        ),
         Index(
             "uq_economic_events_provider_event_id",
             "provider",

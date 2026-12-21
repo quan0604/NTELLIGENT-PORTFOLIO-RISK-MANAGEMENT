@@ -121,23 +121,49 @@ export function OverviewPage({
     let timer: number | undefined;
     const controller = new AbortController();
 
-    const delay = nextEconomicPollMs(eventsRef.current, Date.now());
-    timer = window.setTimeout(() => {
+    const runPoll = () => {
       if (cancelled) return;
-      if (typeof document !== "undefined" && document.hidden) return;
-      getEconomicEvents(1, controller.signal)
-        .then((res) => {
-          if (cancelled || controller.signal.aborted) return;
-          const currentActive = activePortfolioRef.current ?? activeId;
-          if (currentActive !== activeId) return;
-          const nextItems = res.items ?? [];
-          eventsRef.current = nextItems;
-          setBundle((prev) => (prev ? { ...prev, events: nextItems } : prev));
-        })
-        .catch(() => undefined);
-    }, delay);
+      if (typeof document !== "undefined" && document.hidden) {
+        return;
+      }
+      const delay = nextEconomicPollMs(eventsRef.current, Date.now());
+      timer = window.setTimeout(() => {
+        if (cancelled) return;
+        if (typeof document !== "undefined" && document.hidden) return;
+        getEconomicEvents(1, controller.signal)
+          .then((res) => {
+            if (cancelled || controller.signal.aborted) return;
+            const currentActive = activePortfolioRef.current ?? activeId;
+            if (currentActive !== activeId) return;
+            const nextItems = res.items ?? [];
+            eventsRef.current = nextItems;
+            setBundle((prev) => (prev ? { ...prev, events: nextItems } : prev));
+          })
+          .catch(() => undefined)
+          .finally(() => {
+            if (!cancelled && timer !== undefined) {
+              runPoll();
+            }
+          });
+      }, delay);
+    };
+
+    const onVisibilityChange = () => {
+      if (cancelled) return;
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+        timer = undefined;
+      }
+      if (!document.hidden) {
+        runPoll();
+      }
+    };
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    runPoll();
     return () => {
       cancelled = true;
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       controller.abort();
       if (timer !== undefined) window.clearTimeout(timer);
     };

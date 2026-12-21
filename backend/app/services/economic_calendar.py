@@ -108,11 +108,16 @@ def upsert_provider_events(
             processed += 1
             continue
 
-        # Bỏ qua bản cập nhật cũ đến sai thứ tự
+        # Bỏ qua bản cập nhật cũ, thiếu mốc thời gian nguồn, hoặc bản rỗng làm lùi sự kiện đã có actual
+        if existing.source_updated_at is not None:
+            if ev.source_updated_at is None or ev.source_updated_at < existing.source_updated_at:
+                processed += 1
+                continue
         if (
-            existing.source_updated_at is not None
-            and ev.source_updated_at is not None
-            and ev.source_updated_at < existing.source_updated_at
+            existing.actual is not None
+            and ev.actual is None
+            and not ev.cancelled
+            and (ev.source_updated_at is None or ev.source_updated_at == existing.source_updated_at)
         ):
             processed += 1
             continue
@@ -192,14 +197,14 @@ def list_events(
     min_importance: int,
     usd_calendar_live: bool = False,
 ) -> EconomicEventListOut:
-    query = (
-        select(EconomicEvent)
-        .where(
-            EconomicEvent.release_at >= now - timedelta(days=days_back),
-            EconomicEvent.release_at <= now + timedelta(days=days_ahead),
-            EconomicEvent.importance >= min_importance,
-            EconomicEvent.is_simulated.is_(not usd_calendar_live),
-        )
-        .order_by(EconomicEvent.release_at, EconomicEvent.id)
-    )
+    effective_min_importance = max(2, min_importance) if usd_calendar_live else min_importance
+    conditions = [
+        EconomicEvent.release_at >= now - timedelta(days=days_back),
+        EconomicEvent.release_at <= now + timedelta(days=days_ahead),
+        EconomicEvent.importance >= effective_min_importance,
+        EconomicEvent.is_simulated.is_(not usd_calendar_live),
+    ]
+    if usd_calendar_live:
+        conditions.append(EconomicEvent.country == "US")
+    query = select(EconomicEvent).where(*conditions).order_by(EconomicEvent.release_at, EconomicEvent.id)
     return EconomicEventListOut(items=[_out(row, now) for row in db.scalars(query)])
