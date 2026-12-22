@@ -726,3 +726,56 @@ Hai đường thực thi sạch để Decision Owner chọn:
 | **Retention dữ liệu** | **BLOCKED** | Decision Owner chốt thời hạn cho 5 nhóm tại mục 17.5 ([bi-mat-va-du-lieu.md](bi-mat-va-du-lieu.md) mục 2.1) |
 
 **Kết luận:** SEC-02 giữ trạng thái **`BLOCKED`**; không merge, không push image, không tự ký nghiệm thu.
+
+## 20. Chuẩn bị CI push đúng SHA (phương án A) & khảo sát `imports_by_ip` (22/12/2026)
+
+### 20.1 Checkpoint và SHA đóng băng mới
+
+- **SHA sản phẩm đầu vào:** `661e03113908fdd7b7886a616bf9a236e84fe5aa`
+- **SHA hồ sơ đầu vào:** `ce959f8a2267dabf0db99565ca9998c365fb06c5`
+- **SHA sản phẩm mới (đóng băng):** **`b82afbebc68db94063f076b1a261f76d5c2c0d61`** (diff từ `661e031`: `.github/workflows/ci.yml`, `backend/tests/test_deploy_config.py`, `+45/-1`; không đổi DB revision `0024_twelvedata_fx_source`)
+- **SHA hồ sơ mới:** commit tài liệu kế tiếp (chỉ sửa `docs/security/`)
+- **Base `v3/thi-truong`:** `793c3c7f09f16ce1a1f24b3a577536cf38cfeab9` (không sửa `main` hay `v3/thi-truong`)
+
+### 20.2 CI đúng full SHA — phương án A
+
+- Đã thêm mẫu nhánh hẹp **`"sec/sec-02-ci-*"`** vào `on.push.branches` trong `.github/workflows/ci.yml` (giữ nguyên `main`, `v3/thi-truong`, `pull_request`, `workflow_dispatch`).
+- Đã thêm bước **`Xác minh SHA checkout đúng sự kiện`** ngay sau `actions/checkout@v4` trong job `security`: ghi `event`, `ref`, `github_sha`, `checkout_head` vào `ci-checkout.txt` (đưa vào artifact `security-evidence` với `if: always()`) và **exit 1** nếu `GITHUB_SHA` rỗng hoặc `git rev-parse HEAD != GITHUB_SHA`.
+- Các bước `pip-audit`, `npm audit`, `SBOM nguồn`, `Build image`, `SBOM image` giữ `if: ${{ !cancelled() }}` để vẫn thu đủ bằng chứng khi `gitleaks` đỏ; job `security` vẫn **`FAILURE`** và `goi-nop` vẫn bị chặn khi scan đỏ.
+- **Lệnh chạy khi được ủy quyền push** (không push trong lượt này):
+  ```powershell
+  git -C "C:\iprm-w\sec02-integrated" push origin b82afbebc68db94063f076b1a261f76d5c2c0d61:refs/heads/sec/sec-02-ci-b82afbe
+  ```
+- **Ref dự kiến:** `refs/heads/sec/sec-02-ci-b82afbe` (sự kiện `push`, checkout trực tiếp full SHA `b82afbe...`, không tạo `refs/pull/*/merge`).
+- **Trạng thái CI đúng SHA:** **`BLOCKED`** — chưa được ủy quyền push SHA `b82afbe...` lên remote.
+- **Kiểm chứng cục bộ:**
+  - `pytest` mục tiêu (`test_deploy_config.py`, `test_e1_e9_api_ps1.py`, `test_request_id.py`, `test_v3_google_oauth.py`): **191 passed, 11 skipped** (exit 0; 11 skip do Windows thiếu `sh`).
+  - Kiểm logic SHA guard qua WSL `sh`: `TEST_MATCH=PASS`, `TEST_MISMATCH=PASS`, `TEST_EMPTY=PASS`.
+
+### 20.3 Khảo sát thực nghiệm `imports_by_ip` cho nhiều user chung IP
+
+- **Môi trường & giả định:** container `nginx:1.27-alpine` cô lập cổng `127.0.0.1:19655` (không chạm `8443`/`9443`/`19472`/`19543`), dùng `proxy_pass` tới upstream stub nội bộ `127.0.0.1:9000` trả `202` (để Nginx chạy đúng phase `limit_req` preaccess), `Retry-After=5` ở `@rate_limited`. Tệp thật bị ứng dụng giới hạn tối đa **2 MB** (`file_too_large`), biên Nginx **3 MB** (`payload_too_large`), quota ứng dụng **20 lượt/10 phút/user** (`Retry-After=600`).
+- **Tái lập:** script ngoài repo `C:\Users\Thanh Thuy Tran\.gemini\antigravity\brain\4b7b7fe5-f57f-4bb8-92be-3efa78cae1fb\scratch\survey_import_rate.py`.
+
+| Chính sách | `rate / burst` | 1 user (20 tuần tự) | 3 user tuần tự (60) | 3 user đồng thời (45) | Flood 1 IP (100) | `Retry-After` biên |
+|---|---|---|---|---|---|---|
+| `old_6_b3` (cũ) | `6r/m b=3` | `4/20` (**16**×429) | `4/60` (**56**×429) | `4/45` (**41**×429) | `4/100` (**96**×429) | `5` |
+| **`current_30_b30`** (hiện tại `b82afbe`) | `30r/m b=30` | **`20/20`** (0×429) | `31/60` (**29**×429) | `31/45` (**14**×429) | `31/100` (**69**×429) | `5` |
+| `opt_a_60_b40` | `60r/m b=40` | `20/20` (0×429) | `41/60` (**19**×429) | `41/45` (**4**×429) | `41/100` (**59**×429) | `5` |
+| `opt_b_60_b60` | `60r/m b=60` | `20/20` (0×429) | `60/60` (0×429) | `45/45` (0×429) | `61/100` (**39**×429) | `5` |
+| `opt_c_120_b60` | `120r/m b=60` | `20/20` (0×429) | `60/60` (0×429) | `45/45` (0×429) | `61/100` (**39**×429) | `5` |
+
+- **Khớp số liệu QA:** `current_30_b30` tái hiện **chính xác `14/45` request nhận `429`** khi 3 user đồng thời cùng IP.
+- **Đánh đổi & tác động tài nguyên:**
+  - `current_30_b30`: bảo vệ flood tốt nhất (`69/100` bị chặn), nhưng chặn **14/45 (31%)** khi 3 user NAT/văn phòng upload đồng thời.
+  - `opt_a_60_b40`: giảm chặn đồng thời xuống **4/45 (9%)**, vẫn chặn **59/100** flood; chấp nhận burst tối đa ~80–120 MB tạm thời nếu tệp tối đa 2–3 MB.
+  - `opt_b_60_b60`: **0%** chặn nhầm cho 3 user tuần tự/đồng thời, giữ `rate` thấp hơn 2× `api_by_ip` (`120r/m`), chặn **39/100** flood; rủi ro bộ nhớ/I/O cao hơn nếu cùng lúc nhận 60 tệp tối đa (tới ~120–180 MB trước khi app kiểm kích thước/quota).
+  - `opt_c_120_b60`: không cải thiện thêm burst so với `opt_b` nhưng tăng gấp đôi tốc độ duy trì cho flood.
+- **Quyết định cần Decision Owner:** chưa có tiêu chí tải NAT/office và trần tài nguyên production đã duyệt → **không tự chốt chính sách mới**. Nếu Decision Owner đổi ngưỡng, sẽ đóng băng SHA mới và giao QA kiểm lại.
+
+### 20.4 Trạng thái cổng mở
+
+- **CI đúng SHA `b82afbe`:** `BLOCKED` (chờ ủy quyền push `refs/heads/sec/sec-02-ci-b82afbe`).
+- **Secret scan / G5 (`U-011`):** `BLOCKED` (không tự duyệt ngoại lệ; `security/exceptions.json` vẫn rỗng).
+- **Registry digest, TLS/HSTS hostname duyệt, Google F11 thật, Playwright V1/V2/V3 đầy đủ dưới CSP enforce, rollback image nền, retention, QA độc lập trên `b82afbe`:** tiếp tục `BLOCKED`.
+- **SEC-03:** giữ backlog.
