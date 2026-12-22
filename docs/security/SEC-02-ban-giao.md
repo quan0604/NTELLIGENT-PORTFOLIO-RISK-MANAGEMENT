@@ -563,3 +563,53 @@ Bằng chứng provenance và kiểm chứng đã cập nhật trong `docs/secur
 - **SEC-03:** vẫn giữ trong backlog ([backlog-sec-03.md](backlog-sec-03.md)).
 
 **Kết luận FIX1:** đã sửa đủ 4 phát hiện được giao và đóng băng sản phẩm **`47747eb84edac893442363a2e0ee221086aafe39`** để QA TESTER độc lập kiểm lại. **SEC-02 vẫn BLOCKED**, không tự ký nghiệm thu.
+
+## 17. Chuẩn bị đóng cổng sau QA `47747eb` (22/12/2026)
+
+### 17.1 Đối chiếu SHA và typo DB revision
+
+- **SHA sản phẩm đã QA (không đổi mã nguồn):** `47747eb84edac893442363a2e0ee221086aafe39`
+- **SHA hồ sơ đầu vào:** `9871c43553dcb021086b40bdc6e3f9b3df88a019`
+- **SHA hồ sơ mới:** commit tài liệu kế tiếp (chỉ cập nhật hồ sơ/ref set; **không** được coi là CI của SHA sản phẩm).
+- **DB revision:** đã rà `git grep -n "tweledata" -- docs/ deploy/` trên toàn `docs/` và `deploy/`. Mọi tham chiếu revision đang hoạt động đều là **`0024_twelvedata_fx_source`** (dòng duy nhất nhắc chuỗi lỗi cũ là dòng lịch sử mô tả commit `a56c512` ở mục 15.1).
+
+### 17.2 Kết quả secret scan theo ref set có thể kiểm lại & G5
+
+- Danh sách ref chuẩn hóa **167 refs** (`refs/remotes/origin/*`: 164 + `refs/tags/*`: 2 + `refs/heads/sec/sec-02-integrated` tại `47747eb`): [bang-chung/gitleaks-ref-set-167.txt](bang-chung/gitleaks-ref-set-167.txt)
+- SHA-256 `gitleaks-ref-set-167.txt`: `5c6686051e0eda87d2ef47b265860a95c5f9825b1b435b44e27257b8ed9f3eb8`
+- Báo cáo đã che: `bang-chung/gitleaks-history-ci.json`; phân loại đã che: `bang-chung/gitleaks-history-metadata.md` (**39 phát hiện / 19 giá trị duy nhất**, **không** phải kết quả CI chính thức vì chưa có CI run trên `47747eb`).
+- **Tình trạng G5 (mật khẩu QA mặc định cũ, history-only):**
+  - Đã xóa khỏi `HEAD` và chặn thiếu/rỗng/khoảng trắng trước HTTP trong `deploy/qa/e1-e9-api.ps1`.
+  - **Không xác minh được** giá trị cũ đã từng được dùng/chia sẻ trên tài khoản ngoài môi trường cục bộ hay chưa → **BLOCKED / CHỜ CHỦ DỰ ÁN** xác nhận hoặc xoay/thu hồi mọi tài khoản liên quan.
+- **Đề xuất ngoại lệ (CHƯA TỰ DUYỆT; `security/exceptions.json` vẫn rỗng):** chi tiết đầy đủ phạm vi, lý do, người phụ trách, người duyệt và hạn (`2027-06-30`) ở [ngoai-le-de-xuat.md](ngoai-le-de-xuat.md) (6 nhóm: G1 18/7, G1b 1/1, G2 14/9, G3 4/1 dùng chung `U-001` với G2, G4 1/1, G5 1/1 → tổng 39/19 duy nhất).
+
+### 17.3 Tình trạng CI và Registry (BLOCKED)
+
+| Hạng mục | Trạng thái | Hiện trạng xác minh được | Điều kiện / quyền còn thiếu |
+|---|---|---|---|
+| **CI đúng SHA `47747eb`** | **BLOCKED** | `gh auth status` đã đăng nhập `quan0604` (scopes `gist`, `read:org`, `repo`, `workflow`); remote `origin` = `https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT.git` | Chưa có lệnh/phê duyệt **push** nhánh `sec/sec-02-integrated` lên remote để chạy CI (lượt này cấm push) |
+| **Registry digest + SBOM/provenance gắn digest** | **BLOCKED** | `~/.docker/config.json` chưa có registry auth (`auths` rỗng); 3 image cục bộ đã build từ `47747eb` (`f865a8d1...`, `176c9db3...`, `10824689...`, **không** phải registry digest) | Thiếu (1) URL registry đích được duyệt, (2) credential đăng nhập có quyền push, (3) phê duyệt push image |
+
+### 17.4 Chuẩn bị staging riêng theo digest cho các ca còn mở
+
+Không chạm stack `8443`, `9443`, `19472`, `19543`; giữ `IPRM_FEED_MODE=simulated`, `IPRM_EURUSD_LIVE=false`, `IPRM_USD_CALENDAR_LIVE=false`.
+
+| Ca còn mở | Yêu cầu chuẩn bị staging riêng | Trạng thái |
+|---|---|---|
+| **TLS / HSTS hostname được duyệt** | Cấp tên miền + chứng chỉ CA tin cậy (volume bind read-only); cấu hình `EDGE_HSTS_HOSTS` đúng hostname, `EDGE_HSTS_MAX_AGE` đã duyệt (không tự bật `includeSubDomains`/`preload`); chạy `deploy/staging_preflight.py` và `deploy/qa/sec02_hsts_check.py` | **CHƯA KIỂM (chờ domain/CA + duyệt)** |
+| **Google F11 thật** | Cấp `IPRM_STAGING_GOOGLE_CLIENT_ID` và `IPRM_STAGING_GOOGLE_CLIENT_SECRET` (cùng cặp) với redirect URI khớp `https://<host>/api/v1/auth/google/callback`; chạy luồng đăng nhập/liên kết Google thật | **CHƯA KIỂM (chờ OAuth staging)** |
+| **Playwright V1/V2/V3 dưới CSP enforce** | Dựng stack riêng theo digest với `EDGE_CSP_MODE=enforce`; chạy đầy đủ E2E gồm biểu đồ, hộp thoại, OAuth/reset, tải báo cáo (`blob:`) và kiểm 0 vi phạm CSP | **CHƯA CHẠY** |
+| **Dấu thử trong artifact CI** | Gửi dấu thử không nhạy cảm vào query/payload thử khi chạy CI/staging, kiểm 0 lần xuất hiện trong artifact `security-evidence` | **BLOCKED (chờ CI run `47747eb`)** |
+| **Rollback image nền** | Chạy diễn tập theo [rollback-runbook.md](rollback-runbook.md) từ image nền trước SEC-02 (chuyển `EDGE_CSP_MODE=off|report`, `EDGE_HSTS_MAX_AGE=0`), đo thời gian và xác nhận `/api/v1/health`, header, đăng nhập, `audit_logs` nguyên vẹn | **CHƯA DIỄN TẬP** |
+
+### 17.5 Quyết định retention đang chờ chủ dự án
+
+Tham chiếu bảng chi tiết tại [bi-mat-va-du-lieu.md](bi-mat-va-du-lieu.md) mục 2.1:
+
+| Nhóm dữ liệu | Đề xuất kỹ thuật | Quyết định chủ dự án |
+|---|---|---|
+| `audit_logs` | 365 ngày cho sự kiện thường; giữ lâu hơn cho sự kiện xác thực/credential | **CHỜ CHỦ DỰ ÁN** |
+| Báo cáo đã tạo (`report_jobs`, `iprm_reports`) | 90 ngày hoặc theo nhu cầu người dùng | **CHỜ CHỦ DỰ ÁN** |
+| Bản sao lưu (`deploy/backups/*.dump`, tar báo cáo) | 30 ngày luân phiên | **CHỜ CHỦ DỰ ÁN** |
+| Tệp nhập sao kê tạm | Xóa ngay sau commit | **CHỜ CHỦ DỰ ÁN** |
+| Dữ liệu thị trường (`candles`, `live_quotes`, `economic_events`) | Giữ theo nhu cầu tính toán lịch sử | **CHỜ CHỦ DỰ ÁN** |

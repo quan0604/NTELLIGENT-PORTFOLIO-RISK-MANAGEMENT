@@ -10,7 +10,8 @@ các stack đó và không có thay đổi `backend/app`, `deploy/nginx`, `front
 
 | Tệp | Nguồn | Ghi chú |
 |---|---|---|
-| `gitleaks-history-ci.json` | gitleaks v8.28.0, `.gitleaks.toml`, `--log-opts="--all"`, `--redact`, `--exit-code 1`, clone sạch 167 refs (origin 164 + tag 2 + nhánh ứng viên 1) | **FIX2:** 39 phát hiện / 22 giá trị duy nhất, đã che; chưa allowlist, cổng đỏ chờ chủ dự án duyệt |
+| `gitleaks-ref-set-167.txt` | `git for-each-ref` (`refs/remotes/origin/*` 164 + `refs/tags/*` 2 + `refs/heads/sec/sec-02-integrated` tại `47747eb`) | Danh sách 167 ref tái lập phạm vi quét cục bộ (SHA-256 `5c6686051e0eda87d2ef47b265860a95c5f9825b1b435b44e27257b8ed9f3eb8`); **không** phải kết quả CI chính thức |
+| `gitleaks-history-ci.json` | gitleaks v8.28.0, `.gitleaks.toml`, `--log-opts="--all"`, `--redact`, `--exit-code 1`, clone sạch 167 refs (origin 164 + tag 2 + nhánh ứng viên 1) | **FIX2/FIX1:** 39 phát hiện / **19** giá trị duy nhất (đã sửa lỗi `candidate_value` cũ đếm thành 22), đã che; chưa allowlist, cổng đỏ chờ chủ dự án duyệt |
 | `gitleaks-history-metadata.md` | `security/gitleaks_history_triage.py` trên báo cáo FIX2 | **FIX2:** phân loại che, refs/scope, đối chiếu env (chỉ tên biến/container), ghi rõ không trùng env không chứng minh an toàn |
 | `gitleaks-metadata.md`, `gitleaks-exposure-triage.txt` | Phân loại FIX1 (37 mục theo cây nguồn) | Lịch sử FIX1; đã được `gitleaks-history-*` FIX2 thay thế cho phạm vi chốt |
 | `gitleaks-findings.json` | gitleaks v8.28.0, toàn thư mục gồm dependency (FIX1) | 60 mục, đã redacted; lịch sử |
