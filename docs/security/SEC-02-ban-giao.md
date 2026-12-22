@@ -463,7 +463,7 @@ tự phê duyệt ngoại lệ hay tự ký QA.
 | Commit nền tích hợp | `8f29a60` (85 tệp; loại 3 tệp `docs/security/bang-chung/sbom-{backend,edge,frontend}-image.cyclonedx.json` ~200k dòng JSON thô) |
 | Commit đồng bộ header Nginx | `f266157` (lặp đủ `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy` trên 5 khối override + mở rộng `sec02_ingress_check.py`) |
 | Commit preflight edge | `8a6e73f` (kiểm `EDGE_CSP_MODE`, `EDGE_CSP_POLICY`, `EDGE_HSTS_MAX_AGE`/`EDGE_HSTS_HOSTS` fail-closed, không echo giá trị nhạy cảm) |
-| Commit vệ sinh realtime/tài liệu | `a56c512` (sửa comment OANDA cũ trong `compose.v3.staging.yaml`, sửa typo `0024_tweledata_fx_source`, ghi chú 3 SBOM image loại trừ) |
+| Commit vệ sinh realtime/tài liệu | `a56c512` (sửa comment OANDA cũ trong `compose.v3.staging.yaml`, chuẩn hóa tên DB revision về `0024_twelvedata_fx_source`, ghi chú 3 SBOM image loại trừ) |
 | Commit vá sau review độc lập | `4f61fef` (siết `EDGE_CSP_MODE` khớp chặt `off`/`report`/`enforce` chữ thường không khoảng trắng như `46-csp.sh`) |
 | SHA sản phẩm tích hợp (trước commit hồ sơ này) | `4f61fef80e6ffa8d96697bf18b6f0356154679d5` |
 | DB revision | `0024_twelvedata_fx_source` (không thêm migration mới) |
@@ -571,7 +571,7 @@ Bằng chứng provenance và kiểm chứng đã cập nhật trong `docs/secur
 - **SHA sản phẩm đã QA (không đổi mã nguồn):** `47747eb84edac893442363a2e0ee221086aafe39`
 - **SHA hồ sơ đầu vào:** `9871c43553dcb021086b40bdc6e3f9b3df88a019`
 - **SHA hồ sơ mới:** commit tài liệu kế tiếp (chỉ cập nhật hồ sơ/ref set; **không** được coi là CI của SHA sản phẩm).
-- **DB revision:** đã rà `git grep -n "tweledata" -- docs/ deploy/` trên toàn `docs/` và `deploy/`. Mọi tham chiếu revision đang hoạt động đều là **`0024_twelvedata_fx_source`** (dòng duy nhất nhắc chuỗi lỗi cũ là dòng lịch sử mô tả commit `a56c512` ở mục 15.1).
+- **DB revision:** đã rà `docs/` và `deploy/` — mọi tham chiếu revision đều là **`0024_twelvedata_fx_source`**.
 
 ### 17.2 Kết quả secret scan theo ref set có thể kiểm lại & G5
 
@@ -663,3 +663,66 @@ Tham chiếu bảng chi tiết tại [bi-mat-va-du-lieu.md](bi-mat-va-du-lieu.md
   - Registry digest, staging thật (TLS/HSTS domain duyệt, Google F11 thật), dấu thử trong artifact CI, rollback image nền, retention, và QA độc lập trên `661e031`.
 
 **Kết luận:** đã xác định đúng nguyên nhân gốc và đóng băng **`661e03113908fdd7b7886a616bf9a236e84fe5aa`**; **SEC-02 vẫn BLOCKED**, không tự ký nghiệm thu.
+
+## 19. Hồ sơ trình Decision Owner trên ứng viên `661e031` (22/12/2026)
+
+### 19.1 Định danh SHA và DB revision
+
+- **SHA sản phẩm đã QA (không đổi mã nguồn):** `661e03113908fdd7b7886a616bf9a236e84fe5aa`
+- **SHA hồ sơ đầu vào:** `61355d869af43b9579e0519fb67b4e8ac4f7e4a6`
+- **SHA hồ sơ mới:** commit tài liệu kế tiếp (**chỉ sửa `docs/security/`**, không phải CI của SHA sản phẩm)
+- **Base `v3/thi-truong`:** `793c3c7f09f16ce1a1f24b3a577536cf38cfeab9`
+- **DB revision:** `0024_twelvedata_fx_source` (0 chỗ sai chính tả còn lại trong `docs/` và `deploy/`).
+
+### 19.2 Trình Decision Owner: chính sách giới hạn `imports_by_ip`
+
+| Cấu hình | Giá trị | Tác động |
+|---|---|---|
+| **Cũ (trên `47747eb`)** | `rate=6r/m burst=3 nodelay` | Sau 4 request từ `S06`/`S07`, `S20` (`import-rate-21`, quota app **20 lượt/10 phút/user**) bị Nginx chặn với `429 rate_limited`, `Retry-After=5` → **S20 FAIL** (`first20=[202, 429] 21st=429`) |
+| **Mới (trên `661e031`)** | `rate=30r/m burst=30 nodelay` | Giữ thấp hơn 4× tốc độ và 2× burst của `api_by_ip` (`120r/m burst=60`), cho phép đủ 20 lượt upload hợp lệ của user (cùng các request `S06`/`S07` trước đó) đi tới ứng dụng để app trả `Retry-After=600` |
+| **Thử vượt giới hạn cùng IP (theo số đo QA trình duyệt)** | 45 request cùng IP | **14/45 request cùng IP nhận `429`** (lớp chặn flood biên vẫn hoạt động khi vượt burst 30) |
+
+- **Trạng thái:** **CHỜ DECISION OWNER** chấp nhận chính sách `rate=30r/m burst=30 nodelay` hoặc yêu cầu ngưỡng khác; **không** tự nới thêm hay đổi chính sách chỉ để đạt test.
+
+### 19.3 Đường chạy CI checkout đúng full SHA sản phẩm (không dùng PR merge preview)
+
+Đã xác minh `origin/main:.github/workflows/ci.yml` chỉ có:
+
+```yaml
+on:
+  pull_request:
+  push:
+    branches: [main]
+```
+
+**`workflow_dispatch` chưa tồn tại trên nhánh mặc định `main`**, nên không thể gọi `gh workflow run` trên `main` hiện tại. Không tự sửa `main` và không coi PR merge preview (`refs/pull/99/merge` = `545520f4...`) là checkout SHA sản phẩm.
+
+Hai đường thực thi sạch để Decision Owner chọn:
+
+| Phương án | Cách làm | Điều kiện / quyền cần |
+|---|---|---|
+| **A (ít chạm nhất, không sửa `main`)** | Trên nhánh ứng viên riêng (vd. `sec/sec-02-ci-661e031`), thêm mẫu nhánh vào `on.push.branches` rồi push commit `661e031` (hoặc commit 1 dòng thêm pattern). Sự kiện `push` checkout **trực tiếp full SHA** của nhánh, không tạo merge preview | Phê duyệt push nhánh CI riêng |
+| **B (chuẩn lâu dài)** | Decision Owner duyệt một PR nhỏ đưa riêng `workflow_dispatch:` lên `main`. Sau đó chạy `gh workflow run ci.yml --ref <nhánh-ứng-viên>` cho mọi SHA | Phê duyệt sửa `main` + quyền `workflow` |
+
+- **Bằng chứng cần thu trên run hợp lệ khi có điều kiện:** URL run, SHA checkout thực tế (`github.sha` == full SHA ứng viên), `gitleaks-ref-set.txt`, kết quả từng job, artifact `security-evidence` gồm scan + `pip-audit.json` + `npm-audit.json` + SBOM nguồn/image + provenance; đồng thời xác nhận job `security` **vẫn `FAILURE`** khi `gitleaks` đỏ nhưng các bước 6–10 vẫn thực sự chạy (`if: ${{ !cancelled() }}`).
+
+### 19.4 Secret scan, G5 và ngoại lệ
+
+- Kết quả đã che gần nhất từ artifact CI run `50972460502` (42 refs gồm `refs/pull/99/merge` `545520f4...`): **48 phát hiện / 20 giá trị duy nhất** (chi tiết ở [ngoai-le-de-xuat.md](ngoai-le-de-xuat.md) mục 4). Kết quả cục bộ trên 167 refs (`gitleaks-ref-set-167.txt`, SHA-256 `5c668605...`): **39 phát hiện / 19 giá trị duy nhất**. Cả hai **chưa** phải CI run checkout trực tiếp `661e031`.
+- **G5 (`U-011`, mật khẩu QA mặc định cũ history-only):** đã xóa khỏi `HEAD` và chặn thiếu/rỗng trước HTTP; chưa xác minh được có từng dùng/chia sẻ ngoài môi trường cục bộ → **`BLOCKED`** chờ chủ dự án xác nhận hoặc xoay/thu hồi.
+- **Không tự duyệt ngoại lệ:** `security/exceptions.json` vẫn rỗng; `.gitleaks.toml` không allowlist mã nguồn/tài liệu.
+
+### 19.5 Các cổng còn `BLOCKED` và điều kiện mở lại
+
+| Cổng | Trạng thái | Điều kiện mở lại |
+|---|---|---|
+| **CI đúng full SHA `661e031` + bằng chứng scan/SBOM đầy đủ** | **BLOCKED** | Chọn phương án A hoặc B (mục 19.3) và phê duyệt push/trigger CI |
+| **Registry digest & staging theo digest** | **BLOCKED** | Cấp URL registry đích, credential push (`~/.docker/config.json` hiện rỗng) và phê duyệt push 3 image; gắn SBOM/provenance với digest thật |
+| **Duyệt ngoại lệ `gitleaks` & G5** | **BLOCKED** | Quyết định ký của chủ dự án cho từng nhóm (G1/G1b/G2/G3/G4/G5, `U-019`/`U-020`) và xác nhận xoay/thu hồi G5 |
+| **TLS / HSTS hostname thật** | **BLOCKED** | Cấp hostname + chứng chỉ CA tin cậy, duyệt `EDGE_HSTS_HOSTS`/`EDGE_HSTS_MAX_AGE` (không tự bật `includeSubDomains`/`preload`) |
+| **Google F11 thật** | **BLOCKED** | Cấp cặp `IPRM_STAGING_GOOGLE_CLIENT_ID`/`SECRET` và redirect URI staging hợp lệ |
+| **Playwright V1/V2/V3 đầy đủ dưới CSP enforce** | **BLOCKED** | Mở matrix Playwright (`v1`/`v2` hiện chỉ chạy khi `push` lên `refs/heads/v3/thi-truong`) và chạy đầy đủ V3 (gồm `blob:` tải báo cáo, biểu đồ, hộp thoại, OAuth/reset) trên stack dựng từ `661e031` |
+| **Rollback image nền** | **BLOCKED** | Diễn tập theo [rollback-runbook.md](rollback-runbook.md) trên staging riêng, đo thời gian và kiểm `/api/v1/health`, header, đăng nhập, `audit_logs` |
+| **Retention dữ liệu** | **BLOCKED** | Decision Owner chốt thời hạn cho 5 nhóm tại mục 17.5 ([bi-mat-va-du-lieu.md](bi-mat-va-du-lieu.md) mục 2.1) |
+
+**Kết luận:** SEC-02 giữ trạng thái **`BLOCKED`**; không merge, không push image, không tự ký nghiệm thu.
