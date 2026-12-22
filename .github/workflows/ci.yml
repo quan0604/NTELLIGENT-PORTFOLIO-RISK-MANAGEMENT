@@ -819,6 +819,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
       - name: Kiểm ngoại lệ bảo mật (hết hạn = đỏ)
         run: python security/check_exceptions.py
       - name: Secret scan toàn bộ lịch sử (gitleaks) và phân loại đã che

@@ -1751,3 +1751,89 @@ def test_ci_workflow_supports_exact_sha_sec02_push_and_evidence_on_fail() -> Non
     assert upload.get("if") == "always()"
     for token in ("ci-checkout.txt", "gitleaks-ref-set.txt", "gitleaks-history.json", "sbom-verification.txt"):
         assert token in upload["with"]["path"], token
+
+
+def test_ci_security_job_sets_up_uv_before_pip_audit_and_keeps_minimal_permissions() -> None:
+    ci = yaml.safe_load((REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
+    security_job = ci["jobs"]["security"]
+    assert security_job.get("permissions") == {"contents": "read"}
+    steps = security_job["steps"]
+
+    uv_indices = [
+        idx for idx, step in enumerate(steps)
+        if str(step.get("uses", "")).startswith("astral-sh/setup-uv@")
+    ]
+    assert uv_indices, "Job security phải cài uv (astral-sh/setup-uv) trước khi chạy uv sync / uvx"
+    uv_idx = uv_indices[0]
+    assert steps[uv_idx]["uses"] == "astral-sh/setup-uv@v6"
+
+    pip_audit_idx = next(
+        idx for idx, step in enumerate(steps)
+        if step.get("name") == "Dependency scan backend (pip-audit)"
+    )
+    assert uv_idx < pip_audit_idx
+
+    # setup-uv phải chạy được kể cả khi secret scan trước đó FAIL (nếu đứng sau secret scan thì phải có !cancelled()).
+    secret_idx = next(
+        idx for idx, step in enumerate(steps)
+        if step.get("name") == "Secret scan toàn bộ lịch sử (gitleaks) và phân loại đã che"
+    )
+    if uv_idx > secret_idx:
+        assert steps[uv_idx].get("if") == "${{ !cancelled() }}"
+
+    pip_run = steps[pip_audit_idx]["run"]
+    assert "uv sync --locked --group dev" in pip_run
+    assert "uvx --from pip-audit==" in pip_run
+    assert "audit_gate.py --tool pip-audit --input pip-audit.json" in pip_run
+
+
+def test_security_audit_gate_fails_closed_on_missing_report_or_findings(tmp_path: Path) -> None:
+    gate_script = REPO / "security" / "audit_gate.py"
+    exceptions_file = REPO / "security" / "exceptions.json"
+
+    # Thiếu file report -> FAIL (không được coi là 0 lỗ hổng).
+    missing = tmp_path / "missing-pip-audit.json"
+    res_missing = subprocess.run(
+        [sys.executable, str(gate_script), "--tool", "pip-audit", "--input", str(missing), "--exceptions", str(exceptions_file)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res_missing.returncode != 0
+
+    # Report rỗng / hỏng JSON -> FAIL.
+    empty = tmp_path / "empty.json"
+    empty.write_text("", encoding="utf-8")
+    res_empty = subprocess.run(
+        [sys.executable, str(gate_script), "--tool", "pip-audit", "--input", str(empty), "--exceptions", str(exceptions_file)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res_empty.returncode != 0
+
+    # Report có lỗ hổng chưa được miễn -> FAIL.
+    vuln_report = tmp_path / "pip-audit-vuln.json"
+    vuln_report.write_text(
+        json.dumps({"dependencies": [{"name": "demo-pkg", "version": "1.0.0", "vulns": [{"id": "CVE-2099-0001"}]}]}),
+        encoding="utf-8",
+    )
+    res_vuln = subprocess.run(
+        [sys.executable, str(gate_script), "--tool", "pip-audit", "--input", str(vuln_report), "--exceptions", str(exceptions_file)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res_vuln.returncode != 0
+
+    # Report sạch -> PASS.
+    clean_report = tmp_path / "pip-audit-clean.json"
+    clean_report.write_text(json.dumps({"dependencies": [{"name": "demo-pkg", "version": "1.0.0", "vulns": []}]}), encoding="utf-8")
+    res_clean = subprocess.run(
+        [sys.executable, str(gate_script), "--tool", "pip-audit", "--input", str(clean_report), "--exceptions", str(exceptions_file)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res_clean.returncode == 0
+
