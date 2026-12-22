@@ -450,3 +450,44 @@ không đổi, và được ghi nhãn SHA rõ ràng; nó không được tính l
 **Kết luận FIX2:** đã sửa phạm vi FIX1 được giao và có bằng chứng cục bộ trên đúng sản phẩm
 `0d344de14c02a41560ac5fb65bcca7736a7d87fa`, nhưng **SEC-02 vẫn BLOCKED**, chưa được nghiệm thu; không có
 tự phê duyệt ngoại lệ hay tự ký QA.
+
+## 15. Lượt tích hợp `sec/sec-02-integrated` (22/12/2026)
+
+### 15.1 Nhánh, SHA và phạm vi tích hợp
+
+| Mục | Giá trị |
+|---|---|
+| Base `v3/thi-truong` | `793c3c7f09f16ce1a1f24b3a577536cf38cfeab9` (gồm Twelve Data FX + FRED API lịch USD, head `0024_twelvedata_fx_source`) |
+| Nguồn kế thừa | `sec/sec-02-fix2` (`0d344de14c02a41560ac5fb65bcca7736a7d87fa` / hồ sơ `9c76e14`) |
+| Nhánh / worktree tích hợp | `sec/sec-02-integrated` tại `C:\iprm-w\sec02-integrated` (không sửa `c:\iprm-w\v3`, `brave-tiger`, hay `sec02-fix2`) |
+| Commit nền tích hợp | `8f29a60` (85 tệp; loại 3 tệp `docs/security/bang-chung/sbom-{backend,edge,frontend}-image.cyclonedx.json` ~200k dòng JSON thô) |
+| Commit đồng bộ header Nginx | `f266157` (lặp đủ `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy` trên 5 khối override + mở rộng `sec02_ingress_check.py`) |
+| Commit preflight edge | `8a6e73f` (kiểm `EDGE_CSP_MODE`, `EDGE_CSP_POLICY`, `EDGE_HSTS_MAX_AGE`/`EDGE_HSTS_HOSTS` fail-closed, không echo giá trị nhạy cảm) |
+| Commit vệ sinh realtime/tài liệu | `a56c512` (sửa comment OANDA cũ trong `compose.v3.staging.yaml`, sửa typo `0024_tweledata_fx_source`, ghi chú 3 SBOM image loại trừ) |
+| SHA sản phẩm tích hợp (trước commit hồ sơ này) | `a56c512a3e6e5e0ff1fa79025da67267772b9d4a` |
+| DB revision | `0024_twelvedata_fx_source` (không thêm migration mới) |
+
+Rà soát thêm sau merge realtime: toàn bộ 7 điểm `logger.warning` trong `backend/app/feed/runner.py` chỉ ghi tên lớp lỗi (`exc.__class__.__name__`), số đếm hoặc mốc thời gian ISO — không ghi URL, `apikey`, hay header `Authorization`.
+
+### 15.2 Kết quả kiểm chứng trên `a56c512`
+
+| Kiểm tra | Kết quả | Ghi chú |
+|---|---|---|
+| `pytest` backend mục tiêu (`test_deploy_config.py`, `test_e1_e9_api_ps1.py`, `test_request_id.py`, `test_v3_google_oauth.py`) | **181 passed, 11 skipped** (exit 0, `--basetemp` sạch) | 11 ca skip do Windows thiếu `sh` |
+| `security/check_exceptions.py` | **PASS** (0 ngoại lệ, hợp lệ) | exit 0 |
+| `py_compile` 6 script `security/*.py` + `deploy/qa/sec02_ingress_check.py` | **PASS** | exit 0 |
+| `deploy/qa/sec02-tools-check.ps1` (Windows PowerShell 5.1) | **5/5 PASS** | exit 0 |
+| `nginx -t` (`nginx:1.27-alpine`, `20-envsubst`, `45-hsts.sh`, `46-csp.sh`, `EDGE_HSTS_MAX_AGE=300`, `EDGE_HSTS_HOSTS=localhost`, `EDGE_CSP_MODE=enforce`) | **PASS** (`syntax is ok`, `test is successful`) | Container tạm `--rm`, không đụng cổng `8443`/`9443`/`19472`/`19543` |
+| `test_audit_export_pg.py`, `test_v3_password_reset_pg.py` | **SKIP / CHƯA CHẠY LẠI** | Không cấu hình DB PostgreSQL cô lập trong phiên này; bằng chứng PG cũ thuộc `e3c718d` (mục 5) |
+| Frontend `npm test` / build V3 | **CHƯA CHẠY LẠI** | Không có diff ở `frontend/src`, `package.json`, `package-lock.json` so với `793c3c7` (kết quả cũ thuộc FIX1) |
+| Runtime `sec02_ingress_check.py` / Playwright V3 E2E đầy đủ dưới CSP enforce (gồm tải `blob:`) | **CHƯA KIỂM** | Chưa dựng full stack từ SHA tích hợp |
+
+### 15.3 Cổng vẫn BLOCKED / CHỜ CHỦ DỰ ÁN
+
+- **CI link đúng SHA tích hợp:** BLOCKED (chưa push remote / chưa xác thực `gh`).
+- **Registry digest:** BLOCKED (chưa có registry đích / quyền push).
+- **Secret scan xanh:** ĐỎ CÓ CHỦ Ý / CHỜ DUYỆT (39 phát hiện / 22 giá trị, gồm 2 mục history-only ở [ngoai-le-de-xuat.md](ngoai-le-de-xuat.md); `security/exceptions.json` vẫn rỗng).
+- **TLS CA công khai / HSTS tên miền thật / Retention dữ liệu / Rollback staging / QA độc lập:** CHƯA LÀM / CHỜ DUYỆT.
+- **SEC-03:** giữ backlog ([backlog-sec-03.md](backlog-sec-03.md)).
+
+**Kết luận:** nhánh `sec/sec-02-integrated` sẵn sàng cho review độc lập và bước tích hợp vào `v3/thi-truong` sau khi bạn duyệt; **SEC-02 chưa tự ký nghiệm thu**.
