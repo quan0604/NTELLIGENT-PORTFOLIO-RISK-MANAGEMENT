@@ -860,12 +860,11 @@ jobs:
           uv sync --locked --group dev
           uv export --locked --all-groups --no-emit-project --no-hashes --format requirements-txt \
             -o "$RUNNER_TEMP/backend-requirements.txt"
-          ignore="$(python ../security/check_exceptions.py --print-ignore-args)"
           set +e
           uvx --from pip-audit==2.9.0 pip-audit \
             --requirement "$RUNNER_TEMP/backend-requirements.txt" \
             --no-deps --disable-pip --strict \
-            --format json --output pip-audit.json $ignore
+            --format json --output pip-audit.json
           tool_code=$?
           set -e
           python ../security/audit_gate.py \

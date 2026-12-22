@@ -1785,6 +1785,8 @@ def test_ci_security_job_sets_up_uv_before_pip_audit_and_keeps_minimal_permissio
     assert "uv sync --locked --group dev" in pip_run
     assert "uv export --locked --all-groups --no-emit-project" in pip_run
     assert "uvx --from pip-audit==" in pip_run
+    assert "--print-ignore-args" not in pip_run
+    assert "--ignore-vuln" not in pip_run
     assert "--requirement" in pip_run
     assert "--no-deps --disable-pip --strict" in pip_run
     assert "audit_gate.py" in pip_run
@@ -1809,8 +1811,34 @@ def _run_gate(args: list[str]) -> subprocess.CompletedProcess[str]:
         [sys.executable, str(gate_script), *args],
         capture_output=True,
         text=True,
+        encoding="utf-8",
         check=False,
     )
+
+
+def test_pip_audit_exception_matches_package_version_and_finding(tmp_path: Path) -> None:
+    exception = {
+        "id": "EX-TEST", "tool": "pip-audit", "finding": "GHSA-test",
+        "package": "pillow", "version": "13.0.0", "scope": "test",
+        "approver": "reviewer", "reason": "approved test exception",
+        "owner": "qa", "expires": "2999-01-01",
+    }
+    exceptions = tmp_path / "exceptions.json"
+    report = tmp_path / "report.json"
+
+    def check(package: str, version: str, finding: str, expiry: str = "2999-01-01") -> int:
+        exception["expires"] = expiry
+        exceptions.write_text(json.dumps({"schema_version": 1, "exceptions": [exception]}), encoding="utf-8")
+        payload = {"dependencies": [{"name": package, "version": version, "vulns": [{"id": finding}]}]}
+        report.write_text(json.dumps(payload), encoding="utf-8")
+        args = ["--tool", "pip-audit", "--input", str(report), "--exceptions", str(exceptions), "--tool-exit", "1"]
+        return _run_gate(args).returncode
+
+    assert check("pillow", "13.0.0", "GHSA-test") == 0
+    assert check("pillow", "13.0.1", "GHSA-test") != 0
+    assert check("other", "13.0.0", "GHSA-test") != 0
+    assert check("pillow", "13.0.0", "GHSA-other") != 0
+    assert check("pillow", "13.0.0", "GHSA-test", "2000-01-01") != 0
 
 
 def test_security_audit_gate_fails_closed_on_missing_report_or_findings(tmp_path: Path) -> None:
