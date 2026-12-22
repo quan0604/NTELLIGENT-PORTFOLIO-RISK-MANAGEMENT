@@ -4,7 +4,7 @@ on:
   pull_request:
   workflow_dispatch:
   push:
-    branches: [main, v3/thi-truong]
+    branches: [main, v3/thi-truong, "sec/sec-02-ci-*"]
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -800,6 +800,22 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Xác minh SHA checkout đúng sự kiện
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual_sha="$(git rev-parse HEAD)"
+          {
+            echo "event=${GITHUB_EVENT_NAME}"
+            echo "ref=${GITHUB_REF}"
+            echo "github_sha=${GITHUB_SHA}"
+            echo "checkout_head=${actual_sha}"
+          } | tee ci-checkout.txt
+          if [ -z "${GITHUB_SHA}" ] || [ "${actual_sha}" != "${GITHUB_SHA}" ]; then
+            echo "::error::Checkout HEAD (${actual_sha}) không khớp GITHUB_SHA (${GITHUB_SHA})" >&2
+            exit 1
+          fi
+          echo "CHECKOUT_SHA_MATCH=OK" >> ci-checkout.txt
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -911,6 +927,7 @@ jobs:
         with:
           name: security-evidence
           path: |
+            ci-checkout.txt
             image-sha.txt
             image-identity.txt
             image-identity/*.json

@@ -1724,3 +1724,30 @@ def test_nginx_imports_rate_limit_allows_app_per_user_quota() -> None:
     assert burst_match
     imports_burst = int(burst_match.group(1))
     assert imports_burst >= 25
+
+
+def test_ci_workflow_supports_exact_sha_sec02_push_and_evidence_on_fail() -> None:
+    ci = yaml.safe_load((REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
+    # PyYAML parses bare `on` key as boolean True under YAML 1.1.
+    triggers = ci.get("on") or ci.get(True)
+    push_branches = triggers["push"]["branches"]
+    assert "sec/sec-02-ci-*" in push_branches
+    assert "main" in push_branches and "v3/thi-truong" in push_branches
+    steps = ci["jobs"]["security"]["steps"]
+    by_name = {step.get("name", ""): step for step in steps}
+    sha_guard = by_name["Xác minh SHA checkout đúng sự kiện"]
+    assert "git rev-parse HEAD" in sha_guard["run"]
+    assert "GITHUB_SHA" in sha_guard["run"]
+    assert "ci-checkout.txt" in sha_guard["run"]
+    for name in (
+        "Dependency scan backend (pip-audit)",
+        "Dependency scan frontend (npm audit)",
+        "SBOM nguồn (CycloneDX)",
+        "Build image theo SHA và ghi định danh cục bộ",
+        "SBOM image, gắn provenance cục bộ và kiểm lại",
+    ):
+        assert by_name[name].get("if") == "${{ !cancelled() }}", name
+    upload = by_name["Lưu bằng chứng bảo mật"]
+    assert upload.get("if") == "always()"
+    for token in ("ci-checkout.txt", "gitleaks-ref-set.txt", "gitleaks-history.json", "sbom-verification.txt"):
+        assert token in upload["with"]["path"], token
