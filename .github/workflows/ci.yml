@@ -2,6 +2,7 @@ name: ci
 
 on:
   pull_request:
+  workflow_dispatch:
   push:
     branches: [main, v3/thi-truong]
 
@@ -833,6 +834,7 @@ jobs:
           fi
           exit "$code"
       - name: Dependency scan backend (pip-audit)
+        if: ${{ !cancelled() }}
         working-directory: backend
         run: |
           set -euo pipefail
@@ -843,6 +845,7 @@ jobs:
           set -e
           python ../security/audit_gate.py --tool pip-audit --input pip-audit.json
       - name: Dependency scan frontend (npm audit)
+        if: ${{ !cancelled() }}
         working-directory: frontend
         run: |
           set -euo pipefail
@@ -852,12 +855,14 @@ jobs:
           set -e
           python ../security/audit_gate.py --tool npm-audit --input npm-audit.json
       - name: SBOM nguồn (CycloneDX)
+        if: ${{ !cancelled() }}
         uses: anchore/sbom-action@v0
         with:
           path: .
           format: cyclonedx-json
           artifact-name: sbom-source.cyclonedx.json
       - name: Build image theo SHA và ghi định danh cục bộ
+        if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
           sha="$GITHUB_SHA"
@@ -874,6 +879,7 @@ jobs:
           done
           cat image-identity.txt
       - name: SBOM image, gắn provenance cục bộ và kiểm lại
+        if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
           sha="$GITHUB_SHA"

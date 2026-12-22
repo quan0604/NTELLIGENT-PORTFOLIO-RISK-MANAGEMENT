@@ -21,8 +21,10 @@ limit_req_zone $binary_remote_addr zone=login_by_ip:10m rate=5r/m;
 
 # SEC-02: giới hạn theo nhóm endpoint. Đăng ký/đặt lại mật khẩu tốn CPU băm; tệp nhập và báo cáo tốn I/O;
 # API đọc chung có trần rộng; SSE giới hạn số kết nối đồng thời thay vì số yêu cầu.
+# imports_by_ip giữ thấp hơn api_by_ip (30r/m, burst=30) nhưng đủ cho quota ứng dụng 20 lượt/10 phút/user
+# (cùng các request hợp lệ trước đó như S06/S07) đi tới ứng dụng để app trả Retry-After=600.
 limit_req_zone $binary_remote_addr zone=auth_write_by_ip:10m rate=10r/m;
-limit_req_zone $binary_remote_addr zone=imports_by_ip:10m rate=6r/m;
+limit_req_zone $binary_remote_addr zone=imports_by_ip:10m rate=30r/m;
 limit_req_zone $binary_remote_addr zone=api_by_ip:10m rate=120r/m;
 limit_conn_zone $binary_remote_addr zone=stream_by_ip:10m;
 
@@ -191,7 +193,7 @@ server {
     # Khi vượt 3 MB, 413 từ Nginx trả JSON `payload_too_large` (khác với 413 `file_too_large` của ứng dụng).
     location ~ ^/api/v1/portfolios/[^/]+/imports$ {
         client_max_body_size 3m;
-        limit_req zone=imports_by_ip burst=3 nodelay;
+        limit_req zone=imports_by_ip burst=30 nodelay;
         error_page 413 = @import_payload_too_large;
         error_page 429 = @rate_limited;
         set $api_upstream backend:8000;

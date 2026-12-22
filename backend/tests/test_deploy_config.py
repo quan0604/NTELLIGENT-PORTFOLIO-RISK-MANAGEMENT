@@ -1703,3 +1703,24 @@ def test_preflight_rejects_unsafe_edge_security_env(mutation: str) -> None:
     assert "FAILED" in result.stderr, mutation
     assert "Traceback" not in result.stdout + result.stderr, mutation
     assert canary not in result.stdout + result.stderr, mutation
+
+
+def test_nginx_imports_rate_limit_allows_app_per_user_quota() -> None:
+    """S20 (security-v2.py): ứng dụng giới hạn 20 lượt upload/10 phút/user và trả Retry-After=600.
+
+    Giới hạn IP tại biên vẫn phải chặn flood (rate < api_by_ip), nhưng burst phải đủ để một
+    user/IP hợp lệ gửi đủ 20 lượt (cùng các request hợp lệ trước đó như S06/S07) tới ứng dụng
+    thay vì bị biên chặn sớm với Retry-After=5.
+    """
+    conf = _nginx_template()
+    zone_match = re.search(r"limit_req_zone\s+\$binary_remote_addr\s+zone=imports_by_ip:10m\s+rate=(\d+)r/m;", conf)
+    api_match = re.search(r"limit_req_zone\s+\$binary_remote_addr\s+zone=api_by_ip:10m\s+rate=(\d+)r/m;", conf)
+    assert zone_match and api_match
+    imports_rate = int(zone_match.group(1))
+    api_rate = int(api_match.group(1))
+    assert imports_rate < api_rate
+    block = _location_block(conf, IMPORT_LOCATION)
+    burst_match = re.search(r"limit_req\s+zone=imports_by_ip\s+burst=(\d+)\s+nodelay;", block)
+    assert burst_match
+    imports_burst = int(burst_match.group(1))
+    assert imports_burst >= 25
