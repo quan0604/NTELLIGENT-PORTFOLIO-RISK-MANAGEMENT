@@ -1631,6 +1631,8 @@ def test_preflight_accepts_valid_edge_security_env(mode: str, max_age: str, host
     "mutation",
     [
         "invalid_csp_mode",
+        "csp_mode_uppercase",
+        "csp_mode_whitespace",
         "csp_policy_quote",
         "csp_policy_backslash",
         "csp_policy_dollar",
@@ -1648,6 +1650,10 @@ def test_preflight_rejects_unsafe_edge_security_env(mutation: str) -> None:
     edge_env = config["services"]["edge"]["environment"]
     if mutation == "invalid_csp_mode":
         edge_env["EDGE_CSP_MODE"] = "block"
+    elif mutation == "csp_mode_uppercase":
+        edge_env["EDGE_CSP_MODE"] = "ENFORCE"
+    elif mutation == "csp_mode_whitespace":
+        edge_env["EDGE_CSP_MODE"] = " enforce "
     elif mutation == "csp_policy_quote":
         edge_env["EDGE_CSP_POLICY"] = f"default-src 'self'; x=\"{canary}"
     elif mutation == "csp_policy_backslash":

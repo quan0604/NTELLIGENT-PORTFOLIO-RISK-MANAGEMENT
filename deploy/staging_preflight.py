@@ -176,7 +176,7 @@ def check(config: object, expected_project: str) -> list[str]:
         errors.append("edge: thiếu mount TLS bind chỉ đọc tại /etc/nginx/tls")
 
     edge_env = _env(edge)
-    csp_mode = _text(edge_env, "EDGE_CSP_MODE").strip().lower()
+    csp_mode = _text(edge_env, "EDGE_CSP_MODE")
     if csp_mode and csp_mode not in ("off", "report", "enforce"):
         errors.append("edge: EDGE_CSP_MODE không hợp lệ (chỉ off/report/enforce)")
     csp_policy = _text(edge_env, "EDGE_CSP_POLICY")
