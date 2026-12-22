@@ -1604,3 +1604,73 @@ def test_nginx_override_blocks_repeat_all_security_headers() -> None:
         block = _location_block(conf, marker)
         for directive in required_directives:
             assert directive in block, f"{marker} missing: {directive}"
+
+
+@pytest.mark.parametrize(
+    "mode,max_age,hosts",
+    [
+        ("enforce", "0", ""),
+        ("report", "0", ""),
+        ("off", "0", ""),
+        ("enforce", "300", "staging.example.invalid"),
+        ("", "", ""),
+    ],
+)
+def test_preflight_accepts_valid_edge_security_env(mode: str, max_age: str, hosts: str) -> None:
+    config = _valid_staging_config()
+    config["services"]["edge"]["environment"] = {
+        "EDGE_CSP_MODE": mode,
+        "EDGE_HSTS_MAX_AGE": max_age,
+        "EDGE_HSTS_HOSTS": hosts,
+    }
+    result = _run_preflight(config)
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "invalid_csp_mode",
+        "csp_policy_quote",
+        "csp_policy_backslash",
+        "csp_policy_dollar",
+        "csp_policy_newline",
+        "hsts_non_numeric",
+        "hsts_negative",
+        "hsts_boolean",
+        "hsts_positive_missing_hosts",
+        "hsts_positive_whitespace_hosts",
+    ],
+)
+def test_preflight_rejects_unsafe_edge_security_env(mutation: str) -> None:
+    canary = "SEC02_CANARY_NO_ECHO"
+    config = _valid_staging_config()
+    edge_env = config["services"]["edge"]["environment"]
+    if mutation == "invalid_csp_mode":
+        edge_env["EDGE_CSP_MODE"] = "block"
+    elif mutation == "csp_policy_quote":
+        edge_env["EDGE_CSP_POLICY"] = f"default-src 'self'; x=\"{canary}"
+    elif mutation == "csp_policy_backslash":
+        edge_env["EDGE_CSP_POLICY"] = f"default-src 'self'\\{canary}"
+    elif mutation == "csp_policy_dollar":
+        edge_env["EDGE_CSP_POLICY"] = f"default-src $host {canary}"
+    elif mutation == "csp_policy_newline":
+        edge_env["EDGE_CSP_POLICY"] = f"default-src 'self'\nadd_header X-Bad {canary}"
+    elif mutation == "hsts_non_numeric":
+        edge_env["EDGE_HSTS_MAX_AGE"] = "abc"
+    elif mutation == "hsts_negative":
+        edge_env["EDGE_HSTS_MAX_AGE"] = "-1"
+    elif mutation == "hsts_boolean":
+        edge_env["EDGE_HSTS_MAX_AGE"] = "true"
+    elif mutation == "hsts_positive_missing_hosts":
+        edge_env["EDGE_HSTS_MAX_AGE"] = "300"
+        edge_env["EDGE_HSTS_HOSTS"] = ""
+    elif mutation == "hsts_positive_whitespace_hosts":
+        edge_env["EDGE_HSTS_MAX_AGE"] = "300"
+        edge_env["EDGE_HSTS_HOSTS"] = "   "
+    result = _run_preflight(config)
+    assert result.returncode != 0, mutation
+    assert "FAILED" in result.stderr, mutation
+    assert "Traceback" not in result.stdout + result.stderr, mutation
+    assert canary not in result.stdout + result.stderr, mutation
+    assert "staging.example.invalid" not in result.stdout + result.stderr or mutation == "invalid_csp_mode"

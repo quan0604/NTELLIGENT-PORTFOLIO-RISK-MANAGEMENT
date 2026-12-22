@@ -175,6 +175,22 @@ def check(config: object, expected_project: str) -> list[str]:
     if len(tls) != 1:
         errors.append("edge: thiếu mount TLS bind chỉ đọc tại /etc/nginx/tls")
 
+    edge_env = _env(edge)
+    csp_mode = _text(edge_env, "EDGE_CSP_MODE").strip().lower()
+    if csp_mode and csp_mode not in ("off", "report", "enforce"):
+        errors.append("edge: EDGE_CSP_MODE không hợp lệ (chỉ off/report/enforce)")
+    csp_policy = _text(edge_env, "EDGE_CSP_POLICY")
+    if any(ch in csp_policy for ch in ('"', "\\", "$", "\n", "\r")):
+        errors.append("edge: EDGE_CSP_POLICY chứa ký tự không được phép")
+    hsts_max_age_raw = _text(edge_env, "EDGE_HSTS_MAX_AGE").strip()
+    if hsts_max_age_raw:
+        if not re.fullmatch(r"[0-9]+", hsts_max_age_raw):
+            errors.append("edge: EDGE_HSTS_MAX_AGE phải là số nguyên không âm")
+        elif int(hsts_max_age_raw) > 0:
+            approved_hosts = [item.strip() for item in _text(edge_env, "EDGE_HSTS_HOSTS").split(",") if item.strip()]
+            if not approved_hosts:
+                errors.append("edge: EDGE_HSTS_MAX_AGE>0 yêu cầu EDGE_HSTS_HOSTS không rỗng")
+
     backend_env = _env(services["backend"])
     origin = _text(backend_env, "IPRM_PUBLIC_BASE_URL")
     if not _is_https_origin(origin):
