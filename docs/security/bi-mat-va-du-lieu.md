@@ -57,13 +57,13 @@ cấp → dùng → thu hồi/đổi → xuất audit. Không dùng bí mật nh
 |---|---|---|
 | Phiên hết hạn/thu hồi/rảnh quá lâu | Xóa bằng `maintenance purge-sessions` (đang chạy mỗi giờ) | Đã có cơ chế |
 | Đếm đăng nhập sai hết hiệu lực | Xóa bằng `purge-login-attempts` | Đã có cơ chế |
-| Audit | Đề xuất 365 ngày cho dữ liệu thường, giữ lâu hơn cho sự kiện xác thực/credential; **chưa quyết** | **CHỜ CHỦ DỰ ÁN** |
-| Báo cáo đã tạo | Đề xuất 90 ngày hoặc theo nhu cầu người dùng; **chưa quyết** | **CHỜ CHỦ DỰ ÁN** |
-| Sao lưu | Đề xuất 30 ngày luân phiên; **chưa quyết** | **CHỜ CHỦ DỰ ÁN** |
-| Tệp nhập sao kê | Đề xuất xóa ngay sau commit; **chưa quyết** | **CHỜ CHỦ DỰ ÁN** |
-| Dữ liệu thị trường | Giữ theo nhu cầu tính toán lịch sử; **chưa quyết** | **CHỜ CHỦ DỰ ÁN** |
+| Audit | **365 ngày** cho sự kiện vận hành thường; **730 ngày** (2 năm) cho sự kiện xác thực/credential (`auth.*`); không xóa tay để che dấu | **ĐÃ CHỐT (Quân, 2026-12-22)** |
+| Báo cáo đã tạo | **90 ngày** | **ĐÃ CHỐT (Quân, 2026-12-22)** |
+| Sao lưu | **30 ngày** luân phiên | **ĐÃ CHỐT (Quân, 2026-12-22)** |
+| Tệp nhập sao kê | **Xóa ngay sau khi commit** lô nhập | **ĐÃ CHỐT (Quân, 2026-12-22)** |
+| Dữ liệu thị trường | **Giữ theo nhu cầu tính toán lịch sử** (không tự xóa) | **ĐÃ CHỐT (Quân, 2026-12-22)** |
 
-Không tự chọn retention thay chủ dự án. Khi có quyết định, cập nhật bảng này và cấu hình job dọn tương ứng.
+Chính sách retention trên đã được Chủ dự án (**Quân**) chốt ngày 2026-12-22. Khi triển khai job dọn bổ sung cho báo cáo/sao lưu theo chu kỳ này, cấu hình tương ứng với từng môi trường vận hành.
 
 ### 2.2 Truy cập, xóa và sự cố
 

@@ -77,16 +77,16 @@ allowlist.
 
 | Mã đề xuất | Nhóm | Phạm vi chính xác (path / rule) | Lý do | Người phụ trách | Người duyệt cần | Hạn đề xuất | Trạng thái |
 |---|---|---|---|---|---|---|---|
-| `EX-G1` | G1 | `docs/tv3/v2/nghiem-thu/qd9-chot-*.json` (`generic-api-key`) | Hash SHA-256 của tệp báo cáo, không phải credential | TV3/QA | Chủ dự án | 2027-06-30 | Chờ duyệt |
-| `EX-G1B` | G1b | `docs/hop-dong/fx-map.md` (history-only, `generic-api-key`) | Tham chiếu commit Git 40-hex cũ | TV2/Tài liệu | Chủ dự án | 2027-06-30 | Chờ duyệt |
-| `EX-G2` | G2 | `backend/tests/*`, `frontend/e2e/v3-ho-so.e2e.ts`, `docs/superpowers/plans/2026-12-20-password-reset-and-change.md` (`generic-api-key`) | Giá trị thử/fixture mật khẩu giả trong test & plan | QA + DEV | Chủ dự án | 2027-06-30 | Chờ duyệt |
-| `EX-G3` | G3 | `docs/tv2/*` (`generic-api-key`) | Ví dụ tài liệu gọi API | TV1/TV2 | Chủ dự án | 2027-06-30 | Chờ duyệt |
-| `EX-G4` | G4 | `deploy/compose.t18-stub.yaml` (`generic-api-key`) | Khóa giả tiền tố `stub-` cho harness T18 | QA/T18 | Chủ dự án | 2027-06-30 | Chờ duyệt |
-| `EX-G5` | G5 | `deploy/qa/e1-e9-api.ps1` (commit `8e84af19eec2`, history-only, `generic-api-key`) | Mật khẩu QA mặc định cũ đã bỏ khỏi HEAD; chỉ xem xét sau khi xác nhận chưa lộ/đã xoay tài khoản | QA + Vận hành | Chủ dự án | 2027-06-30 | **BLOCKED** |
+| `EX-G1` | G1 | `docs/tv3/v2/nghiem-thu/qd9-chot-*.json` (`generic-api-key`) | Hash SHA-256 của tệp báo cáo, không phải credential | TV3/QA | Quân (Chủ dự án) | 2027-06-30 | **ĐÃ DUYỆT** |
+| `EX-G1B` | G1b | `docs/hop-dong/fx-map.md` (commit `485c16079609`, history-only, `generic-api-key`) | Tham chiếu commit Git 40-hex cũ | TV2/Tài liệu | Quân (Chủ dự án) | 2027-06-30 | **ĐÃ DUYỆT** |
+| `EX-G2` | G2 | `backend/tests/test_*.py`, `frontend/e2e/v3-ho-so.e2e.ts`, `docs/superpowers/plans/2026-12-20-password-reset-and-change.md` (khóa theo đúng commit lịch sử, `generic-api-key`) | Giá trị thử/fixture mật khẩu giả trong test & plan | QA + DEV | Quân (Chủ dự án) | 2027-06-30 | **ĐÃ DUYỆT** |
+| `EX-G3` | G3 | `docs/tv2/*` (khóa theo đúng commit lịch sử, `generic-api-key`) | Ví dụ tài liệu gọi API | TV1/TV2 | Quân (Chủ dự án) | 2027-06-30 | **ĐÃ DUYỆT** |
+| `EX-G4` | G4 | `deploy/compose.t18-stub.yaml` (commit `05f63ee7b1de`, `generic-api-key`) | Khóa giả tiền tố `stub-` cho harness T18 | QA/T18 | Quân (Chủ dự án) | 2027-06-30 | **ĐÃ DUYỆT** |
+| `EX-G5` | G5 | `deploy/qa/e1-e9-api.ps1` (commit `8e84af19eec2`, history-only, `generic-api-key`) | Chủ dự án xác nhận mật khẩu QA cũ chỉ dùng thử cục bộ và mọi môi trường thật dùng khóa riêng từ `gen-secrets`; chỉ miễn đúng commit lịch sử | QA + Vận hành | Quân (Chủ dự án) | 2027-06-30 | **ĐÃ DUYỆT** |
 
 ## 5. Trạng thái cổng
 
-- Secret scan CI: **ĐỎ CÓ CHỦ Ý / CHỜ DUYỆT** cho tới khi có quyết định của chủ dự án.
+- **Quyết định ngày 2026-12-22:** Chủ dự án (**Quân**) đã phê duyệt `G5` (`U-011`) và cả 6 nhóm ngoại lệ `EX-G1..EX-G5` (hạn `2027-06-30`); đã cập nhật `security/exceptions.json` và `.gitleaks.toml` (allowlist khóa theo đúng `commit + path` với `condition = "AND"`). Các báo cáo đỏ trước đó (`50985000605`, `50991186797`) vẫn được bảo toàn.
 - Không tự đánh dấu tất cả là false positive; các nhóm trên là đề xuất kèm lý do, không phải phê duyệt.
 - Khi được duyệt: cập nhật `security/exceptions.json` (đủ trường), allowlist `.gitleaks.toml` theo nhóm,
   chạy lại gitleaks trên đúng commit sản phẩm/hồ sơ và lưu báo cáo mới; không xóa bằng chứng FIX2.
