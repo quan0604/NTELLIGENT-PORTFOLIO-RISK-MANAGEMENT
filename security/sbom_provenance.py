@@ -130,7 +130,7 @@ def _hex(value: str) -> str:
 
 def _write_json(path: Path, document: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 def _component_properties(info: dict, generator: str, registry_digest: str | None) -> list[dict[str, str]]:
@@ -194,7 +194,7 @@ def command_bind(args: argparse.Namespace) -> int:
     component["properties"] = [
         item for item in old_properties if not str(item.get("name", "")).startswith("iprm:")
     ] + _component_properties(info, args.generator, registry_digest)
-    sbom_path.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    sbom_path.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     sbom_sha = _sha256(sbom_path)
     provenance = {
         "schema_version": SCHEMA_VERSION,

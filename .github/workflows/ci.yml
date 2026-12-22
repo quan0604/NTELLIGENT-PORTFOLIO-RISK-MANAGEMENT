@@ -805,7 +805,10 @@ jobs:
       - name: Kiểm ngoại lệ bảo mật (hết hạn = đỏ)
         run: python security/check_exceptions.py
       - name: Secret scan toàn bộ lịch sử (gitleaks) và phân loại đã che
+        shell: bash
         run: |
+          set -euo pipefail
+          git for-each-ref --format='%(refname) %(objectname)' | sort > gitleaks-ref-set.txt
           set +e
           docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.28.0 \
             detect --source=/repo --config=/repo/.gitleaks.toml \
@@ -813,9 +816,21 @@ jobs:
             --report-format json --report-path /repo/gitleaks-history.json
           code=$?
           set -e
-          python security/gitleaks_history_triage.py \
-            --report gitleaks-history.json --git-dir . --worktree . \
-            --head-ref "$GITHUB_SHA" --out gitleaks-history-metadata.md
+          if [ -s gitleaks-history.json ]; then
+            python security/gitleaks_history_triage.py \
+              --report gitleaks-history.json --git-dir . --worktree . \
+              --head-ref "$GITHUB_SHA" --out gitleaks-history-metadata.md
+          else
+            {
+              echo "# Gitleaks lịch sử - LỖI CÔNG CỤ"
+              echo ""
+              echo "- Exit code: $code"
+              echo "- Báo cáo \`gitleaks-history.json\` thiếu hoặc rỗng; KHÔNG được coi là PASS."
+            } > gitleaks-history-metadata.md
+            if [ "$code" -eq 0 ]; then
+              code=2
+            fi
+          fi
           exit "$code"
       - name: Dependency scan backend (pip-audit)
         working-directory: backend
@@ -885,6 +900,7 @@ jobs:
           done
           cat sbom-verification.txt
       - name: Lưu bằng chứng bảo mật
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: security-evidence
@@ -899,7 +915,8 @@ jobs:
             sbom-verification.txt
             gitleaks-history.json
             gitleaks-history-metadata.md
-          if-no-files-found: error
+            gitleaks-ref-set.txt
+          if-no-files-found: warn
 
   goi-nop:
     name: Gói nộp · make-package.sh và SHA256SUMS

@@ -62,6 +62,32 @@ def candidate_value(line: str) -> str | None:
     return match.group(1) if match else None
 
 
+def extract_finding_value(line: str, finding: dict) -> str:
+    """Trích giá trị khớp theo mẫu Match đã che (`...REDACTED...`) và StartColumn.
+
+    Tránh lỗi cũ của `candidate_value` khi chọn chuỗi dài nhất trên cùng dòng (có thể lấy nhầm email
+    thay vì giá trị mật khẩu). Chỉ fallback về `candidate_value` nếu mẫu Match không khớp dòng gốc.
+    """
+    match_tpl = str(finding.get("Match", ""))
+    sc = int(finding.get("StartColumn") or 1)
+    if "REDACTED" in match_tpl and line:
+        prefix, suffix = match_tpl.split("REDACTED", 1)
+        idx = line.find(prefix, max(0, sc - 2))
+        if idx == -1:
+            idx = line.find(prefix)
+        if idx != -1:
+            start = idx + len(prefix)
+            if suffix:
+                end = line.find(suffix, start)
+                if end != -1:
+                    return line[start:end]
+            else:
+                m = re.match(r"[^\s'\"`,;)\]}]+", line[start:])
+                if m:
+                    return m.group(0)
+    return candidate_value(line) or ""
+
+
 def container_env() -> dict[str, list[tuple[str, str]]]:
     result: dict[str, list[tuple[str, str]]] = {}
     try:
@@ -256,7 +282,7 @@ def main(argv: list[str] | None = None) -> int:
             lines = text.splitlines()
             if 0 < int(finding["StartLine"]) <= len(lines):
                 line = lines[int(finding["StartLine"]) - 1]
-        value = candidate_value(line) or ""
+        value = extract_finding_value(line, finding)
         if value and value not in value_ids:
             value_ids[value] = f"U-{len(value_ids) + 1:03d}"
         uid = value_ids.get(value, "-")
@@ -304,16 +330,24 @@ def main(argv: list[str] | None = None) -> int:
 
     class_counts = Counter(row["class"] for row in rows)
     category_counts = Counter(row["category"] for row in rows)
-    unique_categories = Counter(category(stats["class"]) for stats in value_stats.values())
+    unique_categories: dict[str, set[str]] = defaultdict(set)
+    for row in rows:
+        if row["uid"] != "-":
+            unique_categories[row["category"]].add(row["uid"])
+    shared_uids = sorted(
+        uid
+        for uid in set(value_ids.values())
+        if sum(1 for cats in unique_categories.values() if uid in cats) > 1
+    )
     lines = [
         "# Gitleaks lịch sử - metadata đã che",
         "",
         f"- Báo cáo nguồn: `{args.report.name}` (gitleaks v8.28.0, `--log-opts=\"--all\"`, `--redact`, `--exit-code 1`).",
-        "- Phạm vi CI-tương đương: các ref của origin (refs/remotes/origin) + tag + nhánh ứng viên (`refs/heads`), quét `--all`.",
+        "- Phạm vi quét: tập ref thực tế hiện có trong repo/clone tại thời điểm quét (`--all`); **không** coi là kết quả CI chính thức nếu chưa có CI run tương ứng.",
         f"- Tham chiếu quét: tổng {sum(ref_counts.values())} refs ("
         + ", ".join(f"{name}: {count}" for name, count in sorted(ref_counts.items()))
         + ").",
-        f"- Tổng phát hiện: {len(rows)}; giá trị duy nhất: {len(value_ids)}.",
+        f"- Tổng phát hiện: {len(rows)}; giá trị duy nhất (theo mẫu Match + StartColumn): {len(value_ids)}.",
         f"- Trùng env container/tệp env hiện tại: {len(overlaps)} giá trị.",
         f"- Container đối chiếu: {len(containers)}; tệp env: {len(env_files)}.",
         "- Không có giá trị bí mật nào trong tệp này. Cột Match lấy nguyên từ báo cáo đã `--redact`.",
@@ -325,7 +359,7 @@ def main(argv: list[str] | None = None) -> int:
         "|---|---|---|",
     ]
     for name, count in sorted(class_counts.items(), key=lambda item: (-item[1], item[0])):
-        lines.append(f"| {name} | {count} | {sum(1 for stats in value_stats.values() if stats['class'] == name)} |")
+        lines.append(f"| {name} | {count} | {len({r['uid'] for r in rows if r['class'] == name and r['uid'] != '-'})} |")
     lines += [
         "",
         "## Theo nhóm đề xuất (số phát hiện / số giá trị duy nhất)",
@@ -334,7 +368,13 @@ def main(argv: list[str] | None = None) -> int:
         "|---|---|---|",
     ]
     for name, count in sorted(category_counts.items(), key=lambda item: (-item[1], item[0])):
-        lines.append(f"| {name} | {count} | {unique_categories.get(name, 0)} |")
+        lines.append(f"| {name} | {count} | {len(unique_categories.get(name, set()))} |")
+    if shared_uids:
+        lines += [
+            "",
+            f"_Lưu ý: {len(shared_uids)} giá trị dùng chung giữa nhiều nhóm ({', '.join(shared_uids)}), "
+            f"nên tổng cột \"Giá trị duy nhất\" theo nhóm lớn hơn tổng giá trị duy nhất toàn báo cáo ({len(value_ids)})._",
+        ]
     lines += [
         "",
         "## Từng phát hiện (đã che)",

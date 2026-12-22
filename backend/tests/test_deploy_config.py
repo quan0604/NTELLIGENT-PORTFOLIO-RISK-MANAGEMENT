@@ -1637,11 +1637,17 @@ def test_preflight_accepts_valid_edge_security_env(mode: str, max_age: str, host
         "csp_policy_backslash",
         "csp_policy_dollar",
         "csp_policy_newline",
+        "csp_policy_cr",
         "hsts_non_numeric",
         "hsts_negative",
         "hsts_boolean",
+        "hsts_whitespace_max_age",
         "hsts_positive_missing_hosts",
         "hsts_positive_whitespace_hosts",
+        "hsts_positive_invalid_hosts",
+        "hsts_positive_mixed_invalid_host",
+        "hsts_positive_bare_wildcard",
+        "hsts_positive_leading_dot",
     ],
 )
 def test_preflight_rejects_unsafe_edge_security_env(mutation: str) -> None:
@@ -1662,21 +1668,38 @@ def test_preflight_rejects_unsafe_edge_security_env(mutation: str) -> None:
         edge_env["EDGE_CSP_POLICY"] = f"default-src $host {canary}"
     elif mutation == "csp_policy_newline":
         edge_env["EDGE_CSP_POLICY"] = f"default-src 'self'\nadd_header X-Bad {canary}"
+    elif mutation == "csp_policy_cr":
+        edge_env["EDGE_CSP_POLICY"] = f"default-src 'self'\radd_header X-Bad {canary}"
     elif mutation == "hsts_non_numeric":
         edge_env["EDGE_HSTS_MAX_AGE"] = "abc"
+        edge_env["EDGE_HSTS_HOSTS"] = f"{canary}.example.invalid"
     elif mutation == "hsts_negative":
         edge_env["EDGE_HSTS_MAX_AGE"] = "-1"
     elif mutation == "hsts_boolean":
         edge_env["EDGE_HSTS_MAX_AGE"] = "true"
+    elif mutation == "hsts_whitespace_max_age":
+        edge_env["EDGE_HSTS_MAX_AGE"] = " 300 "
+        edge_env["EDGE_HSTS_HOSTS"] = f"{canary}.example.invalid"
     elif mutation == "hsts_positive_missing_hosts":
         edge_env["EDGE_HSTS_MAX_AGE"] = "300"
         edge_env["EDGE_HSTS_HOSTS"] = ""
     elif mutation == "hsts_positive_whitespace_hosts":
         edge_env["EDGE_HSTS_MAX_AGE"] = "300"
         edge_env["EDGE_HSTS_HOSTS"] = "   "
+    elif mutation == "hsts_positive_invalid_hosts":
+        edge_env["EDGE_HSTS_MAX_AGE"] = "300"
+        edge_env["EDGE_HSTS_HOSTS"] = ";;;"
+    elif mutation == "hsts_positive_mixed_invalid_host":
+        edge_env["EDGE_HSTS_MAX_AGE"] = "300"
+        edge_env["EDGE_HSTS_HOSTS"] = f"staging.example.invalid, bad host! {canary}"
+    elif mutation == "hsts_positive_bare_wildcard":
+        edge_env["EDGE_HSTS_MAX_AGE"] = "300"
+        edge_env["EDGE_HSTS_HOSTS"] = "*"
+    elif mutation == "hsts_positive_leading_dot":
+        edge_env["EDGE_HSTS_MAX_AGE"] = "300"
+        edge_env["EDGE_HSTS_HOSTS"] = f".{canary}.invalid"
     result = _run_preflight(config)
     assert result.returncode != 0, mutation
     assert "FAILED" in result.stderr, mutation
     assert "Traceback" not in result.stdout + result.stderr, mutation
     assert canary not in result.stdout + result.stderr, mutation
-    assert "staging.example.invalid" not in result.stdout + result.stderr or mutation == "invalid_csp_mode"

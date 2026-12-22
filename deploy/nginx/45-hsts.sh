@@ -46,7 +46,7 @@ if [ "$preload" = "true" ]; then value="$value; preload"; fi
             esac
             case "$rest" in
                 ''|.*|*.|*..*|*[!a-z0-9.-]*)
-                    echo "45-hsts: bỏ hostname không hợp lệ: $host" >&2
+                    echo "45-hsts: bỏ hostname không hợp lệ trong EDGE_HSTS_HOSTS." >&2
                     continue
                     ;;
             esac
@@ -61,8 +61,12 @@ cat > "$include_dir/hsts.inc" <<'EOF'
 add_header Strict-Transport-Security $hsts_value always;
 EOF
 
-if [ "$max_age" -gt 0 ] && [ -n "$hosts" ]; then
-    echo "45-hsts: bật HSTS (max-age=$max_age, host=$hosts, includeSubDomains=$include_subdomains, preload=$preload)."
+accepted_count=$(grep '^    ' "$include_dir/hsts-map.inc" | grep -vc '^    default ' || true)
+
+if [ "$max_age" -gt 0 ] && [ "$accepted_count" -gt 0 ]; then
+    echo "45-hsts: bật HSTS (max-age=$max_age, hosts_accepted=$accepted_count, includeSubDomains=$include_subdomains, preload=$preload)."
+elif [ "$max_age" -gt 0 ] && [ -n "$hosts" ]; then
+    echo "45-hsts: EDGE_HSTS_MAX_AGE>0 nhưng không có hostname hợp lệ trong EDGE_HSTS_HOSTS; tắt HSTS." >&2
 elif [ "$max_age" -gt 0 ]; then
     echo "45-hsts: EDGE_HSTS_MAX_AGE>0 nhưng EDGE_HSTS_HOSTS rỗng; tắt HSTS cho tới khi có hostname được duyệt." >&2
 else
