@@ -60,6 +60,30 @@ allowlist.
   - `GH-042`: **`U-020`** (`backend/tests/test_v3_password_reset_pg.py:442`, 17 ký tự, có từ khóa giả, **history-only**).
 - Các đề xuất dưới đây **vẫn chưa được duyệt** (`security/exceptions.json` rỗng). **G5 (`U-011`)** vẫn giữ **`BLOCKED`** cho tới khi chủ dự án xác nhận chưa từng dùng/chia sẻ hoặc xoay tài khoản liên quan.
 
+## 4b. Đối chiếu từ artifact CI run `50985000605` (`push` `sec/sec-02-ci-b82afbe`, SHA `b82afbebc68db94063f076b1a261f76d5c2c0d61`)
+
+- Sự kiện CI: `push` (`CHECKOUT_SHA_MATCH=OK` trong `ci-checkout.txt`).
+- Tập ref quét trên CI (`gitleaks-ref-set.txt`): **43 refs** (`refs/heads`: 1, `refs/remotes/origin`: 40, `refs/tags`: 2).
+  - Đối chiếu với repo cục bộ hiện tại (346 refs): có 304 ref cục bộ/worktree không nằm trên `origin` và `refs/remotes/origin/v3/email-verify-google-link` đã đổi SHA; do đó **không giả định số lượng phát hiện không đổi** khi chạy CI trên SHA mới (`43fb2e468830108237a2ef77b2734b50bc93498b` chưa push).
+- Kết quả `gitleaks-history-metadata.md` (đã che): **48 phát hiện / 20 giá trị duy nhất** (`U-001`..`U-020`), **0 giá trị trùng env hiện tại** (không suy ra an toàn từ việc không trùng env):
+  - **G1 - hash SHA-256** (`U-012`..`U-018`): 18 phát hiện / 7 giá trị (`docs/tv3/v2/nghiem-thu/qd9-chot-*.json`).
+  - **G1b - git commit ref** (`U-010`, history-only): 1 phát hiện / 1 giá trị (`docs/hop-dong/fx-map.md:4`).
+  - **G2 - test fixture** (`U-002`..`U-006`, `U-008`, `U-009`, `U-019` [8/9 lần trong `tests/` và `e2e`], `U-020`): 22 phát hiện / 10 giá trị (`U-001` dùng chung với G3; `U-019` còn 1 lần ở `docs/superpowers/plans/2026-12-20-password-reset-and-change.md:259` được xếp `CAN-CHU-DU-AN-XEM`).
+  - **G3 - tài liệu ví dụ** (`U-001`): 4 phát hiện / 1 giá trị (`docs/tv2/*`).
+  - **G4 - stub T18** (`U-007`, tiền tố `stub-`): 1 phát hiện / 1 giá trị (`deploy/compose.t18-stub.yaml:22`).
+  - **G5 - mật khẩu QA mặc định cũ** (`U-011`, history-only tại `8e84af19eec2`, `deploy/qa/e1-e9-api.ps1:15`): 1 phát hiện / 1 giá trị. Đã xóa khỏi HEAD ở `bce2178`/`0d344de`, nhưng **BLOCKED** cho tới khi Chủ dự án xác nhận chưa từng dùng/chia sẻ trên tài khoản thật hoặc xác nhận đã xoay/thu hồi mọi tài khoản liên quan.
+
+### Bảng trình duyệt ngoại lệ (chưa áp dụng vào `security/exceptions.json`)
+
+| Mã đề xuất | Nhóm | Phạm vi chính xác (path / rule) | Lý do | Người phụ trách | Người duyệt cần | Hạn đề xuất | Trạng thái |
+|---|---|---|---|---|---|---|---|
+| `EX-G1` | G1 | `docs/tv3/v2/nghiem-thu/qd9-chot-*.json` (`generic-api-key`) | Hash SHA-256 của tệp báo cáo, không phải credential | TV3/QA | Chủ dự án | 2027-06-30 | Chờ duyệt |
+| `EX-G1B` | G1b | `docs/hop-dong/fx-map.md` (history-only, `generic-api-key`) | Tham chiếu commit Git 40-hex cũ | TV2/Tài liệu | Chủ dự án | 2027-06-30 | Chờ duyệt |
+| `EX-G2` | G2 | `backend/tests/*`, `frontend/e2e/v3-ho-so.e2e.ts`, `docs/superpowers/plans/2026-12-20-password-reset-and-change.md` (`generic-api-key`) | Giá trị thử/fixture mật khẩu giả trong test & plan | QA + DEV | Chủ dự án | 2027-06-30 | Chờ duyệt |
+| `EX-G3` | G3 | `docs/tv2/*` (`generic-api-key`) | Ví dụ tài liệu gọi API | TV1/TV2 | Chủ dự án | 2027-06-30 | Chờ duyệt |
+| `EX-G4` | G4 | `deploy/compose.t18-stub.yaml` (`generic-api-key`) | Khóa giả tiền tố `stub-` cho harness T18 | QA/T18 | Chủ dự án | 2027-06-30 | Chờ duyệt |
+| `EX-G5` | G5 | `deploy/qa/e1-e9-api.ps1` (commit `8e84af19eec2`, history-only, `generic-api-key`) | Mật khẩu QA mặc định cũ đã bỏ khỏi HEAD; chỉ xem xét sau khi xác nhận chưa lộ/đã xoay tài khoản | QA + Vận hành | Chủ dự án | 2027-06-30 | **BLOCKED** |
+
 ## 5. Trạng thái cổng
 
 - Secret scan CI: **ĐỎ CÓ CHỦ Ý / CHỜ DUYỆT** cho tới khi có quyết định của chủ dự án.
