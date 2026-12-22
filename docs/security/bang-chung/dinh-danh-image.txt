@@ -1,33 +1,3 @@
-SEC-02-FIX2 - dinh danh image cuc bo (khong phai registry digest)
-
-SHA nguon (v3/thi-truong): 793c3c7f09f16ce1a1f24b3a577536cf38cfeab9
-SHA san pham ung vien FIX2 (commit ma nguon): 0d344de14c02a41560ac5fb65bcca7736a7d87fa
-SHA san pham FIX1 (doi chieu): bce2178fe35c34094e05db4e85697c1460f751c6
-SHA ho so FIX1 (doi chieu): 07f2e9549eda8489037ee29da19af90ad0440790
-DB revision: 0024_twelvedata_fx_source
-
-Dinh danh cuc bo lay tu `docker image inspect .Id` (trong store buildx/containerd cua may nay la
-digest OCI image index cua ban build cuc bo). Day KHONG phai registry/manifest digest tu registry tu xa.
-
-backend  tag=iprm-sec02-backend:0d344de14c02a41560ac5fb65bcca7736a7d87fa
-         local_image_id=sha256:e7155756d64b091e0bedf681ded318061730e0de5a3f6fb6a55e950269d86050
-         local_image_id_kind=local-docker-image-inspect-id
-         revision=0d344de14c02a41560ac5fb65bcca7736a7d87fa
-frontend tag=iprm-sec02-frontend:0d344de14c02a41560ac5fb65bcca7736a7d87fa
-         local_image_id=sha256:2da623ec67ecafd9c0f7b5e03f874f68a714a6d124cfa7318de604c84bf8caaa
-         local_image_id_kind=local-docker-image-inspect-id
-         revision=0d344de14c02a41560ac5fb65bcca7736a7d87fa
-edge     tag=iprm-sec02-edge:0d344de14c02a41560ac5fb65bcca7736a7d87fa
-         local_image_id=sha256:36f2cd610c153eb6b8a81c7296daf89ef5ddf0164b538ec0fd5312d5f2fabc28
-         local_image_id_kind=local-docker-image-inspect-id
-         revision=0d344de14c02a41560ac5fb65bcca7736a7d87fa
-
-Base image PostgreSQL ghim theo digest (khong doi):
-postgres@sha256:223efeb196329b55b3b9a13db144956411dbc18e727e59f681c3e0aede6475cf
-
-registry_digest cho ca 3 image IPRM: BLOCKED / null
-Ly do: chua co registry dich va quyen push duoc duyet. Khong suy registry digest tu image ID cuc bo
-hoac RepoDigests cua local store; khong goi image ID cuc bo la registry digest.
-
-Chi tiet may sinh: docs/security/bang-chung/dinh-danh-image-{backend,frontend,edge}.json
-Quy trinh gan/kiem SBOM: security/sbom_provenance.py; ket qua: docs/security/bang-chung/sbom-verification.txt
+IDENTITY iprm-sec02-backend:47747eb84edac893442363a2e0ee221086aafe39 image_id=sha256:f865a8d1a3616c7225ff304233805b54b0d271374c731a6f1accef6a61398d14 (local image ID, not registry digest) revision=47747eb84edac893442363a2e0ee221086aafe39 layers=16 arch=amd64 os=linux
+IDENTITY iprm-sec02-frontend:47747eb84edac893442363a2e0ee221086aafe39 image_id=sha256:176c9db3a592364ff758a0637ad0975a77fcc23e4b779b22128b0dd562532c66 (local image ID, not registry digest) revision=47747eb84edac893442363a2e0ee221086aafe39 layers=11 arch=amd64 os=linux
+IDENTITY iprm-sec02-edge:47747eb84edac893442363a2e0ee221086aafe39 image_id=sha256:108246893800627b04739b1cde478b88b86b1051e085d8f8d7af54c30f1c2092 (local image ID, not registry digest) revision=47747eb84edac893442363a2e0ee221086aafe39 layers=15 arch=amd64 os=linux

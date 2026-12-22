@@ -1,15 +1,15 @@
 {
   "schema_version": 2,
-  "bound_at": "2026-12-22T01:51:27.410206+00:00",
+  "bound_at": "2026-12-22T03:44:28.789000+00:00",
   "identity_scope": "local-docker-image-store",
   "image": {
-    "reference": "iprm-sec02-frontend:0d344de14c02a41560ac5fb65bcca7736a7d87fa",
+    "reference": "iprm-sec02-frontend:47747eb84edac893442363a2e0ee221086aafe39",
     "repository": "iprm-sec02-frontend",
-    "tag": "0d344de14c02a41560ac5fb65bcca7736a7d87fa",
-    "image_id": "sha256:2da623ec67ecafd9c0f7b5e03f874f68a714a6d124cfa7318de604c84bf8caaa",
+    "tag": "47747eb84edac893442363a2e0ee221086aafe39",
+    "image_id": "sha256:176c9db3a592364ff758a0637ad0975a77fcc23e4b779b22128b0dd562532c66",
     "image_id_kind": "local-docker-image-inspect-id",
     "image_id_note": "Docker local image ID from image inspect .Id (local OCI index digest in this buildx/containerd store); NOT a registry manifest digest obtained from a remote registry",
-    "revision": "0d344de14c02a41560ac5fb65bcca7736a7d87fa",
+    "revision": "47747eb84edac893442363a2e0ee221086aafe39",
     "source": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT",
     "title": "iprm-frontend",
     "architecture": "amd64",
@@ -34,8 +34,8 @@
     "file": "sbom-frontend-image.cyclonedx.json",
     "format": "CycloneDX JSON",
     "generator": "syft 1.58.0 (docker-archive; khong dung hash tar lam dinh danh)",
-    "sha256": "f1e9dd86a86b956756957f8c00a6b607e12032a6ebf87854035941164c5a9485",
-    "size_bytes": 746301
+    "sha256": "8cfca07d9e8d4c2638feffe7814b839ef893f82f7888b9f2468bca0941153ac9",
+    "size_bytes": 720599
   },
   "registry_digest": null,
   "registry_digest_status": "BLOCKED: no target registry/push permission; local image ID is not a registry digest",

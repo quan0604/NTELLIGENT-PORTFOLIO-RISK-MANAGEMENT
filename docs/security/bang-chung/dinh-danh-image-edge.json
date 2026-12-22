@@ -1,16 +1,16 @@
 {
-  "reference": "iprm-sec02-edge:0d344de14c02a41560ac5fb65bcca7736a7d87fa",
+  "reference": "iprm-sec02-edge:47747eb84edac893442363a2e0ee221086aafe39",
   "repository": "iprm-sec02-edge",
-  "tag": "0d344de14c02a41560ac5fb65bcca7736a7d87fa",
-  "image_id": "sha256:36f2cd610c153eb6b8a81c7296daf89ef5ddf0164b538ec0fd5312d5f2fabc28",
+  "tag": "47747eb84edac893442363a2e0ee221086aafe39",
+  "image_id": "sha256:108246893800627b04739b1cde478b88b86b1051e085d8f8d7af54c30f1c2092",
   "image_id_kind": "local-docker-image-inspect-id",
   "image_id_note": "Docker local image ID from image inspect .Id (local OCI index digest in this buildx/containerd store); NOT a registry manifest digest obtained from a remote registry",
-  "revision": "0d344de14c02a41560ac5fb65bcca7736a7d87fa",
+  "revision": "47747eb84edac893442363a2e0ee221086aafe39",
   "source": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT",
   "title": "iprm-edge",
   "architecture": "amd64",
   "os": "linux",
-  "created": "2026-12-22T01:50:10.514396576Z",
+  "created": "2026-12-22T03:43:04.394910889Z",
   "rootfs_layers": [
     "sha256:08000c18d16dadf9553d747a58cf44023423a9ab010aab96cf263d2216b8b350",
     "sha256:d71eae0084c1aa823dd8fb2ecf8604d5c0f4911226c042bb1f8297e819f4b192",
@@ -20,13 +20,13 @@
     "sha256:811a4dbbf4a5309e4390cf655c12db92e1a4304fb9d9731f83e7b02e95a617c6",
     "sha256:947e805a4ac71f68e6703550c0b36c2aa2e554c4fa670ca2da6a25c6d7dccb66",
     "sha256:0d853d50b128aa460b47e7121849463a14b18d4fd976caf5014744aae24d28aa",
-    "sha256:ff491e18babf5851038dc26543d183f8f0964a5ae0ff1da9d08f36007aa907f3",
-    "sha256:d1e66d4f13e92204f64d381a389a78e93fa991e010cd751b23370092c6174585",
-    "sha256:c4c4a0300ee8b8358d277750e725446f817eda8ec040abf628d60604cc6b6c24",
-    "sha256:1101e6e2ce6a768eb8ab577957bd0f991f65d5624de2f135b5e159b7ceadad3a",
+    "sha256:c8e6983bdc446675fbd2b2853b8f82b61e52da5fe0b21aa09f5d76b853ae0fcd",
+    "sha256:48fdc034a04126f78df5006f026da6ce53954aa20b0a81d3a787c020a336a09e",
+    "sha256:c8c5a396f47f8e2d87f9c0d49c24b30b95e6132289019529247e96d4fd8a1c63",
+    "sha256:bc0d35ba175f5715676990d57c16b01c7a22e356246f7f5da18f70fa984c63d3",
     "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef",
-    "sha256:80dca6ca620fef5e42deea08d4441c92f0f428aa7ae2d6d08a0b063c45a6fbe2",
-    "sha256:b1706a404d7381f501bfb6d9768233f33456373b9982db27c74c2a02e19dabd0"
+    "sha256:181ce46b1827ff82071b8ef0e6fb1db25972dc8616b71c7da74f93dbb19918c7",
+    "sha256:c507d56bea45f2cf70c89146b966c1c0752781c2806c2b624f38fd5ec141f913"
   ],
   "rootfs_layer_count": 15
 }

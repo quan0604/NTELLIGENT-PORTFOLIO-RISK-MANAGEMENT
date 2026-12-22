@@ -1,62 +1,22 @@
-# SBOM/image provenance verification (product 0d344de14c02a41560ac5fb65bcca7736a7d87fa)
-# Generated from local evidence in docs/security/bang-chung; Docker local image IDs are NOT registry digests.
-
-## Positive checks
-IDENTITY iprm-sec02-backend:0d344de14c02a41560ac5fb65bcca7736a7d87fa image_id=sha256:e7155756d64b091e0bedf681ded318061730e0de5a3f6fb6a55e950269d86050 (local image ID, not registry digest) revision=0d344de14c02a41560ac5fb65bcca7736a7d87fa layers=16 arch=amd64 os=linux
-BOUND iprm-sec02-backend:0d344de14c02a41560ac5fb65bcca7736a7d87fa image_id=sha256:e7155756d64b091e0bedf681ded318061730e0de5a3f6fb6a55e950269d86050 (local only) revision=0d344de14c02a41560ac5fb65bcca7736a7d87fa sbom_sha256=32d9f192777146c300dbf78fb2295dd820634e4b767886a607afbb154bb2b4cd registry_digest=BLOCKED
-PASS verify iprm-sec02-backend:0d344de14c02a41560ac5fb65bcca7736a7d87fa image_id=sha256:e7155756d64b091e0bedf681ded318061730e0de5a3f6fb6a55e950269d86050 (local only) revision=0d344de14c02a41560ac5fb65bcca7736a7d87fa layers=16 sbom_sha256=32d9f192777146c300dbf78fb2295dd820634e4b767886a607afbb154bb2b4cd registry_digest=BLOCKED
-PACKAGES iprm-sec02-backend:0d344de14c02a41560ac5fb65bcca7736a7d87fa image_id=sha256:e7155756d64b091e0bedf681ded318061730e0de5a3f6fb6a55e950269d86050 (local only)
+BOUND iprm-sec02-backend:47747eb84edac893442363a2e0ee221086aafe39 image_id=sha256:f865a8d1a3616c7225ff304233805b54b0d271374c731a6f1accef6a61398d14 (local only) revision=47747eb84edac893442363a2e0ee221086aafe39 sbom_sha256=9bc0a8ab528691223829646b3127cfb27cff415841ff3c0cfded0f411717d99d registry_digest=BLOCKED
+PASS verify iprm-sec02-backend:47747eb84edac893442363a2e0ee221086aafe39 image_id=sha256:f865a8d1a3616c7225ff304233805b54b0d271374c731a6f1accef6a61398d14 (local only) revision=47747eb84edac893442363a2e0ee221086aafe39 layers=16 sbom_sha256=9bc0a8ab528691223829646b3127cfb27cff415841ff3c0cfded0f411717d99d registry_digest=BLOCKED
+PACKAGES iprm-sec02-backend:47747eb84edac893442363a2e0ee221086aafe39 image_id=sha256:f865a8d1a3616c7225ff304233805b54b0d271374c731a6f1accef6a61398d14 (local only)
   pypi: components=120 unique=61 image=61 matched=61 mismatched=0 missing_in_image=0 extra_in_image=0 => PASS
   deb: components=105 unique=105 image=105 matched=105 mismatched=0 missing_in_image=0 extra_in_image=0 => PASS
-PASS verify-packages: má»i gĂ³i SBOM khá»›p image hiá»‡n táº¡i
-IDENTITY iprm-sec02-frontend:0d344de14c02a41560ac5fb65bcca7736a7d87fa image_id=sha256:2da623ec67ecafd9c0f7b5e03f874f68a714a6d124cfa7318de604c84bf8caaa (local image ID, not registry digest) revision=0d344de14c02a41560ac5fb65bcca7736a7d87fa layers=11 arch=amd64 os=linux
-BOUND iprm-sec02-frontend:0d344de14c02a41560ac5fb65bcca7736a7d87fa image_id=sha256:2da623ec67ecafd9c0f7b5e03f874f68a714a6d124cfa7318de604c84bf8caaa (local only) revision=0d344de14c02a41560ac5fb65bcca7736a7d87fa sbom_sha256=f1e9dd86a86b956756957f8c00a6b607e12032a6ebf87854035941164c5a9485 registry_digest=BLOCKED
-PASS verify iprm-sec02-frontend:0d344de14c02a41560ac5fb65bcca7736a7d87fa image_id=sha256:2da623ec67ecafd9c0f7b5e03f874f68a714a6d124cfa7318de604c84bf8caaa (local only) revision=0d344de14c02a41560ac5fb65bcca7736a7d87fa layers=11 sbom_sha256=f1e9dd86a86b956756957f8c00a6b607e12032a6ebf87854035941164c5a9485 registry_digest=BLOCKED
-PACKAGES iprm-sec02-frontend:0d344de14c02a41560ac5fb65bcca7736a7d87fa image_id=sha256:2da623ec67ecafd9c0f7b5e03f874f68a714a6d124cfa7318de604c84bf8caaa (local only)
+PASS verify-packages: mọi gói SBOM khớp image hiện tại
+LF_CHECK backend has_cr=False
+BOUND iprm-sec02-frontend:47747eb84edac893442363a2e0ee221086aafe39 image_id=sha256:176c9db3a592364ff758a0637ad0975a77fcc23e4b779b22128b0dd562532c66 (local only) revision=47747eb84edac893442363a2e0ee221086aafe39 sbom_sha256=8cfca07d9e8d4c2638feffe7814b839ef893f82f7888b9f2468bca0941153ac9 registry_digest=BLOCKED
+PASS verify iprm-sec02-frontend:47747eb84edac893442363a2e0ee221086aafe39 image_id=sha256:176c9db3a592364ff758a0637ad0975a77fcc23e4b779b22128b0dd562532c66 (local only) revision=47747eb84edac893442363a2e0ee221086aafe39 layers=11 sbom_sha256=8cfca07d9e8d4c2638feffe7814b839ef893f82f7888b9f2468bca0941153ac9 registry_digest=BLOCKED
+PACKAGES iprm-sec02-frontend:47747eb84edac893442363a2e0ee221086aafe39 image_id=sha256:176c9db3a592364ff758a0637ad0975a77fcc23e4b779b22128b0dd562532c66 (local only)
   apk: components=68 unique=68 image=68 matched=68 mismatched=0 missing_in_image=0 extra_in_image=0 => PASS
-PASS verify-packages: má»i gĂ³i SBOM khá»›p image hiá»‡n táº¡i
-IDENTITY iprm-sec02-edge:0d344de14c02a41560ac5fb65bcca7736a7d87fa image_id=sha256:36f2cd610c153eb6b8a81c7296daf89ef5ddf0164b538ec0fd5312d5f2fabc28 (local image ID, not registry digest) revision=0d344de14c02a41560ac5fb65bcca7736a7d87fa layers=15 arch=amd64 os=linux
-BOUND iprm-sec02-edge:0d344de14c02a41560ac5fb65bcca7736a7d87fa image_id=sha256:36f2cd610c153eb6b8a81c7296daf89ef5ddf0164b538ec0fd5312d5f2fabc28 (local only) revision=0d344de14c02a41560ac5fb65bcca7736a7d87fa sbom_sha256=f0e9a1c54e23e728fffafb866605f8ce5e194d8cf2cb4d5866cfc758800e62be registry_digest=BLOCKED
-PASS verify iprm-sec02-edge:0d344de14c02a41560ac5fb65bcca7736a7d87fa image_id=sha256:36f2cd610c153eb6b8a81c7296daf89ef5ddf0164b538ec0fd5312d5f2fabc28 (local only) revision=0d344de14c02a41560ac5fb65bcca7736a7d87fa layers=15 sbom_sha256=f0e9a1c54e23e728fffafb866605f8ce5e194d8cf2cb4d5866cfc758800e62be registry_digest=BLOCKED
-PACKAGES iprm-sec02-edge:0d344de14c02a41560ac5fb65bcca7736a7d87fa image_id=sha256:36f2cd610c153eb6b8a81c7296daf89ef5ddf0164b538ec0fd5312d5f2fabc28 (local only)
+PASS verify-packages: mọi gói SBOM khớp image hiện tại
+LF_CHECK frontend has_cr=False
+BOUND iprm-sec02-edge:47747eb84edac893442363a2e0ee221086aafe39 image_id=sha256:108246893800627b04739b1cde478b88b86b1051e085d8f8d7af54c30f1c2092 (local only) revision=47747eb84edac893442363a2e0ee221086aafe39 sbom_sha256=ca693e50bc30f0c565e510d094835e0afc524264890ee5dc0ee31d6408c78f35 registry_digest=BLOCKED
+PASS verify iprm-sec02-edge:47747eb84edac893442363a2e0ee221086aafe39 image_id=sha256:108246893800627b04739b1cde478b88b86b1051e085d8f8d7af54c30f1c2092 (local only) revision=47747eb84edac893442363a2e0ee221086aafe39 layers=15 sbom_sha256=ca693e50bc30f0c565e510d094835e0afc524264890ee5dc0ee31d6408c78f35 registry_digest=BLOCKED
+PACKAGES iprm-sec02-edge:47747eb84edac893442363a2e0ee221086aafe39 image_id=sha256:108246893800627b04739b1cde478b88b86b1051e085d8f8d7af54c30f1c2092 (local only)
   apk: components=69 unique=69 image=69 matched=69 mismatched=0 missing_in_image=0 extra_in_image=0 => PASS
-PASS verify-packages: má»i gĂ³i SBOM khá»›p image hiá»‡n táº¡i
-
-## Negative check 1: registry digest must not accept local image ID
-command: python security/sbom_provenance.py bind --image iprm-sec02-edge:0d344de14c02a41560ac5fb65bcca7736a7d87fa --sbom docs/security/bang-chung/sbom-edge-image.cyclonedx.json --provenance <temp>/neg-local-id.provenance.json --expected-revision 0d344de14c02a41560ac5fb65bcca7736a7d87fa --registry-digest sha256:36f2cd610c153eb6b8a81c7296daf89ef5ddf0164b538ec0fd5312d5f2fabc28
-exit_code: 1
-Từ chối: --registry-digest trùng image ID cục bộ; image ID cục bộ không phải registry digest
-provenance_file_written: no
-
-## Negative check 2: backend SBOM/provenance must not verify against frontend image
-command: python security/sbom_provenance.py verify --image iprm-sec02-frontend:0d344de14c02a41560ac5fb65bcca7736a7d87fa --sbom docs/security/bang-chung/sbom-backend-image.cyclonedx.json --provenance docs/security/bang-chung/sbom-backend-image.provenance.json --expected-revision 0d344de14c02a41560ac5fb65bcca7736a7d87fa
-exit_code: 1
-FAIL reference khác (image hiện tại != provenance)
-FAIL image_id khác (image hiện tại != provenance)
-FAIL rootfs_layers khác (image hiện tại != provenance)
-FAIL metadata.component.bom-ref không khớp local image ID
-FAIL metadata.component.name không khớp repository
-FAIL metadata.component.hashes không khớp local image ID
-FAIL property iprm:image:id không khớp
-FAIL property iprm:image:reference không khớp
-FAIL property iprm:image:repository không khớp
-FAIL property iprm:image:rootfs-layer-count không khớp
-FAIL property rootfs-layer:0 không khớp
-FAIL property rootfs-layer:1 không khớp
-FAIL property rootfs-layer:2 không khớp
-FAIL property rootfs-layer:3 không khớp
-FAIL property rootfs-layer:4 không khớp
-FAIL property rootfs-layer:5 không khớp
-FAIL property rootfs-layer:6 không khớp
-FAIL property rootfs-layer:7 không khớp
-FAIL property rootfs-layer:8 không khớp
-FAIL property rootfs-layer:9 không khớp
-FAIL property rootfs-layer:10 không khớp
-
-## Negative check 3: tampered SBOM must not verify
-tamper: metadata.component.version changed to tampered-version
-command: python security/sbom_provenance.py verify --image iprm-sec02-edge:0d344de14c02a41560ac5fb65bcca7736a7d87fa --sbom <temp>/tampered-edge.cyclonedx.json --provenance <temp>/tampered-edge.provenance.json --expected-revision 0d344de14c02a41560ac5fb65bcca7736a7d87fa
-exit_code: 1
-FAIL SBOM SHA-256 khác (8a71c78c45e8d94766aad1df03ea5ab6bd4c5732176b2c4b82c7ae1285b22d0b != f0e9a1c54e23e728fffafb866605f8ce5e194d8cf2cb4d5866cfc758800e62be)
-FAIL metadata.component.version không khớp tag
-
+PASS verify-packages: mọi gói SBOM khớp image hiện tại
+LF_CHECK edge has_cr=False
+NEG_LOCAL_ID_AS_REGISTRY exit=1
+NEG_WRONG_IMAGE exit=1
+NEG_TAMPERED_SBOM exit=1

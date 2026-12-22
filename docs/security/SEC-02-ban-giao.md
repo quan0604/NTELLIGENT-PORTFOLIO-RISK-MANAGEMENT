@@ -492,3 +492,74 @@ Rà soát thêm sau merge realtime: toàn bộ 7 điểm `logger.warning` trong 
 - **SEC-03:** giữ backlog ([backlog-sec-03.md](backlog-sec-03.md)).
 
 **Kết luận:** nhánh `sec/sec-02-integrated` sẵn sàng cho review độc lập và bước tích hợp vào `v3/thi-truong` sau khi bạn duyệt; **SEC-02 chưa tự ký nghiệm thu**.
+
+## 16. SEC-02-INTEGRATED-FIX1 (22/12/2026) — đóng băng ứng viên mới cho QA độc lập
+
+### 16.1 Checkpoint, SHA và diff
+
+| Mục | Giá trị |
+|---|---|
+| Nhánh / worktree | `sec/sec-02-integrated` (`C:\iprm-w\sec02-integrated`) |
+| Base `v3/thi-truong` (local + origin) | `793c3c7f09f16ce1a1f24b3a577536cf38cfeab9` |
+| SHA sản phẩm đầu vào | `4f61fef80e6ffa8d96697bf18b6f0356154679d5` |
+| SHA hồ sơ đầu vào | `8e51d05e5a92698f57105a6742a276e00fcee6f0` |
+| **SHA sản phẩm FIX1 (đóng băng)** | **`47747eb84edac893442363a2e0ee221086aafe39`** (7 tệp thay đổi, `+124/-19` so với `8e51d05`) |
+| SHA hồ sơ FIX1 | Commit kế tiếp (con của `47747eb...`) chứa mục này và bằng chứng cập nhật |
+| DB revision | `0024_twelvedata_fx_source` (không có migration mới) |
+
+### 16.2 Bốn phát hiện đã sửa
+
+1. **Đồng bộ hợp đồng preflight và runtime HSTS (`deploy/staging_preflight.py`, `deploy/nginx/45-hsts.sh`):**
+   - Bỏ `.strip()` khỏi `EDGE_HSTS_MAX_AGE` trong `staging_preflight.py`: `" 300 "` bị preflight từ chối đúng như runtime `45-hsts.sh` tắt HSTS.
+   - Thêm `_is_valid_hsts_host()` khớp đúng quy tắc của `45-hsts.sh`: khi `max-age > 0`, mọi mục khác rỗng trong `EDGE_HSTS_HOSTS` phải hợp lệ (chặn `";;;"`, `"*"`, `.foo`, `bad host!`) mà không echo lại giá trị gốc.
+   - `45-hsts.sh` đếm số hostname hợp lệ thực sự được nhận (`accepted_count`); khi `max-age > 0` mà `accepted_count == 0`, in cảnh báo rõ là tắt HSTS và không in chuỗi host lỗi.
+   - Không tự bật `includeSubDomains` hoặc `preload`.
+2. **Sửa số liệu và phạm vi secret scan (`security/gitleaks_history_triage.py`, `docs/security/ngoai-le-de-xuat.md`):**
+   - Nguyên nhân **22 vs 19**: `candidate_value()` cũ chọn chuỗi có ngoặc kép **dài nhất** trên cùng dòng nên ở 3 dòng (`GH-001`, `GH-012`, `GH-014`) đã lấy nhầm chuỗi khác (email/nhãn) thay vì đúng giá trị mật khẩu `5e60eb95` dùng chung.
+   - Thêm `extract_finding_value()` trích đúng giá trị theo mẫu `Match` đã che (`...REDACTED...`) và `StartColumn`. Phân loại lại trên báo cáo 167 refs cho đúng **39 phát hiện / 19 giá trị duy nhất** (ghi rõ `U-001` dùng chung giữa G2 và G3).
+   - Không gọi tập quét cục bộ (39 mục / 167 refs hay 162 mục) là kết quả CI chính thức khi chưa có CI run.
+   - **Mật khẩu QA mặc định cũ (G5, history-only):** đã bỏ khỏi `HEAD` và chặn thiếu/rỗng trước HTTP; không trùng env hiện tại **không** chứng minh an toàn. Trạng thái xoay/thu hồi: **BLOCKED / CHỜ CHỦ DỰ ÁN** xác nhận chưa từng dùng/chia sẻ trên tài khoản thật hoặc xoay mọi tài khoản liên quan.
+   - Không tự phê duyệt ngoại lệ; `security/exceptions.json` vẫn rỗng.
+3. **Lưu bằng chứng CI khi security gate đỏ (`.github/workflows/ci.yml`):**
+   - Ghi danh sách ref thực tế được quét vào `gitleaks-ref-set.txt` trước khi chạy `gitleaks`.
+   - Nếu `gitleaks-history.json` thiếu hoặc rỗng, ghi thông báo lỗi vào `gitleaks-history-metadata.md` và **vẫn exit khác 0** (không biến thiếu báo cáo thành PASS).
+   - Đặt `if: always()` (với `if-no-files-found: warn`) cho bước `Lưu bằng chứng bảo mật` để vẫn tải artifact `security-evidence` khi gate đỏ; job `security` vẫn FAIL và `goi-nop` vẫn bị chặn.
+4. **SBOM/provenance byte-identical qua checkout sạch (`security/sbom_provenance.py`, `.gitattributes`):**
+   - Nguyên nhân lệch hash sau Git checkout sạch trên Windows: `Path.write_text()` mặc định ghi CRLF (`\r\n`) khi `newline=None`.
+   - Đã thêm `newline="\n"` cho cả `_write_json()` và `command_bind()` trong `security/sbom_provenance.py`, và khóa `*.cyclonedx.json text eol=lf` + `*.provenance.json text eol=lf` trong `.gitattributes`.
+   - Đã build mới 3 image từ đúng `47747eb84edac893442363a2e0ee221086aafe39`, quét SBOM bằng `anchore/syft:v1.58.0`, kiểm `LF_CHECK has_cr=False`, `bind`/`verify`/`verify-packages` PASS 3/3, và 3 ca kiểm âm đều exit 1.
+
+### 16.3 Định danh image và SBOM/provenance mới (`47747eb84edac893442363a2e0ee221086aafe39`)
+
+| Image | Local image ID (`inspect .Id`; **KHÔNG** phải registry digest) | Revision | SBOM SHA-256 (LF) | Verify gói |
+|---|---|---|---|---|
+| `iprm-sec02-backend:47747eb84edac893442363a2e0ee221086aafe39` | `sha256:f865a8d1a3616c7225ff304233805b54b0d271374c731a6f1accef6a61398d14` | `47747eb...` | `9bc0a8ab528691223829646b3127cfb27cff415841ff3c0cfded0f411717d99d` | pypi 61/61, deb 105/105 PASS |
+| `iprm-sec02-frontend:47747eb84edac893442363a2e0ee221086aafe39` | `sha256:176c9db3a592364ff758a0637ad0975a77fcc23e4b779b22128b0dd562532c66` | `47747eb...` | `8cfca07d9e8d4c2638feffe7814b839ef893f82f7888b9f2468bca0941153ac9` | apk 68/68 PASS |
+| `iprm-sec02-edge:47747eb84edac893442363a2e0ee221086aafe39` | `sha256:108246893800627b04739b1cde478b88b86b1051e085d8f8d7af54c30f1c2092` | `47747eb...` | `ca693e50bc30f0c565e510d094835e0afc524264890ee5dc0ee31d6408c78f35` | apk 69/69 PASS |
+
+3 tệp SBOM JSON thô lưu ngoài Git tại artifact cục bộ:
+`C:\Users\Thanh Thuy Tran\.gemini\antigravity\brain\4b7b7fe5-f57f-4bb8-92be-3efa78cae1fb\scratch\sbom-47747eb\sbom-{backend,frontend,edge}-image.cyclonedx.json`.
+Bằng chứng provenance và kiểm chứng đã cập nhật trong `docs/security/bang-chung/` (`dinh-danh-image-*.json`, `dinh-danh-image.txt`, `sbom-*-image.provenance.json`, `sbom-verification.txt`, `sec02-hsts-runtime.txt`, `gitleaks-history-metadata.md`). **Registry digest: `BLOCKED`** (chưa có registry đích / quyền push).
+
+### 16.4 Kết quả kiểm chứng trên `47747eb`
+
+| Hạng mục | Kết quả | Ghi chú |
+|---|---|---|
+| `pytest` backend mục tiêu (`test_deploy_config.py`, `test_e1_e9_api_ps1.py`, `test_request_id.py`, `test_v3_google_oauth.py`) | **189 passed, 11 skipped** (exit 0) | 11 ca skip trên Windows thiếu `sh` |
+| WSL Ubuntu `sh` (`45-hsts.sh` + C8 + mô phỏng CI gitleaks step) | **PASS toàn bộ** | Gồm `0`, `" 300 "`, `";;;"`, `300+localhost`, và 4 ca mô phỏng CI (`0+yes→0`, `1+yes→1`, `0+no→2`, `2+no→2`) |
+| `deploy/qa/sec02_hsts_check.py` runtime trên `iprm-sec02-edge:47747eb` (cổng tạm `19644`) | **4/4 PASS** | `off_zero`, `whitespace_max_age_off`, `invalid_hosts_semicolons_off`, `approved_localhost_300` (`bang-chung/sec02-hsts-runtime.txt`) |
+| SBOM `bind` / `verify` / `verify-packages` / `LF_CHECK` | **PASS 3/3 image** | `has_cr=False` cả 3 tệp |
+| Kiểm âm SBOM (`local ID as registry`, `wrong image`, `tampered SBOM`) | **PASS (exit 1 cả 3)** | `bang-chung/sbom-verification.txt` |
+
+### 16.5 Cổng còn thiếu / BLOCKED (chưa nghiệm thu)
+
+- **CI link đúng SHA `47747eb` & artifact CI thật:** **BLOCKED** (chưa push remote / chưa được giao quyền push).
+- **Registry digest từng image:** **BLOCKED** (chưa có registry đích / quyền push; không dùng local image ID thay thế).
+- **Duyệt ngoại lệ `gitleaks` (39 phát hiện / 19 giá trị duy nhất) và xác nhận xoay/thu hồi G5 QA password cũ:** **CHỜ CHỦ DỰ ÁN**.
+- **PostgreSQL tests (`test_audit_export_pg.py`, `test_v3_password_reset_pg.py`):** **CHƯA CHẠY** trong phiên này (không có DB PG cô lập).
+- **Ingress runtime full stack (`sec02_ingress_check.py` trên stack dựng từ `47747eb`):** **CHƯA CHẠY**.
+- **Playwright V1/V2/V3 đầy đủ dưới CSP enforce (gồm tải tệp `blob:`):** **CHƯA CHẠY**.
+- **TLS CA công khai / HSTS hostname tên miền thật / Google F11 thật / Retention / Rollback image nền / QA FIX1 độc lập:** **CHƯA LÀM / CHỜ DUYỆT**.
+- **SEC-03:** vẫn giữ trong backlog ([backlog-sec-03.md](backlog-sec-03.md)).
+
+**Kết luận FIX1:** đã sửa đủ 4 phát hiện được giao và đóng băng sản phẩm **`47747eb84edac893442363a2e0ee221086aafe39`** để QA TESTER độc lập kiểm lại. **SEC-02 vẫn BLOCKED**, không tự ký nghiệm thu.
