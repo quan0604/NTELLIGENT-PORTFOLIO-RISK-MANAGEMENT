@@ -858,11 +858,24 @@ jobs:
         run: |
           set -euo pipefail
           uv sync --locked --group dev
+          uv export --locked --all-groups --no-emit-project --no-hashes --format requirements-txt \
+            -o "$RUNNER_TEMP/backend-requirements.txt"
           ignore="$(python ../security/check_exceptions.py --print-ignore-args)"
           set +e
-          uvx --from pip-audit==2.9.0 pip-audit --format json --output pip-audit.json $ignore
+          uvx --from pip-audit==2.9.0 pip-audit \
+            --requirement "$RUNNER_TEMP/backend-requirements.txt" \
+            --no-deps --disable-pip --strict \
+            --format json --output pip-audit.json $ignore
+          tool_code=$?
           set -e
-          python ../security/audit_gate.py --tool pip-audit --input pip-audit.json
+          python ../security/audit_gate.py \
+            --tool pip-audit \
+            --input pip-audit.json \
+            --tool-exit "$tool_code" \
+            --require-package fastapi \
+            --require-package sqlalchemy \
+            --require-package uvicorn \
+            --require-package psycopg
       - name: Dependency scan frontend (npm audit)
         if: ${{ !cancelled() }}
         working-directory: frontend
@@ -871,8 +884,12 @@ jobs:
           npm ci --no-audit --no-fund
           set +e
           npm audit --json > npm-audit.json
+          tool_code=$?
           set -e
-          python ../security/audit_gate.py --tool npm-audit --input npm-audit.json
+          python ../security/audit_gate.py \
+            --tool npm-audit \
+            --input npm-audit.json \
+            --tool-exit "$tool_code"
       - name: SBOM nguồn (CycloneDX)
         if: ${{ !cancelled() }}
         uses: anchore/sbom-action@v0

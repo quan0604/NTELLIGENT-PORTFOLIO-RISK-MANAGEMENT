@@ -1783,57 +1783,192 @@ def test_ci_security_job_sets_up_uv_before_pip_audit_and_keeps_minimal_permissio
 
     pip_run = steps[pip_audit_idx]["run"]
     assert "uv sync --locked --group dev" in pip_run
+    assert "uv export --locked --all-groups --no-emit-project" in pip_run
     assert "uvx --from pip-audit==" in pip_run
-    assert "audit_gate.py --tool pip-audit --input pip-audit.json" in pip_run
+    assert "--requirement" in pip_run
+    assert "--no-deps --disable-pip --strict" in pip_run
+    assert "audit_gate.py" in pip_run
+    assert "--tool pip-audit" in pip_run
+    assert "--tool-exit" in pip_run
+    for pkg in ("fastapi", "sqlalchemy", "uvicorn", "psycopg"):
+        assert f"--require-package {pkg}" in pip_run
+
+    npm_audit_idx = next(
+        idx for idx, step in enumerate(steps)
+        if step.get("name") == "Dependency scan frontend (npm audit)"
+    )
+    npm_run = steps[npm_audit_idx]["run"]
+    assert "audit_gate.py" in npm_run
+    assert "--tool npm-audit" in npm_run
+    assert "--tool-exit" in npm_run
+
+
+def _run_gate(args: list[str]) -> subprocess.CompletedProcess[str]:
+    gate_script = REPO / "security" / "audit_gate.py"
+    return subprocess.run(
+        [sys.executable, str(gate_script), *args],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
 
 
 def test_security_audit_gate_fails_closed_on_missing_report_or_findings(tmp_path: Path) -> None:
-    gate_script = REPO / "security" / "audit_gate.py"
     exceptions_file = REPO / "security" / "exceptions.json"
+    empty_exceptions = tmp_path / "empty-exceptions.json"
+    empty_exceptions.write_text(json.dumps({"schema_version": 1, "exceptions": []}), encoding="utf-8")
 
-    # Thiếu file report -> FAIL (không được coi là 0 lỗ hổng).
+    # 1. Thiếu file report -> FAIL.
     missing = tmp_path / "missing-pip-audit.json"
-    res_missing = subprocess.run(
-        [sys.executable, str(gate_script), "--tool", "pip-audit", "--input", str(missing), "--exceptions", str(exceptions_file)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert res_missing.returncode != 0
+    assert _run_gate(["--tool", "pip-audit", "--input", str(missing), "--exceptions", str(exceptions_file)]).returncode != 0
 
-    # Report rỗng / hỏng JSON -> FAIL.
-    empty = tmp_path / "empty.json"
-    empty.write_text("", encoding="utf-8")
-    res_empty = subprocess.run(
-        [sys.executable, str(gate_script), "--tool", "pip-audit", "--input", str(empty), "--exceptions", str(exceptions_file)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert res_empty.returncode != 0
+    # 2. Report rỗng / hỏng JSON / root không phải object / {} -> FAIL cả pip-audit lẫn npm-audit.
+    for tool in ("pip-audit", "npm-audit"):
+        for name, content in (("empty.txt", ""), ("empty-obj.json", "{}"), ("list.json", "[]"), ("bad.json", "{not-json")):
+            bad_file = tmp_path / f"{tool}-{name}"
+            bad_file.write_text(content, encoding="utf-8")
+            res = _run_gate(["--tool", tool, "--input", str(bad_file), "--exceptions", str(exceptions_file)])
+            assert res.returncode != 0, (tool, name)
 
-    # Report có lỗ hổng chưa được miễn -> FAIL.
-    vuln_report = tmp_path / "pip-audit-vuln.json"
-    vuln_report.write_text(
-        json.dumps({"dependencies": [{"name": "demo-pkg", "version": "1.0.0", "vulns": [{"id": "CVE-2099-0001"}]}]}),
+    # 3. pip-audit thiếu dependencies hoặc thiếu gói backend bắt buộc -> FAIL.
+    no_deps = tmp_path / "pip-empty-deps.json"
+    no_deps.write_text(json.dumps({"dependencies": []}), encoding="utf-8")
+    assert _run_gate(["--tool", "pip-audit", "--input", str(no_deps), "--exceptions", str(exceptions_file)]).returncode != 0
+
+    only_tool_pkgs = tmp_path / "pip-tool-only.json"
+    only_tool_pkgs.write_text(
+        json.dumps({"dependencies": [{"name": "pip-audit", "version": "2.9.0", "vulns": []}]}),
         encoding="utf-8",
     )
-    res_vuln = subprocess.run(
-        [sys.executable, str(gate_script), "--tool", "pip-audit", "--input", str(vuln_report), "--exceptions", str(exceptions_file)],
-        capture_output=True,
-        text=True,
-        check=False,
+    assert (
+        _run_gate(
+            [
+                "--tool", "pip-audit", "--input", str(only_tool_pkgs),
+                "--exceptions", str(exceptions_file),
+                "--require-package", "fastapi",
+            ]
+        ).returncode
+        != 0
     )
-    assert res_vuln.returncode != 0
 
-    # Report sạch -> PASS.
-    clean_report = tmp_path / "pip-audit-clean.json"
-    clean_report.write_text(json.dumps({"dependencies": [{"name": "demo-pkg", "version": "1.0.0", "vulns": []}]}), encoding="utf-8")
-    res_clean = subprocess.run(
-        [sys.executable, str(gate_script), "--tool", "pip-audit", "--input", str(clean_report), "--exceptions", str(exceptions_file)],
-        capture_output=True,
-        text=True,
-        check=False,
+    # 4. pip-audit báo skipped hoặc tool exit lỗi / mâu thuẫn -> FAIL.
+    skipped_pkg = tmp_path / "pip-skipped.json"
+    skipped_pkg.write_text(
+        json.dumps({"dependencies": [{"name": "fastapi", "skip_reason": "editable"}]}),
+        encoding="utf-8",
     )
-    assert res_clean.returncode == 0
+    assert _run_gate(["--tool", "pip-audit", "--input", str(skipped_pkg), "--exceptions", str(exceptions_file)]).returncode != 0
+
+    clean_pip = tmp_path / "pip-clean.json"
+    clean_pip.write_text(
+        json.dumps(
+            {
+                "dependencies": [
+                    {"name": "fastapi", "version": "0.163.1", "vulns": []},
+                    {"name": "sqlalchemy", "version": "2.1.8", "vulns": []},
+                    {"name": "uvicorn", "version": "0.54.0", "vulns": []},
+                    {"name": "psycopg", "version": "3.3.9", "vulns": []},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert (
+        _run_gate(
+            [
+                "--tool", "pip-audit", "--input", str(clean_pip), "--exceptions", str(exceptions_file),
+                "--tool-exit", "2",
+            ]
+        ).returncode
+        != 0
+    )
+    assert (
+        _run_gate(
+            [
+                "--tool", "pip-audit", "--input", str(clean_pip), "--exceptions", str(exceptions_file),
+                "--tool-exit", "1",
+            ]
+        ).returncode
+        != 0
+    )
+    assert (
+        _run_gate(
+            [
+                "--tool", "pip-audit", "--input", str(clean_pip), "--exceptions", str(exceptions_file),
+                "--tool-exit", "0",
+                "--require-package", "fastapi", "--require-package", "sqlalchemy",
+                "--require-package", "uvicorn", "--require-package", "psycopg",
+            ]
+        ).returncode
+        == 0
+    )
+
+    # 5. pip-audit có lỗ hổng chưa được duyệt -> FAIL.
+    vuln_report = tmp_path / "pip-audit-vuln.json"
+    vuln_report.write_text(
+        json.dumps({"dependencies": [{"name": "pillow", "version": "13.0.0", "vulns": [{"id": "GHSA-rr9w-vmjp-9cg9"}]}]}),
+        encoding="utf-8",
+    )
+    assert (
+        _run_gate(
+            ["--tool", "pip-audit", "--input", str(vuln_report), "--exceptions", str(empty_exceptions), "--tool-exit", "1"]
+        ).returncode
+        != 0
+    )
+
+    # 6. npm-audit: lỗi tool ("error"), thiếu metadata/total=0, exit != 0 không có vuln, high/critical chưa duyệt -> FAIL; sạch -> PASS.
+    npm_err = tmp_path / "npm-err.json"
+    npm_err.write_text(json.dumps({"error": {"code": "ENOTFOUND"}}), encoding="utf-8")
+    assert _run_gate(["--tool", "npm-audit", "--input", str(npm_err), "--exceptions", str(exceptions_file)]).returncode != 0
+
+    npm_zero = tmp_path / "npm-zero.json"
+    npm_zero.write_text(
+        json.dumps({"auditReportVersion": 2, "vulnerabilities": {}, "metadata": {"vulnerabilities": {"high": 0}, "dependencies": {"total": 0}}}),
+        encoding="utf-8",
+    )
+    assert _run_gate(["--tool", "npm-audit", "--input", str(npm_zero), "--exceptions", str(exceptions_file)]).returncode != 0
+
+    npm_clean = tmp_path / "npm-clean.json"
+    npm_clean.write_text(
+        json.dumps(
+            {
+                "auditReportVersion": 2,
+                "vulnerabilities": {},
+                "metadata": {"vulnerabilities": {"info": 0, "low": 0, "moderate": 0, "high": 0, "critical": 0}, "dependencies": {"total": 126}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert _run_gate(["--tool", "npm-audit", "--input", str(npm_clean), "--exceptions", str(exceptions_file), "--tool-exit", "1"]).returncode != 0
+    assert _run_gate(["--tool", "npm-audit", "--input", str(npm_clean), "--exceptions", str(exceptions_file), "--tool-exit", "0"]).returncode == 0
+
+    npm_vuln = tmp_path / "npm-vuln.json"
+    npm_vuln.write_text(
+        json.dumps(
+            {
+                "auditReportVersion": 2,
+                "vulnerabilities": {"demo": {"severity": "high", "range": "*", "via": [{"title": "XSS"}]}},
+                "metadata": {"vulnerabilities": {"high": 1}, "dependencies": {"total": 10}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert _run_gate(["--tool", "npm-audit", "--input", str(npm_vuln), "--exceptions", str(empty_exceptions), "--tool-exit", "1"]).returncode != 0
+
+
+def test_gitleaks_allowlist_scopes_are_locked_per_commit_and_path() -> None:
+    import tomllib
+
+    cfg = tomllib.loads((REPO / ".gitleaks.toml").read_text(encoding="utf-8"))
+    allowlists = cfg.get("allowlists", [])
+    assert len(allowlists) >= 2
+    for entry in allowlists:
+        desc = entry.get("description", "")
+        if desc == "Thư mục phụ thuộc/build, không phải mã nguồn":
+            continue
+        assert entry.get("condition") == "AND", desc
+        assert len(entry.get("commits", [])) == 1, desc
+        assert len(entry.get("paths", [])) >= 1, desc
+        for pat in entry["paths"]:
+            assert pat.startswith("^") and pat.endswith("$"), (desc, pat)
 

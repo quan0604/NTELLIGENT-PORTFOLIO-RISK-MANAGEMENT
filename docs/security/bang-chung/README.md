@@ -32,8 +32,10 @@ các stack đó và không có thay đổi `backend/app`, `deploy/nginx`, `front
 | `sec02-csp-compose-report-only.json` | Report-Only trên stack digest | 13 route, 0 vi phạm (FIX1) |
 | `sec02-csp-compose-enforce.json`, `...-final.json` | Enforce trên stack digest (trước và sau lượt Report-Only) | 13 route, 0 vi phạm (FIX1) |
 | `sec02-csp-bce2178-report-only.json`, `...-enforce.json` | Report-Only rồi enforce trên `bce2178` | 13 route, 0 vi phạm mỗi chế độ (FIX1) |
-| `pip-audit.json` | pip-audit 2.9.0 trên `backend/uv.lock` | 0 phát hiện |
+| `pip-audit.json` | `uvx pip-audit 2.9.0` (bản FIX1 lịch sử; **chỉ quét 27 gói công cụ `pip-audit`, chưa quét dependency backend**) | **LỊCH SỬ / LỖI PHẠM VI:** thiếu `fastapi`, `sqlalchemy`, `uvicorn`, `psycopg`, `pillow`. Đã sửa ở `SEC-02-ACCEPTANCE-FIX` bằng `uv export --locked --all-groups --no-emit-project` (quét đủ 78/79 gói backend và phát hiện `pillow==13.0.0 GHSA-rr9w-vmjp-9cg9`). |
 | `npm-audit.json` | npm audit trên `frontend/package-lock.json` | 0 phát hiện (tệp UTF-8 có BOM do PowerShell; công cụ đọc BOM) |
+| `sec02-task4-staging-matrix.md` | Tổng hợp kiểm staging cô lập Task 4 (`1a468a4`) và cổng `BLOCKED` | Ingress 63/63, CSP 13/13, security-v2 20/20, Playwright V3 22/22, restore audit SHA-256 khớp, rollback edge ~15 s |
+| `sec02-bao-cao-tong-hop-4-task.md` | Báo cáo tổng hợp closeout 4 task & `SEC-02-ACCEPTANCE-FIX` | Tổng hợp SHA, bằng chứng và cổng còn `BLOCKED` |
 | `db-revision.txt` | `alembic_version` trên staging | `0024_twelvedata_fx_source` |
 | `audit-export-manifest.json` | manifest của bản xuất audit thử (12 dòng) | Không có nội dung audit thô (FIX1) |
 | `audit-export-restore.txt` | So sánh DB gốc và DB phục hồi | 12/12 dòng, cùng SHA-256 bản xuất (FIX1) |

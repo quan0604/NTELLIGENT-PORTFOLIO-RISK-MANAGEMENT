@@ -1,3 +1,12 @@
+# Chuỗi cung ứng (SEC-02) - trạng thái cập nhật (2026-12-22)
+
+> **Cập nhật sau closeout & SEC-02-ACCEPTANCE-FIX:**
+> - **Gitleaks:** Chủ dự án (**Quân**) đã phê duyệt `G5` (`U-011`) và `EX-G1..EX-G5` (hạn `2027-06-30`) tại `security/exceptions.json` và `.gitleaks.toml` (khóa chặt từng `(commit, path)` với `condition = "AND"`). Lượt CI run `51001944176` (`6b782e5`) ghi nhận **0 phát hiện** trên 45 refs.
+> - **pip-audit (phạm vi thực tế):** Phát hiện bản CI cũ (`50991186797`, `51001944176`) và `bang-chung/pip-audit.json` chỉ quét 27 gói trong môi trường `uvx` của `pip-audit` (thiếu `fastapi`, `sqlalchemy`, `uvicorn`, `psycopg`). Sau khi sửa workflow dùng `uv export --locked --all-groups --no-emit-project` + `--no-deps --disable-pip --strict` và ép `audit_gate.py` fail-closed + `--require-package`, lượt quét đầy đủ `backend/uv.lock` (**79** gói trên Windows / **78** gói trên Linux) **phát hiện `pillow==13.0.0` (`GHSA-rr9w-vmjp-9cg9` / `CVE-2026-137940`, `fix_versions=[]`)**. Vì chưa có ngoại lệ được duyệt cho `pillow`, cổng `pip-audit` + `audit_gate.py` hiện **FAIL / CHẶN (BLOCKED)**.
+> - Nội dung FIX2 (`0d344de`) bên dưới được giữ nguyên làm hồ sơ lịch sử.
+
+---
+
 # Chuỗi cung ứng (SEC-02) - trạng thái FIX2
 
 Tài liệu này đã được cập nhật theo **SEC-02-FIX2** trên nhánh `sec/sec-02-fix2`, sản phẩm ứng viên

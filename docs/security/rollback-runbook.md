@@ -58,5 +58,5 @@ Trên edge staging:
 
 ## 6. Ghi chú
 
-Rollback chưa được diễn tập trên staging thật trong SEC-02 (backup/restore/rollback staging vẫn là cổng mở từ
-F12). Điều kiện mở lại: chủ dự án cấp đích staging ổn định và QA chạy diễn tập có đo thời gian.
+- **Diễn tập rollback edge cục bộ (Task 4, 2026-12-22):** Đã diễn tập trên stack cô lập `sec02-t4-stg` (`1a468a4`): chuyển `EDGE_CSP_MODE=report` + `EDGE_HSTS_MAX_AGE=0` (`14:24:59.94 → 14:25:14.96+07:00`, ~15 s) → `/api/v1/health` 200, `CSP-RO=True`, `CSP-Enf=False`, `HSTS=False`; khôi phục lại `enforce` + `HSTS 300` thành công.
+- **Rollback theo registry image digest nền:** Vẫn **BLOCKED** (chưa có registry đích/digest ổn định từ registry để diễn tập quay image theo digest).

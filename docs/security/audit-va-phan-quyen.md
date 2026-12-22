@@ -8,7 +8,7 @@
   (`action`), **trên cái gì** (`entity_type`, `entity_id`), **khi nào** (`occurred_at`), **kết quả**
   (`details.result` hoặc tên action như `login_failed`).
 - `details` bị chặn các khóa `password`, `password_hash`, `hash`, `token`, `session`, `csrf_token`, `email`.
-- Không xóa audit để dọn dữ liệu; retention audit **CHỜ CHỦ DỰ ÁN** quyết định.
+- Không xóa audit để dọn dữ liệu; retention audit đã được Chủ dự án (**Quân**) chốt ngày 2026-12-22: **365 ngày** cho sự kiện vận hành thường và **730 ngày** cho sự kiện xác thực/credential (`auth.*`), xem [bi-mat-va-du-lieu.md](bi-mat-va-du-lieu.md).
 
 ## 2. Danh sách audit event đang hoạt động (26)
 
@@ -116,5 +116,5 @@ Không phục hồi đè lên DB đang chạy; luôn phục hồi vào DB sao ho
 | Tách tuyệt đối owner audit khỏi role ứng dụng | **CHƯA LÀM** | Migration role/ownership + quyền DBA được duyệt |
 | Endpoint xuất audit trong ứng dụng | **CHƯA LÀM** | Có yêu cầu sản phẩm; phải ghi `admin.audit_exported` và kiểm quyền |
 | Ghi sự kiện xuất audit vào DB | **KHÔNG LÀM CÓ CHỦ Ý** | Đường xuất dùng reader read-only; nhật ký xuất nằm ở manifest do vận hành lưu |
-| Retention audit | **CHỜ CHỦ DỰ ÁN** | Chọn thời hạn và job dọn |
-| Kiểm export/restore trên CI | **CHƯA** | CI run đúng SHA và DB service |
+| Retention audit | **ĐÃ CHỐT (Quân, 2026-12-22)** | `365 ngày` thường / `730 ngày` xác thực; xem [bi-mat-va-du-lieu.md](bi-mat-va-du-lieu.md) (job dọn định kỳ triển khai theo môi trường) |
+| Kiểm export/restore trên CI | **ĐÃ KIỂM STAGING CÔ LẬP (`1a468a4`), CHƯA TRÊN CI** | Task 4 staging `sec02-t4-stg` đã đối chiếu `85/85` dòng & SHA-256 `ddb199...` khớp; kiểm tự động trong CI vẫn chưa tích hợp |

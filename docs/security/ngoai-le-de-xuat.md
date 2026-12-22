@@ -73,20 +73,20 @@ allowlist.
   - **G4 - stub T18** (`U-007`, tiền tố `stub-`): 1 phát hiện / 1 giá trị (`deploy/compose.t18-stub.yaml:22`).
   - **G5 - mật khẩu QA mặc định cũ** (`U-011`, history-only tại `8e84af19eec2`, `deploy/qa/e1-e9-api.ps1:15`): 1 phát hiện / 1 giá trị. Đã xóa khỏi HEAD ở `bce2178`/`0d344de`, nhưng **BLOCKED** cho tới khi Chủ dự án xác nhận chưa từng dùng/chia sẻ trên tài khoản thật hoặc xác nhận đã xoay/thu hồi mọi tài khoản liên quan.
 
-### Bảng trình duyệt ngoại lệ (chưa áp dụng vào `security/exceptions.json`)
+### Bảng phê duyệt ngoại lệ (đã áp dụng vào `security/exceptions.json` và `.gitleaks.toml`)
 
-| Mã đề xuất | Nhóm | Phạm vi chính xác (path / rule) | Lý do | Người phụ trách | Người duyệt cần | Hạn đề xuất | Trạng thái |
+| Mã đề xuất | Nhóm | Phạm vi chính xác (path / rule) | Lý do | Người phụ trách | Người duyệt | Hạn | Trạng thái |
 |---|---|---|---|---|---|---|---|
 | `EX-G1` | G1 | `docs/tv3/v2/nghiem-thu/qd9-chot-*.json` (`generic-api-key`) | Hash SHA-256 của tệp báo cáo, không phải credential | TV3/QA | Quân (Chủ dự án) | 2027-06-30 | **ĐÃ DUYỆT** |
 | `EX-G1B` | G1b | `docs/hop-dong/fx-map.md` (commit `485c16079609`, history-only, `generic-api-key`) | Tham chiếu commit Git 40-hex cũ | TV2/Tài liệu | Quân (Chủ dự án) | 2027-06-30 | **ĐÃ DUYỆT** |
-| `EX-G2` | G2 | `backend/tests/test_*.py`, `frontend/e2e/v3-ho-so.e2e.ts`, `docs/superpowers/plans/2026-12-20-password-reset-and-change.md` (khóa theo đúng commit lịch sử, `generic-api-key`) | Giá trị thử/fixture mật khẩu giả trong test & plan | QA + DEV | Quân (Chủ dự án) | 2027-06-30 | **ĐÃ DUYỆT** |
-| `EX-G3` | G3 | `docs/tv2/*` (khóa theo đúng commit lịch sử, `generic-api-key`) | Ví dụ tài liệu gọi API | TV1/TV2 | Quân (Chủ dự án) | 2027-06-30 | **ĐÃ DUYỆT** |
+| `EX-G2` | G2 | `backend/tests/test_*.py`, `frontend/e2e/v3-ho-so.e2e.ts`, `docs/superpowers/plans/2026-12-20-password-reset-and-change.md` (khóa riêng từng `(commit, path)` lịch sử, `generic-api-key`) | Giá trị thử/fixture mật khẩu giả trong test & plan | QA + DEV | Quân (Chủ dự án) | 2027-06-30 | **ĐÃ DUYỆT** |
+| `EX-G3` | G3 | `docs/tv2/*` (khóa riêng từng `(commit, path)` lịch sử, `generic-api-key`) | Ví dụ tài liệu gọi API | TV1/TV2 | Quân (Chủ dự án) | 2027-06-30 | **ĐÃ DUYỆT** |
 | `EX-G4` | G4 | `deploy/compose.t18-stub.yaml` (commit `05f63ee7b1de`, `generic-api-key`) | Khóa giả tiền tố `stub-` cho harness T18 | QA/T18 | Quân (Chủ dự án) | 2027-06-30 | **ĐÃ DUYỆT** |
 | `EX-G5` | G5 | `deploy/qa/e1-e9-api.ps1` (commit `8e84af19eec2`, history-only, `generic-api-key`) | Chủ dự án xác nhận mật khẩu QA cũ chỉ dùng thử cục bộ và mọi môi trường thật dùng khóa riêng từ `gen-secrets`; chỉ miễn đúng commit lịch sử | QA + Vận hành | Quân (Chủ dự án) | 2027-06-30 | **ĐÃ DUYỆT** |
 
 ## 5. Trạng thái cổng
 
-- **Quyết định ngày 2026-12-22:** Chủ dự án (**Quân**) đã phê duyệt `G5` (`U-011`) và cả 6 nhóm ngoại lệ `EX-G1..EX-G5` (hạn `2027-06-30`); đã cập nhật `security/exceptions.json` và `.gitleaks.toml` (allowlist khóa theo đúng `commit + path` với `condition = "AND"`). Các báo cáo đỏ trước đó (`50985000605`, `50991186797`) vẫn được bảo toàn.
-- Không tự đánh dấu tất cả là false positive; các nhóm trên là đề xuất kèm lý do, không phải phê duyệt.
-- Khi được duyệt: cập nhật `security/exceptions.json` (đủ trường), allowlist `.gitleaks.toml` theo nhóm,
-  chạy lại gitleaks trên đúng commit sản phẩm/hồ sơ và lưu báo cáo mới; không xóa bằng chứng FIX2.
+- **Quyết định ngày 2026-12-22 (qua hội thoại closeout):** Chủ dự án (**Quân**) đã phê duyệt `G5` (`U-011`) và cả 6 nhóm ngoại lệ `EX-G1..EX-G5` (hạn `2027-06-30`). Đã cập nhật [security/exceptions.json](../../security/exceptions.json) và khóa chặt từng `(commit, path)` bằng `condition = "AND"` trong [.gitleaks.toml](../../.gitleaks.toml) (không gộp chéo commit/path).
+- **Xác minh sau duyệt:** Quét `gitleaks v8.28.0` đạt `0` phát hiện trên local (835 commits) và CI run `51001944176` (`45` refs, SHA `6b782e57983502b783b3b644f06eba03e0cddf5a`). Các báo cáo đỏ trước đó (`50985000605`, `50991186797`) vẫn được bảo toàn.
+- Hết hạn `2027-06-30`, `security/check_exceptions.py` sẽ làm job `security` đỏ lại cho tới khi Chủ dự án rà soát/gia hạn.
+- **Lưu ý phạm vi:** Quyết định trên **chỉ** áp dụng cho 6 nhóm Gitleaks (`EX-G1..EX-G5`); phát hiện `pip-audit` trên `pillow==13.0.0` (`GHSA-rr9w-vmjp-9cg9`) phát sinh sau khi sửa phạm vi scan **chưa** có phê duyệt ngoại lệ và đang làm cổng `audit_gate.py` FAIL.
