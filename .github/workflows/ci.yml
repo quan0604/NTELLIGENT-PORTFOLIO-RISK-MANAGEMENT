@@ -9,6 +9,10 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# SEC-02: quyền tối thiểu cho mọi job. Không job nào cần ghi vào repo hay đọc secret ngoài mặc định.
+permissions:
+  contents: read
+
 jobs:
   backend:
     name: Backend, hợp đồng và FX-0 tĩnh
@@ -785,10 +789,122 @@ jobs:
           uv run --locked alembic upgrade head
           uv run --locked alembic current | grep -F '0024_twelvedata_fx_source (head)'
 
+  security:
+    name: Bảo mật chuỗi cung ứng · scan, SBOM, định danh image
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Kiểm ngoại lệ bảo mật (hết hạn = đỏ)
+        run: python security/check_exceptions.py
+      - name: Secret scan toàn bộ lịch sử (gitleaks) và phân loại đã che
+        run: |
+          set +e
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.28.0 \
+            detect --source=/repo --config=/repo/.gitleaks.toml \
+            --log-opts="--all" --redact --exit-code 1 --no-banner \
+            --report-format json --report-path /repo/gitleaks-history.json
+          code=$?
+          set -e
+          python security/gitleaks_history_triage.py \
+            --report gitleaks-history.json --git-dir . --worktree . \
+            --head-ref "$GITHUB_SHA" --out gitleaks-history-metadata.md
+          exit "$code"
+      - name: Dependency scan backend (pip-audit)
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          uv sync --locked --group dev
+          ignore="$(python ../security/check_exceptions.py --print-ignore-args)"
+          set +e
+          uvx --from pip-audit==2.9.0 pip-audit --format json --output pip-audit.json $ignore
+          set -e
+          python ../security/audit_gate.py --tool pip-audit --input pip-audit.json
+      - name: Dependency scan frontend (npm audit)
+        working-directory: frontend
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          set +e
+          npm audit --json > npm-audit.json
+          set -e
+          python ../security/audit_gate.py --tool npm-audit --input npm-audit.json
+      - name: SBOM nguồn (CycloneDX)
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: cyclonedx-json
+          artifact-name: sbom-source.cyclonedx.json
+      - name: Build image theo SHA và ghi định danh cục bộ
+        run: |
+          set -euo pipefail
+          sha="$GITHUB_SHA"
+          echo "$sha" > image-sha.txt
+          docker build --build-arg GIT_SHA="$sha" -t "iprm-sec02-backend:$sha" backend
+          docker build --build-arg GIT_SHA="$sha" -t "iprm-sec02-frontend:$sha" frontend
+          docker build --build-arg GIT_SHA="$sha" -t "iprm-sec02-edge:$sha" deploy/nginx
+          mkdir -p image-identity
+          : > image-identity.txt
+          for name in backend frontend edge; do
+            image="iprm-sec02-$name:$sha"
+            python security/sbom_provenance.py identity --image "$image" \
+              --expected-revision "$sha" --out "image-identity/$name.json" | tee -a image-identity.txt
+          done
+          cat image-identity.txt
+      - name: SBOM image, gắn provenance cục bộ và kiểm lại
+        run: |
+          set -euo pipefail
+          sha="$GITHUB_SHA"
+          : > sbom-verification.txt
+          for name in backend frontend edge; do
+            image="iprm-sec02-$name:$sha"
+            docker save "$image" -o "$RUNNER_TEMP/sbom-$name.tar"
+            docker run --rm -v "$RUNNER_TEMP:/work" anchore/syft:v1.58.0 \
+              scan "docker-archive:/work/sbom-$name.tar" \
+              -o "cyclonedx-json=/work/sbom-$name-image.cyclonedx.json"
+            cp "$RUNNER_TEMP/sbom-$name-image.cyclonedx.json" "sbom-$name-image.cyclonedx.json"
+            python security/sbom_provenance.py bind \
+              --image "$image" --sbom "sbom-$name-image.cyclonedx.json" \
+              --provenance "sbom-$name-image.provenance.json" \
+              --generator "syft 1.58.0 (docker-archive; khong dung hash tar lam dinh danh)" \
+              --expected-revision "$sha" | tee -a sbom-verification.txt
+            python security/sbom_provenance.py verify \
+              --image "$image" --sbom "sbom-$name-image.cyclonedx.json" \
+              --provenance "sbom-$name-image.provenance.json" \
+              --expected-revision "$sha" | tee -a sbom-verification.txt
+            python security/sbom_provenance.py verify-packages \
+              --image "$image" --sbom "sbom-$name-image.cyclonedx.json" | tee -a sbom-verification.txt
+            rm -f "$RUNNER_TEMP/sbom-$name.tar"
+          done
+          cat sbom-verification.txt
+      - name: Lưu bằng chứng bảo mật
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-evidence
+          path: |
+            image-sha.txt
+            image-identity.txt
+            image-identity/*.json
+            backend/pip-audit.json
+            frontend/npm-audit.json
+            sbom-*-image.cyclonedx.json
+            sbom-*-image.provenance.json
+            sbom-verification.txt
+            gitleaks-history.json
+            gitleaks-history-metadata.md
+          if-no-files-found: error
+
   goi-nop:
     name: Gói nộp · make-package.sh và SHA256SUMS
     runs-on: ubuntu-latest
-    needs: [backend, frontend, fx0-demo-flow, demo-v2, ps1-windows]
+    needs: [backend, frontend, fx0-demo-flow, demo-v2, ps1-windows, security]
     steps:
       - uses: actions/checkout@v4
       - name: Tạo gói từ commit, kiểm ZIP và SHA256SUMS

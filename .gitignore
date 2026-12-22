@@ -9,6 +9,7 @@ __pycache__/
 .pytest_cache/
 # Thư mục đệm và log tạm khi chạy pytest cục bộ (không phải mã nguồn).
 .pt-*/
+.pytest-tmp*/
 .pytest-*.log
 .vite/
 playwright-report/

@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "tool": "iprm-audit-export/1",
+  "exported_at": "2026-12-21T15:31:34.549026+00:00",
+  "actor": "ops.sec02",
+  "source": "postgresql://postgres:5432/iprm",
+  "filters": {
+    "since": null,
+    "until": null
+  },
+  "rows": 12,
+  "first_occurred_at": "2026-12-21T15:07:12.613711+00:00",
+  "last_occurred_at": "2026-12-21T15:30:59.829272+00:00",
+  "sha256": "0588852dd9726f9f94f5e4373e1a004027c53dbc5e006f1556d37e9e7e512e47",
+  "file": "audit-final.jsonl"
+}

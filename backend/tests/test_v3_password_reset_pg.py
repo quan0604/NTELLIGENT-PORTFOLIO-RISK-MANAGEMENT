@@ -11,7 +11,7 @@ import pytest
 from sqlalchemy import select, text
 
 from app.core.security import hash_password
-from app.db.models import PasswordResetToken, User, UserSession
+from app.db.models import AuditLog, PasswordResetToken, User, UserSession
 from app.services import auth as auth_service
 from tests.conftest import PASSWORD_A, PASSWORD_B, START, TEST_ORIGIN
 
@@ -121,6 +121,17 @@ def test_confirm_updates_password_revokes_all_sessions_and_allows_new_login(new_
         headers={"Origin": TEST_ORIGIN},
     )
     assert confirm_resp.status_code == 200
+
+    # SEC-02: đổi mật khẩu ghi sự kiện thu hồi phiên hàng loạt và xoay credential, có kết quả rõ ràng.
+    events = db_session.execute(
+        select(AuditLog.action, AuditLog.details)
+        .where(AuditLog.action.in_(["auth.sessions_revoked", "auth.password_reset_completed"]))
+    ).all()
+    by_action = {action: details for action, details in events}
+    assert by_action["auth.sessions_revoked"]["result"] == "revoked"
+    assert by_action["auth.sessions_revoked"]["count"] >= 1
+    assert by_action["auth.sessions_revoked"]["reason"] == "password_reset"
+    assert by_action["auth.password_reset_completed"] == {"credential": "password", "result": "rotated"}
 
     # Phiên cũ bị thu hồi ngay
     me_after = client.get("/api/v1/auth/me")

@@ -14,6 +14,11 @@ RUN if [ "$VITE_UI_V2" = "true" ]; then VITE_UI=v2 npm run build; \
     else VITE_UI="$VITE_UI" npm run build; fi
 
 FROM nginxinc/nginx-unprivileged:1.27-alpine
+# SEC-02: định danh image theo revision.
+ARG GIT_SHA=unknown
+LABEL org.opencontainers.image.revision=$GIT_SHA \
+      org.opencontainers.image.source="https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT" \
+      org.opencontainers.image.title="iprm-frontend"
 COPY nginx-static.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /src/dist /usr/share/nginx/html
 EXPOSE 8080

@@ -1,0 +1,17 @@
+# SEC-02: cấu hình gitleaks cho IPRM.
+# Chỉ loại trừ thư mục phụ thuộc/build không phải mã nguồn (đã được phủ bởi dependency scan và SBOM).
+# KHÔNG allowlist mã nguồn/tài liệu ở đây: các phát hiện còn lại phải được chủ dự án duyệt từng ngoại lệ
+# (người duyệt, lý do, người phụ trách, ngày hết hạn) trong security/exceptions.json.
+title = "IPRM"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Thư mục phụ thuộc/build, không phải mã nguồn"
+paths = [
+  '''backend/\.venv/''',
+  '''frontend/node_modules/''',
+  '''frontend/dist/''',
+  '''\.pytest-tmp[^/]*/''',
+]

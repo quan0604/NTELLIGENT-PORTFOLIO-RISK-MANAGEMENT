@@ -3,6 +3,12 @@
 
 FROM python:3.12-slim-bookworm
 
+# SEC-02: định danh image theo revision để đối chiếu digest/tag với SHA đã đóng băng.
+ARG GIT_SHA=unknown
+LABEL org.opencontainers.image.revision=$GIT_SHA \
+      org.opencontainers.image.source="https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT" \
+      org.opencontainers.image.title="iprm-backend"
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONUTF8=1 \

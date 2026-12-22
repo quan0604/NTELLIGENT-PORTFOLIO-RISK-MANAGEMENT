@@ -1,0 +1,15 @@
+Dau thu: SEC02MARKER123 (query GET /api/v1/health?probe=... va mat khau sai POST /api/v1/auth/login)
+
+A. Edge thu thu cong (access log allowlist bat):
+- edge log: 0 lan marker; dong log chi con "GET /api/v1/health 200 ..." va "POST /api/v1/auth/login 401 ..." (khong query).
+- backend log: 0 lan marker; uvicorn access chi con duong dan khong query.
+- frontend log: 0 lan (access_log off).
+- audit export JSONL: 0 lan.
+
+B. Stack staging theo image digest (compose.v3.staging.yaml, access log tat):
+- edge marker hits=0
+- backend marker hits=0 (UVICORN_ACCESS_LOG=false)
+- frontend marker hits=0
+- audit export marker hits=0
+
+CI artifact: CHUA KIEM (chua co CI run cho SHA nay).

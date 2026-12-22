@@ -28,6 +28,8 @@ services:
     build:
       context: ../backend
       dockerfile: Dockerfile
+      args:
+        GIT_SHA: ${GIT_SHA:-unknown}
     image: iprm-v3-backend:local
     # Build từ nguồn thay vì kéo ảnh: `up --build` không gọi pull cho image chỉ có ở máy này.
     pull_policy: build
@@ -100,9 +102,13 @@ services:
       args:
         VITE_UI: v3
         VITE_UI_V2: ""
+        GIT_SHA: ${GIT_SHA:-unknown}
     image: iprm-v3-frontend:local
   edge:
     image: iprm-v3-edge:local
+    build:
+      args:
+        GIT_SHA: ${GIT_SHA:-unknown}
 
 networks:
   iprm_data:

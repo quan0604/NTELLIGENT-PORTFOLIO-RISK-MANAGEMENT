@@ -111,10 +111,10 @@ def test_exchange_timeout_is_generic():
     assert 'private-value' not in str(error.value)
 
 
-def test_access_log_filter_strips_only_callback_query():
+def test_access_log_filter_strips_query_from_every_path():
     import logging
-    from app.main import GoogleCallbackAccessFilter
-    filt = GoogleCallbackAccessFilter()
+    from app.main import AccessLogQueryFilter
+    filt = AccessLogQueryFilter()
     def record(path):
         return logging.LogRecord('uvicorn.access', logging.INFO, '', 0, '%s - "%s %s HTTP/%s" %d', ('127.0.0.1', 'GET', path, '1.1', 200), None)
     callback = record('/api/v1/auth/google/callback?code=fake-code&state=fake-state')
@@ -123,9 +123,9 @@ def test_access_log_filter_strips_only_callback_query():
     trailing = record('/api/v1/auth/google/callback/?code=slash-code&state=slash-state')
     assert filt.filter(trailing)
     assert trailing.args[2] == '/api/v1/auth/google/callback/'
-    other = record('/api/v1/health?probe=ok')
+    other = record('/api/v1/health?probe=SEC02MARKER123')
     assert filt.filter(other)
-    assert other.args[2] == '/api/v1/health?probe=ok'
+    assert other.args[2] == '/api/v1/health'
 
 
 @pytest.mark.parametrize(('field', 'value'), [('exp', float('inf')), ('email', 'not-an-email')])

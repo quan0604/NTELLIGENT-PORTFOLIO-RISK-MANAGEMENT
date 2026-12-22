@@ -24,6 +24,7 @@ from app.core.clock import get_now
 from app.core.config import ConfigurationError, Settings, get_settings
 from app.db.models import LoginAttempt, UserSession
 from app.db.session import session_factory_for
+from app.services import audit
 
 EXIT_OK = 0
 EXIT_CONFIG = 2
@@ -43,8 +44,19 @@ def expired_session_filter(*, settings: Settings, now: datetime):  # type: ignor
 def purge_expired_sessions(db: Session, *, settings: Settings, now: datetime) -> int:
     """Xóa phiên không còn dùng được và trả về số dòng đã xóa."""
     result = db.execute(delete(UserSession).where(expired_session_filter(settings=settings, now=now)))
+    deleted = int(result.rowcount or 0)
+    # SEC-02: thao tác vận hành có ghi audit (actor hệ thống, không phải người dùng).
+    if deleted:
+        audit.record(
+            db,
+            action="ops.sessions_purged",
+            now=now,
+            entity_type="maintenance",
+            entity_id="purge-sessions",
+            details={"count": deleted, "result": "success"},
+        )
     db.commit()
-    return int(result.rowcount or 0)
+    return deleted
 
 
 def expired_login_attempt_filter(*, settings: Settings, now: datetime):  # type: ignore[no-untyped-def]
@@ -63,8 +75,18 @@ def expired_login_attempt_filter(*, settings: Settings, now: datetime):  # type:
 def purge_login_attempts(db: Session, *, settings: Settings, now: datetime) -> int:
     """Xóa bộ đếm đăng nhập sai không còn cần và trả về số dòng đã xóa."""
     result = db.execute(delete(LoginAttempt).where(expired_login_attempt_filter(settings=settings, now=now)))
+    deleted = int(result.rowcount or 0)
+    if deleted:
+        audit.record(
+            db,
+            action="ops.login_attempts_purged",
+            now=now,
+            entity_type="maintenance",
+            entity_id="purge-login-attempts",
+            details={"count": deleted, "result": "success"},
+        )
     db.commit()
-    return int(result.rowcount or 0)
+    return deleted
 
 
 def _database_url(settings: Settings) -> str | None:

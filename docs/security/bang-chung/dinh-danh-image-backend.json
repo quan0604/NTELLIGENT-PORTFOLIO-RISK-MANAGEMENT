@@ -1,0 +1,33 @@
+{
+  "reference": "iprm-sec02-backend:0d344de14c02a41560ac5fb65bcca7736a7d87fa",
+  "repository": "iprm-sec02-backend",
+  "tag": "0d344de14c02a41560ac5fb65bcca7736a7d87fa",
+  "image_id": "sha256:e7155756d64b091e0bedf681ded318061730e0de5a3f6fb6a55e950269d86050",
+  "image_id_kind": "local-docker-image-inspect-id",
+  "image_id_note": "Docker local image ID from image inspect .Id (local OCI index digest in this buildx/containerd store); NOT a registry manifest digest obtained from a remote registry",
+  "revision": "0d344de14c02a41560ac5fb65bcca7736a7d87fa",
+  "source": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT",
+  "title": "iprm-backend",
+  "architecture": "amd64",
+  "os": "linux",
+  "created": "2026-12-22T01:48:50.216815167Z",
+  "rootfs_layers": [
+    "sha256:606229031e76a82c486df00d2565c45a89bb848a4df0fb315d9c4c47b3682530",
+    "sha256:72848163ac6321aa287995de02fb1e92c4e0ebe0e614914a12032aee5cd7788c",
+    "sha256:1883e6af60b2a609c53a242bb4a3f8e9ebe1712093e5f204824b6b7b2c506fba",
+    "sha256:084d83421e337facb6bb8c3089fbf43b92b89646a7ce31a2ee98f3193c89b739",
+    "sha256:bf75592a97b2f61954ee29880d1cd9760bc6e709f01623ffc8b5e3d8a042c529",
+    "sha256:4c0e2e06fe950700839004d864be7710a8f029cb35683e6dca42da4395265003",
+    "sha256:86d127fd2b7d6f0bd2bb9be6b80e70c410400448cf47722c29d2ebf3073d0d15",
+    "sha256:8ca598145de87898a547abe428737dcca4d1eaceaa95270c22bbea3bfecb0793",
+    "sha256:56e0941e1e07050d676ade181431242262597798461e75d02d6ba32312ef01e9",
+    "sha256:628d3f7fc76738fe7297875a9ff4ed677b3bfc1f809ec11d2f53e9d54cad4827",
+    "sha256:762e3c1cfab448c2aec0d8894079ec43208a9ef512d5ff9b4087d4464ecbdddc",
+    "sha256:6cd6231072414e25ad47b1c31bab64bace628bac3a7b8268d086d460c8db5069",
+    "sha256:d03a3ed6200e99cd8bc58fdc5d1f04d93884e3e286eb98c90de3b0b314202693",
+    "sha256:39451e0a1f64f7f21c7126145efa5218959ed578b07ccca9f34b55f762324f91",
+    "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef",
+    "sha256:af583a8ca549f76d4d97b8b75d2e62df621dfd582a77058b2b23a05ecf2cfba8"
+  ],
+  "rootfs_layer_count": 16
+}

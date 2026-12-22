@@ -1,0 +1,100 @@
+{
+  "base": "https://localhost:19632",
+  "pages": [
+    {
+      "path": "#/dang-nhap",
+      "status": 200,
+      "title": "Intelligent Portfolio & Risk Management",
+      "rootChildren": 1,
+      "violations": []
+    },
+    {
+      "path": "#/tong-quan",
+      "status": 0,
+      "title": "Intelligent Portfolio & Risk Management",
+      "rootChildren": 1,
+      "violations": []
+    },
+    {
+      "path": "#/bieu-do",
+      "status": 0,
+      "title": "Intelligent Portfolio & Risk Management",
+      "rootChildren": 1,
+      "violations": []
+    },
+    {
+      "path": "#/phan-tich",
+      "status": 0,
+      "title": "Intelligent Portfolio & Risk Management",
+      "rootChildren": 1,
+      "violations": []
+    },
+    {
+      "path": "#/danh-muc",
+      "status": 0,
+      "title": "Intelligent Portfolio & Risk Management",
+      "rootChildren": 1,
+      "violations": []
+    },
+    {
+      "path": "#/giao-dich",
+      "status": 0,
+      "title": "Intelligent Portfolio & Risk Management",
+      "rootChildren": 1,
+      "violations": []
+    },
+    {
+      "path": "#/rui-ro",
+      "status": 0,
+      "title": "Intelligent Portfolio & Risk Management",
+      "rootChildren": 1,
+      "violations": []
+    },
+    {
+      "path": "#/canh-bao",
+      "status": 0,
+      "title": "Intelligent Portfolio & Risk Management",
+      "rootChildren": 1,
+      "violations": []
+    },
+    {
+      "path": "#/bao-cao",
+      "status": 0,
+      "title": "Intelligent Portfolio & Risk Management",
+      "rootChildren": 1,
+      "violations": []
+    },
+    {
+      "path": "#/ho-so",
+      "status": 0,
+      "title": "Intelligent Portfolio & Risk Management",
+      "rootChildren": 1,
+      "violations": []
+    },
+    {
+      "path": "#/nhom-giay",
+      "status": 0,
+      "title": "Intelligent Portfolio & Risk Management",
+      "rootChildren": 1,
+      "violations": []
+    },
+    {
+      "path": "#/lenh-giay",
+      "status": 0,
+      "title": "Intelligent Portfolio & Risk Management",
+      "rootChildren": 1,
+      "violations": []
+    },
+    {
+      "path": "#/quan-tri",
+      "status": 0,
+      "title": "Intelligent Portfolio & Risk Management",
+      "rootChildren": 1,
+      "violations": []
+    }
+  ],
+  "violations": [],
+  "consoleErrors": [],
+  "ok": true,
+  "loginStatus": 200
+}

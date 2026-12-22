@@ -22,6 +22,7 @@ AUDIT_ACTIONS = frozenset(
         "auth.login_locked",
         "auth.logout",
         "auth.session_revoked",
+        "auth.sessions_revoked",
         "auth.password_reset_requested",
         "auth.password_reset_completed",
         "risk_profile.saved",
@@ -39,6 +40,9 @@ AUDIT_ACTIONS = frozenset(
         "paper_group.created",
         "paper_group.joined",
         "paper_order.created",
+        # Thao tác vận hành (SEC-02): dọn dữ liệu hết hạn do tiến trình maintenance chạy.
+        "ops.sessions_purged",
+        "ops.login_attempts_purged",
     }
 )
 

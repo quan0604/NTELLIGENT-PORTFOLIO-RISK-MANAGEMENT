@@ -222,8 +222,15 @@ def test_nginx_rate_limits_login_path_by_ip_with_nginx_429() -> None:
     block = _location_block(conf, "location = /api/v1/auth/login")
     assert "limit_req zone=login_by_ip" in block
     assert "limit_req_status 429" in block
-    # Giới hạn chỉ áp cho đường đăng nhập, không áp cho các đường khác.
-    assert conf.count("limit_req zone=") == 1
+    # SEC-02: mỗi nhóm endpoint có zone riêng; không dồn chung vào giới hạn đăng nhập.
+    assert conf.count("limit_req zone=") == 4
+    groups = {
+        "auth_write_by_ip": "location ~ ^/api/v1/auth/(register|password-reset/request|password-reset/confirm)$ {",
+        "imports_by_ip": "location ~ ^/api/v1/portfolios/[^/]+/imports$ {",
+        "api_by_ip": "location /api/ {",
+    }
+    for zone, marker in groups.items():
+        assert f"limit_req zone={zone}" in _location_block(conf, marker)
 
 
 def test_nginx_429_uses_application_error_shape_and_retry_after() -> None:
@@ -297,14 +304,25 @@ def test_nginx_sends_no_hsts_by_default_and_has_a_switch() -> None:
 
 @pytest.mark.skipif(shutil.which("sh") is None, reason="Bị chặn: không có sh để chạy script")
 def test_hsts_switch_writes_header_only_when_positive(tmp_path: Path) -> None:
+    """Hợp đồng HSTS: add_header luôn dùng $hsts_value; header chỉ có giá trị khi max-age > 0 VÀ host đã duyệt.
+
+    Nginx không gửi header có giá trị rỗng. Vì vậy tệp hsts.inc luôn chứa directive, còn việc bật/tắt nằm ở
+    map $host trong hsts-map.inc. Test cũ kiểm literal trong hsts.inc nên mâu thuẫn với SEC-02 (HSTS theo
+    hostname); test này kiểm đúng hợp đồng và cả trường hợp max-age dương nhưng chưa có host duyệt.
+    """
     script = DEPLOY / "nginx" / "45-hsts.sh"
     include_dir = tmp_path / "conf.d"
     include_dir.mkdir()
 
-    def run(value: str) -> str:
+    def run(value: str, *, hosts: str | None = None, include_subdomains: str | None = None) -> tuple[str, str]:
+        env = {"PATH": "/usr/bin:/bin", "HSTS_INCLUDE_DIR": str(include_dir), "EDGE_HSTS_MAX_AGE": value}
+        if hosts is not None:
+            env["EDGE_HSTS_HOSTS"] = hosts
+        if include_subdomains is not None:
+            env["EDGE_HSTS_INCLUDE_SUBDOMAINS"] = include_subdomains
         result = subprocess.run(
             ["sh", str(script)],
-            env={"PATH": "/usr/bin:/bin", "HSTS_INCLUDE_DIR": str(include_dir), "EDGE_HSTS_MAX_AGE": value},
+            env=env,
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -313,12 +331,37 @@ def test_hsts_switch_writes_header_only_when_positive(tmp_path: Path) -> None:
             check=False,
         )
         assert result.returncode == 0, result.stderr
-        return (include_dir / "hsts.inc").read_text(encoding="utf-8")
+        return (
+            (include_dir / "hsts.inc").read_text(encoding="utf-8"),
+            (include_dir / "hsts-map.inc").read_text(encoding="utf-8"),
+        )
 
-    off = run("0")
-    assert not re.search(r"add_header\s+Strict-Transport-Security", off)
-    on = run("31536000")
-    assert 'add_header Strict-Transport-Security "max-age=31536000" always;' in on
+    header = "add_header Strict-Transport-Security $hsts_value always;"
+
+    # Tắt: không host nào có giá trị, dù có hostname được khai.
+    off_inc, off_map = run("0", hosts="localhost")
+    assert header in off_inc
+    assert 'default "";' in off_map
+    assert not re.search(r'^\s+\S+\s+"max-age', off_map, re.MULTILINE)
+
+    # Bật cho hostname đã duyệt: default rỗng, riêng localhost có max-age.
+    on_inc, on_map = run("31536000", hosts="localhost")
+    assert header in on_inc
+    assert 'default "";' in on_map
+    assert 'localhost "max-age=31536000";' in on_map
+
+    # Max-age dương nhưng chưa duyệt hostname: vẫn không gửi HSTS.
+    _, no_host_map = run("31536000", hosts="")
+    assert 'default "";' in no_host_map
+    assert not re.search(r'^\s+\S+\s+"max-age', no_host_map, re.MULTILINE)
+
+    # Chỉ thị phụ chỉ thêm khi được yêu cầu rõ ràng.
+    _, sub_map = run("31536000", hosts="localhost", include_subdomains="true")
+    assert 'localhost "max-age=31536000; includeSubDomains";' in sub_map
+
+    # Hostname không hợp lệ bị bỏ, không chèn được cấu hình.
+    _, bad_map = run("31536000", hosts="localhost,evil;host")
+    assert "evil" not in bad_map
 
 
 def test_edge_certificate_generated_at_runtime_into_volume() -> None:

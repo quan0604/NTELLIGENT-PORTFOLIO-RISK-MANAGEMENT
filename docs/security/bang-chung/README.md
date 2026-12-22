@@ -1,0 +1,43 @@
+# Bằng chứng cục bộ SEC-02
+
+Các tệp ở đây là bằng chứng máy sinh từ lượt triển khai cục bộ xuất phát từ
+`793c3c7f09f16ce1a1f24b3a577536cf38cfeab9`. **Không phải nghiệm thu của QA độc lập.**
+
+Lượt **SEC-02-FIX2** (sản phẩm `0d344de14c02a41560ac5fb65bcca7736a7d87fa`) cập nhật các bằng chứng
+gitleaks toàn lịch sử, định danh image, SBOM image/provenance và kiểm gói. Các bằng chứng runtime
+ingress/CSP/HSTS/audit bên dưới vẫn thu trên `bce2178` (FIX1) và được ghi nhãn SHA; FIX2 không chạy lại
+các stack đó và không có thay đổi `backend/app`, `deploy/nginx`, `frontend/src` so với `bce2178`.
+
+| Tệp | Nguồn | Ghi chú |
+|---|---|---|
+| `gitleaks-history-ci.json` | gitleaks v8.28.0, `.gitleaks.toml`, `--log-opts="--all"`, `--redact`, `--exit-code 1`, clone sạch 167 refs (origin 164 + tag 2 + nhánh ứng viên 1) | **FIX2:** 39 phát hiện / 22 giá trị duy nhất, đã che; chưa allowlist, cổng đỏ chờ chủ dự án duyệt |
+| `gitleaks-history-metadata.md` | `security/gitleaks_history_triage.py` trên báo cáo FIX2 | **FIX2:** phân loại che, refs/scope, đối chiếu env (chỉ tên biến/container), ghi rõ không trùng env không chứng minh an toàn |
+| `gitleaks-metadata.md`, `gitleaks-exposure-triage.txt` | Phân loại FIX1 (37 mục theo cây nguồn) | Lịch sử FIX1; đã được `gitleaks-history-*` FIX2 thay thế cho phạm vi chốt |
+| `gitleaks-findings.json` | gitleaks v8.28.0, toàn thư mục gồm dependency (FIX1) | 60 mục, đã redacted; lịch sử |
+| `gitleaks-findings-scoped.json` | gitleaks với `.gitleaks.toml` (loại thư mục phụ thuộc, FIX1) | 37 mục, lịch sử; FIX2 dùng phạm vi toàn lịch sử 39 mục |
+| `sbom-backend-source.cyclonedx.json` | `cyclonedx-py requirements` từ `uv export` | SBOM nguồn, không phải SBOM image |
+| `sbom-frontend-source.cyclonedx.json` | `@cyclonedx/cyclonedx-npm` | SBOM nguồn, không phải SBOM image |
+| `sbom-backend-image.cyclonedx.json`, `sbom-frontend-image.cyclonedx.json`, `sbom-edge-image.cyclonedx.json` | syft v1.58.0 quét `docker-archive` từ image FIX2 `0d344de`, rồi `sbom_provenance.py bind` | **FIX2:** SBOM gắn định danh image cục bộ + SHA-256 SBOM; không dùng hash tar `docker save` làm định danh |
+| `sbom-{backend,frontend,edge}-image.provenance.json` | `security/sbom_provenance.py bind` | **FIX2:** SHA-256 SBOM, image local ID/revision/layers, `registry_digest: null` / BLOCKED |
+| `dinh-danh-image-{backend,frontend,edge}.json` | `security/sbom_provenance.py identity` (`docker image inspect`) | **FIX2:** định danh cục bộ `image_id_kind=local-docker-image-inspect-id`, revision đầy đủ, layers; **không phải registry digest** |
+| `dinh-danh-image.txt` | Tổng hợp định danh cục bộ FIX2 | **FIX2:** 3 image tag full SHA `0d344de...`, local image ID, revision; registry digest **BLOCKED** |
+| `sbom-verification.txt` | Kết quả `bind`/`verify`/`verify-packages` + 3 kiểm âm | **FIX2:** 3/3 image PASS; backend pypi 61/61, deb 105/105; frontend apk 68/68; edge apk 69/69; kiểm âm (local ID làm registry digest, backend gắn frontend, SBOM sửa) đều exit 1 |
+| `sec02-ingress-enforce.txt` | `deploy/qa/sec02_ingress_check.py` trên edge thủ công `https://localhost:19622`, CA thử | 37/37 PASS; HSTS mức thử 300; CSP enforce (FIX1) |
+| `sec02-ingress-compose-digest.txt` | cùng script trên stack staging dựng từ image digest | 37/37 PASS (FIX1) |
+| `sec02-ingress-bce2178.txt` | cùng script trên `bce2178` (cổng 19632) | 37/37 PASS; tệp cuối của FIX1 |
+| `sec02-hsts-runtime.txt` | `deploy/qa/sec02_hsts_check.py` với image edge `bce2178` | 3/3 ca: max-age 0; max-age 300 + host duyệt; max-age 300 + chưa duyệt host (FIX1) |
+| `sec02-csp-report-only.json` | `frontend/e2e/sec02-csp-probe.mjs`, `EDGE_CSP_MODE=report` (edge thủ công) | 13 route V3, 0 vi phạm (FIX1) |
+| `sec02-csp-enforce.json` | cùng script, `EDGE_CSP_MODE=enforce`, cùng SHA | 13 route V3, 0 vi phạm (FIX1) |
+| `sec02-csp-compose-report-only.json` | Report-Only trên stack digest | 13 route, 0 vi phạm (FIX1) |
+| `sec02-csp-compose-enforce.json`, `...-final.json` | Enforce trên stack digest (trước và sau lượt Report-Only) | 13 route, 0 vi phạm (FIX1) |
+| `sec02-csp-bce2178-report-only.json`, `...-enforce.json` | Report-Only rồi enforce trên `bce2178` | 13 route, 0 vi phạm mỗi chế độ (FIX1) |
+| `pip-audit.json` | pip-audit 2.9.0 trên `backend/uv.lock` | 0 phát hiện |
+| `npm-audit.json` | npm audit trên `frontend/package-lock.json` | 0 phát hiện (tệp UTF-8 có BOM do PowerShell; công cụ đọc BOM) |
+| `db-revision.txt` | `alembic_version` trên staging | `0024_twelvedata_fx_source` |
+| `audit-export-manifest.json` | manifest của bản xuất audit thử (12 dòng) | Không có nội dung audit thô (FIX1) |
+| `audit-export-restore.txt` | So sánh DB gốc và DB phục hồi | 12/12 dòng, cùng SHA-256 bản xuất (FIX1) |
+| `audit-permissions.txt` | psql reader trên staging | SELECT audit OK; users và INSERT bị từ chối (FIX1) |
+| `log-marker-check.txt` | Dấu thử `SEC02MARKER123` | 0 lần trong log/audit export (FIX1) |
+
+Bản xuất audit thô (JSONL) **không** được commit; chỉ manifest và kết quả đối chiếu. Không có giá trị bí
+mật thô nào trong các tệp bằng chứng.

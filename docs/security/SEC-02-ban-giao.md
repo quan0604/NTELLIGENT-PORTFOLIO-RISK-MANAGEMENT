@@ -1,0 +1,452 @@
+# SEC-02 - Bàn giao triển khai bảo mật
+
+Trạng thái: **TRIỂN KHAI XONG MỘT PHẦN, CHƯA NGHIỆM THU.** Không mục nào dưới đây được tự ký.
+QA độc lập phải kiểm lại trên đúng SHA và đích staging được duyệt.
+
+> **SEC-02-FIX2 (mục 14, sản phẩm `0d344de14c02a41560ac5fb65bcca7736a7d87fa`) đã sửa các phát hiện còn
+> lại của FIX1** (chặn mật khẩu QA rỗng trước HTTP, secret scan toàn lịch sử CI-tương đương, gắn/kiểm SBOM
+> theo định danh image cục bộ thay cho hash tar `docker save`). SEC-02 vẫn **BLOCKED**, không tự nghiệm thu:
+> CI run/registry digest/secret scan allowlist/QA FIX2 độc lập đều chưa có. Các số liệu FIX1 (37 phát hiện,
+> SBOM theo tar) dưới đây là lịch sử.
+
+## 1. Checkpoint, nhánh và SHA
+
+| Mục | Giá trị |
+|---|---|
+| Nhánh nguồn | `v3/thi-truong` |
+| Full SHA nguồn (local, `origin`, worktree đều khớp) | `793c3c7f09f16ce1a1f24b3a577536cf38cfeab9` |
+| Nhánh triển khai | `sec/sec-02` (worktree riêng `brave-tiger`) |
+| SHA sản phẩm ứng viên | `bce2178fe35c34094e05db4e85697c1460f751c6` (commit mã nguồn cuối sau QA C8; đóng băng) |
+| SHA hồ sơ | Commit tài liệu/bằng chứng sau SHA sản phẩm; khác SHA sản phẩm |
+| DB revision | `0024_tweledata_fx_source` (head hiện tại; **không cần migration** cho SEC-02) |
+| CI đúng SHA | **CHƯA CÓ / BLOCKED** - chưa push, `gh auth status` báo token keyring không hợp lệ và GitHub API không phân giải được lúc kiểm; cần chủ dự án duyệt push |
+
+Lệnh kiểm checkpoint đã chạy:
+
+```powershell
+git fetch origin v3/thi-truong
+git rev-parse refs/remotes/origin/v3/thi-truong   # 793c3c7f09f16ce1a1f24b3a577536cf38cfeab9
+git worktree list                                 # worktree brave-tiger đứng đúng 793c3c7
+```
+
+## 2. Tóm tắt kết quả
+
+| Yêu cầu | Trạng thái | Bằng chứng | Ghi chú |
+|---|---|---|---|
+| Rà Nginx/Compose hợp nhất | **PASS (cục bộ)** | `deploy/nginx/default.conf.template`, `docker compose ... config` exit 0 | Không sửa các stack 8443/9443/19472/19543 |
+| TLS bằng hostname + chuỗi tin cậy | **PASS trên staging cô lập** | `bang-chung/sec02-ingress-enforce.txt`, `sec02-ingress-compose-digest.txt`, `sec02-ingress-bce2178.txt` | CA thử cục bộ, hostname `localhost`; **chưa kiểm CA công khai** |
+| CSP từ tài nguyên V3 thực tế | **PASS** | `bang-chung/sec02-csp-report-only.json`, `sec02-csp-enforce.json`, `sec02-csp-bce2178-*.json` | 13 route V3, 0 vi phạm ở cả Report-Only và enforce; Report-Only + enforce trên `e3c718d`, lặp lại trên `bce2178` |
+| Header trang/API/lỗi | **PASS** | `sec02-ingress-bce2178.txt` (37/37) | Gồm lỗi ingress 404, lỗi backend 422, 413, 429 |
+| HSTS theo hostname/mức | **PASS (mức thử)** | `sec02-ingress-bce2178.txt`, `sec02-hsts-runtime.txt` | `max-age=300` chỉ cho `localhost`; hostname khác không nhận. Đã kiểm runtime: max-age 0, dương + host duyệt, dương + chưa duyệt host. **Chưa duyệt HSTS tên miền thật** |
+| CORS allowlist | **PASS** | `sec02-ingress-bce2178.txt` | Origin lạ 403; Origin allowlist không bị 403 |
+| Giới hạn request theo nhóm endpoint | **PASS** | `sec02-ingress-bce2178.txt` | Login 429 JSON, 413 JSON; nhóm auth/imports/API/SSE khai trong template |
+| Danh mục bí mật + runbook | **XONG HỒ SƠ** | [bi-mat-va-du-lieu.md](bi-mat-va-du-lieu.md) | Diễn tập xoay/thu hồi bằng credential thử: xem mục 4 |
+| Allowlist trường log + correlation ID | **PASS** | mục 4.3 | Dấu thử không có trong log edge/backend/frontend/audit export |
+| Danh mục dữ liệu, retention, truy cập/xóa | **XONG HỒ SƠ, RETENTION CHỜ DUYỆT** | [bi-mat-va-du-lieu.md](bi-mat-va-du-lieu.md) | Quyết định retention do chủ dự án chọn |
+| Audit event + tách quyền | **PASS (staging sao lưu/phục hồi, trên `e3c718d`)** | [audit-va-phan-quyen.md](audit-va-phan-quyen.md) | Reader chỉ SELECT; export 12 dòng; phục hồi khớp SHA-256. Không chạy lại trên `bce2178` vì `backend/app` không đổi giữa hai SHA |
+| Dependency scan | **PASS** | `bang-chung/pip-audit.json`, `npm-audit.json` | 0 phát hiện cả hai |
+| Secret scan | **FAIL MỞ / CHỜ DUYỆT** | `bang-chung/gitleaks-history-ci.json`, `gitleaks-history-metadata.md` | **FIX2** toàn lịch sử CI-tương đương: 39 phát hiện / 22 giá trị (có 2 mục history-only), đã che; đề xuất ngoại lệ ở [ngoai-le-de-xuat.md](ngoai-le-de-xuat.md), chưa duyệt. FIX1 cũ 37 mục theo cây nguồn là lịch sử |
+| SBOM | **PASS cục bộ (nguồn + image, FIX2)** | `sbom-*-source.cyclonedx.json`, `sbom-{backend,frontend,edge}-image.cyclonedx.json`, `.provenance.json`, `sbom-verification.txt` | **FIX2:** syft v1.58.0 + bind/verify/verify-packages theo định danh image cục bộ, không dùng hash tar; artifact CI vẫn **BLOCKED** |
+| Định danh image theo SHA | **PASS (cục bộ, FIX2)** | mục 8 (FIX1 lịch sử), mục 14 (FIX2); `dinh-danh-image-*.json` | 3 image FIX2 build từ `0d344de`, revision label đúng, local image ID rõ ràng; **registry digest BLOCKED** |
+| Hồi quy V1/V2/V3 | **MỘT PHẦN, không gộp lượt** | mục 9 | Frontend 679/679; full backend suite chỉ chạy trên `e3c718d`; trên `bce2178` đã chạy bộ liên quan |
+| SEC-03 backlog | **XONG HỒ SƠ** | [backlog-sec-03.md](backlog-sec-03.md) | Passkey/recovery/xác nhận thao tác nhạy cảm không triển khai |
+
+## 3. Ingress, TLS, CSP, HSTS
+
+### 3.1 Thay đổi cấu hình
+
+- `deploy/nginx/default.conf.template`:
+  - `log_format sec02_allow` chỉ ghi IP, phương thức, `$uri` (không query), mã trạng thái, `request_id`,
+    thời gian; `access_log` đặt ở cấp server để thay hẳn mặc định combined của image nginx.
+  - HSTS đọc từ map `$host` (`hsts-map.inc`), chỉ hostname đã duyệt trong `EDGE_HSTS_HOSTS` mới nhận header.
+  - CSP do `46-csp.sh` sinh (`EDGE_CSP_MODE=off|report|enforce`).
+  - Giới hạn: login 5r/m (giữ cũ), nhóm ghi xác thực 10r/m, imports 6r/m, API chung 120r/m burst 60,
+    SSE tối đa 10 kết nối/IP. 429 nhóm chung trả JSON `rate_limited`; login giữ `too_many_attempts`.
+  - Lặp lại header bảo mật ở mọi khối lỗi/SSE có `add_header` riêng (413, 429, 413 import).
+  - `proxy_hide_header X-Powered-By/Server`; X-Forwarded-* và X-Request-Id luôn do biên ghi.
+- `deploy/nginx/45-hsts.sh`: sinh `hsts-map.inc` + `hsts.inc`; từ chối hostname lạ, chỉ bật khi
+  `EDGE_HSTS_MAX_AGE>0` **và** `EDGE_HSTS_HOSTS` có hostname.
+- `deploy/nginx/46-csp.sh`: chính sách mặc định từ tài nguyên V3 thực tế:
+  `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; worker-src 'none'; manifest-src 'self'`.
+  Lý do: bundle V3 chỉ nạp JS/CSS/font/WOFF2 tự phục vụ, favicon `data:`, không có script inline,
+  không có font/ảnh ngoài, API và SSE cùng origin; React dùng style prop nên cần `'unsafe-inline'` cho style.
+  Đã kiểm bundle build từ SHA này: 0 lần `eval(`, 0 lần `new Function(`.
+- `deploy/compose.v3.staging.yaml`: thêm `EDGE_HSTS_HOSTS`, `EDGE_HSTS_INCLUDE_SUBDOMAINS`,
+  `EDGE_CSP_MODE` (mặc định `enforce`), `EDGE_CSP_POLICY`; chạy thêm `46-csp.sh`.
+
+### 3.2 Bằng chứng TLS và header
+
+Lệnh (staging cô lập cổng 19622, CA thử cục bộ):
+
+```powershell
+backend\.venv\Scripts\python.exe deploy\qa\sec02_ingress_check.py `
+  --base-url https://localhost:19622 --ca-file <thư-mục-tls>\ca.pem
+```
+
+Kết quả: **37/37 PASS**, gồm:
+- TLS đúng hostname `localhost` + chuỗi tin cậy tới CA thử: chấp nhận.
+- Sai hostname `wrong-host.invalid`: từ chối (verify code 62).
+- Không có CA: từ chối (verify code 20).
+- Header trang, API, lỗi ingress 404, lỗi backend 422, 413 và 429: đủ nosniff/X-Frame-Options/
+  Referrer-Policy/Permissions-Policy/CSP.
+- HSTS chỉ gửi cho `localhost` (`max-age=300`), không gửi cho host chưa duyệt.
+- CORS: Origin lạ 403; Origin allowlist không 403.
+- Correlation ID do biên ghi đè, không phản chiếu giá trị client.
+- 413 JSON `payload_too_large`; 429 JSON có `Retry-After`.
+
+### 3.3 CSP Report-Only rồi enforce
+
+- Chế độ Report-Only, 13 route V3 (`dang-nhap`, `tong-quan`, `bieu-do`, `phan-tich`, `danh-muc`,
+  `giao-dich`, `rui-ro`, `canh-bao`, `bao-cao`, `ho-so`, `nhom-giay`, `lenh-giay`, `quan-tri`) sau khi
+  đăng nhập: **0 vi phạm**, 0 lỗi console.
+- Chuyển `EDGE_CSP_MODE=enforce` trên cùng SHA, cùng bộ route: **0 vi phạm**, 13/13 route render.
+- Chưa kiểm các luồng cần thao tác sâu (tải báo cáo, mở hộp thoại, biểu đồ nến, in PDF) dưới CSP enforce;
+  đây là điều kiện mở lại cho QA E2E.
+
+### 3.4 Giới hạn chưa kiểm
+
+- **TLS CA công khai / tên miền staging thật: CHƯA KIỂM.** Chỉ kiểm CA thử cục bộ.
+- **HSTS tên miền thật và mức max-age dài: CHƯA DUYỆT.** Mức thử `max-age=300`, không includeSubDomains,
+  không preload.
+- CSP Report-Only hiện không có `report-uri`; vi phạm được thu qua sự kiện `securitypolicyviolation`
+  trong Chromium của Playwright, không qua endpoint thu báo cáo phía server.
+
+## 4. Bí mật và dữ liệu
+
+### 4.1 Danh mục, quyền tối thiểu, runbook
+
+Xem [bi-mat-va-du-lieu.md](bi-mat-va-du-lieu.md). Tóm tắt:
+- Không có secret literal mới trong Compose/tài liệu; chỉ tên biến và giá trị rỗng mặc định.
+- Bí mật runtime chỉ vào container qua biến môi trường/tệp env ngoài Git hoặc volume TLS; không vào image.
+- Reader audit là credential riêng, không dùng chung với ứng dụng.
+
+### 4.2 Diễn tập cấp/xoay/thu hồi
+
+Diễn tập trên staging cô lập bằng credential thử, không dùng bí mật thật:
+- Tạo role đọc `iprm_audit_reader` với mật khẩu thử; cấp quyền SELECT, thu hồi mọi quyền ghi
+  (`deploy/sql/audit-roles.sql`).
+- Đổi mật khẩu admin qua luồng reset; toàn bộ phiên cũ bị thu hồi (`auth.sessions_revoked` count=3).
+- Thu hồi phiên đơn lẻ qua API (`auth.session_revoked`), đăng xuất (`auth.logout`).
+- Dọn phiên hết hạn bằng maintenance (`ops.sessions_purged`).
+- Không xoay được các khóa nhà cung cấp thật (Twelve Data, FRED, SMTP, Google) vì không có credential
+  thật; quy trình xoay đã ghi trong runbook.
+
+### 4.3 Allowlist log và dấu thử
+
+- Edge: `sec02_allow` (`$uri` không query, không Referer/User-Agent/cookie).
+- Backend: `AccessLogQueryFilter` bỏ query của mọi access log Uvicorn; lỗi ứng dụng chỉ ghi
+  `request_id`, loại lỗi, phương thức, đường dẫn (không query/thân).
+- Frontend tĩnh: `access_log off`.
+- Dấu thử `SEC02MARKER123` gửi trong query và mật khẩu sai:
+  - edge log: **0** lần, dòng log chỉ có `GET /api/v1/health`;
+  - backend log: **0** lần, dòng log chỉ có `GET /api/v1/health`;
+  - frontend log: **0** lần;
+  - audit export: **0** lần.
+- CI artifact: **CHƯA KIỂM** vì chưa có CI run (BLOCKED). Điều kiện mở lại: push được SHA và tải artifact
+  `security-evidence` sau khi workflow chạy.
+
+## 5. Audit và phân quyền
+
+Xem [audit-va-phan-quyen.md](audit-va-phan-quyen.md). Bằng chứng chính:
+- Audit event mới/chốt: `auth.sessions_revoked`, `ops.sessions_purged`, `ops.login_attempts_purged`;
+  các sự kiện cũ được bổ sung `credential`/`result`.
+- Reader audit: SELECT `audit_logs` OK; SELECT `users` **bị từ chối**; INSERT audit **bị từ chối**
+  (`cannot execute INSERT in a read-only transaction`).
+- Xuất bằng DSN riêng trên stack staging theo image digest: 12 dòng, manifest SHA-256
+  `0588852dd9726f9f94f5e4373e1a004027c53dbc5e006f1556d37e9e7e512e47`.
+- Xuất bằng chính DSN ứng dụng bị từ chối (exit 2).
+- Phục hồi: dump staging vào DB sao, 12/12 dòng, md5 khớp, bản xuất từ DB phục hồi có **cùng SHA-256**.
+
+## 6. Chuỗi cung ứng và CI
+
+Xem [chuoi-cung-ung.md](chuoi-cung-ung.md). CI có thêm job `security` với `permissions: contents: read`,
+chạy: kiểm ngoại lệ, gitleaks, pip-audit, npm audit, SBOM nguồn và 3 SBOM image, build image theo SHA và ghi
+định danh. Ngoại lệ nằm ở `security/exceptions.json`; hiện **rỗng** (không có ngoại lệ nào được duyệt).
+
+Kết quả cục bộ:
+- `pip-audit`: 0 phát hiện (`bang-chung/pip-audit.json`).
+- `npm audit`: 0 phát hiện (`bang-chung/npm-audit.json`).
+- **FIX2 thay thế phạm vi secret scan FIX1:** gitleaks v8.28.0 toàn lịch sử CI-tương đương (167 refs,
+  `--log-opts="--all"`, `--redact`, `--exit-code 1`) có **39 phát hiện / 22 giá trị** (18 hash SHA-256,
+  14 test fixture, 4 ví dụ tài liệu, 1 stub T18, 1 git commit ref history-only, 1 mật khẩu QA mặc định cũ
+  history-only), đã che ở `bang-chung/gitleaks-history-ci.json`, `gitleaks-history-metadata.md`. Bản FIX1
+  37 mục theo cây nguồn chỉ còn lịch sử. Chưa allowlist vì cần chủ dự án duyệt từng nhóm
+  ([ngoai-le-de-xuat.md](ngoai-le-de-xuat.md)); `security/exceptions.json` rỗng.
+
+## 7. Cấu hình staging đã che
+
+| Biến | Giá trị trong lượt kiểm |
+|---|---|
+| Project/network | `iprm-sec02-stg`, network `iprm-sec02-stg_iprm_*` (10.207.17.0/24 API, 10.207.18.0/24 data, 10.207.19.0/24 web) |
+| Stack | 8 service healthy (`postgres`, `migrate` exit 0, `backend`, `worker`, `maintenance`, `feed`, `frontend`, `edge`) |
+| Cổng HTTPS loopback | `19622` (không đụng 8443, 9443, 19472, 19543) |
+| `EDGE_HSTS_MAX_AGE` | `300` |
+| `EDGE_HSTS_HOSTS` | `localhost` |
+| `EDGE_HSTS_INCLUDE_SUBDOMAINS` / `EDGE_HSTS_PRELOAD` | `false` / `false` |
+| `EDGE_CSP_MODE` | `enforce` (đã thu Report-Only trước đó) |
+| `IPRM_FEED_MODE` | `simulated` |
+| `IPRM_EURUSD_LIVE` | `false` (mặc định EURUSD) |
+| `IPRM_USD_CALENDAR_LIVE` | `false` (lịch USD mô phỏng) |
+| `IPRM_SMTP_*`, `IPRM_*_API_KEY`, `ANTHROPIC_API_KEY` | `***` (rỗng trong lượt này) |
+| `SECRET_KEY`, `POSTGRES_PASSWORD`, mật khẩu reader | `***` (thử, không commit) |
+| DB | PostgreSQL 17 của stack `iprm-sec02-stg` (thêm container thử cho pytest), revision `0024_twelvedata_fx_source` |
+| TLS | CA thử cục bộ, CN `localhost`, SAN `DNS:localhost, IP:127.0.0.1`, hiệu lực 30 ngày; khóa **không** commit |
+
+Các stack đang chạy trên `8443`, `9443`, `19472` và staging FX/USD `19543` chỉ được quan sát, không thay đổi.
+
+## 8. Định danh image (FIX1 - lịch sử; FIX2 ở mục 14)
+
+| Image | Định danh (RepoDigest cục bộ FIX1) | Revision label |
+|---|---|---|
+| `iprm-sec02-backend:bce2178` | `sha256:7f7c8fda6f06fd2f7ad3dc35657cde977d9f7084f3cfa214cb7fb5c9dd4156c4` | `bce2178...` |
+| `iprm-sec02-frontend:bce2178` | `sha256:1b60788ea851bcaef06c14f5113c88f212c76383f57b124dcc4b3004598573e4` | `bce2178...` |
+| `iprm-sec02-edge:bce2178` | `sha256:b124d7666e9e8d15930679b646030b2421279ac2dbaf3107074ff1507fd65b07` | `bce2178...` |
+| `postgres@sha256:223efeb...` | `sha256:223efeb196329b55b3b9a13db144956411dbc18e727e59f681c3e0aede6475cf` | image chính thức |
+
+Stack staging được chạy bằng chính các tham chiếu `@sha256` ở trên (không dùng tag `latest`).
+Đây là digest của image store cục bộ (containerd), **không phải digest trên registry từ xa**.
+Cách gọi `RepoDigest` của FIX1 là không chính xác theo quy trình FIX2: định danh cục bộ phải gọi là
+local image ID lấy từ `docker image inspect .Id`, không phải registry digest (xem mục 14).
+Chưa có **registry digest** vì không push lên registry (cần chủ dự án duyệt).
+Điều kiện mở lại: push image lên registry nội bộ và ghi registry digest thật từ registry.
+
+## 9. Ma trận kiểm và hồi quy
+
+| Hạng mục | Kết quả | Bằng chứng |
+|---|---|---|
+| Frontend unit `npm test` | **PASS 679/679** (78 tệp) | log phiên làm việc |
+| Frontend build V3 | **PASS** | `frontend/dist` build từ SHA |
+| E2E typecheck | **PASS** | `tsc -p tsconfig.e2e.json` |
+| Backend full `pytest` | **CHỈ TRÊN `e3c718d`, không tính cho `bce2178`:** 3304 passed, 12 skipped, 1 xfailed, 5 failed; cả 5 đã chạy lại PASS | log phiên làm việc |
+| Ghi chú 5 lỗi của lượt full suite cũ | 2 do cấu hình Nginx/kiểm thử cũ (đã sửa template + test); 3 do lượt chạy thiếu `DATABASE_URL` (CI có đặt), chạy lại với `DATABASE_URL` PASS | Không gộp lượt này vào kết quả `bce2178` |
+| Trên `bce2178` - `test_deploy_config.py` (Windows) | **125 passed, 11 skipped**; C8 skip vì không có `sh` | lệnh pytest ngày 22/12/2026 |
+| Trên `bce2178` - C8 trên Linux `sh` (WSL Ubuntu, `--noconftest`) | **1 passed** (`test_hsts_switch_writes_header_only_when_positive`) | log phiên làm việc |
+| Trên `bce2178` - HSTS runtime (image edge cuối) | **PASS 3/3 ca** | `bang-chung/sec02-hsts-runtime.txt` |
+| Nginx config | **PASS** (`nginx -t`) trên image edge `bce2178` | log container HSTS |
+| Compose config | **PASS** (exit 0) | lệnh `docker compose ... config --quiet` |
+| Stack staging theo image digest | **PASS** 8 service healthy, `migrate` exit 0, DB `0024_twelvedata_fx_source` | `docker compose ... ps`; mục 7-8 |
+| Ingress SEC-02 trên `bce2178` | **PASS 37/37** | `bang-chung/sec02-ingress-bce2178.txt` |
+| CSP Report-Only + enforce trên `bce2178` | **PASS** 13 route, 0 vi phạm ở cả hai chế độ | `bang-chung/sec02-csp-bce2178-*.json` |
+| Bộ công cụ ngoại lệ/scan | **PASS** 5/5 kịch bản | `deploy/qa/sec02-tools-check.ps1` |
+| Playwright E2E đầy đủ V1/V2/V3 | **CHƯA CHẠY** | Cần stack do CI dựng, seed dữ liệu và bộ E2E đầy đủ |
+| DB sạch + nâng cấp DB cũ | **PASS (gián tiếp)** | Job `v3-migrations` của CI hiện có từ `0017` lên `0024`; SEC-02 không thêm migration. Chưa có run CI cho SHA này |
+
+Không đánh đồng "backend full suite xanh" với "nghiệm thu E2E".
+
+## 10. Phần chưa thực hiện / BLOCKED và điều kiện mở lại
+
+| Mục | Trạng thái | Điều kiện mở lại |
+|---|---|---|
+| CI link đúng SHA | **BLOCKED** (FIX2 `0d344de` chưa có run) | Chủ dự án duyệt push; đăng nhập lại `gh`; push nhánh `sec/sec-02-fix2`; ghi URL run |
+| Registry digest từng image | **BLOCKED** (FIX2 vẫn `null`) | Có registry đích + quyền push; push và ghi registry digest thật (không dùng local image ID) |
+| SBOM image | **PASS cục bộ FIX2** (syft v1.58.0, 3 image `0d344de`, bind/verify/verify-packages); artifact CI **BLOCKED** | CI job `security` chạy được để đưa SBOM/provenance vào artifact |
+| Secret scan xanh | **CHỜ DUYỆT** | Chủ dự án duyệt [ngoại lệ đề xuất](ngoai-le-de-xuat.md) cho 39 mục / 22 giá trị (gồm 2 history-only) hoặc sửa nguồn; `exceptions.json` hiện rỗng |
+| TLS CA công khai / tên miền thật | **CHƯA KIỂM** | Chủ dự án cấp đích staging thật + DNS/TLS |
+| HSTS tên miền thật | **CHƯA DUYỆT** | Chủ dự án duyệt hostname và max-age |
+| CSP enforce toàn bộ E2E | **CHƯA KIỂM** | Chạy Playwright V3 đầy đủ trên stack dựng từ SHA dưới CSP enforce |
+| Dấu thử trong CI artifact | **CHƯA KIỂM** | Có CI run và artifact `security-evidence` |
+| Diễn tập rollback staging đầy đủ | **CHƯA LÀM** | QA chạy [rollback-runbook.md](rollback-runbook.md) trên đích được duyệt và đo thời gian; phục hồi audit DB sao đã kiểm |
+| Retention dữ liệu | **CHỜ CHỦ DỰ ÁN** | Chủ dự án chọn thời hạn cho từng nhóm trong bảng retention |
+| SEC-03 (passkey/recovery/xác nhận thao tác nhạy cảm) | **BACKLOG** | Xem [backlog-sec-03.md](backlog-sec-03.md) |
+
+## 11. Rollback
+
+Xem [rollback-runbook.md](rollback-runbook.md). Tóm tắt: SEC-02 không có migration DB nên rollback là
+hoàn nguyên cấu hình ingress (`EDGE_CSP_MODE=off|report`, `EDGE_HSTS_MAX_AGE=0`) và image edge/backend trước
+đó; giữ dữ liệu audit đã ghi (không xóa). Kiểm lại `/api/v1/health`, header và đăng nhập sau rollback.
+
+## 12. Kết luận
+
+- SEC-02 đã triển khai được phần ingress/TLS/CSP, log/correlation, audit/export và CI mô tả.
+- **Chưa nghiệm thu:** thiếu CI run đúng SHA, registry digest, TLS CA công khai, duyệt HSTS/retention và
+  allowlist secret scan; Playwright E2E đầy đủ chưa chạy.
+- Mọi tuyên bố PASS ở trên chỉ là kết quả cục bộ trên staging cô lập, không thay thế QA độc lập.
+
+## 13. Lượt xử lý QA C8 (22/12/2026)
+
+### 13.1 Hợp đồng HSTS và C8
+
+Hợp đồng đúng:
+- `EDGE_HSTS_MAX_AGE=0`: không gửi HSTS cho bất kỳ hostname nào.
+- `EDGE_HSTS_MAX_AGE>0` **và** hostname nằm trong `EDGE_HSTS_HOSTS`: gửi `Strict-Transport-Security: max-age=<n>`.
+- `EDGE_HSTS_MAX_AGE>0` nhưng chưa duyệt hostname: **không** gửi HSTS.
+- Hostname không được duyệt: không gửi, kể cả khi host khác đang bật.
+- `EDGE_HSTS_INCLUDE_SUBDOMAINS=true`/`EDGE_HSTS_PRELOAD=true` mới thêm chỉ thị tương ứng.
+
+`hsts.inc` luôn chứa `add_header ... $hsts_value always;`; Nginx bỏ header có giá trị rỗng. Vì vậy việc bật/tắt
+thuộc map trong `hsts-map.inc`, không phải sự hiện diện của directive. Test cũ kiểm literal trong `hsts.inc`
+nên mâu thuẫn với SEC-02; đã sửa test `test_hsts_switch_writes_header_only_when_positive` để kiểm map,
+`default ""`, hostname đã duyệt, trường hợp chưa duyệt host, `includeSubDomains` và hostname không hợp lệ.
+
+### 13.2 Bộ kiểm đã chạy trên `bce2178`
+
+- `backend/tests/test_deploy_config.py` (Windows): **125 passed, 11 skipped**; C8 skip vì thiếu `sh`.
+- C8 riêng trên Linux `sh` (WSL Ubuntu, `--noconftest`): **1 passed**.
+- `deploy/qa/sec02_hsts_check.py` với image `iprm-sec02-edge@sha256:b124d766...`: **3/3 PASS**
+  (max-age 0; max-age 300 + host duyệt; max-age 300 + chưa duyệt host), host khác luôn không nhận header.
+  Bằng chứng: `bang-chung/sec02-hsts-runtime.txt`.
+- `deploy/qa/sec02_ingress_check.py` trên stack staging dựng bằng digest: **37/37 PASS**
+  (`bang-chung/sec02-ingress-bce2178.txt`).
+- CSP Report-Only rồi enforce: **13 route, 0 vi phạm** mỗi chế độ
+  (`bang-chung/sec02-csp-bce2178-report-only.json`, `...-enforce.json`).
+- Không chạy lại full backend suite trên `bce2178`; kết quả full suite chỉ thuộc `e3c718d` và được ghi riêng ở mục 9.
+
+### 13.3 Phân loại gitleaks
+
+Xem [chuoi-cung-ung.md](chuoi-cung-ung.md) và [ngoai-le-de-xuat.md](ngoai-le-de-xuat.md). Sau khi bỏ mật
+khẩu mặc định ở `deploy/qa/e1-e9-api.ps1` (dùng `$env:QA_PASSWORD`), còn 37 mục:
+18 hash SHA-256, 14 test fixture, 4 ví dụ tài liệu, 1 stub T18. Không mục nào trùng env container/tệp env;
+không phát hiện khóa nhà cung cấp thật. Các ngoại lệ **chưa được duyệt**.
+
+### 13.4 Khác biệt từ `e3c718d` (diff)
+
+- Diff tổng `git diff --stat e3c718d bce2178`: gồm commit hồ sơ `f2243d0` (tài liệu/bằng chứng) và commit sửa
+  `bce2178`.
+- Diff riêng của lượt sửa so với hồ sơ trước (`git diff --stat f2243d0 bce2178`): 5 tệp mã nguồn/công cụ:
+  - `backend/tests/test_deploy_config.py`
+  - `deploy/qa/e1-e9-api.ps1`
+  - `deploy/qa/sec02_hsts_check.py` (mới)
+  - `security/gitleaks_metadata.py` (mới)
+  - `security/exposure_triage.py` (mới)
+
+`git diff --name-only e3c718d bce2178 -- backend/app deploy/nginx frontend/src` trả **0 tệp**: không có thay đổi
+runtime ứng dụng/ingress. Vì vậy bằng chứng audit/export ở mục 5 (thu trên `e3c718d`) vẫn áp dụng cho phần mã
+không đổi, và được ghi nhãn SHA rõ ràng; nó không được tính là chạy lại trên `bce2178`.
+
+### 13.5 Đóng băng
+
+- SHA sản phẩm: `bce2178fe35c34094e05db4e85697c1460f751c6`.
+- SHA hồ sơ: commit chứa mục này (khác SHA sản phẩm, cùng nhánh `sec/sec-02`).
+- DB revision: `0024_twelvedata_fx_source`.
+- Image digest: mục 8.
+- CI link/registry digest: **BLOCKED** (mục 10), cần chủ dự án duyệt push/registry. SBOM image đã có cục bộ.
+
+## 14. SEC-02-FIX2 (22/12/2026) - sửa các phát hiện còn lại của FIX1
+
+### 14.1 Checkpoint, SHA và quan hệ hồ sơ
+
+| Mục | Giá trị |
+|---|---|
+| Nhánh nguồn | `v3/thi-truong` = `793c3c7f09f16ce1a1f24b3a577536cf38cfeab9` |
+| Nhánh FIX2 | `sec/sec-02-fix2` (worktree riêng `sec02-fix2`; không sửa `brave-tiger`/`sec/sec-02`, không chạm `C:/iprm-w/v3`) |
+| SHA sản phẩm FIX1 (đối chiếu) | `bce2178fe35c34094e05db4e85697c1460f751c6` |
+| SHA hồ sơ FIX1 (đối chiếu/base) | `07f2e9549eda8489037ee29da19af90ad0440790` |
+| **SHA sản phẩm FIX2 (đóng băng)** | **`0d344de14c02a41560ac5fb65bcca7736a7d87fa`** - commit mã nguồn cuối, cha là `07f2e954...` |
+| SHA hồ sơ FIX2 | Commit kế tiếp (con của `0d344de...`) chứa tài liệu/bằng chứng FIX2; khác SHA sản phẩm, cùng nhánh `sec/sec-02-fix2`. Kiểm `git merge-base --is-ancestor 0d344de... <dossier>` = 0. SHA đầy đủ không thể tự nhúng vào chính nó, được chốt trong biên nhận bàn giao/`git rev-parse` sau commit |
+| DB revision | `0024_tweledata_fx_source` (không thêm migration ở FIX2) |
+| CI đúng SHA | **BLOCKED** - chưa push, `gh` chưa xác thực được; chưa có URL run/artifact CI |
+| Registry digest | **BLOCKED** - chưa có registry đích/quyền push; giữ `registry_digest: null` |
+
+### 14.2 Sửa mật khẩu QA trước HTTP (`deploy/qa/e1-e9-api.ps1`)
+
+- Thêm chặn trước mọi HTTP request: nếu `QA_PASSWORD`/`-Password` thiếu, rỗng hoặc chỉ khoảng trắng thì
+  `throw` với thông báo rõ và **không gửi request nào**; không in mật khẩu. Giữ nguyên BOM UTF-8
+  (`EF BB BF`) của script Windows PowerShell 5.1.
+- Test mới `backend/tests/test_e1_e9_api_ps1.py` gồm 6 ca: kiểm BOM; mật khẩu hợp lệ được gửi và không bị
+  in ra; thiếu (`None`), rỗng (`""`), toàn khoảng trắng (`"   "`), whitespace (`" \t \r\n "`) đều thất bại
+  trước HTTP (0 request tới stub, exit khác 0).
+- Kết quả trên đúng sản phẩm `0d344de...` (worktree sạch `product-clean`, dùng venv có sẵn ngoài worktree
+  `brave-tiger/backend/.venv`, Python 3.12.13, pytest 9.2.0):
+  - `pytest -q --basetemp <temp> tests/test_e1_e9_api_ps1.py tests/test_deploy_config.py`:
+    **131 passed, 11 skipped in 38.12s** (exit 0).
+  - `pytest -v tests/test_e1_e9_api_ps1.py`: **6 passed in 5.06s** (exit 0), đủ 6 tên ca nêu trên.
+  - Giới hạn: Windows không có `sh` nên 11 ca skip như FIX1; chưa chạy lại full backend suite/Playwright.
+
+### 14.3 Secret scan toàn bộ lịch sử (CI-equivalent) và miễn trừ đề xuất
+
+- Tool/cờ: gitleaks **v8.28.0** (`ghcr.io/gitleaks/gitleaks:v8.28.0`), `.gitleaks.toml` của repo,
+  `detect --source=/repo --config=/repo/.gitleaks.toml --log-opts="--all" --redact --exit-code 1
+  --no-banner --report-format json --report-path /repo/gitleaks-history.json`. Không allowlist mã
+  nguồn/tài liệu.
+- Phạm vi: clone sạch với refs CI-tương đương = `origin` 164 ref + tag 2 + nhánh ứng viên 1 = **167 refs**,
+  `--all`. Bản quét toàn bộ ref cục bộ rộng hơn (162 phát hiện) do nhánh chưa push
+  `tv1/t37-playwright-v2` có bản sao vendored; không dùng số 162 làm phạm vi CI.
+- Kết quả: **39 phát hiện / 22 giá trị duy nhất**, tất cả đã che. Phân loại:
+  - **18** hash SHA-256 (`file_sha256_api`, 7 giá trị) - G1;
+  - **14** test fixture backend/E2E (9 giá trị) - G2;
+  - **4** ví dụ tài liệu `docs/tv2` (3 giá trị) - G3;
+  - **1** stub T18 (`stub-`) - G4;
+  - **1** git commit ref trong `docs/hop-dong/fx-map.md`, **history-only/đã xóa khỏi HEAD** - G1b;
+  - **1** mật khẩu QA mặc định cũ trong `deploy/qa/e1-e9-api.ps1`, **history-only/không còn ở HEAD** - G5;
+    không được coi là an toàn, nếu từng dùng/chia sẻ phải xoay/thu hồi.
+- Không có tiền tố khóa nhà cung cấp thật; 0 mục trùng env container/tệp env hiện tại (chỉ ghi tên biến/
+  container, không ghi giá trị). **Không trùng env hiện tại không chứng minh giá trị an toàn.**
+- Bằng chứng che: `bang-chung/gitleaks-history-ci.json`, `bang-chung/gitleaks-history-metadata.md`
+  (sinh bởi `security/gitleaks_history_triage.py`; header không nhúng head SHA/commit count để không tự
+  mâu thuẫn khi commit hồ sơ). Không có giá trị bí mật thô trong bằng chứng/tài liệu.
+- Đề xuất ngoại lệ G1/G1b/G2/G3/G4/G5 (lý do, người duyệt/người phụ trách, hết hạn đề xuất 2027-06-30,
+  không tự duyệt, không ghi giá trị) ở [ngoai-le-de-xuat.md](ngoai-le-de-xuat.md).
+  `security/exceptions.json` vẫn rỗng `{"schema_version":1,"exceptions":[]}`; `.gitleaks.toml` không có
+  allowlist nguồn. Cổng secret scan vẫn **ĐỎ CÓ CHỦ Ý / CHỜ CHỦ DỰ ÁN DUYỆT**, không phải PASS.
+
+### 14.4 SBOM, định danh image và provenance (sửa lỗi hash tar FIX1)
+
+- Nguyên nhân FIX1: `metadata.component.version` của SBOM là SHA-256 tệp tar `docker save`; xuất lại
+  cùng image cho hash tar khác (`d992d1...` cũ so với `053dcd...`), nên không phải định danh ổn định.
+- Cách sửa: `security/sbom_provenance.py` (`identity`, `bind`, `verify`, `verify-packages`) +
+  `.github/workflows/ci.yml` dùng `anchore/syft:v1.58.0` quét `docker-archive`, sau đó **bind SBOM vào
+  định danh image cục bộ** lấy từ `docker image inspect .Id` (kind `local-docker-image-inspect-id`) +
+  tag + revision đầy đủ + `rootfs_layers` + arch/os/created + SHA-256 SBOM. Không dùng hash tar làm định
+  danh; không suy registry digest từ `RepoDigests`; từ chối nếu `--registry-digest` trùng image ID cục bộ.
+  Provenance ghi `registry_digest: null`, trạng thái `BLOCKED` vì chưa có registry/quyền push.
+- Đã build lại 3 image từ đúng sản phẩm `0d344de14c02a41560ac5fb65bcca7736a7d87fa` (tag full SHA) và
+  kiểm lại toàn bộ trên máy này:
+
+| Image | Local image ID (inspect .Id; KHÔNG phải registry digest) | Revision | SBOM SHA-256 |
+|---|---|---|---|
+| `iprm-sec02-backend:0d344de14c02a41560ac5fb65bcca7736a7d87fa` | `sha256:e7155756d64b091e0bedf681ded318061730e0de5a3f6fb6a55e950269d86050` | `0d344de14c02a41560ac5fb65bcca7736a7d87fa` | `32d9f192777146c300dbf78fb2295dd820634e4b767886a607afbb154bb2b4cd` |
+| `iprm-sec02-frontend:0d344de14c02a41560ac5fb65bcca7736a7d87fa` | `sha256:2da623ec67ecafd9c0f7b5e03f874f68a714a6d124cfa7318de604c84bf8caaa` | `0d344de14c02a41560ac5fb65bcca7736a7d87fa` | `f1e9dd86a86b956756957f8c00a6b607e12032a6ebf87854035941164c5a9485` |
+| `iprm-sec02-edge:0d344de14c02a41560ac5fb65bcca7736a7d87fa` | `sha256:36f2cd610c153eb6b8a81c7296daf89ef5ddf0164b538ec0fd5312d5f2fabc28` | `0d344de14c02a41560ac5fb65bcca7736a7d87fa` | `f0e9a1c54e23e728fffafb866605f8ce5e194d8cf2cb4d5866cfc758800e62be` |
+
+- Kết quả `bang-chung/sbom-verification.txt`: `bind` + `verify` **PASS** 3/3 image; `verify-packages`
+  backend pypi **61/61** (hợp nhất venv/base python) + deb **105/105**, frontend apk **68/68**, edge apk
+  **69/69**, không thiếu/thừa/lệch. Kiểm âm đều exit 1: (1) đưa local image ID làm `--registry-digest` bị
+  từ chối và không ghi provenance; (2) SBOM/provenance backend kiểm với image frontend FAIL; (3) SBOM bị
+  sửa `metadata.component.version` FAIL (lệch SHA-256 và version).
+- Bằng chứng: `bang-chung/dinh-danh-image-{backend,frontend,edge}.json`, `dinh-danh-image.txt`,
+  `sbom-{backend,frontend,edge}-image.cyclonedx.json`, `.provenance.json`, `sbom-verification.txt`.
+  Artifact CI và registry digest vẫn **BLOCKED**; đây là bằng chứng cục bộ, chưa phải artifact CI/registry.
+- FIX1 image `bce2178` và các bằng chứng runtime ingress/CSP/HSTS/audit cũ vẫn giữ nguyên nhãn SHA lịch sử;
+  FIX2 không chạy lại các stack đó và không xóa staging/volume QA.
+
+### 14.5 Diff từ FIX1 và kiểm khác biệt runtime
+
+`git diff --stat 07f2e9549eda8489037ee29da19af90ad0440790 0d344de14c02a41560ac5fb65bcca7736a7d87fa`:
+
+```text
+ .github/workflows/ci.yml            |  70 ++++--
+ backend/tests/test_e1_e9_api_ps1.py | 171 +++++++++++++
+ deploy/qa/e1-e9-api.ps1             |   3 +
+ security/gitleaks_history_triage.py | 381 ++++++++++++++++++++++++++++
+ security/sbom_provenance.py         | 482 ++++++++++++++++++++++++++++++++++++
+ 5 files changed, 1083 insertions(+), 24 deletions(-)
+```
+
+`git diff --name-only bce2178fe35c34094e05db4e85697c1460f751c6 0d344de14c02a41560ac5fb65bcca7736a7d87fa -- backend/app deploy/nginx frontend/src` trả **0 tệp**: không thay đổi mã runtime ứng dụng/ingress so với FIX1; các bằng chứng runtime cũ vẫn chỉ có giá trị cho phần mã không đổi và được ghi nhãn SHA, không tính là chạy lại trên FIX2.
+
+### 14.6 Kiểm tra khác trên đúng sản phẩm FIX2
+
+- `deploy/qa/sec02-tools-check.ps1` qua Windows PowerShell 5.1: **5/5 PASS** (exit 0).
+- `python security/check_exceptions.py`: **0 ngoại lệ, hợp lệ** (exit 0).
+- `python -m py_compile security/sbom_provenance.py security/gitleaks_history_triage.py
+  security/check_exceptions.py security/audit_gate.py`: **exit 0**.
+- BOM `deploy/qa/e1-e9-api.ps1`: bytes đầu **`EF BB BF`**.
+- Giới hạn kiểm: venv pytest là venv có sẵn ngoài worktree (`brave-tiger/backend/.venv`), lock dependency
+  không đổi; 11 ca skip do Windows thiếu `sh`; chưa chạy full backend suite, Playwright E2E, mandatory
+  staging, CA công khai/TLS thật, HSTS tên miền thật, rollback staging hay retention ở FIX2. SEC-03 vẫn
+  backlog. Không có báo cáo QA FIX1 độc lập nào trong workspace; dùng phát hiện trong giao việc và
+  script/log QA FIX1 có trong temp; **không thay thế QA độc lập**.
+
+### 14.7 Trạng thái và điều kiện mở lại (FIX2)
+
+| Mục | Trạng thái | Điều kiện mở lại |
+|---|---|---|
+| CI run/link đúng SHA FIX2 | **BLOCKED** | Chủ dự án duyệt push + đăng nhập lại `gh`; push `sec/sec-02-fix2`; ghi URL run và tải artifact `security-evidence` |
+| Registry digest | **BLOCKED** | Registry đích + quyền push; ghi digest thật từ registry, không dùng local image ID |
+| Secret scan xanh | **ĐỎ CÓ CHỦ Ý / CHỜ DUYỆT** | Chủ dự án duyệt [ngoại lệ](ngoai-le-de-xuat.md) 39 mục / 22 giá trị theo nhóm hoặc sửa nguồn; cập nhật `exceptions.json` + allowlist có hạn rồi quét lại |
+| QA FIX2 độc lập / staging bắt buộc / rollback | **CHƯA CÓ** | QA xác nhận đúng SHA sản phẩm/hồ sơ, retest trên staging cô lập không chạm cổng 8443/9443/19472/19543 và không xóa staging/volume QA FIX1 |
+| TLS CA công khai/HSTS thật/E2E đầy đủ/retention/SEC-03 | **CHƯA LÀM / CHỜ DUYỆT** | Như mục 10; không tự ký nghiệm thu SEC-02 |
+
+**Kết luận FIX2:** đã sửa phạm vi FIX1 được giao và có bằng chứng cục bộ trên đúng sản phẩm
+`0d344de14c02a41560ac5fb65bcca7736a7d87fa`, nhưng **SEC-02 vẫn BLOCKED**, chưa được nghiệm thu; không có
+tự phê duyệt ngoại lệ hay tự ký QA.

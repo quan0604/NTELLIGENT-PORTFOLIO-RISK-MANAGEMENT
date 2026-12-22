@@ -1,0 +1,14 @@
+Tá»•ng phĂ¡t hiá»‡n: 37
+Sá»‘ má»¥c trĂ¹ng vá»›i env container/tá»‡p env cá»¥c bá»™: 0
+
+Danh sĂ¡ch container Ä‘Ă£ Ä‘á»‘i chiáº¿u: iprm-nghiemthu-backend-1, iprm-nghiemthu-edge-1, iprm-nghiemthu-frontend-1, iprm-nghiemthu-mailpit-1, iprm-nghiemthu-maintenance-1, iprm-nghiemthu-postgres-1, iprm-nghiemthu-worker-1, iprm-v3-backend-1, iprm-v3-edge-1, iprm-v3-feed-1, iprm-v3-frontend-1, iprm-v3-mailpit-1, iprm-v3-maintenance-1, iprm-v3-postgres-1, iprm-v3-worker-1, iprm-view-0281436-backend-1, iprm-view-0281436-edge-1, iprm-view-0281436-feed-1, iprm-view-0281436-frontend-1, iprm-view-0281436-maintenance-1, iprm-view-0281436-postgres-1, iprm-view-0281436-worker-1, sec02qa-stg-backend-1, sec02qa-stg-edge-1, sec02qa-stg-feed-1, sec02qa-stg-frontend-1, sec02qa-stg-maintenance-1, sec02qa-stg-postgres-1, sec02qa-stg-worker-1
+Danh sĂ¡ch tá»‡p env Ä‘Ă£ Ä‘á»‘i chiáº¿u: frontend\.env.v2
+
+| ID | Vá»‹ trĂ­ | 64-hex | Tiá»n tá»‘ | Tá»« khĂ³a giáº£ |
+|---|---|---|---|---|
+| GL-01 | `backend/tests/test_db_outage.py:27` | no | `-` | yes |
+| GL-02 | `backend/tests/test_login_attempts_pg.py:29` | no | `-` | yes |
+| GL-03 | `backend/tests/test_login_concurrency_pg.py:51` | no | `-` | yes |
+| GL-04 | `backend/tests/test_transactions_pg.py:502` | no | `-` | no |
+| GL-05 | `backend/tests/test_transactions_pg.py:505` | no | `-` | no |
+| GL-06 | `backend/tests/test_transactions_pg.py:515` | no | `-` | no |
