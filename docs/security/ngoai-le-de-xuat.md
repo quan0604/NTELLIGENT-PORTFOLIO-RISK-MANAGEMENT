@@ -50,7 +50,17 @@ cập nhật `security/exceptions.json` và allowlist `.gitleaks.toml` có ngày
 cho tới khi rà soát. Nếu chủ dự án không duyệt, phải sửa/xóa lịch sử hoặc chấp nhận cổng đỏ; không tự ý
 allowlist.
 
-## 4. Trạng thái cổng
+## 4. Đối chiếu thêm từ artifact CI run `50972460502` (PR #99, merge preview `545520f4...`)
+
+- Tập ref quét trên CI: **42 refs** (`refs/remotes/origin`: 39 + `refs/tags`: 2 + `refs/pull/99/merge` `545520f416be81b8a250ae61a4b74d50ecf9433c`).
+  (Lưu ý: đây là run `pull_request` checkout commit merge thử, **không** phải checkout trực tiếp `47747eb`.)
+- Kết quả `gitleaks`: **48 phát hiện / 20 giá trị duy nhất** (tăng +9 phát hiện / +1 giá trị mới `U-020` so với bản cục bộ 39/19).
+- Toàn bộ 9 phát hiện mới (`GH-040..GH-048`) nằm trên nhánh lịch sử `refs/remotes/origin/v3/email-verify-google-link` (`7a2703e4c1b4`, `6ca9721d3bc8`, `dee70c8d8380`):
+  - `GH-040`, `GH-041`, `GH-043..GH-048`: đều là **`U-019`** (dùng chung với `GH-039` trong `frontend/e2e/v3-ho-so.e2e.ts:479`, 17 ký tự, có từ khóa giả, **history-only** ở các tệp `test_v3_password_reset_{pg,unit}.py` và `docs/superpowers/plans/2026-12-20-password-reset-and-change.md`).
+  - `GH-042`: **`U-020`** (`backend/tests/test_v3_password_reset_pg.py:442`, 17 ký tự, có từ khóa giả, **history-only**).
+- Các đề xuất dưới đây **vẫn chưa được duyệt** (`security/exceptions.json` rỗng). **G5 (`U-011`)** vẫn giữ **`BLOCKED`** cho tới khi chủ dự án xác nhận chưa từng dùng/chia sẻ hoặc xoay tài khoản liên quan.
+
+## 5. Trạng thái cổng
 
 - Secret scan CI: **ĐỎ CÓ CHỦ Ý / CHỜ DUYỆT** cho tới khi có quyết định của chủ dự án.
 - Không tự đánh dấu tất cả là false positive; các nhóm trên là đề xuất kèm lý do, không phải phê duyệt.

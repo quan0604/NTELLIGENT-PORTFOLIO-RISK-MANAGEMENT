@@ -613,3 +613,53 @@ Tham chiếu bảng chi tiết tại [bi-mat-va-du-lieu.md](bi-mat-va-du-lieu.md
 | Bản sao lưu (`deploy/backups/*.dump`, tar báo cáo) | 30 ngày luân phiên | **CHỜ CHỦ DỰ ÁN** |
 | Tệp nhập sao kê tạm | Xóa ngay sau commit | **CHỜ CHỦ DỰ ÁN** |
 | Dữ liệu thị trường (`candles`, `live_quotes`, `economic_events`) | Giữ theo nhu cầu tính toán lịch sử | **CHỜ CHỦ DỰ ÁN** |
+
+## 18. Điều tra & sửa FAIL từ CI run `50972460502` (PR #99) — 22/12/2026
+
+### 18.1 Checkpoint và đối chiếu SHA
+
+- **PR nháp:** `https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/pull/99` (`sec/sec-02-ci-47747eb` → `v3/thi-truong`)
+- **CI run:** `https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/50972460502`
+- **SHA checkout của PR run:** `refs/pull/99/merge` = `545520f416be81b8a250ae61a4b74d50ecf9433c` (**merge preview**, khác SHA sản phẩm `47747eb84edac893442363a2e0ee221086aafe39`)
+- **SHA sản phẩm mới (đóng băng sau sửa):** **`661e03113908fdd7b7886a616bf9a236e84fe5aa`** (diff từ `47747eb`: 3 tệp `.github/workflows/ci.yml`, `backend/tests/test_deploy_config.py`, `deploy/nginx/default.conf.template`, `+31/-2`)
+- **DB revision:** `0024_twelvedata_fx_source` (không có migration mới)
+
+### 18.2 Trạng thái cuối các job của run `50972460502`
+
+| Job | Kết quả | Chi tiết |
+|---|---|---|
+| `Backend, hợp đồng và FX-0 tĩnh` | **SUCCESS** | `3350 passed, 1 skipped, 1 xfailed, 21 warnings in 1580.56s (0:26:20)`; FX-1..7 `22 passed`; FX-8 `307 passed`; worker smoke & `job_runs` PASS |
+| `Frontend` | **SUCCESS** | Unit + build v1/v2 + offline + e2e typecheck PASS |
+| `Windows PowerShell 5.1` | **SUCCESS** | Cú pháp + BOM `.ps1` PASS |
+| `Migration V3 trên PostgreSQL 17` | **SUCCESS** | Sạch + nâng `0017` → `0024` PASS |
+| `Playwright v3 và Docker smoke` | **SUCCESS** | **Không** thay thế hồi quy V1/V2/V3 đầy đủ |
+| `FX-0 · demo-flow 67/67` | **SUCCESS** | Đạt sau khi `Backend` hoàn tất |
+| `Demo v2 · E1–E9` | **FAILURE** | 19/20 ca `security-v2` đạt; **chỉ S20 `import-rate-21` FAIL** (`first20=[202, 429] 21st=429 code=rate_limited retry_header=5`) |
+| `Bảo mật chuỗi cung ứng` | **FAILURE** | `gitleaks` exit 1 (**48 phát hiện / 20 giá trị** trên 42 refs); artifact `security-evidence` tải lên thành công (SHA-256 zip `7d513ba4...`); **steps 6–10 (`pip-audit`, `npm audit`, `SBOM nguồn`, `Build image`, `SBOM image`) bị `skipped`** |
+| `Playwright · ${{ matrix.suite }} (stack sạch)` | **SKIPPED** | Do `if: github.ref == 'refs/heads/v3/thi-truong'` tại `.github/workflows/ci.yml:526` |
+| `Gói nộp · make-package.sh và SHA256SUMS` | **SKIPPED** | Bị chặn bởi `needs: [..., demo-v2, security]` |
+
+### 18.3 Sửa lỗi gốc đã thực hiện trên `661e031`
+
+1. **S20 `import-rate-21` (`deploy/nginx/default.conf.template`, `backend/tests/test_deploy_config.py`):**
+   - Nguyên nhân: `imports_by_ip` đặt `rate=6r/m burst=3 nodelay;` nên sau 4 request tải lên từ `S06`/`S07`, `S20` (gửi 21 request cùng IP để kiểm quota ứng dụng **20 lượt/10 phút/user**) bị Nginx chặn với `Retry-After: 5` thay vì tới ứng dụng trả `Retry-After: 600` (trong khi `S19 report-rate-21` đi qua `api_by_ip` `120r/m burst=60` nên đạt).
+   - Sửa: nâng `imports_by_ip` lên **`rate=30r/m burst=30 nodelay`** (vẫn thấp hơn 4× tốc độ và 2× burst của `api_by_ip`, giữ lớp chặn flood tại biên nhưng cho phép đủ quota 20/10 phút/user đi tới ứng dụng).
+   - Thêm test tĩnh TDD `test_nginx_imports_rate_limit_allows_app_per_user_quota` (RED `assert 3 >= 25` → GREEN).
+2. **Bảo toàn scan/SBOM khi `gitleaks` đỏ + hỗ trợ chạy đúng SHA (`.github/workflows/ci.yml`):**
+   - Thêm `if: ${{ !cancelled() }}` cho các bước `pip-audit`, `npm audit`, `SBOM nguồn`, `Build image`, `SBOM image` để luôn có đủ bằng chứng dependency scan và SBOM/image thực tế trên CI ngay cả khi `gitleaks` vẫn đỏ chờ duyệt ngoại lệ. Job `security` vẫn **FAIL** và `goi-nop` vẫn bị chặn khi `gitleaks` đỏ.
+   - Thêm trigger `workflow_dispatch:` để có thể chạy CI trực tiếp trên đúng **full SHA** của nhánh ứng viên (không dùng merge commit `refs/pull/*/merge`).
+3. **Triage secret scan 48/20 (`docs/security/ngoai-le-de-xuat.md` mục 4):**
+   - Đã tải và phân loại đầy đủ artifact `security-evidence` của run `50972460502`: toàn bộ 9 phát hiện tăng thêm đến từ nhánh lịch sử `refs/remotes/origin/v3/email-verify-google-link` (`U-019` dùng chung với `v3-ho-so.e2e.ts`, và `U-020` history-only). **Không tự duyệt ngoại lệ**, `security/exceptions.json` vẫn rỗng; **G5** giữ **`BLOCKED`**.
+
+### 18.4 Kiểm chứng cục bộ trên `661e031` & cổng còn mở
+
+- `pytest` backend mục tiêu (`test_deploy_config.py`, `test_e1_e9_api_ps1.py`, `test_request_id.py`, `test_v3_google_oauth.py`): **190 passed, 11 skipped** (exit 0; 11 skip do Windows thiếu `sh`).
+- `nginx -t` trên `nginx:1.27-alpine` (`20-envsubst`, `45-hsts.sh`, `46-csp.sh`, `EDGE_HSTS_MAX_AGE=300`, `EDGE_HSTS_HOSTS=localhost`, `EDGE_CSP_MODE=enforce`): **`syntax is ok` / `test is successful`**.
+- **Chưa chạy lại cục bộ / vẫn `BLOCKED`:**
+  - Chạy lại stack `Demo v2` đầy đủ (`security-v2.py` gồm S20 + S06/S07/S19) trên `661e031`.
+  - Chạy CI `workflow_dispatch` trên đúng SHA `661e031` (lượt này không push).
+  - Duyệt ngoại lệ `gitleaks` (48/20 trên CI ref set) & xác nhận xoay/thu hồi G5.
+  - Matrix `Playwright` V1/V2 (chỉ chạy trên `refs/heads/v3/thi-truong`), Playwright V3 đầy đủ dưới CSP enforce.
+  - Registry digest, staging thật (TLS/HSTS domain duyệt, Google F11 thật), dấu thử trong artifact CI, rollback image nền, retention, và QA độc lập trên `661e031`.
+
+**Kết luận:** đã xác định đúng nguyên nhân gốc và đóng băng **`661e03113908fdd7b7886a616bf9a236e84fe5aa`**; **SEC-02 vẫn BLOCKED**, không tự ký nghiệm thu.
