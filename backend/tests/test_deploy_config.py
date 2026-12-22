@@ -1579,3 +1579,28 @@ def test_staging_live_overlay_switches_feed_mode_only() -> None:
     assert "IPRM_STAGING_EURUSD_LIVE=false" in sample
     assert "IPRM_STAGING_USD_CALENDAR_LIVE=false" in sample
     assert _FAKE_SECRET not in sample
+
+
+def test_nginx_override_blocks_repeat_all_security_headers() -> None:
+    conf = _nginx_template()
+    required_directives = (
+        "include /etc/nginx/conf.d/hsts.inc;",
+        "include /etc/nginx/conf.d/csp.inc;",
+        'add_header X-Content-Type-Options "nosniff" always;',
+        'add_header X-Frame-Options "DENY" always;',
+        'add_header Referrer-Policy "no-referrer" always;',
+        'add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;',
+        'add_header Cross-Origin-Opener-Policy "same-origin" always;',
+        'add_header Cross-Origin-Resource-Policy "same-origin" always;',
+    )
+    override_markers = (
+        "location @payload_too_large",
+        "location @too_many_attempts",
+        "location @rate_limited",
+        "location @import_payload_too_large",
+        "location = /api/v1/stream",
+    )
+    for marker in override_markers:
+        block = _location_block(conf, marker)
+        for directive in required_directives:
+            assert directive in block, f"{marker} missing: {directive}"

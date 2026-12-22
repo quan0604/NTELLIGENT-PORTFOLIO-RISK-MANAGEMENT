@@ -23,6 +23,8 @@ SECURITY_HEADERS = (
     "X-Frame-Options",
     "Referrer-Policy",
     "Permissions-Policy",
+    "Cross-Origin-Opener-Policy",
+    "Cross-Origin-Resource-Policy",
 )
 CSP_HEADERS = ("Content-Security-Policy", "Content-Security-Policy-Report-Only")
 
@@ -119,7 +121,8 @@ def header_checks(base: str, ctx: ssl.SSLContext) -> None:
     # Lỗi do ingress (đường tài liệu bị chặn) vẫn có header.
     status, headers, _ = request(base, "/docs", ctx=ctx)
     check("Ingress chặn /docs 404", status == 404, f"HTTP {status}")
-    check("Header lỗi ingress: nosniff", "x-content-type-options" in headers, headers.get("x-content-type-options", "<thiếu>"))
+    for name in SECURITY_HEADERS:
+        check(f"Header lỗi ingress: {name}", name.lower() in headers, headers.get(name.lower(), "<thiếu>"))
     check("Header lỗi ingress: CSP", any(name.lower() in headers for name in CSP_HEADERS),
           {name: headers[name.lower()] for name in CSP_HEADERS if name.lower() in headers}.__str__())
 
@@ -129,7 +132,8 @@ def header_checks(base: str, ctx: ssl.SSLContext) -> None:
         body=json.dumps({}).encode(), headers={"Content-Type": "application/json"},
     )
     check("Lỗi backend 422", status == 422, f"HTTP {status}")
-    check("Header lỗi backend: nosniff", "x-content-type-options" in headers, headers.get("x-content-type-options", "<thiếu>"))
+    for name in SECURITY_HEADERS:
+        check(f"Header lỗi backend: {name}", name.lower() in headers, headers.get(name.lower(), "<thiếu>"))
     check("Header lỗi backend: CSP", any(name.lower() in headers for name in CSP_HEADERS),
           {name: headers[name.lower()] for name in CSP_HEADERS if name.lower() in headers}.__str__())
 
@@ -187,8 +191,10 @@ def limit_checks(base: str, ctx: ssl.SSLContext) -> None:
         if status == 429:
             check("Giới hạn đăng nhập trả 429 JSON", b"too_many_attempts" in payload, payload[:120].decode("utf-8", "replace"))
             check("429 có Retry-After", "retry-after" in headers, headers.get("retry-after", "<thiếu>"))
-            check("429 có header bảo mật", "x-content-type-options" in headers,
-                  headers.get("x-content-type-options", "<thiếu>"))
+            for name in SECURITY_HEADERS:
+                check(f"429 có header: {name}", name.lower() in headers, headers.get(name.lower(), "<thiếu>"))
+            check("429 có CSP", any(name.lower() in headers for name in CSP_HEADERS),
+                  {name: headers[name.lower()] for name in CSP_HEADERS if name.lower() in headers}.__str__())
             break
     check("Giới hạn đăng nhập theo IP kích hoạt", 429 in statuses, f"statuses={statuses}")
 
@@ -199,8 +205,10 @@ def limit_checks(base: str, ctx: ssl.SSLContext) -> None:
     )
     check("Giới hạn thân 64 KB trả 413 JSON", status == 413 and b"payload_too_large" in payload,
           f"HTTP {status} {payload[:80].decode('utf-8', 'replace')}")
-    check("413 có header bảo mật", "x-content-type-options" in headers,
-          headers.get("x-content-type-options", "<thiếu>"))
+    for name in SECURITY_HEADERS:
+        check(f"413 có header: {name}", name.lower() in headers, headers.get(name.lower(), "<thiếu>"))
+    check("413 có CSP", any(name.lower() in headers for name in CSP_HEADERS),
+          {name: headers[name.lower()] for name in CSP_HEADERS if name.lower() in headers}.__str__())
 
 
 def main(argv: list[str] | None = None) -> int:

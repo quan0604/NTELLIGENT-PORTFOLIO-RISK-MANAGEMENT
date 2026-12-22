@@ -100,6 +100,9 @@ server {
         add_header X-Content-Type-Options "nosniff" always;
         add_header X-Frame-Options "DENY" always;
         add_header Referrer-Policy "no-referrer" always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
+        add_header Cross-Origin-Opener-Policy "same-origin" always;
+        add_header Cross-Origin-Resource-Policy "same-origin" always;
         return 413 '{"error":{"code":"payload_too_large","message":"Nội dung yêu cầu vượt quá 64 KB.","details":[],"request_id":"$request_id"}}';
     }
 
@@ -116,6 +119,9 @@ server {
         add_header X-Content-Type-Options "nosniff" always;
         add_header X-Frame-Options "DENY" always;
         add_header Referrer-Policy "no-referrer" always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
+        add_header Cross-Origin-Opener-Policy "same-origin" always;
+        add_header Cross-Origin-Resource-Policy "same-origin" always;
         return 429 '{"error":{"code":"too_many_attempts","message":"Đăng nhập sai quá nhiều lần. Thử lại sau.","details":[],"request_id":"$request_id","retry_after_seconds":12}}';
     }
 
@@ -129,6 +135,9 @@ server {
         add_header X-Content-Type-Options "nosniff" always;
         add_header X-Frame-Options "DENY" always;
         add_header Referrer-Policy "no-referrer" always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
+        add_header Cross-Origin-Opener-Policy "same-origin" always;
+        add_header Cross-Origin-Resource-Policy "same-origin" always;
         return 429 '{"error":{"code":"rate_limited","message":"Quá nhiều yêu cầu. Thử lại sau.","details":[],"request_id":"$request_id","retry_after_seconds":5}}';
     }
 
@@ -207,6 +216,9 @@ server {
         add_header X-Content-Type-Options "nosniff" always;
         add_header X-Frame-Options "DENY" always;
         add_header Referrer-Policy "no-referrer" always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
+        add_header Cross-Origin-Opener-Policy "same-origin" always;
+        add_header Cross-Origin-Resource-Policy "same-origin" always;
         return 413 '{"error":{"code":"payload_too_large","message":"Nội dung yêu cầu vượt quá 3 MB (Nginx chặn trước khi tới ứng dụng). Tệp nhập tối đa 2 MB.","details":[],"request_id":"$request_id"}}';
     }
 
@@ -231,6 +243,9 @@ server {
         add_header X-Content-Type-Options "nosniff" always;
         add_header X-Frame-Options "DENY" always;
         add_header Referrer-Policy "no-referrer" always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
+        add_header Cross-Origin-Opener-Policy "same-origin" always;
+        add_header Cross-Origin-Resource-Policy "same-origin" always;
         add_header X-Accel-Buffering no always;
     }
 
