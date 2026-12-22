@@ -528,7 +528,7 @@ jobs:
 
   playwright:
     name: Playwright · ${{ matrix.suite }} (stack sạch)
-    if: github.ref == 'refs/heads/v3/thi-truong'
+    if: github.ref == 'refs/heads/v3/thi-truong' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/sec/sec-02-ci-'))
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:

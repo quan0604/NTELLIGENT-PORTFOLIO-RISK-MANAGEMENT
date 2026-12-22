@@ -1805,6 +1805,15 @@ def test_ci_security_job_sets_up_uv_before_pip_audit_and_keeps_minimal_permissio
     assert "--tool-exit" in npm_run
 
 
+def test_playwright_matrix_runs_for_sec02_ci_push() -> None:
+    workflow = yaml.safe_load((REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
+    condition = workflow["jobs"]["playwright"]["if"]
+    assert "github.ref == 'refs/heads/v3/thi-truong'" in condition
+    assert "github.event_name == 'push'" in condition
+    assert "startsWith(github.ref, 'refs/heads/sec/sec-02-ci-')" in condition
+    assert workflow["jobs"]["playwright"]["strategy"]["matrix"]["suite"] == ["v1", "v2"]
+
+
 def _run_gate(args: list[str]) -> subprocess.CompletedProcess[str]:
     gate_script = REPO / "security" / "audit_gate.py"
     return subprocess.run(
