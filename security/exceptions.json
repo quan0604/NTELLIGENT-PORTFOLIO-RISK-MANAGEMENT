@@ -72,6 +72,18 @@
       "reason": "Chủ dự án xác nhận mật khẩu QA cũ chỉ dùng thử cục bộ và mọi môi trường thật dùng khóa riêng từ gen-secrets; chỉ miễn đúng commit lịch sử.",
       "owner": "QA + Vận hành",
       "expires": "2027-06-30"
+    },
+    {
+      "id": "EX-PIP-PILLOW-01",
+      "tool": "pip-audit",
+      "finding": "GHSA-rr9w-vmjp-9cg9",
+      "package": "pillow",
+      "version": "13.0.0",
+      "scope": "Transitive từ reportlab==5.1.2 (backend/worker); không gọi PIL.ImageMath, không nhận ảnh/TIFF, mọi đầu vào PDF đi qua html.escape",
+      "approver": "Quân (Chủ dự án)",
+      "reason": "Chưa có bản vá trên PyPI (latest 13.0.0, PR #10641 đã merge); rủi ro DoS thấp do ứng dụng không dùng ImageMath và không xử lý ảnh TIFF.",
+      "owner": "DEV + QA",
+      "expires": "2027-02-28"
     }
   ]
 }
