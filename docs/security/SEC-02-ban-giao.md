@@ -18,7 +18,7 @@ QA độc lập phải kiểm lại trên đúng SHA và đích staging được
 | Nhánh triển khai | `sec/sec-02` (worktree riêng `brave-tiger`) |
 | SHA sản phẩm ứng viên | `bce2178fe35c34094e05db4e85697c1460f751c6` (commit mã nguồn cuối sau QA C8; đóng băng) |
 | SHA hồ sơ | Commit tài liệu/bằng chứng sau SHA sản phẩm; khác SHA sản phẩm |
-| DB revision | `0024_tweledata_fx_source` (head hiện tại; **không cần migration** cho SEC-02) |
+| DB revision | `0024_twelvedata_fx_source` (head hiện tại; **không cần migration** cho SEC-02) |
 | CI đúng SHA | **CHƯA CÓ / BLOCKED** - chưa push, `gh auth status` báo token keyring không hợp lệ và GitHub API không phân giải được lúc kiểm; cần chủ dự án duyệt push |
 
 Lệnh kiểm checkpoint đã chạy:
@@ -333,7 +333,7 @@ không đổi, và được ghi nhãn SHA rõ ràng; nó không được tính l
 | SHA hồ sơ FIX1 (đối chiếu/base) | `07f2e9549eda8489037ee29da19af90ad0440790` |
 | **SHA sản phẩm FIX2 (đóng băng)** | **`0d344de14c02a41560ac5fb65bcca7736a7d87fa`** - commit mã nguồn cuối, cha là `07f2e954...` |
 | SHA hồ sơ FIX2 | Commit kế tiếp (con của `0d344de...`) chứa tài liệu/bằng chứng FIX2; khác SHA sản phẩm, cùng nhánh `sec/sec-02-fix2`. Kiểm `git merge-base --is-ancestor 0d344de... <dossier>` = 0. SHA đầy đủ không thể tự nhúng vào chính nó, được chốt trong biên nhận bàn giao/`git rev-parse` sau commit |
-| DB revision | `0024_tweledata_fx_source` (không thêm migration ở FIX2) |
+| DB revision | `0024_twelvedata_fx_source` (không thêm migration ở FIX2) |
 | CI đúng SHA | **BLOCKED** - chưa push, `gh` chưa xác thực được; chưa có URL run/artifact CI |
 | Registry digest | **BLOCKED** - chưa có registry đích/quyền push; giữ `registry_digest: null` |
 

@@ -13,7 +13,7 @@ x-staging-ai: &staging-ai
 # Cờ FX/lịch USD cho lượt staging riêng sau này: cùng anchor cho backend và feed để hai tiến
 # trình không lệch nhãn nguồn. Mặc định false; giá trị thật chỉ truyền qua biến IPRM_STAGING_*
 # của lượt chạy đó, không có secret literal trong tệp. Lượt staging hiện tại giữ
-# IPRM_FEED_MODE=simulated ở khối feed bên dưới: muốn bật OANDA phải có overlay riêng đặt
+# IPRM_FEED_MODE=simulated ở khối feed bên dưới: muốn bật Twelve Data FX phải có overlay riêng đặt
 # IPRM_FEED_MODE=live đồng thời (preflight chặn EURUSD_LIVE=true khi feed simulated).
 x-staging-fxusd: &staging-fxusd
   IPRM_EURUSD_LIVE: ${IPRM_STAGING_EURUSD_LIVE:-false}
