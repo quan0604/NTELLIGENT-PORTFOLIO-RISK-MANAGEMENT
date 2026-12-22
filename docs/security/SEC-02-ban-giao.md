@@ -464,20 +464,21 @@ tự phê duyệt ngoại lệ hay tự ký QA.
 | Commit đồng bộ header Nginx | `f266157` (lặp đủ `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy` trên 5 khối override + mở rộng `sec02_ingress_check.py`) |
 | Commit preflight edge | `8a6e73f` (kiểm `EDGE_CSP_MODE`, `EDGE_CSP_POLICY`, `EDGE_HSTS_MAX_AGE`/`EDGE_HSTS_HOSTS` fail-closed, không echo giá trị nhạy cảm) |
 | Commit vệ sinh realtime/tài liệu | `a56c512` (sửa comment OANDA cũ trong `compose.v3.staging.yaml`, sửa typo `0024_tweledata_fx_source`, ghi chú 3 SBOM image loại trừ) |
-| SHA sản phẩm tích hợp (trước commit hồ sơ này) | `a56c512a3e6e5e0ff1fa79025da67267772b9d4a` |
+| Commit vá sau review độc lập | `4f61fef` (siết `EDGE_CSP_MODE` khớp chặt `off`/`report`/`enforce` chữ thường không khoảng trắng như `46-csp.sh`) |
+| SHA sản phẩm tích hợp (trước commit hồ sơ này) | `4f61fef80e6ffa8d96697bf18b6f0356154679d5` |
 | DB revision | `0024_twelvedata_fx_source` (không thêm migration mới) |
 
 Rà soát thêm sau merge realtime: toàn bộ 7 điểm `logger.warning` trong `backend/app/feed/runner.py` chỉ ghi tên lớp lỗi (`exc.__class__.__name__`), số đếm hoặc mốc thời gian ISO — không ghi URL, `apikey`, hay header `Authorization`.
 
-### 15.2 Kết quả kiểm chứng trên `a56c512`
+### 15.2 Kết quả kiểm chứng trên `4f61fef`
 
 | Kiểm tra | Kết quả | Ghi chú |
 |---|---|---|
-| `pytest` backend mục tiêu (`test_deploy_config.py`, `test_e1_e9_api_ps1.py`, `test_request_id.py`, `test_v3_google_oauth.py`) | **181 passed, 11 skipped** (exit 0, `--basetemp` sạch) | 11 ca skip do Windows thiếu `sh` |
-| `security/check_exceptions.py` | **PASS** (0 ngoại lệ, hợp lệ) | exit 0 |
-| `py_compile` 6 script `security/*.py` + `deploy/qa/sec02_ingress_check.py` | **PASS** | exit 0 |
-| `deploy/qa/sec02-tools-check.ps1` (Windows PowerShell 5.1) | **5/5 PASS** | exit 0 |
-| `nginx -t` (`nginx:1.27-alpine`, `20-envsubst`, `45-hsts.sh`, `46-csp.sh`, `EDGE_HSTS_MAX_AGE=300`, `EDGE_HSTS_HOSTS=localhost`, `EDGE_CSP_MODE=enforce`) | **PASS** (`syntax is ok`, `test is successful`) | Container tạm `--rm`, không đụng cổng `8443`/`9443`/`19472`/`19543` |
+| `pytest` backend mục tiêu (`test_deploy_config.py`, `test_e1_e9_api_ps1.py`, `test_request_id.py`, `test_v3_google_oauth.py`) | **183 passed, 11 skipped** (exit 0, `--basetemp` sạch) | 11 ca skip do Windows thiếu `sh` (chạy lại sau vá `4f61fef`) |
+| `security/check_exceptions.py` | **PASS** (0 ngoại lệ, hợp lệ) | exit 0 (trên `a56c512`, `security/` không đổi ở `4f61fef`) |
+| `py_compile` 6 script `security/*.py` + `deploy/qa/sec02_ingress_check.py` | **PASS** | exit 0 (trên `a56c512`, các tệp này không đổi ở `4f61fef`) |
+| `deploy/qa/sec02-tools-check.ps1` (Windows PowerShell 5.1) | **5/5 PASS** | exit 0 (trên `a56c512`, không đổi ở `4f61fef`) |
+| `nginx -t` (`nginx:1.27-alpine`, `20-envsubst`, `45-hsts.sh`, `46-csp.sh`, `EDGE_HSTS_MAX_AGE=300`, `EDGE_HSTS_HOSTS=localhost`, `EDGE_CSP_MODE=enforce`) | **PASS** (`syntax is ok`, `test is successful`) | Container tạm `--rm`, không đụng cổng `8443`/`9443`/`19472`/`19543` (`deploy/nginx/` không đổi ở `4f61fef`) |
 | `test_audit_export_pg.py`, `test_v3_password_reset_pg.py` | **SKIP / CHƯA CHẠY LẠI** | Không cấu hình DB PostgreSQL cô lập trong phiên này; bằng chứng PG cũ thuộc `e3c718d` (mục 5) |
 | Frontend `npm test` / build V3 | **CHƯA CHẠY LẠI** | Không có diff ở `frontend/src`, `package.json`, `package-lock.json` so với `793c3c7` (kết quả cũ thuộc FIX1) |
 | Runtime `sec02_ingress_check.py` / Playwright V3 E2E đầy đủ dưới CSP enforce (gồm tải `blob:`) | **CHƯA KIỂM** | Chưa dựng full stack từ SHA tích hợp |
