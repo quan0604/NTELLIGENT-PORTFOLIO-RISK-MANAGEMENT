@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, type APIRequestContext } from "@playwright/test";
+import { test } from "./fixtures";
 
 /**
  * C1 · lỗi và quyền của cảnh báo/thông báo: ngưỡng sai, loại quy tắc chỉ admin, bật/tắt lặp

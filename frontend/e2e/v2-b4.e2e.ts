@@ -2,7 +2,8 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./fixtures";
 import { psql, stackConfig } from "./v2-b3-stack";
 
 /** B4 FX-3/FX-8 browser checks; run on the HTTPS v2 stack with IPRM_AI_PROVIDER=stub. */

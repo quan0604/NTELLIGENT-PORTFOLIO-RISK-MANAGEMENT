@@ -6,9 +6,9 @@
  * không phụ thuộc form v1 và chạy được trước khi A3 hoàn tất.
  */
 import { randomBytes, randomUUID } from "node:crypto";
-import { expect, test as base, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import type { RiskAnalytics } from "../src/features/risk/risk-data";
-import { attachSafeScreenshot, seed, trackBrowserErrors } from "./fixtures";
+import { attachSafeScreenshot, seed, test as base, trackBrowserErrors } from "./fixtures";
 import { provisionRiskFixtures, type ProvisionSummary } from "./provision";
 import { expectRiskScreenMatchesApi, formatValue, postTransaction, reasonLabels } from "./risk";
 
@@ -26,7 +26,8 @@ let provisionError: string | null = null;
 
 // Cổng đăng nhập giới hạn 5 lần/phút theo IP: cả tệp đăng nhập một lần rồi tái sử dụng phiên.
 const test = base.extend<{ investor: Page }>({
-  investor: async ({ browser }, use) => {
+  investor: async ({ browser, edgeReset }, use) => {
+    void edgeReset;
     if (!storageState) throw new Error("Chưa đăng nhập tài khoản thử nghiệm của ca v2.");
     const context = await browser.newContext({ baseURL: origin, ignoreHTTPSErrors: true, storageState });
     const page = await context.newPage();

@@ -148,6 +148,23 @@ export async function expectRiskScreenMatchesApi(page: Page, api: RiskAnalytics)
   }
 }
 
+const csrfByPage = new WeakMap<Page, Promise<string>>();
+
+/** Đọc CSRF một lần cho mỗi trang/phiên thay vì gọi lại /auth/me trước từng lượt ghi. */
+function csrfFor(page: Page): Promise<string> {
+  let cached = csrfByPage.get(page);
+  if (!cached) {
+    cached = (async () => {
+      const session = await page.request.get("/api/v1/auth/me");
+      expect(session.ok()).toBe(true);
+      return (await session.json() as { csrf_token: string }).csrf_token;
+    })();
+    csrfByPage.set(page, cached);
+    cached.catch(() => csrfByPage.delete(page));
+  }
+  return cached;
+}
+
 /** Gửi giao dịch qua API thật (dùng cho ca cần nhiều dòng, tránh 21 lượt biểu mẫu). */
 export async function postTransaction(
   page: Page,
@@ -155,11 +172,8 @@ export async function postTransaction(
   payload: Record<string, unknown>,
   origin: string,
 ) {
-  const session = await page.request.get("/api/v1/auth/me");
-  expect(session.ok()).toBe(true);
-  const { csrf_token: csrf } = await session.json() as { csrf_token: string };
   const reply = await page.request.post(`/api/v1${portfolioPath}/transactions`, {
-    headers: { "X-CSRF-Token": csrf, "Idempotency-Key": `t16-${Math.random().toString(36).slice(2, 12)}`, Origin: origin },
+    headers: { "X-CSRF-Token": await csrfFor(page), "Idempotency-Key": `t16-${Math.random().toString(36).slice(2, 12)}`, Origin: origin },
     data: payload,
   });
   expect(reply.status(), `POST giao dịch: ${await reply.text()}`).toBe(201);

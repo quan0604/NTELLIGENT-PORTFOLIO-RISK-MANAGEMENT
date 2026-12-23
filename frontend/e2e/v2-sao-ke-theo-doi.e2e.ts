@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { expect, test as base, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { test as base } from "./fixtures";
 import { provisionB2, type B2ProvisionSummary } from "./provision";
 
 /**
@@ -24,7 +25,8 @@ let provision: B2ProvisionSummary;
 let benchmarkPortfolioId = "";
 
 const test = base.extend<{ appPage: Page }>({
-  appPage: async ({ browser }, use) => {
+  appPage: async ({ browser, edgeReset }, use) => {
+    void edgeReset;
     const context = await browser.newContext({ baseURL: origin, ignoreHTTPSErrors: true, storageState });
     const page = await context.newPage();
     await use(page);

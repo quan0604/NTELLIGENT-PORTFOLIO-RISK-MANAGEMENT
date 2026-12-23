@@ -5,7 +5,8 @@
  */
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { test } from "./fixtures";
 import { stackConfig, type StackConfig } from "./v2-b3-stack";
 
 const origin = new URL(process.env.IPRM_E2E_BASE_URL ?? "https://localhost:8443").origin;

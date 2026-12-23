@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./fixtures";
 
 const origin = new URL(process.env.IPRM_E2E_BASE_URL ?? "https://localhost:8443").origin;
 

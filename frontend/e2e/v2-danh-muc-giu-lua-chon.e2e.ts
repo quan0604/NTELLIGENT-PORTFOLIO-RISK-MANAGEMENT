@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type APIRequestContext, type Browser } from "@playwright/test";
-import { seed } from "./fixtures";
+import { expect, type APIRequestContext, type Browser } from "@playwright/test";
+import { seed, test } from "./fixtures";
 
 /**
  * Hồi quy G-UI1-IMP-2-R1: chọn danh mục không đứng đầu (T17) rồi sang trang khác (Giao dịch), quay lại Danh mục.

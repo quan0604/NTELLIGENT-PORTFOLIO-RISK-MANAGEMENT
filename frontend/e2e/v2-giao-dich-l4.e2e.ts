@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { expect, test as base, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { test as base } from "./fixtures";
 
 /**
  * Ca L4 Giao dịch sổ thật trên khung v2. Chỉ chạy khi stack bật VITE_UI_V2 và đặt IPRM_E2E_V2=on
@@ -14,7 +15,8 @@ let storageState: Awaited<ReturnType<APIRequestContext["storageState"]>>;
 
 // Phiên API sống trong storageState; mỗi ca mở một context đã đăng nhập sẵn.
 const test = base.extend<{ appPage: Page }>({
-  appPage: async ({ browser }, use) => {
+  appPage: async ({ browser, edgeReset }, use) => {
+    void edgeReset;
     const context = await browser.newContext({ baseURL: origin, ignoreHTTPSErrors: true, storageState });
     const page = await context.newPage();
     await use(page);
@@ -39,10 +41,20 @@ test.beforeAll(async ({ playwright }) => {
   }
 });
 
-async function csrf(page: Page): Promise<string> {
-  const reply = await page.request.get("/api/v1/auth/me");
-  expect(reply.ok()).toBe(true);
-  return ((await reply.json()) as { csrf_token: string }).csrf_token;
+const csrfByPage = new WeakMap<Page, Promise<string>>();
+
+function csrf(page: Page): Promise<string> {
+  let cached = csrfByPage.get(page);
+  if (!cached) {
+    cached = (async () => {
+      const reply = await page.request.get("/api/v1/auth/me");
+      expect(reply.ok()).toBe(true);
+      return ((await reply.json()) as { csrf_token: string }).csrf_token;
+    })();
+    csrfByPage.set(page, cached);
+    cached.catch(() => csrfByPage.delete(page));
+  }
+  return cached;
 }
 
 function writeHeaders(token: string): Record<string, string> {

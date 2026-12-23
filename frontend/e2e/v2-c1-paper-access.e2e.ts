@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, type APIRequestContext } from "@playwright/test";
+import { test } from "./fixtures";
 
 /**
  * C1 · luồng lỗi/quyền của giao dịch giấy: số lượng không hợp lệ bị 422 và người ngoài nhóm

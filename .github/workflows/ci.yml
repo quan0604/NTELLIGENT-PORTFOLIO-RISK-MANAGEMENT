@@ -566,6 +566,8 @@ jobs:
           fi
           export IPRM_E2E_COMPOSE_PROJECT="$project" IPRM_E2E_PROVISION_VIA=host
           export IPRM_E2E_REPO_ROOT="$repo_root" IPRM_E2E_COMPOSE_FILE=deploy/compose.yaml
+          # Mỗi ca Playwright nhận một bộ đếm giới hạn tần suất sạch trên stack cô lập.
+          export IPRM_E2E_RESET_EDGE_PER_TEST=1
           export IPRM_E2E_OUTPUT_DIR="$private_dir/test-results" IPRM_E2E_HTML_REPORT="$private_dir/report"
           export IPRM_E2E_ADMIN_EMAIL="qa-admin-$(openssl rand -hex 6)@example.com"
           export IPRM_E2E_ADMIN_PASSWORD="Aa7!$(openssl rand -hex 18)"

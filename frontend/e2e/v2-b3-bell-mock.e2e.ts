@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./fixtures";
 
 /** UI isolation only: mocked HTTP responses, not evidence of FX-7 on the real API. */
 test("B3 chuông · tải, rỗng, lỗi, bàn phím và đánh dấu đã đọc", async ({ page }) => {

@@ -23,7 +23,8 @@ let provisionError: string | null = null;
 let sharedState: Awaited<ReturnType<BrowserContext["storageState"]>> | undefined;
 
 const test = base.extend<{ investor: Page }>({
-  investor: async ({ browser, baseURL }, use) => {
+  investor: async ({ browser, baseURL, edgeReset }, use) => {
+    void edgeReset;
     if (!sharedState) {
       const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true });
       const page = await context.newPage();
