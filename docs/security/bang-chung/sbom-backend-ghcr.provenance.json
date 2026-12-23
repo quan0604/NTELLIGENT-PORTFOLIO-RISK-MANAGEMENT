@@ -1,0 +1,95 @@
+{
+  "schema_version": 3,
+  "generated_at": "2026-12-23T10:09:21.876253+00:00",
+  "identity_scope": "remote-ghcr-registry-digest",
+  "source_commit": "64173a3b9c1ee726c9543598c060090d1afb75ce",
+  "image": {
+    "registry_reference": "ghcr.io/quan0604/iprm-backend@sha256:6c95819aa919caa8b12a11a1378f294b6a7b80e63da5a4d10146010450ac56ac",
+    "registry_repository": "ghcr.io/quan0604/iprm-backend",
+    "registry_index_digest": "sha256:6c95819aa919caa8b12a11a1378f294b6a7b80e63da5a4d10146010450ac56ac",
+    "registry_index_media_type": "application/vnd.oci.image.index.v1+json",
+    "platform": "linux/amd64",
+    "platform_manifest_digest": "sha256:bc45cbd542285a89021d1771293a1b0199849c38ea5384b23919c3e0361d2181",
+    "platform_manifest_media_type": "application/vnd.oci.image.manifest.v1+json",
+    "attestation_manifest_digest": "sha256:9373cb30e304d766d6615c335c3b09b34a2b2b89c0107df731612dcefceacc83",
+    "local_image_id": "sha256:6c95819aa919caa8b12a11a1378f294b6a7b80e63da5a4d10146010450ac56ac",
+    "local_image_id_note": "Docker Desktop containerd store .Id; explicitly separated from registry_index_digest and platform_manifest_digest.",
+    "revision_label": "64173a3b9c1ee726c9543598c060090d1afb75ce",
+    "source_label": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT",
+    "title_label": "iprm-backend",
+    "created": "2026-12-23T06:20:43.2468111Z",
+    "rootfs_layer_count": 16,
+    "rootfs_layers": [
+      "sha256:606229031e76a82c486df00d2565c45a89bb848a4df0fb315d9c4c47b3682530",
+      "sha256:72848163ac6321aa287995de02fb1e92c4e0ebe0e614914a12032aee5cd7788c",
+      "sha256:1883e6af60b2a609c53a242bb4a3f8e9ebe1712093e5f204824b6b7b2c506fba",
+      "sha256:084d83421e337facb6bb8c3089fbf43b92b89646a7ce31a2ee98f3193c89b739",
+      "sha256:0773f8e307162f33ca8eceb297e77e473210cf67ebbb23c30c95f4f6fe30f2c9",
+      "sha256:e2e6e0222fe0d5a876baf6845f252a2643c1c5f49c5fbcc9a5d62939b9545748",
+      "sha256:a80ebf79c0cb7363ae8ec61883f6560a2e5cc357813737b0f533a50c8db28c0a",
+      "sha256:bc43e312fd8eb03e88ebb1f196626b3fce439584ff3cf9f2c9881a3b7d21984c",
+      "sha256:1df7865820349844e0e4f248226222b235b3c91368e8e47fd2205a19883c8164",
+      "sha256:e85afcee8d506cbc879645b0bea765ad7f8d0c0b468f918f240c742370975cc5",
+      "sha256:dc473aa06c866330e050147635a7b3e991a9ac4d7d8787aa60834904566ddd71",
+      "sha256:de14495c9da9bbaac6896de6c426b983994a0c4c9a988fbf199f5ebfff0b4d9e",
+      "sha256:7190a3fb5b0b77c05eb985dd5b3e65d05aef1e212b8e29caf0fe301573a7e25c",
+      "sha256:be2c034a4ed319cafc2723cc8381641f43cf4e3dfbbe2f0503567c10d39bd3f6",
+      "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef",
+      "sha256:5dbf44e574f937e5032b5dbfccb28e3e8f11791e4d2e29ae3954d686a6c4565a"
+    ]
+  },
+  "sbom": {
+    "file": "sbom-backend-ghcr.cyclonedx.json",
+    "format": "CycloneDX JSON",
+    "generator": "anchore/syft:v1.58.0 (docker-archive from exact GHCR @sha256 digest, --platform linux/amd64)",
+    "sha256": "69cc8ffc73e5a4540cbd87f6dda3da8934319e3ec9a574f3a71ba5528ea2b0cc",
+    "size_bytes": 3150611
+  },
+  "verify_packages": {
+    "status": "PASS",
+    "pypi": {
+      "components": 120,
+      "unique": 61,
+      "image": 61,
+      "matched": 61,
+      "mismatched": 0,
+      "missing_in_image": 0,
+      "extra_in_image": 0
+    },
+    "deb": {
+      "components": 105,
+      "unique": 105,
+      "image": 105,
+      "matched": 105,
+      "mismatched": 0,
+      "missing_in_image": 0,
+      "extra_in_image": 0
+    }
+  },
+  "scan": {
+    "pypi_pip_audit": {
+      "status": "PASS_WITH_APPROVED_EXCEPTION",
+      "target": "59 installed Python packages extracted directly from GHCR backend digest (backend-ghcr-installed.txt)",
+      "report_file": "pip-audit-backend-ghcr.json",
+      "findings": [
+        {
+          "package": "pillow",
+          "version": "13.0.0",
+          "id": "CVE-2026-137940",
+          "aliases": [
+            "GHSA-rr9w-vmjp-9cg9"
+          ],
+          "fix_versions": [],
+          "exception_id": "EX-PIP-PILLOW-01",
+          "exception_approver": "Quân (Chủ dự án)",
+          "exception_expires": "2027-02-28"
+        }
+      ],
+      "report_sha256": "5a9053af05cf073e55a1f60207b59db6b98e707e36ff22950b7233f549d0c58b"
+    },
+    "os_deb_scan": {
+      "status": "BLOCKED",
+      "reason": "Grype DB download timed out (>5m) on local host network; do NOT substitute CI local image scan for this GHCR digest."
+    }
+  }
+}
