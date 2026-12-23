@@ -1,7 +1,29 @@
 # Image backend cho bản demo đóng gói (T17). Không chứa .env, SECRET_KEY hay mật khẩu (xem .dockerignore).
 # Chạy bằng người dùng không phải root (uid 10001). Chỉ cài phụ thuộc chạy thật, không cài nhóm dev.
+#
+# SEC-02 (2026-12-23): base chuyển từ Debian 12 bookworm sang Debian 13 trixie
+# (python:3.12-slim-trixie, còn hạn hỗ trợ chính thức); uv chỉ tồn tại ở stage build,
+# không còn trong image runtime (uv/uvx kéo theo các crate Rust bị Grype báo Critical/High).
+# Base được ghim digest để build lặp lại được; digest lấy từ Docker Hub ngày 2026-12-23.
 
-FROM python:3.12-slim-bookworm
+FROM python:3.12-slim-trixie@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS builder
+
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never
+
+# uv 0.14.0: bản vá GHSA-hq85-5cpj-mr62 (CA store cũ) và các crate Rust đi kèm.
+RUN pip install --no-cache-dir --root-user-action=ignore uv==0.14.0
+
+WORKDIR /app
+
+# Lớp phụ thuộc tách khỏi mã nguồn để build lại nhanh khi chỉ đổi code.
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-dev --no-install-project
+
+# Stage runtime: không chứa uv, uvx, trình biên dịch hay công cụ build.
+FROM python:3.12-slim-trixie@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS runtime
 
 # SEC-02: định danh image theo revision để đối chiếu digest/tag với SHA đã đóng băng.
 ARG GIT_SHA=unknown
@@ -12,25 +34,24 @@ LABEL org.opencontainers.image.revision=$GIT_SHA \
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONUTF8=1 \
-    UV_PROJECT_ENVIRONMENT=/opt/venv \
-    UV_COMPILE_BYTECODE=1 \
-    UV_LINK_MODE=copy \
     PATH=/opt/venv/bin:$PATH
 
-# Ghim phiên bản uv để kết quả build lặp lại được. --root-user-action=ignore tắt cảnh báo "pip as root"
-# của pip (cảnh báo do cách gọi pip trong Dockerfile, không ảnh hưởng chức năng).
-RUN pip install --no-cache-dir --root-user-action=ignore uv==0.11.13
-
+# Cập nhật các gói Debian đã có bản vá trong kho trixie tại thời điểm build (không đổi base digest).
 # UID 10001 lớn hơn SYS_UID_MAX nên dùng tài khoản thường (không --system); tránh cảnh báo useradd
 # "uid ... is greater than SYS_UID_MAX" khi build.
-RUN groupadd --gid 10001 app \
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/* \
+ && groupadd --gid 10001 app \
  && useradd --uid 10001 --gid app --home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin app
 
 WORKDIR /app
 
-# Lớp phụ thuộc tách khỏi mã nguồn để build lại nhanh khi chỉ đổi code.
+# Chỉ chép virtualenv đã khóa từ stage build; không chép uv/uvx.
+COPY --from=builder /opt/venv /opt/venv
+
+# Giữ tệp lock trong image để truy vết phiên bản phụ thuộc đã dùng khi build.
 COPY pyproject.toml uv.lock ./
-RUN uv sync --locked --no-dev --no-install-project
 
 COPY alembic.ini ./
 COPY migrations ./migrations
