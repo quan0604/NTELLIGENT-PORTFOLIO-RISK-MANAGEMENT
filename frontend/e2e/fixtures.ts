@@ -41,9 +41,9 @@ export function newYorkToday(now = new Date()): string {
   return `${value("year")}-${value("month")}-${value("day")}`;
 }
 
-function edgeProbe(baseUrl: URL): Promise<boolean> {
+function edgeProbe(url: URL): Promise<boolean> {
   return new Promise((resolve) => {
-    const req = httpsRequest(baseUrl, { method: "GET", rejectUnauthorized: false, timeout: 2_000 }, (res) => {
+    const req = httpsRequest(url, { method: "GET", rejectUnauthorized: false, timeout: 2_000 }, (res) => {
       res.resume();
       resolve(res.statusCode === 200);
     });
@@ -57,12 +57,15 @@ function edgeProbe(baseUrl: URL): Promise<boolean> {
 }
 
 async function waitForEdge(baseUrl: URL, timeoutMs = 30_000): Promise<void> {
+  const healthUrl = new URL("/api/v1/health", baseUrl);
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    if (await edgeProbe(baseUrl)) return;
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    // Phải kiểm cả `/` (frontend) lẫn `/api/v1/health` (proxy backend qua DNS nội bộ Docker)
+    // để tránh test đầu tệp gọi `/api/v1/auth/register` hoặc `/login` khi edge chưa kịp nối backend.
+    if ((await edgeProbe(baseUrl)) && (await edgeProbe(healthUrl))) return;
+    await new Promise((resolve) => setTimeout(resolve, 200));
   }
-  throw new Error(`Edge chưa sẵn sàng sau khi khởi động lại: ${baseUrl.origin}`);
+  throw new Error(`Edge/API chưa sẵn sàng sau khi khởi động lại: ${baseUrl.origin}`);
 }
 
 /**
