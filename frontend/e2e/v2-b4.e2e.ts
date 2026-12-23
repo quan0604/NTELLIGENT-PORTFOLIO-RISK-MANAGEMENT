@@ -856,6 +856,8 @@ test("B4 đổi danh mục · phản hồi Tin tức đến muộn của danh m�
   await page.getByRole("tab", { name: "Tin tức", exact: true }).click();
   await caught;
 
+  // Chờ api_by_ip nạp lại trước khi mở danh mục thứ hai trong cùng ca.
+  await page.waitForTimeout(10_000);
   await page.goto(`/#/danh-muc?p=${encodeURIComponent(secondPortfolio)}`);
   await expect(page.getByRole("heading", { name: "Tóm tắt AI", exact: true })).toBeVisible({ timeout: 20_000 });
   await page.getByLabel("Ngày chốt", { exact: true }).fill("2026-11-03");

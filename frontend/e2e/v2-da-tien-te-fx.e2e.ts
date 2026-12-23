@@ -200,6 +200,8 @@ test("B1/FX-1 · mua bán VND qua form khớp phí, thuế, tiền mặt, giá v
     await expect(page.locator("form.v2-tx-form")).toContainText("12.000 VND");
     await saveTrade(page);
 
+    // Chờ api_by_ip nạp lại sau 4 lượt lưu giao dịch liên tiếp trước khi mở màn hình Danh mục.
+    await page.waitForTimeout(10_000);
     await openPortfolioAt(page, id, "2026-11-04");
     await expect(page.locator("main")).toContainText("104.932.500 VND");
     await expect(page.locator("main")).toContainText("86.932.500 VND");
@@ -261,6 +263,8 @@ test("B1/FX-2 · ghi stock_dividend qua form, đúng asset_id/sàn và nắm gi�
       .getByRole("row").filter({ hasText: "Cổ tức cổ phiếu" });
     await expect(dividendRow).toContainText("XSTC");
 
+    // Chờ api_by_ip nạp lại sau 4 lượt lưu giao dịch liên tiếp trước khi mở màn hình Danh mục.
+    await page.waitForTimeout(10_000);
     await openPortfolioAt(page, id, "2026-11-04");
     await expect(page.locator("main")).toContainText("57.456.250 VND");
     await expect(page.locator("main")).toContainText("35.456.250 VND");
