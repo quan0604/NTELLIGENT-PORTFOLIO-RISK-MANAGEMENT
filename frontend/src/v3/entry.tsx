@@ -4,6 +4,7 @@ import "@fontsource-variable/inter/wght.css";
 import "@fontsource-variable/jetbrains-mono/wght.css";
 import "./design/prototype.css";
 import "./design/additions.css";
+import "./assistant/assistant.css";
 import { App } from "./App";
 import { useSmoothWheel } from "./design/useSmoothWheel";
 

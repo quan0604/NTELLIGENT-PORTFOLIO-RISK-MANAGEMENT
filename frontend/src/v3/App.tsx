@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { checkAiHealth, createInitialAiHealth, isAiConfigured, type AiChartSummary, type AiHealthState, type SuggestedAction } from "../api/aiChat";
 import { ApiError, apiRequest } from "../api/client";
 import { getCurrentSession, getPortfolios } from "../api/resources";
 import type { AuthSession, Portfolio } from "../api/types";
@@ -29,6 +30,10 @@ import { Topbar, routeTitle } from "./shell/Topbar";
 import { ErrorBlock, Loading } from "./shell/States";
 import { Toasts, type ToastItem } from "./shell/Toasts";
 import type { FeedBadgeStatus } from "./shell/StatusBadge";
+import { AssistantDrawer } from "./assistant/AssistantDrawer";
+import { buildUserContext, summarizeContextLabel } from "./assistant/context";
+import { executeSkillAction } from "./assistant/skills";
+import type { ChartCommand, ChartCommandItem } from "./assistant/types";
 
 const ROUTE_ICONS: Partial<Record<RouteId, IconName>> = {
   "tong-quan": "grid", "bieu-do": "chart", "phan-tich": "ind", "danh-muc": "wallet", "giao-dich": "list",
@@ -73,7 +78,17 @@ function V3Workspace() {
   }>({ owner: null, quotes: {}, at: {} });
   const [connectionAt, setConnectionAt] = useState(Date.now());
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiDraftPrompt, setAiDraftPrompt] = useState<string | null>(null);
+  const [aiHealth, setAiHealth] = useState<AiHealthState>(() => createInitialAiHealth());
+  const [chartSummary, setChartSummary] = useState<AiChartSummary | null>(null);
+  const [chartCommands, setChartCommands] = useState<ChartCommandItem[]>([]);
+  const [reportsRefreshTick, setReportsRefreshTick] = useState(0);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const chartCmdSeqRef = useRef(0);
+  const healthCheckSeqRef = useRef(0);
+  const aiHealthRef = useRef<AiHealthState>(aiHealth);
+  aiHealthRef.current = aiHealth;
   const [instrumentsLoading, setInstrumentsLoading] = useState(true);
   const [instrumentsError, setInstrumentsError] = useState(false);
   const [seriesSource, setSeriesSource] = useState<string | null>(null);
@@ -300,7 +315,51 @@ function V3Workspace() {
     setPaletteOpen(false);
     requestAnimationFrame(() => searchButton.current?.focus());
   }, []);
-  const handleAI = useCallback(() => addToast("Trợ lý AI", "Khung trò chuyện chưa khả dụng."), [addToast]);
+  const recheckAiHealth = useCallback(async () => {
+    const seq = ++healthCheckSeqRef.current;
+    if (!isAiConfigured()) {
+      setAiHealth(createInitialAiHealth());
+      return;
+    }
+    setAiHealth((prev) => ({ ...prev, status: "checking" }));
+    const next = await checkAiHealth();
+    if (healthCheckSeqRef.current === seq) {
+      setAiHealth(next);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (session.status !== "signed-in") return;
+    if (!isAiConfigured()) return;
+    void recheckAiHealth();
+  }, [session.status, session.userId, recheckAiHealth]);
+
+  useEffect(() => {
+    if (!aiOpen || !isAiConfigured()) return;
+    const current = aiHealthRef.current;
+    const stale = current.checkedAt === null || Date.now() - current.checkedAt > 15_000;
+    if (current.status !== "connected" || stale) {
+      void recheckAiHealth();
+    }
+  }, [aiOpen, recheckAiHealth]);
+
+  const handleAI = useCallback((prompt?: string) => {
+    if (prompt) {
+      setAiDraftPrompt(prompt);
+      setAiOpen(true);
+    } else {
+      setAiOpen((open) => !open);
+    }
+  }, []);
+
+  const dispatchChartCommand = useCallback((command: ChartCommand) => {
+    const id = ++chartCmdSeqRef.current;
+    setChartCommands((prev) => [...prev, { id, command }]);
+  }, []);
+
+  const consumeChartCommand = useCallback((id: number) => {
+    setChartCommands((prev) => prev.filter((item) => item.id !== id));
+  }, []);
 
   useEffect(() => {
     const onKeys = (event: KeyboardEvent) => {
@@ -329,6 +388,72 @@ function V3Workspace() {
   }, [session.csrfToken, addToast]);
 
   const effectivePortfolioId = route.params.get("p") ?? selectedPortfolioId ?? portfolios[0]?.id ?? null;
+  const activePortfolio = useMemo(
+    () => portfolios.find((portfolio) => portfolio.id === effectivePortfolioId) ?? null,
+    [portfolios, effectivePortfolioId],
+  );
+  const aiSessionId = `iprm-${session.userId ?? "guest"}`;
+  const aiContextLabel = useMemo(
+    () =>
+      summarizeContextLabel({
+        routeId: route.id,
+        instrumentSymbol: effectiveInstrument?.symbol ?? null,
+        interval: activeInterval,
+        portfolioName: activePortfolio?.name ?? null,
+      }),
+    [route.id, effectiveInstrument?.symbol, activeInterval, activePortfolio?.name],
+  );
+  const aiUserContext = useMemo(
+    () =>
+      buildUserContext({
+        routeId: route.id,
+        activePortfolio,
+        portfolioCount: portfolios.length,
+        instrument: effectiveInstrument,
+        interval: activeInterval,
+        livePrice: effectiveInstrument && liveQuotes[effectiveInstrument.id]?.price != null
+          ? Number(liveQuotes[effectiveInstrument.id].price)
+          : null,
+        dayChangePct: effectiveInstrument && liveQuotes[effectiveInstrument.id]?.day_change_pct != null
+          ? Number(liveQuotes[effectiveInstrument.id].day_change_pct)
+          : null,
+        chartSummary: route.id === "bieu-do" ? chartSummary : null,
+      }),
+    [route.id, activePortfolio, portfolios.length, effectiveInstrument, activeInterval, liveQuotes, chartSummary],
+  );
+  const handleExecuteAiAction = useCallback(
+    (action: SuggestedAction) =>
+      executeSkillAction(action, {
+        csrfToken: session.csrfToken,
+        portfolioId: effectivePortfolioId,
+        routeId: route.id,
+        currentSymbol: effectiveInstrument?.symbol ?? null,
+        currentInterval: activeInterval,
+        findInstrument: (sym) => {
+          const upper = sym.trim().toLocaleUpperCase("en-US");
+          return instruments.find((item) => item.symbol.toLocaleUpperCase("en-US") === upper);
+        },
+        onInstrumentFlagged: (instrumentId) => {
+          setInstruments((items) =>
+            items.map((item) => (item.id === instrumentId ? { ...item, flagged: true } : item)),
+          );
+        },
+        onReportCreated: () => setReportsRefreshTick((tick) => tick + 1),
+        navigate,
+        dispatchChart: dispatchChartCommand,
+        toast: addToast,
+      }),
+    [
+      session.csrfToken,
+      effectivePortfolioId,
+      route.id,
+      effectiveInstrument?.symbol,
+      activeInterval,
+      instruments,
+      dispatchChartCommand,
+      addToast,
+    ],
+  );
   const activePaperGroup = paperGroup.owner === session.userId ? paperGroup.group : null;
   const isLegacyRoute =
     route.id === "nhom-giay"
@@ -483,6 +608,7 @@ function V3Workspace() {
                   onRetryPortfolios={() => setPortfoliosRetryTick((tick) => tick + 1)}
                   csrfToken={session.csrfToken}
                   onToast={addToast}
+                  externalRefreshTick={reportsRefreshTick}
                 />
               )
               : isLegacyRoute
@@ -539,7 +665,7 @@ function V3Workspace() {
             portfolioId={effectivePortfolioId}
             csrfToken={session.csrfToken}
             onNavigate={(id, params) => navigate(id, params)}
-            onAskAssistant={() => handleAI()}
+            onAskAssistant={(prompt) => handleAI(prompt)}
             requestedSymbol={requestedSymbol || null}
             liveQuote={effectiveInstrument ? (liveQuotes[effectiveInstrument.id] ?? null) : null}
             quoteAt={effectiveInstrument ? (liveQuoteAt[effectiveInstrument.id] ?? null) : null}
@@ -566,6 +692,8 @@ function V3Workspace() {
         onBell={() => navigate("canh-bao")}
         onProfile={() => navigate("ho-so")}
         searchRef={searchButton}
+        aiOpen={aiOpen}
+        aiStatus={aiHealth.status}
       />
       <div className="view">
         {route.id === "bieu-do"
@@ -591,6 +719,10 @@ function V3Workspace() {
                   onNavigate={(id, params) => navigate(id, params)}
                   onToast={addToast}
                   onSeriesSourceChange={setSeriesSource}
+                  onAskAssistant={handleAI}
+                  chartCommands={chartCommands}
+                  onConsumeChartCommand={consumeChartCommand}
+                  onChartSummaryChange={setChartSummary}
                 />
               )
           )
@@ -605,6 +737,24 @@ function V3Workspace() {
       onNavigate={(id, params) => navigate(id, params)}
       onToggleFlag={(instrument) => { void toggleFlag(instrument); }}
       onAction={(action) => { if (action === "assistant") handleAI(); else addToast("Trình soạn script", "Công cụ soạn script chưa khả dụng."); }}
+    />
+    <AssistantDrawer
+      open={aiOpen}
+      sessionId={aiSessionId}
+      routeId={route.id}
+      instrumentSymbol={effectiveInstrument?.symbol ?? null}
+      contextLabel={aiContextLabel}
+      userContext={aiUserContext}
+      draftPrompt={aiDraftPrompt}
+      onConsumeDraftPrompt={() => setAiDraftPrompt(null)}
+      health={aiHealth}
+      onRecheckHealth={() => { void recheckAiHealth(); }}
+      onExecuteAction={handleExecuteAiAction}
+      onNavigateProfile={() => {
+        setAiOpen(false);
+        navigate("ho-so");
+      }}
+      onClose={() => setAiOpen(false)}
     />
     <Toasts items={toasts} onDismiss={(id) => setToasts((items) => items.filter((item) => item.id !== id))} />
   </div>;

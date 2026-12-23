@@ -61,4 +61,56 @@ describe("v3 shell", () => {
     expect(toasts).toContain('aria-live="polite"');
     expect(toasts).toContain("Đã lưu");
   });
+
+  it("renders Topbar AI connection status dot and expanded state", async () => {
+    const { Topbar } = await vi.importActual<typeof import("./Topbar")>("./Topbar");
+    const connected = renderToStaticMarkup(
+      <Topbar
+        route="tong-quan"
+        status="idle"
+        unread={0}
+        displayName="An"
+        aiOpen={true}
+        aiStatus="connected"
+        onSearch={vi.fn()}
+        onAI={vi.fn()}
+        onBell={vi.fn()}
+        onProfile={vi.fn()}
+      />,
+    );
+    expect(connected).toContain('aria-expanded="true"');
+    expect(connected).toContain("ai-status-dot is-connected");
+    expect(connected).toContain("Đã kết nối");
+
+    const offline = renderToStaticMarkup(
+      <Topbar
+        route="tong-quan"
+        status="idle"
+        unread={0}
+        displayName="An"
+        aiStatus="offline"
+        onSearch={vi.fn()}
+        onAI={vi.fn()}
+        onBell={vi.fn()}
+        onProfile={vi.fn()}
+      />,
+    );
+    expect(offline).toContain("ai-status-dot is-offline");
+    expect(offline).toContain("Mất kết nối AI server");
+
+    const unconfigured = renderToStaticMarkup(
+      <Topbar
+        route="tong-quan"
+        status="idle"
+        unread={0}
+        displayName="An"
+        aiStatus="unconfigured"
+        onSearch={vi.fn()}
+        onAI={vi.fn()}
+        onBell={vi.fn()}
+        onProfile={vi.fn()}
+      />,
+    );
+    expect(unconfigured).toContain("ai-status-dot is-unconfigured");
+  });
 });

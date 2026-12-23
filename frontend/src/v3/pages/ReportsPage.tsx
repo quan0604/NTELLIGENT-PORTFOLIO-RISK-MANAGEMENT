@@ -23,6 +23,7 @@ export interface ReportsPageProps {
   onRetryPortfolios: () => void;
   csrfToken: string | null;
   onToast: (title: string, body?: string, tone?: "normal" | "warn") => void;
+  externalRefreshTick?: number;
 }
 
 export function ReportsPage({
@@ -33,6 +34,7 @@ export function ReportsPage({
   onRetryPortfolios,
   csrfToken,
   onToast,
+  externalRefreshTick = 0,
 }: ReportsPageProps) {
   const [jobs, setJobs] = useState<ReportJob[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -93,7 +95,7 @@ export function ReportsPage({
       });
 
     return () => controller.abort();
-  }, [activeId, reloadTick]);
+  }, [activeId, reloadTick, externalRefreshTick]);
 
   const pendingJobIdsKey = useMemo(
     () =>
