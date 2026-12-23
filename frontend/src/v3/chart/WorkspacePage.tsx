@@ -91,6 +91,10 @@ import {
   type ActiveIndicator,
   type IndicatorId,
 } from "./indicators";
+import type { AiChartSummary } from "../../api/aiChat";
+import { applyIndicatorAction, applyPriceActionCommand, resolvePendingChartCommand } from "../assistant/chart-bridge";
+import { computeChartSummary } from "../assistant/context";
+import type { ChartCommandItem } from "../assistant/types";
 import { SidePanel } from "./SidePanel";
 
 const INTERVAL_BUTTONS: readonly { id: WsInterval; label: string }[] = [
@@ -363,6 +367,10 @@ export interface WorkspacePageProps {
   onNavigate: (id: RouteId, params?: RouteParams) => void;
   onToast: (title: string, body?: string, tone?: "normal" | "warn") => void;
   onSeriesSourceChange: (source: string | null) => void;
+  onAskAssistant?: (prompt?: string) => void;
+  chartCommands?: readonly ChartCommandItem[];
+  onConsumeChartCommand?: (id: number) => void;
+  onChartSummaryChange?: (summary: AiChartSummary | null) => void;
 }
 
 interface SideSectionState<T> {
@@ -390,6 +398,10 @@ export function WorkspacePage({
   onNavigate,
   onToast,
   onSeriesSourceChange,
+  onAskAssistant,
+  chartCommands,
+  onConsumeChartCommand,
+  onChartSummaryChange,
 }: WorkspacePageProps) {
   const activeInstrument = selectedInstrument ?? instruments[0] ?? null;
   const selectionKey = activeInstrument
@@ -1385,6 +1397,128 @@ export function WorkspacePage({
     [],
   );
 
+  const drawHorizontalLineAt = useCallback(
+    (p: number | null) => {
+      const lastBar = displayBars[displayBars.length - 1];
+      const priceVal = p ?? (lastBar ? Number(lastBar.close) : null);
+      if (!lastBar || priceVal === null || !Number.isFinite(priceVal)) {
+        onToast("Chưa có giá hợp lệ", "Không thể vẽ đường ngang khi chưa có nến.", "warn");
+        return;
+      }
+      const created: Drawing = {
+        id: typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `drw-${Date.now()}`,
+        tool: "horizontal",
+        points: [{ t: lastBar.open_time * 1000, p: priceVal }],
+        style: { color: "#2BC4A4", width: 1.6, dash: false },
+        locked: false,
+        hidden: false,
+      };
+      const currentItems = drawingsState.key === drawingsKey ? drawingsState.items : [];
+      scheduleDrawingsSave([...currentItems, created]);
+    },
+    [displayBars, drawingsKey, drawingsState.items, drawingsState.key, onToast, scheduleDrawingsSave],
+  );
+
+  useEffect(() => {
+    if (!onChartSummaryChange) return;
+    if (!activeInstrument || displayBars.length === 0) {
+      onChartSummaryChange(null);
+      return;
+    }
+    onChartSummaryChange(computeChartSummary(activeInstrument.symbol, interval, displayBars));
+  }, [activeInstrument, displayBars, interval, onChartSummaryChange]);
+
+  useEffect(() => () => {
+    onChartSummaryChange?.(null);
+  }, [onChartSummaryChange]);
+
+  useEffect(() => {
+    if (!chartCommands || chartCommands.length === 0 || !onConsumeChartCommand) return;
+    const chartReady = Boolean(selectionKey && chartState.key === selectionKey && !requestStatus.loading);
+    const chartError = Boolean(selectionKey && requestStatus.key === selectionKey && requestStatus.error);
+    const hasBars = chartReady && displayBars.length > 0;
+
+    for (const item of chartCommands) {
+      const decision = resolvePendingChartCommand(item, {
+        activeSymbol: activeInstrument?.symbol ?? null,
+        chartReady,
+        hasBars,
+        chartError,
+      });
+      if (decision === "wait") continue;
+      if (decision === "drop_error") {
+        onToast("Không thực hiện được lệnh biểu đồ", "Không tải được dữ liệu nến để áp dụng thao tác.", "warn");
+        onConsumeChartCommand(item.id);
+        continue;
+      }
+
+      const cmd = item.command;
+      switch (cmd.kind) {
+        case "view":
+          if (cmd.range) setRangePreset(cmd.range);
+          if (cmd.chart_type) setChartType(cmd.chart_type);
+          if (cmd.reset_view) engineRef.current?.resetView();
+          break;
+        case "indicator": {
+          const { next, limitBlocked } = applyIndicatorAction(activeIndicators, cmd.action, cmd.indicators);
+          setIndicatorsState({ userId, items: next });
+          saveUserIndicators(userId, next);
+          if (limitBlocked.length > 0) {
+            onToast(
+              "Đã đạt giới hạn chỉ báo phụ",
+              `Không thể bật thêm: ${limitBlocked.join(", ")} (tối đa 2 pane phụ).`,
+              "warn",
+            );
+          }
+          break;
+        }
+        case "price_action":
+          setPriceActionConfig((prev) => applyPriceActionCommand(prev, cmd.action, cmd.features));
+          break;
+        case "draw_horizontal":
+          drawHorizontalLineAt(cmd.price);
+          break;
+        case "open_dock":
+          openDock(cmd.tab);
+          break;
+        case "open_replay":
+          if (!isReplayActive && !replayPicking) {
+            if (bars.length < MIN_REPLAY_BARS) {
+              onToast("Chưa đủ dữ liệu nến", `Cần ít nhất ${MIN_REPLAY_BARS} nến để bật chế độ Replay.`, "warn");
+            } else {
+              setReplayPicking(true);
+              engineRef.current?.startPick();
+            }
+          }
+          break;
+        case "refresh_alerts":
+          setAlertsRetry((t) => t + 1);
+          break;
+      }
+      onConsumeChartCommand(item.id);
+    }
+  }, [
+    activeIndicators,
+    activeInstrument?.symbol,
+    bars.length,
+    chartCommands,
+    chartState.key,
+    displayBars.length,
+    drawHorizontalLineAt,
+    isReplayActive,
+    onConsumeChartCommand,
+    onToast,
+    openDock,
+    replayPicking,
+    requestStatus.error,
+    requestStatus.key,
+    requestStatus.loading,
+    selectionKey,
+    userId,
+  ]);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && replayPicking) {
@@ -1917,27 +2051,11 @@ export function WorkspacePage({
         priceDigits={priceDigits}
         onClose={handleCloseCtxMenu}
         onAddAlert={(p) => openAlertDrawerFromChart(p)}
-        onAskAssistant={() => onToast("Trợ lý AI", `Hỏi trợ lý về ${sym} chưa khả dụng.`)}
-        onDrawHorizontalLine={(p) => {
-          const lastBar = displayBars[displayBars.length - 1];
-          const priceVal = p ?? (lastBar ? Number(lastBar.close) : null);
-          if (!lastBar || priceVal === null || !Number.isFinite(priceVal)) {
-            onToast("Chưa có giá hợp lệ", "Không thể vẽ đường ngang khi chưa có nến.", "warn");
-            return;
-          }
-          const created: Drawing = {
-            id: typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-              ? crypto.randomUUID()
-              : `drw-${Date.now()}`,
-            tool: "horizontal",
-            points: [{ t: lastBar.open_time * 1000, p: priceVal }],
-            style: { color: "#2BC4A4", width: 1.6, dash: false },
-            locked: false,
-            hidden: false,
-          };
-          const currentItems = drawingsState.key === drawingsKey ? drawingsState.items : [];
-          scheduleDrawingsSave([...currentItems, created]);
+        onAskAssistant={() => {
+          if (onAskAssistant) onAskAssistant(`Phân tích dữ liệu biểu đồ ${sym}`);
+          else onToast("Trợ lý AI", `Hỏi trợ lý về ${sym} chưa khả dụng.`);
         }}
+        onDrawHorizontalLine={drawHorizontalLineAt}
         onResetView={() => engineRef.current?.resetView()}
       />
 
