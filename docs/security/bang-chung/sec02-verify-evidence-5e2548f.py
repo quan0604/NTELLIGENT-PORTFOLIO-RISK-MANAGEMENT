@@ -89,6 +89,24 @@ for service in ("backend", "frontend", "edge"):
         "grype_db_schema": db["schemaVersion"], "grype_db_built": db["built"],
         "binding_and_checksums": "PASS",
     }
+assessment_path = root / "libstdc-assessment.json"
+assessment = read(assessment_path)
+assert assessment["backend_image"] == "ghcr.io/quan0604/iprm-backend@" + summary["images"]["backend"]["index_digest"]
+assert len(assessment["native_extensions_checked"]) == 4
+assert assessment["summary"]["direct_libstdcxx_consumers"] == ["numpy_fft", "numpy_multiarray", "pandas_window"]
+assert all(not item["aligned_operator_new_imports"] and not item["pbds_imports"]
+           for item in assessment["native_extensions_checked"].values())
+assert assessment["disposition"].startswith("No compatible fixed trixie package identified.")
+assert all(cid in report for cid in ("CVE-2026-102010", "CVE-2026-95619"))
+summary["libstdc_assessment"] = {
+    "sha256": checksum(assessment_path),
+    "native_extensions_checked": len(assessment["native_extensions_checked"]),
+    "dynamic_vulnerable_api_imports": 0,
+    "disposition": "conditional residual High findings",
+}
+assert report.count("## Bảng rủi ro và trạng thái SEC-02") == 1
+assert "cả 17 mục còn áp dụng có điều kiện" in report
+assert "Chưa xác minh đầy đủ" not in report
 debian = read(root / "debian-upstream.json")
 assert set(debian["records"]) == listed
 assert all(any(row[-1] == "vulnerable" for row in record["trixie"])

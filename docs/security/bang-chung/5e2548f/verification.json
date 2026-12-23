@@ -71,5 +71,11 @@
       "grype_db_built": "2026-12-23T06:20:21Z",
       "binding_and_checksums": "PASS"
     }
+  },
+  "libstdc_assessment": {
+    "sha256": "5ecd828799170abf67453b2b3d8ce2ea874f6b2b00350440e62117be1f54276f",
+    "native_extensions_checked": 4,
+    "dynamic_vulnerable_api_imports": 0,
+    "disposition": "conditional residual High findings"
   }
 }
