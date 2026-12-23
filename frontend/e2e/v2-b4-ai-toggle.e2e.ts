@@ -201,6 +201,9 @@ test("B4 FX-8 · A bật/tắt trợ lý AI qua tải lại; B đăng nhập th�
 });
 
 test("B4 FX-8 · GET /profile giữ công tắc sau reload và đổi tài khoản", async ({ page }) => {
+  test.setTimeout(60_000);
+  // Chờ cửa sổ api_by_ip nạp lại sau ca A/B phía trước trên cùng IP loopback.
+  await page.waitForTimeout(10_000);
   await registerAndSignIn(page);
   await setAssistant(page, true);
   await expectProfileStateFromGet(page, true, "reload");

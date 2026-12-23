@@ -172,9 +172,22 @@ export async function postTransaction(
   payload: Record<string, unknown>,
   origin: string,
 ) {
-  const reply = await page.request.post(`/api/v1${portfolioPath}/transactions`, {
-    headers: { "X-CSRF-Token": await csrfFor(page), "Idempotency-Key": `t16-${Math.random().toString(36).slice(2, 12)}`, Origin: origin },
-    data: payload,
-  });
-  expect(reply.status(), `POST giao dịch: ${await reply.text()}`).toBe(201);
+  const csrf = await csrfFor(page);
+  const idempotencyKey = `t16-${Math.random().toString(36).slice(2, 12)}`;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    // Giữ nhịp dưới api_by_ip (120r/m = 2 req/s) khi gửi liên tiếp 22 giao dịch trên cùng IP.
+    await page.waitForTimeout(550);
+    const reply = await page.request.post(`/api/v1${portfolioPath}/transactions`, {
+      headers: { "X-CSRF-Token": csrf, "Idempotency-Key": idempotencyKey, Origin: origin },
+      data: payload,
+    });
+    if (reply.status() === 429 && attempt < 2) {
+      const retryHeader = Number(reply.headers()["retry-after"]);
+      const waitSeconds = Number.isFinite(retryHeader) && retryHeader > 0 ? Math.min(retryHeader, 10) : 5;
+      await page.waitForTimeout(waitSeconds * 1000 + 250);
+      continue;
+    }
+    expect(reply.status(), `POST giao dịch: ${await reply.text()}`).toBe(201);
+    return;
+  }
 }

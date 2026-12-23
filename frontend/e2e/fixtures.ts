@@ -1,8 +1,5 @@
 ﻿import { randomBytes, randomUUID } from "node:crypto";
-import { execFileSync } from "node:child_process";
-import { request as httpsRequest } from "node:https";
 import { expect, test as base, type Page, type Response, type TestInfo } from "@playwright/test";
-import { stackConfig } from "./v2-b3-stack";
 
 interface Credentials {
   email: string;
@@ -41,65 +38,8 @@ export function newYorkToday(now = new Date()): string {
   return `${value("year")}-${value("month")}-${value("day")}`;
 }
 
-function edgeProbe(url: URL): Promise<boolean> {
-  return new Promise((resolve) => {
-    const req = httpsRequest(url, { method: "GET", rejectUnauthorized: false, timeout: 2_000 }, (res) => {
-      res.resume();
-      resolve(res.statusCode === 200);
-    });
-    req.on("error", () => resolve(false));
-    req.on("timeout", () => {
-      req.destroy();
-      resolve(false);
-    });
-    req.end();
-  });
-}
-
-async function waitForEdge(baseUrl: URL, timeoutMs = 30_000): Promise<void> {
-  const healthUrl = new URL("/api/v1/health", baseUrl);
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    // Phải kiểm cả `/` (frontend) lẫn `/api/v1/health` (proxy backend qua DNS nội bộ Docker)
-    // để tránh test đầu tệp gọi `/api/v1/auth/register` hoặc `/login` khi edge chưa kịp nối backend.
-    if ((await edgeProbe(baseUrl)) && (await edgeProbe(healthUrl))) return;
-    await new Promise((resolve) => setTimeout(resolve, 200));
-  }
-  throw new Error(`Edge/API chưa sẵn sàng sau khi khởi động lại: ${baseUrl.origin}`);
-}
-
-/**
- * CI chạy nhiều ca Playwright nối tiếp trên cùng một IP loopback. Giới hạn tần suất của Nginx là
- * theo IP nên bộ đếm dùng chung giữa các ca; khi bật cờ này (chỉ trên stack cô lập iprm-qa-*),
- * khởi động lại riêng container edge trước mỗi ca để xóa bộ đếm mà không nới giới hạn production.
- */
-function resetEdgePerTest(): void {
-  if (process.env.IPRM_E2E_RESET_EDGE_PER_TEST !== "1") return;
-  const cfg = stackConfig();
-  if (!cfg || !cfg.project.startsWith("iprm-qa-")) {
-    throw new Error(
-      "IPRM_E2E_RESET_EDGE_PER_TEST=1 chỉ dùng cho stack cô lập iprm-qa-* " +
-      "(cần IPRM_E2E_PROVISION_VIA=host và IPRM_E2E_COMPOSE_PROJECT=iprm-qa-...).",
-    );
-  }
-  execFileSync(
-    "docker",
-    ["compose", "-p", cfg.project, "-f", cfg.composeFile, "restart", "edge"],
-    { cwd: cfg.repoRoot, stdio: "pipe", encoding: "utf8", timeout: 120_000 },
-  );
-}
-
-const edgeReset = async ({}, use: () => Promise<void>) => {
-  if (process.env.IPRM_E2E_RESET_EDGE_PER_TEST === "1") {
-    resetEdgePerTest();
-    await waitForEdge(new URL(process.env.IPRM_E2E_BASE_URL ?? "https://localhost:8443"));
-  }
-  await use();
-};
-
-export const test = base.extend<{ investor: Page; edgeReset: void }>({
-  edgeReset: [edgeReset, { auto: true }],
-  investor: async ({ page, edgeReset: _edgeReset }, use) => {
+export const test = base.extend<{ investor: Page }>({
+  investor: async ({ page }, use) => {
     await newInvestor(page);
     await use(page);
   },

@@ -23,8 +23,7 @@ let provisionError: string | null = null;
 let sharedState: Awaited<ReturnType<BrowserContext["storageState"]>> | undefined;
 
 const test = base.extend<{ investor: Page }>({
-  investor: async ({ browser, baseURL, edgeReset }, use) => {
-    void edgeReset;
+  investor: async ({ browser, baseURL }, use) => {
     if (!sharedState) {
       const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true });
       const page = await context.newPage();
@@ -36,6 +35,8 @@ const test = base.extend<{ investor: Page }>({
     }
     const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true, storageState: sharedState });
     const page = await context.newPage();
+    // Giữ nhịp dưới ngưỡng api_by_ip (120r/m burst=60) trên cùng IP loopback mà không restart edge.
+    await page.waitForTimeout(2_000);
     await page.goto("/portfolios");
     await expect(page.getByRole("heading", { name: "Danh mục của bạn" })).toBeVisible();
     await use(page);

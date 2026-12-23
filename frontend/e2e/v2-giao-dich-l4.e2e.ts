@@ -15,8 +15,7 @@ let storageState: Awaited<ReturnType<APIRequestContext["storageState"]>>;
 
 // Phiên API sống trong storageState; mỗi ca mở một context đã đăng nhập sẵn.
 const test = base.extend<{ appPage: Page }>({
-  appPage: async ({ browser, edgeReset }, use) => {
-    void edgeReset;
+  appPage: async ({ browser }, use) => {
     const context = await browser.newContext({ baseURL: origin, ignoreHTTPSErrors: true, storageState });
     const page = await context.newPage();
     await use(page);

@@ -26,11 +26,12 @@ let provisionError: string | null = null;
 
 // Cổng đăng nhập giới hạn 5 lần/phút theo IP: cả tệp đăng nhập một lần rồi tái sử dụng phiên.
 const test = base.extend<{ investor: Page }>({
-  investor: async ({ browser, edgeReset }, use) => {
-    void edgeReset;
+  investor: async ({ browser }, use) => {
     if (!storageState) throw new Error("Chưa đăng nhập tài khoản thử nghiệm của ca v2.");
     const context = await browser.newContext({ baseURL: origin, ignoreHTTPSErrors: true, storageState });
     const page = await context.newPage();
+    // Giữ nhịp dưới ngưỡng api_by_ip (120r/m burst=60) trên cùng IP loopback mà không restart edge.
+    await page.waitForTimeout(2_000);
     await use(page);
     await context.close();
   },

@@ -90,6 +90,8 @@ async function withPage(
   const context = await browser.newContext({ baseURL: origin, ignoreHTTPSErrors: true, storageState });
   try {
     const page = await context.newPage();
+    // Giữ nhịp dưới ngưỡng api_by_ip (120r/m burst=60) giữa 6 ca nối tiếp trên cùng IP loopback.
+    await page.waitForTimeout(2_500);
     await page.goto(`/${hash}`);
     await body(page, context);
   } finally {

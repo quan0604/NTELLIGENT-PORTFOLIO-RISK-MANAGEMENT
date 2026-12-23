@@ -566,8 +566,6 @@ jobs:
           fi
           export IPRM_E2E_COMPOSE_PROJECT="$project" IPRM_E2E_PROVISION_VIA=host
           export IPRM_E2E_REPO_ROOT="$repo_root" IPRM_E2E_COMPOSE_FILE=deploy/compose.yaml
-          # Mỗi ca Playwright nhận một bộ đếm giới hạn tần suất sạch trên stack cô lập.
-          export IPRM_E2E_RESET_EDGE_PER_TEST=1
           export IPRM_E2E_OUTPUT_DIR="$private_dir/test-results" IPRM_E2E_HTML_REPORT="$private_dir/report"
           export IPRM_E2E_ADMIN_EMAIL="qa-admin-$(openssl rand -hex 6)@example.com"
           export IPRM_E2E_ADMIN_PASSWORD="Aa7!$(openssl rand -hex 18)"
@@ -605,6 +603,17 @@ jobs:
               stack_error "$base" "up -d --wait"
               return 1
             fi
+            # Chờ edge/API sẵn sàng và netlink ổn định TRƯỚC khi khởi động Chromium cho tệp mới.
+            ready=0
+            for _ in $(seq 1 30); do
+              if curl -kfsS "$IPRM_E2E_BASE_URL/api/v1/health" >/dev/null 2>&1; then ready=1; break; fi
+              sleep 0.5
+            done
+            if [ "$ready" -ne 1 ]; then
+              stack_error "$base" "health after restart edge"
+              return 1
+            fi
+            sleep 2
             echo "::group::$base"
             set +e
             # Lọc mật khẩu khỏi đầu ra trước khi ghi log hay in ra.
