@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
-import { test as base } from "./fixtures";
+import { paceApiBucket, test as base } from "./fixtures";
 
 /**
  * Ca L4 Giao dịch sổ thật trên khung v2. Chỉ chạy khi stack bật VITE_UI_V2 và đặt IPRM_E2E_V2=on
@@ -21,6 +21,10 @@ const test = base.extend<{ appPage: Page }>({
     await use(page);
     await context.close();
   },
+});
+
+test.afterEach(async () => {
+  await paceApiBucket(10_000);
 });
 
 test.beforeAll(async ({ playwright }) => {

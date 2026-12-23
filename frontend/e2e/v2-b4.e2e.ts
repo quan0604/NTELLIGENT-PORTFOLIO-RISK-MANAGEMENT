@@ -3,7 +3,11 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, type Page } from "@playwright/test";
-import { test } from "./fixtures";
+import { paceApiBucket, test } from "./fixtures";
+
+test.afterEach(async () => {
+  await paceApiBucket(10_000);
+});
 import { psql, stackConfig } from "./v2-b3-stack";
 
 /** B4 FX-3/FX-8 browser checks; run on the HTTPS v2 stack with IPRM_AI_PROVIDER=stub. */

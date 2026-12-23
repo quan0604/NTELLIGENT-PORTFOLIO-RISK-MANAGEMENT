@@ -36,7 +36,7 @@ const test = base.extend<{ investor: Page }>({
     const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true, storageState: sharedState });
     const page = await context.newPage();
     // Giữ nhịp dưới ngưỡng api_by_ip (120r/m burst=60) trên cùng IP loopback mà không restart edge.
-    await page.waitForTimeout(2_000);
+    await page.waitForTimeout(8_000);
     await page.goto("/portfolios");
     await expect(page.getByRole("heading", { name: "Danh mục của bạn" })).toBeVisible();
     await use(page);

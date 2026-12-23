@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { expect, type APIRequestContext, type Browser } from "@playwright/test";
-import { seed, test } from "./fixtures";
+import { paceApiBucket, seed, test } from "./fixtures";
+
+test.afterEach(async () => {
+  await paceApiBucket(10_000);
+});
 
 /**
  * Hồi quy G-UI1-IMP-2-R1: chọn danh mục không đứng đầu (T17) rồi sang trang khác (Giao dịch), quay lại Danh mục.

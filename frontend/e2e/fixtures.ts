@@ -38,6 +38,15 @@ export function newYorkToday(now = new Date()): string {
   return `${value("year")}-${value("month")}-${value("day")}`;
 }
 
+/**
+ * Nginx api_by_ip là 120r/m (2 req/s, burst=60) theo IP. CI chạy nhiều ca nối tiếp trên cùng
+ * loopback IP nên chờ ngắn giữa các ca để bucket nạp lại mà không nới rate-limit sản phẩm và
+ * không restart container edge (tránh net::ERR_NETWORK_CHANGED trên Linux/Chromium).
+ */
+export async function paceApiBucket(ms = 10_000): Promise<void> {
+  if (ms > 0) await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export const test = base.extend<{ investor: Page }>({
   investor: async ({ page }, use) => {
     await newInvestor(page);
