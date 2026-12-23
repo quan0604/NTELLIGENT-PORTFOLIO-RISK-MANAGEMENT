@@ -74,21 +74,14 @@ RUN chmod 0755 /usr/local/bin/docker-entrypoint.sh \
 # Tạo sẵn cho uid 10001 để volume mới kế thừa đúng quyền ghi.
 RUN mkdir -p /data/reports && chown 10001:10001 /data/reports && chmod 0755 /data/reports
 
-# SEC-02: loại các gói OS không được tiến trình ứng dụng dùng khi chạy. Các gói dưới đây chỉ phục vụ
-# shell/CLI, quản trị hệ thống hoặc module không dùng: perl-base (Module::Load/CPAN/Archive::Tar/Pod::Text),
-# bash/ncurses/readline (entrypoint và compose worker/maintenance chỉ dùng /bin/sh + sleep/date),
-# util-linux/mount/login/passwd/libuuid/libmount/libblkid (không mount/đăng nhập trong container),
-# libsqlite3 (ứng dụng dùng PostgreSQL, không import sqlite3) và openssl CLI (TLS runtime dùng libssl3t64).
-# Giữ dash + coreutils (entrypoint/worker loops), libacl1 (coreutils), libgcc-s1/libstdc++6
-# (numpy/pandas/PIL/jiter/pydantic_core/cryptography), libc6 và libssl3t64 (Python runtime/TLS).
-RUN dpkg --purge --force-depends --force-remove-essential --force-remove-protected \
-      perl-base bash ncurses-base ncurses-bin \
-      util-linux mount bsdutils login passwd \
-      libtinfo6 libncursesw6 libreadline8t64 readline-common \
-      libmount1 libblkid1 libsmartcols1 liblastlog2-2 libuuid1 libsqlite3-0 \
-      openssl openssl-provider-legacy
+# Giữ nguyên các thư viện và package hệ thống của base. Một số package cung cấp
+# thư viện cho Python hoặc là phụ thuộc của package thiết yếu. Chỉ gỡ bằng trình
+# quản lý package sau khi kiểm tra đầy đủ dependency tree và hồi quy runtime.
 
 USER 10001:10001
+
+# Kiểm tra thư viện chuẩn và các mô-đun chạy thật sau khi đóng gói.
+RUN python -c "import sqlite3, ssl, psycopg, numpy, pandas; import app.main, app.worker, app.maintenance, app.services.reports"
 
 EXPOSE 8000
 
