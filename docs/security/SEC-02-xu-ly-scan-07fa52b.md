@@ -179,8 +179,7 @@ ngoại lệ mới cho hai image này.
   Frontend, Backend/FX-0, Migration V3, Playwright v1/v2, Playwright v3 + Docker smoke, Demo v2 E1–E9,
   security scan/SBOM, Windows PowerShell, FX-0 demo-flow, gói nộp.
 - Run `51344414212` trên nhánh `sec/sec-02-ci-07fa52b` cùng SHA cũng **11/11 success**.
-- Run `pull_request` `51344438768` cùng SHA đang xếp hàng/chưa dùng làm căn cứ; không thay thế hai run
-  `push` đã hoàn tất.
+- Run `pull_request` `51344438768` cùng SHA cũng **success**; vẫn dùng hai run `push` làm căn cứ chính.
 - Local: build cả ba image mới thành công; frontend trả HTTP 200 trên cổng tạm 18080; edge khởi động,
   TLS/openssl tạo chứng chỉ và worker nginx chạy (proxy backend không có trong lượt cô lập nên không
   kiểm luồng API đầy đủ; CI Docker smoke/Playwright v3 kiểm luồng stack).
@@ -194,7 +193,7 @@ ngoại lệ mới cho hai image này.
 | Cổng | Trạng thái | Điều kiện mở lại |
 |---|---|---|
 | Ba scan Grype trực tiếp trên digest GHCR của image mới | **PASS** | Đã có báo cáo + SBOM/provenance + `verify-packages`. |
-| CI đúng SHA mới | **PASS** (run `51344423481` và `51344414212`, đều 11/11) | Giữ URL run và artifact; không dùng run `pull_request` đang xếp hàng thay thế. |
+| CI đúng SHA mới | **PASS** (run `51344423481`, `51344414212`, `51344438768`, đều 11/11) | Giữ URL run và artifact; hai run `push` là căn cứ chính. |
 | Image mới trên GHCR | **PASS** | Index/platform/attestation digest đã ghi; push trong phạm vi quyền GHCR hiện có. |
 | Critical/High backend còn lại (OS no-fix) | **BLOCKED** | Chủ dự án phê duyệt exception nhóm hoặc quyết định nâng base/chấp nhận rủi ro; cập nhật `security/exceptions.json` nếu duyệt. |
 | QA độc lập và nghiệm thu | **BLOCKED** | QA độc lập kiểm lại đúng SHA `07fa52b` và quyết định; không tự ký. |
