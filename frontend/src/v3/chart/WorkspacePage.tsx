@@ -1440,6 +1440,9 @@ export function WorkspacePage({
     const chartError = Boolean(selectionKey && requestStatus.key === selectionKey && requestStatus.error);
     const hasBars = chartReady && displayBars.length > 0;
 
+    let pendingIndicators: ActiveIndicator[] = activeIndicators;
+    let indicatorsChanged = false;
+
     for (const item of chartCommands) {
       const decision = resolvePendingChartCommand(item, {
         activeSymbol: activeInstrument?.symbol ?? null,
@@ -1462,9 +1465,9 @@ export function WorkspacePage({
           if (cmd.reset_view) engineRef.current?.resetView();
           break;
         case "indicator": {
-          const { next, limitBlocked } = applyIndicatorAction(activeIndicators, cmd.action, cmd.indicators);
-          setIndicatorsState({ userId, items: next });
-          saveUserIndicators(userId, next);
+          const { next, limitBlocked } = applyIndicatorAction(pendingIndicators, cmd.action, cmd.indicators);
+          pendingIndicators = next;
+          indicatorsChanged = true;
           if (limitBlocked.length > 0) {
             onToast(
               "Đã đạt giới hạn chỉ báo phụ",
@@ -1498,6 +1501,11 @@ export function WorkspacePage({
           break;
       }
       onConsumeChartCommand(item.id);
+    }
+
+    if (indicatorsChanged) {
+      setIndicatorsState({ userId, items: pendingIndicators });
+      saveUserIndicators(userId, pendingIndicators);
     }
   }, [
     activeIndicators,

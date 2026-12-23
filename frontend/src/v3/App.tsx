@@ -344,7 +344,7 @@ function V3Workspace() {
   }, [aiOpen, recheckAiHealth]);
 
   const handleAI = useCallback((prompt?: string) => {
-    if (prompt) {
+    if (typeof prompt === "string" && prompt.length > 0) {
       setAiDraftPrompt(prompt);
       setAiOpen(true);
     } else {
@@ -688,7 +688,7 @@ function V3Workspace() {
         unread={unread}
         displayName={displayName || "IPRM"}
         onSearch={openPalette}
-        onAI={handleAI}
+        onAI={() => handleAI()}
         onBell={() => navigate("canh-bao")}
         onProfile={() => navigate("ho-so")}
         searchRef={searchButton}

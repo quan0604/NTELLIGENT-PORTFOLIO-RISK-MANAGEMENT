@@ -174,6 +174,11 @@ export async function executeSkillAction(
         return { ok: false, message: msg };
       }
       const targetSymbol = action.params.symbol?.trim().toLocaleUpperCase("en-US") || undefined;
+      if (targetSymbol && !ctx.findInstrument(targetSymbol)) {
+        const msg = `Không tìm thấy mã ${targetSymbol}.`;
+        ctx.toast("Không tìm thấy mã", targetSymbol, "warn");
+        return { ok: false, message: msg };
+      }
       const currentSymUpper = ctx.currentSymbol?.toLocaleUpperCase("en-US");
       if (ctx.routeId !== "bieu-do" || (targetSymbol && targetSymbol !== currentSymUpper)) {
         ctx.navigate("bieu-do", targetSymbol ? { s: targetSymbol } : undefined);

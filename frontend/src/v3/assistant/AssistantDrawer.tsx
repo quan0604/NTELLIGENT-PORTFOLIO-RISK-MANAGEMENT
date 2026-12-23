@@ -19,6 +19,7 @@ import {
   canStartActionExecution,
   finishStreamMessage,
   getSuggestedPrompts,
+  isAutoExecutableAction,
   parseSafeBlocks,
   updateMessageActionState,
 } from "./assistant-model";
@@ -106,6 +107,7 @@ export function AssistantDrawer({
 
   const historyLoadedRef = useRef(Boolean(initialMessages));
   const abortRef = useRef<AbortController | null>(null);
+  const inFlightActionsRef = useRef(new Set<string>());
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const messagesRef = useRef<ChatMessageItem[]>(messages);
@@ -171,13 +173,24 @@ export function AssistantDrawer({
 
   const runActionForMessage = useCallback(
     async (messageId: string, action: SuggestedAction, forceImmediate = false) => {
+      if (inFlightActionsRef.current.has(messageId)) return;
       const target = messagesRef.current.find((m) => m.id === messageId);
       if (!forceImmediate && !canStartActionExecution(target?.actionStatus)) return;
+      inFlightActionsRef.current.add(messageId);
       setMessages((prev) => updateMessageActionState(prev, messageId, "running"));
-      const result = await onExecuteAction(action);
-      setMessages((prev) =>
-        updateMessageActionState(prev, messageId, result.ok ? "done" : "error", result),
-      );
+      try {
+        const result = await onExecuteAction(action);
+        setMessages((prev) =>
+          updateMessageActionState(prev, messageId, result.ok ? "done" : "error", result),
+        );
+      } catch (err) {
+        const message = err instanceof Error && err.message.trim() ? err.message : "Lỗi không xác định khi thực thi thao tác.";
+        setMessages((prev) =>
+          updateMessageActionState(prev, messageId, "error", { ok: false, message }),
+        );
+      } finally {
+        inFlightActionsRef.current.delete(messageId);
+      }
     },
     [onExecuteAction],
   );
@@ -216,7 +229,7 @@ export function AssistantDrawer({
             },
             onMeta: (meta) => {
               setMessages((prev) => applyStreamMeta(prev, botMsgId, meta));
-              if (meta.suggested_action && !meta.suggested_action.confirm_required) {
+              if (meta.suggested_action && isAutoExecutableAction(meta.suggested_action)) {
                 void runActionForMessage(botMsgId, meta.suggested_action, true);
               }
             },
@@ -231,8 +244,10 @@ export function AssistantDrawer({
         );
       } finally {
         setMessages((prev) => finishStreamMessage(prev, botMsgId));
-        if (abortRef.current === controller) abortRef.current = null;
-        setSending(false);
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+          setSending(false);
+        }
       }
     },
     [attachContext, runActionForMessage, sending, sessionId, userContext],
@@ -378,8 +393,8 @@ export function AssistantDrawer({
 
             const action = msg.suggestedAction;
             const previewItems = action ? formatActionParamsPreview(action) : [];
-            const showConfirmCard = Boolean(action && action.confirm_required);
-            const showAppliedChip = Boolean(action && !action.confirm_required);
+            const showConfirmCard = Boolean(action && !isAutoExecutableAction(action));
+            const showAppliedChip = Boolean(action && isAutoExecutableAction(action));
 
             return (
               <div key={msg.id} className="msg bot">

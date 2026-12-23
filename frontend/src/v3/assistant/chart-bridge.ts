@@ -1,5 +1,5 @@
 import type { PriceActionConfig } from "../chart/drawing/price-action";
-import { toggleIndicator, type ActiveIndicator, type IndicatorId } from "../chart/indicators";
+import { getIndicatorDef, toggleIndicator, type ActiveIndicator, type IndicatorId } from "../chart/indicators";
 import type { ChartCommandItem } from "./types";
 
 export function applyIndicatorAction(
@@ -11,6 +11,7 @@ export function applyIndicatorAction(
   const limitBlocked: IndicatorId[] = [];
 
   for (const id of indicators) {
+    if (!getIndicatorDef(id)) continue;
     const isActive = next.some((item) => item.t === id);
     if (action === "enable") {
       if (isActive) continue;
@@ -81,6 +82,9 @@ export function resolvePendingChartCommand(
   }
 
   if (command.kind === "view" && command.reset_view) {
+    const target = command.symbol?.trim().toLocaleUpperCase("en-US");
+    const active = state.activeSymbol?.trim().toLocaleUpperCase("en-US");
+    if (target && target !== active) return "wait";
     if (state.chartError) return "drop_error";
     if (!state.chartReady) return "wait";
     return "run";

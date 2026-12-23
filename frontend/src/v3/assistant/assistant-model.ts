@@ -1,6 +1,18 @@
-import type { AiChatMeta, AiHealthState } from "../../api/aiChat";
+import type { AiChatMeta, AiHealthState, SuggestedAction } from "../../api/aiChat";
 import type { RouteId } from "../router";
 import type { ActionCardStatus, ChatMessageItem, SkillExecutionResult } from "./types";
+
+const AUTO_EXECUTABLE_TYPES = new Set<SuggestedAction["type"]>([
+  "chart_view",
+  "chart_indicator",
+  "chart_price_action",
+  "navigate_page",
+]);
+
+/** Chỉ cho phép tự áp dụng nhóm B (điều khiển UI/biểu đồ); mọi skill ghi dữ liệu luôn phải qua xác nhận. */
+export function isAutoExecutableAction(action: SuggestedAction): boolean {
+  return AUTO_EXECUTABLE_TYPES.has(action.type) && action.confirm_required === false;
+}
 
 export interface AiHealthDisplayMeta {
   tone: "ok" | "warn" | "err" | "muted";
@@ -126,9 +138,9 @@ export function applyStreamMeta(
     if (msg.id !== messageId) return msg;
     const hasAction = Boolean(meta.suggested_action);
     const initialStatus: ActionCardStatus | undefined = hasAction
-      ? meta.suggested_action!.confirm_required
-        ? "idle"
-        : "running"
+      ? isAutoExecutableAction(meta.suggested_action!)
+        ? "running"
+        : "idle"
       : undefined;
     return {
       ...msg,

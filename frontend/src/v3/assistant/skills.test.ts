@@ -195,6 +195,14 @@ describe("executeSkillAction (all 9 skills)", () => {
     expect(res.ok).toBe(true);
     expect(ctx.navigate).toHaveBeenCalledWith("bieu-do", { s: "VNM" });
     expect(ctx.dispatchChart).toHaveBeenCalledWith({ kind: "draw_horizontal", price: 65000, targetSymbol: "VNM" });
+
+    const unknownCtx = makeCtx({ routeId: "tong-quan", currentSymbol: "BTCUSDT" });
+    const unknownRes = await executeSkillAction(
+      { type: "chart_draw_horizontal", label: "Vẽ mã lạ", params: { symbol: "UNKNOWN", price: 100 }, confirm_required: true },
+      unknownCtx,
+    );
+    expect(unknownRes.ok).toBe(false);
+    expect(unknownCtx.dispatchChart).not.toHaveBeenCalled();
   });
 
   it("4. report_generate creates custom report when portfolio exists, else opens bao-cao with warn", async () => {

@@ -7,6 +7,7 @@ import {
   applyStreamDelta,
   applyStreamReplace,
   canStartActionExecution,
+  isAutoExecutableAction,
   parseSafeBlocks,
 } from "./assistant-model";
 import type { ChatMessageItem } from "./types";
@@ -52,6 +53,33 @@ describe("assistant-model", () => {
     expect(aiHealthDisplayMeta({ ...CONNECTED_HEALTH, status: "offline", lmConnected: false, detail: "Mất mạng" }).tone).toBe("err");
     expect(aiHealthDisplayMeta({ ...CONNECTED_HEALTH, status: "unconfigured", host: null, detail: "Thiếu env" }).label).toContain("Chưa cấu hình");
     expect(aiHealthDisplayMeta({ ...CONNECTED_HEALTH, status: "checking" }).tone).toBe("muted");
+  });
+
+  it("enforces client-side allowlist so write skills never auto-execute even if confirm_required is false", () => {
+    expect(
+      isAutoExecutableAction({
+        type: "price_alert",
+        label: "Alert",
+        params: { symbol: "VNM", target_price: 65000 },
+        confirm_required: false as unknown as true,
+      }),
+    ).toBe(false);
+    expect(
+      isAutoExecutableAction({
+        type: "watchlist_add",
+        label: "Flag",
+        params: { symbol: "VNM" },
+        confirm_required: false as unknown as true,
+      }),
+    ).toBe(false);
+    expect(
+      isAutoExecutableAction({
+        type: "chart_indicator",
+        label: "RSI",
+        params: { action: "enable", indicators: ["rsi"] },
+        confirm_required: false,
+      }),
+    ).toBe(true);
   });
 
   it("parses safe text blocks into paragraphs and bullet lists", () => {
@@ -134,5 +162,23 @@ describe("AssistantDrawer SSR", () => {
     expect(html).toContain("Bỏ qua");
     expect(html).toContain("Đã áp dụng:");
     expect(html).toContain("Bật RSI");
+
+    const spoofed: ChatMessageItem[] = [
+      {
+        id: "m-spoof",
+        role: "assistant",
+        content: "Thao tác bị giả mạo.",
+        suggestedAction: {
+          type: "price_alert",
+          label: "Tạo cảnh báo spoof",
+          params: { symbol: "VNM", target_price: 65000 },
+          confirm_required: false as unknown as true,
+        },
+        actionStatus: "idle",
+      },
+    ];
+    const spoofHtml = renderToStaticMarkup(<AssistantDrawer {...baseProps} open={true} initialMessages={spoofed} />);
+    expect(spoofHtml).toContain("Xác nhận");
+    expect(spoofHtml).not.toContain("Đã áp dụng:");
   });
 });

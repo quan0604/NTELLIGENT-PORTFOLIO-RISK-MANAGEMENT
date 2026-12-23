@@ -190,6 +190,37 @@ describe("streamAiChat", () => {
     expect(doneCount).toBe(1);
   });
 
+  it("handles CRLF split across chunk boundary without merging or dropping events", async () => {
+    const stream = makeSseStream([
+      "event: delta\r\ndata: {\"text\":\"A\"}\r",
+      "\n\r",
+      "\nevent: replace\r\ndata: {\"text\":\"B\"}\r\n\r\n",
+      "event: done\r\ndata: {\"ok\":true}\r\n\r\n",
+    ]);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(stream, { status: 200 })));
+
+    const deltas: string[] = [];
+    const replaces: string[] = [];
+    let doneCount = 0;
+
+    await streamAiChat(
+      { session_id: "iprm-u1", message: "test" },
+      {
+        onDelta: (t) => deltas.push(t),
+        onReplace: (t) => replaces.push(t),
+        onMeta: vi.fn(),
+        onError: vi.fn(),
+        onDone: () => { doneCount += 1; },
+      },
+      undefined,
+      CFG,
+    );
+
+    expect(deltas).toEqual(["A"]);
+    expect(replaces).toEqual(["B"]);
+    expect(doneCount).toBe(1);
+  });
+
   it("handles missing config, HTTP 401, 429, 503, and ignores AbortError", async () => {
     const errors: string[] = [];
     const handlers = {
