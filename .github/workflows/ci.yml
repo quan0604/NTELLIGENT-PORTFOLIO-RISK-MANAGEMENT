@@ -649,10 +649,26 @@ jobs:
           } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 
           if [ -n "$old_failed$new_failed" ]; then
+            echo "Collecting diagnostic evidence for failed suite ($SUITE)..."
+            mkdir -p "$private_dir/evidence"
+            dc logs --no-color edge backend worker >"$private_dir/evidence/docker-logs.txt" 2>&1 || true
+            sed -i -e "s#$IPRM_E2E_ADMIN_PASSWORD#[REDACTED]#g" "$private_dir/evidence/docker-logs.txt" || true
+            if [ -d "$private_dir/test-results" ]; then
+              find "$private_dir/test-results" -name "error-context.md" -exec cp --parents {} "$private_dir/evidence/" \; || true
+            fi
+            cp "$private_dir"/*.log "$private_dir/evidence/" 2>/dev/null || true
             echo "::error::Tệp Playwright đỏ ($SUITE): ${old_failed}${new_failed}"
             exit 1
           fi
           echo "Mọi tệp Playwright ($SUITE) đạt."
+      - name: Tải bằng chứng chẩn đoán Playwright khi lỗi
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-${{ matrix.suite }}-evidence
+          path: ${{ runner.temp }}/playwright-${{ matrix.suite }}/evidence
+          retention-days: 7
+          if-no-files-found: ignore
 
   playwright-v3:
     name: Playwright v3 và Docker smoke
