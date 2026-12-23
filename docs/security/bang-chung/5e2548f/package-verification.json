@@ -1,0 +1,24 @@
+{
+  "backend": {
+    "image": "ghcr.io/quan0604/iprm-backend@sha256:9dabf991db056f4011f9b068b76caaed8755ecb186173c60117019046ac0c4d1",
+    "result": "PASS",
+    "ecosystems": [
+      "pypi: components=59 unique=59 image=59 matched=59 mismatched=0 missing_in_image=0 extra_in_image=0 => PASS",
+      "deb: components=87 unique=87 image=87 matched=87 mismatched=0 missing_in_image=0 extra_in_image=0 => PASS"
+    ]
+  },
+  "frontend": {
+    "image": "ghcr.io/quan0604/iprm-frontend@sha256:a62051f5d785027ff4ff98d521343bed76abc54697dac4bb62af76d26da033ad",
+    "result": "PASS",
+    "ecosystems": [
+      "apk: components=31 unique=31 image=31 matched=31 mismatched=0 missing_in_image=0 extra_in_image=0 => PASS"
+    ]
+  },
+  "edge": {
+    "image": "ghcr.io/quan0604/iprm-edge@sha256:2f1f46e06596004e13c4f88899450cfc26ab1f6f7907aaa501d3ac595f318604",
+    "result": "PASS",
+    "ecosystems": [
+      "apk: components=72 unique=72 image=72 matched=72 mismatched=0 missing_in_image=0 extra_in_image=0 => PASS"
+    ]
+  }
+}

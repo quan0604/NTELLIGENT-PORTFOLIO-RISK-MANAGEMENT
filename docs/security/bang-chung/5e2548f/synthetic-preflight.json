@@ -1,0 +1,11 @@
+{
+  "revision": "5e2548f6bd4433374678e32af13b7121a6430626",
+  "synthetic_compose_preflight": "PASS",
+  "deployment": "NOT_RUN",
+  "hostname": "synthetic .invalid",
+  "ca_and_edge": "NOT_VERIFIED",
+  "hsts_approval": "NOT_VERIFIED",
+  "google_f11": "NOT_VERIFIED",
+  "staging_account_pull_deploy": "NOT_VERIFIED",
+  "secret_values_recorded": false
+}

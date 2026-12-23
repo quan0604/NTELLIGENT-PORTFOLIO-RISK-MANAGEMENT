@@ -1,0 +1,19 @@
+{
+  "revision": "5e2548f6bd4433374678e32af13b7121a6430626",
+  "image": "ghcr.io/quan0604/iprm-backend@sha256:9dabf991db056f4011f9b068b76caaed8755ecb186173c60117019046ac0c4d1",
+  "database": "PostgreSQL 17, tmpfs",
+  "db_revision": "0024_twelvedata_fx_source",
+  "network": "isolated, no published ports",
+  "sample_started_at": "2026-12-23T15:45:41.032787+00:00",
+  "checks": {
+    "migration": "PASS",
+    "health": "PASS",
+    "sample_worker": "PASS",
+    "queued_reports_processed": 2,
+    "queued_reports_done": 2,
+    "queued_reports_failed": 0,
+    "pdf_sha256_and_format": "PASS",
+    "xlsx_sha256_and_openpyxl_read": "PASS",
+    "direct_pdf_xlsx": "PASS"
+  }
+}

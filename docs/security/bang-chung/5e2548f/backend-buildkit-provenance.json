@@ -1,0 +1,76 @@
+{
+  "SLSA": {
+    "buildDefinition": {
+      "buildType": "https://github.com/moby/buildkit/blob/master/docs/attestations/slsa-definitions.md",
+      "externalParameters": {
+        "configSource": {
+          "path": "Dockerfile"
+        },
+        "request": {
+          "args": {
+            "no-cache": ""
+          },
+          "compatibilityVersion": 30,
+          "frontend": "dockerfile.v0",
+          "locals": [
+            {
+              "name": "context"
+            },
+            {
+              "name": "dockerfile"
+            }
+          ],
+          "root": {
+            "configSource": {
+              "path": "Dockerfile"
+            },
+            "request": {
+              "args": {
+                "no-cache": "",
+                "vcs:localdir:context": "backend",
+                "vcs:localdir:dockerfile": "backend",
+                "vcs:revision": "5e2548f6bd4433374678e32af13b7121a6430626",
+                "vcs:source": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT.git"
+              }
+            }
+          }
+        }
+      },
+      "internalParameters": {
+        "builderPlatform": "linux/amd64",
+        "dockerfileVersion": "1.28.0",
+        "targetPlatform": "linux/amd64"
+      },
+      "resolvedDependencies": [
+        {
+          "digest": {
+            "sha256": "d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14"
+          },
+          "uri": "pkg:docker/python@3.12-slim-trixie?digest=sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14&platform=linux%2Famd64"
+        }
+      ]
+    },
+    "runDetails": {
+      "builder": {
+        "id": ""
+      },
+      "metadata": {
+        "buildkit_completeness": {
+          "request": false,
+          "resolvedDependencies": false
+        },
+        "buildkit_metadata": {
+          "vcs": {
+            "localdir:context": "backend",
+            "localdir:dockerfile": "backend",
+            "revision": "5e2548f6bd4433374678e32af13b7121a6430626",
+            "source": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT.git"
+          }
+        },
+        "finishedOn": "2026-12-23T15:14:38.201268222Z",
+        "invocationId": "86uhegfgfgdnm8zv19loul0ni",
+        "startedOn": "2026-12-23T15:13:19.416631358Z"
+      }
+    }
+  }
+}

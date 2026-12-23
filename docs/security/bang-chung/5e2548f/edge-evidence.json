@@ -1,0 +1,13 @@
+{
+  "revision": "5e2548f6bd4433374678e32af13b7121a6430626",
+  "repository": "ghcr.io/quan0604/iprm-edge",
+  "index_digest": "sha256:2f1f46e06596004e13c4f88899450cfc26ab1f6f7907aaa501d3ac595f318604",
+  "platform": "linux/amd64",
+  "platform_digest": "sha256:69ad33e24b9c8ea0587be38a913976552933dc0fcf6928b068aace3ee95cdac0",
+  "attestation_digest": "sha256:e9ec7db1b52281fe7566415276d82998006375689eecebee7f1bdd7266fb7198",
+  "syft": "1.58.0",
+  "grype": "0.124.0",
+  "sbom_sha256": "b02da6807e2361e946010ccc6bfd55572d3bc4b09fd9fa9f6ae85b6480b1f9b0",
+  "scan_sha256": "622703bcd680e8a69596abe5641ebadb5f02704af6270c8b0e35d33b014ff87c",
+  "provenance_sha256": "b499f3b490155120dfda494834b44ed654179fc2c102139d859b62bca05015bd"
+}

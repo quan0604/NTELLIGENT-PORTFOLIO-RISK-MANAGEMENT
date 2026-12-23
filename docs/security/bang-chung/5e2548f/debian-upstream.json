@@ -1,0 +1,850 @@
+{
+  "captured_utc": "2026-12-23T15:55:41.652778+00:00",
+  "source": "Debian Security Tracker",
+  "records": {
+    "CVE-2025-69720": {
+      "url": "https://security-tracker.debian.org/tracker/CVE-2025-69720",
+      "trixie": [
+        [
+          "",
+          "trixie",
+          "6.5+20250216-2",
+          "vulnerable"
+        ]
+      ],
+      "fixed_versions": [
+        [
+          "ncurses",
+          "source",
+          "(unstable)",
+          "6.6+20251231-1",
+          "",
+          "",
+          ""
+        ]
+      ],
+      "notes": "[trixie] - ncurses <no-dsa> (Minor issue)\n[bookworm] - ncurses <no-dsa> (Minor issue)\n[bullseye] - ncurses <postponed> (Minor issue, Crash in CLI tool)\nhttps://github.com/Cao-Wuhui/CVE-2025-69720\nhttps://invisible-island.net/ncurses/NEWS.html#index-t20251213\ncheck upstream status",
+      "upstream_references": [
+        "https://github.com/Cao-Wuhui/CVE-2025-69720",
+        "https://invisible-island.net/ncurses/NEWS.html#index-t20251213"
+      ]
+    },
+    "CVE-2026-102010": {
+      "url": "https://security-tracker.debian.org/tracker/CVE-2026-102010",
+      "trixie": [
+        [
+          "",
+          "trixie",
+          "12.4.0-5",
+          "vulnerable"
+        ],
+        [
+          "gcc-13 (PTS)",
+          "trixie",
+          "13.3.0-16",
+          "vulnerable"
+        ],
+        [
+          "gcc-14 (PTS)",
+          "trixie",
+          "14.2.0-19",
+          "vulnerable"
+        ]
+      ],
+      "fixed_versions": [
+        [
+          "gcc-11",
+          "source",
+          "(unstable)",
+          "11.5.0-13",
+          "",
+          "",
+          ""
+        ],
+        [
+          "gcc-12",
+          "source",
+          "(unstable)",
+          "12.5.0-11",
+          "",
+          "",
+          "1150198"
+        ],
+        [
+          "gcc-13",
+          "source",
+          "(unstable)",
+          "13.5.0-2",
+          "",
+          "",
+          "1150197"
+        ],
+        [
+          "gcc-14",
+          "source",
+          "(unstable)",
+          "14.4.0-3",
+          "",
+          "",
+          "1150196"
+        ],
+        [
+          "gcc-15",
+          "source",
+          "(unstable)",
+          "15.3.0-5",
+          "",
+          "",
+          "1150195"
+        ],
+        [
+          "gcc-16",
+          "source",
+          "(unstable)",
+          "16.2.0-4",
+          "",
+          "",
+          "1150194"
+        ]
+      ],
+      "notes": "[trixie] - gcc-14 <no-dsa> (Minor issue)\n[trixie] - gcc-13 <no-dsa> (Minor issue)\n[trixie] - gcc-12 <no-dsa> (Minor issue)\n[bookworm] - gcc-12 <postponed> (Minor issue)\n[bookworm] - gcc-11 <ignored> (Minor issue)\nhttps://gcc.gnu.org/bugzilla/show_bug.cgi?id=127656\nhttps://gcc.gnu.org/git/?p=gcc.git;a=commit;h=aaa8351f4d2e636f9680a1f0a8ebc2f0a60611e6 (main)\nhttps://gcc.gnu.org/git/?p=gcc.git;a=commit;h=4fcaf5b1154d9cb929c5e47b509f59a801e94a5c (releases/gcc-16)\nhttps://gcc.gnu.org/git/?p=gcc.git;a=commit;h=29e51a820d76c766ae417fcba912714337b0eb17 (releases/gcc-15)\nhttps://bugzilla.redhat.com/show_bug.cgi?id=2478395",
+      "upstream_references": [
+        "https://gcc.gnu.org/bugzilla/show_bug.cgi?id=127656",
+        "https://gcc.gnu.org/git/?p=gcc.git;a=commit;h=aaa8351f4d2e636f9680a1f0a8ebc2f0a60611e6",
+        "https://gcc.gnu.org/git/?p=gcc.git;a=commit;h=4fcaf5b1154d9cb929c5e47b509f59a801e94a5c",
+        "https://gcc.gnu.org/git/?p=gcc.git;a=commit;h=29e51a820d76c766ae417fcba912714337b0eb17",
+        "https://bugzilla.redhat.com/show_bug.cgi?id=2478395"
+      ]
+    },
+    "CVE-2026-119373": {
+      "url": "https://security-tracker.debian.org/tracker/CVE-2026-119373",
+      "trixie": [
+        [
+          "",
+          "trixie",
+          "3.46.1-7+deb13u2",
+          "vulnerable"
+        ]
+      ],
+      "fixed_versions": [
+        [
+          "sqlite3",
+          "source",
+          "(unstable)",
+          "3.54.1-1",
+          "",
+          "",
+          "1152790"
+        ]
+      ],
+      "notes": "[trixie] - sqlite3 <no-dsa> (Minor issue)\nhttps://sqlite.org/bugs/info/2026-08-04T08:49:27Z\nhttps://sqlite.org/src/info/a7f8c92f62\nFixed by: https://github.com/sqlite/sqlite/commit/e1c9934f9f11a499029abb020ea715a08970da80 (version-3.54.0)",
+      "upstream_references": [
+        "https://sqlite.org/bugs/info/2026-08-04T08:49:27Z",
+        "https://sqlite.org/src/info/a7f8c92f62",
+        "https://github.com/sqlite/sqlite/commit/e1c9934f9f11a499029abb020ea715a08970da80"
+      ]
+    },
+    "CVE-2026-119374": {
+      "url": "https://security-tracker.debian.org/tracker/CVE-2026-119374",
+      "trixie": [
+        [
+          "",
+          "trixie",
+          "3.46.1-7+deb13u2",
+          "vulnerable"
+        ]
+      ],
+      "fixed_versions": [
+        [
+          "sqlite3",
+          "source",
+          "bookworm",
+          "(not affected)",
+          "",
+          "",
+          ""
+        ],
+        [
+          "sqlite3",
+          "source",
+          "(unstable)",
+          "3.54.1-1",
+          "",
+          "",
+          "1152790"
+        ]
+      ],
+      "notes": "[trixie] - sqlite3 <no-dsa> (Minor issue)\n[bookworm] - sqlite3 <not-affected> (Vulnerable function introduced later)\nhttps://sqlite.org/src/info/9cd4f9e920\nFixed by: https://github.com/sqlite/sqlite/commit/d9de6eedbe918c074c7556400fa21df5960704d9 (version-3.54.0)\nFunction introduced with: https://github.com/sqlite/sqlite/commit/68c0da6f66f6468aae09f7976ecf95cdeebca4e6 (version-3.42.0)",
+      "upstream_references": [
+        "https://sqlite.org/src/info/9cd4f9e920",
+        "https://github.com/sqlite/sqlite/commit/d9de6eedbe918c074c7556400fa21df5960704d9",
+        "https://github.com/sqlite/sqlite/commit/68c0da6f66f6468aae09f7976ecf95cdeebca4e6"
+      ]
+    },
+    "CVE-2026-119379": {
+      "url": "https://security-tracker.debian.org/tracker/CVE-2026-119379",
+      "trixie": [
+        [
+          "",
+          "trixie",
+          "3.46.1-7+deb13u2",
+          "vulnerable"
+        ]
+      ],
+      "fixed_versions": [
+        [
+          "sqlite3",
+          "source",
+          "(unstable)",
+          "3.54.1-1",
+          "",
+          "",
+          "1152790"
+        ]
+      ],
+      "notes": "[trixie] - sqlite3 <no-dsa> (Minor issue)\nhttps://sqlite.org/bugs/info/2026-08-16T10:15:25Z\nhttps://sqlite.org/src/info/3f57024aecea0f3b\nFixed by: https://github.com/sqlite/sqlite/commit/64459c87cc702d600704fb77ee40ca1782398a52 (version-3.54.0)",
+      "upstream_references": [
+        "https://sqlite.org/bugs/info/2026-08-16T10:15:25Z",
+        "https://sqlite.org/src/info/3f57024aecea0f3b",
+        "https://github.com/sqlite/sqlite/commit/64459c87cc702d600704fb77ee40ca1782398a52"
+      ]
+    },
+    "CVE-2026-119586": {
+      "url": "https://security-tracker.debian.org/tracker/CVE-2026-119586",
+      "trixie": [
+        [
+          "",
+          "trixie",
+          "3.46.1-7+deb13u2",
+          "vulnerable"
+        ]
+      ],
+      "fixed_versions": [
+        [
+          "sqlite3",
+          "source",
+          "(unstable)",
+          "3.55.0-1",
+          "",
+          "",
+          "1152878"
+        ]
+      ],
+      "notes": "[trixie] - sqlite3 <no-dsa> (Minor issue)\nhttps://sqlite.org/bugs/forumpost/7e596d7ad7152f68\nFixed by: https://github.com/sqlite/sqlite/commit/ccfe1dfde637fcb4da93ad07dbd213f83606bde0 (version-3.55.0)",
+      "upstream_references": [
+        "https://sqlite.org/bugs/forumpost/7e596d7ad7152f68",
+        "https://github.com/sqlite/sqlite/commit/ccfe1dfde637fcb4da93ad07dbd213f83606bde0"
+      ]
+    },
+    "CVE-2026-120664": {
+      "url": "https://security-tracker.debian.org/tracker/CVE-2026-120664",
+      "trixie": [
+        [
+          "",
+          "trixie",
+          "3.5.9-1~deb13u1",
+          "vulnerable"
+        ],
+        [
+          "",
+          "trixie (security)",
+          "3.5.10-1~deb13u1",
+          "vulnerable"
+        ]
+      ],
+      "fixed_versions": [
+        [
+          "openssl",
+          "source",
+          "(unstable)",
+          "(unfixed)",
+          "",
+          "",
+          ""
+        ]
+      ],
+      "notes": "[trixie] - openssl <postponed> (Minor issue, fix along with next DSA)\nhttps://openssl-library.org/news/secadv/20261222.txt",
+      "upstream_references": [
+        "https://openssl-library.org/news/secadv/20261222.txt"
+      ]
+    },
+    "CVE-2026-146837": {
+      "url": "https://security-tracker.debian.org/tracker/CVE-2026-146837",
+      "trixie": [
+        [
+          "",
+          "trixie",
+          "2.41-12+deb13u5",
+          "vulnerable"
+        ],
+        [
+          "",
+          "trixie (security)",
+          "2.41-12+deb13u6",
+          "vulnerable"
+        ]
+      ],
+      "fixed_versions": [
+        [
+          "glibc",
+          "source",
+          "(unstable)",
+          "(unfixed)",
+          "",
+          "",
+          "1157144"
+        ]
+      ],
+      "notes": "[trixie] - glibc <no-dsa> (Minor issue)\nhttps://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0035\nIntroduced with: https://sourceware.org/git/?p=glibc.git;a=commit;h=a641835acd28fabf507c5a99d7805c694c2ec7e3",
+      "upstream_references": [
+        "https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0035",
+        "https://sourceware.org/git/?p=glibc.git;a=commit;h=a641835acd28fabf507c5a99d7805c694c2ec7e3"
+      ]
+    },
+    "CVE-2026-146838": {
+      "url": "https://security-tracker.debian.org/tracker/CVE-2026-146838",
+      "trixie": [
+        [
+          "",
+          "trixie",
+          "2.41-12+deb13u5",
+          "vulnerable"
+        ],
+        [
+          "",
+          "trixie (security)",
+          "2.41-12+deb13u6",
+          "vulnerable"
+        ]
+      ],
+      "fixed_versions": [
+        [
+          "glibc",
+          "source",
+          "(unstable)",
+          "2.43-10",
+          "",
+          "",
+          "1157142"
+        ]
+      ],
+      "notes": "[trixie] - glibc <no-dsa> (Minor issue)\nhttps://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0036\nIntroduced with: https://sourceware.org/git/?p=glibc.git;a=commit;h=f5f52655ceb5152d79ca88db5293fa1136969303\nFixed by: https://sourceware.org/git/?p=glibc.git;a=commit;h=622b721b2376ca512bcc4e671c26f1de9555d9a8",
+      "upstream_references": [
+        "https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0036",
+        "https://sourceware.org/git/?p=glibc.git;a=commit;h=f5f52655ceb5152d79ca88db5293fa1136969303",
+        "https://sourceware.org/git/?p=glibc.git;a=commit;h=622b721b2376ca512bcc4e671c26f1de9555d9a8"
+      ]
+    },
+    "CVE-2026-148636": {
+      "url": "https://security-tracker.debian.org/tracker/CVE-2026-148636",
+      "trixie": [
+        [
+          "",
+          "trixie",
+          "0.020-1",
+          "vulnerable"
+        ],
+        [
+          "",
+          "trixie",
+          "5.40.1-6+deb13u1",
+          "vulnerable"
+        ]
+      ],
+      "fixed_versions": [
+        [
+          "libcpan-meta-yaml-perl",
+          "source",
+          "(unstable)",
+          "0.021-1",
+          "",
+          "",
+          "1157031"
+        ],
+        [
+          "perl",
+          "source",
+          "(unstable)",
+          "(unfixed)",
+          "",
+          "",
+          "1157032"
+        ]
+      ],
+      "notes": "[trixie] - libcpan-meta-yaml-perl <no-dsa> (Minor issue)\n[bookworm] - libcpan-meta-yaml-perl <postponed> (Minor issue)\nhttps://lists.security.metacpan.org/cve-announce/msg/45730513/",
+      "upstream_references": [
+        "https://lists.security.metacpan.org/cve-announce/msg/45730513/"
+      ]
+    },
+    "CVE-2026-151128": {
+      "url": "https://security-tracker.debian.org/tracker/CVE-2026-151128",
+      "trixie": [
+        [
+          "",
+          "trixie",
+          "5.40.1-6+deb13u1",
+          "vulnerable"
+        ]
+      ],
+      "fixed_versions": [
+        [
+          "perl",
+          "source",
+          "(unstable)",
+          "(unfixed)",
+          "",
+          "",
+          "1157740"
+        ]
+      ],
+      "notes": "https://lists.security.metacpan.org/cve-announce/msg/45820383/\nhttps://github.com/jib/module-load/commit/bbffd45e84e217201414ddf382af1766fdff2684 (0.40)",
+      "upstream_references": [
+        "https://lists.security.metacpan.org/cve-announce/msg/45820383/",
+        "https://github.com/jib/module-load/commit/bbffd45e84e217201414ddf382af1766fdff2684"
+      ]
+    },
+    "CVE-2026-151129": {
+      "url": "https://security-tracker.debian.org/tracker/CVE-2026-151129",
+      "trixie": [
+        [
+          "",
+          "trixie",
+          "5.40.1-6+deb13u1",
+          "vulnerable"
+        ]
+      ],
+      "fixed_versions": [
+        [
+          "perl",
+          "source",
+          "(unstable)",
+          "(unfixed)",
+          "",
+          "",
+          "1157740"
+        ]
+      ],
+      "notes": "https://lists.security.metacpan.org/cve-announce/msg/45820385/\nhttps://github.com/jib/module-load/commit/3caca1b990e6222f7c3f0ec64474d1e89bec7c1c (0.40)",
+      "upstream_references": [
+        "https://lists.security.metacpan.org/cve-announce/msg/45820385/",
+        "https://github.com/jib/module-load/commit/3caca1b990e6222f7c3f0ec64474d1e89bec7c1c"
+      ]
+    },
+    "CVE-2026-154739": {
+      "url": "https://security-tracker.debian.org/tracker/CVE-2026-154739",
+      "trixie": [
+        [
+          "",
+          "trixie",
+          "3.46.1-7+deb13u2",
+          "vulnerable"
+        ]
+      ],
+      "fixed_versions": [
+        [
+          "sqlite3",
+          "source",
+          "(unstable)",
+          "(unfixed)",
+          "",
+          "",
+          "1158108"
+        ]
+      ],
+      "notes": "[trixie] - sqlite3 <no-dsa> (Minor issue)\nhttps://sqlite.org/bugs/forumpost/9c774e7435\nhttps://sqlite.org/src/info/bbbd431a20\nhttps://github.com/sqlite/sqlite/commit/2f98790dd224128726c92a5771334d50fbab5f3a",
+      "upstream_references": [
+        "https://sqlite.org/bugs/forumpost/9c774e7435",
+        "https://sqlite.org/src/info/bbbd431a20",
+        "https://github.com/sqlite/sqlite/commit/2f98790dd224128726c92a5771334d50fbab5f3a"
+      ]
+    },
+    "CVE-2026-154740": {
+      "url": "https://security-tracker.debian.org/tracker/CVE-2026-154740",
+      "trixie": [
+        [
+          "",
+          "trixie",
+          "3.46.1-7+deb13u2",
+          "vulnerable"
+        ]
+      ],
+      "fixed_versions": [
+        [
+          "sqlite3",
+          "source",
+          "(unstable)",
+          "(unfixed)",
+          "",
+          "",
+          "1158108"
+        ]
+      ],
+      "notes": "[trixie] - sqlite3 <no-dsa> (Minor issue)\nhttps://sqlite.org/bugs/forumpost/3004005afe\nhttps://sqlite.org/src/info/89c3edfb3a\nhttps://github.com/sqlite/sqlite/commit/2e21a28e8d6f579abceae3e995797a866e83356e",
+      "upstream_references": [
+        "https://sqlite.org/bugs/forumpost/3004005afe",
+        "https://sqlite.org/src/info/89c3edfb3a",
+        "https://github.com/sqlite/sqlite/commit/2e21a28e8d6f579abceae3e995797a866e83356e"
+      ]
+    },
+    "CVE-2026-54369": {
+      "url": "https://security-tracker.debian.org/tracker/CVE-2026-54369",
+      "trixie": [
+        [
+          "",
+          "trixie",
+          "2.3.2-2",
+          "vulnerable"
+        ]
+      ],
+      "fixed_versions": [
+        [
+          "acl",
+          "source",
+          "(unstable)",
+          "2.4.0-1",
+          "",
+          "",
+          "1141110"
+        ]
+      ],
+      "notes": "[trixie] - acl <no-dsa> (Will be fixed first in unstable, then point release update; not to be backported by individual patches)\n[bookworm] - acl <postponed> (Minor issue; libacl acl_*_file() follow symlinks; fix adds new acl_*_at() ABI, not individually backportable)\n[bullseye] - acl <postponed> (Minor issue; libacl acl_*_file() follow symlinks; fix adds new acl_*_at() ABI, not individually backportable)\nhttps://www.openwall.com/lists/oss-security/2026/06/29/1\nFixed by: https://cgit.git.savannah.nongnu.org/cgit/acl.git/commit/?id=5906d2868ec8d3b08be556153696e6b1122eeeda (v2.4.0)\nFixed by: https://cgit.git.savannah.nongnu.org/cgit/acl.git/commit/?id=0071c6d1fea0a8a6270333baa85fb609be325c26 (v2.4.0)\nFixed by: https://cgit.git.savannah.nongnu.org/cgit/acl.git/commit/?id=170dbd3beff9bd5bdab3f72db1a04bf282f6087c (v2.4.0)\nCompatibility Notes: libacl exports new functions acl_*_at() causing problems with\nprograms that define functions of same name and link against libacl:\ntar: https://bugs.debian.org/1141146",
+      "upstream_references": [
+        "https://www.openwall.com/lists/oss-security/2026/06/29/1",
+        "https://cgit.git.savannah.nongnu.org/cgit/acl.git/commit/?id=5906d2868ec8d3b08be556153696e6b1122eeeda",
+        "https://cgit.git.savannah.nongnu.org/cgit/acl.git/commit/?id=0071c6d1fea0a8a6270333baa85fb609be325c26",
+        "https://cgit.git.savannah.nongnu.org/cgit/acl.git/commit/?id=170dbd3beff9bd5bdab3f72db1a04bf282f6087c",
+        "https://bugs.debian.org/1141146"
+      ]
+    },
+    "CVE-2026-54370": {
+      "url": "https://security-tracker.debian.org/tracker/CVE-2026-54370",
+      "trixie": [
+        [
+          "",
+          "trixie",
+          "2.3.2-2",
+          "vulnerable"
+        ]
+      ],
+      "fixed_versions": [
+        [
+          "acl",
+          "source",
+          "(unstable)",
+          "2.4.0-1",
+          "",
+          "",
+          "1141110"
+        ]
+      ],
+      "notes": "[trixie] - acl <no-dsa> (Will be fixed first in unstable, then point release update; not to be backported by individual patches)\n[bookworm] - acl <postponed> (Minor issue; local TOCTOU in recursive setfacl/chacl; fix needs 2.4.0 acl_*_at() ABI + walk_tree rewrite, not individually backportable)\n[bullseye] - acl <postponed> (Minor issue; local TOCTOU in recursive setfacl/chacl; fix needs 2.4.0 acl_*_at() ABI + walk_tree rewrite, not individually backportable)\nhttps://www.openwall.com/lists/oss-security/2026/06/29/1\nFixed by: https://cgit.git.savannah.nongnu.org/cgit/acl.git/commit/?id=601cc884a548ae9e9d246ae749e54b3272e4b1d7 (v2.4.0)\nFixed by: https://cgit.git.savannah.nongnu.org/cgit/acl.git/commit/?id=54e14e9bc545f505b379d0792a2748d9baf88700 (v2.4.0)\nFixed by: https://cgit.git.savannah.nongnu.org/cgit/acl.git/commit/?id=2c03ceefa0610d551d9cc089ce0a404cbe2d34b4 (v2.4.0)\nFixed by: https://cgit.git.savannah.nongnu.org/cgit/acl.git/commit/?id=2ee940139e9bba5005a3d987a6daecdda909089e (v2.4.0)\nThe fixes are based on a complete rewrite of the walk_tree helper.",
+      "upstream_references": [
+        "https://www.openwall.com/lists/oss-security/2026/06/29/1",
+        "https://cgit.git.savannah.nongnu.org/cgit/acl.git/commit/?id=601cc884a548ae9e9d246ae749e54b3272e4b1d7",
+        "https://cgit.git.savannah.nongnu.org/cgit/acl.git/commit/?id=54e14e9bc545f505b379d0792a2748d9baf88700",
+        "https://cgit.git.savannah.nongnu.org/cgit/acl.git/commit/?id=2c03ceefa0610d551d9cc089ce0a404cbe2d34b4",
+        "https://cgit.git.savannah.nongnu.org/cgit/acl.git/commit/?id=2ee940139e9bba5005a3d987a6daecdda909089e"
+      ]
+    },
+    "CVE-2026-76642": {
+      "url": "https://security-tracker.debian.org/tracker/CVE-2026-76642",
+      "trixie": [
+        [
+          "",
+          "trixie (security), trixie",
+          "2.41.5-0+deb13u1",
+          "vulnerable"
+        ]
+      ],
+      "fixed_versions": [
+        [
+          "util-linux",
+          "source",
+          "bookworm",
+          "(not affected)",
+          "",
+          "",
+          ""
+        ],
+        [
+          "util-linux",
+          "source",
+          "(unstable)",
+          "2.42.3-1",
+          "",
+          "",
+          ""
+        ]
+      ],
+      "notes": "[trixie] - util-linux <no-dsa> (Minor issue)\n[bookworm] - util-linux <not-affected> (Vulnerable code not present, added in 0bbc62dd, v2.39)\nhttps://github.com/util-linux/util-linux/security/advisories/GHSA-m25x-3hj9-m26f",
+      "upstream_references": [
+        "https://github.com/util-linux/util-linux/security/advisories/GHSA-m25x-3hj9-m26f"
+      ]
+    },
+    "CVE-2026-78408": {
+      "url": "https://security-tracker.debian.org/tracker/CVE-2026-78408",
+      "trixie": [
+        [
+          "",
+          "trixie (security), trixie",
+          "2.41.5-0+deb13u1",
+          "vulnerable"
+        ]
+      ],
+      "fixed_versions": [
+        [
+          "util-linux",
+          "source",
+          "bookworm",
+          "(not affected)",
+          "",
+          "",
+          ""
+        ],
+        [
+          "util-linux",
+          "source",
+          "(unstable)",
+          "2.42.4-1",
+          "",
+          "",
+          ""
+        ]
+      ],
+      "notes": "[trixie] - util-linux <no-dsa> (Minor issue)\n[bookworm] - util-linux <not-affected> (Vulnerable code not present, added in b40650b7, v2.40)\nhttps://github.com/util-linux/util-linux/security/advisories/GHSA-55fx-f4gg-cfhj\nFixed by: https://github.com/util-linux/util-linux/commit/286dd3ff41526b582ef48830de239dffbaa61f90 (v2.42.4)",
+      "upstream_references": [
+        "https://github.com/util-linux/util-linux/security/advisories/GHSA-55fx-f4gg-cfhj",
+        "https://github.com/util-linux/util-linux/commit/286dd3ff41526b582ef48830de239dffbaa61f90"
+      ]
+    },
+    "CVE-2026-78409": {
+      "url": "https://security-tracker.debian.org/tracker/CVE-2026-78409",
+      "trixie": [
+        [
+          "",
+          "trixie (security), trixie",
+          "2.41.5-0+deb13u1",
+          "vulnerable"
+        ]
+      ],
+      "fixed_versions": [
+        [
+          "util-linux",
+          "source",
+          "bookworm",
+          "(not affected)",
+          "",
+          "",
+          ""
+        ],
+        [
+          "util-linux",
+          "source",
+          "(unstable)",
+          "2.42.3-1",
+          "",
+          "",
+          ""
+        ]
+      ],
+      "notes": "[trixie] - util-linux <no-dsa> (Minor issue)\n[bookworm] - util-linux <not-affected> (Vulnerable code not present, added in v2.42)\nhttps://github.com/util-linux/util-linux/security/advisories/GHSA-8f2p-47x3-43mv",
+      "upstream_references": [
+        "https://github.com/util-linux/util-linux/security/advisories/GHSA-8f2p-47x3-43mv"
+      ]
+    },
+    "CVE-2026-78410": {
+      "url": "https://security-tracker.debian.org/tracker/CVE-2026-78410",
+      "trixie": [
+        [
+          "",
+          "trixie (security), trixie",
+          "2.41.5-0+deb13u1",
+          "vulnerable"
+        ]
+      ],
+      "fixed_versions": [
+        [
+          "util-linux",
+          "source",
+          "bookworm",
+          "(not affected)",
+          "",
+          "",
+          ""
+        ],
+        [
+          "util-linux",
+          "source",
+          "(unstable)",
+          "2.42.3-1",
+          "",
+          "",
+          ""
+        ]
+      ],
+      "notes": "[trixie] - util-linux <no-dsa> (Minor issue)\n[bookworm] - util-linux <not-affected> (Vulnerable code not present)\nhttps://github.com/util-linux/util-linux/security/advisories/GHSA-rh77-686x-2f2m",
+      "upstream_references": [
+        "https://github.com/util-linux/util-linux/security/advisories/GHSA-rh77-686x-2f2m"
+      ]
+    },
+    "CVE-2026-82560": {
+      "url": "https://security-tracker.debian.org/tracker/CVE-2026-82560",
+      "trixie": [
+        [
+          "",
+          "trixie",
+          "5.40.1-6+deb13u1",
+          "vulnerable"
+        ]
+      ],
+      "fixed_versions": [
+        [
+          "perl",
+          "source",
+          "(unstable)",
+          "(unfixed)",
+          "",
+          "",
+          "1148455"
+        ],
+        [
+          "podlators-perl",
+          "source",
+          "(unstable)",
+          "(unfixed)",
+          "",
+          "",
+          ""
+        ]
+      ],
+      "notes": "[trixie] - perl <no-dsa> (Minor issue)\n[bookworm] - perl <postponed> (Minor issue, DoS)\nhttps://lists.security.metacpan.org/cve-announce/msg/43682367/\nFixed by: https://github.com/rra/podlators/commit/70510174f69eb54aa6d617bde4e1402cd9b7c61f (release/v6.1.1)",
+      "upstream_references": [
+        "https://lists.security.metacpan.org/cve-announce/msg/43682367/",
+        "https://github.com/rra/podlators/commit/70510174f69eb54aa6d617bde4e1402cd9b7c61f"
+      ]
+    },
+    "CVE-2026-9538": {
+      "url": "https://security-tracker.debian.org/tracker/CVE-2026-9538",
+      "trixie": [
+        [
+          "",
+          "trixie",
+          "5.40.1-6+deb13u1",
+          "vulnerable"
+        ]
+      ],
+      "fixed_versions": [
+        [
+          "perl",
+          "source",
+          "experimental",
+          "5.44.0-1",
+          "",
+          "",
+          ""
+        ],
+        [
+          "perl",
+          "source",
+          "(unstable)",
+          "5.42.3-1",
+          "",
+          "",
+          "1138861"
+        ]
+      ],
+      "notes": "[trixie] - perl <postponed> (Minor issue; wait for regressions upstream sorted out)\n[bookworm] - perl <postponed> (Minor issue; wait for regressions upstream sorted out)\nhttps://lists.security.metacpan.org/cve-announce/msg/40396448/\nhttps://github.com/jib/archive-tar-new/commit/f9af01426038e29d9578825a0cd3626946ab08c7 (3.10)",
+      "upstream_references": [
+        "https://lists.security.metacpan.org/cve-announce/msg/40396448/",
+        "https://github.com/jib/archive-tar-new/commit/f9af01426038e29d9578825a0cd3626946ab08c7"
+      ]
+    },
+    "CVE-2026-95619": {
+      "url": "https://security-tracker.debian.org/tracker/CVE-2026-95619",
+      "trixie": [
+        [
+          "",
+          "trixie",
+          "12.4.0-5",
+          "vulnerable"
+        ],
+        [
+          "gcc-13 (PTS)",
+          "trixie",
+          "13.3.0-16",
+          "vulnerable"
+        ],
+        [
+          "gcc-14 (PTS)",
+          "trixie",
+          "14.2.0-19",
+          "vulnerable"
+        ]
+      ],
+      "fixed_versions": [
+        [
+          "gcc-11",
+          "source",
+          "(unstable)",
+          "11.5.0-16",
+          "",
+          "",
+          ""
+        ],
+        [
+          "gcc-12",
+          "source",
+          "(unstable)",
+          "12.5.0-14",
+          "",
+          "",
+          ""
+        ],
+        [
+          "gcc-13",
+          "source",
+          "(unstable)",
+          "13.5.0-3",
+          "",
+          "",
+          ""
+        ],
+        [
+          "gcc-14",
+          "source",
+          "(unstable)",
+          "14.4.0-3",
+          "",
+          "",
+          ""
+        ],
+        [
+          "gcc-15",
+          "source",
+          "(unstable)",
+          "15.3.0-5",
+          "",
+          "",
+          ""
+        ],
+        [
+          "gcc-16",
+          "source",
+          "(unstable)",
+          "16.2.0-4",
+          "",
+          "",
+          ""
+        ]
+      ],
+      "notes": "[trixie] - gcc-14 <no-dsa> (Minor issue)\n[trixie] - gcc-13 <no-dsa> (Minor issue)\n[trixie] - gcc-12 <no-dsa> (Minor issue)\n[bookworm] - gcc-12 <postponed> (Minor issue)\n[bookworm] - gcc-11 <postponed> (Minor issue)\nhttps://github.com/gcc-mirror/gcc/commit/59d235ffa5a69231eb42e5290d52dc8c90d28b7a (master)\nhttps://github.com/gcc-mirror/gcc/commit/d6f4bc858383e071b1a1e2b303f6622b614c37a1 (releases/gcc-16)\nhttps://github.com/gcc-mirror/gcc/commit/638de129df3a22917ff2eda13bd0fd861ca9befc (releases/gcc-15)\nhttps://github.com/gcc-mirror/gcc/commit/200183d4ab5d57575f3dfebc6af3baf649910b9e (releases/gcc-14)\nhttps://bugzilla.redhat.com/show_bug.cgi?id=2537811",
+      "upstream_references": [
+        "https://github.com/gcc-mirror/gcc/commit/59d235ffa5a69231eb42e5290d52dc8c90d28b7a",
+        "https://github.com/gcc-mirror/gcc/commit/d6f4bc858383e071b1a1e2b303f6622b614c37a1",
+        "https://github.com/gcc-mirror/gcc/commit/638de129df3a22917ff2eda13bd0fd861ca9befc",
+        "https://github.com/gcc-mirror/gcc/commit/200183d4ab5d57575f3dfebc6af3baf649910b9e",
+        "https://bugzilla.redhat.com/show_bug.cgi?id=2537811"
+      ]
+    }
+  }
+}

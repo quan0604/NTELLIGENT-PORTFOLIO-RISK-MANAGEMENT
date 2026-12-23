@@ -1,0 +1,983 @@
+{
+  "run_id": 51376217905,
+  "sha": "5e2548f6bd4433374678e32af13b7121a6430626",
+  "event": "pull_request",
+  "status": "completed",
+  "conclusion": "success",
+  "url": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/51376217905",
+  "jobs": [
+    {
+      "completedAt": "2026-12-23T16:09:17Z",
+      "conclusion": "success",
+      "databaseId": 158733787016,
+      "name": "Playwright v3 và Docker smoke",
+      "startedAt": "2026-12-23T16:02:09Z",
+      "status": "completed",
+      "steps": [
+        {
+          "completedAt": "2026-12-23T16:02:11Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "startedAt": "2026-12-23T16:02:10Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:15Z",
+          "conclusion": "success",
+          "name": "Run actions/checkout@v4",
+          "number": 2,
+          "startedAt": "2026-12-23T16:02:11Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:20Z",
+          "conclusion": "success",
+          "name": "Run actions/setup-node@v4",
+          "number": 3,
+          "startedAt": "2026-12-23T16:02:15Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:58Z",
+          "conclusion": "success",
+          "name": "Cài frontend và Chromium",
+          "number": 4,
+          "startedAt": "2026-12-23T16:02:20Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:08:54Z",
+          "conclusion": "success",
+          "name": "Build, kiểm danh sách và chạy V3 qua HTTPS loopback",
+          "number": 5,
+          "startedAt": "2026-12-23T16:02:58Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:09:13Z",
+          "conclusion": "success",
+          "name": "Smoke image frontend từ Compose v3",
+          "number": 6,
+          "startedAt": "2026-12-23T16:08:54Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:09:13Z",
+          "conclusion": "success",
+          "name": "Post Run actions/setup-node@v4",
+          "number": 11,
+          "startedAt": "2026-12-23T16:09:13Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:09:13Z",
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@v4",
+          "number": 12,
+          "startedAt": "2026-12-23T16:09:13Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:09:13Z",
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 13,
+          "startedAt": "2026-12-23T16:09:13Z",
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/51376217905/job/158733787016"
+    },
+    {
+      "completedAt": "2026-12-23T16:08:24Z",
+      "conclusion": "success",
+      "databaseId": 158733787533,
+      "name": "Demo v2 · E1–E9 (seed hai lần, hai vòng)",
+      "startedAt": "2026-12-23T16:02:13Z",
+      "status": "completed",
+      "steps": [
+        {
+          "completedAt": "2026-12-23T16:02:14Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "startedAt": "2026-12-23T16:02:14Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:16Z",
+          "conclusion": "success",
+          "name": "Run actions/checkout@v4",
+          "number": 2,
+          "startedAt": "2026-12-23T16:02:14Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:16Z",
+          "conclusion": "success",
+          "name": "Tạo .env cho stack demo v2",
+          "number": 3,
+          "startedAt": "2026-12-23T16:02:16Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:03:36Z",
+          "conclusion": "success",
+          "name": "Vòng 1 · dựng stack demo v2",
+          "number": 4,
+          "startedAt": "2026-12-23T16:02:16Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:04:04Z",
+          "conclusion": "success",
+          "name": "Vòng 1 · seed hai lần và so ids/totals",
+          "number": 5,
+          "startedAt": "2026-12-23T16:03:36Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:06:32Z",
+          "conclusion": "success",
+          "name": "Vòng 1 · tin cậy chứng chỉ edge, demo-flow v2, FailOnPurpose, security-v2",
+          "number": 6,
+          "startedAt": "2026-12-23T16:04:04Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:06:43Z",
+          "conclusion": "success",
+          "name": "Vòng 1 · dừng stack",
+          "number": 7,
+          "startedAt": "2026-12-23T16:06:32Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:07:01Z",
+          "conclusion": "success",
+          "name": "Vòng 2 · dựng stack sạch",
+          "number": 8,
+          "startedAt": "2026-12-23T16:06:43Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:07:28Z",
+          "conclusion": "success",
+          "name": "Vòng 2 · seed hai lần và so ids/totals",
+          "number": 9,
+          "startedAt": "2026-12-23T16:07:01Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:07:45Z",
+          "conclusion": "success",
+          "name": "Vòng 2 · tin cậy chứng chỉ edge và demo-flow v2",
+          "number": 10,
+          "startedAt": "2026-12-23T16:07:28Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:07:46Z",
+          "conclusion": "success",
+          "name": "Vòng 2 · sao lưu PostgreSQL và volume báo cáo (backup.sh)",
+          "number": 11,
+          "startedAt": "2026-12-23T16:07:45Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:07:47Z",
+          "conclusion": "success",
+          "name": "Vòng 2 · xóa tệp báo cáo trong volume (chuẩn bị khôi phục)",
+          "number": 12,
+          "startedAt": "2026-12-23T16:07:46Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:08:01Z",
+          "conclusion": "success",
+          "name": "Vòng 2 · khôi phục theo README (PostgreSQL và volume báo cáo)",
+          "number": 13,
+          "startedAt": "2026-12-23T16:07:47Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:08:09Z",
+          "conclusion": "success",
+          "name": "Vòng 2 · so SHA-256 sau khôi phục và tải báo cáo qua API",
+          "number": 14,
+          "startedAt": "2026-12-23T16:08:01Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:08:12Z",
+          "conclusion": "success",
+          "name": "Vòng 2 · sao lưu bằng backup.ps1 (pwsh trên Linux) và kiểm tệp mới",
+          "number": 15,
+          "startedAt": "2026-12-23T16:08:09Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:08:23Z",
+          "conclusion": "success",
+          "name": "Vòng 2 · dừng stack",
+          "number": 16,
+          "startedAt": "2026-12-23T16:08:12Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:08:23Z",
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@v4",
+          "number": 32,
+          "startedAt": "2026-12-23T16:08:23Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:08:23Z",
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 33,
+          "startedAt": "2026-12-23T16:08:23Z",
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/51376217905/job/158733787533"
+    },
+    {
+      "completedAt": "2026-12-23T16:03:01Z",
+      "conclusion": "success",
+      "databaseId": 158733787560,
+      "name": "Frontend",
+      "startedAt": "2026-12-23T16:02:22Z",
+      "status": "completed",
+      "steps": [
+        {
+          "completedAt": "2026-12-23T16:02:24Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "startedAt": "2026-12-23T16:02:23Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:26Z",
+          "conclusion": "success",
+          "name": "Run actions/checkout@v4",
+          "number": 2,
+          "startedAt": "2026-12-23T16:02:24Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:32Z",
+          "conclusion": "success",
+          "name": "Run actions/setup-node@v4",
+          "number": 3,
+          "startedAt": "2026-12-23T16:02:26Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:36Z",
+          "conclusion": "success",
+          "name": "Cài dependencies",
+          "number": 4,
+          "startedAt": "2026-12-23T16:02:32Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:42Z",
+          "conclusion": "success",
+          "name": "Test frontend",
+          "number": 5,
+          "startedAt": "2026-12-23T16:02:36Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:49Z",
+          "conclusion": "success",
+          "name": "Build frontend (v1)",
+          "number": 6,
+          "startedAt": "2026-12-23T16:02:42Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:56Z",
+          "conclusion": "success",
+          "name": "Build frontend (v2)",
+          "number": 7,
+          "startedAt": "2026-12-23T16:02:49Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:56Z",
+          "conclusion": "success",
+          "name": "Kiểm offline (dist và dist-v2)",
+          "number": 8,
+          "startedAt": "2026-12-23T16:02:56Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:58Z",
+          "conclusion": "success",
+          "name": "Kiểm kiểu E2E",
+          "number": 9,
+          "startedAt": "2026-12-23T16:02:56Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:58Z",
+          "conclusion": "success",
+          "name": "Post Run actions/setup-node@v4",
+          "number": 17,
+          "startedAt": "2026-12-23T16:02:58Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:58Z",
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@v4",
+          "number": 18,
+          "startedAt": "2026-12-23T16:02:58Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:58Z",
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 19,
+          "startedAt": "2026-12-23T16:02:58Z",
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/51376217905/job/158733787560"
+    },
+    {
+      "completedAt": "2026-12-23T16:03:50Z",
+      "conclusion": "success",
+      "databaseId": 158733787624,
+      "name": "Bảo mật chuỗi cung ứng · scan, SBOM, định danh image",
+      "startedAt": "2026-12-23T16:02:12Z",
+      "status": "completed",
+      "steps": [
+        {
+          "completedAt": "2026-12-23T16:02:15Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "startedAt": "2026-12-23T16:02:13Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:17Z",
+          "conclusion": "success",
+          "name": "Run actions/checkout@v4",
+          "number": 2,
+          "startedAt": "2026-12-23T16:02:15Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:17Z",
+          "conclusion": "success",
+          "name": "Xác minh SHA checkout đúng sự kiện",
+          "number": 3,
+          "startedAt": "2026-12-23T16:02:17Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:17Z",
+          "conclusion": "success",
+          "name": "Run actions/setup-python@v5",
+          "number": 4,
+          "startedAt": "2026-12-23T16:02:17Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:19Z",
+          "conclusion": "success",
+          "name": "Run astral-sh/setup-uv@v6",
+          "number": 5,
+          "startedAt": "2026-12-23T16:02:17Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:19Z",
+          "conclusion": "success",
+          "name": "Kiểm ngoại lệ bảo mật (hết hạn = đỏ)",
+          "number": 6,
+          "startedAt": "2026-12-23T16:02:19Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:28Z",
+          "conclusion": "success",
+          "name": "Secret scan toàn bộ lịch sử (gitleaks) và phân loại đã che",
+          "number": 7,
+          "startedAt": "2026-12-23T16:02:19Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:31Z",
+          "conclusion": "success",
+          "name": "Dependency scan backend (pip-audit)",
+          "number": 8,
+          "startedAt": "2026-12-23T16:02:28Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:33Z",
+          "conclusion": "success",
+          "name": "Dependency scan frontend (npm audit)",
+          "number": 9,
+          "startedAt": "2026-12-23T16:02:31Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:37Z",
+          "conclusion": "success",
+          "name": "SBOM nguồn (CycloneDX)",
+          "number": 10,
+          "startedAt": "2026-12-23T16:02:33Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:03:32Z",
+          "conclusion": "success",
+          "name": "Build image theo SHA và ghi định danh cục bộ",
+          "number": 11,
+          "startedAt": "2026-12-23T16:02:37Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:03:46Z",
+          "conclusion": "success",
+          "name": "SBOM image, gắn provenance cục bộ và kiểm lại",
+          "number": 12,
+          "startedAt": "2026-12-23T16:03:32Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:03:48Z",
+          "conclusion": "success",
+          "name": "Lưu bằng chứng bảo mật",
+          "number": 13,
+          "startedAt": "2026-12-23T16:03:46Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:03:48Z",
+          "conclusion": "success",
+          "name": "Post Run astral-sh/setup-uv@v6",
+          "number": 24,
+          "startedAt": "2026-12-23T16:03:48Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:03:48Z",
+          "conclusion": "success",
+          "name": "Post Run actions/setup-python@v5",
+          "number": 25,
+          "startedAt": "2026-12-23T16:03:48Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:03:48Z",
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@v4",
+          "number": 26,
+          "startedAt": "2026-12-23T16:03:48Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:03:48Z",
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 27,
+          "startedAt": "2026-12-23T16:03:48Z",
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/51376217905/job/158733787624"
+    },
+    {
+      "completedAt": "2026-12-23T16:26:54Z",
+      "conclusion": "success",
+      "databaseId": 158733787641,
+      "name": "Backend, hợp đồng và FX-0 tĩnh",
+      "startedAt": "2026-12-23T16:02:13Z",
+      "status": "completed",
+      "steps": [
+        {
+          "completedAt": "2026-12-23T16:02:16Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "startedAt": "2026-12-23T16:02:14Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:35Z",
+          "conclusion": "success",
+          "name": "Initialize containers",
+          "number": 2,
+          "startedAt": "2026-12-23T16:02:16Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:37Z",
+          "conclusion": "success",
+          "name": "Run actions/checkout@v4",
+          "number": 3,
+          "startedAt": "2026-12-23T16:02:35Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:37Z",
+          "conclusion": "success",
+          "name": "Run actions/setup-python@v5",
+          "number": 4,
+          "startedAt": "2026-12-23T16:02:37Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:40Z",
+          "conclusion": "success",
+          "name": "Run astral-sh/setup-uv@v6",
+          "number": 5,
+          "startedAt": "2026-12-23T16:02:37Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:40Z",
+          "conclusion": "success",
+          "name": "Cài dependencies",
+          "number": 6,
+          "startedAt": "2026-12-23T16:02:40Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:52Z",
+          "conclusion": "success",
+          "name": "Kiểm hợp đồng và ví dụ v2",
+          "number": 7,
+          "startedAt": "2026-12-23T16:02:40Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:26:35Z",
+          "conclusion": "success",
+          "name": "Pytest backend",
+          "number": 8,
+          "startedAt": "2026-12-23T16:02:52Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:26:39Z",
+          "conclusion": "success",
+          "name": "FX-1…7 · engine fixtures v2",
+          "number": 9,
+          "startedAt": "2026-12-23T16:26:35Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:26:45Z",
+          "conclusion": "success",
+          "name": "FX-8 stub · guard đầu ra trợ lý (G1-GAP-01)",
+          "number": 10,
+          "startedAt": "2026-12-23T16:26:39Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:26:46Z",
+          "conclusion": "success",
+          "name": "Lưu ma trận FX-8 GAP-01",
+          "number": 11,
+          "startedAt": "2026-12-23T16:26:45Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:26:46Z",
+          "conclusion": "success",
+          "name": "T18 oracle",
+          "number": 12,
+          "startedAt": "2026-12-23T16:26:46Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:26:47Z",
+          "conclusion": "success",
+          "name": "Worker smoke — thành công",
+          "number": 13,
+          "startedAt": "2026-12-23T16:26:46Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:26:49Z",
+          "conclusion": "success",
+          "name": "Worker smoke — lỗi có kiểm soát",
+          "number": 14,
+          "startedAt": "2026-12-23T16:26:47Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:26:51Z",
+          "conclusion": "success",
+          "name": "Worker smoke — lỗi SQL và rollback",
+          "number": 15,
+          "startedAt": "2026-12-23T16:26:49Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:26:51Z",
+          "conclusion": "success",
+          "name": "Kiểm job_runs",
+          "number": 16,
+          "startedAt": "2026-12-23T16:26:51Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:26:51Z",
+          "conclusion": "success",
+          "name": "Post Run astral-sh/setup-uv@v6",
+          "number": 29,
+          "startedAt": "2026-12-23T16:26:51Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:26:51Z",
+          "conclusion": "success",
+          "name": "Post Run actions/setup-python@v5",
+          "number": 30,
+          "startedAt": "2026-12-23T16:26:51Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:26:51Z",
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@v4",
+          "number": 31,
+          "startedAt": "2026-12-23T16:26:51Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:26:52Z",
+          "conclusion": "success",
+          "name": "Stop containers",
+          "number": 32,
+          "startedAt": "2026-12-23T16:26:51Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:26:52Z",
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 33,
+          "startedAt": "2026-12-23T16:26:52Z",
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/51376217905/job/158733787641"
+    },
+    {
+      "completedAt": "2026-12-23T16:02:27Z",
+      "conclusion": "success",
+      "databaseId": 158733787683,
+      "name": "Windows PowerShell 5.1 · cú pháp deploy/**/*.ps1",
+      "startedAt": "2026-12-23T16:02:10Z",
+      "status": "completed",
+      "steps": [
+        {
+          "completedAt": "2026-12-23T16:02:13Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "startedAt": "2026-12-23T16:02:12Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:20Z",
+          "conclusion": "success",
+          "name": "Run actions/checkout@v4",
+          "number": 2,
+          "startedAt": "2026-12-23T16:02:13Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:23Z",
+          "conclusion": "success",
+          "name": "Kiểm âm rồi phân tích cú pháp deploy/**/*.ps1",
+          "number": 3,
+          "startedAt": "2026-12-23T16:02:20Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:25Z",
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@v4",
+          "number": 6,
+          "startedAt": "2026-12-23T16:02:23Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:25Z",
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 7,
+          "startedAt": "2026-12-23T16:02:25Z",
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/51376217905/job/158733787683"
+    },
+    {
+      "completedAt": "2026-12-23T16:02:47Z",
+      "conclusion": "success",
+      "databaseId": 158733787770,
+      "name": "Migration V3 trên PostgreSQL 17",
+      "startedAt": "2026-12-23T16:02:12Z",
+      "status": "completed",
+      "steps": [
+        {
+          "completedAt": "2026-12-23T16:02:14Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "startedAt": "2026-12-23T16:02:13Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:32Z",
+          "conclusion": "success",
+          "name": "Initialize containers",
+          "number": 2,
+          "startedAt": "2026-12-23T16:02:14Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:34Z",
+          "conclusion": "success",
+          "name": "Run actions/checkout@v4",
+          "number": 3,
+          "startedAt": "2026-12-23T16:02:32Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:34Z",
+          "conclusion": "success",
+          "name": "Run actions/setup-python@v5",
+          "number": 4,
+          "startedAt": "2026-12-23T16:02:34Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:36Z",
+          "conclusion": "success",
+          "name": "Run astral-sh/setup-uv@v6",
+          "number": 5,
+          "startedAt": "2026-12-23T16:02:34Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:37Z",
+          "conclusion": "success",
+          "name": "Cài backend",
+          "number": 6,
+          "startedAt": "2026-12-23T16:02:36Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:42Z",
+          "conclusion": "success",
+          "name": "Kiểm DB sạch và nâng từ 0017 lên 0024",
+          "number": 7,
+          "startedAt": "2026-12-23T16:02:37Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:43Z",
+          "conclusion": "success",
+          "name": "Post Run astral-sh/setup-uv@v6",
+          "number": 11,
+          "startedAt": "2026-12-23T16:02:42Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:43Z",
+          "conclusion": "success",
+          "name": "Post Run actions/setup-python@v5",
+          "number": 12,
+          "startedAt": "2026-12-23T16:02:43Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:43Z",
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@v4",
+          "number": 13,
+          "startedAt": "2026-12-23T16:02:43Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:45Z",
+          "conclusion": "success",
+          "name": "Stop containers",
+          "number": 14,
+          "startedAt": "2026-12-23T16:02:43Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:02:45Z",
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 15,
+          "startedAt": "2026-12-23T16:02:45Z",
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/51376217905/job/158733787770"
+    },
+    {
+      "completedAt": "2026-12-23T16:02:06Z",
+      "conclusion": "skipped",
+      "databaseId": 158733790499,
+      "name": "Playwright · ${{ matrix.suite }} (stack sạch)",
+      "startedAt": "2026-12-23T16:02:06Z",
+      "status": "completed",
+      "steps": [],
+      "url": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/51376217905/job/158733790499"
+    },
+    {
+      "completedAt": "2026-12-23T16:28:34Z",
+      "conclusion": "success",
+      "databaseId": 158752511081,
+      "name": "FX-0 · demo-flow 67/67",
+      "startedAt": "2026-12-23T16:27:02Z",
+      "status": "completed",
+      "steps": [
+        {
+          "completedAt": "2026-12-23T16:27:04Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "startedAt": "2026-12-23T16:27:03Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:27:06Z",
+          "conclusion": "success",
+          "name": "Run actions/checkout@v4",
+          "number": 2,
+          "startedAt": "2026-12-23T16:27:04Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:27:07Z",
+          "conclusion": "success",
+          "name": "Tạo .env cho stack CI",
+          "number": 3,
+          "startedAt": "2026-12-23T16:27:06Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:28:04Z",
+          "conclusion": "success",
+          "name": "Dựng stack CI",
+          "number": 4,
+          "startedAt": "2026-12-23T16:27:07Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:28:15Z",
+          "conclusion": "success",
+          "name": "Seed dữ liệu demo",
+          "number": 5,
+          "startedAt": "2026-12-23T16:28:04Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:28:21Z",
+          "conclusion": "success",
+          "name": "Chạy demo-flow 67/67",
+          "number": 6,
+          "startedAt": "2026-12-23T16:28:15Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:28:32Z",
+          "conclusion": "success",
+          "name": "Dừng stack",
+          "number": 7,
+          "startedAt": "2026-12-23T16:28:21Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:28:32Z",
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@v4",
+          "number": 14,
+          "startedAt": "2026-12-23T16:28:32Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:28:32Z",
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 15,
+          "startedAt": "2026-12-23T16:28:32Z",
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/51376217905/job/158752511081"
+    },
+    {
+      "completedAt": "2026-12-23T16:28:50Z",
+      "conclusion": "success",
+      "databaseId": 158753764461,
+      "name": "Gói nộp · make-package.sh và SHA256SUMS",
+      "startedAt": "2026-12-23T16:28:42Z",
+      "status": "completed",
+      "steps": [
+        {
+          "completedAt": "2026-12-23T16:28:43Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "startedAt": "2026-12-23T16:28:43Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:28:46Z",
+          "conclusion": "success",
+          "name": "Run actions/checkout@v4",
+          "number": 2,
+          "startedAt": "2026-12-23T16:28:43Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:28:48Z",
+          "conclusion": "success",
+          "name": "Tạo gói từ commit, kiểm ZIP và SHA256SUMS",
+          "number": 3,
+          "startedAt": "2026-12-23T16:28:46Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:28:48Z",
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@v4",
+          "number": 6,
+          "startedAt": "2026-12-23T16:28:48Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-23T16:28:48Z",
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 7,
+          "startedAt": "2026-12-23T16:28:48Z",
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/51376217905/job/158753764461"
+    }
+  ]
+}

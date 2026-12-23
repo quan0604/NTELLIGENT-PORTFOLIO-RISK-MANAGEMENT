@@ -1,0 +1,594 @@
+{
+  "run_id": 51365725913,
+  "sha": "5e2548f6bd4433374678e32af13b7121a6430626",
+  "event": "push",
+  "status": "completed",
+  "conclusion": "success",
+  "url": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/51365725913",
+  "jobs": [
+    {
+      "name": "Frontend",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/51365725913/job/158697286680",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Cài dependencies",
+          "conclusion": "success"
+        },
+        {
+          "name": "Test frontend",
+          "conclusion": "success"
+        },
+        {
+          "name": "Build frontend (v1)",
+          "conclusion": "success"
+        },
+        {
+          "name": "Build frontend (v2)",
+          "conclusion": "success"
+        },
+        {
+          "name": "Kiểm offline (dist và dist-v2)",
+          "conclusion": "success"
+        },
+        {
+          "name": "Kiểm kiểu E2E",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "name": "Playwright v3 và Docker smoke",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/51365725913/job/158697287263",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Cài frontend và Chromium",
+          "conclusion": "success"
+        },
+        {
+          "name": "Build, kiểm danh sách và chạy V3 qua HTTPS loopback",
+          "conclusion": "success"
+        },
+        {
+          "name": "Smoke image frontend từ Compose v3",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "name": "Backend, hợp đồng và FX-0 tĩnh",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/51365725913/job/158697287290",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Initialize containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run astral-sh/setup-uv@v6",
+          "conclusion": "success"
+        },
+        {
+          "name": "Cài dependencies",
+          "conclusion": "success"
+        },
+        {
+          "name": "Kiểm hợp đồng và ví dụ v2",
+          "conclusion": "success"
+        },
+        {
+          "name": "Pytest backend",
+          "conclusion": "success"
+        },
+        {
+          "name": "FX-1…7 · engine fixtures v2",
+          "conclusion": "success"
+        },
+        {
+          "name": "FX-8 stub · guard đầu ra trợ lý (G1-GAP-01)",
+          "conclusion": "success"
+        },
+        {
+          "name": "Lưu ma trận FX-8 GAP-01",
+          "conclusion": "success"
+        },
+        {
+          "name": "T18 oracle",
+          "conclusion": "success"
+        },
+        {
+          "name": "Worker smoke — thành công",
+          "conclusion": "success"
+        },
+        {
+          "name": "Worker smoke — lỗi có kiểm soát",
+          "conclusion": "success"
+        },
+        {
+          "name": "Worker smoke — lỗi SQL và rollback",
+          "conclusion": "success"
+        },
+        {
+          "name": "Kiểm job_runs",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run astral-sh/setup-uv@v6",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Stop containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "name": "Playwright · v1 (stack sạch)",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/51365725913/job/158697287349",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Dựng stack thử, seed và chạy từng tệp Playwright",
+          "conclusion": "success"
+        },
+        {
+          "name": "Tải bằng chứng chẩn đoán Playwright khi lỗi",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "name": "Windows PowerShell 5.1 · cú pháp deploy/**/*.ps1",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/51365725913/job/158697287411",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Kiểm âm rồi phân tích cú pháp deploy/**/*.ps1",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "name": "Demo v2 · E1–E9 (seed hai lần, hai vòng)",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/51365725913/job/158697287463",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Tạo .env cho stack demo v2",
+          "conclusion": "success"
+        },
+        {
+          "name": "Vòng 1 · dựng stack demo v2",
+          "conclusion": "success"
+        },
+        {
+          "name": "Vòng 1 · seed hai lần và so ids/totals",
+          "conclusion": "success"
+        },
+        {
+          "name": "Vòng 1 · tin cậy chứng chỉ edge, demo-flow v2, FailOnPurpose, security-v2",
+          "conclusion": "success"
+        },
+        {
+          "name": "Vòng 1 · dừng stack",
+          "conclusion": "success"
+        },
+        {
+          "name": "Vòng 2 · dựng stack sạch",
+          "conclusion": "success"
+        },
+        {
+          "name": "Vòng 2 · seed hai lần và so ids/totals",
+          "conclusion": "success"
+        },
+        {
+          "name": "Vòng 2 · tin cậy chứng chỉ edge và demo-flow v2",
+          "conclusion": "success"
+        },
+        {
+          "name": "Vòng 2 · sao lưu PostgreSQL và volume báo cáo (backup.sh)",
+          "conclusion": "success"
+        },
+        {
+          "name": "Vòng 2 · xóa tệp báo cáo trong volume (chuẩn bị khôi phục)",
+          "conclusion": "success"
+        },
+        {
+          "name": "Vòng 2 · khôi phục theo README (PostgreSQL và volume báo cáo)",
+          "conclusion": "success"
+        },
+        {
+          "name": "Vòng 2 · so SHA-256 sau khôi phục và tải báo cáo qua API",
+          "conclusion": "success"
+        },
+        {
+          "name": "Vòng 2 · sao lưu bằng backup.ps1 (pwsh trên Linux) và kiểm tệp mới",
+          "conclusion": "success"
+        },
+        {
+          "name": "Vòng 2 · dừng stack",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "name": "Playwright · v2 (stack sạch)",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/51365725913/job/158697287556",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Dựng stack thử, seed và chạy từng tệp Playwright",
+          "conclusion": "success"
+        },
+        {
+          "name": "Tải bằng chứng chẩn đoán Playwright khi lỗi",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "name": "Migration V3 trên PostgreSQL 17",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/51365725913/job/158697287613",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Initialize containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run astral-sh/setup-uv@v6",
+          "conclusion": "success"
+        },
+        {
+          "name": "Cài backend",
+          "conclusion": "success"
+        },
+        {
+          "name": "Kiểm DB sạch và nâng từ 0017 lên 0024",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run astral-sh/setup-uv@v6",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Stop containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "name": "Bảo mật chuỗi cung ứng · scan, SBOM, định danh image",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/51365725913/job/158697287872",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Xác minh SHA checkout đúng sự kiện",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run astral-sh/setup-uv@v6",
+          "conclusion": "success"
+        },
+        {
+          "name": "Kiểm ngoại lệ bảo mật (hết hạn = đỏ)",
+          "conclusion": "success"
+        },
+        {
+          "name": "Secret scan toàn bộ lịch sử (gitleaks) và phân loại đã che",
+          "conclusion": "success"
+        },
+        {
+          "name": "Dependency scan backend (pip-audit)",
+          "conclusion": "success"
+        },
+        {
+          "name": "Dependency scan frontend (npm audit)",
+          "conclusion": "success"
+        },
+        {
+          "name": "SBOM nguồn (CycloneDX)",
+          "conclusion": "success"
+        },
+        {
+          "name": "Build image theo SHA và ghi định danh cục bộ",
+          "conclusion": "success"
+        },
+        {
+          "name": "SBOM image, gắn provenance cục bộ và kiểm lại",
+          "conclusion": "success"
+        },
+        {
+          "name": "Lưu bằng chứng bảo mật",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run astral-sh/setup-uv@v6",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "name": "FX-0 · demo-flow 67/67",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/51365725913/job/158712953207",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Tạo .env cho stack CI",
+          "conclusion": "success"
+        },
+        {
+          "name": "Dựng stack CI",
+          "conclusion": "success"
+        },
+        {
+          "name": "Seed dữ liệu demo",
+          "conclusion": "success"
+        },
+        {
+          "name": "Chạy demo-flow 67/67",
+          "conclusion": "success"
+        },
+        {
+          "name": "Dừng stack",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "name": "Gói nộp · make-package.sh và SHA256SUMS",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/51365725913/job/158714472134",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Tạo gói từ commit, kiểm ZIP và SHA256SUMS",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    }
+  ]
+}
