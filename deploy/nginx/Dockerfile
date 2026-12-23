@@ -3,8 +3,12 @@
 # container khởi động, ghi vào volume edge_tls và tái sử dụng khi khởi động lại. Khóa riêng không nằm trong image.
 # T17-IMP-2: default.conf.template được image nginx render lúc khởi động (cổng HTTPS, HSTS theo biến môi trường).
 # SEC-02: thêm 46-csp.sh và map HSTS theo hostname.
+#
+# SEC-02 (2026-12-23): nâng base từ nginx 1.27 (đã hết hỗ trợ) lên nginx 1.30 stable
+# (Alpine 3.24, còn hỗ trợ) và nâng gói APK có bản vá. Base ghim digest để build lặp lại được;
+# digest lấy từ Docker Hub ngày 2026-12-23.
 
-FROM nginx:1.27-alpine
+FROM nginx:1.30-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
 
 # SEC-02: định danh image theo revision.
 ARG GIT_SHA=unknown
@@ -13,7 +17,8 @@ LABEL org.opencontainers.image.revision=$GIT_SHA \
       org.opencontainers.image.title="iprm-edge"
 
 # openssl giữ lại để script khởi động tạo và kiểm tra chứng chỉ.
-RUN apk add --no-cache openssl \
+RUN apk upgrade --no-cache \
+ && apk add --no-cache openssl \
  && mkdir -p /etc/nginx/tls /etc/nginx/templates
 
 COPY 40-generate-tls.sh /docker-entrypoint.d/40-generate-tls.sh
