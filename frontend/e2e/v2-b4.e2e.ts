@@ -6,7 +6,7 @@ import { expect, type Page } from "@playwright/test";
 import { paceApiBucket, test } from "./fixtures";
 
 test.afterEach(async () => {
-  await paceApiBucket(10_000);
+  await paceApiBucket(20_000);
 });
 import { psql, stackConfig } from "./v2-b3-stack";
 
