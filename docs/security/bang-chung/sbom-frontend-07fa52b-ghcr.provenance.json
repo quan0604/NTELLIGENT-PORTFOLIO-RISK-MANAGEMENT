@@ -1,0 +1,114 @@
+{
+  "schema_version": 3,
+  "generated_at": "2026-12-23T13:58:11.644363+00:00",
+  "identity_scope": "remote-ghcr-registry-digest",
+  "source_commit": "07fa52b0aaa50bd72d6d99f9bafb61460ae9dbab",
+  "image": {
+    "registry_reference": "ghcr.io/quan0604/iprm-frontend@sha256:f22e26aa0dbf0fe43901ea500135f6cb44e51c9a3804636c8cd54a1761a47b43",
+    "registry_repository": "ghcr.io/quan0604/iprm-frontend",
+    "registry_index_digest": "sha256:f22e26aa0dbf0fe43901ea500135f6cb44e51c9a3804636c8cd54a1761a47b43",
+    "registry_index_media_type": "application/vnd.oci.image.index.v1+json",
+    "platform": "linux/amd64",
+    "platform_manifest_digest": "sha256:c4f30ddf0847e62bee24aa465c755c5e0c18995911dc5f32cc18d65500e4d048",
+    "platform_manifest_media_type": "application/vnd.oci.image.manifest.v1+json",
+    "attestation_manifest_digest": "sha256:5a06ecad97d75569773dba3a6d3cdb1baa1b21c912db0b5bb106783b306f33be",
+    "local_image_id": "sha256:f22e26aa0dbf0fe43901ea500135f6cb44e51c9a3804636c8cd54a1761a47b43",
+    "local_image_id_note": "Docker Desktop image store .Id; kept separate from registry_index_digest and platform_manifest_digest.",
+    "revision_label": "07fa52b0aaa50bd72d6d99f9bafb61460ae9dbab",
+    "source_label": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT",
+    "title_label": "iprm-frontend",
+    "created": "2026-12-23T13:27:10.174820842Z",
+    "rootfs_layer_count": 12,
+    "rootfs_layers": [
+      "sha256:74d97c428c51a828f9051a7a40a53ff1fc99e54fc30323ce36760701b0b7f711",
+      "sha256:b8edda8641ac49fd7047a93743731efdb098fe4323b0293615a4daf1a6ff6b07",
+      "sha256:ea99b346cd2fd6e72cbcf6e367eeb09afad17bf7c005973dea3e13b74169fa4f",
+      "sha256:2905b9963ff30d787a9c75efa70a68f4372091a4c6794da3c08b5f82237dfc26",
+      "sha256:f3fc23f90da4deec07e69c635dcb622701554b86ca6169b4ce36067c949ace69",
+      "sha256:f3ab0add3da3d203af0bca76efed2ff7070cbdedef5c51bfd89b5013011c9e97",
+      "sha256:76d28e61993f7e88d78daa293c15609e9ff96037fbfd62f89adfe6529064084b",
+      "sha256:00052d18c950c80abaec242318f8bd760ef299966f87d8c6b116f16016f68892",
+      "sha256:901452d457987140a54c0dffb3328676c46b4022a79e41394a69b57ddaf6b3b8",
+      "sha256:0dfaf2a08428941de6df4e92cc56d8a87dcf1f47b6f4bd0754a2cece44bd9031",
+      "sha256:fa24fa929b2ca4e9c8f4e062f8e949359ccd937b3de97b49b5b29cfdd73c4a7b",
+      "sha256:88969cdddb4225de0f59ffd126a28382294099f78d9686d93e24fb3cd998415e"
+    ]
+  },
+  "sbom": {
+    "file": "sbom-frontend-07fa52b-ghcr.cyclonedx.json",
+    "format": "CycloneDX JSON",
+    "generator": "anchore/syft:v1.58.0 (registry scan of the exact GHCR @sha256 digest, --platform linux/amd64)",
+    "sha256": "537cc59a8924eaf44502a8b1ce4bccb3b4fdf4658b295addc166477aef64fa71",
+    "size_bytes": 293380,
+    "metadata_component": "registry platform-manifest digest"
+  },
+  "verify_packages": {
+    "status": "PASS",
+    "apk": {
+      "components": 31,
+      "unique": 31,
+      "image": 31,
+      "matched": 31,
+      "mismatched": 0,
+      "missing_in_image": 0,
+      "extra_in_image": 0
+    }
+  },
+  "scan": {
+    "status": "COMPLETED_NO_FINDINGS",
+    "report_file": "grype-frontend-07fa52b.json",
+    "report_sha256": "9dc8c9cee140a8aa4b03aff97d3dbd274617ce23c03ee5c67b9fbc1fb26f44b6",
+    "report_size_bytes": 66860,
+    "scanner": {
+      "name": "grype",
+      "version": "0.124.0",
+      "syft_version": null
+    },
+    "db": {
+      "schema": "v6.1.11",
+      "built": "2026-12-23T06:20:21Z",
+      "from": "https://grype.anchore.io/databases/v6/vulnerability-db_v6.1.11_2026-12-23T00:18:35Z_1798006821.tar.zst?checksum=sha256%3Af5ff66784f60a71d5f4137e0f2cbb8b8e53798a3ccbe85f587c7d8de7c7a4b77",
+      "valid": true
+    },
+    "scan_timestamp": "2026-12-23T13:45:30.964765079Z",
+    "target": {
+      "user_input": "ghcr.io/quan0604/iprm-frontend@sha256:f22e26aa0dbf0fe43901ea500135f6cb44e51c9a3804636c8cd54a1761a47b43",
+      "image_id": "sha256:6931838cf9fa3839f6bbf17aa819ac27a3f64e87071e276b83025dca3c75b140",
+      "manifest_digest": "sha256:c4f30ddf0847e62bee24aa465c755c5e0c18995911dc5f32cc18d65500e4d048",
+      "media_type": "application/vnd.oci.image.manifest.v1+json",
+      "repo_digests": [
+        "ghcr.io/quan0604/iprm-frontend@sha256:f22e26aa0dbf0fe43901ea500135f6cb44e51c9a3804636c8cd54a1761a47b43"
+      ],
+      "tags": [],
+      "architecture": "amd64",
+      "os": "linux",
+      "labels": {
+        "maintainer": "NGINX Docker Maintainers <docker-maint@nginx.com>",
+        "org.opencontainers.image.created": "2026-10-19T01:52:08.083Z",
+        "org.opencontainers.image.description": "Unprivileged NGINX Dockerfiles",
+        "org.opencontainers.image.licenses": "Apache-2.0",
+        "org.opencontainers.image.revision": "07fa52b0aaa50bd72d6d99f9bafb61460ae9dbab",
+        "org.opencontainers.image.source": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT",
+        "org.opencontainers.image.title": "iprm-frontend",
+        "org.opencontainers.image.url": "https://github.com/nginx/docker-nginx-unprivileged",
+        "org.opencontainers.image.version": "1.30.6-alpine"
+      }
+    },
+    "counts": {
+      "matches": 0,
+      "unique_ids": 0,
+      "unique_packages": 0,
+      "by_severity": {},
+      "by_fix_state": {},
+      "critical_high": {
+        "matches": 0,
+        "unique_id_package": 0,
+        "unique_ids": [],
+        "by_severity": {
+          "Critical": 0,
+          "High": 0
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "report": ".sec02-grype\\registry-07fa52b-edge.json",
+  "report_sha256": "41809c00ebedbada5ec13a3eede3f971e47601a6ed02e6985c9e6844b45396c5",
+  "scanner": {
+    "name": "grype",
+    "version": "0.124.0",
+    "syft_version": null
+  },
+  "db": {
+    "schema": "v6.1.11",
+    "from": "https://grype.anchore.io/databases/v6/vulnerability-db_v6.1.11_2026-12-23T00:18:35Z_1798006821.tar.zst?checksum=sha256%3Af5ff66784f60a71d5f4137e0f2cbb8b8e53798a3ccbe85f587c7d8de7c7a4b77",
+    "built": "2026-12-23T06:20:21Z",
+    "valid": true,
+    "providers": {
+      "alma": "2026-12-23T00:19:08Z",
+      "alpine": "2026-12-23T00:18:51Z",
+      "amazon": "2026-12-23T00:18:49Z",
+      "arch": "2026-12-23T00:18:47Z",
+      "bitnami": "2026-12-23T00:19:07Z",
+      "chainguard": "2026-12-23T00:18:51Z",
+      "chainguard-libraries": "2026-12-23T00:18:39Z",
+      "debian": "2026-12-23T00:19:03Z",
+      "dhi": "2026-12-23T00:19:53Z",
+      "echo": "2026-12-23T00:19:10Z",
+      "eol": "2026-12-23T00:18:50Z",
+      "epss": "2026-12-23T00:18:59Z",
+      "fedora": "2026-12-23T00:18:51Z",
+      "github": "2026-12-23T00:19:04Z",
+      "govulndb": "2026-12-23T00:19:38Z",
+      "hummingbird": "2026-12-23T00:22:22Z",
+      "kev": "2026-12-23T00:18:58Z",
+      "mariner": "2026-12-23T00:19:13Z",
+      "minimos": "2026-12-23T00:18:55Z",
+      "nvd": "2026-12-23T00:20:06Z",
+      "oracle": "2026-12-23T00:19:16Z",
+      "photon": "2026-12-23T00:18:54Z",
+      "rapidfort": "2026-12-23T00:19:17Z",
+      "rhel": "2026-12-23T00:20:39Z",
+      "secureos": "2026-12-23T00:18:35Z",
+      "sles": "2026-12-23T00:21:19Z",
+      "ubuntu": "2026-12-23T00:19:56Z",
+      "wolfi": "2026-12-23T00:19:21Z"
+    }
+  },
+  "scan_timestamp": "2026-12-23T13:47:24.013568829Z",
+  "target": {
+    "user_input": "ghcr.io/quan0604/iprm-edge@sha256:05b27c7c0f6f84578df617d95f25fde7218a43c52a6d77d1194b8958fa04b922",
+    "image_id": "sha256:2a2a4f5eab7511850d06fca12fc1e3fc667f245fbf74edc3496ff1a08651e398",
+    "manifest_digest": "sha256:9d56bb59e646ae391b0f1f8410c27154a9fcbb6571748318d2300715b30a5c87",
+    "media_type": "application/vnd.oci.image.manifest.v1+json",
+    "repo_digests": [
+      "ghcr.io/quan0604/iprm-edge@sha256:05b27c7c0f6f84578df617d95f25fde7218a43c52a6d77d1194b8958fa04b922"
+    ],
+    "tags": [],
+    "architecture": "amd64",
+    "os": "linux",
+    "labels": {
+      "maintainer": "NGINX Docker Maintainers <docker-maint@nginx.com>",
+      "org.opencontainers.image.revision": "07fa52b0aaa50bd72d6d99f9bafb61460ae9dbab",
+      "org.opencontainers.image.source": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT",
+      "org.opencontainers.image.title": "iprm-edge"
+    }
+  },
+  "distro": {
+    "name": "alpine",
+    "version": "3.24.4",
+    "idLike": []
+  },
+  "counts": {
+    "matches": 0,
+    "unique_ids": 0,
+    "unique_packages": 0,
+    "by_severity": {},
+    "by_fix_state": {},
+    "critical_high": {
+      "matches": 0,
+      "unique_id_package": 0,
+      "unique_ids": [],
+      "by_severity": {
+        "Critical": 0,
+        "High": 0
+      }
+    }
+  },
+  "critical_high": []
+}
