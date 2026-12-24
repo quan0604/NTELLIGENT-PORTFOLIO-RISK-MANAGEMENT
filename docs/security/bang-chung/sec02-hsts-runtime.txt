@@ -1,0 +1,17 @@
+HSTS RUNTIME CHECK image=iprm-sec02-edge:47747eb84edac893442363a2e0ee221086aafe39 (isolated loopback 19644)
+=== CASE: off_zero (max_age='0', hosts='', expect=off, exit=0) ===
+host=localhost hsts=<không gửi>
+host=not-approved.invalid hsts=<không gửi>
+PASS HSTS runtime (mong đợi: tắt).
+=== CASE: whitespace_max_age_off (max_age=' 300 ', hosts='localhost', expect=off, exit=0) ===
+host=localhost hsts=<không gửi>
+host=not-approved.invalid hsts=<không gửi>
+PASS HSTS runtime (mong đợi: tắt).
+=== CASE: invalid_hosts_semicolons_off (max_age='300', hosts=';;;', expect=off, exit=0) ===
+host=localhost hsts=<không gửi>
+host=not-approved.invalid hsts=<không gửi>
+PASS HSTS runtime (mong đợi: tắt).
+=== CASE: approved_localhost_300 (max_age='300', hosts='localhost', expect=max-age=300, exit=0) ===
+host=localhost hsts=max-age=300
+host=not-approved.invalid hsts=<không gửi>
+PASS HSTS runtime (mong đợi: max-age=300).

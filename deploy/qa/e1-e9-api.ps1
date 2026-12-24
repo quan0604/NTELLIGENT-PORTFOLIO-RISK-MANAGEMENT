@@ -12,9 +12,12 @@
 param(
     [string]$BaseUrl = "https://localhost:8443",
     [string]$Email = "",
-    [string]$Password = "mat-khau-e1e9-2026"
+    [string]$Password = $env:QA_PASSWORD
 )
 $ErrorActionPreference = "Stop"
+if ([string]::IsNullOrWhiteSpace($Password)) {
+    throw "QA_PASSWORD is required. Set the QA_PASSWORD environment variable or pass -Password with a non-empty value. No HTTP request was sent."
+}
 $origin = $BaseUrl.TrimEnd('/')
 $session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
 $script:Pass = 0; $script:Fail = 0

@@ -1,0 +1,22 @@
+BOUND iprm-sec02-backend:47747eb84edac893442363a2e0ee221086aafe39 image_id=sha256:f865a8d1a3616c7225ff304233805b54b0d271374c731a6f1accef6a61398d14 (local only) revision=47747eb84edac893442363a2e0ee221086aafe39 sbom_sha256=9bc0a8ab528691223829646b3127cfb27cff415841ff3c0cfded0f411717d99d registry_digest=BLOCKED
+PASS verify iprm-sec02-backend:47747eb84edac893442363a2e0ee221086aafe39 image_id=sha256:f865a8d1a3616c7225ff304233805b54b0d271374c731a6f1accef6a61398d14 (local only) revision=47747eb84edac893442363a2e0ee221086aafe39 layers=16 sbom_sha256=9bc0a8ab528691223829646b3127cfb27cff415841ff3c0cfded0f411717d99d registry_digest=BLOCKED
+PACKAGES iprm-sec02-backend:47747eb84edac893442363a2e0ee221086aafe39 image_id=sha256:f865a8d1a3616c7225ff304233805b54b0d271374c731a6f1accef6a61398d14 (local only)
+  pypi: components=120 unique=61 image=61 matched=61 mismatched=0 missing_in_image=0 extra_in_image=0 => PASS
+  deb: components=105 unique=105 image=105 matched=105 mismatched=0 missing_in_image=0 extra_in_image=0 => PASS
+PASS verify-packages: mọi gói SBOM khớp image hiện tại
+LF_CHECK backend has_cr=False
+BOUND iprm-sec02-frontend:47747eb84edac893442363a2e0ee221086aafe39 image_id=sha256:176c9db3a592364ff758a0637ad0975a77fcc23e4b779b22128b0dd562532c66 (local only) revision=47747eb84edac893442363a2e0ee221086aafe39 sbom_sha256=8cfca07d9e8d4c2638feffe7814b839ef893f82f7888b9f2468bca0941153ac9 registry_digest=BLOCKED
+PASS verify iprm-sec02-frontend:47747eb84edac893442363a2e0ee221086aafe39 image_id=sha256:176c9db3a592364ff758a0637ad0975a77fcc23e4b779b22128b0dd562532c66 (local only) revision=47747eb84edac893442363a2e0ee221086aafe39 layers=11 sbom_sha256=8cfca07d9e8d4c2638feffe7814b839ef893f82f7888b9f2468bca0941153ac9 registry_digest=BLOCKED
+PACKAGES iprm-sec02-frontend:47747eb84edac893442363a2e0ee221086aafe39 image_id=sha256:176c9db3a592364ff758a0637ad0975a77fcc23e4b779b22128b0dd562532c66 (local only)
+  apk: components=68 unique=68 image=68 matched=68 mismatched=0 missing_in_image=0 extra_in_image=0 => PASS
+PASS verify-packages: mọi gói SBOM khớp image hiện tại
+LF_CHECK frontend has_cr=False
+BOUND iprm-sec02-edge:47747eb84edac893442363a2e0ee221086aafe39 image_id=sha256:108246893800627b04739b1cde478b88b86b1051e085d8f8d7af54c30f1c2092 (local only) revision=47747eb84edac893442363a2e0ee221086aafe39 sbom_sha256=ca693e50bc30f0c565e510d094835e0afc524264890ee5dc0ee31d6408c78f35 registry_digest=BLOCKED
+PASS verify iprm-sec02-edge:47747eb84edac893442363a2e0ee221086aafe39 image_id=sha256:108246893800627b04739b1cde478b88b86b1051e085d8f8d7af54c30f1c2092 (local only) revision=47747eb84edac893442363a2e0ee221086aafe39 layers=15 sbom_sha256=ca693e50bc30f0c565e510d094835e0afc524264890ee5dc0ee31d6408c78f35 registry_digest=BLOCKED
+PACKAGES iprm-sec02-edge:47747eb84edac893442363a2e0ee221086aafe39 image_id=sha256:108246893800627b04739b1cde478b88b86b1051e085d8f8d7af54c30f1c2092 (local only)
+  apk: components=69 unique=69 image=69 matched=69 mismatched=0 missing_in_image=0 extra_in_image=0 => PASS
+PASS verify-packages: mọi gói SBOM khớp image hiện tại
+LF_CHECK edge has_cr=False
+NEG_LOCAL_ID_AS_REGISTRY exit=1
+NEG_WRONG_IMAGE exit=1
+NEG_TAMPERED_SBOM exit=1

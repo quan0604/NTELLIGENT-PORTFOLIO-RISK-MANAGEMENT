@@ -51,6 +51,13 @@ class Settings(BaseSettings):
     cookie_secure: bool = True
     allowed_origins: str = "http://127.0.0.1:5173"
 
+    # SEC-02: chỉ nhận X-Request-ID từ ingress khi backend nằm sau proxy tin cậy (edge). Giá trị vẫn phải
+    # khớp allowlist trong core/request_id.py. Mặc định tắt cho lượt chạy trực tiếp/không qua proxy.
+    trust_request_id_header: bool = Field(
+        default=False,
+        validation_alias=AliasChoices("IPRM_TRUST_REQUEST_ID_HEADER", "trust_request_id_header"),
+    )
+
     login_max_attempts: int = Field(default=5, ge=1)
     login_lock_minutes: int = Field(default=15, ge=1)
     password_reset_expire_minutes: int = Field(default=15, ge=1)

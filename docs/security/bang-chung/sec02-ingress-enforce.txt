@@ -1,0 +1,39 @@
+PASS TLS hostname + chuá»—i tin cáº­y: subject=((('commonName', 'localhost'),),) issuer=((('commonName', 'IPRM SEC-02 Test CA'),),) SAN DNS=['localhost']
+PASS TLS tá»« chá»‘i sai hostname: 62 Hostname mismatch, certificate is not valid for 'wrong-host.invalid'.
+PASS TLS tá»« chá»‘i CA láº¡: 20 unable to get local issuer certificate
+PASS Trang chá»§ 200: HTTP 200
+PASS Header trang: X-Content-Type-Options: nosniff
+PASS Header trang: X-Frame-Options: DENY
+PASS Header trang: Referrer-Policy: no-referrer
+PASS Header trang: Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+PASS CSP trang (report hoáº·c enforce): {'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; worker-src 'none'; manifest-src 'self'"}
+PASS CSP cĂ³ script-src 'self': default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; media-src 'none'; obje
+PASS CSP cĂ³ frame-ancestors 'none': default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; media-src 'none'; obje
+PASS KhĂ´ng lá»™ Server version: nginx
+PASS API health 200: HTTP 200
+PASS Header API: X-Content-Type-Options: nosniff
+PASS Header API: X-Frame-Options: DENY
+PASS Header API: Referrer-Policy: no-referrer
+PASS Header API: Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+PASS API cĂ³ CSP: {'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; worker-src 'none'; manifest-src 'self'"}
+PASS Ingress cháº·n /docs 404: HTTP 404
+PASS Header lá»—i ingress: nosniff: nosniff
+PASS Header lá»—i ingress: CSP: {'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; worker-src 'none'; manifest-src 'self'"}
+PASS Lá»—i backend 422: HTTP 422
+PASS Header lá»—i backend: nosniff: nosniff
+PASS Header lá»—i backend: CSP: {'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; worker-src 'none'; manifest-src 'self'"}
+PASS HSTS Ä‘Ăºng hostname Ä‘Ă£ duyá»‡t: max-age=300
+PASS HSTS khĂ´ng gá»­i cho hostname chÆ°a duyá»‡t: <khĂ´ng gá»­i>
+PASS CORS tá»« chá»‘i Origin láº¡: HTTP 403
+PASS CORS cho Origin allowlist (khĂ´ng 403): HTTP 422
+PASS Correlation ID khĂ´ng pháº£n chiáº¿u giĂ¡ trá»‹ client: 249368b7a3acb1d1cbd4274095b64e95
+PASS Correlation ID khá»›p allowlist: 249368b7a3acb1d1cbd4274095b64e95
+PASS Ingress ghi Ä‘Ă¨ correlation ID client: 0b1d8fafbe4cfbf5e22a4955aeb9d5f4
+PASS Giá»›i háº¡n Ä‘Äƒng nháº­p tráº£ 429 JSON: {"error":{"code":"too_many_attempts","message":"ÄÄƒng nháº­p sai quĂ¡ nhiá»u láº§n. Thá»­ láº¡i sau.","details":[],"re
+PASS 429 cĂ³ Retry-After: 12
+PASS 429 cĂ³ header báº£o máº­t: nosniff
+PASS Giá»›i háº¡n Ä‘Äƒng nháº­p theo IP kĂ­ch hoáº¡t: statuses=[422, 422, 422, 422, 429]
+PASS Giá»›i háº¡n thĂ¢n 64 KB tráº£ 413 JSON: HTTP 413 {"error":{"code":"payload_too_large","message":"Ná»™i dung yĂªu cáº§u vÆ°á»£t qu
+PASS 413 cĂ³ header báº£o máº­t: nosniff
+
+Tá»•ng: 37 kiá»ƒm, 37 PASS, 0 FAIL

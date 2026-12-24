@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { expect, test as base, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { paceApiBucket, test as base } from "./fixtures";
 import { provisionB2, type B2ProvisionSummary } from "./provision";
 
 /**
@@ -34,6 +35,10 @@ const test = base.extend<{ appPage: Page }>({
 
 // FX-5 có ba giai đoạn nạp dữ liệu qua Docker, nên mỗi ca cần nhiều thời gian hơn mặc định.
 test.setTimeout(120_000);
+
+test.afterEach(async () => {
+  await paceApiBucket(10_000);
+});
 
 test.beforeAll(async ({ playwright }) => {
   const email = process.env.IPRM_E2E_ADMIN_EMAIL;

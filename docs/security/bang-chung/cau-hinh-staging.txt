@@ -1,0 +1,34 @@
+Project: iprm-sec02-stg (isolated)
+Images referenced by digest:
+  iprm-sec02-backend@sha256:7f7c8fda6f06fd2f7ad3dc35657cde977d9f7084f3cfa214cb7fb5c9dd4156c4 (migrate, backend, maintenance, worker, feed)
+  iprm-sec02-edge@sha256:b124d7666e9e8d15930679b646030b2421279ac2dbaf3107074ff1507fd65b07
+  iprm-sec02-frontend@sha256:1b60788ea851bcaef06c14f5113c88f212c76383f57b124dcc4b3004598573e4
+  postgres@sha256:223efeb196329b55b3b9a13db144956411dbc18e727e59f681c3e0aede6475cf
+
+Container image IDs observed:
+  backend  sha256:7f7c8fda6f06fd2f7ad3dc35657cde977d9f7084f3cfa214cb7fb5c9dd4156c4
+  frontend sha256:1b60788ea851bcaef06c14f5113c88f212c76383f57b124dcc4b3004598573e4
+  edge     sha256:b124d7666e9e8d15930679b646030b2421279ac2dbaf3107074ff1507fd65b07
+  postgres sha256:223efeb196329b55b3b9a13db144956411dbc18e727e59f681c3e0aede6475cf
+
+Flags (expected false/simulated):
+  feed: IPRM_FEED_MODE=simulated, IPRM_EURUSD_LIVE=false, IPRM_USD_CALENDAR_LIVE=false
+  backend: IPRM_EURUSD_LIVE=false, IPRM_USD_CALENDAR_LIVE=false
+
+Edge env (values shown are non-secret test values):
+  EDGE_HTTPS_PORT=443
+  EDGE_HSTS_MAX_AGE=300
+  EDGE_HSTS_HOSTS=localhost
+  EDGE_HSTS_INCLUDE_SUBDOMAINS=false
+  EDGE_CSP_MODE=enforce
+
+Luu y cong: stack QA doc lap dang giu 127.0.0.1:19622, nen luot kiem lai cua SEC-02 dung
+127.0.0.1:19632. Khong dung/chinh stack QA.
+
+Other stacks observed unchanged (docker ps):
+  iprm-v3-edge-1          127.0.0.1:9443->443
+  iprm-view-0281436-edge-1 127.0.0.1:19472->443
+  iprm-nghiemthu-edge-1    127.0.0.1:8443->443
+Stack 19543: không thấy container đang chạy tại thời điểm kiểm; không có thay đổi nào được thực hiện.
+
+Secrets (SECRET_KEY, POSTGRES_PASSWORD, SMTP/API keys, reader password): *** - không ghi vào tệp này.

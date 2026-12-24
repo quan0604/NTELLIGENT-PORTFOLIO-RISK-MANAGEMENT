@@ -69,6 +69,19 @@ def _is_expected_fx_url(value: str, expected_scheme: str, expected_host: str, al
     )
 
 
+def _is_valid_hsts_host(entry: str) -> bool:
+    """Kiểm một mục EDGE_HSTS_HOSTS khớp đúng quy tắc của deploy/nginx/45-hsts.sh."""
+    if entry.startswith("*."):
+        rest = entry[2:]
+    elif entry.startswith("*"):
+        return False
+    else:
+        rest = entry
+    if not rest or rest.startswith(".") or rest.endswith(".") or ".." in rest:
+        return False
+    return re.fullmatch(r"[a-z0-9.-]+", rest) is not None
+
+
 def _subnet(networks: dict, name: str) -> str:
     try:
         return str(networks[name]["ipam"]["config"][0]["subnet"])
@@ -174,6 +187,28 @@ def check(config: object, expected_project: str) -> list[str]:
     ]
     if len(tls) != 1:
         errors.append("edge: thiếu mount TLS bind chỉ đọc tại /etc/nginx/tls")
+
+    edge_env = _env(edge)
+    csp_mode = _text(edge_env, "EDGE_CSP_MODE")
+    if csp_mode and csp_mode not in ("off", "report", "enforce"):
+        errors.append("edge: EDGE_CSP_MODE không hợp lệ (chỉ off/report/enforce)")
+    csp_policy = _text(edge_env, "EDGE_CSP_POLICY")
+    if any(ch in csp_policy for ch in ('"', "\\", "$", "\n", "\r")):
+        errors.append("edge: EDGE_CSP_POLICY chứa ký tự không được phép")
+    hsts_max_age_raw = _text(edge_env, "EDGE_HSTS_MAX_AGE")
+    if hsts_max_age_raw:
+        if not re.fullmatch(r"[0-9]+", hsts_max_age_raw):
+            errors.append("edge: EDGE_HSTS_MAX_AGE phải là số nguyên không âm")
+        elif int(hsts_max_age_raw) > 0:
+            entries = [
+                item.strip(" \t\r").lower()
+                for item in _text(edge_env, "EDGE_HSTS_HOSTS").split(",")
+            ]
+            non_empty = [item for item in entries if item]
+            if not non_empty:
+                errors.append("edge: EDGE_HSTS_MAX_AGE>0 yêu cầu EDGE_HSTS_HOSTS không rỗng")
+            elif any(not _is_valid_hsts_host(item) for item in non_empty):
+                errors.append("edge: EDGE_HSTS_HOSTS chứa hostname không hợp lệ")
 
     backend_env = _env(services["backend"])
     origin = _text(backend_env, "IPRM_PUBLIC_BASE_URL")

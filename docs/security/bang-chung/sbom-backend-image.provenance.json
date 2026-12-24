@@ -1,0 +1,49 @@
+{
+  "schema_version": 2,
+  "bound_at": "2026-12-22T03:44:11.220509+00:00",
+  "identity_scope": "local-docker-image-store",
+  "image": {
+    "reference": "iprm-sec02-backend:47747eb84edac893442363a2e0ee221086aafe39",
+    "repository": "iprm-sec02-backend",
+    "tag": "47747eb84edac893442363a2e0ee221086aafe39",
+    "image_id": "sha256:f865a8d1a3616c7225ff304233805b54b0d271374c731a6f1accef6a61398d14",
+    "image_id_kind": "local-docker-image-inspect-id",
+    "image_id_note": "Docker local image ID from image inspect .Id (local OCI index digest in this buildx/containerd store); NOT a registry manifest digest obtained from a remote registry",
+    "revision": "47747eb84edac893442363a2e0ee221086aafe39",
+    "source": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT",
+    "title": "iprm-backend",
+    "architecture": "amd64",
+    "os": "linux",
+    "created": "2026-12-22T03:41:32.528904847Z",
+    "rootfs_layers": [
+      "sha256:606229031e76a82c486df00d2565c45a89bb848a4df0fb315d9c4c47b3682530",
+      "sha256:72848163ac6321aa287995de02fb1e92c4e0ebe0e614914a12032aee5cd7788c",
+      "sha256:1883e6af60b2a609c53a242bb4a3f8e9ebe1712093e5f204824b6b7b2c506fba",
+      "sha256:084d83421e337facb6bb8c3089fbf43b92b89646a7ce31a2ee98f3193c89b739",
+      "sha256:5b5fb85c467e1d58aaab2bd070c17223d769e217cadd1010f4a230f0eae474bd",
+      "sha256:f68edfb015a159273a468a2008531e917725be40dfa1dab192049da18c4cda8d",
+      "sha256:b4b2d7c136f7b9023dea5c9fc2d7a11c3d5cf6509ead6a67406d1aac41514d3c",
+      "sha256:706c12e921503b95da4a448ddaca80148dcb17f82fbe251f9a202ddb8f6d5f33",
+      "sha256:dcf2191f08f6b3bb465a49b73e8101f8879287d3a1fd26e3d9e0500455d908ea",
+      "sha256:52aa8f18db1b273be53b34074fe1c9070c91d7de892aa44235def67d1663fb5d",
+      "sha256:bb304764061342bb97615b6f0f661fe37ff64e30cd641ddd63213034f0917e34",
+      "sha256:82f2047233192fa48c81da4507c7e84f73f06b538e1593e4a1a02a2b673b88eb",
+      "sha256:cc796d216ed13d38fccc7341de277866081d83c646274ac39dfbb43aa75620a6",
+      "sha256:b73788dd6cb41fee836f7ac3ed0d5200d25b031279155796d61629b54dc6b693",
+      "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef",
+      "sha256:8b5e49cb988780aa7eba1eb500605ae9ef5661dfe4eda4b34673cca7d7dbbe4a"
+    ],
+    "rootfs_layer_count": 16
+  },
+  "sbom": {
+    "file": "sbom-backend-image.cyclonedx.json",
+    "format": "CycloneDX JSON",
+    "generator": "syft 1.58.0 (docker-archive; khong dung hash tar lam dinh danh)",
+    "sha256": "9bc0a8ab528691223829646b3127cfb27cff415841ff3c0cfded0f411717d99d",
+    "size_bytes": 4555427
+  },
+  "registry_digest": null,
+  "registry_digest_status": "BLOCKED: no target registry/push permission; local image ID is not a registry digest",
+  "registry_digest_source": null,
+  "method": "SBOM gắn với image cục bộ bằng tag + Docker local image ID (inspect .Id) + revision label + rootfs layers + SHA-256 SBOM; KHÔNG dùng hash tar docker save. Registry digest chỉ có khi được cung cấp tường minh, không suy từ RepoDigests của local store."
+}

@@ -2,7 +2,12 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { paceApiBucket, test } from "./fixtures";
+
+test.afterEach(async () => {
+  await paceApiBucket(20_000);
+});
 import { psql, stackConfig } from "./v2-b3-stack";
 
 /** B4 FX-3/FX-8 browser checks; run on the HTTPS v2 stack with IPRM_AI_PROVIDER=stub. */
@@ -131,6 +136,31 @@ async function submitV2Login(page: Page, password: string) {
   throw new Error("Luồng đăng nhập không trả phản hồi sau retry giới hạn Nginx.");
 }
 
+async function submitV2Register(page: Page, email: string, password: string) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const regPromise = page.waitForResponse((response) =>
+      new URL(response.url()).pathname === "/api/v1/auth/register" && response.request().method() === "POST",
+    );
+    await page.getByRole("button", { name: "Tạo tài khoản", exact: true }).click();
+    const reg = await regPromise;
+    if (reg.status() !== 429) {
+      expect(reg.status(), `Đăng ký UI trả HTTP ${reg.status()}`).toBe(201);
+      await expect(page.getByRole("status").filter({ hasText: "Tạo tài khoản thành công." })).toBeVisible();
+      return;
+    }
+    const headerRetry = Number(reg.headers()["retry-after"]);
+    const waitSeconds = Number.isFinite(headerRetry) && headerRetry > 0 ? Math.min(headerRetry, 12) : 6;
+    if (attempt === 2) {
+      expect(reg.status(), `Đăng ký UI trả HTTP ${reg.status()}`).toBe(201);
+      return;
+    }
+    await page.waitForTimeout(waitSeconds * 1000 + 250);
+    await page.getByLabel("Email", { exact: true }).fill(email);
+    await fillV2Secret(page, "#v2-auth-password", password);
+    await fillV2Secret(page, "#v2-auth-confirmation", password);
+  }
+}
+
 async function newV2Investor(page: Page): Promise<InvestorCredentials> {
   const email = `b4-${randomUUID()}@example.com`;
   const password = `Aa7!${randomBytes(18).toString("hex")}`;
@@ -140,13 +170,27 @@ async function newV2Investor(page: Page): Promise<InvestorCredentials> {
   await page.getByLabel("Email", { exact: true }).fill(email);
   await fillV2Secret(page, "#v2-auth-password", password);
   await fillV2Secret(page, "#v2-auth-confirmation", password);
-  await page.getByRole("button", { name: "Tạo tài khoản", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Tạo tài khoản thành công." })).toBeVisible();
+  await submitV2Register(page, email, password);
   await fillV2Secret(page, "#v2-auth-password", password);
   const login = await submitV2Login(page, password);
   expect(login.status(), `Đăng nhập UI trả HTTP ${login.status()}`).toBe(200);
   await expect(page.getByRole("navigation", { name: "Điều hướng chính" })).toBeVisible({ timeout: 20_000 });
   return { email, password };
+}
+
+type CookieStorageState = Awaited<ReturnType<ReturnType<Page["context"]>["storageState"]>>;
+let sharedInvestorState: CookieStorageState | undefined;
+
+/** Tái sử dụng một phiên nhà đầu tư cho các ca độc lập trong cùng tệp để không vượt login_by_ip (5r/m). */
+async function ensureV2Investor(page: Page): Promise<void> {
+  if (!sharedInvestorState) {
+    await newV2Investor(page);
+    sharedInvestorState = await page.context().storageState();
+    return;
+  }
+  await page.context().addCookies(sharedInvestorState.cookies);
+  await page.goto("/");
+  await expect(page.getByRole("navigation", { name: "Điều hướng chính" })).toBeVisible({ timeout: 20_000 });
 }
 
 async function loginV2Investor(page: Page, credentials: InvestorCredentials): Promise<void> {
@@ -284,7 +328,7 @@ test("FX-3 · báo cáo tháng đủ dữ liệu PDF/XLSX đối chiếu API và
       FROM fx_rates WHERE base='USD' AND quote='VND' AND rate_date IN ('2026-11-02','2026-11-03')`);
     expect(b1Rates, "giữ nguyên hai tỷ giá dùng chung của B1").toEqual(["2026-11-02=25400,2026-11-03=25900"]);
 
-    await newV2Investor(page);
+    await ensureV2Investor(page);
     const portfolioId = await createVndPortfolio(page, "B4 FX3 full");
     await createFx3Ledger(page, portfolioId, "XNAS");
 
@@ -423,7 +467,7 @@ test("FX-3 · báo cáo tháng đủ dữ liệu PDF/XLSX đối chiếu API và
 });
 
 test("FX-3 · báo cáo tháng PDF/XLSX nhận job, hoàn tất và SHA khớp tệp tải qua UI", async ({ page }) => {
-  await newV2Investor(page);
+  await ensureV2Investor(page);
   const portfolioId = await createVndPortfolio(page, "B4 FX3");
   await createFx3Ledger(page, portfolioId);
 
@@ -781,7 +825,7 @@ test("FX-8 · mặc định tắt, lưu bật qua Hồ sơ, tóm tắt có dữ 
 });
 
 test("B4 đổi danh mục · phản hồi Tin tức đến muộn của danh mục cũ không ghi đè", async ({ page }) => {
-  await newV2Investor(page);
+  await ensureV2Investor(page);
   const firstPortfolio = await createVndPortfolio(page, "B4 stale A");
   await createFx3Ledger(page, firstPortfolio);
   const secondPortfolio = await createVndPortfolio(page, "B4 stale B");
@@ -812,6 +856,8 @@ test("B4 đổi danh mục · phản hồi Tin tức đến muộn của danh m�
   await page.getByRole("tab", { name: "Tin tức", exact: true }).click();
   await caught;
 
+  // Chờ api_by_ip nạp lại trước khi mở danh mục thứ hai trong cùng ca.
+  await page.waitForTimeout(10_000);
   await page.goto(`/#/danh-muc?p=${encodeURIComponent(secondPortfolio)}`);
   await expect(page.getByRole("heading", { name: "Tóm tắt AI", exact: true })).toBeVisible({ timeout: 20_000 });
   await page.getByLabel("Ngày chốt", { exact: true }).fill("2026-11-03");
@@ -942,7 +988,7 @@ test("B4 đổi phiên · phản hồi GET tài khoản cũ không ghi đè tr�
 });
 
 test("B4 lỗi báo cáo · 422 gắn trường, 429 khóa nút theo Retry-After", async ({ page }) => {
-  await newV2Investor(page);
+  await ensureV2Investor(page);
   const portfolioId = await createVndPortfolio(page, "B4 report errors");
   await page.goto(`/#/bao-cao?p=${encodeURIComponent(portfolioId)}`);
   await expect(page.getByRole("heading", { name: "Báo cáo", exact: true })).toBeVisible({ timeout: 20_000 });
@@ -979,7 +1025,7 @@ test("B4 lỗi báo cáo · 422 gắn trường, 429 khóa nút theo Retry-After
 });
 
 test("B4 poll · queued → running → done và failed qua phản hồi kiểm soát", async ({ page }) => {
-  await newV2Investor(page);
+  await ensureV2Investor(page);
   const portfolioId = await createVndPortfolio(page, "B4 poll");
   await page.goto(`/#/bao-cao?p=${encodeURIComponent(portfolioId)}`);
   await expect(page.getByRole("heading", { name: "Báo cáo", exact: true })).toBeVisible({ timeout: 20_000 });
@@ -1028,7 +1074,7 @@ test("B4 poll · queued → running → done và failed qua phản hồi kiểm 
 });
 
 test("B4 trợ lý lỗi · tóm tắt xử lý 429, 503 và 422 từ phản hồi kiểm soát", async ({ page }) => {
-  await newV2Investor(page);
+  await ensureV2Investor(page);
   const portfolioId = await createVndPortfolio(page, "B4 AI errors");
   await createFx3Ledger(page, portfolioId);
   const me = await page.request.get("/api/v1/auth/me");
@@ -1065,7 +1111,7 @@ test("B4 trợ lý lỗi · tóm tắt xử lý 429, 503 và 422 từ phản h�
 });
 
 test("C1 · báo cáo thuộc tài khoản khác trả 404 cho cả danh sách và tệp", async ({ page, browser }) => {
-  await newV2Investor(page);
+  await ensureV2Investor(page);
   const portfolioId = await createVndPortfolio(page, "C1 report owner");
   const me = (await (await page.request.get("/api/v1/auth/me")).json()) as { csrf_token: string };
   const created = await page.request.post(`/api/v1/portfolios/${portfolioId}/reports`, {
@@ -1092,7 +1138,7 @@ test("C1 · báo cáo thuộc tài khoản khác trả 404 cho cả danh sách v
 });
 
 test("C1 · tóm tắt AI khi thiếu dữ liệu nêu dữ liệu còn thiếu, giữ câu miễn trừ", async ({ page }) => {
-  await newV2Investor(page);
+  await ensureV2Investor(page);
   const portfolioId = await createVndPortfolio(page, "C1 AI gaps");
   await createFx3Ledger(page, portfolioId);
   const me = (await (await page.request.get("/api/v1/auth/me")).json()) as { csrf_token: string };
@@ -1139,7 +1185,7 @@ test("C1 · tóm tắt AI khi thiếu dữ liệu nêu dữ liệu còn thiếu,
 });
 
 test("C1 · tin tức từ chối days ngoài 1..30 và tab vẫn tải được với days hợp lệ", async ({ page }) => {
-  await newV2Investor(page);
+  await ensureV2Investor(page);
   const portfolioId = await createVndPortfolio(page, "C1 news bounds");
   const me = (await (await page.request.get("/api/v1/auth/me")).json()) as { csrf_token: string };
   expect((await page.request.patch("/api/v1/profile", {

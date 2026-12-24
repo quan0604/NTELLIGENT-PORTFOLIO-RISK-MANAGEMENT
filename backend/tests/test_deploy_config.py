@@ -222,8 +222,15 @@ def test_nginx_rate_limits_login_path_by_ip_with_nginx_429() -> None:
     block = _location_block(conf, "location = /api/v1/auth/login")
     assert "limit_req zone=login_by_ip" in block
     assert "limit_req_status 429" in block
-    # Giới hạn chỉ áp cho đường đăng nhập, không áp cho các đường khác.
-    assert conf.count("limit_req zone=") == 1
+    # SEC-02: mỗi nhóm endpoint có zone riêng; không dồn chung vào giới hạn đăng nhập.
+    assert conf.count("limit_req zone=") == 4
+    groups = {
+        "auth_write_by_ip": "location ~ ^/api/v1/auth/(register|password-reset/request|password-reset/confirm)$ {",
+        "imports_by_ip": "location ~ ^/api/v1/portfolios/[^/]+/imports$ {",
+        "api_by_ip": "location /api/ {",
+    }
+    for zone, marker in groups.items():
+        assert f"limit_req zone={zone}" in _location_block(conf, marker)
 
 
 def test_nginx_429_uses_application_error_shape_and_retry_after() -> None:
@@ -297,14 +304,25 @@ def test_nginx_sends_no_hsts_by_default_and_has_a_switch() -> None:
 
 @pytest.mark.skipif(shutil.which("sh") is None, reason="Bị chặn: không có sh để chạy script")
 def test_hsts_switch_writes_header_only_when_positive(tmp_path: Path) -> None:
+    """Hợp đồng HSTS: add_header luôn dùng $hsts_value; header chỉ có giá trị khi max-age > 0 VÀ host đã duyệt.
+
+    Nginx không gửi header có giá trị rỗng. Vì vậy tệp hsts.inc luôn chứa directive, còn việc bật/tắt nằm ở
+    map $host trong hsts-map.inc. Test cũ kiểm literal trong hsts.inc nên mâu thuẫn với SEC-02 (HSTS theo
+    hostname); test này kiểm đúng hợp đồng và cả trường hợp max-age dương nhưng chưa có host duyệt.
+    """
     script = DEPLOY / "nginx" / "45-hsts.sh"
     include_dir = tmp_path / "conf.d"
     include_dir.mkdir()
 
-    def run(value: str) -> str:
+    def run(value: str, *, hosts: str | None = None, include_subdomains: str | None = None) -> tuple[str, str]:
+        env = {"PATH": "/usr/bin:/bin", "HSTS_INCLUDE_DIR": str(include_dir), "EDGE_HSTS_MAX_AGE": value}
+        if hosts is not None:
+            env["EDGE_HSTS_HOSTS"] = hosts
+        if include_subdomains is not None:
+            env["EDGE_HSTS_INCLUDE_SUBDOMAINS"] = include_subdomains
         result = subprocess.run(
             ["sh", str(script)],
-            env={"PATH": "/usr/bin:/bin", "HSTS_INCLUDE_DIR": str(include_dir), "EDGE_HSTS_MAX_AGE": value},
+            env=env,
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -313,12 +331,37 @@ def test_hsts_switch_writes_header_only_when_positive(tmp_path: Path) -> None:
             check=False,
         )
         assert result.returncode == 0, result.stderr
-        return (include_dir / "hsts.inc").read_text(encoding="utf-8")
+        return (
+            (include_dir / "hsts.inc").read_text(encoding="utf-8"),
+            (include_dir / "hsts-map.inc").read_text(encoding="utf-8"),
+        )
 
-    off = run("0")
-    assert not re.search(r"add_header\s+Strict-Transport-Security", off)
-    on = run("31536000")
-    assert 'add_header Strict-Transport-Security "max-age=31536000" always;' in on
+    header = "add_header Strict-Transport-Security $hsts_value always;"
+
+    # Tắt: không host nào có giá trị, dù có hostname được khai.
+    off_inc, off_map = run("0", hosts="localhost")
+    assert header in off_inc
+    assert 'default "";' in off_map
+    assert not re.search(r'^\s+\S+\s+"max-age', off_map, re.MULTILINE)
+
+    # Bật cho hostname đã duyệt: default rỗng, riêng localhost có max-age.
+    on_inc, on_map = run("31536000", hosts="localhost")
+    assert header in on_inc
+    assert 'default "";' in on_map
+    assert 'localhost "max-age=31536000";' in on_map
+
+    # Max-age dương nhưng chưa duyệt hostname: vẫn không gửi HSTS.
+    _, no_host_map = run("31536000", hosts="")
+    assert 'default "";' in no_host_map
+    assert not re.search(r'^\s+\S+\s+"max-age', no_host_map, re.MULTILINE)
+
+    # Chỉ thị phụ chỉ thêm khi được yêu cầu rõ ràng.
+    _, sub_map = run("31536000", hosts="localhost", include_subdomains="true")
+    assert 'localhost "max-age=31536000; includeSubDomains";' in sub_map
+
+    # Hostname không hợp lệ bị bỏ, không chèn được cấu hình.
+    _, bad_map = run("31536000", hosts="localhost,evil;host")
+    assert "evil" not in bad_map
 
 
 def test_edge_certificate_generated_at_runtime_into_volume() -> None:
@@ -1536,3 +1579,433 @@ def test_staging_live_overlay_switches_feed_mode_only() -> None:
     assert "IPRM_STAGING_EURUSD_LIVE=false" in sample
     assert "IPRM_STAGING_USD_CALENDAR_LIVE=false" in sample
     assert _FAKE_SECRET not in sample
+
+
+def test_nginx_override_blocks_repeat_all_security_headers() -> None:
+    conf = _nginx_template()
+    required_directives = (
+        "include /etc/nginx/conf.d/hsts.inc;",
+        "include /etc/nginx/conf.d/csp.inc;",
+        'add_header X-Content-Type-Options "nosniff" always;',
+        'add_header X-Frame-Options "DENY" always;',
+        'add_header Referrer-Policy "no-referrer" always;',
+        'add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;',
+        'add_header Cross-Origin-Opener-Policy "same-origin" always;',
+        'add_header Cross-Origin-Resource-Policy "same-origin" always;',
+    )
+    override_markers = (
+        "location @payload_too_large",
+        "location @too_many_attempts",
+        "location @rate_limited",
+        "location @import_payload_too_large",
+        "location = /api/v1/stream",
+    )
+    for marker in override_markers:
+        block = _location_block(conf, marker)
+        for directive in required_directives:
+            assert directive in block, f"{marker} missing: {directive}"
+
+
+@pytest.mark.parametrize(
+    "mode,max_age,hosts",
+    [
+        ("enforce", "0", ""),
+        ("report", "0", ""),
+        ("off", "0", ""),
+        ("enforce", "300", "staging.example.invalid"),
+        ("", "", ""),
+    ],
+)
+def test_preflight_accepts_valid_edge_security_env(mode: str, max_age: str, hosts: str) -> None:
+    config = _valid_staging_config()
+    config["services"]["edge"]["environment"] = {
+        "EDGE_CSP_MODE": mode,
+        "EDGE_HSTS_MAX_AGE": max_age,
+        "EDGE_HSTS_HOSTS": hosts,
+    }
+    result = _run_preflight(config)
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "invalid_csp_mode",
+        "csp_mode_uppercase",
+        "csp_mode_whitespace",
+        "csp_policy_quote",
+        "csp_policy_backslash",
+        "csp_policy_dollar",
+        "csp_policy_newline",
+        "csp_policy_cr",
+        "hsts_non_numeric",
+        "hsts_negative",
+        "hsts_boolean",
+        "hsts_whitespace_max_age",
+        "hsts_positive_missing_hosts",
+        "hsts_positive_whitespace_hosts",
+        "hsts_positive_invalid_hosts",
+        "hsts_positive_mixed_invalid_host",
+        "hsts_positive_bare_wildcard",
+        "hsts_positive_leading_dot",
+    ],
+)
+def test_preflight_rejects_unsafe_edge_security_env(mutation: str) -> None:
+    canary = "SEC02_CANARY_NO_ECHO"
+    config = _valid_staging_config()
+    edge_env = config["services"]["edge"]["environment"]
+    if mutation == "invalid_csp_mode":
+        edge_env["EDGE_CSP_MODE"] = "block"
+    elif mutation == "csp_mode_uppercase":
+        edge_env["EDGE_CSP_MODE"] = "ENFORCE"
+    elif mutation == "csp_mode_whitespace":
+        edge_env["EDGE_CSP_MODE"] = " enforce "
+    elif mutation == "csp_policy_quote":
+        edge_env["EDGE_CSP_POLICY"] = f"default-src 'self'; x=\"{canary}"
+    elif mutation == "csp_policy_backslash":
+        edge_env["EDGE_CSP_POLICY"] = f"default-src 'self'\\{canary}"
+    elif mutation == "csp_policy_dollar":
+        edge_env["EDGE_CSP_POLICY"] = f"default-src $host {canary}"
+    elif mutation == "csp_policy_newline":
+        edge_env["EDGE_CSP_POLICY"] = f"default-src 'self'\nadd_header X-Bad {canary}"
+    elif mutation == "csp_policy_cr":
+        edge_env["EDGE_CSP_POLICY"] = f"default-src 'self'\radd_header X-Bad {canary}"
+    elif mutation == "hsts_non_numeric":
+        edge_env["EDGE_HSTS_MAX_AGE"] = "abc"
+        edge_env["EDGE_HSTS_HOSTS"] = f"{canary}.example.invalid"
+    elif mutation == "hsts_negative":
+        edge_env["EDGE_HSTS_MAX_AGE"] = "-1"
+    elif mutation == "hsts_boolean":
+        edge_env["EDGE_HSTS_MAX_AGE"] = "true"
+    elif mutation == "hsts_whitespace_max_age":
+        edge_env["EDGE_HSTS_MAX_AGE"] = " 300 "
+        edge_env["EDGE_HSTS_HOSTS"] = f"{canary}.example.invalid"
+    elif mutation == "hsts_positive_missing_hosts":
+        edge_env["EDGE_HSTS_MAX_AGE"] = "300"
+        edge_env["EDGE_HSTS_HOSTS"] = ""
+    elif mutation == "hsts_positive_whitespace_hosts":
+        edge_env["EDGE_HSTS_MAX_AGE"] = "300"
+        edge_env["EDGE_HSTS_HOSTS"] = "   "
+    elif mutation == "hsts_positive_invalid_hosts":
+        edge_env["EDGE_HSTS_MAX_AGE"] = "300"
+        edge_env["EDGE_HSTS_HOSTS"] = ";;;"
+    elif mutation == "hsts_positive_mixed_invalid_host":
+        edge_env["EDGE_HSTS_MAX_AGE"] = "300"
+        edge_env["EDGE_HSTS_HOSTS"] = f"staging.example.invalid, bad host! {canary}"
+    elif mutation == "hsts_positive_bare_wildcard":
+        edge_env["EDGE_HSTS_MAX_AGE"] = "300"
+        edge_env["EDGE_HSTS_HOSTS"] = "*"
+    elif mutation == "hsts_positive_leading_dot":
+        edge_env["EDGE_HSTS_MAX_AGE"] = "300"
+        edge_env["EDGE_HSTS_HOSTS"] = f".{canary}.invalid"
+    result = _run_preflight(config)
+    assert result.returncode != 0, mutation
+    assert "FAILED" in result.stderr, mutation
+    assert "Traceback" not in result.stdout + result.stderr, mutation
+    assert canary not in result.stdout + result.stderr, mutation
+
+
+def test_nginx_imports_rate_limit_allows_app_per_user_quota() -> None:
+    """S20 (security-v2.py): ứng dụng giới hạn 20 lượt upload/10 phút/user và trả Retry-After=600.
+
+    Giới hạn IP tại biên vẫn phải chặn flood (rate < api_by_ip), nhưng burst phải đủ để một
+    user/IP hợp lệ gửi đủ 20 lượt (cùng các request hợp lệ trước đó như S06/S07) tới ứng dụng
+    thay vì bị biên chặn sớm với Retry-After=5.
+    """
+    conf = _nginx_template()
+    zone_match = re.search(r"limit_req_zone\s+\$binary_remote_addr\s+zone=imports_by_ip:10m\s+rate=(\d+)r/m;", conf)
+    api_match = re.search(r"limit_req_zone\s+\$binary_remote_addr\s+zone=api_by_ip:10m\s+rate=(\d+)r/m;", conf)
+    assert zone_match and api_match
+    imports_rate = int(zone_match.group(1))
+    api_rate = int(api_match.group(1))
+    assert imports_rate < api_rate
+    block = _location_block(conf, IMPORT_LOCATION)
+    burst_match = re.search(r"limit_req\s+zone=imports_by_ip\s+burst=(\d+)\s+nodelay;", block)
+    assert burst_match
+    imports_burst = int(burst_match.group(1))
+    assert imports_burst >= 25
+
+
+def test_ci_workflow_supports_exact_sha_sec02_push_and_evidence_on_fail() -> None:
+    ci = yaml.safe_load((REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
+    # PyYAML parses bare `on` key as boolean True under YAML 1.1.
+    triggers = ci.get("on") or ci.get(True)
+    push_branches = triggers["push"]["branches"]
+    assert "sec/sec-02-ci-*" in push_branches
+    assert "main" in push_branches and "v3/thi-truong" in push_branches
+    steps = ci["jobs"]["security"]["steps"]
+    by_name = {step.get("name", ""): step for step in steps}
+    sha_guard = by_name["Xác minh SHA checkout đúng sự kiện"]
+    assert "git rev-parse HEAD" in sha_guard["run"]
+    assert "GITHUB_SHA" in sha_guard["run"]
+    assert "ci-checkout.txt" in sha_guard["run"]
+    for name in (
+        "Dependency scan backend (pip-audit)",
+        "Dependency scan frontend (npm audit)",
+        "SBOM nguồn (CycloneDX)",
+        "Build image theo SHA và ghi định danh cục bộ",
+        "SBOM image, gắn provenance cục bộ và kiểm lại",
+    ):
+        assert by_name[name].get("if") == "${{ !cancelled() }}", name
+    upload = by_name["Lưu bằng chứng bảo mật"]
+    assert upload.get("if") == "always()"
+    for token in ("ci-checkout.txt", "gitleaks-ref-set.txt", "gitleaks-history.json", "sbom-verification.txt"):
+        assert token in upload["with"]["path"], token
+
+
+def test_ci_security_job_sets_up_uv_before_pip_audit_and_keeps_minimal_permissions() -> None:
+    ci = yaml.safe_load((REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
+    security_job = ci["jobs"]["security"]
+    assert security_job.get("permissions") == {"contents": "read"}
+    steps = security_job["steps"]
+
+    uv_indices = [
+        idx for idx, step in enumerate(steps)
+        if str(step.get("uses", "")).startswith("astral-sh/setup-uv@")
+    ]
+    assert uv_indices, "Job security phải cài uv (astral-sh/setup-uv) trước khi chạy uv sync / uvx"
+    uv_idx = uv_indices[0]
+    assert steps[uv_idx]["uses"] == "astral-sh/setup-uv@v6"
+
+    pip_audit_idx = next(
+        idx for idx, step in enumerate(steps)
+        if step.get("name") == "Dependency scan backend (pip-audit)"
+    )
+    assert uv_idx < pip_audit_idx
+
+    # setup-uv phải chạy được kể cả khi secret scan trước đó FAIL (nếu đứng sau secret scan thì phải có !cancelled()).
+    secret_idx = next(
+        idx for idx, step in enumerate(steps)
+        if step.get("name") == "Secret scan toàn bộ lịch sử (gitleaks) và phân loại đã che"
+    )
+    if uv_idx > secret_idx:
+        assert steps[uv_idx].get("if") == "${{ !cancelled() }}"
+
+    pip_run = steps[pip_audit_idx]["run"]
+    assert "uv sync --locked --group dev" in pip_run
+    assert "uv export --locked --all-groups --no-emit-project" in pip_run
+    assert "uvx --from pip-audit==" in pip_run
+    assert "--print-ignore-args" not in pip_run
+    assert "--ignore-vuln" not in pip_run
+    assert "--requirement" in pip_run
+    assert "--no-deps --disable-pip --strict" in pip_run
+    assert "audit_gate.py" in pip_run
+    assert "--tool pip-audit" in pip_run
+    assert "--tool-exit" in pip_run
+    for pkg in ("fastapi", "sqlalchemy", "uvicorn", "psycopg"):
+        assert f"--require-package {pkg}" in pip_run
+
+    npm_audit_idx = next(
+        idx for idx, step in enumerate(steps)
+        if step.get("name") == "Dependency scan frontend (npm audit)"
+    )
+    npm_run = steps[npm_audit_idx]["run"]
+    assert "audit_gate.py" in npm_run
+    assert "--tool npm-audit" in npm_run
+    assert "--tool-exit" in npm_run
+
+
+def test_playwright_matrix_runs_for_sec02_ci_push() -> None:
+    workflow = yaml.safe_load((REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
+    condition = workflow["jobs"]["playwright"]["if"]
+    assert "github.ref == 'refs/heads/v3/thi-truong'" in condition
+    assert "github.event_name == 'push'" in condition
+    assert "startsWith(github.ref, 'refs/heads/sec/sec-02-ci-')" in condition
+    assert workflow["jobs"]["playwright"]["strategy"]["matrix"]["suite"] == ["v1", "v2"]
+
+
+def _run_gate(args: list[str]) -> subprocess.CompletedProcess[str]:
+    gate_script = REPO / "security" / "audit_gate.py"
+    return subprocess.run(
+        [sys.executable, str(gate_script), *args],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+
+
+def test_pip_audit_exception_matches_package_version_and_finding(tmp_path: Path) -> None:
+    exception = {
+        "id": "EX-TEST", "tool": "pip-audit", "finding": "GHSA-test",
+        "package": "pillow", "version": "13.0.0", "scope": "test",
+        "approver": "reviewer", "reason": "approved test exception",
+        "owner": "qa", "expires": "2999-01-01",
+    }
+    exceptions = tmp_path / "exceptions.json"
+    report = tmp_path / "report.json"
+
+    def check(package: str, version: str, finding: str, expiry: str = "2999-01-01") -> int:
+        exception["expires"] = expiry
+        exceptions.write_text(json.dumps({"schema_version": 1, "exceptions": [exception]}), encoding="utf-8")
+        payload = {"dependencies": [{"name": package, "version": version, "vulns": [{"id": finding}]}]}
+        report.write_text(json.dumps(payload), encoding="utf-8")
+        args = ["--tool", "pip-audit", "--input", str(report), "--exceptions", str(exceptions), "--tool-exit", "1"]
+        return _run_gate(args).returncode
+
+    assert check("pillow", "13.0.0", "GHSA-test") == 0
+    assert check("pillow", "13.0.1", "GHSA-test") != 0
+    assert check("other", "13.0.0", "GHSA-test") != 0
+    assert check("pillow", "13.0.0", "GHSA-other") != 0
+    assert check("pillow", "13.0.0", "GHSA-test", "2000-01-01") != 0
+
+
+def test_security_audit_gate_fails_closed_on_missing_report_or_findings(tmp_path: Path) -> None:
+    exceptions_file = REPO / "security" / "exceptions.json"
+    empty_exceptions = tmp_path / "empty-exceptions.json"
+    empty_exceptions.write_text(json.dumps({"schema_version": 1, "exceptions": []}), encoding="utf-8")
+
+    # 1. Thiếu file report -> FAIL.
+    missing = tmp_path / "missing-pip-audit.json"
+    assert _run_gate(["--tool", "pip-audit", "--input", str(missing), "--exceptions", str(exceptions_file)]).returncode != 0
+
+    # 2. Report rỗng / hỏng JSON / root không phải object / {} -> FAIL cả pip-audit lẫn npm-audit.
+    for tool in ("pip-audit", "npm-audit"):
+        for name, content in (("empty.txt", ""), ("empty-obj.json", "{}"), ("list.json", "[]"), ("bad.json", "{not-json")):
+            bad_file = tmp_path / f"{tool}-{name}"
+            bad_file.write_text(content, encoding="utf-8")
+            res = _run_gate(["--tool", tool, "--input", str(bad_file), "--exceptions", str(exceptions_file)])
+            assert res.returncode != 0, (tool, name)
+
+    # 3. pip-audit thiếu dependencies hoặc thiếu gói backend bắt buộc -> FAIL.
+    no_deps = tmp_path / "pip-empty-deps.json"
+    no_deps.write_text(json.dumps({"dependencies": []}), encoding="utf-8")
+    assert _run_gate(["--tool", "pip-audit", "--input", str(no_deps), "--exceptions", str(exceptions_file)]).returncode != 0
+
+    only_tool_pkgs = tmp_path / "pip-tool-only.json"
+    only_tool_pkgs.write_text(
+        json.dumps({"dependencies": [{"name": "pip-audit", "version": "2.9.0", "vulns": []}]}),
+        encoding="utf-8",
+    )
+    assert (
+        _run_gate(
+            [
+                "--tool", "pip-audit", "--input", str(only_tool_pkgs),
+                "--exceptions", str(exceptions_file),
+                "--require-package", "fastapi",
+            ]
+        ).returncode
+        != 0
+    )
+
+    # 4. pip-audit báo skipped hoặc tool exit lỗi / mâu thuẫn -> FAIL.
+    skipped_pkg = tmp_path / "pip-skipped.json"
+    skipped_pkg.write_text(
+        json.dumps({"dependencies": [{"name": "fastapi", "skip_reason": "editable"}]}),
+        encoding="utf-8",
+    )
+    assert _run_gate(["--tool", "pip-audit", "--input", str(skipped_pkg), "--exceptions", str(exceptions_file)]).returncode != 0
+
+    clean_pip = tmp_path / "pip-clean.json"
+    clean_pip.write_text(
+        json.dumps(
+            {
+                "dependencies": [
+                    {"name": "fastapi", "version": "0.163.1", "vulns": []},
+                    {"name": "sqlalchemy", "version": "2.1.8", "vulns": []},
+                    {"name": "uvicorn", "version": "0.54.0", "vulns": []},
+                    {"name": "psycopg", "version": "3.3.9", "vulns": []},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert (
+        _run_gate(
+            [
+                "--tool", "pip-audit", "--input", str(clean_pip), "--exceptions", str(exceptions_file),
+                "--tool-exit", "2",
+            ]
+        ).returncode
+        != 0
+    )
+    assert (
+        _run_gate(
+            [
+                "--tool", "pip-audit", "--input", str(clean_pip), "--exceptions", str(exceptions_file),
+                "--tool-exit", "1",
+            ]
+        ).returncode
+        != 0
+    )
+    assert (
+        _run_gate(
+            [
+                "--tool", "pip-audit", "--input", str(clean_pip), "--exceptions", str(exceptions_file),
+                "--tool-exit", "0",
+                "--require-package", "fastapi", "--require-package", "sqlalchemy",
+                "--require-package", "uvicorn", "--require-package", "psycopg",
+            ]
+        ).returncode
+        == 0
+    )
+
+    # 5. pip-audit có lỗ hổng chưa được duyệt -> FAIL.
+    vuln_report = tmp_path / "pip-audit-vuln.json"
+    vuln_report.write_text(
+        json.dumps({"dependencies": [{"name": "pillow", "version": "13.0.0", "vulns": [{"id": "GHSA-rr9w-vmjp-9cg9"}]}]}),
+        encoding="utf-8",
+    )
+    assert (
+        _run_gate(
+            ["--tool", "pip-audit", "--input", str(vuln_report), "--exceptions", str(empty_exceptions), "--tool-exit", "1"]
+        ).returncode
+        != 0
+    )
+
+    # 6. npm-audit: lỗi tool ("error"), thiếu metadata/total=0, exit != 0 không có vuln, high/critical chưa duyệt -> FAIL; sạch -> PASS.
+    npm_err = tmp_path / "npm-err.json"
+    npm_err.write_text(json.dumps({"error": {"code": "ENOTFOUND"}}), encoding="utf-8")
+    assert _run_gate(["--tool", "npm-audit", "--input", str(npm_err), "--exceptions", str(exceptions_file)]).returncode != 0
+
+    npm_zero = tmp_path / "npm-zero.json"
+    npm_zero.write_text(
+        json.dumps({"auditReportVersion": 2, "vulnerabilities": {}, "metadata": {"vulnerabilities": {"high": 0}, "dependencies": {"total": 0}}}),
+        encoding="utf-8",
+    )
+    assert _run_gate(["--tool", "npm-audit", "--input", str(npm_zero), "--exceptions", str(exceptions_file)]).returncode != 0
+
+    npm_clean = tmp_path / "npm-clean.json"
+    npm_clean.write_text(
+        json.dumps(
+            {
+                "auditReportVersion": 2,
+                "vulnerabilities": {},
+                "metadata": {"vulnerabilities": {"info": 0, "low": 0, "moderate": 0, "high": 0, "critical": 0}, "dependencies": {"total": 126}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert _run_gate(["--tool", "npm-audit", "--input", str(npm_clean), "--exceptions", str(exceptions_file), "--tool-exit", "1"]).returncode != 0
+    assert _run_gate(["--tool", "npm-audit", "--input", str(npm_clean), "--exceptions", str(exceptions_file), "--tool-exit", "0"]).returncode == 0
+
+    npm_vuln = tmp_path / "npm-vuln.json"
+    npm_vuln.write_text(
+        json.dumps(
+            {
+                "auditReportVersion": 2,
+                "vulnerabilities": {"demo": {"severity": "high", "range": "*", "via": [{"title": "XSS"}]}},
+                "metadata": {"vulnerabilities": {"high": 1}, "dependencies": {"total": 10}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert _run_gate(["--tool", "npm-audit", "--input", str(npm_vuln), "--exceptions", str(empty_exceptions), "--tool-exit", "1"]).returncode != 0
+
+
+def test_gitleaks_allowlist_scopes_are_locked_per_commit_and_path() -> None:
+    import tomllib
+
+    cfg = tomllib.loads((REPO / ".gitleaks.toml").read_text(encoding="utf-8"))
+    allowlists = cfg.get("allowlists", [])
+    assert len(allowlists) >= 2
+    for entry in allowlists:
+        desc = entry.get("description", "")
+        if desc == "Thư mục phụ thuộc/build, không phải mã nguồn":
+            continue
+        assert entry.get("condition") == "AND", desc
+        assert len(entry.get("commits", [])) == 1, desc
+        assert len(entry.get("paths", [])) >= 1, desc
+        for pat in entry["paths"]:
+            assert pat.startswith("^") and pat.endswith("$"), (desc, pat)
+

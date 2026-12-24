@@ -412,6 +412,7 @@ def login(
         entity_id=str(issued.row.id),
         ip_address=ip_address,
         request_id=request_id,
+        details={"credential": "session", "result": "issued"},
     )
     db.commit()
     return LoginOutcome(user=user, session=issued)
@@ -459,6 +460,7 @@ def logout(db: Session, *, user: User, row: UserSession, now: datetime, request_
         entity_type="session",
         entity_id=str(row.id),
         request_id=request_id,
+        details={"result": "revoked"},
     )
     db.commit()
 
@@ -562,7 +564,7 @@ def revoke_session(
             entity_type="session",
             entity_id=str(row.id),
             request_id=request_id,
-            details={"revoked_current": is_current},
+            details={"revoked_current": is_current, "result": "revoked"},
         )
         db.commit()
     else:
@@ -607,7 +609,8 @@ def login_with_google(db: Session, identity, *, settings: Settings, now: datetim
     user.updated_at = now
     issued = create_session(db, settings=settings, user=user, now=now, user_agent=user_agent, ip_address=ip_address)
     audit.record(db, action='auth.login_succeeded', now=now, actor_user_id=user.id,
-                 entity_type='session', entity_id=str(issued.row.id), ip_address=ip_address, request_id=request_id)
+                 entity_type='session', entity_id=str(issued.row.id), ip_address=ip_address, request_id=request_id,
+                 details={"credential": "session", "result": "issued"})
     db.commit()
     return LoginOutcome(user=user, session=issued)
 
@@ -747,11 +750,26 @@ def confirm_password_reset(
         .where(PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None))
         .values(used_at=now)
     )
-    db.execute(
+    revoked = db.execute(
         update(UserSession)
         .where(UserSession.user_id == user.id, UserSession.revoked_at.is_(None))
         .values(revoked_at=now)
     )
+    # SEC-02: thu hồi toàn bộ phiên khi đổi mật khẩu là thu hồi credential; ghi một dòng tổng hợp
+    # (không ghi từng mã phiên). Chạy trước sự kiện hoàn tất để giữ thứ tự cũ của password_reset_completed.
+    revoked_count = int(revoked.rowcount or 0)
+    if revoked_count:
+        audit.record(
+            db,
+            action="auth.sessions_revoked",
+            now=now,
+            actor_user_id=user.id,
+            entity_type="user",
+            entity_id=str(user.id),
+            ip_address=ip_address,
+            request_id=request_id,
+            details={"count": revoked_count, "reason": "password_reset", "result": "revoked"},
+        )
     audit.record(
         db,
         action="auth.password_reset_completed",
@@ -761,5 +779,6 @@ def confirm_password_reset(
         entity_id=str(user.id),
         ip_address=ip_address,
         request_id=request_id,
+        details={"credential": "password", "result": "rotated"},
     )
     db.commit()

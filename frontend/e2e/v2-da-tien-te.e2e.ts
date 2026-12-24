@@ -1,7 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { paceApiBucket, test } from "./fixtures";
+
+test.afterEach(async () => {
+  await paceApiBucket(10_000);
+});
 
 /**
  * B1/T27 trên v2: tạo danh mục có tiền cơ sở, form chọn sàn + biểu phí, đổi ngoại tệ, và hiển thị

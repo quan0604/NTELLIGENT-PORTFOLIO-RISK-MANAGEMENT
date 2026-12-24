@@ -19,6 +19,8 @@ x-backend-build: &backend-build
   build:
     context: ../backend
     dockerfile: Dockerfile
+    args:
+      GIT_SHA: ${GIT_SHA:-unknown}
   image: iprm-demo-backend:local
 
 x-backend-env: &backend-env
@@ -103,6 +105,8 @@ services:
     <<: *backend-build
     environment:
       <<: [*backend-env, *backend-notify-ai-env]
+      # SEC-02: edge luôn ghi đè X-Request-ID bằng $request_id; backend chỉ nhận header này khi nằm sau edge.
+      IPRM_TRUST_REQUEST_ID_HEADER: ${IPRM_TRUST_REQUEST_ID_HEADER:-true}
     restart: unless-stopped
     networks:
       - iprm_data
@@ -181,6 +185,7 @@ services:
       dockerfile: Dockerfile
       args:
         VITE_UI_V2: ${VITE_UI_V2:-true}
+        GIT_SHA: ${GIT_SHA:-unknown}
     image: iprm-demo-frontend:local
     restart: unless-stopped
     networks:
@@ -202,6 +207,8 @@ services:
     build:
       context: ./nginx
       dockerfile: Dockerfile
+      args:
+        GIT_SHA: ${GIT_SHA:-unknown}
     image: iprm-demo-edge:local
     restart: unless-stopped
     ports:

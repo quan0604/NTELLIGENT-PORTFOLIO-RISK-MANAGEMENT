@@ -1,0 +1,8 @@
+Role: iprm_audit_reader (LOGIN thu, NOINHERIT, default_transaction_read_only=on, statement_timeout=30s)
+Tren PostgreSQL cua stack staging theo image digest:
+
+- SELECT count(*) FROM audit_logs;                 -> OK (12)
+- SELECT count(*) FROM users;                      -> ERROR permission denied for table users
+- INSERT INTO audit_logs (occurred_at, action) ... -> ERROR cannot execute INSERT in a read-only transaction
+
+Ket luan: role xuat chi doc duoc audit_logs, khong doc bang nghiep vu khac, khong ghi duoc audit.

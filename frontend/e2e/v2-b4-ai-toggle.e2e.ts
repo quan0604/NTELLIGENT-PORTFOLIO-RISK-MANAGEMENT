@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
-import { seed } from "./fixtures";
+import { expect, type Page } from "@playwright/test";
+import { seed, test } from "./fixtures";
 
 /**
  * B4 · kịch bản 13 của T37: trạng thái bật/tắt trợ lý AI thuộc từng tài khoản.
@@ -69,15 +69,12 @@ async function expectProfileStateFromGet(
   await expect(page.getByLabel(expected ? "Tắt trợ lý AI" : "Bật trợ lý AI")).not.toBeChecked();
 }
 
-async function csrfToken(page: Page): Promise<string> {
-  const reply = await page.request.get("/api/v1/auth/me");
-  expect(reply.ok()).toBe(true);
-  return ((await reply.json()) as { csrf_token: string }).csrf_token;
-}
-
 /** Danh mục USD có sổ tối thiểu theo fixture seed để tóm tắt AI (stub) có dữ kiện. */
 async function createSeededPortfolio(page: Page, name: string): Promise<string> {
-  const csrf = await csrfToken(page);
+  // Chỉ đọc CSRF một lần cho cả danh mục và hai giao dịch của nó.
+  const session = await page.request.get("/api/v1/auth/me");
+  expect(session.ok()).toBe(true);
+  const csrf = ((await session.json()) as { csrf_token: string }).csrf_token;
   const created = await page.request.post("/api/v1/portfolios", {
     headers: { "X-CSRF-Token": csrf, "Idempotency-Key": randomUUID(), Origin: origin },
     data: { name, base_currency: "USD" },
@@ -92,7 +89,7 @@ async function createSeededPortfolio(page: Page, name: string): Promise<string> 
     },
   ]) {
     const reply = await page.request.post(`/api/v1/portfolios/${portfolioId}/transactions`, {
-      headers: { "X-CSRF-Token": await csrfToken(page), "Idempotency-Key": randomUUID(), Origin: origin },
+      headers: { "X-CSRF-Token": csrf, "Idempotency-Key": randomUUID(), Origin: origin },
       data: trade,
     });
     expect(reply.status(), `ghi ${trade.type}: ${await reply.text()}`).toBe(201);
@@ -153,6 +150,7 @@ async function setAssistant(page: Page, enabled: boolean): Promise<void> {
 }
 
 test("B4 FX-8 · A bật/tắt trợ lý AI qua tải lại; B đăng nhập thấy đúng trạng thái của B", async ({ page, browser }) => {
+  test.setTimeout(120_000);
   await registerAndSignIn(page);
   const portfolioA = await createSeededPortfolio(page, `T37 AI A ${Date.now().toString(36)}`);
   expect((await savedSettings(page)).assistant_enabled, "tài khoản mới mặc định tắt").toBe(false);
@@ -173,6 +171,10 @@ test("B4 FX-8 · A bật/tắt trợ lý AI qua tải lại; B đăng nhập th�
   await openAssistant(page, portfolioA, seed.demoAsOf);
   await expectSummaryBlocked(page, portfolioA);
 
+  // Nginx api_by_ip là 120r/m (2 req/s, burst=60). Phần A đã dùng ~60 lượt gọi qua cùng IP;
+  // chờ cửa sổ nạp lại trước khi mở phiên B độc lập để không nới chính sách ingress.
+  await page.waitForTimeout(30_000);
+
   // B ở phiên riêng: mặc định tắt, bật thì chạy; A vẫn tắt, B tải lại vẫn bật.
   const contextB = await browser.newContext({ baseURL: origin, ignoreHTTPSErrors: true });
   const pageB = await contextB.newPage();
@@ -190,6 +192,7 @@ test("B4 FX-8 · A bật/tắt trợ lý AI qua tải lại; B đăng nhập th�
 
     expect((await savedSettings(page)).assistant_enabled, "bật của B không đổi trạng thái của A").toBe(false);
 
+    await pageB.waitForTimeout(10_000);
     await pageB.reload();
     await openAssistant(pageB, portfolioB, seed.demoAsOf);
     await expectSummaryWorks(pageB, portfolioB);
@@ -199,6 +202,9 @@ test("B4 FX-8 · A bật/tắt trợ lý AI qua tải lại; B đăng nhập th�
 });
 
 test("B4 FX-8 · GET /profile giữ công tắc sau reload và đổi tài khoản", async ({ page }) => {
+  test.setTimeout(60_000);
+  // Chờ cửa sổ api_by_ip nạp lại đầy sau ca A/B phía trước trên cùng IP loopback.
+  await page.waitForTimeout(30_000);
   await registerAndSignIn(page);
   await setAssistant(page, true);
   await expectProfileStateFromGet(page, true, "reload");

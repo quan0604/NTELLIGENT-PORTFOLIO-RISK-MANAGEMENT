@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, type BrowserContext, type Page } from "@playwright/test";
+import { test } from "./fixtures";
 import {
   createAdmin, psql, psqlScript, restorePrices, snapshotPrices, stackConfig, workerOnce, writeBackendFile,
   type PriceSnapshot, type StackConfig,

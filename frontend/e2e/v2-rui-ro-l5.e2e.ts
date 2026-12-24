@@ -6,9 +6,9 @@
  * không phụ thuộc form v1 và chạy được trước khi A3 hoàn tất.
  */
 import { randomBytes, randomUUID } from "node:crypto";
-import { expect, test as base, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import type { RiskAnalytics } from "../src/features/risk/risk-data";
-import { attachSafeScreenshot, seed, trackBrowserErrors } from "./fixtures";
+import { attachSafeScreenshot, seed, test as base, trackBrowserErrors } from "./fixtures";
 import { provisionRiskFixtures, type ProvisionSummary } from "./provision";
 import { expectRiskScreenMatchesApi, formatValue, postTransaction, reasonLabels } from "./risk";
 
@@ -30,6 +30,8 @@ const test = base.extend<{ investor: Page }>({
     if (!storageState) throw new Error("Chưa đăng nhập tài khoản thử nghiệm của ca v2.");
     const context = await browser.newContext({ baseURL: origin, ignoreHTTPSErrors: true, storageState });
     const page = await context.newPage();
+    // Giữ nhịp dưới ngưỡng api_by_ip (120r/m burst=60) trên cùng IP loopback mà không restart edge.
+    await page.waitForTimeout(5_000);
     await use(page);
     await context.close();
   },

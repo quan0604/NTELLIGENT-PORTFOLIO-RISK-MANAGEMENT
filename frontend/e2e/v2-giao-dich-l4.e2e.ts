@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { expect, test as base, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { paceApiBucket, test as base } from "./fixtures";
 
 /**
  * Ca L4 Giao dịch sổ thật trên khung v2. Chỉ chạy khi stack bật VITE_UI_V2 và đặt IPRM_E2E_V2=on
@@ -22,6 +23,10 @@ const test = base.extend<{ appPage: Page }>({
   },
 });
 
+test.afterEach(async () => {
+  await paceApiBucket(10_000);
+});
+
 test.beforeAll(async ({ playwright }) => {
   const email = process.env.IPRM_E2E_ADMIN_EMAIL;
   const password = process.env.IPRM_E2E_ADMIN_PASSWORD;
@@ -39,10 +44,20 @@ test.beforeAll(async ({ playwright }) => {
   }
 });
 
-async function csrf(page: Page): Promise<string> {
-  const reply = await page.request.get("/api/v1/auth/me");
-  expect(reply.ok()).toBe(true);
-  return ((await reply.json()) as { csrf_token: string }).csrf_token;
+const csrfByPage = new WeakMap<Page, Promise<string>>();
+
+function csrf(page: Page): Promise<string> {
+  let cached = csrfByPage.get(page);
+  if (!cached) {
+    cached = (async () => {
+      const reply = await page.request.get("/api/v1/auth/me");
+      expect(reply.ok()).toBe(true);
+      return ((await reply.json()) as { csrf_token: string }).csrf_token;
+    })();
+    csrfByPage.set(page, cached);
+    cached.catch(() => csrfByPage.delete(page));
+  }
+  return cached;
 }
 
 function writeHeaders(token: string): Record<string, string> {

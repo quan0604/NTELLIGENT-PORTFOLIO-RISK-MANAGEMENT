@@ -5,7 +5,8 @@
  */
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { test } from "./fixtures";
 import { stackConfig, type StackConfig } from "./v2-b3-stack";
 
 const origin = new URL(process.env.IPRM_E2E_BASE_URL ?? "https://localhost:8443").origin;
@@ -89,6 +90,8 @@ async function withPage(
   const context = await browser.newContext({ baseURL: origin, ignoreHTTPSErrors: true, storageState });
   try {
     const page = await context.newPage();
+    // Giữ nhịp dưới ngưỡng api_by_ip (120r/m burst=60) giữa 6 ca nối tiếp trên cùng IP loopback.
+    await page.waitForTimeout(2_500);
     await page.goto(`/${hash}`);
     await body(page, context);
   } finally {

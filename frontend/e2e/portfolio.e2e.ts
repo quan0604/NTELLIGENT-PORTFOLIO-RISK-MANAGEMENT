@@ -2,8 +2,8 @@ import { expect } from "@playwright/test";
 import type { Holdings, Transaction, TransactionList } from "../src/api/types";
 import type { Allocation, Performance, Valuation } from "../src/features/dashboard/dashboard-data";
 import {
-  apiResponse, attachSafeScreenshot, captureCase, createPortfolio, createUsdPortfolio, fillTrade, json, newYorkToday, saveTrade, seed, test,
-  trackBrowserErrors,
+  apiResponse, attachSafeScreenshot, captureCase, createPortfolio, createUsdPortfolio, fillTrade, json, newYorkToday,
+  paceApiBucket, saveTrade, seed, test, trackBrowserErrors,
 } from "./fixtures";
 
 const deposit = { type: "deposit", date: seed.depositDate, amount: seed.deposit } as const;
@@ -14,7 +14,10 @@ const sell = {
   type: "sell", date: seed.sellDate, quantity: seed.sellQuantity, price: seed.sellPrice, fee: seed.sellFee,
 } as const;
 
-test.afterEach(async ({ page }, testInfo) => captureCase(page, testInfo));
+test.afterEach(async ({ page }, testInfo) => {
+  await captureCase(page, testInfo);
+  await paceApiBucket(10_000);
+});
 
 test("T17-13a/d/e · tạo danh mục, nạp, mua, Dashboard rồi bán", async ({ investor: page }, testInfo) => {
   const errors = trackBrowserErrors(page);

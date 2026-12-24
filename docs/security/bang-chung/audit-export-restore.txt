@@ -1,0 +1,13 @@
+Nguon: stack staging theo image digest (PostgreSQL 17 trong compose, revision 0024_twelvedata_fx_source)
+va DB sao iprm_audit_restore tu pg_dump cung container.
+
+So dong + md5 noi dung audit_logs:
+  staging : 12 1b5b3680f42c906370f567705b4d9a7e
+  phuc hoi: 12 1b5b3680f42c906370f567705b4d9a7e
+
+Xuat audit bang DSN reader rieng: 12 dong, verify PASS.
+SHA-256 ban xuat goc     : 0588852dd9726f9f94f5e4373e1a004027c53dbc5e006f1556d37e9e7e512e47
+SHA-256 ban xuat phuc hoi: 0588852dd9726f9f94f5e4373e1a004027c53dbc5e006f1556d37e9e7e512e47
+
+Xuat bang chinh DSN ung dung: bi tu choi, exit 2.
+Ket luan: phuc hoi khop tung byte o muc noi dung audit da xuat.

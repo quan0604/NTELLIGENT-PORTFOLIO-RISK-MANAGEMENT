@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
-import { apiResponse, attachSafeScreenshot, captureCase, trackBrowserErrors } from "./fixtures";
+import { expect, type Page } from "@playwright/test";
+import { apiResponse, attachSafeScreenshot, captureCase, test, trackBrowserErrors } from "./fixtures";
 
 /**
  * Hồi quy L6 trên giao diện v2: đăng nhập, phiên, đăng xuất và tuyến #/quan-tri.
