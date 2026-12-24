@@ -59,6 +59,97 @@ describe("v3 ChartEngine", () => {
     vi.restoreAllMocks();
   });
 
+  it("anchors wheel zoom, pans both axes, scales and resets the price axis, and preserves history on append", async () => {
+    vi.stubGlobal("window", { devicePixelRatio: 2, matchMedia: () => ({ matches: true }) });
+    vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => "#ffffff" }));
+    const { ChartEngine } = await import("./ChartEngine");
+    const { visibleRange, xToIndex, MIN_BW, MAX_BW } = await import("./scales");
+    const { canvas, listeners } = makeMockCanvas();
+    const onContextMenu = vi.fn();
+    const engine = new ChartEngine(canvas as unknown as HTMLCanvasElement, {
+      symbol: "EURUSD", sourceLabel: "Test", priceDigits: 5, intervalMs: 60_000, onContextMenu,
+    });
+    const bars = Array.from({ length: 500 }, (_, i) => ({
+      t: i * 60_000, o: 1 + i / 10000, h: 1.0003 + i / 10000,
+      l: 0.9998 + i / 10000, c: 1.0001 + i / 10000, v: 10,
+    }));
+    engine.setBars(bars);
+    const fire = (type: string, event: object) => Array.from(listeners.get(type) ?? [])[0](event as Event);
+    const pointer = (x: number, y: number) => ({ target: canvas, button: 0, pointerId: 1, clientX: x, clientY: y });
+    const wheel = (deltaY: number) => fire("wheel", {
+      target: canvas, deltaY, deltaMode: 0, clientX: 350, clientY: 200, preventDefault: vi.fn(),
+    });
+    fire("pointerdown", pointer(300, 200));
+    fire("pointermove", pointer(390, 220));
+    fire("pointerup", pointer(390, 220));
+    const indexAt = (x: number) => {
+      const v = engine.getViewState();
+      return xToIndex(x, visibleRange(engine.getBars().length, 900, v.barWidth, v.offset), v.barWidth);
+    };
+    const anchor = indexAt(350);
+    wheel(-80);
+    expect(indexAt(350)).toBeCloseTo(anchor, 7);
+    for (let i = 0; i < 100; i++) wheel(-100);
+    expect(engine.getViewState().barWidth).toBe(MAX_BW);
+    expect(indexAt(350)).toBeCloseTo(anchor, 7);
+    for (let i = 0; i < 150; i++) wheel(100);
+    expect(engine.getViewState().barWidth).toBe(MIN_BW);
+    engine.resetPriceScale();
+    const before = engine.priceAt(200)!;
+    fire("pointerdown", pointer(860, 200));
+    fire("pointermove", pointer(860, 235));
+    fire("pointercancel", pointer(860, 235));
+    expect(engine.priceAt(200)).not.toBeCloseTo(before, 7);
+    fire("dblclick", { ...pointer(860, 200), preventDefault: vi.fn() });
+    expect(engine.priceAt(200)).toBeCloseTo(before, 8);
+    fire("contextmenu", { ...pointer(860, 200), preventDefault: vi.fn() });
+    expect(onContextMenu.mock.calls[0][3]).toBe(true);
+    const beforeOutsideDrag = engine.getViewState().offset;
+    fire("pointerdown", pointer(300, 100));
+    fire("pointermove", pointer(340, 100));
+    fire("pointerup", pointer(940, 100));
+    expect(engine.getViewState().offset).toBeGreaterThan(beforeOutsideDrag);
+    for (let i = 0; i < 20; i++) engine.handleKey("ArrowLeft");
+    const oldOffset = engine.getViewState().offset;
+    const oldIndex = indexAt(350);
+    engine.applyBar({ ...bars[499], t: 500 * 60_000 });
+    expect(engine.getViewState().offset).toBeCloseTo(oldOffset + 1);
+    expect(indexAt(350)).toBeCloseTo(oldIndex, 7);
+    engine.destroy();
+  });
+
+  it("keeps drawing drags separate from chart panning and ends them on cancellation", async () => {
+    vi.stubGlobal("window", { devicePixelRatio: 1, matchMedia: () => ({ matches: true }) });
+    vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => "#ffffff" }));
+    const { ChartEngine } = await import("./ChartEngine");
+    const { canvas, listeners } = makeMockCanvas();
+    const changed = vi.fn();
+    const engine = new ChartEngine(canvas as unknown as HTMLCanvasElement, {
+      symbol: "EURUSD", sourceLabel: "Test", priceDigits: 5, intervalMs: 60_000, onDrawingsChange: changed,
+    });
+    engine.setBars(Array.from({ length: 100 }, (_, i) => ({
+      t: i * 60_000, o: 1, h: 1.01, l: 0.99, c: 1, v: 1,
+    })));
+    const fire = (type: string, x: number, y: number) => Array.from(listeners.get(type) ?? [])[0]({
+      target: canvas, button: 0, pointerId: 1, clientX: x, clientY: y,
+    } as unknown as Event);
+    engine.setDrawingTool("horizontal");
+    fire("pointerdown", 350, 200);
+    fire("pointerup", 350, 200);
+    expect(changed).toHaveBeenCalledTimes(1);
+    const offset = engine.getViewState().offset;
+    fire("pointerdown", 350, 200);
+    fire("pointermove", 390, 230);
+    fire("pointercancel", 390, 230);
+    expect(changed).toHaveBeenCalledTimes(2);
+    expect(engine.getViewState().offset).toBe(offset);
+    fire("pointerdown", 300, 100);
+    fire("pointermove", 320, 100);
+    fire("pointerup", 320, 100);
+    expect(engine.getViewState().offset).toBeGreaterThan(offset);
+    engine.destroy();
+  });
+
   it("does not publish a stale tool when drawing data is synchronized", async () => {
     vi.stubGlobal("ResizeObserver", class {
       observe = vi.fn();

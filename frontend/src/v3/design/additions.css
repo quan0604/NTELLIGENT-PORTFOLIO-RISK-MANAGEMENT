@@ -305,6 +305,7 @@ body:has(.auth-wrap, .app > .main > .view) {
 .chart-wrap > canvas {
   max-width: 100%;
   max-height: 100%;
+  touch-action: none;
 }
 
 .chart-wrap > .legend {

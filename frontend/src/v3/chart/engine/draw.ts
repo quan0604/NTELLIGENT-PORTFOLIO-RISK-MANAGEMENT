@@ -16,6 +16,7 @@ import {
   xToIndex,
   yToPrice,
   type Bar,
+  type PriceRange,
   type VisibleRange,
 } from "./scales";
 
@@ -27,6 +28,7 @@ export interface DrawState {
   height: number;
   barWidth: number;
   offset: number;
+  priceRange?: PriceRange | null;
   chartType: ChartType;
   priceDigits: number;
   intervalMs: number;
@@ -115,7 +117,7 @@ export function drawChart(
   const indSubs = state.indicators?.subs ?? [];
   const subs = state.scriptResult?.sub ? [...indSubs, state.scriptResult.sub].slice(-2) : indSubs;
   const { pa, mh, sh } = mainPaneLayout(h, subs.length);
-  const rg = priceRange(bars, vis.start, vis.end);
+  const rg = state.priceRange ?? priceRange(bars, vis.start, vis.end);
 
   c.clearRect(0, 0, w, h);
   c.font = `11px ${colors.mono}`;
@@ -128,8 +130,11 @@ export function drawChart(
   c.lineWidth = 1;
   c.fillStyle = colors.mut;
   c.textBaseline = "middle";
-  const stepP = niceStep((rg.hi - rg.lo) / 6);
-  for (let p = Math.ceil(rg.lo / stepP) * stepP; p < rg.hi; p += stepP) {
+  const stepP = Math.max(10 ** -priceDigits, niceStep((rg.hi - rg.lo) / 6));
+  const firstP = Math.ceil(rg.lo / stepP) * stepP;
+  for (let tick = 0; tick < 16; tick++) {
+    const p = firstP + tick * stepP;
+    if (p >= rg.hi) break;
     const y = Math.round(priceToY(p, rg, mh)) + 0.5;
     if (y > mh * 0.8) continue;
     c.beginPath();
@@ -546,7 +551,9 @@ export function drawChart(
   c.lineTo(vis.pw, ly);
   c.stroke();
   c.setLineDash([]);
-  drawTag(c, vis.pw, ly, nf(lb.c, priceDigits), lup ? colors.up : colors.dn, "#fff", colors.mono);
+  if (ly >= 9 && ly <= mh - 9) {
+    drawTag(c, vis.pw, ly, nf(lb.c, priceDigits), lup ? colors.up : colors.dn, "#fff", colors.mono);
+  }
 
   // 10. Replay: lớp phủ chọn điểm bắt đầu
   if (state.replayPicking && mouse && mouse.x < vis.pw) {

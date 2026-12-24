@@ -9,19 +9,23 @@ import { drawChart, type ChartType } from "./draw";
 import {
   clampOffset,
   DEFAULT_BW,
-  INERTIA_DECAY,
   mainPaneLayout,
   MAX_BW,
   MIN_BW,
+  offsetForAnchor,
   PRICE_AXIS_W,
   PRICE_LERP,
   priceRange,
   priceToY,
+  scalePriceRange,
+  translatePriceRange,
   visibleRange,
+  wheelZoomFactor,
   xToIndex,
   yToPrice,
   ZOOM_LERP,
   type Bar,
+  type PriceRange,
 } from "./scales";
 
 export interface ChartEngineOptions {
@@ -59,13 +63,14 @@ export class ChartEngine {
   private bw = DEFAULT_BW;
   private bwT = DEFAULT_BW;
   private off = 0;
-  private vel = 0;
   private zx: number | null = null;
   private priceT: number | null = null;
+  private manualRange: PriceRange | null = null;
+  private priceReferenceSpan: number | null = null;
   private mouse: { x: number; y: number } | null = null;
-  private drag: { lx: number; lt: number } | null = null;
+  private drag: { kind: "pan" | "scale"; lx: number; ly: number } | null = null;
+  private activePointer: number | null = null;
   private raf = 0;
-  private lastT = 0;
   private w = 0;
   private h = 0;
   private destroyed = false;
@@ -100,7 +105,10 @@ export class ChartEngine {
     target.addEventListener("pointerdown", this.onPointerDown as EventListener);
     target.addEventListener("pointermove", this.onPointerMove as EventListener);
     target.addEventListener("pointerup", this.onPointerUp as EventListener);
+    target.addEventListener("pointercancel", this.onPointerCancel as EventListener);
+    target.addEventListener("lostpointercapture", this.onPointerCancel as EventListener);
     target.addEventListener("pointerleave", this.onPointerLeave as EventListener);
+    target.addEventListener("dblclick", this.onDoubleClick as EventListener);
     target.addEventListener("contextmenu", this.onContextMenu as EventListener);
     this.cv.addEventListener("keydown", this.onKeyDown as EventListener);
     this.drawingInteraction.setOnChange((nextDrawings) => {
@@ -137,7 +145,7 @@ export class ChartEngine {
     if (this.data.length === 0 || !this.w || !this.h) return null;
     const vis = visibleRange(this.data.length, this.w, this.bw, this.off);
     const { mh } = mainPaneLayout(this.h, this.subCount());
-    const rg = priceRange(this.data, vis.start, vis.end);
+    const rg = this.rangeFor(vis);
     return {
       vis,
       mh,
@@ -159,6 +167,8 @@ export class ChartEngine {
     this.picking = false;
     this.data = bars.map((b) => ({ ...b }));
     this.priceT = null;
+    this.manualRange = null;
+    this.priceReferenceSpan = null;
     this.off = clampOffset(this.off, this.data.length);
     this.computedIndicators = computeInds(this.data, this.indicators);
     this.scriptResult = this.script && this.data.length > 0 ? runScript(this.data, this.script) : null;
@@ -201,6 +211,9 @@ export class ChartEngine {
         last.l = Math.min(last.l, last.c);
         this.priceT = null;
       }
+      // A positive offset means the reader is viewing history. Keep the same
+      // right-edge candle when the series grows.
+      if (this.off > 0) this.off += 1;
       this.data.push({ ...bar });
       this.off = clampOffset(this.off, this.data.length);
     } else {
@@ -255,8 +268,22 @@ export class ChartEngine {
     const vis = visibleRange(this.data.length, this.w, this.bw, this.off);
     const { mh } = mainPaneLayout(this.h, this.subCount());
     const clampedY = Math.max(0, Math.min(mh, y));
-    const rg = priceRange(this.data, vis.start, vis.end);
+    const rg = this.rangeFor(vis);
     return yToPrice(clampedY, rg, mh);
+  }
+
+  private rangeFor(vis: ReturnType<typeof visibleRange>): PriceRange {
+    return this.manualRange ?? priceRange(this.data, vis.start, vis.end);
+  }
+
+  private currentRange(): PriceRange {
+    return this.rangeFor(visibleRange(this.data.length, this.w, this.bw, this.off));
+  }
+
+  resetPriceScale(): void {
+    this.manualRange = null;
+    this.priceReferenceSpan = null;
+    this.draw();
   }
 
   getCursorPrice(): number | null {
@@ -340,7 +367,9 @@ export class ChartEngine {
     this.bw = DEFAULT_BW;
     this.bwT = DEFAULT_BW;
     this.off = 0;
-    this.vel = 0;
+    this.zx = null;
+    this.manualRange = null;
+    this.priceReferenceSpan = null;
     this.draw();
   }
 
@@ -468,6 +497,7 @@ export class ChartEngine {
       return true;
     }
     if (key === "+" || key === "=") {
+      this.zx = null;
       this.bwT = Math.max(MIN_BW, Math.min(MAX_BW, this.bwT * 1.15));
       if (prefersReducedMotion()) {
         this.bw = this.bwT;
@@ -478,6 +508,7 @@ export class ChartEngine {
       return true;
     }
     if (key === "-" || key === "_") {
+      this.zx = null;
       this.bwT = Math.max(MIN_BW, Math.min(MAX_BW, this.bwT * 0.87));
       if (prefersReducedMotion()) {
         this.bw = this.bwT;
@@ -498,6 +529,7 @@ export class ChartEngine {
       height: this.h,
       barWidth: this.bw,
       offset: this.off,
+      priceRange: this.manualRange,
       chartType: this.chartType,
       priceDigits: this.opts.priceDigits,
       intervalMs: this.opts.intervalMs,
@@ -549,9 +581,13 @@ export class ChartEngine {
     target.removeEventListener("pointerdown", this.onPointerDown as EventListener);
     target.removeEventListener("pointermove", this.onPointerMove as EventListener);
     target.removeEventListener("pointerup", this.onPointerUp as EventListener);
+    target.removeEventListener("pointercancel", this.onPointerCancel as EventListener);
+    target.removeEventListener("lostpointercapture", this.onPointerCancel as EventListener);
     target.removeEventListener("pointerleave", this.onPointerLeave as EventListener);
+    target.removeEventListener("dblclick", this.onDoubleClick as EventListener);
     target.removeEventListener("contextmenu", this.onContextMenu as EventListener);
     this.cv.removeEventListener("keydown", this.onKeyDown as EventListener);
+    this.finishPointer();
     void this.alerts;
     void this.indicators;
     void this.script;
@@ -563,29 +599,11 @@ export class ChartEngine {
       this.raf = 0;
       if (this.destroyed) return;
       let more = false;
-      const now = performance.now();
-      const dt = Math.min(48, now - (this.lastT || now));
-      this.lastT = now;
-
       if (Math.abs(this.bwT - this.bw) > 0.01) {
-        const v = visibleRange(this.data.length, this.w, this.bw, this.off);
-        const idx = this.zx !== null ? xToIndex(this.zx, v, this.bw) : null;
-        this.bw += (this.bwT - this.bw) * ZOOM_LERP;
-        if (idx !== null && this.zx !== null) {
-          const pw = Math.max(1, this.w - PRICE_AXIS_W);
-          this.off = clampOffset(this.data.length - (idx + (pw - this.zx) / this.bw + 0.5), this.data.length);
-        }
+        this.setWidth(this.bw + (this.bwT - this.bw) * ZOOM_LERP);
         more = true;
       } else {
-        this.bw = this.bwT;
-      }
-
-      if (!this.drag && Math.abs(this.vel) > 0.0004) {
-        this.off = clampOffset(this.off + this.vel * dt, this.data.length);
-        this.vel *= Math.pow(INERTIA_DECAY, dt / 16);
-        more = true;
-      } else if (!this.drag) {
-        this.vel = 0;
+        this.setWidth(this.bwT);
       }
 
       if (this.priceT !== null && this.data.length > 0) {
@@ -625,8 +643,17 @@ export class ChartEngine {
         this.raf = requestAnimationFrame(step);
       }
     };
-    this.lastT = performance.now();
     this.raf = requestAnimationFrame(step);
+  }
+
+  private setWidth(width: number): void {
+    if (width === this.bw) return;
+    const vis = visibleRange(this.data.length, this.w, this.bw, this.off);
+    const index = this.zx !== null ? xToIndex(this.zx, vis, this.bw) : null;
+    this.bw = width;
+    if (index !== null && this.zx !== null) {
+      this.off = offsetForAnchor(this.data.length, index, this.zx, vis.pw, this.bw);
+    }
   }
 
   private toEnginePoint(clientX: number, clientY: number): { x: number; y: number } {
@@ -646,25 +673,50 @@ export class ChartEngine {
   }
 
   private readonly onWheel = (e: WheelEvent) => {
+    if (e.target !== this.cv) return;
     e.preventDefault();
+    const factor = wheelZoomFactor(e.deltaY, e.deltaMode, this.h);
+    if (factor === 1) return;
     const { x: mx } = this.toEnginePoint(e.clientX, e.clientY);
-    this.zx = Math.min(mx, Math.max(1, this.w - PRICE_AXIS_W));
-    this.bwT = Math.max(MIN_BW, Math.min(MAX_BW, this.bwT * (e.deltaY < 0 ? 1.15 : 0.87)));
+    this.zx = Math.max(0, Math.min(mx, Math.max(1, this.w - PRICE_AXIS_W)));
+    this.bwT = Math.max(MIN_BW, Math.min(MAX_BW, this.bwT * factor));
     if (prefersReducedMotion()) {
-      this.bw = this.bwT;
+      this.setWidth(this.bwT);
       this.draw();
     } else {
       this.loop();
     }
   };
 
+  private capturePointer(id: number): void {
+    this.activePointer = id;
+    try { this.cv.setPointerCapture?.(id); } catch { /* Pointer may already be released. */ }
+  }
+
+  private finishPointer(): void {
+    const id = this.activePointer;
+    this.activePointer = null;
+    this.drag = null;
+    const target = this.parent ?? this.cv;
+    target.style.cursor = "";
+    if (id !== null && this.cv.hasPointerCapture?.(id)) this.cv.releasePointerCapture(id);
+    if (this.drawingInteraction.handlePointerUp() && !this.destroyed) this.emitDrawingState();
+  }
+
   private readonly onPointerDown = (e: PointerEvent) => {
-    if (e.button !== 0 || e.target !== this.cv) return;
+    if (e.button !== 0 || e.target !== this.cv || this.activePointer !== null) return;
     const { x: mx, y: my } = this.toEnginePoint(e.clientX, e.clientY);
     if (this.picking) {
+      if (mx >= this.w - PRICE_AXIS_W) return;
       const vis = visibleRange(this.data.length, this.w, this.bw, this.off);
       const idx = Math.round(xToIndex(mx, vis, this.bw));
       this.opts.onPickReplay?.(idx);
+      return;
+    }
+    if (mx >= this.w - PRICE_AXIS_W && !this.drawingInteraction.getTool() && this.data.length > 0) {
+      this.capturePointer(e.pointerId);
+      this.drag = { kind: "scale", lx: mx, ly: my };
+      (this.parent ?? this.cv).style.cursor = "ns-resize";
       return;
     }
     const conv = this.drawingConverters();
@@ -677,20 +729,21 @@ export class ChartEngine {
         { pw: conv.vis.pw, ph: conv.mh, bars: this.data },
       );
       if (res === "consumed") {
+        this.capturePointer(e.pointerId);
         this.emitDrawingState();
         this.draw();
         return;
       }
       this.emitDrawingState();
     }
-    this.vel = 0;
-    this.drag = { lx: e.clientX, lt: performance.now() };
+    this.drag = { kind: "pan", lx: e.clientX, ly: e.clientY };
     const target = this.parent ?? this.cv;
-    target.setPointerCapture?.(e.pointerId);
+    this.capturePointer(e.pointerId);
     target.style.cursor = "grabbing";
   };
 
   private readonly onPointerMove = (e: PointerEvent) => {
+    if (this.activePointer !== null && e.pointerId !== undefined && e.pointerId !== this.activePointer) return;
     const { x: mx, y: my } = this.toEnginePoint(e.clientX, e.clientY);
     this.mouse = { x: mx, y: my };
     const conv = this.drawingConverters();
@@ -699,40 +752,60 @@ export class ChartEngine {
       return;
     }
     if (this.drag) {
-      const now = performance.now();
-      const dt = Math.max(1, now - this.drag.lt);
       const r = this.cv.getBoundingClientRect();
       const sx = r.width > 0 && this.w > 0 ? this.w / r.width : 1;
+      const sy = r.height > 0 && this.h > 0 ? this.h / r.height : 1;
       const dx = (e.clientX - this.drag.lx) * sx;
-      const v = dx / this.bw / dt;
-      this.vel = Math.max(-0.08, Math.min(0.08, this.vel * 0.6 + v * 0.4));
+      const dy = (e.clientY - this.drag.ly) * sy;
       this.drag.lx = e.clientX;
-      this.drag.lt = now;
-      this.off = clampOffset(this.off + dx / this.bw, this.data.length);
+      this.drag.ly = e.clientY;
+      const { mh } = mainPaneLayout(this.h, this.subCount());
+      if (this.drag.kind === "scale" && dy !== 0) {
+        const range = this.currentRange();
+        this.priceReferenceSpan ??= range.hi - range.lo;
+        this.manualRange = scalePriceRange(range, (range.lo + range.hi) / 2,
+          Math.exp(Math.max(-100, Math.min(100, dy)) * 0.008), this.priceReferenceSpan);
+      } else if (this.drag.kind === "pan") {
+        const range = dy !== 0 ? this.currentRange() : null;
+        this.off = clampOffset(this.off + dx / this.bw, this.data.length);
+        if (range && this.data.length > 0) {
+          this.priceReferenceSpan ??= range.hi - range.lo;
+          this.manualRange = translatePriceRange(range, dy, mh, this.priceReferenceSpan * 10);
+        }
+      }
+    } else if (this.activePointer === null) {
+      (this.parent ?? this.cv).style.cursor =
+        !this.picking && !this.drawingInteraction.getTool() && mx >= this.w - PRICE_AXIS_W
+          ? "ns-resize" : "";
     }
     this.draw();
   };
 
-  private readonly onPointerUp = () => {
-    if (this.drawingInteraction.handlePointerUp()) {
-      this.emitDrawingState();
-      this.draw();
-      return;
-    }
-    if (!this.drag) return;
-    this.drag = null;
-    const target = this.parent ?? this.cv;
-    target.style.cursor = "";
-    if (Math.abs(this.vel) > 0.002 && !prefersReducedMotion()) {
-      this.lastT = performance.now();
-      this.loop();
-    } else {
-      this.vel = 0;
+  private readonly onPointerUp = (e: PointerEvent) => {
+    if (e.pointerId !== undefined && e.pointerId !== this.activePointer) return;
+    this.finishPointer();
+    this.draw();
+  };
+
+  private readonly onPointerCancel = (e: PointerEvent) => {
+    if (e.pointerId !== undefined && e.pointerId !== this.activePointer) return;
+    this.finishPointer();
+    this.mouse = null;
+    this.draw();
+  };
+
+  private readonly onDoubleClick = (e: MouseEvent) => {
+    if (e.target !== this.cv || this.picking || this.drawingInteraction.getTool()) return;
+    const { x } = this.toEnginePoint(e.clientX, e.clientY);
+    if (x >= this.w - PRICE_AXIS_W) {
+      e.preventDefault();
+      this.resetPriceScale();
     }
   };
 
   private readonly onPointerLeave = () => {
     this.mouse = null;
+    if (this.activePointer === null) (this.parent ?? this.cv).style.cursor = "";
     this.draw();
   };
 
