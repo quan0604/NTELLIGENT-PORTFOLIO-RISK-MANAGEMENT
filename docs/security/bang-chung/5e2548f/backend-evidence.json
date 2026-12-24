@@ -1,0 +1,13 @@
+{
+  "revision": "5e2548f6bd4433374678e32af13b7121a6430626",
+  "repository": "ghcr.io/quan0604/iprm-backend",
+  "index_digest": "sha256:9dabf991db056f4011f9b068b76caaed8755ecb186173c60117019046ac0c4d1",
+  "platform": "linux/amd64",
+  "platform_digest": "sha256:5fbc6a63f81cb478c10e5afc93375f76da7878acac9c50318a7a2b038c174531",
+  "attestation_digest": "sha256:3eb8bf1eedef32a1ec12b132ffd9036ee9fad8d9a0713720beb05f7345c021d6",
+  "syft": "1.58.0",
+  "grype": "0.124.0",
+  "sbom_sha256": "a0640023cd16ebf498c9c74618cb1ae3df82248b165fdf68f1dd79420f41e0ff",
+  "scan_sha256": "5a9002e980a0b8628dd911fd8f6aa5d7891a7f3b91f55a0f311da76e79eecdd6",
+  "provenance_sha256": "08f7752b2e24ff77d635fe068b3d3aa659d8e367dbbcb681fc37ab9a17da74c0"
+}

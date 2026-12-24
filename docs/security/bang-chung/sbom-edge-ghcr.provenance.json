@@ -1,0 +1,65 @@
+{
+  "schema_version": 3,
+  "generated_at": "2026-12-23T10:09:22.970401+00:00",
+  "identity_scope": "remote-ghcr-registry-digest",
+  "source_commit": "64173a3b9c1ee726c9543598c060090d1afb75ce",
+  "image": {
+    "registry_reference": "ghcr.io/quan0604/iprm-edge@sha256:a4c317e7b7276b9f8a52c78355ad3524a247bf772d245f592e142a8255d94b90",
+    "registry_repository": "ghcr.io/quan0604/iprm-edge",
+    "registry_index_digest": "sha256:a4c317e7b7276b9f8a52c78355ad3524a247bf772d245f592e142a8255d94b90",
+    "registry_index_media_type": "application/vnd.oci.image.index.v1+json",
+    "platform": "linux/amd64",
+    "platform_manifest_digest": "sha256:8f27affd141b2d0f95a1a34e88b54afa2d23d40e72f68410ca53123085d17d31",
+    "platform_manifest_media_type": "application/vnd.oci.image.manifest.v1+json",
+    "attestation_manifest_digest": "sha256:ce90539dca4bb66e7b21f25f4e9c436921d364ba3ab993731b508d859e1da70a",
+    "local_image_id": "sha256:a4c317e7b7276b9f8a52c78355ad3524a247bf772d245f592e142a8255d94b90",
+    "local_image_id_note": "Docker Desktop containerd store .Id; explicitly separated from registry_index_digest and platform_manifest_digest.",
+    "revision_label": "64173a3b9c1ee726c9543598c060090d1afb75ce",
+    "source_label": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT",
+    "title_label": "iprm-edge",
+    "created": "2026-12-23T06:19:09.749773438Z",
+    "rootfs_layer_count": 15,
+    "rootfs_layers": [
+      "sha256:08000c18d16dadf9553d747a58cf44023423a9ab010aab96cf263d2216b8b350",
+      "sha256:d71eae0084c1aa823dd8fb2ecf8604d5c0f4911226c042bb1f8297e819f4b192",
+      "sha256:c56f134d380585340a68d0db2f2c170641a1c0ff72ccf2438cf2f693df756a85",
+      "sha256:e244aa659f612a80c40dd8645812301e3def6b15ec67b9e486ed2201172b51d1",
+      "sha256:b8d7d1d2263425d6044e059b2810017d062d659b9b755241f3747eda77726250",
+      "sha256:811a4dbbf4a5309e4390cf655c12db92e1a4304fb9d9731f83e7b02e95a617c6",
+      "sha256:947e805a4ac71f68e6703550c0b36c2aa2e554c4fa670ca2da6a25c6d7dccb66",
+      "sha256:0d853d50b128aa460b47e7121849463a14b18d4fd976caf5014744aae24d28aa",
+      "sha256:85648dac251dae67ef3999ce58a7c70e9fbbaaca6e48ad6ab979d4f3577863bc",
+      "sha256:06e95a8a01ca73b8407f8d6a242ad2debdd3809da735ceb7ec5acc66130e6a87",
+      "sha256:cdf774169b9933584bec82fd17fa53b17c6cce5cc7fb6740349c80f2c924e950",
+      "sha256:30cf211d3040a00595d73d882b418c532d5a85347d84e5b3ad661b19f871611e",
+      "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef",
+      "sha256:67968f92bd077dd44d584d2059e56d5f6eba81fb8ba6fc93e1898312d0e8f523",
+      "sha256:8e7cf1a8f2c96bf45c1e61a53ffac17753a54b1a8d166017c7edac1fc94a7e9b"
+    ]
+  },
+  "sbom": {
+    "file": "sbom-edge-ghcr.cyclonedx.json",
+    "format": "CycloneDX JSON",
+    "generator": "anchore/syft:v1.58.0 (docker-archive from exact GHCR @sha256 digest, --platform linux/amd64)",
+    "sha256": "6c88c617bd79ef43b7cd7dd470b34f672a726fb29efeaf5c18ccb4f0749fb83d",
+    "size_bytes": 485045
+  },
+  "verify_packages": {
+    "status": "PASS",
+    "apk": {
+      "components": 69,
+      "unique": 69,
+      "image": 69,
+      "matched": 69,
+      "mismatched": 0,
+      "missing_in_image": 0,
+      "extra_in_image": 0
+    }
+  },
+  "scan": {
+    "os_apk_scan": {
+      "status": "BLOCKED",
+      "reason": "Grype DB download timed out (>5m) on local host network; do NOT substitute CI local image scan for this GHCR digest."
+    }
+  }
+}

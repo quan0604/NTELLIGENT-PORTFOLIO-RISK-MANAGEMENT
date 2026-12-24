@@ -1,5 +1,11 @@
 # Chuỗi cung ứng (SEC-02) - trạng thái cập nhật (2026-12-22)
 
+> **Cập nhật 2026-12-23 (ứng viên `07fa52b0aaa50bd72d6d99f9bafb61460ae9dbab`):** ba image mới đã có
+> registry index digest, platform manifest, attestation manifest, SBOM/provenance gắn digest GHCR và ba
+> báo cáo Grype quét trực tiếp trên digest cuối; xem [SEC-02-xu-ly-scan-07fa52b.md](SEC-02-xu-ly-scan-07fa52b.md).
+> Các mục bên dưới giữ nguyên làm lịch sử `64173a3`; nghiệm thu vẫn **BLOCKED** vì còn quyết định
+> Critical/High OS và QA độc lập.
+
 > **Cập nhật sau closeout & SEC-02-ACCEPTANCE-FIX:**
 > - **Gitleaks:** Chủ dự án (**Quân**) đã phê duyệt `G5` (`U-011`) và `EX-G1..EX-G5` (hạn `2027-06-30`) tại `security/exceptions.json` và `.gitleaks.toml` (khóa chặt từng `(commit, path)` với `condition = "AND"`). Lượt CI run `51001944176` (`6b782e5`) ghi nhận **0 phát hiện** trên 45 refs.
 > - **pip-audit (phạm vi thực tế):** Phát hiện bản CI cũ (`50991186797`, `51001944176`) và `bang-chung/pip-audit.json` chỉ quét 27 gói trong môi trường `uvx` của `pip-audit` (thiếu `fastapi`, `sqlalchemy`, `uvicorn`, `psycopg`). Sau khi sửa workflow dùng `uv export --locked --all-groups --no-emit-project` + `--no-deps --disable-pip --strict` và ép `audit_gate.py` fail-closed + `--require-package`, lượt quét đầy đủ `backend/uv.lock` (**79** gói trên Windows / **78** gói trên Linux) **phát hiện `pillow==13.0.0` (`GHSA-rr9w-vmjp-9cg9` / `CVE-2026-137940`, `first_patched_version=null`)**. Chủ dự án (**Quân**) đã phê duyệt ngoại lệ tạm thời `EX-PIP-PILLOW-01` (hạn ngắn **`2027-02-28`**) tại `security/exceptions.json` vì PR `#10641` chưa được phát hành lên PyPI và ứng dụng không gọi `PIL.ImageMath` / không xử lý TIFF.

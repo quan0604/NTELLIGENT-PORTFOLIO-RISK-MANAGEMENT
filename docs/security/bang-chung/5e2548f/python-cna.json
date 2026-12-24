@@ -1,0 +1,719 @@
+{
+  "captured_utc": "2026-12-23T15:59:24.832735+00:00",
+  "image_python_version": "3.12.16",
+  "records": {
+    "CVE-2025-12781": {
+      "url": "https://cveawg.mitre.org/api/cve/CVE-2025-12781",
+      "provider": "PSF",
+      "affected": [
+        {
+          "vendor": "Python Software Foundation",
+          "product": "CPython",
+          "repo": "https://github.com/python/cpython",
+          "modules": [
+            "base64"
+          ],
+          "versions": [
+            {
+              "status": "affected",
+              "version": "0",
+              "lessThan": "3.15.0a6",
+              "versionType": "python"
+            }
+          ],
+          "defaultStatus": "unaffected"
+        }
+      ],
+      "references": [
+        "https://github.com/python/cpython/pull/141128",
+        "https://github.com/python/cpython/issues/125346",
+        "https://mail.python.org/archives/list/security-announce@python.org/thread/KRI7GC6S27YV5NJ4FPDALS2WI5ENAFJ6/",
+        "https://github.com/python/cpython/commit/9060b4abbe475591b6230b23c2afefeff26fcca5"
+      ]
+    },
+    "CVE-2025-15366": {
+      "url": "https://cveawg.mitre.org/api/cve/CVE-2025-15366",
+      "provider": "PSF",
+      "affected": [
+        {
+          "defaultStatus": "unaffected",
+          "modules": [
+            "imaplib"
+          ],
+          "product": "CPython",
+          "repo": "https://github.com/python/cpython",
+          "vendor": "Python Software Foundation",
+          "versions": [
+            {
+              "version": "0",
+              "lessThan": "3.13.15",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.14.0",
+              "lessThan": "3.14.7",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.15.0a1",
+              "lessThan": "3.15.0a6",
+              "status": "affected",
+              "versionType": "python"
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://github.com/python/cpython/issues/143921",
+        "https://github.com/python/cpython/pull/143922",
+        "https://mail.python.org/archives/list/security-announce@python.org/thread/DD7C7JZJYTBXMDOWKCEIEBJLBRU64OMR/",
+        "https://github.com/python/cpython/commit/6262704b134db2a4ba12e85ecfbd968534f28b45",
+        "https://github.com/python/cpython/commit/d0921efb665aff26b378f495e5ff84f7e3fe649d",
+        "https://github.com/python/cpython/commit/f2cd7ef89aa8a0dcbc7283bbd39548b76f2a736a",
+        "https://github.com/python/cpython/commit/298182272a740ce2016aee2f54acbd0bba1944c1",
+        "https://github.com/python/cpython/commit/71926d943c05bde79bd2a866933103541d91b6a2"
+      ]
+    },
+    "CVE-2025-15367": {
+      "url": "https://cveawg.mitre.org/api/cve/CVE-2025-15367",
+      "provider": "PSF",
+      "affected": [
+        {
+          "defaultStatus": "unaffected",
+          "modules": [
+            "poplib"
+          ],
+          "product": "CPython",
+          "repo": "https://github.com/python/cpython",
+          "vendor": "Python Software Foundation",
+          "versions": [
+            {
+              "version": "0",
+              "lessThan": "3.15.0a6",
+              "status": "affected",
+              "versionType": "python"
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://github.com/python/cpython/pull/143924",
+        "https://github.com/python/cpython/issues/143923",
+        "https://mail.python.org/archives/list/security-announce@python.org/thread/CBFBOWVGGUJFSGITQCCBZS4GEYYZ7ZNE/",
+        "https://github.com/python/cpython/commit/b234a2b67539f787e191d2ef19a7cbdce32874e7"
+      ]
+    },
+    "CVE-2026-103995": {
+      "url": "https://cveawg.mitre.org/api/cve/CVE-2026-103995",
+      "provider": "PSF",
+      "affected": [
+        {
+          "defaultStatus": "unaffected",
+          "modules": [
+            "http.client",
+            "http"
+          ],
+          "product": "CPython",
+          "repo": "https://github.com/python/cpython",
+          "vendor": "Python Software Foundation",
+          "versions": [
+            {
+              "version": "0",
+              "lessThan": "3.12.17",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.13.0",
+              "lessThan": "3.13.19",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.14.0",
+              "lessThan": "3.14.11",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.15.0",
+              "lessThan": "3.15.3",
+              "status": "affected",
+              "versionType": "python"
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://github.com/python/cpython/pull/150752",
+        "https://github.com/python/cpython/issues/150751",
+        "https://github.com/python/cpython/commit/2eb2af805c156ca52b316bb4ced5e0ab3971d0ae",
+        "https://github.com/python/cpython/commit/9f52b443c002cccfb54bda0706a9276b6b4a109d",
+        "https://github.com/python/cpython/commit/2b773edee99fcaa951b837e2dd75ddcd965b415f",
+        "https://github.com/python/cpython/commit/5398a0bf10293ffba423a69a9448d004cdb181d5",
+        "https://github.com/python/cpython/commit/5b9e3d044764cf59329fb8147177f54a88d1fb49",
+        "https://github.com/python/cpython/commit/950b3787b3a63e9d1175c456c22a63f0b0e5df0d"
+      ]
+    },
+    "CVE-2026-107784": {
+      "url": "https://cveawg.mitre.org/api/cve/CVE-2026-107784",
+      "provider": "PSF",
+      "affected": [
+        {
+          "vendor": "Python Software Foundation",
+          "product": "CPython",
+          "modules": [
+            "tarfile"
+          ],
+          "versions": [
+            {
+              "version": "0",
+              "lessThan": "3.12.17",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.13.0",
+              "lessThan": "3.13.19",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.14.0",
+              "lessThan": "3.14.11",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.15.0",
+              "lessThan": "3.15.3",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.16.0a1",
+              "lessThan": "3.16.0a2",
+              "status": "affected",
+              "versionType": "python"
+            }
+          ],
+          "defaultStatus": "unaffected"
+        }
+      ],
+      "references": [
+        "https://github.com/python/cpython/pull/161334",
+        "https://github.com/python/cpython/issues/161323",
+        "https://mail.python.org/archives/list/security-announce@python.org/thread/ANUOLPP6MFFJ45RT6XG2BRGZPFHMGDAS/",
+        "https://github.com/python/cpython/commit/0f15713e237d478862c0e948882fba8defd9ca4b",
+        "https://github.com/python/cpython/commit/2e13a44b2dd5e0b49b68b7c5afc6754c2c1348d7",
+        "https://github.com/python/cpython/commit/6ac089b3fd42a599872a0291bb18900dc503495b",
+        "https://github.com/python/cpython/commit/6fea59a043a6467bfccc15f1c4c71c26aefd0a23",
+        "https://github.com/python/cpython/commit/e4c751ba63d41660332db162ff7836e933631858"
+      ]
+    },
+    "CVE-2026-115559": {
+      "url": "https://cveawg.mitre.org/api/cve/CVE-2026-115559",
+      "provider": "PSF",
+      "affected": [
+        {
+          "defaultStatus": "unaffected",
+          "modules": [
+            "imaplib"
+          ],
+          "product": "CPython",
+          "repo": "https://github.com/python/cpython",
+          "vendor": "Python Software Foundation",
+          "versions": [
+            {
+              "version": "0",
+              "lessThan": "3.12.17",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.13.0",
+              "lessThan": "3.13.19",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.14.0",
+              "lessThan": "3.14.11",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.15.0",
+              "lessThan": "3.15.3",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.16.0a1",
+              "lessThan": "3.16.0a2",
+              "status": "affected",
+              "versionType": "python"
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://github.com/python/cpython/pull/160370",
+        "https://github.com/python/cpython/issues/160369",
+        "https://mail.python.org/archives/list/security-announce@python.org/thread/LVAGFOFG26QVXEM6VXXPRMMOZBHM4CVB/",
+        "https://github.com/python/cpython/commit/2f0e294d85c905691e360586ebd1d1f7e7a1f5df",
+        "https://github.com/python/cpython/commit/712ab1d4abefde5a925d517a31453e1054cf325c",
+        "https://github.com/python/cpython/commit/71d4d3c4ae8de31da9e6373ae9fe4c7a7e02f113",
+        "https://github.com/python/cpython/commit/823087b4f5df6f6e6bf70bfd231fb5c5ecfc40b7",
+        "https://github.com/python/cpython/commit/ffe572873595c6d12c9d96a6a0b0363f497432c4"
+      ]
+    },
+    "CVE-2026-115791": {
+      "url": "https://cveawg.mitre.org/api/cve/CVE-2026-115791",
+      "provider": "PSF",
+      "affected": [
+        {
+          "defaultStatus": "unaffected",
+          "modules": [
+            "tarfile",
+            "zipfile",
+            "gzip"
+          ],
+          "product": "CPython",
+          "repo": "https://github.com/python/cpython",
+          "vendor": "Python Software Foundation",
+          "versions": [
+            {
+              "version": "0",
+              "lessThan": "3.12.17",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.13.0",
+              "lessThan": "3.13.19",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.14.0",
+              "lessThan": "3.14.11",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.15.0",
+              "lessThan": "3.15.3",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.16.0a1",
+              "lessThan": "3.16.0a2",
+              "status": "affected",
+              "versionType": "python"
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://github.com/python/cpython/issues/161705",
+        "https://github.com/python/cpython/pull/161706",
+        "https://mail.python.org/archives/list/security-announce@python.org/thread/ZKKA4Q7B35JEHSDIJNZ6TYKRDQJUHDAG/",
+        "https://github.com/python/cpython/commit/57d1e4ca9b2dcc2966a4e07dec21444c63f9f125",
+        "https://github.com/python/cpython/commit/673607ef5362c62144fb7c3a78cf6d66dffd5bfb",
+        "https://github.com/python/cpython/commit/8aa5d657e4d3f1a4cca5ff6c976e2e868e0a9056",
+        "https://github.com/python/cpython/commit/cf8df7df7f0fe282d98828878547034230dd0c81",
+        "https://github.com/python/cpython/commit/e891a9117985888df3e5d48145cf07ddda098335"
+      ]
+    },
+    "CVE-2026-116566": {
+      "url": "https://cveawg.mitre.org/api/cve/CVE-2026-116566",
+      "provider": "PSF",
+      "affected": [
+        {
+          "defaultStatus": "unaffected",
+          "modules": [
+            "socket"
+          ],
+          "product": "CPython",
+          "repo": "https://github.com/python/cpython",
+          "vendor": "Python Software Foundation",
+          "versions": [
+            {
+              "version": "0",
+              "lessThan": "3.12.17",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.13.0",
+              "lessThan": "3.13.19",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.14.0",
+              "lessThan": "3.14.11",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.15.0",
+              "lessThan": "3.15.3",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.16.0a1",
+              "lessThan": "3.16.0a2",
+              "status": "affected",
+              "versionType": "python"
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://github.com/python/cpython/pull/160899",
+        "https://github.com/python/cpython/issues/160898",
+        "https://mail.python.org/archives/list/security-announce@python.org/thread/HCHE62VYTPYI6WOPJQDWUBR4CINBPSM7/",
+        "https://github.com/python/cpython/commit/131a3a66c5f400b588f9fd2732a5ed4e89623ee3",
+        "https://github.com/python/cpython/commit/71a0b044789efe2583ff9b9e3d28528e9dd20f7f",
+        "https://github.com/python/cpython/commit/85736acae75467a6ec565f6b609147e8ae8655fc",
+        "https://github.com/python/cpython/commit/ce7576dd2e92016a16a4b3dd7be06b6131a67524",
+        "https://github.com/python/cpython/commit/e79b33bf3427390b8b1532463d18001a08f23c39"
+      ]
+    },
+    "CVE-2026-124249": {
+      "url": "https://cveawg.mitre.org/api/cve/CVE-2026-124249",
+      "provider": "PSF",
+      "affected": [
+        {
+          "defaultStatus": "unaffected",
+          "modules": [
+            "http",
+            "http.cookiejar"
+          ],
+          "product": "CPython",
+          "repo": "https://github.com/python/cpython",
+          "vendor": "Python Software Foundation",
+          "versions": [
+            {
+              "version": "0",
+              "lessThan": "3.12.17",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.13.0",
+              "lessThan": "3.13.19",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.14.0",
+              "lessThan": "3.14.11",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.15.0",
+              "lessThan": "3.15.3",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.16.0a1",
+              "lessThan": "3.16.0a2",
+              "status": "affected",
+              "versionType": "python"
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://github.com/python/cpython/pull/161570",
+        "https://github.com/python/cpython/issues/161569",
+        "https://mail.python.org/archives/list/security-announce@python.org/thread/Y6IKNZ2VZUS2L6CLQICSFUEMCLT7OLTY/",
+        "https://github.com/python/cpython/commit/4e9d037f1cfc8e29efcb1f67bc668e06ff2b6643",
+        "https://github.com/python/cpython/commit/8eb3d2c1c41ca7ce628554413981c1eb763a1494",
+        "https://github.com/python/cpython/commit/ac1d49f4fbb33941475c5aa3cb663ab39d64cb73",
+        "https://github.com/python/cpython/commit/56d893d8d44b75f2bd70d41d4a943346247d4603",
+        "https://github.com/python/cpython/commit/c43d8adf46d7a73d9d8d4a671aa8d3f15467aca4"
+      ]
+    },
+    "CVE-2026-147483": {
+      "url": "https://cveawg.mitre.org/api/cve/CVE-2026-147483",
+      "provider": "PSF",
+      "affected": [
+        {
+          "vendor": "Python Software Foundation",
+          "product": "CPython",
+          "modules": [
+            "http.client"
+          ],
+          "programFiles": [
+            "Lib/http/client.py"
+          ],
+          "versions": [
+            {
+              "version": "0",
+              "lessThan": "3.14.12",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.15.0",
+              "lessThan": "3.15.4",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.16.0a1",
+              "lessThan": "3.16.0a3",
+              "status": "affected",
+              "versionType": "python"
+            }
+          ],
+          "defaultStatus": "unaffected"
+        }
+      ],
+      "references": [
+        "https://github.com/python/cpython/issues/163335",
+        "https://github.com/python/cpython/pull/163346",
+        "https://github.com/python/cpython/commit/04a2d78c194449a288525b58f071756d183ac625",
+        "https://github.com/python/cpython/commit/03cc8bb1ea4d62d069124cebba437e2c7145021c",
+        "https://github.com/python/cpython/commit/095a8c223edea836e093e11c96bbc324a8e73ad8"
+      ]
+    },
+    "CVE-2026-16052": {
+      "url": "https://cveawg.mitre.org/api/cve/CVE-2026-16052",
+      "provider": "PSF",
+      "affected": [
+        {
+          "vendor": "Python Software Foundation",
+          "product": "CPython",
+          "repo": "https://github.com/python/cpython",
+          "modules": [
+            "http",
+            "http.cookies"
+          ],
+          "versions": [
+            {
+              "version": "0",
+              "lessThan": "3.12.17",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.13.0",
+              "lessThan": "3.13.19",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.14.0",
+              "lessThan": "3.14.11",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.15.0",
+              "lessThan": "3.15.3",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.16.0a1",
+              "lessThan": "3.16.0a3",
+              "status": "affected",
+              "versionType": "python"
+            }
+          ],
+          "defaultStatus": "unaffected"
+        }
+      ],
+      "references": [
+        "https://github.com/python/cpython/pull/161711",
+        "https://github.com/python/cpython/issues/161707",
+        "https://mail.python.org/archives/list/security-announce@python.org/thread/IZL4QUFV7PKGT2JYSU2DCBMLTWYJDGKZ/",
+        "https://github.com/python/cpython/commit/27026842f6774c167295f4b59972589f12ec5987",
+        "https://github.com/python/cpython/commit/3ac2ae9ee8c6095f2731f4cb02ec37804ff976b4",
+        "https://github.com/python/cpython/commit/48964cf2f96fa2aa047c8d010fc5da37cb03409b",
+        "https://github.com/python/cpython/commit/b502bf03a8ad97dd4a146c77b475073f6678b5ba",
+        "https://github.com/python/cpython/commit/f35432b25446370486b9c058eee1f5762f02373c"
+      ]
+    },
+    "CVE-2026-19552": {
+      "url": "https://cveawg.mitre.org/api/cve/CVE-2026-19552",
+      "provider": "PSF",
+      "affected": [
+        {
+          "defaultStatus": "unaffected",
+          "modules": [
+            "ssl"
+          ],
+          "product": "CPython",
+          "repo": "https://github.com/python/cpython",
+          "vendor": "Python Software Foundation",
+          "versions": [
+            {
+              "version": "0",
+              "lessThan": "3.14.12",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.15.0",
+              "lessThan": "3.15.4",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.16.0a1",
+              "lessThan": "3.16.0a2",
+              "status": "affected",
+              "versionType": "python"
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://github.com/python/cpython/pull/161507",
+        "https://github.com/python/cpython/issues/161503",
+        "https://mail.python.org/archives/list/security-announce@python.org/thread/SXBD6BGHDBTGM4KSUMQEWYIQ5RO4BQ76/",
+        "https://github.com/python/cpython/commit/8dde46eaa6baf5f027a7234845b20d50b509624e",
+        "https://github.com/python/cpython/commit/5ae6ca4a8d4e44c6b82c95d559e80c3b52f939b6",
+        "https://github.com/python/cpython/commit/e71fc0b3e4b3c65630396a0dab7ca347ccb6ef62"
+      ]
+    },
+    "CVE-2026-3446": {
+      "url": "https://cveawg.mitre.org/api/cve/CVE-2026-3446",
+      "provider": "PSF",
+      "affected": [
+        {
+          "defaultStatus": "unaffected",
+          "modules": [
+            "base64"
+          ],
+          "product": "CPython",
+          "repo": "https://github.com/python/cpython",
+          "vendor": "Python Software Foundation",
+          "versions": [
+            {
+              "lessThan": "3.13.13",
+              "status": "affected",
+              "version": "0",
+              "versionType": "python"
+            },
+            {
+              "lessThan": "3.14.4",
+              "status": "affected",
+              "version": "3.14.0",
+              "versionType": "python"
+            },
+            {
+              "lessThan": "3.15.0a8",
+              "status": "affected",
+              "version": "3.15.0a1",
+              "versionType": "python"
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://github.com/python/cpython/pull/145267",
+        "https://github.com/python/cpython/issues/145264",
+        "https://mail.python.org/archives/list/security-announce@python.org/thread/F5ZT5ICGJ6CKXVUJ34YBVY7WOZ5SHG53/",
+        "https://github.com/python/cpython/commit/1f9958f909c1b41a4ffc0b613ef8ec8fa5e7c474",
+        "https://github.com/python/cpython/commit/4561f6418a691b3e89aef0901f53fe0dfb7f7c0e",
+        "https://github.com/python/cpython/commit/e31c55121620189a0d1a07b689762d8ca9c1b7fa"
+      ]
+    },
+    "CVE-2026-3479": {
+      "url": "https://cveawg.mitre.org/api/cve/CVE-2026-3479",
+      "provider": "PSF",
+      "affected": [
+        {
+          "defaultStatus": "unaffected",
+          "modules": [
+            "pkgutil"
+          ],
+          "product": "CPython",
+          "vendor": "Python Software Foundation",
+          "versions": [
+            {
+              "version": "0",
+              "lessThan": "3.13.13",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.14.0",
+              "lessThan": "3.14.4",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.15.0a1",
+              "lessThan": "3.15.0a8",
+              "status": "affected",
+              "versionType": "python"
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://github.com/python/cpython/pull/146122",
+        "https://mail.python.org/archives/list/security-announce@python.org/thread/WYLLVQOOCKGK73JM7Z7ZSNOJC4N7BAWY/",
+        "https://github.com/python/cpython/issues/146121",
+        "https://github.com/python/cpython/commit/bcdf231946b1da8bdfbab4c05539bb0cc964a1c7",
+        "https://github.com/python/cpython/commit/5af6ce3e7b643a30a02d22245c1e3f4a8bc0a1fe",
+        "https://github.com/python/cpython/commit/cf59bf76470f3d75ad47d80ffb8ce76b64b5e943",
+        "https://github.com/python/cpython/commit/d786d59a8f7196bb630100a869f28ad13436b59c"
+      ]
+    },
+    "CVE-2026-6019": {
+      "url": "https://cveawg.mitre.org/api/cve/CVE-2026-6019",
+      "provider": "PSF",
+      "affected": [
+        {
+          "defaultStatus": "unaffected",
+          "product": "CPython",
+          "repo": "https://github.com/python/cpython",
+          "vendor": "Python Software Foundation",
+          "versions": [
+            {
+              "version": "0",
+              "lessThan": "3.13.14",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.14.0a1",
+              "lessThan": "3.14.5rc1",
+              "status": "affected",
+              "versionType": "python"
+            },
+            {
+              "version": "3.15.0a1",
+              "lessThan": "3.15.0b1",
+              "status": "affected",
+              "versionType": "python"
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://github.com/python/cpython/pull/148848",
+        "https://github.com/python/cpython/issues/90309",
+        "https://mail.python.org/archives/list/security-announce@python.org/thread/IVNWGV2BBNC3RHQAFS22UP4DY56SAXX3/",
+        "https://github.com/python/cpython/commit/76b3923d688c0efc580658476c5f525ec8735104",
+        "https://github.com/python/cpython/commit/3c59b8b53fc75c7f9578d16fb8201ceb43e8f76c",
+        "https://github.com/python/cpython/commit/f795e042043dfe26c42e1971d4502c1cdc4c65b8"
+      ]
+    }
+  }
+}

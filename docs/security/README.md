@@ -1,5 +1,11 @@
 # Hồ sơ bảo mật (SEC-02)
 
+> **Cập nhật 2026-12-23 (ứng viên `07fa52b0aaa50bd72d6d99f9bafb61460ae9dbab`):** đã tái lập ba báo cáo
+> Grype trực tiếp trên digest GHCR, nâng base/uv, build/push image mới và có CI đúng SHA. Chi tiết và các
+> cổng còn **BLOCKED** xem [SEC-02-xu-ly-scan-07fa52b.md](SEC-02-xu-ly-scan-07fa52b.md). Đây là hồ sơ kỹ
+> thuật, chưa phải nghiệm thu. Registry digest của `07fa52b` đã có; các dòng trạng thái cũ bên dưới giữ làm
+> lịch sử, nghiệm thu vẫn BLOCKED vì còn quyết định Critical/High OS và QA độc lập.
+
 Thư mục này chứa hồ sơ triển khai SEC-02 trên nhánh `sec/sec-02`, xuất phát từ `v3/thi-truong`
 tại `793c3c7f09f16ce1a1f24b3a577536cf38cfeab9`. Lượt **SEC-02-FIX2** nằm trên nhánh riêng
 `sec/sec-02-fix2`, sản phẩm ứng viên `0d344de14c02a41560ac5fb65bcca7736a7d87fa` (sinh từ hồ sơ FIX1

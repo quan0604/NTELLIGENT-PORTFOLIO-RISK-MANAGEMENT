@@ -1,5 +1,9 @@
 # SEC-02 - Bàn giao triển khai bảo mật
 
+> **Cập nhật 2026-12-23 (ứng viên `07fa52b0aaa50bd72d6d99f9bafb61460ae9dbab`):** lượt xử lý Grype/image
+> mới có báo cáo riêng tại [SEC-02-xu-ly-scan-07fa52b.md](SEC-02-xu-ly-scan-07fa52b.md). Trạng thái vẫn
+> **CHƯA NGHIỆM THU / BLOCKED**; không merge, không ký nghiệm thu, không tự duyệt ngoại lệ OS.
+
 > **Lưu ý trạng thái hiện tại (2026-12-22):** Tài liệu bên dưới là hồ sơ bàn giao lịch sử của các lượt `bce2178` (FIX1) và `0d344de` (FIX2). Trạng thái mới nhất của đợt closeout SEC-02 (gồm quyết định G5/ngoại lệ `EX-G1..EX-G5`, Retention, khảo sát import `30r/m burst=30`, ma trận staging Task 4, sửa lỗi phạm vi `pip-audit` & phát hiện `pillow==13.0.0 GHSA-rr9w-vmjp-9cg9`) xem tại [sec02-bao-cao-tong-hop-4-task.md](bang-chung/sec02-bao-cao-tong-hop-4-task.md) và [sec02-task4-staging-matrix.md](bang-chung/sec02-task4-staging-matrix.md).
 
 Trạng thái: **TRIỂN KHAI XONG MỘT PHẦN, CHƯA NGHIỆM THU.** Không mục nào dưới đây được tự ký.

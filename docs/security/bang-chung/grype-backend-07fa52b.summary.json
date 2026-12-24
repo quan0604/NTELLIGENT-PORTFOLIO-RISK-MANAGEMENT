@@ -1,0 +1,1596 @@
+{
+  "report": ".sec02-grype\\registry-07fa52b-backend.json",
+  "report_sha256": "b19af2817ae5bb017b12a45a02d0c069a8283183961420384ad2c280a591c3a7",
+  "scanner": {
+    "name": "grype",
+    "version": "0.124.0",
+    "syft_version": null
+  },
+  "db": {
+    "schema": "v6.1.11",
+    "from": "https://grype.anchore.io/databases/v6/vulnerability-db_v6.1.11_2026-12-23T00:18:35Z_1798006821.tar.zst?checksum=sha256%3Af5ff66784f60a71d5f4137e0f2cbb8b8e53798a3ccbe85f587c7d8de7c7a4b77",
+    "built": "2026-12-23T06:20:21Z",
+    "valid": true,
+    "providers": {
+      "alma": "2026-12-23T00:19:08Z",
+      "alpine": "2026-12-23T00:18:51Z",
+      "amazon": "2026-12-23T00:18:49Z",
+      "arch": "2026-12-23T00:18:47Z",
+      "bitnami": "2026-12-23T00:19:07Z",
+      "chainguard": "2026-12-23T00:18:51Z",
+      "chainguard-libraries": "2026-12-23T00:18:39Z",
+      "debian": "2026-12-23T00:19:03Z",
+      "dhi": "2026-12-23T00:19:53Z",
+      "echo": "2026-12-23T00:19:10Z",
+      "eol": "2026-12-23T00:18:50Z",
+      "epss": "2026-12-23T00:18:59Z",
+      "fedora": "2026-12-23T00:18:51Z",
+      "github": "2026-12-23T00:19:04Z",
+      "govulndb": "2026-12-23T00:19:38Z",
+      "hummingbird": "2026-12-23T00:22:22Z",
+      "kev": "2026-12-23T00:18:58Z",
+      "mariner": "2026-12-23T00:19:13Z",
+      "minimos": "2026-12-23T00:18:55Z",
+      "nvd": "2026-12-23T00:20:06Z",
+      "oracle": "2026-12-23T00:19:16Z",
+      "photon": "2026-12-23T00:18:54Z",
+      "rapidfort": "2026-12-23T00:19:17Z",
+      "rhel": "2026-12-23T00:20:39Z",
+      "secureos": "2026-12-23T00:18:35Z",
+      "sles": "2026-12-23T00:21:19Z",
+      "ubuntu": "2026-12-23T00:19:56Z",
+      "wolfi": "2026-12-23T00:19:21Z"
+    }
+  },
+  "scan_timestamp": "2026-12-23T13:53:42.726717584Z",
+  "target": {
+    "user_input": "ghcr.io/quan0604/iprm-backend@sha256:f891e507dd97154dac7e4e1b218989c157272960a297c2ad95a45f08a8375bbd",
+    "image_id": "sha256:db7239ea0b3b1d9657b3a088a67d9318c6d243196641ac9fb161ce6efdcd165d",
+    "manifest_digest": "sha256:f969f6aa423350e67545a1e62b80cf56c9593b0c9017d0ccc5523987c41b0331",
+    "media_type": "application/vnd.oci.image.manifest.v1+json",
+    "repo_digests": [
+      "ghcr.io/quan0604/iprm-backend@sha256:f891e507dd97154dac7e4e1b218989c157272960a297c2ad95a45f08a8375bbd"
+    ],
+    "tags": [],
+    "architecture": "amd64",
+    "os": "linux",
+    "labels": {
+      "org.opencontainers.image.revision": "07fa52b0aaa50bd72d6d99f9bafb61460ae9dbab",
+      "org.opencontainers.image.source": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT",
+      "org.opencontainers.image.title": "iprm-backend"
+    }
+  },
+  "distro": {
+    "name": "debian",
+    "version": "13.8",
+    "idLike": []
+  },
+  "counts": {
+    "matches": 221,
+    "unique_ids": 121,
+    "unique_packages": 44,
+    "by_severity": {
+      "Critical": 2,
+      "High": 64,
+      "Medium": 86,
+      "Low": 14,
+      "Negligible": 55
+    },
+    "by_fix_state": {
+      "fixed": 21,
+      "not-fixed": 58,
+      "wont-fix": 142
+    },
+    "critical_high": {
+      "matches": 66,
+      "unique_id_package": 66,
+      "unique_ids": [
+        "CVE-2025-69720",
+        "CVE-2026-102010",
+        "CVE-2026-119373",
+        "CVE-2026-119374",
+        "CVE-2026-119379",
+        "CVE-2026-119586",
+        "CVE-2026-120664",
+        "CVE-2026-146837",
+        "CVE-2026-146838",
+        "CVE-2026-148636",
+        "CVE-2026-151128",
+        "CVE-2026-151129",
+        "CVE-2026-154739",
+        "CVE-2026-154740",
+        "CVE-2026-54369",
+        "CVE-2026-54370",
+        "CVE-2026-76642",
+        "CVE-2026-78408",
+        "CVE-2026-78409",
+        "CVE-2026-78410",
+        "CVE-2026-82560",
+        "CVE-2026-9538",
+        "CVE-2026-95619"
+      ],
+      "by_severity": {
+        "Critical": 2,
+        "High": 64
+      }
+    }
+  },
+  "critical_high": [
+    {
+      "severity": "High",
+      "id": "CVE-2026-119586",
+      "aliases": [],
+      "package": "libsqlite3-0",
+      "version": "3.46.1-7+deb13u2",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-119586",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libsqlite3-0/copyright",
+        "/var/lib/dpkg/info/libsqlite3-0:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-148636",
+      "aliases": [],
+      "package": "perl-base",
+      "version": "5.40.1-6+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "not-fixed",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-148636",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/perl-base/copyright",
+        "/var/lib/dpkg/info/perl-base.md5sums",
+        "/var/lib/dpkg/info/perl-base.list"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "Critical",
+      "id": "CVE-2026-151129",
+      "aliases": [],
+      "package": "perl-base",
+      "version": "5.40.1-6+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "not-fixed",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-151129",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/perl-base/copyright",
+        "/var/lib/dpkg/info/perl-base.md5sums",
+        "/var/lib/dpkg/info/perl-base.list"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "Critical",
+      "id": "CVE-2026-151128",
+      "aliases": [],
+      "package": "perl-base",
+      "version": "5.40.1-6+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "not-fixed",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-151128",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/perl-base/copyright",
+        "/var/lib/dpkg/info/perl-base.md5sums",
+        "/var/lib/dpkg/info/perl-base.list"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-95619",
+      "aliases": [],
+      "package": "gcc-14-base",
+      "version": "14.2.0-19",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-95619",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/gcc-14-base/copyright",
+        "/var/lib/dpkg/info/gcc-14-base:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-95619",
+      "aliases": [],
+      "package": "libgcc-s1",
+      "version": "14.2.0-19",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-95619",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/gcc-14-base/copyright",
+        "/var/lib/dpkg/info/libgcc-s1:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-95619",
+      "aliases": [],
+      "package": "libstdc++6",
+      "version": "14.2.0-19",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-95619",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/gcc-14-base/copyright",
+        "/var/lib/dpkg/info/libstdc++6:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-82560",
+      "aliases": [],
+      "package": "perl-base",
+      "version": "5.40.1-6+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-82560",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/perl-base/copyright",
+        "/var/lib/dpkg/info/perl-base.md5sums",
+        "/var/lib/dpkg/info/perl-base.list"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2025-69720",
+      "aliases": [],
+      "package": "libncursesw6",
+      "version": "6.5+20250216-2",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2025-69720",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libtinfo6/copyright",
+        "/var/lib/dpkg/info/libncursesw6:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2025-69720",
+      "aliases": [],
+      "package": "libtinfo6",
+      "version": "6.5+20250216-2",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2025-69720",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libtinfo6/copyright",
+        "/var/lib/dpkg/info/libtinfo6:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2025-69720",
+      "aliases": [],
+      "package": "ncurses-base",
+      "version": "6.5+20250216-2",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2025-69720",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/ncurses-base/copyright",
+        "/var/lib/dpkg/info/ncurses-base.conffiles",
+        "/var/lib/dpkg/info/ncurses-base.md5sums",
+        "/var/lib/dpkg/info/ncurses-base.list"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2025-69720",
+      "aliases": [],
+      "package": "ncurses-bin",
+      "version": "6.5+20250216-2",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2025-69720",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/ncurses-bin/copyright",
+        "/var/lib/dpkg/info/ncurses-bin.md5sums",
+        "/var/lib/dpkg/info/ncurses-bin.list"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-9538",
+      "aliases": [],
+      "package": "perl-base",
+      "version": "5.40.1-6+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-9538",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/perl-base/copyright",
+        "/var/lib/dpkg/info/perl-base.md5sums",
+        "/var/lib/dpkg/info/perl-base.list"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-102010",
+      "aliases": [],
+      "package": "gcc-14-base",
+      "version": "14.2.0-19",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-102010",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/gcc-14-base/copyright",
+        "/var/lib/dpkg/info/gcc-14-base:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-102010",
+      "aliases": [],
+      "package": "libgcc-s1",
+      "version": "14.2.0-19",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-102010",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/gcc-14-base/copyright",
+        "/var/lib/dpkg/info/libgcc-s1:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-102010",
+      "aliases": [],
+      "package": "libstdc++6",
+      "version": "14.2.0-19",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-102010",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/gcc-14-base/copyright",
+        "/var/lib/dpkg/info/libstdc++6:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-154740",
+      "aliases": [],
+      "package": "libsqlite3-0",
+      "version": "3.46.1-7+deb13u2",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-154740",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libsqlite3-0/copyright",
+        "/var/lib/dpkg/info/libsqlite3-0:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-154739",
+      "aliases": [],
+      "package": "libsqlite3-0",
+      "version": "3.46.1-7+deb13u2",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-154739",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libsqlite3-0/copyright",
+        "/var/lib/dpkg/info/libsqlite3-0:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-119374",
+      "aliases": [],
+      "package": "libsqlite3-0",
+      "version": "3.46.1-7+deb13u2",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-119374",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libsqlite3-0/copyright",
+        "/var/lib/dpkg/info/libsqlite3-0:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-146837",
+      "aliases": [],
+      "package": "libc-bin",
+      "version": "2.41-12+deb13u6",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-146837",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libc-bin/copyright",
+        "/var/lib/dpkg/info/libc-bin.conffiles",
+        "/var/lib/dpkg/info/libc-bin.md5sums",
+        "/var/lib/dpkg/info/libc-bin.list",
+        "/var/lib/dpkg/info/libc-bin.postinst",
+        "/var/lib/dpkg/info/libc-bin.triggers"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-146837",
+      "aliases": [],
+      "package": "libc6",
+      "version": "2.41-12+deb13u6",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-146837",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libc6/copyright",
+        "/var/lib/dpkg/info/libc6:amd64.conffiles",
+        "/var/lib/dpkg/info/libc6:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-119373",
+      "aliases": [],
+      "package": "libsqlite3-0",
+      "version": "3.46.1-7+deb13u2",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-119373",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libsqlite3-0/copyright",
+        "/var/lib/dpkg/info/libsqlite3-0:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-119379",
+      "aliases": [],
+      "package": "libsqlite3-0",
+      "version": "3.46.1-7+deb13u2",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-119379",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libsqlite3-0/copyright",
+        "/var/lib/dpkg/info/libsqlite3-0:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-78408",
+      "aliases": [],
+      "package": "bsdutils",
+      "version": "1:2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-78408",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/bsdutils/copyright",
+        "/var/lib/dpkg/info/bsdutils.md5sums",
+        "/var/lib/dpkg/info/bsdutils.list"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-78408",
+      "aliases": [],
+      "package": "libblkid1",
+      "version": "2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-78408",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libblkid1/copyright",
+        "/var/lib/dpkg/info/libblkid1:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-78408",
+      "aliases": [],
+      "package": "liblastlog2-2",
+      "version": "2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-78408",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/liblastlog2-2/copyright",
+        "/var/lib/dpkg/info/liblastlog2-2:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-78408",
+      "aliases": [],
+      "package": "libmount1",
+      "version": "2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-78408",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libmount1/copyright",
+        "/var/lib/dpkg/info/libmount1:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-78408",
+      "aliases": [],
+      "package": "libsmartcols1",
+      "version": "2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-78408",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libsmartcols1/copyright",
+        "/var/lib/dpkg/info/libsmartcols1:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-78408",
+      "aliases": [],
+      "package": "libuuid1",
+      "version": "2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-78408",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libuuid1/copyright",
+        "/var/lib/dpkg/info/libuuid1:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-78408",
+      "aliases": [],
+      "package": "login",
+      "version": "1:4.16.0-2+really2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-78408",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/login/copyright",
+        "/var/lib/dpkg/info/login.conffiles",
+        "/var/lib/dpkg/info/login.md5sums",
+        "/var/lib/dpkg/info/login.defs.conffiles",
+        "/var/lib/dpkg/info/login.defs.list",
+        "/var/lib/dpkg/info/login.defs.md5sums",
+        "/var/lib/dpkg/info/login.defs.postinst",
+        "/var/lib/dpkg/info/login.list",
+        "/var/lib/dpkg/info/login.postinst",
+        "/var/lib/dpkg/info/login.postrm",
+        "/var/lib/dpkg/info/login.preinst",
+        "/var/lib/dpkg/info/login.prerm"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-78408",
+      "aliases": [],
+      "package": "mount",
+      "version": "2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-78408",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/mount/copyright",
+        "/var/lib/dpkg/info/mount.md5sums",
+        "/var/lib/dpkg/info/mount.list"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-78408",
+      "aliases": [],
+      "package": "util-linux",
+      "version": "2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-78408",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/util-linux/copyright",
+        "/var/lib/dpkg/info/util-linux.conffiles",
+        "/var/lib/dpkg/info/util-linux.md5sums",
+        "/var/lib/dpkg/info/util-linux.list",
+        "/var/lib/dpkg/info/util-linux.postinst",
+        "/var/lib/dpkg/info/util-linux.postrm",
+        "/var/lib/dpkg/info/util-linux.prerm"
+      ],
+      "match_types": [
+        "exact-direct-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-76642",
+      "aliases": [],
+      "package": "bsdutils",
+      "version": "1:2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-76642",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/bsdutils/copyright",
+        "/var/lib/dpkg/info/bsdutils.md5sums",
+        "/var/lib/dpkg/info/bsdutils.list"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-76642",
+      "aliases": [],
+      "package": "libblkid1",
+      "version": "2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-76642",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libblkid1/copyright",
+        "/var/lib/dpkg/info/libblkid1:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-76642",
+      "aliases": [],
+      "package": "liblastlog2-2",
+      "version": "2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-76642",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/liblastlog2-2/copyright",
+        "/var/lib/dpkg/info/liblastlog2-2:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-76642",
+      "aliases": [],
+      "package": "libmount1",
+      "version": "2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-76642",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libmount1/copyright",
+        "/var/lib/dpkg/info/libmount1:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-76642",
+      "aliases": [],
+      "package": "libsmartcols1",
+      "version": "2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-76642",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libsmartcols1/copyright",
+        "/var/lib/dpkg/info/libsmartcols1:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-76642",
+      "aliases": [],
+      "package": "libuuid1",
+      "version": "2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-76642",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libuuid1/copyright",
+        "/var/lib/dpkg/info/libuuid1:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-76642",
+      "aliases": [],
+      "package": "login",
+      "version": "1:4.16.0-2+really2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-76642",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/login/copyright",
+        "/var/lib/dpkg/info/login.conffiles",
+        "/var/lib/dpkg/info/login.md5sums",
+        "/var/lib/dpkg/info/login.defs.conffiles",
+        "/var/lib/dpkg/info/login.defs.list",
+        "/var/lib/dpkg/info/login.defs.md5sums",
+        "/var/lib/dpkg/info/login.defs.postinst",
+        "/var/lib/dpkg/info/login.list",
+        "/var/lib/dpkg/info/login.postinst",
+        "/var/lib/dpkg/info/login.postrm",
+        "/var/lib/dpkg/info/login.preinst",
+        "/var/lib/dpkg/info/login.prerm"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-76642",
+      "aliases": [],
+      "package": "mount",
+      "version": "2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-76642",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/mount/copyright",
+        "/var/lib/dpkg/info/mount.md5sums",
+        "/var/lib/dpkg/info/mount.list"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-76642",
+      "aliases": [],
+      "package": "util-linux",
+      "version": "2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-76642",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/util-linux/copyright",
+        "/var/lib/dpkg/info/util-linux.conffiles",
+        "/var/lib/dpkg/info/util-linux.md5sums",
+        "/var/lib/dpkg/info/util-linux.list",
+        "/var/lib/dpkg/info/util-linux.postinst",
+        "/var/lib/dpkg/info/util-linux.postrm",
+        "/var/lib/dpkg/info/util-linux.prerm"
+      ],
+      "match_types": [
+        "exact-direct-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-78409",
+      "aliases": [],
+      "package": "bsdutils",
+      "version": "1:2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-78409",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/bsdutils/copyright",
+        "/var/lib/dpkg/info/bsdutils.md5sums",
+        "/var/lib/dpkg/info/bsdutils.list"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-78409",
+      "aliases": [],
+      "package": "libblkid1",
+      "version": "2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-78409",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libblkid1/copyright",
+        "/var/lib/dpkg/info/libblkid1:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-78409",
+      "aliases": [],
+      "package": "liblastlog2-2",
+      "version": "2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-78409",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/liblastlog2-2/copyright",
+        "/var/lib/dpkg/info/liblastlog2-2:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-78409",
+      "aliases": [],
+      "package": "libmount1",
+      "version": "2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-78409",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libmount1/copyright",
+        "/var/lib/dpkg/info/libmount1:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-78409",
+      "aliases": [],
+      "package": "libsmartcols1",
+      "version": "2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-78409",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libsmartcols1/copyright",
+        "/var/lib/dpkg/info/libsmartcols1:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-78409",
+      "aliases": [],
+      "package": "libuuid1",
+      "version": "2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-78409",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libuuid1/copyright",
+        "/var/lib/dpkg/info/libuuid1:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-78409",
+      "aliases": [],
+      "package": "login",
+      "version": "1:4.16.0-2+really2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-78409",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/login/copyright",
+        "/var/lib/dpkg/info/login.conffiles",
+        "/var/lib/dpkg/info/login.md5sums",
+        "/var/lib/dpkg/info/login.defs.conffiles",
+        "/var/lib/dpkg/info/login.defs.list",
+        "/var/lib/dpkg/info/login.defs.md5sums",
+        "/var/lib/dpkg/info/login.defs.postinst",
+        "/var/lib/dpkg/info/login.list",
+        "/var/lib/dpkg/info/login.postinst",
+        "/var/lib/dpkg/info/login.postrm",
+        "/var/lib/dpkg/info/login.preinst",
+        "/var/lib/dpkg/info/login.prerm"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-78409",
+      "aliases": [],
+      "package": "mount",
+      "version": "2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-78409",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/mount/copyright",
+        "/var/lib/dpkg/info/mount.md5sums",
+        "/var/lib/dpkg/info/mount.list"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-78409",
+      "aliases": [],
+      "package": "util-linux",
+      "version": "2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-78409",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/util-linux/copyright",
+        "/var/lib/dpkg/info/util-linux.conffiles",
+        "/var/lib/dpkg/info/util-linux.md5sums",
+        "/var/lib/dpkg/info/util-linux.list",
+        "/var/lib/dpkg/info/util-linux.postinst",
+        "/var/lib/dpkg/info/util-linux.postrm",
+        "/var/lib/dpkg/info/util-linux.prerm"
+      ],
+      "match_types": [
+        "exact-direct-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-146838",
+      "aliases": [],
+      "package": "libc-bin",
+      "version": "2.41-12+deb13u6",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-146838",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libc-bin/copyright",
+        "/var/lib/dpkg/info/libc-bin.conffiles",
+        "/var/lib/dpkg/info/libc-bin.md5sums",
+        "/var/lib/dpkg/info/libc-bin.list",
+        "/var/lib/dpkg/info/libc-bin.postinst",
+        "/var/lib/dpkg/info/libc-bin.triggers"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-146838",
+      "aliases": [],
+      "package": "libc6",
+      "version": "2.41-12+deb13u6",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-146838",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libc6/copyright",
+        "/var/lib/dpkg/info/libc6:amd64.conffiles",
+        "/var/lib/dpkg/info/libc6:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-78410",
+      "aliases": [],
+      "package": "bsdutils",
+      "version": "1:2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-78410",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/bsdutils/copyright",
+        "/var/lib/dpkg/info/bsdutils.md5sums",
+        "/var/lib/dpkg/info/bsdutils.list"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-78410",
+      "aliases": [],
+      "package": "libblkid1",
+      "version": "2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-78410",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libblkid1/copyright",
+        "/var/lib/dpkg/info/libblkid1:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-78410",
+      "aliases": [],
+      "package": "liblastlog2-2",
+      "version": "2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-78410",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/liblastlog2-2/copyright",
+        "/var/lib/dpkg/info/liblastlog2-2:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-78410",
+      "aliases": [],
+      "package": "libmount1",
+      "version": "2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-78410",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libmount1/copyright",
+        "/var/lib/dpkg/info/libmount1:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-78410",
+      "aliases": [],
+      "package": "libsmartcols1",
+      "version": "2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-78410",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libsmartcols1/copyright",
+        "/var/lib/dpkg/info/libsmartcols1:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-78410",
+      "aliases": [],
+      "package": "libuuid1",
+      "version": "2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-78410",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libuuid1/copyright",
+        "/var/lib/dpkg/info/libuuid1:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-78410",
+      "aliases": [],
+      "package": "login",
+      "version": "1:4.16.0-2+really2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-78410",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/login/copyright",
+        "/var/lib/dpkg/info/login.conffiles",
+        "/var/lib/dpkg/info/login.md5sums",
+        "/var/lib/dpkg/info/login.defs.conffiles",
+        "/var/lib/dpkg/info/login.defs.list",
+        "/var/lib/dpkg/info/login.defs.md5sums",
+        "/var/lib/dpkg/info/login.defs.postinst",
+        "/var/lib/dpkg/info/login.list",
+        "/var/lib/dpkg/info/login.postinst",
+        "/var/lib/dpkg/info/login.postrm",
+        "/var/lib/dpkg/info/login.preinst",
+        "/var/lib/dpkg/info/login.prerm"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-78410",
+      "aliases": [],
+      "package": "mount",
+      "version": "2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-78410",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/mount/copyright",
+        "/var/lib/dpkg/info/mount.md5sums",
+        "/var/lib/dpkg/info/mount.list"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-78410",
+      "aliases": [],
+      "package": "util-linux",
+      "version": "2.41.5-0+deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-78410",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/util-linux/copyright",
+        "/var/lib/dpkg/info/util-linux.conffiles",
+        "/var/lib/dpkg/info/util-linux.md5sums",
+        "/var/lib/dpkg/info/util-linux.list",
+        "/var/lib/dpkg/info/util-linux.postinst",
+        "/var/lib/dpkg/info/util-linux.postrm",
+        "/var/lib/dpkg/info/util-linux.prerm"
+      ],
+      "match_types": [
+        "exact-direct-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-54369",
+      "aliases": [],
+      "package": "libacl1",
+      "version": "2.3.2-2+b1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-54369",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libacl1/copyright",
+        "/var/lib/dpkg/info/libacl1:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-54370",
+      "aliases": [],
+      "package": "libacl1",
+      "version": "2.3.2-2+b1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-54370",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libacl1/copyright",
+        "/var/lib/dpkg/info/libacl1:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-120664",
+      "aliases": [],
+      "package": "libssl3t64",
+      "version": "3.5.10-1~deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-120664",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/libssl3t64/copyright",
+        "/var/lib/dpkg/info/libssl3t64:amd64.md5sums"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-120664",
+      "aliases": [],
+      "package": "openssl",
+      "version": "3.5.10-1~deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-120664",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/openssl/copyright",
+        "/var/lib/dpkg/info/openssl.conffiles",
+        "/var/lib/dpkg/info/openssl.md5sums",
+        "/var/lib/dpkg/info/openssl.list",
+        "/var/lib/dpkg/info/openssl.postinst"
+      ],
+      "match_types": [
+        "exact-direct-match"
+      ]
+    },
+    {
+      "severity": "High",
+      "id": "CVE-2026-120664",
+      "aliases": [],
+      "package": "openssl-provider-legacy",
+      "version": "3.5.10-1~deb13u1",
+      "type": "deb",
+      "language": "",
+      "fix_state": "wont-fix",
+      "fix_versions": [],
+      "data_source": "https://security-tracker.debian.org/tracker/CVE-2026-120664",
+      "namespace": "debian:distro:debian:13",
+      "locations": [
+        "/var/lib/dpkg/status",
+        "/usr/share/doc/openssl-provider-legacy/copyright",
+        "/var/lib/dpkg/info/openssl-provider-legacy.md5sums",
+        "/var/lib/dpkg/info/openssl-provider-legacy.list"
+      ],
+      "match_types": [
+        "exact-indirect-match"
+      ]
+    }
+  ]
+}

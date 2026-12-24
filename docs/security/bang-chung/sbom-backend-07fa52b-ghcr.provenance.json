@@ -1,0 +1,176 @@
+{
+  "schema_version": 3,
+  "generated_at": "2026-12-23T13:58:11.644363+00:00",
+  "identity_scope": "remote-ghcr-registry-digest",
+  "source_commit": "07fa52b0aaa50bd72d6d99f9bafb61460ae9dbab",
+  "image": {
+    "registry_reference": "ghcr.io/quan0604/iprm-backend@sha256:f891e507dd97154dac7e4e1b218989c157272960a297c2ad95a45f08a8375bbd",
+    "registry_repository": "ghcr.io/quan0604/iprm-backend",
+    "registry_index_digest": "sha256:f891e507dd97154dac7e4e1b218989c157272960a297c2ad95a45f08a8375bbd",
+    "registry_index_media_type": "application/vnd.oci.image.index.v1+json",
+    "platform": "linux/amd64",
+    "platform_manifest_digest": "sha256:f969f6aa423350e67545a1e62b80cf56c9593b0c9017d0ccc5523987c41b0331",
+    "platform_manifest_media_type": "application/vnd.oci.image.manifest.v1+json",
+    "attestation_manifest_digest": "sha256:765fe3a4089497cbd745be045a6ca474033b02b3cb26e8b3961517a3ceb8a2b8",
+    "local_image_id": "sha256:f891e507dd97154dac7e4e1b218989c157272960a297c2ad95a45f08a8375bbd",
+    "local_image_id_note": "Docker Desktop image store .Id; kept separate from registry_index_digest and platform_manifest_digest.",
+    "revision_label": "07fa52b0aaa50bd72d6d99f9bafb61460ae9dbab",
+    "source_label": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT",
+    "title_label": "iprm-backend",
+    "created": "2026-12-23T13:32:55.785239628Z",
+    "rootfs_layer_count": 15,
+    "rootfs_layers": [
+      "sha256:5b11032656790007429937b1b817bd11c005fbae30d9dc7733e7fadbe47c8f92",
+      "sha256:b6acbce72696d172637ac57a33944636932e891e6893a5e57b39112403c611a9",
+      "sha256:73d1522365e9043532eca237c2fb0a75517baf98522504b948000c2766400eb5",
+      "sha256:457314a949a5d884fa2e812da4471eae05455cec6119a15dce8b2bfe2e44b451",
+      "sha256:5ea781c5772bd68e651fde41239ce4eb2a3675e4508c1671ac7d26677af2b2ba",
+      "sha256:7792efa3d1b7e919a9246a72b291a5a2269cc15f24634acd8867da86eaaf65ef",
+      "sha256:227d256c45ba26b5394159f952e76010624b6f1dfa65cb97de834b3b1080e1df",
+      "sha256:8d05a6d4ee23280eb573d58d0a6468d829f3186cc404bb0368f521e08425ef2a",
+      "sha256:ce3641f5b993aa134bb29a91d9c454863f7f59256b7012a0b309fa111d72fb0e",
+      "sha256:24d8b6eae17c5fb0db81e58ee4542fa4a94ddbded1742c54cae2d70e234a2451",
+      "sha256:62f3b201f710092b962ce4b62a6f14e336c66278a7b44ece5fdce09a9c363b8f",
+      "sha256:08d10fd171090925c9908647a82e0172bcbdc5bb74901ecb26375ad5a8796728",
+      "sha256:de95df3da141c46e0ca2369a4a857ad6a7d04f019495221ba661c59cae0a92c9",
+      "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef",
+      "sha256:4da54e1f5ec4d8778e124693aa3afc4f80ca3dc72a5b5895e171d67d85a7abc1"
+    ]
+  },
+  "sbom": {
+    "file": "sbom-backend-07fa52b-ghcr.cyclonedx.json",
+    "format": "CycloneDX JSON",
+    "generator": "anchore/syft:v1.58.0 (registry scan of the exact GHCR @sha256 digest, --platform linux/amd64)",
+    "sha256": "c14e9cfba85da404cf794476ca2620e9b23e97a42185395a742b8bd019420d05",
+    "size_bytes": 1220048,
+    "metadata_component": "registry platform-manifest digest"
+  },
+  "verify_packages": {
+    "status": "PASS",
+    "pypi": {
+      "components": 60,
+      "unique": 60,
+      "image": 60,
+      "matched": 60,
+      "mismatched": 0,
+      "missing_in_image": 0,
+      "extra_in_image": 0
+    },
+    "deb": {
+      "components": 87,
+      "unique": 87,
+      "image": 87,
+      "matched": 87,
+      "mismatched": 0,
+      "missing_in_image": 0,
+      "extra_in_image": 0
+    }
+  },
+  "scan": {
+    "status": "COMPLETED_WITH_RESIDUAL_CRITICAL_HIGH",
+    "report_file": "grype-backend-07fa52b.json",
+    "report_sha256": "b19af2817ae5bb017b12a45a02d0c069a8283183961420384ad2c280a591c3a7",
+    "report_size_bytes": 2117988,
+    "scanner": {
+      "name": "grype",
+      "version": "0.124.0",
+      "syft_version": null
+    },
+    "db": {
+      "schema": "v6.1.11",
+      "built": "2026-12-23T06:20:21Z",
+      "from": "https://grype.anchore.io/databases/v6/vulnerability-db_v6.1.11_2026-12-23T00:18:35Z_1798006821.tar.zst?checksum=sha256%3Af5ff66784f60a71d5f4137e0f2cbb8b8e53798a3ccbe85f587c7d8de7c7a4b77",
+      "valid": true
+    },
+    "scan_timestamp": "2026-12-23T13:53:42.726717584Z",
+    "target": {
+      "user_input": "ghcr.io/quan0604/iprm-backend@sha256:f891e507dd97154dac7e4e1b218989c157272960a297c2ad95a45f08a8375bbd",
+      "image_id": "sha256:db7239ea0b3b1d9657b3a088a67d9318c6d243196641ac9fb161ce6efdcd165d",
+      "manifest_digest": "sha256:f969f6aa423350e67545a1e62b80cf56c9593b0c9017d0ccc5523987c41b0331",
+      "media_type": "application/vnd.oci.image.manifest.v1+json",
+      "repo_digests": [
+        "ghcr.io/quan0604/iprm-backend@sha256:f891e507dd97154dac7e4e1b218989c157272960a297c2ad95a45f08a8375bbd"
+      ],
+      "tags": [],
+      "architecture": "amd64",
+      "os": "linux",
+      "labels": {
+        "org.opencontainers.image.revision": "07fa52b0aaa50bd72d6d99f9bafb61460ae9dbab",
+        "org.opencontainers.image.source": "https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT",
+        "org.opencontainers.image.title": "iprm-backend"
+      }
+    },
+    "counts": {
+      "matches": 221,
+      "unique_ids": 121,
+      "unique_packages": 44,
+      "by_severity": {
+        "Critical": 2,
+        "High": 64,
+        "Medium": 86,
+        "Low": 14,
+        "Negligible": 55
+      },
+      "by_fix_state": {
+        "fixed": 21,
+        "not-fixed": 58,
+        "wont-fix": 142
+      },
+      "critical_high": {
+        "matches": 66,
+        "unique_id_package": 66,
+        "unique_ids": [
+          "CVE-2025-69720",
+          "CVE-2026-102010",
+          "CVE-2026-119373",
+          "CVE-2026-119374",
+          "CVE-2026-119379",
+          "CVE-2026-119586",
+          "CVE-2026-120664",
+          "CVE-2026-146837",
+          "CVE-2026-146838",
+          "CVE-2026-148636",
+          "CVE-2026-151128",
+          "CVE-2026-151129",
+          "CVE-2026-154739",
+          "CVE-2026-154740",
+          "CVE-2026-54369",
+          "CVE-2026-54370",
+          "CVE-2026-76642",
+          "CVE-2026-78408",
+          "CVE-2026-78409",
+          "CVE-2026-78410",
+          "CVE-2026-82560",
+          "CVE-2026-9538",
+          "CVE-2026-95619"
+        ],
+        "by_severity": {
+          "Critical": 2,
+          "High": 64
+        }
+      }
+    },
+    "pypi_pip_audit": {
+      "status": "PASS_WITH_APPROVED_EXCEPTION",
+      "target": "59 installed Python packages extracted directly from the GHCR backend digest",
+      "report_file": "pip-audit-backend-07fa52b.json",
+      "report_sha256": "590d4c9da155c169caa3b7f7520fbe448d36a00175b2885c5d4f5c880222dd8f",
+      "findings": [
+        {
+          "package": "pillow",
+          "version": "13.0.0",
+          "id": "GHSA-rr9w-vmjp-9cg9",
+          "aliases": [
+            "CVE-2026-137940"
+          ],
+          "fix_versions": [],
+          "exception_id": "EX-PIP-PILLOW-01",
+          "exception_approver": "Quân (Chủ dự án)",
+          "exception_expires": "2027-02-28"
+        }
+      ],
+      "installed_list_file": "backend-07fa52b-installed.txt",
+      "installed_list_sha256": "a5302a61eb1e1a429c80f0660932447b84e047ea5f0665a91d77a8c3296794f2"
+    }
+  }
+}

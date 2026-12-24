@@ -1,0 +1,81 @@
+{
+  "revision": "5e2548f6bd4433374678e32af13b7121a6430626",
+  "ci_run": 51376206096,
+  "ci_jobs_success": 11,
+  "prior_ci_run": 51365725913,
+  "pr_ci_run": 51376217905,
+  "images": {
+    "backend": {
+      "index_digest": "sha256:9dabf991db056f4011f9b068b76caaed8755ecb186173c60117019046ac0c4d1",
+      "platform_digest": "sha256:5fbc6a63f81cb478c10e5afc93375f76da7878acac9c50318a7a2b038c174531",
+      "attestation_digest": "sha256:3eb8bf1eedef32a1ec12b132ffd9036ee9fad8d9a0713720beb05f7345c021d6",
+      "sbom_components": 2946,
+      "scan_matches": 215,
+      "severity_matches": {
+        "High": 64,
+        "Medium": 81,
+        "Critical": 2,
+        "Negligible": 55,
+        "Low": 13
+      },
+      "high_critical_deb_unique": [
+        "CVE-2025-69720",
+        "CVE-2026-102010",
+        "CVE-2026-119373",
+        "CVE-2026-119374",
+        "CVE-2026-119379",
+        "CVE-2026-119586",
+        "CVE-2026-120664",
+        "CVE-2026-146837",
+        "CVE-2026-146838",
+        "CVE-2026-148636",
+        "CVE-2026-151128",
+        "CVE-2026-151129",
+        "CVE-2026-154739",
+        "CVE-2026-154740",
+        "CVE-2026-54369",
+        "CVE-2026-54370",
+        "CVE-2026-76642",
+        "CVE-2026-78408",
+        "CVE-2026-78409",
+        "CVE-2026-78410",
+        "CVE-2026-82560",
+        "CVE-2026-9538",
+        "CVE-2026-95619"
+      ],
+      "grype_db_schema": "v6.1.11",
+      "grype_db_built": "2026-12-23T06:20:21Z",
+      "binding_and_checksums": "PASS"
+    },
+    "frontend": {
+      "index_digest": "sha256:a62051f5d785027ff4ff98d521343bed76abc54697dac4bb62af76d26da033ad",
+      "platform_digest": "sha256:79885c21070689fc831a9cdbb5725bf8262ce40c539eafd557dd97a4593d453f",
+      "attestation_digest": "sha256:ae5dc8d7c5e93ecb20636f389666ad09f3b0087ce55742d5b93c60c32e2f4985",
+      "sbom_components": 864,
+      "scan_matches": 0,
+      "severity_matches": {},
+      "high_critical_deb_unique": [],
+      "grype_db_schema": "v6.1.11",
+      "grype_db_built": "2026-12-23T06:20:21Z",
+      "binding_and_checksums": "PASS"
+    },
+    "edge": {
+      "index_digest": "sha256:2f1f46e06596004e13c4f88899450cfc26ab1f6f7907aaa501d3ac595f318604",
+      "platform_digest": "sha256:69ad33e24b9c8ea0587be38a913976552933dc0fcf6928b068aace3ee95cdac0",
+      "attestation_digest": "sha256:e9ec7db1b52281fe7566415276d82998006375689eecebee7f1bdd7266fb7198",
+      "sbom_components": 1285,
+      "scan_matches": 0,
+      "severity_matches": {},
+      "high_critical_deb_unique": [],
+      "grype_db_schema": "v6.1.11",
+      "grype_db_built": "2026-12-23T06:20:21Z",
+      "binding_and_checksums": "PASS"
+    }
+  },
+  "libstdc_assessment": {
+    "sha256": "5ecd828799170abf67453b2b3d8ce2ea874f6b2b00350440e62117be1f54276f",
+    "native_extensions_checked": 4,
+    "dynamic_vulnerable_api_imports": 0,
+    "disposition": "conditional residual High findings"
+  }
+}

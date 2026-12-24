@@ -1,0 +1,30 @@
+# Hồ sơ cấu hình dự kiến. Tệp chỉ dùng để bàn giao, không dùng làm Compose overlay.
+candidate_revision: 5e2548f6bd4433374678e32af13b7121a6430626
+platform: linux/amd64
+images:
+  backend: ghcr.io/quan0604/iprm-backend@sha256:9dabf991db056f4011f9b068b76caaed8755ecb186173c60117019046ac0c4d1
+  frontend: ghcr.io/quan0604/iprm-frontend@sha256:a62051f5d785027ff4ff98d521343bed76abc54697dac4bb62af76d26da033ad
+  edge: ghcr.io/quan0604/iprm-edge@sha256:2f1f46e06596004e13c4f88899450cfc26ab1f6f7907aaa501d3ac595f318604
+  postgres: null # Vận hành cần chốt digest cho staging
+staging:
+  project: null
+  public_https_origin: null
+  edge_loopback_port: null
+  tls_directory: null
+  certificate_ca_and_hostname_verified: false
+  api_subnet: null
+  data_subnet: null
+  web_subnet: null
+  hsts_max_age: null
+  hsts_hosts: null
+  hsts_include_subdomains: null
+  google_client_id: null
+  google_client_secret_present: false
+  google_redirect_uri: null
+  secret_values_recorded: false
+  feed_mode: simulated
+  eurusd_live: false
+  usd_calendar_live: false
+  csp_mode: enforce
+  ai_provider: stub
+  deployment: BLOCKED

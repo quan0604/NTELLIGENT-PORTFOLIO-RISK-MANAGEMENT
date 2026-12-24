@@ -1,6 +1,13 @@
-# Đề xuất ngoại lệ secret scan (gitleaks) - SEC-02-INTEGRATED-FIX1 - CHỜ CHỦ DỰ ÁN DUYỆT
+# Hồ sơ ngoại lệ secret scan & dependency scan (SEC-02)
 
-Báo cáo dùng tập ref thực tế của lượt quét cục bộ (gitleaks v8.28.0, `.gitleaks.toml`, `--log-opts="--all"`,
+> **Trạng thái hiện tại (2026-12-23, ứng viên sản phẩm `64173a3b9c1ee726c9543598c060090d1afb75ce`):**
+> **ĐÃ DUYỆT** toàn bộ 6 nhóm ngoại lệ Gitleaks (`EX-G1`, `EX-G1B`, `EX-G2`, `EX-G3`, `EX-G4`, `EX-G5`, hạn `2027-06-30`) và 1 ngoại lệ tạm `pip-audit` (`EX-PIP-PILLOW-01` cho `pillow==13.0.0` / `GHSA-rr9w-vmjp-9cg9`, hạn `2027-02-28`) trong [security/exceptions.json](../../security/exceptions.json) và [.gitleaks.toml](../../.gitleaks.toml). Xem mục **5** và bảng phê duyệt cuối mục **4b**.
+>
+> **Lưu ý tách biệt SHA:** Tài liệu này được đồng bộ ở commit **hồ sơ** riêng, tách khỏi SHA **sản phẩm** `64173a3b9c1ee726c9543598c060090d1afb75ce` (CI [`51256156656`](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/51256156656) — 11/11 PASS). Không gọi kết quả của SHA cũ (`bce2178`, `0d344de`, `47747eb`, `b82afbe`, `6b782e5`, `9c1482a`) là bằng chứng PASS cho `64173a3`.
+>
+> *(Các mục 1–4 bên dưới là **hồ sơ lịch sử** từ lượt rà soát FIX1/FIX2 trước khi Chủ dự án phê duyệt ngày 2026-12-22; giữ nguyên để truy vết.)*
+
+Báo cáo lịch sử dùng tập ref thực tế của lượt quét cục bộ (gitleaks v8.28.0, `.gitleaks.toml`, `--log-opts="--all"`,
 `--redact`, `--exit-code 1`; 167 refs: origin 164 + tag 2 + nhánh ứng viên 1). **Không gọi đây là kết quả
 CI chính thức** vì chưa có CI run tương ứng. Kết quả:
 **39 phát hiện / 19 giá trị duy nhất** (đã sửa lỗi `candidate_value()` cũ chọn nhầm chuỗi dài nhất trên
@@ -29,11 +36,9 @@ như một phát hiện lịch sử, không được coi là "đã xóa nên an 
 - Không có tiền tố khóa nhà cung cấp thật (`sk-`, `AKIA`, `ghp_`, JWT, ...) trong 19 giá trị; mục duy nhất
   có tiền tố nhà cung cấp là `stub-` của harness T18. **Chủ dự án vẫn phải xác nhận từng nhóm.**
 
-## 3. Các nhóm đề xuất ngoại lệ
+## 3. Các nhóm đề xuất ngoại lệ (LỊCH SỬ trước quyết định 2026-12-22)
 
-Mọi ngoại lệ dưới đây **chưa được duyệt**: `security/exceptions.json` đang rỗng
-(`{"schema_version":1,"exceptions":[]}`) và `.gitleaks.toml` không allowlist mã nguồn/tài liệu. Bảng ghi
-thông tin cần có để chủ dự án quyết định; không tự duyệt, không ghi giá trị bí mật.
+> **Lưu ý lịch sử:** Đoạn này ghi trạng thái **trước** ngày 2026-12-22. Hiện tại `security/exceptions.json` **không còn rỗng** — đã chứa đủ `EX-G1..EX-G5` (hạn `2027-06-30`) và `EX-PIP-PILLOW-01` (hạn `2027-02-28`). Trạng thái hiện hành xem bảng phê duyệt tại mục **4b** và mục **5**.
 
 | Nhóm | Mục | Số phát hiện (số giá trị) | Lý do đề xuất | Người duyệt cần | Người phụ trách | Hết hạn đề xuất |
 |---|---|---|---|---|---|---|
@@ -90,3 +95,4 @@ allowlist.
 - **Xác minh sau duyệt:** Quét `gitleaks v8.28.0` đạt `0` phát hiện trên local (835 commits) và CI run `51001944176` (`45` refs, SHA `6b782e57983502b783b3b644f06eba03e0cddf5a`). Các báo cáo đỏ trước đó (`50985000605`, `50991186797`) vẫn được bảo toàn.
 - Hết hạn `2027-06-30`, `security/check_exceptions.py` sẽ làm job `security` đỏ lại cho tới khi Chủ dự án rà soát/gia hạn.
 - **Cập nhật ngoại lệ `pip-audit` (`EX-PIP-PILLOW-01`, 2026-12-22):** Chủ dự án (**Quân**) đã phê duyệt ngoại lệ tạm thời cho `pillow==13.0.0` (`GHSA-rr9w-vmjp-9cg9` / `CVE-2026-137940`, transitive từ `reportlab==5.1.2`) trong [security/exceptions.json](../../security/exceptions.json) với hạn ngắn **`2027-02-28`**, lý do chưa có bản phát hành trên PyPI (PR `#10641` đã merge), `reports.py` không dùng `ImageMath`, không nhận ảnh/TIFF và mọi đầu vào PDF đi qua `html.escape`. Khi Pillow phát hành bản `> 13.0.0`, nâng cấp dependency và gỡ ngoại lệ này.
+- **Đối chiếu ứng viên `64173a3b9c1ee726c9543598c060090d1afb75ce` (2026-12-23):** Job `Bảo mật chuỗi cung ứng · scan, SBOM, định danh image` trên CI run [`51256156656`](https://github.com/quan0604/NTELLIGENT-PORTFOLIO-RISK-MANAGEMENT/actions/runs/51256156656) đạt **success** (`CHECKOUT_SHA_MATCH=OK`, cùng bộ ngoại lệ `EX-G1..EX-G5` và `EX-PIP-PILLOW-01` không đổi). Không gộp bằng chứng staging của các SHA cũ (`9c1482a`, `1a468a4`, `bce2178`, `0d344de`) thành PASS cho `64173a3`.

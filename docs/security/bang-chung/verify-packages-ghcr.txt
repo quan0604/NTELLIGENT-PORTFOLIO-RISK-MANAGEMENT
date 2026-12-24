@@ -1,0 +1,16 @@
+=== backend (ghcr.io/quan0604/iprm-backend@sha256:6c95819aa919caa8b12a11a1378f294b6a7b80e63da5a4d10146010450ac56ac) ===
+PACKAGES ghcr.io/quan0604/iprm-backend@sha256:6c95819aa919caa8b12a11a1378f294b6a7b80e63da5a4d10146010450ac56ac image_id=sha256:6c95819aa919caa8b12a11a1378f294b6a7b80e63da5a4d10146010450ac56ac (local only)
+  pypi: components=120 unique=61 image=61 matched=61 mismatched=0 missing_in_image=0 extra_in_image=0 => PASS
+  deb: components=105 unique=105 image=105 matched=105 mismatched=0 missing_in_image=0 extra_in_image=0 => PASS
+PASS verify-packages: mọi gói SBOM khớp image hiện tại
+
+=== frontend (ghcr.io/quan0604/iprm-frontend@sha256:ae489c58e0e3551c319277ac11dbd96b8764c0c75e4ce974d42172dc98ec8a1e) ===
+PACKAGES ghcr.io/quan0604/iprm-frontend@sha256:ae489c58e0e3551c319277ac11dbd96b8764c0c75e4ce974d42172dc98ec8a1e image_id=sha256:ae489c58e0e3551c319277ac11dbd96b8764c0c75e4ce974d42172dc98ec8a1e (local only)
+  apk: components=68 unique=68 image=68 matched=68 mismatched=0 missing_in_image=0 extra_in_image=0 => PASS
+PASS verify-packages: mọi gói SBOM khớp image hiện tại
+
+=== edge (ghcr.io/quan0604/iprm-edge@sha256:a4c317e7b7276b9f8a52c78355ad3524a247bf772d245f592e142a8255d94b90) ===
+PACKAGES ghcr.io/quan0604/iprm-edge@sha256:a4c317e7b7276b9f8a52c78355ad3524a247bf772d245f592e142a8255d94b90 image_id=sha256:a4c317e7b7276b9f8a52c78355ad3524a247bf772d245f592e142a8255d94b90 (local only)
+  apk: components=69 unique=69 image=69 matched=69 mismatched=0 missing_in_image=0 extra_in_image=0 => PASS
+PASS verify-packages: mọi gói SBOM khớp image hiện tại
+

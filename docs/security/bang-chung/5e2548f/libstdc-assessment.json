@@ -1,0 +1,90 @@
+{
+  "captured_utc": "2026-12-23T23:52:56.337425+00:00",
+  "method": "Pure-Python ELF64 little-endian section parser; inspect DT_NEEDED and undefined .dynsym entries, no target image changes.",
+  "backend_image": "ghcr.io/quan0604/iprm-backend@sha256:9dabf991db056f4011f9b068b76caaed8755ecb186173c60117019046ac0c4d1",
+  "installed_packages": {
+    "gcc-14-base": "14.2.0-19",
+    "libgcc-s1": "14.2.0-19",
+    "libstdc++6": "14.2.0-19"
+  },
+  "native_extensions_checked": {
+    "numpy_fft": {
+      "needed_libraries": [
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "directly_needs_libstdcxx": true,
+      "undefined_dynamic_symbol_count": 24,
+      "aligned_operator_new_imports": [],
+      "pbds_imports": []
+    },
+    "numpy_multiarray": {
+      "needed_libraries": [
+        "libscipy_openblas64_-4b78795a.so",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "directly_needs_libstdcxx": true,
+      "undefined_dynamic_symbol_count": 323,
+      "aligned_operator_new_imports": [],
+      "pbds_imports": []
+    },
+    "pandas_window": {
+      "needed_libraries": [
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "directly_needs_libstdcxx": true,
+      "undefined_dynamic_symbol_count": 133,
+      "aligned_operator_new_imports": [],
+      "pbds_imports": []
+    },
+    "pillow_avif": {
+      "needed_libraries": [
+        "libavif-c6062d5f.so.16.4.2",
+        "libpthread.so.0",
+        "libc.so.6"
+      ],
+      "directly_needs_libstdcxx": false,
+      "undefined_dynamic_symbol_count": 27,
+      "aligned_operator_new_imports": [],
+      "pbds_imports": []
+    }
+  },
+  "summary": {
+    "extensions_checked": 4,
+    "direct_libstdcxx_consumers": [
+      "numpy_fft",
+      "numpy_multiarray",
+      "pandas_window"
+    ],
+    "dynamic_imports_of_aligned_operator_new": [],
+    "dynamic_imports_of_pbds": [],
+    "source_scan": "No priority_queue, erase_if, aligned_alloc or operator new references found in /app or installed Python package sources. The wheels contain compiled binaries.",
+    "runtime_toolchain": "No g++ or /usr/include/c++/14/ext/pb_ds/priority_queue.hpp in the image."
+  },
+  "limits": [
+    "No dynamic import was found in the four inspected extensions. This does not rule out inline/template code, hidden calls, statically linked code or other native code paths.",
+    "The installed Debian trixie package remains vulnerable. This is usage evidence, not a package fix or an exception."
+  ],
+  "debian": {
+    "CVE-2026-102010": {
+      "trixie_gcc14": "14.2.0-19 vulnerable",
+      "fixed_gcc14": "14.4.0-3 in unstable, not trixie",
+      "upstream_behavior": "C++ pb_ds priority_queue erase_if use-after-free; reachable only if vulnerable API is called."
+    },
+    "CVE-2026-95619": {
+      "trixie_gcc14": "14.2.0-19 vulnerable",
+      "fixed_gcc14": "14.4.0-3 in unstable, not trixie",
+      "upstream_behavior": "aligned operator new size overflow."
+    }
+  },
+  "disposition": "No compatible fixed trixie package identified. Retain both as conditional residual High findings for Decision Owner review; recheck when Debian publishes a compatible update."
+}
