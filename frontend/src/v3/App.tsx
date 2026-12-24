@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { checkAiHealth, createInitialAiHealth, isAiConfigured, type AiChartSummary, type AiHealthState, type SuggestedAction } from "../api/aiChat";
 import { ApiError, apiRequest } from "../api/client";
 import { getCurrentSession, getPortfolios } from "../api/resources";
 import type { AuthSession, Portfolio } from "../api/types";
@@ -22,8 +23,8 @@ import { pickBadge, type BarEvent, type QuoteEvent, type StreamStatus, type View
 import { DEFAULT_INTERVAL } from "../v2/workspace/workspace-model";
 import { useLiveStream } from "../v2/workspace/useLiveStream";
 import { Icon, type IconName } from "./design/icons";
-import { navigate, parseRoute, type RouteId, type RouteParams } from "./router";
-import { CommandPalette, isFocusableElement } from "./shell/CommandPalette";
+import { isPublicRoute, navigate, parseRoute, replaceRoute, shouldConsumeGoogleParams, type RouteId } from "./router";
+import { CommandPalette } from "./shell/CommandPalette";
 import { Rail } from "./shell/Rail";
 import { Topbar, routeTitle } from "./shell/Topbar";
 import { ErrorBlock, Loading } from "./shell/States";
@@ -77,7 +78,12 @@ function V3Workspace() {
   }>({ owner: null, quotes: {}, at: {} });
   const [connectionAt, setConnectionAt] = useState(Date.now());
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [scriptEditorRequest, setScriptEditorRequest] = useState(0);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiDraftPrompt, setAiDraftPrompt] = useState<string | null>(null);
+  const [aiHealth, setAiHealth] = useState<AiHealthState>(() => createInitialAiHealth());
+  const [chartSummary, setChartSummary] = useState<AiChartSummary | null>(null);
+  const [chartCommands, setChartCommands] = useState<ChartCommandItem[]>([]);
+  const [reportsRefreshTick, setReportsRefreshTick] = useState(0);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const chartCmdSeqRef = useRef(0);
   const healthCheckSeqRef = useRef(0);
@@ -93,30 +99,10 @@ function V3Workspace() {
     group: null,
   });
   const searchButton = useRef<HTMLButtonElement>(null);
-  const returnFocusRef = useRef<HTMLElement | null>(null);
-  const focusReturnFrameRef = useRef<number | null>(null);
-  const scriptEditorRequestSeqRef = useRef(0);
-  const paletteOpenRef = useRef(paletteOpen);
-  paletteOpenRef.current = paletteOpen;
-  const openedAtHashRef = useRef<string | null>(null);
   const toastTimers = useRef(new Map<string, number>());
 
-  const navigateTo = useCallback((id: RouteId, params?: RouteParams) => {
-    if (id !== "bieu-do") setScriptEditorRequest(0);
-    navigate(id, params);
-  }, []);
-
   useEffect(() => {
-    const update = () => {
-      const nextRoute = parseRoute(window.location.hash);
-      setRoute(nextRoute);
-      if (nextRoute.id !== "bieu-do") setScriptEditorRequest(0);
-      if (paletteOpenRef.current && window.location.hash !== openedAtHashRef.current) {
-        openedAtHashRef.current = null;
-        returnFocusRef.current = null;
-        setPaletteOpen(false);
-      }
-    };
+    const update = () => setRoute(parseRoute(window.location.hash));
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, []);
@@ -133,12 +119,10 @@ function V3Workspace() {
   }, [density]);
 
   useEffect(() => {
-    // The hash can change before its hashchange event updates the rendered route.
-    const currentRoute = parseRoute(window.location.hash).id;
-    if (session.status === "signed-out" && currentRoute !== "dang-nhap") navigateTo("dang-nhap");
-    else if (session.status === "signed-in" && currentRoute === "dang-nhap") navigateTo("tong-quan");
-    else if (session.status === "signed-in" && currentRoute === "quan-tri" && session.role !== "admin") navigateTo("tong-quan");
-  }, [session.status, session.role, route.id, navigateTo]);
+    if (session.status === "signed-out" && !isPublicRoute(route.id)) navigate("dang-nhap");
+    else if (session.status === "signed-in" && route.id === "dang-nhap") navigate("tong-quan");
+    else if (session.status === "signed-in" && route.id === "quan-tri" && session.role !== "admin") navigate("tong-quan");
+  }, [session.status, session.role, route.id]);
 
   useEffect(() => {
     if (route.id !== "dang-nhap" && route.id !== "dat-lai-mat-khau") {
@@ -214,7 +198,6 @@ function V3Workspace() {
   useEffect(() => () => {
     for (const timer of toastTimers.current.values()) window.clearTimeout(timer);
     toastTimers.current.clear();
-    if (focusReturnFrameRef.current !== null) cancelAnimationFrame(focusReturnFrameRef.current);
   }, []);
 
   const addToast = useCallback((title: string, body?: string, tone: ToastItem["tone"] = "normal") => {
@@ -267,9 +250,7 @@ function V3Workspace() {
   const onStreamStatus = useCallback((status: StreamStatus) => setStreamStatus(status), []);
   const onQuote = useCallback((quote: QuoteEvent) => {
     const receivedAt = Date.now();
-    if (quote.id === effectiveInstrument?.id) {
-      setViewedQuote({ state: quote.state, source: quote.source, at: receivedAt, market_closed: quote.market_closed });
-    }
+    if (quote.id === effectiveInstrument?.id) setViewedQuote({ state: quote.state, source: quote.source, at: receivedAt });
     setQuoteCache((prev) => {
       const sameOwner = prev.owner === sessionOwner;
       return {
@@ -301,15 +282,13 @@ function V3Workspace() {
     return () => { reopenListenersRef.current.delete(listener); };
   }, []);
   const streamTarget =
-    session.status === "signed-in"
-      ? (route.id === "bieu-do" && effectiveInstrument
-        ? { id: String(effectiveInstrument.id), interval: activeInterval }
-        : route.id === "phan-tich" && effectiveInstrument
-          ? { id: String(effectiveInstrument.id), interval: "1m" as const }
-          : (route.id === "tong-quan" || route.id === "canh-bao") && instruments.length > 0
-            ? { id: String(instruments[0].id), interval: "1m" as const }
-            : null)
-      : null;
+    route.id === "bieu-do" && effectiveInstrument
+      ? { id: String(effectiveInstrument.id), interval: activeInterval }
+      : route.id === "phan-tich" && effectiveInstrument
+        ? { id: String(effectiveInstrument.id), interval: "1m" as const }
+        : (route.id === "tong-quan" || route.id === "canh-bao") && instruments.length > 0
+          ? { id: String(instruments[0].id), interval: "1m" as const }
+          : null;
   const connection = useLiveStream(
     streamTarget,
     watchIds,
@@ -331,58 +310,62 @@ function V3Workspace() {
     ? pickBadge({ connection, status: streamStatus, quote: viewedQuote, seriesSource, now: connectionAt, staleMs: 20_000 })
     : "idle";
 
-  const openPalette = useCallback((opener?: HTMLElement | null) => {
-    if (focusReturnFrameRef.current !== null) {
-      cancelAnimationFrame(focusReturnFrameRef.current);
-      focusReturnFrameRef.current = null;
-    }
-    if (!paletteOpenRef.current) {
-      const active = opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
-      const isValidOpener = active
-        && active !== document.body
-        && active !== document.documentElement
-        && !active.closest(".palette, .scrim");
-      returnFocusRef.current = isValidOpener ? active : null;
-    }
-    openedAtHashRef.current = window.location.hash;
-    setPaletteOpen(true);
-  }, []);
-  const closePalette = useCallback((options?: { restoreFocus?: boolean }) => {
-    openedAtHashRef.current = null;
+  const openPalette = useCallback(() => setPaletteOpen(true), []);
+  const closePalette = useCallback(() => {
     setPaletteOpen(false);
-    if (focusReturnFrameRef.current !== null) {
-      cancelAnimationFrame(focusReturnFrameRef.current);
-      focusReturnFrameRef.current = null;
+    requestAnimationFrame(() => searchButton.current?.focus());
+  }, []);
+  const recheckAiHealth = useCallback(async () => {
+    const seq = ++healthCheckSeqRef.current;
+    if (!isAiConfigured()) {
+      setAiHealth(createInitialAiHealth());
+      return;
     }
-    const preferred = returnFocusRef.current;
-    returnFocusRef.current = null;
-    if (options?.restoreFocus === false) return;
-    focusReturnFrameRef.current = requestAnimationFrame(() => {
-      focusReturnFrameRef.current = null;
-      const target = preferred && isFocusableElement(preferred)
-        ? preferred
-        : searchButton.current && isFocusableElement(searchButton.current)
-          ? searchButton.current
-          : null;
-      target?.focus();
-    });
-  }, []);
-  const handleAI = useCallback(() => addToast("Trợ lý AI", "Khung trò chuyện chưa khả dụng."), [addToast]);
-  const handleScriptEditorRequestHandled = useCallback((requestId: number) => {
-    setScriptEditorRequest((current) => (current === requestId ? 0 : current));
-  }, []);
-  const openScriptEditor = useCallback(() => {
-    const nextRequestId = ++scriptEditorRequestSeqRef.current;
-    setScriptEditorRequest(nextRequestId);
-    if (parseRoute(window.location.hash).id !== "bieu-do") navigate("bieu-do");
+    setAiHealth((prev) => ({ ...prev, status: "checking" }));
+    const next = await checkAiHealth();
+    if (healthCheckSeqRef.current === seq) {
+      setAiHealth(next);
+    }
   }, []);
 
-  useLayoutEffect(() => {
+  useEffect(() => {
+    if (session.status !== "signed-in") return;
+    if (!isAiConfigured()) return;
+    void recheckAiHealth();
+  }, [session.status, session.userId, recheckAiHealth]);
+
+  useEffect(() => {
+    if (!aiOpen || !isAiConfigured()) return;
+    const current = aiHealthRef.current;
+    const stale = current.checkedAt === null || Date.now() - current.checkedAt > 15_000;
+    if (current.status !== "connected" || stale) {
+      void recheckAiHealth();
+    }
+  }, [aiOpen, recheckAiHealth]);
+
+  const handleAI = useCallback((prompt?: string) => {
+    if (typeof prompt === "string" && prompt.length > 0) {
+      setAiDraftPrompt(prompt);
+      setAiOpen(true);
+    } else {
+      setAiOpen((open) => !open);
+    }
+  }, []);
+
+  const dispatchChartCommand = useCallback((command: ChartCommand) => {
+    const id = ++chartCmdSeqRef.current;
+    setChartCommands((prev) => [...prev, { id, command }]);
+  }, []);
+
+  const consumeChartCommand = useCallback((id: number) => {
+    setChartCommands((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  useEffect(() => {
     const onKeys = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        if (paletteOpenRef.current) closePalette();
-        else openPalette();
+        setPaletteOpen((open) => !open);
       } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "j") {
         event.preventDefault();
         handleAI();
@@ -390,7 +373,7 @@ function V3Workspace() {
     };
     window.addEventListener("keydown", onKeys);
     return () => window.removeEventListener("keydown", onKeys);
-  }, [closePalette, handleAI, openPalette]);
+  }, [handleAI]);
 
   const toggleFlag = useCallback(async (instrument: InstrumentRow) => {
     if (!session.csrfToken) return;
@@ -517,7 +500,23 @@ function V3Workspace() {
   if (session.status === "checking") return <main className="app" style={{ gridTemplateColumns: "1fr" }}><div className="main"><div className="page scroll"><Loading /></div></div></main>;
   if (session.status === "error") return <main className="app" style={{ gridTemplateColumns: "1fr" }}><div className="main"><div className="page scroll"><ErrorBlock title="Không kiểm tra được phiên đăng nhập" onRetry={session.retry} /></div></div></main>;
   if (session.status === "signed-out" || route.id === "dang-nhap") {
-    return <LoginPage onSignedIn={(auth: AuthSession) => { setDisplayName(auth.user.display_name); session.signIn(auth); navigateTo("tong-quan"); }} notice={session.notice} onClearNotice={session.clearNotice} />;
+    return (
+      <LoginPage
+        key={loginStartMode}
+        initialMode={loginStartMode}
+        onSignedIn={(auth: AuthSession) => {
+          setLoginStartMode("login");
+          setGoogleLoginError(null);
+          setDisplayName(auth.user.display_name);
+          session.signIn(auth);
+          navigate("tong-quan");
+        }}
+        notice={session.notice}
+        onClearNotice={session.clearNotice}
+        googleError={googleLoginError}
+        onClearGoogleError={() => setGoogleLoginError(null)}
+      />
+    );
   }
 
   const routeIcon = ROUTE_ICONS[route.id] ?? "file";
@@ -530,7 +529,7 @@ function V3Workspace() {
         selectedPortfolioId={effectivePortfolioId}
         onSelectPortfolio={(id) => {
           setSelectedPortfolioId(id);
-          navigateTo("tong-quan", { p: id });
+          navigate("tong-quan", { p: id });
         }}
         onRetryPortfolios={() => setPortfoliosRetryTick((tick) => tick + 1)}
         onPortfolioCreated={(created) => {
@@ -539,7 +538,7 @@ function V3Workspace() {
         }}
         csrfToken={session.csrfToken}
         instruments={instruments}
-        onNavigate={(id, params) => navigateTo(id, params)}
+        onNavigate={(id, params) => navigate(id, params)}
         onToast={addToast}
       />
     )
@@ -552,11 +551,11 @@ function V3Workspace() {
           selectedPortfolioId={effectivePortfolioId}
           onSelectPortfolio={(id) => {
             setSelectedPortfolioId(id);
-            navigateTo("danh-muc", { p: id });
+            navigate("danh-muc", { p: id });
           }}
           onRetryPortfolios={() => setPortfoliosRetryTick((tick) => tick + 1)}
           csrfToken={session.csrfToken}
-          onNavigate={(id, params) => navigateTo(id, params)}
+          onNavigate={(id, params) => navigate(id, params)}
           onToast={addToast}
         />
       )
@@ -569,11 +568,11 @@ function V3Workspace() {
             selectedPortfolioId={effectivePortfolioId}
             onSelectPortfolio={(id) => {
               setSelectedPortfolioId(id);
-              navigateTo("giao-dich", { p: id });
+              navigate("giao-dich", { p: id });
             }}
             onRetryPortfolios={() => setPortfoliosRetryTick((tick) => tick + 1)}
             csrfToken={session.csrfToken}
-            onNavigate={(id, params) => navigateTo(id, params)}
+            onNavigate={(id, params) => navigate(id, params)}
             onToast={addToast}
           />
         )
@@ -595,7 +594,7 @@ function V3Workspace() {
                 liveQuotes={liveQuotes}
                 selectedPortfolioId={effectivePortfolioId}
                 userEmail={userEmail}
-                onNavigate={(id, params) => navigateTo(id, params)}
+                onNavigate={(id, params) => navigate(id, params)}
                 onToast={addToast}
               />
             )
@@ -625,7 +624,7 @@ function V3Workspace() {
                     selectedPortfolioId={effectivePortfolioId}
                     onSelectPortfolio={(id) => {
                       setSelectedPortfolioId(id);
-                      navigateTo(route.id, { p: id });
+                      navigate(route.id, { p: id });
                     }}
                     onRetryPortfolios={() => setPortfoliosRetryTick((tick) => tick + 1)}
                     paperGroup={activePaperGroup}
@@ -644,9 +643,9 @@ function V3Workspace() {
           onDensityChange={setDensity}
           onSignOut={async () => {
             await session.signOut();
-            navigateTo("dang-nhap");
+            navigate("dang-nhap");
           }}
-          onNavigate={(id) => navigateTo(id)}
+          onNavigate={(id) => navigate(id)}
           onToast={addToast}
           googleLinkedNotice={googleLinkedNotice}
           googleError={googleLinkError}
@@ -665,8 +664,8 @@ function V3Workspace() {
             instrumentsError={Boolean(instrumentsError)}
             portfolioId={effectivePortfolioId}
             csrfToken={session.csrfToken}
-            onNavigate={(id, params) => navigateTo(id, params)}
-            onAskAssistant={() => handleAI()}
+            onNavigate={(id, params) => navigate(id, params)}
+            onAskAssistant={(prompt) => handleAI(prompt)}
             requestedSymbol={requestedSymbol || null}
             liveQuote={effectiveInstrument ? (liveQuotes[effectiveInstrument.id] ?? null) : null}
             quoteAt={effectiveInstrument ? (liveQuoteAt[effectiveInstrument.id] ?? null) : null}
@@ -680,18 +679,18 @@ function V3Workspace() {
         : <div className="card"><div className="state"><div className="ic"><Icon name={routeIcon} size={24} /></div><h3>Khung ứng dụng đã sẵn sàng</h3><p>Nội dung màn hình này sẽ được triển khai trong task giao diện tương ứng.</p></div></div>;
 
   return <div className="app">
-    <Rail route={route.id} role={session.role} theme={theme} onNavigate={(id) => navigateTo(id)} onThemeToggle={() => setTheme((current) => current === "dark" ? "light" : "dark")} />
-    <div className="main" inert={paletteOpen}>
+    <Rail route={route.id} role={session.role} theme={theme} onNavigate={(id) => navigate(id)} onThemeToggle={() => setTheme((current) => current === "dark" ? "light" : "dark")} />
+    <div className="main">
       <Topbar
         route={route.id}
         crumb={crumb}
         status={feedStatus}
         unread={unread}
         displayName={displayName || "IPRM"}
-        onSearch={() => openPalette(searchButton.current)}
-        onAI={handleAI}
-        onBell={() => navigateTo("canh-bao")}
-        onProfile={() => navigateTo("ho-so")}
+        onSearch={openPalette}
+        onAI={() => handleAI()}
+        onBell={() => navigate("canh-bao")}
+        onProfile={() => navigate("ho-so")}
         searchRef={searchButton}
         aiOpen={aiOpen}
         aiStatus={aiHealth.status}
@@ -717,11 +716,13 @@ function V3Workspace() {
                   onSelectInstrument={(symbol, nextInterval) => navigate("bieu-do", { s: symbol, i: nextInterval })}
                   onToggleFlag={(instrument) => { void toggleFlag(instrument); }}
                   onOpenPalette={openPalette}
-                  onNavigate={(id, params) => navigateTo(id, params)}
+                  onNavigate={(id, params) => navigate(id, params)}
                   onToast={addToast}
                   onSeriesSourceChange={setSeriesSource}
-                  scriptEditorRequest={scriptEditorRequest}
-                  onScriptEditorRequestHandled={handleScriptEditorRequestHandled}
+                  onAskAssistant={handleAI}
+                  chartCommands={chartCommands}
+                  onConsumeChartCommand={consumeChartCommand}
+                  onChartSummaryChange={setChartSummary}
                 />
               )
           )
@@ -733,9 +734,9 @@ function V3Workspace() {
       instruments={instruments}
       role={session.role}
       onClose={closePalette}
-      onNavigate={(id, params) => navigateTo(id, params)}
+      onNavigate={(id, params) => navigate(id, params)}
       onToggleFlag={(instrument) => { void toggleFlag(instrument); }}
-      onAction={(action) => { if (action === "assistant") handleAI(); else openScriptEditor(); }}
+      onAction={(action) => { if (action === "assistant") handleAI(); else addToast("Trình soạn script", "Công cụ soạn script chưa khả dụng."); }}
     />
     <AssistantDrawer
       open={aiOpen}

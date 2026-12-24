@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, messageWithRequestId } from "../../api/client";
 import { getInstrumentDrawings, putInstrumentDrawings } from "../../api/drawings";
 import { DrawingsSyncManager } from "./drawing/drawings-sync";
-import { nextEconomicPollMs } from "../components/economic-model";
 import { getEconomicEvents, type EconomicEvent } from "../../api/market";
 import {
   createScript,
@@ -132,7 +131,6 @@ function formatSourceText(source: string | null): string {
   if (source === "simulated") return "Mô phỏng";
   if (source === "binance_spot") return "Trực tiếp · Binance Spot";
   if (source === "binance_futures") return "Trực tiếp · Binance Futures";
-  if (source === "twelvedata") return "Twelve Data";
   return `Trực tiếp · ${source}`;
 }
 
@@ -365,12 +363,14 @@ export interface WorkspacePageProps {
   subscribeReopened: (listener: () => void) => () => void;
   onSelectInstrument: (symbol: string, interval: WsInterval) => void;
   onToggleFlag: (instrument: InstrumentRow) => void;
-  onOpenPalette: (opener?: HTMLElement | null) => void;
+  onOpenPalette: () => void;
   onNavigate: (id: RouteId, params?: RouteParams) => void;
   onToast: (title: string, body?: string, tone?: "normal" | "warn") => void;
   onSeriesSourceChange: (source: string | null) => void;
-  scriptEditorRequest?: number;
-  onScriptEditorRequestHandled?: (requestId: number) => void;
+  onAskAssistant?: (prompt?: string) => void;
+  chartCommands?: readonly ChartCommandItem[];
+  onConsumeChartCommand?: (id: number) => void;
+  onChartSummaryChange?: (summary: AiChartSummary | null) => void;
 }
 
 interface SideSectionState<T> {
@@ -398,8 +398,10 @@ export function WorkspacePage({
   onNavigate,
   onToast,
   onSeriesSourceChange,
-  scriptEditorRequest = 0,
-  onScriptEditorRequestHandled,
+  onAskAssistant,
+  chartCommands,
+  onConsumeChartCommand,
+  onChartSummaryChange,
 }: WorkspacePageProps) {
   const activeInstrument = selectedInstrument ?? instruments[0] ?? null;
   const selectionKey = activeInstrument
@@ -546,7 +548,6 @@ export function WorkspacePage({
   selectedSavedScriptIdRef.current = selectedSavedScriptId;
   const scriptMutationTrackerRef = useRef(new ScriptMutationTracker());
   const dockFocusTimerRef = useRef<number | null>(null);
-  const handledScriptEditorRequestRef = useRef(0);
   const alertsRef = useRef<PriceAlert[]>([]);
   alertsRef.current = alertsState.userId === userId ? alertsState.items : [];
   const syncGateRef = useRef(new AlertSyncGate());
@@ -562,8 +563,6 @@ export function WorkspacePage({
     id: string;
     interval: WsInterval;
     source: string | null;
-    expectedSource: string;
-    isLive: boolean;
   } | null>(null);
 
   const isCurrentChart = chartState.key === selectionKey;
@@ -577,14 +576,7 @@ export function WorkspacePage({
     : instrumentsError;
 
   activeSelectionRef.current = activeInstrument && selectionKey
-    ? {
-        key: selectionKey,
-        id: String(activeInstrument.id),
-        interval,
-        source: seriesSource,
-        expectedSource: activeInstrument.source,
-        isLive: Boolean(activeInstrument.is_live),
-      }
+    ? { key: selectionKey, id: String(activeInstrument.id), interval, source: seriesSource }
     : null;
 
   useEffect(() => {
@@ -793,8 +785,6 @@ export function WorkspacePage({
   }, [userId, alertsRetry, alertLogRetry, refreshAlertsAndDetectTriggers]);
 
   useEffect(() => {
-    let cancelled = false;
-    let timer: number | undefined;
     const controller = new AbortController();
     setEventsState((prev) => ({
       userId,
@@ -802,45 +792,14 @@ export function WorkspacePage({
       error: false,
       items: prev.userId === userId ? prev.items : [],
     }));
-    const schedule = (latest: EconomicEvent[]) => {
-      if (cancelled) return;
-      const delay = nextEconomicPollMs(latest, Date.now());
-      timer = window.setTimeout(() => {
-        if (cancelled) return;
-        if (typeof document !== "undefined" && document.hidden) {
-          schedule(latest);
-          return;
-        }
-        getEconomicEvents(2, controller.signal)
-          .then((res) => {
-            if (cancelled || controller.signal.aborted) return;
-            const next = res.items ?? [];
-            setEventsState({ userId, loading: false, error: false, items: next });
-            schedule(next);
-          })
-          .catch(() => {
-            if (cancelled || controller.signal.aborted) return;
-            schedule(latest);
-          });
-      }, delay);
-    };
-    getEconomicEvents(2, controller.signal)
+    getEconomicEvents(1, controller.signal)
       .then((res) => {
-        if (cancelled || controller.signal.aborted) return;
-        const next = res.items ?? [];
-        setEventsState({ userId, loading: false, error: false, items: next });
-        schedule(next);
+        if (!controller.signal.aborted) setEventsState({ userId, loading: false, error: false, items: res.items ?? [] });
       })
       .catch(() => {
-        if (cancelled || controller.signal.aborted) return;
-        setEventsState((prev) => ({ userId, loading: false, error: true, items: prev.userId === userId ? prev.items : [] }));
-        schedule([]);
+        if (!controller.signal.aborted) setEventsState((prev) => ({ userId, loading: false, error: true, items: prev.userId === userId ? prev.items : [] }));
       });
-    return () => {
-      cancelled = true;
-      controller.abort();
-      if (timer !== undefined) window.clearTimeout(timer);
-    };
+    return () => controller.abort();
   }, [userId, eventsRetry]);
 
   // Làm mới /price-alerts mỗi 10 giây
@@ -941,28 +900,7 @@ export function WorkspacePage({
         return;
       }
 
-      if (sel.source === null) {
-        // Khi mở biểu đồ lúc DB chưa có nến (source=null) ở chế độ live: chỉ nhận nến SSE đầu tiên
-        // khớp đúng nguồn dự kiến (vd. "twelvedata"), tuyệt đối không nhận "simulated".
-        if (!sel.isLive || incoming.source !== sel.expectedSource) return;
-        setChartState((prev) => {
-          if (prev.key !== sel.key) return prev;
-          return {
-            key: sel.key,
-            source: incoming.source,
-            bars: applyBar(prev.bars, incoming, { id: sel.id, interval: sel.interval }),
-          };
-        });
-        onSeriesSourceChange(incoming.source);
-        const now = Date.now();
-        if (canResync(lastResyncAtRef.current, now, 5_000)) {
-          lastResyncAtRef.current = now;
-          setRetryTick((t) => t + 1);
-        }
-        return;
-      }
-
-      if (incoming.source !== sel.source) return;
+      if (sel.source === null || incoming.source !== sel.source) return;
 
       setChartState((prev) => {
         if (prev.key !== sel.key) return prev;
@@ -972,20 +910,7 @@ export function WorkspacePage({
         };
       });
     });
-  }, [subscribeBarEvents, onSeriesSourceChange]);
-
-  // Khi mở biểu đồ live lúc DB chưa có nến (source=null), tự kiểm tra lại lịch sử định kỳ
-  // để hiển thị ngay khi nguồn Twelve Data hoàn tất nạp nến đầu tiên kể cả khi chưa nhận frame SSE bar.
-  useEffect(() => {
-    if (!activeInstrument?.is_live || !isCurrentChart || chartState.source !== null || candlesLoading) {
-      return;
-    }
-    const timer = window.setInterval(() => {
-      if (typeof document !== "undefined" && document.hidden) return;
-      setRetryTick((t) => t + 1);
-    }, 5_000);
-    return () => window.clearInterval(timer);
-  }, [activeInstrument?.is_live, isCurrentChart, chartState.source, candlesLoading]);
+  }, [subscribeBarEvents]);
 
   // Đồng bộ lại lịch sử khi SSE kết nối lại sau khi mất kết nối
   useEffect(() => {
@@ -1077,13 +1002,6 @@ export function WorkspacePage({
       }, 60);
     }
   }, []);
-
-  useEffect(() => {
-    if (!scriptEditorRequest || scriptEditorRequest <= handledScriptEditorRequestRef.current) return;
-    handledScriptEditorRequestRef.current = scriptEditorRequest;
-    openDock("ed");
-    onScriptEditorRequestHandled?.(scriptEditorRequest);
-  }, [scriptEditorRequest, openDock, onScriptEditorRequestHandled]);
 
   const handleRunScript = useCallback(() => {
     const result = compileScript(scriptCode);
@@ -1822,7 +1740,7 @@ export function WorkspacePage({
           priceActionConfig={priceActionConfig}
           onDrawingsChange={scheduleDrawingsSave}
           onDrawingStateChange={(next) => {
-            if (next.tool !== undefined) setDrawingTool(next.tool);
+            setDrawingTool(next.tool ?? null);
             setDrawingUiState({
               selectedLocked: next.selectedLocked,
               allHidden: next.allHidden,
@@ -1912,7 +1830,7 @@ export function WorkspacePage({
             className="symbtn"
             id="symBtn"
             aria-label={`Đổi mã, đang xem ${sym}`}
-            onClick={(event) => onOpenPalette(event.currentTarget)}
+            onClick={onOpenPalette}
           >
             <span
               className="badge-ic"
