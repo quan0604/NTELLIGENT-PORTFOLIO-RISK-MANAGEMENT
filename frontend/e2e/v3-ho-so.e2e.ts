@@ -12,6 +12,7 @@ function mockAuthRoutes(
     signedIn?: boolean;
     googleProvider?: boolean | "error";
     googleLinked?: boolean;
+    hasPassword?: boolean;
     role?: "user" | "admin";
     googleStartDelayMs?: number;
     googleStartNoContent?: boolean;
@@ -60,6 +61,7 @@ function mockAuthRoutes(
               session_expires_at: "2030-01-01T00:00:00Z",
               session_created_at: "2026-12-12T08:02:00Z",
               google_linked: options.googleLinked ?? false,
+              has_password: options.hasPassword ?? true,
             },
           });
         }
@@ -93,6 +95,35 @@ function mockAuthRoutes(
       if (pathname === "/api/v1/auth/logout") {
         signedIn = false;
         await route.fulfill({ status: 204, body: "" });
+        return;
+      }
+      if (pathname === "/api/v1/auth/forgot-password") {
+        await route.fulfill({
+          json: {
+            message:
+              "Nếu email tồn tại trong hệ thống, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu. Vui lòng kiểm tra hộp thư (kể cả thư rác).",
+          },
+        });
+        return;
+      }
+      if (pathname === "/api/v1/auth/change-password") {
+        const body = request.postDataJSON() as { current_password?: string; new_password?: string };
+        if (body.current_password === "wrong-current") {
+          await route.fulfill({
+            status: 400,
+            json: {
+              error: {
+                code: "invalid_current_password",
+                message: "Mật khẩu hiện tại không đúng.",
+                request_id: "req-bad-cur",
+              },
+            },
+          });
+        } else {
+          await route.fulfill({
+            json: { changed: true, revoked_other_sessions: 1 },
+          });
+        }
         return;
       }
       if (pathname === "/api/v1/profile") {

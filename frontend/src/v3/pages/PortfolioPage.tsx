@@ -272,28 +272,31 @@ export function PortfolioPage({
   }
 
   const headerBar = (
-    <div style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 14, flexWrap: "wrap" }}>
-      <div className="seg" role="group" aria-label="Chọn danh mục">
-        {portfolios.map((pf) => (
-          <button
-            key={pf.id}
-            type="button"
-            aria-pressed={pf.id === activeId}
-            onClick={() => onSelectPortfolio(pf.id)}
-          >
-            {pf.name}
-          </button>
-        ))}
+    <div className="portfolio-header">
+      <div className="portfolio-seg-wrap">
+        <div className="seg" role="group" aria-label="Chọn danh mục">
+          {portfolios.map((pf) => (
+            <button
+              key={pf.id}
+              type="button"
+              aria-pressed={pf.id === activeId}
+              onClick={() => onSelectPortfolio(pf.id)}
+            >
+              {pf.name}
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="grow" />
-      <button type="button" className="btn" disabled={!activeId} onClick={() => setWhatIfOpen(true)}>
-        <Icon name="ind" size={16} />
-        Thử trước khi mua
-      </button>
-      <button type="button" className="btn primary" disabled={!activeId} onClick={() => setAddOpen(true)}>
-        <Icon name="plus" size={16} />
-        Thêm giao dịch
-      </button>
+      <div className="portfolio-actions">
+        <button type="button" className="btn" disabled={!activeId} onClick={() => setWhatIfOpen(true)}>
+          <Icon name="ind" size={16} />
+          Thử trước khi mua
+        </button>
+        <button type="button" className="btn primary" disabled={!activeId} onClick={() => setAddOpen(true)}>
+          <Icon name="plus" size={16} />
+          Thêm giao dịch
+        </button>
+      </div>
     </div>
   );
 

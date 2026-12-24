@@ -4,6 +4,8 @@ import { getCurrentSession, getPortfolios } from "../api/resources";
 import type { AuthSession, Portfolio } from "../api/types";
 import { listInstruments, setFlag, type InstrumentRow, type WsInterval } from "../api/workspace";
 import { LoginPage } from "./pages/LoginPage";
+import { VerifyEmailPage } from "./pages/VerifyEmailPage";
+import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { PortfolioPage } from "./pages/PortfolioPage";
 import { ProfilePage, type DensityMode, type ThemeMode } from "./pages/ProfilePage";
@@ -27,6 +29,10 @@ import { Topbar, routeTitle } from "./shell/Topbar";
 import { ErrorBlock, Loading } from "./shell/States";
 import { Toasts, type ToastItem } from "./shell/Toasts";
 import type { FeedBadgeStatus } from "./shell/StatusBadge";
+import { AssistantDrawer } from "./assistant/AssistantDrawer";
+import { buildUserContext, summarizeContextLabel } from "./assistant/context";
+import { executeSkillAction } from "./assistant/skills";
+import type { ChartCommand, ChartCommandItem } from "./assistant/types";
 
 const ROUTE_ICONS: Partial<Record<RouteId, IconName>> = {
   "tong-quan": "grid", "bieu-do": "chart", "phan-tich": "ind", "danh-muc": "wallet", "giao-dich": "list",
@@ -36,6 +42,10 @@ const ROUTE_ICONS: Partial<Record<RouteId, IconName>> = {
 function V3Workspace() {
   const session = useSession();
   const [route, setRoute] = useState(() => parseRoute(window.location.hash));
+  const [loginStartMode, setLoginStartMode] = useState<"login" | "forgot">("login");
+  const [googleLoginError, setGoogleLoginError] = useState<string | null>(null);
+  const [googleLinkError, setGoogleLinkError] = useState<string | null>(null);
+  const [googleLinkedNotice, setGoogleLinkedNotice] = useState(false);
   const [theme, setTheme] = useState<ThemeMode>(() => {
     try {
       const saved = localStorage.getItem("v3-theme");
@@ -69,6 +79,10 @@ function V3Workspace() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [scriptEditorRequest, setScriptEditorRequest] = useState(0);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const chartCmdSeqRef = useRef(0);
+  const healthCheckSeqRef = useRef(0);
+  const aiHealthRef = useRef<AiHealthState>(aiHealth);
+  aiHealthRef.current = aiHealth;
   const [instrumentsLoading, setInstrumentsLoading] = useState(true);
   const [instrumentsError, setInstrumentsError] = useState(false);
   const [seriesSource, setSeriesSource] = useState<string | null>(null);
@@ -125,6 +139,32 @@ function V3Workspace() {
     else if (session.status === "signed-in" && currentRoute === "dang-nhap") navigateTo("tong-quan");
     else if (session.status === "signed-in" && currentRoute === "quan-tri" && session.role !== "admin") navigateTo("tong-quan");
   }, [session.status, session.role, route.id, navigateTo]);
+
+  useEffect(() => {
+    if (route.id !== "dang-nhap" && route.id !== "dat-lai-mat-khau") {
+      setLoginStartMode("login");
+    }
+    if (route.id !== "ho-so") {
+      setGoogleLinkError(null);
+      setGoogleLinkedNotice(false);
+    }
+    if (!shouldConsumeGoogleParams(route.id, session.status)) return;
+    if (route.id === "dang-nhap") {
+      const err = route.params.get("google_error");
+      if (err) {
+        setGoogleLoginError(err);
+        replaceRoute("dang-nhap");
+      }
+    } else if (route.id === "ho-so") {
+      const err = route.params.get("google_error");
+      const linked = route.params.get("google_linked") === "1";
+      if (err || linked) {
+        setGoogleLinkError(err);
+        setGoogleLinkedNotice(linked);
+        replaceRoute("ho-so");
+      }
+    }
+  }, [route, session.status]);
 
   useEffect(() => {
     if (session.status !== "signed-in") return;
@@ -365,6 +405,72 @@ function V3Workspace() {
   }, [session.csrfToken, addToast]);
 
   const effectivePortfolioId = route.params.get("p") ?? selectedPortfolioId ?? portfolios[0]?.id ?? null;
+  const activePortfolio = useMemo(
+    () => portfolios.find((portfolio) => portfolio.id === effectivePortfolioId) ?? null,
+    [portfolios, effectivePortfolioId],
+  );
+  const aiSessionId = `iprm-${session.userId ?? "guest"}`;
+  const aiContextLabel = useMemo(
+    () =>
+      summarizeContextLabel({
+        routeId: route.id,
+        instrumentSymbol: effectiveInstrument?.symbol ?? null,
+        interval: activeInterval,
+        portfolioName: activePortfolio?.name ?? null,
+      }),
+    [route.id, effectiveInstrument?.symbol, activeInterval, activePortfolio?.name],
+  );
+  const aiUserContext = useMemo(
+    () =>
+      buildUserContext({
+        routeId: route.id,
+        activePortfolio,
+        portfolioCount: portfolios.length,
+        instrument: effectiveInstrument,
+        interval: activeInterval,
+        livePrice: effectiveInstrument && liveQuotes[effectiveInstrument.id]?.price != null
+          ? Number(liveQuotes[effectiveInstrument.id].price)
+          : null,
+        dayChangePct: effectiveInstrument && liveQuotes[effectiveInstrument.id]?.day_change_pct != null
+          ? Number(liveQuotes[effectiveInstrument.id].day_change_pct)
+          : null,
+        chartSummary: route.id === "bieu-do" ? chartSummary : null,
+      }),
+    [route.id, activePortfolio, portfolios.length, effectiveInstrument, activeInterval, liveQuotes, chartSummary],
+  );
+  const handleExecuteAiAction = useCallback(
+    (action: SuggestedAction) =>
+      executeSkillAction(action, {
+        csrfToken: session.csrfToken,
+        portfolioId: effectivePortfolioId,
+        routeId: route.id,
+        currentSymbol: effectiveInstrument?.symbol ?? null,
+        currentInterval: activeInterval,
+        findInstrument: (sym) => {
+          const upper = sym.trim().toLocaleUpperCase("en-US");
+          return instruments.find((item) => item.symbol.toLocaleUpperCase("en-US") === upper);
+        },
+        onInstrumentFlagged: (instrumentId) => {
+          setInstruments((items) =>
+            items.map((item) => (item.id === instrumentId ? { ...item, flagged: true } : item)),
+          );
+        },
+        onReportCreated: () => setReportsRefreshTick((tick) => tick + 1),
+        navigate,
+        dispatchChart: dispatchChartCommand,
+        toast: addToast,
+      }),
+    [
+      session.csrfToken,
+      effectivePortfolioId,
+      route.id,
+      effectiveInstrument?.symbol,
+      activeInterval,
+      instruments,
+      dispatchChartCommand,
+      addToast,
+    ],
+  );
   const activePaperGroup = paperGroup.owner === session.userId ? paperGroup.group : null;
   const isLegacyRoute =
     route.id === "nhom-giay"
@@ -384,8 +490,32 @@ function V3Workspace() {
       ? portfolios.find((portfolio) => portfolio.id === effectivePortfolioId)?.name
       : undefined);
 
-  if (session.status === "checking") return <main className="app"><div className="main"><div className="page scroll"><Loading /></div></div></main>;
-  if (session.status === "error") return <main className="app"><div className="main"><div className="page scroll"><ErrorBlock title="Không kiểm tra được phiên đăng nhập" onRetry={session.retry} /></div></div></main>;
+  if (route.id === "xac-thuc-email") {
+    return (
+      <VerifyEmailPage
+        token={route.params.get("token")}
+        onGoToLogin={() => navigate("dang-nhap")}
+      />
+    );
+  }
+  if (route.id === "dat-lai-mat-khau") {
+    return (
+      <ResetPasswordPage
+        token={route.params.get("token")}
+        onGoToLogin={() => {
+          setLoginStartMode("login");
+          navigate("dang-nhap");
+        }}
+        onRequestNewLink={() => {
+          setLoginStartMode("forgot");
+          navigate("dang-nhap");
+        }}
+        onPasswordReset={() => session.retry()}
+      />
+    );
+  }
+  if (session.status === "checking") return <main className="app" style={{ gridTemplateColumns: "1fr" }}><div className="main"><div className="page scroll"><Loading /></div></div></main>;
+  if (session.status === "error") return <main className="app" style={{ gridTemplateColumns: "1fr" }}><div className="main"><div className="page scroll"><ErrorBlock title="Không kiểm tra được phiên đăng nhập" onRetry={session.retry} /></div></div></main>;
   if (session.status === "signed-out" || route.id === "dang-nhap") {
     return <LoginPage onSignedIn={(auth: AuthSession) => { setDisplayName(auth.user.display_name); session.signIn(auth); navigateTo("tong-quan"); }} notice={session.notice} onClearNotice={session.clearNotice} />;
   }
@@ -479,6 +609,7 @@ function V3Workspace() {
                   onRetryPortfolios={() => setPortfoliosRetryTick((tick) => tick + 1)}
                   csrfToken={session.csrfToken}
                   onToast={addToast}
+                  externalRefreshTick={reportsRefreshTick}
                 />
               )
               : isLegacyRoute
@@ -517,6 +648,12 @@ function V3Workspace() {
           }}
           onNavigate={(id) => navigateTo(id)}
           onToast={addToast}
+          googleLinkedNotice={googleLinkedNotice}
+          googleError={googleLinkError}
+          onClearGoogleParams={() => {
+            setGoogleLinkedNotice(false);
+            setGoogleLinkError(null);
+          }}
         />
       )
       : route.id === "phan-tich"
@@ -556,6 +693,8 @@ function V3Workspace() {
         onBell={() => navigateTo("canh-bao")}
         onProfile={() => navigateTo("ho-so")}
         searchRef={searchButton}
+        aiOpen={aiOpen}
+        aiStatus={aiHealth.status}
       />
       <div className="view">
         {route.id === "bieu-do"
@@ -597,6 +736,24 @@ function V3Workspace() {
       onNavigate={(id, params) => navigateTo(id, params)}
       onToggleFlag={(instrument) => { void toggleFlag(instrument); }}
       onAction={(action) => { if (action === "assistant") handleAI(); else openScriptEditor(); }}
+    />
+    <AssistantDrawer
+      open={aiOpen}
+      sessionId={aiSessionId}
+      routeId={route.id}
+      instrumentSymbol={effectiveInstrument?.symbol ?? null}
+      contextLabel={aiContextLabel}
+      userContext={aiUserContext}
+      draftPrompt={aiDraftPrompt}
+      onConsumeDraftPrompt={() => setAiDraftPrompt(null)}
+      health={aiHealth}
+      onRecheckHealth={() => { void recheckAiHealth(); }}
+      onExecuteAction={handleExecuteAiAction}
+      onNavigateProfile={() => {
+        setAiOpen(false);
+        navigate("ho-so");
+      }}
+      onClose={() => setAiOpen(false)}
     />
     <Toasts items={toasts} onDismiss={(id) => setToasts((items) => items.filter((item) => item.id !== id))} />
   </div>;

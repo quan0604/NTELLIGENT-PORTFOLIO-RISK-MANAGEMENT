@@ -37,7 +37,10 @@ from app.schemas.auth import (
     UserOut,
 )
 from app.services import auth as auth_service
+from app.services import email_verification, password_reset
 from app.services.auth import public_user_fields
+
+RESEND_VERIFICATION_MESSAGE = "Nếu email tồn tại và chưa được xác thực, chúng tôi đã gửi lại liên kết xác thực."
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -52,6 +55,7 @@ def register_user(
     body: RegisterRequest,
     request: Request,
     db: DbSession,
+    settings: AppSettings,
     now: Now,
     _origin: Origin,
 ) -> RegisterResponse:
@@ -63,8 +67,116 @@ def register_user(
         now=now,
         ip_address=client_ip(request),
         request_id=request_id_of(request),
+        settings=settings,
     )
-    return RegisterResponse(user=UserOut(**public_user_fields(user)))
+    return RegisterResponse(
+        user=UserOut(**public_user_fields(user)),
+        verification_required=settings.email_verification_required,
+    )
+
+
+@router.post("/verify-email", response_model=VerifyEmailResponse)
+def verify_email(
+    body: VerifyEmailRequest,
+    request: Request,
+    db: DbSession,
+    now: Now,
+    _origin: Origin,
+) -> VerifyEmailResponse:
+    email_verification.verify_token(
+        db,
+        raw_token=body.token,
+        now=now,
+        ip_address=client_ip(request),
+        request_id=request_id_of(request),
+    )
+    return VerifyEmailResponse(verified=True)
+
+
+@router.post("/resend-verification", response_model=ResendVerificationResponse)
+def resend_verification(
+    body: ResendVerificationRequest,
+    request: Request,
+    db: DbSession,
+    settings: AppSettings,
+    now: Now,
+    _origin: Origin,
+) -> ResendVerificationResponse:
+    email_verification.resend_for_email(
+        db,
+        email=body.email,
+        settings=settings,
+        now=now,
+        ip_address=client_ip(request),
+        request_id=request_id_of(request),
+    )
+    return ResendVerificationResponse(message=RESEND_VERIFICATION_MESSAGE)
+
+
+@router.post("/forgot-password", response_model=ForgotPasswordResponse)
+def forgot_password(
+    body: ForgotPasswordRequest,
+    request: Request,
+    db: DbSession,
+    settings: AppSettings,
+    now: Now,
+    _origin: Origin,
+) -> ForgotPasswordResponse:
+    password_reset.request_reset(
+        db,
+        email=body.email,
+        settings=settings,
+        now=now,
+        ip_address=client_ip(request),
+        request_id=request_id_of(request),
+    )
+    return ForgotPasswordResponse(message=password_reset.FORGOT_PASSWORD_MESSAGE)
+
+
+@router.post("/reset-password", response_model=ResetPasswordResponse)
+def reset_password(
+    body: ResetPasswordRequest,
+    request: Request,
+    response: Response,
+    db: DbSession,
+    settings: AppSettings,
+    now: Now,
+    _origin: Origin,
+) -> ResetPasswordResponse:
+    with login_slot(settings):
+        password_reset.reset_password(
+            db,
+            raw_token=body.token,
+            new_password=body.new_password,
+            now=now,
+            ip_address=client_ip(request),
+            request_id=request_id_of(request),
+        )
+    clear_session_cookie(response, settings=settings)
+    return ResetPasswordResponse(reset=True)
+
+
+@router.post("/change-password", response_model=ChangePasswordResponse)
+def change_password(
+    body: ChangePasswordRequest,
+    request: Request,
+    db: DbSession,
+    settings: AppSettings,
+    now: Now,
+    auth: CsrfAuth,
+) -> ChangePasswordResponse:
+    with login_slot(settings):
+        revoked_other_sessions = auth_service.change_password(
+            db,
+            user_id=auth.user.id,
+            current_session_id=auth.session.id,
+            current_password=body.current_password,
+            new_password=body.new_password,
+            now=now,
+            ip_address=client_ip(request),
+            request_id=request_id_of(request),
+        )
+    return ChangePasswordResponse(changed=True, revoked_other_sessions=revoked_other_sessions)
 
 
 @router.post("/login", response_model=AuthSessionOut)
@@ -161,6 +273,8 @@ def get_current_user(auth: CurrentAuth) -> AuthMeOut:
         session_expires_at=auth.session.expires_at,
         session_created_at=auth.session.created_at,
         google_linked=auth.user.google_sub is not None,
+        email_verified=auth.user.email_verified_at is not None,
+        has_password=auth_service.has_usable_password(auth.user),
     )
 
 
@@ -229,8 +343,13 @@ def _google_enabled(settings: Settings) -> bool:
     from urllib.parse import urlsplit
     try:
         base = urlsplit(settings.public_base_url)
+        allowed_scheme = base.scheme == 'https' or (
+            not settings.cookie_secure
+            and base.scheme == 'http'
+            and base.hostname in ('localhost', '127.0.0.1')
+        )
         return bool(settings.google_client_id.strip() and settings.google_client_secret.get_secret_value()
-                    and base.scheme == 'https' and base.hostname and base.port != 0
+                    and allowed_scheme and base.hostname and base.port != 0
                     and base.username is None and base.password is None
                     and base.path in ('', '/') and not base.query and not base.fragment)
     except ValueError:
@@ -240,6 +359,23 @@ def _google_enabled(settings: Settings) -> bool:
 @router.get('/providers')
 def providers(settings: AppSettings) -> dict[str, bool]:
     return {'google': _google_enabled(settings)}
+
+
+def _google_flow_cookie_kwargs(settings: Settings) -> dict:
+    return {
+        'path': '/api/v1/auth/google',
+        'httponly': True,
+        'secure': settings.cookie_secure,
+        'samesite': 'lax',
+    }
+
+
+def _google_error_redirect(settings: Settings, *, target_route: str, code: str):
+    from fastapi.responses import RedirectResponse
+    response = RedirectResponse(f'/#/{target_route}?google_error={code}', status_code=302)
+    response.delete_cookie('ipr_google_flow', **_google_flow_cookie_kwargs(settings))
+    response.headers['Cache-Control'] = 'no-store'
+    return response
 
 
 @router.get('/google/start')

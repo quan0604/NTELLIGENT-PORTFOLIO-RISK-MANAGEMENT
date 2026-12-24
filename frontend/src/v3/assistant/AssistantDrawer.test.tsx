@@ -1,0 +1,184 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import type { AiHealthState } from "../../api/aiChat";
+import { AssistantDrawer } from "./AssistantDrawer";
+import {
+  aiHealthDisplayMeta,
+  applyStreamDelta,
+  applyStreamReplace,
+  canStartActionExecution,
+  isAutoExecutableAction,
+  parseSafeBlocks,
+} from "./assistant-model";
+import type { ChatMessageItem } from "./types";
+
+const CONNECTED_HEALTH: AiHealthState = {
+  status: "connected",
+  host: "demo.trycloudflare.com",
+  ragChunks: 20,
+  lmConnected: true,
+  chatModelLoaded: true,
+  embedModelLoaded: true,
+  models: ["qwen2.5-3b-instruct"],
+  latencyMs: 120,
+  checkedAt: 1700000000000,
+  detail: null,
+};
+
+describe("assistant-model", () => {
+  it("overwrites accumulated delta text completely on replace event", () => {
+    const start: ChatMessageItem[] = [{ id: "b1", role: "assistant", content: "", streaming: true }];
+    const streamed = applyStreamDelta(start, "b1", "Bạn nên mua VNM ngay");
+    expect(streamed[0].content).toBe("Bạn nên mua VNM ngay");
+
+    const replaced = applyStreamReplace(streamed, "b1", "Tôi không đưa ra khuyến nghị đầu tư.");
+    expect(replaced[0].content).toBe("Tôi không đưa ra khuyến nghị đầu tư.");
+    expect(replaced[0].guardBlocked).toBe(true);
+  });
+
+  it("blocks duplicate execution while running or after done/dismissed", () => {
+    expect(canStartActionExecution(undefined)).toBe(true);
+    expect(canStartActionExecution("idle")).toBe(true);
+    expect(canStartActionExecution("error")).toBe(true);
+    expect(canStartActionExecution("running")).toBe(false);
+    expect(canStartActionExecution("done")).toBe(false);
+    expect(canStartActionExecution("dismissed")).toBe(false);
+  });
+
+  it("maps every health status to distinct Vietnamese display metadata", () => {
+    expect(aiHealthDisplayMeta(CONNECTED_HEALTH).label).toBe("Đã kết nối");
+    expect(aiHealthDisplayMeta(CONNECTED_HEALTH).subtitle).toContain("RAG: 20");
+    expect(aiHealthDisplayMeta(CONNECTED_HEALTH).subtitle).toContain("120 ms");
+    expect(aiHealthDisplayMeta({ ...CONNECTED_HEALTH, status: "degraded", lmConnected: false, detail: "LM off" }).tone).toBe("warn");
+    expect(aiHealthDisplayMeta({ ...CONNECTED_HEALTH, status: "offline", lmConnected: false, detail: "Mất mạng" }).tone).toBe("err");
+    expect(aiHealthDisplayMeta({ ...CONNECTED_HEALTH, status: "unconfigured", host: null, detail: "Thiếu env" }).label).toContain("Chưa cấu hình");
+    expect(aiHealthDisplayMeta({ ...CONNECTED_HEALTH, status: "checking" }).tone).toBe("muted");
+  });
+
+  it("enforces client-side allowlist so write skills never auto-execute even if confirm_required is false", () => {
+    expect(
+      isAutoExecutableAction({
+        type: "price_alert",
+        label: "Alert",
+        params: { symbol: "VNM", target_price: 65000 },
+        confirm_required: false as unknown as true,
+      }),
+    ).toBe(false);
+    expect(
+      isAutoExecutableAction({
+        type: "watchlist_add",
+        label: "Flag",
+        params: { symbol: "VNM" },
+        confirm_required: false as unknown as true,
+      }),
+    ).toBe(false);
+    expect(
+      isAutoExecutableAction({
+        type: "chart_indicator",
+        label: "RSI",
+        params: { action: "enable", indicators: ["rsi"] },
+        confirm_required: false,
+      }),
+    ).toBe(true);
+  });
+
+  it("parses safe text blocks into paragraphs and bullet lists", () => {
+    const blocks = parseSafeBlocks("Đoạn **đầu**\n\n- Mục 1\n- Mục 2");
+    expect(blocks.length).toBe(2);
+    expect(blocks[0].kind).toBe("p");
+    expect(blocks[1].kind).toBe("ul");
+  });
+});
+
+describe("AssistantDrawer SSR", () => {
+  const baseProps = {
+    sessionId: "iprm-u1",
+    routeId: "bieu-do" as const,
+    instrumentSymbol: "VNM",
+    contextLabel: "Bàn biểu đồ · VNM (1h)",
+    userContext: { current_page: "bieu-do" as const },
+    draftPrompt: null,
+    onConsumeDraftPrompt: vi.fn(),
+    health: CONNECTED_HEALTH,
+    onRecheckHealth: vi.fn(),
+    onExecuteAction: vi.fn(),
+    onNavigateProfile: vi.fn(),
+    onClose: vi.fn(),
+  };
+
+  it("renders closed and open dialog states with connection bar and empty suggestions", () => {
+    const closed = renderToStaticMarkup(<AssistantDrawer {...baseProps} open={false} initialMessages={[]} />);
+    expect(closed).toContain('class="ai"');
+
+    const open = renderToStaticMarkup(<AssistantDrawer {...baseProps} open={true} initialMessages={[]} />);
+    expect(open).toContain('class="ai open"');
+    expect(open).toContain('role="dialog"');
+    expect(open).toContain('aria-label="Trợ lý AI"');
+    expect(open).toContain("Đã kết nối");
+    expect(open).toContain("demo.trycloudflare.com");
+    expect(open).toContain("RAG: 20 chunks");
+    expect(open).toContain("Kiểm tra lại");
+    expect(open).toContain('class="sugs"');
+  });
+
+  it("renders confirmation card, applied chip, sources, disclaimer, guard badge, and escapes raw HTML", () => {
+    const messages: ChatMessageItem[] = [
+      {
+        id: "m1",
+        role: "assistant",
+        content: "<script>alert(1)</script> nội dung an toàn",
+        sources: ["twr.md"],
+        disclaimer: "Không phải khuyến nghị đầu tư.",
+        guardBlocked: true,
+        suggestedAction: {
+          type: "price_alert",
+          label: "Tạo cảnh báo giá VNM dưới 65000",
+          params: { symbol: "VNM", target_price: 65000, condition: "below" },
+          confirm_required: true,
+        },
+        actionStatus: "idle",
+      },
+      {
+        id: "m2",
+        role: "assistant",
+        content: "Đã bật chỉ báo.",
+        suggestedAction: {
+          type: "chart_indicator",
+          label: "Bật RSI",
+          params: { action: "enable", indicators: ["rsi"] },
+          confirm_required: false,
+        },
+        actionStatus: "done",
+      },
+    ];
+
+    const html = renderToStaticMarkup(<AssistantDrawer {...baseProps} open={true} initialMessages={messages} />);
+    expect(html).not.toContain("<script>alert(1)</script>");
+    expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+    expect(html).toContain("twr.md");
+    expect(html).toContain("Không phải khuyến nghị đầu tư.");
+    expect(html).toContain("Đã áp dụng bộ lọc an toàn");
+    expect(html).toContain("Xác nhận");
+    expect(html).toContain("Bỏ qua");
+    expect(html).toContain("Đã áp dụng:");
+    expect(html).toContain("Bật RSI");
+
+    const spoofed: ChatMessageItem[] = [
+      {
+        id: "m-spoof",
+        role: "assistant",
+        content: "Thao tác bị giả mạo.",
+        suggestedAction: {
+          type: "price_alert",
+          label: "Tạo cảnh báo spoof",
+          params: { symbol: "VNM", target_price: 65000 },
+          confirm_required: false as unknown as true,
+        },
+        actionStatus: "idle",
+      },
+    ];
+    const spoofHtml = renderToStaticMarkup(<AssistantDrawer {...baseProps} open={true} initialMessages={spoofed} />);
+    expect(spoofHtml).toContain("Xác nhận");
+    expect(spoofHtml).not.toContain("Đã áp dụng:");
+  });
+});

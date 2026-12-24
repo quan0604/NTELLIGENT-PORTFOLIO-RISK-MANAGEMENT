@@ -81,6 +81,7 @@ class UserOut(BaseModel):
 
 class RegisterResponse(BaseModel):
     user: UserOut
+    verification_required: bool = False
 
 
 class AuthSessionOut(BaseModel):

@@ -59,6 +59,7 @@ class User(Base):
     failed_login_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     locked_until: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
     last_login_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
+    email_verified_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
     assistant_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     assistant_enabled_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
     notify_email: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))

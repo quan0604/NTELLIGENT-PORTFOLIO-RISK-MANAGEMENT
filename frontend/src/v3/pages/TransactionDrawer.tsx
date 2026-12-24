@@ -16,6 +16,69 @@ import {
 
 type DrawerTxKind = "buy" | "sell" | "deposit" | "withdrawal" | "dividend";
 
+export function shouldShowSymbolField(kind: DrawerTxKind): boolean {
+  return kind === "buy" || kind === "sell";
+}
+
+export interface BuildTransactionPayloadArgs {
+  kind: DrawerTxKind;
+  isoDate: string;
+  portfolioCurrency: Currency;
+  parsedPrice: number;
+  trimmedSymbol: string;
+  matchedAssetId: string | null;
+  qtyText: string;
+  feeString: string;
+}
+
+export function buildTransactionPayload({
+  kind,
+  isoDate,
+  portfolioCurrency,
+  parsedPrice,
+  trimmedSymbol,
+  matchedAssetId,
+  qtyText,
+  feeString,
+}: BuildTransactionPayloadArgs): TransactionInput {
+  if (kind === "buy" || kind === "sell") {
+    if (matchedAssetId) {
+      return {
+        type: kind,
+        trade_date: isoDate,
+        asset_id: matchedAssetId,
+        quantity: qtyText,
+        price: String(parsedPrice),
+        fee: feeString,
+      };
+    }
+    return {
+      type: kind,
+      trade_date: isoDate,
+      symbol: trimmedSymbol,
+      quantity: qtyText,
+      price: String(parsedPrice),
+      fee: feeString,
+    };
+  }
+  return {
+    type: kind,
+    trade_date: isoDate,
+    amount: String(parsedPrice),
+    currency: portfolioCurrency,
+  };
+}
+
+export function formatTransactionError(err: unknown): string {
+  if (err instanceof ApiError) {
+    const detailMsg = err.details.find((d) => d.message?.trim())?.message?.trim();
+    if (detailMsg) {
+      return err.requestId ? `${detailMsg} (Mã yêu cầu: ${err.requestId})` : detailMsg;
+    }
+  }
+  return messageWithRequestId(err, "Không lưu được giao dịch. Vui lòng thử lại.");
+}
+
 function todayDdMmYyyy(): string {
   const now = new Date();
   const dd = String(now.getDate()).padStart(2, "0");
@@ -174,45 +237,31 @@ export function TransactionDrawer({
         return;
       }
       const feeString = preview.fee > 0 ? preview.fee.toFixed(decimals) : "0";
-      if (matchedAsset?.id) {
-        payload = {
-          type: kind,
-          trade_date: isoDate,
-          asset_id: matchedAsset.id,
-          quantity: qtyResult.text,
-          price: String(parsedPrice),
-          currency: matchedAsset.currency,
-          fee: feeString,
-        };
-      } else {
-        payload = {
-          type: kind,
-          trade_date: isoDate,
-          symbol: trimmedSymbol,
-          quantity: qtyResult.text,
-          price: String(parsedPrice),
-          fee: feeString,
-        };
-      }
+      payload = buildTransactionPayload({
+        kind,
+        isoDate,
+        portfolioCurrency,
+        parsedPrice,
+        trimmedSymbol,
+        matchedAssetId: matchedAsset?.id ?? null,
+        qtyText: qtyResult.text,
+        feeString,
+      });
     } else {
       if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
         setError("Số tiền phải lớn hơn 0.");
         return;
       }
-      if (kind === "dividend") {
-        payload = {
-          type: "dividend",
-          trade_date: isoDate,
-          amount: String(parsedPrice),
-          ...(trimmedSymbol ? { symbol: trimmedSymbol } : {}),
-        };
-      } else {
-        payload = {
-          type: kind,
-          trade_date: isoDate,
-          amount: String(parsedPrice),
-        };
-      }
+      payload = buildTransactionPayload({
+        kind,
+        isoDate,
+        portfolioCurrency,
+        parsedPrice,
+        trimmedSymbol,
+        matchedAssetId: null,
+        qtyText: "",
+        feeString: "0",
+      });
     }
 
     const key = idempotencyKeyRef.current ?? newIdempotencyKey();
@@ -229,7 +278,7 @@ export function TransactionDrawer({
         idempotencyKeyRef.current = null;
         setError("Không đủ tiền mặt cho lệnh này.");
       } else {
-        setError(messageWithRequestId(err, "Không lưu được giao dịch. Vui lòng thử lại."));
+        setError(formatTransactionError(err));
       }
     } finally {
       setSubmitting(false);
@@ -274,7 +323,7 @@ export function TransactionDrawer({
         </select>
       </div>
 
-      {isEquityTrade || kind === "dividend" ? (
+      {shouldShowSymbolField(kind) ? (
         <div className="field">
           <label htmlFor="f2">Mã</label>
           <input
@@ -293,7 +342,7 @@ export function TransactionDrawer({
       ) : null}
 
       {isEquityTrade ? (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+        <div className="form-grid-2">
           <div className="field">
             <label htmlFor="f3">Số lượng</label>
             <input

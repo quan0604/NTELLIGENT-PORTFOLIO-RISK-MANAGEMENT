@@ -9,6 +9,12 @@ export interface AuthSession {
   user: User;
   csrf_token: string;
   session_expires_at: string;
+  email_verified?: boolean;
+}
+
+export interface RegisterResponse {
+  user: User;
+  verification_required?: boolean;
 }
 
 export interface RegisterInput {

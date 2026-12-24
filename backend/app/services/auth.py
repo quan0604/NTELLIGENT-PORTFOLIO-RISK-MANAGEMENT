@@ -55,6 +55,11 @@ def normalize_email(email: str) -> str:
     return email.strip().lower()
 
 
+def has_usable_password(user: User) -> bool:
+    """Trả True nếu tài khoản có mật khẩu cục bộ hợp lệ (không phải sentinel như '!google')."""
+    return bool(user.password_hash and not user.password_hash.startswith("!"))
+
+
 def default_display_name(email: str) -> str:
     """Phần trước dấu @ của email đã chuẩn hóa, cắt tối đa 100 ký tự (D3)."""
     return normalize_email(email).split("@", 1)[0][:100] or "user"
@@ -85,7 +90,10 @@ def register_user(
     now: datetime,
     ip_address: str | None,
     request_id: str | None,
+    settings: Settings | None = None,
 ) -> User:
+    from app.services import email_verification
+
     email_normalized = normalize_email(email)
     details = password_policy_details(password, email_normalized)
     if details:
@@ -93,6 +101,11 @@ def register_user(
 
     if _find_user_by_email(db, email_normalized) is not None:
         raise ApiError(409, "email_already_registered", "Email này đã được đăng ký.")
+
+    verification_required = bool(settings is not None and settings.email_verification_required)
+    if verification_required:
+        assert settings is not None
+        email_verification.require_smtp_ready(settings)
 
     user = User(
         id=uuid.uuid4(),
@@ -104,6 +117,7 @@ def register_user(
         failed_login_count=0,
         locked_until=None,
         last_login_at=None,
+        email_verified_at=None,
         created_at=now,
         updated_at=now,
     )
@@ -111,6 +125,9 @@ def register_user(
     try:
         # Ghi user trước để dòng audit tham chiếu tới user không bị ghi trước (khóa ngoại actor_user_id).
         db.flush()
+        if verification_required:
+            assert settings is not None
+            email_verification.issue_and_send(db, user=user, settings=settings, now=now)
         audit.record(
             db,
             action="auth.registered",
@@ -122,6 +139,9 @@ def register_user(
             request_id=request_id,
         )
         db.commit()
+    except ApiError:
+        db.rollback()
+        raise
     except IntegrityError as exc:
         # Hai yêu cầu đăng ký cùng email đồng thời: ràng buộc unique chặn bản thứ hai (QA-002).
         # Chỉ coi là trùng email khi đúng ràng buộc của email. Lỗi khác để nổi lên.
@@ -393,6 +413,16 @@ def login(
         db.commit()
         raise ApiError(401, "invalid_credentials", INVALID_CREDENTIALS_MESSAGE)
 
+    # Kiểm tra xác thực email SAU khi mật khẩu đúng để không lộ trạng thái xác thực.
+    # Miễn cho admin (tránh tự khóa quản trị viên tạo qua CLI/seed).
+    if settings.email_verification_required and user.role != "admin" and user.email_verified_at is None:
+        db.rollback()
+        raise ApiError(
+            403,
+            "email_not_verified",
+            "Email chưa được xác thực. Vui lòng kiểm tra hộp thư hoặc yêu cầu gửi lại email xác thực.",
+        )
+
     # Đăng nhập đúng: đặt lại bộ đếm, nâng cấp hash nếu tham số thư viện đã đổi.
     user.failed_login_count = 0
     user.locked_until = None
@@ -591,7 +621,7 @@ def login_with_google(db: Session, identity, *, settings: Settings, now: datetim
         db.execute(pg_insert(User).values(
             id=uuid.uuid4(), email=email, google_sub=identity.sub, password_hash='!google',
             display_name=(identity.name.strip()[:100] or default_display_name(email)), role='user',
-            is_active=True, failed_login_count=0, created_at=now, updated_at=now,
+            is_active=True, failed_login_count=0, email_verified_at=now, created_at=now, updated_at=now,
         ).on_conflict_do_nothing())
         user = db.scalar(select(User).where(User.google_sub == identity.sub).with_for_update())
     if user is None:

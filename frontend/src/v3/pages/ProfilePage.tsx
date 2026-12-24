@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from "react";
-import { messageWithRequestId } from "../../api/client";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ApiError, apiRequest, messageWithRequestId } from "../../api/client";
+import { changePassword } from "../../api/resources";
 import { GoogleMark, Icon } from "../design/icons";
 import { syncPills } from "../design/motion";
 import type { RouteId } from "../router";
+import { GOOGLE_LINKED_SUCCESS_MESSAGE, googleLinkErrorMessage } from "./google-messages";
 import {
   diffProfileSettings,
   getAuthMe,
@@ -53,6 +55,19 @@ function initialsOf(name: string): string {
   );
 }
 
+export function validateChangePasswordForm(
+  currentPassword: string,
+  newPassword: string,
+  confirmation: string,
+): string | null {
+  if (!currentPassword) return "Nhập mật khẩu hiện tại.";
+  if (newPassword.length < 10) return "Mật khẩu mới cần tối thiểu 10 ký tự.";
+  if (newPassword.length > 128) return "Mật khẩu mới tối đa 128 ký tự.";
+  if (newPassword === currentPassword) return "Mật khẩu mới phải khác mật khẩu hiện tại.";
+  if (newPassword !== confirmation) return "Mật khẩu nhập lại chưa khớp.";
+  return null;
+}
+
 export interface ProfilePageProps {
   userId: string | null;
   csrfToken: string | null;
@@ -85,6 +100,7 @@ export function ProfilePage({
   initialSessions = null,
 }: ProfilePageProps) {
   const [account, setAccount] = useState<AuthMeInfo | null>(initialAccount);
+  const [googleEnabled, setGoogleEnabled] = useState(initialGoogleEnabled);
   const [savedSettings, setSavedSettings] = useState<ProfileSettingsValues>(() => ({
     notify_email: initialProfile?.notify_email ?? true,
     notify_in_app: initialProfile?.notify_in_app ?? true,
@@ -236,28 +252,171 @@ export function ProfilePage({
     }
   };
 
+  const handleChangePassword = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (changingPassword || !csrfToken) return;
+    const validationError = validateChangePasswordForm(currentPassword, newPassword, confirmPassword);
+    if (validationError) {
+      setPasswordError(validationError);
+      return;
+    }
+
+    const requestUserId = userId;
+    setChangingPassword(true);
+    setPasswordError(null);
+    try {
+      const result = await changePassword(currentPassword, newPassword, csrfToken);
+      if (activeUserRef.current !== requestUserId) return;
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setPasswordError(null);
+      onToast(
+        "Đã đổi mật khẩu",
+        result.revoked_other_sessions > 0
+          ? "Mật khẩu đã được cập nhật và các phiên đăng nhập khác đã bị đăng xuất."
+          : "Mật khẩu của bạn đã được cập nhật.",
+      );
+    } catch (error) {
+      if (activeUserRef.current !== requestUserId) return;
+      setPasswordError(
+        error instanceof ApiError && error.details[0]?.message
+          ? error.details[0].message
+          : messageWithRequestId(error, "Không thể đổi mật khẩu. Vui lòng thử lại."),
+      );
+    } finally {
+      if (activeUserRef.current === requestUserId) {
+        setChangingPassword(false);
+      }
+    }
+  };
+
   const displayName = account?.user.display_name ?? "IPRM";
   const email = account?.user.email ?? "";
   const googleLinked = account?.google_linked === true;
+  const googleLinkErrText = googleLinkErrorMessage(googleError);
+
+  useEffect(() => {
+    if (role === "admin" || googleLinked) return;
+    const controller = new AbortController();
+    apiRequest<{ google?: boolean }>("/auth/providers", { signal: controller.signal })
+      .then((providers) => {
+        if (!controller.signal.aborted) setGoogleEnabled(providers.google === true);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setGoogleEnabled(false);
+      });
+    return () => controller.abort();
+  }, [role, googleLinked]);
 
   return (
     <div ref={rootRef} style={{ maxWidth: 760, display: "flex", flexDirection: "column", gap: 12 }}>
       <section className="card">
         <div className="card-h"><h2>Tài khoản</h2></div>
-        <div className="card-b" style={{ display: "flex", gap: 16, alignItems: "center" }}>
-          <span className="avatar" style={{ width: 52, height: 52, fontSize: 16 }}>
-            {initialsOf(displayName)}
-          </span>
-          <div>
-            <b>{displayName}</b>
-            <div className="mut">{email}</div>
-          </div>
-          <div className="grow" />
-          {googleLinked ? (
-            <span className="chip up">
-              <GoogleMark /> Đã liên kết Google
+        <div className="card-b" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
+            <span className="avatar" style={{ width: 52, height: 52, fontSize: 16 }}>
+              {initialsOf(displayName)}
             </span>
+            <div>
+              <b>{displayName}</b>
+              <div className="mut">{email}</div>
+            </div>
+            <div className="grow" />
+            {googleLinked ? (
+              <span className="chip up">
+                <GoogleMark /> Đã liên kết Google
+              </span>
+            ) : googleEnabled && role !== "admin" ? (
+              <button
+                type="button"
+                className="gbtn"
+                id="gLink"
+                style={{ width: "auto", padding: "0 14px", height: 36 }}
+                onClick={() => {
+                  onClearGoogleParams?.();
+                  window.location.assign("/api/v1/auth/google/link/start");
+                }}
+              >
+                <GoogleMark />
+                Liên kết Google
+              </button>
+            ) : null}
+          </div>
+          {googleLinkedNotice ? (
+            <p className="hint" style={{ margin: 0, color: "var(--up)" }}>
+              {GOOGLE_LINKED_SUCCESS_MESSAGE}
+            </p>
+          ) : googleLinkErrText ? (
+            <p className="err-text" style={{ margin: 0 }}>
+              <Icon name="alert" size={14} /> {googleLinkErrText}
+            </p>
           ) : null}
+        </div>
+      </section>
+
+      <section className="card">
+        <div className="card-h"><h2>Mật khẩu</h2></div>
+        <div className="card-b" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          {account?.has_password === false ? (
+            <p className="mut" style={{ margin: 0 }}>
+              Tài khoản này đang đăng nhập bằng Google nên không sử dụng mật khẩu riêng.
+            </p>
+          ) : (
+            <form onSubmit={handleChangePassword} style={{ display: "grid", gap: 12, maxWidth: 420 }}>
+              <div className="field">
+                <label htmlFor="curPw">Mật khẩu hiện tại</label>
+                <input
+                  className="input"
+                  id="curPw"
+                  type="password"
+                  autoComplete="current-password"
+                  value={currentPassword}
+                  disabled={changingPassword}
+                  onChange={(event) => setCurrentPassword(event.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="newPw">Mật khẩu mới</label>
+                <input
+                  className="input"
+                  id="newPw"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="Tối thiểu 10 ký tự"
+                  value={newPassword}
+                  disabled={changingPassword}
+                  onChange={(event) => setNewPassword(event.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="confirmPw">Nhập lại mật khẩu mới</label>
+                <input
+                  className="input"
+                  id="confirmPw"
+                  type="password"
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  disabled={changingPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                />
+              </div>
+              {passwordError ? (
+                <p className="err-text" role="alert" style={{ margin: 0 }}>
+                  <Icon name="alert" size={14} /> {passwordError}
+                </p>
+              ) : null}
+              <div>
+                <button
+                  type="submit"
+                  className="btn primary"
+                  disabled={changingPassword}
+                >
+                  {changingPassword ? "Đang cập nhật..." : "Đổi mật khẩu"}
+                </button>
+              </div>
+            </form>
+          )}
         </div>
       </section>
 

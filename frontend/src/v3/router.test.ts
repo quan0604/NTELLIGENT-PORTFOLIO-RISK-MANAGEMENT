@@ -39,4 +39,24 @@ describe("v3 hash router", () => {
       expect(router.parseRoute(`#/${id}`).id).toBe(id);
     }
   });
+
+  it("treats dang-nhap and xac-thuc-email as public routes", async () => {
+    const router = await loadRouter();
+    if (!router) return;
+    expect(router.isPublicRoute("dang-nhap")).toBe(true);
+    expect(router.isPublicRoute("xac-thuc-email")).toBe(true);
+    expect(router.isPublicRoute("tong-quan")).toBe(false);
+    expect(router.isPublicRoute("bieu-do")).toBe(false);
+  });
+
+  it("consumes google callback params on dang-nhap immediately and on ho-so only when signed in", async () => {
+    const router = await loadRouter();
+    if (!router) return;
+    expect(router.shouldConsumeGoogleParams("dang-nhap", "checking")).toBe(true);
+    expect(router.shouldConsumeGoogleParams("dang-nhap", "signed-out")).toBe(true);
+    expect(router.shouldConsumeGoogleParams("ho-so", "checking")).toBe(false);
+    expect(router.shouldConsumeGoogleParams("ho-so", "signed-out")).toBe(false);
+    expect(router.shouldConsumeGoogleParams("ho-so", "signed-in")).toBe(true);
+    expect(router.shouldConsumeGoogleParams("tong-quan", "signed-in")).toBe(false);
+  });
 });

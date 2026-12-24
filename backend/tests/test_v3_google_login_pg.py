@@ -58,7 +58,7 @@ def test_callback_new_and_existing_sub(new_client, monkeypatch, db_session):
         return client.get('/api/v1/auth/google/callback', params={'state':query['state'][0], 'code':'fake'}, follow_redirects=False)
     response = run()
     assert response.status_code == 302
-    assert response.headers['location'] == '/v2/#/bieu-do'
+    assert response.headers['location'] == '/#/tong-quan'
     assert client.get('/api/v1/auth/me').status_code == 200
     assert run().status_code == 302
     assert db_session.execute(text("SELECT count(*) FROM users WHERE google_sub='sub-1'")).scalar_one() == 1
@@ -71,7 +71,8 @@ def test_callback_bad_state_never_exchanges_or_creates_session(new_client, monke
     monkeypatch.setattr(google_oauth, 'exchange_code', lambda *args: called.append(True))
     client.get('/api/v1/auth/google/start', follow_redirects=False)
     response = client.get('/api/v1/auth/google/callback?code=fake&state=wrong', follow_redirects=False)
-    assert response.status_code != 302
+    assert response.status_code == 302
+    assert response.headers['location'] == '/#/dang-nhap?google_error=failed'
     assert not called
     assert client.get('/api/v1/auth/me').status_code == 401
 
@@ -154,8 +155,9 @@ def test_callback_rejects_restricted_accounts(new_client, db_session, monkeypatc
     sub = 'different' if case in ('password_email','different_sub') else 'known'
     monkeypatch.setattr(google_oauth, 'exchange_code', lambda *args: {'iss':'accounts.google.com','aud':'client','exp':2000000000,'email':'blocked@example.com','email_verified':True,'sub':sub,'nonce':query['nonce'][0]})
     result = client.get('/api/v1/auth/google/callback', params={'code':'fake','state':query['state'][0]}, follow_redirects=False)
-    assert result.status_code == 401
-    assert result.json()['error']['code'] == 'google_login_failed'
+    assert result.status_code == 302
+    expected_error = 'email_registered_with_password' if case == 'password_email' else 'failed'
+    assert result.headers['location'] == f'/#/dang-nhap?google_error={expected_error}'
     assert client.get('/api/v1/auth/me').status_code == 401
     db_session.expire_all()
     assert db_session.get(type(user), user.id).google_sub == (None if case == 'password_email' else 'known')
@@ -180,8 +182,8 @@ def test_bad_flow_never_exchanges(new_client, monkeypatch, clock, case):
     if case == 'wrong_state': state = 'wrong'
     if case == 'unicode_state': state = 'đ'
     response = client.get('/api/v1/auth/google/callback', params={'code':'fake', 'state':state}, follow_redirects=False)
-    assert response.status_code == 401
-    assert response.json()['error']['code'] == 'google_login_failed'
+    assert response.status_code == 302
+    assert response.headers['location'] == '/#/dang-nhap?google_error=failed'
     assert not called
     assert client.get('/api/v1/auth/me').status_code == 401
 

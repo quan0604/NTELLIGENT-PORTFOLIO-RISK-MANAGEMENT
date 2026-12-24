@@ -32,7 +32,8 @@ def test_register_creates_account_without_session_cookie(new_client: Callable[..
     response = register(client, EMAIL_A, PASSWORD_A, origin=TEST_ORIGIN)
     assert response.status_code == 201
     body = response.json()
-    assert set(body) == {"user"}
+    assert set(body) == {"user", "verification_required"}
+    assert body["verification_required"] is False
     assert body["user"]["email"] == EMAIL_A
     assert body["user"]["display_name"] == "an.nguyen"  # phần trước @ khi không nhập tên
     assert body["user"]["role"] == "user"

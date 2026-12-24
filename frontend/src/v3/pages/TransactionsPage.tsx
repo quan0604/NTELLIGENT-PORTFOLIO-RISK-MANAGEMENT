@@ -230,7 +230,8 @@ export function TransactionsPage({
         />
       ) : (
         <section className="card">
-          <table className="tbl">
+          <div className="tbl-wrap">
+            <table className="tbl">
             <caption className="sr">Sổ giao dịch</caption>
             <thead>
               <tr>
@@ -274,7 +275,8 @@ export function TransactionsPage({
                 );
               })}
             </tbody>
-          </table>
+            </table>
+          </div>
         </section>
       )}
 

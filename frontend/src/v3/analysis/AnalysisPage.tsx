@@ -202,6 +202,7 @@ export function AnalysisPage({
     }
     ind.style.left = `${btn.offsetLeft}px`;
     ind.style.width = `${btn.offsetWidth}px`;
+    ind.style.top = `${btn.offsetTop + btn.offsetHeight - 2}px`;
     void ind.offsetWidth;
     ind.style.transition = "";
   }, [activeTab]);
@@ -209,6 +210,12 @@ export function AnalysisPage({
   useLayoutEffect(() => {
     syncTabIndicator();
   }, [syncTabIndicator, instrument?.id]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    window.addEventListener("resize", syncTabIndicator);
+    return () => window.removeEventListener("resize", syncTabIndicator);
+  }, [syncTabIndicator]);
 
   if (instrumentsLoading && !instrument) {
     return (
@@ -259,16 +266,7 @@ export function AnalysisPage({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <section
-        className="card"
-        style={{
-          padding: "18px 20px",
-          display: "grid",
-          gridTemplateColumns: "minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr)",
-          gap: 24,
-          alignItems: "center",
-        }}
-      >
+      <section className="card analysis-hero">
         <div style={{ display: "flex", gap: 14, alignItems: "center", minWidth: 0 }}>
           <span
             className="badge-ic"
@@ -301,56 +299,59 @@ export function AnalysisPage({
         <RangeBar label="Biên độ 52 tuần" low={low52} high={high52} current={priceNum} decimals={d} />
       </section>
 
-      <div
-        className="tabs"
-        role="tablist"
-        aria-label="Nội dung phân tích"
-        onKeyDown={(e) => {
-          const next = nextTabByKey(activeTab, e.key);
-          if (!next) return;
-          e.preventDefault();
-          setActiveTab(next);
-          window.requestAnimationFrame(() => {
-            tabRefs.current[next]?.focus();
-          });
-        }}
-      >
-        {ANALYSIS_TABS.map((t) => (
+      <div className="analysis-tabs-bar">
+        <div
+          className="tabs"
+          role="tablist"
+          aria-label="Nội dung phân tích"
+          onKeyDown={(e) => {
+            const next = nextTabByKey(activeTab, e.key);
+            if (!next) return;
+            e.preventDefault();
+            setActiveTab(next);
+            window.requestAnimationFrame(() => {
+              tabRefs.current[next]?.focus();
+            });
+          }}
+        >
+          {ANALYSIS_TABS.map((t) => (
+            <button
+              key={t.id}
+              ref={(el) => {
+                tabRefs.current[t.id] = el;
+              }}
+              type="button"
+              role="tab"
+              id={`tab-${t.id}`}
+              aria-controls={`panel-${t.id}`}
+              aria-selected={activeTab === t.id}
+              tabIndex={activeTab === t.id ? 0 : -1}
+              data-atab={t.id}
+              onClick={() => setActiveTab(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+          <i ref={tabIndRef} className="tab-ind" aria-hidden="true" />
+        </div>
+        <div className="analysis-tabs-actions">
           <button
-            key={t.id}
-            ref={(el) => {
-              tabRefs.current[t.id] = el;
-            }}
             type="button"
-            role="tab"
-            id={`tab-${t.id}`}
-            aria-controls={`panel-${t.id}`}
-            aria-selected={activeTab === t.id}
-            tabIndex={activeTab === t.id ? 0 : -1}
-            data-atab={t.id}
-            onClick={() => setActiveTab(t.id)}
+            className="btn sm"
+            onClick={() => onNavigate("bieu-do", { s: instrument.symbol })}
           >
-            {t.label}
+            <Icon name="chart" size={15} />
+            Mở trên Bàn biểu đồ
           </button>
-        ))}
-        <i ref={tabIndRef} className="tab-ind" aria-hidden="true" />
-        <span className="grow" />
-        <button
-          type="button"
-          className="btn sm"
-          onClick={() => onNavigate("bieu-do", { s: instrument.symbol })}
-        >
-          <Icon name="chart" size={15} />
-          Mở trên Bàn biểu đồ
-        </button>
-        <button
-          type="button"
-          className="btn sm"
-          onClick={() => onAskAssistant(`Giải thích tín hiệu kỹ thuật của ${instrument.symbol}`)}
-        >
-          <Icon name="spark" size={15} />
-          Hỏi trợ lý
-        </button>
+          <button
+            type="button"
+            className="btn sm"
+            onClick={() => onAskAssistant(`Giải thích tín hiệu kỹ thuật của ${instrument.symbol}`)}
+          >
+            <Icon name="spark" size={15} />
+            Hỏi trợ lý
+          </button>
+        </div>
       </div>
 
       <div
