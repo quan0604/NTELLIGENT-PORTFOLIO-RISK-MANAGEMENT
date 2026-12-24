@@ -90,6 +90,22 @@ class UserSession(Base):
     ip_address: Mapped[str | None] = mapped_column(INET, nullable=True)
 
 
+class EmailVerificationToken(Base):
+    """Single-use email verification token; only its SHA-256 digest is stored."""
+
+    __tablename__ = "email_verification_tokens"
+    __table_args__ = (Index("ix_email_verification_tokens_user_id", "user_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    token_hash: Mapped[str] = mapped_column(CHAR(64), nullable=False, unique=True)
+    expires_at: Mapped[datetime] = mapped_column(_TZ, nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+
+
 class PasswordResetToken(Base):
     """Token đặt lại mật khẩu một lần; chỉ lưu SHA-256 hex (64 ký tự)."""
 

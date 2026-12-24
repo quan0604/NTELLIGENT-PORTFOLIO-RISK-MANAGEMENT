@@ -26,15 +26,25 @@ from app.db.session import get_db
 from app.schemas.auth import (
     AuthMeOut,
     AuthSessionOut,
+    ChangePasswordRequest,
+    ChangePasswordResponse,
+    ForgotPasswordRequest,
+    ForgotPasswordResponse,
     LoginRequest,
     PasswordResetConfirmRequest,
     PasswordResetMessage,
     PasswordResetRequest,
     RegisterRequest,
     RegisterResponse,
+    ResendVerificationRequest,
+    ResendVerificationResponse,
+    ResetPasswordRequest,
+    ResetPasswordResponse,
     SessionListOut,
     SessionOut,
     UserOut,
+    VerifyEmailRequest,
+    VerifyEmailResponse,
 )
 from app.services import auth as auth_service
 from app.services import email_verification, password_reset
@@ -397,6 +407,28 @@ def google_start(settings: AppSettings, now: Now, ui: str | None = None):
     return response
 
 
+@router.get('/google/link/start')
+def google_link_start(settings: AppSettings, now: Now, auth: CurrentAuth):
+    from fastapi.responses import RedirectResponse
+    from app.core.errors import ApiError
+    from app.services import google_oauth
+    if not _google_enabled(settings):
+        raise ApiError(404, 'not_found', 'Không tìm thấy.')
+    if auth.user.role == 'admin' or auth.user.google_sub is not None:
+        return _google_error_redirect(settings, target_route='ho-so', code='failed')
+    flow = google_oauth.new_flow(ui='v3', intent='link', link_user_id=str(auth.user.id))
+    response = RedirectResponse(
+        google_oauth.authorize_url(settings, flow, secret=settings.require_secret_key(), now=now),
+        status_code=302,
+    )
+    response.set_cookie(
+        'ipr_google_flow', google_oauth.sign_flow(flow, secret=settings.require_secret_key(), now=now),
+        max_age=google_oauth.FLOW_COOKIE_SECONDS, **_google_flow_cookie_kwargs(settings),
+    )
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
 @router.get('/google/callback/', include_in_schema=False)
 def reject_google_callback_slash():
     from app.core.errors import ApiError
@@ -421,10 +453,11 @@ def _rollback_google_callback(db: Session, request: Request) -> None:
 
 
 def _google_callback_failure(request: Request, *, ui: str | None, v3_code: str, message: str,
+                             target_route: str = 'dang-nhap',
                              clear_flow: bool = True) -> Response:
     from fastapi.responses import JSONResponse, RedirectResponse
     if ui == 'v3':
-        response: Response = RedirectResponse(f'/#/dang-nhap?google_error={v3_code}', status_code=302)
+        response: Response = RedirectResponse(f'/#/{target_route}?google_error={v3_code}', status_code=302)
     else:
         response = JSONResponse(
             status_code=401,
@@ -486,7 +519,9 @@ def google_callback(request: Request, db: DbSession, settings: AppSettings, now:
 
     if error_values:
         v3_code = 'cancelled' if error_values[0] == 'access_denied' else 'provider_error'
-        return _google_callback_failure(request, ui=flow.ui, v3_code=v3_code, message=default_msg)
+        target_route = 'ho-so' if flow.intent == 'link' else 'dang-nhap'
+        return _google_callback_failure(request, ui=flow.ui, v3_code=v3_code, message=default_msg,
+                                        target_route=target_route)
     code = code_values[0] if code_values else ''
     if not code or len(code) > 4096:
         return _google_callback_failure(request, ui=None, v3_code='login_failed', message=default_msg,
@@ -505,6 +540,40 @@ def google_callback(request: Request, db: DbSession, settings: AppSettings, now:
             request_id_of(request), type(exc).__name__,
         )
         return _google_callback_failure(request, ui=flow.ui, v3_code='provider_error', message=default_msg)
+
+    if flow.intent == 'link':
+        from app.api.deps import SESSION_COOKIE_NAME
+        session_token = request.cookies.get(SESSION_COOKIE_NAME)
+        if not session_token or not flow.link_user_id:
+            return _google_callback_failure(request, ui='v3', v3_code='failed', message=default_msg,
+                                            target_route='dang-nhap')
+        try:
+            resolved = auth_service.resolve_session(
+                db, settings=settings, token=session_token, now=now, touch=True,
+            )
+            if str(resolved.user.id) != flow.link_user_id:
+                raise google_oauth._failure()
+            auth_service.link_google_account(
+                db, user_id=resolved.user.id, identity=identity, now=now,
+                ip_address=client_ip(request), request_id=request_id_of(request),
+            )
+        except ApiError as exc:
+            _rollback_google_callback(db, request)
+            error_code = ('email_mismatch' if exc.code == 'google_email_mismatch'
+                          else 'google_already_used' if exc.code == 'google_already_used' else 'failed')
+            return _google_callback_failure(request, ui='v3', v3_code=error_code, message=default_msg,
+                                            target_route='ho-so')
+        except Exception as exc:
+            _rollback_google_callback(db, request)
+            logging.getLogger('app.auth.google').error(
+                'Google link callback failed request_id=%s exception_type=%s',
+                request_id_of(request), type(exc).__name__,
+            )
+            return _google_callback_failure(request, ui='v3', v3_code='failed', message=default_msg,
+                                            target_route='ho-so')
+        response = RedirectResponse('/#/ho-so?google_linked=1', status_code=302)
+        _clear_google_flow_cookie(response)
+        return response
 
     try:
         outcome = auth_service.login_with_google(

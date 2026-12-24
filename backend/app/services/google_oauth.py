@@ -37,6 +37,8 @@ class FlowState:
     nonce: str
     verifier: str
     ui: UiTarget = 'v2'
+    intent: Literal['login', 'link'] = 'login'
+    link_user_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -45,9 +47,16 @@ class VerifiedState:
     ui: UiTarget
 
 
-def new_flow(ui: UiTarget = 'v2') -> FlowState:
+def new_flow(ui: UiTarget = 'v2', *, intent: Literal['login', 'link'] = 'login', link_user_id: str | None = None) -> FlowState:
     validated_ui = validate_ui_target(ui)
-    return FlowState(*(secrets.token_urlsafe(32) for _ in range(3)), ui=validated_ui)
+    if intent not in ('login', 'link'):
+        raise ValueError('Invalid OAuth flow intent')
+    if intent == 'link' and (not isinstance(link_user_id, str) or not link_user_id.strip()):
+        raise ValueError('link_user_id is required for link flow')
+    if intent == 'login' and link_user_id is not None:
+        raise ValueError('link_user_id must be None for login flow')
+    return FlowState(*(secrets.token_urlsafe(32) for _ in range(3)), ui=validated_ui,
+                     intent=intent, link_user_id=link_user_id)
 
 
 def code_challenge(verifier: str) -> str:
@@ -91,7 +100,8 @@ def sign_flow(flow: FlowState, *, secret: str, now: datetime) -> str:
     import hmac
     import json
     payload = _b64(json.dumps({'state': flow.state, 'nonce': flow.nonce, 'verifier': flow.verifier,
-                               'ui': flow.ui, 'iat': int(now.timestamp())}, separators=(',', ':')).encode())
+                               'ui': flow.ui, 'intent': flow.intent, 'link_user_id': flow.link_user_id,
+                               'iat': int(now.timestamp())}, separators=(',', ':')).encode())
     mac = hmac.new(secret.encode(), ('iprm:google-flow-cookie:v1:' + payload).encode(), hashlib.sha256).digest()
     return payload + '.' + _b64(mac)
 
@@ -111,7 +121,15 @@ def read_flow(cookie: str | None, *, secret: str, now: datetime) -> FlowState:
         ui = data.get('ui')
         if not 0 <= age <= FLOW_COOKIE_SECONDS or ui not in VALID_UI_TARGETS or any(not isinstance(data[k], str) or not data[k] for k in ('state','nonce','verifier')):
             raise ValueError()
-        return FlowState(data['state'], data['nonce'], data['verifier'], ui)
+        intent = data.get('intent', 'login')
+        link_user_id = data.get('link_user_id')
+        if intent not in ('login', 'link'):
+            raise ValueError()
+        if intent == 'link' and (not isinstance(link_user_id, str) or not link_user_id.strip()):
+            raise ValueError()
+        if intent == 'login' and link_user_id is not None:
+            raise ValueError()
+        return FlowState(data['state'], data['nonce'], data['verifier'], ui, intent, link_user_id)
     except (ValueError, TypeError, KeyError, UnicodeError, OverflowError):
         raise _failure() from None
 
