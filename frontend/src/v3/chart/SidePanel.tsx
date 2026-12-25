@@ -1,17 +1,20 @@
 import { useEffect, useState } from "react";
 import type { EconomicEvent } from "../../api/market";
-import type { InstrumentRow, PriceAlert } from "../../api/workspace";
+import type { InstrumentBar, InstrumentRow, PriceAlert, WsInterval } from "../../api/workspace";
+import type { ConnectionState, QuoteEvent, StreamStatus } from "../../v2/workspace/live-model";
 import type { WatchTab } from "../../v2/workspace/workspace-model";
 import { Icon } from "../design/icons";
+import type { RouteId, RouteParams } from "../router";
 import { AlertsPanel } from "./AlertsPanel";
 import { CalendarPanel } from "./CalendarPanel";
+import { SymbolInfoPanel } from "./SymbolInfoPanel";
 import { WatchlistPanel } from "./WatchlistPanel";
 
-type SectionKey = "wl" | "al" | "ev";
+type SectionKey = "wl" | "sym" | "al" | "ev";
 type OpenState = Record<SectionKey, boolean>;
 
 const STORAGE_KEY = "v3-ws-side-open";
-const DEFAULT_OPEN: OpenState = { wl: true, al: true, ev: true };
+const DEFAULT_OPEN: OpenState = { wl: true, sym: true, al: false, ev: false };
 
 function loadOpenState(): OpenState {
   try {
@@ -20,8 +23,9 @@ function loadOpenState(): OpenState {
       const parsed = JSON.parse(raw) as Partial<OpenState>;
       return {
         wl: parsed.wl !== false,
-        al: parsed.al !== false,
-        ev: parsed.ev !== false,
+        sym: parsed.sym !== false,
+        al: parsed.al === true,
+        ev: parsed.ev === true,
       };
     }
   } catch {
@@ -33,6 +37,15 @@ function loadOpenState(): OpenState {
 export interface SidePanelProps {
   instruments: InstrumentRow[];
   selectedSymbol: string | null;
+  activeInstrument?: InstrumentRow | null;
+  bars?: readonly InstrumentBar[];
+  chartInterval?: WsInterval;
+  liveQuote?: QuoteEvent | null;
+  quoteAt?: number | null;
+  seriesSource?: string | null;
+  streamStatus?: StreamStatus | string | null;
+  connection?: ConnectionState | string;
+  onNavigate?: (id: RouteId, params?: RouteParams) => void;
   alerts: PriceAlert[];
   alertsLoading: boolean;
   alertsError: boolean;
@@ -56,6 +69,15 @@ export interface SidePanelProps {
 export function SidePanel({
   instruments,
   selectedSymbol,
+  activeInstrument = null,
+  bars = [],
+  chartInterval = "1h",
+  liveQuote = null,
+  quoteAt = null,
+  seriesSource = null,
+  streamStatus = null,
+  connection = "open",
+  onNavigate,
   alerts,
   alertsLoading,
   alertsError,
@@ -90,13 +112,11 @@ export function SidePanel({
     setOpen((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  const resolvedInstrument = activeInstrument ?? instruments.find((i) => i.symbol === selectedSymbol) ?? instruments[0] ?? null;
+
   return (
     <aside className="ws-side" aria-label="Bảng bên">
-      <section
-        className="sec"
-        data-open={open.wl}
-        style={{ flex: open.wl ? 1.4 : "none" }}
-      >
+      <section className="sec sec-wl" data-open={open.wl} style={{ flex: "none" }}>
         <div className="sec-h">
           <button
             type="button"
@@ -130,7 +150,7 @@ export function SidePanel({
           </div>
         </div>
         <div className="sec-body">
-          <div>
+          <div className="sec-wl-scroll">
             <WatchlistPanel
               instruments={instruments}
               selectedSymbol={selectedSymbol}
@@ -142,11 +162,40 @@ export function SidePanel({
         </div>
       </section>
 
-      <section
-        className="sec"
-        data-open={open.al}
-        style={{ flex: open.al ? 0.9 : "none" }}
-      >
+      {resolvedInstrument && (
+        <section className="sec sec-sym" data-open={open.sym} style={{ flex: "none" }}>
+          <div className="sec-h">
+            <button
+              type="button"
+              className="sec-toggle"
+              data-sec="sym"
+              aria-expanded={open.sym}
+              onClick={() => toggle("sym")}
+            >
+              <Icon name="chev" size={14} />
+              <h2>Thông số mã</h2>
+              <span className="count">{resolvedInstrument.symbol}</span>
+            </button>
+          </div>
+          <div className="sec-body">
+            <div>
+              <SymbolInfoPanel
+                instrument={resolvedInstrument}
+                bars={bars}
+                chartInterval={chartInterval}
+                liveQuote={liveQuote}
+                quoteAt={quoteAt}
+                seriesSource={seriesSource}
+                streamStatus={streamStatus}
+                connection={connection}
+                onNavigate={onNavigate}
+              />
+            </div>
+          </div>
+        </section>
+      )}
+
+      <section className="sec" data-open={open.al} style={{ flex: "none" }}>
         <div className="sec-h">
           <button
             type="button"
@@ -187,11 +236,7 @@ export function SidePanel({
         </div>
       </section>
 
-      <section
-        className="sec"
-        data-open={open.ev}
-        style={{ flex: open.ev ? 1 : "none" }}
-      >
+      <section className="sec" data-open={open.ev} style={{ flex: "none" }}>
         <div className="sec-h">
           <button
             type="button"

@@ -5,6 +5,7 @@ import type { UserScript } from "../../api/scripts";
 import type { InstrumentBar } from "../../api/workspace";
 import { planRender } from "../../v2/workspace/live-model";
 import { AlertsPanel } from "./AlertsPanel";
+import { SidePanel } from "./SidePanel";
 import { ChartCanvas, syncEngineBars } from "./ChartCanvas";
 import { ContextMenu } from "./ContextMenu";
 import { IndicatorLegend } from "./IndicatorLegend";
@@ -802,5 +803,53 @@ describe("ChartCanvas overlay layout", () => {
     expect(html).toContain("Áp dụng vào trình soạn");
     expect(html).toContain("Áp dụng &amp; Chạy thử");
     expect(html).toContain(">Hủy<");
+  });
+
+  it("renders SidePanel with Thông số mã section open by default and al/ev collapsed by default", () => {
+    const inst = {
+      id: 42,
+      symbol: "EURUSD",
+      name: "Euro / US Dollar",
+      kind: "forex",
+      source: "simulated",
+      quote_currency: "USD",
+      price_decimals: 4,
+      sort_order: 1,
+      asset_id: null,
+      is_live: false,
+      last: "1.0850",
+      day_change_pct: "0.32",
+      flagged: false,
+      spark: [1.08, 1.085],
+    };
+    const html = renderToStaticMarkup(
+      <SidePanel
+        instruments={[inst]}
+        selectedSymbol="EURUSD"
+        activeInstrument={inst}
+        bars={[]}
+        chartInterval="1h"
+        alerts={[]}
+        alertsLoading={false}
+        alertsError={false}
+        onRetryAlerts={() => {}}
+        alertLog={[]}
+        alertLogLoading={false}
+        alertLogError={false}
+        onRetryAlertLog={() => {}}
+        events={[]}
+        eventsLoading={false}
+        eventsError={false}
+        onRetryEvents={() => {}}
+        onSelectSymbol={() => {}}
+        onToggleFlag={() => {}}
+        onPlannedFeature={() => {}}
+      />,
+    );
+    expect(html).toContain('data-sec="wl" aria-expanded="true"');
+    expect(html).toContain('data-sec="sym" aria-expanded="true"');
+    expect(html).toContain("Thông số mã");
+    expect(html).toContain('data-sec="al" aria-expanded="false"');
+    expect(html).toContain('data-sec="ev" aria-expanded="false"');
   });
 });

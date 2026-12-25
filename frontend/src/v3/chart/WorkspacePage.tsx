@@ -28,7 +28,9 @@ import {
   keyMatches,
   mergeHistory,
   type BarEvent,
+  type ConnectionState,
   type QuoteEvent,
+  type StreamStatus,
 } from "../../v2/workspace/live-model";
 import {
   DEFAULT_CANDLE_LIMIT,
@@ -373,6 +375,9 @@ export interface WorkspacePageProps {
   chartCommands?: readonly ChartCommandItem[];
   onConsumeChartCommand?: (id: number) => void;
   onChartSummaryChange?: (summary: AiChartSummary | null) => void;
+  onEconomicEventsChange?: (events: readonly EconomicEvent[] | null) => void;
+  streamStatus?: StreamStatus | string | null;
+  connection?: ConnectionState | string;
 }
 
 interface SideSectionState<T> {
@@ -404,6 +409,9 @@ export function WorkspacePage({
   chartCommands,
   onConsumeChartCommand,
   onChartSummaryChange,
+  onEconomicEventsChange,
+  streamStatus = null,
+  connection = "open",
 }: WorkspacePageProps) {
   const activeInstrument = selectedInstrument ?? instruments[0] ?? null;
   const selectionKey = activeInstrument
@@ -1553,6 +1561,13 @@ export function WorkspacePage({
   }, [onChartSummaryChange]);
 
   useEffect(() => {
+    if (!onEconomicEventsChange) return;
+    onEconomicEventsChange(eventsState.userId === userId && !eventsState.loading && !eventsState.error ? eventsState.items : null);
+  }, [eventsState, userId, onEconomicEventsChange]);
+
+  useEffect(() => () => onEconomicEventsChange?.(null), [onEconomicEventsChange]);
+
+  useEffect(() => {
     if (!chartCommands || chartCommands.length === 0 || !onConsumeChartCommand) return;
     const chartReady = Boolean(selectionKey && chartState.key === selectionKey && !requestStatus.loading);
     const chartError = Boolean(selectionKey && requestStatus.key === selectionKey && requestStatus.error);
@@ -2189,6 +2204,14 @@ export function WorkspacePage({
       <SidePanel
         instruments={instruments}
         selectedSymbol={activeInstrument?.symbol ?? null}
+        activeInstrument={activeInstrument}
+        bars={bars}
+        chartInterval={interval}
+        liveQuote={activeInstrument ? (liveQuotes[activeInstrument.id] ?? null) : null}
+        seriesSource={seriesSource}
+        streamStatus={streamStatus}
+        connection={connection}
+        onNavigate={onNavigate}
         alerts={alertsState.userId === userId ? alertsState.items : []}
         alertsLoading={alertsState.userId !== userId || alertsState.loading}
         alertsError={alertsState.userId === userId && alertsState.error}

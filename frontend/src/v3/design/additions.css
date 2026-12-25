@@ -331,3 +331,119 @@ body:has(.auth-wrap, .app > .main > .view) {
 .chart-wrap > .ind-legend .ichip {
   pointer-events: auto;
 }
+
+/* Luồng 2: Thanh bên phải cuộn dọc mượt, Watchlist giới hạn chiều cao, Thông số mã tự nhiên */
+.ws-side {
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.sec-wl .sec-wl-scroll {
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.sec-sym {
+  flex: none;
+}
+
+.sym-info-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 10px 12px 14px;
+}
+
+.sym-info-header {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+
+.sym-kind-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  background: var(--s3);
+  color: var(--tx2);
+}
+
+.sym-info-symbol {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.sym-info-price {
+  font-size: 20px;
+  font-weight: 700;
+  border-radius: 4px;
+  padding: 0 3px;
+  transition: background-color 220ms ease;
+}
+
+@keyframes sym-flash-up-kf {
+  0% { background-color: var(--up-bg); }
+  100% { background-color: transparent; }
+}
+
+@keyframes sym-flash-dn-kf {
+  0% { background-color: var(--dn-bg); }
+  100% { background-color: transparent; }
+}
+
+.sym-flash-up {
+  animation: sym-flash-up-kf 450ms ease;
+}
+
+.sym-flash-dn {
+  animation: sym-flash-dn-kf 450ms ease;
+}
+
+.sym-info-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sym-info-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--mut);
+}
+
+.sym-tech-tf {
+  width: 100%;
+  justify-content: space-between;
+}
+
+.sym-tech-tf button {
+  flex: 1;
+  font-size: 11px;
+  padding: 3px 4px;
+}
+
+.sym-info-disclaimer {
+  margin: 4px 0 0;
+  font-size: 10.5px;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.perf-tile {
+  border: 1px solid var(--line);
+}
+
+.perf-tile.up {
+  border-color: color-mix(in srgb, var(--up) 25%, var(--line));
+}
+
+.perf-tile.dn {
+  border-color: color-mix(in srgb, var(--dn) 25%, var(--line));
+}
