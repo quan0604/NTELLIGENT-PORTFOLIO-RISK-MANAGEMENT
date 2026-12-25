@@ -230,7 +230,7 @@ strategy("Đảo chiều có lọc EMA 200", overlay=true, commission_value=0.05
 fast = ta.sma(close, 10)
 slow = ta.sma(close, 30)
 e200 = ta.ema(close, 200)
-plot(slow, color=color.gray, title="EMA 200")
+plot(e200, color=color.gray, title="EMA 200")
 if ta.crossover(fast, slow) and close > e200
     strategy.entry("Long", strategy.long)
 if ta.crossunder(fast, slow) and close < e200

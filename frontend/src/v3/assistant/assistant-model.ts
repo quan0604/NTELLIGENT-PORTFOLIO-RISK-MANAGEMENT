@@ -44,8 +44,8 @@ export function aiHealthDisplayMeta(health: AiHealthState): AiHealthDisplayMeta 
     case "unconfigured":
       return {
         tone: "warn",
-        label: "Chưa cấu hình .env.local",
-        topbarTitle: "Trợ lý AI (Ctrl J) — Chưa cấu hình .env.local",
+        label: "Chưa cấu hình AI ở server",
+        topbarTitle: "Trợ lý AI (Ctrl J) — Chưa cấu hình AI ở server",
         subtitle: health.detail ?? "AI server chưa được cấu hình phía backend (IPRM_AI_CHAT_URL).",
       };
     case "offline": {
