@@ -96,7 +96,7 @@ def test_technicals_have_fourteen_indicators_and_no_advice_words(client, msa):
     response = client.get(f"/api/v1/assets/{msa}/technicals")
     assert response.status_code == 200
     assert_matches_contract("getAssetTechnicals", 200, response)
-    assert len(response.json()["indicators"]) == 14
+    assert len(response.json()["indicators"]) == 24
     assert "Mua" not in response.text and "Bán" not in response.text
 
 
@@ -128,7 +128,7 @@ def test_technicals_as_of_is_last_bar_of_each_interval(client, msa):
         assert body["interval"] == interval
         assert body["as_of"] == candles["bars"][-1]["date"], interval
         assert body["is_simulated"] is True
-        assert len(body["indicators"]) == 14
+        assert len(body["indicators"]) == 24
 
 
 def test_technicals_thin_history_gives_nulls_not_500(client, db_session, msa):
@@ -148,7 +148,7 @@ def test_technicals_thin_history_gives_nulls_not_500(client, db_session, msa):
     body = response.json()
     assert response.status_code == 200
     assert_matches_contract("getAssetTechnicals", 200, response)
-    assert len(body["indicators"]) == 14
+    assert len(body["indicators"]) == 24
     assert all(item["value"] is None and item["vote"] is None for item in body["indicators"])
     assert body["overall"]["label"] is None and body["up_volume_share"] is None
     assert body["as_of"] == "2026-01-06" and body["is_simulated"] is True

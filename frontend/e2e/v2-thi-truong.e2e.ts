@@ -115,10 +115,10 @@ test("V3 · trang mã có biểu đồ và nhãn dữ liệu mô phỏng", async
   });
 });
 
-test("V3 · tab Kỹ thuật có ba đồng hồ và 14 chỉ báo", async ({ browser }) => {
+test("V3 · tab Kỹ thuật có ba đồng hồ và 24 chỉ báo", async ({ browser }) => {
   await withPage(browser, market("ky-thuat"), async (page) => {
     await expect(page.locator("figure.mk-gauge")).toHaveCount(3, { timeout: 20_000 });
-    await expect(page.locator(".mk-tech-table tbody tr")).toHaveCount(14);
+    await expect(page.locator(".mk-tech-table tbody tr")).toHaveCount(24);
   });
 });
 
