@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from app.api.v1 import (
     admin,
+    ai_chat,
     alerts,
     assistant,
     analytics,
@@ -56,4 +57,5 @@ api_router.include_router(paper_groups.router)
 api_router.include_router(paper_orders.router)
 api_router.include_router(reports.router)
 api_router.include_router(assistant.router)
+api_router.include_router(ai_chat.router)
 api_router.include_router(what_if.router)
