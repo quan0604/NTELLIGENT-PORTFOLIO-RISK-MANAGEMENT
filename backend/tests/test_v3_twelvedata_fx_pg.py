@@ -60,6 +60,59 @@ def _session_factory(db_session: Session) -> sessionmaker[Session]:
     return sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
 
 
+@pytest.mark.postgres
+def test_initial_fx_history_bootstrap_expands_sparse_existing_history(db_session: Session) -> None:
+    from urllib.parse import parse_qs, urlparse
+    from app.feed.store import upsert_candle
+    from app.market_data.intraday_synthetic import Candle
+
+    factory = _session_factory(db_session)
+    now = datetime(2026, 12, 21, 11, 32, 5, tzinfo=UTC)
+    sizes: list[int] = []
+
+    def fake_get(url: str, _headers: dict[str, str]) -> str:
+        sizes.append(int(parse_qs(urlparse(url).query)["outputsize"][0]))
+        return json.dumps(REAL_GATE_B_REST_PAYLOAD)
+
+    runner = FeedRunner(_live_settings(), factory, lambda: now, fx_rest_get=fake_get)
+    runner.prepare()
+    with factory() as db:
+        instrument = db.scalar(select(Instrument).where(Instrument.symbol == "EURUSD"))
+        assert instrument is not None
+        candle = Candle(int((now - timedelta(minutes=2)).timestamp()) // 60 * 60,
+                        Decimal("1.08"), Decimal("1.08"), Decimal("1.08"), Decimal("1.08"), Decimal("0"))
+        upsert_candle(db, instrument.id, "1m", candle, source="twelvedata", final=True)
+        db.commit()
+
+    assert asyncio.run(runner.backfill_twelvedata_async(None, bootstrap=True)) == 2
+    assert sizes == [5000]
+
+
+@pytest.mark.postgres
+def test_fx_higher_intervals_resample_real_minutes_for_history_and_stream(db_session: Session) -> None:
+    from app.feed.store import upsert_candle
+    from app.market_data.intraday_synthetic import Candle
+
+    factory = _session_factory(db_session)
+    runner = FeedRunner(_live_settings(), factory, lambda: datetime(2026, 12, 21, 12, 5, tzinfo=UTC))
+    runner.prepare()
+    with factory() as db:
+        instrument = db.scalar(select(Instrument).where(Instrument.symbol == "EURUSD"))
+        assert instrument is not None
+        for minute in (datetime(2026, 12, 21, 10, 0, tzinfo=UTC), datetime(2026, 12, 21, 11, 0, tzinfo=UTC)):
+            candle = Candle(int(minute.timestamp()), Decimal("1.08"), Decimal("1.09"), Decimal("1.07"), Decimal("1.085"), Decimal("0"))
+            upsert_candle(db, instrument.id, "1m", candle, source="twelvedata", final=True)
+        db.commit()
+        series = list_candles(db, instrument, interval="1h", limit=10, eurusd_live=True)
+        assert series.source == "twelvedata"
+        assert len(series.bars) == 2
+        assert all(not bar.is_final for bar in series.bars)  # missing minutes must not look finalized
+        frame = snapshot(db, watch_ids=[], bar=(instrument.id, "1h"), since={}, now=runner._clock(), stale_seconds=15, eurusd_live=True)
+        assert len(frame.bars) == 2
+        assert all(bar["source"] == "twelvedata" for bar in frame.bars)
+        assert all(not bar["is_final"] for bar in frame.bars)
+
+
 def test_parse_twelvedata_rest_handles_missing_volume_and_filters_open_minute() -> None:
     now = datetime(2026, 12, 21, 11, 32, 5, tzinfo=UTC)
     bars = parse_twelvedata_m1_candles(REAL_GATE_B_REST_PAYLOAD, now_utc=now)

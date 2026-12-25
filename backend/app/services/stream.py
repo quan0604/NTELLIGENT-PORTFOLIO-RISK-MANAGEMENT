@@ -22,7 +22,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.concurrency import run_in_threadpool
 
-from app.analytics.intraday import INTERVAL_SECONDS, resample_candles, source_interval
+from app.analytics.intraday import INTERVAL_SECONDS, resample_candles
 from app.core.config import Settings
 from app.core.errors import ApiError
 from app.db.models import Instrument, InstrumentCandle, LiveQuote
@@ -39,6 +39,7 @@ from app.services.instruments import (
     _plain,
     effective_source_policy,
     get_instrument,
+    stored_interval_for_instrument,
 )
 
 PING = ": ping\n\n"
@@ -243,7 +244,7 @@ def _recent_bars(
     instrument = db.scalar(select(Instrument).where(Instrument.id == instrument_id, Instrument.is_active.is_(True)))
     if instrument is None:
         return []
-    stored = source_interval(interval)
+    stored = stored_interval_for_instrument(instrument, interval, eurusd_live=eurusd_live)
     bucket = INTERVAL_SECONDS[interval]
     expected_source, allow_sim = effective_source_policy(instrument, eurusd_live=eurusd_live)
     source = _choose_source(
@@ -287,9 +288,14 @@ def _recent_bars(
         for row in rows
     ]
     bucket_final: dict[int, bool] = {}
+    bucket_count: dict[int, int] = {}
     for row in rows:
         bucket_start = _epoch(row.open_time) // bucket * bucket
         bucket_final[bucket_start] = bucket_final.get(bucket_start, True) and row.is_final
+        bucket_count[bucket_start] = bucket_count.get(bucket_start, 0) + 1
+    if source == "twelvedata" and stored == "1m":
+        expected_count = bucket // 60
+        bucket_final = {key: final and bucket_count[key] == expected_count for key, final in bucket_final.items()}
     return [
         (instrument.id, interval, source, candle, bucket_final.get(candle.open_time, False))
         for candle in resample_candles(sub, bucket)[-2:]

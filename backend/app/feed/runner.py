@@ -60,6 +60,7 @@ SOURCE_BY_NAME: dict[str, str] = {
 TWELVE_DATA_EURUSD_SYMBOL = "EUR/USD"
 _TD_MAX_OUTPUTSIZE = 5000
 _TD_MIN_OUTPUTSIZE = 20
+_TD_BOOTSTRAP_MIN_BARS = 1000
 _UNSET = object()
 REST_MAX_LIMIT: dict[str, int] = {"1m": 1000, "1h": 720, "1d": 730}
 _BACKOFF_STEPS: tuple[int, ...] = (1, 2, 4, 8, 16, 30)
@@ -534,6 +535,19 @@ class FeedRunner:
                 )
             )
 
+    def _fx_history_needs_bootstrap(self) -> bool:
+        reg = self._by_source.get(("twelvedata", TWELVE_DATA_EURUSD_SYMBOL))
+        if reg is None:
+            return False
+        with self._factory() as db:
+            count = db.scalar(select(func.count()).select_from(InstrumentCandle).where(
+                InstrumentCandle.instrument_id == reg.instrument_id,
+                InstrumentCandle.interval == "1m",
+                InstrumentCandle.source == "twelvedata",
+                InstrumentCandle.is_final.is_(True),
+            ))
+        return (count or 0) < _TD_BOOTSTRAP_MIN_BARS
+
     @property
     def fx_backfill_gap(self) -> tuple[datetime, datetime] | None:
         """Khoảng thời gian chưa bù hết sau lượt backfill Twelve Data gần nhất (nếu vượt trần outputsize=5000)."""
@@ -697,10 +711,14 @@ class FeedRunner:
         gap_seconds: float | None,
         *,
         since_open_time: datetime | None = None,
+        bootstrap: bool = False,
     ) -> int:
         self.prepare()
         accepted_at_start = self._accepted.get("twelvedata", 0)
         watermark = since_open_time if since_open_time is not None else self._fx_latest_final_open_time()
+        if bootstrap and self._fx_history_needs_bootstrap():
+            initial_start = self._clock().astimezone(UTC) - timedelta(minutes=_TD_MAX_OUTPUTSIZE - 5)
+            watermark = min(watermark, initial_start) if watermark is not None else initial_start
         candles, error, gap = await asyncio.to_thread(
             self._fetch_twelvedata_history_with_gap, gap_seconds, since_open_time=watermark
         )
@@ -750,11 +768,13 @@ class FeedRunner:
         backoff = Backoff()
         url = self._fx_ws_url()
         sub = self._fx_subscribe_payload()
+        bootstrap_attempted = False
         while not stop.is_set():
             finalizer: asyncio.Task[None] | None = None
             try:
                 async with self._fx_connect(url, sub) as stream:
-                    await self.backfill_twelvedata_async(self._gap_seconds("twelvedata"))
+                    await self.backfill_twelvedata_async(self._gap_seconds("twelvedata"), bootstrap=not bootstrap_attempted)
+                    bootstrap_attempted = True
                     finalizer = asyncio.create_task(self.run_twelvedata_finalizer(stop))
                     iterator = stream.__aiter__()
                     while not stop.is_set():

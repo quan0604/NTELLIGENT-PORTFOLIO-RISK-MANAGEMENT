@@ -87,11 +87,18 @@ def list_instruments(
     return rows
 
 
+def stored_interval_for_instrument(instrument: Instrument, interval: str, *, eurusd_live: bool) -> str:
+    """Twelve Data EURUSD is stored in minutes; aggregate those for every display interval."""
+    if eurusd_live and instrument.symbol == EURUSD:
+        return "1m"
+    return source_interval(interval)
+
+
 def candles(
     db: Session, instrument: Instrument, *, interval: str, limit: int, eurusd_live: bool = False
 ) -> CandleSeriesOut:
     """Nến của một khung. `limit` áp lên số nến sau khi gộp; trả các nến gần nhất theo thứ tự tăng dần."""
-    stored = source_interval(interval)
+    stored = stored_interval_for_instrument(instrument, interval, eurusd_live=eurusd_live)
     bucket_seconds = INTERVAL_SECONDS[interval]
     step_seconds = INTERVAL_SECONDS[stored]
     per_bucket = bucket_seconds // step_seconds
@@ -132,9 +139,13 @@ def candles(
     # Nến gộp chỉ coi là đã chốt khi MỌI nến con thuộc ô đều đã chốt; một nến con tạm
     # (thiếu một tick/REST chưa đối soát) làm cả ô là tạm.
     bucket_final: dict[int, bool] = {}
+    bucket_count: dict[int, int] = {}
     for row in ordered_rows:
         bucket_start = int(row.open_time.timestamp()) // bucket_seconds * bucket_seconds
         bucket_final[bucket_start] = bucket_final.get(bucket_start, True) and row.is_final
+        bucket_count[bucket_start] = bucket_count.get(bucket_start, 0) + 1
+    if source == "twelvedata" and stored == "1m":
+        bucket_final = {key: final and bucket_count[key] == per_bucket for key, final in bucket_final.items()}
     bars = resample_candles(sub, bucket_seconds)[-limit:]
     return CandleSeriesOut(
         instrument_id=instrument.id,
