@@ -144,7 +144,7 @@ export function runScript(bars: readonly Bar[], program: CompiledProgram): RunRe
         if (expr.op === "-") {
           return inner.map((v) => (isFiniteNumber(v) ? -v : null));
         }
-        return inner.map((v) => (isFiniteNumber(v) ? (v !== 0 ? 1 : 0) : null));
+        return inner.map((v) => (isFiniteNumber(v) ? (v === 0 ? 1 : 0) : null));
       }
       case "binary": {
         const a = evalExpr(expr.left);

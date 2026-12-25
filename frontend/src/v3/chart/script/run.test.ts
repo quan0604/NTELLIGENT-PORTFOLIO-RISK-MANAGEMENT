@@ -533,4 +533,20 @@ describe("v3 script runner", () => {
     expect(res.sub).not.toBeNull();
     expect(res.sub!.guides).toEqual([30, 70]);
   });
+
+  it("negates boolean values with unary not while preserving null warm-up", () => {
+    const program = compileOk(
+      [
+        'indicator("UnaryNot")',
+        "s = ta.sma(close, 2)",
+        "up = close > s",
+        "inv = not up",
+        "plot(inv)",
+      ].join("\n"),
+    );
+    // closes: [10, 10, 20, 10] -> sma(2): [null, 10, 15, 15]
+    // close > s: [null, 0, 1, 0] -> not (close > s): [null, 1, 0, 1]
+    const res = runScript(makeBars([10, 10, 20, 10]), program);
+    expect(res.lines[0].values).toEqual([null, 1, 0, 1]);
+  });
 });
