@@ -14,6 +14,9 @@ export interface TechnicalTabProps {
 }
 
 const INTERVAL_OPTIONS: readonly { id: InstrumentTechnicalsInterval; label: string }[] = [
+  { id: "1m", label: "1m" },
+  { id: "5m", label: "5m" },
+  { id: "15m", label: "15m" },
   { id: "hour", label: "1 giờ" },
   { id: "4hour", label: "4 giờ" },
   { id: "day", label: "Ngày" },
@@ -79,16 +82,19 @@ export function TechnicalTab({
               label="Dao động"
               score={gaugeScoreFromCounts(osc.up, osc.neutral, osc.down)}
               verdict={osc.label ?? "Chưa đủ dữ liệu"}
+              counts={{ down: osc.down, neutral: osc.neutral, up: osc.up }}
             />
             <Gauge
               label="Tổng hợp"
               score={gaugeScoreFromCounts(all.up, all.neutral, all.down)}
               verdict={all.label ?? "Chưa đủ dữ liệu"}
+              counts={{ down: all.down, neutral: all.neutral, up: all.up }}
             />
             <Gauge
               label="Trung bình động"
               score={gaugeScoreFromCounts(ma.up, ma.neutral, ma.down)}
               verdict={ma.label ?? "Chưa đủ dữ liệu"}
+              counts={{ down: ma.down, neutral: ma.neutral, up: ma.up }}
             />
           </section>
 

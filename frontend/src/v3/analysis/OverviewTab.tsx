@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { InstrumentStats } from "../../api/instruments-analysis";
 import { previewWhatIf, type WhatIfResult } from "../../api/market";
 import type { InstrumentRow } from "../../api/workspace";
 import { messageWithRequestId } from "../../api/client";
-import { nf, pct } from "../design/format";
-import { createWhatIfGuard, KIND_LABELS, PERF_ITEMS } from "./analysis-model";
+import { nf } from "../design/format";
+import { createWhatIfGuard, KIND_LABELS } from "./analysis-model";
+import { PerformanceGrid } from "./PerformanceGrid";
 
 export function formatWhatIfValue(
   raw: string | null | undefined,
@@ -29,6 +30,7 @@ export interface OverviewTabProps {
   isLive?: boolean;
   source?: string | null;
   sourceLabel?: string;
+  livePrice?: number | null;
   previewWhatIfFn?: typeof previewWhatIf;
 }
 
@@ -44,6 +46,7 @@ export function OverviewTab({
   isLive,
   source,
   sourceLabel,
+  livePrice = null,
   previewWhatIfFn = previewWhatIf,
 }: OverviewTabProps) {
   const [side, setSide] = useState<"buy" | "sell">("buy");
@@ -77,12 +80,6 @@ export function OverviewTab({
   }, [userId, instrument.id, portfolioId]);
 
   const d = instrument.price_decimals;
-  const perfValues = PERF_ITEMS.map((item) => {
-    const raw = stats?.performance?.[item.key] ?? null;
-    const num = raw !== null ? Number(raw) : null;
-    return { ...item, num: num !== null && Number.isFinite(num) ? num : null };
-  });
-  const pMax = Math.max(1, ...perfValues.map((p) => (p.num !== null ? Math.abs(p.num) : 0)));
 
   const fmtVal = (raw: string | null | undefined) => {
     if (!raw) return "—";
@@ -157,33 +154,8 @@ export function OverviewTab({
             <h2>Hiệu suất</h2>
             {statsLoading ? <span className="mut" style={{ fontSize: 12 }}>Đang tải…</span> : null}
           </div>
-          <div
-            className="card-b"
-            style={{ display: "grid", gridTemplateColumns: "repeat(6,minmax(0,1fr))", gap: 10, alignItems: "end", height: 200 }}
-          >
-            {perfValues.map((item) => {
-              const val = item.num;
-              const h = val !== null ? Math.max(4, (Math.abs(val) / pMax) * 120) : 0;
-              return (
-                <div
-                  key={item.key}
-                  style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, height: "100%", justifyContent: "flex-end" }}
-                >
-                  <span className={`num ${val === null ? "mut" : val >= 0 ? "up" : "dn"}`} style={{ fontSize: 12.5 }}>
-                    {val === null ? "—" : pct(val)}
-                  </span>
-                  {val !== null ? (
-                    <div
-                      className={`pbar ${val >= 0 ? "u" : "d"}`}
-                      style={{ "--h": `${h}px` } as CSSProperties}
-                    />
-                  ) : (
-                    <div style={{ height: 4, width: "100%", maxWidth: 44, background: "var(--line2)", borderRadius: 3 }} />
-                  )}
-                  <span className="mut" style={{ fontSize: 12 }}>{item.label}</span>
-                </div>
-              );
-            })}
+          <div className="card-b">
+            <PerformanceGrid stats={stats} livePrice={livePrice} />
           </div>
         </section>
 

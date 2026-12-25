@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   getInstrumentNews,
   getInstrumentSeasonality,
@@ -12,10 +12,11 @@ import {
 } from "../../api/instruments-analysis";
 import type { ConnectionState, QuoteEvent, StreamStatus } from "../../v2/workspace/live-model";
 import type { NewsItem } from "../../api/market";
-import type { InstrumentRow } from "../../api/workspace";
+import { getInstrumentCandles, type InstrumentRow, type WsInterval } from "../../api/workspace";
 import { arrow, nf, pct } from "../design/format";
 import { Icon } from "../design/icons";
 import type { RouteId } from "../router";
+import type { Bar } from "../chart/engine/scales";
 import {
   ANALYSIS_TABS,
   KIND_LABELS,
@@ -23,11 +24,34 @@ import {
   resolveAnalysisPriceState,
   type AnalysisTabId,
 } from "./analysis-model";
+import { computeTechnicalSummary, mergeLiveQuoteIntoBars } from "./live-technicals";
 import { NewsTab } from "./NewsTab";
 import { OverviewTab } from "./OverviewTab";
 import { RangeBar } from "./RangeBar";
 import { SeasonalTab } from "./SeasonalTab";
 import { TechnicalTab } from "./TechnicalTab";
+
+const LIVE_THROTTLE_MS = 300;
+
+function techIntervalToCandleInterval(interval: InstrumentTechnicalsInterval): WsInterval | null {
+  switch (interval) {
+    case "1m":
+      return "1m";
+    case "5m":
+      return "5m";
+    case "15m":
+      return "15m";
+    case "hour":
+      return "1h";
+    case "4hour":
+      return "4h";
+    case "day":
+      return "1d";
+    case "week":
+    case "month":
+      return null;
+  }
+}
 
 export interface AnalysisPageProps {
   userId: string | null;
@@ -39,6 +63,7 @@ export interface AnalysisPageProps {
   onNavigate: (id: RouteId, params?: Record<string, string | undefined>) => void;
   onAskAssistant: (prompt?: string) => void;
   requestedSymbol?: string | null;
+  requestedTab?: AnalysisTabId | null;
   liveQuote?: QuoteEvent | null;
   quoteAt?: number | null;
   now?: number;
@@ -65,15 +90,20 @@ export function AnalysisPage({
   onNavigate,
   onAskAssistant,
   requestedSymbol = null,
+  requestedTab = null,
   liveQuote = null,
   quoteAt = null,
   now,
   streamStatus = null,
   connection = "open",
 }: AnalysisPageProps) {
-  const [activeTab, setActiveTab] = useState<AnalysisTabId>("tq");
+  const [activeTab, setActiveTab] = useState<AnalysisTabId>(requestedTab ?? "tq");
   const [techInterval, setTechInterval] = useState<InstrumentTechnicalsInterval>("day");
   const [seasonYears, setSeasonYears] = useState<InstrumentSeasonalityYears>(3);
+
+  useEffect(() => {
+    if (requestedTab) setActiveTab(requestedTab);
+  }, [requestedTab]);
 
   const [stats, setStats] = useState<InstrumentStats | null>(null);
   const [statsLoading, setStatsLoading] = useState(false);
@@ -81,6 +111,11 @@ export function AnalysisPage({
   const [statsRetry, setStatsRetry] = useState(0);
 
   const [tech, setTech] = useState<InstrumentTechnicals | null>(null);
+  const [techCandles, setTechCandles] = useState<Bar[]>([]);
+  const [techCandlesMeta, setTechCandlesMeta] = useState<{ source: string | null; isSimulated: boolean }>({
+    source: null,
+    isSimulated: true,
+  });
   const [techLoading, setTechLoading] = useState(false);
   const [techError, setTechError] = useState(false);
   const [techRetry, setTechRetry] = useState(0);
@@ -104,6 +139,7 @@ export function AnalysisPage({
   useEffect(() => {
     setStats(null);
     setTech(null);
+    setTechCandles([]);
     setSeason(null);
     setNewsItems([]);
   }, [userId, instId]);
@@ -129,26 +165,93 @@ export function AnalysisPage({
     return () => ctrl.abort();
   }, [userId, instId, statsRetry]);
 
+  const liveCandleInterval = techIntervalToCandleInterval(techInterval);
+
   useEffect(() => {
     if (!instId || activeTab !== "kt") return;
     const ctrl = new AbortController();
     setTechLoading(true);
     setTechError(false);
-    getInstrumentTechnicals(instId, techInterval, ctrl.signal)
-      .then((res) => {
-        if (!ctrl.signal.aborted) {
-          setTech(res);
+
+    if (liveCandleInterval !== null) {
+      getInstrumentCandles(String(instId), liveCandleInterval, 500, ctrl.signal)
+        .then((res) => {
+          if (ctrl.signal.aborted) return;
+          const mapped: Bar[] = res.bars.map((b) => ({
+            t: b.open_time * 1000,
+            o: Number(b.open),
+            h: Number(b.high),
+            l: Number(b.low),
+            c: Number(b.close),
+            v: Number(b.volume),
+          }));
+          setTechCandles(mapped);
+          setTechCandlesMeta({ source: res.source, isSimulated: res.source === "simulated" || res.source === null });
           setTechLoading(false);
-        }
-      })
-      .catch(() => {
-        if (!ctrl.signal.aborted) {
-          setTechLoading(false);
-          setTechError(true);
-        }
-      });
+        })
+        .catch(() => {
+          if (!ctrl.signal.aborted) {
+            setTechLoading(false);
+            setTechError(true);
+          }
+        });
+    } else {
+      setTechCandles([]);
+      getInstrumentTechnicals(instId, techInterval, ctrl.signal)
+        .then((res) => {
+          if (!ctrl.signal.aborted) {
+            setTech(res);
+            setTechLoading(false);
+          }
+        })
+        .catch(() => {
+          if (!ctrl.signal.aborted) {
+            setTechLoading(false);
+            setTechError(true);
+          }
+        });
+    }
     return () => ctrl.abort();
-  }, [userId, instId, activeTab, techInterval, techRetry]);
+  }, [userId, instId, activeTab, techInterval, liveCandleInterval, techRetry]);
+
+  const liveQuotePrice = useMemo(() => {
+    if (!liveQuote || liveQuote.id !== instId) return null;
+    const p = Number(liveQuote.price);
+    return Number.isFinite(p) ? p : null;
+  }, [liveQuote, instId]);
+
+  const lastTechComputeRef = useRef<number>(0);
+  useEffect(() => {
+    if (!instId || activeTab !== "kt" || liveCandleInterval === null || techCandles.length === 0) return;
+
+    const run = () => {
+      lastTechComputeRef.current = Date.now();
+      const merged = mergeLiveQuoteIntoBars(techCandles, liveQuotePrice);
+      const summary = computeTechnicalSummary(merged);
+      const lastBar = merged[merged.length - 1];
+      setTech({
+        instrument_id: instId,
+        asset_id: instrument?.asset_id !== null && instrument?.asset_id !== undefined ? String(instrument.asset_id) : null,
+        source: techCandlesMeta.source,
+        interval: techInterval,
+        as_of: lastBar ? new Date(lastBar.t).toISOString().slice(0, 10) : null,
+        indicators: summary.indicators,
+        oscillators: summary.oscillators,
+        moving_averages: summary.moving_averages,
+        overall: summary.overall,
+        up_volume_share: summary.up_volume_share,
+        is_simulated: techCandlesMeta.isSimulated,
+      });
+    };
+
+    const elapsed = Date.now() - lastTechComputeRef.current;
+    if (elapsed >= LIVE_THROTTLE_MS) {
+      run();
+      return;
+    }
+    const timer = window.setTimeout(run, LIVE_THROTTLE_MS - elapsed);
+    return () => window.clearTimeout(timer);
+  }, [instId, instrument?.asset_id, activeTab, techInterval, liveCandleInterval, techCandles, techCandlesMeta, liveQuotePrice]);
 
   useEffect(() => {
     if (!instId || activeTab !== "mv") return;
@@ -373,6 +476,7 @@ export function AnalysisPage({
             isLive={priceState.isLive}
             source={priceState.source}
             sourceLabel={priceState.sourceLabel}
+            livePrice={priceState.price}
           />
         ) : null}
         {activeTab === "kt" ? (

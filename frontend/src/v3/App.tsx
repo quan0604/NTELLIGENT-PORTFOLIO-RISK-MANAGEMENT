@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { checkAiHealth, createInitialAiHealth, type AiChartSummary, type AiHealthState, type SuggestedAction } from "../api/aiChat";
 import { ApiError, apiRequest } from "../api/client";
+import type { EconomicEvent } from "../api/market";
 import { getCurrentSession, getPortfolios } from "../api/resources";
 import type { AuthSession, Portfolio } from "../api/types";
 import { listInstruments, setFlag, type InstrumentRow, type WsInterval } from "../api/workspace";
@@ -82,6 +83,7 @@ function V3Workspace() {
   const [aiDraftPrompt, setAiDraftPrompt] = useState<string | null>(null);
   const [aiHealth, setAiHealth] = useState<AiHealthState>(() => createInitialAiHealth());
   const [chartSummary, setChartSummary] = useState<AiChartSummary | null>(null);
+  const [aiEconomicEvents, setAiEconomicEvents] = useState<readonly EconomicEvent[] | null>(null);
   const [chartCommands, setChartCommands] = useState<ChartCommandItem[]>([]);
   const [reportsRefreshTick, setReportsRefreshTick] = useState(0);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -210,7 +212,11 @@ function V3Workspace() {
     toastTimers.current.set(id, timer);
   }, []);
 
-  const requestedSymbol = route.params.get("s")?.trim() ?? "";
+  const requestedSymbol = (route.params.get("symbol") ?? route.params.get("s"))?.trim() ?? "";
+  const rawRequestedTab = route.params.get("tab")?.trim() ?? "";
+  const requestedTab = (rawRequestedTab === "tq" || rawRequestedTab === "kt" || rawRequestedTab === "mv" || rawRequestedTab === "tt")
+    ? rawRequestedTab
+    : null;
   const selectedInstrument = useMemo(() => {
     return requestedSymbol
       ? instruments.find(
@@ -412,8 +418,9 @@ function V3Workspace() {
           ? Number(liveQuotes[effectiveInstrument.id].day_change_pct)
           : null,
         chartSummary: route.id === "bieu-do" ? chartSummary : null,
+        economicEvents: route.id === "bieu-do" ? aiEconomicEvents : null,
       }),
-    [route.id, activePortfolio, portfolios.length, effectiveInstrument, activeInterval, liveQuotes, chartSummary],
+    [route.id, activePortfolio, portfolios.length, effectiveInstrument, activeInterval, liveQuotes, chartSummary, aiEconomicEvents],
   );
   const handleExecuteAiAction = useCallback(
     (action: SuggestedAction) =>
@@ -661,6 +668,7 @@ function V3Workspace() {
             onNavigate={(id, params) => navigate(id, params)}
             onAskAssistant={(prompt) => handleAI(prompt)}
             requestedSymbol={requestedSymbol || null}
+            requestedTab={requestedTab}
             liveQuote={effectiveInstrument ? (liveQuotes[effectiveInstrument.id] ?? null) : null}
             quoteAt={effectiveInstrument ? (liveQuoteAt[effectiveInstrument.id] ?? null) : null}
             now={connectionAt}
@@ -717,6 +725,7 @@ function V3Workspace() {
                   chartCommands={chartCommands}
                   onConsumeChartCommand={consumeChartCommand}
                   onChartSummaryChange={setChartSummary}
+                  onEconomicEventsChange={setAiEconomicEvents}
                 />
               )
           )
