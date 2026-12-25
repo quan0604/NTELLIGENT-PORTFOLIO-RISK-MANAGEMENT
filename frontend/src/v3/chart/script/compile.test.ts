@@ -25,7 +25,7 @@ describe("v3 script compiler, templates, and highlighter", () => {
       ok: false,
       error: {
         line: 4,
-        message: 'Bản này chưa hỗ trợ hàm "ta.wma". Hỗ trợ: ta.sma, ta.ema, ta.rsi, ta.crossover, ta.crossunder.',
+        message: 'Bản này chưa hỗ trợ hàm "ta.wma". Hỗ trợ: ta.sma, ta.ema, ta.rsi, ta.macd, ta.bb, ta.atr, ta.stoch, ta.highest, ta.lowest, ta.vwap, ta.crossover, ta.crossunder.',
       },
     });
 
@@ -58,7 +58,7 @@ describe("v3 script compiler, templates, and highlighter", () => {
       ok: false,
       error: {
         line: 4,
-        message: 'Trong khối if chỉ hỗ trợ strategy.entry("tên", strategy.long) hoặc strategy.close("tên").',
+        message: 'Trong khối if chỉ hỗ trợ strategy.entry("tên", strategy.long|strategy.short), strategy.close("tên"), strategy.close_all() hoặc strategy.exit(...).',
       },
     });
 
@@ -131,10 +131,8 @@ describe("v3 script compiler, templates, and highlighter", () => {
       ok: false,
       error: { line: 2, message: "plot(...) cần tên một biến." },
     });
-    expect(compileScript('strategy("S")\nif close > 10\n    strategy.entry("M", strategy.long)')).toEqual({
-      ok: false,
-      error: { line: 2, message: "Điều kiện if chỉ hỗ trợ ta.crossover(a, b) hoặc ta.crossunder(a, b)." },
-    });
+    // Level 2: điều kiện if tổng quát (so sánh/logic) nay hợp lệ thay vì bị từ chối.
+    expect(compileScript('strategy("S")\nif close > 10\n    strategy.entry("M", strategy.long)').ok).toBe(true);
     expect(compileScript('strategy("S")\na = ta.sma(close, 5)\nif ta.crossover(a, close)')).toEqual({
       ok: false,
       error: { line: 3, message: "Khối if cần một dòng lệnh thụt vào ngay bên dưới." },
@@ -174,6 +172,178 @@ describe("v3 script compiler, templates, and highlighter", () => {
       ok: false,
       error: { line: 1, message: "Script dài quá giới hạn 300 dòng hoặc 32 KB." },
     });
+  });
+
+  it("compiles Level-2 tuple destructuring for MACD and Bollinger Bands", () => {
+    const macd = compileScript(
+      'indicator("MACD")\n[m, s, h] = ta.macd(close, 12, 26, 9)\nplot(m, color=color.blue)\nplot(s, color=color.red)\nplot(h, color=color.green)',
+    );
+    expect(macd.ok).toBe(true);
+    if (!macd.ok) return;
+    const tuple = macd.program.statements.find((s) => s.kind === "tupleDecl");
+    expect(tuple).toMatchObject({ kind: "tupleDecl", names: ["m", "s", "h"] });
+    if (tuple?.kind === "tupleDecl") {
+      expect(tuple.expr).toMatchObject({ kind: "call", fn: "macd" });
+      if (tuple.expr.kind === "call") expect(tuple.expr.args).toHaveLength(4);
+    }
+
+    const bb = compileScript('indicator("BB")\n[mid, up, lo] = ta.bb(close, 20, 2.0)\nplot(mid, color=color.orange)');
+    expect(bb.ok).toBe(true);
+    if (!bb.ok) return;
+    expect(bb.program.statements[0]).toMatchObject({ kind: "tupleDecl", names: ["mid", "up", "lo"] });
+
+    const single = compileScript('indicator("MACD")\nx = ta.macd(close, 12, 26, 9)\nplot(x)');
+    expect(single.ok).toBe(false);
+    if (!single.ok) expect(single.error.line).toBe(2);
+  });
+
+  it("compiles Level-2 additional indicators and price sources", () => {
+    const res = compileScript(
+      [
+        'indicator("I")',
+        "a = ta.atr(14)",
+        "st = ta.stoch(close, high, low, 14)",
+        "hi = ta.highest(high, 20)",
+        "lo = ta.lowest(low, 20)",
+        "v = ta.vwap",
+        "v2 = ta.vwap(hlc3)",
+        "src = volume + hlc3 + hl2 + ohlc4",
+        "plot(a)",
+        "plot(st)",
+        "plot(hi)",
+        "plot(lo)",
+        "plot(v)",
+        "plot(v2)",
+        "plot(src)",
+      ].join("\n"),
+    );
+    expect(res.ok).toBe(true);
+  });
+
+  it("compiles arithmetic, comparison, logic, bounded lookback and not expressions", () => {
+    const res = compileScript(
+      [
+        'strategy("S")',
+        "r = ta.rsi(close, 14)",
+        "e200 = ta.ema(close, 200)",
+        "cond = r < 30 and close > e200 and close[1] <= e200[1]",
+        "flag = not cond",
+        "calc = close + open * 2 - volume / 100",
+        "neg = -close[1]",
+        "plot(calc, color=color.blue)",
+        "if flag",
+        '    strategy.entry("Mua", strategy.long)',
+        "if cond",
+        '    strategy.close("Mua")',
+      ].join("\n"),
+    );
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const ifs = res.program.statements.filter((s) => s.kind === "if");
+    expect(ifs).toHaveLength(2);
+    expect(ifs[0]).toMatchObject({ kind: "if", body: [{ kind: "strategyEntry", side: "long" }] });
+    expect(ifs[1]).toMatchObject({ kind: "if", body: [{ kind: "strategyClose" }] });
+    // Rules dạng cũ chỉ chiếu cho mẫu if ta.crossover/ta.crossunder thuần.
+    expect(res.program.rules).toHaveLength(0);
+  });
+
+  it("parses strategy header commission/slippage and Level-2 strategy commands", () => {
+    const res = compileScript(
+      [
+        'strategy("S", overlay=true, commission_value=0.1, slippage=2)',
+        "a = ta.sma(close, 5)",
+        "atr = ta.atr(14)",
+        "plot(a)",
+        "if close > a",
+        '    strategy.entry("Short", strategy.short)',
+        'strategy.exit("Out", "Short", loss_pct=2, profit_pct=4)',
+        'strategy.exit("TP", "Short", limit=close + 3 * atr)',
+        "if close < a",
+        "    strategy.close_all()",
+        '    strategy.exit("Trail", "Short", stop=close - 2 * atr)',
+      ].join("\n"),
+    );
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.program.commissionValuePct).toBe(0.1);
+    expect(res.program.slippageBps).toBe(2);
+    const collectExits = (stmts: typeof res.program.statements): unknown[] =>
+      stmts.flatMap((s) =>
+        s.kind === "strategyExit" ? [s] : s.kind === "if" ? collectExits(s.body) : [],
+      );
+    const exits = collectExits(res.program.statements) as Array<{
+      kind: "strategyExit";
+      spec: { id: string; fromEntry?: string; lossPct?: number; profitPct?: number; stop?: unknown };
+    }>;
+    expect(exits).toHaveLength(3);
+    const pctExit = exits.find((s) => s.kind === "strategyExit" && s.spec.id === "Out");
+    if (pctExit?.kind === "strategyExit") {
+      expect(pctExit.spec).toMatchObject({ fromEntry: "Short", lossPct: 2, profitPct: 4 });
+    }
+    const trail = exits.find((s) => s.kind === "strategyExit" && s.spec.id === "Trail");
+    if (trail?.kind === "strategyExit") {
+      expect(trail.spec.stop).toMatchObject({ kind: "binary", op: "-" });
+    }
+  });
+
+  it("records hline specs with const levels and colors", () => {
+    const res = compileScript(
+      'indicator("RSI", overlay=false)\nr = ta.rsi(close, 14)\nhline(30, color=color.gray)\nhline(70, color=color.gray)\nplot(r, color=color.purple)',
+    );
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.program.hlines).toHaveLength(2);
+    expect(res.program.hlines[0].level).toMatchObject({ kind: "const", value: 30 });
+    expect(res.program.hlines[0].color).toBe(PCOL.gray);
+  });
+
+  it("rejects out-of-range lookback and forbidden constructs with exact lines", () => {
+    const cases: Array<[string, string]> = [
+      ['indicator("I")\nx = close[501]\nplot(x)', "501"],
+      ['indicator("I")\nx = close[-1]\nplot(x)', "-1"],
+      ['indicator("I")\nfor i = 0 to 10\n    plot(close)', "for"],
+      ['indicator("I")\nwhile close > 1\n    plot(close)', "while"],
+      ['indicator("I")\nvar x = close\nplot(x)', "var"],
+      ['indicator("I")\nx := close\nplot(x)', ":="],
+      ['indicator("I")\nf = (x) => x\nplot(close)', "=>"],
+      ['indicator("I")\nx = close > open ? close : open\nplot(x)', "?:"],
+      ['indicator("I")\nx = request.security(1, "D", close)\nplot(x)', "request.security"],
+      ['indicator("I")\nx = ta.foo(close, 5)\nplot(x)', "ta.foo"],
+    ];
+    for (const [code, needle] of cases) {
+      const res = compileScript(code);
+      expect(res.ok, code).toBe(false);
+      if (!res.ok) {
+        expect(res.error.line, code).toBe(2);
+        expect(res.error.message, code).toContain(needle);
+      }
+    }
+  });
+
+  it("enforces variable, plot, and expression-depth hard caps", () => {
+    const manyVars = ['indicator("I")', ...Array.from({ length: 65 }, (_, i) => `v${i} = close`), "plot(v0)"].join("\n");
+    const varRes = compileScript(manyVars);
+    expect(varRes.ok).toBe(false);
+    if (!varRes.ok) {
+      expect(varRes.error.line).toBe(66);
+      expect(varRes.error.message).toContain("64");
+    }
+
+    const manyPlots = ['indicator("I")', "a = ta.sma(close, 5)", ...Array.from({ length: 33 }, () => "plot(a)")].join("\n");
+    const plotRes = compileScript(manyPlots);
+    expect(plotRes.ok).toBe(false);
+    if (!plotRes.ok) {
+      expect(plotRes.error.line).toBe(35);
+      expect(plotRes.error.message).toContain("32");
+    }
+
+    const deep = `close${"+close".repeat(19)}`;
+    const deepRes = compileScript(`indicator("I")\nx = ${deep}\nplot(x)`);
+    expect(deepRes.ok).toBe(false);
+    if (!deepRes.ok) {
+      expect(deepRes.error.line).toBe(2);
+      expect(deepRes.error.message).toContain("16");
+    }
   });
 
   it("escapes HTML in highlightScript so raw tags never appear", () => {
