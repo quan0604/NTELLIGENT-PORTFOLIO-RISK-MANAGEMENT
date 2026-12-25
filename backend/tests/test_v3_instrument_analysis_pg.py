@@ -90,11 +90,11 @@ def test_technicals_730_and_50_candles_and_4hour_from_1h(
 
     client, _ = client_a
 
-    # 730 candles -> all 14 indicators present and non-null
+    # 730 candles -> all 24 indicators present and non-null
     res730 = client.get(f"/api/v1/instruments/{xau_id}/technicals?interval=day")
     assert res730.status_code == 200
     body730 = res730.json()
-    assert len(body730["indicators"]) == 14
+    assert len(body730["indicators"]) == 24
     assert all(item["value"] is not None for item in body730["indicators"])
     assert body730["overall"]["label"] is not None
 

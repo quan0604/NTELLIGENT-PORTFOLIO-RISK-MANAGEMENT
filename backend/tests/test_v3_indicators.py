@@ -33,7 +33,7 @@ def test_labels():
 
 def test_short_history_has_no_label_and_does_not_crash():
     result = technical_summary([Bar(date(2026, 1, d), None, None, None, D(d), None) for d in (1, 2)])
-    assert result.overall.label is None and result.up_volume_share is None and len(result.indicators) == 14
+    assert result.overall.label is None and result.up_volume_share is None and len(result.indicators) == 24
     assert technical_summary([]).overall.label is None
 
 
