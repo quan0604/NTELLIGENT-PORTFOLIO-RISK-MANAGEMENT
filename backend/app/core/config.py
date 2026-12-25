@@ -133,6 +133,29 @@ class Settings(BaseSettings):
     ai_daily_limit: int = Field(default=20, ge=1, validation_alias=AliasChoices("IPRM_AI_DAILY_LIMIT", "ai_daily_limit"))
     anthropic_api_key: SecretStr = SecretStr("")
 
+    # AI chat proxy (Luồng 1 · Task 1). Chỉ đọc phía server; trống thì proxy trả trạng thái chưa cấu hình.
+    # Khóa API không bao giờ trả ra response hay ghi log.
+    ai_chat_url: str = Field(default="", validation_alias=AliasChoices("IPRM_AI_CHAT_URL", "ai_chat_url"))
+    ai_chat_api_key: SecretStr = Field(
+        default=SecretStr(""), validation_alias=AliasChoices("IPRM_AI_CHAT_API_KEY", "ai_chat_api_key")
+    )
+    ai_chat_allowed_hosts: str = Field(
+        default="*.trycloudflare.com,localhost,127.0.0.1",
+        validation_alias=AliasChoices("IPRM_AI_CHAT_ALLOWED_HOSTS", "ai_chat_allowed_hosts"),
+    )
+    ai_chat_timeout_seconds: int = Field(
+        default=60, ge=5, le=300, validation_alias=AliasChoices("IPRM_AI_CHAT_TIMEOUT_SECONDS", "ai_chat_timeout_seconds")
+    )
+    ai_chat_rate_limit_per_minute: int = Field(
+        default=20,
+        ge=1,
+        le=300,
+        validation_alias=AliasChoices("IPRM_AI_CHAT_RATE_LIMIT_PER_MINUTE", "ai_chat_rate_limit_per_minute"),
+    )
+    ai_chat_protocol_mode: Literal["v1_compat", "v2_structured"] = Field(
+        default="v1_compat", validation_alias=AliasChoices("IPRM_AI_CHAT_PROTOCOL_MODE", "ai_chat_protocol_mode")
+    )
+
     # Tiến trình feed (v3 Task 20). Chỉ dữ liệu công khai của Binance; không có khóa API.
     # live: nối WebSocket Binance cho spot và futures, mã mô phỏng vẫn chạy. simulated: toàn bộ mã là giả lập.
     feed_mode: Literal["live", "simulated"] = Field(

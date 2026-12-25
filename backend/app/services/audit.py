@@ -47,6 +47,10 @@ AUDIT_ACTIONS = frozenset(
         # Thao tác vận hành (SEC-02): dọn dữ liệu hết hạn do tiến trình maintenance chạy.
         "ops.sessions_purged",
         "ops.login_attempts_purged",
+        # AI chat proxy (Luồng 1): chỉ ghi metadata, không ghi prompt/mã/khóa.
+        "ai_chat.stream_requested",
+        "ai_chat.script_applied",
+        "ai_chat.rate_limited",
     }
 )
 
