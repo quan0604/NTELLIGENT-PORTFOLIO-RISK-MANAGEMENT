@@ -16,13 +16,11 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.api.v1.ai_chat import get_ai_http_client, get_rate_limiter
+from app.api.v1.ai_chat import _render_sse_block, get_ai_http_client, get_rate_limiter
 from app.db.models import AuditLog, User
 from app.services.ai_chat_proxy import SlidingWindowRateLimiter, session_id_for
 from tests.conftest import PASSWORD_A
 from tests.helpers import csrf_headers, register_and_login
-
-pytestmark = pytest.mark.postgres
 
 EMAIL = "ai-chat.owner@example.com"
 SERVER_KEY = "server-side-test-key"
@@ -91,6 +89,7 @@ def _user_id(db: Session, email: str = EMAIL) -> uuid.UUID:
     return user.id
 
 
+@pytest.mark.postgres
 def test_unauthenticated_rejected_401(make_app: Callable[..., object]) -> None:
     captured: list[httpx2.Request] = []
     client = _make_client(make_app, lambda _r: httpx2.Response(200, content=SSE_OK.encode()), captured)
@@ -102,6 +101,7 @@ def test_unauthenticated_rejected_401(make_app: Callable[..., object]) -> None:
     assert captured == []
 
 
+@pytest.mark.postgres
 def test_assistant_disabled_returns_403(make_app: Callable[..., object]) -> None:
     captured: list[httpx2.Request] = []
     client = _make_client(make_app, lambda _r: httpx2.Response(200, content=SSE_OK.encode()), captured)
@@ -125,11 +125,12 @@ def test_assistant_disabled_returns_403(make_app: Callable[..., object]) -> None
     )
     assert applied.status_code == 403
     assert applied.json()["error"]["code"] == "assistant_disabled"
+    assert captured == []
     # Health chỉ cần đăng nhập, không cần bật trợ lý.
     assert client.get("/api/v1/ai-chat/health").status_code == 200
-    assert captured == []
 
 
+@pytest.mark.postgres
 def test_missing_csrf_returns_403(make_app: Callable[..., object]) -> None:
     captured: list[httpx2.Request] = []
     client, _token = _enabled_user(make_app, lambda _r: httpx2.Response(200, content=SSE_OK.encode()), captured)
@@ -139,6 +140,7 @@ def test_missing_csrf_returns_403(make_app: Callable[..., object]) -> None:
     assert captured == []
 
 
+@pytest.mark.postgres
 def test_stream_proxies_sse_hides_api_key_and_sanitizes_meta(
     make_app: Callable[..., object], db_session: Session
 ) -> None:
@@ -192,6 +194,7 @@ def test_stream_proxies_sse_hides_api_key_and_sanitizes_meta(
     assert SERVER_KEY not in json.dumps(details, ensure_ascii=False)
 
 
+@pytest.mark.postgres
 def test_stream_rejects_redirect_302_and_oversized_body_413(make_app: Callable[..., object]) -> None:
     captured: list[httpx2.Request] = []
 
@@ -217,6 +220,7 @@ def test_stream_rejects_redirect_302_and_oversized_body_413(make_app: Callable[.
     assert len(captured) == 1
 
 
+@pytest.mark.postgres
 def test_rate_limit_returns_429_and_records_audit(make_app: Callable[..., object], db_session: Session) -> None:
     captured: list[httpx2.Request] = []
     client, token = _enabled_user(
@@ -235,6 +239,7 @@ def test_rate_limit_returns_429_and_records_audit(make_app: Callable[..., object
     assert len(captured) == 2
 
 
+@pytest.mark.postgres
 def test_history_enforces_user_scoped_session_id(make_app: Callable[..., object], db_session: Session) -> None:
     captured: list[httpx2.Request] = []
 
@@ -262,6 +267,7 @@ def test_history_enforces_user_scoped_session_id(make_app: Callable[..., object]
     assert captured[-1].url.path == f"/sessions/{session_id_for(uid, 'script')}"
 
 
+@pytest.mark.postgres
 def test_audit_script_apply_records_event(make_app: Callable[..., object], db_session: Session) -> None:
     captured: list[httpx2.Request] = []
     client, token = _enabled_user(make_app, lambda _r: httpx2.Response(200, json={}), captured)
@@ -277,6 +283,7 @@ def test_audit_script_apply_records_event(make_app: Callable[..., object], db_se
     assert captured == []
 
 
+@pytest.mark.postgres
 def test_health_reports_connected_and_unconfigured(make_app: Callable[..., object]) -> None:
     captured: list[httpx2.Request] = []
 
@@ -308,3 +315,53 @@ def test_health_reports_connected_and_unconfigured(make_app: Callable[..., objec
     missing = unconfigured.get("/api/v1/ai-chat/health")
     assert missing.status_code == 200
     assert missing.json()["status"] == "unconfigured"
+
+
+@pytest.mark.postgres
+def test_stream_bad_meta_json_becomes_safe_block(make_app: Callable[..., object]) -> None:
+    captured: list[httpx2.Request] = []
+    bad_sse = (
+        "event: delta\ndata: {\"text\": \"vẫn chạy\"}\n\n"
+        "event: meta\ndata: {không-phải-json!!!\n\n"
+        "event: meta\ndata: [1, 2, 3]\n\n"
+        "event: done\ndata: {}\n\n"
+    )
+    client, token = _enabled_user(
+        make_app,
+        lambda _r: httpx2.Response(200, content=bad_sse.encode(), headers={"content-type": "text/event-stream"}),
+        captured,
+    )
+    response = client.post(
+        "/api/v1/ai-chat/stream", json={"channel": "drawer", "message": "hi"}, headers=csrf_headers(token)
+    )
+    assert response.status_code == 200, response.text
+    assert "vẫn chạy" in response.text
+    assert response.text.count('"suggested_action": null') == 2
+    assert "không-phải-json" not in response.text
+    assert "[1, 2, 3]" not in response.text
+
+
+def test_render_sse_block_meta_bad_json_is_safe() -> None:
+    rendered = _render_sse_block(["event: meta", "data: {không-phải-json"])
+    assert rendered == 'event: meta\ndata: {"suggested_action": null}\n\n'
+
+
+def test_render_sse_block_meta_non_dict_is_safe() -> None:
+    for raw in ("[1, 2, 3]", '"chuỗi"', "123", "null", "true"):
+        assert _render_sse_block(["event: meta", f"data: {raw}"]) == 'event: meta\ndata: {"suggested_action": null}\n\n'
+
+
+def test_render_sse_block_meta_without_data_is_safe() -> None:
+    assert _render_sse_block(["event: meta"]) == 'event: meta\ndata: {"suggested_action": null}\n\n'
+
+
+def test_render_sse_block_meta_valid_dict_is_sanitized() -> None:
+    rendered = _render_sse_block(
+        ["event: meta", 'data: {"suggested_action": {"type": "shell_exec", "params": {}}}']
+    )
+    assert '"suggested_action": null' in rendered
+
+
+def test_render_sse_block_other_events_pass_through() -> None:
+    rendered = _render_sse_block(["event: delta", 'data: {"text": "hi"}'])
+    assert rendered == 'event: delta\ndata: {"text": "hi"}\n\n'

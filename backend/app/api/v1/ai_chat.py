@@ -17,6 +17,7 @@ from datetime import datetime
 from typing import Annotated, Any
 from urllib.parse import quote, urlparse
 
+import httpx
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import ValidationError
@@ -62,25 +63,14 @@ _MAX_STREAM_BODY_BYTES = 64 * 1024
 _UPSTREAM_ERROR_MESSAGE = "Không kết nối được AI server. Vui lòng thử lại sau."
 
 
-def _load_async_client_type() -> Any:
-    """Trả lớp AsyncClient khả dụng: `httpx` nếu môi trường có, còn không dùng `httpx2` (dev)."""
-    try:
-        import httpx
-
-        return httpx.AsyncClient
-    except ImportError:
-        import httpx2
-
-        return httpx2.AsyncClient
-
-
 async def get_ai_http_client(settings: AppSettings) -> AsyncIterator[Any]:
     """HTTP client tới upstream: timeout từ cấu hình server, tuyệt đối không follow redirect.
 
+    `httpx` là dependency runtime (xem pyproject.toml) nên production không cài nhóm dev
+    vẫn chạy được. Mọi call site (send/get/delete) cũng truyền `follow_redirects=False`.
     Test thay dependency này bằng client dùng MockTransport.
     """
-    client_type = _load_async_client_type()
-    client = client_type(timeout=settings.ai_chat_timeout_seconds, follow_redirects=False)
+    client = httpx.AsyncClient(timeout=settings.ai_chat_timeout_seconds, follow_redirects=False)
     try:
         yield client
     finally:
@@ -160,8 +150,16 @@ def _error_stream_response() -> StreamingResponse:
     )
 
 
+_SAFE_META_BLOCK = 'event: meta\ndata: {"suggested_action": null}\n\n'
+
+
 def _render_sse_block(lines: list[str]) -> str:
-    """Dựng lại một khối SSE; khối `meta` được làm sạch `suggested_action` trước khi trả."""
+    """Dựng lại một khối SSE; khối `meta` được làm sạch `suggested_action` trước khi trả.
+
+    Khối `meta` có JSON hỏng cú pháp hoặc không phải dict (upstream lỗi) không bao giờ
+    được đẩy nguyên văn xuống client: trả khối meta an toàn với `suggested_action: null`
+    và giữ luồng SSE tiếp tục bình thường.
+    """
     event = ""
     data_lines: list[str] = []
     for line in lines:
@@ -169,14 +167,17 @@ def _render_sse_block(lines: list[str]) -> str:
             event = line[len("event:") :].strip()
         elif line.startswith("data:"):
             data_lines.append(line[len("data:") :].lstrip())
-    if event == "meta" and data_lines:
-        try:
-            payload = json.loads("\n".join(data_lines))
-        except (TypeError, ValueError):
-            payload = None
+    if event == "meta":
+        payload: Any = None
+        if data_lines:
+            try:
+                payload = json.loads("\n".join(data_lines))
+            except (TypeError, ValueError):
+                payload = None
         if isinstance(payload, dict):
             cleaned = sanitize_meta_payload(payload)
             return f"event: meta\ndata: {json.dumps(cleaned, ensure_ascii=False)}\n\n"
+        return _SAFE_META_BLOCK
     return "\n".join(lines) + "\n\n"
 
 
