@@ -1,6 +1,21 @@
 import type { Bar } from "../engine/scales";
 import { ema, sma, type ComputedSeries, type ComputedSubPane } from "../indicators";
-import type { CompiledProgram, ScriptRule } from "./compile";
+import type { CompiledProgram, ExprNode, StatementNode, StrategyExitSpec } from "./ast";
+import {
+  atrSeries,
+  bbSeries,
+  highestSeries,
+  lowestSeries,
+  macdSeries,
+  rsiNullable,
+  stochSeries,
+  vwapSeries,
+  type Series,
+} from "./ta";
+
+export { rsiNullable } from "./ta";
+
+export type ScriptExitReason = "signal" | "tp" | "sl" | "reverse" | "liquidation" | "open";
 
 export interface ScriptTrade {
   ei: number;
@@ -10,6 +25,8 @@ export interface ScriptTrade {
   eq: number;
   pnl: number;
   open?: boolean;
+  side: "long" | "short";
+  exitReason: ScriptExitReason;
 }
 
 export interface ScriptStats {
@@ -24,6 +41,8 @@ export interface ScriptStats {
   winRatePct: number;
   profitFactor: number | null;
   maxDrawdownPct: number;
+  commissionValuePct: number;
+  slippageBps: number;
 }
 
 export interface RunResult {
@@ -38,95 +57,268 @@ export interface RunResult {
 
 const INITIAL_EQUITY = 10_000;
 
-/**
- * RSI làm mượt Wilder hỗ trợ chuỗi có `null` ở đầu (warm-up) hoặc khoảng trống ở giữa.
- * Khi gặp `null` / non-finite, bộ làm mượt đặt lại và chỉ phát giá trị mới sau khi có đủ
- * `n` biến động liên tiếp hợp lệ (`n + 1` giá trị hợp lệ liên tiếp), giữ nguyên chỉ số thời gian.
- */
-export function rsiNullable(values: readonly (number | null)[], n = 14): (number | null)[] {
-  const out = new Array<number | null>(values.length).fill(null);
-  if (n <= 0 || values.length <= n) return out;
+type Side = "long" | "short";
 
-  let hasPrev = false;
-  let prevVal = 0;
-  let diffCount = 0;
-  let gain = 0;
-  let loss = 0;
+interface Position {
+  id: string;
+  side: Side;
+  ei: number;
+  ep: number;
+  eq: number;
+  stop?: number;
+  limit?: number;
+}
 
-  for (let i = 0; i < values.length; i += 1) {
-    const val = values[i];
-    if (val === null || !Number.isFinite(val)) {
-      hasPrev = false;
-      diffCount = 0;
-      gain = 0;
-      loss = 0;
-      continue;
-    }
-    if (!hasPrev) {
-      hasPrev = true;
-      prevVal = val;
-      continue;
-    }
-    const ch = val - prevVal;
-    prevVal = val;
-    const up = Math.max(ch, 0);
-    const dn = Math.max(-ch, 0);
-    diffCount += 1;
-    if (diffCount < n) {
-      gain += up;
-      loss += dn;
-    } else if (diffCount === n) {
-      gain = (gain + up) / n;
-      loss = (loss + dn) / n;
-      out[i] = loss === 0 ? (gain > 0 ? 100 : 50) : 100 - 100 / (1 + gain / loss);
-    } else {
-      gain = (gain * (n - 1) + up) / n;
-      loss = (loss * (n - 1) + dn) / n;
-      out[i] = loss === 0 ? (gain > 0 ? 100 : 50) : 100 - 100 / (1 + gain / loss);
-    }
+function finiteOrNull(value: number): number | null {
+  return Number.isFinite(value) ? value : null;
+}
+
+function isFiniteNumber(value: number | null | undefined): value is number {
+  return value !== null && value !== undefined && Number.isFinite(value);
+}
+
+function constValueOf(expr: ExprNode): number | undefined {
+  if (expr.kind === "const" || expr.kind === "input") return expr.value;
+  if (expr.kind === "unary" && expr.op === "-") {
+    const inner = constValueOf(expr.expr);
+    return inner === undefined ? undefined : -inner;
   }
-  return out;
+  return undefined;
+}
+
+function lenOf(expr: ExprNode | undefined, fallback: number): number {
+  const value = expr ? constValueOf(expr) : undefined;
+  return value !== undefined && Number.isFinite(value) && value > 0 ? Math.trunc(value) : fallback;
 }
 
 export function runScript(bars: readonly Bar[], program: CompiledProgram): RunResult {
-  const vars: Record<string, (number | null)[]> = {
-    close: bars.map((b) => b.c),
-    open: bars.map((b) => b.o),
-    high: bars.map((b) => b.h),
-    low: bars.map((b) => b.l),
+  const n = bars.length;
+  const env = new Map<string, Series>();
+  const nullSeriesArray: (number | null)[] = new Array<number | null>(n).fill(null);
+
+  env.set("open", bars.map((b) => finiteOrNull(b.o)));
+  env.set("high", bars.map((b) => finiteOrNull(b.h)));
+  env.set("low", bars.map((b) => finiteOrNull(b.l)));
+  env.set("close", bars.map((b) => finiteOrNull(b.c)));
+  env.set("volume", bars.map((b) => finiteOrNull(b.v)));
+  env.set(
+    "hlc3",
+    bars.map((b) =>
+      Number.isFinite(b.h) && Number.isFinite(b.l) && Number.isFinite(b.c)
+        ? finiteOrNull((b.h + b.l + b.c) / 3)
+        : null,
+    ),
+  );
+  env.set(
+    "hl2",
+    bars.map((b) => (Number.isFinite(b.h) && Number.isFinite(b.l) ? finiteOrNull((b.h + b.l) / 2) : null)),
+  );
+  env.set(
+    "ohlc4",
+    bars.map((b) =>
+      Number.isFinite(b.o) && Number.isFinite(b.h) && Number.isFinite(b.l) && Number.isFinite(b.c)
+        ? finiteOrNull((b.o + b.h + b.l + b.c) / 4)
+        : null,
+    ),
+  );
+
+  const seriesCache = new Map<ExprNode, Series>();
+  const evalExpr = (expr: ExprNode): Series => {
+    const cached = seriesCache.get(expr);
+    if (cached) return cached;
+    const result = evalExprUncached(expr);
+    seriesCache.set(expr, result);
+    return result;
   };
 
-  for (const v of program.vars) {
-    if (v.fn === "const") {
-      vars[v.id] = bars.map(() => v.len ?? 0);
-    } else if (v.fn === "ref") {
-      const srcSeries = v.src ? vars[v.src] : undefined;
-      vars[v.id] = srcSeries ? srcSeries.slice() : bars.map(() => null);
-    } else {
-      const srcSeries = v.src ? vars[v.src] : undefined;
-      const len = v.len ?? 14;
-      if (!srcSeries) {
-        vars[v.id] = bars.map(() => null);
-      } else if (v.fn === "sma") {
-        vars[v.id] = sma(srcSeries, len);
-      } else if (v.fn === "ema") {
-        vars[v.id] = ema(srcSeries, len);
-      } else {
-        vars[v.id] = rsiNullable(srcSeries, len);
+  const evalExprUncached = (expr: ExprNode): Series => {
+    switch (expr.kind) {
+      case "const":
+      case "input":
+        return new Array<number | null>(n).fill(expr.value);
+      case "source":
+      case "var":
+        return env.get(expr.name) ?? nullSeriesArray;
+      case "unary": {
+        const inner = evalExpr(expr.expr);
+        if (expr.op === "-") {
+          return inner.map((v) => (isFiniteNumber(v) ? -v : null));
+        }
+        return inner.map((v) => (isFiniteNumber(v) ? (v !== 0 ? 1 : 0) : null));
       }
+      case "binary": {
+        const a = evalExpr(expr.left);
+        const b = evalExpr(expr.right);
+        const out = new Array<number | null>(n).fill(null);
+        for (let i = 0; i < n; i += 1) {
+          const av = a[i];
+          const bv = b[i];
+          if (expr.op === "and") {
+            if (av === 0 || bv === 0) out[i] = 0;
+            else if (isFiniteNumber(av) && isFiniteNumber(bv)) out[i] = 1;
+            continue;
+          }
+          if (expr.op === "or") {
+            if ((isFiniteNumber(av) && av !== 0) || (isFiniteNumber(bv) && bv !== 0)) out[i] = 1;
+            else if (isFiniteNumber(av) && isFiniteNumber(bv)) out[i] = 0;
+            continue;
+          }
+          if (!isFiniteNumber(av) || !isFiniteNumber(bv)) continue;
+          switch (expr.op) {
+            case "+":
+              out[i] = finiteOrNull(av + bv);
+              break;
+            case "-":
+              out[i] = finiteOrNull(av - bv);
+              break;
+            case "*":
+              out[i] = finiteOrNull(av * bv);
+              break;
+            case "/":
+              // Chia cho 0 cho Infinity/NaN -> null, tuyệt đối không lọt số không hữu hạn.
+              out[i] = finiteOrNull(av / bv);
+              break;
+            case "<":
+              out[i] = av < bv ? 1 : 0;
+              break;
+            case "<=":
+              out[i] = av <= bv ? 1 : 0;
+              break;
+            case ">":
+              out[i] = av > bv ? 1 : 0;
+              break;
+            case ">=":
+              out[i] = av >= bv ? 1 : 0;
+              break;
+            case "==":
+              out[i] = av === bv ? 1 : 0;
+              break;
+            case "!=":
+              out[i] = av !== bv ? 1 : 0;
+              break;
+          }
+        }
+        return out;
+      }
+      case "call": {
+        const argSeries = expr.args.map((arg) => evalExpr(arg));
+        switch (expr.fn) {
+          case "sma":
+            return sma(argSeries[0] ?? nullSeriesArray, lenOf(expr.args[1], 14));
+          case "ema":
+            return ema(argSeries[0] ?? nullSeriesArray, lenOf(expr.args[1], 14));
+          case "rsi":
+            return rsiNullable(argSeries[0] ?? nullSeriesArray, lenOf(expr.args[1], 14));
+          case "atr":
+            return atrSeries(
+              env.get("high") ?? nullSeriesArray,
+              env.get("low") ?? nullSeriesArray,
+              env.get("close") ?? nullSeriesArray,
+              lenOf(expr.args[0], 14),
+            );
+          case "stoch":
+            return stochSeries(
+              argSeries[0] ?? nullSeriesArray,
+              argSeries[1] ?? nullSeriesArray,
+              argSeries[2] ?? nullSeriesArray,
+              lenOf(expr.args[3], 14),
+            );
+          case "highest":
+            return highestSeries(argSeries[0] ?? nullSeriesArray, lenOf(expr.args[1], 14));
+          case "lowest":
+            return lowestSeries(argSeries[0] ?? nullSeriesArray, lenOf(expr.args[1], 14));
+          case "vwap": {
+            const prices = expr.args.length > 0 ? argSeries[0] : (env.get("hlc3") ?? nullSeriesArray);
+            return vwapSeries(prices, env.get("volume") ?? nullSeriesArray);
+          }
+          case "crossover":
+          case "crossunder": {
+            const a = argSeries[0] ?? nullSeriesArray;
+            const b = argSeries[1] ?? nullSeriesArray;
+            const out = new Array<number | null>(n).fill(0);
+            for (let i = 1; i < n; i += 1) {
+              const a0 = a[i - 1];
+              const a1 = a[i];
+              const b0 = b[i - 1];
+              const b1 = b[i];
+              if (!isFiniteNumber(a0) || !isFiniteNumber(a1) || !isFiniteNumber(b0) || !isFiniteNumber(b1)) continue;
+              out[i] = expr.fn === "crossover" ? (a0 <= b0 && a1 > b1 ? 1 : 0) : a0 >= b0 && a1 < b1 ? 1 : 0;
+            }
+            return out;
+          }
+          case "macd":
+          case "bb":
+            // Bộ ba giá trị chỉ xuất hiện qua tupleDecl; dùng trong biểu thức đơn lẻ -> null.
+            return nullSeriesArray;
+        }
+        return nullSeriesArray;
+      }
+      case "index": {
+        const base = evalExpr(expr.expr);
+        const out = new Array<number | null>(n).fill(null);
+        for (let i = expr.offset; i < n; i += 1) {
+          const v = base[i - expr.offset];
+          out[i] = isFiniteNumber(v) ? v : null;
+        }
+        return out;
+      }
+    }
+  };
+
+  const plotLines: { values: (number | null)[]; color: string }[] = [];
+  const hlineLevels: number[] = [];
+
+  for (const stmt of program.statements) {
+    switch (stmt.kind) {
+      case "varDecl":
+        env.set(stmt.name, evalExpr(stmt.expr));
+        break;
+      case "tupleDecl": {
+        const expr = stmt.expr;
+        if (expr.kind === "call" && expr.fn === "macd") {
+          const src = evalExpr(expr.args[0]);
+          const parts = macdSeries(src, lenOf(expr.args[1], 12), lenOf(expr.args[2], 26), lenOf(expr.args[3], 9));
+          env.set(stmt.names[0], parts.macd);
+          env.set(stmt.names[1], parts.signal);
+          env.set(stmt.names[2], parts.histogram);
+        } else if (expr.kind === "call" && expr.fn === "bb") {
+          const src = evalExpr(expr.args[0]);
+          const mult = constValueOf(expr.args[2]) ?? 2;
+          const parts = bbSeries(src, lenOf(expr.args[1], 20), mult);
+          env.set(stmt.names[0], parts.mid);
+          env.set(stmt.names[1], parts.upper);
+          env.set(stmt.names[2], parts.lower);
+        } else {
+          for (const name of stmt.names) env.set(name, nullSeriesArray);
+        }
+        break;
+      }
+      case "plot":
+        plotLines.push({ values: [...evalExpr(stmt.expr)], color: stmt.color });
+        break;
+      case "hline": {
+        const series = evalExpr(stmt.level);
+        for (let i = series.length - 1; i >= 0; i -= 1) {
+          if (isFiniteNumber(series[i])) {
+            hlineLevels.push(series[i] as number);
+            break;
+          }
+        }
+        break;
+      }
+      default:
+        break;
     }
   }
 
-  const series: ComputedSeries[] = program.plots.map((p) => ({
-    vals: vars[p.ref] ?? bars.map(() => null),
-    color: p.color,
-  }));
+  const series: ComputedSeries[] = plotLines.map((p) => ({ vals: p.values, color: p.color }));
 
   const isRsi =
-    program.plots.length === 1
-    && program.vars.find((v) => v.id === program.plots[0].ref)?.fn === "rsi";
+    program.plots.length === 1 &&
+    program.vars.find((v) => v.id === program.plots[0].ref)?.fn === "rsi";
 
   const over: ComputedSeries[] = program.overlay ? series : [];
+  const guides = hlineLevels.length > 0 ? hlineLevels : isRsi ? [30, 70] : undefined;
   const sub: ComputedSubPane | null =
     !program.overlay && series.length > 0
       ? {
@@ -135,7 +327,7 @@ export function runScript(bars: readonly Bar[], program: CompiledProgram): RunRe
           series,
           min: isRsi ? 0 : undefined,
           max: isRsi ? 100 : undefined,
-          guides: isRsi ? [30, 70] : undefined,
+          guides,
         }
       : null;
 
@@ -143,6 +335,11 @@ export function runScript(bars: readonly Bar[], program: CompiledProgram): RunRe
   const pane: "price" | "sub" = program.overlay ? "price" : "sub";
   const trades: ScriptTrade[] = [];
   const equity: number[] = [];
+
+  const commissionValuePct = program.commissionValuePct ?? 0;
+  const slippageBps = program.slippageBps ?? 0;
+  const comm = commissionValuePct / 100;
+  const slip = slippageBps / 10_000;
 
   if (!program.isStrategy) {
     return { over, sub, lines, pane, trades, equity, stats: null };
@@ -168,66 +365,195 @@ export function runScript(bars: readonly Bar[], program: CompiledProgram): RunRe
         winRatePct: 0,
         profitFactor: null,
         maxDrawdownPct: 0,
+        commissionValuePct,
+        slippageBps,
       },
     };
   }
 
-  let pos: { ei: number; ep: number; eq: number } | null = null;
-  let eq = INITIAL_EQUITY;
+  // Các lệnh exit đặt ở top-level: mức SL/TP khóa cố định tại thời điểm vào lệnh.
+  const topLevelExits: StrategyExitSpec[] = program.statements.flatMap((s) =>
+    s.kind === "strategyExit" ? [s.spec] : [],
+  );
 
-  const crossed = (rule: ScriptRule, i: number): boolean => {
-    const a = vars[rule.a];
-    const b = vars[rule.b];
-    if (!a || !b) return false;
-    const a0 = a[i - 1];
-    const a1 = a[i];
-    const b0 = b[i - 1];
-    const b1 = b[i];
-    if (
-      a0 === null || a0 === undefined
-      || a1 === null || a1 === undefined
-      || b0 === null || b0 === undefined
-      || b1 === null || b1 === undefined
-    ) {
-      return false;
+  const state: { pos: Position | null; eq: number; liquidated: boolean } = {
+    pos: null,
+    eq: INITIAL_EQUITY,
+    liquidated: false,
+  };
+
+  const entryFill = (raw: number, side: Side): number => (side === "long" ? raw * (1 + slip) : raw * (1 - slip));
+  const exitFill = (raw: number, side: Side): number => (side === "long" ? raw * (1 - slip) : raw * (1 + slip));
+  const grossPnl = (p: Position, rawExit: number): number => {
+    const ef = exitFill(rawExit, p.side);
+    if (!Number.isFinite(ef) || p.ep <= 0) return -1;
+    return p.side === "long" ? ef / p.ep - 1 : 1 - ef / p.ep;
+  };
+  const eqAfterFees = (p: Position, rawExit: number): number =>
+    Math.max(0, p.eq * (1 - comm) * (1 + grossPnl(p, rawExit)) * (1 - comm));
+
+  const valueAt = (expr: ExprNode | undefined, i: number): number | undefined => {
+    if (!expr) return undefined;
+    const v = evalExpr(expr)[i];
+    return isFiniteNumber(v) ? v : undefined;
+  };
+
+  const levelsFromSpec = (
+    spec: StrategyExitSpec,
+    p: Position,
+    i: number,
+  ): { stop?: number; limit?: number } => {
+    const levels: { stop?: number; limit?: number } = {};
+    if (spec.stop) levels.stop = valueAt(spec.stop, i);
+    if (spec.limit) levels.limit = valueAt(spec.limit, i);
+    if (spec.lossPct !== undefined) {
+      levels.stop = p.side === "long" ? p.ep * (1 - spec.lossPct / 100) : p.ep * (1 + spec.lossPct / 100);
     }
-    return rule.fn === "crossover" ? a0 <= b0 && a1 > b1 : a0 >= b0 && a1 < b1;
+    if (spec.profitPct !== undefined) {
+      levels.limit = p.side === "long" ? p.ep * (1 + spec.profitPct / 100) : p.ep * (1 - spec.profitPct / 100);
+    }
+    return levels;
+  };
+
+  const closePosition = (i: number, rawPrice: number, reason: ScriptExitReason): void => {
+    if (!state.pos) return;
+    const current = state.pos;
+    const eqExit = eqAfterFees(current, rawPrice);
+    trades.push({
+      ei: current.ei,
+      ep: current.ep,
+      xi: i,
+      xp: rawPrice,
+      eq: current.eq,
+      pnl: current.eq > 0 ? eqExit / current.eq - 1 : 0,
+      side: current.side,
+      exitReason: reason,
+    });
+    state.eq = eqExit;
+    state.pos = null;
+  };
+
+  const openPosition = (id: string, side: Side, i: number): void => {
+    if (state.liquidated || state.pos) return;
+    const raw = bars[i].c;
+    if (!Number.isFinite(raw) || raw <= 0) return;
+    const opened: Position = { id, side, ei: i, ep: entryFill(raw, side), eq: state.eq };
+    for (const spec of topLevelExits) {
+      if (spec.fromEntry !== undefined && spec.fromEntry !== id) continue;
+      const levels = levelsFromSpec(spec, opened, i);
+      if (opened.stop === undefined && levels.stop !== undefined) opened.stop = levels.stop;
+      if (opened.limit === undefined && levels.limit !== undefined) opened.limit = levels.limit;
+    }
+    state.pos = opened;
+  };
+
+  const execEntry = (id: string, side: Side, i: number): void => {
+    if (state.pos && state.pos.side !== side) {
+      closePosition(i, bars[i].c, "reverse");
+    }
+    if (!state.pos) openPosition(id, side, i);
+    // Trùng chiều với vị thế đang mở: bỏ qua (không pyramiding).
+  };
+
+  const execCommand = (stmt: StatementNode, i: number): void => {
+    switch (stmt.kind) {
+      case "strategyEntry":
+        execEntry(stmt.id, stmt.side, i);
+        break;
+      case "strategyClose":
+        if (state.pos && state.pos.id === stmt.id) closePosition(i, bars[i].c, "signal");
+        break;
+      case "strategyCloseAll":
+        if (state.pos) closePosition(i, bars[i].c, "signal");
+        break;
+      case "strategyExit": {
+        // Exit ở top-level đã khóa mức khi vào lệnh; tại đây chỉ áp dụng exit trong khối if.
+        if (!state.pos) return;
+        const spec = stmt.spec;
+        if (spec.fromEntry !== undefined && spec.fromEntry !== state.pos.id) return;
+        const levels = levelsFromSpec(spec, state.pos, i);
+        if (levels.stop !== undefined) state.pos.stop = levels.stop;
+        if (levels.limit !== undefined) state.pos.limit = levels.limit;
+        break;
+      }
+      default:
+        break;
+    }
   };
 
   equity.push(INITIAL_EQUITY);
   for (let i = 1; i < bars.length; i += 1) {
-    for (const rule of program.rules) {
-      if (!crossed(rule, i)) continue;
-      if (rule.act === "entry" && !pos) {
-        pos = { ei: i, ep: bars[i].c, eq };
-      } else if (rule.act === "close" && pos) {
-        const pnl = pos.ep > 0 ? bars[i].c / pos.ep - 1 : 0;
-        eq = pos.eq * (1 + pnl);
-        trades.push({ ei: pos.ei, ep: pos.ep, xi: i, xp: bars[i].c, eq: pos.eq, pnl });
-        pos = null;
+    const bar = bars[i];
+
+    // Bước 1: kiểm tra chạm SL/TP trong nến (cùng nến chạm cả hai -> SL trước), rồi thanh lý Short.
+    if (state.pos) {
+      const p = state.pos;
+      const hitStop =
+        p.stop !== undefined && (p.side === "long" ? bar.l <= p.stop : bar.h >= p.stop);
+      const hitLimit =
+        p.limit !== undefined && (p.side === "long" ? bar.h >= p.limit : bar.l <= p.limit);
+      if (hitStop) {
+        closePosition(i, p.stop as number, "sl");
+      } else if (hitLimit) {
+        closePosition(i, p.limit as number, "tp");
+      } else if (p.side === "short" && exitFill(bar.h, "short") >= 2 * p.ep) {
+        closePosition(i, bar.h, "liquidation");
+        state.liquidated = true;
       }
     }
-    equity.push(pos && pos.ep > 0 ? pos.eq * (bars[i].c / pos.ep) : eq);
+
+    // Bước 2: đánh giá các khối if và lệnh strategy ở top-level theo đúng thứ tự khai báo.
+    for (const stmt of program.statements) {
+      if (stmt.kind === "if") {
+        const condValue = evalExpr(stmt.cond)[i];
+        if (isFiniteNumber(condValue) && condValue !== 0) {
+          for (const inner of stmt.body) execCommand(inner, i);
+        }
+      } else if (
+        stmt.kind === "strategyEntry" ||
+        stmt.kind === "strategyClose" ||
+        stmt.kind === "strategyCloseAll"
+      ) {
+        execCommand(stmt, i);
+      }
+      // strategy.exit ở top-level: đã khóa mức tại lúc vào lệnh (openPosition).
+    }
+
+    // Bước 3: ghi vốn tại mốc đóng cửa nến.
+    if (state.pos) {
+      const marked = state.pos.eq * (1 - comm) * (1 + grossPnl(state.pos, bar.c));
+      equity.push(Math.max(0, marked));
+    } else {
+      equity.push(state.eq);
+    }
   }
 
-  if (pos) {
+  const remainingPos = state.pos;
+  if (remainingPos) {
     const lastIdx = bars.length - 1;
     const lastClose = bars[lastIdx].c;
-    const pnl = pos.ep > 0 ? lastClose / pos.ep - 1 : 0;
+    const ef = exitFill(lastClose, remainingPos.side);
+    const pnl =
+      remainingPos.ep > 0 && Number.isFinite(ef)
+        ? remainingPos.side === "long"
+          ? ef / remainingPos.ep - 1
+          : 1 - ef / remainingPos.ep
+        : 0;
     trades.push({
-      ei: pos.ei,
-      ep: pos.ep,
+      ei: remainingPos.ei,
+      ep: remainingPos.ep,
       xi: null,
       xp: lastClose,
-      eq: pos.eq,
+      eq: remainingPos.eq,
       pnl,
       open: true,
+      side: remainingPos.side,
+      exitReason: "open",
     });
+    state.pos = null;
   }
 
   const closed = trades.filter((t) => !t.open);
-  // Khác biệt prototype được Chủ dự án duyệt: tính profitFactor theo tiền lãi/lỗ thực tế (vốn lúc vào × tỷ suất),
-  // không cộng trực tiếp các tỷ suất phần trăm; loại lệnh còn mở.
   let grossWin = 0;
   let grossLoss = 0;
   for (const t of closed) {
@@ -248,9 +574,7 @@ export function runScript(bars: readonly Bar[], program: CompiledProgram): RunRe
 
   const lastEq = equity[equity.length - 1] ?? INITIAL_EQUITY;
   const netPct = (lastEq / INITIAL_EQUITY - 1) * 100;
-  const winRatePct = closed.length > 0
-    ? (closed.filter((t) => t.pnl > 0).length / closed.length) * 100
-    : 0;
+  const winRatePct = closed.length > 0 ? (closed.filter((t) => t.pnl > 0).length / closed.length) * 100 : 0;
   const profitFactor = grossLoss > 0 ? grossWin / grossLoss : null;
   const maxDrawdownPct = mdd * 100;
   const hasOpen = trades.some((t) => Boolean(t.open));
@@ -274,6 +598,8 @@ export function runScript(bars: readonly Bar[], program: CompiledProgram): RunRe
       winRatePct,
       profitFactor,
       maxDrawdownPct,
+      commissionValuePct,
+      slippageBps,
     },
   };
 }

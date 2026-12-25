@@ -6,6 +6,7 @@ import { rsi } from "../indicators";
 import type { Bar } from "../engine/scales";
 import { compileScript } from "./compile";
 import { rsiNullable, runScript } from "./run";
+import { atrSeries, bbSeries, highestSeries, lowestSeries, macdSeries, stochSeries, vwapSeries } from "./ta";
 
 function makeBars(closes: readonly number[]): Bar[] {
   return closes.map((c, i) => ({
@@ -16,6 +17,17 @@ function makeBars(closes: readonly number[]): Bar[] {
     c,
     v: 100,
   }));
+}
+
+function makeOhlc(rows: readonly (readonly [number, number, number, number])[]): Bar[] {
+  return rows.map(([o, h, l, c], i) => ({ t: (i + 1) * 60_000, o, h, l, c, v: 100 }));
+}
+
+function compileOk(code: string) {
+  const compiled = compileScript(code);
+  expect(compiled.ok).toBe(true);
+  if (!compiled.ok) throw new Error(compiled.error.message);
+  return compiled.program;
 }
 
 describe("v3 script runner", () => {
@@ -271,5 +283,254 @@ describe("v3 script runner", () => {
       }),
     );
     expect(beHtml).toContain("—");
+  });
+
+  it("Level-2 ta.* series are null-safe with warm-up nulls and finite values", () => {
+    expect(highestSeries([1, 3, 2, 5], 2)).toEqual([null, 3, 3, 5]);
+    expect(lowestSeries([1, 3, 2, 5], 2)).toEqual([null, 1, 2, 2]);
+    expect(highestSeries([1, null, 2, 3], 2)).toEqual([null, null, null, 3]);
+
+    // Flat denominator (highest high == lowest low) -> stoch %K is null, never NaN.
+    expect(stochSeries([10, 10, 10], [10, 10, 10], [10, 10, 10], 2)).toEqual([null, null, null]);
+    expect(stochSeries([10, 11, 12], [10, 12, 12], [10, 10, 11], 2)).toEqual([null, 50, 100]);
+
+    // Constant price/volume -> VWAP equals the price.
+    expect(vwapSeries([10, 10, 10], [100, 100, 100])).toEqual([10, 10, 10]);
+
+    // MACD on a constant series settles to zero once warmed up.
+    const macd = macdSeries([5, 5, 5, 5, 5, 5], 2, 3, 2);
+    expect(macd.macd[0]).toBeNull();
+    expect(macd.macd[2]).toBe(0);
+    expect(macd.signal[3]).toBe(0);
+    expect(macd.histogram[3]).toBe(0);
+
+    // BB with population stdev: window [2, 4] -> mid 3, sd 1 -> [1, 3, 5] at mult 2.
+    const bb = bbSeries([2, 4], 2, 2);
+    expect(bb.mid).toEqual([null, 3]);
+    expect(bb.upper[1]).toBe(5);
+    expect(bb.lower[1]).toBe(1);
+
+    // ATR: TR = 2 every bar on h=11,l=9,c=10 -> ATR(2) seeds at index 2 with 2.
+    const atr = atrSeries([11, 11, 11, 11], [9, 9, 9, 9], [10, 10, 10, 10], 2);
+    expect(atr[0]).toBeNull();
+    expect(atr[1]).toBeNull();
+    expect(atr[2]).toBe(2);
+    expect(atr[3]).toBe(2);
+  });
+
+  it("division by zero on flat bars evaluates to null, never NaN or Infinity", () => {
+    const program = compileOk(
+      ['indicator("Flat")', "x = (close - low) / (high - low)", "plot(x)"].join("\n"),
+    );
+    const flatBars = [10, 10, 10, 10].map((c, i) => ({ t: (i + 1) * 60_000, o: c, h: c, l: c, c, v: 100 }));
+    const res = runScript(flatBars, program);
+    expect(res.lines[0].values).toEqual([null, null, null, null]);
+    expect(JSON.stringify(res.lines)).not.toContain("NaN");
+    expect(JSON.stringify(res.lines)).not.toContain("Infinity");
+  });
+
+  it("evaluates MACD/BB/ATR/Stoch/Highest/Lowest/VWAP plots finite after warm-up", () => {
+    const program = compileOk(
+      [
+        'indicator("LV2")',
+        "[m, s, h] = ta.macd(close, 2, 3, 2)",
+        "[mid, up, lo] = ta.bb(close, 3, 2)",
+        "a = ta.atr(2)",
+        "st = ta.stoch(close, high, low, 3)",
+        "hi = ta.highest(high, 3)",
+        "lw = ta.lowest(low, 3)",
+        "vw = ta.vwap",
+        "plot(m)",
+        "plot(h)",
+        "plot(up)",
+        "plot(a)",
+        "plot(st)",
+        "plot(hi)",
+        "plot(lw)",
+        "plot(vw)",
+      ].join("\n"),
+    );
+    const res = runScript(makeBars([10, 11, 12, 11, 12, 13, 12, 13]), program);
+    expect(res.lines).toHaveLength(8);
+    for (const line of res.lines) {
+      expect(line.values).toHaveLength(8);
+      for (const v of line.values) {
+        if (v !== null) expect(Number.isFinite(v)).toBe(true);
+      }
+    }
+    // Constant closes -> every MACD/BB spread collapses to zero/price level at the end.
+    const flatProgram = compileOk(
+      ['indicator("LV2F")', "[m, s, h] = ta.macd(close, 2, 3, 2)", "plot(h)"].join("\n"),
+    );
+    const flatRes = runScript(makeBars([7, 7, 7, 7, 7, 7]), flatProgram);
+    expect(flatRes.lines[0].values[5]).toBe(0);
+  });
+
+  it("reverses Long to Short on the same bar and ignores duplicate same-side entries", () => {
+    const reversal = compileOk(
+      [
+        'strategy("Rev")',
+        "nhanh = ta.sma(close, 2)",
+        "cham = ta.sma(close, 4)",
+        "plot(nhanh)",
+        "if ta.crossover(nhanh, cham)",
+        '    strategy.entry("Buy", strategy.long)',
+        "if ta.crossunder(nhanh, cham)",
+        '    strategy.entry("Sell", strategy.short)',
+      ].join("\n"),
+    );
+    const res = runScript(makeBars([10, 10, 10, 10, 20, 20, 20, 20, 10, 10, 10, 10, 10]), reversal);
+    expect(res.trades).toHaveLength(2);
+    expect(res.trades[0]).toMatchObject({ side: "long", ei: 4, ep: 20, xi: 8, xp: 10, exitReason: "reverse" });
+    expect(res.trades[1]).toMatchObject({ side: "short", ei: 8, ep: 10, open: true, exitReason: "open" });
+
+    const dupProgram = compileOk(
+      [
+        'strategy("Dup")',
+        "nhanh = ta.sma(close, 2)",
+        "cham = ta.sma(close, 4)",
+        "plot(nhanh)",
+        "if ta.crossover(nhanh, cham)",
+        '    strategy.entry("Buy", strategy.long)',
+      ].join("\n"),
+    );
+    const dupRes = runScript(makeBars([10, 10, 10, 10, 20, 12, 12, 12, 25, 26]), dupProgram);
+    expect(dupRes.trades).toHaveLength(1);
+    expect(dupRes.trades[0]).toMatchObject({ ei: 4, side: "long", open: true });
+  });
+
+  it("top-level strategy.exit locks SL/TP at entry and settles SL first when both hit", () => {
+    const header = [
+      'strategy("Lvl")',
+      "nhanh = ta.sma(close, 2)",
+      "cham = ta.sma(close, 4)",
+      "plot(nhanh)",
+      "if ta.crossover(nhanh, cham)",
+      '    strategy.entry("Buy", strategy.long)',
+    ];
+
+    const pctProgram = compileOk(
+      [...header, 'strategy.exit("Out", "Buy", loss_pct=2, profit_pct=4)'].join("\n"),
+    );
+    // Entry at bar 4 close=20 -> stop 19.6, limit 20.8. Bar 5 touches both -> SL first at 19.6.
+    const bothBars = makeOhlc([
+      [10, 11, 9, 10], [10, 11, 9, 10], [10, 11, 9, 10], [10, 11, 9, 10], [20, 21, 19, 20], [20, 21, 19, 20],
+    ]);
+    const bothRes = runScript(bothBars, pctProgram);
+    expect(bothRes.trades).toHaveLength(1);
+    expect(bothRes.trades[0]).toMatchObject({ xi: 5, exitReason: "sl" });
+    expect(bothRes.trades[0].xp).toBeCloseTo(19.6, 9);
+
+    // TP only: bar 5 low stays above the stop.
+    const tpBars = makeOhlc([
+      [10, 11, 9, 10], [10, 11, 9, 10], [10, 11, 9, 10], [10, 11, 9, 10], [20, 21, 19, 20], [20, 21, 19.9, 20.5],
+    ]);
+    const tpRes = runScript(tpBars, pctProgram);
+    expect(tpRes.trades[0]).toMatchObject({ xi: 5, exitReason: "tp" });
+    expect(tpRes.trades[0].xp).toBeCloseTo(20.8, 9);
+
+    // Price-based top-level stop locks at entry bar's close (20 - 5 = 15), not trailing.
+    const lockProgram = compileOk([...header, 'strategy.exit("Out", "Buy", stop=close - 5)'].join("\n"));
+    const lockBars = makeOhlc([
+      [10, 11, 9, 10], [10, 11, 9, 10], [10, 11, 9, 10], [10, 11, 9, 10],
+      [20, 21, 19, 20], [30, 31, 29, 30], [28, 29, 14.9, 28],
+    ]);
+    const lockRes = runScript(lockBars, lockProgram);
+    expect(lockRes.trades).toHaveLength(1);
+    expect(lockRes.trades[0]).toMatchObject({ xi: 6, xp: 15, exitReason: "sl" });
+  });
+
+  it("if-scoped strategy.exit updates the stop from current bar values", () => {
+    const program = compileOk(
+      [
+        'strategy("Trail")',
+        "a = ta.sma(close, 2)",
+        "b = ta.sma(close, 4)",
+        "plot(a)",
+        "if ta.crossover(a, b)",
+        '    strategy.entry("Buy", strategy.long)',
+        "if close < a",
+        '    strategy.exit("Trail", "Buy", stop=close - 2)',
+      ].join("\n"),
+    );
+    const bars = makeOhlc([
+      [10, 11, 9, 10], [10, 11, 9, 10], [10, 11, 9, 10], [10, 11, 9, 10],
+      [20, 21, 19, 20], // entry long at 20
+      [30, 31, 29, 30], // a=25, close>a: no trail update
+      [24, 25, 23, 24], // a=27, close<a: stop := 24-2=22
+      [24, 25, 21.5, 24], // low 21.5 <= 22 -> SL exit at 22
+    ]);
+    const res = runScript(bars, program);
+    expect(res.trades).toHaveLength(1);
+    expect(res.trades[0]).toMatchObject({ xi: 7, xp: 22, exitReason: "sl" });
+  });
+
+  it("applies commission and slippage on both sides and reports them in stats", () => {
+    const closes = [10, 10, 10, 10, 20, 20, 20, 20, 10];
+    const base = [
+      "nhanh = ta.sma(close, 2)",
+      "cham = ta.sma(close, 4)",
+      "plot(nhanh)",
+      "if ta.crossover(nhanh, cham)",
+      '    strategy.entry("Mua", strategy.long)',
+      "if ta.crossunder(nhanh, cham)",
+      '    strategy.close("Mua")',
+    ].join("\n");
+    const plainRes = runScript(makeBars(closes), compileOk(`strategy("F")\n${base}`));
+    const feeRes = runScript(
+      makeBars(closes),
+      compileOk(`strategy("F", commission_value=0.1, slippage=10)\n${base}`),
+    );
+
+    expect(feeRes.stats?.commissionValuePct).toBe(0.1);
+    expect(feeRes.stats?.slippageBps).toBe(10);
+    expect(feeRes.trades).toHaveLength(1);
+    // Entry fill 20 * 1.001, exit fill 10 * 0.999, commission 0.1% per side.
+    const expectedEq = 10_000 * (1 - 0.001) * (9.99 / 20.02) * (1 - 0.001);
+    expect(feeRes.stats!.netPct).toBeCloseTo((expectedEq / 10_000 - 1) * 100, 6);
+    expect(feeRes.stats!.netPct).toBeLessThan(plainRes.stats!.netPct);
+  });
+
+  it("force-liquidates a short at -100% loss, floors equity at 0 and blocks new entries", () => {
+    const program = compileOk(
+      [
+        'strategy("Liq")',
+        "nhanh = ta.sma(close, 2)",
+        "cham = ta.sma(close, 4)",
+        "plot(nhanh)",
+        "if ta.crossunder(nhanh, cham)",
+        '    strategy.entry("Sell", strategy.short)',
+        "if ta.crossover(nhanh, cham)",
+        '    strategy.entry("Buy", strategy.long)',
+      ].join("\n"),
+    );
+    const bars = makeOhlc([
+      [20, 21, 19, 20], [20, 21, 19, 20], [20, 21, 19, 20], [20, 21, 19, 20],
+      [10, 11, 9, 10], // crossunder -> short at 10
+      [18, 21, 12, 18], // high 21 >= 2*10 -> liquidation
+      [30, 31, 29, 30], // crossover would re-enter long, but liquidation blocks entries
+      [30, 31, 29, 30],
+    ]);
+    const res = runScript(bars, program);
+    expect(res.trades).toHaveLength(1);
+    expect(res.trades[0]).toMatchObject({ side: "short", xi: 5, exitReason: "liquidation", pnl: -1 });
+    expect(res.equity.every((e) => e >= 0)).toBe(true);
+    expect(res.equity[res.equity.length - 1]).toBe(0);
+    expect(res.stats!.closedTrades).toBe(1);
+  });
+
+  it("populates sub pane guides from hline statements", () => {
+    const program = compileOk(
+      [
+        'indicator("RSI", overlay=false)',
+        "r = ta.rsi(close, 14)",
+        "hline(30, color=color.gray)",
+        "hline(70, color=color.gray)",
+        "plot(r, color=color.purple)",
+      ].join("\n"),
+    );
+    const res = runScript(makeBars(Array.from({ length: 20 }, () => 10)), program);
+    expect(res.sub).not.toBeNull();
+    expect(res.sub!.guides).toEqual([30, 70]);
   });
 });

@@ -96,6 +96,33 @@ describe("StrategyTester and canvas trade markers (Task 45)", () => {
     expect(nullPfHtml).toContain("—");
   });
 
+  it("renders side, exit reason, and applied fee/slippage note", () => {
+    const code = [
+      'strategy("Rev", commission_value=0.1, slippage=10)',
+      "nhanh = ta.sma(close, 2)",
+      "cham = ta.sma(close, 4)",
+      "plot(nhanh)",
+      "if ta.crossover(nhanh, cham)",
+      '    strategy.entry("Buy", strategy.long)',
+      "if ta.crossunder(nhanh, cham)",
+      '    strategy.entry("Sell", strategy.short)',
+    ].join("\n");
+    const compiled = compileScript(code);
+    if (!compiled.ok) throw new Error(compiled.error.message);
+    const result = runScript(makeBars([10, 10, 10, 10, 20, 20, 20, 20, 10, 10]), compiled.program);
+    const html = renderToStaticMarkup(
+      <StrategyTester result={result} isStrategyActive={true} priceDigits={2} onOpenTemplateMa={() => {}} />,
+    );
+    expect(html).toContain("Chiều");
+    expect(html).toContain("Lý do thoát");
+    expect(html).toContain(">Long<");
+    expect(html).toContain(">Short<");
+    expect(html).toContain("Đảo chiều");
+    expect(html).toContain("Đang mở");
+    expect(html).toContain("phí 0,10%/chiều");
+    expect(html).toContain("trượt giá 10,00 bps");
+  });
+
   it("handles insufficient data (0 trades) cleanly without NaN paths", () => {
     const { result } = buildStrategySample([100, 100, 100]);
     const html = renderToStaticMarkup(

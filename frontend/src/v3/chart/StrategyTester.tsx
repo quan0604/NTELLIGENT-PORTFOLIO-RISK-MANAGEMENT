@@ -1,6 +1,6 @@
 import { nf, pct } from "../design/format";
 import { Icon } from "../design/icons";
-import type { RunResult } from "./script/run";
+import type { RunResult, ScriptExitReason, ScriptTrade } from "./script/run";
 
 export interface StrategyTesterProps {
   result: RunResult | null;
@@ -58,6 +58,29 @@ export function StrategyTester({
 
   const tradesNewest = result.trades.slice().reverse();
 
+  const exitReasonLabel = (t: ScriptTrade): string => {
+    const reason: ScriptExitReason = t.exitReason ?? (t.open ? "open" : "signal");
+    switch (reason) {
+      case "tp":
+        return "TP";
+      case "sl":
+        return "SL";
+      case "reverse":
+        return "Đảo chiều";
+      case "liquidation":
+        return "Thanh lý";
+      case "open":
+        return "Đang mở";
+      default:
+        return "Tín hiệu";
+    }
+  };
+
+  const hasFees = s.commissionValuePct > 0 || s.slippageBps > 0;
+  const feeClause = hasFees
+    ? `đã tính phí ${nf(s.commissionValuePct, 2)}%/chiều và trượt giá ${nf(s.slippageBps, 2)} bps mỗi chiều.`
+    : "không tính phí.";
+
   return (
     <div className="tester">
       <div className="tms">
@@ -91,7 +114,7 @@ export function StrategyTester({
             ) : null}
           </svg>
           <p className="mut" style={{ fontSize: 11.5, margin: "6px 0 0" }}>
-            Vốn giả định 10.000 USD, vào toàn bộ vốn, không tính phí. Kết quả trên dữ liệu quá khứ (mô phỏng)
+            Vốn giả định 10.000 USD, vào toàn bộ vốn, {feeClause} Kết quả trên dữ liệu quá khứ (mô phỏng)
             không bảo đảm kết quả tương lai và không phải khuyến nghị đầu tư.
           </p>
         </div>
@@ -102,7 +125,9 @@ export function StrategyTester({
               <tr>
                 <th>#</th>
                 <th>Vào</th>
+                <th>Chiều</th>
                 <th>Ra</th>
+                <th>Lý do thoát</th>
                 <th className="r">Lãi/lỗ</th>
               </tr>
             </thead>
@@ -112,9 +137,11 @@ export function StrategyTester({
                   <tr key={`${t.ei}-${t.xi ?? "open"}-${k}`}>
                     <td className="mut">{result.trades.length - k}</td>
                     <td className="num">{nf(t.ep, priceDigits)}</td>
+                    <td>{t.side === "short" ? "Short" : "Long"}</td>
                     <td className="num">
                       {t.open ? <span className="chip">Đang mở</span> : nf(t.xp, priceDigits)}
                     </td>
+                    <td>{exitReasonLabel(t)}</td>
                     <td className={`r num ${t.pnl >= 0 ? "up" : "dn"}`}>
                       {pct(t.pnl * 100)}
                     </td>
@@ -122,7 +149,7 @@ export function StrategyTester({
                 ))
               ) : (
                 <tr>
-                  <td colSpan={4} className="mut">
+                  <td colSpan={6} className="mut">
                     Chưa có lệnh nào trong vùng dữ liệu này.
                   </td>
                 </tr>
