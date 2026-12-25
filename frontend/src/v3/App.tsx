@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { checkAiHealth, createInitialAiHealth, type AiChartSummary, type AiHealthState, type SuggestedAction } from "../api/aiChat";
 import { ApiError, apiRequest } from "../api/client";
 import type { EconomicEvent } from "../api/market";
@@ -24,8 +24,8 @@ import { pickBadge, type BarEvent, type QuoteEvent, type StreamStatus, type View
 import { DEFAULT_INTERVAL } from "../v2/workspace/workspace-model";
 import { useLiveStream } from "../v2/workspace/useLiveStream";
 import { Icon, type IconName } from "./design/icons";
-import { isPublicRoute, navigate, parseRoute, replaceRoute, shouldConsumeGoogleParams, type RouteId } from "./router";
-import { CommandPalette } from "./shell/CommandPalette";
+import { isPublicRoute, navigate, parseRoute, replaceRoute, shouldConsumeGoogleParams, type RouteId, type RouteParams } from "./router";
+import { CommandPalette, isFocusableElement } from "./shell/CommandPalette";
 import { Rail } from "./shell/Rail";
 import { Topbar, routeTitle } from "./shell/Topbar";
 import { ErrorBlock, Loading } from "./shell/States";
@@ -79,6 +79,7 @@ function V3Workspace() {
   }>({ owner: null, quotes: {}, at: {} });
   const [connectionAt, setConnectionAt] = useState(Date.now());
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [scriptEditorRequest, setScriptEditorRequest] = useState(0);
   const [aiOpen, setAiOpen] = useState(false);
   const [aiDraftPrompt, setAiDraftPrompt] = useState<string | null>(null);
   const [aiHealth, setAiHealth] = useState<AiHealthState>(() => createInitialAiHealth());
@@ -101,10 +102,30 @@ function V3Workspace() {
     group: null,
   });
   const searchButton = useRef<HTMLButtonElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const focusReturnFrameRef = useRef<number | null>(null);
+  const scriptEditorRequestSeqRef = useRef(0);
+  const paletteOpenRef = useRef(paletteOpen);
+  paletteOpenRef.current = paletteOpen;
+  const openedAtHashRef = useRef<string | null>(null);
   const toastTimers = useRef(new Map<string, number>());
 
+  const navigateTo = useCallback((id: RouteId, params?: RouteParams) => {
+    if (id !== "bieu-do") setScriptEditorRequest(0);
+    navigate(id, params);
+  }, []);
+
   useEffect(() => {
-    const update = () => setRoute(parseRoute(window.location.hash));
+    const update = () => {
+      const nextRoute = parseRoute(window.location.hash);
+      setRoute(nextRoute);
+      if (nextRoute.id !== "bieu-do") setScriptEditorRequest(0);
+      if (paletteOpenRef.current && window.location.hash !== openedAtHashRef.current) {
+        openedAtHashRef.current = null;
+        returnFocusRef.current = null;
+        setPaletteOpen(false);
+      }
+    };
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, []);
@@ -200,6 +221,7 @@ function V3Workspace() {
   useEffect(() => () => {
     for (const timer of toastTimers.current.values()) window.clearTimeout(timer);
     toastTimers.current.clear();
+    if (focusReturnFrameRef.current !== null) cancelAnimationFrame(focusReturnFrameRef.current);
   }, []);
 
   const addToast = useCallback((title: string, body?: string, tone: ToastItem["tone"] = "normal") => {
@@ -256,7 +278,7 @@ function V3Workspace() {
   const onStreamStatus = useCallback((status: StreamStatus) => setStreamStatus(status), []);
   const onQuote = useCallback((quote: QuoteEvent) => {
     const receivedAt = Date.now();
-    if (quote.id === effectiveInstrument?.id) setViewedQuote({ state: quote.state, source: quote.source, at: receivedAt });
+    if (quote.id === effectiveInstrument?.id) setViewedQuote({ state: quote.state, source: quote.source, at: receivedAt, market_closed: quote.market_closed });
     setQuoteCache((prev) => {
       const sameOwner = prev.owner === sessionOwner;
       return {
@@ -316,10 +338,50 @@ function V3Workspace() {
     ? pickBadge({ connection, status: streamStatus, quote: viewedQuote, seriesSource, now: connectionAt, staleMs: 20_000 })
     : "idle";
 
-  const openPalette = useCallback(() => setPaletteOpen(true), []);
-  const closePalette = useCallback(() => {
+  const openPalette = useCallback((opener?: HTMLElement | null) => {
+    if (focusReturnFrameRef.current !== null) {
+      cancelAnimationFrame(focusReturnFrameRef.current);
+      focusReturnFrameRef.current = null;
+    }
+    if (!paletteOpenRef.current) {
+      const explicitOpener = opener instanceof HTMLElement ? opener : null;
+      const active = explicitOpener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+      const isValidOpener = active
+        && active !== document.body
+        && active !== document.documentElement
+        && !active.closest(".palette, .scrim");
+      returnFocusRef.current = isValidOpener ? active : null;
+    }
+    openedAtHashRef.current = window.location.hash;
+    setPaletteOpen(true);
+  }, []);
+  const closePalette = useCallback((options?: { restoreFocus?: boolean }) => {
+    openedAtHashRef.current = null;
     setPaletteOpen(false);
-    requestAnimationFrame(() => searchButton.current?.focus());
+    if (focusReturnFrameRef.current !== null) {
+      cancelAnimationFrame(focusReturnFrameRef.current);
+      focusReturnFrameRef.current = null;
+    }
+    const preferred = returnFocusRef.current;
+    returnFocusRef.current = null;
+    if (options?.restoreFocus === false) return;
+    focusReturnFrameRef.current = requestAnimationFrame(() => {
+      focusReturnFrameRef.current = null;
+      const target = preferred && isFocusableElement(preferred)
+        ? preferred
+        : searchButton.current && isFocusableElement(searchButton.current)
+          ? searchButton.current
+          : null;
+      target?.focus();
+    });
+  }, []);
+  const handleScriptEditorRequestHandled = useCallback((requestId: number) => {
+    setScriptEditorRequest((current) => (current === requestId ? 0 : current));
+  }, []);
+  const openScriptEditor = useCallback(() => {
+    const nextRequestId = ++scriptEditorRequestSeqRef.current;
+    setScriptEditorRequest(nextRequestId);
+    if (parseRoute(window.location.hash).id !== "bieu-do") navigate("bieu-do");
   }, []);
   const recheckAiHealth = useCallback(async () => {
     const seq = ++healthCheckSeqRef.current;
@@ -362,11 +424,12 @@ function V3Workspace() {
     setChartCommands((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onKeys = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setPaletteOpen((open) => !open);
+        if (paletteOpenRef.current) closePalette();
+        else openPalette();
       } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "j") {
         event.preventDefault();
         handleAI();
@@ -374,7 +437,7 @@ function V3Workspace() {
     };
     window.addEventListener("keydown", onKeys);
     return () => window.removeEventListener("keydown", onKeys);
-  }, [handleAI]);
+  }, [closePalette, handleAI, openPalette]);
 
   const toggleFlag = useCallback(async (instrument: InstrumentRow) => {
     if (!session.csrfToken) return;
@@ -681,18 +744,18 @@ function V3Workspace() {
         : <div className="card"><div className="state"><div className="ic"><Icon name={routeIcon} size={24} /></div><h3>Khung ứng dụng đã sẵn sàng</h3><p>Nội dung màn hình này sẽ được triển khai trong task giao diện tương ứng.</p></div></div>;
 
   return <div className="app">
-    <Rail route={route.id} role={session.role} theme={theme} onNavigate={(id) => navigate(id)} onThemeToggle={() => setTheme((current) => current === "dark" ? "light" : "dark")} />
-    <div className="main">
+    <Rail route={route.id} role={session.role} theme={theme} onNavigate={(id) => navigateTo(id)} onThemeToggle={() => setTheme((current) => current === "dark" ? "light" : "dark")} />
+    <div className="main" inert={paletteOpen}>
       <Topbar
         route={route.id}
         crumb={crumb}
         status={feedStatus}
         unread={unread}
         displayName={displayName || "IPRM"}
-        onSearch={openPalette}
+        onSearch={() => openPalette(searchButton.current)}
         onAI={() => handleAI()}
-        onBell={() => navigate("canh-bao")}
-        onProfile={() => navigate("ho-so")}
+        onBell={() => navigateTo("canh-bao")}
+        onProfile={() => navigateTo("ho-so")}
         searchRef={searchButton}
         aiOpen={aiOpen}
         aiStatus={aiHealth.status}
@@ -726,6 +789,8 @@ function V3Workspace() {
                   onConsumeChartCommand={consumeChartCommand}
                   onChartSummaryChange={setChartSummary}
                   onEconomicEventsChange={setAiEconomicEvents}
+                  scriptEditorRequest={scriptEditorRequest}
+                  onScriptEditorRequestHandled={handleScriptEditorRequestHandled}
                 />
               )
           )
@@ -737,9 +802,9 @@ function V3Workspace() {
       instruments={instruments}
       role={session.role}
       onClose={closePalette}
-      onNavigate={(id, params) => navigate(id, params)}
+      onNavigate={(id, params) => navigateTo(id, params)}
       onToggleFlag={(instrument) => { void toggleFlag(instrument); }}
-      onAction={(action) => { if (action === "assistant") handleAI(); else addToast("Trình soạn script", "Công cụ soạn script chưa khả dụng."); }}
+      onAction={(action) => { if (action === "assistant") handleAI(); else openScriptEditor(); }}
     />
     <AssistantDrawer
       open={aiOpen}

@@ -95,7 +95,8 @@ body:has(.auth-wrap, .app > .main > .view) {
   min-width: 0;
 }
 
-.card > .tbl {
+.card > .tbl,
+.tbl-wrap {
   display: block;
   max-width: 100%;
   overflow-x: auto;
@@ -308,15 +309,26 @@ body:has(.auth-wrap, .app > .main > .view) {
   touch-action: none;
 }
 
-.chart-wrap > .legend {
+.chart-wrap > .chart-overlay-top {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  flex: none;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.chart-overlay-top > .legend {
   position: relative;
   inset: auto;
   flex: none;
   margin: 10px 90px 0 12px;
+  max-width: calc(100% - 102px);
   z-index: 1;
 }
 
-.chart-wrap > .ind-legend {
+.chart-overlay-top > .ind-legend {
   position: relative;
   inset: auto;
   flex: none;
@@ -325,11 +337,28 @@ body:has(.auth-wrap, .app > .main > .view) {
   align-items: flex-start;
   gap: 4px;
   margin: 6px 90px 0 12px;
+  max-width: calc(100% - 102px);
   pointer-events: none;
 }
 
-.chart-wrap > .ind-legend .ichip {
+.chart-overlay-top > .ind-legend .ichip {
   pointer-events: auto;
+}
+
+.toolbar {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.toolbar .seg {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.toolbar .kbar {
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* Luồng 2: Thanh bên phải cuộn dọc mượt, Watchlist giới hạn chiều cao, Thông số mã tự nhiên */

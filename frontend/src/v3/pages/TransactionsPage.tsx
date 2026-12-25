@@ -153,7 +153,7 @@ export function TransactionsPage({
           </button>
         ))}
       </div>
-      <label className="kbar" style={{ minWidth: 220, cursor: "text" }}>
+      <label className="kbar" style={{ minWidth: 0, flex: "1 1 180px", maxWidth: "100%", cursor: "text" }}>
         <Icon name="search" size={16} />
         <input
           style={{ border: 0, background: "transparent", outline: 0, flex: 1 }}

@@ -177,6 +177,23 @@ export function AnalysisPage({
       getInstrumentCandles(String(instId), liveCandleInterval, 500, ctrl.signal)
         .then((res) => {
           if (ctrl.signal.aborted) return;
+          if (!Array.isArray(res.bars) || res.bars.length === 0) {
+            setTechCandles([]);
+            getInstrumentTechnicals(instId, techInterval, ctrl.signal)
+              .then((fallback) => {
+                if (!ctrl.signal.aborted) {
+                  setTech(fallback);
+                  setTechLoading(false);
+                }
+              })
+              .catch(() => {
+                if (!ctrl.signal.aborted) {
+                  setTechLoading(false);
+                  setTechError(true);
+                }
+              });
+            return;
+          }
           const mapped: Bar[] = res.bars.map((b) => ({
             t: b.open_time * 1000,
             o: Number(b.open),

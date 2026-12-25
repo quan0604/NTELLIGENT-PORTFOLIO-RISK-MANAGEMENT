@@ -9,10 +9,13 @@ import {
   diffProfileSettings,
   getAuthMe,
   getProfileSettings,
+  listAuthSessions,
+  revokeAuthSession,
   updateProfileSettings,
   type AuthMeInfo,
   type ProfileSettings,
   type ProfileSettingsValues,
+  type UserSessionItem,
 } from "./profile-api";
 
 export type ThemeMode = "dark" | "light";
@@ -78,6 +81,7 @@ export interface ProfilePageProps {
   onToast: (title: string, body?: string, tone?: "normal" | "warn") => void;
   initialAccount?: AuthMeInfo | null;
   initialProfile?: ProfileSettings | null;
+  initialSessions?: UserSessionItem[] | null;
   initialGoogleEnabled?: boolean;
   googleLinkedNotice?: boolean;
   googleError?: string | null;
@@ -98,6 +102,7 @@ export function ProfilePage({
   initialAccount = null,
   initialProfile = null,
   initialGoogleEnabled = false,
+  initialSessions = null,
   googleLinkedNotice = false,
   googleError = null,
   onClearGoogleParams,
@@ -123,12 +128,66 @@ export function ProfilePage({
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [changingPassword, setChangingPassword] = useState(false);
+  const [sessions, setSessions] = useState<UserSessionItem[]>(initialSessions ?? []);
+  const [sessionsLoading, setSessionsLoading] = useState(initialSessions === null);
+  const [sessionsError, setSessionsError] = useState<string | null>(null);
+  const [revokingSessionId, setRevokingSessionId] = useState<string | null>(null);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const activeUserRef = useRef<string | null>(userId);
   const saveControllerRef = useRef<AbortController | null>(null);
+  const revokeControllerRef = useRef<AbortController | null>(null);
 
   activeUserRef.current = userId;
+
+  useEffect(() => {
+    if (initialSessions !== null) return;
+    const requestUserId = userId;
+    const controller = new AbortController();
+    setSessions([]);
+    setSessionsLoading(true);
+    setSessionsError(null);
+
+    listAuthSessions(controller.signal)
+      .then((list) => {
+        if (controller.signal.aborted || activeUserRef.current !== requestUserId) return;
+        setSessions(list.items);
+        setSessionsLoading(false);
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted || activeUserRef.current !== requestUserId) return;
+        setSessionsLoading(false);
+        setSessionsError(messageWithRequestId(error, "Không tải được danh sách phiên."));
+      });
+
+    return () => {
+      controller.abort();
+      revokeControllerRef.current?.abort();
+    };
+  }, [userId, initialSessions]);
+
+  const handleRevokeSession = async (target: UserSessionItem) => {
+    if (revokingSessionId !== null || !csrfToken) return;
+    const requestUserId = userId;
+    revokeControllerRef.current?.abort();
+    const controller = new AbortController();
+    revokeControllerRef.current = controller;
+    setRevokingSessionId(target.id);
+    setSessionsError(null);
+    try {
+      await revokeAuthSession(target.id, csrfToken, controller.signal);
+      if (controller.signal.aborted || activeUserRef.current !== requestUserId) return;
+      setSessions((prev) => prev.filter((item) => item.id !== target.id));
+      onToast("Đã thu hồi phiên", target.device);
+    } catch (error) {
+      if (controller.signal.aborted || activeUserRef.current !== requestUserId) return;
+      setSessionsError(messageWithRequestId(error, "Không thu hồi được phiên. Thử lại."));
+    } finally {
+      if (!controller.signal.aborted && activeUserRef.current === requestUserId) {
+        setRevokingSessionId(null);
+      }
+    }
+  };
 
   useEffect(() => {
     if (rootRef.current) syncPills(rootRef.current);
@@ -459,14 +518,72 @@ export function ProfilePage({
 
       <section className="card">
         <div className="card-h"><h2>Phiên đăng nhập</h2></div>
-        <div className="card-b" style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-          <span className="mut">
-            Đăng nhập lúc {formatSessionTime(account?.session_created_at)} trên trình duyệt này
-          </span>
-          <div className="grow" />
-          <button type="button" className="btn" onClick={() => { void onSignOut(); }}>
-            Đăng xuất
-          </button>
+        <div className="card-b" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          {sessionsError ? (
+            <p className="err-text" role="alert" style={{ margin: 0 }}>
+              <Icon name="alert" size={14} /> {sessionsError}
+            </p>
+          ) : null}
+          {sessionsLoading ? (
+            <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+              <span className="mut">Đang tải danh sách phiên...</span>
+              <div className="grow" />
+              <button type="button" className="btn" onClick={() => { void onSignOut(); }}>
+                Đăng xuất
+              </button>
+            </div>
+          ) : sessions.length > 0 ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {sessions.map((item) => (
+                <div
+                  key={item.id}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 12,
+                    flexWrap: "wrap",
+                    paddingBottom: 10,
+                    borderBottom: "1px solid var(--line)",
+                  }}
+                >
+                  <div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <b>{item.device}</b>
+                      {item.is_current ? <span className="chip up">Phiên hiện tại</span> : null}
+                    </div>
+                    <div className="mut" style={{ fontSize: 12 }}>
+                      Đăng nhập: {formatSessionTime(item.created_at)} · Hoạt động gần nhất: {formatSessionTime(item.last_seen_at)}
+                    </div>
+                  </div>
+                  <div className="grow" />
+                  {item.is_current ? (
+                    <button type="button" className="btn" onClick={() => { void onSignOut(); }}>
+                      Đăng xuất
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn sm"
+                      disabled={revokingSessionId === item.id || !csrfToken}
+                      onClick={() => { void handleRevokeSession(item); }}
+                    >
+                      {revokingSessionId === item.id ? "Đang thu hồi..." : "Thu hồi"}
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+              <span className="mut">
+                Đăng nhập lúc {formatSessionTime(account?.session_created_at)} trên trình duyệt này
+              </span>
+              <div className="grow" />
+              <button type="button" className="btn" onClick={() => { void onSignOut(); }}>
+                Đăng xuất
+              </button>
+            </div>
+          )}
         </div>
       </section>
 

@@ -135,6 +135,7 @@ function formatSourceText(source: string | null): string {
   if (source === "simulated") return "Mô phỏng";
   if (source === "binance_spot") return "Trực tiếp · Binance Spot";
   if (source === "binance_futures") return "Trực tiếp · Binance Futures";
+  if (source === "twelvedata") return "Twelve Data";
   return `Trực tiếp · ${source}`;
 }
 
@@ -371,6 +372,8 @@ export interface WorkspacePageProps {
   onNavigate: (id: RouteId, params?: RouteParams) => void;
   onToast: (title: string, body?: string, tone?: "normal" | "warn") => void;
   onSeriesSourceChange: (source: string | null) => void;
+  scriptEditorRequest?: number;
+  onScriptEditorRequestHandled?: (requestId: number) => void;
   onAskAssistant?: (prompt?: string) => void;
   chartCommands?: readonly ChartCommandItem[];
   onConsumeChartCommand?: (id: number) => void;
@@ -405,6 +408,8 @@ export function WorkspacePage({
   onNavigate,
   onToast,
   onSeriesSourceChange,
+  scriptEditorRequest = 0,
+  onScriptEditorRequestHandled,
   onAskAssistant,
   chartCommands,
   onConsumeChartCommand,
@@ -564,6 +569,7 @@ export function WorkspacePage({
   selectedSavedScriptIdRef.current = selectedSavedScriptId;
   const scriptMutationTrackerRef = useRef(new ScriptMutationTracker());
   const dockFocusTimerRef = useRef<number | null>(null);
+  const handledScriptEditorRequestRef = useRef(0);
   const alertsRef = useRef<PriceAlert[]>([]);
   alertsRef.current = alertsState.userId === userId ? alertsState.items : [];
   const syncGateRef = useRef(new AlertSyncGate());
@@ -579,6 +585,8 @@ export function WorkspacePage({
     id: string;
     interval: WsInterval;
     source: string | null;
+    isLive: boolean;
+    expectedSource: string | null;
   } | null>(null);
 
   const isCurrentChart = chartState.key === selectionKey;
@@ -592,7 +600,14 @@ export function WorkspacePage({
     : instrumentsError;
 
   activeSelectionRef.current = activeInstrument && selectionKey
-    ? { key: selectionKey, id: String(activeInstrument.id), interval, source: seriesSource }
+    ? {
+        key: selectionKey,
+        id: String(activeInstrument.id),
+        interval,
+        source: seriesSource,
+        isLive: activeInstrument.is_live,
+        expectedSource: activeInstrument.source,
+      }
     : null;
 
   useEffect(() => {
@@ -916,7 +931,24 @@ export function WorkspacePage({
         return;
       }
 
-      if (sel.source === null || incoming.source !== sel.source) return;
+      if (sel.source === null) {
+        if (!sel.isLive || incoming.source !== sel.expectedSource) return;
+        if (activeSelectionRef.current?.key === sel.key) {
+          activeSelectionRef.current.source = incoming.source;
+        }
+        setChartState((prev) => {
+          if (prev.key !== sel.key) return prev;
+          return {
+            key: sel.key,
+            source: incoming.source,
+            bars: applyBar(prev.bars, incoming, { id: sel.id, interval: sel.interval }),
+          };
+        });
+        onSeriesSourceChange(incoming.source);
+        return;
+      }
+
+      if (incoming.source !== sel.source) return;
 
       setChartState((prev) => {
         if (prev.key !== sel.key) return prev;
@@ -926,7 +958,7 @@ export function WorkspacePage({
         };
       });
     });
-  }, [subscribeBarEvents]);
+  }, [subscribeBarEvents, onSeriesSourceChange]);
 
   // Đồng bộ lại lịch sử khi SSE kết nối lại sau khi mất kết nối
   useEffect(() => {
@@ -1018,6 +1050,13 @@ export function WorkspacePage({
       }, 60);
     }
   }, []);
+
+  useEffect(() => {
+    if (!scriptEditorRequest || scriptEditorRequest <= handledScriptEditorRequestRef.current) return;
+    handledScriptEditorRequestRef.current = scriptEditorRequest;
+    openDock("ed");
+    onScriptEditorRequestHandled?.(scriptEditorRequest);
+  }, [scriptEditorRequest, openDock, onScriptEditorRequestHandled]);
 
   const runCodeOnChart = useCallback(
     (codeToRun: string) => {
