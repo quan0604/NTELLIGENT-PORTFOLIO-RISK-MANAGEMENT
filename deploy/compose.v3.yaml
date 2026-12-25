@@ -20,6 +20,13 @@ services:
       # nhà cung cấp chỉ khai ở feed (tiến trình nối thật), không khai ở backend.
       IPRM_EURUSD_LIVE: ${IPRM_EURUSD_LIVE:-false}
       IPRM_USD_CALENDAR_LIVE: ${IPRM_USD_CALENDAR_LIVE:-false}
+      # AI chat proxy (chỉ backend đọc; khóa API không trả ra response hay ghi log).
+      IPRM_AI_CHAT_URL: ${IPRM_AI_CHAT_URL:-}
+      IPRM_AI_CHAT_API_KEY: ${IPRM_AI_CHAT_API_KEY:-}
+      IPRM_AI_CHAT_ALLOWED_HOSTS: ${IPRM_AI_CHAT_ALLOWED_HOSTS:-*.trycloudflare.com,localhost,127.0.0.1}
+      IPRM_AI_CHAT_TIMEOUT_SECONDS: ${IPRM_AI_CHAT_TIMEOUT_SECONDS:-60}
+      IPRM_AI_CHAT_RATE_LIMIT_PER_MINUTE: ${IPRM_AI_CHAT_RATE_LIMIT_PER_MINUTE:-20}
+      IPRM_AI_CHAT_PROTOCOL_MODE: ${IPRM_AI_CHAT_PROTOCOL_MODE:-v1_compat}
   maintenance:
     image: iprm-v3-backend:local
   worker:
