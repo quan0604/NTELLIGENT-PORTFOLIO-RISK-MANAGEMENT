@@ -5,6 +5,7 @@ import { AssistantDrawer } from "./AssistantDrawer";
 import {
   aiHealthDisplayMeta,
   applyStreamDelta,
+  applyStreamMeta,
   applyStreamReplace,
   canStartActionExecution,
   isAutoExecutableAction,
@@ -26,6 +27,14 @@ const CONNECTED_HEALTH: AiHealthState = {
 };
 
 describe("assistant-model", () => {
+  it("does not offer an action when the safety guard blocks the response", () => {
+    const messages: ChatMessageItem[] = [{ id: "bot", role: "assistant", content: "", streaming: true }];
+    const result = applyStreamMeta(messages, "bot", {
+      session_id: "test", sources: [], disclaimer: null, guard_blocked: true,
+      suggested_action: { type: "navigate_page", label: "Mở biểu đồ", params: { route: "bieu-do" }, confirm_required: false },
+    });
+    expect(result[0].suggestedAction).toBeNull();
+  });
   it("overwrites accumulated delta text completely on replace event", () => {
     const start: ChatMessageItem[] = [{ id: "b1", role: "assistant", content: "", streaming: true }];
     const streamed = applyStreamDelta(start, "b1", "Bạn nên mua VNM ngay");
@@ -34,6 +43,8 @@ describe("assistant-model", () => {
     const replaced = applyStreamReplace(streamed, "b1", "Tôi không đưa ra khuyến nghị đầu tư.");
     expect(replaced[0].content).toBe("Tôi không đưa ra khuyến nghị đầu tư.");
     expect(replaced[0].guardBlocked).toBe(true);
+    const withAction: ChatMessageItem[] = [{ id: "b1", role: "assistant", content: "", suggestedAction: { type: "navigate_page", label: "Mở", params: { route: "bieu-do" }, confirm_required: false } }];
+    expect(applyStreamReplace(withAction, "b1", "Không thể thực hiện.")[0].suggestedAction).toBeNull();
   });
 
   it("blocks duplicate execution while running or after done/dismissed", () => {
@@ -79,7 +90,7 @@ describe("assistant-model", () => {
         params: { action: "enable", indicators: ["rsi"] },
         confirm_required: false,
       }),
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it("parses safe text blocks into paragraphs and bullet lists", () => {
@@ -159,8 +170,9 @@ describe("AssistantDrawer SSR", () => {
     expect(html).toContain("Không phải khuyến nghị đầu tư.");
     expect(html).toContain("Đã áp dụng bộ lọc an toàn");
     expect(html).toContain("Xác nhận");
+    expect(html).toContain("Chưa thực hiện");
     expect(html).toContain("Bỏ qua");
-    expect(html).toContain("Đã áp dụng:");
+    expect(html).toContain("Đã thực hiện");
     expect(html).toContain("Bật RSI");
 
     const spoofed: ChatMessageItem[] = [

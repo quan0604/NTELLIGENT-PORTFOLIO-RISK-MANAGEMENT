@@ -2,16 +2,9 @@ import type { AiChatMeta, AiHealthState, SuggestedAction } from "../../api/aiCha
 import type { RouteId } from "../router";
 import type { ActionCardStatus, ChatMessageItem, SkillExecutionResult } from "./types";
 
-const AUTO_EXECUTABLE_TYPES = new Set<SuggestedAction["type"]>([
-  "chart_view",
-  "chart_indicator",
-  "chart_price_action",
-  "navigate_page",
-]);
-
-/** Chỉ cho phép tự áp dụng nhóm B (điều khiển UI/biểu đồ); mọi skill ghi dữ liệu luôn phải qua xác nhận. */
-export function isAutoExecutableAction(action: SuggestedAction): boolean {
-  return AUTO_EXECUTABLE_TYPES.has(action.type) && action.confirm_required === false;
+/** AI suggestions never execute without an explicit confirmation. */
+export function isAutoExecutableAction(_action: SuggestedAction): boolean {
+  return false;
 }
 
 export interface AiHealthDisplayMeta {
@@ -126,7 +119,7 @@ export function applyStreamReplace(
   messageId: string,
   fullText: string,
 ): ChatMessageItem[] {
-  return messages.map((msg) => (msg.id === messageId ? { ...msg, content: fullText, guardBlocked: true } : msg));
+  return messages.map((msg) => (msg.id === messageId ? { ...msg, content: fullText, guardBlocked: true, suggestedAction: null, actionStatus: undefined } : msg));
 }
 
 export function applyStreamMeta(
@@ -136,9 +129,10 @@ export function applyStreamMeta(
 ): ChatMessageItem[] {
   return messages.map((msg) => {
     if (msg.id !== messageId) return msg;
-    const hasAction = Boolean(meta.suggested_action);
+    const action = meta.guard_blocked || msg.guardBlocked ? null : meta.suggested_action;
+    const hasAction = Boolean(action);
     const initialStatus: ActionCardStatus | undefined = hasAction
-      ? isAutoExecutableAction(meta.suggested_action!)
+      ? isAutoExecutableAction(action!)
         ? "running"
         : "idle"
       : undefined;
@@ -147,7 +141,7 @@ export function applyStreamMeta(
       sources: Array.isArray(meta.sources) ? meta.sources : [],
       disclaimer: meta.disclaimer ?? null,
       guardBlocked: Boolean(meta.guard_blocked || msg.guardBlocked),
-      suggestedAction: meta.suggested_action ?? null,
+      suggestedAction: action ?? null,
       actionStatus: initialStatus,
     };
   });

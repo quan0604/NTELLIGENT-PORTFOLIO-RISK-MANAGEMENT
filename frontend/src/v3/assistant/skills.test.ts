@@ -75,6 +75,27 @@ afterEach(() => {
 });
 
 describe("context builder", () => {
+  it("includes only safe, available economic data and makes chart summary semantics explicit", () => {
+    const chart = computeChartSummary("EURUSD", "5m", [
+      { close: "1.1", high: "1.2", low: "1.0" },
+      { close: "1.15", high: "1.3", low: "1.05" },
+    ]);
+    expect(chart?.note).toContain("nến đầu tiên");
+    expect(chart?.note).toContain("2 nến");
+    const event = { id: "fed", title: "Fed Funds Target Rate (Upper)", country: "USD", importance: 3,
+      release_at: "2026-12-23T00:00:00Z", actual: "4.25", previous: "4.00", forecast: null,
+      unit: "%", released: true, is_simulated: false, period: "2026-12-23", status: "released" as const,
+      surprise: null, secret: "do-not-send" };
+    const ctx = buildUserContext({ routeId: "bieu-do", chartSummary: chart, economicEvents: [event] });
+    const fact = ctx.facts?.find((f) => f.id === "economic_event_1");
+    expect(fact?.value).toContain("4.25");
+    expect(fact?.value).toContain("4.00");
+    expect(fact?.value).toContain("không có");
+    expect(fact?.value).toContain("không phải giờ công bố");
+    expect(JSON.stringify(ctx)).not.toContain("do-not-send");
+    const scheduled = buildUserContext({ routeId: "bieu-do", economicEvents: [{...event, status: "scheduled", released: false, actual: "999"}] });
+    expect(JSON.stringify(scheduled)).not.toContain("999");
+  });
   it("computes chart summary and returns null for empty bars", () => {
     expect(computeChartSummary("VNM", "1h", [])).toBeNull();
     expect(
@@ -91,6 +112,7 @@ describe("context builder", () => {
       end_value: 67500,
       high: 68200,
       low: 64500,
+      note: expect.stringContaining("2 nến"),
     });
   });
 

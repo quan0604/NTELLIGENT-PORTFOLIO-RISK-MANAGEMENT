@@ -454,6 +454,7 @@ export function AssistantDrawer({
                         <div className="ai-action-status">Đã bỏ qua thao tác này.</div>
                       ) : (
                         <>
+                          {msg.actionStatus !== "running" ? <div className="ai-action-status">Chưa thực hiện. Kiểm tra và xác nhận nếu bạn muốn áp dụng.</div> : null}
                           {msg.actionStatus === "error" && msg.actionResult?.message ? (
                             <div className="ai-action-status err">{msg.actionResult.message}</div>
                           ) : null}
