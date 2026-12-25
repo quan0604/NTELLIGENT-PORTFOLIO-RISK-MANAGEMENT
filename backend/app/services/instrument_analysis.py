@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.analytics.bars import Bar
 from app.analytics.bars import performance as bars_performance
+from app.analytics.bars import performance_anchors as bars_performance_anchors
 from app.analytics.bars import resample as resample_daily_bars
 from app.analytics.indicators import technical_summary
 from app.analytics.intraday import resample_candles
@@ -35,7 +36,7 @@ from app.schemas.market import (
 )
 from app.services import instruments as instruments_service
 
-TechnicalsInterval = Literal["hour", "4hour", "day", "week", "month"]
+TechnicalsInterval = Literal["1m", "5m", "15m", "hour", "4hour", "day", "week", "month"]
 
 _SIMULATED_NEWS_TEMPLATES: dict[str, tuple[tuple[str, str, str, int], ...]] = {
     "crypto": (
@@ -211,7 +212,21 @@ def _to_bar(open_time: datetime, open_p: Decimal, high_p: Decimal, low_p: Decima
 
 
 def technicals(db: Session, instrument: Instrument, *, interval: TechnicalsInterval) -> InstrumentTechnicalsOut:
-    if interval in ("hour", "4hour"):
+    if interval in ("1m", "5m", "15m"):
+        series = instruments_service.candles(db, instrument, interval=interval, limit=500)
+        source = series.source
+        bars = [
+            _to_bar(
+                datetime.fromtimestamp(item.open_time, UTC),
+                Decimal(item.open),
+                Decimal(item.high),
+                Decimal(item.low),
+                Decimal(item.close),
+                Decimal(item.volume),
+            )
+            for item in series.bars
+        ]
+    elif interval in ("hour", "4hour"):
         raw_rows, source = _load_candles(db, instrument, stored_interval="1h", limit=1500)
         if interval == "4hour":
             candles = [
@@ -323,6 +338,7 @@ def stats(db: Session, instrument: Instrument) -> InstrumentStatsOut:
             high_52w=None,
             volume=None,
             performance={k: None for k in ("1w", "1m", "3m", "6m", "ytd", "1y")},
+            anchor_closes={k: None for k in ("1w", "1m", "3m", "6m", "ytd", "1y")},
             is_simulated=True,
         )
 
@@ -331,6 +347,7 @@ def stats(db: Session, instrument: Instrument) -> InstrumentStatsOut:
     window_52w = [r for r in raw_rows if r.open_time >= cutoff_52w]
     bars = [_to_bar(r.open_time, r.open, r.high, r.low, r.close, r.volume) for r in raw_rows]
     perf_raw = bars_performance(bars)
+    anchors_raw = bars_performance_anchors(bars)
 
     return InstrumentStatsOut(
         instrument_id=instrument.id,
@@ -342,6 +359,7 @@ def stats(db: Session, instrument: Instrument) -> InstrumentStatsOut:
         high_52w=_plain(max(r.high for r in window_52w)),
         volume=_plain(latest.volume),
         performance={key.lower(): None if val is None else str(val) for key, val in perf_raw.items()},
+        anchor_closes={key.lower(): None if val is None else _plain(val) for key, val in anchors_raw.items()},
         is_simulated=source == instruments_service.SIMULATED if source is not None else True,
     )
 

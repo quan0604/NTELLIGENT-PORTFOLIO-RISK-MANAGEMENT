@@ -33,7 +33,7 @@ router = APIRouter(tags=["instruments"])
 DbSession = Annotated[Session, Depends(get_db)]
 Kind = Literal["forex", "crypto", "commodity", "index", "stock", "etf"]
 Interval = Literal["1m", "5m", "15m", "1h", "4h", "1d"]
-TechnicalsInterval = Literal["hour", "4hour", "day", "week", "month"]
+TechnicalsInterval = Literal["1m", "5m", "15m", "hour", "4hour", "day", "week", "month"]
 
 
 @router.get("/instruments", response_model=InstrumentListOut, operation_id="listInstruments")

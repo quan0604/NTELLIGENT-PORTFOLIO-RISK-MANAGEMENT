@@ -69,21 +69,32 @@ def percent_change(now: Decimal, then: Decimal | None) -> Decimal | None:
     return ((now / then - 1) * 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
+def _period_targets(last_day: date) -> dict[str, date]:
+    return {
+        "1W": last_day - timedelta(days=7),
+        "1M": shift_months(last_day, 1),
+        "3M": shift_months(last_day, 3),
+        "6M": shift_months(last_day, 6),
+        "YTD": date(last_day.year - 1, 12, 31),
+        "1Y": shift_months(last_day, 12),
+    }
+
+
+def performance_anchors(bars: Sequence[Bar]) -> dict[str, Decimal | None]:
+    """Giá đóng cửa mốc neo gần nhất tại hoặc trước mốc của mỗi kỳ."""
+    if not bars:
+        return dict.fromkeys(PERIOD_KEYS)
+    targets = _period_targets(bars[-1].day)
+    result: dict[str, Decimal | None] = {}
+    for key in PERIOD_KEYS:
+        result[key] = next((bar.close for bar in reversed(bars) if bar.day <= targets[key]), None)
+    return result
+
+
 def performance(bars: Sequence[Bar]) -> dict[str, Decimal | None]:
     """% thay đổi của giá đóng cuối so với giá đóng gần nhất tại hoặc trước mốc của mỗi kỳ."""
     if not bars:
         return dict.fromkeys(PERIOD_KEYS)
-    last = bars[-1]
-    targets = {
-        "1W": last.day - timedelta(days=7),
-        "1M": shift_months(last.day, 1),
-        "3M": shift_months(last.day, 3),
-        "6M": shift_months(last.day, 6),
-        "YTD": date(last.day.year - 1, 12, 31),
-        "1Y": shift_months(last.day, 12),
-    }
-    result: dict[str, Decimal | None] = {}
-    for key in PERIOD_KEYS:
-        then = next((bar.close for bar in reversed(bars) if bar.day <= targets[key]), None)
-        result[key] = percent_change(last.close, then)
-    return result
+    last_close = bars[-1].close
+    anchors = performance_anchors(bars)
+    return {key: percent_change(last_close, anchors[key]) for key in PERIOD_KEYS}

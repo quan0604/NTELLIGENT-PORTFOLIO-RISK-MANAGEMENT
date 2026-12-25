@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.market import SeasonalityOut, TechnicalsOut
 
@@ -67,7 +67,7 @@ class InstrumentTechnicalsOut(TechnicalsOut):
     instrument_id: int
     asset_id: str | None = None  # type: ignore[assignment]
     source: str | None = None
-    interval: Literal["hour", "4hour", "day", "week", "month"]  # type: ignore[assignment]
+    interval: Literal["1m", "5m", "15m", "hour", "4hour", "day", "week", "month"]  # type: ignore[assignment]
 
 
 class InstrumentSeasonalityOut(SeasonalityOut):
@@ -88,4 +88,5 @@ class InstrumentStatsOut(BaseModel):
     high_52w: str | None
     volume: str | None
     performance: dict[str, str | None]
+    anchor_closes: dict[str, str | None] = Field(default_factory=dict)
     is_simulated: bool
