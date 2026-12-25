@@ -299,5 +299,8 @@ export async function executeSkillAction(
       }
       return { ok: true, message: action.label };
     }
+
+    default:
+      return { ok: false, message: "Thao tác AI này chưa được hỗ trợ." };
   }
 }

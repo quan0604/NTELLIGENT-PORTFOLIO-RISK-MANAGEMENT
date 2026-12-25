@@ -92,7 +92,7 @@ describe("assistant-model", () => {
 
 describe("AssistantDrawer SSR", () => {
   const baseProps = {
-    sessionId: "iprm-u1",
+    csrfToken: "csrf-test",
     routeId: "bieu-do" as const,
     instrumentSymbol: "VNM",
     contextLabel: "Bàn biểu đồ · VNM (1h)",
@@ -180,5 +180,18 @@ describe("AssistantDrawer SSR", () => {
     const spoofHtml = renderToStaticMarkup(<AssistantDrawer {...baseProps} open={true} initialMessages={spoofed} />);
     expect(spoofHtml).toContain("Xác nhận");
     expect(spoofHtml).not.toContain("Đã áp dụng:");
+  });
+
+  it("shows a profile CTA when the assistant is disabled (403 assistant_disabled)", () => {
+    const messages: ChatMessageItem[] = [
+      {
+        id: "m-disabled",
+        role: "assistant",
+        content: "",
+        error: "Bạn chưa bật trợ lý AI. Hãy mở trang Hồ sơ để bật trợ lý AI rồi thử lại.",
+      },
+    ];
+    const html = renderToStaticMarkup(<AssistantDrawer {...baseProps} open={true} initialMessages={messages} />);
+    expect(html).toContain("Mở Hồ sơ để bật trợ lý AI");
   });
 });

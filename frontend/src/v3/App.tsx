@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { checkAiHealth, createInitialAiHealth, isAiConfigured, type AiChartSummary, type AiHealthState, type SuggestedAction } from "../api/aiChat";
+import { checkAiHealth, createInitialAiHealth, type AiChartSummary, type AiHealthState, type SuggestedAction } from "../api/aiChat";
 import { ApiError, apiRequest } from "../api/client";
 import { getCurrentSession, getPortfolios } from "../api/resources";
 import type { AuthSession, Portfolio } from "../api/types";
@@ -317,10 +317,6 @@ function V3Workspace() {
   }, []);
   const recheckAiHealth = useCallback(async () => {
     const seq = ++healthCheckSeqRef.current;
-    if (!isAiConfigured()) {
-      setAiHealth(createInitialAiHealth());
-      return;
-    }
     setAiHealth((prev) => ({ ...prev, status: "checking" }));
     const next = await checkAiHealth();
     if (healthCheckSeqRef.current === seq) {
@@ -330,12 +326,11 @@ function V3Workspace() {
 
   useEffect(() => {
     if (session.status !== "signed-in") return;
-    if (!isAiConfigured()) return;
     void recheckAiHealth();
   }, [session.status, session.userId, recheckAiHealth]);
 
   useEffect(() => {
-    if (!aiOpen || !isAiConfigured()) return;
+    if (!aiOpen) return;
     const current = aiHealthRef.current;
     const stale = current.checkedAt === null || Date.now() - current.checkedAt > 15_000;
     if (current.status !== "connected" || stale) {
@@ -392,7 +387,6 @@ function V3Workspace() {
     () => portfolios.find((portfolio) => portfolio.id === effectivePortfolioId) ?? null,
     [portfolios, effectivePortfolioId],
   );
-  const aiSessionId = `iprm-${session.userId ?? "guest"}`;
   const aiContextLabel = useMemo(
     () =>
       summarizeContextLabel({
@@ -740,7 +734,7 @@ function V3Workspace() {
     />
     <AssistantDrawer
       open={aiOpen}
-      sessionId={aiSessionId}
+      csrfToken={session.csrfToken}
       routeId={route.id}
       instrumentSymbol={effectiveInstrument?.symbol ?? null}
       contextLabel={aiContextLabel}

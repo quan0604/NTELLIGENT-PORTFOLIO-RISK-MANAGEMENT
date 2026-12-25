@@ -2,7 +2,6 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type Keybo
 import {
   clearAiHistory,
   getAiHistory,
-  isAiConfigured,
   streamAiChat,
   type AiHealthState,
   type AiUserContext,
@@ -28,7 +27,7 @@ import type { ChatMessageItem, SkillExecutionResult } from "./types";
 
 export interface AssistantDrawerProps {
   open: boolean;
-  sessionId: string;
+  csrfToken: string | null;
   routeId: RouteId;
   instrumentSymbol?: string | null;
   contextLabel: string;
@@ -84,7 +83,7 @@ function createMessageId(prefix: string): string {
 
 export function AssistantDrawer({
   open,
-  sessionId,
+  csrfToken,
   routeId,
   instrumentSymbol,
   contextLabel,
@@ -121,15 +120,15 @@ export function AssistantDrawer({
 
   useEffect(() => {
     if (!open) return;
-    if (!historyLoadedRef.current && isAiConfigured()) {
+    if (!historyLoadedRef.current && health.status !== "unconfigured") {
       historyLoadedRef.current = true;
       const controller = new AbortController();
-      getAiHistory(sessionId, controller.signal).then((history) => {
+      getAiHistory("drawer", controller.signal).then((history) => {
         if (controller.signal.aborted || history.length === 0) return;
         setMessages((prev) => {
           if (prev.length > 0) return prev;
           return history.map((m, idx) => ({
-            id: `hist-${idx}-${sessionId}`,
+            id: `hist-${idx}`,
             role: m.role === "user" ? "user" : "assistant",
             content: m.content,
           }));
@@ -138,7 +137,7 @@ export function AssistantDrawer({
       return () => controller.abort();
     }
     return undefined;
-  }, [open, sessionId]);
+  }, [open, health.status]);
 
   useEffect(() => {
     if (!open || !draftPrompt) return;
@@ -216,7 +215,7 @@ export function AssistantDrawer({
       try {
         await streamAiChat(
           {
-            session_id: sessionId,
+            channel: "drawer",
             message: text,
             user_context: attachContext ? userContext : undefined,
           },
@@ -240,7 +239,7 @@ export function AssistantDrawer({
               setMessages((prev) => finishStreamMessage(prev, botMsgId));
             },
           },
-          controller.signal,
+          { csrfToken: csrfToken ?? "", signal: controller.signal },
         );
       } finally {
         setMessages((prev) => finishStreamMessage(prev, botMsgId));
@@ -250,7 +249,7 @@ export function AssistantDrawer({
         }
       }
     },
-    [attachContext, runActionForMessage, sending, sessionId, userContext],
+    [attachContext, csrfToken, runActionForMessage, sending, userContext],
   );
 
   const handleStop = useCallback(() => {
@@ -263,14 +262,14 @@ export function AssistantDrawer({
     if (clearing || sending) return;
     setClearing(true);
     try {
-      await clearAiHistory(sessionId);
+      await clearAiHistory("drawer", csrfToken ?? "");
     } catch {
       // Vẫn xóa lịch sử hiển thị cục bộ để người dùng bắt đầu phiên mới
     } finally {
       setMessages([]);
       setClearing(false);
     }
-  }, [clearing, sending, sessionId]);
+  }, [clearing, csrfToken, sending]);
 
   const handleCopy = useCallback(async (messageId: string, text: string) => {
     try {
@@ -418,6 +417,11 @@ export function AssistantDrawer({
                   {msg.error ? (
                     <div className="ai-error-box" role="alert">
                       {msg.error}
+                      {/chưa bật trợ lý/i.test(msg.error) ? (
+                        <button type="button" className="btn sm" onClick={onNavigateProfile}>
+                          Mở Hồ sơ để bật trợ lý AI
+                        </button>
+                      ) : null}
                     </div>
                   ) : null}
 

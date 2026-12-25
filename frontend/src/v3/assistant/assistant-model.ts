@@ -53,7 +53,7 @@ export function aiHealthDisplayMeta(health: AiHealthState): AiHealthDisplayMeta 
         tone: "warn",
         label: "Chưa cấu hình .env.local",
         topbarTitle: "Trợ lý AI (Ctrl J) — Chưa cấu hình .env.local",
-        subtitle: health.detail ?? "Thiếu VITE_AI_CHAT_URL hoặc VITE_AI_CHAT_API_KEY.",
+        subtitle: health.detail ?? "AI server chưa được cấu hình phía backend (IPRM_AI_CHAT_URL).",
       };
     case "offline": {
       const parts: string[] = [];

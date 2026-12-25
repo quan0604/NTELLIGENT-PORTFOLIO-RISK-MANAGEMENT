@@ -4,10 +4,15 @@ import type { IndicatorId } from "../v3/chart/indicators";
 import type { RouteId } from "../v3/router";
 import type { WsInterval } from "./workspace";
 
-export interface AiClientConfig {
-  baseUrl: string;
-  apiKey: string;
-}
+/**
+ * Client chat AI qua backend proxy (`/api/v1/ai-chat/*`).
+ *
+ * Toàn bộ lưu lượng AI đi qua FastAPI backend với cookie phiên + CSRF; URL upstream
+ * và khóa API chỉ tồn tại phía server nên không có bí mật AI nào trong bundle frontend.
+ * Backend tự sinh `session_id` theo tài khoản và `channel`, client không gửi session tự do.
+ */
+
+export type AiChatChannel = "drawer" | "script";
 
 export interface AiFact {
   id: string;
@@ -30,6 +35,28 @@ export interface AiChartSummary {
   note?: string;
 }
 
+export interface AiScriptError {
+  line: number;
+  message: string;
+}
+
+export interface AiScriptBacktestStats {
+  net_pct: number;
+  closed_trades: number;
+  win_rate_pct: number;
+  profit_factor: number | null;
+  max_drawdown_pct: number;
+}
+
+export interface AiScriptContext {
+  mode: "create" | "fix" | "optimize";
+  code?: string;
+  compile_error?: AiScriptError | null;
+  backtest_stats?: AiScriptBacktestStats | null;
+  symbol?: string;
+  interval?: string;
+}
+
 export interface AiUserContext {
   current_page?: RouteId;
   portfolio_label?: string;
@@ -38,6 +65,7 @@ export interface AiUserContext {
   period?: string;
   facts?: AiFact[];
   charts?: AiChartSummary[];
+  script_context?: AiScriptContext;
 }
 
 export type SuggestedAction =
@@ -105,6 +133,12 @@ export type SuggestedAction =
         open_replay?: boolean;
       };
       confirm_required: false;
+    }
+  | {
+      type: "script_propose";
+      label: string;
+      params: { kind: "indicator" | "strategy"; name: string; code: string; summary?: string };
+      confirm_required: true;
     };
 
 export interface AiChatMeta {
@@ -145,37 +179,10 @@ export interface AiHistoryMessage {
 
 const HEALTH_TIMEOUT_MS = 8_000;
 
-export function getAiClientConfig(): AiClientConfig {
-  const rawUrl = String(import.meta.env.VITE_AI_CHAT_URL ?? "").trim();
-  const rawKey = String(import.meta.env.VITE_AI_CHAT_API_KEY ?? "").trim();
+export function createInitialAiHealth(): AiHealthState {
   return {
-    baseUrl: rawUrl.replace(/\/+$/, ""),
-    apiKey: rawKey,
-  };
-}
-
-export function isAiConfigured(config: AiClientConfig = getAiClientConfig()): boolean {
-  return Boolean(config.baseUrl.trim() && config.apiKey.trim());
-}
-
-export function getAiHostLabel(baseUrl: string = getAiClientConfig().baseUrl): string | null {
-  const trimmed = baseUrl.trim().replace(/\/+$/, "");
-  if (!trimmed) return null;
-  try {
-    return new URL(trimmed).host;
-  } catch {
-    return trimmed;
-  }
-}
-
-export function createInitialAiHealth(config: AiClientConfig = getAiClientConfig()): AiHealthState {
-  const configured = isAiConfigured(config);
-  const missing: string[] = [];
-  if (!config.baseUrl.trim()) missing.push("VITE_AI_CHAT_URL");
-  if (!config.apiKey.trim()) missing.push("VITE_AI_CHAT_API_KEY");
-  return {
-    status: configured ? "checking" : "unconfigured",
-    host: getAiHostLabel(config.baseUrl),
+    status: "checking",
+    host: null,
     ragChunks: null,
     lmConnected: null,
     chatModelLoaded: null,
@@ -183,7 +190,7 @@ export function createInitialAiHealth(config: AiClientConfig = getAiClientConfig
     models: [],
     latencyMs: null,
     checkedAt: null,
-    detail: configured ? null : `Thiếu ${missing.join(" và ")} trong frontend/.env.local.`,
+    detail: null,
   };
 }
 
@@ -194,44 +201,20 @@ function isAbortError(err: unknown): boolean {
   );
 }
 
-interface HealthWire {
-  status?: string;
-  rag_chunks?: number;
-  lm_studio?: {
-    connected?: boolean;
-    models?: string[];
-    chat_model_loaded?: boolean;
-    embed_model_loaded?: boolean;
-    error?: string;
-  };
+interface AiChatErrorBody {
+  error?: { code?: string; message?: string };
 }
 
-export async function checkAiHealth(
-  signal?: AbortSignal,
-  config: AiClientConfig = getAiClientConfig(),
-): Promise<AiHealthState> {
-  const baseUrl = config.baseUrl.trim().replace(/\/+$/, "");
-  const apiKey = config.apiKey.trim();
-  const host = getAiHostLabel(baseUrl);
-
-  const missing: string[] = [];
-  if (!baseUrl) missing.push("VITE_AI_CHAT_URL");
-  if (!apiKey) missing.push("VITE_AI_CHAT_API_KEY");
-  if (missing.length > 0) {
-    return {
-      status: "unconfigured",
-      host,
-      ragChunks: null,
-      lmConnected: null,
-      chatModelLoaded: null,
-      embedModelLoaded: null,
-      models: [],
-      latencyMs: null,
-      checkedAt: Date.now(),
-      detail: `Chưa cấu hình ${missing.join(" và ")} trong frontend/.env.local.`,
-    };
+async function readAiChatError(res: Response): Promise<AiChatErrorBody["error"]> {
+  try {
+    const data = (await res.json()) as AiChatErrorBody;
+    return data.error;
+  } catch {
+    return undefined;
   }
+}
 
+export async function checkAiHealth(signal?: AbortSignal): Promise<AiHealthState> {
   const controller = new AbortController();
   let timedOut = false;
   const timeoutId = globalThis.setTimeout(() => {
@@ -251,60 +234,60 @@ export async function checkAiHealth(
 
   const startedAt = Date.now();
   try {
-    const res = await fetch(`${baseUrl}/health`, { signal: controller.signal });
+    const res = await fetch("/api/v1/ai-chat/health", {
+      credentials: "include",
+      signal: controller.signal,
+    });
     const latencyMs = Math.max(0, Date.now() - startedAt);
     if (!res.ok) {
       return {
         status: "offline",
-        host,
+        host: null,
         ragChunks: null,
-        lmConnected: false,
+        lmConnected: null,
         chatModelLoaded: null,
         embedModelLoaded: null,
         models: [],
         latencyMs,
         checkedAt: Date.now(),
-        detail: `AI server phản hồi HTTP ${res.status}. Kiểm tra tunnel hoặc backend AI.`,
+        detail: `AI server phản hồi HTTP ${res.status}. Kiểm tra backend AI proxy.`,
       };
     }
 
-    const data = (await res.json()) as HealthWire;
-    const lm = data.lm_studio;
-    const lmConnected = lm?.connected === true;
-    const chatModelLoaded = typeof lm?.chat_model_loaded === "boolean" ? lm.chat_model_loaded : null;
-    const embedModelLoaded = typeof lm?.embed_model_loaded === "boolean" ? lm.embed_model_loaded : null;
-    const models = Array.isArray(lm?.models) ? lm.models.filter((m): m is string => typeof m === "string") : [];
-    const ragChunks = typeof data.rag_chunks === "number" ? data.rag_chunks : null;
-
-    const isHealthy = data.status === "ok" && lmConnected && chatModelLoaded !== false;
-    let detail: string | null = null;
-    if (!lmConnected) {
-      detail = lm?.error ? `LM Studio chưa kết nối (${lm.error}).` : "LM Studio chưa kết nối.";
-    } else if (chatModelLoaded === false) {
-      detail = "LM Studio đã kết nối nhưng chưa nạp model chat.";
-    } else if (data.status !== "ok") {
-      detail = "AI server đang ở trạng thái degraded.";
-    }
+    const data = (await res.json()) as {
+      status?: string;
+      host?: string | null;
+      latency_ms?: number | null;
+      model?: string | null;
+    };
+    const status: AiHealthStatus =
+      data.status === "unconfigured" ||
+      data.status === "checking" ||
+      data.status === "connected" ||
+      data.status === "degraded" ||
+      data.status === "offline"
+        ? data.status
+        : "degraded";
 
     return {
-      status: isHealthy ? "connected" : "degraded",
-      host,
-      ragChunks,
-      lmConnected,
-      chatModelLoaded,
-      embedModelLoaded,
-      models,
-      latencyMs,
+      status,
+      host: data.host ?? null,
+      ragChunks: null,
+      lmConnected: status === "connected" ? true : null,
+      chatModelLoaded: null,
+      embedModelLoaded: null,
+      models: typeof data.model === "string" && data.model ? [data.model] : [],
+      latencyMs: typeof data.latency_ms === "number" ? data.latency_ms : latencyMs,
       checkedAt: Date.now(),
-      detail,
+      detail: null,
     };
   } catch (err) {
     const latencyMs = Math.max(0, Date.now() - startedAt);
     return {
       status: "offline",
-      host,
+      host: null,
       ragChunks: null,
-      lmConnected: false,
+      lmConnected: null,
       chatModelLoaded: null,
       embedModelLoaded: null,
       models: [],
@@ -314,7 +297,7 @@ export async function checkAiHealth(
         ? "Hết thời gian chờ kết nối AI server (8s)."
         : isAbortError(err)
           ? "Đã hủy kiểm tra kết nối."
-          : "Không kết nối được AI server. Kiểm tra Cloudflare Tunnel và CORS.",
+          : "Không kết nối được AI server qua backend proxy.",
     };
   } finally {
     globalThis.clearTimeout(timeoutId);
@@ -360,46 +343,42 @@ function dispatchSseBlock(block: string, handlers: StreamHandlers): void {
 }
 
 export async function streamAiChat(
-  body: { session_id: string; message: string; user_context?: AiUserContext },
+  body: { channel: AiChatChannel; message: string; user_context?: AiUserContext },
   handlers: StreamHandlers,
-  signal?: AbortSignal,
-  config: AiClientConfig = getAiClientConfig(),
+  options: { csrfToken: string; signal?: AbortSignal },
 ): Promise<void> {
-  const baseUrl = config.baseUrl.trim().replace(/\/+$/, "");
-  const apiKey = config.apiKey.trim();
-
-  if (!baseUrl || !apiKey) {
-    handlers.onError("Chưa cấu hình VITE_AI_CHAT_URL hoặc VITE_AI_CHAT_API_KEY trong frontend/.env.local.");
-    return;
-  }
-
+  const signal = options.signal;
   let res: Response;
   try {
-    res = await fetch(`${baseUrl}/chat/stream`, {
+    res = await fetch("/api/v1/ai-chat/stream", {
       method: "POST",
+      credentials: "include",
       headers: {
         "Content-Type": "application/json",
-        "X-API-Key": apiKey,
+        "X-CSRF-Token": options.csrfToken,
       },
       body: JSON.stringify(body),
       signal,
     });
   } catch (err) {
     if (signal?.aborted || isAbortError(err)) return;
-    handlers.onError("Không kết nối được AI server. Kiểm tra Cloudflare Tunnel và CORS.");
+    handlers.onError("Không kết nối được AI server qua backend proxy.");
     return;
   }
 
-  if (res.status === 401) {
-    handlers.onError("Sai hoặc thiếu X-API-Key kết nối AI server.");
-    return;
-  }
-  if (res.status === 429) {
-    handlers.onError("Bạn đang gửi tin nhắn quá nhanh. Vui lòng thử lại sau ít giây.");
-    return;
-  }
   if (!res.ok || !res.body) {
-    handlers.onError(`Không kết nối được AI server (HTTP ${res.status}).`);
+    const error = await readAiChatError(res);
+    if (res.status === 403 && error?.code === "assistant_disabled") {
+      handlers.onError(
+        "Bạn chưa bật trợ lý AI. Hãy mở trang Hồ sơ để bật trợ lý AI rồi thử lại.",
+      );
+    } else if (res.status === 401) {
+      handlers.onError("Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục chat với AI.");
+    } else if (res.status === 429) {
+      handlers.onError("Bạn đang gửi tin nhắn quá nhanh. Vui lòng thử lại sau ít giây.");
+    } else {
+      handlers.onError(`Không kết nối được AI server (HTTP ${res.status}).`);
+    }
     return;
   }
 
@@ -435,16 +414,12 @@ export async function streamAiChat(
 }
 
 export async function getAiHistory(
-  sessionId: string,
+  channel: AiChatChannel,
   signal?: AbortSignal,
-  config: AiClientConfig = getAiClientConfig(),
 ): Promise<AiHistoryMessage[]> {
-  const baseUrl = config.baseUrl.trim().replace(/\/+$/, "");
-  const apiKey = config.apiKey.trim();
-  if (!baseUrl || !apiKey) return [];
   try {
-    const res = await fetch(`${baseUrl}/sessions/${encodeURIComponent(sessionId)}/history`, {
-      headers: { "X-API-Key": apiKey },
+    const res = await fetch(`/api/v1/ai-chat/history?channel=${encodeURIComponent(channel)}`, {
+      credentials: "include",
       signal,
     });
     if (!res.ok) return [];
@@ -455,15 +430,41 @@ export async function getAiHistory(
   }
 }
 
-export async function clearAiHistory(
-  sessionId: string,
-  config: AiClientConfig = getAiClientConfig(),
-): Promise<void> {
-  const baseUrl = config.baseUrl.trim().replace(/\/+$/, "");
-  const apiKey = config.apiKey.trim();
-  if (!baseUrl || !apiKey) return;
-  await fetch(`${baseUrl}/sessions/${encodeURIComponent(sessionId)}`, {
+export async function clearAiHistory(channel: AiChatChannel, csrfToken: string): Promise<void> {
+  await fetch(`/api/v1/ai-chat/history?channel=${encodeURIComponent(channel)}`, {
     method: "DELETE",
-    headers: { "X-API-Key": apiKey },
+    credentials: "include",
+    headers: { "X-CSRF-Token": csrfToken },
   });
+}
+
+export async function auditAiScriptApply(
+  input: { kind: "indicator" | "strategy"; auto_fix_rounds: number },
+  csrfToken: string,
+): Promise<void> {
+  const res = await fetch("/api/v1/ai-chat/audit-script-apply", {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRF-Token": csrfToken,
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    throw new Error(`Không ghi được nhật ký áp dụng script AI (HTTP ${res.status}).`);
+  }
+}
+
+/**
+ * Trích khối mã Pine đầu tiên trong văn bản AI trả lời (dự phòng khi upstream không
+ * trả `suggested_action` loại `script_propose`). Trả `null` khi không có khối hợp lệ.
+ */
+export function extractPineCodeBlock(text: string): string | null {
+  const pattern = /```(?:pine|pinescript)[^\S\r\n]*\r?\n([\s\S]*?)```/gi;
+  for (const match of text.matchAll(pattern)) {
+    const code = match[1].replace(/\r?\n$/, "");
+    if (code.trim()) return code;
+  }
+  return null;
 }

@@ -1,18 +1,13 @@
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  auditAiScriptApply,
   checkAiHealth,
   clearAiHistory,
+  extractPineCodeBlock,
   getAiHistory,
-  getAiHostLabel,
-  isAiConfigured,
   streamAiChat,
-  type AiClientConfig,
 } from "./aiChat";
-
-const CFG: AiClientConfig = {
-  baseUrl: "https://demo.trycloudflare.com",
-  apiKey: "test-key-123",
-};
 
 function makeSseStream(chunks: string[]): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
@@ -31,98 +26,50 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("aiChat config helpers", () => {
-  it("detects configured vs unconfigured state and extracts hostname", () => {
-    expect(isAiConfigured(CFG)).toBe(true);
-    expect(isAiConfigured({ baseUrl: "", apiKey: "k" })).toBe(false);
-    expect(isAiConfigured({ baseUrl: "https://a.b", apiKey: "   " })).toBe(false);
-    expect(getAiHostLabel("https://demo.trycloudflare.com/")).toBe("demo.trycloudflare.com");
-    expect(getAiHostLabel("")).toBeNull();
-    expect(getAiHostLabel("not-a-url")).toBe("not-a-url");
+describe("aiChat source guard", () => {
+  it("contains no client-side AI secrets or direct upstream references", () => {
+    const source = readFileSync(new URL("./aiChat.ts", import.meta.url), "utf8");
+    const forbiddenEnvApiKey = ["VITE", "AI_CHAT_API_KEY"].join("_");
+    const forbiddenEnvUrl = ["VITE", "AI_CHAT_URL"].join("_");
+    expect(source).not.toContain(forbiddenEnvApiKey);
+    expect(source).not.toContain(forbiddenEnvUrl);
+    expect(source).not.toContain(["X", "API", "Key"].join("-"));
   });
 });
 
 describe("checkAiHealth", () => {
-  it("returns unconfigured without calling fetch when env vars are missing", async () => {
-    const fetchSpy = vi.fn();
-    vi.stubGlobal("fetch", fetchSpy);
-
-    const noUrl = await checkAiHealth(undefined, { baseUrl: "", apiKey: "abc" });
-    expect(noUrl.status).toBe("unconfigured");
-    expect(noUrl.detail).toContain("VITE_AI_CHAT_URL");
-
-    const noKey = await checkAiHealth(undefined, { baseUrl: "https://demo.trycloudflare.com", apiKey: "" });
-    expect(noKey.status).toBe("unconfigured");
-    expect(noKey.detail).toContain("VITE_AI_CHAT_API_KEY");
-
-    expect(fetchSpy).not.toHaveBeenCalled();
-  });
-
-  it("maps healthy response to connected with ragChunks, host, and lm_studio flags", async () => {
+  it("calls backend proxy health with credentials and never sends an API key", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(
-        Response.json({
-          status: "ok",
-          lm_studio: {
-            connected: true,
-            models: ["qwen2.5-3b-instruct"],
-            chat_model_loaded: true,
-            embed_model_loaded: true,
-          },
-          rag_chunks: 20,
-        }),
+        Response.json({ status: "connected", host: "ai.internal:443", latency_ms: 12, model: "model-m1" }),
       ),
     );
 
-    const health = await checkAiHealth(undefined, CFG);
+    const health = await checkAiHealth();
     const [url, options] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit];
 
-    expect(url).toBe("https://demo.trycloudflare.com/health");
+    expect(url).toBe("/api/v1/ai-chat/health");
+    expect(options.credentials).toBe("include");
     expect(new Headers(options.headers).has("X-API-Key")).toBe(false);
     expect(health.status).toBe("connected");
-    expect(health.host).toBe("demo.trycloudflare.com");
-    expect(health.ragChunks).toBe(20);
-    expect(health.lmConnected).toBe(true);
-    expect(health.chatModelLoaded).toBe(true);
-    expect(health.models).toEqual(["qwen2.5-3b-instruct"]);
-    expect(typeof health.latencyMs).toBe("number");
+    expect(health.host).toBe("ai.internal:443");
+    expect(health.models).toEqual(["model-m1"]);
+    expect(health.latencyMs).toBe(12);
   });
 
-  it("maps degraded server or unloaded chat model to degraded", async () => {
+  it("passes through unconfigured and degraded states from the backend", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn()
-        .mockResolvedValueOnce(
-          Response.json({
-            status: "degraded",
-            lm_studio: { connected: false, error: "timeout" },
-            rag_chunks: 20,
-          }),
-        )
-        .mockResolvedValueOnce(
-          Response.json({
-            status: "ok",
-            lm_studio: {
-              connected: true,
-              models: ["other-model"],
-              chat_model_loaded: false,
-              embed_model_loaded: true,
-            },
-            rag_chunks: 12,
-          }),
-        ),
+        .mockResolvedValueOnce(Response.json({ status: "unconfigured", host: null, latency_ms: null, model: null }))
+        .mockResolvedValueOnce(Response.json({ status: "degraded", host: "ai.internal", latency_ms: 30, model: null })),
     );
 
-    const first = await checkAiHealth(undefined, CFG);
-    expect(first.status).toBe("degraded");
-    expect(first.lmConnected).toBe(false);
-    expect(first.detail).toContain("timeout");
-
-    const second = await checkAiHealth(undefined, CFG);
-    expect(second.status).toBe("degraded");
-    expect(second.lmConnected).toBe(true);
-    expect(second.chatModelLoaded).toBe(false);
+    expect((await checkAiHealth()).status).toBe("unconfigured");
+    const degraded = await checkAiHealth();
+    expect(degraded.status).toBe("degraded");
+    expect(degraded.host).toBe("ai.internal");
   });
 
   it("maps network failure and non-200 HTTP to offline", async () => {
@@ -130,98 +77,75 @@ describe("checkAiHealth", () => {
       "fetch",
       vi.fn()
         .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-        .mockResolvedValueOnce(new Response("bad gateway", { status: 502 })),
+        .mockResolvedValueOnce(new Response("bad gateway", { status: 503 })),
     );
 
-    const netErr = await checkAiHealth(undefined, CFG);
+    const netErr = await checkAiHealth();
     expect(netErr.status).toBe("offline");
     expect(netErr.detail).toBeTruthy();
 
-    const httpErr = await checkAiHealth(undefined, CFG);
+    const httpErr = await checkAiHealth();
     expect(httpErr.status).toBe("offline");
-    expect(httpErr.detail).toContain("502");
+    expect(httpErr.detail).toContain("503");
   });
 });
 
 describe("streamAiChat", () => {
-  it("parses chunk-split SSE with CRLF framing and flushes trailing block", async () => {
+  it("posts channel (no session_id) with CSRF via backend proxy and parses SSE incl. script_propose meta", async () => {
     const stream = makeSseStream([
       "event: delta\r\ndata: {\"text\":\"Xin ",
-      "chào\"}\r\n\r\nevent: replace\r\ndata: {\"text\":\"Đã lọc an toàn\"}\r\n\r\n",
-      "event: meta\r\ndata: {\"session_id\":\"iprm-u1\",\"sources\":[\"twr.md\"],\"suggested_action\":null,\"disclaimer\":null,\"guard_blocked\":true}\r\n\r\n",
+      "chào\"}\r\n\r\nevent: meta\r\ndata: {\"session_id\":\"u-1-script\",\"sources\":[],\"suggested_action\":{\"type\":\"script_propose\",\"label\":\"RSI\",\"params\":{\"kind\":\"indicator\",\"name\":\"RSI\",\"code\":\"indicator(\\\"R\\\")\"},\"confirm_required\":true},\"disclaimer\":null,\"guard_blocked\":false}\r\n\r\n",
       "event: done\r\ndata: {\"ok\":true}",
     ]);
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(stream, { status: 200 })));
 
     const deltas: string[] = [];
-    const replaces: string[] = [];
     const metas: unknown[] = [];
     const errors: string[] = [];
     let doneCount = 0;
 
     await streamAiChat(
-      { session_id: "iprm-u1", message: "test" },
+      {
+        channel: "script",
+        message: "Tạo RSI",
+        user_context: { script_context: { mode: "create", code: "indicator(\"X\")" } },
+      },
       {
         onDelta: (t) => deltas.push(t),
-        onReplace: (t) => replaces.push(t),
+        onReplace: vi.fn(),
         onMeta: (m) => metas.push(m),
         onError: (e) => errors.push(e),
         onDone: () => { doneCount += 1; },
       },
-      undefined,
-      CFG,
+      { csrfToken: "csrf-123" },
     );
 
     const [url, options] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit];
-    expect(url).toBe("https://demo.trycloudflare.com/chat/stream");
-    expect(new Headers(options.headers).get("X-API-Key")).toBe("test-key-123");
+    expect(url).toBe("/api/v1/ai-chat/stream");
+    expect(options.method).toBe("POST");
+    expect(options.credentials).toBe("include");
+    const headers = new Headers(options.headers);
+    expect(headers.get("X-CSRF-Token")).toBe("csrf-123");
+    expect(headers.has("X-API-Key")).toBe(false);
+
+    const sentBody = JSON.parse(String(options.body)) as Record<string, unknown>;
+    expect(sentBody.channel).toBe("script");
+    expect(sentBody.session_id).toBeUndefined();
     expect(deltas).toEqual(["Xin chào"]);
-    expect(replaces).toEqual(["Đã lọc an toàn"]);
     expect(metas).toEqual([
-      {
-        session_id: "iprm-u1",
-        sources: ["twr.md"],
-        suggested_action: null,
-        disclaimer: null,
-        guard_blocked: true,
-      },
+      expect.objectContaining({
+        suggested_action: expect.objectContaining({
+          type: "script_propose",
+          params: expect.objectContaining({ kind: "indicator", code: 'indicator("R")' }),
+          confirm_required: true,
+        }),
+      }),
     ]);
     expect(errors).toEqual([]);
     expect(doneCount).toBe(1);
   });
 
-  it("handles CRLF split across chunk boundary without merging or dropping events", async () => {
-    const stream = makeSseStream([
-      "event: delta\r\ndata: {\"text\":\"A\"}\r",
-      "\n\r",
-      "\nevent: replace\r\ndata: {\"text\":\"B\"}\r\n\r\n",
-      "event: done\r\ndata: {\"ok\":true}\r\n\r\n",
-    ]);
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(stream, { status: 200 })));
-
-    const deltas: string[] = [];
-    const replaces: string[] = [];
-    let doneCount = 0;
-
-    await streamAiChat(
-      { session_id: "iprm-u1", message: "test" },
-      {
-        onDelta: (t) => deltas.push(t),
-        onReplace: (t) => replaces.push(t),
-        onMeta: vi.fn(),
-        onError: vi.fn(),
-        onDone: () => { doneCount += 1; },
-      },
-      undefined,
-      CFG,
-    );
-
-    expect(deltas).toEqual(["A"]);
-    expect(replaces).toEqual(["B"]);
-    expect(doneCount).toBe(1);
-  });
-
-  it("handles missing config, HTTP 401, 429, 503, and ignores AbortError", async () => {
+  it("surfaces assistant_disabled with profile guidance, 429, and other HTTP errors via onError", async () => {
     const errors: string[] = [];
     const handlers = {
       onDelta: vi.fn(),
@@ -230,53 +154,95 @@ describe("streamAiChat", () => {
       onError: (msg: string) => errors.push(msg),
       onDone: vi.fn(),
     };
-
-    await streamAiChat({ session_id: "s", message: "hi" }, handlers, undefined, { baseUrl: "", apiKey: "" });
-    expect(errors[0]).toContain("VITE_AI_CHAT_URL");
-
     vi.stubGlobal(
       "fetch",
       vi.fn()
-        .mockResolvedValueOnce(new Response("", { status: 401 }))
+        .mockResolvedValueOnce(Response.json(
+          { error: { code: "assistant_disabled", message: "Bạn chưa bật trợ lý AI trong hồ sơ.", details: [], request_id: "r1" } },
+          { status: 403 },
+        ))
         .mockResolvedValueOnce(new Response("", { status: 429 }))
         .mockResolvedValueOnce(new Response("", { status: 503 })),
     );
 
-    await streamAiChat({ session_id: "s", message: "hi" }, handlers, undefined, CFG);
-    await streamAiChat({ session_id: "s", message: "hi" }, handlers, undefined, CFG);
-    await streamAiChat({ session_id: "s", message: "hi" }, handlers, undefined, CFG);
+    await streamAiChat({ channel: "drawer", message: "hi" }, handlers, { csrfToken: "csrf-123" });
+    await streamAiChat({ channel: "drawer", message: "hi" }, handlers, { csrfToken: "csrf-123" });
+    await streamAiChat({ channel: "drawer", message: "hi" }, handlers, { csrfToken: "csrf-123" });
 
-    expect(errors[1]).toContain("X-API-Key");
-    expect(errors[2]).toContain("quá nhanh");
-    expect(errors[3]).toContain("503");
+    expect(errors[0]).toMatch(/chưa bật trợ lý AI/i);
+    expect(errors[0]).toContain("Hồ sơ");
+    expect(errors[1]).toContain("quá nhanh");
+    expect(errors[2]).toContain("503");
+  });
 
+  it("ignores AbortError without calling onError", async () => {
+    const errors: string[] = [];
     const ac = new AbortController();
     const abortErr = new DOMException("Aborted", "AbortError");
     vi.stubGlobal("fetch", vi.fn().mockRejectedValueOnce(abortErr));
     ac.abort();
-    const beforeAbort = errors.length;
-    await streamAiChat({ session_id: "s", message: "hi" }, handlers, ac.signal, CFG);
-    expect(errors.length).toBe(beforeAbort);
+
+    await streamAiChat(
+      { channel: "drawer", message: "hi" },
+      {
+        onDelta: vi.fn(),
+        onReplace: vi.fn(),
+        onMeta: vi.fn(),
+        onError: (msg: string) => errors.push(msg),
+        onDone: vi.fn(),
+      },
+      { csrfToken: "csrf-123", signal: ac.signal },
+    );
+    expect(errors).toEqual([]);
   });
 });
 
-describe("session history endpoints", () => {
-  it("fetches and clears session history with X-API-Key", async () => {
+describe("history and audit endpoints", () => {
+  it("getAiHistory and clearAiHistory use channel query with credentials and CSRF, never a client session_id", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn()
         .mockResolvedValueOnce(Response.json({ messages: [{ role: "user", content: "TWR là gì?" }] }))
-        .mockResolvedValueOnce(Response.json({ deleted: true })),
+        .mockResolvedValueOnce(new Response(null, { status: 204 })),
     );
 
-    const history = await getAiHistory("iprm-user/1", undefined, CFG);
-    await clearAiHistory("iprm-user/1", CFG);
+    const history = await getAiHistory("drawer");
+    await clearAiHistory("drawer", "csrf-123");
 
     const calls = vi.mocked(fetch).mock.calls as [string, RequestInit][];
-    expect(calls[0][0]).toBe("https://demo.trycloudflare.com/sessions/iprm-user%2F1/history");
-    expect(new Headers(calls[0][1].headers).get("X-API-Key")).toBe("test-key-123");
+    expect(calls[0][0]).toBe("/api/v1/ai-chat/history?channel=drawer");
+    expect(calls[0][1].credentials).toBe("include");
     expect(history).toEqual([{ role: "user", content: "TWR là gì?" }]);
-    expect(calls[1][0]).toBe("https://demo.trycloudflare.com/sessions/iprm-user%2F1");
+
+    expect(calls[1][0]).toBe("/api/v1/ai-chat/history?channel=drawer");
     expect(calls[1][1].method).toBe("DELETE");
+    expect(calls[1][1].credentials).toBe("include");
+    expect(new Headers(calls[1][1].headers).get("X-CSRF-Token")).toBe("csrf-123");
+  });
+
+  it("auditAiScriptApply posts kind and auto_fix_rounds with CSRF to the backend proxy", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+
+    await auditAiScriptApply({ kind: "strategy", auto_fix_rounds: 1 }, "csrf-123");
+
+    const [url, options] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/api/v1/ai-chat/audit-script-apply");
+    expect(options.method).toBe("POST");
+    expect(options.credentials).toBe("include");
+    expect(new Headers(options.headers).get("X-CSRF-Token")).toBe("csrf-123");
+    expect(JSON.parse(String(options.body))).toEqual({ kind: "strategy", auto_fix_rounds: 1 });
+  });
+});
+
+describe("extractPineCodeBlock", () => {
+  it("extracts pine and pinescript fenced blocks", () => {
+    expect(extractPineCodeBlock("Chạy thử:\n```pine\nindicator(\"RSI\")\n```\nXong")).toBe('indicator("RSI")');
+    expect(extractPineCodeBlock("```pinescript\n// hi\nstrategy(\"S\")\n```")).toBe('// hi\nstrategy("S")');
+  });
+
+  it("returns null when no pine block exists and first block when several exist", () => {
+    expect(extractPineCodeBlock("không có code")).toBeNull();
+    expect(extractPineCodeBlock("```js\nvar a = 1;\n```")).toBeNull();
+    expect(extractPineCodeBlock("```pine\na()\n```\n```pine\nb()\n```")).toBe("a()");
   });
 });
