@@ -155,6 +155,7 @@ test("chart context menu, Alt+A keyboard flow, alert creation/cancellation with 
   await installChartAlertFixtures(page, state);
 
   await page.goto("/#/bieu-do?s=XAUUSD&i=5m");
+  await page.locator('button[data-sec="al"]').click();
   const canvas = page.locator("#cv");
   await expect(canvas).toBeVisible();
 
@@ -338,6 +339,7 @@ test("stale refresh cannot resurrect cancelled alert or delete created alert, an
   });
 
   await page.goto("/#/bieu-do?s=XAUUSD&i=5m");
+  await page.locator('button[data-sec="al"]').click();
   await expect(page.locator(".al-row").filter({ hasText: "3.080,00" })).toBeVisible();
   expect(getCount).toBeGreaterThanOrEqual(1);
 

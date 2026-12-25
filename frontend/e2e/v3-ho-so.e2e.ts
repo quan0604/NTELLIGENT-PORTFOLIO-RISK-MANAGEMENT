@@ -186,7 +186,7 @@ test("login form validation, API error, mode switch, forgot password, and Google
   await page.getByRole("link", { name: "Quên mật khẩu" }).click();
   await expect(page.getByRole("heading", { name: "Quên mật khẩu" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Tiếp tục với Google" })).toHaveCount(0);
-  await page.getByRole("link", { name: "Đăng nhập" }).click();
+  await page.getByRole("button", { name: "Quay lại đăng nhập" }).click();
   await expect(page.getByRole("heading", { name: "Đăng nhập" })).toBeVisible();
   await page.locator("#em").fill("lananh@vidu.vn");
 
@@ -272,8 +272,8 @@ test("Google is available on register and starts the existing V3 flow once", asy
   await expect(page.getByRole("heading", { name: "Quên mật khẩu" })).toBeVisible();
   await expect(page.locator("#gLogin")).toHaveCount(0);
 
-  await page.goto("/#/dang-nhap?reset_token=valid-reset-token-fixture");
-  await expect(page.getByRole("heading", { name: "Đặt lại mật khẩu" })).toBeVisible();
+  await page.goto("/#/dat-lai-mat-khau?token=valid-reset-token-fixture");
+  await expect(page.getByRole("heading", { name: "Đặt lại mật khẩu", level: 1 })).toBeVisible();
   await expect(page.locator("#gLogin")).toHaveCount(0);
 });
 
@@ -295,8 +295,8 @@ for (const providerState of [false, "error"] as const) {
     await expect(page.getByRole("heading", { name: "Quên mật khẩu" })).toBeVisible();
     await expect(page.locator("#gLogin")).toHaveCount(0);
 
-    await page.goto("/#/dang-nhap?reset_token=valid-reset-token-fixture");
-    await expect(page.getByRole("heading", { name: "Đặt lại mật khẩu" })).toBeVisible();
+    await page.goto("/#/dat-lai-mat-khau?token=valid-reset-token-fixture");
+    await expect(page.getByRole("heading", { name: "Đặt lại mật khẩu", level: 1 })).toBeVisible();
     await expect(page.locator("#gLogin")).toHaveCount(0);
   });
 }
@@ -412,16 +412,16 @@ test("Google callback messages are safe, read from the hash, and consumed after 
   await api.install();
 
   const cases = [
-    ["cancelled", "Bạn đã hủy đăng nhập Google."],
-    ["email_conflict", "Google không thể xác nhận phiên đăng nhập này."],
-    ["provider_error", "Google không thể hoàn tất đăng nhập."],
-    ["login_failed", "Không thể xác minh luồng đăng nhập Google."],
+    ["cancelled", "Bạn đã hủy đăng nhập bằng Google."],
+    ["email_conflict", "Không thể đăng nhập bằng Google. Vui lòng thử lại."],
+    ["provider_error", "Không thể đăng nhập bằng Google. Vui lòng thử lại."],
+    ["login_failed", "Không thể đăng nhập bằng Google. Vui lòng thử lại."],
   ] as const;
   for (const [code, safeText] of cases) {
     await page.goto(`/#/dang-nhap?google_error=${code}&untrusted=%3Cscript%3Ealert(1)%3C%2Fscript%3E`);
     await expect(page.locator("#loginErr")).toContainText(safeText);
     await expect(page.locator("#loginErr")).not.toContainText("<script>");
-    await expect(page).toHaveURL(/#\/dang-nhap\?untrusted=/);
+    await expect(page).toHaveURL(/#\/dang-nhap$/);
     await page.reload();
     await expect(page.locator("#loginErr")).not.toContainText(safeText);
   }
@@ -429,16 +429,16 @@ test("Google callback messages are safe, read from the hash, and consumed after 
   await page.goto("/?google_error=provider_error#/dang-nhap");
   await expect(page.locator("#loginErr")).not.toContainText("Google không thể hoàn tất đăng nhập.");
   await page.goto("/#/dang-nhap?google_error=provider_error&google_error=cancelled");
-  await expect(page.locator("#loginErr")).toContainText("Không thể hoàn tất đăng nhập Google.");
+  await expect(page.locator("#loginErr")).toContainText("Không thể đăng nhập bằng Google. Vui lòng thử lại.");
   for (const code of ["constructor", "__proto__", "toString", "hasOwnProperty", "valueOf", "", "unknown"]) {
     await page.goto(`/#/dang-nhap?google_error=${code}`);
     await expect(page.getByRole("heading", { name: "Đăng nhập", exact: true })).toBeVisible();
-    await expect(page.locator("#loginErr")).toContainText("Không thể hoàn tất đăng nhập Google.");
+    await expect(page.locator("#loginErr")).toContainText("Không thể đăng nhập bằng Google. Vui lòng thử lại.");
   }
   expect(pageErrors).toEqual([]);
   await page.getByRole("link", { name: "Đăng ký" }).click();
   await expect(page.getByRole("heading", { name: "Đăng ký" })).toBeVisible();
-  await expect(page.locator("#loginErr")).not.toContainText("Không thể hoàn tất đăng nhập Google.");
+  await expect(page.locator("#loginErr")).not.toContainText("Không thể đăng nhập bằng Google. Vui lòng thử lại.");
 });
 
 test("returning from a failed OAuth start unlocks the Google button", async ({ page }) => {
@@ -643,7 +643,7 @@ test("forgot password reset link survives an older pending login redirect", asyn
   const hashes = await page.evaluate(() => {
     const probe = window;
     const before = window.location.hash;
-    window.location.hash = "/dang-nhap?reset_token=expired-token-fixture";
+    window.location.hash = "/dat-lai-mat-khau?token=expired-token-fixture";
     const opened = window.location.hash;
     // Run the old transition before the browser delivers the new hashchange.
     for (const callback of probe.pendingRouteTransitions.splice(0)) callback();
@@ -651,11 +651,10 @@ test("forgot password reset link survives an older pending login redirect", asyn
   });
   expect(hashes).toEqual({
     before: "#/tong-quan",
-    opened: "#/dang-nhap?reset_token=expired-token-fixture",
-    after: "#/dang-nhap?reset_token=expired-token-fixture",
+    opened: "#/dat-lai-mat-khau?token=expired-token-fixture",
+    after: "#/dat-lai-mat-khau?token=expired-token-fixture",
   });
-  await expect(page.getByRole("heading", { name: "Đặt lại mật khẩu" })).toBeVisible();
-  await expect(page).toHaveURL(/#\/dang-nhap$/);
+  await expect(page.getByRole("heading", { name: "Đặt lại mật khẩu", level: 1 })).toBeVisible();
 });
 
 test("expired session still redirects to login", async ({ page }) => {
@@ -695,22 +694,22 @@ test("forgot password request, reset_token consumption, confirm, and expired tok
       }
       return;
     }
-    if (pathname === "/api/v1/auth/password-reset/request") {
+    if (pathname === "/api/v1/auth/forgot-password") {
       await route.fulfill({
         json: { message: "Nếu email tồn tại và đủ điều kiện, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu." },
       });
       return;
     }
-    if (pathname === "/api/v1/auth/password-reset/confirm") {
-      const body = request.postDataJSON() as { token?: string; password?: string };
+    if (pathname === "/api/v1/auth/reset-password") {
+      const body = request.postDataJSON() as { token?: string; new_password?: string };
       if (resetUsed || body.token !== "valid-reset-token-123456") {
         await route.fulfill({
           status: 400,
-          json: { error: { code: "invalid_or_expired_reset_token", message: "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn." } },
+          json: { error: { code: "invalid_or_expired_token", message: "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn." } },
         });
       } else {
         resetUsed = true;
-        await route.fulfill({ json: { message: "Đặt lại mật khẩu thành công. Hãy đăng nhập lại." } });
+        await route.fulfill({ json: { reset: true } });
       }
       return;
     }
@@ -739,15 +738,15 @@ test("forgot password request, reset_token consumption, confirm, and expired tok
   await page.getByRole("button", { name: "Gửi liên kết đặt lại" }).click();
   await expect(page.locator("#loginErr")).toContainText("Nếu email tồn tại và đủ điều kiện");
 
-  await page.goto("/#/dang-nhap?reset_token=valid-reset-token-123456");
-  await expect(page.getByRole("heading", { name: "Đặt lại mật khẩu" })).toBeVisible();
-  await expect(page).toHaveURL(/#\/dang-nhap$/);
+  await page.goto("/#/dat-lai-mat-khau?token=valid-reset-token-123456");
+  await expect(page.getByRole("heading", { name: "Đặt lại mật khẩu", level: 1 })).toBeVisible();
 
-  await page.locator("#pw").fill("mat-khau-moi-1234");
-  await page.locator("#pw2").fill("mat-khau-moi-1234");
+  await page.locator("#resetPasswordInput").fill("mat-khau-moi-1234");
+  await page.locator("#resetPasswordConfirmInput").fill("mat-khau-moi-1234");
   await page.getByRole("button", { name: "Đặt lại mật khẩu" }).click();
+  await expect(page.getByText("Đặt lại mật khẩu thành công.")).toBeVisible();
+  await page.getByRole("button", { name: "Đăng nhập" }).click();
   await expect(page.getByRole("heading", { name: "Đăng nhập" })).toBeVisible();
-  await expect(page.locator("#loginErr")).toContainText("Đặt lại mật khẩu thành công.");
 
   // Đăng nhập bằng mật khẩu mới
   await page.locator("#em").fill("lananh@vidu.vn");
@@ -759,10 +758,10 @@ test("forgot password request, reset_token consumption, confirm, and expired tok
   signedIn = false;
   await page.reload();
   await expect(page.getByRole("heading", { name: "Đăng nhập" })).toBeVisible();
-  await page.goto("/#/dang-nhap?reset_token=expired-token-123456");
-  await expect(page.getByRole("heading", { name: "Đặt lại mật khẩu" })).toBeVisible();
-  await page.locator("#pw").fill("mat-khau-moi-1234");
-  await page.locator("#pw2").fill("mat-khau-moi-1234");
+  await page.goto("/#/dat-lai-mat-khau?token=expired-token-123456");
+  await expect(page.getByRole("heading", { name: "Đặt lại mật khẩu", level: 1 })).toBeVisible();
+  await page.locator("#resetPasswordInput").fill("mat-khau-moi-1234");
+  await page.locator("#resetPasswordConfirmInput").fill("mat-khau-moi-1234");
   await page.getByRole("button", { name: "Đặt lại mật khẩu" }).click();
-  await expect(page.locator("#loginErr")).toContainText("không hợp lệ hoặc đã hết hạn");
+  await expect(page.getByText("không hợp lệ hoặc đã hết hạn")).toBeVisible();
 });

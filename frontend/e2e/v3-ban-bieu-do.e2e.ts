@@ -564,6 +564,8 @@ test.describe("Task 40: Bàn biểu đồ trực tiếp", () => {
     });
 
     await page.goto("/#/bieu-do?s=XAUUSD&i=5m");
+    await page.locator('button[data-sec="al"]').click();
+    await page.locator('button[data-sec="ev"]').click();
     await expect(
       page.locator(".al-row").filter({
         hasText: /XAUUSD.*cắt lên.*3\.500/,
