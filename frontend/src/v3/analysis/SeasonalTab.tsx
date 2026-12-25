@@ -1,5 +1,6 @@
 import type { InstrumentSeasonality, InstrumentSeasonalityYears } from "../../api/instruments-analysis";
 import { pct } from "../design/format";
+import { SeasonalChart } from "./SeasonalChart";
 
 export interface SeasonalTabProps {
   symbol: string;
@@ -13,7 +14,6 @@ export interface SeasonalTabProps {
 
 const YEAR_OPTIONS: readonly InstrumentSeasonalityYears[] = [2, 3, 5];
 const MONTHS = ["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "T10", "T11", "T12"] as const;
-const SERIES_COLORS = ["var(--mut)", "#7C9CFF", "var(--acc)", "#F59E0B", "#EC4899"] as const;
 
 export function SeasonalTab({
   symbol,
@@ -25,22 +25,6 @@ export function SeasonalTab({
   onRetry,
 }: SeasonalTabProps) {
   const yearItems = data?.years ?? [];
-  const cumSeries = yearItems.map((yr) => {
-    let acc = 0;
-    return yr.monthly.map((raw) => {
-      if (raw === null) return null;
-      const val = Number(raw);
-      if (!Number.isFinite(val)) return null;
-      acc += val;
-      return { cum: acc, mo: val };
-    });
-  });
-
-  const allCum = cumSeries.flatMap((arr) => arr.filter((p): p is { cum: number; mo: number } => p !== null).map((p) => p.cum));
-  const minCum = Math.min(0, ...allCum);
-  const maxCum = Math.max(0.01, ...allCum);
-  const xAt = (i: number) => 20 + i * (740 / 11);
-  const yAt = (v: number) => 200 - ((v - minCum) / (maxCum - minCum || 1)) * 180;
 
   return (
     <>
@@ -58,13 +42,6 @@ export function SeasonalTab({
             </button>
           ))}
         </div>
-        <span className="grow" />
-        {yearItems.map((yr, idx) => (
-          <span key={yr.year} style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: 12.5 }}>
-            <i style={{ width: 14, height: 3, borderRadius: 2, background: SERIES_COLORS[idx % SERIES_COLORS.length] }} />
-            {yr.year}
-          </span>
-        ))}
       </div>
 
       {error ? (
@@ -80,41 +57,7 @@ export function SeasonalTab({
         <>
           <section className="card">
             <div className="card-b">
-              <svg
-                viewBox="0 0 780 220"
-                width="100%"
-                height="240"
-                role="img"
-                aria-label={`Biến động cộng dồn theo tháng của ${symbol} trong ${years} năm`}
-              >
-                {[0, 1, 2, 3].map((i) => (
-                  <line key={i} x1="0" x2="780" y1={20 + i * 60} y2={20 + i * 60} stroke="var(--grid)" />
-                ))}
-                <line x1="0" x2="780" y1={yAt(0)} y2={yAt(0)} stroke="var(--line2)" strokeDasharray="3 3" />
-                {cumSeries.map((series, yi) => {
-                  const pts = series
-                    .map((p, i) => (p ? `${xAt(i).toFixed(1)} ${yAt(p.cum).toFixed(1)}` : null))
-                    .filter((s): s is string => s !== null);
-                  if (pts.length === 0) return null;
-                  const d = pts.map((pt, i) => `${i === 0 ? "M" : "L"}${pt}`).join(" ");
-                  return (
-                    <path
-                      key={yearItems[yi]?.year ?? yi}
-                      className="draw"
-                      d={d}
-                      fill="none"
-                      stroke={SERIES_COLORS[yi % SERIES_COLORS.length]}
-                      strokeWidth={yi === yearItems.length - 1 ? 2.4 : 1.6}
-                      pathLength={1}
-                    />
-                  );
-                })}
-                {MONTHS.map((m, i) => (
-                  <text key={m} x={xAt(i)} y="216" textAnchor="middle" fontSize="11" fill="var(--mut)">
-                    {m}
-                  </text>
-                ))}
-              </svg>
+              <SeasonalChart symbol={symbol} data={data} compact={false} />
             </div>
           </section>
 
