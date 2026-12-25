@@ -51,7 +51,7 @@ def test_callback_new_and_existing_sub(new_client, monkeypatch, db_session):
     client = new_client(google_client_id='client', google_client_secret='secret')
     nonce = ['']
     def run():
-        start = client.get('/api/v1/auth/google/start', follow_redirects=False)
+        start = client.get('/api/v1/auth/google/start', params={'ui': 'v3'}, follow_redirects=False)
         assert start.status_code == 302
         query = parse_qs(urlsplit(start.headers['location']).query)
         nonce[0] = query['nonce'][0]
@@ -69,10 +69,11 @@ def test_callback_bad_state_never_exchanges_or_creates_session(new_client, monke
     client = new_client(google_client_id='client', google_client_secret='secret')
     called = []
     monkeypatch.setattr(google_oauth, 'exchange_code', lambda *args: called.append(True))
-    client.get('/api/v1/auth/google/start', follow_redirects=False)
+    client.get('/api/v1/auth/google/start', params={'ui': 'v3'}, follow_redirects=False)
     response = client.get('/api/v1/auth/google/callback?code=fake&state=wrong', follow_redirects=False)
-    assert response.status_code == 302
-    assert response.headers['location'] == '/#/dang-nhap?google_error=failed'
+    assert response.status_code == 401
+    assert response.json()['error']['code'] == 'google_login_failed'
+    assert response.headers.get('location') is None
     assert not called
     assert client.get('/api/v1/auth/me').status_code == 401
 
@@ -150,13 +151,13 @@ def test_callback_rejects_restricted_accounts(new_client, db_session, monkeypatc
     if case == 'locked': user.locked_until = START + timedelta(minutes=5)
     db_session.commit()
     client = new_client(google_client_id='client', google_client_secret='secret')
-    start = client.get('/api/v1/auth/google/start', follow_redirects=False)
+    start = client.get('/api/v1/auth/google/start', params={'ui': 'v3'}, follow_redirects=False)
     query = parse_qs(urlsplit(start.headers['location']).query)
     sub = 'different' if case in ('password_email','different_sub') else 'known'
     monkeypatch.setattr(google_oauth, 'exchange_code', lambda *args: {'iss':'accounts.google.com','aud':'client','exp':2000000000,'email':'blocked@example.com','email_verified':True,'sub':sub,'nonce':query['nonce'][0]})
     result = client.get('/api/v1/auth/google/callback', params={'code':'fake','state':query['state'][0]}, follow_redirects=False)
     assert result.status_code == 302
-    expected_error = 'email_registered_with_password' if case == 'password_email' else 'failed'
+    expected_error = 'email_conflict' if case in ('password_email', 'different_sub') else 'login_failed'
     assert result.headers['location'] == f'/#/dang-nhap?google_error={expected_error}'
     assert client.get('/api/v1/auth/me').status_code == 401
     db_session.expire_all()
@@ -169,7 +170,7 @@ def test_bad_flow_never_exchanges(new_client, monkeypatch, clock, case):
     from urllib.parse import parse_qs, urlsplit
     from app.services import google_oauth
     client = new_client(google_client_id='client', google_client_secret='secret')
-    start = client.get('/api/v1/auth/google/start', follow_redirects=False)
+    start = client.get('/api/v1/auth/google/start', params={'ui': 'v3'}, follow_redirects=False)
     query = parse_qs(urlsplit(start.headers['location']).query)
     state = query['state'][0]
     called = []
@@ -182,8 +183,13 @@ def test_bad_flow_never_exchanges(new_client, monkeypatch, clock, case):
     if case == 'wrong_state': state = 'wrong'
     if case == 'unicode_state': state = 'đ'
     response = client.get('/api/v1/auth/google/callback', params={'code':'fake', 'state':state}, follow_redirects=False)
-    assert response.status_code == 302
-    assert response.headers['location'] == '/#/dang-nhap?google_error=failed'
+    if case in ('wrong_state', 'unicode_state'):
+        assert response.status_code == 401
+        assert response.json()['error']['code'] == 'google_login_failed'
+        assert response.headers.get('location') is None
+    else:
+        assert response.status_code == 302
+        assert response.headers['location'] == '/#/dang-nhap?google_error=login_failed'
     assert not called
     assert client.get('/api/v1/auth/me').status_code == 401
 
