@@ -40,6 +40,10 @@ export type ChartCommand =
     }
   | {
       kind: "refresh_alerts";
+    }
+  | {
+      kind: "propose_script";
+      proposal: { kind: "indicator" | "strategy"; name: string; code: string; summary?: string };
     };
 
 export interface ChartCommandItem {

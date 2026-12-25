@@ -79,9 +79,11 @@ import {
   stepReplayAction,
   type ReplaySpeed,
 } from "./replay-model";
+import { ScriptDiffModal } from "./ScriptDiffModal";
 import { ScriptEditor } from "./ScriptEditor";
 import { StrategyTester } from "./StrategyTester";
 import { compileScript, type CompileError, type CompiledProgram } from "./script/compile";
+import { runScriptCopilot, type CopilotPhaseInfo, type CopilotProposal } from "./script/copilot";
 import { runScript } from "./script/run";
 import { SCRIPT_TEMPLATES } from "./script/templates";
 import {
@@ -91,7 +93,7 @@ import {
   type ActiveIndicator,
   type IndicatorId,
 } from "./indicators";
-import type { AiChartSummary } from "../../api/aiChat";
+import { auditAiScriptApply, type AiChartSummary } from "../../api/aiChat";
 import { applyIndicatorAction, applyPriceActionCommand, resolvePendingChartCommand } from "../assistant/chart-bridge";
 import { computeChartSummary } from "../assistant/context";
 import type { ChartCommandItem } from "../assistant/types";
@@ -438,6 +440,12 @@ export function WorkspacePage({
   const [deletingScriptIds, setDeletingScriptIds] = useState<ReadonlySet<string>>(() => new Set());
   const [editorSession, setEditorSession] = useState(0);
   const [activeScript, setActiveScript] = useState<CompiledProgram | null>(null);
+  const [copilotPhase, setCopilotPhase] = useState<CopilotPhaseInfo | null>(null);
+  const [copilotRunning, setCopilotRunning] = useState(false);
+  const [copilotProposal, setCopilotProposal] = useState<CopilotProposal | null>(null);
+  const [aiUndoSnapshot, setAiUndoSnapshot] = useState<string | null>(null);
+  const [assistantDisabled, setAssistantDisabled] = useState(false);
+  const copilotAbortRef = useRef<AbortController | null>(null);
   const [replayPicking, setReplayPicking] = useState(false);
   const [replay, setReplay] = useState<{
     seriesKey: string;
@@ -1003,24 +1011,31 @@ export function WorkspacePage({
     }
   }, []);
 
+  const runCodeOnChart = useCallback(
+    (codeToRun: string) => {
+      const result = compileScript(codeToRun);
+      setSaveError(null);
+      setSaveConflict(false);
+      if (!result.ok) {
+        setCompileError(result.error);
+        setActiveScript(null);
+        return;
+      }
+      setCompileError(null);
+      setActiveScript(result.program);
+      onToast(
+        `Đã thêm "${result.program.name}"`,
+        result.program.isStrategy
+          ? "Xem kết quả ở tab Kiểm thử chiến lược."
+          : "Script đang vẽ trên biểu đồ.",
+      );
+    },
+    [onToast],
+  );
+
   const handleRunScript = useCallback(() => {
-    const result = compileScript(scriptCode);
-    setSaveError(null);
-    setSaveConflict(false);
-    if (!result.ok) {
-      setCompileError(result.error);
-      setActiveScript(null);
-      return;
-    }
-    setCompileError(null);
-    setActiveScript(result.program);
-    onToast(
-      `Đã thêm "${result.program.name}"`,
-      result.program.isStrategy
-        ? "Xem kết quả ở tab Kiểm thử chiến lược."
-        : "Script đang vẽ trên biểu đồ.",
-    );
-  }, [scriptCode, onToast]);
+    runCodeOnChart(scriptCode);
+  }, [runCodeOnChart, scriptCode]);
 
   const selectTemplateInEditor = useCallback((templateId: string) => {
     const tpl = SCRIPT_TEMPLATES.find((t) => t.id === templateId);
@@ -1352,6 +1367,109 @@ export function WorkspacePage({
     return runScript(engineBars, activeScript);
   }, [activeScript, displayBars]);
 
+  const copilotPhaseLabel = useMemo(() => {
+    if (!copilotPhase) return null;
+    switch (copilotPhase.phase) {
+      case "requesting":
+        return "Đang gửi yêu cầu tới AI…";
+      case "checking":
+        return "Đang kiểm tra cú pháp…";
+      case "fixing":
+        return `Đang kiểm tra cú pháp… Tự sửa lỗi (${copilotPhase.round}/2)`;
+      case "aborted":
+        return "Đã dừng yêu cầu AI.";
+      case "assistant_disabled":
+        return "Chưa bật trợ lý AI.";
+      default:
+        return null;
+    }
+  }, [copilotPhase]);
+
+  const runCopilot = useCallback(
+    async (mode: "create" | "fix" | "optimize", prompt: string) => {
+      if (!csrfToken) {
+        onToast("Phiên chưa sẵn sàng", "Thiếu CSRF token để gửi yêu cầu AI.", "warn");
+        return;
+      }
+      if (copilotRunning) return;
+      const controller = new AbortController();
+      copilotAbortRef.current = controller;
+      setCopilotRunning(true);
+      setAssistantDisabled(false);
+      const outcome = await runScriptCopilot({
+        mode,
+        prompt,
+        currentCode: scriptCode,
+        compileError,
+        backtestStats: activeScriptResult?.stats ?? null,
+        symbol: activeInstrument?.symbol ?? null,
+        interval,
+        csrfToken,
+        signal: controller.signal,
+        onPhase: setCopilotPhase,
+      });
+      setCopilotRunning(false);
+      copilotAbortRef.current = null;
+      setCopilotPhase(null);
+      switch (outcome.status) {
+        case "ready":
+          setCopilotProposal(outcome.proposal);
+          break;
+        case "compile_failed":
+          onToast(
+            "AI chưa sửa được lỗi",
+            `Dòng ${outcome.error.line}: ${outcome.error.message}. Hãy sửa tay hoặc gửi yêu cầu lại.`,
+            "warn",
+          );
+          break;
+        case "assistant_disabled":
+          setAssistantDisabled(true);
+          onToast("Chưa bật trợ lý AI", "Mở Hồ sơ để bật trợ lý AI rồi thử lại.", "warn");
+          break;
+        case "aborted":
+          onToast("Đã dừng", "Yêu cầu AI đã hủy; mã trong trình soạn không thay đổi.", "warn");
+          break;
+        case "error":
+          onToast("Không tạo được script bằng AI", outcome.message, "warn");
+          break;
+      }
+    },
+    [activeInstrument?.symbol, activeScriptResult, compileError, copilotRunning, csrfToken, interval, onToast, scriptCode],
+  );
+
+  const stopCopilot = useCallback(() => {
+    copilotAbortRef.current?.abort();
+  }, []);
+
+  const applyCopilotProposal = useCallback(
+    (runAfterApply: boolean) => {
+      if (!copilotProposal) return;
+      const { code, kind, autoFixRounds } = copilotProposal;
+      setAiUndoSnapshot(scriptCode);
+      setScriptCode(code);
+      setCompileError(null);
+      setSaveError(null);
+      setSaveConflict(false);
+      setCopilotProposal(null);
+      if (csrfToken) {
+        void auditAiScriptApply({ kind, auto_fix_rounds: autoFixRounds }, csrfToken).catch(() => {});
+      }
+      if (runAfterApply) {
+        runCodeOnChart(code);
+      }
+    },
+    [copilotProposal, csrfToken, runCodeOnChart, scriptCode],
+  );
+
+  const undoAiApply = useCallback(() => {
+    if (aiUndoSnapshot === null) return;
+    setScriptCode(aiUndoSnapshot);
+    setCompileError(null);
+    setSaveError(null);
+    setSaveConflict(false);
+    setAiUndoSnapshot(null);
+  }, [aiUndoSnapshot]);
+
   const openAlertDrawerFromChart = useCallback(
     (explicitPrice?: number | null) => {
       if (!activeInstrument) {
@@ -1499,6 +1617,27 @@ export function WorkspacePage({
         case "refresh_alerts":
           setAlertsRetry((t) => t + 1);
           break;
+        case "propose_script": {
+          const compiled = compileScript(cmd.proposal.code);
+          if (!compiled.ok) {
+            onToast(
+              "Đề xuất script chưa biên dịch được",
+              `Dòng ${compiled.error.line}: ${compiled.error.message}`,
+              "warn",
+            );
+            break;
+          }
+          openDock("ed");
+          setCopilotProposal({
+            kind: cmd.proposal.kind,
+            name: cmd.proposal.name,
+            code: cmd.proposal.code,
+            summary: cmd.proposal.summary ?? "",
+            compiled: compiled.program,
+            autoFixRounds: 0,
+          });
+          break;
+        }
       }
       onConsumeChartCommand(item.id);
     }
@@ -1985,6 +2124,19 @@ export function WorkspacePage({
                 setScriptsRetry((r) => r + 1);
               }}
               textareaRefOut={editorTextareaRef}
+              copilotRunning={copilotRunning}
+              copilotPhaseLabel={copilotPhaseLabel}
+              hasBacktestStats={Boolean(activeScriptResult?.stats)}
+              canUndoAiApply={aiUndoSnapshot !== null}
+              assistantDisabled={assistantDisabled}
+              onCopilotCreate={(prompt) => { void runCopilot("create", prompt); }}
+              onCopilotFix={() => { void runCopilot("fix", compileError ? `Sửa lỗi dòng ${compileError.line} bằng AI` : "Sửa lỗi biên dịch trong mã hiện tại"); }}
+              onCopilotOptimize={() => { void runCopilot("optimize", "Nhờ AI phân tích và tối ưu chiến lược hiện tại"); }}
+              onCopilotStop={stopCopilot}
+              onUndoAiApply={undoAiApply}
+              onOpenProfile={() => {
+                onNavigate("ho-so");
+              }}
             />
           ) : (
             <StrategyTester
@@ -1998,6 +2150,16 @@ export function WorkspacePage({
             />
           )}
         </Dock>
+
+        {copilotProposal ? (
+          <ScriptDiffModal
+            proposal={copilotProposal}
+            currentCode={scriptCode}
+            onApply={() => applyCopilotProposal(false)}
+            onApplyAndRun={() => applyCopilotProposal(true)}
+            onClose={() => setCopilotProposal(null)}
+          />
+        ) : null}
 
         <div className="ranges" role="group" aria-label="Khoảng thời gian">
           {RANGE_BUTTONS.map((btn) => (

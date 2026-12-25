@@ -93,6 +93,14 @@ export function formatActionParamsPreview(action: SuggestedAction): string[] {
       return [`Kỳ: ${action.params.period}`, "Định dạng: PDF (tùy chọn)"];
     case "portfolio_summary":
       return [`Kỳ: ${action.params.period}`];
+    case "script_propose": {
+      const items = [
+        `Loại: ${action.params.kind === "strategy" ? "Chiến lược" : "Chỉ báo"}`,
+        `Tên: ${action.params.name}`,
+      ];
+      if (action.params.summary) items.push(action.params.summary);
+      return items;
+    }
     default:
       return [];
   }
@@ -298,6 +306,14 @@ export async function executeSkillAction(
         ctx.dispatchChart({ kind: "open_replay", targetSymbol: targetSym });
       }
       return { ok: true, message: action.label };
+    }
+
+    case "script_propose": {
+      // Chỉ gửi đề xuất tới trình soạn (để xem diff); không tự áp dụng, không tự lưu.
+      ctx.dispatchChart({ kind: "propose_script", proposal: action.params });
+      const msg = `Đã gửi đề xuất script "${action.params.name}" tới trình soạn thảo.`;
+      ctx.toast("Đề xuất script AI", action.params.name);
+      return { ok: true, message: msg };
     }
 
     default:

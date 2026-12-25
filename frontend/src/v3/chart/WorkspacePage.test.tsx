@@ -15,6 +15,9 @@ import {
   executeScriptDelete,
   executeScriptSave,
 } from "./WorkspacePage";
+import { compileScript } from "./script/compile";
+import { ScriptDiffModal } from "./ScriptDiffModal";
+import { ScriptEditor } from "./ScriptEditor";
 import { ChartEngine } from "./engine/ChartEngine";
 
 function bar(openTime: number, close: string, high = close): InstrumentBar {
@@ -711,5 +714,93 @@ describe("ChartCanvas overlay layout", () => {
     expect(overlayIdx).toBeGreaterThan(-1);
     expect(legendIdx).toBeGreaterThan(overlayIdx);
     expect(indIdx).toBeGreaterThan(legendIdx);
+  });
+
+  it("renders the copilot bar with fix, optimize, undo, phase, and disabled-profile actions", () => {
+    const html = renderToStaticMarkup(
+      <ScriptEditor
+        code={'indicator("I")\nplot(close)'}
+        selectedTemplateId="ma"
+        selectedSavedName={null}
+        compileError={{ line: 3, message: "Sai cú pháp" }}
+        saveError={null}
+        saveConflict={false}
+        compiledActive={null}
+        saving={false}
+        canSave={false}
+        onSelectTemplate={() => {}}
+        onCodeChange={() => {}}
+        onRun={() => {}}
+        onSave={() => {}}
+        copilotRunning={true}
+        copilotPhaseLabel="Đang kiểm tra cú pháp… Tự sửa lỗi (1/2)"
+        hasBacktestStats={true}
+        canUndoAiApply={true}
+        assistantDisabled={false}
+        onCopilotCreate={() => {}}
+        onCopilotFix={() => {}}
+        onCopilotOptimize={() => {}}
+        onCopilotStop={() => {}}
+        onUndoAiApply={() => {}}
+        onOpenProfile={() => {}}
+      />,
+    );
+    expect(html).toContain("Tạo bằng AI");
+    expect(html).toContain("Sửa lỗi dòng 3 bằng AI");
+    expect(html).toContain("Nhờ AI phân tích &amp; tối ưu");
+    expect(html).toContain("Dừng");
+    expect(html).toContain("Hoàn tác thay đổi AI");
+    expect(html).toContain("Tự sửa lỗi (1/2)");
+  });
+
+  it("shows the profile CTA in the copilot bar when the assistant is disabled", () => {
+    const html = renderToStaticMarkup(
+      <ScriptEditor
+        code={'indicator("I")\nplot(close)'}
+        selectedTemplateId="ma"
+        selectedSavedName={null}
+        compileError={null}
+        saveError={null}
+        saveConflict={false}
+        compiledActive={null}
+        saving={false}
+        canSave={false}
+        onSelectTemplate={() => {}}
+        onCodeChange={() => {}}
+        onRun={() => {}}
+        onSave={() => {}}
+        assistantDisabled={true}
+        onCopilotCreate={() => {}}
+        onOpenProfile={() => {}}
+      />,
+    );
+    expect(html).toContain("Mở Hồ sơ để bật trợ lý AI");
+  });
+
+  it("renders ScriptDiffModal with diff, kind, summary, and the three actions", () => {
+    const compiled = compileScript('strategy("S")\nplot(close)\nplot(open)');
+    if (!compiled.ok) throw new Error(compiled.error.message);
+    const html = renderToStaticMarkup(
+      <ScriptDiffModal
+        proposal={{
+          kind: "strategy",
+          name: "S",
+          code: 'strategy("S")\nplot(close)\nplot(open)',
+          summary: "Thêm đường open",
+          compiled: compiled.program,
+          autoFixRounds: 1,
+        }}
+        currentCode={'strategy("S")\nplot(close)'}
+        onApply={() => {}}
+        onApplyAndRun={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(html).toContain("Chiến lược");
+    expect(html).toContain("Thêm đường open");
+    expect(html).toContain("plot(open)");
+    expect(html).toContain("Áp dụng vào trình soạn");
+    expect(html).toContain("Áp dụng &amp; Chạy thử");
+    expect(html).toContain(">Hủy<");
   });
 });

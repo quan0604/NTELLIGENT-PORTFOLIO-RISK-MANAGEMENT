@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Icon } from "../design/icons";
 import type { CompileError, CompiledProgram } from "./script/compile";
 import { highlightScript } from "./script/highlight";
@@ -20,6 +20,17 @@ export interface ScriptEditorProps {
   onSave: () => void;
   onReloadScripts?: () => void;
   textareaRefOut?: React.RefObject<HTMLTextAreaElement | null>;
+  copilotRunning?: boolean;
+  copilotPhaseLabel?: string | null;
+  hasBacktestStats?: boolean;
+  canUndoAiApply?: boolean;
+  assistantDisabled?: boolean;
+  onCopilotCreate?: (prompt: string) => void;
+  onCopilotFix?: () => void;
+  onCopilotOptimize?: () => void;
+  onCopilotStop?: () => void;
+  onUndoAiApply?: () => void;
+  onOpenProfile?: () => void;
 }
 
 export function ScriptEditor({
@@ -38,7 +49,19 @@ export function ScriptEditor({
   onSave,
   onReloadScripts,
   textareaRefOut,
+  copilotRunning = false,
+  copilotPhaseLabel = null,
+  hasBacktestStats = false,
+  canUndoAiApply = false,
+  assistantDisabled = false,
+  onCopilotCreate,
+  onCopilotFix,
+  onCopilotOptimize,
+  onCopilotStop,
+  onUndoAiApply,
+  onOpenProfile,
 }: ScriptEditorProps) {
+  const [copilotPrompt, setCopilotPrompt] = useState("");
   const internalTaRef = useRef<HTMLTextAreaElement>(null);
   const taRef = textareaRefOut ?? internalTaRef;
   const hlRef = useRef<HTMLPreElement>(null);
@@ -149,6 +172,64 @@ export function ScriptEditor({
             <Icon name="send" size={14} /> Thêm vào biểu đồ
           </button>
         </div>
+
+        {onCopilotCreate ? (
+          <div className="copilot-bar">
+            <input
+              className="input"
+              type="text"
+              aria-label="Yêu cầu gửi AI Copilot"
+              placeholder="Mô tả chỉ báo hoặc chiến lược bạn muốn tạo/sửa…"
+              value={copilotPrompt}
+              disabled={copilotRunning}
+              onChange={(e) => setCopilotPrompt(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && copilotPrompt.trim() && !copilotRunning) {
+                  e.preventDefault();
+                  onCopilotCreate(copilotPrompt.trim());
+                }
+              }}
+            />
+            <button
+              type="button"
+              className="btn sm"
+              disabled={copilotRunning || !copilotPrompt.trim()}
+              onClick={() => onCopilotCreate(copilotPrompt.trim())}
+            >
+              <Icon name="spark" size={14} /> Tạo bằng AI
+            </button>
+            {compileError && onCopilotFix ? (
+              <button type="button" className="btn sm" disabled={copilotRunning} onClick={onCopilotFix}>
+                Sửa lỗi dòng {compileError.line} bằng AI
+              </button>
+            ) : null}
+            {hasBacktestStats && onCopilotOptimize ? (
+              <button type="button" className="btn sm" disabled={copilotRunning} onClick={onCopilotOptimize}>
+                {"Nhờ AI phân tích & tối ưu"}
+              </button>
+            ) : null}
+            {copilotRunning && onCopilotStop ? (
+              <button type="button" className="btn sm" onClick={onCopilotStop}>
+                Dừng
+              </button>
+            ) : null}
+            {canUndoAiApply && onUndoAiApply ? (
+              <button type="button" className="btn sm ghost" disabled={copilotRunning} onClick={onUndoAiApply}>
+                Hoàn tác thay đổi AI
+              </button>
+            ) : null}
+            {assistantDisabled && onOpenProfile ? (
+              <button type="button" className="btn sm" onClick={onOpenProfile}>
+                Mở Hồ sơ để bật trợ lý AI
+              </button>
+            ) : null}
+            {copilotPhaseLabel ? (
+              <span className="mut" role="status" style={{ fontSize: 12 }}>
+                {copilotPhaseLabel}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
 
         <div className="code">
           <div className="code-gut" id="codeGut" ref={gutRef} aria-hidden="true">

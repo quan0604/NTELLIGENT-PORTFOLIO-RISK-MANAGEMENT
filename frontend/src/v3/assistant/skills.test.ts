@@ -326,4 +326,30 @@ describe("executeSkillAction (all 9 skills)", () => {
       }),
     ).toContain("Mã: VNM");
   });
+
+  it("dispatches a propose_script chart command for script_propose actions without saving", async () => {
+    const ctx = makeCtx();
+    const code = 'strategy("RSI + EMA")\nplot(close)';
+    const result = await executeSkillAction(
+      {
+        type: "script_propose",
+        label: "Áp dụng chiến lược RSI + EMA",
+        params: { kind: "strategy", name: "RSI + EMA", code, summary: "Mua khi RSI thấp" },
+        confirm_required: true,
+      },
+      ctx,
+    );
+
+    expect(result.ok).toBe(true);
+    expect(ctx.dispatchChart).toHaveBeenCalledWith({
+      kind: "propose_script",
+      proposal: { kind: "strategy", name: "RSI + EMA", code, summary: "Mua khi RSI thấp" },
+    });
+    expect(formatActionParamsPreview({
+      type: "script_propose",
+      label: "Áp dụng",
+      params: { kind: "strategy", name: "RSI + EMA", code },
+      confirm_required: true,
+    }).join("\n")).toContain("Chiến lược");
+  });
 });
