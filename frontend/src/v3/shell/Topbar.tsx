@@ -8,7 +8,7 @@ const AI_STATUS_LABEL: Record<AiHealthStatus, string> = {
   connected: "Đã kết nối",
   degraded: "LM Studio chưa sẵn sàng",
   offline: "Mất kết nối AI server",
-  unconfigured: "Chưa cấu hình .env.local",
+  unconfigured: "Chưa cấu hình AI ở server",
   checking: "Đang kiểm tra kết nối",
 };
 

@@ -39,7 +39,7 @@ export function computeLivePerformance(
       out[key] = ((livePrice - anchor) / anchor) * 100;
       continue;
     }
-    const rawFallback = stats.performance[key];
+    const rawFallback = stats.performance?.[key];
     const fallback = rawFallback != null && rawFallback !== "" ? Number(rawFallback) : Number.NaN;
     out[key] = Number.isFinite(fallback) ? fallback : null;
   }

@@ -68,7 +68,11 @@ export function LoginPage({
   const [resendCooldown, setResendCooldown] = useState(0);
   const [forgotCooldown, setForgotCooldown] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  const [googleStarting, setGoogleStarting] = useState(false);
+  const [googleRetryUsed, setGoogleRetryUsed] = useState(false);
 
+  const googleStartRequestedRef = useRef(false);
+  const googleRetryUsedRef = useRef(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
@@ -107,6 +111,43 @@ export function LoginPage({
     }, 1000);
     return () => window.clearInterval(timer);
   }, [forgotCooldown]);
+
+  useEffect(() => {
+    const resetGoogleStart = () => {
+      googleStartRequestedRef.current = false;
+      googleRetryUsedRef.current = false;
+      setGoogleStarting(false);
+      setGoogleRetryUsed(false);
+    };
+    window.addEventListener("pageshow", resetGoogleStart);
+    return () => window.removeEventListener("pageshow", resetGoogleStart);
+  }, []);
+
+  const startGoogleLogin = (isRetry = false) => {
+    if (googleStartRequestedRef.current) return;
+    if (!isRetry) {
+      googleRetryUsedRef.current = false;
+      setGoogleRetryUsed(false);
+    }
+    googleStartRequestedRef.current = true;
+    setGoogleStarting(true);
+    try {
+      window.location.assign("/api/v1/auth/google/start?ui=v3");
+    } catch {
+      googleStartRequestedRef.current = false;
+      setGoogleStarting(false);
+      setErrorMessage("Không thể bắt đầu đăng nhập Google. Hãy thử lại.");
+    }
+  };
+
+  const retryGoogleLogin = () => {
+    if (googleRetryUsedRef.current) return;
+    googleRetryUsedRef.current = true;
+    setGoogleRetryUsed(true);
+    googleStartRequestedRef.current = false;
+    setGoogleStarting(false);
+    startGoogleLogin(true);
+  };
 
   const handleResend = async (targetEmail: string) => {
     const trimmed = targetEmail.trim();
@@ -320,11 +361,25 @@ export function LoginPage({
                 type="button"
                 className="gbtn"
                 id="gLogin"
-                onClick={() => window.location.assign("/api/v1/auth/google/start")}
+                onClick={() => startGoogleLogin()}
+                disabled={googleStarting}
+                aria-busy={googleStarting}
               >
                 <GoogleMark />
-                Tiếp tục với Google
+                {googleStarting ? "Đang kết nối với Google..." : "Tiếp tục với Google"}
               </button>
+              {googleStarting ? (
+                <button
+                  type="button"
+                  id="gLoginRetry"
+                  onClick={retryGoogleLogin}
+                  disabled={googleRetryUsed}
+                  aria-live="polite"
+                  style={{ border: 0, background: "transparent", color: "var(--accent)", cursor: googleRetryUsed ? "default" : "pointer", padding: 4, textDecoration: "underline" }}
+                >
+                  {googleRetryUsed ? "Đã thử lại." : "Không được chuyển hướng? Thử lại"}
+                </button>
+              ) : null}
               <div className="or">hoặc dùng email</div>
             </>
           ) : null}
