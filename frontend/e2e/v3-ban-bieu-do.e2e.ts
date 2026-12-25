@@ -277,7 +277,7 @@ test.describe("Task 40: Bàn biểu đồ trực tiếp", () => {
     await expect(page.locator("canvas[aria-label*='BTCUSDT']")).toBeVisible();
 
     // Kích hoạt request A thứ hai (đổi khung 15m trên BTCUSDT) và xác nhận request A2 đã gửi đi
-    await page.getByRole("button", { name: "15m", exact: true }).click();
+    await page.getByRole("group", { name: "Khung giờ" }).getByRole("button", { name: "15m", exact: true }).click();
     await a2Started;
     expect(aCalls).toBe(2);
 

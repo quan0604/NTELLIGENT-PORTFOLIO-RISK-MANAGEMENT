@@ -1234,6 +1234,8 @@ for (const [viewName, setup] of Object.entries(VIEW_SETUP)) {
         if (["Tổng quan"].includes(label)) continue;
         if (["Tất cả", "Crypto", "Hàng hóa", "Forex", "Chỉ số", "Cổ phiếu", "ETF", "Màn hình"].includes(label)) {
           await expect(page.getByRole("tab", { name: label, exact: true })).toBeVisible();
+        } else if (label === "Trợ lý AI Ctrl J") {
+          await expect(page.getByRole("button", { name: /^Trợ lý AI Ctrl J\b/ })).toBeVisible();
         } else {
           await expect(page.getByRole("button", { name: label, exact: true })).toBeVisible();
         }
@@ -1259,7 +1261,7 @@ for (const [viewName, setup] of Object.entries(VIEW_SETUP)) {
         expect(background).toBe(theme === "dark" ? "#090c11" : "#f4f6f9");
         await page.screenshot({ path: testInfo.outputPath(`bang-lenh-${theme}.png`), fullPage: true });
         for (const className of ["rail", "topbar", "palette", "pal-tabs"]) await expect(page.locator(`.${className}`).first()).toBeVisible();
-        for (const label of ["Bàn biểu đồ", "Danh mục", "Trợ lý AI Ctrl J", "Màn hình"]) {
+        for (const label of ["Bàn biểu đồ", "Danh mục", /^Trợ lý AI Ctrl J\b/, "Màn hình"] as const) {
           const locator = label === "Màn hình" ? page.getByRole("tab", { name: label, exact: true }) : page.getByRole("button", { name: label, exact: true });
           await expect(locator).toBeVisible();
         }
