@@ -311,6 +311,198 @@ paths:
           headers:
             Cache-Control: {schema: {type: string, example: no-store}}
             Set-Cookie: {schema: {type: string, example: 'ipr_google_flow=""; Max-Age=0; Path=/api/v1/auth/google; HttpOnly; Secure; SameSite=lax'}}
+  /api/v1/auth/google/link/start:
+    get:
+      tags: [auth]
+      operationId: startGoogleLink
+      summary: Bắt đầu luồng liên kết tài khoản Google
+      x-status: implemented
+      x-task: V3
+      responses:
+        '302':
+          description: Chuyển tới Google và đặt cookie flow.
+        '401':
+          description: Chưa đăng nhập.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '404':
+          description: Google chưa được cấu hình.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/v1/auth/verify-email:
+    post:
+      tags: [auth]
+      operationId: verifyEmail
+      summary: Xác thực email bằng token
+      x-status: implemented
+      x-task: V3
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token]
+              properties:
+                token: {type: string, minLength: 1, maxLength: 256}
+      responses:
+        '200':
+          description: Email đã được xác thực.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [verified]
+                properties:
+                  verified: {type: boolean}
+        '422':
+          description: Token không hợp lệ hoặc đã hết hạn.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/v1/auth/resend-verification:
+    post:
+      tags: [auth]
+      operationId: resendVerification
+      summary: Gửi lại email xác thực
+      x-status: implemented
+      x-task: V3
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email: {type: string, format: email}
+      responses:
+        '200':
+          description: Đã tiếp nhận yêu cầu gửi lại email xác thực.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {type: string}
+        '422':
+          description: Email không hợp lệ.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/v1/auth/forgot-password:
+    post:
+      tags: [auth]
+      operationId: forgotPassword
+      summary: Yêu cầu đặt lại mật khẩu qua email
+      x-status: implemented
+      x-task: V3
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email: {type: string, format: email}
+      responses:
+        '200':
+          description: Đã tiếp nhận yêu cầu đặt lại mật khẩu.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {type: string}
+        '422':
+          description: Email không hợp lệ.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/v1/auth/reset-password:
+    post:
+      tags: [auth]
+      operationId: resetPassword
+      summary: Đặt lại mật khẩu bằng token
+      x-status: implemented
+      x-task: V3
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token, new_password]
+              properties:
+                token: {type: string, minLength: 1, maxLength: 256}
+                new_password: {type: string, minLength: 10, maxLength: 128}
+      responses:
+        '200':
+          description: Đã đặt lại mật khẩu.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reset]
+                properties:
+                  reset: {type: boolean}
+        '422':
+          description: Token hoặc mật khẩu không hợp lệ.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/v1/auth/change-password:
+    post:
+      tags: [auth]
+      operationId: changePassword
+      summary: Đổi mật khẩu khi đang đăng nhập
+      x-status: implemented
+      x-task: V3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [current_password, new_password]
+              properties:
+                current_password: {type: string, minLength: 1, maxLength: 128}
+                new_password: {type: string, minLength: 10, maxLength: 128}
+      responses:
+        '200':
+          description: Đã đổi mật khẩu và thu hồi các phiên khác.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [changed, revoked_other_sessions]
+                properties:
+                  changed: {type: boolean}
+                  revoked_other_sessions: {type: integer}
+        '401':
+          description: Chưa đăng nhập.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '422':
+          description: Dữ liệu không hợp lệ.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
   /api/v1/auth/login:
     post:
       tags:
@@ -5653,6 +5845,179 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/v1/ai-chat/health:
+    get:
+      tags: [ai-chat]
+      operationId: getAiChatHealth
+      summary: Kiểm tra trạng thái server AI chat upstream
+      x-status: implemented
+      x-task: V3
+      responses:
+        '200':
+          description: Trạng thái kết nối server AI.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: {type: string, enum: [unconfigured, checking, connected, degraded, offline]}
+                  host: {type: [string, 'null']}
+                  latency_ms: {type: [number, 'null']}
+                  model: {type: [string, 'null']}
+        '401':
+          description: Chưa đăng nhập.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/v1/ai-chat/stream:
+    post:
+      tags: [ai-chat]
+      operationId: streamAiChat
+      summary: Chuyển tiếp hội thoại trợ lý AI dạng SSE
+      x-status: implemented
+      x-task: V3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [message]
+              properties:
+                channel: {type: string, enum: [drawer, script], default: drawer}
+                message: {type: string, minLength: 1, maxLength: 65536}
+                user_context: {type: [object, 'null']}
+      responses:
+        '200':
+          description: Luồng sự kiện SSE từ trợ lý AI.
+          content:
+            text/event-stream:
+              schema: {type: string}
+        '401':
+          description: Chưa đăng nhập.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '403':
+          description: Trợ lý AI chưa bật hoặc thiếu CSRF.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '413':
+          description: Thân yêu cầu vượt 64 KiB.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '422':
+          description: Dữ liệu không hợp lệ.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '429':
+          description: Vượt hạn mức gửi tin nhắn.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '503':
+          description: Server AI chưa cấu hình hoặc không kết nối được.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/v1/ai-chat/history:
+    get:
+      tags: [ai-chat]
+      operationId: getAiChatHistory
+      summary: Lấy lịch sử hội thoại AI của người dùng theo kênh
+      x-status: implemented
+      x-task: V3
+      parameters:
+        - {name: channel, in: query, required: false, schema: {type: string, enum: [drawer, script], default: drawer}}
+      responses:
+        '200':
+          description: Danh sách tin nhắn trong phiên hội thoại.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [messages]
+                properties:
+                  messages:
+                    type: array
+                    items:
+                      type: object
+                      required: [role, content]
+                      properties:
+                        role: {type: string}
+                        content: {type: string}
+        '401':
+          description: Chưa đăng nhập.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '403':
+          description: Trợ lý AI chưa bật.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+    delete:
+      tags: [ai-chat]
+      operationId: clearAiChatHistory
+      summary: Xóa lịch sử hội thoại AI của người dùng theo kênh
+      x-status: implemented
+      x-task: V3
+      parameters:
+        - {name: channel, in: query, required: false, schema: {type: string, enum: [drawer, script], default: drawer}}
+      responses:
+        '204':
+          description: Đã xóa lịch sử hội thoại.
+        '401':
+          description: Chưa đăng nhập.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '403':
+          description: Trợ lý AI chưa bật hoặc thiếu CSRF.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/v1/ai-chat/audit-script-apply:
+    post:
+      tags: [ai-chat]
+      operationId: auditAiScriptApply
+      summary: Ghi audit khi người dùng áp dụng script do AI sinh
+      x-status: implemented
+      x-task: V3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [kind]
+              properties:
+                kind: {type: string, enum: [indicator, strategy]}
+                auto_fix_rounds: {type: integer, minimum: 0, maximum: 10, default: 0}
+      responses:
+        '204':
+          description: Đã ghi audit.
+        '401':
+          description: Chưa đăng nhập.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '403':
+          description: Trợ lý AI chưa bật hoặc thiếu CSRF.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '422':
+          description: Dữ liệu không hợp lệ.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
 components:
   securitySchemes:
     cookieAuth:
