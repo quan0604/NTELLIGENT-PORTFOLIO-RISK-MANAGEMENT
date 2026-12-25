@@ -2,7 +2,7 @@ import type { Gauge, SeasonPoint, Vote } from "../v2/market/analysis-model";
 import { apiRequest } from "./client";
 import type { NewsItem } from "./market";
 
-export type InstrumentTechnicalsInterval = "hour" | "4hour" | "day" | "week" | "month";
+export type InstrumentTechnicalsInterval = "1m" | "5m" | "15m" | "hour" | "4hour" | "day" | "week" | "month";
 export type InstrumentSeasonalityYears = 2 | 3 | 5;
 
 export interface InstrumentTechnicals {
@@ -44,6 +44,7 @@ export interface InstrumentStats {
   high_52w: string | null;
   volume: string | null;
   performance: Record<"1w" | "1m" | "3m" | "6m" | "ytd" | "1y", string | null>;
+  anchor_closes?: Record<"1w" | "1m" | "3m" | "6m" | "ytd" | "1y", string | null>;
   is_simulated: boolean;
 }
 
