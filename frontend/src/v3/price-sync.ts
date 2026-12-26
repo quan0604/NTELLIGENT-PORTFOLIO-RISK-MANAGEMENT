@@ -34,6 +34,7 @@ export function buildWatchIds(
 }
 
 function isAcceptableBarPrice(instrument: InstrumentRow | undefined, close: string, source: string | null | undefined): boolean {
+  if (typeof close !== "string" || close.trim() === "") return false;
   const num = Number(close);
   if (!Number.isFinite(num)) return false;
   if (!source) return false;
@@ -62,13 +63,14 @@ export function buildQuoteFromBar(
   bar: BarEvent,
   instrument: InstrumentRow | undefined,
 ): QuoteEvent | null {
+  if (!instrument) return null;
   if (!isAcceptableBarPrice(instrument, bar.close, bar.source)) return null;
   return {
     id: bar.id,
-    symbol: prev?.symbol ?? instrument?.symbol ?? "",
+    symbol: prev?.symbol ?? instrument.symbol,
     price: bar.close,
     ts: bar.open_time > 0 ? bar.open_time : Math.floor(Date.now() / 1000),
-    day_change_pct: prev?.day_change_pct ?? instrument?.day_change_pct ?? null,
+    day_change_pct: prev?.day_change_pct ?? instrument.day_change_pct ?? null,
     state: bar.source === "simulated" ? "simulated" : "live",
     source: bar.source,
     market_closed: prev?.market_closed,
@@ -83,6 +85,7 @@ export function applyLiveQuoteToLastBar(
 ): readonly InstrumentBar[] {
   if (replayActive || !quote || bars.length === 0 || !seriesSource) return bars;
   if (quote.source !== seriesSource) return bars;
+  if (typeof quote.price !== "string" || quote.price.trim() === "") return bars;
   const price = Number(quote.price);
   if (!Number.isFinite(price)) return bars;
 

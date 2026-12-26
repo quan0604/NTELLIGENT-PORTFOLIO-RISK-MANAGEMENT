@@ -28,4 +28,13 @@ describe("v3 Liquid Glass stylesheet contract", () => {
     expect(stripped).toContain("@media (prefers-reduced-motion: reduce)");
     expect(stripped).not.toMatch(/(\.ws-canvas|\bcanvas\b)[^{]*\{[^}]*backdrop-filter/i);
   });
+
+  it("never forces closed .flyout/.menu popups to opacity:1 via unconditional glassPop and prevents .wl-row horizontal overflow", () => {
+    const css = readFileSync(glassCssPath, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    // glassPop must only target open popups (.pop.open...), never bare .flyout/.menu
+    expect(css).not.toMatch(/(^|[,}\s])\.(flyout|menu)\s*(,|\{)[^}]*animation:\s*glassPop/i);
+    expect(css).toContain(".pop.open");
+    // .wl-row with horizontal margin must constrain width to prevent 100%+12px overflow
+    expect(css).toMatch(/\.wl-row\s*\{[^}]*width:\s*calc\(100%\s*-\s*12px\)/i);
+  });
 });

@@ -89,5 +89,25 @@ describe("v3 price sync helpers", () => {
     expect(applyLiveQuoteToLastBar(bars, quote, "binance_spot", true)).toBe(bars);
     // Source mismatch guard
     expect(applyLiveQuoteToLastBar(bars, { ...quote, source: "simulated" }, "binance_spot", false)).toBe(bars);
+    // Empty/whitespace price guard
+    expect(applyLiveQuoteToLastBar(bars, { ...quote, price: "   " }, "binance_spot", false)).toBe(bars);
+  });
+
+  it("rejects empty/whitespace bar closes and unknown instruments before instruments load", () => {
+    const rows = [makeRow(1, { is_live: true, source: "binance_spot", last: "49407.38" })];
+    const emptyBar: BarEvent = {
+      id: 1,
+      interval: "15m",
+      open_time: 1000,
+      open: "49400",
+      high: "49410",
+      low: "49390",
+      close: "   ",
+      volume: "10",
+      source: "binance_spot",
+    };
+    expect(syncBarIntoInstruments(rows, emptyBar)).toBe(rows);
+    expect(buildQuoteFromBar(undefined, emptyBar, rows[0])).toBeNull();
+    expect(buildQuoteFromBar(undefined, { ...emptyBar, close: "49401.13" }, undefined)).toBeNull();
   });
 });

@@ -598,6 +598,8 @@ export function WorkspacePage({
   const syncGateRef = useRef(new AlertSyncGate());
   const triggerTrackerRef = useRef(new AlertTriggerTracker());
   const quoteTrackerRef = useRef(new QuotePriceTracker());
+  const liveQuotesRef = useRef(liveQuotes);
+  liveQuotesRef.current = liveQuotes;
   const refreshControllerRef = useRef<AbortController | null>(null);
   const gateRef = useRef(new GenerationGate());
   const loadingHistoryRef = useRef(false);
@@ -955,7 +957,7 @@ export function WorkspacePage({
         setChartState({ key: selectionKey, bars: merged, source: actualSource });
         setRequestStatus({ key: selectionKey, loading: false, error: false });
         onSeriesSourceChange(actualSource);
-        if (merged.length > 0 && actualSource) {
+        if (merged.length > 0 && actualSource && !liveQuotesRef.current[activeInstrument.id]) {
           const lastBar = merged[merged.length - 1];
           onInitialBarPrice?.(activeInstrument.id, lastBar.close, actualSource);
         }

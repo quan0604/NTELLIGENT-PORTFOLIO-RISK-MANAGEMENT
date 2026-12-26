@@ -85,6 +85,7 @@ body {
 }
 
 /* Các lớp nổi (Popover, Drawer, Modal, Palette, Toast, Menu, Flyout) */
+.pop,
 .popover,
 .drawer,
 .modal,
@@ -100,11 +101,16 @@ body {
   box-shadow: var(--glass-highlight), var(--glass-shadow-float);
 }
 
+.pop,
 .popover,
 .flyout,
 .menu,
 .ws-ctx {
   border-radius: 12px;
+}
+
+.pop.open.flyout,
+.pop.open.menu {
   animation: glassPop 200ms var(--ease) both;
 }
 
@@ -127,6 +133,7 @@ body {
 .ws-bar,
 .ws-side,
 .ws-dock,
+.dock,
 .ws-tools {
   background: var(--glass-bg);
   backdrop-filter: blur(var(--glass-blur)) saturate(155%);
@@ -259,6 +266,7 @@ body {
 }
 
 .wl-row {
+  width: calc(100% - 12px);
   border-radius: 10px;
   margin: 2px 6px;
 }

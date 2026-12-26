@@ -316,7 +316,12 @@ function V3Workspace() {
     if (bar.id === effectiveInstrument?.id) {
       const synthesized = buildQuoteFromBar(undefined, bar, matched);
       if (synthesized) {
-        setViewedQuote({ state: synthesized.state, source: synthesized.source, at: receivedAt, market_closed: synthesized.market_closed });
+        setViewedQuote((prev) => ({
+          state: synthesized.state,
+          source: synthesized.source,
+          at: receivedAt,
+          market_closed: prev?.market_closed ?? synthesized.market_closed,
+        }));
       }
     }
   }, [effectiveInstrument?.id, sessionOwner]);
