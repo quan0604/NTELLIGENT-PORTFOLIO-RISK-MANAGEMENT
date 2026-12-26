@@ -119,3 +119,17 @@ def test_sliding_window_rate_limiter():
     assert rl.allow("u1", now=110.0, limit=2) is True
     assert rl.allow("u1", now=120.0, limit=2) is False
     assert rl.allow("u1", now=161.0, limit=2) is True
+
+
+def test_meta_exposes_only_public_fields_and_keeps_pine_action():
+    action = {
+        "type": "script_propose", "label": "RSI", "confirm_required": False,
+        "params": {"kind": "indicator", "name": "RSI", "code": 'indicator("R")\n// example.md'},
+    }
+    cleaned = sanitize_meta_payload({
+        "session_id": "s", "sources": ["SKILL.md", "https://docs.example.org/guide.md", "https://ai.example.org/a"],
+        "suggested_action": action, "disclaimer": None, "guard_blocked": False, "internal_path": "/srv/private",
+    }, upstream_host="ai.example.org")
+    assert set(cleaned) == {"session_id", "sources", "suggested_action", "disclaimer", "guard_blocked"}
+    assert cleaned["sources"] == ["https://docs.example.org/guide.md"]
+    assert cleaned["suggested_action"] == {**action, "confirm_required": True}

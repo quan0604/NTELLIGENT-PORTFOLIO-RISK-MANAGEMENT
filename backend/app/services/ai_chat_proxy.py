@@ -18,6 +18,7 @@ from urllib.parse import urlparse
 
 from app.core.errors import ApiError
 from app.schemas.ai_chat import AiChatChannel, AiChatStreamRequest
+from app.services.ai_chat_output import filter_sources, redact_assistant_text
 
 _PROTOCOL_MODES = ("v1_compat", "v2_structured")
 
@@ -234,7 +235,7 @@ def build_upstream_stream_payload(
     }
 
 
-def sanitize_meta_payload(payload: dict[str, Any]) -> dict[str, Any]:
+def sanitize_meta_payload(payload: dict[str, Any], *, upstream_host: str = "") -> dict[str, Any]:
     """Làm sạch `suggested_action` trong payload `meta` nhận từ upstream SSE.
 
     Chỉ cho phép các `type` trong allowlist; với `script_propose`, yêu cầu
@@ -242,7 +243,20 @@ def sanitize_meta_payload(payload: dict[str, Any]) -> dict[str, Any]:
     đồng thời ép `confirm_required=True`. Sai định dạng/vượt cỡ thì đặt
     `suggested_action` về `None` mà không phá vỡ luồng SSE.
     """
-    sanitized = copy.deepcopy(payload)
+    sanitized: dict[str, Any] = {}
+    if isinstance(payload.get("session_id"), str):
+        sanitized["session_id"] = payload["session_id"]
+    if "sources" in payload:
+        sanitized["sources"] = filter_sources(payload["sources"], upstream_host=upstream_host)
+    if "disclaimer" in payload and (payload["disclaimer"] is None or isinstance(payload["disclaimer"], str)):
+        disclaimer = payload["disclaimer"]
+        sanitized["disclaimer"] = (
+            redact_assistant_text(disclaimer, upstream_host=upstream_host) if isinstance(disclaimer, str) else None
+        )
+    if isinstance(payload.get("guard_blocked"), bool):
+        sanitized["guard_blocked"] = payload["guard_blocked"]
+    if "suggested_action" in payload:
+        sanitized["suggested_action"] = copy.deepcopy(payload["suggested_action"])
     if "suggested_action" not in sanitized:
         return sanitized
 
@@ -255,7 +269,7 @@ def sanitize_meta_payload(payload: dict[str, Any]) -> dict[str, Any]:
         return sanitized
 
     action_type = action.get("type")
-    if action_type not in _ALLOWED_SUGGESTED_ACTION_TYPES:
+    if not isinstance(action_type, str) or action_type not in _ALLOWED_SUGGESTED_ACTION_TYPES:
         sanitized["suggested_action"] = None
         return sanitized
 
