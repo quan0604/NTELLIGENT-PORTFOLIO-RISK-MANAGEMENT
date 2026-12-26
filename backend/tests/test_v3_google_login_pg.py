@@ -422,14 +422,24 @@ def test_unexpected_google_login_error_rolls_back_and_logs_no_exception_text(new
 
 def test_provider_disabled(new_client):
     client = new_client()
-    assert client.get('/api/v1/auth/providers').json() == {'google': False}
+    assert client.get('/api/v1/auth/providers').json() == {
+        'google': False,
+        'phone_login': False,
+        'phone_registration': False,
+        'phone_password_reset': False,
+    }
     assert client.get('/api/v1/auth/google/start', follow_redirects=False).status_code == 404
 
 
 def test_insecure_or_invalid_public_base_disables_google(new_client):
     for base in ('http://localhost:9443', 'https://example.com/path?x=1', 'https://user@example.com'):
         client = new_client(google_client_id='client', google_client_secret='secret', public_base_url=base)
-        assert client.get('/api/v1/auth/providers').json() == {'google': False}
+        assert client.get('/api/v1/auth/providers').json() == {
+            'google': False,
+            'phone_login': False,
+            'phone_registration': False,
+            'phone_password_reset': False,
+        }
         assert client.get('/api/v1/auth/google/start', follow_redirects=False).status_code == 404
 
 

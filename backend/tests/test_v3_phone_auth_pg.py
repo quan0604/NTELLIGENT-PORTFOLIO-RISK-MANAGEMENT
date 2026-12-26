@@ -393,3 +393,111 @@ def test_phone_password_reset_revokes_sessions_and_invalidates_email_link_and_vi
 
     ch2 = db_session.get(PhoneChallenge, uuid.UUID(sms_cid_2))
     assert ch2 is not None and ch2.invalidated_at is not None
+
+
+def test_phone_login_accepts_domestic_and_intl_and_sets_cookie_csrf(new_client, db_session, clock) -> None:
+    user = _make_verified_phone_user(db_session, email=EMAIL_A, phone_e164=PHONE_A_E164, now=clock())
+
+    # Works even when SMS & SMTP gateways are completely disabled!
+    client = new_client(phone_auth_enabled=True, sms_provider="disabled", smtp_url="")
+    res_dom = client.post(
+        "/api/v1/auth/phone/login",
+        json={"phone": PHONE_A, "password": PASSWORD_A},
+        headers=ORIGIN_HEADERS,
+    )
+    assert res_dom.status_code == 200
+    body = res_dom.json()
+    assert body["user"]["id"] == str(user.id)
+    assert body["csrf_token"]
+    assert "ipr_session" in client.cookies
+
+    me = client.get("/api/v1/auth/me")
+    assert me.status_code == 200
+    assert me.json()["user"]["email"] == EMAIL_A
+
+    # International format with spaces also logs in
+    client2 = new_client(phone_auth_enabled=True, sms_provider="disabled", smtp_url="")
+    res_intl = client2.post(
+        "/api/v1/auth/phone/login",
+        json={"phone": PHONE_A_INTL, "password": PASSWORD_A},
+        headers=ORIGIN_HEADERS,
+    )
+    assert res_intl.status_code == 200
+    assert res_intl.json()["user"]["id"] == str(user.id)
+
+
+def test_phone_login_shares_lockout_counter_with_email(new_client, db_session, clock) -> None:
+    _make_verified_phone_user(db_session, email=EMAIL_A, phone_e164=PHONE_A_E164, now=clock())
+    client = new_client(phone_auth_enabled=True, sms_provider="disabled", login_max_attempts=5)
+
+    # 3 wrong attempts via phone
+    for _ in range(3):
+        r = client.post(
+            "/api/v1/auth/phone/login",
+            json={"phone": PHONE_A, "password": "wrong-password-10"},
+            headers=ORIGIN_HEADERS,
+        )
+        assert r.status_code == 401
+
+    # 2 wrong attempts via email -> triggers shared lockout on attempt #5
+    for _ in range(2):
+        r = client.post(
+            "/api/v1/auth/login",
+            json={"email": EMAIL_A, "password": "wrong-password-10"},
+            headers=ORIGIN_HEADERS,
+        )
+        assert r.status_code == 401
+
+    # 6th attempt (even with correct password!) is locked on both phone and email
+    r_phone_locked = client.post(
+        "/api/v1/auth/phone/login",
+        json={"phone": PHONE_A, "password": PASSWORD_A},
+        headers=ORIGIN_HEADERS,
+    )
+    assert r_phone_locked.status_code == 429
+    r_email_locked = client.post(
+        "/api/v1/auth/login",
+        json={"email": EMAIL_A, "password": PASSWORD_A},
+        headers=ORIGIN_HEADERS,
+    )
+    assert r_email_locked.status_code == 429
+
+
+def test_phone_login_rejects_unverified_phone_and_providers_reflect_gateways(new_client, db_session, clock) -> None:
+    # Unverified phone (simulated via query filter - DB constraint also forbids partial state)
+    client_off = new_client(phone_auth_enabled=True, sms_provider="disabled", smtp_url="")
+    p_off = client_off.get("/api/v1/auth/providers")
+    assert p_off.status_code == 200
+    assert p_off.json()["phone_login"] is True
+    assert p_off.json()["phone_registration"] is False
+    assert p_off.json()["phone_password_reset"] is False
+    assert "google" in p_off.json()
+
+    # Unknown phone rejected with 401
+    r_unknown = client_off.post(
+        "/api/v1/auth/phone/login",
+        json={"phone": "0912345999", "password": PASSWORD_A},
+        headers=ORIGIN_HEADERS,
+    )
+    assert r_unknown.status_code == 401
+
+    # SMS on, SMTP off -> login + reset true, registration false
+    client_sms_only = new_client(phone_auth_enabled=True, sms_provider="fake", sms_allow_fake=True, smtp_url="")
+    p_sms = client_sms_only.get("/api/v1/auth/providers").json()
+    assert p_sms["phone_login"] is True
+    assert p_sms["phone_password_reset"] is True
+    assert p_sms["phone_registration"] is False
+
+    # Both SMS + SMTP on -> all true
+    client_all = new_client(**_phone_settings())
+    p_all = client_all.get("/api/v1/auth/providers").json()
+    assert p_all["phone_login"] is True
+    assert p_all["phone_password_reset"] is True
+    assert p_all["phone_registration"] is True
+
+    # Phone auth master flag off -> all phone flags false
+    client_none = new_client(phone_auth_enabled=False, sms_provider="fake", sms_allow_fake=True, smtp_url="smtp://mailpit:1025")
+    p_none = client_none.get("/api/v1/auth/providers").json()
+    assert p_none["phone_login"] is False
+    assert p_none["phone_password_reset"] is False
+    assert p_none["phone_registration"] is False

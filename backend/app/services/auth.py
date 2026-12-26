@@ -281,49 +281,43 @@ def _tracked_login_attempt(
     raise ApiError(401, "invalid_credentials", INVALID_CREDENTIALS_MESSAGE)
 
 
-def login(
+def _login_user_record(
     db: Session,
     *,
     settings: Settings,
-    email: str,
+    user: User | None,
+    attempt_key_id: str,
+    unknown_reason: str,
     password: str,
     now: datetime,
     user_agent: str | None,
     ip_address: str | None,
     request_id: str | None,
 ) -> LoginOutcome:
-    email_normalized = normalize_email(email)
-    user = _find_user_by_email(db, email_normalized)
-    # Không giữ kết nối khi băm (V2S1A-IMP-1): truy vấn đầu tiên đã mượn kết nối của pool, và
-    # giao dịch chỉ kết thúc ở commit/rollback. Nên mọi lần băm đều chạy sau rollback, để một yêu
-    # cầu đang băm không chiếm kết nối duy nhất và làm yêu cầu khác hết pool_timeout.
-
+    # Không giữ kết nối khi băm (V2S1A-IMP-1): mọi lần băm đều chạy sau rollback.
     if user is None:
-        # Email chưa đăng ký: vẫn chạy verify để thời gian gần với sai mật khẩu, rồi ghi bộ đếm
-        # HMAC của email. Ba loại tài khoản cùng ngưỡng, cùng thời gian khóa và cùng phản hồi.
         db.rollback()
         burn_password_check(password)
         _tracked_login_attempt(
             db,
             settings=settings,
-            email_normalized=email_normalized,
+            email_normalized=attempt_key_id,
             now=now,
             actor_user_id=None,
-            failure_reason="unknown_email",
+            failure_reason=unknown_reason,
             ip_address=ip_address,
             request_id=request_id,
         )
         raise AssertionError("unreachable")
 
     if not user.is_active:
-        # Tài khoản bị vô hiệu hóa: vẫn chạy một lần verify, dùng chung bộ đếm login_attempts.
         actor_user_id = user.id
         db.rollback()
         burn_password_check(password)
         _tracked_login_attempt(
             db,
             settings=settings,
-            email_normalized=email_normalized,
+            email_normalized=attempt_key_id,
             now=now,
             actor_user_id=actor_user_id,
             failure_reason="inactive",
@@ -332,30 +326,20 @@ def login(
         )
         raise AssertionError("unreachable")
 
-    # Băm trước, khi chưa giữ khóa hàng và chưa giữ kết nối: đọc hash, kết thúc giao dịch đọc, rồi
-    # mới verify. Khóa hàng ở bước dưới vẫn lấy trước khi xét bộ đếm, nên QA-001 giữ nguyên.
     user_id = user.id
     password_hash = user.password_hash
     db.rollback()
     password_ok = verify_password(password_hash, password)
 
-    # Khóa hàng người dùng cho đến khi commit hoặc rollback (QA-001). Các yêu cầu cùng email
-    # xếp hàng ở đây, nên mỗi yêu cầu đọc bộ đếm và locked_until mới nhất, không ghi đè nhau.
     user = db.scalar(
         select(User).where(User.id == user_id).with_for_update().execution_options(populate_existing=True)
     )
-
-    # Trong lúc băm, yêu cầu khác có thể vô hiệu hóa tài khoản hoặc đổi mật khẩu (F1). Khi đó không
-    # cấp phiên dựa trên lần verify cũ: vô hiệu hóa đi cùng nhánh bộ đếm như trước khi băm; đổi mật
-    # khẩu thì tính là sai mật khẩu.
     if not user.is_active:
-        # Nhả khóa hàng người dùng trước khi lấy khóa bộ đếm. Đường vô hiệu hóa từ đầu khóa login_attempts
-        # rồi mới chạm hàng users (khóa ngoại của audit_logs), nên giữ khóa users ở đây sẽ khóa chéo.
         db.rollback()
         _tracked_login_attempt(
             db,
             settings=settings,
-            email_normalized=email_normalized,
+            email_normalized=attempt_key_id,
             now=now,
             actor_user_id=user_id,
             failure_reason="inactive",
@@ -365,12 +349,10 @@ def login(
     credentials_changed = user.password_hash != password_hash
     password_ok = password_ok and not credentials_changed
 
-    # Hết thời gian khóa thì reset bộ đếm trước khi xét tiếp.
     if user.locked_until is not None and user.locked_until <= now:
         user.locked_until = None
         user.failed_login_count = 0
 
-    # Đang khóa thì từ chối cả khi nhập đúng mật khẩu. Không cộng thêm bộ đếm.
     if user.locked_until is not None and user.locked_until > now:
         audit.record(
             db,
@@ -413,8 +395,6 @@ def login(
         db.commit()
         raise ApiError(401, "invalid_credentials", INVALID_CREDENTIALS_MESSAGE)
 
-    # Kiểm tra xác thực email SAU khi mật khẩu đúng để không lộ trạng thái xác thực.
-    # Miễn cho admin (tránh tự khóa quản trị viên tạo qua CLI/seed).
     if settings.email_verification_required and user.role != "admin" and user.email_verified_at is None:
         db.rollback()
         raise ApiError(
@@ -423,7 +403,6 @@ def login(
             "Email chưa được xác thực. Vui lòng kiểm tra hộp thư hoặc yêu cầu gửi lại email xác thực.",
         )
 
-    # Đăng nhập đúng: đặt lại bộ đếm, nâng cấp hash nếu tham số thư viện đã đổi.
     user.failed_login_count = 0
     user.locked_until = None
     user.last_login_at = now
@@ -446,6 +425,62 @@ def login(
     )
     db.commit()
     return LoginOutcome(user=user, session=issued)
+
+
+def login(
+    db: Session,
+    *,
+    settings: Settings,
+    email: str,
+    password: str,
+    now: datetime,
+    user_agent: str | None,
+    ip_address: str | None,
+    request_id: str | None,
+) -> LoginOutcome:
+    email_normalized = normalize_email(email)
+    user = _find_user_by_email(db, email_normalized)
+    return _login_user_record(
+        db,
+        settings=settings,
+        user=user,
+        attempt_key_id=email_normalized,
+        unknown_reason="unknown_email",
+        password=password,
+        now=now,
+        user_agent=user_agent,
+        ip_address=ip_address,
+        request_id=request_id,
+    )
+
+
+def login_by_phone(
+    db: Session,
+    *,
+    settings: Settings,
+    phone_e164: str,
+    password: str,
+    now: datetime,
+    user_agent: str | None,
+    ip_address: str | None,
+    request_id: str | None,
+) -> LoginOutcome:
+    """Đăng nhập bằng số điện thoại đã xác minh và mật khẩu (dùng chung đường kiểm tra/khóa với email)."""
+    user = db.scalar(
+        select(User).where(User.phone_e164 == phone_e164, User.phone_verified_at.is_not(None))
+    )
+    return _login_user_record(
+        db,
+        settings=settings,
+        user=user,
+        attempt_key_id=f"phone:{phone_e164}",
+        unknown_reason="unknown_phone",
+        password=password,
+        now=now,
+        user_agent=user_agent,
+        ip_address=ip_address,
+        request_id=request_id,
+    )
 
 
 @dataclass(frozen=True)

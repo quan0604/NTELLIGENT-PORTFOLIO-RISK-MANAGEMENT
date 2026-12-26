@@ -368,7 +368,17 @@ def _google_enabled(settings: Settings) -> bool:
 
 @router.get('/providers')
 def providers(settings: AppSettings) -> dict[str, bool]:
-    return {'google': _google_enabled(settings)}
+    from app.api.v1.phone_auth import (
+        is_phone_login_enabled,
+        is_phone_password_reset_enabled,
+        is_phone_registration_enabled,
+    )
+    return {
+        'google': _google_enabled(settings),
+        'phone_login': is_phone_login_enabled(settings),
+        'phone_registration': is_phone_registration_enabled(settings),
+        'phone_password_reset': is_phone_password_reset_enabled(settings),
+    }
 
 
 def _google_flow_cookie_kwargs(settings: Settings) -> dict:

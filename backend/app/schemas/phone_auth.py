@@ -147,3 +147,20 @@ class PhonePasswordResetConfirmIn(BaseModel):
 
 class PhonePasswordResetConfirmOut(BaseModel):
     reset: bool
+
+
+class PhoneLoginRequestIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    phone: str
+    password: str
+
+    @field_validator("phone", mode="before")
+    @classmethod
+    def _phone(cls, value: Any) -> str:
+        return _validate_vn_phone(value)
+
+    @field_validator("password", mode="before")
+    @classmethod
+    def _no_invalid_characters(cls, value: Any) -> Any:
+        return check_text_characters(value)

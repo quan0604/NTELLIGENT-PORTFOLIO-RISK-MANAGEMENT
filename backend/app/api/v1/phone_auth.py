@@ -11,24 +11,25 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.api.deps import client_ip, clear_session_cookie, enforce_allowed_origin, login_slot
+from app.api.deps import client_ip, clear_session_cookie, enforce_allowed_origin, login_slot, set_session_cookie, user_agent
 from app.core.clock import get_now
 from app.core.config import Settings, get_settings
 from app.core.errors import ApiError
 from app.core.request_id import request_id_of
-from app.core.security import hash_password
+from app.core.security import csrf_token_for, hash_password
 from app.db.models import PhoneChallenge, User, UserSession
 from app.db.session import get_db
-from app.schemas.auth import RegisterResponse, UserOut
+from app.schemas.auth import AuthSessionOut, RegisterResponse, UserOut
 from app.schemas.phone_auth import (
     PhoneChallengeAcceptedOut,
+    PhoneLoginRequestIn,
     PhonePasswordResetConfirmIn,
     PhonePasswordResetConfirmOut,
     PhonePasswordResetRequestIn,
     PhoneRegistrationConfirmIn,
     PhoneRegistrationRequestIn,
 )
-from app.services import audit, password_reset, phone_challenges, sms as sms_service
+from app.services import audit, auth as auth_service, password_reset, phone_challenges, sms as sms_service
 from app.services.auth import (
     default_display_name,
     has_usable_password,
@@ -60,12 +61,46 @@ def _is_smtp_ready(settings: Settings) -> bool:
     return bool(settings.smtp_url.strip()) and config_problem(settings) is None
 
 
+def is_phone_login_enabled(settings: Settings) -> bool:
+    return bool(settings.phone_auth_enabled)
+
+
 def is_phone_registration_enabled(settings: Settings) -> bool:
     return sms_service.is_sms_configured(settings) and _is_smtp_ready(settings)
 
 
 def is_phone_password_reset_enabled(settings: Settings) -> bool:
     return sms_service.is_sms_configured(settings)
+
+
+@router.post("/login", response_model=AuthSessionOut)
+def login_by_phone(
+    body: PhoneLoginRequestIn,
+    request: Request,
+    response: Response,
+    db: DbSession,
+    settings: AppSettings,
+    now: Now,
+    _origin: Origin,
+) -> AuthSessionOut:
+    # Đăng nhập bằng số đã xác minh hoạt động độc lập với cổng gửi SMS/SMTP.
+    with login_slot(settings):
+        outcome = auth_service.login_by_phone(
+            db,
+            settings=settings,
+            phone_e164=body.phone,
+            password=body.password,
+            now=now,
+            user_agent=user_agent(request),
+            ip_address=client_ip(request),
+            request_id=request_id_of(request),
+        )
+    set_session_cookie(response, token=outcome.session.token, settings=settings)
+    return AuthSessionOut(
+        user=UserOut(**public_user_fields(outcome.user)),
+        csrf_token=csrf_token_for(settings.require_secret_key(), str(outcome.session.row.id)),
+        session_expires_at=outcome.session.row.expires_at,
+    )
 
 
 def _constraint_name(exc: IntegrityError) -> str | None:
