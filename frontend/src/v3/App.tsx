@@ -17,6 +17,7 @@ import { ReportsPage } from "./pages/ReportsPage";
 import { RiskPage } from "./pages/RiskPage";
 import { TransactionsPage } from "./pages/TransactionsPage";
 import { WorkspacePage } from "./chart/WorkspacePage";
+import { buildQuoteFromBar, buildWatchIds, syncBarIntoInstruments } from "./price-sync";
 import { AnalysisPage } from "./analysis/AnalysisPage";
 import type { PaperGroup } from "../v2/pages/PaperGroupsPage";
 import { SessionProvider, useSession } from "../v2/session";
@@ -260,11 +261,12 @@ function V3Workspace() {
     rawInterval === "1m" || rawInterval === "5m" || rawInterval === "15m" || rawInterval === "1h" || rawInterval === "4h" || rawInterval === "1d"
       ? rawInterval
       : DEFAULT_INTERVAL;
-  const watchIds = useMemo(() => {
-    const flaggedIds = instruments.filter((item) => item.flagged).slice(0, 50).map((item) => String(item.id));
-    if (flaggedIds.length > 0) return flaggedIds;
-    return instruments.slice(0, 50).map((item) => String(item.id));
-  }, [instruments]);
+  const watchIds = useMemo(
+    () => buildWatchIds(instruments, effectiveInstrument?.id ?? null),
+    [instruments, effectiveInstrument?.id],
+  );
+  const instrumentsRef = useRef<InstrumentRow[]>(instruments);
+  instrumentsRef.current = instruments;
   const sessionOwner = session.status === "signed-in" ? session.userId : null;
   const liveQuotes = quoteCache.owner === sessionOwner ? quoteCache.quotes : {};
   const liveQuoteAt = quoteCache.owner === sessionOwner ? quoteCache.at : {};
@@ -297,7 +299,42 @@ function V3Workspace() {
   }, [effectiveInstrument?.id, sessionOwner]);
   const onBar = useCallback((bar: BarEvent) => {
     for (const listener of barListenersRef.current) listener(bar);
-  }, []);
+    const receivedAt = Date.now();
+    const matched = instrumentsRef.current.find((item) => item.id === bar.id);
+    setInstruments((items) => syncBarIntoInstruments(items, bar) as InstrumentRow[]);
+    setQuoteCache((prev) => {
+      const sameOwner = prev.owner === sessionOwner;
+      const existing = sameOwner ? prev.quotes[bar.id] : undefined;
+      const synthesized = buildQuoteFromBar(existing, bar, matched);
+      if (!synthesized) return prev;
+      return {
+        owner: sessionOwner,
+        quotes: { ...(sameOwner ? prev.quotes : {}), [bar.id]: synthesized },
+        at: { ...(sameOwner ? prev.at : {}), [bar.id]: receivedAt },
+      };
+    });
+    if (bar.id === effectiveInstrument?.id) {
+      const synthesized = buildQuoteFromBar(undefined, bar, matched);
+      if (synthesized) {
+        setViewedQuote({ state: synthesized.state, source: synthesized.source, at: receivedAt, market_closed: synthesized.market_closed });
+      }
+    }
+  }, [effectiveInstrument?.id, sessionOwner]);
+  const handleInitialBarPrice = useCallback((instrumentId: number, close: string, source: string | null) => {
+    if (!source) return;
+    const syntheticBar: BarEvent = {
+      id: instrumentId,
+      interval: activeInterval,
+      open_time: 0,
+      open: close,
+      high: close,
+      low: close,
+      close,
+      volume: "0",
+      source,
+    };
+    setInstruments((items) => syncBarIntoInstruments(items, syntheticBar) as InstrumentRow[]);
+  }, [activeInterval]);
   const onReopened = useCallback(() => {
     for (const listener of reopenListenersRef.current) listener();
   }, []);
@@ -784,6 +821,9 @@ function V3Workspace() {
                   onNavigate={(id, params) => navigate(id, params)}
                   onToast={addToast}
                   onSeriesSourceChange={setSeriesSource}
+                  onInitialBarPrice={handleInitialBarPrice}
+                  streamStatus={streamStatus}
+                  connection={connection}
                   onAskAssistant={handleAI}
                   chartCommands={chartCommands}
                   onConsumeChartCommand={consumeChartCommand}

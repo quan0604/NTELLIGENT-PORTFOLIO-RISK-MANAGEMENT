@@ -100,6 +100,7 @@ import { applyIndicatorAction, applyPriceActionCommand, resolvePendingChartComma
 import { computeChartSummary } from "../assistant/context";
 import type { ChartCommandItem } from "../assistant/types";
 import { SidePanel } from "./SidePanel";
+import { applyLiveQuoteToLastBar } from "../price-sync";
 import {
   DEFAULT_DOCK_HEIGHT,
   DEFAULT_SIDE_WIDTH,
@@ -382,6 +383,7 @@ export interface WorkspacePageProps {
   onNavigate: (id: RouteId, params?: RouteParams) => void;
   onToast: (title: string, body?: string, tone?: "normal" | "warn") => void;
   onSeriesSourceChange: (source: string | null) => void;
+  onInitialBarPrice?: (instrumentId: number, close: string, source: string | null) => void;
   scriptEditorRequest?: number;
   onScriptEditorRequestHandled?: (requestId: number) => void;
   onAskAssistant?: (prompt?: string) => void;
@@ -418,6 +420,7 @@ export function WorkspacePage({
   onNavigate,
   onToast,
   onSeriesSourceChange,
+  onInitialBarPrice,
   scriptEditorRequest = 0,
   onScriptEditorRequestHandled,
   onAskAssistant,
@@ -952,6 +955,10 @@ export function WorkspacePage({
         setChartState({ key: selectionKey, bars: merged, source: actualSource });
         setRequestStatus({ key: selectionKey, loading: false, error: false });
         onSeriesSourceChange(actualSource);
+        if (merged.length > 0 && actualSource) {
+          const lastBar = merged[merged.length - 1];
+          onInitialBarPrice?.(activeInstrument.id, lastBar.close, actualSource);
+        }
       })
       .catch(() => {
         if (controller.signal.aborted || !gateRef.current.isCurrent(token)) return;
@@ -967,7 +974,21 @@ export function WorkspacePage({
       loadingHistoryRef.current = false;
       liveBufferRef.current = [];
     };
-  }, [userId, activeInstrument?.id, interval, selectionKey, candleLimit, retryTick, instrumentsError, onSeriesSourceChange]);
+  }, [userId, activeInstrument?.id, interval, selectionKey, candleLimit, retryTick, instrumentsError, onSeriesSourceChange, onInitialBarPrice]);
+
+  // Đồng bộ giá từ luồng quote trực tiếp vào nến cuối của biểu đồ (bỏ qua khi đang Replay)
+  const activeLiveQuote = activeInstrument ? (liveQuotes[activeInstrument.id] ?? null) : null;
+  useEffect(() => {
+    if (!activeLiveQuote || !activeInstrument) return;
+    const isReplaying = replay !== null && replay.seriesKey === selectionKey;
+    if (isReplaying) return;
+    setChartState((prev) => {
+      if (prev.key !== selectionKey || prev.bars.length === 0) return prev;
+      const synced = applyLiveQuoteToLastBar(prev.bars, activeLiveQuote, prev.source, false);
+      if (synced === prev.bars) return prev;
+      return { ...prev, bars: synced as InstrumentBar[] };
+    });
+  }, [activeLiveQuote, activeInstrument, replay, selectionKey]);
 
   // Đăng ký luồng nến SSE trực tiếp qua callback để không mất sự kiện liên tiếp khi React batch state
   useEffect(() => {
