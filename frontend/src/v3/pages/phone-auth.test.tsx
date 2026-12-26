@@ -101,6 +101,17 @@ describe("v3 phone auth", () => {
     expect(regWaiting).toContain("Nhập lại mật khẩu");
     expect(regWaiting).toContain("Tạo tài khoản");
   });
+
+  it("handles in-flight stale response guard and target-scoped cooldown formatting", async () => {
+    const mod = await vi.importActual<typeof import("../../api/phoneAuth")>("../../api/phoneAuth");
+    expect(mod.isChallengeResponseCurrent({ seq: 2, target: { email: "b@vidu.vn", phone: "0987654321" } }, 1, { email: "a@vidu.vn", phone: "0912345678" })).toBe(false);
+    expect(mod.isChallengeResponseCurrent({ seq: 2, target: { email: "a@vidu.vn", phone: "0912345678" } }, 2, { email: "a@vidu.vn", phone: "0912345678" })).toBe(true);
+    expect(mod.isChallengeResponseCurrent({ seq: 2, target: { email: "a@vidu.vn", phone: "0987654321" } }, 2, { email: "a@vidu.vn", phone: "0912345678" })).toBe(false);
+
+    expect(mod.formatCooldownDuration(45)).toBe("45s");
+    expect(mod.formatCooldownDuration(120)).toBe("2 phút");
+    expect(mod.formatCooldownDuration(3540)).toBe("59 phút");
+  });
 });
 
 function shouldNotClear(mod: { shouldClearChallengeOnChange: (a: { email: string; phone: string }, b: { email: string; phone: string }) => boolean }): boolean {

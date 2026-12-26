@@ -281,8 +281,8 @@ def test_deliver_challenge_codes_updates_status_and_invalidates_only_on_reject(p
             email_sender=fake_mail,
         )
 
-    assert len(sent_mail) == 1 and sent_mail[0][0] == EMAIL_A
-    assert issued_rej.email_code is not None and issued_rej.email_code in sent_mail[0][1]
+    # When SMS is definitively rejected, registration email OTP must be skipped.
+    assert len(sent_mail) == 0
     assert issued_rej.sms_code not in caplog.text
     assert PHONE_A not in caplog.text
 
@@ -290,7 +290,7 @@ def test_deliver_challenge_codes_updates_status_and_invalidates_only_on_reject(p
         row_rej = session.get(PhoneChallenge, issued_rej.challenge_id)
         assert row_rej is not None
         assert row_rej.sms_status == "rejected"
-        assert row_rej.email_status == "accepted"
+        assert row_rej.email_status == "pending"
         assert row_rej.invalidated_at is not None
 
     # Timeout ("unknown") keeps challenge usable until expiry
@@ -476,3 +476,143 @@ def test_concurrent_issue_keeps_single_active_challenge(pg_schema) -> None:
             )
         ).all()
         assert len(active) == 1
+
+
+def test_send_and_verify_hourly_caps_phone_and_ip(db_session) -> None:
+    clock = FakeClock()
+    settings = _settings(
+        phone_send_limit_per_phone_hour=2,
+        phone_send_limit_per_ip_hour=3,
+        phone_verify_limit_per_phone_hour=2,
+        phone_verify_limit_per_ip_hour=3,
+    )
+
+    # send_phone cap = 2
+    phone_challenges.consume_send_limits(db_session, purpose="password_reset", phone_e164=PHONE_A, email=None, ip_address="10.0.0.1", now=clock(), settings=settings)
+    db_session.commit()
+    clock.advance(seconds=61)
+    phone_challenges.consume_send_limits(db_session, purpose="password_reset", phone_e164=PHONE_A, email=None, ip_address="10.0.0.2", now=clock(), settings=settings)
+    db_session.commit()
+    clock.advance(seconds=61)
+    with pytest.raises(ApiError) as exc_sp:
+        phone_challenges.consume_send_limits(db_session, purpose="password_reset", phone_e164=PHONE_A, email=None, ip_address="10.0.0.3", now=clock(), settings=settings)
+    assert exc_sp.value.status_code == 429
+
+    # send_ip cap = 3
+    phone_challenges.consume_send_limits(db_session, purpose="password_reset", phone_e164="+84912345611", email=None, ip_address=IP_B, now=clock(), settings=settings)
+    phone_challenges.consume_send_limits(db_session, purpose="password_reset", phone_e164="+84912345612", email=None, ip_address=IP_B, now=clock(), settings=settings)
+    phone_challenges.consume_send_limits(db_session, purpose="password_reset", phone_e164="+84912345613", email=None, ip_address=IP_B, now=clock(), settings=settings)
+    db_session.commit()
+    with pytest.raises(ApiError) as exc_si:
+        phone_challenges.consume_send_limits(db_session, purpose="password_reset", phone_e164="+84912345614", email=None, ip_address=IP_B, now=clock(), settings=settings)
+    assert exc_si.value.status_code == 429
+
+    # verify_phone cap = 2 & verify_ip cap = 3
+    phone_challenges.consume_verify_limits(db_session, phone_e164=PHONE_A, ip_address="10.0.1.1", now=clock(), settings=settings)
+    phone_challenges.consume_verify_limits(db_session, phone_e164=PHONE_A, ip_address="10.0.1.2", now=clock(), settings=settings)
+    db_session.commit()
+    with pytest.raises(ApiError) as exc_vp:
+        phone_challenges.consume_verify_limits(db_session, phone_e164=PHONE_A, ip_address="10.0.1.3", now=clock(), settings=settings)
+    assert exc_vp.value.status_code == 429
+
+    phone_challenges.consume_verify_limits(db_session, phone_e164="+84912345621", ip_address="10.0.2.1", now=clock(), settings=settings)
+    phone_challenges.consume_verify_limits(db_session, phone_e164="+84912345622", ip_address="10.0.2.1", now=clock(), settings=settings)
+    phone_challenges.consume_verify_limits(db_session, phone_e164="+84912345623", ip_address="10.0.2.1", now=clock(), settings=settings)
+    db_session.commit()
+    with pytest.raises(ApiError) as exc_vi:
+        phone_challenges.consume_verify_limits(db_session, phone_e164="+84912345624", ip_address="10.0.2.1", now=clock(), settings=settings)
+    assert exc_vi.value.status_code == 429
+
+
+def test_deliver_skips_email_when_sms_rejected_and_handles_unexpected_error(pg_schema) -> None:
+    engine, _ = pg_schema
+    factory = sessionmaker(bind=engine, expire_on_commit=False)
+    clock = FakeClock()
+    settings = _settings(smtp_url="smtp://mailpit:1025")
+
+    with factory() as session:
+        issued_rej = phone_challenges.issue_challenge(
+            session,
+            purpose="registration",
+            phone_e164=PHONE_A,
+            email=EMAIL_A,
+            user_id=None,
+            ip_address=IP_A,
+            now=clock(),
+            settings=settings,
+        )
+        session.commit()
+
+    mail_calls = 0
+
+    def spy_mail(**_kw) -> int:
+        nonlocal mail_calls
+        mail_calls += 1
+        return 1
+
+    phone_challenges.deliver_challenge_codes(
+        session_factory=factory,
+        issued=issued_rej,
+        settings=settings,
+        now=clock(),
+        sms_sender=lambda **_kw: "rejected",
+        email_sender=spy_mail,
+    )
+    assert mail_calls == 0
+
+    # Unexpected exception in SMS sender must NOT leave challenge pending
+    clock.advance(seconds=61)
+    with factory() as session:
+        issued_err = phone_challenges.issue_challenge(
+            session,
+            purpose="registration",
+            phone_e164=PHONE_A,
+            email=EMAIL_A,
+            user_id=None,
+            ip_address=IP_A,
+            now=clock(),
+            settings=settings,
+        )
+        session.commit()
+
+    def boom(**_kw):
+        raise ValueError("bad template")
+
+    phone_challenges.deliver_challenge_codes(
+        session_factory=factory,
+        issued=issued_err,
+        settings=settings,
+        now=clock(),
+        sms_sender=boom,
+        email_sender=spy_mail,
+    )
+    assert mail_calls == 0
+    with factory() as session:
+        row = session.get(PhoneChallenge, issued_err.challenge_id)
+        assert row is not None
+        assert row.sms_status == "rejected"
+        assert row.invalidated_at is not None
+
+
+def test_maintenance_purge_phone_auth_drains_expired_records(db_session) -> None:
+    from app import maintenance
+
+    clock = FakeClock()
+    settings = _settings()
+    phone_challenges.issue_challenge(
+        db_session,
+        purpose="registration",
+        phone_e164=PHONE_A,
+        email=EMAIL_A,
+        user_id=None,
+        ip_address=IP_A,
+        now=clock(),
+        settings=settings,
+    )
+    db_session.commit()
+
+    result = maintenance.purge_phone_auth(db_session, now=clock() + timedelta(hours=2), batch_size=1)
+    assert result["challenges"] == 1
+    assert result["buckets"] >= 1
+    assert db_session.scalars(select(PhoneChallenge)).all() == []
+    assert db_session.scalars(select(PhoneRateBucket)).all() == []

@@ -91,6 +91,25 @@ export function shouldClearChallengeOnChange(
   );
 }
 
+export function isChallengeResponseCurrent(
+  submitted: { seq: number; target: { email: string; phone: string } },
+  currentSeq: number,
+  liveTarget: { email: string; phone: string },
+): boolean {
+  return (
+    submitted.seq === currentSeq &&
+    !shouldClearChallengeOnChange(submitted.target, liveTarget)
+  );
+}
+
+export function formatCooldownDuration(seconds: number): string {
+  const safe = Math.max(0, Math.ceil(seconds));
+  if (safe >= 60) {
+    return `${Math.ceil(safe / 60)} phút`;
+  }
+  return `${safe}s`;
+}
+
 export function requestPhoneRegistration(body: PhoneRegistrationRequest): Promise<PhoneChallengeAccepted> {
   return apiRequest<PhoneChallengeAccepted>("/auth/phone/registration/request", {
     method: "POST",

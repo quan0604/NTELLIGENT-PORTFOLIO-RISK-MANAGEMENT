@@ -83,6 +83,9 @@ def login_by_phone(
     now: Now,
     _origin: Origin,
 ) -> AuthSessionOut:
+    if not is_phone_login_enabled(settings):
+        raise ApiError(503, "phone_login_unavailable", PHONE_UNAVAILABLE_MESSAGE)
+
     # Đăng nhập bằng số đã xác minh hoạt động độc lập với cổng gửi SMS/SMTP.
     with login_slot(settings):
         outcome = auth_service.login_by_phone(
@@ -131,10 +134,16 @@ def request_phone_registration(
     if not is_phone_registration_enabled(settings):
         raise ApiError(503, "phone_registration_unavailable", PHONE_UNAVAILABLE_MESSAGE)
 
+    ip = client_ip(request)
+    # Apply IP send rate limit BEFORE checking uniqueness to prevent unthrottled phone/email enumeration.
+    phone_challenges.consume_ip_send_limit(db, ip_address=ip, now=now, settings=settings)
+
     # Check uniqueness early so we do not send OTPs for already-registered accounts or bind phone to existing users.
     if db.scalar(select(User.id).where(func.lower(User.email) == body.email)) is not None:
+        db.commit()
         raise ApiError(409, "email_already_registered", "Email này đã được đăng ký.")
     if db.scalar(select(User.id).where(User.phone_e164 == body.phone)) is not None:
+        db.commit()
         raise ApiError(409, "phone_already_registered", "Số điện thoại này đã được đăng ký.")
 
     issued = phone_challenges.issue_challenge(
@@ -143,9 +152,10 @@ def request_phone_registration(
         phone_e164=body.phone,
         email=body.email,
         user_id=None,
-        ip_address=client_ip(request),
+        ip_address=ip,
         now=now,
         settings=settings,
+        skip_ip_limit=True,
     )
     db.commit()
 

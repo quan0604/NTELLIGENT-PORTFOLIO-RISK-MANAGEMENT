@@ -24,7 +24,7 @@ from app.core.clock import get_now
 from app.core.config import ConfigurationError, Settings, get_settings
 from app.db.models import LoginAttempt, UserSession
 from app.db.session import session_factory_for
-from app.services import audit
+from app.services import audit, phone_challenges
 
 EXIT_OK = 0
 EXIT_CONFIG = 2
@@ -132,6 +132,45 @@ def run_purge_login_attempts(*, settings: Settings | None = None, now: datetime 
     return EXIT_OK
 
 
+def purge_phone_auth(db: Session, *, now: datetime, batch_size: int = 200) -> dict[str, int]:
+    """Dọn theo lô các bản ghi phone_challenges và phone_rate_buckets đã hết hạn."""
+    total_challenges = 0
+    total_buckets = 0
+    while True:
+        removed = phone_challenges.cleanup_expired_records(db, now=now, batch_size=batch_size)
+        total_challenges += removed["challenges"]
+        total_buckets += removed["buckets"]
+        if removed["challenges"] < batch_size and removed["buckets"] < batch_size:
+            break
+    if total_challenges or total_buckets:
+        audit.record(
+            db,
+            action="ops.phone_auth_purged",
+            now=now,
+            entity_type="maintenance",
+            entity_id="purge-phone-auth",
+            details={"challenges": total_challenges, "buckets": total_buckets, "result": "success"},
+        )
+    db.commit()
+    return {"challenges": total_challenges, "buckets": total_buckets}
+
+
+def run_purge_phone_auth(*, settings: Settings | None = None, now: datetime | None = None) -> int:
+    current = settings if settings is not None else get_settings()
+    url = _database_url(current)
+    if url is None:
+        return EXIT_CONFIG
+    try:
+        factory = session_factory_for(url)
+        with factory() as db:
+            removed = purge_phone_auth(db, now=now if now is not None else get_now())
+    except SQLAlchemyError:
+        print("Không dọn được dữ liệu xác thực điện thoại. Kiểm tra DATABASE_URL và PostgreSQL.", file=sys.stderr)
+        return EXIT_DATABASE
+    print(f"Đã xóa {removed['challenges']} yêu cầu OTP và {removed['buckets']} bucket hết hạn.")
+    return EXIT_OK
+
+
 def run_db_check(*, settings: Settings | None = None) -> int:
     """Dùng cho healthcheck của container backend. Chỉ chạy SELECT 1, không đọc dữ liệu người dùng."""
     current = settings if settings is not None else get_settings()
@@ -153,12 +192,15 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("purge-sessions", help="Xóa phiên hết hạn, bị thu hồi hoặc rảnh quá lâu.")
     commands.add_parser("purge-login-attempts", help="Xóa bộ đếm đăng nhập sai không còn cần.")
+    commands.add_parser("purge-phone-auth", help="Xóa yêu cầu OTP và bucket giới hạn điện thoại hết hạn.")
     commands.add_parser("db-check", help="Kiểm tra kết nối PostgreSQL (healthcheck).")
     args = parser.parse_args(argv)
     if args.command == "purge-sessions":
         return run_purge_sessions()
     if args.command == "purge-login-attempts":
         return run_purge_login_attempts()
+    if args.command == "purge-phone-auth":
+        return run_purge_phone_auth()
     if args.command == "db-check":
         return run_db_check()
     return EXIT_CONFIG

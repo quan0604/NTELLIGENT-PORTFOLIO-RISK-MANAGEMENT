@@ -495,9 +495,183 @@ def test_phone_login_rejects_unverified_phone_and_providers_reflect_gateways(new
     assert p_all["phone_password_reset"] is True
     assert p_all["phone_registration"] is True
 
-    # Phone auth master flag off -> all phone flags false
+    # Phone auth master flag off -> all phone flags false AND direct login returns 503
     client_none = new_client(phone_auth_enabled=False, sms_provider="fake", sms_allow_fake=True, smtp_url="smtp://mailpit:1025")
     p_none = client_none.get("/api/v1/auth/providers").json()
     assert p_none["phone_login"] is False
     assert p_none["phone_password_reset"] is False
     assert p_none["phone_registration"] is False
+    r_disabled = client_none.post(
+        "/api/v1/auth/phone/login",
+        json={"phone": PHONE_A, "password": PASSWORD_A},
+        headers=ORIGIN_HEADERS,
+    )
+    assert r_disabled.status_code == 503
+
+
+def test_phone_login_cookie_flags_and_reset_clears_cookie_header(new_client, db_session, clock, monkeypatch) -> None:
+    captured = _capture_delivery(monkeypatch)
+    _make_verified_phone_user(db_session, email=EMAIL_A, phone_e164=PHONE_A_E164, now=clock())
+
+    client = new_client(**_phone_settings())
+    login_res = client.post(
+        "/api/v1/auth/phone/login",
+        json={"phone": PHONE_A, "password": PASSWORD_A},
+        headers=ORIGIN_HEADERS,
+    )
+    assert login_res.status_code == 200
+    set_cookie = login_res.headers.get("set-cookie", "").lower()
+    assert "ipr_session=" in set_cookie
+    assert "httponly" in set_cookie
+    assert "secure" in set_cookie
+    assert "samesite=lax" in set_cookie
+
+    req_res = client.post("/api/v1/auth/phone/password-reset/request", json={"phone": PHONE_A}, headers=ORIGIN_HEADERS)
+    assert req_res.status_code == 202
+    confirm_res = client.post(
+        "/api/v1/auth/phone/password-reset/confirm",
+        json={
+            "phone": PHONE_A,
+            "challenge_id": req_res.json()["challenge_id"],
+            "sms_code": captured[0].sms_code,
+            "new_password": PASSWORD_B,
+        },
+        headers=ORIGIN_HEADERS,
+    )
+    assert confirm_res.status_code == 200
+    clear_hdr = confirm_res.headers.get("set-cookie", "").lower()
+    assert "ipr_session=" in clear_hdr and "max-age=0" in clear_hdr
+
+
+def test_compat_reset_and_change_password_invalidate_open_sms_challenge(new_client, db_session, clock, monkeypatch) -> None:
+    captured = _capture_delivery(monkeypatch)
+    user = _make_verified_phone_user(db_session, email=EMAIL_A, phone_e164=PHONE_A_E164, now=clock())
+    client = new_client(**_phone_settings())
+
+    # 1. Compat route POST /api/v1/auth/password-reset/confirm invalidates open SMS challenge
+    r_req = client.post("/api/v1/auth/phone/password-reset/request", json={"phone": PHONE_A}, headers=ORIGIN_HEADERS)
+    assert r_req.status_code == 202
+    sms_cid_1 = uuid.UUID(r_req.json()["challenge_id"])
+
+    raw_tok, tok_hash = password_reset.generate_token()
+    db_session.add(
+        PasswordResetToken(
+            id=uuid.uuid4(),
+            user_id=user.id,
+            token_hash=tok_hash,
+            expires_at=clock().replace(hour=12),
+            used_at=None,
+            created_at=clock(),
+        )
+    )
+    db_session.commit()
+
+    # Note: legacy /auth/password-reset/confirm uses SHA-256 via hash_reset_token (same digest helper)
+    r_compat = client.post(
+        "/api/v1/auth/password-reset/confirm",
+        json={"token": raw_tok, "password": PASSWORD_B},
+        headers=ORIGIN_HEADERS,
+    )
+    assert r_compat.status_code == 200
+    ch1 = db_session.get(PhoneChallenge, sms_cid_1)
+    assert ch1 is not None and ch1.invalidated_at is not None
+
+    # 2. change-password invalidates open SMS challenge
+    clock.advance(seconds=61)
+    login_res = client.post("/api/v1/auth/phone/login", json={"phone": PHONE_A, "password": PASSWORD_B}, headers=ORIGIN_HEADERS)
+    assert login_res.status_code == 200
+    csrf = login_res.json()["csrf_token"]
+
+    r_req2 = client.post("/api/v1/auth/phone/password-reset/request", json={"phone": PHONE_A}, headers=ORIGIN_HEADERS)
+    assert r_req2.status_code == 202
+    sms_cid_2 = uuid.UUID(r_req2.json()["challenge_id"])
+
+    r_chg = client.post(
+        "/api/v1/auth/change-password",
+        json={"current_password": PASSWORD_B, "new_password": PASSWORD_A},
+        headers={**ORIGIN_HEADERS, "X-CSRF-Token": csrf},
+    )
+    assert r_chg.status_code == 200
+    db_session.expire_all()
+    ch2 = db_session.get(PhoneChallenge, sms_cid_2)
+    assert ch2 is not None and ch2.invalidated_at is not None
+    assert len(captured) == 2
+
+
+def test_concurrent_email_and_sms_password_reset_only_one_wins(pg_schema, settings_factory, clock, monkeypatch) -> None:
+    captured = _capture_delivery(monkeypatch)
+    engine, _ = pg_schema
+    factory = sessionmaker(bind=engine, expire_on_commit=False)
+    settings = settings_factory(**_phone_settings())
+
+    with factory() as session:
+        user = _make_verified_phone_user(session, email=EMAIL_A, phone_e164=PHONE_A_E164, now=clock())
+        raw_email_tok, tok_hash = password_reset.generate_token()
+        session.add(
+            PasswordResetToken(
+                id=uuid.uuid4(),
+                user_id=user.id,
+                token_hash=tok_hash,
+                expires_at=clock().replace(hour=12),
+                used_at=None,
+                created_at=clock(),
+            )
+        )
+        session.commit()
+
+    def make_client() -> TestClient:
+        app = create_app()
+        app.dependency_overrides[get_settings] = lambda: settings
+
+        def _db():
+            db = factory()
+            try:
+                yield db
+            finally:
+                db.close()
+
+        app.dependency_overrides[get_db] = _db
+        app.dependency_overrides[get_now] = clock
+        return TestClient(app, base_url="https://testserver", raise_server_exceptions=False)
+
+    req_res = make_client().post("/api/v1/auth/phone/password-reset/request", json={"phone": PHONE_A}, headers=ORIGIN_HEADERS)
+    assert req_res.status_code == 202
+    cid = req_res.json()["challenge_id"]
+    sms_code = captured[0].sms_code
+
+    def run_sms() -> int:
+        return make_client().post(
+            "/api/v1/auth/phone/password-reset/confirm",
+            json={"phone": PHONE_A, "challenge_id": cid, "sms_code": sms_code, "new_password": PASSWORD_B},
+            headers=ORIGIN_HEADERS,
+        ).status_code
+
+    def run_email() -> int:
+        return make_client().post(
+            "/api/v1/auth/reset-password",
+            json={"token": raw_email_tok, "new_password": PASSWORD_A + "-new"},
+            headers=ORIGIN_HEADERS,
+        ).status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f_sms = pool.submit(run_sms)
+        f_email = pool.submit(run_email)
+        statuses = sorted([f_sms.result(), f_email.result()])
+
+    assert statuses == [200, 400]
+
+
+def test_registration_request_rate_limits_before_409_uniqueness(new_client, db_session, clock, monkeypatch) -> None:
+    _capture_delivery(monkeypatch)
+    _make_verified_phone_user(db_session, email=EMAIL_A, phone_e164=PHONE_A_E164, now=clock())
+    client = new_client(**_phone_settings(phone_send_limit_per_ip_hour=2))
+
+    # First two probes hit 409 (and consume send_ip quota)
+    r1 = client.post("/api/v1/auth/phone/registration/request", json={"email": "new1@example.com", "phone": PHONE_A}, headers=ORIGIN_HEADERS)
+    r2 = client.post("/api/v1/auth/phone/registration/request", json={"email": "new2@example.com", "phone": PHONE_A}, headers=ORIGIN_HEADERS)
+    assert r1.status_code == 409
+    assert r2.status_code == 409
+
+    # Third probe is blocked with 429 before uniqueness check
+    r3 = client.post("/api/v1/auth/phone/registration/request", json={"email": "new3@example.com", "phone": PHONE_A}, headers=ORIGIN_HEADERS)
+    assert r3.status_code == 429

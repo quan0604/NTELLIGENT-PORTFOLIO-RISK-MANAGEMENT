@@ -38,6 +38,8 @@ def is_sms_configured(settings: Settings) -> bool:
             settings.esms_api_key.get_secret_value().strip()
             and settings.esms_secret_key.get_secret_value().strip()
             and settings.esms_brandname.strip()
+            and "{code}" in settings.esms_registration_template
+            and "{code}" in settings.esms_reset_template
             and _is_valid_https_url(settings.esms_base_url)
         )
     return False

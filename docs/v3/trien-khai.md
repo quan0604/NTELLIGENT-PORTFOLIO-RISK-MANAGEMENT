@@ -346,6 +346,7 @@ Kiểm SMTP sandbox riêng bằng luồng quên mật khẩu và cảnh báo t�
 - **Trình tự migration**: Chạy `alembic upgrade head` từ `0025_merge_chatbot_fx_heads` lên `0026_v3_phone_auth` trước khi khởi động backend mới. Revision này chỉ mở rộng schema (`users.phone_e164`, `users.phone_verified_at` cho phép null, bảng `phone_challenges` và `phone_rate_buckets`) nên tài khoản email/Google hiện hữu giữ nguyên.
 - **Chạy với SMTP/SMS giả trong kiểm thử và dev**: Chỉ đặt `IPRM_SMS_PROVIDER=fake` kèm `IPRM_SMS_ALLOW_FAKE=true` trong môi trường dev/test cô lập (ví dụ cùng Mailpit). Không bật `IPRM_SMS_ALLOW_FAKE=true` trên staging hoặc production.
 - **Tắt luồng gửi khi có sự cố**: Đổi `IPRM_SMS_PROVIDER=disabled` (giữ `IPRM_PHONE_AUTH_ENABLED=true`) để ngừng gửi OTP đăng ký/khôi phục mới nhưng vẫn giữ đăng nhập bằng số đã xác minh và mật khẩu hoạt động bình thường.
+- **Dọn dữ liệu OTP hết hạn**: Chạy định kỳ `python -m app.maintenance purge-phone-auth` để xóa theo lô `phone_challenges` và `phone_rate_buckets` đã hết hạn (ghi audit `ops.phone_auth_purged`).
 - **Rollback ứng dụng với schema mở rộng**: Có thể lùi image backend/frontend về bản trước `0026_v3_phone_auth` mà không cần chạy downgrade phá hủy dữ liệu, vì hai cột điện thoại cho phép null và hai bảng mới không ảnh hưởng truy vấn cũ.
 - **Kiểm SMS thật**: Chỉ thực hiện sau khi có tài khoản eSMS, brandname/mẫu OTP đã duyệt và số di động thử được phép nhận tin. Ghi tách biệt kết quả kiểm thử bộ gửi giả và kiểm thử thiết bị thật.
 

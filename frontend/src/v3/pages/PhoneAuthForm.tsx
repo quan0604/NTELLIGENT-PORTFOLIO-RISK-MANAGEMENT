@@ -3,6 +3,8 @@ import { ApiError, messageWithRequestId } from "../../api/client";
 import {
   confirmPhonePasswordReset,
   confirmPhoneRegistration,
+  formatCooldownDuration,
+  isChallengeResponseCurrent,
   loginByPhone,
   requestPhonePasswordReset,
   requestPhoneRegistration,
@@ -45,11 +47,13 @@ export function PhoneAuthForm({
   );
   const [smsCode, setSmsCode] = useState("");
   const [emailCode, setEmailCode] = useState("");
-  const [cooldown, setCooldown] = useState(0);
+  const [cooldownsByTarget, setCooldownsByTarget] = useState<Record<string, number>>({});
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
+  const liveTargetRef = useRef<{ email: string; phone: string }>({ email: initialEmail, phone: initialPhone });
+  const requestSeqRef = useRef(0);
   const phoneRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const smsCodeRef = useRef<HTMLInputElement>(null);
@@ -57,21 +61,37 @@ export function PhoneAuthForm({
   const passwordRef = useRef<HTMLInputElement>(null);
   const confirmationRef = useRef<HTMLInputElement>(null);
 
+  const activeTargetKey = `${mode}:${email.trim().toLowerCase()}:${phone.trim()}`;
+  const cooldown = cooldownsByTarget[activeTargetKey] ?? 0;
+
   useEffect(() => {
-    if (cooldown <= 0) return;
+    const hasAny = Object.values(cooldownsByTarget).some((v) => v > 0);
+    if (!hasAny) return;
     const timer = window.setInterval(() => {
-      setCooldown((prev) => (prev > 1 ? prev - 1 : 0));
+      setCooldownsByTarget((prev) => {
+        const next: Record<string, number> = {};
+        for (const [k, v] of Object.entries(prev)) {
+          if (v > 1) next[k] = v - 1;
+        }
+        return next;
+      });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [cooldown]);
+  }, [cooldownsByTarget]);
+
+  const setCooldownForTarget = (targetKey: string, seconds: number) => {
+    setCooldownsByTarget((prev) => ({ ...prev, [targetKey]: Math.max(1, Math.ceil(seconds)) }));
+  };
 
   const clearChallengeStateIfChanged = (nextEmail: string, nextPhone: string) => {
+    liveTargetRef.current = { email: nextEmail, phone: nextPhone };
     if (!challengeId || !challengeTarget) return;
     if (shouldClearChallengeOnChange(challengeTarget, { email: nextEmail, phone: nextPhone })) {
       setChallengeId(null);
       setChallengeTarget(null);
       setSmsCode("");
       setEmailCode("");
+      setErrorMessage(null);
       setInfoMessage("Thông tin liên hệ đã thay đổi. Vui lòng gửi lại mã xác minh mới.");
     }
   };
@@ -102,7 +122,7 @@ export function PhoneAuthForm({
       }
       if (error.code === "otp_cooldown" || error.code === "otp_rate_limited") {
         if (error.retryAfterSeconds) {
-          setCooldown(error.retryAfterSeconds);
+          setCooldownForTarget(activeTargetKey, error.retryAfterSeconds);
         }
         return error.message || "Vui lòng chờ trước khi yêu cầu mã mới.";
       }
@@ -130,19 +150,30 @@ export function PhoneAuthForm({
       }
     }
 
+    const submittedTarget = { email, phone };
+    const submittedKey = activeTargetKey;
+    const seq = requestSeqRef.current + 1;
+    requestSeqRef.current = seq;
     setSubmitting(true);
     try {
       const response =
         mode === "register"
           ? await requestPhoneRegistration({ email, phone })
           : await requestPhonePasswordReset({ phone });
+      setCooldownForTarget(submittedKey, RESEND_COOLDOWN_SECONDS);
+      // Discard stale response if user edited contact fields while the request was in flight.
+      if (!isChallengeResponseCurrent({ seq, target: submittedTarget }, requestSeqRef.current, liveTargetRef.current)) {
+        return;
+      }
       setChallengeId(response.challenge_id);
-      setChallengeTarget({ email, phone });
+      setChallengeTarget(submittedTarget);
       setSmsCode("");
       setEmailCode("");
       setInfoMessage(response.message);
-      setCooldown(RESEND_COOLDOWN_SECONDS);
     } catch (error) {
+      if (!isChallengeResponseCurrent({ seq, target: submittedTarget }, requestSeqRef.current, liveTargetRef.current)) {
+        return;
+      }
       setErrorMessage(mapBackendError(error));
     } finally {
       setSubmitting(false);
@@ -422,7 +453,7 @@ export function PhoneAuthForm({
           {submitting
             ? "Đang gửi mã..."
             : cooldown > 0
-              ? `Gửi lại sau (${cooldown}s)`
+              ? `Gửi lại sau (${formatCooldownDuration(cooldown)})`
               : mode === "register"
                 ? "Gửi mã xác minh"
                 : "Gửi mã SMS"}
@@ -448,7 +479,7 @@ export function PhoneAuthForm({
             style={{ height: 38, justifyContent: "center" }}
             onClick={() => void handleSendCodes()}
           >
-            {cooldown > 0 ? `Gửi lại mã (${cooldown}s)` : "Gửi lại mã"}
+            {cooldown > 0 ? `Gửi lại mã (${formatCooldownDuration(cooldown)})` : "Gửi lại mã"}
           </button>
         </>
       )}
