@@ -27,6 +27,17 @@ services:
       IPRM_AI_CHAT_TIMEOUT_SECONDS: ${IPRM_AI_CHAT_TIMEOUT_SECONDS:-60}
       IPRM_AI_CHAT_RATE_LIMIT_PER_MINUTE: ${IPRM_AI_CHAT_RATE_LIMIT_PER_MINUTE:-20}
       IPRM_AI_CHAT_PROTOCOL_MODE: ${IPRM_AI_CHAT_PROTOCOL_MODE:-v1_compat}
+      # Xác thực số điện thoại Việt Nam và cổng SMS eSMS (mặc định tắt; không đặt secret literal).
+      IPRM_PHONE_AUTH_ENABLED: ${IPRM_PHONE_AUTH_ENABLED:-false}
+      IPRM_SMS_PROVIDER: ${IPRM_SMS_PROVIDER:-disabled}
+      IPRM_SMS_ALLOW_FAKE: ${IPRM_SMS_ALLOW_FAKE:-false}
+      IPRM_ESMS_API_KEY: ${IPRM_ESMS_API_KEY:-}
+      IPRM_ESMS_SECRET_KEY: ${IPRM_ESMS_SECRET_KEY:-}
+      IPRM_ESMS_BRANDNAME: ${IPRM_ESMS_BRANDNAME:-}
+      IPRM_ESMS_SMS_TYPE: ${IPRM_ESMS_SMS_TYPE:-2}
+      IPRM_ESMS_BASE_URL: ${IPRM_ESMS_BASE_URL:-https://rest.esms.vn}
+      IPRM_ESMS_REGISTRATION_TEMPLATE: ${IPRM_ESMS_REGISTRATION_TEMPLATE:-IPRM: Ma xac minh dang ky cua ban la {code}. Hieu luc 5 phut.}
+      IPRM_ESMS_RESET_TEMPLATE: ${IPRM_ESMS_RESET_TEMPLATE:-IPRM: Ma khoi phuc mat khau cua ban la {code}. Hieu luc 5 phut.}
   maintenance:
     image: iprm-v3-backend:local
   worker:

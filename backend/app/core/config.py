@@ -123,6 +123,102 @@ class Settings(BaseSettings):
         ),
     )
 
+    # Xác thực bằng số điện thoại Việt Nam và chuyển phát SMS (eSMS).
+    phone_auth_enabled: bool = Field(
+        default=False,
+        validation_alias=AliasChoices("IPRM_PHONE_AUTH_ENABLED", "phone_auth_enabled"),
+    )
+    sms_provider: Literal["disabled", "esms", "fake"] = Field(
+        default="disabled",
+        validation_alias=AliasChoices("IPRM_SMS_PROVIDER", "sms_provider"),
+    )
+    sms_allow_fake: bool = Field(
+        default=False,
+        validation_alias=AliasChoices("IPRM_SMS_ALLOW_FAKE", "sms_allow_fake"),
+    )
+    esms_api_key: SecretStr = Field(
+        default=SecretStr(""),
+        validation_alias=AliasChoices("IPRM_ESMS_API_KEY", "esms_api_key"),
+    )
+    esms_secret_key: SecretStr = Field(
+        default=SecretStr(""),
+        validation_alias=AliasChoices("IPRM_ESMS_SECRET_KEY", "esms_secret_key"),
+    )
+    esms_brandname: str = Field(
+        default="",
+        validation_alias=AliasChoices("IPRM_ESMS_BRANDNAME", "esms_brandname"),
+    )
+    esms_sms_type: str = Field(
+        default="2",
+        validation_alias=AliasChoices("IPRM_ESMS_SMS_TYPE", "esms_sms_type"),
+    )
+    esms_base_url: str = Field(
+        default="https://rest.esms.vn",
+        validation_alias=AliasChoices("IPRM_ESMS_BASE_URL", "esms_base_url"),
+    )
+    esms_timeout_seconds: float = Field(
+        default=10.0,
+        ge=1.0,
+        le=30.0,
+        validation_alias=AliasChoices("IPRM_ESMS_TIMEOUT_SECONDS", "esms_timeout_seconds"),
+    )
+    esms_registration_template: str = Field(
+        default="IPRM: Ma xac minh dang ky cua ban la {code}. Hieu luc 5 phut.",
+        validation_alias=AliasChoices("IPRM_ESMS_REGISTRATION_TEMPLATE", "esms_registration_template"),
+    )
+    esms_reset_template: str = Field(
+        default="IPRM: Ma khoi phuc mat khau cua ban la {code}. Hieu luc 5 phut.",
+        validation_alias=AliasChoices("IPRM_ESMS_RESET_TEMPLATE", "esms_reset_template"),
+    )
+    phone_otp_ttl_seconds: int = Field(
+        default=300,
+        ge=60,
+        le=900,
+        validation_alias=AliasChoices("IPRM_PHONE_OTP_TTL_SECONDS", "phone_otp_ttl_seconds"),
+    )
+    phone_otp_cooldown_seconds: int = Field(
+        default=60,
+        ge=10,
+        le=600,
+        validation_alias=AliasChoices("IPRM_PHONE_OTP_COOLDOWN_SECONDS", "phone_otp_cooldown_seconds"),
+    )
+    phone_otp_max_attempts: int = Field(
+        default=5,
+        ge=1,
+        le=10,
+        validation_alias=AliasChoices("IPRM_PHONE_OTP_MAX_ATTEMPTS", "phone_otp_max_attempts"),
+    )
+    phone_send_limit_per_phone_hour: int = Field(
+        default=5,
+        ge=1,
+        le=100,
+        validation_alias=AliasChoices("IPRM_PHONE_SEND_LIMIT_PER_PHONE_HOUR", "phone_send_limit_per_phone_hour"),
+    )
+    phone_send_limit_per_ip_hour: int = Field(
+        default=20,
+        ge=1,
+        le=500,
+        validation_alias=AliasChoices("IPRM_PHONE_SEND_LIMIT_PER_IP_HOUR", "phone_send_limit_per_ip_hour"),
+    )
+    phone_send_limit_per_email_hour: int = Field(
+        default=5,
+        ge=1,
+        le=100,
+        validation_alias=AliasChoices("IPRM_PHONE_SEND_LIMIT_PER_EMAIL_HOUR", "phone_send_limit_per_email_hour"),
+    )
+    phone_verify_limit_per_phone_hour: int = Field(
+        default=15,
+        ge=1,
+        le=200,
+        validation_alias=AliasChoices("IPRM_PHONE_VERIFY_LIMIT_PER_PHONE_HOUR", "phone_verify_limit_per_phone_hour"),
+    )
+    phone_verify_limit_per_ip_hour: int = Field(
+        default=60,
+        ge=1,
+        le=1000,
+        validation_alias=AliasChoices("IPRM_PHONE_VERIFY_LIMIT_PER_IP_HOUR", "phone_verify_limit_per_ip_hour"),
+    )
+
     # Báo cáo định kỳ (V2B4 · E6). Tệp báo cáo nằm trong volume riêng, KHÔNG được Nginx phục vụ trực tiếp;
     # tải về đi qua API có kiểm quyền sở hữu.
     report_dir: str = Field(default="/data/reports", validation_alias=AliasChoices("IPRM_REPORT_DIR", "report_dir"))
