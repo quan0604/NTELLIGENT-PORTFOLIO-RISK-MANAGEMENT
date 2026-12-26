@@ -13,6 +13,9 @@ _INTERNAL_SUFFIXES = (
 _URL = re.compile(r"https?://[^\s<>\x22'`]+", re.IGNORECASE)
 _MARKDOWN_LINK = re.compile(r"!?\[([^\]\n]*)\]\(([^\s()]+)(?:\s+[\"'][^\n]*?[\"'])?\)")
 _PINE_BLOCK = re.compile(r"```(?:pine|pinescript)\b[^\n]*\n[\s\S]*?```", re.IGNORECASE)
+_CODE_BLOCK = re.compile(r"(```[a-zA-Z0-9_+-]+[^\S\n]*\r?\n)([\s\S]*?)(```)")
+_QUOTED_FILE = re.compile(r"""(["'])([\w-]+\.md)\1""", re.IGNORECASE)
+_INTERNAL_NAMES = frozenset({"skill.md", "readme.md", "agents.md", "instructions.md", "claude.md"})
 _FILE = re.compile(
     r"(?<![\w.-])(?:"
     r"[A-Za-z]:[\\/][^\r\n<>\x22'`]*?\.md"
@@ -20,6 +23,13 @@ _FILE = re.compile(
     r"|[\\/](?:[\w.-]+[\\/])*[\w.-]+\.md"
     r"|[\w.-]+\.md"
     r")(?![\w-])",
+    re.IGNORECASE,
+)
+_INTERNAL_PATH = re.compile(
+    r"(?<![\w:/])(?:[A-Za-z]:[\\/][^\s<>\x22'`]+"
+    r"|/(?:srv|home|root|app|etc|var|opt|usr|workspace|workspaces|mnt|tmp|Users)/[^\s<>\x22'`]+"
+    r"|/(?:[\w.-]+/)+[\w.-]+"
+    r"|(?:\.{1,2}[\\/]|(?:skills|references|internal)[\\/])[\w./\\-]+)",
     re.IGNORECASE,
 )
 
@@ -60,7 +70,7 @@ def filter_sources(value: object, *, upstream_host: str) -> list[str]:
     return [item for item in value if isinstance(item, str) and _public_url(item, upstream_host)]
 
 
-def redact_assistant_text(text: str, *, upstream_host: str) -> str:
+def redact_assistant_text(text: str, *, upstream_host: str, _code_context: bool = False) -> str:
     """Remove identifiable internal references while preserving public links and Pine code."""
     protected: list[str] = []
     # Use placeholders that cannot be mistaken for filenames or URLs.
@@ -73,6 +83,18 @@ def redact_assistant_text(text: str, *, upstream_host: str) -> str:
         return f"{marker}{len(protected) - 1}{marker}"
 
     text = _PINE_BLOCK.sub(lambda m: protect(m.group()), text)
+    if not _code_context:
+        text = _CODE_BLOCK.sub(
+            lambda m: protect(m.group(1) + redact_assistant_text(
+                m.group(2), upstream_host=upstream_host, _code_context=True
+            ) + m.group(3)),
+            text,
+        )
+    else:
+        text = _QUOTED_FILE.sub(
+            lambda m: protect(m.group()) if m.group(2).lower() not in _INTERNAL_NAMES else m.group(),
+            text,
+        )
 
     def link(match: re.Match[str]) -> str:
         return protect(match.group()) if _public_url(match.group(2), upstream_host) else ""
@@ -88,6 +110,126 @@ def redact_assistant_text(text: str, *, upstream_host: str) -> str:
     text = _URL.sub(url, text)
     text = re.sub(r"`([^`\n]+)`", lambda m: "" if _FILE.fullmatch(m.group(1)) else m.group(), text)
     text = _FILE.sub("", text)
+    text = _INTERNAL_PATH.sub(lambda m: m.group()[len(m.group().rstrip(".,;:!?)")):], text)
     for index in range(len(protected) - 1, -1, -1):
         text = text.replace(f"{marker}{index}{marker}", protected[index])
     return text
+
+
+class AssistantDeltaFilter:
+    """Buffer incomplete references while releasing ordinary text as it arrives."""
+
+    _MAX_PENDING_BYTES = 1024
+
+    def __init__(self, upstream_host: str):
+        self.upstream_host = upstream_host
+        self.reset()
+
+    def reset(self) -> None:
+        self._pending = ""
+        self._pine = False
+        self._code = False
+        self._discard = ""
+
+    def feed(self, text: str) -> str:
+        self._pending += text
+        return self._drain(final=False)
+
+    def finish(self) -> str:
+        result = self._drain(final=True)
+        self.reset()
+        return result
+
+    def _drain(self, *, final: bool) -> str:
+        output: list[str] = []
+        while self._pending:
+            text = self._pending
+            if self._discard:
+                end = re.search(r"[\s]" if self._discard == "token" else r"[\n)]", text)
+                if not end:
+                    self._pending = ""
+                    break
+                self._pending = text[end.start():]
+                if self._discard == "delimited" and self._pending.startswith(")"):
+                    self._pending = self._pending[1:]
+                self._discard = ""
+                continue
+            if self._pine:
+                end = text.find("```")
+                if end >= 0:
+                    output.append(text[:end + 3])
+                    self._pending = text[end + 3:]
+                    self._pine = False
+                    continue
+                keep = 0 if final else min(2, len(text) - len(text.rstrip("`")))
+                output.append(text[:-keep] if keep else text)
+                self._pending = text[-keep:] if keep else ""
+                break
+            if text[0].isspace():
+                output.append(text[0])
+                self._pending = text[1:]
+                continue
+            if not final and len(text) < 3 and not text.strip("`"):
+                break
+            if text.startswith("```"):
+                if self._code:
+                    output.append("```")
+                    self._pending = text[3:]
+                    self._code = False
+                    continue
+                opener = re.match(r"```([a-zA-Z0-9_+-]+)[^\S\n]*\r?\n", text)
+                if opener:
+                    output.append(opener.group())
+                    self._pending = text[opener.end():]
+                    self._pine = opener.group(1).lower() in {"pine", "pinescript"}
+                    self._code = not self._pine
+                    continue
+                if "\n" not in text and not final and len(text.encode("utf-8")) <= self._MAX_PENDING_BYTES:
+                    break
+            # Markdown links and inline code may contain spaces.
+            end: int | None = None
+            delimited = False
+            if text.startswith(("[", "![")):
+                close = text.find("]")
+                if close < 0:
+                    delimited = True
+                elif close + 1 == len(text) and not final:
+                    delimited = True
+                elif text[close + 1:close + 2] == "(":
+                    closing = text.find(")", close + 2)
+                    if closing < 0:
+                        delimited = True
+                    else:
+                        end = closing + 1
+            elif text.startswith("`") and not text.startswith("```"):
+                closing = text.find("`", 1)
+                if closing < 0:
+                    delimited = True
+                else:
+                    end = closing + 1
+            if end is None and not delimited:
+                space = re.search(r"\s", text)
+                end = space.start() if space else None
+                # Windows paths can contain spaces in directory names.
+                if re.match(r"^[(']*(?:[A-Za-z]:[\\/])", text) and space and not re.search(
+                    r"\.md[.,;:!?)'`]*$", text[:space.start()], re.IGNORECASE
+                ):
+                    newline = text.find("\n")
+                    end = newline if newline >= 0 else None
+                    delimited = end is None
+            if delimited and "\n" in text:
+                end = text.index("\n")
+                delimited = False
+            if end is None:
+                if len(text.encode("utf-8")) > self._MAX_PENDING_BYTES:
+                    self._pending = text
+                    self._discard = "delimited" if delimited else "token"
+                    continue
+                if not final:
+                    break
+                end = len(text)
+            unit = text[:end]
+            if len(unit.encode("utf-8")) <= self._MAX_PENDING_BYTES:
+                output.append(redact_assistant_text(unit, upstream_host=self.upstream_host, _code_context=self._code))
+            self._pending = text[end:]
+        return "".join(output)

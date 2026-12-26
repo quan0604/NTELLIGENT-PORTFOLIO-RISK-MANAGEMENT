@@ -39,6 +39,15 @@ SSE_OK = (
 )
 
 
+def _delta_text(body: str) -> str:
+    parts = []
+    for block in body.split("\n\n"):
+        lines = block.splitlines()
+        if lines and lines[0] == "event: delta":
+            parts.append(json.loads(lines[1].removeprefix("data: "))["text"])
+    return "".join(parts)
+
+
 def _make_client(
     make_app: Callable[..., object],
     handler: Callable[[httpx2.Request], httpx2.Response],
@@ -167,7 +176,7 @@ def test_stream_proxies_sse_hides_api_key_and_sanitizes_meta(
     )
     assert response.status_code == 200, response.text
     assert "text/event-stream" in response.headers["content-type"]
-    assert "Xin chào" in response.text
+    assert _delta_text(response.text) == "Xin chào"
     assert '"suggested_action": null' in response.text
     assert '"confirm_required": true' in response.text
     assert SERVER_KEY not in response.text
@@ -335,7 +344,7 @@ def test_stream_bad_meta_json_becomes_safe_block(make_app: Callable[..., object]
         "/api/v1/ai-chat/stream", json={"channel": "drawer", "message": "hi"}, headers=csrf_headers(token)
     )
     assert response.status_code == 200, response.text
-    assert "vẫn chạy" in response.text
+    assert _delta_text(response.text) == "vẫn chạy"
     assert response.text.count('"suggested_action": null') == 2
     assert "không-phải-json" not in response.text
     assert "[1, 2, 3]" not in response.text
@@ -365,3 +374,127 @@ def test_render_sse_block_meta_valid_dict_is_sanitized() -> None:
 def test_render_sse_block_other_events_pass_through() -> None:
     rendered = _render_sse_block(["event: delta", 'data: {"text": "hi"}'])
     assert rendered == 'event: delta\ndata: {"text": "hi"}\n\n'
+
+
+def _event(event: str, data: object) -> list[str]:
+    return [f"event: {event}", "data: " + json.dumps(data, ensure_ascii=False), ""]
+
+
+def _sanitize_events(lines: list[str]) -> list[tuple[str, dict]]:
+    import asyncio
+    from app.api.v1.ai_chat import _sanitize_sse_stream
+
+    async def incoming():
+        for line in lines:
+            yield line
+
+    async def collect():
+        return [block async for block in _sanitize_sse_stream(incoming(), upstream_host="ai.example.org")]
+
+    blocks = asyncio.run(collect())
+    result = []
+    for block in blocks:
+        event, data = block.strip().split("\n", 1)
+        result.append((event.removeprefix("event: "), json.loads(data.removeprefix("data: "))))
+    return result
+
+
+def test_stream_redacts_reference_split_across_deltas():
+    lines = []
+    for part in ["Xin chào, xem ", "skills/", "READ", "ME.md", " rồi tiếp. "]:
+        lines += _event("delta", {"text": part})
+    lines += _event("done", {})
+    events = _sanitize_events(lines)
+    output = "".join(data["text"] for event, data in events if event == "delta")
+    assert output == "Xin chào, xem  rồi tiếp. "
+    assert events[-1] == ("done", {})
+    assert events[0][0] == "delta"
+
+
+def test_replace_discards_pending_delta():
+    events = _sanitize_events(
+        _event("delta", {"text": "Cũ skills/"})
+        + _event("replace", {"text": "Mới SKILL.md và **kết quả**"})
+        + _event("done", {})
+    )
+    assert [(event, data) for event, data in events if event == "replace"] == [
+        ("replace", {"text": "Mới  và **kết quả**"})
+    ]
+    assert "skills/" not in str(events)
+
+
+def test_stream_eof_flushes_safe_text():
+    events = _sanitize_events(_event("delta", {"text": "Xin "}) + _event("delta", {"text": "chào"}))
+    assert "".join(data["text"] for event, data in events if event == "delta") == "Xin chào"
+
+
+def test_stream_error_does_not_forward_provider_detail():
+    events = _sanitize_events(
+        _event("error", {"detail": "failure at /srv/private/README.md"})
+        + _event("unknown", {"text": "/srv/private/secret"})
+        + ["event: delta", "data: {broken", ""]
+    )
+    assert events == [("error", {"detail": "Không kết nối được AI server. Vui lòng thử lại sau."})]
+
+
+def test_stream_long_candidate_and_public_link_and_pine():
+    fence = chr(96) * 3
+    pine = fence + 'pine\nindicator("RSI")\n// example.md\n' + fence
+    events = _sanitize_events(
+        _event("delta", {"text": "skills/" + "a" * 1100})
+        + _event("delta", {"text": " tiếp https://docs.example.org/guide.md\n" + pine})
+        + _event("done", {})
+    )
+    output = "".join(data["text"] for event, data in events if event == "delta")
+    assert "a" * 100 not in output
+    assert "tiếp https://docs.example.org/guide.md" in output
+    assert pine in output
+
+
+def test_history_redacts_only_assistant_content():
+    from app.api.v1.ai_chat import _sanitize_history_messages
+
+    assert _sanitize_history_messages(
+        [{"role": "user", "content": "Xem SKILL.md"}, {"role": "assistant", "content": "Xem SKILL.md"}],
+        upstream_host="ai.example.org",
+    ) == [{"role": "user", "content": "Xem SKILL.md"}, {"role": "assistant", "content": "Xem "}]
+
+
+@pytest.mark.postgres
+def test_history_redacts_only_assistant_content_via_api(make_app):
+    client, _token = _enabled_user(
+        make_app,
+        lambda _r: httpx2.Response(200, json={"messages": [
+            {"role": "user", "content": "Xem SKILL.md"},
+            {"role": "assistant", "content": "Xem SKILL.md"},
+        ]}),
+        [],
+    )
+    response = client.get("/api/v1/ai-chat/history")
+    assert response.status_code == 200
+    assert response.json()["messages"] == [
+        {"role": "user", "content": "Xem SKILL.md"}, {"role": "assistant", "content": "Xem "},
+    ]
+
+
+@pytest.mark.postgres
+def test_stream_filters_real_proxy_events(make_app):
+    lines = (
+        _event("delta", {"text": "Xem skills/"})
+        + _event("delta", {"text": "README.md và https://docs.example.org/guide.md"})
+        + _event("meta", {"sources": ["SKILL.md", "http://127.0.0.1/a", "https://docs.example.org/guide.md"],
+                          "extra": "/srv/private"})
+        + _event("error", {"detail": "/srv/private/README.md"})
+    )
+    body = "\n".join(lines) + "\n"
+    client, token = _enabled_user(
+        make_app, lambda _r: httpx2.Response(200, content=body.encode(), headers={"content-type": "text/event-stream"}), []
+    )
+    response = client.post(
+        "/api/v1/ai-chat/stream", json={"channel": "script", "message": "hi"}, headers=csrf_headers(token)
+    )
+    assert response.status_code == 200
+    assert _delta_text(response.text) == "Xem  và https://docs.example.org/guide.md"
+    assert "skills/" not in response.text and "/srv/private" not in response.text and "127.0.0.1" not in response.text
+    assert '"sources": ["https://docs.example.org/guide.md"]' in response.text
+    assert "Không kết nối được AI server. Vui lòng thử lại sau." in response.text

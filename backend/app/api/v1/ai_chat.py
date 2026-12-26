@@ -38,6 +38,7 @@ from app.schemas.ai_chat import (
 )
 from app.schemas.errors import error_response
 from app.services import audit
+from app.services.ai_chat_output import AssistantDeltaFilter, redact_assistant_text
 from app.services.ai_chat_proxy import (
     SlidingWindowRateLimiter,
     build_upstream_stream_payload,
@@ -153,13 +154,7 @@ def _error_stream_response() -> StreamingResponse:
 _SAFE_META_BLOCK = 'event: meta\ndata: {"suggested_action": null}\n\n'
 
 
-def _render_sse_block(lines: list[str]) -> str:
-    """Dựng lại một khối SSE; khối `meta` được làm sạch `suggested_action` trước khi trả.
-
-    Khối `meta` có JSON hỏng cú pháp hoặc không phải dict (upstream lỗi) không bao giờ
-    được đẩy nguyên văn xuống client: trả khối meta an toàn với `suggested_action: null`
-    và giữ luồng SSE tiếp tục bình thường.
-    """
+def _parse_sse_block(lines: list[str]) -> tuple[str, Any]:
     event = ""
     data_lines: list[str] = []
     for line in lines:
@@ -167,18 +162,85 @@ def _render_sse_block(lines: list[str]) -> str:
             event = line[len("event:") :].strip()
         elif line.startswith("data:"):
             data_lines.append(line[len("data:") :].lstrip())
+    try:
+        return event, json.loads("\n".join(data_lines))
+    except (TypeError, ValueError):
+        return event, None
+
+
+def _event_block(event: str, payload: dict[str, Any]) -> str:
+    return f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+
+def _render_sse_block(lines: list[str], *, upstream_host: str = "") -> str:
+    """Render only recognized, validated events."""
+    event, payload = _parse_sse_block(lines)
     if event == "meta":
-        payload: Any = None
-        if data_lines:
-            try:
-                payload = json.loads("\n".join(data_lines))
-            except (TypeError, ValueError):
-                payload = None
         if isinstance(payload, dict):
-            cleaned = sanitize_meta_payload(payload)
-            return f"event: meta\ndata: {json.dumps(cleaned, ensure_ascii=False)}\n\n"
+            return _event_block("meta", sanitize_meta_payload(payload, upstream_host=upstream_host))
         return _SAFE_META_BLOCK
-    return "\n".join(lines) + "\n\n"
+    if event in {"delta", "replace"} and isinstance(payload, dict) and isinstance(payload.get("text"), str):
+        return _event_block(event, {"text": redact_assistant_text(payload["text"], upstream_host=upstream_host)})
+    if event == "error":
+        return _sse_error_body()
+    if event == "done" and isinstance(payload, dict):
+        return _event_block("done", {})
+    return ""
+
+
+async def _sanitize_sse_stream(lines: AsyncIterator[str], *, upstream_host: str) -> AsyncIterator[str]:
+    delta_filter = AssistantDeltaFilter(upstream_host)
+    block: list[str] = []
+
+    def render(lines: list[str]) -> list[str]:
+        event, payload = _parse_sse_block(lines)
+        if event == "delta":
+            if not isinstance(payload, dict) or not isinstance(payload.get("text"), str):
+                return []
+            safe = delta_filter.feed(payload["text"])
+            return [_event_block("delta", {"text": safe})] if safe else []
+        if event == "replace":
+            if not isinstance(payload, dict) or not isinstance(payload.get("text"), str):
+                return []
+            delta_filter.reset()
+        rendered = _render_sse_block(lines, upstream_host=upstream_host)
+        if event in {"done", "error"} and rendered:
+            safe = delta_filter.finish()
+            return ([_event_block("delta", {"text": safe})] if safe else []) + [rendered]
+        return [rendered] if rendered else []
+
+    async for line in lines:
+        if line.strip() == "":
+            if block:
+                event, _ = _parse_sse_block(block)
+                for rendered in render(block):
+                    yield rendered
+                block = []
+                if event in {"done", "error"}:
+                    return
+        else:
+            block.append(line)
+    if block:
+        event, _ = _parse_sse_block(block)
+        for rendered in render(block):
+            yield rendered
+        if event in {"done", "error"}:
+            return
+    safe = delta_filter.finish()
+    if safe:
+        yield _event_block("delta", {"text": safe})
+
+
+def _sanitize_history_messages(raw_messages: list[Any], *, upstream_host: str) -> list[dict[str, str]]:
+    messages = []
+    for item in raw_messages:
+        if not isinstance(item, dict):
+            continue
+        role, content = str(item.get("role", "")), str(item.get("content", ""))
+        if role == "assistant":
+            content = redact_assistant_text(content, upstream_host=upstream_host)
+        messages.append({"role": role, "content": content})
+    return messages
 
 
 def _parse_stream_request(raw: bytes) -> AiChatStreamRequest:
@@ -329,17 +391,11 @@ async def stream_chat(
         return _error_stream_response()
 
     async def _generate() -> AsyncIterator[str]:
-        block_lines: list[str] = []
         try:
-            async for line in upstream.aiter_lines():
-                if line.strip() == "":
-                    if block_lines:
-                        yield _render_sse_block(block_lines)
-                        block_lines = []
-                else:
-                    block_lines.append(line)
-            if block_lines:
-                yield _render_sse_block(block_lines)
+            async for block in _sanitize_sse_stream(upstream.aiter_lines(), upstream_host=urlparse(base_url).hostname or ""):
+                yield block
+        except Exception:
+            yield _sse_error_body()
         finally:
             await upstream.aclose()
 
@@ -379,11 +435,7 @@ async def get_history(
     raw_messages = data.get("messages") if isinstance(data, dict) else None
     if not isinstance(raw_messages, list):
         raise _upstream_unavailable()
-    messages = [
-        {"role": str(item.get("role", "")), "content": str(item.get("content", ""))}
-        for item in raw_messages
-        if isinstance(item, dict)
-    ]
+    messages = _sanitize_history_messages(raw_messages, upstream_host=urlparse(base_url).hostname or "")
     return {"messages": messages}
 
 
