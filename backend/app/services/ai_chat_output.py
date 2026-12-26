@@ -10,12 +10,17 @@ _INTERNAL_SUFFIXES = (
     ".localhost", ".local", ".internal", ".intranet", ".lan", ".home", ".corp",
     ".test", ".invalid", ".example", ".onion",
 )
-_URL = re.compile(r"https?://[^\s<>\x22'`]+", re.IGNORECASE)
+_URL = re.compile(r"https?://(?:(?!https?://)[^\s<>\x22'`])+", re.IGNORECASE)
+_FILE_URI = re.compile(r"file://[^\s<>\x22'`]+", re.IGNORECASE)
 _MARKDOWN_LINK = re.compile(r"!?\[([^\]\n]*)\]\(([^\s()]+)(?:\s+[\"'][^\n]*?[\"'])?\)")
-_PINE_BLOCK = re.compile(r"```(?:pine|pinescript)\b[^\n]*\n[\s\S]*?```", re.IGNORECASE)
 _CODE_BLOCK = re.compile(r"(```[a-zA-Z0-9_+-]+[^\S\n]*\r?\n)([\s\S]*?)(```)")
 _QUOTED_FILE = re.compile(r"""(["'])([\w-]+\.md)\1""", re.IGNORECASE)
 _INTERNAL_NAMES = frozenset({"skill.md", "readme.md", "agents.md", "instructions.md", "claude.md"})
+_ABS_PATH = re.compile(
+    r"(?<![\w:/])(?:[A-Za-z]:[\\/]|/(?!/))"
+    r"(?:[\w.-]+(?:[ \t]+[\w.-]+)*[\\/])+"
+    r"[\w.-]+(?:[ \t]+[\w.-]+)*?\.[a-zA-Z0-9]{1,10}(?=$|[\s.,;:!?)'\"\x60])"
+)
 _FILE = re.compile(
     r"(?<![\w.-])(?:"
     r"[A-Za-z]:[\\/][^\r\n<>\x22'`]*?\.md"
@@ -36,6 +41,8 @@ _INTERNAL_PATH = re.compile(
 
 def _public_url(value: str, upstream_host: str) -> bool:
     if not value or any(ord(c) <= 32 or ord(c) == 127 for c in value) or "\\" in value:
+        return False
+    if re.search(r"https?://", value.split("://", 1)[-1], re.IGNORECASE):
         return False
     try:
         parsed = urlsplit(value)
@@ -58,7 +65,9 @@ def _public_url(value: str, upstream_host: str) -> bool:
                 and all(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label) for label in labels)
                 and not re.fullmatch(r"(?:0x[0-9a-f]+|[0-9]+)", labels[-1])
             )
-        return address.is_global and not (isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None)
+        return address.is_global and not address.is_multicast and not (
+            isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None
+        )
     except ValueError:
         return False
 
@@ -82,7 +91,6 @@ def redact_assistant_text(text: str, *, upstream_host: str, _code_context: bool 
         protected.append(value)
         return f"{marker}{len(protected) - 1}{marker}"
 
-    text = _PINE_BLOCK.sub(lambda m: protect(m.group()), text)
     if not _code_context:
         text = _CODE_BLOCK.sub(
             lambda m: protect(m.group(1) + redact_assistant_text(
@@ -97,19 +105,30 @@ def redact_assistant_text(text: str, *, upstream_host: str, _code_context: bool 
         )
 
     def link(match: re.Match[str]) -> str:
+        if re.fullmatch(r"#[\w-]+", match.group(2)):
+            label = redact_assistant_text(match.group(1), upstream_host=upstream_host)
+            return match.group().replace(match.group(1), label, 1)
         return protect(match.group()) if _public_url(match.group(2), upstream_host) else ""
 
     text = _MARKDOWN_LINK.sub(link, text)
+    text = _FILE_URI.sub("", text)
 
     def url(match: re.Match[str]) -> str:
         raw = match.group()
-        value = raw.rstrip(".,;:!?)]}")
+        value = raw.rstrip(".,;:!?")
+        while value and value[-1] in ")]}" and value.count(value[-1]) > value.count({")": "(", "]": "[", "}": "{"}[value[-1]]):
+            value = value[:-1].rstrip(".,;:!?")
         suffix = raw[len(value):]
         return (protect(value) if _public_url(value, upstream_host) else "") + suffix
 
     text = _URL.sub(url, text)
     text = re.sub(r"`([^`\n]+)`", lambda m: "" if _FILE.fullmatch(m.group(1)) else m.group(), text)
-    text = _FILE.sub("", text)
+    text = _ABS_PATH.sub("", text)
+    text = _FILE.sub(
+        lambda m: m.group() if _code_context and m.group().lower() not in _INTERNAL_NAMES
+        and not any(char in m.group() for char in "/\\:") else "",
+        text,
+    )
     text = _INTERNAL_PATH.sub(lambda m: m.group()[len(m.group().rstrip(".,;:!?)")):], text)
     for index in range(len(protected) - 1, -1, -1):
         text = text.replace(f"{marker}{index}{marker}", protected[index])
@@ -127,7 +146,6 @@ class AssistantDeltaFilter:
 
     def reset(self) -> None:
         self._pending = ""
-        self._pine = False
         self._code = False
         self._discard = ""
 
@@ -154,17 +172,6 @@ class AssistantDeltaFilter:
                     self._pending = self._pending[1:]
                 self._discard = ""
                 continue
-            if self._pine:
-                end = text.find("```")
-                if end >= 0:
-                    output.append(text[:end + 3])
-                    self._pending = text[end + 3:]
-                    self._pine = False
-                    continue
-                keep = 0 if final else min(2, len(text) - len(text.rstrip("`")))
-                output.append(text[:-keep] if keep else text)
-                self._pending = text[-keep:] if keep else ""
-                break
             if text[0].isspace():
                 output.append(text[0])
                 self._pending = text[1:]
@@ -181,8 +188,7 @@ class AssistantDeltaFilter:
                 if opener:
                     output.append(opener.group())
                     self._pending = text[opener.end():]
-                    self._pine = opener.group(1).lower() in {"pine", "pinescript"}
-                    self._code = not self._pine
+                    self._code = True
                     continue
                 if "\n" not in text and not final and len(text.encode("utf-8")) <= self._MAX_PENDING_BYTES:
                     break
@@ -210,9 +216,9 @@ class AssistantDeltaFilter:
             if end is None and not delimited:
                 space = re.search(r"\s", text)
                 end = space.start() if space else None
-                # Windows paths can contain spaces in directory names.
-                if re.match(r"^[(']*(?:[A-Za-z]:[\\/])", text) and space and not re.search(
-                    r"\.md[.,;:!?)'`]*$", text[:space.start()], re.IGNORECASE
+                # Absolute paths can contain spaces in directory names.
+                if re.match(r"^[(']*(?:[A-Za-z]:[\\/]|/(?!/))", text) and space and not re.search(
+                    r"\.[a-zA-Z0-9]{1,10}[.,;:!?)'`]*$", text[:space.start()], re.IGNORECASE
                 ):
                     newline = text.find("\n")
                     end = newline if newline >= 0 else None

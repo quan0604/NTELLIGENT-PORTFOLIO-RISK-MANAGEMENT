@@ -65,3 +65,48 @@ def test_absolute_paths_outside_common_roots_are_removed():
     assert redact_assistant_text(text, upstream_host="ai.example.org") == expected
     stream = AssistantDeltaFilter("ai.example.org")
     assert "".join(stream.feed(char) for char in text) + stream.finish() == expected
+
+
+def test_adjacent_urls_and_public_ipv6_are_validated_separately():
+    from app.services.ai_chat_output import AssistantDeltaFilter
+
+    assert filter_sources(
+        ["http://224.0.0.1/x", "https://[2606:4700:4700::1111]"], upstream_host="ai.example.org"
+    ) == ["https://[2606:4700:4700::1111]"]
+    text = "https://docs.example.org/a.md,https://ai.example.org/private"
+    expected = "https://docs.example.org/a.md,"
+    assert redact_assistant_text(text, upstream_host="ai.example.org") == expected
+    stream = AssistantDeltaFilter("ai.example.org")
+    assert "".join(stream.feed(char) for char in text) + stream.finish() == expected
+    assert redact_assistant_text("https://[2606:4700:4700::1111]", upstream_host="") == "https://[2606:4700:4700::1111]"
+
+
+def test_fragment_links_and_pine_comments():
+    from app.services.ai_chat_output import AssistantDeltaFilter
+
+    fence = chr(96) * 3
+    text = "[n](#section)\n" + fence + 'pine\n// skills/README.md\n// example.md\nindicator("R")\n' + fence
+    expected = "[n](#section)\n" + fence + 'pine\n// \n// example.md\nindicator("R")\n' + fence
+    assert redact_assistant_text(text, upstream_host="ai.example.org") == expected
+    stream = AssistantDeltaFilter("ai.example.org")
+    assert "".join(stream.feed(char) for char in text) + stream.finish() == expected
+
+
+def test_paths_with_spaces_and_non_markdown_extensions_are_removed():
+    from app.services.ai_chat_output import AssistantDeltaFilter
+
+    for text in [r"C:\Program Files\Agent\config.json", r"C:\Users\John Doe\private\config.json",
+                 "/private/agent/My Folder/secret.txt"]:
+        assert redact_assistant_text(text, upstream_host="") == ""
+        stream = AssistantDeltaFilter("")
+        assert "".join(stream.feed(char) for char in text) + stream.finish() == ""
+
+
+def test_file_uri_and_fragment_label_do_not_expose_internal_names():
+    from app.services.ai_chat_output import AssistantDeltaFilter
+
+    text = "Xem file:///srv/private/README.md và [SKILL.md](#section)"
+    expected = "Xem  và [](#section)"
+    assert redact_assistant_text(text, upstream_host="") == expected
+    stream = AssistantDeltaFilter("")
+    assert "".join(stream.feed(char) for char in text) + stream.finish() == expected

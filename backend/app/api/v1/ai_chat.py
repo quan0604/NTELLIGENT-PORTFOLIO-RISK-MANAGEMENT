@@ -185,6 +185,8 @@ def _render_sse_block(lines: list[str], *, upstream_host: str = "") -> str:
         return _sse_error_body()
     if event == "done" and isinstance(payload, dict):
         return _event_block("done", {})
+    if event == "done":
+        return _sse_error_body()
     return ""
 
 

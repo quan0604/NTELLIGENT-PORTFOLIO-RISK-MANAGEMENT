@@ -430,11 +430,17 @@ def test_stream_eof_flushes_safe_text():
 
 def test_stream_error_does_not_forward_provider_detail():
     events = _sanitize_events(
-        _event("error", {"detail": "failure at /srv/private/README.md"})
-        + _event("unknown", {"text": "/srv/private/secret"})
+        _event("unknown", {"text": "/srv/private/secret"})
         + ["event: delta", "data: {broken", ""]
+        + _event("error", {"detail": "failure at /srv/private/README.md"})
     )
     assert events == [("error", {"detail": "Không kết nối được AI server. Vui lòng thử lại sau."})]
+
+
+def test_malformed_done_flushes_safe_text_and_reports_error():
+    events = _sanitize_events(_event("delta", {"text": "Xin chào"}) + ["event: done", "data: {broken", ""])
+    assert "".join(data["text"] for event, data in events if event == "delta") == "Xin chào"
+    assert events[-1] == ("error", {"detail": "Không kết nối được AI server. Vui lòng thử lại sau."})
 
 
 def test_stream_long_candidate_and_public_link_and_pine():
