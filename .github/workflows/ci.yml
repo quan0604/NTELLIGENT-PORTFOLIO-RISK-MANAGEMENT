@@ -794,14 +794,14 @@ jobs:
       - name: Cài backend
         working-directory: backend
         run: uv sync --locked --group dev
-      - name: Kiểm DB sạch và nâng từ 0017 lên 0025
+      - name: Kiểm DB sạch và nâng từ 0017 lên 0026
         working-directory: backend
         shell: bash
         run: |
           set -euo pipefail
           uv run --locked alembic heads
           uv run --locked alembic upgrade head
-          uv run --locked alembic current | grep -F '0025_merge_chatbot_fx_heads (head)'
+          uv run --locked alembic current | grep -F '0026_v3_phone_auth (head)'
           uv run --locked python - <<'PY'
           from sqlalchemy import create_engine
           import os
@@ -815,7 +815,7 @@ jobs:
           uv run --locked alembic upgrade 0017_google_login
           uv run --locked alembic current | grep -F '0017_google_login'
           uv run --locked alembic upgrade head
-          uv run --locked alembic current | grep -F '0025_merge_chatbot_fx_heads (head)'
+          uv run --locked alembic current | grep -F '0026_v3_phone_auth (head)'
 
   security:
     name: Bảo mật chuỗi cung ứng · scan, SBOM, định danh image

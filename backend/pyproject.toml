@@ -20,6 +20,7 @@ dependencies = [
     "sqlalchemy>=2",
     "uvicorn>=0.35,<1",
     "websockets>=17.4",
+    "phonenumbers>=9.0.46",
 ]
 
 [dependency-groups]

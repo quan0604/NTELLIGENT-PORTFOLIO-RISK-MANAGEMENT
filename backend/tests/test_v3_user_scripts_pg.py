@@ -204,7 +204,7 @@ def test_migration_0020_user_scripts_downgrade_upgrade_and_cascade(pg_schema: tu
     with engine.connect() as conn:  # type: ignore[attr-defined]
         cfg = _alembic_config()
         cfg.attributes["connection"] = conn
-        assert ScriptDirectory.from_config(cfg).get_heads() == ["0025_merge_chatbot_fx_heads"]
+        assert ScriptDirectory.from_config(cfg).get_heads() == ["0026_v3_phone_auth"]
         assert "user_scripts" in inspect(conn).get_table_names()
 
         conn.execute(

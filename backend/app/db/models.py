@@ -45,13 +45,18 @@ class User(Base):
     __table_args__ = (
         CheckConstraint("role IN ('user', 'admin')", name="ck_users_role"),
         CheckConstraint("failed_login_count >= 0", name="ck_users_failed_login_count_nonneg"),
+        CheckConstraint("(phone_e164 IS NULL) = (phone_verified_at IS NULL)", name="ck_users_phone_verified_pair"),
+        CheckConstraint(r"phone_e164 IS NULL OR phone_e164 ~ '^\+84[0-9]{9}$'", name="ck_users_phone_e164_vn"),
         Index("uq_users_email_lower", text("lower(email)"), unique=True),
         Index("uq_users_google_sub", "google_sub", unique=True, postgresql_where=text("google_sub IS NOT NULL")),
+        Index("uq_users_phone_e164", "phone_e164", unique=True, postgresql_where=text("phone_e164 IS NOT NULL")),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     email: Mapped[str] = mapped_column(String(254), nullable=False)
     google_sub: Mapped[str | None] = mapped_column(Text, nullable=True)
+    phone_e164: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    phone_verified_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
     display_name: Mapped[str] = mapped_column(String(100), nullable=False)
     role: Mapped[str] = mapped_column(String(16), nullable=False, default="user", server_default="user")
@@ -1179,3 +1184,82 @@ class UserScript(Base):
     kind: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
     updated_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+
+
+class PhoneChallenge(Base):
+    """Yêu cầu xác minh mã OTP qua SMS (và email khi đăng ký qua điện thoại)."""
+
+    __tablename__ = "phone_challenges"
+    __table_args__ = (
+        CheckConstraint("purpose IN ('registration', 'password_reset')", name="ck_phone_challenges_purpose"),
+        CheckConstraint(r"phone_e164 ~ '^\+84[0-9]{9}$'", name="ck_phone_challenges_phone_vn"),
+        CheckConstraint("attempt_count >= 0", name="ck_phone_challenges_attempt_count_nonneg"),
+        CheckConstraint("max_attempts >= 1", name="ck_phone_challenges_max_attempts_pos"),
+        CheckConstraint(
+            "sms_status IN ('pending', 'accepted', 'rejected', 'unknown')",
+            name="ck_phone_challenges_sms_status",
+        ),
+        CheckConstraint(
+            "email_status IS NULL OR email_status IN ('pending', 'accepted', 'rejected')",
+            name="ck_phone_challenges_email_status",
+        ),
+        CheckConstraint(
+            "(purpose = 'registration' AND email IS NOT NULL AND email_code_hmac IS NOT NULL "
+            "AND email_status IS NOT NULL AND user_id IS NULL) OR "
+            "(purpose = 'password_reset' AND user_id IS NOT NULL AND email IS NULL "
+            "AND email_code_hmac IS NULL AND email_status IS NULL)",
+            name="ck_phone_challenges_purpose_fields",
+        ),
+        Index(
+            "uq_phone_challenges_active_phone_purpose",
+            "phone_e164",
+            "purpose",
+            unique=True,
+            postgresql_where=text("consumed_at IS NULL AND invalidated_at IS NULL"),
+        ),
+        Index("ix_phone_challenges_user_id", "user_id", postgresql_where=text("user_id IS NOT NULL")),
+        Index("ix_phone_challenges_expires_at", "expires_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    purpose: Mapped[str] = mapped_column(String(32), nullable=False)
+    phone_e164: Mapped[str] = mapped_column(String(16), nullable=False)
+    email: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=True
+    )
+    sms_code_hmac: Mapped[str] = mapped_column(CHAR(64), nullable=False)
+    email_code_hmac: Mapped[str | None] = mapped_column(CHAR(64), nullable=True)
+    attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=5, server_default="5")
+    expires_at: Mapped[datetime] = mapped_column(_TZ, nullable=False)
+    consumed_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
+    invalidated_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
+    sms_status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending", server_default="pending")
+    email_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+    updated_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+
+
+class PhoneRateBucket(Base):
+    """Bộ đếm giới hạn gửi/thử mã OTP theo cửa sổ thời gian trong PostgreSQL."""
+
+    __tablename__ = "phone_rate_buckets"
+    __table_args__ = (
+        UniqueConstraint("scope", "identifier_hash", "window_start", name="uq_phone_rate_buckets_scope_id_window"),
+        CheckConstraint(
+            "scope IN ('send_phone', 'send_ip', 'send_email', 'verify_phone', 'verify_ip', 'send_phone_cooldown')",
+            name="ck_phone_rate_buckets_scope",
+        ),
+        CheckConstraint("count >= 0", name="ck_phone_rate_buckets_count_nonneg"),
+        CheckConstraint("window_end > window_start", name="ck_phone_rate_buckets_window_order"),
+        Index("ix_phone_rate_buckets_window_end", "window_end"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    scope: Mapped[str] = mapped_column(String(32), nullable=False)
+    identifier_hash: Mapped[str] = mapped_column(CHAR(64), nullable=False)
+    window_start: Mapped[datetime] = mapped_column(_TZ, nullable=False)
+    window_end: Mapped[datetime] = mapped_column(_TZ, nullable=False)
+    count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    last_event_at: Mapped[datetime] = mapped_column(_TZ, nullable=False)

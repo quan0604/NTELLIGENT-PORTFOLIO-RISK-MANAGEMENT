@@ -26,7 +26,7 @@ from tests.test_migration_0006_v1_data_pg import (  # noqa: F401 - schema_engine
 
 pytestmark = pytest.mark.postgres
 
-HEAD = "0025_merge_chatbot_fx_heads"
+HEAD = "0026_v3_phone_auth"
 CURRENT = "is_legacy_placeholder"
 
 
