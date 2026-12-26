@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from typing import Literal
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 from uuid import UUID
 
 import httpx
@@ -41,6 +41,14 @@ def is_sms_configured(settings: Settings) -> bool:
             and "{code}" in settings.esms_registration_template
             and "{code}" in settings.esms_reset_template
             and _is_valid_https_url(settings.esms_base_url)
+        )
+    if settings.sms_provider == "textbee":
+        return bool(
+            settings.textbee_api_key.get_secret_value().strip()
+            and settings.textbee_device_id.strip()
+            and "{code}" in settings.esms_registration_template
+            and "{code}" in settings.esms_reset_template
+            and _is_valid_https_url(settings.textbee_base_url)
         )
     return False
 
@@ -82,6 +90,63 @@ def send_otp(
             return "rejected"
         logger.info("SMS fake provider accepted OTP (purpose=%s, phone=%s, req=%s).", purpose, masked, request_id)
         return "accepted"
+
+    if settings.sms_provider == "textbee":
+        base_url = settings.textbee_base_url.strip().rstrip("/")
+        api_key = settings.textbee_api_key.get_secret_value().strip()
+        device_id = settings.textbee_device_id.strip()
+        if (
+            not api_key
+            or not device_id
+            or "{code}" not in settings.esms_registration_template
+            or "{code}" not in settings.esms_reset_template
+            or not _is_valid_https_url(base_url)
+        ):
+            logger.warning("SMS TextBee configuration invalid or non-HTTPS (req=%s).", request_id)
+            return "rejected"
+
+        url = f"{base_url}/api/v1/gateway/devices/{quote(device_id, safe='')}/send-sms"
+        payload = {
+            "recipients": [phone_e164],
+            "message": _render_content(purpose=purpose, code=code, settings=settings),
+        }
+        try:
+            with httpx.Client(
+                timeout=settings.textbee_timeout_seconds,
+                follow_redirects=False,
+                transport=transport,
+            ) as client:
+                resp = client.post(url, headers={"x-api-key": api_key}, json=payload)
+        except (httpx.TimeoutException, httpx.TransportError) as exc:
+            logger.warning(
+                "SMS TextBee transport error (type=%s, purpose=%s, phone=%s, req=%s).",
+                type(exc).__name__,
+                purpose,
+                masked,
+                request_id,
+            )
+            return "unknown"
+
+        if 200 <= resp.status_code < 300:
+            logger.info("SMS TextBee accepted OTP (purpose=%s, phone=%s, req=%s).", purpose, masked, request_id)
+            return "accepted"
+        if 400 <= resp.status_code < 500:
+            logger.warning(
+                "SMS TextBee client rejection (status=%s, purpose=%s, phone=%s, req=%s).",
+                resp.status_code,
+                purpose,
+                masked,
+                request_id,
+            )
+            return "rejected"
+        logger.warning(
+            "SMS TextBee server/redirect error (status=%s, purpose=%s, phone=%s, req=%s).",
+            resp.status_code,
+            purpose,
+            masked,
+            request_id,
+        )
+        return "unknown"
 
     if settings.sms_provider != "esms":
         logger.warning("SMS provider unavailable (provider=%s, req=%s).", settings.sms_provider, request_id)

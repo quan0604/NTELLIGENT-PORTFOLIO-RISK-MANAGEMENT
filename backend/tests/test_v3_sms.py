@@ -156,3 +156,145 @@ def test_fake_provider_only_allowed_when_explicitly_enabled() -> None:
         )
         == "accepted"
     )
+
+
+def _textbee_settings(**overrides: object) -> Settings:
+    values: dict[str, object] = {
+        "phone_auth_enabled": True,
+        "sms_provider": "textbee",
+        "textbee_api_key": "tb-secret-api-key",
+        "textbee_device_id": "dev-123",
+        "textbee_base_url": "https://api.textbee.dev",
+    }
+    values.update(overrides)
+    return Settings(_env_file=None, **values)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("status_code", [200, 201])
+def test_send_otp_textbee_accepted_sends_e164_header_and_template(caplog, status_code: int) -> None:
+    captured: list[tuple[str, str | None, dict[str, object]]] = []
+    req_id = uuid.uuid4()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.scheme == "https"
+        payload = json.loads(request.content.decode("utf-8"))
+        captured.append((str(request.url), request.headers.get("x-api-key"), payload))
+        return httpx.Response(status_code, json={"data": {"success": True}})
+
+    settings = _textbee_settings()
+    assert sms.is_sms_configured(settings)
+
+    with caplog.at_level(logging.INFO):
+        status = sms.send_otp(
+            phone_e164="+84912345678",
+            purpose="registration",
+            code="123456",
+            request_id=req_id,
+            settings=settings,
+            transport=httpx.MockTransport(handler),
+        )
+
+    assert status == "accepted"
+    assert len(captured) == 1
+    url, api_key_hdr, payload = captured[0]
+    assert url == "https://api.textbee.dev/api/v1/gateway/devices/dev-123/send-sms"
+    assert api_key_hdr == "tb-secret-api-key"
+    assert payload["recipients"] == ["+84912345678"]
+    assert "123456" in str(payload["message"])
+    assert "123456" not in caplog.text
+    assert "+84912345678" not in caplog.text
+    assert "tb-secret-api-key" not in caplog.text
+
+
+def test_send_otp_textbee_rejected_timeout_and_non_https(caplog) -> None:
+    req_id = uuid.uuid4()
+    settings = _textbee_settings()
+
+    # 401/400 -> rejected
+    for code in (401, 400):
+        with caplog.at_level(logging.WARNING):
+            st = sms.send_otp(
+                phone_e164="+84912345678",
+                purpose="password_reset",
+                code="654321",
+                request_id=req_id,
+                settings=settings,
+                transport=httpx.MockTransport(lambda _r, c=code: httpx.Response(c, json={"error": "bad"})),
+            )
+        assert st == "rejected"
+    assert "654321" not in caplog.text
+    assert "+84912345678" not in caplog.text
+    assert "tb-secret-api-key" not in caplog.text
+
+    # 502 -> unknown
+    assert (
+        sms.send_otp(
+            phone_e164="+84912345678",
+            purpose="registration",
+            code="123456",
+            request_id=req_id,
+            settings=settings,
+            transport=httpx.MockTransport(lambda _r: httpx.Response(502, text="Bad Gateway")),
+        )
+        == "unknown"
+    )
+
+    # ReadTimeout -> unknown (no retry)
+    calls = 0
+
+    def timeout_handler(_r: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        raise httpx.ReadTimeout("timeout")
+
+    assert (
+        sms.send_otp(
+            phone_e164="+84912345678",
+            purpose="registration",
+            code="123456",
+            request_id=req_id,
+            settings=settings,
+            transport=httpx.MockTransport(timeout_handler),
+        )
+        == "unknown"
+    )
+    assert calls == 1
+
+    # Non-HTTPS URL -> not configured, rejected without network call
+    net_called = False
+
+    def fail_if_called(_r: httpx.Request) -> httpx.Response:
+        nonlocal net_called
+        net_called = True
+        return httpx.Response(200)
+
+    http_settings = _textbee_settings(textbee_base_url="http://api.textbee.dev")
+    assert not sms.is_sms_configured(http_settings)
+    assert (
+        sms.send_otp(
+            phone_e164="+84912345678",
+            purpose="registration",
+            code="123456",
+            request_id=req_id,
+            settings=http_settings,
+            transport=httpx.MockTransport(fail_if_called),
+        )
+        == "rejected"
+    )
+    assert not net_called
+
+    # Missing device_id -> not configured, rejected without network call
+    no_dev = _textbee_settings(textbee_device_id="   ")
+    assert not sms.is_sms_configured(no_dev)
+    assert (
+        sms.send_otp(
+            phone_e164="+84912345678",
+            purpose="registration",
+            code="123456",
+            request_id=req_id,
+            settings=no_dev,
+            transport=httpx.MockTransport(fail_if_called),
+        )
+        == "rejected"
+    )
+    assert not net_called

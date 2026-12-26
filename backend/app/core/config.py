@@ -128,7 +128,7 @@ class Settings(BaseSettings):
         default=False,
         validation_alias=AliasChoices("IPRM_PHONE_AUTH_ENABLED", "phone_auth_enabled"),
     )
-    sms_provider: Literal["disabled", "esms", "fake"] = Field(
+    sms_provider: Literal["disabled", "esms", "textbee", "fake"] = Field(
         default="disabled",
         validation_alias=AliasChoices("IPRM_SMS_PROVIDER", "sms_provider"),
     )
@@ -169,6 +169,24 @@ class Settings(BaseSettings):
     esms_reset_template: str = Field(
         default="IPRM: Ma khoi phuc mat khau cua ban la {code}. Hieu luc 5 phut.",
         validation_alias=AliasChoices("IPRM_ESMS_RESET_TEMPLATE", "esms_reset_template"),
+    )
+    textbee_api_key: SecretStr = Field(
+        default=SecretStr(""),
+        validation_alias=AliasChoices("IPRM_TEXTBEE_API_KEY", "textbee_api_key"),
+    )
+    textbee_device_id: str = Field(
+        default="",
+        validation_alias=AliasChoices("IPRM_TEXTBEE_DEVICE_ID", "textbee_device_id"),
+    )
+    textbee_base_url: str = Field(
+        default="https://api.textbee.dev",
+        validation_alias=AliasChoices("IPRM_TEXTBEE_BASE_URL", "textbee_base_url"),
+    )
+    textbee_timeout_seconds: float = Field(
+        default=10.0,
+        ge=1.0,
+        le=30.0,
+        validation_alias=AliasChoices("IPRM_TEXTBEE_TIMEOUT_SECONDS", "textbee_timeout_seconds"),
     )
     phone_otp_ttl_seconds: int = Field(
         default=300,

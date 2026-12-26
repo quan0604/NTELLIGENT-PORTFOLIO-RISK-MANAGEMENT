@@ -38,6 +38,18 @@ services:
       IPRM_ESMS_BASE_URL: ${IPRM_ESMS_BASE_URL:-https://rest.esms.vn}
       IPRM_ESMS_REGISTRATION_TEMPLATE: "${IPRM_ESMS_REGISTRATION_TEMPLATE:-IPRM: Ma xac minh dang ky cua ban la {code}. Hieu luc 5 phut.}"
       IPRM_ESMS_RESET_TEMPLATE: "${IPRM_ESMS_RESET_TEMPLATE:-IPRM: Ma khoi phuc mat khau cua ban la {code}. Hieu luc 5 phut.}"
+      # Cổng SMS TextBee (Android SIM gateway, mặc định tắt; không đặt secret literal).
+      IPRM_TEXTBEE_API_KEY: ${IPRM_TEXTBEE_API_KEY:-}
+      IPRM_TEXTBEE_DEVICE_ID: ${IPRM_TEXTBEE_DEVICE_ID:-}
+      IPRM_TEXTBEE_BASE_URL: ${IPRM_TEXTBEE_BASE_URL:-https://api.textbee.dev}
+      IPRM_TEXTBEE_TIMEOUT_SECONDS: ${IPRM_TEXTBEE_TIMEOUT_SECONDS:-10.0}
+      # SMTP xác thực và xác minh email cho backend (đăng ký điện thoại / quên mật khẩu).
+      IPRM_SMTP_USER: ${IPRM_SMTP_USER:-}
+      IPRM_SMTP_PASSWORD: ${IPRM_SMTP_PASSWORD:-}
+      IPRM_SMTP_STARTTLS: ${IPRM_SMTP_STARTTLS:-false}
+      IPRM_EMAIL_VERIFICATION_REQUIRED: ${IPRM_EMAIL_VERIFICATION_REQUIRED:-false}
+      IPRM_EMAIL_VERIFICATION_TTL_HOURS: ${IPRM_EMAIL_VERIFICATION_TTL_HOURS:-24}
+      IPRM_EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS: ${IPRM_EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS:-60}
   maintenance:
     image: iprm-v3-backend:local
   worker:
