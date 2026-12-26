@@ -581,4 +581,27 @@ describe("v3 ChartEngine", () => {
     expect(offsetAfterMove).toBeCloseTo(offsetBeforeSync + 1 / bw, 6);
     engine.destroy();
   });
+
+  it("draws the crosshair time pill on the bottom time axis when hovering a candle", async () => {
+    vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => "#ffffff" }));
+    const { drawChart } = await import("./draw");
+    const { ctx } = makeMockCanvas();
+    const bars = [
+      { t: Date.UTC(2026, 8, 28, 0, 0), o: 100, h: 105, l: 99, c: 103, v: 20 },
+      { t: Date.UTC(2026, 8, 29, 0, 0), o: 103, h: 108, l: 102, c: 106, v: 25 },
+    ];
+    drawChart(ctx as unknown as CanvasRenderingContext2D, {
+      bars,
+      width: 900,
+      height: 500,
+      barWidth: 12,
+      offset: 0,
+      chartType: "candle",
+      priceDigits: 2,
+      intervalMs: 86_400_000,
+      mouse: { x: 808, y: 200 },
+    });
+    const drawnTexts = ctx.fillText.mock.calls.map((call) => String(call[0]));
+    expect(drawnTexts).toContain("T2 28 Th9 '26");
+  });
 });

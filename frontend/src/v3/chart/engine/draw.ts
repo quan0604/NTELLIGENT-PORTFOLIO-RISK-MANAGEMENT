@@ -12,6 +12,7 @@ import {
   niceStep,
   priceRange,
   priceToY,
+  TIME_AXIS_H,
   visibleRange,
   xToIndex,
   yToPrice,
@@ -19,6 +20,7 @@ import {
   type PriceRange,
   type VisibleRange,
 } from "./scales";
+import { clampTimePillX, formatCrosshairTime, resolveCrosshairTarget } from "./crosshair";
 
 export type ChartType = "candle" | "line" | "area";
 
@@ -100,6 +102,40 @@ function drawTag(
   c.fillStyle = fg;
   c.textBaseline = "middle";
   c.fillText(text, x + 8, y + 0.5);
+  c.font = `11px ${mono}`;
+}
+
+function drawTimePill(
+  c: CanvasRenderingContext2D,
+  centerX: number,
+  plotWidth: number,
+  axisTop: number,
+  axisHeight: number,
+  text: string,
+  bg: string,
+  border: string,
+  fg: string,
+  mono: string,
+) {
+  if (!text) return;
+  c.font = `600 11px ${mono}`;
+  const pillW = Math.ceil(c.measureText(text).width) + 16;
+  const pillH = Math.min(20, Math.max(16, axisHeight - 4));
+  const pillX = clampTimePillX(centerX, pillW, plotWidth);
+  const pillY = axisTop + Math.round((axisHeight - pillH) / 2);
+  c.fillStyle = bg;
+  roundRect(c, pillX, pillY, pillW, pillH, 6);
+  c.fill();
+  c.strokeStyle = border;
+  c.lineWidth = 1;
+  roundRect(c, pillX + 0.5, pillY + 0.5, pillW - 1, pillH - 1, 6);
+  c.stroke();
+  c.fillStyle = fg;
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillText(text, pillX + pillW / 2, pillY + pillH / 2 + 0.5);
+  c.textAlign = "left";
+  c.textBaseline = "alphabetic";
   c.font = `11px ${mono}`;
 }
 
@@ -586,11 +622,13 @@ export function drawChart(
   // 11. Chữ thập
   let hoverBar: Bar | null = lb;
   if (!state.replayPicking && mouse && mouse.x < vis.pw && mouse.y < pa) {
+    const target = resolveCrosshairTarget(mouse.x, bars, vis, barWidth, intervalMs);
+    const cx = mouse.x + 0.5;
     c.strokeStyle = colors.mut;
     c.setLineDash([3, 3]);
     c.beginPath();
-    c.moveTo(mouse.x + 0.5, 0);
-    c.lineTo(mouse.x + 0.5, pa);
+    c.moveTo(cx, 0);
+    c.lineTo(cx, pa);
     if (mouse.y < mh) {
       c.moveTo(0, mouse.y + 0.5);
       c.lineTo(vis.pw, mouse.y + 0.5);
@@ -608,8 +646,14 @@ export function drawChart(
         colors.mono,
       );
     }
-    const idx = Math.round(xToIndex(mouse.x, vis, barWidth));
-    hoverBar = bars[idx] ?? lb;
+    if (target) {
+      const label = formatCrosshairTime(target.timeMs, intervalMs);
+      drawTimePill(c, target.snapX, vis.pw, pa, TIME_AXIS_H, label, colors.s3, colors.line, colors.tx, colors.mono);
+      hoverBar = target.bar ?? lb;
+    } else {
+      const idx = Math.round(xToIndex(mouse.x, vis, barWidth));
+      hoverBar = bars[idx] ?? lb;
+    }
   }
 
   return { vis, hoverBar };
