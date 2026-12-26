@@ -322,16 +322,16 @@ export function ProfilePage({
   }, [role, googleLinked]);
 
   return (
-    <div ref={rootRef} style={{ maxWidth: 760, display: "flex", flexDirection: "column", gap: 12 }}>
-      <section className="card">
+    <div ref={rootRef} className="profile-shell">
+      <section className="card profile-hero">
         <div className="card-h"><h2>Tài khoản</h2></div>
         <div className="card-b" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
-            <span className="avatar" style={{ width: 52, height: 52, fontSize: 16 }}>
+            <span className="avatar" style={{ width: 56, height: 56, fontSize: 17 }}>
               {initialsOf(displayName)}
             </span>
             <div>
-              <b>{displayName}</b>
+              <div style={{ fontSize: 15, fontWeight: 600 }}>{displayName}</div>
               <div className="mut">{email}</div>
             </div>
             <div className="grow" />
@@ -367,241 +367,247 @@ export function ProfilePage({
         </div>
       </section>
 
-      <section className="card">
-        <div className="card-h"><h2>Mật khẩu</h2></div>
-        <div className="card-b" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          {account?.has_password === false ? (
-            <p className="mut" style={{ margin: 0 }}>
-              Tài khoản này đang đăng nhập bằng Google nên không sử dụng mật khẩu riêng.
-            </p>
-          ) : (
-            <form onSubmit={handleChangePassword} style={{ display: "grid", gap: 12, maxWidth: 420 }}>
-              <div className="field">
-                <label htmlFor="curPw">Mật khẩu hiện tại</label>
-                <input
-                  className="input"
-                  id="curPw"
-                  type="password"
-                  autoComplete="current-password"
-                  value={currentPassword}
-                  disabled={changingPassword}
-                  onChange={(event) => setCurrentPassword(event.target.value)}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="newPw">Mật khẩu mới</label>
-                <input
-                  className="input"
-                  id="newPw"
-                  type="password"
-                  autoComplete="new-password"
-                  placeholder="Tối thiểu 10 ký tự"
-                  value={newPassword}
-                  disabled={changingPassword}
-                  onChange={(event) => setNewPassword(event.target.value)}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="confirmPw">Nhập lại mật khẩu mới</label>
-                <input
-                  className="input"
-                  id="confirmPw"
-                  type="password"
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  disabled={changingPassword}
-                  onChange={(event) => setConfirmPassword(event.target.value)}
-                />
-              </div>
-              {passwordError ? (
+      <div className="profile-grid">
+        <div className="profile-col">
+          <section className="card">
+            <div className="card-h"><h2>Mật khẩu</h2></div>
+            <div className="card-b" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {account?.has_password === false ? (
+                <p className="mut" style={{ margin: 0 }}>
+                  Tài khoản này đang đăng nhập bằng Google nên không sử dụng mật khẩu riêng.
+                </p>
+              ) : (
+                <form onSubmit={handleChangePassword} style={{ display: "grid", gap: 12 }}>
+                  <div className="field">
+                    <label htmlFor="curPw">Mật khẩu hiện tại</label>
+                    <input
+                      className="input"
+                      id="curPw"
+                      type="password"
+                      autoComplete="current-password"
+                      value={currentPassword}
+                      disabled={changingPassword}
+                      onChange={(event) => setCurrentPassword(event.target.value)}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="newPw">Mật khẩu mới</label>
+                    <input
+                      className="input"
+                      id="newPw"
+                      type="password"
+                      autoComplete="new-password"
+                      placeholder="Tối thiểu 10 ký tự"
+                      value={newPassword}
+                      disabled={changingPassword}
+                      onChange={(event) => setNewPassword(event.target.value)}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="confirmPw">Nhập lại mật khẩu mới</label>
+                    <input
+                      className="input"
+                      id="confirmPw"
+                      type="password"
+                      autoComplete="new-password"
+                      value={confirmPassword}
+                      disabled={changingPassword}
+                      onChange={(event) => setConfirmPassword(event.target.value)}
+                    />
+                  </div>
+                  {passwordError ? (
+                    <p className="err-text" role="alert" style={{ margin: 0 }}>
+                      <Icon name="alert" size={14} /> {passwordError}
+                    </p>
+                  ) : null}
+                  <div>
+                    <button
+                      type="submit"
+                      className="btn primary"
+                      disabled={changingPassword}
+                    >
+                      {changingPassword ? "Đang cập nhật..." : "Đổi mật khẩu"}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </section>
+
+          <section className="card">
+            <div className="card-h"><h2>Phiên đăng nhập</h2></div>
+            <div className="card-b" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {sessionsError ? (
                 <p className="err-text" role="alert" style={{ margin: 0 }}>
-                  <Icon name="alert" size={14} /> {passwordError}
+                  <Icon name="alert" size={14} /> {sessionsError}
+                </p>
+              ) : null}
+              {sessionsLoading ? (
+                <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                  <span className="mut">Đang tải danh sách phiên...</span>
+                  <div className="grow" />
+                  <button type="button" className="btn" onClick={() => { void onSignOut(); }}>
+                    Đăng xuất
+                  </button>
+                </div>
+              ) : sessions.length > 0 ? (
+                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  {sessions.map((item) => (
+                    <div
+                      key={item.id}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 12,
+                        flexWrap: "wrap",
+                        paddingBottom: 10,
+                        borderBottom: "1px solid var(--line)",
+                      }}
+                    >
+                      <div>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                          <b>{item.device}</b>
+                          {item.is_current ? <span className="chip up">Phiên hiện tại</span> : null}
+                        </div>
+                        <div className="mut" style={{ fontSize: 12 }}>
+                          Đăng nhập: {formatSessionTime(item.created_at)} · Hoạt động gần nhất: {formatSessionTime(item.last_seen_at)}
+                        </div>
+                      </div>
+                      <div className="grow" />
+                      {item.is_current ? (
+                        <button type="button" className="btn" onClick={() => { void onSignOut(); }}>
+                          Đăng xuất
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn sm"
+                          disabled={revokingSessionId === item.id || !csrfToken}
+                          onClick={() => { void handleRevokeSession(item); }}
+                        >
+                          {revokingSessionId === item.id ? "Đang thu hồi..." : "Thu hồi"}
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                  <span className="mut">
+                    Đăng nhập lúc {formatSessionTime(account?.session_created_at)} trên trình duyệt này
+                  </span>
+                  <div className="grow" />
+                  <button type="button" className="btn" onClick={() => { void onSignOut(); }}>
+                    Đăng xuất
+                  </button>
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+
+        <div className="profile-col">
+          <section className="card">
+            <div className="card-h"><h2>Thông báo</h2></div>
+            <div className="card-b" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <label style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                <input
+                  type="checkbox"
+                  checked={draft.notify_email}
+                  disabled={loadingProfile || saving}
+                  onChange={(event) => setDraft((prev) => ({ ...prev, notify_email: event.target.checked }))}
+                  style={{ accentColor: "var(--acc)", width: 16, height: 16 }}
+                />
+                Gửi email khi cảnh báo giá kích hoạt
+              </label>
+              <label style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                <input
+                  type="checkbox"
+                  checked={draft.notify_in_app}
+                  disabled={loadingProfile || saving}
+                  onChange={(event) => setDraft((prev) => ({ ...prev, notify_in_app: event.target.checked }))}
+                  style={{ accentColor: "var(--acc)", width: 16, height: 16 }}
+                />
+                Hiện thông báo trong ứng dụng
+              </label>
+              <label style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                <input
+                  type="checkbox"
+                  id="aiToggle"
+                  checked={draft.assistant_enabled}
+                  disabled={loadingProfile || saving}
+                  onChange={(event) => setDraft((prev) => ({ ...prev, assistant_enabled: event.target.checked }))}
+                  style={{ accentColor: "var(--acc)", width: 16, height: 16 }}
+                />
+                Bật trợ lý AI (đọc danh mục và giá để trả lời, tối đa 20 lượt mỗi ngày)
+              </label>
+              <p className="hint" style={{ margin: 0 }}>
+                Email gửi tới địa chỉ tài khoản ở trên. Cài đặt lưu khi bấm &quot;Lưu thay đổi&quot;.
+              </p>
+              {loadError ? (
+                <p className="err-text" role="alert" style={{ margin: 0 }}>
+                  <Icon name="alert" size={14} /> {loadError}
+                </p>
+              ) : null}
+              {saveError ? (
+                <p className="err-text" role="alert" style={{ margin: 0 }}>
+                  <Icon name="alert" size={14} /> {saveError}
                 </p>
               ) : null}
               <div>
                 <button
-                  type="submit"
+                  type="button"
                   className="btn primary"
-                  disabled={changingPassword}
+                  disabled={loadingProfile || saving}
+                  onClick={() => { void handleSave(); }}
                 >
-                  {changingPassword ? "Đang cập nhật..." : "Đổi mật khẩu"}
+                  {saving ? "Đang lưu..." : "Lưu thay đổi"}
                 </button>
               </div>
-            </form>
-          )}
-        </div>
-      </section>
-
-      <section className="card">
-        <div className="card-h"><h2>Thông báo</h2></div>
-        <div className="card-b" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <label style={{ display: "flex", gap: 10, alignItems: "center" }}>
-            <input
-              type="checkbox"
-              checked={draft.notify_email}
-              disabled={loadingProfile || saving}
-              onChange={(event) => setDraft((prev) => ({ ...prev, notify_email: event.target.checked }))}
-              style={{ accentColor: "var(--acc)", width: 16, height: 16 }}
-            />
-            Gửi email khi cảnh báo giá kích hoạt
-          </label>
-          <label style={{ display: "flex", gap: 10, alignItems: "center" }}>
-            <input
-              type="checkbox"
-              checked={draft.notify_in_app}
-              disabled={loadingProfile || saving}
-              onChange={(event) => setDraft((prev) => ({ ...prev, notify_in_app: event.target.checked }))}
-              style={{ accentColor: "var(--acc)", width: 16, height: 16 }}
-            />
-            Hiện thông báo trong ứng dụng
-          </label>
-          <label style={{ display: "flex", gap: 10, alignItems: "center" }}>
-            <input
-              type="checkbox"
-              id="aiToggle"
-              checked={draft.assistant_enabled}
-              disabled={loadingProfile || saving}
-              onChange={(event) => setDraft((prev) => ({ ...prev, assistant_enabled: event.target.checked }))}
-              style={{ accentColor: "var(--acc)", width: 16, height: 16 }}
-            />
-            Bật trợ lý AI (đọc danh mục và giá để trả lời, tối đa 20 lượt mỗi ngày)
-          </label>
-          <p className="hint" style={{ margin: 0 }}>
-            Email gửi tới địa chỉ tài khoản ở trên. Cài đặt lưu khi bấm &quot;Lưu thay đổi&quot;.
-          </p>
-          {loadError ? (
-            <p className="err-text" role="alert" style={{ margin: 0 }}>
-              <Icon name="alert" size={14} /> {loadError}
-            </p>
-          ) : null}
-          {saveError ? (
-            <p className="err-text" role="alert" style={{ margin: 0 }}>
-              <Icon name="alert" size={14} /> {saveError}
-            </p>
-          ) : null}
-          <div>
-            <button
-              type="button"
-              className="btn primary"
-              disabled={loadingProfile || saving}
-              onClick={() => { void handleSave(); }}
-            >
-              {saving ? "Đang lưu..." : "Lưu thay đổi"}
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <section className="card">
-        <div className="card-h"><h2>Giao diện</h2></div>
-        <div className="card-b" style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
-          <span>Nền</span>
-          <div className="seg" role="group" aria-label="Chọn nền">
-            <button type="button" aria-pressed={theme === "dark"} onClick={() => onThemeChange("dark")}>
-              Tối
-            </button>
-            <button type="button" aria-pressed={theme === "light"} onClick={() => onThemeChange("light")}>
-              Sáng
-            </button>
-          </div>
-          <span style={{ marginLeft: 16 }}>Mật độ</span>
-          <div className="seg" role="group" aria-label="Mật độ">
-            <button type="button" aria-pressed={density === "compact"} onClick={() => onDensityChange("compact")}>
-              Gọn
-            </button>
-            <button type="button" aria-pressed={density === "roomy"} onClick={() => onDensityChange("roomy")}>
-              Thoáng
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <section className="card">
-        <div className="card-h"><h2>Phiên đăng nhập</h2></div>
-        <div className="card-b" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          {sessionsError ? (
-            <p className="err-text" role="alert" style={{ margin: 0 }}>
-              <Icon name="alert" size={14} /> {sessionsError}
-            </p>
-          ) : null}
-          {sessionsLoading ? (
-            <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-              <span className="mut">Đang tải danh sách phiên...</span>
-              <div className="grow" />
-              <button type="button" className="btn" onClick={() => { void onSignOut(); }}>
-                Đăng xuất
-              </button>
             </div>
-          ) : sessions.length > 0 ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              {sessions.map((item) => (
-                <div
-                  key={item.id}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 12,
-                    flexWrap: "wrap",
-                    paddingBottom: 10,
-                    borderBottom: "1px solid var(--line)",
-                  }}
+          </section>
+
+          <section className="card">
+            <div className="card-h"><h2>Giao diện</h2></div>
+            <div className="card-b" style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
+              <span>Nền</span>
+              <div className="seg" role="group" aria-label="Chọn nền">
+                <button type="button" aria-pressed={theme === "dark"} onClick={() => onThemeChange("dark")}>
+                  Tối
+                </button>
+                <button type="button" aria-pressed={theme === "light"} onClick={() => onThemeChange("light")}>
+                  Sáng
+                </button>
+              </div>
+              <span style={{ marginLeft: 8 }}>Mật độ</span>
+              <div className="seg" role="group" aria-label="Mật độ">
+                <button type="button" aria-pressed={density === "compact"} onClick={() => onDensityChange("compact")}>
+                  Gọn
+                </button>
+                <button type="button" aria-pressed={density === "roomy"} onClick={() => onDensityChange("roomy")}>
+                  Thoáng
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section className="card">
+            <div className="card-h"><h2>Công cụ khác</h2></div>
+            <div className="card-b" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {LEGACY_TOOLS.filter((item) => !item.adminOnly || role === "admin").map((item) => (
+                <button
+                  key={item.route}
+                  type="button"
+                  className="btn sm"
+                  onClick={() => onNavigate(item.route)}
                 >
-                  <div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                      <b>{item.device}</b>
-                      {item.is_current ? <span className="chip up">Phiên hiện tại</span> : null}
-                    </div>
-                    <div className="mut" style={{ fontSize: 12 }}>
-                      Đăng nhập: {formatSessionTime(item.created_at)} · Hoạt động gần nhất: {formatSessionTime(item.last_seen_at)}
-                    </div>
-                  </div>
-                  <div className="grow" />
-                  {item.is_current ? (
-                    <button type="button" className="btn" onClick={() => { void onSignOut(); }}>
-                      Đăng xuất
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="btn sm"
-                      disabled={revokingSessionId === item.id || !csrfToken}
-                      onClick={() => { void handleRevokeSession(item); }}
-                    >
-                      {revokingSessionId === item.id ? "Đang thu hồi..." : "Thu hồi"}
-                    </button>
-                  )}
-                </div>
+                  {item.label}
+                </button>
               ))}
             </div>
-          ) : (
-            <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-              <span className="mut">
-                Đăng nhập lúc {formatSessionTime(account?.session_created_at)} trên trình duyệt này
-              </span>
-              <div className="grow" />
-              <button type="button" className="btn" onClick={() => { void onSignOut(); }}>
-                Đăng xuất
-              </button>
-            </div>
-          )}
+          </section>
         </div>
-      </section>
-
-      <section className="card">
-        <div className="card-h"><h2>Công cụ khác</h2></div>
-        <div className="card-b" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {LEGACY_TOOLS.filter((item) => !item.adminOnly || role === "admin").map((item) => (
-            <button
-              key={item.route}
-              type="button"
-              className="btn sm"
-              onClick={() => onNavigate(item.route)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      </section>
+      </div>
     </div>
   );
 }

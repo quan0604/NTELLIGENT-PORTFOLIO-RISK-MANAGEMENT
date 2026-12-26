@@ -65,7 +65,9 @@ export function buildQuoteFromBar(
   if (!isAcceptableBarPrice(instrument, bar.close, bar.source)) return null;
   return {
     id: bar.id,
+    symbol: prev?.symbol ?? instrument?.symbol ?? "",
     price: bar.close,
+    ts: bar.open_time > 0 ? bar.open_time : Math.floor(Date.now() / 1000),
     day_change_pct: prev?.day_change_pct ?? instrument?.day_change_pct ?? null,
     state: bar.source === "simulated" ? "simulated" : "live",
     source: bar.source,

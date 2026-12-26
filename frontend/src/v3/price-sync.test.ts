@@ -73,7 +73,9 @@ describe("v3 price sync helpers", () => {
     ];
     const quote: QuoteEvent = {
       id: 1,
+      symbol: "SYM1",
       price: "49415.50",
+      ts: 1001,
       day_change_pct: "-0.10",
       state: "live",
       source: "binance_spot",
