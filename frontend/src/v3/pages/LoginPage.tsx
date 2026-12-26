@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { apiRequest, ApiError, messageWithRequestId } from "../../api/client";
+import type { AuthProvidersResponse, PhoneProviders } from "../../api/phoneAuth";
 import { loginUser, registerUser, requestPasswordReset, resendVerification } from "../../api/resources";
 import type { AuthSession } from "../../api/types";
 import { GoogleMark, Icon } from "../design/icons";
 import { drawAuthChart } from "./authChart";
 import { googleLoginErrorMessage } from "./google-messages";
+import { PhoneAuthForm } from "./PhoneAuthForm";
 
 type Mode = "login" | "register" | "forgot";
+type AuthMethod = "email" | "phone";
 
 const RESEND_COOLDOWN_SECONDS = 60;
 const GUEST_TICKER_SYMBOLS = ["BTCUSDT", "ETHUSDT", "XAUUSD", "EURUSD", "SPX"] as const;
@@ -32,6 +35,7 @@ export interface LoginPageProps {
   notice?: string | null;
   onClearNotice?: () => void;
   initialGoogleEnabled?: boolean;
+  initialPhoneProviders?: PhoneProviders;
   initialMode?: Mode;
   initialPendingVerificationEmail?: string | null;
   initialError?: string | null;
@@ -45,6 +49,7 @@ export function LoginPage({
   notice = null,
   onClearNotice,
   initialGoogleEnabled = false,
+  initialPhoneProviders = { phone_login: false, phone_registration: false, phone_password_reset: false },
   initialMode = "login",
   initialPendingVerificationEmail = null,
   initialError = null,
@@ -53,6 +58,8 @@ export function LoginPage({
   onClearGoogleError,
 }: LoginPageProps) {
   const [googleEnabled, setGoogleEnabled] = useState(initialGoogleEnabled);
+  const [phoneProviders, setPhoneProviders] = useState<PhoneProviders>(initialPhoneProviders);
+  const [method, setMethod] = useState<AuthMethod>("email");
   const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -80,12 +87,20 @@ export function LoginPage({
 
   useEffect(() => {
     const controller = new AbortController();
-    apiRequest<{ google?: boolean }>("/auth/providers", { signal: controller.signal })
+    apiRequest<AuthProvidersResponse>("/auth/providers", { signal: controller.signal })
       .then((providers) => {
-        if (!controller.signal.aborted) setGoogleEnabled(providers.google === true);
+        if (controller.signal.aborted) return;
+        setGoogleEnabled(providers.google === true);
+        setPhoneProviders({
+          phone_login: providers.phone_login === true,
+          phone_registration: providers.phone_registration === true,
+          phone_password_reset: providers.phone_password_reset === true,
+        });
       })
       .catch(() => {
-        if (!controller.signal.aborted) setGoogleEnabled(false);
+        if (controller.signal.aborted) return;
+        setGoogleEnabled(false);
+        setPhoneProviders({ phone_login: false, phone_registration: false, phone_password_reset: false });
       });
     return () => controller.abort();
   }, []);
@@ -166,6 +181,14 @@ export function LoginPage({
     }
   };
 
+  const phoneAvailableForMode =
+    mode === "login"
+      ? phoneProviders.phone_login
+      : mode === "register"
+        ? phoneProviders.phone_registration
+        : phoneProviders.phone_password_reset;
+  const activeMethod: AuthMethod = phoneAvailableForMode ? method : "email";
+
   const switchMode = (nextMode: Mode) => {
     setMode(nextMode);
     setPassword("");
@@ -176,6 +199,17 @@ export function LoginPage({
     setShowResendForLogin(false);
     onClearNotice?.();
     onClearGoogleError?.();
+  };
+
+  const handlePhoneBackToLogin = (message?: string) => {
+    setMode("login");
+    setMethod("email");
+    setPassword("");
+    setConfirmation("");
+    setErrorMessage(null);
+    setInfoMessage(message ?? null);
+    setPendingVerificationEmail(null);
+    setShowResendForLogin(false);
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -341,7 +375,7 @@ export function LoginPage({
             </button>
           </div>
         ) : (
-        <form className="auth-card" id="loginForm" noValidate onSubmit={handleSubmit}>
+        <div className="auth-card">
           <div>
             <h1 style={{ fontSize: 24, margin: "0 0 4px" }}>
               {mode === "login" ? "Đăng nhập" : mode === "forgot" ? "Quên mật khẩu" : "Đăng ký"}
@@ -350,10 +384,67 @@ export function LoginPage({
               {mode === "login"
                 ? "Chào mừng trở lại. Đăng nhập để theo dõi danh mục và rủi ro của bạn."
                 : mode === "forgot"
-                  ? "Nhập email đã đăng ký để nhận liên kết đặt lại mật khẩu."
-                  : "Tạo tài khoản mới để theo dõi danh mục và cảnh báo giá."}
+                  ? activeMethod === "phone"
+                    ? "Nhập số điện thoại Việt Nam đã xác minh để nhận mã SMS đặt lại mật khẩu."
+                    : "Nhập email đã đăng ký để nhận liên kết đặt lại mật khẩu."
+                  : activeMethod === "phone"
+                    ? "Đăng ký bằng số điện thoại Việt Nam và xác minh cùng email."
+                    : "Tạo tài khoản mới để theo dõi danh mục và cảnh báo giá."}
             </p>
           </div>
+
+          {phoneAvailableForMode ? (
+            <div role="tablist" aria-label="Phương thức xác thực" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeMethod === "email"}
+                className={activeMethod === "email" ? "btn primary" : "btn"}
+                style={{ height: 34, justifyContent: "center" }}
+                onClick={() => setMethod("email")}
+              >
+                Email
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeMethod === "phone"}
+                className={activeMethod === "phone" ? "btn primary" : "btn"}
+                style={{ height: 34, justifyContent: "center" }}
+                onClick={() => setMethod("phone")}
+              >
+                {mode === "forgot" ? "SMS" : "Số điện thoại"}
+              </button>
+            </div>
+          ) : null}
+
+          {activeMethod === "phone" ? (
+            <>
+              <PhoneAuthForm
+                key={mode}
+                mode={mode}
+                onSignedIn={onSignedIn}
+                onBackToLogin={handlePhoneBackToLogin}
+                onForgotPassword={() => switchMode("forgot")}
+              />
+              {mode !== "forgot" ? (
+                <p className="mut" style={{ margin: 0, fontSize: 13, textAlign: "center" }}>
+                  {mode === "login" ? "Chưa có tài khoản? " : "Đã có tài khoản? "}
+                  <a
+                    href="#"
+                    style={{ color: "var(--acc)" }}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      switchMode(mode === "login" ? "register" : "login");
+                    }}
+                  >
+                    {mode === "login" ? "Đăng ký" : "Đăng nhập"}
+                  </a>
+                </p>
+              ) : null}
+            </>
+          ) : (
+        <form id="loginForm" noValidate onSubmit={handleSubmit} style={{ display: "grid", gap: 14 }}>
 
           {googleEnabled && mode !== "forgot" ? (
             <>
@@ -552,6 +643,8 @@ export function LoginPage({
           </p>
           )}
         </form>
+          )}
+        </div>
         )}
       </section>
     </div>

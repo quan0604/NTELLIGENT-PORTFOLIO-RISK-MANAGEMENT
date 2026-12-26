@@ -434,7 +434,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AuthSessionOut'
+                $ref: '#/components/schemas/AuthSession'
         '401':
           description: Sai thông tin đăng nhập.
           content:

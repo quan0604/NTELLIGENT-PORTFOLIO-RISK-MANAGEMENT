@@ -340,4 +340,13 @@ Tất cả các dòng **CHƯA KIỂM**. Chỉ chạy trên staging được duy�
 
 Kiểm SMTP sandbox riêng bằng luồng quên mật khẩu và cảnh báo tới người nhận thử đã duyệt. Xác nhận thư đến sandbox, link trỏ hostname HTTPS, token dùng một lần, đăng nhập bằng mật khẩu mới và phiên cũ hết hiệu lực theo contract. Kiểm thất bại SMTP có cảnh báo phù hợp. Hiện chưa chạy các kiểm này trên staging.
 
+## Xác thực bằng số điện thoại Việt Nam (eSMS)
+
+- **Điều kiện bật cấu hình**: Đặt `IPRM_PHONE_AUTH_ENABLED=true` để bật đăng nhập bằng số đã xác minh (`POST /api/v1/auth/phone/login`). Khôi phục mật khẩu qua SMS (`phone_password_reset`) cần thêm `IPRM_SMS_PROVIDER=esms`, `IPRM_ESMS_API_KEY`, `IPRM_ESMS_SECRET_KEY`, `IPRM_ESMS_BRANDNAME` và `IPRM_ESMS_BASE_URL` dùng HTTPS. Đăng ký qua điện thoại (`phone_registration`) cần đồng thời cả cổng SMS và SMTP hợp lệ (`IPRM_SMTP_URL`).
+- **Trình tự migration**: Chạy `alembic upgrade head` từ `0025_merge_chatbot_fx_heads` lên `0026_v3_phone_auth` trước khi khởi động backend mới. Revision này chỉ mở rộng schema (`users.phone_e164`, `users.phone_verified_at` cho phép null, bảng `phone_challenges` và `phone_rate_buckets`) nên tài khoản email/Google hiện hữu giữ nguyên.
+- **Chạy với SMTP/SMS giả trong kiểm thử và dev**: Chỉ đặt `IPRM_SMS_PROVIDER=fake` kèm `IPRM_SMS_ALLOW_FAKE=true` trong môi trường dev/test cô lập (ví dụ cùng Mailpit). Không bật `IPRM_SMS_ALLOW_FAKE=true` trên staging hoặc production.
+- **Tắt luồng gửi khi có sự cố**: Đổi `IPRM_SMS_PROVIDER=disabled` (giữ `IPRM_PHONE_AUTH_ENABLED=true`) để ngừng gửi OTP đăng ký/khôi phục mới nhưng vẫn giữ đăng nhập bằng số đã xác minh và mật khẩu hoạt động bình thường.
+- **Rollback ứng dụng với schema mở rộng**: Có thể lùi image backend/frontend về bản trước `0026_v3_phone_auth` mà không cần chạy downgrade phá hủy dữ liệu, vì hai cột điện thoại cho phép null và hai bảng mới không ảnh hưởng truy vấn cũ.
+- **Kiểm SMS thật**: Chỉ thực hiện sau khi có tài khoản eSMS, brandname/mẫu OTP đã duyệt và số di động thử được phép nhận tin. Ghi tách biệt kết quả kiểm thử bộ gửi giả và kiểm thử thiết bị thật.
+
 **Cổng bàn giao:** lưu bằng chứng runtime ngoài Git, ghi các mục chưa kiểm và gửi QA độc lập. Chỉ đề nghị nghiệm thu Google sau khi cả tám kịch bản thật được thực hiện hoặc Chủ dự án có quyết định rõ về ngoại lệ. F12 và production cần giao và duyệt riêng.
