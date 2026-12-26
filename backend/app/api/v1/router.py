@@ -20,6 +20,7 @@ from app.api.v1 import (
     markets,
     paper_groups,
     paper_orders,
+    phone_auth,
     portfolios,
     reports,
     profile,
@@ -33,6 +34,7 @@ from app.api.v1 import (
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(auth.router)
+api_router.include_router(phone_auth.router)
 api_router.include_router(profile.router)
 api_router.include_router(portfolios.router)
 api_router.include_router(assets.router)

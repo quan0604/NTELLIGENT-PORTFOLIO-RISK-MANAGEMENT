@@ -303,6 +303,9 @@ def reset_password(
 
     token_row.used_at = now
     invalidate_open_tokens(db, user_id=user.id, now=now)
+    from app.services import phone_challenges
+
+    phone_challenges.invalidate_open_sms_challenges(db, user_id=user.id, now=now)
 
     db.execute(
         update(UserSession)

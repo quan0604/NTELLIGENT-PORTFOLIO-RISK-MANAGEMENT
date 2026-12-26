@@ -78,6 +78,10 @@ def error_body(
 # Thông điệp tiếng Việt theo (trường, mã). Khớp các ví dụ trong docs/hop-dong/mau/.
 FIELD_MESSAGES: dict[tuple[str, str], str] = {
     ("email", "invalid_format"): "Email không đúng định dạng.",
+    ("phone", "invalid_format"): "Số điện thoại di động Việt Nam không hợp lệ (ví dụ: 0912345678 hoặc +84912345678).",
+    ("sms_code", "invalid_format"): "Mã xác minh SMS phải gồm đúng 6 chữ số.",
+    ("email_code", "invalid_format"): "Mã xác minh email phải gồm đúng 6 chữ số.",
+    ("challenge_id", "invalid_format"): "Mã yêu cầu xác minh không hợp lệ.",
     ("password", "too_short"): "Mật khẩu cần tối thiểu 10 ký tự.",
     ("password", "too_long"): "Mật khẩu tối đa 128 ký tự.",
     ("password", "same_as_email"): "Mật khẩu không được trùng email.",

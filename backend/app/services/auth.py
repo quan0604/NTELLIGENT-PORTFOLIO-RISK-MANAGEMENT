@@ -700,7 +700,7 @@ def change_password(
     ip_address: str | None,
     request_id: str | None,
 ) -> int:
-    from app.services import password_reset
+    from app.services import password_reset, phone_challenges
 
     user = db.get(User, user_id)
     if user is None or not user.is_active:
@@ -735,6 +735,7 @@ def change_password(
     user.password_hash = new_hash
     user.updated_at = now
     password_reset.invalidate_open_tokens(db, user_id=user.id, now=now)
+    phone_challenges.invalidate_open_sms_challenges(db, user_id=user.id, now=now)
     result = db.execute(
         update(UserSession)
         .where(UserSession.user_id == user.id, UserSession.id != current_session_id,
@@ -855,17 +856,27 @@ def confirm_password_reset(
     ip_address: str | None,
     request_id: str | None,
 ) -> None:
+    from app.services import phone_challenges
+
     token_hash = hash_reset_token(token)
+    peek = db.scalar(select(PasswordResetToken).where(PasswordResetToken.token_hash == token_hash))
+    if peek is None or peek.used_at is not None or peek.expires_at <= now:
+        db.rollback()
+        raise ApiError(400, "invalid_or_expired_reset_token", PASSWORD_RESET_INVALID_MESSAGE)
+
+    # Lock User BEFORE PasswordResetToken/PhoneChallenge to maintain consistent lock ordering.
+    user = db.scalar(
+        select(User).where(User.id == peek.user_id).with_for_update().execution_options(populate_existing=True)
+    )
     row = db.scalar(
         select(PasswordResetToken)
-        .where(PasswordResetToken.token_hash == token_hash)
+        .where(PasswordResetToken.id == peek.id)
         .with_for_update()
+        .execution_options(populate_existing=True)
     )
     if row is None or row.used_at is not None or row.expires_at <= now:
         db.rollback()
         raise ApiError(400, "invalid_or_expired_reset_token", PASSWORD_RESET_INVALID_MESSAGE)
-
-    user = db.scalar(select(User).where(User.id == row.user_id).with_for_update())
     if user is None or not user.is_active or user.password_hash == "!google":
         db.rollback()
         raise ApiError(400, "invalid_or_expired_reset_token", PASSWORD_RESET_INVALID_MESSAGE)
@@ -884,6 +895,7 @@ def confirm_password_reset(
         .where(PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None))
         .values(used_at=now)
     )
+    phone_challenges.invalidate_open_sms_challenges(db, user_id=user.id, now=now)
     revoked = db.execute(
         update(UserSession)
         .where(UserSession.user_id == user.id, UserSession.revoked_at.is_(None))

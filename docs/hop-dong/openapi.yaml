@@ -230,6 +230,185 @@ paths:
           $ref: '#/components/responses/OriginForbidden'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /api/v1/auth/phone/registration/request:
+    post:
+      tags: [auth]
+      operationId: requestPhoneRegistration
+      summary: Yêu cầu mã SMS và email để đăng ký bằng số điện thoại Việt Nam
+      x-status: implemented
+      x-task: V3
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, phone]
+              properties:
+                email: {type: string, format: email}
+                phone: {type: string}
+      responses:
+        '202':
+          description: Đã tiếp nhận yêu cầu xác minh.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [challenge_id, message]
+                properties:
+                  challenge_id: {type: string}
+                  message: {type: string}
+        '409':
+          description: Email hoặc số điện thoại đã được đăng ký.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          description: Bị giới hạn tốc độ hoặc chờ gửi lại.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '503':
+          description: Chức năng đăng ký qua điện thoại chưa khả dụng.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/v1/auth/phone/registration/confirm:
+    post:
+      tags: [auth]
+      operationId: confirmPhoneRegistration
+      summary: Xác nhận cả hai mã SMS và email để tạo tài khoản
+      x-status: implemented
+      x-task: V3
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, phone, challenge_id, sms_code, email_code, password]
+              properties:
+                email: {type: string, format: email}
+                phone: {type: string}
+                challenge_id: {type: string, format: uuid}
+                sms_code: {type: string, pattern: '^[0-9]{6}$'}
+                email_code: {type: string, pattern: '^[0-9]{6}$'}
+                password: {type: string, minLength: 10, maxLength: 128}
+                display_name: {type: [string, 'null'], maxLength: 100}
+      responses:
+        '201':
+          description: Đã tạo tài khoản với email và số điện thoại đã xác minh. Không cấp phiên.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
+        '400':
+          description: Mã xác minh không hợp lệ hoặc đã hết hạn.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '409':
+          description: Email hoặc số điện thoại đã được đăng ký.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          description: Bị giới hạn tốc độ xác minh.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/v1/auth/phone/password-reset/request:
+    post:
+      tags: [auth]
+      operationId: requestPhonePasswordReset
+      summary: Yêu cầu mã SMS khôi phục mật khẩu (phản hồi trung tính)
+      x-status: implemented
+      x-task: V3
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [phone]
+              properties:
+                phone: {type: string}
+      responses:
+        '202':
+          description: Phản hồi trung tính cho mọi số di động hợp lệ.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [challenge_id, message]
+                properties:
+                  challenge_id: {type: string}
+                  message: {type: string}
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          description: Bị giới hạn tốc độ hoặc chờ gửi lại.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '503':
+          description: Chức năng khôi phục SMS chưa khả dụng.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/v1/auth/phone/password-reset/confirm:
+    post:
+      tags: [auth]
+      operationId: confirmPhonePasswordReset
+      summary: Xác nhận mã SMS để đặt lại mật khẩu
+      x-status: implemented
+      x-task: V3
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [phone, challenge_id, sms_code, new_password]
+              properties:
+                phone: {type: string}
+                challenge_id: {type: string, format: uuid}
+                sms_code: {type: string, pattern: '^[0-9]{6}$'}
+                new_password: {type: string, minLength: 10, maxLength: 128}
+      responses:
+        '200':
+          description: Đã đặt lại mật khẩu và thu hồi các phiên.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reset]
+                properties:
+                  reset: {type: boolean}
+        '400':
+          description: Mã xác minh không hợp lệ hoặc đã hết hạn.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          description: Bị giới hạn tốc độ xác minh.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
   /api/v1/auth/providers:
     get:
       tags: [auth]
