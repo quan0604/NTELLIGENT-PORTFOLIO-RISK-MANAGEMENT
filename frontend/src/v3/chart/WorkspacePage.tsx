@@ -100,6 +100,16 @@ import { applyIndicatorAction, applyPriceActionCommand, resolvePendingChartComma
 import { computeChartSummary } from "../assistant/context";
 import type { ChartCommandItem } from "../assistant/types";
 import { SidePanel } from "./SidePanel";
+import {
+  DEFAULT_DOCK_HEIGHT,
+  DEFAULT_SIDE_WIDTH,
+  clampDockHeight,
+  clampSideWidth,
+  loadDockHeight,
+  loadSideWidth,
+  saveDockHeight,
+  saveSideWidth,
+} from "./layout-resize";
 
 const INTERVAL_BUTTONS: readonly { id: WsInterval; label: string }[] = [
   { id: "1m", label: "1m" },
@@ -441,6 +451,16 @@ export function WorkspacePage({
   const [candleLimit, setCandleLimit] = useState<number>(DEFAULT_CANDLE_LIMIT);
   const [dockOpen, setDockOpen] = useState<boolean>(loadDockOpen);
   const [dockTab, setDockTab] = useState<DockTab>("ed");
+  const [dockHeight, setDockHeight] = useState<number>(() => loadDockHeight(DEFAULT_DOCK_HEIGHT));
+  const [dockMaximized, setDockMaximized] = useState<boolean>(false);
+  const [dockResizing, setDockResizing] = useState<boolean>(false);
+  const [sideWidth, setSideWidth] = useState<number>(() => loadSideWidth(DEFAULT_SIDE_WIDTH));
+  const [sideResizing, setSideResizing] = useState<boolean>(false);
+  const [viewportSize, setViewportSize] = useState<{ w: number; h: number }>(() => ({
+    w: typeof window !== "undefined" ? window.innerWidth : 1440,
+    h: typeof window !== "undefined" ? window.innerHeight : 900,
+  }));
+  const sideDragRef = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
   const [utcClock, setUtcClock] = useState<string>(() => `${new Date().toISOString().slice(11, 19)} UTC`);
   const [scriptCode, setScriptCode] = useState<string>(() => SCRIPT_TEMPLATES[0].code);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(() => SCRIPT_TEMPLATES[0].id);
@@ -617,6 +637,46 @@ export function WorkspacePage({
       /* bỏ qua nếu storage bị chặn */
     }
   }, [dockOpen]);
+
+  useEffect(() => {
+    saveDockHeight(dockHeight);
+  }, [dockHeight]);
+
+  useEffect(() => {
+    saveSideWidth(sideWidth);
+  }, [sideWidth]);
+
+  useEffect(() => {
+    const handleResize = () => {
+      const wsEl = rootRef.current;
+      const centerEl = wsEl?.querySelector(".ws-center");
+      const containerW = wsEl?.getBoundingClientRect().width || window.innerWidth;
+      const containerH = centerEl?.getBoundingClientRect().height || window.innerHeight;
+      setViewportSize({ w: containerW, h: containerH });
+      setDockHeight((prev) => clampDockHeight(prev, containerH));
+      setSideWidth((prev) => clampSideWidth(prev, containerW));
+    };
+    handleResize();
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
+
+  const effectiveDockHeight = dockMaximized
+    ? clampDockHeight(Math.floor(viewportSize.h * 0.7), viewportSize.h)
+    : clampDockHeight(dockHeight, viewportSize.h);
+
+  const finishSideDrag = (pointerId: number, target: HTMLElement | null) => {
+    if (sideDragRef.current?.pointerId !== pointerId) return;
+    sideDragRef.current = null;
+    try {
+      if (target?.hasPointerCapture?.(pointerId)) {
+        target.releasePointerCapture(pointerId);
+      }
+    } catch {
+      /* bỏ qua */
+    }
+    setSideResizing(false);
+  };
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -1976,7 +2036,12 @@ export function WorkspacePage({
   }
 
   return (
-    <div ref={rootRef} className="ws">
+    <div
+      ref={rootRef}
+      className="ws"
+      data-resizing={sideResizing ? "true" : undefined}
+      style={{ ["--side-w" as string]: `${sideWidth}px` }}
+    >
       <Toolbar
         activeTool={drawingTool}
         openGroup={toolFlyout.openGroup}
@@ -2143,8 +2208,37 @@ export function WorkspacePage({
         <Dock
           open={dockOpen}
           tab={dockTab}
+          height={effectiveDockHeight}
+          maximized={dockMaximized}
+          resizing={dockResizing}
           onSelectTab={(nextTab) => openDock(nextTab)}
-          onToggleOpen={() => setDockOpen((prev) => !prev)}
+          onToggleOpen={() => {
+            setDockOpen((prev) => {
+              if (prev) setDockMaximized(false);
+              return !prev;
+            });
+          }}
+          onHeightChange={(nextHeight) => {
+            setDockMaximized(false);
+            setDockHeight(nextHeight);
+          }}
+          onDragCollapse={() => {
+            setDockMaximized(false);
+            setDockOpen(false);
+          }}
+          onResizingChange={setDockResizing}
+          onToggleMaximize={() => {
+            if (!dockOpen) {
+              setDockOpen(true);
+              setDockMaximized(true);
+            } else {
+              setDockMaximized((prev) => !prev);
+            }
+          }}
+          onResetHeight={() => {
+            setDockMaximized(false);
+            setDockHeight(DEFAULT_DOCK_HEIGHT);
+          }}
         >
           {dockTab === "ed" ? (
             <ScriptEditor
@@ -2239,6 +2333,50 @@ export function WorkspacePage({
           </span>
         </div>
       </div>
+
+      <div
+        className="side-resizer"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Kéo để thay đổi chiều rộng thanh bên"
+        data-side-resizer=""
+        tabIndex={0}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          e.preventDefault();
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          } catch {
+            /* bỏ qua */
+          }
+          sideDragRef.current = { pointerId: e.pointerId, startX: e.clientX, startWidth: sideWidth };
+          setSideResizing(true);
+        }}
+        onPointerMove={(e) => {
+          const drag = sideDragRef.current;
+          if (!drag || drag.pointerId !== e.pointerId) return;
+          const containerW = rootRef.current?.getBoundingClientRect().width || window.innerWidth;
+          // Dragging left (negative deltaX) widens the right side panel.
+          const deltaX = e.clientX - drag.startX;
+          setSideWidth(clampSideWidth(drag.startWidth - deltaX, containerW));
+        }}
+        onPointerUp={(e) => finishSideDrag(e.pointerId, e.currentTarget)}
+        onPointerCancel={(e) => finishSideDrag(e.pointerId, e.currentTarget)}
+        onDoubleClick={() => setSideWidth(DEFAULT_SIDE_WIDTH)}
+        onKeyDown={(e) => {
+          const containerW = rootRef.current?.getBoundingClientRect().width || window.innerWidth;
+          if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            setSideWidth((prev) => clampSideWidth(prev + 24, containerW));
+          } else if (e.key === "ArrowRight") {
+            e.preventDefault();
+            setSideWidth((prev) => clampSideWidth(prev - 24, containerW));
+          } else if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setSideWidth(DEFAULT_SIDE_WIDTH);
+          }
+        }}
+      />
 
       <SidePanel
         instruments={instruments}

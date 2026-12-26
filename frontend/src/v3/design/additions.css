@@ -476,3 +476,97 @@ body:has(.auth-wrap, .app > .main > .view) {
 .perf-tile.dn {
   border-color: color-mix(in srgb, var(--dn) 25%, var(--line));
 }
+
+/* Thanh kéo thay đổi kích thước bảng dưới (Dock) và thanh bên phải (SidePanel) */
+.ws {
+  position: relative;
+}
+
+@media (min-width: 1181px) {
+  .ws {
+    grid-template-columns: 48px minmax(0, 1fr) var(--side-w, 340px);
+  }
+}
+
+.dock {
+  position: relative;
+}
+
+.dock[data-resizing="true"] .dock-b {
+  transition: none !important;
+}
+
+.dock[data-open="true"] .dock-b > div {
+  height: var(--dock-h, 240px);
+  overflow-y: auto;
+}
+
+.dock-resizer {
+  position: absolute;
+  top: -3px;
+  left: 0;
+  right: 0;
+  height: 6px;
+  z-index: 6;
+  cursor: ns-resize;
+  touch-action: none;
+  background: transparent;
+}
+
+.dock-resizer::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 2px;
+  height: 2px;
+  background: transparent;
+  transition: background-color 140ms ease;
+}
+
+.dock-resizer:hover::after,
+.dock-resizer:focus-visible::after,
+.dock[data-resizing="true"] > .dock-resizer::after {
+  background: var(--acc);
+}
+
+.dock-resizer:focus-visible,
+.side-resizer:focus-visible {
+  outline: none;
+}
+
+.side-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: var(--side-w, 340px);
+  width: 6px;
+  margin-right: -3px;
+  z-index: 6;
+  cursor: ew-resize;
+  touch-action: none;
+  background: transparent;
+}
+
+.side-resizer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 2px;
+  background: transparent;
+  transition: background-color 140ms ease;
+}
+
+.side-resizer:hover::after,
+.side-resizer:focus-visible::after,
+.ws[data-resizing="true"] > .side-resizer::after {
+  background: var(--acc);
+}
+
+@media (max-width: 1180px) {
+  .side-resizer {
+    display: none;
+  }
+}
