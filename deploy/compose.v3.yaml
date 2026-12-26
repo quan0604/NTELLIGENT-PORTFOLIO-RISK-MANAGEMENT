@@ -36,8 +36,8 @@ services:
       IPRM_ESMS_BRANDNAME: ${IPRM_ESMS_BRANDNAME:-}
       IPRM_ESMS_SMS_TYPE: ${IPRM_ESMS_SMS_TYPE:-2}
       IPRM_ESMS_BASE_URL: ${IPRM_ESMS_BASE_URL:-https://rest.esms.vn}
-      IPRM_ESMS_REGISTRATION_TEMPLATE: ${IPRM_ESMS_REGISTRATION_TEMPLATE:-IPRM: Ma xac minh dang ky cua ban la {code}. Hieu luc 5 phut.}
-      IPRM_ESMS_RESET_TEMPLATE: ${IPRM_ESMS_RESET_TEMPLATE:-IPRM: Ma khoi phuc mat khau cua ban la {code}. Hieu luc 5 phut.}
+      IPRM_ESMS_REGISTRATION_TEMPLATE: "${IPRM_ESMS_REGISTRATION_TEMPLATE:-IPRM: Ma xac minh dang ky cua ban la {code}. Hieu luc 5 phut.}"
+      IPRM_ESMS_RESET_TEMPLATE: "${IPRM_ESMS_RESET_TEMPLATE:-IPRM: Ma khoi phuc mat khau cua ban la {code}. Hieu luc 5 phut.}"
   maintenance:
     image: iprm-v3-backend:local
   worker:
