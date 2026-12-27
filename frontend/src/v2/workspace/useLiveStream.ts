@@ -9,12 +9,14 @@ import {
   type QuoteEvent,
   type StreamKey,
   type StreamStatus,
+  type TriggeredAlertEvent,
 } from "./live-model";
 
 export interface LiveStreamHandlers {
   onStatus: (status: StreamStatus) => void;
   onQuote: (quote: QuoteEvent) => void;
   onBar: (bar: BarEvent) => void;
+  onAlert?: (alert: TriggeredAlertEvent) => void;
   /** Luồng mở lại sau lỗi: trang tải lại lịch sử cho đúng khóa đang xem. */
   onReopened: () => void;
 }

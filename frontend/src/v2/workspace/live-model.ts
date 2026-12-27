@@ -40,6 +40,19 @@ export interface BarEvent extends InstrumentBar {
   interval: string;
 }
 
+/** Sự kiện `alert`: cảnh báo giá vừa kích hoạt của người dùng hiện tại. */
+export interface TriggeredAlertEvent {
+  id: number;
+  instrument_id: number;
+  symbol: string;
+  target_price: string;
+  triggered_price: string | null;
+  triggered_at: number;
+  source: string;
+  email_status: string | null;
+  notify_in_app: boolean;
+}
+
 /** Sự kiện `status`: trạng thái feed toàn hệ thống. */
 export interface StreamStatus {
   mode: "live" | "simulated" | null;
@@ -361,6 +374,7 @@ export interface LiveLifecycleHandlers {
   onStatus: (status: StreamStatus) => void;
   onQuote: (quote: QuoteEvent) => void;
   onBar: (bar: BarEvent) => void;
+  onAlert?: (alert: TriggeredAlertEvent) => void;
   onReopened: () => void;
 }
 
@@ -446,6 +460,11 @@ export class LiveStreamLifecycle {
       if (!current()) return;
       const payload = parseFrame<BarEvent>(event);
       if (payload) this.options.getHandlers().onBar(payload);
+    });
+    stream.addEventListener("alert", (event: MessageEvent<string>) => {
+      if (!current()) return;
+      const payload = parseFrame<TriggeredAlertEvent>(event);
+      if (payload) this.options.getHandlers().onAlert?.(payload);
     });
     stream.onopen = () => {
       if (!current()) return;

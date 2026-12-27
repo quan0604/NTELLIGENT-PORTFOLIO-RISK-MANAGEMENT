@@ -12,8 +12,9 @@ from __future__ import annotations
 import asyncio
 import json
 import time
+import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -25,7 +26,7 @@ from starlette.concurrency import run_in_threadpool
 from app.analytics.intraday import INTERVAL_SECONDS, resample_candles
 from app.core.config import Settings
 from app.core.errors import ApiError
-from app.db.models import Instrument, InstrumentCandle, LiveQuote
+from app.db.models import Instrument, InstrumentCandle, LiveQuote, PriceAlert, User
 from app.feed.store import read_feed_status
 from app.market_data.intraday_synthetic import Candle
 from app.services.auth import resolve_session
@@ -59,6 +60,7 @@ class StreamFrame:
     quotes: list[dict[str, Any]]
     bars: list[dict[str, Any]]
     status: dict[str, Any] | None
+    alerts: list[dict[str, Any]] = field(default_factory=list)
 
 
 def effective_state(db_state: str, ts: datetime, now: datetime, stale_seconds: int) -> str:
@@ -87,13 +89,58 @@ def snapshot(
     now: datetime,
     stale_seconds: int,
     eurusd_live: bool = False,
+    user_id: uuid.UUID | None = None,
 ) -> StreamFrame:
     row = read_feed_status(db)
     feed_mode = row.mode if row is not None else None
     status = _status(db, row, since=since, now=now, stale_seconds=stale_seconds)
     quotes = _quotes(db, watch_ids, since=since, now=now, stale_seconds=stale_seconds, eurusd_live=eurusd_live)
     bars = _bars(db, bar, since=since, feed_mode=feed_mode, eurusd_live=eurusd_live)
-    return StreamFrame(quotes=quotes, bars=bars, status=status)
+    alerts = _alerts(db, user_id=user_id, since=since, now=now) if user_id is not None else []
+    return StreamFrame(quotes=quotes, bars=bars, status=status, alerts=alerts)
+
+
+def _alerts(
+    db: Session,
+    *,
+    user_id: uuid.UUID,
+    since: dict[str, Any],
+    now: datetime,
+) -> list[dict[str, Any]]:
+    started_at: datetime = since.setdefault("alerts_started_at", now)
+    seen: set[int] = since.setdefault("seen_alert_ids", set())
+    rows = db.execute(
+        select(PriceAlert, Instrument.symbol, User.notify_in_app)
+        .join(Instrument, Instrument.id == PriceAlert.instrument_id)
+        .join(User, User.id == PriceAlert.user_id)
+        .where(
+            PriceAlert.user_id == user_id,
+            PriceAlert.status == "triggered",
+            PriceAlert.triggered_at.is_not(None),
+            PriceAlert.triggered_at >= started_at,
+        )
+        .order_by(PriceAlert.triggered_at.asc(), PriceAlert.id.asc())
+        .limit(20)
+    ).all()
+    out: list[dict[str, Any]] = []
+    for alert, symbol, notify_in_app in rows:
+        if alert.id in seen:
+            continue
+        seen.add(alert.id)
+        out.append(
+            {
+                "id": alert.id,
+                "instrument_id": alert.instrument_id,
+                "symbol": symbol,
+                "target_price": _plain(alert.target_price),
+                "triggered_price": _plain(alert.triggered_price) if alert.triggered_price is not None else None,
+                "triggered_at": _epoch(alert.triggered_at) if alert.triggered_at is not None else _epoch(now),
+                "source": alert.source,
+                "email_status": alert.email_status,
+                "notify_in_app": bool(notify_in_app),
+            }
+        )
+    return out
 
 
 def _status(
@@ -317,6 +364,7 @@ def _frame_chunks(frame: StreamFrame) -> list[str]:
         chunks.append(format_event("status", frame.status))
     chunks.extend(format_event("quote", quote) for quote in frame.quotes)
     chunks.extend(format_event("bar", bar) for bar in frame.bars)
+    chunks.extend(format_event("alert", alert) for alert in frame.alerts)
     return chunks
 
 
@@ -341,7 +389,7 @@ def _poll(
     """Một vòng đọc trong một phiên ngắn: tái kiểm phiên rồi đọc. Phiên đóng khi hàm trả về."""
     moment = now()
     with factory() as db:
-        resolve_session(db, settings=settings, token=token, now=moment, touch=False)
+        resolved = resolve_session(db, settings=settings, token=token, now=moment, touch=False)
         return snapshot(
             db,
             watch_ids=watch_ids,
@@ -350,6 +398,7 @@ def _poll(
             now=moment,
             stale_seconds=settings.feed_stale_seconds,
             eurusd_live=settings.eurusd_live,
+            user_id=resolved.user.id,
         )
 
 

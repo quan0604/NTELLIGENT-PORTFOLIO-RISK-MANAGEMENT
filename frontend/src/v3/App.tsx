@@ -21,7 +21,8 @@ import { buildQuoteFromBar, buildWatchIds, syncBarIntoInstruments } from "./pric
 import { AnalysisPage } from "./analysis/AnalysisPage";
 import type { PaperGroup } from "../v2/pages/PaperGroupsPage";
 import { SessionProvider, useSession } from "../v2/session";
-import { pickBadge, type BarEvent, type QuoteEvent, type StreamStatus, type ViewedQuote } from "../v2/workspace/live-model";
+import { pickBadge, type BarEvent, type QuoteEvent, type StreamStatus, type TriggeredAlertEvent, type ViewedQuote } from "../v2/workspace/live-model";
+import { nf } from "./design/format";
 import { DEFAULT_INTERVAL } from "../v2/workspace/workspace-model";
 import { useLiveStream } from "../v2/workspace/useLiveStream";
 import { Icon, type IconName } from "./design/icons";
@@ -347,6 +348,25 @@ function V3Workspace() {
   const onReopened = useCallback(() => {
     for (const listener of reopenListenersRef.current) listener();
   }, []);
+  const onAlert = useCallback((alert: TriggeredAlertEvent) => {
+    setAlertsRefreshTick((tick) => tick + 1);
+    setChartCommands((prev) => [...prev, { id: ++chartCmdSeqRef.current, command: { kind: "refresh_alerts" } }]);
+    if (alert.notify_in_app === false) return;
+    const inst = instrumentsRef.current.find((item) => item.id === alert.instrument_id);
+    const digits = inst?.price_decimals ?? 2;
+    const targetNum = Number(alert.target_price);
+    const triggeredNum = alert.triggered_price !== null ? Number(alert.triggered_price) : null;
+    const targetText = Number.isFinite(targetNum) ? nf(targetNum, digits) : alert.target_price;
+    const priceText = triggeredNum !== null && Number.isFinite(triggeredNum) ? nf(triggeredNum, digits) : (alert.triggered_price ?? "");
+    const emailNote =
+      alert.email_status === "sent"
+        ? "Đã gửi email thông báo."
+        : alert.email_status === "pending"
+          ? "Đang gửi email thông báo..."
+          : "";
+    const detail = [priceText ? `Giá khớp: ${priceText}` : "", emailNote].filter(Boolean).join(" · ");
+    addToast(`${alert.symbol} đã chạm ${targetText}`, detail || undefined);
+  }, [addToast]);
   const subscribeBarEvents = useCallback((listener: (bar: BarEvent) => void) => {
     barListenersRef.current.add(listener);
     return () => { barListenersRef.current.delete(listener); };
@@ -366,7 +386,7 @@ function V3Workspace() {
   const connection = useLiveStream(
     streamTarget,
     watchIds,
-    { onStatus: onStreamStatus, onQuote, onBar, onReopened },
+    { onStatus: onStreamStatus, onQuote, onBar, onAlert, onReopened },
   );
   useEffect(() => { setConnectionAt(Date.now()); }, [connection, route.id, effectiveInstrument?.id, activeInterval]);
   useEffect(() => {

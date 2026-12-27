@@ -264,6 +264,28 @@ describe("LiveStreamLifecycle: đổi khóa và hủy", () => {
     expect(handlers.onBar).toHaveBeenCalledTimes(1);
   });
 
+  it("phát sự kiện alert tới onAlert khi luồng nhận event alert", () => {
+    const { lifecycle, sources, handlers } = harness();
+    const onAlert = vi.fn();
+    (handlers as { onAlert?: unknown }).onAlert = onAlert;
+    lifecycle.start();
+    const payload = {
+      id: 101,
+      instrument_id: 1,
+      symbol: "BTCUSDT",
+      target_price: "49200",
+      triggered_price: "49195.5",
+      triggered_at: 1766822402,
+      source: "binance_spot",
+      email_status: "pending",
+      notify_in_app: true,
+    };
+    sources[0].emit("alert", payload);
+    expect(onAlert).toHaveBeenCalledTimes(1);
+    expect(onAlert).toHaveBeenCalledWith(payload);
+    lifecycle.dispose();
+  });
+
   it("sau khi hết phiên, lượt mở mới (đăng nhập lại) mở luồng bình thường", () => {
     const expired = harness();
     expired.lifecycle.start();
