@@ -60,7 +60,9 @@ import {
   filterChartAlerts,
   suggestSeriesAlertPrice,
 } from "./alert-model";
-import { ChartCanvas } from "./ChartCanvas";
+import { ChartCanvas, type ChartCanvasHandle } from "./ChartCanvas";
+import { ChartDrawingQuickBar } from "./ChartDrawingQuickBar";
+import { ChartFloatingControls } from "./ChartFloatingControls";
 import { ContextMenu } from "./ContextMenu";
 import { Dock, type DockTab } from "./Dock";
 import { Toolbar } from "./drawing/Toolbar";
@@ -505,9 +507,10 @@ export function WorkspacePage({
   }>({ key: null, loading: false, error: false });
   const [drawingTool, setDrawingTool] = useState<ToolId | null>(null);
   const [drawingUiState, setDrawingUiState] = useState<{
+    selectedId: string | null;
     selectedLocked: boolean;
     allHidden: boolean;
-  }>({ selectedLocked: false, allHidden: false });
+  }>({ selectedId: null, selectedLocked: false, allHidden: false });
   const [toolFlyout, setToolFlyout] = useState<{
     openGroup: ToolGroup["id"] | null;
     anchorRect: { left: number; right: number; top: number } | null;
@@ -581,6 +584,7 @@ export function WorkspacePage({
   const rootRef = useRef<HTMLDivElement>(null);
   const indButtonRef = useRef<HTMLButtonElement>(null);
   const editorTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const chartCanvasRef = useRef<ChartCanvasHandle | null>(null);
   const engineRef = useRef<ChartEngine | null>(null);
   const mountedRef = useRef(true);
   const userIdRef = useRef<string | null>(userId);
@@ -1990,6 +1994,7 @@ export function WorkspacePage({
           </div>
         ) : null}
         <ChartCanvas
+          ref={chartCanvasRef}
           symbol={sym}
           interval={interval}
           sourceLabel={sourceText}
@@ -2018,6 +2023,7 @@ export function WorkspacePage({
           onDrawingStateChange={(next) => {
             if (next.tool !== undefined) setDrawingTool(next.tool);
             setDrawingUiState({
+              selectedId: next.selectedId,
               selectedLocked: next.selectedLocked,
               allHidden: next.allHidden,
             });
@@ -2053,6 +2059,51 @@ export function WorkspacePage({
           }
           engineRefOut={engineRef}
           onContextMenu={(x, y, price) => setCtxMenu({ open: true, x, y, price })}
+        />
+        <ChartDrawingQuickBar
+          activeTool={drawingTool}
+          selectedDrawing={
+            drawingUiState.selectedId && drawingsState.key === drawingsKey
+              ? (drawingsState.items.find((item) => item.id === drawingUiState.selectedId) ?? null)
+              : null
+          }
+          onChangeColor={(color) => {
+            if (drawingsState.key !== drawingsKey || !drawingUiState.selectedId) return;
+            const nextItems = drawingsState.items.map((item) =>
+              item.id === drawingUiState.selectedId
+                ? { ...item, style: { ...item.style, color } }
+                : item,
+            );
+            setDrawingsState({ key: drawingsKey, items: nextItems });
+            engineRef.current?.setDrawings(nextItems);
+            scheduleDrawingsSave(nextItems);
+          }}
+          onDeleteSelected={() => {
+            engineRef.current?.deleteSelectedDrawing();
+          }}
+          onCancel={() => {
+            engineRef.current?.handleDrawingEscape();
+            setDrawingTool(null);
+            setDrawingUiState((prev) => ({ ...prev, selectedId: null, selectedLocked: false }));
+          }}
+        />
+        <ChartFloatingControls
+          onZoomOut={() => {
+            if (chartCanvasRef.current) chartCanvasRef.current.zoomBy(0.8);
+            else engineRef.current?.zoomBy(0.8);
+          }}
+          onZoomIn={() => {
+            if (chartCanvasRef.current) chartCanvasRef.current.zoomBy(1.25);
+            else engineRef.current?.zoomBy(1.25);
+          }}
+          onResetView={() => {
+            if (chartCanvasRef.current) chartCanvasRef.current.resetView();
+            else engineRef.current?.resetView();
+          }}
+          onScrollToLatest={() => {
+            if (chartCanvasRef.current) chartCanvasRef.current.scrollToLatest();
+            else engineRef.current?.scrollToLatest();
+          }}
         />
       </div>
     );
