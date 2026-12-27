@@ -8,13 +8,20 @@ import type { InstrumentRow } from "../../api/workspace";
 const additionsCssPath = fileURLToPath(new URL("../design/additions.css", import.meta.url));
 
 const sampleInstrument: InstrumentRow = {
+  id: 1,
   symbol: "BTCUSDT",
   name: "Bitcoin Tether Perpetual Futures With A Very Long Name",
   kind: "crypto",
-  price: 96500,
-  day_change_pct: 2.34,
+  source: "binance_spot",
+  quote_currency: "USDT",
+  price_decimals: 2,
+  sort_order: 1,
+  asset_id: 1,
+  is_live: true,
+  last: "96500.00",
+  day_change_pct: "2.34",
   flagged: false,
-} as InstrumentRow;
+};
 
 describe("CommandPalette UI polish", () => {
   it("renders .pal-in, touch close button, category tabs, and ellipsis-safe .pal-name in .pal-row", () => {
