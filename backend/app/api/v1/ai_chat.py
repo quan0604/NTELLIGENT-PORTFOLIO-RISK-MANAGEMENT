@@ -13,15 +13,16 @@ from __future__ import annotations
 import json
 import time
 from collections.abc import AsyncIterator
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Annotated, Any
 from urllib.parse import quote, urlparse
+import uuid
 
 import httpx
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import ValidationError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.deps import CsrfAuth, CurrentAuth, client_ip
 from app.api.v1.transactions import NOT_FOUND, UNAUTHENTICATED, VALIDATION_ERROR
@@ -34,6 +35,11 @@ from app.schemas.ai_chat import (
     AiChatAuditApplyRequest,
     AiChatChannel,
     AiChatHealthOut,
+    AiChatSessionCreateRequest,
+    AiChatSessionDetailOut,
+    AiChatSessionListOut,
+    AiChatSessionOut,
+    AiChatSessionUpdateRequest,
     AiChatStreamRequest,
 )
 from app.schemas.errors import error_response
@@ -45,6 +51,18 @@ from app.services.ai_chat_proxy import (
     sanitize_meta_payload,
     session_id_for,
     validate_upstream_url,
+)
+from app.services.ai_chat_sessions import (
+    StreamTextAccumulator,
+    append_assistant_message,
+    create_session,
+    delete_session,
+    ensure_owned_session,
+    get_session_detail,
+    list_sessions,
+    rename_session,
+    resolve_or_create_stream_session,
+    upstream_session_id_for,
 )
 
 router = APIRouter(prefix="/ai-chat", tags=["ai-chat"])
@@ -348,8 +366,27 @@ async def stream_chat(
             retry_after_seconds=60,
         )
 
+    persist_session = req.channel == "drawer" or req.session_id is not None
+    if req.session_id is not None:
+        # Chặn IDOR sớm (404) trước khi chạm tới cấu hình/upstream AI và không tạo bản ghi mồ côi.
+        ensure_owned_session(db, user_id=auth.user.id, session_id=req.session_id)
+
     base_url = _validated_base_url(settings)
-    session_id = session_id_for(auth.user.id, req.channel)
+    saved_session = None
+    save_factory = None
+    if persist_session:
+        saved_session = resolve_or_create_stream_session(
+            db,
+            user_id=auth.user.id,
+            channel=req.channel,
+            session_id=req.session_id,
+            message=req.message,
+            now=now,
+        )
+        save_factory = sessionmaker(bind=db.get_bind(), expire_on_commit=False)
+        session_id = upstream_session_id_for(auth.user.id, saved_session.id)
+    else:
+        session_id = session_id_for(auth.user.id, req.channel)
     payload = build_upstream_stream_payload(
         req, session_id=session_id, protocol_mode=settings.ai_chat_protocol_mode
     )
@@ -376,6 +413,18 @@ async def stream_chat(
             request=request,
             details={**audit_details, "status": "unavailable"},
         )
+        if saved_session is not None:
+            session_block = _event_block("session", {"id": str(saved_session.id), "title": saved_session.title})
+
+            async def _err_with_session() -> AsyncIterator[str]:
+                yield session_block
+                yield _sse_error_body()
+
+            return StreamingResponse(
+                _err_with_session(),
+                media_type="text/event-stream",
+                headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+            )
         return _error_stream_response()
 
     _record_audit(
@@ -390,22 +439,149 @@ async def stream_chat(
     # Mọi redirect (kể cả 302) và lỗi upstream đều thành sự kiện SSE `error`; không bao giờ đi tiếp.
     if not 200 <= upstream.status_code < 300:
         await upstream.aclose()
+        if saved_session is not None:
+            session_block = _event_block("session", {"id": str(saved_session.id), "title": saved_session.title})
+
+            async def _status_err_with_session() -> AsyncIterator[str]:
+                yield session_block
+                yield _sse_error_body()
+
+            return StreamingResponse(
+                _status_err_with_session(),
+                media_type="text/event-stream",
+                headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+            )
         return _error_stream_response()
 
+    saved_session_id = saved_session.id if saved_session is not None else None
+    saved_session_title = saved_session.title if saved_session is not None else None
+
     async def _generate() -> AsyncIterator[str]:
+        accumulator = StreamTextAccumulator() if saved_session_id is not None else None
+        if saved_session_id is not None and saved_session_title is not None:
+            yield _event_block("session", {"id": str(saved_session_id), "title": saved_session_title})
         try:
             async for block in _sanitize_sse_stream(upstream.aiter_lines(), upstream_host=urlparse(base_url).hostname or ""):
+                if accumulator is not None:
+                    ev, ev_payload = _parse_sse_block(block.splitlines())
+                    if ev == "delta" and isinstance(ev_payload, dict) and isinstance(ev_payload.get("text"), str):
+                        accumulator.add_delta(ev_payload["text"])
+                    elif ev == "replace" and isinstance(ev_payload, dict) and isinstance(ev_payload.get("text"), str):
+                        accumulator.replace(ev_payload["text"])
                 yield block
         except Exception:
             yield _sse_error_body()
         finally:
             await upstream.aclose()
+            if accumulator is not None and saved_session_id is not None and save_factory is not None:
+                final_text = accumulator.value()
+                if final_text.strip():
+                    try:
+                        append_assistant_message(
+                            save_factory,
+                            session_id=saved_session_id,
+                            content=final_text,
+                            now=datetime.now(timezone.utc),
+                        )
+                    except Exception:
+                        # Lỗi ghi DB sau khi stream kết thúc tuyệt đối không làm vỡ SSE.
+                        pass
 
     return StreamingResponse(
         _generate(),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+@router.get("/sessions", response_model=AiChatSessionListOut, operation_id="listAiChatSessions", responses=AI_CHAT_RESPONSES)
+async def list_chat_sessions(
+    auth: CurrentAuth,
+    db: DbSession,
+    channel: Annotated[AiChatChannel, Query()] = "drawer",
+    q: Annotated[str | None, Query(max_length=200)] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 30,
+) -> AiChatSessionListOut:
+    _require_assistant_enabled(auth)
+    return list_sessions(db, user_id=auth.user.id, channel=channel, query=q, limit=limit)
+
+
+@router.post(
+    "/sessions",
+    response_model=AiChatSessionOut,
+    status_code=201,
+    operation_id="createAiChatSession",
+    responses=AI_CHAT_RESPONSES,
+)
+async def create_chat_session(
+    body: AiChatSessionCreateRequest,
+    auth: CsrfAuth,
+    db: DbSession,
+    now: Now,
+) -> AiChatSessionOut:
+    _require_assistant_enabled(auth)
+    return create_session(db, user_id=auth.user.id, channel=body.channel, title=body.title, now=now)
+
+
+@router.get(
+    "/sessions/{session_id}",
+    response_model=AiChatSessionDetailOut,
+    operation_id="getAiChatSession",
+    responses=AI_CHAT_RESPONSES,
+)
+async def get_chat_session(
+    session_id: uuid.UUID,
+    auth: CurrentAuth,
+    db: DbSession,
+) -> AiChatSessionDetailOut:
+    _require_assistant_enabled(auth)
+    return get_session_detail(db, user_id=auth.user.id, session_id=session_id)
+
+
+@router.patch(
+    "/sessions/{session_id}",
+    response_model=AiChatSessionOut,
+    operation_id="renameAiChatSession",
+    responses=AI_CHAT_RESPONSES,
+)
+async def rename_chat_session(
+    session_id: uuid.UUID,
+    body: AiChatSessionUpdateRequest,
+    auth: CsrfAuth,
+    db: DbSession,
+    now: Now,
+) -> AiChatSessionOut:
+    _require_assistant_enabled(auth)
+    return rename_session(db, user_id=auth.user.id, session_id=session_id, title=body.title, now=now)
+
+
+@router.delete(
+    "/sessions/{session_id}",
+    status_code=204,
+    operation_id="deleteAiChatSession",
+    responses=AI_CHAT_RESPONSES,
+)
+async def delete_chat_session(
+    session_id: uuid.UUID,
+    auth: CsrfAuth,
+    db: DbSession,
+    settings: AppSettings,
+    client: AiHttpClient,
+) -> Response:
+    _require_assistant_enabled(auth)
+    upstream_id = delete_session(db, user_id=auth.user.id, session_id=session_id)
+    # Xóa best-effort trên upstream nếu có cấu hình; lỗi upstream không bao giờ làm hỏng thao tác xóa DB.
+    if settings.ai_chat_url.strip():
+        try:
+            base_url = _validated_base_url(settings)
+            await client.delete(
+                f"{base_url}/sessions/{quote(upstream_id, safe='')}",
+                headers=_upstream_headers(settings, accept="application/json"),
+                follow_redirects=False,
+            )
+        except Exception:
+            pass
+    return Response(status_code=204)
 
 
 @router.get("/history", operation_id="getAiChatHistory", responses=AI_CHAT_RESPONSES)
