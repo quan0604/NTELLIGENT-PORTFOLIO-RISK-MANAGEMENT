@@ -1263,3 +1263,41 @@ class PhoneRateBucket(Base):
     window_end: Mapped[datetime] = mapped_column(_TZ, nullable=False)
     count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     last_event_at: Mapped[datetime] = mapped_column(_TZ, nullable=False)
+
+
+class AiChatSession(Base):
+    """Phiên trò chuyện AI được lưu bền vững theo từng người dùng trong PostgreSQL."""
+
+    __tablename__ = "ai_chat_sessions"
+    __table_args__ = (
+        CheckConstraint("channel IN ('drawer', 'script')", name="ck_ai_chat_sessions_channel"),
+        Index("ix_ai_chat_sessions_user_channel_updated", "user_id", "channel", "updated_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    channel: Mapped[str] = mapped_column(String(16), nullable=False, default="drawer", server_default="drawer")
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+    updated_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+
+
+class AiChatMessage(Base):
+    """Tin nhắn thuộc một phiên trò chuyện AI đã lưu (chỉ lưu nội dung assistant đã làm sạch)."""
+
+    __tablename__ = "ai_chat_messages"
+    __table_args__ = (
+        CheckConstraint("role IN ('user', 'assistant')", name="ck_ai_chat_messages_role"),
+        Index("ix_ai_chat_messages_session_id_id", "session_id", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("ai_chat_sessions.id", ondelete="CASCADE"), nullable=False
+    )
+    role: Mapped[str] = mapped_column(String(16), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(_TZ, nullable=False, server_default=text("now()"))
+

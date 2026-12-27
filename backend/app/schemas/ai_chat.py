@@ -6,7 +6,9 @@ Client chỉ gửi `channel`; backend tự sinh `session_id` theo `user.id` (xem
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Literal
+import uuid
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -63,12 +65,54 @@ class AiUserContext(BaseModel):
 
 
 class AiChatStreamRequest(BaseModel):
-    # `extra="forbid"` chặn client tự gửi `session_id` (IDOR) hoặc trường lạ khác.
+    # `extra="forbid"` chặn trường lạ; `session_id` (nếu có) được kiểm tra sở hữu theo `auth.user.id`
+    # trước khi backend tự sinh upstream session ID `u-{user_id_hex}-{session_id_hex}`.
     model_config = ConfigDict(extra="forbid")
 
     channel: AiChatChannel = "drawer"
+    session_id: uuid.UUID | None = None
     message: str = Field(min_length=1, max_length=65536)
     user_context: AiUserContext | None = None
+
+
+class AiChatSessionCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    channel: AiChatChannel = "drawer"
+    title: str | None = Field(default=None, max_length=160)
+
+
+class AiChatSessionUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=160)
+
+
+class AiChatMessageOut(BaseModel):
+    id: int
+    role: Literal["user", "assistant"]
+    content: str
+    created_at: datetime
+
+
+class AiChatSessionOut(BaseModel):
+    id: uuid.UUID
+    channel: AiChatChannel
+    title: str
+    message_count: int = 0
+    preview: str | None = None
+    match_snippet: str | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class AiChatSessionListOut(BaseModel):
+    items: list[AiChatSessionOut]
+
+
+class AiChatSessionDetailOut(BaseModel):
+    session: AiChatSessionOut
+    messages: list[AiChatMessageOut]
 
 
 class AiChatAuditApplyRequest(BaseModel):
