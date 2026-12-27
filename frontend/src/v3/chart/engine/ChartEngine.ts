@@ -33,6 +33,7 @@ export interface ChartEngineOptions {
   sourceLabel: string;
   priceDigits: number;
   intervalMs: number;
+  timeZone?: string;
   onHover?: (bar: Bar | null) => void;
   onContextMenu?: (x: number, y: number, price: number | null, onAxis: boolean) => void;
   onPickReplay?: (index: number) => void;
@@ -560,6 +561,7 @@ export class ChartEngine {
       chartType: this.chartType,
       priceDigits: this.opts.priceDigits,
       intervalMs: this.opts.intervalMs,
+      timeZone: this.opts.timeZone,
       mouse: this.mouse,
       alerts: this.alerts,
       indicators: this.computedIndicators,

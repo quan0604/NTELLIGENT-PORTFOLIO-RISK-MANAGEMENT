@@ -1,4 +1,5 @@
 import { nf } from "../../design/format";
+import { formatAxisTime } from "../../design/timezone";
 import { timeMsToX, xToTimeMs } from "../drawing/interaction";
 import { renderDrawings } from "../drawing/renderers";
 import type { ComputedPriceAction } from "../drawing/price-action";
@@ -34,6 +35,7 @@ export interface DrawState {
   chartType: ChartType;
   priceDigits: number;
   intervalMs: number;
+  timeZone?: string;
   mouse: { x: number; y: number } | null;
   alerts?: readonly number[];
   indicators?: ComputedIndicators;
@@ -181,6 +183,7 @@ export function drawChart(
   }
 
   c.textBaseline = "alphabetic";
+  const tz = state.timeZone ?? "UTC";
   const every = Math.max(1, Math.round(90 / barWidth));
   const isDaily = intervalMs >= 86_400_000;
   for (let i = Math.ceil(vis.start / every) * every; i < vis.end; i += every) {
@@ -191,10 +194,7 @@ export function drawChart(
     c.moveTo(x, 0);
     c.lineTo(x, pa);
     c.stroke();
-    const dt = new Date(b.t);
-    const label = isDaily
-      ? dt.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", timeZone: "UTC" })
-      : dt.toISOString().slice(11, 16);
+    const label = formatAxisTime(b.t, isDaily, tz);
     c.fillText(label, x - 16, h - 8);
   }
 
@@ -611,7 +611,7 @@ export function drawChart(
         c,
         Math.max(0, Math.min(mouse.x + 4, vis.pw - 170)),
         pa - 14,
-        formatReplayPickTag(pickBar.t),
+        formatReplayPickTag(pickBar.t, tz),
         colors.acc,
         colors.accInk,
         colors.mono,
@@ -647,7 +647,7 @@ export function drawChart(
       );
     }
     if (target) {
-      const label = formatCrosshairTime(target.timeMs, intervalMs);
+      const label = formatCrosshairTime(target.timeMs, intervalMs, tz);
       drawTimePill(c, target.snapX, vis.pw, pa, TIME_AXIS_H, label, colors.s3, colors.line, colors.tx, colors.mono);
       hoverBar = target.bar ?? lb;
     } else {

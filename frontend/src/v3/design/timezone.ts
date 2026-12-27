@@ -217,7 +217,7 @@ export function useTimeZone(): {
   const preference = useSyncExternalStore(
     subscribeTimeZone,
     getTimeZonePreference,
-    () => "auto",
+    getTimeZonePreference,
   );
   const timeZone = resolveTimeZone(preference);
   const offsetLabel = formatUtcOffsetLabel(timeZone);

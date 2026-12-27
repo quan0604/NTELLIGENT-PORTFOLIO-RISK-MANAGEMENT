@@ -40,6 +40,7 @@ import {
 import { nf } from "../design/format";
 import { Icon } from "../design/icons";
 import { syncPills } from "../design/motion";
+import { formatClockWithOffset, useTimeZone } from "../design/timezone";
 import { AlertDrawer } from "../pages/AlertDrawer";
 import type { RouteId, RouteParams } from "../router";
 
@@ -63,6 +64,7 @@ import {
 import { ChartCanvas, type ChartCanvasHandle } from "./ChartCanvas";
 import { ChartDrawingQuickBar } from "./ChartDrawingQuickBar";
 import { ChartFloatingControls } from "./ChartFloatingControls";
+import { TimeZoneClockButton } from "./TimeZoneClockButton";
 import { ContextMenu } from "./ContextMenu";
 import { Dock, type DockTab } from "./Dock";
 import { Toolbar } from "./drawing/Toolbar";
@@ -434,6 +436,7 @@ export function WorkspacePage({
   connection = "open",
 }: WorkspacePageProps) {
   const activeInstrument = selectedInstrument ?? instruments[0] ?? null;
+  const { timeZone } = useTimeZone();
   const selectionKey = activeInstrument
     ? `${userId ?? "anon"}::${activeInstrument.id}::${interval}`
     : null;
@@ -466,7 +469,6 @@ export function WorkspacePage({
     h: typeof window !== "undefined" ? window.innerHeight : 900,
   }));
   const sideDragRef = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
-  const [utcClock, setUtcClock] = useState<string>(() => `${new Date().toISOString().slice(11, 19)} UTC`);
   const [scriptCode, setScriptCode] = useState<string>(() => SCRIPT_TEMPLATES[0].code);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(() => SCRIPT_TEMPLATES[0].id);
   const [selectedSavedScriptId, setSelectedSavedScriptId] = useState<string | null>(null);
@@ -686,13 +688,6 @@ export function WorkspacePage({
     }
     setSideResizing(false);
   };
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setUtcClock(`${new Date().toISOString().slice(11, 19)} UTC`);
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, []);
 
   useEffect(() => {
     if (rootRef.current) syncPills(rootRef.current);
@@ -970,7 +965,7 @@ export function WorkspacePage({
         if (controller.signal.aborted || !gateRef.current.isCurrent(token)) return;
         loadingHistoryRef.current = false;
         liveBufferRef.current = [];
-        setLastAttemptUtc(`${new Date().toISOString().slice(11, 19)} UTC`);
+        setLastAttemptUtc(formatClockWithOffset(new Date(), timeZone));
         setChartState((prev) => (prev.key === selectionKey ? prev : { key: selectionKey, bars: [], source: null }));
         setRequestStatus({ key: selectionKey, loading: false, error: true });
       });
@@ -1361,8 +1356,8 @@ export function WorkspacePage({
   );
   const replayDateUtc = useMemo(() => {
     if (!isReplayActive || displayBars.length === 0) return "";
-    return formatReplayUtc(displayBars[displayBars.length - 1].open_time * 1000);
-  }, [isReplayActive, displayBars]);
+    return formatReplayUtc(displayBars[displayBars.length - 1].open_time * 1000, timeZone);
+  }, [isReplayActive, displayBars, timeZone]);
 
   const clearReplayTimer = useCallback(() => {
     if (replayTimerRef.current !== null) {
@@ -1999,6 +1994,7 @@ export function WorkspacePage({
           interval={interval}
           sourceLabel={sourceText}
           priceDigits={priceDigits}
+          timeZone={timeZone}
           bars={displayBars}
           chartType={chartType}
           seriesKey={selectionKey ?? "none"}
@@ -2402,9 +2398,7 @@ export function WorkspacePage({
             </button>
           ))}
           <div className="grow" />
-          <span className="num mut" style={{ fontSize: 12 }} id="clock">
-            {utcClock}
-          </span>
+          <TimeZoneClockButton />
         </div>
       </div>
 

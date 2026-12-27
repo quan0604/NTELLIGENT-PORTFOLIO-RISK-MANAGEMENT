@@ -1,3 +1,4 @@
+import { getDateTimeParts } from "../../design/timezone";
 import { indexToX, xToIndex, type Bar, type VisibleRange } from "./scales";
 
 const VI_WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"] as const;
@@ -13,21 +14,15 @@ function pad2(n: number): string {
   return String(n).padStart(2, "0");
 }
 
-export function formatCrosshairTime(timestampMs: number, intervalMs: number): string {
-  const dt = new Date(timestampMs);
-  if (Number.isNaN(dt.getTime())) return "";
-  const yr = String(dt.getUTCFullYear()).slice(-2);
+export function formatCrosshairTime(timestampMs: number, intervalMs: number, timeZone = "UTC"): string {
+  const parts = getDateTimeParts(timestampMs, timeZone);
+  if (!parts) return "";
+  const yr = String(parts.year).slice(-2);
   if (intervalMs >= 86_400_000) {
-    const wd = VI_WEEKDAYS[dt.getUTCDay()];
-    const day = dt.getUTCDate();
-    const mon = dt.getUTCMonth() + 1;
-    return `${wd} ${day} Th${mon} '${yr}`;
+    const wd = VI_WEEKDAYS[parts.weekday];
+    return `${wd} ${parts.day} Th${parts.month} '${yr}`;
   }
-  const dd = pad2(dt.getUTCDate());
-  const mm = pad2(dt.getUTCMonth() + 1);
-  const hh = pad2(dt.getUTCHours());
-  const mi = pad2(dt.getUTCMinutes());
-  return `${dd}/${mm}/${yr} ${hh}:${mi}`;
+  return `${pad2(parts.day)}/${pad2(parts.month)}/${yr} ${pad2(parts.hour)}:${pad2(parts.minute)}`;
 }
 
 export function resolveCrosshairTarget(

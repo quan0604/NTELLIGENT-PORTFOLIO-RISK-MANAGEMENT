@@ -1,3 +1,5 @@
+import { formatUtcOffsetLabel, getDateTimeParts } from "../design/timezone";
+
 export type ReplaySpeed = 1 | 3 | 10;
 
 export const REPLAY_SPEEDS: readonly ReplaySpeed[] = [1, 3, 10];
@@ -23,16 +25,23 @@ export function replaySlice<T>(saved: readonly T[], visibleCount: number): T[] {
   return saved.slice(0, safeCount);
 }
 
+function pad2(n: number): string {
+  return String(Math.trunc(n)).padStart(2, "0");
+}
+
 /** Định dạng thời điểm nến hiện tại trong thanh điều khiển replay. */
-export function formatReplayUtc(barTimeMs: number): string {
-  if (!Number.isFinite(barTimeMs)) return "";
-  return `${new Date(barTimeMs).toISOString().slice(0, 16).replace("T", " ")} UTC`;
+export function formatReplayUtc(barTimeMs: number, timeZone = "UTC"): string {
+  const parts = getDateTimeParts(barTimeMs, timeZone);
+  if (!parts) return "";
+  const offset = formatUtcOffsetLabel(timeZone, new Date(barTimeMs));
+  return `${parts.year}-${pad2(parts.month)}-${pad2(parts.day)} ${pad2(parts.hour)}:${pad2(parts.minute)} ${offset}`;
 }
 
 /** Định dạng nhãn xem trước điểm bắt đầu khi rê chuột chọn nến replay. */
-export function formatReplayPickTag(barTimeMs: number): string {
-  if (!Number.isFinite(barTimeMs)) return "";
-  return `Bắt đầu: ${new Date(barTimeMs).toISOString().slice(5, 16).replace("T", " ")}`;
+export function formatReplayPickTag(barTimeMs: number, timeZone = "UTC"): string {
+  const parts = getDateTimeParts(barTimeMs, timeZone);
+  if (!parts) return "";
+  return `Bắt đầu: ${pad2(parts.month)}-${pad2(parts.day)} ${pad2(parts.hour)}:${pad2(parts.minute)}`;
 }
 
 export interface StepReplayDecision {

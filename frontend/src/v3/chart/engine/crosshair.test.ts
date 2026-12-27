@@ -17,6 +17,11 @@ describe("crosshair helpers", () => {
     expect(formatCrosshairTime(Date.UTC(2026, 11, 27, 0, 15), 900_000)).toBe("27/12/26 00:15");
   });
 
+  it("formats intraday and daily timestamps in an explicit timezone", () => {
+    expect(formatCrosshairTime(Date.UTC(2026, 11, 27, 14, 59), 900_000, "Asia/Ho_Chi_Minh")).toBe("27/12/26 21:59");
+    expect(formatCrosshairTime(Date.UTC(2026, 11, 27, 18, 0), 86_400_000, "Asia/Ho_Chi_Minh")).toBe("T2 28 Th12 '26");
+  });
+
   it("snaps to nearest candle and extrapolates timestamp when hovering right of last bar", () => {
     const vis: VisibleRange = { pw: 800, start: 0, end: 10 };
     const hit = resolveCrosshairTarget(720, bars, vis, 10, 86_400_000);

@@ -96,6 +96,8 @@ describe("replay-model", () => {
     expect(sliced[sliced.length - 1]).toEqual(bars[60]);
     expect(formatReplayUtc(Date.UTC(2026, 11, 13, 10, 15))).toBe("2026-12-13 10:15 UTC");
     expect(formatReplayPickTag(Date.UTC(2026, 11, 13, 10, 15))).toBe("Bắt đầu: 12-13 10:15");
+    expect(formatReplayUtc(Date.UTC(2026, 11, 13, 10, 15), "Asia/Ho_Chi_Minh")).toBe("2026-12-13 17:15 UTC+7");
+    expect(formatReplayPickTag(Date.UTC(2026, 11, 13, 10, 15), "Asia/Ho_Chi_Minh")).toBe("Bắt đầu: 12-13 17:15");
   });
 
   it("supports ChartEngine startPick, startReplay, step (never past n), back, exitReplay, and blocks live applyBar during replay", () => {

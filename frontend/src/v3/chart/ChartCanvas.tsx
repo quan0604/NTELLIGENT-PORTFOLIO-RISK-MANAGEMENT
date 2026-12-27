@@ -76,6 +76,7 @@ export interface ChartCanvasProps {
   interval: WsInterval;
   sourceLabel: string;
   priceDigits: number;
+  timeZone?: string;
   bars: InstrumentBar[];
   chartType: ChartType;
   seriesKey: string;
@@ -110,6 +111,7 @@ export const ChartCanvas = forwardRef<ChartCanvasHandle, ChartCanvasProps>(funct
   interval,
   sourceLabel,
   priceDigits,
+  timeZone,
   bars,
   chartType,
   seriesKey,
@@ -166,6 +168,7 @@ export const ChartCanvas = forwardRef<ChartCanvasHandle, ChartCanvasProps>(funct
       sourceLabel,
       priceDigits,
       intervalMs: INTERVAL_MS[interval],
+      timeZone,
       onHover: (bar) => setHoverBar(bar),
       onContextMenu: (x, y, price, onAxis) => onContextMenuRef.current?.(x, y, price, onAxis),
       onPickReplay: (index) => onPickReplayRef.current?.(index),
@@ -194,8 +197,9 @@ export const ChartCanvas = forwardRef<ChartCanvasHandle, ChartCanvasProps>(funct
       sourceLabel,
       priceDigits,
       intervalMs: INTERVAL_MS[interval],
+      timeZone,
     });
-  }, [symbol, sourceLabel, priceDigits, interval]);
+  }, [symbol, sourceLabel, priceDigits, interval, timeZone]);
 
   useEffect(() => {
     engineRef.current?.setChartType(chartType);
