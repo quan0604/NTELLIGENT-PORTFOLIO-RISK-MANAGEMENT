@@ -4,8 +4,13 @@ import {
   auditAiScriptApply,
   checkAiHealth,
   clearAiHistory,
+  createAiSession,
+  deleteAiSession,
   extractPineCodeBlock,
   getAiHistory,
+  getAiSession,
+  listAiSessions,
+  renameAiSession,
   streamAiChat,
 } from "./aiChat";
 
@@ -244,5 +249,102 @@ describe("extractPineCodeBlock", () => {
     expect(extractPineCodeBlock("không có code")).toBeNull();
     expect(extractPineCodeBlock("```js\nvar a = 1;\n```")).toBeNull();
     expect(extractPineCodeBlock("```pine\na()\n```\n```pine\nb()\n```")).toBe("a()");
+  });
+});
+
+describe("persistent chat sessions API", () => {
+  it("listAiSessions queries /api/v1/ai-chat/sessions with channel and optional search q", async () => {
+    const sample = {
+      id: "11111111-2222-3333-4444-555555555555",
+      channel: "drawer",
+      title: "Phân tích BTC",
+      message_count: 2,
+      preview: "BTC đang tăng",
+      match_snippet: "…BTC đang tăng…",
+      created_at: "2026-12-27T10:00:00Z",
+      updated_at: "2026-12-27T10:05:00Z",
+    };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({ items: [sample] })));
+
+    const items = await listAiSessions("drawer", "BTC");
+    const [url, options] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/api/v1/ai-chat/sessions?channel=drawer&q=BTC");
+    expect(options.credentials).toBe("include");
+    expect(items).toEqual([sample]);
+  });
+
+  it("createAiSession, getAiSession, renameAiSession, and deleteAiSession use proper verbs and CSRF", async () => {
+    const sid = "11111111-2222-3333-4444-555555555555";
+    const summary = {
+      id: sid,
+      channel: "drawer",
+      title: "Phiên mới",
+      message_count: 0,
+      preview: null,
+      match_snippet: null,
+      created_at: "2026-12-27T10:00:00Z",
+      updated_at: "2026-12-27T10:00:00Z",
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn()
+        .mockResolvedValueOnce(Response.json(summary, { status: 201 }))
+        .mockResolvedValueOnce(Response.json({ session: summary, messages: [{ id: 1, role: "user", content: "Hi", created_at: "2026-12-27T10:00:00Z" }] }))
+        .mockResolvedValueOnce(Response.json({ ...summary, title: "Tên mới" }))
+        .mockResolvedValueOnce(new Response(null, { status: 204 })),
+    );
+
+    const created = await createAiSession("drawer", "Phiên mới", "csrf-1");
+    const detail = await getAiSession(sid);
+    const renamed = await renameAiSession(sid, "Tên mới", "csrf-1");
+    await deleteAiSession(sid, "csrf-1");
+
+    const calls = vi.mocked(fetch).mock.calls as [string, RequestInit][];
+    expect(calls[0][0]).toBe("/api/v1/ai-chat/sessions");
+    expect(calls[0][1].method).toBe("POST");
+    expect(new Headers(calls[0][1].headers).get("X-CSRF-Token")).toBe("csrf-1");
+    expect(created.id).toBe(sid);
+
+    expect(calls[1][0]).toBe(`/api/v1/ai-chat/sessions/${sid}`);
+    expect(detail.messages).toHaveLength(1);
+
+    expect(calls[2][0]).toBe(`/api/v1/ai-chat/sessions/${sid}`);
+    expect(calls[2][1].method).toBe("PATCH");
+    expect(new Headers(calls[2][1].headers).get("X-CSRF-Token")).toBe("csrf-1");
+    expect(renamed.title).toBe("Tên mới");
+
+    expect(calls[3][0]).toBe(`/api/v1/ai-chat/sessions/${sid}`);
+    expect(calls[3][1].method).toBe("DELETE");
+    expect(new Headers(calls[3][1].headers).get("X-CSRF-Token")).toBe("csrf-1");
+  });
+
+  it("streamAiChat sends optional session_id and dispatches event: session to onSession", async () => {
+    const sid = "11111111-2222-3333-4444-555555555555";
+    const stream = makeSseStream([
+      `event: session\ndata: {"id":"${sid}","title":"Phân tích BTC"}\n\n`,
+      `event: delta\ndata: {"text":"OK"}\n\n`,
+      `event: done\ndata: {}\n\n`,
+    ]);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response(stream, { status: 200 })));
+
+    const sessions: Array<{ id: string; title: string }> = [];
+    const deltas: string[] = [];
+    await streamAiChat(
+      { channel: "drawer", session_id: sid, message: "Tiếp tục" },
+      {
+        onSession: (info) => sessions.push(info),
+        onDelta: (t) => deltas.push(t),
+        onReplace: vi.fn(),
+        onMeta: vi.fn(),
+        onError: vi.fn(),
+        onDone: vi.fn(),
+      },
+      { csrfToken: "csrf-9" },
+    );
+
+    const [, options] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(String(options.body))).toMatchObject({ channel: "drawer", session_id: sid, message: "Tiếp tục" });
+    expect(sessions).toEqual([{ id: sid, title: "Phân tích BTC" }]);
+    expect(deltas).toEqual(["OK"]);
   });
 });

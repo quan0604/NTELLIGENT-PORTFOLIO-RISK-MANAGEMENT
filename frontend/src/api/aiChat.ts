@@ -149,7 +149,36 @@ export interface AiChatMeta {
   guard_blocked: boolean;
 }
 
+export interface AiChatSessionEvent {
+  id: string;
+  title: string;
+}
+
+export interface AiChatSessionSummary {
+  id: string;
+  channel: AiChatChannel;
+  title: string;
+  message_count: number;
+  preview: string | null;
+  match_snippet: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AiChatSavedMessage {
+  id: number;
+  role: "user" | "assistant";
+  content: string;
+  created_at: string;
+}
+
+export interface AiChatSessionDetail {
+  session: AiChatSessionSummary;
+  messages: AiChatSavedMessage[];
+}
+
 export interface StreamHandlers {
+  onSession?: (info: AiChatSessionEvent) => void;
   onDelta: (chunk: string) => void;
   onReplace: (fullText: string) => void;
   onMeta: (meta: AiChatMeta) => void;
@@ -329,7 +358,9 @@ function dispatchSseBlock(block: string, handlers: StreamHandlers): void {
     return;
   }
 
-  if (event === "delta" && typeof payload.text === "string") {
+  if (event === "session" && typeof payload.id === "string" && typeof payload.title === "string") {
+    handlers.onSession?.({ id: payload.id, title: payload.title });
+  } else if (event === "delta" && typeof payload.text === "string") {
     handlers.onDelta(payload.text);
   } else if (event === "replace" && typeof payload.text === "string") {
     handlers.onReplace(payload.text);
@@ -343,7 +374,7 @@ function dispatchSseBlock(block: string, handlers: StreamHandlers): void {
 }
 
 export async function streamAiChat(
-  body: { channel: AiChatChannel; message: string; user_context?: AiUserContext },
+  body: { channel: AiChatChannel; session_id?: string; message: string; user_context?: AiUserContext },
   handlers: StreamHandlers,
   options: { csrfToken: string; signal?: AbortSignal },
 ): Promise<void> {
@@ -436,6 +467,96 @@ export async function clearAiHistory(channel: AiChatChannel, csrfToken: string):
     credentials: "include",
     headers: { "X-CSRF-Token": csrfToken },
   });
+}
+
+export async function listAiSessions(
+  channel: AiChatChannel,
+  query?: string,
+  signal?: AbortSignal,
+): Promise<AiChatSessionSummary[]> {
+  const params = new URLSearchParams({ channel });
+  const trimmed = query?.trim();
+  if (trimmed) {
+    params.set("q", trimmed);
+  }
+  const res = await fetch(`/api/v1/ai-chat/sessions?${params.toString()}`, {
+    credentials: "include",
+    signal,
+  });
+  if (!res.ok) {
+    throw new Error(`Không tải được danh sách phiên chat (HTTP ${res.status}).`);
+  }
+  const data = (await res.json()) as { items?: AiChatSessionSummary[] };
+  return Array.isArray(data.items) ? data.items : [];
+}
+
+export async function createAiSession(
+  channel: AiChatChannel,
+  title: string | undefined,
+  csrfToken: string,
+): Promise<AiChatSessionSummary> {
+  const payload: { channel: AiChatChannel; title?: string } = { channel };
+  if (title && title.trim()) {
+    payload.title = title.trim();
+  }
+  const res = await fetch("/api/v1/ai-chat/sessions", {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRF-Token": csrfToken,
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    throw new Error(`Không tạo được phiên chat mới (HTTP ${res.status}).`);
+  }
+  return (await res.json()) as AiChatSessionSummary;
+}
+
+export async function getAiSession(
+  sessionId: string,
+  signal?: AbortSignal,
+): Promise<AiChatSessionDetail> {
+  const res = await fetch(`/api/v1/ai-chat/sessions/${encodeURIComponent(sessionId)}`, {
+    credentials: "include",
+    signal,
+  });
+  if (!res.ok) {
+    throw new Error(`Không tải được nội dung phiên chat (HTTP ${res.status}).`);
+  }
+  return (await res.json()) as AiChatSessionDetail;
+}
+
+export async function renameAiSession(
+  sessionId: string,
+  title: string,
+  csrfToken: string,
+): Promise<AiChatSessionSummary> {
+  const res = await fetch(`/api/v1/ai-chat/sessions/${encodeURIComponent(sessionId)}`, {
+    method: "PATCH",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRF-Token": csrfToken,
+    },
+    body: JSON.stringify({ title }),
+  });
+  if (!res.ok) {
+    throw new Error(`Không đổi được tên phiên chat (HTTP ${res.status}).`);
+  }
+  return (await res.json()) as AiChatSessionSummary;
+}
+
+export async function deleteAiSession(sessionId: string, csrfToken: string): Promise<void> {
+  const res = await fetch(`/api/v1/ai-chat/sessions/${encodeURIComponent(sessionId)}`, {
+    method: "DELETE",
+    credentials: "include",
+    headers: { "X-CSRF-Token": csrfToken },
+  });
+  if (!res.ok) {
+    throw new Error(`Không xóa được phiên chat (HTTP ${res.status}).`);
+  }
 }
 
 export async function auditAiScriptApply(
