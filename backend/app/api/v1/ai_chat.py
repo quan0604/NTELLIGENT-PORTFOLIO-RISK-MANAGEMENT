@@ -11,6 +11,7 @@ bao giờ ghi prompt, mã script hay khóa.
 from __future__ import annotations
 
 import json
+import logging
 import time
 from collections.abc import AsyncIterator
 from datetime import datetime, timezone
@@ -66,6 +67,7 @@ from app.services.ai_chat_sessions import (
 )
 
 router = APIRouter(prefix="/ai-chat", tags=["ai-chat"])
+logger = logging.getLogger("app.ai_chat")
 
 DbSession = Annotated[Session, Depends(get_db)]
 Now = Annotated[datetime, Depends(get_now)]
@@ -455,6 +457,9 @@ async def stream_chat(
 
     saved_session_id = saved_session.id if saved_session is not None else None
     saved_session_title = saved_session.title if saved_session is not None else None
+    req_id = request_id_of(request)
+    # Trả kết nối DB của request về pool trước khi giữ StreamingResponse mở dài.
+    db.close()
 
     async def _generate() -> AsyncIterator[str]:
         accumulator = StreamTextAccumulator() if saved_session_id is not None else None
@@ -483,9 +488,13 @@ async def stream_chat(
                             content=final_text,
                             now=datetime.now(timezone.utc),
                         )
-                    except Exception:
-                        # Lỗi ghi DB sau khi stream kết thúc tuyệt đối không làm vỡ SSE.
-                        pass
+                    except Exception as exc:
+                        # Lỗi ghi DB sau khi stream kết thúc tuyệt đối không làm vỡ SSE; chỉ log loại lỗi + request_id.
+                        logger.warning(
+                            "Không lưu được tin nhắn assistant (request_id=%s, loại=%s)",
+                            req_id,
+                            type(exc).__name__,
+                        )
 
     return StreamingResponse(
         _generate(),

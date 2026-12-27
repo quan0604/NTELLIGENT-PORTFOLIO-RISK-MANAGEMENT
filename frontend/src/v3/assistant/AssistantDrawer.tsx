@@ -117,6 +117,20 @@ function isAbortErr(err: unknown): boolean {
   );
 }
 
+export function handleRenameInputKeyDown(
+  event: Pick<KeyboardEvent<HTMLInputElement>, "key" | "preventDefault" | "stopPropagation">,
+  handlers: { onCommit: () => void; onCancel: () => void },
+): void {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    handlers.onCommit();
+  } else if (event.key === "Escape") {
+    event.preventDefault();
+    event.stopPropagation();
+    handlers.onCancel();
+  }
+}
+
 export function AssistantDrawer({
   open,
   csrfToken,
@@ -153,6 +167,7 @@ export function AssistantDrawer({
   const [mutatingSessionId, setMutatingSessionId] = useState<string | null>(null);
 
   const historyLoadedRef = useRef(Boolean(initialMessages) || Boolean(initialSessions));
+  const initialLoadAbortRef = useRef<AbortController | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const searchAbortRef = useRef<AbortController | null>(null);
   const sessionLoadAbortRef = useRef<AbortController | null>(null);
@@ -176,16 +191,18 @@ export function AssistantDrawer({
   // Tải danh sách phiên đã lưu từ PostgreSQL (độc lập với trạng thái kết nối AI upstream).
   useEffect(() => {
     if (!open || historyLoadedRef.current) return;
-    historyLoadedRef.current = true;
+    initialLoadAbortRef.current?.abort();
     const controller = new AbortController();
+    initialLoadAbortRef.current = controller;
     listAiSessions("drawer", undefined, controller.signal)
       .then((items) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || initialLoadAbortRef.current !== controller) return;
+        historyLoadedRef.current = true;
         setSessions(items);
         if (items.length > 0 && messagesRef.current.length === 0 && !activeSessionIdRef.current) {
           const latestId = items[0].id;
           return getAiSession(latestId, controller.signal).then((detail) => {
-            if (controller.signal.aborted) return;
+            if (controller.signal.aborted || initialLoadAbortRef.current !== controller) return;
             if (messagesRef.current.length > 0 || activeSessionIdRef.current) return;
             setActiveSessionId(detail.session.id);
             activeSessionIdRef.current = detail.session.id;
@@ -195,14 +212,20 @@ export function AssistantDrawer({
         return undefined;
       })
       .catch(() => {
-        // Không làm vỡ giao diện chat nếu người dùng chưa bật trợ lý hoặc lỗi mạng tạm thời.
+        // Không đánh dấu historyLoadedRef khi lỗi/abort để lần mở lại sau vẫn thử tải lại được.
       });
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      if (initialLoadAbortRef.current === controller) {
+        initialLoadAbortRef.current = null;
+      }
+    };
   }, [open]);
 
   // Tìm kiếm & làm mới danh sách phiên với debounce 250ms và AbortController chống race.
   useEffect(() => {
     if (!open || !sessionsOpen) return;
+    initialLoadAbortRef.current?.abort();
     const delay = searchQuery.trim() ? 250 : 0;
     const timer = window.setTimeout(() => {
       searchAbortRef.current?.abort();
@@ -212,7 +235,7 @@ export function AssistantDrawer({
       setSessionsError(null);
       listAiSessions("drawer", searchQuery, controller.signal)
         .then((items) => {
-          if (controller.signal.aborted) return;
+          if (controller.signal.aborted || searchAbortRef.current !== controller) return;
           setSessions(items);
         })
         .catch((err) => {
@@ -265,6 +288,7 @@ export function AssistantDrawer({
   }, [messages.length, sending]);
 
   useEffect(() => () => {
+    initialLoadAbortRef.current?.abort();
     abortRef.current?.abort();
     searchAbortRef.current?.abort();
     sessionLoadAbortRef.current?.abort();
@@ -309,9 +333,15 @@ export function AssistantDrawer({
         { id: botMsgId, role: "assistant", content: "", streaming: true },
       ]);
 
+      initialLoadAbortRef.current?.abort();
+      sessionLoadAbortRef.current?.abort();
+      sessionLoadAbortRef.current = null;
+      setLoadingSessionId(null);
+
       const controller = new AbortController();
       abortRef.current = controller;
       const targetSessionId = activeSessionIdRef.current ?? undefined;
+      const isCurrentStream = () => !controller.signal.aborted && abortRef.current === controller;
 
       try {
         await streamAiChat(
@@ -323,6 +353,7 @@ export function AssistantDrawer({
           },
           {
             onSession: ({ id, title }) => {
+              if (!isCurrentStream()) return;
               setActiveSessionId(id);
               activeSessionIdRef.current = id;
               setSessions((prev) => {
@@ -350,21 +381,26 @@ export function AssistantDrawer({
               });
             },
             onDelta: (chunk) => {
+              if (!isCurrentStream()) return;
               setMessages((prev) => applyStreamDelta(prev, botMsgId, chunk));
             },
             onReplace: (fullText) => {
+              if (!isCurrentStream()) return;
               setMessages((prev) => applyStreamReplace(prev, botMsgId, fullText));
             },
             onMeta: (meta) => {
+              if (!isCurrentStream()) return;
               setMessages((prev) => applyStreamMeta(prev, botMsgId, meta));
               if (meta.suggested_action && isAutoExecutableAction(meta.suggested_action)) {
                 void runActionForMessage(botMsgId, meta.suggested_action, true);
               }
             },
             onError: (errMsg) => {
+              if (!isCurrentStream()) return;
               setMessages((prev) => applyStreamError(prev, botMsgId, errMsg));
             },
             onDone: () => {
+              if (!isCurrentStream()) return;
               setMessages((prev) => finishStreamMessage(prev, botMsgId));
             },
           },
@@ -372,13 +408,20 @@ export function AssistantDrawer({
         );
       } finally {
         setMessages((prev) => finishStreamMessage(prev, botMsgId));
-        if (abortRef.current === controller) {
+        const wasCurrent = abortRef.current === controller;
+        if (wasCurrent) {
           abortRef.current = null;
           setSending(false);
         }
-        if (!controller.signal.aborted) {
-          void listAiSessions("drawer", searchQueryRef.current)
-            .then((items) => setSessions(items))
+        if (wasCurrent && !controller.signal.aborted) {
+          searchAbortRef.current?.abort();
+          const refreshController = new AbortController();
+          searchAbortRef.current = refreshController;
+          void listAiSessions("drawer", searchQueryRef.current, refreshController.signal)
+            .then((items) => {
+              if (refreshController.signal.aborted || searchAbortRef.current !== refreshController) return;
+              setSessions(items);
+            })
             .catch(() => undefined);
         }
       }
@@ -393,6 +436,7 @@ export function AssistantDrawer({
   }, []);
 
   const handleNewChat = useCallback(() => {
+    initialLoadAbortRef.current?.abort();
     abortRef.current?.abort();
     abortRef.current = null;
     sessionLoadAbortRef.current?.abort();
@@ -410,6 +454,7 @@ export function AssistantDrawer({
   }, []);
 
   const handleSelectSession = useCallback(async (sessionId: string) => {
+    initialLoadAbortRef.current?.abort();
     abortRef.current?.abort();
     abortRef.current = null;
     setSending(false);
@@ -422,7 +467,7 @@ export function AssistantDrawer({
 
     try {
       const detail = await getAiSession(sessionId, controller.signal);
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || sessionLoadAbortRef.current !== controller) return;
       setActiveSessionId(detail.session.id);
       activeSessionIdRef.current = detail.session.id;
       setMessages(mapSavedMessages(detail.messages));
@@ -468,6 +513,11 @@ export function AssistantDrawer({
 
   const handleDeleteSession = useCallback(
     async (sessionId: string) => {
+      if (loadingSessionId === sessionId) {
+        sessionLoadAbortRef.current?.abort();
+        sessionLoadAbortRef.current = null;
+        setLoadingSessionId(null);
+      }
       setMutatingSessionId(sessionId);
       setSessionsError(null);
       try {
@@ -490,7 +540,7 @@ export function AssistantDrawer({
         setMutatingSessionId(null);
       }
     },
-    [csrfToken, editingSessionId],
+    [csrfToken, editingSessionId, loadingSessionId],
   );
 
   const handleCopy = useCallback(async (messageId: string, text: string) => {
@@ -616,15 +666,12 @@ export function AssistantDrawer({
                           maxLength={160}
                           aria-label="Tên mới cho phiên chat"
                           onChange={(e) => setEditingTitle(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              e.preventDefault();
-                              void handleCommitRename(item.id);
-                            } else if (e.key === "Escape") {
-                              e.preventDefault();
-                              setEditingSessionId(null);
-                            }
-                          }}
+                          onKeyDown={(e) =>
+                            handleRenameInputKeyDown(e, {
+                              onCommit: () => void handleCommitRename(item.id),
+                              onCancel: () => setEditingSessionId(null),
+                            })
+                          }
                         />
                         <button
                           type="button"

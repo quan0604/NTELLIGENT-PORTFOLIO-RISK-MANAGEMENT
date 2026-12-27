@@ -347,4 +347,39 @@ describe("persistent chat sessions API", () => {
     expect(sessions).toEqual([{ id: sid, title: "Phân tích BTC" }]);
     expect(deltas).toEqual(["OK"]);
   });
+
+  it("streamAiChat drops buffered SSE events after signal is aborted", async () => {
+    const sid = "11111111-2222-3333-4444-555555555555";
+    const ac = new AbortController();
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        ac.abort();
+        controller.enqueue(
+          encoder.encode(
+            `event: session\ndata: {"id":"${sid}","title":"Stale"}\n\nevent: delta\ndata: {"text":"Stale"}\n\n`,
+          ),
+        );
+        controller.close();
+      },
+    });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response(stream, { status: 200 })));
+
+    const onSession = vi.fn();
+    const onDelta = vi.fn();
+    await streamAiChat(
+      { channel: "drawer", message: "Test" },
+      {
+        onSession,
+        onDelta,
+        onReplace: vi.fn(),
+        onMeta: vi.fn(),
+        onError: vi.fn(),
+        onDone: vi.fn(),
+      },
+      { csrfToken: "csrf-9", signal: ac.signal },
+    );
+    expect(onSession).not.toHaveBeenCalled();
+    expect(onDelta).not.toHaveBeenCalled();
+  });
 });

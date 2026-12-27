@@ -421,3 +421,126 @@ def test_stream_idor_returns_404_without_calling_upstream() -> None:
     assert res.json()["error"]["code"] == "not_found"
     assert called is False
 
+
+def test_create_session_preserves_explicit_title_up_to_160_chars() -> None:
+    factory = _make_sqlite_session_factory()
+    uid = uuid.uuid4()
+    t0 = datetime(2026, 12, 27, 10, 0, tzinfo=timezone.utc)
+    title_110 = "Phân tích danh mục " + ("X" * 91)
+    assert len(title_110) == 110
+    with factory() as db:
+        _seed_user(db, uid)
+        created = create_session(db, user_id=uid, channel="drawer", title=title_110, now=t0)
+    assert created.title == title_110
+
+
+def test_list_sessions_escapes_underscore_and_backslash_wildcards() -> None:
+    factory = _make_sqlite_session_factory()
+    uid = uuid.uuid4()
+    t0 = datetime(2026, 12, 27, 10, 0, tzinfo=timezone.utc)
+    with factory() as db:
+        _seed_user(db, uid)
+        s_under = resolve_or_create_stream_session(
+            db, user_id=uid, channel="drawer", session_id=None, message="Mã foo_bar đặc biệt", now=t0
+        )
+        resolve_or_create_stream_session(
+            db,
+            user_id=uid,
+            channel="drawer",
+            session_id=None,
+            message="Mã fooXbar khác",
+            now=t0 + timedelta(seconds=1),
+        )
+        s_slash = resolve_or_create_stream_session(
+            db,
+            user_id=uid,
+            channel="drawer",
+            session_id=None,
+            message=r"Ký tự C:\data nội bộ",
+            now=t0 + timedelta(seconds=2),
+        )
+
+        res_under = list_sessions(db, user_id=uid, channel="drawer", query="foo_bar", limit=30)
+        assert [it.id for it in res_under.items] == [s_under.id]
+
+        res_slash = list_sessions(db, user_id=uid, channel="drawer", query=r"C:\data", limit=30)
+        assert [it.id for it in res_slash.items] == [s_slash.id]
+
+
+def test_stream_closes_request_db_before_streaming_and_logs_save_error(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    factory = _make_sqlite_session_factory()
+    uid = uuid.uuid4()
+    with factory() as db:
+        _seed_user(db, uid)
+
+    closed_before_stream = {"value": False}
+    tracked_db: dict[str, Session] = {}
+
+    app = FastAPI()
+    register_exception_handlers(app)
+    app.include_router(ai_chat_api.router, prefix="/api/v1")
+
+    auth = SimpleNamespace(user=SimpleNamespace(id=uid, assistant_enabled=True))
+    now_dt = datetime(2026, 12, 27, 10, 0, tzinfo=timezone.utc)
+    settings = Settings(
+        database_url="sqlite:///:memory:",
+        cookie_secure=False,
+        ai_chat_url="http://127.0.0.1:18001",
+        ai_chat_allowed_hosts="127.0.0.1,localhost",
+    )
+    limiter = SlidingWindowRateLimiter()
+
+    def _get_db():
+        db = factory()
+        orig_close = db.close
+
+        def _wrapped_close():
+            closed_before_stream["value"] = True
+            orig_close()
+
+        db.close = _wrapped_close  # type: ignore[method-assign]
+        tracked_db["db"] = db
+        try:
+            yield db
+        finally:
+            orig_close()
+
+    def _handler(_request: httpx.Request) -> httpx.Response:
+        sse = 'event: delta\ndata: {"text": "Trả lời"}\n\nevent: done\ndata: {}\n\n'
+        return httpx.Response(200, content=sse.encode("utf-8"), headers={"Content-Type": "text/event-stream"})
+
+    async def _get_http():
+        client = httpx.AsyncClient(transport=httpx.MockTransport(_handler), follow_redirects=False)
+        try:
+            yield client
+        finally:
+            await client.aclose()
+
+    app.dependency_overrides[get_db] = _get_db
+    app.dependency_overrides[get_current_auth] = lambda: auth
+    app.dependency_overrides[require_csrf] = lambda: auth
+    app.dependency_overrides[get_now] = lambda: now_dt
+    app.dependency_overrides[get_settings] = lambda: settings
+    app.dependency_overrides[ai_chat_api.get_rate_limiter] = lambda: limiter
+    app.dependency_overrides[ai_chat_api.get_ai_http_client] = _get_http
+
+    monkeypatch.setattr(ai_chat_api, "_record_audit", lambda *a, **kw: None)
+
+    def _boom(*_a, **_kw):
+        raise RuntimeError("secret-db-param-do-not-log")
+
+    monkeypatch.setattr(ai_chat_api, "append_assistant_message", _boom)
+
+    with caplog.at_level("WARNING", logger="app.ai_chat"):
+        client = TestClient(app, raise_server_exceptions=False)
+        res = client.post("/api/v1/ai-chat/stream", json={"channel": "drawer", "message": "Kiểm tra pool"})
+
+    assert res.status_code == 200
+    assert "event: done\n" in res.text
+    assert closed_before_stream["value"] is True
+    assert any("RuntimeError" in rec.getMessage() for rec in caplog.records)
+    assert all("secret-db-param-do-not-log" not in rec.getMessage() for rec in caplog.records)
+
+

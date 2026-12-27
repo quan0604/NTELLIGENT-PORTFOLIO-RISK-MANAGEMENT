@@ -40,7 +40,7 @@ def test_upgrade_keeps_existing_users_and_rejects_duplicate_phone() -> None:
                 {"id": legacy_user_id},
             )
 
-        _migrate(engine, "head")
+        _migrate(engine, NEW_HEAD)
 
         with engine.connect() as conn:
             rev = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()

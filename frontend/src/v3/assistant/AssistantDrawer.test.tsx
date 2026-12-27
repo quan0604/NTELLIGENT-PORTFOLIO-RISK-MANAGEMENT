@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { AiHealthState } from "../../api/aiChat";
-import { AssistantDrawer } from "./AssistantDrawer";
+import { AssistantDrawer, handleRenameInputKeyDown } from "./AssistantDrawer";
 import {
   aiHealthDisplayMeta,
   applyStreamDelta,
@@ -229,5 +229,22 @@ describe("AssistantDrawer SSR", () => {
     expect(html).toContain("Phân tích BTCUSDT khung 1h");
     expect(html).toContain("6 tin nhắn");
     expect(html).toContain("…tỷ lệ VaR 95% của BTCUSDT tăng nhẹ…");
+  });
+
+  it("stops Escape propagation during inline session rename so the sessions panel stays open", () => {
+    const preventDefault = vi.fn();
+    const stopPropagation = vi.fn();
+    const onCancel = vi.fn();
+    const onCommit = vi.fn();
+
+    handleRenameInputKeyDown(
+      { key: "Escape", preventDefault, stopPropagation },
+      { onCommit, onCancel },
+    );
+
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+    expect(stopPropagation).toHaveBeenCalledTimes(1);
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onCommit).not.toHaveBeenCalled();
   });
 });

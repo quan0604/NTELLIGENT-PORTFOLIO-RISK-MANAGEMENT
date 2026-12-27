@@ -419,7 +419,9 @@ export async function streamAiChat(
 
   try {
     while (true) {
+      if (signal?.aborted) return;
       const { value, done } = await reader.read();
+      if (signal?.aborted) return;
       if (done) {
         buffer += decoder.decode();
         break;
@@ -428,13 +430,16 @@ export async function streamAiChat(
       const blocks = buffer.split("\n\n");
       buffer = blocks.pop() ?? "";
       for (const block of blocks) {
+        if (signal?.aborted) return;
         dispatchSseBlock(block, handlers);
       }
     }
 
+    if (signal?.aborted) return;
     const trailing = buffer.replace(/\r\n/g, "\n");
     if (trailing.trim()) {
       for (const block of trailing.split("\n\n")) {
+        if (signal?.aborted) return;
         dispatchSseBlock(block, handlers);
       }
     }

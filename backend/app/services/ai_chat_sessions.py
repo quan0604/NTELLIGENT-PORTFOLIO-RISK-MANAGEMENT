@@ -231,7 +231,8 @@ def create_session(
     title: str | None,
     now: datetime,
 ) -> AiChatSessionOut:
-    clean_title = derive_session_title(title) if title and title.strip() else DEFAULT_SESSION_TITLE
+    normalized = " ".join(title.split()) if title else ""
+    clean_title = normalized[:160] if normalized else DEFAULT_SESSION_TITLE
     session = AiChatSession(
         id=uuid.uuid4(),
         user_id=user_id,
