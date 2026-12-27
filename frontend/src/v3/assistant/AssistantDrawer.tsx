@@ -1,8 +1,12 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
-  clearAiHistory,
-  getAiHistory,
+  deleteAiSession,
+  getAiSession,
+  listAiSessions,
+  renameAiSession,
   streamAiChat,
+  type AiChatSavedMessage,
+  type AiChatSessionSummary,
   type AiHealthState,
   type AiUserContext,
   type SuggestedAction,
@@ -41,6 +45,7 @@ export interface AssistantDrawerProps {
   onNavigateProfile: () => void;
   onClose: () => void;
   initialMessages?: ChatMessageItem[];
+  initialSessions?: AiChatSessionSummary[];
 }
 
 function renderInlineBold(text: string) {
@@ -82,6 +87,36 @@ function createMessageId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+function mapSavedMessages(saved: AiChatSavedMessage[]): ChatMessageItem[] {
+  return saved.map((m) => ({
+    id: `saved-${m.id}`,
+    role: m.role === "user" ? "user" : "assistant",
+    content: m.content,
+  }));
+}
+
+function formatSessionUpdatedAt(iso: string): string {
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return "";
+  try {
+    return new Intl.DateTimeFormat("vi-VN", {
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(dt);
+  } catch {
+    return iso.slice(0, 16).replace("T", " ");
+  }
+}
+
+function isAbortErr(err: unknown): boolean {
+  return (
+    (err instanceof DOMException && err.name === "AbortError") ||
+    (err instanceof Error && err.name === "AbortError")
+  );
+}
+
 export function AssistantDrawer({
   open,
   csrfToken,
@@ -98,16 +133,34 @@ export function AssistantDrawer({
   onNavigateProfile,
   onClose,
   initialMessages,
+  initialSessions,
 }: AssistantDrawerProps) {
   const [messages, setMessages] = useState<ChatMessageItem[]>(() => initialMessages ?? []);
   const [input, setInput] = useState("");
   const [attachContext, setAttachContext] = useState(true);
   const [sending, setSending] = useState(false);
-  const [clearing, setClearing] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const historyLoadedRef = useRef(Boolean(initialMessages));
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [sessions, setSessions] = useState<AiChatSessionSummary[]>(() => initialSessions ?? []);
+  const [sessionsOpen, setSessionsOpen] = useState<boolean>(() => Boolean(initialSessions));
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+  const [sessionsError, setSessionsError] = useState<string | null>(null);
+  const [loadingSessionId, setLoadingSessionId] = useState<string | null>(null);
+  const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState("");
+  const [mutatingSessionId, setMutatingSessionId] = useState<string | null>(null);
+
+  const historyLoadedRef = useRef(Boolean(initialMessages) || Boolean(initialSessions));
   const abortRef = useRef<AbortController | null>(null);
+  const searchAbortRef = useRef<AbortController | null>(null);
+  const sessionLoadAbortRef = useRef<AbortController | null>(null);
+  const activeSessionIdRef = useRef<string | null>(activeSessionId);
+  activeSessionIdRef.current = activeSessionId;
+  const searchQueryRef = useRef(searchQuery);
+  searchQueryRef.current = searchQuery;
+
   const inFlightActionsRef = useRef(new Set<string>());
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -120,26 +173,64 @@ export function AssistantDrawer({
     [routeId, instrumentSymbol],
   );
 
+  // Tải danh sách phiên đã lưu từ PostgreSQL (độc lập với trạng thái kết nối AI upstream).
   useEffect(() => {
-    if (!open) return;
-    if (!historyLoadedRef.current && health.status !== "unconfigured") {
-      historyLoadedRef.current = true;
-      const controller = new AbortController();
-      getAiHistory("drawer", controller.signal).then((history) => {
-        if (controller.signal.aborted || history.length === 0) return;
-        setMessages((prev) => {
-          if (prev.length > 0) return prev;
-          return history.map((m, idx) => ({
-            id: `hist-${idx}`,
-            role: m.role === "user" ? "user" : "assistant",
-            content: m.content,
-          }));
-        });
+    if (!open || historyLoadedRef.current) return;
+    historyLoadedRef.current = true;
+    const controller = new AbortController();
+    listAiSessions("drawer", undefined, controller.signal)
+      .then((items) => {
+        if (controller.signal.aborted) return;
+        setSessions(items);
+        if (items.length > 0 && messagesRef.current.length === 0 && !activeSessionIdRef.current) {
+          const latestId = items[0].id;
+          return getAiSession(latestId, controller.signal).then((detail) => {
+            if (controller.signal.aborted) return;
+            if (messagesRef.current.length > 0 || activeSessionIdRef.current) return;
+            setActiveSessionId(detail.session.id);
+            activeSessionIdRef.current = detail.session.id;
+            setMessages(mapSavedMessages(detail.messages));
+          });
+        }
+        return undefined;
+      })
+      .catch(() => {
+        // Không làm vỡ giao diện chat nếu người dùng chưa bật trợ lý hoặc lỗi mạng tạm thời.
       });
-      return () => controller.abort();
-    }
-    return undefined;
-  }, [open, health.status]);
+    return () => controller.abort();
+  }, [open]);
+
+  // Tìm kiếm & làm mới danh sách phiên với debounce 250ms và AbortController chống race.
+  useEffect(() => {
+    if (!open || !sessionsOpen) return;
+    const delay = searchQuery.trim() ? 250 : 0;
+    const timer = window.setTimeout(() => {
+      searchAbortRef.current?.abort();
+      const controller = new AbortController();
+      searchAbortRef.current = controller;
+      setSessionsLoading(true);
+      setSessionsError(null);
+      listAiSessions("drawer", searchQuery, controller.signal)
+        .then((items) => {
+          if (controller.signal.aborted) return;
+          setSessions(items);
+        })
+        .catch((err) => {
+          if (controller.signal.aborted || isAbortErr(err)) return;
+          setSessionsError(err instanceof Error ? err.message : "Không tải được danh sách phiên chat.");
+        })
+        .finally(() => {
+          if (!controller.signal.aborted && searchAbortRef.current === controller) {
+            setSessionsLoading(false);
+          }
+        });
+    }, delay);
+
+    return () => {
+      window.clearTimeout(timer);
+      searchAbortRef.current?.abort();
+    };
+  }, [open, sessionsOpen, searchQuery]);
 
   useEffect(() => {
     if (!open || !draftPrompt) return;
@@ -156,12 +247,17 @@ export function AssistantDrawer({
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
+        if (sessionsOpen) {
+          setSessionsOpen(false);
+          setEditingSessionId(null);
+        } else {
+          onClose();
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
+  }, [open, sessionsOpen, onClose]);
 
   useEffect(() => {
     if (!bodyRef.current) return;
@@ -170,6 +266,8 @@ export function AssistantDrawer({
 
   useEffect(() => () => {
     abortRef.current?.abort();
+    searchAbortRef.current?.abort();
+    sessionLoadAbortRef.current?.abort();
   }, []);
 
   const runActionForMessage = useCallback(
@@ -213,15 +311,44 @@ export function AssistantDrawer({
 
       const controller = new AbortController();
       abortRef.current = controller;
+      const targetSessionId = activeSessionIdRef.current ?? undefined;
 
       try {
         await streamAiChat(
           {
             channel: "drawer",
+            session_id: targetSessionId,
             message: text,
             user_context: attachContext ? userContext : undefined,
           },
           {
+            onSession: ({ id, title }) => {
+              setActiveSessionId(id);
+              activeSessionIdRef.current = id;
+              setSessions((prev) => {
+                const nowIso = new Date().toISOString();
+                const existing = prev.find((item) => item.id === id);
+                if (existing) {
+                  return [
+                    { ...existing, title, updated_at: nowIso },
+                    ...prev.filter((item) => item.id !== id),
+                  ];
+                }
+                return [
+                  {
+                    id,
+                    channel: "drawer",
+                    title,
+                    message_count: 1,
+                    preview: text.slice(0, 120),
+                    match_snippet: null,
+                    created_at: nowIso,
+                    updated_at: nowIso,
+                  },
+                  ...prev,
+                ];
+              });
+            },
             onDelta: (chunk) => {
               setMessages((prev) => applyStreamDelta(prev, botMsgId, chunk));
             },
@@ -249,6 +376,11 @@ export function AssistantDrawer({
           abortRef.current = null;
           setSending(false);
         }
+        if (!controller.signal.aborted) {
+          void listAiSessions("drawer", searchQueryRef.current)
+            .then((items) => setSessions(items))
+            .catch(() => undefined);
+        }
       }
     },
     [attachContext, csrfToken, runActionForMessage, sending, userContext],
@@ -260,18 +392,106 @@ export function AssistantDrawer({
     setSending(false);
   }, []);
 
-  const handleClearHistory = useCallback(async () => {
-    if (clearing || sending) return;
-    setClearing(true);
+  const handleNewChat = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    sessionLoadAbortRef.current?.abort();
+    sessionLoadAbortRef.current = null;
+    setSending(false);
+    setLoadingSessionId(null);
+    setActiveSessionId(null);
+    activeSessionIdRef.current = null;
+    setMessages([]);
+    setSessionsOpen(false);
+    setEditingSessionId(null);
+    window.setTimeout(() => {
+      textareaRef.current?.focus();
+    }, 30);
+  }, []);
+
+  const handleSelectSession = useCallback(async (sessionId: string) => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setSending(false);
+
+    sessionLoadAbortRef.current?.abort();
+    const controller = new AbortController();
+    sessionLoadAbortRef.current = controller;
+    setLoadingSessionId(sessionId);
+    setSessionsError(null);
+
     try {
-      await clearAiHistory("drawer", csrfToken ?? "");
-    } catch {
-      // Vẫn xóa lịch sử hiển thị cục bộ để người dùng bắt đầu phiên mới
+      const detail = await getAiSession(sessionId, controller.signal);
+      if (controller.signal.aborted) return;
+      setActiveSessionId(detail.session.id);
+      activeSessionIdRef.current = detail.session.id;
+      setMessages(mapSavedMessages(detail.messages));
+      setSessionsOpen(false);
+      setEditingSessionId(null);
+    } catch (err) {
+      if (controller.signal.aborted || isAbortErr(err)) return;
+      setSessionsError(err instanceof Error ? err.message : "Không mở được phiên chat.");
     } finally {
-      setMessages([]);
-      setClearing(false);
+      if (!controller.signal.aborted && sessionLoadAbortRef.current === controller) {
+        sessionLoadAbortRef.current = null;
+        setLoadingSessionId(null);
+      }
     }
-  }, [clearing, csrfToken, sending]);
+  }, []);
+
+  const handleStartRename = useCallback((session: AiChatSessionSummary) => {
+    setEditingSessionId(session.id);
+    setEditingTitle(session.title);
+  }, []);
+
+  const handleCommitRename = useCallback(
+    async (sessionId: string) => {
+      const nextTitle = editingTitle.trim();
+      if (!nextTitle) {
+        setEditingSessionId(null);
+        return;
+      }
+      setMutatingSessionId(sessionId);
+      setSessionsError(null);
+      try {
+        const updated = await renameAiSession(sessionId, nextTitle, csrfToken ?? "");
+        setSessions((prev) => prev.map((item) => (item.id === sessionId ? updated : item)));
+        setEditingSessionId(null);
+      } catch (err) {
+        setSessionsError(err instanceof Error ? err.message : "Không đổi được tên phiên chat.");
+      } finally {
+        setMutatingSessionId(null);
+      }
+    },
+    [csrfToken, editingTitle],
+  );
+
+  const handleDeleteSession = useCallback(
+    async (sessionId: string) => {
+      setMutatingSessionId(sessionId);
+      setSessionsError(null);
+      try {
+        await deleteAiSession(sessionId, csrfToken ?? "");
+        setSessions((prev) => prev.filter((item) => item.id !== sessionId));
+        if (activeSessionIdRef.current === sessionId) {
+          abortRef.current?.abort();
+          abortRef.current = null;
+          setSending(false);
+          setActiveSessionId(null);
+          activeSessionIdRef.current = null;
+          setMessages([]);
+        }
+        if (editingSessionId === sessionId) {
+          setEditingSessionId(null);
+        }
+      } catch (err) {
+        setSessionsError(err instanceof Error ? err.message : "Không xóa được phiên chat.");
+      } finally {
+        setMutatingSessionId(null);
+      }
+    },
+    [csrfToken, editingSessionId],
+  );
 
   const handleCopy = useCallback(async (messageId: string, text: string) => {
     try {
@@ -308,18 +528,25 @@ export function AssistantDrawer({
         </div>
         <h2>Trợ lý AI</h2>
         <div className="grow" />
-        {messages.length > 0 ? (
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label="Xóa hội thoại"
-            title="Xóa hội thoại"
-            disabled={clearing || sending}
-            onClick={() => void handleClearHistory()}
-          >
-            <Icon name="eraser" size={16} />
-          </button>
-        ) : null}
+        <button
+          type="button"
+          className={sessionsOpen ? "ai-hdr-btn is-active" : "ai-hdr-btn"}
+          aria-expanded={sessionsOpen}
+          title="Xem và tìm kiếm các phiên chat đã lưu"
+          onClick={() => setSessionsOpen((prev) => !prev)}
+        >
+          <Icon name="list" size={14} />
+          <span>Phiên chat</span>
+          {sessions.length > 0 ? <span className="ai-hdr-badge">{sessions.length}</span> : null}
+        </button>
+        <button
+          type="button"
+          className="ai-hdr-btn"
+          title="Bắt đầu đoạn chat mới (không xóa phiên cũ)"
+          onClick={handleNewChat}
+        >
+          <span>+ Chat mới</span>
+        </button>
         <button
           type="button"
           className="icon-btn"
@@ -330,6 +557,142 @@ export function AssistantDrawer({
           <Icon name="x" size={16} />
         </button>
       </div>
+
+      {sessionsOpen ? (
+        <section className="ai-sessions-panel" aria-label="Danh sách phiên trò chuyện đã lưu">
+          <div className="ai-sessions-search">
+            <Icon name="search" size={14} />
+            <input
+              type="search"
+              value={searchQuery}
+              placeholder="Tìm trong các đoạn chat..."
+              aria-label="Tìm trong các đoạn chat"
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            {searchQuery ? (
+              <button
+                type="button"
+                className="ai-sessions-clear"
+                aria-label="Xóa từ khóa tìm kiếm"
+                onClick={() => setSearchQuery("")}
+              >
+                <Icon name="x" size={13} />
+              </button>
+            ) : null}
+          </div>
+
+          {sessionsError ? (
+            <div className="ai-error-box" role="alert">
+              {sessionsError}
+            </div>
+          ) : null}
+
+          <div className="ai-sessions-list">
+            {sessionsLoading && sessions.length === 0 ? (
+              <div className="ai-sessions-empty">Đang tải danh sách phiên chat...</div>
+            ) : sessions.length === 0 ? (
+              <div className="ai-sessions-empty">
+                {searchQuery.trim()
+                  ? "Không tìm thấy đoạn chat nào khớp từ khóa."
+                  : "Chưa có phiên trò chuyện nào được lưu."}
+              </div>
+            ) : (
+              sessions.map((item) => {
+                const isActive = item.id === activeSessionId;
+                const isEditing = item.id === editingSessionId;
+                const isBusy = mutatingSessionId === item.id || loadingSessionId === item.id;
+                const timeLabel = formatSessionUpdatedAt(item.updated_at);
+
+                return (
+                  <div
+                    key={item.id}
+                    className={`ai-session-item${isActive ? " is-active" : ""}`}
+                  >
+                    {isEditing ? (
+                      <div className="ai-session-rename-row">
+                        <input
+                          type="text"
+                          value={editingTitle}
+                          maxLength={160}
+                          aria-label="Tên mới cho phiên chat"
+                          onChange={(e) => setEditingTitle(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              void handleCommitRename(item.id);
+                            } else if (e.key === "Escape") {
+                              e.preventDefault();
+                              setEditingSessionId(null);
+                            }
+                          }}
+                        />
+                        <button
+                          type="button"
+                          className="btn sm pri"
+                          disabled={isBusy || !editingTitle.trim()}
+                          onClick={() => void handleCommitRename(item.id)}
+                        >
+                          Lưu
+                        </button>
+                        <button
+                          type="button"
+                          className="btn sm"
+                          disabled={isBusy}
+                          onClick={() => setEditingSessionId(null)}
+                        >
+                          Hủy
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          className="ai-session-main"
+                          disabled={isBusy}
+                          onClick={() => void handleSelectSession(item.id)}
+                        >
+                          <div className="ai-session-title">{item.title}</div>
+                          <div className="ai-session-meta">
+                            <span>{item.message_count} tin nhắn</span>
+                            {timeLabel ? <span>· {timeLabel}</span> : null}
+                          </div>
+                          {item.match_snippet ? (
+                            <div className="ai-session-snippet">{item.match_snippet}</div>
+                          ) : item.preview ? (
+                            <div className="ai-session-preview">{item.preview}</div>
+                          ) : null}
+                        </button>
+                        <div className="ai-session-actions">
+                          <button
+                            type="button"
+                            className="ai-session-act"
+                            title="Đổi tên phiên chat"
+                            aria-label={`Đổi tên phiên ${item.title}`}
+                            disabled={isBusy}
+                            onClick={() => handleStartRename(item)}
+                          >
+                            <Icon name="text" size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            className="ai-session-act is-danger"
+                            title="Xóa phiên chat"
+                            aria-label={`Xóa phiên ${item.title}`}
+                            disabled={isBusy}
+                            onClick={() => void handleDeleteSession(item.id)}
+                          >
+                            <Icon name="x" size={13} />
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </section>
+      ) : null}
 
       <div className={`ai-conn-bar is-${health.status}`} role="status" aria-live="polite">
         <i className={`ai-status-dot is-${health.status}`} aria-hidden="true" />

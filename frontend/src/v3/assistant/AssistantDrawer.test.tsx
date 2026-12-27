@@ -206,4 +206,28 @@ describe("AssistantDrawer SSR", () => {
     const html = renderToStaticMarkup(<AssistantDrawer {...baseProps} open={true} initialMessages={messages} />);
     expect(html).toContain("Mở Hồ sơ để bật trợ lý AI");
   });
+
+  it("renders header controls for saved sessions and new chat, plus searchable sessions panel with snippets", () => {
+    const sessions = [
+      {
+        id: "11111111-2222-3333-4444-555555555555",
+        channel: "drawer" as const,
+        title: "Phân tích BTCUSDT khung 1h",
+        message_count: 6,
+        preview: "Vùng hỗ trợ gần nhất ở 85,000",
+        match_snippet: "…tỷ lệ VaR 95% của BTCUSDT tăng nhẹ…",
+        created_at: "2026-12-27T08:00:00Z",
+        updated_at: "2026-12-27T09:30:00Z",
+      },
+    ];
+    const html = renderToStaticMarkup(
+      <AssistantDrawer {...baseProps} open={true} initialMessages={[]} initialSessions={sessions} />,
+    );
+    expect(html).toContain("Phiên chat");
+    expect(html).toContain("+ Chat mới");
+    expect(html).toContain("Tìm trong các đoạn chat...");
+    expect(html).toContain("Phân tích BTCUSDT khung 1h");
+    expect(html).toContain("6 tin nhắn");
+    expect(html).toContain("…tỷ lệ VaR 95% của BTCUSDT tăng nhẹ…");
+  });
 });
