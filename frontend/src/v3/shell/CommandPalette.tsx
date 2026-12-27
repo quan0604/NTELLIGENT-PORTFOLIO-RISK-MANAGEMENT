@@ -138,6 +138,7 @@ export function CommandPalette({
         <Icon name="search" size={18} />
         <input ref={inputRef} type="search" placeholder="Tìm mã, màn hình hoặc lệnh" value={query} onChange={(event) => { setQuery(event.currentTarget.value); setSelected(0); }} aria-label="Tìm mã, màn hình hoặc lệnh" aria-activedescendant={items[selected] ? `palette-item-${items[selected].key.replace(/[^a-zA-Z0-9_-]/g, "-")}` : undefined} />
         <kbd>ESC</kbd>
+        <button className="pal-close" type="button" data-pal-close="" aria-label="Đóng bảng lệnh" onClick={() => close(true)}>×</button>
       </div>
       <div className="pal-tabs" role="tablist" aria-label="Loại kết quả">
         {PALETTE_TABS.map((item) => <button key={item.id} id={`palette-tab-${item.id}`} type="button" role="tab" aria-selected={tab === item.id} onClick={() => { setTab(item.id); setSelected(0); }}>{item.label}</button>)}
@@ -156,7 +157,7 @@ export function CommandPalette({
             onClick={() => execute(item)}
           >
             <span className="badge-ic">{item.type === "instrument" ? item.instrument.symbol.slice(0, 2) : <Icon name={item.type === "page" ? "file" : item.action === "assistant" ? "spark" : "text"} size={16} />}</span>
-            <span><strong>{item.label}</strong><small className="mut" style={{ display: "block", fontSize: 12.5 }}>{item.type === "instrument" ? item.instrument.name : item.subtitle ?? (item.type === "action" ? item.action === "assistant" ? "Ctrl J · mở khung trò chuyện" : "Viết chỉ báo hoặc chiến lược" : "Mở màn hình")}</small></span>
+            <span className="pal-name"><strong>{item.label}</strong><small className="mut" style={{ display: "block", fontSize: 12.5 }}>{item.type === "instrument" ? item.instrument.name : item.subtitle ?? (item.type === "action" ? item.action === "assistant" ? "Ctrl J · mở khung trò chuyện" : "Viết chỉ báo hoặc chiến lược" : "Mở màn hình")}</small></span>
             {item.type === "instrument" ? <><span className="chip">{kindLabel(item.instrument.kind)}</span><span className={`num${Number(item.instrument.day_change_pct ?? 0) < 0 ? " dn" : " up"}`} style={{ textAlign: "right", fontSize: 12.5 }}>{item.instrument.day_change_pct === null ? "—" : pct(Number(item.instrument.day_change_pct))}</span><button className={`flag${item.instrument.flagged ? " just" : ""}`} type="button" aria-label={`${item.instrument.flagged ? "Bỏ" : "Thêm"} ${item.instrument.symbol} khỏi yêu thích`} aria-pressed={item.instrument.flagged} onClick={(event) => { event.stopPropagation(); onToggleFlag(item.instrument); }}><Icon name="flag" size={14} /></button></> : <kbd>Enter</kbd>}
           </div>;
         })}
