@@ -69,8 +69,18 @@ function parseLocalizedNumberString(raw: string, referencePrice: number | null):
   if (hasComma) {
     if (INTL_THOUSANDS_COMMA_RE.test(stripped)) {
       const commaCount = (stripped.match(/,/g) ?? []).length;
-      if (commaCount >= 2 || (referencePrice !== null && referencePrice >= 100)) {
-        return stripped.replace(/,/g, "");
+      const withoutCommas = stripped.replace(/,/g, "");
+      if (commaCount >= 2) return withoutCommas;
+      if (referencePrice !== null && referencePrice >= 100) {
+        const asDecimal = Number(stripped.replace(",", "."));
+        const asThousands = Number(withoutCommas);
+        if (
+          Number.isFinite(asDecimal)
+          && Number.isFinite(asThousands)
+          && Math.abs(asThousands - referencePrice) < Math.abs(asDecimal - referencePrice)
+        ) {
+          return withoutCommas;
+        }
       }
     }
     return stripped.replace(",", ".");

@@ -4,6 +4,7 @@ import type { BarEvent, QuoteEvent } from "../v2/workspace/live-model";
 import {
   applyLiveQuoteToLastBar,
   buildQuoteFromBar,
+  buildTriggeredAlertToast,
   buildWatchIds,
   syncBarIntoInstruments,
 } from "./price-sync";
@@ -109,5 +110,23 @@ describe("v3 price sync helpers", () => {
     expect(syncBarIntoInstruments(rows, emptyBar)).toBe(rows);
     expect(buildQuoteFromBar(undefined, emptyBar, rows[0])).toBeNull();
     expect(buildQuoteFromBar(undefined, { ...emptyBar, close: "49401.13" }, undefined)).toBeNull();
+  });
+
+  it("suppresses web toast when notify_in_app is false and formats toast when true", () => {
+    const base = {
+      id: 101,
+      instrument_id: 1,
+      symbol: "BTCUSDT",
+      target_price: "49200",
+      triggered_price: "49195.50",
+      triggered_at: 1766822402,
+      source: "binance_spot",
+      email_status: "pending",
+      notify_in_app: false,
+    };
+    expect(buildTriggeredAlertToast(base, 2)).toBeNull();
+    const shown = buildTriggeredAlertToast({ ...base, notify_in_app: true }, 2);
+    expect(shown?.title).toBe("BTCUSDT đã chạm 49.200,00");
+    expect(shown?.body).toContain("Đang gửi email thông báo");
   });
 });

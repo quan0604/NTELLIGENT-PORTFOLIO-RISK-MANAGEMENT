@@ -17,12 +17,11 @@ import { ReportsPage } from "./pages/ReportsPage";
 import { RiskPage } from "./pages/RiskPage";
 import { TransactionsPage } from "./pages/TransactionsPage";
 import { WorkspacePage } from "./chart/WorkspacePage";
-import { buildQuoteFromBar, buildWatchIds, syncBarIntoInstruments } from "./price-sync";
+import { buildQuoteFromBar, buildTriggeredAlertToast, buildWatchIds, syncBarIntoInstruments } from "./price-sync";
 import { AnalysisPage } from "./analysis/AnalysisPage";
 import type { PaperGroup } from "../v2/pages/PaperGroupsPage";
 import { SessionProvider, useSession } from "../v2/session";
 import { pickBadge, type BarEvent, type QuoteEvent, type StreamStatus, type TriggeredAlertEvent, type ViewedQuote } from "../v2/workspace/live-model";
-import { nf } from "./design/format";
 import { DEFAULT_INTERVAL } from "../v2/workspace/workspace-model";
 import { useLiveStream } from "../v2/workspace/useLiveStream";
 import { Icon, type IconName } from "./design/icons";
@@ -351,21 +350,9 @@ function V3Workspace() {
   const onAlert = useCallback((alert: TriggeredAlertEvent) => {
     setAlertsRefreshTick((tick) => tick + 1);
     setChartCommands((prev) => [...prev, { id: ++chartCmdSeqRef.current, command: { kind: "refresh_alerts" } }]);
-    if (alert.notify_in_app === false) return;
     const inst = instrumentsRef.current.find((item) => item.id === alert.instrument_id);
-    const digits = inst?.price_decimals ?? 2;
-    const targetNum = Number(alert.target_price);
-    const triggeredNum = alert.triggered_price !== null ? Number(alert.triggered_price) : null;
-    const targetText = Number.isFinite(targetNum) ? nf(targetNum, digits) : alert.target_price;
-    const priceText = triggeredNum !== null && Number.isFinite(triggeredNum) ? nf(triggeredNum, digits) : (alert.triggered_price ?? "");
-    const emailNote =
-      alert.email_status === "sent"
-        ? "Đã gửi email thông báo."
-        : alert.email_status === "pending"
-          ? "Đang gửi email thông báo..."
-          : "";
-    const detail = [priceText ? `Giá khớp: ${priceText}` : "", emailNote].filter(Boolean).join(" · ");
-    addToast(`${alert.symbol} đã chạm ${targetText}`, detail || undefined);
+    const toast = buildTriggeredAlertToast(alert, inst?.price_decimals ?? 2);
+    if (toast) addToast(toast.title, toast.body);
   }, [addToast]);
   const subscribeBarEvents = useCallback((listener: (bar: BarEvent) => void) => {
     barListenersRef.current.add(listener);

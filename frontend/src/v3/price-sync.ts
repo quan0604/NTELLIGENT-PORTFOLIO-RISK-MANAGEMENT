@@ -1,5 +1,6 @@
 import type { InstrumentBar, InstrumentRow } from "../api/workspace";
-import type { BarEvent, QuoteEvent } from "../v2/workspace/live-model";
+import type { BarEvent, QuoteEvent, TriggeredAlertEvent } from "../v2/workspace/live-model";
+import { nf } from "./design/format";
 
 const DEFAULT_WATCH_LIMIT = 50;
 
@@ -104,4 +105,30 @@ export function applyLiveQuoteToLastBar(
     low: nextLow,
   };
   return [...bars.slice(0, -1), updated];
+}
+
+export function buildTriggeredAlertToast(
+  alert: TriggeredAlertEvent,
+  digits = 2,
+): { title: string; body?: string } | null {
+  if (alert.notify_in_app === false) return null;
+  const targetNum = Number(alert.target_price);
+  const triggeredNum = alert.triggered_price !== null ? Number(alert.triggered_price) : null;
+  const targetText = Number.isFinite(targetNum) ? nf(targetNum, digits) : alert.target_price;
+  const priceText = triggeredNum !== null && Number.isFinite(triggeredNum)
+    ? nf(triggeredNum, digits)
+    : (alert.triggered_price ?? "");
+  const emailNote =
+    alert.email_status === "sent"
+      ? "Đã gửi email thông báo."
+      : alert.email_status === "pending"
+        ? "Đang gửi email thông báo..."
+        : alert.email_status === "skipped"
+          ? "Bật gửi email trong Hồ sơ nếu muốn nhận thư."
+          : "";
+  const detail = [priceText ? `Giá khớp: ${priceText}` : "", emailNote].filter(Boolean).join(" · ");
+  return {
+    title: `${alert.symbol} đã chạm ${targetText}`,
+    body: detail || undefined,
+  };
 }

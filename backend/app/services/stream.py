@@ -107,9 +107,20 @@ def _alerts(
     since: dict[str, Any],
     now: datetime,
 ) -> list[dict[str, Any]]:
-    started_at: datetime = since.setdefault("alerts_started_at", now)
-    seen: set[int] = since.setdefault("seen_alert_ids", set())
-    rows = db.execute(
+    # Lượt đầu khi mở luồng: ghi nhận các cảnh báo đã kích hoạt trước đó để không phát lại
+    # và không phụ thuộc lệch đồng hồ giữa server và sàn (Binance event_time).
+    if "seen_alert_ids" not in since:
+        existing = db.scalars(
+            select(PriceAlert.id).where(
+                PriceAlert.user_id == user_id,
+                PriceAlert.status == "triggered",
+            )
+        ).all()
+        since["seen_alert_ids"] = set(existing)
+        return []
+
+    seen: set[int] = since["seen_alert_ids"]
+    stmt = (
         select(PriceAlert, Instrument.symbol, User.notify_in_app)
         .join(Instrument, Instrument.id == PriceAlert.instrument_id)
         .join(User, User.id == PriceAlert.user_id)
@@ -117,10 +128,12 @@ def _alerts(
             PriceAlert.user_id == user_id,
             PriceAlert.status == "triggered",
             PriceAlert.triggered_at.is_not(None),
-            PriceAlert.triggered_at >= started_at,
         )
-        .order_by(PriceAlert.triggered_at.asc(), PriceAlert.id.asc())
-        .limit(20)
+    )
+    if seen:
+        stmt = stmt.where(PriceAlert.id.not_in(seen))
+    rows = db.execute(
+        stmt.order_by(PriceAlert.triggered_at.asc(), PriceAlert.id.asc()).limit(20)
     ).all()
     out: list[dict[str, Any]] = []
     for alert, symbol, notify_in_app in rows:

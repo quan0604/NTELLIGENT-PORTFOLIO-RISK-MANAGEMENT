@@ -37,7 +37,8 @@ def test_run_mailer_wakes_immediately_when_notified() -> None:
         assert len(calls) == 1
 
         t0 = time.monotonic()
-        runner._notify_mailer()
+        # Simulate cross-thread wake-up from a worker thread
+        await asyncio.to_thread(runner._notify_mailer)
         await asyncio.wait_for(second_call.wait(), timeout=1.0)
         elapsed = time.monotonic() - t0
         assert elapsed < 0.8
@@ -46,3 +47,23 @@ def test_run_mailer_wakes_immediately_when_notified() -> None:
         await asyncio.wait_for(task, timeout=1.0)
 
     asyncio.run(_run())
+
+
+def test_on_alert_tick_only_notifies_mailer_when_alerts_fire(monkeypatch) -> None:
+    from decimal import Decimal
+    import app.feed.runner as runner_mod
+
+    db = MagicMock()
+    factory = MagicMock()
+    factory.return_value.__enter__.return_value = db
+    runner = FeedRunner(settings=Settings(), session_factory=factory, clock=lambda: datetime.now(UTC))
+    notified = []
+    runner._notify_mailer = lambda: notified.append(True)  # type: ignore[method-assign]
+
+    monkeypatch.setattr(runner_mod, "evaluate_price", lambda *a, **kw: [])
+    runner.on_alert_tick(1, "binance_spot", Decimal("100"), Decimal("101"), datetime.now(UTC))
+    assert notified == []
+
+    monkeypatch.setattr(runner_mod, "evaluate_price", lambda *a, **kw: [42])
+    runner.on_alert_tick(1, "binance_spot", Decimal("100"), Decimal("102"), datetime.now(UTC))
+    assert notified == [True]

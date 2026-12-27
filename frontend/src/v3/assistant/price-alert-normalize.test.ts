@@ -27,6 +27,7 @@ describe("AI price alert normalization", () => {
   it("never scales small-priced instruments like XRPUSDT or EURUSD by 1000x", () => {
     expect(resolveAiAlertTargetPrice("0.80", 0.8035)).toEqual({ normalized: "0.8", adjustedFromScale: false });
     expect(resolveAiAlertTargetPrice(1.08, 1.085)).toEqual({ normalized: "1.08", adjustedFromScale: false });
+    expect(resolveAiAlertTargetPrice("100,500", 101)).toEqual({ normalized: "100.5", adjustedFromScale: false });
     expect(resolveAiAlertTargetPrice("0", 49400)).toBeNull();
   });
 });
