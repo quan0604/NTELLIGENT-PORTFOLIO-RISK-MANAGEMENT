@@ -1,6 +1,7 @@
 import type { PriceAlert, PriceAlertEmailStatus } from "../../api/workspace";
 import { Icon } from "../design/icons";
 import { nf } from "../design/format";
+import { useTimeZone } from "../design/timezone";
 
 function mailLabel(status: PriceAlertEmailStatus | null) {
   if (status === "sent") {
@@ -23,7 +24,7 @@ function mailLabel(status: PriceAlertEmailStatus | null) {
   return <span className="chip">Đang gửi</span>;
 }
 
-function formatAlertTime(iso: string | null): string {
+function formatAlertTime(iso: string | null, timeZone: string): string {
   if (!iso) return "";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
@@ -32,11 +33,12 @@ function formatAlertTime(iso: string | null): string {
     minute: "2-digit",
     day: "2-digit",
     month: "2-digit",
-    timeZone: "Asia/Ho_Chi_Minh",
+    timeZone,
   }).format(date);
 }
 
 export function AlertLogRow({ alert }: { alert: PriceAlert }) {
+  const { timeZone } = useTimeZone();
   const numericLevel = Number(alert.triggered_price ?? alert.target_price);
   const formattedLevel = Number.isFinite(numericLevel)
     ? nf(numericLevel, numericLevel >= 100 ? 2 : 4)
@@ -55,7 +57,7 @@ export function AlertLogRow({ alert }: { alert: PriceAlert }) {
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4 }}>
           <span className="mut num" style={{ fontSize: 12 }}>
-            {formatAlertTime(alert.triggered_at ?? alert.created_at)}
+            {formatAlertTime(alert.triggered_at ?? alert.created_at, timeZone)}
           </span>
           {mailLabel(alert.email_status)}
         </div>

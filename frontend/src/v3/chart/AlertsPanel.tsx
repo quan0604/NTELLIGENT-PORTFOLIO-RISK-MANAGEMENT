@@ -2,9 +2,10 @@ import type { PriceAlert } from "../../api/workspace";
 import { AlertLogRow } from "../components/AlertLogRow";
 import { nf } from "../design/format";
 import { Icon } from "../design/icons";
+import { useTimeZone } from "../design/timezone";
 import { directionLabel } from "./alert-model";
 
-function formatCreatedTime(iso: string): string {
+function formatCreatedTime(iso: string, timeZone: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   return new Intl.DateTimeFormat("vi-VN", {
@@ -12,7 +13,7 @@ function formatCreatedTime(iso: string): string {
     minute: "2-digit",
     day: "2-digit",
     month: "2-digit",
-    timeZone: "Asia/Ho_Chi_Minh",
+    timeZone,
   }).format(date);
 }
 
@@ -41,6 +42,7 @@ export function AlertsPanel({
   logError,
   onRetryLog,
 }: AlertsPanelProps) {
+  const { timeZone } = useTimeZone();
   return (
     <div className="scroll" style={{ flex: 1 }}>
       {alertsLoading && alerts.length === 0 ? (
@@ -69,7 +71,7 @@ export function AlertsPanel({
                 <b>{a.symbol}</b> {dirLabel}{" "}
                 <span className="num">{formattedTarget}</span>
                 <div className="mut" style={{ fontSize: 11.5 }}>
-                  Tạo {formatCreatedTime(a.created_at)} · gửi email và thông báo
+                  Tạo {formatCreatedTime(a.created_at, timeZone)} · gửi email và thông báo
                 </div>
               </div>
               {onCancelAlert ? (

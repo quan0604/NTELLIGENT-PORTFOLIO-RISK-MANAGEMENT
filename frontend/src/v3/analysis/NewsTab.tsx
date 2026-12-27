@@ -1,5 +1,6 @@
 import type { NewsItem } from "../../api/market";
 import { Icon } from "../design/icons";
+import { formatUtcOffsetLabel, useTimeZone } from "../design/timezone";
 
 export interface NewsTabProps {
   items: NewsItem[];
@@ -8,19 +9,21 @@ export interface NewsTabProps {
   onRetry: () => void;
 }
 
-function formatPublishedAt(iso: string): string {
+function formatPublishedAt(iso: string, timeZone: string): string {
   const dt = new Date(iso);
   if (Number.isNaN(dt.getTime())) return iso;
-  return dt.toLocaleString("vi-VN", {
+  const formatted = dt.toLocaleString("vi-VN", {
     day: "2-digit",
     month: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
-    timeZone: "UTC",
-  }) + " UTC";
+    timeZone,
+  });
+  return `${formatted} ${formatUtcOffsetLabel(timeZone, dt)}`;
 }
 
 export function NewsTab({ items, loading, error, onRetry }: NewsTabProps) {
+  const { timeZone } = useTimeZone();
   if (error) {
     return (
       <section className="card">
@@ -50,7 +53,7 @@ export function NewsTab({ items, loading, error, onRetry }: NewsTabProps) {
               <div style={{ display: "flex", gap: 8, fontSize: 12 }} className="mut">
                 <span>{item.source}</span>
                 <span>·</span>
-                <span>{formatPublishedAt(item.published_at)}</span>
+                <span>{formatPublishedAt(item.published_at, timeZone)}</span>
               </div>
               <h3 style={{ margin: 0, fontSize: 15 }}>{item.title}</h3>
               {item.excerpt ? (

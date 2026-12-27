@@ -1,18 +1,20 @@
 import type { EconomicEvent } from "../../api/market";
+import { useTimeZone } from "../design/timezone";
 import { economicSourceLabel, economicStatusLabel, formatCountdown, safeExternalUrl } from "./economic-model";
 
-function formatVnTime(iso: string): string {
+function formatEventTime(iso: string, timeZone: string): string {
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return "--:--";
   return new Intl.DateTimeFormat("vi-VN", {
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
-    timeZone: "Asia/Ho_Chi_Minh",
+    timeZone,
   }).format(parsed);
 }
 
 export function EventRow({ event, nowMs }: { event: EconomicEvent; nowMs?: number }) {
+  const { timeZone } = useTimeZone();
   const imp = Math.max(1, Math.min(3, Math.round(event.importance || 1)));
   const surpriseClass =
     event.surprise === "above" ? "up" : event.surprise === "below" ? "dn" : "";
@@ -27,7 +29,7 @@ export function EventRow({ event, nowMs }: { event: EconomicEvent; nowMs?: numbe
 
   return (
     <div className="ev">
-      <span className="t">{formatVnTime(event.release_at)}</span>
+      <span className="t">{formatEventTime(event.release_at, timeZone)}</span>
       <span>
         <b style={{ fontWeight: 500 }}>{event.title}</b>{" "}
         <span className="imp" aria-label={`Mức quan trọng ${imp} trên 3`}>

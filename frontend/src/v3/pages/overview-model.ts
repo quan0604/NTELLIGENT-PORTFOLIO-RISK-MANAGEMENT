@@ -138,27 +138,27 @@ export function latestDailyReturnPct(
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-const vnDateFormatter = new Intl.DateTimeFormat("en-CA", {
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  timeZone: "Asia/Ho_Chi_Minh",
-});
+import { getActiveTimeZone } from "../design/timezone";
 
-function vnDateKey(date: Date): string {
-  return vnDateFormatter.format(date);
+function activeDateKey(date: Date): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    timeZone: getActiveTimeZone(),
+  }).format(date);
 }
 
-/** Lọc sự kiện đúng ngày hiện tại theo giờ Việt Nam rồi mới cắt tối đa 4 sự kiện theo giờ công bố. */
+/** Lọc sự kiện đúng ngày hiện tại theo múi giờ đang chọn rồi mới cắt tối đa 4 sự kiện theo giờ công bố. */
 export function filterTodayVnEvents(
   events: readonly EconomicEvent[],
   now: Date = new Date(),
 ): EconomicEvent[] {
-  const todayKey = vnDateKey(now);
+  const todayKey = activeDateKey(now);
   return events
     .filter((event) => {
       const parsed = new Date(event.release_at);
-      return !Number.isNaN(parsed.getTime()) && vnDateKey(parsed) === todayKey;
+      return !Number.isNaN(parsed.getTime()) && activeDateKey(parsed) === todayKey;
     })
     .slice()
     .sort((a, b) => Date.parse(a.release_at) - Date.parse(b.release_at))

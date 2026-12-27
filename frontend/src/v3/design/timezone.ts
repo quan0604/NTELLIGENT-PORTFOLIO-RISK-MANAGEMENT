@@ -48,6 +48,27 @@ const WEEKDAY_MAP: Record<string, number> = {
 
 const listeners = new Set<() => void>();
 let memoryPreference: TimeZonePreference = "auto";
+const partsFormatterCache = new Map<string, Intl.DateTimeFormat>();
+const validTimeZoneCache = new Map<string, boolean>();
+
+function getPartsFormatter(timeZone: string): Intl.DateTimeFormat {
+  let fmt = partsFormatterCache.get(timeZone);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      weekday: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    });
+    partsFormatterCache.set(timeZone, fmt);
+  }
+  return fmt;
+}
 
 function pad2(n: number): string {
   return String(Math.trunc(n)).padStart(2, "0");
@@ -69,10 +90,14 @@ function getSafeStorage(): Storage | null {
 
 export function isValidTimeZone(tz: string): boolean {
   if (!tz || typeof tz !== "string") return false;
+  const cached = validTimeZoneCache.get(tz);
+  if (cached !== undefined) return cached;
   try {
-    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    getPartsFormatter(tz);
+    validTimeZoneCache.set(tz, true);
     return true;
   } catch {
+    validTimeZoneCache.set(tz, false);
     return false;
   }
 }
@@ -95,17 +120,7 @@ export function getDateTimeParts(timestampMs: number, timeZone: string): DateTim
   if (!Number.isFinite(timestampMs)) return null;
   const tz = isValidTimeZone(timeZone) ? timeZone : "UTC";
   try {
-    const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone: tz,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      weekday: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hourCycle: "h23",
-    }).formatToParts(new Date(timestampMs));
+    const parts = getPartsFormatter(tz).formatToParts(new Date(timestampMs));
 
     const map: Record<string, string> = {};
     for (const part of parts) {
