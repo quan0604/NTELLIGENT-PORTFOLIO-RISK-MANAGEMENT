@@ -55,6 +55,7 @@ export interface AlertsPageProps {
   userEmail?: string | null;
   onNavigate: (id: RouteId, params?: RouteParams) => void;
   onToast: (title: string, body?: string, tone?: "normal" | "warn") => void;
+  externalRefreshTick?: number;
   initialData?: {
     alerts: PriceAlert[];
     log: PriceAlert[];
@@ -71,6 +72,7 @@ export function AlertsPage({
   userEmail,
   onNavigate,
   onToast,
+  externalRefreshTick = 0,
   initialData,
 }: AlertsPageProps) {
   const [tab, setTab] = useState<AlertsTab>("active");
@@ -139,7 +141,7 @@ export function AlertsPage({
       });
 
     return () => controller.abort();
-  }, [reloadTick, initialData]);
+  }, [reloadTick, externalRefreshTick, initialData]);
 
   const instrumentById = useMemo(() => {
     const map = new Map<number, InstrumentRow>();

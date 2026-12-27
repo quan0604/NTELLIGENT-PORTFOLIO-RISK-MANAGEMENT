@@ -34,7 +34,9 @@ import { Toasts, type ToastItem } from "./shell/Toasts";
 import type { FeedBadgeStatus } from "./shell/StatusBadge";
 import { AssistantDrawer } from "./assistant/AssistantDrawer";
 import { buildUserContext, summarizeContextLabel } from "./assistant/context";
+import { resolveInstrumentBySymbol } from "./assistant/price-alert-normalize";
 import { executeSkillAction } from "./assistant/skills";
+import { getProfileSettings } from "./pages/profile-api";
 import type { ChartCommand, ChartCommandItem } from "./assistant/types";
 
 const ROUTE_ICONS: Partial<Record<RouteId, IconName>> = {
@@ -88,6 +90,8 @@ function V3Workspace() {
   const [aiEconomicEvents, setAiEconomicEvents] = useState<readonly EconomicEvent[] | null>(null);
   const [chartCommands, setChartCommands] = useState<ChartCommandItem[]>([]);
   const [reportsRefreshTick, setReportsRefreshTick] = useState(0);
+  const [alertsRefreshTick, setAlertsRefreshTick] = useState(0);
+  const [notifyEmailEnabled, setNotifyEmailEnabled] = useState<boolean | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const chartCmdSeqRef = useRef(0);
   const healthCheckSeqRef = useRef(0);
@@ -527,6 +531,33 @@ function V3Workspace() {
       }),
     [route.id, activePortfolio, portfolios.length, effectiveInstrument, activeInterval, liveQuotes, chartSummary, aiEconomicEvents],
   );
+  useEffect(() => {
+    if (session.status !== "signed-in") {
+      setNotifyEmailEnabled(null);
+      return;
+    }
+    const controller = new AbortController();
+    getProfileSettings(controller.signal)
+      .then((profile) => {
+        if (!controller.signal.aborted) setNotifyEmailEnabled(profile.notify_email);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [session.status, session.userId, route.id]);
+
+  const resolveReferencePrice = useCallback(
+    (sym: string): number | null => {
+      const inst = resolveInstrumentBySymbol(instruments, sym);
+      if (!inst) return null;
+      const live = liveQuotes[inst.id]?.price;
+      const raw = live ?? inst.last;
+      if (raw === null || raw === undefined) return null;
+      const num = Number(raw);
+      return Number.isFinite(num) && num > 0 ? num : null;
+    },
+    [instruments, liveQuotes],
+  );
+
   const handleExecuteAiAction = useCallback(
     (action: SuggestedAction) =>
       executeSkillAction(action, {
@@ -535,10 +566,15 @@ function V3Workspace() {
         routeId: route.id,
         currentSymbol: effectiveInstrument?.symbol ?? null,
         currentInterval: activeInterval,
-        findInstrument: (sym) => {
-          const upper = sym.trim().toLocaleUpperCase("en-US");
-          return instruments.find((item) => item.symbol.toLocaleUpperCase("en-US") === upper);
+        findInstrument: (sym) => resolveInstrumentBySymbol(instruments, sym),
+        getReferencePrice: (inst) => {
+          const raw = liveQuotes[inst.id]?.price ?? inst.last;
+          if (raw === null || raw === undefined) return null;
+          const num = Number(raw);
+          return Number.isFinite(num) && num > 0 ? num : null;
         },
+        notifyEmailEnabled,
+        onAlertCreated: () => setAlertsRefreshTick((tick) => tick + 1),
         onInstrumentFlagged: (instrumentId) => {
           setInstruments((items) =>
             items.map((item) => (item.id === instrumentId ? { ...item, flagged: true } : item)),
@@ -556,6 +592,8 @@ function V3Workspace() {
       effectiveInstrument?.symbol,
       activeInterval,
       instruments,
+      liveQuotes,
+      notifyEmailEnabled,
       dispatchChartCommand,
       addToast,
     ],
@@ -702,6 +740,7 @@ function V3Workspace() {
                 userEmail={userEmail}
                 onNavigate={(id, params) => navigate(id, params)}
                 onToast={addToast}
+                externalRefreshTick={alertsRefreshTick}
               />
             )
             : route.id === "bao-cao"
@@ -863,6 +902,7 @@ function V3Workspace() {
       health={aiHealth}
       onRecheckHealth={() => { void recheckAiHealth(); }}
       onExecuteAction={handleExecuteAiAction}
+      resolveReferencePrice={resolveReferencePrice}
       onNavigateProfile={() => {
         setAiOpen(false);
         navigate("ho-so");

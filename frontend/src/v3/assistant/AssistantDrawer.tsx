@@ -37,6 +37,7 @@ export interface AssistantDrawerProps {
   health: AiHealthState;
   onRecheckHealth: () => void;
   onExecuteAction: (action: SuggestedAction) => Promise<SkillExecutionResult>;
+  resolveReferencePrice?: (symbol: string) => number | null;
   onNavigateProfile: () => void;
   onClose: () => void;
   initialMessages?: ChatMessageItem[];
@@ -93,6 +94,7 @@ export function AssistantDrawer({
   health,
   onRecheckHealth,
   onExecuteAction,
+  resolveReferencePrice,
   onNavigateProfile,
   onClose,
   initialMessages,
@@ -391,7 +393,7 @@ export function AssistantDrawer({
             }
 
             const action = msg.suggestedAction;
-            const previewItems = action ? formatActionParamsPreview(action) : [];
+            const previewItems = action ? formatActionParamsPreview(action, resolveReferencePrice) : [];
             const showConfirmCard = Boolean(action && !isAutoExecutableAction(action));
             const showAppliedChip = Boolean(action && isAutoExecutableAction(action));
 

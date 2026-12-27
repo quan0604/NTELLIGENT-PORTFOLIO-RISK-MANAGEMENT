@@ -2,8 +2,10 @@ import type { SuggestedAction } from "../../api/aiChat";
 import { createAssistantSummary } from "../../api/assistant";
 import { ApiError } from "../../api/client";
 import { createReport, type ReportCreateInput } from "../../api/reports";
-import { createPriceAlert, normalizeTargetPrice, setFlag, type InstrumentRow, type WsInterval } from "../../api/workspace";
+import { createPriceAlert, setFlag, type InstrumentRow, type WsInterval } from "../../api/workspace";
+import { nf } from "../design/format";
 import type { RouteId, RouteParams } from "../router";
+import { resolveAiAlertTargetPrice } from "./price-alert-normalize";
 import type { ChartCommand, SkillExecutionResult } from "./types";
 
 export interface SkillRuntimeContext {
@@ -13,6 +15,9 @@ export interface SkillRuntimeContext {
   currentSymbol: string | null;
   currentInterval: WsInterval;
   findInstrument: (symbol: string) => InstrumentRow | undefined;
+  getReferencePrice?: (instrument: InstrumentRow) => number | null;
+  notifyEmailEnabled?: boolean | null;
+  onAlertCreated?: () => void;
   onInstrumentFlagged: (instrumentId: number) => void;
   onReportCreated: () => void;
   navigate: (route: RouteId, params?: RouteParams) => void;
@@ -75,10 +80,22 @@ export function buildReportCreateInput(
   };
 }
 
-export function formatActionParamsPreview(action: SuggestedAction): string[] {
+export function formatActionParamsPreview(
+  action: SuggestedAction,
+  resolveReferencePrice?: (symbol: string) => number | null,
+): string[] {
   switch (action.type) {
     case "price_alert": {
-      const items = [`Mã: ${action.params.symbol.toLocaleUpperCase("en-US")}`, `Giá đích: ${action.params.target_price}`];
+      const sym = action.params.symbol.toLocaleUpperCase("en-US");
+      const refPrice = resolveReferencePrice?.(action.params.symbol) ?? null;
+      const resolved = resolveAiAlertTargetPrice(action.params.target_price, refPrice);
+      const displayPrice = resolved
+        ? nf(Number(resolved.normalized), resolved.normalized.includes(".") ? 2 : 0)
+        : String(action.params.target_price);
+      const items = [
+        `Mã: ${sym}`,
+        `Giá đích: ${displayPrice}${resolved?.adjustedFromScale ? " (tự chuẩn hóa hàng nghìn)" : ""}`,
+      ];
       if (action.params.condition) items.push(`Hướng gợi ý: ${action.params.condition === "above" ? "Vượt lên trên" : "Cắt xuống dưới"}`);
       return items;
     }
@@ -130,17 +147,24 @@ export async function executeSkillAction(
         ctx.toast("Không tìm thấy mã", action.params.symbol, "warn");
         return { ok: false, message: msg };
       }
-      const normalized = normalizeTargetPrice(String(action.params.target_price));
-      if (!normalized) {
+      const refPrice = ctx.getReferencePrice?.(inst) ?? (inst.last !== null ? Number(inst.last) : null);
+      const resolved = resolveAiAlertTargetPrice(action.params.target_price, refPrice);
+      if (!resolved) {
         const msg = "Giá đích phải là số dương hợp lệ.";
         ctx.toast("Giá đích không hợp lệ", msg, "warn");
         return { ok: false, message: msg };
       }
       try {
-        await createPriceAlert(inst.id, normalized, ctx.csrfToken);
+        await createPriceAlert(inst.id, resolved.normalized, ctx.csrfToken);
+        const currentSymUpper = ctx.currentSymbol?.toLocaleUpperCase("en-US");
+        if (ctx.routeId === "bieu-do" && currentSymUpper && currentSymUpper !== inst.symbol.toLocaleUpperCase("en-US")) {
+          ctx.navigate("bieu-do", { s: inst.symbol });
+        }
         ctx.dispatchChart({ kind: "refresh_alerts" });
-        const msg = `Đã tạo cảnh báo giá ${inst.symbol} · ${normalized}`;
-        ctx.toast("Đã tạo cảnh báo giá", `${inst.symbol} · ${normalized}`);
+        ctx.onAlertCreated?.();
+        const emailHint = ctx.notifyEmailEnabled === false ? " · Đang tắt gửi email trong Hồ sơ" : "";
+        const msg = `Đã tạo cảnh báo giá ${inst.symbol} · ${resolved.normalized}${emailHint}`;
+        ctx.toast("Đã tạo cảnh báo giá", `${inst.symbol} · ${resolved.normalized}${emailHint}`);
         return { ok: true, message: msg };
       } catch (err) {
         const msg = errorMessage(err, "Không thể tạo cảnh báo giá.");
