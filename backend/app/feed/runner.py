@@ -197,6 +197,8 @@ class FeedRunner:
         self._mail_send: Callable[..., int] = mail_send or send_mail
         self._mail_sleep: Callable[[float], Any] = mail_sleep or self._sleep
         self._mail_seconds = mail_seconds
+        self._mail_wake: asyncio.Event | None = None
+        self._mail_loop: asyncio.AbstractEventLoop | None = None
         self._health: dict[str, SourceHealth] = {"spot": SourceHealth(), "futures": SourceHealth()}
         self._registry: dict[str, Registered] = {}
         self._by_source: dict[tuple[str, str], Registered] = {}
@@ -260,11 +262,28 @@ class FeedRunner:
     def on_price(self, instrument_id: int, prev: Decimal | None, price: Decimal, ts: datetime) -> None:
         """Điểm mở rộng khi giá đổi (ví dụ cảnh báo). Mặc định không làm gì."""
 
+    def _notify_mailer(self) -> None:
+        """Đánh thức vòng gửi email ngay lập tức khi vừa có cảnh báo kích hoạt."""
+        wake = self._mail_wake
+        loop = self._mail_loop
+        if wake is None or loop is None or loop.is_closed():
+            return
+        try:
+            running = asyncio.get_running_loop()
+        except RuntimeError:
+            running = None
+        if running is loop:
+            wake.set()
+        else:
+            loop.call_soon_threadsafe(wake.set)
+
     def on_alert_tick(self, instrument_id: int, source: str, prev: Decimal, price: Decimal, ts: datetime) -> None:
         """Đánh giá cảnh báo giá cho một tick đã ghi vào quote. Dùng phiên DB ngắn; kiểm thử có thể thay."""
         with self._factory() as db:
-            evaluate_price(db, instrument_id=instrument_id, source=source, prev=prev, price=price, now=ts)
+            fired = evaluate_price(db, instrument_id=instrument_id, source=source, prev=prev, price=price, now=ts)
             db.commit()
+        if fired:
+            self._notify_mailer()
 
     def _evaluate_alerts(self, instrument_id: int, source: str, price: Decimal, ts: datetime) -> None:
         """Theo dõi giá trước theo (mã, nguồn). Tick đầu của mỗi nguồn trong tiến trình chỉ đặt mốc, không đánh giá.
@@ -486,10 +505,32 @@ class FeedRunner:
             self._evaluate_alerts(tick.instrument_id, "simulated", tick.price, tick.ts)
 
     async def run_mailer(self, stop: asyncio.Event) -> None:
-        """Vòng gửi email cảnh báo: mỗi lượt chạy trong worker thread, chờ lượt trước xong rồi mới chờ và chạy lượt sau."""
-        while not stop.is_set():
-            await asyncio.to_thread(self._send_mail_once)
-            await self._mail_sleep(self._mail_seconds)
+        """Vòng gửi email cảnh báo: đánh thức ngay khi có cảnh báo kích hoạt, hoặc theo chu kỳ retry mặc định."""
+        self._mail_loop = asyncio.get_running_loop()
+        wake = asyncio.Event()
+        self._mail_wake = wake
+        try:
+            while not stop.is_set():
+                wake.clear()
+                await asyncio.to_thread(self._send_mail_once)
+                if stop.is_set() or wake.is_set():
+                    continue
+                sleep_task = asyncio.ensure_future(self._mail_sleep(self._mail_seconds))
+                wake_task = asyncio.create_task(wake.wait())
+                stop_task = asyncio.create_task(stop.wait())
+                try:
+                    _done, pending = await asyncio.wait(
+                        {sleep_task, wake_task, stop_task},
+                        return_when=asyncio.FIRST_COMPLETED,
+                    )
+                finally:
+                    for pending_task in (sleep_task, wake_task, stop_task):
+                        if not pending_task.done():
+                            pending_task.cancel()
+                    await asyncio.gather(sleep_task, wake_task, stop_task, return_exceptions=True)
+        finally:
+            self._mail_wake = None
+            self._mail_loop = None
 
     # ---------- Twelve Data EUR/USD (chỉ khi IPRM_EURUSD_LIVE=true) ----------
 
