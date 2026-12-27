@@ -70,6 +70,9 @@ export class ChartEngine {
   private mouse: { x: number; y: number } | null = null;
   private drag: { kind: "pan" | "scale"; lx: number; ly: number } | null = null;
   private activePointer: number | null = null;
+  private readonly touchPointers = new Map<number, { x: number; y: number }>();
+  private pinch: { dist: number; midX: number; midY: number; bw: number } | null = null;
+  private lastTap: { time: number; x: number; y: number } | null = null;
   private raf = 0;
   private w = 0;
   private h = 0;
@@ -373,6 +376,30 @@ export class ChartEngine {
     this.draw();
   }
 
+  zoomBy(factor: number): void {
+    if (!Number.isFinite(factor) || factor <= 0) return;
+    if (this.w > 0) {
+      this.zx = Math.max(1, this.w - PRICE_AXIS_W) / 2;
+    } else {
+      this.zx = null;
+    }
+    this.bwT = Math.max(MIN_BW, Math.min(MAX_BW, this.bwT * factor));
+    if (prefersReducedMotion()) {
+      this.setWidth(this.bwT);
+      this.draw();
+    } else {
+      this.loop();
+    }
+  }
+
+  scrollToLatest(): void {
+    this.off = 0;
+    this.zx = null;
+    this.manualRange = null;
+    this.priceReferenceSpan = null;
+    this.draw();
+  }
+
   getBars(): readonly Bar[] {
     return this.data;
   }
@@ -587,6 +614,9 @@ export class ChartEngine {
     target.removeEventListener("dblclick", this.onDoubleClick as EventListener);
     target.removeEventListener("contextmenu", this.onContextMenu as EventListener);
     this.cv.removeEventListener("keydown", this.onKeyDown as EventListener);
+    this.touchPointers.clear();
+    this.pinch = null;
+    this.lastTap = null;
     this.finishPointer();
     void this.alerts;
     void this.indicators;
@@ -704,7 +734,39 @@ export class ChartEngine {
   }
 
   private readonly onPointerDown = (e: PointerEvent) => {
-    if (e.button !== 0 || e.target !== this.cv || this.activePointer !== null) return;
+    if (e.button !== 0 || e.target !== this.cv) return;
+    if (e.pointerType === "touch") {
+      this.touchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.touchPointers.size === 2) {
+        const [p1, p2] = Array.from(this.touchPointers.values());
+        const e1 = this.toEnginePoint(p1.x, p1.y);
+        const e2 = this.toEnginePoint(p2.x, p2.y);
+        const dist = Math.max(1, Math.hypot(e2.x - e1.x, e2.y - e1.y));
+        const midX = (e1.x + e2.x) / 2;
+        const midY = (e1.y + e2.y) / 2;
+        this.drag = null;
+        this.activePointer = null;
+        this.lastTap = null;
+        this.pinch = { dist, midX, midY, bw: this.bw };
+        try { this.cv.setPointerCapture?.(e.pointerId); } catch { /* Pointer may already be released. */ }
+        return;
+      }
+      if (this.touchPointers.size > 2) return;
+      if (!this.picking && !this.drawingInteraction.getTool()) {
+        const { x: tx, y: ty } = this.toEnginePoint(e.clientX, e.clientY);
+        const now = Date.now();
+        if (this.lastTap && now - this.lastTap.time < 300 && Math.hypot(tx - this.lastTap.x, ty - this.lastTap.y) < 24) {
+          this.lastTap = null;
+          this.touchPointers.delete(e.pointerId);
+          this.resetView();
+          return;
+        }
+        this.lastTap = { time: now, x: tx, y: ty };
+      } else {
+        this.lastTap = null;
+      }
+    }
+    if (this.activePointer !== null) return;
     const { x: mx, y: my } = this.toEnginePoint(e.clientX, e.clientY);
     if (this.picking) {
       if (mx >= this.w - PRICE_AXIS_W) return;
@@ -743,6 +805,23 @@ export class ChartEngine {
   };
 
   private readonly onPointerMove = (e: PointerEvent) => {
+    if (e.pointerType === "touch" && this.touchPointers.has(e.pointerId)) {
+      this.touchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.pinch && this.touchPointers.size >= 2) {
+        const [p1, p2] = Array.from(this.touchPointers.values());
+        const e1 = this.toEnginePoint(p1.x, p1.y);
+        const e2 = this.toEnginePoint(p2.x, p2.y);
+        const dist = Math.max(1, Math.hypot(e2.x - e1.x, e2.y - e1.y));
+        const midX = (e1.x + e2.x) / 2;
+        const pw = Math.max(1, this.w - PRICE_AXIS_W);
+        this.zx = Math.max(0, Math.min(midX, pw));
+        const nextBw = Math.max(MIN_BW, Math.min(MAX_BW, this.pinch.bw * (dist / this.pinch.dist)));
+        this.bwT = nextBw;
+        this.setWidth(nextBw);
+        this.draw();
+        return;
+      }
+    }
     if (this.activePointer !== null && e.pointerId !== undefined && e.pointerId !== this.activePointer) return;
     const { x: mx, y: my } = this.toEnginePoint(e.clientX, e.clientY);
     this.mouse = { x: mx, y: my };
@@ -782,12 +861,44 @@ export class ChartEngine {
   };
 
   private readonly onPointerUp = (e: PointerEvent) => {
+    if (e.pointerType === "touch") {
+      this.touchPointers.delete(e.pointerId);
+      if (this.pinch) {
+        if (this.touchPointers.size < 2) {
+          this.pinch = null;
+          if (this.touchPointers.size === 1) {
+            const [remId, remPos] = this.touchPointers.entries().next().value as [number, { x: number; y: number }];
+            this.activePointer = remId;
+            this.drag = { kind: "pan", lx: remPos.x, ly: remPos.y };
+          } else {
+            this.finishPointer();
+          }
+          this.draw();
+        }
+        return;
+      }
+    }
     if (e.pointerId !== undefined && e.pointerId !== this.activePointer) return;
     this.finishPointer();
     this.draw();
   };
 
   private readonly onPointerCancel = (e: PointerEvent) => {
+    if (e.pointerType === "touch") {
+      this.touchPointers.delete(e.pointerId);
+      if (this.pinch && this.touchPointers.size < 2) {
+        this.pinch = null;
+        if (this.touchPointers.size === 1) {
+          const [remId, remPos] = this.touchPointers.entries().next().value as [number, { x: number; y: number }];
+          this.activePointer = remId;
+          this.drag = { kind: "pan", lx: remPos.x, ly: remPos.y };
+        } else {
+          this.finishPointer();
+        }
+        this.draw();
+        return;
+      }
+    }
     if (e.pointerId !== undefined && e.pointerId !== this.activePointer) return;
     this.finishPointer();
     this.mouse = null;

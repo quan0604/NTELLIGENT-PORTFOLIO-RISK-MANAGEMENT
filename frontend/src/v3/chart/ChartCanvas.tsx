@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { InstrumentBar, WsInterval } from "../../api/workspace";
 import { planRender } from "../../v2/workspace/live-model";
 import { arrow, nf, pct } from "../design/format";
@@ -65,6 +65,12 @@ export function syncEngineBars(
   return "update";
 }
 
+export interface ChartCanvasHandle {
+  zoomBy: (factor: number) => void;
+  scrollToLatest: () => void;
+  resetView: () => void;
+}
+
 export interface ChartCanvasProps {
   symbol: string;
   interval: WsInterval;
@@ -99,7 +105,7 @@ export interface ChartCanvasProps {
   engineRefOut?: React.MutableRefObject<ChartEngine | null>;
 }
 
-export function ChartCanvas({
+export const ChartCanvas = forwardRef<ChartCanvasHandle, ChartCanvasProps>(function ChartCanvas({
   symbol,
   interval,
   sourceLabel,
@@ -126,9 +132,15 @@ export function ChartCanvas({
   onDrawingsChange,
   onDrawingStateChange,
   engineRefOut,
-}: ChartCanvasProps) {
+}, ref) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<ChartEngine | null>(null);
+
+  useImperativeHandle(ref, () => ({
+    zoomBy: (factor: number) => engineRef.current?.zoomBy(factor),
+    scrollToLatest: () => engineRef.current?.scrollToLatest(),
+    resetView: () => engineRef.current?.resetView(),
+  }), []);
   const onContextMenuRef = useRef(onContextMenu);
   onContextMenuRef.current = onContextMenu;
   const onPickReplayRef = useRef(onPickReplay);
@@ -266,7 +278,7 @@ export function ChartCanvas({
 
   return (
     <div className={`chart-wrap${replayPicking ? " picking" : ""}${drawingTool ? " drawing" : ""}`} id="cw">
-      <canvas ref={canvasRef} id="cv" tabIndex={0} role="img" aria-label={ariaLabel} />
+      <canvas ref={canvasRef} id="cv" tabIndex={0} role="img" aria-label={ariaLabel} style={{ touchAction: "none" }} />
       <div className="chart-overlay-top">
         <div className="legend" id="legend">
         <b>{symbol}</b>
@@ -375,4 +387,4 @@ export function ChartCanvas({
       )}
     </div>
   );
-}
+});

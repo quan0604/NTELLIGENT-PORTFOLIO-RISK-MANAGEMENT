@@ -604,4 +604,98 @@ describe("v3 ChartEngine", () => {
     const drawnTexts = ctx.fillText.mock.calls.map((call) => String(call[0]));
     expect(drawnTexts).toContain("T2 28 Th9 '26");
   });
+
+  it("supports zoomBy(factor) clamped to [MIN_BW, MAX_BW] and scrollToLatest()", async () => {
+    vi.stubGlobal("window", { devicePixelRatio: 1, matchMedia: () => ({ matches: true }) });
+    vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => "#ffffff" }));
+    const { ChartEngine } = await import("./ChartEngine");
+    const { DEFAULT_BW, MIN_BW, MAX_BW } = await import("./scales");
+    const { canvas } = makeMockCanvas();
+    const engine = new ChartEngine(canvas as unknown as HTMLCanvasElement, {
+      symbol: "BTCUSDT", sourceLabel: "Test", priceDigits: 2, intervalMs: 60_000,
+    });
+    engine.setBars(Array.from({ length: 120 }, (_, i) => ({
+      t: i * 60_000, o: 100 + i, h: 105 + i, l: 95 + i, c: 102 + i, v: 10,
+    })));
+
+    engine.zoomBy(1.25);
+    expect(engine.getViewState().barWidthTarget).toBeCloseTo(DEFAULT_BW * 1.25, 6);
+    expect(engine.getViewState().barWidth).toBeCloseTo(DEFAULT_BW * 1.25, 6);
+
+    engine.zoomBy(0.8);
+    expect(engine.getViewState().barWidthTarget).toBeCloseTo(DEFAULT_BW, 6);
+
+    engine.zoomBy(1000);
+    expect(engine.getViewState().barWidthTarget).toBe(MAX_BW);
+    engine.zoomBy(0.0001);
+    expect(engine.getViewState().barWidthTarget).toBe(MIN_BW);
+
+    // Reset, pan left then scrollToLatest resets offset to 0
+    engine.resetView();
+    for (let i = 0; i < 6; i++) engine.handleKey("ArrowLeft");
+    expect(engine.getViewState().offset).toBeGreaterThan(0);
+    engine.scrollToLatest();
+    expect(engine.getViewState().offset).toBe(0);
+
+    engine.destroy();
+  });
+
+  it("supports 2-finger pinch-to-zoom, safe single-finger lift, and double-tap resetView()", async () => {
+    vi.stubGlobal("window", { devicePixelRatio: 1, matchMedia: () => ({ matches: true }) });
+    vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => "#ffffff" }));
+    const { ChartEngine } = await import("./ChartEngine");
+    const { DEFAULT_BW } = await import("./scales");
+    const { canvas, listeners } = makeMockCanvas();
+    const engine = new ChartEngine(canvas as unknown as HTMLCanvasElement, {
+      symbol: "BTCUSDT", sourceLabel: "Test", priceDigits: 2, intervalMs: 60_000,
+    });
+    engine.setBars(Array.from({ length: 120 }, (_, i) => ({
+      t: i * 60_000, o: 100 + i, h: 105 + i, l: 95 + i, c: 102 + i, v: 10,
+    })));
+    const fire = (type: string, event: object) => Array.from(listeners.get(type) ?? [])[0](event as Event);
+    const touch = (pointerId: number, x: number, y: number) => ({
+      target: canvas, button: 0, pointerId, pointerType: "touch", clientX: x, clientY: y,
+    });
+
+    // Pinch out: 2 touches starting 100px apart, moving to 200px apart -> barWidth doubles
+    fire("pointerdown", touch(10, 300, 200));
+    fire("pointerdown", touch(11, 400, 200));
+    fire("pointermove", touch(10, 250, 200));
+    fire("pointermove", touch(11, 450, 200));
+    const pinchedBw = engine.getViewState().barWidth;
+    expect(pinchedBw).toBeCloseTo(DEFAULT_BW * 2, 5);
+
+    // Lift finger 11: remaining finger 10 resets anchor cleanly (no jump on lift or tiny move)
+    const offsetBeforeLift = engine.getViewState().offset;
+    fire("pointerup", touch(11, 450, 200));
+    expect(engine.getViewState().offset).toBeCloseTo(offsetBeforeLift, 6);
+    fire("pointermove", touch(10, 252, 200));
+    expect(Math.abs(engine.getViewState().offset - offsetBeforeLift)).toBeLessThan(1);
+    fire("pointerup", touch(10, 252, 200));
+
+    // Double-tap resets view when no drawing tool is active
+    const nowSpy = vi.spyOn(Date, "now");
+    nowSpy.mockReturnValue(1000);
+    fire("pointerdown", touch(20, 400, 200));
+    fire("pointerup", touch(20, 400, 200));
+    nowSpy.mockReturnValue(1180);
+    fire("pointerdown", touch(21, 405, 202));
+    fire("pointerup", touch(21, 405, 202));
+    expect(engine.getViewState()).toEqual({ offset: 0, barWidth: DEFAULT_BW, barWidthTarget: DEFAULT_BW });
+
+    // Double-tap must NOT reset view while a drawing tool is active
+    engine.zoomBy(1.5);
+    const zoomedBw = engine.getViewState().barWidth;
+    engine.setDrawingTool("horizontal");
+    nowSpy.mockReturnValue(2000);
+    fire("pointerdown", touch(22, 300, 200));
+    fire("pointerup", touch(22, 300, 200));
+    nowSpy.mockReturnValue(2150);
+    fire("pointerdown", touch(23, 302, 201));
+    fire("pointerup", touch(23, 302, 201));
+    expect(engine.getViewState().barWidth).toBeCloseTo(zoomedBw, 5);
+
+    nowSpy.mockRestore();
+    engine.destroy();
+  });
 });
