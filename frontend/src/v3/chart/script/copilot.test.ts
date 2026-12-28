@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AiChatMeta, StreamHandlers } from "../../../api/aiChat";
-import { computeLineDiff, MAX_AUTO_FIX_ROUNDS, runScriptCopilot, type CopilotProposal } from "./copilot";
+import {
+  computeLineDiff,
+  MAX_AUTO_FIX_ROUNDS,
+  normalizeOscillatorOverlay,
+  runScriptCopilot,
+  type CopilotProposal,
+} from "./copilot";
 
 const VALID_CODE = 'indicator("RSI")\nr = ta.rsi(close, 14)\nplot(r)';
 const BROKEN_CODE = 'indicator("RSI")\nfor i = 0 to 3\nplot(r)';
@@ -230,5 +236,13 @@ describe("runScriptCopilot", () => {
     expect(outcome.status).toBe("ready");
     const body = calls[0].body as { user_context: { script_context: { code?: string } } };
     expect(body.user_context.script_context.code).toBeUndefined();
+  });
+
+  it("forces overlay=false for pure oscillator indicators like RSI 14 while preserving SMA overlay=true", () => {
+    const rsiCode = '//@version=5\nindicator("RSI 14", overlay=true)\nr = ta.rsi(close, 14)\nplot(r, color=color.orange)';
+    expect(normalizeOscillatorOverlay(rsiCode)).toContain('indicator("RSI 14", overlay=false)');
+
+    const smaCode = '//@version=5\nindicator("SMA 10", overlay=true)\ns = ta.sma(close, 10)\nplot(s, color=color.yellow)';
+    expect(normalizeOscillatorOverlay(smaCode)).toContain('indicator("SMA 10", overlay=true)');
   });
 });

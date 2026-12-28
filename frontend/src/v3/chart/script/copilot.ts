@@ -177,6 +177,23 @@ function scriptProposeAction(meta: AiChatMeta | null): Extract<SuggestedAction, 
   return action && action.type === "script_propose" ? action : null;
 }
 
+const OSCILLATOR_CALL_RE = /\bta\.(?:rsi|macd|stoch|atr)\s*\(/i;
+const PRICE_OVERLAY_CALL_RE = /\bta\.(?:sma|ema|bb|vwap|highest|lowest)\s*\(/i;
+
+/**
+ * Chuẩn hóa `overlay=false` cho chỉ báo dao động thuần (RSI/MACD/Stoch/ATR) nếu AI lỡ sinh
+ * `overlay=true`, tránh vẽ đường 0–100 đè lên trục giá nến. Giữ nguyên `strategy(...)` và
+ * các chỉ báo có đường trên giá (SMA/EMA/BB/VWAP).
+ */
+export function normalizeOscillatorOverlay(code: string): string {
+  if (!/\bindicator\s*\(/i.test(code)) return code;
+  if (!OSCILLATOR_CALL_RE.test(code) || PRICE_OVERLAY_CALL_RE.test(code)) return code;
+  return code.replace(
+    /(\bindicator\s*\([^)]*\boverlay\s*=\s*)true\b/i,
+    "$1false",
+  );
+}
+
 export async function runScriptCopilot(params: RunScriptCopilotParams): Promise<CopilotOutcome> {
   const streamFn = params.streamFn ?? streamAiChat;
   const { onPhase, signal } = params;
@@ -221,7 +238,8 @@ export async function runScriptCopilot(params: RunScriptCopilotParams): Promise<
     }
 
     const propose = scriptProposeAction(round.meta);
-    const code = propose?.params.code?.trim() ? propose.params.code : extractPineCodeBlock(round.fullText);
+    const rawCode = propose?.params.code?.trim() ? propose.params.code : extractPineCodeBlock(round.fullText);
+    const code = rawCode ? normalizeOscillatorOverlay(rawCode) : null;
     if (!code && round.meta?.guard_blocked) {
       onPhase({ phase: "error", round: roundsUsed });
       return {

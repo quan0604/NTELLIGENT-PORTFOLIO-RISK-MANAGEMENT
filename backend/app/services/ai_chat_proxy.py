@@ -45,7 +45,9 @@ _MAX_V1_CODE_CHARS = 4000
 
 _PINE_SUBSET_NOTE = (
     "Chỉ dùng tập con Pine v5 được hỗ trợ: indicator, strategy, input.int, input.float, "
-    "ta.sma, ta.ema, ta.rsi, ta.crossover, ta.crossunder, plot, strategy.entry, strategy.close, color.*."
+    "ta.sma, ta.ema, ta.rsi, ta.crossover, ta.crossunder, plot, strategy.entry, strategy.close, color.*. "
+    "Dùng overlay=true cho chỉ báo vẽ trên nến (SMA, EMA, BB, VWAP); "
+    "BẮT BUỘC dùng overlay=false cho chỉ báo dao động ở khung phụ (RSI, MACD, Stochastic, ATR)."
 )
 
 

@@ -77,6 +77,7 @@ def test_v1_compat_create_omits_template_code_and_trigger_phrases():
     assert "BTCUSDT" in payload["message"]
     assert "5m" in payload["message"]
     assert "```pine" in payload["message"]
+    assert "overlay=false" in payload["message"]
 
 
 def test_v1_compat_fix_includes_error_and_bounded_code_without_trigger_phrases():
