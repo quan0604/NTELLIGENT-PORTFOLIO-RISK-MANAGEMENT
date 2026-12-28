@@ -194,6 +194,47 @@ export function normalizeOscillatorOverlay(code: string): string {
   );
 }
 
+/**
+ * Chuẩn hóa cú pháp Pine v4/v5 phổ biến mà LLM thường sinh nhưng tập con IPRM cần dạng chuẩn:
+ * - Chuyển `strategy.entry(..., when=COND)` và `strategy.close(..., when=COND)` sang khối `if COND`.
+ * - Nâng `indicator(...)` lên `strategy(...)` nếu trong mã có lệnh `strategy.entry/close/exit`.
+ * - Bổ sung dòng khai báo `strategy(...)` / `indicator(...)` nếu AI lỡ bỏ sót dòng đầu.
+ */
+export function normalizeAiPineSyntax(code: string): string {
+  const rawLines = code.split(/\r?\n/);
+  const outLines: string[] = [];
+
+  for (const line of rawLines) {
+    const entryWhen = line.match(/^(\s*)(strategy\.(?:entry|close|close_all)\s*\()(.+),\s*when\s*=\s*(.+)\)\s*$/);
+    if (entryWhen) {
+      const [, indent, callHead, argsBeforeWhen, cond] = entryWhen;
+      outLines.push(`${indent}if ${cond.trim()}`);
+      outLines.push(`${indent}    ${callHead}${argsBeforeWhen.trim()})`);
+      continue;
+    }
+    outLines.push(line);
+  }
+
+  let result = outLines.join("\n");
+  const hasStrategyCmd = /\bstrategy\.(?:entry|close|close_all|exit)\s*\(/i.test(result);
+  const hasHeader = /^\s*(?:indicator|strategy)\s*\(/m.test(result);
+
+  if (hasStrategyCmd && /^\s*indicator\s*\(/m.test(result)) {
+    result = result.replace(/^(\s*)indicator(\s*\()/m, "$1strategy$2");
+  } else if (!hasHeader) {
+    const header = hasStrategyCmd
+      ? 'strategy("Chiến lược AI", overlay=true)'
+      : 'indicator("Chỉ báo AI", overlay=true)';
+    if (/^\s*\/\/\s*@version\s*=\s*5/m.test(result)) {
+      result = result.replace(/^(\s*\/\/\s*@version\s*=\s*5[^\n]*)/m, `$1\n${header}`);
+    } else {
+      result = `//@version=5\n${header}\n${result}`;
+    }
+  }
+
+  return normalizeOscillatorOverlay(result);
+}
+
 export async function runScriptCopilot(params: RunScriptCopilotParams): Promise<CopilotOutcome> {
   const streamFn = params.streamFn ?? streamAiChat;
   const { onPhase, signal } = params;
@@ -240,7 +281,7 @@ export async function runScriptCopilot(params: RunScriptCopilotParams): Promise<
 
     const propose = scriptProposeAction(round.meta);
     const rawCode = propose?.params.code?.trim() ? propose.params.code : extractPineCodeBlock(round.fullText);
-    const code = rawCode ? normalizeOscillatorOverlay(rawCode) : null;
+    const code = rawCode ? normalizeAiPineSyntax(rawCode) : null;
     if (!code && round.meta?.guard_blocked) {
       onPhase({ phase: "error", round: roundsUsed });
       return {

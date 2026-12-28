@@ -74,6 +74,7 @@ const TA_FUNCTIONS: readonly TaFunctionName[] = [
   "rsi",
   "macd",
   "bb",
+  "stdev",
   "atr",
   "stoch",
   "highest",
@@ -485,6 +486,7 @@ class LineParser {
         if (args[3].kind === "var") args[3] = { kind: "const", value: len };
         break;
       }
+      case "stdev":
       case "highest":
       case "lowest": {
         if (args.length !== 2) this.fail(`ta.${fn} cần 2 đối số: nguồn và độ dài.`);
@@ -784,6 +786,10 @@ export function compileScript(code: string): CompileResult {
       if ((head === "indicator" || head === "strategy") && parser.isSymbol("(", 1)) {
         parser.next();
         parser.expectSymbol("(");
+        if (parser.isIdent("title") && parser.isSymbol("=", 1)) {
+          parser.next();
+          parser.expectSymbol("=");
+        }
         const title = parser.expectString('Tên chỉ báo/chiến lược phải là chuỗi trong ngoặc kép, ví dụ indicator("RSI").');
         let overlay = true;
         let commission = 0;
@@ -798,7 +804,7 @@ export function compileScript(code: string): CompileResult {
             }
             overlay = (valueTok as { kind: "ident"; name: string }).name === "true";
           } else if (argName === "commission_value" || argName === "slippage") {
-            const value = constValue(parser.parseExpr());
+            const value = constValue(parser.parseExpr(), constVars);
             if (value === undefined || !Number.isFinite(value)) {
               failAt(lineNo, `${argName} phải là hằng số.`);
             }
@@ -806,6 +812,12 @@ export function compileScript(code: string): CompileResult {
             else slippage = value as number;
           } else if (parser.peek()?.kind === "string") {
             parser.next();
+          } else if (parser.isIdent("true") || parser.isIdent("false")) {
+            parser.next();
+          } else if (parser.peek()?.kind === "ident" && parser.isSymbol(".", 1)) {
+            parser.next();
+            parser.next();
+            if (parser.peek()?.kind === "ident") parser.next();
           } else {
             parser.parseExpr();
           }
@@ -846,6 +858,13 @@ export function compileScript(code: string): CompileResult {
             title = parser.expectString('title của plot phải là chuỗi trong ngoặc kép.');
           } else if (parser.peek()?.kind === "string") {
             parser.next();
+          } else if (parser.isIdent("true") || parser.isIdent("false")) {
+            parser.next();
+          } else if (parser.peek()?.kind === "ident" && parser.isSymbol(".", 1)) {
+            // Bỏ qua hằng kiểu hiển thị Pine như style=plot.style_line, linestyle=...
+            parser.next();
+            parser.next();
+            if (parser.peek()?.kind === "ident") parser.next();
           } else {
             parser.parseExpr();
           }
@@ -881,6 +900,12 @@ export function compileScript(code: string): CompileResult {
             color = PCOL[key];
           } else if (parser.peek()?.kind === "string") {
             parser.next();
+          } else if (parser.isIdent("true") || parser.isIdent("false")) {
+            parser.next();
+          } else if (parser.peek()?.kind === "ident" && parser.isSymbol(".", 1)) {
+            parser.next();
+            parser.next();
+            if (parser.peek()?.kind === "ident") parser.next();
           } else {
             parser.parseExpr();
           }

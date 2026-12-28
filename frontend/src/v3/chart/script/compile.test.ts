@@ -25,7 +25,7 @@ describe("v3 script compiler, templates, and highlighter", () => {
       ok: false,
       error: {
         line: 4,
-        message: 'Bản này chưa hỗ trợ hàm "ta.wma". Hỗ trợ: ta.sma, ta.ema, ta.rsi, ta.macd, ta.bb, ta.atr, ta.stoch, ta.highest, ta.lowest, ta.vwap, ta.crossover, ta.crossunder.',
+        message: 'Bản này chưa hỗ trợ hàm "ta.wma". Hỗ trợ: ta.sma, ta.ema, ta.rsi, ta.macd, ta.bb, ta.stdev, ta.atr, ta.stoch, ta.highest, ta.lowest, ta.vwap, ta.crossover, ta.crossunder.',
       },
     });
 

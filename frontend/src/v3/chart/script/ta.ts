@@ -273,3 +273,40 @@ export function vwapSeries(prices: Series, volumes: Series): (number | null)[] {
   }
   return out;
 }
+
+
+/** Độ lệch chuẩn dân số (population stdev) trong cửa sổ `len` nến, null-safe. */
+export function stdevSeries(src: Series, len: number): (number | null)[] {
+  const out = new Array<number | null>(src.length).fill(null);
+  if (len <= 0) return out;
+  let sum = 0;
+  let sumSq = 0;
+  let count = 0;
+  const win: number[] = [];
+  for (let i = 0; i < src.length; i += 1) {
+    const val = src[i];
+    if (val === null || val === undefined || !Number.isFinite(val)) {
+      sum = 0;
+      sumSq = 0;
+      count = 0;
+      win.length = 0;
+      continue;
+    }
+    win.push(val);
+    sum += val;
+    sumSq += val * val;
+    count += 1;
+    if (count > len) {
+      const old = win.shift()!;
+      sum -= old;
+      sumSq -= old * old;
+      count -= 1;
+    }
+    if (count === len) {
+      const mean = sum / len;
+      const variance = Math.max(0, sumSq / len - mean * mean);
+      out[i] = finiteOrNull(Math.sqrt(variance));
+    }
+  }
+  return out;
+}

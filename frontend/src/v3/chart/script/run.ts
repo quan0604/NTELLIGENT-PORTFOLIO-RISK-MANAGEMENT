@@ -8,6 +8,7 @@ import {
   lowestSeries,
   macdSeries,
   rsiNullable,
+  stdevSeries,
   stochSeries,
   vwapSeries,
   type Series,
@@ -209,6 +210,8 @@ export function runScript(bars: readonly Bar[], program: CompiledProgram): RunRe
             return ema(argSeries[0] ?? nullSeriesArray, lenOf(expr.args[1], 14));
           case "rsi":
             return rsiNullable(argSeries[0] ?? nullSeriesArray, lenOf(expr.args[1], 14));
+          case "stdev":
+            return stdevSeries(argSeries[0] ?? nullSeriesArray, lenOf(expr.args[1], 20));
           case "atr":
             return atrSeries(
               env.get("high") ?? nullSeriesArray,

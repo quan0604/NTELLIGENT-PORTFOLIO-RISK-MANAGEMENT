@@ -22,6 +22,7 @@ export type TaFunctionName =
   | "rsi"
   | "macd"
   | "bb"
+  | "stdev"
   | "atr"
   | "stoch"
   | "highest"

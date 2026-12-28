@@ -3,10 +3,12 @@ import type { AiChatMeta, StreamHandlers } from "../../../api/aiChat";
 import {
   computeLineDiff,
   MAX_AUTO_FIX_ROUNDS,
+  normalizeAiPineSyntax,
   normalizeOscillatorOverlay,
   runScriptCopilot,
   type CopilotProposal,
 } from "./copilot";
+import { compileScript } from "./compile";
 
 const VALID_CODE = 'indicator("RSI")\nr = ta.rsi(close, 14)\nplot(r)';
 const BROKEN_CODE = 'indicator("RSI")\nfor i = 0 to 3\nplot(r)';
@@ -254,5 +256,53 @@ describe("runScriptCopilot", () => {
     const outcome = await runScriptCopilot(baseParams({ streamFn: streamFn as never }) as never);
     expect(outcome.status).toBe("ready");
     expect(calls).toHaveLength(2);
+  });
+
+  it("normalizes and compiles all 3 real AI strategies (EMA, RSI, BB) from QA screenshot", () => {
+    const emaAi = [
+      'strategy("Cắt EMA 9 và EMA 21", overlay=true)',
+      "ema9 = ta.ema(close, 9)",
+      "ema21 = ta.ema(close, 21)",
+      "buy_signal = ta.crossover(ema9, ema21)",
+      "sell_signal = ta.crossunder(ema9, ema21)",
+      'strategy.entry("Buy", strategy.long, when=buy_signal)',
+      'strategy.close("Buy", when=sell_signal)',
+    ].join("\n");
+    const emaRes = compileScript(normalizeAiPineSyntax(emaAi));
+    expect(emaRes.ok).toBe(true);
+
+    const rsiAi = [
+      "r = ta.rsi(close, 14)",
+      "buyCondition = ta.crossover(r, 30)",
+      "sellCondition = ta.crossunder(r, 70)",
+      'plot(r, color=color.purple, title="RSI", overlay=false)',
+      "hline(30, color=color.gray, linestyle=hline.style_dashed)",
+      "hline(70, color=color.gray, linestyle=hline.style_dashed)",
+      'strategy.entry("Buy", strategy.long, when=buyCondition)',
+      'strategy.close("Buy", when=sellCondition)',
+    ].join("\n");
+    const rsiRes = compileScript(normalizeAiPineSyntax(rsiAi));
+    expect(rsiRes.ok).toBe(true);
+
+    const bbAi = [
+      'indicator(title="Bollinger Bands Strategy", overlay=true)',
+      'len = input.int(20, title="Period")',
+      'dev = input.float(2.0, title="Std Deviation")',
+      "src = close",
+      "mid = ta.sma(src, len)",
+      "dev_std = ta.stdev(src, len) * dev",
+      "upper = mid + dev_std",
+      "lower = mid - dev_std",
+      'plot(mid, color=color.orange, title="Midline", style=plot.style_line)',
+      'plot(upper, color=color.red, title="Upper Band", style=plot.style_line)',
+      'plot(lower, color=color.green, title="Lower Band", style=plot.style_line)',
+      'strategy.entry("Long", strategy.long, when=ta.crossover(close, lower))',
+      'strategy.close("Long", when=ta.crossunder(close, upper))',
+    ].join("\n");
+    const bbRes = compileScript(normalizeAiPineSyntax(bbAi));
+    expect(bbRes.ok).toBe(true);
+    if (bbRes.ok) {
+      expect(bbRes.program.isStrategy).toBe(true);
+    }
   });
 });
