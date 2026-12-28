@@ -26,6 +26,7 @@ import {
   parseSafeBlocks,
   updateMessageActionState,
 } from "./assistant-model";
+import { inferPriceAlertActionFromPrompt } from "./price-alert-normalize";
 import { formatActionParamsPreview } from "./skills";
 import type { ChatMessageItem, SkillExecutionResult } from "./types";
 
@@ -187,6 +188,16 @@ export function AssistantDrawer({
     () => getSuggestedPrompts(routeId, instrumentSymbol),
     [routeId, instrumentSymbol],
   );
+
+  // Gỡ focus bên trong drawer khi đóng để tránh cảnh báo trình duyệt "Blocked aria-hidden on an element".
+  useEffect(() => {
+    if (open) return;
+    if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) {
+      if (document.activeElement.closest(".ai-drawer")) {
+        document.activeElement.blur();
+      }
+    }
+  }, [open]);
 
   // Tải danh sách phiên đã lưu từ PostgreSQL (độc lập với trạng thái kết nối AI upstream).
   useEffect(() => {
@@ -395,9 +406,15 @@ export function AssistantDrawer({
             },
             onMeta: (meta) => {
               if (!isCurrentStream()) return;
-              setMessages((prev) => applyStreamMeta(prev, botMsgId, meta));
-              if (meta.suggested_action && isAutoExecutableAction(meta.suggested_action)) {
-                void runActionForMessage(botMsgId, meta.suggested_action, true);
+              const effectiveAction =
+                meta.suggested_action
+                ?? (!meta.guard_blocked ? inferPriceAlertActionFromPrompt(text, instrumentSymbol) : null);
+              const effectiveMeta = effectiveAction && !meta.suggested_action
+                ? { ...meta, suggested_action: effectiveAction }
+                : meta;
+              setMessages((prev) => applyStreamMeta(prev, botMsgId, effectiveMeta));
+              if (effectiveMeta.suggested_action && isAutoExecutableAction(effectiveMeta.suggested_action)) {
+                void runActionForMessage(botMsgId, effectiveMeta.suggested_action, true);
               }
             },
             onError: (errMsg) => {

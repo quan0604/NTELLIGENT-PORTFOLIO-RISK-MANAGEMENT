@@ -368,7 +368,13 @@ export function RiskPage({
             </table>
           ) : (
             <p className="mut" style={{ margin: 0 }}>
-              {risk.correlation?.reason ?? "Chưa đủ dữ liệu tương quan giữa các mã."}
+              {(() => {
+                const reason = risk.correlation?.reason;
+                if (reason === "no_positions") return "Chưa có vị thế trong danh mục để tính tương quan.";
+                if (reason === "single_position") return "Cần tối thiểu 2 vị thế khác nhau để tính tương quan.";
+                if (reason === "insufficient_data") return "Chưa đủ dữ liệu lịch sử để tính tương quan.";
+                return reason ?? "Chưa đủ dữ liệu tương quan giữa các mã.";
+              })()}
             </p>
           )}
         </div>

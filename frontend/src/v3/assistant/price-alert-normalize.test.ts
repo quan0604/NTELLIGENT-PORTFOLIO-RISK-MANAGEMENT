@@ -31,3 +31,23 @@ describe("AI price alert normalization", () => {
     expect(resolveAiAlertTargetPrice("0", 49400)).toBeNull();
   });
 });
+
+
+import { inferPriceAlertActionFromPrompt } from "./price-alert-normalize";
+
+describe("inferPriceAlertActionFromPrompt", () => {
+  it("infers price_alert action when LLM omits meta.suggested_action", () => {
+    const action = inferPriceAlertActionFromPrompt("Đặt cảnh báo BTCUSDT vượt 120000");
+    expect(action).toEqual({
+      type: "price_alert",
+      label: "Đặt cảnh báo BTCUSDT",
+      params: { symbol: "BTCUSDT", target_price: 120000, condition: "above" },
+      confirm_required: true,
+    });
+
+    const below = inferPriceAlertActionFromPrompt("Tạo cảnh báo EUR/USD dưới 1,0550");
+    expect(below?.params).toEqual({ symbol: "EURUSD", target_price: 1.055, condition: "below" });
+
+    expect(inferPriceAlertActionFromPrompt("Giá BTC hôm nay bao nhiêu?")).toBeNull();
+  });
+});

@@ -584,13 +584,37 @@ export async function auditAiScriptApply(
 
 /**
  * Trích khối mã Pine đầu tiên trong văn bản AI trả lời (dự phòng khi upstream không
- * trả `suggested_action` loại `script_propose`). Trả `null` khi không có khối hợp lệ.
+ * trả `suggested_action` loại `script_propose`). Hỗ trợ cả ```pine, ``` chung có cú pháp
+ * Pine, và mã Pine trần bắt đầu bằng //@version=5 / indicator( / strategy(.
  */
 export function extractPineCodeBlock(text: string): string | null {
-  const pattern = /```(?:pine|pinescript)[^\S\r\n]*\r?\n([\s\S]*?)```/gi;
-  for (const match of text.matchAll(pattern)) {
+  const pineFence = /```(?:pine|pinescript)[^\S\r\n]*\r?\n([\s\S]*?)```/gi;
+  for (const match of text.matchAll(pineFence)) {
     const code = match[1].replace(/\r?\n$/, "");
     if (code.trim()) return code;
+  }
+
+  const pineSignature = /\b(?:indicator|strategy)\s*\(|\/\/\s*@version\s*=\s*5|\bplot\s*\(/i;
+  const genericFence = /```[a-zA-Z0-9_+-]*[^\S\r\n]*\r?\n([\s\S]*?)```/g;
+  for (const match of text.matchAll(genericFence)) {
+    const code = match[1].replace(/\r?\n$/, "");
+    if (code.trim() && pineSignature.test(code)) return code;
+  }
+
+  const lines = text.split(/\r?\n/);
+  const startIdx = lines.findIndex((line) => /^\s*(?:\/\/\s*@version\s*=\s*5|(?:indicator|strategy)\s*\()/i.test(line));
+  if (startIdx >= 0) {
+    const collected: string[] = [];
+    for (let i = startIdx; i < lines.length; i += 1) {
+      const line = lines[i];
+      if (/^\s*```/.test(line)) break;
+      if (collected.length > 0 && /^\s*(?:Lưu ý|Giải thích|Note:|Explanation:)/i.test(line)) break;
+      collected.push(line);
+    }
+    const bare = collected.join("\n").trim();
+    if (bare && /\bplot\s*\(|\bstrategy\.(?:entry|close)\s*\(/i.test(bare)) {
+      return bare;
+    }
   }
   return null;
 }

@@ -127,3 +127,78 @@ export function resolveAiAlertTargetPrice(
 
   return { normalized: baseNormalized, adjustedFromScale: false };
 }
+
+
+const ALERT_INTENT_RE = /(?:đặt|tạo|thêm|bật|nhắc|set|create|add)\s+(?:cảnh\s*báo|báo\s*giá|alert|price\s*alert)/iu;
+const SYMBOL_TOKEN_RE = /\b(BTCUSDT|ETHUSDT|SOLUSDT|XRPUSDT|XAUUSD|EURUSD|USDJPY|GBPUSD|AUDUSD|SPX|NDX|AAPL|NVDA|TSLA|MSFT|SPY|BTC|ETH|SOL|XRP|XAU|EUR\/USD|USD\/JPY|GBP\/USD|AUD\/USD|BTC\/USDT|ETH\/USDT)\b/i;
+const ABOVE_RE = /(?:vượt|trên|lên|cao\s*hơn|above|over|>=|>)/iu;
+const BELOW_RE = /(?:dưới|xuống|giảm|thấp\s*hơn|cắt\s*xuống|below|under|<=|<)/iu;
+const PRICE_TOKEN_RE = /(?:\$|USD\s*)?(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,6})?(?!\d)|\d+(?:[.,]\d{1,6})?)\s*(?:usd|usdt|\$)?/gi;
+
+const BASE_SYMBOL_ALIASES: Record<string, string> = {
+  BTC: "BTCUSDT",
+  ETH: "ETHUSDT",
+  SOL: "SOLUSDT",
+  XRP: "XRPUSDT",
+  XAU: "XAUUSD",
+};
+
+function canonicalAlertSymbol(raw: string): string {
+  const compact = raw.trim().toLocaleUpperCase("en-US").replace(/[\s/_-]+/g, "");
+  if (!compact) return "";
+  return BASE_SYMBOL_ALIASES[compact] ?? compact;
+}
+
+/**
+ * Dự phòng nhận diện yêu cầu đặt cảnh báo giá từ câu lệnh rõ ràng của người dùng
+ * khi model LLM nhỏ trả lời bằng văn bản nhưng bỏ sót `meta.suggested_action`.
+ */
+export function inferPriceAlertActionFromPrompt(
+  prompt: string,
+  fallbackSymbol?: string | null,
+): {
+  type: "price_alert";
+  label: string;
+  params: { symbol: string; target_price: number; condition?: "above" | "below" };
+  confirm_required: true;
+} | null {
+  const text = prompt.trim();
+  if (!text || !ALERT_INTENT_RE.test(text)) return null;
+
+  const symMatch = text.match(SYMBOL_TOKEN_RE);
+  const rawSym = symMatch ? symMatch[1] : (fallbackSymbol ?? "");
+  const symbol = canonicalAlertSymbol(rawSym);
+  if (!symbol) return null;
+
+  // Lấy số xuất hiện sau tên mã (hoặc số cuối cùng hợp lệ trong câu) để tránh bắt nhầm số khác.
+  const searchSlice = symMatch && symMatch.index !== undefined
+    ? text.slice(symMatch.index + symMatch[0].length)
+    : text;
+  let lastPriceRaw: string | null = null;
+  for (const m of searchSlice.matchAll(PRICE_TOKEN_RE)) {
+    if (m[1]) lastPriceRaw = m[1];
+  }
+  if (!lastPriceRaw) return null;
+
+  const resolved = resolveAiAlertTargetPrice(lastPriceRaw);
+  if (!resolved) return null;
+  const numericPrice = Number(resolved.normalized);
+  if (!Number.isFinite(numericPrice) || numericPrice <= 0) return null;
+
+  const condition: "above" | "below" | undefined = BELOW_RE.test(text)
+    ? "below"
+    : ABOVE_RE.test(text)
+      ? "above"
+      : undefined;
+
+  return {
+    type: "price_alert",
+    label: `Đặt cảnh báo ${symbol}`,
+    params: {
+      symbol,
+      target_price: numericPrice,
+      ...(condition ? { condition } : {}),
+    },
+    confirm_required: true,
+  };
+}

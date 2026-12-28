@@ -245,4 +245,14 @@ describe("runScriptCopilot", () => {
     const smaCode = '//@version=5\nindicator("SMA 10", overlay=true)\ns = ta.sma(close, 10)\nplot(s, color=color.yellow)';
     expect(normalizeOscillatorOverlay(smaCode)).toContain('indicator("SMA 10", overlay=true)');
   });
+
+  it("retries once when AI returns prose without a pine code block on the first round", async () => {
+    const { streamFn, calls } = makeStreamFn([
+      { text: "Bạn có thể dùng hàm ta.rsi(close, 14) để tính RSI." },
+      { text: '```\n//@version=5\nindicator("RSI 14", overlay=false)\nr = ta.rsi(close, 14)\nplot(r)\n```' },
+    ]);
+    const outcome = await runScriptCopilot(baseParams({ streamFn: streamFn as never }) as never);
+    expect(outcome.status).toBe("ready");
+    expect(calls).toHaveLength(2);
+  });
 });

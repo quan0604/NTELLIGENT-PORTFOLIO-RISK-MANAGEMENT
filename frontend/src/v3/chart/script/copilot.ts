@@ -199,6 +199,7 @@ export async function runScriptCopilot(params: RunScriptCopilotParams): Promise<
   const { onPhase, signal } = params;
 
   let roundsUsed = 0;
+  let formatRetried = false;
   let attemptMode = params.mode;
   let attemptCode = params.currentCode;
   let attemptError: CompileError | null = params.compileError;
@@ -249,6 +250,11 @@ export async function runScriptCopilot(params: RunScriptCopilotParams): Promise<
       };
     }
     if (!code) {
+      if (!formatRetried && round.fullText.trim()) {
+        formatRetried = true;
+        message = `${params.prompt.trim() || defaultMessage(params.mode, params.compileError)}. Hãy chỉ trả lại một khối mã \`\`\`pine ... \`\`\` hoàn chỉnh, không giải thích dài.`;
+        continue;
+      }
       onPhase({ phase: "error", round: roundsUsed });
       return {
         status: "error",
