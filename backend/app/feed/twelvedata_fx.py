@@ -21,6 +21,22 @@ from app.market_data.intraday_synthetic import Candle
 
 _ZERO = Decimal(0)
 
+# Gói Twelve Data Basic miễn phí hỗ trợ tối đa 8 slot WebSocket đồng thời.
+TWELVEDATA_MAX_FREE_WS_SYMBOLS = 8
+
+# Ánh xạ mã IPRM -> mã Twelve Data được hỗ trợ ở gói miễn phí (4 Forex + ETF/Cổ phiếu Mỹ).
+TWELVEDATA_SYMBOL_MAP: dict[str, str] = {
+    "EURUSD": "EUR/USD",
+    "USDJPY": "USD/JPY",
+    "GBPUSD": "GBP/USD",
+    "AUDUSD": "AUD/USD",
+    "SPY": "SPY",
+    "AAPL": "AAPL",
+    "NVDA": "NVDA",
+    "TSLA": "TSLA",
+    "MSFT": "MSFT",
+}
+
 
 @dataclass(frozen=True, slots=True)
 class TwelveDataQuote:

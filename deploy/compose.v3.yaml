@@ -19,6 +19,7 @@ services:
       # hiển thị số đã công bố, không tự nối OANDA/Trading Economics. Mặc định false; secret
       # nhà cung cấp chỉ khai ở feed (tiến trình nối thật), không khai ở backend.
       IPRM_EURUSD_LIVE: ${IPRM_EURUSD_LIVE:-false}
+      IPRM_TWELVEDATA_LIVE_SYMBOLS: ${IPRM_TWELVEDATA_LIVE_SYMBOLS:-}
       IPRM_USD_CALENDAR_LIVE: ${IPRM_USD_CALENDAR_LIVE:-false}
       # AI chat proxy (chỉ backend đọc; khóa API không trả ra response hay ghi log).
       IPRM_AI_CHAT_URL: ${IPRM_AI_CHAT_URL:-}
@@ -92,6 +93,7 @@ services:
       # IPRM_FEED_MODE=simulated + IPRM_EURUSD_LIVE=true là cấu hình lệch: staging preflight từ chối.
       # Khóa FX dùng biến riêng IPRM_TWELVE_DATA_FX_API_KEY (không dùng TWELVE_DATA_API_KEY của cổ phiếu V2).
       IPRM_EURUSD_LIVE: ${IPRM_EURUSD_LIVE:-false}
+      IPRM_TWELVEDATA_LIVE_SYMBOLS: ${IPRM_TWELVEDATA_LIVE_SYMBOLS:-}
       IPRM_TWELVE_DATA_FX_API_KEY: ${IPRM_TWELVE_DATA_FX_API_KEY:-}
       IPRM_TWELVE_DATA_REST_URL: ${IPRM_TWELVE_DATA_REST_URL:-https://api.twelvedata.com}
       IPRM_TWELVE_DATA_WS_URL: ${IPRM_TWELVE_DATA_WS_URL:-wss://ws.twelvedata.com/v1/quotes/price}

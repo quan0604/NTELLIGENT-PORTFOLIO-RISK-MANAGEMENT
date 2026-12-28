@@ -300,6 +300,25 @@ class Settings(BaseSettings):
     eurusd_live: bool = Field(
         default=False, validation_alias=AliasChoices("IPRM_EURUSD_LIVE", "eurusd_live")
     )
+    twelvedata_live_symbols: str = Field(
+        default="",
+        validation_alias=AliasChoices("IPRM_TWELVEDATA_LIVE_SYMBOLS", "twelvedata_live_symbols"),
+    )
+
+    def effective_twelvedata_symbols(self) -> tuple[str, ...]:
+        """Trả danh sách mã IPRM bật Twelve Data realtime (chuẩn hóa, lọc hợp lệ, tối đa 8 slot Free)."""
+        from app.feed.twelvedata_fx import TWELVEDATA_MAX_FREE_WS_SYMBOLS, TWELVEDATA_SYMBOL_MAP
+
+        ordered: list[str] = []
+        if self.eurusd_live:
+            ordered.append("EURUSD")
+        for raw in (self.twelvedata_live_symbols or "").split(","):
+            sym = raw.strip().upper()
+            if sym and sym in TWELVEDATA_SYMBOL_MAP and sym not in ordered:
+                ordered.append(sym)
+                if len(ordered) >= TWELVEDATA_MAX_FREE_WS_SYMBOLS:
+                    break
+        return tuple(ordered[:TWELVEDATA_MAX_FREE_WS_SYMBOLS])
     twelve_data_fx_api_key: SecretStr = Field(
         default=SecretStr(""),
         validation_alias=AliasChoices("IPRM_TWELVE_DATA_FX_API_KEY", "twelve_data_fx_api_key"),
