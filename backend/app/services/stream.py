@@ -13,7 +13,7 @@ import asyncio
 import json
 import time
 import uuid
-from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
@@ -32,7 +32,6 @@ from app.market_data.intraday_synthetic import Candle
 from app.services.auth import resolve_session
 from app.feed.fx_session import fx_market_state
 from app.services.instruments import (
-    EURUSD,
     FX_LIVE_SOURCE,
     SIMULATED,
     _available_sources,
@@ -40,6 +39,7 @@ from app.services.instruments import (
     _plain,
     effective_source_policy,
     get_instrument,
+    is_twelvedata_live_symbol,
     stored_interval_for_instrument,
 )
 
@@ -89,13 +89,29 @@ def snapshot(
     now: datetime,
     stale_seconds: int,
     eurusd_live: bool = False,
+    twelvedata_live_symbols: Collection[str] = (),
     user_id: uuid.UUID | None = None,
 ) -> StreamFrame:
     row = read_feed_status(db)
     feed_mode = row.mode if row is not None else None
     status = _status(db, row, since=since, now=now, stale_seconds=stale_seconds)
-    quotes = _quotes(db, watch_ids, since=since, now=now, stale_seconds=stale_seconds, eurusd_live=eurusd_live)
-    bars = _bars(db, bar, since=since, feed_mode=feed_mode, eurusd_live=eurusd_live)
+    quotes = _quotes(
+        db,
+        watch_ids,
+        since=since,
+        now=now,
+        stale_seconds=stale_seconds,
+        eurusd_live=eurusd_live,
+        twelvedata_live_symbols=twelvedata_live_symbols,
+    )
+    bars = _bars(
+        db,
+        bar,
+        since=since,
+        feed_mode=feed_mode,
+        eurusd_live=eurusd_live,
+        twelvedata_live_symbols=twelvedata_live_symbols,
+    )
     alerts = _alerts(db, user_id=user_id, since=since, now=now) if user_id is not None else []
     return StreamFrame(quotes=quotes, bars=bars, status=status, alerts=alerts)
 
@@ -188,6 +204,7 @@ def _quotes(
     now: datetime,
     stale_seconds: int,
     eurusd_live: bool = False,
+    twelvedata_live_symbols: Collection[str] = (),
 ) -> list[dict[str, Any]]:
     ids = list(dict.fromkeys(watch_ids))
     _prune(since, "quote:", {f"quote:{instrument_id}" for instrument_id in ids})
@@ -210,8 +227,13 @@ def _quotes(
     out: list[dict[str, Any]] = []
     for row in rows:
         actual_source = SIMULATED if row.state == SIMULATED else (row.quote_source or row.source)
-        # Khi bật EURUSD live: chỉ phát quote thực sự mang nguồn `twelvedata`, không gắn nhãn live chỉ từ cờ.
-        if eurusd_live and row.symbol == EURUSD and actual_source != FX_LIVE_SOURCE:
+        # Khi bật Twelve Data live cho mã này: chỉ phát quote thực sự mang nguồn `twelvedata`, không gắn nhãn live chỉ từ cờ.
+        if (
+            is_twelvedata_live_symbol(
+                row.symbol, eurusd_live=eurusd_live, twelvedata_live_symbols=twelvedata_live_symbols
+            )
+            and actual_source != FX_LIVE_SOURCE
+        ):
             continue
         state = effective_state(row.state, row.ts, now, stale_seconds)
         source = actual_source
@@ -264,9 +286,20 @@ def _bars(
     since: dict[str, Any],
     feed_mode: str | None,
     eurusd_live: bool = False,
+    twelvedata_live_symbols: Collection[str] = (),
 ) -> list[dict[str, Any]]:
     """Ô hiện tại và ô ngay trước nó, theo thứ tự thời gian. Mỗi ô chỉ phát khi nội dung đổi."""
-    recent = _recent_bars(db, bar, feed_mode=feed_mode, eurusd_live=eurusd_live) if bar is not None else []
+    recent = (
+        _recent_bars(
+            db,
+            bar,
+            feed_mode=feed_mode,
+            eurusd_live=eurusd_live,
+            twelvedata_live_symbols=twelvedata_live_symbols,
+        )
+        if bar is not None
+        else []
+    )
     keep = {f"bar:{entry[3].open_time}" for entry in recent}
     _prune(since, "bar:", keep)
     out: list[dict[str, Any]] = []
@@ -298,15 +331,24 @@ def _bars(
 
 
 def _recent_bars(
-    db: Session, bar: tuple[int, str], *, feed_mode: str | None, eurusd_live: bool = False
+    db: Session,
+    bar: tuple[int, str],
+    *,
+    feed_mode: str | None,
+    eurusd_live: bool = False,
+    twelvedata_live_symbols: Collection[str] = (),
 ) -> list[tuple[int, str, str, Candle, bool]]:
     instrument_id, interval = bar
     instrument = db.scalar(select(Instrument).where(Instrument.id == instrument_id, Instrument.is_active.is_(True)))
     if instrument is None:
         return []
-    stored = stored_interval_for_instrument(instrument, interval, eurusd_live=eurusd_live)
+    stored = stored_interval_for_instrument(
+        instrument, interval, eurusd_live=eurusd_live, twelvedata_live_symbols=twelvedata_live_symbols
+    )
     bucket = INTERVAL_SECONDS[interval]
-    expected_source, allow_sim = effective_source_policy(instrument, eurusd_live=eurusd_live)
+    expected_source, allow_sim = effective_source_policy(
+        instrument, eurusd_live=eurusd_live, twelvedata_live_symbols=twelvedata_live_symbols
+    )
     source = _choose_source(
         _available_sources(db, instrument.id, stored),
         expected_source,
@@ -411,6 +453,7 @@ def _poll(
             now=moment,
             stale_seconds=settings.feed_stale_seconds,
             eurusd_live=settings.eurusd_live,
+            twelvedata_live_symbols=frozenset(settings.effective_twelvedata_symbols()),
             user_id=resolved.user.id,
         )
 

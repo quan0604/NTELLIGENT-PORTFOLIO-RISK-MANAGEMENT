@@ -152,3 +152,30 @@ def test_runner_backfill_continues_when_one_symbol_fails():
     assert len(requested_urls) == 2
     assert total == 1
     assert written_ids == [2]
+
+
+def test_instruments_policy_supports_multi_symbol_twelvedata():
+    from types import SimpleNamespace
+    from app.services.instruments import (
+        effective_source_policy,
+        is_twelvedata_live_symbol,
+        stored_interval_for_instrument,
+    )
+
+    live_syms = frozenset({"EURUSD", "USDJPY", "SPY"})
+    usdjpy = SimpleNamespace(symbol="USDJPY", source="simulated")
+    spx = SimpleNamespace(symbol="SPX", source="simulated")
+    eurusd = SimpleNamespace(symbol="EURUSD", source="simulated")
+
+    assert is_twelvedata_live_symbol("USDJPY", twelvedata_live_symbols=live_syms) is True
+    assert is_twelvedata_live_symbol("SPX", twelvedata_live_symbols=live_syms) is False
+    assert is_twelvedata_live_symbol("EURUSD", eurusd_live=True) is True
+
+    assert effective_source_policy(usdjpy, eurusd_live=False, twelvedata_live_symbols=live_syms) == ("twelvedata", False)
+    assert stored_interval_for_instrument(usdjpy, "1h", eurusd_live=False, twelvedata_live_symbols=live_syms) == "1m"
+
+    assert effective_source_policy(spx, eurusd_live=False, twelvedata_live_symbols=live_syms) == ("simulated", True)
+    assert stored_interval_for_instrument(spx, "1h", eurusd_live=False, twelvedata_live_symbols=live_syms) == "1h"
+
+    assert effective_source_policy(eurusd, eurusd_live=True) == ("twelvedata", False)
+    assert stored_interval_for_instrument(eurusd, "1h", eurusd_live=True) == "1m"

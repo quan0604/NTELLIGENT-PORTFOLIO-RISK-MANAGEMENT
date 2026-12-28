@@ -45,7 +45,12 @@ def list_instruments(
     q: Annotated[str | None, Query(max_length=64)] = None,
 ) -> InstrumentListOut:
     rows = service.list_instruments(
-        db, user_id=auth.user.id, kind=kind, q=q, eurusd_live=settings.eurusd_live
+        db,
+        user_id=auth.user.id,
+        kind=kind,
+        q=q,
+        eurusd_live=settings.eurusd_live,
+        twelvedata_live_symbols=frozenset(settings.effective_twelvedata_symbols()),
     )
     return InstrumentListOut(items=[InstrumentOut(**row) for row in rows])
 
@@ -64,7 +69,14 @@ def get_instrument_candles(
     limit: Annotated[int, Query(ge=1, le=1500)] = 500,
 ) -> CandleSeriesOut:
     instrument = service.get_instrument(db, instrument_id)
-    return service.candles(db, instrument, interval=interval, limit=limit, eurusd_live=settings.eurusd_live)
+    return service.candles(
+        db,
+        instrument,
+        interval=interval,
+        limit=limit,
+        eurusd_live=settings.eurusd_live,
+        twelvedata_live_symbols=frozenset(settings.effective_twelvedata_symbols()),
+    )
 
 
 @router.put("/instruments/{instrument_id}/flag", status_code=204, operation_id="setInstrumentFlag")

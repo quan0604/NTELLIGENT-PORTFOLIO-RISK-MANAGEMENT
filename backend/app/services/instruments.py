@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 import uuid
+from collections.abc import Collection
 from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -29,9 +30,26 @@ EURUSD = "EURUSD"
 NOT_FOUND_MESSAGE = "Không tìm thấy mã này."
 
 
-def effective_source_policy(instrument: Instrument, *, eurusd_live: bool) -> tuple[str, bool]:
-    """Trả (nguồn ưu tiên, cho phép fallback simulated). Khi bật live EURUSD, cấm trộn dữ liệu giả."""
-    if eurusd_live and instrument.symbol == EURUSD:
+def is_twelvedata_live_symbol(
+    symbol: str,
+    *,
+    eurusd_live: bool = False,
+    twelvedata_live_symbols: Collection[str] = (),
+) -> bool:
+    """Trả True nếu mã được bật nguồn Twelve Data realtime."""
+    return (eurusd_live and symbol == EURUSD) or (symbol in twelvedata_live_symbols)
+
+
+def effective_source_policy(
+    instrument: Instrument,
+    *,
+    eurusd_live: bool = False,
+    twelvedata_live_symbols: Collection[str] = (),
+) -> tuple[str, bool]:
+    """Trả (nguồn ưu tiên, cho phép fallback simulated). Khi bật live Twelve Data, cấm trộn dữ liệu giả."""
+    if is_twelvedata_live_symbol(
+        instrument.symbol, eurusd_live=eurusd_live, twelvedata_live_symbols=twelvedata_live_symbols
+    ):
         return FX_LIVE_SOURCE, False
     return instrument.source, True
 _ID_PATTERN = re.compile(r"[1-9][0-9]{0,17}")
@@ -48,7 +66,13 @@ def get_instrument(db: Session, raw_id: str) -> Instrument:
 
 
 def list_instruments(
-    db: Session, *, user_id: uuid.UUID, kind: str | None, q: str | None, eurusd_live: bool = False
+    db: Session,
+    *,
+    user_id: uuid.UUID,
+    kind: str | None,
+    q: str | None,
+    eurusd_live: bool = False,
+    twelvedata_live_symbols: Collection[str] = (),
 ) -> list[dict[str, Any]]:
     stmt = select(Instrument).where(Instrument.is_active.is_(True))
     if kind is not None:
@@ -64,7 +88,9 @@ def list_instruments(
     feed_mode = read_feed_mode(db)
     rows: list[dict[str, Any]] = []
     for row in db.scalars(stmt):
-        expected_source, allow_sim = effective_source_policy(row, eurusd_live=eurusd_live)
+        expected_source, allow_sim = effective_source_policy(
+            row, eurusd_live=eurusd_live, twelvedata_live_symbols=twelvedata_live_symbols
+        )
         last, day_change = _quote(db, row, feed_mode=feed_mode, expected=expected_source, allow_simulated_fallback=allow_sim)
         rows.append(
             {
@@ -77,7 +103,9 @@ def list_instruments(
                 "price_decimals": row.price_decimals,
                 "sort_order": row.sort_order,
                 "asset_id": row.asset_id,
-                "is_live": eurusd_live and row.symbol == EURUSD,
+                "is_live": is_twelvedata_live_symbol(
+                    row.symbol, eurusd_live=eurusd_live, twelvedata_live_symbols=twelvedata_live_symbols
+                ),
                 "last": last,
                 "day_change_pct": day_change,
                 "flagged": row.id in flagged,
@@ -87,22 +115,40 @@ def list_instruments(
     return rows
 
 
-def stored_interval_for_instrument(instrument: Instrument, interval: str, *, eurusd_live: bool) -> str:
-    """Twelve Data EURUSD is stored in minutes; aggregate those for every display interval."""
-    if eurusd_live and instrument.symbol == EURUSD:
+def stored_interval_for_instrument(
+    instrument: Instrument,
+    interval: str,
+    *,
+    eurusd_live: bool = False,
+    twelvedata_live_symbols: Collection[str] = (),
+) -> str:
+    """Twelve Data instruments are stored in minutes; aggregate those for every display interval."""
+    if is_twelvedata_live_symbol(
+        instrument.symbol, eurusd_live=eurusd_live, twelvedata_live_symbols=twelvedata_live_symbols
+    ):
         return "1m"
     return source_interval(interval)
 
 
 def candles(
-    db: Session, instrument: Instrument, *, interval: str, limit: int, eurusd_live: bool = False
+    db: Session,
+    instrument: Instrument,
+    *,
+    interval: str,
+    limit: int,
+    eurusd_live: bool = False,
+    twelvedata_live_symbols: Collection[str] = (),
 ) -> CandleSeriesOut:
     """Nến của một khung. `limit` áp lên số nến sau khi gộp; trả các nến gần nhất theo thứ tự tăng dần."""
-    stored = stored_interval_for_instrument(instrument, interval, eurusd_live=eurusd_live)
+    stored = stored_interval_for_instrument(
+        instrument, interval, eurusd_live=eurusd_live, twelvedata_live_symbols=twelvedata_live_symbols
+    )
     bucket_seconds = INTERVAL_SECONDS[interval]
     step_seconds = INTERVAL_SECONDS[stored]
     per_bucket = bucket_seconds // step_seconds
-    expected_source, allow_sim = effective_source_policy(instrument, eurusd_live=eurusd_live)
+    expected_source, allow_sim = effective_source_policy(
+        instrument, eurusd_live=eurusd_live, twelvedata_live_symbols=twelvedata_live_symbols
+    )
     source = _choose_source(
         _available_sources(db, instrument.id, stored),
         expected_source,
