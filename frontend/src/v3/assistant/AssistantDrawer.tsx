@@ -197,18 +197,22 @@ export function AssistantDrawer({
     listAiSessions("drawer", undefined, controller.signal)
       .then((items) => {
         if (controller.signal.aborted || initialLoadAbortRef.current !== controller) return;
-        historyLoadedRef.current = true;
         setSessions(items);
         if (items.length > 0 && messagesRef.current.length === 0 && !activeSessionIdRef.current) {
           const latestId = items[0].id;
           return getAiSession(latestId, controller.signal).then((detail) => {
             if (controller.signal.aborted || initialLoadAbortRef.current !== controller) return;
-            if (messagesRef.current.length > 0 || activeSessionIdRef.current) return;
+            if (messagesRef.current.length > 0 || activeSessionIdRef.current) {
+              historyLoadedRef.current = true;
+              return;
+            }
+            historyLoadedRef.current = true;
             setActiveSessionId(detail.session.id);
             activeSessionIdRef.current = detail.session.id;
             setMessages(mapSavedMessages(detail.messages));
           });
         }
+        historyLoadedRef.current = true;
         return undefined;
       })
       .catch(() => {
@@ -333,6 +337,7 @@ export function AssistantDrawer({
         { id: botMsgId, role: "assistant", content: "", streaming: true },
       ]);
 
+      historyLoadedRef.current = true;
       initialLoadAbortRef.current?.abort();
       sessionLoadAbortRef.current?.abort();
       sessionLoadAbortRef.current = null;
@@ -436,6 +441,7 @@ export function AssistantDrawer({
   }, []);
 
   const handleNewChat = useCallback(() => {
+    historyLoadedRef.current = true;
     initialLoadAbortRef.current?.abort();
     abortRef.current?.abort();
     abortRef.current = null;
@@ -454,6 +460,7 @@ export function AssistantDrawer({
   }, []);
 
   const handleSelectSession = useCallback(async (sessionId: string) => {
+    historyLoadedRef.current = true;
     initialLoadAbortRef.current?.abort();
     abortRef.current?.abort();
     abortRef.current = null;
