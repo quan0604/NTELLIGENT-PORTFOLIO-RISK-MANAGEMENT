@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { messageWithRequestId } from "../../api/client";
+import { ApiError, messageWithRequestId } from "../../api/client";
 import { previewWhatIf, type WhatIfResult } from "../../api/market";
 import { getAssets } from "../../api/resources";
 import type { Asset } from "../../api/types";
@@ -7,6 +7,26 @@ import { whatIfPriceLine, whatIfRows } from "../../v2/market/what-if-model";
 import { Icon } from "../design/icons";
 import { Drawer } from "../shell/Drawer";
 import { parseQuantityInput } from "./portfolio-model";
+
+export function formatWhatIfError(
+  err: unknown,
+  fallback = "Không tính được thử trước khi mua.",
+): string {
+  if (err instanceof ApiError) {
+    const suffix = err.requestId ? ` (Mã yêu cầu: ${err.requestId})` : "";
+    if (err.code === "insufficient_cash") {
+      return `Không đủ tiền mặt cho lệnh này.${suffix}`;
+    }
+    if (err.code === "insufficient_quantity") {
+      return `Danh mục không nắm đủ số lượng để bán.${suffix}`;
+    }
+    const detailMsg = err.details.find((d) => d.message?.trim())?.message?.trim();
+    if (detailMsg) {
+      return `${detailMsg}${suffix}`;
+    }
+  }
+  return messageWithRequestId(err, fallback);
+}
 
 export interface WhatIfDrawerProps {
   open: boolean;
@@ -48,7 +68,7 @@ export function WhatIfDrawer({
     setResult(null);
     setError(null);
     previewControllerRef.current?.abort();
-  }, [portfolioId, selectedSymbol]);
+  }, [portfolioId, selectedSymbol, side]);
 
   useEffect(() => {
     if (!open) {
@@ -84,6 +104,7 @@ export function WhatIfDrawer({
     if (!portfolioId || !csrfToken || !activeAsset?.id) return;
     const qtyResult = parseQuantityInput(qtyText);
     if ("error" in qtyResult) {
+      setResult(null);
       setError(qtyResult.error);
       return;
     }
@@ -128,7 +149,8 @@ export function WhatIfDrawer({
       ) {
         return;
       }
-      setError(messageWithRequestId(err, "Không tính được thử trước khi mua."));
+      setResult(null);
+      setError(formatWhatIfError(err));
       setLoading(false);
     }
   }, [portfolioId, csrfToken, activeAsset, qtyText, side]);
@@ -186,7 +208,7 @@ export function WhatIfDrawer({
         </div>
       ) : null}
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+      <div className="form-grid-2">
         <div className="field">
           <label htmlFor="w1">Lệnh</label>
           <select
@@ -206,7 +228,10 @@ export function WhatIfDrawer({
             className="input num"
             id="w2"
             value={qtyText}
-            onChange={(e) => setQtyText(e.target.value)}
+            onChange={(e) => {
+              setQtyText(e.target.value);
+              setError(null);
+            }}
           />
         </div>
       </div>
@@ -230,29 +255,31 @@ export function WhatIfDrawer({
         </p>
       ) : null}
 
-      <table className="tbl">
-        <thead>
-          <tr>
-            <th>Chỉ số</th>
-            <th className="r">Hiện tại</th>
-            <th className="r">Sau lệnh</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, index) => (
-            <tr key={row.label}>
-              <td>{row.label}</td>
-              <td className="r num">{row.before}</td>
-              <td
-                className="r num"
-                style={index === 0 ? { color: "var(--warn)" } : undefined}
-              >
-                {row.after}
-              </td>
+      <div className="tbl-wrap">
+        <table className="tbl whatif-tbl">
+          <thead>
+            <tr>
+              <th>Chỉ số</th>
+              <th className="r">Hiện tại</th>
+              <th className="r">Sau lệnh</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((row, index) => (
+              <tr key={row.label}>
+                <td>{row.label}</td>
+                <td className="r num">{row.before}</td>
+                <td
+                  className="r num"
+                  style={index === 0 ? { color: "var(--warn)" } : undefined}
+                >
+                  {row.after}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Drawer>
   );
 }

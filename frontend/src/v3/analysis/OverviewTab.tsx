@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { InstrumentStats } from "../../api/instruments-analysis";
 import { previewWhatIf, type WhatIfResult } from "../../api/market";
 import type { InstrumentRow } from "../../api/workspace";
-import { messageWithRequestId } from "../../api/client";
+import { formatWhatIfError } from "../pages/WhatIfDrawer";
 import { nf } from "../design/format";
 import { createWhatIfGuard, KIND_LABELS } from "./analysis-model";
 import { PerformanceGrid } from "./PerformanceGrid";
@@ -128,7 +128,7 @@ export function OverviewTab({
       if (!token.isCurrent()) {
         return;
       }
-      setWhatIfError(messageWithRequestId(err, "Không thể mô phỏng lúc này."));
+      setWhatIfError(formatWhatIfError(err, "Không thể mô phỏng lúc này."));
     } finally {
       guardRef.current?.finish(token);
       if (token.isCurrent()) {
