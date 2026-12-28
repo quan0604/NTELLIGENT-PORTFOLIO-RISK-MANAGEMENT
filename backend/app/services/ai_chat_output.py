@@ -135,6 +135,42 @@ def redact_assistant_text(text: str, *, upstream_host: str, _code_context: bool 
     return text
 
 
+_SAFE_TAIL_CHARS = 64
+_REF_TRIGGER = re.compile(r"[:/\\\[\]`]")
+_REF_TRIGGER_CODE = re.compile(r"[:/\\\[\]`\"']")
+_MD_SUFFIX = re.compile(r"\.md(?![\w-])", re.IGNORECASE)
+_URL_PREFIX_BACKOFF = re.compile(r"(?:https?|file|[A-Za-z])$", re.IGNORECASE)
+_PATH_PREFIX_BACKOFF = re.compile(r"(?:skills|references|internal|\.\.|\.)$", re.IGNORECASE)
+
+
+def _safe_flush_prefix_end(text: str, *, final: bool, code_context: bool) -> int:
+    """Return index up to which text[:index] holds plain text with no reference candidate."""
+    trigger_re = _REF_TRIGGER_CODE if code_context else _REF_TRIGGER
+    trigger = trigger_re.search(text)
+    md = _MD_SUFFIX.search(text)
+    if trigger is None and md is None:
+        return len(text) if final else max(0, len(text) - _SAFE_TAIL_CHARS)
+
+    limit = len(text)
+    if trigger is not None:
+        prefix = text[:trigger.start()]
+        ch = trigger.group()
+        if ch == ":":
+            match = _URL_PREFIX_BACKOFF.search(prefix)
+            start = match.start() if match else trigger.start()
+        elif ch in "/\\":
+            match = _PATH_PREFIX_BACKOFF.search(prefix)
+            start = match.start() if match else trigger.start()
+        elif ch == "[":
+            start = trigger.start() - 1 if prefix.endswith("!") else trigger.start()
+        else:
+            start = trigger.start()
+        limit = min(limit, start)
+    if md is not None:
+        limit = min(limit, max(0, md.start() - _SAFE_TAIL_CHARS))
+    return limit
+
+
 class AssistantDeltaFilter:
     """Buffer incomplete references while releasing ordinary text as it arrives."""
 
@@ -228,6 +264,11 @@ class AssistantDeltaFilter:
                 delimited = False
             if end is None:
                 if len(text.encode("utf-8")) > self._MAX_PENDING_BYTES:
+                    split = _safe_flush_prefix_end(text, final=final, code_context=self._code)
+                    if split > 0:
+                        output.append(text[:split])
+                        self._pending = text[split:]
+                        continue
                     self._pending = text
                     self._discard = "delimited" if delimited else "token"
                     continue
@@ -237,5 +278,13 @@ class AssistantDeltaFilter:
             unit = text[:end]
             if len(unit.encode("utf-8")) <= self._MAX_PENDING_BYTES:
                 output.append(redact_assistant_text(unit, upstream_host=self.upstream_host, _code_context=self._code))
+            else:
+                split = _safe_flush_prefix_end(unit, final=True, code_context=self._code)
+                if split == len(unit):
+                    output.append(unit)
+                elif split > 0:
+                    output.append(unit[:split])
+                    self._pending = text[split:]
+                    continue
             self._pending = text[end:]
         return "".join(output)

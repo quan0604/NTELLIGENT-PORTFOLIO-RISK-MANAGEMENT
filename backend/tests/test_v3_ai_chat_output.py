@@ -110,3 +110,45 @@ def test_file_uri_and_fragment_label_do_not_expose_internal_names():
     assert redact_assistant_text(text, upstream_host="") == expected
     stream = AssistantDeltaFilter("")
     assert "".join(stream.feed(char) for char in text) + stream.finish() == expected
+
+
+def test_stream_preserves_long_valid_ascii_across_chunk_sizes():
+    from app.services.ai_chat_output import AssistantDeltaFilter
+
+    for length in (1023, 1024, 1025):
+        text = "a" * length
+        expected = redact_assistant_text(text, upstream_host="ai.example.org")
+        assert expected == text
+        for chunk_size in (1, 67, 512, 1025):
+            stream = AssistantDeltaFilter("ai.example.org")
+            actual = "".join(
+                stream.feed(text[i : i + chunk_size]) for i in range(0, len(text), chunk_size)
+            ) + stream.finish()
+            assert actual == expected, (length, chunk_size, len(actual))
+
+
+def test_stream_preserves_long_utf8_and_trailing_space_and_code_block():
+    from app.services.ai_chat_output import AssistantDeltaFilter
+
+    utf8_text = "ắ" * 400  # 1,200 UTF-8 bytes
+    spaced_text = ("a" * 1025) + " tiếp"
+    fence = chr(96) * 3
+    code_text = fence + "text\n" + ("a" * 1025) + "\n" + fence
+
+    for text in (utf8_text, spaced_text, code_text):
+        expected = redact_assistant_text(text, upstream_host="ai.example.org")
+        stream = AssistantDeltaFilter("ai.example.org")
+        actual = "".join(stream.feed(text[i : i + 67]) for i in range(0, len(text), 67)) + stream.finish()
+        assert actual == expected
+
+
+def test_stream_keeps_safe_prefix_and_blocks_internal_or_oversized_refs():
+    from app.services.ai_chat_output import AssistantDeltaFilter
+
+    prefix_then_url = ("a" * 1025) + "http://127.0.0.1/secret"
+    s1 = AssistantDeltaFilter("ai.example.org")
+    assert "".join(s1.feed(prefix_then_url[i : i + 67]) for i in range(0, len(prefix_then_url), 67)) + s1.finish() == "a" * 1025
+
+    oversized_internal = "https://ai.example.org/" + ("x" * 1200)
+    s2 = AssistantDeltaFilter("ai.example.org")
+    assert s2.feed(oversized_internal) + s2.finish() == ""

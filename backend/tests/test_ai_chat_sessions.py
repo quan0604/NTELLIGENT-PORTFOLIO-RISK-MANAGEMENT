@@ -544,3 +544,43 @@ def test_stream_closes_request_db_before_streaming_and_logs_save_error(
     assert all("secret-db-param-do-not-log" not in rec.getMessage() for rec in caplog.records)
 
 
+@pytest.mark.parametrize("length", [1024, 1025])
+def test_stream_persists_long_valid_assistant_text(monkeypatch: pytest.MonkeyPatch, length: int) -> None:
+    factory = _make_sqlite_session_factory()
+    uid = uuid.uuid4()
+    with factory() as db:
+        _seed_user(db, uid)
+
+    payload_text = "a" * length
+
+    def _handler(_request: httpx.Request) -> httpx.Response:
+        sse = f"event: delta\ndata: {json.dumps({'text': payload_text})}\n\nevent: done\ndata: {{}}\n\n"
+        return httpx.Response(200, content=sse.encode("utf-8"), headers={"Content-Type": "text/event-stream"})
+
+    monkeypatch.setattr(ai_chat_api, "_record_audit", lambda *a, **kw: None)
+    client = _make_route_client(factory, user_id=uid, ai_chat_url="http://127.0.0.1:18001", upstream_handler=_handler)
+
+    res = client.post("/api/v1/ai-chat/stream", json={"channel": "drawer", "message": "Kiểm tra dài"})
+    assert res.status_code == 200
+    assert "event: done\n" in res.text
+
+    session_id = None
+    delta_parts: list[str] = []
+    for block in res.text.split("\n\n"):
+        lines = block.splitlines()
+        if not lines:
+            continue
+        if lines[0] == "event: session":
+            session_id = json.loads(lines[1].removeprefix("data: "))["id"]
+        elif lines[0] == "event: delta":
+            delta_parts.append(json.loads(lines[1].removeprefix("data: "))["text"])
+
+    assert session_id is not None
+    assert "".join(delta_parts) == payload_text
+    detail = client.get(f"/api/v1/ai-chat/sessions/{session_id}")
+    assert detail.status_code == 200
+    msgs = detail.json()["messages"]
+    assert len(msgs) == 2
+    assert msgs[1]["content"] == payload_text
+
+
