@@ -1131,3 +1131,27 @@ body:has(.auth-wrap, .app > .main > .view) {
   padding-top: 12px;
   border-top: 1px solid var(--line);
 }
+
+/* Ngăn các drawer tràn mép phải ở màn hình hẹp và làm đặc nền popover múi giờ. */
+.drawer {
+  max-width: calc(100vw - 16px);
+  overflow-x: hidden;
+}
+
+.drawer-b {
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.drawer-f {
+  flex-wrap: wrap;
+}
+
+.ai {
+  max-width: calc(100vw - 16px);
+}
+
+.tz-popover {
+  background: var(--s2);
+}

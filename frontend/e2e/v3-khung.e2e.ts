@@ -530,7 +530,7 @@ test("F16: Tab và Shift+Tab giữ focus trong hộp thoại bảng lệnh kể 
   });
 
   // Chờ danh sách mã bất đồng bộ render xong trước khi chụp phần tử focus cuối.
-  await expect(palette.getByRole("button", { name: "Thêm EURUSD khỏi yêu thích" })).toBeVisible();
+  await expect(palette.getByRole("button", { name: "Thêm EURUSD vào yêu thích" })).toBeVisible();
   // Shift+Tab từ phần tử đầu (input) phải quay về phần tử cuối bên trong dialog
   const lastLabelAll = await lastFocusableInPalette();
   expect(lastLabelAll).toBeTruthy();

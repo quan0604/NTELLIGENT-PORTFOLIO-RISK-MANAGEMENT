@@ -8,6 +8,7 @@ import {
   applyStreamMeta,
   applyStreamReplace,
   canStartActionExecution,
+  getSuggestedPrompts,
   isAutoExecutableAction,
   parseSafeBlocks,
 } from "./assistant-model";
@@ -56,14 +57,53 @@ describe("assistant-model", () => {
     expect(canStartActionExecution("dismissed")).toBe(false);
   });
 
-  it("maps every health status to distinct Vietnamese display metadata", () => {
-    expect(aiHealthDisplayMeta(CONNECTED_HEALTH).label).toBe("Đã kết nối");
-    expect(aiHealthDisplayMeta(CONNECTED_HEALTH).subtitle).toContain("RAG: 20");
-    expect(aiHealthDisplayMeta(CONNECTED_HEALTH).subtitle).toContain("120 ms");
-    expect(aiHealthDisplayMeta({ ...CONNECTED_HEALTH, status: "degraded", lmConnected: false, detail: "LM off" }).tone).toBe("warn");
-    expect(aiHealthDisplayMeta({ ...CONNECTED_HEALTH, status: "offline", lmConnected: false, detail: "Mất mạng" }).tone).toBe("err");
+  it("maps every health status cleanly without leaking tunnel host or LM Studio details", () => {
+    const connected = aiHealthDisplayMeta({
+      ...CONNECTED_HEALTH,
+      latencyMs: 1584.122505999403,
+    });
+    expect(connected.label).toBe("Đã kết nối · 1.584 ms");
+    expect(connected.subtitle).toBe("");
+    expect(connected.topbarTitle).not.toContain("trycloudflare.com");
+    expect(connected.label).not.toContain("LM Studio");
+    expect(connected.subtitle).not.toContain("LM Studio");
+    expect(connected.subtitle).not.toContain("trycloudflare.com");
+
+    const degraded = aiHealthDisplayMeta({
+      ...CONNECTED_HEALTH,
+      status: "degraded",
+      lmConnected: false,
+      detail: "LM Studio offline",
+    });
+    expect(degraded.tone).toBe("warn");
+    expect(degraded.label).not.toContain("LM Studio");
+    expect(degraded.subtitle).not.toContain("trycloudflare.com");
+    expect(degraded.subtitle).not.toContain("LM Studio");
+
+    const offline = aiHealthDisplayMeta({
+      ...CONNECTED_HEALTH,
+      status: "offline",
+      lmConnected: false,
+      detail: "Mất mạng",
+    });
+    expect(offline.tone).toBe("err");
+    expect(offline.subtitle).not.toContain("trycloudflare.com");
+
     expect(aiHealthDisplayMeta({ ...CONNECTED_HEALTH, status: "unconfigured", host: null, detail: "Thiếu env" }).label).toContain("Chưa cấu hình");
-    expect(aiHealthDisplayMeta({ ...CONNECTED_HEALTH, status: "checking" }).tone).toBe("muted");
+    const checking = aiHealthDisplayMeta({ ...CONNECTED_HEALTH, status: "checking" });
+    expect(checking.tone).toBe("muted");
+    expect(checking.subtitle).not.toContain("trycloudflare.com");
+  });
+
+  it("uses BTCUSDT / AAPL instead of hardcoded VNM in suggested prompts", () => {
+    const routes = ["bieu-do", "phan-tich", "bao-cao", "tong-quan", "rui-ro", "danh-muc", "canh-bao"] as const;
+    for (const routeId of routes) {
+      const prompts = getSuggestedPrompts(routeId, null);
+      expect(prompts.join(" | ")).not.toContain("VNM");
+    }
+    expect(getSuggestedPrompts("bieu-do", null).join(" | ")).toContain("BTCUSDT");
+    expect(getSuggestedPrompts("tong-quan", null).join(" | ")).toContain("AAPL");
+    expect(getSuggestedPrompts("canh-bao", null).join(" | ")).toContain("BTCUSDT");
   });
 
   it("enforces client-side allowlist so write skills never auto-execute even if confirm_required is false", () => {
@@ -125,9 +165,9 @@ describe("AssistantDrawer SSR", () => {
     expect(open).toContain('class="ai open"');
     expect(open).toContain('role="dialog"');
     expect(open).toContain('aria-label="Trợ lý AI"');
-    expect(open).toContain("Đã kết nối");
-    expect(open).toContain("demo.trycloudflare.com");
-    expect(open).toContain("RAG: 20 chunks");
+    expect(open).toContain("Đã kết nối · 120 ms");
+    expect(open).not.toContain("demo.trycloudflare.com");
+    expect(open).not.toContain("LM Studio");
     expect(open).toContain("Kiểm tra lại");
     expect(open).toContain('class="sugs"');
   });

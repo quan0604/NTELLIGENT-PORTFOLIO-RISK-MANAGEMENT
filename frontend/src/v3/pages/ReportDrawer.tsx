@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { messageWithRequestId } from "../../api/client";
+import { ApiError, messageWithRequestId } from "../../api/client";
 import {
   createReport,
   type ReportCreateInput,
@@ -16,6 +16,64 @@ export interface ReportDrawerInitial {
   period_start: string;
   period_end: string;
   format: ReportFormat;
+}
+
+export function syncPeriodRangeForKind(
+  kind: ReportPeriodKind,
+  currentStartText: string,
+  currentEndText: string,
+): { startText: string; endText: string } {
+  if (kind === "custom") {
+    return { startText: currentStartText, endText: currentEndText };
+  }
+  const refIso =
+    parseDdMmYyyyToIso(currentStartText)
+    ?? parseDdMmYyyyToIso(currentEndText)
+    ?? new Date().toISOString().slice(0, 10);
+  const [yearStr, monthStr] = refIso.split("-");
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) {
+    return { startText: currentStartText, endText: currentEndText };
+  }
+
+  if (kind === "year") {
+    return {
+      startText: formatIsoToDdMmYyyy(`${year}-01-01`),
+      endText: formatIsoToDdMmYyyy(`${year}-12-31`),
+    };
+  }
+
+  if (kind === "month") {
+    const mm = String(month).padStart(2, "0");
+    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const dd = String(lastDay).padStart(2, "0");
+    return {
+      startText: formatIsoToDdMmYyyy(`${year}-${mm}-01`),
+      endText: formatIsoToDdMmYyyy(`${year}-${mm}-${dd}`),
+    };
+  }
+
+  // quarter
+  const qStartMonth = Math.floor((month - 1) / 3) * 3 + 1;
+  const qEndMonth = qStartMonth + 2;
+  const startMm = String(qStartMonth).padStart(2, "0");
+  const endMm = String(qEndMonth).padStart(2, "0");
+  const endDay = String(new Date(Date.UTC(year, qEndMonth, 0)).getUTCDate()).padStart(2, "0");
+  return {
+    startText: formatIsoToDdMmYyyy(`${year}-${startMm}-01`),
+    endText: formatIsoToDdMmYyyy(`${year}-${endMm}-${endDay}`),
+  };
+}
+
+export function formatReportError(err: unknown): string {
+  if (err instanceof ApiError) {
+    const detailMsg = err.details.find((d) => d.message?.trim())?.message?.trim();
+    if (detailMsg) {
+      return err.requestId ? `${detailMsg} (Mã yêu cầu: ${err.requestId})` : detailMsg;
+    }
+  }
+  return messageWithRequestId(err, "Không tạo được báo cáo. Vui lòng thử lại.");
 }
 
 export interface ReportDrawerProps {
@@ -111,7 +169,7 @@ export function ReportDrawer({
       if (activePortfolioRef.current !== targetPortfolioId || submitSeqRef.current !== seq) {
         return;
       }
-      setError(messageWithRequestId(err, "Không tạo được báo cáo. Vui lòng thử lại."));
+      setError(formatReportError(err));
     } finally {
       if (submitSeqRef.current === seq) {
         setSubmitting(false);
@@ -147,7 +205,14 @@ export function ReportDrawer({
           className="input"
           id="r1"
           value={periodKind}
-          onChange={(e) => setPeriodKind(e.target.value as ReportPeriodKind)}
+          onChange={(e) => {
+            const nextKind = e.target.value as ReportPeriodKind;
+            setPeriodKind(nextKind);
+            setError(null);
+            const synced = syncPeriodRangeForKind(nextKind, startText, endText);
+            setStartText(synced.startText);
+            setEndText(synced.endText);
+          }}
         >
           <option value="month">Báo cáo tháng</option>
           <option value="quarter">Báo cáo quý</option>

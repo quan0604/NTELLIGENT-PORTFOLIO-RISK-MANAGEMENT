@@ -195,4 +195,50 @@ describe("v3 risk and alerts", () => {
     expect(drawerHtml).not.toContain('type="checkbox"');
     expect(drawerHtml).toContain("Cài đặt thông báo");
   });
+
+  it("shows 'Chưa có dữ liệu phiên' instead of stale date range on max drawdown card when sessions = 0 or value is null", async () => {
+    const { RiskPage } = await vi.importActual<typeof import("./RiskPage")>("./RiskPage");
+    const period = { type: "ALL", start: "2026-10-23", end: "2026-10-23" };
+    const html = renderToStaticMarkup(
+      <RiskPage
+        portfolios={[{ id: "pf-1", name: "Danh mục VN", description: null, base_currency: "VND", transaction_count: 1, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-10-23T00:00:00Z" }]}
+        portfoliosLoading={false}
+        portfoliosError={null}
+        selectedPortfolioId="pf-1"
+        onRetryPortfolios={() => {}}
+        initialData={{
+          risk: {
+            portfolio_id: "pf-1",
+            as_of: "2026-10-23",
+            period,
+            data_status: "partial",
+            parameters: { annualization_days: 252, risk_free_rate: "0.00" },
+            benchmark_code: "VN-Index",
+            drawdown_series: [],
+            metrics: {
+              volatility: { value: null, unit: "percent", as_of: "2026-10-23", period, status: "insufficient_data", reason: "insufficient_observations", observations: 0 },
+              max_drawdown: { value: null, unit: "percent", as_of: "2026-10-23", period, status: "insufficient_data", reason: "insufficient_observations", observations: 0 },
+              sharpe: { value: null, unit: "ratio", as_of: "2026-10-23", period, status: "insufficient_data", reason: "insufficient_observations", observations: 0 },
+              var_95_1d: { value: null, status: "insufficient_data" },
+              beta_benchmark: { value: null, status: "insufficient_data", reason: "insufficient_observations", observations: 0 },
+            },
+            concentration: {
+              largest_position: { value: "100.00", unit: "percent", as_of: "2026-10-23", period, status: "ok", reason: null, observations: 1 },
+              largest_position_symbol: "AAPL",
+            },
+            correlation: {
+              symbols: [],
+              symbols_total: 0,
+              status: "insufficient_data",
+              reason: "Chưa đủ dữ liệu tương quan giữa các mã.",
+              matrix: [],
+            },
+          },
+          riskProfile: null,
+        }}
+      />,
+    );
+    expect(html).toContain("Chưa có dữ liệu phiên");
+    expect(html).not.toContain("2026-10-23 → 2026-10-23");
+  });
 });

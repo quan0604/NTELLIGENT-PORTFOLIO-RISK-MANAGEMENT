@@ -769,9 +769,11 @@ export function AssistantDrawer({
         <i className={`ai-status-dot is-${health.status}`} aria-hidden="true" />
         <div className="ai-conn-info">
           <div className="ai-conn-title">{healthMeta.label}</div>
-          <div className="ai-conn-sub" title={healthMeta.subtitle}>
-            {healthMeta.subtitle}
-          </div>
+          {healthMeta.subtitle ? (
+            <div className="ai-conn-sub" title={healthMeta.subtitle}>
+              {healthMeta.subtitle}
+            </div>
+          ) : null}
         </div>
         <button
           type="button"

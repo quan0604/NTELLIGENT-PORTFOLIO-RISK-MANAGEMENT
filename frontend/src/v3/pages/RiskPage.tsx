@@ -205,7 +205,14 @@ export function RiskPage({
               : "—"}
           </div>
           <div className="sub mut">
-            {risk.period ? `${risk.period.start} → ${risk.period.end}` : "Trong kỳ"}
+            {ddVal === null
+              || !Number.isFinite(ddVal)
+              || drawdownPoints.length === 0
+              || ddMetric?.observations === 0
+              ? "Chưa có dữ liệu phiên"
+              : risk.period
+                ? `${risk.period.start} → ${risk.period.end}`
+                : "Trong kỳ"}
           </div>
         </div>
         <div className="card kpi">

@@ -6,7 +6,7 @@ import { StatusBadge, type FeedBadgeStatus } from "./StatusBadge";
 
 const AI_STATUS_LABEL: Record<AiHealthStatus, string> = {
   connected: "Đã kết nối",
-  degraded: "LM Studio chưa sẵn sàng",
+  degraded: "Trợ lý AI chưa sẵn sàng",
   offline: "Mất kết nối AI server",
   unconfigured: "Chưa cấu hình AI ở server",
   checking: "Đang kiểm tra kết nối",

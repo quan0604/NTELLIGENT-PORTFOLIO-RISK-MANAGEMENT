@@ -1,4 +1,5 @@
 import type { AiChatMeta, AiHealthState, SuggestedAction } from "../../api/aiChat";
+import { nf } from "../design/format";
 import type { RouteId } from "../router";
 import type { ActionCardStatus, ChatMessageItem, SkillExecutionResult } from "./types";
 
@@ -14,64 +15,58 @@ export interface AiHealthDisplayMeta {
   subtitle: string;
 }
 
+function formatLatencyMs(latencyMs: number | null | undefined): string | null {
+  if (typeof latencyMs !== "number" || !Number.isFinite(latencyMs) || latencyMs < 0) {
+    return null;
+  }
+  return `${nf(Math.round(latencyMs), 0)} ms`;
+}
+
 export function aiHealthDisplayMeta(health: AiHealthState): AiHealthDisplayMeta {
   switch (health.status) {
     case "connected": {
-      const parts: string[] = [];
-      if (health.host) parts.push(health.host);
-      if (typeof health.ragChunks === "number") parts.push(`RAG: ${health.ragChunks} chunks`);
-      if (typeof health.latencyMs === "number") parts.push(`${health.latencyMs} ms`);
-      parts.push("LM Studio: OK");
+      const latencyText = formatLatencyMs(health.latencyMs);
       return {
         tone: "ok",
-        label: "Đã kết nối",
-        topbarTitle: `Trợ lý AI (Ctrl J) — Đã kết nối${health.host ? ` · ${health.host}` : ""}`,
-        subtitle: parts.join(" · "),
+        label: latencyText ? `Đã kết nối · ${latencyText}` : "Đã kết nối",
+        topbarTitle: "Trợ lý AI (Ctrl J) — Đã kết nối",
+        subtitle: "",
       };
     }
-    case "degraded": {
-      const parts: string[] = [];
-      if (health.host) parts.push(health.host);
-      if (typeof health.ragChunks === "number") parts.push(`RAG: ${health.ragChunks} chunks`);
-      if (health.detail) parts.push(health.detail);
+    case "degraded":
       return {
         tone: "warn",
-        label: "LM Studio chưa sẵn sàng",
-        topbarTitle: "Trợ lý AI (Ctrl J) — LM Studio chưa sẵn sàng",
-        subtitle: parts.join(" · ") || "AI server chạy nhưng LM Studio chưa sẵn sàng.",
+        label: "Trợ lý AI chưa sẵn sàng",
+        topbarTitle: "Trợ lý AI (Ctrl J) — Trợ lý AI chưa sẵn sàng",
+        subtitle: "Dịch vụ AI tạm thời chưa sẵn sàng, vui lòng thử lại sau.",
       };
-    }
     case "unconfigured":
       return {
         tone: "warn",
         label: "Chưa cấu hình AI ở server",
         topbarTitle: "Trợ lý AI (Ctrl J) — Chưa cấu hình AI ở server",
-        subtitle: health.detail ?? "AI server chưa được cấu hình phía backend (IPRM_AI_CHAT_URL).",
+        subtitle: "Tính năng trợ lý AI chưa được cấu hình trên máy chủ.",
       };
-    case "offline": {
-      const parts: string[] = [];
-      if (health.host) parts.push(health.host);
-      parts.push(health.detail ?? "Không kết nối được AI server.");
+    case "offline":
       return {
         tone: "err",
-        label: "Mất kết nối AI server",
-        topbarTitle: "Trợ lý AI (Ctrl J) — Mất kết nối AI server",
-        subtitle: parts.join(" · "),
+        label: "Mất kết nối trợ lý AI",
+        topbarTitle: "Trợ lý AI (Ctrl J) — Mất kết nối trợ lý AI",
+        subtitle: "Không kết nối được dịch vụ AI. Vui lòng thử lại.",
       };
-    }
     case "checking":
     default:
       return {
         tone: "muted",
         label: "Đang kiểm tra kết nối...",
         topbarTitle: "Trợ lý AI (Ctrl J) — Đang kiểm tra kết nối",
-        subtitle: health.host ? `Đang gọi ${health.host}/health` : "Đang kiểm tra trạng thái AI server.",
+        subtitle: "Đang kiểm tra trạng thái kết nối.",
       };
   }
 }
 
 export function getSuggestedPrompts(routeId: RouteId, symbol?: string | null): string[] {
-  const sym = symbol?.trim() || "VNM";
+  const sym = symbol?.trim() || "BTCUSDT";
   if (routeId === "bieu-do") {
     return [
       `Phân tích dữ liệu biểu đồ ${sym}`,
@@ -81,9 +76,10 @@ export function getSuggestedPrompts(routeId: RouteId, symbol?: string | null): s
     ];
   }
   if (routeId === "phan-tich") {
+    const samplePrice = sym.toLocaleUpperCase("en-US") === "AAPL" ? "200" : "65000";
     return [
       `Giải thích tín hiệu kỹ thuật của ${sym}`,
-      `Tạo cảnh báo giá ${sym} dưới 65000`,
+      `Tạo cảnh báo giá ${sym} dưới ${samplePrice}`,
       "TWR và MDD khác nhau thế nào?",
     ];
   }
@@ -92,12 +88,12 @@ export function getSuggestedPrompts(routeId: RouteId, symbol?: string | null): s
       "TWR là gì và tính như thế nào?",
       "Tạo tóm tắt danh mục kỳ 1M",
       "Tạo báo cáo danh mục kỳ 1M",
-      "Mở Bàn biểu đồ mã VNM",
+      "Mở Bàn biểu đồ mã AAPL",
     ];
   }
   return [
     "TWR là gì?",
-    "Tạo cảnh báo giá VNM dưới 65000",
+    "Tạo cảnh báo giá BTCUSDT dưới 65000",
     "Mở Bàn biểu đồ và bật RSI",
   ];
 }

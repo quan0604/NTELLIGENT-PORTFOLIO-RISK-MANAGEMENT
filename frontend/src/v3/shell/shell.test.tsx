@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -89,5 +89,41 @@ describe("v3 shell", () => {
     expect(nextTrapFocusTarget(items, "tab-all", true)).toBeNull();
     expect(nextTrapFocusTarget(items, "outside" as (typeof items)[number], false)).toBe("input");
     expect(nextTrapFocusTarget(items, "outside" as (typeof items)[number], true)).toBe("flag-last");
+  });
+
+  it("uses correct Vietnamese favorite toggle aria-label in CommandPalette", async () => {
+    const { CommandPalette } = await vi.importActual<typeof import("./CommandPalette")>("./CommandPalette");
+    const html = renderToStaticMarkup(
+      <CommandPalette
+        open
+        instruments={[
+          {
+            id: 1, symbol: "AAPL", name: "Apple Inc.", kind: "stock", source: "twelve_data",
+            quote_currency: "USD", price_decimals: 2, sort_order: 1, asset_id: null,
+            is_live: true, last: "210.00", day_change_pct: "1.2", flagged: false,
+          },
+          {
+            id: 2, symbol: "BTCUSDT", name: "Bitcoin", kind: "crypto", source: "binance_spot",
+            quote_currency: "USDT", price_decimals: 2, sort_order: 2, asset_id: null,
+            is_live: true, last: "90000.00", day_change_pct: "-0.5", flagged: true,
+          },
+        ]}
+        role="user"
+        onClose={vi.fn()}
+        onNavigate={vi.fn()}
+        onToggleFlag={vi.fn()}
+        onAction={vi.fn()}
+      />,
+    );
+    expect(html).toContain('aria-label="Thêm AAPL vào yêu thích"');
+    expect(html).not.toContain('aria-label="Thêm AAPL khỏi yêu thích"');
+    expect(html).toContain('aria-label="Bỏ BTCUSDT khỏi yêu thích"');
+  });
+
+  it("constrains drawer max-width and gives .tz-popover a solid background in additions.css", () => {
+    const css = readFileSync(fileURLToPath(new URL("../design/additions.css", import.meta.url)), "utf8");
+    expect(css).toMatch(/\.drawer[\s\S]*?max-width:\s*calc\(100vw\s*-\s*16px\)/);
+    expect(css).toMatch(/\.ai[\s\S]*?max-width:\s*calc\(100vw\s*-\s*16px\)/);
+    expect(css).toMatch(/\.tz-popover\s*\{[^}]*background:\s*var\(--s2\)/);
   });
 });

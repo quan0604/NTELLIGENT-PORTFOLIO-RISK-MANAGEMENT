@@ -20,10 +20,38 @@ export function shouldShowSymbolField(kind: DrawerTxKind): boolean {
   return kind === "buy" || kind === "sell";
 }
 
+export function shouldShowCashCurrencyField(kind: DrawerTxKind): boolean {
+  return kind === "deposit" || kind === "withdrawal";
+}
+
+export function pickDefaultAssetSymbol(
+  assets: readonly Pick<Asset, "symbol">[],
+  preferredSymbol?: string,
+): string {
+  if (assets.length === 0) return "";
+  const normalizedPreferred = preferredSymbol?.trim().toLocaleUpperCase("en-US");
+  if (normalizedPreferred) {
+    const exact = assets.find((item) => item.symbol.toLocaleUpperCase("en-US") === normalizedPreferred);
+    if (exact) return exact.symbol;
+  }
+  const aapl = assets.find((item) => item.symbol.toLocaleUpperCase("en-US") === "AAPL");
+  if (aapl) return aapl.symbol;
+  return assets[0].symbol;
+}
+
+export function resolveNextPriceOnSymbolChange(args: {
+  currentPriceText: string;
+  prevCurrency: Currency;
+  nextCurrency: Currency;
+}): string {
+  return args.prevCurrency !== args.nextCurrency ? "" : args.currentPriceText;
+}
+
 export interface BuildTransactionPayloadArgs {
   kind: DrawerTxKind;
   isoDate: string;
   portfolioCurrency: Currency;
+  cashCurrency?: Currency;
   parsedPrice: number;
   trimmedSymbol: string;
   matchedAssetId: string | null;
@@ -35,6 +63,7 @@ export function buildTransactionPayload({
   kind,
   isoDate,
   portfolioCurrency,
+  cashCurrency,
   parsedPrice,
   trimmedSymbol,
   matchedAssetId,
@@ -65,7 +94,7 @@ export function buildTransactionPayload({
     type: kind,
     trade_date: isoDate,
     amount: String(parsedPrice),
-    currency: portfolioCurrency,
+    currency: cashCurrency ?? portfolioCurrency,
   };
 }
 
@@ -100,6 +129,7 @@ export interface TransactionDrawerProps {
   cash: number;
   csrfToken: string | null;
   defaultSymbol?: string;
+  initialKind?: DrawerTxKind;
   onClose: () => void;
   onCreated: (portfolioId: string, tx: Transaction) => void;
 }
@@ -110,12 +140,14 @@ export function TransactionDrawer({
   portfolioCurrency,
   cash,
   csrfToken,
-  defaultSymbol = "FPT",
+  defaultSymbol,
+  initialKind = "buy",
   onClose,
   onCreated,
 }: TransactionDrawerProps) {
-  const [kind, setKind] = useState<DrawerTxKind>("buy");
-  const [symbol, setSymbol] = useState(defaultSymbol);
+  const [kind, setKind] = useState<DrawerTxKind>(initialKind);
+  const [symbol, setSymbol] = useState(defaultSymbol ?? "");
+  const [cashCurrency, setCashCurrency] = useState<Currency>("VND");
   const [qtyText, setQtyText] = useState("500");
   const [priceText, setPriceText] = useState(portfolioCurrency === "VND" ? "131.200" : "100.00");
   const [dateText, setDateText] = useState(todayDdMmYyyy);
@@ -127,10 +159,13 @@ export function TransactionDrawer({
   const idempotencyKeyRef = useRef<string | null>(null);
   const lastSignatureRef = useRef<string | null>(null);
   const firstFieldRef = useRef<HTMLSelectElement>(null);
+  const symbolDirtyRef = useRef(false);
+  const lastAssetCurrencyRef = useRef<Currency>(portfolioCurrency);
 
   useEffect(() => {
     if (!open) return;
     setError(null);
+    symbolDirtyRef.current = false;
     const timer = window.setTimeout(() => firstFieldRef.current?.focus(), 60);
     const controller = new AbortController();
     Promise.all([
@@ -140,12 +175,32 @@ export function TransactionDrawer({
       if (controller.signal.aborted) return;
       setAssets(assetRes.items);
       setSchedules(feeRes.items);
+      if (!symbolDirtyRef.current && assetRes.items.length > 0) {
+        const pickedSymbol = pickDefaultAssetSymbol(assetRes.items, defaultSymbol);
+        setSymbol(pickedSymbol);
+        const pickedAsset = assetRes.items.find(
+          (item) => item.symbol.toLocaleUpperCase("en-US") === pickedSymbol.toLocaleUpperCase("en-US"),
+        );
+        if (pickedAsset) {
+          const prevCurrency = lastAssetCurrencyRef.current;
+          if (pickedAsset.currency !== prevCurrency) {
+            setPriceText((prev) =>
+              resolveNextPriceOnSymbolChange({
+                currentPriceText: prev,
+                prevCurrency,
+                nextCurrency: pickedAsset.currency,
+              }),
+            );
+            lastAssetCurrencyRef.current = pickedAsset.currency;
+          }
+        }
+      }
     });
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [open]);
+  }, [open, defaultSymbol]);
 
   const trimmedSymbol = symbol.trim().toLocaleUpperCase("en-US");
   const matchedAsset = useMemo(
@@ -155,7 +210,9 @@ export function TransactionDrawer({
   const orderCurrency: Currency =
     kind === "buy" || kind === "sell"
       ? (matchedAsset?.currency ?? portfolioCurrency)
-      : portfolioCurrency;
+      : shouldShowCashCurrencyField(kind)
+        ? cashCurrency
+        : portfolioCurrency;
 
   const tradeDateIso = parseDdMmYyyyToIso(dateText) ?? new Date().toISOString().slice(0, 10);
   const activeSchedule = useMemo(() => {
@@ -190,7 +247,10 @@ export function TransactionDrawer({
       return { gross: basePreview.gross, fee: effectiveFee, cashAfter };
     }
     const amt = parsedPrice;
-    const cashAfter = kind === "withdrawal" ? cash - amt : cash + amt;
+    const cashAfter =
+      orderCurrency === portfolioCurrency
+        ? (kind === "withdrawal" ? cash - amt : cash + amt)
+        : cash;
     return { gross: amt, fee: 0, cashAfter };
   }, [kind, parsedQty, parsedPrice, feeRate, cash, activeSchedule, orderCurrency, portfolioCurrency]);
 
@@ -201,6 +261,7 @@ export function TransactionDrawer({
   const currentSignature = JSON.stringify({
     portfolioId,
     kind,
+    cashCurrency: shouldShowCashCurrencyField(kind) ? cashCurrency : portfolioCurrency,
     trimmedSymbol,
     qtyText: qtyText.trim(),
     priceText: priceText.trim(),
@@ -256,6 +317,7 @@ export function TransactionDrawer({
         kind,
         isoDate,
         portfolioCurrency,
+        cashCurrency: shouldShowCashCurrencyField(kind) ? cashCurrency : portfolioCurrency,
         parsedPrice,
         trimmedSymbol,
         matchedAssetId: null,
@@ -313,7 +375,10 @@ export function TransactionDrawer({
           className="input"
           id="f1"
           value={kind}
-          onChange={(e) => setKind(e.target.value as DrawerTxKind)}
+          onChange={(e) => {
+            setKind(e.target.value as DrawerTxKind);
+            setError(null);
+          }}
         >
           <option value="buy">Mua</option>
           <option value="sell">Bán</option>
@@ -323,6 +388,24 @@ export function TransactionDrawer({
         </select>
       </div>
 
+      {shouldShowCashCurrencyField(kind) ? (
+        <div className="field">
+          <label htmlFor="f-currency">Tiền tệ</label>
+          <select
+            className="input"
+            id="f-currency"
+            value={cashCurrency}
+            onChange={(e) => {
+              setCashCurrency(e.target.value as Currency);
+              setError(null);
+            }}
+          >
+            <option value="VND">VND</option>
+            <option value="USD">USD</option>
+          </select>
+        </div>
+      ) : null}
+
       {shouldShowSymbolField(kind) ? (
         <div className="field">
           <label htmlFor="f2">Mã</label>
@@ -331,7 +414,27 @@ export function TransactionDrawer({
             id="f2"
             list="v3-asset-symbols"
             value={symbol}
-            onChange={(e) => setSymbol(e.target.value)}
+            onChange={(e) => {
+              const nextRaw = e.target.value;
+              symbolDirtyRef.current = true;
+              setSymbol(nextRaw);
+              setError(null);
+              const nextUpper = nextRaw.trim().toLocaleUpperCase("en-US");
+              const nextAsset = assets.find(
+                (item) => item.symbol.toLocaleUpperCase("en-US") === nextUpper,
+              );
+              if (nextAsset && nextAsset.currency !== lastAssetCurrencyRef.current) {
+                const prevCurrency = lastAssetCurrencyRef.current;
+                setPriceText((prev) =>
+                  resolveNextPriceOnSymbolChange({
+                    currentPriceText: prev,
+                    prevCurrency,
+                    nextCurrency: nextAsset.currency,
+                  }),
+                );
+                lastAssetCurrencyRef.current = nextAsset.currency;
+              }
+            }}
           />
           <datalist id="v3-asset-symbols">
             {assets.map((item) => (
@@ -368,7 +471,7 @@ export function TransactionDrawer({
         </div>
       ) : (
         <div className="field">
-          <label htmlFor="f4">Số tiền ({portfolioCurrency})</label>
+          <label htmlFor="f4">Số tiền ({orderCurrency})</label>
           <input
             className="input num"
             id="f4"

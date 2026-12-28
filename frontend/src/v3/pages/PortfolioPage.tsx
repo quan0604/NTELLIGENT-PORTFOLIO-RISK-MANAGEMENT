@@ -491,7 +491,7 @@ export function PortfolioPage({
         portfolioCurrency={currency}
         cash={cashVal}
         csrfToken={csrfToken}
-        defaultSymbol={sortedRows[0]?.s ?? "FPT"}
+        defaultSymbol={sortedRows[0]?.s}
         onClose={() => setAddOpen(false)}
         onCreated={(pid) => {
           if (pid === activeId) setReloadTick((tick) => tick + 1);
