@@ -5,6 +5,7 @@ import {
   formatAxisTime,
   formatClockWithOffset,
   formatUtcOffsetLabel,
+  getActiveTimeZone,
   getDateTimeParts,
   getTimeZonePreference,
   isValidTimeZone,
@@ -107,5 +108,41 @@ describe("timezone", () => {
     });
     expect(getTimeZonePreference()).toBe("auto");
     expect(TIMEZONE_PRESETS).toHaveLength(6);
+  });
+
+  it("keeps selected timezone in memory when setItem throws (empty and pre-populated storage) and clears fallback after recovery", () => {
+    const spy = vi.fn();
+    const unsub = subscribeTimeZone(spy);
+
+    const setItemSpy = vi.spyOn(storage, "setItem").mockImplementation(() => {
+      throw new DOMException("quota exceeded", "QuotaExceededError");
+    });
+
+    // Empty storage + setItem failure
+    setTimeZonePreference("Asia/Tokyo");
+    expect(getTimeZonePreference()).toBe("Asia/Tokyo");
+    expect(getActiveTimeZone()).toBe("Asia/Tokyo");
+    expect(spy).toHaveBeenCalledTimes(1);
+
+    // Pre-populated storage with older value + setItem failure
+    setItemSpy.mockRestore();
+    storage.setItem(TIMEZONE_STORAGE_KEY, "UTC");
+    const setItemSpy2 = vi.spyOn(storage, "setItem").mockImplementation(() => {
+      throw new DOMException("quota exceeded", "QuotaExceededError");
+    });
+    setTimeZonePreference("Asia/Tokyo");
+    expect(getTimeZonePreference()).toBe("Asia/Tokyo");
+    expect(getActiveTimeZone()).toBe("Asia/Tokyo");
+    expect(spy).toHaveBeenCalledTimes(2);
+
+    // Storage recovers: write succeeds, clears unsaved fallback, external invalid value reverts to "auto"
+    setItemSpy2.mockRestore();
+    setTimeZonePreference("Europe/London");
+    expect(getTimeZonePreference()).toBe("Europe/London");
+    expect(storage.getItem(TIMEZONE_STORAGE_KEY)).toBe("Europe/London");
+    storage.setItem(TIMEZONE_STORAGE_KEY, "Invalid/Zone");
+    expect(getTimeZonePreference()).toBe("auto");
+
+    unsub();
   });
 });

@@ -88,4 +88,46 @@ describe("V3 screens active timezone integration", () => {
     const jpHtml = renderToStaticMarkup(<EventRow event={event} />);
     expect(jpHtml).toContain("23:59");
   });
+
+  it("rolls across midnight accurately on NewsTab and EventRow", () => {
+    const articles = [
+      {
+        id: "2",
+        title: "Tin qua nửa đêm",
+        source: "Reuters",
+        published_at: "2026-12-27T18:05:00Z",
+        excerpt: "Nội dung qua ngày",
+        is_simulated: false,
+      },
+    ];
+    const event = {
+      id: "11",
+      title: "BoJ Update",
+      country: "JP",
+      importance: 2,
+      release_at: "2026-12-27T18:05:00Z",
+      actual: null,
+      forecast: null,
+      previous: null,
+      status: "scheduled" as const,
+      released: false,
+      surprise: null,
+      source_url: null,
+      summary_vi: null,
+      unit: "%",
+      is_simulated: false,
+    };
+
+    setTimeZonePreference("Asia/Ho_Chi_Minh");
+    const vnNews = renderToStaticMarkup(<NewsTab items={articles} loading={false} error={false} onRetry={vi.fn()} />);
+    expect(vnNews).toContain("28-12");
+    expect(vnNews).toContain("01:05");
+    expect(renderToStaticMarkup(<EventRow event={event} />)).toContain("01:05");
+
+    setTimeZonePreference("Asia/Tokyo");
+    const jpNews = renderToStaticMarkup(<NewsTab items={articles} loading={false} error={false} onRetry={vi.fn()} />);
+    expect(jpNews).toContain("28-12");
+    expect(jpNews).toContain("03:05");
+    expect(renderToStaticMarkup(<EventRow event={event} />)).toContain("03:05");
+  });
 });

@@ -48,6 +48,7 @@ const WEEKDAY_MAP: Record<string, number> = {
 
 const listeners = new Set<() => void>();
 let memoryPreference: TimeZonePreference = "auto";
+let unsavedMemoryPreference: TimeZonePreference | null = null;
 const partsFormatterCache = new Map<string, Intl.DateTimeFormat>();
 const validTimeZoneCache = new Map<string, boolean>();
 
@@ -185,6 +186,7 @@ export function formatAxisTime(timestampMs: number, isDaily: boolean, timeZone: 
 }
 
 export function getTimeZonePreference(): TimeZonePreference {
+  if (unsavedMemoryPreference !== null) return unsavedMemoryPreference;
   const storage = getSafeStorage();
   if (!storage) return memoryPreference;
   try {
@@ -204,11 +206,14 @@ export function setTimeZonePreference(pref: TimeZonePreference): void {
   const next: TimeZonePreference = VALID_PREFS.has(pref) ? pref : "auto";
   memoryPreference = next;
   const storage = getSafeStorage();
-  if (storage) {
+  if (!storage) {
+    unsavedMemoryPreference = next;
+  } else {
     try {
       storage.setItem(TIMEZONE_STORAGE_KEY, next);
+      unsavedMemoryPreference = null;
     } catch {
-      /* bỏ qua nếu storage bị chặn */
+      unsavedMemoryPreference = next;
     }
   }
   for (const listener of listeners) {
