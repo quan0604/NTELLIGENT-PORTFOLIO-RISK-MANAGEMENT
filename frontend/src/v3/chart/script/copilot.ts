@@ -15,7 +15,7 @@ import type { ScriptStats } from "./run";
  * Không bao giờ tự áp dụng hay lưu script — việc đó thuộc về Diff Preview.
  */
 
-export const MAX_AUTO_FIX_ROUNDS = 2;
+export const MAX_AUTO_FIX_ROUNDS = 1;
 
 export type CopilotPhase = "requesting" | "checking" | "fixing" | "done" | "error" | "aborted" | "assistant_disabled";
 

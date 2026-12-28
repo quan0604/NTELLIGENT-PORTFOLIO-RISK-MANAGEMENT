@@ -41,13 +41,15 @@ _MAX_SCRIPT_PROPOSE_CODE_BYTES = 32 * 1024
 
 _LOCAL_HOSTNAMES = frozenset({"localhost", "127.0.0.1", "::1"})
 
-_MAX_V1_CODE_CHARS = 4000
+_MAX_V1_CODE_CHARS = 2500
 
 _PINE_SUBSET_NOTE = (
-    "Chỉ dùng tập con Pine v5 được hỗ trợ: indicator, strategy, input.int, input.float, "
-    "ta.sma, ta.ema, ta.rsi, ta.crossover, ta.crossunder, plot, strategy.entry, strategy.close, color.*. "
-    "Dùng overlay=true cho chỉ báo vẽ trên nến (SMA, EMA, BB, VWAP); "
-    "BẮT BUỘC dùng overlay=false cho chỉ báo dao động ở khung phụ (RSI, MACD, Stochastic, ATR)."
+    "Chỉ dùng tập con Pine v5: indicator, strategy, input.int, input.float, "
+    "ta.sma, ta.ema, ta.rsi, ta.bb, ta.stdev, ta.macd, ta.atr, ta.crossover, ta.crossunder, "
+    "plot, hline, strategy.entry, strategy.close, color.*. "
+    "Dùng overlay=true cho chỉ báo trên nến (SMA, EMA, BB); "
+    "BẮT BUỘC overlay=false cho dao động ở khung phụ (RSI, MACD, ATR). "
+    "Chỉ trả về 1 khối mã pine hoàn chỉnh và tối đa 1 câu ngắn dưới 20 từ, KHÔNG giải thích dài."
 )
 
 
@@ -71,7 +73,7 @@ def _format_v1_script_message(message: str, script_context: dict[str, Any]) -> s
 
     if mode == "create":
         parts.append(
-            f"Hãy viết mã Pine v5 hoàn chỉnh và đặt toàn bộ mã trong khối ```pine ... ```. {_PINE_SUBSET_NOTE}"
+            f"Trả đúng 1 khối ```pine ... ``` ngắn gọn, không giải thích dài. {_PINE_SUBSET_NOTE}"
         )
         return "\n\n".join(parts)
 
@@ -82,14 +84,16 @@ def _format_v1_script_message(message: str, script_context: dict[str, Any]) -> s
             err_msg = err.get("message")
             if line is not None and err_msg:
                 parts.append(f"Lỗi biên dịch ở dòng {line}: {err_msg}.")
-        parts.append(f"Hãy sửa lỗi mã Pine v5 bên dưới và trả lại toàn bộ mã hoàn chỉnh. {_PINE_SUBSET_NOTE}")
+        parts.append(f"Sửa đúng lỗi và trả lại toàn bộ mã trong 1 khối mã pine, không giải thích dài. {_PINE_SUBSET_NOTE}")
     else:
         stats = script_context.get("backtest_stats")
         if isinstance(stats, dict):
             stat_items = [f"{k}={v}" for k, v in stats.items() if v is not None]
             if stat_items:
                 parts.append("Kết quả backtest hiện tại: " + ", ".join(stat_items) + ".")
-        parts.append(f"Hãy cải tiến chiến lược Pine v5 bên dưới và trả lại toàn bộ mã hoàn chỉnh. {_PINE_SUBSET_NOTE}")
+        parts.append(
+            f"Cải tiến chiến lược bên dưới, chỉ trả 1 khối mã pine hoàn chỉnh và tối đa 1 câu tóm tắt ngắn, không giải thích dài. {_PINE_SUBSET_NOTE}"
+        )
 
     raw_code = script_context.get("code")
     if isinstance(raw_code, str) and raw_code.strip():
