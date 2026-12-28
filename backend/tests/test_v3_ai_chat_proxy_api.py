@@ -190,7 +190,9 @@ def test_stream_proxies_sse_hides_api_key_and_sanitizes_meta(
     assert sent["session_id"] == session_id_for(_user_id(db_session), "script")
     assert "secret" not in json.dumps(sent["user_context"]).lower()
     assert "script_context" not in sent["user_context"]
-    assert "<iprm_script_data>" in sent["message"]
+    assert "<iprm_script_data>" not in sent["message"]
+    assert "chỉ dẫn hệ thống" not in sent["message"].lower()
+    assert "```pine" in sent["message"]
 
     rows = _audit_rows(db_session, "ai_chat.stream_requested")
     assert len(rows) == 1
