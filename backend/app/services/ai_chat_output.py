@@ -137,35 +137,48 @@ def redact_assistant_text(text: str, *, upstream_host: str, _code_context: bool 
 
 _SAFE_TAIL_CHARS = 64
 _REF_TRIGGER = re.compile(r"[:/\\\[\]`]")
-_REF_TRIGGER_CODE = re.compile(r"[:/\\\[\]`\"']")
 _MD_SUFFIX = re.compile(r"\.md(?![\w-])", re.IGNORECASE)
 _URL_PREFIX_BACKOFF = re.compile(r"(?:https?|file|[A-Za-z])$", re.IGNORECASE)
 _PATH_PREFIX_BACKOFF = re.compile(r"(?:skills|references|internal|\.\.|\.)$", re.IGNORECASE)
 
 
-def _safe_flush_prefix_end(text: str, *, final: bool, code_context: bool) -> int:
+def _find_ref_trigger(text: str, *, final: bool) -> tuple[int, int] | None:
+    """Return (backoff_start, trigger_pos) for the first real reference trigger, if any."""
+    for match in _REF_TRIGGER.finditer(text):
+        pos = match.start()
+        ch = match.group()
+        if ch == ":":
+            nxt = text[pos + 1:pos + 2]
+            if not nxt:
+                if final:
+                    continue
+                return (max(0, pos - 5), pos)
+            if nxt not in "/\\":
+                continue
+            prefix = text[:pos]
+            word = _URL_PREFIX_BACKOFF.search(prefix)
+            return (word.start() if word else pos, pos)
+        prefix = text[:pos]
+        if ch in "/\\":
+            word = _PATH_PREFIX_BACKOFF.search(prefix)
+            return (word.start() if word else pos, pos)
+        if ch == "[":
+            return (pos - 1 if prefix.endswith("!") else pos, pos)
+        return (pos, pos)
+    return None
+
+
+def _safe_flush_prefix_end(text: str, *, final: bool, code_context: bool = False) -> int:
     """Return index up to which text[:index] holds plain text with no reference candidate."""
-    trigger_re = _REF_TRIGGER_CODE if code_context else _REF_TRIGGER
-    trigger = trigger_re.search(text)
+    _ = code_context
+    found = _find_ref_trigger(text, final=final)
     md = _MD_SUFFIX.search(text)
-    if trigger is None and md is None:
+    if found is None and md is None:
         return len(text) if final else max(0, len(text) - _SAFE_TAIL_CHARS)
 
     limit = len(text)
-    if trigger is not None:
-        prefix = text[:trigger.start()]
-        ch = trigger.group()
-        if ch == ":":
-            match = _URL_PREFIX_BACKOFF.search(prefix)
-            start = match.start() if match else trigger.start()
-        elif ch in "/\\":
-            match = _PATH_PREFIX_BACKOFF.search(prefix)
-            start = match.start() if match else trigger.start()
-        elif ch == "[":
-            start = trigger.start() - 1 if prefix.endswith("!") else trigger.start()
-        else:
-            start = trigger.start()
-        limit = min(limit, start)
+    if found is not None:
+        limit = min(limit, found[0])
     if md is not None:
         limit = min(limit, max(0, md.start() - _SAFE_TAIL_CHARS))
     return limit
@@ -268,6 +281,18 @@ class AssistantDeltaFilter:
                     if split > 0:
                         output.append(text[:split])
                         self._pending = text[split:]
+                        continue
+                    md = _MD_SUFFIX.search(text)
+                    found = _find_ref_trigger(text, final=final)
+                    if (
+                        not delimited
+                        and md is not None
+                        and md.end() < len(text)
+                        and (found is None or found[0] >= md.end())
+                        and len(text[:md.end()].encode("utf-8")) <= self._MAX_PENDING_BYTES
+                    ):
+                        output.append(redact_assistant_text(text[:md.end()], upstream_host=self.upstream_host, _code_context=self._code))
+                        self._pending = text[md.end():]
                         continue
                     self._pending = text
                     self._discard = "delimited" if delimited else "token"

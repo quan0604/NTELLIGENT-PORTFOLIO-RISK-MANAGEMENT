@@ -290,3 +290,42 @@ test("clicking new chat while initial load is pending stays blank even after clo
   await expect(drawer).not.toContainText("NỘI DUNG CŨ KHÔNG ĐƯỢC TỰ KHÔI PHỤC");
   expect(tracker.detailCalls.length).toBe(1);
 });
+
+test("reopening drawer while sessions panel is open does not fire redundant auto-restore requests", async ({ page }) => {
+  const initialStarted = gate();
+  const initialRelease = gate();
+
+  const tracker = await installBaseRoutes(page, {
+    sessions: [LATEST_SESSION, OTHER_SESSION],
+    onDetail: async (id, attempt, fulfill) => {
+      if (id === LATEST_SESSION.id && attempt === 1) {
+        initialStarted.release();
+        await initialRelease.promise;
+        await fulfill(detailPayload(LATEST_SESSION, "Lần 1 bị hủy"));
+        return;
+      }
+      await fulfill(detailPayload(LATEST_SESSION, "Khôi phục sau khi đóng danh sách phiên"));
+    },
+  });
+
+  await page.goto("/");
+  await openDrawer(page);
+  await initialStarted.promise;
+
+  // Open sessions panel while initial detail load is still pending.
+  await page.getByRole("button", { name: /Phiên chat/i }).click();
+  initialRelease.release();
+  await expect(page.locator(".ai-session-main", { hasText: "Phiên mới nhất" })).toBeVisible();
+
+  const listCallsBeforeReopen = tracker.listCalls.length;
+  await closeDrawer(page);
+  await openDrawer(page);
+  await expect(page.locator(".ai-session-main", { hasText: "Phiên mới nhất" })).toBeVisible();
+
+  // Only the sessions panel refresh should run (1 list call), NOT an aborted auto-restore list call + panel call (2).
+  expect(tracker.listCalls.length - listCallsBeforeReopen).toBe(1);
+
+  // Closing sessions panel now completes initial restore of the latest session.
+  await page.getByRole("button", { name: /Phiên chat/i }).click();
+  await expect(page.getByRole("dialog", { name: "Trợ lý AI" })).toContainText("Khôi phục sau khi đóng danh sách phiên");
+});

@@ -152,3 +152,23 @@ def test_stream_keeps_safe_prefix_and_blocks_internal_or_oversized_refs():
     oversized_internal = "https://ai.example.org/" + ("x" * 1200)
     s2 = AssistantDeltaFilter("ai.example.org")
     assert s2.feed(oversized_internal) + s2.finish() == ""
+
+
+def test_stream_preserves_long_quoted_code_prose_colon_and_text_after_md_token():
+    from app.services.ai_chat_output import AssistantDeltaFilter
+
+    fence = chr(96) * 3
+    cases = [
+        fence + 'python\nx="' + ("a" * 1025) + '"\n' + fence,
+        fence + 'json\n{"data":"' + ("a" * 1025) + '"}\n' + fence,
+        "label:" + ("a" * 1025),
+        "a.md," + ("b" * 1025),
+    ]
+    for text in cases:
+        expected = redact_assistant_text(text, upstream_host="ai.example.org")
+        for chunk_size in (1, 67, len(text)):
+            stream = AssistantDeltaFilter("ai.example.org")
+            actual = "".join(
+                stream.feed(text[i : i + chunk_size]) for i in range(0, len(text), chunk_size)
+            ) + stream.finish()
+            assert actual == expected, (text[:20], chunk_size, len(actual), len(expected))

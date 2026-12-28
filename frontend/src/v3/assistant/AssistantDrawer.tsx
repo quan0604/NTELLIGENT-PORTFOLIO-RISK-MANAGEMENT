@@ -190,7 +190,7 @@ export function AssistantDrawer({
 
   // Tải danh sách phiên đã lưu từ PostgreSQL (độc lập với trạng thái kết nối AI upstream).
   useEffect(() => {
-    if (!open || historyLoadedRef.current) return;
+    if (!open || historyLoadedRef.current || sessionsOpen) return;
     initialLoadAbortRef.current?.abort();
     const controller = new AbortController();
     initialLoadAbortRef.current = controller;
@@ -224,7 +224,7 @@ export function AssistantDrawer({
         initialLoadAbortRef.current = null;
       }
     };
-  }, [open]);
+  }, [open, sessionsOpen]);
 
   // Tìm kiếm & làm mới danh sách phiên với debounce 250ms và AbortController chống race.
   useEffect(() => {
