@@ -123,11 +123,15 @@ export function ScriptEditor({
       </div>
     );
   } else if (compiledActive) {
+    const plotCount = Math.max(
+      compiledActive.plots.length,
+      compiledActive.statements.filter((s) => s.kind === "plot").length,
+    );
     statusContent = (
       <div className="cmsg ok">
         <Icon name="check" size={15} />
         <span>
-          <b>Đã thêm &quot;{compiledActive.name}&quot; vào biểu đồ.</b> {compiledActive.plots.length} đường vẽ
+          <b>Đã thêm &quot;{compiledActive.name}&quot; vào biểu đồ.</b> {plotCount} đường vẽ
           {compiledActive.isStrategy
             ? ` · chiến lược ${compiledActive.rules.length} quy tắc, xem tab Kiểm thử chiến lược`
             : ""}
