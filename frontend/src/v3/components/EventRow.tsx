@@ -20,7 +20,7 @@ export function EventRow({ event, nowMs }: { event: EconomicEvent; nowMs?: numbe
     event.surprise === "above" ? "up" : event.surprise === "below" ? "dn" : "";
   const statusLabel = economicStatusLabel(event);
   const countdown =
-    event.status === "scheduled" && typeof nowMs === "number"
+    event.status === "scheduled" && !event.release_time_estimated && typeof nowMs === "number"
       ? formatCountdown(event.release_at, nowMs)
       : null;
   const sourceUrl = safeExternalUrl(event.source_url);
@@ -29,7 +29,9 @@ export function EventRow({ event, nowMs }: { event: EconomicEvent; nowMs?: numbe
 
   return (
     <div className="ev">
-      <span className="t">{formatEventTime(event.release_at, timeZone)}</span>
+      <span className="t">
+        {event.release_time_estimated ? "Dự kiến " : ""}{formatEventTime(event.release_at, timeZone)}
+      </span>
       <span>
         <b style={{ fontWeight: 500 }}>{event.title}</b>{" "}
         <span className="imp" aria-label={`Mức quan trọng ${imp} trên 3`}>

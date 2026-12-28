@@ -60,6 +60,8 @@ export interface SidePanelProps {
   events: EconomicEvent[];
   eventsLoading: boolean;
   eventsError: boolean;
+  eventsFreshness?: string | null;
+  eventsUnverified?: boolean;
   onRetryEvents: () => void;
   onSelectSymbol: (symbol: string) => void;
   onToggleFlag: (instrument: InstrumentRow) => void;
@@ -92,6 +94,8 @@ export function SidePanel({
   events,
   eventsLoading,
   eventsError,
+  eventsFreshness,
+  eventsUnverified,
   onRetryEvents,
   onSelectSymbol,
   onToggleFlag,
@@ -259,6 +263,8 @@ export function SidePanel({
               events={events}
               loading={eventsLoading}
               error={eventsError}
+              freshness={eventsFreshness}
+              unverified={eventsUnverified}
               onRetry={onRetryEvents}
             />
           </div>

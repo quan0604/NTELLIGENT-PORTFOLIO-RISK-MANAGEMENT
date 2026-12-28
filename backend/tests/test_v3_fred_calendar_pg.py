@@ -107,7 +107,7 @@ def test_fred_sync_worker_upserts_idempotently_and_api_returns_no_surprise(
         assert all(r.forecast is None for r in rows)
         assert all(r.importance == 3 for r in rows)
 
-    client = new_client(usd_calendar_live=True)
+    client = new_client(usd_calendar_live=True, usd_calendar_provider="fred")
     register_and_login(client, "fred-cal@example.com", PASSWORD_A)
     resp = client.get("/api/v1/economic-events?min_importance=3&days_back=30")
     assert resp.status_code == 200

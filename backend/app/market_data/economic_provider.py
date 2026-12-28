@@ -40,6 +40,7 @@ class NormalizedEconomicEvent:
     ordering_uncertain: bool = False
     # Đơn vị gốc của `revised_actual` (nếu payload có ghi kèm) để quy đổi an toàn theo đơn vị lưu.
     revised_unit: str | None = None
+    release_time_estimated: bool | None = None
 
 
 _SCALE_FACTORS: dict[str, Decimal] = {
@@ -136,6 +137,15 @@ def _get_ci(row: Mapping[str, Any], *keys: str) -> Any:
         if lk in lowered:
             return lowered[lk]
     return None
+
+
+def _release_time_estimated(row: Mapping[str, Any]) -> bool | None:
+    raw = str(_get_ci(row, "DateSpan")).strip()
+    return {"0": False, "1": True}.get(raw)
+
+
+def _source_url(row: Mapping[str, Any]) -> str | None:
+    return _normalize_url(_get_ci(row, "SourceURL")) or _normalize_url(_get_ci(row, "URL"))
 
 
 def _is_us_country(raw: Any) -> bool:
@@ -235,7 +245,8 @@ class TradingEconomicsAdapter:
                     actual=actual,
                     revised_actual=revised,
                     cancelled=cancelled,
-                    source_url=_normalize_url(_get_ci(row, "SourceURL", "URL")),
+                    source_url=_source_url(row),
+                    release_time_estimated=_release_time_estimated(row),
                     source_updated_at=_parse_utc(_get_ci(row, "LastUpdate", "Last_Update")),
                     revised_unit=revised_unit,
                 )
@@ -391,7 +402,8 @@ class TradingEconomicsAdapter:
                     cancelled = False
                 else:
                     cancelled = existing.cancelled
-                source_url = _normalize_url(_get_ci(row, "sourceURL", "SourceURL", "url", "URL")) or existing.source_url
+                source_url = _source_url(row) or existing.source_url
+                estimated = _release_time_estimated(row)
                 effective_updated_at = ws_updated_at if ws_updated_at is not None else existing.source_updated_at
                 merged = replace(
                     existing,
@@ -407,6 +419,7 @@ class TradingEconomicsAdapter:
                     cancelled=cancelled,
                     source_url=source_url,
                     source_updated_at=effective_updated_at,
+                    release_time_estimated=existing.release_time_estimated if estimated is None else estimated,
                     ordering_uncertain=ws_updated_at is None,
                     revised_unit=revised_unit,
                 )
@@ -416,12 +429,12 @@ class TradingEconomicsAdapter:
                     key_fields = (
                         merged.title, merged.importance, merged.release_at, merged.period, merged.unit,
                         merged.previous, merged.forecast, merged.actual, merged.revised_actual,
-                        merged.cancelled, merged.source_url,
+                        merged.cancelled, merged.source_url, merged.release_time_estimated,
                     )
                     existing_fields = (
                         existing.title, existing.importance, existing.release_at, existing.period,
                         existing.unit, existing.previous, existing.forecast, existing.actual,
-                        existing.revised_actual, existing.cancelled, existing.source_url,
+                        existing.revised_actual, existing.cancelled, existing.source_url, existing.release_time_estimated,
                     )
                     if key_fields == existing_fields:
                         continue
@@ -456,7 +469,8 @@ class TradingEconomicsAdapter:
                     actual=act_val,
                     revised_actual=rev_val,
                     cancelled=cancelled,
-                    source_url=_normalize_url(_get_ci(row, "sourceURL", "SourceURL", "url", "URL")),
+                    source_url=_source_url(row),
+                    release_time_estimated=_release_time_estimated(row),
                     source_updated_at=ws_updated_at,
                     ordering_uncertain=ws_updated_at is None,
                     revised_unit=unit_rev or None,

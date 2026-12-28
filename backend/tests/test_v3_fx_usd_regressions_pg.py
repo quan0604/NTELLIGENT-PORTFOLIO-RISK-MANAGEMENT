@@ -460,7 +460,7 @@ def test_summary_distinguishes_previous_revision_and_non_gov_source() -> None:
     )
     text = summarize_economic_release(ev)
     assert text is not None
-    assert "kỳ trước điều chỉnh thành 0,1%" in text
+    assert "số kỳ trước ban đầu 0,1%" in text
 
     speech = ev.model_copy(
         update={"actual": None, "forecast": None, "previous": None, "revised_actual": None, "surprise": None}
@@ -1031,7 +1031,7 @@ def test_snapshot_revised_018m_converts_to_180k_against_existing_200k(
     assert item["actual"] == "200"
     assert item["unit"] == "K"
     assert item["revised_actual"] == "180"
-    assert "kỳ trước điều chỉnh thành 180 K" in (item["summary_vi"] or "")
+    assert "số kỳ trước ban đầu 180 K" in (item["summary_vi"] or "")
     assert "0,18 K" not in (item["summary_vi"] or "")
 
 
@@ -1296,7 +1296,7 @@ def test_retained_revised_converts_or_drops_when_new_actual_changes_unit(
     assert ok_item["actual"] == "0.2"
     assert ok_item["unit"] == "M"
     assert ok_item["revised_actual"] == "0.18"
-    assert "kỳ trước điều chỉnh thành 0,18 M" in (ok_item["summary_vi"] or "")
+    assert "số kỳ trước ban đầu 0,18 M" in (ok_item["summary_vi"] or "")
     assert "180 M" not in (ok_item["summary_vi"] or "")
 
     assert drop_item["actual"] == "2.5"

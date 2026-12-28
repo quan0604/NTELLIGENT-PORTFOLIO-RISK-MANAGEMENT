@@ -8,14 +8,28 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.db.models import EconomicEvent
+from app.core.config import Settings
+from app.db.models import EconomicCalendarSync, EconomicEvent
 from app.market_data.catalog import DATA_DIR
 from app.market_data.economic_provider import NormalizedEconomicEvent, convert_metric_unit
 from app.schemas.economic import EconomicEventListOut, EconomicEventOut
 
 FIXTURE = DATA_DIR / "economic_events_demo.json"
+TRADING_ECONOMICS_POLL_SECONDS = 300.0
+
+
+def record_snapshot(db: Session, *, provider: str, received_at: datetime) -> None:
+    stmt = insert(EconomicCalendarSync).values(provider=provider, last_success_at=received_at)
+    db.execute(
+        stmt.on_conflict_do_update(
+            index_elements=[EconomicCalendarSync.provider],
+            set_={"last_success_at": stmt.excluded.last_success_at},
+            where=EconomicCalendarSync.last_success_at < stmt.excluded.last_success_at,
+        )
+    )
 
 
 def seed_economic_events(db: Session, *, now: datetime) -> int:
@@ -128,6 +142,7 @@ def upsert_provider_events(
                     source_url=ev.source_url,
                     source_updated_at=ev.source_updated_at,
                     received_at=received_at,
+                    release_time_estimated=ev.release_time_estimated,
                     is_simulated=False,
                 )
             )
@@ -268,7 +283,9 @@ def upsert_provider_events(
         existing.revised_actual = effective_revised
         existing.period = effective_period
         existing.status = status
-        existing.source_url = ev.source_url
+        existing.source_url = ev.source_url or existing.source_url
+        if ev.release_time_estimated is not None:
+            existing.release_time_estimated = ev.release_time_estimated
         # Snapshot chưa xác nhận bản tạm thì không tiến mốc nguồn: giữ dấu provisional
         # (ts None) để snapshot có actual sau này vẫn là bằng chứng mới hơn hẳn.
         if ev.source_updated_at is not None and not keep_provisional:
@@ -322,6 +339,7 @@ def _out(row: EconomicEvent, now: datetime) -> EconomicEventOut:
         revised_actual=_text(row.revised_actual) if (row.is_simulated or released) else None,
         source_url=row.source_url,
         source_updated_at=row.source_updated_at,
+        release_time_estimated=row.release_time_estimated,
         summary_vi=None,
     )
     if not row.is_simulated:
@@ -329,6 +347,28 @@ def _out(row: EconomicEvent, now: datetime) -> EconomicEventOut:
 
         out = out.model_copy(update={"summary_vi": summarize_economic_release(out)})
     return out
+
+
+def list_configured_events(
+    db: Session,
+    settings: Settings,
+    *,
+    now: datetime,
+    days_back: int,
+    days_ahead: int,
+    min_importance: int,
+) -> EconomicEventListOut:
+    provider = settings.usd_calendar_provider
+    return list_events(
+        db,
+        now=now,
+        days_back=days_back,
+        days_ahead=days_ahead,
+        min_importance=min_importance,
+        usd_calendar_live=settings.usd_calendar_live,
+        provider=provider,
+        poll_seconds=settings.fred_poll_seconds if provider == "fred" else TRADING_ECONOMICS_POLL_SECONDS,
+    )
 
 
 def list_events(
@@ -339,6 +379,8 @@ def list_events(
     days_ahead: int,
     min_importance: int,
     usd_calendar_live: bool = False,
+    provider: str | None = None,
+    poll_seconds: float = TRADING_ECONOMICS_POLL_SECONDS,
 ) -> EconomicEventListOut:
     effective_min_importance = max(2, min_importance) if usd_calendar_live else min_importance
     conditions = [
@@ -349,5 +391,17 @@ def list_events(
     ]
     if usd_calendar_live:
         conditions.append(EconomicEvent.country == "US")
+    if usd_calendar_live and provider is not None:
+        conditions.append(EconomicEvent.provider == provider)
     query = select(EconomicEvent).where(*conditions).order_by(EconomicEvent.release_at, EconomicEvent.id)
-    return EconomicEventListOut(items=[_out(row, now) for row in db.scalars(query)])
+    items = [_out(row, now) for row in db.scalars(query)]
+    if not usd_calendar_live:
+        return EconomicEventListOut(items=items)
+
+    sync = db.get(EconomicCalendarSync, provider) if provider is not None else None
+    if sync is None:
+        return EconomicEventListOut(items=items, freshness="unavailable")
+    stale = now - sync.last_success_at > timedelta(seconds=2 * poll_seconds)
+    return EconomicEventListOut(
+        items=items, freshness="stale" if stale else "fresh", last_synced_at=sync.last_success_at
+    )

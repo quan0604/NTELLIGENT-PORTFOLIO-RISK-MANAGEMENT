@@ -24,7 +24,9 @@ class EconomicEventOut(BaseModel):
     is_simulated: bool
     status: Literal["scheduled", "awaiting_release", "released", "cancelled"] | None = None
     period: str | None = None
+    # Trading Economics Revised is the original previous-period value before revision.
     revised_actual: str | None = None
+    release_time_estimated: bool | None = None
     source_url: str | None = None
     source_updated_at: Rfc3339 | None = None
     summary_vi: str | None = None
@@ -32,3 +34,5 @@ class EconomicEventOut(BaseModel):
 
 class EconomicEventListOut(BaseModel):
     items: list[EconomicEventOut]
+    freshness: Literal["disabled", "unavailable", "fresh", "stale"] = "disabled"
+    last_synced_at: Rfc3339 | None = None

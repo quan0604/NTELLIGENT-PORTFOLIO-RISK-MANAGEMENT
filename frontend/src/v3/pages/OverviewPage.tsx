@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ApiError, messageWithRequestId } from "../../api/client";
-import { getEconomicEvents, type EconomicEvent } from "../../api/market";
 import { createPortfolio, getBenchmarkAnalytics, getHoldings } from "../../api/resources";
 import type { BenchmarkAnalytics, Currency, Holdings, Portfolio } from "../../api/types";
 import { getAlertLog, type InstrumentRow, type PriceAlert } from "../../api/workspace";
@@ -8,7 +7,8 @@ import { AreaChart } from "../components/AreaChart";
 import { AlertLogRow } from "../components/AlertLogRow";
 import { Donut } from "../components/Donut";
 import { EventRow } from "../components/EventRow";
-import { nextEconomicPollMs } from "../components/economic-model";
+import { economicFreshnessLabel } from "../components/economic-model";
+import { useEconomicCalendar } from "../components/use-economic-calendar";
 import { arrow, nf, pct } from "../design/format";
 import { staggerIn, syncPills } from "../design/motion";
 import type { RouteId, RouteParams } from "../router";
@@ -44,7 +44,6 @@ interface OverviewBundle {
   allocation: AllocationSnapshot;
   risk: RiskSnapshot;
   benchmark: BenchmarkAnalytics | null;
-  events: EconomicEvent[];
   alertLog: PriceAlert[];
 }
 
@@ -97,12 +96,10 @@ export function OverviewPage({
 
   const rootRef = useRef<HTMLDivElement>(null);
   const activePortfolioRef = useRef<string | null>(selectedPortfolioId);
-  const eventsRef = useRef<EconomicEvent[]>([]);
   const loadSeqRef = useRef(0);
   const periodSeqRef = useRef(0);
 
   activePortfolioRef.current = selectedPortfolioId;
-  eventsRef.current = bundle?.events ?? [];
 
   const activePortfolio = useMemo(
     () => portfolios.find((item) => item.id === selectedPortfolioId) ?? portfolios[0] ?? null,
@@ -115,60 +112,7 @@ export function OverviewPage({
     return () => window.clearInterval(timer);
   }, []);
 
-  const bundleEvents = bundle?.events ?? null;
-  useEffect(() => {
-    if (!activeId) return;
-    let cancelled = false;
-    let timer: number | undefined;
-    const controller = new AbortController();
-
-    const runPoll = () => {
-      if (cancelled) return;
-      if (typeof document !== "undefined" && document.hidden) {
-        return;
-      }
-      const delay = nextEconomicPollMs(eventsRef.current, Date.now());
-      timer = window.setTimeout(() => {
-        if (cancelled) return;
-        if (typeof document !== "undefined" && document.hidden) return;
-        getEconomicEvents(2, controller.signal)
-          .then((res) => {
-            if (cancelled || controller.signal.aborted) return;
-            const currentActive = activePortfolioRef.current ?? activeId;
-            if (currentActive !== activeId) return;
-            const nextItems = res.items ?? [];
-            eventsRef.current = nextItems;
-            setBundle((prev) => (prev ? { ...prev, events: nextItems } : prev));
-          })
-          .catch(() => undefined)
-          .finally(() => {
-            if (!cancelled && timer !== undefined) {
-              runPoll();
-            }
-          });
-      }, delay);
-    };
-
-    const onVisibilityChange = () => {
-      if (cancelled) return;
-      if (timer !== undefined) {
-        window.clearTimeout(timer);
-        timer = undefined;
-      }
-      if (!document.hidden) {
-        runPoll();
-      }
-    };
-
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    runPoll();
-    return () => {
-      cancelled = true;
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-      controller.abort();
-      if (timer !== undefined) window.clearTimeout(timer);
-    };
-  }, [activeId, bundleEvents]);
+  const calendar = useEconomicCalendar(activeId, 2);
 
   useEffect(() => {
     if (rootRef.current) {
@@ -194,7 +138,7 @@ export function OverviewPage({
 
     const loadAll = async () => {
       try {
-        const [valuation, chartPerformance, holdings, allocation, risk, ytdPerf, benchmark, eventsRes, alertLog] =
+        const [valuation, chartPerformance, holdings, allocation, risk, ytdPerf, benchmark, alertLog] =
           await Promise.all([
             getValuation(activeId, controller.signal),
             getPerformance(activeId, period, controller.signal),
@@ -203,7 +147,6 @@ export function OverviewPage({
             getRisk(activeId, "ALL", controller.signal),
             period === "YTD" ? Promise.resolve(null) : getPerformance(activeId, "YTD", controller.signal).catch(() => null),
             getBenchmarkAnalytics(activeId, { period: "YTD" }, controller.signal).catch(() => null),
-            getEconomicEvents(2, controller.signal).catch(() => ({ items: [] as EconomicEvent[] })),
             getAlertLog(controller.signal).catch(() => [] as PriceAlert[]),
           ]);
         if (controller.signal.aborted || loadSeqRef.current !== seq || activePortfolioRef.current !== activeId) {
@@ -217,7 +160,6 @@ export function OverviewPage({
           allocation: allocation ?? { portfolio_id: activeId, as_of: "", data_status: "no_data", nav: null, items: [], cash: { value: null, weight: { value: null } } },
           risk: risk ?? { portfolio_id: activeId, as_of: "", data_status: "no_data", metrics: {} },
           benchmark,
-          events: eventsRes?.items ?? [],
           alertLog: Array.isArray(alertLog) ? alertLog : [],
         });
         setLoading(false);
@@ -446,7 +388,7 @@ export function OverviewPage({
   );
 
   const movers = topMovers(instruments, 5);
-  const events = filterTodayVnEvents(bundle.events ?? []);
+  const events = filterTodayVnEvents(calendar.data?.items ?? []);
   const alertLog = bundle.alertLog ?? [];
 
   return (
@@ -639,16 +581,23 @@ export function OverviewPage({
           </div>
           <div className="card-b" style={{ padding: "8px 0 4px" }}>
             {(() => {
+              const freshness = economicFreshnessLabel(calendar.data);
+              const warning = calendar.error ? "Không tải được cập nhật lịch kinh tế." : freshness;
               const minImp = showLevel2Events ? 2 : 3;
               const visibleEvents = events.filter((ev) => ev.importance >= minImp);
-              if (visibleEvents.length === 0) {
-                return (
-                  <p className="mut" style={{ margin: "8px 16px" }}>
-                    {events.length > 0 ? "Chưa có sự kiện mức 3 hôm nay." : "Chưa có sự kiện kinh tế hôm nay."}
-                  </p>
-                );
-              }
-              return visibleEvents.slice(0, 4).map((ev) => <EventRow key={ev.id} event={ev} nowMs={nowMs} />);
+              return (
+                <>
+                  {warning && <p className="mut" style={{ margin: "8px 16px" }}>{warning}</p>}
+                  {visibleEvents.slice(0, 4).map((ev) => <EventRow key={ev.id} event={ev} nowMs={nowMs} />)}
+                  {!visibleEvents.length && !calendar.error
+                    && calendar.data?.freshness !== "unavailable" && calendar.data?.freshness !== "stale" && (
+                      <p className="mut" style={{ margin: "8px 16px" }}>
+                        {calendar.loading ? "Đang tải lịch kinh tế…"
+                          : events.length > 0 ? "Chưa có sự kiện mức 3 hôm nay." : "Chưa có sự kiện kinh tế hôm nay."}
+                      </p>
+                  )}
+                </>
+              );
             })()}
           </div>
         </section>

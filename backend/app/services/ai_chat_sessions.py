@@ -315,6 +315,16 @@ def delete_session(
     return upstream_id
 
 
+def recent_user_messages(db: Session, *, session_id: uuid.UUID) -> list[str]:
+    """Read recent prompts after the caller verifies session ownership."""
+    return list(db.scalars(
+        select(AiChatMessage.content)
+        .where(AiChatMessage.session_id == session_id, AiChatMessage.role == "user")
+        .order_by(AiChatMessage.id.desc())
+        .limit(5)
+    ))
+
+
 def resolve_or_create_stream_session(
     db: Session,
     *,
@@ -323,6 +333,7 @@ def resolve_or_create_stream_session(
     session_id: uuid.UUID | None,
     message: str,
     now: datetime,
+    assistant_reply: str | None = None,
 ) -> AiChatSession:
     if session_id is not None:
         session = _get_owned_session(db, user_id=user_id, session_id=session_id)
@@ -355,6 +366,12 @@ def resolve_or_create_stream_session(
             created_at=now,
         )
     )
+    if assistant_reply is not None:
+        db.add(
+            AiChatMessage(
+                session_id=session.id, role="assistant", content=assistant_reply, created_at=now,
+            )
+        )
     session.updated_at = now
     db.commit()
     return session

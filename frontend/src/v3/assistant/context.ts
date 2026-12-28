@@ -1,7 +1,6 @@
 import type { AiChartSummary, AiFact, AiUserContext } from "../../api/aiChat";
 import type { InstrumentRow, WsInterval } from "../../api/workspace";
 import type { RouteId } from "../router";
-import type { EconomicEvent } from "../../api/market";
 import { routeTitle } from "../shell/Topbar";
 
 export interface BuildUserContextInput {
@@ -13,7 +12,6 @@ export interface BuildUserContextInput {
   livePrice?: number | null;
   dayChangePct?: number | null;
   chartSummary?: AiChartSummary | null;
-  economicEvents?: readonly EconomicEvent[] | null;
   now?: Date;
 }
 
@@ -99,17 +97,6 @@ export function buildUserContext(input: BuildUserContextInput): AiUserContext {
         id: "portfolio_count",
         label: "Số danh mục",
         value: input.portfolioCount,
-      });
-    }
-  }
-
-  if (input.economicEvents) {
-    for (const [index, event] of input.economicEvents.slice(0, 10).entries()) {
-      const value = (v: string | null | undefined) => v == null || v === "" ? "không có" : v;
-      facts.push({
-        id: `economic_event_${index + 1}`,
-        label: `Lịch kinh tế: ${event.title.slice(0, 160)}`,
-        value: `Quốc gia ${event.country}; kỳ ${value(event.period)}; trạng thái ${value(event.status)}; thực tế ${event.released && (!event.status || event.status === "released") ? value(event.actual) : "chưa công bố"}; dự báo ${value(event.forecast)}; kỳ trước ${value(event.previous)}; đơn vị ${value(event.unit)}; ${event.is_simulated ? "dữ liệu mô phỏng" : "dữ liệu không mô phỏng"}. Ngày/kỳ dữ liệu không phải giờ công bố được xác minh.`,
       });
     }
   }

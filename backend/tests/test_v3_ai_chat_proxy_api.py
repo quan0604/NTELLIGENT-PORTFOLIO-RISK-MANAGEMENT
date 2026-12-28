@@ -99,6 +99,79 @@ def _user_id(db: Session, email: str = EMAIL) -> uuid.UUID:
 
 
 @pytest.mark.postgres
+def test_calendar_chat_reads_committed_release_and_persists_answer(make_app, db_session, clock):
+    from datetime import timedelta
+
+    from pydantic import SecretStr
+    from sqlalchemy.orm import sessionmaker
+
+    from app.core.config import Settings
+    from app.services.economic_sync import CalendarSyncWorker
+
+    captured: list[httpx2.Request] = []
+    client, token = _enabled_user(
+        make_app, lambda _r: httpx2.Response(200, content=SSE_OK.encode()), captured,
+        usd_calendar_live=True, ai_chat_url="",
+    )
+    row = {
+        "CalendarId": "cpi-mom", "Date": clock.now.isoformat(), "Country": "United States",
+        "Event": "CPI MoM", "Reference": "Oct", "Importance": 3, "Forecast": "0.1%",
+        "Previous": "0.2%", "Actual": "", "LastUpdate": clock.now.isoformat(),
+        "SourceURL": "https://www.bls.gov/cpi/",
+    }
+    settings = Settings(_env_file=None, usd_calendar_live=True, trading_economics_api_key=SecretStr("test"))
+    factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+    snapshot = [row]
+    row["DateSpan"] = "1"
+
+    def fake_http(url: str) -> str:
+        assert "/calendar/country/united%20states/2026-10-17/2026-12-01?" in url
+        return json.dumps(snapshot)
+
+    worker = CalendarSyncWorker(settings, factory, clock, http_get=fake_http)
+    assert worker.sync_once() == 1
+
+    first = client.post(
+        "/api/v1/ai-chat/stream", headers=csrf_headers(token),
+        json={"message": "CPI hôm nay đã công bố chưa?", "user_context": {
+            "facts": [{"id": "economic_event_1", "value": "999.9%"}],
+        }},
+    )
+    assert first.status_code == 200
+    assert "Đang chờ công bố" in _delta_text(first.text)
+    assert "Dự kiến 16:00" in _delta_text(first.text)
+    assert "999.9%" not in _delta_text(first.text)
+    session_id = json.loads(first.text.splitlines()[1].removeprefix("data: "))["id"]
+
+    clock.now += timedelta(seconds=5)
+    row.update(Actual="0.0%", Revised="0.15%", LastUpdate=clock.now.isoformat(), DateSpan="0")
+    assert worker.sync_once() == 1
+    calendar = client.get("/api/v1/economic-events").json()
+    assert calendar["freshness"] == "fresh"
+    assert float(calendar["items"][0]["actual"]) == 0
+
+    second = client.post(
+        "/api/v1/ai-chat/stream", headers=csrf_headers(token),
+        json={"message": "Có số thực tế chưa?", "session_id": session_id},
+    )
+    assert second.status_code == 200
+    assert "Thực tế 0" in _delta_text(second.text)
+    assert "Số kỳ trước ban đầu 0.15%" in _delta_text(second.text)
+    assert "Dự kiến" not in _delta_text(second.text)
+    assert "https://www.bls.gov/cpi/" in _delta_text(second.text)
+    detail = client.get(f"/api/v1/ai-chat/sessions/{session_id}").json()
+    assert detail["messages"][-1]["content"] == _delta_text(second.text)
+
+    snapshot.clear()
+    clock.now += timedelta(minutes=11)
+    assert worker.sync_once() == 0
+    stale = client.get("/api/v1/economic-events").json()
+    assert stale["last_synced_at"] == calendar["last_synced_at"]
+    assert stale["freshness"] == "stale"
+    assert not captured
+
+
+@pytest.mark.postgres
 def test_unauthenticated_rejected_401(make_app: Callable[..., object]) -> None:
     captured: list[httpx2.Request] = []
     client = _make_client(make_app, lambda _r: httpx2.Response(200, content=SSE_OK.encode()), captured)

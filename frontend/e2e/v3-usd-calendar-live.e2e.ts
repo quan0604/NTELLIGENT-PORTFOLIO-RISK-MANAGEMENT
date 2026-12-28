@@ -72,7 +72,7 @@ test("USD calendar displays lifecycle states, zero actual, summary, revision, an
       surprise: "below",
       status: "released",
       revised_actual: "0.1",
-      summary_vi: "CPI Mỹ (so tháng trước) (11/2026): 0%, thấp hơn dự báo 0,1 điểm phần trăm; kỳ trước điều chỉnh thành 0,1%.",
+      summary_vi: "CPI Mỹ (so tháng trước) (11/2026): 0%, thấp hơn dự báo 0,1 điểm phần trămsố kỳ trước ban đầu 0,1%.",
     },
     phase1[1],
     phase1[2],
@@ -106,7 +106,9 @@ test("USD calendar displays lifecycle states, zero actual, summary, revision, an
         },
       });
     } else if (path === "/api/v1/economic-events") {
-      await route.fulfill({ json: { items: current } });
+      await route.fulfill({ json: {
+        items: current, freshness: "fresh", last_synced_at: new Date().toISOString(),
+      } });
     } else if (path === "/api/v1/notifications") {
       await route.fulfill({ json: { items: [], unread_count: 0 } });
     } else {
@@ -116,6 +118,7 @@ test("USD calendar displays lifecycle states, zero actual, summary, revision, an
 
   await page.goto("/#/tong-quan");
   await expect(page.getByText("CPI Mỹ (so tháng trước)")).toBeVisible();
+  await expect(page.getByText(/^Đồng bộ .*\(giờ VN\)$/)).toBeVisible();
   await expect(page.getByText("Sắp công bố")).toBeVisible();
   await expect(page.getByText("Đang chờ số liệu")).toBeVisible();
   // Link javascript: nguy hiểm phải bị chặn
@@ -134,5 +137,18 @@ test("USD calendar displays lifecycle states, zero actual, summary, revision, an
   current = phase2;
   await expect(page.getByText("Đã công bố")).toBeVisible({ timeout: 9000 });
   await expect(page.getByText("0,1 điểm phần trăm")).toBeVisible();
-  await expect(page.getByText("kỳ trước điều chỉnh thành 0,1%")).toBeVisible();
+  await expect(page.getByText("số kỳ trước ban đầu 0,1%")).toBeVisible();
+
+  // Biểu đồ đọc cùng endpoint và tự thấy kết quả mới khi vẫn mở trang.
+  current = phase1;
+  await page.goto("/#/bieu-do");
+  const sidebar = page.locator("aside").filter({ hasText: "Lịch kinh tế" });
+  const calendarButton = sidebar.getByRole("button", { name: "Lịch kinh tế" });
+  if ((await calendarButton.getAttribute("aria-expanded")) === "false") {
+    await calendarButton.click();
+  }
+  await expect(sidebar.getByText("Sắp công bố")).toBeVisible();
+  await expect(sidebar.getByText(/^Đồng bộ .*\(giờ VN\)$/)).toBeVisible();
+  current = phase2;
+  await expect(sidebar.getByText("Đã công bố")).toBeVisible({ timeout: 9000 });
 });

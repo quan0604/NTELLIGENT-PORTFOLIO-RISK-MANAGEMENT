@@ -1,4 +1,4 @@
-import type { EconomicEvent } from "../../api/market";
+import type { EconomicCalendar, EconomicEvent } from "../../api/market";
 
 export const ECONOMIC_POLL_NORMAL_MS = 60_000;
 export const ECONOMIC_POLL_WINDOW_MS = 5_000;
@@ -13,6 +13,22 @@ export function nextEconomicPollMs(events: readonly EconomicEvent[], nowMs: numb
     }
   }
   return ECONOMIC_POLL_NORMAL_MS;
+}
+
+const syncTime = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: "Asia/Ho_Chi_Minh",
+  dateStyle: "short",
+  timeStyle: "short",
+});
+
+export function economicFreshnessLabel(calendar: EconomicCalendar | null): string | null {
+  if (calendar?.freshness === "unavailable") return "Chưa xác nhận đồng bộ lịch Mỹ";
+  const timestamp = Date.parse(calendar?.last_synced_at ?? "");
+  if (!Number.isFinite(timestamp)) return null;
+  const time = syncTime.format(timestamp);
+  return calendar?.freshness === "stale"
+    ? `Nguồn chậm cập nhật. Đồng bộ gần nhất ${time} (giờ VN)`
+    : `Đồng bộ ${time} (giờ VN)`;
 }
 
 export function economicStatusLabel(event: EconomicEvent): string | null {

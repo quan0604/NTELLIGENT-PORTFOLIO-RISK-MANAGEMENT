@@ -87,6 +87,6 @@ def summarize_economic_release(event: EconomicEventOut) -> str | None:
 
     text = ", ".join(parts)
     if revised is not None:
-        # Theo hợp đồng Trading Economics, Revised là số điều chỉnh của KỲ TRƯỚC (Previous), không phải kỳ hiện tại.
-        text += f"; kỳ trước điều chỉnh thành {_fmt_vi(revised)}{suffix}"
+        # Trading Economics Previous is already revised. Revised stores the original value.
+        text += f"; số kỳ trước ban đầu {_fmt_vi(revised)}{suffix}"
     return text + "."

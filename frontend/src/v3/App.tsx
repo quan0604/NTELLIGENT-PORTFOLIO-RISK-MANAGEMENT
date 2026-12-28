@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { checkAiHealth, createInitialAiHealth, type AiChartSummary, type AiHealthState, type SuggestedAction } from "../api/aiChat";
 import { ApiError, apiRequest } from "../api/client";
-import type { EconomicEvent } from "../api/market";
 import { getCurrentSession, getPortfolios } from "../api/resources";
 import type { AuthSession, Portfolio } from "../api/types";
 import { listInstruments, setFlag, type InstrumentRow, type WsInterval } from "../api/workspace";
@@ -87,7 +86,6 @@ function V3Workspace() {
   const [aiDraftPrompt, setAiDraftPrompt] = useState<string | null>(null);
   const [aiHealth, setAiHealth] = useState<AiHealthState>(() => createInitialAiHealth());
   const [chartSummary, setChartSummary] = useState<AiChartSummary | null>(null);
-  const [aiEconomicEvents, setAiEconomicEvents] = useState<readonly EconomicEvent[] | null>(null);
   const [chartCommands, setChartCommands] = useState<ChartCommandItem[]>([]);
   const [reportsRefreshTick, setReportsRefreshTick] = useState(0);
   const [alertsRefreshTick, setAlertsRefreshTick] = useState(0);
@@ -534,9 +532,8 @@ function V3Workspace() {
           ? Number(liveQuotes[effectiveInstrument.id].day_change_pct)
           : null,
         chartSummary: route.id === "bieu-do" ? chartSummary : null,
-        economicEvents: route.id === "bieu-do" ? aiEconomicEvents : null,
       }),
-    [route.id, activePortfolio, portfolios.length, effectiveInstrument, activeInterval, liveQuotes, chartSummary, aiEconomicEvents],
+    [route.id, activePortfolio, portfolios.length, effectiveInstrument, activeInterval, liveQuotes, chartSummary],
   );
   useEffect(() => {
     if (session.status !== "signed-in") {
@@ -879,7 +876,6 @@ function V3Workspace() {
                   chartCommands={chartCommands}
                   onConsumeChartCommand={consumeChartCommand}
                   onChartSummaryChange={setChartSummary}
-                  onEconomicEventsChange={setAiEconomicEvents}
                   scriptEditorRequest={scriptEditorRequest}
                   onScriptEditorRequestHandled={handleScriptEditorRequestHandled}
                 />

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, messageWithRequestId } from "../../api/client";
 import { getInstrumentDrawings, putInstrumentDrawings } from "../../api/drawings";
 import { DrawingsSyncManager } from "./drawing/drawings-sync";
-import { getEconomicEvents, type EconomicEvent } from "../../api/market";
+import { economicFreshnessLabel } from "../components/economic-model";
+import { useEconomicCalendar } from "../components/use-economic-calendar";
 import {
   createScript,
   deleteScript,
@@ -394,7 +395,6 @@ export interface WorkspacePageProps {
   chartCommands?: readonly ChartCommandItem[];
   onConsumeChartCommand?: (id: number) => void;
   onChartSummaryChange?: (summary: AiChartSummary | null) => void;
-  onEconomicEventsChange?: (events: readonly EconomicEvent[] | null) => void;
   streamStatus?: StreamStatus | string | null;
   connection?: ConnectionState | string;
 }
@@ -431,7 +431,6 @@ export function WorkspacePage({
   chartCommands,
   onConsumeChartCommand,
   onChartSummaryChange,
-  onEconomicEventsChange,
   streamStatus = null,
   connection = "open",
 }: WorkspacePageProps) {
@@ -559,10 +558,9 @@ export function WorkspacePage({
 
   const [alertsState, setAlertsState] = useState<SideSectionState<PriceAlert>>({ userId, loading: true, error: false, items: [] });
   const [alertLogState, setAlertLogState] = useState<SideSectionState<PriceAlert>>({ userId, loading: true, error: false, items: [] });
-  const [eventsState, setEventsState] = useState<SideSectionState<EconomicEvent>>({ userId, loading: true, error: false, items: [] });
+  const calendar = useEconomicCalendar(userId ?? null, 2);
   const [alertsRetry, setAlertsRetry] = useState(0);
   const [alertLogRetry, setAlertLogRetry] = useState(0);
-  const [eventsRetry, setEventsRetry] = useState(0);
   const [cancellingAlertId, setCancellingAlertId] = useState<number | null>(null);
   const [ctxMenu, setCtxMenu] = useState<{ open: boolean; x: number; y: number; price: number | null }>({
     open: false,
@@ -878,24 +876,6 @@ export function WorkspacePage({
     void refreshAlertsAndDetectTriggers(controller.signal);
     return () => controller.abort();
   }, [userId, alertsRetry, alertLogRetry, refreshAlertsAndDetectTriggers]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setEventsState((prev) => ({
-      userId,
-      loading: true,
-      error: false,
-      items: prev.userId === userId ? prev.items : [],
-    }));
-    getEconomicEvents(1, controller.signal)
-      .then((res) => {
-        if (!controller.signal.aborted) setEventsState({ userId, loading: false, error: false, items: res.items ?? [] });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setEventsState((prev) => ({ userId, loading: false, error: true, items: prev.userId === userId ? prev.items : [] }));
-      });
-    return () => controller.abort();
-  }, [userId, eventsRetry]);
 
   // Làm mới /price-alerts mỗi 10 giây
   useEffect(() => {
@@ -1681,12 +1661,6 @@ export function WorkspacePage({
     onChartSummaryChange?.(null);
   }, [onChartSummaryChange]);
 
-  useEffect(() => {
-    if (!onEconomicEventsChange) return;
-    onEconomicEventsChange(eventsState.userId === userId && !eventsState.loading && !eventsState.error ? eventsState.items : null);
-  }, [eventsState, userId, onEconomicEventsChange]);
-
-  useEffect(() => () => onEconomicEventsChange?.(null), [onEconomicEventsChange]);
 
   useEffect(() => {
     if (!chartCommands || chartCommands.length === 0 || !onConsumeChartCommand) return;
@@ -2468,10 +2442,12 @@ export function WorkspacePage({
         alertLogLoading={alertLogState.userId !== userId || alertLogState.loading}
         alertLogError={alertLogState.userId === userId && alertLogState.error}
         onRetryAlertLog={() => setAlertLogRetry((t) => t + 1)}
-        events={eventsState.userId === userId ? eventsState.items : []}
-        eventsLoading={eventsState.userId !== userId || eventsState.loading}
-        eventsError={eventsState.userId === userId && eventsState.error}
-        onRetryEvents={() => setEventsRetry((t) => t + 1)}
+        events={calendar.data?.items ?? []}
+        eventsLoading={calendar.loading}
+        eventsError={calendar.error}
+        eventsFreshness={economicFreshnessLabel(calendar.data)}
+        eventsUnverified={calendar.data?.freshness === "stale" || calendar.data?.freshness === "unavailable"}
+        onRetryEvents={calendar.retry}
         onSelectSymbol={(nextSym) => {
           setCandleLimit(DEFAULT_CANDLE_LIMIT);
           onSelectInstrument(nextSym, interval);

@@ -16,7 +16,7 @@ import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 from contextlib import AbstractAsyncContextManager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import websockets
@@ -30,7 +30,11 @@ from app.market_data.economic_provider import (
     TradingEconomicsAdapter,
 )
 from app.market_data.fred_provider import fetch_fred_events
-from app.services.economic_calendar import upsert_provider_events
+from app.services.economic_calendar import (
+    TRADING_ECONOMICS_POLL_SECONDS,
+    record_snapshot,
+    upsert_provider_events,
+)
 
 logger = logging.getLogger(__name__)
 _HTTP_TIMEOUT_SECONDS = 10
@@ -64,17 +68,21 @@ def _row_to_normalized(row: EconomicEvent) -> NormalizedEconomicEvent:
         cancelled=row.status == "cancelled",
         source_url=row.source_url,
         source_updated_at=row.source_updated_at,
+        release_time_estimated=row.release_time_estimated,
     )
 
 
-def build_snapshot_url(settings: Settings) -> str | None:
+def build_snapshot_url(settings: Settings, *, now: datetime) -> str | None:
     """Dựng URL snapshot Trading Economics. Trả None nếu thiếu API key. Không ghi log URL này."""
     key = settings.trading_economics_api_key.get_secret_value().strip()
     if not key:
         return None
     base = settings.trading_economics_base_url.rstrip("/")
     query = urllib.parse.urlencode({"c": key, "f": "json"})
-    return f"{base}/calendar/country/united%20states?{query}"
+    today = now.astimezone(UTC).date()
+    first_day = today - timedelta(days=30)
+    last_day = today + timedelta(days=15)
+    return f"{base}/calendar/country/united%20states/{first_day}/{last_day}?{query}"
 
 
 def build_ws_url(settings: Settings) -> str | None:
@@ -114,24 +122,24 @@ def sync_calendar_snapshot(
     """
     if not settings.usd_calendar_live:
         return 0
-    url = build_snapshot_url(settings)
-    if url is None:
-        logger.warning("IPRM_USD_CALENDAR_LIVE=true nhưng thiếu IPRM_TRADING_ECONOMICS_API_KEY; bỏ qua đồng bộ.")
-        return 0
+    now = received_at or datetime.now(UTC)
     provider = adapter or TradingEconomicsAdapter(base_url=settings.trading_economics_base_url)
-    events = _fetch_snapshot_events(settings, provider, http_get)
+    events = _fetch_snapshot_events(settings, provider, http_get, now)
     if not events:
         return 0
-    return upsert_provider_events(db, events, received_at=received_at or datetime.now(UTC))
+    count = upsert_provider_events(db, events, received_at=now)
+    record_snapshot(db, provider=provider.provider, received_at=now)
+    return count
 
 
 def _fetch_snapshot_events(
     settings: Settings,
     provider: TradingEconomicsAdapter,
     http_get: Callable[[str], str] | None,
+    now: datetime,
 ) -> list[NormalizedEconomicEvent] | None:
     """Lấy+phân tích snapshot REST. None = không đối soát được (thiếu key/lỗi/không phải list)."""
-    url = build_snapshot_url(settings)
+    url = build_snapshot_url(settings, now=now)
     if url is None:
         logger.warning("IPRM_USD_CALENDAR_LIVE=true nhưng thiếu IPRM_TRADING_ECONOMICS_API_KEY; bỏ qua đồng bộ.")
         return None
@@ -182,7 +190,7 @@ def _sync_snapshot_detailed(
     Tập đủ điều kiện được tính TRƯỚC upsert theo bản lưu hiện tại (xem `_snapshot_confirms_candidate`);
     chỉ sự kiện trong tập này mới được xóa khỏi danh sách chờ — và chỉ sau khi caller commit thành công.
     """
-    events = _fetch_snapshot_events(settings, provider, http_get)
+    events = _fetch_snapshot_events(settings, provider, http_get, received_at)
     if not events:
         return 0, set(), False
     eligible: set[str] = set()
@@ -191,6 +199,7 @@ def _sync_snapshot_detailed(
         if _snapshot_confirms_candidate(ev, row):
             eligible.add(ev.provider_event_id)
     count = upsert_provider_events(db, events, received_at=received_at)
+    record_snapshot(db, provider=provider.provider, received_at=received_at)
     return count, eligible, True
 
 
@@ -361,7 +370,7 @@ class CalendarSyncWorker:
         http_get: Callable[[str], str] | None = None,
         ws_connect: Callable[[str], AbstractAsyncContextManager[Any]] | None = None,
         sleep: Callable[[float], Any] | None = None,
-        poll_seconds: float = 300.0,
+        poll_seconds: float = TRADING_ECONOMICS_POLL_SECONDS,
     ) -> None:
         self._settings = settings
         self._factory = session_factory
@@ -558,7 +567,9 @@ class CalendarSyncWorker:
             return 0
         db = self._factory()
         try:
-            count = upsert_provider_events(db, events, received_at=self._clock().astimezone(UTC))
+            received_at = self._clock().astimezone(UTC)
+            count = upsert_provider_events(db, events, received_at=received_at)
+            record_snapshot(db, provider="fred", received_at=received_at)
             db.commit()
             return count
         except Exception:

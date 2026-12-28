@@ -44,7 +44,8 @@ from app.schemas.ai_chat import (
     AiChatStreamRequest,
 )
 from app.schemas.errors import error_response
-from app.services import audit
+from app.services import audit, economic_calendar
+from app.services.economic_chat import calendar_answer, calendar_query, is_calendar_followup
 from app.services.ai_chat_output import AssistantDeltaFilter, redact_assistant_text
 from app.services.ai_chat_proxy import (
     SlidingWindowRateLimiter,
@@ -61,6 +62,7 @@ from app.services.ai_chat_sessions import (
     ensure_owned_session,
     get_session_detail,
     list_sessions,
+    recent_user_messages,
     rename_session,
     resolve_or_create_stream_session,
     upstream_session_id_for,
@@ -373,6 +375,40 @@ async def stream_chat(
         # Chặn IDOR sớm (404) trước khi chạm tới cấu hình/upstream AI và không tạo bản ghi mồ côi.
         ensure_owned_session(db, user_id=auth.user.id, session_id=req.session_id)
 
+    query = calendar_query(req.message, now) if req.channel == "drawer" else None
+    if query is None and req.channel == "drawer" and req.session_id is not None and is_calendar_followup(req.message):
+        for previous in recent_user_messages(db, session_id=req.session_id):
+            if not is_calendar_followup(previous):
+                query = calendar_query(previous, now)
+                break
+    if query is not None:
+        calendar = economic_calendar.list_configured_events(
+            db, settings, now=now, days_back=30, days_ahead=15, min_importance=2
+        )
+        answer = calendar_answer(query, calendar)
+        session = resolve_or_create_stream_session(
+            db, user_id=auth.user.id, channel=req.channel, session_id=req.session_id,
+            message=req.message, now=now, assistant_reply=answer,
+        )
+        session_id = session.id
+        session_title = session.title
+        _record_audit(
+            db, action="ai_chat.stream_requested", now=now, auth=auth, request=request,
+            details={"channel": req.channel, "mode": "economic_calendar", "status": 200},
+        )
+        db.close()
+
+        async def _calendar_stream() -> AsyncIterator[str]:
+            yield _event_block("session", {"id": str(session_id), "title": session_title})
+            yield _event_block("delta", {"text": answer})
+            yield _event_block("done", {})
+
+        return StreamingResponse(
+            _calendar_stream(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
     base_url = _validated_base_url(settings)
     saved_session = None
     save_factory = None
@@ -389,6 +425,12 @@ async def stream_chat(
         session_id = upstream_session_id_for(auth.user.id, saved_session.id)
     else:
         session_id = session_id_for(auth.user.id, req.channel)
+    # Older clients may still send cached calendar facts. Calendar data comes from the DB.
+    if req.user_context is not None and req.user_context.facts:
+        req.user_context.facts = [
+            fact for fact in req.user_context.facts
+            if not str(fact.get("id", "")).startswith("economic_event_")
+        ]
     payload = build_upstream_stream_payload(
         req, session_id=session_id, protocol_mode=settings.ai_chat_protocol_mode
     )

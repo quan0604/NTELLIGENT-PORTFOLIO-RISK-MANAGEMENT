@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentAuth
@@ -30,6 +30,7 @@ router = APIRouter(prefix="/economic-events", tags=["market"])
 )
 def list_economic_events(
     auth: CurrentAuth,
+    response: Response,
     db: Annotated[Session, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_settings)],
     now: Annotated[datetime, Depends(get_now)],
@@ -37,11 +38,12 @@ def list_economic_events(
     days_ahead: Annotated[int, Query(ge=0, le=60)] = 14,
     min_importance: Annotated[int, Query(ge=1, le=3)] = 1,
 ) -> EconomicEventListOut:
-    return economic_calendar.list_events(
+    response.headers["Cache-Control"] = "private, no-store"
+    return economic_calendar.list_configured_events(
         db,
+        settings,
         now=now,
         days_back=days_back,
         days_ahead=days_ahead,
         min_importance=min_importance,
-        usd_calendar_live=settings.usd_calendar_live,
     )

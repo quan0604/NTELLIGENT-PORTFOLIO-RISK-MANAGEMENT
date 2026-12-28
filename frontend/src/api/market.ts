@@ -104,14 +104,21 @@ export interface EconomicEvent {
   status?: EconomicEventStatus | null;
   period?: string | null;
   revised_actual?: string | null;
+  release_time_estimated?: boolean | null;
   source_url?: string | null;
   source_updated_at?: string | null;
   summary_vi?: string | null;
 }
 
+export interface EconomicCalendar {
+  items: EconomicEvent[];
+  freshness?: "disabled" | "unavailable" | "fresh" | "stale";
+  last_synced_at?: string | null;
+}
+
 export function getEconomicEvents(minImportance: 1 | 2 | 3, signal?: AbortSignal) {
   const query = new URLSearchParams({ min_importance: String(minImportance) });
-  return apiRequest<{ items: EconomicEvent[] }>(`/economic-events?${query}`, { signal });
+  return apiRequest<EconomicCalendar>(`/economic-events?${query}`, { signal });
 }
 
 export interface WhatIfResult {

@@ -937,6 +937,7 @@ class EconomicEvent(Base):
     source_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     source_updated_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
     received_at: Mapped[datetime | None] = mapped_column(_TZ, nullable=True)
+    release_time_estimated: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
 
 
 class AiSummary(Base):
@@ -1039,6 +1040,13 @@ class LiveQuote(Base):
     ts: Mapped[datetime] = mapped_column(_TZ, nullable=False)
     state: Mapped[str] = mapped_column(Text, nullable=False)
     source: Mapped[str] = mapped_column(Text, nullable=False, default="simulated", server_default="simulated")
+
+
+class EconomicCalendarSync(Base):
+    __tablename__ = "economic_calendar_sync"
+
+    provider: Mapped[str] = mapped_column(Text, primary_key=True)
+    last_success_at: Mapped[datetime] = mapped_column(_TZ, nullable=False)
 
 
 class FeedStatus(Base):

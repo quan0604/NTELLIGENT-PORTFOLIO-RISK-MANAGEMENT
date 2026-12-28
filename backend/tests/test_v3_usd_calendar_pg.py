@@ -422,15 +422,15 @@ def test_live_list_enforces_us_country_and_importance_ge_2(
     db_session.add_all([
         EconomicEvent(
             code="CA_CPI", country="CA", title="Canada CPI", importance=3, unit="%",
-            release_at=START + timedelta(minutes=10), is_simulated=False, provider="te", provider_event_id="p-ca",
+            release_at=START + timedelta(minutes=10), is_simulated=False, provider="trading_economics", provider_event_id="p-ca",
         ),
         EconomicEvent(
             code="US_LOW", country="US", title="US Minor", importance=1, unit="%",
-            release_at=START + timedelta(minutes=11), is_simulated=False, provider="te", provider_event_id="p-low",
+            release_at=START + timedelta(minutes=11), is_simulated=False, provider="trading_economics", provider_event_id="p-low",
         ),
         EconomicEvent(
             code="US_MED", country="US", title="US Medium", importance=2, unit="%",
-            release_at=START + timedelta(minutes=12), is_simulated=False, provider="te", provider_event_id="p-med",
+            release_at=START + timedelta(minutes=12), is_simulated=False, provider="trading_economics", provider_event_id="p-med",
         ),
     ])
     db_session.commit()
