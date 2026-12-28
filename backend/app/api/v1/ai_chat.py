@@ -424,7 +424,14 @@ async def stream_chat(
         save_factory = sessionmaker(bind=db.get_bind(), expire_on_commit=False)
         session_id = upstream_session_id_for(auth.user.id, saved_session.id)
     else:
-        session_id = session_id_for(auth.user.id, req.channel)
+        script_mode = (
+            req.user_context.script_context.mode
+            if req.user_context is not None and req.user_context.script_context is not None
+            else None
+        )
+        base_sid = session_id_for(auth.user.id, req.channel)
+        # Mỗi lượt tạo script mới dùng session_id sạch để lịch sử lỗi cũ không làm nhiễu model nhỏ.
+        session_id = f"{base_sid}-{uuid.uuid4().hex[:8]}" if req.channel == "script" and script_mode == "create" else base_sid
     # Older clients may still send cached calendar facts. Calendar data comes from the DB.
     if req.user_context is not None and req.user_context.facts:
         req.user_context.facts = [

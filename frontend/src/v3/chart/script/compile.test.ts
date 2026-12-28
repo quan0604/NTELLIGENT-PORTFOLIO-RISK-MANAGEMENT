@@ -356,3 +356,25 @@ describe("v3 script compiler, templates, and highlighter", () => {
     expect(html).toContain('class="tk-s"');
   });
 });
+
+
+describe("compileScript constant length variables", () => {
+  it("accepts input.int and numeric constant variables as ta.sma and ta.rsi lengths", () => {
+    const smaRes = compileScript(
+      '//@version=5\nindicator("SMA 10", overlay=true)\nlength = input.int(10, "Length")\nsma10 = ta.sma(close, length)\nplot(sma10, color=color.yellow)',
+    );
+    expect(smaRes.ok).toBe(true);
+    if (smaRes.ok) {
+      expect(smaRes.program.vars).toContainEqual(expect.objectContaining({ id: "sma10", fn: "sma", len: 10 }));
+    }
+
+    const rsiRes = compileScript(
+      '//@version=5\nindicator("RSI 14", overlay=false)\nlen = 14\nr = ta.rsi(close, len)\nplot(r, color=color.orange)',
+    );
+    expect(rsiRes.ok).toBe(true);
+    if (rsiRes.ok) {
+      expect(rsiRes.program.overlay).toBe(false);
+      expect(rsiRes.program.vars).toContainEqual(expect.objectContaining({ id: "r", fn: "rsi", len: 14 }));
+    }
+  });
+});

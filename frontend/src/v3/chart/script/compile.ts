@@ -107,10 +107,11 @@ function exprDepth(expr: ExprNode): number {
   }
 }
 
-function constValue(expr: ExprNode): number | undefined {
+function constValue(expr: ExprNode, constVars?: ReadonlyMap<string, number>): number | undefined {
   if (expr.kind === "const" || expr.kind === "input") return expr.value;
+  if (expr.kind === "var" && constVars?.has(expr.name)) return constVars.get(expr.name);
   if (expr.kind === "unary" && expr.op === "-") {
-    const inner = constValue(expr.expr);
+    const inner = constValue(expr.expr, constVars);
     return inner === undefined ? undefined : -inner;
   }
   return undefined;
@@ -128,6 +129,7 @@ class LineParser {
     readonly line: number,
     private readonly trimmedLine: string,
     private readonly declaredVars: ReadonlySet<string>,
+    private readonly constVars: ReadonlyMap<string, number> = new Map(),
   ) {}
 
   fail(message: string): never {
@@ -390,7 +392,7 @@ class LineParser {
   }
 
   private constIntInRange(expr: ExprNode, min: number, max: number): number | undefined {
-    const value = constValue(expr);
+    const value = constValue(expr, this.constVars);
     if (value === undefined || !Number.isFinite(value) || !Number.isInteger(value) || value < min || value > max) {
       return undefined;
     }
@@ -435,50 +437,63 @@ class LineParser {
       case "rsi": {
         if (args.length !== 2) this.fail(`ta.${fn} cần 2 đối số: nguồn và độ dài.`);
         this.requireSeriesArg(args[0], `Đối số đầu của ta.${fn} phải là nguồn giá hoặc biến.`);
-        if (this.constIntInRange(args[1], 2, 500) === undefined) this.fail(lenMsg);
+        const len = this.constIntInRange(args[1], 2, 500);
+        if (len === undefined) this.fail(lenMsg);
+        if (args[1].kind === "var") args[1] = { kind: "const", value: len };
         break;
       }
       case "macd": {
         if (args.length !== 4) this.fail("ta.macd cần 4 đối số: nguồn, fast, slow, signal.");
         this.requireSeriesArg(args[0], "Đối số đầu của ta.macd phải là nguồn giá hoặc biến.");
-        for (const lenArg of args.slice(1)) {
-          if (this.constIntInRange(lenArg, 1, 500) === undefined) {
+        for (let idx = 1; idx < 4; idx += 1) {
+          const len = this.constIntInRange(args[idx], 1, 500);
+          if (len === undefined) {
             this.fail("Tham số độ dài của ta.macd phải là số nguyên từ 1 đến 500.");
           }
+          if (args[idx].kind === "var") args[idx] = { kind: "const", value: len };
         }
         break;
       }
       case "bb": {
         if (args.length !== 3) this.fail("ta.bb cần 3 đối số: nguồn, độ dài, hệ số nhân.");
         this.requireSeriesArg(args[0], "Đối số đầu của ta.bb phải là nguồn giá hoặc biến.");
-        if (this.constIntInRange(args[1], 2, 500) === undefined) this.fail(lenMsg);
-        const mult = constValue(args[2]);
+        const len = this.constIntInRange(args[1], 2, 500);
+        if (len === undefined) this.fail(lenMsg);
+        if (args[1].kind === "var") args[1] = { kind: "const", value: len };
+        const mult = constValue(args[2], this.constVars);
         if (mult === undefined || !Number.isFinite(mult) || mult <= 0) {
           this.fail("Hệ số nhân của ta.bb phải là số dương.");
         }
+        if (args[2].kind === "var") args[2] = { kind: "const", value: mult };
         break;
       }
       case "atr": {
         if (args.length !== 1) this.fail("ta.atr cần 1 đối số: độ dài.");
-        if (this.constIntInRange(args[0], 1, 500) === undefined) {
+        const len = this.constIntInRange(args[0], 1, 500);
+        if (len === undefined) {
           this.fail("Độ dài của ta.atr phải là số nguyên từ 1 đến 500.");
         }
+        if (args[0].kind === "var") args[0] = { kind: "const", value: len };
         break;
       }
       case "stoch": {
         if (args.length !== 4) this.fail("ta.stoch cần 4 đối số: close, high, low, độ dài.");
-        if (this.constIntInRange(args[3], 1, 500) === undefined) {
+        const len = this.constIntInRange(args[3], 1, 500);
+        if (len === undefined) {
           this.fail("Độ dài của ta.stoch phải là số nguyên từ 1 đến 500.");
         }
+        if (args[3].kind === "var") args[3] = { kind: "const", value: len };
         break;
       }
       case "highest":
       case "lowest": {
         if (args.length !== 2) this.fail(`ta.${fn} cần 2 đối số: nguồn và độ dài.`);
         this.requireSeriesArg(args[0], `Đối số đầu của ta.${fn} phải là nguồn giá hoặc biến.`);
-        if (this.constIntInRange(args[1], 1, 500) === undefined) {
+        const len = this.constIntInRange(args[1], 1, 500);
+        if (len === undefined) {
           this.fail(`Độ dài của ta.${fn} phải là số nguyên từ 1 đến 500.`);
         }
+        if (args[1].kind === "var") args[1] = { kind: "const", value: len };
         break;
       }
       case "vwap": {
@@ -523,6 +538,7 @@ export function compileScript(code: string): CompileResult {
   };
 
   const declared = new Set<string>();
+  const constVars = new Map<string, number>();
   let varCount = 0;
   let displayCount = 0;
   let ruleCount = 0;
@@ -700,7 +716,7 @@ export function compileScript(code: string): CompileResult {
       }
       if (tokens.length === 0) continue;
 
-      const parser = new LineParser(tokens, lineNo, trimmed, declared);
+      const parser = new LineParser(tokens, lineNo, trimmed, declared, constVars);
       parser.rejectForbiddenSymbols();
 
       if (pendingIf && indent) {
@@ -920,12 +936,16 @@ export function compileScript(code: string): CompileResult {
           );
         }
         declareVar(name, lineNo);
+        const numericConst = constValue(expr, constVars);
+        if (numericConst !== undefined && Number.isFinite(numericConst)) {
+          constVars.set(name, numericConst);
+        }
         out.statements.push({ kind: "varDecl", name, expr, line: lineNo });
 
         // Chiếu sang biến dạng cũ cho các khai báo đơn giản mà run.ts hiện tại hiểu.
         if (expr.kind === "call" && (expr.fn === "sma" || expr.fn === "ema" || expr.fn === "rsi")) {
           const srcRef = expr.args.length === 2 ? plainRefName(expr.args[0]) : undefined;
-          const len = expr.args.length === 2 ? constValue(expr.args[1]) : undefined;
+          const len = expr.args.length === 2 ? constValue(expr.args[1], constVars) : undefined;
           if (srcRef !== undefined && len !== undefined) {
             out.vars.push({ id: name, fn: expr.fn, src: srcRef, len });
           }
