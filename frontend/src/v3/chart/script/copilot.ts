@@ -197,7 +197,7 @@ export async function runScriptCopilot(params: RunScriptCopilotParams): Promise<
 
     const scriptContext: AiScriptContext = {
       mode: attemptMode,
-      code: attemptCode.trim() ? attemptCode : undefined,
+      code: attemptMode !== "create" && attemptCode.trim() ? attemptCode : undefined,
       compile_error: attemptError ? { line: attemptError.line, message: attemptError.message } : undefined,
       backtest_stats: params.backtestStats ? toBacktestStats(params.backtestStats) : undefined,
       symbol: params.symbol ?? undefined,
@@ -222,6 +222,14 @@ export async function runScriptCopilot(params: RunScriptCopilotParams): Promise<
 
     const propose = scriptProposeAction(round.meta);
     const code = propose?.params.code?.trim() ? propose.params.code : extractPineCodeBlock(round.fullText);
+    if (!code && round.meta?.guard_blocked) {
+      onPhase({ phase: "error", round: roundsUsed });
+      return {
+        status: "error",
+        message:
+          "Yêu cầu bị bộ lọc an toàn của AI từ chối. Hãy diễn đạt lại ngắn gọn hơn (ví dụ: Tạo chỉ báo SMA 10 hoặc RSI 14).",
+      };
+    }
     if (!code) {
       onPhase({ phase: "error", round: roundsUsed });
       return {

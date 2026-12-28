@@ -4,6 +4,8 @@ import type { CompileError, CompiledProgram } from "./script/compile";
 import { highlightScript } from "./script/highlight";
 import { SCRIPT_TEMPLATES } from "./script/templates";
 
+export const EMPTY_COPILOT_PROMPT_HINT = "Hãy nhập mô tả chỉ báo hoặc chiến lược trước khi tạo.";
+
 export interface ScriptEditorProps {
   code: string;
   selectedTemplateId: string;
@@ -62,7 +64,21 @@ export function ScriptEditor({
   onOpenProfile,
 }: ScriptEditorProps) {
   const [copilotPrompt, setCopilotPrompt] = useState("");
+  const [promptHint, setPromptHint] = useState<string | null>(null);
+  const promptInputRef = useRef<HTMLInputElement>(null);
   const internalTaRef = useRef<HTMLTextAreaElement>(null);
+
+  const submitCopilotCreate = () => {
+    if (!onCopilotCreate || copilotRunning) return;
+    const trimmed = copilotPrompt.trim();
+    if (!trimmed) {
+      setPromptHint(EMPTY_COPILOT_PROMPT_HINT);
+      promptInputRef.current?.focus();
+      return;
+    }
+    setPromptHint(null);
+    onCopilotCreate(trimmed);
+  };
   const taRef = textareaRefOut ?? internalTaRef;
   const hlRef = useRef<HTMLPreElement>(null);
   const gutRef = useRef<HTMLDivElement>(null);
@@ -176,25 +192,29 @@ export function ScriptEditor({
         {onCopilotCreate ? (
           <div className="copilot-bar">
             <input
+              ref={promptInputRef}
               className="input"
               type="text"
               aria-label="Yêu cầu gửi AI Copilot"
               placeholder="Mô tả chỉ báo hoặc chiến lược bạn muốn tạo/sửa…"
               value={copilotPrompt}
               disabled={copilotRunning}
-              onChange={(e) => setCopilotPrompt(e.target.value)}
+              onChange={(e) => {
+                setCopilotPrompt(e.target.value);
+                if (promptHint) setPromptHint(null);
+              }}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && copilotPrompt.trim() && !copilotRunning) {
+                if (e.key === "Enter" && !copilotRunning) {
                   e.preventDefault();
-                  onCopilotCreate(copilotPrompt.trim());
+                  submitCopilotCreate();
                 }
               }}
             />
             <button
               type="button"
               className="btn sm"
-              disabled={copilotRunning || !copilotPrompt.trim()}
-              onClick={() => onCopilotCreate(copilotPrompt.trim())}
+              disabled={copilotRunning}
+              onClick={submitCopilotCreate}
             >
               <Icon name="spark" size={14} /> Tạo bằng AI
             </button>
@@ -226,6 +246,10 @@ export function ScriptEditor({
             {copilotPhaseLabel ? (
               <span className="mut" role="status" style={{ fontSize: 12 }}>
                 {copilotPhaseLabel}
+              </span>
+            ) : promptHint ? (
+              <span className="mut" role="status" style={{ fontSize: 12 }}>
+                {promptHint}
               </span>
             ) : null}
           </div>

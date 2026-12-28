@@ -197,4 +197,38 @@ describe("runScriptCopilot", () => {
     const proposal: CopilotProposal | null = outcome.status === "ready" ? outcome.proposal : null;
     expect(proposal?.summary).toBe("Tóm tắt");
   });
+
+  it("surfaces a clear Vietnamese error when upstream guard blocks the request", async () => {
+    const { streamFn } = makeStreamFn([
+      {
+        text: "Yêu cầu không được phép.",
+        meta: {
+          session_id: "u-test-script",
+          sources: [],
+          suggested_action: null,
+          disclaimer: null,
+          guard_blocked: true,
+        },
+      },
+    ]);
+    const outcome = await runScriptCopilot(baseParams({ streamFn: streamFn as never }) as never);
+    expect(outcome.status).toBe("error");
+    if (outcome.status === "error") {
+      expect(outcome.message).toMatch(/bộ lọc an toàn/i);
+    }
+  });
+
+  it("omits existing editor code from script_context in create mode", async () => {
+    const { streamFn, calls } = makeStreamFn([{ meta: scriptProposeMeta(VALID_CODE) }]);
+    const outcome = await runScriptCopilot(
+      baseParams({
+        streamFn: streamFn as never,
+        mode: "create",
+        currentCode: '//@version=5\nstrategy("Cắt MA 20/50", overlay=true)',
+      }) as never,
+    );
+    expect(outcome.status).toBe("ready");
+    const body = calls[0].body as { user_context: { script_context: { code?: string } } };
+    expect(body.user_context.script_context.code).toBeUndefined();
+  });
 });
