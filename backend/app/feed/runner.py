@@ -41,6 +41,7 @@ from app.feed.fx_session import fx_market_state
 from app.feed.simulator import SimInstrument, SimulatedFeed
 from app.feed.store import mark_quotes_state, set_feed_status, upsert_candle, write_quote
 from app.feed.twelvedata_fx import (
+    TWELVEDATA_SYMBOL_MAP,
     TwelveDataCandleBuilder,
     parse_twelvedata_m1_candles,
     parse_twelvedata_ws_message,
@@ -176,6 +177,7 @@ class FeedRunner:
         fx_connect: Callable[[str, dict[str, Any]], AbstractAsyncContextManager[Any]] | None = None,
         fx_rest_get: Callable[[str, dict[str, str]], str] | None = None,
         fx_reconcile_seconds: float | None = None,
+        fx_rest_stagger_seconds: float = 8.5,
         calendar_worker: CalendarSyncWorker | None = None,
     ) -> None:
         self._settings = settings
@@ -188,6 +190,7 @@ class FeedRunner:
         self._fx_reconcile_seconds = (
             settings.fx_rest_reconcile_seconds if fx_reconcile_seconds is None else fx_reconcile_seconds
         )
+        self._fx_rest_stagger_seconds = max(0.0, fx_rest_stagger_seconds)
         self._sleep = sleep or asyncio.sleep
         self._calendar_worker = calendar_worker or CalendarSyncWorker(
             settings, session_factory, clock, sleep=self._sleep
@@ -207,8 +210,10 @@ class FeedRunner:
         self._series_last_ms: dict[tuple[int, str, str], int] = {}  # (mã, khung, nguồn) -> event_time mới nhất đã nhận
         self._alert_prev: dict[tuple[int, str], Decimal] = {}  # (mã, nguồn) -> giá tick trước, chỉ trong tiến trình này
         self._fx_builder = TwelveDataCandleBuilder()
+        self._fx_builders: dict[str, TwelveDataCandleBuilder] = {}
         self._fx_last_bucket: datetime | None = None
         self._fx_last_recv: datetime | None = None
+        self._fx_last_recv_by_sym: dict[str, datetime] = {}
         self._fx_backfill_gap: tuple[datetime, datetime] | None = None
         self._published_fx_backfill_gap: tuple[datetime, datetime] | None = None
         self._sim: SimulatedFeed | None = None
@@ -233,13 +238,15 @@ class FeedRunner:
                 )
             ).all()
         anchors = {spec.symbol: spec.anchor for spec in INSTRUMENT_CATALOG}
+        td_live_set = set(self._settings.effective_twelvedata_symbols())
         sim_instruments: list[SimInstrument] = []
         for row in rows:
             reg = Registered(row.id, row.symbol, row.source, row.source_symbol)
             self._registry[reg.symbol] = reg
-            if self.mode == "live" and self._settings.eurusd_live and reg.symbol == "EURUSD":
-                # Khi bật EURUSD live: tách hẳn EURUSD khỏi simulator và đăng ký vào luồng Twelve Data.
-                self._by_source[("twelvedata", TWELVE_DATA_EURUSD_SYMBOL)] = reg
+            if self.mode == "live" and reg.symbol in td_live_set and reg.symbol in TWELVEDATA_SYMBOL_MAP:
+                # Khi bật Twelve Data live: tách khỏi simulator và đăng ký vào luồng Twelve Data.
+                td_sym = TWELVEDATA_SYMBOL_MAP[reg.symbol]
+                self._by_source[("twelvedata", td_sym)] = reg
                 self._health.setdefault("twelvedata", SourceHealth())
                 self._accepted.setdefault("twelvedata", 0)
                 continue
@@ -481,7 +488,7 @@ class FeedRunner:
         ticks = self._sim.tick(self._clock())
         bars = self._sim.bar_events()
         written: list[Any] = []
-        protect = ("twelvedata",) if (self.mode == "live" and self._settings.eurusd_live) else ()
+        protect = ("twelvedata",) if (self.mode == "live" and self._twelvedata_enabled()) else ()
         with self._factory() as db:
             for bar in bars:
                 upsert_candle(db, bar.instrument_id, bar.interval, bar.candle, source="simulated", final=bar.closed)
@@ -532,7 +539,23 @@ class FeedRunner:
             self._mail_wake = None
             self._mail_loop = None
 
-    # ---------- Twelve Data EUR/USD (chỉ khi IPRM_EURUSD_LIVE=true) ----------
+    # ---------- Twelve Data đa mã (IPRM_EURUSD_LIVE / IPRM_TWELVEDATA_LIVE_SYMBOLS) ----------
+
+    def _twelvedata_enabled(self) -> bool:
+        return bool(self._settings.effective_twelvedata_symbols())
+
+    def _twelvedata_symbols(self) -> list[str]:
+        return [
+            TWELVEDATA_SYMBOL_MAP[sym]
+            for sym in self._settings.effective_twelvedata_symbols()
+            if sym in TWELVEDATA_SYMBOL_MAP
+        ]
+
+    def _effective_fx_reconcile_seconds(self) -> float:
+        count = max(1, len(self._twelvedata_symbols()))
+        if count <= 1:
+            return self._fx_reconcile_seconds
+        return max(self._fx_reconcile_seconds, count * 180.0)
 
     def _fx_headers(self) -> dict[str, str]:
         api_key = self._settings.twelve_data_fx_api_key.get_secret_value().strip()
@@ -547,13 +570,14 @@ class FeedRunner:
         return f"{base}{sep}apikey={api_key}"
 
     def _fx_subscribe_payload(self) -> dict[str, Any]:
-        return {"action": "subscribe", "params": {"symbols": TWELVE_DATA_EURUSD_SYMBOL}}
+        symbols = self._twelvedata_symbols() or [TWELVE_DATA_EURUSD_SYMBOL]
+        return {"action": "subscribe", "params": {"symbols": ",".join(symbols)}}
 
-    def _fx_candles_url(self, outputsize: int) -> str:
+    def _fx_candles_url(self, outputsize: int, td_symbol: str = TWELVE_DATA_EURUSD_SYMBOL) -> str:
         base = self._settings.twelve_data_rest_url.rstrip("/")
         params = urllib.parse.urlencode(
             {
-                "symbol": TWELVE_DATA_EURUSD_SYMBOL,
+                "symbol": td_symbol,
                 "interval": "1min",
                 "outputsize": str(max(1, min(_TD_MAX_OUTPUTSIZE, outputsize))),
                 "timezone": "UTC",
@@ -562,8 +586,8 @@ class FeedRunner:
         )
         return f"{base}/time_series?{params}"
 
-    def _fx_latest_final_open_time(self) -> datetime | None:
-        reg = self._by_source.get(("twelvedata", TWELVE_DATA_EURUSD_SYMBOL))
+    def _fx_latest_final_open_time(self, td_symbol: str = TWELVE_DATA_EURUSD_SYMBOL) -> datetime | None:
+        reg = self._by_source.get(("twelvedata", td_symbol))
         if reg is None:
             return None
         with self._factory() as db:
@@ -576,8 +600,8 @@ class FeedRunner:
                 )
             )
 
-    def _fx_history_needs_bootstrap(self) -> bool:
-        reg = self._by_source.get(("twelvedata", TWELVE_DATA_EURUSD_SYMBOL))
+    def _fx_history_needs_bootstrap(self, td_symbol: str = TWELVE_DATA_EURUSD_SYMBOL) -> bool:
+        reg = self._by_source.get(("twelvedata", td_symbol))
         if reg is None:
             return False
         with self._factory() as db:
@@ -603,7 +627,7 @@ class FeedRunner:
           ở giây 11–59 của mỗi phút.
         """
         self.prepare()
-        if not self._settings.eurusd_live:
+        if not self._twelvedata_enabled():
             return False
         now = self._clock().astimezone(UTC)
         quote = parse_twelvedata_ws_message(raw, received_at=now)
@@ -620,13 +644,20 @@ class FeedRunner:
         health.error = None
         self._accepted["twelvedata"] = self._accepted.get("twelvedata", 0) + 1
 
-        provisional = self._fx_builder.update(quote)
+        builder = (
+            self._fx_builder
+            if quote.symbol == TWELVE_DATA_EURUSD_SYMBOL
+            else self._fx_builders.setdefault(quote.symbol, TwelveDataCandleBuilder())
+        )
+        provisional = builder.update(quote)
         if provisional is None:
             # Tick thuộc phút CŨ hơn phút đang mở -> bỏ qua, không ghi lùi quote hay nến.
             return False
-        closed_prev = self._fx_builder.pop_closed()
+        closed_prev = builder.pop_closed()
         self._fx_last_bucket = quote.time
-        quote_ts = now if self._fx_last_recv is None or now >= self._fx_last_recv else self._fx_last_recv
+        prev_recv = self._fx_last_recv_by_sym.get(quote.symbol)
+        quote_ts = now if prev_recv is None or now >= prev_recv else prev_recv
+        self._fx_last_recv_by_sym[quote.symbol] = quote_ts
         self._fx_last_recv = quote_ts
 
         with self._factory() as db:
@@ -653,9 +684,10 @@ class FeedRunner:
         gap_seconds: float | None,
         *,
         since_open_time: datetime | None = None,
+        td_symbol: str = TWELVE_DATA_EURUSD_SYMBOL,
     ) -> tuple[list[Candle], str | None, tuple[datetime, datetime] | None]:
         """Lấy nến M1 đã khép hẳn từ Twelve Data REST (1 credit/lượt bất kể outputsize <= 5000)."""
-        if not self._settings.eurusd_live or self._fx_rest_get is None:
+        if not self._twelvedata_enabled() or self._fx_rest_get is None:
             return [], None, self._fx_backfill_gap
         if not self._settings.twelve_data_fx_api_key.get_secret_value().strip():
             return [], "Thiếu IPRM_TWELVE_DATA_FX_API_KEY", self._fx_backfill_gap
@@ -674,9 +706,9 @@ class FeedRunner:
             if delta_minutes > _TD_MAX_OUTPUTSIZE:
                 gap = (now - timedelta(minutes=delta_minutes), now - timedelta(minutes=_TD_MAX_OUTPUTSIZE))
         else:
-            outputsize = max(_TD_MIN_OUTPUTSIZE, math.ceil(self._fx_reconcile_seconds / 60) + 10)
+            outputsize = max(_TD_MIN_OUTPUTSIZE, math.ceil(self._effective_fx_reconcile_seconds() / 60) + 10)
 
-        url = self._fx_candles_url(outputsize)
+        url = self._fx_candles_url(outputsize, td_symbol=td_symbol)
         try:
             payload = json.loads(self._fx_rest_get(url, self._fx_headers()))
         except Exception as exc:  # noqa: BLE001 - không log headers chứa API key
@@ -698,8 +730,11 @@ class FeedRunner:
         gap_seconds: float | None,
         *,
         since_open_time: datetime | None = None,
+        td_symbol: str = TWELVE_DATA_EURUSD_SYMBOL,
     ) -> tuple[list[Candle], str | None]:
-        candles, error, gap = self._fetch_twelvedata_history_with_gap(gap_seconds, since_open_time=since_open_time)
+        candles, error, gap = self._fetch_twelvedata_history_with_gap(
+            gap_seconds, since_open_time=since_open_time, td_symbol=td_symbol
+        )
         if error is None:
             self._fx_backfill_gap = gap
         return candles, error
@@ -711,15 +746,17 @@ class FeedRunner:
         accepted_at_start: int,
         *,
         backfill_gap: Any = _UNSET,
+        td_symbol: str = TWELVE_DATA_EURUSD_SYMBOL,
+        mark_down_on_error: bool = True,
     ) -> int:
         if error is not None:
-            if self._accepted.get("twelvedata", 0) == accepted_at_start:
+            if mark_down_on_error and self._accepted.get("twelvedata", 0) == accepted_at_start:
                 health = self._health.setdefault("twelvedata", SourceHealth())
                 health.state = "down"
                 health.error = error
                 self._publish()
             return 0
-        reg = self._by_source.get(("twelvedata", TWELVE_DATA_EURUSD_SYMBOL))
+        reg = self._by_source.get(("twelvedata", td_symbol))
         written = 0
         if reg is not None and candles:
             with self._factory() as db:
@@ -740,12 +777,19 @@ class FeedRunner:
         gap_seconds: float | None,
         *,
         since_open_time: datetime | None = None,
+        td_symbol: str = TWELVE_DATA_EURUSD_SYMBOL,
     ) -> int:
         self.prepare()
         accepted_at_start = self._accepted.get("twelvedata", 0)
-        watermark = since_open_time if since_open_time is not None else self._fx_latest_final_open_time()
-        candles, error, gap = self._fetch_twelvedata_history_with_gap(gap_seconds, since_open_time=watermark)
-        return self.apply_twelvedata_history(candles, error, accepted_at_start, backfill_gap=gap)
+        watermark = (
+            since_open_time if since_open_time is not None else self._fx_latest_final_open_time(td_symbol=td_symbol)
+        )
+        candles, error, gap = self._fetch_twelvedata_history_with_gap(
+            gap_seconds, since_open_time=watermark, td_symbol=td_symbol
+        )
+        return self.apply_twelvedata_history(
+            candles, error, accepted_at_start, backfill_gap=gap, td_symbol=td_symbol
+        )
 
     async def backfill_twelvedata_async(
         self,
@@ -753,45 +797,79 @@ class FeedRunner:
         *,
         since_open_time: datetime | None = None,
         bootstrap: bool = False,
+        stop: asyncio.Event | None = None,
     ) -> int:
         self.prepare()
+        td_symbols = self._twelvedata_symbols()
+        if not td_symbols:
+            return 0
         accepted_at_start = self._accepted.get("twelvedata", 0)
-        watermark = since_open_time if since_open_time is not None else self._fx_latest_final_open_time()
-        if bootstrap and self._fx_history_needs_bootstrap():
-            initial_start = self._clock().astimezone(UTC) - timedelta(minutes=_TD_MAX_OUTPUTSIZE - 5)
-            watermark = min(watermark, initial_start) if watermark is not None else initial_start
-        candles, error, gap = await asyncio.to_thread(
-            self._fetch_twelvedata_history_with_gap, gap_seconds, since_open_time=watermark
-        )
-        return self.apply_twelvedata_history(candles, error, accepted_at_start, backfill_gap=gap)
+        total_written = 0
+        last_error: str | None = None
+        any_ok = False
+        for index, td_symbol in enumerate(td_symbols):
+            if stop is not None and stop.is_set():
+                break
+            if index > 0 and self._fx_rest_stagger_seconds > 0:
+                if stop is not None:
+                    await self._sleep_or_stop(stop, self._fx_rest_stagger_seconds)
+                    if stop.is_set():
+                        break
+                else:
+                    sleep_res = self._sleep(self._fx_rest_stagger_seconds)
+                    if inspect.isawaitable(sleep_res):
+                        await sleep_res
+            watermark = (
+                since_open_time
+                if since_open_time is not None
+                else self._fx_latest_final_open_time(td_symbol=td_symbol)
+            )
+            if bootstrap and self._fx_history_needs_bootstrap(td_symbol=td_symbol):
+                initial_start = self._clock().astimezone(UTC) - timedelta(minutes=_TD_MAX_OUTPUTSIZE - 5)
+                watermark = min(watermark, initial_start) if watermark is not None else initial_start
+            candles, error, gap = await asyncio.to_thread(
+                self._fetch_twelvedata_history_with_gap,
+                gap_seconds,
+                since_open_time=watermark,
+                td_symbol=td_symbol,
+            )
+            if error is not None:
+                last_error = error
+                logger.warning("Backfill Twelve Data cho %s gặp lỗi (%s); tiếp tục các mã khác.", td_symbol, error)
+                continue
+            any_ok = True
+            total_written += self.apply_twelvedata_history(
+                candles,
+                None,
+                accepted_at_start,
+                backfill_gap=gap,
+                td_symbol=td_symbol,
+                mark_down_on_error=False,
+            )
+        if not any_ok and last_error is not None:
+            self.apply_twelvedata_history([], last_error, accepted_at_start, mark_down_on_error=True)
+        return total_written
 
     async def run_twelvedata_finalizer(self, stop: asyncio.Event) -> None:
-        """Định kỳ chốt nến M1 qua REST Twelve Data (mặc định 600s = 10 phút -> ~144 credit/ngày).
-
-        Tự bỏ qua khi thị trường FX đóng cửa (0 credit cuối tuần / giờ nghỉ bảo trì).
-        Lỗi DB/ghi `feed_status` tạm thời không làm thoát tác vụ: tự lùi nhịp rồi thử lại.
-        """
+        """Định kỳ chốt nến M1 qua REST Twelve Data, tự giãn nhịp theo số mã để giữ dưới 800 credit/ngày."""
         backoff = Backoff()
-        wait_seconds = self._fx_reconcile_seconds
+        base_reconcile = self._effective_fx_reconcile_seconds()
+        wait_seconds = base_reconcile
         while not stop.is_set():
             await self._sleep_or_stop(stop, wait_seconds)
             if stop.is_set():
                 break
             if fx_market_state(self._clock()) == "closed":
-                wait_seconds = self._fx_reconcile_seconds
+                wait_seconds = base_reconcile
                 continue
             try:
-                lookback = max(1200.0, self._fx_reconcile_seconds * 2)
-                await self.backfill_twelvedata_async(lookback)
+                lookback = max(1200.0, base_reconcile * 2)
+                await self.backfill_twelvedata_async(lookback, stop=stop)
                 backoff.reset()
-                wait_seconds = self._fx_reconcile_seconds
+                wait_seconds = base_reconcile
             except Exception as exc:  # noqa: BLE001 - không log URL/header chứa API key
                 raw_delay = float(backoff.next())
-                wait_seconds = (
-                    min(self._fx_reconcile_seconds, raw_delay)
-                    if self._fx_reconcile_seconds > 0
-                    else 0.0
-                )
+                wait_seconds = min(base_reconcile, raw_delay) if base_reconcile > 0 else 0.0
                 logger.warning(
                     "Lượt chốt nến Twelve Data định kỳ lỗi (%s); sẽ thử lại sau %.2fs.",
                     exc.__class__.__name__,
@@ -799,9 +877,9 @@ class FeedRunner:
                 )
 
     async def run_twelvedata(self, stop: asyncio.Event) -> None:
-        """Vòng lặp WebSocket Twelve Data EUR/USD (chỉ chạy khi `eurusd_live=True` và đủ API key)."""
+        """Vòng lặp WebSocket Twelve Data đa mã (chỉ chạy khi có mã live và đủ API key)."""
         self.prepare()
-        if not self._settings.eurusd_live:
+        if not self._twelvedata_enabled():
             return
         if not self._settings.twelve_data_fx_api_key.get_secret_value().strip():
             self.note_down("twelvedata", "Thiếu IPRM_TWELVE_DATA_FX_API_KEY")
@@ -814,7 +892,11 @@ class FeedRunner:
             finalizer: asyncio.Task[None] | None = None
             try:
                 async with self._fx_connect(url, sub) as stream:
-                    await self.backfill_twelvedata_async(self._gap_seconds("twelvedata"), bootstrap=not bootstrap_attempted)
+                    await self.backfill_twelvedata_async(
+                        self._gap_seconds("twelvedata"),
+                        bootstrap=not bootstrap_attempted,
+                        stop=stop,
+                    )
                     bootstrap_attempted = True
                     finalizer = asyncio.create_task(self.run_twelvedata_finalizer(stop))
                     iterator = stream.__aiter__()
@@ -897,7 +979,7 @@ class FeedRunner:
             self.run_simulator(stop),
             self.run_mailer(stop),
         ]
-        if self._settings.eurusd_live:
+        if self._twelvedata_enabled():
             tasks.append(self.run_twelvedata(stop))
         if self._settings.usd_calendar_live:
             tasks.append(self.run_calendar(stop))
